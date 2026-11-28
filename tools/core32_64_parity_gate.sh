@@ -76,7 +76,11 @@ for guest in core_parity_test nixsched; do
       { echo "core_parity: FAIL (64-bit product missing shell banner)"; cat -v "$T/x64.guest" >&2; exit 1; }
     grep -aq 'NaN/0S BOOT' "$T/i386.guest" && grep -aq 'NaN/0S BOOT' "$T/x64.guest" ||
       { echo "core_parity: FAIL (product banner differs)"; exit 1; }
-    echo "core_parity: PASS product guest (both cores reach NANIX SHELL READY)"
+    grep -aq 'N64 OK' "$T/i386.guest" ||
+      { echo "core_parity: FAIL (32-bit product missing N64 OK)"; cat -v "$T/i386.guest" >&2; exit 1; }
+    grep -aq 'N64 OK' "$T/x64.guest" ||
+      { echo "core_parity: FAIL (64-bit product missing N64 OK)"; cat -v "$T/x64.guest" >&2; exit 1; }
+    echo "core_parity: PASS product guest (both cores reach NANIX SHELL READY + N64 OK)"
   fi
 done
 echo "core_parity: PASS (native 32-bit and 64-bit cores, same guest)"

@@ -94,8 +94,12 @@ image starts at LBA 129 and is staged at 0x20000.  The kernel can grow to
       arena, builds an `nten` descriptor, checks a 64-bit tensor pointer and
       runs an `nmat` DP4B dot.  `native_product_n64_gate` PASS prints
       `N64 OK`.  `ADDRH`/high-half execution remains.
-- [ ] `ADDRH`/64-bit guest addresses: per-context high half and high-memory
-      realization in the native cores.
+- [x] `ADDRH` high-half bank (native): port 0x4E15 sets/reads a per-context
+      ADDRH; ADDRH=1 selects a 64 MiB bank at physical 0x18000000, ADDRH=0 the
+      low G, and other values trap `!A`.  The product n64 probe allocates and
+      dots a tensor in the high bank (`N64 OK`) on both native cores.
+- [ ] Full 64-bit guest address space: grow the high bank beyond 64 MiB and
+      realize the C oracle's ADDRH/high-half behavior.
 - [x] Native nansmp control ports: CPU id, steps, IPI, CAS, fetch-add and
       fence are implemented in both native cores (`0x4E08..0x4E0D`).  The
       nansmp CAS/fetch-add read the NaN payload at **word+2**; both cores pass
@@ -130,8 +134,10 @@ image starts at LBA 129 and is staged at 0x20000.  The kernel can grow to
 - [x] x64 long-mode AP startup: 16-bit trampoline -> PAE/LME -> 64-bit AP
       worker, with the xAPIC window mapped by a 2 MiB page.  APs report their
       CPUID initial APIC ids and park; `native_ap_gate` PASS on x64 1/2/4.
-- [ ] x64 AP guest contexts: per-CPU paged state and scheduling guest work on
-      the 64-bit host core.
+- [x] x64 AP guest contexts: each AP builds per-AP 4-level page tables,
+      aliases virtual 0x8000 to a private interpreter state page, and runs the
+      same guest program.  `native_ap_guest_gate` PASS on i386 and x64
+      `-smp 1/2/4` (AP totals 0 / 1000 / 3000).
 - [x] Runtime word count and mask (`mem_size`, CPUID `0x4E4D00FF`).
 - [x] Dynamic C address space and 100 MB heap.
 - [ ] Decoded block cache: decode once, validate once, execute tokens.

@@ -159,7 +159,9 @@ each item needs a real gate, a short proof, and a frontier note.
 - [x] (cpu) 64-bit `(lo,hi)` product ABI: `n64_probe` uses
       `narena64`/`nten`/`nmat` in the product and prints `N64 OK`;
       `native_product_n64_gate` PASS.
-- [ ] (cpu) `ADDRH`/high-half guest addressing in the native cores.
+- [x] (cpu) `ADDRH` high-half bank in the native cores: port 0x4E15 selects
+      the low G or a 64 MiB bank at 0x18000000; the product n64 probe prints
+      `N64 OK` on both native cores.  Full 2^64 guest memory remains.
 - [x] (cpu) Native nansmp control ports: 0x4E08..0x4E0D (CPU, steps, IPI,
       CAS, fetch-add, fence) in both native cores; CAS/fetch-add use the
       word+2 payload and real `LOCK CMPXCHG`/`LOCK XADD`.
@@ -178,8 +180,9 @@ each item needs a real gate, a short proof, and a frontier note.
 - [x] (cpu) x64 long-mode AP startup: real-mode trampoline -> PAE/LME ->
       64-bit AP worker, xAPIC mapped with a 2 MiB page; APs report CPUID APIC
       ids and park.  `native_ap_gate` PASS on x64 1/2/4.
-- [ ] (cpu) x64 AP guest contexts: per-CPU paged state and guest scheduling on
-      the 64-bit host core.
+- [x] (cpu) x64 AP guest contexts: per-AP 4-level page tables, private state
+      pages and the same guest program; `native_ap_guest_gate` PASS on x64
+      1/2/4 CPUs.
 - [x] GUI cart reuse: `src/gui/gui_cart.nas` is the one desktop/terminal
       source, embedded at word 8192 by `gui_sched_boot.nas`; the 32-bit
       product and the 64-bit-host image use the same guest.  `boot_chain_gate`
