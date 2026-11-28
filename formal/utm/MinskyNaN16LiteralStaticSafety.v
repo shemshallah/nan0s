@@ -193,3 +193,37 @@ Proof.
 Qed.
 
 Print Assumptions fixture_instructions_static.
+
+(** ** First dynamic step
+
+    The loader's program decode and the static field bounds make the
+    first startup instruction safe for every window. *)
+
+Lemma lp_run_safe_one :
+  forall c K,
+    lp_run_safe 1 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  cbn [lp_run_safe].
+  rewrite lp_load_window_decode by lia.
+  cbn [nth_error fixture_prog_full].
+  split.
+  - reflexivity.
+  - split.
+    + red. cbn. split; [lia | split; [lia | exact one_lt_two32]].
+    + cbn. exact I.
+Qed.
+
+(** A store outside the code window leaves the decoder's low block
+    untouched.  This is the reusable memory primitive for the remaining
+    startup steps. *)
+
+Lemma mem_get_mem_set_code :
+  forall (m : MemP) a v pc,
+    MemP_wf m -> a < 4366 -> pc < 99 -> pc <> a ->
+    mem_get (mem_set m a v) pc = mem_get m pc.
+Proof.
+  intros. apply mem_get_mem_set_neq_all; auto; lia.
+Qed.
+
+Print Assumptions lp_run_safe_one.
