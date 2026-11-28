@@ -76,6 +76,9 @@
 .equ SM_STACK 0x5918
 .equ SM_FLAGS 0x5940
 .equ APID     0x8110
+.equ ADDRH    0x811C
+.equ HI_IDX   0x2C00000
+.equ HI_MASK  0x7FFFFF
 _start:
   CLD
   CALL @sse_init
@@ -144,6 +147,7 @@ z_count:
   MOVL $0,[SM_ENTRY]
   MOVL $0,[SM_STACK]
   MOVL $0,[APID]
+  MOVL $0,[ADDRH]
   CALL @smp_start
   XOR %ESI,%ESI
 loop:
@@ -153,8 +157,13 @@ loop:
   INC %EAX
   MOV %EAX,[STEPS]
   ; KABI timer: count guest instructions; vector cause=1 when the interval
-  ; expires.  The helper lives after the fixed table/ATA regions.
+  ; expires.  The helper lives after the fixed table/ATA regions.  Skip the
+  ; call entirely when no timer is armed (the build/interpreter fast path).
+  MOV [KTIMER],%EAX
+  TEST %EAX,%EAX
+  JZ @no_kabi_tick
   CALL @kabi_tick
+no_kabi_tick:
   MOV %ESI,%ECX
   AND [MASKM],%ECX
   CALL @nib
@@ -329,7 +338,17 @@ h_cmps:
 h_ld:
   MOVZWL %AX,%EAX
   ADD %ECX,%EAX
+  MOV [ADDRH],%EDX
+  TEST %EDX,%EDX
+  JZ @ld_norm
+  CMP $1,%EDX
+  JNE @addr_fault
+  AND $HI_MASK,%EAX
+  ADD $HI_IDX,%EAX
+  JMP @ld_load
+ld_norm:
   AND [MASKM],%EAX
+ld_load:
   MOV [G+2+EAX*8],%EBX
   JMP @st
 h_lds:
@@ -349,7 +368,17 @@ h_sts:
 h_st:
   MOVZWL %AX,%EAX
   ADD %ECX,%EAX
+  MOV [ADDRH],%EDX
+  TEST %EDX,%EDX
+  JZ @st_norm
+  CMP $1,%EDX
+  JNE @addr_fault
+  AND $HI_MASK,%EAX
+  ADD $HI_IDX,%EAX
+  JMP @st_store
+st_norm:
   AND [MASKM],%EAX
+st_store:
   MOV [R+EBP],%EBX
   MOV $10,%ECX
   CALL @putw
@@ -1432,6 +1461,9 @@ gate:
   JMP @trap
 badop:
   MOV $0x4F,%EAX
+  JMP @trap
+addr_fault:
+  MOV $0x41,%EAX
 trap:
   PUSH %EAX
   MOVB $0x21,[OB]
@@ -2963,7 +2995,7 @@ h_outl_full:
   AND $0xFFFF,%EDX
   CMP $0x4E00,%EDX
   JB @ol_raw
-  CMP $0x4E13,%EDX
+  CMP $0x4E15,%EDX
   JA @ol_raw
   ; 0x4E08..0x4E0F are the nansmp/SMP services, not KABI entry ports.
   ; Skip the KENTRY/KIN gate so a product with a real kernel entry can use
@@ -3015,6 +3047,10 @@ ol_store:
   JE @ol_apgo
   CMP $0x4E13,%EDX
   JE @loop
+  CMP $0x4E14,%EDX
+  JE @loop
+  CMP $0x4E15,%EDX
+  JE @ol_addrh
   MOV %EAX,[KDATA]
   MOV %EAX,[DATAB]
   JMP @loop
@@ -3045,6 +3081,9 @@ ol_apstack:
   JMP @loop
 ol_apgo:
   MOV %EAX,[SM_GO]
+  JMP @loop
+ol_addrh:
+  MOV %EAX,[ADDRH]
   JMP @loop
 ol_ipi:
   MOVL $0,[KDATA]
@@ -3089,7 +3128,7 @@ h_inl_full:
   AND $0xFFFF,%EDX
   CMP $0x4E00,%EDX
   JB @il_raw
-  CMP $0x4E14,%EDX
+  CMP $0x4E15,%EDX
   JA @il_raw
   CMP $0x4E00,%EDX
   JE @il_kentry
@@ -3131,6 +3170,8 @@ h_inl_full:
   JE @il_zero
   CMP $0x4E14,%EDX
   JE @il_apic
+  CMP $0x4E15,%EDX
+  JE @il_addrh
   MOV [KDATA],%EBX
   JMP @st
 il_apmap:
@@ -3150,6 +3191,9 @@ il_apgo:
   JMP @st
 il_apic:
   MOV [APID],%EBX
+  JMP @st
+il_addrh:
+  MOV [ADDRH],%EBX
   JMP @st
 il_kentry:
   MOV [KENTRY],%EBX
@@ -4035,6 +4079,7 @@ ap_pt_l:
   MOVL $0,[ESI+0x104]       ; KIN
   MOVL $0xF0000,[ESI+0x108] ; KDATA
   MOVL $0,[ESI+0x10C]       ; KSTATUS
+  MOVL $0,[ESI+0x11C]       ; ADDRH
   MOVL $0,[ESI+0]           ; R0
   MOVL $1,[ESI+0x34]        ; R13
   MOVL $0,[ESI+0x3C]        ; R15

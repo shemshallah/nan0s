@@ -508,6 +508,46 @@ n64_probe:
   MOVI r4,10
   CMP r1,r4
   JMP[NE] @n64_bad
+  ; high-half arena: ADDRH=1, base (0,1), 64 MiB bank at 0x18000000
+  MOVI r1,1
+  MOVI r2,0x4E15
+  OUTL r1,r2
+  LA r1,#N64_CTX
+  MOVI r2,0
+  MOVI r3,1
+  LA r4,#N64_SIZE
+  MOVI r5,0
+  CALL @nar64_init
+  LA r1,#N64_CTX
+  MOVI r2,64
+  MOVI r3,0
+  MOVI r4,8
+  CALL @nar64_alloc
+  CMP r1,r0
+  JMP[NE] @n64_high_bad
+  MOVI r4,1
+  CMP r2,r4
+  JMP[NE] @n64_high_bad
+  LA r10,0x04030201
+  ST r10,r1,0
+  LA r10,0x01010101
+  ST r10,r1,4
+  ADDI r2,r1,4
+  MOVI r3,1
+  CALL @nmat_dot
+  MOVI r4,10
+  CMP r1,r4
+  JMP[NE] @n64_high_bad
+  MOVI r1,0
+  MOVI r2,0x4E15
+  OUTL r1,r2
+  JMP @n64_ok
+n64_high_bad:
+  MOVI r1,0
+  MOVI r2,0x4E15
+  OUTL r1,r2
+  JMP @n64_bad
+n64_ok:
   MOVI r1,1
   LA r2,@g_n64_ok
   ST r1,r2,0

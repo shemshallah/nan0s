@@ -73,8 +73,15 @@
 .equ SM_NCPU  0x5900
 .equ SM_DONE  0x5904
 .equ SM_MAP   0x5908
-.equ BOOLP    0x5910
+.equ SM_GO    0x590C
+.equ SM_ENTRY 0x5914
+.equ SM_STACK 0x5918
 .equ SM_FLAGS 0x5940
+.equ BOOLP    0x8118
+.equ APID     0x8110
+.equ ADDRH    0x811C
+.equ HI_IDX   0x2C00000
+.equ HI_MASK  0x7FFFFF
 core64_entry:
   CLD
   CALL @sse_init
@@ -140,6 +147,11 @@ z_count:
   MOVL $1,[SM_NCPU]
   MOVL $0,[SM_DONE]
   MOVL $0,[SM_MAP]
+  MOVL $0,[SM_GO]
+  MOVL $0,[SM_ENTRY]
+  MOVL $0,[SM_STACK]
+  MOVL $0,[APID]
+  MOVL $0,[ADDRH]
   CALL @smp_start
   XOR %ESI,%ESI
 loop:
@@ -331,7 +343,17 @@ h_cmps:
 h_ld:
   MOVZWL %AX,%EAX
   ADD %ECX,%EAX
+  MOV [ADDRH],%EDX
+  TEST %EDX,%EDX
+  JZ @ld_norm
+  CMP $1,%EDX
+  JNE @addr_fault
+  AND $HI_MASK,%EAX
+  ADD $HI_IDX,%EAX
+  JMP @ld_load
+ld_norm:
   AND [MASKM],%EAX
+ld_load:
   MOV [G+2+EAX*8],%EBX
   JMP @st
 h_lds:
@@ -351,7 +373,17 @@ h_sts:
 h_st:
   MOVZWL %AX,%EAX
   ADD %ECX,%EAX
+  MOV [ADDRH],%EDX
+  TEST %EDX,%EDX
+  JZ @st_norm
+  CMP $1,%EDX
+  JNE @addr_fault
+  AND $HI_MASK,%EAX
+  ADD $HI_IDX,%EAX
+  JMP @st_store
+st_norm:
   AND [MASKM],%EAX
+st_store:
   MOV [R+EBP],%EBX
   MOV $10,%ECX
   CALL @putw
@@ -1434,6 +1466,9 @@ gate:
   JMP @trap
 badop:
   MOV $0x4F,%EAX
+  JMP @trap
+addr_fault:
+  MOV $0x41,%EAX
 trap:
   PUSH %EAX
   MOVB $0x21,[OB]
@@ -2920,7 +2955,7 @@ h_outl_full:
   AND $0xFFFF,%EDX
   CMP $0x4E00,%EDX
   JB @ol_raw
-  CMP $0x4E0F,%EDX
+  CMP $0x4E15,%EDX
   JA @ol_raw
   ; 0x4E08..0x4E0F are the nansmp/SMP services, not KABI entry ports.
   ; Skip the KENTRY/KIN gate so a product with a real kernel entry can use
@@ -2964,6 +2999,18 @@ ol_store:
   JE @loop
   CMP $0x4E0F,%EDX
   JE @loop
+  CMP $0x4E10,%EDX
+  JE @ol_apentry
+  CMP $0x4E11,%EDX
+  JE @ol_apstack
+  CMP $0x4E12,%EDX
+  JE @ol_apgo
+  CMP $0x4E13,%EDX
+  JE @loop
+  CMP $0x4E14,%EDX
+  JE @loop
+  CMP $0x4E15,%EDX
+  JE @ol_addrh
   MOV %EAX,[KDATA]
   MOV %EAX,[DATAB]
   JMP @loop
@@ -2985,6 +3032,18 @@ ol_kregions:
   JMP @loop
 ol_ktcb:
   MOV %EAX,[KTCB]
+  JMP @loop
+ol_apentry:
+  MOV %EAX,[SM_ENTRY]
+  JMP @loop
+ol_apstack:
+  MOV %EAX,[SM_STACK]
+  JMP @loop
+ol_apgo:
+  MOV %EAX,[SM_GO]
+  JMP @loop
+ol_addrh:
+  MOV %EAX,[ADDRH]
   JMP @loop
 ol_ipi:
   MOVL $0,[KDATA]
@@ -3029,7 +3088,7 @@ h_inl_full:
   AND $0xFFFF,%EDX
   CMP $0x4E00,%EDX
   JB @il_raw
-  CMP $0x4E0F,%EDX
+  CMP $0x4E15,%EDX
   JA @il_raw
   CMP $0x4E00,%EDX
   JE @il_kentry
@@ -3061,6 +3120,18 @@ h_inl_full:
   JE @il_apmap
   CMP $0x4E0F,%EDX
   JE @il_ncpu
+  CMP $0x4E10,%EDX
+  JE @il_apentry
+  CMP $0x4E11,%EDX
+  JE @il_apstack
+  CMP $0x4E12,%EDX
+  JE @il_apgo
+  CMP $0x4E13,%EDX
+  JE @il_zero
+  CMP $0x4E14,%EDX
+  JE @il_apic
+  CMP $0x4E15,%EDX
+  JE @il_addrh
   MOV [KDATA],%EBX
   JMP @st
 il_apmap:
@@ -3068,6 +3139,21 @@ il_apmap:
   JMP @st
 il_ncpu:
   MOV [SM_NCPU],%EBX
+  JMP @st
+il_apentry:
+  MOV [SM_ENTRY],%EBX
+  JMP @st
+il_apstack:
+  MOV [SM_STACK],%EBX
+  JMP @st
+il_apgo:
+  MOV [SM_GO],%EBX
+  JMP @st
+il_apic:
+  MOV [APID],%EBX
+  JMP @st
+il_addrh:
+  MOV [ADDRH],%EBX
   JMP @st
 il_kentry:
   MOV [KENTRY],%EBX
@@ -3294,17 +3380,125 @@ ap64:
   MOV %AX,%SS
   MOV %AX,%FS
   MOV %AX,%GS
+  CLD
   MOV $0x7C000,%ESP
   MOV $1,%EAX
   XOR %ECX,%ECX
   .byte 0x0F,0xA2           ; cpuid.1
   SHR $24,%EBX
+  MOV %EBX,%EDX             ; EDX = APIC id
   MOV %EBX,%EDI
   SHL $2,%EDI
   ADD $SM_FLAGS,%EDI
   MOVL $1,[EDI]
   MOV $SM_DONE,%EBX
   .byte 0xF0,0xFF,0x03      ; lock inc dword [rbx]
+ap_wait_go:
+  MOV [SM_GO],%EAX
+  TEST %EAX,%EAX
+  JZ @ap_wait_go
+  MOV $0x100000,%ECX
+ap_delay:
+  SUB $1,%ECX
+  JNZ @ap_delay
+  ; state = 0x70000 + id*0x1000; copy BSP machine constants
+  MOV %EDX,%EBP
+  SHL $12,%EBP
+  ADD $0x70000,%EBP
+  MOV %EBP,%ECX
+  ADD $0xC000,%ECX
+  MOV %ECX,%ESP
+  MOV $0x8000,%ESI
+  MOV %EBP,%EDI
+  MOV $0x400,%ECX
+  REPMOVSD
+  ; tables = 0x34000 + (id-1)*0x4000
+  MOV %EDX,%EAX
+  SUB $1,%EAX
+  SHL $14,%EAX
+  ADD $0x34000,%EAX
+  MOV %EAX,%EBX
+  ; zero PML4/PDPT/PD (three full 4 KiB pages = 0xC00 dwords)
+  MOV %EBX,%EDI
+  XOR %EAX,%EAX
+  MOV $0xC00,%ECX
+  REPSTOSD
+  ; PT0: zero the full page (high dwords must be zero), then identity-map
+  ; 0..2 MiB.
+  MOV %EBX,%EDI
+  ADD $0x3000,%EDI
+  XOR %EAX,%EAX
+  MOV $0x400,%ECX
+  REPSTOSD
+  MOV %EBX,%EDI
+  ADD $0x3000,%EDI
+  MOV $3,%EAX
+  MOV $0x200,%ECX
+ap_pt:
+  MOV %EAX,[EDI]
+  ADD $0x1000,%EAX
+  ADD $8,%EDI
+  SUB $1,%ECX
+  JNZ @ap_pt
+  ; virtual 0x8000 -> private state page (entry 8, offset 0x40)
+  MOV %EBP,%EAX
+  OR $3,%EAX
+  MOV %EBX,%EDI
+  MOV %EAX,[EDI+0x3040]
+  ; PD[0] -> PT0; PD[1..511] -> 2 MiB identity pages
+  MOV %EBX,%EAX
+  ADD $0x3000,%EAX
+  OR $3,%EAX
+  MOV %EAX,[EBX+0x2000]
+  MOV $0x200083,%EAX
+  MOV %EBX,%EDI
+  ADD $0x2008,%EDI
+  MOV $0x1FF,%ECX
+ap_pd:
+  MOV %EAX,[EDI]
+  ADD $0x200000,%EAX
+  ADD $8,%EDI
+  SUB $1,%ECX
+  JNZ @ap_pd
+  ; PML4[0] -> PDPT; PDPT[0] -> PD
+  MOV %EBX,%EAX
+  ADD $0x1000,%EAX
+  OR $3,%EAX
+  MOV %EAX,[EBX]
+  MOV %EBX,%EAX
+  ADD $0x2000,%EAX
+  OR $3,%EAX
+  MOV %EAX,[EBX+0x1000]
+  ; private interpreter fields
+  MOV $1,%EAX
+  MOV %EAX,[EBP+0x40]       ; FLAGM
+  XOR %EAX,%EAX
+  MOV %EAX,[EBP+0x44]       ; STEPS
+  MOV %EAX,[EBP+0]
+  MOV %EAX,[EBP+0x3C]
+  MOV %EAX,[EBP+0xF0]
+  MOV %EAX,[EBP+0xF4]
+  MOV %EAX,[EBP+0x104]
+  MOV %EAX,[EBP+0x10C]
+  MOV %EAX,[EBP+0x11C]      ; ADDRH = 0
+  MOV $0xFFFFFFFF,%EAX
+  MOV %EAX,[EBP+0xE8]       ; KENTRY
+  MOV $0xF0000,%EAX
+  MOV %EAX,[EBP+0x108]      ; KDATA
+  MOV $1,%EAX
+  MOV %EAX,[EBP+0x34]       ; R13
+  MOV %EDX,[EBP+0x110]      ; APID
+  MOV [SM_STACK],%EAX
+  MOV %EDX,%ECX
+  SUB $1,%ECX
+  SHL $12,%ECX
+  ADD %EAX,%ECX
+  MOV %ECX,[EBP+0x38]       ; R14 = guest stack
+  MOV %EBX,%EAX
+  MOV %EAX,%CR3
+  MOV [SM_ENTRY],%ESI
+  MOV $loop,%EDI
+  JMP %EDI
 ap_halt:
   CLI
   HLT
