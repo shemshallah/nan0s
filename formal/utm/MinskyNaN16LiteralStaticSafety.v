@@ -193,3 +193,43 @@ Proof.
 Qed.
 
 Print Assumptions fixture_instructions_static.
+
+(** ** One dynamic step
+
+    The general lemma is independent of the loaded state.  Its fixture
+    instance uses a definitional [change] for the MOVI side condition,
+    so Coq never reduces the symbolic tape block. *)
+
+Lemma lp_run_safe_one_step :
+  forall L prog ins,
+    lp_halted L = false ->
+    decode_word_p (mem_get (lp_mem L) (lp_pc L)) = Some ins ->
+    nth_error prog (lp_pc L) = Some ins ->
+    LPInstrSide L ins ->
+    lp_run_safe 1 L prog.
+Proof.
+  intros L prog ins Hh Hd Hn Hs.
+  cbn [lp_run_safe].
+  rewrite Hh, Hd.
+  cbn.
+  split; [exact Hn | split; [exact Hs | exact I]].
+Qed.
+
+Lemma lp_run_safe_one :
+  forall c K,
+    lp_run_safe 1 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  eapply lp_run_safe_one_step.
+  - reflexivity.
+  - assert (Hpc0 : lp_pc (lp_load_window c K) = 0) by reflexivity.
+    rewrite Hpc0.
+    rewrite lp_load_window_decode by lia.
+    reflexivity.
+  - assert (Hpc0 : lp_pc (lp_load_window c K) = 0) by reflexivity.
+    rewrite Hpc0. reflexivity.
+  - change (13 < 16 /\ 13 <> 15 /\ 1 < two32_nat).
+    split; [lia | split; [lia | exact one_lt_two32]].
+Qed.
+
+Print Assumptions lp_run_safe_one.
