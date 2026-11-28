@@ -40,7 +40,15 @@ else
 fi
 # Keep the Trusting Trust cart as a source artifact for the later conversion.
 awk -f tools/nmk.awk -v CMD=emit src/trust/trust_cart.nas > src/nan/trust_cart.nan
-sh tools/mkall.sh
+# Product body: the raw-NaN packer (G2/H4).  NANPACK_BUILD=0 selects the
+# host packer for development only; the shipped image uses the native core.
+if [ "${NANPACK_BUILD:-1}" = 1 ]; then
+  sh tools/nanpack_build.sh build/nan0s.img src/nan/nixsched.nan
+  sh tools/manifest_build.sh build/nan0s.img
+  ls build/*.img | wc -l | sed 's/^/images in build\/: /'
+else
+  sh tools/mkall.sh
+fi
 # default NaNFS volume (raw ATA volume; guest reads it over ATA PIO LBA28 with nanfs_read):
 # third kind of disk, NOT one of the two bootable images in the image rule
 sh tools/nmkfs.sh src/tests/nfix_test.nas build/disk.nanfs

@@ -358,8 +358,9 @@ Agent rule:
       bank 2 at 0x14000000 (64 MiB each), `!A` for higher ADDRH; product n64
       high tensor/dot (bank 1); bank-2 ST/LD + `!A` in `addr_h_gate`.
 - [x] F21 Native guest cache and timer fast path: source-keyed native cache
-      (repeat build ~37 s), commit-able 530,842-word native guest, timer skip;
-      cold source-change emit still needs the decoded block translator.
+      (repeat build ~23 s with the native-body cache), commit-able 530,842-word
+      native guest, timer skip; cold source-change emit still needs the decoded
+      block translator.
 - [ ] F22 Full 64-bit guest address space: bank directory beyond ADDRH=1,
       5-level host tables, >4 GiB high banks, LD/ST high addresses, C-oracle
       differential, product tensor above 4 GiB.
@@ -367,6 +368,12 @@ Agent rule:
       cache, basic-block chaining, superinstructions; cold native emit targets
       <5 min then <1 min; current assembler limits on the cache block must be
       resolved (or the block cache implemented in the guest translator).
+- [x] F24 Native product packer: `src/tools/nanpack.nas` + committed
+      `src/tools/nanpack.nan`; ATA text read, hex/word parse, boot/kernel/
+      guest body, LMAX-last publication; `nanpack_gate` byte-exact 4,096 and
+      530,842 words; `tools/build.sh` native by default (`NANPACK_BUILD=1`),
+      `build/nhost/nan0s.body` source-keyed cache.  Product manifest unchanged
+      (`build 2e6d2be7`).
 
 ## P0. ISO C parity (language + library + ABI)
 
@@ -770,9 +777,14 @@ exists but the production requirement is not met.
       comparator; source-derived GOLD gates.
 - [x] Native image verifier: SHA-256 + Winternitz-4 OTS + HMAC; manifest at
       LBA 120, anchor at LBA 128; `ots_gate`.
-- [ ] `nanpack.nas`: raw-NaN image builder/packer replacing `mkimg.awk`,
-      `dd`, `truncate`, `cp`, `xxd` and the TOC/store packer; gate the exact
-      shipped image byte-for-byte.
+- [x] `nanpack.nas`: raw-NaN product-body packer.  Reads the GOLD hex text
+      and guest word text over ATA PIO, writes boot 512 + kernel 64 KiB +
+      8*LMAX guest bytes to the IDE slave, patches LMAX last, and reproduces
+      the reference `mkimg.awk` body byte-for-byte.  Product `tools/build.sh`
+      uses it by default with a source-keyed native-body cache; full pack is
+      ~6 min, cached repeat build ~23 s.  `nanpack_gate` proves 4,096-word and
+      530,842-word bodies exactly.  Remaining: TOC/cartridge stores, and the
+      text-staging `cat`/`truncate` path moves to `nanfs`.
 - [ ] Raw-NaN filesystem image builder replacing `rootfs_seed.sh`,
       `mkbase.sh`, `nfix` packing and `mkall.sh` host orchestration.
 - [ ] Raw-NaN source-level self-host image builder: boot the native core,
@@ -1022,8 +1034,10 @@ exists but the production requirement is not met.
 3. [ ] Full 64-bit guest address space: bank directory beyond ADDRH=1,
    5-level host tables, high-address LD/ST, C-oracle differential, product
    tensor above 4 GiB.
-4. [ ] `nanpack.nas` + `nanfs` image builder: replace `mkimg.awk`/`dd`/
-   `truncate`/`xxd` in the product build; exact image gate.
+4. [x] `nanpack` product body: native packer, exact 4,096/530,842-word gate,
+   default `tools/build.sh` path, native-body cache.  [ ] `nanfs` staging:
+   replace the remaining host `cat`/`truncate`/`printf`/`od` and TOC/cart
+   stores with a native image/filesystem builder.
 5. [ ] Native source-level self-host image build: assembler + linker +
    packer + OTS in one boot, no host POSIX.
 6. [ ] Real 64-core AP bring-up (x86-64) with per-AP TSS/IST/timer/IPI and
