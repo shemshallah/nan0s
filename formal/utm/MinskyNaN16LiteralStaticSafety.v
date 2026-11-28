@@ -1,0 +1,195 @@
+(** * Static instruction safety for the fixture program
+
+    [lp_run_safe] checks fixed fields (register indices, immediates,
+    jump/call targets) and data-dependent fields (addresses, overflow,
+    flags).  This module closes the fixed half once for the whole
+    program: every instruction in [fixture_prog_full] satisfies the
+    static bounds, independent of the loaded tape window. *)
+
+From Coq Require Import List Arith Bool Lia NArith String.
+Import ListNotations.
+Open Scope nat_scope.
+
+From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
+  MinskyNaN16LiteralDecode MinskyNaN16LiteralBridge
+  MinskyNaN16LiteralStepBridge MinskyNaN16LiteralMemory
+  MinskyNaN16LiteralPuts MinskyNaN16LiteralLoader.
+
+Definition two16_nat : nat := 2 ^ 16.
+Definition two32_nat : nat := 2 ^ 32.
+
+Lemma two16_le_two32 : two16_nat <= two32_nat.
+Proof. unfold two16_nat, two32_nat. apply Nat.pow_le_mono_r; lia. Qed.
+
+Definition instr_static_ok (ins : InstrP) : bool :=
+  match ins with
+  | pCMP a b => (a <? 16) && (b <? 16)
+  | pJMP p target => target <? 99
+  | pSHL d a imm =>
+      (d <? 16) && negb (d =? 15) && (a <? 16) && (imm <? 32)
+  | pSHR d a imm =>
+      (d <? 16) && negb (d =? 15) && (a <? 16) && (imm <? 32)
+  | pADD d a b =>
+      (d <? 16) && negb (d =? 15) && (a <? 16) && (b <? 16)
+  | pSUB d a b =>
+      (d <? 16) && negb (d =? 15) && (a <? 16) && (b <? 16)
+  | pLD d a imm => (d <? 16) && (a <? 16)
+  | pST d a imm => (d <? 16) && (a <? 16)
+  | pMOVI d imm =>
+      (d <? 16) && negb (d =? 15) && (imm <? two16_nat)
+  | pBOOL tbl d a b =>
+      (tbl =? 8) && (d <? 16) && negb (d =? 15) && (a <? 16) && (b <? 16)
+  | pPUTC d => d <? 16
+  | pCALL target => target <? 99
+  | pRET => true
+  | pRETP p => true
+  | pHALT => true
+  end.
+
+Definition LPInstrStatic (ins : InstrP) : Prop :=
+  match ins with
+  | pCMP a b => a < 16 /\ b < 16
+  | pJMP p target => target < 99
+  | pSHL d a imm => d < 16 /\ d <> 15 /\ a < 16 /\ imm < 32
+  | pSHR d a imm => d < 16 /\ d <> 15 /\ a < 16 /\ imm < 32
+  | pADD d a b => d < 16 /\ d <> 15 /\ a < 16 /\ b < 16
+  | pSUB d a b => d < 16 /\ d <> 15 /\ a < 16 /\ b < 16
+  | pLD d a imm => d < 16 /\ a < 16
+  | pST d a imm => d < 16 /\ a < 16
+  | pMOVI d imm => d < 16 /\ d <> 15 /\ imm < two32_nat
+  | pBOOL tbl d a b =>
+      tbl = 8 /\ d < 16 /\ d <> 15 /\ a < 16 /\ b < 16
+  | pPUTC d => d < 16
+  | pCALL target => target < 99
+  | pRET => True
+  | pRETP p => True
+  | pHALT => True
+  end.
+
+Ltac solve_static H :=
+  repeat rewrite andb_true_iff in H;
+  repeat match goal with H0 : _ /\ _ |- _ => destruct H0 end;
+  repeat match goal with
+  | H0 : Nat.ltb ?a ?b = true |- _ => apply Nat.ltb_lt in H0
+  | H0 : Nat.eqb ?a ?b = true |- _ => apply Nat.eqb_eq in H0
+  | H0 : negb (Nat.eqb ?a ?b) = true |- _ =>
+      apply negb_true_iff in H0; apply Nat.eqb_neq in H0
+  end;
+  repeat split; try assumption; try exact I;
+  repeat match goal with
+  | H0 : ?a < two16_nat |- ?a < two32_nat =>
+      apply Nat.lt_le_trans with two16_nat;
+      [exact H0 | apply two16_le_two32]
+  end.
+
+Lemma static_cmp : forall a b,
+  instr_static_ok (pCMP a b) = true -> LPInstrStatic (pCMP a b).
+Proof. intros a b H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_jmp : forall p target,
+  instr_static_ok (pJMP p target) = true -> LPInstrStatic (pJMP p target).
+Proof. intros p target H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_shl : forall d a imm,
+  instr_static_ok (pSHL d a imm) = true -> LPInstrStatic (pSHL d a imm).
+Proof. intros d a imm H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_shr : forall d a imm,
+  instr_static_ok (pSHR d a imm) = true -> LPInstrStatic (pSHR d a imm).
+Proof. intros d a imm H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_add : forall d a b,
+  instr_static_ok (pADD d a b) = true -> LPInstrStatic (pADD d a b).
+Proof. intros d a b H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_sub : forall d a b,
+  instr_static_ok (pSUB d a b) = true -> LPInstrStatic (pSUB d a b).
+Proof. intros d a b H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_ld : forall d a imm,
+  instr_static_ok (pLD d a imm) = true -> LPInstrStatic (pLD d a imm).
+Proof. intros d a imm H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_st : forall d a imm,
+  instr_static_ok (pST d a imm) = true -> LPInstrStatic (pST d a imm).
+Proof. intros d a imm H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_movi : forall d imm,
+  instr_static_ok (pMOVI d imm) = true -> LPInstrStatic (pMOVI d imm).
+Proof. intros d imm H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_bool : forall tbl d a b,
+  instr_static_ok (pBOOL tbl d a b) = true -> LPInstrStatic (pBOOL tbl d a b).
+Proof. intros tbl d a b H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_putc : forall d,
+  instr_static_ok (pPUTC d) = true -> LPInstrStatic (pPUTC d).
+Proof. intros d H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_call : forall target,
+  instr_static_ok (pCALL target) = true -> LPInstrStatic (pCALL target).
+Proof. intros target H. unfold instr_static_ok in H. unfold LPInstrStatic. solve_static H. Qed.
+
+Lemma static_ret : instr_static_ok pRET = true -> LPInstrStatic pRET.
+Proof. intros H. unfold LPInstrStatic. exact I. Qed.
+
+Lemma static_retp : forall p,
+  instr_static_ok (pRETP p) = true -> LPInstrStatic (pRETP p).
+Proof. intros p H. unfold LPInstrStatic. exact I. Qed.
+
+Lemma static_halt : instr_static_ok pHALT = true -> LPInstrStatic pHALT.
+Proof. intros H. unfold LPInstrStatic. exact I. Qed.
+
+Lemma instr_static_ok_sound :
+  forall ins, instr_static_ok ins = true -> LPInstrStatic ins.
+Proof.
+  intros ins. destruct ins.
+  - apply static_cmp.
+  - apply static_jmp.
+  - apply static_shl.
+  - apply static_shr.
+  - apply static_add.
+  - apply static_sub.
+  - apply static_ld.
+  - apply static_st.
+  - apply static_movi.
+  - apply static_bool.
+  - apply static_putc.
+  - apply static_call.
+  - apply static_ret.
+  - apply static_retp.
+  - apply static_halt.
+Qed.
+
+Definition fixture_static_ok : bool :=
+  forallb instr_static_ok fixture_prog_full.
+
+Lemma fixture_static_ok_true : fixture_static_ok = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma forallb_static_nth :
+  forall (l : list InstrP) pc,
+    forallb instr_static_ok l = true ->
+    forall ins, nth_error l pc = Some ins -> instr_static_ok ins = true.
+Proof.
+  induction l as [|x xs IH]; intros pc H ins Hnth.
+  - destruct pc; simpl in Hnth; discriminate.
+  - simpl in H. apply andb_true_iff in H. destruct H as [Hx Hxs].
+    destruct pc as [|pc].
+    + simpl in Hnth. injection Hnth as ->. exact Hx.
+    + simpl in Hnth. eapply IH; [exact Hxs | exact Hnth].
+Qed.
+
+Theorem fixture_instructions_static :
+  forall pc ins,
+    nth_error fixture_prog_full pc = Some ins ->
+    LPInstrStatic ins.
+Proof.
+  intros pc ins Hnth.
+  apply instr_static_ok_sound.
+  eapply forallb_static_nth.
+  - exact fixture_static_ok_true.
+  - exact Hnth.
+Qed.
+
+Print Assumptions fixture_instructions_static.
