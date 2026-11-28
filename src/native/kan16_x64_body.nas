@@ -80,7 +80,8 @@
 .equ BOOLP    0x8118
 .equ APID     0x8110
 .equ ADDRH    0x811C
-.equ HI_IDX   0x2C00000
+.equ HI_IDX1  0x2C00000
+.equ HI_IDX2  0x27C0000
 .equ HI_MASK  0x7FFFFF
 core64_entry:
   CLD
@@ -347,9 +348,15 @@ h_ld:
   TEST %EDX,%EDX
   JZ @ld_norm
   CMP $1,%EDX
+  JE @ld_hi1
+  CMP $2,%EDX
   JNE @addr_fault
   AND $HI_MASK,%EAX
-  ADD $HI_IDX,%EAX
+  ADD $HI_IDX2,%EAX
+  JMP @ld_load
+ld_hi1:
+  AND $HI_MASK,%EAX
+  ADD $HI_IDX1,%EAX
   JMP @ld_load
 ld_norm:
   AND [MASKM],%EAX
@@ -377,9 +384,15 @@ h_st:
   TEST %EDX,%EDX
   JZ @st_norm
   CMP $1,%EDX
+  JE @st_hi1
+  CMP $2,%EDX
   JNE @addr_fault
   AND $HI_MASK,%EAX
-  ADD $HI_IDX,%EAX
+  ADD $HI_IDX2,%EAX
+  JMP @st_store
+st_hi1:
+  AND $HI_MASK,%EAX
+  ADD $HI_IDX1,%EAX
   JMP @st_store
 st_norm:
   AND [MASKM],%EAX
