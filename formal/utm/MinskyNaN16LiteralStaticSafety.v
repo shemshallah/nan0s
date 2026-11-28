@@ -205,6 +205,10 @@ Lemma lp_run_safe_one :
 Proof.
   intros c K.
   cbn [lp_run_safe].
+  assert (Hpc0 : lp_pc (lp_load_window c K) = 0) by reflexivity.
+  assert (Hhalt0 : lp_halted (lp_load_window c K) = false) by reflexivity.
+  rewrite Hpc0, Hhalt0.
+  cbn.
   rewrite lp_load_window_decode by lia.
   cbn [nth_error fixture_prog_full].
   split.
