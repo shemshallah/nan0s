@@ -351,6 +351,22 @@ Agent rule:
 - [ ] (nots) Add measured-boot PCR/event-log extension over boot, kernel, guest and service carts; gate replay to the same root plus out-of-order/rollback detection.
 <!-- AGENT-APPEND -->
 
+- [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
+      private state pages, per-AP host stacks; i386+x64 1/2/4 totals 0/1000/
+      3000 (`native_ap_guest_gate`).
+- [x] F20 ADDRH high-half bank: port 0x4E15, 0/1 ADDRH, 64 MiB bank at
+      0x18000000, `!A` otherwise; product n64 high tensor/dot; `addr_h_gate`.
+- [x] F21 Native guest cache and timer fast path: source-keyed native cache
+      (repeat build ~37 s), commit-able 530,842-word native guest, timer skip;
+      cold source-change emit still needs the decoded block translator.
+- [ ] F22 Full 64-bit guest address space: bank directory beyond ADDRH=1,
+      5-level host tables, >4 GiB high banks, LD/ST high addresses, C-oracle
+      differential, product tensor above 4 GiB.
+- [ ] F23 In-product decoded block cache/translator: PC+raw-word instruction
+      cache, basic-block chaining, superinstructions; cold native emit targets
+      <5 min then <1 min; current assembler limits on the cache block must be
+      resolved (or the block cache implemented in the guest translator).
+
 ## P0. ISO C parity (language + library + ABI)
 
 ### P0.1 Vendored c-testsuite
@@ -697,3 +713,327 @@ Plan and component census: `spec/TCL_SQLITE_OFFICIAL_SUITE.md`.
       spawn/kill/priority hooks).
 - [ ] No host/phone path in product or acceptance gates; neutral build dirs
       only.
+
+## G. Frontier OS master build specification
+
+This section is the architecture contract for a production-grade, raw-NaN
+operating system that can host frontier inference and agent workloads.  The
+F/P queues below are the detailed work units; this section says what the
+finished system must contain and what "done" means.  Prototype gates are
+labeled `[x]` only when they run on the native substrate; `[~]` means a gate
+exists but the production requirement is not met.
+
+### G0. System contract
+
+- [x] Raw-NaN product: no C/POSIX/ELF runtime in the product; C only under
+      `src/tests` as an oracle.  `noc_product_gate`, native boot gates PASS.
+- [x] Same guest image on 32-bit flat protected mode and x86-64 long mode;
+      byte-identical ISA output and product boot (`core32_64_parity_gate`).
+- [x] Both native cores start APs, run guest contexts on APs, and expose
+      nansmp atomics; `native_ap_gate` + `native_ap_guest_gate` PASS 1/2/4.
+- [x] Native `nhost` is the default guest producer; native output matches the
+      oracle word stream and packs byte-for-byte to the shipped image.
+- [~] Production scope: single-node memory-centric inference/agent appliance.
+      No frontier-training, GPU-throughput or hyperscale-fabric claim until
+      the accelerator/fabric gates pass.
+- [ ] Define a machine-readable capability manifest for every build: ISA
+      revision, native core used, memory model, storage/network/accelerator
+      devices, model/runtime ABI, and security state.
+
+### G1. Boot, firmware, hardware
+
+- [x] BIOS floppy/IDE boot chain, native boot sector, manifest + Winternitz
+      OTS verification before guest entry (`boot_chain_gate`, `ots_gate`).
+- [x] E820/PMEM map, runtime word mask, 4 PiB physical / 128 PiB virtual
+      memory plan (`mem64_gate`), NUMA topology (`nnuma_gate`).
+- [x] 32-bit native AP startup, x64 long-mode AP startup, x64 AP guest
+      contexts (per-AP 4-level tables and private state pages).
+- [ ] UEFI boot path (PE/COFF loader, GOP framebuffer, Secure Boot
+      measurement, exit boot services) with the same NaN core.
+- [ ] ACPI: MADT/x2APIC clusters, SRAT/SLIT/HMAT, MCFG/ECAM, HPET, FADT,
+      DSDT power/thermal, SMM/SMI policy, NMI/MCE.
+- [ ] Multi-arch boot: AArch64 (EL2/EL1, GICv3, PSCI, stage-1 tables) and
+      RISC-V (SBI, PLIC/AIA, Sv39/Sv48) native cores with the same NaN ISA.
+- [ ] Real-hardware support matrix and burn-in: PC x86-64, server 2/4-socket,
+      ARM64 server, RISC-V board, QEMU reference.
+- [ ] Firmware update, microcode update, A/B boot slots, rollback protection,
+      boot failure budget, recovery console.
+
+### G2. Hermetic raw-NaN toolchain — replace the host build
+
+- [x] Native unified assembler `nasm1`/`src/prog/nasm.nas`; collision-proof
+      label table; full 51-file guest exact; in-shell `asm`.
+- [x] `nhost` self-hosts to a 4,532-word fixed point; native full guest emit
+      and source-keyed cache; `NHOST_BUILD=1` default.
+- [x] Native GOLD producer for the 32-bit and x64 cores; `nan_cli` only a
+      comparator; source-derived GOLD gates.
+- [x] Native image verifier: SHA-256 + Winternitz-4 OTS + HMAC; manifest at
+      LBA 120, anchor at LBA 128; `ots_gate`.
+- [ ] `nanpack.nas`: raw-NaN image builder/packer replacing `mkimg.awk`,
+      `dd`, `truncate`, `cp`, `xxd` and the TOC/store packer; gate the exact
+      shipped image byte-for-byte.
+- [ ] Raw-NaN filesystem image builder replacing `rootfs_seed.sh`,
+      `mkbase.sh`, `nfix` packing and `mkall.sh` host orchestration.
+- [ ] Raw-NaN source-level self-host image builder: boot the native core,
+      read a source bundle, assemble/link/pack/sign/write a complete bootable
+      image without any host POSIX tool.
+- [ ] Replace `awk`/`sed`/`grep`/`sha256sum`/`openssl` in the **product build
+      path** with `nhost`, `nanpack`, `nanfs`, native SHA/OTS and native
+      compare/hash tools; keep host shell only for test orchestration.
+- [ ] A bootstrap chain that starts from a 512-byte boot sector and reaches
+      the full toolchain with only NaN code and the checked-in byte anchors.
+- [ ] Reproducible builds: deterministic timestamps/ordering/keys; independent
+      rebuild compares SHA-256 and OTS root; `nverify` full-image rebuild.
+- [ ] Native linker/relocator, object format, symbol table, archive/library
+      format, disassembler, debug-info format, and a native `make` equivalent.
+- [ ] Native TCC/ncc backend and self-hosted C compiler chain remain as
+      compatibility targets, not product-runtime dependencies.
+
+### G3. CPU, ISA, dual 32/64, accelerators
+
+- [x] NaN16 ISA with 32-bit payloads; scalar/vector families; DP4B/VDP4B4;
+      SSE2/AVX2 native lowerings; AVX2 feature steer.
+- [x] 32-bit and x64 native cores boot the same 530,842-word guest; AP guest
+      contexts on both; nansmp CAS/fetch-add.
+- [x] ADDRH high-half bank (port 0x4E15): 0 = low G, 1 = 64 MiB bank at
+      0x18000000, other values `!A`; product n64 high tensor/dot.
+- [ ] Full 64-bit guest effective addresses: ADDRH `(hi,lo)` as a true 64-bit
+      word index; 5-level host tables; 1 GiB pages; high banks beyond 4 GiB;
+      C-oracle differential.
+- [ ] AVX-512 and AMX lowerings for DP4B/VDP4B4/GEMM; NEON/SVE and RVV
+      lowerings; runtime feature matrix and trap-not-scalarize rule.
+- [ ] GPU/NPU compute ABI and drivers: PCIe ECAM, BARs, MSI-X, IOMMU,
+      VRAM allocation, command queues, DMA fences, reset, firmware.
+- [ ] Accelerator fallbacks: exact scalar/vector reference for every kernel;
+      no silent precision/lane-order changes.
+- [ ] Dual-core operation policy: one guest ABI, per-core feature detection,
+      deterministic results across 32-bit and x64 hosts, and a build that
+      selects the host core without changing the guest.
+
+### G4. Memory and frontier RAM
+
+- [x] 64-bit `(lo,hi)` arena/tensor/matmul, 4 GiB crossings, per-NUMA heaps,
+      4096-core scale, huge pages; gates on C + native.
+- [x] ADDRH bank and product high-half tensor/dot.
+- [ ] 4 PiB physical direct map, 128 PiB virtual, 5-level paging, 1 GiB
+      leaves; native host tables and load/store on high addresses.
+- [ ] Per-NUMA 4 KiB/2 MiB/1 GiB allocator with free/high-water accounting,
+      compaction/coalescing, fragmentation metrics, no-cross-node rules.
+- [ ] CXL/PMEM/ACPI-reclaim tiers with migration/eviction; memory hotplug;
+      ECC/RAS error containment; poison pages; MCE recovery.
+- [ ] Memory objects/capabilities: read-only weight roots, per-agent KV,
+      sealed checkpoints, COW/fork, quotas, OOM policy, swap/compression.
+- [ ] 16 KiB per-core stacks at 4096 cores; guard pages; per-core TLS;
+      interrupt/exception stacks and IST.
+- [ ] Memory bandwidth/latency benchmarks and NUMA placement policy tied to
+      actual tokens/s; hugepage-backed model and KV paths.
+
+### G5. Storage and model store
+
+- [x] NVMe queue pairs, doorbells, 64-bit LBA, TRIM/FLUSH, completion and
+      wrap; `nnvme_gate`.
+- [x] NANFS/NaNFS volume and shell file commands; block image replication.
+- [ ] Production block layer: partitions/GPT, multi-namespace, queue depth,
+      MSI-X, hotplug, reset, SMART/health, secure erase, power-loss flush.
+- [ ] NANFS v2: journal/COW, crash consistency, snapshots, clones, quotas,
+      compression, encryption, checksums, repair/scrub, defrag/TRIM.
+- [ ] Model store: content-addressed blobs, dedup, read-only weight roots,
+      streaming multi-TB weights, mmap/zero-copy, eviction/tiering, pinning.
+- [ ] RAID/erasure and replication; SSD FTL awareness; tiered NVMe/PMEM/HDD;
+      object-store gateway (S3-compatible) and NFS export.
+- [ ] Key management: per-volume keys, sealed model keys, attestation-bound
+      unlock, key rotation, secure erase, anti-rollback metadata.
+- [ ] Storage performance: queue-depth/IOPS/bandwidth gates, model load
+      latency, KV checkpoint throughput, crash/power-cut tests.
+
+### G6. Networking and fabric
+
+- [x] NANNet message ABI, RDMA send/recv/write/read, remote KV, stale-rkey
+      rejection, checkpoint epochs; `nfabric_gate`.
+- [ ] NIC drivers: virtio-net, Intel/AMD/Mellanox, MSI-X, RSS, checksum/
+      segmentation offload, SR-IOV, hotplug.
+- [ ] IPv4/IPv6, ARP/NDP, DHCP, DNS, UDP/TCP, sockets, loopback, routing,
+      firewalling, NAT, multicast; deterministic network stack tests.
+- [ ] TLS 1.3/QUIC/HTTP/1.1/HTTP/2/3, OpenAI-compatible and gRPC serving
+      APIs, authn/authz, quotas, rate limits, streaming responses.
+- [ ] RoCE/InfiniBand/NVLink, collectives (all-reduce/all-gather/broadcast),
+      multi-node KV/checkpoint transport, tensor/pipeline parallel inference.
+- [ ] Time synchronization (PTP/NTP), deterministic trace clocks, network
+      fault injection, partition/rejoin, congestion control.
+- [ ] Remote attestation and tenant isolation across the fabric.
+
+### G7. Scheduling, SMP, real-time
+
+- [x] 4096-core NanCore topology, x2APIC ids, online/ready bitmaps, 16 KiB
+      stacks; `ncscale_gate`.
+- [x] nansmp 2/4-CPU S1 transcripts, native CAS/fetch-add/fence, AP guest
+      contexts on both native cores, product `nansched_nansmp` binding.
+- [ ] Real-hardware 64/128/4096-core bring-up with per-AP TSS/IST, LAPIC
+      timer, reschedule IPI, EOI, TLB shootdown and CR3 generations.
+- [ ] nansched policy: WFQ/EDF, affinity masks, NUMA/cache-color placement,
+      work stealing, migration, budgets/deadlines, preemption, isolation.
+- [ ] Real-time classes, latency histograms, isolation from batch inference,
+      watchdog per core, CPU hotplug, idle/power states.
+- [ ] Deterministic scheduling/replay across cores and generations.
+
+### G8. Security, capabilities, isolation, attestation
+
+- [x] Capability generations/revocation, per-agent address spaces, W^X/NX,
+      sandbox/fuzz, malformed corpus; `nsecure_gate`, `nagent_gate`.
+- [ ] Per-agent CR3/PML4 roots with PCID/ASID, SMEP/SMAP/WP, TLB shootdown on
+      revoke/rebind, stale-TLB race gates.
+- [ ] Capability handle salts/global ids; cross-agent forgery rejection;
+      revocation epoch fences; audit trail.
+- [ ] Measured boot + TPM 2.0 PCRs + remote attestation; sealed keys;
+      anti-rollback; secure update; recovery.
+- [ ] Multi-tenant isolation: memory/CPU/device quotas, side-channel
+      mitigations, kernel/user boundaries, syscall filtering.
+- [ ] Formal models for capability/capability-revocation, scheduler
+      isolation, and the loader; proof-carrying block certificates.
+- [ ] Fuzz/penetration/red-team gates; no network service without auth.
+
+### G9. Frontier AI runtime and serving
+
+- [x] GGUF v3/safetensors import, BPE tokenizer, RMSNorm, Q4/Q8 GEMV,
+      deterministic sampler, tiny model token gate; `ngguf_gate`,
+      `ntok_gate`, `nmodel_gate`, `nsafetensors_gate`.
+- [x] One-head attention, RoPE, softmax, fused Q4xQ8 QK^T; `nattn_gate`.
+- [x] Paged KV 2 MiB blocks, incremental decode, generation/remap/eviction;
+      `npaged_gate`.
+- [x] MoE top-2 routing/capacity/placement; `nmoe_gate`.
+- [x] Speculative decoding, tree speculation, COW prefix tree/DAG/Merkle,
+      live generations, multi-agent WFQ; `nspec_gate`, `nspectree_gate`,
+      `nkvgen_gate`, `nkvtree_gate`, `nkvdag_gate`, `nkvmerkle_gate`,
+      `ngen_gate`, `nsym_gate`.
+- [x] Trace/replay hash chain, deterministic RNG, divergence bisection,
+      checkpoint/restore; `nreplay_gate`.
+- [ ] Production model loader: multi-file GGUF/safetensors/ONNX, dtype/shape/
+      offset validation, f16/bf16/fp8, Q4/Q5/Q8 variants, per-block scales.
+- [ ] Multi-head/GQA/MQA attention, chunked prefill, continuous batching,
+      paged prefix cache, KV compression, long-context 128k/1M, exact
+      numerics and memory budget.
+- [ ] Sampling/tooling: top-k/top-p/min-p/typical, repetition penalties,
+      constrained/JSON output, function/tool calls, chat templates, stop
+      sequences, logprobs.
+- [ ] Serving: OpenAI-compatible REST + gRPC, streaming SSE, auth, quotas,
+      multi-tenant model routing, model hot-swap/generations, health/metrics,
+      backpressure, admission control, request cancellation.
+- [ ] Embeddings/rerank, vision/audio/multimodal encoders, OCR, speech;
+      evaluation harness; safety filters; prompt-injection defenses.
+- [ ] Distributed inference: tensor/pipeline/expert parallelism, weight
+      streaming, remote KV, collectives, deterministic all-reduce.
+- [ ] Training/fine-tuning is explicitly out of scope for the first product;
+      any training claim needs a separate optimizer/data/collective plan.
+- [ ] Tokens/s, TTFT, TPOT, batch throughput, memory/KV footprint and
+      cost/token benchmarks on named hardware; no unmeasured claims.
+
+### G10. OS services, POSIX, userland, GUI
+
+- [x] NANIX shell, files/dirs, pipes/redirection, jobs, env, terminal,
+      compiler/asm in shell, GUI desktop and Terminal; existing gates.
+- [ ] POSIX process/thread ABI: fork/exec/wait, signals, mmap/mprotect,
+      futexes, file descriptors, sockets, poll/epoll, timers, rlimits.
+- [ ] libc/libm/libpthread parity; dynamic linker/loader; shared libraries;
+      package manager with signed packages and dependency solving.
+- [ ] Coreutils, tar/gzip, editors, git, ssh, curl, Python, Tcl, SQLite,
+      compilers/debuggers; the official suites (P0.8) green.
+- [ ] GUI: compositor, multi-window, clipboard, drag/drop, accessibility,
+      input methods, high-DPI, GPU-accelerated rendering, browser engine,
+      IDE/editor, terminal multiplexing.
+- [ ] User/tenant model, login, permissions, quotas, audit, backups,
+      install/upgrade/rollback, recovery shell.
+- [ ] Native package/build service: reproducible source packages, signed
+      indexes, delta updates, A/B deployment.
+
+### G11. Observability, operations, reliability
+
+- [x] Per-core/agent stats, quota/OOM, trace rings, deterministic health;
+      `nobs_gate`; NANDBG debugger and GUI monitor.
+- [ ] Production telemetry: metrics/Prometheus, structured logs, tracing,
+      flamegraphs, tokens/s dashboards, alerting, audit export.
+- [ ] Panic dump, core dump, kdump/kexec, watchdog, NMI/MCE, crash
+      consistency, power-loss recovery, A/B update, rollback.
+- [ ] Capacity planning: memory/KV/weights/queue admission, tenant quotas,
+      SLAs, fairness, cost accounting, chargeback.
+- [ ] Support bundle, remote diagnostics (opt-in), fleet upgrade, config
+      management, secrets rotation.
+- [ ] Fault injection: CPU/memory/disk/network/accelerator failures,
+      partition/rejoin, poison pages, thermal/power events.
+
+### G12. Performance and implementation quality
+
+- [x] Native 32/64 cores, AP guest contexts, nansmp atomics, APIC/timer;
+      source cache; timer fast path; DP4B/VDP4B4 SSE2/AVX2.
+- [ ] In-product decoded block cache/translator: decode once, validate once,
+      execute tokens/blocks; superinstruction fusion; exact step budget;
+      cold native emit target <5 min, then <1 min.
+- [ ] Block chaining/loop back-edges, register allocation for translated
+      blocks, direct-threaded dispatch, branch prediction hints.
+- [ ] AVX-512/AMX/NEON/SVE/RVV GEMM and attention kernels; GPU/NPU backends.
+- [ ] Memory bandwidth, cache/TLB, NUMA, hugepage, KV layout and batching
+      benchmarks; tokens/s and latency on named hardware.
+- [ ] Build performance: native nhost cold emit, nanpack, link, sign, test
+      times; cache keys and hermetic reproducibility.
+- [ ] Code quality: one source of truth per subsystem, no generated host
+      artifacts in the product, no dead paths, documentation per gate.
+
+### G13. Verification, testing, formal
+
+- [x] Differential C/native ISA gates, 530,842-word guest exact, GOLD
+      source-derived, signed images, native boot/AP/parity gates, CPU-serious
+      aggregate.
+- [x] Coq/UTM trace anchors and reproducible build checks (partial; coqc
+      optional).
+- [ ] Full-image reproducible build twice in a hermetic environment; compare
+      SHA/OTS; fail on staleness.
+- [ ] Independent translator oracle, randomized block fuzzing, proof-carrying
+      block certificates; checked bytes for pinned loop blocks.
+- [ ] Formal: loader, capability revocation, scheduler isolation, memory
+      model, NaN ISA semantics; coqchk in CI when available.
+- [ ] Hardware-in-the-loop CI across x86-64/ARM64/RISC-V, 1/2/4/64/4096
+      cores, NVMe/network/accelerator matrices.
+- [ ] Security fuzz/red-team, chaos/fault injection, soak/thermal/power tests.
+- [ ] Every frontier claim has a reproducible benchmark and a named host.
+
+### G14. Productization and ecosystem
+
+- [ ] Installer, first-boot wizard, recovery, upgrade, licensing/entitlement,
+      support tooling.
+- [ ] SDKs: NaN ABI, model import, tool/agent API, serving API, tracing API;
+      language bindings without a POSIX runtime dependency.
+- [ ] Documentation: architecture, security whitepaper, operator guide,
+      model compatibility matrix, benchmark reports.
+- [ ] Certification/validation: reproducible builds, signed SBOM, CVE process,
+      security response, export/compliance.
+- [ ] Hardware/accelerator partner matrix and driver certification.
+- [ ] Reference workloads: 7B/70B/405B Q4/Q8 inference, 128k context, MoE,
+      speculative decode, multi-agent appliance; measured tokens/s and cost.
+- [ ] Business/ops: appliance image, fleet management, telemetry opt-in,
+      support contracts; no overclaim beyond measured gates.
+
+## H. Immediate next steps (ordered, gated)
+
+1. [x] x64 AP guest contexts, ADDRH high bank, timer fast path, native cache.
+2. [ ] In-product decoded block cache/translator: start with a
+   PC+raw-word instruction cache on the 32-bit core, measure nhost self-host
+   and full guest emit, then basic-block chaining; target <5 min cold emit.
+3. [ ] Full 64-bit guest address space: bank directory beyond ADDRH=1,
+   5-level host tables, high-address LD/ST, C-oracle differential, product
+   tensor above 4 GiB.
+4. [ ] `nanpack.nas` + `nanfs` image builder: replace `mkimg.awk`/`dd`/
+   `truncate`/`xxd` in the product build; exact image gate.
+5. [ ] Native source-level self-host image build: assembler + linker +
+   packer + OTS in one boot, no host POSIX.
+6. [ ] Real 64-core AP bring-up (x86-64) with per-AP TSS/IST/timer/IPI and
+   TLB shootdown; then 4096-core simulation parity.
+7. [ ] Production storage: NANFS v2 journal/COW/snapshots/encryption + NVMe
+   multi-queue/hotplug/SMART; model store streaming.
+8. [ ] Production serving: multi-head/GQA attention, continuous batching,
+   paged prefix cache, OpenAI/gRPC API, TLS/QUIC, quotas.
+9. [ ] Security: measured boot/TPM attestation, capability salt/shoodown,
+   multi-tenant isolation, audit.
+10. [ ] Accelerator: PCIe/IOMMU/MSI-X, VRAM, one GPU/NPU backend, exact
+    fallback and measured tokens/s.
+11. [ ] Reproducible/hermetic full-image build + formal/fuzz/soak CI.
+12. [ ] Update the capability manifest and frontier claims only after the
+    corresponding gates pass.
