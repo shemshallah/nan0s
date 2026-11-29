@@ -2335,3 +2335,25 @@ Proof.
 Qed.
 
 Print Assumptions halt_word_L6.
+
+(** ** Generic memory projections
+
+    These avoid reducing the large raw prefix states when relating the
+    control cells. *)
+
+Lemma literal_lp_mem_pCALL :
+  forall L t, lp_mem (lp_exec L (pCALL t)) = lp_mem L.
+Proof. reflexivity. Qed.
+
+Lemma literal_lp_mem_pMOVI :
+  forall L d imm, lp_mem (lp_exec L (pMOVI d imm)) = lp_mem L.
+Proof. reflexivity. Qed.
+
+Lemma literal_lp_mem_pST :
+  forall L d a imm,
+    lp_mem (lp_exec L (pST d a imm)) =
+    mem_set (lp_mem L) (lget_reg (lp_reg L) a + imm)
+      (nan_mkwordN (lget_regN (lp_reg L) d) 10).
+Proof. reflexivity. Qed.
+
+Print Assumptions literal_lp_mem_pST.
