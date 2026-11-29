@@ -316,3 +316,76 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_safe_two.
+
+(** ** The first store step *)
+
+Lemma lget_reg_lset_word_neq :
+  forall (r : list N) i v j,
+    j <> i ->
+    lget_reg (lset_word r i v) j = lget_reg r j.
+Proof.
+  intros. unfold lget_reg.
+  rewrite lget_regN_lset_word_neq by exact H.
+  reflexivity.
+Qed.
+
+Lemma lp_run_safe_three :
+  forall c K,
+    lp_run_safe 3 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  change (lp_run_safe (S 2) (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_S.
+  - reflexivity.
+  - rewrite (loaded_pc0 c K). exact (loaded_decode0 c K).
+  - rewrite (loaded_pc0 c K). reflexivity.
+  - apply LPInstrSide_movi; [lia | lia | exact one_lt_two32].
+  - change (lp_run_safe (S 1)
+      (lp_exec (lp_load_window c K) (pMOVI 13 1)) fixture_prog_full).
+    eapply lp_run_safe_S.
+    + reflexivity.
+    + exact (after_movi_decode1 c K).
+    + rewrite (after_movi_pc1 c K). reflexivity.
+    + apply LPInstrSide_movi;
+        [lia | lia | pose proof le_256_two32; lia].
+    + change (lp_run_safe (S 0)
+        (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                 (pMOVI 1 5)) fixture_prog_full).
+      eapply lp_run_safe_S.
+      * reflexivity.
+      * assert (Hpc2 :
+          lp_pc (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                         (pMOVI 1 5)) = 2) by reflexivity.
+        assert (Hmem2 :
+          lp_mem (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                          (pMOVI 1 5)) =
+          lp_mem (lp_load_window c K)) by reflexivity.
+        rewrite Hpc2, Hmem2.
+        rewrite lp_load_window_decode by lia.
+        reflexivity.
+      * assert (Hpc2 :
+          lp_pc (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                         (pMOVI 1 5)) = 2) by reflexivity.
+        rewrite Hpc2. reflexivity.
+      * change (1 < 16 /\ 0 < 16 /\
+                lget_reg
+                  (lp_reg (lp_exec
+                    (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                    (pMOVI 1 5))) 0 + 100 < 4366).
+        split; [lia | split; [lia |]].
+        assert (Hreg :
+          lget_reg
+            (lp_reg (lp_exec
+              (lp_exec (lp_load_window c K) (pMOVI 13 1))
+              (pMOVI 1 5))) 0 = 0).
+        { change (lget_reg
+            (lset_word (lset_word regs0 13 (N.of_nat 1))
+                       1 (N.of_nat 5)) 0 = 0).
+          rewrite (lget_reg_lset_word_neq _ 1 _ 0) by lia.
+          rewrite (lget_reg_lset_word_neq _ 13 _ 0) by lia.
+          unfold lget_reg. rewrite lget_regN_regs0. reflexivity. }
+        rewrite Hreg. lia.
+      * cbn. exact I.
+Qed.
+
+Print Assumptions lp_run_safe_three.
