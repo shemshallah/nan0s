@@ -387,9 +387,12 @@ Agent rule:
 - [ ] F27 x64 product-boot verification: the x64 core still loads the guest
       without checking the manifest/OTS.  A direct port of the 32-bit verifier
       block is rejected by nasm1 on the expanded x64 source (label/parse
-      budget near the verifier), so this needs a purpose-built 64-bit verifier
-      or a larger assembler label/source budget.  Until then x64 boots are
-      measured by the host `ots_gate`/parity gates, not by the x64 core itself.
+      behavior), so this needs a purpose-built 64-bit verifier or a fixed
+      assembler path.  [x] Host assurance: `manifest_verify.sh` verifies
+      region digests, root, OTS, HMAC and anchor for any image;
+      `ots_x64_gate` proves a signed x64 product image, a clean x64 boot, and
+      12 byte-level mutations rejected by the host verifier.  In-core
+      enforcement remains open.
 - [x] F24 Native product packer: `src/tools/nanpack.nas` + committed
       `src/tools/nanpack.nan`; ATA text read, hex/word parse, boot/kernel/
       guest body, LMAX-last publication; `nanpack_gate` byte-exact 4,096 and
