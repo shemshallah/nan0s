@@ -1763,3 +1763,207 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_safe_eleven.
+
+
+(** ** pc 37: CMP 1 0 *)
+
+Lemma after_ld_pc37 :
+  forall c K,
+    lp_pc (lp_exec
+      (lp_exec
+      (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100))
+      (pCALL 36))
+      (pLD 1 0 102)) = 37.
+Proof. reflexivity. Qed.
+
+Lemma after_ld_mem :
+  forall c K,
+    lp_mem (lp_exec
+      (lp_exec
+      (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100))
+      (pCALL 36))
+      (pLD 1 0 102)) =
+    lp_mem (lp_exec
+      (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100))
+      (pCALL 36)).
+Proof. reflexivity. Qed.
+
+Lemma after_ld_decode37 :
+  forall c K,
+    decode_word_p
+      (mem_get (lp_mem (lp_exec
+      (lp_exec
+      (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100))
+      (pCALL 36))
+      (pLD 1 0 102))) (lp_pc (lp_exec
+      (lp_exec
+      (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100))
+      (pCALL 36))
+      (pLD 1 0 102)))) =
+    Some (pCMP 1 0).
+Proof.
+  intros.
+  rewrite (after_ld_pc37 c K).
+  change (decode_word_p
+    (mem_get (lp_mem (lp_exec
+      (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100))
+      (pCALL 36))) 37) =
+    Some (pCMP 1 0)).
+  rewrite (after_call36_mem c K).
+  change (decode_word_p
+    (mem_get (lp_mem (lp_exec
+      (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100))
+      (pCALL 36))) 37) =
+    Some (pCMP 1 0)).
+  assert (H37 : 37 < 99) by lia.
+  rewrite (run100_entry_decode c K 37 H37).
+  reflexivity.
+Qed.
+
+Lemma LPInstrSide_cmp :
+  forall L a b,
+    a < 16 -> b < 16 ->
+    LPInstrSide L (pCMP a b).
+Proof.
+  intros. unfold LPInstrSide. repeat split; assumption.
+Qed.
+
+Lemma lp_run_eleven_eq :
+  forall c K,
+    lp_run 11 (lp_load_window c K) =
+    (lp_exec
+      (lp_exec
+      (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100))
+      (pCALL 36))
+      (pLD 1 0 102)).
+Proof. reflexivity. Qed.
+
+Lemma lp_run_safe_twelve :
+  forall c K,
+    lp_run_safe 12 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  change (lp_run_safe (11 + 1) (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_append.
+  - apply lp_run_safe_eleven.
+  - rewrite (lp_run_eleven_eq c K).
+    eapply lp_run_safe_one_step.
+    + reflexivity.
+    + exact (after_ld_decode37 c K).
+    + rewrite (after_ld_pc37 c K). reflexivity.
+    + apply LPInstrSide_cmp; lia.
+Qed.
+
+Print Assumptions lp_run_safe_twelve.
