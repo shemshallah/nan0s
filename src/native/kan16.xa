@@ -80,6 +80,18 @@
 .equ HI_IDX1  0x2C00000
 .equ HI_IDX2  0x27C0000
 .equ HI_MASK  0x7FFFFF
+; SHA-256 service ports 0x4E16..0x4E1A (build/attestation helper):
+;   0x4E16 OUT source word address
+;   0x4E17 OUT byte count (multiple of 4, <= 8 MiB)
+;   0x4E18 OUT destination word address (8 words = 32-byte digest)
+;   0x4E19 OUT command 1 = SHA-256
+;   0x4E1A IN  status 1 = done, 0 = rejected
+; The scratch buffer is at 64 MiB, so the VM needs at least 128 MiB.
+.equ SHAGBUF  0x4000000
+.equ SHAPSRC  0xC800
+.equ SHAPLEN  0xC804
+.equ SHAPDST  0xC808
+.equ SHAPSTAT 0xC80C
 _start:
   CLD
   CALL @sse_init
@@ -3008,7 +3020,7 @@ h_outl_full:
   AND $0xFFFF,%EDX
   CMP $0x4E00,%EDX
   JB @ol_raw
-  CMP $0x4E15,%EDX
+  CMP $0x4E1A,%EDX
   JA @ol_raw
   ; 0x4E08..0x4E0F are the nansmp/SMP services, not KABI entry ports.
   ; Skip the KENTRY/KIN gate so a product with a real kernel entry can use
@@ -3064,6 +3076,14 @@ ol_store:
   JE @loop
   CMP $0x4E15,%EDX
   JE @ol_addrh
+  CMP $0x4E16,%EDX
+  JE @ol_shasrc
+  CMP $0x4E17,%EDX
+  JE @ol_shalen
+  CMP $0x4E18,%EDX
+  JE @ol_shadst
+  CMP $0x4E19,%EDX
+  JE @ol_shago
   MOV %EAX,[KDATA]
   MOV %EAX,[DATAB]
   JMP @loop
@@ -3097,6 +3117,67 @@ ol_apgo:
   JMP @loop
 ol_addrh:
   MOV %EAX,[ADDRH]
+  JMP @loop
+ol_shasrc:
+  MOV %EAX,[SHAPSRC]
+  JMP @loop
+ol_shalen:
+  MOV %EAX,[SHAPLEN]
+  JMP @loop
+ol_shadst:
+  MOV %EAX,[SHAPDST]
+  JMP @loop
+ol_shago:
+  MOVL $0,[SHAPSTAT]
+  CMP $1,%EAX
+  JNE @loop
+  MOV [SHAPLEN],%ECX
+  TEST %ECX,%ECX
+  JZ @loop
+  TEST $3,%ECX
+  JNZ @loop
+  CMP $0x800000,%ECX
+  JA @loop
+  PUSH %EAX
+  PUSH %EBX
+  PUSH %ECX
+  PUSH %EDX
+  PUSH %ESI
+  PUSH %EDI
+  PUSH %EBP
+  MOV [SHAPSRC],%ESI
+  MOV $SHAGBUF,%EDI
+  MOV %ECX,%EDX
+osha_g:
+  MOV [G+ESI*8+2],%EAX
+  MOV %EAX,[EDI]
+  ADD $4,%EDI
+  ADD $4,%ESI
+  SUB $4,%EDX
+  JA @osha_g
+  MOV $SHAGBUF,%ESI
+  MOV %ECX,%EBP
+  PUSH %ECX
+  CALL @sha_hash
+  POP %ECX
+  MOV [SHAPDST],%EDI
+  MOV $SHAH,%ESI
+  MOV $8,%ECX
+osha_w:
+  MOV [ESI],%EAX
+  MOV %EAX,[G+EDI*8+2]
+  ADD $4,%ESI
+  INC %EDI
+  DEC %ECX
+  JNZ @osha_w
+  MOVL $1,[SHAPSTAT]
+  POP %EBP
+  POP %EDI
+  POP %ESI
+  POP %EDX
+  POP %ECX
+  POP %EBX
+  POP %EAX
   JMP @loop
 ol_ipi:
   MOVL $0,[KDATA]
@@ -3141,7 +3222,7 @@ h_inl_full:
   AND $0xFFFF,%EDX
   CMP $0x4E00,%EDX
   JB @il_raw
-  CMP $0x4E15,%EDX
+  CMP $0x4E1A,%EDX
   JA @il_raw
   CMP $0x4E00,%EDX
   JE @il_kentry
@@ -3185,6 +3266,8 @@ h_inl_full:
   JE @il_apic
   CMP $0x4E15,%EDX
   JE @il_addrh
+  CMP $0x4E1A,%EDX
+  JE @il_shastat
   MOV [KDATA],%EBX
   JMP @st
 il_apmap:
@@ -3207,6 +3290,9 @@ il_apic:
   JMP @st
 il_addrh:
   MOV [ADDRH],%EBX
+  JMP @st
+il_shastat:
+  MOV [SHAPSTAT],%EBX
   JMP @st
 il_kentry:
   MOV [KENTRY],%EBX
