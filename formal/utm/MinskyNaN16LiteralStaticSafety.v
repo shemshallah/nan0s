@@ -2250,3 +2250,88 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_safe_thirteen.
+
+
+(** ** Manual halt-cell value *)
+
+Lemma after_st101_regN0 :
+  forall c K,
+    lget_regN (lp_reg (lp_exec
+        (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166))
+        (pST 1 0 101))) 0 = 0%N.
+Proof.
+  intros.
+  change (lget_regN
+    (lset_word
+      (lset_word (lset_word regs0 13 (N.of_nat 1)) 1 (N.of_nat 5))
+      1 (N.of_nat 166)) 0 = 0%N).
+  repeat rewrite lget_regN_lset_word_neq by lia.
+  apply lget_regN_regs0.
+Qed.
+
+Lemma halt_word_L6 :
+  forall c K,
+    mem_get
+      (lp_mem (lp_exec (lp_exec
+        (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166))
+        (pST 1 0 101)) (pST 0 0 102))) 102 =
+    nan_mkwordN 0%N 10.
+Proof.
+  intros.
+  change (mem_get
+    (mem_set (lp_mem (lp_exec
+        (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166))
+        (pST 1 0 101)))
+      (lget_reg (lp_reg (lp_exec
+        (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166))
+        (pST 1 0 101))) 0 + 102)
+      (nan_mkwordN (lget_regN (lp_reg (lp_exec
+        (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166))
+        (pST 1 0 101))) 0) 10)) 102 =
+    nan_mkwordN 0%N 10).
+  assert (Haddr : lget_reg (lp_reg (lp_exec
+        (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166))
+        (pST 1 0 101))) 0 + 102 = 102).
+  { rewrite (after_st101_reg0 c K). reflexivity. }
+  rewrite Haddr.
+  assert (Hval :
+    nan_mkwordN (lget_regN (lp_reg (lp_exec
+        (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166))
+        (pST 1 0 101))) 0) 10 =
+    nan_mkwordN 0%N 10).
+  { rewrite (after_st101_regN0 c K). reflexivity. }
+  rewrite Hval.
+  apply mem_get_mem_set_eq.
+  - apply MemP_wf_after_five.
+  - lia.
+Qed.
+
+Print Assumptions halt_word_L6.
