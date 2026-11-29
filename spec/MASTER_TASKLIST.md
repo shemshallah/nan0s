@@ -382,9 +382,11 @@ Agent rule:
       `src/tools/nanpack.nan`; ATA text read, hex/word parse, boot/kernel/
       guest body, LMAX-last publication; `nanpack_gate` byte-exact 4,096 and
       530,842 words; `tools/build.sh` native by default (`NANPACK_BUILD=1`),
-      `build/nhost/nan0s.body` source-keyed cache.  The manifest is
-      deterministic over the exact native body; the current kernel adds the
-      SHA-256 service below.
+      `build/nhost/nan0s.body` source-keyed cache.  Guests below 4,096 words
+      now zero-pad (the last word was previously repeated); `nanpack_gate`
+      covers the 825-word signer guest.  `src/tools/nanpack.img` is the
+      committed bootstrap, so the product body path no longer invokes
+      `mkall`/`manifest_build.sh` to build its own tool.
 
 ## P0. ISO C parity (language + library + ABI)
 
@@ -810,8 +812,10 @@ exists but the production requirement is not met.
       header/region table, root, 67 WOTS units, pubkey/key id, HMAC tag,
       signature, anchor; the offline seed is staged on a separate key disk.
       `nansign_gate` proves re-signing the shipped image is byte-exact.
+      The committed packer reproduces the signer image body and the signer
+      re-signs it, so the signer tool is self-hosted at the body level.
       Remaining: x64 mirror; `nanfs` staging of the seed/key disk and the
-      source-level self-host image.
+      source-level single-boot image.
 - [ ] Replace `awk`/`sed`/`grep`/`sha256sum`/`openssl` in the **product build
       path** with `nhost`, `nanpack`, `nanfs`, native SHA/OTS and native
       compare/hash tools; keep host shell only for test orchestration.

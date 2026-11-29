@@ -207,6 +207,9 @@ gl_done:
 
 ; pad to the mkimg minimum of 4096 words
 gl_minsz:
+ST r0,r0,#V_F1
+ST r0,r0,#V_PAY
+ST r0,r0,#V_F3
 LD r1,r0,#V_LMAX
 MOVI r2,4096
 CMP r1,r2

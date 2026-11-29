@@ -32,6 +32,20 @@ dd if=src/tools/nansign.img of="$T/g2" bs=512 skip=129 count=64 status=none
 cmp -s "$T/g1" "$T/g2" ||
   { echo "nansign_gate: FAIL (src/tools/nansign.img guest is stale)" >&2; exit 1; }
 
+# The committed packer must reproduce the signer image body (the manifest and
+# anchor are outside these two regions and are re-signed below).
+NANPACK_NOCACHE=1 sh tools/nanpack_build.sh "$T/self.img" src/tools/nansign.nan \
+  > "$T/self.log" 2> "$T/self.err" ||
+  { echo "nansign_gate: FAIL (self-host body pack)" >&2; cat "$T/self.err" >&2; exit 1; }
+dd if="$T/self.img" of="$T/self.code" bs=512 count=120 status=none
+dd if=src/tools/nansign.img of="$T/anchor.code" bs=512 count=120 status=none
+cmp -s "$T/self.code" "$T/anchor.code" ||
+  { echo "nansign_gate: FAIL (signer boot/kernel body differs)" >&2; exit 1; }
+dd if="$T/self.img" of="$T/self.guest" bs=512 skip=129 count=64 status=none
+dd if=src/tools/nansign.img of="$T/anchor.guest" bs=512 skip=129 count=64 status=none
+cmp -s "$T/self.guest" "$T/anchor.guest" ||
+  { echo "nansign_gate: FAIL (signer guest body differs)" >&2; exit 1; }
+
 SEED=build/ots/master.hex
 [ -f "$SEED" ] || SEED=tools/ots_dev_seed.hex
 cp build/nan0s.img "$T/before.img"

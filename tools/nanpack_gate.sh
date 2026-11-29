@@ -49,6 +49,7 @@ check() { # GUEST LABEL
 
 head -4096 src/nan/nixsched.nan > "$T/small.nan"
 check "$T/small.nan" "4096-word guest"
+check src/tools/nansign.nan "825-word signer guest (zero padding)"
 
 if [ "${NANPACK_FULL:-0}" = 1 ]; then
   check src/nan/nixsched.nan "530,842-word product guest"
