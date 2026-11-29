@@ -226,7 +226,7 @@ Proof.
   rewrite (lget_regN_lset_word_eq (lp_reg (S10 c K)) 1
     (word_payload (mem_get (lp_mem (S10 c K))
       (lget_reg (lp_reg (S10 c K)) 0 + 102))))
-    by apply S10_length.
+    by (rewrite S10_length; lia).
   rewrite S10_reg0.
   change (word_payload
     (mem_get (lp_mem (S10 c K)) (0 + 102)) = 0%N).
