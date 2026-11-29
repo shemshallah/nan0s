@@ -1,9 +1,11 @@
 # Source-level single-boot builder (S0-S5)
 
-Status: R2 image replication and the direct builder engine are implemented and
-gated.  The remaining work is the single-boot multi-tool supervisor that runs
-assembly, packing, signing, and write/verify without host cooperation between
-stages.
+Status: the S0-S5 stage pipeline is implemented and gated by
+`tools/source_pipeline_gate.sh` on a small guest.  S1 assembles 65,536 words
+exactly from a pre-staged bundle, S2 packs the body byte-exactly, S3 signs and
+verifies the manifest, S4 passes the direct full-image R2 gate, and S5 boots
+with the expected serial.  The remaining work is the single-boot multi-tool
+supervisor that runs the stages without host cooperation between boots.
 
 Scope decision: S0 input may be a pre-staged source bundle/NFS image.  S1-S5
 must execute in native blocks with no host text formatting, packing, signing,
@@ -26,6 +28,13 @@ or copying between stages.
 The old GUI-key `build nan0s` path is not usable on the current product image:
 the image stays in 720x400 text mode and never reaches the 1024x768 Terminal.
 The direct builder engine is the R2 proof.
+
+## Stage pipeline gate
+
+`source_pipeline_gate` is the current S0-S5 proof.  It uses separate native
+boots for nhost, nanpack and nansign and the direct builder gate for S4.  The
+host only sequences the boots and moves disk fixtures; it does not assemble,
+pack, sign, or format words.
 
 ## Missing supervisor
 

@@ -841,9 +841,13 @@ source-bundle builder.
       `cat`/`truncate` path moves to `nanfs`.
 - [ ] Raw-NaN filesystem image builder replacing `rootfs_seed.sh`,
       `mkbase.sh`, `nfix` packing and `mkall.sh` host orchestration.
-- [ ] Raw-NaN source-level self-host image builder: boot the native core,
+- [~] Raw-NaN source-level self-host image builder: boot the native core,
       read a source bundle, assemble/link/pack/sign/write a complete bootable
-      image without any host POSIX tool.  R2 is now a direct full-image gate:
+      image without any host POSIX tool.  S0-S5 stages are gated by
+      `source_pipeline_gate` (S1 nhost 65,536 words exact; S2 body exact;
+      S3 native signature verified; S4 direct R2; S5 boot), using separate
+      native boots.  The single-boot supervisor remains open.  R2 is a
+      direct full-image gate:
       `nanbuild_direct_gate` copies the real 4,313,088-byte product image
       (8,424 LMAX-derived sectors) from the primary slave onto the primary
       master, verifies every sector, and compares the complete image (83 s).
