@@ -1260,8 +1260,9 @@ Proof.
   - rewrite (lp_run_seven_eq c K).
     eapply lp_run_safe_one_step.
     + reflexivity.
-    + rewrite (after_call_pc29 c K).
-      rewrite (prefix_decode_after_call c K 29 ltac:(lia)).
+    + assert (H29 : 29 < 99) by lia.
+      rewrite (after_call_pc29 c K).
+      rewrite (prefix_decode_after_call c K 29 H29).
       reflexivity.
     + rewrite (after_call_pc29 c K). reflexivity.
     + apply LPInstrSide_st;
