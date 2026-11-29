@@ -1593,12 +1593,12 @@ Qed.
 Print Assumptions lp_run_safe_ten.
 
 
-(** ** pc 36: LD 1 0 102 *)
+ (** ** pc 36: LD 1 0 102 *)
 
 Lemma after_call36_pc36 :
   forall c K,
     lp_pc (lp_exec
-      lp_exec
+      (lp_exec
       (lp_exec
         (lp_exec
           (lp_exec
@@ -1612,14 +1612,14 @@ Lemma after_call36_pc36 :
             (pST 0 0 102))
           (pCALL 29))
         (pST 15 0 103))
-      (pMOVI 11 100)
+      (pMOVI 11 100))
       (pCALL 36)) = 36.
 Proof. reflexivity. Qed.
 
 Lemma after_call36_mem :
   forall c K,
     lp_mem (lp_exec
-      lp_exec
+      (lp_exec
       (lp_exec
         (lp_exec
           (lp_exec
@@ -1633,9 +1633,9 @@ Lemma after_call36_mem :
             (pST 0 0 102))
           (pCALL 29))
         (pST 15 0 103))
-      (pMOVI 11 100)
+      (pMOVI 11 100))
       (pCALL 36)) =
-    lp_mem lp_exec
+    lp_mem (lp_exec
       (lp_exec
         (lp_exec
           (lp_exec
@@ -1649,7 +1649,7 @@ Lemma after_call36_mem :
             (pST 0 0 102))
           (pCALL 29))
         (pST 15 0 103))
-      (pMOVI 11 100).
+      (pMOVI 11 100)).
 Proof. reflexivity. Qed.
 
 Lemma after_call36_decode36 :
@@ -1657,7 +1657,7 @@ Lemma after_call36_decode36 :
     decode_word_p
       (mem_get
         (lp_mem (lp_exec
-          lp_exec
+          (lp_exec
       (lp_exec
         (lp_exec
           (lp_exec
@@ -1671,10 +1671,10 @@ Lemma after_call36_decode36 :
             (pST 0 0 102))
           (pCALL 29))
         (pST 15 0 103))
-      (pMOVI 11 100)
+      (pMOVI 11 100))
           (pCALL 36)))
         (lp_pc (lp_exec
-          lp_exec
+          (lp_exec
       (lp_exec
         (lp_exec
           (lp_exec
@@ -1688,14 +1688,14 @@ Lemma after_call36_decode36 :
             (pST 0 0 102))
           (pCALL 29))
         (pST 15 0 103))
-      (pMOVI 11 100)
+      (pMOVI 11 100))
           (pCALL 36)))) =
     Some (pLD 1 0 102).
 Proof.
   intros.
   rewrite (after_call36_pc36 c K).
   change (decode_word_p
-    (mem_get (lp_mem lp_exec
+    (mem_get (lp_mem (lp_exec
       (lp_exec
         (lp_exec
           (lp_exec
@@ -1709,7 +1709,7 @@ Proof.
             (pST 0 0 102))
           (pCALL 29))
         (pST 15 0 103))
-      (pMOVI 11 100)) 36) =
+      (pMOVI 11 100))) 36) =
     Some (pLD 1 0 102)).
   assert (H36 : 36 < 99) by lia.
   rewrite (run100_entry_decode c K 36 H36).
@@ -1728,7 +1728,7 @@ Lemma lp_run_ten_eq :
   forall c K,
     lp_run 10 (lp_load_window c K) =
     lp_exec
-      lp_exec
+      (lp_exec
       (lp_exec
         (lp_exec
           (lp_exec
@@ -1742,7 +1742,7 @@ Lemma lp_run_ten_eq :
             (pST 0 0 102))
           (pCALL 29))
         (pST 15 0 103))
-      (pMOVI 11 100)
+      (pMOVI 11 100))
       (pCALL 36).
 Proof. reflexivity. Qed.
 
