@@ -87,7 +87,7 @@ long_mode:
     xor %eax, %eax
     mov $0x40, %ecx
     rep stosl
-    movl $0x1FFFFF, 0x80C0        /* word mask: 2 Mi words */
+    movl $0x1FFFFF, 0x80C0        /* 2 Mi-word cache window */
     movl $1, 0x8040               /* FLAGM: kernel reset value */
     movl $0, 0x80D4               /* XPC */
     movl $0, 0x80D8               /* halt */

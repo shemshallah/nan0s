@@ -1,9 +1,10 @@
 # Block cache: translating nasm1/n16i instead of interpreting them
 
-Status: implemented for the build path (2026-11-27).  The cache translates
-nasm1 into native x86 blocks and `tools/xgold.sh` consumes it by default.
-Multi-instruction basic blocks and a product-resident per-core cache are still
-future work.
+Status: implemented for the build path (2026-11-27) for nasm1 and
+(2026-11-29) for nhost.  `tools/xgold.sh` consumes the nasm1 cache by
+default; `tools/nhost_cache_run.sh` runs nhost from the same translator's
+blocks.  Multi-instruction basic blocks, superinstructions and a
+product-resident per-core cache are still future work.
 
 ## Implemented layout
 
@@ -44,6 +45,24 @@ n16i path.
 artifact; the checked-in GOLD is still independently witnessed by the raw n16i
 slice in `source_gold_gate.sh`.  A product-resident cache will need a trusted
 digest before it can replace the interpreter.
+
+## nhost native cache
+
+Status: implemented (2026-11-29).  `tools/nhost_cache_build.sh` translates
+nhost's 4,532-word image with the same `x64_block` backend.  The translator
+now emits OUTB/INB/INW/OUTW, and ADD/SUB update FLAGM with the interpreter's
+C/Z rule.  `tools/nhost_cache_run.sh` loads nhost at 0x200000, the blocks at
+0x2000000, the predicate masks at 0x2236800, and the source bundle at LBA 2048.
+
+`tools/nhost_cache_gate.sh` proves self-host exact (4,532 words); with
+`NHOST_CACHE_FULL=1` it proves the full 530,842-word product guest.  Measured:
+self-host 6-9 s; full guest 531 s, byte-identical to the nmk word stream and
+`err=0`, down from 1,736 s on the raw core.  The 2 Mi-word cache window is
+unchanged; nhost's output buffer moved from 0x180000 to 0x17C000 so the full
+stream ends at 0x1FD99A instead of wrapping at 0x1FFFFF.
+
+Remaining: basic-block chaining/superinstructions to reach <5 min, then
+<1 min; then a product-resident per-core cache.
 
 ## Problem
 

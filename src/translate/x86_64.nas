@@ -96,6 +96,8 @@ x64_add:
   CALL @x64_8
   ADD r6,r5,r0
   CALL @x64_addr
+  MOVI r9,0x92
+  CALL @x64_flags_zl
   SUB r14,r14,r13
   LD r15,r14,0
   RET
@@ -133,6 +135,8 @@ x64_sub:
   CALL @x64_8
   ADD r6,r5,r0
   CALL @x64_addr
+  MOVI r9,0x92
+  CALL @x64_flags_zl
   SUB r14,r14,r13
   LD r15,r14,0
   RET
@@ -214,6 +218,62 @@ x64_store_eax_r:
   CALL @x64_8
   ADD r6,r5,r0
   CALL @x64_addr
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; EE : out dx,al
+x64_outb:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  MOVI r2,0xEE
+  CALL @x64_8
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; 66 EF : out dx,ax
+x64_outw:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  MOVI r2,0x66
+  CALL @x64_8
+  MOVI r2,0xEF
+  CALL @x64_8
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; EC 0F B6 C0 : in al,dx ; movzx eax,al
+x64_inb:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  MOVI r2,0xEC
+  CALL @x64_8
+  MOVI r2,0x0F
+  CALL @x64_8
+  MOVI r2,0xB6
+  CALL @x64_8
+  MOVI r2,0xC0
+  CALL @x64_8
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; 66 ED 0F B7 C0 : in ax,dx ; movzx eax,ax
+x64_inw:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  MOVI r2,0x66
+  CALL @x64_8
+  MOVI r2,0xED
+  CALL @x64_8
+  MOVI r2,0x0F
+  CALL @x64_8
+  MOVI r2,0xB7
+  CALL @x64_8
+  MOVI r2,0xC0
+  CALL @x64_8
   SUB r14,r14,r13
   LD r15,r14,0
   RET

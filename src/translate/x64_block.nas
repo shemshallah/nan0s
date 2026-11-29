@@ -42,6 +42,18 @@ xb_loop:
   MOVI r11,0x4D
   CMP r7,r11
   JMP[EQ] @xb_inl
+  MOVI r11,0x3E
+  CMP r7,r11
+  JMP[EQ] @xb_outb
+  MOVI r11,0x3F
+  CMP r7,r11
+  JMP[EQ] @xb_inb
+  MOVI r11,0x40
+  CMP r7,r11
+  JMP[EQ] @xb_inw
+  MOVI r11,0x41
+  CMP r7,r11
+  JMP[EQ] @xb_outw
   MOVI r11,0
   CMP r7,r11
   JMP[EQ] @xb_bool
@@ -531,6 +543,42 @@ xb_inl:
   CALL @x64_port_helper
   ADD r5,r8,r0
   CALL @x64_store_eax_r
+  ST r1,r0,@xb_out
+  JMP @xb_adv
+xb_outb:
+  LD r1,r0,@xb_out
+  ADD r5,r8,r0
+  CALL @x64_load_eax_r
+  ADD r5,r9,r0
+  CALL @x64_load_edx_r
+  CALL @x64_outb
+  ST r1,r0,@xb_out
+  JMP @xb_adv
+xb_inb:
+  LD r1,r0,@xb_out
+  ADD r5,r9,r0
+  CALL @x64_load_edx_r
+  CALL @x64_inb
+  ADD r5,r8,r0
+  CALL @x64_store_eax_r
+  ST r1,r0,@xb_out
+  JMP @xb_adv
+xb_inw:
+  LD r1,r0,@xb_out
+  ADD r5,r9,r0
+  CALL @x64_load_edx_r
+  CALL @x64_inw
+  ADD r5,r8,r0
+  CALL @x64_store_eax_r
+  ST r1,r0,@xb_out
+  JMP @xb_adv
+xb_outw:
+  LD r1,r0,@xb_out
+  ADD r5,r8,r0
+  CALL @x64_load_eax_r
+  ADD r5,r9,r0
+  CALL @x64_load_edx_r
+  CALL @x64_outw
   ST r1,r0,@xb_out
   JMP @xb_adv
 

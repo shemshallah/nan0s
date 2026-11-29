@@ -112,6 +112,10 @@ Four real semantic bugs surfaced while wiring the cache:
   steps/s, and the full guest is 2.257B steps.  The full native run completed
   in 1,736 s (530,842 words, exact `nmk.awk` stream, no C harness).
   `nan_cli` retires ~66M steps/s (34 s), so it remains the bootstrap default.
+- Through the nhost native block cache: self-host 6-9 s; the full
+  530,842-word guest 531 s, byte-identical to the nmk stream with `err=0`.
+  This is 3.3x faster than the raw 1,736 s run but still above the 5 min
+  target; basic-block chaining is the next step.
 - `tools/nhost_emit_guest.sh NHOST_NATIVE=1` runs the complete stage0 ->
   stage1 -> guest chain natively; the two self-host stages take ~46 s.
 - A GOLD rebuild through the cache takes seconds, not minutes.
@@ -136,5 +140,6 @@ Four real semantic bugs surfaced while wiring the cache:
    oracle path and must keep producing the same word stream/image.
 4. The real speed fix is translating nasm1/n16i into NaN-emitted x86-64 blocks
    and caching them, or finishing the self-hosted block translator.  Native C
-   is not the product answer.  The build-path cache is the first shipped step;
-   multi-instruction blocks and a product-resident cache remain queued.
+   is not the product answer.  The build-path cache now covers both nasm1 and
+   nhost; multi-instruction blocks, superinstructions and a product-resident
+   cache remain queued.

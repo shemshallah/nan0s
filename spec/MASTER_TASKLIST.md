@@ -147,8 +147,10 @@ each item needs a real gate, a short proof, and a frontier note.
 - [x] (nasm) Native product-guest cache: repeat builds hit the source-keyed
       cache in ~37 s; the cache is committed and the native guest matches the
       oracle word stream.
-- [ ] (nasm) In-product decoded block cache/translator: make a cold native
-      full-guest emit fast; then drop the `NHOST_BUILD=0` oracle path.
+- [~] (nasm) In-product decoded block cache/translator: the nhost block cache
+      emits the full 530,842-word guest exactly in 531 s; basic-block chaining
+      and superinstructions are still needed before dropping the
+      `NHOST_BUILD=0` oracle path.
 - [x] (cpu) CPU-serious audit/aggregate: `cpu_serious_gate` PASS exercises
       `nansmp`/`nansched_mp`/`nancore`/`ncscale` (2/4 CPUs, 4096 cores),
       `nanthr` (oracle), `narena64`, `nten`, `nmat64`, `nmat64x64`, and the
@@ -360,16 +362,19 @@ Agent rule:
       cross-bank isolation and the trap in `addr_h_gate` on i386/x64.
 - [x] F21 Native guest cache and timer fast path: source-keyed native cache
       (repeat build ~23 s with the native-body cache), commit-able 530,842-word
-      native guest, timer skip; cold source-change emit still needs the decoded
-      block translator.
+      native guest, timer skip; cold source-change emit now runs through the
+      nhost native block cache (531 s exact), with basic-block chaining still
+      to come.
 - [ ] F22 Full 64-bit guest address space: four 64 MiB ADDRH banks are
       mapped on both cores; still open: a true 64-bit `(hi,lo)` word index,
       5-level host tables, >4 GiB high banks, C-oracle ADDRH differential,
       product tensor above 4 GiB.
-- [ ] F23 In-product decoded block cache/translator: PC+raw-word instruction
-      cache, basic-block chaining, superinstructions; cold native emit targets
-      <5 min then <1 min; current assembler limits on the cache block must be
-      resolved (or the block cache implemented in the guest translator).
+- [~] F23 In-product decoded block cache/translator: the one-instruction
+      nhost native cache is exact (self-host 4,532 words in 6-9 s; full
+      530,842 words in 531 s, `err=0`; `nhost_cache_gate`).  The translator
+      now covers OUTB/INB/INW/OUTW, and ADD/SUB set the interpreter's C/Z
+      flags.  Still open: basic-block chaining, superinstructions, the <5 min
+      then <1 min cold targets, and a product-resident per-core cache.
 - [x] F25 Native SHA-256 service: 0x4E16..0x4E1A on both native cores,
       host-memory scratch at 64 MiB, arbitrary byte counts, kernel SHA-256;
       `sha_port_gate` proves the NIST vector on i386 and x64.  The x64 port
@@ -1087,9 +1092,10 @@ source-bundle builder.
 
 1. [x] x64 AP guest contexts, four ADDRH high banks, timer fast path, native
    cache, x64 packer/signer/SHA parity, and in-core manifest/OTS verification.
-2. [ ] In-product decoded block cache/translator: start with a
-   PC+raw-word instruction cache on the 32-bit core, measure nhost self-host
-   and full guest emit, then basic-block chaining; target <5 min cold emit.
+2. [~] In-product decoded block cache/translator: the one-instruction nhost
+   native block cache is exact (self-host 4,532 words in 6-9 s; full 530,842
+   words in 531 s).  Next: basic-block chaining/superinstructions for <5 min
+   cold emit, then <1 min, then the product-resident per-core cache.
 3. [~] Full 64-bit guest address space: four 64 MiB ADDRH banks done on both
    cores; next is a true 64-bit word index, 5-level host tables, high-address
    LD/ST, C-oracle differential, product tensor above 4 GiB.

@@ -20,7 +20,9 @@ JMP @main
 .equ B_LBA2 2048
 .equ B_SRC 0x400000
 .equ W_SRC 0x100000
-.equ W_OUT 0x180000
+; Keep the word stream below the 2 Mi-word native-cache window:
+; 0x180000 + 530842 crossed 0x1FFFFF and wrapped.
+.equ W_OUT 0x17C000
 .equ W_LAB 0x280000
 .equ DIRB 16384
 .equ PB1 32768
