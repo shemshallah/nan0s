@@ -78,6 +78,20 @@
 .equ SM_STACK 0x5918
 .equ SM_FLAGS 0x5940
 .equ BOOLP    0x8118
+.equ SHAGBUF  0x4000000
+.equ SHAPSRC  0xC800
+.equ SHAPLEN  0xC804
+.equ SHAPDST  0xC808
+.equ SHAPSTAT 0xC80C
+.equ SHAPTR   0xC000
+.equ SHALEN   0xC004
+.equ SHAG     0xC008
+.equ SHAT0    0xC00C
+.equ SHAH     0xC020
+.equ SHAS     0xC040
+.equ SHAW     0xC060
+.equ SHAB     0xC160
+.equ SHB      0xC1C0
 .equ APID     0x8110
 .equ ADDRH    0x811C
 .equ HI_IDX1  0x2C00000
@@ -2968,7 +2982,7 @@ h_outl_full:
   AND $0xFFFF,%EDX
   CMP $0x4E00,%EDX
   JB @ol_raw
-  CMP $0x4E15,%EDX
+  CMP $0x4E1A,%EDX
   JA @ol_raw
   ; 0x4E08..0x4E0F are the nansmp/SMP services, not KABI entry ports.
   ; Skip the KENTRY/KIN gate so a product with a real kernel entry can use
@@ -3024,6 +3038,14 @@ ol_store:
   JE @loop
   CMP $0x4E15,%EDX
   JE @ol_addrh
+  CMP $0x4E16,%EDX
+  JE @ol_shasrc
+  CMP $0x4E17,%EDX
+  JE @ol_shalen
+  CMP $0x4E18,%EDX
+  JE @ol_shadst
+  CMP $0x4E19,%EDX
+  JE @ol_shago
   MOV %EAX,[KDATA]
   MOV %EAX,[DATAB]
   JMP @loop
@@ -3057,6 +3079,65 @@ ol_apgo:
   JMP @loop
 ol_addrh:
   MOV %EAX,[ADDRH]
+  JMP @loop
+ol_shasrc:
+  MOV %EAX,[SHAPSRC]
+  JMP @loop
+ol_shalen:
+  MOV %EAX,[SHAPLEN]
+  JMP @loop
+ol_shadst:
+  MOV %EAX,[SHAPDST]
+  JMP @loop
+ol_shago:
+  MOVL $0,[SHAPSTAT]
+  CMP $1,%EAX
+  JNE @loop
+  MOV [SHAPLEN],%ECX
+  TEST %ECX,%ECX
+  JZ @loop
+  CMP $0x800000,%ECX
+  JA @loop
+  PUSH %EAX
+  PUSH %EBX
+  PUSH %ECX
+  PUSH %EDX
+  PUSH %ESI
+  PUSH %EDI
+  PUSH %EBP
+  MOV [SHAPSRC],%ESI
+  MOV $SHAGBUF,%EDI
+  MOV %ECX,%EDX
+osha_g:
+  MOV [G+ESI*8+2],%EAX
+  MOV %EAX,[EDI]
+  ADD $4,%EDI
+  ADD $1,%ESI
+  SUB $4,%EDX
+  JG @osha_g
+  MOV $SHAGBUF,%ESI
+  MOV %ECX,%EBP
+  PUSH %ECX
+  CALL @sha_hash
+  POP %ECX
+  MOV [SHAPDST],%EDI
+  MOV $SHAH,%ESI
+  MOV $8,%ECX
+osha_w:
+  MOV [ESI],%EAX
+  MOV %EAX,[G+EDI*8+2]
+  ADD $4,%ESI
+  ADD $1,%EDI
+  SUB $1,%ECX
+  JNZ @osha_w
+  MOVL $1,[SHAPSTAT]
+  POP %EBP
+  POP %EDI
+  POP %ESI
+  POP %EDX
+  POP %ECX
+  POP %EBX
+  POP %EAX
   JMP @loop
 ol_ipi:
   MOVL $0,[KDATA]
@@ -3101,7 +3182,7 @@ h_inl_full:
   AND $0xFFFF,%EDX
   CMP $0x4E00,%EDX
   JB @il_raw
-  CMP $0x4E15,%EDX
+  CMP $0x4E1A,%EDX
   JA @il_raw
   CMP $0x4E00,%EDX
   JE @il_kentry
@@ -3145,6 +3226,8 @@ h_inl_full:
   JE @il_apic
   CMP $0x4E15,%EDX
   JE @il_addrh
+  CMP $0x4E1A,%EDX
+  JE @il_shastat
   MOV [KDATA],%EBX
   JMP @st
 il_apmap:
@@ -3167,6 +3250,9 @@ il_apic:
   JMP @st
 il_addrh:
   MOV [ADDRH],%EBX
+  JMP @st
+il_shastat:
+  MOV [SHAPSTAT],%EBX
   JMP @st
 il_kentry:
   MOV [KENTRY],%EBX
@@ -3516,3 +3602,260 @@ ap_halt:
   CLI
   HLT
   JMP @ap_halt
+
+.code64
+; ---- SHA-256 (FIPS 180-4) ------------------------------------------------
+; sha_hash: ESI = data, EBP = byte length.  Leaves the 32-byte digest at SHAH.
+; Preserves all general registers.
+sha_hash:
+  PUSH %EAX
+  PUSH %EBX
+  PUSH %ECX
+  PUSH %EDX
+  PUSH %ESI
+  PUSH %EDI
+  PUSH %EBP
+  MOV %EBP,[SHALEN]
+  CALL @sha_begin
+sh_full:
+  CMP $64,%EBP
+  JB @sh_tail
+  CALL @sha_compress
+  ADD $64,%ESI
+  SUB $64,%EBP
+  JMP @sh_full
+sh_tail:
+  PUSH %ESI
+  MOV $SHAB,%EDI
+  XOR %EAX,%EAX
+  MOV $16,%ECX
+  REPSTOSD
+  POP %ESI
+  MOV $SHAB,%EDI
+  MOV %EBP,%ECX
+  .byte 0xF3,0xA4              ; rep movsb
+  MOV $SHAB,%EDI
+  ADD %EBP,%EDI
+  MOVB $0x80,[EDI]
+  CMP $56,%EBP
+  JB @sh_one
+  ADD $1,%EDI
+  MOV $63,%ECX
+  SUB %EBP,%ECX
+sh_z1:
+  MOVB $0,[EDI]
+  ADD $1,%EDI
+  SUB $1,%ECX
+  JNZ @sh_z1
+  MOV $SHAB,%ESI
+  CALL @sha_compress
+  MOV $SHAB,%EDI
+  XOR %EAX,%EAX
+  MOV $14,%ECX
+  REPSTOSD
+  JMP @sh_len
+sh_one:
+  ADD $1,%EDI
+  MOV $55,%ECX
+  SUB %EBP,%ECX
+sh_z2:
+  MOVB $0,[EDI]
+  ADD $1,%EDI
+  SUB $1,%ECX
+  JNZ @sh_z2
+sh_len:
+  MOV [SHALEN],%EAX
+  SHL $3,%EAX
+  XOR %EDX,%EDX
+  BSWAP %EAX
+  MOV %EAX,[SHAB+60]
+  MOV %EDX,[SHAB+56]
+  MOV $SHAB,%ESI
+  CALL @sha_compress
+  ; SHA-256 digest words are host little-endian; the manifest stores the
+  ; canonical big-endian byte stream, so byte-swap each word in place.
+  MOV $SHAH,%EDI
+  MOV $8,%ECX
+sh_final:
+  MOV [EDI],%EAX
+  BSWAP %EAX
+  MOV %EAX,[EDI]
+  ADD $4,%EDI
+  SUB $1,%ECX
+  JNZ @sh_final
+  POP %EBP
+  POP %EDI
+  POP %ESI
+  POP %EDX
+  POP %ECX
+  POP %EBX
+  POP %EAX
+  RET
+
+sha_begin:
+  MOVL $0x6A09E667,[SHAH]
+  MOVL $0xBB67AE85,[SHAH+4]
+  MOVL $0x3C6EF372,[SHAH+8]
+  MOVL $0xA54FF53A,[SHAH+12]
+  MOVL $0x510E527F,[SHAH+16]
+  MOVL $0x9B05688C,[SHAH+20]
+  MOVL $0x1F83D9AB,[SHAH+24]
+  MOVL $0x5BE0CD19,[SHAH+28]
+  RET
+
+sha_compress:
+  PUSH %EAX
+  PUSH %EBX
+  PUSH %ECX
+  PUSH %EDX
+  PUSH %ESI
+  PUSH %EDI
+  PUSH %EBP
+  MOV %ESI,[SHAPTR]
+  MOV $SHAH,%ESI
+  MOV $SHAS,%EDI
+  MOV $8,%ECX
+sc_save:
+  MOV [ESI],%EAX
+  MOV %EAX,[EDI]
+  ADD $4,%ESI
+  ADD $4,%EDI
+  SUB $1,%ECX
+  JNZ @sc_save
+  MOV [SHAPTR],%ESI
+  MOV $SHAW,%EDI
+  MOV $16,%ECX
+sc_load:
+  MOV [ESI],%EAX
+  BSWAP %EAX
+  MOV %EAX,[EDI]
+  ADD $4,%ESI
+  ADD $4,%EDI
+  SUB $1,%ECX
+  JNZ @sc_load
+  MOV $16,%ECX
+sc_ext:
+  MOV %ECX,%EDI
+  SHL $2,%EDI
+  ADD $SHAW,%EDI
+  MOV [EDI-60],%EAX
+  MOV %EAX,%EBX
+  ROR $7,%EAX
+  ROR $18,%EBX
+  XOR %EBX,%EAX
+  MOV [EDI-60],%EBX
+  SHR $3,%EBX
+  XOR %EBX,%EAX
+  ADD [EDI-64],%EAX
+  ADD [EDI-28],%EAX
+  MOV [EDI-8],%EBX
+  MOV %EBX,%EDX
+  ROR $17,%EBX
+  ROR $19,%EDX
+  XOR %EDX,%EBX
+  MOV [EDI-8],%EDX
+  SHR $10,%EDX
+  XOR %EDX,%EBX
+  ADD %EBX,%EAX
+  MOV %EAX,[EDI]
+  ADD $1,%ECX
+  CMP $64,%ECX
+  JB @sc_ext
+  XOR %ESI,%ESI
+sc_round:
+  ; T1 = h + S1(e) + Ch(e,f,g) + K[i] + W[i]
+  MOV [SHAH+16],%EAX
+  MOV %EAX,%EBX
+  ROR $6,%EAX
+  ROR $11,%EBX
+  XOR %EBX,%EAX
+  MOV [SHAH+16],%EBX
+  ROR $25,%EBX
+  XOR %EBX,%EAX
+  MOV [SHAH+16],%EBX
+  AND [SHAH+20],%EBX
+  MOV [SHAH+16],%ECX
+  NOT %ECX
+  AND [SHAH+24],%ECX
+  XOR %ECX,%EBX
+  ADD %EBX,%EAX
+  ADD [SHAH+28],%EAX
+  ADD [SHAW+ESI*4],%EAX
+  ADD [shak+ESI*4],%EAX
+  MOV %EAX,[SHAT0]
+  ; T2 = S0(a) + Maj(a,b,c)
+  MOV [SHAH],%EBX
+  MOV %EBX,%ECX
+  ROR $2,%EBX
+  ROR $13,%ECX
+  XOR %ECX,%EBX
+  MOV [SHAH],%ECX
+  ROR $22,%ECX
+  XOR %ECX,%EBX
+  MOV [SHAH],%ECX
+  AND [SHAH+4],%ECX
+  MOV [SHAH],%EDX
+  AND [SHAH+8],%EDX
+  XOR %EDX,%ECX
+  MOV [SHAH+4],%EDX
+  AND [SHAH+8],%EDX
+  XOR %EDX,%ECX
+  ADD %ECX,%EBX
+  ; rotate the working variables
+  MOV [SHAH+24],%ECX
+  MOV %ECX,[SHAH+28]
+  MOV [SHAH+20],%ECX
+  MOV %ECX,[SHAH+24]
+  MOV [SHAH+16],%ECX
+  MOV %ECX,[SHAH+20]
+  MOV [SHAT0],%ECX
+  ADD [SHAH+12],%ECX
+  MOV %ECX,[SHAH+16]
+  MOV [SHAH+8],%ECX
+  MOV %ECX,[SHAH+12]
+  MOV [SHAH+4],%ECX
+  MOV %ECX,[SHAH+8]
+  MOV [SHAH],%ECX
+  MOV %ECX,[SHAH+4]
+  ADD %EBX,%EAX
+  MOV %EAX,[SHAH]
+  ADD $1,%ESI
+  CMP $64,%ESI
+  JB @sc_round
+  MOV $SHAH,%EDI
+  MOV $SHAS,%ESI
+  MOV $8,%ECX
+sc_add:
+  MOV [ESI],%EAX
+  ADD %EAX,[EDI]
+  MOV [EDI],%EAX
+  ADD $4,%ESI
+  ADD $4,%EDI
+  SUB $1,%ECX
+  JNZ @sc_add
+  POP %EBP
+  POP %EDI
+  POP %ESI
+  POP %EDX
+  POP %ECX
+  POP %EBX
+  POP %EAX
+  RET
+
+shak:
+  .long 0x428A2F98,0x71374491,0xB5C0FBCF,0xE9B5DBA5
+  .long 0x3956C25B,0x59F111F1,0x923F82A4,0xAB1C5ED5
+  .long 0xD807AA98,0x12835B01,0x243185BE,0x550C7DC3
+  .long 0x72BE5D74,0x80DEB1FE,0x9BDC06A7,0xC19BF174
+  .long 0xE49B69C1,0xEFBE4786,0x0FC19DC6,0x240CA1CC
+  .long 0x2DE92C6F,0x4A7484AA,0x5CB0A9DC,0x76F988DA
+  .long 0x983E5152,0xA831C66D,0xB00327C8,0xBF597FC7
+  .long 0xC6E00BF3,0xD5A79147,0x06CA6351,0x14292967
+  .long 0x27B70A85,0x2E1B2138,0x4D2C6DFC,0x53380D13
+  .long 0x650A7354,0x766A0ABB,0x81C2C92E,0x92722C85
+  .long 0xA2BFE8A1,0xA81A664B,0xC24B8B70,0xC76C51A3
+  .long 0xD192E819,0xD6990624,0xF40E3585,0x106AA070
+  .long 0x19A4C116,0x1E376C08,0x2748774C,0x34B0BCB5
+  .long 0x391C0CB3,0x4ED8AA4A,0x5B9CCA4F,0x682E6FF3
+  .long 0x748F82EE,0x78A5636F,0x84C87814,0x8CC70208
+  .long 0x90BEFFFA,0xA4506CEB,0xBEF9A3F7,0xC67178F2

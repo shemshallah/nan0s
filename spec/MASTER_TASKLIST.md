@@ -368,16 +368,19 @@ Agent rule:
       cache, basic-block chaining, superinstructions; cold native emit targets
       <5 min then <1 min; current assembler limits on the cache block must be
       resolved (or the block cache implemented in the guest translator).
-- [x] F25 Native SHA-256 service: 0x4E16..0x4E1A, host-memory scratch at
-      64 MiB, arbitrary byte counts, kernel SHA-256; `sha_port_gate` NIST
-      vector; x64 mirror open.
+- [x] F25 Native SHA-256 service: 0x4E16..0x4E1A on both native cores,
+      host-memory scratch at 64 MiB, arbitrary byte counts, kernel SHA-256;
+      `sha_port_gate` proves the NIST vector on i386 and x64.  The x64 port
+      replaces `INC`/`DEC` with `ADD`/`SUB` because the 64-bit assembler emits
+      a bare REX prefix for those one-byte forms.
 - [x] F26 Native manifest and Winternitz-4 signer: `src/tools/nansign.nas` +
       committed `src/tools/nansign.nan`/`nansign.img`; reads the three target
       regions, builds the manifest header/regions/root, derives the 67 WOTS
       chains from the offline seed on a key disk, writes the 4 KiB manifest
       and 512-byte anchor to the target.  Re-signing the shipped image is
-      byte-identical; `nansign_gate`.  `tools/build.sh` uses it by default;
-      host `manifest_build.sh` remains only for bootstrap/tests.
+      byte-identical on both native cores; `nansign_gate`/`nansign_x64_gate`.
+      `tools/build.sh` uses it by default; host `manifest_build.sh` remains
+      only for bootstrap/tests.
 - [x] F24 Native product packer: `src/tools/nanpack.nas` + committed
       `src/tools/nanpack.nan`; ATA text read, hex/word parse, boot/kernel/
       guest body, LMAX-last publication; `nanpack_gate` byte-exact 4,096 and
@@ -807,15 +810,18 @@ exists but the production requirement is not met.
       0x4E17 (byte count), 0x4E18 (digest destination), 0x4E19 (command),
       0x4E1A (status).  Gathers 4-byte guest words into a 64 MiB scratch and
       runs the kernel FIPS 180-4 path (arbitrary byte counts); `sha_port_gate`
-      proves the NIST `abc\0` vector.  VM must use -m 128 or larger.
+      proves the NIST `abc\0` vector on both i386 and x64.  The x64 code uses
+      `ADD`/`SUB` instead of the assembler's broken 64-bit `INC`/`DEC`.
+      VM must use -m 128 (i386) or -m 512 (x64).
 - [x] Native manifest/Winternitz signer `nansign`: SHA-256 regions, BID,
       header/region table, root, 67 WOTS units, pubkey/key id, HMAC tag,
       signature, anchor; the offline seed is staged on a separate key disk.
       `nansign_gate` proves re-signing the shipped image is byte-exact.
       The committed packer reproduces the signer image body and the signer
       re-signs it, so the signer tool is self-hosted at the body level.
-      Remaining: x64 mirror; `nanfs` staging of the seed/key disk and the
-      source-level single-boot image.
+      The same signer runs on x64 and reproduces the image byte-for-byte.
+      Remaining: `nanfs` staging of the seed/key disk and the source-level
+      single-boot image.
 - [ ] Replace `awk`/`sed`/`grep`/`sha256sum`/`openssl` in the **product build
       path** with `nhost`, `nanpack`, `nanfs`, native SHA/OTS and native
       compare/hash tools; keep host shell only for test orchestration.
