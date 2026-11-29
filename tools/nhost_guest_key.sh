@@ -9,7 +9,7 @@ set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
 {
-  find src/lib src/gui src/nix src/prog src/tools src/nan -type f -name '*.nas' ! -name '_xgold*' ! -name 'nanpack.nas' -print |
+  find src/lib src/gui src/nix src/prog src/tools src/nan -type f -name '*.nas' ! -name '_xgold*' ! -name 'nanpack.nas' ! -name 'nansign.nas' -print |
     LC_ALL=C sort |
     while IFS= read -r f; do
       printf '==== %s\n' "$f"

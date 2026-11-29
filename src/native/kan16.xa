@@ -3134,8 +3134,6 @@ ol_shago:
   MOV [SHAPLEN],%ECX
   TEST %ECX,%ECX
   JZ @loop
-  TEST $3,%ECX
-  JNZ @loop
   CMP $0x800000,%ECX
   JA @loop
   PUSH %EAX
@@ -3152,9 +3150,9 @@ osha_g:
   MOV [G+ESI*8+2],%EAX
   MOV %EAX,[EDI]
   ADD $4,%EDI
-  ADD $4,%ESI
+  ADD $1,%ESI
   SUB $4,%EDX
-  JA @osha_g
+  JG @osha_g
   MOV $SHAGBUF,%ESI
   MOV %ECX,%EBP
   PUSH %ECX

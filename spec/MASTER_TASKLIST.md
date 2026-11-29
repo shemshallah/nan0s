@@ -369,8 +369,15 @@ Agent rule:
       <5 min then <1 min; current assembler limits on the cache block must be
       resolved (or the block cache implemented in the guest translator).
 - [x] F25 Native SHA-256 service: 0x4E16..0x4E1A, host-memory scratch at
-      64 MiB, kernel SHA-256, `sha_port_gate` NIST vector; signing guest and
-      x64 parity open.
+      64 MiB, arbitrary byte counts, kernel SHA-256; `sha_port_gate` NIST
+      vector; x64 mirror open.
+- [x] F26 Native manifest and Winternitz-4 signer: `src/tools/nansign.nas` +
+      committed `src/tools/nansign.nan`/`nansign.img`; reads the three target
+      regions, builds the manifest header/regions/root, derives the 67 WOTS
+      chains from the offline seed on a key disk, writes the 4 KiB manifest
+      and 512-byte anchor to the target.  Re-signing the shipped image is
+      byte-identical; `nansign_gate`.  `tools/build.sh` uses it by default;
+      host `manifest_build.sh` remains only for bootstrap/tests.
 - [x] F24 Native product packer: `src/tools/nanpack.nas` + committed
       `src/tools/nanpack.nan`; ATA text read, hex/word parse, boot/kernel/
       guest body, LMAX-last publication; `nanpack_gate` byte-exact 4,096 and
@@ -797,9 +804,14 @@ exists but the production requirement is not met.
 - [x] Native SHA-256 guest service: ports 0x4E16 (source word address),
       0x4E17 (byte count), 0x4E18 (digest destination), 0x4E19 (command),
       0x4E1A (status).  Gathers 4-byte guest words into a 64 MiB scratch and
-      runs the kernel FIPS 180-4 path; `sha_port_gate` proves the NIST
-      `abc\0` vector.  VM must use -m 128 or larger.  x64 mirroring and the
-      guest-side manifest/Winternitz signer remain open.
+      runs the kernel FIPS 180-4 path (arbitrary byte counts); `sha_port_gate`
+      proves the NIST `abc\0` vector.  VM must use -m 128 or larger.
+- [x] Native manifest/Winternitz signer `nansign`: SHA-256 regions, BID,
+      header/region table, root, 67 WOTS units, pubkey/key id, HMAC tag,
+      signature, anchor; the offline seed is staged on a separate key disk.
+      `nansign_gate` proves re-signing the shipped image is byte-exact.
+      Remaining: x64 mirror; `nanfs` staging of the seed/key disk and the
+      source-level self-host image.
 - [ ] Replace `awk`/`sed`/`grep`/`sha256sum`/`openssl` in the **product build
       path** with `nhost`, `nanpack`, `nanfs`, native SHA/OTS and native
       compare/hash tools; keep host shell only for test orchestration.
@@ -1044,10 +1056,11 @@ exists but the production requirement is not met.
 3. [ ] Full 64-bit guest address space: bank directory beyond ADDRH=1,
    5-level host tables, high-address LD/ST, C-oracle differential, product
    tensor above 4 GiB.
-4. [x] `nanpack` product body: native packer, exact 4,096/530,842-word gate,
-   default `tools/build.sh` path, native-body cache.  [ ] `nanfs` staging:
-   replace the remaining host `cat`/`truncate`/`printf`/`od` and TOC/cart
-   stores with a native image/filesystem builder.
+4. [x] `nanpack` product body and `nansign` manifest/WOTS: native packer and
+   signer in the default `tools/build.sh` path, exact body and byte-identical
+   re-sign gates, native-body cache.  [ ] `nanfs` staging: replace the
+   remaining host `cat`/`truncate`/`printf`/`od`/`xxd` and TOC/cart stores with
+   a native image/filesystem builder.
 5. [ ] Native source-level self-host image build: assembler + linker +
    packer + OTS in one boot, no host POSIX.
 6. [ ] Real 64-core AP bring-up (x86-64) with per-AP TSS/IST/timer/IPI and

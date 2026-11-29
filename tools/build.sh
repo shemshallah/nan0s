@@ -44,7 +44,7 @@ awk -f tools/nmk.awk -v CMD=emit src/trust/trust_cart.nas > src/nan/trust_cart.n
 # host packer for development only; the shipped image uses the native core.
 if [ "${NANPACK_BUILD:-1}" = 1 ]; then
   sh tools/nanpack_build.sh build/nan0s.img src/nan/nixsched.nan
-  sh tools/manifest_build.sh build/nan0s.img
+  sh tools/nansign_build.sh build/nan0s.img
   ls build/*.img | wc -l | sed 's/^/images in build\/: /'
 else
   sh tools/mkall.sh
