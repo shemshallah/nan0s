@@ -1519,7 +1519,7 @@ Lemma run100_entry_decode :
             (pST 0 0 102))
           (pCALL 29))
         (pST 15 0 103))
-      (pMOVI 11 100).)) pc) =
+      (pMOVI 11 100))) pc) =
     nth_error fixture_prog_full pc.
 Proof.
   intros.
