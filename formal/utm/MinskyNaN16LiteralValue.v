@@ -26,6 +26,9 @@ Definition S7 (c : AddressConfig) (K : nat) : LPState := lp_exec (S6 c K) (pCALL
 Definition S8 (c : AddressConfig) (K : nat) : LPState := lp_exec (S7 c K) (pST 15 0 103).
 Definition S9 (c : AddressConfig) (K : nat) : LPState := lp_exec (S8 c K) (pMOVI 11 100).
 Definition S10 (c : AddressConfig) (K : nat) : LPState := lp_exec (S9 c K) (pCALL 36).
+Definition S11 (c : AddressConfig) (K : nat) : LPState := lp_exec (S10 c K) (pLD 1 0 102).
+Definition S12 (c : AddressConfig) (K : nat) : LPState := lp_exec (S11 c K) (pCMP 1 0).
+Definition S13 (c : AddressConfig) (K : nat) : LPState := lp_exec (S12 c K) (pJMP pNE 78).
 
 Lemma MemP_wf_S5 :
   forall (c : AddressConfig) K, MemP_wf (lp_mem (S5 c K)).
@@ -121,3 +124,90 @@ Proof.
 Qed.
 
 Print Assumptions halt_payload_after_ten.
+
+
+(** ** r1, flags, and the first branch *)
+
+Lemma S10_reg0 :
+  forall (c : AddressConfig) K, lget_reg (lp_reg (S10 c K)) 0 = 0.
+Proof.
+  intros. unfold S10, S9, S8, S7, S6, S5, S4, S3, S2, S1, S0.
+  cbn [lp_exec lp_reg].
+  repeat rewrite lget_reg_lset_word_neq by lia.
+  unfold lget_reg. rewrite lget_regN_regs0. reflexivity.
+Qed.
+
+Lemma S10_regN0 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S10 c K)) 0 = 0%N.
+Proof.
+  intros. unfold S10, S9, S8, S7, S6, S5, S4, S3, S2, S1, S0.
+  cbn [lp_exec lp_reg].
+  repeat rewrite lget_regN_lset_word_neq by lia.
+  apply lget_regN_regs0.
+Qed.
+
+Lemma S10_length :
+  forall (c : AddressConfig) K, List.length (lp_reg (S10 c K)) = 16.
+Proof.
+  intros. unfold S10, S9, S8, S7, S6, S5, S4, S3, S2, S1, S0.
+  repeat rewrite lp_exec_reg_length. reflexivity.
+Qed.
+
+Lemma S11_regN1 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S11 c K)) 1 = 0%N.
+Proof.
+  intros. unfold S11.
+  change (lget_regN
+    (lset_word (lp_reg (S10 c K)) 1
+      (word_payload (mem_get (lp_mem (S10 c K))
+        (lget_reg (lp_reg (S10 c K)) 0 + 102)))) 1 = 0%N).
+  rewrite (lget_regN_lset_word_eq (lp_reg (S10 c K)) 1
+    (word_payload (mem_get (lp_mem (S10 c K))
+      (lget_reg (lp_reg (S10 c K)) 0 + 102))))
+    by apply S10_length.
+  rewrite S10_reg0.
+  change (word_payload
+    (mem_get (lp_mem (S10 c K)) (0 + 102)) = 0%N).
+  replace (0 + 102) with 102 by reflexivity.
+  apply halt_payload_after_ten.
+Qed.
+
+Lemma S11_regN0 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S11 c K)) 0 = 0%N.
+Proof.
+  intros. unfold S11.
+  change (lget_regN
+    (lset_word (lp_reg (S10 c K)) 1
+      (word_payload (mem_get (lp_mem (S10 c K))
+        (lget_reg (lp_reg (S10 c K)) 0 + 102)))) 0 = 0%N).
+  rewrite (lget_regN_lset_word_neq (lp_reg (S10 c K)) 1 _ 0) by lia.
+  change (lget_regN (lp_reg (S10 c K)) 0 = 0%N).
+  apply S10_regN0.
+Qed.
+
+Lemma S12_k :
+  forall (c : AddressConfig) K, lp_k (S12 c K) = 2.
+Proof.
+  intros. unfold S12.
+  change (pack_k
+    (N.eqb
+      (lget_regN (lp_reg (S11 c K)) 1)
+      (lget_regN (lp_reg (S11 c K)) 0))
+    (N.ltb
+      (lget_regN (lp_reg (S11 c K)) 1)
+      (lget_regN (lp_reg (S11 c K)) 0)) = 2).
+  rewrite S11_regN1, S11_regN0.
+  reflexivity.
+Qed.
+
+Lemma S12_pc :
+  forall (c : AddressConfig) K, lp_pc (S12 c K) = 38.
+Proof. intros. unfold S12, S11. reflexivity. Qed.
+
+Lemma S13_pc :
+  forall (c : AddressConfig) K, lp_pc (S13 c K) = 39.
+Proof.
+  intros. unfold S13. rewrite S12_k, S12_pc. reflexivity.
+Qed.
+
+Print Assumptions S13_pc.
