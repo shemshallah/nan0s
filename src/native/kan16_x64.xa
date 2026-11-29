@@ -1,6 +1,7 @@
 ; kan16_x64.xa - x86-64 long-mode NaN16 native core.
 ; 32-bit boot shim at 0x10000 builds identity page tables for 0..1 GiB,
-; enters long mode, then runs the NaN16 interpreter body at 0x11000.
+; using a 5-level PML5 root when CPUID advertises LA57 and a 4-level PML4
+; root otherwise, enters long mode, then runs the body at 0x11000.
 ; The guest ISA is unchanged (32-bit payload words); the host core is x86-64.
 .base 0x10000
 .code32
@@ -10,6 +11,10 @@ _start:
   CLD
   MOV $0x53,%AL
   CALL @sputc
+  MOV $0x2F000,%EDI
+  XOR %EAX,%EAX
+  MOV $1024,%ECX
+  REPSTOSD
   MOV $0x30000,%EDI
   XOR %EAX,%EAX
   MOV $4096,%ECX
@@ -42,11 +47,32 @@ lm_pd:
   MOVL $GDTB,[GDTB+26]
   MOVL $0,[GDTB+30]
   LGDT [GDTB+24]
+  ; LA57: CPUID.7.0:ECX[16].  A 5-level root reuses the same PML4/PDPT/PD
+  ; below 512 GiB; the fallback keeps the 4-level root.
+  MOV $0,%EAX
+  XOR %ECX,%ECX
+  .byte 0x0F,0xA2
+  CMP $7,%EAX
+  JB @pg4
+  MOV $7,%EAX
+  XOR %ECX,%ECX
+  .byte 0x0F,0xA2
+  TEST $0x10000,%ECX
+  JZ @pg4
+  MOVL $0x30003,[0x2F000]
+  .byte 0x0F,0x20,0xE0
+  OR $0x1620,%EAX
+  .byte 0x0F,0x22,0xE0
+  MOV $0x2F000,%EAX
+  MOV %EAX,%CR3
+  JMP @pg_ready
+pg4:
   .byte 0x0F,0x20,0xE0
   OR $0x620,%EAX
   .byte 0x0F,0x22,0xE0
   MOV $0x30000,%EAX
   MOV %EAX,%CR3
+pg_ready:
   MOV $0xC0000080,%ECX
   .byte 0x0F,0x32
   OR $0x100,%EAX

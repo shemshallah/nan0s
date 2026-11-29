@@ -365,10 +365,12 @@ Agent rule:
       native guest, timer skip; cold source-change emit now runs through the
       chained nhost native block cache (276 s exact, under 5 min), with
       superinstructions and <1 min still to come.
-- [ ] F22 Full 64-bit guest address space: four 64 MiB ADDRH banks are
-      mapped on both cores; still open: a true 64-bit `(hi,lo)` word index,
-      5-level host tables, >4 GiB high banks, C-oracle ADDRH differential,
-      product tensor above 4 GiB.
+- [~] F22 Full 64-bit guest address space: four 64 MiB ADDRH banks are
+      mapped on both cores.  5-level host paging is now live: the x64 boot
+      shim builds a PML5 root when CPUID.7.0:ECX[16] advertises LA57 and
+      falls back to PML4 otherwise; `la57_boot_gate` checks CR4.LA57 in both
+      modes.  Still open: a true 64-bit `(hi,lo)` word index, >4 GiB high
+      banks, C-oracle ADDRH differential, product tensor above 4 GiB.
 - [~] F23 In-product decoded block cache/translator: the fallthrough-chained
       nhost native cache is exact (self-host 4,532 words in 4 s; full 530,842
       words in 276 s, `err=0`; `nhost_cache_gate`).  The translator covers
@@ -836,7 +838,11 @@ source-bundle builder.
       `mkbase.sh`, `nfix` packing and `mkall.sh` host orchestration.
 - [ ] Raw-NaN source-level self-host image builder: boot the native core,
       read a source bundle, assemble/link/pack/sign/write a complete bootable
-      image without any host POSIX tool.
+      image without any host POSIX tool.  `src/lib/bootbuild.nas` already
+      replicates a complete image sector-for-sector (R2); the remaining
+      source-level stages are S0 bundle/NFS staging, S1 native assemble to
+      memory, S2 pack boot+kernel+guest, S3 sign, S4 write/verify and S5
+      independent reboot.
 - [x] Native SHA-256 guest service: ports 0x4E16 (source word address),
       0x4E17 (byte count), 0x4E18 (digest destination), 0x4E19 (command),
       0x4E1A (status).  Gathers 4-byte guest words into a 64 MiB scratch and
