@@ -21,8 +21,8 @@ command -v "$QEMU" >/dev/null 2>&1 || {
   echo "nanpack_build: $QEMU is required" >&2; exit 1; }
 [ -f "$GUEST" ] || { echo "nanpack_build: missing $GUEST" >&2; exit 1; }
 [ -f "$GOLD" ] || { echo "nanpack_build: missing $GOLD" >&2; exit 1; }
-[ -f src/tools/nanpack.nan ] || {
-  echo "nanpack_build: missing bootstrap src/tools/nanpack.nan" >&2; exit 1; }
+[ -f src/tools/nanpack.img ] || {
+  echo "nanpack_build: missing bootstrap src/tools/nanpack.img" >&2; exit 1; }
 
 # Source-keyed body cache: the packed body is a pure function of the GOLD,
 # the guest text and the native packer.  The cache only skips the QEMU run;
@@ -52,12 +52,10 @@ rm -rf "$T"; mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
 # Bootstrap bootable image: the proven core + the committed packer guest.
-# This is the only use of the host packer in the product body path; it builds
-# the tool that then packs the product.  The gate checks the final body
-# byte-for-byte against mkimg for the same GOLD/guest text.
-NAN0S_IMG="$T/boot.img" NAN0S_GUEST="$PWD/src/tools/nanpack.nan" \
-  TMPDIR="$T/mk" sh tools/mkall.sh > "$T/boot.log" 2> "$T/boot.err" ||
-  { echo "nanpack_build: bootstrap image failed" >&2; cat "$T/boot.err" >&2; exit 1; }
+# The image is a checked-in byte anchor, so the product body path does not
+# run mkall or the host signer to build the tool that packs the product.
+PACKER=src/tools/nanpack.img
+[ -f "$PACKER" ] || { echo "nanpack_build: missing $PACKER" >&2; exit 1; }
 
 # Stage the packer input disk.
 #   LBA 1000  header: NPK1 <gold_lba> <gold_bytes> <guest_lba> <guest_bytes>
@@ -68,7 +66,7 @@ gs=$(wc -c < "$GUEST")
 gold_pad=$(( (gz + 511) / 512 * 512 ))
 glba=1001
 gslba=$(( glba + gold_pad / 512 ))
-cp "$T/boot.img" "$T/input.img"
+cp "$PACKER" "$T/input.img"
 truncate -s 512000 "$T/input.img" 2>/dev/null ||
   dd if=/dev/zero of="$T/input.img" bs=1 count=0 seek=512000 status=none
 printf 'NPK1 %d %d %d %d\n' "$glba" "$gz" "$gslba" "$gs" > "$T/hdr"
