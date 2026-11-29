@@ -1894,25 +1894,6 @@ Proof.
       (pCALL 36))) 37) =
     Some (pCMP 1 0)).
   rewrite (after_call36_mem c K).
-  change (decode_word_p
-    (mem_get (lp_mem (lp_exec
-      (lp_exec
-      (lp_exec
-        (lp_exec
-          (lp_exec
-            (lp_exec
-              (lp_exec
-                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
-                                  (pMOVI 1 5))
-                         (pST 1 0 100))
-                (pMOVI 1 166))
-              (pST 1 0 101))
-            (pST 0 0 102))
-          (pCALL 29))
-        (pST 15 0 103))
-      (pMOVI 11 100))
-      (pCALL 36))) 37) =
-    Some (pCMP 1 0)).
   assert (H37 : 37 < 99) by lia.
   rewrite (run100_entry_decode c K 37 H37).
   reflexivity.
