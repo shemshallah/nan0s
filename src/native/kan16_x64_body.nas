@@ -96,6 +96,8 @@
 .equ ADDRH    0x811C
 .equ HI_IDX1  0x2C00000
 .equ HI_IDX2  0x27C0000
+.equ HI_IDX3  0x1FC0000
+.equ HI_IDX4  0x37C0000
 .equ HI_MASK  0x7FFFFF
 core64_entry:
   CLD
@@ -364,9 +366,21 @@ h_ld:
   CMP $1,%EDX
   JE @ld_hi1
   CMP $2,%EDX
+  JE @ld_hi2
+  CMP $3,%EDX
+  JE @ld_hi3
+  CMP $4,%EDX
   JNE @addr_fault
   AND $HI_MASK,%EAX
+  ADD $HI_IDX4,%EAX
+  JMP @ld_load
+ld_hi2:
+  AND $HI_MASK,%EAX
   ADD $HI_IDX2,%EAX
+  JMP @ld_load
+ld_hi3:
+  AND $HI_MASK,%EAX
+  ADD $HI_IDX3,%EAX
   JMP @ld_load
 ld_hi1:
   AND $HI_MASK,%EAX
@@ -400,9 +414,21 @@ h_st:
   CMP $1,%EDX
   JE @st_hi1
   CMP $2,%EDX
+  JE @st_hi2
+  CMP $3,%EDX
+  JE @st_hi3
+  CMP $4,%EDX
   JNE @addr_fault
   AND $HI_MASK,%EAX
+  ADD $HI_IDX4,%EAX
+  JMP @st_store
+st_hi2:
+  AND $HI_MASK,%EAX
   ADD $HI_IDX2,%EAX
+  JMP @st_store
+st_hi3:
+  AND $HI_MASK,%EAX
+  ADD $HI_IDX3,%EAX
   JMP @st_store
 st_hi1:
   AND $HI_MASK,%EAX
