@@ -354,16 +354,18 @@ Agent rule:
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
       private state pages, per-AP host stacks; i386+x64 1/2/4 totals 0/1000/
       3000 (`native_ap_guest_gate`).
-- [x] F20 ADDRH high-half banks: port 0x4E15; bank 1 at 0x18000000 and
-      bank 2 at 0x14000000 (64 MiB each), `!A` for higher ADDRH; product n64
-      high tensor/dot (bank 1); bank-2 ST/LD + `!A` in `addr_h_gate`.
+- [x] F20 ADDRH high-half banks: port 0x4E15; banks 1..4 at 0x18000000,
+      0x14000000, 0x10000000 and 0x1C000000 (64 MiB each, 256 MiB total),
+      `!A` for ADDRH>=5; product n64 high tensor/dot (bank 1); all banks,
+      cross-bank isolation and the trap in `addr_h_gate` on i386/x64.
 - [x] F21 Native guest cache and timer fast path: source-keyed native cache
       (repeat build ~23 s with the native-body cache), commit-able 530,842-word
       native guest, timer skip; cold source-change emit still needs the decoded
       block translator.
-- [ ] F22 Full 64-bit guest address space: bank directory beyond ADDRH=1,
-      5-level host tables, >4 GiB high banks, LD/ST high addresses, C-oracle
-      differential, product tensor above 4 GiB.
+- [ ] F22 Full 64-bit guest address space: four 64 MiB ADDRH banks are
+      mapped on both cores; still open: a true 64-bit `(hi,lo)` word index,
+      5-level host tables, >4 GiB high banks, C-oracle ADDRH differential,
+      product tensor above 4 GiB.
 - [ ] F23 In-product decoded block cache/translator: PC+raw-word instruction
       cache, basic-block chaining, superinstructions; cold native emit targets
       <5 min then <1 min; current assembler limits on the cache block must be
@@ -843,9 +845,9 @@ exists but the production requirement is not met.
       SSE2/AVX2 native lowerings; AVX2 feature steer.
 - [x] 32-bit and x64 native cores boot the same 530,842-word guest; AP guest
       contexts on both; nansmp CAS/fetch-add.
-- [x] ADDRH high-half banks (port 0x4E15): 0 = low G, 1 = 64 MiB bank at
-      0x18000000, 2 = 64 MiB bank at 0x14000000, higher values `!A`; product
-      n64 high tensor/dot and bank-2 `addr_h_gate`.
+- [x] ADDRH high-half banks (port 0x4E15): 0 = low G, 1..4 = 64 MiB banks
+      at 0x18000000, 0x14000000, 0x10000000 and 0x1C000000, ADDRH>=5 `!A`;
+      product n64 high tensor/dot and the four-bank `addr_h_gate`.
 - [ ] Full 64-bit guest effective addresses: ADDRH `(hi,lo)` as a true 64-bit
       word index; 5-level host tables; 1 GiB pages; high banks beyond 4 GiB;
       C-oracle differential.
@@ -1066,9 +1068,9 @@ exists but the production requirement is not met.
 2. [ ] In-product decoded block cache/translator: start with a
    PC+raw-word instruction cache on the 32-bit core, measure nhost self-host
    and full guest emit, then basic-block chaining; target <5 min cold emit.
-3. [ ] Full 64-bit guest address space: bank directory beyond ADDRH=1,
-   5-level host tables, high-address LD/ST, C-oracle differential, product
-   tensor above 4 GiB.
+3. [~] Full 64-bit guest address space: four 64 MiB ADDRH banks done on both
+   cores; next is a true 64-bit word index, 5-level host tables, high-address
+   LD/ST, C-oracle differential, product tensor above 4 GiB.
 4. [x] `nanpack` product body and `nansign` manifest/WOTS: native packer and
    signer in the default `tools/build.sh` path, exact body and byte-identical
    re-sign gates, native-body cache.  [ ] `nanfs` staging: replace the
