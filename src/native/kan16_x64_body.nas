@@ -92,6 +92,13 @@
 .equ SHAW     0xC060
 .equ SHAB     0xC160
 .equ SHB      0xC1C0
+.equ MFEST    0x1EE00
+.equ MANCHOR  0x1FE00
+.equ MGUEST   0x200000
+.equ OTSPKB   0xD000
+.equ OTSI     0xD900
+.equ OTSN     0xD904
+.equ OTSSUM   0xD908
 .equ APID     0x8110
 .equ ADDRH    0x811C
 .equ HI_IDX1  0x2C00000
@@ -143,6 +150,7 @@ z_count:
   ; Falls back to the floppy-staged 512 KiB copy when no disk answers.
   MOVL $0,[ATAFLAG]
   CALL @ata_load_guest
+  CALL @man_verify_guest
   NOP
   NOP
   NOP
@@ -3630,6 +3638,442 @@ ap_halt:
   JMP @ap_halt
 
 .code64
+; ---- F16b product manifest verification (x64) ----
+man_verify_pre:
+  PUSH %EAX
+  PUSH %EBX
+  PUSH %ECX
+  PUSH %EDX
+  PUSH %ESI
+  PUSH %EDI
+  PUSH %EBP
+  ; guest byte count from the boot record's LMAX field (image offset 504)
+  MOV [0x7DF8],%EAX
+  SHL $3,%EAX
+  MOV %EAX,[SHAG]
+  TEST %EAX,%EAX
+  JZ @man_bad
+  ; ---- structural checks: magic, version, flags, region table ----
+  MOV $MFEST,%EDI
+  MOV [EDI],%EAX
+  CMP $0x4E414D4E,%EAX
+  JNE @man_bad
+  MOV [EDI+4],%EAX
+  CMP $2,%EAX
+  JNE @man_bad
+  MOV [EDI+0x0C],%EAX
+  CMP $3,%EAX
+  JNE @man_bad
+  MOV [EDI+0x10],%EAX
+  CMP $3,%EAX
+  JNE @man_bad
+  MOV [EDI+0x14],%EAX
+  CMP $0x40,%EAX
+  JNE @man_bad
+  MOV [EDI+0x18],%EAX
+  CMP $0x128,%EAX
+  JNE @man_bad
+  MOV [EDI+0x1C],%EAX
+  CMP $0x148,%EAX
+  JNE @man_bad
+  ; OTS parameters: Winternitz-4/SHA-256, 67 units, 2144-byte signature.
+  MOV [EDI+0x20],%EAX
+  CMP $1,%EAX
+  JNE @man_bad
+  MOV [EDI+0x24],%EAX
+  CMP $4,%EAX
+  JNE @man_bad
+  MOV [EDI+0x28],%EAX
+  CMP $67,%EAX
+  JNE @man_bad
+  MOV [EDI+0x2C],%EAX
+  CMP $0x200,%EAX
+  JNE @man_bad
+  MOV [EDI+0x30],%EAX
+  CMP $0x860,%EAX
+  JNE @man_bad
+  ; boot region: id 1, SHA-256, offset 0, size 512
+  MOV [EDI+0x40],%EAX
+  CMP $1,%EAX
+  JNE @man_bad
+  MOV [EDI+0x44],%EAX
+  CMP $1,%EAX
+  JNE @man_bad
+  MOV [EDI+0x48],%EAX
+  TEST %EAX,%EAX
+  JNZ @man_bad
+  MOV [EDI+0x4C],%EAX
+  TEST %EAX,%EAX
+  JNZ @man_bad
+  MOV [EDI+0x50],%EAX
+  CMP $512,%EAX
+  JNE @man_bad
+  ; kernel region: id 2, offset 512, size 60928 (ends before the manifest)
+  MOV [EDI+0x78],%EAX
+  CMP $2,%EAX
+  JNE @man_bad
+  MOV [EDI+0x7C],%EAX
+  CMP $1,%EAX
+  JNE @man_bad
+  MOV [EDI+0x80],%EAX
+  CMP $512,%EAX
+  JNE @man_bad
+  MOV [EDI+0x84],%EAX
+  TEST %EAX,%EAX
+  JNZ @man_bad
+  MOV [EDI+0x88],%EAX
+  CMP $60928,%EAX
+  JNE @man_bad
+  ; guest region: id 3, offset 66048, size 8*LMAX
+  MOV [EDI+0xB0],%EAX
+  CMP $3,%EAX
+  JNE @man_bad
+  MOV [EDI+0xB4],%EAX
+  CMP $1,%EAX
+  JNE @man_bad
+  MOV [EDI+0xB8],%EAX
+  CMP $66048,%EAX
+  JNE @man_bad
+  MOV [EDI+0xBC],%EAX
+  TEST %EAX,%EAX
+  JNZ @man_bad
+  MOV [EDI+0xC0],%EAX
+  CMP [SHAG],%EAX
+  JNE @man_bad
+  ; reserved areas must be zero: header 0x34..0x3F, OTS gap 0x118..0x127,
+  ; tail 0x168..0x1FF and signature padding 0xA60..0xFFF.
+  MOV $MFEST+0x34,%ESI
+  MOV $3,%ECX
+  CALL @man_zero
+  MOV $MFEST+0x118,%ESI
+  MOV $4,%ECX
+  CALL @man_zero
+  MOV $MFEST+0x168,%ESI
+  MOV $38,%ECX
+  CALL @man_zero
+  MOV $MFEST+0xA60,%ESI
+  MOV $360,%ECX
+  CALL @man_zero
+  ; ---- root = SHA-256(manifest[0..0xE7]) ----
+  MOV $MFEST,%ESI
+  MOV $0xE8,%EBP
+  CALL @sha_hash
+  MOV $SHAH,%ESI
+  MOV $MFEST+0x128,%EDI
+  CALL @man_cmp32
+  JC @man_bad
+  ; ---- Winternitz-4 OTS over the stored root (primary authentication) ----
+  CALL @man_verify_ots
+  ; ---- tag = HMAC-SHA-256(build key, root), defense in depth ----
+  MOV $SHB,%EDI
+  MOV $man_kipad,%ESI
+  MOV $16,%ECX
+  REPMOVSD
+  MOV $MFEST+0x128,%ESI
+  MOV $8,%ECX
+  REPMOVSD
+  MOV $SHB,%ESI
+  MOV $96,%EBP
+  CALL @sha_hash
+  MOV $SHB,%EDI
+  MOV $man_kopad,%ESI
+  MOV $16,%ECX
+  REPMOVSD
+  MOV $SHAH,%ESI
+  MOV $8,%ECX
+  REPMOVSD
+  MOV $SHB,%ESI
+  MOV $96,%EBP
+  CALL @sha_hash
+  MOV $SHAH,%ESI
+  MOV $MFEST+0x148,%EDI
+  CALL @man_cmp32
+  JC @man_sig
+  ; ---- boot sector digest (pristine 512-byte copy at 0x7E00) ----
+  MOV $0x7E00,%ESI
+  MOV $512,%EBP
+  CALL @sha_hash
+  MOV $SHAH,%ESI
+  MOV $MFEST+0x58,%EDI
+  CALL @man_cmp32
+  JC @man_bad
+  ; ---- kernel digest (60928 bytes at 0x10000, stops before the manifest) ----
+  MOV $0x10000,%ESI
+  MOV $60928,%EBP
+  CALL @sha_hash
+  MOV $SHAH,%ESI
+  MOV $MFEST+0x90,%EDI
+  CALL @man_cmp32
+  JC @man_bad
+  POP %EBP
+  POP %EDI
+  POP %ESI
+  POP %EDX
+  POP %ECX
+  POP %EBX
+  POP %EAX
+  RET
+
+man_verify_guest:
+  PUSH %EAX
+  PUSH %EBX
+  PUSH %ECX
+  PUSH %EDX
+  PUSH %ESI
+  PUSH %EDI
+  PUSH %EBP
+  MOV [SHAG],%EBP
+  TEST %EBP,%EBP
+  JZ @man_bad
+  MOV $MGUEST,%ESI
+  CALL @sha_hash
+  MOV $SHAH,%ESI
+  MOV $MFEST+0xC8,%EDI
+  CALL @man_cmp32
+  JC @man_bad
+  POP %EBP
+  POP %EDI
+  POP %ESI
+  POP %EDX
+  POP %ECX
+  POP %EBX
+  POP %EAX
+  RET
+
+; ESI=a, EDI=b; CF set when the 32 bytes differ.
+man_cmp32:
+  MOV $8,%ECX
+mc_l:
+  MOV [ESI],%EAX
+  CMP [EDI],%EAX
+  JNE @mc_bad
+  ADD $4,%ESI
+  ADD $4,%EDI
+  SUB $1,%ECX
+  JNZ @mc_l
+  CLC
+  RET
+mc_bad:
+  STC
+  RET
+
+; ESI = pointer, ECX = dword count; halts with !MAN on any nonzero word.
+man_zero:
+  MOV [ESI],%EAX
+  TEST %EAX,%EAX
+  JNZ @man_bad
+  ADD $4,%ESI
+  SUB $1,%ECX
+  JNZ @man_zero
+  RET
+
+; ESI = a, EDI = b, ECX = dword count; CF set when they differ.
+man_cmpw:
+  MOV [ESI],%EAX
+  CMP [EDI],%EAX
+  JNE @mcw_bad
+  ADD $4,%ESI
+  ADD $4,%EDI
+  SUB $1,%ECX
+  JNZ @man_cmpw
+  CLC
+  RET
+mcw_bad:
+  STC
+  RET
+
+; ---- Winternitz-4 OTS verification ---------------------------------------
+; Verifies 67 chain values over the stored root against the public key in the
+; manifest, after checking key id and public key against the 0x1FE00 anchor.
+; Any failure prints exactly !OTS and halts before the guest fetch.
+man_verify_ots:
+  PUSH %EAX
+  PUSH %EBX
+  PUSH %ECX
+  PUSH %EDX
+  PUSH %ESI
+  PUSH %EDI
+  PUSH %EBP
+  ; anchor magic "OTSA0001"
+  MOV $MANCHOR,%ESI
+  MOV [ESI],%EAX
+  CMP $0x4153544F,%EAX
+  JNE @ots_bad
+  MOV [ESI+4],%EAX
+  CMP $0x31303030,%EAX
+  JNE @ots_bad
+  ; manifest key id == first 16 bytes of manifest public key
+  MOV $MFEST+0xE8,%ESI
+  MOV $MFEST+0xF8,%EDI
+  MOV $4,%ECX
+  CALL @man_cmpw
+  JC @ots_bad
+  ; anchor key id == manifest key id
+  MOV $MANCHOR+8,%ESI
+  MOV $MFEST+0xE8,%EDI
+  MOV $4,%ECX
+  CALL @man_cmpw
+  JC @ots_bad
+  ; anchor public key == manifest public key
+  MOV $MANCHOR+0x18,%ESI
+  MOV $MFEST+0xF8,%EDI
+  CALL @man_cmp32
+  JC @ots_bad
+  ; checksum digit = sum(15 - nibble) over the 64 root nibbles
+  XOR %EBX,%EBX
+  MOV $MFEST+0x128,%ESI
+  MOV $32,%ECX
+ots_sum_l:
+  MOVZXB [ESI],%EAX
+  MOV %EAX,%EDX
+  SHR $4,%EAX
+  AND $15,%EDX
+  MOV $15,%EDI
+  SUB %EAX,%EDI
+  ADD %EDI,%EBX
+  MOV $15,%EDI
+  SUB %EDX,%EDI
+  ADD %EDI,%EBX
+  ADD $1,%ESI
+  SUB $1,%ECX
+  JNZ @ots_sum_l
+  MOV %EBX,[OTSSUM]
+  XOR %EBP,%EBP
+ots_loop:
+  ; EDX = digit_i
+  CMP $64,%EBP
+  JAE @ots_ck
+  MOV %EBP,%EAX
+  SHR $1,%EAX
+  MOV $MFEST+0x128,%ESI
+  ADD %EAX,%ESI
+  MOVZXB [ESI],%EDX
+  TEST $1,%EBP
+  JNZ @ots_low
+  SHR $4,%EDX
+  JMP @ots_have
+ots_low:
+  AND $15,%EDX
+  JMP @ots_have
+ots_ck:
+  MOV $66,%ECX
+  SUB %EBP,%ECX
+  SHL $2,%ECX
+  MOV [OTSSUM],%EDX
+  SHR %CL,%EDX
+  AND $15,%EDX
+ots_have:
+  ; [OTSN] = 15 - digit
+  MOV $15,%EAX
+  SUB %EDX,%EAX
+  MOV %EAX,[OTSN]
+  MOV %EBP,[OTSI]
+  ; copy signature chunk i to SHB
+  MOV %EBP,%ECX
+  SHL $5,%ECX
+  MOV $MFEST+0x200,%ESI
+  ADD %ECX,%ESI
+  MOV $SHB,%EDI
+  MOV $8,%ECX
+  REPMOVSD
+  MOV [OTSN],%EAX
+  TEST %EAX,%EAX
+  JZ @ots_shb
+ots_hash:
+  MOV $SHB,%ESI
+  MOV $32,%EBP
+  CALL @sha_hash
+  MOV $SHAH,%ESI
+  MOV $SHB,%EDI
+  MOV $8,%ECX
+  REPMOVSD
+  MOV [OTSN],%EAX
+  SUB $1,%EAX
+  MOV %EAX,[OTSN]
+  TEST %EAX,%EAX
+  JNZ @ots_hash
+  MOV $SHAH,%ESI
+  JMP @ots_store
+ots_shb:
+  MOV $SHB,%ESI
+ots_store:
+  ; PKBUF[i] = H^(15-digit)(sig_i)
+  MOV [OTSI],%EBP
+  MOV %EBP,%ECX
+  SHL $5,%ECX
+  MOV $OTSPKB,%EDI
+  ADD %ECX,%EDI
+  MOV $8,%ECX
+  REPMOVSD
+  MOV [OTSI],%EBP
+  ADD $1,%EBP
+  CMP $67,%EBP
+  JB @ots_loop
+  ; pubkey = SHA-256(PKBUF[0..2143]) must equal the manifest public key
+  MOV $OTSPKB,%ESI
+  MOV $2144,%EBP
+  CALL @sha_hash
+  MOV $SHAH,%ESI
+  MOV $MFEST+0xF8,%EDI
+  CALL @man_cmp32
+  JC @ots_bad
+  POP %EBP
+  POP %EDI
+  POP %ESI
+  POP %EDX
+  POP %ECX
+  POP %EBX
+  POP %EAX
+  RET
+ots_bad:
+  MOV $man_sots,%ESI
+  CALL @man_puts
+  JMP @man_halt
+
+; ESI = NUL-terminated string.
+man_puts:
+  MOVZXB [ESI],%EAX
+  TEST %EAX,%EAX
+  JZ @mp_done
+  MOV %AL,[OB]
+  CALL @out1
+  ADD $1,%ESI
+  JMP @man_puts
+mp_done:
+  RET
+
+man_bad:
+  MOV $man_sman,%ESI
+  CALL @man_puts
+  JMP @man_halt
+man_sig:
+  MOV $man_ssig,%ESI
+  CALL @man_puts
+man_halt:
+  CLI
+mh_l:
+  HLT
+  JMP @mh_l
+
+man_sman:
+  .byte 0x21,0x4D,0x41,0x4E,10,0
+man_ssig:
+  .byte 0x21,0x53,0x49,0x47,10,0
+man_sots:
+  .byte 0x21,0x4F,0x54,0x53,10,0
+
+man_kipad:
+  .byte 0x78,0x57,0x78,0x06,0x65,0x1B,0x70,0x07,0x00,0x1B,0x58,0x5B,0x57,0x58,0x5F,0x50
+  .byte 0x53,0x45,0x42,0x1B,0x54,0x43,0x5F,0x5A,0x52,0x1B,0x5D,0x53,0x4F,0x1B,0x06,0x07
+  .byte 0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36
+  .byte 0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36,0x36
+man_kopad:
+  .byte 0x12,0x3D,0x12,0x6C,0x0F,0x71,0x1A,0x6D,0x6A,0x71,0x32,0x31,0x3D,0x32,0x35,0x3A
+  .byte 0x39,0x2F,0x28,0x71,0x3E,0x29,0x35,0x30,0x38,0x71,0x37,0x39,0x25,0x71,0x6C,0x6D
+  .byte 0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C
+  .byte 0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C,0x5C
+
+
 ; ---- SHA-256 (FIPS 180-4) ------------------------------------------------
 ; sha_hash: ESI = data, EBP = byte length.  Leaves the 32-byte digest at SHAH.
 ; Preserves all general registers.

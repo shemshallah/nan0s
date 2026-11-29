@@ -384,15 +384,14 @@ Agent rule:
       byte-identical on both native cores; `nansign_gate`/`nansign_x64_gate`.
       `tools/build.sh` uses it by default; host `manifest_build.sh` remains
       only for bootstrap/tests.
-- [ ] F27 x64 product-boot verification: the x64 core still loads the guest
-      without checking the manifest/OTS.  A direct port of the 32-bit verifier
-      block is rejected by nasm1 on the expanded x64 source (label/parse
-      behavior), so this needs a purpose-built 64-bit verifier or a fixed
-      assembler path.  [x] Host assurance: `manifest_verify.sh` verifies
-      region digests, root, OTS, HMAC and anchor for any image;
-      `ots_x64_gate` proves a signed x64 product image, a clean x64 boot, and
-      12 byte-level mutations rejected by the host verifier.  In-core
-      enforcement remains open.
+- [x] F27 x64 product-boot verification: the 32-bit verifier block now
+      assembles in the x64 source and runs at `long_mode` before the first
+      guest fetch.  The boot digest reads the pristine 0x7E00 copy; the GDT is
+      built at 0x5000 outside the hashed image so CPU accessed-bit writes
+      cannot perturb the manifest digest.  `ots_x64_gate` proves a clean
+      signed x64 boot plus 12 boot/kernel/manifest/anchor/guest mutations
+      rejected by the core itself (`!MAN`/`!OTS`/`!SIG`) before the guest is
+      entered.  Host `manifest_verify.sh` remains the independent verifier.
 - [x] F24 Native product packer: `src/tools/nanpack.nas` + committed
       `src/tools/nanpack.nan`; ATA text read, hex/word parse, boot/kernel/
       guest body, LMAX-last publication; `nanpack_gate` byte-exact 4,096 and
@@ -956,7 +955,7 @@ source-bundle builder.
       revoke/rebind, stale-TLB race gates.
 - [ ] Capability handle salts/global ids; cross-agent forgery rejection;
       revocation epoch fences; audit trail.
-- [ ] x64 in-core manifest/OTS verification (F27); currently skipped.
+- [x] x64 in-core manifest/OTS verification (F27), including fail-closed boot/kernel/manifest/anchor/guest gates.
 - [ ] Measured boot + TPM 2.0 PCRs + remote attestation; sealed keys;
       anti-rollback; secure update; recovery.
 - [ ] Multi-tenant isolation: memory/CPU/device quotas, side-channel
@@ -1087,7 +1086,7 @@ source-bundle builder.
 ## H. Immediate next steps (ordered, gated)
 
 1. [x] x64 AP guest contexts, four ADDRH high banks, timer fast path, native
-   cache, and x64 packer/signer/SHA parity.
+   cache, x64 packer/signer/SHA parity, and in-core manifest/OTS verification.
 2. [ ] In-product decoded block cache/translator: start with a
    PC+raw-word instruction cache on the 32-bit core, measure nhost self-host
    and full guest emit, then basic-block chaining; target <5 min cold emit.

@@ -4,6 +4,7 @@
 ; The guest ISA is unchanged (32-bit payload words); the host core is x86-64.
 .base 0x10000
 .code32
+.equ GDTB 0x5000
 _start:
   CLI
   CLD
@@ -28,7 +29,19 @@ lm_pd:
   JB @lm_pd
   MOV $0x50,%AL
   CALL @sputc
-  LGDT [gdtr]
+  ; Build the GDT in low memory, outside the hashed kernel image.  The CPU
+  ; sets descriptor accessed bits when loading CS/DS; keeping those writes
+  ; out of the image makes the manifest digest hardware-independent.
+  MOVL $0,[GDTB]
+  MOVL $0,[GDTB+4]
+  MOVL $0x0000FFFF,[GDTB+8]
+  MOVL $0x00AF9A00,[GDTB+12]
+  MOVL $0x0000FFFF,[GDTB+16]
+  MOVL $0x00AF9200,[GDTB+20]
+  MOVL $23,[GDTB+24]
+  MOVL $GDTB,[GDTB+26]
+  MOVL $0,[GDTB+30]
+  LGDT [GDTB+24]
   .byte 0x0F,0x20,0xE0
   OR $0x620,%EAX
   .byte 0x0F,0x22,0xE0
@@ -49,6 +62,8 @@ lm_pd:
 long_mode:
   MOV $0x4C,%AL
   CALL @sputc
+  ; F16: verify boot + kernel + manifest + tag before the first guest fetch.
+  CALL @man_verify_pre
   MOV $0x10,%AX
   MOV %AX,%DS
   MOV %AX,%ES
@@ -69,18 +84,5 @@ spl:
   MOV %BL,%AL
   OUT %AL,%DX
   RET
-.align 8
-gdt:
-  .long 0
-  .long 0
-  .long 0x0000FFFF
-  .long 0x00AF9A00
-  .long 0x0000FFFF
-  .long 0x00AF9200
-gdt_end:
-gdtr:
-  .word gdt_end-gdt-1
-  .long gdt
-  .long 0
 .org 0x1000
 .include "kan16_x64_body.nas"

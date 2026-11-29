@@ -1,10 +1,10 @@
 #!/bin/sh
-# ots_x64_gate.sh - host verification of a signed x64 product image.
+# ots_x64_gate.sh - in-core verification of a signed x64 product image.
 #
 # Builds the product image with the x64 GOLD, verifies the manifest/region/
 # root/OTS/HMAC/anchor independently, boots it on qemu-system-x86_64, and
-# checks that byte-level mutations stop verifying.  In-core x64 verification is
-# still F27; this gate is the host assurance path until the core enforces it.
+# requires the core itself to reject byte-level mutations before the guest is
+# entered (kernel/manifest/boot: before the fetch; guest: after the fetch).
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -31,7 +31,7 @@ sh tools/manifest_verify.sh "$T/base.img" > "$T/verify.out" 2> "$T/verify.err" |
   { cat "$T/verify.err" >&2; fail "base manifest verification"; }
 cat "$T/verify.out"
 
-# Clean boot on x64 (the core currently skips verification; F27).
+# Clean boot on x64 with in-core manifest/OTS enforcement.
 truncate -s 1474560 "$T/floppy.img"
 dd if="$T/base.img" of="$T/floppy.img" bs=512 count=2880 conv=notrunc status=none
 cp "$T/base.img" "$T/ide.img"
@@ -60,6 +60,36 @@ flip() { # img off
   LC_ALL=C awk -v v="$new" 'BEGIN { printf "%c", v }' |
     dd of="$1" bs=1 seek="$2" conv=notrunc status=none
 }
+boot_mut() { # name off
+  name=$1; off=$2
+  cp "$T/floppy.img" "$T/f_$name.img"
+  cp "$T/ide.img" "$T/i_$name.img"
+  # The boot sector loads image offsets 512..66047 from the floppy; the guest
+  # starts at LBA 129 (66048) on the IDE disk.
+  if [ "$off" -lt 66048 ]; then
+    flip "$T/f_$name.img" "$off"
+  else
+    flip "$T/i_$name.img" "$off"
+  fi
+  rm -f "$T/$name.ser"
+  "$QEMU" -m 512 -boot order=a     -drive format=raw,if=floppy,file="$T/f_$name.img",readonly=on     -drive format=raw,if=ide,file="$T/i_$name.img"     -display none -serial file:"$T/$name.ser" -no-reboot >/dev/null 2>&1 &
+  qp=$!
+  i=0
+  while [ "$i" -lt 20 ]; do
+    grep -aq '!MAN\|!OTS\|!SIG' "$T/$name.ser" 2>/dev/null && break
+    grep -aq 'NANIX SHELL READY' "$T/$name.ser" 2>/dev/null && break
+    kill -0 "$qp" 2>/dev/null || break
+    sleep 1; i=$((i+1))
+  done
+  kill "$qp" 2>/dev/null || true
+  wait "$qp" 2>/dev/null || true
+  grep -aq 'NANIX SHELL READY' "$T/$name.ser" && fail "$name booted despite mutation"
+  grep -aq '!MAN\|!OTS\|!SIG' "$T/$name.ser" || {
+    cat -v "$T/$name.ser" >&2
+    fail "$name was not rejected in-core"
+  }
+}
+
 mut() { # name off
   name=$1; off=$2
   cp "$T/base.img" "$T/$name.img"
@@ -68,7 +98,8 @@ mut() { # name off
     echo "manifest_verify unexpectedly accepted $name at $off" >&2
     fail "mutation $name accepted"
   fi
-  echo "$name: rejected (host verifier)"
+  boot_mut "$name" "$off"
+  echo "$name: rejected (host + in-core)"
 }
 mut boot-lmax 504
 mut kernel 13312
@@ -83,5 +114,4 @@ mut hmac $((61440 + 0x148))
 mut anchor-magic 65536
 mut anchor-key $((65536 + 8))
 
-echo "ots_x64_gate: PASS (host-verified signed x64 image; clean boot; 12 mutations rejected)"
-echo "ots_x64_gate: NOTE x64 in-core manifest enforcement is F27"
+echo "ots_x64_gate: PASS (in-core signed x64 image; clean boot; 12 mutations rejected)"

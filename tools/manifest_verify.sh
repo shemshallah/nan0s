@@ -6,8 +6,8 @@
 # Verifies the F16b manifest layout, the boot/kernel/guest SHA-256 region
 # digests, the manifest root, the Winternitz-4 OTS over the root, the HMAC tag
 # and the 512-byte anchor.  It does not run the image and does not use the
-# signing seed.  Works for i386 and x64 bodies; the x64 core currently does not
-# enforce this in-core (F27).
+# signing seed.  Works for i386 and x64 bodies; both native cores enforce the
+# same manifest in-core.
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
