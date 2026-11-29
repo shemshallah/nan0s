@@ -693,10 +693,10 @@ Proof.
   induction a as [|a IH]; intros b L prog Ha Hb.
   - cbn. exact Hb.
   - cbn [lp_run_safe] in Ha.
+    cbn [lp_run_safe].
     destruct (lp_halted L) eqn:Hh.
-    + cbn [lp_run_safe]. rewrite Hh. exact I.
-    + cbn [lp_run_safe]. rewrite Hh.
-      destruct (decode_word_p (mem_get (lp_mem L) (lp_pc L))) as [ins|] eqn:Hd.
+    + exact I.
+    + destruct (decode_word_p (mem_get (lp_mem L) (lp_pc L))) as [ins|] eqn:Hd.
       2: { cbn in Ha. contradiction. }
       cbn in Ha.
       destruct Ha as (Hn & Hs & Htail).
