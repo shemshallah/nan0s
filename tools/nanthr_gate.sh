@@ -64,6 +64,9 @@ RUNNER="${NANTHR_X64_RUNNER:-}"
 if [ -z "$RUNNER" ] && [ -x build/nanthr_x64_runner ]; then
   RUNNER=build/nanthr_x64_runner
 fi
+if [ -z "$RUNNER" ] && [ -x tools/s1_runner.sh ]; then
+  RUNNER=tools/s1_runner.sh
+fi
 if [ -n "$RUNNER" ]; then
   set +e
   case "$(basename "$RUNNER")" in
