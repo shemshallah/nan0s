@@ -368,12 +368,16 @@ Agent rule:
       cache, basic-block chaining, superinstructions; cold native emit targets
       <5 min then <1 min; current assembler limits on the cache block must be
       resolved (or the block cache implemented in the guest translator).
+- [x] F25 Native SHA-256 service: 0x4E16..0x4E1A, host-memory scratch at
+      64 MiB, kernel SHA-256, `sha_port_gate` NIST vector; signing guest and
+      x64 parity open.
 - [x] F24 Native product packer: `src/tools/nanpack.nas` + committed
       `src/tools/nanpack.nan`; ATA text read, hex/word parse, boot/kernel/
       guest body, LMAX-last publication; `nanpack_gate` byte-exact 4,096 and
       530,842 words; `tools/build.sh` native by default (`NANPACK_BUILD=1`),
-      `build/nhost/nan0s.body` source-keyed cache.  Product manifest unchanged
-      (`build 2e6d2be7`).
+      `build/nhost/nan0s.body` source-keyed cache.  The manifest is
+      deterministic over the exact native body; the current kernel adds the
+      SHA-256 service below.
 
 ## P0. ISO C parity (language + library + ABI)
 
@@ -790,6 +794,12 @@ exists but the production requirement is not met.
 - [ ] Raw-NaN source-level self-host image builder: boot the native core,
       read a source bundle, assemble/link/pack/sign/write a complete bootable
       image without any host POSIX tool.
+- [x] Native SHA-256 guest service: ports 0x4E16 (source word address),
+      0x4E17 (byte count), 0x4E18 (digest destination), 0x4E19 (command),
+      0x4E1A (status).  Gathers 4-byte guest words into a 64 MiB scratch and
+      runs the kernel FIPS 180-4 path; `sha_port_gate` proves the NIST
+      `abc\0` vector.  VM must use -m 128 or larger.  x64 mirroring and the
+      guest-side manifest/Winternitz signer remain open.
 - [ ] Replace `awk`/`sed`/`grep`/`sha256sum`/`openssl` in the **product build
       path** with `nhost`, `nanpack`, `nanfs`, native SHA/OTS and native
       compare/hash tools; keep host shell only for test orchestration.
