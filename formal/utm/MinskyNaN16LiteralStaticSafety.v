@@ -575,3 +575,108 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_safe_four.
+
+(** ** Preparing the fifth startup step *)
+
+Lemma lp_exec_st_code :
+  forall L d a imm pc,
+    MemP_wf (lp_mem L) ->
+    pc < 99 ->
+    99 <= lget_reg (lp_reg L) a + imm ->
+    lget_reg (lp_reg L) a + imm < 4366 ->
+    mem_get (lp_mem (lp_exec L (pST d a imm))) pc = mem_get (lp_mem L) pc.
+Proof.
+  intros L d a imm pc Hwf Hpc Hlo Hhi.
+  eapply (lp_exec_code_preserved L (pST d a imm) pc).
+  - exact Hwf.
+  - exact Hpc.
+  - intros d0 a0 imm0 Heq. inversion Heq; subst.
+    split; assumption.
+Qed.
+
+Lemma after_movi166_pc4 :
+  forall c K,
+    lp_pc (lp_exec
+      (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                        (pMOVI 1 5))
+               (pST 1 0 100))
+      (pMOVI 1 166)) = 4.
+Proof. reflexivity. Qed.
+
+Lemma after_movi166_mem :
+  forall c K,
+    lp_mem (lp_exec
+      (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                        (pMOVI 1 5))
+               (pST 1 0 100))
+      (pMOVI 1 166)) =
+    lp_mem (lp_exec
+      (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+               (pMOVI 1 5))
+      (pST 1 0 100)).
+Proof. reflexivity. Qed.
+
+Lemma after_movi166_reg0 :
+  forall c K,
+    lget_reg
+      (lp_reg (lp_exec
+        (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                          (pMOVI 1 5))
+                 (pST 1 0 100))
+        (pMOVI 1 166))) 0 = 0.
+Proof.
+  intros.
+  change (lget_reg
+    (lset_word
+      (lset_word (lset_word regs0 13 (N.of_nat 1)) 1 (N.of_nat 5))
+      1 (N.of_nat 166)) 0 = 0).
+  rewrite (lget_reg_lset_word_neq _ 1 _ 0) by lia.
+  rewrite (lget_reg_lset_word_neq _ 1 _ 0) by lia.
+  rewrite (lget_reg_lset_word_neq _ 13 _ 0) by lia.
+  unfold lget_reg. rewrite lget_regN_regs0. reflexivity.
+Qed.
+
+Lemma st100_code :
+  forall c K pc,
+    pc < 99 ->
+    mem_get (lp_mem (lp_exec
+      (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+               (pMOVI 1 5))
+      (pST 1 0 100))) pc =
+    mem_get (lp_mem (lp_exec
+      (lp_exec (lp_load_window c K) (pMOVI 13 1))
+      (pMOVI 1 5))) pc.
+Proof.
+  intros c K pc Hpc.
+  eapply lp_exec_st_code.
+  - rewrite (after_two_movi_mem c K). apply MemP_wf_lp_load_tape.
+  - exact Hpc.
+  - rewrite (after_two_movi_reg0 c K). lia.
+  - rewrite (after_two_movi_reg0 c K). lia.
+Qed.
+
+Lemma after_movi166_decode4 :
+  forall c K,
+    decode_word_p
+      (mem_get
+        (lp_mem (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166)))
+        (lp_pc (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166)))) =
+    Some (pST 1 0 101).
+Proof.
+  intros.
+  rewrite after_movi166_pc4, after_movi166_mem.
+  rewrite (st100_code c K 4 ltac:(lia)).
+  rewrite (after_two_movi_mem c K).
+  rewrite lp_load_window_decode by lia.
+  reflexivity.
+Qed.
+
+Print Assumptions after_movi166_decode4.
