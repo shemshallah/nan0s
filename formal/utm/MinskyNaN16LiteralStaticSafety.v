@@ -693,6 +693,7 @@ Proof.
   induction a as [|a IH]; intros b L prog Ha Hb.
   - cbn. exact Hb.
   - cbn [lp_run_safe] in Ha.
+    change (lp_run_safe (S (a + b)) L prog).
     cbn [lp_run_safe].
     destruct (lp_halted L) eqn:Hh.
     + exact I.
