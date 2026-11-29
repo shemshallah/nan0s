@@ -1428,3 +1428,148 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_safe_nine.
+
+(** ** pc 31: CALL 36 *)
+
+Lemma st103_code :
+  forall c K pc,
+    pc < 99 ->
+    mem_get
+      (lp_mem (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))) pc =
+    mem_get
+      (lp_mem (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                (pMOVI 1 5))
+                       (pST 1 0 100))
+              (pMOVI 1 166))
+            (pST 1 0 101))
+          (pST 0 0 102))
+        (pCALL 29))) pc.
+Proof.
+  intros. eapply lp_exec_st_code.
+  - apply MemP_wf_after_seven.
+  - exact H.
+  - rewrite (after_call_reg0 c K). lia.
+  - rewrite (after_call_reg0 c K). lia.
+Qed.
+
+Lemma run100_entry_decode :
+  forall c K pc,
+    pc < 99 ->
+    decode_word_p
+      (mem_get
+        (lp_mem (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec
+                  (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                    (pMOVI 1 5))
+                           (pST 1 0 100))
+                  (pMOVI 1 166))
+                (pST 1 0 101))
+              (pST 0 0 102))
+            (pCALL 29))
+          (pST 15 0 103))
+        (pMOVI 11 100)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros.
+  change (decode_word_p
+    (mem_get
+      (lp_mem (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))) pc) =
+    nth_error fixture_prog_full pc).
+  rewrite (st103_code c K pc H).
+  rewrite (after_call_mem c K).
+  rewrite (prefix_mem_code c K pc H).
+  rewrite lp_load_window_decode by exact H.
+  reflexivity.
+Qed.
+
+Lemma after_movi11100_pc31 :
+  forall c K,
+    lp_pc (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100)) = 31.
+Proof. reflexivity. Qed.
+
+Lemma lp_run_nine_eq :
+  forall c K,
+    lp_run 9 (lp_load_window c K) =
+    lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100).
+Proof. reflexivity. Qed.
+
+Lemma lp_run_safe_ten :
+  forall c K,
+    lp_run_safe 10 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  change (lp_run_safe (9 + 1) (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_append.
+  - apply lp_run_safe_nine.
+  - rewrite (lp_run_nine_eq c K).
+    eapply lp_run_safe_one_step.
+    + reflexivity.
+    + assert (H31 : 31 < 99) by lia.
+      rewrite (after_movi11100_pc31 c K).
+      rewrite (run100_entry_decode c K 31 H31).
+      reflexivity.
+    + rewrite (after_movi11100_pc31 c K). reflexivity.
+    + apply LPInstrSide_call.
+      rewrite (after_movi11100_pc31 c K). lia.
+Qed.
+
+Print Assumptions lp_run_safe_ten.
