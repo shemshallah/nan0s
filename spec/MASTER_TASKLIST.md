@@ -384,6 +384,12 @@ Agent rule:
       byte-identical on both native cores; `nansign_gate`/`nansign_x64_gate`.
       `tools/build.sh` uses it by default; host `manifest_build.sh` remains
       only for bootstrap/tests.
+- [ ] F27 x64 product-boot verification: the x64 core still loads the guest
+      without checking the manifest/OTS.  A direct port of the 32-bit verifier
+      block is rejected by nasm1 on the expanded x64 source (label/parse
+      budget near the verifier), so this needs a purpose-built 64-bit verifier
+      or a larger assembler label/source budget.  Until then x64 boots are
+      measured by the host `ots_gate`/parity gates, not by the x64 core itself.
 - [x] F24 Native product packer: `src/tools/nanpack.nas` + committed
       `src/tools/nanpack.nan`; ATA text read, hex/word parse, boot/kernel/
       guest body, LMAX-last publication; `nanpack_gate` byte-exact 4,096 and
@@ -947,6 +953,7 @@ source-bundle builder.
       revoke/rebind, stale-TLB race gates.
 - [ ] Capability handle salts/global ids; cross-agent forgery rejection;
       revocation epoch fences; audit trail.
+- [ ] x64 in-core manifest/OTS verification (F27); currently skipped.
 - [ ] Measured boot + TPM 2.0 PCRs + remote attestation; sealed keys;
       anti-rollback; secure update; recovery.
 - [ ] Multi-tenant isolation: memory/CPU/device quotas, side-channel
