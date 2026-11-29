@@ -193,3 +193,50 @@ Proof.
 Qed.
 
 Print Assumptions fixture_instructions_static.
+
+(** ** One dynamic step
+
+    The side condition is proved on an abstract state, so no tactic
+    reduces the symbolic loaded tape. *)
+
+Lemma LPInstrSide_movi :
+  forall L d imm,
+    d < 16 -> d <> 15 -> imm < 2 ^ 32 ->
+    LPInstrSide L (pMOVI d imm).
+Proof.
+  intros L d imm Hd Hd15 Himm.
+  unfold LPInstrSide. repeat split; assumption.
+Qed.
+
+Lemma lp_run_safe_one_step :
+  forall L prog ins,
+    lp_halted L = false ->
+    decode_word_p (mem_get (lp_mem L) (lp_pc L)) = Some ins ->
+    nth_error prog (lp_pc L) = Some ins ->
+    LPInstrSide L ins ->
+    lp_run_safe 1 L prog.
+Proof.
+  intros L prog ins Hh Hd Hn Hs.
+  cbn [lp_run_safe].
+  rewrite Hh, Hd.
+  cbn.
+  split; [exact Hn | split; [exact Hs | exact I]].
+Qed.
+
+Lemma lp_run_safe_one :
+  forall c K,
+    lp_run_safe 1 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  eapply lp_run_safe_one_step.
+  - reflexivity.
+  - assert (Hpc0 : lp_pc (lp_load_window c K) = 0) by reflexivity.
+    rewrite Hpc0.
+    rewrite lp_load_window_decode by lia.
+    reflexivity.
+  - assert (Hpc0 : lp_pc (lp_load_window c K) = 0) by reflexivity.
+    rewrite Hpc0. reflexivity.
+  - apply LPInstrSide_movi; [lia | lia | exact one_lt_two32].
+Qed.
+
+Print Assumptions lp_run_safe_one.
