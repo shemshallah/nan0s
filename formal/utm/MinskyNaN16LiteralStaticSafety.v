@@ -695,18 +695,17 @@ Proof.
   - cbn [lp_run_safe] in Ha.
     destruct (lp_halted L) eqn:Hh.
     + cbn [lp_run_safe]. rewrite Hh. exact I.
-    + destruct (decode_word_p (mem_get (lp_mem L) (lp_pc L))) as [ins|] eqn:Hd.
-      2: { cbn [lp_run_safe] in Ha. rewrite Hh in Ha. rewrite Hd in Ha.
-           cbn in Ha. contradiction. }
-      cbn [lp_run_safe] in Ha. rewrite Hh in Ha. rewrite Hd in Ha. cbn in Ha.
+    + rewrite Hh in Ha.
+      cbn [lp_run_safe]. rewrite Hh.
+      destruct (decode_word_p (mem_get (lp_mem L) (lp_pc L))) as [ins|] eqn:Hd.
+      2: { rewrite Hd in Ha. cbn in Ha. contradiction. }
+      rewrite Hd in Ha. cbn in Ha.
       destruct Ha as (Hn & Hs & Htail).
       assert (Hstep : lp_step L = lp_exec L ins).
       { unfold lp_step. rewrite Hd. reflexivity. }
       assert (Hrun : lp_run (S a) L = lp_run a (lp_exec L ins)).
       { cbn [lp_run]. rewrite Hh. rewrite Hstep. reflexivity. }
       rewrite Hrun in Hb.
-      change (lp_run_safe (S (a + b)) L prog).
-      cbn [lp_run_safe]. rewrite Hh, Hd. cbn.
       split; [exact Hn | split; [exact Hs |]].
       apply IH with (b := b) (L := lp_exec L ins) (prog := prog).
       * exact Htail.
