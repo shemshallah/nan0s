@@ -414,8 +414,10 @@ Proof.
   destruct ins; cbn; try reflexivity.
   specialize (Hst d a imm eq_refl).
   destruct Hst as (Hlo & Hhi).
-  apply mem_get_mem_set_code; auto.
+  apply mem_get_mem_set_code.
+  - exact Hwf.
   - exact Hhi.
+  - exact Hpc.
   - lia.
 Qed.
 
