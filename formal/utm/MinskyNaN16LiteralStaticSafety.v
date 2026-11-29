@@ -1270,3 +1270,160 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_safe_eight.
+
+(** ** pc 30: MOVI 11 100 *)
+
+Lemma MemP_wf_after_seven :
+  forall c K,
+    MemP_wf
+      (lp_mem (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                (pMOVI 1 5))
+                       (pST 1 0 100))
+              (pMOVI 1 166))
+            (pST 1 0 101))
+          (pST 0 0 102))
+        (pCALL 29))).
+Proof.
+  intros. change (MemP_wf
+    (lp_mem (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166))
+        (pST 1 0 101))
+      (pST 0 0 102)))).
+  apply MemP_wf_after_six.
+Qed.
+
+Lemma after_st103_pc30 :
+  forall c K,
+    lp_pc (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                (pMOVI 1 5))
+                       (pST 1 0 100))
+              (pMOVI 1 166))
+            (pST 1 0 101))
+          (pST 0 0 102))
+        (pCALL 29))
+      (pST 15 0 103)) = 30.
+Proof. reflexivity. Qed.
+
+Lemma after_st103_decode30 :
+  forall c K,
+    decode_word_p
+      (mem_get
+        (lp_mem (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec
+                  (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                    (pMOVI 1 5))
+                           (pST 1 0 100))
+                  (pMOVI 1 166))
+                (pST 1 0 101))
+              (pST 0 0 102))
+            (pCALL 29))
+          (pST 15 0 103)))
+        (lp_pc (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec
+                  (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                    (pMOVI 1 5))
+                           (pST 1 0 100))
+                  (pMOVI 1 166))
+                (pST 1 0 101))
+              (pST 0 0 102))
+            (pCALL 29))
+          (pST 15 0 103)))) =
+    Some (pMOVI 11 100).
+Proof.
+  intros.
+  rewrite (after_st103_pc30 c K).
+  assert (Hcode :
+    mem_get
+      (lp_mem (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))) 30 =
+    mem_get
+      (lp_mem (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                (pMOVI 1 5))
+                       (pST 1 0 100))
+              (pMOVI 1 166))
+            (pST 1 0 101))
+          (pST 0 0 102))
+        (pCALL 29))) 30).
+  { eapply lp_exec_st_code.
+    - apply MemP_wf_after_seven.
+    - lia.
+    - rewrite (after_call_reg0 c K). lia.
+    - rewrite (after_call_reg0 c K). lia. }
+  rewrite Hcode.
+  rewrite (after_call_mem c K).
+  rewrite (prefix_mem_code c K 30 ltac:(lia)).
+  rewrite lp_load_window_decode by lia.
+  reflexivity.
+Qed.
+
+Lemma lp_run_eight_eq :
+  forall c K,
+    lp_run 8 (lp_load_window c K) =
+    lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                (pMOVI 1 5))
+                       (pST 1 0 100))
+              (pMOVI 1 166))
+            (pST 1 0 101))
+          (pST 0 0 102))
+        (pCALL 29))
+      (pST 15 0 103).
+Proof. reflexivity. Qed.
+
+Lemma lp_run_safe_nine :
+  forall c K,
+    lp_run_safe 9 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  change (lp_run_safe (8 + 1) (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_append.
+  - apply lp_run_safe_eight.
+  - rewrite (lp_run_eight_eq c K).
+    eapply lp_run_safe_one_step.
+    + reflexivity.
+    + exact (after_st103_decode30 c K).
+    + rewrite (after_st103_pc30 c K). reflexivity.
+    + apply LPInstrSide_movi;
+        [lia | lia | pose proof le_256_two32; lia].
+Qed.
+
+Print Assumptions lp_run_safe_nine.
