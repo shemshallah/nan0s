@@ -101,6 +101,7 @@
 .equ OTSSUM   0xD908
 .equ APID     0x8110
 .equ ADDRH    0x811C
+.equ ADDRX    0x8120
 .equ HI_IDX1  0x2C00000
 .equ HI_IDX2  0x27C0000
 .equ HI_IDX3  0x1FC0000
@@ -272,6 +273,24 @@ putw:
   OR %EDX,%EBX
   MOV %EBX,[G+4+EAX*8]
   RET
+; Same header packing as putw, but writes through the 4 GiB FS bank.
+putw5:
+  MOV %ECX,%EDX
+  AND $3,%ECX
+  MOVZWL [heads+ECX*2],%ECX
+  ROL $8,%CX
+  PUSH %EBX
+  SHL $16,%EBX
+  OR %ECX,%EBX
+  .byte 0x64,0x89,0x1C,0xC5,0x00,0x00,0x00,0x00 ; mov fs:[eax*8],ebx
+  POP %EBX
+  SHR $16,%EBX
+  SHR $2,%EDX
+  MOVZWL [heads+EDX*2],%EDX
+  SHL $16,%EDX
+  OR %EDX,%EBX
+  .byte 0x64,0x89,0x1C,0xC5,0x04,0x00,0x00,0x00 ; mov fs:[eax*8+4],ebx
+  RET
 wrz:
   MOV %EBX,[R+EBP]
   TEST %EBX,%EBX
@@ -378,7 +397,14 @@ h_ld:
   CMP $3,%EDX
   JE @ld_hi3
   CMP $4,%EDX
+  JE @ld_hi4
+  CMP $5,%EDX
   JNE @addr_fault
+  AND $HI_MASK,%EAX
+  SHL $3,%EAX
+  .byte 0x64,0x8B,0x98,0x02,0x00,0x00,0x00 ; mov ebx,fs:[eax+2]
+  JMP @st
+ld_hi4:
   AND $HI_MASK,%EAX
   ADD $HI_IDX4,%EAX
   JMP @ld_load
@@ -426,7 +452,15 @@ h_st:
   CMP $3,%EDX
   JE @st_hi3
   CMP $4,%EDX
+  JE @st_hi4
+  CMP $5,%EDX
   JNE @addr_fault
+  AND $HI_MASK,%EAX
+  MOV [R+EBP],%EBX
+  MOV $10,%ECX
+  CALL @putw5
+  JMP @loop
+st_hi4:
   AND $HI_MASK,%EAX
   ADD $HI_IDX4,%EAX
   JMP @st_store
@@ -3069,7 +3103,7 @@ ol_store:
   CMP $0x4E13,%EDX
   JE @loop
   CMP $0x4E14,%EDX
-  JE @loop
+  JE @ol_addrx
   CMP $0x4E15,%EDX
   JE @ol_addrh
   CMP $0x4E16,%EDX
@@ -3110,6 +3144,15 @@ ol_apstack:
   JMP @loop
 ol_apgo:
   MOV %EAX,[SM_GO]
+  JMP @loop
+ol_addrx:
+  MOV %EAX,[ADDRX]
+  MOV %EAX,%EDX
+  SHL $3,%EDX
+  ADD $1,%EDX
+  XOR %EAX,%EAX
+  MOV $0xC0000100,%ECX
+  .byte 0x0F,0x30
   JMP @loop
 ol_addrh:
   MOV %EAX,[ADDRH]

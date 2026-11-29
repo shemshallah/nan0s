@@ -366,11 +366,16 @@ Agent rule:
       chained nhost native block cache (276 s exact, under 5 min), with
       superinstructions and <1 min still to come.
 - [~] F22 Full 64-bit guest address space: four 64 MiB ADDRH banks are
-      mapped on both cores.  5-level host paging is now live: the x64 boot
-      shim builds a PML5 root when CPUID.7.0:ECX[16] advertises LA57 and
-      falls back to PML4 otherwise; `la57_boot_gate` checks CR4.LA57 in both
-      modes.  Still open: a true 64-bit `(hi,lo)` word index, >4 GiB high
-      banks, C-oracle ADDRH differential, product tensor above 4 GiB.
+      mapped on both cores, and 5-level host paging is live (PML5 when LA57,
+      PML4 fallback; `la57_boot_gate` checks CR4 in both modes).  x64 ADDRH=5
+      adds virtual >4 GiB banks: the low window is at 4 GiB, and the ADDRX
+      high word selects 32 GiB windows (high=1 -> 36 GiB), both backed by a
+      reserved low physical arena (0x4000000/0x4400000).  A PML5[1] window at
+      256 TiB+4 GiB (ADDRX=8192) aliases physical 0x4800000 and is reachable
+      only with LA57; `la57_bank_gate` proves it.  i386 still traps `!A`;
+      `addr_h_gate` proves the 4/36 GiB aliases and range trap.  Still open:
+      real >4 GiB physical-RAM hardware gate (this host has 3.6 GiB), C-oracle
+      ADDRH differential, and product tensor above 4 GiB.
 - [~] F23 In-product decoded block cache/translator: the fallthrough-chained
       nhost native cache is exact (self-host 4,532 words in 4 s; full 530,842
       words in 276 s, `err=0`; `nhost_cache_gate`).  The translator covers

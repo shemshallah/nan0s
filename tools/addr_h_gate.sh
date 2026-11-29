@@ -30,6 +30,11 @@ run() { q=$1; img=$2; out=$3
 check() { label=$1; f=$2
   grep -q '^H$' "$f" || { echo "addr_h: FAIL ($label missing H)"; cat -v "$f" >&2; exit 1; }
   grep -q '!A' "$f" || { echo "addr_h: FAIL ($label missing !A trap)"; cat -v "$f" >&2; exit 1; }
+  if [ "$label" = x64 ]; then
+    grep -q 'V' "$f" || { echo "addr_h: FAIL (x64 missing 4 GiB virtual bank)"; cat -v "$f" >&2; exit 1; }
+  else
+    grep -q 'V' "$f" && { echo "addr_h: FAIL (i386 unexpectedly has bank 5)"; exit 1; }
+  fi
   if grep -q '!O\|!G' "$f"; then
     echo "addr_h: FAIL ($label bad trap)"; cat -v "$f" >&2; exit 1
   fi
@@ -38,4 +43,4 @@ check() { label=$1; f=$2
 build src/native/nan16_x86.nan "$T/i386.img"; build src/native/nan16_x64.nan "$T/x64.img"
 run "$CLI32" "$T/i386.img" "$T/i386.com"; check "i386" "$T/i386.com"
 run "$CLI64" "$T/x64.img" "$T/x64.com"; check "x64" "$T/x64.com"
-echo "addr_h: PASS (ADDRH high bank ST/LD + !A out-of-range trap on i386/x64)"
+echo "addr_h: PASS (banks 1..4; x64 4 GiB + 36 GiB ADDRX bank-5 aliases; !A out-of-range on i386/x64)"

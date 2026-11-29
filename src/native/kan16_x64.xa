@@ -15,6 +15,26 @@ _start:
   XOR %EAX,%EAX
   MOV $1024,%ECX
   REPSTOSD
+  MOV $0x34000,%EDI
+  XOR %EAX,%EAX
+  MOV $1024,%ECX
+  REPSTOSD
+  MOV $0x35000,%EDI
+  XOR %EAX,%EAX
+  MOV $1024,%ECX
+  REPSTOSD
+  MOV $0x36000,%EDI
+  XOR %EAX,%EAX
+  MOV $1024,%ECX
+  REPSTOSD
+  MOV $0x37000,%EDI
+  XOR %EAX,%EAX
+  MOV $1024,%ECX
+  REPSTOSD
+  MOV $0x38000,%EDI
+  XOR %EAX,%EAX
+  MOV $1024,%ECX
+  REPSTOSD
   MOV $0x30000,%EDI
   XOR %EAX,%EAX
   MOV $4096,%ECX
@@ -32,6 +52,50 @@ lm_pd:
   INC %ECX
   CMP $512,%ECX
   JB @lm_pd
+  ; Virtual 4 GiB..4 GiB+64 MiB -> physical 0x4000000..0x4400000.
+  MOVL $0x34003,[0x31020]
+  MOV $0x34000,%EDI
+  XOR %ECX,%ECX
+lm_pd5:
+  MOV %ECX,%EAX
+  SHL $21,%EAX
+  ADD $0x04000000,%EAX
+  OR $0x83,%EAX
+  MOV %EAX,[EDI+ECX*8]
+  MOVL $0,[EDI+ECX*8+4]
+  INC %ECX
+  CMP $32,%ECX
+  JB @lm_pd5
+  ; Virtual 36 GiB (FS high index 1) -> physical 0x4400000..0x4800000.
+  MOVL $0x35003,[0x31120]
+  MOV $0x35000,%EDI
+  XOR %ECX,%ECX
+lm_pd5b:
+  MOV %ECX,%EAX
+  SHL $21,%EAX
+  ADD $0x04400000,%EAX
+  OR $0x83,%EAX
+  MOV %EAX,[EDI+ECX*8]
+  MOVL $0,[EDI+ECX*8+4]
+  INC %ECX
+  CMP $32,%ECX
+  JB @lm_pd5b
+  ; 256 TiB + 4 GiB (ADDRX high 8192) -> physical 0x4800000..0x4C00000.
+  MOVL $0x36003,[0x2F008]
+  MOVL $0x37003,[0x36000]
+  MOVL $0x38003,[0x37020]
+  MOV $0x38000,%EDI
+  XOR %ECX,%ECX
+lm_pd5c:
+  MOV %ECX,%EAX
+  SHL $21,%EAX
+  ADD $0x04800000,%EAX
+  OR $0x83,%EAX
+  MOV %EAX,[EDI+ECX*8]
+  MOVL $0,[EDI+ECX*8+4]
+  INC %ECX
+  CMP $32,%ECX
+  JB @lm_pd5c
   MOV $0x50,%AL
   CALL @sputc
   ; Build the GDT in low memory, outside the hashed kernel image.  The CPU
@@ -98,6 +162,11 @@ long_mode:
   MOV %AX,%GS
   MOV $0x1F0000,%ESP
   CLD
+  ; FS base 4 GiB: ADDRH=5 uses fs:[index*8] as a 64-bit virtual bank.
+  MOV $0xC0000100,%ECX
+  MOV $1,%EDX
+  XOR %EAX,%EAX
+  .byte 0x0F,0x30
   JMP @core64_entry
 sputc:
   MOV %AL,%BL
