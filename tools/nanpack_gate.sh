@@ -36,7 +36,7 @@ expect() { # GUEST OUT
 
 check() { # GUEST LABEL
   expect "$1" "$T/expected.img"
-  sh tools/nanpack_build.sh "$T/actual.img" "$1" > "$T/pack.log" 2> "$T/pack.err" ||
+  NANPACK_NOCACHE=1 sh tools/nanpack_build.sh "$T/actual.img" "$1" > "$T/pack.log" 2> "$T/pack.err" ||
     { echo "nanpack_gate: FAIL ($2 packer)" >&2; cat "$T/pack.err" >&2; exit 1; }
   if cmp -s "$T/expected.img" "$T/actual.img"; then
     echo "nanpack_gate: PASS $2 ($(wc -c < "$T/expected.img") bytes)"
