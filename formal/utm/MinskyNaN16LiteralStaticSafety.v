@@ -1386,8 +1386,9 @@ Proof.
     - rewrite (after_call_reg0 c K). lia. }
   rewrite Hcode.
   rewrite (after_call_mem c K).
-  rewrite (prefix_mem_code c K 30 ltac:(lia)).
-  rewrite lp_load_window_decode by lia.
+  assert (H30 : 30 < 99) by lia.
+  rewrite (prefix_mem_code c K 30 H30).
+  rewrite lp_load_window_decode by exact H30.
   reflexivity.
 Qed.
 
