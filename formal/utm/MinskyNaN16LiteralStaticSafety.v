@@ -389,3 +389,34 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_safe_three.
+
+(** ** Code preservation for out-of-window stores *)
+
+Lemma mem_get_mem_set_code :
+  forall (m : MemP) a v pc,
+    MemP_wf m -> a < 4366 -> pc < 99 -> pc <> a ->
+    mem_get (mem_set m a v) pc = mem_get m pc.
+Proof.
+  intros. apply mem_get_mem_set_neq_all; auto; lia.
+Qed.
+
+Lemma lp_exec_code_preserved :
+  forall L ins pc,
+    MemP_wf (lp_mem L) ->
+    pc < 99 ->
+    (forall d a imm,
+       ins = pST d a imm ->
+       99 <= lget_reg (lp_reg L) a + imm /\
+       lget_reg (lp_reg L) a + imm < 4366) ->
+    mem_get (lp_mem (lp_exec L ins)) pc = mem_get (lp_mem L) pc.
+Proof.
+  intros L ins pc Hwf Hpc Hst.
+  destruct ins; cbn; try reflexivity.
+  specialize (Hst d a imm eq_refl).
+  destruct Hst as (Hlo & Hhi).
+  apply mem_get_mem_set_code; auto.
+  - exact Hhi.
+  - lia.
+Qed.
+
+Print Assumptions lp_exec_code_preserved.
