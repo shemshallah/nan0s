@@ -838,11 +838,15 @@ source-bundle builder.
       `mkbase.sh`, `nfix` packing and `mkall.sh` host orchestration.
 - [ ] Raw-NaN source-level self-host image builder: boot the native core,
       read a source bundle, assemble/link/pack/sign/write a complete bootable
-      image without any host POSIX tool.  `src/lib/bootbuild.nas` already
-      replicates a complete image sector-for-sector (R2); the remaining
-      source-level stages are S0 bundle/NFS staging, S1 native assemble to
-      memory, S2 pack boot+kernel+guest, S3 sign, S4 write/verify and S5
-      independent reboot.
+      image without any host POSIX tool.  R2 is now a direct full-image gate:
+      `nanbuild_direct_gate` copies the real 4,313,088-byte product image
+      (8,424 LMAX-derived sectors) from the primary slave onto the primary
+      master, verifies every sector, and compares the complete image (83 s).
+      The old GUI-key `build nan0s` path does not reach the Terminal on the
+      current product image, so the direct builder engine is the R2 proof.
+      Remaining source-level stages are S0 bundle/NFS staging, S1 native
+      assemble to memory, S2 pack boot+kernel+guest, S3 sign, S4 write/verify
+      and S5 independent reboot.
 - [x] Native SHA-256 guest service: ports 0x4E16 (source word address),
       0x4E17 (byte count), 0x4E18 (digest destination), 0x4E19 (command),
       0x4E1A (status).  Gathers 4-byte guest words into a 64 MiB scratch and

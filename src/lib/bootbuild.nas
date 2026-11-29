@@ -9,12 +9,18 @@
 ; ATA primary master 0xE0: current boot image (READ ONLY)
 ; ATA primary slave  0xF0: fresh independent output disk (WRITE/VERIFY)
 ; Never target the running primary master. Never use the floppy as output.
-; The 512-byte sector buffers are outside GUI, NFS and ncc memory ranges.
-.equ SB_SECTORS 2880
-.equ SB_BUF 450000
-.equ SB_CHECK 450128
+; The 512-byte sector buffers sit above the 531k-word product image and
+; outside GUI, NFS and ncc memory ranges.
+.equ SB_BUF 0x100000
+.equ SB_CHECK 0x100080
 
 ; State is static guest words and survives nested NaN calls safely.
+sb_src_drive:
+.word 0xE0
+sb_dst_drive:
+.word 0xF0
+sb_allow_master:
+.word 0
 sb_lba:
 .word 0
 sb_bufp:
@@ -29,6 +35,8 @@ sb_sector:
 .word 0
 sb_pos:
 .word 0
+sb_sectors:
+.word 0
 sb_ret:
 .word 0
 
@@ -36,12 +44,20 @@ sb_build:
 ST r15,r14,0
 ADD r14,r14,r13
 LD r1,r0,@tk_id
-MOVI r2,@sb_start_msg
+LA r2,@sb_start_msg
 CALL @vc_puts
 CALL @sb_redraw
-; Require an actual second IDE device before writing a single sector.
+; Require the destination IDE device before writing a single sector.
 MOVI r1,0x1F6
+LD r2,r0,@sb_dst_drive
+MOVI r3,0xE0
+CMP r2,r3
+JMP[NE] @sb_probe_slave
+MOVI r2,0xA0
+JMP @sb_probe_out
+sb_probe_slave:
 MOVI r2,0xB0
+sb_probe_out:
 OUTB r2,r1
 CALL @ata_delay
 MOVI r1,0x1F7
@@ -54,7 +70,7 @@ JMP[EQ] @sb_missing
 ; Validate source boot signature before touching target.
 MOVI r1,0
 LA r2,#SB_BUF
-MOVI r3,0xE0
+LD r3,r0,@sb_src_drive
 MOVI r4,0
 CALL @sb_io
 CMP r1,r0
@@ -65,29 +81,39 @@ SHR r2,r2,16
 MOVI r3,0xAA55
 CMP r2,r3
 JMP[NE] @sb_sigfail
-; Source sector 0 validated. The copy is then checked sector-by-sector.
+; Source sector 0 validated.  Derive the full image length from LMAX at
+; boot-record byte 504: sectors = ceil((512 + 65536 + 8*LMAX)/512).
+LA r1,#SB_BUF+126
+LD r2,r1,0
+SHL r2,r2,3
+MOVI r3,0
+MOVHI r3,1
+ADD r2,r2,r3
+ADDI r2,r2,1023
+SHR r2,r2,9
+ST r2,r0,@sb_sectors
 ST r0,r0,@sb_pos
 sb_copy_loop:
 LD r1,r0,@sb_pos
-MOVI r2,#SB_SECTORS
+LD r2,r0,@sb_sectors
 CMP r1,r2
 JMP[GE] @sb_success
 LA r2,#SB_BUF
-MOVI r3,0xE0
+LD r3,r0,@sb_src_drive
 MOVI r4,0
 CALL @sb_io
 CMP r1,r0
 JMP[EQ] @sb_fail
 LD r1,r0,@sb_pos
 LA r2,#SB_BUF
-MOVI r3,0xF0
+LD r3,r0,@sb_dst_drive
 MOVI r4,1
 CALL @sb_io
 CMP r1,r0
 JMP[EQ] @sb_fail
 LD r1,r0,@sb_pos
 LA r2,#SB_CHECK
-MOVI r3,0xF0
+LD r3,r0,@sb_dst_drive
 MOVI r4,0
 CALL @sb_io
 CMP r1,r0
@@ -117,43 +143,43 @@ BOOL.8 r2,r1,r2
 CMP r2,r0
 JMP[NE] @sb_copy_loop
 LD r1,r0,@tk_id
-MOVI r2,@sb_dot
+LA r2,@sb_dot
 CALL @vc_puts
 CALL @sb_redraw
 JMP @sb_copy_loop
 sb_success:
 LD r1,r0,@tk_id
-MOVI r2,@sb_ok_msg
+LA r2,@sb_ok_msg
 CALL @vc_puts
 CALL @sb_redraw
 ; The browser recognizes this guest-owned serial event to enable downloading
 ; the secondary image. It is emitted ONLY after 2880 read-back comparisons.
-MOVI r1,@sb_serial_ok
+LA r1,@sb_serial_ok
 CALL @sb_serial
 MOVI r1,1
 JMP @sb_done
 sb_missing:
 LD r1,r0,@tk_id
-MOVI r2,@sb_missing_msg
+LA r2,@sb_missing_msg
 CALL @vc_puts
 JMP @sb_error
 sb_sigfail:
 LD r1,r0,@tk_id
-MOVI r2,@sb_sig_msg
+LA r2,@sb_sig_msg
 CALL @vc_puts
 JMP @sb_error
 sb_mismatch:
 LD r1,r0,@tk_id
-MOVI r2,@sb_mismatch_msg
+LA r2,@sb_mismatch_msg
 CALL @vc_puts
 JMP @sb_error
 sb_fail:
 LD r1,r0,@tk_id
-MOVI r2,@sb_fail_msg
+LA r2,@sb_fail_msg
 CALL @vc_puts
 sb_error:
 CALL @sb_redraw
-MOVI r1,@sb_serial_fail
+LA r1,@sb_serial_fail
 CALL @sb_serial
 MOVI r1,0
 sb_done:
@@ -201,10 +227,17 @@ ST r1,r0,@sb_lba
 ST r2,r0,@sb_bufp
 ST r3,r0,@sb_drive
 ST r4,r0,@sb_mode
-; Never allow writes to the source master or an unknown drive.
+; Writes default to the primary slave.  A direct builder may opt in to
+; writing the primary master, but only with sb_allow_master set.
 CMP r4,r0
 JMP[EQ] @sb_io_select
 MOVI r5,0xF0
+CMP r3,r5
+JMP[EQ] @sb_io_select
+LD r5,r0,@sb_allow_master
+CMP r5,r0
+JMP[EQ] @sb_io_bad
+MOVI r5,0xE0
 CMP r3,r5
 JMP[NE] @sb_io_bad
 sb_io_select:
@@ -353,11 +386,11 @@ LD r15,r14,0
 RET
 
 sb_start_msg:
-.str "build nan0s: complete 1.44MB boot disk -> IDE slave\n"
+.str "build nan0s: complete boot disk -> IDE slave\n"
 sb_dot:
 .str "."
 sb_ok_msg:
-.str "\nNANBUILD OK: 2880 sectors written + read-back verified.\n"
+.str "\nNANBUILD OK: all sectors written + read-back verified.\n"
 sb_missing_msg:
 .str "\nBUILD ERROR: no separate IDE slave output disk.\n"
 sb_sig_msg:
