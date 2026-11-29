@@ -422,3 +422,84 @@ Proof.
 Qed.
 
 Print Assumptions lp_exec_code_preserved.
+
+(** ** Post-store decoding
+
+    After the first store to address 100, the code block is unchanged
+    and the next instruction still decodes. *)
+
+Lemma after_two_movi_pc2 :
+  forall c K,
+    lp_pc (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                   (pMOVI 1 5)) = 2.
+Proof. reflexivity. Qed.
+
+Lemma after_two_movi_mem :
+  forall c K,
+    lp_mem (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                    (pMOVI 1 5)) =
+    lp_mem (lp_load_window c K).
+Proof. reflexivity. Qed.
+
+Lemma after_two_movi_reg0 :
+  forall c K,
+    lget_reg
+      (lp_reg (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                       (pMOVI 1 5))) 0 = 0.
+Proof.
+  intros.
+  change (lget_reg
+    (lset_word (lset_word regs0 13 (N.of_nat 1))
+               1 (N.of_nat 5)) 0 = 0).
+  rewrite (lget_reg_lset_word_neq _ 1 _ 0) by lia.
+  rewrite (lget_reg_lset_word_neq _ 13 _ 0) by lia.
+  unfold lget_reg. rewrite lget_regN_regs0. reflexivity.
+Qed.
+
+Lemma after_st_pc3 :
+  forall c K,
+    lp_pc (lp_exec
+      (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+               (pMOVI 1 5))
+      (pST 1 0 100)) = 3.
+Proof. reflexivity. Qed.
+
+Lemma after_st_decode3 :
+  forall c K,
+    decode_word_p
+      (mem_get
+        (lp_mem (lp_exec
+          (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                   (pMOVI 1 5))
+          (pST 1 0 100)))
+        (lp_pc (lp_exec
+          (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                   (pMOVI 1 5))
+          (pST 1 0 100)))) =
+    Some (pMOVI 1 166).
+Proof.
+  intros.
+  rewrite (after_st_pc3 c K).
+  assert (Hcode :
+    mem_get
+      (lp_mem (lp_exec
+        (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                 (pMOVI 1 5))
+        (pST 1 0 100))) 3 =
+    mem_get
+      (lp_mem (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                       (pMOVI 1 5))) 3).
+  { eapply (lp_exec_code_preserved
+      (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1)) (pMOVI 1 5))
+      (pST 1 0 100) 3).
+    - rewrite (after_two_movi_mem c K). apply MemP_wf_lp_load_tape.
+    - lia.
+    - intros d a imm Heq. inversion Heq; subst.
+      split; rewrite (after_two_movi_reg0 c K); lia. }
+  rewrite Hcode.
+  rewrite (after_two_movi_mem c K).
+  rewrite lp_load_window_decode by lia.
+  reflexivity.
+Qed.
+
+Print Assumptions after_st_decode3.
