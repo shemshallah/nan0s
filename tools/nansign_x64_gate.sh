@@ -35,15 +35,14 @@ cp build/nan0s.img "$T/target.img"
 cp build/nan0s.img "$T/orig.img"
 SEED=build/ots/master.hex
 [ -f "$SEED" ] || SEED=tools/ots_dev_seed.hex
-{ printf 'NSK1'; tr -d ' \r\n' < "$SEED" | xxd -r -p; } > "$T/key.img"
-truncate -s 512 "$T/key.img"
+M=$(tr -d ' \r\n' < "$SEED")
 
 rm -f "$T/serial.txt"
 "$QEMU" -m 512 \
   -drive format=raw,if=floppy,file="$T/floppy.img" \
   -drive format=raw,if=ide,index=0,file="$T/signer.img" \
   -drive format=raw,if=ide,index=1,file="$T/target.img" \
-  -drive format=raw,if=ide,index=2,file="$T/key.img" \
+  -fw_cfg name=opt/nan0s/seed,string="$M" \
   -boot a -display none -serial file:"$T/serial.txt" -no-reboot \
   >/dev/null 2>&1 &
 qp=$!
