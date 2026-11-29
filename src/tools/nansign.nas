@@ -49,6 +49,11 @@ JMP @main
 .equ HMB 0x623010
 .equ TAG 0x623080
 .equ ANCHB 0x624000
+.equ FWN   0x626100
+.equ FWNB  0x1898400
+.equ FWH   0x626200
+.equ FWHB  0x1898800
+.equ SEEDB 0x1880400
 .equ DOM 0x625000
 .equ STACK 0xE000
 
@@ -64,6 +69,11 @@ JMP @main
 .equ E_OFF  0x2009
 .equ E_SZ   0x200A
 .equ E_DG   0x200B
+.equ V_FW0  0x200C
+.equ V_FW1  0x200D
+.equ V_FW2  0x200E
+.equ V_FW3  0x200F
+.equ V_FW4  0x2010
 
 main:
 MOVI r13,1
@@ -244,7 +254,10 @@ MOVI r2,74
 MOVI r3,8
 CALL @mcopy
 
-; ---- key disk: secondary master LBA 0 ----
+; ---- seed: fw_cfg first, key disk fallback ----
+CALL @fwseed
+CMP r1,r0
+JMP[NE] @have_seed
 CALL @rdkey
 LA r2,#KEYBUF
 LD r1,r2,0
@@ -255,6 +268,7 @@ LA r1,#SEED
 LA r2,#KEYBUF+1
 MOVI r3,8
 CALL @cw
+have_seed:
 
 ; ---- digits: 64 root nibbles + 3 checksum nibbles ----
 LA r12,#ROOT
@@ -680,6 +694,203 @@ RET
 rs_ret:
 .word 0
 
+; ---- QEMU fw_cfg seed (opt/nan0s/seed) -------------------------------
+; fwsel: r1 = 16-bit selector, written big-endian to port 0x510
+fwsel:
+MOVI r2,0x510
+OUTW r1,r2
+RET
+fwread:
+MOVI r1,0x511
+INB r1,r1
+RET
+fwbe32:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r5,0
+CALL @fwread
+SHL r1,r1,24
+BOOL.14 r5,r5,r1
+CALL @fwread
+SHL r1,r1,16
+BOOL.14 r5,r5,r1
+CALL @fwread
+SHL r1,r1,8
+BOOL.14 r5,r5,r1
+CALL @fwread
+BOOL.14 r5,r5,r1
+ADD r1,r5,r0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+fwbe16:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r5,0
+CALL @fwread
+SHL r1,r1,8
+BOOL.14 r5,r5,r1
+CALL @fwread
+BOOL.14 r5,r5,r1
+ADD r1,r5,r0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+; fwfind -> r1=1 if the name exists, V_FW2=selector, V_FW3=size
+fwfind:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r1,0
+CALL @fwsel
+MOVI r10,8
+ff_sig:
+CALL @fwread
+SUB r10,r10,r13
+JMP[NE] @ff_sig
+MOVI r1,0x19
+CALL @fwsel
+CALL @fwbe32
+ST r1,r0,#V_FW0
+MOVI r11,0
+ff_l:
+LD r10,r0,#V_FW0
+CMP r11,r10
+JMP[GE] @ff_no
+CALL @fwbe32
+ST r1,r0,#V_FW1
+CALL @fwbe16
+ST r1,r0,#V_FW2
+CALL @fwbe16
+LA r8,#FWNB
+MOVI r10,56
+ff_n:
+CALL @fwread
+STB r1,r8,0
+ADDI r8,r8,1
+SUB r10,r10,r13
+JMP[NE] @ff_n
+MOVI r2,@s_fwname
+SHL r2,r2,2
+LA r8,#FWNB
+MOVI r10,15
+ff_cmp:
+LDB r3,r8,0
+LDB r4,r2,0
+CMP r3,r4
+JMP[NE] @ff_next
+CMP r3,r0
+JMP[EQ] @ff_found
+ADDI r8,r8,1
+ADDI r2,r2,1
+SUB r10,r10,r13
+JMP[NE] @ff_cmp
+ff_found:
+LD r1,r0,#V_FW2
+ST r1,r0,#V_FW3
+LD r1,r0,#V_FW1
+ST r1,r0,#V_FW4
+MOVI r1,1
+JMP @ff_done
+ff_next:
+ADDI r11,r11,1
+JMP @ff_l
+ff_no:
+MOVI r1,0
+ff_done:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+; fwseed -> r1=1 and SEED filled, or 0
+fwseed:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @fwfind
+CMP r1,r0
+JMP[EQ] @fs_no
+LD r1,r0,#V_FW3
+MOVI r5,64
+CMP r1,r5
+JMP[LE] @fs_size
+ADD r1,r5,r0
+fs_size:
+LD r2,r0,#V_FW2
+CALL @fwsel
+MOVI r10,64
+LA r8,#FWHB
+fs_rd:
+CALL @fwread
+STB r1,r8,0
+ADDI r8,r8,1
+SUB r10,r10,r13
+JMP[NE] @fs_rd
+LA r9,#FWHB
+LA r10,#SEEDB
+MOVI r11,32
+fs_parse:
+LDB r4,r9,0
+CALL @hexv
+MOVI r5,16
+CMP r1,r5
+JMP[GE] @fs_no
+SHL r1,r1,4
+ADD r6,r1,r0
+ADDI r9,r9,1
+LDB r4,r9,0
+CALL @hexv
+CMP r1,r5
+JMP[GE] @fs_no
+BOOL.14 r6,r6,r1
+STB r6,r10,0
+ADDI r9,r9,1
+ADDI r10,r10,1
+SUB r11,r11,r13
+JMP[NE] @fs_parse
+MOVI r1,1
+JMP @fs_done
+fs_no:
+MOVI r1,0
+fs_done:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+hexv:
+MOVI r1,16
+MOVI r2,48
+CMP r4,r2
+JMP[LT] @hv_alpha
+MOVI r2,57
+CMP r4,r2
+JMP[GT] @hv_alpha
+MOVI r1,48
+SUB r4,r4,r1
+ADD r1,r4,r0
+RET
+hv_alpha:
+MOVI r2,65
+CMP r4,r2
+JMP[LT] @hv_lower
+MOVI r2,70
+CMP r4,r2
+JMP[GT] @hv_lower
+MOVI r1,55
+SUB r4,r4,r1
+ADD r1,r4,r0
+RET
+hv_lower:
+MOVI r2,97
+CMP r4,r2
+JMP[LT] @hv_bad
+MOVI r2,102
+CMP r4,r2
+JMP[GT] @hv_bad
+MOVI r1,87
+SUB r4,r4,r1
+ADD r1,r4,r0
+RET
+hv_bad:
+MOVI r1,16
+RET
+
 ; rdkey: read key disk LBA 0 (secondary master) into KEYBUF
 rdkey:
 ST r15,r0,@rk_ret
@@ -860,4 +1071,6 @@ s_signed:
 .str ";SIGNED\n"
 s_nokey:
 .str ";NOKEY\n"
+s_fwname:
+.str "opt/nan0s/seed"
 

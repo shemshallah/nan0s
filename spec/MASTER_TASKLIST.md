@@ -378,7 +378,8 @@ Agent rule:
 - [x] F26 Native manifest and Winternitz-4 signer: `src/tools/nansign.nas` +
       committed `src/tools/nansign.nan`/`nansign.img`; reads the three target
       regions, builds the manifest header/regions/root, derives the 67 WOTS
-      chains from the offline seed on a key disk, writes the 4 KiB manifest
+      chains from the offline seed (fw_cfg, or a key disk fallback), writes
+      the 4 KiB manifest
       and 512-byte anchor to the target.  Re-signing the shipped image is
       byte-identical on both native cores; `nansign_gate`/`nansign_x64_gate`.
       `tools/build.sh` uses it by default; host `manifest_build.sh` remains

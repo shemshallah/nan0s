@@ -40,15 +40,13 @@ trap 'rm -rf "$T"' EXIT INT TERM
 truncate -s 1474560 "$T/floppy.img"
 dd if="$SIGNER" of="$T/floppy.img" conv=notrunc bs=512 count=2880 status=none
 cp "$IMG" "$T/target.img"
-{ printf 'NSK1'; printf '%s' "$M" | xxd -r -p; } > "$T/key.img"
-truncate -s 512 "$T/key.img"
 
 rm -f "$T/serial.txt"
 "$QEMU" -m 128 \
   -drive format=raw,if=floppy,file="$T/floppy.img" \
   -drive format=raw,if=ide,index=0,file="$SIGNER" \
   -drive format=raw,if=ide,index=1,file="$T/target.img" \
-  -drive format=raw,if=ide,index=2,file="$T/key.img" \
+  -fw_cfg name=opt/nan0s/seed,string="$M" \
   -boot a -display none -serial file:"$T/serial.txt" -no-reboot \
   >/dev/null 2> "$T/q.err" &
 qp=$!
