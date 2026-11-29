@@ -131,26 +131,88 @@ Print Assumptions halt_payload_after_ten.
 Lemma S10_reg0 :
   forall (c : AddressConfig) K, lget_reg (lp_reg (S10 c K)) 0 = 0.
 Proof.
-  intros. unfold S10, S9, S8, S7, S6, S5, S4, S3, S2, S1, S0.
-  cbn [lp_exec lp_reg].
-  repeat rewrite lget_reg_lset_word_neq by lia.
-  unfold lget_reg. rewrite lget_regN_regs0. reflexivity.
+  intros.
+  unfold S10.
+  change (lget_reg (lset_word (lp_reg (S9 c K)) 15
+    (N.of_nat (S (lp_pc (S9 c K))))) 0 = 0).
+  rewrite (lget_reg_lset_word_neq _ 15 _ 0) by lia.
+  unfold S9.
+  change (lget_reg (lset_word (lp_reg (S8 c K)) 11 (N.of_nat 100)) 0 = 0).
+  rewrite (lget_reg_lset_word_neq _ 11 _ 0) by lia.
+  unfold S8.
+  change (lget_reg (lp_reg (S7 c K)) 0 = 0).
+  unfold S7.
+  change (lget_reg (lset_word (lp_reg (S6 c K)) 15
+    (N.of_nat (S (lp_pc (S6 c K))))) 0 = 0).
+  rewrite (lget_reg_lset_word_neq _ 15 _ 0) by lia.
+  unfold S6.
+  change (lget_reg (lp_reg (S5 c K)) 0 = 0).
+  unfold S5.
+  change (lget_reg (lp_reg (S4 c K)) 0 = 0).
+  unfold S4.
+  change (lget_reg (lset_word (lp_reg (S3 c K)) 1 (N.of_nat 166)) 0 = 0).
+  rewrite (lget_reg_lset_word_neq _ 1 _ 0) by lia.
+  unfold S3.
+  change (lget_reg (lp_reg (S2 c K)) 0 = 0).
+  unfold S2.
+  change (lget_reg (lset_word (lp_reg (S1 c K)) 1 (N.of_nat 5)) 0 = 0).
+  rewrite (lget_reg_lset_word_neq _ 1 _ 0) by lia.
+  unfold S1.
+  change (lget_reg (lset_word (lp_reg (S0 c K)) 13 (N.of_nat 1)) 0 = 0).
+  rewrite (lget_reg_lset_word_neq _ 13 _ 0) by lia.
+  unfold S0, lget_reg. rewrite lget_regN_regs0. reflexivity.
 Qed.
 
 Lemma S10_regN0 :
   forall (c : AddressConfig) K, lget_regN (lp_reg (S10 c K)) 0 = 0%N.
 Proof.
-  intros. unfold S10, S9, S8, S7, S6, S5, S4, S3, S2, S1, S0.
-  cbn [lp_exec lp_reg].
-  repeat rewrite lget_regN_lset_word_neq by lia.
-  apply lget_regN_regs0.
+  intros.
+  unfold S10.
+  change (lget_regN (lset_word (lp_reg (S9 c K)) 15
+    (N.of_nat (S (lp_pc (S9 c K))))) 0 = 0%N).
+  rewrite (lget_regN_lset_word_neq _ 15 _ 0) by lia.
+  unfold S9.
+  change (lget_regN (lset_word (lp_reg (S8 c K)) 11 (N.of_nat 100)) 0 = 0%N).
+  rewrite (lget_regN_lset_word_neq _ 11 _ 0) by lia.
+  unfold S8.
+  change (lget_regN (lp_reg (S7 c K)) 0 = 0%N).
+  unfold S7.
+  change (lget_regN (lset_word (lp_reg (S6 c K)) 15
+    (N.of_nat (S (lp_pc (S6 c K))))) 0 = 0%N).
+  rewrite (lget_regN_lset_word_neq _ 15 _ 0) by lia.
+  unfold S6.
+  change (lget_regN (lp_reg (S5 c K)) 0 = 0%N).
+  unfold S5.
+  change (lget_regN (lp_reg (S4 c K)) 0 = 0%N).
+  unfold S4.
+  change (lget_regN (lset_word (lp_reg (S3 c K)) 1 (N.of_nat 166)) 0 = 0%N).
+  rewrite (lget_regN_lset_word_neq _ 1 _ 0) by lia.
+  unfold S3.
+  change (lget_regN (lp_reg (S2 c K)) 0 = 0%N).
+  unfold S2.
+  change (lget_regN (lset_word (lp_reg (S1 c K)) 1 (N.of_nat 5)) 0 = 0%N).
+  rewrite (lget_regN_lset_word_neq _ 1 _ 0) by lia.
+  unfold S1.
+  change (lget_regN (lset_word (lp_reg (S0 c K)) 13 (N.of_nat 1)) 0 = 0%N).
+  rewrite (lget_regN_lset_word_neq _ 13 _ 0) by lia.
+  unfold S0. apply lget_regN_regs0.
 Qed.
 
 Lemma S10_length :
   forall (c : AddressConfig) K, List.length (lp_reg (S10 c K)) = 16.
 Proof.
-  intros. unfold S10, S9, S8, S7, S6, S5, S4, S3, S2, S1, S0.
-  repeat rewrite lp_exec_reg_length. reflexivity.
+  intros.
+  unfold S10. rewrite lp_exec_reg_length.
+  unfold S9. rewrite lp_exec_reg_length.
+  unfold S8. rewrite lp_exec_reg_length.
+  unfold S7. rewrite lp_exec_reg_length.
+  unfold S6. rewrite lp_exec_reg_length.
+  unfold S5. rewrite lp_exec_reg_length.
+  unfold S4. rewrite lp_exec_reg_length.
+  unfold S3. rewrite lp_exec_reg_length.
+  unfold S2. rewrite lp_exec_reg_length.
+  unfold S1. rewrite lp_exec_reg_length.
+  unfold S0. reflexivity.
 Qed.
 
 Lemma S11_regN1 :
