@@ -681,3 +681,74 @@ Proof.
 Qed.
 
 Print Assumptions after_movi166_decode4.
+
+(** ** Composing safety certificates *)
+
+Lemma lp_run_safe_append :
+  forall a b L prog,
+    lp_run_safe a L prog ->
+    lp_run_safe b (lp_run a L) prog ->
+    lp_run_safe (a + b) L prog.
+Proof.
+  induction a as [|a IH]; intros b L prog Ha Hb.
+  - cbn. exact Hb.
+  - cbn [lp_run_safe] in Ha.
+    destruct (lp_halted L) eqn:Hh.
+    + cbn [lp_run_safe]. rewrite Hh. exact I.
+    + destruct (decode_word_p (mem_get (lp_mem L) (lp_pc L))) as [ins|] eqn:Hd.
+      2: { cbn [lp_run_safe] in Ha. rewrite Hh in Ha. rewrite Hd in Ha.
+           cbn in Ha. contradiction. }
+      cbn [lp_run_safe] in Ha. rewrite Hh in Ha. rewrite Hd in Ha. cbn in Ha.
+      destruct Ha as (Hn & Hs & Htail).
+      assert (Hstep : lp_step L = lp_exec L ins).
+      { unfold lp_step. rewrite Hd. reflexivity. }
+      assert (Hrun : lp_run (S a) L = lp_run a (lp_exec L ins)).
+      { cbn [lp_run]. rewrite Hh. rewrite Hstep. reflexivity. }
+      rewrite Hrun in Hb.
+      change (lp_run_safe (S (a + b)) L prog).
+      cbn [lp_run_safe]. rewrite Hh, Hd. cbn.
+      split; [exact Hn | split; [exact Hs |]].
+      apply IH with (b := b) (L := lp_exec L ins) (prog := prog).
+      * exact Htail.
+      * exact Hb.
+Qed.
+
+Lemma lp_run_four_eq :
+  forall c K,
+    lp_run 4 (lp_load_window c K) =
+    lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec (lp_load_window c K) (pMOVI 13 1))
+          (pMOVI 1 5))
+        (pST 1 0 100))
+      (pMOVI 1 166).
+Proof. reflexivity. Qed.
+
+Lemma LPInstrSide_st :
+  forall L d a imm,
+    d < 16 -> a < 16 ->
+    lget_reg (lp_reg L) a + imm < 4366 ->
+    LPInstrSide L (pST d a imm).
+Proof.
+  intros. unfold LPInstrSide. repeat split; assumption.
+Qed.
+
+Lemma lp_run_safe_five :
+  forall c K,
+    lp_run_safe 5 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  change (lp_run_safe (4 + 1) (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_append.
+  - apply lp_run_safe_four.
+  - rewrite (lp_run_four_eq c K).
+    eapply lp_run_safe_one_step.
+    + reflexivity.
+    + exact (after_movi166_decode4 c K).
+    + rewrite (after_movi166_pc4 c K). reflexivity.
+    + apply LPInstrSide_st;
+        [lia | lia | rewrite (after_movi166_reg0 c K); lia].
+Qed.
+
+Print Assumptions lp_run_safe_five.
