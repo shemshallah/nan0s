@@ -127,7 +127,36 @@ The remaining finite-memory/unbounded-tape obligation is to prove
 `lp_run_safe` for the loaded windows and to handle source windows
 longer than the literal 256-cell tape.
 
+## Interpreter entry certificate
+
+`MinskyNaN16LiteralStaticSafety.v` now certifies the first thirteen
+fixture instructions for every loaded window:
+
+    lp_run_safe_thirteen :
+      forall c K, lp_run_safe 13 (lp_load_window c K) fixture_prog_full.
+
+The certified sequence reaches the first conditional jump:
+
+    MOVI 13 1; MOVI 1 5; ST 100; MOVI 1 166; ST 101; ST 102;
+    CALL 29; ST 15 0 103; MOVI 11 100; CALL 36;
+    LD 1 0 102; CMP 1 0; JMP pNE 78.
+
+The general flag lemma
+
+    cmp_k_neq3 :
+      forall a b, pack_k (N.eqb a b) (N.ltb a b) <> 3
+
+discharges the `k <> 3` side condition for CMP-produced jumps.
+
+The next step is the manual value analysis at this jump: the halt cell
+102 has payload 0, so `LD 1 0 102` gives `r1 = 0`, `CMP 1 0` gives
+`k = 2`, and `JMP pNE 78` falls through to `pc = 39`.  Computed
+`vm_compute` value lemmas were tried and removed because they force the
+symbolic loaded tape; the manual memory-projection chain is the intended
+route.
+
 ## Remaining work
+
 
 
 - Lift the run theorem to the universality statement.
