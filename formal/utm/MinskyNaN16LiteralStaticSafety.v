@@ -2309,18 +2309,30 @@ Proof.
           (pMOVI 1 166))
         (pST 1 0 101))) 0) 10)) 102 =
     nan_mkwordN 0%N 10).
-  rewrite (after_st101_reg0 c K).
-  rewrite (after_st101_regN0 c K).
   rewrite (mem_get_mem_set_eq (lp_mem (lp_exec
         (lp_exec
           (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
                             (pMOVI 1 5))
                    (pST 1 0 100))
           (pMOVI 1 166))
-        (pST 1 0 101))) 102 (nan_mkwordN 0%N 10)).
-  - reflexivity.
+        (pST 1 0 101)))
+        (lget_reg (lp_reg (lp_exec
+          (lp_exec
+            (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                              (pMOVI 1 5))
+                     (pST 1 0 100))
+            (pMOVI 1 166))
+          (pST 1 0 101))) 0 + 102)
+        (nan_mkwordN (lget_regN (lp_reg (lp_exec
+          (lp_exec
+            (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                              (pMOVI 1 5))
+                     (pST 1 0 100))
+            (pMOVI 1 166))
+          (pST 1 0 101))) 0) 10)).
+  - rewrite (after_st101_regN0 c K). reflexivity.
   - apply MemP_wf_after_five.
-  - lia.
+  - rewrite (after_st101_reg0 c K). lia.
 Qed.
 
 Print Assumptions halt_word_L6.
