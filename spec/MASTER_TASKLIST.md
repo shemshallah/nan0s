@@ -791,6 +791,13 @@ exists but the production requirement is not met.
 
 ### G2. Hermetic raw-NaN toolchain — replace the host build
 
+Status: the product body pack and the manifest/Winternitz sign are native,
+self-hosted and byte-exact on i386 and x64; the seed is delivered by fw_cfg
+and never touches build media.  The remaining host boundary is source/text
+staging and filesystem-image construction (`cat`/`truncate`/`printf`/`od`,
+`rootfs_seed.sh`, `mkbase.sh`, `nfix`, `nmkfs.sh`) and the single-boot
+source-bundle builder.
+
 - [x] Native unified assembler `nasm1`/`src/prog/nasm.nas`; collision-proof
       label table; full 51-file guest exact; in-shell `asm`.
 - [x] `nhost` self-hosts to a 4,532-word fixed point; native full guest emit
@@ -804,9 +811,11 @@ exists but the production requirement is not met.
       8*LMAX guest bytes to the IDE slave, patches LMAX last, and reproduces
       the reference `mkimg.awk` body byte-for-byte.  Product `tools/build.sh`
       uses it by default with a source-keyed native-body cache; full pack is
-      ~6 min, cached repeat build ~23 s.  `nanpack_gate` proves 4,096-word and
-      530,842-word bodies exactly.  Remaining: TOC/cartridge stores, and the
-      text-staging `cat`/`truncate` path moves to `nanfs`.
+      ~5 min, cached repeat build ~16 s.  `nanpack_gate` proves 4,096-word,
+      825-word (zero padding) and 530,842-word bodies exactly, plus a
+      self-hosted bootstrap image; `nanpack_x64_gate` proves x64 parity.
+      Remaining: TOC/cartridge stores, and the text-staging
+      `cat`/`truncate` path moves to `nanfs`.
 - [ ] Raw-NaN filesystem image builder replacing `rootfs_seed.sh`,
       `mkbase.sh`, `nfix` packing and `mkall.sh` host orchestration.
 - [ ] Raw-NaN source-level self-host image builder: boot the native core,
@@ -821,12 +830,12 @@ exists but the production requirement is not met.
       VM must use -m 128 (i386) or -m 512 (x64).
 - [x] Native manifest/Winternitz signer `nansign`: SHA-256 regions, BID,
       header/region table, root, 67 WOTS units, pubkey/key id, HMAC tag,
-      signature, anchor; the offline seed is staged on a separate key disk.
-      `nansign_gate` proves re-signing the shipped image is byte-exact.
-      The committed packer reproduces the signer image body and the signer
-      re-signs it, so the signer tool is self-hosted at the body level.
-      The same signer runs on x64 and reproduces the image byte-for-byte.
-      Remaining: `nanfs` staging of the seed/key disk and the source-level
+      signature, anchor.  The offline seed arrives through QEMU fw_cfg
+      (`opt/nan0s/seed`), so it never touches build media; a key disk remains
+      as a fallback.  `nansign_gate` proves byte-exact re-signing, and the
+      committed packer reproduces the signer image body (self-hosted).
+      The same signer runs on x64 and reproduces the image byte-for-byte
+      (`nansign_x64_gate`).  Remaining: source-bundle/`nanfs` staging and the
       single-boot image.
 - [ ] Replace `awk`/`sed`/`grep`/`sha256sum`/`openssl` in the **product build
       path** with `nhost`, `nanpack`, `nanfs`, native SHA/OTS and native
@@ -1065,7 +1074,8 @@ exists but the production requirement is not met.
 
 ## H. Immediate next steps (ordered, gated)
 
-1. [x] x64 AP guest contexts, ADDRH high bank, timer fast path, native cache.
+1. [x] x64 AP guest contexts, four ADDRH high banks, timer fast path, native
+   cache, and x64 packer/signer/SHA parity.
 2. [ ] In-product decoded block cache/translator: start with a
    PC+raw-word instruction cache on the 32-bit core, measure nhost self-host
    and full guest emit, then basic-block chaining; target <5 min cold emit.
@@ -1074,9 +1084,11 @@ exists but the production requirement is not met.
    LD/ST, C-oracle differential, product tensor above 4 GiB.
 4. [x] `nanpack` product body and `nansign` manifest/WOTS: native packer and
    signer in the default `tools/build.sh` path, exact body and byte-identical
-   re-sign gates, native-body cache.  [ ] `nanfs` staging: replace the
-   remaining host `cat`/`truncate`/`printf`/`od`/`xxd` and TOC/cart stores with
-   a native image/filesystem builder.
+   re-sign gates, native-body cache, self-hosted bootstrap images, and
+   i386+x64 parity.  The seed arrives via fw_cfg, not build media.
+   [ ] `nanfs` staging: replace the remaining host
+   `cat`/`truncate`/`printf`/`od` and TOC/cart stores with a native
+   image/filesystem builder.
 5. [ ] Native source-level self-host image build: assembler + linker +
    packer + OTS in one boot, no host POSIX.
 6. [ ] Real 64-core AP bring-up (x86-64) with per-AP TSS/IST/timer/IPI and
