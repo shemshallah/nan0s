@@ -56,7 +56,7 @@ C/Z rule.  `tools/nhost_cache_run.sh` loads nhost at 0x200000, the blocks at
 
 `tools/nhost_cache_gate.sh` proves self-host exact (4,532 words); with
 `NHOST_CACHE_FULL=1` it proves the full 530,842-word product guest.  Measured:
-self-host 6-9 s; full guest 531 s, byte-identical to the nmk word stream and
+self-host 6-9 s; full guest 531-577 s, byte-identical to the nmk word stream and
 `err=0`, down from 1,736 s on the raw core.  The 2 Mi-word cache window is
 unchanged; nhost's output buffer moved from 0x180000 to 0x17C000 so the full
 stream ends at 0x1FD99A instead of wrapping at 0x1FFFFF.

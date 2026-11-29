@@ -113,7 +113,7 @@ Four real semantic bugs surfaced while wiring the cache:
   in 1,736 s (530,842 words, exact `nmk.awk` stream, no C harness).
   `nan_cli` retires ~66M steps/s (34 s), so it remains the bootstrap default.
 - Through the nhost native block cache: self-host 6-9 s; the full
-  530,842-word guest 531 s, byte-identical to the nmk stream with `err=0`.
+  530,842-word guest 531-577 s, byte-identical to the nmk stream with `err=0`.
   This is 3.3x faster than the raw 1,736 s run but still above the 5 min
   target; basic-block chaining is the next step.
 - `tools/nhost_emit_guest.sh NHOST_NATIVE=1` runs the complete stage0 ->

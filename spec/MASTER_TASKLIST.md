@@ -148,7 +148,7 @@ each item needs a real gate, a short proof, and a frontier note.
       cache in ~37 s; the cache is committed and the native guest matches the
       oracle word stream.
 - [~] (nasm) In-product decoded block cache/translator: the nhost block cache
-      emits the full 530,842-word guest exactly in 531 s; basic-block chaining
+      emits the full 530,842-word guest exactly in 531-577 s; basic-block chaining
       and superinstructions are still needed before dropping the
       `NHOST_BUILD=0` oracle path.
 - [x] (cpu) CPU-serious audit/aggregate: `cpu_serious_gate` PASS exercises
@@ -363,7 +363,7 @@ Agent rule:
 - [x] F21 Native guest cache and timer fast path: source-keyed native cache
       (repeat build ~23 s with the native-body cache), commit-able 530,842-word
       native guest, timer skip; cold source-change emit now runs through the
-      nhost native block cache (531 s exact), with basic-block chaining still
+      nhost native block cache (531-577 s exact), with basic-block chaining still
       to come.
 - [ ] F22 Full 64-bit guest address space: four 64 MiB ADDRH banks are
       mapped on both cores; still open: a true 64-bit `(hi,lo)` word index,
@@ -371,7 +371,7 @@ Agent rule:
       product tensor above 4 GiB.
 - [~] F23 In-product decoded block cache/translator: the one-instruction
       nhost native cache is exact (self-host 4,532 words in 6-9 s; full
-      530,842 words in 531 s, `err=0`; `nhost_cache_gate`).  The translator
+      530,842 words in 531-577 s, `err=0`; `nhost_cache_gate`).  The translator
       now covers OUTB/INB/INW/OUTW, and ADD/SUB set the interpreter's C/Z
       flags.  Still open: basic-block chaining, superinstructions, the <5 min
       then <1 min cold targets, and a product-resident per-core cache.
@@ -1094,7 +1094,7 @@ source-bundle builder.
    cache, x64 packer/signer/SHA parity, and in-core manifest/OTS verification.
 2. [~] In-product decoded block cache/translator: the one-instruction nhost
    native block cache is exact (self-host 4,532 words in 6-9 s; full 530,842
-   words in 531 s).  Next: basic-block chaining/superinstructions for <5 min
+   words in 531-577 s).  Next: basic-block chaining/superinstructions for <5 min
    cold emit, then <1 min, then the product-resident per-core cache.
 3. [~] Full 64-bit guest address space: four 64 MiB ADDRH banks done on both
    cores; next is a true 64-bit word index, 5-level host tables, high-address
