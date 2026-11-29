@@ -56,13 +56,20 @@ C/Z rule.  `tools/nhost_cache_run.sh` loads nhost at 0x200000, the blocks at
 
 `tools/nhost_cache_gate.sh` proves self-host exact (4,532 words); with
 `NHOST_CACHE_FULL=1` it proves the full 530,842-word product guest.  Measured:
-self-host 6-9 s; full guest 531-577 s, byte-identical to the nmk word stream and
-`err=0`, down from 1,736 s on the raw core.  The 2 Mi-word cache window is
-unchanged; nhost's output buffer moved from 0x180000 to 0x17C000 so the full
-stream ends at 0x1FD99A instead of wrapping at 0x1FFFFF.
+self-host 4 s; full guest 276 s, byte-identical to the nmk word stream and
+`err=0`, down from 1,736 s on the raw core (6.3x).  The full-emit target is
+now under five minutes.
 
-Remaining: basic-block chaining/superinstructions to reach <5 min, then
-<1 min; then a product-resident per-core cache.
+Fallthrough chaining replaces the standard "set XPC; ret" epilogue of a
+straight-line block with an inline predicate check and a direct `jmp` to the
+next slot; 2,580 of the 4,532 slots are chained.  The dispatcher is only
+re-entered on a predicate miss, control transfer, halt/trap, or the cache end.
+The 2 Mi-word window is unchanged; nhost's output buffer moved from 0x180000
+to 0x17C000 so the full stream ends at 0x1FD99A instead of wrapping at
+0x1FFFFF.
+
+Remaining: superinstructions and further block fusion for <1 min; then a
+product-resident per-core cache.
 
 ## Problem
 
