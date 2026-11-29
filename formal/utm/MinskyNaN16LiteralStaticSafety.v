@@ -1591,3 +1591,175 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_safe_ten.
+
+
+(** ** pc 36: LD 1 0 102 *)
+
+Lemma after_call36_pc36 :
+  forall c K,
+    lp_pc (lp_exec
+      lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100)
+      (pCALL 36)) = 36.
+Proof. reflexivity. Qed.
+
+Lemma after_call36_mem :
+  forall c K,
+    lp_mem (lp_exec
+      lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100)
+      (pCALL 36)) =
+    lp_mem lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100).
+Proof. reflexivity. Qed.
+
+Lemma after_call36_decode36 :
+  forall c K,
+    decode_word_p
+      (mem_get
+        (lp_mem (lp_exec
+          lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100)
+          (pCALL 36)))
+        (lp_pc (lp_exec
+          lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100)
+          (pCALL 36)))) =
+    Some (pLD 1 0 102).
+Proof.
+  intros.
+  rewrite (after_call36_pc36 c K).
+  change (decode_word_p
+    (mem_get (lp_mem lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100)) 36) =
+    Some (pLD 1 0 102)).
+  assert (H36 : 36 < 99) by lia.
+  rewrite (run100_entry_decode c K 36 H36).
+  reflexivity.
+Qed.
+
+Lemma LPInstrSide_ld :
+  forall L d a imm,
+    d < 16 -> a < 16 ->
+    LPInstrSide L (pLD d a imm).
+Proof.
+  intros. unfold LPInstrSide. repeat split; assumption.
+Qed.
+
+Lemma lp_run_ten_eq :
+  forall c K,
+    lp_run 10 (lp_load_window c K) =
+    lp_exec
+      lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100)
+      (pCALL 36).
+Proof. reflexivity. Qed.
+
+Lemma lp_run_safe_eleven :
+  forall c K,
+    lp_run_safe 11 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  change (lp_run_safe (10 + 1) (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_append.
+  - apply lp_run_safe_ten.
+  - rewrite (lp_run_ten_eq c K).
+    eapply lp_run_safe_one_step.
+    + reflexivity.
+    + exact (after_call36_decode36 c K).
+    + rewrite (after_call36_pc36 c K). reflexivity.
+    + apply LPInstrSide_ld; lia.
+Qed.
+
+Print Assumptions lp_run_safe_eleven.
