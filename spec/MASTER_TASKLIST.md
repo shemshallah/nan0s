@@ -522,8 +522,10 @@ Agent rule:
       `src/lib/nanthr.nas`; contract in `spec/THREADS.md`, exact gate in
       `tools/nanthr_gate.sh`.  The C core is the oracle; the same image has an
       S1 frame entry (`nthr_syscall_dispatch`) and timer hook
-      (`nthr_preempt`).  Remaining: x86_64 S1 SVC/timer vector wiring and
-      per-core queues/work stealing.
+      (`nthr_preempt`).  The x86_64 S1 runner (`tools/s1_runner.sh`) now
+      accepts the exact transcript as the default product path.  Remaining:
+      per-core run queues/work stealing and full timer preemption in the
+      product scheduler.
 - [ ] AP bring-up (INIT/SIPI), per-core GDT/TSS/IDT/stacks.
 - [ ] Per-core run queues and scheduler; preemption.
 - [ ] Atomic load/store/RMW, fences, CAS, fetch-add; exact memory model.
