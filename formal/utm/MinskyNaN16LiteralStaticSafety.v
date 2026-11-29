@@ -1468,31 +1468,10 @@ Proof.
   - rewrite (after_call_reg0 c K). lia.
 Qed.
 
-Lemma run100_entry_decode :
-  forall c K pc,
-    pc < 99 ->
-    decode_word_p
-      (mem_get
-        (lp_mem (lp_exec
-          (lp_exec
-            (lp_exec
-              (lp_exec
-                (lp_exec
-                  (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
-                                    (pMOVI 1 5))
-                           (pST 1 0 100))
-                  (pMOVI 1 166))
-                (pST 1 0 101))
-              (pST 0 0 102))
-            (pCALL 29))
-          (pST 15 0 103))
-        (pMOVI 11 100))) pc) =
-    nth_error fixture_prog_full pc.
-Proof.
-  intros.
-  change (decode_word_p
-    (mem_get
-      (lp_mem (lp_exec
+Lemma after_movi11100_mem :
+  forall c K,
+    lp_mem (lp_exec
+      (lp_exec
         (lp_exec
           (lp_exec
             (lp_exec
@@ -1504,8 +1483,47 @@ Proof.
               (pST 1 0 101))
             (pST 0 0 102))
           (pCALL 29))
-        (pST 15 0 103))) pc) =
-    nth_error fixture_prog_full pc).
+        (pST 15 0 103))
+      (pMOVI 11 100)) =
+    lp_mem (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103)).
+Proof. reflexivity. Qed.
+
+Lemma run100_entry_decode :
+  forall c K pc,
+    pc < 99 ->
+    decode_word_p
+      (mem_get
+        (lp_mem (lp_exec
+      (lp_exec
+        (lp_exec
+          (lp_exec
+            (lp_exec
+              (lp_exec
+                (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                                  (pMOVI 1 5))
+                         (pST 1 0 100))
+                (pMOVI 1 166))
+              (pST 1 0 101))
+            (pST 0 0 102))
+          (pCALL 29))
+        (pST 15 0 103))
+      (pMOVI 11 100).)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros.
+  rewrite (after_movi11100_mem c K).
   rewrite (st103_code c K pc H).
   rewrite (after_call_mem c K).
   rewrite (prefix_mem_code c K pc H).
