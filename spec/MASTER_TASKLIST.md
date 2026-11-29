@@ -389,7 +389,10 @@ Agent rule:
       now zero-pad (the last word was previously repeated); `nanpack_gate`
       covers the 825-word signer guest.  `src/tools/nanpack.img` is the
       committed bootstrap, so the product body path no longer invokes
-      `mkall`/`manifest_build.sh` to build its own tool.
+      `mkall`/`manifest_build.sh` to build its own tool.  The committed
+      packer packs its own guest and the native signer signs it:
+      `nanpack_gate` proves the packer image byte-exact; `nanpack_x64_gate`
+      proves the same body on x64.
 
 ## P0. ISO C parity (language + library + ABI)
 

@@ -16,7 +16,8 @@ mkdir -p "$TMPDIR"
 OUT=$1
 GUEST=${2:-src/nan/nixsched.nan}
 GOLD=${3:-src/native/nan16_x86.nan}
-QEMU=${QEMU:-qemu-system-i386}
+QEMU=${NANPACK_QEMU:-${QEMU:-qemu-system-i386}}
+NANPACK_MEM=${NANPACK_MEM:-128}
 command -v "$QEMU" >/dev/null 2>&1 || {
   echo "nanpack_build: $QEMU is required" >&2; exit 1; }
 [ -f "$GUEST" ] || { echo "nanpack_build: missing $GUEST" >&2; exit 1; }
@@ -54,7 +55,7 @@ trap 'rm -rf "$T"' EXIT INT TERM
 # Bootstrap bootable image: the proven core + the committed packer guest.
 # The image is a checked-in byte anchor, so the product body path does not
 # run mkall or the host signer to build the tool that packs the product.
-PACKER=src/tools/nanpack.img
+PACKER=${NANPACK_PACKER:-src/tools/nanpack.img}
 [ -f "$PACKER" ] || { echo "nanpack_build: missing $PACKER" >&2; exit 1; }
 
 # Stage the packer input disk.
@@ -89,7 +90,7 @@ outsz=$(( body + 1048576 ))
 truncate -s "$outsz" "$T/out.img"
 
 rm -f "$T/serial.txt"
-"$QEMU" -m 128 \
+"$QEMU" -m "$NANPACK_MEM" \
   -drive format=raw,if=floppy,file="$T/floppy.img" \
   -drive format=raw,if=ide,index=0,file="$T/input.img" \
   -drive format=raw,if=ide,index=1,file="$T/out.img" \

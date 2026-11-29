@@ -51,6 +51,32 @@ head -4096 src/nan/nixsched.nan > "$T/small.nan"
 check "$T/small.nan" "4096-word guest"
 check src/tools/nansign.nan "825-word signer guest (zero padding)"
 
+# Self-host the packer bootstrap: the committed packer packs its own guest and
+# the native signer signs it.  With the master seed present the whole image
+# must match; otherwise compare the body regions and report the key boundary.
+NANPACK_NOCACHE=1 sh tools/nanpack_build.sh "$T/self.img" src/tools/nanpack.nan \
+  > "$T/self.log" 2> "$T/self.err" ||
+  { echo "nanpack_gate: FAIL (self-host pack)" >&2; cat "$T/self.err" >&2; exit 1; }
+if [ -f build/ots/master.hex ]; then
+  sh tools/nansign_build.sh "$T/self.img" build/ots/master.hex \
+    > "$T/selfsign.log" 2> "$T/selfsign.err" ||
+    { echo "nanpack_gate: FAIL (self-host sign)" >&2; cat "$T/selfsign.err" >&2; exit 1; }
+  cmp -s "$T/self.img" src/tools/nanpack.img ||
+    { echo "nanpack_gate: FAIL (packer image is not self-hosted byte-exact)" >&2;
+      cmp -l "$T/self.img" src/tools/nanpack.img | head -8 >&2; exit 1; }
+  echo "nanpack_gate: PASS packer bootstrap self-host (byte-exact)"
+else
+  dd if="$T/self.img" of="$T/self.code" bs=512 count=120 status=none
+  dd if=src/tools/nanpack.img of="$T/pack.code" bs=512 count=120 status=none
+  cmp -s "$T/self.code" "$T/pack.code" ||
+    { echo "nanpack_gate: FAIL (packer boot/kernel body differs)" >&2; exit 1; }
+  dd if="$T/self.img" of="$T/self.guest" bs=512 skip=129 count=64 status=none
+  dd if=src/tools/nanpack.img of="$T/pack.guest" bs=512 skip=129 count=64 status=none
+  cmp -s "$T/self.guest" "$T/pack.guest" ||
+    { echo "nanpack_gate: FAIL (packer guest body differs)" >&2; exit 1; }
+  echo "nanpack_gate: PASS packer bootstrap body (no master seed; signature skipped)"
+fi
+
 if [ "${NANPACK_FULL:-0}" = 1 ]; then
   check src/nan/nixsched.nan "530,842-word product guest"
 else
