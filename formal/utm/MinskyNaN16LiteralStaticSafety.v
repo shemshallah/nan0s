@@ -751,3 +751,135 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_safe_five.
+
+(** ** The sixth startup step *)
+
+Lemma MemP_wf_after_four :
+  forall c K,
+    MemP_wf
+      (lp_mem (lp_exec
+        (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                          (pMOVI 1 5))
+                 (pST 1 0 100))
+        (pMOVI 1 166))).
+Proof.
+  intros. apply lp_exec_mem_wf.
+  apply lp_exec_mem_wf.
+  apply lp_exec_mem_wf.
+  apply lp_exec_mem_wf.
+  apply MemP_wf_lp_load_tape.
+Qed.
+
+Lemma after_st101_pc5 :
+  forall c K,
+    lp_pc (lp_exec
+      (lp_exec
+        (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                          (pMOVI 1 5))
+                 (pST 1 0 100))
+        (pMOVI 1 166))
+      (pST 1 0 101)) = 5.
+Proof. reflexivity. Qed.
+
+Lemma after_st101_reg0 :
+  forall c K,
+    lget_reg
+      (lp_reg (lp_exec
+        (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166))
+        (pST 1 0 101))) 0 = 0.
+Proof.
+  intros.
+  change (lget_reg
+    (lp_reg (lp_exec
+      (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                        (pMOVI 1 5))
+               (pST 1 0 100))
+      (pMOVI 1 166))) 0 = 0).
+  apply after_movi166_reg0.
+Qed.
+
+Lemma after_st101_decode5 :
+  forall c K,
+    decode_word_p
+      (mem_get
+        (lp_mem (lp_exec
+          (lp_exec
+            (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                              (pMOVI 1 5))
+                     (pST 1 0 100))
+            (pMOVI 1 166))
+          (pST 1 0 101)))
+        (lp_pc (lp_exec
+          (lp_exec
+            (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                              (pMOVI 1 5))
+                     (pST 1 0 100))
+            (pMOVI 1 166))
+          (pST 1 0 101)))) =
+    Some (pST 0 0 102).
+Proof.
+  intros.
+  rewrite (after_st101_pc5 c K).
+  assert (Hcode :
+    mem_get
+      (lp_mem (lp_exec
+        (lp_exec
+          (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                            (pMOVI 1 5))
+                   (pST 1 0 100))
+          (pMOVI 1 166))
+        (pST 1 0 101))) 5 =
+    mem_get
+      (lp_mem (lp_exec
+        (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                          (pMOVI 1 5))
+                 (pST 1 0 100))
+        (pMOVI 1 166))) 5).
+  { eapply lp_exec_st_code.
+    - apply MemP_wf_after_four.
+    - lia.
+    - rewrite (after_movi166_reg0 c K). lia.
+    - rewrite (after_movi166_reg0 c K). lia. }
+  rewrite Hcode.
+  rewrite (after_movi166_mem c K).
+  assert (H5 : 5 < 99) by lia.
+  rewrite (st100_code c K 5 H5).
+  rewrite (after_two_movi_mem c K).
+  rewrite lp_load_window_decode by lia.
+  reflexivity.
+Qed.
+
+Lemma lp_run_five_eq :
+  forall c K,
+    lp_run 5 (lp_load_window c K) =
+    lp_exec
+      (lp_exec
+        (lp_exec (lp_exec (lp_exec (lp_load_window c K) (pMOVI 13 1))
+                          (pMOVI 1 5))
+                 (pST 1 0 100))
+        (pMOVI 1 166))
+      (pST 1 0 101).
+Proof. reflexivity. Qed.
+
+Lemma lp_run_safe_six :
+  forall c K,
+    lp_run_safe 6 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  change (lp_run_safe (5 + 1) (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_append.
+  - apply lp_run_safe_five.
+  - rewrite (lp_run_five_eq c K).
+    eapply lp_run_safe_one_step.
+    + reflexivity.
+    + exact (after_st101_decode5 c K).
+    + rewrite (after_st101_pc5 c K). reflexivity.
+    + apply LPInstrSide_st;
+        [lia | lia | rewrite (after_st101_reg0 c K); lia].
+Qed.
+
+Print Assumptions lp_run_safe_six.
