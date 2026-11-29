@@ -240,3 +240,79 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_safe_one.
+
+(** ** Composition and the second startup step *)
+
+Lemma lp_run_safe_S :
+  forall fuel L prog ins,
+    lp_halted L = false ->
+    decode_word_p (mem_get (lp_mem L) (lp_pc L)) = Some ins ->
+    nth_error prog (lp_pc L) = Some ins ->
+    LPInstrSide L ins ->
+    lp_run_safe fuel (lp_exec L ins) prog ->
+    lp_run_safe (S fuel) L prog.
+Proof.
+  intros fuel L prog ins Hh Hd Hn Hs Hrec.
+  cbn [lp_run_safe].
+  rewrite Hh, Hd.
+  cbn.
+  split; [exact Hn | split; [exact Hs | exact Hrec]].
+Qed.
+
+Lemma loaded_pc0 :
+  forall c K, lp_pc (lp_load_window c K) = 0.
+Proof. reflexivity. Qed.
+
+Lemma loaded_decode0 :
+  forall c K,
+    decode_word_p (mem_get (lp_mem (lp_load_window c K)) 0) =
+    Some (pMOVI 13 1).
+Proof.
+  intros. rewrite lp_load_window_decode by lia. reflexivity.
+Qed.
+
+Lemma after_movi_pc1 :
+  forall c K,
+    lp_pc (lp_exec (lp_load_window c K) (pMOVI 13 1)) = 1.
+Proof. reflexivity. Qed.
+
+Lemma after_movi_mem :
+  forall c K,
+    lp_mem (lp_exec (lp_load_window c K) (pMOVI 13 1)) =
+    lp_mem (lp_load_window c K).
+Proof. reflexivity. Qed.
+
+Lemma after_movi_decode1 :
+  forall c K,
+    decode_word_p
+      (mem_get
+        (lp_mem (lp_exec (lp_load_window c K) (pMOVI 13 1)))
+        (lp_pc (lp_exec (lp_load_window c K) (pMOVI 13 1)))) =
+    Some (pMOVI 1 5).
+Proof.
+  intros.
+  rewrite after_movi_pc1, after_movi_mem.
+  rewrite lp_load_window_decode by lia.
+  reflexivity.
+Qed.
+
+Lemma lp_run_safe_two :
+  forall c K,
+    lp_run_safe 2 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  change (lp_run_safe (S 1) (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_S.
+  - reflexivity.
+  - rewrite (loaded_pc0 c K). exact (loaded_decode0 c K).
+  - rewrite (loaded_pc0 c K). reflexivity.
+  - apply LPInstrSide_movi; [lia | lia | exact one_lt_two32].
+  - eapply lp_run_safe_one_step.
+    + reflexivity.
+    + exact (after_movi_decode1 c K).
+    + rewrite (after_movi_pc1 c K). reflexivity.
+    + apply LPInstrSide_movi;
+        [lia | lia | pose proof le_256_two32; lia].
+Qed.
+
+Print Assumptions lp_run_safe_two.
