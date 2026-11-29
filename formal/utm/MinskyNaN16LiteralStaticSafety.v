@@ -673,7 +673,8 @@ Lemma after_movi166_decode4 :
 Proof.
   intros.
   rewrite after_movi166_pc4, after_movi166_mem.
-  rewrite (st100_code c K 4 ltac:(lia)).
+  assert (H4 : 4 < 99) by lia.
+  rewrite (st100_code c K 4 H4).
   rewrite (after_two_movi_mem c K).
   rewrite lp_load_window_decode by lia.
   reflexivity.
