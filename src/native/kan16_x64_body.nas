@@ -1899,7 +1899,11 @@ h_keyq:
   JE @st
   JMP @kb2
 h_tick:
-  MOV [MS],%EBX
+  ; The 32-bit gold returns the monotonic guest step counter.  v86's
+  ; long-mode PIC does not deliver the PIT IRQ that maintained [MS], which
+  ; left the GUI tick dead and made periodic repaint/sleep paths crawl.
+  ; STEPS advances unconditionally and matches the 32-bit core.
+  MOV [STEPS],%EBX
   JMP @st
 idtr:
   .word 2047

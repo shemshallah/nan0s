@@ -647,7 +647,7 @@ eb 4b 85 db 75 47 83 e0 7f 83 f8 2a 74 05 83 f8   ; kernel+27E0
 75 03 f4 eb e9 0f b6 1c 25 70 80 00 00 83 c0 01   ; kernel+2850
 83 e0 0f 67 a2 64 80 00 00 e9 cb ec ff ff 31 db   ; kernel+2860
 0f b6 04 25 64 80 00 00 0f b6 14 25 65 80 00 00   ; kernel+2870
-39 d0 0f 84 b1 ec ff ff eb cb 8b 1c 25 58 80 00   ; kernel+2880
+39 d0 0f 84 b1 ec ff ff eb cb 8b 1c 25 44 80 00   ; kernel+2880
 00 e9 a3 ec ff ff ff 07 00 90 00 00 20 11 a0 11   ; kernel+2890
 21 20 a1 28 21 04 a1 02 21 01 a1 01 43 36 40 a9   ; kernel+28A0
 40 04 21 fc a1 ff 00 00 00 00 00 00 00 00 00 00   ; kernel+28B0

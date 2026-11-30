@@ -202,7 +202,7 @@
     <button id="zoom-fit" type="button" disabled>Fit</button>
     <button id="download-replica" type="button" disabled title="Enabled after build nan0s verifies the full secondary IDE disk">Download rebuilt .img</button>
     <span class="hint" id="image-fingerprint" aria-live="polite" title="SHA-256 of the exact guest image fetched by this browser">guest disk: loading…</span>
-    <span class="hint"><b>Tap or drag with one finger to control NaN/0S; pinch or move two fingers to zoom/pan.</b> The fast browser build uses the 32-bit NaN16 core; the native x86-64 image is still published. · boots the complete guest (floppy + primary IDE) to the desktop with one terminal · tap the keys below or the text bar to type</span>
+    <span class="hint"><b>Tap or drag with one finger to control NaN/0S; pinch or move two fingers to zoom/pan.</b> Phones start at 150% with a scrollable guest viewport and a readable Terminal; tap <b>Fit</b> for the whole desktop. The fast browser build uses the 32-bit NaN16 core; the native x86-64 image is still published. · boots the complete guest (floppy + primary IDE) to the desktop with one terminal · tap the keys below or the text bar to type</span>
   </div>
   <div class="pad" id="pad">
     <button type="button" data-code="1" disabled>Esc</button>
@@ -273,7 +273,11 @@
   }
   var guestWidth = 640;
   var zoom = isTouchView ? 1.5 : 1;
-  var autoFitPending = isTouchView;
+  // Start phones at a readable 150%, not at a whole-desktop 53% fit.  The
+  // guest viewport scrolls/pans; Fit is still one tap away.  The old
+  // auto-fit made a 640px desktop a 339px-wide postage stamp and left a
+  // mostly-black 62svh container below it.
+  var autoFitPending = false;
   var padEl = document.getElementById("pad");
   var functionKeysEl = document.getElementById("function-keys");
   var typeEl = document.getElementById("type");

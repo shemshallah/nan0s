@@ -779,7 +779,7 @@ MOVI r2,0
 MOVI r3,#VCW
 BFILL r5,r2,r3
 LD r1,r0,@vp_id
-CALL @term_draw
+CALL @term_scroll
 JMP @vp_done
 vp_nl2:
 ST r5,r4,#W_A3
@@ -920,6 +920,131 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 tc_id:
+.word 0
+; ---- term_scroll: r1=id. Blit the live body up one text row and clear the
+; bottom row.  This replaces the full 128x64 cell redraw that used to make
+; scrolling shell output visibly wave from top to bottom. ----
+term_scroll:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,@ts_id
+LD r2,r0,@g_vc_live
+CMP r2,r0
+JMP[EQ] @ts_full
+LD r1,r0,@ts_id
+CALL @wm_top
+LD r2,r0,@ts_id
+CMP r1,r2
+JMP[NE] @ts_full
+; A live toast/notice is drawn above the window stack; a raw blit would
+; smear it.  Fall back to the complete redraw in that rare case.
+LD r2,r0,@wm_notice_ticks
+CMP r2,r0
+JMP[NE] @ts_full
+LD r1,r0,@ts_id
+CALL @wm_wbase
+ST r1,r0,@ts_wb
+LD r2,r1,#W_X
+ADD r2,r2,r13
+ADD r2,r2,r13
+ST r2,r0,@ts_x
+LD r3,r1,#W_Y
+MOVI r4,18
+ADD r3,r3,r4
+ST r3,r0,@ts_y
+LD r4,r1,#W_A0
+MOVI r5,8
+MUL r4,r4,r5
+ST r4,r0,@ts_bw
+LD r5,r1,#W_A1
+MOVI r6,13
+MUL r5,r5,r6
+; Refuse the fast path if any part of the body is off-screen or crosses
+; the framebuffer edge; the old rect path remains the safe fallback.
+LD r6,r0,@fb_w
+LD r7,r0,@ts_x
+ADD r7,r7,r4
+CMP r7,r6
+JMP[GT] @ts_full
+LD r6,r0,@fb_h
+LD r7,r0,@ts_y
+ADD r7,r7,r5
+CMP r7,r6
+JMP[GT] @ts_full
+LD r6,r0,@ts_x
+CMP r6,r0
+JMP[LT] @ts_full
+LD r6,r0,@ts_y
+CMP r6,r0
+JMP[LT] @ts_full
+; scanlines = (rows - 1) * 13
+MOVI r6,13
+SUB r5,r5,r6
+ST r5,r0,@ts_n
+LD r6,r0,@fb_w
+LD r3,r0,@ts_y
+MUL r3,r3,r6
+LD r2,r0,@ts_x
+ADD r3,r3,r2
+ST r3,r0,@ts_dst
+MOVI r7,13
+MUL r7,r7,r6
+ADD r7,r7,r3
+ST r7,r0,@ts_src
+ts_loop:
+LD r2,r0,@ts_dst
+LD r3,r0,@ts_src
+LD r4,r0,@ts_bw
+FBCOPY r2,r3,r4
+LD r6,r0,@fb_w
+LD r2,r0,@ts_dst
+ADD r2,r2,r6
+ST r2,r0,@ts_dst
+LD r3,r0,@ts_src
+ADD r3,r3,r6
+ST r3,r0,@ts_src
+LD r4,r0,@ts_n
+SUB r4,r4,r13
+ST r4,r0,@ts_n
+JMP[NE] @ts_loop
+; Clear the newly exposed bottom text row, then restore the cursor.
+LD r1,r0,@ts_wb
+LD r2,r0,@ts_y
+LD r3,r1,#W_A1
+MOVI r4,13
+MUL r3,r3,r4
+SUB r3,r3,r4
+ADD r2,r2,r3
+LD r1,r0,@ts_x
+LD r3,r0,@ts_bw
+MOVI r4,13
+MOVI r5,#C_BODY
+CALL @wm_rect
+LD r1,r0,@ts_id
+CALL @term_cursor
+JMP @ts_done
+ts_full:
+LD r1,r0,@ts_id
+CALL @term_draw
+ts_done:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+ts_id:
+.word 0
+ts_wb:
+.word 0
+ts_x:
+.word 0
+ts_y:
+.word 0
+ts_bw:
+.word 0
+ts_n:
+.word 0
+ts_dst:
+.word 0
+ts_src:
 .word 0
 ; ---- term_draw: r1=id, full body redraw ----
 term_draw:
