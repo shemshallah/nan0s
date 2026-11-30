@@ -11,7 +11,9 @@ cd "$(dirname "$0")/.."
 export LC_ALL=C
 T="${TMPDIR:-/tmp}/xgold_native.$$"
 mkdir -p "$T"
-trap 'rm -rf "$T"' EXIT
+STAGE="src/prog/_xgold_h.$$.nas"
+OUT=${XGOLD_OUT:-src/native/nan16_x86.nan}
+trap 'rm -rf "$T"; rm -f "$STAGE"' EXIT
 
 # Block-cache path: nasm1's compiled words are translated once by the NaN
 # translator and executed as native x86 blocks.  This produces the same bytes
@@ -42,9 +44,9 @@ asm_one() { # src out.bin
       printf "%s\\n", line
     }
     print "\""
-  }' > src/prog/_xgold_h.nas
-  awk -f tools/nmk.awk -v CMD=emit src/prog/_xgold_h.nas > "$T/h.nan"
-  rm -f src/prog/_xgold_h.nas
+  }' > "$STAGE"
+  awk -f tools/nmk.awk -v CMD=emit "$STAGE" > "$T/h.nan"
+  rm -f "$STAGE"
 
   # Full guest bytes, not the 512 KiB floppy limit.
   awk '{
@@ -105,6 +107,8 @@ asm_one src/native/kan16.xa "$T/kern.bin"
       printf "%s   ; %s+%04X\n", s, name, base + (NR-1)*16
     }'
   done
-} > src/native/nan16_x86.nan
-cp src/native/nan16_x86.nan x86/native/nan16_x86.nan
+} > "$OUT"
+if [ -z "${XGOLD_OUT:-}" ]; then
+  cp src/native/nan16_x86.nan x86/native/nan16_x86.nan
+fi
 echo "xgold: boot 512 + kernel $(wc -c < "$T/kern.bin") bytes (no C/Python)"

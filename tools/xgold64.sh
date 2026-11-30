@@ -8,7 +8,9 @@ set -e
 cd "$(dirname "$0")/.."
 export LC_ALL=C
 T="${TMPDIR:-/tmp}/xgold64.$$"; mkdir -p "$T"
-trap 'rm -rf "$T"' EXIT
+STAGE="src/prog/_xgold64_h.$$.nas"
+OUT=${XGOLD64_OUT:-src/native/nan16_x64.nan}
+trap 'rm -rf "$T"; rm -f "$STAGE"' EXIT
 command -v qemu-system-i386 >/dev/null 2>&1 || { echo "xgold64: qemu-system-i386 required" >&2; exit 1; }
 [ -f src/native/nan16_x86.nan ] || { echo "xgold64: missing 32-bit gold core" >&2; exit 1; }
 
@@ -21,9 +23,9 @@ asm_one() { # src out.bin
       printf "%s\\n", line
     }
     print "\""
-  }' > src/prog/_xgold64_h.nas
-  awk -f tools/nmk.awk -v CMD=emit src/prog/_xgold64_h.nas > "$T/h.nan"
-  rm -f src/prog/_xgold64_h.nas
+  }' > "$STAGE"
+  awk -f tools/nmk.awk -v CMD=emit "$STAGE" > "$T/h.nan"
+  rm -f "$STAGE"
 
   # Fast development path: the adapter runs the same nasm1 NaN program.  The
   # native producer below remains the acceptance path; this only shortens
@@ -114,5 +116,5 @@ asm_one "$T/full.xa" "$T/kern.bin"
       printf "%s   ; %s+%04X\n", s, name, base + (NR-1)*16
     }'
   done
-} > src/native/nan16_x64.nan
+} > "$OUT"
 echo "xgold64: boot 512 + kernel $(wc -c < "$T/kern.bin") bytes"

@@ -352,7 +352,12 @@ Agent rule:
 - [ ] (nkvdag) Save checkpoint roots {DAG root, ngen generation, nagent KV root, trace head}, replay a branch suffix through the view gate, and assert exact token/value equality plus old-view divergence at the exact event index.
 - [ ] (ngold) Add a proof-carrying GOLD certificate over boot/kernel/guest: hash-chain each region, verify it in the native boot path before the first guest fetch, and gate a one-byte mutation in each region so the image fails closed.
 - [ ] (ngold) Run nasm1 over the full src/native/kan16.xa under raw n16i on the native core (oracle count 1,125,205,921 outer steps; measured 621 s end-to-end, 9913/9913 kernel bytes matched) and decide whether the ~10 min full path or the 36 s boot slice is the default n16i proof.
-- [ ] (ngold) Make the GOLD producer parallel-safe and deterministic: unique src/prog staging files instead of fixed _xgold_h.nas/_xgold64_h.nas, a QEMU serial lock, and a gate that two concurrent reconstructions are byte-identical.
+- [x] (ngold) Make the GOLD producer parallel-safe and deterministic: unique
+      `src/prog/_xgold_h.$$.nas`/`_xgold64_h.$$.nas` staging files, per-run
+      QEMU/serial files, and `XGOLD_OUT`/`XGOLD64_OUT` output overrides.
+      `xgold64_parallel_gate` runs two native x86-64 reconstructions
+      concurrently and requires byte-identical streams; `xgold_gate` and
+      `source_gold_gate` remain green.
 - [ ] (ngold) Cross-check the boot GOLD with an independent NaN encoder (nasm0 or a table-driven encoder) or a bit-vector equivalence checker so the bytes do not rely on nasm1 plus the optional C oracle.
 - [ ] (ngold) Wire source_gold_gate.sh and the native xgold64 rebuild into the product/no-C aggregate so a stale GOLD fails the build, not just a standalone gate.
 - [ ] (nmanifest) Replace the embedded-key HMAC tag with a real public-key verifier: implement Ed25519 verification in raw native assembly, root the public key outside the image (boot ROM/TPM/secure variable), and gate an attacker who knows the whole image but cannot re-sign it.
