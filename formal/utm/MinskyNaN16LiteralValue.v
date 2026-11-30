@@ -4353,3 +4353,196 @@ Proof.
 Qed.
 
 Print Assumptions Scan_run_safe_nine.
+
+(** ** Post-state identity of one scan step *)
+
+Lemma lp_exec_add_regN_neq :
+  forall L d a b i, i <> d ->
+    lget_regN (lp_reg (lp_exec L (pADD d a b))) i = lget_regN (lp_reg L) i.
+Proof.
+  intros. cbn [lp_exec].
+  rewrite (lget_regN_lset_word_neq _ d _ i) by exact H.
+  reflexivity.
+Qed.
+Lemma lp_exec_shl_regN_neq :
+  forall L d a imm i, i <> d ->
+    lget_regN (lp_reg (lp_exec L (pSHL d a imm))) i = lget_regN (lp_reg L) i.
+Proof.
+  intros. cbn [lp_exec].
+  rewrite (lget_regN_lset_word_neq _ d _ i) by exact H.
+  reflexivity.
+Qed.
+Lemma lp_exec_ld_regN_neq :
+  forall L d a imm i, i <> d ->
+    lget_regN (lp_reg (lp_exec L (pLD d a imm))) i = lget_regN (lp_reg L) i.
+Proof.
+  intros. cbn [lp_exec].
+  rewrite (lget_regN_lset_word_neq _ d _ i) by exact H.
+  reflexivity.
+Qed.
+
+Lemma nth_ext_nat :
+  forall (A : Type) (l1 l2 : list A) (d : A),
+    List.length l1 = List.length l2 ->
+    (forall n, List.nth n l1 d = List.nth n l2 d) ->
+    l1 = l2.
+Proof.
+  intros A l1. induction l1 as [|x1 xs IH]; intros l2 d Hlen Hnth.
+  - destruct l2 as [|x2 xs]; [reflexivity | simpl in Hlen; discriminate].
+  - destruct l2 as [|x2 xs]; [simpl in Hlen; discriminate |].
+    simpl in Hlen. f_equal.
+    + specialize (Hnth 0). simpl in Hnth. exact Hnth.
+    + apply IH with d.
+      * simpl in Hlen. lia.
+      * intro n. specialize (Hnth (S n)). simpl in Hnth. exact Hnth.
+Qed.
+
+Lemma reg_ext :
+  forall (r1 r2 : list N),
+    List.length r1 = List.length r2 ->
+    (forall i, lget_regN r1 i = lget_regN r2 i) -> r1 = r2.
+Proof.
+  intros r1 r2 Hlen H.
+  apply nth_ext_nat with (d := 0%N); [exact Hlen |].
+  intro n. unfold lget_regN. apply H.
+Qed.
+
+Lemma Scan_regN7 :
+  forall c K j r7 r9, lget_regN (lp_reg (Scan c K j r7 r9)) 7 = r7.
+Proof.
+  intros. unfold Scan.
+  change (lget_regN
+    (lset_word (lset_word (lset_word (lp_reg (S30 c K)) 7 r7) 9 r9)
+      8 (N.of_nat j)) 7 = r7).
+  rewrite (lget_regN_lset_word_neq _ 8 _ 7) by lia.
+  rewrite (lget_regN_lset_word_neq _ 9 _ 7) by lia.
+  rewrite (lget_regN_lset_word_eq _ 7 _) by (rewrite S30_length; lia).
+  reflexivity.
+Qed.
+
+Lemma Scan_regN9 :
+  forall c K j r7 r9, lget_regN (lp_reg (Scan c K j r7 r9)) 9 = r9.
+Proof.
+  intros. unfold Scan.
+  change (lget_regN
+    (lset_word (lset_word (lset_word (lp_reg (S30 c K)) 7 r7) 9 r9)
+      8 (N.of_nat j)) 9 = r9).
+  rewrite (lget_regN_lset_word_neq _ 8 _ 9) by lia.
+  rewrite (lget_regN_lset_word_eq _ 9 _)
+    by (rewrite lset_word_length; rewrite S30_length; lia).
+  reflexivity.
+Qed.
+
+Lemma Scan_regN_other :
+  forall c K j r7 r9 i,
+    i <> 7 -> i <> 8 -> i <> 9 ->
+    lget_regN (lp_reg (Scan c K j r7 r9)) i =
+    lget_regN (lp_reg (S30 c K)) i.
+Proof.
+  intros. unfold Scan.
+  change (lget_regN
+    (lset_word (lset_word (lset_word (lp_reg (S30 c K)) 7 r7) 9 r9)
+      8 (N.of_nat j)) i = lget_regN (lp_reg (S30 c K)) i).
+  repeat rewrite (lget_regN_lset_word_neq _ 8 _ i) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 9 _ i) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 7 _ i) by lia.
+  reflexivity.
+Qed.
+
+Lemma Scan9_regN7 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Scan9 c K j r7 r9)) 7 =
+    lget_regN (lp_reg (Scan4 c K j r7 r9)) 7.
+Proof.
+  intros. unfold Scan9. rewrite lp_exec_jmp_regN.
+  unfold Scan8. rewrite (lp_exec_add_regN_neq _ 8 _ _ 7) by lia.
+  unfold Scan7. rewrite lp_exec_jmp_regN.
+  unfold Scan6. rewrite lp_exec_cmp_regN.
+  unfold Scan5. rewrite (lp_exec_ld_regN_neq _ 9 _ 7) by lia.
+  reflexivity.
+Qed.
+
+Lemma Scan9_regN9 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Scan9 c K j r7 r9)) 9 =
+    lget_regN (lp_reg (Scan5 c K j r7 r9)) 9.
+Proof.
+  intros. unfold Scan9. rewrite lp_exec_jmp_regN.
+  unfold Scan8. rewrite (lp_exec_add_regN_neq _ 8 _ _ 9) by lia.
+  unfold Scan7. rewrite lp_exec_jmp_regN.
+  unfold Scan6. rewrite lp_exec_cmp_regN.
+  reflexivity.
+Qed.
+
+Lemma Scan9_regN8 :
+  forall c K j r7 r9, j < 40 ->
+    lget_regN (lp_reg (Scan9 c K j r7 r9)) 8 = N.of_nat (j + 1).
+Proof.
+  intros. unfold Scan9. rewrite lp_exec_jmp_regN.
+  apply (Scan8_regN8 c K j r7 r9). exact H.
+Qed.
+
+Lemma Scan9_regN_other :
+  forall c K j r7 r9 i,
+    i <> 7 -> i <> 8 -> i <> 9 ->
+    lget_regN (lp_reg (Scan9 c K j r7 r9)) i =
+    lget_regN (lp_reg (S30 c K)) i.
+Proof.
+  intros c K j r7 r9 i H7 H8 H9.
+  unfold Scan9. rewrite lp_exec_jmp_regN.
+  unfold Scan8. rewrite (lp_exec_add_regN_neq _ 8 _ _ i) by exact H8.
+  unfold Scan7. rewrite lp_exec_jmp_regN.
+  unfold Scan6. rewrite lp_exec_cmp_regN.
+  unfold Scan5. rewrite (lp_exec_ld_regN_neq _ 9 _ i) by exact H9.
+  unfold Scan4. rewrite (lp_exec_add_regN_neq _ 7 _ _ i) by exact H7.
+  unfold Scan3. rewrite (lp_exec_shl_regN_neq _ 7 _ i) by exact H7.
+  unfold Scan2. rewrite lp_exec_jmp_regN.
+  unfold Scan1. rewrite lp_exec_cmp_regN.
+  unfold Scan.
+  change (lget_regN
+    (lset_word (lset_word (lset_word (lp_reg (S30 c K)) 7 r7) 9 r9)
+      8 (N.of_nat j)) i = lget_regN (lp_reg (S30 c K)) i).
+  repeat rewrite (lget_regN_lset_word_neq _ 8 _ i) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 9 _ i) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 7 _ i) by lia.
+  reflexivity.
+Qed.
+
+Lemma Scan9_reg_eq :
+  forall c K j r7 r9, j < 40 ->
+    lp_reg (Scan9 c K j r7 r9) =
+    lp_reg (Scan c K (j + 1)
+      (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+      (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9)).
+Proof.
+  intros c K j r7 r9 Hj.
+  apply reg_ext.
+  - rewrite Scan9_length, Scan_length. reflexivity.
+  - intro i.
+    destruct (Nat.eq_dec i 7) as [-> | Hi7].
+    + rewrite (Scan9_regN7 c K j r7 r9).
+      rewrite (Scan_regN7 c K (j+1)
+        (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+        (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9)).
+      reflexivity.
+    + destruct (Nat.eq_dec i 8) as [-> | Hi8].
+      * rewrite (Scan9_regN8 c K j r7 r9 Hj).
+        rewrite (Scan_regN8 c K (j+1)
+          (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+          (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9)).
+        reflexivity.
+      * destruct (Nat.eq_dec i 9) as [-> | Hi9].
+        -- rewrite (Scan9_regN9 c K j r7 r9).
+           rewrite (Scan_regN9 c K (j+1)
+             (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+             (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9)).
+           reflexivity.
+        -- rewrite (Scan9_regN_other c K j r7 r9 i Hi7 Hi8 Hi9).
+           rewrite (Scan_regN_other c K (j+1)
+             (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+             (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9) i
+             Hi7 Hi8 Hi9).
+           reflexivity.
+Qed.
+
+Print Assumptions Scan9_reg_eq.
