@@ -3655,6 +3655,15 @@ Definition Scan8 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
 Definition Scan9 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
   lp_exec (Scan8 c K j r7 r9) (pJMP pALWAYS 47).
 
+Lemma lp_exec_cmp_regN :
+  forall L a b i,
+    lget_regN (lp_reg (lp_exec L (pCMP a b))) i = lget_regN (lp_reg L) i.
+Proof. reflexivity. Qed.
+Lemma lp_exec_jmp_regN :
+  forall L p t i,
+    lget_regN (lp_reg (lp_exec L (pJMP p t))) i = lget_regN (lp_reg L) i.
+Proof. reflexivity. Qed.
+
 Lemma lp_exec_cmp_halted :
   forall L a b, lp_halted (lp_exec L (pCMP a b)) = lp_halted L.
 Proof. reflexivity. Qed.
@@ -4050,26 +4059,20 @@ Qed.
 Lemma Scan6_regN8 :
   forall c K j r7 r9, lget_regN (lp_reg (Scan6 c K j r7 r9)) 8 = N.of_nat j.
 Proof.
-  intros. unfold Scan6.
-  change (lget_regN (lp_reg (Scan5 c K j r7 r9)) 8 = N.of_nat j).
+  intros. unfold Scan6. rewrite lp_exec_cmp_regN.
   exact (Scan5_regN8 c K j r7 r9).
 Qed.
 
 Lemma Scan7_regN8 :
   forall c K j r7 r9, lget_regN (lp_reg (Scan7 c K j r7 r9)) 8 = N.of_nat j.
 Proof.
-  intros. unfold Scan7.
-  change (lget_regN (lp_reg (Scan6 c K j r7 r9)) 8 = N.of_nat j).
+  intros. unfold Scan7. rewrite lp_exec_jmp_regN.
   exact (Scan6_regN8 c K j r7 r9).
 Qed.
 
 Lemma Scan7_regN13 :
   forall c K j r7 r9, lget_regN (lp_reg (Scan7 c K j r7 r9)) 13 = 1%N.
-Proof.
-  intros. unfold Scan7, Scan6, Scan5, Scan4, Scan3, Scan2, Scan1, Scan.
-  change (lget_regN (lp_reg (S30 c K)) 13 = 1%N).
-  exact (S30_regN13 c K).
-Qed.
+Proof. intros. reflexivity. Qed.
 
 Lemma Scan7_pc :
   forall c K j r7 r9, j < 40 -> lp_pc (Scan7 c K j r7 r9) = 79.
