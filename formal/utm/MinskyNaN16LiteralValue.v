@@ -34,6 +34,14 @@ Definition S15 (c : AddressConfig) (K : nat) : LPState := lp_exec (S14 c K) (pLD
 Definition S16 (c : AddressConfig) (K : nat) : LPState := lp_exec (S15 c K) (pLD 3 0 99).
 Definition S17 (c : AddressConfig) (K : nat) : LPState := lp_exec (S16 c K) (pADD 3 3 2).
 Definition S18 (c : AddressConfig) (K : nat) : LPState := lp_exec (S17 c K) (pLD 4 3 0).
+Definition S19 (c : AddressConfig) (K : nat) : LPState := lp_exec (S18 c K) (pMOVI 5 104).
+Definition S20 (c : AddressConfig) (K : nat) : LPState := lp_exec (S19 c K) (pMOVI 6 184).
+Definition S21 (c : AddressConfig) (K : nat) : LPState := lp_exec (S20 c K) (pMOVI 8 0).
+Definition S22 (c : AddressConfig) (K : nat) : LPState := lp_exec (S21 c K) (pCMP 8 6).
+Definition S23 (c : AddressConfig) (K : nat) : LPState := lp_exec (S22 c K) (pJMP pGE 81).
+Definition S24 (c : AddressConfig) (K : nat) : LPState := lp_exec (S23 c K) (pSHL 7 8 3).
+Definition S25 (c : AddressConfig) (K : nat) : LPState := lp_exec (S24 c K) (pADD 7 7 5).
+Definition S26 (c : AddressConfig) (K : nat) : LPState := lp_exec (S25 c K) (pLD 9 7 0).
 
 Lemma MemP_wf_S5 :
   forall (c : AddressConfig) K, MemP_wf (lp_mem (S5 c K)).
@@ -886,3 +894,516 @@ Qed.
 Print Assumptions S16_regN3.
 Print Assumptions pc_S17.
 Print Assumptions lp_run_safe_eighteen.
+
+
+(** ** Value analysis at pc 44..51 *)
+
+Lemma literal_lp_mem_pSHL :
+  forall L d a imm, lp_mem (lp_exec L (pSHL d a imm)) = lp_mem L.
+Proof. reflexivity. Qed.
+
+Lemma S18_decode :
+  forall (c : AddressConfig) K pc,
+    pc < 99 ->
+    decode_word_p (mem_get (lp_mem (S18 c K)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold S18. rewrite literal_lp_mem_pLD.
+  apply S17_decode. exact H.
+Qed.
+
+Lemma S19_decode :
+  forall (c : AddressConfig) K pc,
+    pc < 99 ->
+    decode_word_p (mem_get (lp_mem (S19 c K)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold S19. rewrite literal_lp_mem_pMOVI.
+  apply S18_decode. exact H.
+Qed.
+
+Lemma S20_decode :
+  forall (c : AddressConfig) K pc,
+    pc < 99 ->
+    decode_word_p (mem_get (lp_mem (S20 c K)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold S20. rewrite literal_lp_mem_pMOVI.
+  apply S19_decode. exact H.
+Qed.
+
+Lemma S21_decode :
+  forall (c : AddressConfig) K pc,
+    pc < 99 ->
+    decode_word_p (mem_get (lp_mem (S21 c K)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold S21. rewrite literal_lp_mem_pMOVI.
+  apply S20_decode. exact H.
+Qed.
+
+Lemma S22_decode :
+  forall (c : AddressConfig) K pc,
+    pc < 99 ->
+    decode_word_p (mem_get (lp_mem (S22 c K)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold S22. rewrite literal_lp_mem_pCMP.
+  apply S21_decode. exact H.
+Qed.
+
+Lemma S23_decode :
+  forall (c : AddressConfig) K pc,
+    pc < 99 ->
+    decode_word_p (mem_get (lp_mem (S23 c K)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold S23. rewrite literal_lp_mem_pJMP.
+  apply S22_decode. exact H.
+Qed.
+
+Lemma S24_decode :
+  forall (c : AddressConfig) K pc,
+    pc < 99 ->
+    decode_word_p (mem_get (lp_mem (S24 c K)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold S24. rewrite literal_lp_mem_pSHL.
+  apply S23_decode. exact H.
+Qed.
+
+Lemma S25_decode :
+  forall (c : AddressConfig) K pc,
+    pc < 99 ->
+    decode_word_p (mem_get (lp_mem (S25 c K)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold S25. rewrite literal_lp_mem_pADD.
+  apply S24_decode. exact H.
+Qed.
+
+Lemma pc_S18 :
+  forall (c : AddressConfig) K, lp_pc (S18 c K) = 44.
+Proof.
+  intros. unfold S18.
+  change (S (lp_pc (S17 c K)) = 44).
+  rewrite pc_S17. reflexivity.
+Qed.
+
+Lemma pc_S19 :
+  forall (c : AddressConfig) K, lp_pc (S19 c K) = 45.
+Proof.
+  intros. unfold S19.
+  change (S (lp_pc (S18 c K)) = 45).
+  rewrite pc_S18. reflexivity.
+Qed.
+
+Lemma pc_S20 :
+  forall (c : AddressConfig) K, lp_pc (S20 c K) = 46.
+Proof.
+  intros. unfold S20.
+  change (S (lp_pc (S19 c K)) = 46).
+  rewrite pc_S19. reflexivity.
+Qed.
+
+Lemma pc_S21 :
+  forall (c : AddressConfig) K, lp_pc (S21 c K) = 47.
+Proof.
+  intros. unfold S21.
+  change (S (lp_pc (S20 c K)) = 47).
+  rewrite pc_S20. reflexivity.
+Qed.
+
+Lemma pc_S22 :
+  forall (c : AddressConfig) K, lp_pc (S22 c K) = 48.
+Proof.
+  intros. unfold S22.
+  change (S (lp_pc (S21 c K)) = 48).
+  rewrite pc_S21. reflexivity.
+Qed.
+
+(** ** Register values through pc 51 *)
+
+Lemma S18_length :
+  forall (c : AddressConfig) K, List.length (lp_reg (S18 c K)) = 16.
+Proof.
+  intros. unfold S18. rewrite lp_exec_reg_length.
+  unfold S17. rewrite lp_exec_reg_length.
+  unfold S16. rewrite lp_exec_reg_length.
+  apply S15_length.
+Qed.
+
+Lemma S19_length :
+  forall (c : AddressConfig) K, List.length (lp_reg (S19 c K)) = 16.
+Proof.
+  intros. unfold S19. rewrite lp_exec_reg_length.
+  apply S18_length.
+Qed.
+
+Lemma S20_length :
+  forall (c : AddressConfig) K, List.length (lp_reg (S20 c K)) = 16.
+Proof.
+  intros. unfold S20. rewrite lp_exec_reg_length.
+  apply S19_length.
+Qed.
+
+Lemma S21_length :
+  forall (c : AddressConfig) K, List.length (lp_reg (S21 c K)) = 16.
+Proof.
+  intros. unfold S21. rewrite lp_exec_reg_length.
+  apply S20_length.
+Qed.
+
+Lemma S22_length :
+  forall (c : AddressConfig) K, List.length (lp_reg (S22 c K)) = 16.
+Proof.
+  intros. unfold S22. rewrite lp_exec_reg_length.
+  apply S21_length.
+Qed.
+
+Lemma S23_length :
+  forall (c : AddressConfig) K, List.length (lp_reg (S23 c K)) = 16.
+Proof.
+  intros. unfold S23. rewrite lp_exec_reg_length.
+  apply S22_length.
+Qed.
+
+Lemma S19_regN5 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S19 c K)) 5 = 104%N.
+Proof.
+  intros. unfold S19.
+  change (lget_regN
+    (lset_word (lp_reg (S18 c K)) 5 (N.of_nat 104)) 5 = 104%N).
+  rewrite (lget_regN_lset_word_eq _ 5 _) by (rewrite S18_length; lia).
+  reflexivity.
+Qed.
+
+Lemma S20_regN5 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S20 c K)) 5 = 104%N.
+Proof.
+  intros. unfold S20.
+  change (lget_regN
+    (lset_word (lp_reg (S19 c K)) 6 (N.of_nat 184)) 5 = 104%N).
+  rewrite (lget_regN_lset_word_neq _ 6 _ 5) by lia.
+  apply S19_regN5.
+Qed.
+
+Lemma S20_regN6 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S20 c K)) 6 = 184%N.
+Proof.
+  intros. unfold S20.
+  change (lget_regN
+    (lset_word (lp_reg (S19 c K)) 6 (N.of_nat 184)) 6 = 184%N).
+  rewrite (lget_regN_lset_word_eq _ 6 _) by (rewrite S19_length; lia).
+  reflexivity.
+Qed.
+
+Lemma S21_regN5 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S21 c K)) 5 = 104%N.
+Proof.
+  intros. unfold S21.
+  change (lget_regN
+    (lset_word (lp_reg (S20 c K)) 8 (N.of_nat 0)) 5 = 104%N).
+  rewrite (lget_regN_lset_word_neq _ 8 _ 5) by lia.
+  apply S20_regN5.
+Qed.
+
+Lemma S21_regN6 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S21 c K)) 6 = 184%N.
+Proof.
+  intros. unfold S21.
+  change (lget_regN
+    (lset_word (lp_reg (S20 c K)) 8 (N.of_nat 0)) 6 = 184%N).
+  rewrite (lget_regN_lset_word_neq _ 8 _ 6) by lia.
+  apply S20_regN6.
+Qed.
+
+Lemma S21_regN8 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S21 c K)) 8 = 0%N.
+Proof.
+  intros. unfold S21.
+  change (lget_regN
+    (lset_word (lp_reg (S20 c K)) 8 (N.of_nat 0)) 8 = 0%N).
+  rewrite (lget_regN_lset_word_eq _ 8 _) by (rewrite S20_length; lia).
+  reflexivity.
+Qed.
+
+Lemma S22_regN8 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S22 c K)) 8 = 0%N.
+Proof.
+  intros. unfold S22.
+  change (lget_regN (lp_reg (S21 c K)) 8 = 0%N).
+  apply S21_regN8.
+Qed.
+
+Lemma S22_regN6 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S22 c K)) 6 = 184%N.
+Proof.
+  intros. unfold S22.
+  change (lget_regN (lp_reg (S21 c K)) 6 = 184%N).
+  apply S21_regN6.
+Qed.
+
+Lemma S22_k :
+  forall (c : AddressConfig) K, lp_k (S22 c K) = 1.
+Proof.
+  intros. unfold S22.
+  change (pack_k
+    (N.eqb
+      (lget_regN (lp_reg (S21 c K)) 8)
+      (lget_regN (lp_reg (S21 c K)) 6))
+    (N.ltb
+      (lget_regN (lp_reg (S21 c K)) 8)
+      (lget_regN (lp_reg (S21 c K)) 6)) = 1).
+  rewrite S21_regN8, S21_regN6.
+  reflexivity.
+Qed.
+
+Lemma pc_S23 :
+  forall (c : AddressConfig) K, lp_pc (S23 c K) = 49.
+Proof.
+  intros. unfold S23.
+  change ((if pred_passes (pred_nat pGE) (lp_k (S22 c K))
+           then 81 else S (lp_pc (S22 c K))) = 49).
+  rewrite S22_k, pc_S22.
+  reflexivity.
+Qed.
+
+Lemma S23_regN8 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S23 c K)) 8 = 0%N.
+Proof.
+  intros. unfold S23.
+  change (lget_regN (lp_reg (S22 c K)) 8 = 0%N).
+  apply S22_regN8.
+Qed.
+
+Lemma S23_regN5 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S23 c K)) 5 = 104%N.
+Proof.
+  intros. unfold S23.
+  change (lget_regN (lp_reg (S22 c K)) 5 = 104%N).
+  unfold S22.
+  change (lget_regN (lp_reg (S21 c K)) 5 = 104%N).
+  apply S21_regN5.
+Qed.
+
+Lemma pc_S24 :
+  forall (c : AddressConfig) K, lp_pc (S24 c K) = 50.
+Proof.
+  intros. unfold S24.
+  change (S (lp_pc (S23 c K)) = 50).
+  rewrite pc_S23. reflexivity.
+Qed.
+
+Lemma S24_regN7 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S24 c K)) 7 = 0%N.
+Proof.
+  intros. unfold S24.
+  change (lget_regN
+    (lset_word (lp_reg (S23 c K)) 7
+      (shl32N (lget_regN (lp_reg (S23 c K)) 8) (3 mod 32))) 7 = 0%N).
+  rewrite (lget_regN_lset_word_eq _ 7 _) by (rewrite S23_length; lia).
+  rewrite S23_regN8.
+  reflexivity.
+Qed.
+
+Lemma S24_regN5 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S24 c K)) 5 = 104%N.
+Proof.
+  intros. unfold S24.
+  change (lget_regN
+    (lset_word (lp_reg (S23 c K)) 7
+      (shl32N (lget_regN (lp_reg (S23 c K)) 8) (3 mod 32))) 5 = 104%N).
+  rewrite (lget_regN_lset_word_neq _ 7 _ 5) by lia.
+  apply S23_regN5.
+Qed.
+
+Lemma pc_S25 :
+  forall (c : AddressConfig) K, lp_pc (S25 c K) = 51.
+Proof.
+  intros. unfold S25.
+  change (S (lp_pc (S24 c K)) = 51).
+  rewrite pc_S24. reflexivity.
+Qed.
+
+Lemma N_to_nat_104 : N.to_nat 104%N = 104.
+Proof. reflexivity. Qed.
+
+Lemma zero_lt_two32 : 0 < 2 ^ 32.
+Proof. apply Nat.lt_le_trans with 1; [lia | exact one_lt_two32]. Qed.
+
+Lemma LPInstrSide_shl_local :
+  forall L d a imm,
+    d < 16 -> d <> 15 -> a < 16 -> imm < 32 ->
+    N.to_nat (lget_regN (lp_reg L) a) * 2 ^ imm < 2 ^ 32 ->
+    LPInstrSide L (pSHL d a imm).
+Proof. intros. unfold LPInstrSide. repeat split; assumption. Qed.
+
+(** ** Sixteen-step certificate from S10 through pc 51 *)
+
+Lemma lp_run_safe_sixteen_from_ten :
+  forall (c : AddressConfig) K,
+    lp_run_safe 16 (S10 c K) fixture_prog_full.
+Proof.
+  intros c K.
+  change (lp_run_safe (S 15) (S10 c K) fixture_prog_full).
+  eapply lp_run_safe_S.
+  - reflexivity.
+  - rewrite (pc_S10 c K).
+    assert (H36 : 36 < 99) by lia.
+    rewrite (S10_decode c K 36 H36). reflexivity.
+  - rewrite (pc_S10 c K). reflexivity.
+  - apply LPInstrSide_ld; lia.
+  - change (lp_run_safe 15 (S11 c K) fixture_prog_full).
+    eapply lp_run_safe_S.
+    + reflexivity.
+    + rewrite (pc_S11 c K).
+      assert (H37 : 37 < 99) by lia.
+      rewrite (S11_decode c K 37 H37). reflexivity.
+    + rewrite (pc_S11 c K). reflexivity.
+    + apply LPInstrSide_cmp; lia.
+    + change (lp_run_safe 14 (S12 c K) fixture_prog_full).
+      eapply lp_run_safe_S.
+      * reflexivity.
+      * rewrite (pc_S12 c K).
+        assert (H38 : 38 < 99) by lia.
+        rewrite (S12_decode c K 38 H38). reflexivity.
+      * rewrite (pc_S12 c K). reflexivity.
+      * apply LPInstrSide_jmp. rewrite S12_k. lia.
+      * change (lp_run_safe 13 (S13 c K) fixture_prog_full).
+        eapply lp_run_safe_S.
+        -- reflexivity.
+        -- rewrite S13_pc.
+           assert (H39 : 39 < 99) by lia.
+           rewrite (S13_decode c K 39 H39). reflexivity.
+        -- rewrite S13_pc. reflexivity.
+        -- apply LPInstrSide_ld; lia.
+        -- change (lp_run_safe 12 (S14 c K) fixture_prog_full).
+           eapply lp_run_safe_S.
+           ++ reflexivity.
+           ++ rewrite (pc_S14 c K).
+              assert (H40 : 40 < 99) by lia.
+              rewrite (S14_decode c K 40 H40). reflexivity.
+           ++ rewrite (pc_S14 c K). reflexivity.
+           ++ apply LPInstrSide_ld; lia.
+           ++ change (lp_run_safe 11 (S15 c K) fixture_prog_full).
+              eapply lp_run_safe_S.
+              ** reflexivity.
+              ** rewrite (pc_S15 c K).
+                 assert (H41 : 41 < 99) by lia.
+                 rewrite (S15_decode c K 41 H41). reflexivity.
+              ** rewrite (pc_S15 c K). reflexivity.
+              ** apply LPInstrSide_ld; lia.
+              ** change (lp_run_safe 10 (S16 c K) fixture_prog_full).
+                 eapply lp_run_safe_S.
+                 --- reflexivity.
+                 --- rewrite (pc_S16 c K).
+                     assert (H42 : 42 < 99) by lia.
+                     rewrite (S16_decode c K 42 H42). reflexivity.
+                 --- rewrite (pc_S16 c K). reflexivity.
+                 --- apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+                     rewrite S16_regN3, S16_regN2.
+                     rewrite N_to_nat_4096, N_to_nat_166.
+                     apply add_bound_small.
+                 --- change (lp_run_safe 9 (S17 c K) fixture_prog_full).
+                     eapply lp_run_safe_S.
+                     +++ reflexivity.
+                     +++ rewrite (pc_S17 c K).
+                         assert (H43 : 43 < 99) by lia.
+                         rewrite (S17_decode c K 43 H43). reflexivity.
+                     +++ rewrite (pc_S17 c K). reflexivity.
+                     +++ apply LPInstrSide_ld; lia.
+                     +++ change (lp_run_safe 8 (S18 c K) fixture_prog_full).
+                         eapply lp_run_safe_S.
+                         *** reflexivity.
+                         *** rewrite (pc_S18 c K).
+                             assert (H44 : 44 < 99) by lia.
+                             rewrite (S18_decode c K 44 H44). reflexivity.
+                         *** rewrite (pc_S18 c K). reflexivity.
+                         *** apply LPInstrSide_movi; [lia|lia|].
+                             apply Nat.lt_le_trans with 256;
+                               [lia | exact le_256_two32].
+                         *** change (lp_run_safe 7 (S19 c K) fixture_prog_full).
+                             eapply lp_run_safe_S.
+                             ---- reflexivity.
+                             ---- rewrite (pc_S19 c K).
+                                  assert (H45 : 45 < 99) by lia.
+                                  rewrite (S19_decode c K 45 H45). reflexivity.
+                             ---- rewrite (pc_S19 c K). reflexivity.
+                             ---- apply LPInstrSide_movi; [lia|lia|].
+                                  apply Nat.lt_le_trans with 256;
+                                    [lia | exact le_256_two32].
+                             ---- change (lp_run_safe 6 (S20 c K) fixture_prog_full).
+                                  eapply lp_run_safe_S.
+                                  ++++ reflexivity.
+                                  ++++ rewrite (pc_S20 c K).
+                                       assert (H46 : 46 < 99) by lia.
+                                       rewrite (S20_decode c K 46 H46). reflexivity.
+                                  ++++ rewrite (pc_S20 c K). reflexivity.
+                                  ++++ apply LPInstrSide_movi; [lia|lia|].
+                                       apply Nat.lt_le_trans with 256;
+                                         [lia | exact le_256_two32].
+                                  ++++ change (lp_run_safe 5 (S21 c K) fixture_prog_full).
+                                       eapply lp_run_safe_S.
+                                       **** reflexivity.
+                                       **** rewrite (pc_S21 c K).
+                                            assert (H47 : 47 < 99) by lia.
+                                            rewrite (S21_decode c K 47 H47). reflexivity.
+                                       **** rewrite (pc_S21 c K). reflexivity.
+                                       **** apply LPInstrSide_cmp; lia.
+                                       **** change (lp_run_safe 4 (S22 c K) fixture_prog_full).
+                                            eapply lp_run_safe_S.
+                                            ----- reflexivity.
+                                            ----- rewrite (pc_S22 c K).
+                                                  assert (H48 : 48 < 99) by lia.
+                                                  rewrite (S22_decode c K 48 H48). reflexivity.
+                                            ----- rewrite (pc_S22 c K). reflexivity.
+                                            ----- apply LPInstrSide_jmp. rewrite S22_k. lia.
+                                            ----- change (lp_run_safe 3 (S23 c K) fixture_prog_full).
+                                                  eapply lp_run_safe_S.
+                                                  +++++ reflexivity.
+                                                  +++++ rewrite (pc_S23 c K).
+                                                        assert (H49 : 49 < 99) by lia.
+                                                        rewrite (S23_decode c K 49 H49). reflexivity.
+                                                  +++++ rewrite (pc_S23 c K). reflexivity.
+                                                  +++++ apply LPInstrSide_shl_local; [lia|lia|lia|lia|].
+                                                        rewrite S23_regN8. cbn. exact zero_lt_two32.
+                                                  +++++ change (lp_run_safe 2 (S24 c K) fixture_prog_full).
+                                                        eapply lp_run_safe_S.
+                                                        ****** reflexivity.
+                                                        ****** rewrite (pc_S24 c K).
+                                                               assert (H50 : 50 < 99) by lia.
+                                                               rewrite (S24_decode c K 50 H50). reflexivity.
+                                                        ****** rewrite (pc_S24 c K). reflexivity.
+                                                        ****** apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+                                                               rewrite S24_regN7, S24_regN5, N_to_nat_104.
+                                                               cbn.
+                                                               apply Nat.lt_le_trans with 256;
+                                                                 [lia | exact le_256_two32].
+                                                        ****** change (lp_run_safe 1 (S25 c K) fixture_prog_full).
+                                                               eapply lp_run_safe_S.
+                                                               ------- reflexivity.
+                                                               ------- rewrite (pc_S25 c K).
+                                                                       assert (H51 : 51 < 99) by lia.
+                                                                       rewrite (S25_decode c K 51 H51). reflexivity.
+                                                               ------- rewrite (pc_S25 c K). reflexivity.
+                                                               ------- apply LPInstrSide_ld; lia.
+                                                               ------- change (lp_run_safe 0 (S26 c K) fixture_prog_full).
+                                                                       cbn. exact I.
+Qed.
+
+Lemma lp_run_safe_twenty_six :
+  forall (c : AddressConfig) K,
+    lp_run_safe 26 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  change (lp_run_safe (10 + 16) (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_append.
+  - apply lp_run_safe_ten.
+  - rewrite lp_run_ten_S10.
+    apply lp_run_safe_sixteen_from_ten.
+Qed.
+
+Print Assumptions S22_k.
+Print Assumptions S24_regN7.
+Print Assumptions lp_run_safe_twenty_six.
