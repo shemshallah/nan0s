@@ -1325,8 +1325,9 @@ Proof.
                              rewrite (S18_decode c K 44 H44). reflexivity.
                          *** rewrite (pc_S18 c K). reflexivity.
                          *** apply LPInstrSide_movi; [lia|lia|].
-                             apply Nat.lt_le_trans with 256;
-                               [lia | exact le_256_two32].
+                             apply Nat.lt_le_trans with 256.
+                             { apply Nat.ltb_lt. vm_compute. reflexivity. }
+                             { exact le_256_two32. }
                          *** change (lp_run_safe 7 (S19 c K) fixture_prog_full).
                              eapply lp_run_safe_S.
                              ---- reflexivity.
@@ -1335,8 +1336,9 @@ Proof.
                                   rewrite (S19_decode c K 45 H45). reflexivity.
                              ---- rewrite (pc_S19 c K). reflexivity.
                              ---- apply LPInstrSide_movi; [lia|lia|].
-                                  apply Nat.lt_le_trans with 256;
-                                    [lia | exact le_256_two32].
+                                  apply Nat.lt_le_trans with 256.
+                                  { apply Nat.ltb_lt. vm_compute. reflexivity. }
+                                  { exact le_256_two32. }
                              ---- change (lp_run_safe 6 (S20 c K) fixture_prog_full).
                                   eapply lp_run_safe_S.
                                   ++++ reflexivity.
@@ -1345,8 +1347,9 @@ Proof.
                                        rewrite (S20_decode c K 46 H46). reflexivity.
                                   ++++ rewrite (pc_S20 c K). reflexivity.
                                   ++++ apply LPInstrSide_movi; [lia|lia|].
-                                       apply Nat.lt_le_trans with 256;
-                                         [lia | exact le_256_two32].
+                                       apply Nat.lt_le_trans with 256.
+                                       { apply Nat.ltb_lt. vm_compute. reflexivity. }
+                                       { exact le_256_two32. }
                                   ++++ change (lp_run_safe 5 (S21 c K) fixture_prog_full).
                                        eapply lp_run_safe_S.
                                        **** reflexivity.
@@ -1371,7 +1374,9 @@ Proof.
                                                         rewrite (S23_decode c K 49 H49). reflexivity.
                                                   +++++ rewrite (pc_S23 c K). reflexivity.
                                                   +++++ apply LPInstrSide_shl_local; [lia|lia|lia|lia|].
-                                                        rewrite S23_regN8. cbn. exact zero_lt_two32.
+                                                        rewrite S23_regN8.
+                                                        change (0 < 2 ^ 32).
+                                                        exact zero_lt_two32.
                                                   +++++ change (lp_run_safe 2 (S24 c K) fixture_prog_full).
                                                         eapply lp_run_safe_S.
                                                         ****** reflexivity.
@@ -1381,9 +1386,10 @@ Proof.
                                                         ****** rewrite (pc_S24 c K). reflexivity.
                                                         ****** apply LPInstrSide_add_local; [lia|lia|lia|lia|].
                                                                rewrite S24_regN7, S24_regN5, N_to_nat_104.
-                                                               cbn.
-                                                               apply Nat.lt_le_trans with 256;
-                                                                 [lia | exact le_256_two32].
+                                                               change (0 + 104 < 2 ^ 32).
+                                                               apply Nat.lt_le_trans with 256.
+                                                               { apply Nat.ltb_lt. vm_compute. reflexivity. }
+                                                               { exact le_256_two32. }
                                                         ****** change (lp_run_safe 1 (S25 c K) fixture_prog_full).
                                                                eapply lp_run_safe_S.
                                                                ------- reflexivity.
