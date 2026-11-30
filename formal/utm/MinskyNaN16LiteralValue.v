@@ -269,7 +269,11 @@ Proof. intros. unfold S12, S11. reflexivity. Qed.
 Lemma S13_pc :
   forall (c : AddressConfig) K, lp_pc (S13 c K) = 39.
 Proof.
-  intros. unfold S13. rewrite S12_k, S12_pc. reflexivity.
+  intros. unfold S13.
+  change ((if pred_passes pNE (lp_k (S12 c K))
+           then 78 else S (lp_pc (S12 c K))) = 39).
+  rewrite S12_k, S12_pc.
+  reflexivity.
 Qed.
 
 Print Assumptions S13_pc.
