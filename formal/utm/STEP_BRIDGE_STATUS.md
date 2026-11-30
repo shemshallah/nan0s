@@ -226,9 +226,37 @@ The generic skip-phase value layer is also in place:
       always reads a below-5 value, so it gives k = 1 (LT).
 
 Thus the first 40 rows are skipped independently of the loaded
-window.  This is the value premise for the generic skip-phase
-induction; the remaining step is the parameterized loop-head state and
-its nine-instruction step lemma.
+window.
+
+The parameterized loop head is now in place:
+
+    Scan c K j r7 r9 :=
+      pc = 47, r8 = j, r7 = r7, r9 = r9, k = 0,
+      memory/out/halt from S30;
+
+    lset_word_same / lset_word_comm : register-update normalization;
+    Scan_regN8 : r8 = N.of_nat j;
+    Scan_regN1 = 5, Scan_regN5 = 104, Scan_regN6 = 184, Scan_regN13 = 1;
+    Scan_decode : the code decodes as fixture_prog_full below pc 99.
+
+The symbolic arithmetic needed by the nine-instruction block is also
+proved:
+
+    scan_succ_lt_two32 / scan_mul8_lt_two32 / scan_add104_lt_two32
+    scan_to_nat_shl :
+      N.to_nat (shl32N (N.of_nat j) 3) = j * 8          (j < 40)
+    scan_mod32N_succ :
+      mod32N (N.add (N.of_nat j) (N.of_nat 1)) = N.of_nat (j+1)
+    scan_add_k_zero :
+      the ADD 8 8 13 flags are zero for j < 40.
+
+The next step is the nine-instruction step lemma
+
+    lp_run 9 (Scan c K j r7 r9) = Scan c K (j+1) r7' r9'
+    lp_run_safe 9 (Scan c K j r7 r9) fixture_prog_full,
+
+which composes the concrete block with this arithmetic; then the skip
+phase follows by induction on j.
 
 ## Remaining work
 

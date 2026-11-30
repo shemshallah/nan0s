@@ -129,8 +129,10 @@ GitHub Actions run does not make them interchangeable.
    the index-increment returns are closed under the global context.  The
    generic skip-phase layer proves that every row `0..39` has state
    field below 5, so the `pc = 52` state-field comparison is uniformly
-   `LT` for those rows.  The parameterized loop-head invariant and its
-   nine-instruction step lemma are the next step.  The full
+   `LT` for those rows.  The parameterized loop head `Scan c K j r7 r9`
+   and the symbolic `N` arithmetic for the nine-instruction block are
+   now proved; the step lemma and the skip-phase induction are the next
+   step.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
    remain open.
