@@ -26,6 +26,11 @@
 _start:
     cli
     cld
+    /* Translator OUTL/INL helper cells: 0x18000 inl, 0x18100 outl. */
+    movb $0xED, 0x18000
+    movb $0xC3, 0x18001
+    movb $0xEF, 0x18100
+    movb $0xC3, 0x18101
     /* Four page-table pages at 0x1000..0x4fff: PML4, PDPT, PD. */
     mov $0x1000, %edi
     xor %eax, %eax

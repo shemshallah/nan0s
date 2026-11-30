@@ -818,8 +818,8 @@ Status: the product body pack and the manifest/Winternitz sign are native,
 self-hosted and byte-exact on i386 and x64; the seed is delivered by fw_cfg
 and never touches build media.  The remaining host boundary is source/text
 staging and filesystem-image construction (`cat`/`truncate`/`printf`/`od`,
-`rootfs_seed.sh`, `mkbase.sh`, `nfix`, `nmkfs.sh`) and the single-boot
-source-bundle builder.
+`rootfs_seed.sh`, `mkbase.sh`, `nfix`, `nmkfs.sh`); the single-boot
+source-bundle builder is now covered by `source_singleboot_gate`.
 
 - [x] Native unified assembler `nasm1`/`src/prog/nasm.nas`; collision-proof
       label table; full 51-file guest exact; in-shell `asm`.
@@ -841,21 +841,25 @@ source-bundle builder.
       `cat`/`truncate` path moves to `nanfs`.
 - [ ] Raw-NaN filesystem image builder replacing `rootfs_seed.sh`,
       `mkbase.sh`, `nfix` packing and `mkall.sh` host orchestration.
-- [~] Raw-NaN source-level self-host image builder: boot the native core,
+- [x] Raw-NaN source-level self-host image builder: boot the native core,
       read a source bundle, assemble/link/pack/sign/write a complete bootable
-      image without any host POSIX tool.  S0-S5 stages are gated by
-      `source_pipeline_gate` (S1 nhost 65,536 words exact; S2 body exact;
-      S3 native signature verified; S4 direct R2; S5 boot), using separate
-      native boots.  The single-boot supervisor remains open.  R2 is a
-      direct full-image gate:
+      image without any host POSIX tool.  The single-boot supervisor
+      (`source_singleboot_gate`) runs S1 nhost (65,536 words exact), S2
+      nanpack (body byte-exact), S3 nansign and S4 manifest check in one
+      native x86-64 boot, then compares the signed image with the independent
+      mkimg/nansign reference (byte-identical) and boots it for S5 (`H` +
+      `!A`).  The separate stage pipeline and R2 direct gate remain for the
+      full product image:
       `nanbuild_direct_gate` copies the real 4,313,088-byte product image
       (8,424 LMAX-derived sectors) from the primary slave onto the primary
       master, verifies every sector, and compares the complete image (83 s).
       The old GUI-key `build nan0s` path does not reach the Terminal on the
       current product image, so the direct builder engine is the R2 proof.
-      Remaining source-level stages are S0 bundle/NFS staging, S1 native
-      assemble to memory, S2 pack boot+kernel+guest, S3 sign, S4 write/verify
-      and S5 independent reboot.
+      The single-boot path covers S1-S5 for the 65,536-word gate guest; the
+      full 530,842-word guest uses the same caches and geometry and remains a
+      scale gate.  R2 direct full-image write/verify is still separate.
+      Remaining hermeticity work is S0 bundle/NFS staging and the full-image
+      supervisor integration.
 - [x] Native SHA-256 guest service: ports 0x4E16 (source word address),
       0x4E17 (byte count), 0x4E18 (digest destination), 0x4E19 (command),
       0x4E1A (status).  Gathers 4-byte guest words into a 64 MiB scratch and

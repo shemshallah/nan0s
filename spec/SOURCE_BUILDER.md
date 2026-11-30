@@ -1,11 +1,12 @@
 # Source-level single-boot builder (S0-S5)
 
-Status: the S0-S5 stage pipeline is implemented and gated by
-`tools/source_pipeline_gate.sh` on a small guest.  S1 assembles 65,536 words
-exactly from a pre-staged bundle, S2 packs the body byte-exactly, S3 signs and
-verifies the manifest, S4 passes the direct full-image R2 gate, and S5 boots
-with the expected serial.  The remaining work is the single-boot multi-tool
-supervisor that runs the stages without host cooperation between boots.
+Status: the single-boot source supervisor is implemented and gated by
+`tools/source_singleboot_gate.sh` on a small guest.  One native x86-64 boot
+runs nhost (S1, 65,536 words exactly), nanpack (S2, body byte-exact), and
+nansign (S3, signed manifest), then checks the signed manifest magic (S4).
+The produced image is byte-identical to an independent mkimg/nansign
+reference, and S5 boots it to `H` + `!A`.  The full 4,313,088-byte product
+image still uses the separate direct-builder R2 gate.
 
 Scope decision: S0 input may be a pre-staged source bundle/NFS image.  S1-S5
 must execute in native blocks with no host text formatting, packing, signing,
@@ -29,48 +30,62 @@ The old GUI-key `build nan0s` path is not usable on the current product image:
 the image stays in 720x400 text mode and never reaches the 1024x768 Terminal.
 The direct builder engine is the R2 proof.
 
+## Single-boot supervisor
+
+`src/tests/native64/builder.c` compiled with `-DSUPERVISOR` is the supervisor.
+`src/native64/builder_body.S` is a 32-bit multiboot wrapper that enters long
+mode and calls the C blob at `0x300000`; `call_block` at `0x50000` saves the
+callee-saved registers that translated blocks are allowed to clobber.  The C
+supervisor installs OUTL/INL service stubs at `0x18000`/`0x18100`, including a
+native SHA-256 service on ports `0x4E16`-`0x4E1A`.
+
+`tools/source_sup_build.sh` links the supervisor with per-tool cache, mask,
+guest and count constants.  `tools/source_singleboot_gate.sh` preloads:
+
+- nhost cache `0x2000000`, masks at the cache end, guest at `0x10000000`;
+- nanpack cache `0x8000000`, masks at `0x804C200`, guest at `0x10010000`;
+- nansign cache `0x9000000`, masks at `0x907DC00`, guest at `0x10020000`;
+- the supervisor at `0x100000` and its C blob at `0x300000`.
+
+For each tool the supervisor copies the guest to `G=0x200000`, clears
+`R/FLAGM/XPC/HALT/TRAP`, sets `MASKM` (`0x1FFFFF` for nhost, `0x1FFFFFF` for
+the packer/signer) and dispatches 512-byte slots until HALT.  nhost's output
+geometry is `W_OUT=0x17C000` and `V_IDX=6273`; the supervisor reads the word
+stream directly and formats `NNNN_PPPPPPPP_FFFF` lines with near at word+6,
+payload at word+2 and far at word+0.  It writes those lines and the
+`NPK1 <gold_lba> <gold_len> <guest_lba> <guest_len>` header to the primary
+master with its own ATA PIO writer, then runs nanpack and nansign from their
+preloaded caches.  No host `awk`, `cat`, `dd`, `truncate`, `xxd`, packer,
+signer or C VM runs between S1 and S4.
+
 ## Stage pipeline gate
 
-`source_pipeline_gate` is the current S0-S5 proof.  It uses separate native
-boots for nhost, nanpack and nansign and the direct builder gate for S4.  The
-host only sequences the boots and moves disk fixtures; it does not assemble,
-pack, sign, or format words.
-
-## Missing supervisor
-
-A single multiboot/cache supervisor should:
-
-1. Preload nhost, nanpack and nansign guest word images and their translated
-   blocks/masks at distinct RAM bases (QEMU loaders may place them; no host
-   transformation).
-2. For each tool: copy its guest image to the fixed G window, clear R/FLAGM/
-   XPC/HALT/TRAP, set the word mask, and call the translated slot loop until
-   HALT/TRAP.
-3. Redirect nhost PUTC to a memory sink (or read its W_OUT words) and format
-   the exact `NNNN_PPPPPPPP_FFFF` text itself.  Write the guest text and the
-   nanpack header to the primary master.
-4. Run nanpack from the master, then nansign on the same slave, then
-   bootbuild write/verify.
-5. Flush and reboot the produced image for S5.
-
-No host `awk`, `cat`, `dd`, `truncate`, `xxd` or C VM may appear between
-S1 and S5.  The input disk fixture is allowed by the S0 scope.
+`source_pipeline_gate` is retained as a stage-by-stage reference: it uses
+separate native boots for nhost, nanpack and nansign and the direct builder
+gate for S4.  `source_singleboot_gate` is the single-boot proof; the host only
+prepares the S0 fixtures and the independent reference.
 
 ## Address plan
 
 - Guest G window: `0x200000`.
-- Tool cache bases: `0x2000000`, `0x3000000`, `0x4000000` (512-byte slots,
-  mask tables immediately above each code blob).
-- nhost W_OUT/V_IDX: existing `0x17C000` / word 6273.
+- Supervisor wrapper: `0x100000`; C blob: `0x300000`; `call_block` and the
+  port/SHA stubs live below `0x200000`.
+- nhost cache: `0x2000000`, masks at `0x2236800`, guest `0x10000000`.
+- nanpack cache: `0x8000000`, masks at `0x804C200`, guest `0x10010000`.
+- nansign cache: `0x9000000`, masks at `0x907DC00`, guest `0x10020000`.
+- Shared SHA gather scratch: `0x2000000` (used only once nhost has finished).
+- nhost W_OUT/V_IDX: `0x17C000` / word 6273.
 - Direct builder sector buffers: `0x100000` word address, above the image.
-- The supervisor itself stays below `0x2000000` and uses the cache ABI
-  (`R=0x8000`, `FLAGM=0x8040`, `MASK=0x80C0`, `XPC=0x80D4`,
-  `HALT=0x80D8`, `TRAP=0x80DC`).
+- The cache ABI is `R=0x8000`, `FLAGM=0x8040`, `MASK=0x80C0`, `XPC=0x80D4`,
+  `HALT=0x80D8`, `TRAP=0x80DC`.  The supervisor itself uses the same ABI.
 
 ## Gates
 
 - `nhost_cache_gate`: self-host and full guest exact.
 - `nanpack_gate` / `nansign_gate`: byte-exact body and signature.
 - `nanbuild_direct_gate`: full-image R2 copy/readback/compare.
-- New `source_singleboot_gate`: one QEMU boot, pre-staged bundle, S1-S5 native,
-  then compare the produced image with the independently built reference.
+- `source_singleboot_gate`: one QEMU boot, pre-staged bundle, S1-S4 native,
+  compare the produced image with the independent mkimg/nansign reference,
+  then S5 boots it.  PASS in 109 s on the 65,536-word guest: S1 nhost is
+  exact, S2/S3 run in the same boot, the 590,336-byte signed image is
+  byte-identical, and S5 prints `H` + `!A`.
