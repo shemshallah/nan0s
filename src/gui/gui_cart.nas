@@ -70,9 +70,27 @@ MOVI r2,1024
 SHL r2,r2,16
 ADD r1,r1,r2
 CALL @fb_init_mode
+MOVI r1,118
+PUTC r1
+MOVI r1,10
+PUTC r1
 CALL @kbd_init
+MOVI r1,107
+PUTC r1
+MOVI r1,10
+PUTC r1
 CALL @wm_init
 CALL @g64_init
+MOVI r1,119
+PUTC r1
+MOVI r1,10
+PUTC r1
+; Draw the real empty native desktop before potentially slow ATA work.
+CALL @wm_draw_all
+MOVI r1,100
+PUTC r1
+MOVI r1,10
+PUTC r1
 ; Boot the live store if a valid NPAF snapshot is on the ATA disk.  The
 ; first boot (or a blank/corrupt disk) formats RAM and seeds the committed
 ; nanfs/ root; later boots keep runtime files and edits.
@@ -85,7 +103,15 @@ MOVI r1,80
 PUTC r1
 JMP @g_nfs_ready
 g_nfs_fresh:
+MOVI r1,102
+PUTC r1
+MOVI r1,10
+PUTC r1
 CALL @nfs_format
+MOVI r1,114
+PUTC r1
+MOVI r1,10
+PUTC r1
 CALL @rootfs_seed_all
 MOVI r1,83
 PUTC r1
@@ -98,8 +124,31 @@ ST r0,r0,@g_cnt
 ; `run <n>` / the named commands, which call gui_single/gui_open_new themselves.
 MOVI r1,0
 CALL @gui_open_new
-MOVI r1,1
-ST r1,r0,@wm_redraw
+ST r0,r0,@wm_redraw
+CALL @wm_draw_all
+CALL @g_bar
+MOVI r1,10
+PUTC r1
+MOVI r1,71
+PUTC r1
+MOVI r1,85
+PUTC r1
+MOVI r1,73
+PUTC r1
+MOVI r1,32
+PUTC r1
+MOVI r1,82
+PUTC r1
+MOVI r1,69
+PUTC r1
+MOVI r1,65
+PUTC r1
+MOVI r1,68
+PUTC r1
+MOVI r1,89
+PUTC r1
+MOVI r1,10
+PUTC r1
 TICK r1
 ST r1,r0,@g_last
 g_loop:

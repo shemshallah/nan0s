@@ -465,7 +465,7 @@
     var i = 0;
     function attempt() {
       if (i >= CANDIDATES.length) {
-        return Promise.reject(new Error("floppy image not found (tried " + CANDIDATES.join(", ") + ")"));
+        return Promise.reject(new Error("Native x86-64 disk not published yet; check the GitHub Actions native WASM build"));
       }
       var url = CANDIDATES[i++];
       var freshUrl = url + (url.indexOf("?") < 0 ? "?" : "&") + "guest=" + Date.now();
@@ -525,6 +525,12 @@
       autostart: true,
       screen_container: screenEl
     });
+    if (typeof location !== "undefined" && new URLSearchParams(location.search).has("diagnostics")) {
+      window.native64Diagnostics = function () {
+        var m = new DataView(emulator.read_memory(0x8000, 256).slice().buffer);
+        return {steps:m.getUint32(0x44,true), width:m.getUint32(0x68,true), height:m.getUint32(0x6c,true), framebuffer:m.getUint32(0x90,true).toString(16), rawKeyboard:m.getUint8(0x9c)};
+      };
+    }
     emulator.add_listener("emulator-ready", function () {
       status("v86 ready — booting complete NaN/0S from floppy + IDE…");
       restartBtn.disabled = false;
@@ -577,8 +583,9 @@
       }
       if (serialBuf.indexOf("N64 OK") !== -1 && serialBuf.indexOf("NANIX SHELL READY") !== -1 && !bootBannerSeen) {
         bootBannerSeen = true;
-        status("Native x86-64 boot banner detected — NANIX shell ready");
+        status("Native x86-64 kernel running — initializing desktop and storage…");
       }
+      if (serialBuf.endsWith("GUI READY\n")) status("Native x86-64 desktop ready");
     });
     emulator.add_listener("download-error", function (e) {
       status("download failed: " + (e && e.file_name ? e.file_name : "component"), true);
@@ -862,7 +869,7 @@
       status("cannot start v86: " + e.message, true);
     }
   }, function (e) {
-    status(e.message + " — serve the repo root (or docs/) with any static web server (file:// will not work)", true);
+    status(e.message, true);
   });
 })();
 </script>
