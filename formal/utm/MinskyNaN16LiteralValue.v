@@ -787,7 +787,12 @@ Lemma N_to_nat_166 : N.to_nat 166%N = 166.
 Proof. reflexivity. Qed.
 
 Lemma add_bound_small : 4096 + 166 < two16_nat.
-Proof. change (4096 + 166 < 65536). lia. Qed.
+Proof.
+  unfold two16_nat.
+  apply Nat.lt_le_trans with (m := 2 ^ 13).
+  - change (4096 + 166 < 8192). lia.
+  - apply Nat.pow_le_mono_r; lia.
+Qed.
 
 (** ** Eight-step certificate from S10 through pc 43 *)
 
