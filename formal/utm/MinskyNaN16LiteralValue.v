@@ -270,7 +270,7 @@ Lemma S13_pc :
   forall (c : AddressConfig) K, lp_pc (S13 c K) = 39.
 Proof.
   intros. unfold S13.
-  change ((if pred_passes pNE (lp_k (S12 c K))
+  change ((if pred_passes (pred_nat pNE) (lp_k (S12 c K))
            then 78 else S (lp_pc (S12 c K))) = 39).
   rewrite S12_k, S12_pc.
   reflexivity.
