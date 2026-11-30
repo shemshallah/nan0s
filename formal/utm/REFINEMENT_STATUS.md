@@ -121,11 +121,12 @@ GitHub Actions run does not make them interchangeable.
    an arbitrary 256-cell source window, proves the loaded memory and
    `Rlp` invariants, and derives `bounded_window_bridge` conditionally
    on the loader's safety certificate.  `MinskyNaN16LiteralValue.v`
-   carries the named-state value analysis through `pc = 79` and proves
-   `lp_run_safe_twenty_eight`, i.e. the first 28 fixture instructions
-   for every loaded window, with the halt/head/tape-base values, the
-   first scan-row comparison and its taken branch closed under the
-   global context.  The full loader/assembler semantics and the
+   carries the named-state value analysis through one complete scan
+   iteration and proves `lp_run_safe_thirty`, i.e. the first 30 fixture
+   instructions for every loaded window, returning to `pc = 47` with
+   scan index `r8 = 1`.  The halt/head/tape-base values, the state-cell
+   value, the first scan-row comparison, its taken branch and the
+   index-increment return are closed under the global context.  The full loader/assembler semantics and the
    finite-memory/unbounded-tape bridge (safety for every window, and
    windows longer than 256 cells) remain open.
 
