@@ -149,7 +149,7 @@ The general flag lemma
 discharges the `k <> 3` side condition for CMP-produced jumps.
 
 `MinskyNaN16LiteralValue.v` carries the manual value analysis with
-named prefix states `S0 .. S26`:
+named prefix states `S0 .. S28`:
 
     halt_payload_after_ten :
       word_payload (mem_get (lp_mem (S10 c K)) 102) = 0.
@@ -162,6 +162,8 @@ named prefix states `S0 .. S26`:
     S22_k = 1, pc_S23 = 49
     S23_regN8 = 0
     S24_regN7 = 0, S24_regN5 = 104
+    S26_regN1 = 5, S26_regN9 = 0
+    S27_k = 1, pc_S28 = 79
 
 and extends the LP-only entry certificate in append chunks:
 
@@ -174,14 +176,19 @@ and extends the LP-only entry certificate in append chunks:
     lp_run_safe_twenty_six :
       forall c K, lp_run_safe 26 (lp_load_window c K) fixture_prog_full.
 
-The 26-step frontier reaches `pc = 52`: after the first branch it runs
-`LD 2 0 101`, `LD 3 0 99`, `ADD 3 3 2`, `LD 4 3 0`, then enters the
-scan prelude at `MOVI 5 104; MOVI 6 184; MOVI 8 0; CMP 8 6;
-JMP pGE 81; SHL 7 8 3; ADD 7 7 5; LD 9 7 0`.  The ADD bound is
-discharged below `2^13`/`2^16` and lifted to `2^32` with
-`Nat.pow_le_mono_r`, so the kernel never normalizes `2^32`.  Every
-named-state value and the 26-step certificate is closed under the
-global context.
+    lp_run_safe_twenty_eight :
+      forall c K, lp_run_safe 28 (lp_load_window c K) fixture_prog_full.
+
+The 28-step frontier reaches `pc = 79`, the next-transition return of
+the first scan row.  After the first branch it runs `LD 2 0 101`,
+`LD 3 0 99`, `ADD 3 3 2`, `LD 4 3 0`, then the scan prelude
+`MOVI 5 104; MOVI 6 184; MOVI 8 0; CMP 8 6; JMP pGE 81;
+SHL 7 8 3; ADD 7 7 5; LD 9 7 0`.  Row 0 is decoded as state 0, while
+the loaded source state cell 100 is 5, so `CMP 9 1` gives `k = 1` and
+`JMP pNE 79` is taken.  The ADD bound is discharged below
+`2^13`/`2^16` and lifted to `2^32` with `Nat.pow_le_mono_r`, so the
+kernel never normalizes `2^32`.  Every named-state value and the
+28-step certificate is closed under the global context.
 
 ## Remaining work
 
