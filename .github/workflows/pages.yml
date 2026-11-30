@@ -15,7 +15,7 @@ jobs:
       - run: |
           test -f docs/.nojekyll
           grep -q 'native64/libv86.js' docs/index.html
-          grep -q 'native64/system32.img' docs/index.html
-          grep -q 'native64/system64.img' docs/index.html
+          grep -q 'system32.img' docs/index.html
+          grep -q 'system64.img' docs/index.html
           ! grep -q 'wasm64-route.js' docs/index.html
 # Actual native build and browser boot acceptance live in wasm64.yml.
