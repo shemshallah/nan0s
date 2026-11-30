@@ -467,19 +467,35 @@ Qed.
 
 Lemma pc_S14 :
   forall (c : AddressConfig) K, lp_pc (S14 c K) = 40.
-Proof. intros. unfold S14. rewrite S13_pc. reflexivity. Qed.
+Proof.
+  intros. unfold S14.
+  change (S (lp_pc (S13 c K)) = 40).
+  rewrite S13_pc. reflexivity.
+Qed.
 
 Lemma pc_S15 :
   forall (c : AddressConfig) K, lp_pc (S15 c K) = 41.
-Proof. intros. unfold S15. rewrite pc_S14. reflexivity. Qed.
+Proof.
+  intros. unfold S15.
+  change (S (lp_pc (S14 c K)) = 41).
+  rewrite pc_S14. reflexivity.
+Qed.
 
 Lemma pc_S16 :
   forall (c : AddressConfig) K, lp_pc (S16 c K) = 42.
-Proof. intros. unfold S16. rewrite pc_S15. reflexivity. Qed.
+Proof.
+  intros. unfold S16.
+  change (S (lp_pc (S15 c K)) = 42).
+  rewrite pc_S15. reflexivity.
+Qed.
 
 Lemma pc_S17 :
   forall (c : AddressConfig) K, lp_pc (S17 c K) = 43.
-Proof. intros. unfold S17. rewrite pc_S16. reflexivity. Qed.
+Proof.
+  intros. unfold S17.
+  change (S (lp_pc (S16 c K)) = 43).
+  rewrite pc_S16. reflexivity.
+Qed.
 
 (** ** Register and cell values for the ADD bound *)
 
