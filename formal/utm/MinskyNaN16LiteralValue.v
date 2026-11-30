@@ -3293,8 +3293,8 @@ Lemma fixture_state_field_below_5_below_40 :
   forall j, j < 40 -> nth 0 (nth j fixture_table []) 0 < 5.
 Proof.
   intros j Hj.
-  assert (Hjlen : j < length (firstn 40 fixture_table)).
-  { rewrite length_firstn, fixture_table_length. cbn. lia. }
+  assert (Hjlen : j < List.length (firstn 40 fixture_table)).
+  { rewrite List.length_firstn, fixture_table_length. cbn. lia. }
   assert (Hin : In (nth j (firstn 40 fixture_table) [])
                   (firstn 40 fixture_table)).
   { apply nth_In. exact Hjlen. }
