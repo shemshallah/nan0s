@@ -4040,7 +4040,7 @@ Proof.
            (lget_regN (lp_reg (Scan5 c K j r7 r9)) 1))
     (N.ltb (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9)
            (lget_regN (lp_reg (Scan5 c K j r7 r9)) 1)) = 1).
-  rewrite (Scan5_regN9 c K j r7 r9).
+  rewrite (Scan5_regN9 c K j r7 r9 Hj).
   rewrite (Scan5_regN1 c K j r7 r9).
   rewrite (scan_table_word_eqb_5_false c K j Hj).
   rewrite (scan_table_word_ltb_5_true c K j Hj).
