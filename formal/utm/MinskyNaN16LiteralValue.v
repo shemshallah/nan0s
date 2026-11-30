@@ -277,3 +277,19 @@ Proof.
 Qed.
 
 Print Assumptions S13_pc.
+
+Lemma literal_lp_mem_pLD :
+  forall L d a imm, lp_mem (lp_exec L (pLD d a imm)) = lp_mem L.
+Proof. reflexivity. Qed.
+
+Lemma S9_decode :
+  forall (c : AddressConfig) K pc,
+    pc < 99 ->
+    decode_word_p (mem_get (lp_mem (S9 c K)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold S9, S8, S7, S6, S5, S4, S3, S2, S1, S0.
+  apply run100_entry_decode. exact H.
+Qed.
+
+Print Assumptions S9_decode.
