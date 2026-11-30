@@ -786,6 +786,9 @@ Proof. reflexivity. Qed.
 Lemma N_to_nat_166 : N.to_nat 166%N = 166.
 Proof. reflexivity. Qed.
 
+Lemma add_bound_small : 4096 + 166 < two16_nat.
+Proof. change (4096 + 166 < 65536). lia. Qed.
+
 (** ** Eight-step certificate from S10 through pc 43 *)
 
 Lemma lp_run_safe_eight_from_ten :
@@ -851,8 +854,9 @@ Proof.
                  --- apply LPInstrSide_add_local; [lia|lia|lia|lia|].
                      rewrite S16_regN3, S16_regN2.
                      rewrite N_to_nat_4096, N_to_nat_166.
-                     change (4096 + 166 < 4294967296).
-                     lia.
+                     apply Nat.lt_le_trans with (m := two16_nat).
+                     + apply add_bound_small.
+                     + apply two16_le_two32.
                  --- change (lp_run_safe 1 (S17 c K) fixture_prog_full).
                      eapply lp_run_safe_S.
                      +++ reflexivity.
