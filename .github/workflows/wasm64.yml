@@ -25,6 +25,8 @@ jobs:
           sh tools/build_wasm64.sh
       - name: Verify same disks on native QEMU (including storage reboot)
         run: NATIVE64_IMAGE_DIR="$PWD/docs/native64" sh tools/nan0s_gui64_native_gate.sh
+      - name: Rebuild 640x480 disks for mobile v86
+        run: WASM64_GUI_W=640 WASM64_GUI_H=480 sh tools/build_wasm64.sh
       - name: Cache pinned long-mode emulator binaries
         id: v86_cache
         uses: actions/cache/restore@v4

@@ -11,7 +11,7 @@ const {chromium}=require('playwright');
   await page.goto('http://127.0.0.1:8765/?diagnostics=1',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>{const s=document.querySelector('#serial').textContent;return s.includes('N64 OK')&&s.includes('NANIX SHELL READY')&&s.includes('NaN/0S BOOT');},{},{timeout:240000});
   const c=page.locator('#screen_container canvas');
-  const snap=()=>c.evaluate(el=>{if(el.width!==1024||el.height!==768)return null;const d=el.getContext('2d').getImageData(60,40,560,320).data;let h=2166136261;const colors=new Set();let nonblack=0;for(let i=0;i<d.length;i+=4){const v=(d[i]<<16)|(d[i+1]<<8)|d[i+2];colors.add(v);if(v)nonblack++;h=Math.imul(h^v,16777619);}return [h,colors.size,nonblack];});
+  const snap=()=>c.evaluate(el=>{if(el.width<640||el.height<480)return null;const d=el.getContext('2d').getImageData(60,40,560,320).data;let h=2166136261;const colors=new Set();let nonblack=0;for(let i=0;i<d.length;i+=4){const v=(d[i]<<16)|(d[i+1]<<8)|d[i+2];colors.add(v);if(v)nonblack++;h=Math.imul(h^v,16777619);}return [h,colors.size,nonblack];});
   // Mode set is not desktop ready. Keep the color gate and wait for the
   // raw guest's first complete desktop/Terminal draw after ATA startup.
   let a=null, ready=false;
@@ -30,7 +30,7 @@ const {chromium}=require('playwright');
   // command execution is a separate interaction test and must not block boot.
   console.log('Initial native terminal:', await page.evaluate(()=>window.native64Terminal()));
   assert.deepEqual(errors,[]);
-  console.log('PASS native x86-64 NaN core: BIOS, ATA, first desktop draw, VGA and serial');
+  const dims=await c.evaluate(el=>({w:el.width,h:el.height}));console.log('PASS native x86-64 NaN core: BIOS, ATA, first desktop draw, VGA and serial at '+dims.w+'x'+dims.h);
  }finally{
   console.log('SERIAL:',await page.locator('#serial').textContent().catch(()=>''));
   console.log('STATUS:',await page.locator('#status').textContent().catch(()=>''));

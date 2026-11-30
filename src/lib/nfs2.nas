@@ -659,7 +659,11 @@ RET
 nfs_sync:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r1,r0,@nfs_quiet
+CMP r1,r0
+JMP[NE] @nsy_d
 CALL @nfs_save
+nsy_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -748,3 +752,8 @@ nld_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
+
+; Nonzero suppresses mutation-triggered snapshots during a bulk seed; the
+; caller clears it and performs one nfs_save.
+nfs_quiet:
+.word 0

@@ -57,6 +57,8 @@ JMP @cart_entry
 .include "../lib/fbtext.nas"
 .include "../lib/font7.nas"
 .include "../lib/kbd.nas"
+.equ GUI_W 1024
+.equ GUI_H 768
 .include "../lib/wm.nas"
 .include "../lib/ncc.nas"
 .include "../tools/disasm.nas"
@@ -65,8 +67,8 @@ ST r15,r0,@g_ret
 MOVI r13,1
 MOVI r14,#STKL
 MOVHI r14,#STKH
-MOVI r1,768
-MOVI r2,1024
+MOVI r1,#GUI_H
+MOVI r2,#GUI_W
 SHL r2,r2,16
 ADD r1,r1,r2
 CALL @fb_init_mode
@@ -107,12 +109,17 @@ MOVI r1,102
 PUTC r1
 MOVI r1,10
 PUTC r1
+MOVI r1,1
+ST r1,r0,@nfs_quiet
 CALL @nfs_format
 MOVI r1,114
 PUTC r1
 MOVI r1,10
 PUTC r1
 CALL @rootfs_seed_all
+MOVI r1,0
+ST r1,r0,@nfs_quiet
+CALL @nfs_save
 MOVI r1,83
 PUTC r1
 g_nfs_ready:
@@ -215,6 +222,8 @@ g_shell_done:
 ; Serialize Terminal cell/cursor updates between PID 1 (echo/input) and
 ; PID 2 (command output).  A process that finds it busy yields and retries.
 g_vc_lock:
+.word 0
+g_vc_live:
 .word 0
 g_line_lock:
 .word 0
@@ -585,6 +594,7 @@ term_init:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,@ti_id
+ST r0,r0,@g_vc_live
 CALL @term_fit
 LD r1,r0,@ti_id
 MOVI r2,@s_banner
@@ -712,6 +722,21 @@ ADD r5,r5,r6
 ADD r5,r1,r5
 LD r2,r0,@vp_ch
 ST r2,r5,0
+; Paint the one changed cell immediately; full-window redraws are reserved
+; for expose/resize/scroll, so shell output no longer waves cell-by-cell.
+LD r5,r0,@g_vc_live
+CMP r5,r0
+JMP[EQ] @vp_no_paint
+LD r1,r0,@vp_id
+LD r4,r0,@vp_wb
+LD r2,r4,#W_A2
+LD r3,r4,#W_A3
+LD r4,r0,@vp_ch
+MOVI r5,#C_TXT
+CALL @vc_cell
+vp_no_paint:
+LD r4,r0,@vp_wb
+LD r6,r4,#W_A2
 ADD r6,r6,r13
 ST r6,r4,#W_A2
 LD r7,r4,#W_A0
@@ -745,6 +770,8 @@ ADD r5,r1,r5
 MOVI r2,0
 MOVI r3,#VCW
 BFILL r5,r2,r3
+LD r1,r0,@vp_id
+CALL @term_draw
 JMP @vp_done
 vp_nl2:
 ST r5,r4,#W_A3
@@ -767,6 +794,16 @@ LD r6,r4,#W_A2
 ADD r5,r5,r6
 ADD r5,r1,r5
 ST r0,r5,0
+LD r5,r0,@g_vc_live
+CMP r5,r0
+JMP[EQ] @vp_done
+LD r1,r0,@vp_id
+LD r4,r0,@vp_wb
+LD r2,r4,#W_A2
+LD r3,r4,#W_A3
+MOVI r4,32
+MOVI r5,#C_TXT
+CALL @vc_cell
 vp_done:
 ST r0,r0,@g_vc_lock
 SUB r14,r14,r13
@@ -880,6 +917,8 @@ tc_id:
 term_draw:
 ST r15,r14,0
 ADD r14,r14,r13
+MOVI r5,1
+ST r5,r0,@g_vc_live
 ST r1,r0,@td_id
 CALL @term_fit
 LD r1,r0,@td_id
@@ -1132,7 +1171,7 @@ LD r1,r0,@tk_id
 CALL @wm_wbase
 ST r0,r1,#W_A4
 LD r1,r0,@tk_id
-CALL @term_draw
+CALL @term_cursor
 JMP @tk_ret
 tk_enter_normal:
 CALL @wm_wbase
@@ -4932,7 +4971,7 @@ st_oh:
 st_sec:
 .word 0
 st_items:
-.word @s_i0,1024,768,15
+.word @s_i0,#GUI_W,#GUI_H,15
 .word @s_i1,720,1600,15
 .word @s_i2,0,0,8
 .word @s_i3,0,0,15
@@ -6014,8 +6053,8 @@ JMP[NE] @sl_bad
 ADD r1,r11,r0
 RET
 sl_bad:
-MOVI r1,768
-MOVI r2,1024
+MOVI r1,#GUI_H
+MOVI r2,#GUI_W
 SHL r2,r2,16
 ADD r1,r1,r2
 RET

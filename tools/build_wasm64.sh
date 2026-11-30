@@ -8,7 +8,7 @@ mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-NATIVE64_PS2_POLL=1 gawk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > "$T/gui.nan" 2> "$T/emit.err" || { cat "$T/emit.err"; exit 1; }
+NATIVE64_PS2_POLL=1 GUI_W=${WASM64_GUI_W:-1024} GUI_H=${WASM64_GUI_H:-768} gawk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > "$T/gui.nan" 2> "$T/emit.err" || { cat "$T/emit.err"; exit 1; }
 cat "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err")
 [ "$WORDS" -gt 0 ] && [ "$WORDS" -lt 4000000 ]
