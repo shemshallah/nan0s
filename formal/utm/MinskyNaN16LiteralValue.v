@@ -3279,17 +3279,18 @@ Qed.
 
 Print Assumptions lp_run_safe_thirty_nine.
 
-(** ** Generic skip-phase table value: rows 0..39 all have state field 0 *)
 
-Definition state_field_zero (row : list nat) : bool :=
-  Nat.eqb (nth 0 row 0) 0.
+(** ** Generic skip-phase table value: rows 0..39 have state field below 5 *)
 
-Lemma first40_state_zero :
-  forallb state_field_zero (firstn 40 fixture_table) = true.
+Definition state_field_below_5 (row : list nat) : bool :=
+  Nat.ltb (nth 0 row 0) 5.
+
+Lemma first40_state_below_5 :
+  forallb state_field_below_5 (firstn 40 fixture_table) = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma fixture_state_field_zero_below_40 :
-  forall j, j < 40 -> nth 0 (nth j fixture_table []) 0 = 0.
+Lemma fixture_state_field_below_5_below_40 :
+  forall j, j < 40 -> nth 0 (nth j fixture_table []) 0 < 5.
 Proof.
   intros j Hj.
   assert (Hjlen : j < length (firstn 40 fixture_table)).
@@ -3297,19 +3298,19 @@ Proof.
   assert (Hin : In (nth j (firstn 40 fixture_table) [])
                   (firstn 40 fixture_table)).
   { apply nth_In. exact Hjlen. }
-  pose proof (forallb_forall_in (list nat) state_field_zero
-    (firstn 40 fixture_table) first40_state_zero
+  pose proof (forallb_forall_in (list nat) state_field_below_5
+    (firstn 40 fixture_table) first40_state_below_5
     (nth j (firstn 40 fixture_table) []) Hin) as Hfield.
-  unfold state_field_zero in Hfield.
-  apply Nat.eqb_eq in Hfield.
+  unfold state_field_below_5 in Hfield.
+  apply Nat.ltb_lt in Hfield.
   rewrite (nth_firstn_lt (list nat) 40 j fixture_table []) in Hfield
     by exact Hj.
   exact Hfield.
 Qed.
 
-Lemma table_payload_zero_below_40 :
+Lemma table_payload_below_5_below_40 :
   forall j, j < 40 ->
-    payload_word (literal_word_at (fixture_table_base + 8 * j)) = 0.
+    payload_word (literal_word_at (fixture_table_base + 8 * j)) < 5.
 Proof.
   intros j Hj.
   replace (fixture_table_base + 8 * j)
@@ -3317,17 +3318,20 @@ Proof.
   assert (Hrow := literal_table_payload_row j 0
     ltac:(rewrite fixture_table_length; lia) ltac:(lia)).
   rewrite Hrow.
-  apply fixture_state_field_zero_below_40. exact Hj.
+  apply fixture_state_field_below_5_below_40. exact Hj.
 Qed.
 
-Lemma table_word_payload_zero_below_40 :
+Lemma table_word_payload_below_5_below_40 :
   forall j, j < 40 ->
-    word_payload (literal_word_at (fixture_table_base + 8 * j)) = 0%N.
+    (word_payload (literal_word_at (fixture_table_base + 8 * j)) < 5%N)%N.
 Proof.
   intros j Hj.
-  apply N2Nat.inj.
-  change (payload_word (literal_word_at (fixture_table_base + 8 * j)) = 0).
-  apply table_payload_zero_below_40. exact Hj.
+  rewrite <- (N2Nat.id (word_payload
+    (literal_word_at (fixture_table_base + 8 * j)))).
+  apply N.of_nat_lt.
+  change (payload_word
+    (literal_word_at (fixture_table_base + 8 * j)) < 5).
+  apply table_payload_below_5_below_40. exact Hj.
 Qed.
 
 Lemma mem_get_table_after_thirty :
@@ -3343,11 +3347,11 @@ Proof.
   apply mem_get_table_after_twenty_six; assumption.
 Qed.
 
-Lemma scan_table_word_zero_below_40 :
+Lemma scan_table_word_below_5_below_40 :
   forall (c : AddressConfig) K j,
     j < 40 ->
-    word_payload
-      (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j)) = 0%N.
+    (word_payload
+      (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j)) < 5%N)%N.
 Proof.
   intros c K j Hj.
   rewrite (mem_get_table_after_thirty c K (fixture_table_base + 8 * j))
@@ -3356,10 +3360,40 @@ Proof.
   rewrite mem_get_lp_load_window_lt
     by (unfold fixture_table_base, fixture_tape_base; lia).
   rewrite mem_get_reset by (unfold fixture_table_base; lia).
-  change (word_payload (literal_word_at (fixture_table_base + 8 * j)) = 0%N).
-  apply table_word_payload_zero_below_40. exact Hj.
+  change ((word_payload
+    (literal_word_at (fixture_table_base + 8 * j)) < 5%N)%N).
+  apply table_word_payload_below_5_below_40. exact Hj.
 Qed.
 
-Print Assumptions fixture_state_field_zero_below_40.
-Print Assumptions table_word_payload_zero_below_40.
-Print Assumptions scan_table_word_zero_below_40.
+Lemma scan_table_word_eqb_5_false :
+  forall (c : AddressConfig) K j,
+    j < 40 ->
+    N.eqb
+      (word_payload
+        (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j)))
+      5%N = false.
+Proof.
+  intros c K j Hj.
+  apply N.eqb_neq.
+  pose proof (scan_table_word_below_5_below_40 c K j Hj) as Hlt.
+  intros Heq. rewrite Heq in Hlt.
+  exact (N.lt_irrefl _ Hlt).
+Qed.
+
+Lemma scan_table_word_ltb_5_true :
+  forall (c : AddressConfig) K j,
+    j < 40 ->
+    N.ltb
+      (word_payload
+        (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j)))
+      5%N = true.
+Proof.
+  intros c K j Hj.
+  apply N.ltb_lt.
+  apply scan_table_word_below_5_below_40. exact Hj.
+Qed.
+
+Print Assumptions fixture_state_field_below_5_below_40.
+Print Assumptions scan_table_word_below_5_below_40.
+Print Assumptions scan_table_word_eqb_5_false.
+Print Assumptions scan_table_word_ltb_5_true.
