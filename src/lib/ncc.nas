@@ -887,6 +887,14 @@
 .equ W_DB3       0xF0503
 .equ W_BUILTIN_RETTYPE 0xF0504
 .equ W_BUILTIN_RETKIND 0xF0505
+.equ W_DB4       0xF0506
+.equ W_DB5       0xF0507
+.equ W_DB6       0xF0508
+.equ W_DB7       0xF0509
+.equ W_DB8       0xF050A
+.equ W_DB9       0xF050B
+.equ W_DB10      0xF050C
+.equ W_DB11      0xF050D
 .equ W_CALLSP    0xF07AB
 .equ W_CALLSAVE  0xF07AC
 .equ W_EXITCODE  0xF0474      ; last main()/exit() status, returned by ncc_run
@@ -18078,6 +18086,87 @@ FSUB r2,r12,r6
 ADD r1,r5,r0
 RET
 
+; nix_ddiv: (r1,r2) / (r3,r4) -> (r1,r2).  One Newton correction.
+nix_ddiv:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_DB4
+ST r2,r0,#W_DB5
+ST r3,r0,#W_DB6
+ST r4,r0,#W_DB7
+CMP r3,r0
+JMP[EQ] @ndd_zero
+SHR r5,r3,23
+MOVI r7,255
+BOOL.8 r5,r5,r7
+CMP r5,r7
+JMP[EQ] @ndd_binf
+FDIV r6,r1,r3
+; q infinite/NaN: keep the plain f32 result
+SHR r5,r6,23
+MOVI r7,255
+BOOL.8 r5,r5,r7
+CMP r5,r7
+JMP[EQ] @ndd_plain
+ST r6,r0,#W_DB10
+ADD r1,r6,r0
+MOVI r2,0
+LD r3,r0,#W_DB6
+LD r4,r0,#W_DB7
+CALL @nix_dmul
+ST r1,r0,#W_DB8
+ST r2,r0,#W_DB9
+LD r1,r0,#W_DB4
+LD r2,r0,#W_DB5
+LD r3,r0,#W_DB8
+LD r4,r0,#W_DB9
+CALL @nix_dsub
+LD r3,r0,#W_DB6
+FDIV r3,r1,r3
+LD r1,r0,#W_DB10
+MOVI r2,0
+MOVI r4,0
+CALL @nix_dadd
+JMP @ndd_d
+ndd_zero:
+MOVI r2,0
+FDIV r1,r1,r3
+JMP @ndd_d
+ndd_binf:
+FDIV r6,r1,r3
+JMP @ndd_plain
+ndd_plain:
+ADD r1,r6,r0
+MOVI r2,0
+ndd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; nix_dcmp: compare (r1,r2) with (r3,r4).  Leaves FCMP flags for the
+; caller; for equal high words the low correction decides.  Exponent-all-
+; ones operands stay high-only so NaN/inf behaviour matches f32 FCMP.
+nix_dcmp:
+SHR r5,r1,23
+MOVI r6,255
+BOOL.8 r5,r5,r6
+CMP r5,r6
+JMP[EQ] @ndc_hi
+SHR r5,r3,23
+MOVI r6,255
+BOOL.8 r5,r5,r6
+CMP r5,r6
+JMP[EQ] @ndc_hi
+FCMP r1,r3
+JMP[LT] @ndc_d
+JMP[GT] @ndc_d
+FCMP r2,r4
+ndc_d:
+RET
+ndc_hi:
+FCMP r1,r3
+RET
+
 ; nix_rsubc: r=(r1=const bits) -> W_LM_R - W_LM_ND*const, kept double-float.
 nix_rsubc:
 ST r15,r14,0
@@ -24538,11 +24627,18 @@ JMP @nil_again
 
 nil_dneg:
 CALL @ni_pop
+ST r1,r0,#W_DB0
 CALL @ni_pop
 LA r2,0x80000000
 BOOL.6 r1,r1,r2
+ST r1,r0,#W_DB1
+LD r1,r0,#W_DB0
+LA r2,0x80000000
+BOOL.6 r1,r1,r2
+ST r1,r0,#W_DB0
+LD r1,r0,#W_DB1
 CALL @ni_push
-MOVI r1,0
+LD r1,r0,#W_DB0
 CALL @ni_push
 JMP @nil_again
 
@@ -24697,108 +24793,149 @@ JMP @nil_again
 
 nil_dadd:
 CALL @ni_pop
-CALL @ni_pop
 ST r1,r0,#W_DB0
 CALL @ni_pop
+ST r1,r0,#W_DB1
 CALL @ni_pop
-LD r2,r0,#W_DB0
-FADD r1,r1,r2
+ST r1,r0,#W_DB2
+CALL @ni_pop
+LD r2,r0,#W_DB2
+LD r3,r0,#W_DB1
+LD r4,r0,#W_DB0
+CALL @nix_dadd
 JMP @nil_dbin_push
 nil_dsub:
 CALL @ni_pop
-CALL @ni_pop
 ST r1,r0,#W_DB0
 CALL @ni_pop
+ST r1,r0,#W_DB1
 CALL @ni_pop
-LD r2,r0,#W_DB0
-FSUB r1,r1,r2
+ST r1,r0,#W_DB2
+CALL @ni_pop
+LD r2,r0,#W_DB2
+LD r3,r0,#W_DB1
+LD r4,r0,#W_DB0
+CALL @nix_dsub
 JMP @nil_dbin_push
 nil_dmul:
 CALL @ni_pop
-CALL @ni_pop
 ST r1,r0,#W_DB0
 CALL @ni_pop
+ST r1,r0,#W_DB1
 CALL @ni_pop
-LD r2,r0,#W_DB0
-FMUL r1,r1,r2
+ST r1,r0,#W_DB2
+CALL @ni_pop
+LD r2,r0,#W_DB2
+LD r3,r0,#W_DB1
+LD r4,r0,#W_DB0
+CALL @nix_dmul
 JMP @nil_dbin_push
 nil_ddiv:
 CALL @ni_pop
-CALL @ni_pop
 ST r1,r0,#W_DB0
 CALL @ni_pop
+ST r1,r0,#W_DB1
 CALL @ni_pop
-LD r2,r0,#W_DB0
-FDIV r1,r1,r2
+ST r1,r0,#W_DB2
+CALL @ni_pop
+LD r2,r0,#W_DB2
+LD r3,r0,#W_DB1
+LD r4,r0,#W_DB0
+CALL @nix_ddiv
 nil_dbin_push:
+ST r2,r0,#W_DB0
 CALL @ni_push
-MOVI r1,0
+LD r1,r0,#W_DB0
 CALL @ni_push
 JMP @nil_again
 
 nil_dlt:
 CALL @ni_pop
-CALL @ni_pop
 ST r1,r0,#W_DB0
 CALL @ni_pop
+ST r1,r0,#W_DB1
 CALL @ni_pop
-LD r2,r0,#W_DB0
-FCMP r1,r2
+ST r1,r0,#W_DB2
+CALL @ni_pop
+LD r2,r0,#W_DB2
+LD r3,r0,#W_DB1
+LD r4,r0,#W_DB0
+CALL @nix_dcmp
 MOVI r3,0
 MOVI[LT] r3,1
 JMP @nil_dcmp_push
 nil_dgt:
 CALL @ni_pop
-CALL @ni_pop
 ST r1,r0,#W_DB0
 CALL @ni_pop
+ST r1,r0,#W_DB1
 CALL @ni_pop
-LD r2,r0,#W_DB0
-FCMP r1,r2
+ST r1,r0,#W_DB2
+CALL @ni_pop
+LD r2,r0,#W_DB2
+LD r3,r0,#W_DB1
+LD r4,r0,#W_DB0
+CALL @nix_dcmp
 MOVI r3,0
 MOVI[GT] r3,1
 JMP @nil_dcmp_push
 nil_dle:
 CALL @ni_pop
-CALL @ni_pop
 ST r1,r0,#W_DB0
 CALL @ni_pop
+ST r1,r0,#W_DB1
 CALL @ni_pop
-LD r2,r0,#W_DB0
-FCMP r1,r2
+ST r1,r0,#W_DB2
+CALL @ni_pop
+LD r2,r0,#W_DB2
+LD r3,r0,#W_DB1
+LD r4,r0,#W_DB0
+CALL @nix_dcmp
 MOVI r3,0
 MOVI[LE] r3,1
 JMP @nil_dcmp_push
 nil_dge:
 CALL @ni_pop
-CALL @ni_pop
 ST r1,r0,#W_DB0
 CALL @ni_pop
+ST r1,r0,#W_DB1
 CALL @ni_pop
-LD r2,r0,#W_DB0
-FCMP r1,r2
+ST r1,r0,#W_DB2
+CALL @ni_pop
+LD r2,r0,#W_DB2
+LD r3,r0,#W_DB1
+LD r4,r0,#W_DB0
+CALL @nix_dcmp
 MOVI r3,0
 MOVI[GE] r3,1
 JMP @nil_dcmp_push
 nil_deq:
 CALL @ni_pop
-CALL @ni_pop
 ST r1,r0,#W_DB0
 CALL @ni_pop
+ST r1,r0,#W_DB1
 CALL @ni_pop
-LD r2,r0,#W_DB0
-FCMP r1,r2
+ST r1,r0,#W_DB2
+CALL @ni_pop
+LD r2,r0,#W_DB2
+LD r3,r0,#W_DB1
+LD r4,r0,#W_DB0
+CALL @nix_dcmp
 MOVI r3,0
 MOVI[EQ] r3,1
 JMP @nil_dcmp_push
 nil_dne:
 CALL @ni_pop
-CALL @ni_pop
 ST r1,r0,#W_DB0
 CALL @ni_pop
+ST r1,r0,#W_DB1
 CALL @ni_pop
-LD r2,r0,#W_DB0
-FCMP r1,r2
+ST r1,r0,#W_DB2
+CALL @ni_pop
+LD r2,r0,#W_DB2
+LD r3,r0,#W_DB1
+LD r4,r0,#W_DB0
+CALL @nix_dcmp
 MOVI r3,0
 MOVI[NE] r3,1
 nil_dcmp_push:

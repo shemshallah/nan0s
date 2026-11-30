@@ -1,10 +1,10 @@
 # ABI64: `double` = 8 bytes / align 8 in ncc
 
-Status: phases 1 and 2 are implemented in `src/lib/ncc.nas`.  `double` is an
+Status: phases 1-3 are implemented in `src/lib/ncc.nas`.  `double` is an
 8-byte, 8-aligned f32 pair (hi at offset 0, lo at offset 4) with two-word
-loads/stores, calls/returns, varargs, `printf` and `va_arg`; arithmetic and
-conversions use the `hi` word (phase-2 compatibility shim).  Phase 3
-(double-float arithmetic using `lo`), phase 4 (`%lf`/`wcstod` completion) and
+loads/stores, calls/returns, varargs, `printf` and `va_arg`.  Add/sub/mul/div
+now use the pair correction (`nix_dadd`/`dsub`/`dmul`/`ddiv`) and comparisons
+use both words.  Phase 4 (`%lf`/`wcstod` completion, hi+lo formatting) and
 phase 6 (true binary64) remain.  The line references below use the
 pre-phase-1 baseline (`3eee07d`).
 
@@ -623,7 +623,7 @@ index increments.
 
 ---
 
-### Phase 3 — conversions and double arithmetic (green with f32-compatible results)
+### Phase 3 — conversions and double arithmetic (implemented)
 
 **Goal:** use the `lo` word for real double-float arithmetic and add the
 complete conversion matrix. Keep `hi` bit-identical to the old binary32

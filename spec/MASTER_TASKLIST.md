@@ -456,15 +456,17 @@ Agent rule:
       (`ncc.nas` type entry 11) make `double`/`long double` an 8-byte,
       8-aligned `(hi,lo)` f32 pair with two-word loads/stores, calls/returns,
       varargs and `printf`; struct layout and array stride follow.
-      `ncc_abi_double` gates the runtime ABI.  Pointers remain the P0 ABI
-      gap; double arithmetic/true binary64 is phase 3+.
+      `ncc_abi_double` and `ncc_double_calc` gate the runtime ABI and
+      pair-corrected add/sub/mul/div.  Pointers remain the P0 ABI gap; true
+      binary64 and hi+lo formatting are still open.
 - [ ] `long long` / `unsigned long long` are 64-bit in the C ABI, including
       arithmetic, shifts, division, varargs, struct layout and alignment.
 - [ ] `double` and `long double` are >= 64-bit IEEE-754, including arithmetic,
       conversions, varargs, struct layout and `printf`.  The 8-byte layout,
       two-word ABI, varargs and `printf` plumbing are done (phases 1-2);
-      `spec/ABI64_DOUBLE_PLAN.md` phase 3 adds double-float arithmetic and
-      phase 6 adds true binary64.
+      phase 3 uses the pair correction for add/sub/mul/div and pair compare.
+      Phase 4 (`%lf`/`wcstod`, hi+lo formatting) and phase 6 (true binary64)
+      remain.
 - [ ] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
       struct layout, function ABI, varargs.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.

@@ -150,8 +150,9 @@ C89/C99 limits, stdint, float, stdio, locale, signal, math, and wchar
 constants plus the `int8_t`..`uint64_t` typedefs; function-like macro
 definitions in headers are not seen by the pre-expansion macro pass; `double`
 is an 8-byte, 8-aligned `(hi,lo)` f32 pair with two-word loads/stores,
-calls/returns, varargs and `printf`; arithmetic still uses the `hi` word
-(phase 2 of `spec/ABI64_DOUBLE_PLAN.md`); the in-guest `sin`/`cos` are float32 and
+calls/returns, varargs and `printf`; add/sub/mul/div use the pair correction
+and comparisons see both words (phase 3 of `spec/ABI64_DOUBLE_PLAN.md`); the
+in-guest `sin`/`cos` are float32 and
 not correctly rounded for every input, although the a1k0n donut first frame is
 now byte-identical to clang's double-trig build; C11 `<complex.h>` and VLAs
 are excluded; the wide `f`/`s`/`v` stdio families and the C11 atomic/fenv/
@@ -208,7 +209,7 @@ Implemented:
   parameters/returns (including mixed int/LL and indirect calls), `va_arg`,
   `%lld/%llu/%llx/%llo` in printf and scanf, and LL<->float casts
 - `float` (32-bit IEEE storage) and `double` (8-byte f32 pair with two-word
-  ABI; arithmetic on the `hi` word), float literals, arithmetic,
+  ABI and pair-corrected arithmetic), float literals, arithmetic,
   comparisons, casts, and built-in `sin`/`cos`
 - `printf` with `%d %i %u %x %X %c %s %p %f %e %E %g %G %%`, flags
   `-`/`0`/`#`, field width, and precision (including `%.2f`, `%.3s`,
@@ -505,6 +506,7 @@ NaN16) and `docs/donut_nan0s.png` (the torus in the GUI terminal).
 tools/ncc_abi_sizes.sh   sizeof/_Alignof/struct offsets (double 8/8)
 tools/ncc_abi_ll.sh      long long ABI: args/returns/varargs
 tools/ncc_abi_double.sh  double pair ABI: struct/array/call/varargs/union/++ --
+tools/ncc_double_calc.sh double-float add/sub/mul/div and pair compare
 tools/ncc_lex.sh    lexer, 98 tokens exact
 tools/ncc_m1.sh     expressions/variables/builtins, 11 lines exact
 tools/ncc_m2.sh     control flow/functions/recursion, 5 lines exact

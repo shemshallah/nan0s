@@ -323,8 +323,9 @@ New target files:
 - 64-bit integers are `(lo,hi)` pairs; TCC's `double` and `long double` are
   8-byte IEEE-754 binary64 values moved as two 32-bit words.  The ncc-side
   `double` now has an 8-byte, 8-aligned `(hi,lo)` f32 pair with two-word
-  loads/stores, calls/returns, varargs and `printf`; binary64 arithmetic
-  remains the ABI work (P0.2/P0.4).
+  loads/stores, calls/returns, varargs, `printf` and pair-corrected
+  add/sub/mul/div; true binary64 arithmetic remains the ABI work
+  (P0.2/P0.4).
 - Structs by value, varargs and alignment must match the same ABI, not a
   TCC-private variant.
 - ncc <-> TCC interop is a separate later gate.  Do not link ncc-compiled and
