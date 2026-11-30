@@ -131,8 +131,10 @@ GitHub Actions run does not make them interchangeable.
    field below 5, so the `pc = 52` state-field comparison is uniformly
    `LT` for those rows.  The parameterized loop head `Scan c K j r7 r9`
    and the symbolic `N` arithmetic for the nine-instruction block are
-   now proved; the step lemma and the skip-phase induction are the next
-   step.  The full
+   now proved, together with the nine-step run equality `Scan_run_nine`
+   and safety certificate `Scan_run_safe_nine` for every `j < 40`.  The
+   post-state identity `Scan9 = Scan (j+1) ...` and the skip-phase
+   induction are the next step.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
    remain open.

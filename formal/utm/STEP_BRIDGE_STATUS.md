@@ -250,13 +250,33 @@ proved:
     scan_add_k_zero :
       the ADD 8 8 13 flags are zero for j < 40.
 
-The next step is the nine-instruction step lemma
+The nine-instruction block is now certified for every row index:
 
-    lp_run 9 (Scan c K j r7 r9) = Scan c K (j+1) r7' r9'
-    lp_run_safe 9 (Scan c K j r7 r9) fixture_prog_full,
+    Scan1 .. Scan9 : the nine named post-instruction states.
 
-which composes the concrete block with this arithmetic; then the skip
-phase follows by induction on j.
+    Scan_run_nine :
+      forall c K j r7 r9, j < 40 ->
+        lp_run 9 (Scan c K j r7 r9) = Scan9 c K j r7 r9.
+
+    Scan_run_safe_nine :
+      forall c K j r7 r9, j < 40 ->
+        lp_run_safe 9 (Scan c K j r7 r9) fixture_prog_full.
+
+The side conditions use `Scan1_k` (row state vs 184), the table-word
+bounds (`scan_table_word_eqb_5_false`, `scan_table_word_ltb_5_true`),
+`scan_to_nat_shl`, `scan_mul8_lt_two32`, `scan_add104_lt_two32`, and
+`scan_add_k_zero`.  Both theorems are closed under the global context.
+
+The remaining step is the post-state identity
+
+    Scan9 c K j r7 r9 =
+      Scan c K (j+1)
+        (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+        (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9),
+
+which collapses the twice-written `r7`/`r9`/`r8` with
+`lset_word_same` and `lset_word_comm`.  Then the skip phase follows by
+induction on `j`.
 
 ## Remaining work
 
