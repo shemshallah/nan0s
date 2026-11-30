@@ -11,6 +11,9 @@ Files (all raw NaN product code, zero C):
 - `src/lib/nsafetensors.nas` — safetensors u64 + JSON header parser,
   zero-copy nkv views.
 - `src/tests/nsafetensors_test.nas`, `tools/nsafetensors_gate.sh`.
+- `src/tests/nsafetensors_bf16_test.nas`,
+  `src/tests/nsafetensors_gguf_diff_test.nas`,
+  `tools/nsafetensors_bf16_gate.sh`, `tools/nsafetensors_diff_gate.sh`.
 - `src/tests/ngguf_scale_test.nas`,
   `tools/ngguf_scale_gate.sh` — GGUF Q4_0/Q8_0 f16-scale consumption.
 - Modified: `src/lib/nq4.nas` (f16 API wrapper), `src/lib/ngguf.nas`
@@ -194,12 +197,14 @@ starts at `8+len`.  The parser is a real minimal JSON parser:
 - `dtype`, `shape`, `data_offsets` are required and validated;
 - rank 1..4, dims > 0, `begin <= end`, `count*elem == size`;
 - absolute range `8+len+begin .. +size` is 64-bit checked against storage;
-- each tensor gets a zero-copy nkv view (F32->2, F16->1, U8/I8->0).
+- each tensor gets a zero-copy nkv view (F32->2, F16->1, U8/I8->0);
+- BF16 maps to record dtype 3 with a raw u8 view (2 bytes/element), and
+  `nsafetensors_bf16_to_f32` widens it exactly with a 16-bit left shift.
 
 Tensor record (48 words):
 
 ```
-+0 magic 0x5454534E  +1 dtype  +2 rank  +3..6 shape
++0 magic 0x5454534E  +1 dtype (0 u8,1 f16,2 f32,3 bf16)  +2 rank  +3..6 shape
 +7 begin lo/hi +9 end lo/hi +11 abs lo/hi +13 size lo/hi
 +15 count lo/hi +17 name_len +18 name_off(absolute) lo/hi
 +20..43 nkv view +44 flags
@@ -239,6 +244,12 @@ ngguf_scale: PASS (exact f16->f32, Q4/Q8 GGUF block repack to nq4, GEMV -2.0/2.0
 $ sh tools/nsafetensors_gate.sh
 O
 nsafetensors: PASS (u64+JSON header, __metadata__, F32/F16/U8 nkv views, 12 reject cases)
+
+$ sh tools/nsafetensors_bf16_gate.sh
+nsafetensors_bf16: PASS (BF16 record dtype 3, raw u8 view, 2-byte widening 1.0/-1.0/0.0/+inf)
+
+$ sh tools/nsafetensors_diff_gate.sh
+nsafetensors_diff: PASS (BF16 cast + GGUF/safetensors BF16/F32 metadata agreement)
 
 $ sh tools/nq4_gate.sh
 nq4: PASS (Q4_0/Q8_0 32-weight blocks, 0.5/-0.5/28.0/-1.25/-128.0 exact dots, 2-row GEMV)
@@ -285,6 +296,8 @@ no_c_outside_tests: PASS (src outside src/tests is C-free)
 | 4 GiB block | -2 return, no wrapped load |
 | safetensors records | 3 tensors, exact fields/names/views |
 | safetensors rejects | 12 mutation/limit cases |
+| safetensors BF16 | record dtype 3, 2-byte widening 1.0/-1.0/0.0/+inf |
+| GGUF vs safetensors | BF16 [4,32] and F32 [4,4] metadata agree exactly |
 
 ## Honest gaps
 
@@ -301,8 +314,8 @@ no_c_outside_tests: PASS (src outside src/tests is C-free)
 - GGUF Q4/Q8 consumption requires a repack pass; there is no in-place
   f16-scale access and no mmap/fault path.  Tensor data at or above 4 GiB is
   rejected with -2 because guest `LDB` is 32-bit.
-- safetensors supports only F32/F16/U8/I8; BF16/F64/int types and the
-  F8 formats are rejected.  Duplicate names, overlapping data ranges and the
+- safetensors supports F32/F16/U8/I8/BF16; F64/int types and the F8 formats
+  are rejected.  Duplicate names, overlapping data ranges and the
   `__metadata__` schema are not validated.  The JSON header must be below
   4 GiB; tensor data may cross 4 GiB.
 - `nattn` includes `nkv` and therefore reserves `nkv` scratch (`0x5000`) and

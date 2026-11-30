@@ -210,7 +210,8 @@ nheap: PASS (1 TiB/512 GiB nodes, 1 GiB split/free/reuse, 4 KiB/2 MiB classes, 6
   consumption of the GGUF block layout is not.
 - The GGUF header must be addressable below 4 GiB.  Tensor offsets/sizes are
   64-bit and the data range can cross 4 GiB.
-- No safetensors importer yet.
+- The safetensors importer lives in the nattn slice; BF16 records and the
+  GGUF-vs-safetensors metadata differential are covered there.
 - Sampler supports temperature, top-k and greedy; top-p/repetition penalty
   are not in this slice.
 

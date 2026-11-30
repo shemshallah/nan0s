@@ -1,0 +1,350 @@
+; nsafetensors_gguf_diff_test.nas - GGUF vs safetensors metadata differential.
+;
+; The same two tensors are encoded in both formats:
+;   embed.weight  BF16 [4,32]   count 128, size 256
+;   norm.weight   F32  [4,4]    count 16,  size 64
+; Both parsers produce records; the test compares name bytes, dtype mapping,
+; rank/dims, count and size.  It proves the two importers agree on the same
+; tensor metadata while keeping their own zero-copy views.
+.org 0
+JMP @main
+.org 0x1000
+.include "../lib/ngguf.nas"
+.include "../lib/nsafetensors.nas"
+
+main:
+MOVI r13,1
+MOVI r14,0x7000
+CALL @nobj_init
+
+LA r1,0x24000
+MOVI r2,0
+MOVI r3,480
+MOVI r4,0
+MOVI r5,1
+MOVI r6,0
+CALL @nkv_storage_create
+CMP r1,r0
+JMP[EQ] @fail
+ST r1,r0,@scap1
+LA r1,0x28000
+MOVI r2,0
+MOVI r3,468
+MOVI r4,0
+MOVI r5,1
+MOVI r6,0
+CALL @nkv_storage_create
+CMP r1,r0
+JMP[EQ] @fail
+ST r1,r0,@scap2
+
+MOVI r1,1
+CALL @stage
+LA r1,@scap1
+LD r1,r1,0
+LA r2,@gghdr
+LA r3,@ggtens
+MOVI r4,2
+CALL @ngguf_parse
+CMP r1,r0
+JMP[NE] @fail
+LA r1,@scap2
+LD r1,r1,0
+LA r2,@sfhdr
+LA r3,@sftens
+MOVI r4,2
+CALL @nsafetensors_parse
+CMP r1,r0
+JMP[NE] @fail
+LA r4,@gghdr
+LD r1,r4,#NG_H_PARSED
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @fail
+LA r4,@sfhdr
+LD r1,r4,#SF_H_PARSED
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @fail
+
+; ---- tensor 0: embed.weight, BF16 [4,32] ----
+MOVI r1,65
+CALL @stage
+LA r6,@ggtens
+LA r7,@sftens
+LD r1,r6,#NG_T_NAMELEN
+LD r2,r7,#SF_T_NAMELEN
+CMP r1,r2
+JMP[NE] @fail
+LA r1,0x24000
+LD r2,r6,#NG_T_NAMEOFF
+MOVI r3,0
+LD r4,r7,#SF_T_NAMEOFF
+LD r5,r6,#NG_T_NAMELEN
+CALL @cmp_names
+CMP r1,r13
+JMP[NE] @fail
+LA r6,@ggtens
+LA r7,@sftens
+MOVI r1,66
+CALL @stage
+LD r1,r6,#NG_T_DTYPE
+MOVI r2,#NG_DT_BF16
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r7,#SF_T_DTYPE
+MOVI r2,3
+CMP r1,r2
+JMP[NE] @fail
+MOVI r1,67
+CALL @stage
+LD r1,r6,#NG_T_NDIMS
+LD r2,r7,#SF_T_RANK
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_DIMS
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_DIMS+1
+CMP r1,r0
+JMP[NE] @fail
+LD r1,r7,#SF_T_SHAPE
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_DIMS+2
+MOVI r2,32
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_DIMS+3
+CMP r1,r0
+JMP[NE] @fail
+LD r1,r7,#SF_T_SHAPE+1
+MOVI r2,32
+CMP r1,r2
+JMP[NE] @fail
+MOVI r1,68
+CALL @stage
+LD r1,r6,#NG_T_COUNT
+MOVI r2,128
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r7,#SF_T_COUNT
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_SIZE
+LA r2,256
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r7,#SF_T_SIZE
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_COUNT+1
+CMP r1,r0
+JMP[NE] @fail
+LD r1,r6,#NG_T_SIZE+1
+CMP r1,r0
+JMP[NE] @fail
+LD r1,r7,#SF_T_COUNT+1
+CMP r1,r0
+JMP[NE] @fail
+LD r1,r7,#SF_T_SIZE+1
+CMP r1,r0
+JMP[NE] @fail
+
+; ---- tensor 1: norm.weight, F32 [4,4] ----
+MOVI r1,69
+CALL @stage
+LA r6,@ggtens
+ADDI r6,r6,64
+LA r7,@sftens
+ADDI r7,r7,48
+LD r1,r6,#NG_T_NAMELEN
+LD r2,r7,#SF_T_NAMELEN
+CMP r1,r2
+JMP[NE] @fail
+LA r1,0x24000
+LD r2,r6,#NG_T_NAMEOFF
+MOVI r3,0
+LD r4,r7,#SF_T_NAMEOFF
+LD r5,r6,#NG_T_NAMELEN
+CALL @cmp_names
+CMP r1,r13
+JMP[NE] @fail
+LA r6,@ggtens
+ADDI r6,r6,64
+LA r7,@sftens
+ADDI r7,r7,48
+LD r1,r6,#NG_T_DTYPE
+CMP r1,r0
+JMP[NE] @fail
+LD r1,r7,#SF_T_DTYPE
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @fail
+MOVI r1,67
+CALL @stage
+LD r1,r6,#NG_T_NDIMS
+LD r2,r7,#SF_T_RANK
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_DIMS
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_DIMS+1
+CMP r1,r0
+JMP[NE] @fail
+LD r1,r7,#SF_T_SHAPE
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_DIMS+2
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_DIMS+3
+CMP r1,r0
+JMP[NE] @fail
+LD r1,r7,#SF_T_SHAPE+1
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_COUNT
+MOVI r2,16
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r7,#SF_T_COUNT
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_SIZE
+MOVI r2,64
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r7,#SF_T_SIZE
+CMP r1,r2
+JMP[NE] @fail
+
+MOVI r1,79
+PUTC r1
+HALT
+
+fail:
+LA r2,@stagev
+LD r1,r2,0
+PUTC r1
+MOVI r1,70
+PUTC r1
+HALT
+
+stage:
+LA r2,@stagev
+ST r1,r2,0
+RET
+
+; cmp_names r1=base1 r2=off1 r3=base2 r4=off2 r5=len -> r1=1 equal
+cmp_names:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  LA r10,@cmpsave
+  ST r1,r10,0
+  ST r2,r10,1
+  ST r3,r10,2
+  ST r4,r10,3
+  ST r5,r10,4
+  ST r0,r10,5
+cn_l:
+  LA r10,@cmpsave
+  LD r1,r10,5
+  LD r2,r10,4
+  CMP r1,r2
+  JMP[GE] @cn_yes
+  LD r3,r10,0
+  LD r2,r10,1
+  ADD r3,r3,r2
+  ADD r3,r3,r1
+  LDB r6,r3,0
+  LD r3,r10,2
+  LD r2,r10,3
+  ADD r3,r3,r2
+  ADD r3,r3,r1
+  LDB r7,r3,0
+  CMP r6,r7
+  JMP[NE] @cn_no
+  LD r1,r10,5
+  ADD r1,r1,r13
+  ST r1,r10,5
+  JMP @cn_l
+cn_yes:
+  MOVI r1,1
+  JMP @cn_out
+cn_no:
+  MOVI r1,0
+cn_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; GGUF image, 480 bytes, data at 160.
+.org 0x9000
+ggimg:
+.word 0x46554747,0x00000003,0x00000002,0x00000000,0x00000001,0x00000000,0x00000011,0x00000000
+.word 0x656E6567,0x2E6C6172,0x67696C61,0x6E656D6E,0x00000474,0x00002000,0x00000C00,0x00000000
+.word 0x626D6500,0x772E6465,0x68676965,0x00000274,0x00000400,0x00000000,0x00002000,0x00000000
+.word 0x00001E00,0x00000000,0x00000000,0x00000B00,0x00000000,0x726F6E00,0x65772E6D,0x74686769
+.word 0x00000002,0x00000004,0x00000000,0x00000004,0x00000000,0x00000000,0x00000100,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+
+; safetensors image, 468 bytes, header len 140, data at 148.
+.org 0xA000
+sfimg:
+.word 0x0000008C,0x00000000,0x6D65227B,0x2E646562,0x67696577,0x3A227468,0x7464227B,0x22657079
+.word 0x4642223A,0x2C223631,0x61687322,0x3A226570,0x332C345B,0x222C5D32,0x61746164,0x66666F5F
+.word 0x73746573,0x305B3A22,0x3635322C,0x222C7D5D,0x6D726F6E,0x6965772E,0x22746867,0x64227B3A
+.word 0x65707974,0x46223A22,0x2C223233,0x61687322,0x3A226570,0x342C345B,0x64222C5D,0x5F617461
+.word 0x7366666F,0x22737465,0x35325B3A,0x32332C36,0x7D7D5D30,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+
+.org 0xB000
+scap1:
+.word 0
+scap2:
+.word 0
+stagev:
+.word 0
+gghdr:
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+ggtens:
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+sfhdr:
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+sftens:
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+cmpsave:
+.word 0,0,0,0,0,0

@@ -17,7 +17,9 @@
 ;
 ; Supported dtypes (documented subset): F32 -> nkv 2, F16 -> nkv 1,
 ; U8/I8 -> nkv 0 (raw byte view; the safetensors signedness is not encoded in
-; the view).  Other safetensors dtypes are rejected with -1.
+; the view), BF16 -> record dtype 3 with a raw u8 view (2 bytes/element).
+; Other safetensors dtypes are rejected with -1.  nsafetensors_bf16_to_f32
+; widens a BF16 record to f32 words exactly.
 ;
 ; Header descriptor (16 words, caller supplied):
 ;   +0 magic 0x4846534E ("NSFH") +1 version 1
@@ -28,7 +30,7 @@
 ;   +14 flags                    +15 reserved
 ;
 ; Tensor record (48 words):
-;   +0 magic 0x5454534E ("NSTT") +1 dtype (0 u8,1 f16,2 f32)
+;   +0 magic 0x5454534E ("NSTT") +1 dtype (0 u8,1 f16,2 f32,3 bf16)
 ;   +2 rank +3..6 shape[4]
 ;   +7 data_begin lo +8 hi       +9 data_end lo +10 hi
 ;   +11 abs_off lo +12 hi        +13 size lo +14 hi
@@ -39,6 +41,8 @@
 ; API:
 ;   nsafetensors_parse r1=storage cap r2=header(16) r3=tensor table
 ;                       r4=max tensors -> 0/-1
+;   nsafetensors_bf16_to_f32 r1=record r2=dst f32 words r3=capacity
+;                       -> elements converted, -1 bad record, -2 high base
 ;
 ; Limits: the 8-byte length and JSON header must be addressable below 4 GiB
 ; (guest LDB is 32-bit); tensor data ranges may cross 4 GiB because views are
@@ -108,6 +112,7 @@
 .equ SF_SIZEHI 0x5A47
 .equ SF_INFO 0x5A48
 .equ SF_BYTES 0x5A50
+.equ SF_BF    0x5B40
 
 ; shape/data_offsets accumulator fields (SF_DS)
 .equ SF_D_DTYPE 0
@@ -380,6 +385,13 @@ sf_dtype:
   CALL @sf_key_eq
   CMP r1,r0
   JMP[NE] @sf_dt_f16
+  LA r3,@sf_d_bf16
+  MOVI r2,4
+  LD r1,r0,#SF_TMP+8
+  LD r4,r0,#SF_TMP+9
+  CALL @sf_key_eq
+  CMP r1,r0
+  JMP[NE] @sf_dt_bf16
   LA r3,@sf_d_u8
   MOVI r2,2
   LD r1,r0,#SF_TMP+8
@@ -401,6 +413,9 @@ sf_dt_f32:
   JMP @sf_dt_out
 sf_dt_f16:
   MOVI r1,1
+  JMP @sf_dt_out
+sf_dt_bf16:
+  MOVI r1,3
   JMP @sf_dt_out
 sf_dt_u8:
 sf_dt_i8:
@@ -866,6 +881,9 @@ sf_t_cntd:
   MOVI r2,2
   CMP r1,r2
   JMP[EQ] @sf_t_e4
+  MOVI r2,3
+  CMP r1,r2
+  JMP[EQ] @sf_t_e2
   JMP @sf_t_bad
 sf_t_e1:
   MOVI r7,1
@@ -990,7 +1008,11 @@ sf_t_shape_cpd:
   ADDI r9,r9,#SF_T_VIEW
   LD r6,r0,#SF_REC
   LD r6,r6,#SF_T_DTYPE
-  ; nkv dtype mapping is the same 0/1/2 code
+  MOVI r10,3
+  CMP r6,r10
+  JMP[NE] @sf_t_viewdt
+  MOVI r6,0
+sf_t_viewdt:
   CALL @nkv_view_create
   CMP r1,r0
   JMP[NE] @sf_t_bad
@@ -1005,6 +1027,82 @@ sf_t_bad:
   CALL @sf_fail
   LA r1,0xFFFFFFFF
 sf_t_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; nsafetensors_bf16_to_f32: r1=record r2=dst f32 words r3=capacity
+;   -> elements converted, -1 bad record, -2 base >= 4 GiB.
+nsafetensors_bf16_to_f32:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#SF_BF+0
+  ST r2,r0,#SF_BF+1
+  ST r3,r0,#SF_BF+2
+  LD r2,r1,0
+  LA r3,#SF_TMAGIC
+  CMP r2,r3
+  JMP[NE] @sf_bf_bad
+  LD r2,r1,#SF_T_DTYPE
+  MOVI r3,3
+  CMP r2,r3
+  JMP[NE] @sf_bf_fail
+  LD r4,r1,#SF_T_COUNT
+  LD r5,r1,#SF_T_COUNT+1
+  CMP r5,r0
+  JMP[NE] @sf_bf_fail
+  LD r3,r0,#SF_BF+2
+  CMP r4,r3
+  JMP[GT] @sf_bf_fail
+  ADDI r1,r1,#SF_T_VIEW
+  MOVI r2,0
+  MOVI r3,0
+  CALL @nkv_view_addr
+  CMP r3,r0
+  JMP[NE] @sf_bf_fail
+  CMP r2,r0
+  JMP[NE] @sf_bf_high
+  ST r1,r0,#SF_BF+3
+  LD r1,r0,#SF_BF+0
+  LD r4,r1,#SF_T_COUNT
+  ADD r4,r4,r4
+  LD r5,r1,#SF_T_VIEW+8
+  CMP r4,r5
+  JMP[GT] @sf_bf_fail
+  ST r0,r0,#SF_BF+4
+sf_bf_l:
+  LD r1,r0,#SF_BF+4
+  LD r2,r0,#SF_BF+0
+  LD r2,r2,#SF_T_COUNT
+  CMP r1,r2
+  JMP[GE] @sf_bf_ok
+  SHL r3,r1,1
+  LD r4,r0,#SF_BF+3
+  ADD r3,r4,r3
+  LDB r4,r3,0
+  LDB r5,r3,1
+  SHL r5,r5,8
+  BOOL.14 r4,r4,r5
+  SHL r4,r4,16
+  LD r2,r0,#SF_BF+1
+  ADD r2,r2,r1
+  ST r4,r2,0
+  LD r1,r0,#SF_BF+4
+  ADD r1,r1,r13
+  ST r1,r0,#SF_BF+4
+  JMP @sf_bf_l
+sf_bf_ok:
+  LD r1,r0,#SF_BF+0
+  LD r1,r1,#SF_T_COUNT
+  JMP @sf_bf_out
+sf_bf_high:
+  LA r1,0xFFFFFFFE
+  JMP @sf_bf_out
+sf_bf_fail:
+sf_bf_bad:
+  LA r1,0xFFFFFFFF
+sf_bf_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
@@ -1271,6 +1369,8 @@ sf_d_f32:
 .str "F32"
 sf_d_f16:
 .str "F16"
+sf_d_bf16:
+.str "BF16"
 sf_d_u8:
 .str "U8"
 sf_d_i8:
