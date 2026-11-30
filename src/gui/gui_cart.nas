@@ -76,13 +76,19 @@ CALL @g64_init
 ; Boot the live store if a valid NPAF snapshot is on the ATA disk.  The
 ; first boot (or a blank/corrupt disk) formats RAM and seeds the committed
 ; nanfs/ root; later boots keep runtime files and edits.
-; Native first boot: skip the disk snapshot probe, which can stall on
-; QEMU's ATA status until the image has a valid NPAF superblock.
-MOVI r1,0
+CALL @nfs_load
 CMP r1,r0
-JMP[NE] @g_nfs_ready
+JMP[EQ] @g_nfs_fresh
+; Snapshot hit: nfs_load has already validated the header and read every
+; image sector.  S=first boot (format+seed+save), P=snapshot reboot.
+MOVI r1,80
+PUTC r1
+JMP @g_nfs_ready
+g_nfs_fresh:
 CALL @nfs_format
 CALL @rootfs_seed_all
+MOVI r1,83
+PUTC r1
 g_nfs_ready:
 ST r0,r0,@g_quit
 ST r0,r0,@g_move

@@ -20,13 +20,27 @@ ata_delay:
 
 ata_wait_bsy:
   ST r15,r0,@awb_ret
+  LA r4,0x100000
 awb_l:
   MOVI r1,#ATA_STATUS
   INB r2,r1
   MOVI r3,0x80
-  BOOL.8 r2,r2,r3
-  CMP r2,r0
+  BOOL.8 r5,r2,r3
+  CMP r5,r0
+  JMP[EQ] @awb_ok
+  MOVI r3,0x01
+  BOOL.8 r5,r2,r3
+  CMP r5,r0
+  JMP[NE] @awb_err
+  SUB r4,r4,r13
+  CMP r4,r0
   JMP[NE] @awb_l
+awb_err:
+  MOVI r1,0
+  JMP @awb_out
+awb_ok:
+  MOVI r1,1
+awb_out:
   LD r15,r0,@awb_ret
   RET
 awb_ret:
@@ -34,13 +48,27 @@ awb_ret:
 
 ata_wait_drq:
   ST r15,r0,@awd_ret
+  LA r4,0x100000
 awd_l:
   MOVI r1,#ATA_STATUS
   INB r2,r1
+  MOVI r3,0x01
+  BOOL.8 r5,r2,r3
+  CMP r5,r0
+  JMP[NE] @awd_err
   MOVI r3,0x08
-  BOOL.8 r2,r2,r3
-  CMP r2,r0
-  JMP[EQ] @awd_l
+  BOOL.8 r5,r2,r3
+  CMP r5,r0
+  JMP[NE] @awd_ok
+  SUB r4,r4,r13
+  CMP r4,r0
+  JMP[NE] @awd_l
+awd_err:
+  MOVI r1,0
+  JMP @awd_out
+awd_ok:
+  MOVI r1,1
+awd_out:
   LD r15,r0,@awd_ret
   RET
 awd_ret:
@@ -80,7 +108,11 @@ ata_read28:
   MOVI r2,0x20
   OUTB r2,r1
   CALL @ata_wait_bsy
+  CMP r1,r0
+  JMP[EQ] @ar_fail
   CALL @ata_wait_drq
+  CMP r1,r0
+  JMP[EQ] @ar_fail
   MOVI r1,#ATA_DATA
   MOVI r12,128
 ar_l:
@@ -92,6 +124,11 @@ ar_l:
   ADD r11,r11,r13
   SUB r12,r12,r13
   JMP[NE] @ar_l
+  MOVI r1,1
+  JMP @ar_out
+ar_fail:
+  MOVI r1,0
+ar_out:
   LD r15,r0,@ar_ret
   RET
 ar_ret:
@@ -131,7 +168,11 @@ ata_write28:
   MOVI r2,0x30
   OUTB r2,r1
   CALL @ata_wait_bsy
+  CMP r1,r0
+  JMP[EQ] @aw_fail
   CALL @ata_wait_drq
+  CMP r1,r0
+  JMP[EQ] @aw_fail
   MOVI r1,#ATA_DATA
   MOVI r12,128
 aw_l:
@@ -149,6 +190,10 @@ aw_l:
   MOVI r2,0xE7
   OUTB r2,r1
   CALL @ata_wait_bsy
+  JMP @aw_out
+aw_fail:
+  MOVI r1,0
+aw_out:
   LD r15,r0,@aw_ret
   RET
 aw_ret:

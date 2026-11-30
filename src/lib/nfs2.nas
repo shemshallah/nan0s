@@ -46,7 +46,7 @@
 .equ W_DK_N    0xF053E
 .equ W_DK_I    0xF053F
 .equ W_DK_C    0xF0540
-.equ NFS_DISK_LBA 2048
+.equ NFS_DISK_LBA 16384
 .equ NFS_HDR 11023000
 
 nfs_format:
@@ -566,9 +566,9 @@ RET
 
 ; ---- persistence over ATA primary master ---------------------------
 ; Snapshot v1 (the only format; nfs_load reads it):
-;   LBA 2048 (one 512-byte sector, 128 ATA payload words):
+;   LBA 16384 (one 512-byte sector, 128 ATA payload words):
 ;     word 0 = 0x4E465359 ("NFSY"), word 1 = image word count, word 2 = 0
-;   LBA 2049..: the image as consecutive words: NFS_BASE + 0 .. count-1,
+;   LBA 16385..: the image as consecutive words: NFS_BASE + 0 .. count-1,
 ;     i.e. the 8-word NPAF header, max*16 entry words and the live arena
 ;     words.  count = 8 + max*16 + arena_used, max = NPAF header word 4.
 ; nfs_save -> r1=0 saved / -1 no ATA disk, unformatted/corrupt store, or a
@@ -622,6 +622,8 @@ LA r2,#NFS_HDR
 LA r3,@bare_table
 LD r3,r3,7
 CALLR r3
+CMP r1,r0
+JMP[EQ] @nsv_err
 nsv_l:
 LD r1,r0,#W_DK_I
 LD r2,r0,#W_DK_N
@@ -636,6 +638,8 @@ ADD r2,r2,r3
 LA r3,@bare_table
 LD r3,r3,7
 CALLR r3
+CMP r1,r0
+JMP[EQ] @nsv_err
 LD r1,r0,#W_DK_I
 ADD r1,r1,r13
 ST r1,r0,#W_DK_I
@@ -671,6 +675,8 @@ LA r2,#NFS_HDR
 LA r4,@bare_table
 LD r4,r4,6
 CALLR r4
+CMP r1,r0
+JMP[EQ] @nld_n
 LA r1,#NFS_HDR
 LD r2,r1,0
 LA r3,0x4E465359
@@ -701,6 +707,8 @@ ADD r2,r2,r3
 LA r4,@bare_table
 LD r4,r4,6
 CALLR r4
+CMP r1,r0
+JMP[EQ] @nld_n
 LD r1,r0,#W_DK_I
 ADD r1,r1,r13
 ST r1,r0,#W_DK_I

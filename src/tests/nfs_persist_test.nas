@@ -6,8 +6,8 @@
 ; Boot 2 (same disk): nfs_load succeeds, the seeded files and /persist.txt
 ; are read back from the snapshot, print the file then PERSIST REBOOT OK.
 ;
-; The disk contract is src/lib/nfs2.nas: snapshot header at LBA 2048 and the
-; NFS_BASE image at LBA 2049.  ATA is the machine's primary master.
+; The disk contract is src/lib/nfs2.nas: snapshot header at LBA 16384 and the
+; NFS_BASE image at LBA 16385.  ATA is the machine's primary master.
 .equ STACK 0x7000
 .org 0
 JMP @main

@@ -116,3 +116,14 @@ code is native.
 Implemented: steps 1 (wm.nas), 3 (gui cart launcher/desktop), 6 partly (pixel window with occlusion skip), 7 (multiple overlapping windows, focus).
 Step 2 (vcon) exists inside the Terminal app (`vc_putc`, `vc_puts`, `vc_cell`); it is not yet the shared V_PUTS target.
 Not yet: 4, 5 (text carts in windows), 8 (mouse), 9 (AArch64). See TODO r24.
+
+## Persistence
+
+The desktop cart loads the NPAF store from the ATA primary master before it
+formats anything.  The snapshot header is at LBA 16384 (one 512-byte sector)
+and the image words follow at LBA 16385, past the 1.44 MiB boot window.  First
+boot formats the RAM store, seeds `nanfs/` (the seed writes auto-save), and
+reports `S`; later boots load the snapshot, skip formatting, and report `P`.  ATA BSY/DRQ polls are
+bounded so an absent or erroring disk fails cleanly instead of hanging the
+boot.  Native x86-64 startup measures 13.3 s first boot and 5.5 s from the
+snapshot (`nan0s_gui64_native_gate`).

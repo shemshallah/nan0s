@@ -98,12 +98,15 @@ image starts at LBA 129 and is staged at 0x20000.  The kernel can grow to
       `nan0s_gui64_gate` and `nan0s_gui64_sched_gate` PASS.  `ADDRH`/high-half
       execution remains native-core-only.
 - [x] Native x86-64 GUI: `nan16_x64.nan` + `gui_sched_boot.nas` reaches the
-      1024x768 desktop + Terminal; `nan0s_gui64_native_gate` PASS in 92 s
-      (2,359,296 framebuffer bytes, 595,584 Terminal bytes).  Fixed: nasm1
-      label table capacity (511 -> 8191; the x64 body has ~598 definitions),
-      VBE linear-framebuffer BAR mapping, and initial process FLAGM=1.
-      First boot uses the RAM NPAF filesystem; the disk snapshot probe is
-      bypassed pending an ATA error/timeout path.
+      1024x768 desktop + Terminal; `nan0s_gui64_native_gate` PASS in 70 s
+      including two boots (2,359,296 framebuffer bytes, 595,584 Terminal
+      bytes each).  Measured startup: 13.3 s first boot (format + seed +
+      save), 5.5 s reboot from the NPAF disk snapshot.  Fixed: nasm1 label
+      table capacity (511 -> 8191; the x64 body has ~598 definitions), VBE
+      linear-framebuffer BAR mapping, initial process FLAGM=1, and bounded
+      ATA BSY/DRQ waits that fail cleanly instead of stalling.  The snapshot
+      lives at LBA 16384, past the 1.44 MiB boot window; first boot seeds
+      and saves (`S`), later boots load it (`P`).
 - [x] `ADDRH` high-half bank (native): port 0x4E15 sets/reads a per-context
       ADDRH; ADDRH=1 selects a 64 MiB bank at physical 0x18000000, ADDRH=0 the
       low G, and other values trap `!A`.  The product n64 probe allocates and

@@ -41,12 +41,12 @@ LD r1,r0,4096
 MOVI r2,0xA5A5
 CMP r1,r2
 JMP[NE] @fail0
-MOVI r1,255
+MOVI r1,127
 MOVI r2,4096
 ADD r1,r1,r2
 ST r1,r0,@tmp
 LD r1,r1,0
-MOVI r2,0xA6A4
+MOVI r2,0xA624
 CMP r1,r2
 JMP[NE] @fail1
 MOVI r1,@s_pass
@@ -66,7 +66,7 @@ LD r1,r0,4096
 CALL @puthex
 MOVI r1,@s_w255
 CALL @puts
-MOVI r1,4351
+MOVI r1,4223
 LD r1,r1,0
 CALL @puthex
 HALT

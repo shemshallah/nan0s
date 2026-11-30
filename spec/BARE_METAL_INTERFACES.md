@@ -67,7 +67,7 @@ yet reclaim arena space, and `nfs_rename` does not rewrite directory children.
   deterministic guest PRNG
 - `exit`/`abort`/`main` return → `halt`
 - block-backed persistence → `block_read`/`block_write`; the current ATA
-  adapter already snapshots NPAF to LBA 2048 and reloads it at startup
+  adapter already snapshots NPAF to LBA 16384 and reloads it at startup
 
 ## Phases
 

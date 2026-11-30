@@ -2,9 +2,9 @@
 # tools/rootfs_sync.sh - unpack an NPAF snapshot back into nanfs/.
 #
 # The on-disk contract is src/lib/nfs2.nas (nfs_save / nfs_load):
-#   LBA 2048: 128 little-endian 32-bit words
+#   LBA 16384: 128 little-endian 32-bit words
 #             [0]=0x4E465359 "NFSY", [1]=image words, [2]=0
-#   LBA 2049: the image words, i.e. the live NFS_BASE region:
+#   LBA 16385: the image words, i.e. the live NFS_BASE region:
 #             8 NPAF header words, NFS_MAX*16 entry words, arena words.
 # ATA PIO transfers payload words only (4 bytes/word), so the disk image is
 # a packed little-endian u32 stream.  A raw NaN16 RAM dump instead has the
@@ -71,16 +71,16 @@ COUNT=""
 
 if [ "$MODE" = disk ]; then
   SZ=$(wc -c < "$SRC")
-  [ "$SZ" -ge $((2049 * 512)) ] || die "disk image is shorter than LBA 2049"
-  MAGIC=$(le32_at "$SRC" $((2048 * 512)))
-  [ "$MAGIC" = "1313231705" ] || die "bad snapshot magic at LBA 2048 (0x$(printf %08x "$MAGIC" 2>/dev/null || echo '?'))"
-  COUNT=$(le32_at "$SRC" $((2048 * 512 + 4)))
+  [ "$SZ" -ge $((16385 * 512)) ] || die "disk image is shorter than LBA 2049"
+  MAGIC=$(le32_at "$SRC" $((16384 * 512)))
+  [ "$MAGIC" = "1313231705" ] || die "bad snapshot magic at LBA 16384 (0x$(printf %08x "$MAGIC" 2>/dev/null || echo '?'))"
+  COUNT=$(le32_at "$SRC" $((16384 * 512 + 4)))
   [ "$COUNT" -ge 1032 ] 2>/dev/null || die "bad snapshot word count $COUNT"
   [ "$COUNT" -le 401032 ] || die "snapshot word count $COUNT exceeds nfs_load limit 401032"
   SECT=$(((COUNT + 127) / 128))
-  [ "$SZ" -ge $(( (2049 + SECT) * 512 )) ] || die "disk image ends before the snapshot sectors"
+  [ "$SZ" -ge $(( (16385 + SECT) * 512 )) ] || die "disk image ends before the snapshot sectors"
   # ATA transfers 4 payload bytes per snapshot word.
-  dd if="$SRC" bs=1 skip=$((2049 * 512)) count=$((COUNT * 4)) of="$IMG" 2>/dev/null
+  dd if="$SRC" bs=1 skip=$((16385 * 512)) count=$((COUNT * 4)) of="$IMG" 2>/dev/null
 else
   SZ=$(wc -c < "$SRC")
   [ "$SZ" -ge $((OFFSET + 8)) ] || die "memory dump is too short"

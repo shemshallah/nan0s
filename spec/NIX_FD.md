@@ -52,7 +52,8 @@ libraries use this ABI.
 
 ## Persistence
 
-`nfs_save` writes the NPAF snapshot (header + arena) to ATA LBA 2048.
+`nfs_save` writes the NPAF snapshot (header + arena) to ATA LBA 16384,
+past the 1.44 MiB boot window.
 Boot uses `nfs_load` when a valid snapshot exists, otherwise formats and
 seeds `nanfs/`.  `sync` saves explicitly; a host tool can unpack the disk
 image back into `nanfs/` for a commit.  Runtime writes remain volatile until
