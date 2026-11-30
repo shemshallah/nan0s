@@ -30,12 +30,12 @@ asm_one() { # src out.bin
   # iteration and is byte-identical to the native output.
   if [ "${XGOLD64_FAST:-0}" = 1 ]; then
     [ -x aarch64/android/nan_cli ] || { echo "xgold64: fast path needs nan_cli" >&2; exit 1; }
-    rm -f "$T/ser"
+    rm -f "$T/nc.ser"
     timeout 180 ./aarch64/android/nan_cli --img "$T/h.nan" --mem 16 \
-      --steps 500000000 --serial > "$T/ser" 2>"$T/nc.err" || true
-    [ "$(head -c 1 "$T/ser" 2>/dev/null)" = "Y" ] || {
-      echo "xgold64: adapter rejected $src" >&2; head -c 200 "$T/ser" | cat -v >&2; exit 1; }
-    tail -c +3 "$T/ser" > "$out"
+      --steps 500000000 --serial > "$T/nc.ser" 2>"$T/nc.err" || true
+    [ "$(head -c 1 "$T/nc.ser" 2>/dev/null)" = "Y" ] || {
+      echo "xgold64: adapter rejected $src" >&2; head -c 200 "$T/nc.ser" | cat -v >&2; exit 1; }
+    tail -c +3 "$T/nc.ser" > "$out"
     return 0
   fi
 
