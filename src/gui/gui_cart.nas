@@ -59,6 +59,7 @@ JMP @cart_entry
 .include "../lib/kbd.nas"
 .equ GUI_W 1024
 .equ GUI_H 768
+.equ GUI_RAMFS 0
 .include "../lib/wm.nas"
 .include "../lib/ncc.nas"
 .include "../tools/disasm.nas"
@@ -96,6 +97,9 @@ PUTC r1
 ; Boot the live store if a valid NPAF snapshot is on the ATA disk.  The
 ; first boot (or a blank/corrupt disk) formats RAM and seeds the committed
 ; nanfs/ root; later boots keep runtime files and edits.
+MOVI r5,#GUI_RAMFS
+CMP r5,r0
+JMP[NE] @g_nfs_fresh
 CALL @nfs_load
 CMP r1,r0
 JMP[EQ] @g_nfs_fresh
@@ -117,9 +121,13 @@ PUTC r1
 MOVI r1,10
 PUTC r1
 CALL @rootfs_seed_all
+MOVI r5,#GUI_RAMFS
+CMP r5,r0
+JMP[NE] @g_nfs_ram
 MOVI r1,0
 ST r1,r0,@nfs_quiet
 CALL @nfs_save
+g_nfs_ram:
 MOVI r1,83
 PUTC r1
 g_nfs_ready:

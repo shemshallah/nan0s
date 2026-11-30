@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NaN/0S — native x86-64 system live in the browser</title>
+<title>NaN/0S — native NaN16 system live in the browser</title>
 <style>
   :root { --bg:#0b0b1a; --fg:#cfd2e6; --dim:#6d7194; --blue:#8f9bff; --cyan:#00f0ff; --pink:#ff2bd6; --green:#39ff14; }
   * { box-sizing: border-box; }
@@ -110,7 +110,7 @@
     .typebar textarea { font-size: 16px; padding: 8px 10px; min-height: 40px; }
     .typebar-row button { padding: 7px 10px; }
     /*
-     * Never squeeze the native 1024x768 guest into the phone's width.
+     * Never squeeze the native guest into the phone's width.
      * Display the native screen. One finger controls the guest; two fingers zoom
      * only the guest viewport, never the entire HTML page.
      */
@@ -144,9 +144,10 @@
 <body>
 <header>
   <h1>NaN<span>/</span>0S</h1>
-  <p class="tag">the native x86-64 NaN core, executed in your browser by
+  <p class="tag">the native NaN16 core, executed in your browser by
     <a href="https://github.com/portlandhodl/v86_64" target="_blank" rel="noopener">v86_64</a> (x86&nbsp;→&nbsp;WebAssembly).
-    no host OS underneath.</p>
+    no host OS underneath.  The default browser build runs the fast 32-bit
+    core; <a id="arch-link" href="?arch=x64">boot the native x86-64 build</a>.</p>
 </header>
 <main>
   <div id="status">loading NaN/0S full-system boot…</div>
@@ -201,7 +202,7 @@
     <button id="zoom-fit" type="button" disabled>Fit</button>
     <button id="download-replica" type="button" disabled title="Enabled after build nan0s verifies the full secondary IDE disk">Download rebuilt .img</button>
     <span class="hint" id="image-fingerprint" aria-live="polite" title="SHA-256 of the exact guest image fetched by this browser">guest disk: loading…</span>
-    <span class="hint"><b>Tap or drag with one finger to control NaN/0S; pinch or move two fingers to zoom/pan.</b> Native x86-64 build and replication parity are not yet certified in the browser. · boots the complete guest (floppy + primary IDE) to the desktop with one terminal · tap the keys below or the text bar to type</span>
+    <span class="hint"><b>Tap or drag with one finger to control NaN/0S; pinch or move two fingers to zoom/pan.</b> The fast browser build uses the 32-bit NaN16 core; the native x86-64 image is still published. · boots the complete guest (floppy + primary IDE) to the desktop with one terminal · tap the keys below or the text bar to type</span>
   </div>
   <div class="pad" id="pad">
     <button type="button" data-code="1" disabled>Esc</button>
@@ -230,7 +231,7 @@
   </details>
 </main>
 <footer>
-  v86 © copy.sh, BSD-2 · this page boots the complete <code>native64/system64.img</code> with separate floppy and primary IDE drives
+  v86 © copy.sh, BSD-2 · this page boots the compressed <code id="disk-label">native64/system32.img.gz</code> with separate floppy and primary IDE drives
   (<a href="https://github.com/shemshallah/nan0s">shemshallah/nan0s</a>) · pinned v86_64 WASM runtime is hosted locally ·
   site: <code>docs/</code> (GitHub Pages, branch <code>main</code> / <code>docs</code>)
 </footer>
@@ -244,10 +245,8 @@
   // The live Pages workflow rebuilds the complete guest system and publishes docs/.
   // Boot like tools/qgate_gui.sh: one source image, two independent virtual disks.
   // A floppy boot alone is NOT the full GUI path; the ATA loader reads the IDE master.
-  // Always fetch the currently published guest disk. force-cache silently reused
-  // obsolete NaN/0S images on Android even when the HTML and Pages were updated.
-  // Query nonce also bypasses intermediate HTTP caches that ignore Cache-Control.
-  var CANDIDATES = ["native64/system64.img"];
+  // The image URL is versioned by verified.json, so it can stay in the browser
+  // cache between visits without risking a stale guest after a new publication.
 
   var statusEl = document.getElementById("status");
   var screenEl = document.getElementById("screen_container");
@@ -268,7 +267,8 @@
   var zoomLevelEl = document.getElementById("zoom-level");
   var imageFingerprintEl = document.getElementById("image-fingerprint");
   var isTouchView = typeof window !== "undefined" && !!(window.matchMedia && window.matchMedia("(pointer: coarse), (max-width: 760px)").matches);
-  var guestWidth = 1024;
+  var ARCH = (new URLSearchParams(location.search).get("arch") === "x64") ? "x64" : "x86";
+  var guestWidth = 640;
   var zoom = isTouchView ? 1.5 : 1;
   var autoFitPending = isTouchView;
   var padEl = document.getElementById("pad");
@@ -461,44 +461,99 @@
     serialEl.textContent = serialBuf.length > 32768 ? serialBuf.slice(-32768) : serialBuf;
   }, 150);
 
-  function fetchImage() {
-    var i = 0;
-    function attempt() {
-      if (i >= CANDIDATES.length) {
-        return Promise.reject(new Error("Native x86-64 disk not published yet; check the GitHub Actions native WASM build"));
-      }
-      var url = CANDIDATES[i++];
-      var freshUrl = url + (url.indexOf("?") < 0 ? "?" : "&") + "guest=" + Date.now();
-      status("fetching fresh NaN/0S guest image: " + url + " …");
-      return fetch(freshUrl, { cache: "no-store" }).then(function (r) {
-        if (!r.ok) throw new Error(url + ": HTTP " + r.status);
-        return r.arrayBuffer().then(function (data) {
-          var bytes = new Uint8Array(data);
-          if (bytes.length < 1474560 || bytes[510] !== 0x55 || bytes[511] !== 0xAA) {
-            throw new Error(url + ": invalid or incomplete NaN/0S boot image");
-          }
-          // Fingerprint the exact disk bytes *before* v86 can modify the buffer.
-          // This makes a stale cache or wrong image identifiable on a phone.
-          if (typeof crypto !== "undefined" && crypto.subtle && crypto.subtle.digest) {
-            imageFingerprintEl.textContent = "guest disk: verifying SHA-256…";
-            return crypto.subtle.digest("SHA-256", data).then(function (digest) {
-              var hex = Array.from(new Uint8Array(digest)).map(function (b) {
-                return b.toString(16).padStart(2, "0");
-              }).join("");
-              imageFingerprintEl.textContent = "guest SHA-256: " + hex.slice(0, 16);
-              imageFingerprintEl.title = "Full NaN/0S image SHA-256: " + hex;
-              return data;
-            }, function () {
-              imageFingerprintEl.textContent = "guest disk: " + bytes.length + " bytes (SHA-256 unavailable)";
-              return data;
-            });
-          }
-          imageFingerprintEl.textContent = "guest disk: " + bytes.length + " bytes (SHA-256 unavailable)";
-          return data;
-        });
-      }).catch(attempt);
+  // The disk is fetched compressed and cached under the verified source
+  // revision.  It is mostly zero padding: 16 MiB raw is ~160 KiB gzipped, so
+  // the old no-store 16 MiB download was the dominant mobile boot cost.
+  var IMAGE_URL = "native64/" + (ARCH === "x64" ? "system64.img" : "system32.img");
+  var IMAGE_GZ_URL = IMAGE_URL + ".gz";
+  var VERSION_URL = "native64/verified.json";
+  var archLink = document.getElementById("arch-link");
+  if (archLink) {
+    archLink.textContent = ARCH === "x64" ? "switch to the fast 32-bit browser build" : "boot the native x86-64 build (slower in v86)";
+    archLink.href = ARCH === "x64" ? "?" : "?arch=x64";
+  }
+  var diskLabel = document.getElementById("disk-label");
+  if (diskLabel) diskLabel.textContent = IMAGE_GZ_URL;
+
+  function imageVersion() {
+    return fetch(VERSION_URL + "?check=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .catch(function () { return {}; })
+      .then(function (m) { return (m && (m.source || m.run)) || ""; });
+  }
+
+  function gunzip(data) {
+    if (typeof DecompressionStream === "undefined" || typeof Response === "undefined") {
+      return Promise.reject(new Error("gzip decoding unavailable"));
     }
-    return attempt();
+    try {
+      var stream = new Response(data).body.pipeThrough(new DecompressionStream("gzip"));
+      return new Response(stream).arrayBuffer();
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  }
+
+  function decompressImage(data) {
+    var bytes = new Uint8Array(data);
+    // If a proxy already set Content-Encoding: gzip, fetch handed us the raw
+    // disk.  Only inflate when the gzip magic is still present.
+    if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) return gunzip(data);
+    return Promise.resolve(data);
+  }
+
+  function validateImage(data, source) {
+    var bytes = new Uint8Array(data);
+    if (bytes.length < 1474560 || bytes[510] !== 0x55 || bytes[511] !== 0xAA) {
+      throw new Error(source + ": invalid or incomplete NaN/0S boot image");
+    }
+    return data;
+  }
+
+  function fingerprintImage(data) {
+    var bytes = new Uint8Array(data);
+    // Fingerprint the exact disk bytes *before* v86 can modify the buffer.
+    // This makes a stale cache or wrong image identifiable on a phone.
+    if (typeof crypto !== "undefined" && crypto.subtle && crypto.subtle.digest) {
+      imageFingerprintEl.textContent = "guest disk: verifying SHA-256…";
+      return crypto.subtle.digest("SHA-256", data).then(function (digest) {
+        var hex = Array.from(new Uint8Array(digest)).map(function (b) {
+          return b.toString(16).padStart(2, "0");
+        }).join("");
+        imageFingerprintEl.textContent = "guest SHA-256: " + hex.slice(0, 16);
+        imageFingerprintEl.title = "Full NaN/0S image SHA-256: " + hex;
+        return data;
+      }, function () {
+        imageFingerprintEl.textContent = "guest disk: " + bytes.length + " bytes (SHA-256 unavailable)";
+        return data;
+      });
+    }
+    imageFingerprintEl.textContent = "guest disk: " + bytes.length + " bytes (SHA-256 unavailable)";
+    return Promise.resolve(data);
+  }
+
+  function fetchImage() {
+    return imageVersion().then(function (version) {
+      var query = "?v=" + encodeURIComponent(version || Date.now());
+      var cacheMode = version ? "force-cache" : "no-store";
+      status("fetching compressed NaN/0S guest image…");
+      return fetch(IMAGE_GZ_URL + query, { cache: cacheMode })
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.arrayBuffer();
+        })
+        .then(decompressImage)
+        .then(function (data) { return validateImage(data, IMAGE_GZ_URL); })
+        .catch(function (gzError) {
+          status("compressed guest unavailable; fetching raw image…");
+          return fetch(IMAGE_URL + query, { cache: cacheMode })
+            .then(function (r) {
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              return r.arrayBuffer();
+            })
+            .then(function (data) { return validateImage(data, IMAGE_URL); });
+        });
+    }).then(fingerprintImage);
   }
 
   var bootBannerSeen = false;
@@ -556,7 +611,7 @@
       setInputEnabled(true);
     });
     emulator.add_listener("screen-set-size", function (size) {
-      // When the guest switches from SeaBIOS text to 1024x768 graphics, keep
+      // When the guest switches from SeaBIOS text to 640x480 graphics, keep
       // the user's zoom rather than allowing the canvas to shrink to fit.
       if (size && size[0] > 0) guestWidth = size[0];
       if (autoFitPending && size && size[0] >= 640 && size[1] >= 480) {
@@ -597,9 +652,9 @@
       }
       if (serialBuf.indexOf("N64 OK") !== -1 && serialBuf.indexOf("NANIX SHELL READY") !== -1 && !bootBannerSeen) {
         bootBannerSeen = true;
-        status("Native x86-64 kernel running — initializing desktop and storage…");
+        status("Native " + (ARCH === "x64" ? "x86-64" : "32-bit NaN16") + " kernel running — initializing desktop and storage…");
       }
-      if (serialBuf.endsWith("GUI READY\n")) status("Native x86-64 desktop ready");
+      if (serialBuf.endsWith("GUI READY\n")) status("Native " + (ARCH === "x64" ? "x86-64" : "32-bit NaN16") + " desktop ready");
     });
     emulator.add_listener("download-error", function (e) {
       status("download failed: " + (e && e.file_name ? e.file_name : "component"), true);

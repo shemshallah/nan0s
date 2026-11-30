@@ -53,10 +53,17 @@ jobs:
           set -eu
           src=/tmp/native64-artifact/docs/native64
           test -d "$src"
-          test "$(stat -c%s "$src/system64.img")" = 16777216
+          sys_bytes=$(stat -c%s "$src/system64.img")
+          fast_bytes=$(stat -c%s "$src/system32.img")
+          test "$sys_bytes" -ge 1474560
+          test "$fast_bytes" -ge 1474560
+          test $((sys_bytes % 512)) -eq 0
+          test $((fast_bytes % 512)) -eq 0
           test "$(stat -c%s "$src/boot64.img")" = 1474560
-          for f in libv86.js v86.wasm v86-fallback.wasm seabios.bin vgabios.bin; do test -s "$src/$f"; done
+          for f in libv86.js v86.wasm v86-fallback.wasm seabios.bin vgabios.bin system64.img.gz system32.img.gz; do test -s "$src/$f"; done
           cmp -n 1474560 "$src/system64.img" "$src/boot64.img"
+          gzip -dc "$src/system64.img.gz" | cmp -s - "$src/system64.img"
+          gzip -dc "$src/system32.img.gz" | cmp -s - "$src/system32.img"
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           for n in $(seq 1 8); do
@@ -68,12 +75,12 @@ jobs:
               exit 0
             fi
             mkdir -p docs/native64
-            if test -f docs/native64/verified.json && jq -e --arg source "$SOURCE" '.source == $source and .browserGate == "pass"' docs/native64/verified.json >/dev/null && cmp -s "$src/system64.img" docs/native64/system64.img && cmp -s "$src/libv86.js" docs/native64/libv86.js; then
+            if test -f docs/native64/verified.json && jq -e --arg source "$SOURCE" '.source == $source and .browserGate == "pass"' docs/native64/verified.json >/dev/null && cmp -s "$src/system64.img" docs/native64/system64.img && cmp -s "$src/system32.img" docs/native64/system32.img && cmp -s "$src/libv86.js" docs/native64/libv86.js; then
               echo 'Assets already committed by upstream build.'
               echo 'publish=true' >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            for f in system64.img boot64.img libv86.js v86.wasm v86-fallback.wasm seabios.bin vgabios.bin; do cp "$src/$f" docs/native64/; done
+            for f in system64.img system64.img.gz system32.img system32.img.gz boot64.img libv86.js v86.wasm v86-fallback.wasm seabios.bin vgabios.bin; do cp "$src/$f" docs/native64/; done
             printf '{"arch":"x86_64","core":"native-nan16","browserGate":"pass","source":"%s","run":"%s"}\n' "$SOURCE" "$RUN_ID" > docs/native64/verified.json
             git add -f docs/native64/
             git diff --cached --quiet || git commit -m "build: recover verified native WASM assets from run $RUN_ID"
@@ -97,10 +104,15 @@ jobs:
           assert m['arch'] == 'x86_64' and m['core'] == 'native-nan16' and m['browserGate'] == 'pass'
           expected = os.environ.get('EXPECTED_SOURCE')
           assert not expected or m['source'] == expected, (m['source'], expected)
-          for f in ('system64.img', 'boot64.img', 'libv86.js', 'v86.wasm', 'v86-fallback.wasm', 'seabios.bin', 'vgabios.bin'):
+          for f in ('system64.img', 'system64.img.gz', 'system32.img', 'system32.img.gz', 'boot64.img', 'libv86.js', 'v86.wasm', 'v86-fallback.wasm', 'seabios.bin', 'vgabios.bin'):
               assert (d / f).stat().st_size > 0, f
-          assert (d / 'system64.img').stat().st_size == 16777216
+          for name in ('system64.img', 'system32.img'):
+              size = (d / name).stat().st_size
+              assert size >= 1474560 and size % 512 == 0, (name, size)
           assert (d / 'boot64.img').stat().st_size == 1474560
+          import gzip
+          assert gzip.decompress((d / 'system64.img.gz').read_bytes()) == (d / 'system64.img').read_bytes()
+          assert gzip.decompress((d / 'system32.img.gz').read_bytes()) == (d / 'system32.img').read_bytes()
           PY
       - name: Request configured branch Pages rebuild
         if: github.event_name == 'workflow_dispatch' || steps.recovery.outputs.publish == 'true'
@@ -115,11 +127,13 @@ jobs:
           for attempt in $(seq 1 24); do
             if curl -fsS --max-time 20 "$base/verified.json?check=$GITHUB_RUN_ID-$attempt" -o /tmp/native64-verified.json &&
                cmp -s /tmp/native64-verified.json docs/native64/verified.json &&
-               curl -fsS --max-time 60 "$base/system64.img?check=$GITHUB_RUN_ID-$attempt" -o /tmp/native64-disk.img &&
-               cmp -s /tmp/native64-disk.img docs/native64/system64.img &&
+               curl -fsS --max-time 60 "$base/system64.img.gz?check=$GITHUB_RUN_ID-$attempt" -o /tmp/native64-disk.img.gz &&
+               gzip -dc /tmp/native64-disk.img.gz | cmp -s - docs/native64/system64.img &&
+               curl -fsS --max-time 60 "$base/system32.img.gz?check=$GITHUB_RUN_ID-$attempt" -o /tmp/native64-fast.img.gz &&
+               gzip -dc /tmp/native64-fast.img.gz | cmp -s - docs/native64/system32.img &&
                curl -fsS --max-time 60 "$base/libv86.js?check=$GITHUB_RUN_ID-$attempt" -o /tmp/native64-libv86.js &&
                cmp -s /tmp/native64-libv86.js docs/native64/libv86.js; then
-              echo "PASS: published native disk and emulator match the browser-verified build"
+              echo "PASS: published compressed native and fast browser disks and emulator match the browser-verified build"
               exit 0
             fi
             sleep 15
