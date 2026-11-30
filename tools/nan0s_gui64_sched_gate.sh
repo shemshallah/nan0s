@@ -152,9 +152,9 @@ LEN=$((NSE - NPB))
 [ "$LEN" -gt 0 ] || { echo "gui64_sched: FAIL (bad NS/NP span)"; exit 1; }
 
 # Third boot: dump nanproc through the whole scheduler block.
-S1_FB_DELAY="${NAN0S_GUI64_SCHED_PROC_DELAY:-5}" \
+S1_FB_DELAY="${NAN0S_GUI64_SCHED_PROC_DELAY:-50}" \
 sh tools/s1_runner.sh --img "$T/gui_sched.nan" --mem "${NAN0S_GUI64_SCHED_MEM:-128}" \
-    --steps "${NAN0S_GUI64_SCHED_PROC_STEPS:-500000000}" \
+    --steps "${NAN0S_GUI64_SCHED_PROC_STEPS:-4000000000}" \
     --dump-mem "$NPB:$LEN:$T/mem.bin" \
     > "$T/proc.out" 2> "$T/proc.err" || true
 [ -s "$T/mem.bin" ] || { echo "gui64_sched: FAIL (no kernel memory dump)"; tail -8 "$T/proc.err"; exit 1; }

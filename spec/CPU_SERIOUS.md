@@ -93,7 +93,10 @@ image starts at LBA 129 and is staged at 0x20000.  The kernel can grow to
       `n64`/`narena64`/`nten`/`nmat`; `n64_probe` allocates from a 64-bit
       arena, builds an `nten` descriptor, checks a 64-bit tensor pointer and
       runs an `nmat` DP4B dot.  `native_product_n64_gate` PASS prints
-      `N64 OK`.  `ADDRH`/high-half execution remains.
+      `N64 OK`.  The S1 x86_64 KABI interpreter now implements DP4B (0x4A),
+      so `n64_probe` no longer faults before the GUI scheduler starts;
+      `nan0s_gui64_gate` and `nan0s_gui64_sched_gate` PASS.  `ADDRH`/high-half
+      execution remains native-core-only.
 - [x] `ADDRH` high-half bank (native): port 0x4E15 sets/reads a per-context
       ADDRH; ADDRH=1 selects a 64 MiB bank at physical 0x18000000, ADDRH=0 the
       low G, and other values trap `!A`.  The product n64 probe allocates and

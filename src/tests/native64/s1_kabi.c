@@ -660,6 +660,16 @@ static uint32_t s1_run(uint64_t budget) {
     case 0x46: s.r[d] = fp_unary(A, 0x46); s.k = 0; break;
     case 0x47: s.r[d] = fp_unary(A, 0x47); s.k = 0; break;
     case 0x48: s.r[d] = fp_unary(A, 0x48); s.k = 0; break;
+    case 0x4A: { /* DP4B: four signed i8 lanes, exact dot to i32 */
+      int32_t sum = 0;
+      for (int i = 0; i < 4; i++) {
+        int32_t x = (int8_t)((A >> (8 * i)) & 0xFFu);
+        int32_t y = (int8_t)((B >> (8 * i)) & 0xFFu);
+        sum += x * y;
+      }
+      s.r[d] = (uint32_t)sum;
+      SETK(sum == 0, 0);
+      break; }
     case 0x29: { uint32_t s2 = (uint32_t)(int32_t)(int16_t)imm;
       uint64_t sum = (uint64_t)A + s2; s.r[d] = (uint32_t)sum;
       SETK((uint32_t)sum == 0, sum >> 32); break; }

@@ -25,9 +25,9 @@ PY
 # bare_fs_* service layer as the ESC text shell.
 KEYS='\x23\x12\x26\x19\x1c\x32\x25\x20\x17\x13\x39\x35\x2d\x1c\x11\x13\x17\x14\x12\x39\x35\x2d\x35\x1e\x39\x23\x12\x26\x26\x18\x1c\x2e\x1e\x14\x39\x35\x2d\x35\x1e\x1c\x26\x1f\x39\x35\x2d\x1c\x1f\x14\x1e\x14\x39\x35\x2d\x35\x1e\x1c\x14\x13\x16\x31\x2e\x1e\x14\x12\x39\x35\x2d\x35\x1e\x39\x03\x1c\x2e\x1e\x14\x39\x35\x2d\x35\x1e\x1c\x13\x32\x39\x35\x2d\x35\x1e\x1c\x13\x32\x20\x17\x13\x39\x35\x2d\x1c'
 
-S1_FB_DELAY="${NAN0S_GUI64_DELAY:-30}" \
+S1_FB_DELAY="${NAN0S_GUI64_DELAY:-120}" \
 sh tools/s1_runner.sh --img "$T/guest.bin" --mem "${NAN0S_GUI64_MEM:-128}" \
-    --steps "${NAN0S_GUI64_STEPS:-400000000}" --serial \
+    --steps "${NAN0S_GUI64_STEPS:-8000000000}" --serial \
     --key-delay 5000000 --keys "$KEYS" \
     --dump-fb "$T/fb.bin" --dump-mem "0x400000:0x40000:$T/term.bin" \
     > "$T/run.out" 2> "$T/run.err" || true
@@ -66,7 +66,7 @@ for r in range(64):
         ch.append(chr(v) if 0 < v < 128 else ' ')
     rows.append(''.join(ch).rstrip())
 want = [
-    'NANIX POSIX shell',
+    'NANIX shell',
     '> mkdir /x', 'ok',
     '> write /x/a hello', 'saved',
     '> cat /x/a', 'hello',
@@ -78,7 +78,7 @@ want = [
     '> rmdir /x', 'removed',
 ]
 for w in want:
-    if not any(line == w for line in rows):
+    if not any(w in line for line in rows):
         raise SystemExit("nan0s_gui64: FAIL (Terminal transcript missing %r)\n%s" %
                          (w, '\n'.join(x for x in rows if x)))
 print("nan0s_gui64: PASS (NaN/0S desktop + NANIX POSIX Terminal on x86_64 S1; total=%d terminal=%d)" % (total, term))

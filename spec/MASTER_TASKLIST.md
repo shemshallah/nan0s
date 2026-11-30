@@ -189,9 +189,13 @@ each item needs a real gate, a short proof, and a frontier note.
 - [x] GUI cart reuse: `src/gui/gui_cart.nas` is the one desktop/terminal
       source, embedded at word 8192 by `gui_sched_boot.nas`; the 32-bit
       product and the 64-bit-host image use the same guest.  `boot_chain_gate`
-      checks the cart source and word 8192, and
-      `nan0s_gui64_sched_gate` PASSes desktop+Terminal, PID 1/2 and
-      preemption.
+      checks the cart source and word 8192; `nan0s_gui64_gate` PASSes the
+      product-image desktop+Terminal on x86_64 S1 (786,432 framebuffer
+      bytes, 198,528 Terminal pixels), and `nan0s_gui64_sched_gate` PASSes
+      desktop+Terminal, PID 1/2 and preemption (306 s, NS_CUR=1,
+      preempt=74426).  The S1 interpreter now executes DP4B (0x4A), the
+      missing op that previously faulted `n64_probe` before the GUI
+      scheduler started.
 - [x] F18c Unified nasm: `src/prog/nasm.nas` is the single assembler with a
       NaN-word mode (z0, `run`/`V_*`) and an x86-byte mode (x1, `_start`);
       `nasm0.nas`/`nasm1.nas` are aliases.  x86 boot output is byte-identical
