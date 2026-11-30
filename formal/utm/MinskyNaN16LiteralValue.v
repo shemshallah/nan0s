@@ -3449,7 +3449,7 @@ Lemma Scan_halted :
   forall (c : AddressConfig) K j r7 r9,
     lp_halted (Scan c K j r7 r9) = false.
 Proof.
-  intros. unfold Scan. apply S30_halted.
+  intros. unfold Scan. exact (S30_halted c K).
 Qed.
 
 Lemma Scan_length :
@@ -3458,7 +3458,7 @@ Lemma Scan_length :
 Proof.
   intros. unfold Scan.
   repeat rewrite lset_word_length.
-  apply S30_length.
+  exact (S30_length c K).
 Qed.
 
 Lemma Scan_regN8 :
@@ -3480,7 +3480,7 @@ Proof.
   repeat rewrite (lget_regN_lset_word_neq _ 8 _ 1) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 9 _ 1) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 7 _ 1) by lia.
-  apply S30_regN1.
+  exact (S30_regN1 c K).
 Qed.
 
 Lemma Scan_regN5 :
@@ -3491,7 +3491,7 @@ Proof.
   repeat rewrite (lget_regN_lset_word_neq _ 8 _ 5) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 9 _ 5) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 7 _ 5) by lia.
-  apply S30_regN5.
+  exact (S30_regN5 c K).
 Qed.
 
 Lemma Scan_regN6 :
@@ -3502,8 +3502,12 @@ Proof.
   repeat rewrite (lget_regN_lset_word_neq _ 8 _ 6) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 9 _ 6) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 7 _ 6) by lia.
-  apply S30_regN6.
+  exact (S30_regN6 c K).
 Qed.
+
+Lemma S30_regN13 :
+  forall (c : AddressConfig) K, lget_regN (lp_reg (S30 c K)) 13 = 1%N.
+Proof. intros. reflexivity. Qed.
 
 Lemma Scan_regN13 :
   forall (c : AddressConfig) K j r7 r9,
@@ -3513,7 +3517,7 @@ Proof.
   repeat rewrite (lget_regN_lset_word_neq _ 8 _ 13) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 9 _ 13) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 7 _ 13) by lia.
-  exact S28_regN13.
+  exact (S30_regN13 c K).
 Qed.
 
 Lemma Scan_decode :
@@ -3522,7 +3526,7 @@ Lemma Scan_decode :
     decode_word_p (mem_get (lp_mem (Scan c K j r7 r9)) pc) =
     nth_error fixture_prog_full pc.
 Proof.
-  intros. unfold Scan. apply S30_decode. exact H.
+  intros. unfold Scan. exact (S30_decode c K pc H).
 Qed.
 
 Lemma scan_lt_512_lt_two32 :
