@@ -857,11 +857,14 @@ source-bundle builder is now covered by `source_singleboot_gate`.
       master, verifies every sector, and compares the complete image (83 s).
       The old GUI-key `build nan0s` path does not reach the Terminal on the
       current product image, so the direct builder engine is the R2 proof.
-      The single-boot path covers S1-S5 for the 65,536-word gate guest; the
-      full 530,842-word guest uses the same caches and geometry and remains a
-      scale gate.  R2 direct full-image write/verify is still separate.
-      Remaining hermeticity work is S0 bundle/NFS staging and the full-image
-      supervisor integration.
+      The single-boot path covers S1-S5 for the 65,536-word gate guest and
+      S1-S4 for the full 530,842-word `gui_sched_boot` guest.  The full run
+      produces the 4,313,088-byte signed product image byte-identically to
+      the independent mkimg/native-nansign reference in 789 s (whole gate
+      1161 s); `manifest_verify` reports boot `3d546f89bac3565f`, guest
+      `c0bea011905306bb`, LMAX 530842.  The full product image's GUI boot
+      remains the separate direct-builder R2 path; the small gate proves S5
+      (`H` + `!A`).  Remaining hermeticity work is S0 bundle/NFS staging.
 - [x] Native SHA-256 guest service: ports 0x4E16 (source word address),
       0x4E17 (byte count), 0x4E18 (digest destination), 0x4E19 (command),
       0x4E1A (status).  Gathers 4-byte guest words into a 64 MiB scratch and

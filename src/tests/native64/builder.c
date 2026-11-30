@@ -258,7 +258,9 @@ static void run_cache(uint64_t cache, uint64_t mask_base, uint32_t n,
 
 #define NPK_HDR_LBA    1000u
 #define NPK_GOLD_LBA   1001u
+#ifndef NPK_GUEST_LBA
 #define NPK_GUEST_LBA  4096u
+#endif
 
 static inline void outw(uint16_t p, uint16_t v) { __asm__ volatile("outw %0,%1"::"a"(v),"Nd"(p)); }
 static inline uint16_t inw(uint16_t p) { uint16_t v; __asm__ volatile("inw %1,%0":"=a"(v):"Nd"(p)); return v; }

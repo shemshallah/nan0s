@@ -50,7 +50,7 @@ clang --target=x86_64-none-elf -ffreestanding -fno-builtin -fno-stack-protector 
   -DNANPACK_N="$NP_N" -DNANPACK_GUEST=0x10010000 \
   -DNANSIGN_CACHE=0x9000000 -DNANSIGN_MASKS="$NS_MASK" \
   -DNANSIGN_N="$NS_N" -DNANSIGN_GUEST=0x10020000 \
-  -DGOLD_LEN="$GOLD_LEN" \
+  -DGOLD_LEN="$GOLD_LEN" -DNPK_GUEST_LBA="${NPK_GUEST_LBA:-4096}" \
   -c src/tests/native64/builder.c -o "$T/sup.o"
 ld.lld -m elf_x86_64 -T src/native64/builder_blob.ld -e builder_main \
   -o "$T/sup_blob.elf" "$T/sup.o"
