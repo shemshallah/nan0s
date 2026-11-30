@@ -32,7 +32,7 @@ jobs:
           git checkout c394574477b57eadfc859f593b4aecb08fa37cb6
           rustup target add wasm32-unknown-unknown
           make all build/v86-fallback.wasm
-          cp build/v86_all.js build/v86.wasm build/v86-fallback.wasm bios/seabios.bin bios/vgabios.bin "$GITHUB_WORKSPACE/docs/native64/"
+          cp build/libv86.js build/v86.wasm build/v86-fallback.wasm bios/seabios.bin bios/vgabios.bin "$GITHUB_WORKSPACE/docs/native64/"
       - name: Boot native core in mobile Chromium
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1
