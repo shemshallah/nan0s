@@ -1,11 +1,13 @@
 # ABI64: `double` = 8 bytes / align 8 in ncc
 
-Status: phases 1-3 are implemented in `src/lib/ncc.nas`.  `double` is an
-8-byte, 8-aligned f32 pair (hi at offset 0, lo at offset 4) with two-word
-loads/stores, calls/returns, varargs, `printf` and `va_arg`.  Add/sub/mul/div
-now use the pair correction (`nix_dadd`/`dsub`/`dmul`/`ddiv`) and comparisons
-use both words.  Phase 4 (`%lf`/`wcstod` completion, hi+lo formatting) and
-phase 6 (true binary64) remain.  The line references below use the
+Status: phases 1-4 are implemented in `src/lib/ncc.nas` and `scanf.nas`.
+`double` is an 8-byte, 8-aligned f32 pair (hi at offset 0, lo at offset 4)
+with two-word loads/stores, calls/returns, varargs, `printf` and `va_arg`.
+Add/sub/mul/div use the pair correction (`nix_dadd`/`dsub`/`dmul`/`ddiv`),
+comparisons use both words, `scanf %lf` stores a full pair, and
+`wcstod`/`wcstold` return `T_DOUBLE`.  `printf` still formats the `hi` word
+for bit-compatible expected output; true binary64 formatting/arithmetic is
+phase 6.  The line references below use the
 pre-phase-1 baseline (`3eee07d`).
 
 Baseline used for line numbers: `3eee07d` ("ncc: 64-bit long long ABI
@@ -704,7 +706,7 @@ correction only with an explicit expected-file review.
 
 ---
 
-### Phase 4 — varargs and printf completion
+### Phase 4 — varargs and printf completion (implemented)
 
 **Goal:** finish the double paths that are not needed for the current corpus
 but are needed for a coherent ABI.

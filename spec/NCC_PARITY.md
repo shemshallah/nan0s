@@ -151,7 +151,9 @@ constants plus the `int8_t`..`uint64_t` typedefs; function-like macro
 definitions in headers are not seen by the pre-expansion macro pass; `double`
 is an 8-byte, 8-aligned `(hi,lo)` f32 pair with two-word loads/stores,
 calls/returns, varargs and `printf`; add/sub/mul/div use the pair correction
-and comparisons see both words (phase 3 of `spec/ABI64_DOUBLE_PLAN.md`); the
+and comparisons see both words, `scanf %lf` writes a full pair and
+`wcstod`/`wcstold` return `T_DOUBLE` (phases 3-4 of
+`spec/ABI64_DOUBLE_PLAN.md`); `printf` still formats the `hi` word; the
 in-guest `sin`/`cos` are float32 and
 not correctly rounded for every input, although the a1k0n donut first frame is
 now byte-identical to clang's double-trig build; C11 `<complex.h>` and VLAs
@@ -507,6 +509,7 @@ tools/ncc_abi_sizes.sh   sizeof/_Alignof/struct offsets (double 8/8)
 tools/ncc_abi_ll.sh      long long ABI: args/returns/varargs
 tools/ncc_abi_double.sh  double pair ABI: struct/array/call/varargs/union/++ --
 tools/ncc_double_calc.sh double-float add/sub/mul/div and pair compare
+tools/ncc_double_io.sh   %lf pair store, wcstod/wcstold, %f float
 tools/ncc_lex.sh    lexer, 98 tokens exact
 tools/ncc_m1.sh     expressions/variables/builtins, 11 lines exact
 tools/ncc_m2.sh     control flow/functions/recursion, 5 lines exact

@@ -377,6 +377,28 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; cs_store_d: store a double pair (value,0) for %lf
+cs_store_d:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#CS_SUP
+CMP r1,r0
+JMP[NE] @csstd_ok
+LD r1,r0,#CS_ARG
+CALL @ni_arg
+ST r1,r0,#CS_DST
+LD r2,r0,#CS_TMP
+MOVI r3,0
+CALL @ni_store64
+LD r1,r0,#CS_ARG
+ADD r1,r1,r13
+ST r1,r0,#CS_ARG
+csstd_ok:
+MOVI r1,1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; cs_dispatch: r1=conversion char -> r1=1/0
 cs_dispatch:
 ST r15,r14,0
@@ -491,7 +513,14 @@ CALL @cs_skipws
 CALL @cs_float
 CMP r1,r0
 JMP[EQ] @csd_fail
+LD r1,r0,#CS_LEN
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @csdf_d
 CALL @cs_store
+JMP @csd_d
+csdf_d:
+CALL @cs_store_d
 JMP @csd_d
 csds:
 CALL @cs_skipws

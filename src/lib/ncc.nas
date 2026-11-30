@@ -7695,7 +7695,7 @@ LA r2,@ncc_s_wcstod
 MOVI r3,6
 MOVI r4,#B_WCSTOD
 MOVI r5,2
-MOVI r6,#T_FLOAT
+MOVI r6,#T_DOUBLE
 CALL @ncc_add_builtin
 LA r1,0x78992741
 LA r2,@ncc_s_wcstof
@@ -7709,7 +7709,7 @@ LA r2,@ncc_s_wcstold
 MOVI r3,7
 MOVI r4,#B_WCSTOLD
 MOVI r5,2
-MOVI r6,#T_FLOAT
+MOVI r6,#T_DOUBLE
 CALL @ncc_add_builtin
 LA r1,0x4749493E
 LA r2,@ncc_s_wcscoll
