@@ -472,8 +472,10 @@ Agent rule:
       two-word ABI, varargs and `printf` plumbing are done (phases 1-2);
       phase 3 uses the pair correction for add/sub/mul/div and pair compare;
       phase 4 adds `scanf %lf` pair stores and double-returning
-      `wcstod`/`wcstold`.  True binary64 arithmetic and hi+lo formatting
-      (phase 6) remain.
+      `wcstod`/`wcstold`.  Phase 6 has started: `src/lib/f64.nas` implements
+      IEEE binary64 layout, f32<->f64 and classification (`f64_gate`);
+      true binary64 arithmetic/formatting and the ncc representation switch
+      remain.
 - [ ] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
       struct layout, function ABI, varargs.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.

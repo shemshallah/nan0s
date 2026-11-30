@@ -7,7 +7,10 @@ Add/sub/mul/div use the pair correction (`nix_dadd`/`dsub`/`dmul`/`ddiv`),
 comparisons use both words, `scanf %lf` stores a full pair, and
 `wcstod`/`wcstold` return `T_DOUBLE`.  `printf` still formats the `hi` word
 for bit-compatible expected output; true binary64 formatting/arithmetic is
-phase 6.  The line references below use the
+phase 6.  Phase 6 has started with `src/lib/f64.nas` (binary64 bit layout,
+f32<->f64, classification) and `tools/f64_gate.sh`; fast arithmetic, sqrt,
+conversions and the ncc representation switch are next.  The line references
+below use the
 pre-phase-1 baseline (`3eee07d`).
 
 Baseline used for line numbers: `3eee07d` ("ncc: 64-bit long long ABI
@@ -840,7 +843,14 @@ the runner; do not silently claim 76. `py_m1` remains an additional gate.
 
 ---
 
-### Phase 6 (optional, required for true binary64)
+### Phase 6 (optional, required for true binary64) — started
+
+Phase 6a is implemented: `src/lib/f64.nas` uses IEEE binary64 `(lo,hi)` words
+(bit 0 in the low word), with `f64_f2d`/`f64_d2f`, `f64_isnan`/`f64_isinf`,
+`f64_neg`/`f64_abs`, and the `f64_gate` vector gate.  The TCC NaN16 runtime
+already carries a C reference for `sf_add`/`sf_mul`/`sf_div`/`sf_cmp`; the
+next slice ports those to raw NaN assembly and adds `f64_sqrt`.
+
 
 Only if C-conformant `double` is required:
 
