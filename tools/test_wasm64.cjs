@@ -45,10 +45,13 @@ async function bootArch(browser, arch) {
     console.log('Initial native terminal ('+arch+'):', terminal);
     if(arch==='x86') assert.match(terminal,/NANIX POSIX shell/, 'restored state must contain the shell prompt');
     assert.deepEqual(errors,[]);
-    assert.ok(diskRequests.some(r=>new RegExp(disk+'\\.img\\.gz\\?').test(r.url)&&r.status===200),
-      'browser must load the compressed '+disk+' disk image');
-    if(arch==='x86') assert.ok(diskRequests.some(r=>/system32\.state\.gz\?/.test(r.url)&&r.status===200),
-      'fast browser must load the desktop snapshot');
+    if(arch==='x86'){
+      assert.ok(diskRequests.some(r=>/system32\.state\.gz\?/.test(r.url)&&r.status===200),
+        'fast browser must load the desktop snapshot');
+    }else{
+      assert.ok(diskRequests.some(r=>/system64\.img\.gz\?/.test(r.url)&&r.status===200),
+        'x86-64 browser must load the compressed disk image');
+    }
     assert.ok(!diskRequests.some(r=>new RegExp(disk+'\\.img\\?').test(r.url)),
       'browser must not download the uncompressed '+disk+' disk');
     console.log('BROWSER READY ('+arch+') '+((Date.now()-started)/1000).toFixed(2)+'s');

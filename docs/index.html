@@ -611,6 +611,7 @@
     var restoredState = !!state;
     status(restoredState ? "restoring verified NaN/0S desktop snapshot…" :
       "starting v86 with source IDE master and blank independent build output …");
+    if (restoredState) imageFingerprintEl.textContent = "desktop snapshot: verified state header";
     replicaReady = false;
     replicaBtn.disabled = true;
     // Only the guest NaN16 ATA driver writes this destination buffer.
@@ -995,10 +996,17 @@
 
   Promise.all([runtimeReady, imageVersion()]).then(function (ready) {
     var version = ready[1];
-    return Promise.all([fetchImage(version), fetchState(version)]);
+    return fetchState(version).then(function (state) {
+      if (state) return { state: state, image: null };
+      return fetchImage(version).then(function (image) { return { state: null, image: image }; });
+    });
   }).then(function (parts) {
     try {
-      boot(parts[0], parts[1]);
+      // The snapshot already contains the booted disk and RAM.  The drive
+      // buffers are placeholders of the same size; restore_state overwrites
+      // them, so the fast path never downloads the 4.3 MiB disk image.
+      var image = parts.image || new ArrayBuffer(4313088);
+      boot(image, parts.state);
     } catch (e) {
       status("cannot start v86: " + e.message, true);
     }
