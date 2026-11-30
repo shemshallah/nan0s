@@ -12,8 +12,8 @@
 ; Model descriptor (16 words, caller supplied):
 ;   +0 magic 0x4E4D4F44 ("NMOD") +1 version 1
 ;   +2 vocab (<=64) +3 dim (<=32) +4 embedding table ptr (f32 words)
-;   +5 norm weight ptr +6 q4 output blocks ptr +7 rows (== vocab)
-;   +8 eps bits +9 flags (1 = Q4 output) +10..15 reserved
+;   +5 norm weight ptr +6 output blocks ptr +7 rows (== vocab)
+;   +8 eps bits +9 flags (0/1 Q4, 2 Q5_0, 3 Q5_1) +10..15 reserved
 ;
 ; API:
 ;   nmod_rmsnorm r1=x r2=w r3=dim r4=eps_bits r5=out -> 0/-1
@@ -128,6 +128,10 @@ nmod_gemv_q4:
   JMP @nq4_gemv
 nmod_gemv_q8:
   JMP @nq8_gemv
+nmod_gemv_q5_0:
+  JMP @nq5_0_gemv
+nmod_gemv_q5_1:
+  JMP @nq5_1_gemv
 
 ; ---------------------------------------------------------------------------
 ; nmod_xorshift32: r1=seed -> r1=next (seed 0 maps to 0x12345678)
@@ -505,13 +509,39 @@ nmod_fw_cp:
   JMP @nmod_fw_cp
 nmod_fw_cpd:
 
-  ; Q4 projection
+  ; output projection selected by descriptor flags:
+  ;   0/1 Q4_0, 2 Q5_0, 3 Q5_1 (other flags fall back to Q4)
+  LD r5,r0,#NMD_TMP+60
+  LD r5,r5,9
+  MOVI r6,2
+  CMP r5,r6
+  JMP[EQ] @nmod_fw_q50
+  MOVI r6,3
+  CMP r5,r6
+  JMP[EQ] @nmod_fw_q51
   LD r1,r0,#NMD_TMP+60
   LD r1,r1,6
   LD r2,r0,#NMD_TMP+64
   LA r3,#NMD_ACTS
   LD r4,r0,#NMD_TMP+63
   CALL @nq4_gemv
+  JMP @nmod_fw_projd
+nmod_fw_q50:
+  LD r1,r0,#NMD_TMP+60
+  LD r1,r1,6
+  LD r2,r0,#NMD_TMP+64
+  LA r3,#NMD_ACTS
+  LD r4,r0,#NMD_TMP+63
+  CALL @nq5_0_gemv
+  JMP @nmod_fw_projd
+nmod_fw_q51:
+  LD r1,r0,#NMD_TMP+60
+  LD r1,r1,6
+  LD r2,r0,#NMD_TMP+64
+  LA r3,#NMD_ACTS
+  LD r4,r0,#NMD_TMP+63
+  CALL @nq5_1_gemv
+nmod_fw_projd:
   CMP r1,r0
   JMP[NE] @nmod_fw_bad
   MOVI r1,0

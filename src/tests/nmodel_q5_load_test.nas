@@ -1,0 +1,359 @@
+; nmodel_q5_load_test.nas - GGUF BF16/Q5 loader -> tiny model token step.
+;
+; Minimal GGUF v3 image with:
+;   embed.weight  BF16 [4,32]  -> ngguf_bf16_to_f32
+;   norm.weight   BF16 [32]    -> ngguf_bf16_to_f32
+;   proj.weight   Q5_0 [4,32]  -> ngguf_blocks_to_nq4 (4 nq5 blocks)
+;   proj1.weight  Q5_1 [4,32]  -> ngguf_blocks_to_nq4 (4 nq5 blocks)
+; The converted buffers feed nmod_forward with flags 2/3.  Embeddings and
+; norm weights are all 1.0; each Q5 row has one nonzero weight so the four
+; logits are 1/2/3/4 for Q5_0 and 17/18/19/20 for Q5_1.
+.org 0
+JMP @main
+.org 0x9000
+img:
+.word 0x46554747,0x00000003,0x00000004,0x00000000,0x00000001,0x00000000,0x00000011,0x00000000
+.word 0x656E6567,0x2E6C6172,0x67696C61,0x6E656D6E,0x00000474,0x00002000,0x00000C00,0x00000000
+.word 0x626D6500,0x772E6465,0x68676965,0x00000274,0x00000400,0x00000000,0x00002000,0x00000000
+.word 0x00001E00,0x00000000,0x00000000,0x00000B00,0x00000000,0x726F6E00,0x65772E6D,0x74686769
+.word 0x00000001,0x00000020,0x00000000,0x0000001E,0x00000100,0x00000000,0x0000000B,0x00000000
+.word 0x6A6F7270,0x6965772E,0x02746867,0x04000000,0x00000000,0x20000000,0x00000000,0x06000000
+.word 0x40000000,0x00000001,0x0C000000,0x00000000,0x70000000,0x316A6F72,0x6965772E,0x02746867
+.word 0x04000000,0x00000000,0x20000000,0x00000000,0x07000000,0xA0000000,0x00000001,0x00000000
+.word 0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80
+.word 0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80
+.word 0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80
+.word 0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80
+.word 0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80
+.word 0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80
+.word 0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80
+.word 0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80
+.word 0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80
+.word 0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80,0x3F803F80
+.word 0xFFFF3C00,0x0001FFFF,0x00000000,0x00000000,0x00000000,0x3C000000,0xFFFFFFFF,0x00000002
+.word 0x00000000,0x00000000,0x00000000,0xFFFF3C00,0x0003FFFF,0x00000000,0x00000000,0x00000000
+.word 0x3C000000,0xFFFFFFFF,0x00000004,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+.word 0x00003C00,0x00000001,0x00000001,0x00000000,0x00000000,0x00000000,0x00003C00,0x00000001
+.word 0x00000002,0x00000000,0x00000000,0x00000000,0x00003C00,0x00000001,0x00000003,0x00000000
+.word 0x00000000,0x00000000,0x00003C00,0x00000001,0x00000004,0x00000000,0x00000000,0x00000000
+
+.org 0xA000
+scap:
+.word 0
+stagev:
+.word 0
+ghdr:
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+gtens:
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+embed:
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+norm:
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+proj0:
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+proj1:
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+model:
+.word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+ids:
+.word 0,0,0,0
+logits:
+.word 0,0,0,0
+
+.org 0x10000
+.include "../lib/ngguf.nas"
+.include "../lib/nmodel.nas"
+
+main:
+MOVI r13,1
+MOVI r14,0x7000
+CALL @nobj_init
+LA r1,0x24000
+MOVI r2,0
+MOVI r3,768
+MOVI r4,0
+MOVI r5,1
+MOVI r6,0
+CALL @nkv_storage_create
+CMP r1,r0
+JMP[EQ] @fail
+ST r1,r0,@scap
+
+MOVI r1,1
+CALL @stage
+LA r1,@scap
+LD r1,r1,0
+LA r2,@ghdr
+LA r3,@gtens
+MOVI r4,4
+CALL @ngguf_parse
+CMP r1,r0
+JMP[NE] @fail
+LA r4,@ghdr
+LD r1,r4,#NG_H_MAGIC
+LA r2,#NG_MAGIC
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r4,#NG_H_VERSION
+MOVI r2,3
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r4,#NG_H_NTENSOR
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r4,#NG_H_PARSED
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r4,#NG_H_METAEND
+MOVI r2,57
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r4,#NG_H_INFOEND
+LA r2,255
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r4,#NG_H_DATAOFF
+LA r2,256
+CMP r1,r2
+JMP[NE] @fail
+
+; tensor 0: embed.weight BF16 [4,32], abs 256, size 256
+MOVI r1,2
+CALL @stage
+LA r6,@gtens
+LD r1,r6,#NG_T_DTYPE
+MOVI r2,#NG_DT_BF16
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_COUNT
+MOVI r2,128
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_SIZE
+LA r2,256
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_ABSOFF
+LA r2,256
+CMP r1,r2
+JMP[NE] @fail
+LA r1,@gtens
+LA r2,@embed
+MOVI r3,128
+CALL @ngguf_bf16_to_f32
+MOVI r3,128
+CMP r1,r3
+JMP[NE] @fail
+
+; tensor 1: norm.weight BF16 [32], abs 512, size 64
+MOVI r1,3
+CALL @stage
+LA r6,@gtens
+ADDI r6,r6,64
+LD r1,r6,#NG_T_DTYPE
+MOVI r2,#NG_DT_BF16
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_COUNT
+MOVI r2,32
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_SIZE
+MOVI r2,64
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_ABSOFF
+LA r2,512
+CMP r1,r2
+JMP[NE] @fail
+LA r1,@gtens
+ADDI r1,r1,64
+LA r2,@norm
+MOVI r3,32
+CALL @ngguf_bf16_to_f32
+MOVI r3,32
+CMP r1,r3
+JMP[NE] @fail
+
+; tensor 2: proj.weight Q5_0 [4,32], abs 576, 4 blocks, 88 bytes
+MOVI r1,4
+CALL @stage
+LA r6,@gtens
+ADDI r6,r6,128
+LD r1,r6,#NG_T_DTYPE
+MOVI r2,#NG_DT_Q5_0
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_BLOCKS
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_SIZE
+MOVI r2,88
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_ABSOFF
+LA r2,576
+CMP r1,r2
+JMP[NE] @fail
+LA r1,@gtens
+ADDI r1,r1,128
+LA r2,@proj0
+MOVI r3,4
+CALL @ngguf_blocks_to_nq4
+MOVI r3,4
+CMP r1,r3
+JMP[NE] @fail
+
+; tensor 3: proj1.weight Q5_1 [4,32], abs 664, 4 blocks, 96 bytes
+MOVI r1,5
+CALL @stage
+LA r6,@gtens
+ADDI r6,r6,192
+LD r1,r6,#NG_T_DTYPE
+MOVI r2,#NG_DT_Q5_1
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_BLOCKS
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_SIZE
+MOVI r2,96
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r6,#NG_T_ABSOFF
+LA r2,672
+CMP r1,r2
+JMP[NE] @fail
+LA r1,@gtens
+ADDI r1,r1,192
+LA r2,@proj1
+MOVI r3,4
+CALL @ngguf_blocks_to_nq4
+MOVI r3,4
+CMP r1,r3
+JMP[NE] @fail
+
+; model descriptor: vocab 4, dim 32, Q5_0 flags=2
+MOVI r1,6
+CALL @stage
+LA r1,@model
+LA r2,#NMD_MAGIC
+ST r2,r1,0
+MOVI r2,1
+ST r2,r1,1
+MOVI r2,4
+ST r2,r1,2
+MOVI r2,32
+ST r2,r1,3
+LA r2,@embed
+ST r2,r1,4
+LA r2,@norm
+ST r2,r1,5
+LA r2,@proj0
+ST r2,r1,6
+MOVI r2,4
+ST r2,r1,7
+ST r0,r1,8
+MOVI r2,2
+ST r2,r1,9
+LA r2,@ids
+ST r0,r2,0
+MOVI r3,1
+ST r3,r2,1
+MOVI r3,2
+ST r3,r2,2
+MOVI r3,3
+ST r3,r2,3
+
+LA r1,@model
+LA r2,@ids
+MOVI r3,4
+LA r4,@logits
+CALL @nmod_forward
+CMP r1,r0
+JMP[NE] @fail
+LA r5,@logits
+LD r1,r5,0
+LA r2,0x3F800000
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r5,1
+LA r2,0x40000000
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r5,2
+LA r2,0x40400000
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r5,3
+LA r2,0x40800000
+CMP r1,r2
+JMP[NE] @fail
+
+; switch to Q5_1 flags=3
+MOVI r1,7
+CALL @stage
+LA r1,@model
+LA r2,@proj1
+ST r2,r1,6
+MOVI r2,3
+ST r2,r1,9
+LA r1,@model
+LA r2,@ids
+MOVI r3,4
+LA r4,@logits
+CALL @nmod_forward
+CMP r1,r0
+JMP[NE] @fail
+LA r5,@logits
+LD r1,r5,0
+LA r2,0x41880000
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r5,1
+LA r2,0x41900000
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r5,2
+LA r2,0x41980000
+CMP r1,r2
+JMP[NE] @fail
+LD r1,r5,3
+LA r2,0x41A00000
+CMP r1,r2
+JMP[NE] @fail
+
+MOVI r1,79
+PUTC r1
+HALT
+
+fail:
+LA r2,@stagev
+LD r1,r2,0
+PUTC r1
+MOVI r1,70
+PUTC r1
+HALT
+
+stage:
+LA r2,@stagev
+ST r1,r2,0
+RET
+
+; ---------------------------------------------------------------------------
+; GGUF v3 image, 760 bytes, data at 256.

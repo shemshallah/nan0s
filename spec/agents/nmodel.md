@@ -170,6 +170,7 @@ the argmax; a dominant logit always wins.
 | Q5_0/Q5_1 nq5 blocks | 0.5/-0.5/7.5 and 5.25/4.75/8.75 exact dequant |
 | Q5 dots/GEMV | 29.5 and 49.75 exact; repeated block catches 6/7-word strides |
 | Q5/BF16 GGUF conversion | 22/24-byte blocks and 2-byte BF16 -> F6/f32 exact |
+| loader -> model | BF16 embed/norm + Q5 projections -> logits 1/2/3/4, 17/18/19/20 |
 
 ## Exact gate output
 
