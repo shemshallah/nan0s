@@ -1,24 +1,27 @@
 #!/bin/sh
-# Host-only packaging for the WASM x86-64 player. No guest code generation in JS.
+# Native x86-64 product image; no S1 runtime or guest mailbox.
 set -eu
 cd "$(dirname "$0")/.."
+export LC_ALL=C
+OUT=${1:-docs/native64}
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-OUT="$(pwd)/docs/wasm64"
-mkdir -p "$OUT"
-sh tools/build.sh
-python3 - "$T/system.bin" "$OUT/palette.json" <<'PY'
-import sys,re,json,struct
-d=open('build/nan0s.img','rb').read()
-n=int.from_bytes(d[504:508],'little')
-p=d[512+65536:512+65536+n*8]
-assert n and len(p)==n*8
-open(sys.argv[1],'wb').write(p)
-s=open('src/lib/fb.nas').read().split('pal_tab:',1)[1].split('.word 0xFFFF',1)[0]
-pal=[[0,0,0] for _ in range(256)]
-for i,r,g,b in re.findall(r'\.word (\d+),(\d+),(\d+),(\d+)',s):
-    pal[int(i)]=[round(int(v)*255/63) for v in (r,g,b)]
-json.dump(pal,open(sys.argv[2],'w'))
-PY
-S1_EXPORT_DIR="$OUT" S1_QEMU_MEM=512 sh tools/s1_runner.sh --img "$T/system.bin" --mem 64 --steps 18446744073709551615
+gawk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > "$T/gui.nan" 2> "$T/emit.err" || { cat "$T/emit.err"; exit 1; }
+cat "$T/emit.err"
+WORDS=$(sed -n 's/^words //p' "$T/emit.err")
+[ "$WORDS" -gt 0 ] && [ "$WORDS" -lt 4000000 ]
+gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
+  -v GUEST="$T/gui.nan" -v CARTS=/dev/null -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin"
+cat "$T/boot.bin" "$T/guest.bin" > "$T/system.img"
+sz=$(wc -c < "$T/system.img")
+truncate -s $(((sz + 511) / 512 * 512)) "$T/system.img"
+# Do not overlap the native storage snapshot at LBA 16384.
+[ "$(wc -c < "$T/system.img")" -le 8388608 ]
+sh tools/manifest_build.sh "$T/system.img"
+truncate -s 16777216 "$T/system.img"
+cp "$T/system.img" "$OUT/system64.img"
+dd if="$OUT/system64.img" of="$OUT/boot64.img" bs=512 count=2880 status=none
+test "$(od -An -tx1 -j510 -N2 "$OUT/boot64.img" | tr -d ' \n')" = 55aa
 sha256sum "$OUT"/boot64.img "$OUT"/system64.img

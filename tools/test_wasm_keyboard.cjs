@@ -117,7 +117,7 @@ async function main() {
   for (let i = 0; i < 10 && !emulator; ++i) await new Promise(resolve => setImmediate(resolve));
   assert.ok(emulator, 'Browser did not boot after image fetch');
   assert.equal(fetches.length, 1, 'Only one guest image fetch expected');
-  assert.match(fetches[0].url, /^nan0s\.img\?guest=[0-9]+$/, 'Guest URL must bust stale cached disk');
+  assert.match(fetches[0].url, /^native64\/system64\.img\?guest=[0-9]+$/, 'Guest URL must bust stale cached disk');
   assert.equal(fetches[0].opts.cache, 'no-store', 'Guest disk must bypass the browser HTTP cache');
   assert.match(elements['image-fingerprint'].textContent, /guest disk: 1474560 bytes/,
     'The page must identify the exact fetched disk to help detect stale images');

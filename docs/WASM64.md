@@ -1,25 +1,9 @@
 # Native x86-64 browser target
 
-The previous v86 player uses an i386 hardware runtime. Upstream v86 does not
-implement x86-64 long mode. The experimental player uses a pinned v86_64 fork,
-commit `c394574477b57eadfc859f593b4aecb08fa37cb6`.
+The root Pages launcher boots the actual native `src/native/nan16_x64.nan` core and `src/gui/gui_sched_boot.nas` guest. It does not boot S1, a C runtime, or a JavaScript desktop.
 
-- `tools/build_wasm64.sh` rebuilds the normal system, extracts its complete
-  NaN-word payload, and packages it with the existing S1 x86-64 boot fixture.
-- The floppy contains S1; the IDE disk contains the actual system word image.
-  This is not the original legacy floppy relabeled as a 64-bit image.
-- S1 indexed VRAM is read at physical 0x11000000. The host uses the guest's
-  source palette; it does not reconstruct native widgets.
-- Raw NaN mailbox at word 0xE8000 carries guest readiness, dimensions, and a
-  256-byte host-to-guest PS/2 ring. Both the existing keyboard driver and
-  native click dispatch consume it. There is no new C kernel code.
-- Browser mode uses 512 MiB emulated physical RAM and 64 MiB of C payload
-  space, keeping the S1 VRAM outside the guest's NaN-word arena.
-- The normal URL selects 64-bit only when the browser acceptance gate has
-  published a verified manifest. Use `?arch=32` to retain the old player.
-
-The S1 port is not full device parity: its existing ATA/PS2, graphics pixel
-read, timing, and other services have limitations. The 64-bit browser gate
-requires actual rendered framebuffer colors, a guest terminal response to
-keyboard input, and a guest Settings window response. It does not certify
-self-replication, full C editor, native PS/2 drivers, or all applications.
+- `tools/build_wasm64.sh` uses the same raw native GOLD and signed image layout as the native QEMU GUI gate. The 1.44 MiB boot window is separate from the 16 MiB IDE image with its writable snapshot area at LBA 16384.
+- The browser uses the pinned long-mode v86_64 fork (c394574477b57eadfc859f593b4aecb08fa37cb6), local BIOS, real VGA and PS/2 devices, and 512 MiB emulated RAM.
+- The root launcher retains the previous mobile keyboard, function keys, zoom, fullscreen and native touch transport. No S1 memory mailbox is used by the browser.
+- The native QEMU gate tests first startup and persistent reboot on copies of the published disks. The mobile Chromium gate requires the native N64 OK and shell serial banners, a 1024x768 VGA framebuffer, and a Terminal response to PS/2.
+- Only after both gates pass does CI commit the native disk/runtime assets to docs/native64. Browser persistence across reload, compiler/replication, and full GUI interaction still require separate acceptance testing.

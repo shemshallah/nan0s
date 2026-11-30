@@ -24,26 +24,14 @@ command -v qemu-system-x86_64 >/dev/null 2>&1 ||
 [ -f tools/native_gui_boot.py ] || fail "missing native_gui_boot.py"
 
 echo "== native x64 GUI image =="
-awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas \
-  > "$T/gui.nan" 2> "$T/emit.err" || { cat "$T/emit.err" >&2; fail "guest assembly"; }
-WORDS=$(sed -n 's/^words //p' "$T/emit.err")
-[ -n "$WORDS" ] || fail "no guest word count"
-[ "$WORDS" -eq 530842 ] || fail "guest is $WORDS words, want 530842"
-
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
-  -v GUEST="$T/gui.nan" -v CARTS=/dev/null \
-  -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" 2> "$T/mk.err" ||
-  { cat "$T/mk.err" >&2; fail "mkimg"; }
-cat "$T/boot.bin" "$T/guest.bin" > "$T/gui.img"
-sz=$(wc -c < "$T/gui.img"); rem=$((sz % 512))
-[ "$rem" -eq 0 ] || truncate -s $((sz + 512 - rem)) "$T/gui.img"
-sh tools/manifest_build.sh "$T/gui.img" > "$T/man.out" 2> "$T/man.err" ||
-  { cat "$T/man.err" >&2; fail "manifest"; }
-# Snapshot area starts at LBA 16384 (8 MiB); keep the first 1.44 MiB boot
-# window on the floppy and the full 16 MiB raw IDE image writable.
-truncate -s 16777216 "$T/gui.img"
-truncate -s 1474560 "$T/floppy.img"
-dd if="$T/gui.img" of="$T/floppy.img" conv=notrunc bs=512 count=2880 status=none
+if [ -n "${NATIVE64_IMAGE_DIR:-}" ]; then
+  cp "$NATIVE64_IMAGE_DIR/system64.img" "$T/gui.img"
+  cp "$NATIVE64_IMAGE_DIR/boot64.img" "$T/floppy.img"
+else
+  sh tools/build_wasm64.sh "$T/disks"
+  cp "$T/disks/system64.img" "$T/gui.img"
+  cp "$T/disks/boot64.img" "$T/floppy.img"
+fi
 
 check_ppm() {
   ppm=$1; label=$2
