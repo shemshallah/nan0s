@@ -3632,3 +3632,611 @@ Print Assumptions Scan_regN8.
 Print Assumptions scan_to_nat_shl.
 Print Assumptions scan_mod32N_succ.
 Print Assumptions scan_add_k_zero.
+
+
+(** ** The nine-instruction scan step *)
+
+Definition Scan1 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Scan c K j r7 r9) (pCMP 8 6).
+Definition Scan2 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Scan1 c K j r7 r9) (pJMP pGE 81).
+Definition Scan3 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Scan2 c K j r7 r9) (pSHL 7 8 3).
+Definition Scan4 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Scan3 c K j r7 r9) (pADD 7 7 5).
+Definition Scan5 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Scan4 c K j r7 r9) (pLD 9 7 0).
+Definition Scan6 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Scan5 c K j r7 r9) (pCMP 9 1).
+Definition Scan7 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Scan6 c K j r7 r9) (pJMP pNE 79).
+Definition Scan8 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Scan7 c K j r7 r9) (pADD 8 8 13).
+Definition Scan9 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Scan8 c K j r7 r9) (pJMP pALWAYS 47).
+
+Lemma Scan1_halted :
+  forall c K j r7 r9, lp_halted (Scan1 c K j r7 r9) = false.
+Proof.
+  intros. unfold Scan1. change (lp_halted (Scan c K j r7 r9) = false).
+  exact (Scan_halted c K j r7 r9).
+Qed.
+Lemma Scan2_halted :
+  forall c K j r7 r9, lp_halted (Scan2 c K j r7 r9) = false.
+Proof.
+  intros. unfold Scan2. change (lp_halted (Scan1 c K j r7 r9) = false).
+  exact (Scan1_halted c K j r7 r9).
+Qed.
+Lemma Scan3_halted :
+  forall c K j r7 r9, lp_halted (Scan3 c K j r7 r9) = false.
+Proof.
+  intros. unfold Scan3. change (lp_halted (Scan2 c K j r7 r9) = false).
+  exact (Scan2_halted c K j r7 r9).
+Qed.
+Lemma Scan4_halted :
+  forall c K j r7 r9, lp_halted (Scan4 c K j r7 r9) = false.
+Proof.
+  intros. unfold Scan4. change (lp_halted (Scan3 c K j r7 r9) = false).
+  exact (Scan3_halted c K j r7 r9).
+Qed.
+Lemma Scan5_halted :
+  forall c K j r7 r9, lp_halted (Scan5 c K j r7 r9) = false.
+Proof.
+  intros. unfold Scan5. change (lp_halted (Scan4 c K j r7 r9) = false).
+  exact (Scan4_halted c K j r7 r9).
+Qed.
+Lemma Scan6_halted :
+  forall c K j r7 r9, lp_halted (Scan6 c K j r7 r9) = false.
+Proof.
+  intros. unfold Scan6. change (lp_halted (Scan5 c K j r7 r9) = false).
+  exact (Scan5_halted c K j r7 r9).
+Qed.
+Lemma Scan7_halted :
+  forall c K j r7 r9, lp_halted (Scan7 c K j r7 r9) = false.
+Proof.
+  intros. unfold Scan7. change (lp_halted (Scan6 c K j r7 r9) = false).
+  exact (Scan6_halted c K j r7 r9).
+Qed.
+Lemma Scan8_halted :
+  forall c K j r7 r9, lp_halted (Scan8 c K j r7 r9) = false.
+Proof.
+  intros. unfold Scan8. change (lp_halted (Scan7 c K j r7 r9) = false).
+  exact (Scan7_halted c K j r7 r9).
+Qed.
+Lemma Scan9_halted :
+  forall c K j r7 r9, lp_halted (Scan9 c K j r7 r9) = false.
+Proof.
+  intros. unfold Scan9. change (lp_halted (Scan8 c K j r7 r9) = false).
+  exact (Scan8_halted c K j r7 r9).
+Qed.
+
+Lemma Scan1_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Scan1 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Scan1. rewrite literal_lp_mem_pCMP.
+  exact (Scan_decode c K j r7 r9 pc H).
+Qed.
+Lemma Scan2_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Scan2 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Scan2. rewrite literal_lp_mem_pJMP.
+  exact (Scan1_decode c K j r7 r9 pc H).
+Qed.
+Lemma Scan3_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Scan3 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Scan3. rewrite literal_lp_mem_pSHL.
+  exact (Scan2_decode c K j r7 r9 pc H).
+Qed.
+Lemma Scan4_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Scan4 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Scan4. rewrite literal_lp_mem_pADD.
+  exact (Scan3_decode c K j r7 r9 pc H).
+Qed.
+Lemma Scan5_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Scan5 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Scan5. rewrite literal_lp_mem_pLD.
+  exact (Scan4_decode c K j r7 r9 pc H).
+Qed.
+Lemma Scan6_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Scan6 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Scan6. rewrite literal_lp_mem_pCMP.
+  exact (Scan5_decode c K j r7 r9 pc H).
+Qed.
+Lemma Scan7_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Scan7 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Scan7. rewrite literal_lp_mem_pJMP.
+  exact (Scan6_decode c K j r7 r9 pc H).
+Qed.
+Lemma Scan8_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Scan8 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Scan8. rewrite literal_lp_mem_pADD.
+  exact (Scan7_decode c K j r7 r9 pc H).
+Qed.
+Lemma Scan9_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Scan9 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Scan9. rewrite literal_lp_mem_pJMP.
+  exact (Scan8_decode c K j r7 r9 pc H).
+Qed.
+
+Lemma Scan1_length :
+  forall c K j r7 r9, List.length (lp_reg (Scan1 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Scan1. rewrite lp_exec_reg_length.
+  exact (Scan_length c K j r7 r9).
+Qed.
+Lemma Scan2_length :
+  forall c K j r7 r9, List.length (lp_reg (Scan2 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Scan2. rewrite lp_exec_reg_length.
+  exact (Scan1_length c K j r7 r9).
+Qed.
+Lemma Scan3_length :
+  forall c K j r7 r9, List.length (lp_reg (Scan3 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Scan3. rewrite lp_exec_reg_length.
+  exact (Scan2_length c K j r7 r9).
+Qed.
+Lemma Scan4_length :
+  forall c K j r7 r9, List.length (lp_reg (Scan4 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Scan4. rewrite lp_exec_reg_length.
+  exact (Scan3_length c K j r7 r9).
+Qed.
+Lemma Scan5_length :
+  forall c K j r7 r9, List.length (lp_reg (Scan5 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Scan5. rewrite lp_exec_reg_length.
+  exact (Scan4_length c K j r7 r9).
+Qed.
+Lemma Scan6_length :
+  forall c K j r7 r9, List.length (lp_reg (Scan6 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Scan6. rewrite lp_exec_reg_length.
+  exact (Scan5_length c K j r7 r9).
+Qed.
+Lemma Scan7_length :
+  forall c K j r7 r9, List.length (lp_reg (Scan7 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Scan7. rewrite lp_exec_reg_length.
+  exact (Scan6_length c K j r7 r9).
+Qed.
+Lemma Scan8_length :
+  forall c K j r7 r9, List.length (lp_reg (Scan8 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Scan8. rewrite lp_exec_reg_length.
+  exact (Scan7_length c K j r7 r9).
+Qed.
+
+Lemma Scan1_pc :
+  forall c K j r7 r9, lp_pc (Scan1 c K j r7 r9) = 48.
+Proof.
+  intros. unfold Scan1.
+  change (S (lp_pc (Scan c K j r7 r9)) = 48).
+  rewrite (Scan_pc c K j r7 r9). reflexivity.
+Qed.
+
+Lemma Scan1_k :
+  forall c K j r7 r9, j < 40 -> lp_k (Scan1 c K j r7 r9) = 1.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan1.
+  change (pack_k
+    (N.eqb (lget_regN (lp_reg (Scan c K j r7 r9)) 8)
+           (lget_regN (lp_reg (Scan c K j r7 r9)) 6))
+    (N.ltb (lget_regN (lp_reg (Scan c K j r7 r9)) 8)
+           (lget_regN (lp_reg (Scan c K j r7 r9)) 6)) = 1).
+  rewrite (Scan_regN8 c K j r7 r9).
+  rewrite (Scan_regN6 c K j r7 r9).
+  assert (Hlt : (N.of_nat j < 184%N)%N).
+  { apply N_lt_of_to_nat_lt. rewrite Nat2N.id. change (j < 184). lia. }
+  assert (Heqb : N.eqb (N.of_nat j) 184%N = false).
+  { apply N.eqb_neq. intro Heq. rewrite Heq in Hlt.
+    exact (N.lt_irrefl _ Hlt). }
+  assert (Hltb : N.ltb (N.of_nat j) 184%N = true).
+  { exact (proj2 (N.ltb_lt _ _) Hlt). }
+  rewrite Heqb, Hltb. reflexivity.
+Qed.
+
+Lemma Scan2_pc :
+  forall c K j r7 r9, j < 40 -> lp_pc (Scan2 c K j r7 r9) = 49.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan2.
+  change ((if pred_passes (pred_nat pGE) (lp_k (Scan1 c K j r7 r9))
+           then 81 else S (lp_pc (Scan1 c K j r7 r9))) = 49).
+  rewrite (Scan1_k c K j r7 r9 Hj).
+  rewrite (Scan1_pc c K j r7 r9). reflexivity.
+Qed.
+
+Lemma Scan3_pc :
+  forall c K j r7 r9, j < 40 -> lp_pc (Scan3 c K j r7 r9) = 50.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan3.
+  change (S (lp_pc (Scan2 c K j r7 r9)) = 50).
+  rewrite (Scan2_pc c K j r7 r9 Hj). reflexivity.
+Qed.
+
+Lemma Scan4_pc :
+  forall c K j r7 r9, j < 40 -> lp_pc (Scan4 c K j r7 r9) = 51.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan4.
+  change (S (lp_pc (Scan3 c K j r7 r9)) = 51).
+  rewrite (Scan3_pc c K j r7 r9 Hj). reflexivity.
+Qed.
+
+Lemma Scan5_pc :
+  forall c K j r7 r9, j < 40 -> lp_pc (Scan5 c K j r7 r9) = 52.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan5.
+  change (S (lp_pc (Scan4 c K j r7 r9)) = 52).
+  rewrite (Scan4_pc c K j r7 r9 Hj). reflexivity.
+Qed.
+
+Lemma Scan6_pc :
+  forall c K j r7 r9, j < 40 -> lp_pc (Scan6 c K j r7 r9) = 53.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan6.
+  change (S (lp_pc (Scan5 c K j r7 r9)) = 53).
+  rewrite (Scan5_pc c K j r7 r9 Hj). reflexivity.
+Qed.
+
+Lemma Scan2_regN8 :
+  forall c K j r7 r9, lget_regN (lp_reg (Scan2 c K j r7 r9)) 8 = N.of_nat j.
+Proof. intros. reflexivity. Qed.
+
+Lemma Scan2_regN5 :
+  forall c K j r7 r9, lget_regN (lp_reg (Scan2 c K j r7 r9)) 5 = N.of_nat 104.
+Proof. intros. reflexivity. Qed.
+
+Lemma Scan3_regN7 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Scan3 c K j r7 r9)) 7 = shl32N (N.of_nat j) 3.
+Proof.
+  intros. unfold Scan3.
+  change (lget_regN
+    (lset_word (lp_reg (Scan2 c K j r7 r9)) 7
+      (shl32N (lget_regN (lp_reg (Scan2 c K j r7 r9)) 8)
+        (3 mod 32))) 7 = shl32N (N.of_nat j) 3).
+  rewrite (lget_regN_lset_word_eq _ 7 _)
+    by (rewrite Scan2_length; lia).
+  rewrite (Scan2_regN8 c K j r7 r9). reflexivity.
+Qed.
+
+Lemma Scan3_regN5 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Scan3 c K j r7 r9)) 5 = N.of_nat 104.
+Proof.
+  intros. unfold Scan3.
+  change (lget_regN
+    (lset_word (lp_reg (Scan2 c K j r7 r9)) 7
+      (shl32N (lget_regN (lp_reg (Scan2 c K j r7 r9)) 8)
+        (3 mod 32))) 5 = N.of_nat 104).
+  rewrite (lget_regN_lset_word_neq _ 7 _ 5) by lia.
+  exact (Scan2_regN5 c K j r7 r9).
+Qed.
+
+Lemma Scan4_regN7 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Scan4 c K j r7 r9)) 7 =
+    mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104)).
+Proof.
+  intros. unfold Scan4.
+  change (lget_regN
+    (lset_word (lp_reg (Scan3 c K j r7 r9)) 7
+      (mod32N (N.add (lget_regN (lp_reg (Scan3 c K j r7 r9)) 7)
+                      (lget_regN (lp_reg (Scan3 c K j r7 r9)) 5)))) 7 =
+    mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104))).
+  rewrite (lget_regN_lset_word_eq _ 7 _)
+    by (rewrite Scan3_length; lia).
+  rewrite (Scan3_regN7 c K j r7 r9).
+  rewrite (Scan3_regN5 c K j r7 r9). reflexivity.
+Qed.
+
+Lemma Scan4_reg7 :
+  forall c K j r7 r9, j < 40 ->
+    lget_reg (lp_reg (Scan4 c K j r7 r9)) 7 = j * 8 + 104.
+Proof.
+  intros c K j r7 r9 Hj. unfold lget_reg.
+  rewrite (Scan4_regN7 c K j r7 r9).
+  rewrite to_nat_mod32N_add_small.
+  - rewrite (scan_to_nat_shl j Hj). rewrite Nat2N.id. reflexivity.
+  - rewrite (scan_to_nat_shl j Hj). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32).
+    apply scan_add104_lt_two32. exact Hj.
+Qed.
+
+Lemma Scan4_mem :
+  forall c K j r7 r9 a,
+    mem_get (lp_mem (Scan4 c K j r7 r9)) a =
+    mem_get (lp_mem (S30 c K)) a.
+Proof.
+  intros. unfold Scan4. rewrite literal_lp_mem_pADD.
+  unfold Scan3. rewrite literal_lp_mem_pSHL.
+  unfold Scan2. rewrite literal_lp_mem_pJMP.
+  unfold Scan1. rewrite literal_lp_mem_pCMP.
+  unfold Scan. reflexivity.
+Qed.
+
+Lemma Scan5_regN9 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Scan5 c K j r7 r9)) 9 =
+    word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j)).
+Proof.
+  intros. unfold Scan5.
+  change (lget_regN
+    (lset_word (lp_reg (Scan4 c K j r7 r9)) 9
+      (word_payload (mem_get (lp_mem (Scan4 c K j r7 r9))
+        (lget_reg (lp_reg (Scan4 c K j r7 r9)) 7 + 0)))) 9 =
+    word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j))).
+  rewrite (lget_regN_lset_word_eq _ 9 _)
+    by (rewrite Scan4_length; lia).
+  rewrite (Scan4_reg7 c K j r7 r9 ltac:(lia)).
+  change (word_payload
+    (mem_get (lp_mem (Scan4 c K j r7 r9)) (j * 8 + 104 + 0)) =
+    word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j))).
+  replace (j * 8 + 104 + 0)
+    with (fixture_table_base + 8 * j) by (unfold fixture_table_base; lia).
+  rewrite (Scan4_mem c K j r7 r9 (fixture_table_base + 8 * j)).
+  reflexivity.
+Qed.
+
+Lemma Scan5_regN1 :
+  forall c K j r7 r9, lget_regN (lp_reg (Scan5 c K j r7 r9)) 1 = 5%N.
+Proof.
+  intros. unfold Scan5, Scan4, Scan3, Scan2, Scan1, Scan.
+  change (lget_regN (lp_reg (S30 c K)) 1 = 5%N).
+  exact (S30_regN1 c K).
+Qed.
+
+Lemma Scan5_regN8 :
+  forall c K j r7 r9, lget_regN (lp_reg (Scan5 c K j r7 r9)) 8 = N.of_nat j.
+Proof. intros. reflexivity. Qed.
+
+Lemma Scan6_k :
+  forall c K j r7 r9, j < 40 -> lp_k (Scan6 c K j r7 r9) = 1.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan6.
+  change (pack_k
+    (N.eqb (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9)
+           (lget_regN (lp_reg (Scan5 c K j r7 r9)) 1))
+    (N.ltb (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9)
+           (lget_regN (lp_reg (Scan5 c K j r7 r9)) 1)) = 1).
+  rewrite (Scan5_regN9 c K j r7 r9).
+  rewrite (Scan5_regN1 c K j r7 r9).
+  rewrite (scan_table_word_eqb_5_false c K j Hj).
+  rewrite (scan_table_word_ltb_5_true c K j Hj).
+  reflexivity.
+Qed.
+
+Lemma Scan6_regN8 :
+  forall c K j r7 r9, lget_regN (lp_reg (Scan6 c K j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold Scan6.
+  change (lget_regN (lp_reg (Scan5 c K j r7 r9)) 8 = N.of_nat j).
+  exact (Scan5_regN8 c K j r7 r9).
+Qed.
+
+Lemma Scan7_regN8 :
+  forall c K j r7 r9, lget_regN (lp_reg (Scan7 c K j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold Scan7.
+  change (lget_regN (lp_reg (Scan6 c K j r7 r9)) 8 = N.of_nat j).
+  exact (Scan6_regN8 c K j r7 r9).
+Qed.
+
+Lemma Scan7_regN13 :
+  forall c K j r7 r9, lget_regN (lp_reg (Scan7 c K j r7 r9)) 13 = 1%N.
+Proof.
+  intros. unfold Scan7, Scan6, Scan5, Scan4, Scan3, Scan2, Scan1, Scan.
+  change (lget_regN (lp_reg (S30 c K)) 13 = 1%N).
+  exact (S30_regN13 c K).
+Qed.
+
+Lemma Scan7_pc :
+  forall c K j r7 r9, j < 40 -> lp_pc (Scan7 c K j r7 r9) = 79.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan7.
+  change ((if pred_passes (pred_nat pNE) (lp_k (Scan6 c K j r7 r9))
+           then 79 else S (lp_pc (Scan6 c K j r7 r9))) = 79).
+  rewrite (Scan6_k c K j r7 r9 Hj).
+  rewrite (Scan6_pc c K j r7 r9 Hj). reflexivity.
+Qed.
+
+Lemma Scan8_regN8 :
+  forall c K j r7 r9, j < 40 ->
+    lget_regN (lp_reg (Scan8 c K j r7 r9)) 8 = N.of_nat (j + 1).
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan8.
+  change (lget_regN
+    (lset_word (lp_reg (Scan7 c K j r7 r9)) 8
+      (mod32N (N.add (lget_regN (lp_reg (Scan7 c K j r7 r9)) 8)
+                      (lget_regN (lp_reg (Scan7 c K j r7 r9)) 13)))) 8 =
+    N.of_nat (j + 1)).
+  rewrite (lget_regN_lset_word_eq _ 8 _)
+    by (rewrite Scan7_length; lia).
+  rewrite (Scan7_regN8 c K j r7 r9).
+  rewrite (Scan7_regN13 c K j r7 r9).
+  apply scan_mod32N_succ. exact Hj.
+Qed.
+
+Lemma Scan8_k :
+  forall c K j r7 r9, j < 40 -> lp_k (Scan8 c K j r7 r9) = 0.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan8.
+  change (pack_k
+    (N.eqb (mod32N (N.add
+      (lget_regN (lp_reg (Scan7 c K j r7 r9)) 8)
+      (lget_regN (lp_reg (Scan7 c K j r7 r9)) 13))) 0%N)
+    (N.leb two32 (N.add
+      (lget_regN (lp_reg (Scan7 c K j r7 r9)) 8)
+      (lget_regN (lp_reg (Scan7 c K j r7 r9)) 13))) = 0).
+  rewrite (Scan7_regN8 c K j r7 r9).
+  rewrite (Scan7_regN13 c K j r7 r9).
+  apply scan_add_k_zero. exact Hj.
+Qed.
+
+Lemma Scan8_pc :
+  forall c K j r7 r9, j < 40 -> lp_pc (Scan8 c K j r7 r9) = 80.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan8.
+  change (S (lp_pc (Scan7 c K j r7 r9)) = 80).
+  rewrite (Scan7_pc c K j r7 r9 Hj). reflexivity.
+Qed.
+
+Lemma Scan9_pc :
+  forall c K j r7 r9, j < 40 -> lp_pc (Scan9 c K j r7 r9) = 47.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan9.
+  change ((if pred_passes (pred_nat pALWAYS) (lp_k (Scan8 c K j r7 r9))
+           then 47 else S (lp_pc (Scan8 c K j r7 r9))) = 47).
+  rewrite (Scan8_k c K j r7 r9 Hj).
+  rewrite (Scan8_pc c K j r7 r9 Hj). reflexivity.
+Qed.
+
+Lemma lp_run_succ :
+  forall n L, lp_halted L = false -> lp_run (S n) L = lp_run n (lp_step L).
+Proof.
+  intros. cbn [lp_run]. rewrite H. reflexivity.
+Qed.
+
+Lemma Scan_step1 :
+  forall c K j r7 r9, lp_step (Scan c K j r7 r9) = Scan1 c K j r7 r9.
+Proof.
+  intros. unfold lp_step, Scan1.
+  rewrite (Scan_pc c K j r7 r9).
+  rewrite (Scan_decode c K j r7 r9 47) by lia.
+  reflexivity.
+Qed.
+Lemma Scan_step2 :
+  forall c K j r7 r9, j < 40 ->
+    lp_step (Scan1 c K j r7 r9) = Scan2 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 Hj. unfold lp_step, Scan2.
+  rewrite (Scan1_pc c K j r7 r9).
+  rewrite (Scan1_decode c K j r7 r9 48) by lia.
+  reflexivity.
+Qed.
+Lemma Scan_step3 :
+  forall c K j r7 r9, j < 40 ->
+    lp_step (Scan2 c K j r7 r9) = Scan3 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 Hj. unfold lp_step, Scan3.
+  rewrite (Scan2_pc c K j r7 r9 Hj).
+  rewrite (Scan2_decode c K j r7 r9 49) by lia.
+  reflexivity.
+Qed.
+Lemma Scan_step4 :
+  forall c K j r7 r9, j < 40 ->
+    lp_step (Scan3 c K j r7 r9) = Scan4 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 Hj. unfold lp_step, Scan4.
+  rewrite (Scan3_pc c K j r7 r9 Hj).
+  rewrite (Scan3_decode c K j r7 r9 50) by lia.
+  reflexivity.
+Qed.
+Lemma Scan_step5 :
+  forall c K j r7 r9, j < 40 ->
+    lp_step (Scan4 c K j r7 r9) = Scan5 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 Hj. unfold lp_step, Scan5.
+  rewrite (Scan4_pc c K j r7 r9 Hj).
+  rewrite (Scan4_decode c K j r7 r9 51) by lia.
+  reflexivity.
+Qed.
+Lemma Scan_step6 :
+  forall c K j r7 r9, j < 40 ->
+    lp_step (Scan5 c K j r7 r9) = Scan6 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 Hj. unfold lp_step, Scan6.
+  rewrite (Scan5_pc c K j r7 r9 Hj).
+  rewrite (Scan5_decode c K j r7 r9 52) by lia.
+  reflexivity.
+Qed.
+Lemma Scan_step7 :
+  forall c K j r7 r9, j < 40 ->
+    lp_step (Scan6 c K j r7 r9) = Scan7 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 Hj. unfold lp_step, Scan7.
+  rewrite (Scan6_pc c K j r7 r9 Hj).
+  rewrite (Scan6_decode c K j r7 r9 53) by lia.
+  reflexivity.
+Qed.
+Lemma Scan_step8 :
+  forall c K j r7 r9, j < 40 ->
+    lp_step (Scan7 c K j r7 r9) = Scan8 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 Hj. unfold lp_step, Scan8.
+  rewrite (Scan7_pc c K j r7 r9 Hj).
+  rewrite (Scan7_decode c K j r7 r9 79) by lia.
+  reflexivity.
+Qed.
+Lemma Scan_step9 :
+  forall c K j r7 r9, j < 40 ->
+    lp_step (Scan8 c K j r7 r9) = Scan9 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 Hj. unfold lp_step, Scan9.
+  rewrite (Scan8_pc c K j r7 r9 Hj).
+  rewrite (Scan8_decode c K j r7 r9 80) by lia.
+  reflexivity.
+Qed.
+
+Lemma Scan_run_nine :
+  forall c K j r7 r9, j < 40 ->
+    lp_run 9 (Scan c K j r7 r9) = Scan9 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 Hj.
+  rewrite (lp_run_succ 8 (Scan c K j r7 r9)
+    (Scan_halted c K j r7 r9)).
+  rewrite (Scan_step1 c K j r7 r9).
+  rewrite (lp_run_succ 7 (Scan1 c K j r7 r9)
+    (Scan1_halted c K j r7 r9)).
+  rewrite (Scan_step2 c K j r7 r9 Hj).
+  rewrite (lp_run_succ 6 (Scan2 c K j r7 r9)
+    (Scan2_halted c K j r7 r9)).
+  rewrite (Scan_step3 c K j r7 r9 Hj).
+  rewrite (lp_run_succ 5 (Scan3 c K j r7 r9)
+    (Scan3_halted c K j r7 r9)).
+  rewrite (Scan_step4 c K j r7 r9 Hj).
+  rewrite (lp_run_succ 4 (Scan4 c K j r7 r9)
+    (Scan4_halted c K j r7 r9)).
+  rewrite (Scan_step5 c K j r7 r9 Hj).
+  rewrite (lp_run_succ 3 (Scan5 c K j r7 r9)
+    (Scan5_halted c K j r7 r9)).
+  rewrite (Scan_step6 c K j r7 r9 Hj).
+  rewrite (lp_run_succ 2 (Scan6 c K j r7 r9)
+    (Scan6_halted c K j r7 r9)).
+  rewrite (Scan_step7 c K j r7 r9 Hj).
+  rewrite (lp_run_succ 1 (Scan7 c K j r7 r9)
+    (Scan7_halted c K j r7 r9)).
+  rewrite (Scan_step8 c K j r7 r9 Hj).
+  rewrite (lp_run_succ 0 (Scan8 c K j r7 r9)
+    (Scan8_halted c K j r7 r9)).
+  rewrite (Scan_step9 c K j r7 r9 Hj).
+  reflexivity.
+Qed.
+
+Print Assumptions Scan6_k.
+Print Assumptions Scan_run_nine.
