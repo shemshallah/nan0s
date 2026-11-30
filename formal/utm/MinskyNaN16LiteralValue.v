@@ -3655,58 +3655,74 @@ Definition Scan8 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
 Definition Scan9 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
   lp_exec (Scan8 c K j r7 r9) (pJMP pALWAYS 47).
 
+Lemma lp_exec_cmp_halted :
+  forall L a b, lp_halted (lp_exec L (pCMP a b)) = lp_halted L.
+Proof. reflexivity. Qed.
+Lemma lp_exec_jmp_halted :
+  forall L p t, lp_halted (lp_exec L (pJMP p t)) = lp_halted L.
+Proof. reflexivity. Qed.
+Lemma lp_exec_shl_halted :
+  forall L d a imm, lp_halted (lp_exec L (pSHL d a imm)) = lp_halted L.
+Proof. reflexivity. Qed.
+Lemma lp_exec_add_halted :
+  forall L d a b, lp_halted (lp_exec L (pADD d a b)) = lp_halted L.
+Proof. reflexivity. Qed.
+Lemma lp_exec_ld_halted :
+  forall L d a imm, lp_halted (lp_exec L (pLD d a imm)) = lp_halted L.
+Proof. reflexivity. Qed.
+
 Lemma Scan1_halted :
   forall c K j r7 r9, lp_halted (Scan1 c K j r7 r9) = false.
 Proof.
-  intros. unfold Scan1. change (lp_halted (Scan c K j r7 r9) = false).
+  intros. unfold Scan1. rewrite lp_exec_cmp_halted.
   exact (Scan_halted c K j r7 r9).
 Qed.
 Lemma Scan2_halted :
   forall c K j r7 r9, lp_halted (Scan2 c K j r7 r9) = false.
 Proof.
-  intros. unfold Scan2. change (lp_halted (Scan1 c K j r7 r9) = false).
+  intros. unfold Scan2. rewrite lp_exec_jmp_halted.
   exact (Scan1_halted c K j r7 r9).
 Qed.
 Lemma Scan3_halted :
   forall c K j r7 r9, lp_halted (Scan3 c K j r7 r9) = false.
 Proof.
-  intros. unfold Scan3. change (lp_halted (Scan2 c K j r7 r9) = false).
+  intros. unfold Scan3. rewrite lp_exec_shl_halted.
   exact (Scan2_halted c K j r7 r9).
 Qed.
 Lemma Scan4_halted :
   forall c K j r7 r9, lp_halted (Scan4 c K j r7 r9) = false.
 Proof.
-  intros. unfold Scan4. change (lp_halted (Scan3 c K j r7 r9) = false).
+  intros. unfold Scan4. rewrite lp_exec_add_halted.
   exact (Scan3_halted c K j r7 r9).
 Qed.
 Lemma Scan5_halted :
   forall c K j r7 r9, lp_halted (Scan5 c K j r7 r9) = false.
 Proof.
-  intros. unfold Scan5. change (lp_halted (Scan4 c K j r7 r9) = false).
+  intros. unfold Scan5. rewrite lp_exec_ld_halted.
   exact (Scan4_halted c K j r7 r9).
 Qed.
 Lemma Scan6_halted :
   forall c K j r7 r9, lp_halted (Scan6 c K j r7 r9) = false.
 Proof.
-  intros. unfold Scan6. change (lp_halted (Scan5 c K j r7 r9) = false).
+  intros. unfold Scan6. rewrite lp_exec_cmp_halted.
   exact (Scan5_halted c K j r7 r9).
 Qed.
 Lemma Scan7_halted :
   forall c K j r7 r9, lp_halted (Scan7 c K j r7 r9) = false.
 Proof.
-  intros. unfold Scan7. change (lp_halted (Scan6 c K j r7 r9) = false).
+  intros. unfold Scan7. rewrite lp_exec_jmp_halted.
   exact (Scan6_halted c K j r7 r9).
 Qed.
 Lemma Scan8_halted :
   forall c K j r7 r9, lp_halted (Scan8 c K j r7 r9) = false.
 Proof.
-  intros. unfold Scan8. change (lp_halted (Scan7 c K j r7 r9) = false).
+  intros. unfold Scan8. rewrite lp_exec_add_halted.
   exact (Scan7_halted c K j r7 r9).
 Qed.
 Lemma Scan9_halted :
   forall c K j r7 r9, lp_halted (Scan9 c K j r7 r9) = false.
 Proof.
-  intros. unfold Scan9. change (lp_halted (Scan8 c K j r7 r9) = false).
+  intros. unfold Scan9. rewrite lp_exec_jmp_halted.
   exact (Scan8_halted c K j r7 r9).
 Qed.
 
