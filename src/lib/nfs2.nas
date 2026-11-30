@@ -18,7 +18,7 @@
 ;   nfs_save                     -> r1=0 snapshot saved / -1 error
 ;   nfs_load                     -> r1=1 valid snapshot loaded / 0 absent
 ;   nfs_sync                     -> mutation hook, same body as nfs_save
-.equ NFS_BASE    2250000
+.equ NFS_BASE    0x88000
 .equ NFS_MAGIC   0x4E504146
 .equ NFS_MAX     64
 .equ NFS_CAP     400000

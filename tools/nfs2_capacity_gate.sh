@@ -14,6 +14,9 @@ CLI=${NFS2_CAPACITY_RUNNER:-aarch64/android/nan_cli}
 [ -x "$CLI" ] || (cd aarch64/android && make -s nan_cli)
 STEPS=${NFS2_CAPACITY_STEPS:-1000000000}
 
+# This stress layout uses a dedicated 8 MiB arena above the test's source
+# buffer at 0x200000; keep the historical base for this gate only.
+export NFS_BASE=2250000
 export NFS_MAX=512
 export NFS_CAP=8388608
 awk -f tools/nmk.awk -v CMD=emit src/tests/nfs2_capacity_test.nas > "$T/cap.nan"

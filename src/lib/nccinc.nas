@@ -35,10 +35,13 @@
 .equ INC_MAXDEPTH  16
 .equ INC_FRAME     12          ; words: 8 path words + L_WP/L_BI/L_LINE
 .equ INC_STKW      0xF0834       ; word address of the frame stack
-.equ INC_NAMEB     248000      ; byte buffers (word 62000)
-.equ INC_PATHB     248032
-.equ INC_TMPB      248064
-.equ INC_STKB      248400      ; byte address of INC_STKW
+; Keep the include buffers in the same high scratch window as the frames.
+; The old low byte addresses (248000..) overlapped GUI cart code and the
+; frame byte address did not match INC_STKW, so quoted includes read garbage.
+.equ INC_STKB      0x3C20D0      ; byte address of INC_STKW (0xF0834*4)
+.equ INC_NAMEB     0x3C2400
+.equ INC_PATHB     0x3C2420
+.equ INC_TMPB      0x3C2440
 
 ; error codes used by this file
 .equ INC_E_MISSING 0x90
