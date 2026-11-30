@@ -790,7 +790,7 @@ Lemma add_bound_small : 4096 + 166 < two16_nat.
 Proof.
   unfold two16_nat.
   apply Nat.lt_le_trans with (m := 2 ^ 13).
-  - change (4096 + 166 < 8192). lia.
+  - apply Nat.ltb_lt. vm_compute. reflexivity.
   - apply Nat.pow_le_mono_r; lia.
 Qed.
 
