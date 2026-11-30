@@ -25,10 +25,21 @@ const {chromium}=require('playwright');
   }
   assert.ok(ready,'Native desktop must complete initialization and show >=4 actual VGA colors');
   assert.ok(a[1]>=4&&a[2]>=5000,'Native VGA must display desktop colors');
+
+  console.log('Initial native terminal:', await page.evaluate(()=>window.native64Terminal()));
   await page.locator('#type').fill('help');await page.locator('#type').press('Enter');
-  let changed=false;
-  for(let i=0;i<20;i++){await page.waitForTimeout(1000);const z=await snap();if(z&&z[0]!==a[0]&&z[1]>=4){changed=true;break;}}
+  let changed=false, transcript='';
+  for(let i=0;i<30;i++){
+    await page.waitForTimeout(1000);
+    const z=await snap();
+    transcript=await page.evaluate(()=>window.native64Terminal());
+    changed=changed||!!(z&&z[0]!==a[0]&&z[1]>=4);
+    if(i%5===0)console.log('native input sample',i,JSON.stringify({transcript,core:await page.evaluate(()=>window.native64Diagnostics())}));
+    if(changed&&transcript.includes('> help')&&transcript.includes('commands:'))break;
+  }
   assert.ok(changed,'Native Terminal must respond to PS/2 input');
+  assert.ok(transcript.includes('> help')&&transcript.includes('commands:'),'Native Terminal must execute help and emit actual command output');
+  console.log('Verified native terminal:',transcript);
   assert.deepEqual(errors,[]);
   console.log('PASS native x86-64 NaN core: BIOS, ATA, first desktop draw, VGA, serial and PS/2');
  }finally{

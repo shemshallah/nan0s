@@ -528,7 +528,21 @@
     if (typeof location !== "undefined" && new URLSearchParams(location.search).has("diagnostics")) {
       window.native64Diagnostics = function () {
         var m = new DataView(emulator.read_memory(0x8000, 256).slice().buffer);
-        return {steps:m.getUint32(0x44,true), width:m.getUint32(0x68,true), height:m.getUint32(0x6c,true), framebuffer:m.getUint32(0x90,true).toString(16), rawKeyboard:m.getUint8(0x9c)};
+        return {steps:m.getUint32(0x44,true), width:m.getUint32(0x68,true), height:m.getUint32(0x6c,true), framebuffer:m.getUint32(0x90,true).toString(16), rawKeyboard:m.getUint8(0x9c), ringHead:m.getUint8(0x64),ringTail:m.getUint8(0x65)};
+      };
+      window.native64Terminal = function () {
+        var bytes = emulator.read_memory(0x400000, 128*64*8);
+        var view = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+        var rows = [];
+        for (var y=0;y<64;y++) {
+          var line="";
+          for(var x=0;x<128;x++) {
+            var ch=view.getUint32((y*128+x)*8+2,true);
+            line+=ch>=32&&ch<127?String.fromCharCode(ch):" ";
+          }
+          rows.push(line.trimEnd());
+        }
+        return rows.filter(Boolean).join("\n");
       };
     }
     emulator.add_listener("emulator-ready", function () {

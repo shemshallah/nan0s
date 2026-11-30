@@ -27,7 +27,7 @@ jobs:
         run: NATIVE64_IMAGE_DIR="$PWD/docs/native64" sh tools/nan0s_gui64_native_gate.sh
       - name: Cache pinned long-mode emulator binaries
         id: v86_cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: .ci-v86-native64
           key: v86-native64-ubuntu24-c394574477b57eadfc859f593b4aecb08fa37cb6-lib-v1
@@ -41,6 +41,12 @@ jobs:
           make all build/v86-fallback.wasm
           mkdir -p "$GITHUB_WORKSPACE/.ci-v86-native64"
           cp build/libv86.js build/v86.wasm build/v86-fallback.wasm bios/seabios.bin bios/vgabios.bin "$GITHUB_WORKSPACE/.ci-v86-native64/"
+      - name: Save emulator binaries immediately after successful compilation
+        if: steps.v86_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-v86-native64
+          key: v86-native64-ubuntu24-c394574477b57eadfc859f593b4aecb08fa37cb6-lib-v1
       - name: Install pinned emulator binaries
         run: cp .ci-v86-native64/* docs/native64/
       - name: Boot native core in mobile Chromium

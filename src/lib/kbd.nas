@@ -7,6 +7,9 @@
 ; event = code | mods<<16 ; F1..F12 = 0x101..0x10C, arrows = 0x110..0x113.
 ; NaN/0S virtual F0: otherwise-unmapped PS/2 Set-1 scancode 0x54 -> 0x100.
 ; F11/F12 remain standard Set-1 0x57/0x58 -> 0x10B/0x10C.
+; Native x64 currently runs with IF clear and no installed IRQ1 handler.
+; Build-time hardware policy; other cores retain their KEYQ IRQ transport.
+.equ NATIVE64_PS2_POLL 0
 kbd_init:
 MOVI r2,0xFFFF
 SHL r2,r2,16
@@ -22,6 +25,75 @@ ST r0,r0,@kb_h
 ST r0,r0,@kb_t
 ST r0,r0,@kb_touch_hook
 ST r0,r0,@kb_touch_count
+MOVI r3,#NATIVE64_PS2_POLL
+CMP r3,r0
+RET[EQ]
+; Polled i8042 initialization. Disable the aux port; absolute browser touch
+; uses the existing keyboard packet decoder. Drain stale controller bytes.
+MOVI r4,0x64
+MOVI r5,2
+LA r6,0x10000
+kp_init_wait:
+INB r7,r4
+BOOL.8 r7,r7,r5
+CMP r7,r0
+JMP[EQ] @kp_init_aux
+SUB r6,r6,r13
+JMP[NE] @kp_init_wait
+RET
+kp_init_aux:
+MOVI r7,0xA7
+OUTB r7,r4
+LA r6,0x10000
+kp_init_wait2:
+INB r7,r4
+BOOL.8 r7,r7,r5
+CMP r7,r0
+JMP[EQ] @kp_init_enable
+SUB r6,r6,r13
+JMP[NE] @kp_init_wait2
+RET
+kp_init_enable:
+MOVI r7,0xAE
+OUTB r7,r4
+MOVI r8,0x60
+MOVI r5,1
+MOVI r6,32
+kp_init_flush:
+INB r7,r4
+BOOL.8 r7,r7,r5
+CMP r7,r0
+JMP[EQ] @kp_init_stream_wait
+INB r7,r8
+SUB r6,r6,r13
+JMP[NE] @kp_init_flush
+kp_init_stream_wait:
+MOVI r5,2
+LA r6,0x10000
+kp_init_wait3:
+INB r7,r4
+BOOL.8 r7,r7,r5
+CMP r7,r0
+JMP[EQ] @kp_init_stream
+SUB r6,r6,r13
+JMP[NE] @kp_init_wait3
+RET
+kp_init_stream:
+MOVI r7,0xF4
+OUTB r7,r8
+; Bounded ACK wait; never hang on absent hardware.
+MOVI r5,1
+LA r6,0x10000
+kp_init_ack:
+INB r7,r4
+BOOL.8 r7,r7,r5
+CMP r7,r0
+JMP[NE] @kp_init_ack_read
+SUB r6,r6,r13
+JMP[NE] @kp_init_ack
+RET
+kp_init_ack_read:
+INB r7,r8
 RET
 kbd_mods:
 LD r1,r0,@kb_cp
@@ -65,7 +137,33 @@ JMP[EQ] @kp_done
 CALL @kb_web_read
 CMP r2,r0
 JMP[NE] @kp_web_key
+MOVI r3,#NATIVE64_PS2_POLL
+CMP r3,r0
+JMP[NE] @kp_hw_poll
 KEYQ r2
+JMP @kp_web_key
+kp_hw_poll:
+; Port 64h bit 0 is output-buffer-full, bit 5 identifies auxiliary data.
+; The native x64 core has no IRQ consumer: read the actual i8042 directly.
+MOVI r3,0x64
+INB r4,r3
+MOVI r5,1
+BOOL.8 r5,r4,r5
+CMP r5,r0
+JMP[EQ] @kp_done
+MOVI r3,0x60
+INB r2,r3
+MOVI r5,0x20
+BOOL.8 r5,r4,r5
+CMP r5,r0
+JMP[NE] @kp_loop
+; Controller ACK/RESEND are not keyboard strokes.
+MOVI r5,0xFA
+CMP r2,r5
+JMP[EQ] @kp_loop
+MOVI r5,0xFE
+CMP r2,r5
+JMP[EQ] @kp_loop
 kp_web_key:
 CMP r2,r0
 JMP[EQ] @kp_done
