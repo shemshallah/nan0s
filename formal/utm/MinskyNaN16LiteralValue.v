@@ -850,7 +850,9 @@ Proof.
                  --- rewrite (pc_S16 c K). reflexivity.
                  --- apply LPInstrSide_add_local; [lia|lia|lia|lia|].
                      rewrite S16_regN3, S16_regN2.
-                     rewrite N_to_nat_4096, N_to_nat_166. lia.
+                     rewrite N_to_nat_4096, N_to_nat_166.
+                     change (4096 + 166 < 4294967296).
+                     lia.
                  --- change (lp_run_safe 1 (S17 c K) fixture_prog_full).
                      eapply lp_run_safe_S.
                      +++ reflexivity.
