@@ -786,9 +786,8 @@ Proof. reflexivity. Qed.
 Lemma N_to_nat_166 : N.to_nat 166%N = 166.
 Proof. reflexivity. Qed.
 
-Lemma add_bound_small : 4096 + 166 < two16_nat.
+Lemma add_bound_small : 4096 + 166 < 2 ^ 32.
 Proof.
-  unfold two16_nat.
   apply Nat.lt_le_trans with (m := 2 ^ 13).
   - apply Nat.ltb_lt. vm_compute. reflexivity.
   - apply Nat.pow_le_mono_r; lia.
@@ -859,9 +858,7 @@ Proof.
                  --- apply LPInstrSide_add_local; [lia|lia|lia|lia|].
                      rewrite S16_regN3, S16_regN2.
                      rewrite N_to_nat_4096, N_to_nat_166.
-                     apply Nat.lt_le_trans with (m := two16_nat).
-                     { apply add_bound_small. }
-                     { apply two16_le_two32. }
+                     apply add_bound_small.
                  --- change (lp_run_safe 1 (S17 c K) fixture_prog_full).
                      eapply lp_run_safe_S.
                      +++ reflexivity.
