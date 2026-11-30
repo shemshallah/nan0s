@@ -211,6 +211,25 @@ and 112 are recovered through a generic table-preservation lemma.  The ADD bound
 kernel never normalizes `2^32`.  Every named-state value and the
 39-step certificate is closed under the global context.
 
+The generic skip-phase value layer is also in place:
+
+    fixture_state_field_below_5_below_40 :
+      forall j, j < 40 -> nth 0 (nth j fixture_table []) 0 < 5.
+
+    scan_table_word_below_5_below_40 :
+      forall c K j, j < 40 ->
+        (word_payload (mem_get (lp_mem (S30 c K))
+           (fixture_table_base + 8 * j)) < 5%N)%N.
+
+    scan_table_word_eqb_5_false / scan_table_word_ltb_5_true :
+      forall c K j, j < 40, the state-field comparison at pc 52
+      always reads a below-5 value, so it gives k = 1 (LT).
+
+Thus the first 40 rows are skipped independently of the loaded
+window.  This is the value premise for the generic skip-phase
+induction; the remaining step is the parameterized loop-head state and
+its nine-instruction step lemma.
+
 ## Remaining work
 
 

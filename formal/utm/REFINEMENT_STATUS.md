@@ -126,9 +126,14 @@ GitHub Actions run does not make them interchangeable.
    fixture instructions for every loaded window, returning to `pc = 47`
    with scan index `r8 = 2`.  The halt/head/tape-base values, the
    state-cell value, both scan-row comparisons, their taken branches and
-   the index-increment returns are closed under the global context.  The full loader/assembler semantics and the
-   finite-memory/unbounded-tape bridge (safety for every window, and
-   windows longer than 256 cells) remain open.
+   the index-increment returns are closed under the global context.  The
+   generic skip-phase layer proves that every row `0..39` has state
+   field below 5, so the `pc = 52` state-field comparison is uniformly
+   `LT` for those rows.  The parameterized loop-head invariant and its
+   nine-instruction step lemma are the next step.  The full
+   loader/assembler semantics and the finite-memory/unbounded-tape
+   bridge (safety for every window, and windows longer than 256 cells)
+   remain open.
 
 The Coq theorems are formal results about the Coq models. The general
 zipper-to-signed-address simulation bridges these two formal representations,
