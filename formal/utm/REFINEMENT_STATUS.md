@@ -120,9 +120,14 @@ GitHub Actions run does not make them interchangeable.
    `MinskyNaN16LiteralLoader.v` starts the universality lift: it loads
    an arbitrary 256-cell source window, proves the loaded memory and
    `Rlp` invariants, and derives `bounded_window_bridge` conditionally
-   on the loader's safety certificate.  The full loader/assembler
-   semantics and the finite-memory/unbounded-tape bridge (safety for
-   every window, and windows longer than 256 cells) remain open.
+   on the loader's safety certificate.  `MinskyNaN16LiteralValue.v`
+   carries the named-state value analysis through `pc = 52` and proves
+   `lp_run_safe_twenty_six`, i.e. the first 26 fixture instructions for
+   every loaded window, with the halt/head/tape-base values and both
+   conditional-branch flag computations closed under the global
+   context.  The full loader/assembler semantics and the
+   finite-memory/unbounded-tape bridge (safety for every window, and
+   windows longer than 256 cells) remain open.
 
 The Coq theorems are formal results about the Coq models. The general
 zipper-to-signed-address simulation bridges these two formal representations,

@@ -148,12 +148,40 @@ The general flag lemma
 
 discharges the `k <> 3` side condition for CMP-produced jumps.
 
-The next step is the manual value analysis at this jump: the halt cell
-102 has payload 0, so `LD 1 0 102` gives `r1 = 0`, `CMP 1 0` gives
-`k = 2`, and `JMP pNE 78` falls through to `pc = 39`.  Computed
-`vm_compute` value lemmas were tried and removed because they force the
-symbolic loaded tape; the manual memory-projection chain is the intended
-route.
+`MinskyNaN16LiteralValue.v` carries the manual value analysis with
+named prefix states `S0 .. S26`:
+
+    halt_payload_after_ten :
+      word_payload (mem_get (lp_mem (S10 c K)) 102) = 0.
+
+    S11_regN1 / S11_regN0 / S12_k / S12_pc / S13_pc :
+      r1 = 0, k = 2, pc = 39.
+
+    S15_regN2 = 166      (head cell 101)
+    S16_regN3 = 4096     (tape-base cell 99)
+    S22_k = 1, pc_S23 = 49
+    S23_regN8 = 0
+    S24_regN7 = 0, S24_regN5 = 104
+
+and extends the LP-only entry certificate in append chunks:
+
+    lp_run_safe_fourteen :
+      forall c K, lp_run_safe 14 (lp_load_window c K) fixture_prog_full.
+
+    lp_run_safe_eighteen :
+      forall c K, lp_run_safe 18 (lp_load_window c K) fixture_prog_full.
+
+    lp_run_safe_twenty_six :
+      forall c K, lp_run_safe 26 (lp_load_window c K) fixture_prog_full.
+
+The 26-step frontier reaches `pc = 52`: after the first branch it runs
+`LD 2 0 101`, `LD 3 0 99`, `ADD 3 3 2`, `LD 4 3 0`, then enters the
+scan prelude at `MOVI 5 104; MOVI 6 184; MOVI 8 0; CMP 8 6;
+JMP pGE 81; SHL 7 8 3; ADD 7 7 5; LD 9 7 0`.  The ADD bound is
+discharged below `2^13`/`2^16` and lifted to `2^32` with
+`Nat.pow_le_mono_r`, so the kernel never normalizes `2^32`.  Every
+named-state value and the 26-step certificate is closed under the
+global context.
 
 ## Remaining work
 
@@ -171,3 +199,7 @@ route.
 `.vo` object graph from a successful main run and compiles
 `MinskyNaN16LiteralExec`, `MinskyNaN16LiteralMemory`,
 `MinskyNaN16LiteralBridge` and `MinskyNaN16LiteralStepBridge`.
+`.github/workflows/nan0s-formal-utm-value-debug.yml` restores the same
+object graph and compiles only `MinskyNaN16LiteralValue.v` under a
+short timeout, which isolates kernel blow-ups in the named-state
+certificate from the rest of the cone.
