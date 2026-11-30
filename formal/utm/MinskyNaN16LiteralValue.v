@@ -1230,7 +1230,11 @@ Lemma N_to_nat_104 : N.to_nat 104%N = 104.
 Proof. reflexivity. Qed.
 
 Lemma zero_lt_two32 : 0 < 2 ^ 32.
-Proof. apply Nat.lt_le_trans with 1; [lia | exact one_lt_two32]. Qed.
+Proof.
+  apply Nat.lt_le_trans with 1.
+  - lia.
+  - apply Nat.lt_le_incl. exact one_lt_two32.
+Qed.
 
 Lemma LPInstrSide_shl_local :
   forall L d a imm,
