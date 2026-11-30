@@ -67,6 +67,7 @@ async function main() {
   const elements = Object.fromEntries(
     ['type', 'clear-type', 'enter-mode', 'pad', 'status', 'screen_container', 'serial', 'restart', 'fullscreen',
      'zoom-out', 'zoom-in', 'zoom-fit', 'zoom-level', 'image-fingerprint', 'download-replica',
+     'arch-link', 'disk-label',
      'function-keys', 'fullscreen-stage', 'fullscreen-exitbar', 'exit-fullscreen',
      'exit-fullscreen-keyboard',
      'fullscreen-keyboard', 'fullscreen-zoom-out', 'fullscreen-zoom-fit', 'fullscreen-zoom-in']
@@ -116,9 +117,10 @@ async function main() {
   // Let fetchImage().then(boot) run.
   for (let i = 0; i < 10 && !emulator; ++i) await new Promise(resolve => setImmediate(resolve));
   assert.ok(emulator, 'Browser did not boot after image fetch');
-  assert.equal(fetches.length, 1, 'Only one guest image fetch expected');
-  assert.match(fetches[0].url, /^native64\/system64\.img\?guest=[0-9]+$/, 'Guest URL must bust stale cached disk');
-  assert.equal(fetches[0].opts.cache, 'no-store', 'Guest disk must bypass the browser HTTP cache');
+  assert.equal(fetches.length, 2, 'Manifest + one fast guest image fetch expected');
+  assert.match(fetches[0].url, /^native64\/verified\.json\?check=[0-9]+$/, 'Manifest must bypass stale caches');
+  assert.match(fetches[1].url, /^native64\/system32\.img\.gz\?v=[0-9]+$/, 'Default guest must be the fast compressed disk');
+  assert.equal(fetches[1].opts.cache, 'no-store', 'Unversioned guest disk must bypass the browser HTTP cache');
   assert.match(elements['image-fingerprint'].textContent, /guest disk: 1474560 bytes/,
     'The page must identify the exact fetched disk to help detect stale images');
   emulator.listeners['emulator-ready']();
@@ -300,10 +302,10 @@ async function main() {
   elements['zoom-in'].dispatch('click');
   assert.deepEqual(emulator.scales.at(-1), [1.5, 1.5], 'Zoom in must scale the guest');
   elements['zoom-fit'].dispatch('click');
-  assert.deepEqual(emulator.scales.at(-1), [0.328125, 0.328125],
-    'Fit must show all 1024px even on a 360px phone');
+  assert.deepEqual(emulator.scales.at(-1), [0.525, 0.525],
+    'Fit must show all 640px even on a 360px phone');
   emulator.listeners['screen-set-size']([1024, 768]);
-  assert.deepEqual(emulator.scales.at(-1), [0.328125, 0.328125],
+  assert.deepEqual(emulator.scales.at(-1), [0.525, 0.525],
     'Mode switches must preserve the current user-selected zoom');
 
   const input = elements.type;

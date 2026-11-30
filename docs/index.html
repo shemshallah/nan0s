@@ -267,7 +267,10 @@
   var zoomLevelEl = document.getElementById("zoom-level");
   var imageFingerprintEl = document.getElementById("image-fingerprint");
   var isTouchView = typeof window !== "undefined" && !!(window.matchMedia && window.matchMedia("(pointer: coarse), (max-width: 760px)").matches);
-  var ARCH = (new URLSearchParams(location.search).get("arch") === "x64") ? "x64" : "x86";
+  var ARCH = "x86";
+  if (typeof location !== "undefined" && typeof URLSearchParams !== "undefined") {
+    ARCH = new URLSearchParams(location.search).get("arch") === "x64" ? "x64" : "x86";
+  }
   var guestWidth = 640;
   var zoom = isTouchView ? 1.5 : 1;
   var autoFitPending = isTouchView;
