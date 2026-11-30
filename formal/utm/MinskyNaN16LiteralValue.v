@@ -29,7 +29,6 @@ Definition S10 (c : AddressConfig) (K : nat) : LPState := lp_exec (S9 c K) (pCAL
 Definition S11 (c : AddressConfig) (K : nat) : LPState := lp_exec (S10 c K) (pLD 1 0 102).
 Definition S12 (c : AddressConfig) (K : nat) : LPState := lp_exec (S11 c K) (pCMP 1 0).
 Definition S13 (c : AddressConfig) (K : nat) : LPState := lp_exec (S12 c K) (pJMP pNE 78).
-Definition S14 (c : AddressConfig) (K : nat) : LPState := lp_exec (S13 c K) (pLD 1 0 100).
 
 Lemma MemP_wf_S5 :
   forall (c : AddressConfig) K, MemP_wf (lp_mem (S5 c K)).
@@ -278,67 +277,3 @@ Proof.
 Qed.
 
 Print Assumptions S13_pc.
-
-
-(** ** pc 39: LD 1 0 100 *)
-
-Lemma literal_lp_mem_pLD :
-  forall L d a imm, lp_mem (lp_exec L (pLD d a imm)) = lp_mem L.
-Proof. reflexivity. Qed.
-
-Lemma literal_lp_mem_pCMP :
-  forall L a b, lp_mem (lp_exec L (pCMP a b)) = lp_mem L.
-Proof. reflexivity. Qed.
-
-Lemma literal_lp_mem_pJMP :
-  forall L p target, lp_mem (lp_exec L (pJMP p target)) = lp_mem L.
-Proof. reflexivity. Qed.
-
-Lemma S9_decode :
-  forall (c : AddressConfig) K pc,
-    pc < 99 ->
-    decode_word_p (mem_get (lp_mem (S9 c K)) pc) =
-    nth_error fixture_prog_full pc.
-Proof.
-  intros. unfold S9, S8, S7, S6, S5, S4, S3, S2, S1, S0.
-  apply run100_entry_decode. exact H.
-Qed.
-
-Lemma S13_decode :
-  forall (c : AddressConfig) K pc,
-    pc < 99 ->
-    decode_word_p (mem_get (lp_mem (S13 c K)) pc) =
-    nth_error fixture_prog_full pc.
-Proof.
-  intros. unfold S13. rewrite literal_lp_mem_pJMP.
-  unfold S12. rewrite literal_lp_mem_pCMP.
-  unfold S11. rewrite literal_lp_mem_pLD.
-  unfold S10. rewrite literal_lp_mem_pCALL.
-  apply S9_decode. exact H.
-Qed.
-
-Lemma lp_run_thirteen_eq :
-  forall (c : AddressConfig) K,
-    lp_run 13 (lp_load_window c K) = S13 c K.
-Proof. reflexivity. Qed.
-
-Lemma lp_run_safe_fourteen :
-  forall (c : AddressConfig) K,
-    lp_run_safe 14 (lp_load_window c K) fixture_prog_full.
-Proof.
-  intros c K.
-  change (lp_run_safe (13 + 1) (lp_load_window c K) fixture_prog_full).
-  eapply lp_run_safe_append.
-  - apply lp_run_safe_thirteen.
-  - rewrite lp_run_thirteen_eq.
-    eapply lp_run_safe_one_step.
-    + reflexivity.
-    + rewrite S13_pc.
-      assert (H39 : 39 < 99) by lia.
-      rewrite (S13_decode c K 39 H39).
-      reflexivity.
-    + rewrite S13_pc. reflexivity.
-    + apply LPInstrSide_ld; lia.
-Qed.
-
-Print Assumptions lp_run_safe_fourteen.
