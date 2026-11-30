@@ -860,8 +860,8 @@ Proof.
                      rewrite S16_regN3, S16_regN2.
                      rewrite N_to_nat_4096, N_to_nat_166.
                      apply Nat.lt_le_trans with (m := two16_nat).
-                     + apply add_bound_small.
-                     + apply two16_le_two32.
+                     { apply add_bound_small. }
+                     { apply two16_le_two32. }
                  --- change (lp_run_safe 1 (S17 c K) fixture_prog_full).
                      eapply lp_run_safe_S.
                      +++ reflexivity.
