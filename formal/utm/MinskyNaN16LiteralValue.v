@@ -3997,11 +3997,11 @@ Proof.
 Qed.
 
 Lemma Scan5_regN9 :
-  forall c K j r7 r9,
+  forall c K j r7 r9, j < 40 ->
     lget_regN (lp_reg (Scan5 c K j r7 r9)) 9 =
     word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j)).
 Proof.
-  intros. unfold Scan5.
+  intros c K j r7 r9 Hj. unfold Scan5.
   change (lget_regN
     (lset_word (lp_reg (Scan4 c K j r7 r9)) 9
       (word_payload (mem_get (lp_mem (Scan4 c K j r7 r9))
@@ -4009,7 +4009,7 @@ Proof.
     word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j))).
   rewrite (lget_regN_lset_word_eq _ 9 _)
     by (rewrite Scan4_length; lia).
-  rewrite (Scan4_reg7 c K j r7 r9 ltac:(lia)).
+  rewrite (Scan4_reg7 c K j r7 r9 Hj).
   change (word_payload
     (mem_get (lp_mem (Scan4 c K j r7 r9)) (j * 8 + 104 + 0)) =
     word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j))).
