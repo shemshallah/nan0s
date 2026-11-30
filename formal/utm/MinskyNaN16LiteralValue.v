@@ -708,7 +708,7 @@ Proof.
   intros. unfold S0.
   rewrite mem_get_lp_load_window_lt by (unfold fixture_tape_base; lia).
   rewrite mem_get_reset by lia.
-  change (word_payload (literal_word_at 99) = 4096%N).
+  change (word_payload (nth 99 literal_image 0%N) = 4096%N).
   vm_compute. reflexivity.
 Qed.
 
