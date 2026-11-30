@@ -3468,8 +3468,7 @@ Proof.
   intros. unfold Scan.
   change (lget_regN (lset_word (lset_word (lset_word (lp_reg (S30 c K)) 7 r7) 9 r9) 8 (N.of_nat j)) 8 = N.of_nat j).
   rewrite (lget_regN_lset_word_eq _ 8 _)
-    by (rewrite lset_word_length; rewrite lset_word_length;
-        rewrite lset_word_length; rewrite S30_length; lia).
+    by (repeat rewrite lset_word_length; rewrite S30_length; lia).
   reflexivity.
 Qed.
 
