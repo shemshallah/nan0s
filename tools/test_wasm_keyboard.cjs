@@ -117,10 +117,12 @@ async function main() {
   // Let fetchImage().then(boot) run.
   for (let i = 0; i < 10 && !emulator; ++i) await new Promise(resolve => setImmediate(resolve));
   assert.ok(emulator, 'Browser did not boot after image fetch');
-  assert.equal(fetches.length, 2, 'Manifest + one fast guest image fetch expected');
+  assert.equal(fetches.length, 3, 'Manifest + fast guest disk + desktop snapshot expected');
   assert.match(fetches[0].url, /^native64\/verified\.json\?check=[0-9]+$/, 'Manifest must bypass stale caches');
   assert.match(fetches[1].url, /^native64\/system32\.img\.gz\?v=[0-9]+$/, 'Default guest must be the fast compressed disk');
+  assert.match(fetches[2].url, /^native64\/system32\.state\.gz\?v=[0-9]+$/, 'Fast path must request the desktop snapshot');
   assert.equal(fetches[1].opts.cache, 'no-store', 'Unversioned guest disk must bypass the browser HTTP cache');
+  assert.equal(fetches[2].opts.cache, 'no-store', 'Unversioned snapshot must bypass the browser HTTP cache');
   assert.match(elements['image-fingerprint'].textContent, /guest disk: 1474560 bytes/,
     'The page must identify the exact fetched disk to help detect stale images');
   emulator.listeners['emulator-ready']();

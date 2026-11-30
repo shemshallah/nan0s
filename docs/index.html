@@ -202,7 +202,7 @@
     <button id="zoom-fit" type="button" disabled>Fit</button>
     <button id="download-replica" type="button" disabled title="Enabled after build nan0s verifies the full secondary IDE disk">Download rebuilt .img</button>
     <span class="hint" id="image-fingerprint" aria-live="polite" title="SHA-256 of the exact guest image fetched by this browser">guest disk: loading…</span>
-    <span class="hint"><b>Tap or drag with one finger to control NaN/0S; pinch or move two fingers to zoom/pan.</b> Phones start at 150% with a scrollable guest viewport and a readable Terminal; tap <b>Fit</b> for the whole desktop. The fast browser build uses the 32-bit NaN16 core; the native x86-64 image is still published. · boots the complete guest (floppy + primary IDE) to the desktop with one terminal · tap the keys below or the text bar to type</span>
+    <span class="hint"><b>Tap or drag with one finger to control NaN/0S; pinch or move two fingers to zoom/pan.</b> Phones start at 150% with a scrollable guest viewport and a readable Terminal; tap <b>Fit</b> for the whole desktop. The fast browser build restores a verified 32-bit NaN16 desktop snapshot (with a full-boot fallback); the native x86-64 image is still published. · tap the keys below or the text bar to type</span>
   </div>
   <div class="pad" id="pad">
     <button type="button" data-code="1" disabled>Esc</button>
@@ -231,17 +231,19 @@
   </details>
 </main>
 <footer>
-  v86 © copy.sh, BSD-2 · this page boots the compressed <code id="disk-label">native64/system32.img.gz</code> with separate floppy and primary IDE drives
+  v86 © copy.sh, BSD-2 · the fast path restores the verified <code id="disk-label">native64/system32.state.gz</code> desktop snapshot; the x86-64 option boots the compressed disk
   (<a href="https://github.com/shemshallah/nan0s">shemshallah/nan0s</a>) · pinned v86_64 WASM runtime is hosted locally ·
   site: <code>docs/</code> (GitHub Pages, branch <code>main</code> / <code>docs</code>)
 </footer>
-<script src="native64/libv86.js"></script>
+<script src="native64/libv86-32.js"></script>
 <script>
 (function () {
   "use strict";
   // Pinned v86 build. BIOS images are not in the npm package; they come from the v86 repo via jsDelivr.
   var V86_CDN = "native64/";
   var BIOS_CDN = "native64/";
+  var V86_32_WASM = V86_CDN + "v86-32.wasm";
+  var V86_64_WASM = V86_CDN + "v86.wasm";
   // The live Pages workflow rebuilds the complete guest system and publishes docs/.
   // Boot like tools/qgate_gui.sh: one source image, two independent virtual disks.
   // A floppy boot alone is NOT the full GUI path; the ATA loader reads the IDE master.
@@ -270,6 +272,19 @@
   var ARCH = "x86";
   if (typeof location !== "undefined" && typeof URLSearchParams !== "undefined") {
     ARCH = new URLSearchParams(location.search).get("arch") === "x64" ? "x64" : "x86";
+  }
+  // The fast path uses the standard v86 32-bit runtime.  Only the optional
+  // long-mode x86-64 build needs the fork, so keep its 3 MiB wasm out of the
+  // default page load.
+  var runtimeReady = Promise.resolve();
+  if (ARCH === "x64" && typeof document !== "undefined") {
+    runtimeReady = new Promise(function (resolve, reject) {
+      var tag = document.createElement("script");
+      tag.src = V86_CDN + "libv86.js";
+      tag.onload = function () { resolve(); };
+      tag.onerror = function () { reject(new Error("x86-64 v86 runtime unavailable")); };
+      document.head.appendChild(tag);
+    });
   }
   var guestWidth = 640;
   var zoom = isTouchView ? 1.5 : 1;
@@ -480,13 +495,18 @@
     archLink.href = ARCH === "x64" ? "?" : "?arch=x64";
   }
   var diskLabel = document.getElementById("disk-label");
-  if (diskLabel) diskLabel.textContent = IMAGE_GZ_URL;
+  if (diskLabel) diskLabel.textContent = ARCH === "x64" ? IMAGE_GZ_URL : "native64/system32.state.gz";
+  var STATE_GZ_URL = "native64/system32.state.gz";
+  var imageVersionPromise = null;
 
   function imageVersion() {
-    return fetch(VERSION_URL + "?check=" + Date.now(), { cache: "no-store" })
-      .then(function (r) { return r.ok ? r.json() : {}; })
-      .catch(function () { return {}; })
-      .then(function (m) { return (m && (m.source || m.run)) || ""; });
+    if (!imageVersionPromise) {
+      imageVersionPromise = fetch(VERSION_URL + "?check=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .catch(function () { return {}; })
+        .then(function (m) { return (m && (m.source || m.run)) || ""; });
+    }
+    return imageVersionPromise;
   }
 
   function gunzip(data) {
@@ -539,33 +559,58 @@
     return Promise.resolve(data);
   }
 
-  function fetchImage() {
-    return imageVersion().then(function (version) {
-      var query = "?v=" + encodeURIComponent(version || Date.now());
-      var cacheMode = version ? "force-cache" : "no-store";
-      status("fetching compressed NaN/0S guest image…");
-      return fetch(IMAGE_GZ_URL + query, { cache: cacheMode })
-        .then(function (r) {
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          return r.arrayBuffer();
-        })
-        .then(decompressImage)
-        .then(function (data) { return validateImage(data, IMAGE_GZ_URL); })
-        .catch(function (gzError) {
-          status("compressed guest unavailable; fetching raw image…");
-          return fetch(IMAGE_URL + query, { cache: cacheMode })
-            .then(function (r) {
-              if (!r.ok) throw new Error("HTTP " + r.status);
-              return r.arrayBuffer();
-            })
-            .then(function (data) { return validateImage(data, IMAGE_URL); });
-        });
-    }).then(fingerprintImage);
+  function fetchImage(version) {
+    if (version === undefined) return imageVersion().then(fetchImage);
+    var query = "?v=" + encodeURIComponent(version || Date.now());
+    var cacheMode = version ? "force-cache" : "no-store";
+    status("fetching compressed NaN/0S guest image…");
+    return fetch(IMAGE_GZ_URL + query, { cache: cacheMode })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.arrayBuffer();
+      })
+      .then(decompressImage)
+      .then(function (data) { return validateImage(data, IMAGE_GZ_URL); })
+      .catch(function (gzError) {
+        status("compressed guest unavailable; fetching raw image…");
+        return fetch(IMAGE_URL + query, { cache: cacheMode })
+          .then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.arrayBuffer();
+          })
+          .then(function (data) { return validateImage(data, IMAGE_URL); });
+      })
+      .then(fingerprintImage);
+  }
+
+  function fetchState(version) {
+    // The fast snapshot only exists for the 32-bit guest.  A missing or
+    // corrupt state is not fatal: the page falls back to the full image boot.
+    if (ARCH !== "x86") return Promise.resolve(null);
+    var query = "?v=" + encodeURIComponent(version || Date.now());
+    var cacheMode = version ? "force-cache" : "no-store";
+    status("fetching fast desktop snapshot…");
+    return fetch(STATE_GZ_URL + query, { cache: cacheMode })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.arrayBuffer();
+      })
+      .then(decompressImage)
+      .then(function (data) {
+        var view = new DataView(data);
+        if (data.byteLength < 1024 || view.getInt32(0, true) !== -2039052682) {
+          throw new Error("invalid NaN/0S state header");
+        }
+        return data;
+      })
+      .catch(function () { return null; });
   }
 
   var bootBannerSeen = false;
-  function boot(image) {
-    status("starting v86 with source IDE master and blank independent build output …");
+  function boot(image, state) {
+    var restoredState = !!state;
+    status(restoredState ? "restoring verified NaN/0S desktop snapshot…" :
+      "starting v86 with source IDE master and blank independent build output …");
     replicaReady = false;
     replicaBtn.disabled = true;
     // Only the guest NaN16 ATA driver writes this destination buffer.
@@ -575,7 +620,7 @@
     // without corrupting the boot floppy. Both contain the exact same built system.
     var ideImage = image.slice(0);
     emulator = new V86({
-      wasm_path: V86_CDN + "v86.wasm",
+      wasm_path: ARCH === "x64" ? V86_64_WASM : V86_32_WASM,
       bios: { url: BIOS_CDN + "seabios.bin" },
       vga_bios: { url: BIOS_CDN + "vgabios.bin" },
       boot_order: 0x321, // floppy, hard disk, CD-ROM (matches QEMU -boot order=a)
@@ -585,7 +630,8 @@
       memory_size: 512 * 1024 * 1024,
       vga_memory_size: 8 * 1024 * 1024,
       autostart: true,
-      screen_container: screenEl
+      screen_container: screenEl,
+      initial_state: state ? new Uint8Array(state) : undefined
     });
     if (typeof location !== "undefined" && new URLSearchParams(location.search).has("diagnostics")) {
       window.native64Diagnostics = function () {
@@ -608,7 +654,12 @@
       };
     }
     emulator.add_listener("emulator-ready", function () {
-      status("v86 ready — booting complete NaN/0S from floppy + IDE…");
+      if (restoredState) {
+        window.__nan0sStateRestored = true;
+        status("Native 32-bit NaN16 desktop restored");
+      } else {
+        status("v86 ready — booting complete NaN/0S from floppy + IDE…");
+      }
       restartBtn.disabled = false;
       fsBtn.disabled = false;
       zoomOutBtn.disabled = false;
@@ -621,6 +672,10 @@
       // When the guest switches from SeaBIOS text to 640x480 graphics, keep
       // the user's zoom rather than allowing the canvas to shrink to fit.
       if (size && size[0] > 0) guestWidth = size[0];
+      if (restoredState && size && size[0] >= 640 && size[1] >= 480) {
+        window.__nan0sStateRestored = true;
+        status("Native 32-bit NaN16 desktop ready");
+      }
       if (autoFitPending && size && size[0] >= 640 && size[1] >= 480) {
         fitGuestScreen();
       } else updateGuestZoom(zoom, true);
@@ -938,9 +993,12 @@
     typeEl.focus({ preventScroll: true });
   });
 
-  fetchImage().then(function (image) {
+  Promise.all([runtimeReady, imageVersion()]).then(function (ready) {
+    var version = ready[1];
+    return Promise.all([fetchImage(version), fetchState(version)]);
+  }).then(function (parts) {
     try {
-      boot(image);
+      boot(parts[0], parts[1]);
     } catch (e) {
       status("cannot start v86: " + e.message, true);
     }

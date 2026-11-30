@@ -10,13 +10,18 @@ async function bootArch(browser, arch) {
   page.on('console',m=>{if(m.type()==='error')console.error(m.text());});
   page.on('response',r=>{
     const u=r.url();
-    if(u.includes('system32.img')||u.includes('system64.img')) diskRequests.push({url:u,status:r.status()});
+    if(u.includes('system32.img')||u.includes('system64.img')||u.includes('system32.state')) diskRequests.push({url:u,status:r.status()});
   });
   const disk=arch==='x64'?'system64':'system32';
+  const started=Date.now();
   try{
     const url='http://127.0.0.1:8765/?diagnostics=1'+(arch==='x64'?'&arch=x64':'');
     await page.goto(url,{waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>{const s=document.querySelector('#serial').textContent;return s.includes('N64 OK')&&s.includes('NANIX SHELL READY')&&s.includes('NaN/0S BOOT');},{},{timeout:240000});
+    await page.waitForFunction(()=>{
+      if(window.__nan0sStateRestored)return true;
+      const s=document.querySelector('#serial').textContent;
+      return s.includes('N64 OK')&&s.includes('NANIX SHELL READY')&&s.includes('NaN/0S BOOT');
+    },{},{timeout:240000});
     const c=page.locator('#screen_container canvas');
     const snap=()=>c.evaluate(el=>{if(el.width<640||el.height<480)return null;const d=el.getContext('2d').getImageData(60,40,560,320).data;let h=2166136261;const colors=new Set();let nonblack=0;for(let i=0;i<d.length;i+=4){const v=(d[i]<<16)|(d[i+1]<<8)|d[i+2];colors.add(v);if(v)nonblack++;h=Math.imul(h^v,16777619);}return [h,colors.size,nonblack];});
     // Mode set is not desktop ready. Keep the color gate and wait for the
@@ -26,8 +31,9 @@ async function bootArch(browser, arch) {
       const s=await page.locator('#serial').textContent();
       a=await snap();
       const d=await page.evaluate(()=>window.native64Diagnostics?.());
-      console.log('native boot sample',arch,i,JSON.stringify({serial:s,frame:a,core:d}));
-      if(s.includes('GUI READY\n')&&a&&a[1]>=4&&a[2]>=5000){ready=true;break;}
+      const restored=await page.evaluate(()=>!!window.__nan0sStateRestored);
+      console.log('native boot sample',arch,i,JSON.stringify({restored,serial:s,frame:a,core:d}));
+      if((restored||s.includes('GUI READY\n'))&&a&&a[1]>=4&&a[2]>=5000){ready=true;break;}
       await page.waitForTimeout(5000);
     }
     assert.ok(ready,'Native desktop must complete initialization and show >=4 actual VGA colors');
@@ -35,12 +41,17 @@ async function bootArch(browser, arch) {
 
     // Boot gate: reaching the native desktop is success.  Keyboard/terminal
     // command execution is a separate interaction test and must not block boot.
-    console.log('Initial native terminal ('+arch+'):', await page.evaluate(()=>window.native64Terminal()));
+    const terminal=await page.evaluate(()=>window.native64Terminal());
+    console.log('Initial native terminal ('+arch+'):', terminal);
+    if(arch==='x86') assert.match(terminal,/NANIX POSIX shell/, 'restored state must contain the shell prompt');
     assert.deepEqual(errors,[]);
     assert.ok(diskRequests.some(r=>new RegExp(disk+'\\.img\\.gz\\?').test(r.url)&&r.status===200),
       'browser must load the compressed '+disk+' disk image');
+    if(arch==='x86') assert.ok(diskRequests.some(r=>/system32\\.state\\.gz\\?/.test(r.url)&&r.status===200),
+      'fast browser must load the desktop snapshot');
     assert.ok(!diskRequests.some(r=>new RegExp(disk+'\\.img\\?').test(r.url)),
       'browser must not download the uncompressed '+disk+' disk');
+    console.log('BROWSER READY ('+arch+') '+((Date.now()-started)/1000).toFixed(2)+'s');
     return await c.evaluate(el=>({w:el.width,h:el.height}));
   }finally{
     console.log('SERIAL ('+arch+'):',await page.locator('#serial').textContent().catch(()=>''));
