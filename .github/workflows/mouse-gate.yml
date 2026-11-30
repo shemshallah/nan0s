@@ -1,16 +1,7 @@
+# Retired from push CI: legacy i386 desktop interaction gate, not the native/browser boot path.
+# Run manually when changing mouse/WM behavior.
 name: NaN16 PS2 mouse framebuffer verification
 on:
-  push:
-    branches: [main]
-    paths:
-      - "src/lib/mouse.nas"
-      - "src/lib/shell.nas"
-      - "src/lib/wm.nas"
-      - "src/gui/gui_cart.nas"
-      - "tools/qgate_mouse.sh"
-      - "tools/qgate_close_x.sh"
-      - "tools/qgate_monitor.sh"
-      - ".github/workflows/mouse-gate.yml"
   workflow_dispatch:
 permissions:
   contents: read

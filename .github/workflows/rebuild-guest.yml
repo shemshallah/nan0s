@@ -1,13 +1,8 @@
+# Retired from push CI: old docs/nan0s.img publisher; native64/WASM is the product path.
+# Run manually only for the legacy image.
 name: Publish rebuilt NaN/0S guest image
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "src/gui/gui_cart.nas"
-      - "src/lib/**"
-      - "tools/build.sh"
-      - ".github/workflows/rebuild-guest.yml"
   workflow_dispatch:
 
 permissions:

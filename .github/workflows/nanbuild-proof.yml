@@ -1,16 +1,8 @@
+# Retired from push CI: text-mode boot-image replication, not the desktop GUI.
+# Run manually only when changing the nanbuild path.
 name: NaN16 complete boot-image self-replication gate
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "src/lib/mouse.nas"
-      - "src/lib/wm.nas"
-      - "src/lib/shell.nas"
-      - "src/lib/bootbuild.nas"
-      - "src/gui/gui_cart.nas"
-      - "tools/qgate_nanbuild.sh"
-      - ".github/workflows/nanbuild-proof.yml"
   workflow_dispatch:
 
 permissions:
