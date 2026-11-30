@@ -47,7 +47,7 @@ async function bootArch(browser, arch) {
     assert.deepEqual(errors,[]);
     assert.ok(diskRequests.some(r=>new RegExp(disk+'\\.img\\.gz\\?').test(r.url)&&r.status===200),
       'browser must load the compressed '+disk+' disk image');
-    if(arch==='x86') assert.ok(diskRequests.some(r=>/system32\\.state\\.gz\\?/.test(r.url)&&r.status===200),
+    if(arch==='x86') assert.ok(diskRequests.some(r=>/system32\.state\.gz\?/.test(r.url)&&r.status===200),
       'fast browser must load the desktop snapshot');
     assert.ok(!diskRequests.some(r=>new RegExp(disk+'\\.img\\?').test(r.url)),
       'browser must not download the uncompressed '+disk+' disk');
