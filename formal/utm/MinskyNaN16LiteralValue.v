@@ -1502,6 +1502,7 @@ Proof.
   change (word_payload (mem_get (lp_mem (S13 c K)) (0 + 100)) = 5%N).
   replace (0 + 100) with 100 by reflexivity.
   rewrite <- (literal_lp_mem_pLD (S13 c K) 1 0 100).
+  change (word_payload (mem_get (lp_mem (S14 c K)) 100) = 5%N).
   rewrite mem_get_100_S14.
   rewrite nan_mkwordN_payload.
   reflexivity.
@@ -1752,6 +1753,7 @@ Proof.
   change (word_payload (mem_get (lp_mem (S25 c K)) (104 + 0)) = 0%N).
   replace (104 + 0) with 104 by reflexivity.
   rewrite <- (literal_lp_mem_pLD (S25 c K) 9 7 0).
+  change (word_payload (mem_get (lp_mem (S26 c K)) 104) = 0%N).
   rewrite mem_get_104_after_twenty_six.
   apply table_word_104_payload.
 Qed.
