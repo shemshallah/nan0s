@@ -149,7 +149,7 @@ The general flag lemma
 discharges the `k <> 3` side condition for CMP-produced jumps.
 
 `MinskyNaN16LiteralValue.v` carries the manual value analysis with
-named prefix states `S0 .. S30`:
+named prefix states `S0 .. S39`:
 
     halt_payload_after_ten :
       word_payload (mem_get (lp_mem (S10 c K)) 102) = 0.
@@ -166,6 +166,12 @@ named prefix states `S0 .. S30`:
     S27_k = 1, pc_S28 = 79
     S28_regN13 = 1, S28_regN6 = 184, S28_regN5 = 104
     S29_k = 0, pc_S30 = 47
+    S30_regN6 = 184, S30_regN5 = 104
+    S31_k = 1, pc_S32 = 49
+    S33_regN7 = 8, S34_regN7 = 112
+    S35_regN9 = 0
+    S36_k = 1, pc_S37 = 79
+    S38_regN8 = 2, S38_k = 0, pc_S39 = 47
 
 and extends the LP-only entry certificate in append chunks:
 
@@ -184,19 +190,26 @@ and extends the LP-only entry certificate in append chunks:
     lp_run_safe_thirty :
       forall c K, lp_run_safe 30 (lp_load_window c K) fixture_prog_full.
 
-The 30-step frontier closes the first scan iteration and returns to
-`pc = 47` with scan index `r8 = 1`.  After the first branch it runs
+    lp_run_safe_thirty_nine :
+      forall c K, lp_run_safe 39 (lp_load_window c K) fixture_prog_full.
+
+The 39-step frontier closes two complete scan iterations and returns to
+`pc = 47` with scan index `r8 = 2`.  The 30-step frontier closes the
+first iteration and returns with `r8 = 1`.  After the first branch it runs
 `LD 2 0 101`, `LD 3 0 99`, `ADD 3 3 2`, `LD 4 3 0`, then the scan
 prelude `MOVI 5 104; MOVI 6 184; MOVI 8 0; CMP 8 6; JMP pGE 81;
 SHL 7 8 3; ADD 7 7 5; LD 9 7 0`.  Row 0 is decoded as state 0, while
 the loaded source state cell 100 is 5, so `CMP 9 1` gives `k = 1` and
 `JMP pNE 79` is taken; the return path executes `ADD 8 8 13`
-(`r8 := r8 + r13 = 1`) and `JMP pALWAYS 47`.  Untouched registers
-(`r13 = 1`, `r6 = 184`, `r5 = 104`) are recovered by direct
-conversion at the named states.  The ADD bounds are discharged below
+(`r8 := r8 + r13 = 1`) and `JMP pALWAYS 47`.  The second iteration
+reads table word 112: row 1 also has state field 0, so the same branch
+is taken, and the return adds another `r13 = 1`, yielding `r8 = 2`.
+Untouched registers (`r13 = 1`, `r6 = 184`, `r5 = 104`) are recovered
+by direct conversion at the named states; the table-cell values at 104
+and 112 are recovered through a generic table-preservation lemma.  The ADD bounds are discharged below
 `2^13`/`2^16` and lifted to `2^32` with `Nat.pow_le_mono_r`, so the
 kernel never normalizes `2^32`.  Every named-state value and the
-30-step certificate is closed under the global context.
+39-step certificate is closed under the global context.
 
 ## Remaining work
 
