@@ -1,0 +1,59 @@
+name: Refresh Pages after verified native WASM publication
+on:
+  workflow_run:
+    workflows: ["Build and verify native x86-64 NaN/0S WASM desktop"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+concurrency:
+  group: native64-pages-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Require complete native publication
+        env:
+          EXPECTED_SOURCE: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          d = pathlib.Path('docs/native64')
+          m = json.loads((d / 'verified.json').read_text())
+          assert m['arch'] == 'x86_64' and m['core'] == 'native-nan16' and m['browserGate'] == 'pass'
+          expected = os.environ.get('EXPECTED_SOURCE')
+          assert not expected or m['source'] == expected, (m['source'], expected)
+          for f in ('system64.img', 'boot64.img', 'libv86.js', 'v86.wasm', 'v86-fallback.wasm', 'seabios.bin', 'vgabios.bin'):
+              assert (d / f).stat().st_size > 0, f
+          assert (d / 'system64.img').stat().st_size == 16777216
+          assert (d / 'boot64.img').stat().st_size == 1474560
+          PY
+      - name: Request configured branch Pages rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Verify the actual public native disk and runtime
+        timeout-minutes: 12
+        run: |
+          base="https://shemshallah.github.io/nan0s/native64"
+          for attempt in $(seq 1 24); do
+            if curl -fsS --max-time 20 "$base/verified.json?check=$GITHUB_RUN_ID-$attempt" -o /tmp/native64-verified.json &&
+               cmp -s /tmp/native64-verified.json docs/native64/verified.json &&
+               curl -fsS --max-time 60 "$base/system64.img?check=$GITHUB_RUN_ID-$attempt" -o /tmp/native64-disk.img &&
+               cmp -s /tmp/native64-disk.img docs/native64/system64.img &&
+               curl -fsS --max-time 60 "$base/libv86.js?check=$GITHUB_RUN_ID-$attempt" -o /tmp/native64-libv86.js &&
+               cmp -s /tmp/native64-libv86.js docs/native64/libv86.js; then
+              echo "PASS: published native disk and emulator match the browser-verified build"
+              exit 0
+            fi
+            sleep 15
+          done
+          exit 1
