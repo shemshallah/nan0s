@@ -3278,3 +3278,88 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_safe_thirty_nine.
+
+(** ** Generic skip-phase table value: rows 0..39 all have state field 0 *)
+
+Definition state_field_zero (row : list nat) : bool :=
+  Nat.eqb (nth 0 row 0) 0.
+
+Lemma first40_state_zero :
+  forallb state_field_zero (firstn 40 fixture_table) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma fixture_state_field_zero_below_40 :
+  forall j, j < 40 -> nth 0 (nth j fixture_table []) 0 = 0.
+Proof.
+  intros j Hj.
+  assert (Hjlen : j < length (firstn 40 fixture_table)).
+  { rewrite length_firstn, fixture_table_length. cbn. lia. }
+  assert (Hin : In (nth j (firstn 40 fixture_table) [])
+                  (firstn 40 fixture_table)).
+  { apply nth_In. exact Hjlen. }
+  pose proof (forallb_forall_in (list nat) state_field_zero
+    (firstn 40 fixture_table) first40_state_zero
+    (nth j (firstn 40 fixture_table) []) Hin) as Hfield.
+  unfold state_field_zero in Hfield.
+  apply Nat.eqb_eq in Hfield.
+  rewrite (nth_firstn_lt (list nat) 40 j fixture_table []) in Hfield
+    by exact Hj.
+  exact Hfield.
+Qed.
+
+Lemma table_payload_zero_below_40 :
+  forall j, j < 40 ->
+    payload_word (literal_word_at (fixture_table_base + 8 * j)) = 0.
+Proof.
+  intros j Hj.
+  replace (fixture_table_base + 8 * j)
+    with (fixture_table_base + 8 * j + 0) by lia.
+  assert (Hrow := literal_table_payload_row j 0
+    ltac:(rewrite fixture_table_length; lia) ltac:(lia)).
+  rewrite Hrow.
+  apply fixture_state_field_zero_below_40. exact Hj.
+Qed.
+
+Lemma table_word_payload_zero_below_40 :
+  forall j, j < 40 ->
+    word_payload (literal_word_at (fixture_table_base + 8 * j)) = 0%N.
+Proof.
+  intros j Hj.
+  apply N2Nat.inj.
+  change (payload_word (literal_word_at (fixture_table_base + 8 * j)) = 0).
+  apply table_payload_zero_below_40. exact Hj.
+Qed.
+
+Lemma mem_get_table_after_thirty :
+  forall (c : AddressConfig) K a,
+    a <> 100 -> a <> 101 -> a <> 102 -> a <> 103 ->
+    mem_get (lp_mem (S30 c K)) a = mem_get (lp_mem (S0 c K)) a.
+Proof.
+  intros c K a H100 H101 H102 H103.
+  unfold S30. rewrite literal_lp_mem_pJMP.
+  unfold S29. rewrite literal_lp_mem_pADD.
+  unfold S28. rewrite literal_lp_mem_pJMP.
+  unfold S27. rewrite literal_lp_mem_pCMP.
+  apply mem_get_table_after_twenty_six; assumption.
+Qed.
+
+Lemma scan_table_word_zero_below_40 :
+  forall (c : AddressConfig) K j,
+    j < 40 ->
+    word_payload
+      (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j)) = 0%N.
+Proof.
+  intros c K j Hj.
+  rewrite (mem_get_table_after_thirty c K (fixture_table_base + 8 * j))
+    by (unfold fixture_table_base; lia).
+  unfold S0.
+  rewrite mem_get_lp_load_window_lt
+    by (unfold fixture_table_base, fixture_tape_base; lia).
+  rewrite mem_get_reset by (unfold fixture_table_base; lia).
+  change (word_payload (literal_word_at (fixture_table_base + 8 * j)) = 0%N).
+  apply table_word_payload_zero_below_40. exact Hj.
+Qed.
+
+Print Assumptions fixture_state_field_zero_below_40.
+Print Assumptions table_word_payload_zero_below_40.
+Print Assumptions scan_table_word_zero_below_40.
