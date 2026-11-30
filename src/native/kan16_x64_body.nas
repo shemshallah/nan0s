@@ -51,6 +51,8 @@
 .equ MM_MAX 64
 .equ IDT 0x9000
 .equ VREG 0x2000
+.equ FBM_PDPT 0x31000
+.equ FBM_PD   0x3F000
 .equ XCODE 0x30000
 .equ XLEN 0x80D0
 .equ XPC 0x80D4
@@ -706,10 +708,57 @@ pci_x:
   MOV %EBX,%ECX
   SHR $2,%ECX
   MOV [FBBASE],%EDI
+  CALL @fb_map
   XOR %EAX,%EAX
   CLD
   REPSTOSD
   JMP @loop
+
+; fb_map - map the linear framebuffer BAR in EDI with a 2 MiB page.
+; AT&T order: MOV src,dst.  Preserves EDI/ECX for the caller's REPSTOSD.
+fb_map:
+  PUSH %EBX
+  PUSH %EDX
+  PUSH %ESI
+  PUSH %ECX
+  PUSH %EDI
+  MOV %EDI,%ESI
+  MOV %ESI,%EAX
+  SHR $30,%EAX
+  TEST %EAX,%EAX
+  JZ @fbm_out
+  MOV %EAX,%EDX
+  SHL $3,%EDX
+  MOV $FBM_PD,%EBX
+  MOV %EBX,%EDI
+  XOR %EAX,%EAX
+  MOV $1024,%ECX
+  CLD
+  REPSTOSD
+  MOV $FBM_PD+3,%EAX
+  MOV %EAX,[FBM_PDPT+EDX]
+  XOR %EAX,%EAX
+  MOV %EAX,[FBM_PDPT+4+EDX]
+  MOV %ESI,%EAX
+  MOV %EAX,%EDX
+  SHR $21,%EDX
+  AND $0x1FF,%EDX
+  SHL $3,%EDX
+  MOV %EAX,%ECX
+  AND $0xFFE00000,%ECX
+  OR $0x83,%ECX
+  MOV %ECX,[FBM_PD+EDX]
+  XOR %EAX,%EAX
+  MOV %EAX,[FBM_PD+4+EDX]
+  MOV %CR3,%EAX
+  MOV %EAX,%CR3
+fbm_out:
+  POP %EDI
+  POP %ECX
+  POP %ESI
+  POP %EDX
+  POP %EBX
+  RET
 vbe_off:
   MOV [FBBASE],%EAX
   CMP $0xA0000,%EAX

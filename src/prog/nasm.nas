@@ -830,11 +830,14 @@ x1__start:
   MOVI r4,0x0000
   MOVHI r4,0x0010
   ST r4,r0,#Z1_V_OUTB
+  ; The x64 body has more than 511 label/equ definitions.  The old 511-entry
+  ; table silently dropped late labels (the raw-key h_stb path).  Use 8191
+  ; entries at 0x200000..0x203FFF and long names at 0x280000.
   MOVI r4,0x0000
-  MOVHI r4,0x0014
+  MOVHI r4,0x0020
   ST r4,r0,#Z1_V_LABB
-  MOVI r4,0x1000
-  MOVHI r4,0x0014
+  MOVI r4,0x0000
+  MOVHI r4,0x0028
   ST r4,r0,#Z1_V_LONGB
   CALL @x1_pass1
   CALL @x1_pass1
@@ -1383,7 +1386,7 @@ x1_define:
   CMP r1,r0
   JMP[NE] @x1_df_set
   LD r2,r0,#Z1_V_NLAB
-  MOVI r4,511
+  MOVI r4,8191
   CMP r2,r4
   JMP[GE] @x1_df_full
   SHL r3,r2,1

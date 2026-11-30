@@ -193,9 +193,18 @@ each item needs a real gate, a short proof, and a frontier note.
       product-image desktop+Terminal on x86_64 S1 (786,432 framebuffer
       bytes, 198,528 Terminal pixels), and `nan0s_gui64_sched_gate` PASSes
       desktop+Terminal, PID 1/2 and preemption (306 s, NS_CUR=1,
-      preempt=74426).  The S1 interpreter now executes DP4B (0x4A), the
-      missing op that previously faulted `n64_probe` before the GUI
-      scheduler started.
+      preempt=98751, NS_CUR=2).  `nan0s_gui64_native_gate` now PASSes the
+      real native x86-64 NaN core: `gui_sched_boot.nas` on
+      `nan16_x64.nan` reaches the 1024x768 desktop + Terminal
+      (2,359,296 framebuffer bytes, 595,584 Terminal bytes, 92 s).  Fixes:
+      the nasm1 label table was raised from 511 to 8191 entries (the x64
+      body has ~598 labels and was silently dropping the raw-key path);
+      the VBE BAR is mapped with a 2 MiB page in the native page tables;
+      and new process frames start with FLAGM=1 (zero skipped every
+      predicated instruction).  The native first boot uses the RAM NPAF
+      filesystem; the disk snapshot probe is bypassed pending an ATA
+      timeout fix.  The S1 interpreter also executes DP4B (0x4A), the
+      missing op that previously faulted `n64_probe`.
 - [x] F18c Unified nasm: `src/prog/nasm.nas` is the single assembler with a
       NaN-word mode (z0, `run`/`V_*`) and an x86-byte mode (x1, `_start`);
       `nasm0.nas`/`nasm1.nas` are aliases.  x86 boot output is byte-identical

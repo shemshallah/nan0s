@@ -1858,6 +1858,7 @@ nsch_if_z:
   JMP[NE] @nsch_if_z
   MOVI r4,1
   ST r4,r6,13
+  ST r4,r6,17          ; initial FLAGM=1; 0 would skip every predicated op
   LD r4,r14,3
   ST r4,r6,14
   ST r4,r6,22
