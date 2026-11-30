@@ -3395,3 +3395,232 @@ Print Assumptions fixture_state_field_below_5_below_40.
 Print Assumptions scan_table_word_below_5_below_40.
 Print Assumptions scan_table_word_eqb_5_false.
 Print Assumptions scan_table_word_ltb_5_true.
+
+(** ** Parameterized scan loop head *)
+
+Lemma lset_word_same :
+  forall (l : list N) i v w,
+    lset_word (lset_word l i v) i w = lset_word l i w.
+Proof.
+  induction l as [|x xs IH]; intros i v w.
+  - destruct i; reflexivity.
+  - destruct i as [|i]; simpl.
+    + reflexivity.
+    + rewrite IH. reflexivity.
+Qed.
+
+Lemma lset_word_comm :
+  forall (l : list N) i j vi vj,
+    i <> j ->
+    lset_word (lset_word l i vi) j vj =
+    lset_word (lset_word l j vj) i vi.
+Proof.
+  induction l as [|x xs IH]; intros i j vi vj Hneq.
+  - destruct i, j; reflexivity.
+  - destruct i as [|i], j as [|j]; simpl.
+    + exfalso. apply Hneq. reflexivity.
+    + reflexivity.
+    + reflexivity.
+    + rewrite IH by lia. reflexivity.
+Qed.
+
+Definition Scan (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  {| lp_pc := 47;
+     lp_reg :=
+       lset_word
+         (lset_word
+           (lset_word (lp_reg (S30 c K)) 7 r7)
+           9 r9)
+         8 (N.of_nat j);
+     lp_mem := lp_mem (S30 c K);
+     lp_k := 0;
+     lp_halted := lp_halted (S30 c K);
+     lp_out := lp_out (S30 c K) |}.
+
+Lemma S30_halted :
+  forall (c : AddressConfig) K, lp_halted (S30 c K) = false.
+Proof. intros. reflexivity. Qed.
+
+Lemma Scan_pc :
+  forall (c : AddressConfig) K j r7 r9, lp_pc (Scan c K j r7 r9) = 47.
+Proof. intros. reflexivity. Qed.
+
+Lemma Scan_halted :
+  forall (c : AddressConfig) K j r7 r9,
+    lp_halted (Scan c K j r7 r9) = false.
+Proof.
+  intros. unfold Scan. apply S30_halted.
+Qed.
+
+Lemma Scan_length :
+  forall (c : AddressConfig) K j r7 r9,
+    List.length (lp_reg (Scan c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Scan.
+  repeat rewrite lset_word_length.
+  apply S30_length.
+Qed.
+
+Lemma Scan_regN8 :
+  forall (c : AddressConfig) K j r7 r9,
+    lget_regN (lp_reg (Scan c K j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold Scan.
+  rewrite (lget_regN_lset_word_eq _ 8 _)
+    by (rewrite lset_word_length; rewrite lset_word_length;
+        rewrite lset_word_length; rewrite S30_length; lia).
+  reflexivity.
+Qed.
+
+Lemma Scan_regN1 :
+  forall (c : AddressConfig) K j r7 r9,
+    lget_regN (lp_reg (Scan c K j r7 r9)) 1 = 5%N.
+Proof.
+  intros. unfold Scan.
+  repeat rewrite (lget_regN_lset_word_neq _ 8 _ 1) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 9 _ 1) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 7 _ 1) by lia.
+  apply S30_regN1.
+Qed.
+
+Lemma Scan_regN5 :
+  forall (c : AddressConfig) K j r7 r9,
+    lget_regN (lp_reg (Scan c K j r7 r9)) 5 = 104%N.
+Proof.
+  intros. unfold Scan.
+  repeat rewrite (lget_regN_lset_word_neq _ 8 _ 5) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 9 _ 5) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 7 _ 5) by lia.
+  apply S30_regN5.
+Qed.
+
+Lemma Scan_regN6 :
+  forall (c : AddressConfig) K j r7 r9,
+    lget_regN (lp_reg (Scan c K j r7 r9)) 6 = 184%N.
+Proof.
+  intros. unfold Scan.
+  repeat rewrite (lget_regN_lset_word_neq _ 8 _ 6) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 9 _ 6) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 7 _ 6) by lia.
+  apply S30_regN6.
+Qed.
+
+Lemma Scan_regN13 :
+  forall (c : AddressConfig) K j r7 r9,
+    lget_regN (lp_reg (Scan c K j r7 r9)) 13 = 1%N.
+Proof.
+  intros. unfold Scan.
+  repeat rewrite (lget_regN_lset_word_neq _ 8 _ 13) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 9 _ 13) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 7 _ 13) by lia.
+  exact S28_regN13.
+Qed.
+
+Lemma Scan_decode :
+  forall (c : AddressConfig) K j r7 r9 pc,
+    pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Scan c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Scan. apply S30_decode. exact H.
+Qed.
+
+Lemma scan_lt_512_lt_two32 :
+  forall n, n < 512 -> n < 2 ^ 32.
+Proof.
+  intros n Hn.
+  apply Nat.lt_le_trans with (m := 2 ^ 9).
+  - change (n < 512). exact Hn.
+  - apply Nat.pow_le_mono_r; lia.
+Qed.
+
+Lemma scan_succ_lt_two32 :
+  forall j, j < 40 -> j + 1 < 2 ^ 32.
+Proof.
+  intros j Hj.
+  apply scan_lt_512_lt_two32. lia.
+Qed.
+
+Lemma scan_mul8_lt_two32 :
+  forall j, j < 40 -> j * 8 < 2 ^ 32.
+Proof.
+  intros j Hj.
+  apply scan_lt_512_lt_two32. lia.
+Qed.
+
+Lemma scan_add104_lt_two32 :
+  forall j, j < 40 -> j * 8 + 104 < 2 ^ 32.
+Proof.
+  intros j Hj.
+  apply scan_lt_512_lt_two32. lia.
+Qed.
+
+Lemma scan_succ_lt_two32N :
+  forall j, j < 40 ->
+    (N.add (N.of_nat j) (N.of_nat 1) < two32)%N.
+Proof.
+  intros j Hj.
+  apply N_lt_two32_of_nat.
+  rewrite N2Nat.inj_add.
+  rewrite Nat2N.id, Nat2N.id.
+  change (j + 1 < 2 ^ 32).
+  apply scan_succ_lt_two32. exact Hj.
+Qed.
+
+Lemma scan_mod32N_succ :
+  forall j, j < 40 ->
+    mod32N (N.add (N.of_nat j) (N.of_nat 1)) = N.of_nat (j + 1).
+Proof.
+  intros j Hj.
+  pose proof (scan_succ_lt_two32N j Hj) as Hs.
+  unfold mod32N.
+  rewrite (N_land_mask_small _ Hs).
+  apply N2Nat.inj.
+  rewrite N2Nat.inj_add.
+  rewrite Nat2N.id, Nat2N.id, Nat2N.id.
+  reflexivity.
+Qed.
+
+Lemma scan_to_nat_shl :
+  forall j, j < 40 ->
+    N.to_nat (shl32N (N.of_nat j) 3) = j * 8.
+Proof.
+  intros j Hj.
+  rewrite to_nat_shl32N.
+  - rewrite Nat2N.id.
+    rewrite Nat.shiftl_mul_pow2.
+    change (j * 8 = j * 8). reflexivity.
+  - apply N_lt_two32_of_nat.
+    rewrite Nat2N.id.
+    apply scan_lt_512_lt_two32. lia.
+  - rewrite Nat2N.id.
+    change (j * 2 ^ 3 < 2 ^ 32).
+    change (j * 8 < 2 ^ 32).
+    apply scan_mul8_lt_two32. exact Hj.
+Qed.
+
+Lemma scan_add_k_zero :
+  forall j, j < 40 ->
+    pack_k
+      (N.eqb (mod32N (N.add (N.of_nat j) (N.of_nat 1))) 0%N)
+      (N.leb two32 (N.add (N.of_nat j) (N.of_nat 1))) = 0.
+Proof.
+  intros j Hj.
+  rewrite (scan_mod32N_succ j Hj).
+  assert (Hle : N.leb two32 (N.add (N.of_nat j) (N.of_nat 1)) = false).
+  { apply (proj2 (N.leb_gt two32
+      (N.add (N.of_nat j) (N.of_nat 1)))).
+    exact (scan_succ_lt_two32N j Hj). }
+  rewrite Hle.
+  assert (Heq : N.eqb (N.of_nat (j + 1)) 0%N = false).
+  { apply N.eqb_neq. intro H0.
+    apply (f_equal N.to_nat) in H0.
+    rewrite Nat2N.id in H0. cbn in H0. lia. }
+  rewrite Heq.
+  reflexivity.
+Qed.
+
+Print Assumptions Scan_regN8.
+Print Assumptions scan_to_nat_shl.
+Print Assumptions scan_mod32N_succ.
+Print Assumptions scan_add_k_zero.
