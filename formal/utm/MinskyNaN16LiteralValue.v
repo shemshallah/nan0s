@@ -395,7 +395,9 @@ Lemma lp_run_ten_S10 :
   forall (c : AddressConfig) K,
     lp_run 10 (lp_load_window c K) = S10 c K.
 Proof.
-  intros. rewrite (lp_run_ten_eq c K). reflexivity.
+  intros. rewrite (lp_run_ten_eq c K).
+  unfold S10, S9, S8, S7, S6, S5, S4, S3, S2, S1, S0.
+  reflexivity.
 Qed.
 
 Lemma lp_run_safe_fourteen :
