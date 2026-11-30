@@ -1,8 +1,12 @@
 # ABI64: `double` = 8 bytes / align 8 in ncc
 
-Status: implementation in progress. Phase 1 (8-byte/8-aligned layout) is
-implemented in `src/lib/ncc.nas`; phases 2-6 remain. The line references below
-use the pre-phase-1 baseline (`3eee07d`).
+Status: phases 1 and 2 are implemented in `src/lib/ncc.nas`.  `double` is an
+8-byte, 8-aligned f32 pair (hi at offset 0, lo at offset 4) with two-word
+loads/stores, calls/returns, varargs, `printf` and `va_arg`; arithmetic and
+conversions use the `hi` word (phase-2 compatibility shim).  Phase 3
+(double-float arithmetic using `lo`), phase 4 (`%lf`/`wcstod` completion) and
+phase 6 (true binary64) remain.  The line references below use the
+pre-phase-1 baseline (`3eee07d`).
 
 Baseline used for line numbers: `3eee07d` ("ncc: 64-bit long long ABI
 runtime gate"). That commit added `ncc_abi_ll`, so the tree currently has
@@ -289,7 +293,7 @@ current `ncc_abi_sizes` output.
 
 ---
 
-### Phase 1 — type size/align and struct layout only (green)
+### Phase 1 — type size/align and struct layout only (implemented)
 
 **Goal:** `sizeof(double)==8`, `_Alignof(double)==8`, struct layout uses 8,
 while every double value remains a single 32-bit word in codegen. No load,
@@ -355,7 +359,7 @@ exercised by the current corpus and remain semantically wrong until phase 2
 
 ---
 
-### Phase 2 — two-word `double` representation and ABI plumbing (green as one atomic commit)
+### Phase 2 — two-word `double` representation and ABI plumbing (implemented)
 
 **Goal:** a `double` is a two-word pair everywhere, memory loads/stores move
 8 bytes, and all non-arithmetic consumers understand the pair. Arithmetic in

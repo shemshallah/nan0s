@@ -78,7 +78,7 @@ The C runtime uses the 32-bit payload as the value and a byte-addressed memory
 model on top of the 64-bit words (four C bytes per word). It is ILP32:
 `char` 1, `short` 2, `int`/`long`/pointers 4, `long long` 8 (two words),
 `float` 4 (32-bit IEEE bits in the payload), `double` an 8-byte, 8-aligned
-object (the current phase-1 value is the low-addressed f32 word). Pointers are
+f32 pair (hi at offset 0, lo at offset 4). Pointers are
 32-bit byte
 addresses into the C globals/stack/heap; function pointers are 32-bit entry
 addresses. Structs use the normal alignment/padding rules (`long long` is
@@ -149,8 +149,9 @@ accepted as empty placeholders because `src/lib/headers.nas` installs the
 C89/C99 limits, stdint, float, stdio, locale, signal, math, and wchar
 constants plus the `int8_t`..`uint64_t` typedefs; function-like macro
 definitions in headers are not seen by the pre-expansion macro pass; `double`
-is an 8-byte, 8-aligned object whose current value is the low f32 word (the
-two-word pair representation is the next ABI phase); the in-guest `sin`/`cos` are float32 and
+is an 8-byte, 8-aligned `(hi,lo)` f32 pair with two-word loads/stores,
+calls/returns, varargs and `printf`; arithmetic still uses the `hi` word
+(phase 2 of `spec/ABI64_DOUBLE_PLAN.md`); the in-guest `sin`/`cos` are float32 and
 not correctly rounded for every input, although the a1k0n donut first frame is
 now byte-identical to clang's double-trig build; C11 `<complex.h>` and VLAs
 are excluded; the wide `f`/`s`/`v` stdio families and the C11 atomic/fenv/
@@ -172,7 +173,7 @@ C memory is byte-addressed on top of the 32-bit NaN word:
 | `long long`, `unsigned long long` | 8 | 8 |
 | pointers | 4 | 4 |
 | `float` | 4 | 4 |
-| `double` (8-byte object, f32 low-word value in phase 1) | 8 | 8 |
+| `double` (f32 pair: hi,lo) | 8 | 8 |
 
 Four C bytes live in each NaN word, little-endian. `sizeof`, pointer scaling,
 `char`/`short` loads and stores, sign extension, and unsigned division/shift
@@ -206,8 +207,8 @@ Implemented:
   compound assignment, `++`/`--`, arrays, structs/unions, globals, function
   parameters/returns (including mixed int/LL and indirect calls), `va_arg`,
   `%lld/%llu/%llx/%llo` in printf and scanf, and LL<->float casts
-- `float` (32-bit IEEE storage) and `double` (8-byte object; phase-1 f32
-  low-word value), float literals, arithmetic,
+- `float` (32-bit IEEE storage) and `double` (8-byte f32 pair with two-word
+  ABI; arithmetic on the `hi` word), float literals, arithmetic,
   comparisons, casts, and built-in `sin`/`cos`
 - `printf` with `%d %i %u %x %X %c %s %p %f %e %E %g %G %%`, flags
   `-`/`0`/`#`, field width, and precision (including `%.2f`, `%.3s`,
@@ -501,6 +502,9 @@ NaN16) and `docs/donut_nan0s.png` (the torus in the GUI terminal).
 ## Gates
 
 ```
+tools/ncc_abi_sizes.sh   sizeof/_Alignof/struct offsets (double 8/8)
+tools/ncc_abi_ll.sh      long long ABI: args/returns/varargs
+tools/ncc_abi_double.sh  double pair ABI: struct/array/call/varargs/union/++ --
 tools/ncc_lex.sh    lexer, 98 tokens exact
 tools/ncc_m1.sh     expressions/variables/builtins, 11 lines exact
 tools/ncc_m2.sh     control flow/functions/recursion, 5 lines exact
