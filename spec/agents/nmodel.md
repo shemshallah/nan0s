@@ -1,8 +1,10 @@
 # nmodel — F7 model-runtime slice (GGUF, tokenizer, Q4/Q8, sampler)
 
 Status: first real model-runtime slice implemented and gated (2026-11-26).
-Agent slot B5.  F7 remains partially open: full attention, safetensors and
-direct GGUF-quantized consumption are not in this slice.
+Agent slot B5.  F7 remains partially open: full attention and safetensors
+are covered by the nattn slice; direct in-place GGUF-block consumption still
+needs the documented one-time scale conversion.  Q5_0/Q5_1 and BF16 import
+are now covered by the nq5/ngguf_q5 slice.
 
 ## Scope and files
 
@@ -56,15 +58,16 @@ Tensor record (64 words, 5 records used by the test):
 +30 blocks lo +31 hi          +32..55 nkv view (24 words)
 ```
 
-Supported tensor types: F32 (0), F16 (1), Q4_0 (2), Q8_0 (8).
-F32/F16 get typed nkv views (dtype 2/1) with the GGUF shape and corrected
-row-major byte strides.  Q4_0/Q8_0 get zero-copy raw `u8` views over their
-packed bytes; the record keeps GGUF dtype, element count and 32-weight block
-count.  This is deliberately honest: GGUF Q4_0/Q8_0 blocks carry an f16
-scale (18/34 bytes), while `nq4.nas` consumes the F6 layout with an f32
-scale (20/36 bytes).  Direct GGUF-block consumption therefore needs a
-one-time scale conversion pass, which is the next GGUF item.  The model gate
-below uses native `nq4` blocks, as specified for the tiny-model path.
+Supported tensor types: F32 (0), F16 (1), Q4_0 (2), Q5_0 (6), Q5_1 (7),
+Q8_0 (8), BF16 (30).  F32/F16 get typed nkv views (dtype 2/1) with the GGUF
+shape and corrected row-major byte strides.  Q4_0/Q5_0/Q5_1/Q8_0 and BF16
+get zero-copy raw `u8` views over their packed bytes; the record keeps GGUF
+dtype, element count, block count and byte size.  This is deliberately
+honest: GGUF Q4_0/Q5_0/Q5_1/Q8_0 blocks carry f16 scales/minima
+(18/22/24/34 bytes), while `nq4.nas` consumes the F6 layout with f32
+scale/minimum.  Direct GGUF-block consumption therefore needs a one-time
+scale conversion pass.  The model gate below uses native `nq4` blocks, as
+specified for the tiny-model path.
 
 Validation: magic, version 2/3, counts, key/value bounds, all GGUF scalar
 value types, strings, arrays (including string arrays), alignment power of
@@ -164,6 +167,9 @@ the argmax; a dominant logit always wins.
 | Q4/Q8 GEMV | [1.625,1,-0.5,0.0625] and 1.0 exact |
 | tiny model | prompts -> ids 0 and 2, exact logits, rerun identical |
 | sampler | seed/next-seed/top-k exactness and reproducibility |
+| Q5_0/Q5_1 nq5 blocks | 0.5/-0.5/7.5 and 5.25/4.75/8.75 exact dequant |
+| Q5 dots/GEMV | 29.5 and 49.75 exact; repeated block catches 6/7-word strides |
+| Q5/BF16 GGUF conversion | 22/24-byte blocks and 2-byte BF16 -> F6/f32 exact |
 
 ## Exact gate output
 
@@ -197,8 +203,10 @@ nheap: PASS (1 TiB/512 GiB nodes, 1 GiB split/free/reuse, 4 KiB/2 MiB classes, 6
 
 - No attention in the tiny model.  The token gate proves the
   embedding/RMSNorm/GEMV/sampler path, not a transformer.
-- GGUF Q4_0/Q8_0 are zero-copy raw byte views; nq4 needs the f32-scale F6
-  block layout, so a GGUF block scale conversion is not yet implemented.
+- GGUF Q4_0/Q5_0/Q5_1/Q8_0 are zero-copy raw byte views; nq4/nq5 need the
+  f32-scale F6 block layout, so a one-time conversion pass is still required.
+  Q5_0/Q5_1 and BF16 conversion are now implemented; direct in-place
+  consumption of the GGUF block layout is not.
 - The GGUF header must be addressable below 4 GiB.  Tensor offsets/sizes are
   64-bit and the data range can cross 4 GiB.
 - No safetensors importer yet.

@@ -42,7 +42,8 @@ each item needs a real gate, a short proof, and a frontier note.
       one-head causal attention over nkv token views with exact RoPE/softmax,
       fused Q4xQ8 QK^T bit-equal to the nq4_dot32 oracle, a 1-layer attention
       token gate (`nattn_gate`), GGUF f16-scale Q4/Q8 repack plus GEMV
-      (`ngguf_scale_gate`) and a safetensors JSON header/importer
+      (`ngguf_scale_gate`), Q5_0/Q5_1 nq5 blocks and BF16 widening
+      (`nq5_gate`, `ngguf_q5_gate`), and a safetensors JSON header/importer
       (`nsafetensors_gate`).  Multi-head, paged decode and speculative
       decoding remain as (nattn) frontier directives.
 - [x] F8 Trace/replay: hash chain, deterministic RNG, budgets/deadlines,
@@ -249,6 +250,7 @@ Agent rule:
 - [ ] (nreplay) Add deterministic tool-call replay: log SVC 42 args/results as nreplay events, derive request ids from nrng_next, and gate a reordered/missing tool call diverging at its exact event index before the result is admitted.
 - [ ] (nreplay) Add checkpoint-ring divergence bisection (nr_replay_until plus periodic 13-word checkpoints) and gate first-divergence search in O(log n) replays with exact index equality.
 - [ ] (nreplay) Add compacted-trace replay over chunked nantrace storage/zero-copy KV views and gate that replay from checkpoint roots plus suffix produces the same head as the full trace.
+- [x] (nmodel) Q5_0/Q5_1 and BF16 loader slice: ngguf parses 22/24-byte Q5 blocks and 2-byte BF16, ngguf_blocks_to_nq4 widens q5 scales/minima to nq5 F6 blocks, ngguf_bf16_to_f32 widens exactly, and nq4.nas supplies Q5 dequant/dot/GEMV.  `nq5_gate` (exact dequant, 29.5/49.75 dots, 2-row GEMV) and `ngguf_q5_gate` (direct record conversion + minimal GGUF parse/size/view rules) PASS.
 - [ ] (nmodel) Add a GGUF block import pass that converts Q4_0/Q8_0 f16 block scales to the nq4 f32-scale layout on first touch (or mmap a read-only file-backed storage cap), then gate direct nq4 GEMV over a GGUF view crossing 4 GiB.
 - [ ] (nmodel) Add one-head attention over nkv token views: Q4/Q8 QK^T with DP4B/VDP4B4, exact f32 softmax, RoPE, and a differential gate against an nq4_dot32 oracle; then extend the tiny model from bag-of-tokens to a real 1-layer token gate.
 - [ ] (nmodel) Wire nkv paged KV into nmodel decode: 2 MiB block append/eviction/remap, stable logical token indices, attention over paged views, and a checkpoint/fork safe KV generation.

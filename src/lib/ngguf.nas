@@ -7,11 +7,13 @@
 ; pointer is used: the image can sit at a 64-bit byte address and a tensor
 ; range may cross 4 GiB.
 ;
-; Supported tensor types: F32 (0), F16 (1), Q4_0 (2), Q8_0 (8).
+; Supported tensor types: F32 (0), F16 (1), Q4_0 (2), Q5_0 (6),
+; Q5_1 (7), Q8_0 (8), BF16 (30).
 ;   F32/F16 get a typed nkv view (dtype 2/1) with the GGUF shape.
-;   Q4_0/Q8_0 get a zero-copy raw u8 nkv view over the packed block bytes
-;   (32 weights/block, 18/34 bytes/block); the GGUF dtype/blocks are kept in
-;   the tensor record so nq4 can consume the view directly.
+;   Q4_0/Q5_0/Q5_1/Q8_0 and BF16 get a zero-copy raw u8 nkv view; the GGUF
+;   dtype/blocks are kept in the tensor record so nq4 or the BF16 converter
+;   can consume the view directly.  Q4/Q5/Q8 are 32 weights/block at
+;   18/22/24/34 bytes/block; BF16 is 2 bytes/element.
 ;
 ; GGUF image layout (little endian):
 ;   0  magic "GGUF"          4  version u32 (2 or 3)
@@ -46,6 +48,8 @@
 ;   ngguf_blocks_to_nq4 r1=tensor record r2=dst blocks r3=dst capacity blocks
 ;               -> blocks converted, -1 bad record, -2 range not addressable
 ;                  below 4 GiB (first touch would need a 64-bit load)
+;   ngguf_bf16_to_f32 r1=tensor record r2=dst f32 words r3=capacity elements
+;               -> elements converted, -1 bad record, -2 not addressable
 ;
 ; Q4_0/Q8_0 conversion: GGUF stores an f16 scale and 16/32 packed bytes per
 ; block.  ngguf_blocks_to_nq4 reads those bytes through the tensor's nkv view,
@@ -105,9 +109,14 @@
 .equ NG_DT_F32       0
 .equ NG_DT_F16       1
 .equ NG_DT_Q4_0      2
+.equ NG_DT_Q5_0      6
+.equ NG_DT_Q5_1      7
 .equ NG_DT_Q8_0      8
+.equ NG_DT_BF16      30
 .equ NG_Q_ELEMS      32
 .equ NG_Q4_BYTES     18
+.equ NG_Q5_BYTES     22
+.equ NG_Q5_1_BYTES   24
 .equ NG_Q8_BYTES     34
 
 ; GGUF metadata value types
@@ -858,14 +867,26 @@ ng_cnt_d:
   MOVI r2,#NG_DT_Q4_0
   CMP r1,r2
   JMP[EQ] @ng_sz_q4
+  MOVI r2,#NG_DT_Q5_0
+  CMP r1,r2
+  JMP[EQ] @ng_sz_q5
+  MOVI r2,#NG_DT_Q5_1
+  CMP r1,r2
+  JMP[EQ] @ng_sz_q51
   MOVI r2,#NG_DT_Q8_0
   CMP r1,r2
   JMP[EQ] @ng_sz_q8
+  MOVI r2,#NG_DT_BF16
+  CMP r1,r2
+  JMP[EQ] @ng_sz_bf16
   JMP @ng_fail
 ng_sz_f32:
   MOVI r1,4
   JMP @ng_sz_plain
 ng_sz_f16:
+  MOVI r1,2
+  JMP @ng_sz_plain
+ng_sz_bf16:
   MOVI r1,2
 ng_sz_plain:
   MOVI r3,0
@@ -880,6 +901,12 @@ ng_sz_plain:
   JMP @ng_sz_done
 ng_sz_q4:
   MOVI r5,#NG_Q4_BYTES
+  JMP @ng_sz_q
+ng_sz_q5:
+  MOVI r5,#NG_Q5_BYTES
+  JMP @ng_sz_q
+ng_sz_q51:
+  MOVI r5,#NG_Q5_1_BYTES
   JMP @ng_sz_q
 ng_sz_q8:
   MOVI r5,#NG_Q8_BYTES
@@ -1101,6 +1128,7 @@ ng_out:
 ; ngguf_blocks_to_nq4: r1=record r2=dst r3=capacity(blocks)
 ;   -> blocks converted, -1 bad record, -2 not addressable below 4 GiB
 .equ NGC 0x5840
+.equ NGB 0x5860
 ngguf_blocks_to_nq4:
   ST r15,r14,0
   ADD r14,r14,r13
@@ -1117,18 +1145,47 @@ ngguf_blocks_to_nq4:
   MOVI r3,#NG_DT_Q4_0
   CMP r2,r3
   JMP[EQ] @ngc_q4
+  MOVI r3,#NG_DT_Q5_0
+  CMP r2,r3
+  JMP[EQ] @ngc_q50
+  MOVI r3,#NG_DT_Q5_1
+  CMP r2,r3
+  JMP[EQ] @ngc_q51
   MOVI r3,#NG_DT_Q8_0
   CMP r2,r3
   JMP[NE] @ngc_fail
   MOVI r3,#NG_Q8_BYTES
-  MOVI r4,1
+  MOVI r4,9               ; dest stride (words)
+  MOVI r5,8               ; payload words
+  MOVI r6,2               ; src payload byte offset
+  MOVI r7,0               ; no min word
   JMP @ngc_type
 ngc_q4:
   MOVI r3,#NG_Q4_BYTES
-  MOVI r4,0
+  MOVI r4,5
+  MOVI r5,4
+  MOVI r6,2
+  MOVI r7,0
+  JMP @ngc_type
+ngc_q50:
+  MOVI r3,#NG_Q5_BYTES
+  MOVI r4,6
+  MOVI r5,5
+  MOVI r6,2
+  MOVI r7,0
+  JMP @ngc_type
+ngc_q51:
+  MOVI r3,#NG_Q5_1_BYTES
+  MOVI r4,7
+  MOVI r5,5
+  MOVI r6,4
+  MOVI r7,1
 ngc_type:
-  ST r3,r0,#NGC+3          ; bytes/block
-  ST r4,r0,#NGC+4          ; q8 flag
+  ST r3,r0,#NGC+3          ; source bytes/block
+  ST r4,r0,#NGC+4          ; destination stride (words)
+  ST r5,r0,#NGC+14         ; payload words
+  ST r6,r0,#NGC+17         ; source payload byte offset
+  ST r7,r0,#NGC+18         ; min word present
   LD r2,r1,#NG_T_BLOCKS
   LD r3,r1,#NG_T_BLOCKS+1
   CMP r3,r0
@@ -1215,25 +1272,33 @@ ngc_loop:
   CALL @n64_f16_to_f32
   LD r2,r0,#NGC+11
   ST r1,r2,0
-  ; payload words
+  ; destination payload starts at +1, or +2 when a min word follows d
+  LD r1,r0,#NGC+18
+  ADDI r1,r1,1
+  ST r1,r0,#NGC+19
+  CMP r1,r13
+  JMP[EQ] @ngc_nomin
+  ; f16 min at src+2 -> dst+1
+  LD r3,r0,#NGC+12
+  ADDI r3,r3,2
+  LDB r1,r3,0
+  LDB r2,r3,1
+  SHL r2,r2,8
+  BOOL.14 r1,r1,r2
+  CALL @n64_f16_to_f32
+  LD r2,r0,#NGC+11
+  ST r1,r2,1
+ngc_nomin:
   ST r0,r0,#NGC+13
-  LD r1,r0,#NGC+4
-  CMP r1,r0
-  JMP[EQ] @ngc_q4w
-  MOVI r1,8
-  JMP @ngc_nw
-ngc_q4w:
-  MOVI r1,4
-ngc_nw:
-  ST r1,r0,#NGC+14
 ngc_word:
   LD r1,r0,#NGC+13
   LD r2,r0,#NGC+14
   CMP r1,r2
   JMP[GE] @ngc_blkdone
-  ; byte base = 2 + w*4
+  ; byte base = src_payload_off + w*4
   SHL r2,r1,2
-  ADDI r2,r2,2
+  LD r3,r0,#NGC+17
+  ADD r2,r2,r3
   LD r3,r0,#NGC+12
   ADD r2,r3,r2
   LDB r1,r2,0
@@ -1247,7 +1312,8 @@ ngc_word:
   SHL r3,r3,24
   BOOL.14 r1,r1,r3
   LD r2,r0,#NGC+11
-  ADDI r2,r2,1
+  LD r3,r0,#NGC+19
+  ADD r2,r2,r3
   LD r3,r0,#NGC+13
   ADD r2,r2,r3
   ST r1,r2,0
@@ -1258,13 +1324,7 @@ ngc_word:
 ngc_blkdone:
   LD r1,r0,#NGC+11
   LD r2,r0,#NGC+4
-  CMP r2,r0
-  JMP[EQ] @ngc_adv4
-  ADDI r1,r1,9
-  JMP @ngc_advd
-ngc_adv4:
-  ADDI r1,r1,5
-ngc_advd:
+  ADD r1,r1,r2
   ST r1,r0,#NGC+11
   LD r1,r0,#NGC+10
   ADD r1,r1,r13
@@ -1280,6 +1340,85 @@ ngc_fail:
 ngc_bad:
   LA r1,0xFFFFFFFF
 ngc_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; ngguf_bf16_to_f32: r1=record r2=dst f32 words r3=capacity elements
+;   -> elements converted, -1 bad record, -2 base >= 4 GiB.
+; BF16 is the upper half of an IEEE f32; widening is an exact shift.
+ngguf_bf16_to_f32:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NGB+0
+  ST r2,r0,#NGB+1
+  ST r3,r0,#NGB+2
+  LD r2,r1,0
+  LA r3,#NG_ENTRY_MAGIC
+  CMP r2,r3
+  JMP[NE] @ngb_bad
+  LD r2,r1,#NG_T_DTYPE
+  MOVI r3,#NG_DT_BF16
+  CMP r2,r3
+  JMP[NE] @ngb_fail
+  LD r4,r1,#NG_T_COUNT
+  LD r5,r1,#NG_T_COUNT+1
+  CMP r5,r0
+  JMP[NE] @ngb_fail
+  LD r3,r0,#NGB+2
+  CMP r4,r3
+  JMP[GT] @ngb_fail
+  ; view base must be below 4 GiB
+  ADDI r1,r1,#NG_T_VIEW
+  MOVI r2,0
+  MOVI r3,0
+  CALL @nkv_view_addr
+  CMP r3,r0
+  JMP[NE] @ngb_fail
+  CMP r2,r0
+  JMP[NE] @ngb_high
+  ST r1,r0,#NGB+3
+  ; size check: count*2 <= view byte size
+  LD r1,r0,#NGB+0
+  LD r4,r1,#NG_T_COUNT
+  ADD r4,r4,r4
+  LD r5,r1,#NG_T_VIEW+8
+  CMP r4,r5
+  JMP[GT] @ngb_fail
+  ST r0,r0,#NGB+4
+ngb_l:
+  LD r1,r0,#NGB+4
+  LD r2,r0,#NGB+0
+  LD r2,r2,#NG_T_COUNT
+  CMP r1,r2
+  JMP[GE] @ngb_ok
+  SHL r3,r1,1
+  LD r4,r0,#NGB+3
+  ADD r3,r4,r3
+  LDB r4,r3,0
+  LDB r5,r3,1
+  SHL r5,r5,8
+  BOOL.14 r4,r4,r5
+  SHL r4,r4,16
+  LD r2,r0,#NGB+1
+  ADD r2,r2,r1
+  ST r4,r2,0
+  LD r1,r0,#NGB+4
+  ADD r1,r1,r13
+  ST r1,r0,#NGB+4
+  JMP @ngb_l
+ngb_ok:
+  LD r1,r0,#NGB+0
+  LD r1,r1,#NG_T_COUNT
+  JMP @ngb_out
+ngb_high:
+  LA r1,0xFFFFFFFE
+  JMP @ngb_out
+ngb_fail:
+ngb_bad:
+  LA r1,0xFFFFFFFF
+ngb_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET

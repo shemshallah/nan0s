@@ -321,3 +321,308 @@ nq8_g_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
+
+; ---------------------------------------------------------------------------
+; Q5_0 / Q5_1 blocks (GGUF-compatible packed 5-bit weights, f32 scale).
+;
+; Q5_0 block (6 words):
+;   word 0  f32 scale d
+;   word 1  32 high bits, bit i = high bit of weight i
+;   words 2..5  16 packed bytes; byte j low nibble = q[j], high = q[16+j]
+;   dequant(i) = d * ((low4 | (highbit<<4)) - 16)
+;
+; Q5_1 block (7 words):
+;   word 0  f32 scale d
+;   word 1  f32 min m
+;   word 2  32 high bits
+;   words 3..6  16 packed bytes
+;   dequant(i) = d * (low4 | (highbit<<4)) + m
+;
+; The GGUF source blocks are 22/24 bytes (f16 d[/m], qh, qs); ngguf_blocks_to_nq4
+; widens the scales to f32 and preserves qh/qs.
+
+; r1=block r2=index -> r1=high bit (0/1).  Q5_0 has qh at +1,
+; Q5_1 at +2 (the min occupies +1).
+nq5_high0:
+  LD r3,r1,1
+  JMP @nq5_high_body
+nq5_high1:
+  LD r3,r1,2
+nq5_high_body:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+30
+  ST r2,r0,#NQ_TMP+31
+  LD r4,r0,#NQ_TMP+31
+nq5_h8:
+  MOVI r5,8
+  CMP r4,r5
+  JMP[LT] @nq5_hb
+  SHR r3,r3,8
+  SUB r4,r4,r5
+  JMP @nq5_h8
+nq5_hb:
+  CMP r4,r0
+  JMP[EQ] @nq5_hm
+  SHR r3,r3,1
+  SUB r4,r4,r13
+  JMP @nq5_hb
+nq5_hm:
+  MOVI r2,1
+  BOOL.8 r1,r3,r2
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; r1=block r2=index -> r1=low nibble (0..15).  Q5_0 qs starts at +2,
+; Q5_1 at +3 (d, m, qh precede it).
+nq5_nibble0:
+  MOVI r3,2
+  JMP @nq5_nibble_body
+nq5_nibble1:
+  MOVI r3,3
+nq5_nibble_body:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+32
+  ST r2,r0,#NQ_TMP+33
+  ST r3,r0,#NQ_TMP+34
+  MOVI r3,15
+  BOOL.8 r4,r2,r3
+  SHR r6,r4,2
+  LD r5,r0,#NQ_TMP+34
+  ADD r6,r6,r5
+  ADD r6,r1,r6
+  LD r7,r6,0
+  MOVI r8,3
+  BOOL.8 r2,r4,r8
+  ADD r1,r7,r0
+  CALL @nq_byte
+  LD r2,r0,#NQ_TMP+33
+  MOVI r3,16
+  CMP r2,r3
+  JMP[LT] @nq5_nib_low
+  SHR r1,r1,4
+nq5_nib_low:
+  MOVI r2,15
+  BOOL.8 r1,r1,r2
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; r1=block r2=index -> r1=f32 dequant bits
+nq5_0_dequant:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+16
+  ST r2,r0,#NQ_TMP+17
+  MOVI r3,32
+  CMP r2,r3
+  JMP[GE] @nq5_0_bad
+  CALL @nq5_nibble0
+  ST r1,r0,#NQ_TMP+18
+  LD r1,r0,#NQ_TMP+16
+  LD r2,r0,#NQ_TMP+17
+  CALL @nq5_high0
+  SHL r1,r1,4
+  LD r2,r0,#NQ_TMP+18
+  ADD r1,r1,r2
+  ADDI r1,r1,-16
+  CVTIF r1,r1
+  LD r2,r0,#NQ_TMP+16
+  LD r2,r2,0
+  FMUL r1,r1,r2
+  JMP @nq5_0_out
+nq5_0_bad:
+  LA r1,0x7FC00000
+nq5_0_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; r1=block r2=index -> r1=f32 dequant bits
+nq5_1_dequant:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+16
+  ST r2,r0,#NQ_TMP+17
+  MOVI r3,32
+  CMP r2,r3
+  JMP[GE] @nq5_1_bad
+  CALL @nq5_nibble1
+  ST r1,r0,#NQ_TMP+18
+  LD r1,r0,#NQ_TMP+16
+  LD r2,r0,#NQ_TMP+17
+  CALL @nq5_high1
+  SHL r1,r1,4
+  LD r2,r0,#NQ_TMP+18
+  ADD r1,r1,r2
+  CVTIF r1,r1
+  LD r2,r0,#NQ_TMP+16
+  LD r3,r2,0
+  FMUL r1,r1,r3
+  LD r3,r2,1
+  FADD r1,r1,r3
+  JMP @nq5_1_out
+nq5_1_bad:
+  LA r1,0x7FC00000
+nq5_1_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; r1=block r2=acts -> r1=f32 dot bits
+nq5_0_dot32:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+0
+  ST r2,r0,#NQ_TMP+1
+  ST r0,r0,#NQ_TMP+2
+  MOVI r1,0
+  ST r1,r0,#NQ_TMP+3
+nq5_0_dot_l:
+  LD r1,r0,#NQ_TMP+3
+  MOVI r2,32
+  CMP r1,r2
+  JMP[GE] @nq5_0_dot_d
+  LD r1,r0,#NQ_TMP+0
+  LD r2,r0,#NQ_TMP+3
+  CALL @nq5_0_dequant
+  ST r1,r0,#NQ_TMP+4
+  LD r1,r0,#NQ_TMP+1
+  LD r2,r0,#NQ_TMP+3
+  ADD r1,r1,r2
+  LD r1,r1,0
+  LD r2,r0,#NQ_TMP+4
+  FMUL r1,r1,r2
+  LD r2,r0,#NQ_TMP+2
+  FADD r1,r1,r2
+  ST r1,r0,#NQ_TMP+2
+  LD r1,r0,#NQ_TMP+3
+  ADD r1,r1,r13
+  ST r1,r0,#NQ_TMP+3
+  JMP @nq5_0_dot_l
+nq5_0_dot_d:
+  LD r1,r0,#NQ_TMP+2
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; r1=block r2=acts -> r1=f32 dot bits
+nq5_1_dot32:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+0
+  ST r2,r0,#NQ_TMP+1
+  ST r0,r0,#NQ_TMP+2
+  MOVI r1,0
+  ST r1,r0,#NQ_TMP+3
+nq5_1_dot_l:
+  LD r1,r0,#NQ_TMP+3
+  MOVI r2,32
+  CMP r1,r2
+  JMP[GE] @nq5_1_dot_d
+  LD r1,r0,#NQ_TMP+0
+  LD r2,r0,#NQ_TMP+3
+  CALL @nq5_1_dequant
+  ST r1,r0,#NQ_TMP+4
+  LD r1,r0,#NQ_TMP+1
+  LD r2,r0,#NQ_TMP+3
+  ADD r1,r1,r2
+  LD r1,r1,0
+  LD r2,r0,#NQ_TMP+4
+  FMUL r1,r1,r2
+  LD r2,r0,#NQ_TMP+2
+  FADD r1,r1,r2
+  ST r1,r0,#NQ_TMP+2
+  LD r1,r0,#NQ_TMP+3
+  ADD r1,r1,r13
+  ST r1,r0,#NQ_TMP+3
+  JMP @nq5_1_dot_l
+nq5_1_dot_d:
+  LD r1,r0,#NQ_TMP+2
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; r1=blocks r2=nblocks r3=acts r4=out -> 0/-1
+nq5_0_gemv:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+24
+  ST r2,r0,#NQ_TMP+25
+  ST r3,r0,#NQ_TMP+26
+  ST r4,r0,#NQ_TMP+27
+  CMP r2,r0
+  JMP[EQ] @nq5_0_g_fail
+  MOVI r1,0
+  ST r1,r0,#NQ_TMP+28
+nq5_0_g_l:
+  LD r1,r0,#NQ_TMP+28
+  LD r2,r0,#NQ_TMP+25
+  CMP r1,r2
+  JMP[GE] @nq5_0_g_ok
+  LD r1,r0,#NQ_TMP+24
+  LD r2,r0,#NQ_TMP+26
+  CALL @nq5_0_dot32
+  LD r2,r0,#NQ_TMP+27
+  LD r3,r0,#NQ_TMP+28
+  ADD r2,r2,r3
+  ST r1,r2,0
+  LD r1,r0,#NQ_TMP+24
+  ADDI r1,r1,6
+  ST r1,r0,#NQ_TMP+24
+  LD r1,r0,#NQ_TMP+28
+  ADD r1,r1,r13
+  ST r1,r0,#NQ_TMP+28
+  JMP @nq5_0_g_l
+nq5_0_g_ok:
+  MOVI r1,0
+  JMP @nq5_0_g_out
+nq5_0_g_fail:
+  LA r1,0xFFFFFFFF
+nq5_0_g_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; r1=blocks r2=nblocks r3=acts r4=out -> 0/-1
+nq5_1_gemv:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+24
+  ST r2,r0,#NQ_TMP+25
+  ST r3,r0,#NQ_TMP+26
+  ST r4,r0,#NQ_TMP+27
+  CMP r2,r0
+  JMP[EQ] @nq5_1_g_fail
+  MOVI r1,0
+  ST r1,r0,#NQ_TMP+28
+nq5_1_g_l:
+  LD r1,r0,#NQ_TMP+28
+  LD r2,r0,#NQ_TMP+25
+  CMP r1,r2
+  JMP[GE] @nq5_1_g_ok
+  LD r1,r0,#NQ_TMP+24
+  LD r2,r0,#NQ_TMP+26
+  CALL @nq5_1_dot32
+  LD r2,r0,#NQ_TMP+27
+  LD r3,r0,#NQ_TMP+28
+  ADD r2,r2,r3
+  ST r1,r2,0
+  LD r1,r0,#NQ_TMP+24
+  ADDI r1,r1,7
+  ST r1,r0,#NQ_TMP+24
+  LD r1,r0,#NQ_TMP+28
+  ADD r1,r1,r13
+  ST r1,r0,#NQ_TMP+28
+  JMP @nq5_1_g_l
+nq5_1_g_ok:
+  MOVI r1,0
+  JMP @nq5_1_g_out
+nq5_1_g_fail:
+  LA r1,0xFFFFFFFF
+nq5_1_g_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET

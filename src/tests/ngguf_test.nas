@@ -569,9 +569,9 @@ MOVI r1,96
 MOVI r2,32
 CALL @poke
 
-; output.weight dtype = 7 (unsupported), type field at byte 455
+; output.weight dtype = 9 (Q8_1, unsupported), type field at byte 455
 MOVI r1,455
-MOVI r2,7
+MOVI r2,9
 CALL @poke
 CALL @parse4
 CMP r1,r0
