@@ -551,3 +551,475 @@ ST r15,r0,#F64_RET
 CALL @f64_d2ll
 LD r15,r0,#F64_RET
 RET
+
+; ---- binary64 add/sub (phase 6c) ------------------------------------
+.equ F64_ALO 0xF0A00
+.equ F64_AHI 0xF0A01
+.equ F64_BLO 0xF0A02
+.equ F64_BHI 0xF0A03
+.equ F64_MLO 0xF0A04
+.equ F64_MHI 0xF0A05
+.equ F64_NLO 0xF0A06
+.equ F64_NHI 0xF0A07
+.equ F64_SA  0xF0A08
+.equ F64_SB  0xF0A09
+.equ F64_EA  0xF0A0A
+.equ F64_EB  0xF0A0B
+.equ F64_E   0xF0A0C
+.equ F64_STK 0xF0A0D
+.equ F64_TMP 0xF0A0E
+.equ F64_REM 0xF0A0F
+
+; leaf 64-bit helpers; callers restore their own r15
+f64_add64:
+ADD r1,r1,r3
+CMP r1,r3
+MOVI r5,0
+MOVI[LT] r5,1
+ADD r2,r2,r4
+ADD r2,r2,r5
+RET
+f64_sub64:
+CMP r1,r3
+MOVI r5,0
+MOVI[LT] r5,1
+SUB r1,r1,r3
+SUB r2,r2,r4
+SUB r2,r2,r5
+RET
+f64_cmp64:
+CMP r2,r4
+JMP[LT] @fc64_lt
+JMP[GT] @fc64_gt
+CMP r1,r3
+JMP[LT] @fc64_lt
+JMP[GT] @fc64_gt
+MOVI r1,0
+RET
+fc64_lt:
+LA r1,0xFFFFFFFF
+RET
+fc64_gt:
+MOVI r1,1
+RET
+
+; pack: F64_SA sign, F64_E exponent, F64_MHI:F64_MLO mantissa.
+f64_pack:
+LD r1,r0,#F64_MLO
+MOVI r2,7
+BOOL.8 r3,r1,r2
+ST r3,r0,#F64_REM
+SHR r4,r1,3
+LD r2,r0,#F64_MHI
+SHL r5,r2,29
+BOOL.14 r4,r4,r5
+SHR r5,r2,3
+; round to nearest even from the low three bits
+LD r3,r0,#F64_REM
+MOVI r6,4
+CMP r3,r6
+JMP[GT] @fpk_round
+JMP[LT] @fpk_carry
+MOVI r6,1
+BOOL.8 r6,r4,r6
+CMP r6,r0
+JMP[EQ] @fpk_carry
+fpk_round:
+ADD r4,r4,r13
+CMP r4,r0
+JMP[NE] @fpk_carry
+ADD r5,r5,r13
+fpk_carry:
+; if bit53 set, shift right and bump exponent
+LA r6,0x00200000
+BOOL.8 r7,r5,r6
+CMP r7,r0
+JMP[EQ] @fpk_exp
+MOVI r7,1
+BOOL.8 r7,r4,r7
+MOVI r8,1
+BOOL.8 r8,r5,r8
+SHL r8,r8,31
+SHR r4,r4,1
+SHR r6,r5,1
+BOOL.14 r4,r4,r8
+ADD r5,r6,r0
+BOOL.14 r4,r4,r7
+LD r6,r0,#F64_E
+ADD r6,r6,r13
+ST r6,r0,#F64_E
+fpk_exp:
+LD r6,r0,#F64_E
+MOVI r7,0x7FF
+CMP r6,r7
+JMP[GE] @fpk_inf
+CMPS r6,r0
+JMP[LE] @fpk_zero
+SHL r6,r6,20
+LA r7,0x000FFFFF
+BOOL.8 r5,r5,r7
+BOOL.14 r6,r6,r5
+LD r7,r0,#F64_SA
+SHL r7,r7,31
+BOOL.14 r6,r6,r7
+ADD r2,r6,r0
+ADD r1,r4,r0
+RET
+fpk_inf:
+LD r6,r0,#F64_SA
+SHL r6,r6,31
+LA r7,0x7FF00000
+BOOL.14 r2,r6,r7
+MOVI r1,0
+RET
+fpk_zero:
+LD r6,r0,#F64_SA
+SHL r6,r6,31
+ADD r2,r6,r0
+MOVI r1,0
+RET
+
+; f64_sub: flip b's sign and reuse add
+f64_sub:
+LA r5,0x80000000
+BOOL.6 r4,r4,r5
+JMP @f64_add
+
+; f64_add: r1/r2 + r3/r4 -> r1/r2
+f64_add:
+ST r15,r0,#F64_RET
+ST r1,r0,#F64_ALO
+ST r2,r0,#F64_AHI
+ST r3,r0,#F64_BLO
+ST r4,r0,#F64_BHI
+SHR r5,r2,20
+MOVI r6,0x7FF
+BOOL.8 r5,r5,r6
+ST r5,r0,#F64_EA
+SHR r5,r4,20
+BOOL.8 r5,r5,r6
+ST r5,r0,#F64_EB
+SHR r5,r2,31
+ST r5,r0,#F64_SA
+SHR r5,r4,31
+ST r5,r0,#F64_SB
+LD r5,r0,#F64_EA
+MOVI r6,0x7FF
+CMP r5,r6
+JMP[EQ] @fa_special_a
+LD r5,r0,#F64_EB
+CMP r5,r6
+JMP[EQ] @fa_special_b
+; unpack a
+LD r5,r0,#F64_AHI
+LA r6,0x000FFFFF
+BOOL.8 r5,r5,r6
+LD r7,r0,#F64_ALO
+BOOL.14 r6,r5,r7
+LD r5,r0,#F64_EA
+CMP r5,r0
+JMP[NE] @fa_a_norm
+CMP r6,r0
+JMP[NE] @fa_a_sub
+; a is zero; if b is zero too, +0 + -0 is +0
+LD r5,r0,#F64_EB
+CMP r5,r0
+JMP[NE] @fa_ret_b
+LD r5,r0,#F64_BHI
+LA r6,0x000FFFFF
+BOOL.8 r5,r5,r6
+LD r7,r0,#F64_BLO
+BOOL.14 r5,r5,r7
+CMP r5,r0
+JMP[NE] @fa_ret_b
+LD r5,r0,#F64_SA
+LD r6,r0,#F64_SB
+BOOL.8 r5,r5,r6
+SHL r5,r5,31
+MOVI r1,0
+ADD r2,r5,r0
+JMP @fa_done
+fa_a_sub:
+ST r7,r0,#F64_MLO
+ST r5,r0,#F64_MHI
+MOVI r5,1
+ST r5,r0,#F64_EA
+JMP @fa_unpack_b
+fa_a_norm:
+LD r5,r0,#F64_AHI
+LA r6,0x000FFFFF
+BOOL.8 r5,r5,r6
+LA r6,0x00100000
+BOOL.14 r5,r5,r6
+ST r5,r0,#F64_MHI
+LD r5,r0,#F64_ALO
+ST r5,r0,#F64_MLO
+fa_unpack_b:
+LD r5,r0,#F64_BHI
+LA r6,0x000FFFFF
+BOOL.8 r5,r5,r6
+LD r7,r0,#F64_BLO
+BOOL.14 r6,r5,r7
+LD r5,r0,#F64_EB
+CMP r5,r0
+JMP[NE] @fa_b_norm
+CMP r6,r0
+JMP[EQ] @fa_ret_a
+ST r7,r0,#F64_NLO
+ST r5,r0,#F64_NHI
+MOVI r5,1
+ST r5,r0,#F64_EB
+JMP @fa_order
+fa_b_norm:
+LD r5,r0,#F64_BHI
+LA r6,0x000FFFFF
+BOOL.8 r5,r5,r6
+LA r6,0x00100000
+BOOL.14 r5,r5,r6
+ST r5,r0,#F64_NHI
+LD r5,r0,#F64_BLO
+ST r5,r0,#F64_NLO
+fa_order:
+LD r1,r0,#F64_EA
+LD r2,r0,#F64_EB
+CMP r1,r2
+JMP[GE] @fa_ordered
+LD r3,r0,#F64_MLO
+LD r4,r0,#F64_MHI
+LD r5,r0,#F64_NLO
+LD r6,r0,#F64_NHI
+ST r5,r0,#F64_MLO
+ST r6,r0,#F64_MHI
+ST r3,r0,#F64_NLO
+ST r4,r0,#F64_NHI
+ST r2,r0,#F64_EA
+ST r1,r0,#F64_EB
+LD r3,r0,#F64_SA
+LD r4,r0,#F64_SB
+ST r4,r0,#F64_SA
+ST r3,r0,#F64_SB
+fa_ordered:
+; Shift both mantissas left by three first so the alignment right-shift keeps
+; guard bits (instead of collapsing them into a single sticky bit).
+LD r1,r0,#F64_MLO
+LD r2,r0,#F64_MHI
+MOVI r3,3
+CALL @f64_shl_n
+ST r1,r0,#F64_MLO
+ST r2,r0,#F64_MHI
+LD r1,r0,#F64_NLO
+LD r2,r0,#F64_NHI
+MOVI r3,3
+CALL @f64_shl_n
+ST r1,r0,#F64_NLO
+ST r2,r0,#F64_NHI
+; d = ea - eb
+LD r1,r0,#F64_EA
+LD r2,r0,#F64_EB
+SUB r1,r1,r2
+ST r1,r0,#F64_TMP
+ST r0,r0,#F64_STK
+MOVI r2,64
+CMP r1,r2
+JMP[LT] @fa_shrink
+; d>=64: all N bits are sticky
+LD r3,r0,#F64_NLO
+LD r4,r0,#F64_NHI
+BOOL.14 r5,r3,r4
+ST r5,r0,#F64_STK
+ST r0,r0,#F64_NLO
+ST r0,r0,#F64_NHI
+JMP @fa_align_done
+fa_shrink:
+LD r3,r0,#F64_TMP
+CMP r3,r0
+JMP[EQ] @fa_align_done
+LD r1,r0,#F64_NLO
+LD r2,r0,#F64_NHI
+LD r8,r0,#F64_STK
+LD r9,r0,#F64_TMP
+fa_shl_loop:
+CMP r9,r0
+JMP[EQ] @fa_shl_done
+MOVI r6,1
+BOOL.8 r5,r1,r6
+BOOL.14 r8,r8,r5
+SHR r1,r1,1
+MOVI r6,1
+BOOL.8 r5,r2,r6
+SHL r5,r5,31
+BOOL.14 r1,r1,r5
+SHR r2,r2,1
+SUB r9,r9,r13
+JMP @fa_shl_loop
+fa_shl_done:
+ST r1,r0,#F64_NLO
+ST r2,r0,#F64_NHI
+ST r8,r0,#F64_STK
+fa_align_done:
+LD r5,r0,#F64_STK
+LD r1,r0,#F64_NLO
+BOOL.14 r1,r1,r5
+ST r1,r0,#F64_NLO
+fa_scale:
+LD r5,r0,#F64_SA
+LD r6,r0,#F64_SB
+CMP r5,r6
+JMP[NE] @fa_diff
+; same sign: m = ma + mb
+LD r1,r0,#F64_MLO
+LD r2,r0,#F64_MHI
+LD r3,r0,#F64_NLO
+LD r4,r0,#F64_NHI
+CALL @f64_add64
+ST r1,r0,#F64_MLO
+ST r2,r0,#F64_MHI
+LD r6,r0,#F64_EA
+ST r6,r0,#F64_E
+LA r6,0x01000000
+BOOL.8 r7,r2,r6
+CMP r7,r0
+JMP[EQ] @fa_pack
+; m = (m >> 1) | (m & 1); e++
+MOVI r7,1
+BOOL.8 r7,r1,r7
+MOVI r8,1
+BOOL.8 r8,r2,r8
+SHL r8,r8,31
+SHR r1,r1,1
+SHR r2,r2,1
+BOOL.14 r1,r1,r8
+BOOL.14 r1,r1,r7
+ST r1,r0,#F64_MLO
+ST r2,r0,#F64_MHI
+LD r6,r0,#F64_E
+ADD r6,r6,r13
+ST r6,r0,#F64_E
+JMP @fa_pack
+fa_diff:
+LD r1,r0,#F64_MLO
+LD r2,r0,#F64_MHI
+LD r3,r0,#F64_NLO
+LD r4,r0,#F64_NHI
+CALL @f64_cmp64
+CMP r1,r0
+JMP[LT] @fa_diff_n
+; ma >= mb
+LD r1,r0,#F64_MLO
+LD r2,r0,#F64_MHI
+LD r3,r0,#F64_NLO
+LD r4,r0,#F64_NHI
+CALL @f64_sub64
+LD r6,r0,#F64_EA
+JMP @fa_diff_have
+fa_diff_n:
+LD r1,r0,#F64_NLO
+LD r2,r0,#F64_NHI
+LD r3,r0,#F64_MLO
+LD r4,r0,#F64_MHI
+CALL @f64_sub64
+LD r6,r0,#F64_EB
+LD r7,r0,#F64_SB
+ST r7,r0,#F64_SA
+fa_diff_have:
+ST r6,r0,#F64_E
+BOOL.14 r7,r1,r2
+CMP r7,r0
+JMP[EQ] @fa_zero
+; normalize until bit 55 is set
+fa_norm:
+LA r6,0x00800000
+BOOL.8 r7,r2,r6
+CMP r7,r0
+JMP[NE] @fa_norm_d
+MOVI r3,1
+CALL @f64_shl_n
+LD r6,r0,#F64_E
+SUB r6,r6,r13
+ST r6,r0,#F64_E
+JMP @fa_norm
+fa_norm_d:
+ST r1,r0,#F64_MLO
+ST r2,r0,#F64_MHI
+fa_pack:
+LD r1,r0,#F64_MLO
+ST r1,r0,#F64_MLO
+LD r1,r0,#F64_MHI
+ST r1,r0,#F64_MHI
+LD r1,r0,#F64_SA
+ST r1,r0,#F64_SA
+LD r1,r0,#F64_E
+ST r1,r0,#F64_E
+CALL @f64_pack
+JMP @fa_done
+
+fa_special_a:
+; frac(a)
+LD r5,r0,#F64_AHI
+LA r6,0x000FFFFF
+BOOL.8 r5,r5,r6
+LD r7,r0,#F64_ALO
+BOOL.14 r5,r5,r7
+CMP r5,r0
+JMP[EQ] @fa_a_inf
+; quiet a
+LD r5,r0,#F64_AHI
+LA r6,0x00080000
+BOOL.14 r5,r5,r6
+ST r5,r0,#F64_AHI
+JMP @fa_ret_a
+fa_a_inf:
+LD r5,r0,#F64_EB
+MOVI r6,0x7FF
+CMP r5,r6
+JMP[NE] @fa_ret_a
+LD r5,r0,#F64_BHI
+LA r6,0x000FFFFF
+BOOL.8 r5,r5,r6
+LD r7,r0,#F64_BLO
+BOOL.14 r5,r5,r7
+CMP r5,r0
+JMP[NE] @fa_qnan_b
+LD r5,r0,#F64_SA
+LD r6,r0,#F64_SB
+CMP r5,r6
+JMP[NE] @fa_qnan
+JMP @fa_ret_a
+fa_special_b:
+LD r5,r0,#F64_BHI
+LA r6,0x000FFFFF
+BOOL.8 r5,r5,r6
+LD r7,r0,#F64_BLO
+BOOL.14 r5,r5,r7
+CMP r5,r0
+JMP[EQ] @fa_ret_b
+; quiet b
+LD r5,r0,#F64_BHI
+LA r6,0x00080000
+BOOL.14 r5,r5,r6
+ST r5,r0,#F64_BHI
+JMP @fa_ret_b
+fa_qnan_b:
+LD r5,r0,#F64_BHI
+LA r6,0x00080000
+BOOL.14 r5,r5,r6
+ST r5,r0,#F64_BHI
+JMP @fa_ret_b
+fa_qnan:
+MOVI r1,0
+LA r2,0x7FF80000
+JMP @fa_done
+fa_zero:
+MOVI r1,0
+MOVI r2,0
+JMP @fa_done
+fa_ret_a:
+LD r1,r0,#F64_ALO
+LD r2,r0,#F64_AHI
+JMP @fa_done
+fa_ret_b:
+LD r1,r0,#F64_BLO
+LD r2,r0,#F64_BHI
+fa_done:
+LD r15,r0,#F64_RET
+RET

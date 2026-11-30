@@ -849,10 +849,12 @@ Phase 6a/6b are implemented: `src/lib/f64.nas` uses IEEE binary64 `(lo,hi)`
 words (bit 0 in the low word), with `f64_f2d`/`f64_d2f`,
 `f64_isnan`/`f64_isinf`, `f64_neg`/`f64_abs`, and integer conversions
 (`f64_i2d`, `f64_u2d`, `f64_ll2d`, `f64_ull2d`, `f64_d2ll`, `f64_d2i`).
-`f64_gate` and `f64_int_gate` cover the bit layout and conversion vectors.
-The TCC NaN16 runtime already carries a C reference for
-`sf_add`/`sf_mul`/`sf_div`/`sf_cmp`; the next slice ports those to raw
-NaN assembly and adds `f64_sqrt`.
+`f64_gate`, `f64_int_gate` and `f64_add_gate` cover the bit layout,
+conversion and add/sub vectors.  Add/sub preserve three guard bits through
+significand alignment and handle signed zero, inf and NaN.  The TCC NaN16
+runtime carries a C reference for `sf_mul`/`sf_div`/`sf_cmp`; the next slice
+ports multiplication/division/comparison to raw NaN assembly and adds
+`f64_sqrt`.
 
 
 Only if C-conformant `double` is required:

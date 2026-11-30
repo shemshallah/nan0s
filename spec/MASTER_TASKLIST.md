@@ -474,8 +474,9 @@ Agent rule:
       phase 4 adds `scanf %lf` pair stores and double-returning
       `wcstod`/`wcstold`.  Phase 6 has started: `src/lib/f64.nas` implements
       IEEE binary64 layout, f32<->f64, classification and integer
-      conversions (`f64_gate`, `f64_int_gate`); binary64 add/sub/mul/div,
-      sqrt, formatting and the ncc representation switch remain.
+      conversions and add/sub (`f64_gate`, `f64_int_gate`, `f64_add_gate`);
+      binary64 mul/div, sqrt, formatting and the ncc representation switch
+      remain.
 - [ ] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
       struct layout, function ABI, varargs.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.
