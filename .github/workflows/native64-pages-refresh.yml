@@ -6,21 +6,87 @@ on:
     types: [completed]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  actions: read
   pages: write
 concurrency:
   group: native64-pages-refresh
   cancel-in-progress: false
 jobs:
   refresh:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify upstream native and browser gates
+        id: gate
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$UPSTREAM_RUN/jobs?per_page=100" > /tmp/native64-jobs.json
+          if jq -e 'any(.jobs[]; any(.steps[]; .name == "Verify same disks on native QEMU (including storage reboot)" and .conclusion == "success") and any(.steps[]; .name == "Boot native core in mobile Chromium" and .conclusion == "success"))' /tmp/native64-jobs.json >/dev/null; then
+            echo 'passed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'passed=false' >> "$GITHUB_OUTPUT"
+            echo 'Upstream native or browser gate did not pass; no assets will be published.'
+          fi
+      - name: Download browser-verified upstream artifact
+        if: steps.gate.outputs.passed == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: native64-wasm-evidence
+          path: /tmp/native64-artifact
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Recover verified publication after concurrent pushes
+        id: recovery
+        if: steps.gate.outputs.passed == 'true'
+        env:
+          SOURCE: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -eu
+          src=/tmp/native64-artifact/docs/native64
+          test -d "$src"
+          test "$(stat -c%s "$src/system64.img")" = 16777216
+          test "$(stat -c%s "$src/boot64.img")" = 1474560
+          for f in libv86.js v86.wasm v86-fallback.wasm seabios.bin vgabios.bin; do test -s "$src/$f"; done
+          cmp -n 1474560 "$src/system64.img" "$src/boot64.img"
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          for n in $(seq 1 8); do
+            git fetch origin main
+            git reset --hard origin/main
+            if ! git diff --quiet "$SOURCE" HEAD -- src tools docs/index.html .github/workflows/wasm64.yml; then
+              echo 'Native inputs changed after verification; refusing stale publication.'
+              echo 'publish=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            mkdir -p docs/native64
+            if test -f docs/native64/verified.json && jq -e --arg source "$SOURCE" '.source == $source and .browserGate == "pass"' docs/native64/verified.json >/dev/null && cmp -s "$src/system64.img" docs/native64/system64.img && cmp -s "$src/libv86.js" docs/native64/libv86.js; then
+              echo 'Assets already committed by upstream build.'
+              echo 'publish=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            for f in system64.img boot64.img libv86.js v86.wasm v86-fallback.wasm seabios.bin vgabios.bin; do cp "$src/$f" docs/native64/; done
+            printf '{"arch":"x86_64","core":"native-nan16","browserGate":"pass","source":"%s","run":"%s"}\n' "$SOURCE" "$RUN_ID" > docs/native64/verified.json
+            git add -f docs/native64/
+            git diff --cached --quiet || git commit -m "build: recover verified native WASM assets from run $RUN_ID"
+            if git push origin HEAD:main; then
+              echo 'publish=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep $((n*2))
+          done
+          echo 'Could not publish without racing main; no force push attempted.' >&2
+          exit 1
       - name: Require complete native publication
+        if: github.event_name == 'workflow_dispatch' || steps.recovery.outputs.publish == 'true'
         env:
           EXPECTED_SOURCE: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -37,10 +103,12 @@ jobs:
           assert (d / 'boot64.img').stat().st_size == 1474560
           PY
       - name: Request configured branch Pages rebuild
+        if: github.event_name == 'workflow_dispatch' || steps.recovery.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
       - name: Verify the actual public native disk and runtime
+        if: github.event_name == 'workflow_dispatch' || steps.recovery.outputs.publish == 'true'
         timeout-minutes: 12
         run: |
           base="https://shemshallah.github.io/nan0s/native64"
