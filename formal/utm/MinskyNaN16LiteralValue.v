@@ -3326,7 +3326,7 @@ Lemma table_word_payload_below_5_below_40 :
     (word_payload (literal_word_at (fixture_table_base + 8 * j)) < 5%N)%N.
 Proof.
   intros j Hj.
-  apply N2Nat.inj_lt.
+  apply N_lt_of_to_nat_lt.
   change (payload_word
     (literal_word_at (fixture_table_base + 8 * j)) < 5).
   apply table_payload_below_5_below_40. exact Hj.
