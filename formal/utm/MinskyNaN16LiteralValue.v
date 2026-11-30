@@ -3466,6 +3466,7 @@ Lemma Scan_regN8 :
     lget_regN (lp_reg (Scan c K j r7 r9)) 8 = N.of_nat j.
 Proof.
   intros. unfold Scan.
+  change (lget_regN (lset_word (lset_word (lset_word (lp_reg (S30 c K)) 7 r7) 9 r9) 8 (N.of_nat j)) 8 = N.of_nat j).
   rewrite (lget_regN_lset_word_eq _ 8 _)
     by (rewrite lset_word_length; rewrite lset_word_length;
         rewrite lset_word_length; rewrite S30_length; lia).
@@ -3477,6 +3478,7 @@ Lemma Scan_regN1 :
     lget_regN (lp_reg (Scan c K j r7 r9)) 1 = 5%N.
 Proof.
   intros. unfold Scan.
+  change (lget_regN (lset_word (lset_word (lset_word (lp_reg (S30 c K)) 7 r7) 9 r9) 8 (N.of_nat j)) 1 = 5%N).
   repeat rewrite (lget_regN_lset_word_neq _ 8 _ 1) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 9 _ 1) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 7 _ 1) by lia.
@@ -3488,6 +3490,7 @@ Lemma Scan_regN5 :
     lget_regN (lp_reg (Scan c K j r7 r9)) 5 = 104%N.
 Proof.
   intros. unfold Scan.
+  change (lget_regN (lset_word (lset_word (lset_word (lp_reg (S30 c K)) 7 r7) 9 r9) 8 (N.of_nat j)) 5 = 104%N).
   repeat rewrite (lget_regN_lset_word_neq _ 8 _ 5) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 9 _ 5) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 7 _ 5) by lia.
@@ -3499,6 +3502,7 @@ Lemma Scan_regN6 :
     lget_regN (lp_reg (Scan c K j r7 r9)) 6 = 184%N.
 Proof.
   intros. unfold Scan.
+  change (lget_regN (lset_word (lset_word (lset_word (lp_reg (S30 c K)) 7 r7) 9 r9) 8 (N.of_nat j)) 6 = 184%N).
   repeat rewrite (lget_regN_lset_word_neq _ 8 _ 6) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 9 _ 6) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 7 _ 6) by lia.
@@ -3514,6 +3518,7 @@ Lemma Scan_regN13 :
     lget_regN (lp_reg (Scan c K j r7 r9)) 13 = 1%N.
 Proof.
   intros. unfold Scan.
+  change (lget_regN (lset_word (lset_word (lset_word (lp_reg (S30 c K)) 7 r7) 9 r9) 8 (N.of_nat j)) 13 = 1%N).
   repeat rewrite (lget_regN_lset_word_neq _ 8 _ 13) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 9 _ 13) by lia.
   repeat rewrite (lget_regN_lset_word_neq _ 7 _ 13) by lia.
