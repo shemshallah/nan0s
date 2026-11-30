@@ -1,7 +1,8 @@
 # ABI64: `double` = 8 bytes / align 8 in ncc
 
-Status: implementation plan. The investigation was read-only; no ncc source
-file was modified. This plan is the only file written by this task.
+Status: implementation in progress. Phase 1 (8-byte/8-aligned layout) is
+implemented in `src/lib/ncc.nas`; phases 2-6 remain. The line references below
+use the pre-phase-1 baseline (`3eee07d`).
 
 Baseline used for line numbers: `3eee07d` ("ncc: 64-bit long long ABI
 runtime gate"). That commit added `ncc_abi_ll`, so the tree currently has

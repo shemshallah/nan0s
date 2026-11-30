@@ -195,16 +195,22 @@ each item needs a real gate, a short proof, and a frontier note.
       desktop+Terminal, PID 1/2 and preemption (306 s, NS_CUR=1,
       preempt=98751, NS_CUR=2).  `nan0s_gui64_native_gate` now PASSes the
       real native x86-64 NaN core: `gui_sched_boot.nas` on
-      `nan16_x64.nan` reaches the 1024x768 desktop + Terminal
-      (2,359,296 framebuffer bytes, 595,584 Terminal bytes, 92 s).  Fixes:
-      the nasm1 label table was raised from 511 to 8191 entries (the x64
-      body has ~598 labels and was silently dropping the raw-key path);
-      the VBE BAR is mapped with a 2 MiB page in the native page tables;
-      and new process frames start with FLAGM=1 (zero skipped every
-      predicated instruction).  The native first boot uses the RAM NPAF
-      filesystem; the disk snapshot probe is bypassed pending an ATA
-      timeout fix.  The S1 interpreter also executes DP4B (0x4A), the
-      missing op that previously faulted `n64_probe`.
+      `nan16_x64.nan` reaches the 1024x768 desktop + Terminal on both a
+      fresh disk and a snapshot reboot (2,359,296 framebuffer bytes,
+      595,584 Terminal bytes; 70 s for the full two-boot gate).
+      Measured startup is 13.3 s first boot (format + seed + save) and
+      5.5 s from the NPAF snapshot; the old 92 s figure was a fixed gate
+      wait, not boot time.  Fixes: the nasm1 label table was raised from
+      511 to 8191 entries (the x64 body has ~598 labels and was silently
+      dropping the raw-key path); the VBE BAR is mapped with a 2 MiB page
+      in the native page tables; new process frames start with FLAGM=1
+      (zero skipped every predicated instruction); and ATA BSY/DRQ waits
+      are bounded so a bad/absent disk fails cleanly.  The snapshot is at
+      LBA 16384 (clear of the 1.44 MiB boot window); first boot seeds and
+      saves (`S`), the reboot loads it (`P`), and
+      `nfs_persist_gate` byte-checks the seeded root through
+      `rootfs_sync.sh`.  The S1 interpreter also executes DP4B (0x4A),
+      the missing op that previously faulted `n64_probe`.
 - [x] F18c Unified nasm: `src/prog/nasm.nas` is the single assembler with a
       NaN-word mode (z0, `run`/`V_*`) and an x86-byte mode (x1, `_start`);
       `nasm0.nas`/`nasm1.nas` are aliases.  x86 boot output is byte-identical
@@ -445,13 +451,17 @@ Agent rule:
 - [ ] Add more c-testsuite cases beyond the vendored subset.
 
 ### P0.2 Fundamental types and ABI
-- [ ] Audit and gate `sizeof(...)`. Measured baseline: char1 short2 int4 long4
-      llong8 float4 double4 ldouble4 ptr4 size_t4 ptrdiff4. `double`,
-      `long double` and pointers are the P0 ABI gaps.
+- [~] Audit and gate `sizeof(...)`. Measured: char1 short2 int4 long4
+      llong8 float4 double8 ldouble8 ptr4 size_t4 ptrdiff4.  ABI64 phase 1
+      (`ncc.nas` type entry 11) makes `double`/`long double` 8-byte and
+      8-aligned; struct layout and array stride follow.  Pointers remain the
+      P0 ABI gap, and the two-word double value plumbing is phase 2.
 - [ ] `long long` / `unsigned long long` are 64-bit in the C ABI, including
       arithmetic, shifts, division, varargs, struct layout and alignment.
 - [ ] `double` and `long double` are >= 64-bit IEEE-754, including arithmetic,
-      conversions, varargs, struct layout and `printf`.
+      conversions, varargs, struct layout and `printf`.  8-byte layout and
+      alignment are done; `spec/ABI64_DOUBLE_PLAN.md` phases 2-6 cover the
+      pair representation, conversions, varargs/printf and true binary64.
 - [ ] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
       struct layout, function ABI, varargs.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.

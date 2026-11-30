@@ -77,7 +77,9 @@ nibble, not 16-bit words.
 The C runtime uses the 32-bit payload as the value and a byte-addressed memory
 model on top of the 64-bit words (four C bytes per word). It is ILP32:
 `char` 1, `short` 2, `int`/`long`/pointers 4, `long long` 8 (two words),
-`float`/`double` 4 (32-bit IEEE bits in the payload). Pointers are 32-bit byte
+`float` 4 (32-bit IEEE bits in the payload), `double` an 8-byte, 8-aligned
+object (the current phase-1 value is the low-addressed f32 word). Pointers are
+32-bit byte
 addresses into the C globals/stack/heap; function pointers are 32-bit entry
 addresses. Structs use the normal alignment/padding rules (`long long` is
 4-aligned here). The C ABI is **internal**: arguments and results travel on the
@@ -147,7 +149,8 @@ accepted as empty placeholders because `src/lib/headers.nas` installs the
 C89/C99 limits, stdint, float, stdio, locale, signal, math, and wchar
 constants plus the `int8_t`..`uint64_t` typedefs; function-like macro
 definitions in headers are not seen by the pre-expansion macro pass; `double`
-is 32-bit storage; the in-guest `sin`/`cos` are float32 and
+is an 8-byte, 8-aligned object whose current value is the low f32 word (the
+two-word pair representation is the next ABI phase); the in-guest `sin`/`cos` are float32 and
 not correctly rounded for every input, although the a1k0n donut first frame is
 now byte-identical to clang's double-trig build; C11 `<complex.h>` and VLAs
 are excluded; the wide `f`/`s`/`v` stdio families and the C11 atomic/fenv/
@@ -166,9 +169,10 @@ C memory is byte-addressed on top of the 32-bit NaN word:
 | `short`, `unsigned short` | 2 | 2 |
 | `int`, `unsigned int` | 4 | 4 |
 | `long`, `unsigned long` | 4 | 4 |
-| `long long`, `unsigned long long` | 8 | 4 |
+| `long long`, `unsigned long long` | 8 | 8 |
 | pointers | 4 | 4 |
-| `float`, `double` (storage only) | 4 | 4 |
+| `float` | 4 | 4 |
+| `double` (8-byte object, f32 low-word value in phase 1) | 8 | 8 |
 
 Four C bytes live in each NaN word, little-endian. `sizeof`, pointer scaling,
 `char`/`short` loads and stores, sign extension, and unsigned division/shift
@@ -202,7 +206,8 @@ Implemented:
   compound assignment, `++`/`--`, arrays, structs/unions, globals, function
   parameters/returns (including mixed int/LL and indirect calls), `va_arg`,
   `%lld/%llu/%llx/%llo` in printf and scanf, and LL<->float casts
-- `float`/`double` (32-bit IEEE storage), float literals, arithmetic,
+- `float` (32-bit IEEE storage) and `double` (8-byte object; phase-1 f32
+  low-word value), float literals, arithmetic,
   comparisons, casts, and built-in `sin`/`cos`
 - `printf` with `%d %i %u %x %X %c %s %p %f %e %E %g %G %%`, flags
   `-`/`0`/`#`, field width, and precision (including `%.2f`, `%.3s`,
@@ -317,7 +322,7 @@ Not implemented (honest list):
   `setitimer`/`getitimer` perform asynchronous `SIGALRM` delivery at
   IR-instruction boundaries (ITIMER_REAL, with interval reload)
 - the path filesystem is RAM-backed by default. When an ATA primary-master
-  disk is attached, NPAF snapshots to LBA 2048 after each write/delete and
+  disk is attached, NPAF snapshots to LBA 16384 after each write/delete and
   reloads the snapshot at startup; without a disk it still resets on reboot.
   The POSIX-free machine interface remains planned; see
   `spec/BARE_METAL_INTERFACES.md`

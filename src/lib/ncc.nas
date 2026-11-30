@@ -2200,7 +2200,9 @@ MOVI r4,4
 MOVI r5,0
 MOVI r6,0
 CALL @ty_set
-; 10 float, 11 double (32-bit payload representation)
+; 10 float, 11 double.  ABI64 phase 1: double occupies an 8-byte,
+; 8-aligned object.  The value is still the low-addressed f32 word; the
+; two-word representation lands in phase 2.
 MOVI r1,10
 MOVI r2,#TY_FLOAT
 MOVI r3,4
@@ -2210,8 +2212,8 @@ MOVI r6,0
 CALL @ty_set
 MOVI r1,11
 MOVI r2,#TY_FLOAT
-MOVI r3,4
-MOVI r4,4
+MOVI r3,8
+MOVI r4,8
 MOVI r5,1
 MOVI r6,0
 CALL @ty_set
