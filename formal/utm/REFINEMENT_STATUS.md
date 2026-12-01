@@ -133,8 +133,11 @@ GitHub Actions run does not make them interchangeable.
    and the symbolic `N` arithmetic for the nine-instruction block are
    now proved, together with the nine-step run equality `Scan_run_nine`
    and safety certificate `Scan_run_safe_nine` for every `j < 40`.  The
-   post-state identity `Scan9 = Scan (j+1) ...` and the skip-phase
-   induction are the next step.  The full
+   post-state identity `Scan9 = Scan (j+1) ...` is proved, and the
+   separate module `MinskyNaN16LiteralScan.v` proves the generic
+   skip-phase safety induction `scan_iter_safe`.  The concrete run
+   equality to `S39` and the final composition with `lp_run_refines`
+   are the next step.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
    remain open.

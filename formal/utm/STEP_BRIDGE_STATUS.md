@@ -267,16 +267,35 @@ bounds (`scan_table_word_eqb_5_false`, `scan_table_word_ltb_5_true`),
 `scan_to_nat_shl`, `scan_mul8_lt_two32`, `scan_add104_lt_two32`, and
 `scan_add_k_zero`.  Both theorems are closed under the global context.
 
-The remaining step is the post-state identity
+The post-state identity is proved:
 
-    Scan9 c K j r7 r9 =
+    Scan9_eq_Scan_succ :
+      Scan9 c K j r7 r9 =
       Scan c K (j+1)
         (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
         (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9),
 
-which collapses the twice-written `r7`/`r9`/`r8` with
-`lset_word_same` and `lset_word_comm`.  Then the skip phase follows by
-induction on `j`.
+via register extensionality (`reg_ext`, `Scan9_reg_eq`,
+`lset_word_same`, `lset_word_comm`) and the memory/output projections.
+The combined block lemma is `Scan_step_full`.
+
+The generic skip-phase safety induction now lives in the separate
+module `MinskyNaN16LiteralScan.v`:
+
+    scan_iter_safe :
+      forall c K j r7 r9 n,
+        j + n <= 40 ->
+        lp_run_safe (9 * n) (Scan c K j r7 r9) fixture_prog_full.
+
+It uses only the nine-step certificate and the block run equality; no
+iterated-state Fixpoint is needed for safety.  The module split keeps
+the kernel's memory bounded (the iteration Fixpoint exhausted the
+runner when placed at the end of the value module).
+
+The remaining composition is the concrete run equality
+`lp_run 39 (lp_load_window c K) = S39`, the state identity
+`S39 = Scan 2 ...`, and then
+`lp_run_safe_append 39 (9*38)` feeding `lp_run_refines`.
 
 ## Remaining work
 
