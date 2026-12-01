@@ -4360,7 +4360,10 @@ Lemma lp_exec_add_regN_neq :
   forall L d a b i, i <> d ->
     lget_regN (lp_reg (lp_exec L (pADD d a b))) i = lget_regN (lp_reg L) i.
 Proof.
-  intros. cbn [lp_exec].
+  intros.
+  change (lget_regN (lset_word (lp_reg L) d
+    (mod32N (N.add (lget_regN (lp_reg L) a)
+                    (lget_regN (lp_reg L) b)))) i = lget_regN (lp_reg L) i).
   rewrite (lget_regN_lset_word_neq _ d _ i) by exact H.
   reflexivity.
 Qed.
@@ -4368,7 +4371,10 @@ Lemma lp_exec_shl_regN_neq :
   forall L d a imm i, i <> d ->
     lget_regN (lp_reg (lp_exec L (pSHL d a imm))) i = lget_regN (lp_reg L) i.
 Proof.
-  intros. cbn [lp_exec].
+  intros.
+  change (lget_regN (lset_word (lp_reg L) d
+    (shl32N (lget_regN (lp_reg L) a) (imm mod 32))) i =
+    lget_regN (lp_reg L) i).
   rewrite (lget_regN_lset_word_neq _ d _ i) by exact H.
   reflexivity.
 Qed.
@@ -4376,7 +4382,10 @@ Lemma lp_exec_ld_regN_neq :
   forall L d a imm i, i <> d ->
     lget_regN (lp_reg (lp_exec L (pLD d a imm))) i = lget_regN (lp_reg L) i.
 Proof.
-  intros. cbn [lp_exec].
+  intros.
+  change (lget_regN (lset_word (lp_reg L) d
+    (word_payload (mem_get (lp_mem L)
+      (lget_reg (lp_reg L) a + imm)))) i = lget_regN (lp_reg L) i).
   rewrite (lget_regN_lset_word_neq _ d _ i) by exact H.
   reflexivity.
 Qed.
