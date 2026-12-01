@@ -4603,14 +4603,11 @@ Lemma Scan9_eq_Scan_succ :
 Proof.
   intros c K j r7 r9 Hj.
   apply lp_state_eq.
-  - rewrite (Scan9_pc c K j r7 r9 Hj).
-    rewrite (Scan_pc c K (j+1) _ _). reflexivity.
+  - rewrite (Scan9_pc c K j r7 r9 Hj). reflexivity.
   - apply (Scan9_reg_eq c K j r7 r9 Hj).
   - reflexivity.
-  - rewrite (Scan9_k c K j r7 r9 Hj).
-    rewrite (Scan_k c K (j+1) _ _). reflexivity.
-  - rewrite (Scan9_halted c K j r7 r9).
-    rewrite (Scan_halted c K (j+1) _ _). reflexivity.
+  - rewrite (Scan9_k c K j r7 r9 Hj). reflexivity.
+  - rewrite (Scan9_halted c K j r7 r9). reflexivity.
   - reflexivity.
 Qed.
 
