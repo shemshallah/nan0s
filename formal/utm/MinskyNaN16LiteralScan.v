@@ -560,3 +560,235 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_381_exists.
+
+
+(** ** State-5 rows 40..47: state field 5 and symbol field j-40 *)
+
+Lemma fixture_state_field_5_40_47 :
+  forall j, 40 <= j -> j < 48 -> nth 0 (nth j fixture_table []) 0 = 5.
+Proof.
+  intros j H40 H48.
+  do 40 (destruct j as [|j]; [exfalso; lia |]).
+  do 8 (destruct j as [|j];
+        [vm_compute; reflexivity | exfalso; lia]).
+  exfalso; lia.
+Qed.
+
+Lemma fixture_symbol_field_40_47 :
+  forall j, 40 <= j -> j < 48 ->
+    nth 1 (nth j fixture_table []) 0 = j - 40.
+Proof.
+  intros j H40 H48.
+  do 40 (destruct j as [|j]; [exfalso; lia |]).
+  do 8 (destruct j as [|j];
+        [vm_compute; reflexivity | exfalso; lia]).
+  exfalso; lia.
+Qed.
+
+Lemma table_payload_state5_40_47 :
+  forall j, 40 <= j -> j < 48 ->
+    payload_word (literal_word_at (fixture_table_base + 8 * j)) = 5.
+Proof.
+  intros j H40 H48.
+  replace (fixture_table_base + 8 * j)
+    with (fixture_table_base + 8 * j + 0) by lia.
+  assert (Hrow := literal_table_payload_row j 0
+    ltac:(rewrite fixture_table_length; lia) ltac:(lia)).
+  rewrite Hrow.
+  apply (fixture_state_field_5_40_47 j H40 H48).
+Qed.
+
+Lemma table_word_payload_state5_40_47 :
+  forall j, 40 <= j -> j < 48 ->
+    word_payload (literal_word_at (fixture_table_base + 8 * j)) = 5%N.
+Proof.
+  intros j H40 H48.
+  apply N2Nat.inj.
+  change (payload_word (literal_word_at (fixture_table_base + 8 * j)) = 5).
+  apply (table_payload_state5_40_47 j H40 H48).
+Qed.
+
+Lemma scan_table_word_state5_40_47 :
+  forall c K j, 40 <= j -> j < 48 ->
+    word_payload
+      (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j)) = 5%N.
+Proof.
+  intros c K j H40 H48.
+  rewrite (mem_get_table_after_thirty c K (fixture_table_base + 8 * j))
+    by (unfold fixture_table_base; lia).
+  unfold S0.
+  rewrite mem_get_lp_load_window_lt
+    by (unfold fixture_table_base, fixture_tape_base; lia).
+  rewrite mem_get_reset by (unfold fixture_table_base; lia).
+  change (word_payload (literal_word_at (fixture_table_base + 8 * j)) = 5%N).
+  apply (table_word_payload_state5_40_47 j H40 H48).
+Qed.
+
+(** ** 48-bounded arithmetic and pc lemmas for the state-5 block *)
+
+Lemma scan_mul8_lt_two32_48 :
+  forall j, j < 48 -> j * 8 < 2 ^ 32.
+Proof.
+  intros j Hj.
+  apply scan_lt_512_lt_two32. lia.
+Qed.
+
+Lemma scan_add104_lt_two32_48 :
+  forall j, j < 48 -> j * 8 + 104 < 2 ^ 32.
+Proof.
+  intros j Hj.
+  apply scan_lt_512_lt_two32. lia.
+Qed.
+
+Lemma scan_succ_lt_two32_48 :
+  forall j, j < 48 -> j + 1 < 2 ^ 32.
+Proof.
+  intros j Hj.
+  apply scan_lt_512_lt_two32. lia.
+Qed.
+
+Lemma scan_to_nat_shl_48 :
+  forall j, j < 48 -> N.to_nat (shl32N (N.of_nat j) 3) = j * 8.
+Proof.
+  intros j Hj.
+  rewrite to_nat_shl32N.
+  - rewrite Nat2N.id.
+    rewrite Nat.shiftl_mul_pow2.
+    change (j * 8 = j * 8). reflexivity.
+  - apply N_lt_two32_of_nat.
+    rewrite Nat2N.id.
+    apply scan_lt_512_lt_two32. lia.
+  - rewrite Nat2N.id.
+    change (j * 2 ^ 3 < 2 ^ 32).
+    change (j * 8 < 2 ^ 32).
+    apply scan_mul8_lt_two32_48. exact Hj.
+Qed.
+
+Lemma Scan1_k_48 :
+  forall c K j r7 r9, j < 48 -> lp_k (Scan1 c K j r7 r9) = 1.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan1.
+  change (pack_k
+    (N.eqb (lget_regN (lp_reg (Scan c K j r7 r9)) 8)
+           (lget_regN (lp_reg (Scan c K j r7 r9)) 6))
+    (N.ltb (lget_regN (lp_reg (Scan c K j r7 r9)) 8)
+           (lget_regN (lp_reg (Scan c K j r7 r9)) 6)) = 1).
+  rewrite (Scan_regN8 c K j r7 r9).
+  rewrite (Scan_regN6 c K j r7 r9).
+  assert (Hlt : (N.of_nat j < 184%N)%N).
+  { apply N_lt_of_to_nat_lt. rewrite Nat2N.id. change (j < 184). lia. }
+  assert (Heqb : N.eqb (N.of_nat j) 184%N = false).
+  { apply N.eqb_neq. intro Heq. rewrite Heq in Hlt.
+    exact (N.lt_irrefl _ Hlt). }
+  assert (Hltb : N.ltb (N.of_nat j) 184%N = true).
+  { exact (proj2 (N.ltb_lt _ _) Hlt). }
+  rewrite Heqb, Hltb. reflexivity.
+Qed.
+
+Lemma Scan2_pc_48 :
+  forall c K j r7 r9, j < 48 -> lp_pc (Scan2 c K j r7 r9) = 49.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan2.
+  change ((if pred_passes (pred_nat pGE) (lp_k (Scan1 c K j r7 r9))
+           then 81 else S (lp_pc (Scan1 c K j r7 r9))) = 49).
+  rewrite (Scan1_k_48 c K j r7 r9 Hj).
+  rewrite (Scan1_pc c K j r7 r9). reflexivity.
+Qed.
+
+Lemma Scan3_pc_48 :
+  forall c K j r7 r9, j < 48 -> lp_pc (Scan3 c K j r7 r9) = 50.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan3.
+  change (S (lp_pc (Scan2 c K j r7 r9)) = 50).
+  rewrite (Scan2_pc_48 c K j r7 r9 Hj). reflexivity.
+Qed.
+
+Lemma Scan4_pc_48 :
+  forall c K j r7 r9, j < 48 -> lp_pc (Scan4 c K j r7 r9) = 51.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan4.
+  change (S (lp_pc (Scan3 c K j r7 r9)) = 51).
+  rewrite (Scan3_pc_48 c K j r7 r9 Hj). reflexivity.
+Qed.
+
+Lemma Scan5_pc_48 :
+  forall c K j r7 r9, j < 48 -> lp_pc (Scan5 c K j r7 r9) = 52.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan5.
+  change (S (lp_pc (Scan4 c K j r7 r9)) = 52).
+  rewrite (Scan4_pc_48 c K j r7 r9 Hj). reflexivity.
+Qed.
+
+Lemma Scan6_pc_48 :
+  forall c K j r7 r9, j < 48 -> lp_pc (Scan6 c K j r7 r9) = 53.
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan6.
+  change (S (lp_pc (Scan5 c K j r7 r9)) = 53).
+  rewrite (Scan5_pc_48 c K j r7 r9 Hj). reflexivity.
+Qed.
+
+Lemma Scan4_reg7_48 :
+  forall c K j r7 r9, j < 48 ->
+    lget_reg (lp_reg (Scan4 c K j r7 r9)) 7 = j * 8 + 104.
+Proof.
+  intros c K j r7 r9 Hj. unfold lget_reg.
+  rewrite (Scan4_regN7 c K j r7 r9).
+  rewrite to_nat_mod32N_add_small.
+  - rewrite (scan_to_nat_shl_48 j Hj). rewrite Nat2N.id. reflexivity.
+  - rewrite (scan_to_nat_shl_48 j Hj). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32).
+    apply scan_add104_lt_two32_48. exact Hj.
+Qed.
+
+Lemma Scan5_regN9_48 :
+  forall c K j r7 r9, j < 48 ->
+    lget_regN (lp_reg (Scan5 c K j r7 r9)) 9 =
+    word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j)).
+Proof.
+  intros c K j r7 r9 Hj. unfold Scan5.
+  change (lget_regN
+    (lset_word (lp_reg (Scan4 c K j r7 r9)) 9
+      (word_payload (mem_get (lp_mem (Scan4 c K j r7 r9))
+        (lget_reg (lp_reg (Scan4 c K j r7 r9)) 7 + 0)))) 9 =
+    word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j))).
+  rewrite (lget_regN_lset_word_eq _ 9 _)
+    by (rewrite Scan4_length; lia).
+  rewrite (Scan4_reg7_48 c K j r7 r9 Hj).
+  change (word_payload
+    (mem_get (lp_mem (Scan4 c K j r7 r9)) (j * 8 + 104 + 0)) =
+    word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j))).
+  replace (j * 8 + 104 + 0)
+    with (fixture_table_base + 8 * j) by (unfold fixture_table_base; lia).
+  rewrite (Scan4_mem c K j r7 r9 (fixture_table_base + 8 * j)).
+  reflexivity.
+Qed.
+
+Lemma Scan6_k_state5 :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_k (Scan6 c K j r7 r9) = 2.
+Proof.
+  intros c K j r7 r9 H40 H48. unfold Scan6.
+  change (pack_k
+    (N.eqb (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9)
+           (lget_regN (lp_reg (Scan5 c K j r7 r9)) 1))
+    (N.ltb (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9)
+           (lget_regN (lp_reg (Scan5 c K j r7 r9)) 1)) = 2).
+  rewrite (Scan5_regN9_48 c K j r7 r9 ltac:(lia)).
+  rewrite (Scan5_regN1 c K j r7 r9).
+  rewrite (scan_table_word_state5_40_47 c K j H40 H48).
+  reflexivity.
+Qed.
+
+Lemma Scan7_pc_state5 :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_pc (Scan7 c K j r7 r9) = 54.
+Proof.
+  intros c K j r7 r9 H40 H48. unfold Scan7.
+  change ((if pred_passes (pred_nat pNE) (lp_k (Scan6 c K j r7 r9))
+           then 79 else S (lp_pc (Scan6 c K j r7 r9))) = 54).
+  rewrite (Scan6_k_state5 c K j r7 r9 H40 H48).
+  rewrite (Scan6_pc_48 c K j r7 r9 ltac:(lia)). reflexivity.
+Qed.
+
+Print Assumptions Scan6_k_state5.
+Print Assumptions Scan7_pc_state5.
