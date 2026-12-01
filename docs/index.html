@@ -615,6 +615,9 @@
   }
 
   var bootBannerSeen = false;
+  // The browser text overlay covered other windows and outlived a closed
+  // Terminal.  Keep the native guest renderer authoritative.
+  var TERM_OVERLAY_ENABLED = false;
   var termOverlay = null;
   var termOverlayTimer = null;
   var termOverlayText = null;
@@ -622,6 +625,7 @@
   var termOverlayLines = null;
 
   function initTerminalOverlay() {
+    if (!TERM_OVERLAY_ENABLED) return;
     if (!screenEl || !screenEl.querySelector || !screenEl.appendChild ||
         !document || typeof document.createElement !== "function") return;
     var guestCanvas = screenEl.querySelector("canvas");
@@ -654,6 +658,7 @@
   }
 
   function drawTerminalOverlay(force) {
+    if (!TERM_OVERLAY_ENABLED) return;
     if (!termOverlay || !emulator || !emulator.read_memory) return;
     updateTerminalOverlayGeometry();
     var bytes;

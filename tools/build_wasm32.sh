@@ -16,7 +16,7 @@ trap 'rm -rf "$T"' EXIT
 GUI_W=${WASM64_GUI_W:-640}
 GUI_H=${WASM64_GUI_H:-480}
 GUI_RAMFS=${WASM64_RAMFS:-1}
-GUI_W="$GUI_W" GUI_H="$GUI_H" GUI_RAMFS="$GUI_RAMFS" GUI_TERM_OVERLAY=1 \
+GUI_W="$GUI_W" GUI_H="$GUI_H" GUI_RAMFS="$GUI_RAMFS" GUI_TERM_OVERLAY=0 \
   gawk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > "$T/gui.nan" 2> "$T/emit.err" || { cat "$T/emit.err"; exit 1; }
 cat "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err")

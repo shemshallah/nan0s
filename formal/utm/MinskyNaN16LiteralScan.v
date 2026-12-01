@@ -37,6 +37,36 @@ Qed.
 
 Print Assumptions scan_iter_safe.
 
+(** ** The skip phase reaches a loop head at row 40 *)
+
+Lemma scan_iter_run_exists :
+  forall c K j r7 r9 n,
+    j + n <= 40 ->
+    exists r7' r9',
+      lp_run (9 * n) (Scan c K j r7 r9) =
+      Scan c K (j + n) r7' r9'.
+Proof.
+  intros c K j r7 r9 n. revert j r7 r9.
+  induction n as [|n IH]; intros j r7 r9 Hle.
+  - exists r7, r9. simpl. reflexivity.
+  - assert (Hj : j < 40) by lia.
+    assert (Hle' : j + 1 + n <= 40) by lia.
+    assert (Hfuel : 9 * S n = 9 + 9 * n) by lia.
+    rewrite Hfuel.
+    rewrite (lp_run_add 9 (9 * n) (Scan c K j r7 r9)).
+    2: { rewrite (Scan_run_nine c K j r7 r9 Hj).
+         exact (Scan9_halted c K j r7 r9). }
+    rewrite (Scan_run_nine c K j r7 r9 Hj).
+    rewrite (Scan9_eq_Scan_succ c K j r7 r9 Hj).
+    destruct (IH (j + 1) _ _ Hle') as [r7' [r9' Heq]].
+    exists r7', r9'.
+    rewrite Heq.
+    replace (j + S n) with (j + 1 + n) by lia.
+    reflexivity.
+Qed.
+
+Print Assumptions scan_iter_run_exists.
+
 (** ** Concrete run equality S10 -> S39 *)
 
 Lemma S10_step :

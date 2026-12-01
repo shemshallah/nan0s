@@ -26,7 +26,7 @@ jobs:
       - name: Verify same disks on native QEMU (including storage reboot)
         run: NATIVE64_IMAGE_DIR="$PWD/docs/native64" sh tools/nan0s_gui64_native_gate.sh
       - name: Rebuild 640x480 disks for mobile v86
-        run: WASM64_GUI_W=640 WASM64_GUI_H=480 WASM64_RAMFS=1 WASM64_COMPACT=1 WASM64_TERM_OVERLAY=1 sh tools/build_wasm64.sh
+        run: WASM64_GUI_W=640 WASM64_GUI_H=480 WASM64_RAMFS=1 WASM64_COMPACT=1 sh tools/build_wasm64.sh
       - name: Build fast 32-bit NaN16 browser disk
         run: WASM64_GUI_W=640 WASM64_GUI_H=480 WASM64_RAMFS=1 sh tools/build_wasm32.sh
       - name: Build verified 32-bit desktop snapshot
