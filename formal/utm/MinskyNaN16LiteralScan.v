@@ -348,3 +348,148 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_39_loader.
+
+
+(** ** Concrete frontier S39 as a scan loop head *)
+
+Lemma S38_length :
+  forall c K, List.length (lp_reg (S38 c K)) = 16.
+Proof.
+  intros. unfold S38. rewrite lp_exec_reg_length.
+  exact (S37_length c K).
+Qed.
+
+Lemma S39_length :
+  forall c K, List.length (lp_reg (S39 c K)) = 16.
+Proof.
+  intros. unfold S39. rewrite lp_exec_reg_length.
+  exact (S38_length c K).
+Qed.
+
+Lemma S39_halted :
+  forall c K, lp_halted (S39 c K) = false.
+Proof. intros. reflexivity. Qed.
+
+Lemma S39_k :
+  forall c K, lp_k (S39 c K) = 0.
+Proof.
+  intros. unfold S39. rewrite lp_exec_jmp_k.
+  exact (S38_k c K).
+Qed.
+
+Lemma S39_mem :
+  forall c K, lp_mem (S39 c K) = lp_mem (S30 c K).
+Proof.
+  intros. unfold S39. rewrite literal_lp_mem_pJMP.
+  unfold S38. rewrite literal_lp_mem_pADD.
+  unfold S37. rewrite literal_lp_mem_pJMP.
+  unfold S36. rewrite literal_lp_mem_pCMP.
+  unfold S35. rewrite literal_lp_mem_pLD.
+  unfold S34. rewrite literal_lp_mem_pADD.
+  unfold S33. rewrite literal_lp_mem_pSHL.
+  unfold S32. rewrite literal_lp_mem_pJMP.
+  unfold S31. rewrite literal_lp_mem_pCMP.
+  reflexivity.
+Qed.
+
+Lemma S39_out :
+  forall c K, lp_out (S39 c K) = lp_out (S30 c K).
+Proof.
+  intros. unfold S39. rewrite lp_exec_jmp_out.
+  unfold S38. rewrite lp_exec_add_out.
+  unfold S37. rewrite lp_exec_jmp_out.
+  unfold S36. rewrite lp_exec_cmp_out.
+  unfold S35. rewrite lp_exec_ld_out.
+  unfold S34. rewrite lp_exec_add_out.
+  unfold S33. rewrite lp_exec_shl_out.
+  unfold S32. rewrite lp_exec_jmp_out.
+  unfold S31. rewrite lp_exec_cmp_out.
+  reflexivity.
+Qed.
+
+Lemma S39_regN_other :
+  forall c K i,
+    i <> 7 -> i <> 8 -> i <> 9 ->
+    lget_regN (lp_reg (S39 c K)) i = lget_regN (lp_reg (S30 c K)) i.
+Proof.
+  intros c K i H7 H8 H9.
+  unfold S39. rewrite lp_exec_jmp_regN.
+  unfold S38. rewrite (lp_exec_add_regN_neq _ 8 8 13 i) by exact H8.
+  unfold S37. rewrite lp_exec_jmp_regN.
+  unfold S36. rewrite lp_exec_cmp_regN.
+  unfold S35. rewrite (lp_exec_ld_regN_neq _ 9 7 0 i) by exact H9.
+  unfold S34. rewrite (lp_exec_add_regN_neq _ 7 7 5 i) by exact H7.
+  unfold S33. rewrite (lp_exec_shl_regN_neq _ 7 8 3 i) by exact H7.
+  unfold S32. rewrite lp_exec_jmp_regN.
+  unfold S31. rewrite lp_exec_cmp_regN.
+  reflexivity.
+Qed.
+
+Lemma S39_reg_eq :
+  forall c K,
+    lp_reg (S39 c K) =
+    lp_reg (Scan c K 2
+      (lget_regN (lp_reg (S39 c K)) 7)
+      (lget_regN (lp_reg (S39 c K)) 9)).
+Proof.
+  intros c K. apply reg_ext.
+  - rewrite S39_length, (Scan_length c K 2 _ _). reflexivity.
+  - intro i.
+    destruct (Nat.eq_dec i 7) as [-> | Hi7].
+    + rewrite (Scan_regN7 c K 2 _ _). reflexivity.
+    + destruct (Nat.eq_dec i 8) as [-> | Hi8].
+      * rewrite (Scan_regN8 c K 2 _ _).
+        rewrite (S39_regN8 c K). reflexivity.
+      * destruct (Nat.eq_dec i 9) as [-> | Hi9].
+        -- rewrite (Scan_regN9 c K 2 _ _). reflexivity.
+        -- rewrite (S39_regN_other c K i Hi7 Hi8 Hi9).
+           rewrite (Scan_regN_other c K 2 _ _ i Hi7 Hi8 Hi9).
+           reflexivity.
+Qed.
+
+Lemma S39_eq_Scan :
+  forall c K,
+    S39 c K = Scan c K 2
+      (lget_regN (lp_reg (S39 c K)) 7)
+      (lget_regN (lp_reg (S39 c K)) 9).
+Proof.
+  intros c K. apply lp_state_eq.
+  - rewrite (pc_S39 c K). reflexivity.
+  - apply S39_reg_eq.
+  - rewrite (S39_mem c K).
+    rewrite (Scan_mem c K 2 _ _). reflexivity.
+  - rewrite (S39_k c K). rewrite (Scan_k c K 2 _ _). reflexivity.
+  - rewrite (S39_halted c K). rewrite (Scan_halted c K 2 _ _). reflexivity.
+  - rewrite (S39_out c K).
+    rewrite (Scan_out c K 2 _ _). reflexivity.
+Qed.
+
+(** ** First 381 instructions are safe for every loaded window *)
+
+Lemma lp_run_safe_39_plus_scan :
+  forall c K, lp_run_safe 381 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  change (lp_run_safe (39 + 9 * 38) (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 39) (b := 9 * 38).
+  - apply lp_run_safe_thirty_nine.
+  - rewrite (lp_run_39_loader c K).
+    rewrite (S39_eq_Scan c K).
+    apply (scan_iter_safe c K 2
+      (lget_regN (lp_reg (S39 c K)) 7)
+      (lget_regN (lp_reg (S39 c K)) 9) 38).
+    lia.
+Qed.
+
+Theorem bounded_window_bridge_381 :
+  forall c K,
+    Rlp (lp_run 381 (lp_load_window c K))
+        (vm_run_p 381 fixture_prog_full (vm_of_lp (lp_load_window c K))) /\
+    List.length (lp_reg (lp_run 381 (lp_load_window c K))) = 16 /\
+    MemP_wf (lp_mem (lp_run 381 (lp_load_window c K))).
+Proof.
+  intros c K. apply bounded_window_bridge.
+  apply lp_run_safe_39_plus_scan.
+Qed.
+
+Print Assumptions bounded_window_bridge_381.
