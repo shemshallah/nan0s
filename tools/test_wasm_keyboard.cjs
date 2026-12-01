@@ -67,7 +67,7 @@ async function main() {
   const elements = Object.fromEntries(
     ['type', 'clear-type', 'enter-mode', 'pad', 'status', 'screen_container', 'serial', 'restart', 'fullscreen',
      'zoom-out', 'zoom-in', 'zoom-fit', 'zoom-level', 'image-fingerprint', 'download-replica',
-     'arch-link', 'disk-label',
+     'arch-link', 'disk-label', 'build-source',
      'function-keys', 'fullscreen-stage', 'fullscreen-exitbar', 'exit-fullscreen',
      'exit-fullscreen-keyboard',
      'fullscreen-keyboard', 'fullscreen-zoom-out', 'fullscreen-zoom-fit', 'fullscreen-zoom-in']
