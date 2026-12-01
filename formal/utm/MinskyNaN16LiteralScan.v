@@ -433,18 +433,25 @@ Lemma S39_reg_eq :
       (lget_regN (lp_reg (S39 c K)) 9)).
 Proof.
   intros c K. apply reg_ext.
-  - rewrite S39_length, (Scan_length c K 2 _ _). reflexivity.
+  - exact (eq_trans (S39_length c K)
+      (eq_sym (Scan_length c K 2 _ _))).
   - intro i.
     destruct (Nat.eq_dec i 7) as [-> | Hi7].
-    + rewrite (Scan_regN7 c K 2 _ _). reflexivity.
+    + apply eq_trans with (y := lget_regN (lp_reg (S39 c K)) 7).
+      * reflexivity.
+      * symmetry. apply (Scan_regN7 c K 2 _ _).
     + destruct (Nat.eq_dec i 8) as [-> | Hi8].
-      * rewrite (Scan_regN8 c K 2 _ _).
-        rewrite (S39_regN8 c K). reflexivity.
+      * apply eq_trans with (y := 2%N).
+        -- apply (S39_regN8 c K).
+        -- apply eq_trans with (y := N.of_nat 2).
+           ++ reflexivity.
+           ++ symmetry. apply (Scan_regN8 c K 2 _ _).
       * destruct (Nat.eq_dec i 9) as [-> | Hi9].
-        -- rewrite (Scan_regN9 c K 2 _ _). reflexivity.
-        -- rewrite (S39_regN_other c K i Hi7 Hi8 Hi9).
-           rewrite (Scan_regN_other c K 2 _ _ i Hi7 Hi8 Hi9).
-           reflexivity.
+        -- apply eq_trans with (y := lget_regN (lp_reg (S39 c K)) 9).
+           ++ reflexivity.
+           ++ symmetry. apply (Scan_regN9 c K 2 _ _).
+        -- exact (eq_trans (S39_regN_other c K i Hi7 Hi8 Hi9)
+             (eq_sym (Scan_regN_other c K 2 _ _ i Hi7 Hi8 Hi9))).
 Qed.
 
 Lemma S39_eq_Scan :
@@ -454,14 +461,17 @@ Lemma S39_eq_Scan :
       (lget_regN (lp_reg (S39 c K)) 9).
 Proof.
   intros c K. apply lp_state_eq.
-  - rewrite (pc_S39 c K). reflexivity.
+  - exact (eq_trans (pc_S39 c K)
+      (eq_sym (Scan_pc c K 2 _ _))).
   - apply S39_reg_eq.
-  - rewrite (S39_mem c K).
-    rewrite (Scan_mem c K 2 _ _). reflexivity.
-  - rewrite (S39_k c K). rewrite (Scan_k c K 2 _ _). reflexivity.
-  - rewrite (S39_halted c K). rewrite (Scan_halted c K 2 _ _). reflexivity.
-  - rewrite (S39_out c K).
-    rewrite (Scan_out c K 2 _ _). reflexivity.
+  - exact (eq_trans (S39_mem c K)
+      (eq_sym (Scan_mem c K 2 _ _))).
+  - exact (eq_trans (S39_k c K)
+      (eq_sym (Scan_k c K 2 _ _))).
+  - exact (eq_trans (S39_halted c K)
+      (eq_sym (Scan_halted c K 2 _ _))).
+  - exact (eq_trans (S39_out c K)
+      (eq_sym (Scan_out c K 2 _ _))).
 Qed.
 
 (** ** First 381 instructions are safe for every loaded window *)
