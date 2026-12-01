@@ -292,6 +292,22 @@ iterated-state Fixpoint is needed for safety.  The module split keeps
 the kernel's memory bounded (the iteration Fixpoint exhausted the
 runner when placed at the end of the value module).
 
+The final loop head is also named existentially:
+
+    scan_iter_run_exists :
+      forall c K j r7 r9 n, j + n <= 40 ->
+        exists r7' r9',
+          lp_run (9 * n) (Scan c K j r7 r9) =
+          Scan c K (j + n) r7' r9'.
+
+    lp_run_381_exists :
+      forall c K, exists r7 r9,
+        lp_run 381 (lp_load_window c K) = Scan c K 40 r7 r9.
+
+Thus the 381-step frontier is a genuine loop head at row 40 for some
+register values, without a closed-form iteration or an iterated-state
+Fixpoint.  The next block is the state-5 rows and the symbol test.
+
 The concrete run equality and frontier identity are now proved:
 
     lp_run_39_loader :

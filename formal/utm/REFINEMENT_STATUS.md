@@ -140,7 +140,9 @@ GitHub Actions run does not make them interchangeable.
    and the composition `lp_run_safe_39_plus_scan` are proved; the
    resulting `bounded_window_bridge_381` gives the `Rlp` relation
    between the literal executor and the Coq VM for the first 381
-   instructions of every loaded window.  The state-5 scan rows, the
+   instructions of every loaded window.  The existential witnesses
+   `scan_iter_run_exists` and `lp_run_381_exists` identify the 381-step
+   frontier as a loop head at row 40.  The state-5 scan rows, the
    action/move blocks, and the outer loop are the next step.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
