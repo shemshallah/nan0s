@@ -3856,6 +3856,13 @@ Proof.
   exact (Scan7_length c K j r7 r9).
 Qed.
 
+Lemma Scan9_length :
+  forall c K j r7 r9, List.length (lp_reg (Scan9 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Scan9. rewrite lp_exec_reg_length.
+  exact (Scan8_length c K j r7 r9).
+Qed.
+
 Lemma Scan1_pc :
   forall c K j r7 r9, lp_pc (Scan1 c K j r7 r9) = 48.
 Proof.
