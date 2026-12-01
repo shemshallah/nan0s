@@ -4659,11 +4659,17 @@ Proof.
   apply lp_state_eq.
   - rewrite (Scan9_pc c K j r7 r9 Hj). reflexivity.
   - apply (Scan9_reg_eq c K j r7 r9 Hj).
-  - rewrite (Scan9_mem c K j r7 r9). rewrite (Scan_mem c K j r7 r9).
+  - rewrite (Scan9_mem c K j r7 r9).
+    rewrite (Scan_mem c K (j + 1)
+      (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+      (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9)).
     reflexivity.
   - rewrite (Scan9_k c K j r7 r9 Hj). reflexivity.
   - rewrite (Scan9_halted c K j r7 r9). reflexivity.
-  - rewrite (Scan9_out c K j r7 r9). rewrite (Scan_out c K j r7 r9).
+  - rewrite (Scan9_out c K j r7 r9).
+    rewrite (Scan_out c K (j + 1)
+      (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+      (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9)).
     reflexivity.
 Qed.
 
