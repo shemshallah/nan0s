@@ -237,6 +237,7 @@
   site: <code>docs/</code> (GitHub Pages, branch <code>main</code> / <code>docs</code>)
 </footer>
 <script src="native64/libv86-32.js"></script>
+<script src="nanfont7.js"></script>
 <script>
 (function () {
   "use strict";
@@ -685,24 +686,35 @@
       ctx.fillRect(62, 58, 552, 312);
       termOverlayLines = [];
     }
-    ctx.font = "11px monospace";
-    ctx.textBaseline = "top";
+    var font = window.NANFONT7;
+    if (!font) return;
     for (var r = 0; r < lines.length; r++) {
       if (termOverlayLines[r] === lines[r]) continue;
       ctx.fillStyle = "#151533";
       ctx.fillRect(62, 58 + r * 13, 552, 13);
-      if (lines[r]) {
-        ctx.fillStyle = "#b8c4ff";
-        ctx.fillText(lines[r], 62, 58 + r * 13);
+      ctx.fillStyle = "#b8c4ff";
+      var line = lines[r];
+      for (var col = 0; col < line.length; col++) {
+        var gi = line.charCodeAt(col) - 32;
+        if (gi < 0 || gi > 94) continue;
+        var base = gi * 11;
+        for (var gy = 0; gy < 11; gy++) {
+          var mask = font[base + gy];
+          if (!mask) continue;
+          for (var gx = 0; gx < 7; gx++) {
+            if (mask & (0x40 >> gx)) {
+              ctx.fillRect(62 + col * 8 + gx, 58 + r * 13 + gy, 1, 1);
+            }
+          }
+        }
       }
     }
     termOverlayLines = lines.slice();
     var last = -1;
     for (var q = 0; q < lines.length; q++) if (lines[q]) last = q;
     if (last >= 0) {
-      var cw = ctx.measureText("M").width;
       ctx.fillStyle = "#b8c4ff";
-      ctx.fillRect(62 + lines[last].length * cw, 58 + last * 13 + 2, Math.max(2, cw), 10);
+      ctx.fillRect(62 + lines[last].length * 8, 58 + last * 13 + 11, 6, 1);
     }
   }
 
