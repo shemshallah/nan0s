@@ -408,7 +408,33 @@ RET
 zt_none:
 MOVI r1,0xFFFF
 RET
-; wm_raise r1=id -> to top, full redraw
+; wm_paint_one r1=id: paint one live, non-minimized window without the
+; desktop or other windows.  Focus changes use this to avoid wm_draw_all.
+wm_paint_one:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,@pw_id
+MOVI r2,#MAXW
+CMP r1,r2
+JMP[GE] @pw_done
+CALL @wm_wbase
+LD r2,r1,#W_ALIVE
+CMP r2,r0
+JMP[EQ] @pw_done
+LD r2,r1,#W_FLAGS
+MOVI r3,#WM_MIN
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @pw_done
+LD r1,r0,@pw_id
+CALL @wm_draw_window
+pw_done:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+pw_id:
+.word 0
+; wm_raise r1=id -> to top, repaint only the raised window and taskbar
 wm_raise:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -430,8 +456,9 @@ LD r1,r0,@rz_id
 CALL @wm_zremove
 LD r1,r0,@rz_id
 CALL @wm_zpush
-MOVI r1,1
-ST r1,r0,@wm_redraw
+LD r1,r0,@rz_id
+CALL @wm_paint_one
+CALL @wm_draw_taskbar
 rz_done:
 SUB r14,r14,r13
 LD r15,r14,0
@@ -519,8 +546,9 @@ MOVI r2,0
 CALL @wm_kcall
 LD r1,r0,@wo_id
 CALL @wm_zpush
-MOVI r1,1
-ST r1,r0,@wm_redraw
+LD r1,r0,@wo_id
+CALL @wm_paint_one
+CALL @wm_draw_taskbar
 LD r1,r0,@wo_id
 SUB r14,r14,r13
 LD r15,r14,0
