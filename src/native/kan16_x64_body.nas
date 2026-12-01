@@ -839,6 +839,10 @@ h_fbfill:
   .byte 0xF3,0xAA
   JMP @loop
 h_cpuid:
+  CMP $0x4E545854,%ECX
+  JNE @hc_normal
+  JMP @hc_text
+hc_normal:
   MOV %ECX,%EAX
   MOV %EDX,%EDI
   AND $3,%EDI
@@ -4425,3 +4429,53 @@ shak:
   .long 0x391C0CB3,0x4ED8AA4A,0x5B9CCA4F,0x682E6FF3
   .long 0x748F82EE,0x78A5636F,0x84C87814,0x8CC70208
   .long 0x90BEFFFA,0xA4506CEB,0xBEF9A3F7,0xC67178F2
+
+; ---- host 7x11 glyph renderer: browser Terminal fast path ----
+; CPUID leaf 0x4E545854 with b=font row pointer and the pixel offset in
+; the destination register.  Draws the 7x11 NaNGlyph payload bits in x86 and
+; never re-enters the guest per pixel.  Kept at the end of the file: nasm1's
+; source-position handling rejects the same block when it is placed inline.
+hc_text:
+  PUSH %ESI
+  MOV [R+EBP],%EDI
+  ADD [FBBASE],%EDI
+  MOV [FBW],%EBX
+  MOV %EDX,%ECX
+  MOV $11,%ESI
+  MOV $15,%EAX
+hft_row:
+  MOV [G+2+ECX*8],%EDX
+  TEST $64,%EDX
+  JZ @hft_1
+  MOV %AL,[EDI]
+hft_1:
+  TEST $32,%EDX
+  JZ @hft_2
+  MOV %AL,[EDI+1]
+hft_2:
+  TEST $16,%EDX
+  JZ @hft_3
+  MOV %AL,[EDI+2]
+hft_3:
+  TEST $8,%EDX
+  JZ @hft_4
+  MOV %AL,[EDI+3]
+hft_4:
+  TEST $4,%EDX
+  JZ @hft_5
+  MOV %AL,[EDI+4]
+hft_5:
+  TEST $2,%EDX
+  JZ @hft_6
+  MOV %AL,[EDI+5]
+hft_6:
+  TEST $1,%EDX
+  JZ @hft_7
+  MOV %AL,[EDI+6]
+hft_7:
+  ADD %EBX,%EDI
+  ADD $1,%ECX
+  SUB $1,%ESI
+  JNZ @hft_row
+  POP %ESI
+  JMP @loop

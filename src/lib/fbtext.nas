@@ -1,4 +1,6 @@
 ; fbtext.nas - NaNGlyph 7x11 text (cell 8x13). Needs fb.nas (fb_w, fb_nextbyte). r0=0, r13=1.
+; Browser builds set GUI_TERM_FAST=1 to use the native host glyph op.
+.equ GUI_TERM_FAST 0
 ;   fb_char7 r1=x r2=y r3=ascii r4=colour   (clobbers r1-r12)
 ;   fb_text7 r1=x r2=y r3=string r4=colour  (.str packed 4/word, \n = newline, clobbers r1-r12)
 ;   t7_clip: if non-zero, glyph cells that would end beyond this x are skipped
@@ -30,6 +32,49 @@ MUL r3,r3,r5
 MOVI r5,@font7
 ADD r5,r5,r3
 ST r5,r0,@f7_tab
+; Native host glyph path for fully in-bounds Terminal text in the browser
+; build.  One CPUID draws the 7x11 bit rows in x86 instead of 7 guest
+; FBFILLs per row.  Other colours, clipped cells, and the native product
+; keep the per-pixel path.
+MOVI r5,#GUI_TERM_FAST
+CMP r5,r0
+JMP[EQ] @f7_slow
+LD r5,r0,@f7_c
+MOVI r6,15
+CMP r5,r6
+JMP[NE] @f7_slow
+LD r1,r0,@f7_x
+SHR r2,r1,31
+CMP r2,r0
+JMP[NE] @f7_slow
+LD r2,r0,@f7_y
+SHR r2,r2,31
+CMP r2,r0
+JMP[NE] @f7_slow
+LD r1,r0,@f7_x
+MOVI r2,7
+ADD r1,r1,r2
+LD r2,r0,@fb_w
+CMP r1,r2
+JMP[GT] @f7_slow
+LD r1,r0,@f7_y
+MOVI r2,11
+ADD r1,r1,r2
+LD r2,r0,@fb_h
+CMP r1,r2
+JMP[GT] @f7_slow
+LD r1,r0,@f7_y
+LD r2,r0,@fb_w
+MUL r1,r1,r2
+LD r2,r0,@f7_x
+ADD r1,r1,r2
+LD r2,r0,@fb_scene_offset
+ADD r1,r1,r2
+LA r2,0x4E545854
+LD r3,r0,@f7_tab
+CPUID r1,r2,r3
+JMP @f7_done
+f7_slow:
 MOVI r6,0
 f7_row:
 ; Bound every row before calculating the linear framebuffer address.
