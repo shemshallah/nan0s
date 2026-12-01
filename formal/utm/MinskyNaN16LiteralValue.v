@@ -4565,6 +4565,60 @@ Print Assumptions Scan9_reg_eq.
 
 (** ** Full state identity and skip-phase iteration *)
 
+Lemma lp_exec_cmp_out :
+  forall L a b, lp_out (lp_exec L (pCMP a b)) = lp_out L.
+Proof. reflexivity. Qed.
+Lemma lp_exec_jmp_out :
+  forall L p t, lp_out (lp_exec L (pJMP p t)) = lp_out L.
+Proof. reflexivity. Qed.
+Lemma lp_exec_shl_out :
+  forall L d a imm, lp_out (lp_exec L (pSHL d a imm)) = lp_out L.
+Proof. reflexivity. Qed.
+Lemma lp_exec_add_out :
+  forall L d a b, lp_out (lp_exec L (pADD d a b)) = lp_out L.
+Proof. reflexivity. Qed.
+Lemma lp_exec_ld_out :
+  forall L d a imm, lp_out (lp_exec L (pLD d a imm)) = lp_out L.
+Proof. reflexivity. Qed.
+
+Lemma Scan_mem :
+  forall c K j r7 r9, lp_mem (Scan c K j r7 r9) = lp_mem (S30 c K).
+Proof. intros. reflexivity. Qed.
+
+Lemma Scan_out :
+  forall c K j r7 r9, lp_out (Scan c K j r7 r9) = lp_out (S30 c K).
+Proof. intros. reflexivity. Qed.
+
+Lemma Scan9_mem :
+  forall c K j r7 r9, lp_mem (Scan9 c K j r7 r9) = lp_mem (S30 c K).
+Proof.
+  intros. unfold Scan9. rewrite literal_lp_mem_pJMP.
+  unfold Scan8. rewrite literal_lp_mem_pADD.
+  unfold Scan7. rewrite literal_lp_mem_pJMP.
+  unfold Scan6. rewrite literal_lp_mem_pCMP.
+  unfold Scan5. rewrite literal_lp_mem_pLD.
+  unfold Scan4. rewrite literal_lp_mem_pADD.
+  unfold Scan3. rewrite literal_lp_mem_pSHL.
+  unfold Scan2. rewrite literal_lp_mem_pJMP.
+  unfold Scan1. rewrite literal_lp_mem_pCMP.
+  unfold Scan. reflexivity.
+Qed.
+
+Lemma Scan9_out :
+  forall c K j r7 r9, lp_out (Scan9 c K j r7 r9) = lp_out (S30 c K).
+Proof.
+  intros. unfold Scan9. rewrite lp_exec_jmp_out.
+  unfold Scan8. rewrite lp_exec_add_out.
+  unfold Scan7. rewrite lp_exec_jmp_out.
+  unfold Scan6. rewrite lp_exec_cmp_out.
+  unfold Scan5. rewrite lp_exec_ld_out.
+  unfold Scan4. rewrite lp_exec_add_out.
+  unfold Scan3. rewrite lp_exec_shl_out.
+  unfold Scan2. rewrite lp_exec_jmp_out.
+  unfold Scan1. rewrite lp_exec_cmp_out.
+  unfold Scan. reflexivity.
+Qed.
+
 Lemma lp_state_eq :
   forall L1 L2,
     lp_pc L1 = lp_pc L2 ->
@@ -4605,10 +4659,12 @@ Proof.
   apply lp_state_eq.
   - rewrite (Scan9_pc c K j r7 r9 Hj). reflexivity.
   - apply (Scan9_reg_eq c K j r7 r9 Hj).
-  - reflexivity.
+  - rewrite (Scan9_mem c K j r7 r9). rewrite (Scan_mem c K j r7 r9).
+    reflexivity.
   - rewrite (Scan9_k c K j r7 r9 Hj). reflexivity.
   - rewrite (Scan9_halted c K j r7 r9). reflexivity.
-  - reflexivity.
+  - rewrite (Scan9_out c K j r7 r9). rewrite (Scan_out c K j r7 r9).
+    reflexivity.
 Qed.
 
 Lemma Scan_step_full :
