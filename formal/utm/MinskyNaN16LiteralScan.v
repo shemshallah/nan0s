@@ -36,3 +36,315 @@ Proof.
 Qed.
 
 Print Assumptions scan_iter_safe.
+
+(** ** Concrete run equality S10 -> S39 *)
+
+Lemma S10_step :
+  forall c K, lp_step (S10 c K) = S11 c K.
+Proof.
+  intros. unfold lp_step, S11.
+  rewrite (pc_S10 c K).
+  rewrite (S10_decode c K 36) by lia.
+  reflexivity.
+Qed.
+Lemma S11_step :
+  forall c K, lp_step (S11 c K) = S12 c K.
+Proof.
+  intros. unfold lp_step, S12.
+  rewrite (pc_S11 c K).
+  rewrite (S11_decode c K 37) by lia.
+  reflexivity.
+Qed.
+Lemma S12_step :
+  forall c K, lp_step (S12 c K) = S13 c K.
+Proof.
+  intros. unfold lp_step, S13.
+  rewrite (pc_S12 c K).
+  rewrite (S12_decode c K 38) by lia.
+  reflexivity.
+Qed.
+Lemma S13_step :
+  forall c K, lp_step (S13 c K) = S14 c K.
+Proof.
+  intros. unfold lp_step, S14.
+  rewrite (S13_pc c K).
+  rewrite (S13_decode c K 39) by lia.
+  reflexivity.
+Qed.
+Lemma S14_step :
+  forall c K, lp_step (S14 c K) = S15 c K.
+Proof.
+  intros. unfold lp_step, S15.
+  rewrite (pc_S14 c K).
+  rewrite (S14_decode c K 40) by lia.
+  reflexivity.
+Qed.
+Lemma S15_step :
+  forall c K, lp_step (S15 c K) = S16 c K.
+Proof.
+  intros. unfold lp_step, S16.
+  rewrite (pc_S15 c K).
+  rewrite (S15_decode c K 41) by lia.
+  reflexivity.
+Qed.
+Lemma S16_step :
+  forall c K, lp_step (S16 c K) = S17 c K.
+Proof.
+  intros. unfold lp_step, S17.
+  rewrite (pc_S16 c K).
+  rewrite (S16_decode c K 42) by lia.
+  reflexivity.
+Qed.
+Lemma S17_step :
+  forall c K, lp_step (S17 c K) = S18 c K.
+Proof.
+  intros. unfold lp_step, S18.
+  rewrite (pc_S17 c K).
+  rewrite (S17_decode c K 43) by lia.
+  reflexivity.
+Qed.
+Lemma S18_step :
+  forall c K, lp_step (S18 c K) = S19 c K.
+Proof.
+  intros. unfold lp_step, S19.
+  rewrite (pc_S18 c K).
+  rewrite (S18_decode c K 44) by lia.
+  reflexivity.
+Qed.
+Lemma S19_step :
+  forall c K, lp_step (S19 c K) = S20 c K.
+Proof.
+  intros. unfold lp_step, S20.
+  rewrite (pc_S19 c K).
+  rewrite (S19_decode c K 45) by lia.
+  reflexivity.
+Qed.
+Lemma S20_step :
+  forall c K, lp_step (S20 c K) = S21 c K.
+Proof.
+  intros. unfold lp_step, S21.
+  rewrite (pc_S20 c K).
+  rewrite (S20_decode c K 46) by lia.
+  reflexivity.
+Qed.
+Lemma S21_step :
+  forall c K, lp_step (S21 c K) = S22 c K.
+Proof.
+  intros. unfold lp_step, S22.
+  rewrite (pc_S21 c K).
+  rewrite (S21_decode c K 47) by lia.
+  reflexivity.
+Qed.
+Lemma S22_step :
+  forall c K, lp_step (S22 c K) = S23 c K.
+Proof.
+  intros. unfold lp_step, S23.
+  rewrite (pc_S22 c K).
+  rewrite (S22_decode c K 48) by lia.
+  reflexivity.
+Qed.
+Lemma S23_step :
+  forall c K, lp_step (S23 c K) = S24 c K.
+Proof.
+  intros. unfold lp_step, S24.
+  rewrite (pc_S23 c K).
+  rewrite (S23_decode c K 49) by lia.
+  reflexivity.
+Qed.
+Lemma S24_step :
+  forall c K, lp_step (S24 c K) = S25 c K.
+Proof.
+  intros. unfold lp_step, S25.
+  rewrite (pc_S24 c K).
+  rewrite (S24_decode c K 50) by lia.
+  reflexivity.
+Qed.
+Lemma S25_step :
+  forall c K, lp_step (S25 c K) = S26 c K.
+Proof.
+  intros. unfold lp_step, S26.
+  rewrite (pc_S25 c K).
+  rewrite (S25_decode c K 51) by lia.
+  reflexivity.
+Qed.
+Lemma S26_step :
+  forall c K, lp_step (S26 c K) = S27 c K.
+Proof.
+  intros. unfold lp_step, S27.
+  rewrite (pc_S26 c K).
+  rewrite (S26_decode c K 52) by lia.
+  reflexivity.
+Qed.
+Lemma S27_step :
+  forall c K, lp_step (S27 c K) = S28 c K.
+Proof.
+  intros. unfold lp_step, S28.
+  rewrite (pc_S27 c K).
+  rewrite (S27_decode c K 53) by lia.
+  reflexivity.
+Qed.
+Lemma S28_step :
+  forall c K, lp_step (S28 c K) = S29 c K.
+Proof.
+  intros. unfold lp_step, S29.
+  rewrite (pc_S28 c K).
+  rewrite (S28_decode c K 79) by lia.
+  reflexivity.
+Qed.
+Lemma S29_step :
+  forall c K, lp_step (S29 c K) = S30 c K.
+Proof.
+  intros. unfold lp_step, S30.
+  rewrite (pc_S29 c K).
+  rewrite (S29_decode c K 80) by lia.
+  reflexivity.
+Qed.
+Lemma S30_step :
+  forall c K, lp_step (S30 c K) = S31 c K.
+Proof.
+  intros. unfold lp_step, S31.
+  rewrite (pc_S30 c K).
+  rewrite (S30_decode c K 47) by lia.
+  reflexivity.
+Qed.
+Lemma S31_step :
+  forall c K, lp_step (S31 c K) = S32 c K.
+Proof.
+  intros. unfold lp_step, S32.
+  rewrite (pc_S31 c K).
+  rewrite (S31_decode c K 48) by lia.
+  reflexivity.
+Qed.
+Lemma S32_step :
+  forall c K, lp_step (S32 c K) = S33 c K.
+Proof.
+  intros. unfold lp_step, S33.
+  rewrite (pc_S32 c K).
+  rewrite (S32_decode c K 49) by lia.
+  reflexivity.
+Qed.
+Lemma S33_step :
+  forall c K, lp_step (S33 c K) = S34 c K.
+Proof.
+  intros. unfold lp_step, S34.
+  rewrite (pc_S33 c K).
+  rewrite (S33_decode c K 50) by lia.
+  reflexivity.
+Qed.
+Lemma S34_step :
+  forall c K, lp_step (S34 c K) = S35 c K.
+Proof.
+  intros. unfold lp_step, S35.
+  rewrite (pc_S34 c K).
+  rewrite (S34_decode c K 51) by lia.
+  reflexivity.
+Qed.
+Lemma S35_step :
+  forall c K, lp_step (S35 c K) = S36 c K.
+Proof.
+  intros. unfold lp_step, S36.
+  rewrite (pc_S35 c K).
+  rewrite (S35_decode c K 52) by lia.
+  reflexivity.
+Qed.
+Lemma S36_step :
+  forall c K, lp_step (S36 c K) = S37 c K.
+Proof.
+  intros. unfold lp_step, S37.
+  rewrite (pc_S36 c K).
+  rewrite (S36_decode c K 53) by lia.
+  reflexivity.
+Qed.
+Lemma S37_step :
+  forall c K, lp_step (S37 c K) = S38 c K.
+Proof.
+  intros. unfold lp_step, S38.
+  rewrite (pc_S37 c K).
+  rewrite (S37_decode c K 79) by lia.
+  reflexivity.
+Qed.
+Lemma S38_step :
+  forall c K, lp_step (S38 c K) = S39 c K.
+Proof.
+  intros. unfold lp_step, S39.
+  rewrite (pc_S38 c K).
+  rewrite (S38_decode c K 80) by lia.
+  reflexivity.
+Qed.
+
+Lemma lp_run_29_S10_S39 :
+  forall c K, lp_run 29 (S10 c K) = S39 c K.
+Proof.
+  intros.
+  rewrite (lp_run_succ 28 (S10 c K) ltac:(reflexivity)).
+  rewrite (S10_step c K).
+  rewrite (lp_run_succ 27 (S11 c K) ltac:(reflexivity)).
+  rewrite (S11_step c K).
+  rewrite (lp_run_succ 26 (S12 c K) ltac:(reflexivity)).
+  rewrite (S12_step c K).
+  rewrite (lp_run_succ 25 (S13 c K) ltac:(reflexivity)).
+  rewrite (S13_step c K).
+  rewrite (lp_run_succ 24 (S14 c K) ltac:(reflexivity)).
+  rewrite (S14_step c K).
+  rewrite (lp_run_succ 23 (S15 c K) ltac:(reflexivity)).
+  rewrite (S15_step c K).
+  rewrite (lp_run_succ 22 (S16 c K) ltac:(reflexivity)).
+  rewrite (S16_step c K).
+  rewrite (lp_run_succ 21 (S17 c K) ltac:(reflexivity)).
+  rewrite (S17_step c K).
+  rewrite (lp_run_succ 20 (S18 c K) ltac:(reflexivity)).
+  rewrite (S18_step c K).
+  rewrite (lp_run_succ 19 (S19 c K) ltac:(reflexivity)).
+  rewrite (S19_step c K).
+  rewrite (lp_run_succ 18 (S20 c K) ltac:(reflexivity)).
+  rewrite (S20_step c K).
+  rewrite (lp_run_succ 17 (S21 c K) ltac:(reflexivity)).
+  rewrite (S21_step c K).
+  rewrite (lp_run_succ 16 (S22 c K) ltac:(reflexivity)).
+  rewrite (S22_step c K).
+  rewrite (lp_run_succ 15 (S23 c K) ltac:(reflexivity)).
+  rewrite (S23_step c K).
+  rewrite (lp_run_succ 14 (S24 c K) ltac:(reflexivity)).
+  rewrite (S24_step c K).
+  rewrite (lp_run_succ 13 (S25 c K) ltac:(reflexivity)).
+  rewrite (S25_step c K).
+  rewrite (lp_run_succ 12 (S26 c K) ltac:(reflexivity)).
+  rewrite (S26_step c K).
+  rewrite (lp_run_succ 11 (S27 c K) ltac:(reflexivity)).
+  rewrite (S27_step c K).
+  rewrite (lp_run_succ 10 (S28 c K) ltac:(reflexivity)).
+  rewrite (S28_step c K).
+  rewrite (lp_run_succ 9 (S29 c K) ltac:(reflexivity)).
+  rewrite (S29_step c K).
+  rewrite (lp_run_succ 8 (S30 c K) ltac:(reflexivity)).
+  rewrite (S30_step c K).
+  rewrite (lp_run_succ 7 (S31 c K) ltac:(reflexivity)).
+  rewrite (S31_step c K).
+  rewrite (lp_run_succ 6 (S32 c K) ltac:(reflexivity)).
+  rewrite (S32_step c K).
+  rewrite (lp_run_succ 5 (S33 c K) ltac:(reflexivity)).
+  rewrite (S33_step c K).
+  rewrite (lp_run_succ 4 (S34 c K) ltac:(reflexivity)).
+  rewrite (S34_step c K).
+  rewrite (lp_run_succ 3 (S35 c K) ltac:(reflexivity)).
+  rewrite (S35_step c K).
+  rewrite (lp_run_succ 2 (S36 c K) ltac:(reflexivity)).
+  rewrite (S36_step c K).
+  rewrite (lp_run_succ 1 (S37 c K) ltac:(reflexivity)).
+  rewrite (S37_step c K).
+  rewrite (lp_run_succ 0 (S38 c K) ltac:(reflexivity)).
+  rewrite (S38_step c K).
+  reflexivity.
+Qed.
+
+Lemma lp_run_39_loader :
+  forall c K, lp_run 39 (lp_load_window c K) = S39 c K.
+Proof.
+  intros.
+  change (lp_run (10 + 29) (lp_load_window c K) = S39 c K).
+  rewrite (lp_run_add 10 29 (lp_load_window c K)).
+  - rewrite (lp_run_ten_S10 c K). apply lp_run_29_S10_S39.
+  - rewrite (lp_run_ten_S10 c K). reflexivity.
+Qed.
+
+Print Assumptions lp_run_39_loader.
