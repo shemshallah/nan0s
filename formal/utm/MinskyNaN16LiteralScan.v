@@ -60,7 +60,10 @@ Proof.
          exact (Scan9_halted c K j r7 r9). }
     rewrite (Scan_run_nine c K j r7 r9 Hj).
     rewrite (Scan9_eq_Scan_succ c K j r7 r9 Hj).
-    destruct (IH (j + 1) _ _ Hle') as [r7' [r9' Heq]].
+    destruct (IH (j + 1)
+      (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+      (lget_regN (lp_reg (Scan5 c K j r7 r9)) 9) Hle')
+      as [r7' [r9' Heq]].
     exists r7', r9'.
     rewrite Heq.
     replace (j + S n) with (j + 1 + n) by lia.
