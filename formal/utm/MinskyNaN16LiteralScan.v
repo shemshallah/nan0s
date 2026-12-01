@@ -48,7 +48,9 @@ Lemma scan_iter_run_exists :
 Proof.
   intros c K j r7 r9 n. revert j r7 r9.
   induction n as [|n IH]; intros j r7 r9 Hle.
-  - exists r7, r9. simpl. reflexivity.
+  - exists r7, r9.
+    replace (j + 0) with j by lia.
+    reflexivity.
   - assert (Hj : j < 40) by lia.
     assert (Hle' : j + 1 + n <= 40) by lia.
     assert (Hfuel : 9 * S n = 9 + 9 * n) by lia.
