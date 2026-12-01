@@ -4467,7 +4467,7 @@ Proof.
   unfold Scan8. rewrite (lp_exec_add_regN_neq _ 8 _ _ 7) by lia.
   unfold Scan7. rewrite lp_exec_jmp_regN.
   unfold Scan6. rewrite lp_exec_cmp_regN.
-  unfold Scan5. rewrite (lp_exec_ld_regN_neq _ 9 _ 7) by lia.
+  unfold Scan5. rewrite (lp_exec_ld_regN_neq _ 9 7 0 7) by lia.
   reflexivity.
 Qed.
 
@@ -4502,9 +4502,9 @@ Proof.
   unfold Scan8. rewrite (lp_exec_add_regN_neq _ 8 _ _ i) by exact H8.
   unfold Scan7. rewrite lp_exec_jmp_regN.
   unfold Scan6. rewrite lp_exec_cmp_regN.
-  unfold Scan5. rewrite (lp_exec_ld_regN_neq _ 9 _ i) by exact H9.
+  unfold Scan5. rewrite (lp_exec_ld_regN_neq _ 9 7 0 i) by exact H9.
   unfold Scan4. rewrite (lp_exec_add_regN_neq _ 7 _ _ i) by exact H7.
-  unfold Scan3. rewrite (lp_exec_shl_regN_neq _ 7 _ i) by exact H7.
+  unfold Scan3. rewrite (lp_exec_shl_regN_neq _ 7 8 3 i) by exact H7.
   unfold Scan2. rewrite lp_exec_jmp_regN.
   unfold Scan1. rewrite lp_exec_cmp_regN.
   unfold Scan.
