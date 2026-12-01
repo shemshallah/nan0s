@@ -151,6 +151,7 @@
 </header>
 <main>
   <div id="status">loading NaN/0S full-system boot…</div>
+  <div class="hint" id="build-source" aria-live="polite" title="Manifest source revision used for this page">build: loading…</div>
   <div id="fullscreen-stage">
     <div id="screen_container" tabindex="0">
       <div style="white-space:pre;font:14px/14px monospace;color:#d8d8e8"></div>
@@ -202,7 +203,6 @@
     <button id="zoom-fit" type="button" disabled>Fit</button>
     <button id="download-replica" type="button" disabled title="Enabled after build nan0s verifies the full secondary IDE disk">Download rebuilt .img</button>
     <span class="hint" id="image-fingerprint" aria-live="polite" title="SHA-256 of the exact guest image fetched by this browser">guest disk: loading…</span>
-    <span class="hint" id="build-source" aria-live="polite" title="Manifest source revision used for this page">build: loading…</span>
     <span class="hint"><b>Tap or drag with one finger to control NaN/0S; pinch or move two fingers to zoom/pan.</b> Phones start at 150% with a scrollable guest viewport and a readable Terminal; tap <b>Fit</b> for the whole desktop. The fast browser build restores a verified 32-bit NaN16 desktop snapshot (with a full-boot fallback); the native x86-64 image is still published. · tap the keys below or the text bar to type</span>
   </div>
   <div class="pad" id="pad">
@@ -633,6 +633,11 @@
     termOverlay.style.pointerEvents = "none";
     termOverlay.style.zIndex = "2";
     termOverlay.style.imageRendering = "pixelated";
+    // The generic '#screen_container canvas { display:none }' rule also
+    // matches this overlay.  v86 only un-hides its own canvas with an inline
+    // style, so without this the overlay was present but never visible.
+    termOverlay.style.display = "block";
+    termOverlay.style.maxWidth = "none";
     screenEl.appendChild(termOverlay);
     updateTerminalOverlayGeometry();
   }
