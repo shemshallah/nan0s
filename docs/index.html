@@ -320,6 +320,7 @@
     if (emulator && typeof emulator.screen_set_scale === "function") {
       emulator.screen_set_scale(zoom, zoom);
     }
+    updateTerminalOverlayGeometry();
   }
 
   function fitGuestScreen() {
@@ -607,6 +608,83 @@
   }
 
   var bootBannerSeen = false;
+  var termOverlay = null;
+  var termOverlayTimer = null;
+  var termOverlayText = null;
+  var termOverlayChanged = 0;
+
+  function initTerminalOverlay() {
+    if (!screenEl || !screenEl.querySelector || !screenEl.appendChild ||
+        !document || typeof document.createElement !== "function") return;
+    var guestCanvas = screenEl.querySelector("canvas");
+    if (!guestCanvas || termOverlay) return;
+    termOverlay = document.createElement("canvas");
+    termOverlay.id = "term-overlay";
+    termOverlay.width = 640;
+    termOverlay.height = 480;
+    termOverlay.style.position = "absolute";
+    termOverlay.style.pointerEvents = "none";
+    termOverlay.style.zIndex = "2";
+    termOverlay.style.imageRendering = "pixelated";
+    screenEl.appendChild(termOverlay);
+    updateTerminalOverlayGeometry();
+    termOverlayTimer = setInterval(function () { drawTerminalOverlay(false); }, 50);
+    drawTerminalOverlay(true);
+  }
+
+  function updateTerminalOverlayGeometry() {
+    if (!termOverlay || !screenEl) return;
+    var guestCanvas = screenEl.querySelector("canvas:not(#term-overlay)");
+    if (!guestCanvas) return;
+    termOverlay.style.left = guestCanvas.offsetLeft + "px";
+    termOverlay.style.top = guestCanvas.offsetTop + "px";
+    termOverlay.style.width = guestCanvas.clientWidth + "px";
+    termOverlay.style.height = guestCanvas.clientHeight + "px";
+  }
+
+  function drawTerminalOverlay(force) {
+    if (!termOverlay || !emulator || !emulator.read_memory) return;
+    updateTerminalOverlayGeometry();
+    var bytes;
+    try { bytes = emulator.read_memory(0x400000, 128 * 64 * 8); }
+    catch (e) { return; }
+    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var lines = [];
+    for (var row = 0; row < 24; row++) {
+      var line = "";
+      for (var col = 0; col < 69; col++) {
+        var ch = view.getUint32((row * 128 + col) * 8 + 2, true);
+        line += (ch >= 32 && ch < 127) ? String.fromCharCode(ch) : " ";
+      }
+      lines.push(line.replace(/\s+$/, ""));
+    }
+    var text = lines.join("\n");
+    var now = Date.now();
+    if (text !== termOverlayText) {
+      termOverlayText = text;
+      termOverlayChanged = now;
+      if (!force) return;
+    }
+    // Hold the browser overlay until the guest buffer has been stable for
+    // 150 ms, then publish the complete screen at once.  The guest's slow
+    // per-pixel glyph painting underneath is never visible.
+    if (!force && now - termOverlayChanged < 150) return;
+    var ctx = termOverlay.getContext("2d", { alpha: true });
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 640, 480);
+    // Do not paint a body rectangle before the guest has opened its Terminal.
+    if (text.indexOf("NANIX") < 0) return;
+    // The boot Terminal window: x=60 y=40 w=560 h=344, body x+2 y+18.
+    ctx.fillStyle = "#151533";
+    ctx.fillRect(62, 58, 552, 312);
+    ctx.fillStyle = "#b8c4ff";
+    ctx.font = "11px monospace";
+    ctx.textBaseline = "top";
+    for (var r = 0; r < lines.length; r++) {
+      if (lines[r]) ctx.fillText(lines[r], 62, 58 + r * 13);
+    }
+  }
+
   function boot(image, state) {
     var restoredState = !!state;
     status(restoredState ? "restoring verified NaN/0S desktop snapshot…" :
@@ -634,6 +712,7 @@
       screen_container: screenEl,
       initial_state: state ? new Uint8Array(state) : undefined
     });
+    setTimeout(initTerminalOverlay, 0);
     if (typeof location !== "undefined" && new URLSearchParams(location.search).has("diagnostics")) {
       window.native64Diagnostics = function () {
         var m = new DataView(emulator.read_memory(0x8000, 256).slice().buffer);
@@ -655,6 +734,7 @@
       };
     }
     emulator.add_listener("emulator-ready", function () {
+      initTerminalOverlay();
       if (restoredState) {
         window.__nan0sStateRestored = true;
         status("Native 32-bit NaN16 desktop restored");
@@ -670,9 +750,11 @@
       setInputEnabled(true);
     });
     emulator.add_listener("screen-set-size", function (size) {
+      if (!termOverlay) initTerminalOverlay();
       // When the guest switches from SeaBIOS text to 640x480 graphics, keep
       // the user's zoom rather than allowing the canvas to shrink to fit.
       if (size && size[0] > 0) guestWidth = size[0];
+      updateTerminalOverlayGeometry();
       if (restoredState && size && size[0] >= 640 && size[1] >= 480) {
         window.__nan0sStateRestored = true;
         status("Native 32-bit NaN16 desktop ready");
