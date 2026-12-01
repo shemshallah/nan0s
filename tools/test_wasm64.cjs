@@ -22,7 +22,7 @@ async function bootArch(browser, arch) {
       const s=document.querySelector('#serial').textContent;
       return s.includes('N64 OK')&&s.includes('NANIX SHELL READY')&&s.includes('NaN/0S BOOT');
     },{},{timeout:240000});
-    const c=page.locator('#screen_container canvas');
+    const c=page.locator('#screen_container canvas:not(#term-overlay)');
     const snap=()=>c.evaluate(el=>{if(el.width<640||el.height<480)return null;const d=el.getContext('2d').getImageData(60,40,560,320).data;let h=2166136261;const colors=new Set();let nonblack=0;for(let i=0;i<d.length;i+=4){const v=(d[i]<<16)|(d[i+1]<<8)|d[i+2];colors.add(v);if(v)nonblack++;h=Math.imul(h^v,16777619);}return [h,colors.size,nonblack];});
     // Mode set is not desktop ready. Keep the color gate and wait for the
     // raw guest's first complete desktop/Terminal draw after ATA startup.
