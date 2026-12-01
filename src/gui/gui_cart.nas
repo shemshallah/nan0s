@@ -735,6 +735,12 @@ ST r2,r5,0
 LD r5,r0,@g_vc_live
 CMP r5,r0
 JMP[EQ] @vp_no_paint
+; While PID 2 owns a command, keep bulk output in the buffer and paint it
+; once at the next prompt.  Painting every cell as the shell produces it is
+; the left-to-right/top-to-bottom wave visible on a phone recording.
+LD r5,r0,@g_shell_busy
+CMP r5,r0
+JMP[NE] @vp_no_paint
 LD r1,r0,@vp_id
 LD r4,r0,@vp_wb
 LD r2,r4,#W_A2
@@ -778,6 +784,9 @@ ADD r5,r1,r5
 MOVI r2,0
 MOVI r3,#VCW
 BFILL r5,r2,r3
+LD r5,r0,@g_shell_busy
+CMP r5,r0
+JMP[NE] @vp_done
 LD r1,r0,@vp_id
 CALL @term_scroll
 JMP @vp_done
@@ -1291,6 +1300,10 @@ CALL @fs_dispatch
 CMP r1,r0
 JMP[EQ] @tk_enter_normal
 tk_line_prompt:
+; The shell has released g_shell_busy.  Flush the output that accumulated
+; while it ran in one full Terminal paint, then draw the fresh prompt.
+LD r1,r0,@tk_id
+CALL @term_draw
 LD r1,r0,@tk_id
 CALL @wm_wbase
 LD r5,r1,#W_A2
