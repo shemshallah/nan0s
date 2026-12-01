@@ -648,16 +648,19 @@
     var bytes;
     try { bytes = emulator.read_memory(0x400000, 128 * 64 * 8); }
     catch (e) { return; }
+    if (!bytes || bytes.byteLength < 128 * 64 * 8) return;
     var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     var lines = [];
-    for (var row = 0; row < 24; row++) {
-      var line = "";
-      for (var col = 0; col < 69; col++) {
-        var ch = view.getUint32((row * 128 + col) * 8 + 2, true);
-        line += (ch >= 32 && ch < 127) ? String.fromCharCode(ch) : " ";
+    try {
+      for (var row = 0; row < 24; row++) {
+        var line = "";
+        for (var col = 0; col < 69; col++) {
+          var ch = view.getUint32((row * 128 + col) * 8 + 2, true);
+          line += (ch >= 32 && ch < 127) ? String.fromCharCode(ch) : " ";
+        }
+        lines.push(line.replace(/\s+$/, ""));
       }
-      lines.push(line.replace(/\s+$/, ""));
-    }
+    } catch (e) { return; }
     var text = lines.join("\n");
     var now = Date.now();
     if (text !== termOverlayText) {
