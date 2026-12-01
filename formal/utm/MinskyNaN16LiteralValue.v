@@ -4397,8 +4397,8 @@ Lemma nth_ext_nat :
     l1 = l2.
 Proof.
   intros A l1. induction l1 as [|x1 xs IH]; intros l2 d Hlen Hnth.
-  - destruct l2 as [|x2 xs]; [reflexivity | simpl in Hlen; discriminate].
-  - destruct l2 as [|x2 xs]; [simpl in Hlen; discriminate |].
+  - destruct l2 as [|x2 xs2]; [reflexivity | simpl in Hlen; discriminate].
+  - destruct l2 as [|x2 xs2]; [simpl in Hlen; discriminate |].
     simpl in Hlen. f_equal.
     + specialize (Hnth 0). simpl in Hnth. exact Hnth.
     + apply IH with d.
