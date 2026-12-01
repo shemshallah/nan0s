@@ -136,8 +136,12 @@ GitHub Actions run does not make them interchangeable.
    post-state identity `Scan9 = Scan (j+1) ...` is proved, and the
    separate module `MinskyNaN16LiteralScan.v` proves the generic
    skip-phase safety induction `scan_iter_safe`.  The concrete run
-   equality to `S39` and the final composition with `lp_run_refines`
-   are the next step.  The full
+   equality `lp_run 39 = S39`, the frontier identity `S39 = Scan 2 ...`,
+   and the composition `lp_run_safe_39_plus_scan` are proved; the
+   resulting `bounded_window_bridge_381` gives the `Rlp` relation
+   between the literal executor and the Coq VM for the first 381
+   instructions of every loaded window.  The state-5 scan rows, the
+   action/move blocks, and the outer loop are the next step.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
    remain open.

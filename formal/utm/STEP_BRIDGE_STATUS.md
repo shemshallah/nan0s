@@ -292,10 +292,34 @@ iterated-state Fixpoint is needed for safety.  The module split keeps
 the kernel's memory bounded (the iteration Fixpoint exhausted the
 runner when placed at the end of the value module).
 
-The remaining composition is the concrete run equality
-`lp_run 39 (lp_load_window c K) = S39`, the state identity
-`S39 = Scan 2 ...`, and then
-`lp_run_safe_append 39 (9*38)` feeding `lp_run_refines`.
+The concrete run equality and frontier identity are now proved:
+
+    lp_run_39_loader :
+      forall c K, lp_run 39 (lp_load_window c K) = S39 c K.
+
+    S39_eq_Scan :
+      forall c K, S39 c K =
+        Scan c K 2
+          (lget_regN (lp_reg (S39 c K)) 7)
+          (lget_regN (lp_reg (S39 c K)) 9).
+
+Composing the 39-step certificate with the 38 remaining skip
+iterations gives
+
+    lp_run_safe_39_plus_scan :
+      forall c K, lp_run_safe 381 (lp_load_window c K) fixture_prog_full.
+
+    bounded_window_bridge_381 :
+      forall c K,
+        Rlp (lp_run 381 (lp_load_window c K))
+            (vm_run_p 381 fixture_prog_full
+               (vm_of_lp (lp_load_window c K))) /        List.length (lp_reg (lp_run 381 (lp_load_window c K))) = 16 /        MemP_wf (lp_mem (lp_run 381 (lp_load_window c K))).
+
+Thus the literal executor and Coq VM agree for the first 381
+instructions of every loaded window: the entry, the first two scan
+rows, and the generic skip of rows 2..39.  The remaining scan work is
+the state-5 rows (40..47) and the symbol test, then the action/move
+blocks and the outer loop.
 
 ## Remaining work
 
