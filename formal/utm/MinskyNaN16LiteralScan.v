@@ -71,30 +71,6 @@ Proof.
 Qed.
 
 Print Assumptions scan_iter_run_exists.
-
-Lemma lp_run_381_exists :
-  forall c K, exists r7 r9,
-    lp_run 381 (lp_load_window c K) = Scan c K 40 r7 r9.
-Proof.
-  intros c K.
-  destruct (scan_iter_run_exists c K 2
-    (lget_regN (lp_reg (S39 c K)) 7)
-    (lget_regN (lp_reg (S39 c K)) 9) 38) as [r7 [r9 Heq]].
-  - lia.
-  - exists r7, r9.
-    change (lp_run (39 + 9 * 38) (lp_load_window c K) =
-            Scan c K (2 + 38) r7 r9).
-    rewrite (lp_run_add 39 (9 * 38) (lp_load_window c K)).
-    2: { rewrite (lp_run_39_loader c K). exact (S39_halted c K). }
-    rewrite (lp_run_39_loader c K).
-    rewrite (S39_eq_Scan c K).
-    rewrite Heq.
-    replace (2 + 38) with 40 by lia.
-    reflexivity.
-Qed.
-
-Print Assumptions lp_run_381_exists.
-
 (** ** Concrete run equality S10 -> S39 *)
 
 Lemma S10_step :
@@ -561,3 +537,26 @@ Proof.
 Qed.
 
 Print Assumptions bounded_window_bridge_381.
+
+Lemma lp_run_381_exists :
+  forall c K, exists r7 r9,
+    lp_run 381 (lp_load_window c K) = Scan c K 40 r7 r9.
+Proof.
+  intros c K.
+  destruct (scan_iter_run_exists c K 2
+    (lget_regN (lp_reg (S39 c K)) 7)
+    (lget_regN (lp_reg (S39 c K)) 9) 38) as [r7 [r9 Heq]].
+  - lia.
+  - exists r7, r9.
+    change (lp_run (39 + 9 * 38) (lp_load_window c K) =
+            Scan c K (2 + 38) r7 r9).
+    rewrite (lp_run_add 39 (9 * 38) (lp_load_window c K)).
+    2: { rewrite (lp_run_39_loader c K). exact (S39_halted c K). }
+    rewrite (lp_run_39_loader c K).
+    rewrite (S39_eq_Scan c K).
+    rewrite Heq.
+    replace (2 + 38) with 40 by lia.
+    reflexivity.
+Qed.
+
+Print Assumptions lp_run_381_exists.
