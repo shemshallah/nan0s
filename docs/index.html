@@ -629,8 +629,6 @@
     termOverlay.style.imageRendering = "pixelated";
     screenEl.appendChild(termOverlay);
     updateTerminalOverlayGeometry();
-    termOverlayTimer = setInterval(function () { drawTerminalOverlay(false); }, 50);
-    drawTerminalOverlay(true);
   }
 
   function updateTerminalOverlayGeometry() {
@@ -639,8 +637,8 @@
     if (!guestCanvas) return;
     termOverlay.style.left = guestCanvas.offsetLeft + "px";
     termOverlay.style.top = guestCanvas.offsetTop + "px";
-    termOverlay.style.width = guestCanvas.clientWidth + "px";
-    termOverlay.style.height = guestCanvas.clientHeight + "px";
+    termOverlay.style.width = (guestCanvas.clientWidth || guestCanvas.width) + "px";
+    termOverlay.style.height = (guestCanvas.clientHeight || guestCanvas.height) + "px";
   }
 
   function drawTerminalOverlay(force) {
@@ -663,20 +661,11 @@
       }
     } catch (e) { return; }
     var text = lines.join("\n");
-    var now = Date.now();
-    if (text !== termOverlayText) {
-      termOverlayText = text;
-      termOverlayChanged = now;
-      if (!force) return;
-    }
-    // Hold the browser overlay until the guest buffer has been stable for
-    // 150 ms, then publish the complete screen at once.  The guest's slow
-    // per-pixel glyph painting underneath is never visible.
-    if (!force && now - termOverlayChanged < 150) return;
+    if (!text.replace(/\s/g, "")) return;
+    if (text === termOverlayText) return;
+    termOverlayText = text;
     var ctx = termOverlay.getContext("2d", { alpha: true });
     if (!ctx) return;
-    // Do not paint a body rectangle before the guest has opened its Terminal.
-    if (text.indexOf("NANIX") < 0) return;
     // The boot Terminal window: x=60 y=40 w=560 h=344, body x+2 y+18.
     // Cover the guest's slow glyph fill once, then only repaint lines that
     // actually changed.  A command no longer clears the whole Terminal.
@@ -697,6 +686,13 @@
       }
     }
     termOverlayLines = lines.slice();
+    var last = -1;
+    for (var q = 0; q < lines.length; q++) if (lines[q]) last = q;
+    if (last >= 0) {
+      var cw = ctx.measureText("M").width;
+      ctx.fillStyle = "#b8c4ff";
+      ctx.fillRect(62 + lines[last].length * cw, 58 + last * 13 + 2, Math.max(2, cw), 10);
+    }
   }
 
   function boot(image, state) {
@@ -1089,6 +1085,14 @@
     clearPhoneInput();
     typeEl.focus({ preventScroll: true });
   });
+
+  // Never depend on a single v86 event to start the overlay.  The guest
+  // Browser build buffers Terminal text without painting, so a missed
+  // screen-set-size event must not leave the Terminal blank until a tap.
+  setInterval(function () {
+    if (!termOverlay) initTerminalOverlay();
+    if (termOverlay) drawTerminalOverlay(false);
+  }, 100);
 
   Promise.all([runtimeReady, imageVersion()]).then(function (ready) {
     var version = ready[1];
