@@ -612,6 +612,7 @@
   var termOverlayTimer = null;
   var termOverlayText = null;
   var termOverlayChanged = 0;
+  var termOverlayLines = null;
 
   function initTerminalOverlay() {
     if (!screenEl || !screenEl.querySelector || !screenEl.appendChild ||
@@ -674,18 +675,28 @@
     if (!force && now - termOverlayChanged < 150) return;
     var ctx = termOverlay.getContext("2d", { alpha: true });
     if (!ctx) return;
-    ctx.clearRect(0, 0, 640, 480);
     // Do not paint a body rectangle before the guest has opened its Terminal.
     if (text.indexOf("NANIX") < 0) return;
     // The boot Terminal window: x=60 y=40 w=560 h=344, body x+2 y+18.
-    ctx.fillStyle = "#151533";
-    ctx.fillRect(62, 58, 552, 312);
-    ctx.fillStyle = "#b8c4ff";
+    // Cover the guest's slow glyph fill once, then only repaint lines that
+    // actually changed.  A command no longer clears the whole Terminal.
+    if (!termOverlayLines) {
+      ctx.fillStyle = "#151533";
+      ctx.fillRect(62, 58, 552, 312);
+      termOverlayLines = [];
+    }
     ctx.font = "11px monospace";
     ctx.textBaseline = "top";
     for (var r = 0; r < lines.length; r++) {
-      if (lines[r]) ctx.fillText(lines[r], 62, 58 + r * 13);
+      if (termOverlayLines[r] === lines[r]) continue;
+      ctx.fillStyle = "#151533";
+      ctx.fillRect(62, 58 + r * 13, 552, 13);
+      if (lines[r]) {
+        ctx.fillStyle = "#b8c4ff";
+        ctx.fillText(lines[r], 62, 58 + r * 13);
+      }
     }
+    termOverlayLines = lines.slice();
   }
 
   function boot(image, state) {

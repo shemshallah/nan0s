@@ -60,6 +60,10 @@ JMP @cart_entry
 .equ GUI_W 1024
 .equ GUI_H 768
 .equ GUI_RAMFS 0
+; Browser builds set this to 1: the page's Terminal overlay renders the text
+; buffer, so the guest must only update the buffer (no per-cell glyph paint
+; and no full-window term_draw behind the overlay).
+.equ GUI_TERM_OVERLAY 0
 .include "../lib/wm.nas"
 .include "../lib/ncc.nas"
 .include "../tools/disasm.nas"
@@ -232,11 +236,6 @@ g_shell_done:
 g_vc_lock:
 .word 0
 g_vc_live:
-.word 0
-; 1 while painting an interactive echo/prompt; 0 while PID 2 output is
-; buffered.  This is independent of scheduler state, so shell output cannot
-; paint just because the busy flag was observed at the wrong time.
-g_vc_input:
 .word 0
 g_line_lock:
 .word 0
@@ -740,12 +739,9 @@ ST r2,r5,0
 LD r5,r0,@g_vc_live
 CMP r5,r0
 JMP[EQ] @vp_no_paint
-; Bulk output is buffered until the prompt; only interactive echo/prompt
-; strings set g_vc_input.  Painting each shell cell as it is produced is the
-; left-to-right wave visible on a phone recording.
-LD r5,r0,@g_vc_input
+MOVI r5,#GUI_TERM_OVERLAY
 CMP r5,r0
-JMP[EQ] @vp_no_paint
+JMP[NE] @vp_no_paint
 LD r1,r0,@vp_id
 LD r4,r0,@vp_wb
 LD r2,r4,#W_A2
@@ -789,9 +785,9 @@ ADD r5,r1,r5
 MOVI r2,0
 MOVI r3,#VCW
 BFILL r5,r2,r3
-LD r5,r0,@g_vc_input
+MOVI r5,#GUI_TERM_OVERLAY
 CMP r5,r0
-JMP[EQ] @vp_done
+JMP[NE] @vp_done
 LD r1,r0,@vp_id
 CALL @term_scroll
 JMP @vp_done
@@ -841,8 +837,6 @@ vp_wb:
 vc_puts:
 ST r15,r14,0
 ADD r14,r14,r13
-MOVI r5,1
-ST r5,r0,@g_vc_input
 ST r1,r0,@vs_id
 SHL r2,r2,2
 ST r2,r0,@vs_p
@@ -858,7 +852,6 @@ ADD r2,r3,r0
 CALL @vc_putc
 JMP @vs_loop
 vs_done:
-ST r0,r0,@g_vc_input
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -1076,14 +1069,6 @@ CALL @g_clr
 LD r1,r0,@td_id
 CALL @wm_wbase
 ST r1,r0,@td_wb
-LD r2,r1,#W_X
-ADD r2,r2,r13
-ADD r2,r2,r13
-ST r2,r0,@td_bx
-LD r3,r1,#W_Y
-MOVI r4,18
-ADD r3,r3,r4
-ST r3,r0,@td_by
 LD r1,r0,@td_id
 CALL @wm_vbuf
 ST r1,r0,@td_buf
@@ -1108,26 +1093,14 @@ ADD r2,r2,r1
 LD r3,r0,@td_buf
 ADD r2,r2,r3
 LD r4,r2,0
-ST r4,r0,@td_ch
 MOVI r5,32
 CMP r4,r5
 JMP[LE] @td_skip
-; The body was cleared once by g_clr; draw glyphs directly.  Calling
-; vc_cell per cell re-cleared the cell and re-clipped the window through
-; wm_wbase/wm_rect, which is what made a batched flush crawl down the screen.
-LD r1,r0,@td_c
-MOVI r2,8
-MUL r1,r1,r2
-LD r2,r0,@td_bx
-ADD r1,r1,r2
-LD r2,r0,@td_r
-MOVI r3,13
-MUL r2,r2,r3
-LD r3,r0,@td_by
-ADD r2,r2,r3
-LD r3,r0,@td_ch
-MOVI r4,#C_TXT
-CALL @fb_char7
+LD r1,r0,@td_id
+LD r2,r0,@td_c
+LD r3,r0,@td_r
+MOVI r5,#C_TXT
+CALL @vc_cell
 td_skip:
 LD r1,r0,@td_c
 ADD r1,r1,r13
@@ -1147,12 +1120,6 @@ RET
 td_id:
 .word 0
 td_wb:
-.word 0
-td_bx:
-.word 0
-td_by:
-.word 0
-td_ch:
 .word 0
 td_buf:
 .word 0
@@ -1201,12 +1168,9 @@ LD r3,r1,#W_A3
 ST r2,r0,@tk_c
 ST r3,r0,@tk_r
 ST r0,r1,#W_A4
-MOVI r5,1
-ST r5,r0,@g_vc_input
 LD r1,r0,@tk_id
 LD r2,r0,@tk_k
 CALL @vc_putc
-ST r0,r0,@g_vc_input
 LD r1,r0,@tk_id
 CALL @wm_wbase
 LD r5,r1,#W_A4
@@ -1239,12 +1203,9 @@ LD r1,r0,@tk_id
 MOVI r4,0
 MOVI r5,#C_TXT
 CALL @vc_cell
-MOVI r5,1
-ST r5,r0,@g_vc_input
 LD r1,r0,@tk_id
 MOVI r2,8
 CALL @vc_putc
-ST r0,r0,@g_vc_input
 LD r1,r0,@tk_id
 CALL @term_cursor
 JMP @tk_ret
@@ -1274,12 +1235,9 @@ CALL @fs_readline
 ; End the echoed line before either the full-line dispatcher or the
 ; single-letter legacy command runs.  This is the line discipline for the
 ; NANIX POSIX shell inside the NaN/0S Terminal.
-MOVI r5,1
-ST r5,r0,@g_vc_input
 LD r1,r0,@tk_id
 MOVI r2,10
 CALL @vc_putc
-ST r0,r0,@g_vc_input
 ; When the kernel boot created PID 2, the Terminal is the emulator and
 ; PID 2 is the shell.  Hand the completed line over and yield until the
 ; shell has written its output.
@@ -1343,10 +1301,6 @@ CALL @fs_dispatch
 CMP r1,r0
 JMP[EQ] @tk_enter_normal
 tk_line_prompt:
-; The shell has released g_shell_busy.  Flush the output that accumulated
-; while it ran in one full Terminal paint, then draw the fresh prompt.
-LD r1,r0,@tk_id
-CALL @term_draw
 LD r1,r0,@tk_id
 CALL @wm_wbase
 LD r5,r1,#W_A2
