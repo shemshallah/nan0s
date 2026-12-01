@@ -202,6 +202,7 @@
     <button id="zoom-fit" type="button" disabled>Fit</button>
     <button id="download-replica" type="button" disabled title="Enabled after build nan0s verifies the full secondary IDE disk">Download rebuilt .img</button>
     <span class="hint" id="image-fingerprint" aria-live="polite" title="SHA-256 of the exact guest image fetched by this browser">guest disk: loading…</span>
+    <span class="hint" id="build-source" aria-live="polite" title="Manifest source revision used for this page">build: loading…</span>
     <span class="hint"><b>Tap or drag with one finger to control NaN/0S; pinch or move two fingers to zoom/pan.</b> Phones start at 150% with a scrollable guest viewport and a readable Terminal; tap <b>Fit</b> for the whole desktop. The fast browser build restores a verified 32-bit NaN16 desktop snapshot (with a full-boot fallback); the native x86-64 image is still published. · tap the keys below or the text bar to type</span>
   </div>
   <div class="pad" id="pad">
@@ -505,7 +506,12 @@
       imageVersionPromise = fetch(VERSION_URL + "?check=" + Date.now(), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : {}; })
         .catch(function () { return {}; })
-        .then(function (m) { return (m && (m.source || m.run)) || ""; });
+        .then(function (m) {
+          var src = (m && (m.source || m.run)) || "";
+          var el = document.getElementById("build-source");
+          if (el) el.textContent = "build: " + (src ? src.slice(0, 12) : "unknown");
+          return src;
+        });
     }
     return imageVersionPromise;
   }

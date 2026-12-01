@@ -1301,6 +1301,15 @@ CALL @fs_dispatch
 CMP r1,r0
 JMP[EQ] @tk_enter_normal
 tk_line_prompt:
+; Browser builds normally let the page's overlay publish the buffered text.
+; If the overlay is unavailable, this full draw is the fallback: the command
+; output appears at the prompt instead of waiting for a user tap.
+MOVI r5,#GUI_TERM_OVERLAY
+CMP r5,r0
+JMP[EQ] @tk_prompt_draw
+LD r1,r0,@tk_id
+CALL @term_draw
+tk_prompt_draw:
 LD r1,r0,@tk_id
 CALL @wm_wbase
 LD r5,r1,#W_A2
