@@ -20,11 +20,13 @@ async function bootArch(browser, arch, warm=false) {
   try{
     const url='http://127.0.0.1:8765/?diagnostics=1'+(arch==='x64'?'&arch=x64'+(warm?'':'&cold=1'):'');
     await page.goto(url,{waitUntil:'domcontentloaded'});
+    console.log('BOOT TIMING',arch,warm?'restore':'cold/default','HTML ms',Date.now()-started);
     await page.waitForFunction(()=>{
       if(window.__nan0sStateRestored)return true;
       const s=document.querySelector('#serial').textContent;
       return s.includes('N64 OK')&&s.includes('NANIX SHELL READY')&&s.includes('NaN/0S BOOT');
     },{},{timeout:240000});
+    console.log('BOOT TIMING',arch,warm?'restore':'cold/default','native banner/restore ms',Date.now()-started);
     const c=page.locator('#screen_container canvas:not(#term-overlay)');
     const snap=()=>c.evaluate(el=>{if(el.width<640||el.height<480)return null;const d=el.getContext('2d').getImageData(60,40,560,320).data;let h=2166136261;const colors=new Set();let nonblack=0;for(let i=0;i<d.length;i+=4){const v=(d[i]<<16)|(d[i+1]<<8)|d[i+2];colors.add(v);if(v)nonblack++;h=Math.imul(h^v,16777619);}return [h,colors.size,nonblack];});
     // Mode set is not desktop ready. Keep the color gate and wait for the
@@ -41,6 +43,7 @@ async function bootArch(browser, arch, warm=false) {
     }
     assert.ok(ready,'Native desktop must complete initialization and show >=4 actual VGA colors');
     assert.ok(a[1]>=4&&a[2]>=5000,'Native VGA must display desktop colors');
+    console.log('BOOT TIMING',arch,warm?'restore':'cold/default','completed VGA desktop ms',Date.now()-started);
 
     // Boot gate: reaching the native desktop is success.  Keyboard/terminal
     // command execution is a separate interaction test and must not block boot.
@@ -49,11 +52,14 @@ async function bootArch(browser, arch, warm=false) {
     assert.match(terminal,/NANIX POSIX shell/, 'native state must contain the shell prompt');
     if(arch==='x64' && !warm){
       assert.equal(await page.evaluate(()=>!!window.__nan0sStateRestored),false,'cold gate must boot actual disk');
-      const state=Buffer.from(await page.evaluate(()=>window.native64SaveState()),'base64');
-      assert.ok(state.length>1024,'native x64 snapshot must not be empty');
-      const gz=zlib.gzipSync(state,{level:9});
+      const packed=await page.evaluate(()=>window.native64SaveState());
+      const gz=Buffer.from(packed.gzip,'base64');
+      assert.ok(packed.rawBytes>1024 && gz.length>1024,'native x64 snapshot must not be empty');
+      const state=zlib.gunzipSync(gz);
+      assert.equal(state.length,packed.rawBytes,'snapshot gzip round-trip');
+      assert.equal(state.readInt32LE(0),-2039052682,'snapshot header must match launcher');
       fs.writeFileSync(path.join(__dirname,'../docs/native64/system64.state.gz'),gz);
-      console.log('x64 snapshot bytes',state.length,'gzip',gz.length);
+      console.log('x64 snapshot bytes',packed.rawBytes,'gzip',gz.length);
     }
     if(arch==='x64' && warm){
       assert.equal(await page.evaluate(()=>!!window.__nan0sStateRestored),true,'x64 must restore, not fall back to cold boot');

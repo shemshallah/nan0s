@@ -500,7 +500,7 @@
   var diskLabel = document.getElementById("disk-label");
   if (diskLabel) diskLabel.textContent = ARCH === "x64" ? "native64/system64.state.gz" : "native64/system32.state.gz";
   var STATE_GZ_URL = "native64/" + (ARCH === "x64" ? "system64.state.gz" : "system32.state.gz");
-  var coldBootRequested = new URLSearchParams(location.search).get("cold") === "1";
+  var coldBootRequested = typeof location !== "undefined" && typeof URLSearchParams !== "undefined" && new URLSearchParams(location.search).get("cold") === "1";
   var imageVersionPromise = null;
 
   function imageVersion() {
@@ -752,17 +752,21 @@
       initial_state: state ? new Uint8Array(state) : undefined
     });
     setTimeout(initTerminalOverlay, 0);
-    if (typeof location !== "undefined" && new URLSearchParams(location.search).has("diagnostics")) {
+    if (typeof location !== "undefined" && typeof URLSearchParams !== "undefined" && new URLSearchParams(location.search).has("diagnostics")) {
       window.native64Diagnostics = function () {
         var m = new DataView(emulator.read_memory(0x8000, 256).slice().buffer);
         var gui = new DataView(emulator.read_memory(0x200000 + 0xE8000*8, 64).slice().buffer);
         return {guiMagic:gui.getUint32(2,true), fullPaints:gui.getUint32(5*8+2,true), windowPaints:gui.getUint32(6*8+2,true), touchPresses:gui.getUint32(7*8+2,true), steps:m.getUint32(0x44,true), width:m.getUint32(0x68,true), height:m.getUint32(0x6c,true), framebuffer:m.getUint32(0x90,true).toString(16), rawKeyboard:m.getUint8(0x9c), ringHead:m.getUint8(0x64),ringTail:m.getUint8(0x65)};
       };
       window.native64SaveState = async function () {
-        var bytes = new Uint8Array(await emulator.save_state());
+        var raw = new Uint8Array(await emulator.save_state());
+        // Compress in the browser before crossing the Playwright protocol.
+        // The fork can return tens or hundreds of MiB of uncompressed RAM.
+        var stream = new Blob([raw]).stream().pipeThrough(new CompressionStream("gzip"));
+        var bytes = new Uint8Array(await new Response(stream).arrayBuffer());
         var chunks = [];
         for (var i=0; i<bytes.length; i+=32768) chunks.push(String.fromCharCode.apply(null, bytes.subarray(i,i+32768)));
-        return btoa(chunks.join(""));
+        return {rawBytes:raw.length, gzip:btoa(chunks.join(""))};
       };
       window.native64Terminal = function () {
         var bytes = emulator.read_memory(0x400000, 128*64*8);
