@@ -1657,3 +1657,161 @@ Qed.
 
 Print Assumptions Sym2_run_3_neq.
 Print Assumptions Sym2_safe_3_neq.
+
+
+(** ** Run equalities for the state-5 block and the matching branch *)
+
+Lemma Scan_step3_48 :
+  forall c K j r7 r9, j < 48 ->
+    lp_step (Scan2 c K j r7 r9) = Scan3 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H48. unfold lp_step, Scan3.
+  rewrite (Scan2_pc_48 c K j r7 r9 H48).
+  rewrite (Scan2_decode c K j r7 r9 49) by lia. reflexivity.
+Qed.
+
+Lemma Scan_step4_48 :
+  forall c K j r7 r9, j < 48 ->
+    lp_step (Scan3 c K j r7 r9) = Scan4 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H48. unfold lp_step, Scan4.
+  rewrite (Scan3_pc_48 c K j r7 r9 H48).
+  rewrite (Scan3_decode c K j r7 r9 50) by lia. reflexivity.
+Qed.
+
+Lemma Scan_step5_48 :
+  forall c K j r7 r9, j < 48 ->
+    lp_step (Scan4 c K j r7 r9) = Scan5 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H48. unfold lp_step, Scan5.
+  rewrite (Scan4_pc_48 c K j r7 r9 H48).
+  rewrite (Scan4_decode c K j r7 r9 51) by lia. reflexivity.
+Qed.
+
+Lemma Scan_step6_48 :
+  forall c K j r7 r9, j < 48 ->
+    lp_step (Scan5 c K j r7 r9) = Scan6 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H48. unfold lp_step, Scan6.
+  rewrite (Scan5_pc_48 c K j r7 r9 H48).
+  rewrite (Scan5_decode c K j r7 r9 52) by lia. reflexivity.
+Qed.
+
+Lemma Scan_step7_state5 :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_step (Scan6 c K j r7 r9) = Scan7 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48. unfold lp_step, Scan7.
+  rewrite (Scan6_pc_48 c K j r7 r9 H48).
+  rewrite (Scan6_decode c K j r7 r9 53) by lia. reflexivity.
+Qed.
+
+Lemma Scan_step8_sym :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_step (Scan7 c K j r7 r9) = Sym1 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48. unfold lp_step, Sym1.
+  rewrite (Scan7_pc_state5 c K j r7 r9 H40 H48).
+  rewrite (Scan7_decode c K j r7 r9 54) by lia. reflexivity.
+Qed.
+
+Lemma Scan_step9_sym :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_step (Sym1 c K j r7 r9) = Sym2 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48. unfold lp_step, Sym2.
+  rewrite (Sym1_pc c K j r7 r9 H40 H48).
+  rewrite (Sym1_decode c K j r7 r9 55) by lia. reflexivity.
+Qed.
+
+Lemma Scan_match_run_nine :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_run 9 (Scan c K j r7 r9) = Sym2 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48.
+  rewrite (lp_run_succ 8 (Scan c K j r7 r9)
+    (Scan_halted c K j r7 r9)).
+  rewrite (Scan_step1 c K j r7 r9).
+  rewrite (lp_run_succ 7 (Scan1 c K j r7 r9)
+    (Scan1_halted c K j r7 r9)).
+  rewrite (Scan_step2 c K j r7 r9 ltac:(lia)).
+  rewrite (lp_run_succ 6 (Scan2 c K j r7 r9)
+    (Scan2_halted c K j r7 r9)).
+  rewrite (Scan_step3_48 c K j r7 r9 H48).
+  rewrite (lp_run_succ 5 (Scan3 c K j r7 r9)
+    (Scan3_halted c K j r7 r9)).
+  rewrite (Scan_step4_48 c K j r7 r9 H48).
+  rewrite (lp_run_succ 4 (Scan4 c K j r7 r9)
+    (Scan4_halted c K j r7 r9)).
+  rewrite (Scan_step5_48 c K j r7 r9 H48).
+  rewrite (lp_run_succ 3 (Scan5 c K j r7 r9)
+    (Scan5_halted c K j r7 r9)).
+  rewrite (Scan_step6_48 c K j r7 r9 H48).
+  rewrite (lp_run_succ 2 (Scan6 c K j r7 r9)
+    (Scan6_halted c K j r7 r9)).
+  rewrite (Scan_step7_state5 c K j r7 r9 H40 H48).
+  rewrite (lp_run_succ 1 (Scan7 c K j r7 r9)
+    (Scan7_halted c K j r7 r9)).
+  rewrite (Scan_step8_sym c K j r7 r9 H40 H48).
+  rewrite (lp_run_succ 0 (Sym1 c K j r7 r9)
+    (Sym1_halted c K j r7 r9)).
+  rewrite (Scan_step9_sym c K j r7 r9 H40 H48).
+  reflexivity.
+Qed.
+
+Lemma Sym2_k_eq :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_k (Sym2 c K j r7 r9) = 2.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  rewrite (Sym2_k c K j r7 r9 H40 H48).
+  rewrite Hsym.
+  rewrite N_eqb_self, N_ltb_self.
+  reflexivity.
+Qed.
+
+Lemma Sym2_run_1_eq :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_run 1 (Sym2 c K j r7 r9) = Sym3 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48.
+  rewrite (lp_run_succ 0 (Sym2 c K j r7 r9)
+    (Sym2_halted c K j r7 r9)).
+  apply (Sym2_step c K j r7 r9 H40 H48).
+Qed.
+
+Lemma Sym2_safe_1_eq :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run_safe 1 (Sym2 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  change (lp_run_safe (S 0) (Sym2 c K j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_S.
+  - exact (Sym2_halted c K j r7 r9).
+  - rewrite (Sym2_pc c K j r7 r9 H40 H48).
+    rewrite (Sym2_decode c K j r7 r9 56) by lia. reflexivity.
+  - rewrite (Sym2_pc c K j r7 r9 H40 H48). reflexivity.
+  - apply LPInstrSide_jmp.
+    rewrite (Sym2_k_eq c K j r7 r9 H40 H48 Hsym). lia.
+  - change (lp_run_safe 0 (Sym3 c K j r7 r9) fixture_prog_full).
+    cbn. exact I.
+Qed.
+
+Lemma Scan_match_run_ten_eq :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run 10 (Scan c K j r7 r9) = Sym3 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  rewrite (lp_run_add 9 1 (Scan c K j r7 r9)).
+  2: { rewrite (Scan_match_run_nine c K j r7 r9 H40 H48).
+       exact (Sym2_halted c K j r7 r9). }
+  rewrite (Scan_match_run_nine c K j r7 r9 H40 H48).
+  apply (Sym2_run_1_eq c K j r7 r9 H40 H48).
+Qed.
+
+Print Assumptions Scan_match_run_nine.
+Print Assumptions Scan_match_run_ten_eq.
+Print Assumptions Sym2_safe_1_eq.
