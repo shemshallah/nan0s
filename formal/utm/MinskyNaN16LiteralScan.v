@@ -1376,7 +1376,7 @@ Proof.
   intros c K j r7 r9 H40 H48 Hneq. unfold Ret2.
   change ((if pred_passes (pred_nat pALWAYS) (lp_k (Ret1 c K j r7 r9))
            then 47 else S (lp_pc (Ret1 c K j r7 r9))) = 47).
-  rewrite (Ret1_k c K j r7 r9 H40 H48).
+  rewrite (Ret1_k c K j r7 r9 H48).
   rewrite (Ret1_pc c K j r7 r9 H40 H48 Hneq). reflexivity.
 Qed.
 
