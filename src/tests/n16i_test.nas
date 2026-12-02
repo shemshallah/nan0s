@@ -366,7 +366,7 @@ g_bad:
   CMP r1,r2
   JMP @gbadop
 gbadop:
-.word 469762048
+.word 1610612736
 gbad:
 .word 0
 subf:

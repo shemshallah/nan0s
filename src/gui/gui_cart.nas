@@ -1267,6 +1267,27 @@ ST r0,r0,@g_in_active
 CALL @vc_line_unlock
 JMP @tk_ret
 tk_lm_shell_cmd:
+; A one-letter line is a legacy Terminal command (h c v ... e q), not a
+; shell command.  Keep it in the desktop process even while PID 2 runs.
+LA r1,#FNB
+LDB r4,r1,0
+LDB r5,r1,1
+CMP r5,r0
+JMP[EQ] @tk_lm_single
+MOVI r6,10
+CMP r5,r6
+JMP[NE] @tk_lm_handoff
+tk_lm_single:
+MOVI r5,97
+CMP r4,r5
+JMP[LT] @tk_lm_handoff
+MOVI r5,122
+CMP r4,r5
+JMP[GT] @tk_lm_handoff
+LD r1,r0,@tk_id
+CALL @term_cmd
+JMP @tk_cmd_post
+tk_lm_handoff:
 ST r0,r0,@g_shell_done
 MOVI r1,1
 ST r1,r0,@g_shell_req
@@ -1351,6 +1372,7 @@ tk_docmd:
 LD r1,r0,@tk_id
 LD r4,r0,@tk_cmd
 CALL @term_cmd
+tk_cmd_post:
 LD r1,r0,@tk_id
 CALL @wm_wbase
 ST r0,r1,#W_A4

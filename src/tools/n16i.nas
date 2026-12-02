@@ -63,11 +63,10 @@ ni_no_timer:
   BOOL.8 r1,r12,r1
   ADD r1,r1,r10
   ADD r12,r12,r13
-  LD r4,r0,@ni_mask
-  BOOL.8 r12,r12,r4
   LD r4,r0,@ni_steps
   ADD r4,r4,r13
   ST r4,r0,@ni_steps
+  ; keep r12 as the full guest pc for trap text; r1 was masked above
   LDN r2,r1,0
   MOVI r4,16
   CMP r2,r4
@@ -328,6 +327,19 @@ ni_h_ldn:
   CALL @ni_ea
   LDN r4,r14,0
   JMP @ni_t_st
+ni_h_lds:
+  LD r4,r0,@ni_kdata
+  ADD r4,r4,r7
+  LD r4,r4,0
+  SHR r4,r4,16
+  JMP @ni_t_st
+ni_h_sts:
+  LD r4,r0,@ni_kdata
+  ADD r4,r4,r7
+  LD r5,r5,@ni_regs
+  MOVI r9,10
+  STW r5,r4,r9
+  JMP @ni_loop
 ni_h_dispq:
   DISPQ r4
   JMP @ni_t_st
@@ -851,7 +863,7 @@ ni_optab:
 .word @ni_h_bool,@ni_h_movi,@ni_h_movhi,@ni_h_add,@ni_h_sub,@ni_h_shl,@ni_h_shr,@ni_h_cmp
 .word @ni_h_ld,@ni_h_st,@ni_h_jmp,@ni_h_call,@ni_h_ret,@ni_h_jmpr,@ni_h_bad,@ni_h_nop
 .word @ni_h_vpoke,@ni_h_vpeek,@ni_h_key,@ni_h_tick,@ni_h_bswapm,@ni_h_putc,@ni_h_stw,@ni_h_ldn
-.word @ni_h_dispq,@ni_h_dispset,@ni_h_keyq,@ni_h_beep,@ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad
+.word @ni_h_dispq,@ni_h_dispset,@ni_h_keyq,@ni_h_beep,@ni_h_lds,@ni_h_sts,@ni_h_bad,@ni_h_bad
 .word @ni_h_mul,@ni_h_mulh,@ni_h_mulhu,@ni_h_div,@ni_h_mod,@ni_h_divu,@ni_h_modu,@ni_h_sar
 .word @ni_h_cmps,@ni_h_addi,@ni_h_ldb,@ni_h_stb,@ni_h_callr,@ni_h_bcopy,@ni_h_bfill,@ni_h_nop2
 .word @ni_h_fadd,@ni_h_fsub,@ni_h_fmul,@ni_h_fdiv,@ni_h_fsqrt,@ni_h_fcmp,@ni_h_cvtif,@ni_h_cvtfi

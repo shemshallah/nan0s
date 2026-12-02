@@ -40,9 +40,11 @@
 .equ MPDIS      1789000      ; disabled counts, one byte per table entry
 .equ MPIFBUF    1789100      ; expanded #if / #elif expression
 .equ MPIFBUFSZ  3072
-.equ MPOUT1     1800000
-.equ MPOUT2     2800000
-.equ MPEND      3800000
+; The preprocessor output lives above the shared shell/ncc image and
+; below the ncc IR buffer (byte 4,000,000).
+.equ MPOUT1     2400000
+.equ MPOUT2     3200000
+.equ MPEND      4000000
 .equ MPBODY     232          ; function body byte offset
 .equ MPBODYMAX  792
 .equ MPOBBODY   40           ; object replacement byte offset
