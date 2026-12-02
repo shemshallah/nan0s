@@ -1160,7 +1160,7 @@ Lemma N_ltb_self : forall x : N, N.ltb x x = false.
 Proof.
   intros x. destruct (N.ltb x x) eqn:E; [|reflexivity].
   apply (proj1 (N.ltb_lt x x)) in E.
-  exact (N.lt_irrefl _ E).
+  exfalso. exact (N.lt_irrefl _ E).
 Qed.
 
 Lemma Sym3_pc_eq :
