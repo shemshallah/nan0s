@@ -70,6 +70,9 @@ async function bootArch(browser, arch, warm=false) {
     const before=await page.evaluate(()=>window.native64Diagnostics());
     assert.equal(before.guiMagic,0x4E363447,'guest diagnostics mailbox');
     assert.ok(before.fullPaints>0,'desktop paint counter initialized');
+    assert.equal(before.frameProtocol,0x4652414D,'native guest presentation protocol');
+    assert.ok(before.presentation && before.presentation.presented>0,'completed native VGA pixels presented');
+    assert.equal(before.frameBusy,0,'desktop initial transaction completed');
     await page.locator('#zoom-fit').click();
     await c.evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}));
     const tap=await c.evaluate(el=>{const b=el.getBoundingClientRect();return {x:b.left+140*b.width/el.width,y:b.top+120*b.height/el.height};});

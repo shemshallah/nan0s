@@ -16,14 +16,21 @@ jobs:
       - name: Install build and browser dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld llvm gawk xxd qemu-system-x86
+          sudo apt-get install -y clang lld llvm gawk xxd qemu-system-x86 ffmpeg
           npm install --no-save --package-lock=false playwright@1.51.1
           npx playwright install --with-deps chromium
+      - name: Validate transfer model and assemble the candidate sector first
+        run: |
+          node tools/test_boot_batch_model.cjs
+          sh tools/blockcache_run.sh x86/boot/kboot0.xa /tmp/boot-batch.bin
+          test "$(wc -c < /tmp/boot-batch.bin)" = 512
+          test "$(od -An -tx1 -j510 -N2 /tmp/boot-batch.bin | tr -d ' \\n')" = 55aa
       - name: Assemble baseline images from unchanged GOLD
         run: |
           WASM64_GUI_W=640 WASM64_GUI_H=480 WASM64_RAMFS=1 WASM64_COMPACT=1 sh tools/build_wasm64.sh
           WASM64_GUI_W=640 WASM64_GUI_H=480 WASM64_RAMFS=1 sh tools/build_wasm32.sh
       - name: Measure baseline cold boot
+        continue-on-error: true
         run: |
           python3 -m http.server 8765 --directory docs >/tmp/boot-batch-http.log 2>&1 &
           node tools/test_boot_batch_browser.cjs | tee baseline-boot.txt
@@ -40,6 +47,7 @@ jobs:
         with:
           name: batched-boot-evidence
           path: |
+            /tmp/boot-batch.bin
             baseline-boot.txt
             candidate-boot.txt
             boot-batch-*.png

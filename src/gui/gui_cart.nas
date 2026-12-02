@@ -94,7 +94,9 @@ PUTC r1
 ; Browser RAMFS boot needs only the completed desktop. Native persistent
 ; boot retains the early empty desktop while ATA loads.
 MOVI r1,#GUI_RAMFS
-ST r1,r0,@wm_batch_enabled
+; Native VGA is the authoritative surface. Do not copy from offscreen
+; VRAM: the v86 read path failed the actual desktop color gate.
+ST r0,r0,@wm_batch_enabled
 CMP r1,r0
 JMP[NE] @g_skip_empty_desktop
 CALL @wm_draw_all
@@ -182,6 +184,8 @@ LD r1,r0,@wm_redraw
 CMP r1,r0
 JMP[EQ] @g_nodraw
 ST r0,r0,@wm_redraw
+LA r12,0xE8000
+ST r13,r12,8
 CALL @wm_draw_all
 CALL @g_bar
 g_nodraw:
@@ -197,6 +201,8 @@ BOOL.8 r1,r1,r4
 CMP r1,r0
 JMP[EQ] @g_tick
 ST r1,r0,@g_key
+LA r12,0xE8000
+ST r13,r12,8
 CALL @g_onkey
 JMP @g_loop
 g_tick:
@@ -207,6 +213,8 @@ MOVI r4,#PERIOD
 CMP r3,r4
 JMP[LT] @g_loop
 ST r1,r0,@g_last
+LA r12,0xE8000
+ST r13,r12,8
 CALL @g_ticks
 CALL @g_bar
 JMP @g_loop
@@ -868,6 +876,12 @@ vs_p:
 .word 0
 ; ---- vc_cell: r1=id r2=col r3=row r4=char r5=colour : clear an 8x13 cell, draw the NaNGlyph ----
 vc_cell:
+ST r0,r0,@vl_skip_clear
+JMP @vl_entry
+; Full body already cleared; draw only nonblank glyphs.
+vc_cell_on_clear:
+ST r13,r0,@vl_skip_clear
+vl_entry:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r2,r0,@vl_c
@@ -891,12 +905,16 @@ MUL r4,r4,r5
 ADD r3,r3,r4
 ST r2,r0,@vl_x
 ST r3,r0,@vl_y
+LD r6,r0,@vl_skip_clear
+CMP r6,r0
+JMP[NE] @vl_glyph
 ADD r1,r2,r0
 ADD r2,r3,r0
 MOVI r3,8
 MOVI r4,13
 MOVI r5,#C_BODY
 CALL @wm_rect
+vl_glyph:
 LD r3,r0,@vl_ch
 MOVI r4,32
 CMP r3,r4
@@ -909,6 +927,8 @@ vl_done:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
+vl_skip_clear:
+.word 0
 vl_c:
 .word 0
 vl_r:
@@ -1109,7 +1129,7 @@ LD r1,r0,@td_id
 LD r2,r0,@td_c
 LD r3,r0,@td_r
 MOVI r5,#C_TXT
-CALL @vc_cell
+CALL @vc_cell_on_clear
 td_skip:
 LD r1,r0,@td_c
 ADD r1,r1,r13
@@ -1185,12 +1205,20 @@ CALL @wm_wbase
 LD r5,r1,#W_A4
 CMP r5,r0
 JMP[NE] @tk_full
+LD r5,r0,@g_vc_live
+CMP r5,r0
+JMP[EQ] @tk_key_draw
+MOVI r5,#GUI_TERM_OVERLAY
+CMP r5,r0
+JMP[EQ] @tk_key_cursor
+tk_key_draw:
 LD r1,r0,@tk_id
 LD r2,r0,@tk_c
 LD r3,r0,@tk_r
 LD r4,r0,@tk_k
 MOVI r5,#C_TXT
 CALL @vc_cell
+tk_key_cursor:
 LD r1,r0,@tk_id
 CALL @term_cursor
 JMP @tk_ret
@@ -1309,7 +1337,10 @@ tk_shell_wait:
 ; leave normal command type-ahead in the keyboard ring, as before.
 LD r5,r0,@g_stdin_want
 CMP r5,r0
-JMP[EQ] @tk_sw_yield
+JMP[EQ] @tk_sw_busy
+; A command blocked on stdin must display its completed prompt, even
+; though the command itself has not returned.
+CALL @g64_mode
 CALL @kbd_poll
 CALL @kbd_get
 MOVI r4,0xFFFF
@@ -1317,7 +1348,13 @@ BOOL.8 r1,r1,r4
 CMP r1,r0
 JMP[EQ] @tk_sw_yield
 ST r1,r0,@g_key
+LA r12,0xE8000
+ST r13,r12,8
 CALL @g_onkey
+JMP @tk_sw_yield
+tk_sw_busy:
+LA r12,0xE8000
+ST r13,r12,8
 tk_sw_yield:
 SVC 0
 LD r1,r0,@g_shell_done
@@ -1331,6 +1368,8 @@ CALL @fs_dispatch
 CMP r1,r0
 JMP[EQ] @tk_enter_normal
 tk_line_prompt:
+LA r12,0xE8000
+ST r13,r12,8
 ; Browser builds normally let the page's overlay publish the buffered text.
 ; If the overlay is unavailable, this full draw is the fallback: the command
 ; output appears at the prompt instead of waiting for a user tap.
@@ -9332,12 +9371,16 @@ ST r0,r1,3
 ST r0,r1,5
 ST r0,r1,6
 ST r0,r1,7
+; Frame presentation protocol: busy=1 until first complete desktop.
+ST r13,r1,8
+LA r2,0x4652414D
+ST r2,r1,9
 ST r0,r0,@g64_presses
 LA r2,0x4E363447
 ST r2,r1,0
 MOVI r2,@g64_touch
 ST r2,r0,@kb_touch_hook
-JMP @g64_mode
+RET
 g64_mode:
 LA r1,0xE8000
 LD r2,r0,@fb_w
@@ -9353,6 +9396,8 @@ LD r2,r0,@wm_one_paints
 ST r2,r1,6
 LD r2,r0,@g64_presses
 ST r2,r1,7
+; Publish only after all native drawing in the current event has finished.
+ST r0,r1,8
 RET
 ; Callback receives absolute x,y and button state from existing kbd transport.
 g64_touch:
@@ -9364,6 +9409,8 @@ CMP r3,r0
 JMP[EQ] @g64_done
 CMP r4,r0
 JMP[NE] @g64_done
+LA r12,0xE8000
+ST r13,r12,8
 LD r4,r0,@g64_presses
 ADD r4,r4,r13
 ST r4,r0,@g64_presses
