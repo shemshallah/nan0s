@@ -1153,6 +1153,16 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma N_eqb_self : forall x : N, N.eqb x x = true.
+Proof. intros. apply N.eqb_eq. reflexivity. Qed.
+
+Lemma N_ltb_self : forall x : N, N.ltb x x = false.
+Proof.
+  intros x. destruct (N.ltb x x) eqn:E; [|reflexivity].
+  apply (proj1 (N.ltb_lt x x)) in E.
+  exact (N.lt_irrefl _ E).
+Qed.
+
 Lemma Sym3_pc_eq :
   forall c K j r7 r9, 40 <= j -> j < 48 ->
     lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
@@ -1163,6 +1173,7 @@ Proof.
            then 79 else S (lp_pc (Sym2 c K j r7 r9))) = 57).
   rewrite (Sym2_k c K j r7 r9 H40 H48).
   rewrite Hsym.
+  rewrite N_eqb_self, N_ltb_self.
   rewrite (Sym2_pc c K j r7 r9 H40 H48).
   reflexivity.
 Qed.
