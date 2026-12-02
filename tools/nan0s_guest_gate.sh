@@ -40,7 +40,7 @@ fi
 
 # Legacy 32-bit unified image path.
 : > "$T/carts.txt"
-gawk -f tools/mkimg.awk \
+gawk -f tools/mkimg.awk -v NOTOC=1 \
     -v GOLD=src/native/nan16_x86.nan \
     -v GUEST="$T/g.nan" -v CARTS="$T/carts.txt" \
     -v OUTB="$T/b" -v OUTG="$T/g2" > "$T/mk.log" 2>&1
@@ -53,6 +53,7 @@ if len(d) < 1474560:
     d += b"\0" * (1474560 - len(d))
 open(p, "wb").write(d)
 PY
+sh tools/manifest_build.sh "$T/img" >/dev/null
 
 timeout "${NAN0S_GUEST_TIMEOUT:-20}" qemu-system-i386 -m "${NAN0S_GUEST_MEM32:-512}" \
     -drive format=raw,if=floppy,file="$T/img" \

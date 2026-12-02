@@ -15,7 +15,7 @@ command -v qemu-system-i386 >/dev/null 2>&1 || { echo "ndbg_img: qemu-system-i38
 awk -f tools/nmk.awk -v CMD=emit src/dbg/n16dbg.nas > "$T/guest.nan" 2>"$T/asm.err" || {
   cat "$T/asm.err"; echo "ndbg_img: ASSEMBLY FAIL"; exit 1;
 }
-gawk -f tools/mkimg.awk \
+gawk -f tools/mkimg.awk -v NOTOC=1 \
   -v GOLD=x86/native/nan16_x86.nan \
   -v GUEST="$T/guest.nan" \
   -v CARTS=/dev/null \
@@ -23,7 +23,7 @@ gawk -f tools/mkimg.awk \
   cat "$T/mkimg.err"; echo "ndbg_img: IMAGE FAIL"; exit 1;
 }
 cat "$T/boot.bin" "$T/guest.bin" > "$T/ndbg.img"
-truncate -s 1474560 "$T/ndbg.img"
+truncate -s 1474560 "$T/ndbg.img"; sh tools/manifest_build.sh "$T/ndbg.img"
 
 timeout 20 qemu-system-i386 -m 64 \
   -drive format=raw,if=floppy,file="$T/ndbg.img" \

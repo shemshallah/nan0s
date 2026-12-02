@@ -9,9 +9,9 @@ awk -f tools/nmk.awk -v CMD=emit src/tests/q4lm_test.nas > "$T/t.nan" 2>"$T/e" |
 sed -e 's/^\[nan_cli\].*$//' -e '/^$/d' "$T/o" > "$T/got"
 cmp -s "$T/got" src/tests/q4lm.expected || { echo "nan_q4lm: FAIL (C reference)"; diff -u src/tests/q4lm.expected "$T/got" | head -20; exit 1; }
 if command -v qemu-system-i386 >/dev/null 2>&1; then
-  gawk -f tools/mkimg.awk -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/t.nan" \
+  gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/t.nan" \
        -v CARTS=/dev/null -v OUTB="$T/b.bin" -v OUTG="$T/g.bin" 2>/dev/null
-  cat "$T/b.bin" "$T/g.bin" > "$T/t.img"; truncate -s 1474560 "$T/t.img"
+  cat "$T/b.bin" "$T/g.bin" > "$T/t.img"; truncate -s 1474560 "$T/t.img"; sh tools/manifest_build.sh "$T/t.img"
   rm -f "$T/com"
   timeout 60 qemu-system-i386 ${QEMU_CPU:+-cpu $QEMU_CPU} -m 512 -drive format=raw,if=floppy,file="$T/t.img" \
     -display none -serial "file:$T/com" -no-reboot >/dev/null 2>&1 || true

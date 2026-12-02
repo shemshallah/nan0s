@@ -14,7 +14,7 @@ awk -f tools/nmk.awk -v CMD=emit src/tests/lds_test.nas > "$T/guest.nan" 2>"$T/a
 "$CLI" --img "$T/guest.nan" --steps 2000000 --serial > "$T/c.out" 2>/dev/null || true
 grep -qx 'LDS OK' "$T/c.out" || { echo "lds_gate: C CORE FAIL"; cat "$T/c.out"; exit 1; }
 
-gawk -f tools/mkimg.awk \
+gawk -f tools/mkimg.awk -v NOTOC=1 \
   -v GOLD=x86/native/nan16_x86.nan \
   -v GUEST="$T/guest.nan" \
   -v CARTS=/dev/null \
@@ -22,7 +22,7 @@ gawk -f tools/mkimg.awk \
   cat "$T/mk.err"; echo "lds_gate: IMAGE FAIL"; exit 1;
 }
 cat "$T/boot.bin" "$T/guest.bin" > "$T/lds.img"
-truncate -s 1474560 "$T/lds.img"
+truncate -s 1474560 "$T/lds.img"; sh tools/manifest_build.sh "$T/lds.img"
 command -v qemu-system-i386 >/dev/null 2>&1 || { echo "lds_gate: qemu missing"; exit 1; }
 timeout 20 qemu-system-i386 -m 64 \
   -drive format=raw,if=floppy,file="$T/lds.img" \

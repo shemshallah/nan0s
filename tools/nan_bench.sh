@@ -25,9 +25,9 @@ check() { # file, core
 ./aarch64/android/nan_cli --img "$T/b.nan" --mem 16 --steps 100000000 --serial > "$T/c.out" 2>/dev/null || true
 cvals=$(check "$T/c.out" "C-reference(guest-clock)")
 if command -v qemu-system-i386 >/dev/null 2>&1; then
-  gawk -f tools/mkimg.awk -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/b.nan" \
+  gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/b.nan" \
        -v CARTS=/dev/null -v OUTB="$T/bb.bin" -v OUTG="$T/bg.bin" 2>/dev/null
-  cat "$T/bb.bin" "$T/bg.bin" > "$T/b.img"; truncate -s 1474560 "$T/b.img"
+  cat "$T/bb.bin" "$T/bg.bin" > "$T/b.img"; truncate -s 1474560 "$T/b.img"; sh tools/manifest_build.sh "$T/b.img"
   rm -f "$T/b.com"
   timeout 60 qemu-system-i386 -m 512 -drive format=raw,if=floppy,file="$T/b.img" \
     -display none -serial "file:$T/b.com" -no-reboot >/dev/null 2>&1 || true
