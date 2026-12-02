@@ -147,9 +147,11 @@ GitHub Actions run does not make them interchangeable.
    certified through `Scan_match_nine_safe` and
    `bounded_window_bridge_390`.  The transition jump at pc 56 is decided
    (`Sym3_pc_eq` for a matching row and `Sym3_pc_neq` for the next
-   transition).  The non-equality return path, the eight-row induction
-   under the symbol bound, the action/move blocks, and the outer loop
-   are the next step.  The full
+   transition).  The non-equality return path is certified by
+   `Ret2_eq_Scan`, `Sym2_run_3_neq`, and `Sym2_safe_3_neq`, completing
+   the 12-step cycle for a non-matching state-5 row.  The eight-row
+   induction under the symbol bound, the action/move blocks, and the
+   outer loop are the next step.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
    remain open.

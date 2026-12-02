@@ -354,10 +354,30 @@ The branch decision at the transition jump is now formalized:
     Sym3_pc_neq :
       r4 <> N.of_nat (j-40) -> lp_pc Sym3 = 79  (next transition).
 
-The remaining state-5 work is the non-equality return path
-`ADD 8 8 13; JMP 47` back to the loop head, the eight-row induction
-under the source-symbol bound `r4 < 8`, and the matching action block
-at pc 57.
+The non-equality return path is now certified:
+
+    Ret1 := ADD 8 8 13 at pc 79
+    Ret2 := JMP pALWAYS 47 at pc 80
+
+    Ret2_eq_Scan :
+      Ret2 c K j r7 r9 =
+      Scan c K (j+1)
+        (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+        (lget_regN (lp_reg (Sym1 c K j r7 r9)) 9)
+
+    Sym2_run_3_neq :
+      r4 <> N.of_nat (j-40) ->
+        lp_run 3 (Sym2 c K j r7 r9) = Ret2 c K j r7 r9.
+
+    Sym2_safe_3_neq :
+      r4 <> N.of_nat (j-40) ->
+        lp_run_safe 3 (Sym2 c K j r7 r9) fixture_prog_full.
+
+Thus one non-matching state-5 row is a complete cycle:
+`Scan_match_nine_safe` (9 steps to Sym2) + `Sym2_safe_3_neq` (3 steps
+back to `Scan (j+1)`).  The remaining state-5 work is the eight-row
+induction under the source-symbol bound `r4 < 8`, and the matching
+action block at pc 57.
 
 The concrete run equality and frontier identity are now proved:
 
