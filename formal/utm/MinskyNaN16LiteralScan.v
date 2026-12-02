@@ -1079,6 +1079,7 @@ Lemma table_word_payload_symbol_40_47 :
 Proof.
   intros j H40 H48.
   apply N2Nat.inj.
+  rewrite Nat2N.id.
   change (payload_word
     (literal_word_at (fixture_table_base + 8 * j + 1)) = j - 40).
   apply (table_payload_symbol_40_47 j H40 H48).
