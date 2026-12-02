@@ -1814,6 +1814,7 @@ Lemma Scan_match_run_ten_eq :
     lp_run 10 (Scan c K j r7 r9) = Sym3 c K j r7 r9.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym.
+  change (lp_run (9 + 1) (Scan c K j r7 r9) = Sym3 c K j r7 r9).
   rewrite (lp_run_add 9 1 (Scan c K j r7 r9)).
   2: { rewrite (Scan_match_run_nine c K j r7 r9 H40 H48).
        exact (Sym2_halted c K j r7 r9). }
