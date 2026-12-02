@@ -400,6 +400,7 @@ kdef:
 .word 560,300,@t_util,0
 .word 560,340,@t_br,0
 .word 700,380,@t_dbg,0
+.word 320,180,@t_apps,0
 t_term:
 .str "TERMINAL"
 t_lat:
@@ -418,8 +419,45 @@ kt:
 .word @ut_init,@ut_draw,@ut_key,@ut_tick
 .word @br_init,@br_draw,@br_key,@nop_k
 .word @dbg_init,@term_draw,@dbg_key,@nop_k
+.word @nop_k,@apps_draw,@apps_key,@nop_k
 nop_k:
 RET
+; Native application browser (kind 9); independent of the network browser.
+; A singleton window; touch and number keys dispatch the same app kinds.
+t_apps:
+.str "APPLICATIONS"
+s_apps:
+.str "1  Terminal\n2  Lattice\n3  System Monitor\n4  Hex Viewer\n5  Settings\n6  Network\n7  System Utilities\n8  Network Browser"
+apps_draw:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,@apps_id
+CALL @g_clr
+LD r1,r0,@apps_id
+CALL @wm_wbase
+LD r2,r1,#W_Y
+MOVI r3,24
+ADD r2,r2,r3
+LD r1,r1,#W_X
+MOVI r3,12
+ADD r1,r1,r3
+MOVI r3,@s_apps
+MOVI r4,#C_TXT
+CALL @fb_text7
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+apps_key:
+MOVI r4,49
+CMP r3,r4
+RET[LT]
+MOVI r5,56
+CMP r3,r5
+RET[GT]
+SUB r1,r3,r4
+JMP @gui_single
+apps_id:
+.word 0
 ; ---- global key handling ----
 g_onkey:
 ST r15,r14,0
@@ -434,8 +472,8 @@ gk_np:
 MOVI r2,0x101
 CMP r1,r2
 JMP[NE] @gk_f1_done
-MOVI r1,0
-CALL @gui_open_new
+MOVI r1,9
+CALL @gui_single
 JMP @gk_ret
 gk_f1_done:
 MOVI r2,0x105
@@ -9376,6 +9414,7 @@ ST r13,r1,8
 LA r2,0x4652414D
 ST r2,r1,9
 ST r0,r0,@g64_presses
+ST r0,r0,@g64_btn
 LA r2,0x4E363447
 ST r2,r1,0
 MOVI r2,@g64_touch
@@ -9398,6 +9437,21 @@ LD r2,r0,@g64_presses
 ST r2,r1,7
 ; Publish only after all native drawing in the current event has finished.
 ST r0,r1,8
+LD r2,r0,@wm_zn
+ST r2,r1,10
+MOVI r3,0xFFFF
+CMP r2,r0
+JMP[EQ] @g64_pub_kind
+SUB r2,r2,r13
+LA r4,#ZO
+ADD r4,r4,r2
+LD r2,r4,0
+SHL r2,r2,5
+LA r4,#WT
+ADD r4,r4,r2
+LD r3,r4,#W_KIND
+g64_pub_kind:
+ST r3,r1,11
 RET
 ; Callback receives absolute x,y and button state from existing kbd transport.
 g64_touch:
@@ -9424,8 +9478,8 @@ JMP[LT] @g64_find
 MOVI r3,#TASK_X
 CMP r1,r3
 JMP[GE] @g64_dock
-MOVI r1,0
-CALL @gui_open_new
+MOVI r1,9
+CALL @gui_single
 JMP @g64_done
 g64_dock:
 SUB r1,r1,r3
@@ -9469,7 +9523,26 @@ CMP r3,r5
 JMP[GE] @g64_next
 MOVI r5,17
 CMP r3,r5
+JMP[LT] @g64_title
+LD r5,r1,#W_KIND
+MOVI r6,9
+CMP r5,r6
+JMP[NE] @g64_raise
+; Each menu row occupies 13px; use the same mapping as numeric keys.
+MOVI r5,24
+CMP r3,r5
+JMP[LT] @g64_raise
+SUB r3,r3,r5
+MOVI r5,13
+DIVU r3,r3,r5
+MOVI r5,8
+CMP r3,r5
 JMP[GE] @g64_raise
+MOVI r5,49
+ADD r3,r3,r5
+CALL @apps_key
+JMP @g64_done
+g64_title:
 MOVI r5,#WM_CLOSE_X
 SUB r4,r4,r5
 CMP r2,r4

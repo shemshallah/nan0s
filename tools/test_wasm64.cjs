@@ -76,12 +76,22 @@ async function bootArch(browser, arch, warm=false) {
     await page.locator('#zoom-fit').click();
     await c.evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}));
     const tap=await c.evaluate(el=>{const b=el.getBoundingClientRect();return {x:b.left+140*b.width/el.width,y:b.top+120*b.height/el.height};});
+    console.log('TOUCH TARGET',arch,JSON.stringify(tap),await page.evaluate(p=>document.elementFromPoint(p.x,p.y)?.outerHTML.slice(0,180),tap));
     await page.touchscreen.tap(tap.x,tap.y);
-    await page.waitForFunction(n=>window.native64Diagnostics().touchPresses>n,before.touchPresses,{timeout:30000});
+    try { await page.waitForFunction(n=>window.native64Diagnostics().touchPresses>n,before.touchPresses,{timeout:10000}); }
+    catch(e) { console.log('TOUCH FAILURE',arch,JSON.stringify(await page.evaluate(()=>window.native64Diagnostics()))); throw e; }
     const after=await page.evaluate(()=>window.native64Diagnostics());
     assert.equal(after.fullPaints,before.fullPaints,'focused touch must not redraw desktop');
     assert.equal(after.windowPaints,before.windowPaints,'focused touch must not redraw window');
     console.log('PASS focused touch without repaint',arch,JSON.stringify({before,after}));
+    await page.locator('#function-keys button[data-code="59"]').click();
+    await page.waitForFunction(()=>window.native64Diagnostics().topKind===9,{},{timeout:30000});
+    const apps=await page.evaluate(()=>window.native64Diagnostics());
+    assert.equal(apps.visibleWindows,before.visibleWindows+1,'F1 opens one application browser');
+    await page.locator('#function-keys button[data-code="59"]').click();
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(()=>window.native64Diagnostics().visibleWindows),apps.visibleWindows,'F1 must not duplicate app browser');
+    console.log('PASS native F1 singleton application browser',arch);
     assert.deepEqual(errors,[]);
     if(arch==='x86'){
       assert.ok(diskRequests.some(r=>/system32\.state\.gz\?/.test(r.url)&&r.status===200),
@@ -105,12 +115,12 @@ async function bootArch(browser, arch, warm=false) {
 (async()=>{
   const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   try{
-    const fast=await bootArch(browser,'x86');
-    console.log('PASS native 32-bit NaN16 browser core: BIOS, ATA, desktop, VGA and serial at '+fast.w+'x'+fast.h);
-    const x64=await bootArch(browser,'x64');
-    console.log('PASS native x86-64 NaN core: BIOS, ATA, desktop, VGA and serial at '+x64.w+'x'+x64.h);
-    const restored=await bootArch(browser,'x64',true);
-    console.log('PASS native x86-64 snapshot restored and interactive at '+restored.w+'x'+restored.h);
+    const failures=[];
+    for(const [arch,warm] of [['x86',false],['x64',false],['x64',true]]) {
+      try {const result=await bootArch(browser,arch,warm); console.log('PASS native browser',arch,warm?'warm':'default/cold',result);}
+      catch(e){console.error('FAIL native browser',arch,warm,e);failures.push(arch+(warm?'-warm':'-default/cold'));}
+    }
+    assert.deepEqual(failures,[],'All independent browser gates must pass before publication');
   }finally{
     await browser.close();
   }

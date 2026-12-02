@@ -341,6 +341,35 @@
   // Host I/O only: encode absolute pixel coordinates and contact state in
   // the guest's reserved virtual touchscreen packet. All hit testing,
   // cursor drawing, window controls and drag decisions are native NaN16.
+  // Native NaN16's reserved host-input ring carries exact PS/2 bytes
+  // without i8042 filtering of the synthetic E0 7F touchscreen packet.
+  var touchTransport = {sent:0, dropped:0, fallback:0, x:0, y:0};
+  function sendGuestTouchBytes(packet) {
+    var base = 0x200000 + 0xE8000*8;
+    if (emulator.read_memory && emulator.write_memory) {
+      try {
+        var raw = emulator.read_memory(base,32);
+        var view = new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+        if (view.getUint32(2,true) === 0x4E363447) {
+          var head = view.getUint32(18,true), tail = view.getUint32(26,true);
+          if (((tail-head)>>>0)+packet.length>256) { touchTransport.dropped++; return false; }
+          function word(address,value) {
+            var bytes = new Uint8Array(8);
+            new DataView(bytes.buffer).setUint32(2,value>>>0,true);
+            emulator.write_memory(bytes,address);
+          }
+          for (var i=0;i<packet.length;i++) word(base+(16+((tail+i)&255))*8,packet[i]);
+          word(base+3*8,tail+packet.length);
+          word(base+8,0x4E363457);
+          touchTransport.sent++;
+          return true;
+        }
+      } catch (e) { touchTransport.dropped++; return false; }
+    }
+    touchTransport.fallback++;
+    emulator.keyboard_send_scancodes(packet);
+    return true;
+  }
   function guestTouchPacket(touch, buttons) {
     if (!emulator || !touch || !screenEl.querySelector) return false;
     var canvas = screenEl.querySelector("canvas");
@@ -354,8 +383,8 @@
     var word = (buttons & 7) * 0x1000000 + y * 0x1000 + x;
     var packet = [0xE0, 0x7F];
     for (var shift = 24; shift >= 0; shift -= 4) packet.push(0x60 | ((word >>> shift) & 15));
-    emulator.keyboard_send_scancodes(packet);
-    return true;
+    touchTransport.x=x; touchTransport.y=y;
+    return sendGuestTouchBytes(packet);
   }
   function consumeTouch(event) {
     event.stopPropagation();
@@ -819,8 +848,8 @@
     if (typeof location !== "undefined" && typeof URLSearchParams !== "undefined" && new URLSearchParams(location.search).has("diagnostics")) {
       window.native64Diagnostics = function () {
         var m = new DataView(emulator.read_memory(0x8000, 256).slice().buffer);
-        var gui = new DataView(emulator.read_memory(0x200000 + 0xE8000*8, 80).slice().buffer);
-        return {guiMagic:gui.getUint32(2,true), fullPaints:gui.getUint32(5*8+2,true), windowPaints:gui.getUint32(6*8+2,true), touchPresses:gui.getUint32(7*8+2,true), frameBusy:gui.getUint32(8*8+2,true), frameProtocol:gui.getUint32(9*8+2,true), presentation:nativePresentation ? nativePresentation.stats() : null, steps:m.getUint32(0x44,true), width:m.getUint32(0x68,true), height:m.getUint32(0x6c,true), framebuffer:m.getUint32(0x90,true).toString(16), rawKeyboard:m.getUint8(0x9c), ringHead:m.getUint8(0x64),ringTail:m.getUint8(0x65)};
+        var gui = new DataView(emulator.read_memory(0x200000 + 0xE8000*8, 96).slice().buffer);
+        return {guiMagic:gui.getUint32(2,true), fullPaints:gui.getUint32(5*8+2,true), windowPaints:gui.getUint32(6*8+2,true), touchPresses:gui.getUint32(7*8+2,true), frameBusy:gui.getUint32(8*8+2,true), frameProtocol:gui.getUint32(9*8+2,true), visibleWindows:gui.getUint32(10*8+2,true), topKind:gui.getUint32(11*8+2,true), touchTransport:touchTransport, hostConsumer:gui.getUint32(18,true), hostProducer:gui.getUint32(26,true), presentation:nativePresentation ? nativePresentation.stats() : null, steps:m.getUint32(0x44,true), width:m.getUint32(0x68,true), height:m.getUint32(0x6c,true), framebuffer:m.getUint32(0x90,true).toString(16), rawKeyboard:m.getUint8(0x9c), ringHead:m.getUint8(0x64),ringTail:m.getUint8(0x65)};
       };
       window.native64SaveState = async function () {
         var raw = new Uint8Array(await emulator.save_state());
