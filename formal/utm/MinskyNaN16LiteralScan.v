@@ -1903,7 +1903,8 @@ Proof.
       apply (f_equal N.to_nat) in H.
       rewrite Nat2N.id in H. rewrite Nat2N.id in H. lia. }
     replace (12 * (d + 1) + 10) with (12 + (12 * d + 10)) by lia.
-    eapply lp_run_safe_append with (a := 12) (b := 12 * d + 10).
+    apply (lp_run_safe_append 12 (12 * d + 10)
+      (Scan c K (40 + s - (d + 1)) r7 r9) fixture_prog_full).
     + apply (Scan_state5_cycle_safe c K (40 + s - (d + 1)) r7 r9
         Hj40 Hj48 Hneq).
     + destruct (Scan_state5_cycle_run c K (40 + s - (d + 1)) r7 r9
