@@ -114,6 +114,12 @@ code is native.
 
 ## Status r24
 Implemented: steps 1 (wm.nas), 3 (gui cart launcher/desktop), 6 partly (pixel window with occlusion skip), 7 (multiple overlapping windows, focus).
+
+The desktop cart at word 0x2000 is limited to the 64K window below
+0x10000.  The C compiler (`src/lib/ncc.nas`) now lives in the shell
+region above 0x80000 and the cart reaches it with far CALLs, so compiler
+growth cannot consume the cart slot.  `ncc_far` checks the far call, the
+`ncc_out` callback and a C compile/run.
 Step 2 (vcon) exists inside the Terminal app (`vc_putc`, `vc_puts`, `vc_cell`); it is not yet the shared V_PUTS target.
 Not yet: 4, 5 (text carts in windows), 8 (mouse), 9 (AArch64). See TODO r24.
 

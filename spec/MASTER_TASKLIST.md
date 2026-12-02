@@ -465,7 +465,8 @@ Agent rule:
       `ncc_abi_double`, `ncc_double_calc`, `ncc_double_io` and
       `ncc_double_parse` gate the runtime ABI, binary64 arithmetic,
       `scanf %lf`, `wcstod`/`wcstold` and exact `strtod` parsing
-      (`f64_parse_gate`).  Pointers remain the P0 ABI gap; true 17-digit
+      (`f64_parse_gate`); `ncc_far` keeps the compiler usable above the
+      64K GUI cart now that the binary64 table no longer fits below it.  Pointers remain the P0 ABI gap; true 17-digit
       `printf` formatting and unsuffixed double literals are still open.
 - [ ] `long long` / `unsigned long long` are 64-bit in the C ABI, including
       arithmetic, shifts, division, varargs, struct layout and alignment.

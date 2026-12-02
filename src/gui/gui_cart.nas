@@ -4,7 +4,7 @@
 ; Monitor (double-endian timer lamps), Hex (live guest memory viewer).
 ; Keys (kbd.nas, 1024x768): TAB focus | F2 MOVE mode (arrows move, ENTER leaves) | F3 enlarge/restore | ESC close.
 ; Terminal commands (first letter): h c v w l m x t s(settings) n(nannet) u(utils) f(files) e(run C demo) q.
-; e compiles and runs a C program with the raw-NaN16 ncc front end (src/lib/ncc.nas) inside this terminal.
+; e compiles and runs a C program with the raw-NaN16 ncc front end (src/lib/ncc.nas, linked in the shell region and called with far CALLs) inside this terminal.
 ; F5 Settings, F6 NaNNet, F7 System utilities (single-instance).
 ; Window manager: src/lib/wm.nas. Framebuffer: fb.nas. Text: NaNGlyph 8x13 cells (fbtext.nas+font7.nas). Keys: kbd.nas. No native GUI code.
 .equ SLOT 8192
@@ -65,7 +65,6 @@ JMP @cart_entry
 ; and no full-window term_draw behind the overlay).
 .equ GUI_TERM_OVERLAY 0
 .include "../lib/wm.nas"
-.include "../lib/ncc.nas"
 .include "../tools/disasm.nas"
 cart_entry:
 ST r15,r0,@g_ret
@@ -1514,7 +1513,7 @@ MOVI r1,1
 ST r1,r0,@g_quit
 JMP @tm_done
 ; e: compile and run the embedded C demo inside THIS terminal window.
-; The ncc front end is raw NaN16 (src/lib/ncc.nas); ncc_out routes every
+; The ncc front end is raw NaN16 (src/lib/ncc.nas, above the 64K cart); ncc_out routes every
 ; character it prints back into the focused terminal's virtual console.
 tm_exec:
 MOVI r1,1
@@ -1540,14 +1539,16 @@ ST r0,r0,@ce_mode
 LD r1,r0,@tk_id
 ST r1,r0,@gco_id
 LA r1,@gui_c_out
-ST r1,r0,@ncc_out
+LA r2,@ncc_out
+ST r1,r2,0
 LA r1,#CEB
 LA r2,#EXB
 CALL @fs_expand
 LA r1,#EXP_BUF
 CALL @ncc_compile
 CALL @ncc_run
-ST r0,r0,@ncc_out
+LA r2,@ncc_out
+ST r0,r2,0
 JMP @ce_prompt
 
 ce_begin_demo:
@@ -1555,11 +1556,13 @@ ST r0,r0,@ce_mode
 LD r1,r0,@tk_id
 ST r1,r0,@gco_id
 LA r1,@gui_c_out
-ST r1,r0,@ncc_out
+LA r2,@ncc_out
+ST r1,r2,0
 LA r1,@ncc_demo_src
 CALL @ncc_compile
 CALL @ncc_run
-ST r0,r0,@ncc_out
+LA r2,@ncc_out
+ST r0,r2,0
 JMP @ce_prompt
 
 ce_prompt:
@@ -8621,11 +8624,13 @@ ST r1,r0,@fs_src
 LD r1,r0,@tk_id
 ST r1,r0,@gco_id
 LA r1,@gui_c_out
-ST r1,r0,@ncc_out
+LA r2,@ncc_out
+ST r1,r2,0
 LD r1,r0,@fs_src
 CALL @ncc_compile
 CALL @ncc_run
-ST r0,r0,@ncc_out
+LA r2,@ncc_out
+ST r0,r2,0
 JMP @fs_cc_d
 fs_cc_nf:
 LD r1,r0,@tk_id

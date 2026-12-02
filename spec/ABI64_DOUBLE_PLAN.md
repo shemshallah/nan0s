@@ -1,6 +1,6 @@
 # ABI64: `double` = 8 bytes / align 8 in ncc
 
-Status: phases 1-6f are implemented in `src/lib/ncc.nas`, `scanf.nas` and
+Status: phases 1-6g are implemented in `src/lib/ncc.nas`, `f64_parse.nas`, `scanf.nas` and
 `src/lib/f64.nas`.  `double` is an 8-byte, 8-aligned low-first IEEE binary64
 pair (low at offset 0, high at offset 4) with two-word loads/stores,
 calls/returns and varargs.  Arithmetic, comparisons, casts and the

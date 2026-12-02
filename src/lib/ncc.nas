@@ -1762,7 +1762,8 @@ ST r0,r0,#W_Q2N
 ST r0,r0,#W_Q2SKIP
 ST r0,r0,#W_SNOUT
 ST r0,r0,#W_SNPOS
-ST r0,r0,@ncc_fd
+LA r2,@ncc_fd
+ST r0,r2,0
 LA r1,0xFFFFFFFF
 ST r1,r0,#W_SNLIM
 ST r0,r0,#W_Q2DEPTH
@@ -1889,12 +1890,15 @@ ST r0,r0,#W_SNPOS
 ; installs ncc_out (gui_c_out) and must keep the legacy Terminal path even
 ; when the same image also links nixfd, so fd routing is enabled only when
 ; no ncc_out hook is active.
-ST r0,r0,@ncc_fd
-LD r1,r0,@ncc_out
+LA r2,@ncc_fd
+ST r0,r2,0
+LA r2,@ncc_out
+LD r1,r2,0
 CMP r1,r0
 JMP[NE] @nrun_fd_done
 MOVI r1,2
-ST r1,r0,@ncc_fd
+LA r2,@ncc_fd
+ST r1,r2,0
 nrun_fd_done:
 ; fresh C heap for this run: discard compiler-side allocations and start
 ; with one free block spanning C_HEAP..C_HEAP_END
@@ -1942,7 +1946,8 @@ nrun_status_zero:
 ST r0,r0,#W_EXITCODE
 nrun_status_done:
 LD r1,r0,#W_EXITCODE
-ST r0,r0,@ncc_fd
+LA r2,@ncc_fd
+ST r0,r2,0
 SUB r14,r14,r13
 LD r15,r14,0
 LD r14,r0,#W_PSAVE2
@@ -1959,14 +1964,16 @@ ncc_putc:
 LD r2,r0,#W_SNOUT
 CMP r2,r0
 JMP[NE] @npc_buf
-LD r2,r0,@ncc_fd
+LA r2,@ncc_fd
+LD r2,r2,0
 CMP r2,r0
 JMP[NE] @npc_fd
 ncc_putc_base:
 LD r2,r0,#W_SNOUT
 CMP r2,r0
 JMP[NE] @npc_buf
-LD r2,r0,@ncc_out
+LA r2,@ncc_out
+LD r2,r2,0
 CMP r2,r0
 JMP[EQ] @npc_serial
 ST r15,r14,0
@@ -1994,7 +2001,8 @@ ST r10,r14,-4
 ST r11,r14,-3
 ST r12,r14,-2
 LD r2,r14,-14
-LD r1,r0,@ncc_fd
+LA r1,@ncc_fd
+LD r1,r1,0
 CALL @st_fd_putc
 LD r2,r14,-12
 LD r3,r14,-11
@@ -3034,7 +3042,8 @@ RET
 hashc:
 LD r2,r0,#L_HASH
 BOOL.6 r2,r2,r1
-LD r3,r0,@k_fnvp
+LA r3,@k_fnvp
+LD r3,r3,0
 MUL r2,r2,r3
 ST r2,r0,#L_HASH
 RET
@@ -3462,7 +3471,8 @@ scan_ident:
 ST r15,r14,0
 ADD r14,r14,r13
 CALL @txt_reset
-LD r1,r0,@k_fnv0
+LA r1,@k_fnv0
+LD r1,r1,0
 ST r1,r0,#L_HASH
 si_l:
 CALL @lx_peek

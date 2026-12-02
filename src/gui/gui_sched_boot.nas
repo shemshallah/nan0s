@@ -583,3 +583,6 @@ n64_bad_msg:
 ; GUI compiler buffers and shell stack, outside the cart slot.
 .org 0x80000
 .include "../nix/nixsh.nas"
+; The C compiler is shared by the desktop Terminal and the shell, so it
+; lives above the 64K cart slot; the cart reaches it with far calls.
+.include "../lib/ncc.nas"

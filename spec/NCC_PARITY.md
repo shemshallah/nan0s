@@ -516,6 +516,7 @@ tools/ncc_double_calc.sh double-float add/sub/mul/div and pair compare
 tools/ncc_double_io.sh   %lf pair store, wcstod/wcstold, %f float
 tools/ncc_double_parse.sh  strtod bits through ncc (subnormals, DBL_MIN/MAX)
 tools/f64_parse_gate.sh  exact decimal parsing vectors and end pointers
+tools/ncc_far.sh     ncc above the 64K cart, far CALL and C compile+run
 tools/ncc_lex.sh    lexer, 98 tokens exact
 tools/ncc_m1.sh     expressions/variables/builtins, 11 lines exact
 tools/ncc_m2.sh     control flow/functions/recursion, 5 lines exact

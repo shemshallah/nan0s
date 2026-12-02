@@ -4,9 +4,10 @@
 ;             -> r1=low word, r2=high word, r3=end pointer.
 ; Accepts optional whitespace/sign, digits, one '.', and an optional
 ; e/E exponent.  Keeps up to 19 significant digits in a 64-bit mantissa,
-; rounds to nearest even from the first discarded digit and applies one
-; correctly rounded power of ten from f64_pow10.nas.  inf/nan/hex strings
-; are left to the callers.
+; rounds to nearest even from the first discarded digit and applies the
+; 128-bit power table in f64_pow10x.nas with one final rounding.  inf/nan/
+; hex strings are left to the callers, and ties that need more than 19
+; significant digits are approximate.
 .include "f64_pow10x.nas"
 
 .equ F64S_RET   0xF0C00
