@@ -1078,6 +1078,10 @@
 .equ L_LITWP    0xF01D8
 .equ L_LITBI    0xF01D9
 .equ L_LITBUF   0x3D0000     ; 128 bytes below the IR: literal text for compile-time double
+.equ L_HXANY    0xF01DA
+.equ L_HXDOT    0xF01DB
+.equ L_HXP      0xF01DC
+.equ L_HXCH     0xF01DD
 
 ; parser/interpreter globals
 .equ R_PC       0xF01F4
@@ -2749,7 +2753,22 @@ LD r1,r0,#L_WP
 ST r1,r0,#L_LITWP
 LD r1,r0,#L_BI
 ST r1,r0,#L_LITBI
+MOVI r10,1
+CALL @peekn
+MOVI r2,120
+CMP r1,r2
+JMP[EQ] @lx_num_hex
+MOVI r2,88
+CMP r1,r2
+JMP[EQ] @lx_num_hex
 CALL @scan_num
+JMP @lx_num_after
+lx_num_hex:
+CALL @scan_hex_float
+CMP r1,r0
+JMP[NE] @lx_num_after
+CALL @scan_num
+lx_num_after:
 LD r1,r0,#L_KIND
 MOVI r2,#K_FLOAT
 CMP r1,r2
@@ -3211,6 +3230,162 @@ ADD r6,r6,r13
 JMP @lit_cp_l
 lit_cp_d:
 STB r0,r5,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+scan_hex_float:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r0,#L_HXANY
+ST r0,r0,#L_HXDOT
+ST r0,r0,#L_HXP
+CALL @lx_get
+CALL @lx_get
+shf_l:
+CALL @lx_peek
+ST r1,r0,#L_HXCH
+MOVI r2,48
+CMP r1,r2
+JMP[LT] @shf_alpha
+MOVI r2,58
+CMP r1,r2
+JMP[LT] @shf_digit
+shf_alpha:
+MOVI r2,32
+BOOL.14 r3,r1,r2
+MOVI r2,97
+CMP r3,r2
+JMP[LT] @shf_notdigit
+MOVI r2,103
+CMP r3,r2
+JMP[GE] @shf_notdigit
+shf_digit:
+CALL @lx_get
+MOVI r2,1
+ST r2,r0,#L_HXANY
+JMP @shf_l
+shf_notdigit:
+LD r1,r0,#L_HXCH
+MOVI r2,46
+CMP r1,r2
+JMP[NE] @shf_p
+LD r2,r0,#L_HXDOT
+CMP r2,r0
+JMP[NE] @shf_done
+LD r2,r0,#L_HXP
+CMP r2,r0
+JMP[NE] @shf_done
+MOVI r2,1
+ST r2,r0,#L_HXDOT
+CALL @lx_get
+JMP @shf_l
+shf_p:
+LD r1,r0,#L_HXCH
+MOVI r2,112
+CMP r1,r2
+JMP[EQ] @shf_pexp
+MOVI r2,80
+CMP r1,r2
+JMP[NE] @shf_done
+shf_pexp:
+LD r2,r0,#L_HXANY
+CMP r2,r0
+JMP[EQ] @shf_done
+LD r2,r0,#L_HXP
+CMP r2,r0
+JMP[NE] @shf_done
+MOVI r10,1
+CALL @peekn
+MOVI r2,43
+CMP r1,r2
+JMP[EQ] @shf_psign
+MOVI r2,45
+CMP r1,r2
+JMP[EQ] @shf_psign
+MOVI r10,1
+JMP @shf_pchk
+shf_psign:
+MOVI r10,2
+shf_pchk:
+CALL @peekn
+MOVI r2,48
+CMP r1,r2
+JMP[LT] @shf_done
+MOVI r2,58
+CMP r1,r2
+JMP[GE] @shf_done
+CALL @lx_get
+CALL @lx_peek
+MOVI r2,43
+CMP r1,r2
+JMP[EQ] @shf_pconsume
+MOVI r2,45
+CMP r1,r2
+JMP[NE] @shf_pdigits
+shf_pconsume:
+CALL @lx_get
+shf_pdigits:
+CALL @lx_peek
+MOVI r2,48
+CMP r1,r2
+JMP[LT] @shf_pdone
+MOVI r2,58
+CMP r1,r2
+JMP[GE] @shf_pdone
+CALL @lx_get
+JMP @shf_pdigits
+shf_pdone:
+MOVI r1,1
+ST r1,r0,#L_HXP
+; a hex float with a p exponent may carry f/F/l/L as a suffix
+CALL @lx_peek
+MOVI r2,102
+CMP r1,r2
+JMP[EQ] @shf_suf
+MOVI r2,70
+CMP r1,r2
+JMP[EQ] @shf_suf
+MOVI r2,108
+CMP r1,r2
+JMP[EQ] @shf_suf
+MOVI r2,76
+CMP r1,r2
+JMP[NE] @shf_done
+shf_suf:
+CALL @lx_get
+shf_done:
+LD r2,r0,#L_HXANY
+CMP r2,r0
+JMP[EQ] @shf_no
+LD r2,r0,#L_HXDOT
+LD r3,r0,#L_HXP
+BOOL.14 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @shf_no
+MOVI r1,#K_FLOAT
+ST r1,r0,#L_KIND
+ST r0,r0,#L_VAL
+ST r0,r0,#L_VALH
+LD r1,r0,#L_WP
+SHL r1,r1,2
+LD r2,r0,#L_BI
+ADD r1,r1,r2
+LD r3,r0,#L_LITWP
+SHL r3,r3,2
+LD r4,r0,#L_LITBI
+ADD r3,r3,r4
+SUB r1,r1,r3
+ST r1,r0,#L_LEN
+MOVI r1,1
+JMP @shf_ret
+shf_no:
+LD r1,r0,#L_LITWP
+ST r1,r0,#L_WP
+LD r1,r0,#L_LITBI
+ST r1,r0,#L_BI
+MOVI r1,0
+shf_ret:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
