@@ -2207,3 +2207,41 @@ Proof.
 Qed.
 
 Print Assumptions scan_state5_search_safe_all.
+
+
+Lemma lp_run_safe_39_plus_search :
+  forall c K s,
+    s < 8 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat s ->
+    lp_run_safe (381 + (12 * s + 10)) (lp_load_window c K)
+      fixture_prog_full.
+Proof.
+  intros c K s H8 Hsym.
+  destruct (lp_run_381_exists c K) as [r7 [r9 Heq]].
+  change (lp_run_safe (381 + (12 * s + 10)) (lp_load_window c K)
+          fixture_prog_full).
+  eapply lp_run_safe_append with (a := 381) (b := 12 * s + 10).
+  - apply lp_run_safe_39_plus_scan.
+  - rewrite Heq.
+    apply (scan_state5_search_safe_all c K s r7 r9 H8 Hsym).
+Qed.
+
+Theorem bounded_window_bridge_search :
+  forall c K s,
+    s < 8 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat s ->
+    Rlp (lp_run (381 + (12 * s + 10)) (lp_load_window c K))
+        (vm_run_p (381 + (12 * s + 10)) fixture_prog_full
+           (vm_of_lp (lp_load_window c K))) /\
+    List.length (lp_reg (lp_run (381 + (12 * s + 10))
+                           (lp_load_window c K))) = 16 /\
+    MemP_wf (lp_mem (lp_run (381 + (12 * s + 10))
+                        (lp_load_window c K))).
+Proof.
+  intros c K s H8 Hsym.
+  apply bounded_window_bridge.
+  apply (lp_run_safe_39_plus_search c K s H8 Hsym).
+Qed.
+
+Print Assumptions lp_run_safe_39_plus_search.
+Print Assumptions bounded_window_bridge_search.
