@@ -828,8 +828,9 @@ Lemma Scan7_reg7 :
   forall c K j r7 r9, j < 48 ->
     lget_reg (lp_reg (Scan7 c K j r7 r9)) 7 = j * 8 + 104.
 Proof.
-  intros. unfold lget_reg. rewrite (Scan7_regN7 c K j r7 r9).
-  apply (Scan4_reg7_48 c K j r7 r9 H).
+  intros c K j r7 r9 H48. unfold lget_reg.
+  rewrite (Scan7_regN7 c K j r7 r9).
+  exact (Scan4_reg7_48 c K j r7 r9 H48).
 Qed.
 
 Lemma Scan7_mem :
