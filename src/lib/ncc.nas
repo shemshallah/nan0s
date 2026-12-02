@@ -242,7 +242,7 @@
 .equ I_LLBOOL  78
 .equ I_LLNEG   79
 .equ I_BITSTORE 80
-; ABI64 phase 2: two-word f32-pair double (hi at the lower address)
+; ABI64 phase 6: two-word and low-first IEEE binary64 double
 .equ I_DLOAD   81
 .equ I_DSTORE  82
 .equ I_DNEG    83
@@ -895,6 +895,14 @@
 .equ W_DB9       0xF050B
 .equ W_DB10      0xF050C
 .equ W_DB11      0xF050D
+; binary64 representation wrappers (ncc pair order is hi,lo)
+.equ W_B64_RET 0xF0B00
+.equ W_B64_AHI 0xF0B01
+.equ W_B64_ALO 0xF0B02
+.equ W_B64_BHI 0xF0B03
+.equ W_B64_BLO 0xF0B04
+.equ W_B64_HI  0xF0B05
+.equ W_B64_LO  0xF0B06
 .equ W_CALLSP    0xF07AB
 .equ W_CALLSAVE  0xF07AC
 .equ W_EXITCODE  0xF0474      ; last main()/exit() status, returned by ncc_run
@@ -1144,6 +1152,7 @@
 .include "vscanf.nas"
 .include "scanf.nas"
 .include "ll.nas"
+.include "f64.nas"
 .include "qsort.nas"
 .include "setjmp.nas"
 .include "libcx.nas"
@@ -2242,7 +2251,7 @@ MOVI r5,0
 MOVI r6,0
 CALL @ty_set
 ; 10 float, 11 double.  ABI64 phase 2: double is an 8-byte, 8-aligned
-; object holding an f32 pair (hi at offset 0, lo at offset 4).
+; object holding a binary64 pair (low at offset 0, high at offset 4).
 MOVI r1,10
 MOVI r2,#TY_FLOAT
 MOVI r3,4
@@ -12175,7 +12184,7 @@ MOVI r1,#T_INT
 ST r1,r0,#W_ETYPE
 JMP @pb_done
 pb_double:
-; Promote each operand to an f32 pair in place.  The right operand is on
+; Promote each operand to a binary64 pair in place.  The right operand is on
 ; top (depth 0); after it becomes a pair the left operand starts at depth 2.
 LD r1,r0,#W_TY_COUNT
 CALL @px_kind_type
@@ -17966,6 +17975,44 @@ ADD r2,r2,r1
 LD r1,r2,0
 RET
 
+; ni_arg_double: consume two words at W_PF_IDX, return f32 bits in r1.
+; The printf argument base has the high word at +1 and the low word at +2.
+ni_arg_double:
+ST r15,r0,#W_B64_RET
+LD r1,r0,#W_PF_IDX
+ADDI r1,r1,1
+CALL @ni_arg
+ST r1,r0,#W_B64_HI
+LD r1,r0,#W_PF_IDX
+ADDI r1,r1,2
+CALL @ni_arg
+LD r2,r0,#W_B64_HI
+CALL @f64_d2f
+LD r2,r0,#W_PF_IDX
+ADDI r2,r2,2
+ST r2,r0,#W_PF_IDX
+LD r15,r0,#W_B64_RET
+RET
+
+; nbi_push_pair: r1=lo, r2=hi -> push hi then lo on the eval stack.
+nbi_push_pair:
+ST r15,r0,#W_B64_RET
+ST r1,r0,#W_B64_LO
+ST r2,r0,#W_B64_HI
+LD r1,r0,#W_B64_HI
+CALL @ni_push
+LD r1,r0,#W_B64_LO
+CALL @ni_push
+LD r15,r0,#W_B64_RET
+RET
+
+; nbi_push_double: r1=f32 bits -> push the binary64 pair.
+nbi_push_double:
+ST r15,r0,#W_B64_RET
+CALL @f64_f2d
+LD r15,r0,#W_B64_RET
+JMP @nbi_push_pair
+
 ; ni_hexdigits: r1=value -> r2=significant nibbles (>=1)
 ni_hexdigits:
 MOVI r2,1
@@ -18165,6 +18212,162 @@ ndc_d:
 RET
 ndc_hi:
 FCMP r1,r3
+RET
+
+nix_b64_add:
+ST r15,r0,#W_B64_RET
+ST r1,r0,#W_B64_AHI
+ST r2,r0,#W_B64_ALO
+ST r3,r0,#W_B64_BHI
+ST r4,r0,#W_B64_BLO
+LD r1,r0,#W_B64_ALO
+LD r2,r0,#W_B64_AHI
+LD r3,r0,#W_B64_BLO
+LD r4,r0,#W_B64_BHI
+CALL @f64_add
+ST r1,r0,#W_B64_LO
+ST r2,r0,#W_B64_HI
+LD r1,r0,#W_B64_HI
+LD r2,r0,#W_B64_LO
+LD r15,r0,#W_B64_RET
+RET
+
+nix_b64_sub:
+ST r15,r0,#W_B64_RET
+ST r1,r0,#W_B64_AHI
+ST r2,r0,#W_B64_ALO
+ST r3,r0,#W_B64_BHI
+ST r4,r0,#W_B64_BLO
+LD r1,r0,#W_B64_ALO
+LD r2,r0,#W_B64_AHI
+LD r3,r0,#W_B64_BLO
+LD r4,r0,#W_B64_BHI
+CALL @f64_sub
+ST r1,r0,#W_B64_LO
+ST r2,r0,#W_B64_HI
+LD r1,r0,#W_B64_HI
+LD r2,r0,#W_B64_LO
+LD r15,r0,#W_B64_RET
+RET
+
+nix_b64_mul:
+ST r15,r0,#W_B64_RET
+ST r1,r0,#W_B64_AHI
+ST r2,r0,#W_B64_ALO
+ST r3,r0,#W_B64_BHI
+ST r4,r0,#W_B64_BLO
+LD r1,r0,#W_B64_ALO
+LD r2,r0,#W_B64_AHI
+LD r3,r0,#W_B64_BLO
+LD r4,r0,#W_B64_BHI
+CALL @f64_mul
+ST r1,r0,#W_B64_LO
+ST r2,r0,#W_B64_HI
+LD r1,r0,#W_B64_HI
+LD r2,r0,#W_B64_LO
+LD r15,r0,#W_B64_RET
+RET
+
+nix_b64_div:
+ST r15,r0,#W_B64_RET
+ST r1,r0,#W_B64_AHI
+ST r2,r0,#W_B64_ALO
+ST r3,r0,#W_B64_BHI
+ST r4,r0,#W_B64_BLO
+LD r1,r0,#W_B64_ALO
+LD r2,r0,#W_B64_AHI
+LD r3,r0,#W_B64_BLO
+LD r4,r0,#W_B64_BHI
+CALL @f64_div
+ST r1,r0,#W_B64_LO
+ST r2,r0,#W_B64_HI
+LD r1,r0,#W_B64_HI
+LD r2,r0,#W_B64_LO
+LD r15,r0,#W_B64_RET
+RET
+
+nix_b64_lt:
+ST r15,r0,#W_B64_RET
+ST r1,r0,#W_B64_AHI
+ST r2,r0,#W_B64_ALO
+ST r3,r0,#W_B64_BHI
+ST r4,r0,#W_B64_BLO
+LD r1,r0,#W_B64_ALO
+LD r2,r0,#W_B64_AHI
+LD r3,r0,#W_B64_BLO
+LD r4,r0,#W_B64_BHI
+CALL @f64_lt
+LD r15,r0,#W_B64_RET
+RET
+
+nix_b64_le:
+ST r15,r0,#W_B64_RET
+ST r1,r0,#W_B64_AHI
+ST r2,r0,#W_B64_ALO
+ST r3,r0,#W_B64_BHI
+ST r4,r0,#W_B64_BLO
+LD r1,r0,#W_B64_ALO
+LD r2,r0,#W_B64_AHI
+LD r3,r0,#W_B64_BLO
+LD r4,r0,#W_B64_BHI
+CALL @f64_le
+LD r15,r0,#W_B64_RET
+RET
+
+nix_b64_gt:
+ST r15,r0,#W_B64_RET
+ST r1,r0,#W_B64_AHI
+ST r2,r0,#W_B64_ALO
+ST r3,r0,#W_B64_BHI
+ST r4,r0,#W_B64_BLO
+LD r1,r0,#W_B64_ALO
+LD r2,r0,#W_B64_AHI
+LD r3,r0,#W_B64_BLO
+LD r4,r0,#W_B64_BHI
+CALL @f64_gt
+LD r15,r0,#W_B64_RET
+RET
+
+nix_b64_ge:
+ST r15,r0,#W_B64_RET
+ST r1,r0,#W_B64_AHI
+ST r2,r0,#W_B64_ALO
+ST r3,r0,#W_B64_BHI
+ST r4,r0,#W_B64_BLO
+LD r1,r0,#W_B64_ALO
+LD r2,r0,#W_B64_AHI
+LD r3,r0,#W_B64_BLO
+LD r4,r0,#W_B64_BHI
+CALL @f64_ge
+LD r15,r0,#W_B64_RET
+RET
+
+nix_b64_eq:
+ST r15,r0,#W_B64_RET
+ST r1,r0,#W_B64_AHI
+ST r2,r0,#W_B64_ALO
+ST r3,r0,#W_B64_BHI
+ST r4,r0,#W_B64_BLO
+LD r1,r0,#W_B64_ALO
+LD r2,r0,#W_B64_AHI
+LD r3,r0,#W_B64_BLO
+LD r4,r0,#W_B64_BHI
+CALL @f64_eq
+LD r15,r0,#W_B64_RET
+RET
+
+nix_b64_ne:
+ST r15,r0,#W_B64_RET
+ST r1,r0,#W_B64_AHI
+ST r2,r0,#W_B64_ALO
+ST r3,r0,#W_B64_BHI
+ST r4,r0,#W_B64_BLO
+LD r1,r0,#W_B64_ALO
+LD r2,r0,#W_B64_AHI
+LD r3,r0,#W_B64_BLO
+LD r4,r0,#W_B64_BHI
+CALL @f64_ne
+LD r15,r0,#W_B64_RET
 RET
 
 ; nix_rsubc: r=(r1=const bits) -> W_LM_R - W_LM_ND*const, kept double-float.
@@ -19263,13 +19466,7 @@ npf_exp_lc:
 MOVI r2,0
 npf_exp_set:
 ST r2,r0,#W_PF_CASE
-LD r1,r0,#W_PF_IDX
-ADD r1,r1,r13
-ST r1,r0,#W_PF_IDX
-CALL @ni_arg
-LD r2,r0,#W_PF_IDX
-ADD r2,r2,r13
-ST r2,r0,#W_PF_IDX
+CALL @ni_arg_double
 LD r2,r0,#W_PF_PREC
 CALL @ni_ecalc
 ST r3,r0,#W_PF_LEN
@@ -19463,14 +19660,8 @@ npf_g_case0:
 ST r3,r0,#W_PF_CASE
 CALL @ni_gprec
 ST r1,r0,#W_PF_PREC
-LD r1,r0,#W_PF_IDX
-ADD r1,r1,r13
-ST r1,r0,#W_PF_IDX
-CALL @ni_arg
+CALL @ni_arg_double
 ST r1,r0,#W_PF_VAL
-LD r2,r0,#W_PF_IDX
-ADD r2,r2,r13
-ST r2,r0,#W_PF_IDX
 LD r2,r0,#W_PF_PREC
 SUB r2,r2,r13
 CALL @ni_ecalc
@@ -19643,13 +19834,7 @@ LD r15,r14,0
 RET
 
 npf_float:
-LD r1,r0,#W_PF_IDX
-ADD r1,r1,r13
-ST r1,r0,#W_PF_IDX
-CALL @ni_arg
-LD r2,r0,#W_PF_IDX
-ADD r2,r2,r13
-ST r2,r0,#W_PF_IDX
+CALL @ni_arg_double
 LD r2,r0,#W_PF_PREC
 CALL @ni_fcalc
 ST r3,r0,#W_PF_LEN
@@ -21425,7 +21610,7 @@ CMP r1,r2
 JMP[EQ] @nbi_getitimer
 MOVI r2,#B_STRTOF
 CMP r1,r2
-JMP[EQ] @nbi_strtod
+JMP[EQ] @nbi_strtof
 MOVI r2,#B_STRTOLD
 CMP r1,r2
 JMP[EQ] @nbi_strtod
@@ -23217,17 +23402,6 @@ nbi_zero:
 MOVI r1,0
 CALL @ni_push
 nbi_d:
-LD r1,r0,#W_BUILTIN_RETKIND
-MOVI r2,#TY_DOUBLE
-CMP r1,r2
-JMP[NE] @nbi_d_plain
-CALL @ni_pop
-ST r1,r0,#W_DB0
-LD r1,r0,#W_DB0
-CALL @ni_push
-MOVI r1,0
-CALL @ni_push
-nbi_d_plain:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -23392,7 +23566,7 @@ ADDI r1,r1,2
 ST r1,r0,#W_SRCOFF
 JMP @ncl_copy
 ncl_copy_dbl:
-; source pair is (hi,lo); ni_store64 writes hi then lo at the new object.
+; source pair is (hi,lo); ni_store64 writes lo then hi at the new object.
 LD r1,r0,#R_SP
 LD r2,r0,#R_T1
 SUB r1,r1,r2
@@ -23400,8 +23574,8 @@ LD r2,r0,#W_SRCOFF
 ADD r1,r1,r2
 LD r2,r1,0
 LD r3,r1,1
-ST r2,r0,#W_DB0
-ST r3,r0,#W_DB1
+ST r3,r0,#W_DB0
+ST r2,r0,#W_DB1
 LD r1,r0,#W_TY_ID
 LD r4,r0,#W_TY_ALIGN
 ADD r1,r1,r4
@@ -24572,19 +24746,19 @@ ADD r1,r3,r0
 CALL @ni_push
 JMP @nil_again
 
-; ---- ABI64 phase 2: f32-pair double runtime -------------------------
-; Memory order is hi at offset 0, lo at offset 4.  Eval-stack order is
-; hi below lo.  Conversion ops take a depth operand; depth 0 is the
-; top word of the source value (lo for a double, hi for an LL pair).
+; ---- ABI64 phase 6: binary64 double runtime -------------------------
+; Memory order is low at offset 0, high at offset 4.  Eval-stack order
+; remains hi below lo.  Conversion ops take a depth operand; depth 0 is
+; the top word of the source value (lo for a double, hi for an LL pair).
 nil_dload:
 CALL @ni_pop
 ST r1,r0,#W_DB0
 LD r1,r0,#W_DB0
+ADDI r1,r1,4
 MOVI r2,#SZ_32
 CALL @ni_loadv
 ST r1,r0,#W_DB1
 LD r1,r0,#W_DB0
-ADDI r1,r1,4
 MOVI r2,#SZ_32
 CALL @ni_loadv
 ST r1,r0,#W_DB2
@@ -24604,12 +24778,12 @@ ST r2,r0,#W_DB0
 ST r3,r0,#W_DB1
 ST r4,r0,#W_DB2
 LD r1,r0,#W_DB0
-LD r2,r0,#W_DB1
+LD r2,r0,#W_DB2
 MOVI r3,#SZ_32
 CALL @ni_storev
 LD r1,r0,#W_DB0
 ADDI r1,r1,4
-LD r2,r0,#W_DB2
+LD r2,r0,#W_DB1
 MOVI r3,#SZ_32
 CALL @ni_storev
 LD r5,r0,#R_SP
@@ -24632,10 +24806,6 @@ CALL @ni_pop
 LA r2,0x80000000
 BOOL.6 r1,r1,r2
 ST r1,r0,#W_DB1
-LD r1,r0,#W_DB0
-LA r2,0x80000000
-BOOL.6 r1,r1,r2
-ST r1,r0,#W_DB0
 LD r1,r0,#W_DB1
 CALL @ni_push
 LD r1,r0,#W_DB0
@@ -24652,6 +24822,8 @@ ST r1,r0,#W_DB0
 LD r2,r1,0
 ADDI r1,r1,-1
 LD r3,r1,0
+LA r4,0x7FFFFFFF
+BOOL.8 r3,r3,r4
 BOOL.14 r2,r2,r3
 MOVI r3,0
 MOVI[NE] r3,1
@@ -24662,8 +24834,12 @@ LD r2,r0,#R_T0
 SUB r1,r1,r2
 ADDI r1,r1,-1
 ST r1,r0,#W_DB0
-ADDI r1,r1,-1
-LD r2,r1,0
+LD r1,r1,0
+LD r2,r0,#W_DB0
+ADDI r2,r2,-1
+LD r2,r2,0
+CALL @f64_d2f
+ADD r2,r1,r0
 JMP @nil_dcollapse_v
 nil_d2i:
 LD r1,r0,#R_SP
@@ -24671,9 +24847,14 @@ LD r2,r0,#R_T0
 SUB r1,r1,r2
 ADDI r1,r1,-1
 ST r1,r0,#W_DB0
-ADDI r1,r1,-1
-LD r2,r1,0
-CVTFI r2,r2
+LD r1,r1,0
+LD r2,r0,#W_DB0
+ADDI r2,r2,-1
+LD r2,r2,0
+CALL @f64_d2i
+ADD r2,r1,r0
+JMP @nil_dcollapse_v
+
 nil_dcollapse_v:
 ; r2=result, W_DB0=low word p
 LD r1,r0,#W_DB0
@@ -24697,37 +24878,21 @@ ST r1,r0,#R_SP
 JMP @nil_again
 
 nil_d2ll:
-LD r1,r0,#R_T0
-SHR r2,r1,16
-ST r2,r0,#W_LLS
-SHL r1,r1,16
-SHR r1,r1,16
-ST r1,r0,#W_DB2
 LD r1,r0,#R_SP
-LD r2,r0,#W_DB2
+LD r2,r0,#R_T0
 SUB r1,r1,r2
 ADDI r1,r1,-1
-ST r1,r0,#W_DB2
-LD r1,r0,#R_SP
-ST r1,r0,#W_DB3
-LD r1,r0,#W_DB2
-ADDI r1,r1,-1
-LD r1,r1,0
-CALL @ni_push
-CALL @ll_from_f
-CALL @ni_pop
-ST r1,r0,#W_DB1
-CALL @ni_pop
 ST r1,r0,#W_DB0
-LD r1,r0,#W_DB3
-ST r1,r0,#R_SP
-LD r1,r0,#W_DB2
-ADDI r1,r1,-1
+LD r1,r1,0
 LD r2,r0,#W_DB0
-ST r2,r1,0
-LD r1,r0,#W_DB2
-LD r2,r0,#W_DB1
-ST r2,r1,0
+ADDI r2,r2,-1
+LD r2,r2,0
+CALL @f64_d2ll
+LD r3,r0,#W_DB0
+ADDI r3,r3,-1
+ST r1,r3,0
+ADDI r3,r3,1
+ST r2,r3,0
 JMP @nil_again
 
 nil_f2d:
@@ -24737,7 +24902,8 @@ SUB r2,r2,r3
 ADDI r2,r2,-1
 ST r2,r0,#W_DB0
 LD r1,r2,0
-JMP @nil_i2d_v
+CALL @f64_f2d
+JMP @nil_b64_expand
 nil_i2d:
 LD r2,r0,#R_SP
 LD r3,r0,#R_T0
@@ -24745,9 +24911,10 @@ SUB r2,r2,r3
 ADDI r2,r2,-1
 ST r2,r0,#W_DB0
 LD r1,r2,0
-CVTIF r1,r1
-nil_i2d_v:
-ST r1,r0,#W_DB1
+CALL @f64_i2d
+nil_b64_expand:
+ST r1,r0,#W_DB2
+ST r2,r0,#W_DB1
 LD r3,r0,#R_SP
 SUB r3,r3,r13
 nid_i2d_l:
@@ -24765,7 +24932,8 @@ LD r4,r0,#W_DB0
 LD r5,r0,#W_DB1
 ST r5,r4,0
 ADDI r4,r4,1
-ST r0,r4,0
+LD r5,r0,#W_DB2
+ST r5,r4,0
 LD r1,r0,#R_SP
 ADD r1,r1,r13
 ST r1,r0,#R_SP
@@ -24783,12 +24951,14 @@ ST r2,r0,#W_LLD0
 LD r1,r0,#W_DB0
 LD r2,r1,0
 ST r2,r0,#W_LLD1
-CALL @ll_pair_to_f
-LD r2,r0,#W_DB0
-ADDI r2,r2,-1
-ST r1,r2,0
-LD r2,r0,#W_DB0
-ST r0,r2,0
+LD r1,r0,#W_LLD0
+LD r2,r0,#W_LLD1
+CALL @f64_ll2d
+LD r3,r0,#W_DB0
+ADDI r3,r3,-1
+ST r2,r3,0
+ADDI r3,r3,1
+ST r1,r3,0
 JMP @nil_again
 
 nil_dadd:
@@ -24802,7 +24972,7 @@ CALL @ni_pop
 LD r2,r0,#W_DB2
 LD r3,r0,#W_DB1
 LD r4,r0,#W_DB0
-CALL @nix_dadd
+CALL @nix_b64_add
 JMP @nil_dbin_push
 nil_dsub:
 CALL @ni_pop
@@ -24815,7 +24985,7 @@ CALL @ni_pop
 LD r2,r0,#W_DB2
 LD r3,r0,#W_DB1
 LD r4,r0,#W_DB0
-CALL @nix_dsub
+CALL @nix_b64_sub
 JMP @nil_dbin_push
 nil_dmul:
 CALL @ni_pop
@@ -24828,7 +24998,7 @@ CALL @ni_pop
 LD r2,r0,#W_DB2
 LD r3,r0,#W_DB1
 LD r4,r0,#W_DB0
-CALL @nix_dmul
+CALL @nix_b64_mul
 JMP @nil_dbin_push
 nil_ddiv:
 CALL @ni_pop
@@ -24841,7 +25011,7 @@ CALL @ni_pop
 LD r2,r0,#W_DB2
 LD r3,r0,#W_DB1
 LD r4,r0,#W_DB0
-CALL @nix_ddiv
+CALL @nix_b64_div
 nil_dbin_push:
 ST r2,r0,#W_DB0
 CALL @ni_push
@@ -24860,9 +25030,8 @@ CALL @ni_pop
 LD r2,r0,#W_DB2
 LD r3,r0,#W_DB1
 LD r4,r0,#W_DB0
-CALL @nix_dcmp
-MOVI r3,0
-MOVI[LT] r3,1
+CALL @nix_b64_lt
+ADD r3,r1,r0
 JMP @nil_dcmp_push
 nil_dgt:
 CALL @ni_pop
@@ -24875,9 +25044,8 @@ CALL @ni_pop
 LD r2,r0,#W_DB2
 LD r3,r0,#W_DB1
 LD r4,r0,#W_DB0
-CALL @nix_dcmp
-MOVI r3,0
-MOVI[GT] r3,1
+CALL @nix_b64_gt
+ADD r3,r1,r0
 JMP @nil_dcmp_push
 nil_dle:
 CALL @ni_pop
@@ -24890,9 +25058,8 @@ CALL @ni_pop
 LD r2,r0,#W_DB2
 LD r3,r0,#W_DB1
 LD r4,r0,#W_DB0
-CALL @nix_dcmp
-MOVI r3,0
-MOVI[LE] r3,1
+CALL @nix_b64_le
+ADD r3,r1,r0
 JMP @nil_dcmp_push
 nil_dge:
 CALL @ni_pop
@@ -24905,9 +25072,8 @@ CALL @ni_pop
 LD r2,r0,#W_DB2
 LD r3,r0,#W_DB1
 LD r4,r0,#W_DB0
-CALL @nix_dcmp
-MOVI r3,0
-MOVI[GE] r3,1
+CALL @nix_b64_ge
+ADD r3,r1,r0
 JMP @nil_dcmp_push
 nil_deq:
 CALL @ni_pop
@@ -24920,9 +25086,8 @@ CALL @ni_pop
 LD r2,r0,#W_DB2
 LD r3,r0,#W_DB1
 LD r4,r0,#W_DB0
-CALL @nix_dcmp
-MOVI r3,0
-MOVI[EQ] r3,1
+CALL @nix_b64_eq
+ADD r3,r1,r0
 JMP @nil_dcmp_push
 nil_dne:
 CALL @ni_pop
@@ -24935,9 +25100,8 @@ CALL @ni_pop
 LD r2,r0,#W_DB2
 LD r3,r0,#W_DB1
 LD r4,r0,#W_DB0
-CALL @nix_dcmp
-MOVI r3,0
-MOVI[NE] r3,1
+CALL @nix_b64_ne
+ADD r3,r1,r0
 nil_dcmp_push:
 ADD r1,r3,r0
 CALL @ni_push

@@ -1,17 +1,15 @@
 # ABI64: `double` = 8 bytes / align 8 in ncc
 
-Status: phases 1-4 are implemented in `src/lib/ncc.nas` and `scanf.nas`.
-`double` is an 8-byte, 8-aligned f32 pair (hi at offset 0, lo at offset 4)
-with two-word loads/stores, calls/returns, varargs, `printf` and `va_arg`.
-Add/sub/mul/div use the pair correction (`nix_dadd`/`dsub`/`dmul`/`ddiv`),
-comparisons use both words, `scanf %lf` stores a full pair, and
-`wcstod`/`wcstold` return `T_DOUBLE`.  `printf` still formats the `hi` word
-for bit-compatible expected output; true binary64 formatting/arithmetic is
-phase 6.  Phase 6 implements binary64 bit layout, f32<->f64, classification, integer
-conversion, add/sub/mul/div/compare and sqrt in `src/lib/f64.nas`;
-`f64_gate`, `f64_int_gate`, `f64_add_gate`, `f64_mul_gate`, `f64_div_gate`,
-`f64_cmp_gate` and `f64_sqrt_gate` cover them.  Formatting and the ncc
-representation switch remain.  The line references below use the
+Status: phases 1-6f are implemented in `src/lib/ncc.nas`, `scanf.nas` and
+`src/lib/f64.nas`.  `double` is an 8-byte, 8-aligned low-first IEEE binary64
+pair (low at offset 0, high at offset 4) with two-word loads/stores,
+calls/returns and varargs.  Arithmetic, comparisons, casts and the
+double-returning builtins use the binary64 softfloat layer; `scanf %lf`
+stores a binary64 pair, `wcstod`/`wcstold` return `T_DOUBLE`, and the union
+view now exposes IEEE bits.  `printf` consumes the full pair but currently
+widens it to f32 for the existing decimal formatter; `strtod`/`scanf` parse
+through f32 before widening.  True 17-digit formatting/parsing and
+unsuffixed double literals remain.  The line references below use the
 pre-phase-1 baseline (`3eee07d`).
 
 Baseline used for line numbers: `3eee07d` ("ncc: 64-bit long long ABI
@@ -859,8 +857,16 @@ of the scaled significand.  Subnormal operands are normalized before division
 and subnormal results round through `f64_pack`.  Signed zero, inf and NaN are
 covered by the vector tables.  The TCC NaN16 runtime's `sf_mul`/`sf_div`/
 `sf_cmp` C reference was the starting point; the raw NaN port additionally
-normalizes subnormal divisors.  Remaining: binary64 `printf`/`strtod`
-formatting and the ncc representation switch.
+normalizes subnormal divisors.
+
+Phase 6f (ncc representation) is implemented: double objects are low-first
+IEEE binary64, the eval stack keeps the internal `(hi,lo)` order, and the
+IR double handlers call `nix_b64_*` wrappers around `src/lib/f64.nas`.
+`nil_dload`/`nil_dstore`, function argument copying, `printf`/`scanf`,
+`wcstod`/`strtod` and the double-returning builtins consume/produce the
+pair; `ncc_abi_double`, `ncc_double_calc` and `ncc_double_io` gate the
+result.  Remaining: true binary64 `printf`/`strtod` formatting and parsing,
+and unsuffixed floating literals are still `T_FLOAT`.
 
 
 Only if C-conformant `double` is required:

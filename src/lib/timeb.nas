@@ -34,8 +34,8 @@ ST r1,r0,#W_F2P
 CALL @ni_pop
 LD r2,r0,#W_F2P
 SUB r1,r1,r2
-CVTIF r1,r1
-CALL @ni_push
+CALL @f64_i2d
+CALL @nbi_push_pair
 JMP @nbi_d
 
 ; ni_tm_ld: r1=struct base r2=index -> r1=field
@@ -891,7 +891,7 @@ RET
 nbi_atof:
 CALL @ni_pop
 CALL @ni_strtod_core
-CALL @ni_push
+CALL @nbi_push_double
 JMP @nbi_d
 
 nbi_strtod:
@@ -902,7 +902,7 @@ CALL @ni_strtod_core
 ST r1,r0,#W_F2V
 ST r2,r0,#W_TM3
 LD r1,r0,#W_F2V
-CALL @ni_push
+CALL @nbi_push_double
 LD r1,r0,#W_TE
 CMP r1,r0
 JMP[EQ] @nst_nop
@@ -910,6 +910,24 @@ LD r2,r0,#W_TM3
 MOVI r3,4
 CALL @ni_storev
 nst_nop:
+JMP @nbi_d
+
+nbi_strtof:
+CALL @ni_pop
+ST r1,r0,#W_TE
+CALL @ni_pop
+CALL @ni_strtod_core
+ST r1,r0,#W_F2V
+ST r2,r0,#W_TM3
+LD r1,r0,#W_F2V
+CALL @ni_push
+LD r1,r0,#W_TE
+CMP r1,r0
+JMP[EQ] @nstf_nop
+LD r2,r0,#W_TM3
+MOVI r3,4
+CALL @ni_storev
+nstf_nop:
 JMP @nbi_d
 
 asc_mdays:

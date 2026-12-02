@@ -360,7 +360,7 @@ LD r2,r0,#W_F2P
 FMUL r1,r1,r2
 LD r2,r0,#W_F2V
 FSUB r1,r2,r1
-CALL @ni_push
+CALL @nbi_push_double
 JMP @nbi_d
 
 ncc_s_strtof:

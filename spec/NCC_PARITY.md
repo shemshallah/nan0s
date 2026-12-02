@@ -77,8 +77,8 @@ nibble, not 16-bit words.
 The C runtime uses the 32-bit payload as the value and a byte-addressed memory
 model on top of the 64-bit words (four C bytes per word). It is ILP32:
 `char` 1, `short` 2, `int`/`long`/pointers 4, `long long` 8 (two words),
-`float` 4 (32-bit IEEE bits in the payload), `double` an 8-byte, 8-aligned
-f32 pair (hi at offset 0, lo at offset 4). Pointers are
+`float` 4 (32-bit IEEE bits in the payload), `double` an 8-byte, 8-aligned low-first IEEE binary64 pair (low at
+offset 0, high at offset 4). Pointers are
 32-bit byte
 addresses into the C globals/stack/heap; function pointers are 32-bit entry
 addresses. Structs use the normal alignment/padding rules (`long long` is
@@ -149,11 +149,14 @@ accepted as empty placeholders because `src/lib/headers.nas` installs the
 C89/C99 limits, stdint, float, stdio, locale, signal, math, and wchar
 constants plus the `int8_t`..`uint64_t` typedefs; function-like macro
 definitions in headers are not seen by the pre-expansion macro pass; `double`
-is an 8-byte, 8-aligned `(hi,lo)` f32 pair with two-word loads/stores,
-calls/returns, varargs and `printf`; add/sub/mul/div use the pair correction
-and comparisons see both words, `scanf %lf` writes a full pair and
-`wcstod`/`wcstold` return `T_DOUBLE` (phases 3-4 of
-`spec/ABI64_DOUBLE_PLAN.md`); `printf` still formats the `hi` word; the
+is an 8-byte, 8-aligned low-first IEEE binary64 pair with two-word
+loads/stores, calls/returns and varargs; add/sub/mul/div, comparisons,
+casts and the double-returning builtins use the `src/lib/f64.nas` softfloat
+layer; `scanf %lf` writes a binary64 pair and `wcstod`/`wcstold` return
+`T_DOUBLE` (phases 3-6 of `spec/ABI64_DOUBLE_PLAN.md`); `printf` consumes
+the full pair but currently widens it to f32 for the existing decimal
+formatter, and `strtod`/`scanf` parse through f32 before widening; true
+17-digit formatting and binary64 parsing remain open; the
 in-guest `sin`/`cos` are float32 and
 not correctly rounded for every input, although the a1k0n donut first frame is
 now byte-identical to clang's double-trig build; C11 `<complex.h>` and VLAs
@@ -176,7 +179,7 @@ C memory is byte-addressed on top of the 32-bit NaN word:
 | `long long`, `unsigned long long` | 8 | 8 |
 | pointers | 4 | 4 |
 | `float` | 4 | 4 |
-| `double` (f32 pair: hi,lo) | 8 | 8 |
+| `double` (IEEE binary64: lo,hi) | 8 | 8 |
 
 Four C bytes live in each NaN word, little-endian. `sizeof`, pointer scaling,
 `char`/`short` loads and stores, sign extension, and unsigned division/shift
@@ -210,8 +213,9 @@ Implemented:
   compound assignment, `++`/`--`, arrays, structs/unions, globals, function
   parameters/returns (including mixed int/LL and indirect calls), `va_arg`,
   `%lld/%llu/%llx/%llo` in printf and scanf, and LL<->float casts
-- `float` (32-bit IEEE storage) and `double` (8-byte f32 pair with two-word
-  ABI and pair-corrected arithmetic), float literals, arithmetic,
+- `float` (32-bit IEEE storage) and `double` (8-byte low-first IEEE
+  binary64 with two-word ABI and f64 softfloat arithmetic), float literals,
+  arithmetic,
   comparisons, casts, and built-in `sin`/`cos`
 - `printf` with `%d %i %u %x %X %c %s %p %f %e %E %g %G %%`, flags
   `-`/`0`/`#`, field width, and precision (including `%.2f`, `%.3s`,

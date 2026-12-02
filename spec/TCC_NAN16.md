@@ -322,10 +322,11 @@ New target files:
   to call ncc-compiled libc functions and be called by them.
 - 64-bit integers are `(lo,hi)` pairs; TCC's `double` and `long double` are
   8-byte IEEE-754 binary64 values moved as two 32-bit words.  The ncc-side
-  `double` now has an 8-byte, 8-aligned `(hi,lo)` f32 pair with two-word
-  loads/stores, calls/returns, varargs, `printf` and pair-corrected
-  add/sub/mul/div, `scanf %lf` and `wcstod`/`wcstold`; true binary64
-  arithmetic/formatting remains the ABI work (P0.2/P0.4).
+  `double` is now the same 8-byte, 8-aligned low-first IEEE binary64 pair
+  with two-word loads/stores, calls/returns, varargs, arithmetic,
+  comparisons and casts through `src/lib/f64.nas`, plus `scanf %lf` and
+  `wcstod`/`wcstold`; decimal formatting/parsing still widens through f32
+  (true 17-digit formatting and binary64 parsing remain P0.2/P0.4 work).
 - Structs by value, varargs and alignment must match the same ABI, not a
   TCC-private variant.
 - ncc <-> TCC interop is a separate later gate.  Do not link ncc-compiled and

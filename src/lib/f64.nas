@@ -257,6 +257,7 @@ RET
 .equ F64_ISH   0xF0A23
 .equ F64_IN    0xF0A24
 .equ F64_RET   0xF0A25
+.equ F64_RET2  0xF0A26
 
 ; 64-bit shifts: r1=lo,r2=hi,r3=count (0..63)
 f64_shl1:
@@ -547,9 +548,9 @@ ST r0,r0,#F64_ISIGN
 MOVI r2,0
 JMP @f64_u64_to_d
 f64_d2i:
-ST r15,r0,#F64_RET
+ST r15,r0,#F64_RET2
 CALL @f64_d2ll
-LD r15,r0,#F64_RET
+LD r15,r0,#F64_RET2
 RET
 
 ; ---- binary64 add/sub (phase 6c) ------------------------------------

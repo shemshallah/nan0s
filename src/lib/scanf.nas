@@ -21,6 +21,8 @@
 .equ CS_ENT   0xF0627
 .equ CS_LEN   0xF0629
 .equ CS_TMPH  0xF062A
+.equ CS_LO    0xF062B
+.equ CS_HI    0xF062C
 .equ CS_FBUF  11020700
 
 ; cs_getc -> r1=char or -1
@@ -377,7 +379,7 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; cs_store_d: store a double pair (value,0) for %lf
+; cs_store_d: store a low-first binary64 pair for %lf
 cs_store_d:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -387,8 +389,13 @@ JMP[NE] @csstd_ok
 LD r1,r0,#CS_ARG
 CALL @ni_arg
 ST r1,r0,#CS_DST
-LD r2,r0,#CS_TMP
-MOVI r3,0
+LD r1,r0,#CS_TMP
+CALL @f64_f2d
+ST r1,r0,#CS_LO
+ST r2,r0,#CS_HI
+LD r1,r0,#CS_DST
+LD r2,r0,#CS_LO
+LD r3,r0,#CS_HI
 CALL @ni_store64
 LD r1,r0,#CS_ARG
 ADD r1,r1,r13

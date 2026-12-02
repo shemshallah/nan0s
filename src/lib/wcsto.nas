@@ -129,7 +129,9 @@ LD r1,r0,#W_LLD1
 CALL @ni_push
 JMP @nbi_d
 
-nbi_wcstod:
+nbi_wcstod_parse:
+ST r15,r14,0
+ADD r14,r14,r13
 CALL @ni_pop
 ST r1,r0,#W_W2E
 CALL @ni_pop
@@ -154,12 +156,22 @@ ADD r2,r3,r2
 MOVI r3,#SZ_32
 CALL @ni_storev
 wcd_p:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+nbi_wcstod:
+CALL @nbi_wcstod_parse
+LD r1,r0,#W_F2V
+CALL @nbi_push_double
+JMP @nbi_d
+
+nbi_wcstof:
+CALL @nbi_wcstod_parse
 LD r1,r0,#W_F2V
 CALL @ni_push
 JMP @nbi_d
 
-nbi_wcstof:
-JMP @nbi_wcstod
 nbi_wcstold:
 JMP @nbi_wcstod
 
