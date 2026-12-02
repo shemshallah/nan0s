@@ -844,7 +844,11 @@ Proof.
   intros. unfold Scan7. rewrite literal_lp_mem_pJMP.
   unfold Scan6. rewrite literal_lp_mem_pCMP.
   unfold Scan5. rewrite literal_lp_mem_pLD.
-  apply (Scan4_mem c K j r7 r9).
+  unfold Scan4. rewrite literal_lp_mem_pADD.
+  unfold Scan3. rewrite literal_lp_mem_pSHL.
+  unfold Scan2. rewrite literal_lp_mem_pJMP.
+  unfold Scan1. rewrite literal_lp_mem_pCMP.
+  unfold Scan. reflexivity.
 Qed.
 
 Lemma Sym1_pc :
