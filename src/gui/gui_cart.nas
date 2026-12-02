@@ -9,6 +9,9 @@
 ; Window manager: src/lib/wm.nas. Framebuffer: fb.nas. Text: NaNGlyph 8x13 cells (fbtext.nas+font7.nas). Keys: kbd.nas. No native GUI code.
 .equ SLOT 8192
 .equ PERIOD 100
+; x64 TICK uses the instruction counter (PIT IRQ absent in long-mode v86).
+; Refresh housekeeping at a human-visible rate, not every 100 instructions.
+.equ PERIOD64 2000000
 .equ VCW 128
 .equ CEB 8800000
 .equ CE_BUF 2200000
@@ -155,6 +158,7 @@ ST r0,r0,@wm_defer_paint
 ST r0,r0,@wm_redraw
 CALL @wm_draw_all
 CALL @g_bar
+CALL @g64_mode
 MOVI r1,10
 PUTC r1
 MOVI r1,71
@@ -210,6 +214,11 @@ TICK r1
 LD r2,r0,@g_last
 SUB r3,r1,r2
 MOVI r4,#PERIOD
+MOVI r5,#NATIVE64_PS2_POLL
+CMP r5,r0
+JMP[EQ] @g_tick_period_ready
+LA r4,#PERIOD64
+g_tick_period_ready:
 CMP r3,r4
 JMP[LT] @g_loop
 ST r1,r0,@g_last

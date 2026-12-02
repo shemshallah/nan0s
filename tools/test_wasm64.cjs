@@ -32,14 +32,15 @@ async function bootArch(browser, arch, warm=false) {
     // Mode set is not desktop ready. Keep the color gate and wait for the
     // raw guest's first complete desktop/Terminal draw after ATA startup.
     let a=null, ready=false;
-    for(let i=0;i<60;i++){
+    const deadline=Date.now()+300000;
+    for(let i=0;Date.now()<deadline;i++){
       const s=await page.locator('#serial').textContent();
       a=await snap();
       const d=await page.evaluate(()=>window.native64Diagnostics?.());
       const restored=await page.evaluate(()=>!!window.__nan0sStateRestored);
-      console.log('native boot sample',arch,i,JSON.stringify({restored,serial:s,frame:a,core:d}));
-      if((restored||s.includes('GUI READY\n'))&&a&&a[1]>=4&&a[2]>=5000){ready=true;break;}
-      await page.waitForTimeout(5000);
+      if(i%20===0) console.log('native boot sample',arch,i,JSON.stringify({restored,serial:s,frame:a,core:d}));
+      if((restored||s.includes('GUI READY\n'))&&a&&a[1]>=4&&a[2]>=5000&&d?.frameProtocol===0x4652414D&&d?.presentation?.presented>0){ready=true;break;}
+      await page.waitForTimeout(250);
     }
     assert.ok(ready,'Native desktop must complete initialization and show >=4 actual VGA colors');
     assert.ok(a[1]>=4&&a[2]>=5000,'Native VGA must display desktop colors');
@@ -51,6 +52,7 @@ async function bootArch(browser, arch, warm=false) {
     console.log('Initial native terminal ('+arch+'):', terminal);
     assert.match(terminal,/NANIX POSIX shell/, 'native state must contain the shell prompt');
     if(arch==='x64' && !warm){
+      await page.waitForFunction(()=>window.native64Diagnostics().frameBusy===0,{},{timeout:15000,polling:50});
       assert.equal(await page.evaluate(()=>!!window.__nan0sStateRestored),false,'cold gate must boot actual disk');
       const packed=await page.evaluate(()=>window.native64SaveState());
       const gz=Buffer.from(packed.gzip,'base64');
@@ -67,12 +69,15 @@ async function bootArch(browser, arch, warm=false) {
     }
     // Tap the already focused Terminal body. Prove that the guest receives
     // the press, then assert that neither desktop nor window is repainted.
-    const before=await page.evaluate(()=>window.native64Diagnostics());
+    // A periodic clock update can start between two Playwright calls.
+    // Sample the actual idle boundary, rather than assuming it is permanent.
+    const idle=await page.waitForFunction(()=>{const d=window.native64Diagnostics();return d.frameBusy===0?d:false;},{},{timeout:15000,polling:50});
+    const before=await idle.jsonValue();
     assert.equal(before.guiMagic,0x4E363447,'guest diagnostics mailbox');
     assert.ok(before.fullPaints>0,'desktop paint counter initialized');
     assert.equal(before.frameProtocol,0x4652414D,'native guest presentation protocol');
     assert.ok(before.presentation && before.presentation.presented>0,'completed native VGA pixels presented');
-    assert.equal(before.frameBusy,0,'desktop initial transaction completed');
+    assert.equal(before.frameBusy,0,'native desktop reached a completed transaction');
     await page.locator('#zoom-fit').click();
     await c.evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}));
     const tap=await c.evaluate(el=>{const b=el.getBoundingClientRect();return {x:b.left+140*b.width/el.width,y:b.top+120*b.height/el.height};});
