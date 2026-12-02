@@ -1054,3 +1054,134 @@ Proof.
 Qed.
 
 Print Assumptions bounded_window_bridge_390.
+
+
+(** ** Branch decision at the symbol-test jump *)
+
+Definition Sym3 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Sym2 c K j r7 r9) (pJMP pNE 79).
+
+Lemma table_payload_symbol_40_47 :
+  forall j, 40 <= j -> j < 48 ->
+    payload_word (literal_word_at (fixture_table_base + 8 * j + 1)) = j - 40.
+Proof.
+  intros j H40 H48.
+  assert (Hrow := literal_table_payload_row j 1
+    ltac:(rewrite fixture_table_length; lia) ltac:(lia)).
+  rewrite Hrow.
+  apply (fixture_symbol_field_40_47 j H40 H48).
+Qed.
+
+Lemma table_word_payload_symbol_40_47 :
+  forall j, 40 <= j -> j < 48 ->
+    word_payload (literal_word_at (fixture_table_base + 8 * j + 1)) =
+    N.of_nat (j - 40).
+Proof.
+  intros j H40 H48.
+  apply N2Nat.inj.
+  change (payload_word
+    (literal_word_at (fixture_table_base + 8 * j + 1)) = j - 40).
+  apply (table_payload_symbol_40_47 j H40 H48).
+Qed.
+
+Lemma scan_table_symbol_40_47 :
+  forall c K j, 40 <= j -> j < 48 ->
+    word_payload
+      (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j + 1)) =
+    N.of_nat (j - 40).
+Proof.
+  intros c K j H40 H48.
+  rewrite (mem_get_table_after_thirty c K (fixture_table_base + 8 * j + 1))
+    by (unfold fixture_table_base; lia).
+  unfold S0.
+  rewrite mem_get_lp_load_window_lt
+    by (unfold fixture_table_base, fixture_tape_base; lia).
+  rewrite mem_get_reset by (unfold fixture_table_base; lia).
+  change (word_payload
+    (literal_word_at (fixture_table_base + 8 * j + 1)) = N.of_nat (j - 40)).
+  apply (table_word_payload_symbol_40_47 j H40 H48).
+Qed.
+
+Lemma Scan7_regN4 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Scan7 c K j r7 r9)) 4 =
+    lget_regN (lp_reg (S30 c K)) 4.
+Proof.
+  intros. unfold Scan7. rewrite lp_exec_jmp_regN.
+  unfold Scan6. rewrite lp_exec_cmp_regN.
+  unfold Scan5. rewrite (lp_exec_ld_regN_neq _ 9 7 0 4) by lia.
+  unfold Scan4. rewrite (lp_exec_add_regN_neq _ 7 7 5 4) by lia.
+  unfold Scan3. rewrite (lp_exec_shl_regN_neq _ 7 8 3 4) by lia.
+  unfold Scan2. rewrite lp_exec_jmp_regN.
+  unfold Scan1. rewrite lp_exec_cmp_regN.
+  reflexivity.
+Qed.
+
+Lemma Sym1_regN4 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Sym1 c K j r7 r9)) 4 =
+    lget_regN (lp_reg (S30 c K)) 4.
+Proof.
+  intros. unfold Sym1. rewrite (lp_exec_ld_regN_neq _ 9 7 1 4) by lia.
+  apply (Scan7_regN4 c K j r7 r9).
+Qed.
+
+Lemma Sym2_k :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_k (Sym2 c K j r7 r9) =
+    pack_k
+      (N.eqb (N.of_nat (j - 40))
+             (lget_regN (lp_reg (S30 c K)) 4))
+      (N.ltb (N.of_nat (j - 40))
+             (lget_regN (lp_reg (S30 c K)) 4)).
+Proof.
+  intros c K j r7 r9 H40 H48. unfold Sym2.
+  change (pack_k
+    (N.eqb (lget_regN (lp_reg (Sym1 c K j r7 r9)) 9)
+           (lget_regN (lp_reg (Sym1 c K j r7 r9)) 4))
+    (N.ltb (lget_regN (lp_reg (Sym1 c K j r7 r9)) 9)
+           (lget_regN (lp_reg (Sym1 c K j r7 r9)) 4)) =
+    pack_k
+      (N.eqb (N.of_nat (j - 40))
+             (lget_regN (lp_reg (S30 c K)) 4))
+      (N.ltb (N.of_nat (j - 40))
+             (lget_regN (lp_reg (S30 c K)) 4))).
+  rewrite (Sym1_regN9 c K j r7 r9 ltac:(lia)).
+  rewrite (Sym1_regN4 c K j r7 r9).
+  rewrite (scan_table_symbol_40_47 c K j H40 H48).
+  reflexivity.
+Qed.
+
+Lemma Sym3_pc_eq :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_pc (Sym3 c K j r7 r9) = 57.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym. unfold Sym3.
+  change ((if pred_passes (pred_nat pNE) (lp_k (Sym2 c K j r7 r9))
+           then 79 else S (lp_pc (Sym2 c K j r7 r9))) = 57).
+  rewrite (Sym2_k c K j r7 r9 H40 H48).
+  rewrite Hsym.
+  rewrite (Sym2_pc c K j r7 r9 H40 H48).
+  reflexivity.
+Qed.
+
+Lemma Sym3_pc_neq :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat (j - 40) ->
+    lp_pc (Sym3 c K j r7 r9) = 79.
+Proof.
+  intros c K j r7 r9 H40 H48 Hneq. unfold Sym3.
+  change ((if pred_passes (pred_nat pNE) (lp_k (Sym2 c K j r7 r9))
+           then 79 else S (lp_pc (Sym2 c K j r7 r9))) = 79).
+  rewrite (Sym2_k c K j r7 r9 H40 H48).
+  assert (Heqb : N.eqb (N.of_nat (j - 40))
+      (lget_regN (lp_reg (S30 c K)) 4) = false).
+  { apply N.eqb_neq. intro H; apply Hneq. symmetry. exact H. }
+  rewrite Heqb.
+  destruct (N.ltb (N.of_nat (j - 40))
+              (lget_regN (lp_reg (S30 c K)) 4)); reflexivity.
+Qed.
+
+Print Assumptions Sym3_pc_eq.
+Print Assumptions Sym3_pc_neq.
