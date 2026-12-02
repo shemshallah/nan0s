@@ -28,7 +28,7 @@ jobs:
           sh tools/ngate_n16i.sh || exit 1
           sh tools/ngate_fuzz.sh || exit 1
           sh tools/ngate_nfix.sh || exit 1
-          sh tools/ngate_boot.sh || exit 1
+          sh tools/native_product_boot_gate.sh || exit 1
           sh tools/settings_gate.sh || exit 1
           sh tools/nannet_service_gate.sh || exit 1
           sh tools/n16_train_gate.sh || exit 1
@@ -96,6 +96,8 @@ jobs:
           sh tools/ncc_m22.sh || exit 1
           sh tools/ncc_m23.sh || exit 1
           sh tools/ncc_m24.sh || exit 1
+          sh tools/ncc_fmt_e.sh || exit 1
+          sh tools/ncc_fmt_fg.sh || exit 1
           sh tools/ncc_iso_c.sh || exit 1
           sh tools/imgstore.sh || exit 1
           sh tools/ncc_donut.sh || exit 1
