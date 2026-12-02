@@ -462,10 +462,11 @@ Agent rule:
       binary64 pair with two-word loads/stores, calls/returns and varargs;
       arithmetic, comparisons, casts and the double-returning builtins use
       `src/lib/f64.nas`; struct layout and array stride follow.
-      `ncc_abi_double`, `ncc_double_calc` and `ncc_double_io` gate the
-      runtime ABI, binary64 arithmetic, `scanf %lf` and `wcstod`/`wcstold`.
-      Pointers remain the P0 ABI gap; true 17-digit formatting/parsing and
-      unsuffixed double literals are still open.
+      `ncc_abi_double`, `ncc_double_calc`, `ncc_double_io` and
+      `ncc_double_parse` gate the runtime ABI, binary64 arithmetic,
+      `scanf %lf`, `wcstod`/`wcstold` and exact `strtod` parsing
+      (`f64_parse_gate`).  Pointers remain the P0 ABI gap; true 17-digit
+      `printf` formatting and unsuffixed double literals are still open.
 - [ ] `long long` / `unsigned long long` are 64-bit in the C ABI, including
       arithmetic, shifts, division, varargs, struct layout and alignment.
 - [ ] `double` and `long double` are >= 64-bit IEEE-754, including arithmetic,
@@ -476,8 +477,9 @@ Agent rule:
       IEEE binary64 layout, f32<->f64, classification, integer conversions,
       add/sub/mul/div, compare and sqrt in `src/lib/f64.nas` (`f64_gate`,
       `f64_int_gate`, `f64_add_gate`, `f64_mul_gate`, `f64_div_gate`,
-      `f64_cmp_gate`, `f64_sqrt_gate`).  True 17-digit formatting/parsing and
-      unsuffixed double literals remain.
+      `f64_cmp_gate`, `f64_sqrt_gate`).  Decimal parsing is covered by
+      `f64_parse_gate`; true 17-digit formatting and unsuffixed double
+      literals remain.
 - [ ] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
       struct layout, function ABI, varargs.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.

@@ -153,10 +153,10 @@ is an 8-byte, 8-aligned low-first IEEE binary64 pair with two-word
 loads/stores, calls/returns and varargs; add/sub/mul/div, comparisons,
 casts and the double-returning builtins use the `src/lib/f64.nas` softfloat
 layer; `scanf %lf` writes a binary64 pair and `wcstod`/`wcstold` return
-`T_DOUBLE` (phases 3-6 of `spec/ABI64_DOUBLE_PLAN.md`); `printf` consumes
-the full pair but currently widens it to f32 for the existing decimal
-formatter, and `strtod`/`scanf` parse through f32 before widening; true
-17-digit formatting and binary64 parsing remain open; the
+`T_DOUBLE` (phases 3-6 of `spec/ABI64_DOUBLE_PLAN.md`); `strtod`/`scanf`
+parse with the 128-bit-power binary64 converter in `src/lib/f64_parse.nas`;
+`printf` consumes the full pair but currently widens it to f32 for the
+existing decimal formatter, so true 17-digit formatting remains open; the
 in-guest `sin`/`cos` are float32 and
 not correctly rounded for every input, although the a1k0n donut first frame is
 now byte-identical to clang's double-trig build; C11 `<complex.h>` and VLAs
@@ -514,6 +514,8 @@ tools/ncc_abi_ll.sh      long long ABI: args/returns/varargs
 tools/ncc_abi_double.sh  double pair ABI: struct/array/call/varargs/union/++ --
 tools/ncc_double_calc.sh double-float add/sub/mul/div and pair compare
 tools/ncc_double_io.sh   %lf pair store, wcstod/wcstold, %f float
+tools/ncc_double_parse.sh  strtod bits through ncc (subnormals, DBL_MIN/MAX)
+tools/f64_parse_gate.sh  exact decimal parsing vectors and end pointers
 tools/ncc_lex.sh    lexer, 98 tokens exact
 tools/ncc_m1.sh     expressions/variables/builtins, 11 lines exact
 tools/ncc_m2.sh     control flow/functions/recursion, 5 lines exact

@@ -7,10 +7,15 @@ calls/returns and varargs.  Arithmetic, comparisons, casts and the
 double-returning builtins use the binary64 softfloat layer; `scanf %lf`
 stores a binary64 pair, `wcstod`/`wcstold` return `T_DOUBLE`, and the union
 view now exposes IEEE bits.  `printf` consumes the full pair but currently
-widens it to f32 for the existing decimal formatter; `strtod`/`scanf` parse
-through f32 before widening.  True 17-digit formatting/parsing and
-unsuffixed double literals remain.  The line references below use the
-pre-phase-1 baseline (`3eee07d`).
+widens it to f32 for the existing decimal formatter.  `strtod`/`scanf`,
+`atof`, `wcstod` and `strtold` parse with the binary64 converter in
+`src/lib/f64_parse.nas` (128-bit powers of ten, one final rounding), so
+values with up to 19 significant digits, including subnormals and
+`DBL_MIN`/`DBL_MAX` neighbours, round once instead of the old
+float-widening path; the exact-vector gate covers 387 such strings.  True
+17-digit `printf` formatting, >19-digit exact-tie decimals and unsuffixed
+double literals remain.  The line references below use the pre-phase-1
+baseline (`3eee07d`).
 
 Baseline used for line numbers: `3eee07d` ("ncc: 64-bit long long ABI
 runtime gate"). That commit added `ncc_abi_ll`, so the tree currently has
@@ -865,8 +870,20 @@ IR double handlers call `nix_b64_*` wrappers around `src/lib/f64.nas`.
 `nil_dload`/`nil_dstore`, function argument copying, `printf`/`scanf`,
 `wcstod`/`strtod` and the double-returning builtins consume/produce the
 pair; `ncc_abi_double`, `ncc_double_calc` and `ncc_double_io` gate the
-result.  Remaining: true binary64 `printf`/`strtod` formatting and parsing,
-and unsuffixed floating literals are still `T_FLOAT`.
+result.
+
+Phase 6g (decimal strings) is implemented for parsing:
+`src/lib/f64_parse.nas` keeps 19 significant decimal digits and scales
+them with a generated 128-bit `10^k` table (`src/lib/f64_pow10x.nas`),
+multiplying a 64-bit mantissa into a 192-bit product and rounding once
+through `f64_pack`.  `ni_strtod_core` now returns a low-first pair and a
+separate end pointer; `atof`, `strtod`, `strtof`, `strtold`, `scanf %f/%lf`
+and `wcstod`/`wcstof`/`wcstold` consume it.  `f64_parse_gate` checks 387
+exact vectors plus end pointers and `ncc_double_parse` checks `strtod`
+through ncc.  Remaining in phase 6: true 17-digit binary64 `printf`
+(`%f/%e/%g` still widen to f32), `inf`/`nan`/hex parser spellings, exact
+ties that need more than 19 significant digits, and unsuffixed floating
+literals are still `T_FLOAT`.
 
 
 Only if C-conformant `double` is required:

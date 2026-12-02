@@ -348,6 +348,7 @@ JMP[EQ] @csf_bad
 LA r1,#CSBUF
 CALL @ni_strtod_core
 ST r1,r0,#CS_TMP
+ST r2,r0,#CS_TMPH
 MOVI r1,1
 JMP @csf_d
 csf_bad:
@@ -379,6 +380,33 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; cs_store_f: store the parsed binary64 pair as a 32-bit float for %f
+cs_store_f:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#CS_SUP
+CMP r1,r0
+JMP[NE] @csstf_ok
+LD r1,r0,#CS_ARG
+CALL @ni_arg
+ST r1,r0,#CS_DST
+LD r1,r0,#CS_TMP
+LD r2,r0,#CS_TMPH
+CALL @f64_d2f
+ST r1,r0,#CS_TMP
+LD r1,r0,#CS_DST
+LD r2,r0,#CS_TMP
+MOVI r3,4
+CALL @ni_storev
+LD r1,r0,#CS_ARG
+ADD r1,r1,r13
+ST r1,r0,#CS_ARG
+csstf_ok:
+MOVI r1,1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; cs_store_d: store a low-first binary64 pair for %lf
 cs_store_d:
 ST r15,r14,0
@@ -389,13 +417,9 @@ JMP[NE] @csstd_ok
 LD r1,r0,#CS_ARG
 CALL @ni_arg
 ST r1,r0,#CS_DST
-LD r1,r0,#CS_TMP
-CALL @f64_f2d
-ST r1,r0,#CS_LO
-ST r2,r0,#CS_HI
 LD r1,r0,#CS_DST
-LD r2,r0,#CS_LO
-LD r3,r0,#CS_HI
+LD r2,r0,#CS_TMP
+LD r3,r0,#CS_TMPH
 CALL @ni_store64
 LD r1,r0,#CS_ARG
 ADD r1,r1,r13
@@ -524,7 +548,7 @@ LD r1,r0,#CS_LEN
 MOVI r2,1
 CMP r1,r2
 JMP[EQ] @csdf_d
-CALL @cs_store
+CALL @cs_store_f
 JMP @csd_d
 csdf_d:
 CALL @cs_store_d

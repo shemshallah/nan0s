@@ -695,203 +695,14 @@ LD r15,r14,0
 JMP @nbi_d
 
 ; ---- atof / strtod ------------------------------------------------
-; ni_strtod_core: r1=string -> r1=float bits, r2=end ptr
+; ni_strtod_core: r1=string -> r1=lo, r2=hi (binary64), r3=end ptr
 ni_strtod_core:
-ST r15,r14,0
-ADD r14,r14,r13
-ST r1,r0,#W_F2P
-; skip leading white space
-nsc_ws:
-LD r1,r0,#W_F2P
-LDB r2,r1,0
-MOVI r3,32
-CMP r2,r3
-JMP[EQ] @nsc_wsa
-MOVI r3,9
-CMP r2,r3
-JMP[NE] @nsc_sign
-nsc_wsa:
-ADD r1,r1,r13
-ST r1,r0,#W_F2P
-JMP @nsc_ws
-nsc_sign:
-MOVI r1,1
-ST r1,r0,#W_TA
-LD r1,r0,#W_F2P
-LDB r2,r1,0
-MOVI r3,45
-CMP r2,r3
-JMP[NE] @nsc_plus
-LA r3,0xFFFFFFFF
-ST r3,r0,#W_TA
-ADD r1,r1,r13
-ST r1,r0,#W_F2P
-JMP @nsc_int
-nsc_plus:
-MOVI r3,43
-CMP r2,r3
-JMP[NE] @nsc_int
-ADD r1,r1,r13
-ST r1,r0,#W_F2P
-nsc_int:
-ST r0,r0,#W_TM0
-MOVI r1,1
-ST r1,r0,#W_TM1
-nsc_il:
-LD r1,r0,#W_F2P
-LDB r1,r1,0
-CALL @digit10
-MOVI r2,255
-CMP r1,r2
-JMP[EQ] @nsc_dot
-ST r1,r0,#W_TB
-LD r1,r0,#W_TM0
-MOVI r2,10
-MUL r1,r1,r2
-LD r2,r0,#W_TB
-ADD r1,r1,r2
-ST r1,r0,#W_TM0
-LD r1,r0,#W_F2P
-ADD r1,r1,r13
-ST r1,r0,#W_F2P
-JMP @nsc_il
-nsc_dot:
-LD r1,r0,#W_F2P
-LDB r2,r1,0
-MOVI r3,46
-CMP r2,r3
-JMP[NE] @nsc_exp
-ADD r1,r1,r13
-ST r1,r0,#W_F2P
-nsc_fl:
-LD r1,r0,#W_F2P
-LDB r1,r1,0
-CALL @digit10
-MOVI r2,255
-CMP r1,r2
-JMP[EQ] @nsc_exp
-ST r1,r0,#W_TB
-LD r1,r0,#W_TM0
-MOVI r2,10
-MUL r1,r1,r2
-LD r2,r0,#W_TB
-ADD r1,r1,r2
-ST r1,r0,#W_TM0
-LD r1,r0,#W_TM1
-MOVI r2,10
-MUL r1,r1,r2
-ST r1,r0,#W_TM1
-LD r1,r0,#W_F2P
-ADD r1,r1,r13
-ST r1,r0,#W_F2P
-JMP @nsc_fl
-nsc_exp:
-; save end pointer for the mantissa
-LD r1,r0,#W_F2P
-ST r1,r0,#W_TM2
-LD r1,r0,#W_F2P
-LDB r2,r1,0
-MOVI r3,101
-CMP r2,r3
-JMP[EQ] @nsc_e
-MOVI r3,69
-CMP r2,r3
-JMP[NE] @nsc_build
-nsc_e:
-ADD r1,r1,r13
-ST r1,r0,#W_F2P
-MOVI r3,1
-ST r3,r0,#W_TC
-LD r1,r0,#W_F2P
-LDB r2,r1,0
-MOVI r3,45
-CMP r2,r3
-JMP[NE] @nsc_ep
-LA r3,0xFFFFFFFF
-ST r3,r0,#W_TC
-ADD r1,r1,r13
-ST r1,r0,#W_F2P
-JMP @nsc_ed
-nsc_ep:
-MOVI r3,43
-CMP r2,r3
-JMP[NE] @nsc_ed
-ADD r1,r1,r13
-ST r1,r0,#W_F2P
-nsc_ed:
-ST r0,r0,#W_TD
-nsc_el:
-LD r1,r0,#W_F2P
-LDB r1,r1,0
-CALL @digit10
-MOVI r2,255
-CMP r1,r2
-JMP[EQ] @nsc_edone
-ST r1,r0,#W_TB
-LD r1,r0,#W_TD
-MOVI r2,10
-MUL r1,r1,r2
-LD r2,r0,#W_TB
-ADD r1,r1,r2
-ST r1,r0,#W_TD
-LD r1,r0,#W_F2P
-ADD r1,r1,r13
-ST r1,r0,#W_F2P
-JMP @nsc_el
-nsc_edone:
-LD r1,r0,#W_TM2
-ST r1,r0,#W_F2P
-JMP @nsc_build2
-nsc_build:
-ST r0,r0,#W_TD
-nsc_build2:
-; value = mantissa * 10^(exp - fraction digits)
-LD r1,r0,#W_TM0
-CVTIF r1,r1
-LA r2,0x41200000
-LD r3,r0,#W_TM1
-; divide by 10 for each fraction digit
-nsc_fd:
-MOVI r4,1
-CMP r3,r4
-JMP[LE] @nsc_fd2
-FDIV r1,r1,r2
-MOVI r4,10
-DIVU r3,r3,r4
-JMP @nsc_fd
-nsc_fd2:
-LD r3,r0,#W_TD
-LD r4,r0,#W_TC
-CMPS r4,r0
-JMP[LT] @nsc_powd
-nsc_powm:
-CMP r3,r0
-JMP[EQ] @nsc_done
-FMUL r1,r1,r2
-SUB r3,r3,r13
-JMP @nsc_powm
-nsc_powd:
-CMP r3,r0
-JMP[EQ] @nsc_done
-FDIV r1,r1,r2
-SUB r3,r3,r13
-JMP @nsc_powd
-nsc_done:
-LD r2,r0,#W_TA
-CMPS r2,r0
-JMP[GE] @nsc_ret
-LA r2,0x80000000
-ADD r1,r1,r2
-nsc_ret:
-LD r2,r0,#W_F2P
-SUB r14,r14,r13
-LD r15,r14,0
-RET
+JMP @f64_strtod
 
 nbi_atof:
 CALL @ni_pop
 CALL @ni_strtod_core
-CALL @nbi_push_double
+CALL @nbi_push_pair
 JMP @nbi_d
 
 nbi_strtod:
@@ -899,10 +710,12 @@ CALL @ni_pop
 ST r1,r0,#W_TE
 CALL @ni_pop
 CALL @ni_strtod_core
-ST r1,r0,#W_F2V
-ST r2,r0,#W_TM3
-LD r1,r0,#W_F2V
-CALL @nbi_push_double
+ST r1,r0,#W_TM0
+ST r2,r0,#W_TM1
+ST r3,r0,#W_TM3
+LD r1,r0,#W_TM0
+LD r2,r0,#W_TM1
+CALL @nbi_push_pair
 LD r1,r0,#W_TE
 CMP r1,r0
 JMP[EQ] @nst_nop
@@ -917,8 +730,9 @@ CALL @ni_pop
 ST r1,r0,#W_TE
 CALL @ni_pop
 CALL @ni_strtod_core
+ST r3,r0,#W_TM3
+CALL @f64_d2f
 ST r1,r0,#W_F2V
-ST r2,r0,#W_TM3
 LD r1,r0,#W_F2V
 CALL @ni_push
 LD r1,r0,#W_TE

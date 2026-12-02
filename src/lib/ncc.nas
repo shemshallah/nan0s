@@ -1153,6 +1153,7 @@
 .include "scanf.nas"
 .include "ll.nas"
 .include "f64.nas"
+.include "f64_parse.nas"
 .include "qsort.nas"
 .include "setjmp.nas"
 .include "libcx.nas"

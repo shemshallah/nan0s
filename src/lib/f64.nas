@@ -650,6 +650,14 @@ BOOL.14 r4,r4,r7
 LD r6,r0,#F64_E
 ADD r6,r6,r13
 ST r6,r0,#F64_E
+; carry rounded the 53-bit mantissa up: rebuild the 56-bit form used by
+; the subnormal path so it does not shift the pre-carry value again.
+SHL r6,r4,3
+SHR r7,r4,29
+SHL r8,r5,3
+BOOL.14 r8,r8,r7
+ST r6,r0,#F64_MLO
+ST r8,r0,#F64_MHI
 fpk_exp:
 LD r6,r0,#F64_E
 ; Check the signed underflow before the unsigned inf compare: a negative

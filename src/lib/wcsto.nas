@@ -143,7 +143,8 @@ CALL @w2_copy_narrow
 LA r1,#W_WCS_BUF
 CALL @ni_strtod_core
 ST r1,r0,#W_F2V
-ST r2,r0,#W_W2H
+ST r2,r0,#W_W2B
+ST r3,r0,#W_W2H
 LD r1,r0,#W_W2E
 CMP r1,r0
 JMP[EQ] @wcd_p
@@ -163,12 +164,15 @@ RET
 nbi_wcstod:
 CALL @nbi_wcstod_parse
 LD r1,r0,#W_F2V
-CALL @nbi_push_double
+LD r2,r0,#W_W2B
+CALL @nbi_push_pair
 JMP @nbi_d
 
 nbi_wcstof:
 CALL @nbi_wcstod_parse
 LD r1,r0,#W_F2V
+LD r2,r0,#W_W2B
+CALL @f64_d2f
 CALL @ni_push
 JMP @nbi_d
 
