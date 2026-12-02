@@ -1825,3 +1825,90 @@ Qed.
 Print Assumptions Scan_match_run_nine.
 Print Assumptions Scan_match_run_ten_eq.
 Print Assumptions Sym2_safe_1_eq.
+
+
+(** ** Searching rows 40..47 for the source symbol *)
+
+Lemma Scan_state5_cycle_run :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat (j - 40) ->
+    exists r7' r9',
+      lp_run 12 (Scan c K j r7 r9) = Scan c K (j + 1) r7' r9'.
+Proof.
+  intros c K j r7 r9 H40 H48 Hneq.
+  change (lp_run (9 + 3) (Scan c K j r7 r9) = _).
+  rewrite (lp_run_add 9 3 (Scan c K j r7 r9)).
+  2: { rewrite (Scan_match_run_nine c K j r7 r9 H40 H48).
+       exact (Sym2_halted c K j r7 r9). }
+  rewrite (Scan_match_run_nine c K j r7 r9 H40 H48).
+  rewrite (Sym2_run_3_neq c K j r7 r9 H40 H48 Hneq).
+  exists (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7),
+         (lget_regN (lp_reg (Sym1 c K j r7 r9)) 9).
+  apply (Ret2_eq_Scan c K j r7 r9 H40 H48 Hneq).
+Qed.
+
+Lemma Scan_state5_cycle_safe :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat (j - 40) ->
+    lp_run_safe 12 (Scan c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hneq.
+  change (lp_run_safe (9 + 3) (Scan c K j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 9) (b := 3).
+  - apply (Scan_match_nine_safe c K j r7 r9 H40 H48).
+  - rewrite (Scan_match_run_nine c K j r7 r9 H40 H48).
+    apply (Sym2_safe_3_neq c K j r7 r9 H40 H48 Hneq).
+Qed.
+
+Lemma Scan_match_safe_ten :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run_safe 10 (Scan c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  change (lp_run_safe (9 + 1) (Scan c K j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 9) (b := 1).
+  - apply (Scan_match_nine_safe c K j r7 r9 H40 H48).
+  - rewrite (Scan_match_run_nine c K j r7 r9 H40 H48).
+    apply (Sym2_safe_1_eq c K j r7 r9 H40 H48 Hsym).
+Qed.
+
+Lemma scan_state5_search_safe :
+  forall c K s d r7 r9,
+    s < 8 -> d <= s ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat s ->
+    lp_run_safe (12 * d + 10) (Scan c K (40 + s - d) r7 r9)
+      fixture_prog_full.
+Proof.
+  intros c K s d. revert r7 r9.
+  induction d as [|d IH]; intros r7 r9 H8 Hds Hsym.
+  - assert (Hj40 : 40 <= 40 + s) by lia.
+    assert (Hj48 : 40 + s < 48) by lia.
+    assert (Hmatch : lget_regN (lp_reg (S30 c K)) 4 =
+                     N.of_nat ((40 + s) - 40)).
+    { rewrite Hsym. replace ((40 + s) - 40) with s by lia.
+      reflexivity. }
+    replace (12 * 0 + 10) with 10 by lia.
+    replace (40 + s - 0) with (40 + s) by lia.
+    apply (Scan_match_safe_ten c K (40 + s) r7 r9
+      Hj40 Hj48 Hmatch).
+  - assert (Hj40 : 40 <= 40 + s - (d + 1)) by lia.
+    assert (Hj48 : 40 + s - (d + 1) < 48) by lia.
+    assert (Hneq : lget_regN (lp_reg (S30 c K)) 4 <>
+                   N.of_nat ((40 + s - (d + 1)) - 40)).
+    { rewrite Hsym. intro H.
+      apply (f_equal N.to_nat) in H.
+      rewrite Nat2N.id in H. rewrite Nat2N.id in H. lia. }
+    replace (12 * (d + 1) + 10) with (12 + (12 * d + 10)) by lia.
+    replace (40 + s - (d + 1)) with (40 + s - d - 1) by lia.
+    eapply lp_run_safe_append with (a := 12) (b := 12 * d + 10).
+    + apply (Scan_state5_cycle_safe c K (40 + s - d - 1) r7 r9
+        ltac:(lia) ltac:(lia) Hneq).
+    + destruct (Scan_state5_cycle_run c K (40 + s - d - 1) r7 r9
+        ltac:(lia) ltac:(lia) Hneq) as [r7' [r9' Heq]].
+      rewrite Heq.
+      replace (40 + s - d - 1 + 1) with (40 + s - d) by lia.
+      apply (IH r7' r9' H8 ltac:(lia) Hsym).
+Qed.
+
+Print Assumptions scan_state5_search_safe.
