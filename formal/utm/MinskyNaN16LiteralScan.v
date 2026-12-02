@@ -1393,3 +1393,267 @@ Proof.
   intros. unfold Ret2. rewrite lp_exec_reg_length.
   exact (Ret1_length c K j r7 r9).
 Qed.
+
+
+Lemma Ret2_regN7 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Ret2 c K j r7 r9)) 7 =
+    lget_regN (lp_reg (Scan4 c K j r7 r9)) 7.
+Proof.
+  intros. unfold Ret2. rewrite lp_exec_jmp_regN.
+  unfold Ret1. rewrite (lp_exec_add_regN_neq _ 8 8 13 7) by lia.
+  unfold Sym3. rewrite lp_exec_jmp_regN.
+  unfold Sym2. rewrite lp_exec_cmp_regN.
+  unfold Sym1. rewrite (lp_exec_ld_regN_neq _ 9 7 1 7) by lia.
+  unfold Scan7. rewrite lp_exec_jmp_regN.
+  unfold Scan6. rewrite lp_exec_cmp_regN.
+  unfold Scan5. rewrite (lp_exec_ld_regN_neq _ 9 7 0 7) by lia.
+  reflexivity.
+Qed.
+
+Lemma Ret2_regN9 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Ret2 c K j r7 r9)) 9 =
+    lget_regN (lp_reg (Sym1 c K j r7 r9)) 9.
+Proof.
+  intros. unfold Ret2. rewrite lp_exec_jmp_regN.
+  unfold Ret1. rewrite (lp_exec_add_regN_neq _ 8 8 13 9) by lia.
+  unfold Sym3. rewrite lp_exec_jmp_regN.
+  unfold Sym2. rewrite lp_exec_cmp_regN.
+  reflexivity.
+Qed.
+
+Lemma Ret2_regN8 :
+  forall c K j r7 r9, j < 48 ->
+    lget_regN (lp_reg (Ret2 c K j r7 r9)) 8 = N.of_nat (j + 1).
+Proof.
+  intros. unfold Ret2. rewrite lp_exec_jmp_regN.
+  apply (Ret1_regN8 c K j r7 r9 H).
+Qed.
+
+Lemma Ret2_regN_other :
+  forall c K j r7 r9 i,
+    i <> 7 -> i <> 8 -> i <> 9 ->
+    lget_regN (lp_reg (Ret2 c K j r7 r9)) i =
+    lget_regN (lp_reg (S30 c K)) i.
+Proof.
+  intros c K j r7 r9 i H7 H8 H9.
+  unfold Ret2. rewrite lp_exec_jmp_regN.
+  unfold Ret1. rewrite (lp_exec_add_regN_neq _ 8 8 13 i) by exact H8.
+  unfold Sym3. rewrite lp_exec_jmp_regN.
+  unfold Sym2. rewrite lp_exec_cmp_regN.
+  unfold Sym1. rewrite (lp_exec_ld_regN_neq _ 9 7 1 i) by exact H9.
+  unfold Scan7. rewrite lp_exec_jmp_regN.
+  unfold Scan6. rewrite lp_exec_cmp_regN.
+  unfold Scan5. rewrite (lp_exec_ld_regN_neq _ 9 7 0 i) by exact H9.
+  unfold Scan4. rewrite (lp_exec_add_regN_neq _ 7 7 5 i) by exact H7.
+  unfold Scan3. rewrite (lp_exec_shl_regN_neq _ 7 8 3 i) by exact H7.
+  unfold Scan2. rewrite lp_exec_jmp_regN.
+  unfold Scan1. rewrite lp_exec_cmp_regN.
+  unfold Scan.
+  change (lget_regN
+    (lset_word (lset_word (lset_word (lp_reg (S30 c K)) 7 r7) 9 r9)
+      8 (N.of_nat j)) i = lget_regN (lp_reg (S30 c K)) i).
+  repeat rewrite (lget_regN_lset_word_neq _ 8 _ i) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 9 _ i) by lia.
+  repeat rewrite (lget_regN_lset_word_neq _ 7 _ i) by lia.
+  reflexivity.
+Qed.
+
+Lemma Ret2_mem :
+  forall c K j r7 r9, lp_mem (Ret2 c K j r7 r9) = lp_mem (S30 c K).
+Proof.
+  intros. unfold Ret2. rewrite literal_lp_mem_pJMP.
+  unfold Ret1. rewrite literal_lp_mem_pADD.
+  unfold Sym3. rewrite literal_lp_mem_pJMP.
+  unfold Sym2. rewrite literal_lp_mem_pCMP.
+  unfold Sym1. rewrite literal_lp_mem_pLD.
+  unfold Scan7. rewrite literal_lp_mem_pJMP.
+  unfold Scan6. rewrite literal_lp_mem_pCMP.
+  unfold Scan5. rewrite literal_lp_mem_pLD.
+  unfold Scan4. rewrite literal_lp_mem_pADD.
+  unfold Scan3. rewrite literal_lp_mem_pSHL.
+  unfold Scan2. rewrite literal_lp_mem_pJMP.
+  unfold Scan1. rewrite literal_lp_mem_pCMP.
+  unfold Scan. reflexivity.
+Qed.
+
+Lemma Ret2_out :
+  forall c K j r7 r9, lp_out (Ret2 c K j r7 r9) = lp_out (S30 c K).
+Proof.
+  intros. unfold Ret2. rewrite lp_exec_jmp_out.
+  unfold Ret1. rewrite lp_exec_add_out.
+  unfold Sym3. rewrite lp_exec_jmp_out.
+  unfold Sym2. rewrite lp_exec_cmp_out.
+  unfold Sym1. rewrite lp_exec_ld_out.
+  unfold Scan7. rewrite lp_exec_jmp_out.
+  unfold Scan6. rewrite lp_exec_cmp_out.
+  unfold Scan5. rewrite lp_exec_ld_out.
+  unfold Scan4. rewrite lp_exec_add_out.
+  unfold Scan3. rewrite lp_exec_shl_out.
+  unfold Scan2. rewrite lp_exec_jmp_out.
+  unfold Scan1. rewrite lp_exec_cmp_out.
+  unfold Scan. reflexivity.
+Qed.
+
+Lemma Ret2_k :
+  forall c K j r7 r9, j < 48 -> lp_k (Ret2 c K j r7 r9) = 0.
+Proof.
+  intros. unfold Ret2. rewrite lp_exec_jmp_k.
+  exact (Ret1_k c K j r7 r9 H).
+Qed.
+
+Lemma Ret2_reg_eq :
+  forall c K j r7 r9, j < 48 ->
+    lp_reg (Ret2 c K j r7 r9) =
+    lp_reg (Scan c K (j + 1)
+      (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+      (lget_regN (lp_reg (Sym1 c K j r7 r9)) 9)).
+Proof.
+  intros c K j r7 r9 H48. apply reg_ext.
+  - exact (eq_trans (Ret2_length c K j r7 r9)
+      (eq_sym (Scan_length c K (j+1) _ _))).
+  - intro i.
+    destruct (Nat.eq_dec i 7) as [-> | Hi7].
+    + apply eq_trans with
+        (y := lget_regN (lp_reg (Scan4 c K j r7 r9)) 7).
+      * apply (Ret2_regN7 c K j r7 r9).
+      * symmetry. apply (Scan_regN7 c K (j+1) _ _).
+    + destruct (Nat.eq_dec i 8) as [-> | Hi8].
+      * apply eq_trans with (y := N.of_nat (j + 1)).
+        -- apply (Ret2_regN8 c K j r7 r9 H48).
+        -- symmetry. apply (Scan_regN8 c K (j+1) _ _).
+      * destruct (Nat.eq_dec i 9) as [-> | Hi9].
+        -- apply eq_trans with
+             (y := lget_regN (lp_reg (Sym1 c K j r7 r9)) 9).
+           ++ apply (Ret2_regN9 c K j r7 r9).
+           ++ symmetry. apply (Scan_regN9 c K (j+1) _ _).
+        -- exact (eq_trans (Ret2_regN_other c K j r7 r9 i Hi7 Hi8 Hi9)
+             (eq_sym (Scan_regN_other c K (j+1) _ _ i Hi7 Hi8 Hi9))).
+Qed.
+
+Lemma Ret2_eq_Scan :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat (j - 40) ->
+    Ret2 c K j r7 r9 =
+    Scan c K (j + 1)
+      (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+      (lget_regN (lp_reg (Sym1 c K j r7 r9)) 9).
+Proof.
+  intros c K j r7 r9 H40 H48 Hneq. apply lp_state_eq.
+  - exact (eq_trans (Ret2_pc c K j r7 r9 H40 H48 Hneq)
+      (eq_sym (Scan_pc c K (j+1) _ _))).
+  - apply (Ret2_reg_eq c K j r7 r9 H48).
+  - exact (eq_trans (Ret2_mem c K j r7 r9)
+      (eq_sym (Scan_mem c K (j+1) _ _))).
+  - exact (eq_trans (Ret2_k c K j r7 r9 H48)
+      (eq_sym (Scan_k c K (j+1) _ _))).
+  - exact (eq_trans (Ret2_halted c K j r7 r9)
+      (eq_sym (Scan_halted c K (j+1) _ _))).
+  - exact (eq_trans (Ret2_out c K j r7 r9)
+      (eq_sym (Scan_out c K (j+1) _ _))).
+Qed.
+
+Lemma Sym2_step :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_step (Sym2 c K j r7 r9) = Sym3 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48. unfold lp_step, Sym3.
+  rewrite (Sym2_pc c K j r7 r9 H40 H48).
+  rewrite (Sym2_decode c K j r7 r9 56) by lia. reflexivity.
+Qed.
+
+Lemma Sym3_step_neq :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat (j - 40) ->
+    lp_step (Sym3 c K j r7 r9) = Ret1 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hneq. unfold lp_step, Ret1.
+  rewrite (Sym3_pc_neq c K j r7 r9 H40 H48 Hneq).
+  rewrite (Sym3_decode c K j r7 r9 79) by lia. reflexivity.
+Qed.
+
+Lemma Ret1_step_neq :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat (j - 40) ->
+    lp_step (Ret1 c K j r7 r9) = Ret2 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hneq. unfold lp_step, Ret2.
+  rewrite (Ret1_pc c K j r7 r9 H40 H48 Hneq).
+  rewrite (Ret1_decode c K j r7 r9 80) by lia. reflexivity.
+Qed.
+
+Lemma Sym2_run_3_neq :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat (j - 40) ->
+    lp_run 3 (Sym2 c K j r7 r9) = Ret2 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hneq.
+  rewrite (lp_run_succ 2 (Sym2 c K j r7 r9)
+    (Sym2_halted c K j r7 r9)).
+  rewrite (Sym2_step c K j r7 r9 H40 H48).
+  rewrite (lp_run_succ 1 (Sym3 c K j r7 r9)
+    (Sym3_halted c K j r7 r9)).
+  rewrite (Sym3_step_neq c K j r7 r9 H40 H48 Hneq).
+  rewrite (lp_run_succ 0 (Ret1 c K j r7 r9)
+    (Ret1_halted c K j r7 r9)).
+  rewrite (Ret1_step_neq c K j r7 r9 H40 H48 Hneq).
+  reflexivity.
+Qed.
+
+Lemma Sym2_k_neq3 :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat (j - 40) ->
+    lp_k (Sym2 c K j r7 r9) <> 3.
+Proof.
+  intros c K j r7 r9 H40 H48 Hneq.
+  rewrite (Sym2_k c K j r7 r9 H40 H48).
+  assert (Heqb : N.eqb (N.of_nat (j - 40))
+      (lget_regN (lp_reg (S30 c K)) 4) = false).
+  { apply N.eqb_neq. intro H; apply Hneq. symmetry. exact H. }
+  rewrite Heqb.
+  destruct (N.ltb (N.of_nat (j - 40))
+              (lget_regN (lp_reg (S30 c K)) 4));
+    intro H; discriminate H.
+Qed.
+
+Lemma Sym2_safe_3_neq :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat (j - 40) ->
+    lp_run_safe 3 (Sym2 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hneq.
+  change (lp_run_safe (S 2) (Sym2 c K j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_S.
+  - exact (Sym2_halted c K j r7 r9).
+  - rewrite (Sym2_pc c K j r7 r9 H40 H48).
+    rewrite (Sym2_decode c K j r7 r9 56) by lia. reflexivity.
+  - rewrite (Sym2_pc c K j r7 r9 H40 H48). reflexivity.
+  - apply LPInstrSide_jmp.
+    apply (Sym2_k_neq3 c K j r7 r9 H40 H48 Hneq).
+  - change (lp_run_safe 2 (Sym3 c K j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_S.
+    + exact (Sym3_halted c K j r7 r9).
+    + rewrite (Sym3_pc_neq c K j r7 r9 H40 H48 Hneq).
+      rewrite (Sym3_decode c K j r7 r9 79) by lia. reflexivity.
+    + rewrite (Sym3_pc_neq c K j r7 r9 H40 H48 Hneq). reflexivity.
+    + apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+      rewrite (Sym3_regN8 c K j r7 r9).
+      rewrite (Sym3_regN13 c K j r7 r9).
+      rewrite Nat2N.id.
+      change (j + 1 < 2 ^ 32).
+      apply scan_succ_lt_two32_48. exact H48.
+    + change (lp_run_safe 1 (Ret1 c K j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_S.
+      * exact (Ret1_halted c K j r7 r9).
+      * rewrite (Ret1_pc c K j r7 r9 H40 H48 Hneq).
+        rewrite (Ret1_decode c K j r7 r9 80) by lia. reflexivity.
+      * rewrite (Ret1_pc c K j r7 r9 H40 H48 Hneq). reflexivity.
+      * apply LPInstrSide_jmp.
+        rewrite (Ret1_k c K j r7 r9 H48). lia.
+      * change (lp_run_safe 0 (Ret2 c K j r7 r9) fixture_prog_full).
+        cbn. exact I.
+Qed.
+
+Print Assumptions Sym2_run_3_neq.
+Print Assumptions Sym2_safe_3_neq.
