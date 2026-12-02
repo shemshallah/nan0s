@@ -46,6 +46,8 @@ e8d:
   MOV %AX,%CX
   MOV $0x600,%SI
   MOV $0x9000,%DI
+  CMP $0,%CX
+  JE @e8c_done
 e8c_e:
   MOV $12,%BX
 e8c_w:
@@ -57,6 +59,7 @@ e8c_w:
   JNZ @e8c_w
   DEC %CX
   JNZ @e8c_e
+e8c_done:
   MOV $0x1000,%AX
   MOV %AX,%ES
   XOR %BX,%BX
@@ -64,14 +67,60 @@ e8c_w:
   XOR %DH,%DH
   MOV $1152,%SI
 L1:
-  MOV $0x0201,%AX
+  ; DI = min(sectors left on track, remaining sectors, DMA boundary).
+  ; ES:BX always has BX=0 and ES advances in 512-byte paragraphs.
+  XOR %AX,%AX
+  MOV %CL,%AL
+  MOV $19,%DI
+  SUB %AX,%DI
+  CMP %SI,%DI
+  JBE @chunk_remaining
+  MOV %SI,%DI
+chunk_remaining:
+  MOV %ES,%AX
+  AND $0x0FFF,%AX
+  MOV $0x1000,%BX
+  SUB %AX,%BX
+  SHR $5,%BX
+  CMP %BX,%DI
+  JBE @chunk_ready
+  MOV %BX,%DI
+chunk_ready:
+  XOR %BX,%BX
+read_chunk:
+  ; Preserve the entire transfer cursor even on BIOS error. Retry a failed
+  ; multi-sector read as a single sector at the same CHS and destination.
+  PUSH %CX
+  PUSH %DX
+  PUSH %SI
+  PUSH %DI
+  PUSH %BX
+  MOV %ES,%AX
+  PUSH %AX
+  MOV %DI,%AX
+  MOV $2,%AH
   MOV [0x5F8],%DL
   INT $0x13
-  JC @fail
-  MOV %ES,%AX
-  ADD $0x20,%AX
+  POP %AX
   MOV %AX,%ES
-  INC %CL
+  POP %BX
+  POP %DI
+  POP %SI
+  POP %DX
+  POP %CX
+  JNC @chunk_ok
+  CMP $1,%DI
+  JE @fail
+  MOV $1,%DI
+  JMP @read_chunk
+chunk_ok:
+  MOV %DI,%AX
+  ADD %AL,%CL
+  SUB %DI,%SI
+  SHL $5,%DI
+  MOV %ES,%AX
+  ADD %DI,%AX
+  MOV %AX,%ES
   CMP $19,%CL
   JB @L2
   MOV $1,%CL
@@ -79,7 +128,7 @@ L1:
   JNZ @L2
   INC %CH
 L2:
-  DEC %SI
+  CMP $0,%SI
   JNZ @L1
   IN $0x92,%AL
   OR $2,%AL
