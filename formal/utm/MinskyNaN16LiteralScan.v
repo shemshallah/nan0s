@@ -1876,6 +1876,17 @@ Proof.
     apply (Sym2_safe_1_eq c K j r7 r9 H40 H48 Hsym).
 Qed.
 
+Lemma lp_run_safe_append_Scan :
+  forall a b c K j r7 r9,
+    lp_run_safe a (Scan c K j r7 r9) fixture_prog_full ->
+    lp_run_safe b (lp_run a (Scan c K j r7 r9)) fixture_prog_full ->
+    lp_run_safe (a + b) (Scan c K j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_append.
+  - exact H.
+  - exact H0.
+Qed.
+
 Lemma scan_state5_search_safe :
   forall c K s d r7 r9,
     s < 8 -> d <= s ->
@@ -1903,8 +1914,8 @@ Proof.
       apply (f_equal N.to_nat) in H.
       rewrite Nat2N.id in H. rewrite Nat2N.id in H. lia. }
     replace (12 * (d + 1) + 10) with (12 + (12 * d + 10)) by lia.
-    apply (lp_run_safe_append 12 (12 * d + 10)
-      (Scan c K (40 + s - (d + 1)) r7 r9) fixture_prog_full).
+    apply (lp_run_safe_append_Scan 12 (12 * d + 10)
+      c K (40 + s - (d + 1)) r7 r9).
     + apply (Scan_state5_cycle_safe c K (40 + s - (d + 1)) r7 r9
         Hj40 Hj48 Hneq).
     + destruct (Scan_state5_cycle_run c K (40 + s - (d + 1)) r7 r9
