@@ -16,6 +16,10 @@ CLI=${CBARE_SQLITE_RUNNER:-aarch64/android/nan_cli}
 [ -x "$CLI" ] || (cd aarch64/android && make -s nan_cli)
 STEPS=${NANFS_SQLITE_STEPS:-400000000}
 BASE=2621440
+# The TCC guest image occupies words below 0xD46E5.  The product ships the
+# NPAF cache at 0x90000 (above the shell/ncc image), but that would overlap
+# this freestanding guest, so keep the historical base for this gate only.
+export NFS_BASE=2250000
 
 [ -f "$TT/config.h" ] || (cd "$TT" && ./configure --cpu=x86_64 >/dev/null 2>&1)
 grep -q 'TCC_TARGET_NAN16' "$TT/config.h" || \
