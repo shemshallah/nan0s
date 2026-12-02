@@ -306,7 +306,39 @@ The final loop head is also named existentially:
 
 Thus the 381-step frontier is a genuine loop head at row 40 for some
 register values, without a closed-form iteration or an iterated-state
-Fixpoint.  The next block is the state-5 rows and the symbol test.
+Fixpoint.
+
+The state-5 block is now certified:
+
+    fixture_state_field_5_40_47 :
+      rows 40..47 have state field 5;
+    fixture_symbol_field_40_47 :
+      row j has symbol field j - 40;
+    scan_table_word_state5_40_47 :
+      the runtime state word at 104 + 8*j is 5;
+    Scan6_k_state5 : the state comparison is EQ (k = 2);
+    Scan7_pc_state5 : JMP pNE 79 falls through to pc 54.
+
+    Sym1 / Sym2 : the symbol-test states at pc 55 / 56.
+
+    Scan_match_nine_safe :
+      forall c K j r7 r9, 40 <= j -> j < 48 ->
+        lp_run_safe 9 (Scan c K j r7 r9) fixture_prog_full.
+
+    lp_run_safe_390 :
+      forall c K, lp_run_safe 390 (lp_load_window c K) fixture_prog_full.
+
+    bounded_window_bridge_390 :
+      forall c K,
+        Rlp (lp_run 390 (lp_load_window c K))
+            (vm_run_p 390 fixture_prog_full
+               (vm_of_lp (lp_load_window c K))) /\
+        List.length (lp_reg (lp_run 390 (lp_load_window c K))) = 16 /\
+        MemP_wf (lp_mem (lp_run 390 (lp_load_window c K))).
+
+The 390-step frontier is the input-dependent transition jump at pc 56:
+`LD 9 7 1` loads the row's symbol field, and `CMP 9 4` compares it with
+the source tape symbol.  The next step must branch on that comparison.
 
 The concrete run equality and frontier identity are now proved:
 

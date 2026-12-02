@@ -142,7 +142,10 @@ GitHub Actions run does not make them interchangeable.
    between the literal executor and the Coq VM for the first 381
    instructions of every loaded window.  The existential witnesses
    `scan_iter_run_exists` and `lp_run_381_exists` identify the 381-step
-   frontier as a loop head at row 40.  The state-5 scan rows, the
+   frontier as a loop head at row 40.  The state-5 rows 40..47, the
+   state-field equality branch, and the symbol-field load/comparison are
+   certified through `Scan_match_nine_safe` and
+   `bounded_window_bridge_390`.  The input-dependent symbol branch, the
    action/move blocks, and the outer loop are the next step.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
