@@ -91,8 +91,14 @@ MOVI r1,119
 PUTC r1
 MOVI r1,10
 PUTC r1
-; Draw the real empty native desktop before potentially slow ATA work.
+; Browser RAMFS boot needs only the completed desktop. Native persistent
+; boot retains the early empty desktop while ATA loads.
+MOVI r1,#GUI_RAMFS
+ST r1,r0,@wm_batch_enabled
+CMP r1,r0
+JMP[NE] @g_skip_empty_desktop
 CALL @wm_draw_all
+g_skip_empty_desktop:
 MOVI r1,100
 PUTC r1
 MOVI r1,10
@@ -140,8 +146,10 @@ ST r0,r0,@g_cnt
 ; boot to the desktop with ONE terminal window (A2). Everything else (lattice,
 ; hex, monitor, settings, net, utilities) is launched from the terminal via
 ; `run <n>` / the named commands, which call gui_single/gui_open_new themselves.
+ST r13,r0,@wm_defer_paint
 MOVI r1,0
 CALL @gui_open_new
+ST r0,r0,@wm_defer_paint
 ST r0,r0,@wm_redraw
 CALL @wm_draw_all
 CALL @g_bar
@@ -990,6 +998,8 @@ JMP[LT] @ts_full
 MOVI r6,13
 SUB r5,r5,r6
 ST r5,r0,@ts_n
+CMP r5,r0
+JMP[LE] @ts_full
 LD r6,r0,@fb_w
 LD r3,r0,@ts_y
 MUL r3,r3,r6
@@ -1004,7 +1014,7 @@ ts_loop:
 LD r2,r0,@ts_dst
 LD r3,r0,@ts_src
 LD r4,r0,@ts_bw
-FBCOPY r2,r3,r4
+FBCOPY r4,r2,r3
 LD r6,r0,@fb_w
 LD r2,r0,@ts_dst
 ADD r2,r2,r6
@@ -7118,6 +7128,8 @@ ADD r7,r7,r8
 LD r9,r0,@fb_w
 MUL r7,r7,r9
 ADD r7,r7,r6
+LD r8,r0,@fb_scene_offset
+ADD r7,r7,r8
 ST r7,r0,@ls_a
 LD r4,r0,@ls_w
 CMP r4,r2
@@ -7137,6 +7149,18 @@ ST r0,r0,@ls_n
 LD r2,r0,@fb_w
 LD r3,r0,@fb_h
 MUL r2,r2,r3
+; Preserve the second framebuffer page for the staged desktop.
+LD r5,r0,@wm_batch_enabled
+CMP r5,r0
+JMP[EQ] @lrs_cache_base
+MOVI r5,640
+CMP r3,r5
+JMP[LT] @lrs_cache_base
+LA r5,0x100000
+CMP r2,r5
+JMP[GT] @lrs_cache_base
+SHL r2,r2,1
+lrs_cache_base:
 ST r2,r0,@ls_oc
 LA r4,#LSLIM
 MOVI r5,0
@@ -9304,6 +9328,10 @@ LA r1,0xE8000
 ST r0,r1,1
 ST r0,r1,2
 ST r0,r1,3
+ST r0,r1,5
+ST r0,r1,6
+ST r0,r1,7
+ST r0,r0,@g64_presses
 LA r2,0x4E363447
 ST r2,r1,0
 MOVI r2,@g64_touch
@@ -9318,6 +9346,12 @@ ADD r2,r2,r3
 LD r4,r1,4
 CMP r2,r4
 ST[NE] r2,r1,4
+LD r2,r0,@wm_full_paints
+ST r2,r1,5
+LD r2,r0,@wm_one_paints
+ST r2,r1,6
+LD r2,r0,@g64_presses
+ST r2,r1,7
 RET
 ; Callback receives absolute x,y and button state from existing kbd transport.
 g64_touch:
@@ -9329,6 +9363,9 @@ CMP r3,r0
 JMP[EQ] @g64_done
 CMP r4,r0
 JMP[NE] @g64_done
+LD r4,r0,@g64_presses
+ADD r4,r4,r13
+ST r4,r0,@g64_presses
 ST r1,r0,@g64_x
 ST r2,r0,@g64_y
 LD r3,r0,@fb_h
@@ -9415,6 +9452,8 @@ g64_done:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
+g64_presses:
+.word 0
 g64_btn:
 .word 0
 g64_x:

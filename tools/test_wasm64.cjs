@@ -44,6 +44,19 @@ async function bootArch(browser, arch) {
     const terminal=await page.evaluate(()=>window.native64Terminal());
     console.log('Initial native terminal ('+arch+'):', terminal);
     if(arch==='x86') assert.match(terminal,/NANIX POSIX shell/, 'restored state must contain the shell prompt');
+    // Tap the already focused Terminal body. Prove that the guest receives
+    // the press, then assert that neither desktop nor window is repainted.
+    const before=await page.evaluate(()=>window.native64Diagnostics());
+    assert.equal(before.guiMagic,0x4E363447,'guest diagnostics mailbox');
+    assert.ok(before.fullPaints>0,'desktop paint counter initialized');
+    await c.evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}));
+    const tap=await c.evaluate(el=>{const b=el.getBoundingClientRect();return {x:b.left+140*b.width/el.width,y:b.top+120*b.height/el.height};});
+    await page.touchscreen.tap(tap.x,tap.y);
+    await page.waitForFunction(n=>window.native64Diagnostics().touchPresses>n,before.touchPresses,{timeout:30000});
+    const after=await page.evaluate(()=>window.native64Diagnostics());
+    assert.equal(after.fullPaints,before.fullPaints,'focused touch must not redraw desktop');
+    assert.equal(after.windowPaints,before.windowPaints,'focused touch must not redraw window');
+    console.log('PASS focused touch without repaint',arch,JSON.stringify({before,after}));
     assert.deepEqual(errors,[]);
     if(arch==='x86'){
       assert.ok(diskRequests.some(r=>/system32\.state\.gz\?/.test(r.url)&&r.status===200),

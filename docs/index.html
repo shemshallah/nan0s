@@ -754,7 +754,8 @@
     if (typeof location !== "undefined" && new URLSearchParams(location.search).has("diagnostics")) {
       window.native64Diagnostics = function () {
         var m = new DataView(emulator.read_memory(0x8000, 256).slice().buffer);
-        return {steps:m.getUint32(0x44,true), width:m.getUint32(0x68,true), height:m.getUint32(0x6c,true), framebuffer:m.getUint32(0x90,true).toString(16), rawKeyboard:m.getUint8(0x9c), ringHead:m.getUint8(0x64),ringTail:m.getUint8(0x65)};
+        var gui = new DataView(emulator.read_memory(0x200000 + 0xE8000*8, 64).slice().buffer);
+        return {guiMagic:gui.getUint32(2,true), fullPaints:gui.getUint32(5*8+2,true), windowPaints:gui.getUint32(6*8+2,true), touchPresses:gui.getUint32(7*8+2,true), steps:m.getUint32(0x44,true), width:m.getUint32(0x68,true), height:m.getUint32(0x6c,true), framebuffer:m.getUint32(0x90,true).toString(16), rawKeyboard:m.getUint8(0x9c), ringHead:m.getUint8(0x64),ringTail:m.getUint8(0x65)};
       };
       window.native64Terminal = function () {
         var bytes = emulator.read_memory(0x400000, 128*64*8);

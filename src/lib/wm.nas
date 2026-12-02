@@ -324,6 +324,10 @@ MOVI r2,0
 MOVI r3,256
 BFILL r1,r2,r3
 ST r0,r0,@wm_zn
+ST r0,r0,@wm_full_paints
+ST r0,r0,@wm_one_paints
+ST r0,r0,@wm_defer_paint
+ST r0,r0,@wm_batch_enabled
 ST r0,r0,@wm_tick_overlay
 ST r0,r0,@wm_notice_ticks
 ST r0,r0,@wm_theme
@@ -426,6 +430,9 @@ MOVI r3,#WM_MIN
 BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[NE] @pw_done
+LD r1,r0,@wm_one_paints
+ADD r1,r1,r13
+ST r1,r0,@wm_one_paints
 LD r1,r0,@pw_id
 CALL @wm_draw_window
 pw_done:
@@ -447,6 +454,19 @@ CALL @wm_wbase
 LD r2,r1,#W_ALIVE
 CMP r2,r0
 JMP[EQ] @rz_done
+; A click on the already focused, visible window changes nothing.
+LD r2,r1,#W_FLAGS
+MOVI r3,#WM_MIN
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @rz_restore
+CALL @wm_top
+LD r2,r0,@rz_id
+CMP r1,r2
+JMP[EQ] @rz_done
+rz_restore:
+LD r1,r0,@rz_id
+CALL @wm_wbase
 ; Raising a live minimized window also restores its visibility flag.
 LD r2,r1,#W_FLAGS
 MOVI r3,0xFFFD
@@ -546,9 +566,13 @@ MOVI r2,0
 CALL @wm_kcall
 LD r1,r0,@wo_id
 CALL @wm_zpush
+LD r1,r0,@wm_defer_paint
+CMP r1,r0
+JMP[NE] @wo_done_paint
 LD r1,r0,@wo_id
 CALL @wm_paint_one
 CALL @wm_draw_taskbar
+wo_done_paint:
 LD r1,r0,@wo_id
 SUB r14,r14,r13
 LD r15,r14,0
@@ -1046,10 +1070,51 @@ s_dock_window:
 .str "WINDOW"
 s_notice:
 .str "NaN/0S  |  NATIVE WINDOW MANAGER"
+; Browser VBE desktop: build a complete scene in the second framebuffer-sized
+; VRAM region. The native x64 core maps 2 MiB: constrain both pages to <=2 MiB.
+; All normal incremental writes still target the visible page. The lattice
+; ring starts after both pages when batching is enabled.
+wm_batch_enabled:
+.word 0
+wm_defer_paint:
+.word 0
+wm_full_paints:
+.word 0
+wm_one_paints:
+.word 0
+wm_scene_begin:
+LD r1,r0,@wm_batch_enabled
+CMP r1,r0
+RET[EQ]
+LD r1,r0,@fb_w
+MOVI r2,640
+CMP r1,r2
+RET[LT]
+LD r2,r0,@fb_h
+MUL r1,r1,r2
+LA r2,0x100000
+CMP r1,r2
+RET[GT]
+ST r1,r0,@fb_scene_offset
+ST r13,r0,@fb_mark_suppress
+RET
+wm_scene_end:
+LD r1,r0,@fb_scene_offset
+CMP r1,r0
+RET[EQ]
+; FBCOPY count,destination,source. Publish once, after composition.
+FBCOPY r1,r0,r1
+ST r0,r0,@fb_scene_offset
+ST r0,r0,@fb_mark_suppress
+RET
 ; ---- wm_draw_all: desktop, windows and native taskbar ----
 wm_draw_all:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r1,r0,@wm_full_paints
+ADD r1,r1,r13
+ST r1,r0,@wm_full_paints
+CALL @wm_scene_begin
 LD r1,r0,@wm_theme_desk
 CALL @fb_clear
 MOVI r1,0
@@ -1096,6 +1161,7 @@ ST r1,r0,@da_i
 JMP @da_loop
 da_done:
 CALL @wm_draw_taskbar
+CALL @wm_scene_end
 SUB r14,r14,r13
 LD r15,r14,0
 RET
