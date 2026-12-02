@@ -7,8 +7,9 @@
 ; optional p/P binary exponent.  Keeps up to 19 decimal (16 hex)
 ; significant digits, rounds to nearest even and applies the 128-bit
 ; power table in f64_pow10x.nas with one final rounding.  inf/nan are
-; recognized; decimal ties that need more than 19 significant digits are
-; approximate.
+; recognized.  Random 20..40 digit inputs are covered by ncc_strtod_long;
+; decimal midpoints that need more than 19 significant digits to decide a
+; tie can still choose the adjacent binary64 value.
 .include "f64_pow10x.nas"
 
 .equ F64S_RET   0xF0C00
