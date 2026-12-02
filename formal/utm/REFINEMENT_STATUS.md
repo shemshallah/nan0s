@@ -149,9 +149,13 @@ GitHub Actions run does not make them interchangeable.
    (`Sym3_pc_eq` for a matching row and `Sym3_pc_neq` for the next
    transition).  The non-equality return path is certified by
    `Ret2_eq_Scan`, `Sym2_run_3_neq`, and `Sym2_safe_3_neq`, completing
-   the 12-step cycle for a non-matching state-5 row.  The eight-row
-   induction under the symbol bound, the action/move blocks, and the
-   outer loop are the next step.  The full
+   the 12-step cycle for a non-matching state-5 row.  The matching
+   branch, `Scan_match_run_nine`, `Scan_match_run_ten_eq`, and the
+   `Scan_state5_cycle_run/safe` tools are also proved.  The eight-row
+   search induction is deferred because the symbolic `lp_run_safe`
+   append stalls kernel conversion; `lp_run_safe_append_Scan` is kept
+   for the next attempt.  The action/move blocks and the outer loop
+   remain.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
    remain open.

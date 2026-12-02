@@ -375,9 +375,32 @@ The non-equality return path is now certified:
 
 Thus one non-matching state-5 row is a complete cycle:
 `Scan_match_nine_safe` (9 steps to Sym2) + `Sym2_safe_3_neq` (3 steps
-back to `Scan (j+1)`).  The remaining state-5 work is the eight-row
-induction under the source-symbol bound `r4 < 8`, and the matching
-action block at pc 57.
+back to `Scan (j+1)`).
+
+The matching branch and the run-level tools are also proved:
+
+    Sym2_k_eq :
+      r4 = N.of_nat (j-40) -> lp_k Sym2 = 2;
+    Sym2_run_1_eq / Sym2_safe_1_eq :
+      the equality jump reaches Sym3 at pc 57;
+
+    Scan_match_run_nine :
+      lp_run 9 (Scan c K j r7 r9) = Sym2 c K j r7 r9;
+    Scan_match_run_ten_eq :
+      lp_run 10 (Scan c K j r7 r9) = Sym3 c K j r7 r9
+      when r4 = N.of_nat (j-40);
+
+    Scan_state5_cycle_run / Scan_state5_cycle_safe :
+      one non-matching row is a 12-step run/safety cycle to
+      `Scan (j+1)` with existential register values.
+
+The eight-row search induction itself is deferred: composing
+`lp_run_safe` at the symbolic fuel `12*d+10` with
+`lp_run_safe_append` stalls the kernel conversion in the current
+module.  `lp_run_safe_append_Scan` is the specialized append lemma kept
+for the next attempt.  The remaining state-5 work is that induction
+under the source-symbol bound `r4 < 8`, and the matching action block
+at pc 57.
 
 The concrete run equality and frontier identity are now proved:
 
