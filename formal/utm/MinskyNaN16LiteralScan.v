@@ -569,8 +569,14 @@ Lemma fixture_state_field_5_40_47 :
 Proof.
   intros j H40 H48.
   do 40 (destruct j as [|j]; [exfalso; lia |]).
-  do 8 (destruct j as [|j];
-        [vm_compute; reflexivity | exfalso; lia]).
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
   exfalso; lia.
 Qed.
 
@@ -580,8 +586,14 @@ Lemma fixture_symbol_field_40_47 :
 Proof.
   intros j H40 H48.
   do 40 (destruct j as [|j]; [exfalso; lia |]).
-  do 8 (destruct j as [|j];
-        [vm_compute; reflexivity | exfalso; lia]).
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
   exfalso; lia.
 Qed.
 
