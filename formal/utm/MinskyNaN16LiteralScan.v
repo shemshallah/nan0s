@@ -1197,3 +1197,199 @@ Qed.
 
 Print Assumptions Sym3_pc_eq.
 Print Assumptions Sym3_pc_neq.
+
+
+(** ** Non-equality return path to the next scan row *)
+
+Definition Ret1 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Sym3 c K j r7 r9) (pADD 8 8 13).
+Definition Ret2 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Ret1 c K j r7 r9) (pJMP pALWAYS 47).
+
+Lemma scan_succ_lt_two32N_48 :
+  forall j, j < 48 ->
+    (N.add (N.of_nat j) (N.of_nat 1) < two32)%N.
+Proof.
+  intros j Hj.
+  apply N_lt_two32_of_nat.
+  rewrite N2Nat.inj_add.
+  rewrite Nat2N.id, Nat2N.id.
+  change (j + 1 < 2 ^ 32).
+  apply scan_succ_lt_two32_48. exact Hj.
+Qed.
+
+Lemma scan_mod32N_succ_48 :
+  forall j, j < 48 ->
+    mod32N (N.add (N.of_nat j) (N.of_nat 1)) = N.of_nat (j + 1).
+Proof.
+  intros j Hj.
+  pose proof (scan_succ_lt_two32N_48 j Hj) as Hs.
+  unfold mod32N.
+  rewrite (N_land_mask_small _ Hs).
+  apply N2Nat.inj.
+  rewrite N2Nat.inj_add.
+  rewrite Nat2N.id, Nat2N.id, Nat2N.id.
+  reflexivity.
+Qed.
+
+Lemma scan_add_k_zero_48 :
+  forall j, j < 48 ->
+    pack_k
+      (N.eqb (mod32N (N.add (N.of_nat j) (N.of_nat 1))) 0%N)
+      (N.leb two32 (N.add (N.of_nat j) (N.of_nat 1))) = 0.
+Proof.
+  intros j Hj.
+  rewrite (scan_mod32N_succ_48 j Hj).
+  assert (Hle : N.leb two32 (N.add (N.of_nat j) (N.of_nat 1)) = false).
+  { apply (proj2 (N.leb_gt two32
+      (N.add (N.of_nat j) (N.of_nat 1)))).
+    exact (scan_succ_lt_two32N_48 j Hj). }
+  rewrite Hle.
+  assert (Heq : N.eqb (N.of_nat (j + 1)) 0%N = false).
+  { apply N.eqb_neq. intro H0.
+    apply (f_equal N.to_nat) in H0.
+    rewrite Nat2N.id in H0. cbn in H0. lia. }
+  rewrite Heq.
+  reflexivity.
+Qed.
+
+Lemma Sym3_halted :
+  forall c K j r7 r9, lp_halted (Sym3 c K j r7 r9) = false.
+Proof.
+  intros. unfold Sym3. rewrite lp_exec_jmp_halted.
+  exact (Sym2_halted c K j r7 r9).
+Qed.
+
+Lemma Sym3_length :
+  forall c K j r7 r9, List.length (lp_reg (Sym3 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Sym3. rewrite lp_exec_reg_length.
+  exact (Sym2_length c K j r7 r9).
+Qed.
+
+Lemma Sym3_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Sym3 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Sym3. rewrite literal_lp_mem_pJMP.
+  exact (Sym2_decode c K j r7 r9 pc H).
+Qed.
+
+Lemma Sym3_regN8 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Sym3 c K j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold Sym3. rewrite lp_exec_jmp_regN.
+  unfold Sym2. rewrite lp_exec_cmp_regN.
+  unfold Sym1. rewrite (lp_exec_ld_regN_neq _ 9 7 1 8) by lia.
+  unfold Scan7. rewrite lp_exec_jmp_regN.
+  unfold Scan6. rewrite lp_exec_cmp_regN.
+  unfold Scan5. rewrite (lp_exec_ld_regN_neq _ 9 7 0 8) by lia.
+  unfold Scan4. rewrite (lp_exec_add_regN_neq _ 7 7 5 8) by lia.
+  unfold Scan3. rewrite (lp_exec_shl_regN_neq _ 7 8 3 8) by lia.
+  unfold Scan2. rewrite lp_exec_jmp_regN.
+  unfold Scan1. rewrite lp_exec_cmp_regN.
+  exact (Scan_regN8 c K j r7 r9).
+Qed.
+
+Lemma Sym3_regN13 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Sym3 c K j r7 r9)) 13 = 1%N.
+Proof.
+  intros. unfold Sym3, Sym2, Sym1, Scan7, Scan6, Scan5, Scan4, Scan3, Scan2, Scan1, Scan.
+  change (lget_regN (lp_reg (S30 c K)) 13 = 1%N).
+  exact (S30_regN13 c K).
+Qed.
+
+Lemma Ret1_regN8 :
+  forall c K j r7 r9, j < 48 ->
+    lget_regN (lp_reg (Ret1 c K j r7 r9)) 8 = N.of_nat (j + 1).
+Proof.
+  intros c K j r7 r9 Hj. unfold Ret1.
+  change (lget_regN
+    (lset_word (lp_reg (Sym3 c K j r7 r9)) 8
+      (mod32N (N.add (lget_regN (lp_reg (Sym3 c K j r7 r9)) 8)
+                      (lget_regN (lp_reg (Sym3 c K j r7 r9)) 13)))) 8 =
+    N.of_nat (j + 1)).
+  rewrite (lget_regN_lset_word_eq _ 8 _)
+    by (rewrite Sym3_length; lia).
+  rewrite (Sym3_regN8 c K j r7 r9).
+  rewrite (Sym3_regN13 c K j r7 r9).
+  apply scan_mod32N_succ_48. exact Hj.
+Qed.
+
+Lemma Ret1_k :
+  forall c K j r7 r9, j < 48 -> lp_k (Ret1 c K j r7 r9) = 0.
+Proof.
+  intros c K j r7 r9 Hj. unfold Ret1.
+  change (pack_k
+    (N.eqb (mod32N (N.add
+      (lget_regN (lp_reg (Sym3 c K j r7 r9)) 8)
+      (lget_regN (lp_reg (Sym3 c K j r7 r9)) 13))) 0%N)
+    (N.leb two32 (N.add
+      (lget_regN (lp_reg (Sym3 c K j r7 r9)) 8)
+      (lget_regN (lp_reg (Sym3 c K j r7 r9)) 13))) = 0).
+  rewrite (Sym3_regN8 c K j r7 r9).
+  rewrite (Sym3_regN13 c K j r7 r9).
+  apply scan_add_k_zero_48. exact Hj.
+Qed.
+
+Lemma Ret1_pc :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat (j - 40) ->
+    lp_pc (Ret1 c K j r7 r9) = 80.
+Proof.
+  intros c K j r7 r9 H40 H48 Hneq. unfold Ret1.
+  change (S (lp_pc (Sym3 c K j r7 r9)) = 80).
+  rewrite (Sym3_pc_neq c K j r7 r9 H40 H48 Hneq). reflexivity.
+Qed.
+
+Lemma Ret1_halted :
+  forall c K j r7 r9, lp_halted (Ret1 c K j r7 r9) = false.
+Proof.
+  intros. unfold Ret1. rewrite lp_exec_add_halted.
+  exact (Sym3_halted c K j r7 r9).
+Qed.
+
+Lemma Ret1_length :
+  forall c K j r7 r9, List.length (lp_reg (Ret1 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Ret1. rewrite lp_exec_reg_length.
+  exact (Sym3_length c K j r7 r9).
+Qed.
+
+Lemma Ret1_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Ret1 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Ret1. rewrite literal_lp_mem_pADD.
+  exact (Sym3_decode c K j r7 r9 pc H).
+Qed.
+
+Lemma Ret2_pc :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat (j - 40) ->
+    lp_pc (Ret2 c K j r7 r9) = 47.
+Proof.
+  intros c K j r7 r9 H40 H48 Hneq. unfold Ret2.
+  change ((if pred_passes (pred_nat pALWAYS) (lp_k (Ret1 c K j r7 r9))
+           then 47 else S (lp_pc (Ret1 c K j r7 r9))) = 47).
+  rewrite (Ret1_k c K j r7 r9 H40 H48).
+  rewrite (Ret1_pc c K j r7 r9 H40 H48 Hneq). reflexivity.
+Qed.
+
+Lemma Ret2_halted :
+  forall c K j r7 r9, lp_halted (Ret2 c K j r7 r9) = false.
+Proof.
+  intros. unfold Ret2. rewrite lp_exec_jmp_halted.
+  exact (Ret1_halted c K j r7 r9).
+Qed.
+
+Lemma Ret2_length :
+  forall c K j r7 r9, List.length (lp_reg (Ret2 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Ret2. rewrite lp_exec_reg_length.
+  exact (Ret1_length c K j r7 r9).
+Qed.
