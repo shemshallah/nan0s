@@ -724,6 +724,69 @@
     }
   }
 
+  // v86's screen adapter writes real VGA ImageData in dirty rectangles.
+  // Accumulate those exact pixels in an ordinary backing canvas; never
+  // synthesize window chrome, glyphs, cursor, or guest state in JavaScript.
+  // The NaN guest owns the presentation transaction (mailbox words 8/9).
+  var nativePresentation = null;
+  function installNativePresentation() {
+    if (typeof requestAnimationFrame !== "function" || !screenEl.querySelector ||
+        typeof document.createElement !== "function") return;
+    var canvas = screenEl.querySelector("canvas");
+    if (!canvas || typeof canvas.getContext !== "function") return;
+    var visible = canvas.getContext("2d");
+    var backing = document.createElement("canvas");
+    var target = backing.getContext("2d");
+    if (!visible || !target) return;
+    var original = visible.putImageData.bind(visible);
+    var dirty = null, idleFrames = 0, presented = 0, held = 0;
+    var protocol = false;
+    function resetSize() {
+      if (backing.width === canvas.width && backing.height === canvas.height) return;
+      backing.width = canvas.width; backing.height = canvas.height;
+      dirty = null; idleFrames = 0;
+    }
+    visible.putImageData = function (data, dx, dy, sx, sy, sw, sh) {
+      // Small VGA modes are BIOS/boot output; retain the emulator's direct path.
+      if (canvas.width < 640 || canvas.height < 480) return original.apply(null, arguments);
+      resetSize();
+      target.putImageData.apply(target, arguments);
+      var x = Math.max(0, dx + (sx || 0)), y = Math.max(0, dy + (sy || 0));
+      var right = Math.min(canvas.width, dx + (sx || 0) + (sw === undefined ? data.width : sw));
+      var bottom = Math.min(canvas.height, dy + (sy || 0) + (sh === undefined ? data.height : sh));
+      if (right <= x || bottom <= y) return;
+      dirty = dirty ? [Math.min(x,dirty[0]),Math.min(y,dirty[1]),Math.max(right,dirty[2]),Math.max(bottom,dirty[3])] : [x,y,right,bottom];
+    };
+    function frame() {
+      if (dirty && emulator) {
+        var busy = true, valid = false;
+        try {
+          var bytes = emulator.read_memory(0x200000 + 0xE8000*8, 80);
+          var v = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+          valid = v.getUint32(2,true) === 0x4E363447;
+          protocol = valid && v.getUint32(9*8+2,true) === 0x4652414D;
+          busy = protocol ? !!v.getUint32(8*8+2,true) :
+            !(window.__nan0sStateRestored || serialBuf.indexOf("GUI READY\n") !== -1);
+        } catch (e) {}
+        if (busy) { idleFrames = 0; held++; }
+        else if (++idleFrames >= 2) {
+          // Two animation turns let the emulator deliver the last VGA dirty
+          // rectangle after the guest has finished its event.
+          var r = dirty; dirty = null;
+          var w = r[2]-r[0], h = r[3]-r[1];
+          visible.drawImage(backing,r[0],r[1],w,h,r[0],r[1],w,h);
+          presented++;
+        }
+      } else idleFrames = 0;
+      requestAnimationFrame(frame);
+    }
+    nativePresentation = {
+      stats: function () { return {protocol:protocol,presented:presented,held:held,pending:!!dirty}; },
+      reset: function () { dirty=null; idleFrames=0; protocol=false; backing.width=0; backing.height=0; }
+    };
+    requestAnimationFrame(frame);
+  }
+
   function boot(image, state) {
     var restoredState = !!state;
     status(restoredState ? "restoring verified NaN/0S desktop snapshot…" :
@@ -737,6 +800,7 @@
     // The IDE disk must have an independent backing buffer: the guest can write to it
     // without corrupting the boot floppy. Both contain the exact same built system.
     var ideImage = image.slice(0);
+    installNativePresentation();
     emulator = new V86({
       wasm_path: ARCH === "x64" ? V86_64_WASM : V86_32_WASM,
       bios: { url: BIOS_CDN + "seabios.bin" },
@@ -755,8 +819,8 @@
     if (typeof location !== "undefined" && typeof URLSearchParams !== "undefined" && new URLSearchParams(location.search).has("diagnostics")) {
       window.native64Diagnostics = function () {
         var m = new DataView(emulator.read_memory(0x8000, 256).slice().buffer);
-        var gui = new DataView(emulator.read_memory(0x200000 + 0xE8000*8, 64).slice().buffer);
-        return {guiMagic:gui.getUint32(2,true), fullPaints:gui.getUint32(5*8+2,true), windowPaints:gui.getUint32(6*8+2,true), touchPresses:gui.getUint32(7*8+2,true), steps:m.getUint32(0x44,true), width:m.getUint32(0x68,true), height:m.getUint32(0x6c,true), framebuffer:m.getUint32(0x90,true).toString(16), rawKeyboard:m.getUint8(0x9c), ringHead:m.getUint8(0x64),ringTail:m.getUint8(0x65)};
+        var gui = new DataView(emulator.read_memory(0x200000 + 0xE8000*8, 80).slice().buffer);
+        return {guiMagic:gui.getUint32(2,true), fullPaints:gui.getUint32(5*8+2,true), windowPaints:gui.getUint32(6*8+2,true), touchPresses:gui.getUint32(7*8+2,true), frameBusy:gui.getUint32(8*8+2,true), frameProtocol:gui.getUint32(9*8+2,true), presentation:nativePresentation ? nativePresentation.stats() : null, steps:m.getUint32(0x44,true), width:m.getUint32(0x68,true), height:m.getUint32(0x6c,true), framebuffer:m.getUint32(0x90,true).toString(16), rawKeyboard:m.getUint8(0x9c), ringHead:m.getUint8(0x64),ringTail:m.getUint8(0x65)};
       };
       window.native64SaveState = async function () {
         var raw = new Uint8Array(await emulator.save_state());
@@ -884,7 +948,12 @@
   }
 
   restartBtn.addEventListener("click", function () {
-    if (emulator) { emulator.restart(); screenEl.focus(); }
+    if (emulator) {
+      serialBuf = ""; serialDirty = true; bootBannerSeen = false;
+      window.__nan0sStateRestored = false;
+      if (nativePresentation) nativePresentation.reset();
+      emulator.restart(); screenEl.focus();
+    }
   });
   // Native v86.screen_go_fullscreen() only targets the canvas, leaving our
   // exit control outside the fullscreen element. Request fullscreen on the
@@ -1166,17 +1235,13 @@
     return fetchState(version).then(function (state) {
       // The long-mode snapshot must use the real independent source disk,
       // not a placeholder guessed from the 32-bit image geometry.
-      if (state && ARCH === "x86") return { state: state, image: null };
       if (state) return fetchImage(version).then(function (image) { return {state:state,image:image}; });
       return fetchImage(version).then(function (image) { return { state: null, image: image }; });
     });
   }).then(function (parts) {
     try {
-      // The snapshot already contains the booted disk and RAM.  The drive
-      // buffers are placeholders of the same size; restore_state overwrites
-      // them, so the fast path never downloads the 4.3 MiB disk image.
-      var image = parts.image || new ArrayBuffer(4313088);
-      boot(image, parts.state);
+      // The original disk remains available for a real cold restart.
+      boot(parts.image, parts.state);
     } catch (e) {
       if (parts.state && ARCH === "x64") {
         var url = new URL(location.href); url.searchParams.set("cold","1"); location.replace(url.href);
