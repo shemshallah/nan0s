@@ -3,11 +3,12 @@
 ; f64_strtod: r1 = byte pointer to a NUL-terminated decimal string
 ;             -> r1=low word, r2=high word, r3=end pointer.
 ; Accepts optional whitespace/sign, digits, one '.', and an optional
-; e/E exponent.  Keeps up to 19 significant digits in a 64-bit mantissa,
-; rounds to nearest even from the first discarded digit and applies the
-; 128-bit power table in f64_pow10x.nas with one final rounding.  inf/nan/
-; hex strings are left to the callers, and ties that need more than 19
-; significant digits are approximate.
+; e/E exponent.  It also accepts C99 0x/0X hexadecimal constants with an
+; optional p/P binary exponent.  Keeps up to 19 decimal (16 hex)
+; significant digits, rounds to nearest even and applies the 128-bit
+; power table in f64_pow10x.nas with one final rounding.  inf/nan are
+; recognized; decimal ties that need more than 19 significant digits are
+; approximate.
 .include "f64_pow10x.nas"
 
 .equ F64S_RET   0xF0C00
@@ -626,6 +627,115 @@ f64d_ret:
 LD r15,r0,#F64D_RET
 RET
 
+f64_hex_pack:
+ST r15,r0,#F64S_XRET
+LD r1,r0,#F64S_M0
+LD r2,r0,#F64S_M1
+BOOL.14 r3,r1,r2
+CMP r3,r0
+JMP[EQ] @f64h_zero
+CMP r2,r0
+JMP[EQ] @f64h_bl_lo
+ADD r1,r2,r0
+CALL @f64_hi32
+ADDI r1,r1,33
+JMP @f64h_bl
+f64h_bl_lo:
+LD r1,r0,#F64S_M0
+CALL @f64_hi32
+ADDI r1,r1,1
+f64h_bl:
+ST r1,r0,#F64S_K
+; biased exponent = exp2 + bl - 1 + 1023
+LD r3,r0,#F64S_EXP
+ADD r3,r3,r1
+ADDI r3,r3,1022
+MOVI r4,56
+CMP r1,r4
+JMP[GT] @f64h_shr
+SUB r4,r4,r1
+LD r5,r0,#F64S_M0
+LD r6,r0,#F64S_M1
+f64h_lsl:
+CMP r4,r0
+JMP[EQ] @f64h_store
+SHL r6,r6,1
+SHR r7,r5,31
+BOOL.14 r6,r6,r7
+SHL r5,r5,1
+SUB r4,r4,r13
+JMP @f64h_lsl
+f64h_store:
+JMP @f64h_sticky
+f64h_shr:
+SUB r4,r1,r4
+ST r4,r0,#F64S_DEXP
+LD r5,r0,#F64S_M0
+LD r6,r0,#F64S_M1
+f64h_rsl:
+CMP r4,r0
+JMP[EQ] @f64h_rdone
+SHR r5,r5,1
+MOVI r7,1
+BOOL.8 r7,r6,r7
+SHL r7,r7,31
+BOOL.14 r5,r5,r7
+SHR r6,r6,1
+SUB r4,r4,r13
+JMP @f64h_rsl
+f64h_rdone:
+; mant56 low bits already hold the guard; fold bits below it into bit0
+LD r8,r0,#F64S_DEXP
+ADDI r8,r8,2
+MOVI r9,1
+MOVI r10,0
+f64h_msh:
+CMP r10,r8
+JMP[EQ] @f64h_mdone
+SHL r9,r9,1
+ADD r10,r10,r13
+JMP @f64h_msh
+f64h_mdone:
+SUB r9,r9,r13
+LD r10,r0,#F64S_M0
+BOOL.8 r10,r10,r9
+CMP r10,r0
+JMP[EQ] @f64h_nost
+BOOL.14 r5,r5,r13
+f64h_nost:
+f64h_sticky:
+LD r8,r0,#F64S_DROP
+CMP r8,r0
+JMP[EQ] @f64h_sticky_done
+LD r8,r0,#F64S_FIRST
+CMP r8,r0
+JMP[NE] @f64h_sticky_set
+LD r8,r0,#F64S_STICK
+CMP r8,r0
+JMP[EQ] @f64h_sticky_done
+f64h_sticky_set:
+BOOL.14 r5,r5,r13
+f64h_sticky_done:
+ST r5,r0,#F64_MLO
+ST r6,r0,#F64_MHI
+f64h_pack:
+ST r3,r0,#F64_E
+LD r3,r0,#F64S_NEG
+ST r3,r0,#F64_SA
+CALL @f64_pack
+LD r15,r0,#F64S_XRET
+RET
+f64h_zero:
+MOVI r1,0
+MOVI r2,0
+LD r3,r0,#F64S_NEG
+CMP r3,r0
+JMP[EQ] @f64h_zret
+LA r2,0x80000000
+f64h_zret:
+LD r15,r0,#F64S_XRET
+RET
+
 f64_strtod:
 ST r15,r0,#F64S_RET
 ST r1,r0,#F64S_ORIG
@@ -685,6 +795,18 @@ f64s_plus:
 ADDI r1,r1,1
 f64s_start:
 ST r1,r0,#F64S_PTR
+; 0x / 0X introduces a C99 hexadecimal floating constant
+LDB r2,r1,0
+MOVI r9,48
+CMP r2,r9
+JMP[NE] @f64s_special
+LDB r2,r1,1
+MOVI r9,120
+CMP r2,r9
+JMP[EQ] @f64s_hex
+MOVI r9,88
+CMP r2,r9
+JMP[EQ] @f64s_hex
 ; inf / infinity / nan / nan(...) spellings
 f64s_special:
 LDB r2,r1,0
@@ -802,6 +924,184 @@ ST r4,r0,#F64S_END
 MOVI r1,0
 MOVI r2,0
 JMP @f64s_ret
+f64s_hex:
+ADDI r1,r1,2
+f64s_hx_l:
+LDB r2,r1,0
+CMP r2,r0
+JMP[EQ] @f64s_hx_done
+MOVI r9,46
+CMP r2,r9
+JMP[NE] @f64s_hx_digit
+LD r3,r0,#F64S_FRAC
+CMP r3,r0
+JMP[NE] @f64s_hx_done
+MOVI r3,1
+ST r3,r0,#F64S_FRAC
+ADDI r1,r1,1
+JMP @f64s_hx_l
+f64s_hx_digit:
+MOVI r9,48
+CMP r2,r9
+JMP[LT] @f64s_hx_alpha
+MOVI r9,58
+CMP r2,r9
+JMP[LT] @f64s_hx_dec
+f64s_hx_alpha:
+MOVI r9,32
+BOOL.14 r4,r2,r9
+MOVI r9,97
+CMP r4,r9
+JMP[LT] @f64s_hx_done
+MOVI r9,103
+CMP r4,r9
+JMP[GE] @f64s_hx_done
+ADDI r3,r4,-87
+JMP @f64s_hx_have
+f64s_hx_dec:
+ADDI r3,r2,-48
+f64s_hx_have:
+MOVI r4,1
+ST r4,r0,#F64S_ANY
+LD r4,r0,#F64S_FRAC
+CMP r4,r0
+JMP[EQ] @f64s_hx_nofrac
+LD r4,r0,#F64S_FRACD
+ADD r4,r4,r13
+ST r4,r0,#F64S_FRACD
+f64s_hx_nofrac:
+LD r4,r0,#F64S_SIG
+CMP r4,r0
+JMP[NE] @f64s_hx_sig
+CMP r3,r0
+JMP[NE] @f64s_hx_sig
+ADDI r1,r1,1
+JMP @f64s_hx_l
+f64s_hx_sig:
+MOVI r4,1
+ST r4,r0,#F64S_SIG
+LD r4,r0,#F64S_KEPT
+MOVI r5,16
+CMP r4,r5
+JMP[GE] @f64s_hx_drop
+; mant = mant*16 + digit (64-bit)
+LD r5,r0,#F64S_M0
+LD r7,r0,#F64S_M1
+SHR r8,r5,28
+SHL r5,r5,4
+SHL r7,r7,4
+BOOL.14 r7,r7,r8
+ADD r5,r5,r3
+CMP r5,r3
+MOVI r8,0
+MOVI[LT] r8,1
+ADD r7,r7,r8
+ST r5,r0,#F64S_M0
+ST r7,r0,#F64S_M1
+ADD r4,r4,r13
+ST r4,r0,#F64S_KEPT
+ADDI r1,r1,1
+JMP @f64s_hx_l
+f64s_hx_drop:
+LD r5,r0,#F64S_DROP
+CMP r5,r0
+JMP[NE] @f64s_hx_drop_st
+ST r3,r0,#F64S_FIRST
+JMP @f64s_hx_drop_inc
+f64s_hx_drop_st:
+CMP r3,r0
+JMP[EQ] @f64s_hx_drop_inc
+MOVI r6,1
+ST r6,r0,#F64S_STICK
+f64s_hx_drop_inc:
+ADD r5,r5,r13
+ST r5,r0,#F64S_DROP
+ADDI r1,r1,1
+JMP @f64s_hx_l
+f64s_hx_done:
+LD r3,r0,#F64S_ANY
+CMP r3,r0
+JMP[NE] @f64s_hx_exp
+; no hex digits: parse the leading 0 as a decimal
+LD r1,r0,#F64S_PTR
+JMP @f64s_digits
+f64s_hx_exp:
+ST r1,r0,#F64S_END
+LDB r2,r1,0
+MOVI r9,112
+CMP r2,r9
+JMP[EQ] @f64s_hx_pexp
+MOVI r9,80
+CMP r2,r9
+JMP[NE] @f64s_hx_calc
+f64s_hx_pexp:
+ST r1,r0,#F64S_EPOS
+ST r0,r0,#F64S_EDCNT
+ADDI r1,r1,1
+LDB r2,r1,0
+MOVI r9,43
+CMP r2,r9
+JMP[EQ] @f64s_hx_pplus
+MOVI r9,45
+CMP r2,r9
+JMP[NE] @f64s_hx_pdig
+MOVI r3,0
+SUB r3,r0,r13
+ST r3,r0,#F64S_ESIGN
+ADDI r1,r1,1
+JMP @f64s_hx_pdig
+f64s_hx_pplus:
+ADDI r1,r1,1
+f64s_hx_pdig:
+LDB r2,r1,0
+MOVI r9,48
+CMP r2,r9
+JMP[LT] @f64s_hx_pdone
+MOVI r9,57
+CMP r2,r9
+JMP[GT] @f64s_hx_pdone
+LD r3,r0,#F64S_EDIG
+LA r4,100000
+CMP r3,r4
+JMP[GE] @f64s_hx_pnext
+MOVI r9,10
+MUL r3,r3,r9
+ADDI r4,r2,-48
+ADD r3,r3,r4
+ST r3,r0,#F64S_EDIG
+f64s_hx_pnext:
+LD r3,r0,#F64S_EDCNT
+ADD r3,r3,r13
+ST r3,r0,#F64S_EDCNT
+ADDI r1,r1,1
+JMP @f64s_hx_pdig
+f64s_hx_pdone:
+LD r3,r0,#F64S_EDCNT
+CMP r3,r0
+JMP[EQ] @f64s_hx_prestore
+ST r1,r0,#F64S_END
+JMP @f64s_hx_calc
+f64s_hx_prestore:
+LD r1,r0,#F64S_EPOS
+f64s_hx_calc:
+; exp2 = 4*(drop - fraction hex digits) + p exponent
+LD r3,r0,#F64S_DROP
+LD r4,r0,#F64S_FRACD
+SUB r3,r3,r4
+SHL r3,r3,2
+LD r4,r0,#F64S_EDIG
+LD r5,r0,#F64S_ESIGN
+CMPS r5,r0
+JMP[GE] @f64s_hx_epos
+SUB r4,r0,r4
+f64s_hx_epos:
+ADD r3,r3,r4
+ST r3,r0,#F64S_EXP
+LD r1,r0,#F64S_M0
+LD r2,r0,#F64S_M1
+CALL @f64_hex_pack
+JMP @f64s_ret
+
 f64s_digits:
 LDB r2,r1,0
 MOVI r9,48
