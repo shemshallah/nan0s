@@ -804,3 +804,242 @@ Qed.
 
 Print Assumptions Scan6_k_state5.
 Print Assumptions Scan7_pc_state5.
+
+
+(** ** Symbol-test frontier for the state-5 rows *)
+
+Definition Sym1 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Scan7 c K j r7 r9) (pLD 9 7 1).
+Definition Sym2 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (Sym1 c K j r7 r9) (pCMP 9 4).
+
+Lemma Scan7_regN7 :
+  forall c K j r7 r9,
+    lget_regN (lp_reg (Scan7 c K j r7 r9)) 7 =
+    lget_regN (lp_reg (Scan4 c K j r7 r9)) 7.
+Proof.
+  intros. unfold Scan7. rewrite lp_exec_jmp_regN.
+  unfold Scan6. rewrite lp_exec_cmp_regN.
+  unfold Scan5. rewrite (lp_exec_ld_regN_neq _ 9 7 0 7) by lia.
+  reflexivity.
+Qed.
+
+Lemma Scan7_reg7 :
+  forall c K j r7 r9, j < 48 ->
+    lget_reg (lp_reg (Scan7 c K j r7 r9)) 7 = j * 8 + 104.
+Proof.
+  intros. unfold lget_reg. rewrite (Scan7_regN7 c K j r7 r9).
+  apply (Scan4_reg7_48 c K j r7 r9 H).
+Qed.
+
+Lemma Scan7_mem :
+  forall c K j r7 r9, lp_mem (Scan7 c K j r7 r9) = lp_mem (S30 c K).
+Proof.
+  intros. unfold Scan7. rewrite literal_lp_mem_pJMP.
+  unfold Scan6. rewrite literal_lp_mem_pCMP.
+  unfold Scan5. rewrite literal_lp_mem_pLD.
+  apply (Scan4_mem c K j r7 r9).
+Qed.
+
+Lemma Sym1_pc :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_pc (Sym1 c K j r7 r9) = 55.
+Proof.
+  intros. unfold Sym1.
+  change (S (lp_pc (Scan7 c K j r7 r9)) = 55).
+  rewrite (Scan7_pc_state5 c K j r7 r9 H H0). reflexivity.
+Qed.
+
+Lemma Sym1_halted :
+  forall c K j r7 r9, lp_halted (Sym1 c K j r7 r9) = false.
+Proof.
+  intros. unfold Sym1. rewrite lp_exec_ld_halted.
+  exact (Scan7_halted c K j r7 r9).
+Qed.
+
+Lemma Sym1_length :
+  forall c K j r7 r9, List.length (lp_reg (Sym1 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Sym1. rewrite lp_exec_reg_length.
+  exact (Scan7_length c K j r7 r9).
+Qed.
+
+Lemma Sym1_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Sym1 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Sym1. rewrite literal_lp_mem_pLD.
+  exact (Scan7_decode c K j r7 r9 pc H).
+Qed.
+
+Lemma Sym1_regN9 :
+  forall c K j r7 r9, j < 48 ->
+    lget_regN (lp_reg (Sym1 c K j r7 r9)) 9 =
+    word_payload
+      (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j + 1)).
+Proof.
+  intros c K j r7 r9 Hj. unfold Sym1.
+  change (lget_regN
+    (lset_word (lp_reg (Scan7 c K j r7 r9)) 9
+      (word_payload (mem_get (lp_mem (Scan7 c K j r7 r9))
+        (lget_reg (lp_reg (Scan7 c K j r7 r9)) 7 + 1)))) 9 =
+    word_payload
+      (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j + 1))).
+  rewrite (lget_regN_lset_word_eq _ 9 _)
+    by (rewrite Scan7_length; lia).
+  rewrite (Scan7_reg7 c K j r7 r9 Hj).
+  change (word_payload
+    (mem_get (lp_mem (Scan7 c K j r7 r9)) (j * 8 + 104 + 1)) =
+    word_payload
+      (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j + 1))).
+  replace (j * 8 + 104 + 1)
+    with (fixture_table_base + 8 * j + 1)
+    by (unfold fixture_table_base; lia).
+  rewrite (Scan7_mem c K j r7 r9).
+  reflexivity.
+Qed.
+
+Lemma Sym2_pc :
+  forall c K j r7 r9, lp_pc (Sym2 c K j r7 r9) = 56.
+Proof.
+  intros. unfold Sym2.
+  change (S (lp_pc (Sym1 c K j r7 r9)) = 56).
+  rewrite (Sym1_pc c K j r7 r9 ltac:(lia) ltac:(lia)). reflexivity.
+Qed.
+
+Lemma Sym2_halted :
+  forall c K j r7 r9, lp_halted (Sym2 c K j r7 r9) = false.
+Proof.
+  intros. unfold Sym2. rewrite lp_exec_cmp_halted.
+  exact (Sym1_halted c K j r7 r9).
+Qed.
+
+Lemma Sym2_length :
+  forall c K j r7 r9, List.length (lp_reg (Sym2 c K j r7 r9)) = 16.
+Proof.
+  intros. unfold Sym2. rewrite lp_exec_reg_length.
+  exact (Sym1_length c K j r7 r9).
+Qed.
+
+Lemma Sym2_decode :
+  forall c K j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (Sym2 c K j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold Sym2. rewrite literal_lp_mem_pCMP.
+  exact (Sym1_decode c K j r7 r9 pc H).
+Qed.
+
+Print Assumptions Sym1_regN9.
+
+(** ** Nine-step state-5 certificate through the symbol test *)
+
+Lemma Scan_match_nine_safe :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_run_safe 9 (Scan c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48.
+  change (lp_run_safe (S 8) (Scan c K j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_S.
+  - exact (Scan_halted c K j r7 r9).
+  - rewrite (Scan_pc c K j r7 r9).
+    rewrite (Scan_decode c K j r7 r9 47) by lia. reflexivity.
+  - rewrite (Scan_pc c K j r7 r9). reflexivity.
+  - apply LPInstrSide_cmp; lia.
+  - change (lp_run_safe 8 (Scan1 c K j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_S.
+    -- exact (Scan1_halted c K j r7 r9).
+    -- rewrite (Scan1_pc c K j r7 r9).
+      rewrite (Scan1_decode c K j r7 r9 48) by lia. reflexivity.
+    -- rewrite (Scan1_pc c K j r7 r9). reflexivity.
+    -- apply LPInstrSide_jmp.
+      rewrite (Scan1_k_48 c K j r7 r9 H48). lia.
+    -- change (lp_run_safe 7 (Scan2 c K j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_S.
+      --- exact (Scan2_halted c K j r7 r9).
+      --- rewrite (Scan2_pc_48 c K j r7 r9 ltac:(lia)).
+        rewrite (Scan2_decode c K j r7 r9 49) by lia. reflexivity.
+      --- rewrite (Scan2_pc_48 c K j r7 r9 ltac:(lia)). reflexivity.
+      --- apply LPInstrSide_shl_local; [lia|lia|lia|lia|].
+        rewrite (Scan2_regN8 c K j r7 r9).
+        rewrite Nat2N.id.
+        change (j * 8 < 2 ^ 32).
+        apply scan_mul8_lt_two32_48. exact H48.
+      --- change (lp_run_safe 6 (Scan3 c K j r7 r9) fixture_prog_full).
+        eapply lp_run_safe_S.
+        ---- exact (Scan3_halted c K j r7 r9).
+        ---- rewrite (Scan3_pc_48 c K j r7 r9 ltac:(lia)).
+          rewrite (Scan3_decode c K j r7 r9 50) by lia. reflexivity.
+        ---- rewrite (Scan3_pc_48 c K j r7 r9 ltac:(lia)). reflexivity.
+        ---- apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+          rewrite (Scan3_regN7 c K j r7 r9).
+          rewrite (Scan3_regN5 c K j r7 r9).
+          rewrite (scan_to_nat_shl_48 j H48).
+          rewrite Nat2N.id.
+          change (j * 8 + 104 < 2 ^ 32).
+          apply scan_add104_lt_two32_48. exact H48.
+        ---- change (lp_run_safe 5 (Scan4 c K j r7 r9) fixture_prog_full).
+          eapply lp_run_safe_S.
+          ----- exact (Scan4_halted c K j r7 r9).
+          ----- rewrite (Scan4_pc_48 c K j r7 r9 ltac:(lia)).
+            rewrite (Scan4_decode c K j r7 r9 51) by lia. reflexivity.
+          ----- rewrite (Scan4_pc_48 c K j r7 r9 ltac:(lia)). reflexivity.
+          ----- apply LPInstrSide_ld; lia.
+          ----- change (lp_run_safe 4 (Scan5 c K j r7 r9) fixture_prog_full).
+            eapply lp_run_safe_S.
+            ------ exact (Scan5_halted c K j r7 r9).
+            ------ rewrite (Scan5_pc_48 c K j r7 r9 ltac:(lia)).
+              rewrite (Scan5_decode c K j r7 r9 52) by lia. reflexivity.
+            ------ rewrite (Scan5_pc_48 c K j r7 r9 ltac:(lia)). reflexivity.
+            ------ apply LPInstrSide_cmp; lia.
+            ------ change (lp_run_safe 3 (Scan6 c K j r7 r9) fixture_prog_full).
+              eapply lp_run_safe_S.
+              ------- exact (Scan6_halted c K j r7 r9).
+              ------- rewrite (Scan6_pc_48 c K j r7 r9 ltac:(lia)).
+                rewrite (Scan6_decode c K j r7 r9 53) by lia. reflexivity.
+              ------- rewrite (Scan6_pc_48 c K j r7 r9 ltac:(lia)). reflexivity.
+              ------- apply LPInstrSide_jmp.
+                rewrite (Scan6_k_state5 c K j r7 r9 H40 H48). lia.
+              ------- change (lp_run_safe 2 (Scan7 c K j r7 r9) fixture_prog_full).
+                eapply lp_run_safe_S.
+                -------- exact (Scan7_halted c K j r7 r9).
+                -------- rewrite (Scan7_pc_state5 c K j r7 r9 H40 H48).
+                  rewrite (Scan7_decode c K j r7 r9 54) by lia. reflexivity.
+                -------- rewrite (Scan7_pc_state5 c K j r7 r9 H40 H48). reflexivity.
+                -------- apply LPInstrSide_ld; lia.
+                -------- change (lp_run_safe 1 (Sym1 c K j r7 r9) fixture_prog_full).
+                  eapply lp_run_safe_S.
+                  --------- exact (Sym1_halted c K j r7 r9).
+                  --------- rewrite (Sym1_pc c K j r7 r9 H40 H48).
+                    rewrite (Sym1_decode c K j r7 r9 55) by lia. reflexivity.
+                  --------- rewrite (Sym1_pc c K j r7 r9 H40 H48). reflexivity.
+                  --------- apply LPInstrSide_cmp; lia.
+                  --------- change (lp_run_safe 0 (Sym2 c K j r7 r9) fixture_prog_full).
+                    cbn. exact I.
+Qed.
+
+Lemma lp_run_safe_390 :
+  forall c K, lp_run_safe 390 (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K.
+  destruct (lp_run_381_exists c K) as [r7 [r9 Heq]].
+  change (lp_run_safe (381 + 9) (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 381) (b := 9).
+  - apply lp_run_safe_39_plus_scan.
+  - rewrite Heq.
+    apply (Scan_match_nine_safe c K 40 r7 r9); lia.
+Qed.
+
+Theorem bounded_window_bridge_390 :
+  forall c K,
+    Rlp (lp_run 390 (lp_load_window c K))
+        (vm_run_p 390 fixture_prog_full (vm_of_lp (lp_load_window c K))) /\
+    List.length (lp_reg (lp_run 390 (lp_load_window c K))) = 16 /\
+    MemP_wf (lp_mem (lp_run 390 (lp_load_window c K))).
+Proof.
+  intros c K. apply bounded_window_bridge.
+  apply lp_run_safe_390.
+Qed.
+
+Print Assumptions bounded_window_bridge_390.
