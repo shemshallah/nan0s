@@ -1903,14 +1903,13 @@ Proof.
       apply (f_equal N.to_nat) in H.
       rewrite Nat2N.id in H. rewrite Nat2N.id in H. lia. }
     replace (12 * (d + 1) + 10) with (12 + (12 * d + 10)) by lia.
-    replace (40 + s - (d + 1)) with (40 + s - d - 1) by lia.
     eapply lp_run_safe_append with (a := 12) (b := 12 * d + 10).
-    + apply (Scan_state5_cycle_safe c K (40 + s - d - 1) r7 r9
-        ltac:(lia) ltac:(lia) Hneq).
-    + destruct (Scan_state5_cycle_run c K (40 + s - d - 1) r7 r9
-        ltac:(lia) ltac:(lia) Hneq) as [r7' [r9' Heq]].
+    + apply (Scan_state5_cycle_safe c K (40 + s - (d + 1)) r7 r9
+        Hj40 Hj48 Hneq).
+    + destruct (Scan_state5_cycle_run c K (40 + s - (d + 1)) r7 r9
+        Hj40 Hj48 Hneq) as [r7' [r9' Heq]].
       rewrite Heq.
-      replace (40 + s - d - 1 + 1) with (40 + s - d) by lia.
+      replace (40 + s - (d + 1) + 1) with (40 + s - d) by lia.
       apply (IH r7' r9' H8 ltac:(lia) Hsym).
 Qed.
 
