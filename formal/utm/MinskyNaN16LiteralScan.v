@@ -1952,9 +1952,9 @@ Proof.
     rewrite Heq_1.
     change (lp_run_safe (12 + 10) (Scan c K 41 r7_1 r9_1) fixture_prog_full).
     apply (lp_run_safe_append_Scan 12 10 c K 41 r7_1 r9_1).
-    - apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
+    -- apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
         [lia|lia| apply (scan_row_neq c K 2 1 ltac:(lia) Hsym)].
-    - destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
+    -- destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
         (scan_row_neq c K 2 1 ltac:(lia) Hsym)) as [r7_2 [r9_2 Heq_2]].
       rewrite Heq_2.
       apply (Scan_match_safe_ten c K 42 r7_2 r9_2);
@@ -1976,16 +1976,16 @@ Proof.
     rewrite Heq_1.
     change (lp_run_safe (12 + 22) (Scan c K 41 r7_1 r9_1) fixture_prog_full).
     apply (lp_run_safe_append_Scan 12 22 c K 41 r7_1 r9_1).
-    - apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
+    -- apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
         [lia|lia| apply (scan_row_neq c K 3 1 ltac:(lia) Hsym)].
-    - destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
+    -- destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
         (scan_row_neq c K 3 1 ltac:(lia) Hsym)) as [r7_2 [r9_2 Heq_2]].
       rewrite Heq_2.
       change (lp_run_safe (12 + 10) (Scan c K 42 r7_2 r9_2) fixture_prog_full).
       apply (lp_run_safe_append_Scan 12 10 c K 42 r7_2 r9_2).
-      - apply (Scan_state5_cycle_safe c K 42 r7_2 r9_2);
+      --- apply (Scan_state5_cycle_safe c K 42 r7_2 r9_2);
           [lia|lia| apply (scan_row_neq c K 3 2 ltac:(lia) Hsym)].
-      - destruct (Scan_state5_cycle_run c K 42 r7_2 r9_2 ltac:(lia) ltac:(lia)
+      --- destruct (Scan_state5_cycle_run c K 42 r7_2 r9_2 ltac:(lia) ltac:(lia)
           (scan_row_neq c K 3 2 ltac:(lia) Hsym)) as [r7_3 [r9_3 Heq_3]].
         rewrite Heq_3.
         apply (Scan_match_safe_ten c K 43 r7_3 r9_3);
@@ -2007,23 +2007,23 @@ Proof.
     rewrite Heq_1.
     change (lp_run_safe (12 + 34) (Scan c K 41 r7_1 r9_1) fixture_prog_full).
     apply (lp_run_safe_append_Scan 12 34 c K 41 r7_1 r9_1).
-    - apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
+    -- apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
         [lia|lia| apply (scan_row_neq c K 4 1 ltac:(lia) Hsym)].
-    - destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
+    -- destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
         (scan_row_neq c K 4 1 ltac:(lia) Hsym)) as [r7_2 [r9_2 Heq_2]].
       rewrite Heq_2.
       change (lp_run_safe (12 + 22) (Scan c K 42 r7_2 r9_2) fixture_prog_full).
       apply (lp_run_safe_append_Scan 12 22 c K 42 r7_2 r9_2).
-      - apply (Scan_state5_cycle_safe c K 42 r7_2 r9_2);
+      --- apply (Scan_state5_cycle_safe c K 42 r7_2 r9_2);
           [lia|lia| apply (scan_row_neq c K 4 2 ltac:(lia) Hsym)].
-      - destruct (Scan_state5_cycle_run c K 42 r7_2 r9_2 ltac:(lia) ltac:(lia)
+      --- destruct (Scan_state5_cycle_run c K 42 r7_2 r9_2 ltac:(lia) ltac:(lia)
           (scan_row_neq c K 4 2 ltac:(lia) Hsym)) as [r7_3 [r9_3 Heq_3]].
         rewrite Heq_3.
         change (lp_run_safe (12 + 10) (Scan c K 43 r7_3 r9_3) fixture_prog_full).
         apply (lp_run_safe_append_Scan 12 10 c K 43 r7_3 r9_3).
-        - apply (Scan_state5_cycle_safe c K 43 r7_3 r9_3);
+        ---- apply (Scan_state5_cycle_safe c K 43 r7_3 r9_3);
             [lia|lia| apply (scan_row_neq c K 4 3 ltac:(lia) Hsym)].
-        - destruct (Scan_state5_cycle_run c K 43 r7_3 r9_3 ltac:(lia) ltac:(lia)
+        ---- destruct (Scan_state5_cycle_run c K 43 r7_3 r9_3 ltac:(lia) ltac:(lia)
             (scan_row_neq c K 4 3 ltac:(lia) Hsym)) as [r7_4 [r9_4 Heq_4]].
           rewrite Heq_4.
           apply (Scan_match_safe_ten c K 44 r7_4 r9_4);
@@ -2045,30 +2045,30 @@ Proof.
     rewrite Heq_1.
     change (lp_run_safe (12 + 46) (Scan c K 41 r7_1 r9_1) fixture_prog_full).
     apply (lp_run_safe_append_Scan 12 46 c K 41 r7_1 r9_1).
-    - apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
+    -- apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
         [lia|lia| apply (scan_row_neq c K 5 1 ltac:(lia) Hsym)].
-    - destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
+    -- destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
         (scan_row_neq c K 5 1 ltac:(lia) Hsym)) as [r7_2 [r9_2 Heq_2]].
       rewrite Heq_2.
       change (lp_run_safe (12 + 34) (Scan c K 42 r7_2 r9_2) fixture_prog_full).
       apply (lp_run_safe_append_Scan 12 34 c K 42 r7_2 r9_2).
-      - apply (Scan_state5_cycle_safe c K 42 r7_2 r9_2);
+      --- apply (Scan_state5_cycle_safe c K 42 r7_2 r9_2);
           [lia|lia| apply (scan_row_neq c K 5 2 ltac:(lia) Hsym)].
-      - destruct (Scan_state5_cycle_run c K 42 r7_2 r9_2 ltac:(lia) ltac:(lia)
+      --- destruct (Scan_state5_cycle_run c K 42 r7_2 r9_2 ltac:(lia) ltac:(lia)
           (scan_row_neq c K 5 2 ltac:(lia) Hsym)) as [r7_3 [r9_3 Heq_3]].
         rewrite Heq_3.
         change (lp_run_safe (12 + 22) (Scan c K 43 r7_3 r9_3) fixture_prog_full).
         apply (lp_run_safe_append_Scan 12 22 c K 43 r7_3 r9_3).
-        - apply (Scan_state5_cycle_safe c K 43 r7_3 r9_3);
+        ---- apply (Scan_state5_cycle_safe c K 43 r7_3 r9_3);
             [lia|lia| apply (scan_row_neq c K 5 3 ltac:(lia) Hsym)].
-        - destruct (Scan_state5_cycle_run c K 43 r7_3 r9_3 ltac:(lia) ltac:(lia)
+        ---- destruct (Scan_state5_cycle_run c K 43 r7_3 r9_3 ltac:(lia) ltac:(lia)
             (scan_row_neq c K 5 3 ltac:(lia) Hsym)) as [r7_4 [r9_4 Heq_4]].
           rewrite Heq_4.
           change (lp_run_safe (12 + 10) (Scan c K 44 r7_4 r9_4) fixture_prog_full).
           apply (lp_run_safe_append_Scan 12 10 c K 44 r7_4 r9_4).
-          - apply (Scan_state5_cycle_safe c K 44 r7_4 r9_4);
+          ----- apply (Scan_state5_cycle_safe c K 44 r7_4 r9_4);
               [lia|lia| apply (scan_row_neq c K 5 4 ltac:(lia) Hsym)].
-          - destruct (Scan_state5_cycle_run c K 44 r7_4 r9_4 ltac:(lia) ltac:(lia)
+          ----- destruct (Scan_state5_cycle_run c K 44 r7_4 r9_4 ltac:(lia) ltac:(lia)
               (scan_row_neq c K 5 4 ltac:(lia) Hsym)) as [r7_5 [r9_5 Heq_5]].
             rewrite Heq_5.
             apply (Scan_match_safe_ten c K 45 r7_5 r9_5);
@@ -2090,37 +2090,37 @@ Proof.
     rewrite Heq_1.
     change (lp_run_safe (12 + 58) (Scan c K 41 r7_1 r9_1) fixture_prog_full).
     apply (lp_run_safe_append_Scan 12 58 c K 41 r7_1 r9_1).
-    - apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
+    -- apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
         [lia|lia| apply (scan_row_neq c K 6 1 ltac:(lia) Hsym)].
-    - destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
+    -- destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
         (scan_row_neq c K 6 1 ltac:(lia) Hsym)) as [r7_2 [r9_2 Heq_2]].
       rewrite Heq_2.
       change (lp_run_safe (12 + 46) (Scan c K 42 r7_2 r9_2) fixture_prog_full).
       apply (lp_run_safe_append_Scan 12 46 c K 42 r7_2 r9_2).
-      - apply (Scan_state5_cycle_safe c K 42 r7_2 r9_2);
+      --- apply (Scan_state5_cycle_safe c K 42 r7_2 r9_2);
           [lia|lia| apply (scan_row_neq c K 6 2 ltac:(lia) Hsym)].
-      - destruct (Scan_state5_cycle_run c K 42 r7_2 r9_2 ltac:(lia) ltac:(lia)
+      --- destruct (Scan_state5_cycle_run c K 42 r7_2 r9_2 ltac:(lia) ltac:(lia)
           (scan_row_neq c K 6 2 ltac:(lia) Hsym)) as [r7_3 [r9_3 Heq_3]].
         rewrite Heq_3.
         change (lp_run_safe (12 + 34) (Scan c K 43 r7_3 r9_3) fixture_prog_full).
         apply (lp_run_safe_append_Scan 12 34 c K 43 r7_3 r9_3).
-        - apply (Scan_state5_cycle_safe c K 43 r7_3 r9_3);
+        ---- apply (Scan_state5_cycle_safe c K 43 r7_3 r9_3);
             [lia|lia| apply (scan_row_neq c K 6 3 ltac:(lia) Hsym)].
-        - destruct (Scan_state5_cycle_run c K 43 r7_3 r9_3 ltac:(lia) ltac:(lia)
+        ---- destruct (Scan_state5_cycle_run c K 43 r7_3 r9_3 ltac:(lia) ltac:(lia)
             (scan_row_neq c K 6 3 ltac:(lia) Hsym)) as [r7_4 [r9_4 Heq_4]].
           rewrite Heq_4.
           change (lp_run_safe (12 + 22) (Scan c K 44 r7_4 r9_4) fixture_prog_full).
           apply (lp_run_safe_append_Scan 12 22 c K 44 r7_4 r9_4).
-          - apply (Scan_state5_cycle_safe c K 44 r7_4 r9_4);
+          ----- apply (Scan_state5_cycle_safe c K 44 r7_4 r9_4);
               [lia|lia| apply (scan_row_neq c K 6 4 ltac:(lia) Hsym)].
-          - destruct (Scan_state5_cycle_run c K 44 r7_4 r9_4 ltac:(lia) ltac:(lia)
+          ----- destruct (Scan_state5_cycle_run c K 44 r7_4 r9_4 ltac:(lia) ltac:(lia)
               (scan_row_neq c K 6 4 ltac:(lia) Hsym)) as [r7_5 [r9_5 Heq_5]].
             rewrite Heq_5.
             change (lp_run_safe (12 + 10) (Scan c K 45 r7_5 r9_5) fixture_prog_full).
             apply (lp_run_safe_append_Scan 12 10 c K 45 r7_5 r9_5).
-            - apply (Scan_state5_cycle_safe c K 45 r7_5 r9_5);
+            ------ apply (Scan_state5_cycle_safe c K 45 r7_5 r9_5);
                 [lia|lia| apply (scan_row_neq c K 6 5 ltac:(lia) Hsym)].
-            - destruct (Scan_state5_cycle_run c K 45 r7_5 r9_5 ltac:(lia) ltac:(lia)
+            ------ destruct (Scan_state5_cycle_run c K 45 r7_5 r9_5 ltac:(lia) ltac:(lia)
                 (scan_row_neq c K 6 5 ltac:(lia) Hsym)) as [r7_6 [r9_6 Heq_6]].
               rewrite Heq_6.
               apply (Scan_match_safe_ten c K 46 r7_6 r9_6);
@@ -2142,44 +2142,44 @@ Proof.
     rewrite Heq_1.
     change (lp_run_safe (12 + 70) (Scan c K 41 r7_1 r9_1) fixture_prog_full).
     apply (lp_run_safe_append_Scan 12 70 c K 41 r7_1 r9_1).
-    - apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
+    -- apply (Scan_state5_cycle_safe c K 41 r7_1 r9_1);
         [lia|lia| apply (scan_row_neq c K 7 1 ltac:(lia) Hsym)].
-    - destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
+    -- destruct (Scan_state5_cycle_run c K 41 r7_1 r9_1 ltac:(lia) ltac:(lia)
         (scan_row_neq c K 7 1 ltac:(lia) Hsym)) as [r7_2 [r9_2 Heq_2]].
       rewrite Heq_2.
       change (lp_run_safe (12 + 58) (Scan c K 42 r7_2 r9_2) fixture_prog_full).
       apply (lp_run_safe_append_Scan 12 58 c K 42 r7_2 r9_2).
-      - apply (Scan_state5_cycle_safe c K 42 r7_2 r9_2);
+      --- apply (Scan_state5_cycle_safe c K 42 r7_2 r9_2);
           [lia|lia| apply (scan_row_neq c K 7 2 ltac:(lia) Hsym)].
-      - destruct (Scan_state5_cycle_run c K 42 r7_2 r9_2 ltac:(lia) ltac:(lia)
+      --- destruct (Scan_state5_cycle_run c K 42 r7_2 r9_2 ltac:(lia) ltac:(lia)
           (scan_row_neq c K 7 2 ltac:(lia) Hsym)) as [r7_3 [r9_3 Heq_3]].
         rewrite Heq_3.
         change (lp_run_safe (12 + 46) (Scan c K 43 r7_3 r9_3) fixture_prog_full).
         apply (lp_run_safe_append_Scan 12 46 c K 43 r7_3 r9_3).
-        - apply (Scan_state5_cycle_safe c K 43 r7_3 r9_3);
+        ---- apply (Scan_state5_cycle_safe c K 43 r7_3 r9_3);
             [lia|lia| apply (scan_row_neq c K 7 3 ltac:(lia) Hsym)].
-        - destruct (Scan_state5_cycle_run c K 43 r7_3 r9_3 ltac:(lia) ltac:(lia)
+        ---- destruct (Scan_state5_cycle_run c K 43 r7_3 r9_3 ltac:(lia) ltac:(lia)
             (scan_row_neq c K 7 3 ltac:(lia) Hsym)) as [r7_4 [r9_4 Heq_4]].
           rewrite Heq_4.
           change (lp_run_safe (12 + 34) (Scan c K 44 r7_4 r9_4) fixture_prog_full).
           apply (lp_run_safe_append_Scan 12 34 c K 44 r7_4 r9_4).
-          - apply (Scan_state5_cycle_safe c K 44 r7_4 r9_4);
+          ----- apply (Scan_state5_cycle_safe c K 44 r7_4 r9_4);
               [lia|lia| apply (scan_row_neq c K 7 4 ltac:(lia) Hsym)].
-          - destruct (Scan_state5_cycle_run c K 44 r7_4 r9_4 ltac:(lia) ltac:(lia)
+          ----- destruct (Scan_state5_cycle_run c K 44 r7_4 r9_4 ltac:(lia) ltac:(lia)
               (scan_row_neq c K 7 4 ltac:(lia) Hsym)) as [r7_5 [r9_5 Heq_5]].
             rewrite Heq_5.
             change (lp_run_safe (12 + 22) (Scan c K 45 r7_5 r9_5) fixture_prog_full).
             apply (lp_run_safe_append_Scan 12 22 c K 45 r7_5 r9_5).
-            - apply (Scan_state5_cycle_safe c K 45 r7_5 r9_5);
+            ------ apply (Scan_state5_cycle_safe c K 45 r7_5 r9_5);
                 [lia|lia| apply (scan_row_neq c K 7 5 ltac:(lia) Hsym)].
-            - destruct (Scan_state5_cycle_run c K 45 r7_5 r9_5 ltac:(lia) ltac:(lia)
+            ------ destruct (Scan_state5_cycle_run c K 45 r7_5 r9_5 ltac:(lia) ltac:(lia)
                 (scan_row_neq c K 7 5 ltac:(lia) Hsym)) as [r7_6 [r9_6 Heq_6]].
               rewrite Heq_6.
               change (lp_run_safe (12 + 10) (Scan c K 46 r7_6 r9_6) fixture_prog_full).
               apply (lp_run_safe_append_Scan 12 10 c K 46 r7_6 r9_6).
-              - apply (Scan_state5_cycle_safe c K 46 r7_6 r9_6);
+              ------- apply (Scan_state5_cycle_safe c K 46 r7_6 r9_6);
                   [lia|lia| apply (scan_row_neq c K 7 6 ltac:(lia) Hsym)].
-              - destruct (Scan_state5_cycle_run c K 46 r7_6 r9_6 ltac:(lia) ltac:(lia)
+              ------- destruct (Scan_state5_cycle_run c K 46 r7_6 r9_6 ltac:(lia) ltac:(lia)
                   (scan_row_neq c K 7 6 ltac:(lia) Hsym)) as [r7_7 [r9_7 Heq_7]].
                 rewrite Heq_7.
                 apply (Scan_match_safe_ten c K 47 r7_7 r9_7);
