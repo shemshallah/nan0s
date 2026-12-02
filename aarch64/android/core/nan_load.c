@@ -16,15 +16,21 @@ static uint32_t rd32le(const uint8_t *p) {
 }
 int nan_load_image(nan_vm *v, const uint8_t *img, size_t len) {
   if (len < 0x2200 + 8) return -1;
+  /* Two layouts exist: the legacy floppy keeps the guest at 0x2200
+     (512 boot + 8 KiB kernel), while the F16b product image reserves the
+     full 64 KiB kernel window (manifest at 0xF000) and starts the guest
+     at 0x10200.  Pick the offset from the manifest magic. */
+  size_t off = 0x2200;
+  if (len >= 0xF000 + 4 && !memcmp(img + 0xF000, "NMAN", 4)) off = 0x10200;
   /* mkimg writes the guest word count at 504 (LE32), before the 55 AA
      signature. Older images have zero there; fall back to the file size. */
   size_t n = 0;
   if (len >= 512 && img[510] == 0x55 && img[511] == 0xAA) {
     uint32_t hdr = rd32le(img + 504);
-    if (hdr && hdr <= v->mem_words && 0x2200 + (size_t)hdr * 8 <= len) n = hdr;
+    if (hdr && hdr <= v->mem_words && off + (size_t)hdr * 8 <= len) n = hdr;
   }
-  if (!n) { n = (len - 0x2200) / 8; if (n > v->mem_words) n = v->mem_words; }
-  return nan_load_words(v, img + 0x2200, n * 8);
+  if (!n) { n = (len - off) / 8; if (n > v->mem_words) n = v->mem_words; }
+  return nan_load_words(v, img + off, n * 8);
 }
 static int hexn(const char *s, int n, uint32_t *out) {
   uint32_t x = 0;

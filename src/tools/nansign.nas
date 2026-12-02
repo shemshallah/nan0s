@@ -21,9 +21,9 @@ JMP @main
 .equ BBUF 0x3F000
 .equ KBUF 0x40000
 .equ GBUF 0x80000
-.equ HB   0x184000
-.equ HK   0x184008
-.equ HG   0x184010
+.equ HB   0x610200
+.equ HK   0x610208
+.equ HG   0x610210
 .equ HBB  0x610000
 .equ HKB  0x610020
 .equ HGB  0x610040
@@ -152,19 +152,19 @@ CALL @hs
 
 ; ---- build id = first 4 bytes of SHA256 of the three hex digest lines ----
 LA r11,#BIDTB
-LA r12,#HBB
+LA r12,#HB
 MOVI r10,32
 CALL @hex32
 MOVI r1,10
 STB r1,r11,0
 ADDI r11,r11,1
-LA r12,#HKB
+LA r12,#HK
 MOVI r10,32
 CALL @hex32
 MOVI r1,10
 STB r1,r11,0
 ADDI r11,r11,1
-LA r12,#HGB
+LA r12,#HG
 MOVI r10,32
 CALL @hex32
 MOVI r1,10
