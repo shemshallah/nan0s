@@ -58,8 +58,8 @@ for f in $FILES; do
       ;;
     src/dbg/*|src/tests/ndbg_*|tools/ndbg*.sh)
       add "ndbg ndbg_diff ndbg_mon ndbg_img" ;;
-    src/lib/f64.nas|src/tests/f64_test.nas|tools/f64_gate.sh)
-      add "f64_gate f64_int_gate f64_add_gate" ;;
+    src/lib/f64.nas|src/tests/f64_*.nas|tools/f64_*.sh)
+      add "f64_gate f64_int_gate f64_add_gate f64_mul_gate f64_div_gate f64_cmp_gate f64_sqrt_gate" ;;
     src/lib/ncc.nas|src/lib/ppexpr.nas|src/lib/mpp.nas|src/lib/wide*.nas|src/lib/vscanf.nas|src/lib/iso*.nas|src/lib/mathx.nas|src/prog/nasm0_tables.nas|src/tools/disasm.nas|src/tests/ctests/*|src/tests/ncc_*)
       add "$COMPILER" ;;
     aarch64/android/core/*|aarch64/android/tests/*|aarch64/android/tools/nan_cli.c|aarch64/android/Makefile)

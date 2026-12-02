@@ -472,11 +472,12 @@ Agent rule:
       two-word ABI, varargs and `printf` plumbing are done (phases 1-2);
       phase 3 uses the pair correction for add/sub/mul/div and pair compare;
       phase 4 adds `scanf %lf` pair stores and double-returning
-      `wcstod`/`wcstold`.  Phase 6 has started: `src/lib/f64.nas` implements
-      IEEE binary64 layout, f32<->f64, classification and integer
-      conversions and add/sub (`f64_gate`, `f64_int_gate`, `f64_add_gate`);
-      binary64 mul/div, sqrt, formatting and the ncc representation switch
-      remain.
+      `wcstod`/`wcstold`.  Phase 6 now implements IEEE binary64 layout,
+      f32<->f64, classification, integer conversions, add/sub/mul/div,
+      compare and sqrt in `src/lib/f64.nas` (`f64_gate`, `f64_int_gate`,
+      `f64_add_gate`, `f64_mul_gate`, `f64_div_gate`, `f64_cmp_gate`,
+      `f64_sqrt_gate`); binary64 formatting and the ncc representation
+      switch remain.
 - [ ] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
       struct layout, function ABI, varargs.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.

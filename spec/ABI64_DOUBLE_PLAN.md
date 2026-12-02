@@ -7,10 +7,11 @@ Add/sub/mul/div use the pair correction (`nix_dadd`/`dsub`/`dmul`/`ddiv`),
 comparisons use both words, `scanf %lf` stores a full pair, and
 `wcstod`/`wcstold` return `T_DOUBLE`.  `printf` still formats the `hi` word
 for bit-compatible expected output; true binary64 formatting/arithmetic is
-phase 6.  Phase 6 has started with `src/lib/f64.nas` (binary64 bit layout,
-f32<->f64, classification) and `tools/f64_gate.sh`; fast arithmetic, sqrt,
-conversions and the ncc representation switch are next.  The line references
-below use the
+phase 6.  Phase 6 implements binary64 bit layout, f32<->f64, classification, integer
+conversion, add/sub/mul/div/compare and sqrt in `src/lib/f64.nas`;
+`f64_gate`, `f64_int_gate`, `f64_add_gate`, `f64_mul_gate`, `f64_div_gate`,
+`f64_cmp_gate` and `f64_sqrt_gate` cover them.  Formatting and the ncc
+representation switch remain.  The line references below use the
 pre-phase-1 baseline (`3eee07d`).
 
 Baseline used for line numbers: `3eee07d` ("ncc: 64-bit long long ABI
@@ -843,18 +844,23 @@ the runner; do not silently claim 76. `py_m1` remains an additional gate.
 
 ---
 
-### Phase 6 (optional, required for true binary64) — started
+### Phase 6 (optional, required for true binary64) — arithmetic implemented
 
-Phase 6a/6b are implemented: `src/lib/f64.nas` uses IEEE binary64 `(lo,hi)`
+Phase 6a-6e are implemented: `src/lib/f64.nas` uses IEEE binary64 `(lo,hi)`
 words (bit 0 in the low word), with `f64_f2d`/`f64_d2f`,
-`f64_isnan`/`f64_isinf`, `f64_neg`/`f64_abs`, and integer conversions
-(`f64_i2d`, `f64_u2d`, `f64_ll2d`, `f64_ull2d`, `f64_d2ll`, `f64_d2i`).
-`f64_gate`, `f64_int_gate` and `f64_add_gate` cover the bit layout,
-conversion and add/sub vectors.  Add/sub preserve three guard bits through
-significand alignment and handle signed zero, inf and NaN.  The TCC NaN16
-runtime carries a C reference for `sf_mul`/`sf_div`/`sf_cmp`; the next slice
-ports multiplication/division/comparison to raw NaN assembly and adds
-`f64_sqrt`.
+`f64_isnan`/`f64_isinf`, `f64_neg`/`f64_abs`, integer conversions
+(`f64_i2d`, `f64_u2d`, `f64_ll2d`, `f64_ull2d`, `f64_d2ll`, `f64_d2i`),
+add/sub, mul, div, raw/ordered compare and sqrt.  The gates are `f64_gate`,
+`f64_int_gate`, `f64_add_gate`, `f64_mul_gate`, `f64_div_gate`,
+`f64_cmp_gate` and `f64_sqrt_gate`.  Add/sub preserve three guard bits through
+significand alignment; mul/div use 128-bit limb products, restoring division
+and the same guard/sticky rounding; sqrt uses a restoring integer square root
+of the scaled significand.  Subnormal operands are normalized before division
+and subnormal results round through `f64_pack`.  Signed zero, inf and NaN are
+covered by the vector tables.  The TCC NaN16 runtime's `sf_mul`/`sf_div`/
+`sf_cmp` C reference was the starting point; the raw NaN port additionally
+normalizes subnormal divisors.  Remaining: binary64 `printf`/`strtod`
+formatting and the ncc representation switch.
 
 
 Only if C-conformant `double` is required:
