@@ -1154,6 +1154,7 @@
 .include "ll.nas"
 .include "f64.nas"
 .include "f64_parse.nas"
+.include "f64_fmt.nas"
 .include "qsort.nas"
 .include "setjmp.nas"
 .include "libcx.nas"
@@ -18005,6 +18006,26 @@ ST r2,r0,#W_PF_IDX
 LD r15,r0,#W_B64_RET
 RET
 
+; ni_arg_double64: consume two words at W_PF_IDX, return the binary64
+; pair in r1=lo, r2=hi (the printf argument base has high at +1, low at +2).
+ni_arg_double64:
+ST r15,r0,#W_B64_RET
+LD r1,r0,#W_PF_IDX
+ADDI r1,r1,1
+CALL @ni_arg
+ST r1,r0,#W_B64_HI
+LD r1,r0,#W_PF_IDX
+ADDI r1,r1,2
+CALL @ni_arg
+ST r1,r0,#W_B64_LO
+LD r2,r0,#W_B64_HI
+LD r1,r0,#W_B64_LO
+LD r3,r0,#W_PF_IDX
+ADDI r3,r3,2
+ST r3,r0,#W_PF_IDX
+LD r15,r0,#W_B64_RET
+RET
+
 ; nbi_push_pair: r1=lo, r2=hi -> push hi then lo on the eval stack.
 nbi_push_pair:
 ST r15,r0,#W_B64_RET
@@ -19004,7 +19025,7 @@ MOVI r3,35
 CMP r2,r3
 JMP[NE] @npf_flag_z
 LD r3,r0,#W_PF_FLAGS
-MOVI r4,3
+MOVI r4,4
 BOOL.14 r3,r3,r4
 ST r3,r0,#W_PF_FLAGS
 ADD r1,r1,r13
@@ -19477,10 +19498,8 @@ npf_exp_lc:
 MOVI r2,0
 npf_exp_set:
 ST r2,r0,#W_PF_CASE
-CALL @ni_arg_double
-LD r2,r0,#W_PF_PREC
-CALL @ni_ecalc
-ST r3,r0,#W_PF_LEN
+CALL @ni_arg_double64
+CALL @nf64_e
 LD r2,r0,#W_PF_FLAGS
 MOVI r3,1
 BOOL.8 r2,r2,r3
@@ -19491,7 +19510,7 @@ LD r2,r0,#W_PF_W
 MOVI r3,32
 CALL @ni_field_pre
 npf_e_emit:
-CALL @ni_eemit
+CALL @nf64_emit
 LD r1,r0,#W_PF_LEN
 LD r2,r0,#W_PF_W
 CALL @ni_field_tail
@@ -19662,89 +19681,54 @@ RET
 npf_g:
 MOVI r3,103
 CMP r2,r3
-JMP[NE] @npf_g_up
-MOVI r3,0
-JMP @npf_g_case0
-npf_g_up:
-MOVI r3,1
-npf_g_case0:
-ST r3,r0,#W_PF_CASE
-CALL @ni_gprec
-ST r1,r0,#W_PF_PREC
-CALL @ni_arg_double
-ST r1,r0,#W_PF_VAL
-LD r2,r0,#W_PF_PREC
-SUB r2,r2,r13
-CALL @ni_ecalc
-LD r1,r0,#W_F2EXP
-LD r2,r0,#W_PF_PREC
-LA r3,0xFFFFFFFC
-CMPS r1,r3
-JMP[LT] @npf_g_exp
-CMPS r1,r2
-JMP[GE] @npf_g_exp
-; fixed-point form
-SUB r2,r2,r13
-SUB r2,r2,r1
-LD r1,r0,#W_PF_VAL
-CALL @ni_fcalc
-CALL @ni_gtrim
-CALL @ni_glen_fix
-ST r0,r0,#W_F2TMP
-JMP @npf_g_emit
-npf_g_exp:
-CALL @ni_gtrim
-CALL @ni_glen_exp
-MOVI r1,1
-ST r1,r0,#W_F2TMP
-npf_g_emit:
-; zero-padded form keeps the sign before the zeros
+JMP[NE] @npfg_up
+MOVI r2,0
+JMP @npfg_case
+npfg_up:
+MOVI r2,1
+npfg_case:
+ST r2,r0,#W_PF_CASE
+CALL @ni_arg_double64
+CALL @nf64_g
 LD r2,r0,#W_PF_FLAGS
 MOVI r3,2
 BOOL.8 r2,r2,r3
 CMP r2,r0
-JMP[EQ] @npf_g_space
+JMP[EQ] @npfg_space
 LD r2,r0,#W_PF_FLAGS
 MOVI r3,1
 BOOL.8 r2,r2,r3
 CMP r2,r0
-JMP[NE] @npf_g_space
+JMP[NE] @npfg_space
 LD r1,r0,#W_PF_LEN
 LD r2,r0,#W_PF_W
 CMP r2,r1
-JMP[LE] @npf_g_do
-LD r4,r0,#W_F2NEG
+JMP[LE] @npfg_emit
+LD r4,r0,#W_PF_NEG
 CMP r4,r0
-JMP[EQ] @npf_g_zero
+JMP[EQ] @npfg_zero
 MOVI r1,45
 CALL @ncc_putc
-ST r0,r0,#W_F2NEG
-npf_g_zero:
+ST r0,r0,#W_PF_NEG
+npfg_zero:
 LD r1,r0,#W_PF_W
 LD r2,r0,#W_PF_LEN
 SUB r1,r1,r2
 MOVI r2,48
 CALL @ni_pad
-JMP @npf_g_do
-npf_g_space:
+JMP @npfg_emit
+npfg_space:
 LD r2,r0,#W_PF_FLAGS
 MOVI r3,1
 BOOL.8 r2,r2,r3
 CMP r2,r0
-JMP[NE] @npf_g_do
+JMP[NE] @npfg_emit
 LD r1,r0,#W_PF_LEN
 LD r2,r0,#W_PF_W
 MOVI r3,32
 CALL @ni_field_pre
-npf_g_do:
-LD r1,r0,#W_F2TMP
-CMP r1,r0
-JMP[NE] @npf_g_e
-CALL @ni_femit
-JMP @npf_g_tail
-npf_g_e:
-CALL @ni_eemit
-npf_g_tail:
+npfg_emit:
+CALL @nf64_emit
 LD r1,r0,#W_PF_LEN
 LD r2,r0,#W_PF_W
 CALL @ni_field_tail
@@ -19767,7 +19751,7 @@ RET
 ; ni_gtrim: drop trailing zero fraction digits unless '#' is set
 ni_gtrim:
 LD r1,r0,#W_PF_FLAGS
-MOVI r2,3
+MOVI r2,4
 BOOL.8 r1,r1,r2
 CMP r1,r0
 JMP[NE] @ngt_d
@@ -19845,10 +19829,17 @@ LD r15,r14,0
 RET
 
 npf_float:
-CALL @ni_arg_double
-LD r2,r0,#W_PF_PREC
-CALL @ni_fcalc
-ST r3,r0,#W_PF_LEN
+MOVI r3,70
+CMP r2,r3
+JMP[NE] @npf_f_lc
+MOVI r2,1
+JMP @npf_f_case
+npf_f_lc:
+MOVI r2,0
+npf_f_case:
+ST r2,r0,#W_PF_CASE
+CALL @ni_arg_double64
+CALL @nf64_f
 ; zero padding takes precedence when the '-' flag is not set
 LD r2,r0,#W_PF_FLAGS
 MOVI r3,2
@@ -19864,12 +19855,12 @@ LD r1,r0,#W_PF_LEN
 LD r2,r0,#W_PF_W
 CMP r2,r1
 JMP[LE] @npf_f_emit
-LD r4,r0,#W_F2NEG
+LD r4,r0,#W_PF_NEG
 CMP r4,r0
 JMP[EQ] @npf_f_zero
 MOVI r1,45
 CALL @ncc_putc
-ST r0,r0,#W_F2NEG
+ST r0,r0,#W_PF_NEG
 npf_f_zero:
 LD r1,r0,#W_PF_W
 LD r2,r0,#W_PF_LEN
@@ -19888,7 +19879,7 @@ LD r2,r0,#W_PF_W
 MOVI r3,32
 CALL @ni_field_pre
 npf_f_emit:
-CALL @ni_femit
+CALL @nf64_emit
 LD r1,r0,#W_PF_LEN
 LD r2,r0,#W_PF_W
 CALL @ni_field_tail
