@@ -1836,14 +1836,17 @@ Lemma Scan_state5_cycle_run :
       lp_run 12 (Scan c K j r7 r9) = Scan c K (j + 1) r7' r9'.
 Proof.
   intros c K j r7 r9 H40 H48 Hneq.
-  change (lp_run (9 + 3) (Scan c K j r7 r9) = _).
+  exists (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7),
+         (lget_regN (lp_reg (Sym1 c K j r7 r9)) 9).
+  change (lp_run (9 + 3) (Scan c K j r7 r9) =
+          Scan c K (j + 1)
+            (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7)
+            (lget_regN (lp_reg (Sym1 c K j r7 r9)) 9)).
   rewrite (lp_run_add 9 3 (Scan c K j r7 r9)).
   2: { rewrite (Scan_match_run_nine c K j r7 r9 H40 H48).
        exact (Sym2_halted c K j r7 r9). }
   rewrite (Scan_match_run_nine c K j r7 r9 H40 H48).
   rewrite (Sym2_run_3_neq c K j r7 r9 H40 H48 Hneq).
-  exists (lget_regN (lp_reg (Scan4 c K j r7 r9)) 7),
-         (lget_regN (lp_reg (Sym1 c K j r7 r9)) 9).
   apply (Ret2_eq_Scan c K j r7 r9 H40 H48 Hneq).
 Qed.
 
