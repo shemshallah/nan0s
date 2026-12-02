@@ -1785,7 +1785,7 @@ LD r1,r0,#F64D_Q1
 LA r2,0x00800000
 BOOL.8 r3,r1,r2
 CMP r3,r0
-JMP[NE] @fd_pack
+JMP[NE] @f64fd_pack
 LA r2,0x00400000
 BOOL.8 r3,r1,r2
 CMP r3,r0
@@ -1798,7 +1798,7 @@ ST r2,r0,#F64D_Q1
 LD r1,r0,#F64D_E
 SUB r1,r1,r13
 ST r1,r0,#F64D_E
-JMP @fd_pack
+JMP @f64fd_pack
 fd_shift2:
 LD r1,r0,#F64D_Q0
 LD r2,r0,#F64D_Q1
@@ -1810,7 +1810,7 @@ LD r1,r0,#F64D_E
 SUB r1,r1,r13
 SUB r1,r1,r13
 ST r1,r0,#F64D_E
-fd_pack:
+f64fd_pack:
 LD r1,r0,#F64D_Q0
 LD r2,r0,#F64D_Q1
 BOOL.14 r1,r1,r2
@@ -1827,24 +1827,24 @@ ST r1,r0,#F64_E
 LD r1,r0,#F64D_SIGN
 ST r1,r0,#F64_SA
 CALL @f64_pack
-JMP @fd_done
+JMP @f64fd_done
 fd_inf:
 LD r5,r0,#F64D_SIGN
 SHL r5,r5,31
 LA r6,0x7FF00000
 BOOL.14 r2,r5,r6
 MOVI r1,0
-JMP @fd_done
+JMP @f64fd_done
 fd_zero:
 LD r5,r0,#F64D_SIGN
 SHL r5,r5,31
 ADD r2,r5,r0
 MOVI r1,0
-JMP @fd_done
+JMP @f64fd_done
 fd_nan:
 MOVI r1,0
 LA r2,0x7FF80000
-fd_done:
+f64fd_done:
 LD r15,r0,#F64D_RET
 RET
 

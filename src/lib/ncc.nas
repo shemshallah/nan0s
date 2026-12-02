@@ -1075,6 +1075,9 @@
 .equ L_LEN      0xF01D2
 .equ L_TLINE    0xF01D3
 .equ L_TCAP     0xF01D4
+.equ L_LITWP    0xF01D8
+.equ L_LITBI    0xF01D9
+.equ L_LITBUF   0x3D0000     ; 128 bytes below the IR: literal text for compile-time double
 
 ; parser/interpreter globals
 .equ R_PC       0xF01F4
@@ -2742,7 +2745,16 @@ CMP r1,r2
 JMP[EQ] @lx_chr
 JMP @lx_punct
 lx_num:
+LD r1,r0,#L_WP
+ST r1,r0,#L_LITWP
+LD r1,r0,#L_BI
+ST r1,r0,#L_LITBI
 CALL @scan_num
+LD r1,r0,#L_KIND
+MOVI r2,#K_FLOAT
+CMP r1,r2
+JMP[NE] @lx_fin
+CALL @lit_copy
 JMP @lx_fin
 lx_ident:
 CALL @scan_ident
@@ -3167,6 +3179,38 @@ CALL @lx_get
 CALL @lx_get
 JMP @sw_l
 sw_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; lit_copy: copy the current numeric literal text to L_LITBUF
+lit_copy:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#L_LITWP
+SHL r1,r1,2
+LD r2,r0,#L_LITBI
+ADD r1,r1,r2
+LD r3,r0,#L_WP
+SHL r3,r3,2
+LD r4,r0,#L_BI
+ADD r3,r3,r4
+LA r5,#L_LITBUF
+MOVI r6,0
+lit_cp_l:
+CMP r1,r3
+JMP[GE] @lit_cp_d
+MOVI r7,127
+CMP r6,r7
+JMP[GE] @lit_cp_d
+LDB r7,r1,0
+STB r7,r5,0
+ADD r1,r1,r13
+ADD r5,r5,r13
+ADD r6,r6,r13
+JMP @lit_cp_l
+lit_cp_d:
+STB r0,r5,0
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -10098,7 +10142,36 @@ ST r0,r0,#W_LVAL
 CALL @p_adv
 JMP @pp_done
 pp_flit:
-LD r2,r0,#W_TKA+1
+; Parse the literal text as binary64.  An f/F suffix keeps the lexer's
+; binary32 token; everything else (including l/L) is a double.
+LA r1,#L_LITBUF
+CALL @f64_strtod
+ST r1,r0,#W_DB0
+ST r2,r0,#W_DB1
+ST r3,r0,#W_DB2
+LDB r4,r3,0
+MOVI r5,102
+CMP r4,r5
+JMP[EQ] @pp_flit_f32
+MOVI r5,70
+CMP r4,r5
+JMP[EQ] @pp_flit_f32
+LD r2,r0,#W_DB1
+LA r1,#I_PUSH
+CALL @ir_emit
+LD r2,r0,#W_DB0
+LA r1,#I_PUSH
+CALL @ir_emit
+MOVI r1,#T_DOUBLE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+CALL @p_adv
+JMP @pp_done
+pp_flit_f32:
+LD r1,r0,#W_DB0
+LD r2,r0,#W_DB1
+CALL @f64_d2f
+ADD r2,r1,r0
 LA r1,#I_PUSH
 CALL @ir_emit
 MOVI r1,#T_FLOAT
@@ -10338,6 +10411,30 @@ CALL @px_call_push
 CALL @p_assign
 CALL @px_call_pop
 CALL @p_emit_rv
+ADDI r3,r14,-2
+LD r1,r3,0
+CMP r1,r0
+JMP[NE] @pp_arg_no_bcast
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_KIND
+MOVI r3,#SK_BUILTIN
+CMP r2,r3
+JMP[NE] @pp_arg_no_bcast
+LD r2,r1,#SY_NP
+MOVI r3,0xFFFF
+CMP r2,r3
+JMP[EQ] @pp_arg_no_bcast
+LD r1,r0,#W_ETYPE
+MOVI r2,#T_DOUBLE
+CMP r1,r2
+JMP[NE] @pp_arg_no_bcast
+MOVI r1,#T_FLOAT
+CALL @px_cast_stack
+MOVI r1,#T_FLOAT
+ST r1,r0,#W_ETYPE
+pp_arg_no_bcast:
 CALL @px_arg_cast
 LD r1,r0,#W_ETYPE
 CALL @ty_kind

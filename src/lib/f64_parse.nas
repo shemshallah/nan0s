@@ -364,14 +364,14 @@ LA r4,0x000FFFFF
 BOOL.8 r5,r2,r4
 ST r5,r0,#F64D_MHI
 CMP r3,r0
-JMP[EQ] @f64d_sub
+JMP[EQ] @f64p_sub
 LA r6,0x00100000
 BOOL.14 r5,r5,r6
 ST r5,r0,#F64D_MHI
 ADDI r3,r3,-1075
 ST r3,r0,#F64D_E2
 JMP @f64d_have
-f64d_sub:
+f64p_sub:
 LA r3,-1074
 ST r3,r0,#F64D_E2
 f64d_have:
@@ -570,12 +570,12 @@ CMP r3,r0
 JMP[EQ] @f64d_noround
 LD r4,r0,#F64D_STICK
 CMP r4,r0
-JMP[NE] @f64d_round
+JMP[NE] @f64p_round
 MOVI r4,1
 BOOL.8 r4,r1,r4
 CMP r4,r0
 JMP[EQ] @f64d_noround
-f64d_round:
+f64p_round:
 ADD r1,r1,r13
 CMP r1,r0
 JMP[NE] @f64d_noround

@@ -31,7 +31,7 @@ if [ -z "$FILES" ]; then
   exit 0
 fi
 
-COMPILER="ncc_abi_sizes ncc_abi_ll ncc_abi_double ncc_double_calc ncc_double_io ncc_double_parse ncc_far f64_gate f64_int_gate f64_add_gate ncc_alloc ncc_heap ncc_aligned ncc_headers ncc_ppexpr ncc_torture ncc_donut_exact ncc_macro_text ncc_include ncc_libm_exact ncc_iso_c ncc_ctests ncc_dp4b"
+COMPILER="ncc_literal ncc_abi_sizes ncc_abi_ll ncc_abi_double ncc_double_calc ncc_double_io ncc_double_parse ncc_far f64_gate f64_int_gate f64_add_gate ncc_alloc ncc_heap ncc_aligned ncc_headers ncc_ppexpr ncc_torture ncc_donut_exact ncc_macro_text ncc_include ncc_libm_exact ncc_iso_c ncc_ctests ncc_dp4b"
 m=1
 while [ "$m" -le 62 ]; do
   [ -f "tools/ncc_m$m.sh" ] && COMPILER="$COMPILER ncc_m$m"
@@ -61,7 +61,7 @@ for f in $FILES; do
     src/lib/f64.nas|src/tests/f64_*.nas|tools/f64_*.sh)
       add "f64_gate f64_int_gate f64_add_gate f64_mul_gate f64_div_gate f64_cmp_gate f64_sqrt_gate f64_parse_gate f64_dtoa_gate" ;;
     src/lib/f64_fmt.nas|src/lib/f64_exact.nas|src/lib/f64_parse.nas|src/tests/ncc_fmt_*|src/tests/ncc_hex_*|tools/ncc_fmt_*.sh|tools/ncc_hex_*.sh)
-      add "f64_parse_gate ncc_hex_parse ncc_fmt_e ncc_fmt_fg ncc_fmt_f_exact" ;;
+      add "f64_parse_gate ncc_hex_parse ncc_literal ncc_fmt_e ncc_fmt_fg ncc_fmt_f_exact" ;;
     src/lib/ncc.nas|src/lib/ppexpr.nas|src/lib/mpp.nas|src/lib/wide*.nas|src/lib/vscanf.nas|src/lib/iso*.nas|src/lib/mathx.nas|src/prog/nasm0_tables.nas|src/tools/disasm.nas|src/tests/ctests/*|src/tests/ncc_*)
       add "$COMPILER" ;;
     aarch64/android/core/*|aarch64/android/tests/*|aarch64/android/tools/nan_cli.c|aarch64/android/Makefile)
