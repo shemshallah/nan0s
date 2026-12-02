@@ -911,11 +911,12 @@ Proof.
 Qed.
 
 Lemma Sym2_pc :
-  forall c K j r7 r9, lp_pc (Sym2 c K j r7 r9) = 56.
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lp_pc (Sym2 c K j r7 r9) = 56.
 Proof.
-  intros. unfold Sym2.
+  intros c K j r7 r9 H40 H48. unfold Sym2.
   change (S (lp_pc (Sym1 c K j r7 r9)) = 56).
-  rewrite (Sym1_pc c K j r7 r9 ltac:(lia) ltac:(lia)). reflexivity.
+  rewrite (Sym1_pc c K j r7 r9 H40 H48). reflexivity.
 Qed.
 
 Lemma Sym2_halted :
