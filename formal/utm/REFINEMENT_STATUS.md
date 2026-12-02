@@ -145,8 +145,11 @@ GitHub Actions run does not make them interchangeable.
    frontier as a loop head at row 40.  The state-5 rows 40..47, the
    state-field equality branch, and the symbol-field load/comparison are
    certified through `Scan_match_nine_safe` and
-   `bounded_window_bridge_390`.  The input-dependent symbol branch, the
-   action/move blocks, and the outer loop are the next step.  The full
+   `bounded_window_bridge_390`.  The transition jump at pc 56 is decided
+   (`Sym3_pc_eq` for a matching row and `Sym3_pc_neq` for the next
+   transition).  The non-equality return path, the eight-row induction
+   under the symbol bound, the action/move blocks, and the outer loop
+   are the next step.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
    remain open.

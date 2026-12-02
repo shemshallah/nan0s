@@ -336,9 +336,28 @@ The state-5 block is now certified:
         List.length (lp_reg (lp_run 390 (lp_load_window c K))) = 16 /\
         MemP_wf (lp_mem (lp_run 390 (lp_load_window c K))).
 
-The 390-step frontier is the input-dependent transition jump at pc 56:
-`LD 9 7 1` loads the row's symbol field, and `CMP 9 4` compares it with
-the source tape symbol.  The next step must branch on that comparison.
+The branch decision at the transition jump is now formalized:
+
+    Sym3 := JMP pNE 79 at pc 56.
+
+    table_word_payload_symbol_40_47 :
+      the literal symbol field of row j is N.of_nat (j - 40);
+    scan_table_symbol_40_47 :
+      the runtime symbol word at 104 + 8*j + 1 is N.of_nat (j - 40);
+    Sym2_k :
+      the CMP 9 4 flags are
+      pack_k (N.eqb (N.of_nat (j-40)) r4)
+             (N.ltb (N.of_nat (j-40)) r4).
+
+    Sym3_pc_eq :
+      r4 = N.of_nat (j-40) -> lp_pc Sym3 = 57   (fall through to action);
+    Sym3_pc_neq :
+      r4 <> N.of_nat (j-40) -> lp_pc Sym3 = 79  (next transition).
+
+The remaining state-5 work is the non-equality return path
+`ADD 8 8 13; JMP 47` back to the loop head, the eight-row induction
+under the source-symbol bound `r4 < 8`, and the matching action block
+at pc 57.
 
 The concrete run equality and frontier identity are now proved:
 
