@@ -154,7 +154,8 @@ loads/stores, calls/returns and varargs; add/sub/mul/div, comparisons,
 casts and the double-returning builtins use the `src/lib/f64.nas` softfloat
 layer; `scanf %lf` writes a binary64 pair and `wcstod`/`wcstold` return
 `T_DOUBLE` (phases 3-6 of `spec/ABI64_DOUBLE_PLAN.md`); `strtod`/`scanf`
-parse with the 128-bit-power binary64 converter in `src/lib/f64_parse.nas`;
+parse with the 128-bit-power binary64 converter in `src/lib/f64_parse.nas`
+(including `inf`/`infinity`/`nan` and their signs);
 `printf` consumes the full pair but currently widens it to f32 for the
 existing decimal formatter, so true 17-digit formatting remains open; the
 in-guest `sin`/`cos` are float32 and

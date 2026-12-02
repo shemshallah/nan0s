@@ -11,7 +11,7 @@ main:
 MOVI r13,1
 LA r1,@parse_tab
 ST r1,r0,#F64P
-MOVI r1,12
+MOVI r1,21
 ST r1,r0,#F64N
 parse_l:
 LD r1,r0,#F64P
@@ -29,12 +29,12 @@ CMP r1,r4
 JMP[NE] @fail
 CMP r2,r5
 JMP[NE] @fail
-LD r4,r0,#F64P
-LD r4,r4,3
-LD r3,r0,#F64E
+LD r3,r0,#F64P
+LD r3,r3,3
+LD r4,r0,#F64E
 LA r5,0x100000
-SUB r3,r3,r5
-CMP r3,r4
+SUB r4,r4,r5
+CMP r4,r3
 JMP[NE] @fail
 LD r3,r0,#F64P
 ADDI r3,r3,4
@@ -110,6 +110,24 @@ str10:
 .str "-0"
 str11:
 .str "7.25e-2tail"
+str12:
+.str "inf"
+str13:
+.str "-inf"
+str14:
+.str "infinity"
+str15:
+.str "INF"
+str16:
+.str "infinite"
+str17:
+.str "nan"
+str18:
+.str "-nan"
+str19:
+.str "nan(123)"
+str20:
+.str "nanx"
 
 parse_tab:
 .word @str0,0x00000000,0xC0290000,6
@@ -124,3 +142,12 @@ parse_tab:
 .word @str9,0x00000000,0x00000000,4
 .word @str10,0x00000000,0x80000000,2
 .word @str11,0x28F5C28F,0x3FB28F5C,7
+.word @str12,0x00000000,0x7FF00000,3
+.word @str13,0x00000000,0xFFF00000,4
+.word @str14,0x00000000,0x7FF00000,8
+.word @str15,0x00000000,0x7FF00000,3
+.word @str16,0x00000000,0x7FF00000,3
+.word @str17,0x00000000,0x7FF80000,3
+.word @str18,0x00000000,0xFFF80000,4
+.word @str19,0x00000000,0x7FF80000,8
+.word @str20,0x00000000,0x7FF80000,3

@@ -881,9 +881,10 @@ separate end pointer; `atof`, `strtod`, `strtof`, `strtold`, `scanf %f/%lf`
 and `wcstod`/`wcstof`/`wcstold` consume it.  `f64_parse_gate` checks 387
 exact vectors plus end pointers and `ncc_double_parse` checks `strtod`
 through ncc.  Remaining in phase 6: true 17-digit binary64 `printf`
-(`%f/%e/%g` still widen to f32), `inf`/`nan`/hex parser spellings, exact
+(`%f/%e/%g` still widen to f32), hexadecimal-float parser spellings, exact
 ties that need more than 19 significant digits, and unsuffixed floating
-literals are still `T_FLOAT`.
+literals are still `T_FLOAT`.  `inf`/`infinity`/`nan`/`nan(...)` and
+their signs are parsed and end at the right byte.
 
 
 Only if C-conformant `double` is required:

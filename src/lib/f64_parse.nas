@@ -389,6 +389,123 @@ f64s_plus:
 ADDI r1,r1,1
 f64s_start:
 ST r1,r0,#F64S_PTR
+; inf / infinity / nan / nan(...) spellings
+f64s_special:
+LDB r2,r1,0
+ADD r3,r2,r0
+CALL @f64s_lower
+MOVI r9,105
+CMP r3,r9
+JMP[EQ] @f64s_inf
+MOVI r9,110
+CMP r3,r9
+JMP[EQ] @f64s_nan
+JMP @f64s_digits
+f64s_lower:
+MOVI r9,90
+CMP r3,r9
+JMP[GT] @f64s_low_d
+MOVI r9,65
+CMP r3,r9
+JMP[LT] @f64s_low_d
+ADDI r3,r3,32
+f64s_low_d:
+RET
+f64s_inf:
+ADDI r4,r1,1
+LDB r3,r4,0
+CALL @f64s_lower
+MOVI r9,110
+CMP r3,r9
+JMP[NE] @f64s_no_conv
+ADDI r4,r1,2
+LDB r3,r4,0
+CALL @f64s_lower
+MOVI r9,102
+CMP r3,r9
+JMP[NE] @f64s_no_conv
+ADDI r4,r1,3
+; optional "inity"
+ADDI r5,r1,3
+LDB r3,r5,0
+CALL @f64s_lower
+MOVI r9,105
+CMP r3,r9
+JMP[NE] @f64s_inf_done
+ADDI r5,r1,4
+LDB r3,r5,0
+CALL @f64s_lower
+MOVI r9,110
+CMP r3,r9
+JMP[NE] @f64s_inf_done
+ADDI r5,r1,5
+LDB r3,r5,0
+CALL @f64s_lower
+MOVI r9,105
+CMP r3,r9
+JMP[NE] @f64s_inf_done
+ADDI r5,r1,6
+LDB r3,r5,0
+CALL @f64s_lower
+MOVI r9,116
+CMP r3,r9
+JMP[NE] @f64s_inf_done
+ADDI r5,r1,7
+LDB r3,r5,0
+CALL @f64s_lower
+MOVI r9,121
+CMP r3,r9
+JMP[NE] @f64s_inf_done
+ADDI r4,r1,8
+f64s_inf_done:
+ST r4,r0,#F64S_END
+MOVI r1,0
+LA r2,0x7FF00000
+JMP @f64s_apply
+f64s_nan:
+ADDI r4,r1,1
+LDB r3,r4,0
+CALL @f64s_lower
+MOVI r9,97
+CMP r3,r9
+JMP[NE] @f64s_no_conv
+ADDI r4,r1,2
+LDB r3,r4,0
+CALL @f64s_lower
+MOVI r9,110
+CMP r3,r9
+JMP[NE] @f64s_no_conv
+ADDI r4,r1,3
+LDB r3,r4,0
+MOVI r9,40
+CMP r3,r9
+JMP[NE] @f64s_nan_done
+f64s_nan_scan:
+ADDI r4,r4,1
+LDB r3,r4,0
+CMP r3,r0
+JMP[EQ] @f64s_nan_done
+MOVI r9,41
+CMP r3,r9
+JMP[NE] @f64s_nan_scan
+ADDI r4,r4,1
+f64s_nan_done:
+ST r4,r0,#F64S_END
+MOVI r1,0
+LA r2,0x7FF80000
+f64s_apply:
+LD r3,r0,#F64S_NEG
+CMP r3,r0
+JMP[EQ] @f64s_ret
+LA r3,0x80000000
+BOOL.14 r2,r2,r3
+JMP @f64s_ret
+f64s_no_conv:
+LD r4,r0,#F64S_ORIG
+ST r4,r0,#F64S_END
+MOVI r1,0
+MOVI r2,0
+JMP @f64s_ret
 f64s_digits:
 LDB r2,r1,0
 MOVI r9,48
