@@ -13,7 +13,7 @@ mantissa by P is exact in 192 bits, which lets f64_parse.nas round once.
 """
 import sys
 
-KMIN, KMAX = -400, 308
+KMIN, KMAX = -400, 400
 DEFAULT = "src/lib/f64_pow10x.nas"
 
 

@@ -880,10 +880,12 @@ through `f64_pack`.  `ni_strtod_core` now returns a low-first pair and a
 separate end pointer; `atof`, `strtod`, `strtof`, `strtold`, `scanf %f/%lf`
 and `wcstod`/`wcstof`/`wcstold` consume it.  `f64_parse_gate` checks 387
 exact vectors plus end pointers and `ncc_double_parse` checks `strtod`
-through ncc.  Remaining in phase 6: true 17-digit binary64 `printf`
-(`%f/%e/%g` still widen to f32), hexadecimal-float parser spellings, exact
-ties that need more than 19 significant digits, and unsuffixed floating
-literals are still `T_FLOAT`.  `inf`/`infinity`/`nan`/`nan(...)` and
+through ncc.  `f64_dtoa` now produces an exact 18-significant-digit prefix and decimal
+exponent from the same 128-bit table (`f64_dtoa_gate`), so the remaining
+formatting work is the `%f/%e/%g` layout/rounding on top of those digits.
+`%f/%e/%g` in printf still widen to f32, hexadecimal-float parser spellings
+are open, exact ties needing more than 19 significant digits are
+approximate, and unsuffixed floating literals are still `T_FLOAT`.  `inf`/`infinity`/`nan`/`nan(...)` and
 their signs are parsed and end at the right byte.
 
 

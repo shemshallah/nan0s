@@ -330,6 +330,302 @@ MOVI r2,0
 LD r15,r0,#F64S_XRET
 RET
 
+
+; ---- binary64 -> 18 significant decimal digits ----------------------
+; f64_dtoa: r1=lo r2=hi (finite positive) -> r1=Dlo r2=Dhi r3=X
+; where value = D * 10^(X-17) and 10^17 <= D < 10^18.  Uses the same
+; 128-bit power table as parsing, so the digit string is exact for the
+; 18-digit prefix (the table error is far below the rounding bit).
+.equ F64D_RET    0xF0C40
+.equ F64D_LO     0xF0C41
+.equ F64D_HI     0xF0C42
+.equ F64D_MLO    0xF0C43
+.equ F64D_MHI    0xF0C44
+.equ F64D_E2     0xF0C45
+.equ F64D_X      0xF0C46
+.equ F64D_K      0xF0C47
+.equ F64D_SH     0xF0C48
+.equ F64D_GUARD  0xF0C49
+.equ F64D_STICK  0xF0C4A
+.equ F64D_ITER   0xF0C4B
+.equ F64D_DLO    0xF0C4C
+.equ F64D_DHI    0xF0C4D
+.equ F64D_N      0xF0C4E
+
+f64_dtoa:
+ST r15,r0,#F64D_RET
+ST r1,r0,#F64D_LO
+ST r2,r0,#F64D_HI
+SHR r3,r2,20
+MOVI r4,0x7FF
+BOOL.8 r3,r3,r4
+LA r4,0x000FFFFF
+BOOL.8 r5,r2,r4
+ST r5,r0,#F64D_MHI
+CMP r3,r0
+JMP[EQ] @f64d_sub
+LA r6,0x00100000
+BOOL.14 r5,r5,r6
+ST r5,r0,#F64D_MHI
+ADDI r3,r3,-1075
+ST r3,r0,#F64D_E2
+JMP @f64d_have
+f64d_sub:
+LA r3,-1074
+ST r3,r0,#F64D_E2
+f64d_have:
+LD r1,r0,#F64D_LO
+ST r1,r0,#F64D_MLO
+LD r2,r0,#F64D_MHI
+BOOL.14 r3,r1,r2
+CMP r3,r0
+JMP[NE] @f64d_nonzero
+MOVI r1,0
+MOVI r2,0
+MOVI r3,0
+JMP @f64d_ret
+f64d_nonzero:
+; bl = bit_length(m) + e2; n = bl - 1
+LD r1,r0,#F64D_MHI
+CMP r1,r0
+JMP[EQ] @f64d_bl_lo
+CALL @f64_hi32
+ADDI r1,r1,33
+JMP @f64d_bl_done
+f64d_bl_lo:
+LD r1,r0,#F64D_MLO
+CALL @f64_hi32
+ADDI r1,r1,1
+f64d_bl_done:
+LD r2,r0,#F64D_E2
+ADD r1,r1,r2
+ADDI r1,r1,-1
+ST r1,r0,#F64D_N
+; X = floor(n*30103/100000)
+CMPS r1,r0
+JMP[GE] @f64d_est_pos
+SUB r4,r0,r1
+MOVI r5,30103
+MUL r6,r4,r5
+LA r5,100000
+DIVU r7,r6,r5
+MODU r8,r6,r5
+CMP r8,r0
+JMP[EQ] @f64d_est_negq
+ADDI r7,r7,1
+f64d_est_negq:
+SUB r7,r0,r7
+ST r7,r0,#F64D_X
+JMP @f64d_est_done
+f64d_est_pos:
+MOVI r5,30103
+MUL r6,r1,r5
+LA r5,100000
+DIVU r7,r6,r5
+ST r7,r0,#F64D_X
+f64d_est_done:
+ST r0,r0,#F64D_ITER
+f64d_loop:
+LD r3,r0,#F64D_X
+MOVI r4,17
+SUB r3,r4,r3
+ST r3,r0,#F64D_K
+; k is within [-291,341] for finite binary64
+ADDI r3,r3,400
+MOVI r4,6
+MUL r3,r3,r4
+LA r4,@f64_pow10x
+ADD r4,r4,r3
+LD r5,r4,0
+ST r5,r0,#F64S_P0
+LD r5,r4,1
+ST r5,r0,#F64S_P1
+LD r5,r4,2
+ST r5,r0,#F64S_P2
+LD r5,r4,3
+ST r5,r0,#F64S_P3
+LD r5,r4,4
+ST r5,r0,#F64S_PSH
+LD r5,r4,5
+ST r5,r0,#F64S_PSTK
+ST r0,r0,#F64S_C0
+ST r0,r0,#F64S_C1
+ST r0,r0,#F64S_C2
+ST r0,r0,#F64S_C3
+ST r0,r0,#F64S_C4
+ST r0,r0,#F64S_C5
+ST r0,r0,#F64S_C6
+LD r1,r0,#F64D_MLO
+LD r2,r0,#F64S_P0
+MOVI r3,0
+CALL @f64_muladd32
+LD r1,r0,#F64D_MLO
+LD r2,r0,#F64S_P1
+MOVI r3,1
+CALL @f64_muladd32
+LD r1,r0,#F64D_MLO
+LD r2,r0,#F64S_P2
+MOVI r3,2
+CALL @f64_muladd32
+LD r1,r0,#F64D_MLO
+LD r2,r0,#F64S_P3
+MOVI r3,3
+CALL @f64_muladd32
+LD r1,r0,#F64D_MHI
+LD r2,r0,#F64S_P0
+MOVI r3,1
+CALL @f64_muladd32
+LD r1,r0,#F64D_MHI
+LD r2,r0,#F64S_P1
+MOVI r3,2
+CALL @f64_muladd32
+LD r1,r0,#F64D_MHI
+LD r2,r0,#F64S_P2
+MOVI r3,3
+CALL @f64_muladd32
+LD r1,r0,#F64D_MHI
+LD r2,r0,#F64S_P3
+MOVI r3,4
+CALL @f64_muladd32
+LD r1,r0,#F64D_E2
+LD r2,r0,#F64S_PSH
+ADD r1,r1,r2
+ST r1,r0,#F64D_SH
+CMPS r1,r0
+JMP[LT] @f64d_right
+; left shift the 192-bit product by sh
+MOVI r4,0
+ST r0,r0,#F64D_GUARD
+ST r0,r0,#F64D_STICK
+LD r4,r0,#F64D_SH
+f64d_lcheck:
+CMP r4,r0
+JMP[EQ] @f64d_extract
+LA r6,#F64S_C0
+LD r3,r6,0
+MOVI r7,5
+MOVI r8,0
+f64d_ls:
+SHR r9,r3,31
+SHL r3,r3,1
+BOOL.14 r3,r3,r8
+ST r3,r6,0
+ADD r6,r6,r13
+LD r10,r6,0
+ADD r3,r10,r0
+ADD r8,r9,r0
+SUB r7,r7,r13
+CMP r7,r0
+JMP[NE] @f64d_ls
+SHR r9,r3,31
+SHL r3,r3,1
+BOOL.14 r3,r3,r8
+ST r3,r6,0
+SUB r4,r4,r13
+JMP @f64d_lcheck
+f64d_right:
+SUB r4,r0,r1
+MOVI r5,0
+MOVI r6,0
+f64d_rcheck:
+CMP r4,r0
+JMP[EQ] @f64d_rdone
+LD r7,r0,#F64D_STICK
+BOOL.14 r7,r7,r5
+ST r7,r0,#F64D_STICK
+LD r7,r0,#F64S_C0
+MOVI r8,1
+BOOL.8 r5,r7,r8
+LA r6,#F64S_C5
+LD r3,r6,0
+MOVI r7,5
+MOVI r8,0
+f64d_rs:
+SHR r9,r3,1
+MOVI r10,1
+BOOL.8 r10,r3,r10
+SHL r11,r8,31
+BOOL.14 r9,r9,r11
+ST r9,r6,0
+ADD r8,r10,r0
+SUB r6,r6,r13
+LD r3,r6,0
+SUB r7,r7,r13
+CMP r7,r0
+JMP[NE] @f64d_rs
+SHR r9,r3,1
+SHL r11,r8,31
+BOOL.14 r9,r9,r11
+ST r9,r6,0
+SUB r4,r4,r13
+JMP @f64d_rcheck
+f64d_rdone:
+ST r5,r0,#F64D_GUARD
+f64d_extract:
+LD r1,r0,#F64S_C0
+LD r2,r0,#F64S_C1
+LD r3,r0,#F64D_GUARD
+CMP r3,r0
+JMP[EQ] @f64d_noround
+LD r4,r0,#F64D_STICK
+CMP r4,r0
+JMP[NE] @f64d_round
+MOVI r4,1
+BOOL.8 r4,r1,r4
+CMP r4,r0
+JMP[EQ] @f64d_noround
+f64d_round:
+ADD r1,r1,r13
+CMP r1,r0
+JMP[NE] @f64d_noround
+ADD r2,r2,r13
+f64d_noround:
+; 1e18 = 0x0DE0B6B3A7640000, 1e17 = 0x016345785D8A0000
+LA r3,0x0DE0B6B3
+CMP r2,r3
+JMP[GT] @f64d_big
+JMP[LT] @f64d_smallchk
+LA r3,0xA7640000
+CMP r1,r3
+JMP[GE] @f64d_big
+f64d_smallchk:
+LA r3,0x01634578
+CMP r2,r3
+JMP[LT] @f64d_small
+JMP[GT] @f64d_ok
+LA r3,0x5D8A0000
+CMP r1,r3
+JMP[LT] @f64d_small
+f64d_ok:
+ST r1,r0,#F64D_DLO
+ST r2,r0,#F64D_DHI
+LD r3,r0,#F64D_X
+JMP @f64d_ret
+f64d_big:
+LD r3,r0,#F64D_X
+ADD r3,r3,r13
+ST r3,r0,#F64D_X
+JMP @f64d_next
+f64d_small:
+LD r3,r0,#F64D_X
+SUB r3,r3,r13
+ST r3,r0,#F64D_X
+f64d_next:
+LD r3,r0,#F64D_ITER
+ADD r3,r3,r13
+ST r3,r0,#F64D_ITER
+MOVI r4,6
+CMP r3,r4
+JMP[GE] @f64d_fail
+JMP @f64d_loop
+f64d_fail:
+MOVI r1,0
+MOVI r2,0
+MOVI r3,0
+f64d_ret:
+LD r15,r0,#F64D_RET
+RET
+
 f64_strtod:
 ST r15,r0,#F64S_RET
 ST r1,r0,#F64S_ORIG
