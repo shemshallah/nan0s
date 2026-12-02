@@ -1883,7 +1883,7 @@ Lemma scan_state5_search_safe :
     lp_run_safe (12 * d + 10) (Scan c K (40 + s - d) r7 r9)
       fixture_prog_full.
 Proof.
-  intros c K s d. revert r7 r9.
+  intros c K s d r7 r9. revert r7 r9.
   induction d as [|d IH]; intros r7 r9 H8 Hds Hsym.
   - assert (Hj40 : 40 <= 40 + s) by lia.
     assert (Hj48 : 40 + s < 48) by lia.
