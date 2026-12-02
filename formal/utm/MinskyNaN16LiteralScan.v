@@ -1724,6 +1724,15 @@ Proof.
   rewrite (Sym1_decode c K j r7 r9 55) by lia. reflexivity.
 Qed.
 
+Lemma Scan_step2_any :
+  forall c K j r7 r9,
+    lp_step (Scan1 c K j r7 r9) = Scan2 c K j r7 r9.
+Proof.
+  intros c K j r7 r9. unfold lp_step, Scan2.
+  rewrite (Scan1_pc c K j r7 r9).
+  rewrite (Scan1_decode c K j r7 r9 48) by lia. reflexivity.
+Qed.
+
 Lemma Scan_match_run_nine :
   forall c K j r7 r9, 40 <= j -> j < 48 ->
     lp_run 9 (Scan c K j r7 r9) = Sym2 c K j r7 r9.
@@ -1734,7 +1743,7 @@ Proof.
   rewrite (Scan_step1 c K j r7 r9).
   rewrite (lp_run_succ 7 (Scan1 c K j r7 r9)
     (Scan1_halted c K j r7 r9)).
-  rewrite (Scan_step2 c K j r7 r9 ltac:(lia)).
+  rewrite (Scan_step2_any c K j r7 r9).
   rewrite (lp_run_succ 6 (Scan2 c K j r7 r9)
     (Scan2_halted c K j r7 r9)).
   rewrite (Scan_step3_48 c K j r7 r9 H48).
