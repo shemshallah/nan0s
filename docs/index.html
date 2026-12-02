@@ -232,7 +232,7 @@
   </details>
 </main>
 <footer>
-  v86 © copy.sh, BSD-2 · the fast path restores the verified <code id="disk-label">native64/system32.state.gz</code> desktop snapshot; the x86-64 option boots the compressed disk
+  v86 © copy.sh, BSD-2 · the fast path restores the verified <code id="disk-label">native64/system32.state.gz</code> desktop snapshot; the x86-64 option restores a verified native machine state when available
   (<a href="https://github.com/shemshallah/nan0s">shemshallah/nan0s</a>) · pinned v86_64 WASM runtime is hosted locally ·
   site: <code>docs/</code> (GitHub Pages, branch <code>main</code> / <code>docs</code>)
 </footer>
@@ -498,8 +498,9 @@
     archLink.href = ARCH === "x64" ? "?" : "?arch=x64";
   }
   var diskLabel = document.getElementById("disk-label");
-  if (diskLabel) diskLabel.textContent = ARCH === "x64" ? IMAGE_GZ_URL : "native64/system32.state.gz";
-  var STATE_GZ_URL = "native64/system32.state.gz";
+  if (diskLabel) diskLabel.textContent = ARCH === "x64" ? "native64/system64.state.gz" : "native64/system32.state.gz";
+  var STATE_GZ_URL = "native64/" + (ARCH === "x64" ? "system64.state.gz" : "system32.state.gz");
+  var coldBootRequested = new URLSearchParams(location.search).get("cold") === "1";
   var imageVersionPromise = null;
 
   function imageVersion() {
@@ -592,12 +593,12 @@
   }
 
   function fetchState(version) {
-    // The fast snapshot only exists for the 32-bit guest.  A missing or
-    // corrupt state is not fatal: the page falls back to the full image boot.
-    if (ARCH !== "x86") return Promise.resolve(null);
+    // Both snapshots are produced from the exact native disk and runtime.
+    // Explicit cold=1 is retained for full boot verification and recovery.
+    if (coldBootRequested) return Promise.resolve(null);
     var query = "?v=" + encodeURIComponent(version || Date.now());
     var cacheMode = version ? "force-cache" : "no-store";
-    status("fetching fast desktop snapshot…");
+    status("fetching verified native desktop snapshot…");
     return fetch(STATE_GZ_URL + query, { cache: cacheMode })
       .then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
@@ -757,6 +758,12 @@
         var gui = new DataView(emulator.read_memory(0x200000 + 0xE8000*8, 64).slice().buffer);
         return {guiMagic:gui.getUint32(2,true), fullPaints:gui.getUint32(5*8+2,true), windowPaints:gui.getUint32(6*8+2,true), touchPresses:gui.getUint32(7*8+2,true), steps:m.getUint32(0x44,true), width:m.getUint32(0x68,true), height:m.getUint32(0x6c,true), framebuffer:m.getUint32(0x90,true).toString(16), rawKeyboard:m.getUint8(0x9c), ringHead:m.getUint8(0x64),ringTail:m.getUint8(0x65)};
       };
+      window.native64SaveState = async function () {
+        var bytes = new Uint8Array(await emulator.save_state());
+        var chunks = [];
+        for (var i=0; i<bytes.length; i+=32768) chunks.push(String.fromCharCode.apply(null, bytes.subarray(i,i+32768)));
+        return btoa(chunks.join(""));
+      };
       window.native64Terminal = function () {
         var bytes = emulator.read_memory(0x400000, 128*64*8);
         var view = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
@@ -775,8 +782,10 @@
     emulator.add_listener("emulator-ready", function () {
       initTerminalOverlay();
       if (restoredState) {
-        window.__nan0sStateRestored = true;
-        status("Native 32-bit NaN16 desktop restored");
+        if (ARCH === "x86") {
+          window.__nan0sStateRestored = true;
+          status("Native 32-bit NaN16 desktop restored");
+        } else status("Restoring native x86-64 machine state…");
       } else {
         status("v86 ready — booting complete NaN/0S from floppy + IDE…");
       }
@@ -788,13 +797,38 @@
       updateGuestZoom(zoom, true);
       setInputEnabled(true);
     });
+    // The long-mode fork emits emulator-ready before restore_state, and
+    // emulator-loaded after it. Do not advertise a successful restore early.
+    if (restoredState && ARCH === "x64") {
+      var loaded = false;
+      var coldFallback = function () {
+        if (loaded) return;
+        loaded = true;
+        status("Native state restore failed; starting a complete cold boot…", true);
+        var url = new URL(location.href);
+        url.searchParams.set("cold","1");
+        location.replace(url.href);
+      };
+      var restoreTimer = setTimeout(coldFallback, 30000);
+      emulator.add_listener("emulator-loaded", function () {
+        if (loaded) return;
+        try {
+          var bytes = emulator.read_memory(0x200000 + 0xE8000*8, 8);
+          if (new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(2,true) !== 0x4E363447) throw new Error("guest mailbox missing");
+          loaded = true;
+          clearTimeout(restoreTimer);
+          window.__nan0sStateRestored = true;
+          status("Native x86-64 NaN16 desktop restored");
+        } catch (error) { coldFallback(); }
+      });
+    }
     emulator.add_listener("screen-set-size", function (size) {
       if (!termOverlay) initTerminalOverlay();
       // When the guest switches from SeaBIOS text to 640x480 graphics, keep
       // the user's zoom rather than allowing the canvas to shrink to fit.
       if (size && size[0] > 0) guestWidth = size[0];
       updateTerminalOverlayGeometry();
-      if (restoredState && size && size[0] >= 640 && size[1] >= 480) {
+      if (restoredState && ARCH === "x86" && size && size[0] >= 640 && size[1] >= 480) {
         window.__nan0sStateRestored = true;
         status("Native 32-bit NaN16 desktop ready");
       }
@@ -1126,7 +1160,10 @@
   Promise.all([runtimeReady, imageVersion()]).then(function (ready) {
     var version = ready[1];
     return fetchState(version).then(function (state) {
-      if (state) return { state: state, image: null };
+      // The long-mode snapshot must use the real independent source disk,
+      // not a placeholder guessed from the 32-bit image geometry.
+      if (state && ARCH === "x86") return { state: state, image: null };
+      if (state) return fetchImage(version).then(function (image) { return {state:state,image:image}; });
       return fetchImage(version).then(function (image) { return { state: null, image: image }; });
     });
   }).then(function (parts) {
@@ -1137,7 +1174,9 @@
       var image = parts.image || new ArrayBuffer(4313088);
       boot(image, parts.state);
     } catch (e) {
-      status("cannot start v86: " + e.message, true);
+      if (parts.state && ARCH === "x64") {
+        var url = new URL(location.href); url.searchParams.set("cold","1"); location.replace(url.href);
+      } else status("cannot start v86: " + e.message, true);
     }
   }, function (e) {
     status(e.message, true);

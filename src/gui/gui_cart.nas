@@ -7154,7 +7154,8 @@ LD r5,r0,@wm_batch_enabled
 CMP r5,r0
 JMP[EQ] @lrs_cache_base
 MOVI r5,640
-CMP r3,r5
+LD r6,r0,@fb_w
+CMP r6,r5
 JMP[LT] @lrs_cache_base
 LA r5,0x100000
 CMP r2,r5

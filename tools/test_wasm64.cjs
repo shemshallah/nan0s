@@ -1,8 +1,11 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
+const fs=require('node:fs');
+const zlib=require('node:zlib');
+const path=require('node:path');
 
-async function bootArch(browser, arch) {
+async function bootArch(browser, arch, warm=false) {
   const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
   const errors=[];
   const diskRequests=[];
@@ -10,12 +13,12 @@ async function bootArch(browser, arch) {
   page.on('console',m=>{if(m.type()==='error')console.error(m.text());});
   page.on('response',r=>{
     const u=r.url();
-    if(u.includes('system32.img')||u.includes('system64.img')||u.includes('system32.state')) diskRequests.push({url:u,status:r.status()});
+    if(u.includes('system32.img')||u.includes('system64.img')||u.includes('system32.state')||u.includes('system64.state')) diskRequests.push({url:u,status:r.status()});
   });
   const disk=arch==='x64'?'system64':'system32';
   const started=Date.now();
   try{
-    const url='http://127.0.0.1:8765/?diagnostics=1'+(arch==='x64'?'&arch=x64':'');
+    const url='http://127.0.0.1:8765/?diagnostics=1'+(arch==='x64'?'&arch=x64'+(warm?'':'&cold=1'):'');
     await page.goto(url,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>{
       if(window.__nan0sStateRestored)return true;
@@ -43,12 +46,25 @@ async function bootArch(browser, arch) {
     // command execution is a separate interaction test and must not block boot.
     const terminal=await page.evaluate(()=>window.native64Terminal());
     console.log('Initial native terminal ('+arch+'):', terminal);
-    if(arch==='x86') assert.match(terminal,/NANIX POSIX shell/, 'restored state must contain the shell prompt');
+    assert.match(terminal,/NANIX POSIX shell/, 'native state must contain the shell prompt');
+    if(arch==='x64' && !warm){
+      assert.equal(await page.evaluate(()=>!!window.__nan0sStateRestored),false,'cold gate must boot actual disk');
+      const state=Buffer.from(await page.evaluate(()=>window.native64SaveState()),'base64');
+      assert.ok(state.length>1024,'native x64 snapshot must not be empty');
+      const gz=zlib.gzipSync(state,{level:9});
+      fs.writeFileSync(path.join(__dirname,'../docs/native64/system64.state.gz'),gz);
+      console.log('x64 snapshot bytes',state.length,'gzip',gz.length);
+    }
+    if(arch==='x64' && warm){
+      assert.equal(await page.evaluate(()=>!!window.__nan0sStateRestored),true,'x64 must restore, not fall back to cold boot');
+      assert.ok(diskRequests.some(r=>/system64\.state\.gz\?/.test(r.url)&&r.status===200),'x64 must fetch its own verified machine state');
+    }
     // Tap the already focused Terminal body. Prove that the guest receives
     // the press, then assert that neither desktop nor window is repainted.
     const before=await page.evaluate(()=>window.native64Diagnostics());
     assert.equal(before.guiMagic,0x4E363447,'guest diagnostics mailbox');
     assert.ok(before.fullPaints>0,'desktop paint counter initialized');
+    await page.locator('#zoom-fit').click();
     await c.evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}));
     const tap=await c.evaluate(el=>{const b=el.getBoundingClientRect();return {x:b.left+140*b.width/el.width,y:b.top+120*b.height/el.height};});
     await page.touchscreen.tap(tap.x,tap.y);
@@ -72,7 +88,7 @@ async function bootArch(browser, arch) {
   }finally{
     console.log('SERIAL ('+arch+'):',await page.locator('#serial').textContent().catch(()=>''));
     console.log('STATUS ('+arch+'):',await page.locator('#status').textContent().catch(()=>''));
-    await page.screenshot({path:'wasm64-evidence-'+arch+'.png',fullPage:true}).catch(()=>{});
+    await page.screenshot({path:'wasm64-evidence-'+arch+(warm?'-restored':'')+'.png',fullPage:true}).catch(()=>{});
     await page.close();
   }
 }
@@ -84,6 +100,8 @@ async function bootArch(browser, arch) {
     console.log('PASS native 32-bit NaN16 browser core: BIOS, ATA, desktop, VGA and serial at '+fast.w+'x'+fast.h);
     const x64=await bootArch(browser,'x64');
     console.log('PASS native x86-64 NaN core: BIOS, ATA, desktop, VGA and serial at '+x64.w+'x'+x64.h);
+    const restored=await bootArch(browser,'x64',true);
+    console.log('PASS native x86-64 snapshot restored and interactive at '+restored.w+'x'+restored.h);
   }finally{
     await browser.close();
   }
