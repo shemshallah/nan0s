@@ -61,7 +61,7 @@ for f in $FILES; do
     src/lib/f64.nas|src/tests/f64_*.nas|tools/f64_*.sh)
       add "f64_gate f64_int_gate f64_add_gate f64_mul_gate f64_div_gate f64_cmp_gate f64_sqrt_gate f64_parse_gate f64_dtoa_gate" ;;
     src/lib/f64_fmt.nas|src/tests/ncc_fmt_*|tools/ncc_fmt_*.sh)
-      add "ncc_fmt_e ncc_fmt_fg" ;;
+      add "ncc_fmt_e ncc_fmt_fg ncc_fmt_f_exact" ;;
     src/lib/ncc.nas|src/lib/ppexpr.nas|src/lib/mpp.nas|src/lib/wide*.nas|src/lib/vscanf.nas|src/lib/iso*.nas|src/lib/mathx.nas|src/prog/nasm0_tables.nas|src/tools/disasm.nas|src/tests/ctests/*|src/tests/ncc_*)
       add "$COMPILER" ;;
     aarch64/android/core/*|aarch64/android/tests/*|aarch64/android/tools/nan_cli.c|aarch64/android/Makefile)

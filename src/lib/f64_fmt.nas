@@ -3,16 +3,15 @@
 ; f64_dtoa (in f64_parse.nas) produces a correctly rounded 18-digit
 ; prefix D and decimal exponent X.  This file turns D/X into %e, %f and
 ; %g text.  %g chooses the style after rounding, and '#' keeps the point
-; and trailing zeroes.  Digits past the 18-digit window are zero-filled;
-; exact expansion beyond that window is a later step.  The body is built
-; one character per word in FD_BUF so width padding can use the existing
-; printf helpers.
-; The body can hold a large %f integer part plus 64 fraction digits.
+; and trailing zeroes.  %f expands the value exactly (m*2^e or m*5^k/10^k);
+; %e/%g still use the 18-digit window.  The body is built one character per
+; word in FD_BUF so width padding can use the existing printf helpers.
+; The body can hold a large %f integer part plus up to 1074 fraction digits.
 ; FD_BUF/FD_DIG are LA-based and live above the NPAF cache (ends
 ; 0xF1A80), below the IR.  The scalars are direct LD/ST operands,
 ; so they must stay in the LDS/STS window at 0xF0xxx.
 .equ FD_BUF    0xF2000
-.equ FD_DIG    0xF2400
+.equ FD_DIG    0xF2600
 .equ FD_X      0xF0D00
 .equ FD_SIGN   0xF0D01
 .equ FD_SPEC   0xF0D02
@@ -468,176 +467,15 @@ CMP r1,r2
 JMP[NE] @nff_p0
 MOVI r1,6
 nff_p0:
-MOVI r2,64
+MOVI r2,1074
 CMP r1,r2
 JMP[LE] @nff_p1
 ADD r1,r2,r0
 nff_p1:
 ST r1,r0,#FD_PREC
-LD r2,r0,#FD_X
-ADDI r2,r2,1
-ST r2,r0,#FD_P
-ADD r3,r2,r1
-ST r3,r0,#FD_CUT
-CMPS r3,r0
-JMP[LT] @nff_zero
-JMP[EQ] @nff_half
-; C >= 1: round to min(C,18) significant digits
-MOVI r4,18
-CMP r3,r4
-JMP[LE] @nff_round
-ADD r3,r4,r0
-nff_round:
-ADD r1,r3,r0
-CALL @nf64_round
-LD r2,r0,#FD_X
-ADDI r2,r2,1
-ST r2,r0,#FD_P
-JMP @nff_build
-nff_half:
-; C == 0: round up only when the first digit is >5, or =5 with a tail
-LA r4,#FD_DIG
-LD r5,r4,0
-MOVI r6,53
-CMP r5,r6
-JMP[GT] @nff_carry
-JMP[LT] @nff_zero
-MOVI r7,1
-MOVI r8,18
-nff_hr:
-CMP r7,r8
-JMP[GE] @nff_zero
-ADD r4,r4,r13
-LD r5,r4,0
-MOVI r6,48
-CMP r5,r6
-JMP[NE] @nff_carry
-ADD r7,r7,r13
-JMP @nff_hr
-nff_carry:
-LA r4,#FD_DIG
-MOVI r5,18
-MOVI r6,48
-nff_cz:
-ST r6,r4,0
-ADD r4,r4,r13
-SUB r5,r5,r13
-CMP r5,r0
-JMP[NE] @nff_cz
-MOVI r5,49
-LA r4,#FD_DIG
-ST r5,r4,0
-LD r1,r0,#FD_PREC
-SUB r1,r0,r1
-ST r1,r0,#FD_X
-JMP @nff_recompute
-nff_zero:
-LA r4,#FD_DIG
-MOVI r5,18
-MOVI r6,48
-nff_zz:
-ST r6,r4,0
-ADD r4,r4,r13
-SUB r5,r5,r13
-CMP r5,r0
-JMP[NE] @nff_zz
-LD r1,r0,#FD_PREC
-SUB r1,r0,r1
-ST r1,r0,#FD_X
-nff_recompute:
-LD r2,r0,#FD_X
-ADDI r2,r2,1
-ST r2,r0,#FD_P
-nff_build:
-; integer part
-LD r2,r0,#FD_P
-CMPS r2,r0
-JMP[GT] @nff_int
-MOVI r1,48
-CALL @fd_putc
-JMP @nff_dot
-nff_int:
-LD r8,r0,#FD_P
-MOVI r7,0
-nff_il:
-CMP r7,r8
-JMP[GE] @nff_dot
-MOVI r9,18
-CMP r7,r9
-JMP[GE] @nff_iz
-LA r4,#FD_DIG
-ADD r4,r4,r7
-LD r1,r4,0
-JMP @nff_ip
-nff_iz:
-MOVI r1,48
-nff_ip:
-CALL @fd_putc
-ADD r7,r7,r13
-JMP @nff_il
-nff_dot:
-LD r8,r0,#FD_PREC
-CMP r8,r0
-JMP[NE] @nff_dotp
-; precision 0 still needs the point under '#'
-LD r1,r0,#W_PF_FLAGS
-MOVI r2,4
-BOOL.8 r1,r1,r2
-CMP r1,r0
-JMP[EQ] @nff_done
-MOVI r1,46
-CALL @fd_putc
-JMP @nff_done
-nff_dotp:
-MOVI r1,46
-CALL @fd_putc
-MOVI r7,0
-LD r11,r0,#FD_P
-CMPS r11,r0
-JMP[LE] @nff_fracz
-; fraction after a non-empty integer part
-nff_fl:
-CMP r7,r8
-JMP[GE] @nff_done
-ADD r9,r11,r7
-MOVI r10,18
-CMP r9,r10
-JMP[GE] @nff_fz
-LA r4,#FD_DIG
-ADD r4,r4,r9
-LD r1,r4,0
-JMP @nff_fp
-nff_fz:
-MOVI r1,48
-nff_fp:
-CALL @fd_putc
-ADD r7,r7,r13
-JMP @nff_fl
-nff_fracz:
-; leading zeroes before the first significant digit
-SUB r9,r0,r11
-nff_fzl:
-CMP r7,r8
-JMP[GE] @nff_done
-CMP r7,r9
-JMP[GE] @nff_fsig
-MOVI r1,48
-JMP @nff_fzp
-nff_fsig:
-SUB r10,r7,r9
-MOVI r11,18
-CMP r10,r11
-JMP[GE] @nff_fzs
-LA r4,#FD_DIG
-ADD r4,r4,r10
-LD r1,r4,0
-JMP @nff_fzp
-nff_fzs:
-MOVI r1,48
-nff_fzp:
-CALL @fd_putc
-ADD r7,r7,r13
-JMP @nff_fzl
+LD r1,r0,#FD_LO
+LD r2,r0,#FD_HI
+CALL @nf64_f_exact
 nff_done:
 LD r1,r0,#FD_BLEN
 LD r2,r0,#FD_SIGN
@@ -646,6 +484,10 @@ ST r1,r0,#W_PF_LEN
 LD r1,r0,#FD_SIGN
 ST r1,r0,#W_PF_NEG
 nff_ret:
+LD r3,r0,#W_PF_LEN
+LD r15,r0,#FD_RET6
+RET
+
 LD r3,r0,#W_PF_LEN
 LD r15,r0,#FD_RET6
 RET
@@ -826,3 +668,5 @@ JMP @nfe_bl
 nfe_ed:
 LD r15,r0,#FD_RET4
 RET
+
+.include "f64_exact.nas"

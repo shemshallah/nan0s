@@ -98,6 +98,7 @@ jobs:
           sh tools/ncc_m24.sh || exit 1
           sh tools/ncc_fmt_e.sh || exit 1
           sh tools/ncc_fmt_fg.sh || exit 1
+          sh tools/ncc_fmt_f_exact.sh || exit 1
           sh tools/ncc_iso_c.sh || exit 1
           sh tools/imgstore.sh || exit 1
           sh tools/ncc_donut.sh || exit 1
