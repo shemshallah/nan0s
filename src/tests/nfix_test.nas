@@ -214,13 +214,10 @@ ADD r6,r6,r7
 MOVI r5,0
 MOVI r8,#NTMP
 nl_u:
+; ata_read28 already packs two little-endian 16-bit port reads per word.
 LD r1,r8,0
-LD r2,r8,1
-SHL r2,r2,16
-BOOL.14 r1,r1,r2
 ST r1,r6,0
 ADD r6,r6,r13
-ADD r8,r8,r13
 ADD r8,r8,r13
 ADD r5,r5,r13
 MOVI r4,128
