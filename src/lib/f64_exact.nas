@@ -1,4 +1,4 @@
-; f64_exact.nas - exact binary64 -> decimal expansion for %f.
+; f64_exact.nas - exact binary64 -> decimal expansion for %e/%f/%g.
 ;
 ; A finite binary64 is m * 2^e:
 ;   e >= 0 : the value is the integer m * 2^e
@@ -25,6 +25,18 @@
 .equ FD_EX_STICK 0xF0D2B
 .equ FD_EX_RET   0xF0D2C
 .equ FD_EX_RET2  0xF0D2D
+.equ FD_EPREC   0xF0D32
+.equ FD_EDOT    0xF0D33
+.equ FD_ESTART  0xF0D34
+.equ FD_EXP10   0xF0D35
+.equ FD_EP      0xF0D36
+.equ FD_EFLAG   0xF0D37
+.equ FD_EAVAIL  0xF0D38
+.equ FD_EGUARD  0xF0D39
+.equ FD_ESTICK  0xF0D3A
+.equ FD_EBLEN   0xF0D3B
+.equ FD_RET8    0xF0D3C
+.equ FD_EBUF    0xF3000
 .equ FD_EX_CNT   0xF0D2E
 
 .equ FD_LIMB     0xF2680
@@ -374,6 +386,315 @@ JMP @nfx_pad
 nfx_done:
 LD r3,r0,#FD_BLEN
 LD r15,r0,#FD_EX_RET
+RET
+
+
+; nf64_e_exact: exact %e built from the exact %f digits.
+; FD_PREC holds the requested fraction digits (0..1074).
+nf64_e_exact:
+ST r15,r0,#FD_RET8
+ST r1,r0,#FD_LO
+ST r2,r0,#FD_HI
+LD r1,r0,#FD_PREC
+ST r1,r0,#FD_EPREC
+MOVI r1,1074
+ST r1,r0,#FD_PREC
+LD r1,r0,#FD_LO
+LD r2,r0,#FD_HI
+CALL @nf64_f_exact
+; locate the decimal point
+LA r4,#FD_BUF
+MOVI r5,0
+nex_dot:
+LD r1,r4,0
+MOVI r2,46
+CMP r1,r2
+JMP[EQ] @nex_dotd
+ADD r4,r4,r13
+ADD r5,r5,r13
+JMP @nex_dot
+nex_dotd:
+ST r5,r0,#FD_EDOT
+MOVI r6,0
+nex_int:
+CMP r6,r5
+JMP[GE] @nex_frac
+LA r4,#FD_BUF
+ADD r4,r4,r6
+LD r1,r4,0
+MOVI r2,48
+CMP r1,r2
+JMP[NE] @nex_big
+ADD r6,r6,r13
+JMP @nex_int
+nex_big:
+MOVI r1,1
+ST r1,r0,#FD_EFLAG
+ST r0,r0,#FD_ESTART
+LD r1,r0,#FD_EDOT
+SUB r1,r1,r13
+ST r1,r0,#FD_EXP10
+LD r1,r0,#FD_BLEN
+SUB r1,r1,r13
+ST r1,r0,#FD_EAVAIL
+JMP @nex_gather
+nex_frac:
+LD r6,r0,#FD_EDOT
+ADD r6,r6,r13
+nex_frac_l:
+LD r7,r0,#FD_BLEN
+CMP r6,r7
+JMP[GE] @nex_zero
+LA r4,#FD_BUF
+ADD r4,r4,r6
+LD r1,r4,0
+MOVI r2,48
+CMP r1,r2
+JMP[NE] @nex_frac_f
+ADD r6,r6,r13
+JMP @nex_frac_l
+nex_frac_f:
+ST r0,r0,#FD_EFLAG
+ST r6,r0,#FD_ESTART
+LD r1,r0,#FD_EDOT
+SUB r7,r6,r1
+MOVI r1,0
+SUB r1,r1,r7
+ST r1,r0,#FD_EXP10
+LD r1,r0,#FD_BLEN
+SUB r1,r1,r6
+ST r1,r0,#FD_EAVAIL
+nex_gather:
+LD r1,r0,#FD_EPREC
+ADDI r1,r1,1
+ST r1,r0,#FD_EP
+MOVI r6,0
+nex_gl:
+LD r7,r0,#FD_EP
+CMP r6,r7
+JMP[GE] @nex_guard
+ADD r1,r6,r0
+CALL @nex_src
+LA r4,#FD_EBUF
+ADD r4,r4,r6
+ST r1,r4,0
+ADD r6,r6,r13
+JMP @nex_gl
+nex_guard:
+LD r1,r0,#FD_EP
+CALL @nex_src
+ST r1,r0,#FD_EGUARD
+ST r0,r0,#FD_ESTICK
+LD r6,r0,#FD_EP
+ADD r6,r6,r13
+nex_sl:
+LD r7,r0,#FD_EAVAIL
+CMP r6,r7
+JMP[GE] @nex_round
+ADD r1,r6,r0
+CALL @nex_src
+MOVI r2,48
+CMP r1,r2
+JMP[EQ] @nex_sn
+MOVI r1,1
+ST r1,r0,#FD_ESTICK
+nex_sn:
+ADD r6,r6,r13
+JMP @nex_sl
+nex_round:
+LD r1,r0,#FD_EGUARD
+MOVI r2,53
+CMP r1,r2
+JMP[GT] @nex_up
+JMP[LT] @nex_emit
+LD r1,r0,#FD_ESTICK
+CMP r1,r0
+JMP[NE] @nex_up
+LD r1,r0,#FD_EP
+SUB r1,r1,r13
+LA r4,#FD_EBUF
+ADD r4,r4,r1
+LD r1,r4,0
+MOVI r2,1
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[EQ] @nex_emit
+nex_up:
+LD r5,r0,#FD_EP
+nex_upl:
+SUB r5,r5,r13
+CMPS r5,r0
+JMP[LT] @nex_carry
+LA r4,#FD_EBUF
+ADD r4,r4,r5
+LD r1,r4,0
+MOVI r2,57
+CMP r1,r2
+JMP[NE] @nex_inc
+MOVI r2,48
+ST r2,r4,0
+JMP @nex_upl
+nex_inc:
+ADDI r1,r1,1
+ST r1,r4,0
+JMP @nex_emit
+nex_carry:
+LA r4,#FD_EBUF
+MOVI r1,49
+ST r1,r4,0
+MOVI r5,1
+nex_clr:
+LD r7,r0,#FD_EP
+CMP r5,r7
+JMP[GE] @nex_carry_x
+LA r4,#FD_EBUF
+ADD r4,r4,r5
+MOVI r1,48
+ST r1,r4,0
+ADD r5,r5,r13
+JMP @nex_clr
+nex_carry_x:
+LD r1,r0,#FD_EXP10
+ADD r1,r1,r13
+ST r1,r0,#FD_EXP10
+nex_emit:
+ST r0,r0,#FD_BLEN
+LA r4,#FD_EBUF
+LD r1,r4,0
+CALL @fd_putc
+LD r5,r0,#FD_EPREC
+CMP r5,r0
+JMP[NE] @nex_dot_e
+LD r1,r0,#W_PF_FLAGS
+MOVI r2,4
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[EQ] @nex_exp
+nex_dot_e:
+MOVI r1,46
+CALL @fd_putc
+LD r5,r0,#FD_EPREC
+CMP r5,r0
+JMP[EQ] @nex_exp
+LD r7,r0,#FD_EP
+MOVI r6,1
+nex_fl:
+CMP r6,r7
+JMP[GE] @nex_exp
+LA r4,#FD_EBUF
+ADD r4,r4,r6
+LD r1,r4,0
+CALL @fd_putc
+ADD r6,r6,r13
+JMP @nex_fl
+nex_exp:
+LD r1,r0,#W_PF_CASE
+CMP r1,r0
+JMP[NE] @nex_eup
+MOVI r1,101
+JMP @nex_ec
+nex_eup:
+MOVI r1,69
+nex_ec:
+CALL @fd_putc
+LD r7,r0,#FD_EXP10
+CMPS r7,r0
+JMP[LT] @nex_neg
+MOVI r1,43
+CALL @fd_putc
+JMP @nex_abs
+nex_neg:
+MOVI r1,45
+CALL @fd_putc
+SUB r7,r0,r7
+nex_abs:
+MOVI r8,100
+CMP r7,r8
+JMP[LT] @nex_two
+DIVU r9,r7,r8
+ADDI r1,r9,48
+CALL @fd_putc
+MUL r9,r9,r8
+SUB r7,r7,r9
+nex_two:
+MOVI r8,10
+DIVU r9,r7,r8
+ADDI r1,r9,48
+CALL @fd_putc
+MUL r9,r9,r8
+SUB r7,r7,r9
+ADDI r1,r7,48
+CALL @fd_putc
+JMP @nex_done
+nex_zero:
+ST r0,r0,#FD_BLEN
+MOVI r1,48
+CALL @fd_putc
+LD r5,r0,#FD_EPREC
+CMP r5,r0
+JMP[NE] @nex_zdot
+LD r1,r0,#W_PF_FLAGS
+MOVI r2,4
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[EQ] @nex_zexp
+nex_zdot:
+MOVI r1,46
+CALL @fd_putc
+LD r5,r0,#FD_EPREC
+CMP r5,r0
+JMP[EQ] @nex_zexp
+nex_zl:
+CMP r5,r0
+JMP[EQ] @nex_zexp
+MOVI r1,48
+CALL @fd_putc
+SUB r5,r5,r13
+JMP @nex_zl
+nex_zexp:
+LD r1,r0,#W_PF_CASE
+CMP r1,r0
+JMP[NE] @nex_zeup
+MOVI r1,101
+JMP @nex_zec
+nex_zeup:
+MOVI r1,69
+nex_zec:
+CALL @fd_putc
+MOVI r1,43
+CALL @fd_putc
+MOVI r1,48
+CALL @fd_putc
+MOVI r1,48
+CALL @fd_putc
+nex_done:
+LD r3,r0,#FD_BLEN
+LD r15,r0,#FD_RET8
+RET
+
+nex_src:
+; r1=significant digit index -> r1=char
+LD r2,r0,#FD_EAVAIL
+CMP r1,r2
+JMP[GE] @nex_sz
+LD r2,r0,#FD_EFLAG
+CMP r2,r0
+JMP[EQ] @nex_slt
+LD r2,r0,#FD_EDOT
+CMP r1,r2
+JMP[LT] @nex_sidx
+ADD r1,r1,r13
+JMP @nex_sidx
+nex_slt:
+LD r2,r0,#FD_ESTART
+ADD r1,r1,r2
+nex_sidx:
+LA r2,#FD_BUF
+ADD r2,r2,r1
+LD r1,r2,0
+RET
+nex_sz:
+MOVI r1,48
 RET
 
 ; fd_mul_small: r1=factor (2 or 5), in-place FD_LIMB *= factor

@@ -3,9 +3,9 @@
 ; f64_dtoa (in f64_parse.nas) produces a correctly rounded 18-digit
 ; prefix D and decimal exponent X.  This file turns D/X into %e, %f and
 ; %g text.  %g chooses the style after rounding, and '#' keeps the point
-; and trailing zeroes.  %f expands the value exactly (m*2^e or m*5^k/10^k);
-; %e/%g still use the 18-digit window.  The body is built one character per
-; word in FD_BUF so width padding can use the existing printf helpers.
+; and trailing zeroes.  %e/%f/%g expand the value exactly (m*2^e or
+; m*5^k/10^k); %g chooses its style after rounding.  The body is built one
+; character per word in FD_BUF so width padding can use the printf helpers.
 ; The body can hold a large %f integer part plus up to 1074 fraction digits.
 ; FD_BUF/FD_DIG are LA-based and live above the NPAF cache (ends
 ; 0xF1A80), below the IR.  The scalars are direct LD/ST operands,
@@ -290,103 +290,21 @@ LD r1,r0,#FD_SIGN
 ST r1,r0,#W_PF_NEG
 JMP @nfe_ret
 nfe_finite:
-; precision: -1 -> 6, cap 64
 LD r1,r0,#W_PF_PREC
 LA r2,0xFFFFFFFF
 CMP r1,r2
 JMP[NE] @nfe_p0
 MOVI r1,6
 nfe_p0:
-MOVI r2,64
+MOVI r2,1074
 CMP r1,r2
 JMP[LE] @nfe_p1
 ADD r1,r2,r0
 nfe_p1:
 ST r1,r0,#FD_PREC
-; round to p+1 significant digits, capped at 18
-ADDI r2,r1,1
-MOVI r3,18
-CMP r2,r3
-JMP[LE] @nfe_round
-ADD r2,r3,r0
-nfe_round:
-ADD r1,r2,r0
-CALL @nf64_round
-; body: digit, .fraction, e, sign, exponent
-LA r4,#FD_DIG
-LD r1,r4,0
-CALL @fd_putc
-LD r1,r0,#FD_PREC
-CMP r1,r0
-JMP[NE] @nfe_dot
-; precision 0 still needs the point under '#'
-LD r1,r0,#W_PF_FLAGS
-MOVI r2,4
-BOOL.8 r1,r1,r2
-CMP r1,r0
-JMP[EQ] @nfe_exp
-nfe_dot:
-MOVI r1,46
-CALL @fd_putc
-LD r8,r0,#FD_PREC
-CMP r8,r0
-JMP[EQ] @nfe_exp
-MOVI r7,1
-nfe_fl:
-CMP r7,r8
-JMP[GT] @nfe_exp
-MOVI r4,18
-CMP r7,r4
-JMP[GE] @nfe_fz
-LA r4,#FD_DIG
-ADD r4,r4,r7
-LD r1,r4,0
-JMP @nfe_fp
-nfe_fz:
-MOVI r1,48
-nfe_fp:
-CALL @fd_putc
-ADD r7,r7,r13
-JMP @nfe_fl
-nfe_exp:
-LD r1,r0,#W_PF_CASE
-CMP r1,r0
-JMP[NE] @nfe_eup
-MOVI r1,101
-JMP @nfe_ec
-nfe_eup:
-MOVI r1,69
-nfe_ec:
-CALL @fd_putc
-LD r7,r0,#FD_X
-CMPS r7,r0
-JMP[LT] @nfe_negx
-MOVI r1,43
-CALL @fd_putc
-JMP @nfe_absx
-nfe_negx:
-MOVI r1,45
-CALL @fd_putc
-SUB r7,r0,r7
-nfe_absx:
-; abs X in r7, at most 324
-MOVI r8,100
-CMP r7,r8
-JMP[LT] @nfe_two
-DIVU r9,r7,r8
-ADDI r1,r9,48
-CALL @fd_putc
-MUL r9,r9,r8
-SUB r7,r7,r9
-nfe_two:
-MOVI r8,10
-DIVU r9,r7,r8
-ADDI r1,r9,48
-CALL @fd_putc
-MUL r9,r9,r8
-SUB r7,r7,r9
-ADDI r1,r7,48
-CALL @fd_putc
+LD r1,r0,#FD_LO
+LD r2,r0,#FD_HI
+CALL @nf64_e_exact
 LD r1,r0,#FD_BLEN
 LD r2,r0,#FD_SIGN
 ADD r1,r1,r2
@@ -467,7 +385,7 @@ CMP r1,r2
 JMP[NE] @nff_p0
 MOVI r1,6
 nff_p0:
-MOVI r2,1074
+MOVI r2,1200
 CMP r1,r2
 JMP[LE] @nff_p1
 ADD r1,r2,r0
@@ -601,7 +519,7 @@ CMP r1,r0
 JMP[NE] @nfg_p1
 MOVI r1,1
 nfg_p1:
-MOVI r2,18
+MOVI r2,1074
 CMP r1,r2
 JMP[LE] @nfg_p2
 ADD r1,r2,r0
