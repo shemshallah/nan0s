@@ -830,7 +830,12 @@ Lemma Scan7_reg7 :
 Proof.
   intros c K j r7 r9 H48. unfold lget_reg.
   rewrite (Scan7_regN7 c K j r7 r9).
-  exact (Scan4_reg7_48 c K j r7 r9 H48).
+  rewrite (Scan4_regN7 c K j r7 r9).
+  rewrite to_nat_mod32N_add_small.
+  - rewrite (scan_to_nat_shl_48 j H48). rewrite Nat2N.id. reflexivity.
+  - rewrite (scan_to_nat_shl_48 j H48). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32).
+    apply scan_add104_lt_two32_48. exact H48.
 Qed.
 
 Lemma Scan7_mem :
