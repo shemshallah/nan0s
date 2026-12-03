@@ -6135,7 +6135,8 @@ Proof.
     + lia.
     + lia.
     + replace ((40 + s) - 40) with s by lia. exact Hsym.
-    + apply (action_move_ne5 s H8 H5).
+    + replace ((40 + s) - 40) with s by lia.
+      apply (action_move_ne5 s H8 H5).
 Qed.
 
 Lemma loader_search_action_safe_right :
