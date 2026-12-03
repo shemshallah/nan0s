@@ -17,6 +17,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyAddressRefinement MinskyNaN16LiteralValue
   MinskyTableData MinskyTable MinskyNaN16Lookup.
 
+Open Scope nat_scope.
+
 Lemma scan_iter_safe :
   forall c K j r7 r9 n,
     j + n <= 40 ->
