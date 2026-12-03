@@ -5226,6 +5226,20 @@ Record ActHeadInv (c : AddressConfig) (K j head n : nat) (X : LPState) (v : N) :
     word_payload (mem_get (lp_mem X) (fixture_table_base + 8*j+5)) = 0%N
 }.
 
+Arguments ahi_pc {c K j head n X v} _.
+Arguments ahi_halted {c K j head n X v} _.
+Arguments ahi_len {c K j head n X v} _.
+Arguments ahi_wf {c K j head n X v} _.
+Arguments ahi_r0 {c K j head n X v} _.
+Arguments ahi_r0N {c K j head n X v} _.
+Arguments ahi_r2 {c K j head n X v} _.
+Arguments ahi_r2N {c K j head n X v} _.
+Arguments ahi_r7 {c K j head n X v} _.
+Arguments ahi_r15 {c K j head n X v} _.
+Arguments ahi_mem {c K j head n X v} _.
+Arguments ahi_f4 {c K j head n X v} _.
+Arguments ahi_f5 {c K j head n X v} _.
+
 Lemma WB_run_inv :
   forall (c : AddressConfig) K j head n X v,
     ActHeadInv c K j head n X v -> lp_run 7 X = WB7 X.
