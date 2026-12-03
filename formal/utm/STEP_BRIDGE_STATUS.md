@@ -515,6 +515,32 @@ The move-code split is discharged by `action_move_ne5` and
 `lp_run_add`, so it avoids the kernel blow-up of the symbolic
 `lp_run_safe` append.
 
+## Generic 184-row field layer
+
+The table scan can now read the key and the action fields of every row,
+not only rows 40..47:
+
+    fixture_table_state_field  : nth 0 (nth j fixture_table []) 0 = j / 8
+    fixture_table_symbol_field : nth 1 (nth j fixture_table []) 0 = j mod 8
+    fixture_table_write_field  : nth 2 ... = e_write (nth j minsky_entries)
+    fixture_table_move_field   : nth 3 ... = Z.to_nat (e_move ... + 1)
+    fixture_table_next_field   : nth 4 ... = e_to ...
+    fixture_table_halt_field   : nth 5 ... = if e_halt ... then 1 else 0
+
+    scan_table_word_field :
+      word_payload (mem_get (lp_mem (S30 c K))
+        (fixture_table_base + 8*j + f)) =
+      N.of_nat (nth f (nth j fixture_table []) 0)
+
+    scan_table_state_word / scan_table_symbol_word :
+      the runtime state and symbol words at row j are
+      N.of_nat (j / 8) and N.of_nat (j mod 8).
+
+These hold for every j < 184 and f < 8.  The row-key certificate is the
+computed forallb check `entry_key_at_true`, so the kernel does not
+re-run the division arithmetic.  This is the field layer needed to lift
+the scan from the state-5 rows to the full 23x8 table.
+
 The concrete run equality and frontier identity are now proved:
 
     lp_run_39_loader :
@@ -550,7 +576,9 @@ frontier and proving the outer loop is the remaining work.
   LD 15 0 103; RET`) for the 100 iterations.
 - Generalize the scan/action certificates from rows 40..47 (state 5)
   to all 184 rows (states 0..22, symbols 0..7), including the move-1
-  fall-through at pc 66 and the halt-flag branch at pc 76..77.
+  fall-through at pc 66 and the halt-flag branch at pc 76..77.  The
+  generic row-field lemmas above supply the table keys and action
+  fields for this lift.
 - Lift the run theorem to the universality statement.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
