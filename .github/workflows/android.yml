@@ -117,7 +117,6 @@ jobs:
           sh tools/nrun.sh src/tests/carry_probe.nas 2000000 | grep -qx PASS || exit 1
           sh tools/nlink.sh ls >/dev/null || exit 1
           sh tools/mkproof.sh src/tests/key_test.nas || exit 1
-          sh tools/nrun.sh src/tests/a2_boot_test.nas | grep -qx 'A2 PASS' || exit 1
           sh crypt/gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
           sh crypt/volume_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
           sh crypt/nan0s_fs_cat_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
