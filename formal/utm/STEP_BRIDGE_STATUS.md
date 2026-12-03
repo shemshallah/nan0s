@@ -541,6 +541,25 @@ computed forallb check `entry_key_at_true`, so the kernel does not
 re-run the division arithmetic.  This is the field layer needed to lift
 the scan from the state-5 rows to the full 23x8 table.
 
+The generalized scan head is also in place:
+
+    ScanSt c K st s j r7 r9 :
+      pc = 47, r1 = st, r4 = s (input symbol), r8 = j,
+      r7 = r7, r9 = r9, memory/output/halt from S30, k = 0.
+
+    ScanSt_pc / ScanSt_halted / ScanSt_length / ScanSt_mem /
+    ScanSt_k / ScanSt_decode
+    ScanSt_regN1 = N.of_nat st
+    ScanSt_regN4 = N.of_nat s
+    ScanSt_regN7 = r7
+    ScanSt_regN8 = N.of_nat j
+    ScanSt_regN9 = r9
+    ScanSt_regN_of_s30 : every other register is unchanged from S30.
+
+Both `st` and the input symbol `s` are explicit, so the next scan block
+can be proved for any state/symbol pair without rebuilding the loader
+or the state-5 specialization.
+
 The concrete run equality and frontier identity are now proved:
 
     lp_run_39_loader :
@@ -574,11 +593,14 @@ frontier and proving the outer loop is the remaining work.
 
 - Prove the outer run100 loop (pc 32: `SUB 11 11 13; JMP pNE 31;
   LD 15 0 103; RET`) for the 100 iterations.
-- Generalize the scan/action certificates from rows 40..47 (state 5)
-  to all 184 rows (states 0..22, symbols 0..7), including the move-1
-  fall-through at pc 66 and the halt-flag branch at pc 76..77.  The
-  generic row-field lemmas above supply the table keys and action
-  fields for this lift.
+- Prove the generalized nine-step scan block for `ScanSt`: state
+  mismatch rows return in 9 steps, symbol mismatch rows in 12, and the
+  matching row reaches `Sym3` in 10.  Then prove the
+  `9*(8*st) + 12*s + 10` search run for every `st < 23` and `s < 8`.
+- Generalize the action certificates from rows 40..47 (state 5) to all
+  184 rows, including the move-1 fall-through at pc 66 and the
+  halt-flag branch at pc 76..77.  The generic row-field lemmas and
+  `ScanSt` above supply the table keys and the generalized head.
 - Lift the run theorem to the universality statement.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with

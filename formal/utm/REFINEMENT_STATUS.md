@@ -166,9 +166,15 @@ GitHub Actions run does not make them interchangeable.
    RET for every loaded window and every `s < 8`.  The generic 184-row
    field layer (`fixture_table_state/symbol/write/move/next/halt_field`,
    `scan_table_word_field`) is now proved, so the table key of every
-   row is available for the full-table scan.  The remaining outer-loop
-   work is to prove the run100 loop and generalize the scan/action
-   certificates from rows 40..47 to all 184 rows.  The full
+   row is available for the full-table scan.  The generalized scan head
+   `ScanSt c K st s j r7 r9` and its projection layer
+   (`ScanSt_pc/halted/length/mem/k/decode`,
+   `ScanSt_regN1/4/7/8/9`, `ScanSt_regN_of_s30`) make the state and
+   input symbol explicit.  The remaining outer-loop work is to prove
+   the generalized nine-step block and the
+   `9*(8*st) + 12*s + 10` search run for every `st < 23`, `s < 8`,
+   prove the run100 loop, and generalize the action certificates from
+   rows 40..47 to all 184 rows.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
    remain open.
