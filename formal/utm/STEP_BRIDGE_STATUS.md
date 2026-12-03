@@ -394,13 +394,43 @@ The matching branch and the run-level tools are also proved:
       one non-matching row is a 12-step run/safety cycle to
       `Scan (j+1)` with existential register values.
 
-The eight-row search induction itself is deferred: composing
-`lp_run_safe` at the symbolic fuel `12*d+10` with
-`lp_run_safe_append` stalls the kernel conversion in the current
-module.  `lp_run_safe_append_Scan` is the specialized append lemma kept
-for the next attempt.  The remaining state-5 work is that induction
-under the source-symbol bound `r4 < 8`, and the matching action block
-at pc 57.
+The eight-row search is now certified concretely, avoiding the symbolic
+fuel blow-up:
+
+    scan_search_0 .. scan_search_7 :
+      for s = 0..7, r4 = N.of_nat s ->
+        lp_run_safe (12*s + 10) (Scan c K 40 r7 r9) fixture_prog_full.
+
+Each proof is a concrete chain of 12-step non-matching cycles and the
+10-step matching block, with the fuel a numeral; the symbolic append
+`lp_run_safe_append_Scan` is used only at concrete fuels.
+
+    scan_state5_search_safe_all :
+      forall c K s r7 r9,
+        s < 8 -> r4 = N.of_nat s ->
+        lp_run_safe (12*s + 10) (Scan c K 40 r7 r9) fixture_prog_full.
+
+Composing with the 381-step skip frontier:
+
+    lp_run_safe_39_plus_search :
+      forall c K s,
+        s < 8 -> r4 = N.of_nat s ->
+        lp_run_safe (381 + (12*s + 10))
+          (lp_load_window c K) fixture_prog_full.
+
+    bounded_window_bridge_search :
+      forall c K s,
+        s < 8 -> r4 = N.of_nat s ->
+        Rlp (lp_run (381 + (12*s + 10)) (lp_load_window c K))
+            (vm_run_p (381 + (12*s + 10)) fixture_prog_full
+               (vm_of_lp (lp_load_window c K))) /        List.length (lp_reg (lp_run (381 + (12*s + 10))
+                               (lp_load_window c K))) = 16 /        MemP_wf (lp_mem (lp_run (381 + (12*s + 10))
+                            (lp_load_window c K))).
+
+Thus for every loaded window and every source symbol `s < 8`, the
+literal executor and Coq VM agree through the state-5 search, ending at
+the matching row's action state at pc 57.  The remaining work is the
+action/move blocks, the transition writeback, and the outer loop.
 
 The concrete run equality and frontier identity are now proved:
 
