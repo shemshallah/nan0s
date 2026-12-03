@@ -558,7 +558,10 @@ The generalized scan head is also in place:
 
 Both `st` and the input symbol `s` are explicit, so the next scan block
 can be proved for any state/symbol pair without rebuilding the loader
-or the state-5 specialization.
+or the state-5 specialization.  The corresponding 184-row arithmetic
+layer is `scan_to_nat_shl_184`, `scan_mul8_lt_two32_184`,
+`scan_add104_lt_two32_184`, and `Scan4_reg7_184` (the SHL/ADD address
+computation for every table row).
 
 The concrete run equality and frontier identity are now proved:
 

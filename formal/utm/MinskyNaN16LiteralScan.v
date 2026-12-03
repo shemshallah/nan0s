@@ -6519,3 +6519,60 @@ Print Assumptions ScanSt_regN4.
 Print Assumptions ScanSt_regN7.
 Print Assumptions ScanSt_regN8.
 Print Assumptions ScanSt_regN9.
+
+(** ** Scan arithmetic for the full 184-row table *)
+
+Lemma scan_lt_2048_lt_two32 :
+  forall n, n < 2048 -> n < 2 ^ 32.
+Proof.
+  intros n Hn.
+  apply Nat.lt_le_trans with (m := 2 ^ 11).
+  - change (n < 2 ^ 11). exact Hn.
+  - apply Nat.pow_le_mono_r; lia.
+Qed.
+
+Lemma scan_mul8_lt_two32_184 :
+  forall j, j < 184 -> j * 8 < 2 ^ 32.
+Proof.
+  intros j Hj. apply scan_lt_2048_lt_two32. lia.
+Qed.
+
+Lemma scan_add104_lt_two32_184 :
+  forall j, j < 184 -> j * 8 + 104 < 2 ^ 32.
+Proof.
+  intros j Hj. apply scan_lt_2048_lt_two32. lia.
+Qed.
+
+Lemma scan_to_nat_shl_184 :
+  forall j, j < 184 -> N.to_nat (shl32N (N.of_nat j) 3) = j * 8.
+Proof.
+  intros j Hj.
+  rewrite to_nat_shl32N.
+  - rewrite Nat2N.id.
+    rewrite Nat.shiftl_mul_pow2.
+    change (j * 8 = j * 8). reflexivity.
+  - apply N_lt_two32_of_nat.
+    rewrite Nat2N.id.
+    apply scan_lt_2048_lt_two32. lia.
+  - rewrite Nat2N.id.
+    change (j * 2 ^ 3 < 2 ^ 32).
+    change (j * 8 < 2 ^ 32).
+    apply scan_mul8_lt_two32_184. exact Hj.
+Qed.
+
+Lemma Scan4_reg7_184 :
+  forall c K j r7 r9, j < 184 ->
+    lget_reg (lp_reg (Scan4 c K j r7 r9)) 7 = j * 8 + 104.
+Proof.
+  intros c K j r7 r9 Hj. unfold lget_reg.
+  rewrite (Scan4_regN7 c K j r7 r9).
+  rewrite to_nat_mod32N_add_small.
+  - rewrite (scan_to_nat_shl_184 j Hj). rewrite Nat2N.id. reflexivity.
+  - rewrite (scan_to_nat_shl_184 j Hj). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32).
+    apply scan_add104_lt_two32_184. exact Hj.
+Qed.
+
+Print Assumptions scan_mul8_lt_two32_184.
+Print Assumptions scan_to_nat_shl_184.
+Print Assumptions Scan4_reg7_184.
