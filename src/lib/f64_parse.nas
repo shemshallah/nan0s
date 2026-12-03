@@ -8,8 +8,9 @@
 ; significant digits, rounds to nearest even and applies the 128-bit
 ; power table in f64_pow10x.nas with one final rounding.  inf/nan are
 ; recognized.  Random 20..40 digit inputs are covered by ncc_strtod_long;
-; decimal midpoints that need more than 19 significant digits to decide a
-; tie can still choose the adjacent binary64 value.
+; exact decimal midpoints that need more than 19 significant digits are
+; resolved by f64_mid.nas against the exact midpoint expansion
+; (f64_midpoint_gate).
 .include "f64_pow10x.nas"
 
 .equ F64S_RET   0xF0C00
@@ -1309,8 +1310,16 @@ ST r3,r0,#F64S_DEXP
 LD r1,r0,#F64S_M0
 LD r2,r0,#F64S_M1
 CALL @f64_scale_pow10
+; More than 19 significant digits were truncated.  Resolve the exact
+; midpoint case against the full input rather than double-rounding.
+LD r3,r0,#F64S_DROP
+CMP r3,r0
+JMP[EQ] @f64s_ret
+CALL @fm_fix
 JMP @f64s_ret
 f64s_ret:
 LD r3,r0,#F64S_END
 LD r15,r0,#F64S_RET
 RET
+
+.include "f64_mid.nas"

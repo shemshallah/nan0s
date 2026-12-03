@@ -102,6 +102,7 @@ jobs:
           sh tools/ncc_fmt_hi.sh || exit 1
           sh tools/ncc_hex_parse.sh || exit 1
           sh tools/ncc_strtod_long.sh || exit 1
+          sh tools/f64_midpoint_gate.sh || exit 1
           sh tools/ncc_literal.sh || exit 1
           sh tools/ncc_iso_c.sh || exit 1
           sh tools/imgstore.sh || exit 1
