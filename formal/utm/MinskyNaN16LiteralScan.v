@@ -6400,7 +6400,10 @@ Lemma scan_table_state_word :
     word_payload (mem_get (lp_mem (S30 c K))
       (fixture_table_base + 8*j)) = N.of_nat (j / 8).
 Proof.
-  intros. rewrite scan_table_word_field by lia.
+  intros.
+  change (word_payload (mem_get (lp_mem (S30 c K))
+      (fixture_table_base + 8*j + 0)) = N.of_nat (j / 8)).
+  rewrite scan_table_word_field by lia.
   rewrite fixture_table_state_field by lia. reflexivity.
 Qed.
 
@@ -6410,7 +6413,6 @@ Lemma scan_table_symbol_word :
       (fixture_table_base + 8*j+1)) = N.of_nat (j mod 8).
 Proof.
   intros. rewrite scan_table_word_field by lia.
-  replace (8 * j + 1) with (8 * j + 1) by reflexivity.
   rewrite fixture_table_symbol_field by lia. reflexivity.
 Qed.
 
