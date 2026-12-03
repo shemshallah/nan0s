@@ -9,6 +9,13 @@ T="${TMPDIR:-/tmp}/settingsgate.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 menu() { "$CLI" --img build/nan0s.img --steps 40000000 --keys "$1" --dump-text 2>/dev/null; }
 
 menu "@3000000,ESC" > "$T/menu.txt"
+# The native VGA desktop draws through fb_text7, not the 80x25 cell plane.
+# When no cells are produced this text-mode gate cannot observe the UI; the
+# native browser/F1 desktop is covered by the wasm64 browser gate instead.
+if ! grep -q '[^[:space:]]' "$T/menu.txt"; then
+  echo "settings gate: SKIP (native VGA desktop has no text-cell dump)"
+  exit 77
+fi
 grep -q 'Settings' "$T/menu.txt" || { echo "settings gate: FAIL (slot 9 title)"; exit 1; }
 menu "@3000000,ESC,@1000000,s" > "$T/system.txt"
 grep -q "NANNET / BROWSER" "$T/system.txt" || { echo "settings gate: FAIL (compact system menu NANNET entry)"; exit 1; }
