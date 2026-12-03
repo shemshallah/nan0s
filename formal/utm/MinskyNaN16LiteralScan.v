@@ -5231,9 +5231,19 @@ Lemma WB_run_inv :
     ActHeadInv c K j head n X v -> lp_run 7 X = WB7 X.
 Proof.
   intros c K j head n X v H.
-  destruct H as
-    (Hpc & Hhalt & Hlen & Hwf & Hr0 & Hr0N & Hr2 & Hr2N &
-     Hr7 & Hr15 & Hmem & Hf4 & Hf5).
+  pose proof (ahi_pc H) as Hpc.
+  pose proof (ahi_halted H) as Hhalt.
+  pose proof (ahi_len H) as Hlen.
+  pose proof (ahi_wf H) as Hwf.
+  pose proof (ahi_r0 H) as Hr0.
+  pose proof (ahi_r0N H) as Hr0N.
+  pose proof (ahi_r2 H) as Hr2.
+  pose proof (ahi_r2N H) as Hr2N.
+  pose proof (ahi_r7 H) as Hr7.
+  pose proof (ahi_r15 H) as Hr15.
+  pose proof (ahi_mem H) as Hmem.
+  pose proof (ahi_f4 H) as Hf4.
+  pose proof (ahi_f5 H) as Hf5.
   eapply WB_run; eauto.
 Qed.
 
@@ -5243,9 +5253,19 @@ Lemma WB_safe_inv :
     lp_run_safe 7 X fixture_prog_full.
 Proof.
   intros c K j head n X v H.
-  destruct H as
-    (Hpc & Hhalt & Hlen & Hwf & Hr0 & Hr0N & Hr2 & Hr2N &
-     Hr7 & Hr15 & Hmem & Hf4 & Hf5).
+  pose proof (ahi_pc H) as Hpc.
+  pose proof (ahi_halted H) as Hhalt.
+  pose proof (ahi_len H) as Hlen.
+  pose proof (ahi_wf H) as Hwf.
+  pose proof (ahi_r0 H) as Hr0.
+  pose proof (ahi_r0N H) as Hr0N.
+  pose proof (ahi_r2 H) as Hr2.
+  pose proof (ahi_r2N H) as Hr2N.
+  pose proof (ahi_r7 H) as Hr7.
+  pose proof (ahi_r15 H) as Hr15.
+  pose proof (ahi_mem H) as Hmem.
+  pose proof (ahi_f4 H) as Hf4.
+  pose proof (ahi_f5 H) as Hf5.
   eapply WB_safe; eauto.
 Qed.
 
@@ -5254,9 +5274,19 @@ Lemma WB_pc_inv :
     ActHeadInv c K j head n X v -> lp_pc (WB7 X) = 32.
 Proof.
   intros c K j head n X v H.
-  destruct H as
-    (Hpc & Hhalt & Hlen & Hwf & Hr0 & Hr0N & Hr2 & Hr2N &
-     Hr7 & Hr15 & Hmem & Hf4 & Hf5).
+  pose proof (ahi_pc H) as Hpc.
+  pose proof (ahi_halted H) as Hhalt.
+  pose proof (ahi_len H) as Hlen.
+  pose proof (ahi_wf H) as Hwf.
+  pose proof (ahi_r0 H) as Hr0.
+  pose proof (ahi_r0N H) as Hr0N.
+  pose proof (ahi_r2 H) as Hr2.
+  pose proof (ahi_r2N H) as Hr2N.
+  pose proof (ahi_r7 H) as Hr7.
+  pose proof (ahi_r15 H) as Hr15.
+  pose proof (ahi_mem H) as Hmem.
+  pose proof (ahi_f4 H) as Hf4.
+  pose proof (ahi_f5 H) as Hf5.
   eapply WB7_pc; eauto.
 Qed.
 
@@ -5265,9 +5295,19 @@ Lemma WB_halted_inv :
     ActHeadInv c K j head n X v -> lp_halted (WB7 X) = false.
 Proof.
   intros c K j head n X v H.
-  destruct H as
-    (Hpc & Hhalt & Hlen & Hwf & Hr0 & Hr0N & Hr2 & Hr2N &
-     Hr7 & Hr15 & Hmem & Hf4 & Hf5).
+  pose proof (ahi_pc H) as Hpc.
+  pose proof (ahi_halted H) as Hhalt.
+  pose proof (ahi_len H) as Hlen.
+  pose proof (ahi_wf H) as Hwf.
+  pose proof (ahi_r0 H) as Hr0.
+  pose proof (ahi_r0N H) as Hr0N.
+  pose proof (ahi_r2 H) as Hr2.
+  pose proof (ahi_r2N H) as Hr2N.
+  pose proof (ahi_r7 H) as Hr7.
+  pose proof (ahi_r15 H) as Hr15.
+  pose proof (ahi_mem H) as Hmem.
+  pose proof (ahi_f4 H) as Hf4.
+  pose proof (ahi_f5 H) as Hf5.
   eapply WB7_halted; eauto.
 Qed.
 
@@ -5280,9 +5320,19 @@ Lemma WB_final_mem_inv :
       (nan_mkwordN (N.of_nat n) 10).
 Proof.
   intros c K j head n X v H.
-  destruct H as
-    (Hpc & Hhalt & Hlen & Hwf & Hr0 & Hr0N & Hr2 & Hr2N &
-     Hr7 & Hr15 & Hmem & Hf4 & Hf5).
+  pose proof (ahi_pc H) as Hpc.
+  pose proof (ahi_halted H) as Hhalt.
+  pose proof (ahi_len H) as Hlen.
+  pose proof (ahi_wf H) as Hwf.
+  pose proof (ahi_r0 H) as Hr0.
+  pose proof (ahi_r0N H) as Hr0N.
+  pose proof (ahi_r2 H) as Hr2.
+  pose proof (ahi_r2N H) as Hr2N.
+  pose proof (ahi_r7 H) as Hr7.
+  pose proof (ahi_r15 H) as Hr15.
+  pose proof (ahi_mem H) as Hmem.
+  pose proof (ahi_f4 H) as Hf4.
+  pose proof (ahi_f5 H) as Hf5.
   eapply WB7_final_mem; eauto.
 Qed.
 
