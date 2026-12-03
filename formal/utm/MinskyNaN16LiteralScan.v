@@ -6482,7 +6482,7 @@ Lemma ScanSt_regN4 :
   forall c K st s j r7 r9,
     lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 4 = N.of_nat s.
 Proof.
-  intros. unfold ScanSt.
+  intros. cbn [lp_reg].
   rewrite (lget_regN_lset_word_eq _ 4 _)
     by (repeat rewrite lset_word_length; rewrite S30_length; lia).
   reflexivity.
@@ -6492,7 +6492,7 @@ Lemma ScanSt_regN1 :
   forall c K st s j r7 r9,
     lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 1 = N.of_nat st.
 Proof.
-  intros. unfold ScanSt.
+  intros. cbn [lp_reg].
   rewrite (lget_regN_lset_word_neq _ 4 _ 1) by lia.
   rewrite (lget_regN_lset_word_eq _ 1 _)
     by (repeat rewrite lset_word_length; rewrite S30_length; lia).
@@ -6503,7 +6503,7 @@ Lemma ScanSt_regN8 :
   forall c K st s j r7 r9,
     lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 8 = N.of_nat j.
 Proof.
-  intros. unfold ScanSt.
+  intros. cbn [lp_reg].
   rewrite (lget_regN_lset_word_neq _ 4 _ 8) by lia.
   rewrite (lget_regN_lset_word_neq _ 1 _ 8) by lia.
   rewrite (lget_regN_lset_word_eq _ 8 _)
@@ -6515,7 +6515,7 @@ Lemma ScanSt_regN9 :
   forall c K st s j r7 r9,
     lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 9 = r9.
 Proof.
-  intros. unfold ScanSt.
+  intros. cbn [lp_reg].
   rewrite (lget_regN_lset_word_neq _ 4 _ 9) by lia.
   rewrite (lget_regN_lset_word_neq _ 1 _ 9) by lia.
   rewrite (lget_regN_lset_word_neq _ 8 _ 9) by lia.
@@ -6528,7 +6528,7 @@ Lemma ScanSt_regN7 :
   forall c K st s j r7 r9,
     lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 7 = r7.
 Proof.
-  intros. unfold ScanSt.
+  intros. cbn [lp_reg].
   rewrite (lget_regN_lset_word_neq _ 4 _ 7) by lia.
   rewrite (lget_regN_lset_word_neq _ 1 _ 7) by lia.
   rewrite (lget_regN_lset_word_neq _ 8 _ 7) by lia.
@@ -6544,7 +6544,7 @@ Lemma ScanSt_regN_of_s30 :
     lget_regN (lp_reg (ScanSt c K st s j r7 r9)) i =
     lget_regN (lp_reg (S30 c K)) i.
 Proof.
-  intros. unfold ScanSt.
+  intros. cbn [lp_reg].
   repeat rewrite (lget_regN_lset_word_neq _ _ _ i) by lia.
   reflexivity.
 Qed.
