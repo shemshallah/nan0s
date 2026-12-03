@@ -3552,9 +3552,11 @@ Lemma ActL1_run :
     action_move (j - 40) = 0 ->
     lp_run 1 (Act6 c K j r7 r9) = ActL1 c K j r7 r9.
 Proof.
-  intros. rewrite (lp_run_succ 0 (Act6 c K j r7 r9)
-    (Act6_halted c K j r7 r9)). cbn.
-  apply (ActL1_step c K j r7 r9 H H0 H1 H2).
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  rewrite (lp_run_succ 0 (Act6 c K j r7 r9)
+    (Act6_halted c K j r7 r9)).
+  change (lp_step (Act6 c K j r7 r9) = ActL1 c K j r7 r9).
+  apply (ActL1_step c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
 Lemma ActL2_run :
@@ -3563,9 +3565,11 @@ Lemma ActL2_run :
     action_move (j - 40) = 0 ->
     lp_run 1 (ActL1 c K j r7 r9) = ActL2 c K j r7 r9.
 Proof.
-  intros. rewrite (lp_run_succ 0 (ActL1 c K j r7 r9)
-    (ActL1_halted c K j r7 r9)). cbn.
-  apply (ActL2_step c K j r7 r9 H H0 H1 H2).
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  rewrite (lp_run_succ 0 (ActL1 c K j r7 r9)
+    (ActL1_halted c K j r7 r9)).
+  change (lp_step (ActL1 c K j r7 r9) = ActL2 c K j r7 r9).
+  apply (ActL2_step c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
 Lemma ActL1_safe :
