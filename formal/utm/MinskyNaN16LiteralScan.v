@@ -4307,3 +4307,900 @@ Qed.
 
 Print Assumptions ActR_run.
 Print Assumptions ActR_safe.
+
+Lemma lp_exec_ret_mem :
+  forall L, lp_mem (lp_exec L pRET) = lp_mem L.
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_ret_halted :
+  forall L, lp_halted (lp_exec L pRET) = lp_halted L.
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_ret_regN :
+  forall L i, lget_regN (lp_reg (lp_exec L pRET)) i = lget_regN (lp_reg L) i.
+Proof. reflexivity. Qed.
+
+Definition WB1 (X : LPState) : LPState := lp_exec X (pST 2 0 101).
+Definition WB2 (X : LPState) : LPState := lp_exec (WB1 X) (pLD 9 7 4).
+Definition WB3 (X : LPState) : LPState := lp_exec (WB2 X) (pST 9 0 100).
+Definition WB4 (X : LPState) : LPState := lp_exec (WB3 X) (pLD 9 7 5).
+Definition WB5 (X : LPState) : LPState := lp_exec (WB4 X) (pCMP 9 0).
+Definition WB6 (X : LPState) : LPState := lp_exec (WB5 X) (pJMP pEQ 78).
+Definition WB7 (X : LPState) : LPState := lp_exec (WB6 X) pRET.
+
+Section Writeback.
+
+Variables (c : AddressConfig) (K j head n : nat) (X : LPState) (v : N).
+
+Hypothesis Hpc : lp_pc X = 70.
+Hypothesis Hhalt : lp_halted X = false.
+Hypothesis Hlen : List.length (lp_reg X) = 16.
+Hypothesis Hwf : MemP_wf (lp_mem X).
+Hypothesis Hr0 : lget_reg (lp_reg X) 0 = 0.
+Hypothesis Hr0N : lget_regN (lp_reg X) 0 = 0%N.
+Hypothesis Hr2 : lget_reg (lp_reg X) 2 = head.
+Hypothesis Hr2N : lget_regN (lp_reg X) 2 = N.of_nat head.
+Hypothesis Hr7 : lget_reg (lp_reg X) 7 = j * 8 + 104.
+Hypothesis Hr15 : lget_reg (lp_reg X) 15 = 32.
+Hypothesis Hmem : lp_mem X = mem_set (lp_mem (S30 c K)) 4262 v.
+Hypothesis Hf4 :
+  word_payload (mem_get (lp_mem X) (fixture_table_base + 8*j+4)) =
+  N.of_nat n.
+Hypothesis Hf5 :
+  word_payload (mem_get (lp_mem X) (fixture_table_base + 8*j+5)) = 0%N.
+
+Lemma WB_X_decode :
+  forall pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem X) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. rewrite Hmem.
+  rewrite (mem_get_mem_set_neq_all (lp_mem (S30 c K)) 4262 v pc
+    (MemP_wf_S30 c K) ltac:(lia) ltac:(lia)).
+  apply (S30_decode c K pc H).
+Qed.
+
+(** WB1: ST 2 0 101 *)
+
+Lemma WB1_pc : lp_pc (WB1 X) = 71.
+Proof.
+  unfold WB1. rewrite lp_exec_st_pc. rewrite Hpc. reflexivity.
+Qed.
+
+Lemma WB1_halted : lp_halted (WB1 X) = false.
+Proof.
+  unfold WB1. rewrite lp_exec_st_halted. exact Hhalt.
+Qed.
+
+Lemma WB1_length : List.length (lp_reg (WB1 X)) = 16.
+Proof.
+  unfold WB1. rewrite lp_exec_reg_length. exact Hlen.
+Qed.
+
+Lemma WB1_mem :
+  lp_mem (WB1 X) = mem_set (lp_mem X) 101
+    (nan_mkwordN (N.of_nat head) 10).
+Proof.
+  unfold WB1. rewrite literal_lp_mem_pST.
+  rewrite Hr0, Hr2N. reflexivity.
+Qed.
+
+Lemma WB1_wf : MemP_wf (lp_mem (WB1 X)).
+Proof.
+  rewrite WB1_mem. apply MemP_wf_mem_set. exact Hwf.
+Qed.
+
+Lemma WB1_regN :
+  forall i, lget_regN (lp_reg (WB1 X)) i = lget_regN (lp_reg X) i.
+Proof. intros. unfold WB1. apply lp_exec_st_regN. Qed.
+
+Lemma WB1_r0 : lget_reg (lp_reg (WB1 X)) 0 = 0.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg X) (n := 0).
+  - rewrite WB1_regN. reflexivity.
+  - exact Hr0.
+Qed.
+
+Lemma WB1_r2 : lget_reg (lp_reg (WB1 X)) 2 = head.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg X) (n := head).
+  - rewrite WB1_regN. reflexivity.
+  - exact Hr2.
+Qed.
+
+Lemma WB1_r7 : lget_reg (lp_reg (WB1 X)) 7 = j * 8 + 104.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg X) (n := j * 8 + 104).
+  - rewrite WB1_regN. reflexivity.
+  - exact Hr7.
+Qed.
+
+Lemma WB1_r15 : lget_reg (lp_reg (WB1 X)) 15 = 32.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg X) (n := 32).
+  - rewrite WB1_regN. reflexivity.
+  - exact Hr15.
+Qed.
+
+Lemma WB1_f4 :
+  word_payload (mem_get (lp_mem (WB1 X))
+    (fixture_table_base + 8*j+4)) = N.of_nat n.
+Proof.
+  rewrite WB1_mem.
+  rewrite (mem_get_mem_set_neq_all (lp_mem X) 101
+    (nan_mkwordN (N.of_nat head) 10)
+    (fixture_table_base + 8*j+4) Hwf ltac:(lia)
+    ltac:(unfold fixture_table_base; lia)).
+  exact Hf4.
+Qed.
+
+Lemma WB1_f5 :
+  word_payload (mem_get (lp_mem (WB1 X))
+    (fixture_table_base + 8*j+5)) = 0%N.
+Proof.
+  rewrite WB1_mem.
+  rewrite (mem_get_mem_set_neq_all (lp_mem X) 101
+    (nan_mkwordN (N.of_nat head) 10)
+    (fixture_table_base + 8*j+5) Hwf ltac:(lia)
+    ltac:(unfold fixture_table_base; lia)).
+  exact Hf5.
+Qed.
+
+Lemma WB1_decode :
+  forall pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (WB1 X)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold WB1.
+  rewrite (lp_exec_st_code X 2 0 101 pc Hwf H
+    ltac:(rewrite Hr0; lia) ltac:(rewrite Hr0; lia)).
+  apply (WB_X_decode pc H).
+Qed.
+
+(** WB2: LD 9 7 4 *)
+
+Lemma WB2_pc : lp_pc (WB2 X) = 72.
+Proof.
+  unfold WB2. rewrite lp_exec_ld_pc. rewrite WB1_pc. reflexivity.
+Qed.
+
+Lemma WB2_halted : lp_halted (WB2 X) = false.
+Proof.
+  unfold WB2. rewrite lp_exec_ld_halted. exact WB1_halted.
+Qed.
+
+Lemma WB2_length : List.length (lp_reg (WB2 X)) = 16.
+Proof.
+  unfold WB2. rewrite lp_exec_reg_length. exact WB1_length.
+Qed.
+
+Lemma WB2_mem : lp_mem (WB2 X) = lp_mem (WB1 X).
+Proof. unfold WB2. apply literal_lp_mem_pLD. Qed.
+
+Lemma WB2_wf : MemP_wf (lp_mem (WB2 X)).
+Proof. rewrite WB2_mem. exact WB1_wf. Qed.
+
+Lemma WB2_regN_neq :
+  forall i, i <> 9 ->
+    lget_regN (lp_reg (WB2 X)) i = lget_regN (lp_reg (WB1 X)) i.
+Proof.
+  intros i Hi. unfold WB2.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 4 i) by exact Hi.
+  reflexivity.
+Qed.
+
+Lemma WB2_regN9 : lget_regN (lp_reg (WB2 X)) 9 = N.of_nat n.
+Proof.
+  unfold WB2.
+  rewrite (lp_exec_ld_regN_eq (WB1 X) 9 7 4)
+    by (rewrite WB1_length; lia).
+  rewrite WB1_r7.
+  replace (j * 8 + 104 + 4)
+    with (fixture_table_base + 8*j+4) by (unfold fixture_table_base; lia).
+  rewrite WB1_f4. reflexivity.
+Qed.
+
+Lemma WB2_r0 : lget_reg (lp_reg (WB2 X)) 0 = 0.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB1 X)) (n := 0).
+  - apply (WB2_regN_neq 0). lia.
+  - exact WB1_r0.
+Qed.
+
+Lemma WB2_r2 : lget_reg (lp_reg (WB2 X)) 2 = head.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB1 X)) (n := head).
+  - apply (WB2_regN_neq 2). lia.
+  - exact WB1_r2.
+Qed.
+
+Lemma WB2_r7 : lget_reg (lp_reg (WB2 X)) 7 = j * 8 + 104.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with
+    (r2 := lp_reg (WB1 X)) (n := j * 8 + 104).
+  - apply (WB2_regN_neq 7). lia.
+  - exact WB1_r7.
+Qed.
+
+Lemma WB2_r15 : lget_reg (lp_reg (WB2 X)) 15 = 32.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB1 X)) (n := 32).
+  - apply (WB2_regN_neq 15). lia.
+  - exact WB1_r15.
+Qed.
+
+Lemma WB2_f4 :
+  word_payload (mem_get (lp_mem (WB2 X))
+    (fixture_table_base + 8*j+4)) = N.of_nat n.
+Proof. rewrite WB2_mem. exact WB1_f4. Qed.
+
+Lemma WB2_f5 :
+  word_payload (mem_get (lp_mem (WB2 X))
+    (fixture_table_base + 8*j+5)) = 0%N.
+Proof. rewrite WB2_mem. exact WB1_f5. Qed.
+
+Lemma WB2_decode :
+  forall pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (WB2 X)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold WB2. rewrite literal_lp_mem_pLD.
+  apply (WB1_decode pc H).
+Qed.
+
+(** WB3: ST 9 0 100 *)
+
+Lemma WB3_pc : lp_pc (WB3 X) = 73.
+Proof.
+  unfold WB3. rewrite lp_exec_st_pc. rewrite WB2_pc. reflexivity.
+Qed.
+
+Lemma WB3_halted : lp_halted (WB3 X) = false.
+Proof.
+  unfold WB3. rewrite lp_exec_st_halted. exact WB2_halted.
+Qed.
+
+Lemma WB3_length : List.length (lp_reg (WB3 X)) = 16.
+Proof.
+  unfold WB3. rewrite lp_exec_reg_length. exact WB2_length.
+Qed.
+
+Lemma WB3_mem :
+  lp_mem (WB3 X) =
+  mem_set (lp_mem (WB2 X)) 100 (nan_mkwordN (N.of_nat n) 10).
+Proof.
+  unfold WB3. rewrite literal_lp_mem_pST.
+  rewrite WB2_r0, WB2_regN9. reflexivity.
+Qed.
+
+Lemma WB3_wf : MemP_wf (lp_mem (WB3 X)).
+Proof.
+  rewrite WB3_mem. apply MemP_wf_mem_set. exact WB2_wf.
+Qed.
+
+Lemma WB3_regN :
+  forall i, lget_regN (lp_reg (WB3 X)) i = lget_regN (lp_reg (WB2 X)) i.
+Proof. intros. unfold WB3. apply lp_exec_st_regN. Qed.
+
+Lemma WB3_r0 : lget_reg (lp_reg (WB3 X)) 0 = 0.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB2 X)) (n := 0).
+  - rewrite WB3_regN. reflexivity.
+  - exact WB2_r0.
+Qed.
+
+Lemma WB3_r2 : lget_reg (lp_reg (WB3 X)) 2 = head.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB2 X)) (n := head).
+  - rewrite WB3_regN. reflexivity.
+  - exact WB2_r2.
+Qed.
+
+Lemma WB3_r7 : lget_reg (lp_reg (WB3 X)) 7 = j * 8 + 104.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with
+    (r2 := lp_reg (WB2 X)) (n := j * 8 + 104).
+  - rewrite WB3_regN. reflexivity.
+  - exact WB2_r7.
+Qed.
+
+Lemma WB3_r15 : lget_reg (lp_reg (WB3 X)) 15 = 32.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB2 X)) (n := 32).
+  - rewrite WB3_regN. reflexivity.
+  - exact WB2_r15.
+Qed.
+
+Lemma WB3_f4 :
+  word_payload (mem_get (lp_mem (WB3 X))
+    (fixture_table_base + 8*j+4)) = N.of_nat n.
+Proof.
+  rewrite WB3_mem.
+  rewrite (mem_get_mem_set_neq_all (lp_mem (WB2 X)) 100
+    (nan_mkwordN (N.of_nat n) 10)
+    (fixture_table_base + 8*j+4) WB2_wf ltac:(lia)
+    ltac:(unfold fixture_table_base; lia)).
+  exact WB2_f4.
+Qed.
+
+Lemma WB3_f5 :
+  word_payload (mem_get (lp_mem (WB3 X))
+    (fixture_table_base + 8*j+5)) = 0%N.
+Proof.
+  rewrite WB3_mem.
+  rewrite (mem_get_mem_set_neq_all (lp_mem (WB2 X)) 100
+    (nan_mkwordN (N.of_nat n) 10)
+    (fixture_table_base + 8*j+5) WB2_wf ltac:(lia)
+    ltac:(unfold fixture_table_base; lia)).
+  exact WB2_f5.
+Qed.
+
+Lemma WB3_decode :
+  forall pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (WB3 X)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold WB3.
+  rewrite (lp_exec_st_code (WB2 X) 9 0 100 pc WB2_wf H
+    ltac:(rewrite WB2_r0; lia) ltac:(rewrite WB2_r0; lia)).
+  apply (WB2_decode pc H).
+Qed.
+
+(** WB4: LD 9 7 5 *)
+
+Lemma WB4_pc : lp_pc (WB4 X) = 74.
+Proof.
+  unfold WB4. rewrite lp_exec_ld_pc. rewrite WB3_pc. reflexivity.
+Qed.
+
+Lemma WB4_halted : lp_halted (WB4 X) = false.
+Proof.
+  unfold WB4. rewrite lp_exec_ld_halted. exact WB3_halted.
+Qed.
+
+Lemma WB4_length : List.length (lp_reg (WB4 X)) = 16.
+Proof.
+  unfold WB4. rewrite lp_exec_reg_length. exact WB3_length.
+Qed.
+
+Lemma WB4_mem : lp_mem (WB4 X) = lp_mem (WB3 X).
+Proof. unfold WB4. apply literal_lp_mem_pLD. Qed.
+
+Lemma WB4_wf : MemP_wf (lp_mem (WB4 X)).
+Proof. rewrite WB4_mem. exact WB3_wf. Qed.
+
+Lemma WB4_regN_neq :
+  forall i, i <> 9 ->
+    lget_regN (lp_reg (WB4 X)) i = lget_regN (lp_reg (WB3 X)) i.
+Proof.
+  intros i Hi. unfold WB4.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 5 i) by exact Hi.
+  reflexivity.
+Qed.
+
+Lemma WB4_regN9 : lget_regN (lp_reg (WB4 X)) 9 = 0%N.
+Proof.
+  unfold WB4.
+  rewrite (lp_exec_ld_regN_eq (WB3 X) 9 7 5)
+    by (rewrite WB3_length; lia).
+  rewrite WB3_r7.
+  replace (j * 8 + 104 + 5)
+    with (fixture_table_base + 8*j+5) by (unfold fixture_table_base; lia).
+  rewrite WB3_f5. reflexivity.
+Qed.
+
+Lemma WB4_regN0 :
+  lget_regN (lp_reg (WB4 X)) 0 = 0%N.
+Proof.
+  rewrite (WB4_regN_neq 0) by lia.
+  rewrite WB3_regN.
+  rewrite (WB2_regN_neq 0) by lia.
+  rewrite WB1_regN. exact Hr0N.
+Qed.
+
+Lemma WB4_r0 : lget_reg (lp_reg (WB4 X)) 0 = 0.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB3 X)) (n := 0).
+  - apply (WB4_regN_neq 0). lia.
+  - exact WB3_r0.
+Qed.
+
+Lemma WB4_r2 : lget_reg (lp_reg (WB4 X)) 2 = head.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB3 X)) (n := head).
+  - apply (WB4_regN_neq 2). lia.
+  - exact WB3_r2.
+Qed.
+
+Lemma WB4_r7 : lget_reg (lp_reg (WB4 X)) 7 = j * 8 + 104.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with
+    (r2 := lp_reg (WB3 X)) (n := j * 8 + 104).
+  - apply (WB4_regN_neq 7). lia.
+  - exact WB3_r7.
+Qed.
+
+Lemma WB4_r15 : lget_reg (lp_reg (WB4 X)) 15 = 32.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB3 X)) (n := 32).
+  - apply (WB4_regN_neq 15). lia.
+  - exact WB3_r15.
+Qed.
+
+Lemma WB4_f4 :
+  word_payload (mem_get (lp_mem (WB4 X))
+    (fixture_table_base + 8*j+4)) = N.of_nat n.
+Proof. rewrite WB4_mem. exact WB3_f4. Qed.
+
+Lemma WB4_f5 :
+  word_payload (mem_get (lp_mem (WB4 X))
+    (fixture_table_base + 8*j+5)) = 0%N.
+Proof. rewrite WB4_mem. exact WB3_f5. Qed.
+
+Lemma WB4_decode :
+  forall pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (WB4 X)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold WB4. rewrite literal_lp_mem_pLD.
+  apply (WB3_decode pc H).
+Qed.
+
+(** WB5: CMP 9 0 *)
+
+Lemma WB5_pc : lp_pc (WB5 X) = 75.
+Proof.
+  unfold WB5. rewrite lp_exec_cmp_pc. rewrite WB4_pc. reflexivity.
+Qed.
+
+Lemma WB5_halted : lp_halted (WB5 X) = false.
+Proof.
+  unfold WB5. rewrite lp_exec_cmp_halted. exact WB4_halted.
+Qed.
+
+Lemma WB5_length : List.length (lp_reg (WB5 X)) = 16.
+Proof.
+  unfold WB5. rewrite lp_exec_reg_length. exact WB4_length.
+Qed.
+
+Lemma WB5_mem : lp_mem (WB5 X) = lp_mem (WB4 X).
+Proof. unfold WB5. apply literal_lp_mem_pCMP. Qed.
+
+Lemma WB5_wf : MemP_wf (lp_mem (WB5 X)).
+Proof. rewrite WB5_mem. exact WB4_wf. Qed.
+
+Lemma WB5_regN :
+  forall i, lget_regN (lp_reg (WB5 X)) i = lget_regN (lp_reg (WB4 X)) i.
+Proof. intros. unfold WB5. apply lp_exec_cmp_regN. Qed.
+
+Lemma WB5_k : lp_k (WB5 X) = 2.
+Proof.
+  unfold WB5. rewrite lp_exec_cmp_k.
+  rewrite WB4_regN9. rewrite WB4_regN0.
+  change (pack_k (N.eqb 0%N 0%N) (N.ltb 0%N 0%N) = 2).
+  rewrite N_eqb_self, N_ltb_self. reflexivity.
+Qed.
+
+Lemma WB5_r0 : lget_reg (lp_reg (WB5 X)) 0 = 0.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB4 X)) (n := 0).
+  - rewrite WB5_regN. reflexivity.
+  - exact WB4_r0.
+Qed.
+
+Lemma WB5_r2 : lget_reg (lp_reg (WB5 X)) 2 = head.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB4 X)) (n := head).
+  - rewrite WB5_regN. reflexivity.
+  - exact WB4_r2.
+Qed.
+
+Lemma WB5_r7 : lget_reg (lp_reg (WB5 X)) 7 = j * 8 + 104.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with
+    (r2 := lp_reg (WB4 X)) (n := j * 8 + 104).
+  - rewrite WB5_regN. reflexivity.
+  - exact WB4_r7.
+Qed.
+
+Lemma WB5_r15 : lget_reg (lp_reg (WB5 X)) 15 = 32.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB4 X)) (n := 32).
+  - rewrite WB5_regN. reflexivity.
+  - exact WB4_r15.
+Qed.
+
+Lemma WB5_f4 :
+  word_payload (mem_get (lp_mem (WB5 X))
+    (fixture_table_base + 8*j+4)) = N.of_nat n.
+Proof. rewrite WB5_mem. exact WB4_f4. Qed.
+
+Lemma WB5_f5 :
+  word_payload (mem_get (lp_mem (WB5 X))
+    (fixture_table_base + 8*j+5)) = 0%N.
+Proof. rewrite WB5_mem. exact WB4_f5. Qed.
+
+Lemma WB5_decode :
+  forall pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (WB5 X)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold WB5. rewrite literal_lp_mem_pCMP.
+  apply (WB4_decode pc H).
+Qed.
+
+(** WB6: JMP pEQ 78 *)
+
+Lemma WB6_pc : lp_pc (WB6 X) = 78.
+Proof.
+  unfold WB6. rewrite lp_exec_jmp_pc.
+  rewrite WB5_pc. rewrite WB5_k. reflexivity.
+Qed.
+
+Lemma WB6_halted : lp_halted (WB6 X) = false.
+Proof.
+  unfold WB6. rewrite lp_exec_jmp_halted. exact WB5_halted.
+Qed.
+
+Lemma WB6_length : List.length (lp_reg (WB6 X)) = 16.
+Proof.
+  unfold WB6. rewrite lp_exec_reg_length. exact WB5_length.
+Qed.
+
+Lemma WB6_mem : lp_mem (WB6 X) = lp_mem (WB5 X).
+Proof. unfold WB6. apply literal_lp_mem_pJMP. Qed.
+
+Lemma WB6_wf : MemP_wf (lp_mem (WB6 X)).
+Proof. rewrite WB6_mem. exact WB5_wf. Qed.
+
+Lemma WB6_regN :
+  forall i, lget_regN (lp_reg (WB6 X)) i = lget_regN (lp_reg (WB5 X)) i.
+Proof. intros. unfold WB6. apply lp_exec_jmp_regN. Qed.
+
+Lemma WB6_k : lp_k (WB6 X) = 2.
+Proof.
+  unfold WB6. rewrite lp_exec_jmp_k. exact WB5_k.
+Qed.
+
+Lemma WB6_r0 : lget_reg (lp_reg (WB6 X)) 0 = 0.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB5 X)) (n := 0).
+  - rewrite WB6_regN. reflexivity.
+  - exact WB5_r0.
+Qed.
+
+Lemma WB6_r2 : lget_reg (lp_reg (WB6 X)) 2 = head.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB5 X)) (n := head).
+  - rewrite WB6_regN. reflexivity.
+  - exact WB5_r2.
+Qed.
+
+Lemma WB6_r7 : lget_reg (lp_reg (WB6 X)) 7 = j * 8 + 104.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with
+    (r2 := lp_reg (WB5 X)) (n := j * 8 + 104).
+  - rewrite WB6_regN. reflexivity.
+  - exact WB5_r7.
+Qed.
+
+Lemma WB6_r15 : lget_reg (lp_reg (WB6 X)) 15 = 32.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB5 X)) (n := 32).
+  - rewrite WB6_regN. reflexivity.
+  - exact WB5_r15.
+Qed.
+
+Lemma WB6_f4 :
+  word_payload (mem_get (lp_mem (WB6 X))
+    (fixture_table_base + 8*j+4)) = N.of_nat n.
+Proof. rewrite WB6_mem. exact WB5_f4. Qed.
+
+Lemma WB6_f5 :
+  word_payload (mem_get (lp_mem (WB6 X))
+    (fixture_table_base + 8*j+5)) = 0%N.
+Proof. rewrite WB6_mem. exact WB5_f5. Qed.
+
+Lemma WB6_decode :
+  forall pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (WB6 X)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold WB6. rewrite literal_lp_mem_pJMP.
+  apply (WB5_decode pc H).
+Qed.
+
+(** WB7: RET *)
+
+Lemma WB7_pc : lp_pc (WB7 X) = 32.
+Proof.
+  unfold WB7. change (lget_reg (lp_reg (WB6 X)) 15 = 32).
+  apply WB6_r15.
+Qed.
+
+Lemma WB7_halted : lp_halted (WB7 X) = false.
+Proof.
+  unfold WB7. rewrite lp_exec_ret_halted. exact WB6_halted.
+Qed.
+
+Lemma WB7_length : List.length (lp_reg (WB7 X)) = 16.
+Proof.
+  unfold WB7. rewrite lp_exec_reg_length. exact WB6_length.
+Qed.
+
+Lemma WB7_mem : lp_mem (WB7 X) = lp_mem (WB6 X).
+Proof. unfold WB7. apply lp_exec_ret_mem. Qed.
+
+Lemma WB7_regN :
+  forall i, lget_regN (lp_reg (WB7 X)) i = lget_regN (lp_reg (WB6 X)) i.
+Proof.
+  intros. unfold WB7. apply lp_exec_ret_regN.
+Qed.
+
+Lemma WB7_r0 : lget_reg (lp_reg (WB7 X)) 0 = 0.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB6 X)) (n := 0).
+  - rewrite WB7_regN. reflexivity.
+  - exact WB6_r0.
+Qed.
+
+Lemma WB7_r2 : lget_reg (lp_reg (WB7 X)) 2 = head.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB6 X)) (n := head).
+  - rewrite WB7_regN. reflexivity.
+  - exact WB6_r2.
+Qed.
+
+Lemma WB7_r7 : lget_reg (lp_reg (WB7 X)) 7 = j * 8 + 104.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with
+    (r2 := lp_reg (WB6 X)) (n := j * 8 + 104).
+  - rewrite WB7_regN. reflexivity.
+  - exact WB6_r7.
+Qed.
+
+Lemma WB7_r15 : lget_reg (lp_reg (WB7 X)) 15 = 32.
+Proof.
+  eapply lget_reg_eq_of_regN_eq with (r2 := lp_reg (WB6 X)) (n := 32).
+  - rewrite WB7_regN. reflexivity.
+  - exact WB6_r15.
+Qed.
+
+Lemma WB7_f4 :
+  word_payload (mem_get (lp_mem (WB7 X))
+    (fixture_table_base + 8*j+4)) = N.of_nat n.
+Proof. rewrite WB7_mem. exact WB6_f4. Qed.
+
+Lemma WB7_f5 :
+  word_payload (mem_get (lp_mem (WB7 X))
+    (fixture_table_base + 8*j+5)) = 0%N.
+Proof. rewrite WB7_mem. exact WB6_f5. Qed.
+
+Lemma WB7_decode :
+  forall pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (WB7 X)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold WB7. rewrite lp_exec_ret_mem.
+  apply (WB6_decode pc H).
+Qed.
+
+Lemma WB7_final_mem :
+  lp_mem (WB7 X) =
+  mem_set (mem_set (lp_mem X) 101 (nan_mkwordN (N.of_nat head) 10))
+    100 (nan_mkwordN (N.of_nat n) 10).
+Proof.
+  rewrite WB7_mem, WB6_mem, WB5_mem, WB4_mem, WB3_mem, WB2_mem.
+  rewrite WB1_mem. reflexivity.
+Qed.
+
+(** Run and safety chain *)
+
+Lemma WB1_step : lp_step X = WB1 X.
+Proof.
+  unfold lp_step, WB1. rewrite Hpc.
+  rewrite (WB_X_decode 70) by lia. reflexivity.
+Qed.
+
+Lemma WB2_step : lp_step (WB1 X) = WB2 X.
+Proof.
+  unfold lp_step, WB2. rewrite WB1_pc.
+  rewrite (WB1_decode 71) by lia. reflexivity.
+Qed.
+
+Lemma WB3_step : lp_step (WB2 X) = WB3 X.
+Proof.
+  unfold lp_step, WB3. rewrite WB2_pc.
+  rewrite (WB2_decode 72) by lia. reflexivity.
+Qed.
+
+Lemma WB4_step : lp_step (WB3 X) = WB4 X.
+Proof.
+  unfold lp_step, WB4. rewrite WB3_pc.
+  rewrite (WB3_decode 73) by lia. reflexivity.
+Qed.
+
+Lemma WB5_step : lp_step (WB4 X) = WB5 X.
+Proof.
+  unfold lp_step, WB5. rewrite WB4_pc.
+  rewrite (WB4_decode 74) by lia. reflexivity.
+Qed.
+
+Lemma WB6_step : lp_step (WB5 X) = WB6 X.
+Proof.
+  unfold lp_step, WB6. rewrite WB5_pc.
+  rewrite (WB5_decode 75) by lia. reflexivity.
+Qed.
+
+Lemma WB7_step : lp_step (WB6 X) = WB7 X.
+Proof.
+  unfold lp_step, WB7. rewrite WB6_pc.
+  rewrite (WB6_decode 78) by lia. reflexivity.
+Qed.
+
+Lemma WB1_run : lp_run 1 X = WB1 X.
+Proof.
+  rewrite (lp_run_succ 0 X Hhalt).
+  change (lp_step X = WB1 X). apply WB1_step.
+Qed.
+
+Lemma WB2_run : lp_run 1 (WB1 X) = WB2 X.
+Proof.
+  rewrite (lp_run_succ 0 (WB1 X) WB1_halted).
+  change (lp_step (WB1 X) = WB2 X). apply WB2_step.
+Qed.
+
+Lemma WB3_run : lp_run 1 (WB2 X) = WB3 X.
+Proof.
+  rewrite (lp_run_succ 0 (WB2 X) WB2_halted).
+  change (lp_step (WB2 X) = WB3 X). apply WB3_step.
+Qed.
+
+Lemma WB4_run : lp_run 1 (WB3 X) = WB4 X.
+Proof.
+  rewrite (lp_run_succ 0 (WB3 X) WB3_halted).
+  change (lp_step (WB3 X) = WB4 X). apply WB4_step.
+Qed.
+
+Lemma WB5_run : lp_run 1 (WB4 X) = WB5 X.
+Proof.
+  rewrite (lp_run_succ 0 (WB4 X) WB4_halted).
+  change (lp_step (WB4 X) = WB5 X). apply WB5_step.
+Qed.
+
+Lemma WB6_run : lp_run 1 (WB5 X) = WB6 X.
+Proof.
+  rewrite (lp_run_succ 0 (WB5 X) WB5_halted).
+  change (lp_step (WB5 X) = WB6 X). apply WB6_step.
+Qed.
+
+Lemma WB7_run : lp_run 1 (WB6 X) = WB7 X.
+Proof.
+  rewrite (lp_run_succ 0 (WB6 X) WB6_halted).
+  change (lp_step (WB6 X) = WB7 X). apply WB7_step.
+Qed.
+
+Lemma WB1_safe : lp_run_safe 1 X fixture_prog_full.
+Proof.
+  eapply lp_run_safe_one_step.
+  - exact Hhalt.
+  - rewrite Hpc. rewrite (WB_X_decode 70) by lia. reflexivity.
+  - rewrite Hpc. reflexivity.
+  - apply LPInstrSide_st; [lia|lia|rewrite Hr0; lia].
+Qed.
+
+Lemma WB2_safe : lp_run_safe 1 (WB1 X) fixture_prog_full.
+Proof.
+  eapply lp_run_safe_one_step.
+  - exact WB1_halted.
+  - rewrite WB1_pc. rewrite (WB1_decode 71) by lia. reflexivity.
+  - rewrite WB1_pc. reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma WB3_safe : lp_run_safe 1 (WB2 X) fixture_prog_full.
+Proof.
+  eapply lp_run_safe_one_step.
+  - exact WB2_halted.
+  - rewrite WB2_pc. rewrite (WB2_decode 72) by lia. reflexivity.
+  - rewrite WB2_pc. reflexivity.
+  - apply LPInstrSide_st; [lia|lia|rewrite WB2_r0; lia].
+Qed.
+
+Lemma WB4_safe : lp_run_safe 1 (WB3 X) fixture_prog_full.
+Proof.
+  eapply lp_run_safe_one_step.
+  - exact WB3_halted.
+  - rewrite WB3_pc. rewrite (WB3_decode 73) by lia. reflexivity.
+  - rewrite WB3_pc. reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma WB5_safe : lp_run_safe 1 (WB4 X) fixture_prog_full.
+Proof.
+  eapply lp_run_safe_one_step.
+  - exact WB4_halted.
+  - rewrite WB4_pc. rewrite (WB4_decode 74) by lia. reflexivity.
+  - rewrite WB4_pc. reflexivity.
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma WB6_safe : lp_run_safe 1 (WB5 X) fixture_prog_full.
+Proof.
+  eapply lp_run_safe_one_step.
+  - exact WB5_halted.
+  - rewrite WB5_pc. rewrite (WB5_decode 75) by lia. reflexivity.
+  - rewrite WB5_pc. reflexivity.
+  - apply LPInstrSide_jmp. rewrite WB5_k. lia.
+Qed.
+
+Lemma WB7_safe : lp_run_safe 1 (WB6 X) fixture_prog_full.
+Proof.
+  eapply lp_run_safe_one_step.
+  - exact WB6_halted.
+  - rewrite WB6_pc. rewrite (WB6_decode 78) by lia. reflexivity.
+  - rewrite WB6_pc. reflexivity.
+  - change True. exact I.
+Qed.
+
+Lemma WB_run : lp_run 7 X = WB7 X.
+Proof.
+  change (lp_run (1 + 6) X = WB7 X).
+  rewrite (lp_run_add 1 6 X).
+  2: { rewrite WB1_run. exact WB1_halted. }
+  rewrite WB1_run.
+  change (lp_run (1 + 5) (WB1 X) = WB7 X).
+  rewrite (lp_run_add 1 5 (WB1 X)).
+  2: { rewrite WB2_run. exact WB2_halted. }
+  rewrite WB2_run.
+  change (lp_run (1 + 4) (WB2 X) = WB7 X).
+  rewrite (lp_run_add 1 4 (WB2 X)).
+  2: { rewrite WB3_run. exact WB3_halted. }
+  rewrite WB3_run.
+  change (lp_run (1 + 3) (WB3 X) = WB7 X).
+  rewrite (lp_run_add 1 3 (WB3 X)).
+  2: { rewrite WB4_run. exact WB4_halted. }
+  rewrite WB4_run.
+  change (lp_run (1 + 2) (WB4 X) = WB7 X).
+  rewrite (lp_run_add 1 2 (WB4 X)).
+  2: { rewrite WB5_run. exact WB5_halted. }
+  rewrite WB5_run.
+  change (lp_run (1 + 1) (WB5 X) = WB7 X).
+  rewrite (lp_run_add 1 1 (WB5 X)).
+  2: { rewrite WB6_run. exact WB6_halted. }
+  rewrite WB6_run.
+  apply WB7_run.
+Qed.
+
+Lemma WB_safe : lp_run_safe 7 X fixture_prog_full.
+Proof.
+  change (lp_run_safe (1 + 6) X fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 6).
+  - exact WB1_safe.
+  - rewrite WB1_run.
+    change (lp_run_safe (1 + 5) (WB1 X) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 5).
+    + exact WB2_safe.
+    + rewrite WB2_run.
+      change (lp_run_safe (1 + 4) (WB2 X) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 4).
+      * exact WB3_safe.
+      * rewrite WB3_run.
+        change (lp_run_safe (1 + 3) (WB3 X) fixture_prog_full).
+        eapply lp_run_safe_append with (a := 1) (b := 3).
+        -- exact WB4_safe.
+        -- rewrite WB4_run.
+           change (lp_run_safe (1 + 2) (WB4 X) fixture_prog_full).
+           eapply lp_run_safe_append with (a := 1) (b := 2).
+           ++ exact WB5_safe.
+           ++ rewrite WB5_run.
+              change (lp_run_safe (1 + 1) (WB5 X) fixture_prog_full).
+              eapply lp_run_safe_append with (a := 1) (b := 1).
+              ** exact WB6_safe.
+              ** rewrite WB6_run. exact WB7_safe.
+Qed.
+
+End Writeback.
+
+Print Assumptions WB_run.
+Print Assumptions WB_safe.
