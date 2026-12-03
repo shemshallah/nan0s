@@ -6234,34 +6234,26 @@ Proof.
     + apply IH. exact H.
 Qed.
 
+Definition entry_key_at (j : nat) : bool :=
+  (e_from (nth j minsky_entries entry_default) =? j / 8) &&
+  (e_read (nth j minsky_entries entry_default) =? j mod 8).
+
+Lemma entry_key_at_true :
+  forallb entry_key_at (seq 0 184) = true.
+Proof. vm_compute. reflexivity. Qed.
+
 Lemma minsky_entries_nth_key :
   forall j, j < 184 ->
     e_from (nth j minsky_entries entry_default) = j / 8 /\
     e_read (nth j minsky_entries entry_default) = j mod 8.
 Proof.
   intros j Hj.
-  set (q := j / 8). set (s := j mod 8).
-  assert (Hq : q < 23).
-  { unfold q. apply Nat.div_lt_iff_lt_mul; [lia|].
-    change (j < 23 * 8). lia. }
-  assert (Hs : s < 8) by (unfold s; apply Nat.mod_lt; lia).
-  assert (Hj_eq : 8 * q + s = j).
-  { unfold q, s. pose proof (Nat.div_add_mod j 8 ltac:(lia)). lia. }
-  assert (Hfind : find_entry q s = nth_error minsky_entries j).
-  { unfold find_entry.
-    rewrite (proj2 (Nat.ltb_lt q 23) Hq).
-    rewrite (proj2 (Nat.ltb_lt s 8) Hs). cbn.
-    replace (q * 8 + s) with j by lia. reflexivity. }
-  destruct (nth_error minsky_entries j) as [e|] eqn:E.
-  - assert (Hscan : scan_table q s = Some e).
-    { rewrite <- (find_entry_scan_valid q s Hq Hs).
-      rewrite Hfind. exact E. }
-    unfold scan_table in Hscan.
-    apply scan_entry_key in Hscan as [Hfrom Hread].
-    pose proof (nth_eq_of_nth_error _ _ _ entry_default _ E) as Hnth.
-    split; rewrite Hnth; assumption.
-  - apply nth_error_None in E.
-    rewrite minsky_table_length in E. lia.
+  assert (Hin : In j (seq 0 184)) by (apply in_seq; lia).
+  pose proof (forallb_forall _ _ _ entry_key_at_true j Hin) as H.
+  unfold entry_key_at in H.
+  apply andb_true_iff in H as [H1 H2].
+  apply Nat.eqb_eq in H1. apply Nat.eqb_eq in H2.
+  split; assumption.
 Qed.
 
 Lemma nth_nan16_rows :
