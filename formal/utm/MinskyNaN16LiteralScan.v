@@ -2781,7 +2781,8 @@ Lemma Act2_reg7 :
 Proof.
   intros. unfold lget_reg. rewrite (Act2_regN7 c K j r7 r9).
   rewrite (Act1_regN7 c K j r7 r9).
-  apply (Sym3_reg7 c K j r7 r9 H).
+  change (lget_reg (lp_reg (Sym3 c K j r7 r9)) 7 = j * 8 + 104).
+  exact (Sym3_reg7 c K j r7 r9 H).
 Qed.
 
 Lemma Act2_mem :
