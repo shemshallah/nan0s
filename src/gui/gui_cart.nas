@@ -457,14 +457,30 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 apps_key:
+; A menu selection dismisses the browser before raising or creating the
+; chosen app. The clipped close repaint restores whatever the menu covered,
+; so an existing app can then be raised without repainting its whole body.
 MOVI r4,49
 CMP r3,r4
 RET[LT]
 MOVI r5,56
 CMP r3,r5
 RET[GT]
+; wm_kcall entered this callback with CALLR, so r15 is its return address.
+; Preserve it across the close; otherwise the tail call to gui_single would
+; return here and dispatch the same selection forever.
+ST r15,r0,@ak_ret
+ST r3,r0,@ak_key
+CALL @wm_close
+LD r3,r0,@ak_key
+LD r15,r0,@ak_ret
+MOVI r4,49
 SUB r1,r3,r4
 JMP @gui_single
+ak_ret:
+.word 0
+ak_key:
+.word 0
 apps_id:
 .word 0
 ; ---- global key handling ----
@@ -9549,6 +9565,9 @@ CMP r3,r5
 JMP[GE] @g64_raise
 MOVI r5,49
 ADD r3,r3,r5
+; apps_key needs the stable window id in r1; the hit test left the base
+; pointer there, which only worked while the callback ignored r1.
+LD r1,r0,@g64_id
 CALL @apps_key
 JMP @g64_done
 g64_title:

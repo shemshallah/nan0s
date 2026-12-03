@@ -115,11 +115,14 @@ async function bootArch(browser, arch, warm=false) {
     // APPS is open and raised by the singleton check above. Tap row 5.
     await guestTap(appx + 40, 122);
     await waitTop(4);
-    assert.equal((await topState()).visibleWindows, before.visibleWindows + 2,
-      'Settings opens as the third window');
-    // F1 raises the existing APPS window, then close it. Settings remains.
+    assert.equal((await topState()).visibleWindows, before.visibleWindows + 1,
+      'selecting Settings dismisses APPS before opening it');
+    // F1 must open a fresh app browser after the selection dismissed the
+    // previous one; closing it leaves Terminal and Settings.
     await page.locator('#function-keys button[data-code="59"]').click();
     await waitTop(9);
+    assert.equal((await topState()).visibleWindows, before.visibleWindows + 2,
+      'F1 opens a fresh application browser');
     await guestTap(appx + 320 - 18, 50);
     await waitTop(4);
     assert.equal((await topState()).visibleWindows, before.visibleWindows + 1,
