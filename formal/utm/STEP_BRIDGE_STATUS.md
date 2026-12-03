@@ -496,9 +496,9 @@ iterations gives
 
 Thus the literal executor and Coq VM agree for the first 381
 instructions of every loaded window: the entry, the first two scan
-rows, and the generic skip of rows 2..39.  The remaining scan work is
-the state-5 rows (40..47) and the symbol test, then the action/move
-blocks and the outer loop.
+rows, and the generic skip of rows 2..39.  The state-5 rows and the
+action block are certified separately above; composing them with this
+frontier and proving the outer loop is the remaining work.
 
 ## Remaining work
 
