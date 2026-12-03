@@ -2441,3 +2441,59 @@ Proof. intros. reflexivity. Qed.
 Print Assumptions Sym3_regN2.
 Print Assumptions Sym3_regN3.
 Print Assumptions Sym3_regN15.
+
+
+Lemma Sym3_reg2 :
+  forall c K j r7 r9, lget_reg (lp_reg (Sym3 c K j r7 r9)) 2 = 166.
+Proof.
+  intros. unfold lget_reg. rewrite (Sym3_regN2 c K j r7 r9). reflexivity.
+Qed.
+
+Lemma Sym3_reg3 :
+  forall c K j r7 r9, lget_reg (lp_reg (Sym3 c K j r7 r9)) 3 = 4262.
+Proof.
+  intros. unfold lget_reg. rewrite (Sym3_regN3 c K j r7 r9). reflexivity.
+Qed.
+
+Lemma Sym3_reg15 :
+  forall c K j r7 r9, lget_reg (lp_reg (Sym3 c K j r7 r9)) 15 = 32.
+Proof.
+  intros. unfold lget_reg. rewrite (Sym3_regN15 c K j r7 r9). reflexivity.
+Qed.
+
+Lemma Sym3_regN0 :
+  forall c K j r7 r9, lget_regN (lp_reg (Sym3 c K j r7 r9)) 0 = 0%N.
+Proof. intros. reflexivity. Qed.
+
+Lemma MemP_wf_S30 :
+  forall c K, MemP_wf (lp_mem (S30 c K)).
+Proof.
+  intros.
+  unfold S30, S29, S28, S27, S26, S25, S24, S23, S22, S21, S20, S19,
+    S18, S17, S16, S15, S14, S13, S12, S11, S10, S9, S8, S7.
+  repeat apply lp_exec_mem_wf.
+  apply MemP_wf_S7.
+Qed.
+
+Lemma MemP_wf_Sym3 :
+  forall c K j r7 r9, MemP_wf (lp_mem (Sym3 c K j r7 r9)).
+Proof.
+  intros. change (MemP_wf (lp_mem (S30 c K))).
+  apply MemP_wf_S30.
+Qed.
+
+Lemma mem_get_after_action_st :
+  forall c K j v, 40 <= j -> j < 48 ->
+    mem_get (mem_set (lp_mem (S30 c K)) 4262 v)
+      (fixture_table_base + 8*j + 3) =
+    mem_get (lp_mem (S30 c K)) (fixture_table_base + 8*j + 3).
+Proof.
+  intros. apply mem_get_mem_set_neq_all.
+  - apply MemP_wf_S30.
+  - lia.
+  - unfold fixture_table_base; lia.
+Qed.
+
+Print Assumptions Sym3_reg3.
+Print Assumptions MemP_wf_Sym3.
+Print Assumptions mem_get_after_action_st.
