@@ -2779,10 +2779,16 @@ Lemma Act2_reg7 :
   forall c K j r7 r9, j < 48 ->
     lget_reg (lp_reg (Act2 c K j r7 r9)) 7 = j * 8 + 104.
 Proof.
-  intros. unfold lget_reg. rewrite (Act2_regN7 c K j r7 r9).
+  intros c K j r7 r9 H48. unfold lget_reg.
+  rewrite (Act2_regN7 c K j r7 r9).
   rewrite (Act1_regN7 c K j r7 r9).
-  change (lget_reg (lp_reg (Sym3 c K j r7 r9)) 7 = j * 8 + 104).
-  exact (Sym3_reg7 c K j r7 r9 H).
+  rewrite (Sym3_regN7 c K j r7 r9).
+  rewrite (Scan4_regN7 c K j r7 r9).
+  rewrite to_nat_mod32N_add_small.
+  - rewrite (scan_to_nat_shl_48 j H48). rewrite Nat2N.id. reflexivity.
+  - rewrite (scan_to_nat_shl_48 j H48). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32).
+    apply scan_add104_lt_two32_48. exact H48.
 Qed.
 
 Lemma Act2_mem :
