@@ -2412,7 +2412,7 @@ Proof.
     by (unfold fixture_table_base, fixture_tape_base; lia).
   rewrite mem_get_reset by (unfold fixture_table_base; lia).
   change (word_payload (literal_word_at (fixture_table_base + 8*j + 5)) = 0%N).
-  apply N2Nat.inj. rewrite Nat2N.id.
+  apply N2Nat.inj.
   change (payload_word (literal_word_at (fixture_table_base + 8*j + 5)) = 0).
   assert (Hrow := literal_table_payload_row j 5
     ltac:(rewrite fixture_table_length; lia) ltac:(lia)).
