@@ -151,11 +151,17 @@ GitHub Actions run does not make them interchangeable.
    `Ret2_eq_Scan`, `Sym2_run_3_neq`, and `Sym2_safe_3_neq`, completing
    the 12-step cycle for a non-matching state-5 row.  The matching
    branch, `Scan_match_run_nine`, `Scan_match_run_ten_eq`, and the
-   `Scan_state5_cycle_run/safe` tools are also proved.  The eight-row
-   search induction is deferred because the symbolic `lp_run_safe`
-   append stalls kernel conversion; `lp_run_safe_append_Scan` is kept
-   for the next attempt.  The action/move blocks and the outer loop
-   remain.  The full
+   `Scan_state5_cycle_run/safe` tools are also proved.  The eight state-5 search cases are proved concretely
+   (`scan_search_0 .. scan_search_7`), avoiding the symbolic-fuel
+   `lp_run_safe` append that stalls kernel conversion.  The action
+   prelude, both move branches, the common head/state/halt writeback,
+   the RET to pc 32, and the composed 9/11-step run and safety
+   certificates are now proved (`Act1 .. Act6`, `ActL_run/safe`,
+   `ActR_run/safe`, `WB_run/safe`, `ActL_full_run/safe`,
+   `ActR_full_run/safe`).  The remaining outer-loop work is to add run
+   companions to the eight search cases, prove the run100 loop, and
+   generalize the scan/action certificates from rows 40..47 to all
+   184 rows.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
    remain open.
