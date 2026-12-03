@@ -5204,3 +5204,390 @@ End Writeback.
 
 Print Assumptions WB_run.
 Print Assumptions WB_safe.
+
+(** ** Packaged writeback invariant *)
+
+Record ActHeadInv (c K j head n : nat) (X : LPState) (v : N) : Prop := {
+  ahi_pc : lp_pc X = 70;
+  ahi_halted : lp_halted X = false;
+  ahi_len : List.length (lp_reg X) = 16;
+  ahi_wf : MemP_wf (lp_mem X);
+  ahi_r0 : lget_reg (lp_reg X) 0 = 0;
+  ahi_r0N : lget_regN (lp_reg X) 0 = 0%N;
+  ahi_r2 : lget_reg (lp_reg X) 2 = head;
+  ahi_r2N : lget_regN (lp_reg X) 2 = N.of_nat head;
+  ahi_r7 : lget_reg (lp_reg X) 7 = j * 8 + 104;
+  ahi_r15 : lget_reg (lp_reg X) 15 = 32;
+  ahi_mem : lp_mem X = mem_set (lp_mem (S30 c K)) 4262 v;
+  ahi_f4 :
+    word_payload (mem_get (lp_mem X) (fixture_table_base + 8*j+4)) =
+    N.of_nat n;
+  ahi_f5 :
+    word_payload (mem_get (lp_mem X) (fixture_table_base + 8*j+5)) = 0%N
+}.
+
+Lemma WB_run_inv :
+  forall c K j head n X v,
+    ActHeadInv c K j head n X v -> lp_run 7 X = WB7 X.
+Proof.
+  intros c K j head n X v H.
+  destruct H as
+    (Hpc & Hhalt & Hlen & Hwf & Hr0 & Hr0N & Hr2 & Hr2N &
+     Hr7 & Hr15 & Hmem & Hf4 & Hf5).
+  eapply WB_run; eauto.
+Qed.
+
+Lemma WB_safe_inv :
+  forall c K j head n X v,
+    ActHeadInv c K j head n X v ->
+    lp_run_safe 7 X fixture_prog_full.
+Proof.
+  intros c K j head n X v H.
+  destruct H as
+    (Hpc & Hhalt & Hlen & Hwf & Hr0 & Hr0N & Hr2 & Hr2N &
+     Hr7 & Hr15 & Hmem & Hf4 & Hf5).
+  eapply WB_safe; eauto.
+Qed.
+
+Lemma WB_pc_inv :
+  forall c K j head n X v,
+    ActHeadInv c K j head n X v -> lp_pc (WB7 X) = 32.
+Proof.
+  intros c K j head n X v H.
+  destruct H as
+    (Hpc & Hhalt & Hlen & Hwf & Hr0 & Hr0N & Hr2 & Hr2N &
+     Hr7 & Hr15 & Hmem & Hf4 & Hf5).
+  eapply WB7_pc; eauto.
+Qed.
+
+Lemma WB_halted_inv :
+  forall c K j head n X v,
+    ActHeadInv c K j head n X v -> lp_halted (WB7 X) = false.
+Proof.
+  intros c K j head n X v H.
+  destruct H as
+    (Hpc & Hhalt & Hlen & Hwf & Hr0 & Hr0N & Hr2 & Hr2N &
+     Hr7 & Hr15 & Hmem & Hf4 & Hf5).
+  eapply WB7_halted; eauto.
+Qed.
+
+Lemma WB_final_mem_inv :
+  forall c K j head n X v,
+    ActHeadInv c K j head n X v ->
+    lp_mem (WB7 X) =
+    mem_set (mem_set (lp_mem X) 101
+      (nan_mkwordN (N.of_nat head) 10)) 100
+      (nan_mkwordN (N.of_nat n) 10).
+Proof.
+  intros c K j head n X v H.
+  destruct H as
+    (Hpc & Hhalt & Hlen & Hwf & Hr0 & Hr0N & Hr2 & Hr2N &
+     Hr7 & Hr15 & Hmem & Hf4 & Hf5).
+  eapply WB7_final_mem; eauto.
+Qed.
+
+(** ** Branch values at the writeback entry *)
+
+Lemma ActL2_reg0 :
+  forall c K j r7 r9, lget_reg (lp_reg (ActL2 c K j r7 r9)) 0 = 0.
+Proof.
+  intros. unfold lget_reg. rewrite (ActL2_regN0 c K j r7 r9). reflexivity.
+Qed.
+
+Lemma ActL2_reg2 :
+  forall c K j r7 r9, lget_reg (lp_reg (ActL2 c K j r7 r9)) 2 = 165.
+Proof.
+  intros. unfold lget_reg. rewrite (ActL2_regN2 c K j r7 r9). reflexivity.
+Qed.
+
+Lemma ActL2_reg15 :
+  forall c K j r7 r9, lget_reg (lp_reg (ActL2 c K j r7 r9)) 15 = 32.
+Proof.
+  intros. unfold lget_reg. rewrite (ActL2_regN15 c K j r7 r9). reflexivity.
+Qed.
+
+Lemma ActR4_reg0 :
+  forall c K j r7 r9, lget_reg (lp_reg (ActR4 c K j r7 r9)) 0 = 0.
+Proof.
+  intros. unfold lget_reg. rewrite (ActR4_regN0 c K j r7 r9). reflexivity.
+Qed.
+
+Lemma ActR4_reg2 :
+  forall c K j r7 r9, lget_reg (lp_reg (ActR4 c K j r7 r9)) 2 = 167.
+Proof.
+  intros. unfold lget_reg. rewrite (ActR4_regN2 c K j r7 r9). reflexivity.
+Qed.
+
+Lemma ActR4_reg15 :
+  forall c K j r7 r9, lget_reg (lp_reg (ActR4 c K j r7 r9)) 15 = 32.
+Proof.
+  intros. unfold lget_reg. rewrite (ActR4_regN15 c K j r7 r9). reflexivity.
+Qed.
+
+Lemma ActL2_wf :
+  forall c K j r7 r9, MemP_wf (lp_mem (ActL2 c K j r7 r9)).
+Proof.
+  intros. rewrite (ActL2_mem c K j r7 r9).
+  apply MemP_wf_mem_set. apply (MemP_wf_S30 c K).
+Qed.
+
+Lemma ActR4_wf :
+  forall c K j r7 r9, MemP_wf (lp_mem (ActR4 c K j r7 r9)).
+Proof.
+  intros. rewrite (ActR4_mem c K j r7 r9).
+  apply MemP_wf_mem_set. apply (MemP_wf_S30 c K).
+Qed.
+
+Lemma ActL2_f4 :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    word_payload (mem_get (lp_mem (ActL2 c K j r7 r9))
+      (fixture_table_base + 8*j+4)) =
+    N.of_nat (action_next (j - 40)).
+Proof.
+  intros c K j r7 r9 H40 H48.
+  rewrite (ActL2_mem c K j r7 r9).
+  rewrite (mem_get_mem_set_neq_all (lp_mem (S30 c K)) 4262
+    (nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10)
+    (fixture_table_base + 8*j+4) (MemP_wf_S30 c K)
+    ltac:(lia) ltac:(unfold fixture_table_base; lia)).
+  apply (scan_table_field4_40_47 c K j H40 H48).
+Qed.
+
+Lemma ActL2_f5 :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    word_payload (mem_get (lp_mem (ActL2 c K j r7 r9))
+      (fixture_table_base + 8*j+5)) = 0%N.
+Proof.
+  intros c K j r7 r9 H40 H48.
+  rewrite (ActL2_mem c K j r7 r9).
+  rewrite (mem_get_mem_set_neq_all (lp_mem (S30 c K)) 4262
+    (nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10)
+    (fixture_table_base + 8*j+5) (MemP_wf_S30 c K)
+    ltac:(lia) ltac:(unfold fixture_table_base; lia)).
+  apply (scan_table_field5_40_47 c K j H40 H48).
+Qed.
+
+Lemma ActR4_f4 :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    word_payload (mem_get (lp_mem (ActR4 c K j r7 r9))
+      (fixture_table_base + 8*j+4)) =
+    N.of_nat (action_next (j - 40)).
+Proof.
+  intros c K j r7 r9 H40 H48.
+  rewrite (ActR4_mem c K j r7 r9).
+  rewrite (mem_get_mem_set_neq_all (lp_mem (S30 c K)) 4262
+    (nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10)
+    (fixture_table_base + 8*j+4) (MemP_wf_S30 c K)
+    ltac:(lia) ltac:(unfold fixture_table_base; lia)).
+  apply (scan_table_field4_40_47 c K j H40 H48).
+Qed.
+
+Lemma ActR4_f5 :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    word_payload (mem_get (lp_mem (ActR4 c K j r7 r9))
+      (fixture_table_base + 8*j+5)) = 0%N.
+Proof.
+  intros c K j r7 r9 H40 H48.
+  rewrite (ActR4_mem c K j r7 r9).
+  rewrite (mem_get_mem_set_neq_all (lp_mem (S30 c K)) 4262
+    (nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10)
+    (fixture_table_base + 8*j+5) (MemP_wf_S30 c K)
+    ltac:(lia) ltac:(unfold fixture_table_base; lia)).
+  apply (scan_table_field5_40_47 c K j H40 H48).
+Qed.
+
+(** ** Invariants for the two branch entries *)
+
+Lemma ActL2_inv :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 0 ->
+    ActHeadInv c K j 165 (action_next (j - 40))
+      (ActL2 c K j r7 r9)
+      (nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  constructor.
+  - apply (ActL2_pc c K j r7 r9 H40 H48 Hsym Hmove).
+  - apply (ActL2_halted c K j r7 r9).
+  - apply (ActL2_length c K j r7 r9).
+  - apply (ActL2_wf c K j r7 r9).
+  - apply (ActL2_reg0 c K j r7 r9).
+  - apply (ActL2_regN0 c K j r7 r9).
+  - apply (ActL2_reg2 c K j r7 r9).
+  - apply (ActL2_regN2 c K j r7 r9).
+  - apply (ActL2_reg7 c K j r7 r9). lia.
+  - apply (ActL2_reg15 c K j r7 r9).
+  - apply (ActL2_mem c K j r7 r9).
+  - apply (ActL2_f4 c K j r7 r9 H40 H48).
+  - apply (ActL2_f5 c K j r7 r9 H40 H48).
+Qed.
+
+Lemma ActR4_inv :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 2 ->
+    ActHeadInv c K j 167 (action_next (j - 40))
+      (ActR4 c K j r7 r9)
+      (nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  constructor.
+  - apply (ActR4_pc c K j r7 r9 H40 H48 Hsym Hmove).
+  - apply (ActR4_halted c K j r7 r9).
+  - apply (ActR4_length c K j r7 r9).
+  - apply (ActR4_wf c K j r7 r9).
+  - apply (ActR4_reg0 c K j r7 r9).
+  - apply (ActR4_regN0 c K j r7 r9).
+  - apply (ActR4_reg2 c K j r7 r9).
+  - apply (ActR4_regN2 c K j r7 r9).
+  - apply (ActR4_reg7 c K j r7 r9). lia.
+  - apply (ActR4_reg15 c K j r7 r9).
+  - apply (ActR4_mem c K j r7 r9).
+  - apply (ActR4_f4 c K j r7 r9 H40 H48).
+  - apply (ActR4_f5 c K j r7 r9 H40 H48).
+Qed.
+
+Definition ActL3 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  WB7 (ActL2 c K j r7 r9).
+Definition ActR5 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
+  WB7 (ActR4 c K j r7 r9).
+
+Lemma ActL_full_run :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 0 ->
+    lp_run 9 (Act6 c K j r7 r9) = ActL3 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  change (lp_run (2 + 7) (Act6 c K j r7 r9) = WB7 (ActL2 c K j r7 r9)).
+  rewrite (lp_run_add 2 7 (Act6 c K j r7 r9)).
+  2: { rewrite (ActL_run c K j r7 r9 H40 H48 Hsym Hmove).
+       apply (ActL2_halted c K j r7 r9). }
+  rewrite (ActL_run c K j r7 r9 H40 H48 Hsym Hmove).
+  apply WB_run_inv.
+  apply (ActL2_inv c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma ActR_full_run :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 2 ->
+    lp_run 11 (Act6 c K j r7 r9) = ActR5 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  change (lp_run (4 + 7) (Act6 c K j r7 r9) = WB7 (ActR4 c K j r7 r9)).
+  rewrite (lp_run_add 4 7 (Act6 c K j r7 r9)).
+  2: { rewrite (ActR_run c K j r7 r9 H40 H48 Hsym Hmove).
+       apply (ActR4_halted c K j r7 r9). }
+  rewrite (ActR_run c K j r7 r9 H40 H48 Hsym Hmove).
+  apply WB_run_inv.
+  apply (ActR4_inv c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma ActL_full_safe :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 0 ->
+    lp_run_safe 9 (Act6 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  change (lp_run_safe (2 + 7) (Act6 c K j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 2) (b := 7).
+  - apply (ActL_safe c K j r7 r9 H40 H48 Hsym Hmove).
+  - rewrite (ActL_run c K j r7 r9 H40 H48 Hsym Hmove).
+    apply WB_safe_inv.
+    apply (ActL2_inv c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma ActR_full_safe :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 2 ->
+    lp_run_safe 11 (Act6 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  change (lp_run_safe (4 + 7) (Act6 c K j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 4) (b := 7).
+  - apply (ActR_safe c K j r7 r9 H40 H48 Hsym Hmove).
+  - rewrite (ActR_run c K j r7 r9 H40 H48 Hsym Hmove).
+    apply WB_safe_inv.
+    apply (ActR4_inv c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma ActL3_pc :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 0 ->
+    lp_pc (ActL3 c K j r7 r9) = 32.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  unfold ActL3. apply WB_pc_inv.
+  apply (ActL2_inv c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma ActR5_pc :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 2 ->
+    lp_pc (ActR5 c K j r7 r9) = 32.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  unfold ActR5. apply WB_pc_inv.
+  apply (ActR4_inv c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma ActL3_halted :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 0 ->
+    lp_halted (ActL3 c K j r7 r9) = false.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  unfold ActL3. apply WB_halted_inv.
+  apply (ActL2_inv c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma ActR5_halted :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 2 ->
+    lp_halted (ActR5 c K j r7 r9) = false.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  unfold ActR5. apply WB_halted_inv.
+  apply (ActR4_inv c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma ActL3_mem :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 0 ->
+    lp_mem (ActL3 c K j r7 r9) =
+    mem_set (mem_set (lp_mem (ActL2 c K j r7 r9)) 101
+      (nan_mkwordN (N.of_nat 165) 10)) 100
+      (nan_mkwordN (N.of_nat (action_next (j - 40))) 10).
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  unfold ActL3. apply WB_final_mem_inv.
+  apply (ActL2_inv c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma ActR5_mem :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 2 ->
+    lp_mem (ActR5 c K j r7 r9) =
+    mem_set (mem_set (lp_mem (ActR4 c K j r7 r9)) 101
+      (nan_mkwordN (N.of_nat 167) 10)) 100
+      (nan_mkwordN (N.of_nat (action_next (j - 40))) 10).
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  unfold ActR5. apply WB_final_mem_inv.
+  apply (ActR4_inv c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Print Assumptions ActL_full_run.
+Print Assumptions ActR_full_run.
+Print Assumptions ActL_full_safe.
+Print Assumptions ActR_full_safe.
