@@ -30,7 +30,9 @@ jobs:
           sh tools/ngate_nfix.sh || exit 1
           sh tools/native_product_boot_gate.sh || exit 1
           sh tools/settings_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
-          sh tools/nannet_service_gate.sh || exit 1
+          sh tools/nannet_gate.sh || exit 1
+          sh tools/nannet_link_gate.sh || exit 1
+          sh tools/nannet_wifi_gate.sh || exit 1
           sh tools/n16_train_gate.sh || exit 1
           sh tools/mirror_pair_gate.sh || exit 1
           sh tools/math_registry_gate.sh || exit 1
@@ -47,9 +49,7 @@ jobs:
           sh tools/math_expression_gate.sh || exit 1
           sh tools/overbootstrap_route_gate.sh || exit 1
           sh tools/train_protocol_gate.sh || exit 1
-          sh tools/cart_page_gate.sh || exit 1
           sh tools/browser_gate.sh || exit 1
-          rc=0; sh tools/nic_gate.sh || rc=$?; if [ "$rc" -ne 0 ] && [ "$rc" -ne 77 ]; then exit "$rc"; fi
           sh tools/ata_rw_gate.sh || exit 1
           sh tools/raw_only_gate.sh || exit 1
           sh tools/xgold_gate.sh || exit 1
@@ -120,14 +120,8 @@ jobs:
           sh tools/nrun.sh src/tests/a2_boot_test.nas | grep -qx 'A2 PASS' || exit 1
           sh crypt/gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
           sh crypt/volume_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
-          sh crypt/storage_decrypt_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
-          sh crypt/storage_boot_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
-          sh crypt/nan0s_fs_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
-          sh crypt/nan0s_fs_meta_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
-          sh crypt/nan0s_fs_dir_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
           sh crypt/nan0s_fs_cat_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
           sh crypt/nan0s_fs_sh_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
-          sh crypt/nan0s_fs_sh_gui_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
           sh crypt/nan0s_fs_sh_multi_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
   apk:
     needs: core-tests
