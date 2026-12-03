@@ -3588,8 +3588,6 @@ Proof.
     rewrite (Act6_regN13 c K j r7 r9).
     rewrite (Act6_regN2 c K j r7 r9).
     change (N.to_nat 1%N <= N.to_nat 166%N). lia.
-  - change (lp_run_safe 0 (ActL1 c K j r7 r9) fixture_prog_full).
-    cbn. exact I.
 Qed.
 
 Lemma ActL2_safe :
@@ -3606,8 +3604,6 @@ Proof.
   - rewrite (ActL1_pc c K j r7 r9 H40 H48 Hsym Hmove). reflexivity.
   - apply LPInstrSide_jmp.
     rewrite (ActL1_k c K j r7 r9 H40 H48 Hsym Hmove). lia.
-  - change (lp_run_safe 0 (ActL2 c K j r7 r9) fixture_prog_full).
-    cbn. exact I.
 Qed.
 
 Lemma ActL_run :
