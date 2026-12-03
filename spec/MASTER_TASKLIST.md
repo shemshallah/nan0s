@@ -450,27 +450,27 @@ Agent rule:
 - [x] 00043 nested named struct definitions (separate nested member arena).
 - [x] 00046 anonymous union/struct members (marker entries + recursive lookup;
       nested member and parent size/alignment state restored).
-- [ ] 00078 block-scope function prototype.
-- [ ] 00130 pointer-to-array declarator `(*p)[4]`.
+- [x] 00078 block-scope function prototype.
+- [x] 00130 pointer-to-array declarator `(*p)[4]`.
 - [x] Vendored c-testsuite has 0 skips: 56 passed, 0 failed.
 - [ ] Add more c-testsuite cases beyond the vendored subset.
 
 ### P0.2 Fundamental types and ABI
-- [~] Audit and gate `sizeof(...)`. Measured: char1 short2 int4 long4
+- [x] Audit and gate `sizeof(...)`. Measured: char1 short2 int4 long4
       llong8 float4 double8 ldouble8 ptr4 size_t4 ptrdiff4.  ABI64 phases 1-6
       make `double`/`long double` an 8-byte, 8-aligned low-first IEEE
       binary64 pair with two-word loads/stores, calls/returns and varargs;
       arithmetic, comparisons, casts and the double-returning builtins use
       `src/lib/f64.nas`; struct layout and array stride follow.
-      `ncc_abi_double`, `ncc_double_calc`, `ncc_double_io` and
-      `ncc_double_parse` gate the runtime ABI, binary64 arithmetic,
+      `ncc_abi_sizes`, `ncc_abi_double`, `ncc_double_calc`, `ncc_double_io`
+      and `ncc_double_parse` gate the runtime ABI, binary64 arithmetic,
       `scanf %lf`, `wcstod`/`wcstold` and exact `strtod` parsing
-      (`f64_parse_gate`); `ncc_far` keeps the compiler usable above the
-      64K GUI cart now that the binary64 table no longer fits below it.  Pointers remain the P0 ABI gap; true 17-digit
-      `printf` formatting and unsuffixed double literals are still open.
-- [ ] `long long` / `unsigned long long` are 64-bit in the C ABI, including
+      (`f64_parse_gate`, `f64_midpoint_gate`); `ncc_far` keeps the compiler
+      usable above the 64K GUI cart.  Pointers remain the P0 ABI gap.
+- [x] `long long` / `unsigned long long` are 64-bit in the C ABI, including
       arithmetic, shifts, division, varargs, struct layout and alignment.
-- [ ] `double` and `long double` are >= 64-bit IEEE-754, including arithmetic,
+      `ncc_abi_ll` and `ll_gate` cover layout, calls, varargs and exact IO.
+- [x] `double` and `long double` are >= 64-bit IEEE-754, including arithmetic,
       conversions, varargs, struct layout and `printf`.  The 8-byte layout,
       two-word ABI, low-first binary64 object representation, varargs,
       arithmetic, comparisons, casts, `scanf %lf` pair stores and
@@ -479,8 +479,11 @@ Agent rule:
       add/sub/mul/div, compare and sqrt in `src/lib/f64.nas` (`f64_gate`,
       `f64_int_gate`, `f64_add_gate`, `f64_mul_gate`, `f64_div_gate`,
       `f64_cmp_gate`, `f64_sqrt_gate`).  Decimal parsing is covered by
-      `f64_parse_gate`; true 17-digit formatting and unsuffixed double
-      literals remain.
+      `f64_parse_gate`; exact pointers longer than 19 significant digits are
+      resolved by the exact midpoint comparator (`f64_midpoint_gate`), and
+      `%f`/`%e`/`%g`, hex constants and unsuffixed binary64 literals are
+      gated by `ncc_fmt_f_exact`, `ncc_fmt_hi`, `ncc_hex_parse` and
+      `ncc_literal`.
 - [ ] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
       struct layout, function ABI, varargs.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.

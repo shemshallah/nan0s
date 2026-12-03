@@ -880,13 +880,17 @@ through `f64_pack`.  `ni_strtod_core` now returns a low-first pair and a
 separate end pointer; `atof`, `strtod`, `strtof`, `strtold`, `scanf %f/%lf`
 and `wcstod`/`wcstof`/`wcstold` consume it.  `f64_parse_gate` checks 387
 exact vectors plus end pointers and `ncc_double_parse` checks `strtod`
-through ncc.  `f64_dtoa` now produces an exact 18-significant-digit prefix and decimal
-exponent from the same 128-bit table (`f64_dtoa_gate`), so the remaining
-formatting work is the `%f/%e/%g` layout/rounding on top of those digits.
-`%f/%e/%g` in printf still widen to f32, hexadecimal-float parser spellings
-are open, exact ties needing more than 19 significant digits are
-approximate, and unsuffixed floating literals are still `T_FLOAT`.  `inf`/`infinity`/`nan`/`nan(...)` and
-their signs are parsed and end at the right byte.
+through ncc.  `f64_dtoa` produces an exact 18-significant-digit prefix and
+decimal exponent from the same 128-bit table (`f64_dtoa_gate`), and
+`%f`/`%e`/`%g` expand finite binary64 values exactly up to 1200/1074
+digits (`ncc_fmt_f_exact`, `ncc_fmt_hi`).  C99 hex floating constants are
+accepted by both `strtod` and the C lexer (`ncc_hex_parse`,
+`ncc_hex_literal`).  Unsuffixed floating literals are binary64 and `f`/`F`
+stays binary32 (`ncc_literal`).  Inputs with more than 19 significant
+digits are resolved exactly against the midpoint expansion by
+`src/lib/f64_mid.nas`; `f64_midpoint_gate` covers 18 exact
+round-half-even ties.  `inf`/`infinity`/`nan`/`nan(...)` and their signs
+are parsed and end at the right byte.
 
 
 Only if C-conformant `double` is required:

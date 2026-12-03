@@ -101,15 +101,15 @@ are heap copies. There is no external ELF/COFF ABI to match.
 - **c-testsuite baseline**: `tools/ncc_ctests.sh` vendors 56 cases from the
   c-testsuite `single-exec` suite at upstream commit
   `5c7275656d751de0e68b2d340a95b5681858ed07` under `src/tests/ctests/`
-  (50 run, 6 skipped with reasons).  For each run case the script assembles a
+  (56 run, 0 skipped).  For each run case the script assembles a
   runner cartridge once, appends the C source at word 110000, executes it in
   the guest, strips the `@@NCC_EXIT@@<status>` marker, and compares the exact
   stdout and exit status against checked-in host-clang expected files.  The
-  suite currently reports **50 passed, 6 skipped, 0 failed**.  The six skips
-  are object-like replacement-text macros (`00064`, the macros workstream),
-  nested/anonymous struct member tables (`00043`, `00046`), block-scope
-  function prototypes (`00078`), pointer-to-array declarators (`00130`), and
-  compound literals (`00149`).  Fixing cases that exposed core bugs added:
+  suite currently reports **56 passed, 0 skipped, 0 failed**.  The former
+  skips for object-like replacement-text macros (`00064`), nested/anonymous
+  struct member tables (`00043`, `00046`), block-scope function prototypes
+  (`00078`), pointer-to-array declarators (`00130`) and compound literals
+  (`00149`) now run.  Fixing cases that exposed core bugs added:
   prefix `++`/`--` no longer swallows the following token; postfix pointer
   `++`/`--` keeps the correct step when returning the old value; `typedef
   struct {...} name;` preserves the typedef storage class across member
@@ -262,13 +262,7 @@ Implemented:
 
 Not implemented (honest list):
 
-- block-scope function prototypes (`int f(char *);` inside a function);
-  file-scope prototypes and definitions are supported
-- nested/anonymous `struct`/`union` type definitions inside a struct member
-  list share one member table, so `struct { struct { int y; } nest; }` cannot
-  address `nest.y` yet
-- compound literals (`&(struct S){1,2}`) and pointer-to-array declarators
-  (`int (*p)[4]`)
+- (none in the vendored c-testsuite subset; all 56 cases run)
 - brace elision is supported across arrays of flat aggregates
   (`struct S a[2] = {1,2,3,4};`), nested aggregates
   (`struct T{struct S s; int z;} t = {1,2,3};`), mixed braced/unbraced
