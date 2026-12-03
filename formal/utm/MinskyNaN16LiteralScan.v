@@ -5529,7 +5529,9 @@ Proof.
   2: { rewrite (ActL_run c K j r7 r9 H40 H48 Hsym Hmove).
        apply (ActL2_halted c K j r7 r9). }
   rewrite (ActL_run c K j r7 r9 H40 H48 Hsym Hmove).
-  apply WB_run_inv.
+  eapply WB_run_inv with (head := 165)
+    (n := action_next (j - 40))
+    (v := nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
   apply (ActL2_inv c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
@@ -5545,7 +5547,9 @@ Proof.
   2: { rewrite (ActR_run c K j r7 r9 H40 H48 Hsym Hmove).
        apply (ActR4_halted c K j r7 r9). }
   rewrite (ActR_run c K j r7 r9 H40 H48 Hsym Hmove).
-  apply WB_run_inv.
+  eapply WB_run_inv with (head := 167)
+    (n := action_next (j - 40))
+    (v := nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
   apply (ActR4_inv c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
@@ -5560,7 +5564,9 @@ Proof.
   eapply lp_run_safe_append with (a := 2) (b := 7).
   - apply (ActL_safe c K j r7 r9 H40 H48 Hsym Hmove).
   - rewrite (ActL_run c K j r7 r9 H40 H48 Hsym Hmove).
-    apply WB_safe_inv.
+    eapply WB_safe_inv with (head := 165)
+      (n := action_next (j - 40))
+      (v := nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
     apply (ActL2_inv c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
@@ -5575,7 +5581,9 @@ Proof.
   eapply lp_run_safe_append with (a := 4) (b := 7).
   - apply (ActR_safe c K j r7 r9 H40 H48 Hsym Hmove).
   - rewrite (ActR_run c K j r7 r9 H40 H48 Hsym Hmove).
-    apply WB_safe_inv.
+    eapply WB_safe_inv with (head := 167)
+      (n := action_next (j - 40))
+      (v := nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
     apply (ActR4_inv c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
@@ -5586,7 +5594,10 @@ Lemma ActL3_pc :
     lp_pc (ActL3 c K j r7 r9) = 32.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym Hmove.
-  unfold ActL3. apply WB_pc_inv.
+  unfold ActL3.
+  eapply WB_pc_inv with (head := 165)
+    (n := action_next (j - 40))
+    (v := nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
   apply (ActL2_inv c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
@@ -5597,7 +5608,10 @@ Lemma ActR5_pc :
     lp_pc (ActR5 c K j r7 r9) = 32.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym Hmove.
-  unfold ActR5. apply WB_pc_inv.
+  unfold ActR5.
+  eapply WB_pc_inv with (head := 167)
+    (n := action_next (j - 40))
+    (v := nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
   apply (ActR4_inv c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
@@ -5608,7 +5622,10 @@ Lemma ActL3_halted :
     lp_halted (ActL3 c K j r7 r9) = false.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym Hmove.
-  unfold ActL3. apply WB_halted_inv.
+  unfold ActL3.
+  eapply WB_halted_inv with (head := 165)
+    (n := action_next (j - 40))
+    (v := nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
   apply (ActL2_inv c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
@@ -5619,7 +5636,10 @@ Lemma ActR5_halted :
     lp_halted (ActR5 c K j r7 r9) = false.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym Hmove.
-  unfold ActR5. apply WB_halted_inv.
+  unfold ActR5.
+  eapply WB_halted_inv with (head := 167)
+    (n := action_next (j - 40))
+    (v := nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
   apply (ActR4_inv c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
@@ -5633,7 +5653,10 @@ Lemma ActL3_mem :
       (nan_mkwordN (N.of_nat (action_next (j - 40))) 10).
 Proof.
   intros c K j r7 r9 H40 H48 Hsym Hmove.
-  unfold ActL3. apply WB_final_mem_inv.
+  unfold ActL3.
+  eapply WB_final_mem_inv with (head := 165)
+    (n := action_next (j - 40))
+    (v := nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
   apply (ActL2_inv c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
@@ -5647,7 +5670,10 @@ Lemma ActR5_mem :
       (nan_mkwordN (N.of_nat (action_next (j - 40))) 10).
 Proof.
   intros c K j r7 r9 H40 H48 Hsym Hmove.
-  unfold ActR5. apply WB_final_mem_inv.
+  unfold ActR5.
+  eapply WB_final_mem_inv with (head := 167)
+    (n := action_next (j - 40))
+    (v := nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
   apply (ActR4_inv c K j r7 r9 H40 H48 Hsym Hmove).
 Qed.
 
