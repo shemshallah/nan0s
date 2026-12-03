@@ -105,6 +105,8 @@ jobs:
           sh tools/f64_midpoint_gate.sh || exit 1
           sh tools/ncc_literal.sh || exit 1
           sh tools/ncc_iso_c.sh || exit 1
+          sh tools/ncc_abi_sizes.sh || exit 1
+          sh tools/ncc_ptr_abi.sh || exit 1
           sh tools/imgstore.sh || exit 1
           sh tools/ncc_donut.sh || exit 1
           sh tools/nfs2.sh || exit 1

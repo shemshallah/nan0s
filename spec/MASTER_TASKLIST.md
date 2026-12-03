@@ -486,9 +486,12 @@ Agent rule:
       gated by `ncc_fmt_f_exact`, `ncc_fmt_hi`, `ncc_hex_parse` and
       `ncc_literal`.
 - [~] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
-      struct layout, function ABI, varargs.  Phase plan in
-      `spec/POINTER64_PLAN.md`; baseline is ptr4, next is the atomic pointer
-      type/layout change.
+      struct layout, function ABI, varargs.  Pointer objects are 8 bytes /
+      8 aligned; `ncc_abi_sizes` records `void* 8` and `struct {char;void*}`
+      16/8, and `ncc_ptr_abi` covers arrays, structs, arithmetic, casts,
+      calls/returns and pointer arrays.  `size_t`/`ptrdiff_t` are still 4 and
+      the high word is not yet a bank selector; plan in
+      `spec/POINTER64_PLAN.md`.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.
 - [ ] Strict aliasing, effective types, alignment and object representation.
 - [ ] Full C11/C17 lexical and preprocessor corner cases.

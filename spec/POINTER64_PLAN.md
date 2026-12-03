@@ -1,8 +1,10 @@
 # 64-bit pointer ABI plan (P0.2)
 
-Status: `[~]` phase 0 (plan + baseline) complete; phase 1 is the first atomic
-change.  This is deliberately separate from the binary64 work: pointer width
-touches every address expression, every libc/OS prototype and every struct.
+Status: `[~]` phases 0-2 are implemented for the low 32-bit address space:
+pointer objects are 8 bytes / 8 aligned, arrays/structs/layout, arithmetic,
+casts, calls/returns, varargs and pointer arrays are gated by
+`ncc_ptr_abi`.  `size_t`/`ptrdiff_t` remain 4 and the pointer high word is
+not yet a defined bank selector; phases 3-4 are open.
 
 ## Current baseline
 
@@ -18,7 +20,7 @@ The VM has four 64 MiB `ADDRH` banks selected through port 0x4E15; the guest
 word index is still 32-bit.  A 64-bit pointer must therefore carry both a
 word index and a bank/high word, not just a larger `sizeof`.
 
-## Phase 1 - pointer type layout
+## Phase 1 - pointer type layout (done)
 
 - Change the ncc pointer type to 8 bytes / 8 alignment, low word first.
 - Update `sizeof`, `_Alignof`, struct layout, arrays and `offsetof`.
@@ -29,7 +31,7 @@ word index and a bank/high word, not just a larger `sizeof`.
 - This phase alone breaks pointer loads/stores and calls; it is not a
   shippable state.
 
-## Phase 2 - pointer IR and expressions
+## Phase 2 - pointer IR and expressions (done for low addresses)
 
 - Two-word loads/stores, `&`, `*`, `[]`, `.`/`->`, pointer `+`/`-`, pointer
   difference, pointer comparisons, casts to/from integers and other pointers.
@@ -40,7 +42,7 @@ word index and a bank/high word, not just a larger `sizeof`.
 - Gate: `ncc_ptr_abi` (layout, arithmetic, struct member, call/return,
   varargs, cast round-trips).
 
-## Phase 3 - 64-bit dereference
+## Phase 3 - 64-bit dereference (open)
 
 - Map the pointer high word to an `ADDRH` bank plus the low word index.
 - Add a runtime dereference helper used by LOAD/STORE/array/member paths;
@@ -49,7 +51,7 @@ word index and a bank/high word, not just a larger `sizeof`.
 - Gate: `ncc_ptr_far` (bank 0 and bank 1 objects, high-address model view,
   call through a far function pointer).
 
-## Phase 4 - libc and OS ABI
+## Phase 4 - libc and OS ABI (open)
 
 - Migrate every pointer parameter/return in the product and gate libc:
   `char *`, `void *`, `FILE *`, `struct` pointers, `argv`, `environ`,
@@ -69,10 +71,19 @@ word index and a bank/high word, not just a larger `sizeof`.
 - The pointer migration is an ABI break: every expected file that observes
   `sizeof`, offsets, varargs or struct copies must be reviewed deliberately.
 
-## First next commit
+## Implemented
 
-`ptr64: pointer type is eight bytes` on a dedicated branch:
-1. ncc type table size/align for `TY_PTR`.
-2. `ncc_abi_sizes.expected` updated to the 64-bit target.
-3. `ncc_ptr_sizes` gate added, expected to pass only after phase 2/3.
-4. No merge to main until the pointer battery and the full suite are green.
+- `ty_ptr` size/alignment is 8.
+- `ncc_abi_sizes.expected` now records `sizeof(void*) = 8`,
+  `_Alignof(void*) = 8`, and `struct { char; void * } = 16/8`; the size
+  gate passes.
+- `ncc_ptr_abi_test.nas` + `ncc_ptr_abi.sh` cover pointer arrays, structs,
+  arithmetic, casts, function parameters/returns and pointer-to-pointer
+  arrays; the gate passes.
+- The full c-testsuite (57 cases) and the binary64/ABI/GUI gates still pass
+  on the pointer-8 image.
+
+## Next commit
+
+`ptr64: size_t, ptrdiff_t and uintptr_t are eight bytes` plus the libc/stdio
+pointer-argument migration; then the high-word/`ADDRH` dereference phase.

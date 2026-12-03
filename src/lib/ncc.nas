@@ -2420,7 +2420,7 @@ JMP @pty_l
 pty_new:
 MOVI r1,#TY_PTR
 ST r1,r0,#W_TY_KIND
-MOVI r1,4
+MOVI r1,8
 ST r1,r0,#W_TY_SIZE
 ST r1,r0,#W_TY_ALIGN
 LD r1,r0,#W_TY_TMP
