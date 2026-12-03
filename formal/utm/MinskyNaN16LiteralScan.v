@@ -6509,7 +6509,7 @@ Lemma ScanSt_regN_of_s30 :
     lget_regN (lp_reg (ScanSt c K st s j r7 r9)) i =
     lget_regN (lp_reg (S30 c K)) i.
 Proof.
-  intros. cbn [lp_reg].
+  intros. unfold ScanSt.
   repeat rewrite (lget_regN_lset_word_neq _ _ _ i) by lia.
   reflexivity.
 Qed.
