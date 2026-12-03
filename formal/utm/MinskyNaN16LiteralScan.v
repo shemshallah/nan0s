@@ -2245,3 +2245,180 @@ Qed.
 
 Print Assumptions lp_run_safe_39_plus_search.
 Print Assumptions bounded_window_bridge_search.
+
+
+(** ** Action-block fields of the state-5 rows *)
+
+Definition action_write (s : nat) : nat :=
+  match s with
+  | 0 => 2 | 1 => 3 | 2 => 2 | 3 => 3
+  | 4 => 4 | 5 => 5 | 6 => 6 | 7 => 7
+  | _ => 0
+  end.
+
+Definition action_move (s : nat) : nat :=
+  match s with 5 => 2 | _ => 0 end.
+
+Definition action_next (s : nat) : nat :=
+  match s with 5 => 1 | _ => 5 end.
+
+Lemma fixture_field2_40_47 :
+  forall j, 40 <= j -> j < 48 ->
+    nth 2 (nth j fixture_table []) 0 = action_write (j - 40).
+Proof.
+  intros j H40 H48.
+  do 40 (destruct j as [|j]; [exfalso; lia |]).
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  exfalso; lia.
+Qed.
+
+Lemma fixture_field3_40_47 :
+  forall j, 40 <= j -> j < 48 ->
+    nth 3 (nth j fixture_table []) 0 = action_move (j - 40).
+Proof.
+  intros j H40 H48.
+  do 40 (destruct j as [|j]; [exfalso; lia |]).
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  exfalso; lia.
+Qed.
+
+Lemma fixture_field4_40_47 :
+  forall j, 40 <= j -> j < 48 ->
+    nth 4 (nth j fixture_table []) 0 = action_next (j - 40).
+Proof.
+  intros j H40 H48.
+  do 40 (destruct j as [|j]; [exfalso; lia |]).
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  exfalso; lia.
+Qed.
+
+Lemma fixture_field5_40_47 :
+  forall j, 40 <= j -> j < 48 ->
+    nth 5 (nth j fixture_table []) 0 = 0.
+Proof.
+  intros j H40 H48.
+  do 40 (destruct j as [|j]; [exfalso; lia |]).
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  destruct j as [|j]; [vm_compute; reflexivity |].
+  exfalso; lia.
+Qed.
+
+Lemma scan_table_field2_40_47 :
+  forall c K j, 40 <= j -> j < 48 ->
+    word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8*j + 2)) =
+    N.of_nat (action_write (j - 40)).
+Proof.
+  intros c K j H40 H48.
+  rewrite (mem_get_table_after_thirty c K (fixture_table_base + 8*j + 2))
+    by (unfold fixture_table_base; lia).
+  unfold S0.
+  rewrite mem_get_lp_load_window_lt
+    by (unfold fixture_table_base, fixture_tape_base; lia).
+  rewrite mem_get_reset by (unfold fixture_table_base; lia).
+  change (word_payload (literal_word_at (fixture_table_base + 8*j + 2)) =
+          N.of_nat (action_write (j - 40))).
+  apply N2Nat.inj. rewrite Nat2N.id.
+  change (payload_word (literal_word_at (fixture_table_base + 8*j + 2)) =
+          action_write (j - 40)).
+  assert (Hrow := literal_table_payload_row j 2
+    ltac:(rewrite fixture_table_length; lia) ltac:(lia)).
+  rewrite Hrow.
+  apply (fixture_field2_40_47 j H40 H48).
+Qed.
+
+Lemma scan_table_field3_40_47 :
+  forall c K j, 40 <= j -> j < 48 ->
+    word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8*j + 3)) =
+    N.of_nat (action_move (j - 40)).
+Proof.
+  intros c K j H40 H48.
+  rewrite (mem_get_table_after_thirty c K (fixture_table_base + 8*j + 3))
+    by (unfold fixture_table_base; lia).
+  unfold S0.
+  rewrite mem_get_lp_load_window_lt
+    by (unfold fixture_table_base, fixture_tape_base; lia).
+  rewrite mem_get_reset by (unfold fixture_table_base; lia).
+  change (word_payload (literal_word_at (fixture_table_base + 8*j + 3)) =
+          N.of_nat (action_move (j - 40))).
+  apply N2Nat.inj. rewrite Nat2N.id.
+  change (payload_word (literal_word_at (fixture_table_base + 8*j + 3)) =
+          action_move (j - 40)).
+  assert (Hrow := literal_table_payload_row j 3
+    ltac:(rewrite fixture_table_length; lia) ltac:(lia)).
+  rewrite Hrow.
+  apply (fixture_field3_40_47 j H40 H48).
+Qed.
+
+Lemma scan_table_field4_40_47 :
+  forall c K j, 40 <= j -> j < 48 ->
+    word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8*j + 4)) =
+    N.of_nat (action_next (j - 40)).
+Proof.
+  intros c K j H40 H48.
+  rewrite (mem_get_table_after_thirty c K (fixture_table_base + 8*j + 4))
+    by (unfold fixture_table_base; lia).
+  unfold S0.
+  rewrite mem_get_lp_load_window_lt
+    by (unfold fixture_table_base, fixture_tape_base; lia).
+  rewrite mem_get_reset by (unfold fixture_table_base; lia).
+  change (word_payload (literal_word_at (fixture_table_base + 8*j + 4)) =
+          N.of_nat (action_next (j - 40))).
+  apply N2Nat.inj. rewrite Nat2N.id.
+  change (payload_word (literal_word_at (fixture_table_base + 8*j + 4)) =
+          action_next (j - 40)).
+  assert (Hrow := literal_table_payload_row j 4
+    ltac:(rewrite fixture_table_length; lia) ltac:(lia)).
+  rewrite Hrow.
+  apply (fixture_field4_40_47 j H40 H48).
+Qed.
+
+Lemma scan_table_field5_40_47 :
+  forall c K j, 40 <= j -> j < 48 ->
+    word_payload (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8*j + 5)) =
+    0%N.
+Proof.
+  intros c K j H40 H48.
+  rewrite (mem_get_table_after_thirty c K (fixture_table_base + 8*j + 5))
+    by (unfold fixture_table_base; lia).
+  unfold S0.
+  rewrite mem_get_lp_load_window_lt
+    by (unfold fixture_table_base, fixture_tape_base; lia).
+  rewrite mem_get_reset by (unfold fixture_table_base; lia).
+  change (word_payload (literal_word_at (fixture_table_base + 8*j + 5)) = 0%N).
+  apply N2Nat.inj. rewrite Nat2N.id.
+  change (payload_word (literal_word_at (fixture_table_base + 8*j + 5)) = 0).
+  assert (Hrow := literal_table_payload_row j 5
+    ltac:(rewrite fixture_table_length; lia) ltac:(lia)).
+  rewrite Hrow.
+  apply (fixture_field5_40_47 j H40 H48).
+Qed.
+
+Print Assumptions scan_table_field2_40_47.
+Print Assumptions scan_table_field5_40_47.
