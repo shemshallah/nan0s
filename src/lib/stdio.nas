@@ -892,9 +892,9 @@ JMP @nbi_d
 nbi_fread:
 CALL @ni_pop
 ST r1,r0,#W_TA
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#W_TB
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#W_TC
 CALL @ni_pop
 ST r1,r0,#W_TD
@@ -951,9 +951,9 @@ JMP @nbi_d
 nbi_fwrite:
 CALL @ni_pop
 ST r1,r0,#W_TA
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#W_TB
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#W_TC
 CALL @ni_pop
 ST r1,r0,#W_TD
@@ -1333,6 +1333,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_setvbuf:
+CALL @ni_pop_size
 CALL @ni_pop
 CALL @ni_pop
 CALL @ni_pop

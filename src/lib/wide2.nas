@@ -147,7 +147,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_wcsncmp:
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#W_W2C
 CALL @ni_pop
 ST r1,r0,#W_W2B
@@ -195,7 +195,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_wcsncpy:
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r9,r1,r0
 CALL @ni_pop
 ADD r8,r1,r0
@@ -232,7 +232,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_wcsncat:
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r9,r1,r0
 CALL @ni_pop
 ADD r8,r1,r0
@@ -458,7 +458,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_wmemchr:
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r9,r1,r0
 CALL @ni_pop
 ADD r8,r1,r0
@@ -485,7 +485,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_wmemcmp:
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#W_W2C
 CALL @ni_pop
 ST r1,r0,#W_W2B
@@ -531,7 +531,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_wmemcpy:
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r9,r1,r0
 CALL @ni_pop
 ADD r8,r1,r0
@@ -558,7 +558,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_wmemmove:
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r9,r1,r0
 CALL @ni_pop
 ADD r8,r1,r0
@@ -609,7 +609,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_wmemset:
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r9,r1,r0
 CALL @ni_pop
 ADD r8,r1,r0
@@ -726,7 +726,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_mbstowcs:
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r9,r1,r0
 CALL @ni_pop
 ADD r8,r1,r0
@@ -766,7 +766,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_wcstombs:
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r9,r1,r0
 CALL @ni_pop
 ADD r8,r1,r0

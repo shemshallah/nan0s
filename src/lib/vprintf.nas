@@ -166,7 +166,7 @@ CMP r2,r3
 JMP[EQ] @vab_len_one
 MOVI r3,122
 CMP r2,r3
-JMP[EQ] @vab_len_one
+JMP[EQ] @vab_len_z
 MOVI r3,116
 CMP r2,r3
 JMP[EQ] @vab_len_one
@@ -192,6 +192,14 @@ LDB r2,r1,0
 MOVI r3,108
 CMP r2,r3
 JMP[NE] @vab_conv
+MOVI r3,2
+ST r3,r0,#W_VA_LEN
+ADDI r1,r1,1
+ST r1,r0,#W_VA_FP
+LD r1,r0,#W_VA_FP
+LDB r2,r1,0
+JMP @vab_conv
+vab_len_z:
 MOVI r3,2
 ST r3,r0,#W_VA_LEN
 ADDI r1,r1,1
@@ -458,6 +466,7 @@ CALL @ni_pop
 ST r1,r0,#W_VA_AP
 CALL @ni_pop
 ST r1,r0,#W_VA_FMT
+CALL @ni_pop
 CALL @ni_pop
 ST r1,r0,#W_VA_LIM
 CALL @ni_pop

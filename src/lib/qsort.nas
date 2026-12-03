@@ -56,9 +56,9 @@ ST r15,r14,0
 ADD r14,r14,r13
 CALL @ni_pop
 ST r1,r0,#QS_CMP
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#QS_SIZE
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#QS_N
 CALL @ni_pop
 ST r1,r0,#QS_BASE
@@ -130,9 +130,9 @@ ST r15,r14,0
 ADD r14,r14,r13
 CALL @ni_pop
 ST r1,r0,#QS_CMP
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#QS_SIZE
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#QS_N
 CALL @ni_pop
 ST r1,r0,#QS_BASE

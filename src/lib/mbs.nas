@@ -13,7 +13,7 @@ JMP @nbi_d
 
 nbi_mbrlen:
 CALL @ni_pop            ; ps
-CALL @ni_pop            ; n
+CALL @ni_pop_size       ; n
 ADD r8,r1,r0
 CALL @ni_pop            ; s
 CMP r1,r0
@@ -46,7 +46,7 @@ JMP @nbi_d
 
 nbi_mbrtowc:
 CALL @ni_pop            ; ps
-CALL @ni_pop            ; n
+CALL @ni_pop_size       ; n
 ADD r8,r1,r0
 CALL @ni_pop            ; s
 ADD r7,r1,r0
@@ -118,7 +118,7 @@ JMP @nbi_d
 ; mbsrtowcs(dst, &src, len, ps)
 nbi_mbsrtowcs:
 CALL @ni_pop            ; ps
-CALL @ni_pop            ; len
+CALL @ni_pop_size       ; len
 ST r1,r0,#W_W2C
 CALL @ni_pop            ; &src
 ST r1,r0,#W_W2A
@@ -195,7 +195,7 @@ JMP @nbi_d
 ; wcsrtombs(dst, &src, len, ps)
 nbi_wcsrtombs:
 CALL @ni_pop            ; ps
-CALL @ni_pop            ; len
+CALL @ni_pop_size       ; len
 ST r1,r0,#W_W2C
 CALL @ni_pop            ; &src
 ST r1,r0,#W_W2A
@@ -268,7 +268,7 @@ JMP @nbi_d
 
 ; strncat(dst, src, n) - always NUL-terminates, returns dst.
 nbi_strncat:
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r9,r1,r0            ; n
 CALL @ni_pop
 ADD r8,r1,r0            ; src

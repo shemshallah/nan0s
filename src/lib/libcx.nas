@@ -121,7 +121,7 @@ CALL @ni_pop
 ST r1,r0,#SF_TM
 CALL @ni_pop
 ST r1,r0,#SF_FMT
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#SF_MAX
 CALL @ni_pop
 ST r1,r0,#SF_OUT

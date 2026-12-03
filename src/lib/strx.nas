@@ -200,7 +200,7 @@ ncc_s_system:
 nbi_memchr:
 ST r15,r14,0
 ADD r14,r14,r13
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r8,r1,r0
 CALL @ni_pop
 ADD r9,r1,r0
@@ -244,7 +244,7 @@ JMP @nbi_d
 nbi_strxfrm:
 ST r15,r14,0
 ADD r14,r14,r13
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r3,r1,r0
 CALL @ni_pop
 ADD r8,r1,r0
@@ -585,7 +585,7 @@ JMP @nbi_d
 nbi_strndup:
 ST r15,r14,0
 ADD r14,r14,r13
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r6,r1,r0
 CALL @ni_pop
 ST r1,r0,#W_EL_OFF
@@ -647,7 +647,7 @@ JMP @nbi_d
 nbi_memccpy:
 ST r15,r14,0
 ADD r14,r14,r13
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r8,r1,r0
 CALL @ni_pop
 ADD r9,r1,r0

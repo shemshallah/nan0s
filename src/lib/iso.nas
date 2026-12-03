@@ -261,7 +261,7 @@ RET
 nbi_mbrtoc32:
 CALL @ni_pop            ; ps
 ADD r12,r1,r0
-CALL @ni_pop            ; n
+CALL @ni_pop_size       ; n
 ADD r10,r1,r0
 CALL @ni_pop            ; s
 ADD r8,r1,r0
@@ -354,7 +354,7 @@ JMP @nbi_d
 nbi_mbrtoc16:
 CALL @ni_pop            ; ps
 ADD r12,r1,r0
-CALL @ni_pop            ; n
+CALL @ni_pop_size       ; n
 ADD r10,r1,r0
 CALL @ni_pop            ; s
 ADD r8,r1,r0
@@ -839,7 +839,7 @@ ST r1,r0,#W_UC_A
 MOVI r1,1
 CALL @ni_arg
 ST r1,r0,#W_UC_B
-MOVI r1,2
+MOVI r1,3
 CALL @ni_arg
 LA r2,#W_ISOFMT
 MOVI r3,8192
@@ -848,7 +848,7 @@ CALL @iso_w2n
 LD r1,r0,#W_CALLWORDS
 LD r2,r0,#R_SP
 SUB r2,r2,r1
-ADDI r2,r2,2
+ADDI r2,r2,3
 LA r1,#W_ISOFMT
 ST r1,r2,0
 ; save narrow output state
@@ -863,7 +863,7 @@ ST r1,r0,#W_SNOUT
 ST r0,r0,#W_SNPOS
 MOVI r1,8191
 ST r1,r0,#W_SNLIM
-MOVI r1,2
+MOVI r1,3
 ST r1,r0,#W_PF_OFF
 LD r1,r0,#R_T1
 ST r1,r0,#W_CALLWORDS
@@ -918,6 +918,7 @@ CALL @ni_pop
 ST r1,r0,#W_VA_AP
 CALL @ni_pop
 ST r1,r0,#W_UC_A
+CALL @ni_pop
 CALL @ni_pop
 ST r1,r0,#W_UC_B
 CALL @ni_pop

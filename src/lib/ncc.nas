@@ -6338,6 +6338,8 @@ MOVI r4,#B_PRINTF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,1
+ST r2,r1,#SY_NL
 ; malloc
 LA r1,0x558C274D
 LA r2,@ncc_s_malloc
@@ -6346,6 +6348,8 @@ MOVI r4,#B_MALLOC
 MOVI r5,1
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_size1
+ST r2,r1,#SY_ARG
 ; free
 LA r1,0x99B3EEDB
 LA r2,@ncc_s_free
@@ -6362,6 +6366,8 @@ MOVI r4,#B_CALLOC
 MOVI r5,2
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_size2
+ST r2,r1,#SY_ARG
 ; realloc
 LA r1,0xBF26B345
 LA r2,@ncc_s_realloc
@@ -6370,6 +6376,8 @@ MOVI r4,#B_REALLOC
 MOVI r5,2
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_ptr_size
+ST r2,r1,#SY_ARG
 ; strlen
 LA r1,0x58BA3D97
 LA r2,@ncc_s_strlen
@@ -6394,6 +6402,8 @@ MOVI r4,#B_STRNCMP
 MOVI r5,3
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 ; strcpy
 LA r1,0x926A3AA6
 LA r2,@ncc_s_strcpy
@@ -6410,6 +6420,8 @@ MOVI r4,#B_STRNCPY
 MOVI r5,3
 LD r6,r0,#W_PTRC
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 ; strcat
 LA r1,0x9940F7A4
 LA r2,@ncc_s_strcat
@@ -6426,6 +6438,8 @@ MOVI r4,#B_MEMCPY
 MOVI r5,3
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 ; memset
 LA r1,0xCB80CC06
 LA r2,@ncc_s_memset
@@ -6434,6 +6448,8 @@ MOVI r4,#B_MEMSET
 MOVI r5,3
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pi_size
+ST r2,r1,#SY_ARG
 ; memcmp
 LA r1,0xAF3CAA0A
 LA r2,@ncc_s_memcmp
@@ -6442,6 +6458,8 @@ MOVI r4,#B_MEMCMP
 MOVI r5,3
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 ; atoi
 LA r1,0x07744F24
 LA r2,@ncc_s_atoi
@@ -6586,6 +6604,8 @@ MOVI r4,#B_ALIGNED_ALLOC
 MOVI r5,2
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_size2
+ST r2,r1,#SY_ARG
 ; tan
 LA r1,0x9CF73498
 LA r2,@ncc_s_tan
@@ -6706,6 +6726,8 @@ MOVI r4,#B_MEMMOVE
 MOVI r5,3
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 ; sprintf
 LA r1,0x70E2D349
 LA r2,@ncc_s_sprintf
@@ -6714,6 +6736,8 @@ MOVI r4,#B_SPRINTF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,2
+ST r2,r1,#SY_NL
 ; snprintf
 LA r1,0x3FD5EB6F
 LA r2,@ncc_s_snprintf
@@ -6722,6 +6746,10 @@ MOVI r4,#B_SNPRINTF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,3
+ST r2,r1,#SY_NL
+LA r2,@ncc_barg_snprintf
+ST r2,r1,#SY_ARG
 ; exit
 LA r1,0xCDED1A85
 LA r2,@ncc_s_exit
@@ -6756,22 +6784,22 @@ CALL @ncc_add_enum_const
 LA r1,0x7C6A8FB7
 LA r2,@ncc_s_size_t
 MOVI r3,6
-MOVI r4,#T_UINT
+MOVI r4,#T_ULONGLONG
 CALL @ncc_add_typedef
 LA r1,0xA90DDA0D
 LA r2,@ncc_s_ptrdiff_t
 MOVI r3,9
-MOVI r4,#T_INT
+MOVI r4,#T_LONGLONG
 CALL @ncc_add_typedef
 LA r1,0xDF8EE2E3
 LA r2,@ncc_s_intptr_t
 MOVI r3,8
-MOVI r4,#T_INT
+MOVI r4,#T_LONGLONG
 CALL @ncc_add_typedef
 LA r1,0xC4AA654E
 LA r2,@ncc_s_uintptr_t
 MOVI r3,9
-MOVI r4,#T_UINT
+MOVI r4,#T_ULONGLONG
 CALL @ncc_add_typedef
 LA r1,0xCD88860F
 LA r2,@ncc_s_time_t
@@ -7391,6 +7419,8 @@ MOVI r4,#B_SETVBUF
 MOVI r5,4
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_setvbuf
+ST r2,r1,#SY_ARG
 LA r1,0x7E011206
 LA r2,@ncc_s_vprintf
 MOVI r3,7
@@ -7419,6 +7449,8 @@ MOVI r4,#B_VSNPRINTF
 MOVI r5,4
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_snprintf
+ST r2,r1,#SY_ARG
 LA r1,0x25A94A70
 LA r2,@ncc_s_isalnum
 MOVI r3,7
@@ -7510,6 +7542,8 @@ MOVI r4,#B_WCSNCMP
 MOVI r5,3
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0x84C65B34
 LA r2,@ncc_s_wcsncpy
 MOVI r3,7
@@ -7517,6 +7551,8 @@ MOVI r4,#B_WCSNCPY
 MOVI r5,3
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0x7BEB1DE2
 LA r2,@ncc_s_wcsncat
 MOVI r3,7
@@ -7524,6 +7560,8 @@ MOVI r4,#B_WCSNCAT
 MOVI r5,3
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0x4AEA75D3
 LA r2,@ncc_s_wcsspn
 MOVI r3,6
@@ -7566,6 +7604,8 @@ MOVI r4,#B_WMEMCHR
 MOVI r5,3
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0xF472FA15
 LA r2,@ncc_s_wmemcmp
 MOVI r3,7
@@ -7573,6 +7613,8 @@ MOVI r4,#B_WMEMCMP
 MOVI r5,3
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0xEF2B8F1B
 LA r2,@ncc_s_wmemcpy
 MOVI r3,7
@@ -7580,6 +7622,8 @@ MOVI r4,#B_WMEMCPY
 MOVI r5,3
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0xDBC2DE5A
 LA r2,@ncc_s_wmemmove
 MOVI r3,8
@@ -7587,6 +7631,8 @@ MOVI r4,#B_WMEMMOVE
 MOVI r5,3
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0x3017EAB1
 LA r2,@ncc_s_wmemset
 MOVI r3,7
@@ -7594,6 +7640,8 @@ MOVI r4,#B_WMEMSET
 MOVI r5,3
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pi_size
+ST r2,r1,#SY_ARG
 LA r1,0x300D481E
 LA r2,@ncc_s_btowc
 MOVI r3,5
@@ -7636,6 +7684,8 @@ MOVI r4,#B_MBSTOWCS
 MOVI r5,3
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0x8E351FBF
 LA r2,@ncc_s_wcstombs
 MOVI r3,8
@@ -7643,6 +7693,8 @@ MOVI r4,#B_WCSTOMBS
 MOVI r5,3
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0x9626ADEE
 LA r2,@ncc_s_exp2
 MOVI r3,4
@@ -7965,6 +8017,8 @@ MOVI r4,#B_WCSXFRM
 MOVI r5,3
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0x78978610
 LA r2,@ncc_s_erf
 MOVI r3,3
@@ -8064,6 +8118,8 @@ MOVI r4,#B_STRNCAT
 MOVI r5,3
 LD r6,r0,#W_PTRC
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0xE5DEE60E
 LA r2,@ncc_s_remquo
 MOVI r3,6
@@ -8085,6 +8141,8 @@ MOVI r4,#B_MBRLEN
 MOVI r5,3
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_mbrlen
+ST r2,r1,#SY_ARG
 LA r1,0x3558C047
 LA r2,@ncc_s_mbrtowc
 MOVI r3,7
@@ -8092,6 +8150,8 @@ MOVI r4,#B_MBRTOWC
 MOVI r5,4
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_mbrtowc
+ST r2,r1,#SY_ARG
 LA r1,0x7801D91D
 LA r2,@ncc_s_wcrtomb
 MOVI r3,7
@@ -8106,6 +8166,8 @@ MOVI r4,#B_MBSRTOWCS
 MOVI r5,4
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0x42583425
 LA r2,@ncc_s_wcsrtombs
 MOVI r3,9
@@ -8113,6 +8175,8 @@ MOVI r4,#B_WCSRTOMBS
 MOVI r5,4
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 
 
 LA r1,0x854B1879
@@ -8122,6 +8186,8 @@ MOVI r4,#B_FREAD
 MOVI r5,4
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_fread
+ST r2,r1,#SY_ARG
 LA r1,0x8AF06C60
 LA r2,@ncc_s_fwrite
 MOVI r3,6
@@ -8129,6 +8195,8 @@ MOVI r4,#B_FWRITE
 MOVI r5,4
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_fread
+ST r2,r1,#SY_ARG
 LA r1,0x937D1EF6
 LA r2,@ncc_s_fprintf
 MOVI r3,7
@@ -8136,6 +8204,8 @@ MOVI r4,#B_FPRINTF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,2
+ST r2,r1,#SY_NL
 LA r1,0x806806E5
 LA r2,@ncc_s_fseek
 MOVI r3,5
@@ -8200,6 +8270,8 @@ MOVI r4,#B_SCANF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,1
+ST r2,r1,#SY_NL
 LA r1,0x33E99396
 LA r2,@ncc_s_fscanf
 MOVI r3,6
@@ -8207,6 +8279,8 @@ MOVI r4,#B_FSCANF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,2
+ST r2,r1,#SY_NL
 LA r1,0x03AB1E13
 LA r2,@ncc_s_sscanf
 MOVI r3,6
@@ -8214,6 +8288,8 @@ MOVI r4,#B_SSCANF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,2
+ST r2,r1,#SY_NL
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -8578,6 +8654,8 @@ MOVI r4,#B_QSORT
 MOVI r5,4
 MOVI r6,#T_VOID
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_fread
+ST r2,r1,#SY_ARG
 ; bsearch(key,base,n,size,cmp)
 LA r1,0xE039B2C9
 LA r2,@ncc_s_bsearch
@@ -8586,6 +8664,8 @@ MOVI r4,#B_BSEARCH
 MOVI r5,5
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_bsearch
+ST r2,r1,#SY_ARG
 ; setjmp/longjmp
 LA r1,0xBF979A06
 LA r2,@ncc_s_setjmp
@@ -8614,6 +8694,8 @@ MOVI r4,#B_STRFTIME
 MOVI r5,4
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_strftime
+ST r2,r1,#SY_ARG
 ; tmpnam/tmpfile
 LA r1,0xA6B648DA
 LA r2,@ncc_s_tmpnam
@@ -8715,6 +8797,8 @@ MOVI r4,#B_MEMCHR
 MOVI r5,3
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0x54524C02
 LA r2,@ncc_s_strcoll
 MOVI r3,7
@@ -8729,6 +8813,8 @@ MOVI r4,#B_STRXFRM
 MOVI r5,3
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_pp_size
+ST r2,r1,#SY_ARG
 LA r1,0x76A5D196
 LA r2,@ncc_s_strerror
 MOVI r3,8
@@ -8750,6 +8836,8 @@ MOVI r4,#B_WPRINTF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,1
+ST r2,r1,#SY_NL
 LA r1,0xF240C78F
 LA r2,@ncc_s_wscanf
 MOVI r3,6
@@ -8757,6 +8845,8 @@ MOVI r4,#B_WSCANF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,1
+ST r2,r1,#SY_NL
 ; C11 <uchar.h>
 LA r1,0x6CFB2385
 LA r2,@ncc_s_mbrtoc16
@@ -8765,6 +8855,8 @@ MOVI r4,#B_MBRTOC16
 MOVI r5,4
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_mbrtowc
+ST r2,r1,#SY_ARG
 LA r1,0x7E1763E3
 LA r2,@ncc_s_c16rtomb
 MOVI r3,8
@@ -8779,6 +8871,8 @@ MOVI r4,#B_MBRTOC32
 MOVI r5,4
 MOVI r6,#T_UINT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_mbrtowc
+ST r2,r1,#SY_ARG
 LA r1,0x3E381171
 LA r2,@ncc_s_c32rtomb
 MOVI r3,8
@@ -8794,6 +8888,8 @@ MOVI r4,#B_FWPRINTF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,2
+ST r2,r1,#SY_NL
 LA r1,0x12CD01FB
 LA r2,@ncc_s_fwscanf
 MOVI r3,7
@@ -8801,6 +8897,8 @@ MOVI r4,#B_FWSCANF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,2
+ST r2,r1,#SY_NL
 LA r1,0xDB2DD230
 LA r2,@ncc_s_swprintf
 MOVI r3,8
@@ -8808,6 +8906,10 @@ MOVI r4,#B_SWPRINTF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,3
+ST r2,r1,#SY_NL
+LA r2,@ncc_barg_snprintf
+ST r2,r1,#SY_ARG
 LA r1,0x9C9DEE30
 LA r2,@ncc_s_swscanf
 MOVI r3,7
@@ -8815,6 +8917,8 @@ MOVI r4,#B_SWSCANF
 MOVI r5,0xFFFF
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+MOVI r2,2
+ST r2,r1,#SY_NL
 LA r1,0x1CB2FBBD
 LA r2,@ncc_s_vfwprintf
 MOVI r3,9
@@ -8829,6 +8933,8 @@ MOVI r4,#B_VSWPRINTF
 MOVI r5,4
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_snprintf
+ST r2,r1,#SY_ARG
 LA r1,0xE163A3B7
 LA r2,@ncc_s_vfwscanf
 MOVI r3,8
@@ -8885,6 +8991,8 @@ MOVI r4,#B_STRNDUP
 MOVI r5,2
 LD r6,r0,#W_PTRC
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_ptr_size
+ST r2,r1,#SY_ARG
 LA r1,0x1C3EE03C
 LA r2,@ncc_s_stpcpy
 MOVI r3,6
@@ -8899,6 +9007,8 @@ MOVI r4,#B_MEMCCPY
 MOVI r5,4
 LD r6,r0,#W_PTRV
 CALL @ncc_add_builtin
+LA r2,@ncc_barg_memccpy
+ST r2,r1,#SY_ARG
 CALL @ncc_extra_types
 CALL @ncc_extra_builtins
 CALL @ncc_headers_init
@@ -9009,6 +9119,32 @@ ncc_s_printstr:
 .str "print_str"
 ncc_s_printf:
 .str "printf"
+ncc_barg_size1:
+.word 0,14
+ncc_barg_size2:
+.word 0,14,0,14
+ncc_barg_ptr_size:
+.word 0,0,0,14
+ncc_barg_pp_size:
+.word 0,0,0,0,0,14
+ncc_barg_pi_size:
+.word 0,0,0,0,0,14
+ncc_barg_memccpy:
+.word 0,0,0,0,0,0,0,14
+ncc_barg_setvbuf:
+.word 0,0,0,0,0,0,0,14
+ncc_barg_fread:
+.word 0,0,0,14,0,14,0,0
+ncc_barg_bsearch:
+.word 0,0,0,0,0,14,0,14,0,0
+ncc_barg_strftime:
+.word 0,0,0,14,0,0,0,0
+ncc_barg_mbrlen:
+.word 0,0,0,14,0,0
+ncc_barg_mbrtowc:
+.word 0,0,0,0,0,14,0,0
+ncc_barg_snprintf:
+.word 0,0,0,14,0,0
 ncc_s_malloc:
 .str "malloc"
 ncc_s_free:
@@ -17071,7 +17207,14 @@ CALL @sym_entry
 LD r2,r1,#SY_NP
 MOVI r3,0xFFFF
 CMP r2,r3
-JMP[EQ] @pxac_prom
+JMP[NE] @pxac_finite
+; variadic builtin: SY_NL holds the number of fixed leading arguments
+LD r2,r1,#SY_NL
+LD r3,r0,#W_ARGIDX
+CMP r3,r2
+JMP[LT] @pxac_prom_done
+JMP @pxac_prom
+pxac_finite:
 LD r3,r1,#SY_OFF
 CMP r3,r0
 JMP[EQ] @pxac_prom_done
@@ -17117,12 +17260,19 @@ LD r2,r1,#SY_ARG
 CMP r2,r0
 JMP[EQ] @pxac_d
 LD r3,r1,#SY_NP
+MOVI r5,0xFFFF
+CMP r3,r5
+JMP[NE] @pxac_fixed_np
+LD r3,r1,#SY_NL
+pxac_fixed_np:
 LD r4,r0,#W_ARGIDX
 CMP r4,r3
 JMP[GE] @pxac_d
 SHL r4,r4,1
 ADD r2,r2,r4
 LD r1,r2,1
+CMP r1,r0
+JMP[EQ] @pxac_d
 ST r1,r0,#W_TLL
 CALL @px_cast_stack
 LD r1,r0,#W_TLL
@@ -18064,6 +18214,18 @@ LD r2,r0,#R_SP
 SUB r2,r2,r13
 ST r2,r0,#R_SP
 LD r1,r2,0
+RET
+
+; ni_pop_size: pop one 64-bit size_t pair (low word first, high on top) -> r1=low
+; The guest address space is 32-bit in this phase; the high word is discarded
+; after the low word has been recovered.  LL eval-stack pairs are low-first.
+ni_pop_size:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @ni_pop
+CALL @ni_pop
+SUB r14,r14,r13
+LD r15,r14,0
 RET
 
 ; ni_loadv: r1=byte address r2=code -> r1
@@ -19402,6 +19564,9 @@ JMP @npf_prec_l
 npf_prec_done:
 LD r1,r0,#W_PF_FMT
 LDB r2,r1,0
+MOVI r3,122
+CMP r2,r3
+JMP[EQ] @npf_len_z
 MOVI r3,108
 CMP r2,r3
 JMP[NE] @npf_fmt
@@ -19421,6 +19586,14 @@ JMP @npf_fmt
 npf_single_l:
 MOVI r3,1
 ST r3,r0,#W_PF_LSTR
+JMP @npf_fmt
+npf_len_z:
+ADD r1,r1,r13
+ST r1,r0,#W_PF_FMT
+LDB r2,r1,0
+MOVI r3,1
+ST r3,r0,#W_PF_LL
+ST r0,r0,#W_PF_LSTR
 npf_fmt:
 ST r2,r0,#W_PF_CASE
 MOVI r3,100
@@ -22337,7 +22510,7 @@ LD r1,r0,#R_T1
 CALL @ni_printf
 JMP @nbi_d
 nbi_malloc:
-CALL @ni_pop
+CALL @ni_pop_size
 CALL @ni_malloc
 CALL @ni_push
 JMP @nbi_d
@@ -22346,15 +22519,15 @@ CALL @ni_pop
 CALL @ni_free
 JMP @nbi_zero
 nbi_calloc:
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#R_T2
-CALL @ni_pop
+CALL @ni_pop_size
 LD r2,r0,#R_T2
 CALL @ni_calloc
 CALL @ni_push
 JMP @nbi_d
 nbi_realloc:
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#R_T2
 CALL @ni_pop
 LD r2,r0,#R_T2
@@ -22375,7 +22548,7 @@ CALL @ni_strcmp
 CALL @ni_push
 JMP @nbi_d
 nbi_strncmp:
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#R_T2
 CALL @ni_pop
 ST r1,r0,#R_T0
@@ -22394,7 +22567,7 @@ CALL @ni_strcpy
 CALL @ni_push
 JMP @nbi_d
 nbi_strncpy:
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#R_T2
 CALL @ni_pop
 ST r1,r0,#R_T0
@@ -22413,7 +22586,7 @@ CALL @ni_strcat
 CALL @ni_push
 JMP @nbi_d
 nbi_memcpy:
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#R_T2
 CALL @ni_pop
 ST r1,r0,#R_T0
@@ -22427,7 +22600,7 @@ LD r1,r0,#R_T1
 CALL @ni_push
 JMP @nbi_d
 nbi_memset:
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#R_T2
 CALL @ni_pop
 ST r1,r0,#R_T0
@@ -22441,7 +22614,7 @@ LD r1,r0,#R_T1
 CALL @ni_push
 JMP @nbi_d
 nbi_memcmp:
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#R_T2
 CALL @ni_pop
 ST r1,r0,#R_T0
@@ -23112,9 +23285,9 @@ nbi_fdim_p:
 CALL @ni_push
 JMP @nbi_d
 nbi_aligned_alloc:
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#W_ALLOC_A
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#W_ALLOC_B
 LD r1,r0,#W_ALLOC_A
 LD r2,r0,#W_ALLOC_B
@@ -23546,7 +23719,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_memmove:
-CALL @ni_pop
+CALL @ni_pop_size
 ST r1,r0,#W_F2P
 CALL @ni_pop
 ST r1,r0,#W_F2V
@@ -23594,7 +23767,7 @@ nbi_sprintf:
 ST r0,r0,#W_PF_OFF
 JMP @nbi_sn_common
 nbi_snprintf:
-MOVI r1,2
+MOVI r1,3
 ST r1,r0,#W_PF_OFF
 nbi_sn_common:
 ; save output state
@@ -23620,7 +23793,7 @@ JMP[NE] @nbi_sn_plain
 MOVI r1,1
 CALL @ni_arg
 ST r1,r0,#W_SNLIM
-MOVI r1,2
+MOVI r1,3
 ST r1,r0,#W_PF_OFF
 JMP @nbi_sn_fmt
 nbi_sn_plain:

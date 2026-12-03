@@ -229,7 +229,7 @@ CALL @ni_push
 JMP @nbi_d
 
 nbi_wcsxfrm:
-CALL @ni_pop
+CALL @ni_pop_size
 ADD r9,r1,r0
 CALL @ni_pop
 ADD r8,r1,r0
