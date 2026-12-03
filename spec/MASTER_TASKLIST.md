@@ -485,8 +485,10 @@ Agent rule:
       `%f`/`%e`/`%g`, hex constants and unsuffixed binary64 literals are
       gated by `ncc_fmt_f_exact`, `ncc_fmt_hi`, `ncc_hex_parse` and
       `ncc_literal`.
-- [ ] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
-      struct layout, function ABI, varargs.
+- [~] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
+      struct layout, function ABI, varargs.  Phase plan in
+      `spec/POINTER64_PLAN.md`; baseline is ptr4, next is the atomic pointer
+      type/layout change.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.
 - [ ] Strict aliasing, effective types, alignment and object representation.
 - [ ] Full C11/C17 lexical and preprocessor corner cases.
