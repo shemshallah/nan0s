@@ -39,6 +39,7 @@ struct nan_vm {
   uint32_t r[16], pc; int k, halted; uint64_t steps; uint32_t ms;
   uint8_t vreg[16][64];        /* 512-bit abstract vectors, lane views below */
   uint64_t *mem; uint32_t mem_words, mem_mask; uint8_t mem_mmap; uint8_t *vram;
+  uint64_t *addr_bank; uint32_t addr_h; uint8_t addr_bank_mmap;
   uint16_t cells[2000];
   int vmode; uint32_t fbw, fbh, fbtot;
   uint8_t dac[256][3]; int dac_loaded, dac_wi, dac_wp, dac_ri, dac_rp;
@@ -58,6 +59,9 @@ struct nan_vm {
 };
 
 void nan_dev_reset(nan_vm *v);
+/* ADDRH bank selector: 0 = main memory, 1..4 = 64 MiB banks, >=5 traps. */
+int  nan_addr_set(nan_vm *v, uint32_t bank);
+uint32_t nan_addr_get(const nan_vm *v);
 void nan_ser_putc(nan_vm *v, uint8_t c);
 uint32_t nan_port_in(nan_vm *v, uint32_t port, int size);
 void nan_port_out(nan_vm *v, uint32_t port, uint32_t val, int size);

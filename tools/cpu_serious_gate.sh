@@ -32,6 +32,7 @@ run tools/nansched_native_gate.sh
 run tools/native_ap_gate.sh
 run tools/native_ap_guest_gate.sh
 run tools/addr_h_gate.sh
+run tools/addr_h_core_gate.sh
 run tools/native_product_smp_gate.sh
 run tools/native_product_n64_gate.sh
 run tools/nanthr_gate.sh

@@ -493,8 +493,10 @@ Agent rule:
       and `uintptr_t` are 8 bytes; `ncc_size_t` covers 64-bit size arithmetic,
       pointer arithmetic with size_t offsets, assignment-expression values,
       and the size_t-taking/returning libc/printf/qsort/mem families;
-      `sizeof`/`_Alignof` yield size_t.  Still open: the pointer high word is
-      not yet an `ADDRH` bank selector; plan in `spec/POINTER64_PLAN.md`.
+      `sizeof`/`_Alignof` yield size_t.  The portable C core now implements
+      `ADDRH` banks 1..4 with an `!A` trap for bank >= 5 (`addr_h_core_gate`).
+      Still open: the pointer high word is not yet carried in the ncc IR or
+      used by generated loads/stores; plan in `spec/POINTER64_PLAN.md`.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.
 - [ ] Strict aliasing, effective types, alignment and object representation.
 - [ ] Full C11/C17 lexical and preprocessor corner cases.

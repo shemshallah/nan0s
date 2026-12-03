@@ -8,6 +8,10 @@
 #define NAN_MMAP_MEM 1
 #endif
 
+/* ADDRH banks: 1..4, each 64 MiB of guest byte addresses (16M words). */
+#define NAN_ADDR_BANKS 4u
+#define NAN_ADDR_BANK_WORDS (1u << 24)
+
 static inline int is_nan32(uint32_t x) { return (x & 0x7F800000u) == 0x7F800000u && (x & 0x007FFFFFu); }
 static inline float f32(uint32_t x) { float f; memcpy(&f, &x, 4); return f; }
 static inline uint32_t u32(float f) { uint32_t x; memcpy(&x, &f, 4); return x; }
@@ -72,6 +76,31 @@ static void nan_mem_free(nan_vm *v) {
 #endif
   free(v->mem);
 }
+static void nan_bank_free(nan_vm *v) {
+  if (!v->addr_bank) return;
+#ifdef NAN_MMAP_MEM
+  if (v->addr_bank_mmap) { munmap(v->addr_bank, (size_t)NAN_ADDR_BANKS * NAN_ADDR_BANK_WORDS * 8u); v->addr_bank = NULL; return; }
+#endif
+  free(v->addr_bank); v->addr_bank = NULL;
+}
+int nan_addr_set(nan_vm *v, uint32_t bank) {
+  if (!v) return -1;
+  v->addr_h = bank;
+  if (bank == 0 || bank > NAN_ADDR_BANKS) return bank <= NAN_ADDR_BANKS ? 0 : -1;
+  if (!v->addr_bank) {
+    v->addr_bank = (uint64_t *)nan_mem_alloc((size_t)NAN_ADDR_BANKS * NAN_ADDR_BANK_WORDS * 8u,
+                                             &v->addr_bank_mmap);
+    if (!v->addr_bank) return -1;
+  }
+  return 0;
+}
+uint32_t nan_addr_get(const nan_vm *v) { return v ? v->addr_h : 0; }
+static inline uint64_t *addr_word_ptr(nan_vm *v, uint32_t word) {
+  if (v->addr_h == 0) return &v->mem[word & v->mem_mask];
+  if (v->addr_h > NAN_ADDR_BANKS || !v->addr_bank) return NULL;
+  return v->addr_bank + (size_t)(v->addr_h - 1u) * NAN_ADDR_BANK_WORDS +
+         (word & (NAN_ADDR_BANK_WORDS - 1u));
+}
 static void nan_mem_clear(nan_vm *v) {
   size_t bytes = (size_t)v->mem_words * 8u;
 #ifdef NAN_MMAP_MEM
@@ -103,12 +132,22 @@ nan_vm *nan_create_words(uint32_t words) {
 nan_vm *nan_create(void) { return nan_create_words(NAN_WORDS); }
 void nan_destroy(nan_vm *v) {
   if (!v) return;
+  nan_bank_free(v);
   nan_mem_free(v);
   free(v->vram); free(v->ser); free(v);
 }
 uint32_t nan_mem_words(const nan_vm *v) { return v ? v->mem_words : 0; }
 void nan_reset(nan_vm *v) {
   nan_mem_clear(v);
+  v->addr_h = 0;
+  if (v->addr_bank) {
+    size_t bytes = (size_t)NAN_ADDR_BANKS * NAN_ADDR_BANK_WORDS * 8u;
+#ifdef NAN_MMAP_MEM
+    if (v->addr_bank_mmap) madvise(v->addr_bank, bytes, MADV_DONTNEED);
+    else
+#endif
+      memset(v->addr_bank, 0, bytes);
+  }
   memset(v->vram, 0, NAN_VRAM);
   memset(v->r, 0, sizeof v->r);
   memset(v->vreg, 0, sizeof v->vreg);
@@ -361,6 +400,9 @@ static int kabi_byte_range(const nan_vm *v, uint32_t byte_addr, uint32_t nbytes,
 #define KABI_GUEST_FAULT(retpc, faddr) do { \
   if (v->kentry != NAN_KABI_UNSET && !v->kin) KABI_FAULT((retpc), (faddr)); \
 } while (0)
+#define ADDR_FAULT(retpc) do { \
+  trap(v, 'A', (retpc)); pc = v->pc; LEAVE(NAN_HALTED); \
+} while (0)
 
 int nan_run(nan_vm *v, uint32_t max_steps) {
   uint32_t *r = v->r; uint64_t *mem = v->mem;
@@ -410,11 +452,15 @@ int nan_run(nan_vm *v, uint32_t max_steps) {
     case 0x07: SETK(A == B, A < B); break;
     case 0x28: SETK(A == B, (int32_t)A < (int32_t)B); break;
     case 0x08: { uint32_t ad = A + imm;
-      if (!kabi_region_range(v, ad, 1, NAN_PROT_R)) KABI_FAULT(at, ad);
-      r[d] = (uint32_t)(mem[ad & M] >> 16); break; }
+      uint64_t *mp = addr_word_ptr(v, ad);
+      if (!mp) { KABI_GUEST_FAULT(at, ad); ADDR_FAULT(at); }
+      if (v->addr_h == 0 && !kabi_region_range(v, ad, 1, NAN_PROT_R)) KABI_FAULT(at, ad);
+      r[d] = (uint32_t)(*mp >> 16); break; }
     case 0x09: { uint32_t ad = A + imm;
-      if (!kabi_region_range(v, ad, 1, NAN_PROT_W)) KABI_FAULT(at, ad);
-      mem[ad & M] = nan_mkword(r[d], 10); break; }
+      uint64_t *mp = addr_word_ptr(v, ad);
+      if (!mp) { KABI_GUEST_FAULT(at, ad); ADDR_FAULT(at); }
+      if (v->addr_h == 0 && !kabi_region_range(v, ad, 1, NAN_PROT_W)) KABI_FAULT(at, ad);
+      *mp = nan_mkword(r[d], 10); break; }
     case 0x0A: pc = imm; break;
     case 0x0B: r[15] = pc; pc = imm; break;
     case 0x0C: pc = r[15]; break;
@@ -439,20 +485,30 @@ int nan_run(nan_vm *v, uint32_t max_steps) {
       else { v->tick_last = v->ms; v->tick_same = 0; }
       break;
     case 0x14: { uint32_t ad = A + imm;
-      if (!kabi_region_range(v, ad, 1, NAN_PROT_R | NAN_PROT_W)) KABI_FAULT(at, ad);
-      uint64_t *q = &mem[ad & M]; *q = __builtin_bswap64(*q); break; }
+      uint64_t *q = addr_word_ptr(v, ad);
+      if (!q) { KABI_GUEST_FAULT(at, ad); ADDR_FAULT(at); }
+      if (v->addr_h == 0 && !kabi_region_range(v, ad, 1, NAN_PROT_R | NAN_PROT_W)) KABI_FAULT(at, ad);
+      *q = __builtin_bswap64(*q); break; }
     case 0x15: nan_ser_putc(v, (uint8_t)r[d]); break;
-    case 0x16: if (!kabi_region_range(v, A, 1, NAN_PROT_W)) KABI_FAULT(at, A);
-      mem[A & M] = nan_mkword(r[d], (int)(B & 15)); break;
+    case 0x16: { uint64_t *mp = addr_word_ptr(v, A);
+      if (!mp) { KABI_GUEST_FAULT(at, A); ADDR_FAULT(at); }
+      if (v->addr_h == 0 && !kabi_region_range(v, A, 1, NAN_PROT_W)) KABI_FAULT(at, A);
+      *mp = nan_mkword(r[d], (int)(B & 15)); break; }
     case 0x1C: { uint32_t ad = v->kdata + imm;
-      if (!kabi_region_range(v, ad, 1, NAN_PROT_R)) KABI_FAULT(at, ad);
-      r[d] = (uint32_t)(mem[ad & M] >> 16); break; }
+      uint64_t *mp = addr_word_ptr(v, ad);
+      if (!mp) { KABI_GUEST_FAULT(at, ad); ADDR_FAULT(at); }
+      if (v->addr_h == 0 && !kabi_region_range(v, ad, 1, NAN_PROT_R)) KABI_FAULT(at, ad);
+      r[d] = (uint32_t)(*mp >> 16); break; }
     case 0x1D: { uint32_t ad = v->kdata + imm;
-      if (!kabi_region_range(v, ad, 1, NAN_PROT_W)) KABI_FAULT(at, ad);
-      mem[ad & M] = nan_mkword(r[d], 10); break; }
+      uint64_t *mp = addr_word_ptr(v, ad);
+      if (!mp) { KABI_GUEST_FAULT(at, ad); ADDR_FAULT(at); }
+      if (v->addr_h == 0 && !kabi_region_range(v, ad, 1, NAN_PROT_W)) KABI_FAULT(at, ad);
+      *mp = nan_mkword(r[d], 10); break; }
     case 0x17: { uint32_t ad = A + imm;
-      if (!kabi_region_range(v, ad, 1, NAN_PROT_R)) KABI_FAULT(at, ad);
-      uint64_t q = mem[ad & M];
+      uint64_t *mp = addr_word_ptr(v, ad);
+      if (!mp) { KABI_GUEST_FAULT(at, ad); ADDR_FAULT(at); }
+      if (v->addr_h == 0 && !kabi_region_range(v, ad, 1, NAN_PROT_R)) KABI_FAULT(at, ad);
+      uint64_t q = *mp;
       r[d] = (nan_hvalid(nan_near(q)) && nan_hvalid(nan_far(q))) ? ((nan_hcls(nan_near(q)) << 2) | nan_hcls(nan_far(q))) : 0xFFFFFFFFu; break; }
     case 0x18: r[d] = v->vmode == 1 ? 0x1300C800u : 0x00031950u; break;
     case 0x19: dispset(v, r[d]); break;
@@ -469,11 +525,14 @@ int nan_run(nan_vm *v, uint32_t max_steps) {
     case 0x29: { uint32_t s2 = (uint32_t)(int32_t)(int16_t)imm; uint64_t s = (uint64_t)A + s2;
       r[d] = (uint32_t)s; SETK((uint32_t)s == 0, s >> 32); break; }
     case 0x2A: { uint32_t ad = A + imm;
-      if (!kabi_byte_range(v, ad, 1, NAN_PROT_R)) KABI_FAULT(at, ad);
-      r[d] = ((uint32_t)(mem[(ad >> 2) & M] >> 16) >> ((ad & 3) * 8)) & 0xFF; break; }
+      uint64_t *mp = addr_word_ptr(v, ad >> 2);
+      if (!mp) { KABI_GUEST_FAULT(at, ad); ADDR_FAULT(at); }
+      if (v->addr_h == 0 && !kabi_byte_range(v, ad, 1, NAN_PROT_R)) KABI_FAULT(at, ad);
+      r[d] = ((uint32_t)(*mp >> 16) >> ((ad & 3) * 8)) & 0xFF; break; }
     case 0x2B: { uint32_t ad = A + imm, sh = (ad & 3) * 8;
-      if (!kabi_byte_range(v, ad, 1, NAN_PROT_W)) KABI_FAULT(at, ad);
-      uint64_t *q = &mem[(ad >> 2) & M];
+      uint64_t *q = addr_word_ptr(v, ad >> 2);
+      if (!q) { KABI_GUEST_FAULT(at, ad); ADDR_FAULT(at); }
+      if (v->addr_h == 0 && !kabi_byte_range(v, ad, 1, NAN_PROT_W)) KABI_FAULT(at, ad);
       uint32_t pl = (uint32_t)(*q >> 16); pl = (pl & ~(0xFFu << sh)) | ((r[d] & 0xFF) << sh); *q = nan_mkword(pl, 10); break; }
     case 0x2D: { uint32_t src = A, dst = r[d], cnt = B;
       if (!kabi_region_range(v, src, cnt, NAN_PROT_R)) KABI_FAULT(at, src);

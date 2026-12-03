@@ -184,6 +184,7 @@ static uint32_t port_in(nan_vm *v, uint32_t port, int size) {
   case 0x3C9: { uint32_t x = v->dac[v->dac_ri][v->dac_rp]; if (++v->dac_rp == 3) { v->dac_rp = 0; v->dac_ri = (v->dac_ri + 1) & 255; } return x; }
   case 0x3DA: v->retrace ^= 8; return v->retrace;
   case 0x3FD: return 0x60;
+  case 0x4E15: return nan_addr_get(v);
   case 0x61: return v->p61;
   case NAN_KABI_PORT_STATUS:
     return (v->ktimer_pending ? NAN_KABI_STATUS_TIMER : 0u) |
@@ -220,6 +221,7 @@ static void port_out(nan_vm *v, uint32_t port, uint32_t val, int size) {
   case 0x3C9: v->dac[v->dac_wi][v->dac_wp] = val & 63; v->dac_loaded = 1; v->dirty++;
     if (++v->dac_wp == 3) { v->dac_wp = 0; v->dac_wi = (v->dac_wi + 1) & 255; } break;
   case 0x43: v->pit_ctl = (uint8_t)val; v->pit_phase = 0; break;
+  case 0x4E15: (void)nan_addr_set(v, val); break;
   case 0x42: if (v->pit_phase == 0) v->pit_div = (v->pit_div & 0xFF00) | (val & 255); else v->pit_div = (v->pit_div & 0xFF) | ((val & 255) << 8);
     v->pit_phase ^= 1; break;
   case 0x61: v->p61 = (uint8_t)val; break;

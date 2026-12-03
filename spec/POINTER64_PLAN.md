@@ -8,7 +8,11 @@ calls/returns, varargs and pointer arrays are gated by `ncc_ptr_abi`;
 size_t-taking libc entry points are gated by `ncc_size_t`,
 size_t-returning builtins widen their 32-bit result to a low-first pair at
 the shared builtin exit, and `sizeof`/`_Alignof` yield a two-word `size_t`.
-The pointer high word is not yet a bank selector; phase 3 remains open.
+The portable C core now implements the `ADDRH` banks 1..4 (64 MiB each,
+lazily mapped) and traps `!A` for bank >= 5, matching the i386 native core;
+`addr_h_core_gate` covers bank isolation and the trap.  The pointer high
+word is not yet carried as an ncc IR value or used by generated loads and
+stores, so phase 3 remains open on the compiler side.
 
 ## Current baseline
 
@@ -46,12 +50,14 @@ word index and a bank/high word, not just a larger `sizeof`.
 - Gate: `ncc_ptr_abi` (layout, arithmetic, struct member, call/return,
   varargs, cast round-trips).
 
-## Phase 3 - 64-bit dereference (open)
+## Phase 3 - 64-bit dereference (core side ready)
 
-- Map the pointer high word to an `ADDRH` bank plus the low word index.
-- Add a runtime dereference helper used by LOAD/STORE/array/member paths;
-  direct guest loads still use the low word when the bank is zero.
-- Function pointers carry the same pair; far calls use the high word.
+- The portable C core and the i386 native core implement `ADDRH` banks 1..4,
+  selected by port 0x4E15; bank 0 is normal guest memory and bank >= 5 traps
+  `!A`.  `addr_h_core_gate` exercises the C-core banks, isolation and trap.
+- Still open on the compiler side: carry the pointer high word as part of
+  the ncc IR value, map it to an `ADDRH` bank around LOAD/STORE/array/member
+  paths, and use the same pair for function pointers and far calls.
 - Gate: `ncc_ptr_far` (bank 0 and bank 1 objects, high-address model view,
   call through a far function pointer).
 
