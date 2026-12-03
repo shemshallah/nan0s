@@ -2422,3 +2422,22 @@ Qed.
 
 Print Assumptions scan_table_field2_40_47.
 Print Assumptions scan_table_field5_40_47.
+
+
+(** ** Concrete frontier register values for the action block *)
+
+Lemma Sym3_regN2 :
+  forall c K j r7 r9, lget_regN (lp_reg (Sym3 c K j r7 r9)) 2 = 166%N.
+Proof. intros. reflexivity. Qed.
+
+Lemma Sym3_regN3 :
+  forall c K j r7 r9, lget_regN (lp_reg (Sym3 c K j r7 r9)) 3 = 4262%N.
+Proof. intros. reflexivity. Qed.
+
+Lemma Sym3_regN15 :
+  forall c K j r7 r9, lget_regN (lp_reg (Sym3 c K j r7 r9)) 15 = 32%N.
+Proof. intros. reflexivity. Qed.
+
+Print Assumptions Sym3_regN2.
+Print Assumptions Sym3_regN3.
+Print Assumptions Sym3_regN15.
