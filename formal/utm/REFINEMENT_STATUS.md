@@ -158,10 +158,14 @@ GitHub Actions run does not make them interchangeable.
    the RET to pc 32, and the composed 9/11-step run and safety
    certificates are now proved (`Act1 .. Act6`, `ActL_run/safe`,
    `ActR_run/safe`, `WB_run/safe`, `ActL_full_run/safe`,
-   `ActR_full_run/safe`).  The remaining outer-loop work is to add run
-   companions to the eight search cases, prove the run100 loop, and
-   generalize the scan/action certificates from rows 40..47 to all
-   184 rows.  The full
+   `ActR_full_run/safe`).  The eight search cases now have a generic
+   run companion (`scan_skip_run_exists`,
+   `scan_state5_search_run_exists`), the loader run
+   `loader_search_run_exists`, and the composed first-iteration bridge
+   `bounded_window_bridge_action_left/right`, all the way through the
+   RET for every loaded window and every `s < 8`.  The remaining
+   outer-loop work is to prove the run100 loop and generalize the
+   scan/action certificates from rows 40..47 to all 184 rows.  The full
    loader/assembler semantics and the finite-memory/unbounded-tape
    bridge (safety for every window, and windows longer than 256 cells)
    remain open.

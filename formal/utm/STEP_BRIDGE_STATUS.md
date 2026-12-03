@@ -471,6 +471,50 @@ still zero.  Both branches share one writeback certificate through
 rewrites; every `Print Assumptions` is closed under the global
 context.
 
+## First complete search-action iteration
+
+The opening scan frontier is now connected to the action block:
+
+    scan_skip_run_exists :
+      forall n c K j r7 r9,
+        40 <= j -> j + n <= 48 ->
+        (forall k, k < n ->
+           r4 <> N.of_nat ((j + k) - 40)) ->
+        exists r7' r9',
+          lp_run (12*n) (Scan c K j r7 r9) =
+          Scan c K (j+n) r7' r9'.
+
+    scan_state5_search_run_exists :
+      forall c K s r7 r9, s < 8 -> r4 = N.of_nat s ->
+        exists r7' r9',
+          lp_run (12*s + 10) (Scan c K 40 r7 r9) =
+          Sym3 c K (40+s) r7' r9'.
+
+    loader_search_run_exists :
+      forall c K s, s < 8 -> r4 = N.of_nat s ->
+        exists r7 r9,
+          lp_run (381 + (12*s+10)) (lp_load_window c K) =
+          Sym3 c K (40+s) r7 r9.
+
+    Sym3_run_six / Sym3_safe_six :
+      LD 9 7 2; ST 9 3 0; LD 9 7 3; MOVI 10 0; CMP 9 10; JMP pEQ 67.
+
+    Sym3_full_run_left  / Sym3_full_safe_left  : 15 steps, move 0;
+    Sym3_full_run_right / Sym3_full_safe_right : 17 steps, move 2.
+
+    loader_search_action_safe_left / _right, and
+    bounded_window_bridge_action_left / _right :
+      for every loaded window and every s < 8, the literal executor and
+      Coq VM agree through the search, the action prelude, the move
+      branch, the writeback and the RET, with fuel
+      381 + (12*s+10) + 15 for s <> 5 and
+      381 + (12*s+10) + 17 for s = 5.
+
+The move-code split is discharged by `action_move_ne5` and
+`action_move_eq5`.  The symbolic search induction uses only
+`lp_run_add`, so it avoids the kernel blow-up of the symbolic
+`lp_run_safe` append.
+
 The concrete run equality and frontier identity are now proved:
 
     lp_run_39_loader :
@@ -502,11 +546,6 @@ frontier and proving the outer loop is the remaining work.
 
 ## Remaining work
 
-- Compose the state-5 search with the action block at the theorem
-  level.  The eight concrete search cases currently certify safety
-  only; their run companions, returning the matching `Sym3` state with
-  existential `r7 r9`, are the remaining bridge, after which
-  `bounded_window_bridge_search` extends through the action RET.
 - Prove the outer run100 loop (pc 32: `SUB 11 11 13; JMP pNE 31;
   LD 15 0 103; RET`) for the 100 iterations.
 - Generalize the scan/action certificates from rows 40..47 (state 5)
