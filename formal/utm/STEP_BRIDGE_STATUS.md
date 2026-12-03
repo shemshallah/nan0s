@@ -445,9 +445,31 @@ The action-block table fields are now proved for rows 40..47:
       the runtime words at fixture_table_base + 8*j + f are
       N.of_nat of those values.
 
-The remaining work is the action block proper at pc 57
-(`LD 9 7 2; ST 9 3 0; LD 9 7 3; ...`), the move branch, the
-head/state/halt writeback, the RET, and the outer loop.
+The action block at pc 57 is now certified end to end:
+
+    Act1 .. Act6 : pc 57 -> 58 -> 59 -> 60 -> 61 -> 62 -> (67 | 63)
+      -- LD 9 7 2; ST 9 3 0; LD 9 7 3; MOVI 10 0; CMP 9 10; JMP pEQ 67;
+
+    ActL1 / ActL2 : move 0 branch
+      -- SUB 2 2 13; JMP pALWAYS 70  (pc 68, 70; head 166 -> 165)
+
+    ActR1 .. ActR4 : move 2 branch
+      -- MOVI 10 2; CMP 9 10; JMP pEQ 69; ADD 2 2 13
+         (pc 64, 65, 69, 70; head 166 -> 167)
+
+    WB1 .. WB7 : common writeback at pc 70
+      -- ST 2 0 101; LD 9 7 4; ST 9 0 100; LD 9 7 5;
+         CMP 9 0; JMP pEQ 78; RET  (pc 71,72,73,74,75,78,32)
+
+    ActL_full_run / ActL_full_safe : 9 steps, move 0
+    ActR_full_run / ActR_full_safe : 11 steps, move 2
+
+The RET returns to pc 32 with the tape word written, mem[101] equal
+to the moved head, mem[100] equal to `action_next s`, and mem[102]
+still zero.  Both branches share one writeback certificate through
+`ActHeadInv`, `WB_run`, and `WB_safe`.  All projections are syntactic
+rewrites; every `Print Assumptions` is closed under the global
+context.
 
 The concrete run equality and frontier identity are now proved:
 
@@ -480,8 +502,16 @@ blocks and the outer loop.
 
 ## Remaining work
 
-
-
+- Compose the state-5 search with the action block at the theorem
+  level.  The eight concrete search cases currently certify safety
+  only; their run companions, returning the matching `Sym3` state with
+  existential `r7 r9`, are the remaining bridge, after which
+  `bounded_window_bridge_search` extends through the action RET.
+- Prove the outer run100 loop (pc 32: `SUB 11 11 13; JMP pNE 31;
+  LD 15 0 103; RET`) for the 100 iterations.
+- Generalize the scan/action certificates from rows 40..47 (state 5)
+  to all 184 rows (states 0..22, symbols 0..7), including the move-1
+  fall-through at pc 66 and the halt-flag branch at pc 76..77.
 - Lift the run theorem to the universality statement.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
