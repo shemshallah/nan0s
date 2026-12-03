@@ -15,7 +15,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralPuts MinskyNaN16LiteralLoader
   MinskyNaN16LiteralStaticSafety MinskyNaN16RunConcrete
   MinskyAddressRefinement MinskyNaN16LiteralValue
-  MinskyTableData MinskyTable MinskyNaN16Lookup.
+  MinskyTableData MinskyTable MinskyNaN16Lookup MinskyNaN16Words
+  MinskyChartEncoding.
 
 Open Scope nat_scope.
 
