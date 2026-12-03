@@ -6201,3 +6201,226 @@ Print Assumptions loader_search_action_safe_left.
 Print Assumptions loader_search_action_safe_right.
 Print Assumptions bounded_window_bridge_action_left.
 Print Assumptions bounded_window_bridge_action_right.
+
+(** ** Generic row fields for all 184 table entries *)
+
+Definition entry_default : Entry :=
+  {| e_from := 0; e_read := 0; e_write := 0; e_move := 0; e_to := 0;
+     e_halt := false |}.
+
+Lemma nth_eq_of_nth_error :
+  forall (A : Type) (l : list A) (n : nat) (d x : A),
+    nth_error l n = Some x -> nth n l d = x.
+Proof.
+  intros A l. induction l as [|a l IH]; intros [|n] d x H.
+  - cbn in H. discriminate H.
+  - cbn in H. discriminate H.
+  - cbn in H. inversion H. reflexivity.
+  - cbn in H. apply IH. exact H.
+Qed.
+
+Lemma scan_entry_key :
+  forall l q s e,
+    scan_entry q s l = Some e -> e_from e = q /\ e_read e = s.
+Proof.
+  induction l as [|a l IH]; intros q s e H.
+  - cbn in H. discriminate H.
+  - cbn in H. destruct ((e_from a =? q) && (e_read a =? s)) eqn:E.
+    + inversion H; subst e. apply andb_true_iff in E as [E1 E2].
+      apply Nat.eqb_eq in E1. apply Nat.eqb_eq in E2. auto.
+    + apply IH. exact H.
+Qed.
+
+Lemma minsky_entries_nth_key :
+  forall j, j < 184 ->
+    e_from (nth j minsky_entries entry_default) = j / 8 /\
+    e_read (nth j minsky_entries entry_default) = j mod 8.
+Proof.
+  intros j Hj.
+  set (q := j / 8). set (s := j mod 8).
+  assert (Hq : q < 23).
+  { unfold q. apply Nat.div_lt_iff_lt_mul; [lia|].
+    change (j < 23 * 8). lia. }
+  assert (Hs : s < 8) by (unfold s; apply Nat.mod_lt; lia).
+  assert (Hj_eq : 8 * q + s = j).
+  { unfold q, s. pose proof (Nat.div_add_mod j 8 ltac:(lia)). lia. }
+  assert (Hfind : find_entry q s = nth_error minsky_entries j).
+  { unfold find_entry.
+    rewrite (proj2 (Nat.ltb_lt q 23) Hq).
+    rewrite (proj2 (Nat.ltb_lt s 8) Hs). cbn.
+    replace (q * 8 + s) with j by lia. reflexivity. }
+  destruct (nth_error minsky_entries j) as [e|] eqn:E.
+  - assert (Hscan : scan_table q s = Some e).
+    { rewrite <- (find_entry_scan_valid q s Hq Hs).
+      rewrite Hfind. exact E. }
+    unfold scan_table in Hscan.
+    apply scan_entry_key in Hscan as [Hfrom Hread].
+    pose proof (nth_eq_of_nth_error _ _ _ entry_default _ E) as Hnth.
+    split; rewrite Hnth; assumption.
+  - apply nth_error_None in E.
+    rewrite minsky_table_length in E. lia.
+Qed.
+
+Lemma nth_nan16_rows :
+  forall j d, j < List.length minsky_entries ->
+    nth j nan16_rows d =
+    nan16_row (nth j minsky_entries entry_default).
+Proof.
+  intros j d Hj. unfold nan16_rows.
+  revert j Hj. induction minsky_entries as [|e l IH];
+    intros [|j] Hj.
+  - cbn in Hj. lia.
+  - cbn in Hj. lia.
+  - cbn. reflexivity.
+  - cbn. apply IH. cbn in Hj. lia.
+Qed.
+
+Lemma nan16_row_head2 :
+  forall e, nth 2 (nan16_row e) 0 = e_write e.
+Proof.
+  intro e. unfold nan16_row, encode_nan16_words, encode_chart_row.
+  cbn. reflexivity.
+Qed.
+
+Lemma nan16_row_head3 :
+  forall e, nth 3 (nan16_row e) 0 = Z.to_nat (e_move e + 1).
+Proof.
+  intro e. unfold nan16_row, encode_nan16_words, encode_chart_row.
+  cbn. reflexivity.
+Qed.
+
+Lemma nan16_row_head4 :
+  forall e, nth 4 (nan16_row e) 0 = e_to e.
+Proof.
+  intro e. unfold nan16_row, encode_nan16_words, encode_chart_row.
+  cbn. reflexivity.
+Qed.
+
+Lemma nan16_row_head5 :
+  forall e, nth 5 (nan16_row e) 0 =
+    (if e_halt e then 1 else 0).
+Proof.
+  intro e. unfold nan16_row, encode_nan16_words, encode_chart_row.
+  cbn. reflexivity.
+Qed.
+
+Lemma fixture_table_state_field :
+  forall j, j < 184 ->
+    nth 0 (nth j fixture_table []) 0 = j / 8.
+Proof.
+  intros j Hj.
+  rewrite fixture_table_eq_nan16_rows.
+  rewrite (nth_nan16_rows j []
+    ltac:(rewrite minsky_table_length; exact Hj)).
+  rewrite nan16_row_head0.
+  exact (proj1 (minsky_entries_nth_key j Hj)).
+Qed.
+
+Lemma fixture_table_symbol_field :
+  forall j, j < 184 ->
+    nth 1 (nth j fixture_table []) 0 = j mod 8.
+Proof.
+  intros j Hj.
+  rewrite fixture_table_eq_nan16_rows.
+  rewrite (nth_nan16_rows j []
+    ltac:(rewrite minsky_table_length; exact Hj)).
+  rewrite nan16_row_head1.
+  exact (proj2 (minsky_entries_nth_key j Hj)).
+Qed.
+
+Lemma fixture_table_write_field :
+  forall j, j < 184 ->
+    nth 2 (nth j fixture_table []) 0 =
+    e_write (nth j minsky_entries entry_default).
+Proof.
+  intros j Hj.
+  rewrite fixture_table_eq_nan16_rows.
+  rewrite (nth_nan16_rows j []
+    ltac:(rewrite minsky_table_length; exact Hj)).
+  apply nan16_row_head2.
+Qed.
+
+Lemma fixture_table_move_field :
+  forall j, j < 184 ->
+    nth 3 (nth j fixture_table []) 0 =
+    Z.to_nat (e_move (nth j minsky_entries entry_default) + 1).
+Proof.
+  intros j Hj.
+  rewrite fixture_table_eq_nan16_rows.
+  rewrite (nth_nan16_rows j []
+    ltac:(rewrite minsky_table_length; exact Hj)).
+  apply nan16_row_head3.
+Qed.
+
+Lemma fixture_table_next_field :
+  forall j, j < 184 ->
+    nth 4 (nth j fixture_table []) 0 =
+    e_to (nth j minsky_entries entry_default).
+Proof.
+  intros j Hj.
+  rewrite fixture_table_eq_nan16_rows.
+  rewrite (nth_nan16_rows j []
+    ltac:(rewrite minsky_table_length; exact Hj)).
+  apply nan16_row_head4.
+Qed.
+
+Lemma fixture_table_halt_field :
+  forall j, j < 184 ->
+    nth 5 (nth j fixture_table []) 0 =
+    (if e_halt (nth j minsky_entries entry_default) then 1 else 0).
+Proof.
+  intros j Hj.
+  rewrite fixture_table_eq_nan16_rows.
+  rewrite (nth_nan16_rows j []
+    ltac:(rewrite minsky_table_length; exact Hj)).
+  apply nan16_row_head5.
+Qed.
+
+Lemma scan_table_word_field :
+  forall c K j f, j < 184 -> f < 8 ->
+    word_payload (mem_get (lp_mem (S30 c K))
+      (fixture_table_base + 8*j+f)) =
+    N.of_nat (nth f (nth j fixture_table []) 0).
+Proof.
+  intros c K j f Hj Hf.
+  rewrite (mem_get_table_after_thirty c K (fixture_table_base + 8*j+f))
+    by (unfold fixture_table_base; lia).
+  unfold S0.
+  rewrite mem_get_lp_load_window_lt
+    by (unfold fixture_table_base, fixture_tape_base; lia).
+  rewrite mem_get_reset by (unfold fixture_table_base; lia).
+  change (word_payload (literal_word_at (fixture_table_base + 8*j+f)) =
+          N.of_nat (nth f (nth j fixture_table []) 0)).
+  apply N2Nat.inj. rewrite Nat2N.id.
+  change (payload_word (literal_word_at (fixture_table_base + 8*j+f)) =
+          nth f (nth j fixture_table []) 0).
+  apply literal_table_payload_row.
+  - rewrite fixture_table_length. exact Hj.
+  - exact Hf.
+Qed.
+
+Lemma scan_table_state_word :
+  forall c K j, j < 184 ->
+    word_payload (mem_get (lp_mem (S30 c K))
+      (fixture_table_base + 8*j)) = N.of_nat (j / 8).
+Proof.
+  intros. rewrite scan_table_word_field by lia.
+  rewrite fixture_table_state_field by lia. reflexivity.
+Qed.
+
+Lemma scan_table_symbol_word :
+  forall c K j, j < 184 ->
+    word_payload (mem_get (lp_mem (S30 c K))
+      (fixture_table_base + 8*j+1)) = N.of_nat (j mod 8).
+Proof.
+  intros. rewrite scan_table_word_field by lia.
+  replace (8 * j + 1) with (8 * j + 1) by reflexivity.
+  rewrite fixture_table_symbol_field by lia. reflexivity.
+Qed.
+
+Print Assumptions minsky_entries_nth_key.
+Print Assumptions fixture_table_state_field.
+Print Assumptions fixture_table_symbol_field.
+Print Assumptions scan_table_word_field.
+Print Assumptions scan_table_state_word.
+Print Assumptions scan_table_symbol_word.
