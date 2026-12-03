@@ -5681,3 +5681,350 @@ Print Assumptions ActL_full_run.
 Print Assumptions ActR_full_run.
 Print Assumptions ActL_full_safe.
 Print Assumptions ActR_full_safe.
+
+(** ** Prelude from Sym3 at pc 57 to Act6 *)
+
+Lemma Act1_step :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_step (Sym3 c K j r7 r9) = Act1 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym. unfold lp_step, Act1.
+  rewrite (Sym3_pc_eq c K j r7 r9 H40 H48 Hsym).
+  rewrite (Sym3_decode c K j r7 r9 57) by lia.
+  reflexivity.
+Qed.
+
+Lemma Act2_step :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_step (Act1 c K j r7 r9) = Act2 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym. unfold lp_step, Act2.
+  rewrite (Act1_pc c K j r7 r9 H40 H48 Hsym).
+  rewrite (Act1_decode c K j r7 r9 58) by lia.
+  reflexivity.
+Qed.
+
+Lemma Act3_step :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_step (Act2 c K j r7 r9) = Act3 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym. unfold lp_step, Act3.
+  rewrite (Act2_pc c K j r7 r9 H40 H48 Hsym).
+  rewrite (Act2_decode c K j r7 r9 59) by lia.
+  reflexivity.
+Qed.
+
+Lemma Act4_step :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_step (Act3 c K j r7 r9) = Act4 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym. unfold lp_step, Act4.
+  rewrite (Act3_pc c K j r7 r9 H40 H48 Hsym).
+  rewrite (Act3_decode c K j r7 r9 60) by lia.
+  reflexivity.
+Qed.
+
+Lemma Act5_step :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_step (Act4 c K j r7 r9) = Act5 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym. unfold lp_step, Act5.
+  rewrite (Act4_pc c K j r7 r9 H40 H48 Hsym).
+  rewrite (Act4_decode c K j r7 r9 61) by lia.
+  reflexivity.
+Qed.
+
+Lemma Act6_step :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_step (Act5 c K j r7 r9) = Act6 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym. unfold lp_step, Act6.
+  rewrite (Act5_pc c K j r7 r9 H40 H48 Hsym).
+  rewrite (Act5_decode c K j r7 r9 62) by lia.
+  reflexivity.
+Qed.
+
+Lemma Act1_run_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run 1 (Sym3 c K j r7 r9) = Act1 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  rewrite (lp_run_succ 0 (Sym3 c K j r7 r9) (Sym3_halted c K j r7 r9)).
+  change (lp_step (Sym3 c K j r7 r9) = Act1 c K j r7 r9).
+  apply (Act1_step c K j r7 r9 H40 H48 Hsym).
+Qed.
+
+Lemma Act2_run_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run 1 (Act1 c K j r7 r9) = Act2 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  rewrite (lp_run_succ 0 (Act1 c K j r7 r9) (Act1_halted c K j r7 r9)).
+  change (lp_step (Act1 c K j r7 r9) = Act2 c K j r7 r9).
+  apply (Act2_step c K j r7 r9 H40 H48 Hsym).
+Qed.
+
+Lemma Act3_run_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run 1 (Act2 c K j r7 r9) = Act3 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  rewrite (lp_run_succ 0 (Act2 c K j r7 r9) (Act2_halted c K j r7 r9)).
+  change (lp_step (Act2 c K j r7 r9) = Act3 c K j r7 r9).
+  apply (Act3_step c K j r7 r9 H40 H48 Hsym).
+Qed.
+
+Lemma Act4_run_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run 1 (Act3 c K j r7 r9) = Act4 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  rewrite (lp_run_succ 0 (Act3 c K j r7 r9) (Act3_halted c K j r7 r9)).
+  change (lp_step (Act3 c K j r7 r9) = Act4 c K j r7 r9).
+  apply (Act4_step c K j r7 r9 H40 H48 Hsym).
+Qed.
+
+Lemma Act5_run_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run 1 (Act4 c K j r7 r9) = Act5 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  rewrite (lp_run_succ 0 (Act4 c K j r7 r9) (Act4_halted c K j r7 r9)).
+  change (lp_step (Act4 c K j r7 r9) = Act5 c K j r7 r9).
+  apply (Act5_step c K j r7 r9 H40 H48 Hsym).
+Qed.
+
+Lemma Act6_run_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run 1 (Act5 c K j r7 r9) = Act6 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  rewrite (lp_run_succ 0 (Act5 c K j r7 r9) (Act5_halted c K j r7 r9)).
+  change (lp_step (Act5 c K j r7 r9) = Act6 c K j r7 r9).
+  apply (Act6_step c K j r7 r9 H40 H48 Hsym).
+Qed.
+
+Lemma Act1_safe_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run_safe 1 (Sym3 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  eapply lp_run_safe_one_step.
+  - apply (Sym3_halted c K j r7 r9).
+  - rewrite (Sym3_pc_eq c K j r7 r9 H40 H48 Hsym).
+    rewrite (Sym3_decode c K j r7 r9 57) by lia. reflexivity.
+  - rewrite (Sym3_pc_eq c K j r7 r9 H40 H48 Hsym). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma Act2_safe_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run_safe 1 (Act1 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  eapply lp_run_safe_one_step.
+  - apply (Act1_halted c K j r7 r9).
+  - rewrite (Act1_pc c K j r7 r9 H40 H48 Hsym).
+    rewrite (Act1_decode c K j r7 r9 58) by lia. reflexivity.
+  - rewrite (Act1_pc c K j r7 r9 H40 H48 Hsym). reflexivity.
+  - apply LPInstrSide_st; [lia|lia|rewrite (Act1_reg3 c K j r7 r9); lia].
+Qed.
+
+Lemma Act3_safe_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run_safe 1 (Act2 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  eapply lp_run_safe_one_step.
+  - apply (Act2_halted c K j r7 r9).
+  - rewrite (Act2_pc c K j r7 r9 H40 H48 Hsym).
+    rewrite (Act2_decode c K j r7 r9 59) by lia. reflexivity.
+  - rewrite (Act2_pc c K j r7 r9 H40 H48 Hsym). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma Act4_safe_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run_safe 1 (Act3 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  eapply lp_run_safe_one_step.
+  - apply (Act3_halted c K j r7 r9).
+  - rewrite (Act3_pc c K j r7 r9 H40 H48 Hsym).
+    rewrite (Act3_decode c K j r7 r9 60) by lia. reflexivity.
+  - rewrite (Act3_pc c K j r7 r9 H40 H48 Hsym). reflexivity.
+  - apply LPInstrSide_movi; [lia|lia|exact zero_lt_two32].
+Qed.
+
+Lemma Act5_safe_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run_safe 1 (Act4 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  eapply lp_run_safe_one_step.
+  - apply (Act4_halted c K j r7 r9).
+  - rewrite (Act4_pc c K j r7 r9 H40 H48 Hsym).
+    rewrite (Act4_decode c K j r7 r9 61) by lia. reflexivity.
+  - rewrite (Act4_pc c K j r7 r9 H40 H48 Hsym). reflexivity.
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma Act6_safe_pre :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run_safe 1 (Act5 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  eapply lp_run_safe_one_step.
+  - apply (Act5_halted c K j r7 r9).
+  - rewrite (Act5_pc c K j r7 r9 H40 H48 Hsym).
+    rewrite (Act5_decode c K j r7 r9 62) by lia. reflexivity.
+  - rewrite (Act5_pc c K j r7 r9 H40 H48 Hsym). reflexivity.
+  - apply LPInstrSide_jmp.
+    unfold Act5. rewrite lp_exec_cmp_k. apply cmp_k_neq3.
+Qed.
+
+Lemma Sym3_run_six :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run 6 (Sym3 c K j r7 r9) = Act6 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  change (lp_run (1 + 5) (Sym3 c K j r7 r9) = Act6 c K j r7 r9).
+  rewrite (lp_run_add 1 5 (Sym3 c K j r7 r9)).
+  2: { rewrite (Act1_run_pre c K j r7 r9 H40 H48 Hsym).
+       apply (Act1_halted c K j r7 r9). }
+  rewrite (Act1_run_pre c K j r7 r9 H40 H48 Hsym).
+  change (lp_run (1 + 4) (Act1 c K j r7 r9) = Act6 c K j r7 r9).
+  rewrite (lp_run_add 1 4 (Act1 c K j r7 r9)).
+  2: { rewrite (Act2_run_pre c K j r7 r9 H40 H48 Hsym).
+       apply (Act2_halted c K j r7 r9). }
+  rewrite (Act2_run_pre c K j r7 r9 H40 H48 Hsym).
+  change (lp_run (1 + 3) (Act2 c K j r7 r9) = Act6 c K j r7 r9).
+  rewrite (lp_run_add 1 3 (Act2 c K j r7 r9)).
+  2: { rewrite (Act3_run_pre c K j r7 r9 H40 H48 Hsym).
+       apply (Act3_halted c K j r7 r9). }
+  rewrite (Act3_run_pre c K j r7 r9 H40 H48 Hsym).
+  change (lp_run (1 + 2) (Act3 c K j r7 r9) = Act6 c K j r7 r9).
+  rewrite (lp_run_add 1 2 (Act3 c K j r7 r9)).
+  2: { rewrite (Act4_run_pre c K j r7 r9 H40 H48 Hsym).
+       apply (Act4_halted c K j r7 r9). }
+  rewrite (Act4_run_pre c K j r7 r9 H40 H48 Hsym).
+  change (lp_run (1 + 1) (Act4 c K j r7 r9) = Act6 c K j r7 r9).
+  rewrite (lp_run_add 1 1 (Act4 c K j r7 r9)).
+  2: { rewrite (Act5_run_pre c K j r7 r9 H40 H48 Hsym).
+       apply (Act5_halted c K j r7 r9). }
+  rewrite (Act5_run_pre c K j r7 r9 H40 H48 Hsym).
+  apply (Act6_run_pre c K j r7 r9 H40 H48 Hsym).
+Qed.
+
+Lemma Sym3_safe_six :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    lp_run_safe 6 (Sym3 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym.
+  change (lp_run_safe (1 + 5) (Sym3 c K j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 5).
+  - apply (Act1_safe_pre c K j r7 r9 H40 H48 Hsym).
+  - rewrite (Act1_run_pre c K j r7 r9 H40 H48 Hsym).
+    change (lp_run_safe (1 + 4) (Act1 c K j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 4).
+    + apply (Act2_safe_pre c K j r7 r9 H40 H48 Hsym).
+    + rewrite (Act2_run_pre c K j r7 r9 H40 H48 Hsym).
+      change (lp_run_safe (1 + 3) (Act2 c K j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 3).
+      * apply (Act3_safe_pre c K j r7 r9 H40 H48 Hsym).
+      * rewrite (Act3_run_pre c K j r7 r9 H40 H48 Hsym).
+        change (lp_run_safe (1 + 2) (Act3 c K j r7 r9) fixture_prog_full).
+        eapply lp_run_safe_append with (a := 1) (b := 2).
+        -- apply (Act4_safe_pre c K j r7 r9 H40 H48 Hsym).
+        -- rewrite (Act4_run_pre c K j r7 r9 H40 H48 Hsym).
+           change (lp_run_safe (1 + 1) (Act4 c K j r7 r9) fixture_prog_full).
+           eapply lp_run_safe_append with (a := 1) (b := 1).
+           ++ apply (Act5_safe_pre c K j r7 r9 H40 H48 Hsym).
+           ++ rewrite (Act5_run_pre c K j r7 r9 H40 H48 Hsym).
+              apply (Act6_safe_pre c K j r7 r9 H40 H48 Hsym).
+Qed.
+
+(** ** Sym3 through the branch and writeback *)
+
+Lemma Sym3_full_run_left :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 0 ->
+    lp_run 15 (Sym3 c K j r7 r9) = ActL3 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  change (lp_run (6 + 9) (Sym3 c K j r7 r9) = ActL3 c K j r7 r9).
+  rewrite (lp_run_add 6 9 (Sym3 c K j r7 r9)).
+  2: { rewrite (Sym3_run_six c K j r7 r9 H40 H48 Hsym).
+       apply (Act6_halted c K j r7 r9). }
+  rewrite (Sym3_run_six c K j r7 r9 H40 H48 Hsym).
+  apply (ActL_full_run c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma Sym3_full_run_right :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 2 ->
+    lp_run 17 (Sym3 c K j r7 r9) = ActR5 c K j r7 r9.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  change (lp_run (6 + 11) (Sym3 c K j r7 r9) = ActR5 c K j r7 r9).
+  rewrite (lp_run_add 6 11 (Sym3 c K j r7 r9)).
+  2: { rewrite (Sym3_run_six c K j r7 r9 H40 H48 Hsym).
+       apply (Act6_halted c K j r7 r9). }
+  rewrite (Sym3_run_six c K j r7 r9 H40 H48 Hsym).
+  apply (ActR_full_run c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma Sym3_full_safe_left :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 0 ->
+    lp_run_safe 15 (Sym3 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  change (lp_run_safe (6 + 9) (Sym3 c K j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 6) (b := 9).
+  - apply (Sym3_safe_six c K j r7 r9 H40 H48 Hsym).
+  - rewrite (Sym3_run_six c K j r7 r9 H40 H48 Hsym).
+    apply (ActL_full_safe c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Lemma Sym3_full_safe_right :
+  forall c K j r7 r9, 40 <= j -> j < 48 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat (j - 40) ->
+    action_move (j - 40) = 2 ->
+    lp_run_safe 17 (Sym3 c K j r7 r9) fixture_prog_full.
+Proof.
+  intros c K j r7 r9 H40 H48 Hsym Hmove.
+  change (lp_run_safe (6 + 11) (Sym3 c K j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 6) (b := 11).
+  - apply (Sym3_safe_six c K j r7 r9 H40 H48 Hsym).
+  - rewrite (Sym3_run_six c K j r7 r9 H40 H48 Hsym).
+    apply (ActR_full_safe c K j r7 r9 H40 H48 Hsym Hmove).
+Qed.
+
+Print Assumptions Sym3_run_six.
+Print Assumptions Sym3_safe_six.
+Print Assumptions Sym3_full_run_left.
+Print Assumptions Sym3_full_safe_right.
