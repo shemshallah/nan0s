@@ -429,8 +429,25 @@ Composing with the 381-step skip frontier:
 
 Thus for every loaded window and every source symbol `s < 8`, the
 literal executor and Coq VM agree through the state-5 search, ending at
-the matching row's action state at pc 57.  The remaining work is the
-action/move blocks, the transition writeback, and the outer loop.
+the matching row's action state at pc 57.
+
+The action-block table fields are now proved for rows 40..47:
+
+    action_write s = 2,3,2,3,4,5,6,7 for s = 0..7
+    action_move  s = 2 for s = 5, otherwise 0
+    action_next  s = 1 for s = 5, otherwise 5
+
+    fixture_field2..5_40_47 :
+      the literal table fields 2..5 of row j equal
+      action_write / action_move / action_next / 0;
+
+    scan_table_field2..5_40_47 :
+      the runtime words at fixture_table_base + 8*j + f are
+      N.of_nat of those values.
+
+The remaining work is the action block proper at pc 57
+(`LD 9 7 2; ST 9 3 0; LD 9 7 3; ...`), the move branch, the
+head/state/halt writeback, the RET, and the outer loop.
 
 The concrete run equality and frontier identity are now proved:
 
