@@ -97,6 +97,40 @@ async function bootArch(browser, arch, warm=false) {
     await page.waitForTimeout(500);
     assert.equal(await page.evaluate(()=>window.native64Diagnostics().visibleWindows),apps.visibleWindows,'F1 must not duplicate app browser');
     console.log('PASS native F1 singleton application browser',arch);
+    // Bottom-dock regression: after an earlier slot closes, a visible tab
+    // index must still raise the matching live window. The old code passed
+    // the visible index straight to the stable-slot path and did nothing.
+    const dims = await c.evaluate(el => ({w: el.width, h: el.height}));
+    const guestTap = async (gx, gy) => {
+      const box = await c.boundingBox();
+      await page.touchscreen.tap(
+        box.x + (gx + 0.5) * box.width / dims.w,
+        box.y + (gy + 0.5) * box.height / dims.h
+      );
+    };
+    const topState = () => page.evaluate(() => window.native64Diagnostics());
+    const waitTop = kind => page.waitForFunction(
+      k => window.native64Diagnostics().topKind === k, kind, {timeout:30000, polling:50});
+    const appx = Math.floor((dims.w - 320) / 2);
+    // APPS is open and raised by the singleton check above. Tap row 5.
+    await guestTap(appx + 40, 122);
+    await waitTop(4);
+    assert.equal((await topState()).visibleWindows, before.visibleWindows + 2,
+      'Settings opens as the third window');
+    // F1 raises the existing APPS window, then close it. Settings remains.
+    await page.locator('#function-keys button[data-code="59"]').click();
+    await waitTop(9);
+    await guestTap(appx + 320 - 18, 50);
+    await waitTop(4);
+    assert.equal((await topState()).visibleWindows, before.visibleWindows + 1,
+      'closing APPS leaves Terminal and Settings');
+    // Raise Terminal from visible tab 0, then raise Settings from visible
+    // tab 1. Slot 1 is dead now, so this is the stale-index regression.
+    await guestTap(144 + 50, dims.h - 12);
+    await waitTop(0);
+    await guestTap(144 + 110 + 50, dims.h - 12);
+    await waitTop(4);
+    console.log('PASS native dock tab maps through live slots',arch);
     assert.deepEqual(errors,[]);
     if(arch==='x86'){
       assert.ok(diskRequests.some(r=>/system32\.state\.gz\?/.test(r.url)&&r.status===200),
