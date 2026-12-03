@@ -5207,7 +5207,7 @@ Print Assumptions WB_safe.
 
 (** ** Packaged writeback invariant *)
 
-Record ActHeadInv (c K j head n : nat) (X : LPState) (v : N) : Prop := {
+Record ActHeadInv (c : AddressConfig) (K j head n : nat) (X : LPState) (v : N) : Prop := {
   ahi_pc : lp_pc X = 70;
   ahi_halted : lp_halted X = false;
   ahi_len : List.length (lp_reg X) = 16;
@@ -5227,7 +5227,7 @@ Record ActHeadInv (c K j head n : nat) (X : LPState) (v : N) : Prop := {
 }.
 
 Lemma WB_run_inv :
-  forall c K j head n X v,
+  forall (c : AddressConfig) K j head n X v,
     ActHeadInv c K j head n X v -> lp_run 7 X = WB7 X.
 Proof.
   intros c K j head n X v H.
@@ -5238,7 +5238,7 @@ Proof.
 Qed.
 
 Lemma WB_safe_inv :
-  forall c K j head n X v,
+  forall (c : AddressConfig) K j head n X v,
     ActHeadInv c K j head n X v ->
     lp_run_safe 7 X fixture_prog_full.
 Proof.
@@ -5250,7 +5250,7 @@ Proof.
 Qed.
 
 Lemma WB_pc_inv :
-  forall c K j head n X v,
+  forall (c : AddressConfig) K j head n X v,
     ActHeadInv c K j head n X v -> lp_pc (WB7 X) = 32.
 Proof.
   intros c K j head n X v H.
@@ -5261,7 +5261,7 @@ Proof.
 Qed.
 
 Lemma WB_halted_inv :
-  forall c K j head n X v,
+  forall (c : AddressConfig) K j head n X v,
     ActHeadInv c K j head n X v -> lp_halted (WB7 X) = false.
 Proof.
   intros c K j head n X v H.
@@ -5272,7 +5272,7 @@ Proof.
 Qed.
 
 Lemma WB_final_mem_inv :
-  forall c K j head n X v,
+  forall (c : AddressConfig) K j head n X v,
     ActHeadInv c K j head n X v ->
     lp_mem (WB7 X) =
     mem_set (mem_set (lp_mem X) 101
