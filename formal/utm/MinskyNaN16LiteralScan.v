@@ -6206,7 +6206,7 @@ Print Assumptions bounded_window_bridge_action_right.
 (** ** Generic row fields for all 184 table entries *)
 
 Definition entry_default : Entry :=
-  {| e_from := 0; e_read := 0; e_write := 0; e_move := 0; e_to := 0;
+  {| e_from := 0; e_read := 0; e_write := 0; e_move := 0%Z; e_to := 0;
      e_halt := false |}.
 
 Lemma nth_eq_of_nth_error :
