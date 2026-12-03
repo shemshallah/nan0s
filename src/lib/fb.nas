@@ -289,12 +289,34 @@ RET
 fm3_ret:
 .word 0
 fb_clear:
+LD r5,r0,@fb_clip_on
+CMP r5,r0
+JMP[NE] @fbc_rows
 LD r2,r0,@fb_w
 LD r3,r0,@fb_h
 MUL r2,r2,r3
 LD r3,r0,@fb_scene_offset
 FBFILL r2,r3,r1
 RET
+; Clipped clear: fill only the active rectangle, one scanline per row.
+fbc_rows:
+LD r6,r0,@fb_clip_y0
+LD r7,r0,@fb_clip_y1
+fbc_l:
+CMP r6,r7
+RET[GE]
+LD r8,r0,@fb_w
+MUL r9,r6,r8
+LD r10,r0,@fb_clip_x0
+ADD r9,r9,r10
+LD r10,r0,@fb_clip_x1
+LD r11,r0,@fb_clip_x0
+SUB r10,r10,r11
+LD r11,r0,@fb_scene_offset
+ADD r9,r9,r11
+FBFILL r10,r9,r1
+ADD r6,r6,r13
+JMP @fbc_l
 fb_put:
 LD r5,r0,@fb_w
 CMP r1,r5
@@ -1279,6 +1301,17 @@ uni_cp:
 
 ; Retained scene target (zero for non-desktop users). Scanline damage at 0x58200.
 fb_scene_offset:
+.word 0
+; Active repair clip: x0,y0 inclusive; x1,y1 exclusive. Zero disables it.
+fb_clip_on:
+.word 0
+fb_clip_x0:
+.word 0
+fb_clip_y0:
+.word 0
+fb_clip_x1:
+.word 0
+fb_clip_y1:
 .word 0
 fb_mark_suppress:
 .word 0

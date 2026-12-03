@@ -121,6 +121,41 @@ CMP r3,r0
 RET[LE]
 CMP r4,r0
 RET[LE]
+; Intersect with the repair clip before forming any scanline address.
+; CMPS gives signed predicates, so a rectangle wholly outside the clip exits
+; instead of wrapping to a huge unsigned size.
+LD r6,r0,@fb_clip_on
+CMP r6,r0
+JMP[EQ] @wr_noclip
+ADD r7,r1,r3
+ADD r8,r2,r4
+LD r6,r0,@fb_clip_x0
+CMPS r7,r6
+RET[LE]
+LD r6,r0,@fb_clip_x1
+CMPS r1,r6
+RET[GE]
+LD r6,r0,@fb_clip_y0
+CMPS r8,r6
+RET[LE]
+LD r6,r0,@fb_clip_y1
+CMPS r2,r6
+RET[GE]
+LD r6,r0,@fb_clip_x0
+CMPS r1,r6
+ADD[LT] r1,r6,r0
+LD r6,r0,@fb_clip_x1
+CMPS r7,r6
+ADD[GT] r7,r6,r0
+SUB r3,r7,r1
+LD r6,r0,@fb_clip_y0
+CMPS r2,r6
+ADD[LT] r2,r6,r0
+LD r6,r0,@fb_clip_y1
+CMPS r8,r6
+ADD[GT] r8,r6,r0
+SUB r4,r8,r2
+wr_noclip:
 ST r15,r0,@wr_damage_ret
 ST r5,r0,@wr_damage_color
 CALL @fb_damage
@@ -467,15 +502,191 @@ JMP[EQ] @rz_done
 rz_restore:
 LD r1,r0,@rz_id
 CALL @wm_wbase
-; Raising a live minimized window also restores its visibility flag.
+ST r1,r0,@rz_b
+; A minimized window was fully invisible and needs a complete paint.
+LD r2,r1,#W_FLAGS
+MOVI r3,#WM_MIN
+BOOL.8 r2,r2,r3
+ST r2,r0,@rz_wasmin
 LD r2,r1,#W_FLAGS
 MOVI r3,0xFFFD
 BOOL.8 r2,r2,r3
 ST r2,r1,#W_FLAGS
+LD r2,r0,@rz_wasmin
+CMP r2,r0
+JMP[NE] @rz_full
+; Target bounds with the same six-pixel shadow margin the frame draws.
+LD r1,r0,@rz_b
+LD r2,r1,#W_X
+MOVI r3,6
+SUB r2,r2,r3
+ST r2,r0,@rz_tx0
+LD r2,r1,#W_Y
+MOVI r3,6
+SUB r2,r2,r3
+ST r2,r0,@rz_ty0
+LD r2,r1,#W_X
+LD r3,r1,#W_W
+ADD r2,r2,r3
+MOVI r3,6
+ADD r2,r2,r3
+ST r2,r0,@rz_tx1
+LD r2,r1,#W_Y
+LD r3,r1,#W_H
+ADD r2,r2,r3
+MOVI r3,6
+ADD r2,r2,r3
+ST r2,r0,@rz_ty1
+; Find this slot in the old z-order; only windows above it can have hidden
+; any of its pixels.
+ST r0,r0,@rz_j
+LD r2,r0,@wm_zn
+rz_scan:
+LD r3,r0,@rz_j
+CMP r3,r2
+JMP[GE] @rz_full
+MOVI r4,#ZOL
+MOVHI r4,#ZOH
+ADD r4,r4,r3
+LD r4,r4,0
+LD r5,r0,@rz_id
+CMP r4,r5
+JMP[EQ] @rz_scan_done
+ADD r3,r3,r13
+ST r3,r0,@rz_j
+JMP @rz_scan
+rz_scan_done:
+ST r0,r0,@rz_any
+rz_above:
+LD r3,r0,@rz_j
+ADD r3,r3,r13
+ST r3,r0,@rz_j
+LD r2,r0,@wm_zn
+CMP r3,r2
+JMP[GE] @rz_above_done
+MOVI r4,#ZOL
+MOVHI r4,#ZOH
+ADD r4,r4,r3
+LD r4,r4,0
+SHL r5,r4,5
+MOVI r6,#WTL
+MOVHI r6,#WTH
+ADD r5,r5,r6
+; Above-window bounds, including its shadow.
+LD r7,r5,#W_X
+MOVI r8,6
+SUB r7,r7,r8
+ST r7,r0,@rz_bx0
+LD r8,r5,#W_W
+ADD r7,r7,r8
+MOVI r8,12
+ADD r7,r7,r8
+ST r7,r0,@rz_bx1
+LD r7,r5,#W_Y
+MOVI r8,6
+SUB r7,r7,r8
+ST r7,r0,@rz_by0
+LD r8,r5,#W_H
+ADD r7,r7,r8
+MOVI r8,12
+ADD r7,r7,r8
+ST r7,r0,@rz_by1
+; Intersection with the target rectangle.
+LD r7,r0,@rz_tx0
+LD r8,r0,@rz_bx0
+CMPS r7,r8
+ADD[LT] r7,r8,r0
+ST r7,r0,@rz_ix0
+LD r7,r0,@rz_tx1
+LD r8,r0,@rz_bx1
+CMPS r7,r8
+ADD[GT] r7,r8,r0
+ST r7,r0,@rz_ix1
+LD r8,r0,@rz_ix0
+CMPS r7,r8
+JMP[LE] @rz_above
+LD r7,r0,@rz_ty0
+LD r8,r0,@rz_by0
+CMPS r7,r8
+ADD[LT] r7,r8,r0
+ST r7,r0,@rz_iy0
+LD r7,r0,@rz_ty1
+LD r8,r0,@rz_by1
+CMPS r7,r8
+ADD[GT] r7,r8,r0
+ST r7,r0,@rz_iy1
+LD r8,r0,@rz_iy0
+CMPS r7,r8
+JMP[LE] @rz_above
+; Union the intersections into one repair rectangle.
+LD r3,r0,@rz_any
+CMP r3,r0
+JMP[NE] @rz_union
+LD r3,r0,@rz_ix0
+ST r3,r0,@rz_cx0
+LD r3,r0,@rz_iy0
+ST r3,r0,@rz_cy0
+LD r3,r0,@rz_ix1
+ST r3,r0,@rz_cx1
+LD r3,r0,@rz_iy1
+ST r3,r0,@rz_cy1
+MOVI r3,1
+ST r3,r0,@rz_any
+JMP @rz_above
+rz_union:
+LD r7,r0,@rz_cx0
+LD r8,r0,@rz_ix0
+CMPS r7,r8
+ADD[GT] r7,r8,r0
+ST r7,r0,@rz_cx0
+LD r7,r0,@rz_cy0
+LD r8,r0,@rz_iy0
+CMPS r7,r8
+ADD[GT] r7,r8,r0
+ST r7,r0,@rz_cy0
+LD r7,r0,@rz_cx1
+LD r8,r0,@rz_ix1
+CMPS r7,r8
+ADD[LT] r7,r8,r0
+ST r7,r0,@rz_cx1
+LD r7,r0,@rz_cy1
+LD r8,r0,@rz_iy1
+CMPS r7,r8
+ADD[LT] r7,r8,r0
+ST r7,r0,@rz_cy1
+JMP @rz_above
+rz_above_done:
 LD r1,r0,@rz_id
 CALL @wm_zremove
 LD r1,r0,@rz_id
 CALL @wm_zpush
+LD r3,r0,@rz_any
+CMP r3,r0
+JMP[EQ] @rz_no_paint
+LD r1,r0,@rz_cx0
+ST r1,r0,@fb_clip_x0
+LD r1,r0,@rz_cy0
+ST r1,r0,@fb_clip_y0
+LD r1,r0,@rz_cx1
+ST r1,r0,@fb_clip_x1
+LD r1,r0,@rz_cy1
+ST r1,r0,@fb_clip_y1
+MOVI r1,1
+ST r1,r0,@fb_clip_on
+LD r1,r0,@rz_id
+CALL @wm_paint_one
+ST r0,r0,@fb_clip_on
+CALL @wm_draw_taskbar
+JMP @rz_done
+rz_no_paint:
+CALL @wm_draw_taskbar
+JMP @rz_done
+rz_full:
+LD r1,r0,@rz_id
+CALL @wm_zremove
+LD r1,r0,@rz_id
+CALL @wm_zpush
+ST r0,r0,@fb_clip_on
 LD r1,r0,@rz_id
 CALL @wm_paint_one
 CALL @wm_draw_taskbar
@@ -484,6 +695,46 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 rz_id:
+.word 0
+rz_b:
+.word 0
+rz_wasmin:
+.word 0
+rz_j:
+.word 0
+rz_any:
+.word 0
+rz_tx0:
+.word 0
+rz_ty0:
+.word 0
+rz_tx1:
+.word 0
+rz_ty1:
+.word 0
+rz_bx0:
+.word 0
+rz_bx1:
+.word 0
+rz_by0:
+.word 0
+rz_by1:
+.word 0
+rz_ix0:
+.word 0
+rz_ix1:
+.word 0
+rz_iy0:
+.word 0
+rz_iy1:
+.word 0
+rz_cx0:
+.word 0
+rz_cy0:
+.word 0
+rz_cx1:
+.word 0
+rz_cy1:
 .word 0
 ; wm_cycle: send the bottom window to the top (Tab)
 wm_cycle:
@@ -596,17 +847,47 @@ wm_close:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,@wcl_id
-CALL @wm_zremove
-LD r1,r0,@wcl_id
 CALL @wm_wbase
+ST r1,r0,@wcl_b
+LD r2,r1,#W_X
+MOVI r3,8
+SUB r2,r2,r3
+ST r2,r0,@wcl_x
+LD r2,r1,#W_Y
+MOVI r3,8
+SUB r2,r2,r3
+ST r2,r0,@wcl_y
+LD r3,r1,#W_W
+MOVI r4,16
+ADD r3,r3,r4
+ST r3,r0,@wcl_w
+LD r4,r1,#W_H
+MOVI r5,16
+ADD r4,r4,r5
+ST r4,r0,@wcl_h
 ST r0,r1,#W_ALIVE
 ST r0,r1,#W_FLAGS
-MOVI r1,1
-ST r1,r0,@wm_redraw
+LD r1,r0,@wcl_id
+CALL @wm_zremove
+LD r1,r0,@wcl_x
+LD r2,r0,@wcl_y
+LD r3,r0,@wcl_w
+LD r4,r0,@wcl_h
+CALL @wm_repair
 SUB r14,r14,r13
 LD r15,r14,0
 RET
 wcl_id:
+.word 0
+wcl_b:
+.word 0
+wcl_x:
+.word 0
+wcl_y:
+.word 0
+wcl_w:
+.word 0
+wcl_h:
 .word 0
 ; ---- wm_covered: r1=id -> 1 if unsafe to paint directly (hidden/dead/overlapped/modal) ----
 wm_covered:
@@ -799,6 +1080,37 @@ ST r3,r0,@dw_foc
 LD r1,r0,@dw_id
 CALL @wm_wbase
 ST r1,r0,@dw_b
+; A repair clip that misses this window means no pixel of it changed.
+LD r2,r0,@fb_clip_on
+CMP r2,r0
+JMP[EQ] @dw_clip_ok
+LD r5,r1,#W_X
+MOVI r6,6
+SUB r5,r5,r6
+LD r6,r1,#W_W
+ADD r6,r5,r6
+MOVI r7,12
+ADD r6,r6,r7
+LD r7,r0,@fb_clip_x0
+CMP r6,r7
+JMP[LE] @dw_ret
+LD r7,r0,@fb_clip_x1
+CMP r5,r7
+JMP[GE] @dw_ret
+LD r5,r1,#W_Y
+MOVI r6,6
+SUB r5,r5,r6
+LD r6,r1,#W_H
+ADD r6,r5,r6
+MOVI r7,12
+ADD r6,r6,r7
+LD r7,r0,@fb_clip_y0
+CMP r6,r7
+JMP[LE] @dw_ret
+LD r7,r0,@fb_clip_y1
+CMP r5,r7
+JMP[GE] @dw_ret
+dw_clip_ok:
 ; Layered rounded depth; every pixel is guest-native.
 ; The existing rect routine clips at the screen edge.
 LD r1,r0,@dw_b
@@ -1053,6 +1365,7 @@ MOVI r3,8
 MOVI r4,2
 MOVI r5,#C_CHROME_EDGE
 CALL @wm_rect
+dw_ret:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -1083,6 +1396,9 @@ wm_full_paints:
 wm_one_paints:
 .word 0
 wm_scene_begin:
+LD r1,r0,@fb_clip_on
+CMP r1,r0
+RET[NE]
 LD r1,r0,@wm_batch_enabled
 CMP r1,r0
 RET[EQ]
@@ -1107,6 +1423,43 @@ FBCOPY r1,r0,r1
 ST r0,r0,@fb_scene_offset
 ST r0,r0,@fb_mark_suppress
 RET
+; ---- wm_repair: r1=x r2=y r3=w r4=h -> repaint only that rectangle ----
+; Rebuild the desktop, windows and dock inside the rectangle. The clip keeps
+; every native primitive to the damaged pixels, so closing or uncovering a
+; small window no longer repaints the whole screen.
+wm_repair:
+ST r15,r14,0
+ADD r14,r14,r13
+CMP r1,r0
+ADD[LT] r1,r0,r0
+CMP r2,r0
+ADD[LT] r2,r0,r0
+LD r5,r0,@fb_w
+ADD r6,r1,r3
+CMP r6,r5
+ADD[GT] r6,r5,r0
+LD r5,r0,@fb_h
+ADD r7,r2,r4
+CMP r7,r5
+ADD[GT] r7,r5,r0
+CMP r6,r1
+JMP[LE] @wrp_done
+CMP r7,r2
+JMP[LE] @wrp_done
+ST r1,r0,@fb_clip_x0
+ST r2,r0,@fb_clip_y0
+ST r6,r0,@fb_clip_x1
+ST r7,r0,@fb_clip_y1
+MOVI r5,1
+ST r5,r0,@fb_clip_on
+CALL @wm_draw_all
+ST r0,r0,@fb_clip_on
+CALL @wm_draw_taskbar
+wrp_done:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ---- wm_draw_all: desktop, windows and native taskbar ----
 wm_draw_all:
 ST r15,r14,0
@@ -1423,39 +1776,85 @@ MOVI r2,#MAXW
 CMP r1,r2
 JMP[GE] @wm_min_done
 CALL @wm_wbase
+ST r1,r0,@wm_min_b
 LD r2,r1,#W_ALIVE
 CMP r2,r0
 JMP[EQ] @wm_min_done
+LD r2,r1,#W_X
+MOVI r3,8
+SUB r2,r2,r3
+ST r2,r0,@wmi_x
+LD r2,r1,#W_Y
+MOVI r3,8
+SUB r2,r2,r3
+ST r2,r0,@wmi_y
+LD r3,r1,#W_W
+MOVI r4,16
+ADD r3,r3,r4
+ST r3,r0,@wmi_w
+LD r4,r1,#W_H
+MOVI r5,16
+ADD r4,r4,r5
+ST r4,r0,@wmi_h
 LD r2,r1,#W_FLAGS
 MOVI r3,2
 BOOL.14 r2,r2,r3
 ST r2,r1,#W_FLAGS
 LD r1,r0,@wm_min_id
 CALL @wm_zremove
-MOVI r1,1
-ST r1,r0,@wm_redraw
+LD r1,r0,@wmi_x
+LD r2,r0,@wmi_y
+LD r3,r0,@wmi_w
+LD r4,r0,@wmi_h
+CALL @wm_repair
 wm_min_done:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
 wm_min_id:
 .word 0
+wm_min_b:
+.word 0
+wmi_x:
+.word 0
+wmi_y:
+.word 0
+wmi_w:
+.word 0
+wmi_h:
+.word 0
 
-; wm_taskbar_select: r1 is a stable window slot. A click on another
-; taskbar window raises it; a click on the already-focused window hides that
-; window and exposes the one directly underneath. No window is closed.
-; The last visible app may also be minimized and restored through the dock.
 wm_taskbar_select:
+; r1 is the visible taskbar index.  Map it to the stable window slot by
+; counting live slots in the same order wm_draw_taskbar uses.
 ST r15,r14,0
 ADD r14,r14,r13
-ST r1,r0,@wts_id
+ST r1,r0,@wts_idx
+ST r0,r0,@wts_slot
+ST r0,r0,@wts_n
+wts_scan:
+LD r1,r0,@wts_slot
 MOVI r2,#MAXW
 CMP r1,r2
 JMP[GE] @wts_done
 CALL @wm_wbase
 LD r2,r1,#W_ALIVE
 CMP r2,r0
-JMP[EQ] @wts_done
+JMP[EQ] @wts_next
+LD r2,r0,@wts_n
+LD r3,r0,@wts_idx
+CMP r2,r3
+JMP[EQ] @wts_found
+ADD r2,r2,r13
+ST r2,r0,@wts_n
+wts_next:
+LD r1,r0,@wts_slot
+ADD r1,r1,r13
+ST r1,r0,@wts_slot
+JMP @wts_scan
+wts_found:
+LD r1,r0,@wts_slot
+ST r1,r0,@wts_id
 LD r1,r0,@wts_id
 CALL @wm_top
 LD r2,r0,@wts_id
@@ -1472,6 +1871,12 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 wts_id:
+.word 0
+wts_idx:
+.word 0
+wts_slot:
+.word 0
+wts_n:
 .word 0
 
 ; wm_activate_slot: r1=0..7 stable taskbar slot, restore if minimized,

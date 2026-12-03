@@ -109,6 +109,7 @@ jobs:
           sh tools/nfs2.sh || exit 1
           sh tools/mkproof.sh src/lib/ncc.nas || exit 1
           sh tools/ncc_gui.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
+          sh tools/wm_taskbar_gate.sh || exit 1
           sh tools/ncc_editor.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
           sh tools/ncc_fs.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
           sh tools/ncc_donut_gui.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }

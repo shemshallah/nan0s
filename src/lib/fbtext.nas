@@ -5,6 +5,28 @@
 ;   fb_text7 r1=x r2=y r3=string r4=colour  (.str packed 4/word, \n = newline, clobbers r1-r12)
 ;   t7_clip: if non-zero, glyph cells that would end beyond this x are skipped
 fb_char7:
+; Repair clip: skip glyphs that cannot contribute any pixel, and force the
+; per-pixel path when the glyph is only partly clipped.
+LD r5,r0,@fb_clip_on
+CMP r5,r0
+JMP[EQ] @f7_noclip
+LD r5,r0,@fb_clip_x0
+MOVI r6,7
+ADD r6,r1,r6
+CMP r6,r5
+JMP[LE] @f7_done
+LD r5,r0,@fb_clip_x1
+CMP r1,r5
+JMP[GE] @f7_done
+LD r5,r0,@fb_clip_y0
+MOVI r6,11
+ADD r6,r2,r6
+CMP r6,r5
+JMP[LE] @f7_done
+LD r5,r0,@fb_clip_y1
+CMP r2,r5
+JMP[GE] @f7_done
+f7_noclip:
 MOVI r5,32
 CMP r3,r5
 JMP[LT] @f7_q
@@ -63,6 +85,30 @@ ADD r1,r1,r2
 LD r2,r0,@fb_h
 CMP r1,r2
 JMP[GT] @f7_slow
+; A clipped repair may still use the host glyph op when the whole cell is
+; inside the repair rectangle; only edge cells fall back to per-pixel.
+LD r5,r0,@fb_clip_on
+CMP r5,r0
+JMP[EQ] @f7_fast_ok
+LD r1,r0,@f7_x
+LD r2,r0,@fb_clip_x0
+CMP r1,r2
+JMP[LT] @f7_slow
+MOVI r2,7
+ADD r1,r1,r2
+LD r2,r0,@fb_clip_x1
+CMP r1,r2
+JMP[GT] @f7_slow
+LD r1,r0,@f7_y
+LD r2,r0,@fb_clip_y0
+CMP r1,r2
+JMP[LT] @f7_slow
+MOVI r2,11
+ADD r1,r1,r2
+LD r2,r0,@fb_clip_y1
+CMP r1,r2
+JMP[GT] @f7_slow
+f7_fast_ok:
 LD r1,r0,@f7_y
 LD r2,r0,@fb_w
 MUL r1,r1,r2
@@ -80,6 +126,16 @@ f7_row:
 ; Bound every row before calculating the linear framebuffer address.
 LD r9,r0,@f7_y
 ADD r9,r9,r6
+LD r10,r0,@fb_clip_on
+CMP r10,r0
+JMP[EQ] @f7_row_ok
+LD r10,r0,@fb_clip_y0
+CMP r9,r10
+JMP[LT] @f7_nextrow
+LD r10,r0,@fb_clip_y1
+CMP r9,r10
+JMP[GE] @f7_nextrow
+f7_row_ok:
 SHR r10,r9,31
 CMP r10,r0
 JMP[NE] @f7_nextrow
@@ -118,6 +174,17 @@ JMP[GE] @f7_nextrow
 BOOL.8 r12,r8,r11
 CMP r12,r0
 JMP[EQ] @f7_skip
+LD r10,r0,@fb_clip_on
+CMP r10,r0
+JMP[EQ] @f7_fill
+LD r10,r0,@f7_colx
+LD r12,r0,@fb_clip_x0
+CMP r10,r12
+JMP[LT] @f7_skip
+LD r12,r0,@fb_clip_x1
+CMP r10,r12
+JMP[GE] @f7_skip
+f7_fill:
 LD r4,r0,@f7_c
 ; Single-pixel block fill also works in the offscreen scene.
 FBFILL r13,r9,r4
