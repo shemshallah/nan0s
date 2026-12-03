@@ -48,6 +48,7 @@ static uint8_t *slurp(const char *p, size_t *n) {
 }
 static int keycode(const char *t) {
   static const struct { const char *n; int c; } k[] = {{"ESC",27},{"ENTER",13},{"TAB",9},{"BS",8},{"SPACE",32},{"COMMA",','},
+    {"F1",0x101},{"F2",0x102},{"F3",0x103},{"F4",0x104},{"F5",0x105},{"F6",0x106},{"F7",0x107},{"F8",0x108},
     {"UP",NANK_UP},{"DOWN",NANK_DOWN},{"LEFT",NANK_LEFT},{"RIGHT",NANK_RIGHT},{"HOME",NANK_HOME},{"END",NANK_END},
     {"PGUP",NANK_PGUP},{"PGDN",NANK_PGDN},{"INS",NANK_INS},{"DEL",NANK_DEL}};
   for (size_t i = 0; i < sizeof k / sizeof k[0]; i++) if (!strcmp(t, k[i].n)) return k[i].c;

@@ -109,6 +109,12 @@ void nan_key_event(nan_vm *v, int sc, int down) {
 void nan_key_char(nan_vm *v, int c) {
   if (!v->rawkb) { nan_ring_push(v, (uint8_t)c); return; }
   if (c == 10) c = 13;
+  if (c >= 0x101 && c <= 0x10C) {
+    int sc = 0x3B + (c - 0x101);
+    nan_scancode(v, (uint8_t)sc);
+    nan_scancode(v, (uint8_t)(sc | 0x80));
+    return;
+  }
   for (int sc = 1; sc < 128; sc++) if (ktab[sc] == c) { nan_scancode(v, (uint8_t)sc); nan_scancode(v, (uint8_t)(sc | 0x80)); return; }
   for (int sc = 1; sc < 128; sc++) if (ktab[128 + sc] == c) {
     nan_scancode(v, 0x2A); nan_scancode(v, (uint8_t)sc); nan_scancode(v, (uint8_t)(sc | 0x80)); nan_scancode(v, 0xAA); return; }
