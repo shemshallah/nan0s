@@ -259,6 +259,10 @@ g_shell_done:
 ; PID 2 (command output).  A process that finds it busy yields and retries.
 g_vc_lock:
 .word 0
+; A multi-byte terminal write owns g_vc_lock and keeps it for the burst;
+; vc_putc then skips the per-character acquire/release cycle.
+g_vc_hold:
+.word 0
 g_vc_live:
 .word 0
 g_line_lock:
@@ -780,6 +784,9 @@ ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,@vp_id
 ST r2,r0,@vp_ch
+LD r3,r0,@g_vc_hold
+CMP r3,r0
+JMP[NE] @vc_locked
 vc_lock:
 LD r3,r0,@g_vc_lock
 CMP r3,r0
@@ -901,7 +908,11 @@ MOVI r4,32
 MOVI r5,#C_TXT
 CALL @vc_cell
 vp_done:
+LD r3,r0,@g_vc_hold
+CMP r3,r0
+JMP[NE] @vp_done_ret
 ST r0,r0,@g_vc_lock
+vp_done_ret:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -1223,6 +1234,14 @@ td_c:
 term_key:
 ST r15,r14,0
 ADD r14,r14,r13
+; A shell write burst holds the vc lock; wait before echoing a key cell.
+tk_hold_wait:
+LD r4,r0,@g_vc_hold
+CMP r4,r0
+JMP[EQ] @tk_hold_ok
+SVC 0
+JMP @tk_hold_wait
+tk_hold_ok:
 ST r1,r0,@tk_id
 ST r3,r0,@tk_k
 LD r4,r0,@g_shell_busy

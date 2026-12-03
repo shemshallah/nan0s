@@ -947,6 +947,18 @@ nfd_puts:
   SHL r2,r2,2
   ST r2,r0,#NFD_PS_PTR
   ST r0,r0,#NFD_PS_CNT
+; Hold the Terminal cell lock for the whole string; vc_putc sees g_vc_hold.
+nfd_ps_lock:
+  LD r3,r0,@g_vc_lock
+  CMP r3,r0
+  JMP[EQ] @nfd_ps_locked
+  SVC 0
+  JMP @nfd_ps_lock
+nfd_ps_locked:
+  MOVI r3,1
+  ST r3,r0,@g_vc_lock
+  MOVI r3,1
+  ST r3,r0,@g_vc_hold
 nfd_ps_l:
   LD r2,r0,#NFD_PS_PTR
   LDB r3,r2,0
@@ -965,9 +977,13 @@ nfd_ps_l:
   ST r3,r0,#NFD_PS_CNT
   JMP @nfd_ps_l
 nfd_ps_done:
+  ST r0,r0,@g_vc_hold
+  ST r0,r0,@g_vc_lock
   LD r1,r0,#NFD_PS_CNT
   JMP @nfd_ps_d
 nfd_ps_no:
+  ST r0,r0,@g_vc_hold
+  ST r0,r0,@g_vc_lock
   LA r1,0xFFFFFFFF
 nfd_ps_d:
   ADDI r14,r14,-18
