@@ -35,6 +35,7 @@
 00057 run 0 30000000 sizeof arrays
 00058 run 0 30000000 adjacent string literal concatenation
 00059 run 0 30000000 character constants
+00060 run 0 20000000 line and block comments
 00072 run 0 30000000 pointer +=
 00076 run 0 30000000 ternary
 00077 run 0 30000000 array parameters and sizeof

@@ -98,14 +98,14 @@ are heap copies. There is no external ELF/COFF ABI to match.
   contains a subscript (`lp[j][ls[j]-1]`; the base type is saved across the
   index parse), struct/union layout, function pointers, recursion, varargs,
   `for(;;)`, `switch`, `goto`, `setjmp`/`longjmp`, strings and `long long`.
-- **c-testsuite baseline**: `tools/ncc_ctests.sh` vendors 56 cases from the
+- **c-testsuite baseline**: `tools/ncc_ctests.sh` vendors 57 cases from the
   c-testsuite `single-exec` suite at upstream commit
   `5c7275656d751de0e68b2d340a95b5681858ed07` under `src/tests/ctests/`
-  (56 run, 0 skipped).  For each run case the script assembles a
+  (57 run, 0 skipped).  For each run case the script assembles a
   runner cartridge once, appends the C source at word 110000, executes it in
   the guest, strips the `@@NCC_EXIT@@<status>` marker, and compares the exact
   stdout and exit status against checked-in host-clang expected files.  The
-  suite currently reports **56 passed, 0 skipped, 0 failed**.  The former
+  suite currently reports **57 passed, 0 skipped, 0 failed**.  The former
   skips for object-like replacement-text macros (`00064`), nested/anonymous
   struct member tables (`00043`, `00046`), block-scope function prototypes
   (`00078`), pointer-to-array declarators (`00130`) and compound literals
@@ -262,7 +262,7 @@ Implemented:
 
 Not implemented (honest list):
 
-- (none in the vendored c-testsuite subset; all 56 cases run)
+- (none in the vendored c-testsuite subset; all 57 cases run)
 - brace elision is supported across arrays of flat aggregates
   (`struct S a[2] = {1,2,3,4};`), nested aggregates
   (`struct T{struct S s; int z;} t = {1,2,3};`), mixed braced/unbraced

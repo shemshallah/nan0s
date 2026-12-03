@@ -452,8 +452,9 @@ Agent rule:
       nested member and parent size/alignment state restored).
 - [x] 00078 block-scope function prototype.
 - [x] 00130 pointer-to-array declarator `(*p)[4]`.
-- [x] Vendored c-testsuite has 0 skips: 56 passed, 0 failed.
-- [ ] Add more c-testsuite cases beyond the vendored subset.
+- [x] Vendored c-testsuite has 0 skips: 57 passed, 0 failed.
+- [x] Add more c-testsuite cases beyond the vendored subset (`00060`
+      line/block comments added; 57 passed, 0 skipped).
 
 ### P0.2 Fundamental types and ABI
 - [x] Audit and gate `sizeof(...)`. Measured: char1 short2 int4 long4
