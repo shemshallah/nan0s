@@ -6422,3 +6422,135 @@ Print Assumptions fixture_table_symbol_field.
 Print Assumptions scan_table_word_field.
 Print Assumptions scan_table_state_word.
 Print Assumptions scan_table_symbol_word.
+
+(** ** Generalized scan head with explicit state and input symbol *)
+
+Definition ScanSt (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  {| lp_pc := 47;
+     lp_reg :=
+       lset_word
+         (lset_word
+           (lset_word
+             (lset_word
+               (lset_word (lp_reg (S30 c K)) 7 r7)
+               9 r9)
+             8 (N.of_nat j))
+           1 (N.of_nat st))
+         4 (N.of_nat s);
+     lp_mem := lp_mem (S30 c K);
+     lp_k := 0;
+     lp_halted := lp_halted (S30 c K);
+     lp_out := lp_out (S30 c K) |}.
+
+Lemma ScanSt_pc :
+  forall c K st s j r7 r9, lp_pc (ScanSt c K st s j r7 r9) = 47.
+Proof. intros. reflexivity. Qed.
+
+Lemma ScanSt_halted :
+  forall c K st s j r7 r9,
+    lp_halted (ScanSt c K st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanSt. apply (S30_halted c K).
+Qed.
+
+Lemma ScanSt_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (ScanSt c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanSt.
+  repeat rewrite lset_word_length. apply (S30_length c K).
+Qed.
+
+Lemma ScanSt_mem :
+  forall c K st s j r7 r9,
+    lp_mem (ScanSt c K st s j r7 r9) = lp_mem (S30 c K).
+Proof. intros. reflexivity. Qed.
+
+Lemma ScanSt_k :
+  forall c K st s j r7 r9, lp_k (ScanSt c K st s j r7 r9) = 0.
+Proof. intros. reflexivity. Qed.
+
+Lemma ScanSt_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (ScanSt c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold ScanSt. apply (S30_decode c K pc H).
+Qed.
+
+Lemma ScanSt_regN4 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold ScanSt.
+  rewrite (lget_regN_lset_word_eq _ 4 _)
+    by (repeat rewrite lset_word_length; rewrite S30_length; lia).
+  reflexivity.
+Qed.
+
+Lemma ScanSt_regN1 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold ScanSt.
+  rewrite (lget_regN_lset_word_neq _ 4 _ 1) by lia.
+  rewrite (lget_regN_lset_word_eq _ 1 _)
+    by (repeat rewrite lset_word_length; rewrite S30_length; lia).
+  reflexivity.
+Qed.
+
+Lemma ScanSt_regN8 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold ScanSt.
+  rewrite (lget_regN_lset_word_neq _ 4 _ 8) by lia.
+  rewrite (lget_regN_lset_word_neq _ 1 _ 8) by lia.
+  rewrite (lget_regN_lset_word_eq _ 8 _)
+    by (repeat rewrite lset_word_length; rewrite S30_length; lia).
+  reflexivity.
+Qed.
+
+Lemma ScanSt_regN9 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 9 = r9.
+Proof.
+  intros. unfold ScanSt.
+  rewrite (lget_regN_lset_word_neq _ 4 _ 9) by lia.
+  rewrite (lget_regN_lset_word_neq _ 1 _ 9) by lia.
+  rewrite (lget_regN_lset_word_neq _ 8 _ 9) by lia.
+  rewrite (lget_regN_lset_word_eq _ 9 _)
+    by (repeat rewrite lset_word_length; rewrite S30_length; lia).
+  reflexivity.
+Qed.
+
+Lemma ScanSt_regN7 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 7 = r7.
+Proof.
+  intros. unfold ScanSt.
+  rewrite (lget_regN_lset_word_neq _ 4 _ 7) by lia.
+  rewrite (lget_regN_lset_word_neq _ 1 _ 7) by lia.
+  rewrite (lget_regN_lset_word_neq _ 8 _ 7) by lia.
+  rewrite (lget_regN_lset_word_neq _ 9 _ 7) by lia.
+  rewrite (lget_regN_lset_word_eq _ 7 _)
+    by (repeat rewrite lset_word_length; rewrite S30_length; lia).
+  reflexivity.
+Qed.
+
+Lemma ScanSt_regN_of_s30 :
+  forall c K st s j r7 r9 i,
+    i <> 4 -> i <> 1 -> i <> 8 -> i <> 9 -> i <> 7 ->
+    lget_regN (lp_reg (ScanSt c K st s j r7 r9)) i =
+    lget_regN (lp_reg (S30 c K)) i.
+Proof.
+  intros. unfold ScanSt.
+  repeat rewrite (lget_regN_lset_word_neq _ _ _ i) by lia.
+  reflexivity.
+Qed.
+
+Print Assumptions ScanSt_regN1.
+Print Assumptions ScanSt_regN4.
+Print Assumptions ScanSt_regN7.
+Print Assumptions ScanSt_regN8.
+Print Assumptions ScanSt_regN9.
