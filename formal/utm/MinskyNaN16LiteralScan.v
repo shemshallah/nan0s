@@ -14,7 +14,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralStepBridge MinskyNaN16LiteralMemory
   MinskyNaN16LiteralPuts MinskyNaN16LiteralLoader
   MinskyNaN16LiteralStaticSafety MinskyNaN16RunConcrete
-  MinskyAddressRefinement MinskyNaN16LiteralValue.
+  MinskyAddressRefinement MinskyNaN16LiteralValue
+  MinskyTableData MinskyTable MinskyNaN16Lookup.
 
 Lemma scan_iter_safe :
   forall c K j r7 r9 n,
