@@ -5,10 +5,10 @@ the low 32-bit address space: pointer objects are 8 bytes / 8 aligned,
 arrays/structs/layout, arithmetic (including size_t offsets), casts,
 calls/returns, varargs and pointer arrays are gated by `ncc_ptr_abi`;
 `size_t`, `ptrdiff_t`, `intptr_t` and `uintptr_t` are 8 bytes, the
-size_t-taking libc entry points are gated by `ncc_size_t`, and
+size_t-taking libc entry points are gated by `ncc_size_t`,
 size_t-returning builtins widen their 32-bit result to a low-first pair at
-the shared builtin exit.  The pointer high word is not yet a bank selector
-and `sizeof` still yields a 4-byte `unsigned int`; phase 3 remains open.
+the shared builtin exit, and `sizeof`/`_Alignof` yield a two-word `size_t`.
+The pointer high word is not yet a bank selector; phase 3 remains open.
 
 ## Current baseline
 
@@ -72,7 +72,8 @@ word index and a bank/high word, not just a larger `sizeof`.
 - Pointer arithmetic drops the high word of a size_t/long long offset before
   the 32-bit scale/add, and assignment expressions now report the lvalue's
   type for two-word lvalues.
-- Open: `sizeof` still yields `unsigned int`.
+- `sizeof` and `_Alignof` push a low-first `size_t` pair; compile-time
+  `_Static_assert` pops the low word after executing the constant IR.
 - Re-run `ncc_ctests`, `ncc_iso_c`, `ncc_gui`, `ncc_editor`, `ncc_fs`,
   `ncc_double_*`, `ncc_abi_*` and the full Android suite.
 - Gate: `ptr_abi_suite` plus the existing full battery.
@@ -101,8 +102,8 @@ word index and a bank/high word, not just a larger `sizeof`.
 - `ncc_size_t_test.nas` + `ncc_size_t.sh` cover 64-bit size arithmetic,
   malloc/calloc/realloc, mem*/strn*/strndup, `%zu`, snprintf, qsort and
   bsearch; the gate passes.
-- `ncc_size_t` also covers `ptr += size_t` and the value of an assignment
-  expression with a two-word lvalue.
+- `ncc_size_t` also covers `ptr += size_t`, the value of an assignment
+  expression with a two-word lvalue, and `sizeof`/`_Alignof` as size_t.
 - The full c-testsuite (57 cases) and the binary64/ABI/GUI/editor/fs gates
   still pass on the pointer-8 / size_t-8 image.
 

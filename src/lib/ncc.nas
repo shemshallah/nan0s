@@ -11950,7 +11950,10 @@ pu_sz_push:
 LD r2,r0,#W_TY_ID
 LA r1,#I_PUSH
 CALL @ir_emit
-MOVI r1,#T_UINT
+MOVI r2,0
+LA r1,#I_PUSH
+CALL @ir_emit
+MOVI r1,#T_ULONGLONG
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
 JMP @pu_done
@@ -11980,7 +11983,10 @@ CALL @p_expect_p
 LD r2,r0,#W_TY_ID
 LA r1,#I_PUSH
 CALL @ir_emit
-MOVI r1,#T_UINT
+MOVI r2,0
+LA r1,#I_PUSH
+CALL @ir_emit
+MOVI r1,#T_ULONGLONG
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
 JMP @pu_done
@@ -18128,6 +18134,15 @@ CALL @ir_emit
 LD r1,r0,#W_CNST_START
 ST r1,r0,#R_IP
 CALL @ncc_ir_loop
+; sizeof/_Alignof yield a two-word size_t; keep the low word for the
+; static-assert test and discard the high word.
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[NE] @pce_one
+CALL @ni_pop
+pce_one:
 CALL @ni_pop
 ST r1,r0,#W_ISO_TMP
 LD r1,r0,#W_CNST_START
