@@ -2684,7 +2684,10 @@ Lemma Act2_regN7 :
     lget_regN (lp_reg (Act2 c K j r7 r9)) 7 =
     lget_regN (lp_reg (Act1 c K j r7 r9)) 7.
 Proof.
-  intros. unfold Act2. reflexivity.
+  intros. unfold Act2.
+  change (lget_regN (lp_reg (Act1 c K j r7 r9)) 7 =
+          lget_regN (lp_reg (Act1 c K j r7 r9)) 7).
+  reflexivity.
 Qed.
 
 Lemma Act2_reg7 :
