@@ -352,9 +352,7 @@ MOVI r2,0
 cx_sf_ret:
 ADD r1,r2,r0
 CALL @ni_push
-SUB r14,r14,r13
-LD r15,r14,0
-RET
+JMP @nbi_d
 
 cx_sf_abday:
 .str "Sun\0Mon\0Tue\0Wed\0Thu\0Fri\0Sat\0"
@@ -470,9 +468,7 @@ JMP @wl_l
 wl_d:
 LD r1,r0,#W_LLQ1
 CALL @ni_push
-SUB r14,r14,r13
-LD r15,r14,0
-RET
+JMP @nbi_d
 
 nbi_wcscmp:
 ST r15,r14,0

@@ -490,11 +490,12 @@ Agent rule:
       8 aligned; `ncc_abi_sizes` records `void* 8` and `struct {char;void*}`
       16/8, and `ncc_ptr_abi` covers arrays, structs, arithmetic, casts,
       calls/returns and pointer arrays.  `size_t`, `ptrdiff_t`, `intptr_t`
-      and `uintptr_t` are 8 bytes; `ncc_size_t` covers 64-bit size arithmetic
-      and the size_t-taking libc/printf/qsort/mem families.  Still open: the
-      pointer high word is not yet an `ADDRH` bank selector, `sizeof` yields
-      a 4-byte `unsigned int`, and size_t-returning builtins still push one
-      word; plan in `spec/POINTER64_PLAN.md`.
+      and `uintptr_t` are 8 bytes; `ncc_size_t` covers 64-bit size arithmetic,
+      pointer arithmetic with size_t offsets, assignment-expression values,
+      and the size_t-taking/returning libc/printf/qsort/mem families.  Still
+      open: the pointer high word is not yet an `ADDRH` bank selector and
+      `sizeof` yields a 4-byte `unsigned int`; plan in
+      `spec/POINTER64_PLAN.md`.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.
 - [ ] Strict aliasing, effective types, alignment and object representation.
 - [ ] Full C11/C17 lexical and preprocessor corner cases.

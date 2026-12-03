@@ -903,6 +903,7 @@
 .equ W_B64_BLO 0xF0B04
 .equ W_B64_HI  0xF0B05
 .equ W_B64_LO  0xF0B06
+.equ W_BID_SAVE 0xF0B07      ; builtin id during ni_builtin
 .equ W_CALLSP    0xF07AB
 .equ W_CALLSAVE  0xF07AC
 .equ W_EXITCODE  0xF0474      ; last main()/exit() status, returned by ncc_run
@@ -6384,7 +6385,7 @@ LA r2,@ncc_s_strlen
 MOVI r3,6
 MOVI r4,#B_STRLEN
 MOVI r5,1
-MOVI r6,#T_INT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 ; strcmp
 LA r1,0x9D367094
@@ -7567,14 +7568,14 @@ LA r2,@ncc_s_wcsspn
 MOVI r3,6
 MOVI r4,#B_WCSSPN
 MOVI r5,2
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r1,0xC3395A98
 LA r2,@ncc_s_wcscspn
 MOVI r3,7
 MOVI r4,#B_WCSCSPN
 MOVI r5,2
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r1,0xEFA33F19
 LA r2,@ncc_s_wcspbrk
@@ -7682,7 +7683,7 @@ LA r2,@ncc_s_mbstowcs
 MOVI r3,8
 MOVI r4,#B_MBSTOWCS
 MOVI r5,3
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_pp_size
 ST r2,r1,#SY_ARG
@@ -7691,7 +7692,7 @@ LA r2,@ncc_s_wcstombs
 MOVI r3,8
 MOVI r4,#B_WCSTOMBS
 MOVI r5,3
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_pp_size
 ST r2,r1,#SY_ARG
@@ -8015,7 +8016,7 @@ LA r2,@ncc_s_wcsxfrm
 MOVI r3,7
 MOVI r4,#B_WCSXFRM
 MOVI r5,3
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_pp_size
 ST r2,r1,#SY_ARG
@@ -8139,7 +8140,7 @@ LA r2,@ncc_s_mbrlen
 MOVI r3,6
 MOVI r4,#B_MBRLEN
 MOVI r5,3
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_mbrlen
 ST r2,r1,#SY_ARG
@@ -8148,7 +8149,7 @@ LA r2,@ncc_s_mbrtowc
 MOVI r3,7
 MOVI r4,#B_MBRTOWC
 MOVI r5,4
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_mbrtowc
 ST r2,r1,#SY_ARG
@@ -8157,14 +8158,14 @@ LA r2,@ncc_s_wcrtomb
 MOVI r3,7
 MOVI r4,#B_WCRTOMB
 MOVI r5,3
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r1,0x4138EC8D
 LA r2,@ncc_s_mbsrtowcs
 MOVI r3,9
 MOVI r4,#B_MBSRTOWCS
 MOVI r5,4
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_pp_size
 ST r2,r1,#SY_ARG
@@ -8173,7 +8174,7 @@ LA r2,@ncc_s_wcsrtombs
 MOVI r3,9
 MOVI r4,#B_WCSRTOMBS
 MOVI r5,4
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_pp_size
 ST r2,r1,#SY_ARG
@@ -8184,7 +8185,7 @@ LA r2,@ncc_s_fread
 MOVI r3,5
 MOVI r4,#B_FREAD
 MOVI r5,4
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_fread
 ST r2,r1,#SY_ARG
@@ -8193,7 +8194,7 @@ LA r2,@ncc_s_fwrite
 MOVI r3,6
 MOVI r4,#B_FWRITE
 MOVI r5,4
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_fread
 ST r2,r1,#SY_ARG
@@ -8692,7 +8693,7 @@ LA r2,@ncc_s_strftime
 MOVI r3,8
 MOVI r4,#B_STRFTIME
 MOVI r5,4
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_strftime
 ST r2,r1,#SY_ARG
@@ -8717,7 +8718,7 @@ LA r2,@ncc_s_wcslen
 MOVI r3,6
 MOVI r4,#B_WCSLEN
 MOVI r5,1
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r1,0x28976CE8
 LA r2,@ncc_s_wcscmp
@@ -8753,14 +8754,14 @@ LA r2,@ncc_s_strspn
 MOVI r3,6
 MOVI r4,#B_STRSPN
 MOVI r5,2
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r1,0xD462345C
 LA r2,@ncc_s_strcspn
 MOVI r3,7
 MOVI r4,#B_STRCSPN
 MOVI r5,2
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r1,0x6B070B35
 LA r2,@ncc_s_strpbrk
@@ -8811,7 +8812,7 @@ LA r2,@ncc_s_strxfrm
 MOVI r3,7
 MOVI r4,#B_STRXFRM
 MOVI r5,3
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_pp_size
 ST r2,r1,#SY_ARG
@@ -8853,7 +8854,7 @@ LA r2,@ncc_s_mbrtoc16
 MOVI r3,8
 MOVI r4,#B_MBRTOC16
 MOVI r5,4
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_mbrtowc
 ST r2,r1,#SY_ARG
@@ -8862,14 +8863,14 @@ LA r2,@ncc_s_c16rtomb
 MOVI r3,8
 MOVI r4,#B_C16RTOMB
 MOVI r5,3
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r1,0x78F6B93B
 LA r2,@ncc_s_mbrtoc32
 MOVI r3,8
 MOVI r4,#B_MBRTOC32
 MOVI r5,4
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 LA r2,@ncc_barg_mbrtowc
 ST r2,r1,#SY_ARG
@@ -8878,7 +8879,7 @@ LA r2,@ncc_s_c32rtomb
 MOVI r3,8
 MOVI r4,#B_C32RTOMB
 MOVI r5,3
-MOVI r6,#T_UINT
+MOVI r6,#T_ULONGLONG
 CALL @ncc_add_builtin
 ; wide stdio f/s/v variants
 LA r1,0xCDB17C91
@@ -12314,6 +12315,15 @@ CMP r1,r2
 JMP[EQ] @pb_pl_sub
 JMP @pb_cmp_emit
 pb_pl_add:
+; a size_t / long long offset is a two-word pair; the guest address is
+; 32-bit, so drop the high word before the 32-bit scale/add.
+MOVI r2,#TY_LL
+LD r1,r0,#W_TY_COUNT
+CMP r1,r2
+JMP[NE] @pb_pla_i32
+LA r1,#I_POP
+CALL @ir_op
+pb_pla_i32:
 ADDI r3,r14,-2
 LD r1,r3,0
 CALL @px_step_size
@@ -12333,6 +12343,13 @@ MOVI r2,#TY_PTR
 LD r1,r0,#W_TY_COUNT
 CMP r1,r2
 JMP[EQ] @pb_pp_diff
+MOVI r2,#TY_LL
+LD r1,r0,#W_TY_COUNT
+CMP r1,r2
+JMP[NE] @pb_pls_i32
+LA r1,#I_POP
+CALL @ir_op
+pb_pls_i32:
 ADDI r3,r14,-2
 LD r1,r3,0
 CALL @px_step_size
@@ -12370,6 +12387,17 @@ JMP[EQ] @pb_rp_add
 MOVI r1,69
 CALL @p_err
 pb_rp_add:
+; stack [low, high, ptr] when the integer is a size_t pair; move the high
+; word out of the middle, then use the low word as the offset.
+MOVI r2,#TY_LL
+LD r1,r0,#W_TY_KIND
+CMP r1,r2
+JMP[NE] @pb_rpa_i32
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_POP
+CALL @ir_op
+pb_rpa_i32:
 LA r1,#I_SWAP
 CALL @ir_op
 ADDI r3,r14,-1
@@ -13546,10 +13574,10 @@ ADDI r3,r14,-3
 LD r1,r3,0
 MOVI r2,1
 CALL @px_emit_store
-ADDI r14,r14,-3
-ADDI r3,r14,-1
+ADDI r3,r14,-3
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
+ADDI r14,r14,-3
 ST r0,r0,#W_LVAL
 JMP @pas_d
 pas_simple:
@@ -13574,10 +13602,10 @@ ADDI r3,r14,-3
 LD r1,r3,0
 MOVI r2,1
 CALL @px_emit_store
-ADDI r14,r14,-3
-ADDI r3,r14,-1
+ADDI r3,r14,-3
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
+ADDI r14,r14,-3
 ST r0,r0,#W_LVAL
 JMP @pas_d
 pas_struct:
@@ -21528,6 +21556,7 @@ ni_builtin:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#R_T0
+ST r1,r0,#W_BID_SAVE
 ST r2,r0,#R_T1
 ST r15,r0,#W_DB3
 LD r1,r0,#W_BUILTIN_RETTYPE
@@ -23849,6 +23878,103 @@ nbi_zero:
 MOVI r1,0
 CALL @ni_push
 nbi_d:
+LD r1,r0,#W_BID_SAVE
+CALL @ni_size_ret
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ni_size_ret: r1=builtin id.  If the declared return kind is 64-bit and this
+; builtin is one of the size_t-returning C entry points, append a
+; sign-extended high word so the parser sees a two-word size_t result.
+; Sign extension maps -1/-2/-3 to the C size_t sentinels; real counts stay
+; below 2^31 and therefore widen with a zero high word.
+ni_size_ret:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_BUILTIN_RETKIND
+MOVI r3,#TY_LL
+CMP r2,r3
+JMP[NE] @nsr_d
+MOVI r2,#B_STRLEN
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_STRSPN
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_STRCSPN
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_WCSLEN
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_WCSSPN
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_WCSCSPN
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_MBRLEN
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_MBRTOWC
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_MBRTOC16
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_MBRTOC32
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_WCRTOMB
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_C16RTOMB
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_C32RTOMB
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_MBSRTOWCS
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_WCSRTOMBS
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_MBSTOWCS
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_WCSTOMBS
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_FREAD
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_FWRITE
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_STRFTIME
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_WCSXFRM
+CMP r1,r2
+JMP[EQ] @nsr_widen
+MOVI r2,#B_STRXFRM
+CMP r1,r2
+JMP[EQ] @nsr_widen
+JMP @nsr_d
+nsr_widen:
+LD r2,r0,#R_SP
+SUB r2,r2,r13
+LD r1,r2,0
+MOVI r2,0
+CMPS r1,r0
+JMP[GE] @nsr_push
+LA r2,0xFFFFFFFF
+nsr_push:
+ADD r1,r2,r0
+CALL @ni_push
+nsr_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET

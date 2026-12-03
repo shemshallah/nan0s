@@ -2,12 +2,13 @@
 
 Status: `[~]` phases 0-2 and the size_t half of phase 4 are implemented for
 the low 32-bit address space: pointer objects are 8 bytes / 8 aligned,
-arrays/structs/layout, arithmetic, casts, calls/returns, varargs and pointer
-arrays are gated by `ncc_ptr_abi`; `size_t`, `ptrdiff_t`, `intptr_t` and
-`uintptr_t` are 8 bytes and the size_t-taking libc entry points are gated by
-`ncc_size_t`.  The pointer high word is not yet a bank selector, `sizeof`
-still yields a 4-byte `unsigned int`, and size_t-returning builtins still
-return one word; phases 3 and the return half of phase 4 remain open.
+arrays/structs/layout, arithmetic (including size_t offsets), casts,
+calls/returns, varargs and pointer arrays are gated by `ncc_ptr_abi`;
+`size_t`, `ptrdiff_t`, `intptr_t` and `uintptr_t` are 8 bytes, the
+size_t-taking libc entry points are gated by `ncc_size_t`, and
+size_t-returning builtins widen their 32-bit result to a low-first pair at
+the shared builtin exit.  The pointer high word is not yet a bank selector
+and `sizeof` still yields a 4-byte `unsigned int`; phase 3 remains open.
 
 ## Current baseline
 
@@ -63,8 +64,15 @@ word index and a bank/high word, not just a larger `sizeof`.
   parameters of malloc/calloc/realloc/aligned_alloc, mem*/strn*/wcsn*/wmem*,
   printf `%zu`/snprintf/vsnprintf/swprintf/vswprintf, fread/fwrite, qsort,
   bsearch, strftime and the multibyte entry points are migrated.
-- Open: size_t-returning builtins still push one word, and `sizeof` still
-  yields `unsigned int`; both widen correctly when assigned to size_t.
+- Size_t-returning builtins (strlen/strspn/strn*, wcs*, mem/mbr/stdio
+  families) keep their 32-bit handler result and `ni_size_ret` appends a
+  sign-extended high word at the shared builtin exit, so `(size_t)-1/-2/-3`
+  sentinels compare correctly while user prototypes that declare a 32-bit
+  return still work.
+- Pointer arithmetic drops the high word of a size_t/long long offset before
+  the 32-bit scale/add, and assignment expressions now report the lvalue's
+  type for two-word lvalues.
+- Open: `sizeof` still yields `unsigned int`.
 - Re-run `ncc_ctests`, `ncc_iso_c`, `ncc_gui`, `ncc_editor`, `ncc_fs`,
   `ncc_double_*`, `ncc_abi_*` and the full Android suite.
 - Gate: `ptr_abi_suite` plus the existing full battery.
@@ -93,11 +101,13 @@ word index and a bank/high word, not just a larger `sizeof`.
 - `ncc_size_t_test.nas` + `ncc_size_t.sh` cover 64-bit size arithmetic,
   malloc/calloc/realloc, mem*/strn*/strndup, `%zu`, snprintf, qsort and
   bsearch; the gate passes.
+- `ncc_size_t` also covers `ptr += size_t` and the value of an assignment
+  expression with a two-word lvalue.
 - The full c-testsuite (57 cases) and the binary64/ABI/GUI/editor/fs gates
   still pass on the pointer-8 / size_t-8 image.
 
 ## Next commit
 
-`ptr64: size_t-returning libc entry points` (strlen/strspn/fread/mbrtowc and
-friends push a low-first pair and return `size_t`), then the high-word
-`ADDRH` dereference phase.
+The high-word `ADDRH` dereference phase: map pointer high words to banks,
+add a runtime dereference helper for LOAD/STORE/array/member paths, and gate
+`ncc_ptr_far` (bank 0 and bank 1 objects, far function pointer).
