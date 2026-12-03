@@ -6028,3 +6028,175 @@ Print Assumptions Sym3_run_six.
 Print Assumptions Sym3_safe_six.
 Print Assumptions Sym3_full_run_left.
 Print Assumptions Sym3_full_safe_right.
+
+(** ** Run companions for the state-5 search *)
+
+Lemma scan_skip_run_exists :
+  forall n c K j r7 r9,
+    40 <= j ->
+    j + n <= 48 ->
+    (forall k, k < n ->
+      lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat ((j + k) - 40)) ->
+    exists r7' r9',
+      lp_run (12 * n) (Scan c K j r7 r9) =
+      Scan c K (j + n) r7' r9'.
+Proof.
+  induction n as [|n IH]; intros c K j r7 r9 H40 Hle Hneq.
+  - exists r7, r9. cbn.
+    replace (j + 0) with j by lia. reflexivity.
+  - destruct (IH c K j r7 r9 H40 ltac:(lia)
+      ltac:(intros k Hk; apply Hneq; lia)) as [r7' [r9' Heq]].
+    destruct (Scan_state5_cycle_run c K (j + n) r7' r9'
+      ltac:(lia) ltac:(lia) (Hneq n ltac:(lia)))
+      as [r7'' [r9'' Heq2]].
+    exists r7'', r9''.
+    replace (12 * S n) with (12 * n + 12) by lia.
+    rewrite (lp_run_add (12 * n) 12 (Scan c K j r7 r9)).
+    2: { rewrite Heq. apply (Scan_halted c K (j + n) r7' r9'). }
+    rewrite Heq. rewrite Heq2.
+    replace (j + n + 1) with (j + S n) by lia. reflexivity.
+Qed.
+
+Lemma scan_state5_search_run_exists :
+  forall c K s r7 r9,
+    s < 8 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat s ->
+    exists r7' r9',
+      lp_run (12 * s + 10) (Scan c K 40 r7 r9) =
+      Sym3 c K (40 + s) r7' r9'.
+Proof.
+  intros c K s r7 r9 H8 Hsym.
+  assert (Hneq : forall k, k < s ->
+      lget_regN (lp_reg (S30 c K)) 4 <> N.of_nat ((40 + k) - 40)).
+  { intros k Hk. replace ((40 + k) - 40) with k by lia.
+    intro H. rewrite Hsym in H. apply (f_equal N.to_nat) in H.
+    rewrite Nat2N.id in H. rewrite Nat2N.id in H. lia. }
+  destruct (scan_skip_run_exists s c K 40 r7 r9 ltac:(lia) ltac:(lia) Hneq)
+    as [r7s [r9s Heq]].
+  exists r7s, r9s.
+  rewrite (lp_run_add (12 * s) 10 (Scan c K 40 r7 r9)).
+  2: { rewrite Heq. apply (Scan_halted c K (40 + s) r7s r9s). }
+  rewrite Heq.
+  apply (Scan_match_run_ten_eq c K (40 + s) r7s r9s).
+  - lia.
+  - lia.
+  - replace ((40 + s) - 40) with s by lia. exact Hsym.
+Qed.
+
+Lemma loader_search_run_exists :
+  forall c K s,
+    s < 8 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat s ->
+    exists r7 r9,
+      lp_run (381 + (12 * s + 10)) (lp_load_window c K) =
+      Sym3 c K (40 + s) r7 r9.
+Proof.
+  intros c K s H8 Hsym.
+  destruct (lp_run_381_exists c K) as [r7 [r9 Heq381]].
+  destruct (scan_state5_search_run_exists c K s r7 r9 H8 Hsym)
+    as [r7s [r9s Heq]].
+  exists r7s, r9s.
+  rewrite (lp_run_add 381 (12 * s + 10) (lp_load_window c K)).
+  2: { rewrite Heq381. apply (Scan_halted c K 40 r7 r9). }
+  rewrite Heq381. exact Heq.
+Qed.
+
+(** ** Move-code cases *)
+
+Lemma action_move_ne5 :
+  forall s, s < 8 -> s <> 5 -> action_move s = 0.
+Proof.
+  intros s H8 H5.
+  destruct s as [|[|[|[|[|[|[|[|s]]]]]]]];
+    simpl; try reflexivity; exfalso; lia.
+Qed.
+
+Lemma action_move_eq5 : action_move 5 = 2.
+Proof. reflexivity. Qed.
+
+(** ** First complete iteration: search + action + RET *)
+
+Lemma loader_search_action_safe_left :
+  forall c K s,
+    s < 8 -> s <> 5 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat s ->
+    lp_run_safe (381 + (12 * s + 10) + 15)
+      (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K s H8 H5 Hsym.
+  destruct (loader_search_run_exists c K s H8 Hsym) as [r7 [r9 Heq]].
+  change (lp_run_safe ((381 + (12 * s + 10)) + 15)
+    (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_append with
+    (a := 381 + (12 * s + 10)) (b := 15).
+  - apply (lp_run_safe_39_plus_search c K s H8 Hsym).
+  - rewrite Heq.
+    apply (Sym3_full_safe_left c K (40 + s) r7 r9).
+    + lia.
+    + lia.
+    + replace ((40 + s) - 40) with s by lia. exact Hsym.
+    + apply (action_move_ne5 s H8 H5).
+Qed.
+
+Lemma loader_search_action_safe_right :
+  forall c K s,
+    s < 8 -> s = 5 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat s ->
+    lp_run_safe (381 + (12 * s + 10) + 17)
+      (lp_load_window c K) fixture_prog_full.
+Proof.
+  intros c K s H8 H5 Hsym.
+  destruct (loader_search_run_exists c K s H8 Hsym) as [r7 [r9 Heq]].
+  change (lp_run_safe ((381 + (12 * s + 10)) + 17)
+    (lp_load_window c K) fixture_prog_full).
+  eapply lp_run_safe_append with
+    (a := 381 + (12 * s + 10)) (b := 17).
+  - apply (lp_run_safe_39_plus_search c K s H8 Hsym).
+  - rewrite Heq.
+    apply (Sym3_full_safe_right c K (40 + s) r7 r9).
+    + lia.
+    + lia.
+    + replace ((40 + s) - 40) with s by lia. exact Hsym.
+    + replace ((40 + s) - 40) with s by lia. rewrite H5. reflexivity.
+Qed.
+
+Theorem bounded_window_bridge_action_left :
+  forall c K s,
+    s < 8 -> s <> 5 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat s ->
+    Rlp (lp_run (381 + (12 * s + 10) + 15) (lp_load_window c K))
+        (vm_run_p (381 + (12 * s + 10) + 15) fixture_prog_full
+           (vm_of_lp (lp_load_window c K))) /\
+    List.length (lp_reg (lp_run (381 + (12 * s + 10) + 15)
+                           (lp_load_window c K))) = 16 /\
+    MemP_wf (lp_mem (lp_run (381 + (12 * s + 10) + 15)
+                        (lp_load_window c K))).
+Proof.
+  intros c K s H8 H5 Hsym.
+  apply bounded_window_bridge.
+  apply (loader_search_action_safe_left c K s H8 H5 Hsym).
+Qed.
+
+Theorem bounded_window_bridge_action_right :
+  forall c K s,
+    s < 8 -> s = 5 ->
+    lget_regN (lp_reg (S30 c K)) 4 = N.of_nat s ->
+    Rlp (lp_run (381 + (12 * s + 10) + 17) (lp_load_window c K))
+        (vm_run_p (381 + (12 * s + 10) + 17) fixture_prog_full
+           (vm_of_lp (lp_load_window c K))) /\
+    List.length (lp_reg (lp_run (381 + (12 * s + 10) + 17)
+                           (lp_load_window c K))) = 16 /\
+    MemP_wf (lp_mem (lp_run (381 + (12 * s + 10) + 17)
+                        (lp_load_window c K))).
+Proof.
+  intros c K s H8 H5 Hsym.
+  apply bounded_window_bridge.
+  apply (loader_search_action_safe_right c K s H8 H5 Hsym).
+Qed.
+
+Print Assumptions scan_skip_run_exists.
+Print Assumptions scan_state5_search_run_exists.
+Print Assumptions loader_search_action_safe_left.
+Print Assumptions loader_search_action_safe_right.
+Print Assumptions bounded_window_bridge_action_left.
+Print Assumptions bounded_window_bridge_action_right.
