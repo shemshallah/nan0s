@@ -2504,9 +2504,105 @@ Print Assumptions mem_get_after_action_st.
 Lemma lp_exec_st_halted :
   forall L d a imm, lp_halted (lp_exec L (pST d a imm)) = lp_halted L.
 Proof. reflexivity. Qed.
+
 Lemma lp_exec_movi_halted :
   forall L d imm, lp_halted (lp_exec L (pMOVI d imm)) = lp_halted L.
 Proof. reflexivity. Qed.
+
+Lemma lp_exec_ld_pc :
+  forall L d a imm, lp_pc (lp_exec L (pLD d a imm)) = S (lp_pc L).
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_st_pc :
+  forall L d a imm, lp_pc (lp_exec L (pST d a imm)) = S (lp_pc L).
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_movi_pc :
+  forall L d imm, lp_pc (lp_exec L (pMOVI d imm)) = S (lp_pc L).
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_cmp_pc :
+  forall L a b, lp_pc (lp_exec L (pCMP a b)) = S (lp_pc L).
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_jmp_pc :
+  forall L p t,
+    lp_pc (lp_exec L (pJMP p t)) =
+    (if pred_passes (pred_nat p) (lp_k L) then t else S (lp_pc L)).
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_ld_reg :
+  forall L d a imm,
+    lp_reg (lp_exec L (pLD d a imm)) =
+    lset_word (lp_reg L) d
+      (word_payload
+         (mem_get (lp_mem L) (lget_reg (lp_reg L) a + imm))).
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_st_reg :
+  forall L d a imm, lp_reg (lp_exec L (pST d a imm)) = lp_reg L.
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_movi_reg :
+  forall L d imm,
+    lp_reg (lp_exec L (pMOVI d imm)) = lset_word (lp_reg L) d (N.of_nat imm).
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_cmp_reg :
+  forall L a b, lp_reg (lp_exec L (pCMP a b)) = lp_reg L.
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_jmp_reg :
+  forall L p t, lp_reg (lp_exec L (pJMP p t)) = lp_reg L.
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_cmp_k :
+  forall L a b,
+    lp_k (lp_exec L (pCMP a b)) =
+    pack_k
+      (N.eqb (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b))
+      (N.ltb (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b)).
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_ld_regN_eq :
+  forall L d a imm, d < List.length (lp_reg L) ->
+    lget_regN (lp_reg (lp_exec L (pLD d a imm))) d =
+    word_payload
+      (mem_get (lp_mem L) (lget_reg (lp_reg L) a + imm)).
+Proof.
+  intros L d a imm Hlen.
+  change (lget_regN
+    (lset_word (lp_reg L) d
+      (word_payload
+         (mem_get (lp_mem L) (lget_reg (lp_reg L) a + imm)))) d =
+    word_payload
+      (mem_get (lp_mem L) (lget_reg (lp_reg L) a + imm))).
+  rewrite (lget_regN_lset_word_eq _ d _) by exact Hlen.
+  reflexivity.
+Qed.
+
+Lemma lp_exec_movi_regN_eq :
+  forall L d imm, d < List.length (lp_reg L) ->
+    lget_regN (lp_reg (lp_exec L (pMOVI d imm))) d = N.of_nat imm.
+Proof.
+  intros L d imm Hlen.
+  change (lget_regN (lset_word (lp_reg L) d (N.of_nat imm)) d =
+          N.of_nat imm).
+  rewrite (lget_regN_lset_word_eq _ d _) by exact Hlen.
+  reflexivity.
+Qed.
+
+Lemma lp_exec_movi_regN_neq :
+  forall L d imm i, i <> d ->
+    lget_regN (lp_reg (lp_exec L (pMOVI d imm))) i =
+    lget_regN (lp_reg L) i.
+Proof.
+  intros L d imm i Hneq.
+  change (lget_regN (lset_word (lp_reg L) d (N.of_nat imm)) i =
+          lget_regN (lp_reg L) i).
+  rewrite (lget_regN_lset_word_neq _ d _ i) by exact Hneq.
+  reflexivity.
+Qed.
 
 Definition Act1 (c : AddressConfig) (K j : nat) (r7 r9 : N) : LPState :=
   lp_exec (Sym3 c K j r7 r9) (pLD 9 7 2).
@@ -2568,7 +2664,7 @@ Lemma Act1_pc :
     lp_pc (Act1 c K j r7 r9) = 58.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym. unfold Act1.
-  change (S (lp_pc (Sym3 c K j r7 r9)) = 58).
+  rewrite lp_exec_ld_pc.
   rewrite (Sym3_pc_eq c K j r7 r9 H40 H48 Hsym). reflexivity.
 Qed.
 
@@ -2616,17 +2712,9 @@ Lemma Act1_regN9 :
     N.of_nat (action_write (j - 40)).
 Proof.
   intros c K j r7 r9 H40 H48. unfold Act1.
-  change (lget_regN
-    (lset_word (lp_reg (Sym3 c K j r7 r9)) 9
-      (word_payload (mem_get (lp_mem (Sym3 c K j r7 r9))
-        (lget_reg (lp_reg (Sym3 c K j r7 r9)) 7 + 2)))) 9 =
-    N.of_nat (action_write (j - 40))).
-  rewrite (lget_regN_lset_word_eq _ 9 _)
+  rewrite (lp_exec_ld_regN_eq (Sym3 c K j r7 r9) 9 7 2)
     by (rewrite Sym3_length; lia).
   rewrite (Sym3_reg7 c K j r7 r9 ltac:(lia)).
-  change (word_payload
-    (mem_get (lp_mem (Sym3 c K j r7 r9)) (j * 8 + 104 + 2)) =
-    N.of_nat (action_write (j - 40))).
   replace (j * 8 + 104 + 2)
     with (fixture_table_base + 8*j + 2) by (unfold fixture_table_base; lia).
   rewrite (Sym3_mem c K j r7 r9).
@@ -2639,7 +2727,7 @@ Lemma Act2_pc :
     lp_pc (Act2 c K j r7 r9) = 59.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym. unfold Act2.
-  change (S (lp_pc (Act1 c K j r7 r9)) = 59).
+  rewrite lp_exec_st_pc.
   rewrite (Act1_pc c K j r7 r9 H40 H48 Hsym). reflexivity.
 Qed.
 
@@ -2684,10 +2772,7 @@ Lemma Act2_regN7 :
     lget_regN (lp_reg (Act2 c K j r7 r9)) 7 =
     lget_regN (lp_reg (Act1 c K j r7 r9)) 7.
 Proof.
-  intros. unfold Act2.
-  change (lget_regN (lp_reg (Act1 c K j r7 r9)) 7 =
-          lget_regN (lp_reg (Act1 c K j r7 r9)) 7).
-  reflexivity.
+  intros. unfold Act2. rewrite lp_exec_st_reg. reflexivity.
 Qed.
 
 Lemma Act2_reg7 :
@@ -2706,11 +2791,6 @@ Lemma Act2_mem :
       (nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10).
 Proof.
   intros. unfold Act2. rewrite literal_lp_mem_pST.
-  change (mem_set (lp_mem (Act1 c K j r7 r9))
-    (lget_reg (lp_reg (Act1 c K j r7 r9)) 3 + 0)
-    (nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10) =
-    mem_set (lp_mem (S30 c K)) 4262
-      (nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10)).
   rewrite (Act1_reg3 c K j r7 r9).
   rewrite (Act1_mem c K j r7 r9). reflexivity.
 Qed.
@@ -2721,7 +2801,7 @@ Lemma Act3_pc :
     lp_pc (Act3 c K j r7 r9) = 60.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym. unfold Act3.
-  change (S (lp_pc (Act2 c K j r7 r9)) = 60).
+  rewrite lp_exec_ld_pc.
   rewrite (Act2_pc c K j r7 r9 H40 H48 Hsym). reflexivity.
 Qed.
 
@@ -2754,20 +2834,12 @@ Lemma Act3_regN9 :
     N.of_nat (action_move (j - 40)).
 Proof.
   intros c K j r7 r9 H40 H48. unfold Act3.
-  change (lget_regN
-    (lset_word (lp_reg (Act2 c K j r7 r9)) 9
-      (word_payload (mem_get (lp_mem (Act2 c K j r7 r9))
-        (lget_reg (lp_reg (Act2 c K j r7 r9)) 7 + 3)))) 9 =
-    N.of_nat (action_move (j - 40))).
-  rewrite (lget_regN_lset_word_eq _ 9 _)
+  rewrite (lp_exec_ld_regN_eq (Act2 c K j r7 r9) 9 7 3)
     by (rewrite Act2_length; lia).
   rewrite (Act2_reg7 c K j r7 r9 ltac:(lia)).
-  change (word_payload
-    (mem_get (lp_mem (Act2 c K j r7 r9)) (j * 8 + 104 + 3)) =
-    N.of_nat (action_move (j - 40))).
-  rewrite (Act2_mem c K j r7 r9).
   replace (j * 8 + 104 + 3)
     with (fixture_table_base + 8*j + 3) by (unfold fixture_table_base; lia).
+  rewrite (Act2_mem c K j r7 r9).
   rewrite (mem_get_after_action_st c K j
     (nan_mkwordN (lget_regN (lp_reg (Act1 c K j r7 r9)) 9) 10) H40 H48).
   apply (scan_table_field3_40_47 c K j H40 H48).
@@ -2779,7 +2851,7 @@ Lemma Act4_pc :
     lp_pc (Act4 c K j r7 r9) = 61.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym. unfold Act4.
-  change (S (lp_pc (Act3 c K j r7 r9)) = 61).
+  rewrite lp_exec_movi_pc.
   rewrite (Act3_pc c K j r7 r9 H40 H48 Hsym). reflexivity.
 Qed.
 
@@ -2812,10 +2884,8 @@ Lemma Act4_regN9 :
     lget_regN (lp_reg (Act3 c K j r7 r9)) 9.
 Proof.
   intros. unfold Act4.
-  change (lget_regN
-    (lset_word (lp_reg (Act3 c K j r7 r9)) 10 (N.of_nat 0)) 9 =
-    lget_regN (lp_reg (Act3 c K j r7 r9)) 9).
-  rewrite (lget_regN_lset_word_neq _ 10 _ 9) by lia. reflexivity.
+  rewrite (lp_exec_movi_regN_neq (Act3 c K j r7 r9) 10 0 9) by lia.
+  reflexivity.
 Qed.
 
 Lemma Act4_regN10 :
@@ -2823,9 +2893,7 @@ Lemma Act4_regN10 :
     lget_regN (lp_reg (Act4 c K j r7 r9)) 10 = 0%N.
 Proof.
   intros. unfold Act4.
-  change (lget_regN
-    (lset_word (lp_reg (Act3 c K j r7 r9)) 10 (N.of_nat 0)) 10 = 0%N).
-  rewrite (lget_regN_lset_word_eq _ 10 _)
+  rewrite (lp_exec_movi_regN_eq (Act3 c K j r7 r9) 10 0)
     by (rewrite Act3_length; lia).
   reflexivity.
 Qed.
@@ -2836,7 +2904,7 @@ Lemma Act5_pc :
     lp_pc (Act5 c K j r7 r9) = 62.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym. unfold Act5.
-  change (S (lp_pc (Act4 c K j r7 r9)) = 62).
+  rewrite lp_exec_cmp_pc.
   rewrite (Act4_pc c K j r7 r9 H40 H48 Hsym). reflexivity.
 Qed.
 
@@ -2869,16 +2937,11 @@ Lemma Act5_k_left :
     lp_k (Act5 c K j r7 r9) = 2.
 Proof.
   intros c K j r7 r9 H40 H48 Hmove. unfold Act5.
-  change (pack_k
-    (N.eqb (lget_regN (lp_reg (Act4 c K j r7 r9)) 9)
-           (lget_regN (lp_reg (Act4 c K j r7 r9)) 10))
-    (N.ltb (lget_regN (lp_reg (Act4 c K j r7 r9)) 9)
-           (lget_regN (lp_reg (Act4 c K j r7 r9)) 10)) = 2).
+  rewrite lp_exec_cmp_k.
   rewrite (Act4_regN9 c K j r7 r9).
   rewrite (Act4_regN10 c K j r7 r9).
   rewrite (Act3_regN9 c K j r7 r9 H40 H48).
   rewrite Hmove.
-  change (pack_k (N.eqb 0%N 0%N) (N.ltb 0%N 0%N) = 2).
   rewrite N_eqb_self, N_ltb_self. reflexivity.
 Qed.
 
@@ -2888,11 +2951,7 @@ Lemma Act5_k_right :
     lp_k (Act5 c K j r7 r9) = 0.
 Proof.
   intros c K j r7 r9 H40 H48 Hmove. unfold Act5.
-  change (pack_k
-    (N.eqb (lget_regN (lp_reg (Act4 c K j r7 r9)) 9)
-           (lget_regN (lp_reg (Act4 c K j r7 r9)) 10))
-    (N.ltb (lget_regN (lp_reg (Act4 c K j r7 r9)) 9)
-           (lget_regN (lp_reg (Act4 c K j r7 r9)) 10)) = 0).
+  rewrite lp_exec_cmp_k.
   rewrite (Act4_regN9 c K j r7 r9).
   rewrite (Act4_regN10 c K j r7 r9).
   rewrite (Act3_regN9 c K j r7 r9 H40 H48).
@@ -2907,8 +2966,7 @@ Lemma Act6_pc_left :
     lp_pc (Act6 c K j r7 r9) = 67.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym Hmove. unfold Act6.
-  change ((if pred_passes (pred_nat pEQ) (lp_k (Act5 c K j r7 r9))
-           then 67 else S (lp_pc (Act5 c K j r7 r9))) = 67).
+  rewrite lp_exec_jmp_pc.
   rewrite (Act5_k_left c K j r7 r9 H40 H48 Hmove).
   rewrite (Act5_pc c K j r7 r9 H40 H48 Hsym). reflexivity.
 Qed.
@@ -2920,12 +2978,16 @@ Lemma Act6_pc_right :
     lp_pc (Act6 c K j r7 r9) = 63.
 Proof.
   intros c K j r7 r9 H40 H48 Hsym Hmove. unfold Act6.
-  change ((if pred_passes (pred_nat pEQ) (lp_k (Act5 c K j r7 r9))
-           then 67 else S (lp_pc (Act5 c K j r7 r9))) = 63).
+  rewrite lp_exec_jmp_pc.
   rewrite (Act5_k_right c K j r7 r9 H40 H48 Hmove).
   rewrite (Act5_pc c K j r7 r9 H40 H48 Hsym). reflexivity.
 Qed.
 
+Print Assumptions Act1_regN9.
+Print Assumptions Act2_reg7.
 Print Assumptions Act3_regN9.
+Print Assumptions Act4_regN10.
 Print Assumptions Act5_k_left.
+Print Assumptions Act5_k_right.
+Print Assumptions Act6_pc_left.
 Print Assumptions Act6_pc_right.
