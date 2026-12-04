@@ -48,7 +48,7 @@ artifact runs end-to-end and the proof is reproducible.
 | Rung | Capability | Acceptance gate | Today |
 | --- | --- | --- | --- |
 | L0 | Deterministic substrate | boot, APs, scheduler, tensor/KV primitives on native cores | **prototype gates done** (`noc_product_gate`, `qgate64*`, `nansched_mp_gate`, `nkv_gate`); real 64/128/4096-core hardware, >4 GiB physical RAM, RAS and a product block cache remain open |
-| L1 | One real model forward | one public 1B-class Q4_0 GGUF produces the reference token sequence; then 8B Q4_K_M | **missing**: one-head only, no GQA, no layer loop, no K-quants |
+| L1 | One real model forward | one public 1B-class Q4_0 GGUF produces the reference token sequence; then 8B Q4_K_M | **missing**: one-head only, no GQA, no layer loop; Q4_K dequant gated, dot/K-quant variants open |
 | L2 | Batched decode + KV | continuous batching, prefix cache, 8k context, exact parity with unbatched decode under a fixed seed | **partial**: `npaged_gate`, `nkvgen_gate`, `nspec_gate` prototypes; no batching integration |
 | L3 | Serving API | raw-NaN TCP/IP + HTTP/1.1 + SSE, OpenAI-compatible chat endpoint, auth/quotas/backpressure/cancel | **missing** |
 | L4 | Agent session semantics | checkpoint/fork/restore a live request, tool calls via capabilities, replay with exact divergence, crash resume | **partial**: `nagent_gate`, `nreplay_gate`, `nsym_gate`; not wired to requests/processes |
@@ -60,16 +60,21 @@ artifact runs end-to-end and the proof is reproducible.
 ## 4. The next six gates (ordered)
 
 1. **`nmodel_real_gate` — one real model, end to end.**
-   Start with a public ~135M-1.1B Q4_0 GGUF (SmolLM2-135M or TinyLlama-1.1B)
-   because current Q4_0/Q8_0 import already works.  Load every tensor,
-   tokenize a fixed prompt, run every layer, sample greedily, and compare the
-   token ids against a pinned llama.cpp reference.  This is the first gate
-   that proves the model runtime is a runtime, not a collection of kernels.
+   Start with a public ~135M-1.1B Q4_0 GGUF (SmolLM2-135M or TinyLlama-1.1B).
+   The probed SmolLM2-135M Q4_0 file is 30 layers, dim 576, 9 Q / 3 KV GQA
+   heads, vocab 49152, and still contains Q4_1 and Q8_0 tensors, so the
+   runtime also needs Q4_1 dispatch and GQA (`spec/MODEL_FIXTURES.md`).
+   Load every tensor, tokenize a fixed prompt, run every layer, sample
+   greedily, and compare the token ids against a pinned llama.cpp reference.
+   This is the first gate that proves the model runtime is a runtime, not a
+   collection of kernels.
 
 2. **`nq4k_gate` — K-quant support.**
    Real 8B/70B GGUFs are mostly Q4_K_M/Q5_K_M/Q6_K.  Implement 256-weight
-   super-block dequantization (6-bit scales/minima) and a GEMV path; compare
-   the dot product bit-for-bit against a scalar reference for Q4_K/Q6_K.
+   super-block dequantization (6-bit scales/minima), then a dot/GEMV path;
+   compare the dot product bit-for-bit against a scalar reference for
+   Q4_K/Q6_K.  Q4_K dequantization is already gated (`nq4k_gate`); dot, GEMV
+   and Q6_K remain.
 
 3. **`nattn_gqa_gate` — multi-head/GQA attention.**
    Two heads first (existing `nattn` contract), then 32 Q / 8 KV heads,
@@ -108,7 +113,7 @@ production hardware claim.
 
 | Bottleneck | Why it blocks frontier capability | Evidence |
 | --- | --- | --- |
-| Quant formats | real GGUFs are Q4_K/Q6_K, not only Q4_0/Q8_0 | `ngguf.nas` supports F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16 |
+| Quant formats | real GGUFs are Q4_K/Q6_K, not only Q4_0/Q8_0 | `ngguf.nas` supports F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16; Q4_K dequant gated (`nq4k_gate`), dot/Q6_K open |
 | Attention | one head only; 8B models need GQA | `nattn.nas` contract is one head |
 | Model stack | `nmodel_forward` is a tiny embedding/norm/projection gate | `nmodel_gate` |
 | Network | no TCP/IP/HTTP/serving surface | no `src/lib` network stack |
