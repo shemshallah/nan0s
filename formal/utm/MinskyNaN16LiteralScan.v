@@ -6737,6 +6737,23 @@ Proof.
   apply (ScanSt1_regN5 c K st s j r7 r9).
 Qed.
 
+Lemma ScanSt2_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (ScanSt2 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanSt2. rewrite lp_exec_reg_length.
+  unfold ScanSt1. rewrite lp_exec_reg_length.
+  apply (ScanSt_length c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt3_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (ScanSt3 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanSt3. rewrite lp_exec_reg_length.
+  apply (ScanSt2_length c K st s j r7 r9).
+Qed.
+
 Lemma ScanSt3_regN7 :
   forall c K st s j r7 r9,
     lget_regN (lp_reg (ScanSt3 c K st s j r7 r9)) 7 =
@@ -6756,23 +6773,6 @@ Proof.
   rewrite (lp_exec_shl_regN_neq _ 7 8 3 5) by lia.
   rewrite (ScanSt2_regN5 c K st s j r7 r9).
   apply (S30_regN5 c K).
-Qed.
-
-Lemma ScanSt2_length :
-  forall c K st s j r7 r9,
-    List.length (lp_reg (ScanSt2 c K st s j r7 r9)) = 16.
-Proof.
-  intros. unfold ScanSt2. rewrite lp_exec_reg_length.
-  unfold ScanSt1. rewrite lp_exec_reg_length.
-  apply (ScanSt_length c K st s j r7 r9).
-Qed.
-
-Lemma ScanSt3_length :
-  forall c K st s j r7 r9,
-    List.length (lp_reg (ScanSt3 c K st s j r7 r9)) = 16.
-Proof.
-  intros. unfold ScanSt3. rewrite lp_exec_reg_length.
-  apply (ScanSt2_length c K st s j r7 r9).
 Qed.
 
 Lemma ScanSt4_regN7 :
