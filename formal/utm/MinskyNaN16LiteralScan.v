@@ -7924,3 +7924,994 @@ Proof.
                   *** apply (ScanSt9_safe c K st s j r7 r9 Hj Hne).
                   *** cbn. exact I.
 Qed.
+
+(** ** Generalized symbol-test phase
+
+    The state field matched at row [j], so the scan falls through to the
+    symbol field.  [SymSt1] loads that field, [SymSt2] compares it with
+    the source symbol, and [SymSt3] is the shared transition jump.  A
+    symbol mismatch returns through [RetSt1]/[RetSt2] to the next scan
+    head; a symbol match proceeds to the action block at pc 57. *)
+
+Lemma ScanSt7_mem :
+  forall c K st s j r7 r9,
+    lp_mem (ScanSt7 c K st s j r7 r9) = lp_mem (S30 c K).
+Proof.
+  intros. unfold ScanSt7, ScanSt6, ScanSt5, ScanSt4, ScanSt3,
+    ScanSt2, ScanSt1.
+  rewrite literal_lp_mem_pJMP, literal_lp_mem_pCMP,
+    literal_lp_mem_pLD, literal_lp_mem_pADD,
+    literal_lp_mem_pSHL, literal_lp_mem_pJMP,
+    literal_lp_mem_pCMP.
+  unfold ScanSt. reflexivity.
+Qed.
+
+Lemma ScanSt7_out :
+  forall c K st s j r7 r9,
+    lp_out (ScanSt7 c K st s j r7 r9) = lp_out (S30 c K).
+Proof.
+  intros. unfold ScanSt7, ScanSt6, ScanSt5, ScanSt4, ScanSt3,
+    ScanSt2, ScanSt1.
+  rewrite lp_exec_jmp_out, lp_exec_cmp_out, lp_exec_ld_out,
+    lp_exec_add_out, lp_exec_shl_out, lp_exec_jmp_out,
+    lp_exec_cmp_out.
+  unfold ScanSt. reflexivity.
+Qed.
+
+Lemma ScanSt7_reg7 :
+  forall c K st s j r7 r9, j < 184 ->
+    lget_reg (lp_reg (ScanSt7 c K st s j r7 r9)) 7 = j * 8 + 104.
+Proof.
+  intros c K st s j r7 r9 Hj. unfold lget_reg.
+  rewrite (ScanSt7_regN7 c K st s j r7 r9).
+  rewrite to_nat_mod32N_add_small.
+  - rewrite (scan_to_nat_shl_184 j Hj). rewrite Nat2N.id. reflexivity.
+  - rewrite (scan_to_nat_shl_184 j Hj). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32).
+    apply scan_add104_lt_two32_184. exact Hj.
+Qed.
+
+Lemma ScanSt7_pc_match :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_pc (ScanSt7 c K st s j r7 r9) = 54.
+Proof.
+  intros c K st s j r7 r9 Hj Heq.
+  unfold ScanSt7. rewrite lp_exec_jmp_pc.
+  rewrite (ScanSt6_pc c K st s j r7 r9 Hj).
+  rewrite (ScanSt6_k c K st s j r7 r9 Hj).
+  rewrite <- Heq. rewrite N_eqb_self, N_ltb_self. reflexivity.
+Qed.
+
+Definition SymSt1 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanSt7 c K st s j r7 r9) (pLD 9 7 1).
+
+Definition SymSt2 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (SymSt1 c K st s j r7 r9) (pCMP 9 4).
+
+Definition SymSt3 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (SymSt2 c K st s j r7 r9) (pJMP pNE 79).
+
+Lemma SymSt1_pc :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_pc (SymSt1 c K st s j r7 r9) = 55.
+Proof.
+  intros c K st s j r7 r9 Hj Heq. unfold SymSt1.
+  change (S (lp_pc (ScanSt7 c K st s j r7 r9)) = 55).
+  rewrite (ScanSt7_pc_match c K st s j r7 r9 Hj Heq). reflexivity.
+Qed.
+
+Lemma SymSt1_halted :
+  forall c K st s j r7 r9, lp_halted (SymSt1 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold SymSt1. rewrite lp_exec_ld_halted.
+  apply (ScanSt7_halted c K st s j r7 r9).
+Qed.
+
+Lemma SymSt1_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (SymSt1 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold SymSt1. rewrite lp_exec_reg_length.
+  apply (ScanSt7_length c K st s j r7 r9).
+Qed.
+
+Lemma SymSt1_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (SymSt1 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold SymSt1. rewrite literal_lp_mem_pLD.
+  apply (ScanSt7_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma SymSt1_regN9 :
+  forall c K st s j r7 r9, j < 184 ->
+    lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 9 =
+    word_payload
+      (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j + 1)).
+Proof.
+  intros c K st s j r7 r9 Hj. unfold SymSt1.
+  change (lget_regN
+    (lset_word (lp_reg (ScanSt7 c K st s j r7 r9)) 9
+      (word_payload (mem_get (lp_mem (ScanSt7 c K st s j r7 r9))
+        (lget_reg (lp_reg (ScanSt7 c K st s j r7 r9)) 7 + 1)))) 9 =
+    word_payload
+      (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j + 1))).
+  rewrite (lget_regN_lset_word_eq _ 9 _)
+    by (rewrite ScanSt7_length; lia).
+  rewrite (ScanSt7_reg7 c K st s j r7 r9 Hj).
+  change (word_payload
+    (mem_get (lp_mem (ScanSt7 c K st s j r7 r9)) (j * 8 + 104 + 1)) =
+    word_payload
+      (mem_get (lp_mem (S30 c K)) (fixture_table_base + 8 * j + 1))).
+  replace (j * 8 + 104 + 1)
+    with (fixture_table_base + 8 * j + 1)
+    by (unfold fixture_table_base; lia).
+  rewrite (ScanSt7_mem c K st s j r7 r9). reflexivity.
+Qed.
+
+Lemma SymSt1_regN9_nat :
+  forall c K st s j r7 r9, j < 184 ->
+    lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 9 =
+    N.of_nat (j mod 8).
+Proof.
+  intros. rewrite (SymSt1_regN9 c K st s j r7 r9 H).
+  rewrite (scan_table_symbol_word c K j H). reflexivity.
+Qed.
+
+Lemma SymSt1_regN4 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold SymSt1.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 1 4) by lia.
+  apply (ScanSt7_regN4 c K st s j r7 r9).
+Qed.
+
+Lemma SymSt1_regN1 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold SymSt1.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 1 1) by lia.
+  apply (ScanSt7_regN1 c K st s j r7 r9).
+Qed.
+
+Lemma SymSt1_regN8 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold SymSt1.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 1 8) by lia.
+  apply (ScanSt7_regN8 c K st s j r7 r9).
+Qed.
+
+Lemma SymSt1_regN7 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 7 =
+    mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104)).
+Proof.
+  intros. unfold SymSt1.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 1 7) by lia.
+  apply (ScanSt7_regN7 c K st s j r7 r9).
+Qed.
+
+Lemma SymSt1_regN13 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 13 = 1%N.
+Proof.
+  intros. unfold SymSt1.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 1 13) by lia.
+  apply (ScanSt7_regN13 c K st s j r7 r9).
+Qed.
+
+Lemma SymSt2_pc :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_pc (SymSt2 c K st s j r7 r9) = 56.
+Proof.
+  intros c K st s j r7 r9 Hj Heq. unfold SymSt2.
+  change (S (lp_pc (SymSt1 c K st s j r7 r9)) = 56).
+  rewrite (SymSt1_pc c K st s j r7 r9 Hj Heq). reflexivity.
+Qed.
+
+Lemma SymSt2_halted :
+  forall c K st s j r7 r9, lp_halted (SymSt2 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold SymSt2. rewrite lp_exec_cmp_halted.
+  apply (SymSt1_halted c K st s j r7 r9).
+Qed.
+
+Lemma SymSt2_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (SymSt2 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold SymSt2. rewrite lp_exec_reg_length.
+  apply (SymSt1_length c K st s j r7 r9).
+Qed.
+
+Lemma SymSt2_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (SymSt2 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold SymSt2. rewrite literal_lp_mem_pCMP.
+  apply (SymSt1_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma SymSt2_k :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_k (SymSt2 c K st s j r7 r9) =
+    pack_k
+      (N.eqb (N.of_nat (j mod 8)) (N.of_nat s))
+      (N.ltb (N.of_nat (j mod 8)) (N.of_nat s)).
+Proof.
+  intros c K st s j r7 r9 Hj. unfold SymSt2.
+  change (pack_k
+    (N.eqb (lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 9)
+           (lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 4))
+    (N.ltb (lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 9)
+           (lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 4)) =
+    pack_k
+      (N.eqb (N.of_nat (j mod 8)) (N.of_nat s))
+      (N.ltb (N.of_nat (j mod 8)) (N.of_nat s))).
+  rewrite (SymSt1_regN9_nat c K st s j r7 r9 Hj).
+  rewrite (SymSt1_regN4 c K st s j r7 r9). reflexivity.
+Qed.
+
+Lemma SymSt2_k_eq :
+  forall c K st s j r7 r9, j < 184 -> j mod 8 = s ->
+    lp_k (SymSt2 c K st s j r7 r9) = 2.
+Proof.
+  intros c K st s j r7 r9 Hj Hsym.
+  rewrite (SymSt2_k c K st s j r7 r9 Hj).
+  rewrite Hsym, N_eqb_self, N_ltb_self. reflexivity.
+Qed.
+
+Lemma SymSt2_k_neq3 :
+  forall c K st s j r7 r9, j < 184 -> j mod 8 <> s ->
+    lp_k (SymSt2 c K st s j r7 r9) <> 3.
+Proof.
+  intros c K st s j r7 r9 Hj Hneq.
+  rewrite (SymSt2_k c K st s j r7 r9 Hj).
+  assert (Heqb : N.eqb (N.of_nat (j mod 8)) (N.of_nat s) = false).
+  { apply N.eqb_neq. intro H.
+    apply Hneq. apply (f_equal N.to_nat) in H.
+    repeat rewrite Nat2N.id in H. exact H. }
+  rewrite Heqb.
+  destruct (N.ltb (N.of_nat (j mod 8)) (N.of_nat s));
+    intro H; discriminate H.
+Qed.
+
+Lemma SymSt3_pc_neq :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 <> s ->
+    lp_pc (SymSt3 c K st s j r7 r9) = 79.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hneq. unfold SymSt3.
+  rewrite lp_exec_jmp_pc.
+  rewrite (SymSt2_pc c K st s j r7 r9 Hj Heq).
+  rewrite (SymSt2_k c K st s j r7 r9 Hj).
+  assert (Heqb : N.eqb (N.of_nat (j mod 8)) (N.of_nat s) = false).
+  { apply N.eqb_neq. intro H.
+    apply Hneq. apply (f_equal N.to_nat) in H.
+    repeat rewrite Nat2N.id in H. exact H. }
+  rewrite Heqb.
+  destruct (N.ltb (N.of_nat (j mod 8)) (N.of_nat s));
+    reflexivity.
+Qed.
+
+Lemma SymSt3_pc_eq :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 = s ->
+    lp_pc (SymSt3 c K st s j r7 r9) = 57.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hsym. unfold SymSt3.
+  rewrite lp_exec_jmp_pc.
+  rewrite (SymSt2_pc c K st s j r7 r9 Hj Heq).
+  rewrite (SymSt2_k c K st s j r7 r9 Hj).
+  rewrite Hsym, N_eqb_self, N_ltb_self. reflexivity.
+Qed.
+
+Lemma SymSt3_halted :
+  forall c K st s j r7 r9, lp_halted (SymSt3 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold SymSt3. rewrite lp_exec_jmp_halted.
+  apply (SymSt2_halted c K st s j r7 r9).
+Qed.
+
+Lemma SymSt3_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (SymSt3 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold SymSt3. rewrite lp_exec_reg_length.
+  apply (SymSt2_length c K st s j r7 r9).
+Qed.
+
+Lemma SymSt3_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (SymSt3 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold SymSt3. rewrite literal_lp_mem_pJMP.
+  apply (SymSt2_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma SymSt3_regN8 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold SymSt3. rewrite lp_exec_jmp_regN.
+  unfold SymSt2. rewrite lp_exec_cmp_regN.
+  apply (SymSt1_regN8 c K st s j r7 r9).
+Qed.
+
+Lemma SymSt3_regN13 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 13 = 1%N.
+Proof.
+  intros. unfold SymSt3. rewrite lp_exec_jmp_regN.
+  unfold SymSt2. rewrite lp_exec_cmp_regN.
+  apply (SymSt1_regN13 c K st s j r7 r9).
+Qed.
+
+Lemma SymSt3_regN1 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold SymSt3. rewrite lp_exec_jmp_regN.
+  unfold SymSt2. rewrite lp_exec_cmp_regN.
+  apply (SymSt1_regN1 c K st s j r7 r9).
+Qed.
+
+Lemma SymSt3_regN4 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold SymSt3. rewrite lp_exec_jmp_regN.
+  unfold SymSt2. rewrite lp_exec_cmp_regN.
+  apply (SymSt1_regN4 c K st s j r7 r9).
+Qed.
+
+Lemma SymSt3_regN7 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 7 =
+    mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104)).
+Proof.
+  intros. unfold SymSt3. rewrite lp_exec_jmp_regN.
+  unfold SymSt2. rewrite lp_exec_cmp_regN.
+  apply (SymSt1_regN7 c K st s j r7 r9).
+Qed.
+
+Lemma SymSt3_regN9 :
+  forall c K st s j r7 r9, j < 184 ->
+    lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 9 =
+    N.of_nat (j mod 8).
+Proof.
+  intros. unfold SymSt3. rewrite lp_exec_jmp_regN.
+  unfold SymSt2. rewrite lp_exec_cmp_regN.
+  apply (SymSt1_regN9_nat c K st s j r7 r9 H).
+Qed.
+
+Lemma SymSt3_mem :
+  forall c K st s j r7 r9,
+    lp_mem (SymSt3 c K st s j r7 r9) = lp_mem (S30 c K).
+Proof.
+  intros. unfold SymSt3. rewrite literal_lp_mem_pJMP.
+  unfold SymSt2. rewrite literal_lp_mem_pCMP.
+  unfold SymSt1. rewrite literal_lp_mem_pLD.
+  apply (ScanSt7_mem c K st s j r7 r9).
+Qed.
+
+Lemma SymSt3_k :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_k (SymSt3 c K st s j r7 r9) =
+    pack_k
+      (N.eqb (N.of_nat (j mod 8)) (N.of_nat s))
+      (N.ltb (N.of_nat (j mod 8)) (N.of_nat s)).
+Proof.
+  intros. unfold SymSt3. rewrite lp_exec_jmp_k.
+  apply (SymSt2_k c K st s j r7 r9 H).
+Qed.
+
+Lemma SymSt3_out :
+  forall c K st s j r7 r9,
+    lp_out (SymSt3 c K st s j r7 r9) = lp_out (S30 c K).
+Proof.
+  intros. unfold SymSt3. rewrite lp_exec_jmp_out.
+  unfold SymSt2. rewrite lp_exec_cmp_out.
+  unfold SymSt1. rewrite lp_exec_ld_out.
+  apply (ScanSt7_out c K st s j r7 r9).
+Qed.
+
+Definition RetSt1 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (SymSt3 c K st s j r7 r9) (pADD 8 8 13).
+
+Definition RetSt2 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (RetSt1 c K st s j r7 r9) (pJMP pALWAYS 47).
+
+Lemma RetSt1_pc :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 <> s ->
+    lp_pc (RetSt1 c K st s j r7 r9) = 80.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hneq. unfold RetSt1.
+  change (S (lp_pc (SymSt3 c K st s j r7 r9)) = 80).
+  rewrite (SymSt3_pc_neq c K st s j r7 r9 Hj Heq Hneq). reflexivity.
+Qed.
+
+Lemma RetSt1_halted :
+  forall c K st s j r7 r9, lp_halted (RetSt1 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold RetSt1. rewrite lp_exec_add_halted.
+  apply (SymSt3_halted c K st s j r7 r9).
+Qed.
+
+Lemma RetSt1_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (RetSt1 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold RetSt1. rewrite lp_exec_reg_length.
+  apply (SymSt3_length c K st s j r7 r9).
+Qed.
+
+Lemma RetSt1_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (RetSt1 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold RetSt1. rewrite literal_lp_mem_pADD.
+  apply (SymSt3_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma RetSt1_regN8 :
+  forall c K st s j r7 r9, j < 184 ->
+    lget_regN (lp_reg (RetSt1 c K st s j r7 r9)) 8 = N.of_nat (j + 1).
+Proof.
+  intros c K st s j r7 r9 Hj. unfold RetSt1.
+  change (lget_regN
+    (lset_word (lp_reg (SymSt3 c K st s j r7 r9)) 8
+      (mod32N (N.add (lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 8)
+                      (lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 13)))) 8 =
+    N.of_nat (j + 1)).
+  rewrite (lget_regN_lset_word_eq _ 8 _)
+    by (rewrite SymSt3_length; lia).
+  rewrite (SymSt3_regN8 c K st s j r7 r9).
+  rewrite (SymSt3_regN13 c K st s j r7 r9).
+  apply (scan_mod32N_succ_184 j Hj).
+Qed.
+
+Lemma RetSt1_k :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_k (RetSt1 c K st s j r7 r9) = 0.
+Proof.
+  intros c K st s j r7 r9 Hj. unfold RetSt1.
+  change (pack_k
+    (N.eqb (mod32N (N.add
+      (lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 8)
+      (lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 13))) 0%N)
+    (N.leb two32 (N.add
+      (lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 8)
+      (lget_regN (lp_reg (SymSt3 c K st s j r7 r9)) 13))) = 0).
+  rewrite (SymSt3_regN8 c K st s j r7 r9).
+  rewrite (SymSt3_regN13 c K st s j r7 r9).
+  apply (scan_add_k_zero_184 j Hj).
+Qed.
+
+Lemma RetSt2_pc :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 <> s ->
+    lp_pc (RetSt2 c K st s j r7 r9) = 47.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hneq. unfold RetSt2.
+  change ((if pred_passes (pred_nat pALWAYS) (lp_k (RetSt1 c K st s j r7 r9))
+           then 47 else S (lp_pc (RetSt1 c K st s j r7 r9))) = 47).
+  rewrite (RetSt1_k c K st s j r7 r9 Hj).
+  rewrite (RetSt1_pc c K st s j r7 r9 Hj Heq Hneq). reflexivity.
+Qed.
+
+Lemma RetSt2_halted :
+  forall c K st s j r7 r9, lp_halted (RetSt2 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold RetSt2. rewrite lp_exec_jmp_halted.
+  apply (RetSt1_halted c K st s j r7 r9).
+Qed.
+
+Lemma RetSt2_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (RetSt2 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold RetSt2. rewrite lp_exec_reg_length.
+  apply (RetSt1_length c K st s j r7 r9).
+Qed.
+
+Lemma RetSt2_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (RetSt2 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold RetSt2. rewrite literal_lp_mem_pJMP.
+  apply (RetSt1_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma RetSt2_regN7 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (RetSt2 c K st s j r7 r9)) 7 =
+    mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104)).
+Proof.
+  intros. unfold RetSt2. rewrite lp_exec_jmp_regN.
+  unfold RetSt1. rewrite (lp_exec_add_regN_neq _ 8 8 13 7) by lia.
+  apply (SymSt3_regN7 c K st s j r7 r9).
+Qed.
+
+Lemma RetSt2_regN9 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (RetSt2 c K st s j r7 r9)) 9 =
+    lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 9.
+Proof.
+  intros. unfold RetSt2. rewrite lp_exec_jmp_regN.
+  unfold RetSt1. rewrite (lp_exec_add_regN_neq _ 8 8 13 9) by lia.
+  unfold SymSt3. rewrite lp_exec_jmp_regN.
+  unfold SymSt2. rewrite lp_exec_cmp_regN. reflexivity.
+Qed.
+
+Lemma RetSt2_regN8 :
+  forall c K st s j r7 r9, j < 184 ->
+    lget_regN (lp_reg (RetSt2 c K st s j r7 r9)) 8 = N.of_nat (j + 1).
+Proof.
+  intros. unfold RetSt2. rewrite lp_exec_jmp_regN.
+  apply (RetSt1_regN8 c K st s j r7 r9 H).
+Qed.
+
+Lemma RetSt2_regN1 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (RetSt2 c K st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold RetSt2. rewrite lp_exec_jmp_regN.
+  unfold RetSt1. rewrite (lp_exec_add_regN_neq _ 8 8 13 1) by lia.
+  apply (SymSt3_regN1 c K st s j r7 r9).
+Qed.
+
+Lemma RetSt2_regN4 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (RetSt2 c K st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold RetSt2. rewrite lp_exec_jmp_regN.
+  unfold RetSt1. rewrite (lp_exec_add_regN_neq _ 8 8 13 4) by lia.
+  apply (SymSt3_regN4 c K st s j r7 r9).
+Qed.
+
+Lemma RetSt2_regN_other :
+  forall c K st s j r7 r9 i,
+    i <> 7 -> i <> 8 -> i <> 9 -> i <> 1 -> i <> 4 ->
+    lget_regN (lp_reg (RetSt2 c K st s j r7 r9)) i =
+    lget_regN (lp_reg (S30 c K)) i.
+Proof.
+  intros c K st s j r7 r9 i H7 H8 H9 H1 H4.
+  unfold RetSt2. rewrite lp_exec_jmp_regN.
+  unfold RetSt1. rewrite (lp_exec_add_regN_neq _ 8 8 13 i) by exact H8.
+  unfold SymSt3. rewrite lp_exec_jmp_regN.
+  unfold SymSt2. rewrite lp_exec_cmp_regN.
+  unfold SymSt1. rewrite (lp_exec_ld_regN_neq _ 9 7 1 i) by exact H9.
+  apply (ScanSt7_regN_of_s30 c K st s j r7 r9 i H7 H9 H8 H1 H4).
+Qed.
+
+Lemma RetSt2_mem :
+  forall c K st s j r7 r9,
+    lp_mem (RetSt2 c K st s j r7 r9) = lp_mem (S30 c K).
+Proof.
+  intros. unfold RetSt2. rewrite literal_lp_mem_pJMP.
+  unfold RetSt1. rewrite literal_lp_mem_pADD.
+  apply (SymSt3_mem c K st s j r7 r9).
+Qed.
+
+Lemma RetSt2_out :
+  forall c K st s j r7 r9,
+    lp_out (RetSt2 c K st s j r7 r9) = lp_out (S30 c K).
+Proof.
+  intros. unfold RetSt2. rewrite lp_exec_jmp_out.
+  unfold RetSt1. rewrite lp_exec_add_out.
+  unfold SymSt3. rewrite lp_exec_jmp_out.
+  unfold SymSt2. rewrite lp_exec_cmp_out.
+  unfold SymSt1. rewrite lp_exec_ld_out.
+  unfold ScanSt7. rewrite lp_exec_jmp_out.
+  unfold ScanSt6. rewrite lp_exec_cmp_out.
+  unfold ScanSt5. rewrite lp_exec_ld_out.
+  unfold ScanSt4. rewrite lp_exec_add_out.
+  unfold ScanSt3. rewrite lp_exec_shl_out.
+  unfold ScanSt2. rewrite lp_exec_jmp_out.
+  unfold ScanSt1. rewrite lp_exec_cmp_out.
+  unfold ScanSt. reflexivity.
+Qed.
+
+Lemma RetSt2_k :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_k (RetSt2 c K st s j r7 r9) = 0.
+Proof.
+  intros. unfold RetSt2. rewrite lp_exec_jmp_k.
+  apply (RetSt1_k c K st s j r7 r9 H).
+Qed.
+
+Lemma RetSt2_reg_eq :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_reg (RetSt2 c K st s j r7 r9) =
+    lp_reg (ScanSt c K st s (j + 1)
+      (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7)
+      (lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 9)).
+Proof.
+  intros c K st s j r7 r9 Hj. apply reg_ext.
+  - exact (eq_trans (RetSt2_length c K st s j r7 r9)
+      (eq_sym (ScanSt_length c K st s (j+1) _ _))).
+  - intro i.
+    destruct (Nat.eq_dec i 7) as [-> | Hi7].
+    + apply eq_trans with
+        (y := mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104))).
+      * apply (RetSt2_regN7 c K st s j r7 r9).
+      * symmetry. rewrite (ScanSt_regN7 c K st s (j+1) _ _).
+        apply (ScanSt4_regN7 c K st s j r7 r9).
+    + destruct (Nat.eq_dec i 8) as [-> | Hi8].
+      * apply eq_trans with (y := N.of_nat (j + 1)).
+        -- apply (RetSt2_regN8 c K st s j r7 r9 Hj).
+        -- symmetry. apply (ScanSt_regN8 c K st s (j+1) _ _).
+      * destruct (Nat.eq_dec i 9) as [-> | Hi9].
+        -- apply eq_trans with
+             (y := lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 9).
+           ++ apply (RetSt2_regN9 c K st s j r7 r9).
+           ++ symmetry. apply (ScanSt_regN9 c K st s (j+1) _ _).
+        -- destruct (Nat.eq_dec i 1) as [-> | Hi1].
+           ++ apply eq_trans with (y := N.of_nat st).
+              ** apply (RetSt2_regN1 c K st s j r7 r9).
+              ** symmetry. apply (ScanSt_regN1 c K st s (j+1) _ _).
+           ++ destruct (Nat.eq_dec i 4) as [-> | Hi4].
+              ** apply eq_trans with (y := N.of_nat s).
+                 --- apply (RetSt2_regN4 c K st s j r7 r9).
+                 --- symmetry. apply (ScanSt_regN4 c K st s (j+1) _ _).
+              ** exact (eq_trans
+                   (RetSt2_regN_other c K st s j r7 r9 i
+                     Hi7 Hi8 Hi9 Hi1 Hi4)
+                   (eq_sym (ScanSt_regN_of_s30 c K st s (j+1) _ _ i
+                     Hi4 Hi1 Hi8 Hi9 Hi7))).
+Qed.
+
+Lemma RetSt2_eq_ScanSt :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 <> s ->
+    RetSt2 c K st s j r7 r9 =
+    ScanSt c K st s (j + 1)
+      (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7)
+      (lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 9).
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hneq. apply lp_state_eq.
+  - exact (eq_trans (RetSt2_pc c K st s j r7 r9 Hj Heq Hneq)
+      (eq_sym (ScanSt_pc c K st s (j+1) _ _))).
+  - apply (RetSt2_reg_eq c K st s j r7 r9 Hj).
+  - exact (eq_trans (RetSt2_mem c K st s j r7 r9)
+      (eq_sym (ScanSt_mem c K st s (j+1) _ _))).
+  - exact (eq_trans (RetSt2_k c K st s j r7 r9 Hj)
+      (eq_sym (ScanSt_k c K st s (j+1) _ _))).
+  - exact (eq_trans (RetSt2_halted c K st s j r7 r9)
+      (eq_sym (ScanSt_halted c K st s (j+1) _ _))).
+  - exact (eq_trans (RetSt2_out c K st s j r7 r9)
+      (eq_sym (ScanSt_out c K st s (j+1) _ _))).
+Qed.
+
+Print Assumptions RetSt2_eq_ScanSt.
+
+Lemma SymSt1_step :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_step (ScanSt7 c K st s j r7 r9) = SymSt1 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Heq. unfold lp_step, SymSt1.
+  rewrite (ScanSt7_pc_match c K st s j r7 r9 Hj Heq).
+  rewrite (ScanSt7_decode c K st s j r7 r9 54) by lia.
+  reflexivity.
+Qed.
+
+Lemma SymSt1_run :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_run 1 (ScanSt7 c K st s j r7 r9) = SymSt1 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Heq.
+  rewrite (lp_run_succ 0 (ScanSt7 c K st s j r7 r9)
+    (ScanSt7_halted c K st s j r7 r9)).
+  apply (SymSt1_step c K st s j r7 r9 Hj Heq).
+Qed.
+
+Lemma SymSt2_step :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_step (SymSt1 c K st s j r7 r9) = SymSt2 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Heq. unfold lp_step, SymSt2.
+  rewrite (SymSt1_pc c K st s j r7 r9 Hj Heq).
+  rewrite (SymSt1_decode c K st s j r7 r9 55) by lia.
+  reflexivity.
+Qed.
+
+Lemma SymSt2_run :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_run 1 (SymSt1 c K st s j r7 r9) = SymSt2 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Heq.
+  rewrite (lp_run_succ 0 (SymSt1 c K st s j r7 r9)
+    (SymSt1_halted c K st s j r7 r9)).
+  apply (SymSt2_step c K st s j r7 r9 Hj Heq).
+Qed.
+
+Lemma SymSt2_safe :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_run_safe 1 (SymSt1 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj Heq.
+  eapply lp_run_safe_one_step.
+  - apply (SymSt1_halted c K st s j r7 r9).
+  - rewrite (SymSt1_pc c K st s j r7 r9 Hj Heq).
+    rewrite (SymSt1_decode c K st s j r7 r9 55) by lia.
+    reflexivity.
+  - rewrite (SymSt1_pc c K st s j r7 r9 Hj Heq).
+    rewrite (SymSt1_decode c K st s j r7 r9 55) by lia.
+    reflexivity.
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma SymSt1_safe :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_run_safe 1 (ScanSt7 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj Heq.
+  eapply lp_run_safe_one_step.
+  - apply (ScanSt7_halted c K st s j r7 r9).
+  - rewrite (ScanSt7_pc_match c K st s j r7 r9 Hj Heq).
+    rewrite (ScanSt7_decode c K st s j r7 r9 54) by lia.
+    reflexivity.
+  - rewrite (ScanSt7_pc_match c K st s j r7 r9 Hj Heq).
+    rewrite (ScanSt7_decode c K st s j r7 r9 54) by lia.
+    reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma SymSt2_step_jmp :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_step (SymSt2 c K st s j r7 r9) = SymSt3 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Heq. unfold lp_step, SymSt3.
+  rewrite (SymSt2_pc c K st s j r7 r9 Hj Heq).
+  rewrite (SymSt2_decode c K st s j r7 r9 56) by lia.
+  reflexivity.
+Qed.
+
+Lemma SymSt3_step_neq :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 <> s ->
+    lp_step (SymSt3 c K st s j r7 r9) =
+    RetSt1 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hneq. unfold lp_step, RetSt1.
+  rewrite (SymSt3_pc_neq c K st s j r7 r9 Hj Heq Hneq).
+  rewrite (SymSt3_decode c K st s j r7 r9 79) by lia.
+  reflexivity.
+Qed.
+
+Lemma RetSt1_step_neq :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 <> s ->
+    lp_step (RetSt1 c K st s j r7 r9) =
+    RetSt2 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hneq. unfold lp_step, RetSt2.
+  rewrite (RetSt1_pc c K st s j r7 r9 Hj Heq Hneq).
+  rewrite (RetSt1_decode c K st s j r7 r9 80) by lia.
+  reflexivity.
+Qed.
+
+Lemma SymSt2_run_3_neq :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 <> s ->
+    lp_run 3 (SymSt2 c K st s j r7 r9) =
+    RetSt2 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hneq.
+  rewrite (lp_run_succ 2 (SymSt2 c K st s j r7 r9)
+    (SymSt2_halted c K st s j r7 r9)).
+  rewrite (SymSt2_step_jmp c K st s j r7 r9 Hj Heq).
+  rewrite (lp_run_succ 1 (SymSt3 c K st s j r7 r9)
+    (SymSt3_halted c K st s j r7 r9)).
+  rewrite (SymSt3_step_neq c K st s j r7 r9 Hj Heq Hneq).
+  rewrite (lp_run_succ 0 (RetSt1 c K st s j r7 r9)
+    (RetSt1_halted c K st s j r7 r9)).
+  rewrite (RetSt1_step_neq c K st s j r7 r9 Hj Heq Hneq).
+  reflexivity.
+Qed.
+
+Lemma SymSt2_safe_3_neq :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 <> s ->
+    lp_run_safe 3 (SymSt2 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hneq.
+  change (lp_run_safe (S 2) (SymSt2 c K st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_S.
+  - exact (SymSt2_halted c K st s j r7 r9).
+  - rewrite (SymSt2_pc c K st s j r7 r9 Hj Heq).
+    rewrite (SymSt2_decode c K st s j r7 r9 56) by lia. reflexivity.
+  - rewrite (SymSt2_pc c K st s j r7 r9 Hj Heq). reflexivity.
+  - apply LPInstrSide_jmp.
+    apply (SymSt2_k_neq3 c K st s j r7 r9 Hj Hneq).
+  - change (lp_run_safe 2 (SymSt3 c K st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_S.
+    + exact (SymSt3_halted c K st s j r7 r9).
+    + rewrite (SymSt3_pc_neq c K st s j r7 r9 Hj Heq Hneq).
+      rewrite (SymSt3_decode c K st s j r7 r9 79) by lia. reflexivity.
+    + rewrite (SymSt3_pc_neq c K st s j r7 r9 Hj Heq Hneq). reflexivity.
+    + apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+      rewrite (SymSt3_regN8 c K st s j r7 r9).
+      rewrite (SymSt3_regN13 c K st s j r7 r9).
+      rewrite Nat2N.id.
+      change (j + 1 < 2 ^ 32).
+      apply scan_succ_lt_two32_184. exact Hj.
+    + change (lp_run_safe 1 (RetSt1 c K st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_S.
+      * exact (RetSt1_halted c K st s j r7 r9).
+      * rewrite (RetSt1_pc c K st s j r7 r9 Hj Heq Hneq).
+        rewrite (RetSt1_decode c K st s j r7 r9 80) by lia. reflexivity.
+      * rewrite (RetSt1_pc c K st s j r7 r9 Hj Heq Hneq). reflexivity.
+      * apply LPInstrSide_jmp.
+        rewrite (RetSt1_k c K st s j r7 r9 Hj). lia.
+      * change (lp_run_safe 0 (RetSt2 c K st s j r7 r9) fixture_prog_full).
+        cbn. exact I.
+Qed.
+
+Lemma ScanSt_run_nine_match :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_run 9 (ScanSt c K st s j r7 r9) =
+    SymSt2 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Heq.
+  rewrite (lp_run_succ 8 (ScanSt c K st s j r7 r9)
+    (ScanSt_halted c K st s j r7 r9)).
+  rewrite (ScanSt1_step c K st s j r7 r9).
+  rewrite (lp_run_succ 7 (ScanSt1 c K st s j r7 r9)
+    (ScanSt1_halted c K st s j r7 r9)).
+  rewrite (ScanSt2_step c K st s j r7 r9).
+  rewrite (lp_run_succ 6 (ScanSt2 c K st s j r7 r9)
+    (ScanSt2_halted c K st s j r7 r9)).
+  rewrite (ScanSt3_step c K st s j r7 r9 Hj).
+  rewrite (lp_run_succ 5 (ScanSt3 c K st s j r7 r9)
+    (ScanSt3_halted c K st s j r7 r9)).
+  rewrite (ScanSt4_step c K st s j r7 r9 Hj).
+  rewrite (lp_run_succ 4 (ScanSt4 c K st s j r7 r9)
+    (ScanSt4_halted c K st s j r7 r9)).
+  rewrite (ScanSt5_step c K st s j r7 r9 Hj).
+  rewrite (lp_run_succ 3 (ScanSt5 c K st s j r7 r9)
+    (ScanSt5_halted c K st s j r7 r9)).
+  rewrite (ScanSt6_step c K st s j r7 r9 Hj).
+  rewrite (lp_run_succ 2 (ScanSt6 c K st s j r7 r9)
+    (ScanSt6_halted c K st s j r7 r9)).
+  rewrite (ScanSt7_step c K st s j r7 r9 Hj).
+  rewrite (lp_run_succ 1 (ScanSt7 c K st s j r7 r9)
+    (ScanSt7_halted c K st s j r7 r9)).
+  rewrite (SymSt1_step c K st s j r7 r9 Hj Heq).
+  rewrite (lp_run_succ 0 (SymSt1 c K st s j r7 r9)
+    (SymSt1_halted c K st s j r7 r9)).
+  rewrite (SymSt2_step c K st s j r7 r9 Hj Heq).
+  reflexivity.
+Qed.
+
+Lemma ScanSt_safe_nine_match :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_run_safe 9 (ScanSt c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj Heq.
+  change (lp_run_safe (1 + 8) (ScanSt c K st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 8).
+  - apply (ScanSt1_safe c K st s j r7 r9).
+  - rewrite (ScanSt1_run c K st s j r7 r9).
+    change (lp_run_safe (1 + 7) (ScanSt1 c K st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 7).
+    + apply (ScanSt2_safe c K st s j r7 r9 Hj).
+    + rewrite (ScanSt2_run c K st s j r7 r9 Hj).
+      change (lp_run_safe (1 + 6) (ScanSt2 c K st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 6).
+      * apply (ScanSt3_safe c K st s j r7 r9 Hj).
+      * rewrite (ScanSt3_run c K st s j r7 r9 Hj).
+        change (lp_run_safe (1 + 5) (ScanSt3 c K st s j r7 r9) fixture_prog_full).
+        eapply lp_run_safe_append with (a := 1) (b := 5).
+        -- apply (ScanSt4_safe c K st s j r7 r9 Hj).
+        -- rewrite (ScanSt4_run c K st s j r7 r9 Hj).
+          change (lp_run_safe (1 + 4) (ScanSt4 c K st s j r7 r9) fixture_prog_full).
+          eapply lp_run_safe_append with (a := 1) (b := 4).
+          ++ apply (ScanSt5_safe c K st s j r7 r9 Hj).
+          ++ rewrite (ScanSt5_run c K st s j r7 r9 Hj).
+            change (lp_run_safe (1 + 3) (ScanSt5 c K st s j r7 r9) fixture_prog_full).
+            eapply lp_run_safe_append with (a := 1) (b := 3).
+            ** apply (ScanSt6_safe c K st s j r7 r9 Hj).
+            ** rewrite (ScanSt6_run c K st s j r7 r9 Hj).
+              change (lp_run_safe (1 + 2) (ScanSt6 c K st s j r7 r9) fixture_prog_full).
+              eapply lp_run_safe_append with (a := 1) (b := 2).
+              --- apply (ScanSt7_safe c K st s j r7 r9 Hj).
+              --- rewrite (ScanSt7_run c K st s j r7 r9 Hj).
+                change (lp_run_safe (1 + 1) (ScanSt7 c K st s j r7 r9) fixture_prog_full).
+                eapply lp_run_safe_append with (a := 1) (b := 1).
+                +++ apply (SymSt1_safe c K st s j r7 r9 Hj Heq).
+                +++ rewrite (SymSt1_run c K st s j r7 r9 Hj Heq).
+                  change (lp_run_safe (1 + 0) (SymSt1 c K st s j r7 r9) fixture_prog_full).
+                  eapply lp_run_safe_append with (a := 1) (b := 0).
+                  *** apply (SymSt2_safe c K st s j r7 r9 Hj Heq).
+                  *** cbn. exact I.
+Qed.
+
+Lemma ScanSt_cycle_run_symbol_mismatch :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 <> s ->
+    exists r7' r9',
+      lp_run 12 (ScanSt c K st s j r7 r9) =
+      ScanSt c K st s (j + 1) r7' r9'.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hneq.
+  exists (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7),
+         (lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 9).
+  change (lp_run (9 + 3) (ScanSt c K st s j r7 r9) =
+          ScanSt c K st s (j + 1)
+            (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7)
+            (lget_regN (lp_reg (SymSt1 c K st s j r7 r9)) 9)).
+  rewrite (lp_run_add 9 3 (ScanSt c K st s j r7 r9)).
+  2: { rewrite (ScanSt_run_nine_match c K st s j r7 r9 Hj Heq).
+       exact (SymSt2_halted c K st s j r7 r9). }
+  rewrite (ScanSt_run_nine_match c K st s j r7 r9 Hj Heq).
+  rewrite (SymSt2_run_3_neq c K st s j r7 r9 Hj Heq Hneq).
+  apply (RetSt2_eq_ScanSt c K st s j r7 r9 Hj Heq Hneq).
+Qed.
+
+Lemma ScanSt_cycle_safe_symbol_mismatch :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 <> s ->
+    lp_run_safe 12 (ScanSt c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hneq.
+  change (lp_run_safe (9 + 3) (ScanSt c K st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 9) (b := 3).
+  - apply (ScanSt_safe_nine_match c K st s j r7 r9 Hj Heq).
+  - rewrite (ScanSt_run_nine_match c K st s j r7 r9 Hj Heq).
+    apply (SymSt2_safe_3_neq c K st s j r7 r9 Hj Heq Hneq).
+Qed.
+
+Lemma SymSt2_run_1_eq :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st ->
+    lp_run 1 (SymSt2 c K st s j r7 r9) = SymSt3 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Heq.
+  rewrite (lp_run_succ 0 (SymSt2 c K st s j r7 r9)
+    (SymSt2_halted c K st s j r7 r9)).
+  apply (SymSt2_step_jmp c K st s j r7 r9 Hj Heq).
+Qed.
+
+Lemma SymSt2_safe_1_eq :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 = s ->
+    lp_run_safe 1 (SymSt2 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hsym.
+  eapply lp_run_safe_one_step.
+  - apply (SymSt2_halted c K st s j r7 r9).
+  - rewrite (SymSt2_pc c K st s j r7 r9 Hj Heq).
+    rewrite (SymSt2_decode c K st s j r7 r9 56) by lia. reflexivity.
+  - rewrite (SymSt2_pc c K st s j r7 r9 Hj Heq).
+    rewrite (SymSt2_decode c K st s j r7 r9 56) by lia. reflexivity.
+  - apply LPInstrSide_jmp.
+    rewrite (SymSt2_k_eq c K st s j r7 r9 Hj Hsym). lia.
+Qed.
+
+Lemma ScanSt_run_ten_match :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 = s ->
+    lp_run 10 (ScanSt c K st s j r7 r9) = SymSt3 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hsym.
+  change (lp_run (9 + 1) (ScanSt c K st s j r7 r9) = SymSt3 c K st s j r7 r9).
+  rewrite (lp_run_add 9 1 (ScanSt c K st s j r7 r9)).
+  2: { rewrite (ScanSt_run_nine_match c K st s j r7 r9 Hj Heq).
+       exact (SymSt2_halted c K st s j r7 r9). }
+  rewrite (ScanSt_run_nine_match c K st s j r7 r9 Hj Heq).
+  apply (SymSt2_run_1_eq c K st s j r7 r9 Hj Heq).
+Qed.
+
+Lemma ScanSt_safe_ten_match :
+  forall c K st s j r7 r9, j < 184 -> j / 8 = st -> j mod 8 = s ->
+    lp_run_safe 10 (ScanSt c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj Heq Hsym.
+  change (lp_run_safe (9 + 1) (ScanSt c K st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 9) (b := 1).
+  - apply (ScanSt_safe_nine_match c K st s j r7 r9 Hj Heq).
+  - rewrite (ScanSt_run_nine_match c K st s j r7 r9 Hj Heq).
+    apply (SymSt2_safe_1_eq c K st s j r7 r9 Hj Heq Hsym).
+Qed.
+
+Print Assumptions ScanSt_run_nine_match.
+Print Assumptions ScanSt_cycle_run_symbol_mismatch.
+Print Assumptions ScanSt_run_ten_match.
