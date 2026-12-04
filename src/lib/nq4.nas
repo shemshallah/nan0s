@@ -14,6 +14,19 @@
 ;                      high nibble = q[16+j]  (signed 4-bit, value-8)
 ;   dequant(q[i]) = scale * (nibble - 8)
 ;
+; Q4_1 block (6 words = 24 payload bytes, expanded from GGUF's f16 d/m):
+;   word 0 f32 d, word 1 f32 m, words 2..5 16 packed bytes.
+;   Same nibble order as Q4_0; dequant(q[i]) = d*q + m, q unsigned 0..15.
+;
+; Q4_K super-block (36 words = 144 bytes, 256 weights):
+;   bytes 0..1   f16 super-scale d       bytes 2..3  f16 super-min dmin
+;   bytes 4..15  12 packed 6-bit scale/min bytes
+;   bytes 16..143 128 bytes, 256 4-bit weights
+; Dequant for sub-block j (32 weights) with scale s and min m:
+;   y = f16(d)*s*q - f16(dmin)*m, q in 0..15.
+; The nibble layout is llama.cpp's: each 64-weight group uses 32 qs bytes;
+; even sub-blocks take the low nibble, odd sub-blocks the high nibble.
+;
 ; Q8_0 block (9 words = 36 payload bytes):
 ;   word 0   f32 scale bits
 ;   words 1..8  32 signed bytes, 4 bytes/word, little-endian byte order.
@@ -25,6 +38,8 @@
 ; API:
 ;   nq_f16_to_f32 r1=u16 -> r1=f32 bits (exact; subnormal/inf/NaN included)
 ;   nq4_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 32)
+;   nq4_1_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 32)
+;   nq4k_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 256)
 ;   nq8_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 32)
 ;   nq4_dot32   r1=block r2=acts -> r1=f32 dot bits
 ;   nq8_dot32   r1=block r2=acts -> r1=f32 dot bits
@@ -124,6 +139,255 @@ nq4_d_low:
 nq4_d_bad:
   LA r1,0x7FC00000
 nq4_d_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; nq4_1_dequant r1=block (6-word expanded Q4_1) r2=index 0..31
+;   -> r1=f32 bits (0x7FC00000 when index >= 32).  y = d*q + m.
+nq4_1_dequant:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+16
+  ST r2,r0,#NQ_TMP+17
+  MOVI r3,32
+  CMP r2,r3
+  JMP[GE] @nq41_d_bad
+  ; q index: low nibble for 0..15, high nibble for 16..31
+  MOVI r3,16
+  CMP r2,r3
+  JMP[GE] @nq41_d_hi
+  ADD r4,r2,r0
+  ST r0,r0,#NQ_TMP+19
+  JMP @nq41_d_have
+nq41_d_hi:
+  SUB r4,r2,r3
+  MOVI r5,1
+  ST r5,r0,#NQ_TMP+19
+nq41_d_have:
+  ; byte address = block + (2 + (qidx>>2))*4 + (qidx&3)
+  SHR r6,r4,2
+  ADDI r6,r6,2
+  LD r7,r0,#NQ_TMP+16
+  ADD r6,r7,r6
+  LD r7,r6,0
+  MOVI r8,3
+  BOOL.8 r2,r4,r8
+  ADD r1,r7,r0
+  CALL @nq_byte
+  LD r2,r0,#NQ_TMP+19
+  CMP r2,r0
+  JMP[EQ] @nq41_d_low
+  SHR r1,r1,4
+nq41_d_low:
+  MOVI r2,0x0F
+  BOOL.8 r1,r1,r2
+  CVTIF r1,r1
+  LD r2,r0,#NQ_TMP+16
+  LD r2,r2,0
+  FMUL r1,r1,r2
+  LD r2,r0,#NQ_TMP+16
+  LD r2,r2,1
+  FADD r1,r1,r2
+  JMP @nq41_d_out
+nq41_d_bad:
+  LA r1,0x7FC00000
+nq41_d_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; nq4k_dequant r1=block (36-word Q4_K super-block) r2=index 0..255
+;   -> r1=f32 bits (0x7FC00000 when index >= 256).
+; The block is copied to NQ_TMP+40..+75 so byte extraction is uniform.
+.equ NQ4K_TMP   40
+.equ NQ4K_D     0x6050
+.equ NQ4K_DMIN     0x6051
+.equ NQ4K_SC     0x6052
+.equ NQ4K_MN     0x6053
+.equ NQ4K_J     0x6054
+.equ NQ4K_L     0x6055
+.equ NQ4K_PK     0x6056
+.equ NQ4K_Q     0x6057
+.equ NQ4K_QF     0x6058
+.equ NQ4K_DS     0x6059
+.equ NQ4K_MM     0x605A
+
+; r1=word index 0..35 r2=byte position 0..3 -> r1=byte
+nq4k_byte:
+  LA r3,#NQ_TMP
+  ADDI r3,r3,#NQ4K_TMP
+  ADD r1,r1,r3
+  LD r1,r1,0
+  JMP @nq_byte
+
+nq4k_dequant:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+0
+  ST r2,r0,#NQ_TMP+1
+  MOVI r3,256
+  CMP r2,r3
+  JMP[GE] @nq4k_bad
+
+  ; copy 36 words to scratch
+  LD r1,r0,#NQ_TMP+0
+  LA r3,#NQ_TMP
+  ADDI r3,r3,#NQ4K_TMP
+  MOVI r5,36
+nq4k_cp:
+  CMP r5,r0
+  JMP[EQ] @nq4k_cpd
+  LD r4,r1,0
+  ST r4,r3,0
+  ADD r1,r1,r13
+  ADD r3,r3,r13
+  SUB r5,r5,r13
+  JMP @nq4k_cp
+nq4k_cpd:
+
+  ; d = f16(bytes 0..1)
+  MOVI r1,0
+  MOVI r2,0
+  CALL @nq4k_byte
+  ST r1,r0,#NQ_TMP+2
+  MOVI r1,0
+  MOVI r2,1
+  CALL @nq4k_byte
+  SHL r1,r1,8
+  LD r3,r0,#NQ_TMP+2
+  BOOL.14 r1,r1,r3
+  CALL @nq_f16_to_f32
+  ST r1,r0,#NQ4K_D
+
+  ; dmin = f16(bytes 2..3)
+  MOVI r1,0
+  MOVI r2,2
+  CALL @nq4k_byte
+  ST r1,r0,#NQ_TMP+2
+  MOVI r1,0
+  MOVI r2,3
+  CALL @nq4k_byte
+  SHL r1,r1,8
+  LD r3,r0,#NQ_TMP+2
+  BOOL.14 r1,r1,r3
+  CALL @nq_f16_to_f32
+  ST r1,r0,#NQ4K_DMIN
+
+  ; j = index >> 5, l = index & 31
+  LD r1,r0,#NQ_TMP+1
+  SHR r2,r1,5
+  ST r2,r0,#NQ4K_J
+  MOVI r3,31
+  BOOL.8 r1,r1,r3
+  ST r1,r0,#NQ4K_L
+
+  ; 6-bit scale/min: j<4 uses scales[j] / scales[j+4];
+  ; j>=4 packs four high bits into scales[j-4] / scales[j].
+  LD r2,r0,#NQ4K_J
+  MOVI r3,4
+  CMP r2,r3
+  JMP[GE] @nq4k_sc_hi
+  MOVI r1,1
+  LD r2,r0,#NQ4K_J
+  CALL @nq4k_byte
+  MOVI r3,63
+  BOOL.8 r1,r1,r3
+  ST r1,r0,#NQ4K_SC
+  MOVI r1,2
+  LD r2,r0,#NQ4K_J
+  CALL @nq4k_byte
+  MOVI r3,63
+  BOOL.8 r1,r1,r3
+  ST r1,r0,#NQ4K_MN
+  JMP @nq4k_sc_d
+nq4k_sc_hi:
+  ; packed = scales[j+4] (word 3, byte j-4)
+  MOVI r1,3
+  LD r2,r0,#NQ4K_J
+  ADDI r2,r2,-4
+  CALL @nq4k_byte
+  ST r1,r0,#NQ4K_PK
+  ; scale = (packed & 15) | ((scales[j-4] >> 6) << 4)
+  MOVI r3,15
+  BOOL.8 r1,r1,r3
+  ST r1,r0,#NQ_TMP+2
+  MOVI r1,1
+  LD r2,r0,#NQ4K_J
+  ADDI r2,r2,-4
+  CALL @nq4k_byte
+  SHR r1,r1,6
+  SHL r1,r1,4
+  LD r3,r0,#NQ_TMP+2
+  BOOL.14 r1,r1,r3
+  ST r1,r0,#NQ4K_SC
+  ; min = (packed >> 4) | ((scales[j] >> 6) << 4)
+  LD r1,r0,#NQ4K_PK
+  SHR r1,r1,4
+  ST r1,r0,#NQ_TMP+2
+  MOVI r1,2
+  LD r2,r0,#NQ4K_J
+  CALL @nq4k_byte
+  SHR r1,r1,6
+  SHL r1,r1,4
+  LD r3,r0,#NQ_TMP+2
+  BOOL.14 r1,r1,r3
+  ST r1,r0,#NQ4K_MN
+nq4k_sc_d:
+
+  ; q byte = qs[32*(j/2) + l] at block byte 16 + that
+  LD r1,r0,#NQ4K_J
+  SHR r1,r1,1
+  SHL r1,r1,5
+  LD r2,r0,#NQ4K_L
+  ADD r1,r1,r2
+  ADDI r1,r1,16
+  SHR r2,r1,2
+  ST r2,r0,#NQ_TMP+2
+  MOVI r3,3
+  BOOL.8 r2,r1,r3
+  LD r1,r0,#NQ_TMP+2
+  CALL @nq4k_byte
+  ST r1,r0,#NQ4K_Q
+  ; odd sub-block uses the high nibble
+  LD r2,r0,#NQ4K_J
+  MOVI r3,1
+  BOOL.8 r2,r2,r3
+  CMP r2,r0
+  JMP[EQ] @nq4k_q_lo
+  LD r1,r0,#NQ4K_Q
+  SHR r1,r1,4
+  JMP @nq4k_q_done
+nq4k_q_lo:
+  LD r1,r0,#NQ4K_Q
+  MOVI r3,15
+  BOOL.8 r1,r1,r3
+nq4k_q_done:
+  CVTIF r1,r1
+  ST r1,r0,#NQ4K_QF
+  ; dscale = d * scale, mmin = dmin * min
+  LD r1,r0,#NQ4K_D
+  LD r2,r0,#NQ4K_SC
+  CVTIF r2,r2
+  FMUL r1,r1,r2
+  ST r1,r0,#NQ4K_DS
+  LD r1,r0,#NQ4K_DMIN
+  LD r2,r0,#NQ4K_MN
+  CVTIF r2,r2
+  FMUL r1,r1,r2
+  ST r1,r0,#NQ4K_MM
+  ; y = qf*dscale - mmin
+  LD r1,r0,#NQ4K_QF
+  LD r2,r0,#NQ4K_DS
+  FMUL r1,r1,r2
+  LD r2,r0,#NQ4K_MM
+  FSUB r1,r1,r2
+  JMP @nq4k_out
+nq4k_bad:
+  LA r1,0x7FC00000
+nq4k_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
