@@ -7045,10 +7045,14 @@ Proof.
 Qed.
 
 Lemma scan_succ_lt_two32N_184 :
-  forall j, j < 184 -> (N.of_nat (j + 1) < 2 ^ 32)%N.
+  forall j, j < 184 ->
+    (N.add (N.of_nat j) (N.of_nat 1) < two32)%N.
 Proof.
   intros j Hj. apply N_lt_two32_of_nat.
-  rewrite Nat2N.id. apply scan_lt_2048_lt_two32. lia.
+  rewrite N2Nat.inj_add.
+  rewrite Nat2N.id, Nat2N.id.
+  change (j + 1 < 2 ^ 32).
+  apply scan_lt_2048_lt_two32. lia.
 Qed.
 
 Lemma scan_mod32N_succ_184 :
