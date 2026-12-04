@@ -11,7 +11,14 @@ ST r2,r0,#W_CMPA
 ST r3,r0,#W_CMPB
 LD r4,r0,#R_FP
 ST r4,r0,#W_CMPOLD
-; push the two pointer arguments
+; Builtins take 32-bit pointer arguments; user comparators take low-first
+; pointer pairs because pointers are two-word values.
+LD r1,r0,#W_CMPFP
+CALL @sym_entry
+LD r2,r1,#SY_KIND
+MOVI r3,#SK_BUILTIN
+CMP r2,r3
+JMP[NE] @cc_func
 LD r5,r0,#R_SP
 LD r6,r0,#W_CMPA
 ST r6,r5,0
@@ -19,19 +26,11 @@ LD r6,r0,#W_CMPB
 ST r6,r5,1
 ADDI r5,r5,2
 ST r5,r0,#R_SP
-; operand = (2 words << 16) | symbol
 LD r6,r0,#W_CMPFP
 MOVI r7,2
 SHL r7,r7,16
 BOOL.14 r6,r6,r7
 ST r6,r0,#R_T0
-; builtins execute synchronously (no IR frame)
-LD r1,r0,#W_CMPFP
-CALL @sym_entry
-LD r2,r1,#SY_KIND
-MOVI r3,#SK_BUILTIN
-CMP r2,r3
-JMP[NE] @cc_func
 LD r1,r1,#SY_AUX
 MOVI r2,2
 CALL @ni_builtin
@@ -40,6 +39,22 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 cc_func:
+LD r5,r0,#R_SP
+LD r6,r0,#W_CMPA
+ST r6,r5,0
+MOVI r6,0
+ST r6,r5,1
+LD r6,r0,#W_CMPB
+ST r6,r5,2
+MOVI r6,0
+ST r6,r5,3
+ADDI r5,r5,4
+ST r5,r0,#R_SP
+LD r6,r0,#W_CMPFP
+MOVI r7,4
+SHL r7,r7,16
+BOOL.14 r6,r6,r7
+ST r6,r0,#R_T0
 CALL @ni_call
 LD r4,r0,#W_CMPOLD
 ST r4,r0,#W_IRYSTOP
@@ -173,15 +188,11 @@ JMP @bs_loop
 bs_found:
 LD r1,r0,#QS_P1
 CALL @ni_push
-SUB r14,r14,r13
-LD r15,r14,0
-RET
+JMP @nbi_d
 bs_none:
 MOVI r1,0
 CALL @ni_push
-SUB r14,r14,r13
-LD r15,r14,0
-RET
+JMP @nbi_d
 
 ncc_s_qsort:
 .str "qsort"

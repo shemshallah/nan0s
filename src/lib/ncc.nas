@@ -263,6 +263,7 @@
 .equ I_D2F     98
 .equ I_D2I     99
 .equ I_D2LL   100
+.equ I_SWAP2  101
 .equ CALB_SCRATCH 2700000
 
 ; symbol entry: 16 words
@@ -904,6 +905,7 @@
 .equ W_B64_HI  0xF0B05
 .equ W_B64_LO  0xF0B06
 .equ W_BID_SAVE 0xF0B07      ; builtin id during ni_builtin
+.equ W_IDXPTR   0xF0B08      ; pointer type across a subscript index
 .equ W_CALLSP    0xF07AB
 .equ W_CALLSAVE  0xF07AC
 .equ W_EXITCODE  0xF0474      ; last main()/exit() status, returned by ncc_run
@@ -2561,6 +2563,20 @@ JMP[GE] @tbw_none
 RET
 tbw_none:
 MOVI r2,0
+RET
+
+; px_kind64: r1=type kind -> r1=1 for long long or pointer pairs
+px_kind64:
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @pk64_y
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pk64_y
+MOVI r1,0
+RET
+pk64_y:
+MOVI r1,1
 RET
 
 ; ty_common: r1=a r2=b -> C usual arithmetic type
@@ -9834,11 +9850,17 @@ CALL @ty_base
 CALL @ty_ptr
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
 JMP @per_done
 per_func:
 LD r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
 JMP @per_done
 per_struct:
 ; struct/union values are represented by their byte address
@@ -9860,6 +9882,9 @@ MOVI r2,#TY_DOUBLE
 CMP r1,r2
 JMP[EQ] @pxcb_dbl
 MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @pxcb_ll
+MOVI r2,#TY_PTR
 CMP r1,r2
 JMP[EQ] @pxcb_ll
 JMP @pxcb_d
@@ -9889,6 +9914,9 @@ CALL @ty_kind
 MOVI r2,#TY_LL
 CMP r1,r2
 JMP[EQ] @pxd_two
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pxd_two
 MOVI r2,#TY_DOUBLE
 CMP r1,r2
 JMP[EQ] @pxd_two
@@ -9910,6 +9938,9 @@ ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
 CALL @ty_kind
 MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @pxl_ll
+MOVI r2,#TY_PTR
 CMP r1,r2
 JMP[EQ] @pxl_ll
 MOVI r2,#TY_DOUBLE
@@ -9990,6 +10021,9 @@ ST r2,r0,#W_TY_COUNT
 LD r1,r0,#W_TY_ID
 CALL @ty_kind
 MOVI r3,#TY_LL
+CMP r1,r3
+JMP[EQ] @pxs_ll
+MOVI r3,#TY_PTR
 CMP r1,r3
 JMP[EQ] @pxs_ll
 MOVI r3,#TY_DOUBLE
@@ -10137,19 +10171,26 @@ JMP[EQ] @pxc_double
 LD r1,r0,#W_TY_KIND
 CMP r1,r2
 JMP[EQ] @pxc_double
-MOVI r2,#TY_LL
+; 64-bit pair kinds: long long and pointer
 LD r1,r0,#W_TY_BASE
-CMP r1,r2
-JMP[NE] @pxc_not_lldst
+CALL @px_kind64
+ST r1,r0,#W_TY_TMP
 LD r1,r0,#W_TY_KIND
-CMP r1,r2
-JMP[EQ] @pxc_done
+CALL @px_kind64
+ST r1,r0,#W_TY_COUNT
+LD r2,r0,#W_TY_TMP
+CMP r2,r0
+JMP[EQ] @pxc_target_not64
+LD r1,r0,#W_TY_COUNT
+CMP r1,r0
+JMP[NE] @pxc_done
 JMP @pxc_to_ll
+pxc_target_not64:
+LD r1,r0,#W_TY_COUNT
+CMP r1,r0
+JMP[EQ] @pxc_not_lldst
+JMP @pxc_from_ll
 pxc_not_lldst:
-LD r1,r0,#W_TY_KIND
-MOVI r2,#TY_LL
-CMP r1,r2
-JMP[EQ] @pxc_from_ll
 MOVI r2,#TY_FLOAT
 LD r1,r0,#W_TY_KIND
 CMP r1,r2
@@ -10514,6 +10555,9 @@ LD r1,r14,0
 ADD r2,r1,r0
 LA r1,#I_PUSH
 CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
 MOVI r1,#T_CHAR
 CALL @ty_ptr
 ST r1,r0,#W_ETYPE
@@ -10523,6 +10567,9 @@ pp_wstring:
 CALL @str_add_cur_wide
 ADD r2,r1,r0
 LA r1,#I_PUSH
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
 CALL @ir_emit
 MOVI r1,#T_INT
 CALL @ty_ptr
@@ -10595,6 +10642,9 @@ ST r1,r0,#W_ETYPE
 LD r2,r0,#W_FPSYM
 LA r1,#I_PUSH
 CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
 ST r0,r0,#W_LVAL
 CALL @p_adv
 JMP @pp_done
@@ -10616,6 +10666,9 @@ CALL @ty_ptr
 ST r1,r0,#W_ETYPE
 LD r2,r0,#W_FPSYM
 LA r1,#I_PUSH
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
 CALL @ir_emit
 ST r0,r0,#W_LVAL
 CALL @p_adv
@@ -10748,10 +10801,14 @@ MOVI r1,#T_FLOAT
 ST r1,r0,#W_ETYPE
 pp_arg_no_bcast:
 CALL @px_arg_cast
+CALL @px_builtin_ptr_arg
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_LL
 MOVI r3,1
+CMP r1,r2
+JMP[EQ] @pp_w2
+MOVI r2,#TY_PTR
 CMP r1,r2
 JMP[EQ] @pp_w2
 MOVI r2,#TY_DOUBLE
@@ -10816,8 +10873,10 @@ ppcv_g:
 ADD r1,r2,r0
 CALL @px_addr_g
 ppcv_ld:
-LA r1,#I_LOAD
-MOVI r2,#SZ_32
+LA r1,#I_LLOAD
+CALL @ir_op
+LA r1,#I_LLTRUNC
+MOVI r2,0
 CALL @ir_emit
 LA r1,#I_CALLI
 LD r2,r0,#W_FPNP
@@ -10947,6 +11006,9 @@ LD r1,r0,#W_TY_ID
 CALL @ty_kind
 MOVI r2,#TY_LL
 MOVI r3,4
+CMP r1,r2
+JMP[EQ] @pva_e8
+MOVI r2,#TY_PTR
 CMP r1,r2
 JMP[EQ] @pva_e8
 MOVI r2,#TY_DOUBLE
@@ -11342,6 +11404,7 @@ MOVI r1,67
 CALL @p_err
 pxf_idx_ok:
 LD r1,r0,#W_ETYPE
+ST r1,r0,#W_IDXPTR
 CALL @ty_base
 ST r1,r0,#W_TY_ID
 ST r1,r0,#W_IDXTYPE
@@ -11358,15 +11421,15 @@ ST r1,r0,#W_IDXTYPE
 MOVI r1,#P_RBRACK
 MOVI r2,33
 CALL @p_expect_p
-LD r1,r0,#W_IDXTYPE
-CALL @ty_size
-ADD r2,r1,r0
-LA r1,#I_PUSH
+; pointer + index uses the pair-aware binary path, then drops the high
+; word to form the one-word lvalue address.
+MOVI r1,#BIN_ADD
+LD r2,r0,#W_IDXPTR
+LD r3,r0,#W_ETYPE
+CALL @p_binop
+LA r1,#I_LLTRUNC
+MOVI r2,0
 CALL @ir_emit
-LA r1,#I_MUL
-CALL @ir_op
-LA r1,#I_ADD
-CALL @ir_op
 LD r1,r0,#W_IDXTYPE
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
@@ -11419,6 +11482,9 @@ JMP[EQ] @pxf_arrow_ok
 MOVI r1,68
 CALL @p_err
 pxf_arrow_ok:
+LA r1,#I_LLTRUNC
+MOVI r2,0
+CALL @ir_emit
 LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_TY_TMP
@@ -11457,6 +11523,9 @@ LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_CALLFTYPE
 ST r0,r0,#W_CALLSYM
+LA r1,#I_LLTRUNC
+MOVI r2,0
+CALL @ir_emit
 CALL @p_adv
 ST r0,r0,#W_ARGIDX
 ST r0,r14,0
@@ -11471,10 +11540,14 @@ CALL @p_assign
 CALL @px_call_pop
 CALL @p_emit_rv
 CALL @px_arg_cast
+CALL @px_builtin_ptr_arg
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_LL
 MOVI r3,1
+CMP r1,r2
+JMP[EQ] @pxf_w2
+MOVI r2,#TY_PTR
 CMP r1,r2
 JMP[EQ] @pxf_w2
 MOVI r2,#TY_DOUBLE
@@ -11538,6 +11611,9 @@ CALL @px_emit_load
 LD r1,r0,#W_TY_ID
 CALL @ty_kind
 MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @pxf_ll
+MOVI r2,#TY_PTR
 CMP r1,r2
 JMP[EQ] @pxf_ll
 MOVI r2,#TY_DOUBLE
@@ -11772,7 +11848,11 @@ CMP r1,r2
 JMP[EQ] @pu_lnot_d
 MOVI r2,#TY_LL
 CMP r1,r2
+JMP[EQ] @pu_lnot_ll
+MOVI r2,#TY_PTR
+CMP r1,r2
 JMP[NE] @pu_lnot_i
+pu_lnot_ll:
 LA r1,#I_LLBOOL
 MOVI r2,0
 CALL @ir_emit
@@ -11842,6 +11922,9 @@ LD r1,r0,#W_LTYPE
 CALL @ty_ptr
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
 JMP @pu_done
 pu_deref:
 CALL @p_adv
@@ -11859,6 +11942,9 @@ JMP[EQ] @pu_deref_ok
 MOVI r1,68
 CALL @p_err
 pu_deref_ok:
+LA r1,#I_LLTRUNC
+MOVI r2,0
+CALL @ir_emit
 LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_LTYPE
@@ -12202,6 +12288,9 @@ CALL @ty_kind
 MOVI r2,#TY_LL
 CMP r1,r2
 JMP[EQ] @pu_inc_ll
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pu_inc_ll
 MOVI r2,#TY_DOUBLE
 CMP r1,r2
 JMP[EQ] @pu_inc_dbl
@@ -12319,17 +12408,16 @@ JMP[EQ] @pb_pl_add
 MOVI r2,#BIN_SUB
 CMP r1,r2
 JMP[EQ] @pb_pl_sub
-JMP @pb_cmp_emit
+JMP @pb_ptr_cmp
 pb_pl_add:
-; a size_t / long long offset is a two-word pair; the guest address is
-; 32-bit, so drop the high word before the 32-bit scale/add.
 MOVI r2,#TY_LL
 LD r1,r0,#W_TY_COUNT
 CMP r1,r2
-JMP[NE] @pb_pla_i32
-LA r1,#I_POP
-CALL @ir_op
-pb_pla_i32:
+JMP[EQ] @pb_pla_pair
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pb_pla_pair
+; one-word offset: scale, widen to a pair, add
 ADDI r3,r14,-2
 LD r1,r3,0
 CALL @px_step_size
@@ -12338,8 +12426,28 @@ LA r1,#I_PUSH
 CALL @ir_emit
 LA r1,#I_MUL
 CALL @ir_op
-LA r1,#I_ADD
-CALL @ir_op
+LA r1,#I_LLEXT
+MOVI r2,0
+CALL @ir_emit
+JMP @pb_pla_op
+pb_pla_pair:
+; offset already a pair: scale the pair by the element size
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @px_step_size
+ADD r2,r1,r0
+LA r1,#I_PUSH
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_MUL
+CALL @ir_emit
+pb_pla_op:
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
 ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
@@ -12352,10 +12460,8 @@ JMP[EQ] @pb_pp_diff
 MOVI r2,#TY_LL
 LD r1,r0,#W_TY_COUNT
 CMP r1,r2
-JMP[NE] @pb_pls_i32
-LA r1,#I_POP
-CALL @ir_op
-pb_pls_i32:
+JMP[EQ] @pb_pls_pair
+; one-word offset
 ADDI r3,r14,-2
 LD r1,r3,0
 CALL @px_step_size
@@ -12364,24 +12470,48 @@ LA r1,#I_PUSH
 CALL @ir_emit
 LA r1,#I_MUL
 CALL @ir_op
-LA r1,#I_SUB
-CALL @ir_op
-ADDI r3,r14,-2
-LD r1,r3,0
-ST r1,r0,#W_ETYPE
-JMP @pb_done
-pb_pp_diff:
-LA r1,#I_SUB
-CALL @ir_op
+LA r1,#I_LLEXT
+MOVI r2,0
+CALL @ir_emit
+JMP @pb_pls_op
+pb_pls_pair:
 ADDI r3,r14,-2
 LD r1,r3,0
 CALL @px_step_size
 ADD r2,r1,r0
 LA r1,#I_PUSH
 CALL @ir_emit
-LA r1,#I_DIV
-CALL @ir_op
-MOVI r1,#T_INT
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_MUL
+CALL @ir_emit
+pb_pls_op:
+LA r1,#I_LLOP
+MOVI r2,#BIN_SUB
+CALL @ir_emit
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+JMP @pb_done
+pb_pp_diff:
+LA r1,#I_LLOP
+MOVI r2,#BIN_SUB
+CALL @ir_emit
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @px_step_size
+ADD r2,r1,r0
+LA r1,#I_PUSH
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_DIV
+CALL @ir_emit
+MOVI r1,#T_LONGLONG
 ST r1,r0,#W_ETYPE
 JMP @pb_done
 pb_rptr:
@@ -12390,21 +12520,40 @@ LD r1,r3,0
 MOVI r2,#BIN_ADD
 CMP r1,r2
 JMP[EQ] @pb_rp_add
+MOVI r2,#BIN_LT
+CMP r1,r2
+JMP[EQ] @pb_ptr_cmp
+MOVI r2,#BIN_GT
+CMP r1,r2
+JMP[EQ] @pb_ptr_cmp
+MOVI r2,#BIN_LE
+CMP r1,r2
+JMP[EQ] @pb_ptr_cmp
+MOVI r2,#BIN_GE
+CMP r1,r2
+JMP[EQ] @pb_ptr_cmp
+MOVI r2,#BIN_EQ
+CMP r1,r2
+JMP[EQ] @pb_ptr_cmp
+MOVI r2,#BIN_NE
+CMP r1,r2
+JMP[EQ] @pb_ptr_cmp
 MOVI r1,69
 CALL @p_err
 pb_rp_add:
-; stack [low, high, ptr] when the integer is a size_t pair; move the high
-; word out of the middle, then use the low word as the offset.
+; left integer (one word or pair) + right pointer pair
 MOVI r2,#TY_LL
 LD r1,r0,#W_TY_KIND
 CMP r1,r2
-JMP[NE] @pb_rpa_i32
-LA r1,#I_SWAP
-CALL @ir_op
-LA r1,#I_POP
-CALL @ir_op
-pb_rpa_i32:
-LA r1,#I_SWAP
+JMP[EQ] @pb_rpa_pair
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pb_rpa_pair
+LA r1,#I_LLEXT
+MOVI r2,2
+CALL @ir_emit
+pb_rpa_pair:
+LA r1,#I_SWAP2
 CALL @ir_op
 ADDI r3,r14,-1
 LD r1,r3,0
@@ -12412,12 +12561,50 @@ CALL @px_step_size
 ADD r2,r1,r0
 LA r1,#I_PUSH
 CALL @ir_emit
-LA r1,#I_MUL
-CALL @ir_op
-LA r1,#I_ADD
-CALL @ir_op
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_MUL
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
 ADDI r3,r14,-1
 LD r1,r3,0
+ST r1,r0,#W_ETYPE
+JMP @pb_done
+pb_ptr_cmp:
+; widen a one-word side, then compare the two pairs as unsigned.
+MOVI r2,#TY_LL
+LD r1,r0,#W_TY_COUNT
+CMP r1,r2
+JMP[EQ] @pb_pc_right_pair
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pb_pc_right_pair
+LA r1,#I_LLEXT
+MOVI r2,0
+CALL @ir_emit
+pb_pc_right_pair:
+MOVI r2,#TY_LL
+LD r1,r0,#W_TY_KIND
+CMP r1,r2
+JMP[EQ] @pb_pc_left_pair
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pb_pc_left_pair
+LA r1,#I_LLEXT
+MOVI r2,2
+CALL @ir_emit
+pb_pc_left_pair:
+ADDI r3,r14,-3
+LD r2,r3,0
+LA r3,0x100
+ADD r2,r2,r3
+LA r1,#I_LLOP
+CALL @ir_emit
+MOVI r1,#T_INT
 ST r1,r0,#W_ETYPE
 JMP @pb_done
 pb_scalar:
@@ -17154,6 +17341,9 @@ CALL @ty_kind
 MOVI r2,#TY_LL
 CMP r1,r2
 JMP[EQ] @pxre_two
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pxre_two
 MOVI r2,#TY_DOUBLE
 CMP r1,r2
 JMP[EQ] @pxre_two
@@ -17178,6 +17368,9 @@ ADD r14,r14,r13
 LD r1,r0,#W_FUNCRET
 CALL @ty_kind
 MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @pxrz_two
+MOVI r2,#TY_PTR
 CMP r1,r2
 JMP[EQ] @pxrz_two
 MOVI r2,#TY_DOUBLE
@@ -17227,6 +17420,35 @@ LD r3,r2,1
 ST r3,r0,#W_CALLSYM
 LD r3,r2,2
 ST r3,r0,#W_CALLFTYPE
+RET
+
+; px_builtin_ptr_arg: builtins keep 32-bit pointer arguments (low word only).
+; The caller's pointer value is already a low-first pair; drop the high word
+; before the builtin's one-word argument list is counted.
+px_builtin_ptr_arg:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_CALLSYM
+CMP r1,r0
+JMP[EQ] @pbpa_d
+CALL @sym_entry
+LD r2,r1,#SY_KIND
+MOVI r3,#SK_BUILTIN
+CMP r2,r3
+JMP[NE] @pbpa_d
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pbpa_d
+LA r1,#I_LLTRUNC
+MOVI r2,0
+CALL @ir_emit
+MOVI r1,#T_UINT
+ST r1,r0,#W_ETYPE
+pbpa_d:
+SUB r14,r14,r13
+LD r15,r14,0
 RET
 
 ; px_arg_cast: cast the current call argument to its declared parameter type
@@ -18128,22 +18350,30 @@ ST r0,r0,#W_IRYSTOP
 ST r0,r0,#W_ALARM
 CALL @p_expr
 CALL @p_emit_rv
+; capture the result width before the IR loop: the interpreter uses its own
+; scratch globals and may not preserve W_ETYPE.
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+ST r1,r0,#W_TY_TMP
 LA r1,#I_HALT
 MOVI r2,0
 CALL @ir_emit
 LD r1,r0,#W_CNST_START
 ST r1,r0,#R_IP
 CALL @ncc_ir_loop
-; sizeof/_Alignof yield a two-word size_t; keep the low word for the
-; static-assert test and discard the high word.
-LD r1,r0,#W_ETYPE
-CALL @ty_kind
+LD r1,r0,#W_TY_TMP
 MOVI r2,#TY_LL
 CMP r1,r2
-JMP[NE] @pce_one
+JMP[EQ] @pce_two
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pce_two
 CALL @ni_pop
-pce_one:
+JMP @pce_store
+pce_two:
 CALL @ni_pop
+CALL @ni_pop
+pce_store:
 ST r1,r0,#W_ISO_TMP
 LD r1,r0,#W_CNST_START
 ST r1,r0,#W_IRPC
@@ -23893,6 +24123,13 @@ nbi_zero:
 MOVI r1,0
 CALL @ni_push
 nbi_d:
+LD r2,r0,#W_BUILTIN_RETKIND
+MOVI r3,#TY_PTR
+CMP r2,r3
+JMP[NE] @nbi_no_ptrret
+MOVI r1,0
+CALL @ni_push
+nbi_no_ptrret:
 LD r1,r0,#W_BID_SAVE
 CALL @ni_size_ret
 SUB r14,r14,r13
@@ -24108,6 +24345,9 @@ JMP[EQ] @ncl_copy_agg
 LD r1,r0,#W_TY_RET
 CALL @ty_kind
 MOVI r3,#TY_LL
+CMP r1,r3
+JMP[EQ] @ncl_copy_ll
+MOVI r3,#TY_PTR
 CMP r1,r3
 JMP[EQ] @ncl_copy_ll
 MOVI r3,#TY_DOUBLE
@@ -24638,7 +24878,24 @@ JMP[EQ] @nil_d2i
 MOVI r2,#I_D2LL
 CMP r1,r2
 JMP[EQ] @nil_d2ll
+MOVI r2,#I_SWAP2
+CMP r1,r2
+JMP[EQ] @nil_swap2
 JMP @nil_bad
+
+nil_swap2:
+; swap the top two low-first 64-bit pairs: [a,b] -> [b,a]
+LD r2,r0,#R_SP
+ADDI r2,r2,-4
+LD r3,r2,0
+LD r4,r2,1
+LD r5,r2,2
+LD r6,r2,3
+ST r5,r2,0
+ST r6,r2,1
+ST r3,r2,2
+ST r4,r2,3
+JMP @nil_again
 
 nil_words:
 LD r1,r0,#R_T0
