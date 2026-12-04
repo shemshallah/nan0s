@@ -285,3 +285,37 @@ NSCHED AP PASS cpus=2
 
 `nansched_mp_gate` (2/4 logical CPUs), `nansched_native_gate`, `nansmp_gate`
 (2/4 real APs), and the seven block-path gates remain green.
+
+## KV/NUMA-aware steal (2026-12-04)
+
+Task records now use the existing payload words:
+
+```
++13  KV slab id      +14  KV bytes      +15  NUMA node
+```
+
+The context carries `+18 node map` (a per-CPU word array, 0 = none) and
+`+19` node-aware steal count.  New APIs:
+
+- `nsched_kv(ctx,id,slab,bytes,node)` / `nsched_kv_get(ctx,id,out3)`;
+- `nsched_node_map(ctx,base)` (zeroes the per-CPU map, 0 disables);
+- `nsched_cpu_node(ctx,cpu,node)`.
+
+`nsched_steal` still requires an empty thief queue.  When a node map exists
+it scans victim queues (starting at thief+1) for an affinity-eligible task
+whose `KVNODE` equals the thief's node:
+
+1. pass 1 accepts `deadline == 0` (no deadline) or `deadline > tick`;
+2. pass 2 accepts any deadline (expired tasks still migrate by node).
+
+A match is removed from the victim queue under its lock, enqueued on the
+thief, and counted in `C_KVSTEALS`.  If both passes miss -- or no node map is
+configured -- the original FIFO head loop runs unchanged, so legacy contexts
+keep their exact steal order and counters.
+
+`src/tests/nansched_kv_test.nas` / `tools/nansched_kv_gate.sh` prove six
+scenarios: same-node task with slack past an older other-node head; expired
+same-node head skipped for a live same-node task; both tasks expired so pass 2
+picks the same node; an affinity-ineligible head skipped; no-map FIFO
+fallback; and empty victims.  The gate emits exactly `O`, and
+`nansched_mp_gate` (2/4 logical CPUs) remains green on the legacy path.

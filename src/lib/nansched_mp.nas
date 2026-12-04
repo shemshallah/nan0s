@@ -31,7 +31,7 @@
 ;   +9  mig_to      last/desired target CPU
 ;   +10 epoch       migration epoch when last moved
 ;   +11 magic       0x4E53 ("NS")
-;   +12..+15        caller payload
+;   +12 quantum   +13 KV slab   +14 KV bytes   +15 KV node
 ;
 ; Context (caller supplied, NSD_C_WORDS header words + 8 stats words/CPU):
 ;
@@ -39,7 +39,8 @@
 ;   +4 ops table   +5 tick        +6 epoch       +7 pushes
 ;   +8 pops        +9 steals      +10 migrations +11 affinity rejects
 ;   +12 budgets    +13 deadlines  +14 preempts   +15 migration requests
-;   +16 ipis       +17 nc_base (0 = default 0x400000)   +18..19 reserved
+;   +16 ipis       +17 nc_base (0 = default 0x400000)
+;   +18 node map (per-CPU, 0 = none)   +19 KV-node steals
 ;   +20 per-CPU stats (8 words each)
 ;
 ; Per-CPU stats: +0 pushes, +1 pops, +2 steals in, +3 steals out,
@@ -113,6 +114,8 @@
 .equ NSD_C_MIGREQ   15
 .equ NSD_C_IPIS     16
 .equ NSD_C_NCBASE   17
+.equ NSD_C_NODEMAP  18
+.equ NSD_C_KVSTEALS 19
 .equ NSD_C_STATS    20
 .equ NSD_C_WORDS    20
 .equ NSD_S_WORDS    8
@@ -151,6 +154,9 @@
 .equ NSD_T_EPOCH     10
 .equ NSD_T_MAGIC     11
 .equ NSD_T_QUANTUM   12
+.equ NSD_T_KVSLAB    13
+.equ NSD_T_KVBYTES   14
+.equ NSD_T_KVNODE    15
 .equ NSD_T_WORDS     16
 .equ NSD_MAGIC       0x4E53
 
@@ -848,6 +854,90 @@ nsd_dl_out:
   RET
 
 ; ---------------------------------------------------------------------------
+; nsched_kv ctx,id,slab,bytes,node -> 0/3.
+nsched_kv:
+  CMP r1,r0
+  JMP[EQ] @nsd_kv_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_kv_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  ST r3,r6,#NSD_T_KVSLAB
+  ST r4,r6,#NSD_T_KVBYTES
+  ST r5,r6,#NSD_T_KVNODE
+  MOVI r1,0
+  RET
+nsd_kv_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_kv_get ctx,id,out(3) -> 0/3.
+nsched_kv_get:
+  CMP r1,r0
+  JMP[EQ] @nsd_kvg_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_kvg_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  LD r7,r6,#NSD_T_KVSLAB
+  ST r7,r3,0
+  LD r7,r6,#NSD_T_KVBYTES
+  ST r7,r3,1
+  LD r7,r6,#NSD_T_KVNODE
+  ST r7,r3,2
+  MOVI r1,0
+  RET
+nsd_kvg_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_node_map ctx,base -> 0/3.  base is a cpus-word per-CPU node array.
+nsched_node_map:
+  CMP r1,r0
+  JMP[EQ] @nsd_nm_bad
+  ST r2,r1,#NSD_C_NODEMAP
+  CMP r2,r0
+  JMP[EQ] @nsd_nm_ok
+  LD r3,r1,#NSD_C_CPUS
+  MOVI r4,0
+nsd_nm_zero:
+  CMP r4,r3
+  JMP[GE] @nsd_nm_ok
+  ADD r5,r2,r4
+  ST r0,r5,0
+  ADDI r4,r4,1
+  JMP @nsd_nm_zero
+nsd_nm_ok:
+  MOVI r1,0
+  RET
+nsd_nm_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_cpu_node ctx,cpu,node -> 0/3.
+nsched_cpu_node:
+  CMP r1,r0
+  JMP[EQ] @nsd_cn_bad
+  LD r4,r1,#NSD_C_CPUS
+  CMP r2,r4
+  JMP[GE] @nsd_cn_bad
+  LD r5,r1,#NSD_C_NODEMAP
+  CMP r5,r0
+  JMP[EQ] @nsd_cn_bad
+  ADD r5,r5,r2
+  ST r3,r5,0
+  MOVI r1,0
+  RET
+nsd_cn_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
 ; nsched_push ctx,cpu,id -> 0/1/2/3.
 nsched_push:
   ST r15,r14,0
@@ -1473,8 +1563,131 @@ nsd_mig_out:
   LD r15,r14,0
   RET
 
+; nsd_steal_node ctx,thief,mode -> id / NSD_NONE; r2=victim / NSD_NONE.
+; Scans all victim queues for an affinity-compatible task whose KV node equals
+; the thief's node.  mode 1 also requires positive deadline slack (deadline=0
+; means no deadline); mode 2 accepts any slack.  The task is removed from the
+; victim queue under its lock; the caller inserts it on the thief.
+nsd_steal_node:
+  ST r15,r14,0
+  ADDI r14,r14,#NSD_SFRAME
+  ST r1,r14,1
+  ST r2,r14,2
+  ST r3,r14,3
+  LD r4,r1,#NSD_C_NODEMAP
+  ST r4,r14,12
+  MOVI r5,0
+  CMP r4,r0
+  JMP[EQ] @sn_node
+  ADD r4,r4,r2
+  LD r5,r4,0
+sn_node:
+  ST r5,r14,4
+  LD r5,r1,#NSD_C_TICK
+  ST r5,r14,5
+  MOVI r6,1
+  ST r6,r14,6
+sn_victim:
+  LD r6,r14,6
+  LD r1,r14,1
+  LD r7,r1,#NSD_C_CPUS
+  CMP r6,r7
+  JMP[GE] @sn_none
+  LD r8,r14,2
+  ADD r7,r8,r6
+  LD r9,r1,#NSD_C_CPUS
+  CMP r7,r9
+  JMP[LT] @sn_v_ok
+  SUB r7,r7,r9
+sn_v_ok:
+  CMP r7,r8
+  JMP[EQ] @sn_next
+  ST r7,r14,7
+  LD r1,r14,1
+  ADD r2,r7,r0
+  CALL @nsd_lock
+  LD r1,r14,1
+  ADD r2,r7,r0
+  CALL @nsd_nc
+  ST r1,r14,11
+  LD r3,r1,#NC_QHEAD
+  ST r3,r14,10
+sn_walk:
+  LD r3,r14,10
+  CMP r3,r0
+  JMP[EQ] @sn_unlock_next
+  SUB r4,r3,r13
+  ST r4,r14,8
+  LD r1,r14,1
+  ADD r2,r4,r0
+  CALL @nsd_rec
+  ST r1,r14,9
+  LD r1,r14,2
+  CALL @nsd_cpu_bit
+  ST r1,r14,14
+  LD r3,r14,9
+  LD r3,r3,#NSD_T_AFF
+  LD r4,r14,14
+  BOOL.8 r5,r3,r4
+  CMP r5,r0
+  JMP[EQ] @sn_walk_next
+  LD r3,r14,9
+  LD r3,r3,#NSD_T_KVNODE
+  LD r4,r14,4
+  CMP r3,r4
+  JMP[NE] @sn_walk_next
+  LD r3,r14,3
+  MOVI r4,1
+  CMP r3,r4
+  JMP[NE] @sn_found
+  LD r3,r14,9
+  LD r3,r3,#NSD_T_DEADLINE
+  CMP r3,r0
+  JMP[EQ] @sn_found
+  LD r4,r14,5
+  CMP r3,r4
+  JMP[LE] @sn_walk_next
+sn_found:
+  LD r1,r14,1
+  LD r2,r14,7
+  LD r3,r14,8
+  CALL @nsd_remove_locked
+  LD r1,r14,1
+  LD r2,r14,7
+  CALL @nsd_unlock
+  LD r1,r14,1
+  LD r3,r1,#NSD_C_KVSTEALS
+  ADD r3,r3,r13
+  ST r3,r1,#NSD_C_KVSTEALS
+  LD r1,r14,8
+  LD r2,r14,7
+  JMP @sn_out
+sn_walk_next:
+  LD r3,r14,9
+  LD r3,r3,#NSD_T_NEXT
+  ST r3,r14,10
+  JMP @sn_walk
+sn_unlock_next:
+  LD r1,r14,1
+  LD r2,r14,7
+  CALL @nsd_unlock
+sn_next:
+  LD r6,r14,6
+  ADD r6,r6,r13
+  ST r6,r14,6
+  JMP @sn_victim
+sn_none:
+  MOVI r1,#NSD_NONE
+  MOVI r2,#NSD_NONE
+sn_out:
+  ADDI r14,r14,#NSD_SFRAME_NEG
+  LD r15,r14,0
+  RET
+
 ; ---------------------------------------------------------------------------
 ; nsched_steal ctx,cpu -> id / NSD_NONE / NSD_BAD.  The thief must be empty.
+; With a node map it first steals a same-node task with deadline slack, then
+; any same-node task, then falls back to the legacy FIFO head.
 nsched_steal:
   ST r15,r14,0
   ADDI r14,r14,#NSD_FRAME
@@ -1497,6 +1710,28 @@ nsched_steal:
   LD r3,r1,#NC_QCOUNT
   CMP r3,r0
   JMP[NE] @nsd_st_none
+  ; Node-aware scan only when a node map is configured; otherwise the legacy
+  ; FIFO head steal is preserved exactly.
+  LD r1,r14,8
+  LD r3,r1,#NSD_C_NODEMAP
+  CMP r3,r0
+  JMP[EQ] @nsd_st_legacy
+  ; prefer same-KV-node tasks; pass 1 requires deadline slack, pass 2 does not
+  LD r1,r14,8
+  LD r2,r14,9
+  MOVI r3,1
+  CALL @nsd_steal_node
+  MOVI r4,#NSD_NONE
+  CMP r1,r4
+  JMP[NE] @nsd_st_scanned
+  LD r1,r14,8
+  LD r2,r14,9
+  MOVI r3,2
+  CALL @nsd_steal_node
+  MOVI r4,#NSD_NONE
+  CMP r1,r4
+  JMP[NE] @nsd_st_scanned
+nsd_st_legacy:
   MOVI r3,1
   ST r3,r14,10
 nsd_st_loop:
@@ -1585,6 +1820,14 @@ nsd_st_take:
   MOVI r2,#NSD_C_AFFREJ
   CALL @nsd_stat_global
   JMP @nsd_st_next
+nsd_st_scanned:
+  ST r1,r14,15
+  ST r2,r14,11
+  LD r1,r14,8
+  LD r2,r14,15
+  CALL @nsd_rec
+  ST r1,r14,14
+  JMP @nsd_st_insert
 nsd_st_insert:
   LD r1,r14,8
   LD r2,r14,9

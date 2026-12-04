@@ -65,3 +65,19 @@ NSCHED AP PASS cpus=2
 All scheduler gates pass: `nansched_mp_gate` (2/4 logical), 
 `nansched_native_gate`, `nansched_ap_gate`, `nansmp_gate` (2/4 APs), plus the
 block-path C substrate gate and the seven block gates.
+
+## KV/NUMA-aware steal (2026-12-04)
+
+Task payload words +13/+14/+15 now hold KV slab id, byte count and NUMA node;
+context +18 holds an optional per-CPU node map and +19 counts node-aware
+steals.  `nsched_kv`, `nsched_kv_get`, `nsched_node_map` and
+`nsched_cpu_node` manage the fields.
+
+`nsched_steal` first scans victim queues for an affinity-eligible same-node
+task with positive deadline slack, then same-node without slack (expired),
+then falls back to the legacy FIFO head.  A context without a node map takes
+the legacy path unchanged.
+
+`tools/nansched_kv_gate.sh` (`src/tests/nansched_kv_test.nas`) proves the six
+policy cases and exact counters; `nansched_mp_gate` (2/4 CPUs),
+`nansched_ap_gate`, `nansched_native_gate` and `nansmp_gate` stay green.
