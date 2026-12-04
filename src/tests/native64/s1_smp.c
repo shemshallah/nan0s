@@ -63,6 +63,37 @@ static struct block_work *block_work_ptr(void) {
   return (struct block_work *)(uintptr_t)BLOCK_WORK_ADDR;
 }
 #endif
+#ifdef BLOCK_SMP_FRAME
+#define BLOCK_GDT_BASE   0x54000UL
+#define BLOCK_GDT_PTR    0x54200UL
+#define BLOCK_TSS_BASE   0x55000UL
+#define BLOCK_FRAME_BASE 0x57000UL
+#define BLOCK_IST_BASE   0x58000UL
+#define BLOCK_IST_SIZE   0x4000UL
+struct gdt_ptr64 { uint16_t limit; uint64_t base; } __attribute__((packed));
+struct tss64 {
+  uint32_t reserved0;
+  uint64_t rsp0, rsp1, rsp2;
+  uint64_t reserved1;
+  uint64_t ist[7];
+  uint64_t reserved2;
+  uint16_t reserved3;
+  uint16_t iomap_base;
+} __attribute__((packed));
+struct block_frame {
+  volatile uint32_t magic;
+  volatile uint32_t cpu;
+  volatile uint32_t pc;
+  volatile uint32_t r1;
+  volatile uint32_t gen;
+  volatile uint32_t ist_sp;
+  volatile uint32_t ist_hits;
+  volatile uint32_t reserved;
+};
+static struct block_frame *block_frame_ptr(uint32_t ci) {
+  return (struct block_frame *)(uintptr_t)(BLOCK_FRAME_BASE + (uint64_t)ci * 0x100u);
+}
+#endif
 #endif
 #endif
 
@@ -284,26 +315,35 @@ static struct { uint16_t limit; uint64_t base; } __attribute__((packed)) g_idtr;
 
 extern void isr_timer(void);
 extern void isr_ipi(void);
+extern void isr_test(void);
 extern void isr_spurious(void);
 extern void isr_default(void);
 extern void isr_pf(void);
 extern void isr_df(void);
 
+static uint8_t g_idt_ist;
 static void idt_set(int v, void (*fn)(void)) {
   uint64_t a = (uint64_t)(uintptr_t)fn;
   g_idt[v].off_lo = (uint16_t)a;
   g_idt[v].sel = 0x08;
-  g_idt[v].ist = 0;
+  g_idt[v].ist = g_idt_ist;
   g_idt[v].type = IDT_INT;
   g_idt[v].off_mid = (uint16_t)(a >> 16);
   g_idt[v].off_hi = (uint32_t)(a >> 32);
   g_idt[v].zero = 0;
 }
 static void idt_init(void) {
+  g_idt_ist = 0;
+#ifdef BLOCK_SMP_FRAME
+  g_idt_ist = 1;
+#endif
   for (int i = 0; i < 256; i++) idt_set(i, isr_default);
   idt_set(VEC_TIMER, isr_timer);
   idt_set(VEC_IPI, isr_ipi);
   idt_set(VEC_SPUR, isr_spurious);
+#ifdef BLOCK_SMP_FRAME
+  idt_set(3, isr_test);
+#endif
   idt_set(0x0E, isr_pf);
   idt_set(0x08, isr_df);
   g_idtr.limit = (uint16_t)(sizeof g_idt - 1);
@@ -369,6 +409,18 @@ void smp_ipi_isr(void) {
     g_cpu[c].pending_b = 1;
   }
   lapic_eoi();
+}
+void smp_test_isr(uint64_t rsp) {
+#ifdef BLOCK_SMP_FRAME
+  int c = apic_to_cpu(lapic_read(0x20) >> 24);
+  if (c >= 0) {
+    struct block_frame *f = block_frame_ptr((uint32_t)c);
+    f->ist_sp = (uint32_t)rsp;
+    f->ist_hits++;
+  }
+#else
+  (void)rsp;
+#endif
 }
 void smp_default_isr(void) {
   panic("unexpected interrupt");
@@ -580,6 +632,9 @@ static void block_timer_arm(uint32_t ci);
 static void block_wait_ipi_count(uint32_t ci, uint32_t n);
 static void block_wait_ipi(uint32_t ci);
 #endif
+#ifdef BLOCK_SMP_FRAME
+static void block_cpu_init(uint32_t ci);
+#endif
 
 static int start_ap(int ci) {
   Cpu *c = &g_cpu[ci];
@@ -781,6 +836,9 @@ static void init_cpus(void) {
 static void ap_main_entry(uint32_t ci) {
   if (ci >= NCPU_MAX) panic("AP index");
   idt_load();
+#ifdef BLOCK_SMP_FRAME
+  block_cpu_init(ci);
+#endif
 #ifdef BLOCK_SMP
   /* The AP already runs on its own CR3 root, built by the BSP before the
    * SIPI.  Run the one shared immutable block and publish completion; IF
@@ -792,6 +850,9 @@ static void ap_main_entry(uint32_t ci) {
   lapic_init();
   __atomic_store_n(&g_cpu[ci].online, 2u, __ATOMIC_RELEASE);
   __asm__ volatile("sti" ::: "memory");
+#ifdef BLOCK_SMP_FRAME
+  __asm__ volatile("int3" ::: "memory");
+#endif
   block_wait_ipi(ci);
   {
     struct block_work *w = block_work_ptr();
@@ -873,6 +934,48 @@ static void block_init_state(uint64_t s, uint32_t ci) {
 #endif
 }
 
+#ifdef BLOCK_SMP_FRAME
+/* Per-CPU GDT (null/code/data/TSS), 64-bit TSS with IST1, and the per-core
+ * saved-state frame.  Each CPU loads its own GDT and LTRs its own TSS, so the
+ * shared IDT's IST=1 entries use that CPU's IST stack. */
+static void block_cpu_init(uint32_t ci) {
+  uint64_t gbase = BLOCK_GDT_BASE + (uint64_t)ci * 0x100u;
+  uint64_t tbase = BLOCK_TSS_BASE + (uint64_t)ci * 0x100u;
+  block_zero(gbase, 0x100);
+  block_zero(tbase, 0x100);
+  uint64_t *g = (uint64_t *)(uintptr_t)gbase;
+  g[0] = 0;
+  g[1] = 0x00AF9A000000FFFFull;          /* 0x08 64-bit code */
+  g[2] = 0x00AF92000000FFFFull;          /* 0x10 64-bit data */
+  uint64_t limit = 103, base = tbase;
+  g[3] = (limit & 0xFFFFu) |
+         ((base & 0xFFFFFFu) << 16) |
+         (0x89ull << 40) |
+         (((limit >> 16) & 0xFu) << 48) |
+         (((base >> 24) & 0xFFu) << 56);
+  g[4] = (base >> 32) & 0xFFFFFFFFu;
+  struct gdt_ptr64 *gp =
+      (struct gdt_ptr64 *)(uintptr_t)(BLOCK_GDT_PTR + (uint64_t)ci * 0x10u);
+  gp->limit = 39;
+  gp->base = gbase;
+  __asm__ volatile("lgdt %0" : : "m"(*gp));
+  uint16_t sel = 0x18;
+  __asm__ volatile("ltr %0" : : "r"(sel));
+  struct tss64 *t = (struct tss64 *)(uintptr_t)tbase;
+  t->ist[0] = BLOCK_IST_BASE + (uint64_t)ci * BLOCK_IST_SIZE +
+              BLOCK_IST_SIZE - 16u;
+  t->iomap_base = 104;
+  struct block_frame *f = block_frame_ptr(ci);
+  f->magic = 0x4D524653u;
+  f->cpu = ci;
+  f->pc = 0xFFFFFFFFu;
+  f->r1 = 0;
+  f->gen = 0;
+  f->ist_sp = 0;
+  f->ist_hits = 0;
+}
+#endif
+
 static inline void block_set_cr3(uint64_t root) {
   __asm__ volatile("mov %0,%%cr3" : : "r"(root) : "memory");
 }
@@ -943,6 +1046,10 @@ static void block_smp_main(void) {
   lapic_init();
   idt_init();
   idt_load();
+#ifdef BLOCK_SMP_FRAME
+  block_cpu_init(0);
+  __asm__ volatile("int3" ::: "memory");
+#endif
 
   uint8_t ids[NCPU_MAX];
   int n = detect_cpus(ids, NCPU_MAX);
@@ -1061,11 +1168,23 @@ static void block_smp_main(void) {
 #ifdef BLOCK_SMP_HANDOFF
   uint32_t handoff[BLOCK_CPUS];
 #endif
+#ifdef BLOCK_SMP_FRAME
+  uint32_t ist[BLOCK_CPUS];
+#endif
   for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
     timer[i] = g_cpu[i].timer_ok;
     ipi[i] = g_cpu[i].ipis;
     sched[i] = (g_cpu[i].task[0].state == 3u) ? 1u : 0u;
   }
+#ifdef BLOCK_SMP_FRAME
+  for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
+    struct block_frame *f = block_frame_ptr(i);
+    uint32_t lo = (uint32_t)(BLOCK_IST_BASE + (uint64_t)i * BLOCK_IST_SIZE);
+    uint32_t hi = lo + (uint32_t)BLOCK_IST_SIZE;
+    ist[i] = (f->magic == 0x4D524653u && f->cpu == i &&
+              f->ist_hits == 1u && f->ist_sp >= lo && f->ist_sp < hi) ? 1u : 0u;
+  }
+#endif
 #ifdef BLOCK_SMP_HANDOFF
   handoff[0] = 0;
   handoff[1] = (__atomic_load_n(&block_work_ptr()->done, __ATOMIC_ACQUIRE) == 1u &&
@@ -1082,6 +1201,9 @@ static void block_smp_main(void) {
       handoff[0] != 0u || handoff[1] != 1u) ok = 0;
 #else
   if (ipi[0] != 1u || ipi[1] != 1u) ok = 0;
+#endif
+#ifdef BLOCK_SMP_FRAME
+  if (ist[0] != 1u || ist[1] != 1u) ok = 0;
 #endif
 #else
   int ok = (r1[0] == 0x12u && slot[0] == 0x12u && done[0] == 0x12u &&
@@ -1112,6 +1234,9 @@ static void block_smp_main(void) {
     line_s(" sched="); line_d(sched[i]);
 #ifdef BLOCK_SMP_HANDOFF
     line_s(" handoff="); line_d(handoff[i]);
+#endif
+#ifdef BLOCK_SMP_FRAME
+    line_s(" ist="); line_d(ist[i]);
 #endif
 #endif
     line_end();

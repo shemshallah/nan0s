@@ -272,3 +272,30 @@ The AP's r1=0x24 (not 0x12) and its private hit/miss counters prove it ran the
 handed block under its own CR3 root.  `qgate64smpblock`, `qgate64smpcache` and
 `qgate64smpsched` remain green; the new gate is
 `tools/qgate64smphandoff.sh`.
+
+## TSS/IST + saved-state frame addendum (2026-12-04)
+
+The per-AP trap entry and per-core frame are implemented:
+
+- each CPU builds its own 5-entry GDT (null/code/data/TSS), loads it with
+  `lgdt`, and `ltr`s selector 0x18;
+- each 64-bit TSS has `ist1` pointing at a private 16 KiB stack
+  (`0x58000 + cpu*0x4000`); all IDT entries use IST=1 under
+  `BLOCK_SMP_FRAME`;
+- `int3` is routed to `isr_test`; the handler records the saved stack pointer
+  and hit count in the per-core frame at `0x57000 + cpu*0x100`;
+- the frame also stores magic, cpu, pc, r1 and generation.
+
+`qgate64smpframe` checks both frames: magic/cpu match, one hit, and the saved
+`rsp` lies inside that CPU's private IST stack.  Both CPUs also keep the
+handoff/timer/IPI/cache results exact.
+
+```
+BLOCK HANDOFF core0 pc=0 r1=0x12 slot=0x12 done=0x12 hit=1 miss=1 priv=0 timer=1 ipi=1 sched=1 handoff=0 ist=1
+BLOCK HANDOFF core1 pc=1 r1=0x24 slot=0x24 done=0x24 hit=1 miss=1 priv=0 timer=1 ipi=2 sched=1 handoff=1 ist=1
+BLOCK SMP HANDOFF PASS
+```
+
+Remaining for the master item: a CR3/TLB generation counter, a shootdown IPI
+handler that reloads CR3 and acknowledges, and a reloaded block (PC1 with a
+different addend) executed after the shootdown.

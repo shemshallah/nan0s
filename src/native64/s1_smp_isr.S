@@ -49,6 +49,14 @@ isr_ipi:
     ISR_RESTORE
     iretq
 
+.globl isr_test
+isr_test:
+    ISR_SAVE
+    mov %rsp, %rdi
+    call smp_test_isr
+    ISR_RESTORE
+    iretq
+
 .globl isr_spurious
 isr_spurious:
     iretq
