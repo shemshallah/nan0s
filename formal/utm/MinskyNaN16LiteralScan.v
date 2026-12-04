@@ -7774,3 +7774,110 @@ Proof.
   - apply LPInstrSide_jmp.
     rewrite (ScanSt8_k_zero c K st s j r7 r9 Hj). lia.
 Qed.
+Lemma ScanSt1_run :
+  forall c K st s j r7 r9,
+    lp_run 1 (ScanSt c K st s j r7 r9) = ScanSt1 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9.
+  rewrite (lp_run_succ 0 (ScanSt c K st s j r7 r9)
+    (ScanSt_halted c K st s j r7 r9)).
+  change (lp_step (ScanSt c K st s j r7 r9) =
+          ScanSt1 c K st s j r7 r9).
+  apply (ScanSt1_step c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt2_run :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_run 1 (ScanSt1 c K st s j r7 r9) = ScanSt2 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj.
+  rewrite (lp_run_succ 0 (ScanSt1 c K st s j r7 r9)
+    (ScanSt1_halted c K st s j r7 r9)).
+  change (lp_step (ScanSt1 c K st s j r7 r9) =
+          ScanSt2 c K st s j r7 r9).
+  apply (ScanSt2_step c K st s j r7 r9 Hj).
+Qed.
+
+Lemma ScanSt3_run :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_run 1 (ScanSt2 c K st s j r7 r9) = ScanSt3 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj.
+  rewrite (lp_run_succ 0 (ScanSt2 c K st s j r7 r9)
+    (ScanSt2_halted c K st s j r7 r9)).
+  change (lp_step (ScanSt2 c K st s j r7 r9) =
+          ScanSt3 c K st s j r7 r9).
+  apply (ScanSt3_step c K st s j r7 r9 Hj).
+Qed.
+
+Lemma ScanSt4_run :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_run 1 (ScanSt3 c K st s j r7 r9) = ScanSt4 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj.
+  rewrite (lp_run_succ 0 (ScanSt3 c K st s j r7 r9)
+    (ScanSt3_halted c K st s j r7 r9)).
+  change (lp_step (ScanSt3 c K st s j r7 r9) =
+          ScanSt4 c K st s j r7 r9).
+  apply (ScanSt4_step c K st s j r7 r9 Hj).
+Qed.
+
+Lemma ScanSt5_run :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_run 1 (ScanSt4 c K st s j r7 r9) = ScanSt5 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj.
+  rewrite (lp_run_succ 0 (ScanSt4 c K st s j r7 r9)
+    (ScanSt4_halted c K st s j r7 r9)).
+  change (lp_step (ScanSt4 c K st s j r7 r9) =
+          ScanSt5 c K st s j r7 r9).
+  apply (ScanSt5_step c K st s j r7 r9 Hj).
+Qed.
+
+Lemma ScanSt6_run :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_run 1 (ScanSt5 c K st s j r7 r9) = ScanSt6 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj.
+  rewrite (lp_run_succ 0 (ScanSt5 c K st s j r7 r9)
+    (ScanSt5_halted c K st s j r7 r9)).
+  change (lp_step (ScanSt5 c K st s j r7 r9) =
+          ScanSt6 c K st s j r7 r9).
+  apply (ScanSt6_step c K st s j r7 r9 Hj).
+Qed.
+
+Lemma ScanSt7_run :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_run 1 (ScanSt6 c K st s j r7 r9) = ScanSt7 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj.
+  rewrite (lp_run_succ 0 (ScanSt6 c K st s j r7 r9)
+    (ScanSt6_halted c K st s j r7 r9)).
+  change (lp_step (ScanSt6 c K st s j r7 r9) =
+          ScanSt7 c K st s j r7 r9).
+  apply (ScanSt7_step c K st s j r7 r9 Hj).
+Qed.
+
+Lemma ScanSt8_run :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    lp_run 1 (ScanSt7 c K st s j r7 r9) = ScanSt8 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Hne.
+  rewrite (lp_run_succ 0 (ScanSt7 c K st s j r7 r9)
+    (ScanSt7_halted c K st s j r7 r9)).
+  change (lp_step (ScanSt7 c K st s j r7 r9) =
+          ScanSt8 c K st s j r7 r9).
+  apply (ScanSt8_step c K st s j r7 r9 Hj Hne).
+Qed.
+
+Lemma ScanSt9_run :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    lp_run 1 (ScanSt8 c K st s j r7 r9) = ScanSt9 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Hne.
+  rewrite (lp_run_succ 0 (ScanSt8 c K st s j r7 r9)
+    (ScanSt8_halted c K st s j r7 r9)).
+  change (lp_step (ScanSt8 c K st s j r7 r9) =
+          ScanSt9 c K st s j r7 r9).
+  apply (ScanSt9_step c K st s j r7 r9 Hj Hne).
+Qed.
