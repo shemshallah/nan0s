@@ -7,13 +7,20 @@
 ;   1. a lock-free atomic fetch-add on one shared counter (all CPUs);
 ;   2. a per-CPU spinlock guarding a per-CPU counter (task A vs task B on
 ;      the same CPU);
-;   3. a short global spinlock phase across CPUs (50 iterations per task).
+;   3. a short global spinlock phase across CPUs (50 iterations per task);
+;   4. a shared READY claim race: one task initializes the word to 1 and
+;      publishes a barrier, every task CASes 1 -> 0, and exactly one wins.
 ;
 ; Guest data map (word indices; the S1 SMP kernel provides the stacks):
 ;   0x8000 + cpu*16 + task*8   result: [0] count [1] cpu [2] queue checksum
 ;   0x9000                     shared atomic counter
 ;   0x9001                     global spinlock
 ;   0x9002                     global locked counter
+;   0x9003                     claim init flag
+;   0x9004                     claim ready flag
+;   0x9005                     shared READY/claim word (1 -> 0)
+;   0x9006                     claim winner id
+;   0x9007                     claim winner count
 ;   0x9010 + cpu               per-CPU spinlock
 ;   0x9020 + cpu               per-CPU locked counter
 ;   0xA000 + cpu*32 + task*16  per-CPU/task queue structure (NSP_Q_WORDS=4)
@@ -29,6 +36,11 @@
 .equ SMP_LOCKED 0x9002
 .equ SMP_CPULOCK 0x9010
 .equ SMP_CPUTOT  0x9020
+.equ SMP_CINIT   0x9003
+.equ SMP_CREADY  0x9004
+.equ SMP_CLAIM   0x9005
+.equ SMP_CWIN    0x9006
+.equ SMP_CWINS   0x9007
 .equ SMP_QCTX   0xA000
 .equ SMP_QLINK  0xB000
 
@@ -95,6 +107,51 @@ gloop:
   MOVI r2,#G_LOOPS
   CMP r6,r2
   JMP[NE] @gloop
+
+  ; Shared READY claim race: one task initializes the word to 1 and
+  ; publishes a barrier; every task then CASes 1 -> 0.  Exactly one wins.
+  LA r1,#SMP_CINIT
+  MOVI r2,0
+  MOVI r3,1
+  CALL @nsp_cas
+  CMP r1,r0
+  JMP[NE] @claim_wait
+  LA r1,#SMP_CLAIM
+  MOVI r2,1
+  ST r2,r1,0
+  LA r1,#SMP_CWIN
+  LA r2,0xFFFFFFFF
+  ST r2,r1,0
+  LA r1,#SMP_CWINS
+  ST r0,r1,0
+  CALL @nsp_fence
+  LA r1,#SMP_CREADY
+  MOVI r2,1
+  ST r2,r1,0
+  JMP @claim_go
+claim_wait:
+  LA r1,#SMP_CREADY
+claim_wait_loop:
+  LD r2,r1,0
+  CMP r2,r0
+  JMP[EQ] @claim_wait_loop
+claim_go:
+  LA r1,#SMP_CLAIM
+  MOVI r2,1
+  MOVI r3,0
+  CALL @nsp_cas
+  CMP r1,r0
+  JMP[EQ] @claim_lost
+  CALL @nsp_cpu
+  SHL r1,r1,1
+  SHR r2,r9,3
+  ADD r1,r1,r2
+  LA r3,#SMP_CWIN
+  ST r1,r3,0
+  LA r3,#SMP_CWINS
+  MOVI r4,1
+  ST r4,r3,0
+claim_lost:
 
   ST r11,r8,0               ; NaN-computed count
   CALL @nsp_cpu

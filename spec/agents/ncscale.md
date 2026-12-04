@@ -243,4 +243,8 @@ offline index returns -1.  `ncs_ready_clear` remains the idempotent
 the first sets and claims every core twice (one winner, one loser per core,
 ready count back to 0); the second sets and claims all 4096 cores and sums
 exactly 4096 winners; the nansmp CAS counter must have advanced.  A
-concurrent 2/4-CPU S1 race is the next item.
+real 2/4-CPU S1 race now lives in `nansmp_test.nas`: one task wins a
+CAS(0->1) initializer, sets a shared word to 1 and publishes a ready
+barrier; every task claims with CAS(1->0), the winner records
+`cpu*2+task`, and the C transcript requires claim=0, wins=1 and a valid
+winner id on both `-smp 2` and `-smp 4`.

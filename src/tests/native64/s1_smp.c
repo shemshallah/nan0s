@@ -1717,7 +1717,17 @@ void s1_main(void) {
   line_s(" locked="); line_d(locked);
   line_end();
 
-  int ok = (shared == expect_shared && locked == expect_locked);
+  uint32_t claim = gp(0x9005u);
+  uint32_t claim_wins = gp(0x9007u);
+  uint32_t claim_winner = gp(0x9006u);
+  line_begin();
+  line_s("SMP CLAIM wins="); line_d(claim_wins);
+  line_s(" claim="); line_d(claim);
+  line_end();
+
+  int ok = (shared == expect_shared && locked == expect_locked &&
+            claim == 0u && claim_wins == 1u &&
+            claim_winner < (uint32_t)n * 2u);
   for (int i = 0; i < n; i++) {
     Cpu *c = &g_cpu[i];
     if (c->task[0].count != 5000u || c->task[1].count != 1000u) ok = 0;

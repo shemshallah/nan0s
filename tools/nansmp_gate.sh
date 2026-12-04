@@ -13,7 +13,9 @@
 #     (resched=1: task B ran after the IPI) while task A was still runnable;
 #   - every CPU executed the same NaN16 image: task A and task B counts come
 #     from guest ST instructions, and the shared counter was advanced through
-#     the nansmp.nas CAS spinlock + atomic fetch-add.
+#     the nansmp.nas CAS spinlock + atomic fetch-add;
+#   - a shared READY word is claimed by every task through nsp_cas, with
+#     exactly one winner on both 2 and 4 CPUs.
 #
 # No commits, no host services, no nan_cli oracle: the S1 machine runs the
 # NaN words directly.  Set QEMU to override the binary.
@@ -144,6 +146,7 @@ expected() {
     i=$((i + 1))
   done
   echo "SMP SHARED atomic=$((n * 6000)) locked=$((n * 100))"
+  echo "SMP CLAIM wins=1 claim=0"
   echo "SMP PASS cpus=$n atomic=$((n * 6000)) locked=$((n * 100))"
 }
 
