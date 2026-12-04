@@ -7170,6 +7170,11 @@ Print Assumptions scan_add_k_zero_184.
 Print Assumptions ScanSt9_k.
 (** ** The mismatch return is the next generalized scan head *)
 
+Lemma ScanSt_out :
+  forall c K st s j r7 r9,
+    lp_out (ScanSt c K st s j r7 r9) = lp_out (S30 c K).
+Proof. intros. reflexivity. Qed.
+
 Lemma ScanSt9_halted :
   forall c K st s j r7 r9,
     lp_halted (ScanSt9 c K st s j r7 r9) = false.
