@@ -41,7 +41,8 @@
 ;   +12 budgets    +13 deadlines  +14 preempts   +15 migration requests
 ;   +16 ipis       +17 nc_base (0 = default 0x400000)
 ;   +18 node map (per-CPU, 0 = none)   +19 KV-node steals
-;   +20 per-CPU stats (8 words each)
+;   +20 SLIT distance matrix (N*N words, 0 = none)   +21 node count
+;   +22 per-CPU stats (8 words each)
 ;
 ; Per-CPU stats: +0 pushes, +1 pops, +2 steals in, +3 steals out,
 ;                +4 migrations in, +5 migrations out, +6 preemptions,
@@ -116,8 +117,10 @@
 .equ NSD_C_NCBASE   17
 .equ NSD_C_NODEMAP  18
 .equ NSD_C_KVSTEALS 19
-.equ NSD_C_STATS    20
-.equ NSD_C_WORDS    20
+.equ NSD_C_DISTMAP  20
+.equ NSD_C_NODES    21
+.equ NSD_C_STATS    22
+.equ NSD_C_WORDS    22
 .equ NSD_S_WORDS    8
 .equ NSD_MAX_CPUS   32
 
@@ -857,6 +860,35 @@ nsd_dl_out:
   RET
 
 ; ---------------------------------------------------------------------------
+; nsched_node_dist ctx,matrix,count -> 0/3.
+; matrix is count*count words in SLIT order (row-major, 10..254 reachable,
+; 255 unreachable); 0 disables distance-aware victim selection.  The matrix is
+; usually the SLIT block imported by nnuma (N words of header followed by
+; N*N distances, so the caller passes the matrix start and N).
+nsched_node_dist:
+  CMP r1,r0
+  JMP[EQ] @nsd_nd_bad
+  CMP r3,r0
+  JMP[EQ] @nsd_nd_clear
+  MOVI r4,64
+  CMP r3,r4
+  JMP[GT] @nsd_nd_bad
+  CMP r2,r0
+  JMP[EQ] @nsd_nd_bad
+  ST r2,r1,#NSD_C_DISTMAP
+  ST r3,r1,#NSD_C_NODES
+  MOVI r1,0
+  RET
+nsd_nd_clear:
+  ST r0,r1,#NSD_C_DISTMAP
+  ST r0,r1,#NSD_C_NODES
+  MOVI r1,0
+  RET
+nsd_nd_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; ---------------------------------------------------------------------------
 ; nsched_kv ctx,id,slab,bytes,node -> 0/3.
 nsched_kv:
   CMP r1,r0
@@ -1566,26 +1598,18 @@ nsd_mig_out:
   LD r15,r14,0
   RET
 
-; nsd_steal_node ctx,thief,mode -> id / NSD_NONE; r2=victim / NSD_NONE.
+; nsd_steal_node ctx,thief,mode,target -> id / NSD_NONE; r2=victim / NSD_NONE.
 ; Scans all victim queues for an affinity-compatible task whose KV node equals
-; the thief's node.  mode 1 also requires positive deadline slack (deadline=0
-; means no deadline); mode 2 accepts any slack.  The task is removed from the
-; victim queue under its lock; the caller inserts it on the thief.
+; target.  mode 1 also requires positive deadline slack (deadline=0 means no
+; deadline); mode 2 accepts any slack.  The task is removed from the victim
+; queue under its lock; the caller inserts it on the thief.
 nsd_steal_node:
   ST r15,r14,0
   ADDI r14,r14,#NSD_SFRAME
   ST r1,r14,1
   ST r2,r14,2
   ST r3,r14,3
-  LD r4,r1,#NSD_C_NODEMAP
-  ST r4,r14,12
-  MOVI r5,0
-  CMP r4,r0
-  JMP[EQ] @sn_node
-  ADD r4,r4,r2
-  LD r5,r4,0
-sn_node:
-  ST r5,r14,4
+  ST r4,r14,4
   LD r5,r1,#NSD_C_TICK
   ST r5,r14,5
   MOVI r6,1
@@ -1719,10 +1743,18 @@ nsched_steal:
   LD r3,r1,#NSD_C_NODEMAP
   CMP r3,r0
   JMP[EQ] @nsd_st_legacy
-  ; prefer same-KV-node tasks; pass 1 requires deadline slack, pass 2 does not
+  ; thief node from the map
+  LD r1,r14,8
+  LD r2,r14,9
+  LD r3,r1,#NSD_C_NODEMAP
+  ADD r3,r3,r2
+  LD r3,r3,0
+  ST r3,r14,16
+  ; local node, pass 1 (positive deadline slack) then pass 2 (any slack)
   LD r1,r14,8
   LD r2,r14,9
   MOVI r3,1
+  LD r4,r14,16
   CALL @nsd_steal_node
   MOVI r4,#NSD_NONE
   CMP r1,r4
@@ -1730,10 +1762,108 @@ nsched_steal:
   LD r1,r14,8
   LD r2,r14,9
   MOVI r3,2
+  LD r4,r14,16
   CALL @nsd_steal_node
   MOVI r4,#NSD_NONE
   CMP r1,r4
   JMP[NE] @nsd_st_scanned
+
+  ; Optional SLIT distance order.  Pass 1 visits every reachable node from
+  ; nearest to farthest (ties by lowest node id) and takes a task with slack;
+  ; only then does pass 2 revisit the same order for expired tasks.  State is
+  ; kept in slots 16..23: caller slots above 23 are inside callee frames.
+  LD r1,r14,8
+  LD r3,r1,#NSD_C_DISTMAP
+  CMP r3,r0
+  JMP[EQ] @nsd_st_legacy
+  LD r3,r1,#NSD_C_NODES
+  CMP r3,r0
+  JMP[EQ] @nsd_st_legacy
+  LD r4,r14,16
+  CMP r4,r3
+  JMP[GE] @nsd_st_legacy
+  MOVI r3,1
+  ST r3,r14,19
+nsd_st_mode:
+  MOVI r3,0
+  ST r3,r14,17
+  ST r3,r14,18
+nsd_st_rank:
+  ; row = dist + thief_node * node_count
+  LD r1,r14,8
+  LD r4,r1,#NSD_C_DISTMAP
+  LD r3,r1,#NSD_C_NODES
+  LD r5,r14,16
+  MUL r5,r5,r3
+  ADD r8,r4,r5
+  MOVI r3,#NSD_NONE
+  ST r3,r14,21
+  MOVI r3,255
+  ST r3,r14,20
+  MOVI r7,0
+nsd_st_cand:
+  LD r3,r1,#NSD_C_NODES
+  CMP r7,r3
+  JMP[GE] @nsd_st_rank_done
+  ADD r5,r8,r7
+  LD r5,r5,0
+  MOVI r6,10
+  CMP r5,r6
+  JMP[LT] @nsd_st_cand_next
+  MOVI r6,254
+  CMP r5,r6
+  JMP[GT] @nsd_st_cand_next
+  LD r6,r14,16
+  CMP r7,r6
+  JMP[EQ] @nsd_st_cand_next
+  LD r6,r14,17
+  CMP r5,r6
+  JMP[LT] @nsd_st_cand_next
+  JMP[GT] @nsd_st_cand_ord
+  LD r6,r14,18
+  CMP r7,r6
+  JMP[LE] @nsd_st_cand_next
+nsd_st_cand_ord:
+  LD r6,r14,20
+  CMP r5,r6
+  JMP[LT] @nsd_st_cand_best
+  JMP[GT] @nsd_st_cand_next
+  LD r6,r14,21
+  CMP r7,r6
+  JMP[GE] @nsd_st_cand_next
+nsd_st_cand_best:
+  ST r5,r14,20
+  ST r7,r14,21
+nsd_st_cand_next:
+  ADD r7,r7,r13
+  JMP @nsd_st_cand
+nsd_st_rank_done:
+  LD r3,r14,21
+  MOVI r4,#NSD_NONE
+  CMP r3,r4
+  JMP[EQ] @nsd_st_mode_done
+  LD r3,r14,20
+  ST r3,r14,17
+  LD r3,r14,21
+  ST r3,r14,18
+  LD r1,r14,8
+  LD r2,r14,9
+  LD r3,r14,19
+  LD r4,r14,21
+  CALL @nsd_steal_node
+  MOVI r4,#NSD_NONE
+  CMP r1,r4
+  JMP[NE] @nsd_st_scanned
+  JMP @nsd_st_rank
+nsd_st_mode_done:
+  LD r3,r14,19
+  MOVI r4,1
+  CMP r3,r4
+  JMP[NE] @nsd_st_legacy
+  MOVI r3,2
+  ST r3,r14,19
+  JMP @nsd_st_mode
+
 nsd_st_legacy:
   MOVI r3,1
   ST r3,r14,10

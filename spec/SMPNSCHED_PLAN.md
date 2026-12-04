@@ -81,3 +81,14 @@ the legacy path unchanged.
 `tools/nansched_kv_gate.sh` (`src/tests/nansched_kv_test.nas`) proves the six
 policy cases and exact counters; `nansched_mp_gate` (2/4 CPUs),
 `nansched_ap_gate`, `nansched_native_gate` and `nansmp_gate` stay green.
+
+## Distance-ordered victim nodes (2026-12-04)
+
+Context +20 carries an optional N*N SLIT matrix and +21 the node count;
+`nsched_node_dist` installs or clears it.  After the local two passes,
+`nsched_steal` walks other reachable nodes in ascending `(distance, node id)`
+order, doing a complete positive-slack pass before the expired pass, then
+falls back to FIFO.
+
+`nansched_kv_gate` S7-S10 prove nearest/tie-break, next-nearest continuation,
+slack-over-distance, and pass-2 ordering on a 4-node asymmetric matrix.

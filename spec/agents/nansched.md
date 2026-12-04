@@ -319,3 +319,32 @@ same-node head skipped for a live same-node task; both tasks expired so pass 2
 picks the same node; an affinity-ineligible head skipped; no-map FIFO
 fallback; and empty victims.  The gate emits exactly `O`, and
 `nansched_mp_gate` (2/4 logical CPUs) remains green on the legacy path.
+
+## Distance-ordered steal (2026-12-04)
+
+Context `+20` now holds an optional `N*N` SLIT distance matrix and `+21` the
+node count; per-CPU stats moved to `+22`.  `nsched_node_dist(ctx,matrix,count)`
+installs the matrix (`count == 0` clears it).  The matrix is row-major with
+`10..254` reachable and `255` unreachable, matching the nnuma SLIT block, so
+the importer can pass the distance area and node count directly.
+
+`nsched_steal` now orders victim nodes as:
+
+1. local node, pass 1 (no deadline or positive slack), then pass 2;
+2. every other reachable node by ascending `(distance, node id)` -- a full
+   pass 1 over that order (live tasks anywhere beat expired tasks), then a
+   full pass 2 over the same order;
+3. legacy FIFO head steal if no node produces an eligible task.
+
+A missing node map or distance matrix keeps the previous behavior exactly.
+
+`src/tests/nansched_kv_test.nas` S7-S10 prove the 4-node asymmetric cases:
+nearest-over-farther and the lower-id tie-break; continuation to the
+next-nearest when the nearest queue has no matching task; a live far task
+taken in pass 1 before an expired near task; and pass-2 distance order when
+every task is expired.  `nansched_kv_gate` emits exactly `O`.
+
+Frame note: `nsched_steal` keeps its distance state in slots 16..23 only.
+Caller slots at or above 24 overlap the callee frame because the caller uses
+`NSD_FRAME` (40) while `nsd_steal_node` uses `NSD_SFRAME` (24); future edits
+must keep persistent state below slot 24.

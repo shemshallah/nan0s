@@ -8,6 +8,10 @@
 ;   S4  affinity-ineligible victims are skipped
 ;   S5  no node map: legacy FIFO head steal is preserved
 ;   S6  empty victim set: NSD_NONE
+;   S7  SLIT order picks the nearest node (tie by lowest id) over the head
+;   S8  no task on the nearest node: continue to the next-nearest node
+;   S9  deadline slack outranks distance across all nodes
+;   S10 expired tasks: pass 2 starts at the nearest node
 ;
 ; The gate emits exactly O.  A failure prints one tag and halts.
 ;
@@ -18,11 +22,13 @@
 ;   0x20800  ops table
 ;   0x21000  task arena (16 words/task)
 ;   0x22000  per-CPU node map
+;   0x22500  4x4 SLIT distance matrix
 
 .equ CTX       0x20000
 .equ OPS       0x20800
 .equ ARENA     0x21000
 .equ NODEMAP   0x22000
+.equ DIST      0x22500
 .equ STACK     0x7000
 .equ TMP       0x7F00
 .equ SCR       0x7F10
@@ -41,6 +47,10 @@ CALL @s3
 CALL @s4
 CALL @s5
 CALL @s6
+CALL @s7
+CALL @s8
+CALL @s9
+CALL @s10
 MOVI r1,79
 PUTC r1
 HALT
@@ -388,6 +398,246 @@ s6:
   RET
 
 ; ---------------------------------------------------------------------------
+; S7: local node empty.  SLIT says node 2 and 3 are 11 away, node 0 is 20;
+; the tie goes to node 2, so the third task is stolen before the head.
+s7:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,1
+  MOVI r8,0x1000
+  MOVI r9,0
+  CALL @task
+  MOVI r2,1
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,2
+  MOVI r8,0x2000
+  MOVI r9,3
+  CALL @task
+  MOVI r2,2
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,3
+  MOVI r8,0x3000
+  MOVI r9,2
+  CALL @task
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+  MOVI r2,0
+  MOVI r3,1
+  CALL @push
+  MOVI r2,0
+  MOVI r3,2
+  CALL @push
+
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_steal
+  MOVI r2,2
+  MOVI r3,104
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,2
+  MOVI r3,105
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_peek
+  MOVI r2,0
+  MOVI r3,106
+  CALL @chk
+  LA r1,#CTX
+  LD r1,r1,#NSD_C_KVSTEALS
+  MOVI r2,1
+  MOVI r3,107
+  CALL @chk
+  LA r1,#CTX
+  LD r1,r1,#NSD_C_STEALS
+  MOVI r2,1
+  MOVI r3,108
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S8: node 2 has no task; the scan continues to node 3 (11) before node 0 (20).
+s8:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,1
+  MOVI r8,0x1000
+  MOVI r9,0
+  CALL @task
+  MOVI r2,1
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,2
+  MOVI r8,0x2000
+  MOVI r9,3
+  CALL @task
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+  MOVI r2,0
+  MOVI r3,1
+  CALL @push
+
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_steal
+  MOVI r2,1
+  MOVI r3,110
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,111
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_peek
+  MOVI r2,0
+  MOVI r3,112
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S9: a live far task must be taken in pass 1 before an expired near task in
+; pass 2 (slack outranks distance).
+s9:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,5
+  CALL @advance_tick
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,100
+  MOVI r7,1
+  MOVI r8,0x1000
+  MOVI r9,0
+  CALL @task
+  MOVI r2,1
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,1
+  MOVI r7,2
+  MOVI r8,0x2000
+  MOVI r9,2
+  CALL @task
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+  MOVI r2,0
+  MOVI r3,1
+  CALL @push
+
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_steal
+  MOVI r2,0
+  MOVI r3,115
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,116
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_peek
+  MOVI r2,1
+  MOVI r3,117
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S10: both tasks are expired; pass 2 still starts at the nearest node.
+s10:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,5
+  CALL @advance_tick
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,1
+  MOVI r7,1
+  MOVI r8,0x1000
+  MOVI r9,0
+  CALL @task
+  MOVI r2,1
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,1
+  MOVI r7,2
+  MOVI r8,0x2000
+  MOVI r9,2
+  CALL @task
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+  MOVI r2,0
+  MOVI r3,1
+  CALL @push
+
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_steal
+  MOVI r2,1
+  MOVI r3,120
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,121
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_peek
+  MOVI r2,0
+  MOVI r3,122
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
 ; init_ctx: 2 CPUs, 16 tasks, node map CPU0=0 CPU1=1.
 init_ctx:
   ST r15,r14,0
@@ -428,6 +678,63 @@ init_ctx:
   CALL @nsched_cpu_node
   MOVI r2,3
   MOVI r3,94
+  CALL @chk
+
+  ; distance API validation: non-null matrix required when count > 0
+  LA r1,#CTX
+  MOVI r2,0
+  MOVI r3,4
+  CALL @nsched_node_dist
+  MOVI r2,3
+  MOVI r3,101
+  CALL @chk
+  ; clear is valid, then install the real 4x4 SLIT matrix
+  LA r1,#CTX
+  MOVI r2,0
+  MOVI r3,0
+  CALL @nsched_node_dist
+  MOVI r2,0
+  MOVI r3,102
+  CALL @chk
+  LA r4,#DIST
+  MOVI r5,10
+  ST r5,r4,0
+  MOVI r5,20
+  ST r5,r4,1
+  MOVI r5,12
+  ST r5,r4,2
+  MOVI r5,12
+  ST r5,r4,3
+  MOVI r5,20
+  ST r5,r4,4
+  MOVI r5,10
+  ST r5,r4,5
+  MOVI r5,11
+  ST r5,r4,6
+  MOVI r5,11
+  ST r5,r4,7
+  MOVI r5,12
+  ST r5,r4,8
+  MOVI r5,11
+  ST r5,r4,9
+  MOVI r5,10
+  ST r5,r4,10
+  MOVI r5,22
+  ST r5,r4,11
+  MOVI r5,12
+  ST r5,r4,12
+  MOVI r5,11
+  ST r5,r4,13
+  MOVI r5,22
+  ST r5,r4,14
+  MOVI r5,10
+  ST r5,r4,15
+  LA r1,#CTX
+  LA r2,#DIST
+  MOVI r3,4
+  CALL @nsched_node_dist
+  MOVI r2,0
+  MOVI r3,103
   CALL @chk
   ADDI r14,r14,-9
   LD r15,r14,0
