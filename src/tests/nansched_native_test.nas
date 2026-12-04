@@ -17,7 +17,7 @@ PUTC r1
 LA r1,#CTX
 MOVI r2,1
 LA r3,#ARENA
-MOVI r4,24
+MOVI r4,25
 MOVI r5,4
 LA r6,#OPS
 CALL @nsched_init

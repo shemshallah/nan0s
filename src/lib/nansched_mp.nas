@@ -36,6 +36,7 @@
 ;   +19 KV flags
 ;   +20 block key  +21 block epoch  +22 trap-frame base
 ;   +23 block counters (hits << 16 | misses)
+;   +24 affinity bitmap pointer (128 words; 0 = use the 32-bit AFF fast path)
 ;
 ; Context (caller supplied, NSD_C_WORDS header words + 8 stats words/CPU):
 ;
@@ -81,6 +82,9 @@
 ;   nsched_migrate(ctx,id,from,to) -> 0/1/2/3/4
 ;   nsched_migrate_request(ctx,id,to) -> 0/1/2/3
 ;   nsched_affinity(ctx,id,mask) -> 0/2/3
+;   nsched_affinity_wide(ctx,id,mask32,bitmap) -> 0/2/3
+;   nsched_affinity_nc(ctx,id,node,bitmap) -> 0/2/3
+;   nsched_affinity_get(ctx,id,cpu) -> 1/0/3
 ;   nsched_budget(ctx,id,value) -> 0/3
 ;   nsched_deadline(ctx,id,value) -> 0/3
 ;   nsched_kv(ctx,id,slab,bytes,node) -> 0/3
@@ -137,7 +141,7 @@
 .equ NSD_C_STATS    23
 .equ NSD_C_WORDS    23
 .equ NSD_S_WORDS    8
-.equ NSD_MAX_CPUS   32
+.equ NSD_MAX_CPUS   4096
 
 ; Per-CPU stats fields.
 .equ NSD_S_PUSH      0
@@ -183,7 +187,8 @@
 .equ NSD_T_BLOCKEPOCH 21
 .equ NSD_T_FRAME     22
 .equ NSD_T_BLOCKCTR  23
-.equ NSD_T_WORDS     24
+.equ NSD_T_AFFPTR    24
+.equ NSD_T_WORDS     25
 .equ NSD_MAGIC       0x4E53
 
 ; States and flags.
@@ -194,6 +199,8 @@
 .equ NSD_FENCE       4
 .equ NSD_HOT_TICKS   2
 .equ NSD_URGENT_TICKS 2
+.equ NSD_AFF_BITS    4096
+.equ NSD_NC_NODE     21
 .equ NSD_F_DEADLINE  1
 .equ NSD_F_MIGRATE   2
 
@@ -253,6 +260,62 @@ nsd_cb_loop:
   JMP @nsd_cb_loop
 nsd_cb_done:
   RET
+
+; nsd_aff_test r1=mask32 r2=bitmap r3=cpu -> r1=1/0.
+nsd_aff_test:
+  MOVI r4,32
+  CMP r3,r4
+  JMP[GE] @nsd_at_wide
+  MOVI r4,1
+  MOVI r5,0
+nsd_at_fast:
+  CMP r5,r3
+  JMP[GE] @nsd_at_ftest
+  SHL r4,r4,1
+  ADDI r5,r5,1
+  JMP @nsd_at_fast
+nsd_at_ftest:
+  BOOL.8 r4,r4,r1
+  CMP r4,r0
+  JMP[EQ] @nsd_at_no
+  MOVI r1,1
+  RET
+nsd_at_wide:
+  CMP r2,r0
+  JMP[EQ] @nsd_at_no
+  SHR r4,r3,5
+  ADD r2,r2,r4
+  LD r2,r2,0
+  MOVI r4,31
+  BOOL.8 r5,r3,r4
+  MOVI r4,1
+  MOVI r6,0
+nsd_at_wsh:
+  CMP r6,r5
+  JMP[GE] @nsd_at_wtest
+  SHL r4,r4,1
+  ADDI r6,r6,1
+  JMP @nsd_at_wsh
+nsd_at_wtest:
+  BOOL.8 r2,r2,r4
+  CMP r2,r0
+  JMP[EQ] @nsd_at_no
+  MOVI r1,1
+  RET
+nsd_at_no:
+  MOVI r1,0
+  RET
+
+; nsd_aff_ok r1=rec r2=cpu -> r1=1/0.  Tail-jumps to the tester.
+nsd_aff_ok:
+  ADD r7,r2,r0
+  LD r2,r1,#NSD_T_AFF
+  LD r1,r1,#NSD_T_AFFPTR
+  ADD r3,r7,r0
+  ADD r7,r1,r0
+  ADD r1,r2,r0
+  ADD r2,r7,r0
+  JMP @nsd_aff_test
 
 ; nsd_fadd r1=ctx r2=addr r3=delta -> r1=old payload.
 nsd_fadd:
@@ -755,6 +818,7 @@ nsched_task_add:
   ST r0,r1,#NSD_T_BLOCKEPOCH
   ST r0,r1,#NSD_T_FRAME
   ST r0,r1,#NSD_T_BLOCKCTR
+  ST r0,r1,#NSD_T_AFFPTR
   ST r0,r1,#NSD_T_NEXT
   LD r3,r14,9
   ST r3,r1,#NSD_T_ID
@@ -817,12 +881,12 @@ nsched_affinity:
   CMP r3,r4
   JMP[NE] @nsd_af_set
 nsd_af_check:
-  LD r3,r1,#NSD_T_CPU
-  ADD r1,r3,r0
-  CALL @nsd_cpu_bit
-  LD r3,r14,10
-  BOOL.8 r4,r1,r3
-  CMP r4,r0
+  LD r4,r1,#NSD_T_CPU
+  LD r1,r14,10
+  MOVI r2,0
+  ADD r3,r4,r0
+  CALL @nsd_aff_test
+  CMP r1,r0
   JMP[NE] @nsd_af_set
   MOVI r1,#NSD_BUSY
   JMP @nsd_af_out
@@ -830,6 +894,7 @@ nsd_af_set:
   LD r1,r14,11
   LD r3,r14,10
   ST r3,r1,#NSD_T_AFF
+  ST r0,r1,#NSD_T_AFFPTR
   MOVI r1,0
   JMP @nsd_af_out
 nsd_af_bad:
@@ -843,6 +908,240 @@ nsd_af_out:
   LD r11,r14,6
   LD r12,r14,7
   ADDI r14,r14,#NSD_FRAME_NEG
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; nsched_affinity_wide ctx,id,mask32,bitmap -> 0/2/3.
+; bitmap is a 128-word (4096-bit) array or 0 for the fast path alone.
+nsched_affinity_wide:
+  ST r15,r14,0
+  ADDI r14,r14,#NSD_FRAME
+  ST r6,r14,1
+  ST r7,r14,2
+  ST r8,r14,3
+  ST r9,r14,4
+  ST r10,r14,5
+  ST r11,r14,6
+  ST r12,r14,7
+  ST r1,r14,8
+  ST r2,r14,9
+  ST r3,r14,10
+  ST r4,r14,11
+  CMP r1,r0
+  JMP[EQ] @nsd_aw_bad
+  CMP r3,r0
+  JMP[NE] @nsd_aw_have
+  CMP r4,r0
+  JMP[EQ] @nsd_aw_bad
+nsd_aw_have:
+  LD r7,r1,#NSD_C_CAP
+  CMP r2,r7
+  JMP[GE] @nsd_aw_bad
+  CALL @nsd_rec
+  ST r1,r14,12
+  LD r3,r1,#NSD_T_MAGIC
+  MOVI r4,#NSD_MAGIC
+  CMP r3,r4
+  JMP[NE] @nsd_aw_bad
+  LD r3,r1,#NSD_T_STATE
+  CMP r3,r0
+  JMP[EQ] @nsd_aw_set
+  CMP r3,r13
+  JMP[EQ] @nsd_aw_check
+  MOVI r4,#NSD_RUN
+  CMP r3,r4
+  JMP[NE] @nsd_aw_set
+nsd_aw_check:
+  LD r4,r1,#NSD_T_CPU
+  LD r1,r14,10
+  LD r2,r14,11
+  ADD r3,r4,r0
+  CALL @nsd_aff_test
+  CMP r1,r0
+  JMP[NE] @nsd_aw_set
+  MOVI r1,#NSD_BUSY
+  JMP @nsd_aw_out
+nsd_aw_set:
+  LD r1,r14,12
+  LD r3,r14,10
+  ST r3,r1,#NSD_T_AFF
+  LD r3,r14,11
+  ST r3,r1,#NSD_T_AFFPTR
+  MOVI r1,0
+  JMP @nsd_aw_out
+nsd_aw_bad:
+  MOVI r1,#NSD_BAD
+nsd_aw_out:
+  LD r6,r14,1
+  LD r7,r14,2
+  LD r8,r14,3
+  LD r9,r14,4
+  LD r10,r14,5
+  LD r11,r14,6
+  LD r12,r14,7
+  ADDI r14,r14,#NSD_FRAME_NEG
+  LD r15,r14,0
+  RET
+
+; nsched_affinity_nc ctx,id,node,bitmap -> 0/2/3.
+; Builds the task affinity from CPUs whose NanCore NC_NODE equals node.
+nsched_affinity_nc:
+  ST r15,r14,0
+  ADDI r14,r14,#NSD_FRAME
+  ST r6,r14,1
+  ST r7,r14,2
+  ST r8,r14,3
+  ST r9,r14,4
+  ST r10,r14,5
+  ST r11,r14,6
+  ST r12,r14,7
+  ST r1,r14,8
+  ST r2,r14,9
+  ST r3,r14,10
+  ST r4,r14,11
+  CMP r1,r0
+  JMP[EQ] @nsd_anc_bad
+  CMP r4,r0
+  JMP[EQ] @nsd_anc_bad
+  LD r7,r1,#NSD_C_CAP
+  CMP r2,r7
+  JMP[GE] @nsd_anc_bad
+  CALL @nsd_rec
+  ST r1,r14,12
+  LD r3,r1,#NSD_T_MAGIC
+  MOVI r4,#NSD_MAGIC
+  CMP r3,r4
+  JMP[NE] @nsd_anc_bad
+  ; zero the 128-word bitmap
+  LD r5,r14,11
+  MOVI r3,0
+  MOVI r4,128
+nsd_anc_zero:
+  CMP r3,r4
+  JMP[GE] @nsd_anc_scan
+  ADD r6,r5,r3
+  ST r0,r6,0
+  ADDI r3,r3,1
+  JMP @nsd_anc_zero
+nsd_anc_scan:
+  ST r0,r14,13
+  ST r0,r14,14
+  ST r0,r14,16
+nsd_anc_loop:
+  LD r3,r14,13
+  LD r4,r14,8
+  LD r4,r4,#NSD_C_CPUS
+  CMP r3,r4
+  JMP[GE] @nsd_anc_done
+  LD r1,r14,8
+  ADD r2,r3,r0
+  CALL @nsd_nc
+  LD r3,r1,#NSD_NC_NODE
+  LD r4,r14,10
+  CMP r3,r4
+  JMP[NE] @nsd_anc_next
+  LD r1,r14,13
+  MOVI r4,31
+  BOOL.8 r1,r1,r4
+  CALL @nsd_cpu_bit
+  ST r1,r14,15
+  LD r3,r14,13
+  MOVI r4,32
+  CMP r3,r4
+  JMP[GE] @nsd_anc_wide
+  LD r4,r14,16
+  BOOL.14 r4,r4,r1
+  ST r4,r14,16
+  JMP @nsd_anc_mark
+nsd_anc_wide:
+  LD r4,r14,11
+  SHR r5,r3,5
+  ADD r4,r4,r5
+  LD r5,r4,0
+  LD r6,r14,15
+  BOOL.14 r5,r5,r6
+  ST r5,r4,0
+nsd_anc_mark:
+  MOVI r3,1
+  ST r3,r14,14
+nsd_anc_next:
+  LD r3,r14,13
+  ADD r3,r3,r13
+  ST r3,r14,13
+  JMP @nsd_anc_loop
+nsd_anc_done:
+  LD r3,r14,14
+  CMP r3,r0
+  JMP[EQ] @nsd_anc_bad
+  ; a READY/RUN task must still be allowed on its current CPU
+  LD r1,r14,12
+  LD r3,r1,#NSD_T_STATE
+  CMP r3,r0
+  JMP[EQ] @nsd_anc_set
+  CMP r3,r13
+  JMP[EQ] @nsd_anc_check
+  MOVI r4,#NSD_RUN
+  CMP r3,r4
+  JMP[NE] @nsd_anc_set
+nsd_anc_check:
+  LD r4,r1,#NSD_T_CPU
+  LD r1,r14,16
+  LD r2,r14,11
+  ADD r3,r4,r0
+  CALL @nsd_aff_test
+  CMP r1,r0
+  JMP[NE] @nsd_anc_set
+  MOVI r1,#NSD_BUSY
+  JMP @nsd_anc_out
+nsd_anc_set:
+  LD r1,r14,12
+  LD r3,r14,16
+  ST r3,r1,#NSD_T_AFF
+  LD r3,r14,11
+  ST r3,r1,#NSD_T_AFFPTR
+  MOVI r1,0
+  JMP @nsd_anc_out
+nsd_anc_bad:
+  MOVI r1,#NSD_BAD
+nsd_anc_out:
+  LD r6,r14,1
+  LD r7,r14,2
+  LD r8,r14,3
+  LD r9,r14,4
+  LD r10,r14,5
+  LD r11,r14,6
+  LD r12,r14,7
+  ADDI r14,r14,#NSD_FRAME_NEG
+  LD r15,r14,0
+  RET
+
+; nsched_affinity_get ctx,id,cpu -> 1/0/3.  cpu may be up to 4095.
+nsched_affinity_get:
+  ST r15,r14,0
+  ADDI r14,r14,#NSD_SFRAME
+  ST r1,r14,1
+  ST r2,r14,2
+  ST r3,r14,3
+  CMP r1,r0
+  JMP[EQ] @nsd_ag_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_ag_bad
+  LD r6,r14,3
+  MOVI r7,#NSD_AFF_BITS
+  CMP r6,r7
+  JMP[GE] @nsd_ag_bad
+  LD r1,r14,1
+  LD r2,r14,2
+  CALL @nsd_rec
+  LD r2,r14,3
+  CALL @nsd_aff_ok
+  JMP @nsd_ag_out
+nsd_ag_bad:
+  MOVI r1,#NSD_BAD
+nsd_ag_out:
+  ADDI r14,r14,#NSD_SFRAME_NEG
   LD r15,r14,0
   RET
 
@@ -1297,14 +1596,10 @@ nsched_push:
   LD r7,r1,#NSD_T_STATE
   CMP r7,r0
   JMP[NE] @nsd_push_busy
-  LD r8,r14,9
-  ADD r1,r8,r0
-  CALL @nsd_cpu_bit
-  ST r1,r14,12
-  LD r7,r14,11
-  LD r7,r7,#NSD_T_AFF
-  BOOL.8 r8,r7,r1
-  CMP r8,r0
+  LD r1,r14,11
+  LD r2,r14,9
+  CALL @nsd_aff_ok
+  CMP r1,r0
   JMP[EQ] @nsd_push_aff
   LD r1,r14,8
   LD r2,r14,9
@@ -1681,15 +1976,12 @@ nsched_migrate_request:
   LD r4,r14,10
   CMP r3,r4
   JMP[EQ] @nsd_mr_busy
-  ADD r1,r4,r0
-  CALL @nsd_cpu_bit
-  ST r1,r14,12
   LD r1,r14,11
-  LD r3,r1,#NSD_T_AFF
-  LD r4,r14,12
-  BOOL.8 r5,r3,r4
-  CMP r5,r0
+  LD r2,r14,10
+  CALL @nsd_aff_ok
+  CMP r1,r0
   JMP[EQ] @nsd_mr_aff
+  LD r1,r14,11
   LD r3,r1,#NSD_T_FLAGS
   MOVI r4,#NSD_F_MIGRATE
   BOOL.14 r3,r3,r4
@@ -1774,15 +2066,10 @@ nsched_migrate:
   LD r5,r14,10
   CMP r4,r5
   JMP[NE] @nsd_mig_noent
-  LD r4,r14,11
-  ADD r1,r4,r0
-  CALL @nsd_cpu_bit
-  ST r1,r14,13
   LD r1,r14,12
-  LD r3,r1,#NSD_T_AFF
-  LD r4,r14,13
-  BOOL.8 r5,r3,r4
-  CMP r5,r0
+  LD r2,r14,11
+  CALL @nsd_aff_ok
+  CMP r1,r0
   JMP[EQ] @nsd_mig_aff
   ; KV tasks: retarget the slab node, bump the KV epoch and park the task
   ; until the destination commits.  A pending fence blocks another migrate.
@@ -2007,14 +2294,10 @@ sn_walk:
   ADD r2,r4,r0
   CALL @nsd_rec
   ST r1,r14,9
-  LD r1,r14,2
-  CALL @nsd_cpu_bit
-  ST r1,r14,14
-  LD r3,r14,9
-  LD r3,r3,#NSD_T_AFF
-  LD r4,r14,14
-  BOOL.8 r5,r3,r4
-  CMP r5,r0
+  LD r1,r14,9
+  LD r2,r14,2
+  CALL @nsd_aff_ok
+  CMP r1,r0
   JMP[EQ] @sn_walk_next
   LD r3,r14,9
   LD r3,r3,#NSD_T_KVNODE
@@ -2304,12 +2587,10 @@ nsd_st_victim:
   ADD r2,r3,r0
   CALL @nsd_rec
   ST r1,r14,14
-  LD r1,r14,9
-  CALL @nsd_cpu_bit
-  LD r3,r14,14
-  LD r3,r3,#NSD_T_AFF
-  BOOL.8 r4,r3,r1
-  CMP r4,r0
+  LD r1,r14,14
+  LD r2,r14,9
+  CALL @nsd_aff_ok
+  CMP r1,r0
   JMP[NE] @nsd_st_take
   LD r1,r14,8
   MOVI r2,#NSD_C_AFFREJ
@@ -2338,12 +2619,10 @@ nsd_st_take:
   ADD r2,r3,r0
   CALL @nsd_rec
   ST r1,r14,14
-  LD r1,r14,9
-  CALL @nsd_cpu_bit
-  LD r3,r14,14
-  LD r3,r3,#NSD_T_AFF
-  BOOL.8 r4,r3,r1
-  CMP r4,r0
+  LD r1,r14,14
+  LD r2,r14,9
+  CALL @nsd_aff_ok
+  CMP r1,r0
   JMP[NE] @nsd_st_insert
   LD r1,r14,8
   LD r2,r14,11

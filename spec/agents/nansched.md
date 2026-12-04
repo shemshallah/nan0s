@@ -464,3 +464,29 @@ followed by a stage-1 resume, and the epoch bump forces the expected miss.
 non-urgent task returns `NSD_NONE`; the same hot victim with a near deadline
 is stolen; and two ticks consume the hysteresis window so the non-urgent task
 becomes stealable.
+
+## 4096-bit affinity (2026-12-04)
+
+Task word `+24` points at an optional 128-word (4096-bit) affinity bitmap; a
+zero pointer leaves the classic 32-bit `+3` mask as the fast path.  The
+scheduler cap is now `NSD_MAX_CPUS = 4096`.
+
+`nsd_aff_test(mask32,bitmap,cpu)` is the common predicate:
+`cpu < 32` uses the single word, otherwise the bitmap word
+`bitmap[cpu >> 5]` bit `cpu & 31`.  `nsd_aff_ok(rec,cpu)` loads the record
+fields and tail-jumps to it, so push, migrate, migrate_request, the steal
+head check and the post-dequeue check all share one implementation.
+
+New APIs:
+
+- `nsched_affinity_wide(ctx,id,mask32,bitmap)` stores both forms (either side
+  may be zero as long as one is non-zero);
+- `nsched_affinity_nc(ctx,id,node,bitmap)` zeroes the bitmap and builds both
+  forms from the NanCore `NC_NODE` field of every CPU;
+- `nsched_affinity_get(ctx,id,cpu)` queries any CPU up to 4095.
+
+`nansched_aff_test` builds a 64-CPU context.  It proves node-1 masks from
+`NC_NODE`, moves CPU5 from node 0 to node 1 and rebuilds (fast bit 5 plus
+bitmap word 1), checks the fast push allow/reject, pushes through the bitmap
+on CPU32, queries bit 4095, and proves a CPU40 thief can steal a
+CPU0+CPU40-affine task but not a CPU0-only task.

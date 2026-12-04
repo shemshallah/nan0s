@@ -143,3 +143,12 @@ is within its first `NSD_HOT_TICKS` (2) ticks, skips non-urgent tasks.
 Deadlines within `NSD_URGENT_TICKS` (2) override the skip.  `nansched_kv_gate`
 S18-S20 prove the hot/non-urgent skip, the urgent override and the post-window
 steal.
+
+## 4096-bit affinity (2026-12-04)
+
+Task +24 points at an optional 128-word bitmap; zero keeps the 32-bit fast
+path.  `nsd_aff_test`/`nsd_aff_ok` are used by push, migrate,
+migrate_request and both steal checks.  `nsched_affinity_wide`,
+`nsched_affinity_nc` (NC_NODE-derived) and `nsched_affinity_get` manage the
+wide form; `nansched_aff_gate` proves mask construction, fast/bitmap pushes,
+bit 4095 and CPU40 steal allow/deny.

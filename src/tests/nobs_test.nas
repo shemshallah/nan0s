@@ -132,7 +132,7 @@ CALL @sim_ops
 LA r1,#SCHED
 MOVI r2,#TEST_CPUS
 LA r3,#ARENA
-MOVI r4,24
+MOVI r4,25
 MOVI r5,8
 LA r6,#OPS
 CALL @nsched_init
