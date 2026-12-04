@@ -15,6 +15,11 @@
 ;   SRAT type 0 memory affinity (40 bytes), type 1 local APIC (16 bytes),
 ;        type 2 x2APIC (24 bytes)
 ;   MADT type 0 local APIC (8 bytes), type 9 x2APIC (16 bytes)
+;   SLIT locality count + N*N distance bytes
+;   HMAT type 0 memory attributes (40 bytes), type 1 SLLBI memory
+;        hierarchy (latency/bandwidth matrix); type 2 cache entries skipped
+; SLIT/HMAT are optional; HMAT requires SLIT.  Their sections are appended
+; after the base table and header +5/+6/+7 are filled.
 ;
 ; Limits and policy:
 ;   XSDT/RSDT entry high words must be zero (tables below 4 GiB).

@@ -2,9 +2,12 @@
 #
 # Reads the decoded QEMU/SeaBIOS dump (src/tests/nnuma_qemu_dump.txt) and
 # writes src/tests/acpi_fixture.nas: E820 words followed by a byte-exact
-# RSDP v2 + RSDP v0 + bad-RSDP, RSDT, XSDT, SRAT and MADT.  Checksums and
-# table lengths are computed here, so the fixture is real ACPI byte layout,
-# not a second copy of the decoded words.
+# RSDP v2 + RSDP v0 + bad-RSDP, RSDT, XSDT, SRAT and MADT.  Optional SLIT
+# and HMAT sections are appended when the dump contains SLIT/HMAT/HMATMEM
+# records (the extended gate concatenates nnuma_qemu_dump.txt with
+# nnuma_slit_dump.txt).  Checksums and table lengths are computed here, so
+# the fixture is real ACPI byte layout, not a second copy of the decoded
+# words.
 #
 # Tables live at word 0x4000, i.e. byte 0x10000.  XSDT/RSDT entries store
 # true byte addresses (word << 2) because LDB addresses guest bytes directly.

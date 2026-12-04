@@ -19,6 +19,17 @@
 ;          +0 node_id +1 mem_lo +2 mem_hi +3 cpu_count
 ;          node ids strictly ascending.
 ;
+; Optional extensions use the previously reserved header words:
+;   +5 flags   bit0 = SLIT, bit1 = HMAT
+;   +6 SLIT word offset, +7 HMAT word offset (0 when absent)
+;   SLIT section: N, then N*N distance words (10 local, 20+ remote,
+;                 255 unreachable; one distance per word).
+;   HMAT section: N, then N*N records of
+;                 {latency_lo, latency_hi, bandwidth_lo, bandwidth_hi,
+;                  quality}; latency is ps, bandwidth MB/s, and
+;                  quality packs 2-bit latency/bandwidth priorities.
+; The base table (flags/offsets zero) is unchanged.
+;
 ; Kinds: 0 RAM, 1 reserved, 2 ACPI reclaim, 3 ACPI NVS, 4 MMIO, 5 hole.
 ; Only kind 0 (RAM) is usable.  ACPI reclaim is deliberately not handed to
 ; the allocator: the policy that reclaims it belongs above this parser.
@@ -51,6 +62,14 @@
 ;                     then 4 KiB, per node.  Holes, reserved, ACPI and MMIO
 ;                     ranges are never added.  nheap_ctx node_count must be
 ;                     greater than every RAM node id.
+;   nnuma_distance    r1=ctx r2=from r3=to -> SLIT distance or -1
+;   nnuma_hmat_get    r1=ctx r2=init r3=target r4=out(4) -> 0/-1
+;                     out[0..1]=latency ps, out[2..3]=bandwidth MB/s;
+;                     0xFFFFFFFF:0xFFFFFFFF means unreachable.
+;   nnuma_nearest     r1=ctx r2=home r3=mask_lo r4=mask_hi -> node/-1
+;                     nearest declared node, skipping unreachable entries.
+;   nnuma_node_cpu_mask r1=ctx r2=node -> 32-bit cpu_id mask or -1
+;                     usable directly as a nansched affinity hint.
 ;
 ; This library includes nheap.nas (which includes n64.nas); include nnuma.nas
 ; alone to get topology + allocator.
