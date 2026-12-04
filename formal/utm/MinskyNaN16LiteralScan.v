@@ -8967,7 +8967,9 @@ Proof.
   induction n as [|n IH]; intros c K st s j r7 r9 Hbound Hmis.
   - exists r7, r9. cbn. rewrite Nat.add_0_r. reflexivity.
   - assert (Hj : j < 184) by lia.
-    assert (Hne : j / 8 <> st) by (apply (Hmis 0); lia).
+    assert (Hne : j / 8 <> st).
+    { pose proof (Hmis 0 ltac:(lia)) as H0.
+      replace (j + 0) with j in H0 by lia. exact H0. }
     destruct (ScanSt_cycle_run_mismatch c K st s j r7 r9 Hj Hne)
       as [r7' [r9' Hrun]].
     assert (Hle : j + 1 + n <= 184) by lia.
@@ -8994,7 +8996,9 @@ Proof.
   induction n as [|n IH]; intros c K st s j r7 r9 Hbound Hmis.
   - cbn. exact I.
   - assert (Hj : j < 184) by lia.
-    assert (Hne : j / 8 <> st) by (apply (Hmis 0); lia).
+    assert (Hne : j / 8 <> st).
+    { pose proof (Hmis 0 ltac:(lia)) as H0.
+      replace (j + 0) with j in H0 by lia. exact H0. }
     assert (Hle : j + 1 + n <= 184) by lia.
     assert (Hmis' : forall k, k < n -> ((j + 1) + k) / 8 <> st).
     { intros k Hk. replace ((j + 1) + k) with (j + (k + 1)) by lia.
