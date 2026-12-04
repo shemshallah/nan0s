@@ -7692,7 +7692,7 @@ Proof.
     rewrite (ScanSt3_regN7 c K st s j r7 r9).
     rewrite (ScanSt3_regN5 c K st s j r7 r9).
     change (N.to_nat (shl32N (N.of_nat j) 3) + N.to_nat 104%N < 2 ^ 32).
-    rewrite (scan_to_nat_shl_184 j Hj). rewrite Nat2N.id.
+    rewrite (scan_to_nat_shl_184 j Hj).
     change (j * 8 + 104 < 2 ^ 32).
     apply (scan_add104_lt_two32_184 j Hj).
 Qed.
