@@ -41,6 +41,10 @@
 ;   histograms online cores by NR_CLUSTER.
 ;   ncs_claim(index) atomically clears READY and returns 1 only to the
 ;   single winner (0 if already claimed, -1 if bad/offline).
+;   ncs_init_numa(count,apic_table,node_table,dist,nodes) folds SRAT node
+;   and SLIT distance hints into the records/context; ncs_index_node(apic)
+;   returns the node and ncs_pick_ready(home) chooses the nearest ready
+;   logical core (ties to the lowest index).
 ;
 ; Address space (word indices; one NaN word is 8 bytes):
 ;   0x3FF000  this library's 16-word context
@@ -93,6 +97,8 @@
 .equ NCS_C_STRIDE     8
 .equ NCS_C_STATE      9
 .equ NCS_C_FLAGS      10
+.equ NCS_C_DIST       11
+.equ NCS_C_NODES      12
 
 ; NanCore record fields used here (see nancore.nas)
 .equ NR_CPU           0
@@ -385,6 +391,8 @@ ncs_init:
   ST r0,r3,4
   ST r0,r3,5
   ST r0,r3,10
+  ST r0,r3,11
+  ST r0,r3,12
   LD r2,r14,2
   CMP r2,r0
   JMP[EQ] @ncs_ni_fail
@@ -1045,6 +1053,161 @@ ncs_node:
 ncs_nd_bad:
   LA r1,0xFFFFFFFF
 ncs_nd_out:
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; ncs_init_numa r1=count r2=apic_table r3=node_table r4=dist r5=nodes
+;   -> 0/-1.  Initializes the topology, stores the N*N distance matrix
+;   pointer/node count and fills NR_NODE from node_table (one word/record).
+ncs_init_numa:
+  ST r15,r14,0
+  ADDI r14,r14,12
+  ST r1,r14,1
+  ST r2,r14,2
+  ST r3,r14,3
+  ST r4,r14,4
+  ST r5,r14,5
+  CALL @ncs_init
+  CMP r1,r0
+  JMP[NE] @ncs_in_fail
+  LA r6,#NCS_CTX
+  LD r7,r6,1
+  LD r4,r14,4
+  LD r5,r14,5
+  ST r4,r6,11
+  ST r5,r6,12
+  CMP r4,r0
+  JMP[EQ] @ncs_in_nodes_ok
+  CMP r5,r0
+  JMP[EQ] @ncs_in_fail
+ncs_in_nodes_ok:
+  MOVI r8,0
+ncs_in_loop:
+  CMP r8,r7
+  JMP[GE] @ncs_in_done
+  LD r9,r14,3
+  ADD r9,r9,r8
+  LD r9,r9,0
+  CMP r4,r0
+  JMP[EQ] @ncs_in_store
+  CMP r9,r5
+  JMP[GE] @ncs_in_fail
+ncs_in_store:
+  SHL r10,r8,6
+  LA r11,#NCS_REC_BASE
+  ADD r10,r11,r10
+  ST r9,r10,21
+  ADDI r8,r8,1
+  JMP @ncs_in_loop
+ncs_in_done:
+  MOVI r1,0
+  JMP @ncs_in_out
+ncs_in_fail:
+  LA r1,0xFFFFFFFF
+ncs_in_out:
+  ADDI r14,r14,-12
+  LD r15,r14,0
+  RET
+
+; ncs_index_node r1=APIC id -> NR_NODE or -1.
+ncs_index_node:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  ST r1,r14,1
+  CALL @ncs_index
+  LA r2,0xFFFFFFFF
+  CMP r1,r2
+  JMP[EQ] @ncs_inode_out
+  SHL r3,r1,6
+  LA r4,#NCS_REC_BASE
+  ADD r3,r4,r3
+  LD r1,r3,21
+ncs_inode_out:
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ncs_pick_ready r1=home node -> best ready logical index or -1.
+; Policy: nearest NR_NODE by the SLIT matrix (ties -> lowest index);
+; without a matrix, same node first, then lowest index.
+ncs_pick_ready:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  ST r6,r14,1
+  ST r7,r14,2
+  ST r8,r14,3
+  ST r9,r14,4
+  ST r10,r14,5
+  ST r1,r14,6
+  LA r2,#NCS_CTX
+  LD r3,r2,0
+  LA r4,#NCS_CTX_MAGIC
+  CMP r3,r4
+  JMP[NE] @ncs_pr_fail
+  LD r5,r2,1          ; count
+  LD r6,r2,11         ; dist
+  LD r7,r2,12         ; nodes
+  LD r4,r14,6         ; home
+  CMP r6,r0
+  JMP[EQ] @ncs_pr_scan_init
+  CMP r4,r7
+  JMP[GE] @ncs_pr_fail
+ncs_pr_scan_init:
+  MOVI r1,0xFFFF      ; best distance
+  LA r2,0xFFFFFFFF    ; best index
+  MOVI r3,0           ; i
+ncs_pr_loop:
+  CMP r3,r5
+  JMP[GE] @ncs_pr_done
+  SHL r8,r3,6
+  LA r9,#NCS_REC_BASE
+  ADD r8,r9,r8
+  LD r9,r8,22
+  MOVI r10,3
+  BOOL.8 r9,r9,r10
+  CMP r9,r10
+  JMP[NE] @ncs_pr_next
+  LD r10,r8,21        ; node
+  CMP r6,r0
+  JMP[EQ] @ncs_pr_local
+  CMP r10,r7
+  JMP[GE] @ncs_pr_next
+  MUL r9,r4,r7
+  ADD r9,r9,r10
+  ADD r9,r6,r9
+  LD r9,r9,0
+  JMP @ncs_pr_have
+ncs_pr_local:
+  CMP r10,r4
+  JMP[NE] @ncs_pr_far
+  MOVI r9,0
+  JMP @ncs_pr_have
+ncs_pr_far:
+  MOVI r9,1
+ncs_pr_have:
+  MOVI r10,255
+  CMP r9,r10
+  JMP[GE] @ncs_pr_next
+  CMP r9,r1
+  JMP[GE] @ncs_pr_next
+  ADD r1,r9,r0
+  ADD r2,r3,r0
+ncs_pr_next:
+  ADDI r3,r3,1
+  JMP @ncs_pr_loop
+ncs_pr_done:
+  ADD r1,r2,r0
+  JMP @ncs_pr_out
+ncs_pr_fail:
+  LA r1,0xFFFFFFFF
+ncs_pr_out:
+  LD r6,r14,1
+  LD r7,r14,2
+  LD r8,r14,3
+  LD r9,r14,4
+  LD r10,r14,5
   ADDI r14,r14,-9
   LD r15,r14,0
   RET

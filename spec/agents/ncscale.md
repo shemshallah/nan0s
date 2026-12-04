@@ -248,3 +248,21 @@ CAS(0->1) initializer, sets a shared word to 1 and publishes a ready
 barrier; every task claims with CAS(1->0), the winner records
 `cpu*2+task`, and the C transcript requires claim=0, wins=1 and a valid
 winner id on both `-smp 2` and `-smp 4`.
+
+## SRAT/SLIT node hints (2026-12-04)
+
+`ncs_init_numa(count, apic_table, node_table, dist, nodes)` calls `ncs_init`,
+stores the `nodes x nodes` distance matrix pointer and node count in context
+`+11/+12`, and fills `NR_NODE` from `node_table` (one word per logical core).
+A node id outside the matrix rejects the init.  `ncs_index_node(apic)`
+resolves an x2APIC id to its record node.
+
+`ncs_pick_ready(home)` is the NaN dispatch hint: it scans online+ready
+records and chooses the smallest `dist[home][node]` (ties to the lowest
+logical index).  Without a matrix it prefers the same node and otherwise the
+lowest index.  Unreachable distances (>=255) are skipped.
+
+`ncscale_numa_gate` uses APIC ids 0x10..0x800, nodes 0/2/5/7 and an
+asymmetric 8x8 matrix (same node 10, cross-node 12/15/18/20/25/30).  It proves
+APIC->node lookup, picks 1/1/5/7, then 5 and 7 after clearing the nearer
+ready cores, returns -1 when none remain, and rejects a node id of 9.
