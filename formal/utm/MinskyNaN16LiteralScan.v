@@ -7132,3 +7132,39 @@ Qed.
 
 Print Assumptions ScanSt9_regN.
 Print Assumptions ScanSt7_regN_of_s30.
+(** ** The index increment leaves k = 0 *)
+
+Lemma scan_add_k_zero_184 :
+  forall j, j < 184 ->
+    pack_k
+      (N.eqb (mod32N (N.add (N.of_nat j) (N.of_nat 1))) 0%N)
+      (N.leb two32 (N.add (N.of_nat j) (N.of_nat 1))) = 0.
+Proof.
+  intros j Hj.
+  rewrite (scan_mod32N_succ_184 j Hj).
+  assert (Hle : N.leb two32 (N.add (N.of_nat j) (N.of_nat 1)) = false).
+  { apply (proj2 (N.leb_gt two32
+      (N.add (N.of_nat j) (N.of_nat 1)))).
+    exact (scan_succ_lt_two32N_184 j Hj). }
+  rewrite Hle.
+  assert (Heq : N.eqb (N.of_nat (j + 1)) 0%N = false).
+  { apply N.eqb_neq. intro H0.
+    apply (f_equal N.to_nat) in H0.
+    rewrite Nat2N.id in H0. cbn in H0. lia. }
+  rewrite Heq.
+  reflexivity.
+Qed.
+
+Lemma ScanSt9_k :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_k (ScanSt9 c K st s j r7 r9) = 0.
+Proof.
+  intros. unfold ScanSt9, ScanSt8.
+  rewrite lp_exec_jmp_k, lp_exec_add_k.
+  rewrite (ScanSt7_regN8 c K st s j r7 r9).
+  rewrite (ScanSt7_regN13 c K st s j r7 r9).
+  apply (scan_add_k_zero_184 j H).
+Qed.
+
+Print Assumptions scan_add_k_zero_184.
+Print Assumptions ScanSt9_k.
