@@ -7886,56 +7886,41 @@ Lemma ScanSt_safe_nine_mismatch :
     lp_run_safe 9 (ScanSt c K st s j r7 r9) fixture_prog_full.
 Proof.
   intros c K st s j r7 r9 Hj Hne.
-
   change (lp_run_safe (1 + 8) (ScanSt c K st s j r7 r9) fixture_prog_full).
+
   eapply lp_run_safe_append with (a := 1) (b := 8).
-
   - apply (ScanSt1_safe c K st s j r7 r9).
-
+  - rewrite (ScanSt1_run c K st s j r7 r9).
+    change (lp_run_safe (1 + 7) (ScanSt1 c K st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 7).
+    - apply (ScanSt2_safe c K st s j r7 r9 Hj).
     - rewrite (ScanSt2_run c K st s j r7 r9 Hj).
-
-      change (lp_run_safe (1 + 7) (ScanSt1 c K st s j r7 r9) fixture_prog_full).
-
-      eapply lp_run_safe_append with (a := 1) (b := 7).
-
+      change (lp_run_safe (1 + 6) (ScanSt2 c K st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 6).
+      - apply (ScanSt3_safe c K st s j r7 r9 Hj).
       - rewrite (ScanSt3_run c K st s j r7 r9 Hj).
-
-        change (lp_run_safe (1 + 6) (ScanSt2 c K st s j r7 r9) fixture_prog_full).
-
-        eapply lp_run_safe_append with (a := 1) (b := 6).
-
+        change (lp_run_safe (1 + 5) (ScanSt3 c K st s j r7 r9) fixture_prog_full).
+        eapply lp_run_safe_append with (a := 1) (b := 5).
+        - apply (ScanSt4_safe c K st s j r7 r9 Hj).
         - rewrite (ScanSt4_run c K st s j r7 r9 Hj).
-
-          change (lp_run_safe (1 + 5) (ScanSt3 c K st s j r7 r9) fixture_prog_full).
-
-          eapply lp_run_safe_append with (a := 1) (b := 5).
-
+          change (lp_run_safe (1 + 4) (ScanSt4 c K st s j r7 r9) fixture_prog_full).
+          eapply lp_run_safe_append with (a := 1) (b := 4).
+          - apply (ScanSt5_safe c K st s j r7 r9 Hj).
           - rewrite (ScanSt5_run c K st s j r7 r9 Hj).
-
-            change (lp_run_safe (1 + 4) (ScanSt4 c K st s j r7 r9) fixture_prog_full).
-
-            eapply lp_run_safe_append with (a := 1) (b := 4).
-
+            change (lp_run_safe (1 + 3) (ScanSt5 c K st s j r7 r9) fixture_prog_full).
+            eapply lp_run_safe_append with (a := 1) (b := 3).
+            - apply (ScanSt6_safe c K st s j r7 r9 Hj).
             - rewrite (ScanSt6_run c K st s j r7 r9 Hj).
-
-              change (lp_run_safe (1 + 3) (ScanSt5 c K st s j r7 r9) fixture_prog_full).
-
-              eapply lp_run_safe_append with (a := 1) (b := 3).
-
+              change (lp_run_safe (1 + 2) (ScanSt6 c K st s j r7 r9) fixture_prog_full).
+              eapply lp_run_safe_append with (a := 1) (b := 2).
+              - apply (ScanSt7_safe c K st s j r7 r9 Hj).
               - rewrite (ScanSt7_run c K st s j r7 r9 Hj).
-
-                change (lp_run_safe (1 + 2) (ScanSt6 c K st s j r7 r9) fixture_prog_full).
-
-                eapply lp_run_safe_append with (a := 1) (b := 2).
-
+                change (lp_run_safe (1 + 1) (ScanSt7 c K st s j r7 r9) fixture_prog_full).
+                eapply lp_run_safe_append with (a := 1) (b := 1).
+                - apply (ScanSt8_safe c K st s j r7 r9 Hj Hne).
                 - rewrite (ScanSt8_run c K st s j r7 r9 Hj Hne).
-
-                  change (lp_run_safe (1 + 1) (ScanSt7 c K st s j r7 r9) fixture_prog_full).
-
-                  eapply lp_run_safe_append with (a := 1) (b := 1).
-
-                  - rewrite (ScanSt8_run c K st s j r7 r9 Hj Hne).
-
-                    apply (ScanSt9_safe c K st s j r7 r9 Hj Hne).
-
+                  change (lp_run_safe (1 + 0) (ScanSt8 c K st s j r7 r9) fixture_prog_full).
+                  eapply lp_run_safe_append with (a := 1) (b := 0).
+                  - apply (ScanSt9_safe c K st s j r7 r9 Hj Hne).
+                  - cbn. exact I.
 Qed.
