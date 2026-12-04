@@ -806,7 +806,7 @@ LD r2,r0,#W_VA_WORDS
 ADD r2,r2,r13
 ST r2,r0,#W_VA_WORDS
 LD r2,r0,#W_VA_AP
-ADDI r2,r2,4
+ADDI r2,r2,8
 ST r2,r0,#W_VA_AP
 SUB r14,r14,r13
 LD r15,r14,0

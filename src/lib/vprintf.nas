@@ -270,13 +270,13 @@ CMP r2,r3
 JMP[EQ] @vab_push
 MOVI r3,115
 CMP r2,r3
-JMP[EQ] @vab_push
+JMP[EQ] @vab_ptr
 MOVI r3,112
 CMP r2,r3
-JMP[EQ] @vab_push
+JMP[EQ] @vab_ptr
 MOVI r3,110
 CMP r2,r3
-JMP[EQ] @vab_push
+JMP[EQ] @vab_ptr
 MOVI r3,102
 CMP r2,r3
 JMP[EQ] @vab_push
@@ -301,6 +301,12 @@ JMP[EQ] @vab_push
 JMP @vab_adv
 vab_push:
 CALL @va_push_word
+JMP @vab_adv
+vab_ptr:
+CALL @va_push_word
+LD r1,r0,#W_VA_AP
+ADDI r1,r1,4
+ST r1,r0,#W_VA_AP
 vab_adv:
 LD r1,r0,#W_VA_FP
 ADDI r1,r1,1
