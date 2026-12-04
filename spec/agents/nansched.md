@@ -325,7 +325,8 @@ fallback; and empty victims.  The gate emits exactly `O`, and
 ## Distance-ordered steal (2026-12-04)
 
 Context `+20` now holds an optional `N*N` SLIT distance matrix and `+21` the
-node count; `+22` counts KV migrations and per-CPU stats moved to `+23`.  `nsched_node_dist(ctx,matrix,count)`
+node count; `+22` counts KV migrations, `+23` is the admission table and
+per-CPU stats moved to `+24`.  `nsched_node_dist(ctx,matrix,count)`
 installs the matrix (`count == 0` clears it).  The matrix is row-major with
 `10..254` reachable and `255` unreachable, matching the nnuma SLIT block, so
 the importer can pass the distance area and node count directly.
@@ -490,3 +491,33 @@ New APIs:
 bitmap word 1), checks the fast push allow/reject, pushes through the bitmap
 on CPU32, queries bit 4095, and proves a CPU40 thief can steal a
 CPU0+CPU40-affine task but not a CPU0-only task.
+
+## Speculative admission and deadline parking (2026-12-04)
+
+The context admission pointer (`+23`) names a six-word table:
+
+```
+[cap0, cap1, cap2, used0, used1, used2]   class 0=interactive 1=batch 2=spec
+```
+
+Task words `+25/+26/+27` hold the admitted class, reserved ticks and state
+(`0=none`, `1=admitted`, `2=parked`).
+
+- `nsched_admit(ctx,id,class,ticks)` charges the class reserve and returns
+  `NSD_BUSY` when `used[class] + ticks > cap[class]`; the task must be FREE.
+  Each class has its own reserve, so a speculative call cannot consume the
+  interactive budget.
+- `nsched_admit_release` returns the ticks to the class reserve (clamped) and
+  clears the state; `nsched_admit_resume` recharges a parked call and sets the
+  task FREE for a new push.
+- `nsched_admit_get` returns `{class,ticks,state}`.
+- On a deadline miss, `nsched_tick` releases the admitted call's ticks, marks
+  the admission state PARKED, sets the task state `NSD_PARK`, clears the
+  destination current slot and returns preempted.
+
+`nansched_admit_test` uses caps 6/4/2.  It admits interactive 4, rejects
+interactive 3, rejects speculative 3, admits speculative 2, proves the
+interactive used count is unchanged (4), releases the speculative call,
+re-admits 1, fills interactive to 6, misses a deadline (tick 2 > deadline 1)
+to park the call, verifies used0 drops 6 -> 4, then resumes (4 -> 6) and
+releases (6 -> 4).  Admission state follows 1 -> 2 -> 1 -> 0.

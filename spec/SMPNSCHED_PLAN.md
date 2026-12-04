@@ -152,3 +152,12 @@ migrate_request and both steal checks.  `nsched_affinity_wide`,
 `nsched_affinity_nc` (NC_NODE-derived) and `nsched_affinity_get` manage the
 wide form; `nansched_aff_gate` proves mask construction, fast/bitmap pushes,
 bit 4095 and CPU40 steal allow/deny.
+
+## Speculative admission (2026-12-04)
+
+Context +23 points at `[cap0,cap1,cap2,used0,used1,used2]` (interactive,
+batch, speculative); task +25/+26/+27 hold class, reserved ticks and state.
+`nsched_admit`/`release`/`resume`/`get` enforce per-class reserves, and
+`nsched_tick` parks an admitted call on a deadline miss, releasing its ticks.
+`nansched_admit_gate` proves admitted/rejected speculative calls, untouched
+interactive budget, and the 1->2->1->0 parking/resume cycle.

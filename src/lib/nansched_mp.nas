@@ -37,6 +37,7 @@
 ;   +20 block key  +21 block epoch  +22 trap-frame base
 ;   +23 block counters (hits << 16 | misses)
 ;   +24 affinity bitmap pointer (128 words; 0 = use the 32-bit AFF fast path)
+;   +25 admission class  +26 reserved ticks  +27 admission state
 ;
 ; Context (caller supplied, NSD_C_WORDS header words + 8 stats words/CPU):
 ;
@@ -47,7 +48,8 @@
 ;   +16 ipis       +17 nc_base (0 = default 0x400000)
 ;   +18 node map (per-CPU, 0 = none)   +19 KV-node steals
 ;   +20 SLIT distance matrix (N*N words, 0 = none)   +21 node count
-;   +22 KV migrations   +23 per-CPU stats (8 words each)
+;   +22 KV migrations   +23 admission table (6 words, 0 = disabled)
+;   +24 per-CPU stats (8 words each)
 ;
 ; Per-CPU stats: +0 pushes, +1 pops, +2 steals in, +3 steals out,
 ;                +4 migrations in, +5 migrations out, +6 preemptions,
@@ -87,6 +89,10 @@
 ;   nsched_affinity_get(ctx,id,cpu) -> 1/0/3
 ;   nsched_budget(ctx,id,value) -> 0/3
 ;   nsched_deadline(ctx,id,value) -> 0/3
+;   nsched_admit_table(ctx,base) -> 0/3
+;   nsched_admit(ctx,id,class,ticks) -> 0/2/3
+;   nsched_admit_release(ctx,id) / nsched_admit_resume(ctx,id) -> 0/2/3
+;   nsched_admit_get(ctx,id,out3) -> 0/3
 ;   nsched_kv(ctx,id,slab,bytes,node) -> 0/3
 ;   nsched_kv_get(ctx,id,out3) -> 0/3
 ;   nsched_kv_tier(ctx,id,tier) -> 0/3
@@ -138,8 +144,9 @@
 .equ NSD_C_DISTMAP  20
 .equ NSD_C_NODES    21
 .equ NSD_C_KVMIGS   22
-.equ NSD_C_STATS    23
-.equ NSD_C_WORDS    23
+.equ NSD_C_ADMIT    23
+.equ NSD_C_STATS    24
+.equ NSD_C_WORDS    24
 .equ NSD_S_WORDS    8
 .equ NSD_MAX_CPUS   4096
 
@@ -188,7 +195,10 @@
 .equ NSD_T_FRAME     22
 .equ NSD_T_BLOCKCTR  23
 .equ NSD_T_AFFPTR    24
-.equ NSD_T_WORDS     25
+.equ NSD_T_ADMITCLASS 25
+.equ NSD_T_ADMITTICKS 26
+.equ NSD_T_ADMITSTATE 27
+.equ NSD_T_WORDS     28
 .equ NSD_MAGIC       0x4E53
 
 ; States and flags.
@@ -197,6 +207,7 @@
 .equ NSD_RUN         2
 .equ NSD_DONE        3
 .equ NSD_FENCE       4
+.equ NSD_PARK        5
 .equ NSD_HOT_TICKS   2
 .equ NSD_URGENT_TICKS 2
 .equ NSD_AFF_BITS    4096
@@ -819,6 +830,9 @@ nsched_task_add:
   ST r0,r1,#NSD_T_FRAME
   ST r0,r1,#NSD_T_BLOCKCTR
   ST r0,r1,#NSD_T_AFFPTR
+  ST r0,r1,#NSD_T_ADMITCLASS
+  ST r0,r1,#NSD_T_ADMITTICKS
+  ST r0,r1,#NSD_T_ADMITSTATE
   ST r0,r1,#NSD_T_NEXT
   LD r3,r14,9
   ST r3,r1,#NSD_T_ID
@@ -1220,6 +1234,168 @@ nsd_nd_clear:
   MOVI r1,0
   RET
 nsd_nd_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; ---------------------------------------------------------------------------
+; nsched_admit_table ctx,base -> 0/3.  base = [cap0,cap1,cap2,used0,used1,used2].
+nsched_admit_table:
+  CMP r1,r0
+  JMP[EQ] @nsd_atb_bad
+  ST r2,r1,#NSD_C_ADMIT
+  MOVI r1,0
+  RET
+nsd_atb_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_admit ctx,id,class,ticks -> 0/2/3.
+; class 0=interactive, 1=batch, 2=speculative.  Each class has its own
+; reserved capacity, so speculative calls cannot consume interactive budget.
+nsched_admit:
+  CMP r1,r0
+  JMP[EQ] @nsd_adm_bad
+  LD r6,r1,#NSD_C_ADMIT
+  CMP r6,r0
+  JMP[EQ] @nsd_adm_bad
+  LD r7,r1,#NSD_C_CAP
+  CMP r2,r7
+  JMP[GE] @nsd_adm_bad
+  MOVI r7,2
+  CMP r3,r7
+  JMP[GT] @nsd_adm_bad
+  CMP r4,r0
+  JMP[EQ] @nsd_adm_bad
+  LD r7,r1,#NSD_C_ARENA
+  LD r5,r1,#NSD_C_STRIDE
+  MUL r2,r2,r5
+  ADD r7,r7,r2
+  LD r5,r7,#NSD_T_STATE
+  CMP r5,r0
+  JMP[NE] @nsd_adm_busy
+  ADD r2,r3,r0
+  ADD r5,r6,r3
+  LD r5,r5,0
+  ADDI r3,r3,3
+  ADD r6,r6,r3
+  LD r3,r6,0
+  SUB r5,r5,r3
+  CMP r4,r5
+  JMP[GT] @nsd_adm_busy
+  ADD r3,r3,r4
+  ST r3,r6,0
+  ST r2,r7,#NSD_T_ADMITCLASS
+  ST r4,r7,#NSD_T_ADMITTICKS
+  MOVI r3,1
+  ST r3,r7,#NSD_T_ADMITSTATE
+  MOVI r1,0
+  RET
+nsd_adm_busy:
+  MOVI r1,#NSD_BUSY
+  RET
+nsd_adm_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_admit_release ctx,id -> 0/3.
+nsched_admit_release:
+  CMP r1,r0
+  JMP[EQ] @nsd_adr_bad
+  LD r6,r1,#NSD_C_ADMIT
+  CMP r6,r0
+  JMP[EQ] @nsd_adr_bad
+  LD r7,r1,#NSD_C_CAP
+  CMP r2,r7
+  JMP[GE] @nsd_adr_bad
+  LD r7,r1,#NSD_C_ARENA
+  LD r5,r1,#NSD_C_STRIDE
+  MUL r2,r2,r5
+  ADD r7,r7,r2
+  LD r5,r7,#NSD_T_ADMITSTATE
+  CMP r5,r13
+  JMP[NE] @nsd_adr_ok
+  LD r3,r7,#NSD_T_ADMITCLASS
+  LD r4,r7,#NSD_T_ADMITTICKS
+  ADDI r3,r3,3
+  ADD r6,r6,r3
+  LD r3,r6,0
+  SUB r3,r3,r4
+  CMP r3,r0
+  JMP[GE] @nsd_adr_store
+  MOVI r3,0
+nsd_adr_store:
+  ST r3,r6,0
+  ST r0,r7,#NSD_T_ADMITSTATE
+  ST r0,r7,#NSD_T_ADMITCLASS
+  ST r0,r7,#NSD_T_ADMITTICKS
+nsd_adr_ok:
+  MOVI r1,0
+  RET
+nsd_adr_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_admit_resume ctx,id -> 0/2/3.
+nsched_admit_resume:
+  CMP r1,r0
+  JMP[EQ] @nsd_ars_bad
+  LD r6,r1,#NSD_C_ADMIT
+  CMP r6,r0
+  JMP[EQ] @nsd_ars_bad
+  LD r7,r1,#NSD_C_CAP
+  CMP r2,r7
+  JMP[GE] @nsd_ars_bad
+  LD r7,r1,#NSD_C_ARENA
+  LD r5,r1,#NSD_C_STRIDE
+  MUL r2,r2,r5
+  ADD r7,r7,r2
+  MOVI r5,2
+  LD r3,r7,#NSD_T_ADMITSTATE
+  CMP r3,r5
+  JMP[NE] @nsd_ars_busy
+  LD r3,r7,#NSD_T_ADMITCLASS
+  LD r4,r7,#NSD_T_ADMITTICKS
+  ADD r5,r6,r3
+  LD r5,r5,0
+  ADDI r3,r3,3
+  ADD r6,r6,r3
+  LD r3,r6,0
+  ADD r2,r3,r4
+  CMP r2,r5
+  JMP[GT] @nsd_ars_busy
+  ST r2,r6,0
+  MOVI r3,1
+  ST r3,r7,#NSD_T_ADMITSTATE
+  ST r0,r7,#NSD_T_STATE
+  MOVI r1,0
+  RET
+nsd_ars_busy:
+  MOVI r1,#NSD_BUSY
+  RET
+nsd_ars_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_admit_get ctx,id,out(3) -> 0/3.  out = class,ticks,state.
+nsched_admit_get:
+  CMP r1,r0
+  JMP[EQ] @nsd_adg_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_adg_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  LD r7,r6,#NSD_T_ADMITCLASS
+  ST r7,r3,0
+  LD r7,r6,#NSD_T_ADMITTICKS
+  ST r7,r3,1
+  LD r7,r6,#NSD_T_ADMITSTATE
+  ST r7,r3,2
+  MOVI r1,0
+  RET
+nsd_adg_bad:
   MOVI r1,#NSD_BAD
   RET
 
@@ -1878,6 +2054,36 @@ nsched_tick:
   LD r1,r14,8
   MOVI r2,#NSD_C_DEADLINE
   CALL @nsd_stat_global
+  ; deadline-miss parking for an admitted call
+  LD r3,r14,8
+  LD r3,r3,#NSD_C_ADMIT
+  CMP r3,r0
+  JMP[EQ] @nsd_tick_budget
+  LD r3,r14,13
+  LD r4,r3,#NSD_T_ADMITSTATE
+  CMP r4,r13
+  JMP[NE] @nsd_tick_budget
+  LD r5,r3,#NSD_T_ADMITCLASS
+  LD r6,r3,#NSD_T_ADMITTICKS
+  LD r1,r14,8
+  LD r1,r1,#NSD_C_ADMIT
+  ADD r7,r1,r5
+  ADDI r7,r7,3
+  LD r8,r7,0
+  SUB r8,r8,r6
+  CMP r8,r0
+  JMP[GE] @nsd_tick_dlrel
+  MOVI r8,0
+nsd_tick_dlrel:
+  ST r8,r7,0
+  MOVI r4,2
+  ST r4,r3,#NSD_T_ADMITSTATE
+  MOVI r4,#NSD_PARK
+  ST r4,r3,#NSD_T_STATE
+  LD r1,r14,11
+  ST r0,r1,#NSD_NC_CUR
+  MOVI r1,1
+  JMP @nsd_tick_out
 nsd_tick_budget:
   LD r1,r14,13
   LD r3,r1,#NSD_T_BUDGET
