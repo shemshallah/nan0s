@@ -8642,7 +8642,6 @@ Proof.
     rewrite (SymSt1_decode c K st s j r7 r9 55) by lia.
     reflexivity.
   - rewrite (SymSt1_pc c K st s j r7 r9 Hj Heq).
-    rewrite (SymSt1_decode c K st s j r7 r9 55) by lia.
     reflexivity.
   - apply LPInstrSide_cmp; lia.
 Qed.
@@ -8658,7 +8657,6 @@ Proof.
     rewrite (ScanSt7_decode c K st s j r7 r9 54) by lia.
     reflexivity.
   - rewrite (ScanSt7_pc_match c K st s j r7 r9 Hj Heq).
-    rewrite (ScanSt7_decode c K st s j r7 r9 54) by lia.
     reflexivity.
   - apply LPInstrSide_ld; lia.
 Qed.
@@ -8881,8 +8879,7 @@ Proof.
   - apply (SymSt2_halted c K st s j r7 r9).
   - rewrite (SymSt2_pc c K st s j r7 r9 Hj Heq).
     rewrite (SymSt2_decode c K st s j r7 r9 56) by lia. reflexivity.
-  - rewrite (SymSt2_pc c K st s j r7 r9 Hj Heq).
-    rewrite (SymSt2_decode c K st s j r7 r9 56) by lia. reflexivity.
+  - rewrite (SymSt2_pc c K st s j r7 r9 Hj Heq). reflexivity.
   - apply LPInstrSide_jmp.
     rewrite (SymSt2_k_eq c K st s j r7 r9 Hj Hsym). lia.
 Qed.
