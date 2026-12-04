@@ -7623,10 +7623,10 @@ Lemma ScanSt8_k_zero :
   forall c K st s j r7 r9, j < 184 ->
     lp_k (ScanSt8 c K st s j r7 r9) = 0.
 Proof.
-  intros. change (lp_k (lp_exec (ScanSt8 c K st s j r7 r9)
-    (pJMP pALWAYS 47)) = 0).
-  rewrite lp_exec_jmp_k.
-  apply (ScanSt9_k c K st s j r7 r9 H).
+  intros. unfold ScanSt8. rewrite lp_exec_add_k.
+  rewrite (ScanSt7_regN8 c K st s j r7 r9).
+  rewrite (ScanSt7_regN13 c K st s j r7 r9).
+  apply (scan_add_k_zero_184 j H).
 Qed.
 
 Lemma ScanSt1_safe :
