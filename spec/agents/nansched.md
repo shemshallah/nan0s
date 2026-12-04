@@ -323,7 +323,7 @@ fallback; and empty victims.  The gate emits exactly `O`, and
 ## Distance-ordered steal (2026-12-04)
 
 Context `+20` now holds an optional `N*N` SLIT distance matrix and `+21` the
-node count; per-CPU stats moved to `+22`.  `nsched_node_dist(ctx,matrix,count)`
+node count; `+22` counts KV migrations and per-CPU stats moved to `+23`.  `nsched_node_dist(ctx,matrix,count)`
 installs the matrix (`count == 0` clears it).  The matrix is row-major with
 `10..254` reachable and `255` unreachable, matching the nnuma SLIT block, so
 the importer can pass the distance area and node count directly.
@@ -348,3 +348,36 @@ Frame note: `nsched_steal` keeps its distance state in slots 16..23 only.
 Caller slots at or above 24 overlap the callee frame because the caller uses
 `NSD_FRAME` (40) while `nsd_steal_node` uses `NSD_SFRAME` (24); future edits
 must keep persistent state below slot 24.
+
+## KV migration and epoch fence (2026-12-04)
+
+The task record is now 20 words.  Words `+16..+19` extend the KV payload:
+
+```
++16 KV epoch   +17 KV owner CPU   +18 KV fence epoch (0 = committed)   +19 flags
+```
+
+`nsched_kv` bumps the epoch, clears the fence and records the owner.
+`nsched_kv_read(ctx,id,epoch,out3)` returns `NSD_STALE` (5) unless the epoch is
+current and the fence is clear.  `nsched_kv_commit(ctx,id,epoch)` is
+idempotent for an already-committed generation.
+
+`nsched_migrate` on a task with non-zero KV bytes:
+
+1. refuses with `NSD_BUSY` if a previous fence is still pending;
+2. retargets `KVNODE` to the destination's node-map entry (if configured);
+3. bumps the KV epoch, records the destination as owner and sets
+   `KVFENCE = KVEPOCH`;
+4. drains the source queue (or clears the running current) and parks the task
+   in state `NSD_FENCE` instead of enqueueing it on the destination.
+
+`nsched_kv_commit` then takes the destination queue lock, sets the task
+READY, enqueues it, clears the fence under the same lock, records `MIG_IN`,
+sends the reschedule IPI and fences.  A reader can therefore never observe a
+committed new generation before the task is actually queued.  Tasks with
+`KVBYTES == 0` keep the original immediate-enqueue migration path.
+
+`nansched_kv_test` S11-S13 prove the drain/fence/commit/start handoff, stale
+old-generation reads, stale uncommitted reads, BUSY remigration while fenced,
+idempotent commit without a duplicate enqueue, node retargeting, and the
+non-KV compatibility path.  The KV gate emits exactly `O`.

@@ -12,6 +12,10 @@
 ;   S8  no task on the nearest node: continue to the next-nearest node
 ;   S9  deadline slack outranks distance across all nodes
 ;   S10 expired tasks: pass 2 starts at the nearest node
+;   S11 KV migration drains the source, fences the new generation and starts
+;       it on the destination only after commit
+;   S12 a pending fence blocks a second migration; commit then allows it
+;   S13 non-KV migration keeps the immediate enqueue path
 ;
 ; The gate emits exactly O.  A failure prints one tag and halts.
 ;
@@ -51,6 +55,9 @@ CALL @s7
 CALL @s8
 CALL @s9
 CALL @s10
+CALL @s11
+CALL @s12
+CALL @s13
 MOVI r1,79
 PUTC r1
 HALT
@@ -638,6 +645,305 @@ s10:
   RET
 
 ; ---------------------------------------------------------------------------
+; S11: KV migration drains CPU0, fences the new generation, and commit starts
+; the task on CPU1 with the slab retargeted to node 1.
+s11:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,1
+  MOVI r8,0x1000
+  MOVI r9,0
+  CALL @task
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,1
+  MOVI r5,0
+  MOVI r6,130
+  CALL @migrate_chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,0
+  MOVI r3,131
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_qlen
+  MOVI r2,0
+  MOVI r3,132
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_current
+  MOVI r2,0xFFFF
+  MOVI r3,133
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_current
+  MOVI r2,0xFFFF
+  MOVI r3,134
+  CALL @chk
+
+  MOVI r2,0
+  MOVI r3,1
+  MOVI r4,5
+  MOVI r5,135
+  CALL @kr_chk
+  MOVI r2,0
+  MOVI r3,2
+  MOVI r4,5
+  MOVI r5,136
+  CALL @kr_chk
+  MOVI r2,0
+  MOVI r3,1
+  MOVI r4,5
+  MOVI r5,137
+  CALL @kc_chk
+  MOVI r2,0
+  MOVI r3,2
+  MOVI r4,0
+  MOVI r5,138
+  CALL @kc_chk
+
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,139
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_peek
+  MOVI r2,0
+  MOVI r3,140
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,0
+  MOVI r3,141
+  CALL @chk
+
+  MOVI r2,0
+  MOVI r3,1
+  MOVI r4,5
+  MOVI r5,142
+  CALL @kr_chk
+  MOVI r2,0
+  MOVI r3,2
+  MOVI r4,0
+  MOVI r5,143
+  CALL @kr_chk
+  LA r3,#TMP
+  LD r1,r3,0
+  MOVI r2,1
+  MOVI r3,144
+  CALL @chk
+  LA r3,#TMP
+  LD r1,r3,1
+  MOVI r2,0x1000
+  MOVI r3,145
+  CALL @chk
+  LA r3,#TMP
+  LD r1,r3,2
+  MOVI r2,1
+  MOVI r3,146
+  CALL @chk
+  MOVI r2,0
+  MOVI r3,2
+  MOVI r4,0
+  MOVI r5,147
+  CALL @kc_chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,148
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_pop
+  MOVI r2,0
+  MOVI r3,149
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_qlen
+  MOVI r2,0
+  MOVI r3,150
+  CALL @chk
+  LA r1,#CTX
+  LD r1,r1,#NSD_C_KVMIGS
+  MOVI r2,1
+  MOVI r3,151
+  CALL @chk
+  LA r1,#CTX
+  LD r1,r1,#NSD_C_MIGS
+  MOVI r2,1
+  MOVI r3,152
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S12: an uncommitted generation blocks remigration; commit unblocks it.
+s12:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,1
+  MOVI r8,0x1000
+  MOVI r9,0
+  CALL @task
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,1
+  MOVI r5,0
+  MOVI r6,160
+  CALL @migrate_chk
+  MOVI r2,0
+  MOVI r3,1
+  MOVI r4,0
+  MOVI r5,2
+  MOVI r6,161
+  CALL @migrate_chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_qlen
+  MOVI r2,0
+  MOVI r3,162
+  CALL @chk
+  MOVI r2,0
+  MOVI r3,2
+  MOVI r4,0
+  MOVI r5,163
+  CALL @kc_chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,164
+  CALL @chk
+
+  MOVI r2,0
+  MOVI r3,1
+  MOVI r4,0
+  MOVI r5,0
+  MOVI r6,165
+  CALL @migrate_chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_qlen
+  MOVI r2,0
+  MOVI r3,166
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,0
+  MOVI r3,167
+  CALL @chk
+  MOVI r2,0
+  MOVI r3,2
+  MOVI r4,5
+  MOVI r5,168
+  CALL @kr_chk
+  MOVI r2,0
+  MOVI r3,3
+  MOVI r4,5
+  MOVI r5,169
+  CALL @kr_chk
+  MOVI r2,0
+  MOVI r3,3
+  MOVI r4,0
+  MOVI r5,170
+  CALL @kc_chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,171
+  CALL @chk
+  MOVI r2,0
+  MOVI r3,3
+  MOVI r4,0
+  MOVI r5,172
+  CALL @kr_chk
+  LA r3,#TMP
+  LD r1,r3,2
+  MOVI r2,0
+  MOVI r3,173
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S13: a task without KV bytes keeps the immediate enqueue on migrate.
+s13:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,0
+  MOVI r8,0
+  MOVI r9,0
+  CALL @task
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,1
+  MOVI r5,0
+  MOVI r6,180
+  CALL @migrate_chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,181
+  CALL @chk
+  LA r1,#CTX
+  LD r1,r1,#NSD_C_KVMIGS
+  MOVI r2,0
+  MOVI r3,182
+  CALL @chk
+  MOVI r2,0
+  MOVI r3,1
+  MOVI r4,0
+  MOVI r5,183
+  CALL @kr_chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
 ; init_ctx: 2 CPUs, 16 tasks, node map CPU0=0 CPU1=1.
 init_ctx:
   ST r15,r14,0
@@ -645,7 +951,7 @@ init_ctx:
   LA r1,#CTX
   MOVI r2,2
   LA r3,#ARENA
-  MOVI r4,16
+  MOVI r4,20
   MOVI r5,16
   LA r6,#OPS
   CALL @nsched_init
@@ -735,6 +1041,66 @@ init_ctx:
   CALL @nsched_node_dist
   MOVI r2,0
   MOVI r3,103
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; migrate_chk r2=id r3=from r4=to r5=expected r6=tag.
+migrate_chk:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  ST r2,r14,1
+  ST r3,r14,2
+  ST r4,r14,3
+  ST r5,r14,4
+  ST r6,r14,5
+  LA r1,#CTX
+  LD r2,r14,1
+  LD r3,r14,2
+  LD r4,r14,3
+  CALL @nsched_migrate
+  LD r2,r14,4
+  LD r3,r14,5
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; kr_chk r2=id r3=epoch r4=expected code r5=tag.
+kr_chk:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  ST r2,r14,1
+  ST r3,r14,2
+  ST r4,r14,3
+  ST r5,r14,4
+  LA r1,#CTX
+  LD r2,r14,1
+  LD r3,r14,2
+  LA r4,#TMP
+  CALL @nsched_kv_read
+  LD r2,r14,3
+  LD r3,r14,4
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; kc_chk r2=id r3=epoch r4=expected code r5=tag.
+kc_chk:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  ST r2,r14,1
+  ST r3,r14,2
+  ST r4,r14,3
+  ST r5,r14,4
+  LA r1,#CTX
+  LD r2,r14,1
+  LD r3,r14,2
+  CALL @nsched_kv_commit
+  LD r2,r14,3
+  LD r3,r14,4
   CALL @chk
   ADDI r14,r14,-9
   LD r15,r14,0

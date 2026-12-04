@@ -32,6 +32,8 @@
 ;   +10 epoch       migration epoch when last moved
 ;   +11 magic       0x4E53 ("NS")
 ;   +12 quantum   +13 KV slab   +14 KV bytes   +15 KV node
+;   +16 KV epoch  +17 KV owner CPU  +18 KV fence epoch (0 = committed)
+;   +19 KV flags
 ;
 ; Context (caller supplied, NSD_C_WORDS header words + 8 stats words/CPU):
 ;
@@ -42,7 +44,7 @@
 ;   +16 ipis       +17 nc_base (0 = default 0x400000)
 ;   +18 node map (per-CPU, 0 = none)   +19 KV-node steals
 ;   +20 SLIT distance matrix (N*N words, 0 = none)   +21 node count
-;   +22 per-CPU stats (8 words each)
+;   +22 KV migrations   +23 per-CPU stats (8 words each)
 ;
 ; Per-CPU stats: +0 pushes, +1 pops, +2 steals in, +3 steals out,
 ;                +4 migrations in, +5 migrations out, +6 preemptions,
@@ -63,7 +65,8 @@
 ; ABI: r0=0, r13=1, r14=SP, r15=link.  Public routines preserve r6..r12;
 ; results are in r1.  Return codes:
 ;   0 success, 1 affinity rejected, 2 busy/bad state, 3 bad argument,
-;   4 not found, 0xFFFE current task busy (pop), 0xFFFF none.
+;   4 not found, 5 stale KV generation, 0xFFFE current task busy (pop),
+;   0xFFFF none.
 ;
 ; API:
 ;   nsched_init(ctx,cpus,arena,stride,capacity,ops) -> 0/3
@@ -78,6 +81,12 @@
 ;   nsched_affinity(ctx,id,mask) -> 0/2/3
 ;   nsched_budget(ctx,id,value) -> 0/3
 ;   nsched_deadline(ctx,id,value) -> 0/3
+;   nsched_kv(ctx,id,slab,bytes,node) -> 0/3
+;   nsched_kv_get(ctx,id,out3) -> 0/3
+;   nsched_kv_read(ctx,id,epoch,out3) -> 0/5/3
+;   nsched_kv_commit(ctx,id,epoch) -> 0/5/3
+;   nsched_node_map(ctx,base) / nsched_cpu_node(ctx,cpu,node) -> 0/3
+;   nsched_node_dist(ctx,matrix,count) -> 0/3
 ;   nsched_nc_base(ctx,base) -> 0; base=0 restores the default 0x400000
 ;   nsched_peek(ctx,cpu) -> id | 0xFFFF
 ;   nsched_current(ctx,cpu) -> id | 0xFFFF
@@ -119,8 +128,9 @@
 .equ NSD_C_KVSTEALS 19
 .equ NSD_C_DISTMAP  20
 .equ NSD_C_NODES    21
-.equ NSD_C_STATS    22
-.equ NSD_C_WORDS    22
+.equ NSD_C_KVMIGS   22
+.equ NSD_C_STATS    23
+.equ NSD_C_WORDS    23
 .equ NSD_S_WORDS    8
 .equ NSD_MAX_CPUS   32
 
@@ -160,7 +170,11 @@
 .equ NSD_T_KVSLAB    13
 .equ NSD_T_KVBYTES   14
 .equ NSD_T_KVNODE    15
-.equ NSD_T_WORDS     16
+.equ NSD_T_KVEPOCH   16
+.equ NSD_T_KVOWNER   17
+.equ NSD_T_KVFENCE   18
+.equ NSD_T_KVFLAGS   19
+.equ NSD_T_WORDS     20
 .equ NSD_MAGIC       0x4E53
 
 ; States and flags.
@@ -168,6 +182,7 @@
 .equ NSD_READY       1
 .equ NSD_RUN         2
 .equ NSD_DONE        3
+.equ NSD_FENCE       4
 .equ NSD_F_DEADLINE  1
 .equ NSD_F_MIGRATE   2
 
@@ -177,6 +192,7 @@
 .equ NSD_BUSY        2
 .equ NSD_BAD         3
 .equ NSD_NOENT       4
+.equ NSD_STALE       5
 .equ NSD_CURBUSY     0xFFFE
 .equ NSD_NONE        0xFFFF
 
@@ -719,6 +735,11 @@ nsched_task_add:
   ST r0,r1,#NSD_T_KVSLAB
   ST r0,r1,#NSD_T_KVBYTES
   ST r0,r1,#NSD_T_KVNODE
+  ST r0,r1,#NSD_T_KVEPOCH
+  MOVI r3,#NSD_NONE
+  ST r3,r1,#NSD_T_KVOWNER
+  ST r0,r1,#NSD_T_KVFENCE
+  ST r0,r1,#NSD_T_KVFLAGS
   ST r0,r1,#NSD_T_NEXT
   LD r3,r14,9
   ST r3,r1,#NSD_T_ID
@@ -903,6 +924,13 @@ nsched_kv:
   ST r3,r6,#NSD_T_KVSLAB
   ST r4,r6,#NSD_T_KVBYTES
   ST r5,r6,#NSD_T_KVNODE
+  LD r7,r6,#NSD_T_KVEPOCH
+  ADD r7,r7,r13
+  ST r7,r6,#NSD_T_KVEPOCH
+  ST r0,r6,#NSD_T_KVFENCE
+  LD r7,r6,#NSD_T_CPU
+  ST r7,r6,#NSD_T_KVOWNER
+  ST r0,r6,#NSD_T_KVFLAGS
   MOVI r1,0
   RET
 nsd_kv_bad:
@@ -930,6 +958,138 @@ nsched_kv_get:
   RET
 nsd_kvg_bad:
   MOVI r1,#NSD_BAD
+  RET
+
+; nsched_kv_read ctx,id,epoch,out(3) -> 0 / NSD_STALE / NSD_BAD.
+; Rejects a generation that is not current, or a migration whose destination
+; fence has not committed yet.
+nsched_kv_read:
+  CMP r1,r0
+  JMP[EQ] @nsd_kvr_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_kvr_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  LD r7,r6,#NSD_T_KVEPOCH
+  CMP r7,r3
+  JMP[NE] @nsd_kvr_stale
+  LD r7,r6,#NSD_T_KVFENCE
+  CMP r7,r0
+  JMP[NE] @nsd_kvr_stale
+  LD r7,r6,#NSD_T_KVSLAB
+  ST r7,r4,0
+  LD r7,r6,#NSD_T_KVBYTES
+  ST r7,r4,1
+  LD r7,r6,#NSD_T_KVNODE
+  ST r7,r4,2
+  MOVI r1,0
+  RET
+nsd_kvr_stale:
+  MOVI r1,#NSD_STALE
+  RET
+nsd_kvr_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_kv_commit ctx,id,epoch -> 0 / NSD_STALE / NSD_BAD.
+; The destination calls this after installing the slab generation.  Committing
+; an already-committed generation is idempotent; any other epoch is stale.
+nsched_kv_commit:
+  ST r15,r14,0
+  ADDI r14,r14,#NSD_FRAME
+  ST r6,r14,1
+  ST r7,r14,2
+  ST r8,r14,3
+  ST r9,r14,4
+  ST r10,r14,5
+  ST r11,r14,6
+  ST r12,r14,7
+  ST r1,r14,8
+  ST r2,r14,9
+  ST r3,r14,10
+  CMP r1,r0
+  JMP[EQ] @nsd_kvc_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_kvc_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  ST r6,r14,11
+  LD r7,r6,#NSD_T_KVEPOCH
+  LD r3,r14,10
+  CMP r7,r3
+  JMP[NE] @nsd_kvc_stale
+  LD r7,r6,#NSD_T_KVFENCE
+  CMP r7,r0
+  JMP[EQ] @nsd_kvc_ok
+  CMP r7,r3
+  JMP[NE] @nsd_kvc_stale
+  LD r7,r6,#NSD_T_STATE
+  MOVI r4,#NSD_FENCE
+  CMP r7,r4
+  JMP[NE] @nsd_kvc_bad
+  LD r7,r6,#NSD_T_KVOWNER
+  ST r7,r14,12
+  LD r6,r14,8
+  LD r6,r6,#NSD_C_CPUS
+  CMP r7,r6
+  JMP[GE] @nsd_kvc_stale
+  ; start the new generation on the owner CPU, then publish the epoch
+  LD r1,r14,8
+  LD r2,r14,12
+  CALL @nsd_lock
+  LD r1,r14,11
+  MOVI r3,#NSD_READY
+  ST r3,r1,#NSD_T_STATE
+  LD r3,r14,12
+  ST r3,r1,#NSD_T_CPU
+  LD r3,r1,#NSD_T_FLAGS
+  LA r4,0xFFFFFFFD
+  BOOL.8 r3,r3,r4
+  ST r3,r1,#NSD_T_FLAGS
+  LD r1,r14,8
+  LD r2,r14,12
+  LD r3,r14,9
+  CALL @nsd_enqueue_locked
+  LD r1,r14,11
+  ST r0,r1,#NSD_T_KVFENCE
+  LD r1,r14,8
+  LD r2,r14,12
+  CALL @nsd_unlock
+  LD r1,r14,8
+  LD r2,r14,12
+  MOVI r3,#NSD_S_MIG_IN
+  CALL @nsd_stat_cpu
+  LD r1,r14,8
+  LD r2,r14,12
+  CALL @nsd_ipi
+  LD r1,r14,8
+  CALL @nsd_fence
+  MOVI r1,0
+  JMP @nsd_kvc_out
+nsd_kvc_ok:
+  MOVI r1,0
+  JMP @nsd_kvc_out
+nsd_kvc_stale:
+  MOVI r1,#NSD_STALE
+  JMP @nsd_kvc_out
+nsd_kvc_bad:
+  MOVI r1,#NSD_BAD
+nsd_kvc_out:
+  LD r6,r14,1
+  LD r7,r14,2
+  LD r8,r14,3
+  LD r9,r14,4
+  LD r10,r14,5
+  LD r11,r14,6
+  LD r12,r14,7
+  ADDI r14,r14,#NSD_FRAME_NEG
+  LD r15,r14,0
   RET
 
 ; nsched_node_map ctx,base -> 0/3.  base is a cpus-word per-CPU node array.
@@ -1434,6 +1594,8 @@ nsd_mr_out:
 
 ; ---------------------------------------------------------------------------
 ; nsched_migrate ctx,id,from,to -> 0/1/2/3/4.
+; A task with KV bytes is drained and parked in NSD_FENCE; nsched_kv_commit
+; starts it on the destination after installing its new KV epoch.
 nsched_migrate:
   ST r15,r14,0
   ADDI r14,r14,#NSD_FRAME
@@ -1490,6 +1652,37 @@ nsched_migrate:
   BOOL.8 r5,r3,r4
   CMP r5,r0
   JMP[EQ] @nsd_mig_aff
+  ; KV tasks: retarget the slab node, bump the KV epoch and park the task
+  ; until the destination commits.  A pending fence blocks another migrate.
+  MOVI r3,0
+  ST r3,r14,16
+  LD r1,r14,12
+  LD r3,r1,#NSD_T_KVBYTES
+  CMP r3,r0
+  JMP[EQ] @nsd_mig_kv_done
+  LD r3,r1,#NSD_T_KVFENCE
+  CMP r3,r0
+  JMP[NE] @nsd_mig_busy
+  LD r3,r1,#NSD_T_KVNODE
+  LD r4,r14,8
+  LD r5,r4,#NSD_C_NODEMAP
+  CMP r5,r0
+  JMP[EQ] @nsd_mig_kv_node
+  LD r4,r14,11
+  ADD r5,r5,r4
+  LD r3,r5,0
+  ST r3,r1,#NSD_T_KVNODE
+nsd_mig_kv_node:
+  LD r3,r1,#NSD_T_KVEPOCH
+  ADD r3,r3,r13
+  ST r3,r1,#NSD_T_KVEPOCH
+  LD r4,r14,11
+  ST r4,r1,#NSD_T_KVOWNER
+  ST r3,r1,#NSD_T_KVFENCE
+  MOVI r3,1
+  ST r3,r14,16
+nsd_mig_kv_done:
+  LD r1,r14,12
   LD r3,r1,#NSD_T_STATE
   MOVI r4,#NSD_READY
   CMP r3,r4
@@ -1522,6 +1715,9 @@ nsd_mig_dequeue:
   CMP r3,r0
   JMP[NE] @nsd_mig_noent
 nsd_mig_insert:
+  LD r3,r14,16
+  CMP r3,r0
+  JMP[NE] @nsd_mig_park
   LD r1,r14,8
   LD r2,r14,11
   CALL @nsd_lock
@@ -1565,6 +1761,35 @@ nsd_mig_insert:
   LD r1,r14,8
   LD r2,r14,11
   CALL @nsd_ipi
+  LD r1,r14,8
+  CALL @nsd_fence
+  MOVI r1,0
+  JMP @nsd_mig_out
+nsd_mig_park:
+  LD r1,r14,12
+  MOVI r3,#NSD_FENCE
+  ST r3,r1,#NSD_T_STATE
+  LD r3,r14,11
+  ST r3,r1,#NSD_T_CPU
+  ST r3,r1,#NSD_T_MIGTO
+  LD r1,r14,8
+  LD r2,r14,8
+  ADDI r2,r2,#NSD_C_EPOCH
+  MOVI r3,1
+  CALL @nsd_fadd
+  ADDI r1,r1,1
+  LD r3,r14,12
+  ST r1,r3,#NSD_T_EPOCH
+  LD r1,r14,8
+  LD r2,r14,10
+  MOVI r3,#NSD_S_MIG_OUT
+  CALL @nsd_stat_cpu
+  LD r1,r14,8
+  MOVI r2,#NSD_C_MIGS
+  CALL @nsd_stat_global
+  LD r1,r14,8
+  MOVI r2,#NSD_C_KVMIGS
+  CALL @nsd_stat_global
   LD r1,r14,8
   CALL @nsd_fence
   MOVI r1,0

@@ -92,3 +92,18 @@ falls back to FIFO.
 
 `nansched_kv_gate` S7-S10 prove nearest/tie-break, next-nearest continuation,
 slack-over-distance, and pass-2 ordering on a 4-node asymmetric matrix.
+
+## KV migration and epoch fence (2026-12-04)
+
+The task record grows to 20 words with KV epoch/owner/fence/flags at
++16..+19; context +22 counts KV migrations (stats move to +23).
+
+`nsched_migrate` retargets a KV task to the destination node, bumps the KV
+epoch, drains the source and parks the task in `NSD_FENCE`.  `nsched_kv_read`
+rejects stale generations and pending fences.  `nsched_kv_commit` starts the
+parked task on its owner CPU, enqueues it under the destination lock and
+publishes the new epoch; committing twice is harmless.  Non-KV tasks keep the
+immediate enqueue path.
+
+`nansched_kv_gate` S11-S13 prove the drain/fence/commit/start handoff, BUSY
+remigration, idempotent commit, node retargeting and non-KV compatibility.

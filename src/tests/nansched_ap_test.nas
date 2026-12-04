@@ -65,7 +65,7 @@ cpu_ok:
   ADD r3,r1,r0
   MOVI r4,#ARENA_OFF
   ADD r3,r3,r4
-  MOVI r4,16
+  MOVI r4,20
   MOVI r5,4
   ADD r6,r1,r0
   MOVI r7,#OPS_OFF

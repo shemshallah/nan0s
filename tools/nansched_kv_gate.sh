@@ -8,7 +8,9 @@
 #   - same-node preference with positive deadline slack, expired-task pass 2,
 #     affinity skipping, and the exact legacy FIFO fallback when no map exists;
 #   - SLIT order: nearest node before farther nodes, ties by node id, then
-#     next-nearest, with deadline slack still outranking distance.
+#     next-nearest, with deadline slack still outranking distance;
+#   - KV migration drains the source, fences the new epoch, and commit starts
+#     the task on the destination with retargeted slab/node metadata.
 #
 # On success the gate emits exactly O.
 set -eu
@@ -28,9 +30,11 @@ fail() {
 [ -f src/lib/nansched_mp.nas ] || fail "missing src/lib/nansched_mp.nas"
 [ -f src/tests/nansched_kv_test.nas ] || fail "missing test image"
 
-for sym in NSD_T_KVSLAB NSD_T_KVBYTES NSD_T_KVNODE NSD_C_NODEMAP \
-           NSD_C_KVSTEALS NSD_C_DISTMAP NSD_C_NODES nsched_kv nsched_kv_get \
-           nsched_node_map nsched_cpu_node nsched_node_dist nsd_steal_node; do
+for sym in NSD_T_KVSLAB NSD_T_KVBYTES NSD_T_KVNODE NSD_T_KVEPOCH \
+           NSD_T_KVOWNER NSD_T_KVFENCE NSD_C_NODEMAP NSD_C_KVSTEALS \
+           NSD_C_DISTMAP NSD_C_NODES NSD_C_KVMIGS nsched_kv nsched_kv_get \
+           nsched_kv_read nsched_kv_commit nsched_node_map nsched_cpu_node \
+           nsched_node_dist nsd_steal_node; do
   grep -q "^\.equ $sym \|^$sym:" src/lib/nansched_mp.nas || \
     fail "missing $sym"
 done
@@ -64,8 +68,9 @@ grep -q '^check: 0 mismatches$' "$T/check.err" || {
   cat "$T/check.err" >&2
   fail "assembler round-trip"
 }
-for sym in nsched_kv nsched_kv_get nsched_node_map nsched_cpu_node \
-           nsched_node_dist nsched_steal nsd_steal_node; do
+for sym in nsched_kv nsched_kv_get nsched_kv_read nsched_kv_commit \
+           nsched_node_map nsched_cpu_node nsched_node_dist nsched_steal \
+           nsd_steal_node; do
   grep -q "^$sym " "$T/labels" || fail "missing image symbol $sym"
 done
 timeout 60 ./aarch64/android/nan_cli --img "$T/t.nan" --mem 64 \
