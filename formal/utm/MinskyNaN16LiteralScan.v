@@ -7644,10 +7644,10 @@ Proof.
 Qed.
 
 Lemma ScanSt2_safe :
-  forall c K st s j r7 r9,
+  forall c K st s j r7 r9, j < 184 ->
     lp_run_safe 1 (ScanSt1 c K st s j r7 r9) fixture_prog_full.
 Proof.
-  intros c K st s j r7 r9.
+  intros c K st s j r7 r9 Hj.
   eapply lp_run_safe_one_step.
   - apply (ScanSt1_halted c K st s j r7 r9).
   - rewrite (ScanSt1_pc c K st s j r7 r9).
