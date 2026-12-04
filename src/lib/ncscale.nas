@@ -99,6 +99,7 @@
 .equ NCS_C_FLAGS      10
 .equ NCS_C_DIST       11
 .equ NCS_C_NODES      12
+.equ NCS_C_PROBES     13
 
 ; NanCore record fields used here (see nancore.nas)
 .equ NR_CPU           0
@@ -394,6 +395,7 @@ ncs_init:
   ST r0,r3,10
   ST r0,r3,11
   ST r0,r3,12
+  ST r0,r3,13
   LD r2,r14,2
   CMP r2,r0
   JMP[EQ] @ncs_ni_fail
@@ -1590,6 +1592,120 @@ ncs_ch_done:
   RET
 ncs_ch_fail:
   LA r1,0xFFFFFFFF
+  RET
+
+; ---------------------------------------------------------------------------
+; ncs_next_online r1=start -> next online index at/after start, wrapping,
+; or -1.  Skips zero bitmap words; ctx+13 counts the words probed.
+ncs_next_online:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  ST r6,r14,1
+  ST r7,r14,2
+  ST r8,r14,3
+  ST r9,r14,4
+  ST r10,r14,5
+  ST r1,r14,6
+  LA r2,#NCS_CTX
+  LD r3,r2,0
+  LA r4,#NCS_CTX_MAGIC
+  CMP r3,r4
+  JMP[NE] @ncs_nx_fail
+  LD r4,r2,1
+  CMP r1,r4
+  JMP[GE] @ncs_nx_fail
+  ST r0,r2,13
+  SHR r6,r1,5
+  ST r6,r14,7
+  MOVI r7,31
+  BOOL.8 r7,r1,r7
+  ST r7,r14,8
+  MOVI r5,128
+ncs_nx_p1:
+  CMP r6,r5
+  JMP[GE] @ncs_nx_p2init
+  LA r2,#NCS_ONLINE
+  ADD r2,r2,r6
+  LD r7,r2,0
+  LA r2,#NCS_CTX
+  LD r3,r2,13
+  ADD r3,r3,r13
+  ST r3,r2,13
+  CMP r7,r0
+  JMP[EQ] @ncs_nx_p1next
+  LD r8,r14,7
+  CMP r6,r8
+  JMP[NE] @ncs_nx_p1zero
+  LD r8,r14,8
+  JMP @ncs_nx_p1scan
+ncs_nx_p1zero:
+  MOVI r8,0
+ncs_nx_p1scan:
+  MOVI r9,32
+  CMP r8,r9
+  JMP[GE] @ncs_nx_p1next
+  LA r9,@ncs_mask_tab
+  ADD r9,r9,r8
+  LD r9,r9,0
+  BOOL.8 r10,r7,r9
+  CMP r10,r0
+  JMP[NE] @ncs_nx_p1hit
+  ADDI r8,r8,1
+  JMP @ncs_nx_p1scan
+ncs_nx_p1hit:
+  ADD r5,r8,r0
+  JMP @ncs_nx_found
+ncs_nx_p1next:
+  ADDI r6,r6,1
+  JMP @ncs_nx_p1
+ncs_nx_p2init:
+  MOVI r6,0
+  LD r8,r14,7
+ncs_nx_p2:
+  CMP r6,r8
+  JMP[GE] @ncs_nx_fail
+  LA r2,#NCS_ONLINE
+  ADD r2,r2,r6
+  LD r7,r2,0
+  LA r2,#NCS_CTX
+  LD r3,r2,13
+  ADD r3,r3,r13
+  ST r3,r2,13
+  CMP r7,r0
+  JMP[EQ] @ncs_nx_p2next
+  MOVI r9,0
+ncs_nx_p2scan:
+  MOVI r10,32
+  CMP r9,r10
+  JMP[GE] @ncs_nx_p2next
+  LA r2,@ncs_mask_tab
+  ADD r2,r2,r9
+  LD r2,r2,0
+  BOOL.8 r10,r7,r2
+  CMP r10,r0
+  JMP[NE] @ncs_nx_p2hit
+  ADDI r9,r9,1
+  JMP @ncs_nx_p2scan
+ncs_nx_p2hit:
+  ADD r5,r9,r0
+  JMP @ncs_nx_found
+ncs_nx_p2next:
+  ADDI r6,r6,1
+  JMP @ncs_nx_p2
+ncs_nx_found:
+  SHL r6,r6,5
+  ADD r1,r6,r5
+  JMP @ncs_nx_out
+ncs_nx_fail:
+  LA r1,0xFFFFFFFF
+ncs_nx_out:
+  LD r6,r14,1
+  LD r7,r14,2
+  LD r8,r14,3
+  LD r9,r14,4
+  LD r10,r14,5
+  ADDI r14,r14,-9
+  LD r15,r14,0
   RET
 
 ; ---------------------------------------------------------------------------

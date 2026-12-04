@@ -280,3 +280,15 @@ cores per color.
 It proves buckets 0/1 stay empty, the 64-bucket histogram sums to 4096, no
 bucket exceeds 112, and `ncs_place_stacks(2,2)` (no available color) is
 rejected.
+
+## Word-skip online scanning (2026-12-04)
+
+`ncs_next_online(start)` finds the next online logical core at or after
+`start`, wrapping to the beginning.  It walks the 128-word online bitmap
+instead of 4096 bits, masks the first word at `start & 31`, skips zero words
+and scans bits only in non-zero words.  Context `+13` counts the bitmap words
+probed; empty and out-of-range inputs return -1.
+
+`ncscale_next_gate` proves next(0)=3 with one probe, next(4)=100 within 8
+probes, next(2048)=4095 within 128, start-on-core hits, wrap 4090 -> 100 after
+clearing 4095, and empty/4096 -> -1.
