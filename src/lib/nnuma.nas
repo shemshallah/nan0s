@@ -187,16 +187,6 @@ nnuma_init:
   MOVI r4,#NN_VERSION
   CMP r3,r4
   JMP[NE] @nn_init_fail
-  LD r3,r1,5
-  CMP r3,r0
-  JMP[NE] @nn_init_fail
-  LD r3,r1,6
-  CMP r3,r0
-  JMP[NE] @nn_init_fail
-  LD r3,r1,7
-  CMP r3,r0
-  JMP[NE] @nn_init_fail
-
   LD r4,r1,2               ; ranges
   LD r5,r1,3               ; cpus
   LD r6,r1,4               ; nodes
@@ -234,6 +224,52 @@ nnuma_init:
   ST r7,r0,#NN_TMP+5
   ST r8,r0,#NN_TMP+6
   ST r9,r0,#NN_TMP+7
+
+  ; --- optional SLIT/HMAT extensions -------------------------------------
+  ; Header +5 is a flag word (bit0 SLIT, bit1 HMAT), +6/+7 are word offsets
+  ; from the table base.  Zero flags and offsets are the old base table.
+  LD r10,r1,5
+  MOVI r11,3
+  CMP r10,r11
+  JMP[GT] @nn_init_fail
+  SHL r10,r6,2
+  ADD r10,r9,r10
+  SUB r10,r10,r1           ; end offset of the base table
+  LD r11,r1,5
+  MOVI r3,1
+  BOOL.8 r11,r11,r3
+  CMP r11,r0
+  JMP[EQ] @nn_init_noslit
+  LD r11,r1,6
+  CMP r11,r10
+  JMP[LT] @nn_init_fail
+  ADD r11,r1,r11
+  LD r3,r11,0
+  CMP r3,r0
+  JMP[EQ] @nn_init_fail
+  MOVI r4,64
+  CMP r3,r4
+  JMP[GT] @nn_init_fail
+  MUL r3,r3,r3
+  ADDI r3,r3,1
+  ADD r10,r10,r3
+nn_init_noslit:
+  LD r11,r1,5
+  MOVI r3,2
+  BOOL.8 r11,r11,r3
+  CMP r11,r0
+  JMP[EQ] @nn_init_ext_done
+  LD r11,r1,7
+  CMP r11,r10
+  JMP[LT] @nn_init_fail
+  ADD r11,r1,r11
+  LD r3,r11,0
+  CMP r3,r0
+  JMP[EQ] @nn_init_fail
+  MOVI r4,64
+  CMP r3,r4
+  JMP[GT] @nn_init_fail
+nn_init_ext_done:
 
   ; --- node entries: sorted, unique, plausible declared totals -------------
   MOVI r7,0
@@ -782,6 +818,258 @@ nn_v_ok:
 nn_v_fail:
   LA r1,0xFFFFFFFF
 nn_v_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; r1=ctx r2=from node r3=to node -> r1=SLIT distance or -1.
+; The matrix is N*N words after the N word at the SLIT offset.  Values above
+; 255 are malformed; 255 means unreachable and is returned as-is.
+nnuma_distance:
+  CMP r1,r0
+  JMP[EQ] @nn_dist_fail
+  LD r4,r1,0
+  LD r5,r4,5
+  MOVI r6,1
+  BOOL.8 r5,r5,r6
+  CMP r5,r0
+  JMP[EQ] @nn_dist_fail
+  LD r5,r4,6
+  ADD r5,r4,r5
+  LD r6,r5,0
+  CMP r2,r6
+  JMP[GE] @nn_dist_fail
+  CMP r3,r6
+  JMP[GE] @nn_dist_fail
+  MUL r7,r2,r6
+  ADD r7,r7,r3
+  ADD r7,r7,r5
+  LD r1,r7,1
+  MOVI r6,255
+  CMP r1,r6
+  JMP[GT] @nn_dist_fail
+  RET
+nn_dist_fail:
+  LA r1,0xFFFFFFFF
+  RET
+
+; r1=ctx r2=initiator node r3=target node r4=out(4) -> 0/-1.
+; out[0..1]=latency in picoseconds, out[2..3]=bandwidth in MB/s.
+; The pair 0xFFFFFFFF:0xFFFFFFFF means unreachable; 0:0 means unknown.
+nnuma_hmat_get:
+  CMP r1,r0
+  JMP[EQ] @nn_hg_fail
+  LD r5,r1,0
+  LD r6,r5,5
+  MOVI r7,2
+  BOOL.8 r6,r6,r7
+  CMP r6,r0
+  JMP[EQ] @nn_hg_fail
+  LD r6,r5,7
+  ADD r6,r5,r6
+  LD r7,r6,0
+  CMP r2,r7
+  JMP[GE] @nn_hg_fail
+  CMP r3,r7
+  JMP[GE] @nn_hg_fail
+  MUL r8,r2,r7
+  ADD r8,r8,r3
+  MOVI r9,5
+  MUL r8,r8,r9
+  ADD r8,r8,r6
+  ADDI r8,r8,1
+  LD r9,r8,0
+  ST r9,r4,0
+  LD r9,r8,1
+  ST r9,r4,1
+  LD r9,r8,2
+  ST r9,r4,2
+  LD r9,r8,3
+  ST r9,r4,3
+  MOVI r1,0
+  RET
+nn_hg_fail:
+  LA r1,0xFFFFFFFF
+  RET
+
+; r1=ctx r2=node -> r1=32-bit CPU mask (nnuma cpu_id bits 0..31) or -1.
+; nansched can use this directly as a task affinity hint for that node.
+nnuma_node_cpu_mask:
+  CMP r1,r0
+  JMP[EQ] @nn_cm_fail
+  LD r5,r1,2
+  LD r6,r1,5
+  MOVI r7,0
+  MOVI r3,0
+nn_cm_l:
+  CMP r7,r5
+  JMP[GE] @nn_cm_done
+  SHL r8,r7,2
+  ADD r8,r6,r8
+  LD r9,r8,2
+  CMP r9,r2
+  JMP[NE] @nn_cm_next
+  LD r10,r8,1
+  MOVI r11,32
+  CMP r10,r11
+  JMP[GE] @nn_cm_next
+  MOVI r9,1
+nn_cm_sh:
+  CMP r10,r0
+  JMP[EQ] @nn_cm_or
+  SHL r9,r9,1
+  SUB r10,r10,r13
+  JMP @nn_cm_sh
+nn_cm_or:
+  BOOL.14 r3,r3,r9
+nn_cm_next:
+  ADD r7,r7,r13
+  JMP @nn_cm_l
+nn_cm_done:
+  ADD r1,r3,r0
+  RET
+nn_cm_fail:
+  LA r1,0xFFFFFFFF
+  RET
+
+; r1=ctx r2=home node r3=mask_lo r4=mask_hi -> r1=nearest node in mask/-1.
+; With SLIT, chooses the smallest valid distance (10..254) from home, ties to
+; the lowest node id; unreachable (255) candidates are skipped.  Without
+; SLIT, returns the first set bit.  The mask is 64 bits over node ids 0..63.
+nnuma_nearest:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r1,r0
+  JMP[EQ] @nn_n_fail
+  LD r5,r1,0
+  ST r5,r0,#NN_TMP+120
+  ST r2,r0,#NN_TMP+121
+  ST r3,r0,#NN_TMP+122
+  ST r4,r0,#NN_TMP+123
+  LD r6,r1,3
+  ST r6,r0,#NN_TMP+128
+  LD r6,r1,6
+  ST r6,r0,#NN_TMP+127
+  LD r6,r5,5
+  MOVI r7,1
+  BOOL.8 r6,r6,r7
+  CMP r6,r0
+  JMP[EQ] @nn_n_first
+  LD r6,r5,6
+  ADD r6,r5,r6
+  LD r7,r6,0
+  ST r6,r0,#NN_TMP+124
+  ST r7,r0,#NN_TMP+125
+  LD r2,r0,#NN_TMP+121
+  CMP r2,r7
+  JMP[GE] @nn_n_first
+  ; a present locality has distance 10 to itself
+  MUL r5,r2,r7
+  ADD r5,r5,r2
+  ADD r5,r5,r6
+  LD r5,r5,1
+  MOVI r8,10
+  CMP r5,r8
+  JMP[NE] @nn_n_first
+  MOVI r8,0
+  MOVI r9,0xFFFF
+  MOVI r10,0xFFFF
+  LD r3,r0,#NN_TMP+122
+  LD r4,r0,#NN_TMP+123
+nn_n_l:
+  LD r7,r0,#NN_TMP+125
+  CMP r8,r7
+  JMP[GE] @nn_n_done
+  MOVI r11,1
+  BOOL.8 r5,r3,r11
+  CMP r5,r0
+  JMP[EQ] @nn_n_next
+  ; only declared node ids are candidates
+  LD r5,r0,#NN_TMP+128
+  MOVI r6,0
+  LD r2,r0,#NN_TMP+127
+nn_n_ps:
+  CMP r6,r5
+  JMP[GE] @nn_n_next
+  SHL r7,r6,2
+  ADD r7,r2,r7
+  LD r7,r7,0
+  CMP r7,r8
+  JMP[EQ] @nn_n_present
+  ADD r6,r6,r13
+  JMP @nn_n_ps
+nn_n_present:
+  LD r5,r0,#NN_TMP+124
+  LD r2,r0,#NN_TMP+121
+  MUL r2,r2,r7
+  ADD r2,r2,r8
+  ADD r5,r5,r2
+  LD r5,r5,1
+  MOVI r2,10
+  CMP r5,r2
+  JMP[LT] @nn_n_next
+  MOVI r2,255
+  CMP r5,r2
+  JMP[GE] @nn_n_next
+  CMP r5,r10
+  JMP[GE] @nn_n_next
+  ADD r10,r5,r0
+  ADD r9,r8,r0
+nn_n_next:
+  MOVI r11,1
+  BOOL.8 r5,r4,r11
+  SHR r4,r4,1
+  SHR r3,r3,1
+  SHL r5,r5,31
+  BOOL.14 r3,r3,r5
+  ADD r8,r8,r13
+  JMP @nn_n_l
+nn_n_done:
+  MOVI r5,0xFFFF
+  CMP r9,r5
+  JMP[EQ] @nn_n_fail
+  ADD r1,r9,r0
+  JMP @nn_n_out
+nn_n_first:
+  LD r3,r0,#NN_TMP+122
+  LD r4,r0,#NN_TMP+123
+  MOVI r8,0
+nn_n_fl:
+  MOVI r7,64
+  CMP r8,r7
+  JMP[GE] @nn_n_fail
+  MOVI r11,1
+  BOOL.8 r5,r3,r11
+  CMP r5,r0
+  JMP[EQ] @nn_n_fnext
+  LD r5,r0,#NN_TMP+128
+  MOVI r6,0
+  LD r2,r0,#NN_TMP+127
+nn_n_fps:
+  CMP r6,r5
+  JMP[GE] @nn_n_fnext
+  SHL r7,r6,2
+  ADD r7,r2,r7
+  LD r7,r7,0
+  CMP r7,r8
+  JMP[EQ] @nn_n_found
+  ADD r6,r6,r13
+  JMP @nn_n_fps
+nn_n_fnext:
+  MOVI r11,1
+  BOOL.8 r5,r4,r11
+  SHR r4,r4,1
+  SHR r3,r3,1
+  SHL r5,r5,31
+  BOOL.14 r3,r3,r5
+  ADD r8,r8,r13
+  JMP @nn_n_fl
+nn_n_found:
+  ADD r1,r8,r0
+  JMP @nn_n_out
+nn_n_fail:
+  LA r1,0xFFFFFFFF
+nn_n_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET

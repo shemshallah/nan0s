@@ -57,6 +57,7 @@ main:
   LA r3,#ACPI_OUT
   LA r4,#ACPI_SCRATCH
   MOVI r5,1024
+  MOVI r6,1024
   CALL @nnuma_acpi_build
   CMP r1,r0
   JMP[EQ] @fail
@@ -75,6 +76,7 @@ main:
   LA r3,#ACPI_OUT
   LA r4,#ACPI_SCRATCH
   MOVI r5,1024
+  MOVI r6,1024
   CALL @nnuma_acpi_build
   CMP r1,r0
   JMP[NE] @fail
@@ -86,6 +88,7 @@ main:
   LA r3,#ACPI_OUT2
   LA r4,#ACPI_SCRATCH
   MOVI r5,1024
+  MOVI r6,1024
   CALL @nnuma_acpi_build
   CMP r1,r0
   JMP[NE] @fail
@@ -97,6 +100,7 @@ main:
   LA r3,#ACPI_OUT2
   LA r4,#ACPI_SCRATCH
   MOVI r5,1024
+  MOVI r6,1024
   CALL @nnuma_acpi_build
   CMP r1,r0
   JMP[EQ] @fail

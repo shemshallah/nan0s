@@ -1,0 +1,30 @@
+# Extended SLIT/HMAT fixture.  Values are hexadecimal words, like the rest of
+# the dump.  Distances: 0A = local (10), 14 = remote (20), FF = no route.
+SLIT 3
+0A FF 14
+FF 0A FF
+14 FF 0A
+# HMAT memory proximity-domain attributes: initiator -> memory domain.
+HMATMEM 0 0
+HMATMEM 2 2
+# HMAT SLLBI: data type 1 (read latency), base unit 0x3E8 ps (1000 ps).
+HMAT 1 3E8 3
+0A FFFF 14
+FFFF 0A FFFF
+14 FFFF 0A
+# Data type 0 (access latency) arrives later; it has lower priority and must
+# not overwrite the read-latency values above (63 = 99 decimal).
+HMAT 0 3E8 3
+63 FFFF 63
+FFFF 63 FFFF
+63 FFFF 63
+# HMAT SLLBI: data type 4 (read bandwidth), base unit 0x400 MB/s (1024 MB/s).
+HMAT 4 400 3
+64 FFFF 32
+FFFF 64 FFFF
+32 FFFF 64
+# Data type 3 (access bandwidth) arrives later; it has lower priority.
+HMAT 3 400 3
+07 FFFF 07
+FFFF 07 FFFF
+07 FFFF 07

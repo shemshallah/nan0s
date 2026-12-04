@@ -14,6 +14,16 @@ $1 == "E820" { mode = "e"; next }
 $1 == "SRATMEM" { mode = "m"; next }
 $1 == "SRATCPU" { mode = "c"; next }
 $1 == "MADTAPIC" { mode = "a"; next }
+$1 == "SLIT" {
+  slit_n = hexv($2); sn = slit_n * slit_n; si = 0; mode = "l"; next
+}
+$1 == "HMAT" {
+  nh++; hdt[nh] = hexv($2); hbase[nh] = hexv($3); hnn[nh] = hexv($4)
+  hoff[nh] = hi; hneed = hnn[nh] * hnn[nh]; hread = 0; mode = "h"; next
+}
+$1 == "HMATMEM" {
+  qinit[hq] = hexv($2); qmem[hq] = hexv($3); hq++; mode = ""; next
+}
 $1 ~ /^#/ || NF == 0 { next }
 
 function hexv(s,   i, c, v) {
@@ -28,7 +38,9 @@ function hexv(s,   i, c, v) {
   return v
 }
 function align16(x) { return int((x + 15) / 16) * 16 }
+function align8(x) { return int((x + 7) / 8) * 8 }
 function put8(off, b) { B[off] = b % 256 }
+function put16(off, v) { put8(off, v % 256); put8(off + 1, int(v / 256) % 256) }
 function put32(off, v,   i) {
   for (i = 0; i < 4; i++) { B[off + i] = v % 256; v = int(v / 256) }
 }
@@ -96,6 +108,16 @@ mode == "c" {
   next
 }
 mode == "a" { apic[na++] = hexv($1); next }
+mode == "l" {
+  for (j = 1; j <= NF; j++) if (si < sn) sv[si++] = hexv($j)
+  if (si >= sn) mode = ""
+  next
+}
+mode == "h" {
+  for (j = 1; j <= NF; j++) if (hread < hneed) { hv[hi++] = hexv($j); hread++ }
+  if (hread >= hneed) mode = ""
+  next
+}
 
 END {
   if (ne == 0 || nm == 0 || nc == 0 || na == 0) {
@@ -110,10 +132,25 @@ END {
   rsdp0 = align16(rsdp2 + 36)
   rsdpbad = align16(rsdp0 + 20)
   rsdt = align16(rsdpbad + 20)
-  xsdt = align16(rsdt + 36 + 8)
-  srat = align16(xsdt + 36 + 16)
+  nent = 2 + (slit_n > 0 ? 1 : 0) + ((nh > 0 || hq > 0) ? 1 : 0)
+  xsdt = align16(rsdt + 36 + 4 * nent)
+  srat = align16(xsdt + 36 + 8 * nent)
   madt = align16(srat + 36 + 40 * nm + 16 * n1 + 24 * n2)
-  total = madt + 44 + 8 * a0 + 16 * a9
+  madt_len = 44 + 8 * a0 + 16 * a9
+  slit_off = 0; slit_len = 0; hmat_off = 0; hmat_len = 0
+  if (slit_n > 0 || nh > 0 || hq > 0) {
+    slit_off = align16(madt + madt_len)
+    slit_len = (slit_n > 0) ? 44 + slit_n * slit_n : 0
+    hmat_off = align16(slit_off + slit_len)
+    if (nh > 0 || hq > 0) {
+      hmat_len = 40 + 40 * hq
+      for (i = 1; i <= nh; i++)
+        hmat_len += align8(32 + 8 * hnn[i] + 2 * hnn[i] * hnn[i])
+    }
+    total = hmat_off + hmat_len
+  } else {
+    total = madt + madt_len
+  }
 
   # E820 words
   put32(0, ne)
@@ -124,14 +161,22 @@ END {
   }
 
   # RSDT (32-bit entries) and XSDT (64-bit entries)
-  hdr(rsdt, 36 + 8, 82, 83, 68, 84, 1)
-  put32(rsdt + 36, BASE_BYTE + srat)
-  put32(rsdt + 40, BASE_BYTE + madt)
-  setcs(rsdt, 44)
-  hdr(xsdt, 36 + 16, 88, 83, 68, 84, 1)
-  put64(xsdt + 36, BASE_BYTE + srat, 0)
-  put64(xsdt + 44, BASE_BYTE + madt, 0)
-  setcs(xsdt, 52)
+  rlen = 36 + 4 * nent
+  xlen = 36 + 8 * nent
+  hdr(rsdt, rlen, 82, 83, 68, 84, 1)
+  p = 36
+  put32(rsdt + p, BASE_BYTE + srat); p += 4
+  put32(rsdt + p, BASE_BYTE + madt); p += 4
+  if (slit_n > 0) { put32(rsdt + p, BASE_BYTE + slit_off); p += 4 }
+  if (hmat_len > 0) { put32(rsdt + p, BASE_BYTE + hmat_off); p += 4 }
+  setcs(rsdt, rlen)
+  hdr(xsdt, xlen, 88, 83, 68, 84, 1)
+  p = 36
+  put64(xsdt + p, BASE_BYTE + srat, 0); p += 8
+  put64(xsdt + p, BASE_BYTE + madt, 0); p += 8
+  if (slit_n > 0) { put64(xsdt + p, BASE_BYTE + slit_off, 0); p += 8 }
+  if (hmat_len > 0) { put64(xsdt + p, BASE_BYTE + hmat_off, 0); p += 8 }
+  setcs(xsdt, xlen)
 
   # SRAT
   slen = 36 + 40 * nm + 16 * n1 + 24 * n2
@@ -167,7 +212,7 @@ END {
   setcs(srat, slen)
 
   # MADT
-  mlen = 44 + 8 * a0 + 16 * a9
+  mlen = madt_len
   hdr(madt, mlen, 77, 65, 68, 84, 3)
   put32(madt + 36, 0xFEE00000)
   put32(madt + 40, 1)
@@ -185,6 +230,44 @@ END {
   }
   setcs(madt, mlen)
 
+  # SLIT
+  if (slit_n > 0) {
+    hdr(slit_off, slit_len, 83, 76, 73, 84, 1)
+    put64(slit_off + 36, slit_n, 0)
+    for (i = 0; i < slit_n * slit_n; i++) put8(slit_off + 44 + i, sv[i])
+    setcs(slit_off, slit_len)
+  }
+
+  # HMAT
+  if (hmat_len > 0) {
+    hdr(hmat_off, hmat_len, 72, 77, 65, 84, 2)
+    put32(hmat_off + 36, 0)
+    p = hmat_off + 40
+    for (i = 0; i < hq; i++) {
+      put16(p, 0); put16(p + 2, 0); put32(p + 4, 40)
+      put16(p + 8, 1); put16(p + 10, 0)
+      put32(p + 12, qinit[i]); put32(p + 16, qmem[i])
+      put32(p + 20, 0); put64(p + 24, 0, 0); put64(p + 32, 0, 0)
+      p += 40
+    }
+    for (k = 1; k <= nh; k++) {
+      n = hnn[k]
+      elen = align8(32 + 8 * n + 2 * n * n)
+      put16(p, 1); put16(p + 2, 0); put32(p + 4, elen)
+      put8(p + 8, 0); put8(p + 9, hdt[k]); put8(p + 10, 0); put8(p + 11, 0)
+      put32(p + 12, n); put32(p + 16, n); put32(p + 20, 0)
+      put64(p + 24, hbase[k], 0)
+      q = p + 32
+      for (i = 0; i < n; i++) put32(q + 4 * i, i)
+      q += 4 * n
+      for (i = 0; i < n; i++) put32(q + 4 * i, i)
+      q += 4 * n
+      for (i = 0; i < n * n; i++) put16(q + 2 * i, hv[hoff[k] + i])
+      p += elen
+    }
+    setcs(hmat_off, hmat_len)
+  }
+
   # RSDPs: v2 with both roots, v0 with RSDT only, and a bad-checksum v0
   mk_rsdp(rsdp2, 2, BASE_BYTE + rsdt, BASE_BYTE + xsdt)
   mk_rsdp(rsdp0, 0, BASE_BYTE + rsdt, 0)
@@ -199,6 +282,8 @@ END {
   lbl[xsdt] = "acpi_xsdt"
   lbl[srat] = "acpi_srat"
   lbl[madt] = "acpi_madt"
+  if (slit_n > 0) lbl[slit_off] = "acpi_slit"
+  if (hmat_len > 0) lbl[hmat_off] = "acpi_hmat"
 
   print "; acpi_fixture.nas - generated by tools/acpi_fixture.awk from"
   print "; src/tests/nnuma_qemu_dump.txt.  Do not edit by hand."

@@ -111,6 +111,7 @@ jobs:
           sh tools/nnuma_import_gate.sh || exit 1
           sh tools/nnuma_nan_import_gate.sh || exit 1
           sh tools/nnuma_acpi_gate.sh || exit 1
+          sh tools/nnuma_slit_gate.sh || exit 1
           sh tools/ncc_size_t.sh || exit 1
           sh tools/addr_h_core_gate.sh || exit 1
           sh tools/imgstore.sh || exit 1

@@ -184,3 +184,45 @@ into a node-distance API for `nansched` affinity hints and `nheap` remote
 fallback.  The decoded dump format has room for a `SLIT` matrix and `HMAT`
 bands; the raw front end only needs XSDT child lookup by signature, which is
 already factored.
+
+## Distance addendum (2026-12-03)
+
+The next master item added optional SLIT/HMAT sections to the same table
+(version 1, header +5 flags, +6 SLIT offset, +7 HMAT offset).  The raw ACPI
+front end now finds `SLIT` and `HMAT` in the XSDT/RSDT, validates lengths and
+checksums, decodes SLLBI type 1 entries (32-byte header, initiator/target PD
+lists, 2-byte matrix values), multiplies by the 64-bit entry base unit and
+densifies the matrix over the SLIT localities.  Read entries outrank access
+entries outrank write entries; later equal-priority entries win.  Unreachable
+(`0xFFFF`) becomes the pair `0xFFFFFFFF:0xFFFFFFFF`.  HMAT requires SLIT and at
+least one memory-hierarchy SLLBI entry.
+
+API additions:
+
+- `nnuma_distance(ctx, from, to)` — SLIT distance or -1.
+- `nnuma_hmat_get(ctx, init, target, out)` — latency in ps and bandwidth in
+  MB/s as `(lo,hi)` pairs.
+- `nnuma_nearest(ctx, home, mask_lo, mask_hi)` — nearest declared node,
+  skipping undeclared ids and unreachable entries.
+- `nnuma_node_cpu_mask(ctx, node)` — 32-bit mask over nnuma `cpu_id`s, ready
+  for `nsched_affinity`.
+
+The extended fixture is the base QEMU dump plus `nnuma_slit_dump.txt`
+(concatenated), so the base fixture and `nnuma_acpi_gate` are unchanged.  The
+extended gate output is exactly `O`:
+
+```
+$ sh tools/nnuma_slit_gate.sh
+nnuma_slit: PASS (SLIT distances + HMAT latency/bandwidth, nearest-node hints, nheap remote fallback)
+```
+
+Proof points: base words 8..99 still equal `nnuma_map.nas`; flags/offsets
+3/100/110; SLIT 10/20/255; HMAT (0,0)=10000 ps/102400 MB/s,
+(0,2)=20000/51200, missing locality unreachable; access entries at 99/7 do
+not override read entries; CPU masks 0x3 and 0x1C; nearest ignores node 1;
+node 0's second 1 GiB allocation fails, `nnuma_nearest` returns node 2, and
+the node-2 allocation succeeds.
+
+Remaining: put a node id on each scheduler task and make `nsched_steal`
+distance-aware (the hint APIs are already available).  CXL/PMEM tiers stay a
+separate item.

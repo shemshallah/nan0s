@@ -38,11 +38,15 @@
 ;                    r3=output nnuma table word address
 ;                    r4=scratch word address
 ;                    r5=scratch capacity in words
+;                    r6=output table capacity in words
 ;                    -> r1=0/-1
-;                    Scratch layout: 16 words of parser variables followed
+;                    Scratch layout: 32 words of parser variables followed
 ;                    by the decoded dump (4 header words + 6*E820 + 6*SRAT
 ;                    mem + 3*SRAT CPU + MADT ids).  The full requirement is
 ;                    checked before the dump entries are written.
+;                    If SLIT/HMAT tables are present, the output table gets
+;                    optional sections after the base table and header
+;                    +5/+6/+7 are filled.
 ;
 ; The fixed nnuma_import scratch (0x8A00..0x8BFF) is independent of the
 ; caller-supplied scratch; keep the two windows disjoint.
@@ -56,6 +60,8 @@
 .equ NA_SIG_XSDT     0x54445358   ; "XSDT"
 .equ NA_SIG_SRAT     0x54415253   ; "SRAT"
 .equ NA_SIG_MADT     0x5444414D   ; "MADT"
+.equ NA_SIG_SLIT     0x54494C53   ; "SLIT"
+.equ NA_SIG_HMAT     0x54414D48   ; "HMAT"
 
 ; Parser variable slots (relative to the scratch base in r12).
 .equ NA_V_E820       0
@@ -74,6 +80,41 @@
 .equ NA_V_PARENT     13
 .equ NA_V_ESZ        14
 .equ NA_V_TABLE      15
+.equ NA_V_SLIT       16
+.equ NA_V_HMAT       17
+.equ NA_V_SLITN      18
+.equ NA_V_CAPOUT     19
+.equ NA_V_OUTTAB     20
+.equ NA_V_BASEEND    21
+.equ NA_V_SLITOFF    22
+.equ NA_V_HMATOFF    23
+.equ NA_V_FLAGS      24
+.equ NA_V_HLEN       25
+.equ NA_V_ENTRY      26
+.equ NA_V_DT         27
+.equ NA_V_BASELO     28
+.equ NA_V_S          29
+.equ NA_V_T          30
+.equ NA_V_IPTR       31
+
+; After nnuma_import the decoded dump is dead; its first words become HMAT
+; matrix-fill scratch (word offsets from the dump base).
+.equ NA_D_I          0
+.equ NA_D_J          1
+.equ NA_D_INIT       2
+.equ NA_D_TGT        3
+.equ NA_D_SLOT       4
+.equ NA_D_VAL        5
+.equ NA_D_SEEN       6
+.equ NA_D_HB         7
+.equ NA_D_VP         8
+.equ NA_D_SHIFT      9
+.equ NA_D_NQ         10
+.equ NA_D_ENT        11
+.equ NA_D_ELEN       12
+.equ NA_D_TMP        13
+.equ NA_D_TPTR       14
+.equ NA_D_N          15
 
 ; ---------------------------------------------------------------------------
 ; na_ld32: r1=byte address -> r1=little-endian 32-bit value.  Clobbers r1-r3.
@@ -91,6 +132,15 @@ na_ld32:
   LDB r1,r1,0
   SHL r1,r1,24
   BOOL.14 r1,r2,r1
+  RET
+
+; na_ld16: r1=byte address -> r1=little-endian 16-bit value.  Clobbers r1-r3.
+na_ld16:
+  LDB r2,r1,0
+  ADDI r1,r1,1
+  LDB r3,r1,0
+  SHL r3,r3,8
+  BOOL.14 r1,r2,r3
   RET
 
 ; na_ld64: r1=byte address -> r1=lo32 r2=hi32.  Clobbers r1-r3,r10,r11.
@@ -308,8 +358,9 @@ nnuma_acpi_build:
   ST r2,r12,#NA_V_RSDP
   ST r3,r12,#NA_V_OUT
   ST r5,r12,#NA_V_CAP
+  ST r6,r12,#NA_V_CAPOUT
   ADD r6,r12,r0
-  MOVI r7,16
+  MOVI r7,32
   ADD r6,r6,r7
   ST r6,r12,#NA_V_DUMP
 
@@ -324,7 +375,7 @@ nnuma_acpi_build:
   ST r3,r12,#NA_V_E820N
   MOVI r4,6
   MUL r4,r3,r4
-  ADDI r4,r4,20
+  ADDI r4,r4,36
   LD r5,r12,#NA_V_CAP
   CMP r4,r5
   JMP[GT] @na_b_fail
@@ -334,6 +385,18 @@ nnuma_acpi_build:
   ST r0,r2,1
   ST r0,r2,2
   ST r0,r2,3
+  ; conservative output precheck: header + ranges + cpus + max nodes
+  MOVI r4,8
+  LD r5,r12,#NA_V_E820N
+  SHL r5,r5,3
+  ADD r4,r4,r5
+  LD r5,r12,#NA_V_CPU
+  SHL r5,r5,2
+  ADD r4,r4,r5
+  ADDI r4,r4,256
+  LD r5,r12,#NA_V_CAPOUT
+  CMP r4,r5
+  JMP[GT] @na_b_fail
   ; copy E820 entries (6 words each) after the 4-word header
   ADDI r4,r1,1
   ADDI r5,r2,4
@@ -437,6 +500,66 @@ na_b_scan:
   CALL @na_table_ok
   CMP r1,r0
   JMP[EQ] @na_b_fail
+
+  ; ---- optional SLIT and HMAT -------------------------------------------
+  ST r0,r12,#NA_V_SLIT
+  ST r0,r12,#NA_V_HMAT
+  ST r0,r12,#NA_V_SLITN
+  LD r1,r12,#NA_V_PARENT
+  LA r2,#NA_SIG_SLIT
+  LD r3,r12,#NA_V_ESZ
+  CALL @na_find_table
+  LA r2,0xFFFFFFFF
+  CMP r1,r2
+  JMP[EQ] @na_b_no_slit
+  ST r1,r12,#NA_V_SLIT
+  LA r2,#NA_SIG_SLIT
+  CALL @na_table_ok
+  CMP r1,r0
+  JMP[EQ] @na_b_fail
+  LD r1,r12,#NA_V_SLIT
+  ADDI r1,r1,36
+  CALL @na_ld64
+  CMP r2,r0
+  JMP[NE] @na_b_fail
+  CMP r1,r0
+  JMP[EQ] @na_b_fail
+  MOVI r2,64
+  CMP r1,r2
+  JMP[GT] @na_b_fail
+  ST r1,r12,#NA_V_SLITN
+  LD r1,r12,#NA_V_SLIT
+  ADDI r1,r1,4
+  CALL @na_ld32
+  ADD r9,r1,r0
+  LD r1,r12,#NA_V_SLITN
+  MUL r1,r1,r1
+  ADDI r1,r1,44
+  CMP r9,r1
+  JMP[LT] @na_b_fail
+na_b_no_slit:
+  LD r1,r12,#NA_V_PARENT
+  LA r2,#NA_SIG_HMAT
+  LD r3,r12,#NA_V_ESZ
+  CALL @na_find_table
+  LA r2,0xFFFFFFFF
+  CMP r1,r2
+  JMP[EQ] @na_b_no_hmat
+  ST r1,r12,#NA_V_HMAT
+  LA r2,#NA_SIG_HMAT
+  CALL @na_table_ok
+  CMP r1,r0
+  JMP[EQ] @na_b_fail
+  LD r1,r12,#NA_V_SLIT
+  CMP r1,r0
+  JMP[EQ] @na_b_fail
+  LD r1,r12,#NA_V_HMAT
+  ADDI r1,r1,4
+  CALL @na_ld32
+  MOVI r2,40
+  CMP r1,r2
+  JMP[LT] @na_b_fail
+na_b_no_hmat:
 
   ; ---- count SRAT entries ------------------------------------------------
   LD r1,r12,#NA_V_SRAT
@@ -561,7 +684,7 @@ na_b_mcd:
   ADD r1,r1,r2
   LD r2,r12,#NA_V_APIC
   ADD r1,r1,r2
-  MOVI r2,16
+  MOVI r2,32
   ADD r2,r2,r1
   LD r3,r12,#NA_V_CAP
   CMP r2,r3
@@ -755,6 +878,381 @@ na_b_ald:
   LD r1,r12,#NA_V_DUMP
   LD r2,r12,#NA_V_OUT
   CALL @nnuma_import
+  CMP r1,r0
+  JMP[NE] @na_b_fail
+
+  ; ---- optional SLIT/HMAT sections --------------------------------------
+  LD r1,r12,#NA_V_SLIT
+  CMP r1,r0
+  JMP[NE] @na_b_has_slit
+  MOVI r1,0
+  JMP @na_b_out
+na_b_has_slit:
+  ; base_end = 8 + 8*E + 4*C + 4*nodes
+  LD r2,r12,#NA_V_OUT
+  ST r2,r12,#NA_V_OUTTAB
+  LD r3,r2,4
+  SHL r3,r3,2
+  LD r4,r12,#NA_V_E820N
+  SHL r4,r4,3
+  ADD r3,r3,r4
+  LD r4,r12,#NA_V_CPU
+  SHL r4,r4,2
+  ADD r3,r3,r4
+  ADDI r3,r3,8
+  ST r3,r12,#NA_V_BASEEND
+  ST r3,r12,#NA_V_SLITOFF
+  MOVI r4,1
+  ST r4,r12,#NA_V_FLAGS
+  ST r0,r12,#NA_V_HMATOFF
+  LD r5,r12,#NA_V_SLITN
+  MUL r5,r5,r5
+  ADDI r5,r5,1
+  ADD r6,r3,r5
+  LD r1,r12,#NA_V_HMAT
+  CMP r1,r0
+  JMP[EQ] @na_b_cap_ext
+  MOVI r4,3
+  ST r4,r12,#NA_V_FLAGS
+  ADD r4,r3,r5
+  ST r4,r12,#NA_V_HMATOFF
+  LD r5,r12,#NA_V_SLITN
+  MUL r5,r5,r5
+  MOVI r4,5
+  MUL r5,r5,r4
+  ADDI r5,r5,1
+  ADD r6,r6,r5
+na_b_cap_ext:
+  LD r7,r12,#NA_V_CAPOUT
+  CMP r6,r7
+  JMP[GT] @na_b_fail
+  ; patch the header flags/offsets
+  LD r1,r12,#NA_V_OUTTAB
+  LD r2,r12,#NA_V_FLAGS
+  ST r2,r1,5
+  LD r2,r12,#NA_V_SLITOFF
+  ST r2,r1,6
+  LD r2,r12,#NA_V_HMATOFF
+  ST r2,r1,7
+  ; SLIT: N then N*N one-byte distances
+  LD r1,r12,#NA_V_SLIT
+  ADDI r1,r1,44
+  LD r2,r12,#NA_V_OUTTAB
+  LD r3,r12,#NA_V_SLITOFF
+  ADD r2,r2,r3
+  LD r3,r12,#NA_V_SLITN
+  ST r3,r2,0
+  ADDI r2,r2,1
+  MUL r3,r3,r3
+na_b_slit_copy:
+  CMP r3,r0
+  JMP[EQ] @na_b_slit_done
+  LDB r4,r1,0
+  ST r4,r2,0
+  ADDI r1,r1,1
+  ADDI r2,r2,1
+  SUB r3,r3,r13
+  JMP @na_b_slit_copy
+na_b_slit_done:
+  LD r1,r12,#NA_V_HMAT
+  CMP r1,r0
+  JMP[EQ] @na_b_ext_ok
+
+  ; HMAT: N then N*N records {lat_lo,lat_hi,bw_lo,bw_hi,quality}
+  LD r2,r12,#NA_V_OUTTAB
+  LD r3,r12,#NA_V_HMATOFF
+  ADD r7,r2,r3
+  LD r6,r12,#NA_V_DUMP
+  ST r7,r6,#NA_D_HB
+  LD r3,r12,#NA_V_SLITN
+  ST r3,r6,#NA_D_N
+  ST r3,r7,0
+  MOVI r4,5
+  MUL r4,r3,r4
+  MUL r4,r4,r3
+  ADDI r7,r7,1
+na_b_hzero:
+  CMP r4,r0
+  JMP[EQ] @na_b_hzero_done
+  ST r0,r7,0
+  ADDI r7,r7,1
+  SUB r4,r4,r13
+  JMP @na_b_hzero
+na_b_hzero_done:
+  ST r0,r6,#NA_D_SEEN
+  LD r1,r12,#NA_V_HMAT
+  ADDI r1,r1,4
+  CALL @na_ld32
+  ADD r9,r1,r0
+  ST r9,r12,#NA_V_HLEN
+  MOVI r3,40
+  ST r3,r12,#NA_V_ENTRY
+na_b_hentry:
+  LD r3,r12,#NA_V_ENTRY
+  LD r2,r12,#NA_V_HLEN
+  CMP r3,r2
+  JMP[GE] @na_b_hend
+  SUB r4,r2,r3
+  MOVI r5,8
+  CMP r4,r5
+  JMP[LT] @na_b_fail
+  LD r1,r12,#NA_V_HMAT
+  ADD r10,r1,r3
+  LD r6,r12,#NA_V_DUMP
+  ST r10,r6,#NA_D_ENT
+  ADD r1,r10,r0
+  ADDI r1,r1,4
+  CALL @na_ld32
+  ST r1,r6,#NA_D_ELEN
+  MOVI r2,8
+  CMP r1,r2
+  JMP[LT] @na_b_fail
+  LD r2,r12,#NA_V_HLEN
+  LD r3,r12,#NA_V_ENTRY
+  SUB r2,r2,r3
+  CMP r1,r2
+  JMP[GT] @na_b_fail
+  LD r10,r6,#NA_D_ENT
+  ADD r1,r10,r0
+  CALL @na_ld16
+  CMP r1,r0
+  JMP[EQ] @na_b_hnext
+  MOVI r2,1
+  CMP r1,r2
+  JMP[EQ] @na_b_htype1
+  JMP @na_b_hnext
+
+na_b_htype1:
+  LD r6,r12,#NA_V_DUMP
+  LD r10,r6,#NA_D_ENT
+  ADD r1,r10,r0
+  ADDI r1,r1,8
+  LDB r1,r1,0
+  MOVI r2,0xF
+  BOOL.8 r1,r1,r2
+  CMP r1,r0
+  JMP[NE] @na_b_hnext
+  ADD r1,r10,r0
+  ADDI r1,r1,9
+  LDB r1,r1,0
+  MOVI r2,5
+  CMP r1,r2
+  JMP[GT] @na_b_fail
+  ST r1,r12,#NA_V_DT
+  ADD r1,r10,r0
+  ADDI r1,r1,12
+  CALL @na_ld32
+  ST r1,r12,#NA_V_S
+  LD r6,r12,#NA_V_DUMP
+  LD r10,r6,#NA_D_ENT
+  ADD r1,r10,r0
+  ADDI r1,r1,16
+  CALL @na_ld32
+  ST r1,r12,#NA_V_T
+  LD r6,r12,#NA_V_DUMP
+  LD r10,r6,#NA_D_ENT
+  ADD r1,r10,r0
+  ADDI r1,r1,24
+  CALL @na_ld64
+  CMP r2,r0
+  JMP[NE] @na_b_fail
+  CMP r1,r0
+  JMP[EQ] @na_b_fail
+  ST r1,r12,#NA_V_BASELO
+  ; length >= 32 + 4*s + 4*t + 2*s*t
+  LD r1,r12,#NA_V_S
+  LD r2,r12,#NA_V_T
+  SHL r3,r1,2
+  SHL r4,r2,2
+  ADD r3,r3,r4
+  MUL r1,r1,r2
+  SHL r1,r1,1
+  ADD r3,r3,r1
+  ADDI r3,r3,32
+  LD r6,r12,#NA_V_DUMP
+  LD r4,r6,#NA_D_ELEN
+  CMP r4,r3
+  JMP[LT] @na_b_fail
+  LD r10,r6,#NA_D_ENT
+  LD r1,r12,#NA_V_S
+  SHL r2,r1,2
+  ADD r3,r10,r0
+  ADDI r3,r3,32
+  ST r3,r12,#NA_V_IPTR
+  ADD r4,r3,r2
+  ST r4,r6,#NA_D_TPTR
+  LD r5,r12,#NA_V_T
+  SHL r5,r5,2
+  ADD r4,r4,r5
+  ST r4,r6,#NA_D_VP
+  ST r0,r6,#NA_D_I
+na_b_hi:
+  LD r6,r12,#NA_V_DUMP
+  LD r1,r6,#NA_D_I
+  LD r2,r12,#NA_V_S
+  CMP r1,r2
+  JMP[GE] @na_b_hidone
+  LD r3,r12,#NA_V_IPTR
+  SHL r4,r1,2
+  ADD r1,r3,r4
+  CALL @na_ld32
+  ST r1,r6,#NA_D_INIT
+  LD r2,r12,#NA_V_SLITN
+  CMP r1,r2
+  JMP[GE] @na_b_fail
+  ST r0,r6,#NA_D_J
+na_b_hj:
+  LD r6,r12,#NA_V_DUMP
+  LD r1,r6,#NA_D_J
+  LD r2,r12,#NA_V_T
+  CMP r1,r2
+  JMP[GE] @na_b_hjdone
+  LD r3,r6,#NA_D_TPTR
+  SHL r4,r1,2
+  ADD r1,r3,r4
+  CALL @na_ld32
+  ST r1,r6,#NA_D_TGT
+  LD r2,r12,#NA_V_SLITN
+  CMP r1,r2
+  JMP[GE] @na_b_fail
+  LD r1,r6,#NA_D_I
+  LD r2,r12,#NA_V_T
+  MUL r1,r1,r2
+  LD r2,r6,#NA_D_J
+  ADD r1,r1,r2
+  SHL r1,r1,1
+  LD r2,r6,#NA_D_VP
+  ADD r1,r2,r1
+  CALL @na_ld16
+  ST r1,r6,#NA_D_VAL
+  LD r1,r6,#NA_D_HB
+  ADDI r1,r1,1
+  LD r2,r6,#NA_D_INIT
+  LD r3,r12,#NA_V_SLITN
+  MUL r2,r2,r3
+  LD r3,r6,#NA_D_TGT
+  ADD r2,r2,r3
+  MOVI r3,5
+  MUL r2,r2,r3
+  ADD r1,r1,r2
+  ST r1,r6,#NA_D_SLOT
+  ; field shift and quality
+  LD r2,r12,#NA_V_DT
+  MOVI r3,3
+  CMP r2,r3
+  JMP[LT] @na_b_hlat
+  MOVI r3,2
+  ST r3,r6,#NA_D_SHIFT
+  MOVI r3,1
+  LD r4,r12,#NA_V_DT
+  MOVI r5,3
+  CMP r4,r5
+  JMP[EQ] @na_b_hq2
+  MOVI r3,3
+  JMP @na_b_hqset
+na_b_hq2:
+  MOVI r3,2
+  JMP @na_b_hqset
+na_b_hlat:
+  ST r0,r6,#NA_D_SHIFT
+  MOVI r3,1
+  LD r4,r12,#NA_V_DT
+  CMP r4,r0
+  JMP[EQ] @na_b_hq2
+  MOVI r5,1
+  CMP r4,r5
+  JMP[EQ] @na_b_hq3
+  JMP @na_b_hqset
+na_b_hq3:
+  MOVI r3,3
+na_b_hqset:
+  ST r3,r6,#NA_D_NQ
+  LD r4,r6,#NA_D_VAL
+  MOVI r5,0xFFFF
+  CMP r4,r5
+  JMP[NE] @na_b_hprod
+  LA r7,0xFFFFFFFF
+  LA r8,0xFFFFFFFF
+  MOVI r3,3
+  ST r3,r6,#NA_D_NQ
+  JMP @na_b_hstore
+na_b_hprod:
+  LD r5,r12,#NA_V_BASELO
+  MUL r7,r4,r5
+  MULHU r8,r4,r5
+na_b_hstore:
+  LD r1,r6,#NA_D_SLOT
+  LD r2,r1,4
+  LD r3,r6,#NA_D_SHIFT
+  CMP r3,r0
+  JMP[EQ] @na_b_heshift
+  SHR r2,r2,2
+na_b_heshift:
+  MOVI r3,3
+  BOOL.8 r2,r2,r3
+  LD r3,r6,#NA_D_NQ
+  CMP r3,r2
+  JMP[LT] @na_b_hpair_next
+  LD r3,r6,#NA_D_SHIFT
+  CMP r3,r0
+  JMP[NE] @na_b_hbw
+  ST r7,r1,0
+  ST r8,r1,1
+  JMP @na_b_hq
+na_b_hbw:
+  ST r7,r1,2
+  ST r8,r1,3
+na_b_hq:
+  LD r2,r1,4
+  LD r3,r6,#NA_D_SHIFT
+  CMP r3,r0
+  JMP[NE] @na_b_hqb
+  LA r3,0xFFFFFFFC
+  BOOL.8 r2,r2,r3
+  LD r3,r6,#NA_D_NQ
+  BOOL.14 r2,r2,r3
+  JMP @na_b_hqstore
+na_b_hqb:
+  LA r3,0xFFFFFFF3
+  BOOL.8 r2,r2,r3
+  LD r3,r6,#NA_D_NQ
+  SHL r3,r3,2
+  BOOL.14 r2,r2,r3
+na_b_hqstore:
+  ST r2,r1,4
+na_b_hpair_next:
+  LD r1,r6,#NA_D_J
+  ADD r1,r1,r13
+  ST r1,r6,#NA_D_J
+  JMP @na_b_hj
+na_b_hjdone:
+  LD r1,r6,#NA_D_I
+  ADD r1,r1,r13
+  ST r1,r6,#NA_D_I
+  JMP @na_b_hi
+na_b_hidone:
+  MOVI r1,1
+  ST r1,r6,#NA_D_SEEN
+  JMP @na_b_hnext
+na_b_hnext:
+  LD r3,r12,#NA_V_ENTRY
+  LD r1,r12,#NA_V_HMAT
+  ADD r1,r1,r3
+  ADDI r1,r1,4
+  CALL @na_ld32
+  LD r3,r12,#NA_V_ENTRY
+  ADD r3,r3,r1
+  ST r3,r12,#NA_V_ENTRY
+  JMP @na_b_hentry
+na_b_hend:
+  LD r6,r12,#NA_V_DUMP
+  LD r1,r6,#NA_D_SEEN
+  CMP r1,r0
+  JMP[EQ] @na_b_fail
+na_b_ext_ok:
+  MOVI r1,0
+  JMP @na_b_out
+na_b_out:
   SUB r14,r14,r13
   LD r12,r14,0
   SUB r14,r14,r13
