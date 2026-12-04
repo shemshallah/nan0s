@@ -1,15 +1,15 @@
 # nnuma real firmware import plan
 
-Status: `[~]` first open master-list item after ABI64 pointers.  The decoded
-E820 + SRAT/MADT dump importer and its differential gate are implemented:
-`tools/nnuma_import.awk` builds the nnuma word table from
-`src/tests/nnuma_qemu_dump.txt`, and `tools/nnuma_import_gate.sh` proves the
-result is word-identical to the synthetic map and passes every `nnuma_test`
-proof point.  The same builder is implemented in pure NaN
-(`src/lib/nnuma_import.nas`) and gated by `nnuma_nan_import_gate`; it consumes
-decoded E820 + SRAT memory/CPU + MADT words, assigns nodes, derives totals and
-produces a word-identical table.  Raw ACPI RSDP/XSDT/SRAT/MADT byte parsing
-remains.
+Status: `[x]` done and gated.  Three importer paths build the same `nnuma`
+word table:
+
+- `tools/nnuma_import.awk` from the decoded QEMU/SeaBIOS text dump;
+- `src/lib/nnuma_import.nas` in pure NaN from decoded E820/SRAT/MADT words;
+- `src/lib/nnuma_acpi.nas` in pure NaN from raw ACPI bytes
+  (RSDP -> XSDT/RSDT -> SRAT/MADT) plus the boot E820 array.
+
+Each path is proved word-identical to the synthetic map, and the raw path also
+runs `nnuma_init`/`nnuma_verify` on the imported table.
 
 ## Inputs
 
@@ -27,11 +27,14 @@ MADTAPIC <count>
 <apic_id>
 ```
 
-The parser also accepts the raw ACPI form once the fixture path is gated:
-RSDP (`RSD PTR `), XSDT (`XSDT`), SRAT (`SRAT`) and MADT (`APIC`) tables with
-byte checksums, 8-byte XSDT entries, SRAT memory-affinity entries (type 1,
-40 bytes), SRAT x2APIC entries (type 2, 24 bytes), and MADT local/x2APIC
-entries (types 0 and 9).
+The raw front end (`nnuma_acpi.nas`) consumes byte tables:
+
+- RSDP revision 0 (RSDT) or revision 2 (XSDT, RSDT fallback), with the
+  20-byte and full-length checksums;
+- RSDT/XSDT headers and 4-byte/8-byte entries (tables above 4 GiB rejected);
+- SRAT type 0 memory affinity (40 bytes), type 1 local APIC (16 bytes) and
+  type 2 x2APIC (24 bytes);
+- MADT type 0 local APIC (8 bytes) and type 9 x2APIC (16 bytes).
 
 ## E820 kind mapping
 
@@ -48,23 +51,25 @@ Ranges stay in ascending base order; overlap/zero-length entries are rejected.
 
 ## Node assignment
 
-For each E820 RAM entry, intersect with the enabled SRAT memory-affinity
-entries.  A fixture keeps E820 RAM entries wholly inside one SRAT range; the
-parser splits an entry if a later fixture crosses nodes.  The node id comes
-from the SRAT proximity domain (low 32 bits).  Non-RAM E820 kinds keep the
-node of the containing SRAT range, or 0 when no SRAT range covers them.
+For each E820 entry, find the first SRAT memory-affinity range that wholly
+contains it (64-bit base/end checks).  The node id comes from the SRAT
+proximity domain (low 32 bits).  Non-RAM E820 kinds keep the node of the
+containing SRAT range, or 0 when no SRAT range covers them.  A crossing entry
+is rejected rather than silently split; real QEMU/SeaBIOS tables keep E820
+entries inside one node range.
 
-CPUs come from SRAT processor/x2APIC entries, deduplicated by APIC id and
-sorted ascending.  MADT entries must be a subset of the SRAT APIC set.  The
-node cpu counts are derived from the CPU table; node memory totals and range
-counts are derived from the final range table.
+CPUs come from SRAT processor/x2APIC entries in table order; ids must be
+strictly ascending (the importer rejects duplicates or out-of-order entries,
+matching firmware practice).  MADT entries must be a subset of the SRAT APIC
+set.  Node CPU counts are derived from the CPU table; node memory totals and
+range counts are derived from the final range table.
 
 ## Table construction
 
 1. Validate every ACPI checksum and length before reading an entry.
 2. Parse E820 into a temporary range list.
-3. Parse SRAT memory affinity and assign nodes; split on affinity boundaries.
-4. Parse SRAT/MADT CPU affinity; sort by APIC id.
+3. Parse SRAT memory affinity and assign nodes by containment.
+4. Parse SRAT/MADT CPU affinity; require ascending APIC ids.
 5. Emit the `nnuma` header, 8-word range entries, 4-word CPU entries and
    4-word node entries with derived totals.
 6. Call `nnuma_init` and `nnuma_verify` on both the imported and synthetic
@@ -79,6 +84,19 @@ counts are derived from the final range table.
 - `tools/nnuma_import_gate.sh`: regenerates the table, normalizes both maps to
   decimal words, requires exact equality with the synthetic map, then runs the
   full `nnuma_test` proof points against the imported table.
+
+## Raw ACPI front end
+
+- `tools/acpi_fixture.awk` generates a byte-exact fixture from the decoded
+  dump: E820 words, RSDP v2 + v0 + bad-checksum v0, RSDT, XSDT, SRAT and MADT,
+  with computed lengths and checksums.
+- `src/tests/acpi_fixture.nas` is the committed generated fixture; the gate
+  regenerates it and fails if it is stale.
+- `src/tests/nnuma_acpi_test.nas` finds the good RSDP, rejects the bad one,
+  rejects a corrupted SRAT checksum, builds through both XSDT and RSDT, and
+  requires both tables to be word-identical to the synthetic map before
+  `nnuma_init`/`nnuma_verify`.
+- `tools/nnuma_acpi_gate.sh` assembles and runs the proof.
 
 ## Differential gate
 

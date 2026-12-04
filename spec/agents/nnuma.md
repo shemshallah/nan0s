@@ -130,3 +130,57 @@ modified.
    `home_node`, steal targets and remote-allocation hints.  A simple first
    policy is "local first, nearest node on OOM, never remote for 1 GiB
    weights unless the node pair is directly connected".
+
+## Import addendum (2026-12-03)
+
+The first post-ABI64 master item closed the gap between the synthetic table and
+real firmware data.  Three import paths now target the same word table:
+
+- **Decoded dump, awk.**  `tools/nnuma_import.awk` reads
+  `src/tests/nnuma_qemu_dump.txt` (E820, SRATMEM, SRATCPU, MADTAPIC), maps
+  E820 types to nnuma kinds, assigns SRAT nodes, sorts APIC ids, derives node
+  RAM totals/CPU counts and emits the table.  `tools/nnuma_import_gate.sh`
+  normalizes both maps to decimal words, requires `cmp` equality with the
+  synthetic map, then runs every `nnuma_test` proof point against the imported
+  table.
+- **Decoded dump, pure NaN.**  `src/lib/nnuma_import.nas` consumes the same
+  fields as guest words and builds the table in-guest.  It checks ranges/APIC
+  order/MADT subset, derives totals, and is gated by
+  `tools/nnuma_nan_import_gate.sh` (exact `O`).
+- **Raw ACPI bytes, pure NaN.**  `src/lib/nnuma_acpi.nas` validates an RSDP
+  (revision 0 or 2), walks RSDT/XSDT, locates SRAT and MADT, validates their
+  checksums/lengths, decodes SRAT type 0/1/2 and MADT type 0/9 entries into the
+  decoded dump, then calls `nnuma_import`.
+
+The raw path is exercised by a byte-exact fixture generated from the decoded
+dump (`tools/acpi_fixture.awk` -> `src/tests/acpi_fixture.nas`): RSDP v2 with
+XSDT+RSDT, RSDP v0 with RSDT only, an intentionally bad RSDP checksum, and
+x2APIC id 256 encoded as MADT type 9 / SRAT type 2.  The test builds through
+both roots, requires both tables to be word-identical to `nnuma_map.nas`, then
+runs `nnuma_init`/`nnuma_verify`.  It also flips the SRAT checksum byte and
+requires the build to fail, then restores it.
+
+Gate transcripts:
+
+```
+$ sh tools/nnuma_import_gate.sh
+nnuma_import: PASS (E820+SRAT/MADT dump reproduces the synthetic map; all nnuma proof points)
+$ sh tools/nnuma_nan_import_gate.sh
+nnuma_nan_import: PASS (pure-NaN E820/SRAT/MADT builder -> word-identical nnuma table)
+$ sh tools/nnuma_acpi_gate.sh
+nnuma_acpi: PASS (RSDP/XSDT/RSDT/SRAT/MADT bytes -> word-identical nnuma table)
+$ sh tools/nnuma_gate.sh
+nnuma: PASS (sparse nodes 0/2, 5 GiB bases, holes/reserved/ACPI/MMIO skipped, APIC->node, per-node 4K/2M/1G heap stats + exhaustive allocation)
+```
+
+The raw importer rejects tables above 4 GiB, requires strictly ascending SRAT
+APIC ids, rejects missing SRAT/MADT, and keeps disabled SRAT CPUs (topology,
+not scheduling policy).  Firmware acquisition of E820 (INT 15h E820) and the
+RSDP search window belong to the boot layer; the library takes the E820 array
+and RSDP address, and `nnuma_acpi_find` scans 16-byte aligned candidates.
+
+Frontier: the next master item is SRAT distance/SLIT + HMAT latency/bandwidth
+into a node-distance API for `nansched` affinity hints and `nheap` remote
+fallback.  The decoded dump format has room for a `SLIT` matrix and `HMAT`
+bands; the raw front end only needs XSDT child lookup by signature, which is
+already factored.
