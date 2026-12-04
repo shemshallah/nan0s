@@ -9006,7 +9006,7 @@ Proof.
     assert (Hfuel : 9 * S n = 9 + 9 * n) by lia.
     rewrite Hfuel.
     eapply lp_run_safe_append with (a := 9) (b := 9 * n).
-    + apply (ScanSt_cycle_safe_mismatch c K st s j r7 r9 Hj Hne).
+    + apply (ScanSt_safe_nine_mismatch c K st s j r7 r9 Hj Hne).
     + rewrite (ScanSt_cycle_run_mismatch c K st s j r7 r9 Hj Hne).
       apply (IH c K st s (j + 1) _ _ Hle Hmis').
 Qed.
