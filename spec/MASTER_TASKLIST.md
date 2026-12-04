@@ -386,11 +386,14 @@ Agent rule:
 - [ ] (nots) Extend the manifest guest digest to a per-2 MiB Merkle tree with lazy page verification; gate a failing-page report and no entry into an unverified page.
 - [ ] (nots) Add measured-boot PCR/event-log extension over boot, kernel, guest and service carts; gate replay to the same root plus out-of-order/rollback detection.
 - [ ] (frontier) Import and run one public 135M-1.1B Q4_0 GGUF end to end (all tensors, tokenizer, every layer, greedy sample) and match pinned llama.cpp token ids on a fixed prompt; gate as nmodel_real_gate. This is the first real-model vertical and the top priority in spec/FRONTIER_LADDER.md.
-- [ ] (frontier) Add Q4_K/Q6_K 256-weight super-block dequantization and GEMV with exact 6-bit scales/minima, gated bit-for-bit against a scalar reference (nq4k_gate); real 8B/70B GGUFs use K-quants rather than Q4_0.
+- [~] (frontier) Add Q4_K/Q6_K 256-weight super-block dequantization and GEMV with exact 6-bit scales/minima, gated bit-for-bit against a scalar reference (nq4k_gate); real 8B/70B GGUFs use K-quants rather than Q4_0.  Q4_K dequantization (f16 d/dmin, both 6-bit packing paths, both nibbles, 256-boundary NaN) is gated by `tools/nq4k_gate.sh`; Q4_K dot/GEMV and Q6_K remain open.
 - [ ] (frontier) Add the network serving MVP: virtio-net, ARP/IPv4/UDP/TCP, minimal sockets, HTTP/1.1 and SSE, then an OpenAI-compatible /v1/chat/completions endpoint with auth, quotas, backpressure and cancel; gate a native client streaming tokens in order (nserve_stack_gate, nserve_api_gate).
 - [ ] (frontier) Add nbench_gate: run the 1B and 8B model gates on a named host and publish exact tokens/s, TTFT, TPOT, peak memory and batch throughput with the command and image digest; no frontier performance claim without it.
 - [ ] (frontier) Bind a live serving request to nagent + nreplay + npaged: checkpoint/fork/restore an in-flight turn, replay its suffix with the same trace head, and gate crash/restart resume plus an exact divergence index.
 - [ ] (frontier) Add a content-addressed read-only model store on NVMe with pin/evict and streaming weight load; gate a 70B Q4 model across 1-4 TB of RAM without copying tensor payloads through the NaN word space.
+- [ ] (nq4k) Add nq4k_dot256 and nq4k_gemv over 256-weight Q4_K super-blocks: accumulate one f32 scale/min per 32-weight sub-block, keep the exact per-block order, and gate bit-for-bit against a scalar reference plus a 2-row GEMV; then wire the result into nmodel.
+- [ ] (nq4k) Add Q6_K dequantization (256 weights, 16 8-bit scales, 6-bit packed values, f16 d) and gate all sub-blocks/nibbles against a scalar reference; then add the matching dot/GEMV.
+- [ ] (nq4_1) Add ngguf_q4_1_to_nq41, nq4_1_dot32 and nq4_1_gemv for mixed Q4_0/Q4_1/Q8_0/F32 GGUFs; gate a real SmolLM2-135M ffn_down tensor and a 2-row GEMV. Q4_1 dequant is already gated by nq4_1_gate.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
@@ -1235,9 +1238,10 @@ what makes a deployable appliance, not by what is easiest to prototype:
       (all tensors, tokenizer, every layer, greedy sample) and match pinned
       llama.cpp token ids on a fixed prompt.  This is the first real-model
       proof and the current top priority.
-- [ ] L1b `nq4k_gate`: Q4_K/Q6_K 256-weight super-block dequantization and
+- [~] L1b `nq4k_gate`: Q4_K/Q6_K 256-weight super-block dequantization and
       GEMV, bit-exact against a scalar reference; real 8B/70B files use
-      K-quants, not Q4_0.
+      K-quants, not Q4_0.  Q4_K dequantization is gated (`nq4k_gate`); dot,
+      GEMV and Q6_K remain.
 - [ ] L1c `nattn_gqa_gate`: two-head then GQA (32 Q / 8 KV heads) attention
       with per-head RoPE/caches; two independent one-head passes must equal
       the multi-head result per head.

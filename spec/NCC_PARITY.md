@@ -159,8 +159,10 @@ layer; `scanf %lf` writes a binary64 pair and `wcstod`/`wcstold` return
 `T_DOUBLE` (phases 3-6 of `spec/ABI64_DOUBLE_PLAN.md`); `strtod`/`scanf`
 parse with the 128-bit-power binary64 converter in `src/lib/f64_parse.nas`
 (including `inf`/`infinity`/`nan` and their signs);
-`printf` consumes the full pair but currently widens it to f32 for the
-existing decimal formatter, so true 17-digit formatting remains open; the
+`printf` consumes the full pair and routes it to the exact binary64
+formatter; `%e`/`%f`/`%g` cover 17+ significant digits, subnormals, `inf`/`nan`
+and the 1074-digit `%f` expansion (`ncc_fmt_e`, `ncc_fmt_fg`,
+`ncc_fmt_f_exact`, `ncc_fmt_hi`, `f64_dtoa_gate` all PASS); the
 in-guest `sin`/`cos` are float32 and
 not correctly rounded for every input, although the a1k0n donut first frame is
 now byte-identical to clang's double-trig build; C11 `<complex.h>` and VLAs
