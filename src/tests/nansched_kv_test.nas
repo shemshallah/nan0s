@@ -1033,7 +1033,7 @@ s14:
   MOVI r3,192
   CALL @chk
   LA r5,#ARENA
-  LD r1,r5,39
+  LD r1,r5,43
   MOVI r2,1
   MOVI r3,193
   CALL @chk
@@ -1048,7 +1048,7 @@ s14:
   MOVI r3,194
   CALL @chk
   LA r5,#ARENA
-  LD r1,r5,59
+  LD r1,r5,67
   MOVI r2,2
   MOVI r3,195
   CALL @chk
@@ -1300,7 +1300,7 @@ init_ctx:
   LA r1,#CTX
   MOVI r2,2
   LA r3,#ARENA
-  MOVI r4,20
+  MOVI r4,24
   MOVI r5,16
   LA r6,#OPS
   CALL @nsched_init

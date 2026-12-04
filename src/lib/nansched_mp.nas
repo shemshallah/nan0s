@@ -34,6 +34,8 @@
 ;   +12 quantum   +13 KV slab   +14 KV bytes   +15 KV node
 ;   +16 KV epoch  +17 KV owner CPU  +18 KV fence epoch (0 = committed)
 ;   +19 KV flags
+;   +20 block key  +21 block epoch  +22 trap-frame base
+;   +23 block counters (hits << 16 | misses)
 ;
 ; Context (caller supplied, NSD_C_WORDS header words + 8 stats words/CPU):
 ;
@@ -86,6 +88,8 @@
 ;   nsched_kv_tier(ctx,id,tier) -> 0/3
 ;   nsched_kv_read(ctx,id,epoch,out3) -> 0/5/3
 ;   nsched_kv_commit(ctx,id,epoch) -> 0/5/3
+;   nsched_block(ctx,id,key,epoch) / nsched_frame(ctx,id,base) -> 0/3
+;   nsched_block_result(ctx,id,hit) / nsched_block_get(ctx,id,out4) -> 0/3
 ;   nsched_node_map(ctx,base) / nsched_cpu_node(ctx,cpu,node) -> 0/3
 ;   nsched_node_dist(ctx,matrix,count) -> 0/3
 ;   nsched_nc_base(ctx,base) -> 0; base=0 restores the default 0x400000
@@ -175,7 +179,11 @@
 .equ NSD_T_KVOWNER   17
 .equ NSD_T_KVFENCE   18
 .equ NSD_T_KVFLAGS   19
-.equ NSD_T_WORDS     20
+.equ NSD_T_BLOCKKEY  20
+.equ NSD_T_BLOCKEPOCH 21
+.equ NSD_T_FRAME     22
+.equ NSD_T_BLOCKCTR  23
+.equ NSD_T_WORDS     24
 .equ NSD_MAGIC       0x4E53
 
 ; States and flags.
@@ -741,6 +749,10 @@ nsched_task_add:
   ST r3,r1,#NSD_T_KVOWNER
   ST r0,r1,#NSD_T_KVFENCE
   ST r0,r1,#NSD_T_KVFLAGS
+  ST r0,r1,#NSD_T_BLOCKKEY
+  ST r0,r1,#NSD_T_BLOCKEPOCH
+  ST r0,r1,#NSD_T_FRAME
+  ST r0,r1,#NSD_T_BLOCKCTR
   ST r0,r1,#NSD_T_NEXT
   LD r3,r14,9
   ST r3,r1,#NSD_T_ID
@@ -1116,6 +1128,98 @@ nsd_kvc_out:
   LD r12,r14,7
   ADDI r14,r14,#NSD_FRAME_NEG
   LD r15,r14,0
+  RET
+
+; nsched_block ctx,id,key,epoch -> 0/3.
+nsched_block:
+  CMP r1,r0
+  JMP[EQ] @nsd_blk_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_blk_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  ST r3,r6,#NSD_T_BLOCKKEY
+  ST r4,r6,#NSD_T_BLOCKEPOCH
+  MOVI r1,0
+  RET
+nsd_blk_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_frame ctx,id,base -> 0/3.
+nsched_frame:
+  CMP r1,r0
+  JMP[EQ] @nsd_frm_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_frm_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  ST r3,r6,#NSD_T_FRAME
+  MOVI r1,0
+  RET
+nsd_frm_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_block_result ctx,id,hit -> 0/3.  Packs hits/misses 16:16.
+nsched_block_result:
+  CMP r1,r0
+  JMP[EQ] @nsd_bres_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_bres_bad
+  MOVI r6,1
+  CMP r3,r6
+  JMP[GT] @nsd_bres_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  LD r7,r6,#NSD_T_BLOCKCTR
+  CMP r3,r0
+  JMP[EQ] @nsd_bres_miss
+  LA r5,0x10000
+  ADD r7,r7,r5
+  JMP @nsd_bres_store
+nsd_bres_miss:
+  ADDI r7,r7,1
+nsd_bres_store:
+  ST r7,r6,#NSD_T_BLOCKCTR
+  MOVI r1,0
+  RET
+nsd_bres_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_block_get ctx,id,out(4) -> 0/3.  out = key,epoch,frame,counters.
+nsched_block_get:
+  CMP r1,r0
+  JMP[EQ] @nsd_bget_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_bget_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  LD r7,r6,#NSD_T_BLOCKKEY
+  ST r7,r3,0
+  LD r7,r6,#NSD_T_BLOCKEPOCH
+  ST r7,r3,1
+  LD r7,r6,#NSD_T_FRAME
+  ST r7,r3,2
+  LD r7,r6,#NSD_T_BLOCKCTR
+  ST r7,r3,3
+  MOVI r1,0
+  RET
+nsd_bget_bad:
+  MOVI r1,#NSD_BAD
   RET
 
 ; nsched_node_map ctx,base -> 0/3.  base is a cpus-word per-CPU node array.

@@ -36,6 +36,7 @@ jobs:
           sh tools/nansched_mp_gate.sh || exit 1
           sh tools/nansched_ap_gate.sh || exit 1
           sh tools/nansched_kv_gate.sh || exit 1
+          sh tools/nansched_block_gate.sh || exit 1
           sh tools/qgate64smpnsch.sh || exit 1
           sh tools/qgate64smpreload.sh || exit 1
           sh tools/settings_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }

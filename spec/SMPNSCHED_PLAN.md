@@ -119,3 +119,14 @@ The steal scan skips a PMEM task whose KV node is remote; with a distance
 matrix it scans every reachable node and returns `NSD_NONE` rather than
 blind-FIFO stealing from an excluded node.  `nansched_kv_gate` S14-S17 prove
 the tier fallback, remote skip, local PMEM steal and remote-only case.
+
+## Block-cache key and trap frame (2026-12-04)
+
+Task words +20/+21 carry a block key/epoch, +22 the trap-frame base and +23
+packed 16:16 hit/miss counters; `nsched_block`, `nsched_frame`,
+`nsched_block_result` and `nsched_block_get` manage them.
+
+`nansched_block_gate` models a one-entry cache and a two-stage block:
+miss/hit on the same key/epoch, epoch-bump miss, mid-block preemption
+resuming from frame pc 0x104, exact counters (0x20003 and 1) and bad-id
+validation.  The native F1 AP C cache binding is the follow-up item.

@@ -355,7 +355,8 @@ must keep persistent state below slot 24.
 
 ## KV migration and epoch fence (2026-12-04)
 
-The task record is now 20 words.  Words `+16..+19` extend the KV payload:
+The task record is now 24 words.  Words `+16..+19` extend the KV payload and
+`+20..+23` carry block metadata:
 
 ```
 +16 KV epoch   +17 KV owner CPU   +18 KV fence epoch (0 = committed)   +19 flags
@@ -411,3 +412,30 @@ be stolen normally.
 (tier 0 -> 1 -> 2 with slab bases 0x100000/0x200000/0x300000 and an all-full
 failure), a remote PMEM head skipped for a hotter remote task behind it, a
 local PMEM steal, and a remote-only PMEM queue returning `NSD_NONE`.
+
+## Block cache and trap frame (2026-12-04)
+
+Task words `+20..+23` bind the scheduler record to the block runtime:
+
+```
++20 block key   +21 block epoch   +22 trap-frame base
++23 block counters (hits << 16 | misses)
+```
+
+`nsched_block(ctx,id,key,epoch)` and `nsched_frame(ctx,id,base)` set the
+metadata; `nsched_block_result(ctx,id,hit)` increments the packed counters;
+`nsched_block_get(ctx,id,out4)` returns `{key,epoch,frame,counters}`.
+
+`nansched_block_test` models a one-entry per-CPU cache.  Two tasks own
+two-stage blocks: stage `pc=0x100` adds 0x10 and moves to `0x104`; stage
+`0x104` adds 0x01 and returns to `0x100`.  Every dispatch does a cache lookup,
+records hit/miss, then resumes the block from the task's saved frame.  After
+preempting a task at `pc=0x104`, the next dispatch continues at `0x104`
+instead of restarting, so `r1` grows 0x10 -> 0x20 -> 0x21 -> 0x31 -> 0x32 ->
+0x42.  An epoch bump forces a miss.  The counters are exactly `0x20003` (two
+hits, three misses) and `0x00000001`.
+
+This is the policy/record seam.  The native F1 AP runtime still keeps its
+block cache in a private C `block_frame`; binding that runtime to these
+record fields (and gating a real two-AP mid-block preemption) is the next
+item.
