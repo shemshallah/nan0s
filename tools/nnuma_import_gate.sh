@@ -22,7 +22,7 @@ gawk '
     for (i = 2; i <= NF; i++) line = line sprintf("%d ", strtonum($i))
     print line
   }' "src/tests/$IMP" > "$T/imported.words"
-sed -n '/^map:/,/^badmap:/p' src/tests/nnuma_test.nas | grep '^\.word' | gawk '
+grep '^\.word' src/tests/nnuma_map.nas | gawk '
   /^\.word/ {
     gsub(/,/, " "); $0 = $0
     line = ""
@@ -37,9 +37,8 @@ fi
 
 # Run the full nnuma proof points against the imported map.
 gawk -v imp="$IMP" '
-  /^map:/ { print ".include \"" imp "\""; skip = 1; next }
-  /^badmap:/ { skip = 0 }
-  !skip { print }
+  $0 == ".include \"nnuma_map.nas\"" { print ".include \"" imp "\""; next }
+  { print }
 ' src/tests/nnuma_test.nas > "src/tests/$TEST"
 
 awk -f tools/nmk.awk -v CMD=emit "src/tests/$TEST" > "$T/t.nan" 2> "$T/e" || {

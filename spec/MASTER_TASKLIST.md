@@ -238,7 +238,7 @@ Agent rule:
 4. Add 3-5 directives with `sh tools/tasklist_append.sh <agent> "<text>"`.
 5. End with `NEXT: F# ...` so the main loop can dispatch the next pair.
 
-- [~] (nnuma) Import real E820/ACPI SRAT+MADT (and QEMU/SeaBIOS dumps) into the nnuma word table; add a differential gate against the synthetic map.  Decoded E820 + SRAT memory/CPU + MADT fixture importer and word-identical differential gate are done (`nnuma_import`); raw ACPI RSDP/XSDT/SRAT/MADT byte parsing remains.
+- [~] (nnuma) Import real E820/ACPI SRAT+MADT (and QEMU/SeaBIOS dumps) into the nnuma word table; add a differential gate against the synthetic map.  Decoded E820 + SRAT memory/CPU + MADT importers are done in both awk (`nnuma_import`) and pure NaN (`nnuma_import.nas` / `nnuma_nan_import_gate`), each proving a word-identical table against the synthetic map; raw ACPI RSDP/XSDT/SRAT/MADT byte parsing remains.
 - [ ] (nnuma) Add SRAT distance and HMAT latency/bandwidth entries plus a node-distance API; feed nansched affinity hints and nheap remote fallback.
 - [ ] (nnuma) Add per-node 64-bit free/high-water counters and 4K->2M->1G compaction/coalescing over nheap, gated by fragmentation and no-cross-node allocation checks.
 - [ ] (nnuma) Add CXL/PMEM and ACPI-reclaim tiers with explicit migration/eviction policy and a tiering gate; keep ACPI reclaim opt-in.

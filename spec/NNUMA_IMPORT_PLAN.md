@@ -5,7 +5,11 @@ E820 + SRAT/MADT dump importer and its differential gate are implemented:
 `tools/nnuma_import.awk` builds the nnuma word table from
 `src/tests/nnuma_qemu_dump.txt`, and `tools/nnuma_import_gate.sh` proves the
 result is word-identical to the synthetic map and passes every `nnuma_test`
-proof point.  Raw ACPI RSDP/XSDT/SRAT/MADT byte parsing remains.
+proof point.  The same builder is implemented in pure NaN
+(`src/lib/nnuma_import.nas`) and gated by `nnuma_nan_import_gate`; it consumes
+decoded E820 + SRAT memory/CPU + MADT words, assigns nodes, derives totals and
+produces a word-identical table.  Raw ACPI RSDP/XSDT/SRAT/MADT byte parsing
+remains.
 
 ## Inputs
 
