@@ -276,3 +276,48 @@ the 1G allocation succeeds; node 0 free is 0 and node 1 free is 2 MiB after
 both allocations.
 
 The next nnuma item is CXL/PMEM and ACPI-reclaim tiers.
+
+## Tier addendum (2026-12-03)
+
+CXL/PMEM and ACPI-reclaim tiering:
+
+- Range flags bits 0..3 now hold the tier: 0 DRAM, 1 CXL, 2 PMEM, 3 ACPI
+  reclaim.  `nnuma_init` accepts only these bits; the kind remains orthogonal
+  (reclaim is kind 2, DRAM/CXL/PMEM are kind 0).
+- `nnuma_range_tier(ctx,index)` returns the tier.
+- `nnuma_heap_add_tier(ctx,heap,tier)` feeds only ranges at that tier.  Tier 3
+  targets kind-2 ACPI reclaim, so reclaim is opt-in by calling that tier
+  explicitly.  The default `nnuma_heap_add` still feeds every kind-0 range
+  (all DRAM/CXL/PMEM tiers) and never reclaim.
+- `ntier_demote(from_heap,to_heap,src_lo,src_hi,out)` allocates one 2 MiB page
+  on node 0 from the destination tier, copies the first 4 KiB, frees the
+  source 2 MiB page, and returns the new base.  It requires 32-bit guest byte
+  addresses; a full 2 MiB copy can reuse the same loop with count 0x80000.
+
+The gate uses four 2 MiB ranges at 2 MiB-aligned bases:
+
+```
+DRAM    kind 0 tier 0   0x00200000
+CXL     kind 0 tier 1   0x00600000
+PMEM    kind 0 tier 2   0x00A00000
+reclaim kind 2 tier 3   0x00E00000
+```
+
+Proof:
+
+- four per-tier heaps each get exactly one 2 MiB page; a default heap gets
+  all three kind-0 ranges (3 pages) and no reclaim;
+- a 64-byte pattern written into a DRAM 2 MiB page survives
+  DRAM->CXL->PMEM->reclaim demotion, with the source heap returning to one
+  free 2 MiB page after each hop and the destination becoming full;
+- the final reclaim heap has zero free 2 MiB pages, proving the opt-in path
+  allocated and holds the page.
+
+```
+$ sh tools/ntier_gate.sh
+ntier: PASS (tier map, opt-in ACPI reclaim, DRAM->CXL->PMEM->reclaim demotion, pattern intact)
+```
+
+The next open master item is the `(smpblock)` per-core block-cache extension;
+the later `(ncscale)` item folds SRAT/SLIT node/distance hints into
+`ncs_init`/`ncs_index`.

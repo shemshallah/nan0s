@@ -11,7 +11,10 @@
 ;          +2 range_count, +3 cpu_count, +4 node_count, +5..7 reserved 0.
 ;   range entries, 8 words, immediately after the header:
 ;          +0 base_lo +1 base_hi +2 size_lo +3 size_hi
-;          +4 kind +5 node +6 flags +7 reserved
+;          +4 kind +5 node +6 tier (bits 0..3) +7 reserved
+;          tier 0 DRAM, 1 CXL, 2 PMEM, 3 ACPI reclaim.  A range's tier is
+;          orthogonal to its kind; only kind 0 is RAM, and ACPI reclaim
+;          (kind 2, tier 3) is opt-in through nnuma_heap_add_tier.
 ;   cpu entries, 4 words, after the ranges:
 ;          +0 apic_id +1 cpu_id +2 node +3 flags
 ;          cpu_id must equal the entry index; apic ids strictly ascending.
@@ -48,6 +51,7 @@
 ;   nnuma_kind_class  r1=kind -> class
 ;   nnuma_kind_usable r1=kind -> 1/0
 ;   nnuma_range_get   r1=ctx r2=index r3=out(8) -> 0/-1
+;   nnuma_range_tier  r1=ctx r2=index -> tier 0..3 or -1
 ;   nnuma_phys_node   r1=ctx r2=base_lo r3=base_hi r4=node_out -> 0/-1
 ;                     success only inside a usable RAM range.
 ;   nnuma_apic_node   r1=ctx r2=apic_id -> node or -1
@@ -58,10 +62,15 @@
 ;                     out[6]=declared CPUs, out[7]=node id.
 ;   nnuma_verify      r1=ctx -> 0/-1 (declared totals == derived totals)
 ;   nnuma_heap_add    r1=ctx r2=nheap_ctx -> 0/-1
-;                     Feeds each RAM range once: 1 GiB pages, then 2 MiB,
-;                     then 4 KiB, per node.  Holes, reserved, ACPI and MMIO
-;                     ranges are never added.  nheap_ctx node_count must be
-;                     greater than every RAM node id.
+;                     Feeds each kind-0 range once: 1 GiB pages, then 2 MiB,
+;                     then 4 KiB, per node.  All DRAM/CXL/PMEM tiers are
+;                     included; ACPI reclaim is not.
+;   nnuma_heap_add_tier r1=ctx r2=nheap_ctx r3=tier -> 0/-1
+;                     Feeds only ranges whose tier bits equal r3.  Tier 3
+;                     targets kind-2 ACPI reclaim (explicit opt-in); tiers
+;                     0..2 target kind-0 DRAM/CXL/PMEM ranges.
+;                     Holes, reserved and MMIO ranges are never added.
+;                     nheap_ctx node_count must exceed every added node id.
 ;   nnuma_distance    r1=ctx r2=from r3=to -> SLIT distance or -1
 ;   nnuma_hmat_get    r1=ctx r2=init r3=target r4=out(4) -> 0/-1
 ;                     out[0..1]=latency ps, out[2..3]=bandwidth MB/s;
@@ -89,6 +98,7 @@
 .equ NN_KIND_ACPI_N  3
 .equ NN_KIND_MMIO    4
 .equ NN_KIND_HOLE    5
+.equ NN_RANGE_TIER_MASK 0xF
 
 ; Scratch words.  The nheap scratch lives at 0x7800; test data starts at
 ; 0x9000.  This window is not part of any caller object.
@@ -355,8 +365,9 @@ nn_rng_val_loop:
   LD r6,r9,5
   ST r6,r0,#NN_TMP+19
   LD r10,r9,6
-  CMP r10,r0
-  JMP[NE] @nn_init_fail
+  MOVI r11,#NN_RANGE_TIER_MASK
+  CMP r10,r11
+  JMP[GT] @nn_init_fail
   LD r10,r9,7
   CMP r10,r0
   JMP[NE] @nn_init_fail
@@ -555,6 +566,24 @@ nn_rg_loop:
   MOVI r1,0
   RET
 nn_rg_fail:
+  LA r1,0xFFFFFFFF
+  RET
+
+; r1=ctx r2=range index -> tier (flags bits 0..3) or -1.
+nnuma_range_tier:
+  CMP r1,r0
+  JMP[EQ] @nn_rt_fail
+  LD r3,r1,1
+  CMP r2,r3
+  JMP[GE] @nn_rt_fail
+  LD r3,r1,4
+  SHL r4,r2,3
+  ADD r3,r3,r4
+  LD r3,r3,6
+  MOVI r4,#NN_RANGE_TIER_MASK
+  BOOL.8 r1,r3,r4
+  RET
+nn_rt_fail:
   LA r1,0xFFFFFFFF
   RET
 
@@ -1097,6 +1126,21 @@ nn_n_out:
 ; full 1 GiB pages first, then 2 MiB, then 4 KiB.  Unaligned prefix and the
 ; sub-4 KiB tail are left out.  Non-RAM kinds never reach nheap_add.
 nnuma_heap_add:
+  LA r3,0xFFFFFFFF
+  ST r3,r0,#NN_TMP+51
+  MOVI r3,0
+  ST r3,r0,#NN_TMP+52
+  JMP @nn_ha_entry
+nnuma_heap_add_tier:
+  ST r3,r0,#NN_TMP+51
+  MOVI r4,0
+  ST r4,r0,#NN_TMP+52
+  MOVI r4,3
+  CMP r3,r4
+  JMP[NE] @nn_ha_entry
+  MOVI r4,2
+  ST r4,r0,#NN_TMP+52
+nn_ha_entry:
   ST r15,r14,0
   ADD r14,r14,r13
   ST r1,r0,#NN_TMP+32
@@ -1118,8 +1162,20 @@ nn_ha_pre:
   SHL r10,r7,3
   ADD r9,r9,r10
   LD r10,r9,4
-  CMP r10,r0
+  LD r11,r0,#NN_TMP+52
+  CMP r10,r11
   JMP[NE] @nn_ha_pre_next
+  LD r11,r0,#NN_TMP+51
+  LA r10,0xFFFFFFFF
+  CMP r11,r10
+  JMP[EQ] @nn_ha_pre_node
+  LD r10,r9,6
+  MOVI r11,#NN_RANGE_TIER_MASK
+  BOOL.8 r10,r10,r11
+  LD r11,r0,#NN_TMP+51
+  CMP r10,r11
+  JMP[NE] @nn_ha_pre_next
+nn_ha_pre_node:
   LD r10,r9,5
   LD r11,r0,#NN_TMP+49
   CMP r10,r11
@@ -1145,8 +1201,20 @@ nn_ha_rng:
   ADD r9,r9,r10
   ST r9,r0,#NN_TMP+50
   LD r10,r9,4
-  CMP r10,r0
+  LD r11,r0,#NN_TMP+52
+  CMP r10,r11
   JMP[NE] @nn_ha_rng_next
+  LD r11,r0,#NN_TMP+51
+  LA r10,0xFFFFFFFF
+  CMP r11,r10
+  JMP[EQ] @nn_ha_rng_node
+  LD r10,r9,6
+  MOVI r11,#NN_RANGE_TIER_MASK
+  BOOL.8 r10,r10,r11
+  LD r11,r0,#NN_TMP+51
+  CMP r10,r11
+  JMP[NE] @nn_ha_rng_next
+nn_ha_rng_node:
   LD r10,r9,5
   ST r10,r0,#NN_TMP+41
   LD r1,r9,0
