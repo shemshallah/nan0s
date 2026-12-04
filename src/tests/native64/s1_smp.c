@@ -124,6 +124,7 @@ static struct block_frame *block_frame_ptr(uint32_t ci) {
 #define P_CAS     0x4E0B
 #define P_FADD    0x4E0C
 #define P_FENCE   0x4E0D
+#define P_IPIS    0x4E0E
 
 #define VEC_TIMER 0x40
 #define VEC_IPI   0x41
@@ -481,6 +482,7 @@ static uint32_t port_in(int ci, uint16_t port) {
   switch (port) {
   case P_CPU: return (uint32_t)ci;
   case P_STEPS: return (uint32_t)g_cpu[ci].steps;
+  case P_IPIS: return g_cpu[ci].ipis;
   case P_CAS: case P_FADD: return g_cpu[ci].atomic_result;
   default: return 0xFFFFFFFFu;
   }
@@ -619,7 +621,11 @@ static void schedule(Cpu *c) {
 }
 
 static int cpu_all_done(Cpu *c) {
+#ifdef NSCHED_AP
+  return c->task[0].state == 3;
+#else
   return c->task[0].state == 3 && c->task[1].state == 3;
+#endif
 }
 
 static void run_cpu(int ci) {
@@ -627,7 +633,9 @@ static void run_cpu(int ci) {
   for (;;) {
     if (c->pending_b) {
       c->pending_b = 0;
+#ifndef NSCHED_AP
       if (c->task[1].state == 0) c->task[1].state = 1;
+#endif
       c->need_resched = 1;
     }
     if (c->need_resched) { c->need_resched = 0; schedule(c); }
@@ -1582,6 +1590,44 @@ void s1_main(void) {
     for (uint32_t spin = 0; spin < 2000000000u && !g_cpu[i].finished; spin++)
       __asm__ volatile("pause");
 
+#ifdef NSCHED_AP
+  uint32_t a[NCPU_MAX], b[NCPU_MAX], sw[NCPU_MAX], last[NCPU_MAX];
+  uint32_t q[NCPU_MAX], cur[NCPU_MAX];
+  for (int i = 0; i < n; i++) {
+    uint32_t base = G_RESULT + (uint32_t)i * 16u;
+    a[i] = gp(base);
+    b[i] = gp(base + 1u);
+    sw[i] = gp(base + 2u);
+    last[i] = gp(base + 3u);
+    q[i] = gp(base + 4u);
+    cur[i] = gp(base + 5u);
+  }
+  int ok = (n == 2);
+  for (int i = 0; i < n; i++) {
+    if (a[i] != 32u || b[i] != 32u || sw[i] != 64u || last[i] != 1u ||
+        q[i] != 2u || cur[i] != 0xFFFFu) ok = 0;
+    if (g_cpu[i].timer_ok != 1u || g_cpu[i].ipis != 1u) ok = 0;
+    if (!g_cpu[i].finished) ok = 0;
+    line_begin();
+    line_s("NSCHED AP cpu="); line_d((uint32_t)i);
+    line_s(" a="); line_d(a[i]);
+    line_s(" b="); line_d(b[i]);
+    line_s(" sw="); line_d(sw[i]);
+    line_s(" last="); line_d(last[i]);
+    line_s(" q="); line_d(q[i]);
+    line_s(" cur="); line_h(cur[i]);
+    line_s(" timer="); line_d(g_cpu[i].timer_ok);
+    line_s(" ipi="); line_d(g_cpu[i].ipis);
+    line_end();
+  }
+  if (ok) {
+    line_begin(); line_s("NSCHED AP PASS cpus="); line_d((uint32_t)n); line_end();
+  } else {
+    line_begin(); line_s("NSCHED AP FAIL cpus="); line_d((uint32_t)n); line_end();
+  }
+  outl(0xF4, 0x10);
+  for (;;) __asm__ volatile("cli; hlt");
+#else
   for (int i = 0; i < n; i++) {
     Cpu *c = &g_cpu[i];
     for (int t = 0; t < NTASK; t++) {
@@ -1648,6 +1694,7 @@ void s1_main(void) {
     line_end();
   }
 
+#endif
   outl(0xF4, 0x10);             /* isa-debug-exit */
   for (;;) __asm__ volatile("cli; hlt");
 #endif

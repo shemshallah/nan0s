@@ -1,6 +1,6 @@
 # nansched F1 AP substrate plan
 
-Status: `[~]` substrate implemented and gated.  Master item: "Wire nsched_*
+Status: implemented and gated.  Master item: "Wire nsched_*
 per-CPU current/trap-frame switching into the F1 AP runtime; keep nsch_*
 process policy above the substrate queue layer."
 
@@ -47,8 +47,21 @@ BLOCK SMP NSCH PASS
 It also checks the guest words at 0x100/0x200/0x120/0x220 (+cpu) and both
 CPUs' timer/IPI counters.  The other six native gates remain green.
 
-## Remaining
+## Real nsched_* policy on APs
 
-Execute the NaN `nsched_*` policy functions on the APs (the current C layer
-only provides the record/current/trap-frame substrate); the existing
-`nansched_mp_gate` proves the policy on a deterministic single-thread image.
+`nansched_mp` now takes a per-context NanCore base at context +17
+(`nsched_nc_base(ctx,base)`; 0 keeps 0x400000).  `nansched_ap_test.nas` runs
+on each real AP with a private context/arena/frames at `0x2000+cpu*0x2000` and
+a private record at `0xF000+cpu*0x80`, rotates two tasks 64 times, waits for
+the BSP IPI via `P_IPIS`, and writes results at `0x8000+cpu*16`.  The
+`NSCHED_AP` C path runs the image as task A (task B blocked) and prints:
+
+```
+NSCHED AP cpu=0 a=32 b=32 sw=64 last=1 q=2 cur=0xFFFF timer=1 ipi=1
+NSCHED AP cpu=1 a=32 b=32 sw=64 last=1 q=2 cur=0xFFFF timer=1 ipi=1
+NSCHED AP PASS cpus=2
+```
+
+All scheduler gates pass: `nansched_mp_gate` (2/4 logical), 
+`nansched_native_gate`, `nansched_ap_gate`, `nansmp_gate` (2/4 APs), plus the
+block-path C substrate gate and the seven block gates.

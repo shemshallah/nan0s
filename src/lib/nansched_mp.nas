@@ -39,7 +39,7 @@
 ;   +4 ops table   +5 tick        +6 epoch       +7 pushes
 ;   +8 pops        +9 steals      +10 migrations +11 affinity rejects
 ;   +12 budgets    +13 deadlines  +14 preempts   +15 migration requests
-;   +16 ipis       +17..19 reserved
+;   +16 ipis       +17 nc_base (0 = default 0x400000)   +18..19 reserved
 ;   +20 per-CPU stats (8 words each)
 ;
 ; Per-CPU stats: +0 pushes, +1 pops, +2 steals in, +3 steals out,
@@ -76,6 +76,7 @@
 ;   nsched_affinity(ctx,id,mask) -> 0/2/3
 ;   nsched_budget(ctx,id,value) -> 0/3
 ;   nsched_deadline(ctx,id,value) -> 0/3
+;   nsched_nc_base(ctx,base) -> 0; base=0 restores the default 0x400000
 ;   nsched_peek(ctx,cpu) -> id | 0xFFFF
 ;   nsched_current(ctx,cpu) -> id | 0xFFFF
 ;   nsched_qlen(ctx,cpu) -> count
@@ -111,6 +112,7 @@
 .equ NSD_C_PREEMPT  14
 .equ NSD_C_MIGREQ   15
 .equ NSD_C_IPIS     16
+.equ NSD_C_NCBASE   17
 .equ NSD_C_STATS    20
 .equ NSD_C_WORDS    20
 .equ NSD_S_WORDS    8
@@ -184,11 +186,15 @@ nsd_rec:
   ADD r1,r3,r2
   RET
 
-; nsd_nc r1=cpu -> r1=NanCore record address.
+; nsd_nc r1=ctx r2=cpu -> r1=NanCore record address.
 nsd_nc:
-  SHL r2,r1,6
-  LA r3,#NC_TABLE
-  ADD r1,r3,r2
+  SHL r3,r2,6
+  LD r4,r1,#NSD_C_NCBASE
+  CMP r4,r0
+  JMP[NE] @nsd_nc_base
+  LA r4,#NC_TABLE
+nsd_nc_base:
+  ADD r1,r4,r3
   RET
 
 ; nsd_stats r1=ctx r2=cpu -> r1=first per-CPU stat word.
@@ -279,7 +285,7 @@ nsd_lock:
   ADDI r14,r14,#NSD_SFRAME
   ST r1,r14,1
   ST r2,r14,2
-  ADD r1,r2,r0
+  LD r1,r14,1
   CALL @nsd_nc
   ADDI r1,r1,#NSD_NC_LOCK
   ST r1,r14,3
@@ -306,7 +312,7 @@ nsd_unlock:
   ADDI r14,r14,#NSD_SFRAME
   ST r1,r14,1
   ST r2,r14,2
-  ADD r1,r2,r0
+  LD r1,r14,1
   CALL @nsd_nc
   ADDI r1,r1,#NSD_NC_LOCK
   ST r1,r14,3
@@ -329,7 +335,7 @@ nsd_enqueue_locked:
   ST r1,r14,1
   ST r2,r14,2
   ST r3,r14,3
-  ADD r1,r2,r0
+  LD r1,r14,1
   CALL @nsd_nc
   ST r1,r14,4
   LD r1,r14,1
@@ -378,7 +384,7 @@ nsd_push_head_locked:
   ST r1,r14,1
   ST r2,r14,2
   ST r3,r14,3
-  ADD r1,r2,r0
+  LD r1,r14,1
   CALL @nsd_nc
   ST r1,r14,4
   LD r1,r14,1
@@ -414,7 +420,7 @@ nsd_dequeue_locked:
   ADDI r14,r14,#NSD_SFRAME
   ST r1,r14,1
   ST r2,r14,2
-  ADD r1,r2,r0
+  LD r1,r14,1
   CALL @nsd_nc
   ST r1,r14,3
   LD r2,r1,#NC_QHEAD
@@ -462,7 +468,7 @@ nsd_remove_locked:
   ST r1,r14,1
   ST r2,r14,2
   ST r3,r14,3
-  ADD r1,r2,r0
+  LD r1,r14,1
   CALL @nsd_nc
   ST r1,r14,4
   LD r2,r14,3
@@ -594,8 +600,12 @@ nsched_init:
 nsd_init_hdr:
   CMP r2,r3
   JMP[GE] @nsd_init_hdr_done
+  MOVI r7,#NSD_C_NCBASE
+  CMP r2,r7
+  JMP[EQ] @nsd_init_hdr_next
   ADD r4,r1,r2
   ST r0,r4,0
+nsd_init_hdr_next:
   ADDI r2,r2,1
   JMP @nsd_init_hdr
 nsd_init_hdr_done:
@@ -606,7 +616,8 @@ nsd_init_cpu:
   LD r7,r14,9
   CMP r6,r7
   JMP[GE] @nsd_init_ok
-  ADD r1,r6,r0
+  LD r1,r14,8
+  ADD r2,r6,r0
   CALL @nsd_nc
   ST r0,r1,#NC_QHEAD
   ST r0,r1,#NC_QTAIL
@@ -649,6 +660,13 @@ nsd_init_out:
   RET
 
 ; ---------------------------------------------------------------------------
+; nsched_nc_base ctx,base -> 0.  Call before nsched_init to use a private
+; NanCore table; 0 restores the default 0x400000.
+nsched_nc_base:
+  ST r2,r1,#NSD_C_NCBASE
+  MOVI r1,0
+  RET
+
 ; nsched_task_add ctx,id,home,affinity,budget,deadline -> 0/3.
 nsched_task_add:
   ST r15,r14,0
@@ -939,7 +957,7 @@ nsched_pop:
   LD r7,r1,#NSD_C_CPUS
   CMP r2,r7
   JMP[GE] @nsd_pop_bad
-  ADD r1,r2,r0
+  LD r1,r14,8
   CALL @nsd_nc
   ST r1,r14,10
   LD r3,r1,#NSD_NC_CUR
@@ -1025,7 +1043,7 @@ nsched_preempt:
   LD r7,r1,#NSD_C_CPUS
   CMP r2,r7
   JMP[GE] @nsd_pre_bad
-  ADD r1,r2,r0
+  LD r1,r14,8
   CALL @nsd_nc
   ST r1,r14,10
   LD r3,r1,#NSD_NC_CUR
@@ -1114,7 +1132,7 @@ nsched_tick:
   ST r1,r14,10
   LD r1,r14,8
   LD r2,r14,9
-  ADD r1,r2,r0
+  LD r1,r14,8
   CALL @nsd_nc
   ST r1,r14,11
   LD r3,r1,#NSD_NC_CUR
@@ -1353,7 +1371,7 @@ nsched_migrate:
   JMP[EQ] @nsd_mig_dequeue
   LD r1,r14,8
   LD r2,r14,10
-  ADD r1,r2,r0
+  LD r1,r14,8
   CALL @nsd_nc
   ST r1,r14,14
   LD r3,r1,#NSD_NC_CUR
@@ -1474,7 +1492,7 @@ nsched_steal:
   LD r7,r1,#NSD_C_CPUS
   CMP r2,r7
   JMP[GE] @nsd_st_bad
-  ADD r1,r2,r0
+  LD r1,r14,8
   CALL @nsd_nc
   LD r3,r1,#NC_QCOUNT
   CMP r3,r0
@@ -1496,7 +1514,8 @@ nsd_st_loop:
   SUB r5,r5,r6
 nsd_st_victim:
   ST r5,r14,11
-  ADD r1,r5,r0
+  LD r1,r14,8
+  ADD r2,r5,r0
   CALL @nsd_nc
   ST r1,r14,12
   LD r3,r1,#NC_QCOUNT
@@ -1635,7 +1654,7 @@ nsched_peek:
   LD r3,r1,#NSD_C_CPUS
   CMP r2,r3
   JMP[GE] @nsd_pk_bad
-  ADD r1,r2,r0
+  LD r1,r14,1
   CALL @nsd_nc
   LD r3,r1,#NC_QHEAD
   CMP r3,r0
@@ -1663,7 +1682,7 @@ nsched_current:
   LD r3,r1,#NSD_C_CPUS
   CMP r2,r3
   JMP[GE] @nsd_cur_bad
-  ADD r1,r2,r0
+  LD r1,r14,1
   CALL @nsd_nc
   LD r3,r1,#NSD_NC_CUR
   CMP r3,r0
@@ -1691,7 +1710,7 @@ nsched_qlen:
   ADDI r14,r14,#NSD_SFRAME
   ST r1,r14,1
   ST r2,r14,2
-  ADD r1,r2,r0
+  LD r1,r14,1
   CALL @nsd_nc
   LD r1,r1,#NC_QCOUNT
   ADDI r14,r14,#NSD_SFRAME_NEG

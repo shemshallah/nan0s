@@ -228,7 +228,7 @@ safety check because F2 mirrors their field offsets and consumes their ABI.
 - Widen affinity to the 4096-core bitmap and pull `NC_NODE` hints (F3/F4).
 - Add speculative admission and generation handoff (F13/F5).
 
-## F1 AP substrate addendum (2026-12-04)
+## F1 AP policy addendum (2026-12-04)
 
 The F1 AP runtime now has a per-CPU NanCore-style record and task-frame
 substrate at:
@@ -257,3 +257,31 @@ The substrate keeps policy out of the C runtime: the existing `nsched_*`
 NaN layer owns budget/deadline/steal/affinity decisions and can write the same
 record fields.  The remaining integration is to execute the NaN `nsched_*`
 functions on the APs rather than only the substrate record.
+
+
+## Real nsched_* on both APs (2026-12-04)
+
+The NanCore table base is now per-context: context word +17 holds `nc_base`
+(0 = default 0x400000), set by `nsched_nc_base(ctx,base)` before
+`nsched_init`.  This lets each physical AP use a private 64-word record range
+without cross-zeroing another CPU's record.
+
+`src/tests/nansched_ap_test.nas` runs the real policy on each AP:
+
+- private context/ops/arena/frames at `0x2000 + cpu*0x2000`;
+- private NanCore record at `0xF000 + cpu*0x80`;
+- two tasks, 64 pop/tick/preempt rotations, frame counters and last/current;
+- results at `0x8000 + cpu*16`.
+
+The S1 C runtime under `-DNSCHED_AP` keeps task B blocked, runs the image as
+task A, exposes `P_IPIS` (0x4E0E) for the IPI wait, and prints the exact
+two-CPU transcript.  `tools/nansched_ap_gate.sh` passes:
+
+```
+NSCHED AP cpu=0 a=32 b=32 sw=64 last=1 q=2 cur=0xFFFF timer=1 ipi=1
+NSCHED AP cpu=1 a=32 b=32 sw=64 last=1 q=2 cur=0xFFFF timer=1 ipi=1
+NSCHED AP PASS cpus=2
+```
+
+`nansched_mp_gate` (2/4 logical CPUs), `nansched_native_gate`, `nansmp_gate`
+(2/4 real APs), and the seven block-path gates remain green.
