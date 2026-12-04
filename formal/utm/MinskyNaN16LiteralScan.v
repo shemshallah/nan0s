@@ -7603,11 +7603,11 @@ Lemma LPInstrSide_shl_184 :
 Proof. intros. unfold LPInstrSide. repeat split; assumption. Qed.
 
 Lemma ScanSt6_k_ne3 :
-  forall c K st s j r7 r9,
+  forall c K st s j r7 r9, j < 184 ->
     lp_k (ScanSt6 c K st s j r7 r9) <> 3.
 Proof.
-  intros c K st s j r7 r9 Hk.
-  rewrite (ScanSt6_k c K st s j r7 r9) in Hk.
+  intros c K st s j r7 r9 Hj Hk.
+  rewrite (ScanSt6_k c K st s j r7 r9 Hj) in Hk.
   destruct (N.eqb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E.
   - destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E2;
       cbn in Hk.
@@ -7737,7 +7737,7 @@ Proof.
   - rewrite (ScanSt6_pc c K st s j r7 r9 Hj). reflexivity.
 
   - apply LPInstrSide_jmp.
-    rewrite (ScanSt6_k_ne3 c K st s j r7 r9). lia.
+    rewrite (ScanSt6_k_ne3 c K st s j r7 r9 Hj). lia.
 Qed.
 
 Lemma ScanSt8_safe :
