@@ -134,8 +134,8 @@ timeout "$TIMEOUT" "$QEMU_BIN" -m 256M -smp 2 \
 
 expected='NAN0S BLOCK SMP CACHE x86_64
 BLOCK SMP CACHE cpus=2
-BLOCK NSCH core0 cur=0 a=0x14 b=0x34 ac=2 bc=1 timer=1 ipi=1
-BLOCK NSCH core1 cur=0 a=0x24 b=0x44 ac=2 bc=1 timer=1 ipi=1
+BLOCK NSCH core0 cur=0 a=0x14 b=0x33 ac=3 bc=2 ah=1 am=2 bh=1 bm=1 pc=1 timer=1 ipi=1
+BLOCK NSCH core1 cur=0 a=0x24 b=0x43 ac=3 bc=2 ah=1 am=2 bh=1 bm=1 pc=1 timer=1 ipi=1
 BLOCK SMP NSCH PASS'
 got=$(cat "$T/com" 2>/dev/null || true)
 cat "$T/com" 2>/dev/null || true

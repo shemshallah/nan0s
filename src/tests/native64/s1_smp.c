@@ -681,6 +681,7 @@ static void block_cpu_init(uint32_t ci);
 #ifdef BLOCK_SMP_NSCHED
 static void nsch_init(uint32_t ci);
 static void nsch_switch(uint32_t ci, uint32_t t);
+static void nsch_run_cpu(uint32_t ci);
 #endif
 
 static int start_ap(int ci) {
@@ -920,10 +921,7 @@ static void ap_main_entry(uint32_t ci) {
 #endif
 #else
 #ifdef BLOCK_SMP_NSCHED
-  nsch_init(ci);
-  nsch_switch(ci, 0);
-  nsch_switch(ci, 1);
-  nsch_switch(ci, 0);
+  nsch_run_cpu(ci);
 #elif defined(BLOCK_SMP_CACHE)
   block_run_task(ci, 1);
 #else
@@ -1083,8 +1081,10 @@ static void block_run_task(uint32_t ci, uint32_t pc) {
 #ifdef BLOCK_SMP_NSCHED
 /* Per-CPU NanCore-style record and two task frames.  The fog is the
  * substrate queue: current (+32), head/tail (+14/+15), count (+27) and the
- * trap-frame base (+5).  Task frames hold pc/r1/r2/r3 and a run count; the
- * NaN nsched_* policy above this layer owns budget/deadline/steal decisions. */
+ * trap-frame base (+5).  Task frames mirror the nsched_mp block fields:
+ * +20 key, +21 epoch, +22 frame base, +23 16:16 hit/miss counters; +2 is the
+ * saved stage pc and +3/+4/+5 the trap r1/r2/r3.  The per-core cache is
+ * keyed by (key,epoch) and holds both stage code pointers. */
 static volatile uint32_t *nsch_rec(uint32_t ci) {
   return (volatile uint32_t *)(uintptr_t)(NSCH_REC_BASE + (uint64_t)ci * 0x100u);
 }
@@ -1099,13 +1099,38 @@ static void nsch_init(uint32_t ci) {
   rec[14] = 0; rec[15] = 1; rec[27] = 2; rec[32] = 0xFFFFFFFFu;
   for (uint32_t t = 0; t < 2u; t++) {
     volatile uint32_t *p = nsch_task(ci, t);
-    for (uint32_t i = 0; i < 16u; i++) p[i] = 0;
+    for (uint32_t i = 0; i < 24u; i++) p[i] = 0;
     p[0] = 1; p[1] = (t == 0) ? 1u : 0xFFFFFFFFu;
-    p[2] = t; p[6] = 0; p[7] = NSCH_MAGIC;
+    p[2] = 0; p[6] = 0; p[7] = NSCH_MAGIC;
     p[3] = (t == 0) ? (0x10u + (ci << 4)) : (0x30u + (ci << 4));
     p[4] = (t == 0) ? (0x100u + ci) : (0x120u + ci);
     p[5] = (t == 0) ? (0x200u + ci) : (0x220u + ci);
+    p[20] = (t == 0) ? 1u : 2u;                 /* block key */
+    p[21] = 1u;                                 /* block epoch */
+    p[22] = (uint32_t)(uintptr_t)p;             /* trap-frame base */
+    p[23] = 0;                                  /* hits:misses 16:16 */
   }
+  {
+    volatile uint32_t *st = (volatile uint32_t *)(uintptr_t)0x50000u;
+    st[0x414 / 4] = 0;
+    st[0x418 / 4] = 0;
+    st[0x420 / 4] = 0;
+    st[0x424 / 4] = 0;
+  }
+}
+
+/* Bind the per-core cache to the task block key/epoch.  A hit reuses the two
+ * stage code pointers cached for that key; a miss reloads them from the shared
+ * table.  The task's saved pc selects stage 0/1, so a switch-out after stage 0
+ * resumes at stage 1 on the next dispatch. */
+static void nsch_run_cpu(uint32_t ci) {
+  nsch_init(ci);
+  nsch_switch(ci, 0);   /* A stage 0: miss */
+  nsch_switch(ci, 0);   /* A stage 1: hit, resumes mid-block */
+  nsch_switch(ci, 1);   /* B stage 0: miss */
+  nsch_switch(ci, 1);   /* B stage 1: hit */
+  nsch_task(ci, 0)[21] = 2u;  /* A epoch bump */
+  nsch_switch(ci, 0);   /* A stage 0: miss on the new epoch */
 }
 static void nsch_switch(uint32_t ci, uint32_t t) {
   volatile uint32_t *rec = nsch_rec(ci);
@@ -1117,15 +1142,29 @@ static void nsch_switch(uint32_t ci, uint32_t t) {
     p[5] = block_rd32(0x5000Cu);
   }
   volatile uint32_t *n = nsch_task(ci, t);
+  volatile uint32_t *st = (volatile uint32_t *)(uintptr_t)0x50000u;
   rec[32] = t;
   *(volatile uint32_t *)(uintptr_t)0x50004u = n[3];
   *(volatile uint32_t *)(uintptr_t)0x50008u = n[4];
   *(volatile uint32_t *)(uintptr_t)0x5000Cu = n[5];
-  block_dispatch(n[2]);
-  block_dispatch(n[2]);
+  if (st[0x420 / 4] == n[20] && st[0x424 / 4] == n[21]) {
+    st[0x414 / 4]++;
+    n[23] += 0x10000u;
+  } else {
+    const struct block_ent *tab =
+        (const struct block_ent *)(uintptr_t)st[0x408 / 4];
+    st[0x420 / 4] = n[20];
+    st[0x424 / 4] = n[21];
+    st[0x428 / 4] = tab[0].code;
+    st[0x42C / 4] = tab[1].code;
+    st[0x418 / 4]++;
+    n[23] += 1u;
+  }
+  ((void (*)(void))(uintptr_t)st[(n[2] ? 0x42C : 0x428) / 4])();
   n[3] = block_rd32(0x50004u);
   n[4] = block_rd32(0x50008u);
   n[5] = block_rd32(0x5000Cu);
+  n[2] ^= 1u;
   n[6] = n[6] + 1u;
 }
 #endif
@@ -1251,10 +1290,7 @@ static void block_smp_main(void) {
    * (or finished) their own dispatch under their roots. */
   block_set_cr3(BLOCK_ROOT_BASE);
 #ifdef BLOCK_SMP_NSCHED
-  nsch_init(0);
-  nsch_switch(0, 0);
-  nsch_switch(0, 1);
-  nsch_switch(0, 0);
+  nsch_run_cpu(0);
 #elif defined(BLOCK_SMP_CACHE)
   block_run_task(0, 0);
 #else
@@ -1309,22 +1345,29 @@ static void block_smp_main(void) {
 #ifdef BLOCK_SMP_CACHE
 #ifdef BLOCK_SMP_NSCHED
   uint32_t a1[BLOCK_CPUS], b1[BLOCK_CPUS], ac[BLOCK_CPUS], bc[BLOCK_CPUS];
-  uint32_t cur[BLOCK_CPUS];
+  uint32_t ah[BLOCK_CPUS], am[BLOCK_CPUS], bh[BLOCK_CPUS], bm[BLOCK_CPUS];
+  uint32_t pc[BLOCK_CPUS], cur[BLOCK_CPUS];
   for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
     volatile uint32_t *ra = nsch_task(i, 0);
     volatile uint32_t *rb = nsch_task(i, 1);
     volatile uint32_t *rec = nsch_rec(i);
     a1[i] = ra[3]; b1[i] = rb[3];
     ac[i] = ra[6]; bc[i] = rb[6];
+    ah[i] = ra[23] >> 16; am[i] = ra[23] & 0xFFFFu;
+    bh[i] = rb[23] >> 16; bm[i] = rb[23] & 0xFFFFu;
+    pc[i] = ra[2];
     cur[i] = rec[32];
   }
   int ok = (cur[0] == 0u && cur[1] == 0u &&
-            a1[0] == 0x14u && b1[0] == 0x34u && ac[0] == 2u && bc[0] == 1u &&
-            a1[1] == 0x24u && b1[1] == 0x44u && ac[1] == 2u && bc[1] == 1u &&
+            a1[0] == 0x14u && b1[0] == 0x33u && ac[0] == 3u && bc[0] == 2u &&
+            a1[1] == 0x24u && b1[1] == 0x43u && ac[1] == 3u && bc[1] == 2u &&
+            ah[0] == 1u && am[0] == 2u && bh[0] == 1u && bm[0] == 1u &&
+            ah[1] == 1u && am[1] == 2u && bh[1] == 1u && bm[1] == 1u &&
+            pc[0] == 1u && pc[1] == 1u &&
             gp(0x100u) == 0x14u && gp(0x200u) == 0x14u &&
             gp(0x101u) == 0x24u && gp(0x201u) == 0x24u &&
-            gp(0x120u) == 0x34u && gp(0x220u) == 0x34u &&
-            gp(0x121u) == 0x44u && gp(0x221u) == 0x44u &&
+            gp(0x120u) == 0x33u && gp(0x220u) == 0x33u &&
+            gp(0x121u) == 0x43u && gp(0x221u) == 0x43u &&
             g_cpu[0].timer_ok == 1u && g_cpu[1].timer_ok == 1u &&
             g_cpu[0].ipis == 1u && g_cpu[1].ipis == 1u);
   for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
@@ -1335,6 +1378,11 @@ static void block_smp_main(void) {
     line_s(" b="); line_h(b1[i]);
     line_s(" ac="); line_d(ac[i]);
     line_s(" bc="); line_d(bc[i]);
+    line_s(" ah="); line_d(ah[i]);
+    line_s(" am="); line_d(am[i]);
+    line_s(" bh="); line_d(bh[i]);
+    line_s(" bm="); line_d(bm[i]);
+    line_s(" pc="); line_d(pc[i]);
     line_s(" timer="); line_d(g_cpu[i].timer_ok);
     line_s(" ipi="); line_d(g_cpu[i].ipis);
     line_end();

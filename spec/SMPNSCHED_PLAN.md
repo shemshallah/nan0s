@@ -129,4 +129,9 @@ packed 16:16 hit/miss counters; `nsched_block`, `nsched_frame`,
 `nansched_block_gate` models a one-entry cache and a two-stage block:
 miss/hit on the same key/epoch, epoch-bump miss, mid-block preemption
 resuming from frame pc 0x104, exact counters (0x20003 and 1) and bad-id
-validation.  The native F1 AP C cache binding is the follow-up item.
+validation.  The native F1 AP C runtime now mirrors the same `+20..+23`
+fields: `nsch_switch` keys its per-core cache by `(key,epoch)`, caches both
+stage code pointers and resumes a preempted task at its saved stage pc.
+`qgate64smpnsch` proves `A(stage0) -> A(stage1) -> B(stage0) -> B(stage1) ->
+A(epoch2)` on two real APs with a=0x14/0x24, b=0x33/0x43, ac=3/bc=2,
+A 1/2 hits/misses, B 1/1 and pc=1.

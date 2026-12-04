@@ -435,7 +435,16 @@ instead of restarting, so `r1` grows 0x10 -> 0x20 -> 0x21 -> 0x31 -> 0x32 ->
 0x42.  An epoch bump forces a miss.  The counters are exactly `0x20003` (two
 hits, three misses) and `0x00000001`.
 
-This is the policy/record seam.  The native F1 AP runtime still keeps its
-block cache in a private C `block_frame`; binding that runtime to these
-record fields (and gating a real two-AP mid-block preemption) is the next
-item.
+The native F1 AP runtime now uses the same fields.  Each C task frame
+mirrors `+20..+23`; `nsch_switch` compares `(key, epoch)` against the
+per-core cache and, on a miss, reloads both stage code pointers from the
+shared PC->code table.  The task's saved pc selects stage 0 or 1, so a task
+preempted after stage 0 resumes at stage 1 on its next dispatch.  The
+per-task 16:16 counters are updated in C.
+
+`nsch_run_cpu` dispatches `A(stage0)`, `A(stage1)`, `B(stage0)`,
+`B(stage1)`, bumps A's epoch to 2, then `A(stage0)`.  `qgate64smpnsch`
+checks both real APs: `a=0x14/0x24`, `b=0x33/0x43`, `ac=3`, `bc=2`,
+A hits/misses `1/2`, B hits/misses `1/1`, saved pc `1`, the guest words at
+0x100/0x120/0x200/0x220, `timer=1` and `ipi=1`.  A stage-0 preemption is
+followed by a stage-1 resume, and the epoch bump forces the expected miss.
