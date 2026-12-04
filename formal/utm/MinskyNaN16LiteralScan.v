@@ -6868,3 +6868,63 @@ Qed.
 Print Assumptions ScanSt5_regN9.
 Print Assumptions ScanSt6_k.
 Print Assumptions ScanSt6_k_neq2.
+
+(** ** State-mismatch return pcs *)
+
+Lemma pack_k_lt4 :
+  forall zf lf, pack_k zf lf < 4.
+Proof. intros [] []; cbn; lia. Qed.
+
+Lemma pred_passes_pALWAYS_lt4 :
+  forall k, k < 4 -> pred_passes (pred_nat pALWAYS) k = true.
+Proof.
+  intros k Hk. destruct k as [|[|[|[|k]]]]; reflexivity || lia.
+Qed.
+
+Lemma lp_k_ScanSt8_lt4 :
+  forall c K st s j r7 r9,
+    lp_k (ScanSt8 c K st s j r7 r9) < 4.
+Proof.
+  intros. unfold ScanSt8. rewrite lp_exec_add_k.
+  apply pack_k_lt4.
+Qed.
+
+Lemma ScanSt7_pc :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    lp_pc (ScanSt7 c K st s j r7 r9) = 79.
+Proof.
+  intros c K st s j r7 r9 Hj Hne.
+  unfold ScanSt7. rewrite lp_exec_jmp_pc.
+  rewrite (ScanSt6_pc c K st s j r7 r9 Hj).
+  rewrite (ScanSt6_k c K st s j r7 r9 Hj).
+  destruct (N.eqb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E.
+  - apply N.eqb_eq in E.
+    apply (f_equal N.to_nat) in E.
+    rewrite Nat2N.id in E. rewrite Nat2N.id in E.
+    exfalso. exact (Hne E).
+  - destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st));
+      reflexivity.
+Qed.
+
+Lemma ScanSt8_pc :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    lp_pc (ScanSt8 c K st s j r7 r9) = 80.
+Proof.
+  intros c K st s j r7 r9 Hj Hne.
+  unfold ScanSt8. rewrite lp_exec_add_pc.
+  rewrite (ScanSt7_pc c K st s j r7 r9 Hj Hne). reflexivity.
+Qed.
+
+Lemma ScanSt9_pc :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    lp_pc (ScanSt9 c K st s j r7 r9) = 47.
+Proof.
+  intros. unfold ScanSt9. rewrite lp_exec_jmp_pc.
+  rewrite pred_passes_pALWAYS_lt4
+    by (apply lp_k_ScanSt8_lt4).
+  reflexivity.
+Qed.
+
+Print Assumptions ScanSt7_pc.
+Print Assumptions ScanSt8_pc.
+Print Assumptions ScanSt9_pc.
