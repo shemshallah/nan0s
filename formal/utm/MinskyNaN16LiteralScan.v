@@ -8915,3 +8915,218 @@ Qed.
 Print Assumptions ScanSt_run_nine_match.
 Print Assumptions ScanSt_cycle_run_symbol_mismatch.
 Print Assumptions ScanSt_run_ten_match.
+
+(** ** Row arithmetic for the generalized search *)
+
+Lemma div8_lt_of_lt :
+  forall j st, j < 8 * st -> j / 8 < st.
+Proof.
+  intros j st H.
+  apply (Nat.div_lt_upper_bound j 8 st); [lia | exact H].
+Qed.
+
+Lemma div8_ne_of_lt :
+  forall j st, j < 8 * st -> j / 8 <> st.
+Proof.
+  intros j st H Heq.
+  pose proof (div8_lt_of_lt j st H) as Hlt.
+  rewrite Heq in Hlt. exact (Nat.lt_irrefl st Hlt).
+Qed.
+
+Lemma div8_add :
+  forall st k, k < 8 -> (8 * st + k) / 8 = st.
+Proof.
+  intros st k Hk.
+  replace (8 * st + k) with (k + st * 8) by lia.
+  rewrite (Nat.div_add k st 8) by lia.
+  rewrite (Nat.div_small k 8) by exact Hk. lia.
+Qed.
+
+Lemma mod8_add :
+  forall st k, k < 8 -> (8 * st + k) mod 8 = k.
+Proof.
+  intros st k Hk.
+  replace (8 * st + k) with (k + st * 8) by lia.
+  rewrite (Nat.mod_add k st 8) by lia.
+  apply Nat.mod_small. exact Hk.
+Qed.
+
+(** ** Skipping rows whose state field differs *)
+
+Lemma ScanSt_skip_mismatch_run :
+  forall n c K st s j r7 r9,
+    j + n <= 184 ->
+    (forall k, k < n -> (j + k) / 8 <> st) ->
+    exists r7' r9',
+      lp_run (9 * n) (ScanSt c K st s j r7 r9) =
+      ScanSt c K st s (j + n) r7' r9'.
+Proof.
+  induction n as [|n IH]; intros c K st s j r7 r9 Hbound Hmis.
+  - exists r7, r9. cbn. rewrite Nat.add_0_r. reflexivity.
+  - assert (Hj : j < 184) by lia.
+    assert (Hne : j / 8 <> st) by (apply Hmis; lia).
+    destruct (ScanSt_cycle_run_mismatch c K st s j r7 r9 Hj Hne)
+      as [r7' [r9' Hrun]].
+    assert (Hle : j + 1 + n <= 184) by lia.
+    assert (Hmis' : forall k, k < n -> ((j + 1) + k) / 8 <> st).
+    { intros k Hk. replace ((j + 1) + k) with (j + (k + 1)) by lia.
+      apply Hmis. lia. }
+    destruct (IH c K st s (j + 1) r7' r9' Hle Hmis')
+      as [r7'' [r9'' Hrun']].
+    exists r7'', r9''.
+    assert (Hfuel : 9 * S n = 9 + 9 * n) by lia.
+    rewrite Hfuel.
+    rewrite (lp_run_add 9 (9 * n) (ScanSt c K st s j r7 r9)).
+    2: { rewrite Hrun. apply (ScanSt_halted c K st s (j+1)). }
+    rewrite Hrun, Hrun'.
+    replace (j + S n) with (j + 1 + n) by lia. reflexivity.
+Qed.
+
+Lemma ScanSt_skip_mismatch_safe :
+  forall n c K st s j r7 r9,
+    j + n <= 184 ->
+    (forall k, k < n -> (j + k) / 8 <> st) ->
+    lp_run_safe (9 * n) (ScanSt c K st s j r7 r9) fixture_prog_full.
+Proof.
+  induction n as [|n IH]; intros c K st s j r7 r9 Hbound Hmis.
+  - cbn. exact I.
+  - assert (Hj : j < 184) by lia.
+    assert (Hne : j / 8 <> st) by (apply Hmis; lia).
+    assert (Hle : j + 1 + n <= 184) by lia.
+    assert (Hmis' : forall k, k < n -> ((j + 1) + k) / 8 <> st).
+    { intros k Hk. replace ((j + 1) + k) with (j + (k + 1)) by lia.
+      apply Hmis. lia. }
+    assert (Hfuel : 9 * S n = 9 + 9 * n) by lia.
+    rewrite Hfuel.
+    eapply lp_run_safe_append with (a := 9) (b := 9 * n).
+    + apply (ScanSt_cycle_safe_mismatch c K st s j r7 r9 Hj Hne).
+    + rewrite (ScanSt_cycle_run_mismatch c K st s j r7 r9 Hj Hne).
+      apply (IH c K st s (j + 1) _ _ Hle Hmis').
+Qed.
+
+(** ** Searching the eight symbols of a state group *)
+
+Lemma ScanSt_search_from_run :
+  forall d k c K st r7 r9,
+    st < 23 -> k + d < 8 ->
+    exists r7' r9',
+      lp_run (12 * d + 10)
+        (ScanSt c K st (k + d) (8 * st + k) r7 r9) =
+      SymSt3 c K st (k + d) (8 * st + k + d) r7' r9'.
+Proof.
+  induction d as [|d IH]; intros k c K st r7 r9 Hst Hkd.
+  - exists r7, r9.
+    assert (Hs : k + 0 = k) by lia.
+    rewrite Hs.
+    replace (8 * st + k + 0) with (8 * st + k) by lia.
+    replace (12 * 0 + 10) with 10 by lia.
+    apply (ScanSt_run_ten_match c K st k (8 * st + k) r7 r9).
+    + lia.
+    + apply (div8_add st k); lia.
+    + apply (mod8_add st k); lia.
+  - assert (Hk : k < 8) by lia.
+    assert (Hge : k <> k + S d) by lia.
+    assert (Hne : (8 * st + k) mod 8 <> k + S d).
+    { rewrite (mod8_add st k Hk). exact Hge. }
+    destruct (ScanSt_cycle_run_symbol_mismatch c K st (k + S d)
+      (8 * st + k) r7 r9 ltac:(lia) (div8_add st k Hk) Hne)
+      as [r7' [r9' Hrun]].
+    exists r7', r9'.
+    assert (Hfuel : 12 * S d + 10 = 12 + (12 * d + 10)) by lia.
+    rewrite Hfuel.
+    rewrite (lp_run_add 12 (12 * d + 10)
+      (ScanSt c K st (k + S d) (8 * st + k) r7 r9)).
+    2: { rewrite Hrun.
+         apply (ScanSt_halted c K st (k + S d) (8 * st + k + 1)). }
+    rewrite Hrun.
+    replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
+    replace (k + 1 + d) with (k + S d) by lia.
+    replace (8 * st + k + S d) with (8 * st + (k + 1) + d) by lia.
+    apply (IH (k + 1) c K st r7' r9' Hst).
+    lia.
+Qed.
+
+Lemma ScanSt_search_from_safe :
+  forall d k c K st r7 r9,
+    st < 23 -> k + d < 8 ->
+    lp_run_safe (12 * d + 10)
+      (ScanSt c K st (k + d) (8 * st + k) r7 r9) fixture_prog_full.
+Proof.
+  induction d as [|d IH]; intros k c K st r7 r9 Hst Hkd.
+  - assert (Hs : k + 0 = k) by lia.
+    rewrite Hs.
+    replace (12 * 0 + 10) with 10 by lia.
+    apply (ScanSt_safe_ten_match c K st k (8 * st + k) r7 r9).
+    + lia.
+    + apply (div8_add st k); lia.
+    + apply (mod8_add st k); lia.
+  - assert (Hk : k < 8) by lia.
+    assert (Hge : k <> k + S d) by lia.
+    assert (Hne : (8 * st + k) mod 8 <> k + S d).
+    { rewrite (mod8_add st k Hk). exact Hge. }
+    assert (Hfuel : 12 * S d + 10 = 12 + (12 * d + 10)) by lia.
+    rewrite Hfuel.
+    eapply lp_run_safe_append with (a := 12) (b := 12 * d + 10).
+    + apply (ScanSt_cycle_safe_symbol_mismatch c K st (k + S d)
+        (8 * st + k) r7 r9 ltac:(lia) (div8_add st k Hk) Hne).
+    + rewrite (ScanSt_cycle_run_symbol_mismatch c K st (k + S d)
+        (8 * st + k) r7 r9 ltac:(lia) (div8_add st k Hk) Hne).
+      replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
+      apply (IH (k + 1) c K st _ _ Hst). lia.
+Qed.
+
+Lemma ScanSt_search_run :
+  forall st s c K r7 r9, st < 23 -> s < 8 ->
+    exists r7' r9',
+      lp_run (9 * (8 * st) + (12 * s + 10))
+        (ScanSt c K st s 0 r7 r9) =
+      SymSt3 c K st s (8 * st + s) r7' r9'.
+Proof.
+  intros st s c K r7 r9 Hst Hs.
+  assert (Hskip : forall k, k < 8 * st -> (0 + k) / 8 <> st).
+  { intros k Hk. apply (div8_ne_of_lt k st). exact Hk. }
+  assert (Hskiprun : exists r7' r9',
+    lp_run (9 * (8 * st)) (ScanSt c K st s 0 r7 r9) =
+    ScanSt c K st s (0 + 8 * st) r7' r9').
+  { apply (ScanSt_skip_mismatch_run (8 * st) c K st s 0 r7 r9).
+    - lia.
+    - exact Hskip. }
+  destruct Hskiprun as [r7' [r9' Hskiprun]].
+  destruct (ScanSt_search_from_run s 0 c K st r7' r9' Hst ltac:(lia))
+    as [r7'' [r9'' Hsearch]].
+  exists r7'', r9''.
+  rewrite (lp_run_add (9 * (8 * st)) (12 * s + 10)
+    (ScanSt c K st s 0 r7 r9)).
+  2: { rewrite Hskiprun.
+       apply (ScanSt_halted c K st s (0 + 8 * st)). }
+  rewrite Hskiprun.
+  replace (0 + 8 * st) with (8 * st + 0) by lia.
+  replace (8 * st + 0 + s) with (8 * st + s) by lia.
+  exact Hsearch.
+Qed.
+
+Lemma ScanSt_search_safe :
+  forall st s c K r7 r9, st < 23 -> s < 8 ->
+    lp_run_safe (9 * (8 * st) + (12 * s + 10))
+      (ScanSt c K st s 0 r7 r9) fixture_prog_full.
+Proof.
+  intros st s c K r7 r9 Hst Hs.
+  assert (Hskip : forall k, k < 8 * st -> (0 + k) / 8 <> st).
+  { intros k Hk. apply (div8_ne_of_lt k st). exact Hk. }
+  assert (Hskiprun : exists r7' r9',
+    lp_run (9 * (8 * st)) (ScanSt c K st s 0 r7 r9) =
+    ScanSt c K st s (0 + 8 * st) r7' r9').
+  { apply (ScanSt_skip_mismatch_run (8 * st) c K st s 0 r7 r9).
+    - lia.
+    - exact Hskip. }
+  destruct Hskiprun as [r7' [r9' Hskiprun]].
+  eapply lp_run_safe_append with (a := 9 * (8 * st)) (b := 12 * s + 10).
+  - apply (ScanSt_skip_mismatch_safe (8 * st) c K st s 0 r7 r9).
+    + lia.
+    + exact Hskip.
+  - rewrite Hskiprun.
+    apply (ScanSt_search_from_safe s 0 c K st _ _ Hst ltac:(lia)).
+Qed.
+
+Print Assumptions ScanSt_search_run.
+Print Assumptions ScanSt_search_safe.
