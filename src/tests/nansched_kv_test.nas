@@ -20,6 +20,9 @@
 ;   S15 a remote PMEM KV task is skipped for a hotter remote task
 ;   S16 a local PMEM KV task is still stealable
 ;   S17 only remote PMEM tasks: the steal returns NSD_NONE
+;   S18 a hot victim's non-urgent queued task is not stolen
+;   S19 the deadline-urgent override steals it despite the hot victim
+;   S20 after the victim consumes its hysteresis ticks, the steal succeeds
 ;
 ; The gate emits exactly O.  A failure prints one tag and halts.
 ;
@@ -78,6 +81,9 @@ CALL @s14
 CALL @s15
 CALL @s16
 CALL @s17
+CALL @s18
+CALL @s19
+CALL @s20
 MOVI r1,79
 PUTC r1
 HALT
@@ -1204,6 +1210,173 @@ s17:
   CALL @nsched_qlen
   MOVI r2,1
   MOVI r3,207
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S18: CPU0 runs task 0 with a full budget (consumed 0 ticks), and task 1 is
+; queued behind it.  The thief sees a hot victim and skips the non-urgent task.
+s18:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,0
+  MOVI r8,0
+  MOVI r9,0
+  CALL @task
+  MOVI r2,1
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,0
+  MOVI r8,0
+  MOVI r9,0
+  CALL @task
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_pop
+  MOVI r2,0
+  MOVI r3,250
+  CALL @chk
+  MOVI r2,0
+  MOVI r3,1
+  CALL @push
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_steal
+  MOVI r2,0xFFFF
+  MOVI r3,251
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,252
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_current
+  MOVI r2,0
+  MOVI r3,253
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S19: same hot victim, but the queued task has a near deadline, so the
+; urgency override lets the steal proceed.
+s19:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,0
+  MOVI r8,0
+  MOVI r9,0
+  CALL @task
+  MOVI r2,1
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,1
+  MOVI r7,0
+  MOVI r8,0
+  MOVI r9,0
+  CALL @task
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_pop
+  MOVI r2,0
+  MOVI r3,254
+  CALL @chk
+  MOVI r2,0
+  MOVI r3,1
+  CALL @push
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_steal
+  MOVI r2,1
+  MOVI r3,255
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,0
+  MOVI r3,256
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S20: two ticks consume the hysteresis window; the same non-urgent task is
+; now stealable.
+s20:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,0
+  MOVI r8,0
+  MOVI r9,0
+  CALL @task
+  MOVI r2,1
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,0
+  MOVI r8,0
+  MOVI r9,0
+  CALL @task
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_pop
+  MOVI r2,0
+  MOVI r3,257
+  CALL @chk
+  MOVI r2,2
+  CALL @advance_tick
+  MOVI r2,0
+  MOVI r3,1
+  CALL @push
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_steal
+  MOVI r2,1
+  MOVI r3,258
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,0
+  MOVI r3,259
   CALL @chk
   ADDI r14,r14,-9
   LD r15,r14,0

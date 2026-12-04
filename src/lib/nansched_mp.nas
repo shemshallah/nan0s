@@ -192,6 +192,8 @@
 .equ NSD_RUN         2
 .equ NSD_DONE        3
 .equ NSD_FENCE       4
+.equ NSD_HOT_TICKS   2
+.equ NSD_URGENT_TICKS 2
 .equ NSD_F_DEADLINE  1
 .equ NSD_F_MIGRATE   2
 
@@ -2032,6 +2034,36 @@ sn_walk:
   CMP r3,r4
   JMP[NE] @sn_walk_next
 sn_tier_ok:
+  ; a moving KV generation is never stolen
+  LD r3,r14,9
+  LD r3,r3,#NSD_T_KVFENCE
+  CMP r3,r0
+  JMP[NE] @sn_walk_next
+  ; Hysteresis: while the victim's running task is early in its quantum,
+  ; skip non-urgent tasks.  A deadline within NSD_URGENT_TICKS overrides.
+  LD r1,r14,11
+  LD r3,r1,#NSD_NC_CUR
+  CMP r3,r0
+  JMP[EQ] @sn_hot_ok
+  SUB r4,r3,r13
+  LD r1,r14,1
+  ADD r2,r4,r0
+  CALL @nsd_rec
+  LD r3,r1,#NSD_T_QUANTUM
+  LD r4,r1,#NSD_T_BUDGET
+  SUB r5,r3,r4
+  MOVI r6,#NSD_HOT_TICKS
+  CMP r5,r6
+  JMP[GE] @sn_hot_ok
+  LD r3,r14,9
+  LD r3,r3,#NSD_T_DEADLINE
+  CMP r3,r0
+  JMP[EQ] @sn_walk_next
+  LD r4,r14,5
+  ADDI r4,r4,#NSD_URGENT_TICKS
+  CMP r3,r4
+  JMP[GT] @sn_walk_next
+sn_hot_ok:
   LD r3,r14,3
   MOVI r4,1
   CMP r3,r4

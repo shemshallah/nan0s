@@ -135,3 +135,11 @@ stage code pointers and resumes a preempted task at its saved stage pc.
 `qgate64smpnsch` proves `A(stage0) -> A(stage1) -> B(stage0) -> B(stage1) ->
 A(epoch2)` on two real APs with a=0x14/0x24, b=0x33/0x43, ac=3/bc=2,
 A 1/2 hits/misses, B 1/1 and pc=1.
+
+## Steal hysteresis (2026-12-04)
+
+The steal scan rejects pending KV fences and, while the victim's current task
+is within its first `NSD_HOT_TICKS` (2) ticks, skips non-urgent tasks.
+Deadlines within `NSD_URGENT_TICKS` (2) override the skip.  `nansched_kv_gate`
+S18-S20 prove the hot/non-urgent skip, the urgent override and the post-window
+steal.

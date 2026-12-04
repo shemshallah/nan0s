@@ -12,7 +12,9 @@
 #   - KV migration drains the source, fences the new epoch, and commit starts
 #     the task on the destination with retargeted slab/node metadata;
 #   - tier-aware KV placement through real nheap HBM/CXL/PMEM heaps, and a
-#     steal that keeps cold remote PMEM slabs on their home node.
+#     steal that keeps cold remote PMEM slabs on their home node;
+#   - steal hysteresis: hot victims reject non-urgent tasks, near deadlines
+#     override, and the window expires after NSD_HOT_TICKS ticks.
 #
 # On success the gate emits exactly O.
 set -eu

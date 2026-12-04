@@ -448,3 +448,19 @@ checks both real APs: `a=0x14/0x24`, `b=0x33/0x43`, `ac=3`, `bc=2`,
 A hits/misses `1/2`, B hits/misses `1/1`, saved pc `1`, the guest words at
 0x100/0x120/0x200/0x220, `timer=1` and `ipi=1`.  A stage-0 preemption is
 followed by a stage-1 resume, and the epoch bump forces the expected miss.
+
+## Steal hysteresis (2026-12-04)
+
+`nsd_steal_node` applies two guards before the deadline-mode check:
+
+- a queued task with a pending KV fence is never stolen (a migrating
+  generation must not move again);
+- if the victim's running task has consumed fewer than `NSD_HOT_TICKS` (2)
+  ticks of its quantum, non-urgent queued tasks are skipped.  A task with no
+  deadline, or with `deadline > tick + NSD_URGENT_TICKS` (2), is non-urgent; a
+  nearer deadline overrides the hysteresis.
+
+`nansched_kv_test` S18-S20 prove all three states: a hot victim with a
+non-urgent task returns `NSD_NONE`; the same hot victim with a near deadline
+is stolen; and two ticks consume the hysteresis window so the non-urgent task
+becomes stealable.
