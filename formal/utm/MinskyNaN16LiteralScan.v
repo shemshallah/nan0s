@@ -6576,3 +6576,113 @@ Qed.
 Print Assumptions scan_mul8_lt_two32_184.
 Print Assumptions scan_to_nat_shl_184.
 Print Assumptions Scan4_reg7_184.
+
+(** ** Generalized scan block: definitions and opening frontier *)
+
+Lemma lp_exec_shl_pc :
+  forall L d a imm, lp_pc (lp_exec L (pSHL d a imm)) = S (lp_pc L).
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_shl_halted :
+  forall L d a imm, lp_halted (lp_exec L (pSHL d a imm)) = lp_halted L.
+Proof. reflexivity. Qed.
+
+Lemma lp_exec_shl_mem :
+  forall L d a imm, lp_mem (lp_exec L (pSHL d a imm)) = lp_mem L.
+Proof. reflexivity. Qed.
+
+Definition ScanSt1 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanSt c K st s j r7 r9) (pCMP 8 6).
+Definition ScanSt2 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanSt1 c K st s j r7 r9) (pJMP pGE 81).
+Definition ScanSt3 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanSt2 c K st s j r7 r9) (pSHL 7 8 3).
+Definition ScanSt4 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanSt3 c K st s j r7 r9) (pADD 7 7 5).
+Definition ScanSt5 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanSt4 c K st s j r7 r9) (pLD 9 7 0).
+Definition ScanSt6 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanSt5 c K st s j r7 r9) (pCMP 9 1).
+Definition ScanSt7 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanSt6 c K st s j r7 r9) (pJMP pNE 79).
+Definition ScanSt8 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanSt7 c K st s j r7 r9) (pADD 8 8 13).
+Definition ScanSt9 (c : AddressConfig) (K st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanSt8 c K st s j r7 r9) (pJMP pALWAYS 47).
+
+Lemma ScanSt1_pc :
+  forall c K st s j r7 r9, lp_pc (ScanSt1 c K st s j r7 r9) = 48.
+Proof.
+  intros. unfold ScanSt1. rewrite lp_exec_cmp_pc.
+  rewrite (ScanSt_pc c K st s j r7 r9). reflexivity.
+Qed.
+
+Lemma ScanSt1_k :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_k (ScanSt1 c K st s j r7 r9) = 1.
+Proof.
+  intros c K st s j r7 r9 Hj. unfold ScanSt1.
+  change (pack_k
+    (N.eqb (lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 8)
+           (lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 6))
+    (N.ltb (lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 8)
+           (lget_regN (lp_reg (ScanSt c K st s j r7 r9)) 6)) = 1).
+  rewrite (ScanSt_regN8 c K st s j r7 r9).
+  rewrite (ScanSt_regN_of_s30 c K st s j r7 r9 6
+    ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+  rewrite S30_regN6.
+  assert (Hlt : (N.of_nat j < 184%N)%N).
+  { apply N_lt_of_to_nat_lt. rewrite Nat2N.id. change (j < 184). exact Hj. }
+  assert (Heqb : N.eqb (N.of_nat j) 184%N = false).
+  { apply N.eqb_neq. intro Heq. rewrite Heq in Hlt.
+    exact (N.lt_irrefl _ Hlt). }
+  assert (Hltb : N.ltb (N.of_nat j) 184%N = true).
+  { exact (proj2 (N.ltb_lt _ _) Hlt). }
+  rewrite Heqb, Hltb. reflexivity.
+Qed.
+
+Lemma ScanSt2_pc :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_pc (ScanSt2 c K st s j r7 r9) = 49.
+Proof.
+  intros. unfold ScanSt2. rewrite lp_exec_jmp_pc.
+  rewrite (ScanSt1_pc c K st s j r7 r9).
+  rewrite (ScanSt1_k c K st s j r7 r9 H).
+  reflexivity.
+Qed.
+
+Lemma ScanSt3_pc :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_pc (ScanSt3 c K st s j r7 r9) = 50.
+Proof.
+  intros. unfold ScanSt3. rewrite lp_exec_shl_pc.
+  rewrite (ScanSt2_pc c K st s j r7 r9 H). reflexivity.
+Qed.
+
+Lemma ScanSt4_pc :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_pc (ScanSt4 c K st s j r7 r9) = 51.
+Proof.
+  intros. unfold ScanSt4. rewrite lp_exec_add_pc.
+  rewrite (ScanSt3_pc c K st s j r7 r9 H). reflexivity.
+Qed.
+
+Lemma ScanSt5_pc :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_pc (ScanSt5 c K st s j r7 r9) = 52.
+Proof.
+  intros. unfold ScanSt5. rewrite lp_exec_ld_pc.
+  rewrite (ScanSt4_pc c K st s j r7 r9 H). reflexivity.
+Qed.
+
+Lemma ScanSt6_pc :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_pc (ScanSt6 c K st s j r7 r9) = 53.
+Proof.
+  intros. unfold ScanSt6. rewrite lp_exec_cmp_pc.
+  rewrite (ScanSt5_pc c K st s j r7 r9 H). reflexivity.
+Qed.
+
+Print Assumptions ScanSt1_k.
+Print Assumptions ScanSt2_pc.
+Print Assumptions ScanSt6_pc.
