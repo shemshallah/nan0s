@@ -6928,3 +6928,164 @@ Qed.
 Print Assumptions ScanSt7_pc.
 Print Assumptions ScanSt8_pc.
 Print Assumptions ScanSt9_pc.
+
+(** ** Register values on the state-mismatch return path *)
+
+Lemma ScanSt5_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (ScanSt5 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanSt5. rewrite lp_exec_reg_length.
+  apply (ScanSt4_length c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt6_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (ScanSt6 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanSt6. rewrite lp_exec_reg_length.
+  apply (ScanSt5_length c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt7_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (ScanSt7 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanSt7. rewrite lp_exec_reg_length.
+  apply (ScanSt6_length c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt8_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (ScanSt8 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanSt8. rewrite lp_exec_reg_length.
+  apply (ScanSt7_length c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt9_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (ScanSt9 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanSt9. rewrite lp_exec_reg_length.
+  apply (ScanSt8_length c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt7_regN8 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (ScanSt7 c K st s j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold ScanSt7, ScanSt6, ScanSt5, ScanSt4, ScanSt3,
+    ScanSt2, ScanSt1.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 0 8) by lia.
+  rewrite (lp_exec_add_regN_neq _ 7 7 5 8) by lia.
+  rewrite (lp_exec_shl_regN_neq _ 7 8 3 8) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  apply (ScanSt_regN8 c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt7_regN9 :
+  forall c K st s j r7 r9, j < 184 ->
+    lget_regN (lp_reg (ScanSt7 c K st s j r7 r9)) 9 = N.of_nat (j / 8).
+Proof.
+  intros. unfold ScanSt7, ScanSt6.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  apply (ScanSt5_regN9 c K st s j r7 r9 H).
+Qed.
+
+Lemma ScanSt7_regN1 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (ScanSt7 c K st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold ScanSt7, ScanSt6.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  apply (ScanSt5_regN1 c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt7_regN4 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (ScanSt7 c K st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold ScanSt7, ScanSt6, ScanSt5, ScanSt4, ScanSt3,
+    ScanSt2, ScanSt1.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 0 4) by lia.
+  rewrite (lp_exec_add_regN_neq _ 7 7 5 4) by lia.
+  rewrite (lp_exec_shl_regN_neq _ 7 8 3 4) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  apply (ScanSt_regN4 c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt7_regN7 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (ScanSt7 c K st s j r7 r9)) 7 =
+    mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104)).
+Proof.
+  intros. unfold ScanSt7, ScanSt6, ScanSt5.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 0 7) by lia.
+  apply (ScanSt4_regN7 c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt7_regN13 :
+  forall c K st s j r7 r9,
+    lget_regN (lp_reg (ScanSt7 c K st s j r7 r9)) 13 = 1%N.
+Proof.
+  intros. unfold ScanSt7, ScanSt6, ScanSt5, ScanSt4, ScanSt3,
+    ScanSt2, ScanSt1.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 0 13) by lia.
+  rewrite (lp_exec_add_regN_neq _ 7 7 5 13) by lia.
+  rewrite (lp_exec_shl_regN_neq _ 7 8 3 13) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (ScanSt_regN_of_s30 c K st s j r7 r9 13
+    ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+  apply (S30_regN13 c K).
+Qed.
+
+Lemma scan_succ_lt_two32N_184 :
+  forall j, j < 184 -> (N.of_nat (j + 1) < 2 ^ 32)%N.
+Proof.
+  intros j Hj. apply N_lt_two32_of_nat.
+  rewrite Nat2N.id. apply scan_lt_2048_lt_two32. lia.
+Qed.
+
+Lemma scan_mod32N_succ_184 :
+  forall j, j < 184 ->
+    mod32N (N.add (N.of_nat j) (N.of_nat 1)) = N.of_nat (j + 1).
+Proof.
+  intros j Hj.
+  pose proof (scan_succ_lt_two32N_184 j Hj) as Hs.
+  unfold mod32N.
+  rewrite (N_land_mask_small _ Hs).
+  apply N2Nat.inj.
+  rewrite N2Nat.inj_add.
+  rewrite Nat2N.id, Nat2N.id, Nat2N.id.
+  reflexivity.
+Qed.
+
+Lemma ScanSt8_regN8 :
+  forall c K st s j r7 r9, j < 184 ->
+    lget_regN (lp_reg (ScanSt8 c K st s j r7 r9)) 8 = N.of_nat (j + 1).
+Proof.
+  intros. unfold ScanSt8.
+  rewrite (lp_exec_add_regN_eq (ScanSt7 c K st s j r7 r9) 8 8 13)
+    by (rewrite ScanSt7_length; lia).
+  rewrite (ScanSt7_regN8 c K st s j r7 r9).
+  rewrite (ScanSt7_regN13 c K st s j r7 r9).
+  apply (scan_mod32N_succ_184 j H).
+Qed.
+
+Lemma ScanSt9_regN8 :
+  forall c K st s j r7 r9, j < 184 ->
+    lget_regN (lp_reg (ScanSt9 c K st s j r7 r9)) 8 = N.of_nat (j + 1).
+Proof.
+  intros. unfold ScanSt9. rewrite lp_exec_jmp_regN.
+  apply (ScanSt8_regN8 c K st s j r7 r9 H).
+Qed.
+
+Print Assumptions ScanSt7_regN7.
+Print Assumptions ScanSt7_regN9.
+Print Assumptions ScanSt8_regN8.
+Print Assumptions ScanSt9_regN8.
