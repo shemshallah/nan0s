@@ -265,24 +265,24 @@ Agent rule:
 - [x] (ncscale) Add ncs_next_online(start) word-skip scanning over the online bitmap so idle dispatch finds work without a 4096-entry linear scan; gate wrap and empty-bitmap cases.  The scanner walks bitmap words, masks the first word at `start&31`, skips zero words (counting probes in context +13), then scans only non-zero words; it wraps from the start word to the beginning and returns -1 on empty or out-of-range input.  `ncscale_next_gate` proves next(0)=3 with one probe, next(4)=100 within 8 probes, next(2048)=4095 within 128, start-on-core hits, wrap 4090->100 after clearing 4095, and empty/4096 -> -1.
 - [x] (nagent) Wire nagent records into nancore/nansched_mp: bind scheduler slot, cpu/node, 24-word trap frame and trace head; gate a 2-CPU checkpoint/migrate handoff.  `src/lib/nagent_sched.nas` adds `nagent_task_bind` and `nagent_task_sync`: the agent slot/cpu/node/frame/trace are mirrored into the nansched task (+22 frame, +28 trace), the agent is resealed after every metadata change, and sync copies scheduler cpu/node/trace/budget/deadline back.  `nagent_sched_gate` binds agent 1 to task 0, verifies the shared 24-word frame and trace head, runs on CPU0, migrates both to CPU1/node1, checkpoints and restores, and checks the preserved fields.
 - [x] (nagent) Extend the checkpoint hash into an append-only chain with prev_hash; gate rollback detection across three checkpoint epochs.  The checkpoint header is now `CK_PREV` at +21 with the frame/caps shifted to +25/+49; `nagent_checkpoint` stores the agent's previous checkpoint hash, the seal covers it (the hash walks every word except CK_HASH), and `nagent_restore` rejects older epochs, equal-epoch hash mismatches and broken first links.  `nagent_chain_gate` proves ck2.prev=ck1.hash and ck3.prev=ck2.hash, rejects a resealed tampered ck3, rejects restoring epochs 1/2 after 3, and restores a valid copy of 3 idempotently.
-- [~] (nagent) Add weight-root refcounts and a COW KV object in nanobj; gate zero-copy weight fork with independent child KV generations.  Weight-root refcounts are implemented: a 32-slot [root,count] table at 0x6900, `nagent_roots` adds the first reference, `nagent_fork` adds a shared reference, and `nagent_wref` reads the count.  `nagent_wref_gate` proves refs 1 -> 2 after fork, the child inheriting the root, and an unknown root reading 0.  The nanobj COW KV object/generation work remains the follow-up below.
-- [ ] (nanobj) Add a COW KV object: `nobj_ref`/`nobj_refs`/`nobj_cow` with payload copy and independent generations; gate parent/child weight sharing plus KV divergence.
+- [x] (nagent) Add weight-root refcounts and a COW KV object in nanobj; gate zero-copy weight fork with independent child KV generations.  Weight-root refcounts are implemented: a 32-slot [root,count] table at 0x6900, `nagent_roots` adds the first reference, `nagent_fork` adds a shared reference, and `nagent_wref` reads the count.  `nagent_wref_gate` proves refs 1 -> 2 after fork, the child inheriting the root, and an unknown root reading 0.  The nanobj COW half is now gated by `nanobj_cow_gate` (2026-12-04): `nobj_ref` returns the same capability and refs 1->2->1, `nobj_refs` reads the count, and `nobj_cow` copies class/size/payload into a distinct object with its own generation; parent/child writes diverge in both directions and revoking the child leaves the parent live.
+- [x] (nanobj) Add a COW KV object: `nobj_ref`/`nobj_refs`/`nobj_cow` with payload copy and independent generations; gate parent/child weight sharing plus KV divergence.  `tools/nanobj_cow_gate.sh` proves exact refcounts, same-cap sharing, copy-at-fork, bidirectional divergence, generation 1->2 on child revoke with parent independence, forged-cap rejection and slot reclamation; `spec/agents/nanobj.md`.
 - [ ] (nagent) Add live-generation publish/drain across CPUs and require checkpoint/restore to join the current agent/capability generation, never rewind it.
 - [ ] (nagent) Add a per-agent deterministic RNG and replay from a checkpoint; gate trace-head equality and divergence.
-- [ ] (nkv) Add per-block KV paging to nkv: allocate 2 MiB blocks on append, evict cold blocks to nheap, remap logical tokens to new 64-bit offsets, and gate allocation/eviction/remap with stable logical indices.
-- [ ] (nkv) Add shared-prefix KV and fork copy-on-write: keep immutable prefix caps shared across agents, publish a new KV generation per branch, and gate parent/child prefix reads plus divergent suffix isolation.
-- [ ] (nkv) Fuse Q4_0 dequant into QK^T/dot using integer nibble lanes and DP4B, apply the block scale once, and compare the fused result bit-for-bit against nq4_dot32 over a two-block vector.
-- [ ] (nkv) Add zero-copy GGUF tensor import: read-only file-backed class-20 storage caps, nkv views from GGUF dtype/shape/strides, direct nq4 consumption, and a tensor range crossing 4 GiB.
+- [x] (nkv) Add per-block KV paging to nkv: allocate 2 MiB blocks on append, evict cold blocks to nheap, remap logical tokens to new 64-bit offsets, and gate allocation/eviction/remap with stable logical indices.  Implemented as `npaged` over nkv block views; `npaged_gate` proves 2 MiB blocks, stable logical indices, prefill/decode parity, remap and pressure/eviction.
+- [x] (nkv) Add shared-prefix KV and fork copy-on-write: keep immutable prefix caps shared across agents, publish a new KV generation per branch, and gate parent/child prefix reads plus divergent suffix isolation.  `nkvgen_gate` proves parent gen5 / child gen6 shared pages, cross-generation and old-generation rejection, boundary COW and exact refcounts.
+- [x] (nkv) Fuse Q4_0 dequant into QK^T/dot using integer nibble lanes and DP4B, apply the block scale once, and compare the fused result bit-for-bit against nq4_dot32 over a two-block vector.  `nattn_qk_fused` does the packed Q4_0 x Q8_0 integer dot with one scale per block and is bit-equal to `nq4_dot32`; `nattn_gate`.
+- [x] (nkv) Add zero-copy GGUF tensor import: read-only file-backed class-20 storage caps, nkv views from GGUF dtype/shape/strides, direct nq4 consumption, and a tensor range crossing 4 GiB.  `ngguf_gate` covers F32/F16/Q4_0/Q8_0 views and a 4 GiB-crossing tensor; `ngguf_scale_gate` covers direct nq4/nq8 GEMV over the repacked view.
 - [ ] (nreplay) Bind nreplay to nagent turn records: one checkpoint carries the 24-word frame, scheduler slot, budget/deadline and nreplay RNG/head/index; gate a two-CPU restore that replays the same turn suffix and reproduces the identical trace head.
 - [ ] (nreplay) Add deterministic tool-call replay: log SVC 42 args/results as nreplay events, derive request ids from nrng_next, and gate a reordered/missing tool call diverging at its exact event index before the result is admitted.
 - [ ] (nreplay) Add checkpoint-ring divergence bisection (nr_replay_until plus periodic 13-word checkpoints) and gate first-divergence search in O(log n) replays with exact index equality.
 - [ ] (nreplay) Add compacted-trace replay over chunked nantrace storage/zero-copy KV views and gate that replay from checkpoint roots plus suffix produces the same head as the full trace.
 - [x] (nmodel) Q5_0/Q5_1 and BF16 loader slice: ngguf parses 22/24-byte Q5 blocks and 2-byte BF16, ngguf_blocks_to_nq4 widens q5 scales/minima to nq5 F6 blocks, ngguf_bf16_to_f32 widens exactly, and nq4.nas supplies Q5 dequant/dot/GEMV.  nmod_forward selects Q4/Q5 from descriptor flags.  `nq5_gate` (exact dequant, 29.5/49.75 dots, 2-row GEMV), `ngguf_q5_gate` (direct record conversion + minimal GGUF parse/size/view rules) and `nmodel_q5_load_gate` (BF16 embed/norm + Q5_0/Q5_1 projections -> logits 1/2/3/4 and 17/18/19/20) PASS.
-- [ ] (nmodel) Add a GGUF block import pass that converts Q4_0/Q8_0 f16 block scales to the nq4 f32-scale layout on first touch (or mmap a read-only file-backed storage cap), then gate direct nq4 GEMV over a GGUF view crossing 4 GiB.
-- [ ] (nmodel) Add one-head attention over nkv token views: Q4/Q8 QK^T with DP4B/VDP4B4, exact f32 softmax, RoPE, and a differential gate against an nq4_dot32 oracle; then extend the tiny model from bag-of-tokens to a real 1-layer token gate.
+- [x] (nmodel) Add a GGUF block import pass that converts Q4_0/Q8_0 f16 block scales to the nq4 f32-scale layout on first touch (or mmap a read-only file-backed storage cap), then gate direct nq4 GEMV over a GGUF view crossing 4 GiB.  `ngguf_blocks_to_nq4` repacks f16 scales without changing payload bytes, and `ngguf_scale_gate` proves exact Q4/Q8 GEMV plus 4 GiB rejection rules.
+- [x] (nmodel) Add one-head attention over nkv token views: Q4/Q8 QK^T with DP4B/VDP4B4, exact f32 softmax, RoPE, and a differential gate against an nq4_dot32 oracle; then extend the tiny model from bag-of-tokens to a real 1-layer token gate.  `nattn_gate` covers RoPE, softmax, fused QK bit-equality, Q4/Q8 quantize/matvec and the 1-layer attention token gate.
 - [ ] (nmodel) Wire nkv paged KV into nmodel decode: 2 MiB block append/eviction/remap, stable logical token indices, attention over paged views, and a checkpoint/fork safe KV generation.
 - [x] (nmodel) Add a safetensors importer with the same zero-copy nkv view contract (64-bit offsets, dtype/shape checks, rejection cases) and a differential GGUF-vs-safetensors tensor metadata gate.  `nsafetensors` now accepts BF16 (record dtype 3 + raw u8 view) and `nsafetensors_bf16_to_f32`; `nsafetensors_bf16_gate` proves 1.0/-1.0/0.0/+inf, and `nsafetensors_diff_gate` proves BF16 [4,32] and F32 [4,4] metadata agree across GGUF and safetensors.
-- [ ] (nmodel) Implement deterministic speculative decoding: draft + verifier models, per-agent xorshift streams, accept/reject trace records and KV-generation rollback; gate identical output for a fixed seed/prompt and a forced-rejection path.
+- [x] (nmodel) Implement deterministic speculative decoding: draft + verifier models, per-agent xorshift streams, accept/reject trace records and KV-generation rollback; gate identical output for a fixed seed/prompt and a forced-rejection path.  Gated as `nspec_gate` (F13): draft/verifier, forced rejection, exact ids/logits, paged-KV trim rollback and deterministic trace head.
 - [ ] (nsecure) Wire nsec records to per-agent CR3/PML4 roots with PCID/ASID: nsec_map/unmap/rebind allocate and clear leaf tables, bump the address-space epoch and issue TLB shootdowns; gate a two-agent stale-TLB isolation race.
 - [ ] (nsecure) Add SMEP/SMAP/WP policy bits to the nsecure record and return the required CR4/PTE protection bits from nsec_check; gate kernel reads of agent pages faulting under SMAP and succeeding only through an explicit sandbox window.
 - [ ] (nsecure) Add capability-revocation shootdown: publish a per-CPU cap/range epoch, fence after revoke, and gate a two-CPU stale-range failure followed by success after nsec_rebind plus a generation fence.
@@ -297,7 +297,7 @@ Agent rule:
 - [ ] (nattn) Build an nmodel loader from ngguf_blocks_to_nq4 plus nsafetensors tensors (dtype/shape/offset checked) and gate one real token step over imported weights.
 - [ ] (nattn) Replace truncating Q4/Q8 quantization with round-to-nearest and per-block scales; gate max error against f32 and keep fused QK bit-identical to nq4_dot32 on exact values.
 - [ ] (npaged) Extend npaged past the 512-token decode window with chunked/online softmax over blocks: per-block max/denominator, rescale the running accumulator, and gate a 4k/32k-token synthetic context against a full recompute with exact in-block f32 order.
-- [ ] (npaged) Add src/lib/nspec.nas: draft + verifier streams over one immutable weight root, deterministic accept/reject from the nreplay xorshift stream, KV rollback to the accepted prefix via npaged generation bump, a forced-rejection path, and exact token/logit equality with plain decode for a fixed seed/prompt.
+- [x] (npaged) Add src/lib/nspec.nas: draft + verifier streams over one immutable weight root, deterministic accept/reject from the nreplay xorshift stream, KV rollback to the accepted prefix via npaged generation bump, a forced-rejection path, and exact token/logit equality with plain decode for a fixed seed/prompt.  Gated as `nspec_gate`; `src/lib/nspec.nas` is the implementation.
 - [ ] (npaged) Add shared immutable paged prefixes with refcounts and copy-on-write fork: page-table entries carry a shared owner/refcount, a child publishes its own KV generation on first append, and a gate proves parent/child prefix reads plus divergent suffix isolation.
 - [ ] (npaged) Add a page eviction/tiering policy: recency + attention-mass + node-distance scoring, demotion of cold pages to a slower nheap class or swap capability with a small hot table, and a pressure-driven eviction/remap gate that re-checks exact post-remap logits and stable logical indices.
 - [ ] (npaged) Lift the 4 GiB decode limit: carry base_hi through the paged K/V view path (chunked byte/word access or a 64-bit nattn view entry) and gate one block allocated above 4 GiB with prefill/decode parity and remap across the boundary.
@@ -309,8 +309,8 @@ Agent rule:
 - [ ] (nobs) Replace the fixed cold-FIFO eviction path with a scored OOM policy (recency, KV attention mass, node distance, quota overage), keep the deny/OOM event shape, and gate deterministic victim choice plus a no-cross-node eviction rule.
 - [ ] (nobs) Feed nobs quota headroom into nansched_mp admission: park an agent before dispatch at its CPU-step, memory or KV limit, reserve a class for interactive agents, and gate admit/park/resume with exact per-core budget and deadline counters.
 - [ ] (nobs) Export the nobs trace ring into nantrace/nreplay chunks with the same hash chain; gate that replaying an exported scheduler window reproduces the ring head and health totals, and that a mutated window diverges at its exact event index.
-- [ ] (nspec) Add tree speculation over a small draft stream sharing the nattn weight root: per-branch causal masks, one batched paged verifier pass, longest root-to-leaf accept, and exact token/logit equality against sequential speculative decode.
-- [ ] (nspec) Add per-record branch/owner tags and scratch page slots so a tree verifier can append all draft candidates, promote the accepted branch and trim the rest with npaged_trim; gate an exact sequential-vs-batched logits comparison.
+- [x] (nspec) Add tree speculation over a small draft stream sharing the nattn weight root: per-branch causal masks, one batched paged verifier pass, longest root-to-leaf accept, and exact token/logit equality against sequential speculative decode.  Gated as `nspectree_gate` (`src/lib/nspectree.nas`).
+- [x] (nspec) Add per-record branch/owner tags and scratch page slots so a tree verifier can append all draft candidates, promote the accepted branch and trim the rest with npaged_trim; gate an exact sequential-vs-batched logits comparison.  `nspectree_gate` covers candidate tags/masks, one batched verifier and promote/trim; relocation is still a payload copy (COW remains open).
 - [ ] (nspec) Add KV page refcounts and copy-on-write draft branches: immutable prefix pages shared read-only, private suffix pages per branch, accepted-branch publication, and a parent/child plus divergent-suffix isolation gate tied to nagent_fork.
 - [ ] (nspec) Bind nspec seeds, trace head and accepted/rejected counts to nagent/nreplay turn checkpoints; add an include guard or split nrng core, gate restore+replay head equality, and report tokens-per-verifier-pass before any speedup claim.
 - [ ] (nverify) Make the F14 gate rebuild the full product image twice in a hermetic environment, compare sha256, and fail if build/nan0s.img is stale; keep the current nmk/translator checks as the fast path.
@@ -341,7 +341,7 @@ Agent rule:
 - [ ] (noc) Add a signed product-image manifest over boot+kernel+guest and verify it in the native boot path before the first guest fetch; gate a one-byte mutation in each region and fail closed.
 - [ ] (noc) Run the NaN translator under raw n16i in the gate, compare emitted bytes against the nan_cli oracle, then regenerate src/native/nan16_x86.nan with xgold.sh and fix the stale xgold kernel-row count so the checked-in GOLD is source-derived.
 - [ ] (noc) Add a headless COM1 NANIX shell transcript (mkdir/write/cat/ls/stat/rm) to the full product image so the service path is gated without a GUI; keep the GUI/VBE test separate.
-- [ ] (nkvgen) Replace the flat per-branch page table with a refcounted prefix-page DAG keyed by content hash so three or more agents/adapters share one immutable prefix without duplicating page headers; gate a three-branch tree with exact per-page refcounts and per-branch ngen tags.
+- [x] (nkvgen) Replace the flat per-branch page table with a refcounted prefix-page DAG keyed by content hash so three or more agents/adapters share one immutable prefix without duplicating page headers; gate a three-branch tree with exact per-page refcounts and per-branch ngen tags.  Gated as `nkvdag` (4 agents, dedup/refcounts) and `nkvmerkle` (multi-parent DAG, root proofs).
 - [ ] (nkvgen) Add COW eviction/tiering: demote cold shared prefix pages to an nheap slow class while preserving refcounts, rehydrate on read, and gate a pressure-driven evict/remap that re-checks exact post-remap prefix values and alloc/join/leave/free counters.
 - [ ] (nkvgen) Add generation-tagged KV checkpoint/replay: save a branch page table plus ngen generation, replay a suffix from the checkpoint through the view gate, and gate exact logits/token equality plus an old-view divergence at the exact event index.
 - [ ] (nkvgen) Extend nkvgen fork from one child to a multi-level fork tree with sibling joins, identical-COW-page merging and orphan reclamation; gate a deterministic tree-generation trace and exact page refcounts across a fork/close tree.
@@ -385,6 +385,12 @@ Agent rule:
 - [ ] (nots) Add image generation and anti-rollback state before guest fetch; gate replay of an older valid OTS image and an unknown key id.
 - [ ] (nots) Extend the manifest guest digest to a per-2 MiB Merkle tree with lazy page verification; gate a failing-page report and no entry into an unverified page.
 - [ ] (nots) Add measured-boot PCR/event-log extension over boot, kernel, guest and service carts; gate replay to the same root plus out-of-order/rollback detection.
+- [ ] (frontier) Import and run one public 135M-1.1B Q4_0 GGUF end to end (all tensors, tokenizer, every layer, greedy sample) and match pinned llama.cpp token ids on a fixed prompt; gate as nmodel_real_gate. This is the first real-model vertical and the top priority in spec/FRONTIER_LADDER.md.
+- [ ] (frontier) Add Q4_K/Q6_K 256-weight super-block dequantization and GEMV with exact 6-bit scales/minima, gated bit-for-bit against a scalar reference (nq4k_gate); real 8B/70B GGUFs use K-quants rather than Q4_0.
+- [ ] (frontier) Add the network serving MVP: virtio-net, ARP/IPv4/UDP/TCP, minimal sockets, HTTP/1.1 and SSE, then an OpenAI-compatible /v1/chat/completions endpoint with auth, quotas, backpressure and cancel; gate a native client streaming tokens in order (nserve_stack_gate, nserve_api_gate).
+- [ ] (frontier) Add nbench_gate: run the 1B and 8B model gates on a named host and publish exact tokens/s, TTFT, TPOT, peak memory and batch throughput with the command and image digest; no frontier performance claim without it.
+- [ ] (frontier) Bind a live serving request to nagent + nreplay + npaged: checkpoint/fork/restore an in-flight turn, replay its suffix with the same trace head, and gate crash/restart resume plus an exact divergence index.
+- [ ] (frontier) Add a content-addressed read-only model store on NVMe with pin/evict and streaming weight load; gate a 70B Q4 model across 1-4 TB of RAM without copying tensor payloads through the NaN word space.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
@@ -1218,3 +1224,40 @@ source-bundle builder is now covered by `source_singleboot_gate`.
 11. [ ] Reproducible/hermetic full-image build + formal/fuzz/soak CI.
 12. [ ] Update the capability manifest and frontier claims only after the
     corresponding gates pass.
+
+## I. Frontier capability ladder (2026-12-04)
+
+Strategy and gap analysis: `spec/FRONTIER_LADDER.md`.  The current system has
+broad primitives but no complete vertical.  The ladder below is ordered by
+what makes a deployable appliance, not by what is easiest to prototype:
+
+- [ ] L1 `nmodel_real_gate`: run one public ~135M-1.1B Q4_0 GGUF end to end
+      (all tensors, tokenizer, every layer, greedy sample) and match pinned
+      llama.cpp token ids on a fixed prompt.  This is the first real-model
+      proof and the current top priority.
+- [ ] L1b `nq4k_gate`: Q4_K/Q6_K 256-weight super-block dequantization and
+      GEMV, bit-exact against a scalar reference; real 8B/70B files use
+      K-quants, not Q4_0.
+- [ ] L1c `nattn_gqa_gate`: two-head then GQA (32 Q / 8 KV heads) attention
+      with per-head RoPE/caches; two independent one-head passes must equal
+      the multi-head result per head.
+- [ ] L1d `nmodel_layer_gate`: residual + RMSNorm + SwiGLU layer loop over
+      imported tensors; token equality must survive each added layer.
+- [ ] L2 `nserve_stack_gate`: virtio-net, ARP/IPv4/UDP/TCP, minimal sockets,
+      HTTP/1.1 + SSE; a native client receives streamed tokens in order.
+- [ ] L2b `nserve_api_gate`: OpenAI-compatible `/v1/chat/completions`,
+      auth/quotas/backpressure/cancel, deterministic transcript.
+- [ ] L3 `nbench_gate`: named-host tokens/s, TTFT, TPOT, peak memory and
+      batch throughput for 1B/8B; no performance claim without this output.
+- [ ] L4 live-request checkpoint/fork/restore: bind `nagent` + `nreplay` +
+      `npaged` to a serving request; gate crash/restart resume and exact
+      replay divergence.
+- [ ] L5 model store + NVMe streaming: content-addressed read-only weights,
+      pin/evict, 70B Q4 across 1-4 TB.
+- [ ] L6 TPM measured boot, sealed model keys and remote attestation;
+      anti-rollback and key rotation gates.
+
+Do not add another speculative-decoding, KV-DAG or MoE variant before L1 is
+green: those widen a layer with no complete path above it.  Accelerator work
+starts only after L1-L3, so the CPU fallback path and the serving contract are
+already real.
