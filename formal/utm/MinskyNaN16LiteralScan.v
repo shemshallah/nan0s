@@ -7737,7 +7737,7 @@ Proof.
   - rewrite (ScanSt6_pc c K st s j r7 r9 Hj). reflexivity.
 
   - apply LPInstrSide_jmp.
-    rewrite (ScanSt6_k_ne3 c K st s j r7 r9 Hj). lia.
+    exact (ScanSt6_k_ne3 c K st s j r7 r9 Hj).
 Qed.
 
 Lemma ScanSt8_safe :
