@@ -7593,3 +7593,184 @@ Qed.
 
 Print Assumptions ScanSt_run_nine_mismatch.
 Print Assumptions ScanSt_cycle_run_mismatch.
+(** ** One-step safety for the mismatch cycle *)
+
+Lemma LPInstrSide_shl_184 :
+  forall L d a imm,
+    d < 16 -> d <> 15 -> a < 16 -> imm < 32 ->
+    N.to_nat (lget_regN (lp_reg L) a) * 2 ^ imm < 2 ^ 32 ->
+    LPInstrSide L (pSHL d a imm).
+Proof. intros. unfold LPInstrSide. repeat split; assumption. Qed.
+
+Lemma ScanSt6_k_ne3 :
+  forall c K st s j r7 r9,
+    lp_k (ScanSt6 c K st s j r7 r9) <> 3.
+Proof.
+  intros c K st s j r7 r9 Hk.
+  rewrite (ScanSt6_k c K st s j r7 r9) in Hk.
+  destruct (N.eqb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E.
+  - destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E2;
+      cbn in Hk.
+    + apply N.eqb_eq in E.
+      apply (proj1 (N.ltb_lt (N.of_nat (j / 8)) (N.of_nat st))) in E2.
+      rewrite E in E2. exact (N.lt_irrefl _ E2).
+    + discriminate Hk.
+  - destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st));
+      cbn in Hk; discriminate Hk.
+Qed.
+
+Lemma ScanSt8_k_zero :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_k (ScanSt8 c K st s j r7 r9) = 0.
+Proof.
+  intros. change (lp_k (lp_exec (ScanSt8 c K st s j r7 r9)
+    (pJMP pALWAYS 47)) = 0).
+  rewrite lp_exec_jmp_k.
+  apply (ScanSt9_k c K st s j r7 r9 H).
+Qed.
+
+Lemma ScanSt1_safe :
+  forall c K st s j r7 r9,
+    lp_run_safe 1 (ScanSt c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9.
+  eapply lp_run_safe_one_step.
+  - apply (ScanSt_halted c K st s j r7 r9).
+  - rewrite (ScanSt_pc c K st s j r7 r9).
+    rewrite (ScanSt_decode c K st s j r7 r9 47) by lia. reflexivity.
+  - rewrite (ScanSt_pc c K st s j r7 r9). reflexivity.
+
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma ScanSt2_safe :
+  forall c K st s j r7 r9,
+    lp_run_safe 1 (ScanSt1 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9.
+  eapply lp_run_safe_one_step.
+  - apply (ScanSt1_halted c K st s j r7 r9).
+  - rewrite (ScanSt1_pc c K st s j r7 r9).
+    rewrite (ScanSt1_decode c K st s j r7 r9 48) by lia. reflexivity.
+  - rewrite (ScanSt1_pc c K st s j r7 r9). reflexivity.
+
+  - apply LPInstrSide_jmp.
+    rewrite (ScanSt1_k c K st s j r7 r9 Hj). lia.
+Qed.
+
+Lemma ScanSt3_safe :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_run_safe 1 (ScanSt2 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj.
+  eapply lp_run_safe_one_step.
+  - apply (ScanSt2_halted c K st s j r7 r9).
+  - rewrite (ScanSt2_pc c K st s j r7 r9 Hj).
+    rewrite (ScanSt2_decode c K st s j r7 r9 49) by lia. reflexivity.
+  - rewrite (ScanSt2_pc c K st s j r7 r9 Hj). reflexivity.
+
+  - apply LPInstrSide_shl_184; [lia|lia|lia|lia|].
+    rewrite (ScanSt2_regN8 c K st s j r7 r9).
+    change (N.to_nat (N.of_nat j) * 2 ^ 3 < 2 ^ 32).
+    rewrite Nat2N.id.
+    change (j * 8 < 2 ^ 32).
+    apply (scan_mul8_lt_two32_184 j Hj).
+Qed.
+
+Lemma ScanSt4_safe :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_run_safe 1 (ScanSt3 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj.
+  eapply lp_run_safe_one_step.
+  - apply (ScanSt3_halted c K st s j r7 r9).
+  - rewrite (ScanSt3_pc c K st s j r7 r9 Hj).
+    rewrite (ScanSt3_decode c K st s j r7 r9 50) by lia. reflexivity.
+  - rewrite (ScanSt3_pc c K st s j r7 r9 Hj). reflexivity.
+
+  - apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+    rewrite (ScanSt3_regN7 c K st s j r7 r9).
+    rewrite (ScanSt3_regN5 c K st s j r7 r9).
+    change (N.to_nat (shl32N (N.of_nat j) 3) + N.to_nat 104%N < 2 ^ 32).
+    rewrite (scan_to_nat_shl_184 j Hj). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32).
+    apply (scan_add104_lt_two32_184 j Hj).
+Qed.
+
+Lemma ScanSt5_safe :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_run_safe 1 (ScanSt4 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj.
+  eapply lp_run_safe_one_step.
+  - apply (ScanSt4_halted c K st s j r7 r9).
+  - rewrite (ScanSt4_pc c K st s j r7 r9 Hj).
+    rewrite (ScanSt4_decode c K st s j r7 r9 51) by lia. reflexivity.
+  - rewrite (ScanSt4_pc c K st s j r7 r9 Hj). reflexivity.
+
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma ScanSt6_safe :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_run_safe 1 (ScanSt5 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj.
+  eapply lp_run_safe_one_step.
+  - apply (ScanSt5_halted c K st s j r7 r9).
+  - rewrite (ScanSt5_pc c K st s j r7 r9 Hj).
+    rewrite (ScanSt5_decode c K st s j r7 r9 52) by lia. reflexivity.
+  - rewrite (ScanSt5_pc c K st s j r7 r9 Hj). reflexivity.
+
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma ScanSt7_safe :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_run_safe 1 (ScanSt6 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj.
+  eapply lp_run_safe_one_step.
+  - apply (ScanSt6_halted c K st s j r7 r9).
+  - rewrite (ScanSt6_pc c K st s j r7 r9 Hj).
+    rewrite (ScanSt6_decode c K st s j r7 r9 53) by lia. reflexivity.
+  - rewrite (ScanSt6_pc c K st s j r7 r9 Hj). reflexivity.
+
+  - apply LPInstrSide_jmp.
+    rewrite (ScanSt6_k_ne3 c K st s j r7 r9). lia.
+Qed.
+
+Lemma ScanSt8_safe :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    lp_run_safe 1 (ScanSt7 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj Hne.
+  eapply lp_run_safe_one_step.
+  - apply (ScanSt7_halted c K st s j r7 r9).
+  - rewrite (ScanSt7_pc c K st s j r7 r9 Hj Hne).
+    rewrite (ScanSt7_decode c K st s j r7 r9 79) by lia. reflexivity.
+  - rewrite (ScanSt7_pc c K st s j r7 r9 Hj Hne). reflexivity.
+
+  - apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+    rewrite (ScanSt7_regN8 c K st s j r7 r9).
+    rewrite (ScanSt7_regN13 c K st s j r7 r9).
+    change (N.to_nat (N.of_nat j) + N.to_nat 1%N < 2 ^ 32).
+    rewrite Nat2N.id.
+    change (j + 1 < 2 ^ 32).
+    apply scan_lt_2048_lt_two32. lia.
+Qed.
+
+Lemma ScanSt9_safe :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    lp_run_safe 1 (ScanSt8 c K st s j r7 r9) fixture_prog_full.
+Proof.
+  intros c K st s j r7 r9 Hj Hne.
+  eapply lp_run_safe_one_step.
+  - apply (ScanSt8_halted c K st s j r7 r9).
+  - rewrite (ScanSt8_pc c K st s j r7 r9 Hj Hne).
+    rewrite (ScanSt8_decode c K st s j r7 r9 80) by lia. reflexivity.
+  - rewrite (ScanSt8_pc c K st s j r7 r9 Hj Hne). reflexivity.
+
+  - apply LPInstrSide_jmp.
+    rewrite (ScanSt8_k_zero c K st s j r7 r9 Hj). lia.
+Qed.
