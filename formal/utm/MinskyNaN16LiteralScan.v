@@ -9007,8 +9007,10 @@ Proof.
     rewrite Hfuel.
     eapply lp_run_safe_append with (a := 9) (b := 9 * n).
     + apply (ScanSt_safe_nine_mismatch c K st s j r7 r9 Hj Hne).
-    + rewrite (ScanSt_cycle_run_mismatch c K st s j r7 r9 Hj Hne).
-      apply (IH c K st s (j + 1) _ _ Hle Hmis').
+    + destruct (ScanSt_cycle_run_mismatch c K st s j r7 r9 Hj Hne)
+        as [r7' [r9' Hrun]].
+      rewrite Hrun.
+      apply (IH c K st s (j + 1) r7' r9' Hle Hmis').
 Qed.
 
 (** ** Searching the eight symbols of a state group *)
@@ -9076,10 +9078,12 @@ Proof.
     eapply lp_run_safe_append with (a := 12) (b := 12 * d + 10).
     + apply (ScanSt_cycle_safe_symbol_mismatch c K st (k + S d)
         (8 * st + k) r7 r9 ltac:(lia) (div8_add st k Hk) Hne).
-    + rewrite (ScanSt_cycle_run_symbol_mismatch c K st (k + S d)
-        (8 * st + k) r7 r9 ltac:(lia) (div8_add st k Hk) Hne).
+    + destruct (ScanSt_cycle_run_symbol_mismatch c K st (k + S d)
+        (8 * st + k) r7 r9 ltac:(lia) (div8_add st k Hk) Hne)
+        as [r7' [r9' Hrun]].
+      rewrite Hrun.
       replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
-      apply (IH (k + 1) c K st _ _ Hst). lia.
+      apply (IH (k + 1) c K st r7' r9' Hst). lia.
 Qed.
 
 Lemma ScanSt_search_run :
