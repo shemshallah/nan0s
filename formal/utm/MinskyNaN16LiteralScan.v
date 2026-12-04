@@ -7294,3 +7294,308 @@ Proof.
 Qed.
 
 Print Assumptions ScanSt9_eq_ScanSt_succ.
+(** ** Structural chain of the mismatch return *)
+
+Lemma ScanSt1_length :
+  forall c K st s j r7 r9,
+    List.length (lp_reg (ScanSt1 c K st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanSt1. rewrite lp_exec_reg_length.
+  apply (ScanSt_length c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt1_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (ScanSt1 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold ScanSt1. rewrite literal_lp_mem_pCMP.
+  apply (ScanSt_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma ScanSt1_halted :
+  forall c K st s j r7 r9,
+    lp_halted (ScanSt1 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanSt1. rewrite lp_exec_cmp_halted.
+  apply (ScanSt_halted c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt1_step :
+  forall c K st s j r7 r9,
+    lp_step (ScanSt c K st s j r7 r9) = ScanSt1 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9. unfold lp_step, ScanSt1.
+  rewrite (ScanSt_pc c K st s j r7 r9).
+  rewrite (ScanSt_decode c K st s j r7 r9 47) by lia.
+  reflexivity.
+Qed.
+
+Lemma ScanSt2_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (ScanSt2 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold ScanSt2. rewrite literal_lp_mem_pJMP.
+  apply (ScanSt1_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma ScanSt2_halted :
+  forall c K st s j r7 r9,
+    lp_halted (ScanSt2 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanSt2. rewrite lp_exec_jmp_halted.
+  apply (ScanSt1_halted c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt2_step :
+  forall c K st s j r7 r9,
+    lp_step (ScanSt1 c K st s j r7 r9) = ScanSt2 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9. unfold lp_step, ScanSt2.
+  rewrite (ScanSt1_pc c K st s j r7 r9).
+  rewrite (ScanSt1_decode c K st s j r7 r9 48) by lia.
+  reflexivity.
+Qed.
+
+Lemma ScanSt3_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (ScanSt3 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold ScanSt3. rewrite literal_lp_mem_pSHL.
+  apply (ScanSt2_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma ScanSt3_halted :
+  forall c K st s j r7 r9,
+    lp_halted (ScanSt3 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanSt3. rewrite lp_exec_shl_halted.
+  apply (ScanSt2_halted c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt3_step :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_step (ScanSt2 c K st s j r7 r9) = ScanSt3 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj. unfold lp_step, ScanSt3.
+  rewrite (ScanSt2_pc c K st s j r7 r9 Hj).
+  rewrite (ScanSt2_decode c K st s j r7 r9 49) by lia.
+  reflexivity.
+Qed.
+
+Lemma ScanSt4_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (ScanSt4 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold ScanSt4. rewrite literal_lp_mem_pADD.
+  apply (ScanSt3_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma ScanSt4_halted :
+  forall c K st s j r7 r9,
+    lp_halted (ScanSt4 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanSt4. rewrite lp_exec_add_halted.
+  apply (ScanSt3_halted c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt4_step :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_step (ScanSt3 c K st s j r7 r9) = ScanSt4 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj. unfold lp_step, ScanSt4.
+  rewrite (ScanSt3_pc c K st s j r7 r9 Hj).
+  rewrite (ScanSt3_decode c K st s j r7 r9 50) by lia.
+  reflexivity.
+Qed.
+
+Lemma ScanSt5_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (ScanSt5 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold ScanSt5. rewrite literal_lp_mem_pLD.
+  apply (ScanSt4_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma ScanSt5_halted :
+  forall c K st s j r7 r9,
+    lp_halted (ScanSt5 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanSt5. rewrite lp_exec_ld_halted.
+  apply (ScanSt4_halted c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt5_step :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_step (ScanSt4 c K st s j r7 r9) = ScanSt5 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj. unfold lp_step, ScanSt5.
+  rewrite (ScanSt4_pc c K st s j r7 r9 Hj).
+  rewrite (ScanSt4_decode c K st s j r7 r9 51) by lia.
+  reflexivity.
+Qed.
+
+Lemma ScanSt6_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (ScanSt6 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold ScanSt6. rewrite literal_lp_mem_pCMP.
+  apply (ScanSt5_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma ScanSt6_halted :
+  forall c K st s j r7 r9,
+    lp_halted (ScanSt6 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanSt6. rewrite lp_exec_cmp_halted.
+  apply (ScanSt5_halted c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt6_step :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_step (ScanSt5 c K st s j r7 r9) = ScanSt6 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj. unfold lp_step, ScanSt6.
+  rewrite (ScanSt5_pc c K st s j r7 r9 Hj).
+  rewrite (ScanSt5_decode c K st s j r7 r9 52) by lia.
+  reflexivity.
+Qed.
+
+Lemma ScanSt7_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (ScanSt7 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold ScanSt7. rewrite literal_lp_mem_pJMP.
+  apply (ScanSt6_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma ScanSt7_halted :
+  forall c K st s j r7 r9,
+    lp_halted (ScanSt7 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanSt7. rewrite lp_exec_jmp_halted.
+  apply (ScanSt6_halted c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt7_step :
+  forall c K st s j r7 r9, j < 184 ->
+    lp_step (ScanSt6 c K st s j r7 r9) = ScanSt7 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj. unfold lp_step, ScanSt7.
+  rewrite (ScanSt6_pc c K st s j r7 r9 Hj).
+  rewrite (ScanSt6_decode c K st s j r7 r9 53) by lia.
+  reflexivity.
+Qed.
+
+Lemma ScanSt8_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (ScanSt8 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold ScanSt8. rewrite literal_lp_mem_pADD.
+  apply (ScanSt7_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma ScanSt8_halted :
+  forall c K st s j r7 r9,
+    lp_halted (ScanSt8 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanSt8. rewrite lp_exec_add_halted.
+  apply (ScanSt7_halted c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt8_step :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    lp_step (ScanSt7 c K st s j r7 r9) = ScanSt8 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Hne. unfold lp_step, ScanSt8.
+  rewrite (ScanSt7_pc c K st s j r7 r9 Hj Hne).
+  rewrite (ScanSt7_decode c K st s j r7 r9 79) by lia.
+  reflexivity.
+Qed.
+
+Lemma ScanSt9_decode :
+  forall c K st s j r7 r9 pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem (ScanSt9 c K st s j r7 r9)) pc) =
+    nth_error fixture_prog_full pc.
+Proof.
+  intros. unfold ScanSt9. rewrite literal_lp_mem_pJMP.
+  apply (ScanSt8_decode c K st s j r7 r9 pc H).
+Qed.
+
+Lemma ScanSt9_halted :
+  forall c K st s j r7 r9,
+    lp_halted (ScanSt9 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanSt9. rewrite lp_exec_jmp_halted.
+  apply (ScanSt8_halted c K st s j r7 r9).
+Qed.
+
+Lemma ScanSt9_step :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    lp_step (ScanSt8 c K st s j r7 r9) = ScanSt9 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Hne. unfold lp_step, ScanSt9.
+  rewrite (ScanSt8_pc c K st s j r7 r9 Hj Hne).
+  rewrite (ScanSt8_decode c K st s j r7 r9 80) by lia.
+  reflexivity.
+Qed.
+
+Lemma ScanSt_run_nine_mismatch :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    lp_run 9 (ScanSt c K st s j r7 r9) =
+    ScanSt9 c K st s j r7 r9.
+Proof.
+  intros c K st s j r7 r9 Hj Hne.
+
+  rewrite (lp_run_succ 8 (ScanSt c K st s j r7 r9) (ScanSt_halted c K st s j r7 r9)).
+  rewrite (ScanSt1_step c K st s j r7 r9).
+
+  rewrite (lp_run_succ 7 (ScanSt1 c K st s j r7 r9) (ScanSt1_halted c K st s j r7 r9)).
+  rewrite (ScanSt2_step c K st s j r7 r9).
+
+  rewrite (lp_run_succ 6 (ScanSt2 c K st s j r7 r9) (ScanSt2_halted c K st s j r7 r9)).
+  rewrite (ScanSt3_step c K st s j r7 r9 Hj).
+
+  rewrite (lp_run_succ 5 (ScanSt3 c K st s j r7 r9) (ScanSt3_halted c K st s j r7 r9)).
+  rewrite (ScanSt4_step c K st s j r7 r9 Hj).
+
+  rewrite (lp_run_succ 4 (ScanSt4 c K st s j r7 r9) (ScanSt4_halted c K st s j r7 r9)).
+  rewrite (ScanSt5_step c K st s j r7 r9 Hj).
+
+  rewrite (lp_run_succ 3 (ScanSt5 c K st s j r7 r9) (ScanSt5_halted c K st s j r7 r9)).
+  rewrite (ScanSt6_step c K st s j r7 r9 Hj).
+
+  rewrite (lp_run_succ 2 (ScanSt6 c K st s j r7 r9) (ScanSt6_halted c K st s j r7 r9)).
+  rewrite (ScanSt7_step c K st s j r7 r9 Hj).
+
+  rewrite (lp_run_succ 1 (ScanSt7 c K st s j r7 r9) (ScanSt7_halted c K st s j r7 r9)).
+  rewrite (ScanSt8_step c K st s j r7 r9 Hj Hne).
+
+  rewrite (lp_run_succ 0 (ScanSt8 c K st s j r7 r9) (ScanSt8_halted c K st s j r7 r9)).
+  rewrite (ScanSt9_step c K st s j r7 r9 Hj Hne).
+
+  reflexivity.
+Qed.
+
+Lemma ScanSt_cycle_run_mismatch :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    exists r7' r9',
+      lp_run 9 (ScanSt c K st s j r7 r9) =
+      ScanSt c K st s (j + 1) r7' r9'.
+Proof.
+  intros. exists
+    (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7),
+    (lget_regN (lp_reg (ScanSt5 c K st s j r7 r9)) 9).
+  rewrite (ScanSt_run_nine_mismatch c K st s j r7 r9 H H0).
+  apply (ScanSt9_eq_ScanSt_succ c K st s j r7 r9 H H0).
+Qed.
+
+Print Assumptions ScanSt_run_nine_mismatch.
+Print Assumptions ScanSt_cycle_run_mismatch.
