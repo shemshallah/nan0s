@@ -9049,7 +9049,7 @@ Proof.
          apply (ScanSt_halted c K st (k + S d) (8 * st + k + 1)). }
     rewrite Hrun.
     replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
-    replace (k + 1 + d) with (k + S d) by lia.
+    replace (k + S d) with (k + 1 + d) by lia.
     replace (8 * st + k + S d) with (8 * st + (k + 1) + d) by lia.
     apply (IH (k + 1) c K st r7' r9' Hst).
     lia.
@@ -9083,6 +9083,7 @@ Proof.
         as [r7' [r9' Hrun]].
       rewrite Hrun.
       replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
+      replace (k + S d) with (k + 1 + d) by lia.
       apply (IH (k + 1) c K st r7' r9' Hst). lia.
 Qed.
 
@@ -9112,7 +9113,7 @@ Proof.
        apply (ScanSt_halted c K st s (0 + 8 * st)). }
   rewrite Hskiprun.
   replace (0 + 8 * st) with (8 * st + 0) by lia.
-  replace (8 * st + 0 + s) with (8 * st + s) by lia.
+  replace (8 * st + 0 + s) with (8 * st + s) in Hsearch by lia.
   exact Hsearch.
 Qed.
 
@@ -9136,6 +9137,7 @@ Proof.
     + lia.
     + exact Hskip.
   - rewrite Hskiprun.
+    replace (0 + 8 * st) with (8 * st + 0) by lia.
     apply (ScanSt_search_from_safe s 0 c K st _ _ Hst ltac:(lia)).
 Qed.
 
