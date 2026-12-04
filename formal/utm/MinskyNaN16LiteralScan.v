@@ -7795,7 +7795,7 @@ Proof.
     (ScanSt1_halted c K st s j r7 r9)).
   change (lp_step (ScanSt1 c K st s j r7 r9) =
           ScanSt2 c K st s j r7 r9).
-  apply (ScanSt2_step c K st s j r7 r9 Hj).
+  apply (ScanSt2_step c K st s j r7 r9).
 Qed.
 
 Lemma ScanSt3_run :
