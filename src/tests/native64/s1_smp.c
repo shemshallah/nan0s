@@ -52,6 +52,17 @@ extern const unsigned char block0_end[];
 extern const unsigned char block1[];
 extern const unsigned char block1_end[];
 struct block_ent { uint32_t code; uint32_t size; };
+#ifdef BLOCK_SMP_HANDOFF
+#define BLOCK_WORK_ADDR 0x53000UL
+struct block_work {
+  volatile uint32_t seq;
+  volatile uint32_t pc;
+  volatile uint32_t done;
+};
+static struct block_work *block_work_ptr(void) {
+  return (struct block_work *)(uintptr_t)BLOCK_WORK_ADDR;
+}
+#endif
 #endif
 #endif
 
@@ -566,6 +577,7 @@ static void block_run_task(uint32_t ci, uint32_t pc);
 #endif
 #ifdef BLOCK_SMP_TIMER
 static void block_timer_arm(uint32_t ci);
+static void block_wait_ipi_count(uint32_t ci, uint32_t n);
 static void block_wait_ipi(uint32_t ci);
 #endif
 
@@ -774,6 +786,22 @@ static void ap_main_entry(uint32_t ci) {
    * SIPI.  Run the one shared immutable block and publish completion; IF
    * stays clear, so no AP-local timer/IPI is needed for this proof. */
   __atomic_store_n(&g_cpu[ci].online, 1u, __ATOMIC_RELEASE);
+#ifdef BLOCK_SMP_HANDOFF
+  /* LAPIC first so the BSP's wake IPI is not lost, then wait for the handoff
+   * sequence, run the published block under this root, and acknowledge. */
+  lapic_init();
+  __atomic_store_n(&g_cpu[ci].online, 2u, __ATOMIC_RELEASE);
+  __asm__ volatile("sti" ::: "memory");
+  block_wait_ipi(ci);
+  {
+    struct block_work *w = block_work_ptr();
+    uint32_t pc = w->pc;
+    block_run_task(ci, pc);
+    __atomic_store_n(&w->done, w->seq, __ATOMIC_RELEASE);
+  }
+  block_timer_arm(ci);
+  block_wait_ipi_count(ci, 2u);
+#else
 #ifdef BLOCK_SMP_CACHE
   block_run_task(ci, 1);
 #else
@@ -785,6 +813,7 @@ static void ap_main_entry(uint32_t ci) {
   __asm__ volatile("sti" ::: "memory");
   block_timer_arm(ci);
   block_wait_ipi(ci);
+#endif
 #endif
   __atomic_store_n(&g_cpu[ci].finished, 1u, __ATOMIC_RELEASE);
   for (;;) __asm__ volatile("cli; hlt");
@@ -891,13 +920,14 @@ static void block_timer_arm(uint32_t ci) {
   }
   c->timer_ok = c->timer_ticks ? 1u : 0u;
 }
-static void block_wait_ipi(uint32_t ci) {
+static void block_wait_ipi_count(uint32_t ci, uint32_t n) {
   Cpu *c = &g_cpu[ci];
   for (uint64_t spin = 0; spin < 2000000000ull; spin++) {
-    if (c->ipis) break;
+    if (c->ipis >= n) break;
     __asm__ volatile("pause");
   }
 }
+static void block_wait_ipi(uint32_t ci) { block_wait_ipi_count(ci, 1u); }
 #endif
 
 static void block_smp_main(void) {
@@ -945,6 +975,14 @@ static void block_smp_main(void) {
     block_build_root(root, state);
   }
 
+#ifdef BLOCK_SMP_HANDOFF
+  {
+    struct block_work *w = block_work_ptr();
+    w->seq = 0; w->pc = 0; w->done = 0;
+  }
+  __asm__ volatile("mfence" ::: "memory");
+#endif
+
   for (int i = 1; i < n; i++)
     if (start_ap(i) != 0) panic("AP did not come online");
 
@@ -963,7 +1001,26 @@ static void block_smp_main(void) {
       __asm__ volatile("pause");
     }
   }
+#ifdef BLOCK_SMP_HANDOFF
+  {
+    struct block_work *w = block_work_ptr();
+    w->pc = 1;
+    __atomic_store_n(&w->done, 0u, __ATOMIC_RELAXED);
+    __atomic_store_n(&w->seq, 1u, __ATOMIC_RELEASE);
+  }
+  __asm__ volatile("mfence" ::: "memory");
+  for (int i = 1; i < n; i++) lapic_send_ipi(ids[i], VEC_IPI);   /* wake */
+  for (int i = 1; i < n; i++) {
+    for (uint64_t spin = 0; spin < 2000000000ull; spin++) {
+      if (__atomic_load_n(&block_work_ptr()->done, __ATOMIC_ACQUIRE) == 1u)
+        break;
+      __asm__ volatile("pause");
+    }
+  }
+  for (int i = 1; i < n; i++) lapic_send_ipi(ids[i], VEC_IPI);   /* resched */
+#else
   for (int i = 1; i < n; i++) lapic_send_ipi(ids[i], VEC_IPI);
+#endif
   __asm__ volatile("sti" ::: "memory");
   block_timer_arm(0);
   lapic_send_ipi(ids[0], VEC_IPI);
@@ -1001,17 +1058,31 @@ static void block_smp_main(void) {
 
 #ifdef BLOCK_SMP_TIMER
   uint32_t timer[BLOCK_CPUS], ipi[BLOCK_CPUS], sched[BLOCK_CPUS];
+#ifdef BLOCK_SMP_HANDOFF
+  uint32_t handoff[BLOCK_CPUS];
+#endif
   for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
     timer[i] = g_cpu[i].timer_ok;
     ipi[i] = g_cpu[i].ipis;
     sched[i] = (g_cpu[i].task[0].state == 3u) ? 1u : 0u;
   }
+#ifdef BLOCK_SMP_HANDOFF
+  handoff[0] = 0;
+  handoff[1] = (__atomic_load_n(&block_work_ptr()->done, __ATOMIC_ACQUIRE) == 1u &&
+                block_work_ptr()->pc == 1u) ? 1u : 0u;
+#endif
   int ok = (r1[0] == 0x12u && slot[0] == 0x12u && done[0] == 0x12u &&
             hit[0] == 1u && miss[0] == 1u && priv[0] == 0u &&
-            timer[0] == 1u && ipi[0] == 1u && sched[0] == 1u &&
+            timer[0] == 1u && sched[0] == 1u &&
             r1[1] == 0x24u && slot[1] == 0x24u && done[1] == 0x24u &&
             hit[1] == 1u && miss[1] == 1u && priv[1] == 0u &&
-            timer[1] == 1u && ipi[1] == 1u && sched[1] == 1u);
+            timer[1] == 1u && sched[1] == 1u);
+#ifdef BLOCK_SMP_HANDOFF
+  if (ipi[0] != 1u || ipi[1] != 2u ||
+      handoff[0] != 0u || handoff[1] != 1u) ok = 0;
+#else
+  if (ipi[0] != 1u || ipi[1] != 1u) ok = 0;
+#endif
 #else
   int ok = (r1[0] == 0x12u && slot[0] == 0x12u && done[0] == 0x12u &&
             hit[0] == 1u && miss[0] == 1u && priv[0] == 0u &&
@@ -1020,7 +1091,9 @@ static void block_smp_main(void) {
 #endif
   for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
     line_begin();
-#ifdef BLOCK_SMP_TIMER
+#ifdef BLOCK_SMP_HANDOFF
+    line_s("BLOCK HANDOFF core");
+#elif defined(BLOCK_SMP_TIMER)
     line_s("BLOCK SCHED core");
 #else
     line_s("BLOCK CACHE core");
@@ -1037,18 +1110,25 @@ static void block_smp_main(void) {
     line_s(" timer="); line_d(timer[i]);
     line_s(" ipi="); line_d(ipi[i]);
     line_s(" sched="); line_d(sched[i]);
+#ifdef BLOCK_SMP_HANDOFF
+    line_s(" handoff="); line_d(handoff[i]);
+#endif
 #endif
     line_end();
   }
   if (ok) {
-#ifdef BLOCK_SMP_TIMER
+#ifdef BLOCK_SMP_HANDOFF
+    line_begin(); line_s("BLOCK SMP HANDOFF PASS"); line_end();
+#elif defined(BLOCK_SMP_TIMER)
     line_begin(); line_s("BLOCK SMP SCHED PASS"); line_end();
 #else
     line_begin(); line_s("BLOCK SMP CACHE PASS"); line_end();
 #endif
     outl(0xF4, 0x10);
   } else {
-#ifdef BLOCK_SMP_TIMER
+#ifdef BLOCK_SMP_HANDOFF
+    line_begin(); line_s("BLOCK SMP HANDOFF FAIL"); line_end();
+#elif defined(BLOCK_SMP_TIMER)
     line_begin(); line_s("BLOCK SMP SCHED FAIL"); line_end();
 #else
     line_begin(); line_s("BLOCK SMP CACHE FAIL"); line_end();

@@ -31,6 +31,7 @@ jobs:
           sh tools/native_product_boot_gate.sh || exit 1
           sh tools/qgate64smpcache.sh || exit 1
           sh tools/qgate64smpsched.sh || exit 1
+          sh tools/qgate64smphandoff.sh || exit 1
           sh tools/settings_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
           sh tools/nannet_gate.sh || exit 1
           sh tools/nannet_link_gate.sh || exit 1

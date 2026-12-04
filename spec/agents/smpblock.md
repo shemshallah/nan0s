@@ -235,3 +235,40 @@ BLOCK SMP SCHED PASS
 
 `qgate64smpcache` (cache only) and `qgate64smpblock` (single block) remain
 green; the new gate is `tools/qgate64smpsched.sh`.
+
+## Cross-core handoff addendum (2026-12-04)
+
+CPU0 now publishes a block work item and wakes CPU1 by IPI; CPU1 runs the
+handed block under its own root.
+
+Shared descriptor at 0x53000:
+
+```
++0 seq   published sequence (0 = empty)
++4 pc    guest PC to dispatch
++8 done  sequence acknowledged by the AP
+```
+
+Flow:
+
+1. CPU1 sets `online=2` after its LAPIC is ready, enables interrupts and waits
+   for the wake IPI.
+2. CPU0 runs its own task 0/PC0, then publishes `{seq=1,pc=1,done=0}`,
+   `mfence`, and sends the wake IPI.
+3. CPU1 reads `pc`, dispatches it twice through its per-core cache and root,
+   and stores `done=seq`.
+4. CPU0 waits for `done`, sends the reschedule IPI, arms its timer and
+   self-IPIs.  CPU1 arms its timer and waits for `ipis>=2`.
+
+The transcript checks the handoff and the separate wake/reschedule IPIs:
+
+```
+BLOCK HANDOFF core0 pc=0 r1=0x12 slot=0x12 done=0x12 hit=1 miss=1 priv=0 timer=1 ipi=1 sched=1 handoff=0
+BLOCK HANDOFF core1 pc=1 r1=0x24 slot=0x24 done=0x24 hit=1 miss=1 priv=0 timer=1 ipi=2 sched=1 handoff=1
+BLOCK SMP HANDOFF PASS
+```
+
+The AP's r1=0x24 (not 0x12) and its private hit/miss counters prove it ran the
+handed block under its own CR3 root.  `qgate64smpblock`, `qgate64smpcache` and
+`qgate64smpsched` remain green; the new gate is
+`tools/qgate64smphandoff.sh`.
