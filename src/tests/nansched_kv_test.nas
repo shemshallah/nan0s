@@ -16,6 +16,10 @@
 ;       it on the destination only after commit
 ;   S12 a pending fence blocks a second migration; commit then allows it
 ;   S13 non-KV migration keeps the immediate enqueue path
+;   S14 KV placement fills HBM, then CXL, then PMEM through real nheap tiers
+;   S15 a remote PMEM KV task is skipped for a hotter remote task
+;   S16 a local PMEM KV task is still stealable
+;   S17 only remote PMEM tasks: the steal returns NSD_NONE
 ;
 ; The gate emits exactly O.  A failure prints one tag and halts.
 ;
@@ -33,6 +37,16 @@
 .equ ARENA     0x21000
 .equ NODEMAP   0x22000
 .equ DIST      0x22500
+.equ HCTX0     0x23000
+.equ HCTX1     0x23010
+.equ HCTX2     0x23020
+.equ HDESC0    0x23100
+.equ HDESC1    0x23200
+.equ HDESC2    0x23300
+.equ HLIST0    0x23400
+.equ HLIST1    0x23410
+.equ HLIST2    0x23420
+.equ HEAPS     0x23510
 .equ STACK     0x7000
 .equ TMP       0x7F00
 .equ SCR       0x7F10
@@ -40,6 +54,8 @@
 .org 0
 JMP @main
 .include "../lib/nansched_mp.nas"
+.include "../lib/nheap.nas"
+.include "../lib/nansched_kv.nas"
 
 main:
 MOVI r13,1
@@ -58,6 +74,10 @@ CALL @s10
 CALL @s11
 CALL @s12
 CALL @s13
+CALL @s14
+CALL @s15
+CALL @s16
+CALL @s17
 MOVI r1,79
 PUTC r1
 HALT
@@ -939,6 +959,335 @@ s13:
   MOVI r4,0
   MOVI r5,183
   CALL @kr_chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S14: real nheap tiers.  One 4 KiB page each in HBM/CXL/PMEM; placements of
+; task 0/1/2 must land in tier 0/1/2 and task 3 must fail when all are full.
+s14:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  CALL @heaps_init
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,0
+  MOVI r8,0
+  MOVI r9,0
+  CALL @task
+  MOVI r2,1
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,0
+  MOVI r8,0
+  MOVI r9,0
+  CALL @task
+  MOVI r2,2
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,0
+  MOVI r8,0
+  MOVI r9,0
+  CALL @task
+  MOVI r2,3
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,0
+  MOVI r8,0
+  MOVI r9,0
+  CALL @task
+
+  LA r1,#CTX
+  MOVI r2,0
+  MOVI r3,0x1000
+  MOVI r4,0
+  LA r5,#HEAPS
+  CALL @nkv_place
+  MOVI r2,0
+  MOVI r3,190
+  CALL @chk
+  LA r5,#ARENA
+  LD r1,r5,19
+  MOVI r2,0
+  MOVI r3,191
+  CALL @chk
+
+  LA r1,#CTX
+  MOVI r2,1
+  MOVI r3,0x1000
+  MOVI r4,0
+  LA r5,#HEAPS
+  CALL @nkv_place
+  MOVI r2,0
+  MOVI r3,192
+  CALL @chk
+  LA r5,#ARENA
+  LD r1,r5,39
+  MOVI r2,1
+  MOVI r3,193
+  CALL @chk
+
+  LA r1,#CTX
+  MOVI r2,2
+  MOVI r3,0x1000
+  MOVI r4,0
+  LA r5,#HEAPS
+  CALL @nkv_place
+  MOVI r2,0
+  MOVI r3,194
+  CALL @chk
+  LA r5,#ARENA
+  LD r1,r5,59
+  MOVI r2,2
+  MOVI r3,195
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,2
+  LA r3,#TMP
+  CALL @nsched_kv_get
+  MOVI r2,0
+  MOVI r3,196
+  CALL @chk
+  LA r3,#TMP
+  LD r1,r3,0
+  LA r2,0x300000
+  MOVI r3,197
+  CALL @chk
+
+  LA r1,#CTX
+  MOVI r2,3
+  MOVI r3,0x1000
+  MOVI r4,0
+  LA r5,#HEAPS
+  CALL @nkv_place
+  LA r2,0xFFFFFFFF
+  MOVI r3,198
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S15: the remote PMEM head is skipped; the hotter remote task behind it is
+; stolen instead.
+s15:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,100
+  MOVI r7,5
+  MOVI r8,0x1000
+  MOVI r9,0
+  CALL @task
+  LA r1,#CTX
+  MOVI r2,0
+  MOVI r3,2
+  CALL @nsched_kv_tier
+  MOVI r2,0
+  MOVI r3,200
+  CALL @chk
+  MOVI r2,1
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,100
+  MOVI r7,6
+  MOVI r8,0x1000
+  MOVI r9,0
+  CALL @task
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+  MOVI r2,0
+  MOVI r3,1
+  CALL @push
+
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_steal
+  MOVI r2,1
+  MOVI r3,201
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,202
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S16: a PMEM slab on the thief's own node is local and stealable.
+s16:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,100
+  MOVI r7,7
+  MOVI r8,0x1000
+  MOVI r9,1
+  CALL @task
+  LA r1,#CTX
+  MOVI r2,0
+  MOVI r3,2
+  CALL @nsched_kv_tier
+  MOVI r2,0
+  MOVI r3,203
+  CALL @chk
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_steal
+  MOVI r2,0
+  MOVI r3,204
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; S17: only a remote PMEM task exists, so nothing is stolen.
+s17:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,100
+  MOVI r7,8
+  MOVI r8,0x1000
+  MOVI r9,0
+  CALL @task
+  LA r1,#CTX
+  MOVI r2,0
+  MOVI r3,2
+  CALL @nsched_kv_tier
+  MOVI r2,0
+  MOVI r3,205
+  CALL @chk
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_steal
+  MOVI r2,0xFFFF
+  MOVI r3,206
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,207
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; heaps_init: one 4 KiB page in each of HBM (0x100000), CXL (0x200000) and
+; PMEM (0x300000), with the three context pointers at HEAPS.
+heaps_init:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  LA r1,#HCTX0
+  LA r2,#HDESC0
+  MOVI r3,8
+  LA r4,#HLIST0
+  MOVI r5,3
+  MOVI r6,1
+  CALL @nheap_init
+  MOVI r2,0
+  MOVI r3,184
+  CALL @chk
+  LA r1,#HCTX0
+  MOVI r2,0
+  MOVI r3,0
+  LA r4,0x100000
+  MOVI r5,0
+  MOVI r6,1
+  MOVI r7,0
+  CALL @nheap_add
+  MOVI r2,0
+  MOVI r3,185
+  CALL @chk
+
+  LA r1,#HCTX1
+  LA r2,#HDESC1
+  MOVI r3,8
+  LA r4,#HLIST1
+  MOVI r5,3
+  MOVI r6,1
+  CALL @nheap_init
+  MOVI r2,0
+  MOVI r3,186
+  CALL @chk
+  LA r1,#HCTX1
+  MOVI r2,0
+  MOVI r3,0
+  LA r4,0x200000
+  MOVI r5,0
+  MOVI r6,1
+  MOVI r7,0
+  CALL @nheap_add
+  MOVI r2,0
+  MOVI r3,187
+  CALL @chk
+
+  LA r1,#HCTX2
+  LA r2,#HDESC2
+  MOVI r3,8
+  LA r4,#HLIST2
+  MOVI r5,3
+  MOVI r6,1
+  CALL @nheap_init
+  MOVI r2,0
+  MOVI r3,188
+  CALL @chk
+  LA r1,#HCTX2
+  MOVI r2,0
+  MOVI r3,0
+  LA r4,0x300000
+  MOVI r5,0
+  MOVI r6,1
+  MOVI r7,0
+  CALL @nheap_add
+  MOVI r2,0
+  MOVI r3,189
+  CALL @chk
+
+  LA r5,#HEAPS
+  LA r6,#HCTX0
+  ST r6,r5,0
+  LA r6,#HCTX1
+  ST r6,r5,1
+  LA r6,#HCTX2
+  ST r6,r5,2
   ADDI r14,r14,-9
   LD r15,r14,0
   RET

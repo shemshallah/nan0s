@@ -10,7 +10,9 @@
 #   - SLIT order: nearest node before farther nodes, ties by node id, then
 #     next-nearest, with deadline slack still outranking distance;
 #   - KV migration drains the source, fences the new epoch, and commit starts
-#     the task on the destination with retargeted slab/node metadata.
+#     the task on the destination with retargeted slab/node metadata;
+#   - tier-aware KV placement through real nheap HBM/CXL/PMEM heaps, and a
+#     steal that keeps cold remote PMEM slabs on their home node.
 #
 # On success the gate emits exactly O.
 set -eu
@@ -28,13 +30,15 @@ fail() {
 }
 
 [ -f src/lib/nansched_mp.nas ] || fail "missing src/lib/nansched_mp.nas"
+[ -f src/lib/nansched_kv.nas ] || fail "missing src/lib/nansched_kv.nas"
+[ -f src/lib/nheap.nas ] || fail "missing src/lib/nheap.nas"
 [ -f src/tests/nansched_kv_test.nas ] || fail "missing test image"
 
 for sym in NSD_T_KVSLAB NSD_T_KVBYTES NSD_T_KVNODE NSD_T_KVEPOCH \
-           NSD_T_KVOWNER NSD_T_KVFENCE NSD_C_NODEMAP NSD_C_KVSTEALS \
-           NSD_C_DISTMAP NSD_C_NODES NSD_C_KVMIGS nsched_kv nsched_kv_get \
-           nsched_kv_read nsched_kv_commit nsched_node_map nsched_cpu_node \
-           nsched_node_dist nsd_steal_node; do
+           NSD_T_KVOWNER NSD_T_KVFENCE NSD_T_KVFLAGS NSD_C_NODEMAP \
+           NSD_C_KVSTEALS NSD_C_DISTMAP NSD_C_NODES NSD_C_KVMIGS nsched_kv \
+           nsched_kv_get nsched_kv_read nsched_kv_commit nsched_kv_tier \
+           nsched_node_map nsched_cpu_node nsched_node_dist nsd_steal_node; do
   grep -q "^\.equ $sym \|^$sym:" src/lib/nansched_mp.nas || \
     fail "missing $sym"
 done
@@ -42,6 +46,7 @@ done
 # a map keep the exact FIFO head steal.
 grep -q '@nsd_st_legacy' src/lib/nansched_mp.nas || \
   fail "missing legacy FIFO fallback"
+grep -q '^nkv_place:' src/lib/nansched_kv.nas || fail "missing nkv_place"
 
 if ! make -s -C aarch64/android nan_cli 2> "$T/make.err"; then
   if [ -x ./aarch64/android/nan_cli ]; then
@@ -69,8 +74,8 @@ grep -q '^check: 0 mismatches$' "$T/check.err" || {
   fail "assembler round-trip"
 }
 for sym in nsched_kv nsched_kv_get nsched_kv_read nsched_kv_commit \
-           nsched_node_map nsched_cpu_node nsched_node_dist nsched_steal \
-           nsd_steal_node; do
+           nsched_kv_tier nsched_node_map nsched_cpu_node nsched_node_dist \
+           nsched_steal nsd_steal_node; do
   grep -q "^$sym " "$T/labels" || fail "missing image symbol $sym"
 done
 timeout 60 ./aarch64/android/nan_cli --img "$T/t.nan" --mem 64 \

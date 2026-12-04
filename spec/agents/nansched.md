@@ -309,9 +309,11 @@ whose `KVNODE` equals the thief's node:
 2. pass 2 accepts any deadline (expired tasks still migrate by node).
 
 A match is removed from the victim queue under its lock, enqueued on the
-thief, and counted in `C_KVSTEALS`.  If both passes miss -- or no node map is
-configured -- the original FIFO head loop runs unchanged, so legacy contexts
-keep their exact steal order and counters.
+thief, and counted in `C_KVSTEALS`.  With a node map but no distance matrix,
+a miss falls back to the original FIFO head loop.  With a distance matrix the
+scan has already covered every reachable node, so a miss returns `NSD_NONE`
+instead of blind-FIFO stealing from an excluded node; contexts without a node
+map keep the exact legacy FIFO order and counters.
 
 `src/tests/nansched_kv_test.nas` / `tools/nansched_kv_gate.sh` prove six
 scenarios: same-node task with slack past an older other-node head; expired
@@ -334,9 +336,11 @@ the importer can pass the distance area and node count directly.
 2. every other reachable node by ascending `(distance, node id)` -- a full
    pass 1 over that order (live tasks anywhere beat expired tasks), then a
    full pass 2 over the same order;
-3. legacy FIFO head steal if no node produces an eligible task.
+3. if every reachable node misses, `NSD_NONE` -- a configured distance matrix
+   never falls back to a blind FIFO steal from an excluded node.
 
-A missing node map or distance matrix keeps the previous behavior exactly.
+A missing node map, or a node map without a distance matrix, keeps the earlier
+local + FIFO behavior exactly.
 
 `src/tests/nansched_kv_test.nas` S7-S10 prove the 4-node asymmetric cases:
 nearest-over-farther and the lower-id tie-break; continuation to the
@@ -381,3 +385,29 @@ committed new generation before the task is actually queued.  Tasks with
 old-generation reads, stale uncommitted reads, BUSY remigration while fenced,
 idempotent commit without a duplicate enqueue, node retargeting, and the
 non-KV compatibility path.  The KV gate emits exactly `O`.
+
+## Tier-aware KV placement (2026-12-04)
+
+Task KV flags (`+19`) use bits 0..1 for the placement tier
+(`0=HBM`, `1=CXL`, `2=PMEM`, `3=reclaim`); `nsched_kv_tier` updates them
+without disturbing the other flag bits.  `src/lib/nansched_kv.nas` binds the
+scheduler to real `nheap` contexts:
+
+```
+nkv_place(ctx,id,bytes,node,heaps[3]) -> 0/-1
+```
+
+`nkv_place` rounds the byte count up to 4 KiB pages, tries the HBM, CXL and
+PMEM heaps in order, then records the slab base, bytes, node and tier in the
+task.  It returns `-1` when every tier is full.  The heaps are caller-owned,
+so the placement budget is the union of the extents added to each tier.
+
+The steal scan now rejects a tier-2 (PMEM) task whose KV node differs from the
+thief's node: the cold slab stays on its home node even when the task is
+stealable.  A PMEM task whose KV node equals the thief's node is local and can
+be stolen normally.
+
+`nansched_kv_test` S14-S17 cover a real one-page-per-tier fallback
+(tier 0 -> 1 -> 2 with slab bases 0x100000/0x200000/0x300000 and an all-full
+failure), a remote PMEM head skipped for a hotter remote task behind it, a
+local PMEM steal, and a remote-only PMEM queue returning `NSD_NONE`.

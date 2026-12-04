@@ -83,6 +83,7 @@
 ;   nsched_deadline(ctx,id,value) -> 0/3
 ;   nsched_kv(ctx,id,slab,bytes,node) -> 0/3
 ;   nsched_kv_get(ctx,id,out3) -> 0/3
+;   nsched_kv_tier(ctx,id,tier) -> 0/3
 ;   nsched_kv_read(ctx,id,epoch,out3) -> 0/5/3
 ;   nsched_kv_commit(ctx,id,epoch) -> 0/5/3
 ;   nsched_node_map(ctx,base) / nsched_cpu_node(ctx,cpu,node) -> 0/3
@@ -934,6 +935,31 @@ nsched_kv:
   MOVI r1,0
   RET
 nsd_kv_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_kv_tier ctx,id,tier -> 0/3.  tier 0=HBM 1=CXL 2=PMEM 3=reclaim.
+nsched_kv_tier:
+  CMP r1,r0
+  JMP[EQ] @nsd_kvt_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_kvt_bad
+  MOVI r6,3
+  CMP r3,r6
+  JMP[GT] @nsd_kvt_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  LD r7,r6,#NSD_T_KVFLAGS
+  SHR r7,r7,2
+  SHL r7,r7,2
+  BOOL.14 r7,r7,r3
+  ST r7,r6,#NSD_T_KVFLAGS
+  MOVI r1,0
+  RET
+nsd_kvt_bad:
   MOVI r1,#NSD_BAD
   RET
 
@@ -1835,6 +1861,7 @@ nsd_steal_node:
   ST r2,r14,2
   ST r3,r14,3
   ST r4,r14,4
+  ST r5,r14,12
   LD r5,r1,#NSD_C_TICK
   ST r5,r14,5
   MOVI r6,1
@@ -1888,6 +1915,19 @@ sn_walk:
   LD r4,r14,4
   CMP r3,r4
   JMP[NE] @sn_walk_next
+  ; remote PMEM KV is not stolen: keep the cold slab on its home node
+  LD r3,r14,9
+  LD r3,r3,#NSD_T_KVFLAGS
+  MOVI r4,3
+  BOOL.8 r3,r3,r4
+  MOVI r4,2
+  CMP r3,r4
+  JMP[NE] @sn_tier_ok
+  LD r3,r14,4
+  LD r4,r14,12
+  CMP r3,r4
+  JMP[NE] @sn_walk_next
+sn_tier_ok:
   LD r3,r14,3
   MOVI r4,1
   CMP r3,r4
@@ -1939,7 +1979,9 @@ sn_out:
 ; ---------------------------------------------------------------------------
 ; nsched_steal ctx,cpu -> id / NSD_NONE / NSD_BAD.  The thief must be empty.
 ; With a node map it first steals a same-node task with deadline slack, then
-; any same-node task, then falls back to the legacy FIFO head.
+; any same-node task.  With a distance matrix it scans every reachable node
+; and never blind-FIFOs a task from an excludable node; without a distance
+; matrix it falls back to the legacy FIFO head.
 nsched_steal:
   ST r15,r14,0
   ADDI r14,r14,#NSD_FRAME
@@ -1980,6 +2022,7 @@ nsched_steal:
   LD r2,r14,9
   MOVI r3,1
   LD r4,r14,16
+  LD r5,r14,16
   CALL @nsd_steal_node
   MOVI r4,#NSD_NONE
   CMP r1,r4
@@ -1988,6 +2031,7 @@ nsched_steal:
   LD r2,r14,9
   MOVI r3,2
   LD r4,r14,16
+  LD r5,r14,16
   CALL @nsd_steal_node
   MOVI r4,#NSD_NONE
   CMP r1,r4
@@ -2075,6 +2119,7 @@ nsd_st_rank_done:
   LD r2,r14,9
   LD r3,r14,19
   LD r4,r14,21
+  LD r5,r14,16
   CALL @nsd_steal_node
   MOVI r4,#NSD_NONE
   CMP r1,r4
@@ -2084,7 +2129,7 @@ nsd_st_mode_done:
   LD r3,r14,19
   MOVI r4,1
   CMP r3,r4
-  JMP[NE] @nsd_st_legacy
+  JMP[NE] @nsd_st_none
   MOVI r3,2
   ST r3,r14,19
   JMP @nsd_st_mode

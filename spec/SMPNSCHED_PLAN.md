@@ -107,3 +107,15 @@ immediate enqueue path.
 
 `nansched_kv_gate` S11-S13 prove the drain/fence/commit/start handoff, BUSY
 remigration, idempotent commit, node retargeting and non-KV compatibility.
+
+## Tier-aware KV placement (2026-12-04)
+
+KV flags bits 0..1 carry the tier (`nsched_kv_tier`).  `nansched_kv.nas`
+provides `nkv_place`, which rounds bytes to 4 KiB pages and tries real nheap
+HBM -> CXL -> PMEM contexts, recording slab/bytes/node/tier and failing when
+all tiers are full.
+
+The steal scan skips a PMEM task whose KV node is remote; with a distance
+matrix it scans every reachable node and returns `NSD_NONE` rather than
+blind-FIFO stealing from an excluded node.  `nansched_kv_gate` S14-S17 prove
+the tier fallback, remote skip, local PMEM steal and remote-only case.
