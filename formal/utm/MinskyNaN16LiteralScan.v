@@ -7055,6 +7055,12 @@ Proof.
   apply scan_lt_2048_lt_two32. lia.
 Qed.
 
+Lemma scan_succ_lt_two32_184 :
+  forall j, j < 184 -> j + 1 < 2 ^ 32.
+Proof.
+  intros j Hj. apply scan_lt_2048_lt_two32. lia.
+Qed.
+
 Lemma scan_mod32N_succ_184 :
   forall j, j < 184 ->
     mod32N (N.add (N.of_nat j) (N.of_nat 1)) = N.of_nat (j + 1).
