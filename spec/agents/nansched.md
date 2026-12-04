@@ -227,3 +227,33 @@ safety check because F2 mirrors their field offsets and consumes their ABI.
 - Add the per-task KV/NUMA fields and a same-node steal preference (F3/F6).
 - Widen affinity to the 4096-core bitmap and pull `NC_NODE` hints (F3/F4).
 - Add speculative admission and generation handoff (F13/F5).
+
+## F1 AP substrate addendum (2026-12-04)
+
+The F1 AP runtime now has a per-CPU NanCore-style record and task-frame
+substrate at:
+
+```
+0x60000 + cpu*0x100   record: +5 trap-frame base, +14/+15 queue, +27 count,
+                              +32 current
+0x61000 + (cpu*2+t)*0x100  task frame: state,next,pc,r1,r2,r3,count,magic
+```
+
+`nsch_switch(ci,t)` saves the per-core state page (r1/r2/r3) into the current
+task frame, sets `current`, loads the next task's frame into the page, runs
+its block twice and stores the updated frame.  Two tasks per CPU (PC0 +1 and
+PC1 +2) are switched A->B->A on both real APs; the second A run resumes from
+the saved r1, proving the trap-frame round-trip.
+
+`qgate64smpnsch` expects:
+
+```
+BLOCK NSCH core0 cur=0 a=0x14 b=0x34 ac=2 bc=1 timer=1 ipi=1
+BLOCK NSCH core1 cur=0 a=0x24 b=0x44 ac=2 bc=1 timer=1 ipi=1
+BLOCK SMP NSCH PASS
+```
+
+The substrate keeps policy out of the C runtime: the existing `nsched_*`
+NaN layer owns budget/deadline/steal/affinity decisions and can write the same
+record fields.  The remaining integration is to execute the NaN `nsched_*`
+functions on the APs rather than only the substrate record.

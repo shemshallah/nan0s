@@ -33,6 +33,7 @@ jobs:
           sh tools/qgate64smpsched.sh || exit 1
           sh tools/qgate64smphandoff.sh || exit 1
           sh tools/qgate64smpframe.sh || exit 1
+          sh tools/qgate64smpnsch.sh || exit 1
           sh tools/qgate64smpreload.sh || exit 1
           sh tools/settings_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }
           sh tools/nannet_gate.sh || exit 1

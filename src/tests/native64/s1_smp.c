@@ -67,6 +67,11 @@ static struct block_work *block_work_ptr(void) {
   return (struct block_work *)(uintptr_t)BLOCK_WORK_ADDR;
 }
 #endif
+#ifdef BLOCK_SMP_NSCHED
+#define NSCH_REC_BASE  0x60000UL
+#define NSCH_TASK_BASE 0x61000UL
+#define NSCH_MAGIC     0x4E534348u   /* "NSCH" */
+#endif
 #ifdef BLOCK_SMP_FRAME
 #define BLOCK_GDT_BASE   0x54000UL
 #define BLOCK_GDT_PTR    0x54200UL
@@ -665,6 +670,10 @@ static void block_wait_ipi(uint32_t ci);
 #ifdef BLOCK_SMP_FRAME
 static void block_cpu_init(uint32_t ci);
 #endif
+#ifdef BLOCK_SMP_NSCHED
+static void nsch_init(uint32_t ci);
+static void nsch_switch(uint32_t ci, uint32_t t);
+#endif
 
 static int start_ap(int ci) {
   Cpu *c = &g_cpu[ci];
@@ -902,7 +911,12 @@ static void ap_main_entry(uint32_t ci) {
   block_wait_ipi_count(ci, 2u);
 #endif
 #else
-#ifdef BLOCK_SMP_CACHE
+#ifdef BLOCK_SMP_NSCHED
+  nsch_init(ci);
+  nsch_switch(ci, 0);
+  nsch_switch(ci, 1);
+  nsch_switch(ci, 0);
+#elif defined(BLOCK_SMP_CACHE)
   block_run_task(ci, 1);
 #else
   ((void (*)(void))(uintptr_t)BLOCK_ADDR)();
@@ -1058,6 +1072,55 @@ static void block_run_task(uint32_t ci, uint32_t pc) {
   c->task[0].state = 3;
   c->cur = 0xFFFFFFFFu;
 }
+#ifdef BLOCK_SMP_NSCHED
+/* Per-CPU NanCore-style record and two task frames.  The fog is the
+ * substrate queue: current (+32), head/tail (+14/+15), count (+27) and the
+ * trap-frame base (+5).  Task frames hold pc/r1/r2/r3 and a run count; the
+ * NaN nsched_* policy above this layer owns budget/deadline/steal decisions. */
+static volatile uint32_t *nsch_rec(uint32_t ci) {
+  return (volatile uint32_t *)(uintptr_t)(NSCH_REC_BASE + (uint64_t)ci * 0x100u);
+}
+static volatile uint32_t *nsch_task(uint32_t ci, uint32_t t) {
+  return (volatile uint32_t *)(uintptr_t)(NSCH_TASK_BASE +
+      ((uint64_t)ci * 2u + t) * 0x100u);
+}
+static void nsch_init(uint32_t ci) {
+  volatile uint32_t *rec = nsch_rec(ci);
+  for (uint32_t i = 0; i < 64u; i++) rec[i] = 0;
+  rec[5] = (uint32_t)(NSCH_TASK_BASE + (uint64_t)ci * 2u * 0x100u);
+  rec[14] = 0; rec[15] = 1; rec[27] = 2; rec[32] = 0xFFFFFFFFu;
+  for (uint32_t t = 0; t < 2u; t++) {
+    volatile uint32_t *p = nsch_task(ci, t);
+    for (uint32_t i = 0; i < 16u; i++) p[i] = 0;
+    p[0] = 1; p[1] = (t == 0) ? 1u : 0xFFFFFFFFu;
+    p[2] = t; p[6] = 0; p[7] = NSCH_MAGIC;
+    p[3] = (t == 0) ? (0x10u + (ci << 4)) : (0x30u + (ci << 4));
+    p[4] = (t == 0) ? (0x100u + ci) : (0x120u + ci);
+    p[5] = (t == 0) ? (0x200u + ci) : (0x220u + ci);
+  }
+}
+static void nsch_switch(uint32_t ci, uint32_t t) {
+  volatile uint32_t *rec = nsch_rec(ci);
+  uint32_t cur = rec[32];
+  if (cur != 0xFFFFFFFFu && cur < 2u) {
+    volatile uint32_t *p = nsch_task(ci, cur);
+    p[3] = block_rd32(0x50004u);
+    p[4] = block_rd32(0x50008u);
+    p[5] = block_rd32(0x5000Cu);
+  }
+  volatile uint32_t *n = nsch_task(ci, t);
+  rec[32] = t;
+  *(volatile uint32_t *)(uintptr_t)0x50004u = n[3];
+  *(volatile uint32_t *)(uintptr_t)0x50008u = n[4];
+  *(volatile uint32_t *)(uintptr_t)0x5000Cu = n[5];
+  block_dispatch(n[2]);
+  block_dispatch(n[2]);
+  n[3] = block_rd32(0x50004u);
+  n[4] = block_rd32(0x50008u);
+  n[5] = block_rd32(0x5000Cu);
+  n[6] = n[6] + 1u;
+}
+#endif
 #endif
 #ifdef BLOCK_SMP_TIMER
 static void block_timer_arm(uint32_t ci) {
@@ -1179,7 +1242,12 @@ static void block_smp_main(void) {
   /* CPU0 dispatches PC 0 twice under its root.  The APs are already running
    * (or finished) their own dispatch under their roots. */
   block_set_cr3(BLOCK_ROOT_BASE);
-#ifdef BLOCK_SMP_CACHE
+#ifdef BLOCK_SMP_NSCHED
+  nsch_init(0);
+  nsch_switch(0, 0);
+  nsch_switch(0, 1);
+  nsch_switch(0, 0);
+#elif defined(BLOCK_SMP_CACHE)
   block_run_task(0, 0);
 #else
   ((void (*)(void))(uintptr_t)BLOCK_ADDR)();
@@ -1231,6 +1299,46 @@ static void block_smp_main(void) {
   }
 
 #ifdef BLOCK_SMP_CACHE
+#ifdef BLOCK_SMP_NSCHED
+  uint32_t a1[BLOCK_CPUS], b1[BLOCK_CPUS], ac[BLOCK_CPUS], bc[BLOCK_CPUS];
+  uint32_t cur[BLOCK_CPUS];
+  for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
+    volatile uint32_t *ra = nsch_task(i, 0);
+    volatile uint32_t *rb = nsch_task(i, 1);
+    volatile uint32_t *rec = nsch_rec(i);
+    a1[i] = ra[3]; b1[i] = rb[3];
+    ac[i] = ra[6]; bc[i] = rb[6];
+    cur[i] = rec[32];
+  }
+  int ok = (cur[0] == 0u && cur[1] == 0u &&
+            a1[0] == 0x14u && b1[0] == 0x34u && ac[0] == 2u && bc[0] == 1u &&
+            a1[1] == 0x24u && b1[1] == 0x44u && ac[1] == 2u && bc[1] == 1u &&
+            gp(0x100u) == 0x14u && gp(0x200u) == 0x14u &&
+            gp(0x101u) == 0x24u && gp(0x201u) == 0x24u &&
+            gp(0x120u) == 0x34u && gp(0x220u) == 0x34u &&
+            gp(0x121u) == 0x44u && gp(0x221u) == 0x44u &&
+            g_cpu[0].timer_ok == 1u && g_cpu[1].timer_ok == 1u &&
+            g_cpu[0].ipis == 1u && g_cpu[1].ipis == 1u);
+  for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
+    line_begin();
+    line_s("BLOCK NSCH core"); line_d(i);
+    line_s(" cur="); line_d(cur[i]);
+    line_s(" a="); line_h(a1[i]);
+    line_s(" b="); line_h(b1[i]);
+    line_s(" ac="); line_d(ac[i]);
+    line_s(" bc="); line_d(bc[i]);
+    line_s(" timer="); line_d(g_cpu[i].timer_ok);
+    line_s(" ipi="); line_d(g_cpu[i].ipis);
+    line_end();
+  }
+  if (ok) {
+    line_begin(); line_s("BLOCK SMP NSCH PASS"); line_end();
+    outl(0xF4, 0x10);
+  } else {
+    line_begin(); line_s("BLOCK SMP NSCH FAIL"); line_end();
+    outl(0xF4, 0x11);
+  }
+#else
   uint32_t r1[BLOCK_CPUS], slot[BLOCK_CPUS], done[BLOCK_CPUS];
   uint32_t hit[BLOCK_CPUS], miss[BLOCK_CPUS], priv[BLOCK_CPUS];
   for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
@@ -1371,6 +1479,7 @@ static void block_smp_main(void) {
 #endif
     outl(0xF4, 0x11);
   }
+#endif
 #else
   uint32_t r1[BLOCK_CPUS], slot[BLOCK_CPUS], done[BLOCK_CPUS];
   for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
