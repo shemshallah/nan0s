@@ -45,6 +45,7 @@ jobs:
           sh tools/ncscale_next_gate.sh || exit 1
           sh tools/nagent_sched_gate.sh || exit 1
           sh tools/nagent_chain_gate.sh || exit 1
+          sh tools/nagent_wref_gate.sh || exit 1
           sh tools/qgate64smpnsch.sh || exit 1
           sh tools/qgate64smpreload.sh || exit 1
           sh tools/settings_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }

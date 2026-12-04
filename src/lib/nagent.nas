@@ -76,6 +76,7 @@
 ;   nagent_budget_set  r1=id r2=budget r3=deadline -> 0/2/3
 ;   nagent_dest_set    r1=cpu r2=cpu_gen r3=node r4=node_gen -> 0/2
 ;   nagent_ck_seal     r1=storage r2=words -> hash / 0
+;   nagent_wref        r1=weight root -> refcount
 
 .equ NAG_TAB        0x348000
 .equ NAG_MAX        32
@@ -406,6 +407,64 @@ ncc_out:
   RET
 
 ; ---------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
+; weight-root refcounts (32 slots of [root,count] at 0x6900)
+nag_rref_add:
+  CMP r1,r0
+  JMP[EQ] @rref_fail
+  LA r3,0x6900
+  MOVI r4,32
+rref_l:
+  CMP r4,r0
+  JMP[EQ] @rref_fail
+  LD r5,r3,0
+  CMP r5,r1
+  JMP[EQ] @rref_hit
+  CMP r5,r0
+  JMP[EQ] @rref_new
+  ADDI r3,r3,2
+  SUB r4,r4,r13
+  JMP @rref_l
+rref_hit:
+  LD r5,r3,1
+  ADD r5,r5,r13
+  ST r5,r3,1
+  MOVI r1,0
+  RET
+rref_new:
+  ST r1,r3,0
+  MOVI r5,1
+  ST r5,r3,1
+  MOVI r1,0
+  RET
+rref_fail:
+  LA r1,0xFFFFFFFF
+  RET
+
+; nagent_wref r1=weight root -> refcount or 0
+nagent_wref:
+  CMP r1,r0
+  JMP[EQ] @wref_no
+  LA r3,0x6900
+  MOVI r4,32
+wref_l:
+  CMP r4,r0
+  JMP[EQ] @wref_no
+  LD r5,r3,0
+  CMP r5,r1
+  JMP[EQ] @wref_hit
+  CMP r5,r0
+  JMP[EQ] @wref_no
+  ADDI r3,r3,2
+  SUB r4,r4,r13
+  JMP @wref_l
+wref_hit:
+  LD r1,r3,1
+  RET
+wref_no:
+  MOVI r1,0
+  RET
+
 ; nagent_init - clear the agent table and publish generation 1 destinations.
 nagent_init:
   LA r1,#NAG_TAB
@@ -438,6 +497,16 @@ nag_i_g2l:
   SUB r2,r2,r13
   JMP @nag_i_g2l
 nag_i_done:
+  LA r1,0x6900
+  MOVI r2,64
+nag_i_rref:
+  CMP r2,r0
+  JMP[EQ] @nag_i_rrdone
+  ST r0,r1,0
+  ADD r1,r1,r13
+  SUB r2,r2,r13
+  JMP @nag_i_rref
+nag_i_rrdone:
   MOVI r1,0
   RET
 
@@ -898,6 +967,11 @@ nagent_roots:
   JMP[NE] @nrt_immut
   JMP @nrt_kv
 nrt_w_set:
+  ST r2,r14,2
+  ADD r1,r2,r0
+  CALL @nag_rref_add
+  LD r1,r14,4
+  LD r2,r14,2
   ST r2,r1,#NAG_WROOT_F
 nrt_kv:
   LD r1,r14,4
@@ -1560,6 +1634,12 @@ nfk_roots:
   LD r2,r14,6
   LD r3,r1,#NAG_WROOT_F
   ST r3,r2,#NAG_WROOT_F
+  ST r3,r14,10
+  ADD r1,r3,r0
+  CALL @nag_rref_add
+  LD r1,r14,4
+  LD r2,r14,6
+  LD r3,r14,10
   LD r3,r1,#NAG_KVROOT_F
   CMP r3,r0
   JMP[EQ] @nfk_trace
