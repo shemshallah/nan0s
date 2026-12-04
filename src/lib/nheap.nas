@@ -8,7 +8,12 @@
 ; Context (8 words):
 ;   +0 desc_base   +1 desc_capacity  +2 desc_used
 ;   +3 list_base   +4 list_entries   +5 node_count
-;   +6 size_count  +7 reserved
+;   +6 size_count  +7 counters block (0 = disabled)
+;
+; Optional counters block (nheap_counters): 6 words per node:
+;   +0 free_lo +1 free_hi   +2 used_lo +3 used_hi
+;   +4 high_lo +5 high_hi   (high-water = peak used bytes)
+; nheap_add/alloc/free update them only when ctx+7 is non-zero.
 ;
 ; Descriptor (8 words):
 ;   +0 next  +1 base_lo +2 base_hi +3 count_lo +4 count_hi
@@ -28,6 +33,11 @@
 ;   nheap_stats r1=ctx r2=node r3=size r4=out -> 0/-1
 ;               out[0..1]=free pages, out[2]=extents,
 ;               out[4..5]=free bytes
+;   nheap_counters r1=ctx r2=block r3=nodes -> 0/-1
+;               block is 6*nodes words; zeroes it and enables updates.
+;   nheap_counter_get r1=ctx r2=node r3=out(6) -> 0/-1
+;               out[0..1]=free bytes, out[2..3]=used bytes,
+;               out[4..5]=high-water used bytes.
 
 .include "n64.nas"
 
@@ -93,7 +103,137 @@ nh_init_done:
   MOVI r1,0
   RET
 
+; r1=ctx r2=node r3=bytes_lo r4=bytes_hi r5=mode -> 0.
+; mode 0 add free, 1 allocate (free-=, used+=, high=max),
+; mode 3 free (used-=, free+=, high=max).  No-op when counters are disabled.
+nh_cnt_update:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r1,r0
+  JMP[EQ] @nhcu_ok
+  LD r6,r1,7
+  CMP r6,r0
+  JMP[EQ] @nhcu_ok
+  MOVI r7,6
+  MUL r7,r2,r7
+  ADD r6,r6,r7
+  CMP r5,r0
+  JMP[EQ] @nhcu_add
+  MOVI r7,1
+  CMP r5,r7
+  JMP[EQ] @nhcu_alloc
+  ; mode 3: used -= bytes, then free += bytes
+  LD r1,r6,2
+  LD r2,r6,3
+  CALL @n64_sub
+  ST r1,r6,2
+  ST r2,r6,3
+  JMP @nhcu_add
+nhcu_alloc:
+  ; free -= bytes
+  LD r1,r6,0
+  LD r2,r6,1
+  CALL @n64_sub
+  ST r1,r6,0
+  ST r2,r6,1
+  ; used += bytes
+  LD r1,r6,2
+  LD r2,r6,3
+  CALL @n64_add
+  ST r1,r6,2
+  ST r2,r6,3
+  JMP @nhcu_high
+nhcu_add:
+  LD r1,r6,0
+  LD r2,r6,1
+  CALL @n64_add
+  ST r1,r6,0
+  ST r2,r6,1
+nhcu_high:
+  ; high-water = max(high, used)
+  LD r1,r6,4
+  LD r2,r6,5
+  LD r3,r6,2
+  LD r4,r6,3
+  CALL @n64_cmp
+  LA r7,0xFFFFFFFF
+  CMP r1,r7
+  JMP[NE] @nhcu_ok
+  LD r1,r6,2
+  LD r2,r6,3
+  ST r1,r6,4
+  ST r2,r6,5
+nhcu_ok:
+  MOVI r1,0
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; r1=ctx r2=counters block r3=node count -> 0/-1.
+nheap_counters:
+  CMP r1,r0
+  JMP[EQ] @nhc_fail
+  CMP r3,r0
+  JMP[EQ] @nhc_fail
+  LD r4,r1,5
+  CMP r3,r4
+  JMP[GT] @nhc_fail
+  ST r2,r1,7
+  CMP r2,r0
+  JMP[EQ] @nhc_ok
+  MOVI r5,6
+  MUL r6,r3,r5
+  ADD r6,r2,r6
+nhc_zero:
+  CMP r2,r6
+  JMP[GE] @nhc_ok
+  ST r0,r2,0
+  ADDI r2,r2,1
+  JMP @nhc_zero
+nhc_ok:
+  MOVI r1,0
+  RET
+nhc_fail:
+  LA r1,0xFFFFFFFF
+  RET
+
+; r1=ctx r2=node r3=out(6) -> 0/-1.
+nheap_counter_get:
+  CMP r1,r0
+  JMP[EQ] @nhcg_fail
+  LD r4,r1,7
+  CMP r4,r0
+  JMP[EQ] @nhcg_fail
+  LD r5,r1,5
+  CMP r2,r5
+  JMP[GE] @nhcg_fail
+  MOVI r6,6
+  MUL r6,r2,r6
+  ADD r4,r4,r6
+  LD r5,r4,0
+  ST r5,r3,0
+  LD r5,r4,1
+  ST r5,r3,1
+  LD r5,r4,2
+  ST r5,r3,2
+  LD r5,r4,3
+  ST r5,r3,3
+  LD r5,r4,4
+  ST r5,r3,4
+  LD r5,r4,5
+  ST r5,r3,5
+  MOVI r1,0
+  RET
+nhcg_fail:
+  LA r1,0xFFFFFFFF
+  RET
+
 nheap_add:
+  MOVI r8,0
+  JMP @nh_add_entry
+nheap_free:
+  MOVI r8,1
+nh_add_entry:
   ST r15,r14,0
   ADD r14,r14,r13
   ST r1,r0,#NH_TMP+0
@@ -103,6 +243,7 @@ nheap_add:
   ST r5,r0,#NH_TMP+4
   ST r6,r0,#NH_TMP+5
   ST r7,r0,#NH_TMP+6
+  ST r8,r0,#NH_TMP+13
 
   LD r1,r0,#NH_TMP+0
   LD r2,r0,#NH_TMP+1
@@ -157,6 +298,26 @@ nh_add_cnt_ok:
   LD r1,r0,#NH_TMP+9
   LD r2,r0,#NH_TMP+7
   ST r2,r1,0
+  ; counters: bytes = count * page_size; add or free mode
+  LD r1,r0,#NH_TMP+2
+  CALL @nh_pagesize
+  ST r1,r0,#NH_TMP+11
+  ST r2,r0,#NH_TMP+12
+  LD r1,r0,#NH_TMP+5
+  LD r2,r0,#NH_TMP+11
+  LD r3,r0,#NH_TMP+12
+  CALL @n64_mul32
+  ADD r3,r1,r0
+  ADD r4,r2,r0
+  LD r1,r0,#NH_TMP+0
+  LD r2,r0,#NH_TMP+1
+  MOVI r5,0
+  LD r6,r0,#NH_TMP+13
+  CMP r6,r0
+  JMP[EQ] @nh_add_cnt
+  MOVI r5,3
+nh_add_cnt:
+  CALL @nh_cnt_update
   MOVI r1,0
   JMP @nh_add_done
 nh_add_fail:
@@ -165,9 +326,6 @@ nh_add_done:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
-
-nheap_free:
-  JMP @nheap_add
 
 nheap_alloc:
   ST r15,r14,0
@@ -302,6 +460,21 @@ nh_alloc_fail:
   LA r1,0xFFFFFFFF
   JMP @nh_alloc_done
 nh_alloc_ok:
+  ; counters: free -= bytes, used += bytes, high-water = peak used
+  LD r1,r0,#NH_TMP+2
+  CALL @nh_pagesize
+  ST r1,r0,#NH_TMP+11
+  ST r2,r0,#NH_TMP+12
+  LD r1,r0,#NH_TMP+3
+  LD r2,r0,#NH_TMP+11
+  LD r3,r0,#NH_TMP+12
+  CALL @n64_mul32
+  ADD r3,r1,r0
+  ADD r4,r2,r0
+  LD r1,r0,#NH_TMP+0
+  LD r2,r0,#NH_TMP+1
+  MOVI r5,1
+  CALL @nh_cnt_update
   MOVI r1,0
 nh_alloc_done:
   SUB r14,r14,r13

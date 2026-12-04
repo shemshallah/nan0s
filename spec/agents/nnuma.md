@@ -226,3 +226,53 @@ the node-2 allocation succeeds.
 Remaining: put a node id on each scheduler task and make `nsched_steal`
 distance-aware (the hint APIs are already available).  CXL/PMEM tiers stay a
 separate item.
+
+## nheap counters/compaction addendum (2026-12-03)
+
+The next master item added two independent nheap features.
+
+Counters (`nheap.nas`):
+
+- `nheap_counters(ctx, block, nodes)` points ctx+7 at a caller-supplied
+  `6*nodes` word block and zeroes it.  Disabled when block=0 (the default).
+- Per node: free bytes, used bytes, and high-water used bytes, each 64-bit.
+- `nheap_add` adds free and raises high-water; `nheap_alloc` moves bytes from
+  free to used and raises high-water; `nheap_free` moves bytes back.  The
+  three paths share one `nh_cnt_update` helper; no behavior changes when
+  counters are disabled.
+- `nheap_counter_get(ctx, node, out)` returns free/used/high-water.
+
+Compaction (`nheap_compact.nas`):
+
+- `nheap_compact(ctx, node)` drains the node's 4K/2M/1G free lists into a
+  128-entry table, sorts by 64-bit base, merges adjacent extents, then
+  re-partitions each run into aligned 1G/2M/4K chunks.  It promotes at most
+  one 1G and one 2M chunk per merged run per call (bounded output table);
+  repeated calls promote more.
+- Descriptors are reused from the drained lists; extra descriptors are
+  allocated only when promotion creates more chunks than the node had
+  extents.  No descriptors cross nodes, and only the requested node's lists
+  are reset/relinked.
+- Free/used/high-water counters are unchanged because compaction only
+  rearranges free extents.
+- Temporary storage is 0x7A00..0x7FFF, below nnuma's 0x8000 scratch.
+
+Gate outputs:
+
+```
+$ sh tools/nheap_counter_gate.sh
+nheap_counter: PASS (16 MiB/2 GiB nodes, exact free/used/high-water, disable path)
+$ sh tools/nheap_compact_gate.sh
+nheap_compact: PASS (fragmented 4K -> 2M, 2M -> 1G, no cross-node merge, counters preserved)
+```
+
+Proof points: 16 MiB/2 GiB adds give exact free bytes; 4K/8-page allocations,
+a free, and the peak-used value match exactly; disabling counters makes
+`nheap_counter_get` fail while allocation still works.  Eight adjacent
+64-page 4K extents on node 0 become one 2M page and a 2M allocation succeeds;
+node 1's 4K extents are untouched until node 1 is compacted; eight adjacent
+64-page 2M extents plus node 1's 4K run become one 1G page and one 2M page, and
+the 1G allocation succeeds; node 0 free is 0 and node 1 free is 2 MiB after
+both allocations.
+
+The next nnuma item is CXL/PMEM and ACPI-reclaim tiers.
