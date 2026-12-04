@@ -229,3 +229,18 @@ with byte loads, maps it through `ncs_index`, and stores
 and marks all 4096 cores online, parses with shifts 8/10, spot-checks the
 cluster/package values, and proves a 16-bucket histogram of 256 cores each
 summing to exactly 4096.  No C is added.
+
+## Atomic READY claim (2026-12-04)
+
+`ncs_claim(index)` clears the READY bitmap bit through the existing
+`ncs_atom_andnot` CAS loop.  Only the caller whose CAS observed the bit set
+decrements `NCS_C_READY_N`, clears the record's READY mirror and returns 1.
+A claimant that observes the bit already clear returns 0; an invalid or
+offline index returns -1.  `ncs_ready_clear` remains the idempotent
+0/-1 variant.
+
+`ncscale_cluster_gate` extends the 4096-core test with two claim passes:
+the first sets and claims every core twice (one winner, one loser per core,
+ready count back to 0); the second sets and claims all 4096 cores and sums
+exactly 4096 winners; the nansmp CAS counter must have advanced.  A
+concurrent 2/4-CPU S1 race is the next item.

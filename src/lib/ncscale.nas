@@ -39,6 +39,8 @@
 ;   (type 9, 16 bytes), maps each id through ncs_index, and stores
 ;   x2apic>>cshift / x2apic>>pshift.  ncs_cluster_hist(hist,buckets)
 ;   histograms online cores by NR_CLUSTER.
+;   ncs_claim(index) atomically clears READY and returns 1 only to the
+;   single winner (0 if already claimed, -1 if bad/offline).
 ;
 ; Address space (word indices; one NaN word is 8 bytes):
 ;   0x3FF000  this library's 16-word context
@@ -864,6 +866,52 @@ ncs_rs_counted:
 ncs_rs_fail:
   LA r1,0xFFFFFFFF
 ncs_rs_out:
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; r1=index -> 1 winner / 0 already claimed / -1 bad or offline.
+; The ready bitmap bit is cleared with a nansmp CAS; only the caller whose
+; CAS observed the bit set decrements the ready count and returns 1.
+ncs_claim:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  ST r1,r14,1
+  CALL @ncs_rec
+  CMP r1,r0
+  JMP[EQ] @ncs_claim_fail
+  ST r1,r14,4
+  LD r1,r14,1
+  CALL @ncs_online_test
+  CMP r1,r0
+  JMP[EQ] @ncs_claim_fail
+  LD r1,r14,1
+  LA r2,#NCS_READY
+  CALL @ncs_bit
+  ST r1,r14,2
+  ST r2,r14,3
+  CALL @ncs_atom_andnot
+  ST r1,r14,5
+  LD r2,r14,3
+  BOOL.8 r3,r1,r2
+  CMP r3,r0
+  JMP[EQ] @ncs_claim_lost
+  LA r1,#NCS_CTX
+  ADDI r1,r1,#NCS_C_READY_N
+  LA r2,0xFFFFFFFF
+  CALL @nsp_fetch_add
+  LD r1,r14,4
+  ADDI r1,r1,#NR_FLAGS
+  MOVI r2,#NCS_F_READY
+  CALL @ncs_atom_andnot
+  MOVI r1,1
+  JMP @ncs_claim_out
+ncs_claim_lost:
+  MOVI r1,0
+  JMP @ncs_claim_out
+ncs_claim_fail:
+  LA r1,0xFFFFFFFF
+ncs_claim_out:
   ADDI r14,r14,-9
   LD r15,r14,0
   RET

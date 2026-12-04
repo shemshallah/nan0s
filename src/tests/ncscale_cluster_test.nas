@@ -242,6 +242,60 @@ hist_done:
   CMP r5,r2
   JMP[NE] @fail
 
+  ; ---- claim: 4096 cores, first claimant wins, second loses
+  MOVI r10,0
+claim1_loop:
+  MOVI r4,#NCORES
+  CMP r10,r4
+  JMP[GE] @claim1_done
+  ADD r1,r10,r0
+  CALL @ncs_ready_set
+  CMP r1,r0
+  JMP[NE] @fail
+  ADD r1,r10,r0
+  CALL @ncs_claim
+  MOVI r2,1
+  CMP r1,r2
+  JMP[NE] @fail
+  ADD r1,r10,r0
+  CALL @ncs_claim
+  CMP r1,r0
+  JMP[NE] @fail
+  ADDI r10,r10,1
+  JMP @claim1_loop
+claim1_done:
+  CALL @ncs_ready_count
+  CMP r1,r0
+  JMP[NE] @fail
+
+  ; ---- second pass: exactly one winner per core
+  MOVI r10,0
+  MOVI r11,0
+claim2_loop:
+  MOVI r4,#NCORES
+  CMP r10,r4
+  JMP[GE] @claim2_done
+  ADD r1,r10,r0
+  CALL @ncs_ready_set
+  CMP r1,r0
+  JMP[NE] @fail
+  ADD r1,r10,r0
+  CALL @ncs_claim
+  ADD r11,r11,r1
+  ADDI r10,r10,1
+  JMP @claim2_loop
+claim2_done:
+  MOVI r2,#NCORES
+  CMP r11,r2
+  JMP[NE] @fail
+  CALL @ncs_ready_count
+  CMP r1,r0
+  JMP[NE] @fail
+  LA r1,0x3FE001
+  LD r1,r1,0
+  CMP r1,r0
+  JMP[EQ] @fail
+
   MOVI r1,79
   PUTC r1
   HALT

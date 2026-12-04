@@ -7,7 +7,8 @@
 #   - every x2APIC id maps through ncs_index and gets cluster=id>>8 and
 #     package=id>>10 stored in its NanCore record (+25/+26);
 #   - all 4096 cores are online;
-#   - the cluster histogram is 16 buckets x 256 cores and sums to 4096.
+#   - the cluster histogram is 16 buckets x 256 cores and sums to 4096;
+#   - every core's READY bit has exactly one claimant winner and one loser.
 #
 # On success the gate emits exactly O.
 set -eu
@@ -27,13 +28,17 @@ fail() {
 [ -f src/lib/ncscale.nas ] || fail "missing src/lib/ncscale.nas"
 [ -f src/tests/ncscale_cluster_test.nas ] || fail "missing test image"
 for sym in NR_CLUSTER NR_PACKAGE ncs_madt_cluster ncs_cluster_hist \
-           ncs_set_cluster ncs_cluster; do
+           ncs_set_cluster ncs_cluster ncs_claim; do
   grep -q "^\.equ $sym \|^$sym:" src/lib/ncscale.nas || fail "missing $sym"
 done
 grep -q 'LDB r6,r1,0' src/lib/ncscale.nas || \
   fail "MADT parser does not read entry bytes"
 grep -q 'LDB r7,r1,1' src/lib/ncscale.nas || \
   fail "MADT parser does not read entry lengths"
+grep -q 'CALL @ncs_atom_andnot' src/lib/ncscale.nas || \
+  fail "claim does not go through the CAS helper"
+grep -q 'CALL @ncs_claim' src/tests/ncscale_cluster_test.nas || \
+  fail "test does not exercise ncs_claim"
 
 awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
   src/tests/ncscale_cluster_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
@@ -51,11 +56,11 @@ grep -q '^check: 0 mismatches$' "$T/check.err" || {
   cat "$T/check.err" >&2
   fail "assembler round-trip"
 }
-for sym in ncs_madt_cluster ncs_cluster_hist ncs_cluster ncs_init; do
+for sym in ncs_madt_cluster ncs_cluster_hist ncs_cluster ncs_claim ncs_init; do
   grep -q "^$sym " "$T/labels" || fail "missing image symbol $sym"
 done
 timeout 120 ./aarch64/android/nan_cli --img "$T/t.nan" --mem 64 \
-  --steps 50000000 --serial > "$T/out" 2> "$T/err" || true
+  --steps 100000000 --serial > "$T/out" 2> "$T/err" || true
 got=$(cat "$T/out")
 [ "$got" = "O" ] || {
   echo "--- nan_cli ---" >&2
