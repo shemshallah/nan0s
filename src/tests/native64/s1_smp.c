@@ -45,6 +45,14 @@
 #define BLOCK_CPUS       2
 extern const unsigned char block0[];
 extern const unsigned char block0_end[];
+#ifdef BLOCK_SMP_CACHE
+#define BLOCK_ADDR0      0x51000UL
+#define BLOCK_ADDR1      0x51100UL
+#define BLOCK_TABLE_ADDR 0x52000UL
+extern const unsigned char block1[];
+extern const unsigned char block1_end[];
+struct block_ent { uint32_t code; uint32_t size; };
+#endif
 #endif
 
 /* Guest data layout, mirrored by src/tests/nansmp_test.nas. */
@@ -554,6 +562,9 @@ static void run_cpu(int ci) {
 
 /* ------------------------------------------------------------- AP startup */
 static void ap_main_entry(uint32_t ci);
+#ifdef BLOCK_SMP_CACHE
+static void block_dispatch(uint32_t pc);
+#endif
 
 static int start_ap(int ci) {
   Cpu *c = &g_cpu[ci];
@@ -683,11 +694,25 @@ extern const unsigned char smp_tramp_blob_end[];
 static void init_guest(void) {
   for (uint32_t i = 0; i < GMEM_WORDS; i++) gmem[i] = 0;
 #ifdef BLOCK_SMP
+#ifdef BLOCK_SMP_CACHE
+  {
+    size_t b0 = (size_t)(block0_end - block0);
+    size_t b1 = (size_t)(block1_end - block1);
+    struct block_ent *t = (struct block_ent *)(uintptr_t)BLOCK_TABLE_ADDR;
+    if (b0 == 0 || b1 == 0 || b0 > 0x100u || b1 > 0x100u)
+      panic("bad cache blocks");
+    memcpy((void *)(uintptr_t)BLOCK_ADDR0, block0, b0);
+    memcpy((void *)(uintptr_t)BLOCK_ADDR1, block1, b1);
+    t[0].code = (uint32_t)BLOCK_ADDR0; t[0].size = (uint32_t)b0;
+    t[1].code = (uint32_t)BLOCK_ADDR1; t[1].size = (uint32_t)b1;
+  }
+#else
   {
     size_t bsz = (size_t)(block0_end - block0);
     if (bsz == 0 || bsz > BLOCK_STATE_SIZE) panic("bad block");
     memcpy((void *)(uintptr_t)BLOCK_ADDR, block0, bsz);
   }
+#endif
 #else
   size_t bytes = (size_t)(smp_nan_image_end - smp_nan_image);
   if (bytes % 8u || bytes / 8u > GMEM_WORDS) panic("bad NaN image");
@@ -746,7 +771,12 @@ static void ap_main_entry(uint32_t ci) {
    * SIPI.  Run the one shared immutable block and publish completion; IF
    * stays clear, so no AP-local timer/IPI is needed for this proof. */
   __atomic_store_n(&g_cpu[ci].online, 1u, __ATOMIC_RELEASE);
+#ifdef BLOCK_SMP_CACHE
+  block_dispatch(1);
+  block_dispatch(1);
+#else
   ((void (*)(void))(uintptr_t)BLOCK_ADDR)();
+#endif
   __atomic_store_n(&g_cpu[ci].finished, 1u, __ATOMIC_RELEASE);
   for (;;) __asm__ volatile("cli; hlt");
 #else
@@ -790,6 +820,13 @@ static void block_init_state(uint64_t s, uint32_t ci) {
   *(volatile uint32_t *)(uintptr_t)(s + 0x00C) = 0x200u + ci;      /* r3 */
   *(volatile uint32_t *)(uintptr_t)(s + 0x400) = 0;            /* FLAGM */
   *(volatile uint32_t *)(uintptr_t)(s + 0x404) = 0x1FFFFFu;    /* mask */
+#ifdef BLOCK_SMP_CACHE
+  *(volatile uint32_t *)(uintptr_t)(s + 0x408) = (uint32_t)BLOCK_TABLE_ADDR;
+  *(volatile uint32_t *)(uintptr_t)(s + 0x40C) = 0xFFFFFFFFu; /* cached pc */
+  *(volatile uint32_t *)(uintptr_t)(s + 0x410) = 0;           /* cached code */
+  *(volatile uint32_t *)(uintptr_t)(s + 0x414) = 0;           /* hits */
+  *(volatile uint32_t *)(uintptr_t)(s + 0x418) = 0;           /* misses */
+#endif
 }
 
 static inline void block_set_cr3(uint64_t root) {
@@ -798,10 +835,33 @@ static inline void block_set_cr3(uint64_t root) {
 static uint32_t block_rd32(uint32_t va) {
   return *(volatile uint32_t *)(uintptr_t)va;
 }
+#ifdef BLOCK_SMP_CACHE
+/* Per-core one-entry immutable-block cache.  The PC->code table and both code
+ * blocks are shared identity mappings; only this cache entry, the hit/miss
+ * counters and the CPU state live in the private 0x50000 page. */
+static void block_dispatch(uint32_t pc) {
+  volatile uint32_t *st = (volatile uint32_t *)(uintptr_t)0x50000u;
+  if (st[0x40C / 4] == pc) {
+    st[0x414 / 4]++;
+    ((void (*)(void))(uintptr_t)st[0x410 / 4])();
+    return;
+  }
+  const struct block_ent *t =
+      (const struct block_ent *)(uintptr_t)st[0x408 / 4];
+  st[0x40C / 4] = pc;
+  st[0x410 / 4] = t[pc].code;
+  st[0x418 / 4]++;
+  ((void (*)(void))(uintptr_t)t[pc].code)();
+}
+#endif
 
 static void block_smp_main(void) {
   serial_init();
+#ifdef BLOCK_SMP_CACHE
+  serial_puts("NAN0S BLOCK SMP CACHE x86_64\n");
+#else
   serial_puts("NAN0S BLOCK SMP x86_64\n");
+#endif
   pic_mask_all();
 
   lapic_map();
@@ -815,7 +875,12 @@ static void block_smp_main(void) {
   g_ncpu = (uint32_t)n;
 
   line_begin();
-  line_s("BLOCK SMP cpus="); line_d((uint32_t)n);
+#ifdef BLOCK_SMP_CACHE
+  line_s("BLOCK SMP CACHE cpus=");
+#else
+  line_s("BLOCK SMP cpus=");
+#endif
+  line_d((uint32_t)n);
   line_end();
   if (n != BLOCK_CPUS) panic("BLOCK SMP needs exactly 2 CPUs");
 
@@ -838,10 +903,15 @@ static void block_smp_main(void) {
   for (int i = 1; i < n; i++)
     if (start_ap(i) != 0) panic("AP did not come online");
 
-  /* CPU0 runs the same block under its own root.  The APs are already
-   * running (or finished) the block under their roots. */
+  /* CPU0 dispatches PC 0 twice under its root.  The APs are already running
+   * (or finished) their own dispatch under their roots. */
   block_set_cr3(BLOCK_ROOT_BASE);
+#ifdef BLOCK_SMP_CACHE
+  block_dispatch(0);
+  block_dispatch(0);
+#else
   ((void (*)(void))(uintptr_t)BLOCK_ADDR)();
+#endif
   __atomic_store_n(&g_cpu[0].finished, 1u, __ATOMIC_RELEASE);
 
   for (int i = 1; i < n; i++) {
@@ -856,6 +926,46 @@ static void block_smp_main(void) {
     if (!done) panic("AP block did not finish");
   }
 
+#ifdef BLOCK_SMP_CACHE
+  uint32_t r1[BLOCK_CPUS], slot[BLOCK_CPUS], done[BLOCK_CPUS];
+  uint32_t hit[BLOCK_CPUS], miss[BLOCK_CPUS], priv[BLOCK_CPUS];
+  for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
+    block_set_cr3(BLOCK_ROOT_BASE + (uint64_t)i * BLOCK_ROOT_SIZE);
+    r1[i] = block_rd32(0x50004u);
+    slot[i] = gp(0x100u + i);
+    done[i] = gp(0x200u + i);
+    hit[i] = block_rd32(0x50414u);
+    miss[i] = block_rd32(0x50418u);
+    priv[i] = 0;
+    for (uint32_t j = 0; j < 64u; j++)
+      if (*(volatile uint8_t *)(uintptr_t)(0x50800u + j)) priv[i] = 1;
+  }
+  block_set_cr3(BLOCK_ROOT_BASE);
+
+  int ok = (r1[0] == 0x12u && slot[0] == 0x12u && done[0] == 0x12u &&
+            hit[0] == 1u && miss[0] == 1u && priv[0] == 0u &&
+            r1[1] == 0x24u && slot[1] == 0x24u && done[1] == 0x24u &&
+            hit[1] == 1u && miss[1] == 1u && priv[1] == 0u);
+  for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
+    line_begin();
+    line_s("BLOCK CACHE core"); line_d(i);
+    line_s(" pc="); line_d(i);
+    line_s(" r1="); line_h(r1[i]);
+    line_s(" slot="); line_h(slot[i]);
+    line_s(" done="); line_h(done[i]);
+    line_s(" hit="); line_d(hit[i]);
+    line_s(" miss="); line_d(miss[i]);
+    line_s(" priv="); line_d(priv[i]);
+    line_end();
+  }
+  if (ok) {
+    line_begin(); line_s("BLOCK SMP CACHE PASS"); line_end();
+    outl(0xF4, 0x10);
+  } else {
+    line_begin(); line_s("BLOCK SMP CACHE FAIL"); line_end();
+    outl(0xF4, 0x11);
+  }
+#else
   uint32_t r1[BLOCK_CPUS], slot[BLOCK_CPUS], done[BLOCK_CPUS];
   for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
     block_set_cr3(BLOCK_ROOT_BASE + (uint64_t)i * BLOCK_ROOT_SIZE);
@@ -882,6 +992,7 @@ static void block_smp_main(void) {
     line_begin(); line_s("BLOCK SMP FAIL"); line_end();
     outl(0xF4, 0x11);
   }
+#endif
   for (;;) __asm__ volatile("cli; hlt");
 }
 #endif

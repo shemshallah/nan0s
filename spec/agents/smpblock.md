@@ -161,3 +161,48 @@ no_c_outside_tests: PASS (src outside src/tests is C-free)
    trap vector that saves the per-core state page, plus a CR3 generation
    word for block reload/TLB shootdown.  A migration gate can then move a
    guest context between the two roots and require the same result.
+
+## Per-core block cache addendum (2026-12-03)
+
+The next smpblock slice adds a shared `guest PC -> code` table and a per-core
+one-entry immutable-block cache.
+
+Layout:
+
+```
+0x51000  block 0 (PC 0, ADDI r1,r1,1)         159 bytes
+0x51100  block 1 (PC 1, ADDI r1,r1,2)         159 bytes
+0x52000  shared table: entry[pc] = {code,size}
+0x50000  per-core private state page:
+  +0x004 r1  +0x008 r2  +0x00C r3
+  +0x400 FLAGM  +0x404 guest mask
+  +0x408 shared table pointer
+  +0x40C cached PC  +0x410 cached code
+  +0x414 hits       +0x418 misses
+```
+
+`block_dispatch(pc)` compares `pc` with the private cached PC.  A hit
+increments the private hit counter and calls the cached code address.  A miss
+reads the shared table, fills the private cached PC/code, increments the
+miss counter, and calls the shared code address.  The code bytes never enter
+the private page.
+
+`qgate64smpcache` translates two four-word blocks with the same `x64_block`
+backend, embeds them once, and boots QEMU with two CPUs.  CPU0 runs
+`block_dispatch(0)` twice; CPU1 runs `block_dispatch(1)` twice.  The BSP then
+switches to each root and reads the private r1/cache counters plus the shared
+guest words.  The AP's private page at 0x50800 is checked to be zero.
+
+Transcript:
+
+```
+NAN0S BLOCK SMP CACHE x86_64
+BLOCK SMP CACHE cpus=2
+BLOCK CACHE core0 pc=0 r1=0x12 slot=0x12 done=0x12 hit=1 miss=1 priv=0
+BLOCK CACHE core1 pc=1 r1=0x24 slot=0x24 done=0x24 hit=1 miss=1 priv=0
+BLOCK SMP CACHE PASS
+```
+
+The second dispatch on each CPU is a cache hit, and CPU1 executes block 1
+from the shared address 0x51100 while CPU0 executes block 0 at 0x51000.
+`qgate64smpblock` remains green for the single-block path.
