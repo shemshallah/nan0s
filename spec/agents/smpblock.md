@@ -206,3 +206,32 @@ BLOCK SMP CACHE PASS
 The second dispatch on each CPU is a cache hit, and CPU1 executes block 1
 from the shared address 0x51100 while CPU0 executes block 0 at 0x51000.
 `qgate64smpblock` remains green for the single-block path.
+
+## Timer/IPI + scheduler task addendum (2026-12-04)
+
+The block path now runs under the per-CPU scheduler task state and enables
+local timers/IPIs after the block:
+
+- `block_run_task(ci,pc)` marks task 0 running (`task[0].state=2`,
+  `cur=0`), dispatches the PC twice through the per-core cache, then marks the
+  task done (`state=3`, `cur=0xFFFFFFFF`);
+- each block root is 0x5000 bytes and adds a 4th-1 GiB PD mapping the
+  0xFEE00000 LAPIC page, so the AP can call `lapic_init` and receive timer/IPI
+  interrupts;
+- the AP sets `online=2` after `lapic_init`, enables interrupts, arms its
+  one-shot LAPIC timer, and waits for a reschedule IPI;
+- the BSP waits for each AP's `online=2`, sends the AP IPI, arms its own
+  timer, sends itself an IPI, and waits for both counters;
+- the transcript checks `timer=1 ipi=1 sched=1` on both CPUs in addition to
+  the cache/table/block results.
+
+```
+NAN0S BLOCK SMP CACHE x86_64
+BLOCK SMP CACHE cpus=2
+BLOCK SCHED core0 pc=0 r1=0x12 slot=0x12 done=0x12 hit=1 miss=1 priv=0 timer=1 ipi=1 sched=1
+BLOCK SCHED core1 pc=1 r1=0x24 slot=0x24 done=0x24 hit=1 miss=1 priv=0 timer=1 ipi=1 sched=1
+BLOCK SMP SCHED PASS
+```
+
+`qgate64smpcache` (cache only) and `qgate64smpblock` (single block) remain
+green; the new gate is `tools/qgate64smpsched.sh`.

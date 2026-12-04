@@ -39,7 +39,7 @@
  * shared guest word memory at 0x200000 stay identity mapped. */
 #define BLOCK_ADDR       0x51000UL
 #define BLOCK_ROOT_BASE  0x38000UL
-#define BLOCK_ROOT_SIZE  0x4000UL
+#define BLOCK_ROOT_SIZE  0x5000UL
 #define BLOCK_STATE_BASE 0x70000UL
 #define BLOCK_STATE_SIZE 0x1000UL
 #define BLOCK_CPUS       2
@@ -241,7 +241,6 @@ static void lapic_init(void) {
   lapic_write(0xB0, 0);                   /* EOI */
 }
 static void lapic_eoi(void) { lapic_write(0xB0, 0); }
-#ifndef BLOCK_SMP
 static int lapic_send_ipi(uint32_t apic_id, uint32_t vec) {
   lapic_write(0x310, apic_id << 24);
   lapic_write(0x300, 0x00004000u | (vec & 0xFFu));
@@ -250,7 +249,6 @@ static int lapic_send_ipi(uint32_t apic_id, uint32_t vec) {
   }
   return -1;
 }
-#endif
 static void lapic_send_init(uint32_t apic_id) {
   lapic_write(0x310, apic_id << 24);
   lapic_write(0x300, 0x00004500u);        /* INIT, level assert */
@@ -564,6 +562,11 @@ static void run_cpu(int ci) {
 static void ap_main_entry(uint32_t ci);
 #ifdef BLOCK_SMP_CACHE
 static void block_dispatch(uint32_t pc);
+static void block_run_task(uint32_t ci, uint32_t pc);
+#endif
+#ifdef BLOCK_SMP_TIMER
+static void block_timer_arm(uint32_t ci);
+static void block_wait_ipi(uint32_t ci);
 #endif
 
 static int start_ap(int ci) {
@@ -772,10 +775,16 @@ static void ap_main_entry(uint32_t ci) {
    * stays clear, so no AP-local timer/IPI is needed for this proof. */
   __atomic_store_n(&g_cpu[ci].online, 1u, __ATOMIC_RELEASE);
 #ifdef BLOCK_SMP_CACHE
-  block_dispatch(1);
-  block_dispatch(1);
+  block_run_task(ci, 1);
 #else
   ((void (*)(void))(uintptr_t)BLOCK_ADDR)();
+#endif
+#ifdef BLOCK_SMP_TIMER
+  lapic_init();
+  __atomic_store_n(&g_cpu[ci].online, 2u, __ATOMIC_RELEASE);
+  __asm__ volatile("sti" ::: "memory");
+  block_timer_arm(ci);
+  block_wait_ipi(ci);
 #endif
   __atomic_store_n(&g_cpu[ci].finished, 1u, __ATOMIC_RELEASE);
   for (;;) __asm__ volatile("cli; hlt");
@@ -801,7 +810,7 @@ static uint64_t *block_tab(uint64_t a) { return (uint64_t *)(uintptr_t)a; }
  * (the immutable block) stays a shared identity mapping. */
 static void block_build_root(uint64_t root, uint64_t state_phys) {
   uint64_t pml4 = root, pdpt = root + 0x1000, pd = root + 0x2000,
-           pt = root + 0x3000;
+           pt = root + 0x3000, pd4 = root + 0x4000;
   block_zero(root, BLOCK_ROOT_SIZE);
   block_tab(pml4)[0] = pdpt | 3u;
   block_tab(pdpt)[0] = pd | 3u;
@@ -811,6 +820,12 @@ static void block_build_root(uint64_t root, uint64_t state_phys) {
   for (uint64_t i = 0; i < 512; i++)
     block_tab(pt)[i] = (i << 12) | 3u;
   block_tab(pt)[0x50] = state_phys | 3u;   /* 0x50000 window */
+#ifdef BLOCK_SMP_TIMER
+  /* The 4th 1 GiB window maps the 2 MiB LAPIC page at 0xFEE00000 so the AP
+   * can enable its own LAPIC timer/IPIs. */
+  block_tab(pdpt)[3] = pd4 | 3u;
+  block_tab(pd4)[503] = 0xFEE00000ull | 0x83ull;
+#endif
 }
 
 static void block_init_state(uint64_t s, uint32_t ci) {
@@ -852,6 +867,36 @@ static void block_dispatch(uint32_t pc) {
   st[0x410 / 4] = t[pc].code;
   st[0x418 / 4]++;
   ((void (*)(void))(uintptr_t)t[pc].code)();
+}
+static void block_run_task(uint32_t ci, uint32_t pc) {
+  Cpu *c = &g_cpu[ci];
+  c->cur = 0;
+  c->task[0].state = 2;
+  block_dispatch(pc);
+  block_dispatch(pc);
+  c->task[0].state = 3;
+  c->cur = 0xFFFFFFFFu;
+}
+#endif
+#ifdef BLOCK_SMP_TIMER
+static void block_timer_arm(uint32_t ci) {
+  Cpu *c = &g_cpu[ci];
+  c->timer_ticks = 0;
+  lapic_write(0x3E0, 0x3);                 /* divide by 16 */
+  lapic_write(0x320, VEC_TIMER);           /* one-shot */
+  lapic_write(0x380, 1000000u);
+  for (uint64_t spin = 0; spin < 200000000ull; spin++) {
+    if (c->timer_ticks) break;
+    __asm__ volatile("pause");
+  }
+  c->timer_ok = c->timer_ticks ? 1u : 0u;
+}
+static void block_wait_ipi(uint32_t ci) {
+  Cpu *c = &g_cpu[ci];
+  for (uint64_t spin = 0; spin < 2000000000ull; spin++) {
+    if (c->ipis) break;
+    __asm__ volatile("pause");
+  }
 }
 #endif
 
@@ -907,10 +952,22 @@ static void block_smp_main(void) {
    * (or finished) their own dispatch under their roots. */
   block_set_cr3(BLOCK_ROOT_BASE);
 #ifdef BLOCK_SMP_CACHE
-  block_dispatch(0);
-  block_dispatch(0);
+  block_run_task(0, 0);
 #else
   ((void (*)(void))(uintptr_t)BLOCK_ADDR)();
+#endif
+#ifdef BLOCK_SMP_TIMER
+  for (int i = 1; i < n; i++) {
+    for (uint64_t spin = 0; spin < 2000000000ull; spin++) {
+      if (__atomic_load_n(&g_cpu[i].online, __ATOMIC_ACQUIRE) == 2u) break;
+      __asm__ volatile("pause");
+    }
+  }
+  for (int i = 1; i < n; i++) lapic_send_ipi(ids[i], VEC_IPI);
+  __asm__ volatile("sti" ::: "memory");
+  block_timer_arm(0);
+  lapic_send_ipi(ids[0], VEC_IPI);
+  block_wait_ipi(0);
 #endif
   __atomic_store_n(&g_cpu[0].finished, 1u, __ATOMIC_RELEASE);
 
@@ -942,13 +999,33 @@ static void block_smp_main(void) {
   }
   block_set_cr3(BLOCK_ROOT_BASE);
 
+#ifdef BLOCK_SMP_TIMER
+  uint32_t timer[BLOCK_CPUS], ipi[BLOCK_CPUS], sched[BLOCK_CPUS];
+  for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
+    timer[i] = g_cpu[i].timer_ok;
+    ipi[i] = g_cpu[i].ipis;
+    sched[i] = (g_cpu[i].task[0].state == 3u) ? 1u : 0u;
+  }
+  int ok = (r1[0] == 0x12u && slot[0] == 0x12u && done[0] == 0x12u &&
+            hit[0] == 1u && miss[0] == 1u && priv[0] == 0u &&
+            timer[0] == 1u && ipi[0] == 1u && sched[0] == 1u &&
+            r1[1] == 0x24u && slot[1] == 0x24u && done[1] == 0x24u &&
+            hit[1] == 1u && miss[1] == 1u && priv[1] == 0u &&
+            timer[1] == 1u && ipi[1] == 1u && sched[1] == 1u);
+#else
   int ok = (r1[0] == 0x12u && slot[0] == 0x12u && done[0] == 0x12u &&
             hit[0] == 1u && miss[0] == 1u && priv[0] == 0u &&
             r1[1] == 0x24u && slot[1] == 0x24u && done[1] == 0x24u &&
             hit[1] == 1u && miss[1] == 1u && priv[1] == 0u);
+#endif
   for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
     line_begin();
-    line_s("BLOCK CACHE core"); line_d(i);
+#ifdef BLOCK_SMP_TIMER
+    line_s("BLOCK SCHED core");
+#else
+    line_s("BLOCK CACHE core");
+#endif
+    line_d(i);
     line_s(" pc="); line_d(i);
     line_s(" r1="); line_h(r1[i]);
     line_s(" slot="); line_h(slot[i]);
@@ -956,13 +1033,26 @@ static void block_smp_main(void) {
     line_s(" hit="); line_d(hit[i]);
     line_s(" miss="); line_d(miss[i]);
     line_s(" priv="); line_d(priv[i]);
+#ifdef BLOCK_SMP_TIMER
+    line_s(" timer="); line_d(timer[i]);
+    line_s(" ipi="); line_d(ipi[i]);
+    line_s(" sched="); line_d(sched[i]);
+#endif
     line_end();
   }
   if (ok) {
+#ifdef BLOCK_SMP_TIMER
+    line_begin(); line_s("BLOCK SMP SCHED PASS"); line_end();
+#else
     line_begin(); line_s("BLOCK SMP CACHE PASS"); line_end();
+#endif
     outl(0xF4, 0x10);
   } else {
+#ifdef BLOCK_SMP_TIMER
+    line_begin(); line_s("BLOCK SMP SCHED FAIL"); line_end();
+#else
     line_begin(); line_s("BLOCK SMP CACHE FAIL"); line_end();
+#endif
     outl(0xF4, 0x11);
   }
 #else
