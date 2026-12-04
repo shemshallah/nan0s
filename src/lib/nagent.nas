@@ -153,11 +153,12 @@
 .equ CK_MIG         18
 .equ CK_EPOCH       19
 .equ CK_HASH        20
-.equ CK_FRAMEW      21
-.equ CK_CAPW        22
-.equ CK_TOTAL       23
-.equ CK_FRAME       24
-.equ CK_CAPS_OFF    48
+.equ CK_PREV        21
+.equ CK_FRAMEW      22
+.equ CK_CAPW        23
+.equ CK_TOTAL       24
+.equ CK_FRAME       25
+.equ CK_CAPS_OFF    49
 
 ; Rights, kinds, states.
 .equ NAG_R_READ     1
@@ -1254,6 +1255,8 @@ nagent_checkpoint:
   LD r7,r4,#NAG_CKEPOCH_F
   ADDI r7,r7,1
   ST r7,r6,#CK_EPOCH
+  LD r7,r4,#NAG_CKHASH_F
+  ST r7,r6,#CK_PREV
   ST r0,r6,#CK_HASH
   MOVI r7,24
   ST r7,r6,#CK_FRAMEW
@@ -1366,6 +1369,34 @@ nagent_restore:
   LD r3,r3,#CK_CAPEPOCH
   CMP r2,r3
   JMP[NE] @nrs_stale
+  ; append-only checkpoint chain: no older epoch, and an equal epoch must
+  ; match the current head hash; CK_PREV rules out a broken first link.
+  LD r2,r14,1
+  LD r3,r2,#CK_EPOCH
+  LD r2,r14,3
+  LD r4,r2,#NAG_CKEPOCH_F
+  CMP r3,r4
+  JMP[LT] @nrs_stale
+  JMP[GT] @nrs_chain_ok
+  LD r5,r14,1
+  LD r5,r5,#CK_HASH
+  LD r6,r2,#NAG_CKHASH_F
+  CMP r5,r6
+  JMP[NE] @nrs_stale
+nrs_chain_ok:
+  LD r5,r14,1
+  LD r3,r5,#CK_EPOCH
+  LD r4,r5,#CK_PREV
+  MOVI r6,1
+  CMP r3,r6
+  JMP[NE] @nrs_prev_nonzero
+  CMP r4,r0
+  JMP[NE] @nrs_bad
+  JMP @nrs_chain_done
+nrs_prev_nonzero:
+  CMP r4,r0
+  JMP[EQ] @nrs_bad
+nrs_chain_done:
   ; every cap generation in the checkpoint
   LD r1,r14,1
   CALL @nag_ck_caps
