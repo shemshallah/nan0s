@@ -47,7 +47,7 @@ artifact runs end-to-end and the proof is reproducible.
 
 | Rung | Capability | Acceptance gate | Today |
 | --- | --- | --- | --- |
-| L0 | Deterministic substrate | boot, APs, scheduler, tensor/KV primitives on native cores | **done** (`noc_product_gate`, `qgate64*`, `nansched_mp_gate`, `nkv_gate`) |
+| L0 | Deterministic substrate | boot, APs, scheduler, tensor/KV primitives on native cores | **prototype gates done** (`noc_product_gate`, `qgate64*`, `nansched_mp_gate`, `nkv_gate`); real 64/128/4096-core hardware, >4 GiB physical RAM, RAS and a product block cache remain open |
 | L1 | One real model forward | one public 1B-class Q4_0 GGUF produces the reference token sequence; then 8B Q4_K_M | **missing**: one-head only, no GQA, no layer loop, no K-quants |
 | L2 | Batched decode + KV | continuous batching, prefix cache, 8k context, exact parity with unbatched decode under a fixed seed | **partial**: `npaged_gate`, `nkvgen_gate`, `nspec_gate` prototypes; no batching integration |
 | L3 | Serving API | raw-NaN TCP/IP + HTTP/1.1 + SSE, OpenAI-compatible chat endpoint, auth/quotas/backpressure/cancel | **missing** |
@@ -96,6 +96,15 @@ streaming, and finally TPM/attestation.  Accelerator work follows only after
 L1-L3 are real.
 
 ## 5. Current bottlenecks, quantified
+
+**Prototype vs production.**  The F0-F18 gates are QEMU/simulation proofs on a
+128 MiB guest (the dev host has 3.5 GiB RAM).  They prove the mechanism, not
+a 4 PiB machine, a 1-4 TB appliance, or 4096 real cores.  The G section of
+`spec/MASTER_TASKLIST.md` is the production contract and intentionally keeps
+those items open: real >4 GiB physical memory, ECC/RAS/hotplug, 16 KiB stacks
+at 4096 real cores, full 64-bit guest effective addresses, product-resident
+block cache, AVX-512/AMX, and GPU/IOMMU.  Do not cite an F gate as a
+production hardware claim.
 
 | Bottleneck | Why it blocks frontier capability | Evidence |
 | --- | --- | --- |
