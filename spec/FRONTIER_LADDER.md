@@ -1,0 +1,122 @@
+# Frontier capability ladder
+
+Status: strategy note, 2026-12-04.  This does not replace
+`spec/FRONTIER_AI_OS.md` (scope contract) or `spec/FRONTIER_PERF.md`
+(sizing).  It answers one question: what is the shortest credible path from
+today's gated primitives to a system a frontier-model vendor would actually
+deploy?
+
+## 1. Verdict: primitives, not a vertical
+
+The repository now has unusually broad **horizontal** coverage: deterministic
+substrate, capabilities, agents/checkpoints, COW KV trees, scheduler/NUMA,
+paged KV, speculative decoding, MoE routing, GGUF/safetensors import and a
+signed native image.  Almost every primitive has an exact gate.
+
+What does not exist is one **vertical** that a user can operate:
+
+> load a public model, serve it through a standard API, measure tokens/s,
+> checkpoint a live request, and prove the result on named hardware.
+
+A frontier appliance needs five things at the same time: model, throughput,
+API, stateful isolation, and trust.  We have prototypes of 1, 4 and 5, and
+only pieces of 2 and 3.  That is why more KV-DAG variants or more
+speculative-decoding variants do not increase frontier capability: they widen
+a layer that has no complete path above or below it.
+
+## 2. The wedge
+
+Pick one opinionated product:
+
+> **A deterministic, checkpointable inference/agent appliance.**
+> 7B-70B Q4/Q8 on one node, long-context KV, capability-scoped tools,
+> replayable traces, OpenAI-compatible serving, sealed weights.
+
+This is defensible against llama.cpp/vLLM because raw throughput is not the
+claim.  The claim is reproducible state: fork a live agent, replay its exact
+turns, migrate it, audit every tool capability, and restore it after a crash.
+Compute is the honest weakness; determinism and state are the wedge.
+
+Non-goals for the first product: frontier training, hyperscale fabric,
+multi-node collectives, GPU-throughput claims.
+
+## 3. The ladder
+
+Each rung is a gate, not a document.  A rung is complete only when a public
+artifact runs end-to-end and the proof is reproducible.
+
+| Rung | Capability | Acceptance gate | Today |
+| --- | --- | --- | --- |
+| L0 | Deterministic substrate | boot, APs, scheduler, tensor/KV primitives on native cores | **done** (`noc_product_gate`, `qgate64*`, `nansched_mp_gate`, `nkv_gate`) |
+| L1 | One real model forward | one public 1B-class Q4_0 GGUF produces the reference token sequence; then 8B Q4_K_M | **missing**: one-head only, no GQA, no layer loop, no K-quants |
+| L2 | Batched decode + KV | continuous batching, prefix cache, 8k context, exact parity with unbatched decode under a fixed seed | **partial**: `npaged_gate`, `nkvgen_gate`, `nspec_gate` prototypes; no batching integration |
+| L3 | Serving API | raw-NaN TCP/IP + HTTP/1.1 + SSE, OpenAI-compatible chat endpoint, auth/quotas/backpressure/cancel | **missing** |
+| L4 | Agent session semantics | checkpoint/fork/restore a live request, tool calls via capabilities, replay with exact divergence, crash resume | **partial**: `nagent_gate`, `nreplay_gate`, `nsym_gate`; not wired to requests/processes |
+| L5 | Measured throughput | product-resident block cache + AVX2/AVX-512/AMX kernels, tokens/s, TTFT, TPOT, memory on a named host | **partial**: build-time block cache, `VDP4B4`; no product cache, no published benchmark |
+| L6 | Scale/storage | 70B Q4 streamed from NVMe, 1-4 TB RAM, 128k KV, tiering/eviction, model store | **partial**: `nnvme_gate`, `nheap`/`ntier`, `npaged`; no model-store vertical |
+| L7 | Accelerator/fabric | PCIe ECAM/BARs, IOMMU/DMA, one GPU/NPU backend, measured fallback/speedup | **emulated**: `naccel_gate`, `niommu`, `nfabric_gate`; no real driver |
+| L8 | Trust root | measured boot/TPM PCRs, sealed model keys, remote attestation, anti-rollback | **partial**: signed OTS manifest; development seed |
+
+## 4. The next six gates (ordered)
+
+1. **`nmodel_real_gate` — one real model, end to end.**
+   Start with a public ~135M-1.1B Q4_0 GGUF (SmolLM2-135M or TinyLlama-1.1B)
+   because current Q4_0/Q8_0 import already works.  Load every tensor,
+   tokenize a fixed prompt, run every layer, sample greedily, and compare the
+   token ids against a pinned llama.cpp reference.  This is the first gate
+   that proves the model runtime is a runtime, not a collection of kernels.
+
+2. **`nq4k_gate` — K-quant support.**
+   Real 8B/70B GGUFs are mostly Q4_K_M/Q5_K_M/Q6_K.  Implement 256-weight
+   super-block dequantization (6-bit scales/minima) and a GEMV path; compare
+   the dot product bit-for-bit against a scalar reference for Q4_K/Q6_K.
+
+3. **`nattn_gqa_gate` — multi-head/GQA attention.**
+   Two heads first (existing `nattn` contract), then 32 Q / 8 KV heads,
+   per-head RoPE and KV layout, causal masks, exact softmax.  Gate that two
+   independent one-head passes equal the multi-head result per head.
+
+4. **`nmodel_layer_gate` — full layer loop.**
+   Residuals, RMSNorm, SwiGLU MLP, output projection and a multi-layer stack
+   over the real imported tensors.  Gate the L1 token equality again after
+   each additional layer.
+
+5. **`nserve_stack_gate` — network MVP.**
+   virtio-net, ARP/IPv4, UDP and TCP, a minimal socket API, then HTTP/1.1
+   request/response with SSE streaming.  Gate a native client that performs a
+   chat completion against NANIX and receives streamed tokens in order.
+
+6. **`nbench_gate` — named-hardware measurements.**
+   Run the 1B and 8B gates on a named host with the exact command, report
+   tokens/s, TTFT, TPOT, peak RSS/hugepage use and batch throughput.  No
+   performance claim without this output.
+
+Then: checkpoint a live request (`nagent` + `nreplay` + `npaged`), NVMe model
+streaming, and finally TPM/attestation.  Accelerator work follows only after
+L1-L3 are real.
+
+## 5. Current bottlenecks, quantified
+
+| Bottleneck | Why it blocks frontier capability | Evidence |
+| --- | --- | --- |
+| Quant formats | real GGUFs are Q4_K/Q6_K, not only Q4_0/Q8_0 | `ngguf.nas` supports F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16 |
+| Attention | one head only; 8B models need GQA | `nattn.nas` contract is one head |
+| Model stack | `nmodel_forward` is a tiny embedding/norm/projection gate | `nmodel_gate` |
+| Network | no TCP/IP/HTTP/serving surface | no `src/lib` network stack |
+| Throughput | guest dispatch dominates; product cache is build-time only | `spec/BLOCK_CACHE.md`, `spec/FRONTIER_PERF.md` |
+| Storage | no model store / streaming path | `nnvme_gate` is a block-device primitive |
+| Trust | OTS seed is public; no TPM/attestation | `nmanifest_gate`, `ots_gate` |
+
+## 6. Claim policy
+
+A frontier claim is allowed only with:
+
+1. a public model and pinned weights;
+2. a named host (CPU, RAM, storage) and the exact command;
+3. an exact token/logit equality gate against an independent reference;
+4. measured tokens/s, TTFT, TPOT and memory;
+5. a reproducible build or signed image digest.
+
+Until then, `spec/FRONTIER_AI_OS.md`'s non-claims stand.  The fastest way to
+lose credibility is to add another horizontal prototype while no public model
+runs end to end.
