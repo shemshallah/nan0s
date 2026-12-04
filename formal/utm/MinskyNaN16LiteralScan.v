@@ -7168,3 +7168,124 @@ Qed.
 
 Print Assumptions scan_add_k_zero_184.
 Print Assumptions ScanSt9_k.
+(** ** The mismatch return is the next generalized scan head *)
+
+Lemma ScanSt9_halted :
+  forall c K st s j r7 r9,
+    lp_halted (ScanSt9 c K st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanSt9. rewrite lp_exec_jmp_halted.
+  unfold ScanSt8. rewrite lp_exec_add_halted.
+  unfold ScanSt7. rewrite lp_exec_jmp_halted.
+  unfold ScanSt6. rewrite lp_exec_cmp_halted.
+  unfold ScanSt5. rewrite lp_exec_ld_halted.
+  unfold ScanSt4. rewrite lp_exec_add_halted.
+  unfold ScanSt3. rewrite lp_exec_shl_halted.
+  unfold ScanSt2. rewrite lp_exec_jmp_halted.
+  unfold ScanSt1. rewrite lp_exec_cmp_halted.
+  unfold ScanSt. apply (S30_halted c K).
+Qed.
+
+Lemma ScanSt9_mem :
+  forall c K st s j r7 r9,
+    lp_mem (ScanSt9 c K st s j r7 r9) = lp_mem (S30 c K).
+Proof.
+  intros. unfold ScanSt9. rewrite literal_lp_mem_pJMP.
+  unfold ScanSt8. rewrite literal_lp_mem_pADD.
+  unfold ScanSt7. rewrite literal_lp_mem_pJMP.
+  unfold ScanSt6. rewrite literal_lp_mem_pCMP.
+  unfold ScanSt5. rewrite literal_lp_mem_pLD.
+  unfold ScanSt4. rewrite literal_lp_mem_pADD.
+  unfold ScanSt3. rewrite literal_lp_mem_pSHL.
+  unfold ScanSt2. rewrite literal_lp_mem_pJMP.
+  unfold ScanSt1. rewrite literal_lp_mem_pCMP.
+  unfold ScanSt. reflexivity.
+Qed.
+
+Lemma ScanSt9_out :
+  forall c K st s j r7 r9,
+    lp_out (ScanSt9 c K st s j r7 r9) = lp_out (S30 c K).
+Proof.
+  intros. unfold ScanSt9. rewrite lp_exec_jmp_out.
+  unfold ScanSt8. rewrite lp_exec_add_out.
+  unfold ScanSt7. rewrite lp_exec_jmp_out.
+  unfold ScanSt6. rewrite lp_exec_cmp_out.
+  unfold ScanSt5. rewrite lp_exec_ld_out.
+  unfold ScanSt4. rewrite lp_exec_add_out.
+  unfold ScanSt3. rewrite lp_exec_shl_out.
+  unfold ScanSt2. rewrite lp_exec_jmp_out.
+  unfold ScanSt1. rewrite lp_exec_cmp_out.
+  unfold ScanSt. reflexivity.
+Qed.
+
+Lemma ScanSt9_eq_ScanSt_succ :
+  forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
+    ScanSt9 c K st s j r7 r9 =
+    ScanSt c K st s (j + 1)
+      (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7)
+      (lget_regN (lp_reg (ScanSt5 c K st s j r7 r9)) 9).
+Proof.
+  intros c K st s j r7 r9 Hj Hne.
+  apply lp_state_eq.
+  - rewrite (ScanSt9_pc c K st s j r7 r9 Hj Hne).
+    rewrite (ScanSt_pc c K st s (j+1)
+      (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7)
+      (lget_regN (lp_reg (ScanSt5 c K st s j r7 r9)) 9)).
+    reflexivity.
+  - apply reg_ext.
+    + rewrite ScanSt9_length, ScanSt_length. reflexivity.
+    + intro i.
+      destruct (Nat.eq_dec i 7) as [-> | Hi7].
+      * rewrite (ScanSt9_regN c K st s j r7 r9 7).
+        rewrite (ScanSt8_regN_neq c K st s j r7 r9 7) by lia.
+        rewrite (ScanSt7_regN7 c K st s j r7 r9).
+        rewrite (ScanSt_regN7 c K st s (j+1)
+          (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7)
+          (lget_regN (lp_reg (ScanSt5 c K st s j r7 r9)) 9)).
+        rewrite (ScanSt4_regN7 c K st s j r7 r9). reflexivity.
+      * destruct (Nat.eq_dec i 9) as [-> | Hi9].
+        -- rewrite (ScanSt9_regN c K st s j r7 r9 9).
+           rewrite (ScanSt8_regN_neq c K st s j r7 r9 9) by lia.
+           rewrite (ScanSt7_regN9 c K st s j r7 r9 Hj).
+           rewrite (ScanSt_regN9 c K st s (j+1)
+             (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7)
+             (lget_regN (lp_reg (ScanSt5 c K st s j r7 r9)) 9)).
+           rewrite (ScanSt5_regN9 c K st s j r7 r9 Hj). reflexivity.
+        -- destruct (Nat.eq_dec i 8) as [-> | Hi8].
+           ++ rewrite (ScanSt9_regN8 c K st s j r7 r9 Hj).
+              rewrite (ScanSt_regN8 c K st s (j+1)
+                (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7)
+                (lget_regN (lp_reg (ScanSt5 c K st s j r7 r9)) 9)).
+              reflexivity.
+           ++ destruct (Nat.eq_dec i 1) as [-> | Hi1].
+              ** rewrite (ScanSt9_regN c K st s j r7 r9 1).
+                 rewrite (ScanSt8_regN_neq c K st s j r7 r9 1) by lia.
+                 rewrite (ScanSt7_regN1 c K st s j r7 r9).
+                 rewrite (ScanSt_regN1 c K st s (j+1)
+                   (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7)
+                   (lget_regN (lp_reg (ScanSt5 c K st s j r7 r9)) 9)).
+                 reflexivity.
+              ** destruct (Nat.eq_dec i 4) as [-> | Hi4].
+                 --- rewrite (ScanSt9_regN c K st s j r7 r9 4).
+                     rewrite (ScanSt8_regN_neq c K st s j r7 r9 4) by lia.
+                     rewrite (ScanSt7_regN4 c K st s j r7 r9).
+                     rewrite (ScanSt_regN4 c K st s (j+1)
+                       (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7)
+                       (lget_regN (lp_reg (ScanSt5 c K st s j r7 r9)) 9)).
+                     reflexivity.
+                 --- rewrite (ScanSt9_regN c K st s j r7 r9 i).
+                     rewrite (ScanSt8_regN_neq c K st s j r7 r9 i) by lia.
+                     rewrite (ScanSt7_regN_of_s30 c K st s j r7 r9 i
+                       Hi7 Hi9 Hi8 Hi1 Hi4).
+                     rewrite (ScanSt_regN_of_s30 c K st s (j+1)
+                       (lget_regN (lp_reg (ScanSt4 c K st s j r7 r9)) 7)
+                       (lget_regN (lp_reg (ScanSt5 c K st s j r7 r9)) 9) i
+                       Hi4 Hi1 Hi8 Hi9 Hi7).
+                     reflexivity.
+  - rewrite ScanSt9_mem, ScanSt_mem. reflexivity.
+  - rewrite (ScanSt9_k c K st s j r7 r9 Hj), ScanSt_k. reflexivity.
+  - rewrite ScanSt9_halted, ScanSt_halted. reflexivity.
+  - rewrite ScanSt9_out, ScanSt_out. reflexivity.
+Qed.
+
+Print Assumptions ScanSt9_eq_ScanSt_succ.
