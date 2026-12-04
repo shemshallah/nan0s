@@ -7093,3 +7093,42 @@ Print Assumptions ScanSt7_regN7.
 Print Assumptions ScanSt7_regN9.
 Print Assumptions ScanSt8_regN8.
 Print Assumptions ScanSt9_regN8.
+(** ** Register preservation across the mismatch return *)
+
+Lemma ScanSt8_regN_neq :
+  forall c K st s j r7 r9 i, i <> 8 ->
+    lget_regN (lp_reg (ScanSt8 c K st s j r7 r9)) i =
+    lget_regN (lp_reg (ScanSt7 c K st s j r7 r9)) i.
+Proof.
+  intros. unfold ScanSt8.
+  rewrite (lp_exec_add_regN_neq _ 8 8 13 i) by exact H.
+  reflexivity.
+Qed.
+
+Lemma ScanSt9_regN :
+  forall c K st s j r7 r9 i,
+    lget_regN (lp_reg (ScanSt9 c K st s j r7 r9)) i =
+    lget_regN (lp_reg (ScanSt8 c K st s j r7 r9)) i.
+Proof.
+  intros. unfold ScanSt9. rewrite lp_exec_jmp_regN. reflexivity.
+Qed.
+
+Lemma ScanSt7_regN_of_s30 :
+  forall c K st s j r7 r9 i,
+    i <> 7 -> i <> 9 -> i <> 8 -> i <> 1 -> i <> 4 ->
+    lget_regN (lp_reg (ScanSt7 c K st s j r7 r9)) i =
+    lget_regN (lp_reg (S30 c K)) i.
+Proof.
+  intros c K st s j r7 r9 i H7 H9 H8 H1 H4.
+  unfold ScanSt7, ScanSt6, ScanSt5, ScanSt4, ScanSt3, ScanSt2, ScanSt1.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 0 i) by exact H9.
+  rewrite (lp_exec_add_regN_neq _ 7 7 5 i) by exact H7.
+  rewrite (lp_exec_shl_regN_neq _ 7 8 3 i) by exact H7.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  apply (ScanSt_regN_of_s30 c K st s j r7 r9 i).
+  - exact H4. - exact H1. - exact H8. - exact H9. - exact H7.
+Qed.
+
+Print Assumptions ScanSt9_regN.
+Print Assumptions ScanSt7_regN_of_s30.
