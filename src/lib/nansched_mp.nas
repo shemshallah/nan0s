@@ -713,6 +713,9 @@ nsched_task_add:
   ST r3,r1,#NSD_T_QUANTUM
   LD r3,r14,13
   ST r3,r1,#NSD_T_DEADLINE
+  ST r0,r1,#NSD_T_KVSLAB
+  ST r0,r1,#NSD_T_KVBYTES
+  ST r0,r1,#NSD_T_KVNODE
   ST r0,r1,#NSD_T_NEXT
   LD r3,r14,9
   ST r3,r1,#NSD_T_ID
