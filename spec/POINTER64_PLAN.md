@@ -1,22 +1,15 @@
 # 64-bit pointer ABI plan (P0.2)
 
-Status: `[~]` phases 0-2 and the size_t half of phase 4 are implemented for
-the low 32-bit address space: pointer objects are 8 bytes / 8 aligned,
-arrays/structs/layout, arithmetic (including size_t offsets), casts,
-calls/returns, varargs and pointer arrays are gated by `ncc_ptr_abi`;
-`size_t`, `ptrdiff_t`, `intptr_t` and `uintptr_t` are 8 bytes, the
-size_t-taking libc entry points are gated by `ncc_size_t`,
-size_t-returning builtins widen their 32-bit result to a low-first pair at
-the shared builtin exit, and `sizeof`/`_Alignof` yield a two-word `size_t`.
-The portable C core implements the `ADDRH` banks 1..4 (64 MiB each, lazily
-mapped) and traps `!A` for bank >= 5, matching the i386 native core;
-`addr_h_core_gate` covers bank isolation and the trap.  Pointer values are
-now low-first pairs through loads/stores, assignments, arithmetic,
-comparisons, casts, calls/returns and varargs; the high word is preserved
-and round-trips through pointer objects and arrays.  Builtins still take and
-return the low word, and dereference still uses the low word; mapping the
-high word to `ADDRH` around generated loads/stores is phase 3's remaining
-compiler work.
+Status: `[x]` phases 0-3 are implemented.  Pointer objects are eight
+bytes / eight aligned; pointer values are low-first pairs through loads,
+stores, assignment, arithmetic, comparisons, casts, arrays, structs,
+function calls/returns and varargs.  `sizeof`/`_Alignof` and the size_t
+surface are 64-bit.  `ADDRH` banks 1..4 are implemented in the portable C
+core and gated by `addr_h_core_gate`; ncc far dereferences select the bank
+from the pointer high word and are gated by `ncc_ptr_far` (banks 1/2 ints,
+arrays, structs, compound assignment and `++`).  Builtins and callbacks
+still exchange the low word only and therefore target bank 0; far function
+pointer calls are not part of this phase.
 
 ## Current baseline
 
@@ -57,16 +50,42 @@ word index and a bank/high word, not just a larger `sizeof`.
   varargs, cast round-trips, high-word preservation through pointer objects
   and arrays).
 
-## Phase 3 - 64-bit dereference (core side ready)
+## Phase 3 - 64-bit dereference (done for data pointers)
 
 - The portable C core and the i386 native core implement `ADDRH` banks 1..4,
   selected by port 0x4E15; bank 0 is normal guest memory and bank >= 5 traps
   `!A`.  `addr_h_core_gate` exercises the C-core banks, isolation and trap.
-- Still open on the compiler side: map the pointer high word to an `ADDRH`
-  bank around LOAD/STORE/array/member paths and use the same pair for far
-  calls (pair transport and function-pointer pairs are done).
-- Gate: `ncc_ptr_far` (bank 0 and bank 1 objects, high-address model view,
-  call through a far function pointer).
+- Implemented: `I_FARLOAD`/`I_FARSTORE` save/select/restore `ADDRH` with
+  register-only helper code, because the ncc interpreter itself is guest
+  code and must not touch bank 0 while the bank is selected.  Far lvalues
+  carry `W_LVAL=2`; member/subscript offsets use pair addition; `p_assign`
+  saves the lvalue width and compound assignment duplicates both words.
+- Gate: `ncc_ptr_far` (bank 1/2 ints, array subscripts, struct members,
+  compound assignment, `++`).  Far function-pointer calls remain bank-0
+  only.
+
+### Phase 3 compiler design (next branch)
+
+The pointer value is now a low-first pair; the remaining work is to keep the
+high word attached to **lvalue addresses** until the load/store:
+
+- Mark far lvalues with `W_LVAL = 2` and leave `[low, high]` on the eval
+  stack.  Normal `I_LADDR`/`I_GADDR` lvalues stay one word (`W_LVAL = 1`).
+- `*p`, `p->m`, and `p[i]` produce two-word lvalues when the pointer is a
+  pair; `&` on such an lvalue returns the pair unchanged.
+- Member offsets and subscripts on a two-word lvalue use pair addition, so
+  offsets carry into the bank high word instead of wrapping the low word.
+- `p_assign` saves the lvalue width (1 or 2) beside the type/op/bitfield
+  fields; compound assignment duplicates both address words before loading
+  the old value.
+- Add `I_FARLOAD`/`I_FARSTORE`: save `ADDRH` with `INL 0x4E15`, select the
+  pointer high word, perform the access at the low word, then restore the
+  saved bank.  Bank 0 uses the same path (or the existing fast path).
+- `px_emit_load/store` dispatch on the lvalue width.  Scalar, 64-bit pair and
+  struct/union accesses all use the far helper; builtin boundaries remain
+  low-word only.
+- Gate: `ncc_ptr_far` (bank 0 and bank 1 objects, high-word arrays/structs,
+  far stores, and a call through a far function pointer).
 
 ## Phase 4 - libc and OS ABI (size_t half done)
 

@@ -264,6 +264,9 @@
 .equ I_D2I     99
 .equ I_D2LL   100
 .equ I_SWAP2  101
+.equ I_FARLOAD 102
+.equ I_FARSTORE 103
+.equ I_DUP2   104
 .equ CALB_SCRATCH 2700000
 
 ; symbol entry: 16 words
@@ -906,6 +909,9 @@
 .equ W_B64_LO  0xF0B06
 .equ W_BID_SAVE 0xF0B07      ; builtin id during ni_builtin
 .equ W_IDXPTR   0xF0B08      ; pointer type across a subscript index
+.equ W_FAR_OLD  0xF0B09      ; ADDRH saved across a far access
+.equ W_AW       0xF0B0A      ; lvalue address words at px_emit_store
+.equ W_AWSAVE   0xF0B0B      ; lvalue width across assignment RHS
 .equ W_CALLSP    0xF07AB
 .equ W_CALLSAVE  0xF07AC
 .equ W_EXITCODE  0xF0474      ; last main()/exit() status, returned by ncc_run
@@ -9849,18 +9855,33 @@ LD r1,r0,#W_LTYPE
 CALL @ty_base
 CALL @ty_ptr
 ST r1,r0,#W_ETYPE
+LD r2,r0,#W_LVAL
+MOVI r3,2
+CMP r2,r3
+JMP[EQ] @per_array_far
 ST r0,r0,#W_LVAL
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 JMP @per_done
+per_array_far:
+; the lvalue address is already a low-first pair
+ST r0,r0,#W_LVAL
+JMP @per_done
 per_func:
 LD r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
+LD r2,r0,#W_LVAL
+MOVI r3,2
+CMP r2,r3
+JMP[EQ] @per_func_far
 ST r0,r0,#W_LVAL
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
+JMP @per_done
+per_func_far:
+ST r0,r0,#W_LVAL
 JMP @per_done
 per_struct:
 ; struct/union values are represented by their byte address
@@ -9936,6 +9957,10 @@ px_emit_load:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
+LD r2,r0,#W_LVAL
+MOVI r3,2
+CMP r2,r3
+JMP[EQ] @pxl_far
 CALL @ty_kind
 MOVI r2,#TY_LL
 CMP r1,r2
@@ -9947,6 +9972,36 @@ MOVI r2,#TY_DOUBLE
 CMP r1,r2
 JMP[EQ] @pxl_dbl
 JMP @pxl_notll
+pxl_far:
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @pxl_far8
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pxl_far8
+MOVI r2,#TY_DOUBLE
+CMP r1,r2
+JMP[EQ] @pxl_fard
+LD r1,r0,#W_TY_ID
+CALL @ty_store_code
+ADD r2,r1,r0
+LA r1,#I_FARLOAD
+CALL @ir_emit
+JMP @pxl_post
+pxl_far8:
+LA r1,#I_FARLOAD
+MOVI r2,8
+CALL @ir_emit
+JMP @pxl_d
+pxl_fard:
+LA r1,#I_FARLOAD
+MOVI r2,8
+CALL @ir_emit
+LA r1,#I_SWAP
+CALL @ir_op
+JMP @pxl_d
 pxl_ll:
 LA r1,#I_LLOAD
 CALL @ir_op
@@ -9961,6 +10016,7 @@ CALL @ty_store_code
 ADD r2,r1,r0
 LA r1,#I_LOAD
 CALL @ir_emit
+pxl_post:
 LD r1,r0,#W_TY_ID
 CALL @ty_bitwidth
 CMP r2,r0
@@ -10018,6 +10074,11 @@ ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
 ST r2,r0,#W_TY_COUNT
+ST r3,r0,#W_AW
+LD r1,r0,#W_AW
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pxs_far
 LD r1,r0,#W_TY_ID
 CALL @ty_kind
 MOVI r3,#TY_LL
@@ -10030,6 +10091,49 @@ MOVI r3,#TY_DOUBLE
 CMP r1,r3
 JMP[EQ] @pxs_dbl
 JMP @pxs_notll
+pxs_far:
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
+MOVI r3,#TY_LL
+CMP r1,r3
+JMP[EQ] @pxs_far8
+MOVI r3,#TY_PTR
+CMP r1,r3
+JMP[EQ] @pxs_far8
+MOVI r3,#TY_DOUBLE
+CMP r1,r3
+JMP[EQ] @pxs_fard
+LD r1,r0,#W_TY_ID
+CALL @ty_store_code
+LD r2,r0,#W_TY_COUNT
+SHL r2,r2,8
+ADD r2,r1,r2
+LA r1,#I_FARSTORE
+CALL @ir_emit
+JMP @pxs_d
+pxs_far8:
+LD r2,r0,#W_TY_COUNT
+SHL r2,r2,8
+MOVI r1,8
+ADD r2,r1,r2
+LA r1,#I_FARSTORE
+CALL @ir_emit
+JMP @pxs_d
+pxs_fard:
+LA r1,#I_SWAP
+CALL @ir_op
+LD r2,r0,#W_TY_COUNT
+SHL r2,r2,8
+MOVI r1,8
+ADD r2,r1,r2
+LA r1,#I_FARSTORE
+CALL @ir_emit
+LD r2,r0,#W_TY_COUNT
+CMP r2,r0
+JMP[EQ] @pxs_d
+LA r1,#I_SWAP
+CALL @ir_op
+JMP @pxs_d
 pxs_ll:
 LA r1,#I_LLSTORE
 LD r2,r0,#W_TY_COUNT
@@ -11427,13 +11531,10 @@ MOVI r1,#BIN_ADD
 LD r2,r0,#W_IDXPTR
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-LA r1,#I_LLTRUNC
-MOVI r2,0
-CALL @ir_emit
 LD r1,r0,#W_IDXTYPE
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
-MOVI r1,1
+MOVI r1,2
 ST r1,r0,#W_LVAL
 JMP @pxf_loop
 pxf_member:
@@ -11453,23 +11554,40 @@ JMP[NE] @pxf_dot_ok
 MOVI r1,34
 CALL @p_err
 pxf_dot_ok:
+LD r1,r0,#W_LVAL
+ST r1,r0,#W_TA
 CALL @p_adv
 LD r1,r0,#W_LTYPE
 CALL @p_member_lookup
 ST r2,r0,#W_TY_ID
+LD r2,r0,#W_TA
+MOVI r3,2
+CMP r2,r3
+JMP[EQ] @pxf_dot_far
 ADD r2,r1,r0
 LA r1,#I_PUSH
 CALL @ir_emit
 LA r1,#I_ADD
 CALL @ir_op
-LD r1,r0,#W_MEMBIT
-ST r1,r0,#W_LBIT
+JMP @pxf_dot_addr
+pxf_dot_far:
+ST r1,r0,#W_TB
+LA r1,#I_PUSH
+LD r2,r0,#W_TB
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+pxf_dot_addr:
 LD r1,r0,#W_MEMBIT
 ST r1,r0,#W_LBIT
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
-MOVI r1,1
+LD r1,r0,#W_TA
 ST r1,r0,#W_LVAL
 JMP @pxf_loop
 pxf_arrow:
@@ -11482,9 +11600,6 @@ JMP[EQ] @pxf_arrow_ok
 MOVI r1,68
 CALL @p_err
 pxf_arrow_ok:
-LA r1,#I_LLTRUNC
-MOVI r2,0
-CALL @ir_emit
 LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_TY_TMP
@@ -11492,17 +11607,22 @@ CALL @p_adv
 LD r1,r0,#W_TY_TMP
 CALL @p_member_lookup
 ST r2,r0,#W_TY_ID
-ADD r2,r1,r0
+ST r1,r0,#W_TB
 LA r1,#I_PUSH
+LD r2,r0,#W_TB
 CALL @ir_emit
-LA r1,#I_ADD
-CALL @ir_op
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
 LD r1,r0,#W_MEMBIT
 ST r1,r0,#W_LBIT
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
-MOVI r1,1
+MOVI r1,2
 ST r1,r0,#W_LVAL
 JMP @pxf_loop
 pxf_inc:
@@ -11604,8 +11724,17 @@ CALL @px_inc_step
 ST r1,r0,#W_TY_COUNT
 ST r1,r0,#W_INCSTEP
 ADD r2,r1,r0
+LD r4,r0,#W_LVAL
+MOVI r5,2
+CMP r4,r5
+JMP[EQ] @pxf_dup2
 LA r1,#I_DUP
 CALL @ir_op
+JMP @pxf_dup_done
+pxf_dup2:
+LA r1,#I_DUP2
+CALL @ir_op
+pxf_dup_done:
 LD r1,r0,#W_TY_ID
 CALL @px_emit_load
 LD r1,r0,#W_TY_ID
@@ -11634,6 +11763,7 @@ pxf_op:
 CALL @ir_op
 LD r1,r0,#W_TY_ID
 MOVI r2,1
+LD r3,r0,#W_LVAL
 CALL @px_emit_store
 ; recover the old value from new
 LA r1,#I_PUSH
@@ -11676,6 +11806,7 @@ pxf_dbl_op:
 CALL @ir_op
 LD r1,r0,#W_TY_ID
 MOVI r2,1
+LD r3,r0,#W_LVAL
 CALL @px_emit_store
 ; old = new -/+ 1.0
 LA r1,#I_PUSH
@@ -11719,6 +11850,7 @@ LA r1,#I_LLOP
 CALL @ir_emit
 LD r1,r0,#W_TY_ID
 MOVI r2,1
+LD r3,r0,#W_LVAL
 CALL @px_emit_store
 LA r1,#I_PUSH
 LD r2,r0,#W_INCSTEP
@@ -11921,10 +12053,15 @@ pu_addr_ok:
 LD r1,r0,#W_LTYPE
 CALL @ty_ptr
 ST r1,r0,#W_ETYPE
-ST r0,r0,#W_LVAL
+LD r2,r0,#W_LVAL
+MOVI r3,2
+CMP r2,r3
+JMP[EQ] @pu_addr_far
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
+pu_addr_far:
+ST r0,r0,#W_LVAL
 JMP @pu_done
 pu_deref:
 CALL @p_adv
@@ -11942,14 +12079,11 @@ JMP[EQ] @pu_deref_ok
 MOVI r1,68
 CALL @p_err
 pu_deref_ok:
-LA r1,#I_LLTRUNC
-MOVI r2,0
-CALL @ir_emit
 LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
-MOVI r1,1
+MOVI r1,2
 ST r1,r0,#W_LVAL
 JMP @pu_done
 pu_sizeof:
@@ -12279,8 +12413,17 @@ ST r1,r0,#W_TY_ID
 CALL @px_inc_step
 ST r1,r0,#W_TY_COUNT
 ADD r2,r1,r0
+LD r4,r0,#W_LVAL
+MOVI r5,2
+CMP r4,r5
+JMP[EQ] @pu_inc_dup2
 LA r1,#I_DUP
 CALL @ir_op
+JMP @pu_inc_dup_done
+pu_inc_dup2:
+LA r1,#I_DUP2
+CALL @ir_op
+pu_inc_dup_done:
 LD r1,r0,#W_TY_ID
 CALL @px_emit_load
 LD r1,r0,#W_TY_ID
@@ -12309,6 +12452,7 @@ pu_inc_op:
 CALL @ir_op
 LD r1,r0,#W_TY_ID
 MOVI r2,1
+LD r3,r0,#W_LVAL
 CALL @px_emit_store
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_ETYPE
@@ -12335,6 +12479,7 @@ pu_dbl_op:
 CALL @ir_op
 LD r1,r0,#W_TY_ID
 MOVI r2,1
+LD r3,r0,#W_LVAL
 CALL @px_emit_store
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_ETYPE
@@ -12360,6 +12505,7 @@ LA r1,#I_LLOP
 CALL @ir_emit
 LD r1,r0,#W_TY_ID
 MOVI r2,1
+LD r3,r0,#W_LVAL
 CALL @px_emit_store
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_ETYPE
@@ -13733,44 +13879,58 @@ ADD r14,r14,r13
 LD r1,r0,#W_LBIT
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LVAL
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_AWSAVE
 CALL @p_adv
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 LD r1,r3,0
 MOVI r2,#P_ASSIGN
 CMP r1,r2
 JMP[EQ] @pas_simple
 ; compound: duplicate address, load old, RHS, binop, cast, store-keep
+LD r1,r14,-1
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pas_comp_far
 LA r1,#I_DUP
 CALL @ir_op
-ADDI r3,r14,-1
+JMP @pas_comp_dup_done
+pas_comp_far:
+LA r1,#I_DUP2
+CALL @ir_op
+pas_comp_dup_done:
+ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_LBIT
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
 CALL @px_emit_load
 CALL @p_assign
 CALL @p_emit_rv
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 LD r1,r3,0
 CALL @p_compop
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r2,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
 CALL @px_cast_stack
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_LBIT
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
 MOVI r2,1
+LD r3,r0,#W_AWSAVE
 CALL @px_emit_store
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
-ADDI r14,r14,-3
+ADDI r14,r14,-4
 ST r0,r0,#W_LVAL
 JMP @pas_d
 pas_simple:
@@ -13785,24 +13945,25 @@ CMP r1,r2
 JMP[EQ] @pas_struct
 CALL @p_assign
 CALL @p_emit_rv
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
 CALL @px_cast_stack
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_LBIT
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
 MOVI r2,1
+LD r3,r0,#W_AWSAVE
 CALL @px_emit_store
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
-ADDI r14,r14,-3
+ADDI r14,r14,-4
 ST r0,r0,#W_LVAL
 JMP @pas_d
 pas_struct:
-ADDI r14,r14,-3
+ADDI r14,r14,-4
 ST r0,r0,#W_LBIT
 LD r1,r0,#W_TY_ID
 CALL @ty_size
@@ -14277,6 +14438,7 @@ LD r2,r2,3
 ST r2,r0,#W_LBIT
 LD r1,r0,#W_EL_MTYPE
 MOVI r2,0
+MOVI r3,1
 CALL @px_emit_store
 ST r0,r0,#W_EL_FIRST
 LD r1,r0,#W_EL_ELEM
@@ -14699,6 +14861,7 @@ LD r2,r2,3
 ST r2,r0,#W_LBIT
 LD r1,r0,#W_STYPE
 MOVI r2,0
+MOVI r3,1
 CALL @px_emit_store
 JMP @psi_mem_next
 psi_mem_norm:
@@ -14854,6 +15017,7 @@ LD r1,r0,#W_ELT_BIT
 ST r1,r0,#W_LBIT
 LD r1,r0,#W_ELT_TYPE
 MOVI r2,0
+MOVI r3,1
 CALL @px_emit_store
 JMP @elt_d
 elt_arr:
@@ -15048,6 +15212,7 @@ LD r1,r0,#W_ITYPE
 CALL @px_cast_stack
 LD r1,r0,#W_ITYPE
 MOVI r2,0
+MOVI r3,1
 CALL @px_emit_store
 JMP @piv_d
 piv_arr:
@@ -15138,6 +15303,7 @@ LD r1,r0,#W_ITYPE
 CALL @px_cast_stack
 LD r1,r0,#W_ITYPE
 MOVI r2,0
+MOVI r3,1
 CALL @px_emit_store
 JMP @pib_close
 pib_struct:
@@ -15217,6 +15383,7 @@ LD r2,r2,3
 ST r2,r0,#W_LBIT
 LD r1,r0,#W_INTYPE
 MOVI r2,0
+MOVI r3,1
 CALL @px_emit_store
 JMP @pib_s_norm2
 pib_s_norm:
@@ -15819,6 +15986,7 @@ LD r1,r0,#W_FPTR_TYPE
 CALL @px_cast_stack
 LD r1,r0,#W_FPTR_TYPE
 MOVI r2,0
+MOVI r3,1
 CALL @px_emit_store
 pfpi_d:
 SUB r14,r14,r13
@@ -16327,6 +16495,7 @@ LD r1,r0,#W_DECLTYPE
 CALL @px_cast_stack
 LD r1,r0,#W_DECLTYPE
 MOVI r2,0
+MOVI r3,1
 CALL @px_emit_store
 JMP @pd_afterinit
 pd_noinit:
@@ -17973,6 +18142,7 @@ LD r1,r0,#W_TY_ID
 CALL @px_cast_stack
 LD r1,r0,#W_TY_ID
 MOVI r2,0
+MOVI r3,1
 CALL @px_emit_store
 JMP @pde_after
 pde_zero:
@@ -24881,6 +25051,15 @@ JMP[EQ] @nil_d2ll
 MOVI r2,#I_SWAP2
 CMP r1,r2
 JMP[EQ] @nil_swap2
+MOVI r2,#I_FARLOAD
+CMP r1,r2
+JMP[EQ] @nil_farload
+MOVI r2,#I_FARSTORE
+CMP r1,r2
+JMP[EQ] @nil_farstore
+MOVI r2,#I_DUP2
+CMP r1,r2
+JMP[EQ] @nil_dup2
 JMP @nil_bad
 
 nil_swap2:
@@ -24896,6 +25075,136 @@ ST r6,r2,1
 ST r3,r2,2
 ST r4,r2,3
 JMP @nil_again
+
+nil_dup2:
+; duplicate the top low-first pair: [a,b] -> [a,b,a,b]
+LD r2,r0,#R_SP
+ADDI r2,r2,-2
+LD r3,r2,0
+LD r4,r2,1
+ST r3,r2,2
+ST r4,r2,3
+LD r2,r0,#R_SP
+ADDI r2,r2,2
+ST r2,r0,#R_SP
+JMP @nil_again
+
+; ni_far_enter/leave: switch ADDRH without touching memory.  The caller must
+; keep all state in registers while the bank is selected: the ncc interpreter
+; itself is guest code, so every LD/ST in this window would target the bank.
+ni_far_enter:
+CMP r1,r0
+JMP[EQ] @nfe_d
+MOVI r2,0x4E15
+OUTL r1,r2
+nfe_d:
+RET
+ni_far_leave:
+MOVI r1,0
+MOVI r2,0x4E15
+OUTL r1,r2
+RET
+
+nil_farload:
+; operand: 0..4 scalar load code, 8 = low-first 64-bit pair.
+; Read the address/code into registers before selecting the bank: the ncc
+; interpreter's own globals live in bank 0.
+LD r9,r0,#R_T0
+CALL @ni_pop
+ADD r8,r1,r0
+CALL @ni_pop
+ADD r7,r1,r0
+ADD r1,r8,r0
+CALL @ni_far_enter
+MOVI r2,8
+CMP r9,r2
+JMP[EQ] @nfl8
+ADD r1,r7,r0
+ADD r2,r9,r0
+CALL @ni_loadv
+ADD r10,r1,r0
+CALL @ni_far_leave
+ADD r1,r10,r0
+CALL @ni_push
+JMP @nil_again
+nfl8:
+ADD r1,r7,r0
+MOVI r2,#SZ_32
+CALL @ni_loadv
+ADD r10,r1,r0
+ADDI r1,r7,4
+MOVI r2,#SZ_32
+CALL @ni_loadv
+ADD r11,r1,r0
+CALL @ni_far_leave
+ADD r1,r10,r0
+CALL @ni_push
+ADD r1,r11,r0
+CALL @ni_push
+JMP @nil_again
+
+
+nil_farstore:
+; operand: low byte = store code (8 = low-first pair), bit 0x100 = keep.
+; Stack [addr_low, addr_high, value_low(, value_high)].
+LD r1,r0,#R_T0
+ADD r9,r1,r0
+MOVI r2,8
+BOOL.8 r3,r1,r2
+CMP r3,r0
+JMP[EQ] @nfs_scalar
+; pair value
+CALL @ni_pop
+ADD r11,r1,r0
+CALL @ni_pop
+ADD r10,r1,r0
+CALL @ni_pop
+ADD r8,r1,r0
+CALL @ni_pop
+ADD r7,r1,r0
+ADD r1,r8,r0
+CALL @ni_far_enter
+ADD r1,r7,r0
+ADD r2,r10,r0
+MOVI r3,#SZ_32
+CALL @ni_storev
+ADDI r1,r7,4
+ADD r2,r11,r0
+MOVI r3,#SZ_32
+CALL @ni_storev
+CALL @ni_far_leave
+LA r2,0x100
+BOOL.8 r1,r9,r2
+CMP r1,r0
+JMP[EQ] @nil_again
+ADD r1,r10,r0
+CALL @ni_push
+ADD r1,r11,r0
+CALL @ni_push
+JMP @nil_again
+nfs_scalar:
+CALL @ni_pop
+ADD r10,r1,r0
+CALL @ni_pop
+ADD r8,r1,r0
+CALL @ni_pop
+ADD r7,r1,r0
+ADD r1,r8,r0
+CALL @ni_far_enter
+ADD r1,r7,r0
+ADD r2,r10,r0
+MOVI r4,0xFF
+BOOL.8 r3,r9,r4
+CALL @ni_storev
+CALL @ni_far_leave
+LA r2,0x100
+BOOL.8 r1,r9,r2
+CMP r1,r0
+JMP[EQ] @nil_again
+ADD r1,r10,r0
+CALL @ni_push
+JMP @nil_again
+
 
 nil_words:
 LD r1,r0,#R_T0

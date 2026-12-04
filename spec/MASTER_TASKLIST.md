@@ -485,20 +485,21 @@ Agent rule:
       `%f`/`%e`/`%g`, hex constants and unsuffixed binary64 literals are
       gated by `ncc_fmt_f_exact`, `ncc_fmt_hi`, `ncc_hex_parse` and
       `ncc_literal`.
-- [~] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
+- [x] 64-bit pointers (`ADDRH`): pointer size, arithmetic, casts, arrays,
       struct layout, function ABI, varargs.  Pointer objects are 8 bytes /
       8 aligned; `ncc_abi_sizes` records `void* 8` and `struct {char;void*}`
       16/8, and `ncc_ptr_abi` covers arrays, structs, arithmetic, casts,
-      calls/returns and pointer arrays.  `size_t`, `ptrdiff_t`, `intptr_t`
-      and `uintptr_t` are 8 bytes; `ncc_size_t` covers 64-bit size arithmetic,
-      pointer arithmetic with size_t offsets, assignment-expression values,
-      and the size_t-taking/returning libc/printf/qsort/mem families;
-      `sizeof`/`_Alignof` yield size_t.  The portable C core implements
-      `ADDRH` banks 1..4 with an `!A` trap for bank >= 5
-      (`addr_h_core_gate`), and ncc pointer values are low-first pairs through
-      loads/stores, arithmetic, calls/returns and varargs; high words
-      round-trip through pointer objects and arrays.  Still open: mapping the
-      pointer high word to `ADDRH` around generated dereferences; plan in
+      calls/returns, pointer arrays and high-word round-trips.  `size_t`,
+      `ptrdiff_t`, `intptr_t` and `uintptr_t` are 8 bytes; `ncc_size_t` covers
+      64-bit size arithmetic, pointer arithmetic with size_t offsets,
+      assignment-expression values, and the size_t-taking/returning
+      libc/printf/qsort/mem families; `sizeof`/`_Alignof` yield size_t.
+      The portable C core implements `ADDRH` banks 1..4 with an `!A` trap for
+      bank >= 5 (`addr_h_core_gate`); ncc pointer values are low-first pairs
+      through loads/stores, arithmetic, calls/returns and varargs, and
+      `ncc_ptr_far` dereferences bank 1/2 ints, arrays, structs, compound
+      assignments and `++`.  Builtins/callbacks exchange the low word only
+      (bank 0); far function-pointer calls remain bank-0.  Plan/evidence in
       `spec/POINTER64_PLAN.md`.
 - [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.
 - [ ] Strict aliasing, effective types, alignment and object representation.

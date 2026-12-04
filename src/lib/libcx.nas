@@ -612,17 +612,17 @@ ST r1,r0,#W_CMPFP
 ST r2,r0,#W_CMPA
 LD r4,r0,#R_FP
 ST r4,r0,#W_CMPOLD
-LD r5,r0,#R_SP
-LD r6,r0,#W_CMPA
-ST r6,r5,0
-ADD r5,r5,r13
-ST r5,r0,#R_SP
 LD r1,r0,#W_CMPFP
 CALL @sym_entry
 LD r2,r1,#SY_KIND
 MOVI r3,#SK_BUILTIN
 CMP r2,r3
 JMP[NE] @cc1_func
+LD r5,r0,#R_SP
+LD r6,r0,#W_CMPA
+ST r6,r5,0
+ADD r5,r5,r13
+ST r5,r0,#R_SP
 LD r1,r1,#SY_AUX
 MOVI r2,1
 CALL @ni_builtin
@@ -631,8 +631,16 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 cc1_func:
+; user callbacks take pointer arguments as low-first pairs
+LD r5,r0,#R_SP
+LD r6,r0,#W_CMPA
+ST r6,r5,0
+MOVI r6,0
+ST r6,r5,1
+ADDI r5,r5,2
+ST r5,r0,#R_SP
 LD r6,r0,#W_CMPFP
-MOVI r7,1
+MOVI r7,2
 SHL r7,r7,16
 BOOL.14 r6,r6,r7
 ST r6,r0,#R_T0

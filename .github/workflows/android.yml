@@ -107,6 +107,7 @@ jobs:
           sh tools/ncc_iso_c.sh || exit 1
           sh tools/ncc_abi_sizes.sh || exit 1
           sh tools/ncc_ptr_abi.sh || exit 1
+          sh tools/ncc_ptr_far.sh || exit 1
           sh tools/ncc_size_t.sh || exit 1
           sh tools/addr_h_core_gate.sh || exit 1
           sh tools/imgstore.sh || exit 1
