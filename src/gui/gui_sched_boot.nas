@@ -361,7 +361,7 @@ smp_probe:
   LA r2,@g_ncpu
   LD r2,r2,0
   LA r3,#SMPT_ARENA
-  MOVI r4,28
+  MOVI r4,29
   MOVI r5,4
   LA r6,#SMPT_OPS
   CALL @nsched_init

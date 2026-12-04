@@ -14,7 +14,9 @@
 #   - tier-aware KV placement through real nheap HBM/CXL/PMEM heaps, and a
 #     steal that keeps cold remote PMEM slabs on their home node;
 #   - steal hysteresis: hot victims reject non-urgent tasks, near deadlines
-#     override, and the window expires after NSD_HOT_TICKS ticks.
+#     override, and the window expires after NSD_HOT_TICKS ticks;
+#   - live-generation handoff: the trace head survives KV migration, the task
+#     and KV epochs advance, and the destination fence gates the new start.
 #
 # On success the gate emits exactly O.
 set -eu
@@ -38,7 +40,8 @@ fail() {
 
 for sym in NSD_T_KVSLAB NSD_T_KVBYTES NSD_T_KVNODE NSD_T_KVEPOCH \
            NSD_T_KVOWNER NSD_T_KVFENCE NSD_T_KVFLAGS NSD_C_NODEMAP \
-           NSD_C_KVSTEALS NSD_C_DISTMAP NSD_C_NODES NSD_C_KVMIGS nsched_kv \
+           NSD_C_KVSTEALS NSD_C_DISTMAP NSD_C_NODES NSD_C_KVMIGS NSD_T_TRACE \
+           nsched_trace nsched_trace_get nsched_kv \
            nsched_kv_get nsched_kv_read nsched_kv_commit nsched_kv_tier \
            nsched_node_map nsched_cpu_node nsched_node_dist nsd_steal_node; do
   grep -q "^\.equ $sym \|^$sym:" src/lib/nansched_mp.nas || \
@@ -75,7 +78,8 @@ grep -q '^check: 0 mismatches$' "$T/check.err" || {
   cat "$T/check.err" >&2
   fail "assembler round-trip"
 }
-for sym in nsched_kv nsched_kv_get nsched_kv_read nsched_kv_commit \
+for sym in nsched_trace nsched_trace_get nsched_kv nsched_kv_get \
+           nsched_kv_read nsched_kv_commit \
            nsched_kv_tier nsched_node_map nsched_cpu_node nsched_node_dist \
            nsched_steal nsd_steal_node; do
   grep -q "^$sym " "$T/labels" || fail "missing image symbol $sym"

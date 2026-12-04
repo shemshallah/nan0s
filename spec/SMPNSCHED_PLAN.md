@@ -161,3 +161,11 @@ batch, speculative); task +25/+26/+27 hold class, reserved ticks and state.
 `nsched_tick` parks an admitted call on a deadline miss, releasing its ticks.
 `nansched_admit_gate` proves admitted/rejected speculative calls, untouched
 interactive budget, and the 1->2->1->0 parking/resume cycle.
+
+## Live-generation handoff (2026-12-04)
+
+Task +28 carries the trace head.  KV migration preserves it through the
+drain/park/commit path: task epoch and KV epoch advance, the source drains,
+the destination fence gates the start, and the old KV generation is rejected
+until commit.  `nansched_kv_gate` S21 proves the 0xABCD trace survives, the
+queues are empty mid-handoff, and the new generation starts on node 1.

@@ -38,6 +38,7 @@
 ;   +23 block counters (hits << 16 | misses)
 ;   +24 affinity bitmap pointer (128 words; 0 = use the 32-bit AFF fast path)
 ;   +25 admission class  +26 reserved ticks  +27 admission state
+;   +28 live trace head (generation marker carried across migration)
 ;
 ; Context (caller supplied, NSD_C_WORDS header words + 8 stats words/CPU):
 ;
@@ -89,6 +90,7 @@
 ;   nsched_affinity_get(ctx,id,cpu) -> 1/0/3
 ;   nsched_budget(ctx,id,value) -> 0/3
 ;   nsched_deadline(ctx,id,value) -> 0/3
+;   nsched_trace(ctx,id,head) / nsched_trace_get(ctx,id,out) -> 0/3
 ;   nsched_admit_table(ctx,base) -> 0/3
 ;   nsched_admit(ctx,id,class,ticks) -> 0/2/3
 ;   nsched_admit_release(ctx,id) / nsched_admit_resume(ctx,id) -> 0/2/3
@@ -198,7 +200,8 @@
 .equ NSD_T_ADMITCLASS 25
 .equ NSD_T_ADMITTICKS 26
 .equ NSD_T_ADMITSTATE 27
-.equ NSD_T_WORDS     28
+.equ NSD_T_TRACE     28
+.equ NSD_T_WORDS     29
 .equ NSD_MAGIC       0x4E53
 
 ; States and flags.
@@ -833,6 +836,7 @@ nsched_task_add:
   ST r0,r1,#NSD_T_ADMITCLASS
   ST r0,r1,#NSD_T_ADMITTICKS
   ST r0,r1,#NSD_T_ADMITSTATE
+  ST r0,r1,#NSD_T_TRACE
   ST r0,r1,#NSD_T_NEXT
   LD r3,r14,9
   ST r3,r1,#NSD_T_ID
@@ -1234,6 +1238,44 @@ nsd_nd_clear:
   MOVI r1,0
   RET
 nsd_nd_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; ---------------------------------------------------------------------------
+; nsched_trace ctx,id,head -> 0/3.
+nsched_trace:
+  CMP r1,r0
+  JMP[EQ] @nsd_tr_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_tr_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  ST r3,r6,#NSD_T_TRACE
+  MOVI r1,0
+  RET
+nsd_tr_bad:
+  MOVI r1,#NSD_BAD
+  RET
+
+; nsched_trace_get ctx,id,out -> 0/3.
+nsched_trace_get:
+  CMP r1,r0
+  JMP[EQ] @nsd_trg_bad
+  LD r6,r1,#NSD_C_CAP
+  CMP r2,r6
+  JMP[GE] @nsd_trg_bad
+  LD r6,r1,#NSD_C_ARENA
+  LD r7,r1,#NSD_C_STRIDE
+  MUL r2,r2,r7
+  ADD r6,r6,r2
+  LD r7,r6,#NSD_T_TRACE
+  ST r7,r3,0
+  MOVI r1,0
+  RET
+nsd_trg_bad:
   MOVI r1,#NSD_BAD
   RET
 

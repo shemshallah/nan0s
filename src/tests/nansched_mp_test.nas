@@ -39,7 +39,7 @@ CALL @sim_ops
 LA r1,#CTX
 MOVI r2,#TEST_CPUS
 LA r3,#ARENA
-MOVI r4,28
+MOVI r4,29
 MOVI r5,16
 LA r6,#OPS
 CALL @nsched_init
@@ -234,7 +234,7 @@ MOVI r2,0
 MOVI r3,64
 CALL @chk
 LA r5,#ARENA
-LD r1,r5,#NSD_T_FLAGS+84
+LD r1,r5,#NSD_T_FLAGS+87
 MOVI r2,2
 MOVI r3,63
 CALL @chk
@@ -505,19 +505,19 @@ CALL @chk
 
 ; task records: t1 budget 0, t3 budget 0 + deadline flag + epoch 1
 LA r5,#ARENA
-LD r1,r5,#NSD_T_BUDGET+28
+LD r1,r5,#NSD_T_BUDGET+29
 MOVI r2,0
 MOVI r3,75
 CALL @chk
-LD r1,r5,#NSD_T_BUDGET+84
+LD r1,r5,#NSD_T_BUDGET+87
 MOVI r2,0
 MOVI r3,76
 CALL @chk
-LD r1,r5,#NSD_T_FLAGS+84
+LD r1,r5,#NSD_T_FLAGS+87
 MOVI r2,1
 MOVI r3,77
 CALL @chk
-LD r1,r5,#NSD_T_EPOCH+84
+LD r1,r5,#NSD_T_EPOCH+87
 MOVI r2,1
 MOVI r3,78
 CALL @chk
@@ -938,19 +938,19 @@ CALL @chk
 
 ; task records: t5 budget 0 + deadline flag + affinity 7; t3 epoch 1
 LA r5,#ARENA
-LD r1,r5,#NSD_T_BUDGET+140
+LD r1,r5,#NSD_T_BUDGET+145
 MOVI r2,0
 MOVI r3,87
 CALL @chk
-LD r1,r5,#NSD_T_FLAGS+140
+LD r1,r5,#NSD_T_FLAGS+145
 MOVI r2,1
 MOVI r3,88
 CALL @chk
-LD r1,r5,#NSD_T_AFF+140
+LD r1,r5,#NSD_T_AFF+145
 MOVI r2,7
 MOVI r3,89
 CALL @chk
-LD r1,r5,#NSD_T_EPOCH+84
+LD r1,r5,#NSD_T_EPOCH+87
 MOVI r2,1
 MOVI r3,90
 CALL @chk

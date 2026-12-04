@@ -9,7 +9,7 @@
 ; Word map:
 ;   0x2000 + cpu*0x2000  context (header + stats)
 ;   +0x800               ops table
-;   +0x1000              arena (4 x 28 words)
+;   +0x1000              arena (4 x 29 words)
 ;   +0x1800              task frames (2 x 16 words)
 ;   0xF000 + cpu*0x80    NanCore record (64 words; ctx[17])
 ;   0x8000 + cpu*16      result [a,b,switches,last,qlen,current]
@@ -65,7 +65,7 @@ cpu_ok:
   ADD r3,r1,r0
   MOVI r4,#ARENA_OFF
   ADD r3,r3,r4
-  MOVI r4,28
+  MOVI r4,29
   MOVI r5,4
   ADD r6,r1,r0
   MOVI r7,#OPS_OFF

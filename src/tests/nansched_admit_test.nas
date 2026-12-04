@@ -344,7 +344,7 @@ init_ctx:
   LA r1,#CTX
   MOVI r2,1
   LA r3,#ARENA
-  MOVI r4,28
+  MOVI r4,29
   MOVI r5,6
   LA r6,#OPS
   CALL @nsched_init

@@ -23,6 +23,8 @@
 ;   S18 a hot victim's non-urgent queued task is not stolen
 ;   S19 the deadline-urgent override steals it despite the hot victim
 ;   S20 after the victim consumes its hysteresis ticks, the steal succeeds
+;   S21 live-generation handoff carries the trace head through KV migration
+;       and the destination epoch fence; the old generation drains
 ;
 ; The gate emits exactly O.  A failure prints one tag and halts.
 ;
@@ -84,6 +86,7 @@ CALL @s17
 CALL @s18
 CALL @s19
 CALL @s20
+CALL @s21
 MOVI r1,79
 PUTC r1
 HALT
@@ -1039,7 +1042,7 @@ s14:
   MOVI r3,192
   CALL @chk
   LA r5,#ARENA
-  LD r1,r5,47
+  LD r1,r5,48
   MOVI r2,1
   MOVI r3,193
   CALL @chk
@@ -1054,7 +1057,7 @@ s14:
   MOVI r3,194
   CALL @chk
   LA r5,#ARENA
-  LD r1,r5,75
+  LD r1,r5,77
   MOVI r2,2
   MOVI r3,195
   CALL @chk
@@ -1383,6 +1386,113 @@ s20:
   RET
 
 ; ---------------------------------------------------------------------------
+; S21: task 0 has KV + a live trace head.  Migration drains CPU0, bumps the
+; task and KV epochs, preserves the trace head and parks the task until the
+; destination commits the KV epoch.
+s21:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @init_ctx
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,3
+  MOVI r5,10
+  MOVI r6,0
+  MOVI r7,3
+  MOVI r8,0x1000
+  MOVI r9,0
+  CALL @task
+  LA r1,#CTX
+  MOVI r2,0
+  LA r3,0xABCD
+  CALL @nsched_trace
+  MOVI r2,0
+  MOVI r3,350
+  CALL @chk
+  MOVI r2,0
+  MOVI r3,0
+  CALL @push
+
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,1
+  MOVI r5,0
+  MOVI r6,351
+  CALL @migrate_chk
+  LA r1,#CTX
+  MOVI r2,0
+  CALL @nsched_qlen
+  MOVI r2,0
+  MOVI r3,352
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_qlen
+  MOVI r2,0
+  MOVI r3,353
+  CALL @chk
+
+  LA r1,#CTX
+  MOVI r2,0
+  LA r3,#TMP
+  CALL @nsched_trace_get
+  MOVI r2,0
+  MOVI r3,354
+  CALL @chk
+  LA r3,#TMP
+  LD r1,r3,0
+  LA r2,0xABCD
+  MOVI r3,355
+  CALL @chk
+  LA r5,#ARENA
+  LD r1,r5,10
+  MOVI r2,1
+  MOVI r3,356
+  CALL @chk
+
+  MOVI r2,0
+  MOVI r3,1
+  MOVI r4,5
+  MOVI r5,357
+  CALL @kr_chk
+  MOVI r2,0
+  MOVI r3,2
+  MOVI r4,0
+  MOVI r5,358
+  CALL @kc_chk
+  LA r1,#CTX
+  MOVI r2,1
+  CALL @nsched_qlen
+  MOVI r2,1
+  MOVI r3,359
+  CALL @chk
+  LA r1,#CTX
+  MOVI r2,0
+  LA r3,#TMP
+  CALL @nsched_trace_get
+  MOVI r2,0
+  MOVI r3,360
+  CALL @chk
+  LA r3,#TMP
+  LD r1,r3,0
+  LA r2,0xABCD
+  MOVI r3,361
+  CALL @chk
+  MOVI r2,0
+  MOVI r3,2
+  MOVI r4,0
+  MOVI r5,362
+  CALL @kr_chk
+  LA r3,#TMP
+  LD r1,r3,2
+  MOVI r2,1
+  MOVI r3,363
+  CALL @chk
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
 ; heaps_init: one 4 KiB page in each of HBM (0x100000), CXL (0x200000) and
 ; PMEM (0x300000), with the three context pointers at HEAPS.
 heaps_init:
@@ -1473,7 +1583,7 @@ init_ctx:
   LA r1,#CTX
   MOVI r2,2
   LA r3,#ARENA
-  MOVI r4,28
+  MOVI r4,29
   MOVI r5,16
   LA r6,#OPS
   CALL @nsched_init

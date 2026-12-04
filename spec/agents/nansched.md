@@ -356,8 +356,9 @@ must keep persistent state below slot 24.
 
 ## KV migration and epoch fence (2026-12-04)
 
-The task record is now 24 words.  Words `+16..+19` extend the KV payload and
-`+20..+23` carry block metadata:
+The task record is now 29 words.  Words `+16..+19` extend the KV payload,
+`+20..+23` carry block metadata and `+24..+28` hold affinity/admission/trace
+extensions:
 
 ```
 +16 KV epoch   +17 KV owner CPU   +18 KV fence epoch (0 = committed)   +19 flags
@@ -521,3 +522,21 @@ interactive used count is unchanged (4), releases the speculative call,
 re-admits 1, fills interactive to 6, misses a deadline (tick 2 > deadline 1)
 to park the call, verifies used0 drops 6 -> 4, then resumes (4 -> 6) and
 releases (6 -> 4).  Admission state follows 1 -> 2 -> 1 -> 0.
+
+## Live-generation handoff (2026-12-04)
+
+Task word `+28` is the live trace head (a generation marker).  `nsched_trace`
+sets it and `nsched_trace_get` reads it; migration leaves it untouched.
+
+A KV task with a trace head uses the existing handoff: `nsched_migrate`
+drains the source, bumps the task epoch (`+10`) and KV epoch (`+16`), sets the
+destination KV fence, retargets `KVNODE` and parks the task.  `nsched_kv_read`
+rejects the old generation until `nsched_kv_commit` publishes the new epoch
+and starts the task on the destination.  The trace head remains readable
+while parked and after the start, so the new generation resumes with the same
+trace identity.
+
+`nansched_kv_test` S21 proves: source/destination queues are empty after the
+migration, the 0xABCD trace survives, the task epoch is 1, the old KV epoch
+returns `NSD_STALE`, commit starts the task (qlen1=1), the trace is unchanged,
+and the new epoch reads node 1.
