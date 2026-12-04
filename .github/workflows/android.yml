@@ -39,6 +39,7 @@ jobs:
           sh tools/nansched_block_gate.sh || exit 1
           sh tools/nansched_aff_gate.sh || exit 1
           sh tools/nansched_admit_gate.sh || exit 1
+          sh tools/ncscale_cluster_gate.sh || exit 1
           sh tools/qgate64smpnsch.sh || exit 1
           sh tools/qgate64smpreload.sh || exit 1
           sh tools/settings_gate.sh || { rc=$?; [ "$rc" -eq 77 ] || exit "$rc"; }

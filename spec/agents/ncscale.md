@@ -214,3 +214,18 @@ is on the path.
   ownership.
 - Add a per-core cache-color/stack placement pass with a 4096-core histogram
   bound and guard-page color exclusion.
+
+## MADT cluster/package (2026-12-04)
+
+NanCore record words `+25/+26` now hold `NR_CLUSTER` and `NR_PACKAGE`.
+`ncs_madt_cluster(madt, cluster_shift, package_shift)` walks a raw ACPI MADT:
+44-byte header, then 16-byte type-9 (x2APIC) entries.  It reads the x2APIC id
+with byte loads, maps it through `ncs_index`, and stores
+`id >> cluster_shift` and `id >> package_shift` in the mapped record.
+`ncs_set_cluster`/`ncs_cluster` expose the fields, and
+`ncs_cluster_hist(hist,buckets)` counts online cores per cluster.
+
+`ncscale_cluster_gate` builds a 4096-entry MADT with ids 0..4095, initializes
+and marks all 4096 cores online, parses with shifts 8/10, spot-checks the
+cluster/package values, and proves a 16-bucket histogram of 256 cores each
+summing to exactly 4096.  No C is added.

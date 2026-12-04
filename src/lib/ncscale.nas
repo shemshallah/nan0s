@@ -34,6 +34,12 @@
 ;   ncs_init(count, table): count==0 adopts the header count; a nonzero
 ;   count must match it.  Duplicate/reserved APIC ids are rejected.
 ;
+; x2APIC cluster/package hints (record +25/+26):
+;   ncs_madt_cluster(madt, cshift, pshift) parses raw MADT byte entries
+;   (type 9, 16 bytes), maps each id through ncs_index, and stores
+;   x2apic>>cshift / x2apic>>pshift.  ncs_cluster_hist(hist,buckets)
+;   histograms online cores by NR_CLUSTER.
+;
 ; Address space (word indices; one NaN word is 8 bytes):
 ;   0x3FF000  this library's 16-word context
 ;   0x400000  4096 x 64-word NanCore records (nancore.nas layout)
@@ -94,6 +100,8 @@
 .equ NR_FLAGS         22
 .equ NR_STACK         23
 .equ NR_TOP           24
+.equ NR_CLUSTER       25
+.equ NR_PACKAGE       26
 
 ; dispatch flags (record word NR_FLAGS)
 .equ NCS_F_ONLINE     1
@@ -991,6 +999,229 @@ ncs_nd_bad:
 ncs_nd_out:
   ADDI r14,r14,-9
   LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; ncs_shr_var r1=value r2=count -> r1=value>>count (count 0..31).
+ncs_shr_var:
+  MOVI r3,0
+ncs_sv_loop:
+  CMP r3,r2
+  JMP[GE] @ncs_sv_out
+  SHR r1,r1,1
+  ADDI r3,r3,1
+  JMP @ncs_sv_loop
+ncs_sv_out:
+  RET
+
+; ncs_ld32 r1=byte address -> r1=little-endian 32-bit value.
+ncs_ld32:
+  LDB r2,r1,0
+  LDB r3,r1,1
+  LDB r4,r1,2
+  LDB r5,r1,3
+  SHL r3,r3,8
+  SHL r4,r4,16
+  SHL r5,r5,24
+  BOOL.14 r2,r2,r3
+  BOOL.14 r2,r2,r4
+  BOOL.14 r2,r2,r5
+  ADD r1,r2,r0
+  RET
+
+; ncs_set_cluster r1=index r2=cluster r3=package -> 0/-1
+ncs_set_cluster:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  ST r2,r14,1
+  ST r3,r14,2
+  CALL @ncs_rec
+  CMP r1,r0
+  JMP[EQ] @ncs_sc_fail
+  LD r2,r14,1
+  ST r2,r1,25
+  LD r2,r14,2
+  ST r2,r1,26
+  MOVI r1,0
+  JMP @ncs_sc_out
+ncs_sc_fail:
+  LA r1,0xFFFFFFFF
+ncs_sc_out:
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ncs_cluster r1=index r2=out(2) -> 0/-1.  out=[cluster,package].
+ncs_cluster:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  ST r2,r14,1
+  CALL @ncs_rec
+  CMP r1,r0
+  JMP[EQ] @ncs_cl_fail
+  LD r2,r1,25
+  LD r3,r14,1
+  ST r2,r3,0
+  LD r2,r1,26
+  ST r2,r3,1
+  MOVI r1,0
+  JMP @ncs_cl_out
+ncs_cl_fail:
+  LA r1,0xFFFFFFFF
+ncs_cl_out:
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ncs_madt_cluster r1=MADT byte address r2=cluster shift r3=package shift
+;   -> mapped type-9 count or -1.  Requires ncs_init.  Derives
+;   cluster = x2APIC >> r2 and package = x2APIC >> r3 for every enabled
+;   MADT type 9 entry that maps to an initialized logical core.
+ncs_madt_cluster:
+  ST r15,r14,0
+  ADDI r14,r14,16
+  ST r1,r14,1
+  ST r2,r14,2
+  ST r3,r14,3
+  LA r4,#NCS_CTX
+  LD r5,r4,0
+  LA r6,#NCS_CTX_MAGIC
+  CMP r5,r6
+  JMP[NE] @ncs_mc_fail
+  MOVI r5,32
+  CMP r2,r5
+  JMP[GE] @ncs_mc_fail
+  CMP r3,r5
+  JMP[GE] @ncs_mc_fail
+  CMP r2,r3
+  JMP[GE] @ncs_mc_fail
+  LD r1,r14,1
+  ADDI r1,r1,4
+  CALL @ncs_ld32
+  ST r1,r14,4
+  MOVI r5,44
+  CMP r1,r5
+  JMP[LT] @ncs_mc_fail
+  LA r5,0x40000
+  CMP r1,r5
+  JMP[GT] @ncs_mc_fail
+  MOVI r5,44
+  ST r5,r14,5
+  ST r0,r14,6
+ncs_mc_loop:
+  LD r5,r14,5
+  LD r4,r14,4
+  CMP r5,r4
+  JMP[GE] @ncs_mc_done
+  LD r1,r14,1
+  ADD r1,r1,r5
+  LDB r6,r1,0
+  LDB r7,r1,1
+  ST r6,r14,10
+  ST r7,r14,8
+  MOVI r8,2
+  CMP r7,r8
+  JMP[LT] @ncs_mc_fail
+  MOVI r8,9
+  CMP r6,r8
+  JMP[NE] @ncs_mc_next
+  MOVI r8,16
+  CMP r7,r8
+  JMP[LT] @ncs_mc_next
+  ADD r1,r1,r13
+  ADDI r1,r1,3
+  CALL @ncs_ld32
+  ST r1,r14,7
+  CALL @ncs_index
+  LA r4,0xFFFFFFFF
+  CMP r1,r4
+  JMP[EQ] @ncs_mc_next
+  SHL r4,r1,6
+  LA r5,#NCS_REC_BASE
+  ADD r4,r5,r4
+  LD r1,r14,7
+  LD r2,r14,2
+  CALL @ncs_shr_var
+  ST r1,r4,25
+  LD r1,r14,7
+  LD r2,r14,3
+  CALL @ncs_shr_var
+  ST r1,r4,26
+  LD r6,r14,6
+  ADD r6,r6,r13
+  ST r6,r14,6
+ncs_mc_next:
+  LD r5,r14,5
+  LD r7,r14,8
+  ADD r5,r5,r7
+  ST r5,r14,5
+  JMP @ncs_mc_loop
+ncs_mc_done:
+  LD r1,r14,6
+  JMP @ncs_mc_out
+ncs_mc_fail:
+  LA r1,0xFFFFFFFF
+ncs_mc_out:
+  ADDI r14,r14,-16
+  LD r15,r14,0
+  RET
+
+; ncs_cluster_hist r1=hist r2=buckets -> online cores counted or -1.
+; Histogram of NR_CLUSTER over online cores; clusters >= buckets are skipped.
+ncs_cluster_hist:
+  CMP r1,r0
+  JMP[EQ] @ncs_ch_fail
+  CMP r2,r0
+  JMP[EQ] @ncs_ch_fail
+  MOVI r3,#NCS_MAX
+  CMP r2,r3
+  JMP[GT] @ncs_ch_fail
+  LA r3,#NCS_CTX
+  LD r4,r3,0
+  LA r5,#NCS_CTX_MAGIC
+  CMP r4,r5
+  JMP[NE] @ncs_ch_fail
+  ADD r3,r1,r0
+  ADD r4,r2,r0
+ncs_ch_zero:
+  CMP r4,r0
+  JMP[EQ] @ncs_ch_scan
+  ST r0,r3,0
+  ADDI r3,r3,1
+  ADDI r4,r4,-1
+  JMP @ncs_ch_zero
+ncs_ch_scan:
+  LA r3,#NCS_CTX
+  LD r4,r3,1
+  MOVI r5,0
+  MOVI r6,0
+ncs_ch_loop:
+  CMP r5,r4
+  JMP[GE] @ncs_ch_done
+  SHL r7,r5,6
+  LA r8,#NCS_REC_BASE
+  ADD r7,r8,r7
+  LD r8,r7,22
+  MOVI r9,1
+  BOOL.8 r8,r8,r9
+  CMP r8,r0
+  JMP[EQ] @ncs_ch_next
+  LD r8,r7,25
+  CMP r8,r2
+  JMP[GE] @ncs_ch_next
+  ADD r9,r1,r8
+  LD r10,r9,0
+  ADD r10,r10,r13
+  ST r10,r9,0
+  ADD r6,r6,r13
+ncs_ch_next:
+  ADD r5,r5,r13
+  JMP @ncs_ch_loop
+ncs_ch_done:
+  ADD r1,r6,r0
+  RET
+ncs_ch_fail:
+  LA r1,0xFFFFFFFF
   RET
 
 ; ---------------------------------------------------------------------------
