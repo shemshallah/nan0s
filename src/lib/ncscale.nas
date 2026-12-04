@@ -110,6 +110,7 @@
 .equ NR_TOP           24
 .equ NR_CLUSTER       25
 .equ NR_PACKAGE       26
+.equ NR_COLOR         27
 
 ; dispatch flags (record word NR_FLAGS)
 .equ NCS_F_ONLINE     1
@@ -1210,6 +1211,162 @@ ncs_pr_out:
   LD r10,r14,5
   ADDI r14,r14,-9
   LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; ncs_set_color r1=index r2=color -> 0/-1
+ncs_set_color:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  ST r2,r14,1
+  CALL @ncs_rec
+  CMP r1,r0
+  JMP[EQ] @ncs_sec_fail
+  LD r2,r14,1
+  ST r2,r1,27
+  MOVI r1,0
+  JMP @ncs_sec_out
+ncs_sec_fail:
+  LA r1,0xFFFFFFFF
+ncs_sec_out:
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ncs_color r1=index -> color or -1
+ncs_color:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  CALL @ncs_rec
+  CMP r1,r0
+  JMP[EQ] @ncs_col_bad
+  LD r2,r1,27
+  ADD r1,r2,r0
+  JMP @ncs_col_out
+ncs_col_bad:
+  LA r1,0xFFFFFFFF
+ncs_col_out:
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ncs_place_stacks r1=colors r2=reserved -> 0/-1.
+; Color = reserved + (mix(APIC) % (colors-reserved)); colors below the
+; reserved shared-text/guard band are never emitted.
+ncs_place_stacks:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  ST r6,r14,1
+  ST r7,r14,2
+  ST r8,r14,3
+  ST r9,r14,4
+  ST r10,r14,5
+  ST r1,r14,6
+  ST r2,r14,7
+  CMP r1,r0
+  JMP[EQ] @ncs_ps_fail
+  MOVI r3,64
+  CMP r1,r3
+  JMP[GT] @ncs_ps_fail
+  CMP r2,r1
+  JMP[GE] @ncs_ps_fail
+  LA r3,#NCS_CTX
+  LD r4,r3,0
+  LA r5,#NCS_CTX_MAGIC
+  CMP r4,r5
+  JMP[NE] @ncs_ps_fail
+  LD r4,r3,1          ; count
+  LD r3,r14,6
+  SUB r3,r3,r2        ; avail
+  MOVI r5,0           ; i
+ncs_ps_loop:
+  CMP r5,r4
+  JMP[GE] @ncs_ps_done
+  SHL r6,r5,6
+  LA r7,#NCS_REC_BASE
+  ADD r6,r7,r6
+  LD r7,r6,20         ; APIC
+  SHR r8,r7,7
+  BOOL.14 r7,r7,r8
+  LD r8,r6,20
+  SHR r8,r8,13
+  BOOL.14 r7,r7,r8
+  MODU r7,r7,r3
+  ADD r7,r7,r2
+  ST r7,r6,27
+  ADD r5,r5,r13
+  JMP @ncs_ps_loop
+ncs_ps_done:
+  MOVI r1,0
+  JMP @ncs_ps_out
+ncs_ps_fail:
+  LA r1,0xFFFFFFFF
+ncs_ps_out:
+  LD r6,r14,1
+  LD r7,r14,2
+  LD r8,r14,3
+  LD r9,r14,4
+  LD r10,r14,5
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  RET
+
+; ncs_color_hist r1=hist r2=buckets -> online cores counted or -1.
+; Cache-color histogram over online cores; colors >= buckets are skipped.
+ncs_color_hist:
+  CMP r1,r0
+  JMP[EQ] @ncs_chf_fail
+  CMP r2,r0
+  JMP[EQ] @ncs_chf_fail
+  MOVI r3,#NCS_MAX
+  CMP r2,r3
+  JMP[GT] @ncs_chf_fail
+  LA r3,#NCS_CTX
+  LD r4,r3,0
+  LA r5,#NCS_CTX_MAGIC
+  CMP r4,r5
+  JMP[NE] @ncs_chf_fail
+  ADD r3,r1,r0
+  ADD r4,r2,r0
+ncs_chf_zero:
+  CMP r4,r0
+  JMP[EQ] @ncs_chf_scan
+  ST r0,r3,0
+  ADDI r3,r3,1
+  ADDI r4,r4,-1
+  JMP @ncs_chf_zero
+ncs_chf_scan:
+  LA r3,#NCS_CTX
+  LD r4,r3,1
+  MOVI r5,0
+  MOVI r6,0
+ncs_chf_loop:
+  CMP r5,r4
+  JMP[GE] @ncs_chf_done
+  SHL r7,r5,6
+  LA r8,#NCS_REC_BASE
+  ADD r7,r8,r7
+  LD r8,r7,22
+  MOVI r9,1
+  BOOL.8 r8,r8,r9
+  CMP r8,r0
+  JMP[EQ] @ncs_chf_next
+  LD r8,r7,27
+  CMP r8,r2
+  JMP[GE] @ncs_chf_next
+  ADD r9,r1,r8
+  LD r10,r9,0
+  ADD r10,r10,r13
+  ST r10,r9,0
+  ADD r6,r6,r13
+ncs_chf_next:
+  ADD r5,r5,r13
+  JMP @ncs_chf_loop
+ncs_chf_done:
+  ADD r1,r6,r0
+  RET
+ncs_chf_fail:
+  LA r1,0xFFFFFFFF
   RET
 
 ; ---------------------------------------------------------------------------

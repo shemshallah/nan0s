@@ -266,3 +266,17 @@ lowest index.  Unreachable distances (>=255) are skipped.
 asymmetric 8x8 matrix (same node 10, cross-node 12/15/18/20/25/30).  It proves
 APIC->node lookup, picks 1/1/5/7, then 5 and 7 after clearing the nearer
 ready cores, returns -1 when none remain, and rejects a node id of 9.
+
+## Cache-color placement (2026-12-04)
+
+NanCore word `+27` is `NR_COLOR`.  `ncs_place_stacks(colors, reserved)` mixes
+the APIC id with `id ^ (id>>7) ^ (id>>13)`, reduces it modulo
+`colors - reserved` and adds the reserved band.  Colors `0..reserved-1`
+(shared text and guard) are therefore never emitted.  `ncs_set_color` /
+`ncs_color` expose the field and `ncs_color_hist(hist,buckets)` counts online
+cores per color.
+
+`ncscale_color_gate` uses 4096 sparse APIC ids with 64 colors and 2 reserved.
+It proves buckets 0/1 stay empty, the 64-bucket histogram sums to 4096, no
+bucket exceeds 112, and `ncs_place_stacks(2,2)` (no available color) is
+rejected.
