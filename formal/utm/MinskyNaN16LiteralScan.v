@@ -7529,13 +7529,7 @@ Proof.
   apply (ScanSt8_decode c K st s j r7 r9 pc H).
 Qed.
 
-Lemma ScanSt9_halted :
-  forall c K st s j r7 r9,
-    lp_halted (ScanSt9 c K st s j r7 r9) = false.
-Proof.
-  intros. unfold ScanSt9. rewrite lp_exec_jmp_halted.
-  apply (ScanSt8_halted c K st s j r7 r9).
-Qed.
+
 
 Lemma ScanSt9_step :
   forall c K st s j r7 r9, j < 184 -> j / 8 <> st ->
