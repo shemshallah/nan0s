@@ -515,7 +515,7 @@ Agent rule:
       assignments and `++`.  Builtins/callbacks exchange the low word only
       (bank 0); far function-pointer calls remain bank-0.  Plan/evidence in
       `spec/POINTER64_PLAN.md`.
-- [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.
+- [x] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.  `ncc_abi_sizes` records 8 bytes for all five, and `ncc_size_t` covers 64-bit size arithmetic, pointer arithmetic, size_t-taking libc/printf/qsort/mem families and `sizeof`/`_Alignof` results (all rerun 2026-12-04).
 - [ ] Strict aliasing, effective types, alignment and object representation.
 - [ ] Full C11/C17 lexical and preprocessor corner cases.
 
