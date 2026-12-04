@@ -299,3 +299,30 @@ BLOCK SMP HANDOFF PASS
 Remaining for the master item: a CR3/TLB generation counter, a shootdown IPI
 handler that reloads CR3 and acknowledges, and a reloaded block (PC1 with a
 different addend) executed after the shootdown.
+
+## CR3/TLB shootdown + reload addendum (2026-12-04)
+
+The final slice of the frame item adds a generation/shootdown protocol and a
+reloaded block:
+
+- shared `g_block_gen` and `g_block_ack[2]`;
+- `VEC_SHOOT` (0x42) reloads CR3, stores the generation in the per-core frame,
+  acknowledges, and counts as an IPI;
+- CPU0 waits for the AP LAPIC, copies the third translated block (PC1 +3)
+  over the shared 0x51100 slot, updates the table entry, sets generation 2,
+  reloads its own CR3, sends the shootdown and waits for the AP ack;
+- CPU1 waits for the shootdown IPI, then the handoff wake, runs the reloaded
+  block under its own root (+3 twice, r1=0x26), and waits for the reschedule
+  IPI (ipis=3).
+
+Transcript:
+
+```
+BLOCK RELOAD core0 pc=0 r1=0x12 slot=0x12 done=0x12 hit=1 miss=1 priv=0 timer=1 ipi=1 sched=1 handoff=0 ist=1 gen=2 ack=2 reload=0
+BLOCK RELOAD core1 pc=1 r1=0x26 slot=0x26 done=0x26 hit=1 miss=1 priv=0 timer=1 ipi=3 sched=1 handoff=1 ist=1 gen=2 ack=2 reload=1
+BLOCK SMP RELOAD PASS
+```
+
+All six native gates pass: `qgate64smpblock`, `qgate64smpcache`,
+`qgate64smpsched`, `qgate64smphandoff`, `qgate64smpframe`,
+`qgate64smpreload`.

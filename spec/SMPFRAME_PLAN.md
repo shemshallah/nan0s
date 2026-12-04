@@ -1,6 +1,6 @@
 # smpblock per-AP TSS/IST + saved-state frame plan
 
-Status: `[~]` first slice implemented and gated.  Master item: "Add per-AP
+Status: implemented and gated.  Master item: "Add per-AP
 TSS/IST trap entry, a per-core SVC state frame, and CR3/TLB generation +
 shootdown for block reload and migration gates."
 
@@ -29,11 +29,18 @@ adds `ist=1` on both CPUs.  It requires:
 - `ist_sp` within `[0x58000 + cpu*0x4000, +0x4000)`,
 - the existing `r1/slot/done/hit/miss/timer/ipi/sched/handoff` values.
 
-## Remaining
+## CR3/TLB generation and reload
 
-- A shared CR3/TLB generation counter and shootdown vector; the handler
-  reloads CR3, stores the generation in the per-core frame and acknowledges.
-- A second translated PC1 block with a different addend, copied over the
-  shared code slot after the generation bump; the AP must execute the new
-  bytes after the shootdown.
-- The master item stays `[~]` until that reload gate passes.
+- Shared `g_block_gen`/`g_block_ack[2]` words.
+- `VEC_SHOOT` (0x42) handler reloads CR3, records the generation in the
+  per-core frame, acknowledges, and counts the IPI.
+- CPU0 waits for the AP LAPIC, copies the third translated block (PC1 +3)
+  over 0x51100, updates the table, sets generation 2, reloads its own CR3,
+  sends the shootdown, and waits for the AP ack.
+- CPU1 waits for the shootdown IPI, then the handoff wake, executes the
+  reloaded PC1 block under its own root (+3 twice -> r1=0x26), and waits for
+  the reschedule IPI (ipis=3).
+
+`tools/qgate64smpreload.sh` proves generation 2 and ack 2 on both CPUs, CPU0
+`r1=0x12/reload=0`, CPU1 `r1=0x26/reload=1`, with IST/timer/handoff results
+intact.  The master item is complete.

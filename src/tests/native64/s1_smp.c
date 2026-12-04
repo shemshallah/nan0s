@@ -51,6 +51,10 @@ extern const unsigned char block0_end[];
 #define BLOCK_TABLE_ADDR 0x52000UL
 extern const unsigned char block1[];
 extern const unsigned char block1_end[];
+#ifdef BLOCK_SMP_SHOOT
+extern const unsigned char block1b[];
+extern const unsigned char block1b_end[];
+#endif
 struct block_ent { uint32_t code; uint32_t size; };
 #ifdef BLOCK_SMP_HANDOFF
 #define BLOCK_WORK_ADDR 0x53000UL
@@ -118,6 +122,7 @@ static struct block_frame *block_frame_ptr(uint32_t ci) {
 
 #define VEC_TIMER 0x40
 #define VEC_IPI   0x41
+#define VEC_SHOOT 0x42
 #define VEC_SPUR  0xFF
 
 #define IA32_APIC_BASE 0x0000001Bu
@@ -316,6 +321,7 @@ static struct { uint16_t limit; uint64_t base; } __attribute__((packed)) g_idtr;
 extern void isr_timer(void);
 extern void isr_ipi(void);
 extern void isr_test(void);
+extern void isr_shoot(void);
 extern void isr_spurious(void);
 extern void isr_default(void);
 extern void isr_pf(void);
@@ -343,6 +349,9 @@ static void idt_init(void) {
   idt_set(VEC_SPUR, isr_spurious);
 #ifdef BLOCK_SMP_FRAME
   idt_set(3, isr_test);
+#endif
+#ifdef BLOCK_SMP_SHOOT
+  idt_set(VEC_SHOOT, isr_shoot);
 #endif
   idt_set(0x0E, isr_pf);
   idt_set(0x08, isr_df);
@@ -386,6 +395,10 @@ typedef struct __attribute__((aligned(64))) {
 static Cpu g_cpu[NCPU_MAX];
 static uint32_t g_ncpu;
 static volatile uint8_t g_apic_cpu[256];
+#ifdef BLOCK_SMP_SHOOT
+static volatile uint32_t g_block_gen;
+static volatile uint32_t g_block_ack[BLOCK_CPUS];
+#endif
 
 static int apic_to_cpu(uint32_t id) {
   uint8_t c = g_apic_cpu[id & 0xFFu];
@@ -421,6 +434,23 @@ void smp_test_isr(uint64_t rsp) {
 #else
   (void)rsp;
 #endif
+}
+void smp_shoot_isr(void) {
+#ifdef BLOCK_SMP_SHOOT
+  int c = apic_to_cpu(lapic_read(0x20) >> 24);
+  if (c >= 0) {
+    uint64_t cr3;
+    __asm__ volatile("mov %%cr3,%0" : "=r"(cr3));
+    __asm__ volatile("mov %0,%%cr3" : : "r"(cr3) : "memory");
+    if ((uint32_t)c < BLOCK_CPUS) {
+      struct block_frame *f = block_frame_ptr((uint32_t)c);
+      f->gen = g_block_gen;
+      g_block_ack[c] = g_block_gen;
+      g_cpu[c].ipis++;
+    }
+  }
+#endif
+  lapic_eoi();
 }
 void smp_default_isr(void) {
   panic("unexpected interrupt");
@@ -853,7 +883,12 @@ static void ap_main_entry(uint32_t ci) {
 #ifdef BLOCK_SMP_FRAME
   __asm__ volatile("int3" ::: "memory");
 #endif
-  block_wait_ipi(ci);
+#ifdef BLOCK_SMP_SHOOT
+  block_wait_ipi(ci);                 /* shootdown: reload CR3 + ack */
+  block_wait_ipi_count(ci, 2u);       /* handoff wake */
+#else
+  block_wait_ipi(ci);                 /* handoff wake */
+#endif
   {
     struct block_work *w = block_work_ptr();
     uint32_t pc = w->pc;
@@ -861,7 +896,11 @@ static void ap_main_entry(uint32_t ci) {
     __atomic_store_n(&w->done, w->seq, __ATOMIC_RELEASE);
   }
   block_timer_arm(ci);
+#ifdef BLOCK_SMP_SHOOT
+  block_wait_ipi_count(ci, 3u);       /* reschedule */
+#else
   block_wait_ipi_count(ci, 2u);
+#endif
 #else
 #ifdef BLOCK_SMP_CACHE
   block_run_task(ci, 1);
@@ -1004,8 +1043,18 @@ static void block_run_task(uint32_t ci, uint32_t pc) {
   Cpu *c = &g_cpu[ci];
   c->cur = 0;
   c->task[0].state = 2;
+#ifdef BLOCK_SMP_FRAME
+  struct block_frame *f = block_frame_ptr(ci);
+  f->pc = pc;
+#ifdef BLOCK_SMP_SHOOT
+  f->gen = g_block_gen;
+#endif
+#endif
   block_dispatch(pc);
   block_dispatch(pc);
+#ifdef BLOCK_SMP_FRAME
+  f->r1 = block_rd32(0x50004u);
+#endif
   c->task[0].state = 3;
   c->cur = 0xFFFFFFFFu;
 }
@@ -1093,6 +1142,40 @@ static void block_smp_main(void) {
   for (int i = 1; i < n; i++)
     if (start_ap(i) != 0) panic("AP did not come online");
 
+#ifdef BLOCK_SMP_SHOOT
+  /* Wait for the AP's LAPIC, replace the shared PC1 block with the +3
+   * version, bump the generation, and shoot down both TLBs. */
+  for (int i = 1; i < n; i++) {
+    for (uint64_t spin = 0; spin < 2000000000ull; spin++) {
+      if (__atomic_load_n(&g_cpu[i].online, __ATOMIC_ACQUIRE) == 2u) break;
+      __asm__ volatile("pause");
+    }
+  }
+  {
+    size_t b1b = (size_t)(block1b_end - block1b);
+    struct block_ent *t = (struct block_ent *)(uintptr_t)BLOCK_TABLE_ADDR;
+    memcpy((void *)(uintptr_t)BLOCK_ADDR1, block1b, b1b);
+    t[1].code = (uint32_t)BLOCK_ADDR1;
+    t[1].size = (uint32_t)b1b;
+    g_block_gen = 2;
+  }
+  __asm__ volatile("mfence" ::: "memory");
+  {
+    uint64_t cr3;
+    __asm__ volatile("mov %%cr3,%0" : "=r"(cr3));
+    __asm__ volatile("mov %0,%%cr3" : : "r"(cr3) : "memory");
+  }
+  g_block_ack[0] = 2;
+  block_frame_ptr(0)->gen = 2;
+  for (int i = 1; i < n; i++) lapic_send_ipi(ids[i], VEC_SHOOT);
+  for (int i = 1; i < n; i++) {
+    for (uint64_t spin = 0; spin < 2000000000ull; spin++) {
+      if (__atomic_load_n(&g_block_ack[i], __ATOMIC_ACQUIRE) == 2u) break;
+      __asm__ volatile("pause");
+    }
+  }
+#endif
+
   /* CPU0 dispatches PC 0 twice under its root.  The APs are already running
    * (or finished) their own dispatch under their roots. */
   block_set_cr3(BLOCK_ROOT_BASE);
@@ -1171,6 +1254,9 @@ static void block_smp_main(void) {
 #ifdef BLOCK_SMP_FRAME
   uint32_t ist[BLOCK_CPUS];
 #endif
+#ifdef BLOCK_SMP_SHOOT
+  uint32_t gen[BLOCK_CPUS], ack[BLOCK_CPUS], reload[BLOCK_CPUS];
+#endif
   for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
     timer[i] = g_cpu[i].timer_ok;
     ipi[i] = g_cpu[i].ipis;
@@ -1185,6 +1271,14 @@ static void block_smp_main(void) {
               f->ist_hits == 1u && f->ist_sp >= lo && f->ist_sp < hi) ? 1u : 0u;
   }
 #endif
+#ifdef BLOCK_SMP_SHOOT
+  for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
+    gen[i] = block_frame_ptr(i)->gen;
+    ack[i] = g_block_ack[i];
+  }
+  reload[0] = 0;
+  reload[1] = (r1[1] == 0x26u && gen[1] == 2u && ack[1] == 2u) ? 1u : 0u;
+#endif
 #ifdef BLOCK_SMP_HANDOFF
   handoff[0] = 0;
   handoff[1] = (__atomic_load_n(&block_work_ptr()->done, __ATOMIC_ACQUIRE) == 1u &&
@@ -1193,13 +1287,19 @@ static void block_smp_main(void) {
   int ok = (r1[0] == 0x12u && slot[0] == 0x12u && done[0] == 0x12u &&
             hit[0] == 1u && miss[0] == 1u && priv[0] == 0u &&
             timer[0] == 1u && sched[0] == 1u &&
-            r1[1] == 0x24u && slot[1] == 0x24u && done[1] == 0x24u &&
             hit[1] == 1u && miss[1] == 1u && priv[1] == 0u &&
             timer[1] == 1u && sched[1] == 1u);
-#ifdef BLOCK_SMP_HANDOFF
+#ifdef BLOCK_SMP_SHOOT
+  if (r1[1] != 0x26u || slot[1] != 0x26u || done[1] != 0x26u) ok = 0;
+  if (gen[0] != 2u || gen[1] != 2u || ack[0] != 2u || ack[1] != 2u ||
+      reload[0] != 0u || reload[1] != 1u) ok = 0;
+  if (ipi[0] != 1u || ipi[1] != 3u) ok = 0;
+#elif defined(BLOCK_SMP_HANDOFF)
+  if (r1[1] != 0x24u || slot[1] != 0x24u || done[1] != 0x24u) ok = 0;
   if (ipi[0] != 1u || ipi[1] != 2u ||
       handoff[0] != 0u || handoff[1] != 1u) ok = 0;
 #else
+  if (r1[1] != 0x24u || slot[1] != 0x24u || done[1] != 0x24u) ok = 0;
   if (ipi[0] != 1u || ipi[1] != 1u) ok = 0;
 #endif
 #ifdef BLOCK_SMP_FRAME
@@ -1213,7 +1313,9 @@ static void block_smp_main(void) {
 #endif
   for (uint32_t i = 0; i < BLOCK_CPUS; i++) {
     line_begin();
-#ifdef BLOCK_SMP_HANDOFF
+#ifdef BLOCK_SMP_SHOOT
+    line_s("BLOCK RELOAD core");
+#elif defined(BLOCK_SMP_HANDOFF)
     line_s("BLOCK HANDOFF core");
 #elif defined(BLOCK_SMP_TIMER)
     line_s("BLOCK SCHED core");
@@ -1238,11 +1340,18 @@ static void block_smp_main(void) {
 #ifdef BLOCK_SMP_FRAME
     line_s(" ist="); line_d(ist[i]);
 #endif
+#ifdef BLOCK_SMP_SHOOT
+    line_s(" gen="); line_d(gen[i]);
+    line_s(" ack="); line_d(ack[i]);
+    line_s(" reload="); line_d(reload[i]);
+#endif
 #endif
     line_end();
   }
   if (ok) {
-#ifdef BLOCK_SMP_HANDOFF
+#ifdef BLOCK_SMP_SHOOT
+    line_begin(); line_s("BLOCK SMP RELOAD PASS"); line_end();
+#elif defined(BLOCK_SMP_HANDOFF)
     line_begin(); line_s("BLOCK SMP HANDOFF PASS"); line_end();
 #elif defined(BLOCK_SMP_TIMER)
     line_begin(); line_s("BLOCK SMP SCHED PASS"); line_end();
@@ -1251,7 +1360,9 @@ static void block_smp_main(void) {
 #endif
     outl(0xF4, 0x10);
   } else {
-#ifdef BLOCK_SMP_HANDOFF
+#ifdef BLOCK_SMP_SHOOT
+    line_begin(); line_s("BLOCK SMP RELOAD FAIL"); line_end();
+#elif defined(BLOCK_SMP_HANDOFF)
     line_begin(); line_s("BLOCK SMP HANDOFF FAIL"); line_end();
 #elif defined(BLOCK_SMP_TIMER)
     line_begin(); line_s("BLOCK SMP SCHED FAIL"); line_end();

@@ -49,6 +49,13 @@ isr_ipi:
     ISR_RESTORE
     iretq
 
+.globl isr_shoot
+isr_shoot:
+    ISR_SAVE
+    call smp_shoot_isr
+    ISR_RESTORE
+    iretq
+
 .globl isr_test
 isr_test:
     ISR_SAVE

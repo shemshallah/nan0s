@@ -21,6 +21,11 @@ MOVI r2,4
 LA r3,0x20200
 MOVI r4,1
 CALL @x64_block
+LA r1,@p1b
+MOVI r2,4
+LA r3,0x20400
+MOVI r4,1
+CALL @x64_block
 HALT
 
 p0:
@@ -31,6 +36,12 @@ HALT
 
 p1:
 ADDI r1,r1,2
+ST r1,r2,0
+ST r1,r3,0
+HALT
+
+p1b:
+ADDI r1,r1,3
 ST r1,r2,0
 ST r1,r3,0
 HALT
