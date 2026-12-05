@@ -933,7 +933,8 @@ Proof.
                  rewrite (ScanG_regN7_len L st s (j+1) _ _ (SGI_len L j H)).
                  reflexivity.
               ** destruct (Nat.eq_dec i 9) as [-> | Hi9].
-                 --- rewrite (ScanG_regN9_len L st s (j+1) _ _ (SGI_len L j H)).
+                 --- rewrite (ScanG9_regN9 L st s j r7 r9 H).
+                     rewrite (ScanG_regN9_len L st s (j+1) _ _ (SGI_len L j H)).
                      rewrite (ScanG7_regN9 L st s j r7 r9 H).
                      reflexivity.
                  --- rewrite (ScanG9_regN_of_L L st s j r7 r9 i H
