@@ -6,6 +6,18 @@
 _start:
  movz x0, #0x47F0, lsl #16
  add sp, x0, #0
+ .word 0xD5384240
+ ubfx w1, x0, #2, #2
+ cmp w1, #2
+ b.ne el1_fp
+ .word 0xD51C115F
+ .word 0xD5033FDF
+ b fp_ready
+el1_fp:
+ movz x0, #0x30, lsl #16
+ .word 0xD5181040
+ .word 0xD5033FDF
+fp_ready:
  movz x24, #0x0900, lsl #16
  movz w0, #0
  str w0, [x24, #0x30]
@@ -58,8 +70,17 @@ loop:
  cmp w8, #255
  b.eq halt
  cmp w8, #0x46
+ b.lo op_low
+ cmp w8, #0x4C
+ b.eq op_pred
+ cmp w8, #0x50
+ b.lo trap_o
+ cmp w8, #0x60
  b.hs trap_o
+ b op_pred
+op_low:
  cbz w8, dispatch
+op_pred:
  lsr w13, w15, w22
  ubfx w13, w13, #0, #1
  cbz w13, loop
@@ -583,6 +604,289 @@ ec_sp:
 ec_out:
  bl uart_c
  br x28
+
+// ---- 512-bit abstract vector family (0x4C, 0x50-0x5F) ----
+// Vector registers: 16 x 64 bytes at 0x43D00000.
+h_vzero:
+ movz x14, #0x43D0, lsl #16
+ add x14, x14, x9, lsl #6
+ mov x2, #0
+ mov w3, #8
+hvz_l:
+ str x2, [x14], #8
+ subs w3, w3, #1
+ b.ne hvz_l
+ b loop
+h_vbcast:
+ ldr w2, [x21, x10, lsl #2]
+ movz x14, #0x43D0, lsl #16
+ add x14, x14, x9, lsl #6
+ mov w3, #16
+hvb_l:
+ str w2, [x14], #4
+ subs w3, w3, #1
+ b.ne hvb_l
+ b loop
+h_vload:
+ ldr w13, [x21, x10, lsl #2]
+ movz x14, #0x43D0, lsl #16
+ add x14, x14, x9, lsl #6
+ mov w2, #0
+hvl_l:
+ add w3, w13, w2
+ lsr w4, w3, #2
+ and w4, w4, w23
+ ldr x5, [x19, x4, lsl #3]
+ ubfx x5, x5, #16, #32
+ ubfx w6, w3, #0, #2
+ lsl w6, w6, #3
+ lsr x5, x5, x6
+ ubfx w5, x5, #0, #8
+ strb w5, [x14, x2]
+ add w2, w2, #1
+ cmp w2, #64
+ b.ne hvl_l
+ b loop
+h_vstore:
+ ldr w13, [x21, x10, lsl #2]
+ movz x14, #0x43D0, lsl #16
+ add x14, x14, x9, lsl #6
+ mov w2, #0
+hvs_l:
+ add w3, w13, w2
+ lsr w4, w3, #2
+ and w4, w4, w23
+ ldr x5, [x19, x4, lsl #3]
+ ubfx x5, x5, #16, #32
+ ubfx w6, w3, #0, #2
+ lsl w6, w6, #3
+ movz w7, #255
+ lsl w7, w7, w6
+ bic x5, x5, x7
+ ldrb w8, [x14, x2]
+ lsl w8, w8, w6
+ orr x5, x5, x8
+ movz x7, #0x7FF8, lsl #48
+ movk x7, #0xF87F
+ orr x7, x7, x5, lsl #16
+ str x7, [x19, x4, lsl #3]
+ add w2, w2, #1
+ cmp w2, #64
+ b.ne hvs_l
+ b loop
+h_vadd8:
+ movz x14, #0x43D0, lsl #16
+ add x15, x14, x10, lsl #6
+ add x16, x14, x12, lsl #6
+ add x14, x14, x9, lsl #6
+ mov w2, #64
+hva_l:
+ ldrb w3, [x15], #1
+ ldrb w4, [x16], #1
+ add w3, w3, w4
+ ubfx w3, w3, #0, #8
+ strb w3, [x14], #1
+ subs w2, w2, #1
+ b.ne hva_l
+ b loop
+h_vsub8:
+ movz x14, #0x43D0, lsl #16
+ add x15, x14, x10, lsl #6
+ add x16, x14, x12, lsl #6
+ add x14, x14, x9, lsl #6
+ mov w2, #64
+hvs8_l:
+ ldrb w3, [x15], #1
+ ldrb w4, [x16], #1
+ sub w3, w3, w4
+ ubfx w3, w3, #0, #8
+ strb w3, [x14], #1
+ subs w2, w2, #1
+ b.ne hvs8_l
+ b loop
+h_vadd32:
+ movz x14, #0x43D0, lsl #16
+ add x15, x14, x10, lsl #6
+ add x16, x14, x12, lsl #6
+ add x14, x14, x9, lsl #6
+ mov w2, #16
+hva32_l:
+ ldr w3, [x15], #4
+ ldr w4, [x16], #4
+ add w3, w3, w4
+ str w3, [x14], #4
+ subs w2, w2, #1
+ b.ne hva32_l
+ b loop
+h_vsub32:
+ movz x14, #0x43D0, lsl #16
+ add x15, x14, x10, lsl #6
+ add x16, x14, x12, lsl #6
+ add x14, x14, x9, lsl #6
+ mov w2, #16
+hvs32_l:
+ ldr w3, [x15], #4
+ ldr w4, [x16], #4
+ sub w3, w3, w4
+ str w3, [x14], #4
+ subs w2, w2, #1
+ b.ne hvs32_l
+ b loop
+h_vmul32:
+ movz x14, #0x43D0, lsl #16
+ add x15, x14, x10, lsl #6
+ add x16, x14, x12, lsl #6
+ add x14, x14, x9, lsl #6
+ mov w2, #16
+hvm32_l:
+ ldr w3, [x15], #4
+ ldr w4, [x16], #4
+ mul w3, w3, w4
+ str w3, [x14], #4
+ subs w2, w2, #1
+ b.ne hvm32_l
+ b loop
+h_vdp4b:
+ movz x14, #0x43D0, lsl #16
+ add x15, x14, x10, lsl #6
+ add x16, x14, x12, lsl #6
+ add x14, x14, x9, lsl #6
+ mov w2, #16
+hvdp_l:
+ ldr w3, [x15], #4
+ ldr w4, [x16], #4
+ mov w5, #0
+ mov w6, #4
+hvdp_j:
+ sbfx w7, w3, #0, #8
+ sbfx w8, w4, #0, #8
+ madd w5, w7, w8, w5
+ lsr w3, w3, #8
+ lsr w4, w4, #8
+ subs w6, w6, #1
+ b.ne hvdp_j
+ str w5, [x14], #4
+ subs w2, w2, #1
+ b.ne hvdp_l
+ b loop
+h_vdp4b4:
+ movz x14, #0x43D0, lsl #16
+ add x15, x14, x10, lsl #6
+ add x16, x14, x12, lsl #6
+ add w17, w12, #1
+ ubfx w17, w17, #0, #4
+ add x17, x14, x17, lsl #6
+ add x14, x14, x9, lsl #6
+ mov w2, #16
+hv4_i:
+ ldr w3, [x15], #4
+ ldr w4, [x16], #4
+ ldr w5, [x17], #4
+ mov w6, #0
+ mov w7, #4
+hv4_lo:
+ sbfx w0, w3, #0, #4
+ sbfx w8, w4, #0, #8
+ madd w6, w0, w8, w6
+ lsr w3, w3, #4
+ lsr w4, w4, #8
+ subs w7, w7, #1
+ b.ne hv4_lo
+ mov w7, #4
+hv4_hi:
+ sbfx w0, w3, #0, #4
+ sbfx w8, w5, #0, #8
+ madd w6, w0, w8, w6
+ lsr w3, w3, #4
+ lsr w5, w5, #8
+ subs w7, w7, #1
+ b.ne hv4_hi
+ str w6, [x14], #4
+ subs w2, w2, #1
+ b.ne hv4_i
+ b loop
+h_vget:
+ movz x14, #0x43D0, lsl #16
+ add x14, x14, x10, lsl #6
+ ubfx w2, w11, #0, #4
+ ldr w2, [x14, x2, lsl #2]
+ str w2, [x21, x9, lsl #2]
+ b loop
+h_vset:
+ ldr w2, [x21, x10, lsl #2]
+ movz x14, #0x43D0, lsl #16
+ add x14, x14, x9, lsl #6
+ ubfx w3, w11, #0, #4
+ str w2, [x14, x3, lsl #2]
+ b loop
+
+
+// ---- scalar FP (0x30-0x34,0x36,0x37) ----
+h_fadd:
+ ldr w13, [x21, x10, lsl #2]
+ ldr w14, [x21, x12, lsl #2]
+ .word 0x1E2701A0
+ .word 0x1E2701C1
+ .word 0x1E212800
+ .word 0x1E260002
+ str w2, [x21, x9, lsl #2]
+ movz w22, #0
+ b loop
+h_fsub:
+ ldr w13, [x21, x10, lsl #2]
+ ldr w14, [x21, x12, lsl #2]
+ .word 0x1E2701A0
+ .word 0x1E2701C1
+ .word 0x1E213800
+ .word 0x1E260002
+ str w2, [x21, x9, lsl #2]
+ movz w22, #0
+ b loop
+h_fmul:
+ ldr w13, [x21, x10, lsl #2]
+ ldr w14, [x21, x12, lsl #2]
+ .word 0x1E2701A0
+ .word 0x1E2701C1
+ .word 0x1E210800
+ .word 0x1E260002
+ str w2, [x21, x9, lsl #2]
+ movz w22, #0
+ b loop
+h_fdiv:
+ ldr w13, [x21, x10, lsl #2]
+ ldr w14, [x21, x12, lsl #2]
+ .word 0x1E2701A0
+ .word 0x1E2701C1
+ .word 0x1E211800
+ .word 0x1E260002
+ str w2, [x21, x9, lsl #2]
+ movz w22, #0
+ b loop
+h_fsqrt:
+ ldr w13, [x21, x10, lsl #2]
+ .word 0x1E2701A0
+ .word 0x1E21C000
+ .word 0x1E260002
+ str w2, [x21, x9, lsl #2]
+ movz w22, #0
+ b loop
+h_cvtif:
+ ldr w13, [x21, x10, lsl #2]
+ .word 0x1E2201A0
+ .word 0x1E260002
+ str w2, [x21, x9, lsl #2]
+ movz w22, #0
+ b loop
+h_cvtfi:
+ ldr w13, [x21, x10, lsl #2]
+ .word 0x1E2701A0
+ .word 0x1E380002
+ str w2, [x21, x9, lsl #2]
+ cmp w2, #0
+ cset w22, eq
+ lsl w22, w22, #1
+ b loop
+
 halt:
  wfi
  b halt
@@ -671,14 +975,14 @@ optab:
  b h_bcopy
  b h_bfill
  b trap_o
+ b h_fadd
+ b h_fsub
+ b h_fmul
+ b h_fdiv
+ b h_fsqrt
  b trap_o
- b trap_o
- b trap_o
- b trap_o
- b trap_o
- b trap_o
- b trap_o
- b trap_o
+ b h_cvtif
+ b h_cvtfi
  b h_jmpf
  b trap_o
  b trap_o
@@ -693,3 +997,29 @@ optab:
  b trap_o
  b trap_o
  b trap_o
+ b trap_o
+ b trap_o
+ b trap_o
+ b trap_o
+ b trap_o
+ b trap_o
+ b h_vdp4b4
+ b trap_o
+ b trap_o
+ b trap_o
+ b h_vzero
+ b h_vbcast
+ b h_vload
+ b h_vstore
+ b h_vadd8
+ b h_vsub8
+ b h_vadd32
+ b h_vsub32
+ b h_vmul32
+ b h_vdp4b
+ b trap_o
+ b trap_o
+ b trap_o
+ b trap_o
+ b h_vget
+ b h_vset

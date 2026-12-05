@@ -416,9 +416,11 @@ Agent rule:
 - [x] (nbench) Record the first real-model NaN benchmark: 1.452G guest steps per SmolLM2-135M token, 1.172G for the 92 MB native load/convert, 0.04-0.06 tok/s on this Android host; estimated native quant runtimes 20-60 tok/s AArch64, 150-400 x86-64, 3-30 RISC-V (see spec/agents/nmod_smol.md).
 - [x] (nq4v) Implement the first pure-NaN Q4xQ8 vector dot on VDP4B4: 128 Q4 weights, 128 Q8 activations, per-block scale reduce, exact 128.0 gate. 103 guest steps/dot, 10.3M steps and 0.328s for 100k dots. No C changes; nq4v_dot_gate PASS. The product A64 core still lacks the vector family.
 - [ ] (nq4v) Add a row-level NaN fast path with per-row Q8 weight/activation scales, VDP4B lane accumulation and one reduce per row; target 0.15-0.25 steps/weight (~0.7-1.2 tok/s on the dev harness) before the JIT.
-- [ ] (njit) Add the NaN vector family (VDP4B4/VDP4B/VLOAD/VSTORE/VGET/VSET/packed add-mul) to src/native/kan16_a64.xa64 and gate on QEMU A64; the A64 product core currently has no vector handlers.
+- [x] (njit) Add the NaN vector family (VDP4B4/VDP4B/VLOAD/VSTORE/VGET/VSET/packed add-mul) to src/native/kan16_a64.xa64 and gate on QEMU A64; a64_vec_gate PASS on the product core. Scalar FP is also in; full Q4xQ8 dot exact.
 - [ ] (njit) Extend src/translate/a64.nas with NEON GEMV encoders (ldr/ldp q, sdot/smull+sadalp, scvtf, fmul, fadd, addv, b.ne) and add a CODELEN/EXECN executable-page shim to the A64 core; gate emitted hex against clang/llvm-objdump.
 - [ ] (njit) Write the Q4xQ8 GEMV code generator in NaN, run it under the A64 EXECN shim, and match the interpreted kernel; then wire the model and target 20-60 tok/s on the phone.
+- [x] (njit) Add scalar FP to the AArch64 core (FADD/FSUB/FMUL/FDIV/FSQRT/CVTIF/CVTFI), enable FP/SIMD at EL1/EL2, and run the pure-NaN Q4xQ8 VDP4B4 dot on the product A64 core under QEMU: a64_vec_gate PASS, exact 128.0.
+- [ ] (njit) Extend a64.nas with NEON encoders and add CODELEN/EXECN to the A64 core; then write the Q4xQ8 GEMV code generator in NaN and match the interpreted kernel.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,

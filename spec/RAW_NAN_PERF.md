@@ -72,16 +72,18 @@ The repository already has:
 - `src/native/kan16.xa` and `kan16_x64_body.nas`: the x86 core with the
   AVX2/SSE2 vector family and CODELEN/EXECN.
 
-The A64 core currently has **no vector family** (`VDP4B4`, `VDP4B`, `VLOAD`,
-`VSTORE`, `VGET`, `VSET`, packed add/mul).  The Phase 1 kernel therefore runs
-on the dev harness, not yet on the product A64 core.
+The A64 core now has the vector family (`VZERO`, `VBCAST`, `VLOAD`, `VSTORE`,
+`VADD8`, `VSUB8`, `VADD32`, `VSUB32`, `VMUL32`, `VDP4B`, `VDP4B4`, `VGET`,
+`VSET`) plus scalar FP (`FADD`, `FSUB`, `FMUL`, `FDIV`, `FSQRT`, `CVTIF`,
+`CVTFI`).  `a64_vec_gate` runs the full 128-weight Q4xQ8 dot on the A64 core
+under QEMU and proves 128.0.  The handlers are scalar A64 loops today; the
+NEON lowering and JIT are the next step.
 
 ## Phase 2 — A64 vector core + NaN JIT
 
-2a. Add the vector family to `kan16_a64.xa64` in the core's NaN-native
-    assembly source: VZERO/VBCAST/VLOAD/VSTORE/VADD32/VSUB32/VMUL32/VDP4B/
-    VDP4B4/VGET/VSET, with NEON lowering where the core can use it.
-    Gate on QEMU A64 (`tools/a64_run.sh`) against the C-harness results.
+2a. **Done.** Vector family + scalar FP in `kan16_a64.xa64`; the full
+    Q4xQ8 dot is exact on QEMU A64 (`a64_vec_gate`).  NEON lowering of the
+    vector handlers remains for 2b.
 
 2b. Extend `src/translate/a64.nas` with the encoders needed for a Q4xQ8
     GEMV row: `ldr/ldp q`, `stp`, `sdot`/`smull`+`sadalp`, `scvtf`, `fmul`,
@@ -132,9 +134,8 @@ determinism, at no worse than ~2x native quant throughput.
 
 ## Immediate next gate
 
-`nmod_smol` on the A64 core, not the C harness:
-
-1. QEMU A64 boot of the native core with the Phase 1 dot image.
-2. Vector-family handlers in `kan16_a64.xa64` pass the same 128.0 gate.
+1. ~~QEMU A64 boot of the native core with the Phase 1 dot image.~~ done.
+2. ~~Vector-family handlers in `kan16_a64.xa64` pass the 128.0 gate.~~ done.
 3. A64 GEMV encoder emits a 128-weight dot whose hex matches clang.
 4. EXECN runs it; result matches the interpreted NaN kernel.
+5. NEON-lower the A64 vector handlers; measure the dot on real hardware.
