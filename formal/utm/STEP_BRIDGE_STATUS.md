@@ -619,8 +619,11 @@ simulated step for an arbitrary table state and symbol.
 
 - Generalize the action certificates from rows 40..47 (state 5) to all
   184 rows, including the move-1 fall-through at pc 66 and the
-  halt-flag branch at pc 76..77.  The generic row-field lemmas and
-  `ScanSt` above supply the table keys and the generalized head.
+  halt-flag branch at pc 76..77.  The state-5 certificates pin the
+  tape address to `4262` (initial head 166); the generic proof must
+  carry `r3 = tape_base + head` through the write and the following
+  load.  The generic row-field lemmas and `ScanSt` supply the table
+  keys and the generalized head.
 - Prove the outer run100 loop (pc 32: `SUB 11 11 13; JMP pNE 31;
   LD 15 0 103; RET`) for the 100 iterations.
 - Lift the run theorem to the universality statement.
