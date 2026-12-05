@@ -216,14 +216,14 @@ Lemma ScanG1_k_lt184 :
 Proof.
   intros. rewrite (ScanG1_k L st s j r7 r9 H).
   rewrite (SGI_reg6 L j H).
-  assert (Hlt : N.ltb (N.of_nat j) (N.of_nat 184) = true).
+  assert (Hlt : N.ltb (N.of_nat j) 184%N = true).
   { apply N.ltb_lt. apply N_lt_of_to_nat_lt.
-    rewrite Nat2N.id, Nat2N.id. exact (SGI_j L j H). }
+    rewrite Nat2N.id. vm_compute. exact (SGI_j L j H). }
   rewrite Hlt.
-  assert (Heq : N.eqb (N.of_nat j) (N.of_nat 184) = false).
+  assert (Heq : N.eqb (N.of_nat j) 184%N = false).
   { apply N.eqb_neq. intro E.
-    apply (f_equal N.to_nat) in E. rewrite Nat2N.id, Nat2N.id in E.
-    pose proof (SGI_j L j H). lia. }
+    apply (f_equal N.to_nat) in E. rewrite Nat2N.id in E.
+    vm_compute in E. lia. }
   rewrite Heq. reflexivity.
 Qed.
 
