@@ -526,8 +526,159 @@ Proof.
   reflexivity.
 Qed.
 
-Print Assumptions SP3_pc_halt.
-Print Assumptions SP3_pc_run.
-Print Assumptions SP7_regN3.
-Print Assumptions SP11_regN1.
-Print Assumptions SP11_regN4.
+Lemma SP9_mem : forall L, lp_mem (SP9 L) = lp_mem L.
+Proof. intros. unfold SP9. rewrite literal_lp_mem_pMOVI, SP8_mem. reflexivity. Qed.
+
+Lemma SP10_mem : forall L, lp_mem (SP10 L) = lp_mem L.
+Proof. intros. unfold SP10. rewrite literal_lp_mem_pMOVI, SP9_mem. reflexivity. Qed.
+
+Lemma SP11_mem : forall L, lp_mem (SP11 L) = lp_mem L.
+Proof. intros. unfold SP11. rewrite literal_lp_mem_pMOVI, SP10_mem. reflexivity. Qed.
+
+Lemma SP9_code : forall L state head, StepInv L state head -> CodeOKm (lp_mem (SP9 L)).
+Proof. intros. rewrite SP9_mem. exact (SI_code L state head H). Qed.
+
+Lemma SP10_code : forall L state head, StepInv L state head -> CodeOKm (lp_mem (SP10 L)).
+Proof. intros. rewrite SP10_mem. exact (SI_code L state head H). Qed.
+
+Lemma SP11_code : forall L state head, StepInv L state head -> CodeOKm (lp_mem (SP11 L)).
+Proof. intros. rewrite SP11_mem. exact (SI_code L state head H). Qed.
+
+Lemma SP1_step : forall L state head, StepInv L state head -> lp_step L = SP1 L.
+Proof.
+  intros. unfold lp_step, SP1.
+  rewrite (SI_pc L state head H), (SI_code L state head H 36 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP2_step : forall L state head, StepInv L state head -> lp_step (SP1 L) = SP2 L.
+Proof.
+  intros. unfold lp_step, SP2.
+  rewrite (SP1_pc L state head H), (SP1_code L state head H 37 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP3_step : forall L state head, StepInv L state head -> lp_step (SP2 L) = SP3 L.
+Proof.
+  intros. unfold lp_step, SP3.
+  rewrite (SP2_pc L state head H), (SP2_code L state head H 38 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP4_step :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_step (SP3 L) = SP4 L.
+Proof.
+  intros. unfold lp_step, SP4.
+  rewrite (SP3_pc_run L state head H H0), (SP3_code L state head H 39 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP5_step :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_step (SP4 L) = SP5 L.
+Proof.
+  intros. unfold lp_step, SP5.
+  rewrite (SP4_pc L state head H H0), (SP4_code L state head H 40 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP6_step :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_step (SP5 L) = SP6 L.
+Proof.
+  intros. unfold lp_step, SP6.
+  rewrite (SP5_pc L state head H H0), (SP5_code L state head H 41 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP7_step :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_step (SP6 L) = SP7 L.
+Proof.
+  intros. unfold lp_step, SP7.
+  rewrite (SP6_pc L state head H H0), (SP6_code L state head H 42 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP8_step :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_step (SP7 L) = SP8 L.
+Proof.
+  intros. unfold lp_step, SP8.
+  rewrite (SP7_pc L state head H H0), (SP7_code L state head H 43 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP9_step :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_step (SP8 L) = SP9 L.
+Proof.
+  intros. unfold lp_step, SP9.
+  rewrite (SP8_pc L state head H H0), (SP8_code L state head H 44 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP10_step :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_step (SP9 L) = SP10 L.
+Proof.
+  intros. unfold lp_step, SP10.
+  rewrite (SP9_pc L state head H H0), (SP9_code L state head H 45 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP11_step :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_step (SP10 L) = SP11 L.
+Proof.
+  intros. unfold lp_step, SP11.
+  rewrite (SP10_pc L state head H H0), (SP10_code L state head H 46 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma step_prelude_run :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lp_run 11 L = SP11 L /\
+    lp_pc (SP11 L) = 47 /\
+    lget_regN (lp_reg (SP11 L)) 1 = N.of_nat state /\
+    lget_regN (lp_reg (SP11 L)) 2 = N.of_nat head /\
+    lget_regN (lp_reg (SP11 L)) 5 = 104%N /\
+    lget_regN (lp_reg (SP11 L)) 6 = 184%N /\
+    lget_regN (lp_reg (SP11 L)) 8 = 0%N.
+Proof.
+  intros L state head H Hhalt.
+  assert (Hrun : lp_run 11 L = SP11 L).
+  { rewrite (lp_run_succ 10 L (SI_halted L state head H)).
+    rewrite (SP1_step L state head H).
+    rewrite (lp_run_succ 9 (SP1 L) (SP1_halted L state head H)).
+    rewrite (SP2_step L state head H).
+    rewrite (lp_run_succ 8 (SP2 L) (SP2_halted L state head H)).
+    rewrite (SP3_step L state head H).
+    rewrite (lp_run_succ 7 (SP3 L) (SP3_halted L state head H)).
+    rewrite (SP4_step L state head H Hhalt).
+    rewrite (lp_run_succ 6 (SP4 L) (SP4_halted L state head H)).
+    rewrite (SP5_step L state head H Hhalt).
+    rewrite (lp_run_succ 5 (SP5 L) (SP5_halted L state head H)).
+    rewrite (SP6_step L state head H Hhalt).
+    rewrite (lp_run_succ 4 (SP6 L) (SP6_halted L state head H)).
+    rewrite (SP7_step L state head H Hhalt).
+    rewrite (lp_run_succ 3 (SP7 L) (SP7_halted L state head H)).
+    rewrite (SP8_step L state head H Hhalt).
+    rewrite (lp_run_succ 2 (SP8 L) (SP8_halted L state head H)).
+    rewrite (SP9_step L state head H Hhalt).
+    rewrite (lp_run_succ 1 (SP9 L) (SP9_halted L state head H)).
+    rewrite (SP10_step L state head H Hhalt).
+    rewrite (lp_run_succ 0 (SP10 L) (SP10_halted L state head H)).
+    apply (SP11_step L state head H Hhalt). }
+  split; [exact Hrun|].
+  split; [apply (SP11_pc L state head H Hhalt)|].
+  split; [apply (SP11_regN1 L state head H Hhalt)|].
+  split; [apply (SP11_regN2 L state head H Hhalt)|].
+  split; [apply (SP11_regN5 L state head H Hhalt)|].
+  split; [apply (SP11_regN6 L state head H Hhalt)|].
+  apply (SP11_regN8 L state head H Hhalt).
+Qed.
+
+Print Assumptions step_prelude_run.
