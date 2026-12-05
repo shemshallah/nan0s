@@ -950,4 +950,104 @@ Proof.
   - rewrite (ScanG9_out L st s j r7 r9). symmetry. apply ScanG_out.
 Qed.
 
+Lemma ScanG1_step :
+  forall L st s j r7 r9, ScanGInv L j -> lp_step (ScanG L st s j r7 r9) = ScanG1 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, ScanG1.
+  rewrite ScanG_pc, (SGI_code L j H 47 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma ScanG2_step :
+  forall L st s j r7 r9, ScanGInv L j -> lp_step (ScanG1 L st s j r7 r9) = ScanG2 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, ScanG2.
+  rewrite (ScanG1_pc L st s j r7 r9), (ScanG1_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 48 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma ScanG3_step :
+  forall L st s j r7 r9, ScanGInv L j -> lp_step (ScanG2 L st s j r7 r9) = ScanG3 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, ScanG3.
+  rewrite (ScanG2_pc' L st s j r7 r9 H), (ScanG2_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 49 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma ScanG4_step :
+  forall L st s j r7 r9, ScanGInv L j -> lp_step (ScanG3 L st s j r7 r9) = ScanG4 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, ScanG4.
+  rewrite (ScanG3_pc L st s j r7 r9 H), (ScanG3_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 50 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma ScanG5_step :
+  forall L st s j r7 r9, ScanGInv L j -> lp_step (ScanG4 L st s j r7 r9) = ScanG5 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, ScanG5.
+  rewrite (ScanG4_pc L st s j r7 r9 H), (ScanG4_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 51 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma ScanG6_step :
+  forall L st s j r7 r9, ScanGInv L j -> lp_step (ScanG5 L st s j r7 r9) = ScanG6 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, ScanG6.
+  rewrite (ScanG5_pc L st s j r7 r9 H), (ScanG5_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 52 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma ScanG7_step :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st ->
+    lp_step (ScanG6 L st s j r7 r9) = ScanG7 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, ScanG7.
+  rewrite (ScanG6_pc L st s j r7 r9 H), (ScanG6_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 53 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma ScanG8_step :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st ->
+    lp_step (ScanG7 L st s j r7 r9) = ScanG8 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, ScanG8.
+  rewrite (ScanG7_pc_neq L st s j r7 r9 H H0), (ScanG7_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 79 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma ScanG9_step :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st ->
+    lp_step (ScanG8 L st s j r7 r9) = ScanG9 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, ScanG9.
+  rewrite (ScanG8_pc L st s j r7 r9 H H0), (ScanG8_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 80 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma ScanG_run_nine_mismatch :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st ->
+    lp_run 9 (ScanG L st s j r7 r9) = ScanG9 L st s j r7 r9.
+Proof.
+  intros L st s j r7 r9 H Hne.
+  rewrite (lp_run_succ 8 (ScanG L st s j r7 r9) (ScanG_halted L st s j r7 r9)).
+  rewrite (ScanG1_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 7 (ScanG1 L st s j r7 r9) (ScanG1_halted L st s j r7 r9)).
+  rewrite (ScanG2_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 6 (ScanG2 L st s j r7 r9) (ScanG2_halted L st s j r7 r9)).
+  rewrite (ScanG3_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 5 (ScanG3 L st s j r7 r9) (ScanG3_halted L st s j r7 r9)).
+  rewrite (ScanG4_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 4 (ScanG4 L st s j r7 r9) (ScanG4_halted L st s j r7 r9)).
+  rewrite (ScanG5_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 3 (ScanG5 L st s j r7 r9) (ScanG5_halted L st s j r7 r9)).
+  rewrite (ScanG6_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 2 (ScanG6 L st s j r7 r9) (ScanG6_halted L st s j r7 r9)).
+  rewrite (ScanG7_step L st s j r7 r9 H Hne).
+  rewrite (lp_run_succ 1 (ScanG7 L st s j r7 r9) (ScanG7_halted L st s j r7 r9)).
+  rewrite (ScanG8_step L st s j r7 r9 H Hne).
+  rewrite (lp_run_succ 0 (ScanG8 L st s j r7 r9) (ScanG8_halted L st s j r7 r9)).
+  rewrite (ScanG9_step L st s j r7 r9 H Hne).
+  reflexivity.
+Qed.
+
 Print Assumptions ScanG2_pc.
