@@ -13,42 +13,42 @@ a64_emit_q4dot128:
   ADDI r2,r2,4
   MOVI r3,8
   MOVI r4,18
-  MOVI r5,64
+  MOVI r5,320
   CALL @a64_emit_ldr_q
   ADDI r2,r2,4
   MOVI r3,9
   MOVI r4,18
-  MOVI r5,80
+  MOVI r5,336
   CALL @a64_emit_ldr_q
   ADDI r2,r2,4
   MOVI r3,10
   MOVI r4,18
-  MOVI r5,96
+  MOVI r5,352
   CALL @a64_emit_ldr_q
   ADDI r2,r2,4
   MOVI r3,11
   MOVI r4,18
-  MOVI r5,112
+  MOVI r5,368
   CALL @a64_emit_ldr_q
   ADDI r2,r2,4
   MOVI r3,12
   MOVI r4,18
-  MOVI r5,128
+  MOVI r5,384
   CALL @a64_emit_ldr_q
   ADDI r2,r2,4
   MOVI r3,13
   MOVI r4,18
-  MOVI r5,144
+  MOVI r5,400
   CALL @a64_emit_ldr_q
   ADDI r2,r2,4
   MOVI r3,14
   MOVI r4,18
-  MOVI r5,160
+  MOVI r5,416
   CALL @a64_emit_ldr_q
   ADDI r2,r2,4
   MOVI r3,15
   MOVI r4,18
-  MOVI r5,176
+  MOVI r5,432
   CALL @a64_emit_ldr_q
   ADDI r2,r2,4
   LA r1,0x4F00E5E4
@@ -180,7 +180,7 @@ a64_emit_q4dot128:
   LA r1,0x5E21D800
   CALL @common_emit32
   ADDI r2,r2,4
-  LA r1,0xB940C240
+  LA r1,0xB943C240
   CALL @common_emit32
   ADDI r2,r2,4
   LA r1,0x1E270001

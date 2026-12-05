@@ -104,6 +104,8 @@ for f in $FILES; do
       add "a64_neon_enc_gate" ;;
     src/translate/a64_gemv.nas|src/tests/a64_gemv_test.nas|tools/a64_gemv_gate.sh)
       add "a64_gemv_gate" ;;
+    src/translate/a64_row.nas|src/tests/a64_row_test.nas|tools/a64_row_gate.sh)
+      add "a64_row_gate" ;;
     src/tests/nmod_smol_forward_test.nas|tools/nmod_smol_forward_gate.sh|src/tests/nmod_smol_oracle.c)
       add "nmod_smol_forward_gate" ;;
     src/tests/native64/mem64.c|src/native64/mem64_boot.S|tools/mem64_high_gate.sh)
