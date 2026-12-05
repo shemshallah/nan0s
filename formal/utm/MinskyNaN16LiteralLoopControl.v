@@ -268,6 +268,7 @@ Proof.
   split; [exact Hrun|].
   split.
   - rewrite (TestState_pc L 1 H).
+    replace (N.of_nat 1) with 1%N by reflexivity.
     rewrite sub32N_one_one.
     change (pred_passes (pred_nat pNE)
       (pack_k (N.eqb 0%N 0%N) (N.ltb 1%N 1%N)) = false).
@@ -277,6 +278,7 @@ Proof.
     + split.
       * unfold TestState. rewrite lp_exec_jmp_regN.
         rewrite (SubState_regN11 L 1 H).
+        replace (N.of_nat 1) with 1%N by reflexivity.
         rewrite sub32N_one_one.
         reflexivity.
       * apply (TestState_mem L).
