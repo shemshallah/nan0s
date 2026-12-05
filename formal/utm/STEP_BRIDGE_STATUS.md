@@ -684,7 +684,8 @@ The scan search still needs a head parameterized by this memory and
   `ScanG7_pc_neq` reaches pc 79.
 - `ScanG8/ScanG9` — mismatch increment and return to pc 47, with
   `r8 = j+1`.
-- `ScanG_run_nine_mismatch` — exact 9-step mismatch run;
+- `ScanG_run_nine_mismatch` / `ScanG_safe_nine_mismatch` — exact
+  9-step mismatch run and its LP safety certificate;
   `ScanG9_eq_ScanG_succ` identifies the endpoint with the next
   `ScanG (j+1)`.
 - All declarations compile and close assumptions.
