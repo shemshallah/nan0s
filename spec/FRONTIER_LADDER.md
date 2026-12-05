@@ -84,9 +84,9 @@ full-model wiring still open.
    independent one-head passes equal the multi-head result per head.
 
 4. **`nmodel_layer_gate` — full layer loop.**  Add/scale/SiLU/SwiGLU primitives (including non-zero SiLU), a first
-   single-token/one-head layer, a 2-layer stack and a layer over parsed GGUF
-   records are gated (`nmodel_layer_gate`, `nmod_layer1_gate`,
-   `nmod_layer1_gguf_gate`);
+   single-token/one-head layer, a 2-layer stack, a layer over parsed GGUF
+   records and a two-token attention+MLP layer are gated (`nmodel_layer_gate`,
+   `nmod_layer1_gate`, `nmod_layer1_gguf_gate`, `nmod_layer_mt_gate`);
    multi-token/GQA and the 30-layer real-model stack remain.
    Residuals, RMSNorm, SwiGLU MLP, output projection and a multi-layer stack
    over the real imported tensors.  Gate the L1 token equality again after
