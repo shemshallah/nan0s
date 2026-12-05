@@ -410,7 +410,7 @@ Proof.
   split.
   - apply (TestState_halted L (S n) H).
   - split.
-    + unfold TestState. rewrite lp_exec_jmp_regN.
+    + unfold TestState. rewrite lp_exec_reg_length.
       unfold SubState. rewrite lp_exec_reg_length.
       exact (AtCounter_length L (S n) H).
     + apply (TestState_code L (S n) H).
