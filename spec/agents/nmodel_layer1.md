@@ -1,6 +1,7 @@
 # nmod_layer1 — first composed transformer layer
 
-Status: implemented and gated (2026-12-04).  Single token, single head, dim 32.
+Status: implemented and gated (2026-12-04).  Single token, single head, dim 32;
+`nmod_stack` applies N contexts and a 2-layer stack is gated.
 
 Files:
 
@@ -52,12 +53,15 @@ All 32 elements are exactly `0x40400000`.
 
 ```
 O
-nmod_layer1: PASS (RMSNorm->V->Wo->residual->RMSNorm->SwiGLU->down->residual, x=3.0)
+nmod_layer1: PASS (1 layer x=3.0; 2-layer stack x=4.0)
 ```
+
+`nmod_stack` walks a 32-word context array; with two identical contexts the
+residual path adds 1.0 per layer, so x goes 2 -> 3 -> 4.
 
 ## Next
 
 1. Multi-token causal attention and two-head/GQA.
 2. Non-zero SiLU values (current gate uses zero gate for exactness).
 3. Layer over real GGUF tensor records and multi-block rows.
-4. Stack N layers and compare a full model token step.
+4. Stack 30 layers and compare a full model token step.

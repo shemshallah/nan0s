@@ -22,6 +22,7 @@
 ;
 ; API:
 ;   nmod_layer1 r1=ctx -> 0/-1
+;   nmod_stack  r1=ctx array r2=count -> 0/-1
 ;
 ; Scratch 0x5520..0x552F (above nmodel 0x5400, nmodel_gguf 0x5500).
 
@@ -29,6 +30,7 @@
 
 .equ NLY_MAGIC 0x31594C4E
 .equ NLY 0x5520
+.equ NLS 0x5530
 
 nmod_layer1:
   ST r15,r14,0
@@ -157,6 +159,41 @@ nmod_layer1:
 nly_fail:
   LA r1,0xFFFFFFFF
 nly_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nmod_stack r1=context array r2=count -> 0/-1.  Each context is 32 words.
+nmod_stack:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NLS+0
+  ST r2,r0,#NLS+1
+  CMP r2,r0
+  JMP[LE] @nls_fail
+  ST r0,r0,#NLS+2
+nls_l:
+  LD r1,r0,#NLS+2
+  LD r2,r0,#NLS+1
+  CMP r1,r2
+  JMP[GE] @nls_ok
+  MOVI r3,32
+  MUL r3,r1,r3
+  LD r4,r0,#NLS+0
+  ADD r1,r4,r3
+  CALL @nmod_layer1
+  CMP r1,r0
+  JMP[NE] @nls_fail
+  LD r1,r0,#NLS+2
+  ADD r1,r1,r13
+  ST r1,r0,#NLS+2
+  JMP @nls_l
+nls_ok:
+  MOVI r1,0
+  JMP @nls_out
+nls_fail:
+  LA r1,0xFFFFFFFF
+nls_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET

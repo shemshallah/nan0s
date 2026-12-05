@@ -397,7 +397,7 @@ Agent rule:
 - [x] (nmodel) Add multi-block-per-row GEMV for real dimension rows: nq_gemv_n and Q4_0/Q4_1/Q5/Q8/Q4_K/Q6_K wrappers, plus nmod_gemv_gguf_n blocks-per-row. Gated by nq_gemv_n_gate (2 rows x 2 blocks -> 896/896) and nq_gemv_n_256_gate (Q4_K 16272, Q6_K -3640); nmod_gemv_gguf_tensor derives rows/bpr from GGUF dims (ngguf_shape_gate, Q4_1 [64,2] -> 896/896).
 - [x] (nmodel) Add add/scale/SiLU/SwiGLU layer primitives for the transformer block: nmod_add, nmod_scale, nmod_silu, nmod_swiglu with exact add/scale and zero-case gates; gated by nmodel_layer_gate. Full residual/RMSNorm/SwiGLU composition remains.
 - [x] (mem64) Add a native high-memory access gate: map a 2 MiB page at physical 1 GiB through a non-identity VA, write/read it in a 1536 MiB QEMU guest, and verify the value; mem64_high_gate PASS. >4 GiB and real RAS/hotplug remain HOST-only.
-- [x] (nmodel) Compose the first transformer layer: RMSNorm->V->single-token attention->Wo->residual->RMSNorm->SwiGLU MLP->residual using the real primitives; gated by nmod_layer1_gate (x=2 -> 3.0). Multi-token/GQA and N-layer stacking remain.
+- [x] (nmodel) Compose the first transformer layer: RMSNorm->V->single-token attention->Wo->residual->RMSNorm->SwiGLU MLP->residual using the real primitives; gated by nmod_layer1_gate (x=2 -> 3.0). Multi-token/GQA and 30-layer real-model stacking remain; nmod_stack already gates a 2-layer stack (x=2->3->4).
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,

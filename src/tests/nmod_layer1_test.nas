@@ -2,7 +2,7 @@
 ;
 ; x=2.0, norm weights=1, eps=0 -> RMSNorm=1.0; V/Wo identity -> attention
 ; context 1.0, residual x=3.0; norm2=1.0; gate=0, up=1 -> SwiGLU=0; down=0;
-; residual stays 3.0 for all 32 elements.
+; one layer gives 3.0, two layers give 4.0 for all 32 elements.
 ; Prints O on success, F on failure.
 
 .org 0
@@ -138,7 +138,7 @@ up:
 out:
   .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 ctx:
-  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 
 .org 0x10000
 .include "../lib/nmodel_layer.nas"
@@ -183,8 +183,57 @@ main:
   LA r2,@out
   ST r2,r1,16
 
+  ; duplicate the context for a 2-layer stack
+  MOVI r4,0
+copyctx:
+  MOVI r5,32
+  CMP r4,r5
+  JMP[GE] @copyctx_done
+  LA r6,@ctx
+  ADD r7,r6,r4
+  LD r8,r7,0
+  MOVI r9,32
+  ADD r10,r6,r9
+  ADD r10,r10,r4
+  ST r8,r10,0
+  ADD r4,r4,r13
+  JMP @copyctx
+copyctx_done:
+
+  ; one layer: x = 2 -> 3
   LA r1,@ctx
-  CALL @nmod_layer1
+  MOVI r2,1
+  CALL @nmod_stack
+  CMP r1,r0
+  JMP[NE] @fail
+  LA r6,@x
+  MOVI r7,0
+check1:
+  MOVI r2,32
+  CMP r7,r2
+  JMP[GE] @resetx
+  ADD r8,r6,r7
+  LD r1,r8,0
+  LA r2,0x40400000
+  CMP r1,r2
+  JMP[NE] @fail
+  ADD r7,r7,r13
+  JMP @check1
+resetx:
+  MOVI r7,0
+  LA r2,0x40000000
+resetl:
+  MOVI r5,32
+  CMP r7,r5
+  JMP[GE] @twolayers
+  ADD r8,r6,r7
+  ST r2,r8,0
+  ADD r7,r7,r13
+  JMP @resetl
+twolayers:
+  LA r1,@ctx
+  MOVI r2,2
+  CALL @nmod_stack
   CMP r1,r0
   JMP[NE] @fail
 
@@ -196,7 +245,7 @@ loop:
   JMP[GE] @done
   ADD r8,r6,r7
   LD r1,r8,0
-  LA r2,0x40400000
+  LA r2,0x40800000
   CMP r1,r2
   JMP[NE] @fail
   ADD r7,r7,r13

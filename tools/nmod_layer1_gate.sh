@@ -20,11 +20,13 @@ trap 'rm -rf "$T"' EXIT
 fail() { echo "nmod_layer1: FAIL ($*)" >&2; exit 1; }
 
 [ -f src/lib/nmodel_layer.nas ] || fail "missing src/lib/nmodel_layer.nas"
+grep -q '^nmod_stack:' src/lib/nmodel_layer.nas || fail "missing nmod_stack"
 [ -f src/tests/nmod_layer1_test.nas ] || fail "missing test image"
 grep -q '^nmod_layer1:' src/lib/nmodel_layer.nas || fail "missing nmod_layer1"
-grep -q '@nmod_layer1' src/tests/nmod_layer1_test.nas || fail "test does not call nmod_layer1"
+grep -q '@nmod_stack' src/tests/nmod_layer1_test.nas || fail "test does not call nmod_stack"
 grep -q '0x31594C4E' src/tests/nmod_layer1_test.nas || fail "no NLY1 context"
 grep -q '0x40400000' src/tests/nmod_layer1_test.nas || fail "no 3.0 expected"
+grep -q '0x40800000' src/tests/nmod_layer1_test.nas || fail "no 4.0 expected"
 
 awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nmod_layer1_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
@@ -35,7 +37,9 @@ awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || fail "assembler round-trip"
 
-grep -q '^nmod_layer1 ' "$T/labels" || fail "missing image symbol nmod_layer1"
+for sym in nmod_layer1 nmod_stack; do
+  grep -q "^$sym " "$T/labels" || fail "missing image symbol $sym"
+done
 
 timeout 120 ./aarch64/android/nan_cli --img "$T/t.nan" --mem 64 \
   --steps 20000000 --serial > "$T/out" 2> "$T/err" || true
@@ -46,4 +50,4 @@ got=$(cat "$T/out")
 [ "$(wc -c < "$T/out")" -eq 1 ] || fail "output is not exactly one byte"
 
 printf 'O\n'
-echo "nmod_layer1: PASS (RMSNorm->V->Wo->residual->RMSNorm->SwiGLU->down->residual, x=3.0)"
+echo "nmod_layer1: PASS (1 layer x=3.0; 2-layer stack x=4.0)"
