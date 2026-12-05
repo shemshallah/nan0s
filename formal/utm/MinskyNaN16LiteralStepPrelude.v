@@ -192,5 +192,182 @@ Proof. intros. unfold P3. rewrite literal_lp_mem_pJMP, P2_mem. reflexivity. Qed.
 Lemma P3_code : forall L state head, StepInv L state head -> CodeOKm (lp_mem (P3 L)).
 Proof. intros. rewrite P3_mem. exact (SI_code L state head H). Qed.
 
+Lemma P3_reg0 : forall L state head, StepInv L state head ->
+  lget_regN (lp_reg (P3 L)) 0 = 0%N.
+Proof.
+  intros. unfold P3. rewrite lp_exec_jmp_regN.
+  unfold P2. rewrite lp_exec_cmp_regN.
+  exact (P1_regN0 L state head H).
+Qed.
+
+Lemma P3_reg15 : forall L state head, StepInv L state head ->
+  lget_regN (lp_reg (P3 L)) 15 = N.of_nat 32.
+Proof.
+  intros. unfold P3. rewrite lp_exec_jmp_regN.
+  unfold P2. rewrite lp_exec_cmp_regN.
+  exact (P1_reg15 L state head H).
+Qed.
+
+Lemma P4_pc : forall L state head, StepInv L state head ->
+  word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_pc (P4 L) = 40.
+Proof. intros. unfold P4. rewrite lp_exec_ld_pc, (P3_pc_run L state head H H0). reflexivity. Qed.
+
+Lemma P4_halted : forall L state head, StepInv L state head -> lp_halted (P4 L) = false.
+Proof. intros. unfold P4. rewrite lp_exec_ld_halted. exact (P3_halted L state head H). Qed.
+
+Lemma P4_len : forall L state head, StepInv L state head -> List.length (lp_reg (P4 L)) = 16.
+Proof. intros. unfold P4. rewrite lp_exec_reg_length. exact (P3_len L state head H). Qed.
+
+Lemma P4_mem : forall L, lp_mem (P4 L) = lp_mem L.
+Proof. intros. unfold P4. rewrite literal_lp_mem_pLD, P3_mem. reflexivity. Qed.
+
+Lemma P4_code : forall L state head, StepInv L state head -> CodeOKm (lp_mem (P4 L)).
+Proof. intros. rewrite P4_mem. exact (SI_code L state head H). Qed.
+
+Lemma P4_regN1 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P4 L)) 1 = N.of_nat state.
+Proof.
+  intros. unfold P4.
+  rewrite (lp_exec_ld_regN_eq (P3 L) 1 0 100)
+    by (rewrite (P3_len L state head H); lia).
+  change (word_payload (mem_get (lp_mem (P3 L)) (lget_reg (lp_reg (P3 L)) 0 + 100)) = N.of_nat state).
+  assert (Hzero : lget_reg (lp_reg (P3 L)) 0 = 0)
+    by (unfold lget_reg; rewrite (P3_reg0 L state head H); reflexivity).
+  rewrite Hzero. replace (0 + 100) with 100 by lia.
+  rewrite P3_mem. exact (SI_state L state head H).
+Qed.
+
+Lemma P4_reg0 : forall L state head, StepInv L state head ->
+  lget_regN (lp_reg (P4 L)) 0 = 0%N.
+Proof. intros. unfold P4. rewrite (lp_exec_ld_regN_neq _ 1 0 100 0) by lia. exact (P3_reg0 L state head H). Qed.
+
+Lemma P4_reg15 : forall L state head, StepInv L state head ->
+  lget_regN (lp_reg (P4 L)) 15 = N.of_nat 32.
+Proof. intros. unfold P4. rewrite (lp_exec_ld_regN_neq _ 1 0 100 15) by lia. exact (P3_reg15 L state head H). Qed.
+
+Lemma P5_pc : forall L state head, StepInv L state head ->
+  word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_pc (P5 L) = 41.
+Proof. intros. unfold P5. rewrite lp_exec_ld_pc, (P4_pc L state head H H0). reflexivity. Qed.
+
+Lemma P5_halted : forall L state head, StepInv L state head -> lp_halted (P5 L) = false.
+Proof. intros. unfold P5. rewrite lp_exec_ld_halted. exact (P4_halted L state head H). Qed.
+
+Lemma P5_len : forall L state head, StepInv L state head -> List.length (lp_reg (P5 L)) = 16.
+Proof. intros. unfold P5. rewrite lp_exec_reg_length. exact (P4_len L state head H). Qed.
+
+Lemma P5_mem : forall L, lp_mem (P5 L) = lp_mem L.
+Proof. intros. unfold P5. rewrite literal_lp_mem_pLD, P4_mem. reflexivity. Qed.
+
+Lemma P5_code : forall L state head, StepInv L state head -> CodeOKm (lp_mem (P5 L)).
+Proof. intros. rewrite P5_mem. exact (SI_code L state head H). Qed.
+
+Lemma P5_regN1 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P5 L)) 1 = N.of_nat state.
+Proof.
+  intros. unfold P5. rewrite (lp_exec_ld_regN_neq _ 2 0 101 1) by lia.
+  exact (P4_regN1 L state head H H0).
+Qed.
+
+Lemma P5_regN2 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P5 L)) 2 = N.of_nat head.
+Proof.
+  intros. unfold P5.
+  rewrite (lp_exec_ld_regN_eq (P4 L) 2 0 101)
+    by (rewrite (P4_len L state head H); lia).
+  change (word_payload (mem_get (lp_mem (P4 L)) (lget_reg (lp_reg (P4 L)) 0 + 101)) = N.of_nat head).
+  assert (Hzero : lget_reg (lp_reg (P4 L)) 0 = 0)
+    by (unfold lget_reg; rewrite (P4_reg0 L state head H); reflexivity).
+  rewrite Hzero. replace (0 + 101) with 101 by lia.
+  rewrite P4_mem. exact (SI_head L state head H).
+Qed.
+
+Lemma P5_reg0 : forall L state head, StepInv L state head ->
+  lget_regN (lp_reg (P5 L)) 0 = 0%N.
+Proof. intros. unfold P5. rewrite (lp_exec_ld_regN_neq _ 2 0 101 0) by lia. exact (P4_reg0 L state head H). Qed.
+
+Lemma P5_reg15 : forall L state head, StepInv L state head ->
+  lget_regN (lp_reg (P5 L)) 15 = N.of_nat 32.
+Proof. intros. unfold P5. rewrite (lp_exec_ld_regN_neq _ 2 0 101 15) by lia. exact (P4_reg15 L state head H). Qed.
+
+Lemma P6_pc : forall L state head, StepInv L state head ->
+  word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_pc (P6 L) = 42.
+Proof. intros. unfold P6. rewrite lp_exec_ld_pc, (P5_pc L state head H H0). reflexivity. Qed.
+
+Lemma P6_halted : forall L state head, StepInv L state head -> lp_halted (P6 L) = false.
+Proof. intros. unfold P6. rewrite lp_exec_ld_halted. exact (P5_halted L state head H). Qed.
+
+Lemma P6_len : forall L state head, StepInv L state head -> List.length (lp_reg (P6 L)) = 16.
+Proof. intros. unfold P6. rewrite lp_exec_reg_length. exact (P5_len L state head H). Qed.
+
+Lemma P6_mem : forall L, lp_mem (P6 L) = lp_mem L.
+Proof. intros. unfold P6. rewrite literal_lp_mem_pLD, P5_mem. reflexivity. Qed.
+
+Lemma P6_code : forall L state head, StepInv L state head -> CodeOKm (lp_mem (P6 L)).
+Proof. intros. rewrite P6_mem. exact (SI_code L state head H). Qed.
+
+Lemma P6_regN3 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P6 L)) 3 = N.of_nat tape_lo.
+Proof.
+  intros. unfold P6.
+  rewrite (lp_exec_ld_regN_eq (P5 L) 3 0 99)
+    by (rewrite (P5_len L state head H); lia).
+  change (word_payload (mem_get (lp_mem (P5 L)) (lget_reg (lp_reg (P5 L)) 0 + 99)) = N.of_nat tape_lo).
+  assert (Hzero : lget_reg (lp_reg (P5 L)) 0 = 0)
+    by (unfold lget_reg; rewrite (P5_reg0 L state head H); reflexivity).
+  rewrite Hzero. replace (0 + 99) with 99 by lia.
+  rewrite P5_mem. exact (SI_base L state head H).
+Qed.
+
+Lemma P6_regN2 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P6 L)) 2 = N.of_nat head.
+Proof.
+  intros. unfold P6. rewrite (lp_exec_ld_regN_neq _ 3 0 99 2) by lia.
+  exact (P5_regN2 L state head H H0).
+Qed.
+
+Lemma P7_pc : forall L state head, StepInv L state head ->
+  word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_pc (P7 L) = 43.
+Proof. intros. unfold P7. rewrite lp_exec_add_pc, (P6_pc L state head H H0). reflexivity. Qed.
+
+Lemma P7_halted : forall L state head, StepInv L state head -> lp_halted (P7 L) = false.
+Proof. intros. unfold P7. rewrite lp_exec_add_halted. exact (P6_halted L state head H). Qed.
+
+Lemma P7_len : forall L state head, StepInv L state head -> List.length (lp_reg (P7 L)) = 16.
+Proof. intros. unfold P7. rewrite lp_exec_reg_length. exact (P6_len L state head H). Qed.
+
+Lemma P7_mem : forall L, lp_mem (P7 L) = lp_mem L.
+Proof. intros. unfold P7. rewrite lp_exec_add_mem, P6_mem. reflexivity. Qed.
+
+Lemma P7_code : forall L state head, StepInv L state head -> CodeOKm (lp_mem (P7 L)).
+Proof. intros. rewrite P7_mem. exact (SI_code L state head H). Qed.
+
+Lemma P7_regN3 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P7 L)) 3 = N.of_nat (tape_lo + head).
+Proof.
+  intros. unfold P7.
+  rewrite (lp_exec_add_regN_eq (P6 L) 3 3 2)
+    by (rewrite (P6_len L state head H); lia).
+  rewrite (P6_regN3 L state head H H0).
+  rewrite (P6_regN2 L state head H H0).
+  apply N2Nat.inj.
+  rewrite (to_nat_mod32N_add_small (N.of_nat tape_lo) (N.of_nat head)).
+  - rewrite Nat2N.id, Nat2N.id, Nat2N.id. reflexivity.
+  - rewrite Nat2N.id, Nat2N.id.
+    change (tape_lo + head < 2 ^ 32). lia.
+Qed.
+
 Print Assumptions P3_pc_halt.
 Print Assumptions P3_pc_run.
+Print Assumptions P7_regN3.
