@@ -27,6 +27,11 @@
 ; The nibble layout is llama.cpp's: each 64-weight group uses 32 qs bytes;
 ; even sub-blocks take the low nibble, odd sub-blocks the high nibble.
 ;
+; Q6_K super-block (210 bytes, 256 weights, byte-addressed):
+;   bytes 0..127 ql, 128..191 qh, 192..207 16 signed 8-bit scales,
+;   208..209 f16 d.  q = 6-bit signed value; y = d*scale*(q-32).
+; Block stride is 210 bytes, so the block pointer is a byte address.
+;
 ; Q8_0 block (9 words = 36 payload bytes):
 ;   word 0   f32 scale bits
 ;   words 1..8  32 signed bytes, 4 bytes/word, little-endian byte order.
@@ -42,6 +47,7 @@
 ;   nq4_1_dot32 r1=block r2=acts -> r1=f32 dot bits
 ;   nq4_1_gemv r1=blocks r2=rows r3=acts r4=out -> 0/-1
 ;   nq4k_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 256)
+;   nq6k_dequant r1=byte address r2=index -> r1=f32 bits (NaN if index >= 256)
 ;   nq4k_dot256 r1=block r2=acts -> r1=f32 dot bits
 ;   nq4k_gemv r1=blocks r2=rows r3=acts r4=out -> 0/-1
 ;   nq8_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 32)
@@ -574,6 +580,148 @@ nq4k_g_ok:
 nq4k_g_bad:
   LA r1,0xFFFFFFFF
 nq4k_g_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; nq6k_dequant r1=byte address of a 210-byte Q6_K block r2=index 0..255
+;   -> r1=f32 bits (0x7FC00000 when index >= 256).
+nq6k_dequant:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+120
+  ST r2,r0,#NQ_TMP+121
+  MOVI r3,256
+  CMP r2,r3
+  JMP[GE] @nq6k_bad
+  ; d = f16 at byte 208
+  LD r3,r0,#NQ_TMP+120
+  ADDI r3,r3,208
+  LDB r1,r3,0
+  LDB r2,r3,1
+  SHL r2,r2,8
+  BOOL.14 r1,r1,r2
+  CALL @nq_f16_to_f32
+  ST r1,r0,#NQ_TMP+122
+
+  ; n=idx>>7, r=idx&127, l=r&31, part=r>>5, is=l>>4
+  LD r1,r0,#NQ_TMP+121
+  SHR r2,r1,7
+  ST r2,r0,#NQ_TMP+123       ; n
+  MOVI r3,127
+  BOOL.8 r1,r1,r3
+  ST r1,r0,#NQ_TMP+124       ; r
+  MOVI r3,31
+  BOOL.8 r2,r1,r3
+  ST r2,r0,#NQ_TMP+125       ; l
+  SHR r3,r1,5
+  ST r3,r0,#NQ_TMP+126       ; part
+  SHR r2,r2,4
+  ST r2,r0,#NQ_TMP+127       ; is
+
+  ; ql_off = n*64 + l + (part&1)*32
+  LD r1,r0,#NQ_TMP+123
+  SHL r1,r1,6
+  LD r2,r0,#NQ_TMP+125
+  ADD r1,r1,r2
+  LD r3,r0,#NQ_TMP+126
+  MOVI r4,1
+  BOOL.8 r3,r3,r4
+  SHL r3,r3,5
+  ADD r1,r1,r3
+  LD r3,r0,#NQ_TMP+120
+  ADD r3,r3,r1
+  LDB r1,r3,0
+  ST r1,r0,#NQ_TMP+128       ; ql byte
+  ; qh_off = 128 + n*32 + l
+  LD r1,r0,#NQ_TMP+123
+  SHL r1,r1,5
+  ADDI r1,r1,128
+  LD r2,r0,#NQ_TMP+125
+  ADD r1,r1,r2
+  LD r3,r0,#NQ_TMP+120
+  ADD r3,r3,r1
+  LDB r2,r3,0
+  ST r2,r0,#NQ_TMP+129       ; qh byte
+  ; sc_off = 192 + n*8 + is + 2*part
+  LD r1,r0,#NQ_TMP+123
+  SHL r1,r1,3
+  ADDI r1,r1,192
+  LD r2,r0,#NQ_TMP+127
+  ADD r1,r1,r2
+  LD r2,r0,#NQ_TMP+126
+  ADD r1,r1,r2
+  ADD r1,r1,r2
+  LD r3,r0,#NQ_TMP+120
+  ADD r3,r3,r1
+  LDB r1,r3,0
+  ST r1,r0,#NQ_TMP+130       ; scale byte
+  ; sign-extend scale
+  MOVI r2,128
+  CMP r1,r2
+  JMP[LT] @nq6k_sc_ok
+  SUB r1,r1,r2
+  SUB r1,r1,r2
+nq6k_sc_ok:
+  ST r1,r0,#NQ_TMP+131
+
+  ; combine ql/qh by part
+  LD r1,r0,#NQ_TMP+128
+  LD r2,r0,#NQ_TMP+129
+  LD r3,r0,#NQ_TMP+126
+  CMP r3,r0
+  JMP[EQ] @nq6k_p0
+  MOVI r4,1
+  CMP r3,r4
+  JMP[EQ] @nq6k_p1
+  MOVI r4,2
+  CMP r3,r4
+  JMP[EQ] @nq6k_p2
+  ; part 3: (ql>>4) | (((qh>>6)&3)<<4)
+  SHR r1,r1,4
+  SHR r2,r2,6
+  MOVI r4,3
+  BOOL.8 r2,r2,r4
+  SHL r2,r2,4
+  JMP @nq6k_q
+nq6k_p2:
+  SHR r1,r1,4
+  SHR r2,r2,4
+  MOVI r4,3
+  BOOL.8 r2,r2,r4
+  SHL r2,r2,4
+  JMP @nq6k_q
+nq6k_p1:
+  SHR r2,r2,2
+  MOVI r4,3
+  BOOL.8 r2,r2,r4
+  SHL r2,r2,4
+  JMP @nq6k_q
+nq6k_p0:
+  MOVI r4,15
+  BOOL.8 r1,r1,r4
+  MOVI r4,3
+  BOOL.8 r2,r2,r4
+  SHL r2,r2,4
+nq6k_q:
+  MOVI r4,15
+  BOOL.8 r1,r1,r4
+  BOOL.14 r1,r1,r2
+  ADDI r1,r1,-32
+  CVTIF r1,r1
+  ST r1,r0,#NQ_TMP+132       ; qf
+  ; y = d * scale * q
+  LD r1,r0,#NQ_TMP+122
+  LD r2,r0,#NQ_TMP+131
+  CVTIF r2,r2
+  FMUL r1,r1,r2
+  LD r2,r0,#NQ_TMP+132
+  FMUL r1,r1,r2
+  JMP @nq6k_out
+nq6k_bad:
+  LA r1,0x7FC00000
+nq6k_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
