@@ -159,9 +159,10 @@ Lemma mod32N_succ_small :
     mod32N (N.add (N.of_nat n) (N.of_nat 1)) = N.of_nat (n + 1).
 Proof.
   intros n H.
-  assert (Hn : N.to_nat (N.of_nat (n + 1)) < 2 ^ 32)
-    by (rewrite Nat2N.id; exact H).
-  pose proof (N_lt_two32_of_nat (N.of_nat (n + 1)) Hn) as Hs.
+  assert (Hs : (N.add (N.of_nat n) (N.of_nat 1) < two32)%N).
+  { apply N_lt_two32_of_nat.
+    rewrite N2Nat.inj_add, Nat2N.id, Nat2N.id.
+    change (n + 1 < 2 ^ 32). exact H. }
   unfold mod32N.
   rewrite (N_land_mask_small _ Hs).
   apply N2Nat.inj.
