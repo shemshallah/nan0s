@@ -66,7 +66,7 @@ The current native stack already has:
 Missing for this one model:
 
 1. **Mixed-type dispatch.**  The FFN down projection is Q4_1 in this
-   supposedly "Q4_0" file.  Q4_1 dequant/dot/GEMV, single-tensor GGUF
+   supposedly "Q4_0" file.  Q4_K now has the same path (parse -> 36-word copy -> dot/GEMV -> nmod dispatch; `ngguf_q4k_gate`).  Q4_1 dequant/dot/GEMV, single-tensor GGUF
    conversion, the per-tensor plan and the `nmod_gemv_gguf` dispatch
    (Q4_0/Q4_1/Q8_0) are gated (`nq4_1_gate`, `nq4_1_dot_gate`,
    `ngguf_q4_1_gate`, `ngguf_plan_gate`, `ngguf_scale_gate`); walking the

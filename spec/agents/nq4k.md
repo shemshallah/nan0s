@@ -65,7 +65,9 @@ nq4k: PASS (Q4_K f16 d/dmin, 6-bit packed scales/mins, all 8 sub-blocks, both ni
 `nq4k_dot256` is the exact reference accumulation in `i=0..255` order (it
 calls `nq4k_dequant` per weight for now).  `tools/nq4k_dot_gate.sh` proves
 all-ones `8136.0`, alternating `4184.0`, ramp `12160.0` and a 2-row GEMV
-returning `8136/8136`.  The fused dequant/dot path can replace the per-weight
+returning `8136/8136`.  `tools/ngguf_q4k_gate.sh` proves a minimal GGUF
+Q4_K tensor parses (dtype 12, 1 block, size 144), copies all 36 words, and
+dispatches through `nmod_gemv_gguf` to the same `8136.0`.  The fused dequant/dot path can replace the per-weight
 calls after this reference is pinned.
 
 ## Why this matters

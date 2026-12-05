@@ -73,8 +73,9 @@ artifact runs end-to-end and the proof is reproducible.
    Real 8B/70B GGUFs are mostly Q4_K_M/Q5_K_M/Q6_K.  Implement 256-weight
    super-block dequantization (6-bit scales/minima), then a dot/GEMV path;
    compare the dot product bit-for-bit against a scalar reference for
-   Q4_K/Q6_K.  Q4_K dequantization, dot and GEMV are already gated (`nq4k_gate`,
-   `nq4k_dot_gate`); fused dequant/dot and Q6_K remain.
+   Q4_K/Q6_K.  Q4_K dequantization, dot/GEMV, GGUF parse/copy and nmod dispatch are already
+gated (`nq4k_gate`, `nq4k_dot_gate`, `ngguf_q4k_gate`); fused dequant/dot and
+Q6_K remain.
 
 3. **`nattn_gqa_gate` — multi-head/GQA attention.**
    Two heads first (existing `nattn` contract), then 32 Q / 8 KV heads,

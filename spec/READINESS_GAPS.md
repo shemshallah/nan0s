@@ -39,7 +39,7 @@ status: primitives and a bag-of-token tiny model, no real Transformer.
 | Item | State | Evidence / missing | Next gate |
 | --- | --- | --- | --- |
 | GGUF/safetensors import | `[~]` | F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16 views; no Q4_K/Q5_K/Q6_K/Q8_K | `nq4k_dot_gate`, `nq6k_gate` |
-| K-quant dequantization | `[~]` | Q4_K dequant/dot/GEMV gated (`nq4k_gate`, `nq4k_dot_gate`); fused dot and Q6_K open | `nq6k_gate` |
+| K-quant dequantization | `[~]` | Q4_K dequant/dot/GEMV, GGUF parse/copy and nmod dispatch gated (`nq4k_gate`, `nq4k_dot_gate`, `ngguf_q4k_gate`); fused dot and Q6_K open | `nq6k_gate` |
 | Q4_1 tensors | `[~]` | dequant/dot/GEMV, single-tensor conversion, the per-tensor plan and the `nmod_gemv_gguf` mixed dispatch (Q4_0/Q4_1/Q8_0) are gated (`nq4_1_gate`, `nq4_1_dot_gate`, `ngguf_q4_1_gate`, `ngguf_plan_gate`, `ngguf_scale_gate`); a full 272-tensor loader remains. SmolLM2-135M Q4_0 still uses 3x Q4_1 FFN-down tensors | `ngguf_mixed_gate` |
 | Attention | `[~]` | one head only (`nattn`); dim 32/64, <=8 tokens; SmolLM2 needs 9 Q / 3 KV heads at dim 64 | `nattn_gqa_gate` (two heads, then GQA) |
 | Transformer layer loop | `[ ]` | `nmod_forward` is embedding-average -> RMSNorm -> one projection; SmolLM2 has 30 layers, dim 576, FFN 1536; no residual, SwiGLU or layer loop | `nmodel_layer_gate` |
