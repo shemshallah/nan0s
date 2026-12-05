@@ -2543,6 +2543,151 @@ Proof.
   apply (writeback_halt1_run (DR4 (SG3 L st s j r7 r9)) j (head + 1) Hwrite Hhalt).
 Qed.
 
+Lemma ScanGInv_bound :
+  forall L j j', ScanGInv L j -> j' < 184 -> ScanGInv L j'.
+Proof.
+  intros L j j' H Hj'.
+  destruct H as [Hh [Hlen [Hwf [Hcode [Htab [H5 [H6 [H13 _]]]]]]]].
+  repeat split; assumption || exact Hj'.
+Qed.
+
+Lemma ScanG_cycle_run_mismatch :
+  forall L st s j r7 r9,
+    ScanGInv L j -> j / 8 <> st -> j + 1 < 184 ->
+    exists r7' r9',
+      lp_run 9 (ScanG L st s j r7 r9) = ScanG L st s (j + 1) r7' r9'.
+Proof.
+  intros L st s j r7 r9 H Hne Hj.
+  exists (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 7),
+         (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 9).
+  rewrite (ScanG_run_nine_mismatch L st s j r7 r9 H Hne).
+  apply (ScanG9_eq_ScanG_succ L st s j r7 r9 H Hne Hj).
+Qed.
+
+Lemma ScanG_cycle_run_symbol_mismatch :
+  forall L st s j r7 r9,
+    ScanGInv L j -> j / 8 = st -> j mod 8 <> s -> j + 1 < 184 ->
+    exists r7' r9',
+      lp_run 12 (ScanG L st s j r7 r9) = ScanG L st s (j + 1) r7' r9'.
+Proof.
+  intros L st s j r7 r9 H Hmatch Hne Hj.
+  exists (lget_regN (lp_reg (SG3 L st s j r7 r9)) 7),
+         (lget_regN (lp_reg (SG3 L st s j r7 r9)) 9).
+  rewrite (SG_run_twelve_mismatch L st s j r7 r9 H Hmatch Hne).
+  apply (SG5_eq_ScanG_succ L st s j r7 r9 H Hmatch Hne Hj).
+Qed.
+
+Lemma ScanG_skip_mismatch_run :
+  forall n L st s j r7 r9,
+    j + n < 184 ->
+    (forall k, k < n -> (j + k) / 8 <> st) ->
+    ScanGInv L j ->
+    exists r7' r9',
+      lp_run (9 * n) (ScanG L st s j r7 r9) =
+      ScanG L st s (j + n) r7' r9'.
+Proof.
+  induction n as [|n IH]; intros L st s j r7 r9 Hbound Hmis Hinv.
+  - exists r7, r9. cbn. rewrite Nat.add_0_r. reflexivity.
+  - assert (Hne : j / 8 <> st).
+    { pose proof (Hmis 0 ltac:(lia)) as H0.
+      replace (j + 0) with j in H0 by lia. exact H0. }
+    assert (Hj1 : j + 1 < 184) by lia.
+    destruct (ScanG_cycle_run_mismatch L st s j r7 r9 Hinv Hne Hj1)
+      as [r7' [r9' Hrun]].
+    assert (Hle : j + 1 + n < 184) by lia.
+    assert (Hmis' : forall k, k < n -> ((j + 1) + k) / 8 <> st).
+    { intros k Hk. replace ((j + 1) + k) with (j + (k + 1)) by lia.
+      apply Hmis. lia. }
+    assert (Hinv1 : ScanGInv L (j + 1))
+      by (apply (ScanGInv_bound L j (j + 1)); [exact Hinv|lia]).
+    destruct (IH L st s (j + 1) r7' r9' Hle Hmis' Hinv1)
+      as [r7'' [r9'' Hrun']].
+    exists r7'', r9''.
+    assert (Hfuel : 9 * S n = 9 + 9 * n) by lia.
+    rewrite Hfuel.
+    rewrite (lp_run_add 9 (9 * n) (ScanG L st s j r7 r9)).
+    2: { rewrite Hrun.
+         apply (ScanG_halted L st s (j + 1) r7' r9'). }
+    rewrite Hrun, Hrun'.
+    replace (j + S n) with (j + 1 + n) by lia. reflexivity.
+Qed.
+
+Lemma ScanG_search_from_run :
+  forall d k L st r7 r9,
+    st < 23 -> k + d < 8 ->
+    ScanGInv L (8 * st + k) ->
+    exists r7' r9',
+      lp_run (12 * d + 10)
+        (ScanG L st (k + d) (8 * st + k) r7 r9) =
+      SG3 L st (k + d) (8 * st + k + d) r7' r9'.
+Proof.
+  induction d as [|d IH]; intros k L st r7 r9 Hst Hkd Hinv.
+  - exists r7, r9.
+    replace (k + 0) with k by lia.
+    replace (8 * st + k + 0) with (8 * st + k) by lia.
+    replace (12 * 0 + 10) with 10 by lia.
+    apply (SG_run_ten L st k (8 * st + k) r7 r9 Hinv).
+    apply (div8_add st k); lia.
+  - assert (Hk : k < 8) by lia.
+    assert (Hne : (8 * st + k) mod 8 <> k + S d).
+    { rewrite (mod8_add st k Hk). lia. }
+    assert (Hj1 : 8 * st + k + 1 < 184) by lia.
+    destruct (ScanG_cycle_run_symbol_mismatch L st (k + S d)
+      (8 * st + k) r7 r9 Hinv (div8_add st k Hk) Hne Hj1)
+      as [r7' [r9' Hrun]].
+    assert (Hinv1 : ScanGInv L (8 * st + (k + 1))).
+    { replace (8 * st + (k + 1)) with (8 * st + k + 1) by lia.
+      apply (ScanGInv_bound L (8 * st + k) (8 * st + k + 1));
+        [exact Hinv|lia]. }
+    destruct (IH (k + 1) L st r7' r9' Hst ltac:(lia) Hinv1)
+      as [r7'' [r9'' Hsearch]].
+    exists r7'', r9''.
+    assert (Hfuel : 12 * S d + 10 = 12 + (12 * d + 10)) by lia.
+    rewrite Hfuel.
+    rewrite (lp_run_add 12 (12 * d + 10)
+      (ScanG L st (k + S d) (8 * st + k) r7 r9)).
+    2: { rewrite Hrun.
+         apply (ScanG_halted L st (k + S d) (8 * st + k + 1) r7' r9'). }
+    rewrite Hrun.
+    replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
+    replace (k + S d) with (k + 1 + d) by lia.
+    replace (8 * st + k + S d) with (8 * st + (k + 1) + d) by lia.
+    exact Hsearch.
+Qed.
+
+Lemma ScanG_search_run :
+  forall L st s r7 r9,
+    st < 23 -> s < 8 ->
+    ScanGInv L 0 ->
+    exists r7' r9',
+      lp_run (9 * (8 * st) + (12 * s + 10))
+        (ScanG L st s 0 r7 r9) =
+      SG3 L st s (8 * st + s) r7' r9'.
+Proof.
+  intros L st s r7 r9 Hst Hs Hinv.
+  assert (Hskip : forall k, k < 8 * st -> (0 + k) / 8 <> st).
+  { intros k Hk. apply div8_ne_of_lt. exact Hk. }
+  assert (Hbound : 0 + 8 * st < 184) by lia.
+  destruct (ScanG_skip_mismatch_run (8 * st) L st s 0 r7 r9
+    Hbound Hskip Hinv) as [r7' [r9' Hskiprun]].
+  assert (Hinv0 : ScanGInv L (8 * st + 0)).
+  { replace (8 * st + 0) with (0 + 8 * st) by lia.
+    apply (ScanGInv_bound L 0 (0 + 8 * st)); [exact Hinv|lia]. }
+  destruct (ScanG_search_from_run s 0 L st r7' r9' Hst ltac:(lia) Hinv0)
+    as [r7'' [r9'' Hsearch]].
+  exists r7'', r9''.
+  rewrite (lp_run_add (9 * (8 * st)) (12 * s + 10)
+    (ScanG L st s 0 r7 r9)).
+  2: { rewrite Hskiprun.
+       apply (ScanG_halted L st s (0 + 8 * st) r7' r9'). }
+  rewrite Hskiprun.
+  replace (0 + 8 * st) with (8 * st + 0) by lia.
+  replace (0 + s) with s in Hsearch by lia.
+  replace (8 * st + 0 + s) with (8 * st + s) in Hsearch by lia.
+  exact Hsearch.
+Qed.
+
+Print Assumptions ScanG_search_run.
 Print Assumptions SG_WriteInv_move0.
 Print Assumptions ScanG_move0_halt0_run.
 Print Assumptions ScanG_move1_halt0_run.
