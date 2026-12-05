@@ -1168,7 +1168,10 @@ Proof.
     rewrite (ScanG7_regN8 L st s j r7 r9 H).
     rewrite (ScanG7_regN13 L st s j r7 r9 H).
     rewrite Nat2N.id.
-    change (j + 1 < 2 ^ 32). pose proof (SGI_j L j H). lia.
+    change (j + 1 < 2 ^ 32).
+    apply Nat.le_lt_trans with 256.
+    + pose proof (SGI_j L j H). lia.
+    + exact two32_gt_256.
 Qed.
 
 Lemma ScanG8_safe :
