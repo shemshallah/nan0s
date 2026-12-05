@@ -2133,6 +2133,98 @@ Proof.
   - apply (SG3_pc_eq L st s j r7 r9 H H0 H1).
 Qed.
 
+Definition PreludeFrameInv (L : LPState) (head : nat) : Prop :=
+  lget_regN (lp_reg L) 2 = N.of_nat head /\
+  lget_regN (lp_reg L) 3 = N.of_nat (tape_lo + head) /\
+  lget_regN (lp_reg L) 0 = 0%N /\
+  lget_regN (lp_reg L) 15 = N.of_nat 32 /\
+  head < 256.
+
+Lemma SG3_reg7 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_reg (lp_reg (SG3 L st s j r7 r9)) 7 = j * 8 + 104.
+Proof.
+  intros. unfold lget_reg.
+  rewrite (SG3_regN7 L st s j r7 r9 H).
+  rewrite to_nat_mod32N_add_small.
+  - rewrite (scan_to_nat_shl_184 j (SGI_j L j H)). rewrite Nat2N.id. reflexivity.
+  - rewrite (scan_to_nat_shl_184 j (SGI_j L j H)). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32). apply scan_add104_lt_two32_184.
+    exact (SGI_j L j H).
+Qed.
+
+Lemma SG3_regN7_N :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (SG3 L st s j r7 r9)) 7 = N.of_nat (j * 8 + 104).
+Proof.
+  intros. apply N2Nat.inj. rewrite Nat2N.id.
+  apply (SG3_reg7 L st s j r7 r9 H).
+Qed.
+
+Lemma SG3_regN_of_L :
+  forall L st s j r7 r9 i,
+    ScanGInv L j ->
+    i <> 1 -> i <> 4 -> i <> 8 -> i <> 7 -> i <> 9 ->
+    lget_regN (lp_reg (SG3 L st s j r7 r9)) i = lget_regN (lp_reg L) i.
+Proof.
+  intros. unfold SG3, SG2, SG1, ScanG7, ScanG6, ScanG5, ScanG4,
+    ScanG3, ScanG2, ScanG1.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite lp_exec_ld_regN_neq by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite lp_exec_ld_regN_neq by lia.
+  rewrite lp_exec_add_regN_neq by lia.
+  rewrite lp_exec_shl_regN_neq by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  apply (ScanG_regN_of_L L st s j r7 r9 i H0 H1 H2 H3 H4).
+Qed.
+
+Lemma SG3_ActionInv :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    ActionInv (SG3 L st s j r7 r9) j head.
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym.
+  unfold ActionInv.
+  repeat split.
+  - apply (SG3_pc_eq L st s j r7 r9 H Hmatch Hsym).
+  - apply (SG3_halted L st s j r7 r9).
+  - apply (SG3_length L st s j r7 r9 (SGI_len L j H)).
+  - rewrite (SG3_mem L st s j r7 r9). apply (SGI_wf L j H).
+  - rewrite (SG3_mem L st s j r7 r9). apply (SGI_code L j H).
+  - rewrite (SG3_mem L st s j r7 r9). apply (SGI_table L j H).
+  - apply (SG3_regN7_N L st s j r7 r9 H).
+  - rewrite (SG3_regN_of_L L st s j r7 r9 2 H ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+    apply (proj1 HF).
+  - rewrite (SG3_regN_of_L L st s j r7 r9 3 H ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+    apply (proj1 (proj2 HF)).
+  - rewrite (SG3_regN_of_L L st s j r7 r9 0 H ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+    apply (proj1 (proj2 (proj2 HF))).
+  - apply (SG3_regN13 L st s j r7 r9 H).
+  - apply (SGI_j L j H).
+  - apply (proj1 (proj2 (proj2 (proj2 HF)))).
+Qed.
+
+Lemma ScanG_action_prelude_run :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    lp_run 16 (ScanG L st s j r7 r9) =
+    A6 (SG3 L st s j r7 r9).
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym.
+  change (lp_run (10 + 6) (ScanG L st s j r7 r9) =
+    A6 (SG3 L st s j r7 r9)).
+  rewrite (lp_run_add 10 6 (ScanG L st s j r7 r9)).
+  2: { rewrite (SG_run_ten L st s j r7 r9 H Hmatch).
+       exact (SG3_halted L st s j r7 r9). }
+  rewrite (SG_run_ten L st s j r7 r9 H Hmatch).
+  apply (action_prelude_run (SG3 L st s j r7 r9) j head
+    (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+Qed.
+
 Print Assumptions SG_safe_twelve_mismatch.
 Print Assumptions SG_safe_ten_hit.
 Print Assumptions SG_hit_run.
+Print Assumptions ScanG_action_prelude_run.
