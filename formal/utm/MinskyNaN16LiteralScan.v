@@ -9040,7 +9040,9 @@ Proof.
     destruct (ScanSt_cycle_run_symbol_mismatch c K st (k + S d)
       (8 * st + k) r7 r9 ltac:(lia) (div8_add st k Hk) Hne)
       as [r7' [r9' Hrun]].
-    exists r7', r9'.
+    destruct (IH (k + 1) c K st r7' r9' Hst ltac:(lia))
+      as [r7'' [r9'' Hsearch]].
+    exists r7'', r9''.
     assert (Hfuel : 12 * S d + 10 = 12 + (12 * d + 10)) by lia.
     rewrite Hfuel.
     rewrite (lp_run_add 12 (12 * d + 10)
@@ -9051,8 +9053,7 @@ Proof.
     replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
     replace (k + S d) with (k + 1 + d) by lia.
     replace (8 * st + k + S d) with (8 * st + (k + 1) + d) by lia.
-    apply (IH (k + 1) c K st r7' r9' Hst).
-    lia.
+    exact Hsearch.
 Qed.
 
 Lemma ScanSt_search_from_safe :
