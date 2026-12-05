@@ -31,6 +31,18 @@ Proof. intros. reflexivity. Qed.
 Lemma zero_k_reg : forall L, lp_reg (zero_k L) = lp_reg L.
 Proof. intros. reflexivity. Qed.
 
+Lemma zero_k_pc : forall L, lp_pc (zero_k L) = lp_pc L.
+Proof. intros. reflexivity. Qed.
+
+Lemma zero_k_halted : forall L, lp_halted (zero_k L) = lp_halted L.
+Proof. intros. reflexivity. Qed.
+
+Lemma zero_k_out : forall L, lp_out (zero_k L) = lp_out L.
+Proof. intros. reflexivity. Qed.
+
+Lemma zero_k_len : forall L, List.length (lp_reg (zero_k L)) = List.length (lp_reg L).
+Proof. intros. reflexivity. Qed.
+
 Lemma zero_k_regN :
   forall L i, lget_regN (lp_reg (zero_k L)) i = lget_regN (lp_reg L) i.
 Proof. intros. reflexivity. Qed.
@@ -63,7 +75,7 @@ Lemma SP11_reg_eq_ScanG :
 Proof.
   intros L state head sym r7 r9 H Hf Hsym H7 H9.
   assert (HlenB : List.length (lp_reg (zero_k (SP11 L))) = 16).
-  { cbn [zero_k]. apply (SP11_len L state head H). }
+  { rewrite (zero_k_len (SP11 L)). apply (SP11_len L state head H). }
   apply reg_ext.
   - rewrite (SP11_len L state head H).
     rewrite (ScanG_length (zero_k (SP11 L)) state sym 0 r7 r9 HlenB).
@@ -107,18 +119,18 @@ Proof.
       (mem_get (lp_mem (ScanG (zero_k (SP11 L)) state sym 0 r7 r9)) 47) =
       Some (pCMP 8 6)).
   { rewrite (ScanG_mem (zero_k (SP11 L)) state sym 0 r7 r9).
-    cbn [zero_k]. rewrite (SP11_mem L).
+    rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
     rewrite (SI_code L state head H 47 ltac:(lia)). reflexivity. }
   eapply zero_k_cmp_step.
   - apply (SP11_pc L state head H Hf).
   - reflexivity.
   - rewrite (ScanG_mem (zero_k (SP11 L)) state sym 0 r7 r9).
-    cbn [zero_k]. rewrite (SP11_mem L). reflexivity.
+    rewrite (zero_k_mem (SP11 L)), (SP11_mem L). reflexivity.
   - apply (SP11_reg_eq_ScanG L state head sym r7 r9 H Hf Hsym H7 H9).
   - rewrite (ScanG_halted (zero_k (SP11 L)) state sym 0 r7 r9).
     apply (SP11_halted L state head H).
   - rewrite (ScanG_out (zero_k (SP11 L)) state sym 0 r7 r9).
-    cbn [zero_k]. rewrite (SP11_out L). reflexivity.
+    rewrite (zero_k_out (SP11 L)), (SP11_out L). reflexivity.
   - exact Hdec.
 Qed.
 
@@ -163,26 +175,26 @@ Lemma body_setup :
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre.
   assert (HlenB : List.length (lp_reg (zero_k (SP11 L))) = 16).
-  { cbn [zero_k]. apply (SP11_len L state head H). }
+  { rewrite (zero_k_len (SP11 L)). apply (SP11_len L state head H). }
   split.
   - unfold ScanGInv.
     split.
-    + cbn [zero_k]. apply (SP11_halted L state head H).
+    + rewrite (zero_k_halted (SP11 L)). apply (SP11_halted L state head H).
     + split; [exact HlenB|].
       split.
-      * cbn [zero_k]. rewrite (SP11_mem L). apply (SI_wf L state head H).
+      * rewrite (zero_k_mem (SP11 L)), (SP11_mem L). apply (SI_wf L state head H).
       * split.
-        -- cbn [zero_k]. rewrite (SP11_mem L). apply (SI_code L state head H).
+        -- rewrite (zero_k_mem (SP11 L)), (SP11_mem L). apply (SI_code L state head H).
         -- split.
-           ++ cbn [zero_k]. rewrite (SP11_mem L). apply (Hall 0); lia.
+           ++ rewrite (zero_k_mem (SP11 L)), (SP11_mem L). apply (Hall 0); lia.
            ++ split.
-              ** cbn [zero_k]. apply (SP11_regN5 L state head H Hf).
+              ** rewrite (zero_k_regN (SP11 L) 5). apply (SP11_regN5 L state head H Hf).
               ** split.
-                 --- cbn [zero_k]. apply (SP11_regN6 L state head H Hf).
+                 --- rewrite (zero_k_regN (SP11 L) 6). apply (SP11_regN6 L state head H Hf).
                  --- split.
-                     +++ cbn [zero_k]. rewrite (SP11_regN13_gen L). exact H13.
+                     +++ rewrite (zero_k_regN (SP11 L) 13). rewrite (SP11_regN13_gen L). exact H13.
                      +++ lia.
-  - intros i Hi. cbn [zero_k]. rewrite (SP11_mem L).
+  - intros i Hi. rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
     apply Hall. exact Hi.
 Qed.
 
@@ -196,7 +208,7 @@ Proof.
   split; [exact Hlen|].
   split; [exact Hcode|].
   split.
-  - rewrite H11. cbn [zero_k]. rewrite (SP11_regN11_gen L). reflexivity.
+  - rewrite H11, (zero_k_regN (SP11 L) 11). rewrite (SP11_regN11_gen L). reflexivity.
   - exact H13.
 Qed.
 
@@ -235,7 +247,7 @@ Proof.
     rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 24)
       L state head sym r7 r9 H Hf Hload).
     + exact Hrun.
-    + unfold r7. cbn [zero_k]. reflexivity.
-    + unfold r9. cbn [zero_k]. reflexivity.
+    + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
+    + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
   - apply (body_post_zero_k L X). exact Hpost.
 Qed.
