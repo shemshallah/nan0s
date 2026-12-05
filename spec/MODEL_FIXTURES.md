@@ -67,9 +67,9 @@ Missing for this one model:
 
 1. **Mixed-type dispatch.**  The FFN down projection is Q4_1 in this
    supposedly "Q4_0" file.  Q4_1 dequant/dot/GEMV, single-tensor GGUF
-   conversion and the per-tensor plan are gated (`nq4_1_gate`,
-   `nq4_1_dot_gate`, `ngguf_q4_1_gate`, `ngguf_plan_gate`); wiring the plan
-   into `nmodel` over the 272-tensor file is still open.
+   conversion, the per-tensor plan and the `nmod_gemv_gguf` dispatch are gated
+   (`nq4_1_gate`, `nq4_1_dot_gate`, `ngguf_q4_1_gate`, `ngguf_plan_gate`);
+   walking the full 272-tensor file is still open.
 2. **GQA.**  9 Q heads and 3 KV heads, head dim 64; `nattn` is one head.
 3. **30-layer loop.**  `nmod_forward` is a single embedding-average,
    RMSNorm and one projection; no residual, RoPE-per-layer, SwiGLU or

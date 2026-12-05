@@ -21,10 +21,12 @@ fail() { echo "ngguf_q4_1: FAIL ($*)" >&2; exit 1; }
 
 [ -f src/lib/nq4.nas ] || fail "missing src/lib/nq4.nas"
 [ -f src/lib/ngguf.nas ] || fail "missing src/lib/ngguf.nas"
+[ -f src/lib/nmodel_gguf.nas ] || fail "missing src/lib/nmodel_gguf.nas"
 [ -f src/tests/ngguf_q4_1_test.nas ] || fail "missing test image"
 grep -q '^.equ NG_DT_Q4_1' src/lib/ngguf.nas || fail "missing Q4_1 dtype"
 grep -q '^.equ NG_Q4_1_BYTES' src/lib/ngguf.nas || fail "missing Q4_1 block size"
 grep -q '@ngguf_blocks_to_nq4' src/tests/ngguf_q4_1_test.nas || fail "no conversion call"
+grep -q '@nmod_gemv_gguf' src/tests/ngguf_q4_1_test.nas || fail "no mixed-type dispatch call"
 grep -q '0xF0E1D2C3' src/tests/ngguf_q4_1_test.nas || fail "no Q4_1 payload"
 grep -q '0x43E00000' src/tests/ngguf_q4_1_test.nas || fail "no 448.0 dot"
 
@@ -37,7 +39,7 @@ awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || fail "assembler round-trip"
 
-for sym in ngguf_parse ngguf_blocks_to_nq4 nq4_1_dot32 nq4_1_gemv; do
+for sym in ngguf_parse ngguf_blocks_to_nq4 nq4_1_dot32 nq4_1_gemv nmod_gemv_gguf; do
   grep -q "^$sym " "$T/labels" || fail "missing image symbol $sym"
 done
 
@@ -50,4 +52,4 @@ got=$(cat "$T/out")
 [ "$(wc -c < "$T/out")" -eq 1 ] || fail "output is not exactly one byte"
 
 printf 'O\n'
-echo "ngguf_q4_1: PASS (parse dtype 3, f16 d/m -> f32, payload copy, dot/GEMV 448.0)"
+echo "ngguf_q4_1: PASS (parse dtype 3, f16 d/m -> f32, payload copy, dot/GEMV 448.0, nmod mixed-type dispatch 448.0)"

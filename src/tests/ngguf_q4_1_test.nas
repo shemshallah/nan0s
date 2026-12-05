@@ -36,8 +36,7 @@ scap:
   .word 0
 
 .org 0x10000
-.include "../lib/nq4.nas"
-.include "../lib/ngguf.nas"
+.include "../lib/nmodel_gguf.nas"
 
 main:
   MOVI r0,0
@@ -127,6 +126,22 @@ main:
   LA r3,@acts
   LA r4,@out
   CALL @nq4_1_gemv
+  CMP r1,r0
+  JMP[NE] @fail
+  LA r1,@out
+  LD r1,r1,0
+  LA r2,0x43E00000
+  CMP r1,r2
+  JMP[NE] @fail
+
+  ; mixed-type dispatch: tensor record -> plan -> convert -> q4_1 gemv
+  LA r1,@gtens
+  LA r2,@q41conv
+  MOVI r3,1
+  MOVI r4,1
+  LA r5,@acts
+  LA r6,@out
+  CALL @nmod_gemv_gguf
   CMP r1,r0
   JMP[NE] @fail
   LA r1,@out
