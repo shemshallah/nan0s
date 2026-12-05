@@ -681,4 +681,103 @@ Proof.
   apply (SP11_regN8 L state head H Hhalt).
 Qed.
 
+Lemma SP11_regN11_gen :
+  forall L, lget_regN (lp_reg (SP11 L)) 11 = lget_regN (lp_reg L) 11.
+Proof.
+  intros. unfold SP11, SP10, SP9, SP8, SP7, SP6, SP5, SP4, SP3, SP2, SP1.
+  rewrite (lp_exec_movi_regN_neq _ 8 0 11) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 6 184 11) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 5 104 11) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 4 3 0 11) by lia.
+  rewrite (lp_exec_add_regN_neq _ 3 3 2 11) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 3 0 99 11) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 2 0 101 11) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 1 0 100 11) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 1 0 102 11) by lia.
+  reflexivity.
+Qed.
+
+Lemma SP11_regN13_gen :
+  forall L, lget_regN (lp_reg (SP11 L)) 13 = lget_regN (lp_reg L) 13.
+Proof.
+  intros. unfold SP11, SP10, SP9, SP8, SP7, SP6, SP5, SP4, SP3, SP2, SP1.
+  rewrite (lp_exec_movi_regN_neq _ 8 0 13) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 6 184 13) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 5 104 13) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 4 3 0 13) by lia.
+  rewrite (lp_exec_add_regN_neq _ 3 3 2 13) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 3 0 99 13) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 2 0 101 13) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 1 0 100 13) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 1 0 102 13) by lia.
+  reflexivity.
+Qed.
+
+Lemma SP11_regN0_gen :
+  forall L, lget_regN (lp_reg (SP11 L)) 0 = lget_regN (lp_reg L) 0.
+Proof.
+  intros. unfold SP11, SP10, SP9, SP8, SP7, SP6, SP5, SP4, SP3, SP2, SP1.
+  rewrite (lp_exec_movi_regN_neq _ 8 0 0) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 6 184 0) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 5 104 0) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 4 3 0 0) by lia.
+  rewrite (lp_exec_add_regN_neq _ 3 3 2 0) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 3 0 99 0) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 2 0 101 0) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 1 0 100 0) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 1 0 102 0) by lia.
+  reflexivity.
+Qed.
+
+Lemma SP11_regN15_gen :
+  forall L, lget_regN (lp_reg (SP11 L)) 15 = lget_regN (lp_reg L) 15.
+Proof.
+  intros. unfold SP11, SP10, SP9, SP8, SP7, SP6, SP5, SP4, SP3, SP2, SP1.
+  rewrite (lp_exec_movi_regN_neq _ 8 0 15) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 6 184 15) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 5 104 15) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 4 3 0 15) by lia.
+  rewrite (lp_exec_add_regN_neq _ 3 3 2 15) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 3 0 99 15) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 2 0 101 15) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 1 0 100 15) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 1 0 102 15) by lia.
+  reflexivity.
+Qed.
+
+Lemma SP11_out : forall L, lp_out (SP11 L) = lp_out L.
+Proof.
+  intros. unfold SP11, SP10, SP9, SP8, SP7, SP6, SP5, SP4, SP3, SP2, SP1.
+  cbn. reflexivity.
+Qed.
+
+Lemma mod32N_add_nat :
+  forall a b, a + b < 2 ^ 32 ->
+    mod32N (N.add (N.of_nat a) (N.of_nat b)) = N.of_nat (a + b).
+Proof.
+  intros a b H.
+  assert (Hs : (N.add (N.of_nat a) (N.of_nat b) < two32)%N).
+  { apply N_lt_two32_of_nat.
+    rewrite N2Nat.inj_add, Nat2N.id, Nat2N.id.
+    change (a + b < 2 ^ 32). exact H. }
+  unfold mod32N.
+  rewrite (N_land_mask_small _ Hs).
+  apply N2Nat.inj.
+  rewrite N2Nat.inj_add, Nat2N.id, Nat2N.id, Nat2N.id.
+  reflexivity.
+Qed.
+
+Lemma SP11_regN3_tape :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP11 L)) 3 = N.of_nat (tape_lo + head).
+Proof.
+  intros. rewrite (SP11_regN3 L state head H H0).
+  apply mod32N_add_nat. unfold tape_lo. lia.
+Qed.
+
 Print Assumptions step_prelude_run.
