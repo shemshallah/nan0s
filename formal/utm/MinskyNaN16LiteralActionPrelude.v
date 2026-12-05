@@ -262,6 +262,7 @@ Proof.
     mem_set (lp_mem L) (tape_lo + head)
       (nan_mkwordN (lget_regN (lp_reg (A1 L)) 9) 10)).
   rewrite (reg3_of_N (A1 L) head (A1_regN3 L j head H)).
+  replace (tape_lo + head + 0) with (tape_lo + head) by lia.
   reflexivity.
 Qed.
 
