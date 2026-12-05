@@ -1915,9 +1915,66 @@ Proof.
   apply (SG5_step L st s j r7 r9 H Hmatch Hne).
 Qed.
 
+Lemma SG1_safe :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_run_safe 1 (SG1 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply SG1_halted.
+  - rewrite (SG1_pc L st s j r7 r9 H H0), (SG1_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 55 ltac:(lia)). reflexivity.
+  - rewrite (SG1_pc L st s j r7 r9 H H0). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma SG2_safe :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_run_safe 1 (SG2 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply SG2_halted.
+  - rewrite (SG2_pc L st s j r7 r9 H H0), (SG2_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 56 ltac:(lia)). reflexivity.
+  - rewrite (SG2_pc L st s j r7 r9 H H0). reflexivity.
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma SG3_safe_miss :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st -> j mod 8 <> s ->
+    lp_run_safe 1 (SG3 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply SG3_halted.
+  - rewrite (SG3_pc_neq L st s j r7 r9 H H0 H1), (SG3_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 79 ltac:(lia)). reflexivity.
+  - rewrite (SG3_pc_neq L st s j r7 r9 H H0 H1). reflexivity.
+  - apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+    rewrite (SG3_regN8 L st s j r7 r9 H).
+    rewrite (SG3_regN13 L st s j r7 r9 H).
+    rewrite Nat2N.id.
+    change (j + 1 < 2 ^ 32).
+    apply Nat.le_lt_trans with 256.
+    + pose proof (SGI_j L j H). lia.
+    + exact two32_gt_256.
+Qed.
+
+Lemma SG4_safe :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st -> j mod 8 <> s ->
+    lp_run_safe 1 (SG4 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply SG4_halted.
+  - rewrite (SG4_pc L st s j r7 r9 H H0 H1), (SG4_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 80 ltac:(lia)). reflexivity.
+  - rewrite (SG4_pc L st s j r7 r9 H H0 H1). reflexivity.
+  - apply LPInstrSide_jmp.
+    rewrite (SG4_k L st s j r7 r9 H). lia.
+Qed.
+
 Print Assumptions SG3_pc_eq.
 Print Assumptions SG3_pc_neq.
 Print Assumptions SG5_pc.
 Print Assumptions SG5_eq_ScanG_succ.
 Print Assumptions SG_run_ten.
 Print Assumptions SG_run_twelve_mismatch.
+Print Assumptions SG4_safe.
