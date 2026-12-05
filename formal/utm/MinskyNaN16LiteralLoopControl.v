@@ -457,7 +457,38 @@ Proof.
   rewrite Hbodyrun. reflexivity.
 Qed.
 
+Definition BodyOK : Prop :=
+  forall m L, 0 < m -> m < 2 ^ 32 -> AtCallN L m ->
+    exists k L', lp_run k (CallState L) = L' /\ AtCounter L' m.
+
+Lemma loop_iters_run :
+  forall n L, S n < 2 ^ 32 -> AtCounter L (S n) -> BodyOK ->
+    exists k L',
+      lp_run k L = L' /\
+      lp_pc L' = 34 /\
+      lp_halted L' = false /\
+      lget_regN (lp_reg L') 11 = 0%N.
+Proof.
+  induction n as [|n IH]; intros L Hlt H Hbody.
+  - destruct (loop_sub_jmp_zero L H)
+      as [Hrun [Hpc [Hhalt [Hr11 Hmem]]]].
+    exists 2, (TestState L). split; [exact Hrun|].
+    split; [exact Hpc|split; [exact Hhalt|exact Hr11]].
+  - assert (Hpos : 0 < S n) by lia.
+    destruct (loop_iter_run L (S n) Hpos Hlt H
+      (fun L0 Hcall => Hbody (S n) L0 ltac:(lia) ltac:(lia) Hcall))
+      as [k [L' [Hrun Hinv]]].
+    destruct (IH L' ltac:(lia) Hinv Hbody)
+      as [k' [L'' [Hrun' [Hpc [Hhalt Hr11]]]]].
+    exists (k + k'), L''. split.
+    + rewrite (lp_run_add k k' L).
+      2: { rewrite Hrun. exact (AtCounter_halted L' (S n) Hinv). }
+      rewrite Hrun. exact Hrun'.
+    + split; [exact Hpc|split; [exact Hhalt|exact Hr11]].
+Qed.
+
 Print Assumptions loop_call_run.
 Print Assumptions loop_sub_jmp_zero.
 Print Assumptions loop_sub_jmp_succ.
 Print Assumptions loop_iter_run.
+Print Assumptions loop_iters_run.
