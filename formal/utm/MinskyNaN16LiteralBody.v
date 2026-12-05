@@ -153,11 +153,11 @@ Lemma body_setup :
     sym < 8 ->
     lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
     (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    PreludeFrameInv (zero_k (SP11 L)) head ->
     ScanGInv (zero_k (SP11 L)) 0 /\
-    PreludeFrameInv (zero_k (SP11 L)) head /\
     (forall i, i < 184 -> TableRowInv (lp_mem (zero_k (SP11 L))) i).
 Proof.
-  intros L state head sym H Hf H13 Hst Hsym Hload Hall.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre.
   assert (HlenB : List.length (lp_reg (zero_k (SP11 L))) = 16).
   { cbn [zero_k]. apply (SP11_len L state head H). }
   split.
@@ -178,19 +178,8 @@ Proof.
                  --- split.
                      +++ cbn [zero_k]. rewrite (SP11_regN13_gen L). exact H13.
                      +++ lia.
-  - split.
-    + unfold PreludeFrameInv. cbn [zero_k].
-      split.
-      * apply (SP11_regN2 L state head H Hf).
-      * split.
-        -- rewrite (SP11_regN3_tape L state head H Hf). reflexivity.
-        -- split.
-           ++ rewrite (SP11_regN0_gen L). apply (SI_reg0 L state head H).
-           ++ split.
-              ** rewrite (SP11_regN15_gen L). apply (SI_reg15 L state head H).
-              ** apply (SI_head_bound L state head H).
-    + intros i Hi. cbn [zero_k]. rewrite (SP11_mem L).
-      apply Hall. exact Hi.
+  - intros i Hi. cbn [zero_k]. rewrite (SP11_mem L).
+    apply Hall. exact Hi.
 Qed.
 
 Lemma body_post_zero_k :
@@ -215,6 +204,7 @@ Lemma body_move0_halt0_run :
     state < 23 -> sym < 8 ->
     lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
     (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    PreludeFrameInv (zero_k (SP11 L)) head ->
     0 < head ->
     nth 3 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
     nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
@@ -222,13 +212,13 @@ Lemma body_move0_halt0_run :
       lp_run (11 + (9 * (8 * state) + 12 * sym + 25)) L = X /\
       BodyPost L X.
 Proof.
-  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpos Hmove Hhalt.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hpos Hmove Hhalt.
   set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
   set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
-  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
-    as [HBinv [HBframe HBHall]].
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
+    as [HBinv HBHall].
   destruct (ScanG_search_move0_halt0_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hpos Hmove Hhalt)
+    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hpos Hmove Hhalt)
     as [X [Hrun Hpost]].
   exists X. split.
   - assert (Hpre : lp_run 11 L = SP11 L)
