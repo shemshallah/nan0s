@@ -1571,6 +1571,7 @@ Lemma writeback_halt0_run :
     lp_run 7 X = W7 X.
 Proof.
   intros X j nh H Hhalt.
+  change (lp_run (6 + 1) X = W7 X).
   rewrite (lp_run_add 6 1 X).
   2: { rewrite (writeback_common_run X j nh H). exact (W6_halted X j nh H). }
   rewrite (writeback_common_run X j nh H).
