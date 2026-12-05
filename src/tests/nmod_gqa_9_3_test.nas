@@ -8171,8 +8171,10 @@ main:
   ST r2,r1,20
   LA r2,@ctxbuf
   ST r2,r1,21
-  LA r2,@out
+  LA r2,@ctxbuf
   ST r2,r1,22
+  LA r2,@out
+  ST r2,r1,23
 
   LA r1,@gc
   CALL @nmod_gqa

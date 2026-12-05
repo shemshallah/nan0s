@@ -42,11 +42,12 @@ nmod_gqa: PASS (3 Q heads share 1 KV head, concat+Wo, residual x=3)
 
 This validates the grouping arithmetic and shared K/V path.  A real-shape
 one-token 9 Q / 3 KV gate is also green (`nmod_gqa_9_3_gate`: model 576,
-head 64, zero Wq/Wk, shared Wv, identity Wo -> x=3).  Multi-token GQA still
-needs the head-major context -> token-major concat transpose.
+head 64, zero Wq/Wk, shared Wv, identity Wo -> x=3).  Multi-token GQA is
+gated at 3 Q / 1 KV with the head-major -> token-major concat transpose
+(`nmod_gqa_mt_gate`: two tokens -> x=3/5).
 
 ## Next
 
-1. Multi-token GQA with the head-major/token-major concat transpose.
+1. Multi-token 9 Q / 3 KV at model 576/head 64.
 2. Wire GQA into the multi-token layer and 30-layer stack.
 3. Real tensor records and token comparison.
