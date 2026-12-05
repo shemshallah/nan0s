@@ -2076,4 +2076,63 @@ Proof.
                         **** cbn. exact I.
 Qed.
 
+Lemma SG_safe_ten_hit :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_run_safe 10 (ScanG L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros L st s j r7 r9 H Hmatch.
+  change (lp_run_safe (1 + 9) (ScanG L st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 9).
+  - apply (ScanG_safe L st s j r7 r9 H).
+  - rewrite (ScanG1_run L st s j r7 r9 H).
+    change (lp_run_safe (1 + 8) (ScanG1 L st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 8).
+    + apply (ScanG1_safe L st s j r7 r9 H).
+    + rewrite (ScanG2_run L st s j r7 r9 H).
+      change (lp_run_safe (1 + 7) (ScanG2 L st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 7).
+      * apply (ScanG2_safe L st s j r7 r9 H).
+      * rewrite (ScanG3_run L st s j r7 r9 H).
+        change (lp_run_safe (1 + 6) (ScanG3 L st s j r7 r9) fixture_prog_full).
+        eapply lp_run_safe_append with (a := 1) (b := 6).
+        -- apply (ScanG3_safe L st s j r7 r9 H).
+        -- rewrite (ScanG4_run L st s j r7 r9 H).
+          change (lp_run_safe (1 + 5) (ScanG4 L st s j r7 r9) fixture_prog_full).
+          eapply lp_run_safe_append with (a := 1) (b := 5).
+          ++ apply (ScanG4_safe L st s j r7 r9 H).
+          ++ rewrite (ScanG5_run L st s j r7 r9 H).
+            change (lp_run_safe (1 + 4) (ScanG5 L st s j r7 r9) fixture_prog_full).
+            eapply lp_run_safe_append with (a := 1) (b := 4).
+            ** apply (ScanG5_safe L st s j r7 r9 H).
+            ** rewrite (ScanG6_run L st s j r7 r9 H).
+              change (lp_run_safe (1 + 3) (ScanG6 L st s j r7 r9) fixture_prog_full).
+              eapply lp_run_safe_append with (a := 1) (b := 3).
+              --- apply (ScanG6_safe L st s j r7 r9 H).
+              --- rewrite (ScanG7_run_any L st s j r7 r9 H).
+                change (lp_run_safe (1 + 2) (ScanG7 L st s j r7 r9) fixture_prog_full).
+                eapply lp_run_safe_append with (a := 1) (b := 2).
+                +++ apply (ScanG7_safe_hit L st s j r7 r9 H Hmatch).
+                +++ rewrite (SG1_run L st s j r7 r9 H Hmatch).
+                  change (lp_run_safe (1 + 1) (SG1 L st s j r7 r9) fixture_prog_full).
+                  eapply lp_run_safe_append with (a := 1) (b := 1).
+                  *** apply (SG1_safe L st s j r7 r9 H Hmatch).
+                  *** rewrite (SG2_run L st s j r7 r9 H Hmatch).
+                    change (lp_run_safe (1 + 0) (SG2 L st s j r7 r9) fixture_prog_full).
+                    eapply lp_run_safe_append with (a := 1) (b := 0).
+                    ---- apply (SG2_safe L st s j r7 r9 H Hmatch).
+                    ---- cbn. exact I.
+Qed.
+
+Lemma SG_hit_run :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st -> j mod 8 = s ->
+    lp_run 10 (ScanG L st s j r7 r9) = SG3 L st s j r7 r9 /\
+    lp_pc (SG3 L st s j r7 r9) = 57.
+Proof.
+  intros. split.
+  - apply (SG_run_ten L st s j r7 r9 H H0).
+  - apply (SG3_pc_eq L st s j r7 r9 H H0 H1).
+Qed.
+
 Print Assumptions SG_safe_twelve_mismatch.
+Print Assumptions SG_safe_ten_hit.
+Print Assumptions SG_hit_run.
