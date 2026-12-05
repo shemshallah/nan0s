@@ -1,6 +1,7 @@
 # nmod_layer_gqa — GQA attention + SwiGLU MLP layer
 
-Status: implemented and gated (2026-12-04).  Two tokens, 3 Q / 1 KV, model 96.
+Status: implemented and gated (2026-12-04).  Two tokens, 3 Q / 1 KV, model 96;
+`nmod_layer_gqa_stack` gates a 2-layer stack.
 
 Files:
 
@@ -31,11 +32,14 @@ SwiGLU/down   = 0 -> residual stays 3/5
 
 ```
 O
-nmod_layer_gqa: PASS (2 tokens, 3Q/1KV GQA + MLP, residual x=3/5)
+nmod_layer_gqa: PASS (2 tokens, GQA+MLP x=3/5, 2-layer stack x=4/6)
 ```
 
-`nmod_layer_gqa_stack` applies N contexts and is ready for the 30-layer
-real-model stack.
+With identical contexts each layer adds 1.0 through the GQA residual, so
+x goes 2/4 -> 3/5 -> 4/6; the zero-gate MLP adds nothing.
+
+`nmod_layer_gqa_stack` applies N contexts; a 2-layer stack is gated and the
+path is ready for the 30-layer real-model stack.
 
 ## Next
 

@@ -406,7 +406,7 @@ Agent rule:
 - [x] (nmodel) Generalize GQA head grouping: n_q query heads with per-head Wq and n_kv shared K/V heads, group=n_q/n_kv, head-order concat and Wo; gated by nmod_gqa_gate (3 Q / 1 KV, model 96/head 32, x=2 -> 3). Multi-token transpose and real 9/3 dim 576 remain.
 - [x] (nmodel) Run real-shape 9 Q / 3 KV GQA: model 576, head 64, 9 Wq heads, 3 shared Wk/Wv heads, head-order concat and Wo; gated by nmod_gqa_9_3_gate (x=2 -> 3). Multi-token GQA transpose remains.
 - [x] (nmodel) Add multi-token GQA with head-major context to token-major concat transpose: n tokens, per-token Q/K/V projections, per-head attention, transpose, Wo and residual; gated by nmod_gqa_mt_gate (2 tokens, 3Q/1KV, x=3/5). Multi-token 9/3 and layer wiring remain.
-- [x] (nmodel) Compose a GQA attention+MLP layer: nmod_gqa (3Q/1KV multi-token, shared K/V, transpose, Wo, residual) followed by per-token RMSNorm/gate/up/SwiGLU/down/residual; gated by nmod_layer_gqa_gate (2 tokens, x=3/5). Real 9/3 multi-token and 30-layer model stack remain.
+- [x] (nmodel) Compose a GQA attention+MLP layer: nmod_gqa (3Q/1KV multi-token, shared K/V, transpose, Wo, residual) followed by per-token RMSNorm/gate/up/SwiGLU/down/residual; gated by nmod_layer_gqa_gate (2 tokens, x=3/5). Real 9/3 multi-token and 30-layer model stack remain; nmod_layer_gqa_stack already gates a 2-layer GQA stack (3/5 -> 4/6).
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
