@@ -1773,7 +1773,116 @@ Proof.
   - rewrite (SG5_out L st s j r7 r9). symmetry. apply ScanG_out.
 Qed.
 
+Lemma ScanG7_step_any :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_step (ScanG6 L st s j r7 r9) = ScanG7 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, ScanG7.
+  rewrite (ScanG6_pc L st s j r7 r9 H), (ScanG6_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 53 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG1_code :
+  forall L st s j r7 r9, ScanGInv L j -> CodeOKm (lp_mem (SG1 L st s j r7 r9)).
+Proof. intros. rewrite SG1_mem. exact (SGI_code L j H). Qed.
+
+Lemma SG2_code :
+  forall L st s j r7 r9, ScanGInv L j -> CodeOKm (lp_mem (SG2 L st s j r7 r9)).
+Proof. intros. rewrite SG2_mem. exact (SGI_code L j H). Qed.
+
+Lemma SG3_code :
+  forall L st s j r7 r9, ScanGInv L j -> CodeOKm (lp_mem (SG3 L st s j r7 r9)).
+Proof. intros. rewrite SG3_mem. exact (SGI_code L j H). Qed.
+
+Lemma SG4_code :
+  forall L st s j r7 r9, ScanGInv L j -> CodeOKm (lp_mem (SG4 L st s j r7 r9)).
+Proof. intros. rewrite SG4_mem. exact (SGI_code L j H). Qed.
+
+Lemma SG5_code :
+  forall L st s j r7 r9, ScanGInv L j -> CodeOKm (lp_mem (SG5 L st s j r7 r9)).
+Proof. intros. rewrite SG5_mem. exact (SGI_code L j H). Qed.
+
+Lemma SG1_step :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_step (ScanG7 L st s j r7 r9) = SG1 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, SG1.
+  rewrite (ScanG7_pc_eq L st s j r7 r9 H H0), (ScanG7_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 54 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG2_step :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_step (SG1 L st s j r7 r9) = SG2 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, SG2.
+  rewrite (SG1_pc L st s j r7 r9 H H0), (SG1_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 55 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG3_step :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_step (SG2 L st s j r7 r9) = SG3 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, SG3.
+  rewrite (SG2_pc L st s j r7 r9 H H0), (SG2_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 56 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG1_run :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_run 1 (ScanG7 L st s j r7 r9) = SG1 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (ScanG7 L st s j r7 r9) (ScanG7_halted L st s j r7 r9)).
+  apply (SG1_step L st s j r7 r9 H H0).
+Qed.
+
+Lemma SG2_run :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_run 1 (SG1 L st s j r7 r9) = SG2 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (SG1 L st s j r7 r9) (SG1_halted L st s j r7 r9)).
+  apply (SG2_step L st s j r7 r9 H H0).
+Qed.
+
+Lemma SG3_run :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_run 1 (SG2 L st s j r7 r9) = SG3 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (SG2 L st s j r7 r9) (SG2_halted L st s j r7 r9)).
+  apply (SG3_step L st s j r7 r9 H H0).
+Qed.
+
+Lemma SG_run_ten :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_run 10 (ScanG L st s j r7 r9) = SG3 L st s j r7 r9.
+Proof.
+  intros L st s j r7 r9 H Hmatch.
+  rewrite (lp_run_succ 9 (ScanG L st s j r7 r9) (ScanG_halted L st s j r7 r9)).
+  rewrite (ScanG1_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 8 (ScanG1 L st s j r7 r9) (ScanG1_halted L st s j r7 r9)).
+  rewrite (ScanG2_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 7 (ScanG2 L st s j r7 r9) (ScanG2_halted L st s j r7 r9)).
+  rewrite (ScanG3_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 6 (ScanG3 L st s j r7 r9) (ScanG3_halted L st s j r7 r9)).
+  rewrite (ScanG4_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 5 (ScanG4 L st s j r7 r9) (ScanG4_halted L st s j r7 r9)).
+  rewrite (ScanG5_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 4 (ScanG5 L st s j r7 r9) (ScanG5_halted L st s j r7 r9)).
+  rewrite (ScanG6_step L st s j r7 r9 H).
+  rewrite (lp_run_succ 3 (ScanG6 L st s j r7 r9) (ScanG6_halted L st s j r7 r9)).
+  rewrite (ScanG7_step_any L st s j r7 r9 H).
+  rewrite (lp_run_succ 2 (ScanG7 L st s j r7 r9) (ScanG7_halted L st s j r7 r9)).
+  rewrite (SG1_step L st s j r7 r9 H Hmatch).
+  rewrite (lp_run_succ 1 (SG1 L st s j r7 r9) (SG1_halted L st s j r7 r9)).
+  rewrite (SG2_step L st s j r7 r9 H Hmatch).
+  rewrite (lp_run_succ 0 (SG2 L st s j r7 r9) (SG2_halted L st s j r7 r9)).
+  rewrite (SG3_step L st s j r7 r9 H Hmatch).
+  reflexivity.
+Qed.
+
 Print Assumptions SG3_pc_eq.
 Print Assumptions SG3_pc_neq.
 Print Assumptions SG5_pc.
 Print Assumptions SG5_eq_ScanG_succ.
+Print Assumptions SG_run_ten.
