@@ -636,6 +636,22 @@ with the concrete scan/action body, then append the pc 34 `LD 15 0
 103; RET` exit.  This closes the control skeleton without pretending
 the step body is already available for arbitrary tape/head states.
 
+## Symbolic-head action prelude (kernel-checked)
+
+`MinskyNaN16LiteralActionPrelude.v` certifies the first six action
+instructions (pc 57..62) for an arbitrary row and head:
+
+- `ActionInv` carries `r2 = head`, `r3 = tape_lo + head`, the code
+  view, and the eight table fields of row `j`.
+- `A1..A6` write the row action bit to the symbolic tape address, load
+  the move field, compare it with zero, and reach pc 67 (move 0) or
+  pc 63 (move 1/2).
+- `action_prelude_run` is the exact six-step run.
+
+This removes the initial-head constant (`4262`) from the action
+certificate.  The direction branch (move 1/2), head writeback, and the
+halt-flag branch remain.
+
 ## Remaining work
 
 - Generalize the action certificates from rows 40..47 (state 5) to all
