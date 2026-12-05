@@ -83,7 +83,8 @@ full-model wiring still open.
    per-head RoPE and KV layout, causal masks, exact softmax.  Gate that two
    independent one-head passes equal the multi-head result per head.
 
-4. **`nmodel_layer_gate` — full layer loop.**  Add/scale/SiLU/SwiGLU primitives, a first single-token/one-head layer and a
+4. **`nmodel_layer_gate` — full layer loop.**  Add/scale/SiLU/SwiGLU primitives (including non-zero SiLU), a first
+   single-token/one-head layer and a
    2-layer stack are gated (`nmodel_layer_gate`, `nmod_layer1_gate`);
    multi-token/GQA and the 30-layer real-model stack remain.
    Residuals, RMSNorm, SwiGLU MLP, output projection and a multi-layer stack

@@ -26,6 +26,9 @@ done
 grep -q '0x3FC00000' src/tests/nmodel_layer_test.nas || fail "no 1.5 add"
 grep -q '0x40900000' src/tests/nmodel_layer_test.nas || fail "no 4.5 scale"
 grep -q '0x40C00000' src/tests/nmodel_layer_test.nas || fail "no 6.0 scale"
+grep -q '0x3F3B26A8' src/tests/nmodel_layer_test.nas || fail "no SiLU(1)"
+grep -q '0xBE89B2B1' src/tests/nmodel_layer_test.nas || fail "no SiLU(-1)"
+grep -q '0x3FBB26A8' src/tests/nmodel_layer_test.nas || fail "no SwiGLU(1,2)"
 
 awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nmodel_layer_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
@@ -49,4 +52,4 @@ got=$(cat "$T/out")
 [ "$(wc -c < "$T/out")" -eq 1 ] || fail "output is not exactly one byte"
 
 printf 'O\n'
-echo "nmodel_layer: PASS (add 1.5/2.25/3.0, scale 3/4.5/6, SiLU(0)=0, zero SwiGLU)"
+echo "nmodel_layer: PASS (add/scale exact, SiLU 0/1/-1, SwiGLU zero and (1,2))"

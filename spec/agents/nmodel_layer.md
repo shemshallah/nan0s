@@ -36,11 +36,11 @@ nmodel_layer: PASS (add 1.5/2.25/3.0, scale 3/4.5/6, SiLU(0)=0, zero SwiGLU)
 ```
 
 The earlier "doubling" was a test-expectation bug: the scale check was written
-against the pre-add values.  The primitives themselves are correct.
+against the pre-add values.  The primitives themselves are correct.  Non-zero
+SiLU is now gated against host f32 reference bits: `SiLU(1)=0x3F3B26A8`,
+`SiLU(-1)=0xBE89B2B1`, `SwiGLU(1,2)=0x3FBB26A8`.
 
 ## Remaining
 
-1. A non-zero SiLU/SwiGLU numeric gate (current gate covers zero and exact
-   add/scale only).
-2. Layer composition: RMSNorm -> attention -> residual -> RMSNorm -> SwiGLU
+1. Layer composition: RMSNorm -> attention -> residual -> RMSNorm -> SwiGLU
    MLP -> residual, with the real tensor table.

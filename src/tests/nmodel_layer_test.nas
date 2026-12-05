@@ -1,8 +1,8 @@
 ; nmodel_layer_test.nas - layer primitives: add, scale, SiLU, SwiGLU.
 ;
 ; dst=[1,2,3] + src=[0.5,0.25,0] = [1.5,2.25,3.0];
-; then scale by 2 = [3.0,4.5,6.0].  SiLU(0)=0; zero-gate/zero-up SwiGLU=0.
-; Non-zero SiLU values need a separate numeric gate.
+; then scale by 2 = [3.0,4.5,6.0].  SiLU(0)=0; zero-gate/zero-up SwiGLU=0; non-zero SiLU(1)/SiLU(-1) and
+; SwiGLU(1,2) match the host f32 reference bits.
 ; Prints O on success, F on failure.
 
 .org 0
@@ -17,6 +17,14 @@ zero3:
   .word 0,0,0
 up3:
   .word 0x40400000,0x40800000,0x40A00000
+silu_pos:
+  .word 0x3F800000
+silu_neg:
+  .word 0xBF800000
+sw_gate:
+  .word 0x3F800000
+sw_up:
+  .word 0x40000000
 
 .org 0x10000
 .include "../lib/nmodel.nas"
@@ -97,6 +105,42 @@ main:
   JMP[NE] @fail
   LD r1,r6,2
   CMP r1,r0
+  JMP[NE] @fail
+
+  ; non-zero SiLU: host f32 reference bits
+  LA r1,@silu_pos
+  MOVI r2,1
+  CALL @nmod_silu
+  CMP r1,r0
+  JMP[NE] @fail
+  LA r6,@silu_pos
+  LD r1,r6,0
+  LA r2,0x3F3B26A8
+  CMP r1,r2
+  JMP[NE] @fail
+
+  LA r1,@silu_neg
+  MOVI r2,1
+  CALL @nmod_silu
+  CMP r1,r0
+  JMP[NE] @fail
+  LA r6,@silu_neg
+  LD r1,r6,0
+  LA r2,0xBE89B2B1
+  CMP r1,r2
+  JMP[NE] @fail
+
+  ; SwiGLU(1,2) = SiLU(1)*2
+  LA r1,@sw_gate
+  LA r2,@sw_up
+  MOVI r3,1
+  CALL @nmod_swiglu
+  CMP r1,r0
+  JMP[NE] @fail
+  LA r6,@sw_gate
+  LD r1,r6,0
+  LA r2,0x3FBB26A8
+  CMP r1,r2
   JMP[NE] @fail
 
   MOVI r1,79
