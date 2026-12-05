@@ -597,6 +597,8 @@ Proof.
   unfold ScanG3. rewrite (lp_exec_shl_regN_neq _ 7 8 3 13) by lia.
   unfold ScanG2. rewrite lp_exec_jmp_regN.
   unfold ScanG1. rewrite lp_exec_cmp_regN.
+  rewrite (ScanG_regN_of_L L st s j r7 r9 13
+    ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
   apply (SGI_reg13 L j H).
 Qed.
 
