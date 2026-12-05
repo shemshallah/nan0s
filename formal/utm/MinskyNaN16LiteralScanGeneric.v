@@ -705,6 +705,16 @@ Proof.
   apply (ScanG8_regN7 L st s j r7 r9 H).
 Qed.
 
+Lemma ScanG9_regN7_eq_G7 :
+  forall L st s j r7 r9,
+    lget_regN (lp_reg (ScanG9 L st s j r7 r9)) 7 =
+    lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 7.
+Proof.
+  intros. unfold ScanG9, ScanG8.
+  rewrite lp_exec_jmp_regN, (lp_exec_add_regN_neq _ 8 8 13 7) by lia.
+  reflexivity.
+Qed.
+
 Lemma ScanG9_regN9 :
   forall L st s j r7 r9, ScanGInv L j ->
     lget_regN (lp_reg (ScanG9 L st s j r7 r9)) 9 = N.of_nat (j / 8).
@@ -919,7 +929,7 @@ Proof.
               rewrite (ScanG_regN8_len L st s (j+1) _ _ (SGI_len L j H)).
               reflexivity.
            ++ destruct (Nat.eq_dec i 7) as [-> | Hi7].
-              ** rewrite (ScanG_regN7_len L st s (j+1) _ _ (SGI_len L j H)).
+              ** rewrite (ScanG9_regN7_eq_G7 L st s j r7 r9).
                  reflexivity.
               ** destruct (Nat.eq_dec i 9) as [-> | Hi9].
                  --- rewrite (ScanG_regN9_len L st s (j+1) _ _ (SGI_len L j H)).
