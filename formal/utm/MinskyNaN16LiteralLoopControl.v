@@ -323,34 +323,53 @@ Proof.
       * apply (TestState_mem L).
 Qed.
 
+Definition AtCall (L : LPState) : Prop :=
+  lp_pc L = 31 /\
+  lp_halted L = false /\
+  List.length (lp_reg L) = 16 /\
+  CodeOK L.
+
+Lemma AtCall_pc : forall L, AtCall L -> lp_pc L = 31.
+Proof. intros L H. exact (proj1 H). Qed.
+
+Lemma AtCall_halted : forall L, AtCall L -> lp_halted L = false.
+Proof. intros L H. exact (proj1 (proj2 H)). Qed.
+
+Lemma AtCall_length : forall L, AtCall L -> List.length (lp_reg L) = 16.
+Proof. intros L H. exact (proj1 (proj2 (proj2 H))). Qed.
+
+Lemma AtCall_code : forall L, AtCall L ->
+  forall pc, pc < 99 ->
+    decode_word_p (mem_get (lp_mem L) pc) = nth_error fixture_prog_full pc.
+Proof. intros L H. exact (proj2 (proj2 (proj2 H))). Qed.
+
 Lemma CallState_pc :
-  forall L n, AtCounter L n -> lp_pc (CallState L) = 36.
+  forall L, lp_pc (CallState L) = 36.
 Proof. intros. unfold CallState. reflexivity. Qed.
 
 Lemma CallState_halted :
-  forall L n, AtCounter L n -> lp_halted (CallState L) = false.
+  forall L, AtCall L -> lp_halted (CallState L) = false.
 Proof.
-  intros. unfold CallState. rewrite lp_exec_call_halted.
-  exact (AtCounter_halted L n H).
+  intros L H. unfold CallState. rewrite lp_exec_call_halted.
+  exact (AtCall_halted L H).
 Qed.
 
 Lemma CallState_regN15 :
-  forall L n, AtCounter L n ->
+  forall L, AtCall L ->
     lget_regN (lp_reg (CallState L)) 15 = N.of_nat 32.
 Proof.
-  intros. unfold CallState.
+  intros L H. unfold CallState.
   rewrite (lp_exec_call_regN_eq L 36 15 eq_refl
-    (AtCounter_length L n H)).
-  rewrite (AtCounter_pc L n H). reflexivity.
+    (AtCall_length L H)).
+  rewrite (AtCall_pc L H). reflexivity.
 Qed.
 
 Lemma CallState_regN11 :
-  forall L n, AtCounter L n ->
-    lget_regN (lp_reg (CallState L)) 11 = N.of_nat n.
+  forall L,
+    lget_regN (lp_reg (CallState L)) 11 = lget_regN (lp_reg L) 11.
 Proof.
-  intros. unfold CallState.
-  rewrite (lp_exec_call_regN_neq _ 36 11) by lia.
-  exact (AtCounter_regN11 L n H).
+  intros L. unfold CallState.
+  apply (lp_exec_call_regN_neq _ 36 11). lia.
 Qed.
 
 Lemma CallState_mem :
@@ -358,21 +377,43 @@ Lemma CallState_mem :
 Proof. intros. unfold CallState. apply literal_lp_mem_pCALL. Qed.
 
 Lemma CallState_step :
-  forall L n, AtCounter L n -> lp_step L = CallState L.
+  forall L, AtCall L -> lp_step L = CallState L.
 Proof.
-  intros L n H. unfold lp_step, CallState.
-  rewrite (AtCounter_pc L n H).
-  rewrite (AtCounter_code L n H 31 ltac:(lia)).
+  intros L H. unfold lp_step, CallState.
+  rewrite (AtCall_pc L H).
+  rewrite (AtCall_code L H 31 ltac:(lia)).
   reflexivity.
 Qed.
 
 Lemma loop_call_run :
-  forall L n, AtCounter L n ->
-    lp_run 1 L = CallState L.
+  forall L, AtCall L -> lp_run 1 L = CallState L.
 Proof.
-  intros L n H.
-  rewrite (lp_run_succ 0 L (AtCounter_halted L n H)).
-  apply (CallState_step L n H).
+  intros L H.
+  rewrite (lp_run_succ 0 L (AtCall_halted L H)).
+  apply (CallState_step L H).
+Qed.
+
+Lemma TestState_code :
+  forall L n, AtCounter L n -> CodeOK (TestState L).
+Proof.
+  intros L n H pc Hpc.
+  rewrite (TestState_mem L).
+  apply (AtCounter_code L n H). exact Hpc.
+Qed.
+
+Lemma TestState_AtCall :
+  forall L n, 0 < n -> AtCounter L (S n) ->
+    lp_pc (TestState L) = 31 -> AtCall (TestState L).
+Proof.
+  intros L n Hpos H Hpc.
+  split; [exact Hpc|].
+  split.
+  - apply (TestState_halted L (S n) H).
+  - split.
+    + unfold TestState. rewrite lp_exec_jmp_regN.
+      unfold SubState. rewrite lp_exec_reg_length.
+      exact (AtCounter_length L (S n) H).
+    + apply (TestState_code L (S n) H).
 Qed.
 
 Print Assumptions loop_call_run.
