@@ -1142,7 +1142,7 @@ Proof.
     pose proof (pack_k_lt_4
       (N.eqb (N.of_nat (j / 8)) (N.of_nat st))
       (N.ltb (N.of_nat (j / 8)) (N.of_nat st))) as Hlt.
-    lia.
+    intro E. rewrite E in Hlt. lia.
 Qed.
 
 Lemma ScanG7_safe :
