@@ -1138,7 +1138,11 @@ Proof.
     rewrite (SGI_code L j H 53 ltac:(lia)). reflexivity.
   - rewrite (ScanG6_pc L st s j r7 r9 H). reflexivity.
   - apply LPInstrSide_jmp.
-    rewrite (ScanG6_k L st s j r7 r9 H). apply pack_k_lt_4.
+    rewrite (ScanG6_k L st s j r7 r9 H).
+    pose proof (pack_k_lt_4
+      (N.eqb (N.of_nat (j / 8)) (N.of_nat st))
+      (N.ltb (N.of_nat (j / 8)) (N.of_nat st))) as Hlt.
+    lia.
 Qed.
 
 Lemma ScanG7_safe :
