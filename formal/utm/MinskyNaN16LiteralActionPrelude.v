@@ -460,9 +460,9 @@ Lemma A6_regN2 :
     lget_regN (lp_reg (A6 L)) 2 = N.of_nat head.
 Proof.
   intros L j head H. unfold A6, A5, A4, A3.
-  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN,
-    (lp_exec_movi_regN_neq _ 10 0 2) by lia,
-    (lp_exec_ld_regN_neq _ 9 7 3 2) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 0 2) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 3 2) by lia.
   exact (A2_regN2 L j head H).
 Qed.
 
@@ -471,9 +471,9 @@ Lemma A6_regN7 :
     lget_regN (lp_reg (A6 L)) 7 = N.of_nat (j * 8 + 104).
 Proof.
   intros L j head H. unfold A6, A5, A4, A3.
-  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN,
-    (lp_exec_movi_regN_neq _ 10 0 7) by lia,
-    (lp_exec_ld_regN_neq _ 9 7 3 7) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 0 7) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 3 7) by lia.
   exact (A2_regN7 L j head H).
 Qed.
 
@@ -482,9 +482,9 @@ Lemma A6_regN13 :
     lget_regN (lp_reg (A6 L)) 13 = 1%N.
 Proof.
   intros L j head H. unfold A6, A5, A4, A3.
-  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN,
-    (lp_exec_movi_regN_neq _ 10 0 13) by lia,
-    (lp_exec_ld_regN_neq _ 9 7 3 13) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 0 13) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 3 13) by lia.
   unfold A2. rewrite lp_exec_st_regN.
   unfold A1. rewrite (lp_exec_ld_regN_neq _ 9 7 2 13) by lia.
   exact (AI_reg13 L j head H).
