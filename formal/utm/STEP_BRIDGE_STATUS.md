@@ -657,6 +657,22 @@ the step body is already available for arbitrary tape/head states.
 This removes the initial-head constant (`4262`) and the state-5 row
 restriction from the action certificate.
 
+## Step prelude and symbolic scan entry (kernel-checked)
+
+`MinskyNaN16LiteralStepPrelude.v` certifies pc 36..47 for arbitrary
+memory:
+
+- `step_prelude_run` — 11 steps to pc 47, with `r1 = state`,
+  `r2 = head`, `r3 = mod32N (tape_lo + head)`, `r4 = source symbol`,
+  `r5 = 104`, `r6 = 184`, `r8 = 0`.
+- `SP3_pc_halt` / `SP3_pc_run` — halt flag short path to pc 78 or the
+  running path.
+- `StepInv` carries the code view, tape base cell 99, state/head cells
+  100/101 and the link register.
+
+The scan search still needs a head parameterized by this memory and
+`r3` (the current `ScanSt` is tied to `S30`).
+
 ## Remaining work
 
 - Join the action block to a memory/head-parameterized scan head.  The
