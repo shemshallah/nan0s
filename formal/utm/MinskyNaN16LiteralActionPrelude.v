@@ -562,7 +562,9 @@ Proof.
   rewrite (A6_regN2 L j head H).
   rewrite (A6_regN13 L j head H).
   replace (N.of_nat 1) with 1%N by reflexivity.
-  rewrite (sub32N_pred head Hpos ltac:(pose proof (AI_head L j head H); lia)).
+  rewrite (sub32N_pred head Hpos
+    (Nat.lt_trans head 256 (2 ^ 32)
+      (AI_head L j head H) ltac:(vm_compute; lia))).
   reflexivity.
 Qed.
 
