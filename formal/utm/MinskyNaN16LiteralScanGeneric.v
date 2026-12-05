@@ -954,7 +954,7 @@ Lemma ScanG1_step :
   forall L st s j r7 r9, ScanGInv L j -> lp_step (ScanG L st s j r7 r9) = ScanG1 L st s j r7 r9.
 Proof.
   intros. unfold lp_step, ScanG1.
-  rewrite ScanG_pc, (SGI_code L j H 47 ltac:(lia)). reflexivity.
+  rewrite ScanG_pc, ScanG_mem, (SGI_code L j H 47 ltac:(lia)). reflexivity.
 Qed.
 
 Lemma ScanG2_step :
