@@ -366,7 +366,8 @@ Proof.
   - rewrite Nat2N.id, Nat2N.id, Nat2N.id. reflexivity.
   - rewrite Nat2N.id, Nat2N.id.
     apply Nat.lt_trans with 8192.
-    + unfold tape_lo. lia.
+    + pose proof (SI_head_bound L state head H) as Hb.
+      unfold tape_lo. lia.
     + change (2 ^ 13 < 2 ^ 32). apply Nat.pow_lt_mono_r; lia.
 Qed.
 
