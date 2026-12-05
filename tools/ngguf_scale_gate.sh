@@ -24,6 +24,7 @@ fail() { echo "ngguf_scale: FAIL ($*)" >&2; exit 1; }
 
 [ -f src/lib/ngguf.nas ] || fail "missing src/lib/ngguf.nas"
 [ -f src/lib/nq4.nas ] || fail "missing src/lib/nq4.nas"
+[ -f src/lib/nmodel_gguf.nas ] || fail "missing src/lib/nmodel_gguf.nas"
 [ -f src/tests/ngguf_scale_test.nas ] || fail "missing test image"
 for sym in nq_f16_to_f32 nq4_dequant nq8_dequant nq4_gemv nq8_gemv; do
   grep -q "^$sym:" src/lib/nq4.nas || fail "missing $sym"
@@ -32,6 +33,8 @@ for sym in ngguf_parse ngguf_blocks_to_nq4; do
   grep -q "^$sym:" src/lib/ngguf.nas || fail "missing $sym"
   grep -q "@$sym" src/tests/ngguf_scale_test.nas || fail "test does not call $sym"
 done
+grep -q '^nmod_gemv_gguf:' src/lib/nmodel_gguf.nas || fail "missing nmod_gemv_gguf"
+grep -q '@nmod_gemv_gguf' src/tests/ngguf_scale_test.nas || fail "test does not call nmod_gemv_gguf"
 grep -q '0x46554747' src/tests/ngguf_scale_test.nas || fail "no GGUF magic image"
 grep -q '0x00023800' src/tests/ngguf_scale_test.nas || fail "no f16 Q8 scale"
 grep -q '0xFFFFFF00' src/tests/ngguf_scale_test.nas || fail "no 4 GiB view"
@@ -59,4 +62,4 @@ got=$(cat "$T/out")
 [ "$(wc -c < "$T/out")" -eq 1 ] || fail "output is not exactly one byte"
 
 printf 'O\n'
-echo "ngguf_scale: PASS (exact f16->f32, Q4/Q8 GGUF block repack to nq4, GEMV -2.0/2.0, 4 GiB view rejected -2)"
+echo "ngguf_scale: PASS (exact f16->f32, Q4/Q8 GGUF block repack to nq4, GEMV -2.0/2.0, nmod dispatch -2.0/2.0, 4 GiB view rejected -2)"

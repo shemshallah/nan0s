@@ -393,7 +393,7 @@ Agent rule:
 - [ ] (frontier) Add a content-addressed read-only model store on NVMe with pin/evict and streaming weight load; gate a 70B Q4 model across 1-4 TB of RAM without copying tensor payloads through the NaN word space.
 - [~] (nq4k) Add nq4k_dot256 and nq4k_gemv over 256-weight Q4_K super-blocks: accumulate one f32 scale/min per 32-weight sub-block, keep the exact per-block order, and gate bit-for-bit against a scalar reference plus a 2-row GEMV; then wire the result into nmodel.  Dot/GEMV are gated (`nq4k_dot_gate`); `nmodel` wiring and fused dequant remain.
 - [ ] (nq4k) Add Q6_K dequantization (256 weights, 16 8-bit scales, 6-bit packed values, f16 d) and gate all sub-blocks/nibbles against a scalar reference; then add the matching dot/GEMV.
-- [~] (nq4_1) Add ngguf_q4_1_to_nq41, nq4_1_dot32 and nq4_1_gemv for mixed Q4_0/Q4_1/Q8_0/F32 GGUFs; gate a real SmolLM2-135M ffn_down tensor and a 2-row GEMV. Dequant (`nq4_1_gate`), dot/GEMV (`nq4_1_dot_gate`), single-tensor conversion (`ngguf_q4_1_gate`), the per-tensor plan (`ngguf_plan_gate`) and `nmod_gemv_gguf` mixed dispatch are gated; walking the full 272-tensor file remains.
+- [~] (nq4_1) Add ngguf_q4_1_to_nq41, nq4_1_dot32 and nq4_1_gemv for mixed Q4_0/Q4_1/Q8_0/F32 GGUFs; gate a real SmolLM2-135M ffn_down tensor and a 2-row GEMV. Dequant (`nq4_1_gate`), dot/GEMV (`nq4_1_dot_gate`), single-tensor conversion (`ngguf_q4_1_gate`), the per-tensor plan (`ngguf_plan_gate`) and `nmod_gemv_gguf` mixed dispatch (Q4_0/Q4_1/Q8_0) are gated; walking the full 272-tensor file remains.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,

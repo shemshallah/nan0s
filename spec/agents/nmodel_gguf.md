@@ -26,12 +26,15 @@ because they use the plain element path, not a block conversion.
 
 The Q4_1 test record is converted twice: once directly and once through
 `nmod_gemv_gguf`; both produce exactly `448.0` over all-ones activations.
+`ngguf_scale_gate` also routes its Q8_0 record (`-2.0`) and Q4_0 record
+(`2.0`) through `nmod_gemv_gguf`, so Q4_0/Q4_1/Q8_0 dispatch is covered.
 
 Exact outputs:
 
 ```
 nq4_1: PASS (expanded Q4_1 f32 d/m, low/high nibbles, y=d*q+m, 32-boundary NaN)
 ngguf_q4_1: PASS (parse dtype 3, f16 d/m -> f32, payload copy, dot/GEMV 448.0, nmod mixed-type dispatch 448.0)
+ngguf_scale: PASS (... nmod dispatch -2.0/2.0 ...)
 ```
 
 ## Remaining

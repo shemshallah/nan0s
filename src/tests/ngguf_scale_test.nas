@@ -63,8 +63,7 @@ stagev:
 
 ; ---------------------------------------------------------------------------
 .org 0x10000
-.include "../lib/nq4.nas"
-.include "../lib/ngguf.nas"
+.include "../lib/nmodel_gguf.nas"
 
 main:
 MOVI r13,1
@@ -231,6 +230,22 @@ LA r2,0xC0000000
 CMP r1,r2
 JMP[NE] @fail
 
+; mixed-type dispatch over the Q8 tensor record
+LA r1,@gtens
+LA r2,@q8conv
+MOVI r3,4
+MOVI r4,1
+LA r5,@acts
+LA r6,@gemvout
+CALL @nmod_gemv_gguf
+CMP r1,r0
+JMP[NE] @fail
+LA r6,@gemvout
+LD r1,r6,0
+LA r2,0xC0000000
+CMP r1,r2
+JMP[NE] @fail
+
 ; ---------------------------------------------------------------------------
 ; convert Q4 and run nq4_gemv
 MOVI r1,0x34
@@ -257,6 +272,23 @@ MOVI r2,1
 LA r3,@acts
 LA r4,@gemvout
 CALL @nq4_gemv
+CMP r1,r0
+JMP[NE] @fail
+LA r6,@gemvout
+LD r1,r6,0
+LA r2,0x40000000
+CMP r1,r2
+JMP[NE] @fail
+
+; mixed-type dispatch over the Q4_0 tensor record
+LA r1,@gtens
+ADDI r1,r1,#NG_TENSOR_WORDS
+LA r2,@q4conv
+MOVI r3,4
+MOVI r4,1
+LA r5,@acts
+LA r6,@gemvout
+CALL @nmod_gemv_gguf
 CMP r1,r0
 JMP[NE] @fail
 LA r6,@gemvout
