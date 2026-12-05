@@ -45,6 +45,10 @@
 ; API:
 ;   ngguf_parse r1=storage cap r2=header r3=tensor table r4=max tensors
 ;               -> 0/-1
+;   ngguf_tensor_plan r1=tensor record
+;               -> r1=family (1 Q4_0, 2 Q4_1, 3 Q5_0, 4 Q5_1, 5 Q8_0,
+;                  6 F32, 7 F16, 8 BF16), r2=converted words/block,
+;                  r3=source bytes/block; r1=0 on bad record/dtype
 ;   ngguf_blocks_to_nq4 r1=tensor record r2=dst blocks r3=dst capacity blocks
 ;               -> blocks converted, -1 bad record, -2 range not addressable
 ;                  below 4 GiB (first touch would need a 64-bit load)
@@ -1133,6 +1137,84 @@ ng_out:
   RET
 
 ; ---------------------------------------------------------------------------
+; ngguf_tensor_plan: r1=record -> family, dest words/block, source bytes/block.
+; This is the mixed-type dispatch table behind the per-tensor conversions.
+ngguf_tensor_plan:
+  LD r2,r1,0
+  LA r3,#NG_ENTRY_MAGIC
+  CMP r2,r3
+  JMP[NE] @ngp_bad
+  LD r2,r1,#NG_T_DTYPE
+  CMP r2,r0
+  JMP[EQ] @ngp_f32
+  MOVI r3,#NG_DT_F16
+  CMP r2,r3
+  JMP[EQ] @ngp_f16
+  MOVI r3,#NG_DT_Q4_0
+  CMP r2,r3
+  JMP[EQ] @ngp_q4
+  MOVI r3,#NG_DT_Q4_1
+  CMP r2,r3
+  JMP[EQ] @ngp_q41
+  MOVI r3,#NG_DT_Q5_0
+  CMP r2,r3
+  JMP[EQ] @ngp_q50
+  MOVI r3,#NG_DT_Q5_1
+  CMP r2,r3
+  JMP[EQ] @ngp_q51
+  MOVI r3,#NG_DT_Q8_0
+  CMP r2,r3
+  JMP[EQ] @ngp_q8
+  MOVI r3,#NG_DT_BF16
+  CMP r2,r3
+  JMP[EQ] @ngp_bf16
+  JMP @ngp_bad
+ngp_f32:
+  MOVI r1,6
+  MOVI r2,0
+  MOVI r3,4
+  RET
+ngp_f16:
+  MOVI r1,7
+  MOVI r2,0
+  MOVI r3,2
+  RET
+ngp_q4:
+  MOVI r1,1
+  MOVI r2,5
+  MOVI r3,#NG_Q4_BYTES
+  RET
+ngp_q41:
+  MOVI r1,2
+  MOVI r2,6
+  MOVI r3,#NG_Q4_1_BYTES
+  RET
+ngp_q50:
+  MOVI r1,3
+  MOVI r2,6
+  MOVI r3,#NG_Q5_BYTES
+  RET
+ngp_q51:
+  MOVI r1,4
+  MOVI r2,7
+  MOVI r3,#NG_Q5_1_BYTES
+  RET
+ngp_q8:
+  MOVI r1,5
+  MOVI r2,9
+  MOVI r3,#NG_Q8_BYTES
+  RET
+ngp_bf16:
+  MOVI r1,8
+  MOVI r2,0
+  MOVI r3,2
+  RET
+ngp_bad:
+  MOVI r1,0
+  MOVI r2,0
+  MOVI r3,0
+  RET
+
 ; ngguf_blocks_to_nq4: r1=record r2=dst r3=capacity(blocks)
 ;   -> blocks converted, -1 bad record, -2 not addressable below 4 GiB
 .equ NGC 0x5840

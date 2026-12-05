@@ -613,7 +613,15 @@ and the full row/symbol search:
 
 All named declarations are closed under the global context (Coq 8.20
 debug lane on `cb88cfc8`).  This closes the search half of one
-simulated step for an arbitrary table state and symbol.
+simulated step for an arbitrary table state and symbol **from the
+initial `S30` head**.
+
+Scope caveat: `ScanSt` keeps the `S30` memory and the initial
+head/tape address (`r2 = 166`, `r3 = 4262`).  After the first action the
+head and tape contents change, so the next iteration needs a scan head
+parameterized by the current memory and head, e.g.
+`ScanHead c K mem st s head`.  The search lemmas above are the pattern
+to lift; they are not yet a run-time-independent encoder.
 
 ## Remaining work
 
