@@ -1881,8 +1881,43 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma SG4_step :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st -> j mod 8 <> s ->
+    lp_step (SG3 L st s j r7 r9) = SG4 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, SG4.
+  rewrite (SG3_pc_neq L st s j r7 r9 H H0 H1), (SG3_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 79 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG5_step :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st -> j mod 8 <> s ->
+    lp_step (SG4 L st s j r7 r9) = SG5 L st s j r7 r9.
+Proof.
+  intros. unfold lp_step, SG5.
+  rewrite (SG4_pc L st s j r7 r9 H H0 H1), (SG4_mem L st s j r7 r9).
+  rewrite (SGI_code L j H 80 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG_run_twelve_mismatch :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st -> j mod 8 <> s ->
+    lp_run 12 (ScanG L st s j r7 r9) = SG5 L st s j r7 r9.
+Proof.
+  intros L st s j r7 r9 H Hmatch Hne.
+  change (lp_run (10 + 2) (ScanG L st s j r7 r9) = SG5 L st s j r7 r9).
+  rewrite (lp_run_add 10 2 (ScanG L st s j r7 r9)).
+  2: { rewrite (SG_run_ten L st s j r7 r9 H Hmatch).
+       exact (SG3_halted L st s j r7 r9). }
+  rewrite (SG_run_ten L st s j r7 r9 H Hmatch).
+  rewrite (lp_run_succ 1 (SG3 L st s j r7 r9) (SG3_halted L st s j r7 r9)).
+  rewrite (SG4_step L st s j r7 r9 H Hmatch Hne).
+  rewrite (lp_run_succ 0 (SG4 L st s j r7 r9) (SG4_halted L st s j r7 r9)).
+  apply (SG5_step L st s j r7 r9 H Hmatch Hne).
+Qed.
+
 Print Assumptions SG3_pc_eq.
 Print Assumptions SG3_pc_neq.
 Print Assumptions SG5_pc.
 Print Assumptions SG5_eq_ScanG_succ.
 Print Assumptions SG_run_ten.
+Print Assumptions SG_run_twelve_mismatch.
