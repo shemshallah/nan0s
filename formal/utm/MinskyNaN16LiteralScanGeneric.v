@@ -2240,7 +2240,93 @@ Proof.
     (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
 Qed.
 
+Lemma SG3_link :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    lget_regN (lp_reg (SG3 L st s j r7 r9)) 15 = N.of_nat 32.
+Proof.
+  intros. rewrite (SG3_regN_of_L L st s j r7 r9 15 H
+    ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+  apply (proj1 (proj2 (proj2 (proj2 HF)))).
+Qed.
+
+Lemma SG_WriteInv_move0 :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    0 < head -> nth 3 (nth j fixture_table []) 0 = 0 ->
+    WriteInv (DL2 (SG3 L st s j r7 r9)) j (head - 1).
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hpos Hmove.
+  assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+    by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hlink : lget_regN (lp_reg (SG3 L st s j r7 r9)) 15 = N.of_nat 32)
+    by (apply (SG3_link L st s j r7 r9 head H HF)).
+  destruct (action_move0_run (SG3 L st s j r7 r9) j head HA Hpos Hmove)
+    as [Hrun [Hpc [Hhalt [Hr2 Hr7]]]].
+  refine {| wi_pc := Hpc; wi_halted := Hhalt;
+    wi_len := DL2_len (SG3 L st s j r7 r9) j head HA;
+    wi_wf := _; wi_code := DL2_code (SG3 L st s j r7 r9) j head HA;
+    wi_table := DL2_table (SG3 L st s j r7 r9) j head HA;
+    wi_reg2 := Hr2; wi_reg7 := Hr7; wi_reg15 := _; wi_reg0 := _;
+    wi_j := SGI_j L j H |}.
+  - rewrite (DL2_mem (SG3 L st s j r7 r9)). apply (A6_wf (SG3 L st s j r7 r9) j head HA).
+  - rewrite (DL2_regN15_gen (SG3 L st s j r7 r9)). exact Hlink.
+  - rewrite (DL2_regN0_gen (SG3 L st s j r7 r9)). apply (AI_reg0 (SG3 L st s j r7 r9) j head HA).
+Qed.
+
+Lemma SG_WriteInv_move1 :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    WriteInv (DM (SG3 L st s j r7 r9)) j head.
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove.
+  assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+    by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hlink : lget_regN (lp_reg (SG3 L st s j r7 r9)) 15 = N.of_nat 32)
+    by (apply (SG3_link L st s j r7 r9 head H HF)).
+  destruct (action_move1_run (SG3 L st s j r7 r9) j head HA Hmove)
+    as [Hrun [Hpc [Hhalt [Hr2 Hr7]]]].
+  refine {| wi_pc := Hpc; wi_halted := Hhalt;
+    wi_len := DM_len (SG3 L st s j r7 r9) j head HA;
+    wi_wf := _; wi_code := DM_code (SG3 L st s j r7 r9) j head HA;
+    wi_table := DM_table (SG3 L st s j r7 r9) j head HA;
+    wi_reg2 := Hr2; wi_reg7 := Hr7; wi_reg15 := _; wi_reg0 := _;
+    wi_j := SGI_j L j H |}.
+  - rewrite (DM_mem (SG3 L st s j r7 r9)). apply (A6_wf (SG3 L st s j r7 r9) j head HA).
+  - rewrite (DM_regN15_gen (SG3 L st s j r7 r9)). exact Hlink.
+  - rewrite (DM_regN0_gen (SG3 L st s j r7 r9)). apply (AI_reg0 (SG3 L st s j r7 r9) j head HA).
+Qed.
+
+Lemma SG_WriteInv_move2 :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    WriteInv (DR4 (SG3 L st s j r7 r9)) j (head + 1).
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove.
+  assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+    by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hlink : lget_regN (lp_reg (SG3 L st s j r7 r9)) 15 = N.of_nat 32)
+    by (apply (SG3_link L st s j r7 r9 head H HF)).
+  destruct (action_move2_run (SG3 L st s j r7 r9) j head HA Hmove)
+    as [Hrun [Hpc [Hhalt [Hr2 Hr7]]]].
+  refine {| wi_pc := Hpc; wi_halted := Hhalt;
+    wi_len := DR4_len (SG3 L st s j r7 r9) j head HA;
+    wi_wf := _; wi_code := DR4_code (SG3 L st s j r7 r9) j head HA;
+    wi_table := DR4_table (SG3 L st s j r7 r9) j head HA;
+    wi_reg2 := Hr2; wi_reg7 := Hr7; wi_reg15 := _; wi_reg0 := _;
+    wi_j := SGI_j L j H |}.
+  - rewrite (DR4_mem (SG3 L st s j r7 r9)). apply (A6_wf (SG3 L st s j r7 r9) j head HA).
+  - rewrite (DR4_regN15_gen (SG3 L st s j r7 r9)). exact Hlink.
+  - rewrite (DR4_regN0_gen (SG3 L st s j r7 r9)). apply (AI_reg0 (SG3 L st s j r7 r9) j head HA).
+Qed.
+
 Print Assumptions SG_safe_twelve_mismatch.
 Print Assumptions SG_safe_ten_hit.
 Print Assumptions SG_hit_run.
 Print Assumptions ScanG_action_prelude_run.
+Print Assumptions SG_WriteInv_move0.
