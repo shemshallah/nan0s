@@ -2781,39 +2781,33 @@ Proof.
 Qed.
 
 Lemma DL2_SG3_regN13 :
-  forall L st s j r7 r9 head,
-    ScanGInv L j -> PreludeFrameInv L head ->
-    j / 8 = st -> j mod 8 = s ->
+  forall L st s j r7 r9,
+    ScanGInv L j ->
     lget_regN (lp_reg (DL2 (SG3 L st s j r7 r9))) 13 = N.of_nat 1.
 Proof.
-  intros L st s j r7 r9 head H HF Hmatch Hsym.
+  intros L st s j r7 r9 H.
   rewrite (DL2_regN13_gen (SG3 L st s j r7 r9)).
-  apply (A6_regN13 (SG3 L st s j r7 r9) j head).
-  apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym).
+  apply (SG3_regN13 L st s j r7 r9 H).
 Qed.
 
 Lemma DM_SG3_regN13 :
-  forall L st s j r7 r9 head,
-    ScanGInv L j -> PreludeFrameInv L head ->
-    j / 8 = st -> j mod 8 = s ->
+  forall L st s j r7 r9,
+    ScanGInv L j ->
     lget_regN (lp_reg (DM (SG3 L st s j r7 r9))) 13 = N.of_nat 1.
 Proof.
-  intros L st s j r7 r9 head H HF Hmatch Hsym.
+  intros L st s j r7 r9 H.
   rewrite (DM_regN13_gen (SG3 L st s j r7 r9)).
-  apply (A6_regN13 (SG3 L st s j r7 r9) j head).
-  apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym).
+  apply (SG3_regN13 L st s j r7 r9 H).
 Qed.
 
 Lemma DR4_SG3_regN13 :
-  forall L st s j r7 r9 head,
-    ScanGInv L j -> PreludeFrameInv L head ->
-    j / 8 = st -> j mod 8 = s ->
+  forall L st s j r7 r9,
+    ScanGInv L j ->
     lget_regN (lp_reg (DR4 (SG3 L st s j r7 r9))) 13 = N.of_nat 1.
 Proof.
-  intros L st s j r7 r9 head H HF Hmatch Hsym.
+  intros L st s j r7 r9 H.
   rewrite (DR4_regN13_gen (SG3 L st s j r7 r9)).
-  apply (A6_regN13 (SG3 L st s j r7 r9) j head).
-  apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym).
+  apply (SG3_regN13 L st s j r7 r9 H).
 Qed.
 
 Lemma ScanG_search_move0_halt0_run :
@@ -2851,8 +2845,7 @@ Proof.
     + apply (SG_WriteInv_move0 L st s (8 * st + s) r7' r9' head
         Hinvj HF Hmatchj Hsymj Hpos Hmove).
     + apply DL2_SG3_regN11. exact Hinvj.
-    + apply (DL2_SG3_regN13 L st s (8 * st + s) r7' r9' head
-        Hinvj HF Hmatchj Hsymj).
+    + apply (DL2_SG3_regN13 L st s (8 * st + s) r7' r9'). exact Hinvj.
 Qed.
 
 Lemma ScanG_search_move0_halt1_run :
@@ -2890,8 +2883,7 @@ Proof.
     + apply (SG_WriteInv_move0 L st s (8 * st + s) r7' r9' head
         Hinvj HF Hmatchj Hsymj Hpos Hmove).
     + apply DL2_SG3_regN11. exact Hinvj.
-    + apply (DL2_SG3_regN13 L st s (8 * st + s) r7' r9' head
-        Hinvj HF Hmatchj Hsymj).
+    + apply (DL2_SG3_regN13 L st s (8 * st + s) r7' r9'). exact Hinvj.
 Qed.
 
 Lemma ScanG_search_move1_halt0_run :
@@ -2928,8 +2920,7 @@ Proof.
     + apply (SG_WriteInv_move1 L st s (8 * st + s) r7' r9' head
         Hinvj HF Hmatchj Hsymj Hmove).
     + apply DM_SG3_regN11. exact Hinvj.
-    + apply (DM_SG3_regN13 L st s (8 * st + s) r7' r9' head
-        Hinvj HF Hmatchj Hsymj).
+    + apply (DM_SG3_regN13 L st s (8 * st + s) r7' r9'). exact Hinvj.
 Qed.
 
 Lemma ScanG_search_move1_halt1_run :
@@ -2966,8 +2957,7 @@ Proof.
     + apply (SG_WriteInv_move1 L st s (8 * st + s) r7' r9' head
         Hinvj HF Hmatchj Hsymj Hmove).
     + apply DM_SG3_regN11. exact Hinvj.
-    + apply (DM_SG3_regN13 L st s (8 * st + s) r7' r9' head
-        Hinvj HF Hmatchj Hsymj).
+    + apply (DM_SG3_regN13 L st s (8 * st + s) r7' r9'). exact Hinvj.
 Qed.
 
 Lemma ScanG_search_move2_halt0_run :
@@ -3004,8 +2994,7 @@ Proof.
     + apply (SG_WriteInv_move2 L st s (8 * st + s) r7' r9' head
         Hinvj HF Hmatchj Hsymj Hmove).
     + apply DR4_SG3_regN11. exact Hinvj.
-    + apply (DR4_SG3_regN13 L st s (8 * st + s) r7' r9' head
-        Hinvj HF Hmatchj Hsymj).
+    + apply (DR4_SG3_regN13 L st s (8 * st + s) r7' r9'). exact Hinvj.
 Qed.
 
 Lemma ScanG_search_move2_halt1_run :
@@ -3042,8 +3031,7 @@ Proof.
     + apply (SG_WriteInv_move2 L st s (8 * st + s) r7' r9' head
         Hinvj HF Hmatchj Hsymj Hmove).
     + apply DR4_SG3_regN11. exact Hinvj.
-    + apply (DR4_SG3_regN13 L st s (8 * st + s) r7' r9' head
-        Hinvj HF Hmatchj Hsymj).
+    + apply (DR4_SG3_regN13 L st s (8 * st + s) r7' r9'). exact Hinvj.
 Qed.
 
 Print Assumptions ScanG_search_run.
