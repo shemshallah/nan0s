@@ -270,8 +270,6 @@ Proof.
   - rewrite (TestState_pc L 1 H).
     replace (N.of_nat 1) with 1%N by reflexivity.
     rewrite sub32N_one_one.
-    change (pred_passes (pred_nat pNE)
-      (pack_k (N.eqb 0%N 0%N) (N.ltb 1%N 1%N)) = false).
     reflexivity.
   - split.
     + apply (TestState_halted L 1 H).
