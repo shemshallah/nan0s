@@ -408,7 +408,8 @@ Agent rule:
 - [x] (nmodel) Add multi-token GQA with head-major context to token-major concat transpose: n tokens, per-token Q/K/V projections, per-head attention, transpose, Wo and residual; gated by nmod_gqa_mt_gate (2 tokens, 3Q/1KV, x=3/5). Multi-token 9/3 and layer wiring remain.
 - [x] (nmodel) Compose a GQA attention+MLP layer: nmod_gqa (3Q/1KV multi-token, shared K/V, transpose, Wo, residual) followed by per-token RMSNorm/gate/up/SwiGLU/down/residual; gated by nmod_layer_gqa_gate (2 tokens, x=3/5). Real 9/3 multi-token and 30-layer model stack remain; nmod_layer_gqa_stack already gates a 2-layer GQA stack (3/5 -> 4/6).
 - [x] (nmodel) Gate real-shape multi-token 9Q/3KV GQA after unrolling the native Q4 dot: two tokens, model 576/head 64, head-major transpose, x=3/5; nmod_gqa_9_3_mt_gate PASS. The unrolled dot cuts the one-token gate from 62.7M to 9.0M guest steps. Real-model stack remains.
-- [x] (nq4) Unroll the 32-weight Q4_1/Q5_0/Q5_1/Q8_0 dots in native NaN; exact nq4_1_dot, nq5 and nq4/Q8 gates stay green. Q4_K/Q6_K 256-weight dots remain to unroll.
+- [x] (nq4) Unroll the 32-weight Q4_1/Q5_0/Q5_1/Q8_0 dots in native NaN; exact nq4_1_dot, nq5 and nq4/Q8 gates stay green.
+- [x] (nq4) Unroll the 256-weight Q4_K and Q6_K dots in native NaN: constant payload offsets, per-sub-block Q4_K scales, branchless Q6_K int8 scale extension, exact accumulation order. All 32/256-weight dots are now inline; nq4k_dot_gate PASS (741k -> 19.6k steps), nq6k_dot_gate PASS (177k -> 26.2k), ngguf q4k/q6k dispatch PASS.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,

@@ -38,8 +38,8 @@ status: primitives and a bag-of-token tiny model, no real Transformer.
 
 | Item | State | Evidence / missing | Next gate |
 | --- | --- | --- | --- |
-| GGUF/safetensors import | `[~]` | F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16 views; no Q4_K/Q5_K/Q6_K/Q8_K | `nq4k_dot_gate`, `nq6k_gate` |
-| K-quant dequantization | `[~]` | Q4_K dequant/dot/GEMV, GGUF parse/copy and nmod dispatch gated (`nq4k_gate`, `nq4k_dot_gate`, `ngguf_q4k_gate`); Q6_K dequant/dot/GEMV, GGUF dtype 14 and nmod dispatch gated (`nq6k_gate`, `nq6k_dot_gate`, `ngguf_q6k_gate`); fused dot and full-model wiring open | `nq6k_gate` |
+| GGUF/safetensors import | `[~]` | F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16 views plus Q4_K/Q6_K parse/copy; Q5_K/Q8_K open | `nq4k_dot_gate`, `nq6k_gate` |
+| K-quant dequantization | `[~]` | Q4_K dequant/dot/GEMV, GGUF parse/copy and nmod dispatch gated (`nq4k_gate`, `nq4k_dot_gate`, `ngguf_q4k_gate`); Q6_K dequant/dot/GEMV, GGUF dtype 14 and nmod dispatch gated (`nq6k_gate`, `nq6k_dot_gate`, `ngguf_q6k_gate`); all 32/256-weight dots are now inline unrolled native NaN (Q4_K dot 741k -> 19.6k steps, Q6_K 177k -> 26.2k); full-model wiring open | `nq6k_gate` |
 | Q4_1 tensors | `[~]` | dequant/dot/GEMV, single-tensor conversion, the per-tensor plan and the `nmod_gemv_gguf` mixed dispatch (Q4_0/Q4_1/Q8_0) are gated (`nq4_1_gate`, `nq4_1_dot_gate`, `ngguf_q4_1_gate`, `ngguf_plan_gate`, `ngguf_scale_gate`); a full 272-tensor loader remains; multi-block rows are now covered by `nq_gemv_n`. SmolLM2-135M Q4_0 still uses 3x Q4_1 FFN-down tensors | `ngguf_mixed_gate` |
 | Multi-token attention sublayer | `[x]` | `nmod_attn` + per-token RMSNorm/Q/K/V projections/Wo/residual (`nmod_attn_gate`, `nmod_attn_layer_gate`) | GQA/multi-head |
 | GQA / multi-head | `[~]` | two-Q/one-KV, 3-Q/1-KV, multi-token 3-Q/1-KV, real-shape 9-Q/3-KV one/two-token GQA and a GQA+MLP layer and 2-layer GQA stack gated (`nmod_gqa2_gate`, `nmod_gqa_gate`, `nmod_gqa_mt_gate`, `nmod_gqa_9_3_gate`, `nmod_gqa_9_3_mt_gate`, `nmod_layer_gqa_gate`); real-model stack open | `nmod_gqa_9_3_gate` |
