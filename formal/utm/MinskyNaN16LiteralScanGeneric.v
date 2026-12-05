@@ -1141,7 +1141,7 @@ Proof.
     rewrite (ScanG6_k L st s j r7 r9 H).
     destruct (N.eqb (N.of_nat (j / 8)) (N.of_nat st));
       destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st));
-      cbn; intro E; discriminate E.
+      cbn; lia.
 Qed.
 
 Lemma ScanG7_safe :
