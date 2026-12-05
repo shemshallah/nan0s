@@ -222,8 +222,10 @@ Proof.
   rewrite Hlt.
   assert (Heq : N.eqb (N.of_nat j) 184%N = false).
   { apply N.eqb_neq. intro E.
-    apply (f_equal N.to_nat) in E. rewrite Nat2N.id in E.
-    vm_compute in E. lia. }
+    assert (H184 : 184%N = N.of_nat 184) by (vm_compute; reflexivity).
+    rewrite H184 in E.
+    apply (f_equal N.to_nat) in E.
+    rewrite Nat2N.id, Nat2N.id in E. lia. }
   rewrite Heq. reflexivity.
 Qed.
 
