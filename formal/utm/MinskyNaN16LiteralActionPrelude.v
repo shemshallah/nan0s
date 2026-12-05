@@ -1133,7 +1133,7 @@ Lemma DM_regN15_gen :
   forall L, lget_regN (lp_reg (DM L)) 15 = lget_regN (lp_reg L) 15.
 Proof.
   intros. unfold DM, DR3, DR2, DR1.
-  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite lp_exec_jmp_regN, lp_exec_jmp_regN, lp_exec_cmp_regN.
   rewrite (lp_exec_movi_regN_neq _ 10 2 15) by lia.
   apply A6_regN15_gen.
 Qed.
@@ -1142,7 +1142,7 @@ Lemma DM_regN0_gen :
   forall L, lget_regN (lp_reg (DM L)) 0 = lget_regN (lp_reg L) 0.
 Proof.
   intros. unfold DM, DR3, DR2, DR1.
-  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite lp_exec_jmp_regN, lp_exec_jmp_regN, lp_exec_cmp_regN.
   rewrite (lp_exec_movi_regN_neq _ 10 2 0) by lia.
   apply A6_regN0_gen.
 Qed.
