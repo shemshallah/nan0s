@@ -57,6 +57,30 @@ Proof.
   - unfold tape_lo, fixture_table_base. lia.
 Qed.
 
+Lemma CodeOKm_mem_set_data :
+  forall m a v,
+    99 <= a -> a < 4366 -> MemP_wf m -> CodeOKm m ->
+    CodeOKm (mem_set m a v).
+Proof.
+  intros m a v Hlo Hhi Hwf Hcode pc Hpc.
+  rewrite (mem_get_mem_set_neq_all m a v pc Hwf Hhi).
+  - apply Hcode. exact Hpc.
+  - lia.
+Qed.
+
+Lemma TableRowInv_mem_set_low :
+  forall m j a v,
+    a < fixture_table_base -> j < 184 -> MemP_wf m ->
+    TableRowInv m j -> TableRowInv (mem_set m a v) j.
+Proof.
+  intros m j a v Hlow Hj Hwf Htable f Hf.
+  rewrite (mem_get_mem_set_neq_all m a v
+    (fixture_table_base + 8 * j + f) Hwf).
+  - apply Htable. exact Hf.
+  - unfold fixture_table_base in *. lia.
+  - unfold fixture_table_base in *. lia.
+Qed.
+
 Definition ActionInv (L : LPState) (j head : nat) : Prop :=
   lp_pc L = 57 /\
   lp_halted L = false /\
