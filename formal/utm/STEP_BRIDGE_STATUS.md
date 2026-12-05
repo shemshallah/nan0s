@@ -592,18 +592,37 @@ rows, and the generic skip of rows 2..39.  The state-5 rows and the
 action block are certified separately above; composing them with this
 frontier and proving the outer loop is the remaining work.
 
+## Generalized scan/search (kernel-checked)
+
+`MinskyNaN16LiteralScan.v` now contains the generalized symbol phase
+and the full row/symbol search:
+
+- `ScanSt_run_nine_match` — on a state-field hit, 9 steps reach
+  `SymSt2` (the symbol comparison).
+- `ScanSt_cycle_run_symbol_mismatch` / `ScanSt_cycle_safe_symbol_mismatch`
+  — a symbol miss is a 12-step cycle back to the next scan head.
+- `ScanSt_run_ten_match` / `ScanSt_safe_ten_match` — a state+symbol
+  hit reaches the action entry `SymSt3` in 10 steps.
+- `ScanSt_skip_mismatch_run` / `_safe` — skip any state-mismatched
+  rows in 9 steps each.
+- `ScanSt_search_run` / `ScanSt_search_safe` — from row `8*st`, find
+  symbol `s` in exactly `9*(8*st) + (12*s + 10)` steps for every
+  `st < 23` and `s < 8`, ending at `SymSt3`.
+- Arithmetic support: `div8_add`, `mod8_add`, `div8_lt_of_lt`,
+  `scan_succ_lt_two32_184`.
+
+All named declarations are closed under the global context (Coq 8.20
+debug lane on `cb88cfc8`).  This closes the search half of one
+simulated step for an arbitrary table state and symbol.
+
 ## Remaining work
 
-- Prove the outer run100 loop (pc 32: `SUB 11 11 13; JMP pNE 31;
-  LD 15 0 103; RET`) for the 100 iterations.
-- Prove the generalized nine-step scan block for `ScanSt`: state
-  mismatch rows return in 9 steps, symbol mismatch rows in 12, and the
-  matching row reaches `Sym3` in 10.  Then prove the
-  `9*(8*st) + 12*s + 10` search run for every `st < 23` and `s < 8`.
 - Generalize the action certificates from rows 40..47 (state 5) to all
   184 rows, including the move-1 fall-through at pc 66 and the
   halt-flag branch at pc 76..77.  The generic row-field lemmas and
   `ScanSt` above supply the table keys and the generalized head.
+- Prove the outer run100 loop (pc 32: `SUB 11 11 13; JMP pNE 31;
+  LD 15 0 103; RET`) for the 100 iterations.
 - Lift the run theorem to the universality statement.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
