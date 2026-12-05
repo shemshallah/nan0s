@@ -2548,7 +2548,16 @@ Lemma ScanGInv_bound :
 Proof.
   intros L j j' H Hj'.
   destruct H as [Hh [Hlen [Hwf [Hcode [Htab [H5 [H6 [H13 _]]]]]]]].
-  repeat split; assumption || exact Hj'.
+  unfold ScanGInv.
+  split; [exact Hh|].
+  split; [exact Hlen|].
+  split; [exact Hwf|].
+  split; [exact Hcode|].
+  split; [exact Htab|].
+  split; [exact H5|].
+  split; [exact H6|].
+  split; [exact H13|].
+  exact Hj'.
 Qed.
 
 Lemma ScanG_cycle_run_mismatch :
