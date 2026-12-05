@@ -416,6 +416,48 @@ Proof.
     + apply (TestState_code L (S n) H).
 Qed.
 
+Definition AtCallN (L : LPState) (n : nat) : Prop :=
+  AtCall L /\ lget_regN (lp_reg L) 11 = N.of_nat n.
+
+Lemma TestState_AtCallN :
+  forall L n, 0 < n -> S n < 2 ^ 32 -> AtCounter L (S n) ->
+    AtCallN (TestState L) n.
+Proof.
+  intros L n Hpos Hlt H.
+  destruct (loop_sub_jmp_succ L n Hpos Hlt H)
+    as [Hrun [Hpc [Hhalt [Hr11 Hmem]]]].
+  split.
+  - apply (TestState_AtCall L n Hpos H Hpc).
+  - exact Hr11.
+Qed.
+
+Lemma loop_iter_run :
+  forall L n,
+    0 < n -> S n < 2 ^ 32 -> AtCounter L (S n) ->
+    (forall L, AtCallN L n ->
+      exists k L', lp_run k (CallState L) = L' /\ AtCounter L' n) ->
+    exists k L', lp_run k L = L' /\ AtCounter L' n.
+Proof.
+  intros L n Hpos Hlt H Hbody.
+  destruct (loop_sub_jmp_succ L n Hpos Hlt H)
+    as [Hrun2 [Hpc [Hhalt [Hr11 Hmem]]]].
+  assert (Hcall : AtCall (TestState L)).
+  { apply (TestState_AtCall L n Hpos H Hpc). }
+  assert (HcallN : AtCallN (TestState L) n).
+  { split; [exact Hcall|exact Hr11]. }
+  destruct (Hbody (TestState L) HcallN) as [k [L' [Hbodyrun Hinv]]].
+  exists (2 + (1 + k)), L'. split; [|exact Hinv].
+  rewrite (lp_run_add 2 (1 + k) L).
+  2: { rewrite Hrun2. exact Hhalt. }
+  rewrite Hrun2.
+  rewrite (lp_run_add 1 k (TestState L)).
+  2: { rewrite (loop_call_run (TestState L) Hcall).
+       apply (AtCall_halted (TestState L) Hcall). }
+  rewrite (loop_call_run (TestState L) Hcall).
+  rewrite Hbodyrun. reflexivity.
+Qed.
+
 Print Assumptions loop_call_run.
 Print Assumptions loop_sub_jmp_zero.
 Print Assumptions loop_sub_jmp_succ.
+Print Assumptions loop_iter_run.
