@@ -1139,10 +1139,9 @@ Proof.
   - rewrite (ScanG6_pc L st s j r7 r9 H). reflexivity.
   - apply LPInstrSide_jmp.
     rewrite (ScanG6_k L st s j r7 r9 H).
-    pose proof (pack_k_lt_4
-      (N.eqb (N.of_nat (j / 8)) (N.of_nat st))
-      (N.ltb (N.of_nat (j / 8)) (N.of_nat st))) as Hlt.
-    intro E. rewrite E in Hlt. lia.
+    destruct (N.eqb (N.of_nat (j / 8)) (N.of_nat st));
+      destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st));
+      cbn; intro E; discriminate E.
 Qed.
 
 Lemma ScanG7_safe :
