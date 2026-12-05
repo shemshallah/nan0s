@@ -79,7 +79,7 @@ Missing for this one model:
    loader must dispatch per-tensor type instead of assuming one projection.
 5. **Tokenizer/chat template.**  Byte BPE exists; the SmolLM2 chat template,
    special tokens and stop sequences are not wired.
-6. **Multi-block rows.**  dim 576/1536 means 18/48 32-weight blocks (or 3/6 Q4_K super-blocks) per row; `nq_gemv_n` now handles this.
+6. **Multi-block rows.**  dim 576/1536 means 18/48 32-weight blocks (or 3/6 Q4_K super-blocks) per row; `nq_gemv_n` handles this and `nmod_gemv_gguf_tensor` derives bpr/rows from the GGUF shape.
 7. **Capacity.**  The 272-tensor table and 91.9 MB image need a guest memory
    window above the small test fixtures; a 512 MiB QEMU run is the first
    target, then a file-backed 64-bit view.

@@ -9,6 +9,8 @@
 ;                    r4=rows r5=acts r6=out -> 0/-1
 ;   nmod_gemv_gguf_n r1=record r2=scratch r3=capacity(blocks)
 ;                    r4=rows r5=blocks_per_row r6=acts r7=out -> 0/-1
+;   nmod_gemv_gguf_tensor r1=record r2=scratch r3=capacity(blocks)
+;                    r4=acts r5=out -> 0/-1 (rows/bpr from GGUF dims)
 ;
 ; Supported families: Q4_0 (5-word), Q4_1 (6), Q5_0 (6), Q5_1 (7), Q8_0 (9),
 ; Q4_K (36-word super-block), Q6_K (53-word padded slot).
@@ -29,6 +31,75 @@ nmod_gemv_gguf:
   ADD r6,r5,r0
   MOVI r5,1
   JMP @nmod_gemv_gguf_n
+
+; Derive rows and blocks-per-row from the tensor shape, then dispatch.
+; dims[0] is the input dimension, dims[1] is the number of rows.
+nmod_gemv_gguf_tensor:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NMG+10
+  ST r2,r0,#NMG+11
+  ST r3,r0,#NMG+12
+  ST r4,r0,#NMG+13
+  ST r5,r0,#NMG+14
+  LD r1,r0,#NMG+10
+  CALL @ngguf_tensor_plan
+  CMP r1,r0
+  JMP[EQ] @nmgt_fail
+  MOVI r2,6
+  CMP r1,r2
+  JMP[EQ] @nmgt_fail
+  MOVI r2,7
+  CMP r1,r2
+  JMP[EQ] @nmgt_fail
+  MOVI r2,8
+  CMP r1,r2
+  JMP[EQ] @nmgt_fail
+  ST r1,r0,#NMG+15
+  ; block elements: 32 for families 1..5, 256 for 9/10
+  LD r1,r0,#NMG+15
+  MOVI r2,5
+  CMP r1,r2
+  JMP[LE] @nmgt_32
+  MOVI r2,256
+  JMP @nmgt_be
+nmgt_32:
+  MOVI r2,32
+nmgt_be:
+  LD r1,r0,#NMG+10
+  LD r3,r1,#NG_T_DIMS+1
+  CMP r3,r0
+  JMP[NE] @nmgt_fail
+  LD r3,r1,#NG_T_DIMS+3
+  CMP r3,r0
+  JMP[NE] @nmgt_fail
+  LD r3,r1,#NG_T_DIMS
+  MOVI r4,0
+  DIVU r5,r3,r2
+  MUL r4,r5,r2
+  CMP r4,r3
+  JMP[NE] @nmgt_fail
+  ; rows = dims[1] lo, must be nonzero and hi zero
+  LD r3,r1,#NG_T_DIMS+3
+  CMP r3,r0
+  JMP[NE] @nmgt_fail
+  LD r4,r1,#NG_T_DIMS+2
+  CMP r4,r0
+  JMP[EQ] @nmgt_fail
+  ; call _n with r4=rows r5=bpr r6=acts r7=out
+  LD r1,r0,#NMG+10
+  LD r2,r0,#NMG+11
+  LD r3,r0,#NMG+12
+  LD r6,r0,#NMG+13
+  LD r7,r0,#NMG+14
+  CALL @nmod_gemv_gguf_n
+  JMP @nmgt_out
+nmgt_fail:
+  LA r1,0xFFFFFFFF
+nmgt_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
 
 nmod_gemv_gguf_n:
   ST r15,r14,0

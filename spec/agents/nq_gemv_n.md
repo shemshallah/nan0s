@@ -49,7 +49,7 @@ GGUF dispatch gates remain green.
 
 ## Remaining
 
-1. Real tensor row counts in `nmod_gemv_gguf_n`: derive `blocks_per_row` from
-   the GGUF shape / tensor descriptor instead of trusting the caller.
+1. ~~Derive rows/bpr from the GGUF shape~~ — `nmod_gemv_gguf_tensor` now reads
+dims[0]/dims[1] and is gated by `ngguf_shape_gate` (Q4_1 [64,2] -> 896/896).
 2. The per-row dot loop is still reference-speed; a fused multi-block kernel
    is the performance path.
