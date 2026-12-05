@@ -44,7 +44,7 @@ status: primitives and a bag-of-token tiny model, no real Transformer.
 | Attention | `[~]` | one head only (`nattn`); dim 32/64, <=8 tokens; SmolLM2 needs 9 Q / 3 KV heads at dim 64 | `nattn_gqa_gate` (two heads, then GQA) |
 | Multi-block-per-row GEMV | `[x]` | `nq_gemv_n` covers 1..N 32/256-weight blocks per row (`nq_gemv_n_gate`, `nq_gemv_n_256_gate`), and `nmod_gemv_gguf_tensor` derives rows/bpr from GGUF dims (`ngguf_shape_gate`); real dim 576/1536 rows are now addressable | none |
 | Layer primitives (add/scale/SiLU/SwiGLU) | `[x]` | `nmod_add`/`nmod_scale`/`nmod_silu`/`nmod_swiglu` gated (`nmodel_layer_gate`, including non-zero SiLU/SwiGLU) | none |
-| Transformer layer loop | `[~]` | first composed single-token/one-head layer and a 2-layer stack gated (`nmod_layer1_gate`: RMSNorm->V->Wo->residual->RMSNorm->SwiGLU->down->residual, x=2->3->4); multi-token/GQA and 30-layer real-model stack open | `nmodel_layer_gate` |
+| Transformer layer loop | `[~]` | first composed single-token/one-head layer, a 2-layer stack and a layer over parsed GGUF records gated (`nmod_layer1_gate`, `nmod_layer1_gguf_gate`: RMSNorm->V->Wo->residual->RMSNorm->SwiGLU->down->residual, x=2->3->4); multi-token/GQA and 30-layer real-model stack open | `nmodel_layer_gate` |
 | Paged KV in decode | `[ ]` | `npaged` works standalone; `nmodel` does not consume it | `nmodel_paged_gate` |
 | Tokenizer / chat template | `[~]` | byte BPE tokenizer gated; chat templates, special tokens and stop sequences missing | `nmodel_chat_gate` |
 | Sampler | `[x]` | greedy, temperature/top-k, deterministic xorshift (`nmodel_gate`) | extend top-p/min-p |

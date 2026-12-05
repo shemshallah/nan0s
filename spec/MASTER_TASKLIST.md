@@ -398,6 +398,7 @@ Agent rule:
 - [x] (nmodel) Add add/scale/SiLU/SwiGLU layer primitives for the transformer block: nmod_add, nmod_scale, nmod_silu, nmod_swiglu with exact add/scale, zero-case and non-zero SiLU/SwiGLU gates; gated by nmodel_layer_gate. Full residual/RMSNorm/SwiGLU composition remains.
 - [x] (mem64) Add a native high-memory access gate: map a 2 MiB page at physical 1 GiB through a non-identity VA, write/read it in a 1536 MiB QEMU guest, and verify the value; mem64_high_gate PASS. >4 GiB and real RAS/hotplug remain HOST-only.
 - [x] (nmodel) Compose the first transformer layer: RMSNorm->V->single-token attention->Wo->residual->RMSNorm->SwiGLU MLP->residual using the real primitives; gated by nmod_layer1_gate (x=2 -> 3.0). Multi-token/GQA and 30-layer real-model stacking remain; nmod_stack already gates a 2-layer stack (x=2->3->4).
+- [x] (nmodel) Run the first layer entirely over parsed GGUF tensor records: RMSNorm, V/Wo, residual, RMSNorm, gate/up, SwiGLU, down, residual via nmod_gemv_gguf_tensor; gated by nmod_layer1_gguf_gate with five Q4_0 [32,32] tensors (x=2 -> 3.0). Multi-token/GQA and real SmolLM2 shapes remain.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
