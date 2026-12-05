@@ -1050,4 +1050,167 @@ Proof.
   reflexivity.
 Qed.
 
-Print Assumptions ScanG2_pc.
+Lemma ScanG_safe :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run_safe 1 (ScanG L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply ScanG_halted.
+  - rewrite ScanG_pc, ScanG_mem, (SGI_code L j H 47 ltac:(lia)). reflexivity.
+  - rewrite ScanG_pc. reflexivity.
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma ScanG1_safe :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run_safe 1 (ScanG1 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply ScanG1_halted.
+  - rewrite ScanG1_pc, ScanG1_mem, (SGI_code L j H 48 ltac:(lia)). reflexivity.
+  - rewrite ScanG1_pc. reflexivity.
+  - apply LPInstrSide_jmp. rewrite (ScanG1_k_lt184 L st s j r7 r9 H). lia.
+Qed.
+
+Lemma ScanG2_safe :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run_safe 1 (ScanG2 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply ScanG2_halted.
+  - rewrite (ScanG2_pc' L st s j r7 r9 H), (ScanG2_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 49 ltac:(lia)). reflexivity.
+  - rewrite (ScanG2_pc' L st s j r7 r9 H). reflexivity.
+  - apply LPInstrSide_shl_local; [lia|lia|lia|lia|].
+    rewrite (ScanG2_regN8 L st s j r7 r9 H). rewrite Nat2N.id.
+    change (j * 8 < 2 ^ 32). apply scan_mul8_lt_two32_184. exact (SGI_j L j H).
+Qed.
+
+Lemma ScanG3_safe :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run_safe 1 (ScanG3 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply ScanG3_halted.
+  - rewrite (ScanG3_pc L st s j r7 r9 H), (ScanG3_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 50 ltac:(lia)). reflexivity.
+  - rewrite (ScanG3_pc L st s j r7 r9 H). reflexivity.
+  - apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+    rewrite (ScanG3_regN7 L st s j r7 r9 H).
+    rewrite (ScanG3_regN5 L st s j r7 r9 H).
+    rewrite (SGI_reg5 L j H).
+    rewrite (scan_to_nat_shl_184 j (SGI_j L j H)). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32). apply scan_add104_lt_two32_184.
+    exact (SGI_j L j H).
+Qed.
+
+Lemma ScanG4_safe :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run_safe 1 (ScanG4 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply ScanG4_halted.
+  - rewrite (ScanG4_pc L st s j r7 r9 H), (ScanG4_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 51 ltac:(lia)). reflexivity.
+  - rewrite (ScanG4_pc L st s j r7 r9 H). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma ScanG5_safe :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run_safe 1 (ScanG5 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply ScanG5_halted.
+  - rewrite (ScanG5_pc L st s j r7 r9 H), (ScanG5_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 52 ltac:(lia)). reflexivity.
+  - rewrite (ScanG5_pc L st s j r7 r9 H). reflexivity.
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma ScanG6_safe :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run_safe 1 (ScanG6 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply ScanG6_halted.
+  - rewrite (ScanG6_pc L st s j r7 r9 H), (ScanG6_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 53 ltac:(lia)). reflexivity.
+  - rewrite (ScanG6_pc L st s j r7 r9 H). reflexivity.
+  - apply LPInstrSide_jmp.
+    rewrite (ScanG6_k L st s j r7 r9 H). apply pack_k_lt_4.
+Qed.
+
+Lemma ScanG7_safe :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st ->
+    lp_run_safe 1 (ScanG7 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply ScanG7_halted.
+  - rewrite (ScanG7_pc_neq L st s j r7 r9 H H0), (ScanG7_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 79 ltac:(lia)). reflexivity.
+  - rewrite (ScanG7_pc_neq L st s j r7 r9 H H0). reflexivity.
+  - apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+    rewrite (ScanG7_regN8 L st s j r7 r9 H).
+    rewrite (ScanG7_regN13 L st s j r7 r9 H).
+    rewrite Nat2N.id.
+    change (j + 1 < 2 ^ 32). pose proof (SGI_j L j H). lia.
+Qed.
+
+Lemma ScanG8_safe :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st ->
+    lp_run_safe 1 (ScanG8 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply ScanG8_halted.
+  - rewrite (ScanG8_pc L st s j r7 r9 H H0), (ScanG8_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 80 ltac:(lia)). reflexivity.
+  - rewrite (ScanG8_pc L st s j r7 r9 H H0). reflexivity.
+  - apply LPInstrSide_jmp.
+    rewrite (ScanG8_k L st s j r7 r9 H). lia.
+Qed.
+
+Lemma ScanG_safe_nine_mismatch :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st ->
+    lp_run_safe 9 (ScanG L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros L st s j r7 r9 H Hne.
+  change (lp_run_safe (1 + 8) (ScanG L st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 8).
+  - apply (ScanG_safe L st s j r7 r9 H).
+  - rewrite (ScanG1_step L st s j r7 r9 H).
+    change (lp_run_safe (1 + 7) (ScanG1 L st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 7).
+    + apply (ScanG1_safe L st s j r7 r9 H).
+    + rewrite (ScanG2_step L st s j r7 r9 H).
+      change (lp_run_safe (1 + 6) (ScanG2 L st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 6).
+      * apply (ScanG2_safe L st s j r7 r9 H).
+      * rewrite (ScanG3_step L st s j r7 r9 H).
+        change (lp_run_safe (1 + 5) (ScanG3 L st s j r7 r9) fixture_prog_full).
+        eapply lp_run_safe_append with (a := 1) (b := 5).
+        -- apply (ScanG3_safe L st s j r7 r9 H).
+        -- rewrite (ScanG4_step L st s j r7 r9 H).
+          change (lp_run_safe (1 + 4) (ScanG4 L st s j r7 r9) fixture_prog_full).
+          eapply lp_run_safe_append with (a := 1) (b := 4).
+          ++ apply (ScanG4_safe L st s j r7 r9 H).
+          ++ rewrite (ScanG5_step L st s j r7 r9 H).
+            change (lp_run_safe (1 + 3) (ScanG5 L st s j r7 r9) fixture_prog_full).
+            eapply lp_run_safe_append with (a := 1) (b := 3).
+            ** apply (ScanG5_safe L st s j r7 r9 H).
+            ** rewrite (ScanG6_step L st s j r7 r9 H).
+              change (lp_run_safe (1 + 2) (ScanG6 L st s j r7 r9) fixture_prog_full).
+              eapply lp_run_safe_append with (a := 1) (b := 2).
+              --- apply (ScanG6_safe L st s j r7 r9 H).
+              --- rewrite (ScanG7_step L st s j r7 r9 H Hne).
+                change (lp_run_safe (1 + 1) (ScanG7 L st s j r7 r9) fixture_prog_full).
+                eapply lp_run_safe_append with (a := 1) (b := 1).
+                +++ apply (ScanG7_safe L st s j r7 r9 H Hne).
+                +++ rewrite (ScanG8_step L st s j r7 r9 H Hne).
+                  change (lp_run_safe (1 + 0) (ScanG8 L st s j r7 r9) fixture_prog_full).
+                  eapply lp_run_safe_append with (a := 1) (b := 0).
+                  *** apply (ScanG8_safe L st s j r7 r9 H Hne).
+                  *** cbn. exact I.
+Qed.
+
+Print Assumptions ScanG_safe_nine_mismatch.
