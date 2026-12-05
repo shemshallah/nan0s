@@ -43,9 +43,9 @@ Definition ScanGInv (L : LPState) (j : nat) : Prop :=
   MemP_wf (lp_mem L) /\
   CodeOKm (lp_mem L) /\
   TableRowInv (lp_mem L) j /\
-  lget_regN (lp_reg L) 5 = 104%N /\
-  lget_regN (lp_reg L) 6 = 184%N /\
-  lget_regN (lp_reg L) 13 = 1%N /\
+  lget_regN (lp_reg L) 5 = N.of_nat 104 /\
+  lget_regN (lp_reg L) 6 = N.of_nat 184 /\
+  lget_regN (lp_reg L) 13 = N.of_nat 1 /\
   j < 184.
 
 Lemma SGI_halted : forall L j, ScanGInv L j -> lp_halted L = false.
@@ -63,13 +63,13 @@ Proof. intros L j H. exact (proj1 (proj2 (proj2 (proj2 H)))). Qed.
 Lemma SGI_table : forall L j, ScanGInv L j -> TableRowInv (lp_mem L) j.
 Proof. intros L j H. exact (proj1 (proj2 (proj2 (proj2 (proj2 H))))). Qed.
 
-Lemma SGI_reg5 : forall L j, ScanGInv L j -> lget_regN (lp_reg L) 5 = 104%N.
+Lemma SGI_reg5 : forall L j, ScanGInv L j -> lget_regN (lp_reg L) 5 = N.of_nat 104.
 Proof. intros L j H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 H)))))). Qed.
 
-Lemma SGI_reg6 : forall L j, ScanGInv L j -> lget_regN (lp_reg L) 6 = 184%N.
+Lemma SGI_reg6 : forall L j, ScanGInv L j -> lget_regN (lp_reg L) 6 = N.of_nat 184.
 Proof. intros L j H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H))))))). Qed.
 
-Lemma SGI_reg13 : forall L j, ScanGInv L j -> lget_regN (lp_reg L) 13 = 1%N.
+Lemma SGI_reg13 : forall L j, ScanGInv L j -> lget_regN (lp_reg L) 13 = N.of_nat 1.
 Proof. intros L j H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H)))))))). Qed.
 
 Lemma SGI_j : forall L j, ScanGInv L j -> j < 184.
@@ -216,17 +216,15 @@ Lemma ScanG1_k_lt184 :
 Proof.
   intros. rewrite (ScanG1_k L st s j r7 r9 H).
   rewrite (SGI_reg6 L j H).
-  assert (Hlt : N.ltb (N.of_nat j) 184%N = true).
+  assert (Hlt : N.ltb (N.of_nat j) (N.of_nat 184) = true).
   { apply N.ltb_lt. apply N_lt_of_to_nat_lt.
-    rewrite Nat2N.id. vm_compute. exact (SGI_j L j H). }
+    rewrite Nat2N.id, Nat2N.id. exact (SGI_j L j H). }
   rewrite Hlt.
-  assert (Heq : N.eqb (N.of_nat j) 184%N = false).
+  assert (Heq : N.eqb (N.of_nat j) (N.of_nat 184) = false).
   { apply N.eqb_neq. intro E.
-    assert (H184 : 184%N = N.of_nat 184) by (vm_compute; reflexivity).
-    rewrite H184 in E.
     apply (f_equal N.to_nat) in E.
     rewrite Nat2N.id, Nat2N.id in E.
-    subst j. exact (Nat.lt_irrefl 184 (SGI_j L 184 H)). }
+    pose proof (SGI_j L j H). lia. }
   rewrite Heq. reflexivity.
 Qed.
 
@@ -238,6 +236,179 @@ Proof.
   rewrite (ScanG1_pc L st s j r7 r9).
   rewrite (ScanG1_k_lt184 L st s j r7 r9 H).
   reflexivity.
+Qed.
+
+Definition ScanG2 (L : LPState) (st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanG1 L st s j r7 r9) (pJMP pGE 81).
+Definition ScanG3 (L : LPState) (st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanG2 L st s j r7 r9) (pSHL 7 8 3).
+Definition ScanG4 (L : LPState) (st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanG3 L st s j r7 r9) (pADD 7 7 5).
+Definition ScanG5 (L : LPState) (st s j : nat) (r7 r9 : N) : LPState :=
+  lp_exec (ScanG4 L st s j r7 r9) (pLD 9 7 0).
+
+Lemma ScanG2_pc' :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_pc (ScanG2 L st s j r7 r9) = 49.
+Proof. intros. unfold ScanG2. apply ScanG2_pc. exact H. Qed.
+
+Lemma ScanG2_halted :
+  forall L st s j r7 r9, lp_halted (ScanG2 L st s j r7 r9) = false.
+Proof.
+  intros. unfold ScanG2. rewrite lp_exec_jmp_halted. apply ScanG1_halted.
+Qed.
+
+Lemma ScanG2_length :
+  forall L st s j r7 r9, List.length (lp_reg L) = 16 ->
+    List.length (lp_reg (ScanG2 L st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanG2. rewrite lp_exec_reg_length.
+  apply ScanG1_length. exact H.
+Qed.
+
+Lemma ScanG2_mem :
+  forall L st s j r7 r9, lp_mem (ScanG2 L st s j r7 r9) = lp_mem L.
+Proof.
+  intros. unfold ScanG2. rewrite literal_lp_mem_pJMP, ScanG1_mem. reflexivity.
+Qed.
+
+Lemma ScanG2_regN8 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG2 L st s j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold ScanG2. rewrite lp_exec_jmp_regN.
+  unfold ScanG1. rewrite lp_exec_cmp_regN.
+  apply (ScanG_regN8 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG2_regN5 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG2 L st s j r7 r9)) 5 = lget_regN (lp_reg L) 5.
+Proof.
+  intros. unfold ScanG2. rewrite lp_exec_jmp_regN.
+  unfold ScanG1. rewrite lp_exec_cmp_regN.
+  apply (ScanG_regN_of_L L st s j r7 r9 5 ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+Qed.
+
+Lemma ScanG3_pc :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_pc (ScanG3 L st s j r7 r9) = 50.
+Proof.
+  intros. unfold ScanG3. rewrite lp_exec_shl_pc, (ScanG2_pc' L st s j r7 r9 H).
+  reflexivity.
+Qed.
+
+Lemma ScanG3_halted :
+  forall L st s j r7 r9, lp_halted (ScanG3 L st s j r7 r9) = false.
+Proof. intros. unfold ScanG3. rewrite lp_exec_shl_halted. apply ScanG2_halted. Qed.
+
+Lemma ScanG3_length :
+  forall L st s j r7 r9, List.length (lp_reg L) = 16 ->
+    List.length (lp_reg (ScanG3 L st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanG3. rewrite lp_exec_reg_length.
+  apply ScanG2_length. exact H.
+Qed.
+
+Lemma ScanG3_mem :
+  forall L st s j r7 r9, lp_mem (ScanG3 L st s j r7 r9) = lp_mem L.
+Proof. intros. unfold ScanG3. rewrite lp_exec_shl_mem, ScanG2_mem. reflexivity. Qed.
+
+Lemma ScanG3_regN8 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG3 L st s j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold ScanG3.
+  rewrite (lp_exec_shl_regN_neq _ 7 8 3 8) by lia.
+  apply (ScanG2_regN8 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG3_regN5 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG3 L st s j r7 r9)) 5 = lget_regN (lp_reg L) 5.
+Proof.
+  intros. unfold ScanG3.
+  rewrite (lp_exec_shl_regN_neq _ 7 8 3 5) by lia.
+  apply (ScanG2_regN5 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG3_regN7 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG3 L st s j r7 r9)) 7 =
+    shl32N (N.of_nat j) 3.
+Proof.
+  intros. unfold ScanG3.
+  rewrite (lp_exec_shl_regN_eq (ScanG2 L st s j r7 r9) 7 8 3)
+    by (rewrite (ScanG2_length L st s j r7 r9 (SGI_len L j H)); lia).
+  rewrite (ScanG2_regN8 L st s j r7 r9 H). reflexivity.
+Qed.
+
+Lemma ScanG4_pc :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_pc (ScanG4 L st s j r7 r9) = 51.
+Proof.
+  intros. unfold ScanG4. rewrite lp_exec_add_pc, (ScanG3_pc L st s j r7 r9 H).
+  reflexivity.
+Qed.
+
+Lemma ScanG4_halted :
+  forall L st s j r7 r9, lp_halted (ScanG4 L st s j r7 r9) = false.
+Proof. intros. unfold ScanG4. rewrite lp_exec_add_halted. apply ScanG3_halted. Qed.
+
+Lemma ScanG4_length :
+  forall L st s j r7 r9, List.length (lp_reg L) = 16 ->
+    List.length (lp_reg (ScanG4 L st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanG4. rewrite lp_exec_reg_length.
+  apply ScanG3_length. exact H.
+Qed.
+
+Lemma ScanG4_mem :
+  forall L st s j r7 r9, lp_mem (ScanG4 L st s j r7 r9) = lp_mem L.
+Proof. intros. unfold ScanG4. rewrite lp_exec_add_mem, ScanG3_mem. reflexivity. Qed.
+
+Lemma ScanG4_regN8 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG4 L st s j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold ScanG4.
+  rewrite (lp_exec_add_regN_neq _ 7 7 5 8) by lia.
+  apply (ScanG3_regN8 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG4_regN5 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG4 L st s j r7 r9)) 5 = lget_regN (lp_reg L) 5.
+Proof.
+  intros. unfold ScanG4.
+  rewrite (lp_exec_add_regN_neq _ 7 7 5 5) by lia.
+  apply (ScanG3_regN5 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG4_regN7 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG4 L st s j r7 r9)) 7 =
+    mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104)).
+Proof.
+  intros. unfold ScanG4.
+  rewrite (lp_exec_add_regN_eq (ScanG3 L st s j r7 r9) 7 7 5)
+    by (rewrite (ScanG3_length L st s j r7 r9 (SGI_len L j H)); lia).
+  rewrite (ScanG3_regN7 L st s j r7 r9 H).
+  rewrite (ScanG3_regN5 L st s j r7 r9 H).
+  rewrite (SGI_reg5 L j H). reflexivity.
+Qed.
+
+Lemma ScanG4_reg7 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_reg (lp_reg (ScanG4 L st s j r7 r9)) 7 = j * 8 + 104.
+Proof.
+  intros. unfold lget_reg.
+  rewrite (ScanG4_regN7 L st s j r7 r9 H).
+  rewrite to_nat_mod32N_add_small.
+  - rewrite (scan_to_nat_shl_184 j (SGI_j L j H)). rewrite Nat2N.id. reflexivity.
+  - rewrite (scan_to_nat_shl_184 j (SGI_j L j H)). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32). apply scan_add104_lt_two32_184.
+    exact (SGI_j L j H).
 Qed.
 
 Print Assumptions ScanG2_pc.
