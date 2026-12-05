@@ -1924,7 +1924,7 @@ Proof.
   - rewrite (SG1_pc L st s j r7 r9 H H0), (SG1_mem L st s j r7 r9).
     rewrite (SGI_code L j H 55 ltac:(lia)). reflexivity.
   - rewrite (SG1_pc L st s j r7 r9 H H0). reflexivity.
-  - apply LPInstrSide_ld; lia.
+  - unfold LPInstrSide. repeat split; lia.
 Qed.
 
 Lemma SG2_safe :
