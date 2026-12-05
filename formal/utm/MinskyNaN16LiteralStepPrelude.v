@@ -777,7 +777,11 @@ Lemma SP11_regN3_tape :
     lget_regN (lp_reg (SP11 L)) 3 = N.of_nat (tape_lo + head).
 Proof.
   intros. rewrite (SP11_regN3 L state head H H0).
-  apply mod32N_add_nat. unfold tape_lo. lia.
+  apply mod32N_add_nat.
+  apply Nat.lt_le_trans with (m := 2 ^ 16).
+  - unfold tape_lo. change (4096 + head < 65536).
+    pose proof (SI_head_bound L state head H). lia.
+  - apply Nat.pow_le_mono_r; lia.
 Qed.
 
 Print Assumptions step_prelude_run.
