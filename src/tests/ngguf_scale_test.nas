@@ -363,7 +363,7 @@ JMP[NE] @fail
 LA r1,@rrec
 LA r2,#NG_ENTRY_MAGIC
 ST r2,r1,0
-MOVI r2,3
+MOVI r2,4
 ST r2,r1,1
 LA r2,@q8conv
 MOVI r3,4

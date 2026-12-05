@@ -66,6 +66,8 @@ for f in $FILES; do
       add "nq4_gate nq4_1_gate nq4_1_dot_gate nq5_gate nq4k_gate nq4k_dot_gate" ;;
     tools/hardware_readiness*.sh|tools/ncc_alias*.sh|src/tests/ncc_alias*)
       add "hardware_readiness_gate ncc_alias_gate" ;;
+    src/lib/ngguf.nas|src/tests/ngguf*|tools/ngguf*.sh)
+      add "ngguf_gate ngguf_q5_gate ngguf_scale_gate ngguf_q4_1_gate" ;;
     src/lib/ncc.nas|src/lib/ppexpr.nas|src/lib/mpp.nas|src/lib/wide*.nas|src/lib/vscanf.nas|src/lib/iso*.nas|src/lib/mathx.nas|src/prog/nasm0_tables.nas|src/tools/disasm.nas|src/tests/ctests/*|src/tests/ncc_*)
       add "$COMPILER" ;;
     aarch64/android/core/*|aarch64/android/tests/*|aarch64/android/tools/nan_cli.c|aarch64/android/Makefile)

@@ -7,10 +7,10 @@
 ; pointer is used: the image can sit at a 64-bit byte address and a tensor
 ; range may cross 4 GiB.
 ;
-; Supported tensor types: F32 (0), F16 (1), Q4_0 (2), Q5_0 (6),
+; Supported tensor types: F32 (0), F16 (1), Q4_0 (2), Q4_1 (3), Q5_0 (6),
 ; Q5_1 (7), Q8_0 (8), BF16 (30).
 ;   F32/F16 get a typed nkv view (dtype 2/1) with the GGUF shape.
-;   Q4_0/Q5_0/Q5_1/Q8_0 and BF16 get a zero-copy raw u8 nkv view; the GGUF
+;   Q4_0/Q4_1/Q5_0/Q5_1/Q8_0 and BF16 get a zero-copy raw u8 nkv view; the GGUF
 ;   dtype/blocks are kept in the tensor record so nq4 or the BF16 converter
 ;   can consume the view directly.  Q4/Q5/Q8 are 32 weights/block at
 ;   18/22/24/34 bytes/block; BF16 is 2 bytes/element.
@@ -109,12 +109,14 @@
 .equ NG_DT_F32       0
 .equ NG_DT_F16       1
 .equ NG_DT_Q4_0      2
+.equ NG_DT_Q4_1      3
 .equ NG_DT_Q5_0      6
 .equ NG_DT_Q5_1      7
 .equ NG_DT_Q8_0      8
 .equ NG_DT_BF16      30
 .equ NG_Q_ELEMS      32
 .equ NG_Q4_BYTES     18
+.equ NG_Q4_1_BYTES   20
 .equ NG_Q5_BYTES     22
 .equ NG_Q5_1_BYTES   24
 .equ NG_Q8_BYTES     34
@@ -867,6 +869,9 @@ ng_cnt_d:
   MOVI r2,#NG_DT_Q4_0
   CMP r1,r2
   JMP[EQ] @ng_sz_q4
+  MOVI r2,#NG_DT_Q4_1
+  CMP r1,r2
+  JMP[EQ] @ng_sz_q41
   MOVI r2,#NG_DT_Q5_0
   CMP r1,r2
   JMP[EQ] @ng_sz_q5
@@ -901,6 +906,9 @@ ng_sz_plain:
   JMP @ng_sz_done
 ng_sz_q4:
   MOVI r5,#NG_Q4_BYTES
+  JMP @ng_sz_q
+ng_sz_q41:
+  MOVI r5,#NG_Q4_1_BYTES
   JMP @ng_sz_q
 ng_sz_q5:
   MOVI r5,#NG_Q5_BYTES
@@ -1145,6 +1153,9 @@ ngguf_blocks_to_nq4:
   MOVI r3,#NG_DT_Q4_0
   CMP r2,r3
   JMP[EQ] @ngc_q4
+  MOVI r3,#NG_DT_Q4_1
+  CMP r2,r3
+  JMP[EQ] @ngc_q41
   MOVI r3,#NG_DT_Q5_0
   CMP r2,r3
   JMP[EQ] @ngc_q50
@@ -1166,6 +1177,13 @@ ngc_q4:
   MOVI r5,4
   MOVI r6,2
   MOVI r7,0
+  JMP @ngc_type
+ngc_q41:
+  MOVI r3,#NG_Q4_1_BYTES
+  MOVI r4,6
+  MOVI r5,4
+  MOVI r6,4
+  MOVI r7,1
   JMP @ngc_type
 ngc_q50:
   MOVI r3,#NG_Q5_BYTES
