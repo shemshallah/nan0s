@@ -2717,7 +2717,7 @@ Proof.
     replace (k + 0) with k by lia.
     replace (8 * st + k + 0) with (8 * st + k) by lia.
     replace (12 * 0) with 0 by lia.
-    rewrite lp_run_zero. reflexivity.
+    cbn. reflexivity.
   - assert (Hk : k < 8) by lia.
     assert (Hne : (8 * st + k) mod 8 <> k + S d).
     { rewrite (mod8_add st k Hk). lia. }
