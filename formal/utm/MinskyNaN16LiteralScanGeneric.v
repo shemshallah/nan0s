@@ -1991,4 +1991,89 @@ Print Assumptions SG5_pc.
 Print Assumptions SG5_eq_ScanG_succ.
 Print Assumptions SG_run_ten.
 Print Assumptions SG_run_twelve_mismatch.
-Print Assumptions SG4_safe.
+Lemma ScanG7_run_any :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run 1 (ScanG6 L st s j r7 r9) = ScanG7 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (ScanG6 L st s j r7 r9)
+    (ScanG6_halted L st s j r7 r9)).
+  apply (ScanG7_step_any L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG7_safe_hit :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_run_safe 1 (ScanG7 L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros. eapply lp_run_safe_one_step.
+  - apply ScanG7_halted.
+  - rewrite (ScanG7_pc_eq L st s j r7 r9 H H0), (ScanG7_mem L st s j r7 r9).
+    rewrite (SGI_code L j H 54 ltac:(lia)). reflexivity.
+  - rewrite (ScanG7_pc_eq L st s j r7 r9 H H0). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma SG4_run :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st -> j mod 8 <> s ->
+    lp_run 1 (SG3 L st s j r7 r9) = SG4 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (SG3 L st s j r7 r9)
+    (SG3_halted L st s j r7 r9)).
+  apply (SG4_step L st s j r7 r9 H H0 H1).
+Qed.
+
+Lemma SG_safe_twelve_mismatch :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st -> j mod 8 <> s ->
+    lp_run_safe 12 (ScanG L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros L st s j r7 r9 H Hmatch Hne.
+  change (lp_run_safe (1 + 11) (ScanG L st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 11).
+  - apply (ScanG_safe L st s j r7 r9 H).
+  - rewrite (ScanG1_run L st s j r7 r9 H).
+    change (lp_run_safe (1 + 10) (ScanG1 L st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 10).
+    + apply (ScanG1_safe L st s j r7 r9 H).
+    + rewrite (ScanG2_run L st s j r7 r9 H).
+      change (lp_run_safe (1 + 9) (ScanG2 L st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 9).
+      * apply (ScanG2_safe L st s j r7 r9 H).
+      * rewrite (ScanG3_run L st s j r7 r9 H).
+        change (lp_run_safe (1 + 8) (ScanG3 L st s j r7 r9) fixture_prog_full).
+        eapply lp_run_safe_append with (a := 1) (b := 8).
+        -- apply (ScanG3_safe L st s j r7 r9 H).
+        -- rewrite (ScanG4_run L st s j r7 r9 H).
+          change (lp_run_safe (1 + 7) (ScanG4 L st s j r7 r9) fixture_prog_full).
+          eapply lp_run_safe_append with (a := 1) (b := 7).
+          ++ apply (ScanG4_safe L st s j r7 r9 H).
+          ++ rewrite (ScanG5_run L st s j r7 r9 H).
+            change (lp_run_safe (1 + 6) (ScanG5 L st s j r7 r9) fixture_prog_full).
+            eapply lp_run_safe_append with (a := 1) (b := 6).
+            ** apply (ScanG5_safe L st s j r7 r9 H).
+            ** rewrite (ScanG6_run L st s j r7 r9 H).
+              change (lp_run_safe (1 + 5) (ScanG6 L st s j r7 r9) fixture_prog_full).
+              eapply lp_run_safe_append with (a := 1) (b := 5).
+              --- apply (ScanG6_safe L st s j r7 r9 H).
+              --- rewrite (ScanG7_run_any L st s j r7 r9 H).
+                change (lp_run_safe (1 + 4) (ScanG7 L st s j r7 r9) fixture_prog_full).
+                eapply lp_run_safe_append with (a := 1) (b := 4).
+                +++ apply (ScanG7_safe_hit L st s j r7 r9 H Hmatch).
+                +++ rewrite (SG1_run L st s j r7 r9 H Hmatch).
+                  change (lp_run_safe (1 + 3) (SG1 L st s j r7 r9) fixture_prog_full).
+                  eapply lp_run_safe_append with (a := 1) (b := 3).
+                  *** apply (SG1_safe L st s j r7 r9 H Hmatch).
+                  *** rewrite (SG2_run L st s j r7 r9 H Hmatch).
+                    change (lp_run_safe (1 + 2) (SG2 L st s j r7 r9) fixture_prog_full).
+                    eapply lp_run_safe_append with (a := 1) (b := 2).
+                    ---- apply (SG2_safe L st s j r7 r9 H Hmatch).
+                    ---- rewrite (SG3_run L st s j r7 r9 H Hmatch).
+                      change (lp_run_safe (1 + 1) (SG3 L st s j r7 r9) fixture_prog_full).
+                      eapply lp_run_safe_append with (a := 1) (b := 1).
+                      ++++ apply (SG3_safe_miss L st s j r7 r9 H Hmatch Hne).
+                      ++++ rewrite (SG4_run L st s j r7 r9 H Hmatch Hne).
+                        change (lp_run_safe (1 + 0) (SG4 L st s j r7 r9) fixture_prog_full).
+                        eapply lp_run_safe_append with (a := 1) (b := 0).
+                        **** apply (SG4_safe L st s j r7 r9 H Hmatch Hne).
+                        **** cbn. exact I.
+Qed.
+
+Print Assumptions SG_safe_twelve_mismatch.
