@@ -197,7 +197,7 @@ out:
 actx:
   .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 pctx:
-  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 
 .org 0x10000
 .include "../lib/nmod_layer_mt.nas"
@@ -281,8 +281,26 @@ main:
   LA r2,@out
   ST r2,r1,16
 
+  ; duplicate the parent context for a 2-layer stack
+  MOVI r4,0
+copypctx:
+  MOVI r5,32
+  CMP r4,r5
+  JMP[GE] @copypctx_done
   LA r1,@pctx
-  CALL @nmod_layer_mt
+  ADD r6,r1,r4
+  LD r7,r6,0
+  MOVI r8,32
+  ADD r9,r1,r8
+  ADD r9,r9,r4
+  ST r7,r9,0
+  ADD r4,r4,r13
+  JMP @copypctx
+copypctx_done:
+
+  LA r1,@pctx
+  MOVI r2,1
+  CALL @nmod_layer_mt_stack
   CMP r1,r0
   JMP[NE] @fail
 
@@ -312,6 +330,62 @@ l1:
   JMP[NE] @fail
   ADD r7,r7,r13
   JMP @l1
+; reset x to 2/4 for the 2-layer stack
+resetx:
+  LA r6,@x
+  MOVI r7,0
+resetl:
+  MOVI r5,32
+  CMP r7,r5
+  JMP[GE] @reset2
+  ADD r8,r6,r7
+  LA r2,0x40000000
+  ST r2,r8,0
+  ADD r7,r7,r13
+  JMP @resetl
+reset2:
+  MOVI r7,32
+resetl2:
+  MOVI r5,64
+  CMP r7,r5
+  JMP[GE] @twolayers
+  ADD r8,r6,r7
+  LA r2,0x40800000
+  ST r2,r8,0
+  ADD r7,r7,r13
+  JMP @resetl2
+twolayers:
+  LA r1,@pctx
+  MOVI r2,2
+  CALL @nmod_layer_mt_stack
+  CMP r1,r0
+  JMP[NE] @fail
+  LA r6,@x
+  MOVI r7,0
+t0:
+  MOVI r2,32
+  CMP r7,r2
+  JMP[GE] @t1start
+  ADD r8,r6,r7
+  LD r1,r8,0
+  LA r2,0x40800000
+  CMP r1,r2
+  JMP[NE] @fail
+  ADD r7,r7,r13
+  JMP @t0
+t1start:
+  MOVI r7,32
+t1:
+  MOVI r2,64
+  CMP r7,r2
+  JMP[GE] @done
+  ADD r8,r6,r7
+  LD r1,r8,0
+  LA r2,0x40C00000
+  CMP r1,r2
+  JMP[NE] @fail
+  ADD r7,r7,r13
+  JMP @t1
 done:
   MOVI r1,79
   PUTC r1

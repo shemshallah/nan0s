@@ -21,10 +21,13 @@ fail() { echo "nmod_layer_mt: FAIL ($*)" >&2; exit 1; }
 [ -f src/lib/nmod_layer_mt.nas ] || fail "missing src/lib/nmod_layer_mt.nas"
 [ -f src/tests/nmod_layer_mt_test.nas ] || fail "missing test image"
 grep -q '^nmod_layer_mt:' src/lib/nmod_layer_mt.nas || fail "missing layer"
-grep -q '@nmod_layer_mt' src/tests/nmod_layer_mt_test.nas || fail "test does not call layer"
+grep -q '^nmod_layer_mt_stack:' src/lib/nmod_layer_mt.nas || fail "missing stack"
+grep -q '@nmod_layer_mt_stack' src/tests/nmod_layer_mt_test.nas || fail "test does not call stack"
 grep -q '0x314C4D4E' src/tests/nmod_layer_mt_test.nas || fail "no NML1 context"
 grep -q '0x40400000' src/tests/nmod_layer_mt_test.nas || fail "no 3.0 residual"
 grep -q '0x40A00000' src/tests/nmod_layer_mt_test.nas || fail "no 5.0 residual"
+grep -q '0x40800000' src/tests/nmod_layer_mt_test.nas || fail "no 4.0 stack residual"
+grep -q '0x40C00000' src/tests/nmod_layer_mt_test.nas || fail "no 6.0 stack residual"
 
 awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nmod_layer_mt_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
@@ -35,7 +38,7 @@ awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || fail "assembler round-trip"
 
-for sym in nmod_layer_mt nmod_attn_layer nmod_attn nq4_gemv_n; do
+for sym in nmod_layer_mt nmod_layer_mt_stack nmod_attn_layer nmod_attn nq4_gemv_n; do
   grep -q "^$sym " "$T/labels" || fail "missing image symbol $sym"
 done
 
@@ -48,4 +51,4 @@ got=$(cat "$T/out")
 [ "$(wc -c < "$T/out")" -eq 1 ] || fail "output is not exactly one byte"
 
 printf 'O\n'
-echo "nmod_layer_mt: PASS (2 tokens, attention+MLP, residual x=3/5)"
+echo "nmod_layer_mt: PASS (1 layer x=3/5, 2-layer stack x=4/6)"

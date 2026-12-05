@@ -1,6 +1,7 @@
 # nmod_layer_mt — multi-token attention + SwiGLU MLP layer
 
-Status: implemented and gated (2026-12-04).  One head, dim 32, two tokens.
+Status: implemented and gated (2026-12-04).  One head, dim 32, two tokens;
+`nmod_layer_mt_stack` applies N contexts and a 2-layer stack is gated.
 
 Files:
 
@@ -33,12 +34,16 @@ makes `x0=3`, `x1=5`; the zero-gate MLP adds nothing, so the final state is
 
 ```
 O
-nmod_layer_mt: PASS (2 tokens, attention+MLP, residual x=3/5)
+nmod_layer_mt: PASS (1 layer x=3/5, 2-layer stack x=4/6)
 ```
+
+With two identical contexts the second layer adds another 1.0 to each token
+through attention residual, so x goes 2/4 -> 3/5 -> 4/6.
 
 ## Next
 
 1. GQA: two heads, then 9 Q / 3 KV at dim 64.
 2. Non-zero MLP gate values (current gate uses zero for exactness).
-3. Stack 30 layers over real SmolLM2 tensor records with dim 576/1536.
+3. Stack 30 layers over real SmolLM2 tensor records with dim 576/1536
+   (`nmod_layer_mt_stack` already gates a 2-layer stack).
 4. Full 272-tensor walk and token-level comparison.

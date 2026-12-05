@@ -24,6 +24,7 @@
 
 .equ NML_MAGIC 0x314C4D4E
 .equ NML 0x55E0
+.equ NMS 0x55F0
 
 nmod_layer_mt:
   ST r15,r14,0
@@ -174,6 +175,41 @@ nml_ok:
 nml_fail:
   LA r1,0xFFFFFFFF
 nml_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nmod_layer_mt_stack r1=context array r2=count -> 0/-1.  Each context is 32 words.
+nmod_layer_mt_stack:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NMS+0
+  ST r2,r0,#NMS+1
+  CMP r2,r0
+  JMP[LE] @nms_fail
+  ST r0,r0,#NMS+2
+nms_l:
+  LD r1,r0,#NMS+2
+  LD r2,r0,#NMS+1
+  CMP r1,r2
+  JMP[GE] @nms_ok
+  MOVI r3,32
+  MUL r3,r1,r3
+  LD r4,r0,#NMS+0
+  ADD r1,r4,r3
+  CALL @nmod_layer_mt
+  CMP r1,r0
+  JMP[NE] @nms_fail
+  LD r1,r0,#NMS+2
+  ADD r1,r1,r13
+  ST r1,r0,#NMS+2
+  JMP @nms_l
+nms_ok:
+  MOVI r1,0
+  JMP @nms_out
+nms_fail:
+  LA r1,0xFFFFFFFF
+nms_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
