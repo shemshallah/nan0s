@@ -400,6 +400,7 @@ Agent rule:
 - [x] (nmodel) Compose the first transformer layer: RMSNorm->V->single-token attention->Wo->residual->RMSNorm->SwiGLU MLP->residual using the real primitives; gated by nmod_layer1_gate (x=2 -> 3.0). Multi-token/GQA and 30-layer real-model stacking remain; nmod_stack already gates a 2-layer stack (x=2->3->4).
 - [x] (nmodel) Run the first layer entirely over parsed GGUF tensor records: RMSNorm, V/Wo, residual, RMSNorm, gate/up, SwiGLU, down, residual via nmod_gemv_gguf_tensor; gated by nmod_layer1_gguf_gate with five Q4_0 [32,32] tensors (x=2 -> 3.0). Multi-token/GQA and real SmolLM2 shapes remain.
 - [x] (nmodel) Add multi-token causal attention over f32 Q/K/V: QK^T/sqrt(dim), causal mask, f32 softmax, weighted V, 1..8 tokens; gated by nmod_attn_gate (causal 1.0/1.5/2.0/2.5, non-causal 2.5). Q/K/V projections and GQA remain.
+- [x] (nmodel) Wire per-token Q/K/V projections into multi-token attention: RMSNorm per token, nq4_gemv_n Q/K/V, nmod_attn causal context, Wo and residual; gated by nmod_attn_layer_gate (2 tokens, x=3/5). GQA and MLP composition remain.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,

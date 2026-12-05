@@ -76,6 +76,8 @@ for f in $FILES; do
       add "nmod_layer1_gguf_gate" ;;
     src/lib/nmod_attn.nas|src/tests/nmod_attn*|tools/nmod_attn*.sh)
       add "nmod_attn_gate" ;;
+    src/lib/nmod_attn_layer.nas|src/tests/nmod_attn_layer*|tools/nmod_attn_layer*.sh)
+      add "nmod_attn_layer_gate" ;;
     src/tests/native64/mem64.c|src/native64/mem64_boot.S|tools/mem64_high_gate.sh)
       add "mem64_gate mem64_high_gate" ;;
     src/lib/ncc.nas|src/lib/ppexpr.nas|src/lib/mpp.nas|src/lib/wide*.nas|src/lib/vscanf.nas|src/lib/iso*.nas|src/lib/mathx.nas|src/prog/nasm0_tables.nas|src/tools/disasm.nas|src/tests/ctests/*|src/tests/ncc_*)
