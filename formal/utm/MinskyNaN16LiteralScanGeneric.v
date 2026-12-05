@@ -944,10 +944,10 @@ Proof.
                        (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 7)
                        (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 9)
                        i Hi1 Hi4 Hi8 Hi7 Hi9).
-  - rewrite (ScanG9_mem L st s j r7 r9). apply ScanG_mem.
-  - rewrite (ScanG9_k L st s j r7 r9 H). apply ScanG_k.
-  - rewrite (ScanG9_halted L st s j r7 r9). apply ScanG_halted.
-  - rewrite (ScanG9_out L st s j r7 r9). apply ScanG_out.
+  - rewrite (ScanG9_mem L st s j r7 r9). rewrite ScanG_mem. reflexivity.
+  - rewrite (ScanG9_k L st s j r7 r9 H). symmetry. apply ScanG_k.
+  - rewrite (ScanG9_halted L st s j r7 r9). symmetry. apply ScanG_halted.
+  - rewrite (ScanG9_out L st s j r7 r9). symmetry. apply ScanG_out.
 Qed.
 
 Print Assumptions ScanG2_pc.
