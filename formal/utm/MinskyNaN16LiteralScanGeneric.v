@@ -897,7 +897,7 @@ Lemma ScanG9_eq_ScanG_succ :
 Proof.
   intros L st s j r7 r9 H Hne Hj1.
   apply lp_state_eq.
-  - rewrite (ScanG9_pc L st s j r7 r9 H Hne). apply ScanG_pc.
+  - rewrite (ScanG9_pc L st s j r7 r9 H Hne). rewrite ScanG_pc. reflexivity.
   - apply reg_ext.
     + rewrite (ScanG9_length L st s j r7 r9 (SGI_len L j H)).
       rewrite (ScanG_length L st s (j+1)
