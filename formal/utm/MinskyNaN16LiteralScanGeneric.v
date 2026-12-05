@@ -1139,9 +1139,12 @@ Proof.
   - rewrite (ScanG6_pc L st s j r7 r9 H). reflexivity.
   - apply LPInstrSide_jmp.
     rewrite (ScanG6_k L st s j r7 r9 H).
-    destruct (N.eqb (N.of_nat (j / 8)) (N.of_nat st));
-      destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st));
-      cbn; intro E; lia.
+    destruct (N.eqb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E;
+      destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E2;
+      cbn.
+    all: try (intro H; discriminate H).
+    intro H. apply N.eqb_eq in E. apply N.ltb_lt in E2.
+    rewrite E in E2. exact (N.lt_irrefl _ E2).
 Qed.
 
 Lemma ScanG7_safe :
