@@ -79,6 +79,7 @@ status: primitives and a bag-of-token tiny model, no real Transformer.
 | Item | State | Evidence / missing | Host? |
 | --- | --- | --- | --- |
 | 5-level paging, 4 PiB/128 PiB map, 1 GiB leaves | `[x]` | `mem64_gate` PASS on a 128 MiB guest | no |
+| Real >1 GiB physical access | `[x]` | 1536 MiB guest maps/writes/reads physical 1 GiB (`mem64_high_gate`) | no |
 | Real >4 GiB physical memory | `[ ]` | dev host has 3.5 GiB; no real high-RAM gate | **HOST** |
 | Per-NUMA 4K/2M/1G allocator, compaction, tiers | `[x]` | `nheap_gate`, `nheap_compact_gate`, `ntier_gate` | no |
 | ECC/RAS, hotplug, poison, MCE | `[ ]` | no implementation or gate | **HOST** |

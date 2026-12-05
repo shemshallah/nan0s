@@ -108,7 +108,8 @@ L1-L3 are real.
 
 **Prototype vs production.**  The F0-F18 gates are QEMU/simulation proofs on a
 128 MiB guest (the dev host has 3.5 GiB RAM).  They prove the mechanism, not
-a 4 PiB machine, a 1-4 TB appliance, or 4096 real cores.  The G section of
+a 4 PiB machine, a 1-4 TB appliance, or 4096 real cores; physical 1 GiB access
+is now gated (`mem64_high_gate`), but >4 GiB is still HOST-only.  The G section of
 `spec/MASTER_TASKLIST.md` is the production contract and intentionally keeps
 those items open: real >4 GiB physical memory, ECC/RAS/hotplug, 16 KiB stacks
 at 4096 real cores, full 64-bit guest effective addresses, product-resident
@@ -117,7 +118,7 @@ production hardware claim.
 
 | Bottleneck | Why it blocks frontier capability | Evidence |
 | --- | --- | --- |
-| Quant formats | real GGUFs are Q4_K/Q6_K, not only Q4_0/Q8_0 | `ngguf.nas` supports F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16; Q4_K dequant/dot/GEMV gated (`nq4k_gate`, `nq4k_dot_gate`), Q6_K open |
+| Quant formats | real GGUFs are Q4_K/Q6_K, not only Q4_0/Q8_0 | `ngguf.nas` supports F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16; Q4_K and Q6_K dequant/dot/GEMV/GGUF paths gated (`nq4k_gate`, `nq4k_dot_gate`, `nq6k_gate`, `nq6k_dot_gate`, `ngguf_q4k_gate`, `ngguf_q6k_gate`) |
 | Attention | one head only; 8B models need GQA | `nattn.nas` contract is one head |
 | Model stack | `nmodel_forward` is a tiny embedding/norm/projection gate; multi-block rows (32/256-weight) and shape-derived bpr/rows now gated (`nq_gemv_n`, `nq_gemv_n_256_gate`, `ngguf_shape_gate`) | `nmodel_gate` |
 | Network | no TCP/IP/HTTP/serving surface | no `src/lib` network stack |

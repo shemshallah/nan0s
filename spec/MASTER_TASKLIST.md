@@ -396,6 +396,7 @@ Agent rule:
 - [~] (nq4_1) Add ngguf_q4_1_to_nq41, nq4_1_dot32 and nq4_1_gemv for mixed Q4_0/Q4_1/Q8_0/F32 GGUFs; gate a real SmolLM2-135M ffn_down tensor and a 2-row GEMV. Dequant (`nq4_1_gate`), dot/GEMV (`nq4_1_dot_gate`), single-tensor conversion (`ngguf_q4_1_gate`), the per-tensor plan (`ngguf_plan_gate`) and `nmod_gemv_gguf` mixed dispatch (Q4_0/Q4_1/Q8_0) are gated; walking the full 272-tensor file remains.
 - [x] (nmodel) Add multi-block-per-row GEMV for real dimension rows: nq_gemv_n and Q4_0/Q4_1/Q5/Q8/Q4_K/Q6_K wrappers, plus nmod_gemv_gguf_n blocks-per-row. Gated by nq_gemv_n_gate (2 rows x 2 blocks -> 896/896) and nq_gemv_n_256_gate (Q4_K 16272, Q6_K -3640); nmod_gemv_gguf_tensor derives rows/bpr from GGUF dims (ngguf_shape_gate, Q4_1 [64,2] -> 896/896).
 - [x] (nmodel) Add add/scale/SiLU/SwiGLU layer primitives for the transformer block: nmod_add, nmod_scale, nmod_silu, nmod_swiglu with exact add/scale and zero-case gates; gated by nmodel_layer_gate. Full residual/RMSNorm/SwiGLU composition remains.
+- [x] (mem64) Add a native high-memory access gate: map a 2 MiB page at physical 1 GiB through a non-identity VA, write/read it in a 1536 MiB QEMU guest, and verify the value; mem64_high_gate PASS. >4 GiB and real RAS/hotplug remain HOST-only.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
