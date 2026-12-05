@@ -125,6 +125,9 @@ Proof.
   - change (N.to_nat 1%N) with 1. rewrite Nat2N.id. lia.
 Qed.
 
+Lemma sub32N_one_one : sub32N 1%N 1%N = 0%N.
+Proof. vm_compute. reflexivity. Qed.
+
 Lemma SubState_pc :
   forall L n, AtCounter L n -> lp_pc (SubState L) = 33.
 Proof.
@@ -265,16 +268,16 @@ Proof.
   split; [exact Hrun|].
   split.
   - rewrite (TestState_pc L 1 H).
-    rewrite (sub32N_pred 1 ltac:(lia) ltac:(lia)).
+    rewrite sub32N_one_one.
     change (pred_passes (pred_nat pNE)
-      (pack_k (N.eqb (N.of_nat 0) 0%N) (N.ltb (N.of_nat 1) 1%N)) = false).
+      (pack_k (N.eqb 0%N 0%N) (N.ltb 1%N 1%N)) = false).
     reflexivity.
   - split.
     + apply (TestState_halted L 1 H).
     + split.
       * unfold TestState. rewrite lp_exec_jmp_regN.
         rewrite (SubState_regN11 L 1 H).
-        rewrite (sub32N_pred 1 ltac:(lia) ltac:(lia)).
+        rewrite sub32N_one_one.
         reflexivity.
       * apply (TestState_mem L).
 Qed.
@@ -293,10 +296,12 @@ Proof.
     rewrite (SubState_step L (S n) H).
     rewrite (lp_run_succ 0 (SubState L) (SubState_halted L (S n) H)).
     apply (TestState_step L (S n) H). }
+  assert (Hsub : sub32N (N.of_nat (S n)) 1%N = N.of_nat (S n - 1)).
+  { apply sub32N_pred; lia. }
   split; [exact Hrun|].
   split.
   - rewrite (TestState_pc L (S n) H).
-    rewrite (sub32N_pred (S n) ltac:(lia) ltac:(lia)).
+    rewrite Hsub.
     replace (S n - 1) with n by lia.
     assert (Heqb : N.eqb (N.of_nat n) 0%N = false).
     { apply N.eqb_neq. intro E.
@@ -304,14 +309,16 @@ Proof.
       rewrite Nat2N.id in E. cbn in E. lia. }
     rewrite Heqb.
     destruct (N.ltb (N.of_nat (S n)) 1%N) eqn:E.
-    + apply N.ltb_lt in E. lia.
+    + apply N.ltb_lt in E.
+      apply (f_equal N.to_nat) in E.
+      rewrite Nat2N.id, Nat2N.id in E. cbn in E. lia.
     + reflexivity.
   - split.
     + apply (TestState_halted L (S n) H).
     + split.
       * unfold TestState. rewrite lp_exec_jmp_regN.
         rewrite (SubState_regN11 L (S n) H).
-        rewrite (sub32N_pred (S n) ltac:(lia) ltac:(lia)).
+        rewrite Hsub.
         replace (S n - 1) with n by lia. reflexivity.
       * apply (TestState_mem L).
 Qed.
