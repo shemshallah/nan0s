@@ -1230,9 +1230,10 @@ Lemma W1_mem :
     mem_set (lp_mem X) 101 (nan_mkwordN (N.of_nat nh) 10).
 Proof.
   intros. unfold W1. rewrite literal_lp_mem_pST.
-  rewrite (reg2_of_N X nh (wi_reg2 X j nh H)).
-  rewrite (wi_reg2 X j nh H).
-  replace (nh + 0) with nh by lia. reflexivity.
+  assert (Hzero : lget_reg (lp_reg X) 0 = 0)
+    by (unfold lget_reg; rewrite (wi_reg0 X j nh H); reflexivity).
+  rewrite Hzero. replace (0 + 101) with 101 by lia.
+  rewrite (wi_reg2 X j nh H). reflexivity.
 Qed.
 
 Lemma W1_code : forall X j nh, WriteInv X j nh -> CodeOKm (lp_mem (W1 X)).
