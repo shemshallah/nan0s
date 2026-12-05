@@ -139,6 +139,7 @@ determinism, at no worse than ~2x native quant throughput.
 
 1. ~~QEMU A64 boot of the native core with the Phase 1 dot image.~~ done.
 2. ~~Vector-family handlers in `kan16_a64.xa64` pass the 128.0 gate.~~ done.
-3. A64 GEMV encoder emits a 128-weight dot whose hex matches clang.
+3. A64 GEMV codegen emits a 128-weight dot; packed model buffer first.
 4. ~~EXECN runs a native block; result matches the interpreted NaN kernel.~~ done.
-5. NEON-lower the A64 vector handlers; measure the dot on real hardware.
+5. ~~NEON encoders~~ done; packed-memory + codegen next.
+6. NEON-lower the A64 vector handlers; measure the dot on real hardware.
