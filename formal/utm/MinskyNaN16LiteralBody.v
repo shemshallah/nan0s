@@ -43,7 +43,7 @@ Proof.
   unfold lp_step. rewrite Hxpc, Hypc, Hmem.
   rewrite Hdec.
   cbn [lp_exec].
-  rewrite Hreg, Hhalt, Hout.
+  rewrite Hxpc, Hypc, Hmem, Hreg, Hhalt, Hout.
   reflexivity.
 Qed.
 
