@@ -365,17 +365,16 @@ gqn_w:
   LD r2,r2,5
   MUL r3,r1,r2
   ST r3,r0,#GQN+26       ; offm
-  ; concat_t = concat buffer (+offm), or ctxbuf for n=1
+  ; n=1: GQN+36 holds the ctxbuf pointer.  n>1: GQN+36 is zero and
+  ; the transpose wrote the token-major concat buffer.
   LD r2,r0,#GQN+36
   CMP r2,r0
-  JMP[EQ] @gqn_wo_src
-  LD r2,r0,#GQN+0
-  LD r2,r2,22
+  JMP[EQ] @gqn_wo_concat
   ADD r2,r2,r3
   JMP @gqn_wo_dst
-gqn_wo_src:
+gqn_wo_concat:
   LD r2,r0,#GQN+0
-  LD r2,r2,21
+  LD r2,r2,22
   ADD r2,r2,r3
 gqn_wo_dst:
   ST r2,r0,#GQN+37

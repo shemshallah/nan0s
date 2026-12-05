@@ -48,11 +48,11 @@ artifact runs end-to-end and the proof is reproducible.
 | Rung | Capability | Acceptance gate | Today |
 | --- | --- | --- | --- |
 | L0 | Deterministic substrate | boot, APs, scheduler, tensor/KV primitives on native cores | **prototype gates done** (`noc_product_gate`, `qgate64*`, `nansched_mp_gate`, `nkv_gate`); real 64/128/4096-core hardware, >4 GiB physical RAM, RAS and a product block cache remain open |
-| L1 | One real model forward | one public 1B-class Q4_0 GGUF produces the reference token sequence; then 8B Q4_K_M | **missing**: one real layer loop/token comparison; GQA and all quant dots gated |
+| L1 | One real model forward | one public 1B-class Q4_0 GGUF produces the reference token sequence; then 8B Q4_K_M | **first token done**: SmolLM2-135M Q4_0, token 1 at position 0 -> 260 matching the C oracle, all 30 layer residuals bit-exact (`nmod_smol_forward_gate`); multi-token/KV decode and the real tokenizer remain |
 | L2 | Batched decode + KV | continuous batching, prefix cache, 8k context, exact parity with unbatched decode under a fixed seed | **partial**: `npaged_gate`, `nkvgen_gate`, `nspec_gate` prototypes; no batching integration |
 | L3 | Serving API | raw-NaN TCP/IP + HTTP/1.1 + SSE, OpenAI-compatible chat endpoint, auth/quotas/backpressure/cancel | **missing** |
 | L4 | Agent session semantics | checkpoint/fork/restore a live request, tool calls via capabilities, replay with exact divergence, crash resume | **partial**: `nagent_gate`, `nreplay_gate`, `nsym_gate`; not wired to requests/processes |
-| L5 | Measured throughput | product-resident block cache + AVX2/AVX-512/AMX kernels, tokens/s, TTFT, TPOT, memory on a named host | **partial**: build-time block cache, `VDP4B4`; no product cache, no published benchmark |
+| L5 | Measured throughput | product-resident block cache + AVX2/AVX-512/AMX kernels, tokens/s, TTFT, TPOT, memory on a named host | **partial**: build-time block cache, `VDP4B4`; first NaN numbers 0.04-0.06 tok/s for SmolLM2-135M on an Android host; no product cache or native-host benchmark |
 | L6 | Scale/storage | 70B Q4 streamed from NVMe, 1-4 TB RAM, 128k KV, tiering/eviction, model store | **partial**: `nnvme_gate`, `nheap`/`ntier`, `npaged`; no model-store vertical |
 | L7 | Accelerator/fabric | PCIe ECAM/BARs, IOMMU/DMA, one GPU/NPU backend, measured fallback/speedup | **emulated**: `naccel_gate`, `niommu`, `nfabric_gate`; no real driver |
 | L8 | Trust root | measured boot/TPM PCRs, sealed model keys, remote attestation, anti-rollback | **partial**: signed OTS manifest; development seed |
@@ -122,8 +122,8 @@ production hardware claim.
 | Bottleneck | Why it blocks frontier capability | Evidence |
 | --- | --- | --- |
 | Quant formats | real GGUFs are Q4_K/Q6_K, not only Q4_0/Q8_0 | `ngguf.nas` supports F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16; Q4_K and Q6_K dequant/dot/GEMV/GGUF paths gated (`nq4k_gate`, `nq4k_dot_gate`, `nq6k_gate`, `nq6k_dot_gate`, `ngguf_q4k_gate`, `ngguf_q6k_gate`); all 32/256-weight dots inline unrolled in native NaN |
-| Attention | `nmod_attn`, the per-token Q/K/V sublayer and two-Q/one-KV, 3-Q/1-KV, multi-token 3-Q/1-KV, real-shape 9 Q/3 KV one/two-token, a GQA+MLP layer and 2-layer GQA stack are gated; real-model stacking is still open | `nmod_attn_gate` |
-| Model stack | `nmodel_forward` is a tiny embedding/norm/projection gate; multi-block rows (32/256-weight) and shape-derived bpr/rows now gated (`nq_gemv_n`, `nq_gemv_n_256_gate`, `ngguf_shape_gate`) | `nmodel_gate` |
+| Attention | `nmod_attn`, the per-token Q/K/V sublayer and two-Q/one-KV, 3-Q/1-KV, multi-token 3-Q/1-KV, real-shape 9 Q/3 KV one/two-token, a GQA+MLP layer, a 2-layer GQA stack and the real SmolLM2 30-layer 9/3 forward are gated; multi-token KV decode is still open | `nmod_attn_gate` |
+| Model stack | the full 30-layer SmolLM2-135M forward runs natively from the raw GGUF through tied logits (`nmod_smol_forward_gate`, 1.45 G steps/token); multi-block rows and shape-derived bpr/rows gated (`nq_gemv_n`, `nq_gemv_n_256_gate`, `ngguf_shape_gate`) | `nmodel_gate` |
 | Network | no TCP/IP/HTTP/serving surface | no `src/lib` network stack |
 | Throughput | guest dispatch dominates; product cache is build-time only | `spec/BLOCK_CACHE.md`, `spec/FRONTIER_PERF.md` |
 | Storage | no model store / streaming path | `nnvme_gate` is a block-device primitive |

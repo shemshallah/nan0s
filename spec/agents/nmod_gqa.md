@@ -46,8 +46,14 @@ head 64, zero Wq/Wk, shared Wv, identity Wo -> x=3).  Multi-token GQA is gated a
 9 Q / 3 KV shape (`nmod_gqa_9_3_mt_gate`: model 576/head 64, two tokens ->
 x=3/5) after unrolling the Q4 dot.
 
+The one-token path had a latent Wo source bug: `gqn_concat` stored the
+ctxbuf pointer in `GQN+36`, but `gqn_w` selected the concat buffer whenever
+that word was nonzero.  The 9/3 gate hid it by aliasing `concat` to
+`ctxbuf`; the gate now uses a distinct concat buffer.  n=1 uses the stored
+ctxbuf pointer, n>1 still uses the transposed concat buffer.
+
 ## Next
 
-1. Wire the 9/3 GQA layer into the 30-layer stack.
-2. Real SmolLM2 tensor records and token comparison.
-3. Unroll Q4_1/Q5/Q8/Q4_K/Q6_K dots.
+1. Multi-token KV decode (RoPE + causal attention over t>1).
+2. Real SmolLM2 tokenizer and a pinned multi-token transcript.
+3. Vector Q4/Q8 kernels for throughput.

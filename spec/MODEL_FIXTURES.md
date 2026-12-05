@@ -63,36 +63,50 @@ The current native stack already has:
 - Byte BPE tokenizer (`ntok`).
 - Greedy/top-k sampling (`nmodel`).
 
-Missing for this one model:
+## First real run (2026-12-05)
 
-1. **Mixed-type dispatch.**  The FFN down projection is Q4_1 in this
-   supposedly "Q4_0" file.  Multi-token causal attention a per-token Q/K/V attention sublayer and two-Q/one-KV, 3-Q/1-KV, multi-token 3-Q/1-KV, real-shape 9-Q/3-KV one/two-token GQA and a GQA+MLP layer are gated (`nmod_attn_gate`, `nmod_attn_layer_gate`, `nmod_gqa2_gate`, `nmod_gqa_gate`, `nmod_gqa_mt_gate`, `nmod_gqa_9_3_gate`, `nmod_gqa_9_3_mt_gate`, `nmod_layer_gqa_gate`).  Layer primitives add/scale/SiLU/SwiGLU are gated (`nmodel_layer_gate`), a first single-token/one-head composed layer is gated (`nmod_layer1_gate`), a two-token attention+MLP layer is gated (`nmod_layer_mt_gate`), and the same layer runs entirely over parsed GGUF tensor records (`nmod_layer1_gguf_gate`).  Q4_K now has the same path (parse -> 36-word copy -> dot/GEMV -> nmod dispatch; `ngguf_q4k_gate`).  Q6_K dequantization, dot/GEMV, GGUF dtype 14 and nmod dispatch are gated (`nq6k_gate`, `nq6k_dot_gate`, `ngguf_q6k_gate`); full-model wiring is still open.  Q4_1 dequant/dot/GEMV, single-tensor GGUF
-   conversion, the per-tensor plan and the `nmod_gemv_gguf` dispatch
-   (Q4_0/Q4_1/Q8_0) are gated (`nq4_1_gate`, `nq4_1_dot_gate`,
-   `ngguf_q4_1_gate`, `ngguf_plan_gate`, `ngguf_scale_gate`); walking the
-   full 272-tensor file is still open.
-2. **GQA.**  9 Q heads and 3 KV heads, head dim 64; `nattn` is one head.
-3. **30-layer loop.**  `nmod_forward` is a single embedding-average,
-   RMSNorm and one projection; no residual, RoPE-per-layer, SwiGLU or
-   per-layer KV.
-4. **Q8_0 token embedding.**  The view and `nq8` dot exist, but the model
-   loader must dispatch per-tensor type instead of assuming one projection.
-5. **Tokenizer/chat template.**  Byte BPE exists; the SmolLM2 chat template,
-   special tokens and stop sequences are not wired.
-6. **Multi-block rows.**  dim 576/1536 means 18/48 32-weight blocks (or 3/6 Q4_K super-blocks) per row; `nq_gemv_n` handles this (32-weight and 256-weight blocks, `nq_gemv_n_256_gate`) and `nmod_gemv_gguf_tensor` derives bpr/rows from the GGUF shape.
-7. **Capacity.**  The 272-tensor table and 91.9 MB image need a guest memory
-   window above the small test fixtures; a 512 MiB QEMU run is the first
-   target, then a file-backed 64-bit view.
+Done in native NaN:
+
+1. **Mixed-type dispatch.** Q4_0/Q4_1/Q8_0/F32 records dispatch by dtype;
+   the 272-tensor plan converts every quantized tensor once.  Gated by
+   `nmod_smol_load_gate` (ATA 179,479 sectors -> GGUF -> 30 layers).
+2. **GQA.** 9 Q / 3 KV, head 64; real SmolLM2 30-layer 9/3 forward runs
+   (`nmod_smol_forward_gate`).  The n=1 Wo source bug was found and fixed,
+   and the 9/3 gate now uses a distinct concat buffer.
+3. **30-layer loop.** Embedding -> 30 x (RMSNorm/GQA/Wo/residual,
+   RMSNorm/SwiGLU/down/residual) -> final norm -> tied Q8 logits.
+   Token 1 at position 0 -> 260, matching the C oracle; all 30 layer
+   residuals compare bit-for-bit (`nmod_smol_layers_test.nas`).
+4. **Q8 token embedding.** Q8 row dequant and the 49,152-row tied logits
+   GEMV are native.
+5. **Multi-block rows.** 18 blocks/row for 576, 48 for 1536; `nq_gemv_n`.
+6. **Capacity.** Native 256 MiB layout: staging 0x04000000, converted arena
+   0x09800000, workspace 0x0FC00000.  The staging area deliberately avoids
+   the CLI clock block at 0x03EFF010, and the disk is padded to a 512-byte
+   sector multiple.
+
+Measured: load 1.172 G steps; forward 1.452 G steps (10.79 steps/weight);
+2.624 G total, 0.04-0.06 tok/s on this Android host.  Cross-ISA estimates
+are in `spec/agents/nmod_smol.md`.
+
+Still missing for a text prompt and multi-token decode:
+
+- **Real tokenizer.** The GGUF carries 49,152 GPT-2 tokens and 48,900
+  merges; `ntok` is still a 24-merge toy.
+- **RoPE and KV cache.** Position 0 is identity-RoPE and one-key attention;
+  t>1 needs the rotary tables, causal mask, and a KV cache.
+- **Chat template / stop tokens.**
+- **Pinned llama.cpp transcript** for a multi-token prompt.
 
 ## Gate order
 
-1. `nq4_1_dot_gate` — Q4_1 loader conversion + dot/GEMV against the scalar reference (`nq4_1_gate` already covers dequant).
-2. `ngguf_mixed_gate` — one GGUF with Q4_0/Q4_1/Q8_0/F32 tensors; per-tensor
-   dispatch, no type confusion.
-3. `nattn_gqa_gate` — two-head then 9/3 GQA attention, head dim 64.
-4. `nmodel_layer_gate` — residual + RMSNorm + SwiGLU over real tensor views.
-5. `nmodel_real_gate` — 30-layer SmolLM2-135M forward; greedy token ids must
-   match a pinned llama.cpp transcript for a fixed prompt.
-6. `nbench_gate` — named-host tokens/s, TTFT, memory.
+1. `nq4_1_dot_gate` — done.
+2. `ngguf_mixed_gate` — done for the SmolLM2 mix.
+3. `nattn_gqa_gate` — done through 9/3 and the real 30-layer model.
+4. `nmodel_layer_gate` — done.
+5. `nmodel_real_gate` — first token done (oracle match, bit-exact layers);
+   the multi-token transcript is still the acceptance gate.
+6. `nbench_gate` — first NaN numbers recorded; native-host comparison is an
+   estimate, not a measurement.
 
 Do not mark `nmodel_real_gate` done from a synthetic 1-layer token step.
