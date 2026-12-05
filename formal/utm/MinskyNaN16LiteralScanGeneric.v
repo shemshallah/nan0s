@@ -812,4 +812,129 @@ Proof.
   apply (ScanG_regN_of_L L st s j r7 r9 i H0 H1 H2 H3 H4).
 Qed.
 
+Lemma ScanG_regN1_len :
+  forall L st s j r7 r9, List.length (lp_reg L) = 16 ->
+    lget_regN (lp_reg (ScanG L st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold ScanG.
+  rewrite (lget_regN_lset_word_neq _ 9 _ 1) by lia.
+  rewrite (lget_regN_lset_word_neq _ 7 _ 1) by lia.
+  rewrite (lget_regN_lset_word_neq _ 8 _ 1) by lia.
+  rewrite (lget_regN_lset_word_neq _ 4 _ 1) by lia.
+  rewrite (lget_regN_lset_word_eq _ 1 _)
+    by (try (repeat rewrite lset_word_length); rewrite H; lia).
+  reflexivity.
+Qed.
+
+Lemma ScanG_regN4_len :
+  forall L st s j r7 r9, List.length (lp_reg L) = 16 ->
+    lget_regN (lp_reg (ScanG L st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold ScanG.
+  rewrite (lget_regN_lset_word_neq _ 9 _ 4) by lia.
+  rewrite (lget_regN_lset_word_neq _ 7 _ 4) by lia.
+  rewrite (lget_regN_lset_word_neq _ 8 _ 4) by lia.
+  rewrite (lget_regN_lset_word_eq _ 4 _)
+    by (try (repeat rewrite lset_word_length); rewrite H; lia).
+  reflexivity.
+Qed.
+
+Lemma ScanG_regN8_len :
+  forall L st s j r7 r9, List.length (lp_reg L) = 16 ->
+    lget_regN (lp_reg (ScanG L st s j r7 r9)) 8 = N.of_nat j.
+Proof.
+  intros. unfold ScanG.
+  rewrite (lget_regN_lset_word_neq _ 9 _ 8) by lia.
+  rewrite (lget_regN_lset_word_neq _ 7 _ 8) by lia.
+  rewrite (lget_regN_lset_word_eq _ 8 _)
+    by (try (repeat rewrite lset_word_length); rewrite H; lia).
+  reflexivity.
+Qed.
+
+Lemma ScanG_regN7_len :
+  forall L st s j r7 r9, List.length (lp_reg L) = 16 ->
+    lget_regN (lp_reg (ScanG L st s j r7 r9)) 7 = r7.
+Proof.
+  intros. unfold ScanG.
+  rewrite (lget_regN_lset_word_neq _ 9 _ 7) by lia.
+  rewrite (lget_regN_lset_word_eq _ 7 _)
+    by (try (repeat rewrite lset_word_length); rewrite H; lia).
+  reflexivity.
+Qed.
+
+Lemma ScanG_regN9_len :
+  forall L st s j r7 r9, List.length (lp_reg L) = 16 ->
+    lget_regN (lp_reg (ScanG L st s j r7 r9)) 9 = r9.
+Proof.
+  intros. unfold ScanG.
+  rewrite (lget_regN_lset_word_eq _ 9 _)
+    by (try (repeat rewrite lset_word_length); rewrite H; lia).
+  reflexivity.
+Qed.
+
+Lemma ScanG8_out :
+  forall L st s j r7 r9, lp_out (ScanG8 L st s j r7 r9) = lp_out L.
+Proof.
+  intros. unfold ScanG8, ScanG7, ScanG6, ScanG5, ScanG4, ScanG3, ScanG2, ScanG1.
+  rewrite lp_exec_add_out, lp_exec_jmp_out, lp_exec_cmp_out,
+    lp_exec_ld_out, lp_exec_add_out, lp_exec_shl_out,
+    lp_exec_jmp_out, lp_exec_cmp_out.
+  apply ScanG_out.
+Qed.
+
+Lemma ScanG9_out :
+  forall L st s j r7 r9, lp_out (ScanG9 L st s j r7 r9) = lp_out L.
+Proof.
+  intros. unfold ScanG9. rewrite lp_exec_jmp_out. apply ScanG8_out.
+Qed.
+
+Lemma ScanG9_eq_ScanG_succ :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st -> j + 1 < 184 ->
+    ScanG9 L st s j r7 r9 =
+    ScanG L st s (j + 1)
+      (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 7)
+      (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 9).
+Proof.
+  intros L st s j r7 r9 H Hne Hj1.
+  apply lp_state_eq.
+  - rewrite (ScanG9_pc L st s j r7 r9 H Hne). apply ScanG_pc.
+  - apply reg_ext.
+    + rewrite (ScanG9_length L st s j r7 r9 (SGI_len L j H)).
+      rewrite (ScanG_length L st s (j+1)
+        (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 7)
+        (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 9)
+        (SGI_len L j H)).
+      reflexivity.
+    + intro i.
+      destruct (Nat.eq_dec i 1) as [-> | Hi1].
+      * rewrite (ScanG9_regN1 L st s j r7 r9 H).
+        rewrite (ScanG_regN1_len L st s (j+1) _ _ (SGI_len L j H)).
+        reflexivity.
+      * destruct (Nat.eq_dec i 4) as [-> | Hi4].
+        -- rewrite (ScanG9_regN4 L st s j r7 r9 H).
+           rewrite (ScanG_regN4_len L st s (j+1) _ _ (SGI_len L j H)).
+           reflexivity.
+        -- destruct (Nat.eq_dec i 8) as [-> | Hi8].
+           ++ rewrite (ScanG9_regN8 L st s j r7 r9 H).
+              rewrite (ScanG_regN8_len L st s (j+1) _ _ (SGI_len L j H)).
+              reflexivity.
+           ++ destruct (Nat.eq_dec i 7) as [-> | Hi7].
+              ** rewrite (ScanG_regN7_len L st s (j+1) _ _ (SGI_len L j H)).
+                 reflexivity.
+              ** destruct (Nat.eq_dec i 9) as [-> | Hi9].
+                 --- rewrite (ScanG_regN9_len L st s (j+1) _ _ (SGI_len L j H)).
+                     rewrite (ScanG7_regN9 L st s j r7 r9 H).
+                     reflexivity.
+                 --- rewrite (ScanG9_regN_of_L L st s j r7 r9 i H
+                       Hi1 Hi4 Hi8 Hi7 Hi9).
+                     apply (ScanG_regN_of_L L st s (j+1)
+                       (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 7)
+                       (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 9)
+                       i Hi1 Hi4 Hi8 Hi7 Hi9).
+  - rewrite (ScanG9_mem L st s j r7 r9). apply ScanG_mem.
+  - rewrite (ScanG9_k L st s j r7 r9 H). apply ScanG_k.
+  - rewrite (ScanG9_halted L st s j r7 r9). apply ScanG_halted.
+  - rewrite (ScanG9_out L st s j r7 r9). apply ScanG_out.
+Qed.
+
 Print Assumptions ScanG2_pc.
