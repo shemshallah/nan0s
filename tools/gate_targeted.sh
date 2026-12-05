@@ -90,6 +90,8 @@ for f in $FILES; do
       add "nmod_layer_gqa_gate" ;;
     src/tests/nmod_gqa_9_3*|tools/nmod_gqa_9_3*.sh)
       add "nmod_gqa_9_3_gate" ;;
+    src/tests/nmod_gqa_9_3_mt*|tools/nmod_gqa_9_3_mt*.sh)
+      add "nmod_gqa_9_3_mt_gate" ;;
     src/tests/native64/mem64.c|src/native64/mem64_boot.S|tools/mem64_high_gate.sh)
       add "mem64_gate mem64_high_gate" ;;
     src/lib/ncc.nas|src/lib/ppexpr.nas|src/lib/mpp.nas|src/lib/wide*.nas|src/lib/vscanf.nas|src/lib/iso*.nas|src/lib/mathx.nas|src/prog/nasm0_tables.nas|src/tools/disasm.nas|src/tests/ctests/*|src/tests/ncc_*)
