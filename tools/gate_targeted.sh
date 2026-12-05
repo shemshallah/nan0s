@@ -70,6 +70,8 @@ for f in $FILES; do
       add "ngguf_gate ngguf_q5_gate ngguf_scale_gate ngguf_q4_1_gate ngguf_plan_gate ngguf_q4k_gate ngguf_q6k_gate ngguf_shape_gate" ;;
     src/lib/nmodel.nas|src/tests/nmodel_layer*|tools/nmodel_layer*.sh)
       add "nmodel_layer_gate" ;;
+    src/lib/nmodel_layer.nas|src/tests/nmod_layer1*|tools/nmod_layer1*.sh)
+      add "nmod_layer1_gate" ;;
     src/tests/native64/mem64.c|src/native64/mem64_boot.S|tools/mem64_high_gate.sh)
       add "mem64_gate mem64_high_gate" ;;
     src/lib/ncc.nas|src/lib/ppexpr.nas|src/lib/mpp.nas|src/lib/wide*.nas|src/lib/vscanf.nas|src/lib/iso*.nas|src/lib/mathx.nas|src/prog/nasm0_tables.nas|src/tools/disasm.nas|src/tests/ctests/*|src/tests/ncc_*)
