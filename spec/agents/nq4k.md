@@ -1,7 +1,7 @@
 # nq4k — Q4_K 256-weight super-block dequantization
 
-Status: Q4_K dequantization implemented and gated (2026-12-04).  Dot/GEMV and
-Q6_K remain.
+Status: Q4_K dequantization, dot and 2-row GEMV implemented and gated
+(2026-12-04).  Fused dot, Q6_K and `nmodel` wiring remain.
 
 Files (raw NaN product code, zero C):
 
@@ -59,6 +59,14 @@ Exact output:
 O
 nq4k: PASS (Q4_K f16 d/dmin, 6-bit packed scales/mins, all 8 sub-blocks, both nibbles, 256-boundary NaN)
 ```
+
+## Dot and GEMV
+
+`nq4k_dot256` is the exact reference accumulation in `i=0..255` order (it
+calls `nq4k_dequant` per weight for now).  `tools/nq4k_dot_gate.sh` proves
+all-ones `8136.0`, alternating `4184.0`, ramp `12160.0` and a 2-row GEMV
+returning `8136/8136`.  The fused dequant/dot path can replace the per-weight
+calls after this reference is pinned.
 
 ## Why this matters
 

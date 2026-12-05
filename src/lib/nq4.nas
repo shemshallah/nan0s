@@ -39,7 +39,11 @@
 ;   nq_f16_to_f32 r1=u16 -> r1=f32 bits (exact; subnormal/inf/NaN included)
 ;   nq4_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 32)
 ;   nq4_1_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 32)
+;   nq4_1_dot32 r1=block r2=acts -> r1=f32 dot bits
+;   nq4_1_gemv r1=blocks r2=rows r3=acts r4=out -> 0/-1
 ;   nq4k_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 256)
+;   nq4k_dot256 r1=block r2=acts -> r1=f32 dot bits
+;   nq4k_gemv r1=blocks r2=rows r3=acts r4=out -> 0/-1
 ;   nq8_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 32)
 ;   nq4_dot32   r1=block r2=acts -> r1=f32 dot bits
 ;   nq8_dot32   r1=block r2=acts -> r1=f32 dot bits
@@ -194,6 +198,109 @@ nq41_d_low:
 nq41_d_bad:
   LA r1,0x7FC00000
 nq41_d_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; nq4_1_dot32 r1=block r2=acts f32 -> r1=f32 dot bits.
+; Accumulates y_i*a_i in i=0..31 order, y = d*q + m.
+nq4_1_dot32:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+16
+  ST r2,r0,#NQ_TMP+17
+  LD r3,r1,0
+  ST r3,r0,#NQ_TMP+21       ; d
+  LD r3,r1,1
+  ST r3,r0,#NQ_TMP+22       ; m
+  ST r0,r0,#NQ_TMP+18       ; i
+  ST r0,r0,#NQ_TMP+20       ; acc = 0.0
+nq41_dt_l:
+  LD r4,r0,#NQ_TMP+18
+  MOVI r5,32
+  CMP r4,r5
+  JMP[GE] @nq41_dt_done
+  ; payload byte = i & 15; word = block + 2 + (byte >> 2)
+  MOVI r8,15
+  BOOL.8 r6,r4,r8
+  SHR r6,r6,2
+  ADDI r6,r6,2
+  LD r5,r0,#NQ_TMP+16
+  ADD r6,r5,r6
+  LD r7,r6,0
+  MOVI r8,3
+  BOOL.8 r2,r4,r8
+  ADD r1,r7,r0
+  CALL @nq_byte
+  MOVI r3,16
+  CMP r4,r3
+  JMP[GE] @nq41_dt_hi
+  MOVI r3,15
+  BOOL.8 r1,r1,r3
+  JMP @nq41_dt_q
+nq41_dt_hi:
+  SHR r1,r1,4
+nq41_dt_q:
+  CVTIF r1,r1
+  LD r2,r0,#NQ_TMP+21
+  FMUL r1,r1,r2
+  LD r2,r0,#NQ_TMP+22
+  FADD r1,r1,r2
+  LD r2,r0,#NQ_TMP+17
+  LD r3,r0,#NQ_TMP+18
+  ADD r2,r2,r3
+  LD r2,r2,0
+  FMUL r1,r1,r2
+  LD r2,r0,#NQ_TMP+20
+  FADD r2,r2,r1
+  ST r2,r0,#NQ_TMP+20
+  LD r4,r0,#NQ_TMP+18
+  ADD r4,r4,r13
+  ST r4,r0,#NQ_TMP+18
+  JMP @nq41_dt_l
+nq41_dt_done:
+  LD r1,r0,#NQ_TMP+20
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nq4_1_gemv r1=blocks r2=rows r3=acts r4=out -> 0/-1
+nq4_1_gemv:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+30
+  ST r2,r0,#NQ_TMP+31
+  ST r3,r0,#NQ_TMP+32
+  ST r4,r0,#NQ_TMP+33
+  CMP r2,r0
+  JMP[LE] @nq41_g_bad
+  ST r0,r0,#NQ_TMP+34
+nq41_g_l:
+  LD r4,r0,#NQ_TMP+34
+  LD r5,r0,#NQ_TMP+31
+  CMP r4,r5
+  JMP[GE] @nq41_g_ok
+  LD r1,r0,#NQ_TMP+30
+  MOVI r2,6
+  MUL r3,r4,r2
+  ADD r1,r1,r3
+  LD r2,r0,#NQ_TMP+32
+  CALL @nq4_1_dot32
+  LD r3,r0,#NQ_TMP+33
+  LD r4,r0,#NQ_TMP+34
+  ADD r3,r3,r4
+  ST r1,r3,0
+  LD r4,r0,#NQ_TMP+34
+  ADD r4,r4,r13
+  ST r4,r0,#NQ_TMP+34
+  JMP @nq41_g_l
+nq41_g_ok:
+  MOVI r1,0
+  JMP @nq41_g_out
+nq41_g_bad:
+  LA r1,0xFFFFFFFF
+nq41_g_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
@@ -388,6 +495,85 @@ nq4k_q_done:
 nq4k_bad:
   LA r1,0x7FC00000
 nq4k_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; nq4k_dot256 r1=block r2=acts -> r1=f32 dot bits.
+; Exact reference accumulation in i=0..255 order; the fused product path can
+; replace the per-weight dequant calls once this is green.
+nq4k_dot256:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+96
+  ST r2,r0,#NQ_TMP+97
+  ST r0,r0,#NQ_TMP+98       ; i
+  ST r0,r0,#NQ_TMP+99       ; acc
+nq4k_dt_l:
+  LD r4,r0,#NQ_TMP+98
+  MOVI r5,256
+  CMP r4,r5
+  JMP[GE] @nq4k_dt_done
+  LD r1,r0,#NQ_TMP+96
+  LD r2,r0,#NQ_TMP+98
+  CALL @nq4k_dequant
+  ST r1,r0,#NQ_TMP+100
+  LD r2,r0,#NQ_TMP+97
+  LD r3,r0,#NQ_TMP+98
+  ADD r2,r2,r3
+  LD r2,r2,0
+  LD r1,r0,#NQ_TMP+100
+  FMUL r1,r1,r2
+  LD r2,r0,#NQ_TMP+99
+  FADD r2,r2,r1
+  ST r2,r0,#NQ_TMP+99
+  LD r4,r0,#NQ_TMP+98
+  ADD r4,r4,r13
+  ST r4,r0,#NQ_TMP+98
+  JMP @nq4k_dt_l
+nq4k_dt_done:
+  LD r1,r0,#NQ_TMP+99
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nq4k_gemv r1=blocks r2=rows r3=acts r4=out -> 0/-1
+nq4k_gemv:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+102
+  ST r2,r0,#NQ_TMP+103
+  ST r3,r0,#NQ_TMP+104
+  ST r4,r0,#NQ_TMP+105
+  CMP r2,r0
+  JMP[LE] @nq4k_g_bad
+  ST r0,r0,#NQ_TMP+106
+nq4k_g_l:
+  LD r4,r0,#NQ_TMP+106
+  LD r5,r0,#NQ_TMP+103
+  CMP r4,r5
+  JMP[GE] @nq4k_g_ok
+  LD r1,r0,#NQ_TMP+102
+  MOVI r2,36
+  MUL r3,r4,r2
+  ADD r1,r1,r3
+  LD r2,r0,#NQ_TMP+104
+  CALL @nq4k_dot256
+  LD r3,r0,#NQ_TMP+105
+  LD r4,r0,#NQ_TMP+106
+  ADD r3,r3,r4
+  ST r1,r3,0
+  LD r4,r0,#NQ_TMP+106
+  ADD r4,r4,r13
+  ST r4,r0,#NQ_TMP+106
+  JMP @nq4k_g_l
+nq4k_g_ok:
+  MOVI r1,0
+  JMP @nq4k_g_out
+nq4k_g_bad:
+  LA r1,0xFFFFFFFF
+nq4k_g_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET

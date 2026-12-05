@@ -63,7 +63,9 @@ for f in $FILES; do
     src/lib/f64_fmt.nas|src/lib/f64_exact.nas|src/lib/f64_parse.nas|src/tests/ncc_fmt_*|src/tests/ncc_hex_*|tools/ncc_fmt_*.sh|tools/ncc_hex_*.sh)
       add "f64_parse_gate ncc_hex_parse ncc_strtod_long ncc_literal ncc_fmt_e ncc_fmt_fg ncc_fmt_f_exact ncc_fmt_hi" ;;
     src/lib/nq4.nas|src/tests/nq4*|src/tests/nq5*|tools/nq4*.sh|tools/nq5*.sh)
-      add "nq4_gate nq4_1_gate nq5_gate nq4k_gate" ;;
+      add "nq4_gate nq4_1_gate nq4_1_dot_gate nq5_gate nq4k_gate nq4k_dot_gate" ;;
+    tools/hardware_readiness*.sh|tools/ncc_alias*.sh|src/tests/ncc_alias*)
+      add "hardware_readiness_gate ncc_alias_gate" ;;
     src/lib/ncc.nas|src/lib/ppexpr.nas|src/lib/mpp.nas|src/lib/wide*.nas|src/lib/vscanf.nas|src/lib/iso*.nas|src/lib/mathx.nas|src/prog/nasm0_tables.nas|src/tools/disasm.nas|src/tests/ctests/*|src/tests/ncc_*)
       add "$COMPILER" ;;
     aarch64/android/core/*|aarch64/android/tests/*|aarch64/android/tools/nan_cli.c|aarch64/android/Makefile)
