@@ -661,4 +661,56 @@ Lemma ScanG9_mem :
   forall L st s j r7 r9, lp_mem (ScanG9 L st s j r7 r9) = lp_mem L.
 Proof. intros. unfold ScanG9. rewrite literal_lp_mem_pJMP, ScanG8_mem. reflexivity. Qed.
 
+Lemma ScanG8_regN7 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG8 L st s j r7 r9)) 7 =
+    mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104)).
+Proof.
+  intros. unfold ScanG8.
+  rewrite (lp_exec_add_regN_neq _ 8 8 13 7) by lia.
+  apply (ScanG7_regN7 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG8_regN9 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG8 L st s j r7 r9)) 9 = N.of_nat (j / 8).
+Proof.
+  intros. unfold ScanG8.
+  rewrite (lp_exec_add_regN_neq _ 8 8 13 9) by lia.
+  apply (ScanG7_regN9 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG9_length :
+  forall L st s j r7 r9, List.length (lp_reg L) = 16 ->
+    List.length (lp_reg (ScanG9 L st s j r7 r9)) = 16.
+Proof.
+  intros. unfold ScanG9. rewrite lp_exec_reg_length.
+  apply ScanG8_length. exact H.
+Qed.
+
+Lemma ScanG9_regN8 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG9 L st s j r7 r9)) 8 = N.of_nat (j + 1).
+Proof.
+  intros. unfold ScanG9. rewrite lp_exec_jmp_regN.
+  apply (ScanG8_regN8 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG9_regN7 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG9 L st s j r7 r9)) 7 =
+    mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104)).
+Proof.
+  intros. unfold ScanG9. rewrite lp_exec_jmp_regN.
+  apply (ScanG8_regN7 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG9_regN9 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG9 L st s j r7 r9)) 9 = N.of_nat (j / 8).
+Proof.
+  intros. unfold ScanG9. rewrite lp_exec_jmp_regN.
+  apply (ScanG8_regN9 L st s j r7 r9 H).
+Qed.
+
 Print Assumptions ScanG2_pc.
