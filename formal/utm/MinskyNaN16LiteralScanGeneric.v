@@ -1187,6 +1187,78 @@ Proof.
     rewrite (ScanG8_k L st s j r7 r9 H). lia.
 Qed.
 
+Lemma ScanG1_run :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run 1 (ScanG L st s j r7 r9) = ScanG1 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (ScanG L st s j r7 r9) (ScanG_halted L st s j r7 r9)).
+  apply (ScanG1_step L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG2_run :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run 1 (ScanG1 L st s j r7 r9) = ScanG2 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (ScanG1 L st s j r7 r9) (ScanG1_halted L st s j r7 r9)).
+  apply (ScanG2_step L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG3_run :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run 1 (ScanG2 L st s j r7 r9) = ScanG3 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (ScanG2 L st s j r7 r9) (ScanG2_halted L st s j r7 r9)).
+  apply (ScanG3_step L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG4_run :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run 1 (ScanG3 L st s j r7 r9) = ScanG4 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (ScanG3 L st s j r7 r9) (ScanG3_halted L st s j r7 r9)).
+  apply (ScanG4_step L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG5_run :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run 1 (ScanG4 L st s j r7 r9) = ScanG5 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (ScanG4 L st s j r7 r9) (ScanG4_halted L st s j r7 r9)).
+  apply (ScanG5_step L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG6_run :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_run 1 (ScanG5 L st s j r7 r9) = ScanG6 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (ScanG5 L st s j r7 r9) (ScanG5_halted L st s j r7 r9)).
+  apply (ScanG6_step L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG7_run :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st ->
+    lp_run 1 (ScanG6 L st s j r7 r9) = ScanG7 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (ScanG6 L st s j r7 r9) (ScanG6_halted L st s j r7 r9)).
+  apply (ScanG7_step L st s j r7 r9 H H0).
+Qed.
+
+Lemma ScanG8_run :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st ->
+    lp_run 1 (ScanG7 L st s j r7 r9) = ScanG8 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (ScanG7 L st s j r7 r9) (ScanG7_halted L st s j r7 r9)).
+  apply (ScanG8_step L st s j r7 r9 H H0).
+Qed.
+
+Lemma ScanG9_run :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st ->
+    lp_run 1 (ScanG8 L st s j r7 r9) = ScanG9 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succ 0 (ScanG8 L st s j r7 r9) (ScanG8_halted L st s j r7 r9)).
+  apply (ScanG9_step L st s j r7 r9 H H0).
+Qed.
+
 Lemma ScanG_safe_nine_mismatch :
   forall L st s j r7 r9, ScanGInv L j -> j / 8 <> st ->
     lp_run_safe 9 (ScanG L st s j r7 r9) fixture_prog_full.
@@ -1195,35 +1267,35 @@ Proof.
   change (lp_run_safe (1 + 8) (ScanG L st s j r7 r9) fixture_prog_full).
   eapply lp_run_safe_append with (a := 1) (b := 8).
   - apply (ScanG_safe L st s j r7 r9 H).
-  - rewrite (ScanG1_step L st s j r7 r9 H).
+  - rewrite (ScanG1_run L st s j r7 r9 H).
     change (lp_run_safe (1 + 7) (ScanG1 L st s j r7 r9) fixture_prog_full).
     eapply lp_run_safe_append with (a := 1) (b := 7).
     + apply (ScanG1_safe L st s j r7 r9 H).
-    + rewrite (ScanG2_step L st s j r7 r9 H).
+    + rewrite (ScanG2_run L st s j r7 r9 H).
       change (lp_run_safe (1 + 6) (ScanG2 L st s j r7 r9) fixture_prog_full).
       eapply lp_run_safe_append with (a := 1) (b := 6).
       * apply (ScanG2_safe L st s j r7 r9 H).
-      * rewrite (ScanG3_step L st s j r7 r9 H).
+      * rewrite (ScanG3_run L st s j r7 r9 H).
         change (lp_run_safe (1 + 5) (ScanG3 L st s j r7 r9) fixture_prog_full).
         eapply lp_run_safe_append with (a := 1) (b := 5).
         -- apply (ScanG3_safe L st s j r7 r9 H).
-        -- rewrite (ScanG4_step L st s j r7 r9 H).
+        -- rewrite (ScanG4_run L st s j r7 r9 H).
           change (lp_run_safe (1 + 4) (ScanG4 L st s j r7 r9) fixture_prog_full).
           eapply lp_run_safe_append with (a := 1) (b := 4).
           ++ apply (ScanG4_safe L st s j r7 r9 H).
-          ++ rewrite (ScanG5_step L st s j r7 r9 H).
+          ++ rewrite (ScanG5_run L st s j r7 r9 H).
             change (lp_run_safe (1 + 3) (ScanG5 L st s j r7 r9) fixture_prog_full).
             eapply lp_run_safe_append with (a := 1) (b := 3).
             ** apply (ScanG5_safe L st s j r7 r9 H).
-            ** rewrite (ScanG6_step L st s j r7 r9 H).
+            ** rewrite (ScanG6_run L st s j r7 r9 H).
               change (lp_run_safe (1 + 2) (ScanG6 L st s j r7 r9) fixture_prog_full).
               eapply lp_run_safe_append with (a := 1) (b := 2).
               --- apply (ScanG6_safe L st s j r7 r9 H).
-              --- rewrite (ScanG7_step L st s j r7 r9 H Hne).
+              --- rewrite (ScanG7_run L st s j r7 r9 H Hne).
                 change (lp_run_safe (1 + 1) (ScanG7 L st s j r7 r9) fixture_prog_full).
                 eapply lp_run_safe_append with (a := 1) (b := 1).
                 +++ apply (ScanG7_safe L st s j r7 r9 H Hne).
-                +++ rewrite (ScanG8_step L st s j r7 r9 H Hne).
+                +++ rewrite (ScanG8_run L st s j r7 r9 H Hne).
                   change (lp_run_safe (1 + 0) (ScanG8 L st s j r7 r9) fixture_prog_full).
                   eapply lp_run_safe_append with (a := 1) (b := 0).
                   *** apply (ScanG8_safe L st s j r7 r9 H Hne).
