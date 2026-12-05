@@ -2218,7 +2218,7 @@ Proof.
     by (apply (SG3_regN13 L st s j r7 r9 H)).
   assert (Hj : j < 184) by (apply (SGI_j L j H)).
   assert (Hhead : head < 256)
-    by (apply (proj1 (proj2 (proj2 (proj2 HF))))).
+    by (apply (proj2 (proj2 (proj2 (proj2 HF))))).
   unfold ActionInv. tauto.
 Qed.
 
