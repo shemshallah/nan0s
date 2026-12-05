@@ -101,27 +101,27 @@ Proof. intros. reflexivity. Qed.
 Lemma ScanG_regN1 :
   forall L st s j r7 r9,
     lget_regN (lp_reg (ScanG L st s j r7 r9)) 1 = N.of_nat st.
-Proof. intros. reflexivity. Qed.
+Proof. intros. unfold ScanG. cbn [lp_reg]. reflexivity. Qed.
 
 Lemma ScanG_regN4 :
   forall L st s j r7 r9,
     lget_regN (lp_reg (ScanG L st s j r7 r9)) 4 = N.of_nat s.
-Proof. intros. reflexivity. Qed.
+Proof. intros. unfold ScanG. cbn [lp_reg]. reflexivity. Qed.
 
 Lemma ScanG_regN8 :
   forall L st s j r7 r9,
     lget_regN (lp_reg (ScanG L st s j r7 r9)) 8 = N.of_nat j.
-Proof. intros. reflexivity. Qed.
+Proof. intros. unfold ScanG. cbn [lp_reg]. reflexivity. Qed.
 
 Lemma ScanG_regN7 :
   forall L st s j r7 r9,
     lget_regN (lp_reg (ScanG L st s j r7 r9)) 7 = r7.
-Proof. intros. reflexivity. Qed.
+Proof. intros. unfold ScanG. cbn [lp_reg]. reflexivity. Qed.
 
 Lemma ScanG_regN9 :
   forall L st s j r7 r9,
     lget_regN (lp_reg (ScanG L st s j r7 r9)) 9 = r9.
-Proof. intros. reflexivity. Qed.
+Proof. intros. unfold ScanG. cbn [lp_reg]. reflexivity. Qed.
 
 Lemma ScanG_regN_of_L :
   forall L st s j r7 r9 i,
