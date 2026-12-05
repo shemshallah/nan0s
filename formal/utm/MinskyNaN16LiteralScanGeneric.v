@@ -99,29 +99,64 @@ Lemma ScanG_k : forall L st s j r7 r9, lp_k (ScanG L st s j r7 r9) = 0.
 Proof. intros. reflexivity. Qed.
 
 Lemma ScanG_regN1 :
-  forall L st s j r7 r9,
+  forall L st s j r7 r9, ScanGInv L j ->
     lget_regN (lp_reg (ScanG L st s j r7 r9)) 1 = N.of_nat st.
-Proof. intros. unfold ScanG, lget_regN. cbn. reflexivity. Qed.
+Proof.
+  intros. unfold ScanG.
+  rewrite (lget_regN_lset_word_neq _ 9 _ 1) by lia.
+  rewrite (lget_regN_lset_word_neq _ 7 _ 1) by lia.
+  rewrite (lget_regN_lset_word_neq _ 8 _ 1) by lia.
+  rewrite (lget_regN_lset_word_neq _ 4 _ 1) by lia.
+  rewrite (lget_regN_lset_word_eq _ 1 _)
+    by (rewrite lset_word_length; rewrite (SGI_len L j H); lia).
+  reflexivity.
+Qed.
 
 Lemma ScanG_regN4 :
-  forall L st s j r7 r9,
+  forall L st s j r7 r9, ScanGInv L j ->
     lget_regN (lp_reg (ScanG L st s j r7 r9)) 4 = N.of_nat s.
-Proof. intros. unfold ScanG, lget_regN. cbn. reflexivity. Qed.
+Proof.
+  intros. unfold ScanG.
+  rewrite (lget_regN_lset_word_neq _ 9 _ 4) by lia.
+  rewrite (lget_regN_lset_word_neq _ 7 _ 4) by lia.
+  rewrite (lget_regN_lset_word_neq _ 8 _ 4) by lia.
+  rewrite (lget_regN_lset_word_eq _ 4 _)
+    by (repeat rewrite lset_word_length; rewrite (SGI_len L j H); lia).
+  reflexivity.
+Qed.
 
 Lemma ScanG_regN8 :
-  forall L st s j r7 r9,
+  forall L st s j r7 r9, ScanGInv L j ->
     lget_regN (lp_reg (ScanG L st s j r7 r9)) 8 = N.of_nat j.
-Proof. intros. unfold ScanG, lget_regN. cbn. reflexivity. Qed.
+Proof.
+  intros. unfold ScanG.
+  rewrite (lget_regN_lset_word_neq _ 9 _ 8) by lia.
+  rewrite (lget_regN_lset_word_neq _ 7 _ 8) by lia.
+  rewrite (lget_regN_lset_word_eq _ 8 _)
+    by (repeat rewrite lset_word_length; rewrite (SGI_len L j H); lia).
+  reflexivity.
+Qed.
 
 Lemma ScanG_regN7 :
-  forall L st s j r7 r9,
+  forall L st s j r7 r9, ScanGInv L j ->
     lget_regN (lp_reg (ScanG L st s j r7 r9)) 7 = r7.
-Proof. intros. unfold ScanG, lget_regN. cbn. reflexivity. Qed.
+Proof.
+  intros. unfold ScanG.
+  rewrite (lget_regN_lset_word_neq _ 9 _ 7) by lia.
+  rewrite (lget_regN_lset_word_eq _ 7 _)
+    by (repeat rewrite lset_word_length; rewrite (SGI_len L j H); lia).
+  reflexivity.
+Qed.
 
 Lemma ScanG_regN9 :
-  forall L st s j r7 r9,
+  forall L st s j r7 r9, ScanGInv L j ->
     lget_regN (lp_reg (ScanG L st s j r7 r9)) 9 = r9.
-Proof. intros. unfold ScanG, lget_regN. cbn. reflexivity. Qed.
+Proof.
+  intros. unfold ScanG.
+  rewrite (lget_regN_lset_word_eq _ 9 _)
+    by (repeat rewrite lset_word_length; rewrite (SGI_len L j H); lia).
+  reflexivity.
+Qed.
 
 Lemma ScanG_regN_of_L :
   forall L st s j r7 r9 i,
@@ -170,7 +205,7 @@ Lemma ScanG1_k :
       (N.ltb (N.of_nat j) (lget_regN (lp_reg L) 6)).
 Proof.
   intros. unfold ScanG1. rewrite lp_exec_cmp_k.
-  rewrite ScanG_regN8.
+  rewrite (ScanG_regN8 L st s j r7 r9 H).
   rewrite (ScanG_regN_of_L L st s j r7 r9 6 ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
   reflexivity.
 Qed.
