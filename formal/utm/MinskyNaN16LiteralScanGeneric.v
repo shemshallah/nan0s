@@ -930,6 +930,7 @@ Proof.
               reflexivity.
            ++ destruct (Nat.eq_dec i 7) as [-> | Hi7].
               ** rewrite (ScanG9_regN7_eq_G7 L st s j r7 r9).
+                 rewrite (ScanG_regN7_len L st s (j+1) _ _ (SGI_len L j H)).
                  reflexivity.
               ** destruct (Nat.eq_dec i 9) as [-> | Hi9].
                  --- rewrite (ScanG_regN9_len L st s (j+1) _ _ (SGI_len L j H)).
