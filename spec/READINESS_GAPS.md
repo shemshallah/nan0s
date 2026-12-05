@@ -22,7 +22,7 @@ an aarch64 Android host running x86-64 QEMU).
 | `<stdatomic.h>`, `<threads.h>`, `<fenv.h>` | `[~]` | headers and single-threaded shims exist; no SMP atomics, real threads or rounded fenv | `ncc_smp_threads_gate` |
 | Preprocessor | `[~]` | line-based; function-like macros in headers are not seen by the pre-expansion pass | `ncc_pp_full_gate` |
 | Header/function coverage audit | `[ ]` | no complete C11 header/function inventory; `ncc_iso_c` covers the added C11 surface only | `ncc_header_audit` |
-| Strict aliasing / effective types | `[ ]` | no optimizer, so no miscompile observed; no validation gate | `ncc_alias_gate` |
+| Strict aliasing / effective types | `[~]` | runtime union/char/memcpy/struct views gated (`ncc_alias_gate`); no optimizer, so this is not an optimizer proof | none until an optimizer exists |
 | External ELF/COFF ABI | `[ ]` | C ABI is internal; ncc does not emit linkable objects | not required for native runtime |
 | TCC ABI parity | `[ ]` | TCC self-hosts and runs SQLite, but remains ILP32 while ncc is P64 | `tcc_ncc_abi_gate` |
 | C++17 (classes, templates, STL, exceptions) | `[ ]` | not started; required only for llama.cpp compatibility | separate C++ track |
@@ -39,8 +39,8 @@ status: primitives and a bag-of-token tiny model, no real Transformer.
 | Item | State | Evidence / missing | Next gate |
 | --- | --- | --- | --- |
 | GGUF/safetensors import | `[~]` | F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16 views; no Q4_K/Q5_K/Q6_K/Q8_K | `nq4k_dot_gate`, `nq6k_gate` |
-| K-quant dequantization | `[~]` | Q4_K dequant gated (`nq4k_gate`); dot/GEMV and Q6_K open | `nq4k_dot_gate`, `nq6k_gate` |
-| Q4_1 tensors | `[~]` | dequant gated (`nq4_1_gate`); loader conversion and dot/GEMV open. The public SmolLM2-135M Q4_0 file still uses 3x Q4_1 FFN-down tensors | `nq4_1_dot_gate` |
+| K-quant dequantization | `[~]` | Q4_K dequant/dot/GEMV gated (`nq4k_gate`, `nq4k_dot_gate`); fused dot and Q6_K open | `nq6k_gate` |
+| Q4_1 tensors | `[~]` | dequant/dot/GEMV gated (`nq4_1_gate`, `nq4_1_dot_gate`); loader conversion and mixed-type dispatch open. SmolLM2-135M Q4_0 still uses 3x Q4_1 FFN-down tensors | `ngguf_mixed_gate` |
 | Attention | `[~]` | one head only (`nattn`); dim 32/64, <=8 tokens; SmolLM2 needs 9 Q / 3 KV heads at dim 64 | `nattn_gqa_gate` (two heads, then GQA) |
 | Transformer layer loop | `[ ]` | `nmod_forward` is embedding-average -> RMSNorm -> one projection; SmolLM2 has 30 layers, dim 576, FFN 1536; no residual, SwiGLU or layer loop | `nmodel_layer_gate` |
 | Paged KV in decode | `[ ]` | `npaged` works standalone; `nmodel` does not consume it | `nmodel_paged_gate` |
@@ -70,6 +70,7 @@ status: primitives and a bag-of-token tiny model, no real Transformer.
 | GPU/NPU + IOMMU/DMA | `[~]` | `naccel_gate`/`niommu`/`nfabric` are emulated | **HOST** |
 | Real-time classes, hotplug, watchdog | `[ ]` | no policy or hardware gate | **HOST** |
 | Measured tokens/s, TTFT, TPOT | `[ ]` | no named-host benchmark | **HOST** |
+| Hardware readiness manifest | `[x]` | `tools/hardware_readiness.sh` + gate; this host correctly reports NOT READY (aarch64, 8 cores, 3.5 GiB) | none |
 
 ### Memory
 

@@ -73,8 +73,8 @@ artifact runs end-to-end and the proof is reproducible.
    Real 8B/70B GGUFs are mostly Q4_K_M/Q5_K_M/Q6_K.  Implement 256-weight
    super-block dequantization (6-bit scales/minima), then a dot/GEMV path;
    compare the dot product bit-for-bit against a scalar reference for
-   Q4_K/Q6_K.  Q4_K dequantization is already gated (`nq4k_gate`); dot, GEMV
-   and Q6_K remain.
+   Q4_K/Q6_K.  Q4_K dequantization, dot and GEMV are already gated (`nq4k_gate`,
+   `nq4k_dot_gate`); fused dequant/dot and Q6_K remain.
 
 3. **`nattn_gqa_gate` — multi-head/GQA attention.**
    Two heads first (existing `nattn` contract), then 32 Q / 8 KV heads,
@@ -113,7 +113,7 @@ production hardware claim.
 
 | Bottleneck | Why it blocks frontier capability | Evidence |
 | --- | --- | --- |
-| Quant formats | real GGUFs are Q4_K/Q6_K, not only Q4_0/Q8_0 | `ngguf.nas` supports F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16; Q4_K dequant gated (`nq4k_gate`), dot/Q6_K open |
+| Quant formats | real GGUFs are Q4_K/Q6_K, not only Q4_0/Q8_0 | `ngguf.nas` supports F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16; Q4_K dequant/dot/GEMV gated (`nq4k_gate`, `nq4k_dot_gate`), Q6_K open |
 | Attention | one head only; 8B models need GQA | `nattn.nas` contract is one head |
 | Model stack | `nmodel_forward` is a tiny embedding/norm/projection gate | `nmodel_gate` |
 | Network | no TCP/IP/HTTP/serving surface | no `src/lib` network stack |
