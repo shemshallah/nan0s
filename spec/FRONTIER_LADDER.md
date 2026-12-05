@@ -83,7 +83,9 @@ full-model wiring still open.
    per-head RoPE and KV layout, causal masks, exact softmax.  Gate that two
    independent one-head passes equal the multi-head result per head.
 
-4. **`nmodel_layer_gate` — full layer loop.**
+4. **`nmodel_layer_gate` — full layer loop.**  Add/scale/SiLU/SwiGLU
+   primitives are already gated (`nmodel_layer_gate`); the full composition is
+   still open.
    Residuals, RMSNorm, SwiGLU MLP, output projection and a multi-layer stack
    over the real imported tensors.  Gate the L1 token equality again after
    each additional layer.

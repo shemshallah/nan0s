@@ -17,6 +17,10 @@
 ;
 ; API:
 ;   nmod_rmsnorm r1=x r2=w r3=dim r4=eps_bits r5=out -> 0/-1
+;   nmod_add r1=dst r2=src r3=n -> 0/-1
+;   nmod_scale r1=dst r2=scale_bits r3=n -> 0/-1
+;   nmod_silu r1=x r2=n -> 0/-1
+;   nmod_swiglu r1=gate r2=up r3=n -> 0/-1
 ;   nmod_gemv_q4 r1=blocks r2=rows r3=acts r4=out -> 0/-1
 ;   nmod_gemv_q8 r1=blocks r2=rows r3=acts r4=out -> 0/-1
 ;   nmod_argmax r1=logits r2=n -> index or -1
@@ -119,6 +123,126 @@ nmod_rn_ok:
 nmod_rn_bad:
   LA r1,0xFFFFFFFF
 nmod_rn_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; nmod_add r1=dst r2=src r3=n -> 0/-1.  dst[i] += src[i], in order.
+nmod_add:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r3,r0
+  JMP[LE] @nmod_a_bad
+  MOVI r4,0
+nmod_a_l:
+  CMP r4,r3
+  JMP[GE] @nmod_a_ok
+  ADD r5,r1,r4
+  LD r6,r5,0
+  ADD r7,r2,r4
+  LD r7,r7,0
+  FADD r6,r6,r7
+  ST r6,r5,0
+  ADD r4,r4,r13
+  JMP @nmod_a_l
+nmod_a_ok:
+  MOVI r1,0
+  JMP @nmod_a_out
+nmod_a_bad:
+  LA r1,0xFFFFFFFF
+nmod_a_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nmod_scale r1=dst r2=scale_bits r3=n -> 0/-1.  dst[i] *= scale.
+nmod_scale:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r3,r0
+  JMP[LE] @nmod_s_bad
+  MOVI r4,0
+nmod_s_l:
+  CMP r4,r3
+  JMP[GE] @nmod_s_ok
+  ADD r5,r1,r4
+  LD r6,r5,0
+  FMUL r6,r6,r2
+  ST r6,r5,0
+  ADD r4,r4,r13
+  JMP @nmod_s_l
+nmod_s_ok:
+  MOVI r1,0
+  JMP @nmod_s_out
+nmod_s_bad:
+  LA r1,0xFFFFFFFF
+nmod_s_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nmod_silu r1=x r2=n -> 0/-1.  x = x / (1 + exp(-x)).
+nmod_silu:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r2,r0
+  JMP[LE] @nmod_si_bad
+  MOVI r4,0
+nmod_si_l:
+  CMP r4,r2
+  JMP[GE] @nmod_si_ok
+  ADD r5,r1,r4
+  LD r6,r5,0
+  MOVI r7,0
+  FSUB r7,r7,r6
+  FEXP r7,r7
+  LA r8,0x3F800000
+  FADD r7,r7,r8
+  FDIV r6,r6,r7
+  ST r6,r5,0
+  ADD r4,r4,r13
+  JMP @nmod_si_l
+nmod_si_ok:
+  MOVI r1,0
+  JMP @nmod_si_out
+nmod_si_bad:
+  LA r1,0xFFFFFFFF
+nmod_si_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nmod_swiglu r1=gate r2=up r3=n -> 0/-1.  gate = silu(gate) * up.
+nmod_swiglu:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r3,r0
+  JMP[LE] @nmod_sw_bad
+  MOVI r4,0
+nmod_sw_l:
+  CMP r4,r3
+  JMP[GE] @nmod_sw_ok
+  ADD r5,r1,r4
+  LD r6,r5,0
+  ADD r7,r2,r4
+  LD r8,r7,0
+  MOVI r9,0
+  FSUB r9,r9,r6
+  FEXP r9,r9
+  LA r10,0x3F800000
+  FADD r9,r9,r10
+  FDIV r6,r6,r9
+  FMUL r6,r6,r8
+  ST r6,r5,0
+  ADD r4,r4,r13
+  JMP @nmod_sw_l
+nmod_sw_ok:
+  MOVI r1,0
+  JMP @nmod_sw_out
+nmod_sw_bad:
+  LA r1,0xFFFFFFFF
+nmod_sw_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET

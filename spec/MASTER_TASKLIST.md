@@ -395,6 +395,7 @@ Agent rule:
 - [~] (nq4k) Add Q6_K dequantization (256 weights, 16 8-bit scales, 6-bit packed values, f16 d) and gate all sub-blocks/nibbles against a scalar reference; then add the matching dot/GEMV.  Dequantization/dot/GEMV (`nq6k_gate`, `nq6k_dot_gate`), GGUF dtype 14 (`ngguf_q6k_gate`) and nmod dispatch are gated; full-model wiring remains.
 - [~] (nq4_1) Add ngguf_q4_1_to_nq41, nq4_1_dot32 and nq4_1_gemv for mixed Q4_0/Q4_1/Q8_0/F32 GGUFs; gate a real SmolLM2-135M ffn_down tensor and a 2-row GEMV. Dequant (`nq4_1_gate`), dot/GEMV (`nq4_1_dot_gate`), single-tensor conversion (`ngguf_q4_1_gate`), the per-tensor plan (`ngguf_plan_gate`) and `nmod_gemv_gguf` mixed dispatch (Q4_0/Q4_1/Q8_0) are gated; walking the full 272-tensor file remains.
 - [x] (nmodel) Add multi-block-per-row GEMV for real dimension rows: nq_gemv_n and Q4_0/Q4_1/Q5/Q8/Q4_K/Q6_K wrappers, plus nmod_gemv_gguf_n blocks-per-row. Gated by nq_gemv_n_gate (2 rows x 2 blocks -> 896/896); nmod_gemv_gguf_tensor derives rows/bpr from GGUF dims (ngguf_shape_gate, Q4_1 [64,2] -> 896/896).
+- [x] (nmodel) Add add/scale/SiLU/SwiGLU layer primitives for the transformer block: nmod_add, nmod_scale, nmod_silu, nmod_swiglu with exact add/scale and zero-case gates; gated by nmodel_layer_gate. Full residual/RMSNorm/SwiGLU composition remains.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
