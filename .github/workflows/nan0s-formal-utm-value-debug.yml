@@ -78,3 +78,9 @@ jobs:
               "formal/utm/MinskyNaN16LiteralLoopControl.v"
             echo "NAN0S LOOP CONTROL COMPILE PASS"
           fi
+          if [ -f formal/utm/MinskyNaN16LiteralActionPrelude.v ]; then
+            timeout 600s stdbuf -oL -eL coqc -time -Q formal/utm NaNLM \
+              -w -notation-overridden,-stdlib-vector \
+              "formal/utm/MinskyNaN16LiteralActionPrelude.v"
+            echo "NAN0S ACTION PRELUDE COMPILE PASS"
+          fi
