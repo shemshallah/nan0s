@@ -121,7 +121,7 @@ Proof.
   intros n Hpos Hlt. apply N2Nat.inj.
   rewrite (to_nat_sub32N (N.of_nat n) 1%N).
   - rewrite Nat2N.id. change (N.to_nat 1%N) with 1. lia.
-  - apply N_lt_two32_of_nat. exact Hlt.
+  - apply N_lt_two32_of_nat. rewrite Nat2N.id. exact Hlt.
   - change (N.to_nat 1%N) with 1. rewrite Nat2N.id. lia.
 Qed.
 
