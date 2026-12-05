@@ -102,6 +102,7 @@ smol_rd_l:
   JMP @smol_rd_l
 
 smol_rd_d:
+smol_prepare:
   ; storage capability over the staged file
   LA r1,#SMOL_STAGE_B
   MOVI r2,0

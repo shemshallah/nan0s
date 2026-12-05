@@ -9,8 +9,14 @@ gawk -f tools/mkimg.awk -v GOLD="$T/gold0.hex" -v GUEST="$1" -v CARTS="${CARTS:-
 gawk -f tools/a64.awk src/native/kan16_a64.xa64 | xxd -r -p > "$T/core.bin"
 cp "$T/core.bin" "$T/blob.bin"; truncate -s 8704 "$T/blob.bin"; cat "$T/og.bin" >> "$T/blob.bin"
 CPU=${A64_CPU:-cortex-a57}
-if [ -n "$KEYS" ]; then (sleep 1; printf "$KEYS") | timeout "${2:-8}" qemu-system-aarch64 -M virt -m 512M -cpu "$CPU" -display none -serial stdio -monitor none -kernel "$T/blob.bin" > "$T/ser.txt" 2>/dev/null || true
+MEM=${A64_MEM:-512M}
+LOADARG=""
+if [ -n "${A64_LOAD:-}" ]; then
+  lf=${A64_LOAD%%,*}; la=${A64_LOAD#*,}
+  LOADARG="-device loader,file=$lf,addr=$la,force-raw=on"
+fi
+if [ -n "$KEYS" ]; then (sleep 1; printf "$KEYS") | timeout "${2:-8}" qemu-system-aarch64 -M virt -m "$MEM" -cpu "$CPU" $LOADARG -display none -serial stdio -monitor none -kernel "$T/blob.bin" > "$T/ser.txt" 2>/dev/null || true
 else
-  timeout "${2:-8}" qemu-system-aarch64 -M virt -m 512M -cpu "$CPU" -nographic -kernel "$T/blob.bin" -serial file:"$T/ser.txt" -monitor none 2>/dev/null || true
+  timeout "${2:-8}" qemu-system-aarch64 -M virt -m "$MEM" -cpu "$CPU" $LOADARG -nographic -kernel "$T/blob.bin" -serial file:"$T/ser.txt" -monitor none 2>/dev/null || true
 fi
 cat "$T/ser.txt"; echo

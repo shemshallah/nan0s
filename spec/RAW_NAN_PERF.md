@@ -148,3 +148,48 @@ determinism, at no worse than ~2x native quant throughput.
 5. ~~NEON encoders~~ done.
 6. Dynamic packed arena from real GGUF payloads + row loop + model wiring.
 7. NEON-lower the A64 vector handlers; measure on real hardware.
+
+## Phase 2 progress: native A64 row GEMV (2026-12-05)
+
+`src/translate/a64_mv.nas` emits a specialized NEON Q4xQ8 row GEMV for a
+packed matrix.  The native layout is 80 bytes per 128 weights:
+
+```
++0   4 x f32 Q4 block scales
++16  4 x 16-byte Q4 payloads (signed 4-bit nibbles)
+```
+
+Activation chunks are 144 bytes: 128 int8 Q8 values then 4 f32 Q8 block
+scales.  The kernel zeroes four sdot accumulators per chunk, applies the
+q4*q8 scale vector per block, accumulates rows in f32, and reduces with
+`faddp` once per row.  `a64_mv_gate` proves two rows x two chunks with
+distinct per-block scales (-156.0, 2336.0).
+
+Instruction cost is ~51 A64 instructions per 128 weights per row, so a
+full SmolLM2 token is ~54M native instructions before attention/norms.
+This replaces the 10.8-guest-steps/weight scalar path.
+
+## A64 model memory and transport
+
+- Guest window widened to 64 Mi words (`w23=0x03FFFFFF`), 512 MiB QEMU RAM.
+- Relocated 512 MiB layout in `tools/a64_smol_env.sh`: staging word
+  0x00A00000, guest arena 0x02000000, plan 0x03780000.
+- `tools/mk_smol_stage.py` interleaves a GGUF into the core's 32-bit
+  payload slots for QEMU `-device loader`; `tools/a64_run.sh` takes
+  `A64_MEM` and `A64_LOAD`.  `a64_mem_gate` proves the transport.
+- `nmod_smol` now exposes `smol_prepare` after the ATA read loop, so a
+  preloaded staging image can drive the same NaN parse/convert code.
+- Measured: the interpreted 272-tensor conversion exceeds 6.5 minutes on
+  QEMU.  The reference path stays available, but the fast path must use a
+  prebuilt native arena and native Q8 activation quantization.
+
+## Next kernels
+
+1. `a64_q8_quant`: read f32 guest payloads, per-32 max/scale, round, write
+   the native 144-byte activation chunks.
+2. Native arena pack: GGUF Q4_0 -> 80-byte chunks, nibbles biased by XOR
+   0x88, rows padded to 4-block chunks.
+3. Plan-driven forward: emit one GEMV kernel per tensor at boot, keep the
+   existing guest RMSNorm/GQA/SwiGLU, and add a native Q8 embedding/logits
+   path for the tied Q8_0 matrix.
+4. Tokenizer and KV/RoPE on the A64 core.
