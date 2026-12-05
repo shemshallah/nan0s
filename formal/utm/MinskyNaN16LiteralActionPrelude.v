@@ -496,6 +496,17 @@ Proof.
   exact (AI_reg13 L j head H).
 Qed.
 
+Lemma A6_regN9 :
+  forall L j head, ActionInv L j head ->
+    lget_regN (lp_reg (A6 L)) 9 =
+    N.of_nat (nth 3 (nth j fixture_table []) 0).
+Proof.
+  intros L j head H. unfold A6, A5, A4.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 0 9) by lia.
+  exact (A3_regN9 L j head H).
+Qed.
+
 Lemma A6_halted : forall L j head, ActionInv L j head -> lp_halted (A6 L) = false.
 Proof.
   intros. unfold A6. rewrite lp_exec_jmp_halted. exact (A5_halted L j head H).
@@ -678,6 +689,322 @@ Proof.
   apply (DL2_regN7 L j head H).
 Qed.
 
+Definition DR1 (L : LPState) : LPState :=
+  lp_exec (A6 L) (pMOVI 10 2).
+Definition DR2 (L : LPState) : LPState :=
+  lp_exec (DR1 L) (pCMP 9 10).
+Definition DR3 (L : LPState) : LPState :=
+  lp_exec (DR2 L) (pJMP pEQ 69).
+Definition DM (L : LPState) : LPState :=
+  lp_exec (DR3 L) (pJMP pALWAYS 70).
+
+Lemma DR1_pc :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    lp_pc (DR1 L) = 64.
+Proof.
+  intros. unfold DR1. rewrite lp_exec_movi_pc.
+  rewrite (A6_pc_move_ne0 L j head H H0). reflexivity.
+Qed.
+
+Lemma DR1_halted :
+  forall L j head, ActionInv L j head -> lp_halted (DR1 L) = false.
+Proof.
+  intros. unfold DR1. rewrite lp_exec_movi_halted. exact (A6_halted L j head H).
+Qed.
+
+Lemma DR1_len :
+  forall L j head, ActionInv L j head -> List.length (lp_reg (DR1 L)) = 16.
+Proof.
+  intros. unfold DR1. rewrite lp_exec_reg_length. exact (A6_len L j head H).
+Qed.
+
+Lemma DR1_mem : forall L, lp_mem (DR1 L) = lp_mem (A6 L).
+Proof. intros. unfold DR1. apply literal_lp_mem_pMOVI. Qed.
+
+Lemma DR1_code :
+  forall L j head, ActionInv L j head -> CodeOKm (lp_mem (DR1 L)).
+Proof. intros. rewrite DR1_mem. exact (A6_code L j head H). Qed.
+
+Lemma DR1_table :
+  forall L j head, ActionInv L j head -> TableRowInv (lp_mem (DR1 L)) j.
+Proof. intros. rewrite DR1_mem. exact (A6_table L j head H). Qed.
+
+Lemma DR1_regN2 :
+  forall L j head, ActionInv L j head ->
+    lget_regN (lp_reg (DR1 L)) 2 = N.of_nat head.
+Proof.
+  intros. unfold DR1.
+  rewrite (lp_exec_movi_regN_neq _ 10 2 2) by lia.
+  exact (A6_regN2 L j head H).
+Qed.
+
+Lemma DR1_regN7 :
+  forall L j head, ActionInv L j head ->
+    lget_regN (lp_reg (DR1 L)) 7 = N.of_nat (j * 8 + 104).
+Proof.
+  intros. unfold DR1.
+  rewrite (lp_exec_movi_regN_neq _ 10 2 7) by lia.
+  exact (A6_regN7 L j head H).
+Qed.
+
+Lemma DR1_regN9 :
+  forall L j head, ActionInv L j head ->
+    lget_regN (lp_reg (DR1 L)) 9 =
+    N.of_nat (nth 3 (nth j fixture_table []) 0).
+Proof.
+  intros. unfold DR1.
+  rewrite (lp_exec_movi_regN_neq _ 10 2 9) by lia.
+  exact (A6_regN9 L j head H).
+Qed.
+
+Lemma DR1_regN10 :
+  forall L j head, ActionInv L j head ->
+    lget_regN (lp_reg (DR1 L)) 10 = 2%N.
+Proof.
+  intros. unfold DR1.
+  rewrite (lp_exec_movi_regN_eq _ 10 2)
+    by (rewrite (A6_len L j head H); lia).
+  reflexivity.
+Qed.
+
+Lemma DR2_pc :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    lp_pc (DR2 L) = 65.
+Proof.
+  intros. unfold DR2. rewrite lp_exec_cmp_pc.
+  rewrite (DR1_pc L j head H H0). reflexivity.
+Qed.
+
+Lemma DR2_halted :
+  forall L j head, ActionInv L j head -> lp_halted (DR2 L) = false.
+Proof.
+  intros. unfold DR2. rewrite lp_exec_cmp_halted. exact (DR1_halted L j head H).
+Qed.
+
+Lemma DR2_len :
+  forall L j head, ActionInv L j head -> List.length (lp_reg (DR2 L)) = 16.
+Proof.
+  intros. unfold DR2. rewrite lp_exec_reg_length. exact (DR1_len L j head H).
+Qed.
+
+Lemma DR2_mem : forall L, lp_mem (DR2 L) = lp_mem (A6 L).
+Proof.
+  intros. unfold DR2. rewrite literal_lp_mem_pCMP, DR1_mem. reflexivity.
+Qed.
+
+Lemma DR2_code :
+  forall L j head, ActionInv L j head -> CodeOKm (lp_mem (DR2 L)).
+Proof. intros. rewrite DR2_mem. exact (A6_code L j head H). Qed.
+
+Lemma DR2_table :
+  forall L j head, ActionInv L j head -> TableRowInv (lp_mem (DR2 L)) j.
+Proof. intros. rewrite DR2_mem. exact (A6_table L j head H). Qed.
+
+Lemma DR2_k :
+  forall L j head, ActionInv L j head ->
+    lp_k (DR2 L) =
+    pack_k
+      (N.eqb (N.of_nat (nth 3 (nth j fixture_table []) 0)) 2%N)
+      (N.ltb (N.of_nat (nth 3 (nth j fixture_table []) 0)) 2%N).
+Proof.
+  intros. unfold DR2. rewrite lp_exec_cmp_k.
+  rewrite (DR1_regN9 L j head H), (DR1_regN10 L j head H).
+  reflexivity.
+Qed.
+
+Lemma DR2_k_lt4 :
+  forall L j head, ActionInv L j head -> lp_k (DR2 L) < 4.
+Proof.
+  intros. rewrite (DR2_k L j head H). apply pack_k_lt4.
+Qed.
+
+Lemma DR3_pc_move1 :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    lp_pc (DR3 L) = 66.
+Proof.
+  intros. unfold DR3. rewrite lp_exec_jmp_pc.
+  rewrite (DR2_pc L j head H ltac:(lia)).
+  rewrite (DR2_k L j head H).
+  rewrite H0. reflexivity.
+Qed.
+
+Lemma DR3_pc_move2 :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    lp_pc (DR3 L) = 69.
+Proof.
+  intros. unfold DR3. rewrite lp_exec_jmp_pc.
+  rewrite (DR2_pc L j head H ltac:(lia)).
+  rewrite (DR2_k L j head H).
+  rewrite H0. reflexivity.
+Qed.
+
+Lemma DR3_halted :
+  forall L j head, ActionInv L j head -> lp_halted (DR3 L) = false.
+Proof.
+  intros. unfold DR3. rewrite lp_exec_jmp_halted. exact (DR2_halted L j head H).
+Qed.
+
+Lemma DR3_len :
+  forall L j head, ActionInv L j head -> List.length (lp_reg (DR3 L)) = 16.
+Proof.
+  intros. unfold DR3. rewrite lp_exec_reg_length. exact (DR2_len L j head H).
+Qed.
+
+Lemma DR3_mem : forall L, lp_mem (DR3 L) = lp_mem (A6 L).
+Proof.
+  intros. unfold DR3. rewrite literal_lp_mem_pJMP, DR2_mem. reflexivity.
+Qed.
+
+Lemma DR3_code :
+  forall L j head, ActionInv L j head -> CodeOKm (lp_mem (DR3 L)).
+Proof. intros. rewrite DR3_mem. exact (A6_code L j head H). Qed.
+
+Lemma DR3_table :
+  forall L j head, ActionInv L j head -> TableRowInv (lp_mem (DR3 L)) j.
+Proof. intros. rewrite DR3_mem. exact (A6_table L j head H). Qed.
+
+Lemma DR3_regN2 :
+  forall L j head, ActionInv L j head ->
+    lget_regN (lp_reg (DR3 L)) 2 = N.of_nat head.
+Proof.
+  intros. unfold DR3. rewrite lp_exec_jmp_regN.
+  unfold DR2. rewrite lp_exec_cmp_regN.
+  exact (DR1_regN2 L j head H).
+Qed.
+
+Lemma DR3_regN7 :
+  forall L j head, ActionInv L j head ->
+    lget_regN (lp_reg (DR3 L)) 7 = N.of_nat (j * 8 + 104).
+Proof.
+  intros. unfold DR3. rewrite lp_exec_jmp_regN.
+  unfold DR2. rewrite lp_exec_cmp_regN.
+  exact (DR1_regN7 L j head H).
+Qed.
+
+Lemma DM_pc :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    lp_pc (DM L) = 70.
+Proof.
+  intros. unfold DM. rewrite lp_exec_jmp_pc.
+  rewrite (DR3_pc_move1 L j head H H0).
+  rewrite (pred_passes_pALWAYS_lt4 (lp_k (DR3 L))
+    ltac:(unfold DR3; rewrite lp_exec_jmp_k; apply (DR2_k_lt4 L j head H))).
+  reflexivity.
+Qed.
+
+Lemma DM_halted :
+  forall L j head, ActionInv L j head -> lp_halted (DM L) = false.
+Proof.
+  intros. unfold DM. rewrite lp_exec_jmp_halted. exact (DR3_halted L j head H).
+Qed.
+
+Lemma DM_len :
+  forall L j head, ActionInv L j head -> List.length (lp_reg (DM L)) = 16.
+Proof.
+  intros. unfold DM. rewrite lp_exec_reg_length. exact (DR3_len L j head H).
+Qed.
+
+Lemma DM_mem : forall L, lp_mem (DM L) = lp_mem (A6 L).
+Proof.
+  intros. unfold DM. rewrite literal_lp_mem_pJMP, DR3_mem. reflexivity.
+Qed.
+
+Lemma DM_code :
+  forall L j head, ActionInv L j head -> CodeOKm (lp_mem (DM L)).
+Proof. intros. rewrite DM_mem. exact (A6_code L j head H). Qed.
+
+Lemma DM_table :
+  forall L j head, ActionInv L j head -> TableRowInv (lp_mem (DM L)) j.
+Proof. intros. rewrite DM_mem. exact (A6_table L j head H). Qed.
+
+Lemma DM_regN2 :
+  forall L j head, ActionInv L j head ->
+    lget_regN (lp_reg (DM L)) 2 = N.of_nat head.
+Proof.
+  intros. unfold DM. rewrite lp_exec_jmp_regN.
+  exact (DR3_regN2 L j head H).
+Qed.
+
+Lemma DM_regN7 :
+  forall L j head, ActionInv L j head ->
+    lget_regN (lp_reg (DM L)) 7 = N.of_nat (j * 8 + 104).
+Proof.
+  intros. unfold DM. rewrite lp_exec_jmp_regN.
+  exact (DR3_regN7 L j head H).
+Qed.
+
+Lemma DR1_step :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    lp_step (A6 L) = DR1 L.
+Proof.
+  intros L j head H Hmove. unfold lp_step, DR1.
+  rewrite (A6_pc_move_ne0 L j head H Hmove).
+  rewrite (A6_code L j head H 63 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma DR2_step :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    lp_step (DR1 L) = DR2 L.
+Proof.
+  intros L j head H Hmove. unfold lp_step, DR2.
+  rewrite (DR1_pc L j head H Hmove).
+  rewrite (DR1_code L j head H 64 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma DR3_step :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    lp_step (DR2 L) = DR3 L.
+Proof.
+  intros L j head H Hmove. unfold lp_step, DR3.
+  rewrite (DR2_pc L j head H Hmove).
+  rewrite (DR2_code L j head H 65 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma DM_step :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    lp_step (DR3 L) = DM L.
+Proof.
+  intros L j head H Hmove. unfold lp_step, DM.
+  rewrite (DR3_pc_move1 L j head H Hmove).
+  rewrite (DR3_code L j head H 66 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma action_move1_run :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    lp_run 4 (A6 L) = DM L /\
+    lp_pc (DM L) = 70 /\
+    lp_halted (DM L) = false /\
+    lget_regN (lp_reg (DM L)) 2 = N.of_nat head /\
+    lget_regN (lp_reg (DM L)) 7 = N.of_nat (j * 8 + 104).
+Proof.
+  intros L j head H Hmove.
+  assert (Hne : nth 3 (nth j fixture_table []) 0 <> 0) by lia.
+  assert (Hrun : lp_run 4 (A6 L) = DM L).
+  { rewrite (lp_run_succ 3 (A6 L) (A6_halted L j head H)).
+    rewrite (DR1_step L j head H Hne).
+    rewrite (lp_run_succ 2 (DR1 L) (DR1_halted L j head H)).
+    rewrite (DR2_step L j head H Hne).
+    rewrite (lp_run_succ 1 (DR2 L) (DR2_halted L j head H)).
+    rewrite (DR3_step L j head H Hne).
+    rewrite (lp_run_succ 0 (DR3 L) (DR3_halted L j head H)).
+    apply (DM_step L j head H Hmove). }
+  split; [exact Hrun|].
+  split; [apply (DM_pc L j head H Hmove)|].
+  split; [apply (DM_halted L j head H)|].
+  split; [apply (DM_regN2 L j head H)|].
+  apply (DM_regN7 L j head H).
+Qed.
+
 Lemma A1_step : forall L j head, ActionInv L j head -> lp_step L = A1 L.
 Proof.
   intros L j head H. unfold lp_step, A1.
@@ -742,3 +1069,5 @@ Qed.
 Print Assumptions action_prelude_run.
 
 Print Assumptions action_move0_run.
+
+Print Assumptions action_move1_run.
