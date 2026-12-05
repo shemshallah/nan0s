@@ -365,7 +365,9 @@ Proof.
   rewrite (to_nat_mod32N_add_small (N.of_nat tape_lo) (N.of_nat head)).
   - rewrite Nat2N.id, Nat2N.id, Nat2N.id. reflexivity.
   - rewrite Nat2N.id, Nat2N.id.
-    change (tape_lo + head < 2 ^ 32). lia.
+    apply Nat.lt_trans with 8192.
+    + unfold tape_lo. lia.
+    + change (2 ^ 13 < 2 ^ 32). apply Nat.pow_lt_mono_r; lia.
 Qed.
 
 Print Assumptions P3_pc_halt.
