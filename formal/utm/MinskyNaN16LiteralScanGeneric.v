@@ -108,7 +108,7 @@ Proof.
   rewrite (lget_regN_lset_word_neq _ 8 _ 1) by lia.
   rewrite (lget_regN_lset_word_neq _ 4 _ 1) by lia.
   rewrite (lget_regN_lset_word_eq _ 1 _)
-    by (rewrite lset_word_length; rewrite (SGI_len L j H); lia).
+    by (try (repeat rewrite lset_word_length); rewrite (SGI_len L j H); lia).
   reflexivity.
 Qed.
 
@@ -121,7 +121,7 @@ Proof.
   rewrite (lget_regN_lset_word_neq _ 7 _ 4) by lia.
   rewrite (lget_regN_lset_word_neq _ 8 _ 4) by lia.
   rewrite (lget_regN_lset_word_eq _ 4 _)
-    by (repeat rewrite lset_word_length; rewrite (SGI_len L j H); lia).
+    by (try (repeat rewrite lset_word_length); rewrite (SGI_len L j H); lia).
   reflexivity.
 Qed.
 
@@ -133,7 +133,7 @@ Proof.
   rewrite (lget_regN_lset_word_neq _ 9 _ 8) by lia.
   rewrite (lget_regN_lset_word_neq _ 7 _ 8) by lia.
   rewrite (lget_regN_lset_word_eq _ 8 _)
-    by (repeat rewrite lset_word_length; rewrite (SGI_len L j H); lia).
+    by (try (repeat rewrite lset_word_length); rewrite (SGI_len L j H); lia).
   reflexivity.
 Qed.
 
@@ -144,7 +144,7 @@ Proof.
   intros. unfold ScanG. cbn [lp_reg].
   rewrite (lget_regN_lset_word_neq _ 9 _ 7) by lia.
   rewrite (lget_regN_lset_word_eq _ 7 _)
-    by (repeat rewrite lset_word_length; rewrite (SGI_len L j H); lia).
+    by (try (repeat rewrite lset_word_length); rewrite (SGI_len L j H); lia).
   reflexivity.
 Qed.
 
@@ -154,7 +154,7 @@ Lemma ScanG_regN9 :
 Proof.
   intros. unfold ScanG. cbn [lp_reg].
   rewrite (lget_regN_lset_word_eq _ 9 _)
-    by (repeat rewrite lset_word_length; rewrite (SGI_len L j H); lia).
+    by (try (repeat rewrite lset_word_length); rewrite (SGI_len L j H); lia).
   reflexivity.
 Qed.
 
