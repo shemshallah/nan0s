@@ -28,6 +28,8 @@ grep -q '0x40400000' src/tests/nmod_layer_mt_test.nas || fail "no 3.0 residual"
 grep -q '0x40A00000' src/tests/nmod_layer_mt_test.nas || fail "no 5.0 residual"
 grep -q '0x40800000' src/tests/nmod_layer_mt_test.nas || fail "no 4.0 stack residual"
 grep -q '0x40C00000' src/tests/nmod_layer_mt_test.nas || fail "no 6.0 stack residual"
+grep -q '0x42000000' src/tests/nmod_layer_mt_test.nas || fail "no 32.0 30-layer residual"
+grep -q '0x42080000' src/tests/nmod_layer_mt_test.nas || fail "no 34.0 30-layer residual"
 
 awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nmod_layer_mt_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
@@ -51,4 +53,4 @@ got=$(cat "$T/out")
 [ "$(wc -c < "$T/out")" -eq 1 ] || fail "output is not exactly one byte"
 
 printf 'O\n'
-echo "nmod_layer_mt: PASS (1 layer x=3/5, 2-layer stack x=4/6)"
+echo "nmod_layer_mt: PASS (1 layer x=3/5, 2-layer x=4/6, 30-layer x=32/34)"

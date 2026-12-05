@@ -1,7 +1,8 @@
 # nmod_layer_mt — multi-token attention + SwiGLU MLP layer
 
 Status: implemented and gated (2026-12-04).  One head, dim 32, two tokens;
-`nmod_layer_mt_stack` applies N contexts and a 2-layer stack is gated.
+`nmod_layer_mt_stack` applies N contexts; 2-layer and 30-layer stacks are
+gated.
 
 Files:
 
@@ -34,11 +35,12 @@ makes `x0=3`, `x1=5`; the zero-gate MLP adds nothing, so the final state is
 
 ```
 O
-nmod_layer_mt: PASS (1 layer x=3/5, 2-layer stack x=4/6)
+nmod_layer_mt: PASS (1 layer x=3/5, 2-layer x=4/6, 30-layer x=32/34)
 ```
 
-With two identical contexts the second layer adds another 1.0 to each token
-through attention residual, so x goes 2/4 -> 3/5 -> 4/6.
+With identical contexts every layer adds another 1.0 to each token through
+the attention residual, so x goes 2/4 -> 3/5 -> 4/6, and 30 layers give
+32/34.
 
 ## Next
 

@@ -85,7 +85,7 @@ full-model wiring still open.
 
 4. **`nmodel_layer_gate` — full layer loop.**  Add/scale/SiLU/SwiGLU primitives (including non-zero SiLU), a first
    single-token/one-head layer, a 2-layer stack, a layer over parsed GGUF
-   records and a two-token attention+MLP layer and a 2-layer multi-token stack are gated
+   records and a two-token attention+MLP layer and 2/30-layer multi-token stacks are gated
    (`nmodel_layer_gate`, `nmod_layer1_gate`, `nmod_layer1_gguf_gate`,
    `nmod_layer_mt_gate`);
    multi-token/GQA and the 30-layer real-model stack remain.
