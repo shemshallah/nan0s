@@ -149,9 +149,9 @@ Lemma head_succ_lt_two32 :
   forall head, head < 256 -> head + 1 < 2 ^ 32.
 Proof.
   intros head H.
-  apply Nat.lt_trans with (2 ^ 16).
-  - change (head + 1 < 65536). lia.
-  - change (2 ^ 16 < 2 ^ 32). apply Nat.pow_lt_mono_r; lia.
+  apply Nat.le_lt_trans with 256.
+  - lia.
+  - exact two32_gt_256.
 Qed.
 
 Lemma mod32N_succ_small :
