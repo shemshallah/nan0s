@@ -86,6 +86,8 @@ for f in $FILES; do
       add "nmod_gqa_gate" ;;
     src/tests/nmod_gqa_mt*|tools/nmod_gqa_mt*.sh)
       add "nmod_gqa_mt_gate" ;;
+    src/lib/nmod_layer_gqa.nas|src/tests/nmod_layer_gqa*|tools/nmod_layer_gqa*.sh)
+      add "nmod_layer_gqa_gate" ;;
     src/tests/nmod_gqa_9_3*|tools/nmod_gqa_9_3*.sh)
       add "nmod_gqa_9_3_gate" ;;
     src/tests/native64/mem64.c|src/native64/mem64_boot.S|tools/mem64_high_gate.sh)
