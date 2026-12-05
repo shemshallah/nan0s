@@ -90,9 +90,12 @@ NEON lowering and JIT are the next step.
     `fadd`, `addv`, `subs`, `b.ne`, `ret`, and the calling convention.
     Gate emitted words against `clang -c`/`llvm-objdump` reference hex.
 
-2c. Add a minimal `CODELEN`/`EXECN` shim to the A64 core: allocate executable
-    pages, copy emitted code, flush the I-cache, call, return.  This is the
-    only native primitive the NaN JIT needs; it is bootstrap code, not C.
+2c. **Done.** `CODELEN`/`EXECN` in `kan16_a64.xa64`: copy XLEN bytes from
+    the guest byte address, flush I-cache lines, call the native block.  The
+    generated-code ABI is x19=guest memory, x21=guest regs; code may use
+    x0-x18/x30 and must preserve x19-x27 and w20-w23.  `a64_jit_gate` proves
+    both a raw data block and a block emitted by the NaN `a64.nas` encoder
+    (movz/str/ret) write guest r1=42.
 
 2d. Write the GEMV code generator in NaN.  Start with one 128-weight
     function; then a row; then all projections.  The model calls the emitted
@@ -137,5 +140,5 @@ determinism, at no worse than ~2x native quant throughput.
 1. ~~QEMU A64 boot of the native core with the Phase 1 dot image.~~ done.
 2. ~~Vector-family handlers in `kan16_a64.xa64` pass the 128.0 gate.~~ done.
 3. A64 GEMV encoder emits a 128-weight dot whose hex matches clang.
-4. EXECN runs it; result matches the interpreted NaN kernel.
+4. ~~EXECN runs a native block; result matches the interpreted NaN kernel.~~ done.
 5. NEON-lower the A64 vector handlers; measure the dot on real hardware.

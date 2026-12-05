@@ -71,3 +71,21 @@ a64_emit_svc:
   RET
 as_ret:
 .word 0
+
+; r3 = Rt (0..30), r4 = byte offset from x21 (multiple of 4), r2 = out
+a64_emit_str_w21:
+  ST r15,r0,@asw_ret
+  MOVI r1,0xB900
+  SHL r1,r1,16
+  SHR r5,r4,2
+  SHL r5,r5,10
+  BOOL.14 r1,r1,r5
+  MOVI r5,21
+  SHL r5,r5,5
+  BOOL.14 r1,r1,r5
+  BOOL.14 r1,r1,r3
+  CALL @common_emit32
+  LD r15,r0,@asw_ret
+  RET
+asw_ret:
+.word 0

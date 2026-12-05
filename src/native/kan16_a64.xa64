@@ -76,6 +76,8 @@ loop:
  cmp w8, #0x50
  b.lo trap_o
  cmp w8, #0x60
+ b.lo op_pred
+ cmp w8, #0x62
  b.hs trap_o
  b op_pred
 op_low:
@@ -887,6 +889,53 @@ h_cvtfi:
  lsl w22, w22, #1
  b loop
 
+
+// ---- CODELEN/EXECN: native code substrate for the NaN JIT ----
+// XCODE at 0x43D80000, XLEN at 0x43D00400.  Generated code may use
+// x0-x18/w0-w18 and x30; it must preserve x19-x27 and w20-w23.
+h_codelen:
+ ldr w2, [x21, x10, lsl #2]
+ movz x14, #0x43D0, lsl #16
+ str w2, [x14, #0x400]
+ b loop
+h_execn:
+ ldr w13, [x21, x10, lsl #2]
+ movz x14, #0x43D0, lsl #16
+ ldr w2, [x14, #0x400]
+ movz x15, #0x43D8, lsl #16
+ mov w3, #0
+he_l:
+ cmp w3, w2
+ b.ge he_call
+ add w4, w13, w3
+ lsr w5, w4, #2
+ and w5, w5, w23
+ ldr x6, [x19, x5, lsl #3]
+ ubfx x6, x6, #16, #32
+ ubfx w7, w4, #0, #2
+ lsl w7, w7, #3
+ lsr x6, x6, x7
+ ubfx w6, x6, #0, #8
+ strb w6, [x15, x3]
+ add w3, w3, #1
+ b he_l
+he_call:
+ mov x16, #0
+he_f:
+ cmp x16, x2
+ b.hs he_do
+ add x0, x15, x16
+ .word 0xD50B7B20
+ .word 0xD50B7520
+ add x16, x16, #64
+ b he_f
+he_do:
+ .word 0xD5033B9F
+ .word 0xD5033FDF
+ add x0, x15, #0
+ blr x0
+ b loop
+
 halt:
  wfi
  b halt
@@ -1023,3 +1072,5 @@ optab:
  b trap_o
  b h_vget
  b h_vset
+ b h_codelen
+ b h_execn

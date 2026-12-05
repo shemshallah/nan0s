@@ -417,10 +417,11 @@ Agent rule:
 - [x] (nq4v) Implement the first pure-NaN Q4xQ8 vector dot on VDP4B4: 128 Q4 weights, 128 Q8 activations, per-block scale reduce, exact 128.0 gate. 103 guest steps/dot, 10.3M steps and 0.328s for 100k dots. No C changes; nq4v_dot_gate PASS. The product A64 core still lacks the vector family.
 - [ ] (nq4v) Add a row-level NaN fast path with per-row Q8 weight/activation scales, VDP4B lane accumulation and one reduce per row; target 0.15-0.25 steps/weight (~0.7-1.2 tok/s on the dev harness) before the JIT.
 - [x] (njit) Add the NaN vector family (VDP4B4/VDP4B/VLOAD/VSTORE/VGET/VSET/packed add-mul) to src/native/kan16_a64.xa64 and gate on QEMU A64; a64_vec_gate PASS on the product core. Scalar FP is also in; full Q4xQ8 dot exact.
-- [ ] (njit) Extend src/translate/a64.nas with NEON GEMV encoders (ldr/ldp q, sdot/smull+sadalp, scvtf, fmul, fadd, addv, b.ne) and add a CODELEN/EXECN executable-page shim to the A64 core; gate emitted hex against clang/llvm-objdump.
+- [ ] (njit) Extend src/translate/a64.nas with NEON GEMV encoders (ldr/ldp q, sdot/smull+sadalp, scvtf, fmul, fadd, addv, b.ne); CODELEN/EXECN and movz/str/ret are already gated by a64_jit_gate.
 - [ ] (njit) Write the Q4xQ8 GEMV code generator in NaN, run it under the A64 EXECN shim, and match the interpreted kernel; then wire the model and target 20-60 tok/s on the phone.
 - [x] (njit) Add scalar FP to the AArch64 core (FADD/FSUB/FMUL/FDIV/FSQRT/CVTIF/CVTFI), enable FP/SIMD at EL1/EL2, and run the pure-NaN Q4xQ8 VDP4B4 dot on the product A64 core under QEMU: a64_vec_gate PASS, exact 128.0.
-- [ ] (njit) Extend a64.nas with NEON encoders and add CODELEN/EXECN to the A64 core; then write the Q4xQ8 GEMV code generator in NaN and match the interpreted kernel.
+- [ ] (njit) Extend a64.nas with NEON encoders; CODELEN/EXECN is done. Then write the Q4xQ8 GEMV code generator in NaN and match the interpreted kernel.
+- [x] (njit) Add CODELEN/EXECN to the AArch64 core and a NaN encoder path for movz/str/ret; a native block is copied, I-cache-flushed and executed, writing guest r1=42. a64_jit_gate PASS; generated code ABI is x19=guest memory, x21=guest regs, preserve x19-x27/w20-w23.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
