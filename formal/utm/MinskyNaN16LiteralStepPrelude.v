@@ -778,8 +778,8 @@ Lemma SP11_regN3_tape :
 Proof.
   intros. rewrite (SP11_regN3 L state head H H0).
   apply mod32N_add_nat.
-  apply Nat.lt_le_trans with (m := 2 ^ 16).
-  - unfold tape_lo. change (4096 + head < 65536).
+  apply Nat.lt_le_trans with (m := 2 ^ 13).
+  - unfold tape_lo. change (4096 + head < 8192).
     pose proof (SI_head_bound L state head H). lia.
   - apply Nat.pow_le_mono_r; lia.
 Qed.
