@@ -57,6 +57,7 @@
 ;   nq8_dot32   r1=block r2=acts -> r1=f32 dot bits
 ;   nq4_gemv    r1=blocks r2=nblocks r3=acts r4=out -> 0/-1
 ;   nq8_gemv    r1=blocks r2=nblocks r3=acts r4=out -> 0/-1
+;   nq*_gemv_n  r1=blocks r2=rows r3=blocks_per_row r4=acts r5=out -> 0/-1
 ;
 ; All arithmetic is IEEE f32.  Scales and activations in the gate are exact
 ; binary fractions and weights are small integers, so every product and sum
@@ -918,6 +919,120 @@ nq8_dot_d:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
+
+; ---------------------------------------------------------------------------
+; nq_gemv_n r1=blocks r2=rows r3=blocks_per_row r4=acts r5=out
+;           r6=block stride words r7=dot function -> 0/-1
+; The dot function is r1=block r2=acts -> f32 bits.  This is the multi-block
+; row path used by real model matrices (dim/32 or dim/256 blocks per row).
+nq_gemv_n:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+160
+  ST r2,r0,#NQ_TMP+161
+  ST r3,r0,#NQ_TMP+162
+  ST r4,r0,#NQ_TMP+163
+  ST r5,r0,#NQ_TMP+164
+  ST r6,r0,#NQ_TMP+165
+  ST r7,r0,#NQ_TMP+166
+  CMP r2,r0
+  JMP[LE] @nqgn_fail
+  CMP r3,r0
+  JMP[LE] @nqgn_fail
+  ST r0,r0,#NQ_TMP+167       ; row
+nqgn_row:
+  LD r4,r0,#NQ_TMP+167
+  LD r5,r0,#NQ_TMP+161
+  CMP r4,r5
+  JMP[GE] @nqgn_ok
+  ; blockptr = blocks + row*bpr*stride
+  LD r1,r0,#NQ_TMP+162
+  MUL r3,r4,r1
+  LD r2,r0,#NQ_TMP+165
+  MUL r3,r3,r2
+  LD r1,r0,#NQ_TMP+160
+  ADD r3,r1,r3
+  ST r3,r0,#NQ_TMP+169
+  LD r1,r0,#NQ_TMP+163
+  ST r1,r0,#NQ_TMP+170       ; acts cursor
+  ST r0,r0,#NQ_TMP+171       ; block index
+  ST r0,r0,#NQ_TMP+168       ; acc
+nqgn_blk:
+  LD r4,r0,#NQ_TMP+171
+  LD r5,r0,#NQ_TMP+162
+  CMP r4,r5
+  JMP[GE] @nqgn_rowdone
+  LD r1,r0,#NQ_TMP+169
+  LD r2,r0,#NQ_TMP+170
+  LD r7,r0,#NQ_TMP+166
+  CALLR r7
+  LD r2,r0,#NQ_TMP+168
+  FADD r2,r2,r1
+  ST r2,r0,#NQ_TMP+168
+  LD r1,r0,#NQ_TMP+169
+  LD r2,r0,#NQ_TMP+165
+  ADD r1,r1,r2
+  ST r1,r0,#NQ_TMP+169
+  LD r1,r0,#NQ_TMP+170
+  MOVI r2,32
+  ADD r1,r1,r2
+  ST r1,r0,#NQ_TMP+170
+  LD r4,r0,#NQ_TMP+171
+  ADD r4,r4,r13
+  ST r4,r0,#NQ_TMP+171
+  JMP @nqgn_blk
+nqgn_rowdone:
+  LD r1,r0,#NQ_TMP+164
+  LD r2,r0,#NQ_TMP+167
+  ADD r1,r1,r2
+  LD r3,r0,#NQ_TMP+168
+  ST r3,r1,0
+  LD r1,r0,#NQ_TMP+167
+  ADD r1,r1,r13
+  ST r1,r0,#NQ_TMP+167
+  JMP @nqgn_row
+nqgn_ok:
+  MOVI r1,0
+  JMP @nqgn_out
+nqgn_fail:
+  LA r1,0xFFFFFFFF
+nqgn_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; Multi-block wrappers.  r1=blocks r2=rows r3=bpr r4=acts r5=out.
+nq4_gemv_n:
+  MOVI r6,5
+  LA r7,@nq4_dot32
+  JMP @nq_gemv_n
+nq4_1_gemv_n:
+  MOVI r6,6
+  LA r7,@nq4_1_dot32
+  JMP @nq_gemv_n
+nq5_0_gemv_n:
+  MOVI r6,6
+  LA r7,@nq5_0_dot32
+  JMP @nq_gemv_n
+nq5_1_gemv_n:
+  MOVI r6,7
+  LA r7,@nq5_1_dot32
+  JMP @nq_gemv_n
+nq8_gemv_n:
+  MOVI r6,9
+  LA r7,@nq8_dot32
+  JMP @nq_gemv_n
+nq4k_gemv_n:
+  MOVI r6,36
+  LA r7,@nq4k_dot256
+  JMP @nq_gemv_n
+nq6k_dot256_w:
+  SHL r1,r1,2
+  JMP @nq6k_dot256
+nq6k_gemv_n:
+  MOVI r6,53
+  LA r7,@nq6k_dot256_w
+  JMP @nq_gemv_n
 
 ; r1=blocks r2=nblocks r3=acts r4=out -> 0/-1
 nq4_gemv:
