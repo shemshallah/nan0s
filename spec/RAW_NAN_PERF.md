@@ -1,0 +1,140 @@
+# RAW_NAN_PERF — closing the tok/s gap without C in the product
+
+Status: Phase 1 microkernel landed (2026-12-05); Phases 2-4 are the path to
+x86-class throughput.  The product rule is strict: model, kernels, tokenizer
+and JIT logic are NaN.  The C `nan_cli` is a development/test harness, not the
+product.  The product cores are the NaN-native `src/native/kan16*.xa*` sources;
+the bottom bootstrap is assembly/ROM.
+
+## Measured Phase 1: Q4xQ8 VDP4B4 dot
+
+`src/lib/nq4v.nas` implements one 128-weight chunk:
+
+- 4 Q4_0 16-byte payloads concatenated (64 bytes);
+- 128 Q8 activations in the VDP4B4 a0/a1 layout;
+- 4 per-block scale products;
+- one `VDP4B4` (128 MACs), then 16 lane extracts scaled and summed.
+
+`nq4v_dot_gate` is exact: all-ones weights x Q8 127, scale 1/127 -> 128.0.
+
+Benchmark (100,000 dots = 12.8M MACs) on the dev harness:
+
+```
+10,300,008 guest steps
+0.328 s wall
+103 steps/dot
+39M MAC/s including interpreter and the C vector handler
+```
+
+Extrapolated to SmolLM2's 134.5M weights (1.05M dots): **~3.4 s/token,
+~0.29 tok/s** before loads/norms.  That is only ~5x the scalar 0.05 tok/s.
+The bottleneck moved:
+
+| cost per 128 weights | steps |
+| --- | ---: |
+| VLOAD x3 + VDP4B4 + call/prologue | ~35 |
+| 16 x (VGET, CVTIF, FMUL, FADD) | ~64 |
+| loop/bookkeeping | ~4 |
+
+The per-lane f32 reduce dominates.  The next pure-NaN step is a row-level
+kernel with a per-row Q8 weight/activation scale, `VDP4B`, lane accumulation
+across blocks, and one reduce per row.  Target ~0.15-0.25 steps/weight,
+**~0.7-1.2 tok/s**.  Still not parity.
+
+## Why the pure-NaN ceiling is low on the C harness
+
+- `nan_cli` is C; its VDP4B4 is a scalar C loop (~0.3 GMAC/s).
+- The NaN ISA has no vector int32->f32 or horizontal-sum op, so scaling and
+  reduction fall back to scalar guest steps.
+- The guest word is 8 bytes with a 32-bit payload: model memory and cache
+  traffic are 2x, and VLOAD gathers bytes through `nan_read_bytes`.
+- Interpreter dispatch is ~5 steps per 128 MACs even with VDP4B4; a row loop
+  must be unrolled or compiled.
+
+These are exactly the things the product core/JIT must fix.
+
+## Product architecture
+
+```
+NaN model + kernels              src/lib/*.nas
+NaN JIT/code generator           src/translate/*.nas
+NaN-native core                  src/native/kan16_a64.xa64 / kan16_x64_body.nas
+assembly bootstrap / EXECN shim  src/native (low-level, not C)
+physical CPU                     ARM / x86 / RISC-V
+```
+
+The repository already has:
+
+- `src/native/kan16_a64.xa64` (695 lines): a bare-metal AArch64 NaN core.
+- `src/translate/a64.nas`: A64 emitters for NOP/RET/BR/MOVZ/ADD/SVC.
+- `src/translate/block.nas`: NaN block translator; x86 backend first.
+- `src/translate/common.nas`: byte emitters.
+- `src/native/kan16.xa` and `kan16_x64_body.nas`: the x86 core with the
+  AVX2/SSE2 vector family and CODELEN/EXECN.
+
+The A64 core currently has **no vector family** (`VDP4B4`, `VDP4B`, `VLOAD`,
+`VSTORE`, `VGET`, `VSET`, packed add/mul).  The Phase 1 kernel therefore runs
+on the dev harness, not yet on the product A64 core.
+
+## Phase 2 — A64 vector core + NaN JIT
+
+2a. Add the vector family to `kan16_a64.xa64` in the core's NaN-native
+    assembly source: VZERO/VBCAST/VLOAD/VSTORE/VADD32/VSUB32/VMUL32/VDP4B/
+    VDP4B4/VGET/VSET, with NEON lowering where the core can use it.
+    Gate on QEMU A64 (`tools/a64_run.sh`) against the C-harness results.
+
+2b. Extend `src/translate/a64.nas` with the encoders needed for a Q4xQ8
+    GEMV row: `ldr/ldp q`, `stp`, `sdot`/`smull`+`sadalp`, `scvtf`, `fmul`,
+    `fadd`, `addv`, `subs`, `b.ne`, `ret`, and the calling convention.
+    Gate emitted words against `clang -c`/`llvm-objdump` reference hex.
+
+2c. Add a minimal `CODELEN`/`EXECN` shim to the A64 core: allocate executable
+    pages, copy emitted code, flush the I-cache, call, return.  This is the
+    only native primitive the NaN JIT needs; it is bootstrap code, not C.
+
+2d. Write the GEMV code generator in NaN.  Start with one 128-weight
+    function; then a row; then all projections.  The model calls the emitted
+    code through the same NaN ABI; the interpreter remains the fallback.
+
+2e. Targets on this phone: **20-60 tok/s**; on x86 AVX2/VNNI: **150-300
+    tok/s**; within ~1.5-2x of llama.cpp on the same host.
+
+## Phase 3 — packed memory + multi-core
+
+- A packed byte-addressed model window (no 8-byte word doubling), 512-bit
+  loads, weights/activations in 1x layout.
+- Q8/Q4 conversion once; scales separate; rows padded to 128-weight chunks.
+- Split GEMV rows across APs; KV cache in packed memory.
+- Target the phone memory floor: 90-140 MB/token at 20-50 GB/s.
+
+## Phase 4 — full text decode
+
+- Real GPT-2/SmolLM2 BPE (49,152 tokens, 48,900 merges).
+- RoPE tables, causal attention over t>1, KV cache.
+- Chat template/special tokens; pinned multi-token transcript.
+- Quality gate for Q8 activations vs the exact f32 scalar path.
+
+## x86 parity definition
+
+Parity means matching native quant runtimes on the same model and host class,
+not matching an arbitrary x86 desktop from a phone.  The targets are:
+
+| host | native estimate | NaN target |
+| --- | ---: | ---: |
+| AArch64 phone | 20-60 tok/s | 20-60 tok/s |
+| x86-64 AVX2/VNNI | 150-400 tok/s | 150-300 tok/s |
+| RISC-V RVV | 3-30 tok/s | 3-30 tok/s |
+
+If the product runtime is interpreted NaN, this is impossible; the JIT/A64
+vector core is the only path.  The architecture's value is one portable NaN
+image plus a small per-target JIT/core backend, with capability isolation and
+determinism, at no worse than ~2x native quant throughput.
+
+## Immediate next gate
+
+`nmod_smol` on the A64 core, not the C harness:
+
+1. QEMU A64 boot of the native core with the Phase 1 dot image.
+2. Vector-family handlers in `kan16_a64.xa64` pass the same 128.0 gate.
+3. A64 GEMV encoder emits a 128-weight dot whose hex matches clang.
+4. EXECN runs it; result matches the interpreted NaN kernel.

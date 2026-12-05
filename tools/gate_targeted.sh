@@ -94,6 +94,8 @@ for f in $FILES; do
       add "nmod_gqa_9_3_mt_gate" ;;
     src/lib/nmod_smol.nas|src/tests/nmod_smol_load_test.nas|tools/nmod_smol_load_gate.sh)
       add "nmod_smol_load_gate" ;;
+    src/lib/nq4v.nas|src/tests/nq4v_dot_test.nas|tools/nq4v_dot_gate.sh)
+      add "nq4v_dot_gate" ;;
     src/tests/nmod_smol_forward_test.nas|tools/nmod_smol_forward_gate.sh|src/tests/nmod_smol_oracle.c)
       add "nmod_smol_forward_gate" ;;
     src/tests/native64/mem64.c|src/native64/mem64_boot.S|tools/mem64_high_gate.sh)

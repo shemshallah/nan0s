@@ -414,6 +414,11 @@ Agent rule:
 - [x] (nmodel) Run the real 30-layer SmolLM2-135M 9Q/3KV forward entirely in NaN: Q8 embedding row, GQA, Wo, SwiGLU MLP, final norm, tied 49,152-row Q8 logits and argmax. Token 1 at position 0 -> 260, matching the C oracle; all 30 layer residuals bit-exact. nmod_smol_forward_gate PASS, 1.452G forward steps (10.79 steps/weight).
 - [x] (nmodel) Fix the one-token GQA Wo source: gqn_concat stored the ctxbuf pointer but gqn_w selected the concat buffer whenever it was nonzero; the 9/3 gate aliased concat to ctxbuf and hid it. n=1 now uses the stored ctxbuf pointer and the gate uses a distinct concat buffer.
 - [x] (nbench) Record the first real-model NaN benchmark: 1.452G guest steps per SmolLM2-135M token, 1.172G for the 92 MB native load/convert, 0.04-0.06 tok/s on this Android host; estimated native quant runtimes 20-60 tok/s AArch64, 150-400 x86-64, 3-30 RISC-V (see spec/agents/nmod_smol.md).
+- [x] (nq4v) Implement the first pure-NaN Q4xQ8 vector dot on VDP4B4: 128 Q4 weights, 128 Q8 activations, per-block scale reduce, exact 128.0 gate. 103 guest steps/dot, 10.3M steps and 0.328s for 100k dots. No C changes; nq4v_dot_gate PASS. The product A64 core still lacks the vector family.
+- [ ] (nq4v) Add a row-level NaN fast path with per-row Q8 weight/activation scales, VDP4B lane accumulation and one reduce per row; target 0.15-0.25 steps/weight (~0.7-1.2 tok/s on the dev harness) before the JIT.
+- [ ] (njit) Add the NaN vector family (VDP4B4/VDP4B/VLOAD/VSTORE/VGET/VSET/packed add-mul) to src/native/kan16_a64.xa64 and gate on QEMU A64; the A64 product core currently has no vector handlers.
+- [ ] (njit) Extend src/translate/a64.nas with NEON GEMV encoders (ldr/ldp q, sdot/smull+sadalp, scvtf, fmul, fadd, addv, b.ne) and add a CODELEN/EXECN executable-page shim to the A64 core; gate emitted hex against clang/llvm-objdump.
+- [ ] (njit) Write the Q4xQ8 GEMV code generator in NaN, run it under the A64 EXECN shim, and match the interpreted kernel; then wire the model and target 20-60 tok/s on the phone.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
