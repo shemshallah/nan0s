@@ -2741,6 +2741,7 @@ Proof.
     rewrite Hrun.
     replace (k + S d) with (k + 1 + d) by lia.
     replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
+    replace (8 * st + k + S d) with (8 * st + (k + 1) + d) by lia.
     exact Hsearch.
 Qed.
 
