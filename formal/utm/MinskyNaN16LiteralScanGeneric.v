@@ -1313,10 +1313,13 @@ Lemma ScanG7_reg7 :
   forall L st s j r7 r9, ScanGInv L j ->
     lget_reg (lp_reg (ScanG7 L st s j r7 r9)) 7 = j * 8 + 104.
 Proof.
-  intros. unfold ScanG7, ScanG6, ScanG5.
-  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
-  rewrite (lp_exec_ld_regN_neq _ 9 7 0 7) by lia.
-  apply (ScanG4_reg7 L st s j r7 r9 H).
+  intros. unfold lget_reg.
+  rewrite (ScanG7_regN7 L st s j r7 r9 H).
+  rewrite to_nat_mod32N_add_small.
+  - rewrite (scan_to_nat_shl_184 j (SGI_j L j H)). rewrite Nat2N.id. reflexivity.
+  - rewrite (scan_to_nat_shl_184 j (SGI_j L j H)). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32). apply scan_add104_lt_two32_184.
+    exact (SGI_j L j H).
 Qed.
 
 Lemma SG1_pc :
