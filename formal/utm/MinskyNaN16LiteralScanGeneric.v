@@ -713,4 +713,103 @@ Proof.
   apply (ScanG8_regN9 L st s j r7 r9 H).
 Qed.
 
+Lemma ScanG7_regN1 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold ScanG7. rewrite lp_exec_jmp_regN.
+  unfold ScanG6. rewrite lp_exec_cmp_regN.
+  apply (ScanG5_regN1 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG8_regN1 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG8 L st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold ScanG8.
+  rewrite (lp_exec_add_regN_neq _ 8 8 13 1) by lia.
+  apply (ScanG7_regN1 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG9_regN1 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG9 L st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold ScanG9. rewrite lp_exec_jmp_regN.
+  apply (ScanG8_regN1 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG5_regN4 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG5 L st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold ScanG5.
+  rewrite (lp_exec_ld_regN_neq (ScanG4 L st s j r7 r9) 9 7 0 4) by lia.
+  unfold ScanG4. rewrite (lp_exec_add_regN_neq (ScanG3 L st s j r7 r9) 7 7 5 4) by lia.
+  unfold ScanG3. rewrite (lp_exec_shl_regN_neq (ScanG2 L st s j r7 r9) 7 8 3 4) by lia.
+  unfold ScanG2. rewrite lp_exec_jmp_regN.
+  unfold ScanG1. rewrite lp_exec_cmp_regN.
+  apply (ScanG_regN4 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG7_regN4 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold ScanG7. rewrite lp_exec_jmp_regN.
+  unfold ScanG6. rewrite lp_exec_cmp_regN.
+  apply (ScanG5_regN4 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG8_regN4 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG8 L st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold ScanG8.
+  rewrite (lp_exec_add_regN_neq _ 8 8 13 4) by lia.
+  apply (ScanG7_regN4 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG9_regN4 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (ScanG9 L st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold ScanG9. rewrite lp_exec_jmp_regN.
+  apply (ScanG8_regN4 L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG8_k :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_k (ScanG8 L st s j r7 r9) = 0.
+Proof.
+  intros. unfold ScanG8. rewrite lp_exec_add_k.
+  rewrite (ScanG7_regN8 L st s j r7 r9 H).
+  rewrite (ScanG7_regN13 L st s j r7 r9 H).
+  apply (scan_add_k_zero_184 j (SGI_j L j H)).
+Qed.
+
+Lemma ScanG9_k :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_k (ScanG9 L st s j r7 r9) = 0.
+Proof.
+  intros. unfold ScanG9. rewrite lp_exec_jmp_k.
+  apply (ScanG8_k L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG9_regN_of_L :
+  forall L st s j r7 r9 i,
+    ScanGInv L j ->
+    i <> 1 -> i <> 4 -> i <> 8 -> i <> 7 -> i <> 9 ->
+    lget_regN (lp_reg (ScanG9 L st s j r7 r9)) i = lget_regN (lp_reg L) i.
+Proof.
+  intros. unfold ScanG9, ScanG8, ScanG7, ScanG6, ScanG5, ScanG4, ScanG3, ScanG2, ScanG1.
+  rewrite lp_exec_jmp_regN, lp_exec_add_regN_neq by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite lp_exec_ld_regN_neq by lia.
+  rewrite lp_exec_add_regN_neq by lia.
+  rewrite lp_exec_shl_regN_neq by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  apply (ScanG_regN_of_L L st s j r7 r9 i H0 H1 H2 H3 H4).
+Qed.
+
 Print Assumptions ScanG2_pc.
