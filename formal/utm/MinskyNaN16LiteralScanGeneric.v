@@ -2702,6 +2702,82 @@ Proof.
   exact Hsearch.
 Qed.
 
+Lemma ScanG_search_row_from_run :
+  forall d k L st r7 r9,
+    st < 23 -> k + d < 8 ->
+    ScanGInv L (8 * st + k) ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    exists r7' r9',
+      lp_run (12 * d)
+        (ScanG L st (k + d) (8 * st + k) r7 r9) =
+      ScanG L st (k + d) (8 * st + k + d) r7' r9'.
+Proof.
+  induction d as [|d IH]; intros k L st r7 r9 Hst Hkd Hinv Hall.
+  - exists r7, r9.
+    replace (k + 0) with k by lia.
+    replace (8 * st + k + 0) with (8 * st + k) by lia.
+    replace (12 * 0) with 0 by lia.
+    rewrite lp_run_zero. reflexivity.
+  - assert (Hk : k < 8) by lia.
+    assert (Hne : (8 * st + k) mod 8 <> k + S d).
+    { rewrite (mod8_add st k Hk). lia. }
+    assert (Hj1 : 8 * st + k + 1 < 184) by lia.
+    destruct (ScanG_cycle_run_symbol_mismatch L st (k + S d)
+      (8 * st + k) r7 r9 Hinv (div8_add st k Hk) Hne Hj1)
+      as [r7' [r9' Hrun]].
+    assert (Hinv1 : ScanGInv L (8 * st + (k + 1))).
+    { replace (8 * st + (k + 1)) with (8 * st + k + 1) by lia.
+      apply (ScanGInv_of_all L (8 * st + k) (8 * st + k + 1));
+        [exact Hinv|exact Hall|lia]. }
+    destruct (IH (k + 1) L st r7' r9' Hst ltac:(lia) Hinv1 Hall)
+      as [r7'' [r9'' Hsearch]].
+    exists r7'', r9''.
+    assert (Hfuel : 12 * S d = 12 + 12 * d) by lia.
+    rewrite Hfuel.
+    rewrite (lp_run_add 12 (12 * d)
+      (ScanG L st (k + S d) (8 * st + k) r7 r9)).
+    2: { rewrite Hrun.
+         apply (ScanG_halted L st (k + S d) (8 * st + k + 1) r7' r9'). }
+    rewrite Hrun.
+    replace (k + S d) with (k + 1 + d) by lia.
+    replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
+    exact Hsearch.
+Qed.
+
+Lemma ScanG_search_row_run :
+  forall L st s r7 r9,
+    st < 23 -> s < 8 -> 8 * st + s < 184 ->
+    ScanGInv L 0 ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    exists r7' r9',
+      lp_run (9 * (8 * st) + 12 * s)
+        (ScanG L st s 0 r7 r9) =
+      ScanG L st s (8 * st + s) r7' r9'.
+Proof.
+  intros L st s r7 r9 Hst Hs Hj Hinv Hall.
+  assert (Hskip : forall k, k < 8 * st -> (0 + k) / 8 <> st).
+  { intros k Hk. apply div8_ne_of_lt. exact Hk. }
+  assert (Hbound : 0 + 8 * st < 184) by lia.
+  destruct (ScanG_skip_mismatch_run (8 * st) L st s 0 r7 r9
+    Hbound Hskip Hinv Hall) as [r7' [r9' Hskiprun]].
+  assert (Hinv0 : ScanGInv L (8 * st + 0)).
+  { replace (8 * st + 0) with (0 + 8 * st) by lia.
+    apply (ScanGInv_of_all L 0 (0 + 8 * st));
+      [exact Hinv|exact Hall|lia]. }
+  destruct (ScanG_search_row_from_run s 0 L st r7' r9'
+    Hst ltac:(lia) Hinv0 Hall) as [r7'' [r9'' Hsearch]].
+  exists r7'', r9''.
+  rewrite (lp_run_add (9 * (8 * st)) (12 * s)
+    (ScanG L st s 0 r7 r9)).
+  2: { rewrite Hskiprun.
+       apply (ScanG_halted L st s (0 + 8 * st) r7' r9'). }
+  rewrite Hskiprun.
+  replace (0 + 8 * st) with (8 * st + 0) by lia.
+  replace (0 + s) with s in Hsearch by lia.
+  replace (8 * st + 0 + s) with (8 * st + s) in Hsearch by lia.
+  exact Hsearch.
+Qed.
+
 Definition BodyPost (L X : LPState) : Prop :=
   lp_pc X = 32 /\
   lp_halted X = false /\
@@ -3032,82 +3108,6 @@ Proof.
         Hinvj HF Hmatchj Hsymj Hmove).
     + apply DR4_SG3_regN11. exact Hinvj.
     + apply (DR4_SG3_regN13 L st s (8 * st + s) r7' r9'). exact Hinvj.
-Qed.
-
-Lemma ScanG_search_row_from_run :
-  forall d k L st r7 r9,
-    st < 23 -> k + d < 8 ->
-    ScanGInv L (8 * st + k) ->
-    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
-    exists r7' r9',
-      lp_run (12 * d)
-        (ScanG L st (k + d) (8 * st + k) r7 r9) =
-      ScanG L st (k + d) (8 * st + k + d) r7' r9'.
-Proof.
-  induction d as [|d IH]; intros k L st r7 r9 Hst Hkd Hinv Hall.
-  - exists r7, r9.
-    replace (k + 0) with k by lia.
-    replace (8 * st + k + 0) with (8 * st + k) by lia.
-    replace (12 * 0) with 0 by lia.
-    rewrite lp_run_zero. reflexivity.
-  - assert (Hk : k < 8) by lia.
-    assert (Hne : (8 * st + k) mod 8 <> k + S d).
-    { rewrite (mod8_add st k Hk). lia. }
-    assert (Hj1 : 8 * st + k + 1 < 184) by lia.
-    destruct (ScanG_cycle_run_symbol_mismatch L st (k + S d)
-      (8 * st + k) r7 r9 Hinv (div8_add st k Hk) Hne Hj1)
-      as [r7' [r9' Hrun]].
-    assert (Hinv1 : ScanGInv L (8 * st + (k + 1))).
-    { replace (8 * st + (k + 1)) with (8 * st + k + 1) by lia.
-      apply (ScanGInv_of_all L (8 * st + k) (8 * st + k + 1));
-        [exact Hinv|exact Hall|lia]. }
-    destruct (IH (k + 1) L st r7' r9' Hst ltac:(lia) Hinv1 Hall)
-      as [r7'' [r9'' Hsearch]].
-    exists r7'', r9''.
-    assert (Hfuel : 12 * S d = 12 + 12 * d) by lia.
-    rewrite Hfuel.
-    rewrite (lp_run_add 12 (12 * d)
-      (ScanG L st (k + S d) (8 * st + k) r7 r9)).
-    2: { rewrite Hrun.
-         apply (ScanG_halted L st (k + S d) (8 * st + k + 1) r7' r9'). }
-    rewrite Hrun.
-    replace (k + S d) with (k + 1 + d) by lia.
-    replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
-    exact Hsearch.
-Qed.
-
-Lemma ScanG_search_row_run :
-  forall L st s r7 r9,
-    st < 23 -> s < 8 -> 8 * st + s < 184 ->
-    ScanGInv L 0 ->
-    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
-    exists r7' r9',
-      lp_run (9 * (8 * st) + 12 * s)
-        (ScanG L st s 0 r7 r9) =
-      ScanG L st s (8 * st + s) r7' r9'.
-Proof.
-  intros L st s r7 r9 Hst Hs Hj Hinv Hall.
-  assert (Hskip : forall k, k < 8 * st -> (0 + k) / 8 <> st).
-  { intros k Hk. apply div8_ne_of_lt. exact Hk. }
-  assert (Hbound : 0 + 8 * st < 184) by lia.
-  destruct (ScanG_skip_mismatch_run (8 * st) L st s 0 r7 r9
-    Hbound Hskip Hinv Hall) as [r7' [r9' Hskiprun]].
-  assert (Hinv0 : ScanGInv L (8 * st + 0)).
-  { replace (8 * st + 0) with (0 + 8 * st) by lia.
-    apply (ScanGInv_of_all L 0 (0 + 8 * st));
-      [exact Hinv|exact Hall|lia]. }
-  destruct (ScanG_search_row_from_run s 0 L st r7' r9'
-    Hst ltac:(lia) Hinv0 Hall) as [r7'' [r9'' Hsearch]].
-  exists r7'', r9''.
-  rewrite (lp_run_add (9 * (8 * st)) (12 * s)
-    (ScanG L st s 0 r7 r9)).
-  2: { rewrite Hskiprun.
-       apply (ScanG_halted L st s (0 + 8 * st) r7' r9'). }
-  rewrite Hskiprun.
-  replace (0 + 8 * st) with (8 * st + 0) by lia.
-  replace (0 + s) with s in Hsearch by lia.
-  replace (8 * st + 0 + s) with (8 * st + s) in Hsearch by lia.
-  exact Hsearch.
 Qed.
 
 Print Assumptions ScanG_search_run.
