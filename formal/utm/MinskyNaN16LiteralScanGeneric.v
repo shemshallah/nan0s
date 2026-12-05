@@ -225,7 +225,8 @@ Proof.
     assert (H184 : 184%N = N.of_nat 184) by (vm_compute; reflexivity).
     rewrite H184 in E.
     apply (f_equal N.to_nat) in E.
-    rewrite Nat2N.id, Nat2N.id in E. lia. }
+    rewrite Nat2N.id, Nat2N.id in E.
+    subst j. exact (Nat.lt_irrefl 184 (SGI_j L 184 H)). }
   rewrite Heq. reflexivity.
 Qed.
 
