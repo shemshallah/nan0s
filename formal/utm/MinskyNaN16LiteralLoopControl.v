@@ -310,8 +310,8 @@ Proof.
     rewrite Heqb.
     destruct (N.ltb (N.of_nat (S n)) 1%N) eqn:E.
     + apply N.ltb_lt in E.
-      apply (f_equal N.to_nat) in E.
-      rewrite Nat2N.id, Nat2N.id in E. cbn in E. lia.
+      apply N_lt_to_nat_lt in E.
+      rewrite Nat2N.id in E. cbn in E. lia.
     + reflexivity.
   - split.
     + apply (TestState_halted L (S n) H).
