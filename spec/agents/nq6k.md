@@ -1,7 +1,7 @@
 # nq6k — byte-addressed Q6_K dequantization
 
-Status: dequantization implemented and gated (2026-12-04).  Dot/GEMV and GGUF
-conversion remain.
+Status: dequantization, dot and 2-row GEMV implemented and gated (2026-12-04).
+GGUF dtype 14 and model wiring remain.
 
 Files:
 
@@ -43,9 +43,17 @@ O
 nq6k: PASS (byte-addressed Q6_K, both groups, four parts, signed scales, 256-boundary NaN)
 ```
 
+## Dot and GEMV
+
+`nq6k_dot256` accumulates in `i=0..255` order in the same way as the Q4_K
+reference.  `nq6k_gemv` takes an explicit **row stride** in bytes because a
+raw Q6_K block is 210 bytes while a converted/padded scratch block is 212.
+`tools/nq6k_dot_gate.sh` proves all-ones `-1820.0`, alternating `764.0`, ramp
+`1104.0`, and a 2-row GEMV returning `-1820/-1820` with stride 212.
+
 ## Remaining
 
-1. `nq6k_dot256`/`nq6k_gemv` with exact accumulation.
-2. GGUF dtype 14 parse/copy; the block stride stays 210 bytes, so the tensor
-   view must carry a byte base.
-3. Wire Q6_K into `nmod_gemv_gguf` and a real Q4_K_M/Q6_K model.
+1. GGUF dtype 14 parse/copy; the block stride stays 210 bytes, so the tensor
+   view must carry a byte base and the copied 212-byte scratch slot keeps the
+   stride explicit.
+2. Wire Q6_K into `nmod_gemv_gguf` and a real Q4_K_M/Q6_K model.

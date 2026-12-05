@@ -48,6 +48,8 @@
 ;   nq4_1_gemv r1=blocks r2=rows r3=acts r4=out -> 0/-1
 ;   nq4k_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 256)
 ;   nq6k_dequant r1=byte address r2=index -> r1=f32 bits (NaN if index >= 256)
+;   nq6k_dot256 r1=byte address r2=acts -> r1=f32 dot bits
+;   nq6k_gemv r1=byte address r2=rows r3=acts r4=out r5=stride bytes -> 0/-1
 ;   nq4k_dot256 r1=block r2=acts -> r1=f32 dot bits
 ;   nq4k_gemv r1=blocks r2=rows r3=acts r4=out -> 0/-1
 ;   nq8_dequant r1=block r2=index -> r1=f32 bits (NaN if index >= 32)
@@ -722,6 +724,85 @@ nq6k_q:
 nq6k_bad:
   LA r1,0x7FC00000
 nq6k_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; nq6k_dot256 r1=byte address r2=acts -> f32 dot bits.  Exact reference
+; accumulation in i=0..255 order.
+nq6k_dot256:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+140
+  ST r2,r0,#NQ_TMP+141
+  ST r0,r0,#NQ_TMP+142
+  ST r0,r0,#NQ_TMP+143
+nq6k_dt_l:
+  LD r4,r0,#NQ_TMP+142
+  MOVI r5,256
+  CMP r4,r5
+  JMP[GE] @nq6k_dt_done
+  LD r1,r0,#NQ_TMP+140
+  LD r2,r0,#NQ_TMP+142
+  CALL @nq6k_dequant
+  ST r1,r0,#NQ_TMP+144
+  LD r2,r0,#NQ_TMP+141
+  LD r3,r0,#NQ_TMP+142
+  ADD r2,r2,r3
+  LD r2,r2,0
+  LD r1,r0,#NQ_TMP+144
+  FMUL r1,r1,r2
+  LD r2,r0,#NQ_TMP+143
+  FADD r2,r2,r1
+  ST r2,r0,#NQ_TMP+143
+  LD r4,r0,#NQ_TMP+142
+  ADD r4,r4,r13
+  ST r4,r0,#NQ_TMP+142
+  JMP @nq6k_dt_l
+nq6k_dt_done:
+  LD r1,r0,#NQ_TMP+143
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nq6k_gemv r1=byte address r2=rows r3=acts r4=out r5=stride bytes -> 0/-1
+nq6k_gemv:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+150
+  ST r2,r0,#NQ_TMP+151
+  ST r3,r0,#NQ_TMP+152
+  ST r4,r0,#NQ_TMP+153
+  ST r5,r0,#NQ_TMP+154
+  CMP r2,r0
+  JMP[LE] @nq6k_g_bad
+  ST r0,r0,#NQ_TMP+155
+nq6k_g_l:
+  LD r4,r0,#NQ_TMP+155
+  LD r5,r0,#NQ_TMP+151
+  CMP r4,r5
+  JMP[GE] @nq6k_g_ok
+  LD r1,r0,#NQ_TMP+150
+  LD r2,r0,#NQ_TMP+154
+  MUL r3,r4,r2
+  ADD r1,r1,r3
+  LD r2,r0,#NQ_TMP+152
+  CALL @nq6k_dot256
+  LD r3,r0,#NQ_TMP+153
+  LD r4,r0,#NQ_TMP+155
+  ADD r3,r3,r4
+  ST r1,r3,0
+  LD r4,r0,#NQ_TMP+155
+  ADD r4,r4,r13
+  ST r4,r0,#NQ_TMP+155
+  JMP @nq6k_g_l
+nq6k_g_ok:
+  MOVI r1,0
+  JMP @nq6k_g_out
+nq6k_g_bad:
+  LA r1,0xFFFFFFFF
+nq6k_g_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
