@@ -1924,7 +1924,21 @@ Proof.
   - rewrite (SG1_pc L st s j r7 r9 H H0), (SG1_mem L st s j r7 r9).
     rewrite (SGI_code L j H 55 ltac:(lia)). reflexivity.
   - rewrite (SG1_pc L st s j r7 r9 H H0). reflexivity.
-  - unfold LPInstrSide. repeat split; lia.
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma SG2_k_neq3 :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lp_k (SG2 L st s j r7 r9) <> 3.
+Proof.
+  intros. rewrite (SG2_k L st s j r7 r9 H H0).
+  destruct (N.eqb (N.of_nat (j mod 8)) (N.of_nat s)) eqn:E.
+  - destruct (N.ltb (N.of_nat (j mod 8)) (N.of_nat s)) eqn:E2.
+    + cbn. intro H3. apply N.eqb_eq in E. apply N.ltb_lt in E2.
+      rewrite E in E2. exact (N.lt_irrefl _ E2).
+    + cbn. intro H3. discriminate H3.
+  - destruct (N.ltb (N.of_nat (j mod 8)) (N.of_nat s)) eqn:E2;
+      cbn; intro H3; discriminate H3.
 Qed.
 
 Lemma SG2_safe :
@@ -1936,7 +1950,7 @@ Proof.
   - rewrite (SG2_pc L st s j r7 r9 H H0), (SG2_mem L st s j r7 r9).
     rewrite (SGI_code L j H 56 ltac:(lia)). reflexivity.
   - rewrite (SG2_pc L st s j r7 r9 H H0). reflexivity.
-  - apply LPInstrSide_cmp; lia.
+  - apply LPInstrSide_jmp. apply (SG2_k_neq3 L st s j r7 r9 H H0).
 Qed.
 
 Lemma SG3_safe_miss :
