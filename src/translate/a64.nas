@@ -187,3 +187,32 @@ a64_emit_fadd4:
   RET
 afa_ret:
 .word 0
+
+; r1 = imm16, r3 = Rd, r4 = shift (0,16,32,48)
+a64_emit_movk:
+  ST r15,r0,@amk_ret
+  ST r1,r0,@amk_imm
+  ST r3,r0,@amk_rd
+  ST r4,r0,@amk_sh
+  MOVI r1,0x0000
+  MOVHI r1,0xF280
+  LD r5,r0,@amk_imm
+  SHL r5,r5,5
+  BOOL.14 r1,r1,r5
+  LD r5,r0,@amk_sh
+  SHR r5,r5,4
+  SHL r5,r5,21
+  BOOL.14 r1,r1,r5
+  LD r5,r0,@amk_rd
+  BOOL.14 r1,r1,r5
+  CALL @common_emit32
+  LD r15,r0,@amk_ret
+  RET
+amk_ret:
+.word 0
+amk_imm:
+.word 0
+amk_rd:
+.word 0
+amk_sh:
+.word 0
