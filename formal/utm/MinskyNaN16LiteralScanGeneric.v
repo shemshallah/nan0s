@@ -1691,6 +1691,89 @@ Proof.
   apply ScanG_out.
 Qed.
 
+Lemma SG5_regN7_eq_SG3 :
+  forall L st s j r7 r9,
+    lget_regN (lp_reg (SG5 L st s j r7 r9)) 7 =
+    lget_regN (lp_reg (SG3 L st s j r7 r9)) 7.
+Proof.
+  intros. unfold SG5, SG4.
+  rewrite lp_exec_jmp_regN, (lp_exec_add_regN_neq _ 8 8 13 7) by lia.
+  reflexivity.
+Qed.
+
+Lemma SG5_regN_of_L :
+  forall L st s j r7 r9 i,
+    ScanGInv L j ->
+    i <> 1 -> i <> 4 -> i <> 8 -> i <> 7 -> i <> 9 ->
+    lget_regN (lp_reg (SG5 L st s j r7 r9)) i = lget_regN (lp_reg L) i.
+Proof.
+  intros. unfold SG5, SG4, SG3, SG2, SG1,
+    ScanG7, ScanG6, ScanG5, ScanG4, ScanG3, ScanG2, ScanG1.
+  rewrite lp_exec_jmp_regN, lp_exec_add_regN_neq by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite lp_exec_ld_regN_neq by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite lp_exec_ld_regN_neq by lia.
+  rewrite lp_exec_add_regN_neq by lia.
+  rewrite lp_exec_shl_regN_neq by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  apply (ScanG_regN_of_L L st s j r7 r9 i H0 H1 H2 H3 H4).
+Qed.
+
+Lemma SG5_eq_ScanG_succ :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st -> j mod 8 <> s ->
+    j + 1 < 184 ->
+    SG5 L st s j r7 r9 =
+    ScanG L st s (j + 1)
+      (lget_regN (lp_reg (SG3 L st s j r7 r9)) 7)
+      (lget_regN (lp_reg (SG3 L st s j r7 r9)) 9).
+Proof.
+  intros L st s j r7 r9 H Hmatch Hne Hj1.
+  apply lp_state_eq.
+  - rewrite (SG5_pc L st s j r7 r9 H Hmatch Hne). rewrite ScanG_pc. reflexivity.
+  - apply reg_ext.
+    + rewrite (SG5_length L st s j r7 r9 (SGI_len L j H)).
+      rewrite (ScanG_length L st s (j+1)
+        (lget_regN (lp_reg (SG3 L st s j r7 r9)) 7)
+        (lget_regN (lp_reg (SG3 L st s j r7 r9)) 9)
+        (SGI_len L j H)).
+      reflexivity.
+    + intro i.
+      destruct (Nat.eq_dec i 1) as [-> | Hi1].
+      * rewrite (SG5_regN1 L st s j r7 r9 H).
+        rewrite (ScanG_regN1_len L st s (j+1) _ _ (SGI_len L j H)).
+        reflexivity.
+      * destruct (Nat.eq_dec i 4) as [-> | Hi4].
+        -- rewrite (SG5_regN4 L st s j r7 r9 H).
+           rewrite (ScanG_regN4_len L st s (j+1) _ _ (SGI_len L j H)).
+           reflexivity.
+        -- destruct (Nat.eq_dec i 8) as [-> | Hi8].
+           ++ rewrite (SG5_regN8 L st s j r7 r9 H).
+              rewrite (ScanG_regN8_len L st s (j+1) _ _ (SGI_len L j H)).
+              reflexivity.
+           ++ destruct (Nat.eq_dec i 7) as [-> | Hi7].
+              ** rewrite (SG5_regN7_eq_SG3 L st s j r7 r9).
+                 rewrite (ScanG_regN7_len L st s (j+1) _ _ (SGI_len L j H)).
+                 reflexivity.
+              ** destruct (Nat.eq_dec i 9) as [-> | Hi9].
+                 --- rewrite (SG5_regN9 L st s j r7 r9 H Hmatch).
+                     rewrite (ScanG_regN9_len L st s (j+1) _ _ (SGI_len L j H)).
+                     rewrite (SG3_regN9 L st s j r7 r9 H Hmatch).
+                     reflexivity.
+                 --- rewrite (SG5_regN_of_L L st s j r7 r9 i H
+                       Hi1 Hi4 Hi8 Hi7 Hi9).
+                     symmetry.
+                     apply (ScanG_regN_of_L L st s (j+1)
+                       (lget_regN (lp_reg (SG3 L st s j r7 r9)) 7)
+                       (lget_regN (lp_reg (SG3 L st s j r7 r9)) 9)
+                       i Hi1 Hi4 Hi8 Hi7 Hi9).
+  - rewrite (SG5_mem L st s j r7 r9). rewrite ScanG_mem. reflexivity.
+  - rewrite (SG5_k L st s j r7 r9 H). symmetry. apply ScanG_k.
+  - rewrite (SG5_halted L st s j r7 r9). symmetry. apply ScanG_halted.
+  - rewrite (SG5_out L st s j r7 r9). symmetry. apply ScanG_out.
+Qed.
+
 Print Assumptions SG3_pc_eq.
 Print Assumptions SG3_pc_neq.
 Print Assumptions SG5_pc.
+Print Assumptions SG5_eq_ScanG_succ.
