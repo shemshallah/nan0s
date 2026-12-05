@@ -1935,3 +1935,148 @@ Print Assumptions action_move2_run.
 
 Print Assumptions writeback_halt0_run.
 Print Assumptions writeback_halt1_run.
+
+Lemma A6_regN11_gen :
+  forall L, lget_regN (lp_reg (A6 L)) 11 = lget_regN (lp_reg L) 11.
+Proof.
+  intros. unfold A6, A5, A4, A3.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 0 11) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 3 11) by lia.
+  unfold A2. rewrite lp_exec_st_regN.
+  unfold A1. rewrite (lp_exec_ld_regN_neq _ 9 7 2 11) by lia.
+  reflexivity.
+Qed.
+
+Lemma A6_regN13_gen :
+  forall L, lget_regN (lp_reg (A6 L)) 13 = lget_regN (lp_reg L) 13.
+Proof.
+  intros. unfold A6, A5, A4, A3.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 0 13) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 3 13) by lia.
+  unfold A2. rewrite lp_exec_st_regN.
+  unfold A1. rewrite (lp_exec_ld_regN_neq _ 9 7 2 13) by lia.
+  reflexivity.
+Qed.
+
+Lemma DL2_regN11_gen :
+  forall L, lget_regN (lp_reg (DL2 L)) 11 = lget_regN (lp_reg L) 11.
+Proof.
+  intros. unfold DL2, DL1.
+  rewrite lp_exec_jmp_regN.
+  rewrite (lp_exec_sub_regN_neq _ 2 2 13 11) by lia.
+  apply A6_regN11_gen.
+Qed.
+
+Lemma DL2_regN13_gen :
+  forall L, lget_regN (lp_reg (DL2 L)) 13 = lget_regN (lp_reg L) 13.
+Proof.
+  intros. unfold DL2, DL1.
+  rewrite lp_exec_jmp_regN.
+  rewrite (lp_exec_sub_regN_neq _ 2 2 13 13) by lia.
+  apply A6_regN13_gen.
+Qed.
+
+Lemma DM_regN11_gen :
+  forall L, lget_regN (lp_reg (DM L)) 11 = lget_regN (lp_reg L) 11.
+Proof.
+  intros. unfold DM, DR3, DR2, DR1.
+  rewrite lp_exec_jmp_regN, lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 2 11) by lia.
+  apply A6_regN11_gen.
+Qed.
+
+Lemma DM_regN13_gen :
+  forall L, lget_regN (lp_reg (DM L)) 13 = lget_regN (lp_reg L) 13.
+Proof.
+  intros. unfold DM, DR3, DR2, DR1.
+  rewrite lp_exec_jmp_regN, lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 2 13) by lia.
+  apply A6_regN13_gen.
+Qed.
+
+Lemma DR4_regN11_gen :
+  forall L, lget_regN (lp_reg (DR4 L)) 11 = lget_regN (lp_reg L) 11.
+Proof.
+  intros. unfold DR4.
+  rewrite (lp_exec_add_regN_neq _ 2 2 13 11) by lia.
+  unfold DR3, DR2, DR1.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 2 11) by lia.
+  apply A6_regN11_gen.
+Qed.
+
+Lemma DR4_regN13_gen :
+  forall L, lget_regN (lp_reg (DR4 L)) 13 = lget_regN (lp_reg L) 13.
+Proof.
+  intros. unfold DR4.
+  rewrite (lp_exec_add_regN_neq _ 2 2 13 13) by lia.
+  unfold DR3, DR2, DR1.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 2 13) by lia.
+  apply A6_regN13_gen.
+Qed.
+
+Lemma W7_code : forall X j nh, WriteInv X j nh -> CodeOKm (lp_mem (W7 X)).
+Proof.
+  intros. rewrite (W7_mem X), <- (W6_mem X).
+  exact (W6_code X j nh H).
+Qed.
+
+Lemma W7_regN11 :
+  forall X, lget_regN (lp_reg (W7 X)) 11 = lget_regN (lp_reg X) 11.
+Proof.
+  intros. unfold W7, W6, W5, W4, W3, W2, W1.
+  rewrite lp_exec_ret_regN, lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 5 11) by lia.
+  rewrite lp_exec_st_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 4 11) by lia.
+  rewrite lp_exec_st_regN.
+  reflexivity.
+Qed.
+
+Lemma W7_regN13 :
+  forall X, lget_regN (lp_reg (W7 X)) 13 = lget_regN (lp_reg X) 13.
+Proof.
+  intros. unfold W7, W6, W5, W4, W3, W2, W1.
+  rewrite lp_exec_ret_regN, lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 5 13) by lia.
+  rewrite lp_exec_st_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 4 13) by lia.
+  rewrite lp_exec_st_regN.
+  reflexivity.
+Qed.
+
+Lemma WH3_code : forall X j nh, WriteInv X j nh -> CodeOKm (lp_mem (WH3 X)).
+Proof.
+  intros. rewrite (WH3_mem X). exact (WH2_code X j nh H).
+Qed.
+
+Lemma WH3_regN11 :
+  forall X, lget_regN (lp_reg (WH3 X)) 11 = lget_regN (lp_reg X) 11.
+Proof.
+  intros. unfold WH3, WH2, WH1, W6, W5, W4, W3, W2, W1.
+  rewrite lp_exec_ret_regN, lp_exec_st_regN.
+  rewrite (lp_exec_movi_regN_neq _ 9 1 11) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 5 11) by lia.
+  rewrite lp_exec_st_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 4 11) by lia.
+  rewrite lp_exec_st_regN.
+  reflexivity.
+Qed.
+
+Lemma WH3_regN13 :
+  forall X, lget_regN (lp_reg (WH3 X)) 13 = lget_regN (lp_reg X) 13.
+Proof.
+  intros. unfold WH3, WH2, WH1, W6, W5, W4, W3, W2, W1.
+  rewrite lp_exec_ret_regN, lp_exec_st_regN.
+  rewrite (lp_exec_movi_regN_neq _ 9 1 13) by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 5 13) by lia.
+  rewrite lp_exec_st_regN.
+  rewrite (lp_exec_ld_regN_neq _ 9 7 4 13) by lia.
+  rewrite lp_exec_st_regN.
+  reflexivity.
+Qed.
