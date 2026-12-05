@@ -1128,6 +1128,20 @@ Proof.
   - apply LPInstrSide_cmp; lia.
 Qed.
 
+Lemma ScanG6_k_neq3 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_k (ScanG6 L st s j r7 r9) <> 3.
+Proof.
+  intros. rewrite (ScanG6_k L st s j r7 r9 H).
+  destruct (N.eqb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E.
+  - destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E2.
+    + cbn. intro H3. apply N.eqb_eq in E. apply N.ltb_lt in E2.
+      rewrite E in E2. exact (N.lt_irrefl _ E2).
+    + cbn. intro H3. discriminate H3.
+  - destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E2;
+      cbn; intro H3; discriminate H3.
+Qed.
+
 Lemma ScanG6_safe :
   forall L st s j r7 r9, ScanGInv L j ->
     lp_run_safe 1 (ScanG6 L st s j r7 r9) fixture_prog_full.
@@ -1138,13 +1152,7 @@ Proof.
     rewrite (SGI_code L j H 53 ltac:(lia)). reflexivity.
   - rewrite (ScanG6_pc L st s j r7 r9 H). reflexivity.
   - apply LPInstrSide_jmp.
-    rewrite (ScanG6_k L st s j r7 r9 H).
-    destruct (N.eqb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E;
-      destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E2;
-      cbn.
-    all: try (intro H; discriminate H).
-    intro H3. apply N.eqb_eq in E. apply N.ltb_lt in E2.
-    rewrite E in E2. exact (N.lt_irrefl _ E2).
+    apply (ScanG6_k_neq3 L st s j r7 r9 H).
 Qed.
 
 Lemma ScanG7_safe :
