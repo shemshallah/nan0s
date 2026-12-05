@@ -9,7 +9,7 @@
 ;                  r4=rows r5=acts r6=out -> 0/-1
 ;
 ; Supported families: Q4_0 (5-word), Q4_1 (6), Q5_0 (6), Q5_1 (7), Q8_0 (9),
-; Q4_K (36-word super-block).
+; Q4_K (36-word super-block), Q6_K (53-word padded slot).
 ; F32/F16/BF16 are rejected here; they use the plain element path, not a
 ; block conversion.  The tensor's view/abs range must be below 4 GiB for the
 ; current ngguf conversion.
@@ -55,10 +55,16 @@ nmod_gemv_gguf:
   MOVI r6,9
   CMP r5,r6
   JMP[EQ] @nmg_conv_q4k
+  MOVI r6,10
+  CMP r5,r6
+  JMP[EQ] @nmg_conv_q6k
   CALL @ngguf_blocks_to_nq4
   JMP @nmg_conv_done
 nmg_conv_q4k:
   CALL @ngguf_q4k_to_blocks
+  JMP @nmg_conv_done
+nmg_conv_q6k:
+  CALL @ngguf_q6k_to_blocks
 nmg_conv_done:
   CMP r1,r0
   JMP[LT] @nmg_fail
@@ -82,6 +88,9 @@ nmg_conv_done:
   MOVI r6,9
   CMP r5,r6
   JMP[EQ] @nmg_q4k
+  MOVI r6,10
+  CMP r5,r6
+  JMP[EQ] @nmg_q6k
   JMP @nmg_fail
 
 nmg_q4:
@@ -125,6 +134,15 @@ nmg_q4k:
   LD r3,r0,#NMG+4
   LD r4,r0,#NMG+5
   CALL @nq4k_gemv
+  JMP @nmg_done
+nmg_q6k:
+  LD r1,r0,#NMG+1
+  SHL r1,r1,2
+  LD r2,r0,#NMG+3
+  LD r3,r0,#NMG+4
+  LD r4,r0,#NMG+5
+  MOVI r5,212
+  CALL @nq6k_gemv
 nmg_done:
   CMP r1,r0
   JMP[NE] @nmg_fail

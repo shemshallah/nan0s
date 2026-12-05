@@ -74,9 +74,9 @@ artifact runs end-to-end and the proof is reproducible.
    super-block dequantization (6-bit scales/minima), then a dot/GEMV path;
    compare the dot product bit-for-bit against a scalar reference for
    Q4_K/Q6_K.  Q4_K dequantization, dot/GEMV, GGUF parse/copy and nmod dispatch are already
-gated (`nq4k_gate`, `nq4k_dot_gate`, `ngguf_q4k_gate`); Q6_K dequant/dot/GEMV are gated
-(`nq6k_gate`, `nq6k_dot_gate`), with fused dot, Q6_K GGUF dtype 14 and model
-wiring still open.
+gated (`nq4k_gate`, `nq4k_dot_gate`, `ngguf_q4k_gate`); Q6_K dequant/dot/GEMV, GGUF dtype 14 and nmod dispatch are gated
+(`nq6k_gate`, `nq6k_dot_gate`, `ngguf_q6k_gate`), with fused dot and
+full-model wiring still open.
 
 3. **`nattn_gqa_gate` — multi-head/GQA attention.**
    Two heads first (existing `nattn` contract), then 32 Q / 8 KV heads,

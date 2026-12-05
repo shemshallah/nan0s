@@ -24,6 +24,8 @@ r_q80:
   .word 0x4554474E,8
 r_q4k:
   .word 0x4554474E,12
+r_q6k:
+  .word 0x4554474E,14
 r_bf16:
   .word 0x4554474E,30
 r_bad:
@@ -79,6 +81,11 @@ main:
   MOVI r2,9
   MOVI r3,36
   MOVI r4,144
+  CALL @check
+  LA r1,@r_q6k
+  MOVI r2,10
+  MOVI r3,53
+  MOVI r4,210
   CALL @check
   LA r1,@r_bf16
   MOVI r2,8

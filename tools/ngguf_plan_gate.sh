@@ -45,4 +45,4 @@ got=$(cat "$T/out")
 [ "$(wc -c < "$T/out")" -eq 1 ] || fail "output is not exactly one byte"
 
 printf 'O\n'
-echo "ngguf_plan: PASS (Q4_0/Q4_1/Q5_0/Q5_1/Q8_0/Q4_K/F32/F16/BF16 dispatch, bad magic/dtype rejected)"
+echo "ngguf_plan: PASS (Q4_0/Q4_1/Q5_0/Q5_1/Q8_0/Q4_K/Q6_K/F32/F16/BF16 dispatch, bad magic/dtype rejected)"

@@ -1,7 +1,7 @@
 # nq6k — byte-addressed Q6_K dequantization
 
-Status: dequantization, dot and 2-row GEMV implemented and gated (2026-12-04).
-GGUF dtype 14 and model wiring remain.
+Status: dequantization, dot, 2-row GEMV, GGUF dtype 14 and nmod dispatch
+implemented and gated (2026-12-04).  Full-model wiring remains.
 
 Files:
 
@@ -51,9 +51,16 @@ raw Q6_K block is 210 bytes while a converted/padded scratch block is 212.
 `tools/nq6k_dot_gate.sh` proves all-ones `-1820.0`, alternating `764.0`, ramp
 `1104.0`, and a 2-row GEMV returning `-1820/-1820` with stride 212.
 
+## GGUF and model dispatch
+
+`ngguf_parse` recognizes dtype 14 and `ngguf_q6k_to_blocks` copies each
+210-byte block into a 53-word (212-byte) padded slot.  `nmod_gemv_gguf`
+dispatches family 10 with a 212-byte stride.  `tools/ngguf_q6k_gate.sh` proves
+dtype/blocks/offset/size, the padded copy, dot `-1820.0` and nmod dispatch
+`-1820.0`.
+
 ## Remaining
 
-1. GGUF dtype 14 parse/copy; the block stride stays 210 bytes, so the tensor
-   view must carry a byte base and the copied 212-byte scratch slot keeps the
-   stride explicit.
-2. Wire Q6_K into `nmod_gemv_gguf` and a real Q4_K_M/Q6_K model.
+1. Walk a real Q4_K_M/Q6_K model's tensor table with the Q4_0/Q4_1/Q4_K/Q6_K
+   dispatchers and per-row block counts.
+2. Fused Q6_K dequant/dot for throughput.
