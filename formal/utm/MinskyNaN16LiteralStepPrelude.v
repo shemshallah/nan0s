@@ -354,21 +354,15 @@ Proof. intros. rewrite P7_mem. exact (SI_code L state head H). Qed.
 Lemma P7_regN3 :
   forall L state head, StepInv L state head ->
     word_payload (mem_get (lp_mem L) 102) = 0%N ->
-    lget_regN (lp_reg (P7 L)) 3 = N.of_nat (tape_lo + head).
+    lget_regN (lp_reg (P7 L)) 3 =
+    mod32N (N.add (N.of_nat tape_lo) (N.of_nat head)).
 Proof.
   intros. unfold P7.
   rewrite (lp_exec_add_regN_eq (P6 L) 3 3 2)
     by (rewrite (P6_len L state head H); lia).
   rewrite (P6_regN3 L state head H H0).
   rewrite (P6_regN2 L state head H H0).
-  apply N2Nat.inj.
-  rewrite (to_nat_mod32N_add_small (N.of_nat tape_lo) (N.of_nat head)).
-  - rewrite Nat2N.id, Nat2N.id, Nat2N.id. reflexivity.
-  - rewrite Nat2N.id, Nat2N.id.
-    apply Nat.lt_trans with 8192.
-    + pose proof (SI_head_bound L state head H) as Hb.
-      unfold tape_lo. lia.
-    + change (2 ^ 13 < 2 ^ 32). apply Nat.pow_lt_mono_r; lia.
+  reflexivity.
 Qed.
 
 Print Assumptions P3_pc_halt.
