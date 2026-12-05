@@ -283,7 +283,7 @@ Proof.
 Qed.
 
 Lemma loop_sub_jmp_succ :
-  forall L n, 0 < n -> n < 2 ^ 32 -> AtCounter L (S n) ->
+  forall L n, 0 < n -> S n < 2 ^ 32 -> AtCounter L (S n) ->
     lp_run 2 L = TestState L /\
     lp_pc (TestState L) = 31 /\
     lp_halted (TestState L) = false /\
