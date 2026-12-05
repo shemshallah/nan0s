@@ -404,6 +404,7 @@ Agent rule:
 - [x] (nmodel) Compose a multi-token layer: nmod_attn_layer (per-token RMSNorm/Q/K/V, causal attention, Wo, residual) followed by per-token RMSNorm/gate/up/SwiGLU/down/residual; gated by nmod_layer_mt_gate (2 tokens, x=3/5). GQA and 30-layer real-model stacking remain; nmod_layer_mt_stack already gates 2-layer (3/5->4/6) and 30-layer (2/4->32/34) homogeneous stacks.
 - [x] (nmodel) Add a two-query-head / one-KV-head GQA sublayer: per-token Q1/Q2, shared K/V, two causal attention contexts, concat and Wo; also raise nmod_rmsnorm dim limit to 4096. Gated by nmod_gqa2_gate (model 64/head 32, x=2 -> 3). Full 9Q/3KV at dim 576 remains.
 - [x] (nmodel) Generalize GQA head grouping: n_q query heads with per-head Wq and n_kv shared K/V heads, group=n_q/n_kv, head-order concat and Wo; gated by nmod_gqa_gate (3 Q / 1 KV, model 96/head 32, x=2 -> 3). Multi-token transpose and real 9/3 dim 576 remain.
+- [x] (nmodel) Run real-shape 9 Q / 3 KV GQA: model 576, head 64, 9 Wq heads, 3 shared Wk/Wv heads, head-order concat and Wo; gated by nmod_gqa_9_3_gate (x=2 -> 3). Multi-token GQA transpose remains.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
