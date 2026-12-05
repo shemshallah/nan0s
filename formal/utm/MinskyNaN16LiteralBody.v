@@ -31,6 +31,10 @@ Proof. intros. reflexivity. Qed.
 Lemma zero_k_reg : forall L, lp_reg (zero_k L) = lp_reg L.
 Proof. intros. reflexivity. Qed.
 
+Lemma zero_k_regN :
+  forall L i, lget_regN (lp_reg (zero_k L)) i = lget_regN (lp_reg L) i.
+Proof. intros. reflexivity. Qed.
+
 Lemma zero_k_cmp_step :
   forall X Y,
     lp_pc X = 47 -> lp_pc Y = 47 ->
@@ -85,7 +89,7 @@ Proof.
                  symmetry. exact H9.
               ** rewrite (ScanG_regN_of_L (zero_k (SP11 L)) state sym 0 r7 r9 i
                    Hi1 Hi4 Hi8 Hi7 Hi9).
-                 cbn [zero_k]. reflexivity.
+                 symmetry. apply zero_k_regN.
 Qed.
 
 Lemma SP11_step_eq_ScanG :
