@@ -636,30 +636,35 @@ with the concrete scan/action body, then append the pc 34 `LD 15 0
 103; RET` exit.  This closes the control skeleton without pretending
 the step body is already available for arbitrary tape/head states.
 
-## Symbolic-head action prelude (kernel-checked)
+## Symbolic-head action block (kernel-checked)
 
-`MinskyNaN16LiteralActionPrelude.v` certifies the first six action
-instructions (pc 57..62) for an arbitrary row and head:
+`MinskyNaN16LiteralActionPrelude.v` certifies the action block
+(pc 57..78) for an arbitrary row and head:
 
 - `ActionInv` carries `r2 = head`, `r3 = tape_lo + head`, the code
   view, and the eight table fields of row `j`.
 - `A1..A6` write the row action bit to the symbolic tape address, load
-  the move field, compare it with zero, and reach pc 67 (move 0) or
-  pc 63 (move 1/2).
+  the move field, and reach pc 67 (move 0) or pc 63 (move 1/2).
 - `action_prelude_run` is the exact six-step run.
+- `action_move0_run`, `action_move1_run`, `action_move2_run` cover the
+  three direction branches, including the move-1 fall-through and the
+  `head ± 1` updates.
+- `writeback_common_run` writes head cell 101, next-state cell 100,
+  loads the halt field and reaches pc 78 or 76.
+- `writeback_halt0_run` returns to pc 32 in 7 steps;
+  `writeback_halt1_run` sets halt cell 102 and returns in 9 steps.
 
-This removes the initial-head constant (`4262`) from the action
-certificate.  The direction branch (move 1/2), head writeback, and the
-halt-flag branch remain.
+This removes the initial-head constant (`4262`) and the state-5 row
+restriction from the action certificate.
 
 ## Remaining work
 
-- Generalize the action certificates from rows 40..47 (state 5) to all
-  184 rows, including the move-1 fall-through at pc 66 and the
-  halt-flag branch at pc 76..77.  The generic row-field lemmas and
-  `ScanSt` above supply the table keys and the generalized head.
-- Prove the outer run100 loop (pc 32: `SUB 11 11 13; JMP pNE 31;
-  LD 15 0 103; RET`) for the 100 iterations.
+- Join the action block to a memory/head-parameterized scan head.  The
+  action side is now generic; the remaining bridge is the pc 36..47
+  step prelude and scan/search reuse for arbitrary memory/head, then
+  the concrete `BodyOK` instance.
+- The run100 control loop is already proved (`loop_iters_run`); only
+  the `BodyOK` instance remains to connect it.
 - Lift the run theorem to the universality statement.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
