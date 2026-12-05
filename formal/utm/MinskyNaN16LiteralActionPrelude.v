@@ -1476,6 +1476,108 @@ Proof.
   exact (wi_reg15 X j nh H).
 Qed.
 
+Lemma W1_step : forall X j nh, WriteInv X j nh -> lp_step X = W1 X.
+Proof.
+  intros. unfold lp_step, W1.
+  rewrite (wi_pc X j nh H), (wi_code X j nh H 70 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma W2_step : forall X j nh, WriteInv X j nh -> lp_step (W1 X) = W2 X.
+Proof.
+  intros. unfold lp_step, W2.
+  rewrite (W1_pc X j nh H), (W1_code X j nh H 71 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma W3_step : forall X j nh, WriteInv X j nh -> lp_step (W2 X) = W3 X.
+Proof.
+  intros. unfold lp_step, W3.
+  rewrite (W2_pc X j nh H), (W2_code X j nh H 72 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma W4_step : forall X j nh, WriteInv X j nh -> lp_step (W3 X) = W4 X.
+Proof.
+  intros. unfold lp_step, W4.
+  rewrite (W3_pc X j nh H), (W3_code X j nh H 73 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma W5_step : forall X j nh, WriteInv X j nh -> lp_step (W4 X) = W5 X.
+Proof.
+  intros. unfold lp_step, W5.
+  rewrite (W4_pc X j nh H), (W4_code X j nh H 74 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma W6_step : forall X j nh, WriteInv X j nh -> lp_step (W5 X) = W6 X.
+Proof.
+  intros. unfold lp_step, W6.
+  rewrite (W5_pc X j nh H), (W5_code X j nh H 75 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma writeback_common_run :
+  forall X j nh, WriteInv X j nh -> lp_run 6 X = W6 X.
+Proof.
+  intros X j nh H.
+  rewrite (lp_run_succ 5 X (wi_halted X j nh H)).
+  rewrite (W1_step X j nh H).
+  rewrite (lp_run_succ 4 (W1 X) (W1_halted X j nh H)).
+  rewrite (W2_step X j nh H).
+  rewrite (lp_run_succ 3 (W2 X) (W2_halted X j nh H)).
+  rewrite (W3_step X j nh H).
+  rewrite (lp_run_succ 2 (W3 X) (W3_halted X j nh H)).
+  rewrite (W4_step X j nh H).
+  rewrite (lp_run_succ 1 (W4 X) (W4_halted X j nh H)).
+  rewrite (W5_step X j nh H).
+  rewrite (lp_run_succ 0 (W5 X) (W5_halted X j nh H)).
+  rewrite (W6_step X j nh H).
+  reflexivity.
+Qed.
+
+Definition W7 (X : LPState) : LPState := lp_exec (W6 X) pRET.
+
+Lemma W7_pc : forall X j nh, WriteInv X j nh -> lp_pc (W7 X) = 32.
+Proof.
+  intros. unfold W7. rewrite lp_exec_ret_pc.
+  apply (reg15_of_N (W6 X) 32 (W6_reg15 X j nh H)).
+Qed.
+
+Lemma W7_halted : forall X j nh, WriteInv X j nh -> lp_halted (W7 X) = false.
+Proof.
+  intros. unfold W7. rewrite lp_exec_ret_halted. exact (W6_halted X j nh H).
+Qed.
+
+Lemma W7_len : forall X j nh, WriteInv X j nh -> List.length (lp_reg (W7 X)) = 16.
+Proof. intros. unfold W7. rewrite lp_exec_reg_length. exact (W6_len X j nh H). Qed.
+
+Lemma W7_mem : forall X, lp_mem (W7 X) = lp_mem (W3 X).
+Proof. intros. unfold W7. rewrite lp_exec_ret_mem, W6_mem. reflexivity. Qed.
+
+Lemma W7_step :
+  forall X j nh, WriteInv X j nh ->
+    nth 5 (nth j fixture_table []) 0 = 0 -> lp_step (W6 X) = W7 X.
+Proof.
+  intros X j nh H Hhalt. unfold lp_step, W7.
+  rewrite (W6_pc_halt0 X j nh H Hhalt).
+  rewrite (W6_code X j nh H 78 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma writeback_halt0_run :
+  forall X j nh, WriteInv X j nh ->
+    nth 5 (nth j fixture_table []) 0 = 0 ->
+    lp_run 7 X = W7 X.
+Proof.
+  intros X j nh H Hhalt.
+  rewrite (lp_run_add 6 1 X).
+  2: { rewrite (writeback_common_run X j nh H). exact (W6_halted X j nh H). }
+  rewrite (writeback_common_run X j nh H).
+  rewrite (lp_run_succ 0 (W6 X) (W6_halted X j nh H)).
+  apply (W7_step X j nh H Hhalt).
+Qed.
+
 Lemma A1_step : forall L j head, ActionInv L j head -> lp_step L = A1 L.
 Proof.
   intros L j head H. unfold lp_step, A1.
