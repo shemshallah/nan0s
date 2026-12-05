@@ -365,6 +365,174 @@ Proof.
   reflexivity.
 Qed.
 
+Definition P8 (L : LPState) : LPState := lp_exec (P7 L) (pLD 4 3 0).
+Definition P9 (L : LPState) : LPState := lp_exec (P8 L) (pMOVI 5 104).
+Definition P10 (L : LPState) : LPState := lp_exec (P9 L) (pMOVI 6 184).
+Definition P11 (L : LPState) : LPState := lp_exec (P10 L) (pMOVI 8 0).
+
+Lemma P8_pc : forall L state head, StepInv L state head ->
+  word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_pc (P8 L) = 44.
+Proof. intros. unfold P8. rewrite lp_exec_ld_pc, (P7_pc L state head H H0). reflexivity. Qed.
+
+Lemma P8_halted : forall L state head, StepInv L state head -> lp_halted (P8 L) = false.
+Proof. intros. unfold P8. rewrite lp_exec_ld_halted. exact (P7_halted L state head H). Qed.
+
+Lemma P8_len : forall L state head, StepInv L state head -> List.length (lp_reg (P8 L)) = 16.
+Proof. intros. unfold P8. rewrite lp_exec_reg_length. exact (P7_len L state head H). Qed.
+
+Lemma P8_mem : forall L, lp_mem (P8 L) = lp_mem L.
+Proof. intros. unfold P8. rewrite literal_lp_mem_pLD, P7_mem. reflexivity. Qed.
+
+Lemma P8_code : forall L state head, StepInv L state head -> CodeOKm (lp_mem (P8 L)).
+Proof. intros. rewrite P8_mem. exact (SI_code L state head H). Qed.
+
+Lemma P8_regN4 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P8 L)) 4 =
+    word_payload (mem_get (lp_mem L)
+      (N.to_nat (mod32N (N.add (N.of_nat tape_lo) (N.of_nat head))))).
+Proof.
+  intros. unfold P8.
+  rewrite (lp_exec_ld_regN_eq (P7 L) 4 3 0)
+    by (rewrite (P7_len L state head H); lia).
+  change (word_payload
+    (mem_get (lp_mem (P7 L)) (lget_reg (lp_reg (P7 L)) 3 + 0)) =
+    word_payload (mem_get (lp_mem L)
+      (N.to_nat (mod32N (N.add (N.of_nat tape_lo) (N.of_nat head)))))).
+  replace (lget_reg (lp_reg (P7 L)) 3 + 0)
+    with (lget_reg (lp_reg (P7 L)) 3) by lia.
+  unfold lget_reg. rewrite (P7_regN3 L state head H H0).
+  rewrite P7_mem. reflexivity.
+Qed.
+
+Lemma P9_pc : forall L state head, StepInv L state head ->
+  word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_pc (P9 L) = 45.
+Proof. intros. unfold P9. rewrite lp_exec_movi_pc, (P8_pc L state head H H0). reflexivity. Qed.
+
+Lemma P9_halted : forall L state head, StepInv L state head -> lp_halted (P9 L) = false.
+Proof. intros. unfold P9. rewrite lp_exec_movi_halted. exact (P8_halted L state head H). Qed.
+
+Lemma P9_len : forall L state head, StepInv L state head -> List.length (lp_reg (P9 L)) = 16.
+Proof. intros. unfold P9. rewrite lp_exec_reg_length. exact (P8_len L state head H). Qed.
+
+Lemma P10_pc : forall L state head, StepInv L state head ->
+  word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_pc (P10 L) = 46.
+Proof. intros. unfold P10. rewrite lp_exec_movi_pc, (P9_pc L state head H H0). reflexivity. Qed.
+
+Lemma P10_halted : forall L state head, StepInv L state head -> lp_halted (P10 L) = false.
+Proof. intros. unfold P10. rewrite lp_exec_movi_halted. exact (P9_halted L state head H). Qed.
+
+Lemma P10_len : forall L state head, StepInv L state head -> List.length (lp_reg (P10 L)) = 16.
+Proof. intros. unfold P10. rewrite lp_exec_reg_length. exact (P9_len L state head H). Qed.
+
+Lemma P11_pc : forall L state head, StepInv L state head ->
+  word_payload (mem_get (lp_mem L) 102) = 0%N -> lp_pc (P11 L) = 47.
+Proof. intros. unfold P11. rewrite lp_exec_movi_pc, (P10_pc L state head H H0). reflexivity. Qed.
+
+Lemma P11_halted : forall L state head, StepInv L state head -> lp_halted (P11 L) = false.
+Proof. intros. unfold P11. rewrite lp_exec_movi_halted. exact (P10_halted L state head H). Qed.
+
+Lemma P11_len : forall L state head, StepInv L state head -> List.length (lp_reg (P11 L)) = 16.
+Proof. intros. unfold P11. rewrite lp_exec_reg_length. exact (P10_len L state head H). Qed.
+
+Lemma P11_regN1 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P11 L)) 1 = N.of_nat state.
+Proof.
+  intros. unfold P11, P10, P9.
+  rewrite (lp_exec_movi_regN_neq _ 8 0 1) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 6 184 1) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 5 104 1) by lia.
+  unfold P8. rewrite (lp_exec_ld_regN_neq _ 4 3 0 1) by lia.
+  unfold P7, P6. rewrite (lp_exec_add_regN_neq _ 3 3 2 1) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 3 0 99 1) by lia.
+  unfold P5. rewrite (lp_exec_ld_regN_neq _ 2 0 101 1) by lia.
+  exact (P4_regN1 L state head H H0).
+Qed.
+
+Lemma P11_regN2 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P11 L)) 2 = N.of_nat head.
+Proof.
+  intros. unfold P11, P10, P9, P8, P7, P6, P5.
+  rewrite (lp_exec_movi_regN_neq _ 8 0 2) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 6 184 2) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 5 104 2) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 4 3 0 2) by lia.
+  rewrite (lp_exec_add_regN_neq _ 3 3 2 2) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 3 0 99 2) by lia.
+  exact (P5_regN2 L state head H H0).
+Qed.
+
+Lemma P11_regN3 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P11 L)) 3 =
+    mod32N (N.add (N.of_nat tape_lo) (N.of_nat head)).
+Proof.
+  intros. unfold P11, P10, P9, P8.
+  rewrite (lp_exec_movi_regN_neq _ 8 0 3) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 6 184 3) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 5 104 3) by lia.
+  rewrite (lp_exec_ld_regN_neq _ 4 3 0 3) by lia.
+  exact (P7_regN3 L state head H H0).
+Qed.
+
+Lemma P11_regN4 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P11 L)) 4 =
+    word_payload (mem_get (lp_mem L)
+      (N.to_nat (mod32N (N.add (N.of_nat tape_lo) (N.of_nat head))))).
+Proof.
+  intros. unfold P11, P10, P9.
+  rewrite (lp_exec_movi_regN_neq _ 8 0 4) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 6 184 4) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 5 104 4) by lia.
+  exact (P8_regN4 L state head H H0).
+Qed.
+
+Lemma P11_regN5 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P11 L)) 5 = 104%N.
+Proof.
+  intros. unfold P11, P10, P9.
+  rewrite (lp_exec_movi_regN_neq _ 8 0 5) by lia.
+  rewrite (lp_exec_movi_regN_neq _ 6 184 5) by lia.
+  rewrite (lp_exec_movi_regN_eq _ 5 104)
+    by (rewrite (P8_len L state head H); lia).
+  reflexivity.
+Qed.
+
+Lemma P11_regN6 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P11 L)) 6 = 184%N.
+Proof.
+  intros. unfold P11, P10.
+  rewrite (lp_exec_movi_regN_neq _ 8 0 6) by lia.
+  rewrite (lp_exec_movi_regN_eq _ 6 184)
+    by (rewrite (P9_len L state head H); lia).
+  reflexivity.
+Qed.
+
+Lemma P11_regN8 :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (P11 L)) 8 = 0%N.
+Proof.
+  intros. unfold P11.
+  rewrite (lp_exec_movi_regN_eq _ 8 0)
+    by (rewrite (P10_len L state head H); lia).
+  reflexivity.
+Qed.
+
 Print Assumptions P3_pc_halt.
 Print Assumptions P3_pc_run.
 Print Assumptions P7_regN3.
+Print Assumptions P11_regN1.
+Print Assumptions P11_regN4.
