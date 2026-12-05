@@ -673,6 +673,23 @@ memory:
 The scan search still needs a head parameterized by this memory and
 `r3` (the current `ScanSt` is tied to `S30`).
 
+## Memory-parameterized scan head (in progress)
+
+`MinskyNaN16LiteralScanGeneric.v` replaces the fixed `S30` base with
+`ScanG L st s j r7 r9`, which preserves the prelude's memory and
+`r2/r3/r5/r6/r13`:
+
+- `ScanG1..ScanG7` — index bound, address computation, row-state load
+  and the state comparison.  `ScanG7_pc_eq` reaches pc 54;
+  `ScanG7_pc_neq` reaches pc 79.
+- `ScanG8/ScanG9` — mismatch increment and return to pc 47, with
+  `r8 = j+1`.
+- All declarations compile and close assumptions.
+
+Remaining for the scan/search lift: prove the `ScanG9` frame equals the
+next `ScanG (j+1)`, then replay the symbol phase and the search
+induction over `ScanG`.
+
 ## Remaining work
 
 - Join the action block to a memory/head-parameterized scan head.  The
