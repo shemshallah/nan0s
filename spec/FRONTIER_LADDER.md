@@ -122,7 +122,7 @@ production hardware claim.
 | Bottleneck | Why it blocks frontier capability | Evidence |
 | --- | --- | --- |
 | Quant formats | real GGUFs are Q4_K/Q6_K, not only Q4_0/Q8_0 | `ngguf.nas` supports F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16; Q4_K and Q6_K dequant/dot/GEMV/GGUF paths gated (`nq4k_gate`, `nq4k_dot_gate`, `nq6k_gate`, `nq6k_dot_gate`, `ngguf_q4k_gate`, `ngguf_q6k_gate`) |
-| Attention | `nmod_attn` and the per-token Q/K/V sublayer cover multi-token causal attention; GQA (9 Q/3 KV) still open | `nmod_attn_gate` |
+| Attention | `nmod_attn`, the per-token Q/K/V sublayer and a two-Q/one-KV GQA sublayer are gated; full 9 Q/3 KV at dim 576 is still open | `nmod_attn_gate` |
 | Model stack | `nmodel_forward` is a tiny embedding/norm/projection gate; multi-block rows (32/256-weight) and shape-derived bpr/rows now gated (`nq_gemv_n`, `nq_gemv_n_256_gate`, `ngguf_shape_gate`) | `nmodel_gate` |
 | Network | no TCP/IP/HTTP/serving surface | no `src/lib` network stack |
 | Throughput | guest dispatch dominates; product cache is build-time only | `spec/BLOCK_CACHE.md`, `spec/FRONTIER_PERF.md` |

@@ -45,6 +45,7 @@
 .equ NMD_TMP    0x54E0
 
 .equ NMD_MAX_DIM  32
+.equ NMD_RMS_MAX  4096
 .equ NMD_MAX_VOC  64
 
 ; ---------------------------------------------------------------------------
@@ -59,7 +60,7 @@ nmod_rmsnorm:
   ST r5,r0,#NMD_TMP+4
   CMP r3,r0
   JMP[EQ] @nmod_rn_bad
-  MOVI r2,#NMD_MAX_DIM
+  MOVI r2,#NMD_RMS_MAX
   CMP r3,r2
   JMP[GT] @nmod_rn_bad
 

@@ -80,6 +80,8 @@ for f in $FILES; do
       add "nmod_attn_layer_gate" ;;
     src/lib/nmod_layer_mt.nas|src/tests/nmod_layer_mt*|tools/nmod_layer_mt*.sh)
       add "nmod_layer_mt_gate" ;;
+    src/lib/nmod_gqa2.nas|src/tests/nmod_gqa2*|tools/nmod_gqa2*.sh)
+      add "nmod_gqa2_gate" ;;
     src/tests/native64/mem64.c|src/native64/mem64_boot.S|tools/mem64_high_gate.sh)
       add "mem64_gate mem64_high_gate" ;;
     src/lib/ncc.nas|src/lib/ppexpr.nas|src/lib/mpp.nas|src/lib/wide*.nas|src/lib/vscanf.nas|src/lib/iso*.nas|src/lib/mathx.nas|src/prog/nasm0_tables.nas|src/tools/disasm.nas|src/tests/ctests/*|src/tests/ncc_*)

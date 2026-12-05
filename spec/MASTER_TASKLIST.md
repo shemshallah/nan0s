@@ -402,6 +402,7 @@ Agent rule:
 - [x] (nmodel) Add multi-token causal attention over f32 Q/K/V: QK^T/sqrt(dim), causal mask, f32 softmax, weighted V, 1..8 tokens; gated by nmod_attn_gate (causal 1.0/1.5/2.0/2.5, non-causal 2.5). Q/K/V projections and GQA remain.
 - [x] (nmodel) Wire per-token Q/K/V projections into multi-token attention: RMSNorm per token, nq4_gemv_n Q/K/V, nmod_attn causal context, Wo and residual; gated by nmod_attn_layer_gate (2 tokens, x=3/5). GQA and MLP composition remain.
 - [x] (nmodel) Compose a multi-token layer: nmod_attn_layer (per-token RMSNorm/Q/K/V, causal attention, Wo, residual) followed by per-token RMSNorm/gate/up/SwiGLU/down/residual; gated by nmod_layer_mt_gate (2 tokens, x=3/5). GQA and 30-layer real-model stacking remain; nmod_layer_mt_stack already gates 2-layer (3/5->4/6) and 30-layer (2/4->32/34) homogeneous stacks.
+- [x] (nmodel) Add a two-query-head / one-KV-head GQA sublayer: per-token Q1/Q2, shared K/V, two causal attention contexts, concat and Wo; also raise nmod_rmsnorm dim limit to 4096. Gated by nmod_gqa2_gate (model 64/head 32, x=2 -> 3). Full 9Q/3KV at dim 576 remains.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
