@@ -145,6 +145,14 @@ Proof.
   apply Nat.pow_lt_mono_r; lia.
 Qed.
 
+Lemma mod32N_succ_one :
+  forall n, n + 1 < 2 ^ 32 ->
+    mod32N (N.add (N.of_nat n) 1%N) = N.of_nat (n + 1).
+Proof.
+  intros. replace 1%N with (N.of_nat 1) by reflexivity.
+  apply mod32N_succ_small. exact H.
+Qed.
+
 Lemma head_succ_lt_two32 :
   forall head, head < 256 -> head + 1 < 2 ^ 32.
 Proof.
@@ -1088,7 +1096,7 @@ Proof.
   rewrite (DR3_regN2 L j head H).
   rewrite (DR3_regN13 L j head H).
   replace (N.of_nat 1) with 1%N by reflexivity.
-  rewrite (mod32N_succ_small head
+  rewrite (mod32N_succ_one head
     (head_succ_lt_two32 head (AI_head L j head H))).
   reflexivity.
 Qed.
