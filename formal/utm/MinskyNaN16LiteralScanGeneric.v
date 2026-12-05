@@ -1143,7 +1143,7 @@ Proof.
       destruct (N.ltb (N.of_nat (j / 8)) (N.of_nat st)) eqn:E2;
       cbn.
     all: try (intro H; discriminate H).
-    intro H. apply N.eqb_eq in E. apply N.ltb_lt in E2.
+    intro H3. apply N.eqb_eq in E. apply N.ltb_lt in E2.
     rewrite E in E2. exact (N.lt_irrefl _ E2).
 Qed.
 
