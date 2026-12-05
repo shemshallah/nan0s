@@ -1541,6 +1541,156 @@ Proof.
   - unfold SG4. rewrite lp_exec_add_k. apply pack_k_lt4.
 Qed.
 
+Lemma SG3_regN1 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (SG3 L st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold SG3. rewrite lp_exec_jmp_regN.
+  unfold SG2. rewrite lp_exec_cmp_regN.
+  unfold SG1. rewrite (lp_exec_ld_regN_neq _ 9 7 1 1) by lia.
+  apply (ScanG7_regN1 L st s j r7 r9 H).
+Qed.
+
+Lemma SG3_regN4 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (SG3 L st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold SG3. rewrite lp_exec_jmp_regN.
+  unfold SG2. rewrite lp_exec_cmp_regN.
+  unfold SG1. rewrite (lp_exec_ld_regN_neq _ 9 7 1 4) by lia.
+  apply (ScanG7_regN4 L st s j r7 r9 H).
+Qed.
+
+Lemma SG4_regN7 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (SG4 L st s j r7 r9)) 7 =
+    mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104)).
+Proof.
+  intros. unfold SG4.
+  rewrite (lp_exec_add_regN_neq _ 8 8 13 7) by lia.
+  apply (SG3_regN7 L st s j r7 r9 H).
+Qed.
+
+Lemma SG4_regN9 :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lget_regN (lp_reg (SG4 L st s j r7 r9)) 9 = N.of_nat (j mod 8).
+Proof.
+  intros. unfold SG4.
+  rewrite (lp_exec_add_regN_neq _ 8 8 13 9) by lia.
+  apply (SG3_regN9 L st s j r7 r9 H H0).
+Qed.
+
+Lemma SG4_regN1 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (SG4 L st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold SG4.
+  rewrite (lp_exec_add_regN_neq _ 8 8 13 1) by lia.
+  apply (SG3_regN1 L st s j r7 r9 H).
+Qed.
+
+Lemma SG4_regN4 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (SG4 L st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold SG4.
+  rewrite (lp_exec_add_regN_neq _ 8 8 13 4) by lia.
+  apply (SG3_regN4 L st s j r7 r9 H).
+Qed.
+
+Lemma SG4_k :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_k (SG4 L st s j r7 r9) = 0.
+Proof.
+  intros. unfold SG4. rewrite lp_exec_add_k.
+  rewrite (SG3_regN8 L st s j r7 r9 H).
+  rewrite (SG3_regN13 L st s j r7 r9 H).
+  apply (scan_add_k_zero_184 j (SGI_j L j H)).
+Qed.
+
+Lemma SG4_length' :
+  forall L st s j r7 r9, List.length (lp_reg L) = 16 ->
+    List.length (lp_reg (SG4 L st s j r7 r9)) = 16.
+Proof. intros. exact (SG4_length L st s j r7 r9 H). Qed.
+
+Lemma SG5_halted :
+  forall L st s j r7 r9, lp_halted (SG5 L st s j r7 r9) = false.
+Proof. intros. unfold SG5. rewrite lp_exec_jmp_halted. apply SG4_halted. Qed.
+
+Lemma SG5_length :
+  forall L st s j r7 r9, List.length (lp_reg L) = 16 ->
+    List.length (lp_reg (SG5 L st s j r7 r9)) = 16.
+Proof.
+  intros. unfold SG5. rewrite lp_exec_reg_length.
+  apply SG4_length. exact H.
+Qed.
+
+Lemma SG5_mem :
+  forall L st s j r7 r9, lp_mem (SG5 L st s j r7 r9) = lp_mem L.
+Proof. intros. unfold SG5. rewrite literal_lp_mem_pJMP, SG4_mem. reflexivity. Qed.
+
+Lemma SG5_regN8 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (SG5 L st s j r7 r9)) 8 = N.of_nat (j + 1).
+Proof.
+  intros. unfold SG5. rewrite lp_exec_jmp_regN.
+  apply (SG4_regN8 L st s j r7 r9 H).
+Qed.
+
+Lemma SG5_regN7 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (SG5 L st s j r7 r9)) 7 =
+    mod32N (N.add (shl32N (N.of_nat j) 3) (N.of_nat 104)).
+Proof.
+  intros. unfold SG5. rewrite lp_exec_jmp_regN.
+  apply (SG4_regN7 L st s j r7 r9 H).
+Qed.
+
+Lemma SG5_regN9 :
+  forall L st s j r7 r9, ScanGInv L j -> j / 8 = st ->
+    lget_regN (lp_reg (SG5 L st s j r7 r9)) 9 = N.of_nat (j mod 8).
+Proof.
+  intros. unfold SG5. rewrite lp_exec_jmp_regN.
+  apply (SG4_regN9 L st s j r7 r9 H H0).
+Qed.
+
+Lemma SG5_regN1 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (SG5 L st s j r7 r9)) 1 = N.of_nat st.
+Proof.
+  intros. unfold SG5. rewrite lp_exec_jmp_regN.
+  apply (SG4_regN1 L st s j r7 r9 H).
+Qed.
+
+Lemma SG5_regN4 :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lget_regN (lp_reg (SG5 L st s j r7 r9)) 4 = N.of_nat s.
+Proof.
+  intros. unfold SG5. rewrite lp_exec_jmp_regN.
+  apply (SG4_regN4 L st s j r7 r9 H).
+Qed.
+
+Lemma SG5_k :
+  forall L st s j r7 r9, ScanGInv L j ->
+    lp_k (SG5 L st s j r7 r9) = 0.
+Proof.
+  intros. unfold SG5. rewrite lp_exec_jmp_k.
+  apply (SG4_k L st s j r7 r9 H).
+Qed.
+
+Lemma SG5_out :
+  forall L st s j r7 r9, lp_out (SG5 L st s j r7 r9) = lp_out L.
+Proof.
+  intros. unfold SG5, SG4, SG3, SG2, SG1,
+    ScanG7, ScanG6, ScanG5, ScanG4, ScanG3, ScanG2, ScanG1.
+  rewrite lp_exec_jmp_out, lp_exec_add_out, lp_exec_jmp_out,
+    lp_exec_cmp_out, lp_exec_ld_out,
+    lp_exec_jmp_out, lp_exec_cmp_out, lp_exec_ld_out,
+    lp_exec_add_out, lp_exec_shl_out, lp_exec_jmp_out,
+    lp_exec_cmp_out.
+  apply ScanG_out.
+Qed.
+
 Print Assumptions SG3_pc_eq.
 Print Assumptions SG3_pc_neq.
 Print Assumptions SG5_pc.
