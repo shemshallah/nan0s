@@ -297,7 +297,7 @@ Proof.
     rewrite (lp_run_succ 0 (SubState L) (SubState_halted L (S n) H)).
     apply (TestState_step L (S n) H). }
   assert (Hsub : sub32N (N.of_nat (S n)) 1%N = N.of_nat (S n - 1)).
-  { apply sub32N_pred; lia. }
+  { apply (sub32N_pred (S n)); lia. }
   split; [exact Hrun|].
   split.
   - rewrite (TestState_pc L (S n) H).
