@@ -185,7 +185,7 @@ Lemma TestState_pc :
 Proof.
   intros. unfold TestState. rewrite lp_exec_jmp_pc.
   rewrite (SubState_pc L n H).
-  rewrite lp_exec_sub_k.
+  unfold SubState. rewrite lp_exec_sub_k.
   rewrite (AtCounter_regN11 L n H).
   rewrite (AtCounter_regN13 L n H).
   reflexivity.
