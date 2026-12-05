@@ -139,6 +139,12 @@ Proof. intros L j head H. unfold ActionInv in H. tauto. Qed.
 Lemma AI_head : forall L j head, ActionInv L j head -> head < 256.
 Proof. intros L j head H. unfold ActionInv in H. tauto. Qed.
 
+Lemma two32_gt_256 : 256 < 2 ^ 32.
+Proof.
+  change (2 ^ 8 < 2 ^ 32).
+  apply Nat.pow_lt_mono_r; lia.
+Qed.
+
 Lemma reg7_of_N :
   forall L j, lget_regN (lp_reg L) 7 = N.of_nat (j * 8 + 104) ->
     lget_reg (lp_reg L) 7 = j * 8 + 104.
@@ -564,7 +570,7 @@ Proof.
   replace (N.of_nat 1) with 1%N by reflexivity.
   rewrite (sub32N_pred head Hpos
     (Nat.lt_trans head 256 (2 ^ 32)
-      (AI_head L j head H) ltac:(vm_compute; lia))).
+      (AI_head L j head H) two32_gt_256)).
   reflexivity.
 Qed.
 
