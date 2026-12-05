@@ -14,6 +14,10 @@ No C, no host code, no vector widening; it is still the exact scalar
 reference.  The arithmetic order is unchanged, so the existing `nq4_gate`
 and all Q4 users pass bit-for-bit.
 
+Q4_1, Q5_0, Q5_1 and Q8_0 dots are also unrolled now.  Their exact gates
+remain green (`nq4_1_dot_gate`, `nq5_gate`, `nq4_gate`).  Q4_K and Q6_K still
+call their per-weight dequant reference and are the remaining unroll target.
+
 Measured effect on the real-shape 9Q/3KV one-token GQA gate:
 
 ```
