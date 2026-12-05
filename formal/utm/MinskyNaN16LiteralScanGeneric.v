@@ -445,15 +445,12 @@ Lemma ScanG5_regN1 :
     lget_regN (lp_reg (ScanG5 L st s j r7 r9)) 1 = N.of_nat st.
 Proof.
   intros. unfold ScanG5.
-  rewrite (lp_exec_ld_regN_neq _ 9 7 0 1) by lia.
-  unfold ScanG4, ScanG3, ScanG2, ScanG1, ScanG. cbn [lp_reg].
-  rewrite (lget_regN_lset_word_neq _ 9 _ 1) by lia.
-  rewrite (lget_regN_lset_word_neq _ 7 _ 1) by lia.
-  rewrite (lget_regN_lset_word_neq _ 8 _ 1) by lia.
-  rewrite (lget_regN_lset_word_neq _ 4 _ 1) by lia.
-  rewrite (lget_regN_lset_word_eq _ 1 _)
-    by (try (repeat rewrite lset_word_length); rewrite (SGI_len L j H); lia).
-  reflexivity.
+  rewrite (lp_exec_ld_regN_neq (ScanG4 L st s j r7 r9) 9 7 0 1) by lia.
+  unfold ScanG4. rewrite (lp_exec_add_regN_neq (ScanG3 L st s j r7 r9) 7 7 5 1) by lia.
+  unfold ScanG3. rewrite (lp_exec_shl_regN_neq (ScanG2 L st s j r7 r9) 7 8 3 1) by lia.
+  unfold ScanG2. rewrite lp_exec_jmp_regN.
+  unfold ScanG1. rewrite lp_exec_cmp_regN.
+  apply (ScanG_regN1 L st s j r7 r9 H).
 Qed.
 
 Lemma ScanG5_regN9 :
