@@ -615,6 +615,27 @@ All named declarations are closed under the global context (Coq 8.20
 debug lane on `cb88cfc8`).  This closes the search half of one
 simulated step for an arbitrary table state and symbol.
 
+## Run100 control loop (kernel-checked)
+
+`MinskyNaN16LiteralLoopControl.v` now certifies the driver around the
+step body:
+
+- `loop_sub_jmp_zero` / `loop_sub_jmp_succ` — `SUB 11 11 13;
+  JMP pNE 31` decrements the counter and either exits to pc 34 or
+  returns to pc 31.
+- `loop_call_run` — pc 31 `CALL 36` reaches the body entry pc 36 and
+  sets the link register to 32.
+- `loop_iter_run` — packages one full iteration from a pc-32 counter
+  frame to the next pc-32 frame, given a body run from pc 36 to pc 32.
+- `loop_iters_run` — iterates all the way to the pc-34 exit for any
+  initial counter `S n`, under the single abstract premise `BodyOK`
+  (the body must return from `CallState` to `AtCounter`).
+
+The remaining premise is deliberately explicit: instantiate `BodyOK`
+with the concrete scan/action body, then append the pc 34 `LD 15 0
+103; RET` exit.  This closes the control skeleton without pretending
+the step body is already available for arbitrary tape/head states.
+
 ## Remaining work
 
 - Generalize the action certificates from rows 40..47 (state 5) to all
