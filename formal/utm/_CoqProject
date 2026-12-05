@@ -128,3 +128,4 @@ MinskyNaN16LiteralMemory.v
 MinskyNaN16LiteralLoopControl.v
 
 MinskyNaN16LiteralActionPrelude.v
+MinskyNaN16LiteralStepPrelude.v
