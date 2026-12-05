@@ -565,13 +565,6 @@ Proof.
   exact (A3_regN9 L j head H).
 Qed.
 
-Lemma A6_wf :
-  forall L j head, ActionInv L j head -> MemP_wf (lp_mem (A6 L)).
-Proof.
-  intros. rewrite A6_mem, A5_mem, A4_mem, A3_mem.
-  apply (A2_wf L j head H).
-Qed.
-
 Lemma A6_regN15_gen :
   forall L, lget_regN (lp_reg (A6 L)) 15 = lget_regN (lp_reg L) 15.
 Proof.
@@ -666,6 +659,15 @@ Qed.
 
 Lemma A6_mem : forall L, lp_mem (A6 L) = lp_mem (A5 L).
 Proof. intros. unfold A6. apply literal_lp_mem_pJMP. Qed.
+
+Lemma A6_wf :
+  forall L j head, ActionInv L j head -> MemP_wf (lp_mem (A6 L)).
+Proof.
+  intros. rewrite A6_mem, A5_mem, A4_mem, A3_mem.
+  apply (A2_wf L j head H).
+Qed.
+
+
 
 Lemma A6_code : forall L j head, ActionInv L j head -> CodeOKm (lp_mem (A6 L)).
 Proof. intros. rewrite A6_mem. exact (A5_code L j head H). Qed.
