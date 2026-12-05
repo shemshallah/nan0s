@@ -43,8 +43,9 @@ Two rows × two Q4_1 blocks per row with all-ones acts:
 row dot = 448 + 448 = 896.0 -> 0x44600000
 ```
 
-`nq_gemv_n` returns `896/896`; blocks_per_row=0 returns -1.  Existing
-single-block gates (`nq4`, `nq4_1_dot`, `nq4k_dot`, `nq6k_dot`) and the
+`nq_gemv_n` returns `896/896`; blocks_per_row=0 returns -1.  The Q4_K/Q6_K
+256-weight path is also gated: two blocks per row gives `16272.0` and
+`-3640.0` (`nq_gemv_n_256_gate`).  Existing single-block gates (`nq4`, `nq4_1_dot`, `nq4k_dot`, `nq6k_dot`) and the
 GGUF dispatch gates remain green.
 
 ## Remaining

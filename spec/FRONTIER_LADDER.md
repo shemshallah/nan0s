@@ -119,7 +119,7 @@ production hardware claim.
 | --- | --- | --- |
 | Quant formats | real GGUFs are Q4_K/Q6_K, not only Q4_0/Q8_0 | `ngguf.nas` supports F32/F16/Q4_0/Q5_0/Q5_1/Q8_0/BF16; Q4_K dequant/dot/GEMV gated (`nq4k_gate`, `nq4k_dot_gate`), Q6_K open |
 | Attention | one head only; 8B models need GQA | `nattn.nas` contract is one head |
-| Model stack | `nmodel_forward` is a tiny embedding/norm/projection gate; multi-block rows and shape-derived bpr/rows now gated (`nq_gemv_n`, `ngguf_shape_gate`) | `nmodel_gate` |
+| Model stack | `nmodel_forward` is a tiny embedding/norm/projection gate; multi-block rows (32/256-weight) and shape-derived bpr/rows now gated (`nq_gemv_n`, `nq_gemv_n_256_gate`, `ngguf_shape_gate`) | `nmodel_gate` |
 | Network | no TCP/IP/HTTP/serving surface | no `src/lib` network stack |
 | Throughput | guest dispatch dominates; product cache is build-time only | `spec/BLOCK_CACHE.md`, `spec/FRONTIER_PERF.md` |
 | Storage | no model store / streaming path | `nnvme_gate` is a block-device primitive |
