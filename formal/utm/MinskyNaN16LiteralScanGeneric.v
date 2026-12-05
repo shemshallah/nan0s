@@ -2186,24 +2186,40 @@ Lemma SG3_ActionInv :
     ActionInv (SG3 L st s j r7 r9) j head.
 Proof.
   intros L st s j r7 r9 head H HF Hmatch Hsym.
-  unfold ActionInv.
-  repeat split.
-  - apply (SG3_pc_eq L st s j r7 r9 H Hmatch Hsym).
-  - apply (SG3_halted L st s j r7 r9).
-  - apply (SG3_length L st s j r7 r9 (SGI_len L j H)).
-  - rewrite (SG3_mem L st s j r7 r9). apply (SGI_wf L j H).
-  - rewrite (SG3_mem L st s j r7 r9). apply (SGI_code L j H).
-  - rewrite (SG3_mem L st s j r7 r9). apply (SGI_table L j H).
-  - apply (SG3_regN7_N L st s j r7 r9 H).
-  - rewrite (SG3_regN_of_L L st s j r7 r9 2 H ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
-    apply (proj1 HF).
-  - rewrite (SG3_regN_of_L L st s j r7 r9 3 H ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
-    apply (proj1 (proj2 HF)).
-  - rewrite (SG3_regN_of_L L st s j r7 r9 0 H ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
-    apply (proj1 (proj2 (proj2 HF))).
-  - apply (SG3_regN13 L st s j r7 r9 H).
-  - apply (SGI_j L j H).
-  - apply (proj1 (proj2 (proj2 (proj2 HF)))).
+  assert (Hpc : lp_pc (SG3 L st s j r7 r9) = 57)
+    by (apply (SG3_pc_eq L st s j r7 r9 H Hmatch Hsym)).
+  assert (Hhalt : lp_halted (SG3 L st s j r7 r9) = false)
+    by (apply (SG3_halted L st s j r7 r9)).
+  assert (Hlen : List.length (lp_reg (SG3 L st s j r7 r9)) = 16)
+    by (apply (SG3_length L st s j r7 r9 (SGI_len L j H))).
+  assert (Hwf : MemP_wf (lp_mem (SG3 L st s j r7 r9)))
+    by (rewrite (SG3_mem L st s j r7 r9); apply (SGI_wf L j H)).
+  assert (Hcode : CodeOKm (lp_mem (SG3 L st s j r7 r9)))
+    by (rewrite (SG3_mem L st s j r7 r9); apply (SGI_code L j H)).
+  assert (Htable : TableRowInv (lp_mem (SG3 L st s j r7 r9)) j)
+    by (rewrite (SG3_mem L st s j r7 r9); apply (SGI_table L j H)).
+  assert (Hreg7 : lget_regN (lp_reg (SG3 L st s j r7 r9)) 7 =
+    N.of_nat (j * 8 + 104))
+    by (apply (SG3_regN7_N L st s j r7 r9 H)).
+  assert (Hreg2 : lget_regN (lp_reg (SG3 L st s j r7 r9)) 2 = N.of_nat head).
+  { rewrite (SG3_regN_of_L L st s j r7 r9 2 H
+      ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+    apply (proj1 HF). }
+  assert (Hreg3 : lget_regN (lp_reg (SG3 L st s j r7 r9)) 3 =
+    N.of_nat (tape_lo + head)).
+  { rewrite (SG3_regN_of_L L st s j r7 r9 3 H
+      ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+    apply (proj1 (proj2 HF)). }
+  assert (Hreg0 : lget_regN (lp_reg (SG3 L st s j r7 r9)) 0 = 0%N).
+  { rewrite (SG3_regN_of_L L st s j r7 r9 0 H
+      ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+    apply (proj1 (proj2 (proj2 HF))). }
+  assert (Hreg13 : lget_regN (lp_reg (SG3 L st s j r7 r9)) 13 = 1%N)
+    by (apply (SG3_regN13 L st s j r7 r9 H)).
+  assert (Hj : j < 184) by (apply (SGI_j L j H)).
+  assert (Hhead : head < 256)
+    by (apply (proj1 (proj2 (proj2 (proj2 HF))))).
+  unfold ActionInv. tauto.
 Qed.
 
 Lemma ScanG_action_prelude_run :
