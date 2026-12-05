@@ -420,9 +420,10 @@ Agent rule:
 - [x] (njit) Add the A64 NEON encoder set: ldr q/str q/sdot/addv/scvtf4/fmul4/fadd4, exact-word gated by a64_neon_enc_gate. CODELEN/EXECN and movz/str/ret are gated by a64_jit_gate.
 - [ ] (njit) Write the Q4xQ8 GEMV code generator in NaN, run it under the A64 EXECN shim, and match the interpreted kernel; then wire the model and target 20-60 tok/s on the phone.
 - [x] (njit) Add scalar FP to the AArch64 core (FADD/FSUB/FMUL/FDIV/FSQRT/CVTIF/CVTFI), enable FP/SIMD at EL1/EL2, and run the pure-NaN Q4xQ8 VDP4B4 dot on the product A64 core under QEMU: a64_vec_gate PASS, exact 128.0.
-- [ ] (njit) Write the Q4xQ8 GEMV code generator in NaN: packed model buffer (guest payloads are at +2 of 8-byte words), NEON loads/sdot, one row loop, EXECN match, then model wiring.
+- [x] (njit) Emit a native NEON 128-weight Q4xQ8 dot from NaN and run it via EXECN on the A64 core: 55-instruction block, exact 128.0, a64_gemv_gate PASS. Dynamic packed arena/row loop/model wiring remain.
 - [x] (njit) Add CODELEN/EXECN to the AArch64 core and a NaN encoder path for movz/str/ret; a native block is copied, I-cache-flushed and executed, writing guest r1=42. a64_jit_gate PASS; generated code ABI is x19=guest memory, x21=guest regs, preserve x19-x27/w20-w23.
 - [x] (njit) Add the A64 NEON encoder set to a64.nas: ldr q/str q, sdot, addv, scvtf4, fmul4 and fadd4, each gated against exact reference words on both the dev harness and the A64 core (a64_neon_enc_gate PASS).
+- [x] (njit) Emit a native AArch64 NEON Q4xQ8 128-weight dot from NaN (a64_gemv.nas), run it through EXECN on the product A64 core, and prove exactly 128.0. 55-instruction/220-byte block, packed test blob at 0x43D90000; a64_gemv_gate PASS. Next: dynamic packed arena from GGUF, row loop, model wiring.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,

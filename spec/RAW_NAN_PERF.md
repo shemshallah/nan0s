@@ -97,9 +97,13 @@ NEON lowering and JIT are the next step.
     both a raw data block and a block emitted by the NaN `a64.nas` encoder
     (movz/str/ret) write guest r1=42.
 
-2d. Write the GEMV code generator in NaN.  Start with one 128-weight
-    function; then a row; then all projections.  The model calls the emitted
-    code through the same NaN ABI; the interpreter remains the fallback.
+2d. **First native dot done.** `a64_gemv_gate` emits a 55-instruction
+    NEON block from NaN (`a64_gemv.nas`): `movz`, eight `ldr q` act loads,
+    nibble unpack, eight `sdot`, `addv`, `scvtf`, scale `fmul`, guest-reg
+    store, `ret`.  EXECN runs it on A64 `max` and it returns exactly 128.0
+    (220-byte block).  The packed test blob lives at 0x43D90000.
+    Remaining: fill the packed arena from the real GGUF payloads, emit a
+    full row loop, and wire the 30-layer model.
 
 2e. Targets on this phone: **20-60 tok/s**; on x86 AVX2/VNNI: **150-300
     tok/s**; within ~1.5-2x of llama.cpp on the same host.
@@ -139,7 +143,8 @@ determinism, at no worse than ~2x native quant throughput.
 
 1. ~~QEMU A64 boot of the native core with the Phase 1 dot image.~~ done.
 2. ~~Vector-family handlers in `kan16_a64.xa64` pass the 128.0 gate.~~ done.
-3. A64 GEMV codegen emits a 128-weight dot; packed model buffer first.
+3. ~~A64 GEMV codegen emits a 128-weight dot; packed test blob first.~~ done.
 4. ~~EXECN runs a native block; result matches the interpreted NaN kernel.~~ done.
-5. ~~NEON encoders~~ done; packed-memory + codegen next.
-6. NEON-lower the A64 vector handlers; measure the dot on real hardware.
+5. ~~NEON encoders~~ done.
+6. Dynamic packed arena from real GGUF payloads + row loop + model wiring.
+7. NEON-lower the A64 vector handlers; measure on real hardware.
