@@ -2376,5 +2376,174 @@ Proof.
   apply (writeback_halt0_run (DL2 (SG3 L st s j r7 r9)) j (head - 1) Hwrite Hhalt).
 Qed.
 
+Lemma ScanG_move1_run :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    lp_run 20 (ScanG L st s j r7 r9) = DM (SG3 L st s j r7 r9).
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove.
+  assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+    by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+  destruct (action_move1_run (SG3 L st s j r7 r9) j head HA Hmove)
+    as [Hrun [Hpc [Hhalt [Hr2 Hr7]]]].
+  change (lp_run (16 + 4) (ScanG L st s j r7 r9) =
+    DM (SG3 L st s j r7 r9)).
+  rewrite (lp_run_add 16 4 (ScanG L st s j r7 r9)).
+  2: { rewrite (ScanG_action_prelude_run L st s j r7 r9 head H HF Hmatch Hsym).
+       exact (SG3_halted L st s j r7 r9). }
+  rewrite (ScanG_action_prelude_run L st s j r7 r9 head H HF Hmatch Hsym).
+  exact Hrun.
+Qed.
+
+Lemma ScanG_move2_run :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    lp_run 20 (ScanG L st s j r7 r9) = DR4 (SG3 L st s j r7 r9).
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove.
+  assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+    by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+  destruct (action_move2_run (SG3 L st s j r7 r9) j head HA Hmove)
+    as [Hrun [Hpc [Hhalt [Hr2 Hr7]]]].
+  change (lp_run (16 + 4) (ScanG L st s j r7 r9) =
+    DR4 (SG3 L st s j r7 r9)).
+  rewrite (lp_run_add 16 4 (ScanG L st s j r7 r9)).
+  2: { rewrite (ScanG_action_prelude_run L st s j r7 r9 head H HF Hmatch Hsym).
+       exact (SG3_halted L st s j r7 r9). }
+  rewrite (ScanG_action_prelude_run L st s j r7 r9 head H HF Hmatch Hsym).
+  exact Hrun.
+Qed.
+
+Lemma ScanG_move0_halt1_run :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    0 < head -> nth 3 (nth j fixture_table []) 0 = 0 ->
+    nth 5 (nth j fixture_table []) 0 <> 0 ->
+    lp_run 27 (ScanG L st s j r7 r9) =
+    WH3 (DL2 (SG3 L st s j r7 r9)).
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hpos Hmove Hhalt.
+  assert (Hwrite : WriteInv (DL2 (SG3 L st s j r7 r9)) j (head - 1))
+    by (apply (SG_WriteInv_move0 L st s j r7 r9 head H HF Hmatch Hsym Hpos Hmove)).
+  change (lp_run (18 + 9) (ScanG L st s j r7 r9) =
+    WH3 (DL2 (SG3 L st s j r7 r9))).
+  rewrite (lp_run_add 18 9 (ScanG L st s j r7 r9)).
+  2: { rewrite (ScanG_move0_run L st s j r7 r9 head H HF Hmatch Hsym Hpos Hmove).
+       assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+         by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+       destruct (action_move0_run (SG3 L st s j r7 r9) j head HA Hpos Hmove)
+         as [Hrun [Hpc [Hh [Hr2 Hr7]]]].
+       exact Hh. }
+  rewrite (ScanG_move0_run L st s j r7 r9 head H HF Hmatch Hsym Hpos Hmove).
+  apply (writeback_halt1_run (DL2 (SG3 L st s j r7 r9)) j (head - 1) Hwrite Hhalt).
+Qed.
+
+Lemma ScanG_move1_halt0_run :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    nth 5 (nth j fixture_table []) 0 = 0 ->
+    lp_run 27 (ScanG L st s j r7 r9) =
+    W7 (DM (SG3 L st s j r7 r9)).
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove Hhalt.
+  assert (Hwrite : WriteInv (DM (SG3 L st s j r7 r9)) j head)
+    by (apply (SG_WriteInv_move1 L st s j r7 r9 head H HF Hmatch Hsym Hmove)).
+  change (lp_run (20 + 7) (ScanG L st s j r7 r9) =
+    W7 (DM (SG3 L st s j r7 r9))).
+  rewrite (lp_run_add 20 7 (ScanG L st s j r7 r9)).
+  2: { rewrite (ScanG_move1_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+       assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+         by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+       destruct (action_move1_run (SG3 L st s j r7 r9) j head HA Hmove)
+         as [Hrun [Hpc [Hh [Hr2 Hr7]]]].
+       exact Hh. }
+  rewrite (ScanG_move1_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+  apply (writeback_halt0_run (DM (SG3 L st s j r7 r9)) j head Hwrite Hhalt).
+Qed.
+
+Lemma ScanG_move1_halt1_run :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    nth 5 (nth j fixture_table []) 0 <> 0 ->
+    lp_run 29 (ScanG L st s j r7 r9) =
+    WH3 (DM (SG3 L st s j r7 r9)).
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove Hhalt.
+  assert (Hwrite : WriteInv (DM (SG3 L st s j r7 r9)) j head)
+    by (apply (SG_WriteInv_move1 L st s j r7 r9 head H HF Hmatch Hsym Hmove)).
+  change (lp_run (20 + 9) (ScanG L st s j r7 r9) =
+    WH3 (DM (SG3 L st s j r7 r9))).
+  rewrite (lp_run_add 20 9 (ScanG L st s j r7 r9)).
+  2: { rewrite (ScanG_move1_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+       assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+         by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+       destruct (action_move1_run (SG3 L st s j r7 r9) j head HA Hmove)
+         as [Hrun [Hpc [Hh [Hr2 Hr7]]]].
+       exact Hh. }
+  rewrite (ScanG_move1_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+  apply (writeback_halt1_run (DM (SG3 L st s j r7 r9)) j head Hwrite Hhalt).
+Qed.
+
+Lemma ScanG_move2_halt0_run :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    nth 5 (nth j fixture_table []) 0 = 0 ->
+    lp_run 27 (ScanG L st s j r7 r9) =
+    W7 (DR4 (SG3 L st s j r7 r9)).
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove Hhalt.
+  assert (Hwrite : WriteInv (DR4 (SG3 L st s j r7 r9)) j (head + 1))
+    by (apply (SG_WriteInv_move2 L st s j r7 r9 head H HF Hmatch Hsym Hmove)).
+  change (lp_run (20 + 7) (ScanG L st s j r7 r9) =
+    W7 (DR4 (SG3 L st s j r7 r9))).
+  rewrite (lp_run_add 20 7 (ScanG L st s j r7 r9)).
+  2: { rewrite (ScanG_move2_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+       assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+         by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+       destruct (action_move2_run (SG3 L st s j r7 r9) j head HA Hmove)
+         as [Hrun [Hpc [Hh [Hr2 Hr7]]]].
+       exact Hh. }
+  rewrite (ScanG_move2_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+  apply (writeback_halt0_run (DR4 (SG3 L st s j r7 r9)) j (head + 1) Hwrite Hhalt).
+Qed.
+
+Lemma ScanG_move2_halt1_run :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    nth 5 (nth j fixture_table []) 0 <> 0 ->
+    lp_run 29 (ScanG L st s j r7 r9) =
+    WH3 (DR4 (SG3 L st s j r7 r9)).
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove Hhalt.
+  assert (Hwrite : WriteInv (DR4 (SG3 L st s j r7 r9)) j (head + 1))
+    by (apply (SG_WriteInv_move2 L st s j r7 r9 head H HF Hmatch Hsym Hmove)).
+  change (lp_run (20 + 9) (ScanG L st s j r7 r9) =
+    WH3 (DR4 (SG3 L st s j r7 r9))).
+  rewrite (lp_run_add 20 9 (ScanG L st s j r7 r9)).
+  2: { rewrite (ScanG_move2_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+       assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+         by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+       destruct (action_move2_run (SG3 L st s j r7 r9) j head HA Hmove)
+         as [Hrun [Hpc [Hh [Hr2 Hr7]]]].
+       exact Hh. }
+  rewrite (ScanG_move2_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+  apply (writeback_halt1_run (DR4 (SG3 L st s j r7 r9)) j (head + 1) Hwrite Hhalt).
+Qed.
+
 Print Assumptions SG_WriteInv_move0.
 Print Assumptions ScanG_move0_halt0_run.
+Print Assumptions ScanG_move1_halt0_run.
+Print Assumptions ScanG_move2_halt1_run.
