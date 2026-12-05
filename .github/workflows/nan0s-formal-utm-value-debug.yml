@@ -60,10 +60,14 @@ jobs:
         run: |
           set -euo pipefail
           ulimit -s unlimited 2>/dev/null || ulimit -s 65536
-          timeout 600s stdbuf -oL -eL coqc -time -Q formal/utm NaNLM \
-            -w -notation-overridden,-stdlib-vector \
-            "formal/utm/MinskyNaN16LiteralValue.v"
-          echo "NAN0S VALUE COMPILE PASS"
+          if [ -f formal/utm/MinskyNaN16LiteralValue.vo ]; then
+            echo "NAN0S VALUE COMPILE SKIP (restored .vo)"
+          else
+            timeout 600s stdbuf -oL -eL coqc -time -Q formal/utm NaNLM \
+              -w -notation-overridden,-stdlib-vector \
+              "formal/utm/MinskyNaN16LiteralValue.v"
+            echo "NAN0S VALUE COMPILE PASS"
+          fi
           timeout 600s stdbuf -oL -eL coqc -time -Q formal/utm NaNLM \
             -w -notation-overridden,-stdlib-vector \
             "formal/utm/MinskyNaN16LiteralScan.v"
