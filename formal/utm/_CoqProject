@@ -129,3 +129,4 @@ MinskyNaN16LiteralLoopControl.v
 
 MinskyNaN16LiteralActionPrelude.v
 MinskyNaN16LiteralStepPrelude.v
+MinskyNaN16LiteralScanGeneric.v

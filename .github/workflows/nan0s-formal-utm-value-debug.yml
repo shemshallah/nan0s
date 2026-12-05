@@ -90,3 +90,9 @@ jobs:
               "formal/utm/MinskyNaN16LiteralStepPrelude.v"
             echo "NAN0S STEP PRELUDE COMPILE PASS"
           fi
+          if [ -f formal/utm/MinskyNaN16LiteralScanGeneric.v ]; then
+            timeout 600s stdbuf -oL -eL coqc -time -Q formal/utm NaNLM \
+              -w -notation-overridden,-stdlib-vector \
+              "formal/utm/MinskyNaN16LiteralScanGeneric.v"
+            echo "NAN0S GENERIC SCAN COMPILE PASS"
+          fi
