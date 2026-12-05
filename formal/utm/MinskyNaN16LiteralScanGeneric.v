@@ -939,6 +939,7 @@ Proof.
                      reflexivity.
                  --- rewrite (ScanG9_regN_of_L L st s j r7 r9 i H
                        Hi1 Hi4 Hi8 Hi7 Hi9).
+                     symmetry.
                      apply (ScanG_regN_of_L L st s (j+1)
                        (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 7)
                        (lget_regN (lp_reg (ScanG7 L st s j r7 r9)) 9)
