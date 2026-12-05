@@ -589,63 +589,7 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma DL2_regN15_gen :
-  forall L, lget_regN (lp_reg (DL2 L)) 15 = lget_regN (lp_reg L) 15.
-Proof.
-  intros. unfold DL2, DL1.
-  rewrite lp_exec_jmp_regN.
-  rewrite (lp_exec_sub_regN_neq _ 2 2 13 15) by lia.
-  apply A6_regN15_gen.
-Qed.
 
-Lemma DL2_regN0_gen :
-  forall L, lget_regN (lp_reg (DL2 L)) 0 = lget_regN (lp_reg L) 0.
-Proof.
-  intros. unfold DL2, DL1.
-  rewrite lp_exec_jmp_regN.
-  rewrite (lp_exec_sub_regN_neq _ 2 2 13 0) by lia.
-  apply A6_regN0_gen.
-Qed.
-
-Lemma DM_regN15_gen :
-  forall L, lget_regN (lp_reg (DM L)) 15 = lget_regN (lp_reg L) 15.
-Proof.
-  intros. unfold DM, DR3, DR2, DR1.
-  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
-  rewrite (lp_exec_movi_regN_neq _ 10 2 15) by lia.
-  apply A6_regN15_gen.
-Qed.
-
-Lemma DM_regN0_gen :
-  forall L, lget_regN (lp_reg (DM L)) 0 = lget_regN (lp_reg L) 0.
-Proof.
-  intros. unfold DM, DR3, DR2, DR1.
-  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
-  rewrite (lp_exec_movi_regN_neq _ 10 2 0) by lia.
-  apply A6_regN0_gen.
-Qed.
-
-Lemma DR4_regN15_gen :
-  forall L, lget_regN (lp_reg (DR4 L)) 15 = lget_regN (lp_reg L) 15.
-Proof.
-  intros. unfold DR4.
-  rewrite (lp_exec_add_regN_neq _ 2 2 13 15) by lia.
-  unfold DR3, DR2, DR1.
-  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
-  rewrite (lp_exec_movi_regN_neq _ 10 2 15) by lia.
-  apply A6_regN15_gen.
-Qed.
-
-Lemma DR4_regN0_gen :
-  forall L, lget_regN (lp_reg (DR4 L)) 0 = lget_regN (lp_reg L) 0.
-Proof.
-  intros. unfold DR4.
-  rewrite (lp_exec_add_regN_neq _ 2 2 13 0) by lia.
-  unfold DR3, DR2, DR1.
-  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
-  rewrite (lp_exec_movi_regN_neq _ 10 2 0) by lia.
-  apply A6_regN0_gen.
-Qed.
 
 Lemma A6_halted : forall L j head, ActionInv L j head -> lp_halted (A6 L) = false.
 Proof.
@@ -1166,6 +1110,64 @@ Qed.
 
 Definition DR4 (L : LPState) : LPState :=
   lp_exec (DR3 L) (pADD 2 2 13).
+
+Lemma DL2_regN15_gen :
+  forall L, lget_regN (lp_reg (DL2 L)) 15 = lget_regN (lp_reg L) 15.
+Proof.
+  intros. unfold DL2, DL1.
+  rewrite lp_exec_jmp_regN.
+  rewrite (lp_exec_sub_regN_neq _ 2 2 13 15) by lia.
+  apply A6_regN15_gen.
+Qed.
+
+Lemma DL2_regN0_gen :
+  forall L, lget_regN (lp_reg (DL2 L)) 0 = lget_regN (lp_reg L) 0.
+Proof.
+  intros. unfold DL2, DL1.
+  rewrite lp_exec_jmp_regN.
+  rewrite (lp_exec_sub_regN_neq _ 2 2 13 0) by lia.
+  apply A6_regN0_gen.
+Qed.
+
+Lemma DM_regN15_gen :
+  forall L, lget_regN (lp_reg (DM L)) 15 = lget_regN (lp_reg L) 15.
+Proof.
+  intros. unfold DM, DR3, DR2, DR1.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 2 15) by lia.
+  apply A6_regN15_gen.
+Qed.
+
+Lemma DM_regN0_gen :
+  forall L, lget_regN (lp_reg (DM L)) 0 = lget_regN (lp_reg L) 0.
+Proof.
+  intros. unfold DM, DR3, DR2, DR1.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 2 0) by lia.
+  apply A6_regN0_gen.
+Qed.
+
+Lemma DR4_regN15_gen :
+  forall L, lget_regN (lp_reg (DR4 L)) 15 = lget_regN (lp_reg L) 15.
+Proof.
+  intros. unfold DR4.
+  rewrite (lp_exec_add_regN_neq _ 2 2 13 15) by lia.
+  unfold DR3, DR2, DR1.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 2 15) by lia.
+  apply A6_regN15_gen.
+Qed.
+
+Lemma DR4_regN0_gen :
+  forall L, lget_regN (lp_reg (DR4 L)) 0 = lget_regN (lp_reg L) 0.
+Proof.
+  intros. unfold DR4.
+  rewrite (lp_exec_add_regN_neq _ 2 2 13 0) by lia.
+  unfold DR3, DR2, DR1.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  rewrite (lp_exec_movi_regN_neq _ 10 2 0) by lia.
+  apply A6_regN0_gen.
+Qed.
 
 Lemma DR4_pc :
   forall L j head, ActionInv L j head ->
