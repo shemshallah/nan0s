@@ -2543,21 +2543,23 @@ Proof.
   apply (writeback_halt1_run (DR4 (SG3 L st s j r7 r9)) j (head + 1) Hwrite Hhalt).
 Qed.
 
-Lemma ScanGInv_bound :
-  forall L j j', ScanGInv L j -> j' < 184 -> ScanGInv L j'.
+Lemma ScanGInv_of_all :
+  forall L j0 j, ScanGInv L j0 ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    j < 184 -> ScanGInv L j.
 Proof.
-  intros L j j' H Hj'.
-  destruct H as [Hh [Hlen [Hwf [Hcode [Htab [H5 [H6 [H13 _]]]]]]]].
+  intros L j0 j H Hall Hj.
+  destruct H as [Hh [Hlen [Hwf [Hcode [_ [H5 [H6 [H13 _]]]]]]]].
   unfold ScanGInv.
   split; [exact Hh|].
   split; [exact Hlen|].
   split; [exact Hwf|].
   split; [exact Hcode|].
-  split; [exact Htab|].
+  split; [exact (Hall j Hj)|].
   split; [exact H5|].
   split; [exact H6|].
   split; [exact H13|].
-  exact Hj'.
+  exact Hj.
 Qed.
 
 Lemma ScanG_cycle_run_mismatch :
@@ -2591,11 +2593,12 @@ Lemma ScanG_skip_mismatch_run :
     j + n < 184 ->
     (forall k, k < n -> (j + k) / 8 <> st) ->
     ScanGInv L j ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
     exists r7' r9',
       lp_run (9 * n) (ScanG L st s j r7 r9) =
       ScanG L st s (j + n) r7' r9'.
 Proof.
-  induction n as [|n IH]; intros L st s j r7 r9 Hbound Hmis Hinv.
+  induction n as [|n IH]; intros L st s j r7 r9 Hbound Hmis Hinv Hall.
   - exists r7, r9. cbn. rewrite Nat.add_0_r. reflexivity.
   - assert (Hne : j / 8 <> st).
     { pose proof (Hmis 0 ltac:(lia)) as H0.
@@ -2608,8 +2611,8 @@ Proof.
     { intros k Hk. replace ((j + 1) + k) with (j + (k + 1)) by lia.
       apply Hmis. lia. }
     assert (Hinv1 : ScanGInv L (j + 1))
-      by (apply (ScanGInv_bound L j (j + 1)); [exact Hinv|lia]).
-    destruct (IH L st s (j + 1) r7' r9' Hle Hmis' Hinv1)
+      by (apply (ScanGInv_of_all L j (j + 1)); [exact Hinv|exact Hall|lia]).
+    destruct (IH L st s (j + 1) r7' r9' Hle Hmis' Hinv1 Hall)
       as [r7'' [r9'' Hrun']].
     exists r7'', r9''.
     assert (Hfuel : 9 * S n = 9 + 9 * n) by lia.
@@ -2625,12 +2628,13 @@ Lemma ScanG_search_from_run :
   forall d k L st r7 r9,
     st < 23 -> k + d < 8 ->
     ScanGInv L (8 * st + k) ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
     exists r7' r9',
       lp_run (12 * d + 10)
         (ScanG L st (k + d) (8 * st + k) r7 r9) =
       SG3 L st (k + d) (8 * st + k + d) r7' r9'.
 Proof.
-  induction d as [|d IH]; intros k L st r7 r9 Hst Hkd Hinv.
+  induction d as [|d IH]; intros k L st r7 r9 Hst Hkd Hinv Hall.
   - exists r7, r9.
     replace (k + 0) with k by lia.
     replace (8 * st + k + 0) with (8 * st + k) by lia.
@@ -2646,9 +2650,9 @@ Proof.
       as [r7' [r9' Hrun]].
     assert (Hinv1 : ScanGInv L (8 * st + (k + 1))).
     { replace (8 * st + (k + 1)) with (8 * st + k + 1) by lia.
-      apply (ScanGInv_bound L (8 * st + k) (8 * st + k + 1));
-        [exact Hinv|lia]. }
-    destruct (IH (k + 1) L st r7' r9' Hst ltac:(lia) Hinv1)
+      apply (ScanGInv_of_all L (8 * st + k) (8 * st + k + 1));
+        [exact Hinv|exact Hall|lia]. }
+    destruct (IH (k + 1) L st r7' r9' Hst ltac:(lia) Hinv1 Hall)
       as [r7'' [r9'' Hsearch]].
     exists r7'', r9''.
     assert (Hfuel : 12 * S d + 10 = 12 + (12 * d + 10)) by lia.
@@ -2668,21 +2672,23 @@ Lemma ScanG_search_run :
   forall L st s r7 r9,
     st < 23 -> s < 8 ->
     ScanGInv L 0 ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
     exists r7' r9',
       lp_run (9 * (8 * st) + (12 * s + 10))
         (ScanG L st s 0 r7 r9) =
       SG3 L st s (8 * st + s) r7' r9'.
 Proof.
-  intros L st s r7 r9 Hst Hs Hinv.
+  intros L st s r7 r9 Hst Hs Hinv Hall.
   assert (Hskip : forall k, k < 8 * st -> (0 + k) / 8 <> st).
   { intros k Hk. apply div8_ne_of_lt. exact Hk. }
   assert (Hbound : 0 + 8 * st < 184) by lia.
   destruct (ScanG_skip_mismatch_run (8 * st) L st s 0 r7 r9
-    Hbound Hskip Hinv) as [r7' [r9' Hskiprun]].
+    Hbound Hskip Hinv Hall) as [r7' [r9' Hskiprun]].
   assert (Hinv0 : ScanGInv L (8 * st + 0)).
   { replace (8 * st + 0) with (0 + 8 * st) by lia.
-    apply (ScanGInv_bound L 0 (0 + 8 * st)); [exact Hinv|lia]. }
-  destruct (ScanG_search_from_run s 0 L st r7' r9' Hst ltac:(lia) Hinv0)
+    apply (ScanGInv_of_all L 0 (0 + 8 * st));
+      [exact Hinv|exact Hall|lia]. }
+  destruct (ScanG_search_from_run s 0 L st r7' r9' Hst ltac:(lia) Hinv0 Hall)
     as [r7'' [r9'' Hsearch]].
   exists r7'', r9''.
   rewrite (lp_run_add (9 * (8 * st)) (12 * s + 10)
