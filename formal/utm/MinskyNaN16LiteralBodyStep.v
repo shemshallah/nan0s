@@ -398,7 +398,6 @@ Proof.
     - apply (fixture_write_lt8 (a_state c) (a_tape c (a_head c)) Hst Hsym).
     - apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
   exists k, X. split; [exact Hrun|split; [exact Hpost|]].
-  rewrite Hc'.
   repeat split.
   - rewrite Hmem.
     rewrite (BodyMem_payload100 L head
@@ -406,11 +405,12 @@ Proof.
       (BodyNewHead (e_move e) head) (e_halt e) Hwf Hhead Hw4).
     rewrite (fixture_row_field4 (a_state c) (a_tape c (a_head c)) e
       Hst Hsym Hfind).
-    reflexivity.
+    rewrite Hc'. cbn. reflexivity.
   - rewrite Hmem.
     apply BodyMem_payload101; auto.
   - rewrite Hmem.
     apply BodyMem_payload102; auto.
+    rewrite Hc'. cbn. reflexivity.
   - rewrite Hmem.
     apply (WindowTape_same_tape
       (BodyMem L head (8 * a_state c + a_tape c (a_head c))
@@ -422,7 +422,7 @@ Proof.
                        fixture_table []) 0);
          a_halted := a_halted c |}
       c' K).
-    + cbn [a_tape].
+    + rewrite Hc'. cbn [a_tape].
       rewrite (fixture_row_field2 (a_state c) (a_tape c (a_head c)) e
         Hst Hsym Hfind).
       reflexivity.
