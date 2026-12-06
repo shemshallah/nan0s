@@ -191,7 +191,7 @@ Proof.
 Qed.
 
 Lemma halt_mem_payload102 :
-  forall M h, MemP_wf M ->
+  forall M, MemP_wf M ->
     word_payload (mem_get (mem_set M 102 (nan_mkwordN 1%N 10)) 102) = 1%N.
 Proof.
   intros. rewrite halt_mem_read102 by exact H.
