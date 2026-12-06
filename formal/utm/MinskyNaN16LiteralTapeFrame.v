@@ -122,10 +122,10 @@ Qed.
     head separately. *)
 
 Lemma body_mem0_window :
-  forall L c K head j nh,
+  forall (L : LPState) (c : AddressConfig) (K : nat) (head j nh : nat),
     MemP_wf (lp_mem L) ->
     head < 256 ->
-    (N.of_nat (nth 2 (nth j fixture_table []) 0) < 2 ^ 32)%N ->
+    (N.of_nat (nth 2 (nth j fixture_table []) 0%nat) < 2 ^ 32)%N ->
     a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
     WindowTape (lp_mem L) c K ->
     WindowTape (body_mem0 L head j nh)
