@@ -377,3 +377,40 @@ Next performance work, in impact order:
 
 With (1)+(2) the guest work should fall to a few million steps, putting the
 native estimate in the 15-30 tok/s range.
+
+## Native Q4_1 + fused attention (2026-12-06)
+
+Both remaining performance items are implemented and gated.
+
+### Q4_1 x Q8_0 GEMV
+- `src/translate/a64_q41.s/.nas`: 114-word kernel, 96-byte native chunk
+  (4 f32 d, 4 f32 m, 4x16B payload), unsigned 0..15 nibbles, `sdot` with
+  ones for the activation sum, a separate scalar m accumulator, and a
+  per-row `v24` reset (the first row of the first call previously
+  accumulated the previous kernel's `v24`).
+- `nq_ktab_init` emits Q4/Q8/quant/deq/Q4_1/attention from one reusable
+  table; `nq_gemv_n` routes native stride 6 to KTAB+8/9.
+- The Q4_1 oracle now follows the kernel's four-lane accumulation order.
+  The sequence/decode reference token moves 24 -> 44.
+
+### Fused attention + softmax
+- `src/translate/a64_attn.s/.nas`: generic over `n_keys` (<=256) and
+  `dim` (multiple of 4), guest-word f32 Q/K/V, max-subtracted softmax with
+  a degree-5 `2^f` polynomial, four-lane `fmla` dot and context
+  accumulation, packed-f32 scratch at `SMOL_ATTSC` (0x037B0000).
+- KTAB+12/13; `nmod_attn_1` is now a thin `EXECN` wrapper.
+- Host check against a C softmax reference: max abs error 5.5e-7.
+
+### Gates (QEMU TCG)
+- forward: token 28
+- 4-token prefill: token 44
+- incremental decode: token 24
+- greedy generation: 1, 28, 284, 260, 550, 827
+- wall: forward 10s, prefill 26s, decode 29s, generation 43s (6 tokens)
+
+The sequence/decode token difference is the incremental KV path plus the
+fused attention's f32 order; the greedy generation sequence is unchanged.
+
+Remaining: fuse RMSNorm/SwiGLU/residual, update the host matmul benchmark
+for the 107,606,016-byte arena, and finish tokenizer/detokenization for
+the prompt-in/text-out demo.

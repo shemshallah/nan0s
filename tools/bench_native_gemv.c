@@ -57,7 +57,7 @@ int main(int argc, char **argv) {
   int trace = argc > 3;
   if (limit > NENTS) limit = NENTS;
   const uint64_t ARENA = 0x50000000ULL, ACTS = 0x43B00000ULL;
-  const size_t ALEN = 105615360;
+  const size_t ALEN = 107606016;
   fixmap(ARENA, ALEN, PROT_READ | PROT_WRITE);
   fixmap(ACTS, 0x10000, PROT_READ | PROT_WRITE);
   fixmap(0x30000000ULL, 0x100000, PROT_READ | PROT_WRITE);
