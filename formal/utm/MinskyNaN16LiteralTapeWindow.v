@@ -151,7 +151,7 @@ Qed.
 Lemma body_mem0_payload100 :
   forall L head j nh,
     MemP_wf (lp_mem L) -> head < 256 ->
-    (N.of_nat (nth 4 (nth j fixture_table []) 0) < 2 ^ 32)%N ->
+    (N.of_nat (nth 4 (nth j fixture_table []) 0%nat) < 2 ^ 32)%N ->
     word_payload (mem_get (body_mem0 L head j nh) 100) =
       N.of_nat (nth 4 (nth j fixture_table []) 0).
 Proof.
@@ -172,7 +172,7 @@ Qed.
 Lemma body_mem0_payload_tape :
   forall L head j nh,
     MemP_wf (lp_mem L) -> head < 256 ->
-    (N.of_nat (nth 2 (nth j fixture_table []) 0) < 2 ^ 32)%N ->
+    (N.of_nat (nth 2 (nth j fixture_table []) 0%nat) < 2 ^ 32)%N ->
     word_payload (mem_get (body_mem0 L head j nh) (tape_lo + head)) =
       N.of_nat (nth 2 (nth j fixture_table []) 0).
 Proof.
