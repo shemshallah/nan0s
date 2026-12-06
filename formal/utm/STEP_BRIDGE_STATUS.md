@@ -769,6 +769,11 @@ branch:
   in the entry memory.
 - `halt_mem_read102` / `halt_mem_read_other` — the additional halt
   write and its frame.
+- `body_mem0_payload100/101/_tape` and `body_mem0_payload_other` —
+  the same reads at the payload level, with the smallness side
+  conditions explicit.
+- `halt_mem_payload102` — the halt payload is 1.
+- `nan_mkwordN_payload_small` — payload of a small `nan_mkwordN`.
 
 The proofs name each `mem_set` layer and its `MemP_wf` fact explicitly,
 which keeps elaboration cheap.
