@@ -3,7 +3,8 @@
     [body_mem0] writes the tape cell, the new head and the next state.
     These lemmas expose the written words and show that every other
     address reads exactly as before.  The intermediate well-formedness
-    facts are named explicitly to keep elaboration cheap. *)
+    facts are named explicitly, and the [mem_set] chains are written out
+    so elaboration never has to infer them. *)
 
 From Coq Require Import List Arith Bool Lia NArith ZArith String.
 Import ListNotations.
@@ -41,11 +42,9 @@ Proof.
   assert (H2 : MemP_wf
     (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh))
     by (apply MemP_wf_mem_set; exact H1).
-  assert (H3 : MemP_wf
-    (mem_set (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
-      100 vs))
-    by (apply MemP_wf_mem_set; exact H2).
-  exact (mem_get_mem_set_eq _ 100 vs H3 ltac:(lia)).
+  exact (mem_get_mem_set_eq
+    (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
+    100 vs H2 ltac:(lia)).
 Qed.
 
 Lemma body_mem0_read101 :
@@ -67,12 +66,11 @@ Proof.
   assert (H2 : MemP_wf
     (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh))
     by (apply MemP_wf_mem_set; exact H1).
-  assert (H3 : MemP_wf
-    (mem_set (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
-      100 vs))
-    by (apply MemP_wf_mem_set; exact H2).
-  rewrite (mem_get_mem_set_neq_all _ 100 _ _ H3 ltac:(lia) ltac:(lia)).
-  exact (mem_get_mem_set_eq _ 101 vh H2 ltac:(lia)).
+  rewrite (mem_get_mem_set_neq_all
+    (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
+    100 vs 101 H2 ltac:(lia) ltac:(lia)).
+  exact (mem_get_mem_set_eq
+    (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh H1 ltac:(lia)).
 Qed.
 
 Lemma body_mem0_read_tape :
@@ -94,13 +92,14 @@ Proof.
   assert (H2 : MemP_wf
     (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh))
     by (apply MemP_wf_mem_set; exact H1).
-  assert (H3 : MemP_wf
-    (mem_set (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
-      100 vs))
-    by (apply MemP_wf_mem_set; exact H2).
-  rewrite (mem_get_mem_set_neq_all _ 100 _ _ H3 ltac:(lia) ltac:(lia)).
-  rewrite (mem_get_mem_set_neq_all _ 101 _ _ H2 ltac:(lia) ltac:(lia)).
-  exact (mem_get_mem_set_eq _ (tape_lo + head) vw H1 ltac:(unfold tape_lo; lia)).
+  rewrite (mem_get_mem_set_neq_all
+    (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
+    100 vs (tape_lo + head) H2 ltac:(lia) ltac:(lia)).
+  rewrite (mem_get_mem_set_neq_all
+    (mem_set (lp_mem L) (tape_lo + head) vw)
+    101 vh (tape_lo + head) H1 ltac:(lia) ltac:(lia)).
+  exact (mem_get_mem_set_eq (lp_mem L) (tape_lo + head) vw H
+    ltac:(unfold tape_lo; lia)).
 Qed.
 
 Lemma body_mem0_read_other :
@@ -122,13 +121,13 @@ Proof.
   assert (H2 : MemP_wf
     (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh))
     by (apply MemP_wf_mem_set; exact H1).
-  assert (H3 : MemP_wf
-    (mem_set (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
-      100 vs))
-    by (apply MemP_wf_mem_set; exact H2).
-  rewrite (mem_get_mem_set_neq_all _ 100 _ _ H3 ltac:(lia) ltac:(lia)).
-  rewrite (mem_get_mem_set_neq_all _ 101 _ _ H2 ltac:(lia) ltac:(lia)).
-  exact (mem_get_mem_set_neq_all _ (tape_lo + head) _ H1
+  rewrite (mem_get_mem_set_neq_all
+    (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
+    100 vs x H2 ltac:(lia) ltac:(lia)).
+  rewrite (mem_get_mem_set_neq_all
+    (mem_set (lp_mem L) (tape_lo + head) vw)
+    101 vh x H1 ltac:(lia) ltac:(lia)).
+  exact (mem_get_mem_set_neq_all (lp_mem L) (tape_lo + head) vw x H
     ltac:(unfold tape_lo; lia) ltac:(lia)).
 Qed.
 
