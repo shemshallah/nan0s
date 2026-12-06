@@ -49,6 +49,9 @@
 .equ NT_ENC_O  0x5A20
 .equ NT_START  0x5A21
 .equ NT_CLASS  0x5A22
+.equ NT_SPOFF  0x5A23
+.equ NT_SPLEN  0x5A24
+.equ NT_SPID   0x5A25
 
 .equ NTV_SIZE  65536
 .equ NTM_SIZE  131072
@@ -1280,6 +1283,24 @@ nen_l:
   LD r1,r0,#NT_ENC_G
   LD r2,r0,#NT_ENC_I
   LD r3,r0,#NT_ENC_L
+  CALL @ntok_special_match
+  ADD r3,r2,r0
+  LA r2,0xFFFFFFFF
+  CMP r1,r2
+  JMP[EQ] @nen_normal
+  ST r3,r0,#NT_ENC_ML
+  LD r3,r0,#NT_ENC_O
+  LD r4,r0,#NT_ENC_OC
+  ADD r3,r3,r4
+  ST r1,r3,0
+  LD r2,r0,#NT_ENC_OC
+  ADD r2,r2,r13
+  ST r2,r0,#NT_ENC_OC
+  JMP @nen_adv
+nen_normal:
+  LD r1,r0,#NT_ENC_G
+  LD r2,r0,#NT_ENC_I
+  LD r3,r0,#NT_ENC_L
   CALL @ntok_pt_match
   ST r1,r0,#NT_ENC_ML
   LD r4,r0,#NT_ENC_O
@@ -1294,6 +1315,7 @@ nen_l:
   LD r2,r0,#NT_ENC_OC
   ADD r2,r2,r1
   ST r2,r0,#NT_ENC_OC
+nen_adv:
   LD r2,r0,#NT_ENC_I
   LD r3,r0,#NT_ENC_ML
   ADD r2,r2,r3
@@ -1305,6 +1327,166 @@ nen_d:
 nen_bad:
   LA r1,0xFFFFFFFF
 nen_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; ntok_special_init -> 0/-1.  Collect vocab tokens that look like <...>
+; (the SmolLM chat/FIM special tokens) into SMOL_SPECIAL entries:
+;   +0 id, +1 storage offset, +2 length.
+ntok_special_init:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r0,r0,#NGX_ERR
+  MOVI r10,0
+  MOVI r11,0
+nsp_l:
+  LD r9,r0,#SMOL_TOKENS_N
+  CMP r11,r9
+  JMP[GE] @nsp_d
+  LA r3,#SMOL_TOKTAB
+  ADD r3,r3,r11
+  LD r4,r3,0
+  LD r5,r3,1
+  SUB r5,r5,r4
+  SUB r7,r9,r13
+  CMP r11,r7
+  JMP[EQ] @nsp_last
+  MOVI r7,8
+  SUB r5,r5,r7
+nsp_last:
+  MOVI r7,4
+  CMP r5,r7
+  JMP[LT] @nsp_next
+  ST r4,r0,#NT_SPOFF
+  ST r5,r0,#NT_SPLEN
+  ST r11,r0,#NT_SPID
+  LD r1,r0,#NT_SPOFF
+  MOVI r2,0
+  CALL @ng_u8
+  MOVI r2,0x3C
+  CMP r1,r2
+  JMP[NE] @nsp_next
+  LD r1,r0,#NT_SPOFF
+  LD r2,r0,#NT_SPLEN
+  ADD r1,r1,r2
+  SUB r1,r1,r13
+  MOVI r2,0
+  CALL @ng_u8
+  MOVI r2,0x3E
+  CMP r1,r2
+  JMP[NE] @nsp_next
+  MOVI r4,4
+  MUL r5,r10,r4
+  LA r6,#SMOL_SPECIAL
+  ADD r6,r6,r5
+  LD r1,r0,#NT_SPID
+  ST r1,r6,0
+  LD r1,r0,#NT_SPOFF
+  ST r1,r6,1
+  LD r1,r0,#NT_SPLEN
+  ST r1,r6,2
+  ADD r10,r10,r13
+  MOVI r7,64
+  CMP r10,r7
+  JMP[GE] @nsp_d
+nsp_next:
+  ADD r11,r11,r13
+  JMP @nsp_l
+nsp_d:
+  LA r6,#SMOL_SPECIAL_N
+  ST r10,r6,0
+  MOVI r1,0
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; ntok_special_match r1=gptr(word) r2=start r3=len
+;   -> r1=id, r2=token length; or r1=-1, r2=0
+ntok_special_match:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NT_GPTR
+  ST r2,r0,#NT_I
+  ST r3,r0,#NT_GLEN
+  MOVI r10,0
+nsm_l:
+  LA r9,#SMOL_SPECIAL_N
+  LD r9,r9,0
+  CMP r10,r9
+  JMP[GE] @nsm_no
+  MOVI r4,4
+  MUL r5,r10,r4
+  LA r6,#SMOL_SPECIAL
+  ADD r6,r6,r5
+  LD r7,r6,2
+  LD r8,r0,#NT_I
+  ADD r8,r8,r7
+  LD r9,r0,#NT_GLEN
+  CMP r8,r9
+  JMP[GT] @nsm_next
+  LD r1,r0,#NT_GPTR
+  LD r2,r0,#NT_I
+  LD r3,r6,2
+  LD r4,r6,1
+  LD r5,r6,2
+  CALL @ntok_streq_guest_at
+  CMP r1,r0
+  JMP[NE] @nsm_found
+nsm_next:
+  ADD r10,r10,r13
+  JMP @nsm_l
+nsm_found:
+  LD r1,r6,0
+  LD r2,r6,2
+  JMP @nsm_out
+nsm_no:
+  LA r1,0xFFFFFFFF
+  MOVI r2,0
+nsm_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; ntok_streq_guest_at r1=gptr(word) r2=start r3=glen r4=soff r5=slen -> 1/0
+ntok_streq_guest_at:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r3,r5
+  JMP[NE] @nsa_no
+  SHL r1,r1,2
+  ADD r1,r1,r2
+  ST r1,r0,#NT_BA
+  ST r4,r0,#NGX_OFF
+  MOVI r5,0
+  ST r5,r0,#NGX_OFF+1
+  ST r0,r0,#NGX_ERR
+  ST r3,r0,#NT_GLEN
+  MOVI r7,0
+nsa_l:
+  LD r8,r0,#NT_GLEN
+  CMP r7,r8
+  JMP[GE] @nsa_yes
+  LD r1,r0,#NT_BA
+  ADD r1,r1,r7
+  LDB r9,r1,0
+  LD r1,r0,#NGX_OFF
+  LD r2,r0,#NGX_OFF+1
+  CALL @ng_u8
+  CMP r9,r1
+  JMP[NE] @nsa_no
+  CALL @ng_inc8
+  ADD r7,r7,r13
+  JMP @nsa_l
+nsa_yes:
+  MOVI r1,1
+  JMP @nsa_out
+nsa_no:
+  MOVI r1,0
+nsa_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET

@@ -77,9 +77,9 @@ ph_p:
   CMP r2,r0
   JMP[NE] @ph_l
   RET
-.org 0x18000
+.org 0x1A000
 .include ".a64_native_plan.nas"
-.org 0x19000
+.org 0x1B000
 tokens:
  .word 1,260,28,1000
 .include ".a64_rope8.nas"

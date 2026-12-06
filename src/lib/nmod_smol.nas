@@ -68,6 +68,8 @@
 .equ SMOL_MERGELIST  0x03DB0000
 .equ SMOL_BYTEID     0x03E30000
 .equ SMOL_ENCTMP     0x03E31000
+.equ SMOL_SPECIAL    0x03E32000
+.equ SMOL_SPECIAL_N  0x03E32100
 .equ SMOL_SCR        0x6F00
 .equ SMOL_O_EMBD     360
 .equ SMOL_O_EMBD_STR 361
@@ -235,6 +237,9 @@ smol_prepare:
   CMP r1,r0
   JMP[NE] @smol_fail
   CALL @ntok_byte_init
+  CMP r1,r0
+  JMP[NE] @smol_fail
+  CALL @ntok_special_init
   CMP r1,r0
   JMP[NE] @smol_fail
 

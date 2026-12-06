@@ -52,11 +52,14 @@ rc:
   CALL @ntok_byte_init
   CMP r1,r0
   JMP[NE] @fail
-  ; encode "The capital of France is" and generate a continuation
+  CALL @ntok_special_init
+  CMP r1,r0
+  JMP[NE] @fail
+  ; encode the chat prompt and generate a continuation
   MOVI r0,0
   MOVI r13,1
   LA r1,@prompt
-  MOVI r2,23
+  MOVI r2,153
   LA r3,@promptids
   CALL @ntok_encode
   CMP r1,r0
@@ -95,13 +98,23 @@ fail:
   MOVI r1,70
   PUTC r1
   HALT
-prompt:
- .word 0x20656854,0x69706163,0x206C6174,0x4620666F,0x636E6172,0x73692065
-promptids:
- .word 0,0,0,0,0,0,0,0,0,0,0,0
-.org 0x18000
+.org 0x1A000
 .include ".a64_native_plan.nas"
-.org 0x1C000
+.org 0x1E000
 genout:
  .word 0,0,0,0,0,0
 .include ".a64_rope8.nas"
+.org 0x1E300
+prompt:
+ .word 0x6D697C3C,0x6174735F,0x3E7C7472,0x74737973,0x590A6D65,0x6120756F
+ .word 0x61206572,0x6C656820,0x6C756670,0x20494120,0x69737361,0x6E617473
+ .word 0x616E2074,0x2064656D,0x6C6F6D53,0x202C4D4C,0x69617274,0x2064656E
+ .word 0x48207962,0x69676775,0x4620676E,0x3C656361,0x5F6D697C,0x7C646E65
+ .word 0x7C3C0A3E,0x735F6D69,0x74726174,0x73753E7C,0x480A7265,0x6F6C6C65
+ .word 0x6D697C3C,0x646E655F,0x3C0A3E7C,0x5F6D697C,0x72617473,0x613E7C74
+ .word 0x73697373,0x746E6174,0x0000000A
+promptids:
+ .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+ .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+ .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+ .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0

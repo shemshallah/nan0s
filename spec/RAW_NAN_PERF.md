@@ -500,3 +500,33 @@ Gates:
 Limitations: the pre-tokenizer is ASCII; Unicode `\p{L}`/`\p{N}` classes
 are not implemented yet. Chat special tokens must be supplied as ids
 because the literal `<|im_start|>` text is BPE'd as ordinary punctuation.
+
+## Special tokens and chat prompt (2026-12-06)
+
+`ntok_special_init` collects vocab tokens whose strings look like `<...>`
+into `SMOL_SPECIAL` (id, storage offset, length).  `ntok_encode` checks
+that table before the pre-tokenizer, so literal `<|im_start|>`,
+`<|im_end|>`, and `<|endoftext|>` become their single vocab ids instead
+of being BPE'd as punctuation.
+
+The text demo now encodes a full chat prompt:
+
+```
+<|im_start|>system
+You are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>
+<|im_start|>user
+Hello<|im_end|>
+<|im_start|>assistant
+```
+
+The encoded prompt starts with id 1 and prefills/generates through the
+native KV cache.  On this quantized 135M checkpoint the continuation is
+`-` followed by EOS tokens; the tokenizer/model/text path is deterministic.
+
+The SmolLM plan/data regions moved to `0x1A000`/`0x1E000`/`0x1E300` so
+the image stays under the A64 core's 128K-word guest copy limit.
+
+Gates after the change:
+
+- text: PASS, 110 s
+- full ATA loader: 1.407G guest steps, 25 s
