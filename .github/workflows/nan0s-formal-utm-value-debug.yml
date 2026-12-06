@@ -6,6 +6,10 @@ on:
       run_id:
         description: 'Successful NaN0S formal UTM run id supplying cached .vo artifacts'
         required: true
+      modules:
+        description: 'Optional space-separated modules to compile instead of the default suite'
+        required: false
+        default: ''
 
 permissions:
   actions: read
@@ -60,6 +64,16 @@ jobs:
         run: |
           set -euo pipefail
           ulimit -s unlimited 2>/dev/null || ulimit -s 65536
+          if [ -n "${{ inputs.modules }}" ]; then
+            for f in ${{ inputs.modules }}; do
+              echo "=== coqc $f"
+              timeout 600s stdbuf -oL -eL coqc -time -Q formal/utm NaNLM \
+                -w -notation-overridden,-stdlib-vector \
+                "formal/utm/$f.v"
+            done
+            echo "NAN0S SELECTED MODULE COMPILE PASS"
+            exit 0
+          fi
           if [ -f formal/utm/MinskyNaN16LiteralValue.vo ]; then
             echo "NAN0S VALUE COMPILE SKIP (restored .vo)"
           else

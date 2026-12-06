@@ -73,8 +73,8 @@ Proof.
   intros m c K a v Hwf Ha Hwin i Hi.
   rewrite (mem_get_mem_set_neq_all m a v (tape_lo + i) Hwf).
   - apply (WindowTape_at m c K i Hi Hwin).
-  - unfold tape_lo. lia.
-  - intro H. lia.
+  - unfold tape_lo in *. lia.
+  - intro H. unfold tape_lo in *. lia.
 Qed.
 
 (** The body's tape write: the cell under the head becomes [w], and every
