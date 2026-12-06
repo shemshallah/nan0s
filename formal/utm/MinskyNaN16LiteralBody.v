@@ -253,3 +253,212 @@ Proof.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
   - apply (body_post_zero_k L X). exact Hpost.
 Qed.
+
+Lemma body_move0_halt1_run :
+  forall L state head sym,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    PreludeFrameInv (zero_k (SP11 L)) head ->
+    0 < head ->
+    nth 3 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
+    nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
+    exists X,
+      lp_run (11 + (9 * (8 * state) + 12 * sym + 27)) L = X /\
+      BodyPost L X.
+Proof.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hpos Hmove Hhalt.
+  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
+  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
+    as [HBinv HBHall].
+  destruct (ScanG_search_move0_halt1_run (zero_k (SP11 L)) state sym r7 r9 head
+    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hpos Hmove Hhalt)
+    as [X [Hrun Hpost]].
+  exists X. split.
+  - assert (Hrun11 : lp_run 11 L = SP11 L)
+      by (apply (proj1 (step_prelude_run L state head H Hf))).
+    rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 27) L).
+    2: { rewrite Hrun11. apply (SP11_halted L state head H). }
+    rewrite Hrun11.
+    replace (9 * (8 * state) + 12 * sym + 27) with
+      (S (9 * (8 * state) + 12 * sym + 26)) by lia.
+    rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 26)
+      L state head sym r7 r9 H Hf Hload).
+    + replace (S (9 * (8 * state) + 12 * sym + 26))
+        with (9 * (8 * state) + 12 * sym + 27) by lia.
+      exact Hrun.
+    + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
+    + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
+  - apply (body_post_zero_k L X). exact Hpost.
+Qed.
+
+Lemma body_move1_halt0_run :
+  forall L state head sym,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    PreludeFrameInv (zero_k (SP11 L)) head ->
+    nth 3 (nth (8 * state + sym) fixture_table []) 0 = 1 ->
+    nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
+    exists X,
+      lp_run (11 + (9 * (8 * state) + 12 * sym + 27)) L = X /\
+      BodyPost L X.
+Proof.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hmove Hhalt.
+  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
+  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
+    as [HBinv HBHall].
+  destruct (ScanG_search_move1_halt0_run (zero_k (SP11 L)) state sym r7 r9 head
+    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hmove Hhalt)
+    as [X [Hrun Hpost]].
+  exists X. split.
+  - assert (Hrun11 : lp_run 11 L = SP11 L)
+      by (apply (proj1 (step_prelude_run L state head H Hf))).
+    rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 27) L).
+    2: { rewrite Hrun11. apply (SP11_halted L state head H). }
+    rewrite Hrun11.
+    replace (9 * (8 * state) + 12 * sym + 27) with
+      (S (9 * (8 * state) + 12 * sym + 26)) by lia.
+    rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 26)
+      L state head sym r7 r9 H Hf Hload).
+    + replace (S (9 * (8 * state) + 12 * sym + 26))
+        with (9 * (8 * state) + 12 * sym + 27) by lia.
+      exact Hrun.
+    + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
+    + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
+  - apply (body_post_zero_k L X). exact Hpost.
+Qed.
+
+Lemma body_move1_halt1_run :
+  forall L state head sym,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    PreludeFrameInv (zero_k (SP11 L)) head ->
+    nth 3 (nth (8 * state + sym) fixture_table []) 0 = 1 ->
+    nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
+    exists X,
+      lp_run (11 + (9 * (8 * state) + 12 * sym + 29)) L = X /\
+      BodyPost L X.
+Proof.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hmove Hhalt.
+  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
+  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
+    as [HBinv HBHall].
+  destruct (ScanG_search_move1_halt1_run (zero_k (SP11 L)) state sym r7 r9 head
+    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hmove Hhalt)
+    as [X [Hrun Hpost]].
+  exists X. split.
+  - assert (Hrun11 : lp_run 11 L = SP11 L)
+      by (apply (proj1 (step_prelude_run L state head H Hf))).
+    rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 29) L).
+    2: { rewrite Hrun11. apply (SP11_halted L state head H). }
+    rewrite Hrun11.
+    replace (9 * (8 * state) + 12 * sym + 29) with
+      (S (9 * (8 * state) + 12 * sym + 28)) by lia.
+    rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 28)
+      L state head sym r7 r9 H Hf Hload).
+    + replace (S (9 * (8 * state) + 12 * sym + 28))
+        with (9 * (8 * state) + 12 * sym + 29) by lia.
+      exact Hrun.
+    + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
+    + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
+  - apply (body_post_zero_k L X). exact Hpost.
+Qed.
+
+Lemma body_move2_halt0_run :
+  forall L state head sym,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    PreludeFrameInv (zero_k (SP11 L)) head ->
+    nth 3 (nth (8 * state + sym) fixture_table []) 0 = 2 ->
+    nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
+    exists X,
+      lp_run (11 + (9 * (8 * state) + 12 * sym + 27)) L = X /\
+      BodyPost L X.
+Proof.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hmove Hhalt.
+  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
+  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
+    as [HBinv HBHall].
+  destruct (ScanG_search_move2_halt0_run (zero_k (SP11 L)) state sym r7 r9 head
+    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hmove Hhalt)
+    as [X [Hrun Hpost]].
+  exists X. split.
+  - assert (Hrun11 : lp_run 11 L = SP11 L)
+      by (apply (proj1 (step_prelude_run L state head H Hf))).
+    rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 27) L).
+    2: { rewrite Hrun11. apply (SP11_halted L state head H). }
+    rewrite Hrun11.
+    replace (9 * (8 * state) + 12 * sym + 27) with
+      (S (9 * (8 * state) + 12 * sym + 26)) by lia.
+    rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 26)
+      L state head sym r7 r9 H Hf Hload).
+    + replace (S (9 * (8 * state) + 12 * sym + 26))
+        with (9 * (8 * state) + 12 * sym + 27) by lia.
+      exact Hrun.
+    + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
+    + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
+  - apply (body_post_zero_k L X). exact Hpost.
+Qed.
+
+Lemma body_move2_halt1_run :
+  forall L state head sym,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    PreludeFrameInv (zero_k (SP11 L)) head ->
+    nth 3 (nth (8 * state + sym) fixture_table []) 0 = 2 ->
+    nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
+    exists X,
+      lp_run (11 + (9 * (8 * state) + 12 * sym + 29)) L = X /\
+      BodyPost L X.
+Proof.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hmove Hhalt.
+  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
+  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
+    as [HBinv HBHall].
+  destruct (ScanG_search_move2_halt1_run (zero_k (SP11 L)) state sym r7 r9 head
+    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hmove Hhalt)
+    as [X [Hrun Hpost]].
+  exists X. split.
+  - assert (Hrun11 : lp_run 11 L = SP11 L)
+      by (apply (proj1 (step_prelude_run L state head H Hf))).
+    rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 29) L).
+    2: { rewrite Hrun11. apply (SP11_halted L state head H). }
+    rewrite Hrun11.
+    replace (9 * (8 * state) + 12 * sym + 29) with
+      (S (9 * (8 * state) + 12 * sym + 28)) by lia.
+    rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 28)
+      L state head sym r7 r9 H Hf Hload).
+    + replace (S (9 * (8 * state) + 12 * sym + 28))
+        with (9 * (8 * state) + 12 * sym + 29) by lia.
+      exact Hrun.
+    + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
+    + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
+  - apply (body_post_zero_k L X). exact Hpost.
+Qed.
+
+Print Assumptions body_move0_halt0_run.
+Print Assumptions body_move2_halt1_run.
