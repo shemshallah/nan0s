@@ -359,7 +359,8 @@ product.  `tools/bench_native_gemv.sh` executes the exact emitted Q4/Q8
 GEMV templates natively on the host CPU over the packed arena (dev-only C,
 never the product path).  On this device (Cortex-A55 class, `asimddp`):
 
-    full 211-tensor Q4/Q8/Q4_1 matmul workload: 16.7 ms/token (~60 tok/s)
+    full 211-tensor Q4/Q8/Q4_1 matmul workload: 16.7-19.1 ms/token
+    (~52-60 tok/s; host frequency/thermal variance)
 
 The native forward is **31.0M guest steps** (measured with a temporary core
 counter), versus 2.62G for the scalar path.  At a plausible 100-200M
@@ -428,7 +429,7 @@ wrappers.
 - Reproducible: `tools/attn_check.sh`, `tools/elem_check.sh`.
 
 The host matmul benchmark now includes native Q4_1 and the 107,606,016-byte
-arena: 211 tensors, **16.7 ms/token (~60 tok/s matmul-only)**.
+arena: 211 tensors, **16.7-19.1 ms/token (~52-60 tok/s matmul-only)**.
 
 Gates after the element fusion:
 
