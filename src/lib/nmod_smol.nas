@@ -63,6 +63,8 @@
 .equ SMOL_O_OUTNORM  362
 .equ SMOL_O_LAYERS   363
 
+.equ SMOL_ROPETAB    0x037A2000
+.equ SMOL_MLPSAVE    0x0378F800
 .equ SMOL_EPS        0x3727C5AC      ; f32 1e-5
 .equ SMOL_DIM        576
 .equ SMOL_FF         1536
@@ -887,8 +889,19 @@ sme_out:
 ; ---------------------------------------------------------------------------
 ; smol_layer_step r1=layer (0..29) -> 0/-1.  GQA + SwiGLU MLP + residuals.
 smol_gqa_step:
+  MOVI r0,0
+  MOVI r2,1
+  MOVI r3,0
+  LA r4,#SMOL_X
+  MOVI r5,0
+  JMP @smol_gqa_step_n
+smol_gqa_step_n:
   ST r15,r14,0
   ADD r14,r14,r13
+  ST r2,r0,#SMOL_SCR+80
+  ST r3,r0,#SMOL_SCR+81
+  ST r4,r0,#SMOL_SCR+82
+  ST r5,r0,#SMOL_SCR+83
   CMP r1,r0
   JMP[LT] @sml_fail
   MOVI r2,30
@@ -905,7 +918,7 @@ smol_gqa_step:
   LA r6,#SMOL_GQACTX
   LA r1,#GQN_MAGIC
   ST r1,r6,0
-  MOVI r1,1
+  LD r1,r0,#SMOL_SCR+80
   ST r1,r6,1
   MOVI r1,9
   ST r1,r6,2
@@ -917,7 +930,7 @@ smol_gqa_step:
   ST r1,r6,5
   LA r1,#SMOL_EPS
   ST r1,r6,6
-  LA r1,#SMOL_X
+  LD r1,r0,#SMOL_SCR+82
   ST r1,r6,7
   LA r1,#SMOL_WQARR
   ST r1,r6,9
@@ -947,6 +960,10 @@ smol_gqa_step:
   ST r1,r6,22
   LA r1,#SMOL_OUTB
   ST r1,r6,23
+  LD r1,r0,#SMOL_SCR+83
+  ST r1,r6,39
+  LD r1,r0,#SMOL_SCR+81
+  ST r1,r6,40
 
   ; per-layer GQA fields
   LD r4,r0,#SMOL_SCR+43
@@ -1111,6 +1128,191 @@ smol_mlp_step:
 smm_fail:
   LA r1,0xFFFFFFFF
 smm_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; smol_copy_words r1=src r2=dst r3=count.
+smol_copy_words:
+  MOVI r4,0
+smcw_l:
+  CMP r4,r3
+  JMP[GE] @smcw_d
+  ADD r5,r1,r4
+  LD r6,r5,0
+  ADD r5,r2,r4
+  ST r6,r5,0
+  ADD r4,r4,r13
+  JMP @smcw_l
+smcw_d:
+  RET
+
+; smol_mlp_step_n r1=layer r2=x_base r3=n -> 0/-1.  Per-token MLP using the
+; single-token core, with a copy through SMOL_X.
+smol_mlp_step_n:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#SMOL_SCR+84
+  ST r2,r0,#SMOL_SCR+85
+  ST r3,r0,#SMOL_SCR+86
+  ; save token 0's x (SMOL_X aliases x_base+0)
+  LD r1,r0,#SMOL_SCR+85
+  LA r2,#SMOL_MLPSAVE
+  MOVI r3,576
+  CALL @smol_copy_words
+  ; process tokens 1..n-1
+  MOVI r1,1
+  ST r1,r0,#SMOL_SCR+87
+smmn_l:
+  LD r1,r0,#SMOL_SCR+87
+  LD r2,r0,#SMOL_SCR+86
+  CMP r1,r2
+  JMP[GE] @smmn_t0
+  MOVI r2,576
+  MUL r3,r1,r2
+  LD r4,r0,#SMOL_SCR+85
+  ADD r4,r4,r3
+  ST r4,r0,#SMOL_SCR+88
+  LD r1,r0,#SMOL_SCR+88
+  LA r2,#SMOL_X
+  MOVI r3,576
+  CALL @smol_copy_words
+  LD r1,r0,#SMOL_SCR+84
+  CALL @smol_mlp_step
+  CMP r1,r0
+  JMP[NE] @smmn_fail
+  LA r1,#SMOL_X
+  LD r2,r0,#SMOL_SCR+88
+  MOVI r3,576
+  CALL @smol_copy_words
+  LD r1,r0,#SMOL_SCR+87
+  ADD r1,r1,r13
+  ST r1,r0,#SMOL_SCR+87
+  JMP @smmn_l
+smmn_t0:
+  LA r1,#SMOL_MLPSAVE
+  LA r2,#SMOL_X
+  MOVI r3,576
+  CALL @smol_copy_words
+  LD r1,r0,#SMOL_SCR+84
+  CALL @smol_mlp_step
+  CMP r1,r0
+  JMP[NE] @smmn_fail
+  LA r1,#SMOL_X
+  LD r2,r0,#SMOL_SCR+85
+  MOVI r3,576
+  CALL @smol_copy_words
+  MOVI r1,0
+  JMP @smmn_out
+smmn_fail:
+  LA r1,0xFFFFFFFF
+smmn_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; smol_forward_n r1=token word ptr r2=n r3=logits -> top1 id or -1.
+; Prefill-only (causal within this window), n<=4 with the current workspace.
+smol_forward_n:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r2,r0
+  JMP[LE] @smfn_fail
+  MOVI r4,4
+  CMP r2,r4
+  JMP[GT] @smfn_fail
+  ST r1,r0,#SMOL_SCR+90
+  ST r2,r0,#SMOL_SCR+91
+  ST r3,r0,#SMOL_SCR+92
+  ST r0,r0,#SMOL_SCR+93
+smfn_emb:
+  LD r1,r0,#SMOL_SCR+93
+  LD r2,r0,#SMOL_SCR+91
+  CMP r1,r2
+  JMP[GE] @smfn_layers
+  LD r2,r0,#SMOL_SCR+91
+  SUB r2,r2,r13
+  SUB r2,r2,r1
+  ST r2,r0,#SMOL_SCR+95
+  LD r4,r0,#SMOL_SCR+90
+  ADD r4,r4,r2
+  LD r1,r4,0
+  CALL @smol_embed_row
+  CMP r1,r0
+  JMP[NE] @smfn_fail
+  LA r1,#SMOL_X
+  LD r2,r0,#SMOL_SCR+95
+  MOVI r3,576
+  MUL r2,r2,r3
+  LA r3,#SMOL_X
+  ADD r2,r3,r2
+  MOVI r3,576
+  CALL @smol_copy_words
+  LD r1,r0,#SMOL_SCR+93
+  ADD r1,r1,r13
+  ST r1,r0,#SMOL_SCR+93
+  JMP @smfn_emb
+smfn_layers:
+  ST r0,r0,#SMOL_SCR+94
+smfn_l:
+  LD r1,r0,#SMOL_SCR+94
+  MOVI r2,30
+  CMP r1,r2
+  JMP[GE] @smfn_head
+  LD r2,r0,#SMOL_SCR+91
+  MOVI r3,0
+  LA r4,#SMOL_X
+  LA r5,#SMOL_ROPETAB
+  CALL @smol_gqa_step_n
+  CMP r1,r0
+  JMP[NE] @smfn_fail
+  LD r1,r0,#SMOL_SCR+94
+  LA r2,#SMOL_X
+  LD r3,r0,#SMOL_SCR+91
+  CALL @smol_mlp_step_n
+  CMP r1,r0
+  JMP[NE] @smfn_fail
+  LD r1,r0,#SMOL_SCR+94
+  ADD r1,r1,r13
+  ST r1,r0,#SMOL_SCR+94
+  JMP @smfn_l
+smfn_head:
+  LD r1,r0,#SMOL_SCR+91
+  SUB r1,r1,r13
+  MOVI r2,576
+  MUL r1,r1,r2
+  LA r2,#SMOL_X
+  ADD r1,r2,r1
+  LA r2,#SMOL_PLAN
+  LD r2,r2,#SMOL_O_OUTNORM
+  MOVI r3,576
+  LA r4,#SMOL_EPS
+  LA r5,#SMOL_XNORM
+  CALL @nmod_rmsnorm
+  CMP r1,r0
+  JMP[NE] @smfn_fail
+  LA r1,#SMOL_PLAN
+  LD r1,r1,#SMOL_O_EMBD
+  MOVI r2,49152
+  MOVI r3,18
+  LA r4,#SMOL_XNORM
+  LD r5,r0,#SMOL_SCR+92
+  MOVI r6,9
+  LA r7,@nq8_dot32
+  CALL @nq_gemv_n
+  CMP r1,r0
+  JMP[NE] @smfn_fail
+  LD r1,r0,#SMOL_SCR+92
+  MOVI r2,49152
+  CALL @nmod_argmax
+  MOVI r2,0
+  CMP r1,r2
+  JMP[LT] @smfn_fail
+  JMP @smfn_out
+smfn_fail:
+  LA r1,0xFFFFFFFF
+smfn_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET

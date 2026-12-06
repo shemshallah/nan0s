@@ -289,3 +289,21 @@ Layer 0 on the native path matches the Q8 oracle to a few ULP after GQA and
 after the MLP (`a64_smol_native_layer0_test.nas`).  The remaining product
 gap is the tokenizer, RoPE/KV cache, and the multi-token loop; the single
 token path is complete on both the f32 and native engines.
+
+## Multi-token prefill (2026-12-05)
+
+`smol_forward_n` prefills up to four tokens through the native kernels:
+reverse-order embedding (SMOL_X aliases X+0), per-token RMSNorm and GQA,
+RoPE on the head-major Q/K buffers (`nmod_rope` plus a 512-word cos/sin
+table), causal attention over the window, and a per-token MLP.  Token 0 is
+saved across the SMOL_X alias so the per-token copies cannot destroy it.
+
+The sequence `[1,260,28,1000]` produces token 24 on both the A64 core and the
+`SMOL_Q8=1` sequence oracle (`nmod_smol_seq_oracle.c`).  Layer-0 GQA and MLP
+states match the Q8 oracle to a few ULP for all four tokens.  Four-token
+prefill is 52s under QEMU TCG.
+
+Remaining product work: a KV cache for incremental decode (the current path
+recomputes the window), the real GPT-2/SmolLM byte-level BPE tokenizer from
+GGUF metadata, sampling, and the chat loop.  The single-token and 4-token
+numerical paths are complete and gated.

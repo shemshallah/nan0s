@@ -1,0 +1,41 @@
+#!/bin/sh
+# a64_smol_seq_gate.sh - 4-token prefill with RoPE and causal GQA on A64.
+#
+# Reference: SMOL_Q8=1 nmod_smol_seq_oracle GGUF 1,260,28,1000 -> token 24.
+set -eu
+cd "$(dirname "$0")/.."
+export LC_ALL=C
+command -v qemu-system-aarch64 >/dev/null || {
+  echo "a64_smol_seq: SKIP (qemu-system-aarch64 not installed)"; exit 0; }
+TMPBASE=${NAN0S_TMP:-$PWD/tmp}; mkdir -p "$TMPBASE" 2>/dev/null || TMPBASE="$PWD/build"
+MODEL=${NAN0S_SMOL:-$TMPBASE/smol/SmolLM2-135M-Instruct-Q4_0.gguf}
+[ -f "$MODEL" ] || { echo "a64_smol_seq: FAIL (missing $MODEL)" >&2; exit 1; }
+T="$TMPBASE/a64_smol_seq.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
+fail() { echo "a64_smol_seq: FAIL ($*)" >&2; exit 1; }
+
+python3 tools/mk_native_arena.py "$MODEL" --all "$T/arena.bin" \
+  --manifest "$T/manifest.json" --fallback "$T/fallback.bin" \
+  > "$T/pack.json" || fail "pack arena"
+python3 tools/mk_smol_plan.py "$T/manifest.json" "$T/plan.nas" \
+  > "$T/plan.log" || fail "plan"
+sed -i 's/^smol_plan_src:/smol_native_plan_src:/' "$T/plan.nas"
+cmp -s "$T/plan.nas" src/tests/.a64_native_plan.nas || fail "stale native plan fixture"
+
+( set -a; . tools/a64_smol_env.sh; set +a
+  awk -f tools/nmk.awk -v CMD=emit src/tests/a64_smol_seq_test.nas \
+    > "$T/t.nan" 2> "$T/emit.e" ) || { cat "$T/emit.e" >&2; fail emit; }
+grep -q '^words ' "$T/emit.e" || fail "no word count"
+
+t0=$(date +%s)
+A64_CPU=${A64_CPU:-max} A64_MEM=512M \
+  A64_LOAD="$T/arena.bin,0x50000000 $T/fallback.bin,0x5A000000" \
+  TMPDIR="$T" timeout 200 sh tools/a64_run.sh "$T/t.nan" 180 \
+  > "$T/out" 2> "$T/err" || true
+t1=$(date +%s)
+got=$(head -1 "$T/out" | tr -d '\r')
+[ "$got" = "T00000018" ] || {
+  echo "--- serial ---" >&2; cat -v "$T/out" >&2
+  tail -2 "$T/err" >&2; fail "token $got"; }
+printf 'T00000018\n'
+echo "a64_smol_seq: PASS (4-token prefill, RoPE + causal GQA, token 24 = Q8 oracle)"
+echo "a64_smol_seq: wall=$((t1-t0))s (QEMU TCG)"

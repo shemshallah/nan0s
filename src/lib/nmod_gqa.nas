@@ -24,6 +24,7 @@
 
 .include "nmodel.nas"
 .include "nmod_attn.nas"
+.include "nmod_rope.nas"
 
 .equ GQN_MAGIC 0x4E415147
 .equ GQN 0x5620
@@ -207,6 +208,29 @@ gqn_next_t:
   JMP @gqn_t
 
 gqn_attn:
+  ; RoPE on head-major Q/K if the context has a table
+  LD r2,r0,#GQN+0
+  LD r1,r2,39
+  CMP r1,r0
+  JMP[EQ] @gqn_attn_go
+  ; Q
+  LD r1,r2,18
+  LD r3,r2,2
+  LD r4,r2,4
+  LD r5,r2,40
+  LD r6,r2,39
+  LD r2,r2,1
+  CALL @nmod_rope
+  ; K
+  LD r2,r0,#GQN+0
+  LD r1,r2,19
+  LD r3,r2,3
+  LD r4,r2,4
+  LD r5,r2,40
+  LD r6,r2,39
+  LD r2,r2,1
+  CALL @nmod_rope
+gqn_attn_go:
   ST r0,r0,#GQN+29
 gqn_h:
   LD r1,r0,#GQN+29
