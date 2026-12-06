@@ -120,3 +120,9 @@ jobs:
               "formal/utm/MinskyNaN16LiteralStepLink.v"
             echo "NAN0S STEP LINK COMPILE PASS"
           fi
+          if [ -f formal/utm/MinskyNaN16LiteralTapeFrame.v ]; then
+            timeout 600s stdbuf -oL -eL coqc -time -Q formal/utm NaNLM \
+              -w -notation-overridden,-stdlib-vector \
+              "formal/utm/MinskyNaN16LiteralTapeFrame.v"
+            echo "NAN0S TAPE FRAME COMPILE PASS"
+          fi
