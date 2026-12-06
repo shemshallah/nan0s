@@ -160,6 +160,48 @@ Proof.
   - apply (SP11_step_eq_ScanG L state head sym r7 r9 H H0 H1 H2 H3).
 Qed.
 
+Lemma tape_addr_lt_two32 :
+  forall head, head < 256 -> tape_lo + head < 2 ^ 32.
+Proof.
+  intros head Hh.
+  apply Nat.lt_le_trans with (m := 4096 + 256).
+  - unfold tape_lo. apply Nat.add_lt_mono_l. exact Hh.
+  - apply Nat.le_trans with (m := 2 ^ 13).
+    + apply Nat.leb_le. vm_compute. reflexivity.
+    + apply Nat.pow_le_mono_r; lia.
+Qed.
+
+Lemma SP11_regN3_tape :
+  forall L state head,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP11 L)) 3 = N.of_nat (tape_lo + head).
+Proof.
+  intros. rewrite (SP11_regN3 L state head H H0).
+  apply mod32N_add_nat. apply tape_addr_lt_two32.
+  apply (SI_head_bound L state head H).
+Qed.
+
+Lemma SP11_prelude_frame :
+  forall L state head,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    PreludeFrameInv (zero_k (SP11 L)) head.
+Proof.
+  intros. unfold PreludeFrameInv.
+  split.
+  - rewrite (zero_k_regN (SP11 L) 2). apply (SP11_regN2 L state head H H0).
+  - split.
+    + rewrite (zero_k_regN (SP11 L) 3). apply (SP11_regN3_tape L state head H H0).
+    + split.
+      * rewrite (zero_k_regN (SP11 L) 0). rewrite (SP11_regN0_gen L).
+        apply (SI_reg0 L state head H).
+      * split.
+        -- rewrite (zero_k_regN (SP11 L) 15). rewrite (SP11_regN15_gen L).
+           apply (SI_reg15 L state head H).
+        -- apply (SI_head_bound L state head H).
+Qed.
+
 Lemma body_setup :
   forall L state head sym,
     StepInv L state head ->
@@ -169,11 +211,11 @@ Lemma body_setup :
     sym < 8 ->
     lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
     (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
-    PreludeFrameInv (zero_k (SP11 L)) head ->
     ScanGInv (zero_k (SP11 L)) 0 /\
+    PreludeFrameInv (zero_k (SP11 L)) head /\
     (forall i, i < 184 -> TableRowInv (lp_mem (zero_k (SP11 L))) i).
 Proof.
-  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall.
   assert (HlenB : List.length (lp_reg (zero_k (SP11 L))) = 16).
   { rewrite (zero_k_len (SP11 L)). apply (SP11_len L state head H). }
   split.
@@ -194,8 +236,10 @@ Proof.
                  --- split.
                      +++ rewrite (zero_k_regN (SP11 L) 13). rewrite (SP11_regN13_gen L). exact H13.
                      +++ lia.
-  - intros i Hi. rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
-    apply Hall. exact Hi.
+  - split.
+    + apply (SP11_prelude_frame L state head H Hf).
+    + intros i Hi. rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
+      apply Hall. exact Hi.
 Qed.
 
 Lemma body_post_zero_k :
@@ -220,7 +264,6 @@ Lemma body_move0_halt0_run :
     state < 23 -> sym < 8 ->
     lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
     (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
-    PreludeFrameInv (zero_k (SP11 L)) head ->
     0 < head ->
     nth 3 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
     nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
@@ -228,13 +271,13 @@ Lemma body_move0_halt0_run :
       lp_run (11 + (9 * (8 * state) + 12 * sym + 25)) L = X /\
       BodyPost L X.
 Proof.
-  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hpos Hmove Hhalt.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpos Hmove Hhalt.
   set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
   set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
-  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
-    as [HBinv HBHall].
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
+    as [HBinv [HBframe HBHall]].
   destruct (ScanG_search_move0_halt0_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hpos Hmove Hhalt)
+    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hpos Hmove Hhalt)
     as [X [Hrun Hpost]].
   exists X. split.
   - assert (Hrun11 : lp_run 11 L = SP11 L)
@@ -262,7 +305,6 @@ Lemma body_move0_halt1_run :
     state < 23 -> sym < 8 ->
     lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
     (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
-    PreludeFrameInv (zero_k (SP11 L)) head ->
     0 < head ->
     nth 3 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
     nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
@@ -270,13 +312,13 @@ Lemma body_move0_halt1_run :
       lp_run (11 + (9 * (8 * state) + 12 * sym + 27)) L = X /\
       BodyPost L X.
 Proof.
-  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hpos Hmove Hhalt.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpos Hmove Hhalt.
   set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
   set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
-  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
-    as [HBinv HBHall].
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
+    as [HBinv [HBframe HBHall]].
   destruct (ScanG_search_move0_halt1_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hpos Hmove Hhalt)
+    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hpos Hmove Hhalt)
     as [X [Hrun Hpost]].
   exists X. split.
   - assert (Hrun11 : lp_run 11 L = SP11 L)
@@ -304,20 +346,19 @@ Lemma body_move1_halt0_run :
     state < 23 -> sym < 8 ->
     lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
     (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
-    PreludeFrameInv (zero_k (SP11 L)) head ->
     nth 3 (nth (8 * state + sym) fixture_table []) 0 = 1 ->
     nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
     exists X,
       lp_run (11 + (9 * (8 * state) + 12 * sym + 27)) L = X /\
       BodyPost L X.
 Proof.
-  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hmove Hhalt.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
   set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
   set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
-  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
-    as [HBinv HBHall].
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
+    as [HBinv [HBframe HBHall]].
   destruct (ScanG_search_move1_halt0_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hmove Hhalt)
+    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hmove Hhalt)
     as [X [Hrun Hpost]].
   exists X. split.
   - assert (Hrun11 : lp_run 11 L = SP11 L)
@@ -345,20 +386,19 @@ Lemma body_move1_halt1_run :
     state < 23 -> sym < 8 ->
     lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
     (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
-    PreludeFrameInv (zero_k (SP11 L)) head ->
     nth 3 (nth (8 * state + sym) fixture_table []) 0 = 1 ->
     nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
     exists X,
       lp_run (11 + (9 * (8 * state) + 12 * sym + 29)) L = X /\
       BodyPost L X.
 Proof.
-  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hmove Hhalt.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
   set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
   set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
-  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
-    as [HBinv HBHall].
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
+    as [HBinv [HBframe HBHall]].
   destruct (ScanG_search_move1_halt1_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hmove Hhalt)
+    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hmove Hhalt)
     as [X [Hrun Hpost]].
   exists X. split.
   - assert (Hrun11 : lp_run 11 L = SP11 L)
@@ -386,20 +426,19 @@ Lemma body_move2_halt0_run :
     state < 23 -> sym < 8 ->
     lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
     (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
-    PreludeFrameInv (zero_k (SP11 L)) head ->
     nth 3 (nth (8 * state + sym) fixture_table []) 0 = 2 ->
     nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
     exists X,
       lp_run (11 + (9 * (8 * state) + 12 * sym + 27)) L = X /\
       BodyPost L X.
 Proof.
-  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hmove Hhalt.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
   set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
   set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
-  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
-    as [HBinv HBHall].
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
+    as [HBinv [HBframe HBHall]].
   destruct (ScanG_search_move2_halt0_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hmove Hhalt)
+    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hmove Hhalt)
     as [X [Hrun Hpost]].
   exists X. split.
   - assert (Hrun11 : lp_run 11 L = SP11 L)
@@ -427,20 +466,19 @@ Lemma body_move2_halt1_run :
     state < 23 -> sym < 8 ->
     lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
     (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
-    PreludeFrameInv (zero_k (SP11 L)) head ->
     nth 3 (nth (8 * state + sym) fixture_table []) 0 = 2 ->
     nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
     exists X,
       lp_run (11 + (9 * (8 * state) + 12 * sym + 29)) L = X /\
       BodyPost L X.
 Proof.
-  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpre Hmove Hhalt.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
   set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
   set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
-  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall Hpre)
-    as [HBinv HBHall].
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
+    as [HBinv [HBframe HBHall]].
   destruct (ScanG_search_move2_halt1_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall Hpre Hmove Hhalt)
+    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hmove Hhalt)
     as [X [Hrun Hpost]].
   exists X. split.
   - assert (Hrun11 : lp_run 11 L = SP11 L)
