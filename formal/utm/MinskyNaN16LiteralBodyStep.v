@@ -134,7 +134,7 @@ Proof.
       Hload Hall Hpos Hcode Hhalt) as [X [Hrun [Hpost Hmem]]].
     exists (11 + (9 * (8 * state) + 12 * sym + 27)), X.
     split; [exact Hrun|split; [exact Hpost|]].
-    unfold BodyMem. rewrite Ehalt. exact Hmem.
+    unfold BodyMem. exact Hmem.
   - assert (Hhalt : nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0).
     { rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
       reflexivity. }
@@ -142,7 +142,7 @@ Proof.
       Hload Hall Hpos Hcode Hhalt) as [X [Hrun [Hpost Hmem]]].
     exists (11 + (9 * (8 * state) + 12 * sym + 25)), X.
     split; [exact Hrun|split; [exact Hpost|]].
-    unfold BodyMem. rewrite Ehalt. exact Hmem.
+    unfold BodyMem. exact Hmem.
 Qed.
 
 Lemma body_run_same :
@@ -173,7 +173,7 @@ Proof.
       Hload Hall Hcode Hhalt) as [X [Hrun [Hpost Hmem]]].
     exists (11 + (9 * (8 * state) + 12 * sym + 29)), X.
     split; [exact Hrun|split; [exact Hpost|]].
-    unfold BodyMem. rewrite Ehalt. exact Hmem.
+    unfold BodyMem. exact Hmem.
   - assert (Hhalt : nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0).
     { rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
       reflexivity. }
@@ -181,7 +181,7 @@ Proof.
       Hload Hall Hcode Hhalt) as [X [Hrun [Hpost Hmem]]].
     exists (11 + (9 * (8 * state) + 12 * sym + 27)), X.
     split; [exact Hrun|split; [exact Hpost|]].
-    unfold BodyMem. rewrite Ehalt. exact Hmem.
+    unfold BodyMem. exact Hmem.
 Qed.
 
 Lemma body_run_right :
@@ -211,7 +211,7 @@ Proof.
       Hload Hall Hcode Hhalt) as [X [Hrun [Hpost Hmem]]].
     exists (11 + (9 * (8 * state) + 12 * sym + 29)), X.
     split; [exact Hrun|split; [exact Hpost|]].
-    unfold BodyMem. rewrite Ehalt. exact Hmem.
+    unfold BodyMem. exact Hmem.
   - assert (Hhalt : nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0).
     { rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
       reflexivity. }
@@ -219,7 +219,7 @@ Proof.
       Hload Hall Hcode Hhalt) as [X [Hrun [Hpost Hmem]]].
     exists (11 + (9 * (8 * state) + 12 * sym + 27)), X.
     split; [exact Hrun|split; [exact Hpost|]].
-    unfold BodyMem. rewrite Ehalt. exact Hmem.
+    unfold BodyMem. exact Hmem.
 Qed.
 
 (** ** One generic body statement *)
