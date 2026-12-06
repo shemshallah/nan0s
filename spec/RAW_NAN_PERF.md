@@ -193,3 +193,19 @@ This replaces the 10.8-guest-steps/weight scalar path.
    existing guest RMSNorm/GQA/SwiGLU, and add a native Q8 embedding/logits
    path for the tied Q8_0 matrix.
 4. Tokenizer and KV/RoPE on the A64 core.
+
+## Phase 2: native Q8 activation quantization
+
+`src/translate/a64_q8.nas` emits a native quantizer for f32 activations in
+the guest backing store.  Each 32-value block computes max(abs), d=max/127,
+inv=127/max, rounds with `frintn`, and writes signed int8 values.  Chunks are
+128 int8 acts followed by four f32 scales; padding blocks stay zero because
+the buffer is cleared first.  `a64_q8_gate` checks 18 blocks (5 chunks) of
+exact integer fixtures.
+
+**MMU-off rule:** the A64 core runs with the MMU off, so native unaligned
+loads/stores can fault.  Guest f32 payloads live at bits 16..47 of an aligned
+8-byte word; native code must load the aligned word, shift right 16, and
+`fmov` to an FP register.  Guest-word output stores must be aligned 8-byte
+stores of `payload << 16`.  The quantizer and dump follow this rule; earlier
+`ldur`/`stur` at +2 faulted only under QEMU.
