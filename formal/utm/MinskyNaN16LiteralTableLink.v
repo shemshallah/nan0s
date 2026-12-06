@@ -114,8 +114,9 @@ Proof.
     assert (Hb2 : (sym <? 8) = true) by (apply Nat.ltb_lt; exact Hsym).
     rewrite Hb1, Hb2 in He. cbn in He. exact He. }
   rewrite fixture_table_is_word_image.
+  replace (8 * state + sym) with (state * 8 + sym) by lia.
   rewrite (nth_eq_of_nth_error (list nat)
-    (map encode_nan16_words minsky_entries) (8 * state + sym) []
+    (map encode_nan16_words minsky_entries) (state * 8 + sym) []
     (encode_nan16_words e)).
   - reflexivity.
   - rewrite nth_error_map_entry, Hnth. reflexivity.
