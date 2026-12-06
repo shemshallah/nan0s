@@ -1,0 +1,33 @@
+; a64_add.nas - residual add over guest-word f32; ABI r1=dst r2=src r3=n.
+;
+; Emitted words come from src/translate/a64_add.s (dev source).
+.include "common.nas"
+.include "a64.nas"
+a64_emit_add_gen:
+  ST r15,r0,@ad_ret
+  ST r2,r0,@ad_start
+  LA r7,@ad_tmpl
+  MOVI r8,52
+ad_l:
+  LD r1,r7,0
+  CALL @common_emit32
+  ADDI r2,r2,4
+  ADDI r7,r7,1
+  SUB r8,r8,r13
+  JMP[NE] @ad_l
+  LD r1,r0,@ad_start
+  SUB r1,r2,r1
+  LD r15,r0,@ad_ret
+  RET
+ad_ret:
+ .word 0
+ad_start:
+ .word 0
+ad_tmpl:
+ .word 0xB94006A1,0xB9400AA2,0xB9400EA3,0xAA0303EC,0x8B010E6E,0x8B020E6F,0xAA0E03F0,0xD2EFFF08
+ .word 0xF29F0FE8,0xD280000A,0xEB0C015F,0x54000502,0xF84085C0,0xF84085C1,0xF84085C2,0xF84085C3
+ .word 0xD350BC00,0xD350BC21,0xD350BC42,0xD350BC63,0x4E041C00,0x4E0C1C20,0x4E141C40,0x4E1C1C60
+ .word 0xF84085E4,0xF84085E5,0xF84085E0,0xF84085E1,0xD350BC84,0xD350BCA5,0xD350BC00,0xD350BC21
+ .word 0x4E041C81,0x4E0C1CA1,0x4E141C01,0x4E1C1C21,0x4E21D400,0x0E043C00,0xAA004100,0xF8008600
+ .word 0x0E0C3C00,0xAA004100,0xF8008600,0x0E143C00,0xAA004100,0xF8008600,0x0E1C3C00,0xAA004100
+ .word 0xF8008600,0x9100114A,0x17FFFFD8,0xD65F03C0

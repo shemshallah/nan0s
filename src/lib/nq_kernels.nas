@@ -16,6 +16,9 @@
 .include "../translate/a64_q8.nas"
 .include "../translate/a64_q41.nas"
 .include "../translate/a64_attn.nas"
+.include "../translate/a64_rms.nas"
+.include "../translate/a64_swiglu.nas"
+.include "../translate/a64_add.nas"
 
 nq_ktab_init:
   ST r15,r14,0
@@ -61,6 +64,24 @@ nq_ktab_init:
   LD r2,r0,#SMOL_SCR+60
   ST r2,r6,12
   ST r1,r6,13
+  ADDI r2,r2,1024
+  ST r2,r0,#SMOL_SCR+60
+  CALL @a64_emit_rms_gen
+  LD r2,r0,#SMOL_SCR+60
+  ST r2,r6,14
+  ST r1,r6,15
+  ADDI r2,r2,1024
+  ST r2,r0,#SMOL_SCR+60
+  CALL @a64_emit_swiglu_gen
+  LD r2,r0,#SMOL_SCR+60
+  ST r2,r6,16
+  ST r1,r6,17
+  ADDI r2,r2,1024
+  ST r2,r0,#SMOL_SCR+60
+  CALL @a64_emit_add_gen
+  LD r2,r0,#SMOL_SCR+60
+  ST r2,r6,18
+  ST r1,r6,19
   MOVI r1,1
   ST r1,r6,10
 nqk_done:

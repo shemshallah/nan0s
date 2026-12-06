@@ -24,7 +24,7 @@ static void *fixmap(uintptr_t addr, size_t len, int prot) {
   if (p == MAP_FAILED) { perror("mmap"); exit(1); }
   return p;
 }
-struct job { const uint32_t *q4, *q8; unsigned limit; int trace; };
+struct job { const uint32_t *q4, *q8, *q41; unsigned limit; int trace; };
 
 static void *run(void *arg) {
   struct job *j = arg;
@@ -34,13 +34,14 @@ static void *run(void *arg) {
   for (int it = 0; it < 5; it++) {
     double t0 = now();
     for (unsigned i = 0; i < j->limit; i++) {
-      if (j->trace) fprintf(stderr, "entry %u off=%x rows=%u chunks=%u q8=%u\n",
-                            i, ents[i].off, ents[i].rows, ents[i].chunks, ents[i].q8);
+      if (j->trace) fprintf(stderr, "entry %u off=%x rows=%u chunks=%u kind=%u\n",
+                            i, ents[i].off, ents[i].rows, ents[i].chunks, ents[i].kind);
       regs[1] = (uint32_t)(ARENA + ents[i].off);
       regs[3] = ents[i].rows;
       regs[4] = ents[i].chunks;
       regs[5] = 0;
-      bench_call(ents[i].q8 ? j->q8 : j->q4, OUT, regs);
+      const uint32_t *code = ents[i].kind == 1 ? j->q8 : ents[i].kind == 2 ? j->q41 : j->q4;
+      bench_call(code, OUT, regs);
       if (j->trace) fprintf(stderr, "ok %u\n", i);
     }
     double dt = now() - t0;
@@ -76,8 +77,10 @@ int main(int argc, char **argv) {
   memcpy(code, q4_code, sizeof q4_code);
   uint32_t *q8 = code + (sizeof q4_code + 3) / 4;
   memcpy(q8, q8_code, sizeof q8_code);
+  uint32_t *q41 = q8 + (sizeof q8_code + 3) / 4;
+  memcpy(q41, q41_code, sizeof q41_code);
   __builtin___clear_cache((char *)code, (char *)code + 0x10000);
-  struct job j = { code, q8, limit, trace };
+  struct job j = { code, q8, q41, limit, trace };
   pthread_t th;
   pthread_attr_t at;
   pthread_attr_init(&at);

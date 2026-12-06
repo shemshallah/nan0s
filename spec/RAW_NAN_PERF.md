@@ -359,7 +359,7 @@ product.  `tools/bench_native_gemv.sh` executes the exact emitted Q4/Q8
 GEMV templates natively on the host CPU over the packed arena (dev-only C,
 never the product path).  On this device (Cortex-A55 class, `asimddp`):
 
-    full 208-tensor Q4/Q8 matmul workload: 28.5 ms/token (~35 tok/s)
+    full 211-tensor Q4/Q8/Q4_1 matmul workload: 16.7 ms/token (~60 tok/s)
 
 The native forward is **31.0M guest steps** (measured with a temporary core
 counter), versus 2.62G for the scalar path.  At a plausible 100-200M
@@ -411,6 +411,32 @@ Both remaining performance items are implemented and gated.
 The sequence/decode token difference is the incremental KV path plus the
 fused attention's f32 order; the greedy generation sequence is unchanged.
 
-Remaining: fuse RMSNorm/SwiGLU/residual, update the host matmul benchmark
-for the 107,606,016-byte arena, and finish tokenizer/detokenization for
-the prompt-in/text-out demo.
+Remaining: tokenizer/detokenization for the prompt-in/text-out demo and a
+host end-to-end timing pass.
+
+## Native element kernels (2026-12-06)
+
+RMSNorm, SwiGLU, and residual add are now native A64 kernels emitted from
+the same reusable KTAB (slots 14..19).  The NaN bodies are thin `EXECN`
+wrappers.
+
+- RMSNorm: four-lane sum of squares, scalar `fsqrt`/`fdiv`, four-lane
+  scale.  Host check vs the same four-lane reference: 2.4e-7.
+- SwiGLU: four-lane `exp(-g)` with the degree-5 `2^f` polynomial.
+  Host check: 6.0e-7.
+- Residual add: exact.
+- Reproducible: `tools/attn_check.sh`, `tools/elem_check.sh`.
+
+The host matmul benchmark now includes native Q4_1 and the 107,606,016-byte
+arena: 211 tensors, **16.7 ms/token (~60 tok/s matmul-only)**.
+
+Gates after the element fusion:
+
+- forward: token 28
+- 4-token prefill: token 24
+- incremental decode: token 24
+- greedy generation: 1, 28, 284, 260, 550, 827
+- wall: forward 11s, prefill 28s, decode 27s, generation 40s (QEMU TCG)
+
+The prefill and decode now agree at 24; the native element order is the
+reference.  The generation sequence is unchanged.
