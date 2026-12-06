@@ -778,17 +778,70 @@ branch:
 The proofs name each `mem_set` layer and its `MemP_wf` fact explicitly,
 which keeps elaboration cheap.
 
+## Literal 256-cell tape window and one body step (kernel-checked)
+
+`MinskyNaN16LiteralTapeFrame.v` defines the finite tape window used by
+the literal interpreter:
+
+    WindowTape m c K :=
+      forall i < 256,
+        payload (mem_get m (tape_lo + i)) =
+        N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K)).
+
+Thus address `tape_lo + i` realizes the signed source cell `i - K`.
+The one-cell update lemmas are
+
+    WindowTape_write        -- write the cell under the head;
+    WindowTape_mem_set_below -- frame any write below the tape block;
+    body_mem0_window         -- the exact three-write body_mem0 layout;
+    body_halt_window         -- the extra halt write at cell 102.
+
+`MinskyNaN16LiteralBodyStep.v` packages the six concrete body runs
+behind the current table entry:
+
+    BodyMem L head j nh halted :=
+      if halted then mem_set (body_mem0 L head j nh) 102 <1>
+      else body_mem0 L head j nh.
+
+    fixture_row_field2..5  -- the selected row's write/move/next/halt
+                              fields, from find_entry and encode_nan16_words;
+    BodyNewHead            -- -1 / 0 / +1 encoded head move;
+    body_run_left/same/right -- the three direction branches, each with
+                              its two halt variants and exact fuel;
+    body_run_generic       -- one body run for any matching entry;
+    BodyMem_payload100/101/102 -- the new state, head and halt cells;
+    BodyMem_window          -- the tape window after the body update;
+    body_step_memory        -- the full memory result expressed against
+                              address_step_with find_entry c.
+
+`body_step_memory` proves, for a running address configuration with
+`find_entry (a_state c) (a_tape c (a_head c)) = Some e`, a 256-cell
+window, `0 < head` and `head + 1 < 256`, that one literal body branch
+returns to pc 32 with
+
+    payload 100 = a_state (address_step_with find_entry c)
+    payload 101 = BodyNewHead (e_move e) head
+    payload 102 = if a_halted (address_step_with find_entry c) then 1 else 0
+    WindowTape ... (address_step_with find_entry c) K,
+
+together with `BodyPost`.  This is the concrete memory half of the
+literal-to-abstract one-step refinement.  It does not yet package the
+pc-32 register frame (`r0`, `r15`, table preservation) or the four
+preamble instructions (pc 32 -> 36); those remain for the loop lift.
+
 ## Remaining work
 
-- Package the body branches as a `BodyOK`-style premise over the
-  concrete memory invariant.  Note that the existing `AtCallN` only
-  records pc/code/length, so the concrete loop lift needs the stronger
-  frame (state/head/tape/table) rather than the bare `AtCallN`.
-- Turn the word reads above into payload reads, connect
-  `find_entry`/`encode_nan16_words` to `MinskyTable.step`, and prove
-  the 256-cell tape window invariant is preserved by one body branch.
+- Package `body_step_memory` as a `BodyOK`-style premise over the full
+  pc-32 frame: carry `r0 = 0`, `r15 = 32`, `TableRowInv` and the
+  counter through the body, and run the four preamble instructions
+  (pc 32 -> 36) before applying `StepInv`.
+- Compose the frame with `MinskyAddressRefinement.zipper_address_step_bisim`
+  (or `zipper_address_run_bisim`) to state the one-step result against
+  `MinskyTable.step`, including the read-symbol bridge `sym = read t`.
 - Instantiate the run100 loop with the strengthened invariant and
   lift the run theorem to the universality statement.
+- Extend the window beyond 256 cells (or prove the run never reaches
+  the boundary) for the unbounded-tape universality claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
