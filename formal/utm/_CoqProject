@@ -131,3 +131,4 @@ MinskyNaN16LiteralActionPrelude.v
 MinskyNaN16LiteralStepPrelude.v
 MinskyNaN16LiteralScanGeneric.v
 MinskyNaN16LiteralBody.v
+MinskyNaN16LiteralTableLink.v
