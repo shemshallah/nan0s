@@ -315,7 +315,8 @@ Proof.
       (S (9 * (8 * state) + 12 * sym + 24)) by lia.
     rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 24)
       L state head sym r7 r9 H Hf Hload).
-    + replace (S (9 * (8 * state) + 12 * sym + 24))
+    + fold B.
+      replace (S (9 * (8 * state) + 12 * sym + 24))
         with (9 * (8 * state) + 12 * sym + 25) by lia.
       rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 25
         (ScanG B state sym 0 r7 r9)).
@@ -385,7 +386,8 @@ Proof.
       (S (9 * (8 * state) + 12 * sym + 26)) by lia.
     rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 26)
       L state head sym r7 r9 H Hf Hload).
-    + replace (S (9 * (8 * state) + 12 * sym + 26))
+    + fold B.
+      replace (S (9 * (8 * state) + 12 * sym + 26))
         with (9 * (8 * state) + 12 * sym + 27) by lia.
       rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 27
         (ScanG B state sym 0 r7 r9)).
@@ -454,7 +456,8 @@ Proof.
       (S (9 * (8 * state) + 12 * sym + 26)) by lia.
     rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 26)
       L state head sym r7 r9 H Hf Hload).
-    + replace (S (9 * (8 * state) + 12 * sym + 26))
+    + fold B.
+      replace (S (9 * (8 * state) + 12 * sym + 26))
         with (9 * (8 * state) + 12 * sym + 27) by lia.
       rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 27
         (ScanG B state sym 0 r7 r9)).
@@ -523,7 +526,8 @@ Proof.
       (S (9 * (8 * state) + 12 * sym + 28)) by lia.
     rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 28)
       L state head sym r7 r9 H Hf Hload).
-    + replace (S (9 * (8 * state) + 12 * sym + 28))
+    + fold B.
+      replace (S (9 * (8 * state) + 12 * sym + 28))
         with (9 * (8 * state) + 12 * sym + 29) by lia.
       rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 29
         (ScanG B state sym 0 r7 r9)).
@@ -592,7 +596,8 @@ Proof.
       (S (9 * (8 * state) + 12 * sym + 26)) by lia.
     rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 26)
       L state head sym r7 r9 H Hf Hload).
-    + replace (S (9 * (8 * state) + 12 * sym + 26))
+    + fold B.
+      replace (S (9 * (8 * state) + 12 * sym + 26))
         with (9 * (8 * state) + 12 * sym + 27) by lia.
       rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 27
         (ScanG B state sym 0 r7 r9)).
@@ -661,7 +666,8 @@ Proof.
       (S (9 * (8 * state) + 12 * sym + 28)) by lia.
     rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 28)
       L state head sym r7 r9 H Hf Hload).
-    + replace (S (9 * (8 * state) + 12 * sym + 28))
+    + fold B.
+      replace (S (9 * (8 * state) + 12 * sym + 28))
         with (9 * (8 * state) + 12 * sym + 29) by lia.
       rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 29
         (ScanG B state sym 0 r7 r9)).
