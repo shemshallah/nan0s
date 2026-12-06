@@ -141,3 +141,61 @@ Lemma halt_mem_read_other :
 Proof.
   intros. apply mem_get_mem_set_neq_all; [exact H|lia|exact H1].
 Qed.
+
+Lemma nan_mkwordN_payload_small :
+  forall v n, (v < 2 ^ 32)%N -> word_payload (nan_mkwordN v n) = v.
+Proof.
+  intros. rewrite nan_mkwordN_payload. apply N.mod_small. exact H.
+Qed.
+
+Lemma body_mem0_payload100 :
+  forall L head j nh,
+    MemP_wf (lp_mem L) -> head < 256 ->
+    (N.of_nat (nth 4 (nth j fixture_table []) 0) < 2 ^ 32)%N ->
+    word_payload (mem_get (body_mem0 L head j nh) 100) =
+      N.of_nat (nth 4 (nth j fixture_table []) 0).
+Proof.
+  intros. rewrite body_mem0_read100 by auto.
+  apply nan_mkwordN_payload_small. exact H1.
+Qed.
+
+Lemma body_mem0_payload101 :
+  forall L head j nh,
+    MemP_wf (lp_mem L) -> head < 256 ->
+    (N.of_nat nh < 2 ^ 32)%N ->
+    word_payload (mem_get (body_mem0 L head j nh) 101) = N.of_nat nh.
+Proof.
+  intros. rewrite body_mem0_read101 by auto.
+  apply nan_mkwordN_payload_small. exact H1.
+Qed.
+
+Lemma body_mem0_payload_tape :
+  forall L head j nh,
+    MemP_wf (lp_mem L) -> head < 256 ->
+    (N.of_nat (nth 2 (nth j fixture_table []) 0) < 2 ^ 32)%N ->
+    word_payload (mem_get (body_mem0 L head j nh) (tape_lo + head)) =
+      N.of_nat (nth 2 (nth j fixture_table []) 0).
+Proof.
+  intros. rewrite body_mem0_read_tape by auto.
+  apply nan_mkwordN_payload_small. exact H1.
+Qed.
+
+Lemma body_mem0_payload_other :
+  forall L head j nh x,
+    MemP_wf (lp_mem L) -> head < 256 -> x < 4366 ->
+    x <> 100 -> x <> 101 -> x <> tape_lo + head ->
+    word_payload (mem_get (body_mem0 L head j nh) x) =
+    word_payload (mem_get (lp_mem L) x).
+Proof.
+  intros. rewrite body_mem0_read_other by auto. reflexivity.
+Qed.
+
+Lemma halt_mem_payload102 :
+  forall M h, MemP_wf M ->
+    word_payload (mem_get (mem_set M 102 (nan_mkwordN 1%N 10)) 102) = 1%N.
+Proof.
+  intros. rewrite halt_mem_read102 by exact H.
+  rewrite nan_mkwordN_payload_small.
+  - reflexivity.
+  - vm_compute. reflexivity.
+Qed.
