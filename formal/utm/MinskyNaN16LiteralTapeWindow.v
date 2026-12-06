@@ -277,7 +277,8 @@ Lemma body_mem0_payload_tape_auto :
 Proof.
   intros. apply body_mem0_payload_tape; auto.
   apply nat_lt_two32_N.
-  apply Nat.lt_trans with 8; [apply fixture_write_lt8; auto|lia].
+  apply Nat.lt_trans with 8; [apply fixture_write_lt8; auto|].
+  apply Nat.lt_trans with 256; [lia|exact two32_gt_256].
 Qed.
 
 Lemma body_mem0_payload100_auto :
@@ -289,5 +290,6 @@ Lemma body_mem0_payload100_auto :
 Proof.
   intros. apply body_mem0_payload100; auto.
   apply nat_lt_two32_N.
-  apply Nat.lt_trans with 23; [apply fixture_to_lt23; auto|lia].
+  apply Nat.lt_trans with 23; [apply fixture_to_lt23; auto|].
+  apply Nat.lt_trans with 256; [lia|exact two32_gt_256].
 Qed.
