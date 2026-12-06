@@ -50,7 +50,9 @@ Lemma fixture_row_field2 :
     state < 23 -> sym < 8 -> find_entry state sym = Some e ->
     nth 2 (nth (8 * state + sym) fixture_table []) 0 = e_write e.
 Proof.
-  intros. rewrite fixture_row_encode_of_find by auto. apply row_field2.
+  intros.
+  rewrite (fixture_row_encode_of_find state sym e H H0 H1).
+  apply row_field2.
 Qed.
 
 Lemma fixture_row_field3 :
@@ -59,7 +61,9 @@ Lemma fixture_row_field3 :
     nth 3 (nth (8 * state + sym) fixture_table []) 0 =
       Z.to_nat (e_move e + 1).
 Proof.
-  intros. rewrite fixture_row_encode_of_find by auto. apply row_field3.
+  intros.
+  rewrite (fixture_row_encode_of_find state sym e H H0 H1).
+  apply row_field3.
 Qed.
 
 Lemma fixture_row_field4 :
@@ -67,7 +71,9 @@ Lemma fixture_row_field4 :
     state < 23 -> sym < 8 -> find_entry state sym = Some e ->
     nth 4 (nth (8 * state + sym) fixture_table []) 0 = e_to e.
 Proof.
-  intros. rewrite fixture_row_encode_of_find by auto. apply row_field4.
+  intros.
+  rewrite (fixture_row_encode_of_find state sym e H H0 H1).
+  apply row_field4.
 Qed.
 
 Lemma fixture_row_field5 :
@@ -76,7 +82,9 @@ Lemma fixture_row_field5 :
     nth 5 (nth (8 * state + sym) fixture_table []) 0 =
       (if e_halt e then 1 else 0).
 Proof.
-  intros. rewrite fixture_row_encode_of_find by auto. apply row_field5.
+  intros.
+  rewrite (fixture_row_encode_of_find state sym e H H0 H1).
+  apply row_field5.
 Qed.
 
 (** ** The memory after one body branch *)
