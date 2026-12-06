@@ -256,6 +256,14 @@ Proof.
   - exact H13.
 Qed.
 
+Definition body_mem0 (L : LPState) (head j nh : nat) : MemP :=
+  mem_set
+    (mem_set
+      (mem_set (lp_mem L) (tape_lo + head)
+        (nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10))
+      101 (nan_mkwordN (N.of_nat nh) 10))
+    100 (nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
+
 Lemma body_move0_halt0_run :
   forall L state head sym,
     StepInv L state head ->
@@ -269,17 +277,35 @@ Lemma body_move0_halt0_run :
     nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
     exists X,
       lp_run (11 + (9 * (8 * state) + 12 * sym + 25)) L = X /\
-      BodyPost L X.
+      BodyPost L X /\
+      lp_mem X = body_mem0 L head (8 * state + sym) (head - 1).
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpos Hmove Hhalt.
-  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
-  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
+  set (B := zero_k (SP11 L)).
+  set (r7 := lget_regN (lp_reg B) 7).
+  set (r9 := lget_regN (lp_reg B) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
-  destruct (ScanG_search_move0_halt0_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hpos Hmove Hhalt)
-    as [X [Hrun Hpost]].
-  exists X. split.
+  assert (Hj : 8 * state + sym < 184) by lia.
+  assert (Hinvj : ScanGInv B (8 * state + sym))
+    by (apply (ScanGInv_of_all B 0 (8 * state + sym));
+        [exact HBinv|exact HBHall|exact Hj]).
+  assert (Hmatchj : (8 * state + sym) / 8 = state)
+    by (apply (div8_add state sym); exact Hsym).
+  assert (Hsymj : (8 * state + sym) mod 8 = sym)
+    by (apply (mod8_add state sym); exact Hsym).
+  destruct (ScanG_search_row_run B state sym r7 r9 Hst Hsym Hj HBinv HBHall)
+    as [r7' [r9' Hrow]].
+  assert (Hwrite : WriteInv (DL2 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head - 1)).
+  { apply (SG_WriteInv_move0 B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj Hpos Hmove). }
+  assert (HA : ActionInv (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head).
+  { apply (SG3_ActionInv B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj). }
+  assert (Hmacro : lp_run 25 (ScanG B state sym (8 * state + sym) r7' r9') =
+      W7 (DL2 (SG3 B state sym (8 * state + sym) r7' r9'))).
+  { apply (ScanG_move0_halt0_run B state sym (8 * state + sym) r7' r9' head Hinvj HBframe Hmatchj Hsymj Hpos Hmove Hhalt). }
+  exists (W7 (DL2 (SG3 B state sym (8 * state + sym) r7' r9'))). split; [|split].
   - assert (Hrun11 : lp_run 11 L = SP11 L)
       by (apply (proj1 (step_prelude_run L state head H Hf))).
     rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 25) L).
@@ -291,10 +317,21 @@ Proof.
       L state head sym r7 r9 H Hf Hload).
     + replace (S (9 * (8 * state) + 12 * sym + 24))
         with (9 * (8 * state) + 12 * sym + 25) by lia.
-      exact Hrun.
+      rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 25
+        (ScanG B state sym 0 r7 r9)).
+      2: { rewrite Hrow.
+           apply (ScanG_halted B state sym (8 * state + sym) r7' r9'). }
+      rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (body_post_zero_k L X). exact Hpost.
+  - apply (W7_body_post L (W7 (DL2 (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) (head - 1) Hwrite).
+    + apply (DL2_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
+    + apply (DL2_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
+  - rewrite (W7_mem_full (DL2 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head - 1) Hwrite).
+    rewrite (DL2_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
+    rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
+    unfold body_mem0. reflexivity.
 Qed.
 
 Lemma body_move0_halt1_run :
@@ -310,17 +347,35 @@ Lemma body_move0_halt1_run :
     nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
     exists X,
       lp_run (11 + (9 * (8 * state) + 12 * sym + 27)) L = X /\
-      BodyPost L X.
+      BodyPost L X /\
+      lp_mem X = mem_set (body_mem0 L head (8 * state + sym) (head - 1)) 102 (nan_mkwordN 1%N 10).
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpos Hmove Hhalt.
-  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
-  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
+  set (B := zero_k (SP11 L)).
+  set (r7 := lget_regN (lp_reg B) 7).
+  set (r9 := lget_regN (lp_reg B) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
-  destruct (ScanG_search_move0_halt1_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hpos Hmove Hhalt)
-    as [X [Hrun Hpost]].
-  exists X. split.
+  assert (Hj : 8 * state + sym < 184) by lia.
+  assert (Hinvj : ScanGInv B (8 * state + sym))
+    by (apply (ScanGInv_of_all B 0 (8 * state + sym));
+        [exact HBinv|exact HBHall|exact Hj]).
+  assert (Hmatchj : (8 * state + sym) / 8 = state)
+    by (apply (div8_add state sym); exact Hsym).
+  assert (Hsymj : (8 * state + sym) mod 8 = sym)
+    by (apply (mod8_add state sym); exact Hsym).
+  destruct (ScanG_search_row_run B state sym r7 r9 Hst Hsym Hj HBinv HBHall)
+    as [r7' [r9' Hrow]].
+  assert (Hwrite : WriteInv (DL2 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head - 1)).
+  { apply (SG_WriteInv_move0 B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj Hpos Hmove). }
+  assert (HA : ActionInv (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head).
+  { apply (SG3_ActionInv B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj). }
+  assert (Hmacro : lp_run 27 (ScanG B state sym (8 * state + sym) r7' r9') =
+      WH3 (DL2 (SG3 B state sym (8 * state + sym) r7' r9'))).
+  { apply (ScanG_move0_halt1_run B state sym (8 * state + sym) r7' r9' head Hinvj HBframe Hmatchj Hsymj Hpos Hmove Hhalt). }
+  exists (WH3 (DL2 (SG3 B state sym (8 * state + sym) r7' r9'))). split; [|split].
   - assert (Hrun11 : lp_run 11 L = SP11 L)
       by (apply (proj1 (step_prelude_run L state head H Hf))).
     rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 27) L).
@@ -332,10 +387,21 @@ Proof.
       L state head sym r7 r9 H Hf Hload).
     + replace (S (9 * (8 * state) + 12 * sym + 26))
         with (9 * (8 * state) + 12 * sym + 27) by lia.
-      exact Hrun.
+      rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 27
+        (ScanG B state sym 0 r7 r9)).
+      2: { rewrite Hrow.
+           apply (ScanG_halted B state sym (8 * state + sym) r7' r9'). }
+      rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (body_post_zero_k L X). exact Hpost.
+  - apply (WH3_body_post L (WH3 (DL2 (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) (head - 1) Hwrite).
+    + apply (DL2_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
+    + apply (DL2_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
+  - rewrite (WH3_mem_full (DL2 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head - 1) Hwrite).
+    rewrite (DL2_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
+    rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
+    unfold body_mem0. reflexivity.
 Qed.
 
 Lemma body_move1_halt0_run :
@@ -350,17 +416,35 @@ Lemma body_move1_halt0_run :
     nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
     exists X,
       lp_run (11 + (9 * (8 * state) + 12 * sym + 27)) L = X /\
-      BodyPost L X.
+      BodyPost L X /\
+      lp_mem X = body_mem0 L head (8 * state + sym) head.
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
-  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
-  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
+  set (B := zero_k (SP11 L)).
+  set (r7 := lget_regN (lp_reg B) 7).
+  set (r9 := lget_regN (lp_reg B) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
-  destruct (ScanG_search_move1_halt0_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hmove Hhalt)
-    as [X [Hrun Hpost]].
-  exists X. split.
+  assert (Hj : 8 * state + sym < 184) by lia.
+  assert (Hinvj : ScanGInv B (8 * state + sym))
+    by (apply (ScanGInv_of_all B 0 (8 * state + sym));
+        [exact HBinv|exact HBHall|exact Hj]).
+  assert (Hmatchj : (8 * state + sym) / 8 = state)
+    by (apply (div8_add state sym); exact Hsym).
+  assert (Hsymj : (8 * state + sym) mod 8 = sym)
+    by (apply (mod8_add state sym); exact Hsym).
+  destruct (ScanG_search_row_run B state sym r7 r9 Hst Hsym Hj HBinv HBHall)
+    as [r7' [r9' Hrow]].
+  assert (Hwrite : WriteInv (DM (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) head).
+  { apply (SG_WriteInv_move1 B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj Hmove). }
+  assert (HA : ActionInv (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head).
+  { apply (SG3_ActionInv B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj). }
+  assert (Hmacro : lp_run 27 (ScanG B state sym (8 * state + sym) r7' r9') =
+      W7 (DM (SG3 B state sym (8 * state + sym) r7' r9'))).
+  { apply (ScanG_move1_halt0_run B state sym (8 * state + sym) r7' r9' head Hinvj HBframe Hmatchj Hsymj Hmove Hhalt). }
+  exists (W7 (DM (SG3 B state sym (8 * state + sym) r7' r9'))). split; [|split].
   - assert (Hrun11 : lp_run 11 L = SP11 L)
       by (apply (proj1 (step_prelude_run L state head H Hf))).
     rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 27) L).
@@ -372,10 +456,21 @@ Proof.
       L state head sym r7 r9 H Hf Hload).
     + replace (S (9 * (8 * state) + 12 * sym + 26))
         with (9 * (8 * state) + 12 * sym + 27) by lia.
-      exact Hrun.
+      rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 27
+        (ScanG B state sym 0 r7 r9)).
+      2: { rewrite Hrow.
+           apply (ScanG_halted B state sym (8 * state + sym) r7' r9'). }
+      rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (body_post_zero_k L X). exact Hpost.
+  - apply (W7_body_post L (W7 (DM (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) head Hwrite).
+    + apply (DM_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
+    + apply (DM_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
+  - rewrite (W7_mem_full (DM (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) head Hwrite).
+    rewrite (DM_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
+    rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
+    unfold body_mem0. reflexivity.
 Qed.
 
 Lemma body_move1_halt1_run :
@@ -390,17 +485,35 @@ Lemma body_move1_halt1_run :
     nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
     exists X,
       lp_run (11 + (9 * (8 * state) + 12 * sym + 29)) L = X /\
-      BodyPost L X.
+      BodyPost L X /\
+      lp_mem X = mem_set (body_mem0 L head (8 * state + sym) head) 102 (nan_mkwordN 1%N 10).
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
-  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
-  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
+  set (B := zero_k (SP11 L)).
+  set (r7 := lget_regN (lp_reg B) 7).
+  set (r9 := lget_regN (lp_reg B) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
-  destruct (ScanG_search_move1_halt1_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hmove Hhalt)
-    as [X [Hrun Hpost]].
-  exists X. split.
+  assert (Hj : 8 * state + sym < 184) by lia.
+  assert (Hinvj : ScanGInv B (8 * state + sym))
+    by (apply (ScanGInv_of_all B 0 (8 * state + sym));
+        [exact HBinv|exact HBHall|exact Hj]).
+  assert (Hmatchj : (8 * state + sym) / 8 = state)
+    by (apply (div8_add state sym); exact Hsym).
+  assert (Hsymj : (8 * state + sym) mod 8 = sym)
+    by (apply (mod8_add state sym); exact Hsym).
+  destruct (ScanG_search_row_run B state sym r7 r9 Hst Hsym Hj HBinv HBHall)
+    as [r7' [r9' Hrow]].
+  assert (Hwrite : WriteInv (DM (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) head).
+  { apply (SG_WriteInv_move1 B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj Hmove). }
+  assert (HA : ActionInv (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head).
+  { apply (SG3_ActionInv B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj). }
+  assert (Hmacro : lp_run 29 (ScanG B state sym (8 * state + sym) r7' r9') =
+      WH3 (DM (SG3 B state sym (8 * state + sym) r7' r9'))).
+  { apply (ScanG_move1_halt1_run B state sym (8 * state + sym) r7' r9' head Hinvj HBframe Hmatchj Hsymj Hmove Hhalt). }
+  exists (WH3 (DM (SG3 B state sym (8 * state + sym) r7' r9'))). split; [|split].
   - assert (Hrun11 : lp_run 11 L = SP11 L)
       by (apply (proj1 (step_prelude_run L state head H Hf))).
     rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 29) L).
@@ -412,10 +525,21 @@ Proof.
       L state head sym r7 r9 H Hf Hload).
     + replace (S (9 * (8 * state) + 12 * sym + 28))
         with (9 * (8 * state) + 12 * sym + 29) by lia.
-      exact Hrun.
+      rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 29
+        (ScanG B state sym 0 r7 r9)).
+      2: { rewrite Hrow.
+           apply (ScanG_halted B state sym (8 * state + sym) r7' r9'). }
+      rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (body_post_zero_k L X). exact Hpost.
+  - apply (WH3_body_post L (WH3 (DM (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) head Hwrite).
+    + apply (DM_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
+    + apply (DM_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
+  - rewrite (WH3_mem_full (DM (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) head Hwrite).
+    rewrite (DM_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
+    rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
+    unfold body_mem0. reflexivity.
 Qed.
 
 Lemma body_move2_halt0_run :
@@ -430,17 +554,35 @@ Lemma body_move2_halt0_run :
     nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
     exists X,
       lp_run (11 + (9 * (8 * state) + 12 * sym + 27)) L = X /\
-      BodyPost L X.
+      BodyPost L X /\
+      lp_mem X = body_mem0 L head (8 * state + sym) (head + 1).
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
-  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
-  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
+  set (B := zero_k (SP11 L)).
+  set (r7 := lget_regN (lp_reg B) 7).
+  set (r9 := lget_regN (lp_reg B) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
-  destruct (ScanG_search_move2_halt0_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hmove Hhalt)
-    as [X [Hrun Hpost]].
-  exists X. split.
+  assert (Hj : 8 * state + sym < 184) by lia.
+  assert (Hinvj : ScanGInv B (8 * state + sym))
+    by (apply (ScanGInv_of_all B 0 (8 * state + sym));
+        [exact HBinv|exact HBHall|exact Hj]).
+  assert (Hmatchj : (8 * state + sym) / 8 = state)
+    by (apply (div8_add state sym); exact Hsym).
+  assert (Hsymj : (8 * state + sym) mod 8 = sym)
+    by (apply (mod8_add state sym); exact Hsym).
+  destruct (ScanG_search_row_run B state sym r7 r9 Hst Hsym Hj HBinv HBHall)
+    as [r7' [r9' Hrow]].
+  assert (Hwrite : WriteInv (DR4 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head + 1)).
+  { apply (SG_WriteInv_move2 B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj Hmove). }
+  assert (HA : ActionInv (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head).
+  { apply (SG3_ActionInv B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj). }
+  assert (Hmacro : lp_run 27 (ScanG B state sym (8 * state + sym) r7' r9') =
+      W7 (DR4 (SG3 B state sym (8 * state + sym) r7' r9'))).
+  { apply (ScanG_move2_halt0_run B state sym (8 * state + sym) r7' r9' head Hinvj HBframe Hmatchj Hsymj Hmove Hhalt). }
+  exists (W7 (DR4 (SG3 B state sym (8 * state + sym) r7' r9'))). split; [|split].
   - assert (Hrun11 : lp_run 11 L = SP11 L)
       by (apply (proj1 (step_prelude_run L state head H Hf))).
     rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 27) L).
@@ -452,10 +594,21 @@ Proof.
       L state head sym r7 r9 H Hf Hload).
     + replace (S (9 * (8 * state) + 12 * sym + 26))
         with (9 * (8 * state) + 12 * sym + 27) by lia.
-      exact Hrun.
+      rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 27
+        (ScanG B state sym 0 r7 r9)).
+      2: { rewrite Hrow.
+           apply (ScanG_halted B state sym (8 * state + sym) r7' r9'). }
+      rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (body_post_zero_k L X). exact Hpost.
+  - apply (W7_body_post L (W7 (DR4 (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) (head + 1) Hwrite).
+    + apply (DR4_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
+    + apply (DR4_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
+  - rewrite (W7_mem_full (DR4 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head + 1) Hwrite).
+    rewrite (DR4_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
+    rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
+    unfold body_mem0. reflexivity.
 Qed.
 
 Lemma body_move2_halt1_run :
@@ -470,17 +623,35 @@ Lemma body_move2_halt1_run :
     nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
     exists X,
       lp_run (11 + (9 * (8 * state) + 12 * sym + 29)) L = X /\
-      BodyPost L X.
+      BodyPost L X /\
+      lp_mem X = mem_set (body_mem0 L head (8 * state + sym) (head + 1)) 102 (nan_mkwordN 1%N 10).
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
-  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
-  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
+  set (B := zero_k (SP11 L)).
+  set (r7 := lget_regN (lp_reg B) 7).
+  set (r9 := lget_regN (lp_reg B) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
-  destruct (ScanG_search_move2_halt1_run (zero_k (SP11 L)) state sym r7 r9 head
-    Hst Hsym ltac:(lia) HBinv HBHall HBframe Hmove Hhalt)
-    as [X [Hrun Hpost]].
-  exists X. split.
+  assert (Hj : 8 * state + sym < 184) by lia.
+  assert (Hinvj : ScanGInv B (8 * state + sym))
+    by (apply (ScanGInv_of_all B 0 (8 * state + sym));
+        [exact HBinv|exact HBHall|exact Hj]).
+  assert (Hmatchj : (8 * state + sym) / 8 = state)
+    by (apply (div8_add state sym); exact Hsym).
+  assert (Hsymj : (8 * state + sym) mod 8 = sym)
+    by (apply (mod8_add state sym); exact Hsym).
+  destruct (ScanG_search_row_run B state sym r7 r9 Hst Hsym Hj HBinv HBHall)
+    as [r7' [r9' Hrow]].
+  assert (Hwrite : WriteInv (DR4 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head + 1)).
+  { apply (SG_WriteInv_move2 B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj Hmove). }
+  assert (HA : ActionInv (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head).
+  { apply (SG3_ActionInv B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj). }
+  assert (Hmacro : lp_run 29 (ScanG B state sym (8 * state + sym) r7' r9') =
+      WH3 (DR4 (SG3 B state sym (8 * state + sym) r7' r9'))).
+  { apply (ScanG_move2_halt1_run B state sym (8 * state + sym) r7' r9' head Hinvj HBframe Hmatchj Hsymj Hmove Hhalt). }
+  exists (WH3 (DR4 (SG3 B state sym (8 * state + sym) r7' r9'))). split; [|split].
   - assert (Hrun11 : lp_run 11 L = SP11 L)
       by (apply (proj1 (step_prelude_run L state head H Hf))).
     rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 29) L).
@@ -492,11 +663,26 @@ Proof.
       L state head sym r7 r9 H Hf Hload).
     + replace (S (9 * (8 * state) + 12 * sym + 28))
         with (9 * (8 * state) + 12 * sym + 29) by lia.
-      exact Hrun.
+      rewrite (lp_run_add (9 * (8 * state) + 12 * sym) 29
+        (ScanG B state sym 0 r7 r9)).
+      2: { rewrite Hrow.
+           apply (ScanG_halted B state sym (8 * state + sym) r7' r9'). }
+      rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (body_post_zero_k L X). exact Hpost.
+  - apply (WH3_body_post L (WH3 (DR4 (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) (head + 1) Hwrite).
+    + apply (DR4_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
+    + apply (DR4_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
+  - rewrite (WH3_mem_full (DR4 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head + 1) Hwrite).
+    rewrite (DR4_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
+    rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
+    unfold body_mem0. reflexivity.
 Qed.
 
 Print Assumptions body_move0_halt0_run.
+Print Assumptions body_move0_halt1_run.
+Print Assumptions body_move1_halt0_run.
+Print Assumptions body_move1_halt1_run.
+Print Assumptions body_move2_halt0_run.
 Print Assumptions body_move2_halt1_run.
