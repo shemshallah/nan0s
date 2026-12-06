@@ -756,15 +756,32 @@ abstract 23x8 entry:
 - `fixture_row_fields` — packages the entry and all six literal row
   fields in one frame.
 
+## Updated-memory reads (kernel-checked)
+
+`MinskyNaN16LiteralTapeWindow.v` exposes the state after one body
+branch:
+
+- `body_mem0_read100` / `body_mem0_read101` — the writeback cells hold
+  the next state and the new head.
+- `body_mem0_read_tape` — the current tape cell holds the row's write
+  symbol.
+- `body_mem0_read_other` — every other address still reads exactly as
+  in the entry memory.
+- `halt_mem_read102` / `halt_mem_read_other` — the additional halt
+  write and its frame.
+
+The proofs name each `mem_set` layer and its `MemP_wf` fact explicitly,
+which keeps elaboration cheap.
+
 ## Remaining work
 
 - Package the body branches as a `BodyOK`-style premise over the
   concrete memory invariant.  Note that the existing `AtCallN` only
   records pc/code/length, so the concrete loop lift needs the stronger
   frame (state/head/tape/table) rather than the bare `AtCallN`.
-- Connect `find_entry`/`encode_nan16_words` to the literal body's
-  write/move/writeback fields and prove the 256-cell tape window
-  invariant is preserved by one body branch.
+- Turn the word reads above into payload reads, connect
+  `find_entry`/`encode_nan16_words` to `MinskyTable.step`, and prove
+  the 256-cell tape window invariant is preserved by one body branch.
 - Instantiate the run100 loop with the strengthened invariant and
   lift the run theorem to the universality statement.
 - Optional: project the final VM PC, `r1` and control cells from
