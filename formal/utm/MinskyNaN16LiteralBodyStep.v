@@ -409,8 +409,8 @@ Proof.
   - rewrite Hmem.
     apply BodyMem_payload101; auto.
   - rewrite Hmem.
+    rewrite Hc'.
     apply BodyMem_payload102; auto.
-    rewrite Hc'. cbn. reflexivity.
   - rewrite Hmem.
     apply (WindowTape_same_tape
       (BodyMem L head (8 * a_state c + a_tape c (a_head c))
