@@ -95,6 +95,15 @@ Definition BodyMem
   then mem_set (body_mem0 L head j nh) 102 (nan_mkwordN 1%N 10)
   else body_mem0 L head j nh.
 
+Lemma MemP_wf_body_mem0 :
+  forall L head j nh,
+    MemP_wf (lp_mem L) -> MemP_wf (body_mem0 L head j nh).
+Proof.
+  intros L head j nh Hwf. unfold body_mem0.
+  apply MemP_wf_mem_set. apply MemP_wf_mem_set.
+  apply MemP_wf_mem_set. exact Hwf.
+Qed.
+
 (** The head move is encoded as a [Z]; the table only uses -1/0/+1. *)
 
 Definition BodyNewHead (m : Z) (head : nat) : nat :=
@@ -272,7 +281,7 @@ Proof.
   intros L c K head j nh halted Hwf Hhead Hw Hah Hwin.
   unfold BodyMem. destruct halted.
   - apply body_halt_window.
-    + apply MemP_wf_mem_set. exact Hwf.
+    + apply MemP_wf_body_mem0. exact Hwf.
     + apply body_mem0_window; auto.
   - apply body_mem0_window; auto.
 Qed.
@@ -289,7 +298,7 @@ Proof.
   - rewrite (halt_mem_read_other (body_mem0 L head j nh)
       (nan_mkwordN 1%N 10) 100).
     + apply body_mem0_payload100; auto.
-    + apply MemP_wf_mem_set. exact Hwf.
+    + apply MemP_wf_body_mem0. exact Hwf.
     + lia.
     + lia.
   - apply body_mem0_payload100; auto.
@@ -306,7 +315,7 @@ Proof.
   - rewrite (halt_mem_read_other (body_mem0 L head j nh)
       (nan_mkwordN 1%N 10) 101).
     + apply body_mem0_payload101; auto.
-    + apply MemP_wf_mem_set. exact Hwf.
+    + apply MemP_wf_body_mem0. exact Hwf.
     + lia.
     + lia.
   - apply body_mem0_payload101; auto.
@@ -321,7 +330,7 @@ Lemma BodyMem_payload102 :
 Proof.
   intros L head j nh halted Hwf Hhead Hzero.
   unfold BodyMem. destruct halted.
-  - apply halt_mem_payload102. apply MemP_wf_mem_set. exact Hwf.
+  - apply halt_mem_payload102. apply MemP_wf_body_mem0. exact Hwf.
   - rewrite (body_mem0_payload_other L head j nh 102 Hwf Hhead).
     + exact Hzero.
     + lia.
