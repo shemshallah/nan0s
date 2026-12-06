@@ -214,3 +214,138 @@ a64_q8_tmpl:
 ; ldr w3,[x0],#4 ; str w3,[x1,#2] ; add x1,#8 ; subs x2,#1 ; b.ne ; ret
 a64_dp_tmpl:
  .word 0xB8404403,0xD370BC63,0xF9000023,0x91002021,0xF1000442,0x54FFFF61,0xD65F03C0
+
+; ---- native NEON Q8xQ8 row GEMV (token_embd / logits) ----
+; API same as a64_emit_q4mv. Native weight chunk: 16B f32 scales + 4 x 32B
+; int8 payloads (144B); activation chunk: 128 int8 + 4 f32 scales (144B).
+a64_emit_q8mv:
+  ST r15,r0,@q8mv_ret
+  ST r2,r0,@q8mv_start
+  ST r1,r0,@q8mv_w
+  ST r3,r0,@q8mv_a
+  ST r4,r0,@q8mv_o
+  ST r5,r0,@q8mv_r
+  ST r6,r0,@q8mv_c
+
+  ; x18 = weights base
+  LD r1,r0,@q8mv_w
+  MOVI r10,0xFFFF
+  BOOL.8 r1,r1,r10
+  MOVI r3,18
+  MOVI r4,0
+  CALL @a64_emit_movz
+  ADDI r2,r2,4
+  LD r1,r0,@q8mv_w
+  SHR r1,r1,16
+  MOVI r10,0xFFFF
+  BOOL.8 r1,r1,r10
+  MOVI r3,18
+  MOVI r4,16
+  CALL @a64_emit_movk
+  ADDI r2,r2,4
+
+  ; x17 = acts base
+  LD r1,r0,@q8mv_a
+  MOVI r10,0xFFFF
+  BOOL.8 r1,r1,r10
+  MOVI r3,17
+  MOVI r4,0
+  CALL @a64_emit_movz
+  ADDI r2,r2,4
+  LD r1,r0,@q8mv_a
+  SHR r1,r1,16
+  MOVI r10,0xFFFF
+  BOOL.8 r1,r1,r10
+  MOVI r3,17
+  MOVI r4,16
+  CALL @a64_emit_movk
+  ADDI r2,r2,4
+
+  ; x13 = rows
+  LD r1,r0,@q8mv_r
+  MOVI r10,0xFFFF
+  BOOL.8 r1,r1,r10
+  MOVI r3,13
+  MOVI r4,0
+  CALL @a64_emit_movz
+  ADDI r2,r2,4
+  LD r1,r0,@q8mv_r
+  SHR r1,r1,16
+  MOVI r10,0xFFFF
+  BOOL.8 r1,r1,r10
+  MOVI r3,13
+  MOVI r4,16
+  CALL @a64_emit_movk
+  ADDI r2,r2,4
+
+  ; x10 = chunks
+  LD r1,r0,@q8mv_c
+  MOVI r10,0xFFFF
+  BOOL.8 r1,r1,r10
+  MOVI r3,10
+  MOVI r4,0
+  CALL @a64_emit_movz
+  ADDI r2,r2,4
+
+  ; x16 = out guest word address
+  LD r1,r0,@q8mv_o
+  MOVI r10,0xFFFF
+  BOOL.8 r1,r1,r10
+  MOVI r3,16
+  MOVI r4,0
+  CALL @a64_emit_movz
+  ADDI r2,r2,4
+  LD r1,r0,@q8mv_o
+  SHR r1,r1,16
+  MOVI r10,0xFFFF
+  BOOL.8 r1,r1,r10
+  MOVI r3,16
+  MOVI r4,16
+  CALL @a64_emit_movk
+  ADDI r2,r2,4
+
+  ; add x16, x19, x16, lsl #3 ; add x16, x16, #2
+  LA r1,0x8B100E70
+  CALL @common_emit32
+  ADDI r2,r2,4
+
+  ; copy the fixed native kernel skeleton
+  LA r7,@a64_q8mv_tmpl
+  MOVI r8,63
+q8mvc:
+  LD r1,r7,0
+  CALL @common_emit32
+  ADDI r2,r2,4
+  ADDI r7,r7,1
+  SUB r8,r8,r13
+  JMP[NE] @q8mvc
+
+  LD r1,r0,@q8mv_start
+  SUB r1,r2,r1
+  LD r15,r0,@q8mv_ret
+  RET
+
+q8mv_ret:
+.word 0
+q8mv_start:
+.word 0
+q8mv_w:
+.word 0
+q8mv_a:
+.word 0
+q8mv_o:
+.word 0
+q8mv_r:
+.word 0
+q8mv_c:
+.word 0
+
+a64_q8mv_tmpl:
+ .word 0xAA1203EF,0xAA1103EB,0xAA0B03EE,0x4F00041E,0xAA0A03EC,0x4F000418,0x4F000419,0x4F00041A
+ .word 0x4F00041B,0x3DC001FC,0x3DC021C7,0x6E27DF9C,0x3DC001C8,0x3DC005C9,0x3DC009CA,0x3DC00DCB
+ .word 0x3DC011CC,0x3DC015CD,0x3DC019CE,0x3DC01DCF,0x3DC005E0,0x3DC009E1,0x4E889418,0x4E899438
+ .word 0x3DC00DE2,0x3DC011E3,0x4E8A9459,0x4E8B9479,0x3DC015E4,0x3DC019E5,0x4E8C949A,0x4E8D94BA
+ .word 0x3DC01DE6,0x3DC021E7,0x4E8E94DB,0x4E8F94FB,0x4E21DB18,0x4E21DB39,0x4E21DB5A,0x4E21DB7B
+ .word 0x4F9C9318,0x4FBC9339,0x4F9C9B5A,0x4FBC9B7B,0x4E38D7DE,0x4E39D7DE,0x4E3AD7DE,0x4E3BD7DE
+ .word 0x910241EF,0x910241CE,0xF100058C,0x54FFFA41,0x6E3ED7DF,0x7E30DBFF,0x1E2603E0,0xD2EFFF02
+ .word 0xF29F0FE2,0xAA004042,0xF9000202,0x91002210,0xF10005AD,0x54FFF8A1,0xD65F03C0

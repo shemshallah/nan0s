@@ -209,3 +209,17 @@ loads/stores can fault.  Guest f32 payloads live at bits 16..47 of an aligned
 `fmov` to an FP register.  Guest-word output stores must be aligned 8-byte
 stores of `payload << 16`.  The quantizer and dump follow this rule; earlier
 `ldur`/`stur` at +2 faulted only under QEMU.
+
+## Phase 2: native Q8 GEMV (tied embedding / logits)
+
+`a64_emit_q8mv` implements the Q8_0 matrix path used by token_embd and the
+tied logits: 144-byte chunks (16B f32 scales + four 32B int8 payloads) times
+144-byte activation chunks, four sdot accumulators, per-block scale products,
+and one `faddp` reduce per row.  `a64_q8mv_gate` runs the first 64 rows of
+the real Q8_0 token_embd tensor (576 columns, 5 chunks) and matches the
+independent reference exactly.
+
+Native model kernels now cover Q4_0 GEMV, Q8_0 GEMV, and Q8 activation
+quantization.  Remaining for a full A64 token: build the full arena
+(Q4_0/Q8_0/F32, Q4_1 fallback), emit one kernel per plan tensor at boot,
+wire nmod_smol's RMSNorm/GQA/SwiGLU to the native calls, then the tokenizer.

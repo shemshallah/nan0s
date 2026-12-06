@@ -110,6 +110,8 @@ for f in $FILES; do
       add "a64_real_gate" ;;
     src/translate/a64_q8.nas|src/tests/a64_q8_test.nas|tools/a64_q8_gate.sh)
       add "a64_q8_gate" ;;
+    src/tests/a64_q8mv_test.nas|tools/a64_q8mv_gate.sh|tools/mk_native_arena.py)
+      add "a64_q8mv_gate" ;;
     src/tests/nmod_smol_forward_test.nas|tools/nmod_smol_forward_gate.sh|src/tests/nmod_smol_oracle.c)
       add "nmod_smol_forward_gate" ;;
     src/tests/native64/mem64.c|src/native64/mem64_boot.S|tools/mem64_high_gate.sh)

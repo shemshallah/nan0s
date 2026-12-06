@@ -56,6 +56,8 @@ def main():
     if '--acts' in sys.argv: nacts=int(sys.argv[sys.argv.index('--acts')+1])
     expnas=None
     if '--expect-nas' in sys.argv: expnas=sys.argv[sys.argv.index('--expect-nas')+1]
+    rowlimit=10**9
+    if '--rows' in sys.argv: rowlimit=int(sys.argv[sys.argv.index('--rows')+1])
     b=open(gguf,'rb').read()
     infos,data_start=tensor_infos(b)
     rec=next((x for x in infos if x[0]==tname), None)
@@ -63,6 +65,7 @@ def main():
     nm,dims,dt,off=rec
     if dt not in DT: raise SystemExit('dtype %d not supported'%dt)
     ne0=dims[0]; rows=dims[1] if len(dims)>1 else 1
+    rows=min(rows,rowlimit)
     bpb=32
     blocks=ne0//bpb
     chunks=(blocks+3)//4
@@ -105,28 +108,39 @@ def main():
     if expnas:
         def s4(x): return x-16 if x & 8 else x
         outs=[]
+        cb=80 if dt==2 else 144
         for r in range(rows):
             v=[0.0,0.0,0.0,0.0]
             for c in range(chunks):
-                co=r*chunks*80+c*80
+                co=r*chunks*cb+c*cb
                 scales=[struct.unpack_from('<f',arena,co+4*b)[0] for b in range(4)]
                 for b in range(4):
                     if c*4+b>=blocks: continue
-                    po=co+16+b*16
-                    low=[]; high=[]
-                    for byte in arena[po:po+16]:
-                        low.append(s4(byte & 0xF)); high.append(s4(byte>>4))
                     ao=acts_off+c*144+b*32
                     aa=list(struct.unpack_from('<32b',arena,ao))
                     q8=struct.unpack_from('<f',arena,acts_off+c*144+128+4*b)[0]
                     prod=f32(scales[b]*q8)
                     lane=[0,0,0,0]
-                    for k in range(4):
-                        t=0
-                        for j in range(4):
-                            t+=low[4*k+j]*aa[4*k+j]
-                            t+=high[4*k+j]*aa[16+4*k+j]
-                        lane[k]=t
+                    if dt==2:
+                        po=co+16+b*16
+                        low=[]; high=[]
+                        for byte in arena[po:po+16]:
+                            low.append(s4(byte & 0xF)); high.append(s4(byte>>4))
+                        for k in range(4):
+                            t=0
+                            for j in range(4):
+                                t+=low[4*k+j]*aa[4*k+j]
+                                t+=high[4*k+j]*aa[16+4*k+j]
+                            lane[k]=t
+                    else:
+                        po=co+16+b*32
+                        ww=list(struct.unpack_from('<32b',arena,po))
+                        for k in range(4):
+                            t=0
+                            for j in range(4):
+                                t+=ww[4*k+j]*aa[4*k+j]
+                                t+=ww[16+4*k+j]*aa[16+4*k+j]
+                            lane[k]=t
                     for k in range(4):
                         v[k]=f32(v[k]+f32(lane[k]*prod))
             res=f32(f32(v[0]+v[1])+f32(v[2]+v[3]))
