@@ -30,7 +30,7 @@ def main():
         plan[base + 7] = ptr(by['blk.%d.attn_norm.weight' % L])
         plan[base + 8] = ptr(by['blk.%d.ffn_norm.weight' % L])
         e = by['blk.%d.ffn_down.weight' % L]
-        plan[base + 9] = 6 if e['dtype'] == 'Q4_1' else 5
+        plan[base + 9] = 6 if e['dtype'] in ('Q4_1', 3) else 5
         plan[base + 10] = 0
         plan[base + 11] = 0x1FF
     emb = by['token_embd.weight']

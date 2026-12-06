@@ -1,6 +1,16 @@
 ; a64_smol_fwd_test.nas - prebuilt-plan full 30-layer A64 forward, token 1.
 ; The relocated plan is copied from 0x18000 into SMOL_PLAN; the arena and
-; staging images are preloaded by the runner.  Prints T<token>.
+; staging images are preloaded by the runner.  Prints T<token>; the reference
+; is T00000104 (token 260) from nmod_smol_oracle.c.
+;
+; Fixtures (dev transport only):
+;   python3 tools/mk_smol_stage.py GGUF tmp/smol/stage.img
+;   source tools/a64_smol_env.sh, run nmod_smol_load_test.nas on nan_cli with
+;   --disk model.pad, dump payloads at 0x08000000:98533376 and
+;   0x0DE00000:1488, then expand each 4-byte payload to a 64-bit guest word
+;   (payload << 16) as tmp/smol/a64_scalar_arena.img and the plan include.
+;
+;   A64_LOAD="tmp/smol/stage.img,0x49000000 tmp/smol/a64_scalar_arena.img,0x54000000"
 .org 0
 JMP @main
 .org 0x10000

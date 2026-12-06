@@ -957,19 +957,18 @@ smol_gqa_step:
   ST r1,r6,12
   ; Wq[9]
   LD r8,r4,0
-  MOVI r2,5760
+  MOVI r10,5760
   MOVI r9,0x4000
   SHL r9,r9,16
   CMP r8,r9
-  MOVI[GE] r2,25600
+  MOVI[GE] r10,25600
   LA r7,#SMOL_WQARR
   MOVI r1,0
 sml_wq:
   MOVI r2,9
   CMP r1,r2
   JMP[GE] @sml_wqd
-  MOVI r2,5760
-  MUL r3,r1,r2
+  MUL r3,r1,r10
   ADD r3,r8,r3
   ST r3,r7,0
   ADD r1,r1,r13
@@ -978,19 +977,18 @@ sml_wq:
 sml_wqd:
   ; Wk[3]
   LD r8,r4,1
-  MOVI r2,5760
+  MOVI r10,5760
   MOVI r9,0x4000
   SHL r9,r9,16
   CMP r8,r9
-  MOVI[GE] r2,25600
+  MOVI[GE] r10,25600
   LA r7,#SMOL_WKARR
   MOVI r1,0
 sml_wk:
   MOVI r2,3
   CMP r1,r2
   JMP[GE] @sml_wkd
-  MOVI r2,5760
-  MUL r3,r1,r2
+  MUL r3,r1,r10
   ADD r3,r8,r3
   ST r3,r7,0
   ADD r1,r1,r13
@@ -999,19 +997,18 @@ sml_wk:
 sml_wkd:
   ; Wv[3]
   LD r8,r4,2
-  MOVI r2,5760
+  MOVI r10,5760
   MOVI r9,0x4000
   SHL r9,r9,16
   CMP r8,r9
-  MOVI[GE] r2,25600
+  MOVI[GE] r10,25600
   LA r7,#SMOL_WVARR
   MOVI r1,0
 sml_wv:
   MOVI r2,3
   CMP r1,r2
   JMP[GE] @sml_wvd
-  MOVI r2,5760
-  MUL r3,r1,r2
+  MUL r3,r1,r10
   ADD r3,r8,r3
   ST r3,r7,0
   ADD r1,r1,r13

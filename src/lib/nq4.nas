@@ -216,7 +216,6 @@ nq41_d_out:
 ; nq4_1_dot32 r1=block r2=acts f32 -> r1=f32 dot bits.
 ; Accumulates y_i*a_i in i=0..31 order, y = d*q + m.
 nq4_1_dot32:
-  ST r15,r14,0
   LD r8,r1,0
   LD r9,r1,1
   LD r4,r1,2
@@ -514,7 +513,6 @@ nq4_1_dot32:
   FMUL r2,r2,r3
   FADD r10,r10,r2
   ADD r1,r10,r0
-  LD r15,r14,0
   RET
 ; nq4_1_gemv r1=blocks r2=rows r3=acts r4=out -> 0/-1
 nq4_1_gemv:

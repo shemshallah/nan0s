@@ -254,23 +254,38 @@ or on-device conversion is needed for the fast forward.
 
 ## A64 full-model status (2026-12-05)
 
-The A64 core now implements `FEXP` (range-reduced polynomial), `FCMP`, and
-routes opcodes 0x46-0x48 through the predicate/dispatch path.  With a
-semihosting exit on HALT, the gates no longer wait out the QEMU timeout.
+Two end-to-end gates now pass on the A64 core.
 
-The full 30-layer scalar model runs on the A64 core from the prebuilt guest
-arena: 1.45G guest steps, ~8m40s at ~3-6M steps/s.  The embedding row matches
-the Q8 reference exactly, but the first token is 40197 (`0x9D05`) instead of
-the C reference 260.  The remaining gap is either the `FEXP` approximation
-(the only non-bit-exact op; ~1e-7 relative) or a layer-level numeric issue.
-The scalar path is the working reference for that investigation.
+**Scalar/f32 path.** The full 30-layer model runs from the prebuilt guest
+arena and produces `T00000104` (token 260), matching the C f32 oracle.  The
+run is 2.62G guest steps, 6m48s under QEMU TCG (~6.4M steps/s).
 
-The generic native kernels are landed and gated: parameterized Q4 GEMV, Q8
-GEMV, Q8 quantizer, and Q8 row dequant, plus per-tensor native dispatch in
-`nq_gemv_n`, native embedding selection, and native GQA head strides.  A full
-native forward is still blocked by a wild guest store that corrupts model
-code and violates the `r0=0` convention; the scalar path remains the
-fallback until that is isolated.
+The earlier wrong token (40197) came from a harness layout bug, not the
+model: with `nmod_smol.nas` assembled at word 0x2000, the model's low scratch
+(0x5400-0x56FF) overwrote live code.  The tests now place the library at
+0x10000 and the plan/data above it, as the C harness does.  The core also
+needed the 24-bit `CALLF` form (op 0x39), which it previously trapped.
 
-Next: make A64 FEXP match the C core's expf closely enough (or dump layer-0
-residuals side by side), then finish the native dispatch path and benchmark.
+**Native Q4_0/Q8_0 path.** The full 30-layer forward using the emitted
+native GEMV/quantizer/dequant kernels produces `T0000001C` (token 28) in
+**16s under QEMU TCG** (~25x faster than the scalar path).  This token is not
+a f32 comparison: the native kernels quantize activations to Q8 per 32-value
+block, exactly the llama.cpp Q4_0-Q8_0 scheme.  `nmod_smol_oracle.c` now has
+a `SMOL_Q8=1` mode that emulates this; it produces the same token 28.  The
+logits correlate 0.99981 with the f32 path; the top two are token 28
+(13.2928) and token 260 (13.2768), a 0.016 margin, so the corner between
+them is a quantization tie rather than a numerical fault.
+
+Two wiring bugs were fixed while bringing this up:
+
+- `smol_gqa_step` computed the native per-head stride (25,600 bytes) and
+  then overwrote it with the scalar 5,760-word stride, so Q/K/V heads 1+
+  read the wrong rows.
+- `mk_smol_plan.py` only recognized the string `Q4_1`, while the packed
+  manifest used numeric dtype 3; layers 0/1 `ffn_down` therefore got stride
+  5 instead of 6 and a null dot pointer.  Both forms are accepted now.
+
+Layer 0 on the native path matches the Q8 oracle to a few ULP after GQA and
+after the MLP (`a64_smol_native_layer0_test.nas`).  The remaining product
+gap is the tokenizer, RoPE/KV cache, and the multi-token loop; the single
+token path is complete on both the f32 and native engines.

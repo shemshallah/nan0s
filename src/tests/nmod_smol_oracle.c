@@ -15,6 +15,8 @@
 #include <stdint.h>
 #include <math.h>
 
+static int Q8ACTS;   /* SMOL_Q8=1: emulate native Q4/Q8 GEMV activation quantization */
+
 typedef struct {
   char *name;
   uint32_t type;
@@ -135,20 +137,51 @@ static void matvec(Tensor *t, const float *x, float *y) {
   int blocks = (int)(cols / 32);
   size_t bs = block_bytes(t->type);
   const uint8_t *base = tdata(t);
+  float xd[512]; int xq[512 * 32];
+  if (Q8ACTS && t->type != 3) {
+    for (int b = 0; b < blocks; b++) {
+      float amax = 0.0f;
+      for (int i = 0; i < 32; i++) {
+        float a = fabsf(x[b*32+i]); if (a > amax) amax = a;
+      }
+      float r = amax != 0.0f ? 127.0f / amax : 0.0f;
+      xd[b] = amax / 127.0f;
+      for (int i = 0; i < 32; i++) {
+        float q = nearbyintf(x[b*32+i] * r);
+        if (q > 127.0f) q = 127.0f;
+        if (q < -128.0f) q = -128.0f;
+        xq[b*32+i] = (int)q;
+      }
+    }
+  }
   for (uint64_t r = 0; r < rows; r++) {
     const uint8_t *row = base + (size_t)r * blocks * bs;
     float acc = 0.0f;
     for (int b = 0; b < blocks; b++) {
       const uint8_t *blk = row + (size_t)b * bs;
-      float s = 0.0f;
-      for (int i = 0; i < 32; i++) {
-        float w;
-        if (t->type == 2) w = deq_q4_0(blk, i, 0);
-        else if (t->type == 3) w = deq_q4_1(blk, i);
-        else w = deq_q8_0(blk, i);
-        s += w * x[b * 32 + i];
+      if (Q8ACTS && t->type != 3) {
+        float dw = half_to_float((uint16_t)(blk[0] | (blk[1] << 8)));
+        int idot = 0;
+        for (int i = 0; i < 32; i++) {
+          int w;
+          if (t->type == 2) {
+            const uint8_t *q = blk + 2;
+            w = (i < 16) ? (q[i] & 0xF) - 8 : (q[i-16] >> 4) - 8;
+          } else w = (int)(int8_t)blk[2+i];
+          idot += w * xq[b*32+i];
+        }
+        acc += dw * xd[b] * (float)idot;
+      } else {
+        float s = 0.0f;
+        for (int i = 0; i < 32; i++) {
+          float w;
+          if (t->type == 2) w = deq_q4_0(blk, i, 0);
+          else if (t->type == 3) w = deq_q4_1(blk, i);
+          else w = deq_q8_0(blk, i);
+          s += w * x[b * 32 + i];
+        }
+        acc += s;
       }
-      acc += s;
     }
     y[r] = acc;
   }
@@ -184,6 +217,7 @@ int main(int argc, char **argv) {
   fseek(f, 0, SEEK_END); FN = ftell(f); fseek(f, 0, SEEK_SET);
   F = malloc(FN); if (fread(F, 1, FN, f) != FN) return 2; fclose(f);
   parse();
+  Q8ACTS = getenv("SMOL_Q8") != NULL;
   int token = argc > 2 ? atoi(argv[2]) : 1;
   int stop = argc > 3 ? atoi(argv[3]) : 30;
   const char *xout = argc > 4 ? argv[4] : NULL;
