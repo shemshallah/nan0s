@@ -530,3 +530,18 @@ Gates after the change:
 
 - text: PASS, 110 s
 - full ATA loader: 1.407G guest steps, 25 s
+
+## Prompt prefill fix (2026-12-06)
+
+`smol_prefill_token` was calling `smol_decode_step` without putting the
+layer index in `r1`, so every layer ran as layer 0.  `smol_generate_prompt`
+also kept its prefill/generation indices in `r5`, which the decode path
+clobbers.  Both are fixed; the 4-token prompt `1,260,28,1000` now matches
+the seq oracle (token 24) through both `smol_forward_dec` and
+`smol_generate_prompt`.
+
+The factual prompt `The capital of France is` now continues with
+`.e. Paris is,` (6 greedy tokens).  Gates:
+
+- `tools/a64_smol_prompt_gate.sh`: prompt prefill = seq oracle.
+- `tools/a64_smol_text_gate.sh`: factual continuation, 145 s.

@@ -1946,6 +1946,7 @@ spt_l:
   CMP r3,r4
   JMP[GE] @spt_done
   ST r3,r0,#SMOL_SCR+152
+  ADD r1,r3,r0
   LD r2,r0,#SMOL_SCR+151
   CALL @smol_decode_step
   CMP r1,r0
@@ -1988,9 +1989,11 @@ sgp_p:
   ADD r6,r6,r5
   LD r1,r6,0
   ADD r2,r5,r0
+  ST r5,r0,#SMOL_SCR+146
   CALL @smol_prefill_token
   CMP r1,r0
   JMP[NE] @sgp_fail
+  LD r5,r0,#SMOL_SCR+146
   ADD r5,r5,r13
   JMP @sgp_p
 sgp_pd:
@@ -2015,6 +2018,7 @@ sgp_g:
   LD r1,r0,#SMOL_SCR+145
   LD r2,r0,#SMOL_SCR+141
   ADD r2,r2,r5
+  ST r5,r0,#SMOL_SCR+147
   CALL @smol_prefill_token
   CMP r1,r0
   JMP[NE] @sgp_fail
@@ -2023,6 +2027,7 @@ sgp_g:
   CMP r1,r0
   JMP[LT] @sgp_fail
   ST r1,r0,#SMOL_SCR+145
+  LD r5,r0,#SMOL_SCR+147
   ADD r5,r5,r13
   JMP @sgp_g
 sgp_done:
