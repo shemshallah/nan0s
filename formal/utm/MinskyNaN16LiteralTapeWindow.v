@@ -235,7 +235,7 @@ Proof.
   assert (Hb1 : (state <? 23) = true) by (apply Nat.ltb_lt; exact Hst).
   assert (Hb2 : (sym <? 8) = true) by (apply Nat.ltb_lt; exact Hsym).
   rewrite Hb1, Hb2 in Hfind. cbn in Hfind.
-  apply (nth_error_In _ _ _ Hfind).
+  eapply nth_error_In. exact Hfind.
 Qed.
 
 Lemma fixture_write_lt8 :
