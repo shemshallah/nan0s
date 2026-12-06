@@ -52,6 +52,7 @@
 .equ NT_SPOFF  0x5A23
 .equ NT_SPLEN  0x5A24
 .equ NT_SPID   0x5A25
+.equ NT_SPTEXT 0x5A26
 
 .equ NTV_SIZE  65536
 .equ NTM_SIZE  131072
@@ -1416,7 +1417,7 @@ ntok_special_match:
   ADD r14,r14,r13
   ST r1,r0,#NT_GPTR
   ST r2,r0,#NT_I
-  ST r3,r0,#NT_GLEN
+  ST r3,r0,#NT_SPTEXT
   MOVI r10,0
 nsm_l:
   LA r9,#SMOL_SPECIAL_N
@@ -1430,7 +1431,7 @@ nsm_l:
   LD r7,r6,2
   LD r8,r0,#NT_I
   ADD r8,r8,r7
-  LD r9,r0,#NT_GLEN
+  LD r9,r0,#NT_SPTEXT
   CMP r8,r9
   JMP[GT] @nsm_next
   LD r1,r0,#NT_GPTR
