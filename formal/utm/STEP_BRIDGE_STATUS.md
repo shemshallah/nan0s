@@ -738,15 +738,33 @@ macros:
 
 All declarations close under the global context (Coq 8.20 debug lane).
 
+## Literal rows and abstract table entries (kernel-checked)
+
+`MinskyNaN16LiteralTableLink.v` identifies the scan row with the
+abstract 23x8 entry:
+
+- `minsky_rows_move_le_one`, `minsky_entry_move_cases`,
+  `minsky_entry_move_code_cases` — every encoded move is -1/0/+1, so
+  the literal row code `Z.to_nat (move + 1)` is 0/1/2.
+- `minsky_entry_move_of_code0/1/2` — the encoded code determines the
+  abstract move.
+- `fixture_row_entry` — for `state < 23`, `sym < 8`,
+  `find_entry state sym = Some e` and the literal row
+  `8*state+sym` is exactly `encode_nan16_words e`.
+- `row_field0..5` — the six encoded fields (`from`, `read`, `write`,
+  move code, next state, halt flag).
+- `fixture_row_fields` — packages the entry and all six literal row
+  fields in one frame.
+
 ## Remaining work
 
 - Package the body branches as a `BodyOK`-style premise over the
   concrete memory invariant.  Note that the existing `AtCallN` only
   records pc/code/length, so the concrete loop lift needs the stronger
   frame (state/head/tape/table) rather than the bare `AtCallN`.
-- Relate the table fields read by the body (write symbol, move code,
-  next state, halt flag) to `MinskyTable.step`/`find_entry`, and prove
-  the 256-cell tape window invariant is preserved by one body branch.
+- Connect `find_entry`/`encode_nan16_words` to the literal body's
+  write/move/writeback fields and prove the 256-cell tape window
+  invariant is preserved by one body branch.
 - Instantiate the run100 loop with the strengthened invariant and
   lift the run theorem to the universality statement.
 - Optional: project the final VM PC, `r1` and control cells from
