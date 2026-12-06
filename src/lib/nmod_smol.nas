@@ -1337,6 +1337,392 @@ smlw_out:
   RET
 
 ; ---------------------------------------------------------------------------
+; Incremental decode with a per-layer KV cache.
+;   K cache SMOL_KVC, V cache SMOL_KVV; layer stride 0xC000 words,
+;   kv-head stride 0x4000 words (256 positions x 64 dims).
+.equ SMOL_KVC      0x00500000
+.equ SMOL_KVV      0x00668000
+.equ SMOL_KV_LAYER 0xC000
+.equ SMOL_KV_HEAD  0x4000
+
+; smol_gqa_dec r1=layer r2=pos -> 0/-1.  Project one token, append K/V to the
+; cache, attend over positions 0..pos, Wo and residual.
+smol_gqa_dec:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#SMOL_SCR+100
+  ST r2,r0,#SMOL_SCR+101
+  CMP r1,r0
+  JMP[LT] @sgd_fail
+  MOVI r2,30
+  CMP r1,r2
+  JMP[GE] @sgd_fail
+  MOVI r2,12
+  MUL r3,r1,r2
+  LA r4,#SMOL_PLAN
+  ADD r4,r4,r3
+  ST r4,r0,#SMOL_SCR+102
+  ; attn norm
+  LA r1,#SMOL_X
+  LD r2,r4,7
+  MOVI r3,576
+  LA r4,#SMOL_EPS
+  LA r5,#SMOL_XNORM
+  CALL @nmod_rmsnorm
+  CMP r1,r0
+  JMP[NE] @sgd_fail
+  ; Wq/Wk/Wv head pointer arrays
+  LD r4,r0,#SMOL_SCR+102
+  LD r8,r4,0
+  MOVI r10,5760
+  MOVI r9,0x4000
+  SHL r9,r9,16
+  CMP r8,r9
+  MOVI[GE] r10,25600
+  LA r7,#SMOL_WQARR
+  MOVI r1,0
+sgd_wq:
+  MOVI r2,9
+  CMP r1,r2
+  JMP[GE] @sgd_wqd
+  MUL r3,r1,r10
+  ADD r3,r8,r3
+  ST r3,r7,0
+  ADD r1,r1,r13
+  ADD r7,r7,r13
+  JMP @sgd_wq
+sgd_wqd:
+  LD r8,r4,1
+  MOVI r10,5760
+  MOVI r9,0x4000
+  SHL r9,r9,16
+  CMP r8,r9
+  MOVI[GE] r10,25600
+  LA r7,#SMOL_WKARR
+  MOVI r1,0
+sgd_wk:
+  MOVI r2,3
+  CMP r1,r2
+  JMP[GE] @sgd_wkd
+  MUL r3,r1,r10
+  ADD r3,r8,r3
+  ST r3,r7,0
+  ADD r1,r1,r13
+  ADD r7,r7,r13
+  JMP @sgd_wk
+sgd_wkd:
+  LD r8,r4,2
+  MOVI r10,5760
+  MOVI r9,0x4000
+  SHL r9,r9,16
+  CMP r8,r9
+  MOVI[GE] r10,25600
+  LA r7,#SMOL_WVARR
+  MOVI r1,0
+sgd_wv:
+  MOVI r2,3
+  CMP r1,r2
+  JMP[GE] @sgd_wvd
+  MUL r3,r1,r10
+  ADD r3,r8,r3
+  ST r3,r7,0
+  ADD r1,r1,r13
+  ADD r7,r7,r13
+  JMP @sgd_wv
+sgd_wvd:
+  ; Q heads
+  ST r0,r0,#SMOL_SCR+103
+sgd_q:
+  LD r1,r0,#SMOL_SCR+103
+  MOVI r2,9
+  CMP r1,r2
+  JMP[GE] @sgd_kv
+  LA r2,#SMOL_WQARR
+  ADD r2,r2,r1
+  LD r1,r2,0
+  MOVI r2,64
+  MOVI r3,18
+  LA r4,#SMOL_XNORM
+  LD r5,r0,#SMOL_SCR+103
+  SHL r5,r5,6
+  LA r6,#SMOL_QBUF
+  ADD r5,r6,r5
+  MOVI r6,5
+  LA r7,@nq4_dot32
+  CALL @nq4_gemv_n
+  CMP r1,r0
+  JMP[NE] @sgd_fail
+  LD r1,r0,#SMOL_SCR+103
+  ADD r1,r1,r13
+  ST r1,r0,#SMOL_SCR+103
+  JMP @sgd_q
+  ; K/V heads
+sgd_kv:
+  ST r0,r0,#SMOL_SCR+103
+sgd_kvl:
+  LD r1,r0,#SMOL_SCR+103
+  MOVI r2,3
+  CMP r1,r2
+  JMP[GE] @sgd_rope
+  LA r2,#SMOL_WKARR
+  ADD r2,r2,r1
+  LD r1,r2,0
+  MOVI r2,64
+  MOVI r3,18
+  LA r4,#SMOL_XNORM
+  LD r5,r0,#SMOL_SCR+103
+  SHL r5,r5,6
+  LA r6,#SMOL_KBUF
+  ADD r5,r6,r5
+  MOVI r6,5
+  LA r7,@nq4_dot32
+  CALL @nq4_gemv_n
+  CMP r1,r0
+  JMP[NE] @sgd_fail
+  LD r1,r0,#SMOL_SCR+103
+  LA r2,#SMOL_WVARR
+  ADD r2,r2,r1
+  LD r1,r2,0
+  MOVI r2,64
+  MOVI r3,18
+  LA r4,#SMOL_XNORM
+  LD r5,r0,#SMOL_SCR+103
+  SHL r5,r5,6
+  LA r6,#SMOL_VBUF
+  ADD r5,r6,r5
+  MOVI r6,5
+  LA r7,@nq4_dot32
+  CALL @nq4_gemv_n
+  CMP r1,r0
+  JMP[NE] @sgd_fail
+  LD r1,r0,#SMOL_SCR+103
+  ADD r1,r1,r13
+  ST r1,r0,#SMOL_SCR+103
+  JMP @sgd_kvl
+sgd_rope:
+  LA r1,#SMOL_QBUF
+  MOVI r2,1
+  MOVI r3,9
+  MOVI r4,64
+  LD r5,r0,#SMOL_SCR+101
+  LA r6,#SMOL_ROPETAB
+  CALL @nmod_rope
+  LA r1,#SMOL_KBUF
+  MOVI r2,1
+  MOVI r3,3
+  MOVI r4,64
+  LD r5,r0,#SMOL_SCR+101
+  LA r6,#SMOL_ROPETAB
+  CALL @nmod_rope
+  ; append K/V to the cache
+  ST r0,r0,#SMOL_SCR+103
+sgd_ca:
+  LD r1,r0,#SMOL_SCR+103
+  MOVI r2,3
+  CMP r1,r2
+  JMP[GE] @sgd_attn
+  ; off = layer*0x18000 + kv*0x8000 + pos*64
+  LD r2,r0,#SMOL_SCR+100
+  LA r3,0xC000
+  MUL r2,r2,r3
+  LD r3,r0,#SMOL_SCR+103
+  SHL r3,r3,14
+  ADD r2,r2,r3
+  LD r3,r0,#SMOL_SCR+101
+  SHL r3,r3,6
+  ADD r2,r2,r3
+  ; K
+  LA r3,#SMOL_KVC
+  ADD r2,r3,r2
+  LD r3,r0,#SMOL_SCR+103
+  SHL r3,r3,6
+  LA r4,#SMOL_KBUF
+  ADD r1,r4,r3
+  MOVI r3,64
+  CALL @smol_copy_words
+  ; recompute off for V
+  LD r2,r0,#SMOL_SCR+100
+  LA r3,0xC000
+  MUL r2,r2,r3
+  LD r3,r0,#SMOL_SCR+103
+  SHL r3,r3,14
+  ADD r2,r2,r3
+  LD r3,r0,#SMOL_SCR+101
+  SHL r3,r3,6
+  ADD r2,r2,r3
+  LA r3,#SMOL_KVV
+  ADD r2,r3,r2
+  LD r3,r0,#SMOL_SCR+103
+  SHL r3,r3,6
+  LA r4,#SMOL_VBUF
+  ADD r1,r4,r3
+  MOVI r3,64
+  CALL @smol_copy_words
+  LD r1,r0,#SMOL_SCR+103
+  ADD r1,r1,r13
+  ST r1,r0,#SMOL_SCR+103
+  JMP @sgd_ca
+sgd_attn:
+  ST r0,r0,#SMOL_SCR+103
+sgd_al:
+  LD r1,r0,#SMOL_SCR+103
+  MOVI r2,9
+  CMP r1,r2
+  JMP[GE] @sgd_wo
+  MOVI r2,3
+  DIVU r7,r1,r2
+  LD r3,r0,#SMOL_SCR+103
+  SHL r3,r3,6
+  LA r4,#SMOL_QBUF
+  ADD r1,r4,r3
+  LD r3,r0,#SMOL_SCR+100
+  LA r4,0xC000
+  MUL r3,r3,r4
+  SHL r4,r7,14
+  ADD r3,r3,r4
+  LA r4,#SMOL_KVC
+  ADD r2,r4,r3
+  LA r4,#SMOL_KVV
+  ADD r3,r4,r3
+  LD r4,r0,#SMOL_SCR+101
+  ADD r4,r4,r13
+  MOVI r5,64
+  LD r6,r0,#SMOL_SCR+103
+  SHL r6,r6,6
+  LA r7,#SMOL_CTXB
+  ADD r6,r7,r6
+  CALL @nmod_attn_1
+  CMP r1,r0
+  JMP[NE] @sgd_fail
+  LD r1,r0,#SMOL_SCR+103
+  ADD r1,r1,r13
+  ST r1,r0,#SMOL_SCR+103
+  JMP @sgd_al
+sgd_wo:
+  LD r4,r0,#SMOL_SCR+102
+  LD r1,r4,3
+  MOVI r2,576
+  MOVI r3,18
+  LA r4,#SMOL_CTXB
+  LA r5,#SMOL_OUTB
+  MOVI r6,5
+  LA r7,@nq4_dot32
+  CALL @nq_gemv_n
+  CMP r1,r0
+  JMP[NE] @sgd_fail
+  LA r1,#SMOL_X
+  LA r2,#SMOL_OUTB
+  MOVI r3,576
+  CALL @nmod_add
+  CMP r1,r0
+  JMP[NE] @sgd_fail
+  MOVI r1,0
+  JMP @sgd_out
+sgd_fail:
+  LA r1,0xFFFFFFFF
+sgd_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; smol_decode_step r1=layer r2=pos -> 0/-1.
+smol_decode_step:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#SMOL_SCR+106
+  CALL @smol_gqa_dec
+  CMP r1,r0
+  JMP[NE] @sds_fail
+  LD r1,r0,#SMOL_SCR+106
+  CALL @smol_mlp_step
+  CMP r1,r0
+  JMP[NE] @sds_fail
+  MOVI r1,0
+  JMP @sds_out
+sds_fail:
+  LA r1,0xFFFFFFFF
+sds_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; smol_forward_dec r1=token ptr r2=n r3=logits -> top1 or -1.
+; Incremental decode: each token visits all layers and appends its K/V.
+smol_forward_dec:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r2,r0
+  JMP[LE] @sfd_fail
+  ST r1,r0,#SMOL_SCR+112
+  ST r2,r0,#SMOL_SCR+113
+  ST r3,r0,#SMOL_SCR+114
+  ST r0,r0,#SMOL_SCR+110
+sfd_p:
+  LD r1,r0,#SMOL_SCR+110
+  LD r2,r0,#SMOL_SCR+113
+  CMP r1,r2
+  JMP[GE] @sfd_head
+  LD r3,r0,#SMOL_SCR+112
+  ADD r3,r3,r1
+  LD r1,r3,0
+  CALL @smol_embed_row
+  CMP r1,r0
+  JMP[NE] @sfd_fail
+  ST r0,r0,#SMOL_SCR+111
+sfd_l:
+  LD r1,r0,#SMOL_SCR+111
+  MOVI r2,30
+  CMP r1,r2
+  JMP[GE] @sfd_pn
+  LD r2,r0,#SMOL_SCR+110
+  CALL @smol_decode_step
+  CMP r1,r0
+  JMP[NE] @sfd_fail
+  LD r1,r0,#SMOL_SCR+111
+  ADD r1,r1,r13
+  ST r1,r0,#SMOL_SCR+111
+  JMP @sfd_l
+sfd_pn:
+  LD r1,r0,#SMOL_SCR+110
+  ADD r1,r1,r13
+  ST r1,r0,#SMOL_SCR+110
+  JMP @sfd_p
+sfd_head:
+  LA r1,#SMOL_X
+  LA r2,#SMOL_PLAN
+  LD r2,r2,#SMOL_O_OUTNORM
+  MOVI r3,576
+  LA r4,#SMOL_EPS
+  LA r5,#SMOL_XNORM
+  CALL @nmod_rmsnorm
+  CMP r1,r0
+  JMP[NE] @sfd_fail
+  LA r1,#SMOL_PLAN
+  LD r1,r1,#SMOL_O_EMBD
+  MOVI r2,49152
+  MOVI r3,18
+  LA r4,#SMOL_XNORM
+  LD r5,r0,#SMOL_SCR+114
+  MOVI r6,9
+  LA r7,@nq8_dot32
+  CALL @nq_gemv_n
+  CMP r1,r0
+  JMP[NE] @sfd_fail
+  LD r1,r0,#SMOL_SCR+114
+  MOVI r2,49152
+  CALL @nmod_argmax
+  MOVI r2,0
+  CMP r1,r2
+  JMP[LT] @sfd_fail
+  JMP @sfd_out
+sfd_fail:
+  LA r1,0xFFFFFFFF
+sfd_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
 ; smol_forward1: r1=token id r2=logits word ptr -> top1 id or -1.
 smol_forward1:
   ST r15,r14,0

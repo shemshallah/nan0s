@@ -319,3 +319,21 @@ layer 0 stayed exact.  `smol_mlp_step` now selects the dot by stride
 address.  The scalar full forward is back to token 260; native paths were
 unaffected because the native Q4 kernel ignores the field and Q4_1 uses the
 stride override.
+
+## Incremental decode with KV cache (2026-12-06)
+
+`nmod_attn_1` is a single-query attention primitive over a cached K/V span
+(up to 256 keys, dim 64).  `smol_gqa_dec` projects one token, applies RoPE,
+appends K/V to the per-layer cache, attends over positions 0..pos, then
+runs Wo/residual; `smol_decode_step` adds the MLP and `smol_forward_dec`
+drives the token-by-token loop.
+
+Cache layout: K at guest word 0x00500000, V at 0x00668000, layer stride
+0xC000 words, kv-head stride 0x4000 (256 positions x 64 dims, f32).  This
+sits below the staging area and below the physical RAM end: guest words at
+or above 0x03800000 map past the 512 MiB RAM window, so the earlier
+high-address cache hung on the first V store.
+
+The teacher-forced sequence `[1,260,28,1000]` decodes incrementally to token
+24, matching the prefill path and the Q8 oracle; 51s under QEMU TCG (16s for
+one token).  Next: greedy generation, then the BPE tokenizer.
