@@ -237,11 +237,11 @@ Proof.
     Hst Hsym ltac:(lia) HBinv HBHall Hpre Hpos Hmove Hhalt)
     as [X [Hrun Hpost]].
   exists X. split.
-  - assert (Hpre : lp_run 11 L = SP11 L)
+  - assert (Hrun11 : lp_run 11 L = SP11 L)
       by (apply (proj1 (step_prelude_run L state head H Hf))).
     rewrite (lp_run_add 11 (9 * (8 * state) + 12 * sym + 25) L).
-    2: { rewrite Hpre. apply (SP11_halted L state head H). }
-    rewrite Hpre.
+    2: { rewrite Hrun11. apply (SP11_halted L state head H). }
+    rewrite Hrun11.
     replace (9 * (8 * state) + 12 * sym + 25) with
       (S (9 * (8 * state) + 12 * sym + 24)) by lia.
     rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 24)
