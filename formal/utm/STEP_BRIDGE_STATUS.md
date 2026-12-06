@@ -725,19 +725,28 @@ macros:
   entry (`StepInv`, halt flag 0, `r13 = 1`, state/symbol bounds,
   loaded symbol, full table rows) to a pc 32 frame preserving `r11`
   and `r13 = 1`, with fuel `11 + (9*(8*st)+12*s+25/27/29)`.
+- `body_mem0` — the exact memory update of one simulated step:
+  `mem_set` at `tape_lo + head` with the row's write symbol (field 2),
+  at 101 with the new head, and at 100 with the row's next state
+  (field 4).  The halt branches additionally write 1 to cell 102.
+- `DL2_mem_full` / `DM_mem_full` / `DR4_mem_full`,
+  `W7_mem_full` / `WH3_mem_full` — the corresponding action and
+  writeback memory equations, with all `nan_mkwordN` values exposed.
+- Each of the six body branches now concludes
+  `lp_mem X = body_mem0 ...` (plus the cell-102 halt write), so the
+  loop invariant can read back the simulated state/head/tape cells.
 
 All declarations close under the global context (Coq 8.20 debug lane).
 
 ## Remaining work
 
-- Strengthen the body postcondition with the exact memory updates:
-  tape cell `(tape_lo + head) := write symbol`, cell 101 := new head,
-  cell 100 := next state, and cell 102 := halt flag.  The current
-  `BodyPost` only records pc, halt, length, code, `r11` and `r13`.
-- Package the strengthened body as a `BodyOK`-style premise over the
+- Package the body branches as a `BodyOK`-style premise over the
   concrete memory invariant.  Note that the existing `AtCallN` only
   records pc/code/length, so the concrete loop lift needs the stronger
   frame (state/head/tape/table) rather than the bare `AtCallN`.
+- Relate the table fields read by the body (write symbol, move code,
+  next state, halt flag) to `MinskyTable.step`/`find_entry`, and prove
+  the 256-cell tape window invariant is preserved by one body branch.
 - Instantiate the run100 loop with the strengthened invariant and
   lift the run theorem to the universality statement.
 - Optional: project the final VM PC, `r1` and control cells from
