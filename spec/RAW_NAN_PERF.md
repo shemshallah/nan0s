@@ -351,3 +351,29 @@ which matches the `SMOL_Q8=1` sequence oracle exactly.  Six tokens take
 length apart from the attention span).  This completes the numeric
 generation loop; only text tokenization/detokenization remains before a
 prompt-in/text-out demo.
+
+## Native hardware benchmark (2026-12-06)
+
+The 16s/token figure is QEMU TCG interpreting the A64 kernels, not the
+product.  `tools/bench_native_gemv.sh` executes the exact emitted Q4/Q8
+GEMV templates natively on the host CPU over the packed arena (dev-only C,
+never the product path).  On this device (Cortex-A55 class, `asimddp`):
+
+    full 208-tensor Q4/Q8 matmul workload: 28.5 ms/token (~35 tok/s)
+
+The native forward is **31.0M guest steps** (measured with a temporary core
+counter), versus 2.62G for the scalar path.  At a plausible 100-200M
+steps/s for the A64 interpreter, that is 0.16-0.31s of guest work plus the
+28ms of matmul, i.e. roughly 3-6 tok/s end-to-end today.  The step count is
+dominated by the two scalar Q4_1 `ffn_down` layers (~19M steps) and guest
+attention/norm/SwiGLU.
+
+Next performance work, in impact order:
+
+1. Pack Q4_1 into the native arena and emit a native Q4_1 GEMV; this
+   removes ~19M interpreted steps.
+2. Fuse single-token attention + softmax into a native kernel.
+3. Fuse RMSNorm/SwiGLU/residual where profitable.
+
+With (1)+(2) the guest work should fall to a few million steps, putting the
+native estimate in the 15-30 tok/s range.
