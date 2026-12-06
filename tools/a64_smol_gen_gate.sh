@@ -32,7 +32,7 @@ A64_CPU=${A64_CPU:-max} A64_MEM=512M \
   TMPDIR="$T" timeout 300 sh tools/a64_run.sh "$T/t.nan" 260 \
   > "$T/out" 2> "$T/err" || true
 t1=$(date +%s)
-got=$(head -1 "$T/out" | tr -d '\r')
+got=$(head -1 "$T/out" | tr -d '\r' | sed 's/[[:space:]]*$//')
 ref='G00000001 0000001C 0000011C 00000104 00000226 0000033B'
 [ "$got" = "$ref" ] || {
   echo "--- serial ---" >&2; cat -v "$T/out" >&2
