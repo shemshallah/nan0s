@@ -40,9 +40,9 @@ Lemma fixture_row_encode_of_find :
 Proof.
   intros state sym e Hst Hsym Hfind.
   destruct (fixture_row_entry state sym Hst Hsym) as [e' [Hfind' Hrow]].
-  assert (Heq : e' = e).
+  assert (Heq : e = e').
   { rewrite Hfind in Hfind'. injection Hfind' as Heq. exact Heq. }
-  subst e'. exact Hrow.
+  rewrite <- Heq in Hrow. exact Hrow.
 Qed.
 
 Lemma fixture_row_field2 :
