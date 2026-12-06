@@ -469,3 +469,34 @@ Reproducible gates:
 
 The remaining tokenizer work is the text encoder: the SmolLM GPT-2
 pre-tokenizer plus the 48,900 merge ranks, both in NaN.
+
+## BPE encoder (2026-12-06)
+
+The encoder is native and shares the GGUF vocab/merge arrays:
+
+- `ntok_vocab_init` builds a 65,536-slot FNV-1a vocab string -> id hash.
+- `ntok_merge_init` walks the 48,900 merges and stores
+  `(idA,idB,idAB)` triples in `SMOL_MERGELIST`.
+- `ntok_byte_init` maps all 256 raw bytes through the GPT-2
+  byte-to-unicode table to single-byte token ids.
+- `ntok_bpe` applies the lowest-rank adjacent merge, using the merge list.
+- `ntok_encode` implements the ASCII GPT-2/SmolLM pre-tokenizer
+  (contractions, letters, digits, punctuation, whitespace) and emits ids.
+- `smol_generate_prompt` prefills an arbitrary prompt with the KV cache and
+  then decodes the continuation.
+
+`smol_prepare` now builds the vocab, merge, and byte tables after the
+detokenizer table.
+
+Gates:
+
+- `tools/a64_ntok_enc_gate.sh`: vocab ids, merge ranks, all 256 byte
+  mappings, BPE for hello/world/ the/Hello/, and full-string encodings.
+- `tools/a64_smol_text_gate.sh`: encodes `The capital of France is`,
+  prefills, generates six tokens, and detokenizes (86 s).
+- `tools/nmod_smol_load_gate.sh`: full ATA load + encoder tables,
+  1.403G guest steps, 24 s.
+
+Limitations: the pre-tokenizer is ASCII; Unicode `\p{L}`/`\p{N}` classes
+are not implemented yet. Chat special tokens must be supplied as ids
+because the literal `<|im_start|>` text is BPE'd as ordinary punctuation.

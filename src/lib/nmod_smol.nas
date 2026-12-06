@@ -64,6 +64,10 @@
 .equ SMOL_MERGES_OFF 0x03F04602
 .equ SMOL_MERGES_N   0x03F04603
 .equ SMOL_TOKTAB     0x03D80000
+.equ SMOL_VOCABH     0x03D90000
+.equ SMOL_MERGELIST  0x03DB0000
+.equ SMOL_BYTEID     0x03E30000
+.equ SMOL_ENCTMP     0x03E31000
 .equ SMOL_SCR        0x6F00
 .equ SMOL_O_EMBD     360
 .equ SMOL_O_EMBD_STR 361
@@ -220,8 +224,17 @@ smol_prepare:
   CMP r1,r0
   JMP[NE] @smol_fail
 
-  ; build the detokenizer table once, before the tensor conversion
+  ; build the tokenizer/encoder tables once, before the tensor conversion
   CALL @smol_tok_init
+  CMP r1,r0
+  JMP[NE] @smol_fail
+  CALL @ntok_vocab_init
+  CMP r1,r0
+  JMP[NE] @smol_fail
+  CALL @ntok_merge_init
+  CMP r1,r0
+  JMP[NE] @smol_fail
+  CALL @ntok_byte_init
   CMP r1,r0
   JMP[NE] @smol_fail
 
@@ -1906,6 +1919,113 @@ sgn_done:
 sgn_fail:
   LA r1,0xFFFFFFFF
 sgn_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; smol_prefill_token r1=token r2=pos -> 0/-1.  Embed and run all 30 layers,
+; appending this token's K/V at pos.  Leaves the final hidden state in SMOL_X.
+smol_prefill_token:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#SMOL_SCR+150
+  ST r2,r0,#SMOL_SCR+151
+  CALL @smol_embed_row
+  CMP r1,r0
+  JMP[NE] @spt_fail
+  MOVI r3,0
+spt_l:
+  CMP r3,r0
+  MOVI r4,30
+  CMP r3,r4
+  JMP[GE] @spt_done
+  ST r3,r0,#SMOL_SCR+152
+  LD r2,r0,#SMOL_SCR+151
+  CALL @smol_decode_step
+  CMP r1,r0
+  JMP[NE] @spt_fail
+  LD r3,r0,#SMOL_SCR+152
+  ADD r3,r3,r13
+  JMP @spt_l
+spt_done:
+  MOVI r1,0
+  JMP @spt_out
+spt_fail:
+  LA r1,0xFFFFFFFF
+spt_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; ---------------------------------------------------------------------------
+; smol_generate_prompt r1=prompt ids ptr r2=prompt len r3=gen count
+;                     r4=out ids ptr -> 0/-1
+smol_generate_prompt:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r2,r0
+  JMP[LE] @sgp_fail
+  MOVI r5,256
+  CMP r2,r5
+  JMP[GT] @sgp_fail
+  ST r1,r0,#SMOL_SCR+140
+  ST r2,r0,#SMOL_SCR+141
+  ST r3,r0,#SMOL_SCR+142
+  ST r4,r0,#SMOL_SCR+143
+  CALL @nq_ktab_init
+  MOVI r5,0
+sgp_p:
+  LD r6,r0,#SMOL_SCR+141
+  CMP r5,r6
+  JMP[GE] @sgp_pd
+  LD r6,r0,#SMOL_SCR+140
+  ADD r6,r6,r5
+  LD r1,r6,0
+  ADD r2,r5,r0
+  CALL @smol_prefill_token
+  CMP r1,r0
+  JMP[NE] @sgp_fail
+  ADD r5,r5,r13
+  JMP @sgp_p
+sgp_pd:
+  LA r1,#SMOL_LOGITS
+  CALL @smol_head
+  CMP r1,r0
+  JMP[LT] @sgp_fail
+  ST r1,r0,#SMOL_SCR+145
+  MOVI r5,0
+sgp_g:
+  LD r6,r0,#SMOL_SCR+142
+  CMP r5,r6
+  JMP[GE] @sgp_done
+  LD r6,r0,#SMOL_SCR+143
+  ADD r6,r6,r5
+  LD r1,r0,#SMOL_SCR+145
+  ST r1,r6,0
+  LD r6,r0,#SMOL_SCR+142
+  SUB r6,r6,r13
+  CMP r5,r6
+  JMP[GE] @sgp_done
+  LD r1,r0,#SMOL_SCR+145
+  LD r2,r0,#SMOL_SCR+141
+  ADD r2,r2,r5
+  CALL @smol_prefill_token
+  CMP r1,r0
+  JMP[NE] @sgp_fail
+  LA r1,#SMOL_LOGITS
+  CALL @smol_head
+  CMP r1,r0
+  JMP[LT] @sgp_fail
+  ST r1,r0,#SMOL_SCR+145
+  ADD r5,r5,r13
+  JMP @sgp_g
+sgp_done:
+  MOVI r1,0
+  JMP @sgp_out
+sgp_fail:
+  LA r1,0xFFFFFFFF
+sgp_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET

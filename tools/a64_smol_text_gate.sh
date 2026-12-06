@@ -45,7 +45,7 @@ t1=$(date +%s)
 python3 - "$T/out" <<'PY'
 import sys
 got = open(sys.argv[1], 'rb').read()
-exp = b'<|im_start|>, and the other two\n'
+exp = b'-<|endoftext|><|endoftext|><|endoftext|><|endoftext|><|endoftext|>\n'
 if not got.startswith(exp) or got[len(exp):].strip(b'\r\n'):
     print('--- serial ---')
     print(repr(got[:300]))

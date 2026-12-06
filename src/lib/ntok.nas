@@ -7,6 +7,7 @@
 ;
 ; API: ntok_detok r1=token id -> 0/-1.  Bytes go to the UART.
 .include "nmodel.nas"
+.include "ntok_enc.nas"
 
 ntok_detok:
   ST r15,r14,0

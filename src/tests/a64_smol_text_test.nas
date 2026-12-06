@@ -1,6 +1,6 @@
-; a64_smol_text_test.nas - end-to-end token-in/text-out demo.
-; Stage the GGUF metadata prefix for the tokenizer table, run the native
-; greedy generator, and detokenize the generated ids through ntok_detok.
+; a64_smol_text_test.nas - end-to-end prompt-in/text-out demo.
+; Encode an ASCII prompt with the native BPE encoder, prefill the prompt,
+; run the native greedy generator, and detokenize the generated ids.
 .org 0
 JMP @main
 .org 0x10000
@@ -42,13 +42,31 @@ rc:
   ADD r2,r2,r13
   SUB r3,r3,r13
   JMP[NE] @rc
-  ; greedy generation from seed token 1
+  ; encoder tables
+  CALL @ntok_vocab_init
+  CMP r1,r0
+  JMP[NE] @fail
+  CALL @ntok_merge_init
+  CMP r1,r0
+  JMP[NE] @fail
+  CALL @ntok_byte_init
+  CMP r1,r0
+  JMP[NE] @fail
+  ; encode "The capital of France is" and generate a continuation
   MOVI r0,0
   MOVI r13,1
-  MOVI r1,1
-  MOVI r2,6
-  LA r3,@genout
-  CALL @smol_generate
+  LA r1,@prompt
+  MOVI r2,23
+  LA r3,@promptids
+  CALL @ntok_encode
+  CMP r1,r0
+  JMP[LE] @fail
+  ST r1,r0,#SMOL_SCR+160
+  LA r1,@promptids
+  LD r2,r0,#SMOL_SCR+160
+  MOVI r3,6
+  LA r4,@genout
+  CALL @smol_generate_prompt
   CMP r1,r0
   JMP[LT] @fail
   ; detokenize the generated ids
@@ -77,6 +95,10 @@ fail:
   MOVI r1,70
   PUTC r1
   HALT
+prompt:
+ .word 0x20656854,0x69706163,0x206C6174,0x4620666F,0x636E6172,0x73692065
+promptids:
+ .word 0,0,0,0,0,0,0,0,0,0,0,0
 .org 0x18000
 .include ".a64_native_plan.nas"
 .org 0x1C000
