@@ -285,153 +285,17 @@ nma_out:
 .equ N1 0x5680
 .equ N1_SCORES 0x037A2400
 
+; nmod_attn_1: native fused attention + softmax (KTAB+12/+13).
+;   r1=q r2=kbase r3=vbase r4=n_keys r5=dim r6=out -> 0
 nmod_attn_1:
   ST r15,r14,0
   ADD r14,r14,r13
-  ST r1,r0,#N1+0
-  ST r2,r0,#N1+1
-  ST r3,r0,#N1+2
-  ST r4,r0,#N1+3
-  ST r5,r0,#N1+4
-  ST r6,r0,#N1+5
-  CMP r4,r0
-  JMP[LE] @n1_bad
-  MOVI r2,512
-  CMP r4,r2
-  JMP[GT] @n1_bad
-  CMP r5,r0
-  JMP[LE] @n1_bad
-  MOVI r2,64
-  CMP r5,r2
-  JMP[GT] @n1_bad
-  CVTIF r1,r5
-  FSQRT r1,r1
-  LA r2,0x3F800000
-  FDIV r1,r2,r1
-  ST r1,r0,#N1+6
-  LA r1,0xFF800000
-  ST r1,r0,#N1+7
-  ST r0,r0,#N1+8
-n1_s:
-  LD r1,r0,#N1+8
-  LD r2,r0,#N1+3
-  CMP r1,r2
-  JMP[GE] @n1_sd
-  ST r0,r0,#N1+9
-  ST r0,r0,#N1+10
-n1_d:
-  LD r1,r0,#N1+9
-  LD r2,r0,#N1+4
-  CMP r1,r2
-  JMP[GE] @n1_dd
-  LD r2,r0,#N1+0
-  ADD r2,r2,r1
-  LD r3,r2,0
-  LD r4,r0,#N1+8
-  LD r5,r0,#N1+4
-  MUL r4,r4,r5
-  ADD r4,r4,r1
-  LD r5,r0,#N1+1
-  ADD r5,r5,r4
-  LD r6,r5,0
-  FMUL r3,r3,r6
-  LD r6,r0,#N1+10
-  FADD r6,r6,r3
-  ST r6,r0,#N1+10
-  LD r1,r0,#N1+9
-  ADD r1,r1,r13
-  ST r1,r0,#N1+9
-  JMP @n1_d
-n1_dd:
-  LD r1,r0,#N1+10
-  LD r2,r0,#N1+6
-  FMUL r1,r1,r2
-  LD r2,r0,#N1+8
-  LA r3,#N1_SCORES
-  ADD r3,r3,r2
-  ST r1,r3,0
-  LD r2,r0,#N1+7
-  FCMP r1,r2
-  JMP[LE] @n1_sn
-  ST r1,r0,#N1+7
-n1_sn:
-  LD r1,r0,#N1+8
-  ADD r1,r1,r13
-  ST r1,r0,#N1+8
-  JMP @n1_s
-n1_sd:
-  ST r0,r0,#N1+11
-  ST r0,r0,#N1+8
-n1_e:
-  LD r1,r0,#N1+8
-  LD r2,r0,#N1+3
-  CMP r1,r2
-  JMP[GE] @n1_ed
-  LA r3,#N1_SCORES
-  ADD r3,r3,r1
-  LD r4,r3,0
-  LD r5,r0,#N1+7
-  FSUB r4,r4,r5
-  FEXP r4,r4
-  ST r4,r3,0
-  LD r5,r0,#N1+11
-  FADD r5,r5,r4
-  ST r5,r0,#N1+11
-  LD r1,r0,#N1+8
-  ADD r1,r1,r13
-  ST r1,r0,#N1+8
-  JMP @n1_e
-n1_ed:
-  ST r0,r0,#N1+12
-n1_od:
-  LD r1,r0,#N1+12
-  LD r2,r0,#N1+4
-  CMP r1,r2
-  JMP[GE] @n1_ok
-  ST r0,r0,#N1+13
-  ST r0,r0,#N1+8
-n1_os:
-  LD r1,r0,#N1+8
-  LD r2,r0,#N1+3
-  CMP r1,r2
-  JMP[GE] @n1_osd
-  LA r3,#N1_SCORES
-  ADD r3,r3,r1
-  LD r4,r3,0
-  LD r5,r0,#N1+11
-  FDIV r4,r4,r5
-  LD r5,r0,#N1+8
-  LD r6,r0,#N1+4
-  MUL r5,r5,r6
-  LD r6,r0,#N1+12
-  ADD r5,r5,r6
-  LD r6,r0,#N1+2
-  ADD r6,r6,r5
-  LD r6,r6,0
-  FMUL r4,r4,r6
-  LD r5,r0,#N1+13
-  FADD r5,r5,r4
-  ST r5,r0,#N1+13
-  LD r1,r0,#N1+8
-  ADD r1,r1,r13
-  ST r1,r0,#N1+8
-  JMP @n1_os
-n1_osd:
-  LD r2,r0,#N1+5
-  LD r3,r0,#N1+12
-  ADD r2,r2,r3
-  LD r4,r0,#N1+13
-  ST r4,r2,0
-  LD r1,r0,#N1+12
-  ADD r1,r1,r13
-  ST r1,r0,#N1+12
-  JMP @n1_od
-n1_ok:
+  LA r9,#SMOL_KTAB
+  LD r8,r9,13
+  CODELEN r8
+  LD r7,r9,12
+  EXECN r7
   MOVI r1,0
-  JMP @n1_out
-n1_bad:
-  LA r1,0xFFFFFFFF
-n1_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
