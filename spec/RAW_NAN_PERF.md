@@ -223,3 +223,31 @@ Native model kernels now cover Q4_0 GEMV, Q8_0 GEMV, and Q8 activation
 quantization.  Remaining for a full A64 token: build the full arena
 (Q4_0/Q8_0/F32, Q4_1 fallback), emit one kernel per plan tensor at boot,
 wire nmod_smol's RMSNorm/GQA/SwiGLU to the native calls, then the tokenizer.
+
+## Full native arena (all quantized tensors)
+
+`tools/mk_native_arena.py --all` packs every Q4_0 and Q8_0 tensor into the
+105,615,360-byte native arena (70,225,920 Q4 + 35,389,440 Q8), with 4-block
+row padding.  The three Q4_1 ffn_down tensors and 61 F32 norms go to a
+4,262,400-byte guest-word fallback blob (Q4_1 blocks are 6 words: f32 d,
+f32 m, four payload words; norms are f32 guest words).  The manifest records
+each tensor's native offset or fallback guest word.  `native_arena_gate`
+checks all 272 records, the 208 packed tensors, non-overlap, and the
+fallback format.
+
+512 MiB layout for the prebuilt path: arena at 0x50000000 (ends 0x564A0000),
+fallback at 0x5A000000 (guest word 0x02C00000, ends 0x5A410E00).  No staging
+or on-device conversion is needed for the fast forward.
+
+### Next wiring
+
+1. `mk_smol_plan.py`: manifest -> SMOL_PLAN table, norm pointers, Q4_1
+   fallback pointers.
+2. At boot emit one Q4/Q8 GEMV kernel and one Q8 quantizer per plan tensor;
+   keep a (blocks, rows, chunks, code, len) dispatch table.
+3. Route `nq_gemv_n` to the native dispatch; Q4_1 entries use the existing
+   scalar kernel over the fallback blob.
+4. Add a native Q8 row dequant for token_embd; reuse guest RMSNorm/GQA/
+   SwiGLU and the existing first-token oracle (token 1 -> 260).
+5. Tokenizer, KV/RoPE, multi-token loop, then the on-device NaN converter
+   or a native ATA/GGUF path for the product boot.

@@ -11,7 +11,7 @@ Usage: mk_native_arena.py GGUF TENSOR OUT.bin [--acts N]
 """
 import struct, sys, json
 
-DT = {2:'Q4_0', 8:'Q8_0'}
+DT = {0:'F32',1:'F16',2:'Q4_0',3:'Q4_1',6:'Q5_0',7:'Q5_1',8:'Q8_0',12:'Q4_K',14:'Q6_K'}
 
 def f32(x): return struct.unpack('<f', struct.pack('<f', x))[0]
 def f16(b): return struct.unpack('<e', b)[0]
@@ -60,6 +60,82 @@ def main():
     if '--rows' in sys.argv: rowlimit=int(sys.argv[sys.argv.index('--rows')+1])
     b=open(gguf,'rb').read()
     infos,data_start=tensor_infos(b)
+    if '--all' in sys.argv:
+        outp=sys.argv[sys.argv.index('--all')+1]
+        manp=None
+        if '--manifest' in sys.argv: manp=sys.argv[sys.argv.index('--manifest')+1]
+        fallp=None
+        if '--fallback' in sys.argv: fallp=sys.argv[sys.argv.index('--fallback')+1]
+        arena=bytearray(); fallback=bytearray(); entries=[]
+        for nm,dims,dt,off in infos:
+            ne0=dims[0]; rr=dims[1] if len(dims)>1 else 1
+            cols=ne0; blocks=ne0//32; chunks=(blocks+3)//4
+            e={'name':nm,'dtype':DT.get(dt,dt),'dims':list(dims),
+               'src_off':data_start+off}
+            if dt in (2,8) and ne0 % 32 == 0:
+                src_bs=18 if dt==2 else 34
+                raw=b[data_start+off:data_start+off+rr*blocks*src_bs]
+                if len(raw)!=rr*blocks*src_bs:
+                    raise SystemExit('short tensor '+nm)
+                e.update({'rows':rr,'cols':cols,'blocks':blocks,'chunks':chunks})
+                e['native_off']=len(arena)
+                for row in range(rr):
+                    base=row*blocks*src_bs
+                    for c in range(chunks):
+                        scales=[]; payloads=[]
+                        for b4 in range(4):
+                            bi=c*4+b4
+                            if bi<blocks:
+                                blk=raw[base+bi*src_bs:base+(bi+1)*src_bs]
+                                scales.append(f32(f16(blk[0:2])))
+                                if dt==2:
+                                    payloads.append(bytes(x^0x88 for x in blk[2:18]))
+                                else:
+                                    payloads.append(blk[2:34])
+                            else:
+                                scales.append(0.0)
+                                payloads.append(bytes(16 if dt==2 else 32))
+                        for sc in scales: arena+=struct.pack('<f',sc)
+                        for pp in payloads: arena+=pp
+                e['native_bytes']=len(arena)-e['native_off']
+            elif dt==0:
+                n=1
+                for d in dims: n*=d
+                raw=b[data_start+off:data_start+off+n*4]
+                if len(raw)!=n*4: raise SystemExit('short f32 '+nm)
+                e['guest_word']=len(fallback)//8
+                for i in range(n):
+                    fallback+=b'\0\0'+raw[i*4:i*4+4]+b'\0\0'
+                e['native_off']=None
+                e['note']='f32 guest fallback'
+            elif dt==3:
+                src_bs=20
+                raw=b[data_start+off:data_start+off+rr*blocks*src_bs]
+                if len(raw)!=rr*blocks*src_bs: raise SystemExit('short q4_1 '+nm)
+                e.update({'rows':rr,'cols':cols,'blocks':blocks,'chunks':chunks})
+                e['guest_word']=len(fallback)//8
+                for bi in range(rr*blocks):
+                    blk=raw[bi*src_bs:(bi+1)*src_bs]
+                    d=f32(f16(blk[0:2])); m=f32(f16(blk[2:4]))
+                    for v in (d,m):
+                        fallback+=b'\0\0'+struct.pack('<f',v)+b'\0\0'
+                    for j in range(4):
+                        fallback+=b'\0\0'+blk[4+j*4:4+(j+1)*4]+b'\0\0'
+                e['native_off']=None
+                e['note']='q4_1 guest fallback'
+            else:
+                e['native_off']=None
+                e['note']='guest fallback'
+            entries.append(e)
+        open(outp,'wb').write(arena)
+        if fallp: open(fallp,'wb').write(fallback)
+        outj={'tensors':entries,'bytes':len(arena),
+              'packed':sum(1 for e in entries if e['native_off'] is not None),
+              'fallback_bytes':len(fallback)}
+        js=json.dumps(outj)
+        if manp: open(manp,'w').write(js+chr(10))
+        print(json.dumps({'bytes':len(arena),'tensors':len(entries),'packed':outj['packed']}))
+        return
     rec=next((x for x in infos if x[0]==tname), None)
     if rec is None: raise SystemExit('tensor not found: '+tname)
     nm,dims,dt,off=rec
