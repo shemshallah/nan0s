@@ -282,8 +282,8 @@ Lemma body_move0_halt0_run :
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpos Hmove Hhalt.
   set (B := zero_k (SP11 L)).
-  set (r7 := lget_regN (lp_reg B) 7).
-  set (r9 := lget_regN (lp_reg B) 9).
+  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
+  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
   assert (Hj : 8 * state + sym < 184) by lia.
@@ -353,8 +353,8 @@ Lemma body_move0_halt1_run :
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpos Hmove Hhalt.
   set (B := zero_k (SP11 L)).
-  set (r7 := lget_regN (lp_reg B) 7).
-  set (r9 := lget_regN (lp_reg B) 9).
+  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
+  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
   assert (Hj : 8 * state + sym < 184) by lia.
@@ -423,8 +423,8 @@ Lemma body_move1_halt0_run :
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
   set (B := zero_k (SP11 L)).
-  set (r7 := lget_regN (lp_reg B) 7).
-  set (r9 := lget_regN (lp_reg B) 9).
+  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
+  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
   assert (Hj : 8 * state + sym < 184) by lia.
@@ -493,8 +493,8 @@ Lemma body_move1_halt1_run :
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
   set (B := zero_k (SP11 L)).
-  set (r7 := lget_regN (lp_reg B) 7).
-  set (r9 := lget_regN (lp_reg B) 9).
+  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
+  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
   assert (Hj : 8 * state + sym < 184) by lia.
@@ -563,8 +563,8 @@ Lemma body_move2_halt0_run :
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
   set (B := zero_k (SP11 L)).
-  set (r7 := lget_regN (lp_reg B) 7).
-  set (r9 := lget_regN (lp_reg B) 9).
+  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
+  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
   assert (Hj : 8 * state + sym < 184) by lia.
@@ -633,8 +633,8 @@ Lemma body_move2_halt1_run :
 Proof.
   intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
   set (B := zero_k (SP11 L)).
-  set (r7 := lget_regN (lp_reg B) 7).
-  set (r9 := lget_regN (lp_reg B) 9).
+  set (r7 := lget_regN (lp_reg (zero_k (SP11 L))) 7).
+  set (r9 := lget_regN (lp_reg (zero_k (SP11 L))) 9).
   destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
     as [HBinv [HBframe HBHall]].
   assert (Hj : 8 * state + sym < 184) by lia.
