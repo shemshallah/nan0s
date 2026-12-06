@@ -339,8 +339,99 @@ Proof.
     + unfold tape_lo. lia.
 Qed.
 
+
+(** ** The same body as an address-model step *)
+
+Theorem body_step_memory :
+  forall L c K head e,
+    a_halted c = false ->
+    find_entry (a_state c) (a_tape c (a_head c)) = Some e ->
+    StepInv L (a_state c) head ->
+    a_state c < 23 ->
+    a_tape c (a_head c) < 8 ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat (a_tape c (a_head c)) ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    0 < head -> head + 1 < 256 ->
+    WindowTape (lp_mem L) c K ->
+    (N.of_nat (BodyNewHead (e_move e) head) < 2 ^ 32)%N ->
+    exists k X,
+      lp_run k L = X /\
+      BodyPost L X /\
+      word_payload (mem_get (lp_mem X) 100) =
+        N.of_nat (a_state (address_step_with find_entry c)) /\
+      word_payload (mem_get (lp_mem X) 101) =
+        N.of_nat (BodyNewHead (e_move e) head) /\
+      word_payload (mem_get (lp_mem X) 102) =
+        (if a_halted (address_step_with find_entry c) then 1 else 0)%N /\
+      WindowTape (lp_mem X) (address_step_with find_entry c) K.
+Proof.
+  intros L c K head e Hhalt Hfind Hstep Hst Hsym Hall Hload Hzero H13
+    Hah Hpos Hsucc Hwin Hnh.
+  set (c' := address_step_with find_entry c).
+  assert (Hc' : c' =
+      {| a_state := e_to e;
+         a_head := (a_head c + e_move e)%Z;
+         a_tape := write_at (a_tape c) (a_head c) (e_write e);
+         a_halted := e_halt e |}).
+  { unfold c'. unfold address_step_with.
+    rewrite Hhalt, Hfind. reflexivity. }
+  destruct (body_run_generic L (a_state c) head (a_tape c (a_head c)) e
+    Hstep Hzero H13 Hst Hsym Hload Hall Hfind Hpos Hsucc)
+    as [k [X [Hrun [Hpost Hmem]]]].
+  assert (Hwf : MemP_wf (lp_mem L)) by exact (SI_wf L _ _ Hstep).
+  assert (Hhead : head < 256) by exact (SI_head_bound L _ _ Hstep).
+  assert (Hw4 : (N.of_nat (nth 4
+      (nth (8 * a_state c + a_tape c (a_head c)) fixture_table [])
+      0%nat) < 2 ^ 32)%N).
+  { apply nat_lt_two32_N.
+    apply Nat.lt_trans with 23.
+    - apply (fixture_to_lt23 (a_state c) (a_tape c (a_head c)) Hst Hsym).
+    - apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
+  assert (Hw2 : (N.of_nat (nth 2
+      (nth (8 * a_state c + a_tape c (a_head c)) fixture_table [])
+      0%nat) < 2 ^ 32)%N).
+  { apply nat_lt_two32_N.
+    apply Nat.lt_trans with 8.
+    - apply (fixture_write_lt8 (a_state c) (a_tape c (a_head c)) Hst Hsym).
+    - apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
+  exists k, X. split; [exact Hrun|split; [exact Hpost|]].
+  rewrite Hc'.
+  repeat split.
+  - rewrite Hmem.
+    rewrite (BodyMem_payload100 L head
+      (8 * a_state c + a_tape c (a_head c))
+      (BodyNewHead (e_move e) head) (e_halt e) Hwf Hhead Hw4).
+    rewrite (fixture_row_field4 (a_state c) (a_tape c (a_head c)) e
+      Hst Hsym Hfind).
+    reflexivity.
+  - rewrite Hmem.
+    apply BodyMem_payload101; auto.
+  - rewrite Hmem.
+    apply BodyMem_payload102; auto.
+  - rewrite Hmem.
+    apply (WindowTape_same_tape
+      (BodyMem L head (8 * a_state c + a_tape c (a_head c))
+        (BodyNewHead (e_move e) head) (e_halt e))
+      {| a_state := a_state c;
+         a_head := a_head c;
+         a_tape := write_at (a_tape c) (a_head c)
+                     (nth 2 (nth (8 * a_state c + a_tape c (a_head c))
+                       fixture_table []) 0);
+         a_halted := a_halted c |}
+      c' K).
+    + cbn [a_tape].
+      rewrite (fixture_row_field2 (a_state c) (a_tape c (a_head c)) e
+        Hst Hsym Hfind).
+      reflexivity.
+    + apply BodyMem_window; auto.
+Qed.
+
 Print Assumptions body_run_generic.
 Print Assumptions BodyMem_window.
 Print Assumptions BodyMem_payload100.
 Print Assumptions BodyMem_payload101.
 Print Assumptions BodyMem_payload102.
+Print Assumptions body_step_memory.
