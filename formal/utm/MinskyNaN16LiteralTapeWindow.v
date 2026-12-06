@@ -45,7 +45,7 @@ Proof.
     (mem_set (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
       100 vs))
     by (apply MemP_wf_mem_set; exact H2).
-  exact (mem_get_mem_set_eq _ 100 _ H3 ltac:(lia)).
+  exact (mem_get_mem_set_eq _ 100 vs H3 ltac:(lia)).
 Qed.
 
 Lemma body_mem0_read101 :
@@ -72,7 +72,7 @@ Proof.
       100 vs))
     by (apply MemP_wf_mem_set; exact H2).
   rewrite (mem_get_mem_set_neq_all _ 100 _ _ H3 ltac:(lia) ltac:(lia)).
-  exact (mem_get_mem_set_eq _ 101 _ H2 ltac:(lia)).
+  exact (mem_get_mem_set_eq _ 101 vh H2 ltac:(lia)).
 Qed.
 
 Lemma body_mem0_read_tape :
@@ -100,7 +100,7 @@ Proof.
     by (apply MemP_wf_mem_set; exact H2).
   rewrite (mem_get_mem_set_neq_all _ 100 _ _ H3 ltac:(lia) ltac:(lia)).
   rewrite (mem_get_mem_set_neq_all _ 101 _ _ H2 ltac:(lia) ltac:(lia)).
-  exact (mem_get_mem_set_eq _ (tape_lo + head) _ H1 ltac:(unfold tape_lo; lia)).
+  exact (mem_get_mem_set_eq _ (tape_lo + head) vw H1 ltac:(unfold tape_lo; lia)).
 Qed.
 
 Lemma body_mem0_read_other :
