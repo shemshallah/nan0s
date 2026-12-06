@@ -1722,6 +1722,113 @@ sfd_out:
   LD r15,r14,0
   RET
 
+; smol_head r1=logits ptr -> top1 id or -1.  Final norm + tied Q8 logits.
+smol_head:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#SMOL_SCR+130
+  LA r1,#SMOL_X
+  LA r2,#SMOL_PLAN
+  LD r2,r2,#SMOL_O_OUTNORM
+  MOVI r3,576
+  LA r4,#SMOL_EPS
+  LA r5,#SMOL_XNORM
+  CALL @nmod_rmsnorm
+  CMP r1,r0
+  JMP[NE] @shd_fail
+  LA r1,#SMOL_PLAN
+  LD r1,r1,#SMOL_O_EMBD
+  MOVI r2,49152
+  MOVI r3,18
+  LA r4,#SMOL_XNORM
+  LD r5,r0,#SMOL_SCR+130
+  MOVI r6,9
+  LA r7,@nq8_dot32
+  CALL @nq_gemv_n
+  CMP r1,r0
+  JMP[NE] @shd_fail
+  LD r1,r0,#SMOL_SCR+130
+  MOVI r2,49152
+  CALL @nmod_argmax
+  MOVI r2,0
+  CMP r1,r2
+  JMP[LT] @shd_fail
+  JMP @shd_out
+shd_fail:
+  LA r1,0xFFFFFFFF
+shd_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; smol_generate r1=seed r2=steps r3=token out array -> 0/-1.
+; Greedy incremental generation; out[pos] is the token fed at pos.
+smol_generate:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r2,r0
+  JMP[LE] @sgn_fail
+  MOVI r4,256
+  CMP r2,r4
+  JMP[GT] @sgn_fail
+  ST r1,r0,#SMOL_SCR+131
+  ST r2,r0,#SMOL_SCR+132
+  ST r3,r0,#SMOL_SCR+133
+  ST r0,r0,#SMOL_SCR+134
+  ST r1,r0,#SMOL_SCR+135
+sgn_t:
+  LD r1,r0,#SMOL_SCR+134
+  LD r2,r0,#SMOL_SCR+132
+  CMP r1,r2
+  JMP[GE] @sgn_done
+  LD r1,r0,#SMOL_SCR+135
+  CALL @smol_embed_row
+  CMP r1,r0
+  JMP[NE] @sgn_fail
+  ST r0,r0,#SMOL_SCR+136
+sgn_l:
+  LD r1,r0,#SMOL_SCR+136
+  MOVI r2,30
+  CMP r1,r2
+  JMP[GE] @sgn_head
+  LD r2,r0,#SMOL_SCR+134
+  CALL @smol_decode_step
+  CMP r1,r0
+  JMP[NE] @sgn_fail
+  LD r1,r0,#SMOL_SCR+136
+  ADD r1,r1,r13
+  ST r1,r0,#SMOL_SCR+136
+  JMP @sgn_l
+sgn_head:
+  LD r2,r0,#SMOL_SCR+133
+  LD r3,r0,#SMOL_SCR+134
+  ADD r2,r2,r3
+  LD r1,r0,#SMOL_SCR+135
+  ST r1,r2,0
+  LD r1,r0,#SMOL_SCR+134
+  LD r2,r0,#SMOL_SCR+132
+  SUB r2,r2,r13
+  CMP r1,r2
+  JMP[GE] @sgn_done
+  LA r1,#SMOL_LOGITS
+  CALL @smol_head
+  CMP r1,r0
+  JMP[LT] @sgn_fail
+  ST r1,r0,#SMOL_SCR+135
+  LD r1,r0,#SMOL_SCR+134
+  ADD r1,r1,r13
+  ST r1,r0,#SMOL_SCR+134
+  JMP @sgn_t
+sgn_done:
+  MOVI r1,0
+  JMP @sgn_out
+sgn_fail:
+  LA r1,0xFFFFFFFF
+sgn_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
 ; ---------------------------------------------------------------------------
 ; smol_forward1: r1=token id r2=logits word ptr -> top1 id or -1.
 smol_forward1:

@@ -337,3 +337,17 @@ high-address cache hung on the first V store.
 The teacher-forced sequence `[1,260,28,1000]` decodes incrementally to token
 24, matching the prefill path and the Q8 oracle; 51s under QEMU TCG (16s for
 one token).  Next: greedy generation, then the BPE tokenizer.
+
+## Greedy generation (2026-12-06)
+
+`smol_generate` runs the incremental loop: embed, 30 decode layers at the
+current position, final norm + tied Q8 logits, argmax, repeat.  From seed
+token 1 the A64 core produces
+
+    1, 28, 284, 260, 550, 827
+
+which matches the `SMOL_Q8=1` sequence oracle exactly.  Six tokens take
+77s under QEMU TCG (the cache makes each step independent of the prefix
+length apart from the attention span).  This completes the numeric
+generation loop; only text tokenization/detokenization remains before a
+prompt-in/text-out demo.

@@ -1,0 +1,42 @@
+#!/bin/sh
+# a64_smol_gen_gate.sh - greedy incremental generation with the KV cache.
+#
+# Reference (SMOL_Q8=1 seq oracle, greedy): 1,28,284,260,550,827.
+set -eu
+cd "$(dirname "$0")/.."
+export LC_ALL=C
+command -v qemu-system-aarch64 >/dev/null || {
+  echo "a64_smol_gen: SKIP (qemu-system-aarch64 not installed)"; exit 0; }
+TMPBASE=${NAN0S_TMP:-$PWD/tmp}; mkdir -p "$TMPBASE" 2>/dev/null || TMPBASE="$PWD/build"
+MODEL=${NAN0S_SMOL:-$TMPBASE/smol/SmolLM2-135M-Instruct-Q4_0.gguf}
+[ -f "$MODEL" ] || { echo "a64_smol_gen: FAIL (missing $MODEL)" >&2; exit 1; }
+T="$TMPBASE/a64_smol_gen.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
+fail() { echo "a64_smol_gen: FAIL ($*)" >&2; exit 1; }
+
+python3 tools/mk_native_arena.py "$MODEL" --all "$T/arena.bin" \
+  --manifest "$T/manifest.json" --fallback "$T/fallback.bin" \
+  > "$T/pack.json" || fail "pack arena"
+python3 tools/mk_smol_plan.py "$T/manifest.json" "$T/plan.nas" \
+  > "$T/plan.log" || fail "plan"
+sed -i 's/^smol_plan_src:/smol_native_plan_src:/' "$T/plan.nas"
+cmp -s "$T/plan.nas" src/tests/.a64_native_plan.nas || fail "stale native plan fixture"
+
+( set -a; . tools/a64_smol_env.sh; set +a
+  awk -f tools/nmk.awk -v CMD=emit src/tests/a64_smol_gen_test.nas \
+    > "$T/t.nan" 2> "$T/emit.e" ) || { cat "$T/emit.e" >&2; fail emit; }
+grep -q '^words ' "$T/emit.e" || fail "no word count"
+
+t0=$(date +%s)
+A64_CPU=${A64_CPU:-max} A64_MEM=512M \
+  A64_LOAD="$T/arena.bin,0x50000000 $T/fallback.bin,0x5A000000" \
+  TMPDIR="$T" timeout 300 sh tools/a64_run.sh "$T/t.nan" 260 \
+  > "$T/out" 2> "$T/err" || true
+t1=$(date +%s)
+got=$(head -1 "$T/out" | tr -d '\r')
+ref='G00000001 0000001C 0000011C 00000104 00000226 0000033B'
+[ "$got" = "$ref" ] || {
+  echo "--- serial ---" >&2; cat -v "$T/out" >&2
+  tail -2 "$T/err" >&2; fail "sequence $got"; }
+printf '%s\n' "$got"
+echo "a64_smol_gen: PASS (greedy KV-cache generation, 6 tokens)"
+echo "a64_smol_gen: wall=$((t1-t0))s (QEMU TCG)"
