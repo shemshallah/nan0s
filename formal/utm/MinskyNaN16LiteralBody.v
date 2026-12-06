@@ -332,6 +332,7 @@ Proof.
   - rewrite (W7_mem_full (DL2 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head - 1) Hwrite).
     rewrite (DL2_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
     rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    unfold B.
     rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
     unfold body_mem0. reflexivity.
 Qed.
@@ -404,6 +405,7 @@ Proof.
   - rewrite (WH3_mem_full (DL2 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head - 1) Hwrite).
     rewrite (DL2_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
     rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    unfold B.
     rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
     unfold body_mem0. reflexivity.
 Qed.
@@ -475,6 +477,7 @@ Proof.
   - rewrite (W7_mem_full (DM (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) head Hwrite).
     rewrite (DM_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
     rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    unfold B.
     rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
     unfold body_mem0. reflexivity.
 Qed.
@@ -546,6 +549,7 @@ Proof.
   - rewrite (WH3_mem_full (DM (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) head Hwrite).
     rewrite (DM_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
     rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    unfold B.
     rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
     unfold body_mem0. reflexivity.
 Qed.
@@ -617,6 +621,7 @@ Proof.
   - rewrite (W7_mem_full (DR4 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head + 1) Hwrite).
     rewrite (DR4_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
     rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    unfold B.
     rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
     unfold body_mem0. reflexivity.
 Qed.
@@ -688,6 +693,7 @@ Proof.
   - rewrite (WH3_mem_full (DR4 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head + 1) Hwrite).
     rewrite (DR4_mem_full (SG3 B state sym (8 * state + sym) r7' r9') (8 * state + sym) head HA).
     rewrite (SG3_mem B state sym (8 * state + sym) r7' r9').
+    unfold B.
     rewrite (zero_k_mem (SP11 L)), (SP11_mem L).
     unfold body_mem0. reflexivity.
 Qed.
