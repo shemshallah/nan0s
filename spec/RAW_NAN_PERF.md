@@ -251,3 +251,26 @@ or on-device conversion is needed for the fast forward.
    SwiGLU and the existing first-token oracle (token 1 -> 260).
 5. Tokenizer, KV/RoPE, multi-token loop, then the on-device NaN converter
    or a native ATA/GGUF path for the product boot.
+
+## A64 full-model status (2026-12-05)
+
+The A64 core now implements `FEXP` (range-reduced polynomial), `FCMP`, and
+routes opcodes 0x46-0x48 through the predicate/dispatch path.  With a
+semihosting exit on HALT, the gates no longer wait out the QEMU timeout.
+
+The full 30-layer scalar model runs on the A64 core from the prebuilt guest
+arena: 1.45G guest steps, ~8m40s at ~3-6M steps/s.  The embedding row matches
+the Q8 reference exactly, but the first token is 40197 (`0x9D05`) instead of
+the C reference 260.  The remaining gap is either the `FEXP` approximation
+(the only non-bit-exact op; ~1e-7 relative) or a layer-level numeric issue.
+The scalar path is the working reference for that investigation.
+
+The generic native kernels are landed and gated: parameterized Q4 GEMV, Q8
+GEMV, Q8 quantizer, and Q8 row dequant, plus per-tensor native dispatch in
+`nq_gemv_n`, native embedding selection, and native GQA head strides.  A full
+native forward is still blocked by a wild guest store that corrupts model
+code and violates the `r0=0` convention; the scalar path remains the
+fallback until that is isolated.
+
+Next: make A64 FEXP match the C core's expf closely enough (or dump layer-0
+residuals side by side), then finish the native dispatch path and benchmark.

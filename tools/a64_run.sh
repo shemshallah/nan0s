@@ -12,11 +12,13 @@ CPU=${A64_CPU:-cortex-a57}
 MEM=${A64_MEM:-512M}
 LOADARG=""
 if [ -n "${A64_LOAD:-}" ]; then
-  lf=${A64_LOAD%%,*}; la=${A64_LOAD#*,}
-  LOADARG="-device loader,file=$lf,addr=$la,force-raw=on"
+  for spec in $A64_LOAD; do
+    lf=${spec%%,*}; la=${spec#*,}
+    LOADARG="$LOADARG -device loader,file=$lf,addr=$la,force-raw=on"
+  done
 fi
-if [ -n "$KEYS" ]; then (sleep 1; printf "$KEYS") | timeout "${2:-8}" qemu-system-aarch64 -M virt -m "$MEM" -cpu "$CPU" $LOADARG -display none -serial stdio -monitor none -kernel "$T/blob.bin" > "$T/ser.txt" 2>/dev/null || true
+if [ -n "$KEYS" ]; then (sleep 1; printf "$KEYS") | timeout "${2:-8}" qemu-system-aarch64 -M virt -m "$MEM" -cpu "$CPU" $LOADARG -semihosting -display none -serial stdio -monitor none -kernel "$T/blob.bin" > "$T/ser.txt" 2>/dev/null || true
 else
-  timeout "${2:-8}" qemu-system-aarch64 -M virt -m "$MEM" -cpu "$CPU" $LOADARG -nographic -kernel "$T/blob.bin" -serial file:"$T/ser.txt" -monitor none 2>/dev/null || true
+  timeout "${2:-8}" qemu-system-aarch64 -M virt -m "$MEM" -cpu "$CPU" $LOADARG -semihosting -nographic -kernel "$T/blob.bin" -serial file:"$T/ser.txt" -monitor none 2>/dev/null || true
 fi
 cat "$T/ser.txt"; echo

@@ -66,6 +66,7 @@
 .include "n64.nas"
 
 .equ NQ_TMP 0x6000
+.equ SMOL_KTAB 0x037A0000
 
 ; r1=word r2=byte position 0..3 -> r1=byte
 nq_byte:
@@ -7772,6 +7773,18 @@ nq8s31:
 ; The dot function is r1=block r2=acts -> f32 bits.  This is the multi-block
 ; row path used by real model matrices (dim/32 or dim/256 blocks per row).
 nq_gemv_n:
+  ; Native model pointers live above 1 GiB; the guest arena is below.
+  MOVI r8,0x4000
+  SHL r8,r8,16
+  CMP r1,r8
+  JMP[GE] @nqgn_native
+nqgn_scalar:
+  ; Q4_1 rows have stride 6 and no plan dot pointer.
+  MOVI r8,6
+  CMP r6,r8
+  JMP[NE] @nqgn_s_go
+  LA r7,@nq4_1_dot32
+nqgn_s_go:
   ST r15,r14,0
   ADD r14,r14,r13
   ST r1,r0,#NQ_TMP+160
@@ -7786,6 +7799,69 @@ nq_gemv_n:
   CMP r3,r0
   JMP[LE] @nqgn_fail
   ST r0,r0,#NQ_TMP+167       ; row
+  JMP @nqgn_row
+; ---- native dispatch: quantize acts, run the generic Q4/Q8 GEMV ----
+nqgn_native:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NQ_TMP+200       ; blocks (native)
+  ST r2,r0,#NQ_TMP+201       ; rows
+  ST r3,r0,#NQ_TMP+202       ; bpr
+  ST r4,r0,#NQ_TMP+203       ; acts
+  ST r5,r0,#NQ_TMP+204       ; out
+  ST r6,r0,#NQ_TMP+205       ; stride
+  MOVI r1,3
+  ADD r3,r3,r1
+  SHR r3,r3,2
+  ST r3,r0,#NQ_TMP+206       ; chunks
+  ; quantizer(src=acts, blocks=bpr)
+  LD r1,r0,#NQ_TMP+203
+  LD r3,r0,#NQ_TMP+202
+  ST r1,r0,#NQ_TMP+210
+  ST r3,r0,#NQ_TMP+211
+  LA r6,#SMOL_KTAB
+  LD r1,r6,5
+  CODELEN r1
+  LD r1,r0,#NQ_TMP+210
+  LD r3,r0,#NQ_TMP+211
+  LD r2,r6,4
+  EXECN r2
+  ; Q8 uses stride 9, Q4 uses stride 5
+  LD r6,r0,#NQ_TMP+205
+  MOVI r1,9
+  CMP r6,r1
+  JMP[EQ] @nqgn_n_q8
+  LA r6,#SMOL_KTAB
+  LD r7,r6,0
+  LD r6,r6,1
+  JMP @nqgn_n_have
+nqgn_n_q8:
+  LA r6,#SMOL_KTAB
+  LD r7,r6,2
+  LD r6,r6,3
+nqgn_n_have:
+  ST r7,r0,#NQ_TMP+207       ; code
+  ST r6,r0,#NQ_TMP+208       ; len
+  LD r1,r0,#NQ_TMP+200
+  LD r3,r0,#NQ_TMP+201
+  LD r4,r0,#NQ_TMP+206
+  LD r5,r0,#NQ_TMP+204
+  ST r1,r0,#NQ_TMP+210
+  ST r3,r0,#NQ_TMP+211
+  ST r4,r0,#NQ_TMP+212
+  ST r5,r0,#NQ_TMP+213
+  LD r1,r0,#NQ_TMP+208
+  CODELEN r1
+  LD r1,r0,#NQ_TMP+210
+  LD r3,r0,#NQ_TMP+211
+  LD r4,r0,#NQ_TMP+212
+  LD r5,r0,#NQ_TMP+213
+  LD r2,r0,#NQ_TMP+207
+  EXECN r2
+  MOVI r1,0
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
 nqgn_row:
   LD r4,r0,#NQ_TMP+167
   LD r5,r0,#NQ_TMP+161

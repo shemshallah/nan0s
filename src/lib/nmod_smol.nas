@@ -804,6 +804,12 @@ smol_embed_row:
   MOVI r3,49152
   CMP r1,r3
   JMP[GE] @sme_fail
+  LA r4,#SMOL_PLAN
+  LD r4,r4,#SMOL_O_EMBD
+  MOVI r3,0x4000
+  SHL r3,r3,16
+  CMP r4,r3
+  JMP[GE] @sme_native
   MOVI r2,162
   MUL r3,r1,r2
   LA r4,#SMOL_PLAN
@@ -847,6 +853,27 @@ sme_n:
   ADD r1,r1,r13
   ST r1,r0,#SMOL_SCR+48
   JMP @sme_b
+sme_native:
+  ; native Q8 row: src = plan EMB + token * EMB_STR
+  LA r3,#SMOL_PLAN
+  LD r3,r3,#SMOL_O_EMBD_STR
+  MUL r3,r1,r3
+  ADD r1,r4,r3
+  LA r3,#SMOL_X
+  MOVI r4,18
+  ST r1,r0,#SMOL_SCR+50
+  ST r3,r0,#SMOL_SCR+51
+  ST r4,r0,#SMOL_SCR+52
+  LA r6,#SMOL_KTAB
+  LD r1,r6,7
+  CODELEN r1
+  LD r1,r0,#SMOL_SCR+50
+  LD r3,r0,#SMOL_SCR+51
+  LD r4,r0,#SMOL_SCR+52
+  LD r2,r6,6
+  EXECN r2
+  MOVI r1,0
+  JMP @sme_out
 sme_ok:
   MOVI r1,0
   JMP @sme_out
@@ -930,6 +957,11 @@ smol_gqa_step:
   ST r1,r6,12
   ; Wq[9]
   LD r8,r4,0
+  MOVI r2,5760
+  MOVI r9,0x4000
+  SHL r9,r9,16
+  CMP r8,r9
+  MOVI[GE] r2,25600
   LA r7,#SMOL_WQARR
   MOVI r1,0
 sml_wq:
@@ -946,6 +978,11 @@ sml_wq:
 sml_wqd:
   ; Wk[3]
   LD r8,r4,1
+  MOVI r2,5760
+  MOVI r9,0x4000
+  SHL r9,r9,16
+  CMP r8,r9
+  MOVI[GE] r2,25600
   LA r7,#SMOL_WKARR
   MOVI r1,0
 sml_wk:
@@ -962,6 +999,11 @@ sml_wk:
 sml_wkd:
   ; Wv[3]
   LD r8,r4,2
+  MOVI r2,5760
+  MOVI r9,0x4000
+  SHL r9,r9,16
+  CMP r8,r9
+  MOVI[GE] r2,25600
   LA r7,#SMOL_WVARR
   MOVI r1,0
 sml_wv:

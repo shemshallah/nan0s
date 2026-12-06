@@ -79,6 +79,8 @@ loop:
  b.eq halt
  cmp w8, #0x46
  b.lo op_low
+ cmp w8, #0x49
+ b.lo op_pred
  cmp w8, #0x4C
  b.eq op_pred
  cmp w8, #0x50
@@ -880,6 +882,76 @@ h_fsqrt:
  str w2, [x21, x9, lsl #2]
  movz w22, #0
  b loop
+h_fcmp:
+ ldr w13, [x21, x10, lsl #2]
+ ldr w14, [x21, x12, lsl #2]
+ .word 0x1E2701A0
+ .word 0x1E2701C1
+ .word 0x1E212000
+ cset w3, eq
+ lsl w3, w3, #1
+ cset w4, mi
+ orr w22, w3, w4
+ b loop
+h_fexp:
+ ldr w13, [x21, x10, lsl #2]
+ .word 0x1E2701A0          ; fmov s0,w13
+ ; clamp x to [-88, 88]
+ movz w2, #0x0000
+ movk w2, #0x42B0, lsl #16
+ .word 0x1E270044          ; fmov s4,w2
+ .word 0x1E245800          ; fmin s0,s0,s4
+ movz w2, #0x0000
+ movk w2, #0xC2B0, lsl #16
+ .word 0x1E270044
+ .word 0x1E244800          ; fmax s0,s0,s4
+ ; k = round(x*log2e)
+ movz w2, #0xAA3B
+ movk w2, #0x3FB8, lsl #16
+ .word 0x1E270044
+ .word 0x1E240801          ; fmul s1,s0,s4
+ .word 0x1E244021          ; frintn s1,s1
+ ; r = x - k*ln2
+ movz w2, #0x7218
+ movk w2, #0x3F31, lsl #16
+ .word 0x1E270044
+ .word 0x1E240822          ; fmul s2,s1,s4
+ .word 0x1E223802          ; fsub s2,s0,s2
+ ; 2^k
+ .word 0x1E380022          ; fcvtzs w2,s1
+ add w2, w2, #127
+ lsl w2, w2, #23
+ .word 0x1E270043          ; fmov s3,w2
+ ; p = ((((((c6*r+c5)*r+c4)*r+c3)*r+c2)*r+c1)*r+c0)
+ movz w2, #0x0B61
+ movk w2, #0x3AB6, lsl #16
+ .word 0x1E270045          ; fmov s5,w2
+ movz w2, #0x8889
+ movk w2, #0x3C08, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5          ; fmadd s5,s5,s2,s4
+ movz w2, #0xAAAB
+ movk w2, #0x3D2A, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ movz w2, #0xAAAB
+ movk w2, #0x3E2A, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ movz w2, #0x0000
+ movk w2, #0x3F00, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ movz w2, #0x0000
+ movk w2, #0x3F80, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ .word 0x1F0210A5          ; c0 = 1.0, s4 still 1.0
+ .word 0x1E2308A5          ; fmul s5,s5,s3
+ .word 0x1E2600A2          ; fmov w2,s5
+ str w2, [x21, x9, lsl #2]
+ movz w22, #0
+ b loop
 h_cvtif:
  ldr w13, [x21, x10, lsl #2]
  .word 0x1E2201A0
@@ -945,6 +1017,12 @@ he_do:
  b loop
 
 halt:
+ ; QEMU semihosting SYS_EXIT (ADP_Stopped_ApplicationExit); a real board
+ ; replaces this with its poweroff path.
+ movz x0, #0x18
+ movz x1, #0x2, lsl #16
+ movk x1, #0x26
+ .word 0xD45E0000
  wfi
  b halt
 uart_c:
@@ -1037,7 +1115,7 @@ optab:
  b h_fmul
  b h_fdiv
  b h_fsqrt
- b trap_o
+ b h_fcmp
  b h_cvtif
  b h_cvtfi
  b h_jmpf
@@ -1054,7 +1132,7 @@ optab:
  b trap_o
  b trap_o
  b trap_o
- b trap_o
+ b h_fexp
  b trap_o
  b trap_o
  b trap_o

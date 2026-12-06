@@ -1,0 +1,112 @@
+; a64_math_test.nas - FEXP polynomial and FCMP/GT on the A64 core.
+.org 0
+JMP @main
+.org 0x2000
+main:
+  MOVI r13,1
+  MOVI r14,0x7000
+  MOVI r1,0
+  FEXP r1,r1
+  CALL @puthex
+  MOVI r2,32
+  PUTC r2
+  LA r1,0x3F800000
+  FEXP r1,r1
+  CALL @puthex
+  MOVI r2,32
+  PUTC r2
+  LA r1,0xBF800000
+  FEXP r1,r1
+  CALL @puthex
+  MOVI r2,32
+  PUTC r2
+  LA r1,0x40000000
+  FEXP r1,r1
+  CALL @puthex
+  MOVI r2,10
+  PUTC r2
+  LA r1,0x40400000
+  LA r2,0x40000000
+  FCMP r1,r2
+  JMP[GT] @gt_ok
+  MOVI r2,70
+  PUTC r2
+  HALT
+gt_ok:
+  MOVI r2,79
+  PUTC r2
+  HALT
+puthex:
+  SHR r5,r1,28
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,24
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,20
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,16
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,12
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,8
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,4
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,0
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  RET
