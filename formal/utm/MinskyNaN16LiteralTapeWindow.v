@@ -94,10 +94,10 @@ Proof.
     by (apply MemP_wf_mem_set; exact H1).
   rewrite (mem_get_mem_set_neq_all
     (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
-    100 vs (tape_lo + head) H2 ltac:(lia) ltac:(lia)).
+    100 vs (tape_lo + head) H2 ltac:(lia) ltac:(unfold tape_lo; lia)).
   rewrite (mem_get_mem_set_neq_all
     (mem_set (lp_mem L) (tape_lo + head) vw)
-    101 vh (tape_lo + head) H1 ltac:(lia) ltac:(lia)).
+    101 vh (tape_lo + head) H1 ltac:(lia) ltac:(unfold tape_lo; lia)).
   exact (mem_get_mem_set_eq (lp_mem L) (tape_lo + head) vw H
     ltac:(unfold tape_lo; lia)).
 Qed.
@@ -123,12 +123,12 @@ Proof.
     by (apply MemP_wf_mem_set; exact H1).
   rewrite (mem_get_mem_set_neq_all
     (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
-    100 vs x H2 ltac:(lia) ltac:(lia)).
+    100 vs x H2 ltac:(lia) H100).
   rewrite (mem_get_mem_set_neq_all
     (mem_set (lp_mem L) (tape_lo + head) vw)
-    101 vh x H1 ltac:(lia) ltac:(lia)).
+    101 vh x H1 ltac:(lia) H101).
   exact (mem_get_mem_set_neq_all (lp_mem L) (tape_lo + head) vw x H
-    ltac:(unfold tape_lo; lia) ltac:(lia)).
+    ltac:(unfold tape_lo; lia) Hheadx).
 Qed.
 
 Lemma halt_mem_read102 :
