@@ -2087,7 +2087,8 @@ Lemma DL2_mem_full :
     mem_set (lp_mem L) (tape_lo + head)
       (nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
 Proof.
-  intros. rewrite DL2_mem, A6_mem, A5_mem, A4_mem, A3_mem, A2_mem.
+  intros. rewrite DL2_mem, A6_mem, A5_mem, A4_mem, A3_mem,
+    (A2_mem L j head H).
   rewrite (A1_regN9 L j head H). reflexivity.
 Qed.
 
@@ -2097,7 +2098,8 @@ Lemma DM_mem_full :
     mem_set (lp_mem L) (tape_lo + head)
       (nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
 Proof.
-  intros. rewrite DM_mem, A6_mem, A5_mem, A4_mem, A3_mem, A2_mem.
+  intros. rewrite DM_mem, A6_mem, A5_mem, A4_mem, A3_mem,
+    (A2_mem L j head H).
   rewrite (A1_regN9 L j head H). reflexivity.
 Qed.
 
@@ -2107,7 +2109,8 @@ Lemma DR4_mem_full :
     mem_set (lp_mem L) (tape_lo + head)
       (nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
 Proof.
-  intros. rewrite DR4_mem, A6_mem, A5_mem, A4_mem, A3_mem, A2_mem.
+  intros. rewrite DR4_mem, A6_mem, A5_mem, A4_mem, A3_mem,
+    (A2_mem L j head H).
   rewrite (A1_regN9 L j head H). reflexivity.
 Qed.
 
