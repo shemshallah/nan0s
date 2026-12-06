@@ -441,3 +441,31 @@ Gates after the element fusion:
 
 The prefill and decode now agree at 24; the native element order is the
 reference.  The generation sequence is unchanged.
+
+## Tokenizer (2026-12-06)
+
+The product detokenizer is native and reads the GGUF vocab directly:
+
+- `ngguf_parse` intercepts `tokenizer.ggml.tokens` and
+  `tokenizer.ggml.merges` during the existing metadata scan and records
+  their storage offsets/counts.
+- `smol_tok_init` builds a 49,153-entry string-offset table at
+  `SMOL_TOKTAB` (default `0x03D80000`, directly above the arena; the A64
+  test layout uses `0x037B0800`).
+- `ntok_detok` walks a token string, decodes UTF-8, and reverses the GPT-2
+  byte-to-unicode map to emit the original bytes on `PUTC`.
+- `smol_prepare` builds the table once after parsing; `smol_load` jumps
+  explicitly to `smol_prepare` instead of falling through into
+  `smol_parse`.
+
+Reproducible gates:
+
+- `tools/a64_ntok_map_gate.sh`: all 256 GPT-2 byte mappings (256/256).
+- `tools/a64_smol_tok_gate.sh`: GGUF parse + detokenizer, 27 s.
+- `tools/a64_smol_text_gate.sh`: native generation + detokenizer,
+  `<|im_start|>, and the other two`, 61 s.
+- `tools/nmod_smol_load_gate.sh`: full ATA -> GGUF -> tokenizer table ->
+  converted plan, 1.197G guest steps, 20 s.
+
+The remaining tokenizer work is the text encoder: the SmolLM GPT-2
+pre-tokenizer plus the 48,900 merge ranks, both in NaN.

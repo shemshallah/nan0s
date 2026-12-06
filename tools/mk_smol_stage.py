@@ -1,27 +1,22 @@
 #!/usr/bin/env python3
-"""mk_smol_stage.py GGUF OUT - build a QEMU preload image of the GGUF staging.
+"""mk_smol_stage.py - convert a GGUF image to the NaN guest byte-space staging.
 
-The A64 core stores one 32-bit guest payload at bits 16..47 of each 8-byte
-word.  This dev-harness tool interleaves the GGUF's 4-byte groups into that
-payload slot so QEMU can preload the exact guest byte view at
-x19 + word*8.  The product ATA path is unchanged; this is a test transport.
+The guest byte space packs four bytes into the payload (bits 16..47) of each
+64-bit word.  smol_load's ATA path produces this format with STB; this dev
+tool produces the same layout for A64_LOAD.
 """
-import os, sys
-PAD = 91893248
-src, out = sys.argv[1], sys.argv[2]
-with open(src, 'rb') as f, open(out, 'wb') as o:
-    left = PAD
-    while left:
-        n = min(4 * 1024 * 1024, left)
-        n -= n % 4
-        c = f.read(n)
-        if len(c) < n:
-            c += b'\0' * (n - len(c))
-        b = bytearray(n * 2)
-        b[2::8] = c[0::4]
-        b[3::8] = c[1::4]
-        b[4::8] = c[2::4]
-        b[5::8] = c[3::4]
-        o.write(b)
-        left -= n
-print("stage", out, os.path.getsize(out))
+import struct, sys
+
+src, dst = sys.argv[1], sys.argv[2]
+limit = int(sys.argv[3], 0) if len(sys.argv) > 3 else None
+b = open(src, 'rb').read()
+if limit is not None:
+    b = b[:limit]
+with open(dst, 'wb') as f:
+    for i in range(0, len(b), 4):
+        c = b[i:i+4]
+        w = 0
+        for j, x in enumerate(c):
+            w |= x << (16 + 8 * j)
+        f.write(struct.pack('<Q', w))
+print('staged', len(b), 'bytes ->', (len(b) + 3) // 4 * 8, 'bytes')

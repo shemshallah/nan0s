@@ -26,6 +26,7 @@
 .include "ngguf.nas"
 .include "nmod_gqa.nas"
 .include "nq_kernels.nas"
+.include "ntok.nas"
 
 .equ SMOL_FILE_BYTES 91893088
 .equ SMOL_SECTORS    179479
@@ -58,6 +59,11 @@
 .equ SMOL_UPB 0x03F0F000
 .equ SMOL_LOGITS 0x03F11000
 .equ SMOL_GQACTX 0x03F1E000
+.equ SMOL_TOKENS_OFF 0x03F04600
+.equ SMOL_TOKENS_N   0x03F04601
+.equ SMOL_MERGES_OFF 0x03F04602
+.equ SMOL_MERGES_N   0x03F04603
+.equ SMOL_TOKTAB     0x03D80000
 .equ SMOL_SCR        0x6F00
 .equ SMOL_O_EMBD     360
 .equ SMOL_O_EMBD_STR 361
@@ -105,7 +111,11 @@ smol_rd_l:
   JMP @smol_rd_l
 
 smol_rd_d:
-smol_prepare:
+  JMP @smol_prepare
+smol_parse:
+  ST r15,r14,0
+  ADD r14,r14,r13
+
   ; storage capability over the staged file
   LA r1,#SMOL_STAGE_B
   MOVI r2,0
@@ -115,7 +125,7 @@ smol_prepare:
   MOVI r6,0
   CALL @nkv_storage_create
   CMP r1,r0
-  JMP[EQ] @smol_fail
+  JMP[EQ] @smol_parse_fail
   ST r1,r0,#SMOL_SCR+3
 
   ; parse GGUF header, metadata, tensor table (272 records)
@@ -125,25 +135,94 @@ smol_prepare:
   MOVI r4,272
   CALL @ngguf_parse
   CMP r1,r0
-  JMP[NE] @smol_fail
+  JMP[NE] @smol_parse_fail
 
   ; header sanity (base register: header lives above 64 KiB)
   LA r6,#SMOL_HDR
   LD r1,r6,0
   LA r2,#NG_MAGIC
   CMP r1,r2
-  JMP[NE] @smol_fail
+  JMP[NE] @smol_parse_fail
   LD r1,r6,1
   MOVI r2,3
   CMP r1,r2
-  JMP[NE] @smol_fail
+  JMP[NE] @smol_parse_fail
   LD r1,r6,2
   MOVI r2,272
   CMP r1,r2
-  JMP[NE] @smol_fail
+  JMP[NE] @smol_parse_fail
   LD r1,r6,11
   MOVI r2,272
   CMP r1,r2
+  JMP[NE] @smol_parse_fail
+
+  MOVI r1,0
+  JMP @smol_parse_out
+smol_parse_fail:
+  LA r1,0xFFFFFFFF
+smol_parse_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; smol_tok_init -> 0/-1.  Build the vocab string-offset table from the GGUF
+; tokenizer.ggml.tokens array (offsets are storage-relative bytes).
+smol_tok_init:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  LD r9,r0,#SMOL_TOKENS_N
+  CMP r9,r0
+  JMP[NE] @tok_have
+  MOVI r1,0
+  JMP @tok_out
+tok_have:
+  ST r0,r0,#NGX_ERR
+  LD r1,r0,#SMOL_TOKENS_OFF
+  ST r1,r0,#NGX_OFF
+  MOVI r1,0
+  ST r1,r0,#NGX_OFF+1
+  LD r9,r0,#SMOL_TOKENS_N
+  LA r10,#SMOL_TOKTAB
+  MOVI r11,0
+tok_l:
+  CMP r11,r9
+  JMP[GE] @tok_d
+  LD r1,r0,#NGX_OFF
+  LD r2,r0,#NGX_OFF+1
+  CALL @ng_u64
+  ADD r6,r1,r0
+  ADD r7,r2,r0
+  LD r1,r0,#NGX_OFF
+  ST r1,r10,0
+  ADD r10,r10,r13
+  ADD r1,r6,r0
+  ADD r2,r7,r0
+  CALL @ng_skip
+  ADD r11,r11,r13
+  JMP @tok_l
+tok_d:
+  LD r1,r0,#NGX_OFF
+  ST r1,r10,0
+  LD r1,r0,#NGX_ERR
+  CMP r1,r0
+  JMP[NE] @tok_bad
+  MOVI r1,0
+  JMP @tok_out
+tok_bad:
+  LA r1,0xFFFFFFFF
+tok_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+smol_prepare:
+  CALL @smol_parse
+  CMP r1,r0
+  JMP[NE] @smol_fail
+
+  ; build the detokenizer table once, before the tensor conversion
+  CALL @smol_tok_init
+  CMP r1,r0
   JMP[NE] @smol_fail
 
   ; zero the plan (12*30 + 12 header words)

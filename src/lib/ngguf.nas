@@ -683,6 +683,75 @@ ng_kv_l:
   CALL @ng_u32
   ST r1,r0,#NGX_TY
 
+  ; tokenizer.ggml.tokens / tokenizer.ggml.merges (array of strings)
+  LD r1,r0,#NGX_KL
+  MOVI r2,21
+  CMP r1,r2
+  JMP[NE] @ng_kv_align
+  LD r1,r0,#NGX_KEYOFF
+  LD r2,r0,#NGX_KEYOFF+1
+  LA r3,@ng_key_tokens
+  SHL r3,r3,2
+  MOVI r4,21
+  CALL @ng_key_eq
+  CMP r1,r0
+  JMP[EQ] @ng_kv_try_merges
+  LD r1,r0,#NGX_OFF
+  ST r1,r0,#NGX_TMP+30
+  LD r1,r0,#NGX_OFF+1
+  ST r1,r0,#NGX_TMP+31
+  LD r1,r0,#NGX_OFF
+  LD r2,r0,#NGX_OFF+1
+  CALL @ng_u32
+  MOVI r2,#NG_VT_STRING
+  CMP r1,r2
+  JMP[NE] @ng_fail
+  LD r1,r0,#NGX_OFF
+  LD r2,r0,#NGX_OFF+1
+  CALL @ng_u64
+  ST r1,r0,#SMOL_TOKENS_N
+  LD r1,r0,#NGX_OFF
+  ST r1,r0,#SMOL_TOKENS_OFF
+  LD r1,r0,#NGX_TMP+30
+  ST r1,r0,#NGX_OFF
+  LD r1,r0,#NGX_TMP+31
+  ST r1,r0,#NGX_OFF+1
+  LD r1,r0,#NGX_TY
+  CALL @ng_skip_value
+  JMP @ng_kv_next
+ng_kv_try_merges:
+  LD r1,r0,#NGX_KEYOFF
+  LD r2,r0,#NGX_KEYOFF+1
+  LA r3,@ng_key_merges
+  SHL r3,r3,2
+  MOVI r4,21
+  CALL @ng_key_eq
+  CMP r1,r0
+  JMP[EQ] @ng_kv_align
+  LD r1,r0,#NGX_OFF
+  ST r1,r0,#NGX_TMP+30
+  LD r1,r0,#NGX_OFF+1
+  ST r1,r0,#NGX_TMP+31
+  LD r1,r0,#NGX_OFF
+  LD r2,r0,#NGX_OFF+1
+  CALL @ng_u32
+  MOVI r2,#NG_VT_STRING
+  CMP r1,r2
+  JMP[NE] @ng_fail
+  LD r1,r0,#NGX_OFF
+  LD r2,r0,#NGX_OFF+1
+  CALL @ng_u64
+  ST r1,r0,#SMOL_MERGES_N
+  LD r1,r0,#NGX_OFF
+  ST r1,r0,#SMOL_MERGES_OFF
+  LD r1,r0,#NGX_TMP+30
+  ST r1,r0,#NGX_OFF
+  LD r1,r0,#NGX_TMP+31
+  ST r1,r0,#NGX_OFF+1
+  LD r1,r0,#NGX_TY
+  CALL @ng_skip_value
+  JMP @ng_kv_next
+ng_kv_align:
   ; general.alignment?
   LD r1,r0,#NGX_KL
   MOVI r2,17
@@ -1874,3 +1943,7 @@ ngb_out:
 ; product-form magic 0x46554747 is "GGUF" in LE byte order.
 ng_key_align:
 .str "general.alignment"
+ng_key_tokens:
+.str "tokenizer.ggml.tokens"
+ng_key_merges:
+.str "tokenizer.ggml.merges"
