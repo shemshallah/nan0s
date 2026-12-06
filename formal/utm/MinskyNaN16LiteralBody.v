@@ -325,7 +325,7 @@ Proof.
       rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (W7_body_post L (W7 (DL2 (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) (head - 1) Hwrite).
+  - apply (W7_body_post L (DL2 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head - 1) Hwrite).
     + apply (DL2_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
     + apply (DL2_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
   - rewrite (W7_mem_full (DL2 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head - 1) Hwrite).
@@ -396,7 +396,7 @@ Proof.
       rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (WH3_body_post L (WH3 (DL2 (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) (head - 1) Hwrite).
+  - apply (WH3_body_post L (DL2 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head - 1) Hwrite).
     + apply (DL2_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
     + apply (DL2_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
   - rewrite (WH3_mem_full (DL2 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head - 1) Hwrite).
@@ -466,7 +466,7 @@ Proof.
       rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (W7_body_post L (W7 (DM (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) head Hwrite).
+  - apply (W7_body_post L (DM (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) head Hwrite).
     + apply (DM_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
     + apply (DM_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
   - rewrite (W7_mem_full (DM (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) head Hwrite).
@@ -536,7 +536,7 @@ Proof.
       rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (WH3_body_post L (WH3 (DM (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) head Hwrite).
+  - apply (WH3_body_post L (DM (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) head Hwrite).
     + apply (DM_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
     + apply (DM_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
   - rewrite (WH3_mem_full (DM (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) head Hwrite).
@@ -606,7 +606,7 @@ Proof.
       rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (W7_body_post L (W7 (DR4 (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) (head + 1) Hwrite).
+  - apply (W7_body_post L (DR4 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head + 1) Hwrite).
     + apply (DR4_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
     + apply (DR4_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
   - rewrite (W7_mem_full (DR4 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head + 1) Hwrite).
@@ -676,7 +676,7 @@ Proof.
       rewrite Hrow. exact Hmacro.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
-  - apply (WH3_body_post L (WH3 (DR4 (SG3 B state sym (8 * state + sym) r7' r9'))) (8 * state + sym) (head + 1) Hwrite).
+  - apply (WH3_body_post L (DR4 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head + 1) Hwrite).
     + apply (DR4_SG3_regN11 B state sym (8 * state + sym) r7' r9' Hinvj).
     + apply (DR4_SG3_regN13 B state sym (8 * state + sym) r7' r9' Hinvj).
   - rewrite (WH3_mem_full (DR4 (SG3 B state sym (8 * state + sym) r7' r9')) (8 * state + sym) (head + 1) Hwrite).
