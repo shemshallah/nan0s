@@ -259,6 +259,11 @@ h_jmpf:
  ubfx w2, w6, #0, #24
  and w20, w2, w25
  b loop
+h_callf:
+ str w20, [x21, #60]
+ ubfx w2, w6, #0, #24
+ and w20, w2, w25
+ b loop
 h_nop:
  b loop
 h_bswapm:
@@ -1119,7 +1124,7 @@ optab:
  b h_cvtif
  b h_cvtfi
  b h_jmpf
- b trap_o
+ b h_callf
  b trap_o
  b trap_o
  b trap_o

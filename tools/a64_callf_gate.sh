@@ -1,0 +1,18 @@
+#!/bin/sh
+# a64_callf_gate.sh - 24-bit CALLF above 64 KiB and RET on the A64 core.
+set -eu
+cd "$(dirname "$0")/.."
+export LC_ALL=C
+command -v qemu-system-aarch64 >/dev/null || {
+  echo "a64_callf: SKIP (qemu-system-aarch64 not installed)"; exit 0; }
+TMPBASE=${NAN0S_TMP:-$PWD/tmp}; mkdir -p "$TMPBASE" 2>/dev/null || TMPBASE="$PWD/build"
+T="$TMPBASE/a64_callf.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
+fail() { echo "a64_callf: FAIL ($*)" >&2; exit 1; }
+awk -f tools/nmk.awk -v CMD=emit src/tests/a64_callf_test.nas > "$T/t.nan" 2> "$T/e" || {
+  cat "$T/e" >&2; fail emit; }
+A64_CPU=${A64_CPU:-max} A64_MEM=512M TMPDIR="$T" timeout 30 sh tools/a64_run.sh "$T/t.nan" 20 > "$T/out" 2> "$T/err" || true
+got=$(head -1 "$T/out" | tr -d '\r')
+ref='AO'
+[ "$got" = "$ref" ] || { echo "got: $got" >&2; cat -v "$T/out" >&2; fail "CALLF"; }
+printf '%s\n' "$got"
+echo "a64_callf: PASS (CALLF to 0x10000, RET)"
