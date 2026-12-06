@@ -32,3 +32,29 @@ Proof. intros. cbn [run]. rewrite H. reflexivity. Qed.
 Lemma run_succ_halted :
   forall n c, c_halted c = true -> run (S n) c = c.
 Proof. intros. cbn [run]. rewrite H. reflexivity. Qed.
+
+Lemma step_of_find_entry_halt :
+  forall c e,
+    c_halted c = false ->
+    find_entry (c_state c) (read (c_tape c)) = Some e ->
+    e_halt e = true ->
+    step c = halt {| c_state := e_to e;
+                     c_tape := move_tape (write (c_tape c) (e_write e))
+                                         (e_move e);
+                     c_halted := false |}.
+Proof.
+  intros. rewrite (step_of_find_entry c e H H0). rewrite H1. reflexivity.
+Qed.
+
+Lemma step_of_find_entry_run :
+  forall c e,
+    c_halted c = false ->
+    find_entry (c_state c) (read (c_tape c)) = Some e ->
+    e_halt e = false ->
+    step c = {| c_state := e_to e;
+                c_tape := move_tape (write (c_tape c) (e_write e))
+                                    (e_move e);
+                c_halted := false |}.
+Proof.
+  intros. rewrite (step_of_find_entry c e H H0). rewrite H1. reflexivity.
+Qed.
