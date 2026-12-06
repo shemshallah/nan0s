@@ -690,19 +690,56 @@ The scan search still needs a head parameterized by this memory and
   `ScanG (j+1)`.
 - All declarations compile and close assumptions.
 
-Remaining for the scan/search lift: prove the `ScanG9` frame equals the
-next `ScanG (j+1)`, then replay the symbol phase and the search
-induction over `ScanG`.
+The row-level search and action composition are now closed too:
+
+- `ScanG_cycle_run_mismatch` / `ScanG_cycle_run_symbol_mismatch` —
+  9- and 12-step cycles returning to `ScanG (j+1)`.
+- `ScanG_skip_mismatch_run` — `9 * n` steps over state mismatches.
+- `ScanG_search_row_from_run` / `ScanG_search_row_run` — the
+  12-step-per-symbol phase and the full row search, fuel
+  `9 * (8 * st) + 12 * s`, ending at the matching row
+  `8 * st + s`.
+- `ScanG_search_from_run` / `ScanG_search_run` — the same search
+  followed by the 10-step hit, ending at `SG3`.
+- `ScanGInv_of_all` — rebuilds the scan invariant from the global
+  table-row hypothesis at any row bound.
+- `ScanG_search_move{0,1,2}_halt{0,1}_run` — six complete
+  search + action + writeback macros from `ScanG` at row 0 to pc 32,
+  with fuels `9*(8*st)+12*s+25`, `+27`, or `+29`.
+
+## Literal step body (kernel-checked)
+
+`MinskyNaN16LiteralBody.v` connects the pc 36..47 prelude to those
+macros:
+
+- `zero_k` and `SP11_step_eq_ScanG` — the prelude output and the scan
+  entry agree on pc/memory/registers; only the dead flag register
+  differs, and pc 47 begins with a comparison, so the two frames step
+  in lockstep.
+- `SP11_prelude_frame` — `PreludeFrameInv` at the scan entry derived
+  from `StepInv`, including the tape-address bound
+  `tape_lo + head < 2^32`.
+- `body_setup` — `ScanGInv` and the global table-row frame at the
+  scan entry.
+- `body_move{0,1,2}_halt{0,1}_run` — six body branches from the pc 36
+  entry (`StepInv`, halt flag 0, `r13 = 1`, state/symbol bounds,
+  loaded symbol, full table rows) to a pc 32 frame preserving `r11`
+  and `r13 = 1`, with fuel `11 + (9*(8*st)+12*s+25/27/29)`.
+
+All declarations close under the global context (Coq 8.20 debug lane).
 
 ## Remaining work
 
-- Join the action block to a memory/head-parameterized scan head.  The
-  action side is now generic; the remaining bridge is the pc 36..47
-  step prelude and scan/search reuse for arbitrary memory/head, then
-  the concrete `BodyOK` instance.
-- The run100 control loop is already proved (`loop_iters_run`); only
-  the `BodyOK` instance remains to connect it.
-- Lift the run theorem to the universality statement.
+- Strengthen the body postcondition with the exact memory updates:
+  tape cell `(tape_lo + head) := write symbol`, cell 101 := new head,
+  cell 100 := next state, and cell 102 := halt flag.  The current
+  `BodyPost` only records pc, halt, length, code, `r11` and `r13`.
+- Package the strengthened body as a `BodyOK`-style premise over the
+  concrete memory invariant.  Note that the existing `AtCallN` only
+  records pc/code/length, so the concrete loop lift needs the stronger
+  frame (state/head/tape/table) rather than the bare `AtCallN`.
+- Instantiate the run100 loop with the strengthened invariant and
+  lift the run theorem to the universality statement.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
