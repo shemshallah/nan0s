@@ -1110,8 +1110,7 @@ smol_mlp_step:
   LA r5,#SMOL_OUTB
   LD r6,r0,#SMOL_SCR+43
   LD r6,r6,9
-  LD r7,r0,#SMOL_SCR+43
-  LD r7,r7,10
+  LA r7,@nq4_dot32
   CALL @nq_gemv_n
   CMP r1,r0
   JMP[NE] @smm_fail

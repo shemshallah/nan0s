@@ -307,3 +307,15 @@ Remaining product work: a KV cache for incremental decode (the current path
 recomputes the window), the real GPT-2/SmolLM byte-level BPE tokenizer from
 GGUF metadata, sampling, and the chat loop.  The single-token and 4-token
 numerical paths are complete and gated.
+
+### Layout-independent dot selection
+
+The relocated scalar plan bakes a guest address for the Q4_0 dot in
+`plan[10]`.  Adding the multi-token code shifted `nq4_dot32` by two words,
+so Q4_0 `ffn_down` layers 2+ called the wrong address and the full scalar
+token drifted to 30337.  Q4_1 layers override the pointer, which is why
+layer 0 stayed exact.  `smol_mlp_step` now selects the dot by stride
+(`nq4_1_dot32` for stride 6, `nq4_dot32` otherwise) and ignores the baked
+address.  The scalar full forward is back to token 260; native paths were
+unaffected because the native Q4 kernel ignores the field and Q4_1 uses the
+stride override.
