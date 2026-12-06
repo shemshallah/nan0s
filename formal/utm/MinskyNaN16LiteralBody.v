@@ -246,7 +246,9 @@ Proof.
       (S (9 * (8 * state) + 12 * sym + 24)) by lia.
     rewrite (SP11_run_eq_ScanG (9 * (8 * state) + 12 * sym + 24)
       L state head sym r7 r9 H Hf Hload).
-    + exact Hrun.
+    + replace (S (9 * (8 * state) + 12 * sym + 24))
+        with (9 * (8 * state) + 12 * sym + 25) by lia.
+      exact Hrun.
     + unfold r7. rewrite (zero_k_regN (SP11 L) 7). reflexivity.
     + unfold r9. rewrite (zero_k_regN (SP11 L) 9). reflexivity.
   - apply (body_post_zero_k L X). exact Hpost.
