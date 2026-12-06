@@ -293,3 +293,34 @@ Proof.
   apply Nat.lt_trans with 23; [apply fixture_to_lt23; auto|].
   apply Nat.lt_trans with 256; [lia|exact two32_gt_256].
 Qed.
+
+Lemma body_mem0_payload101_head :
+  forall L head j,
+    MemP_wf (lp_mem L) -> head < 256 ->
+    word_payload (mem_get (body_mem0 L head j head) 101) = N.of_nat head.
+Proof.
+  intros. apply body_mem0_payload101; auto.
+  apply nat_lt_two32_N.
+  apply Nat.lt_trans with 256; [exact H0|exact two32_gt_256].
+Qed.
+
+Lemma body_mem0_payload101_pred :
+  forall L head j,
+    MemP_wf (lp_mem L) -> 0 < head -> head < 256 ->
+    word_payload (mem_get (body_mem0 L head j (head - 1)) 101) =
+      N.of_nat (head - 1).
+Proof.
+  intros. apply body_mem0_payload101; auto.
+  apply nat_lt_two32_N.
+  apply Nat.lt_trans with 256; [lia|exact two32_gt_256].
+Qed.
+
+Lemma body_mem0_payload101_succ :
+  forall L head j,
+    MemP_wf (lp_mem L) -> head < 256 ->
+    word_payload (mem_get (body_mem0 L head j (head + 1)) 101) =
+      N.of_nat (head + 1).
+Proof.
+  intros. apply body_mem0_payload101; auto.
+  apply nat_lt_two32_N. apply head_succ_lt_two32. exact H0.
+Qed.
