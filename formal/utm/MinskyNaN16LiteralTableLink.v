@@ -60,8 +60,11 @@ Lemma minsky_entry_move_of_code0 :
     Z.to_nat (e_move e + 1) = 0 -> e_move e = (-1)%Z.
 Proof.
   intros e Hin Hcode.
-  destruct (minsky_entry_move_cases e Hin) as [-> | [-> | ->]];
-    vm_compute in Hcode; discriminate || reflexivity.
+  assert (Hnonneg : (0 <= e_move e + 1)%Z)
+    by (pose proof (minsky_rows_move_safe e Hin); lia).
+  apply (f_equal Z.of_nat) in Hcode.
+  rewrite Z2Nat.id in Hcode by exact Hnonneg.
+  cbn in Hcode. lia.
 Qed.
 
 Lemma minsky_entry_move_of_code1 :
@@ -69,8 +72,11 @@ Lemma minsky_entry_move_of_code1 :
     Z.to_nat (e_move e + 1) = 1 -> e_move e = 0%Z.
 Proof.
   intros e Hin Hcode.
-  destruct (minsky_entry_move_cases e Hin) as [-> | [-> | ->]];
-    vm_compute in Hcode; discriminate || reflexivity.
+  assert (Hnonneg : (0 <= e_move e + 1)%Z)
+    by (pose proof (minsky_rows_move_safe e Hin); lia).
+  apply (f_equal Z.of_nat) in Hcode.
+  rewrite Z2Nat.id in Hcode by exact Hnonneg.
+  cbn in Hcode. lia.
 Qed.
 
 Lemma minsky_entry_move_of_code2 :
@@ -78,8 +84,11 @@ Lemma minsky_entry_move_of_code2 :
     Z.to_nat (e_move e + 1) = 2 -> e_move e = 1%Z.
 Proof.
   intros e Hin Hcode.
-  destruct (minsky_entry_move_cases e Hin) as [-> | [-> | ->]];
-    vm_compute in Hcode; discriminate || reflexivity.
+  assert (Hnonneg : (0 <= e_move e + 1)%Z)
+    by (pose proof (minsky_rows_move_safe e Hin); lia).
+  apply (f_equal Z.of_nat) in Hcode.
+  rewrite Z2Nat.id in Hcode by exact Hnonneg.
+  cbn in Hcode. lia.
 Qed.
 
 Lemma nth_error_map_entry :
