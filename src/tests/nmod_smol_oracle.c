@@ -138,7 +138,7 @@ static void matvec(Tensor *t, const float *x, float *y) {
   size_t bs = block_bytes(t->type);
   const uint8_t *base = tdata(t);
   float xd[512]; int xq[512 * 32];
-  if (Q8ACTS && t->type != 3) {
+  if (Q8ACTS) {
     for (int b = 0; b < blocks; b++) {
       float amax = 0.0f;
       for (int i = 0; i < 32; i++) {
@@ -157,20 +157,35 @@ static void matvec(Tensor *t, const float *x, float *y) {
   for (uint64_t r = 0; r < rows; r++) {
     const uint8_t *row = base + (size_t)r * blocks * bs;
     float acc = 0.0f;
+    float dacc[4] = {0.0f, 0.0f, 0.0f, 0.0f}, macc = 0.0f;
     for (int b = 0; b < blocks; b++) {
       const uint8_t *blk = row + (size_t)b * bs;
-      if (Q8ACTS && t->type != 3) {
+      if (Q8ACTS) {
         float dw = half_to_float((uint16_t)(blk[0] | (blk[1] << 8)));
-        int idot = 0;
-        for (int i = 0; i < 32; i++) {
-          int w;
-          if (t->type == 2) {
-            const uint8_t *q = blk + 2;
-            w = (i < 16) ? (q[i] & 0xF) - 8 : (q[i-16] >> 4) - 8;
-          } else w = (int)(int8_t)blk[2+i];
-          idot += w * xq[b*32+i];
+        int idot = 0, sa = 0;
+        if (t->type == 3) {
+          float m = half_to_float((uint16_t)(blk[2] | (blk[3] << 8)));
+          int part[4] = {0, 0, 0, 0};
+          for (int i = 0; i < 32; i++) {
+            int q = (i < 16) ? (blk[4+i] & 0xF) : (blk[4+i-16] >> 4);
+            int a = xq[b*32+i];
+            int lane = (i < 16) ? (i / 4) : ((i - 16) / 4);
+            part[lane] += q * a;
+            sa += a;
+          }
+          for (int l = 0; l < 4; l++) dacc[l] += dw * xd[b] * (float)part[l];
+          macc += m * xd[b] * (float)sa;
+        } else {
+          for (int i = 0; i < 32; i++) {
+            int w;
+            if (t->type == 2) {
+              const uint8_t *q = blk + 2;
+              w = (i < 16) ? (q[i] & 0xF) - 8 : (q[i-16] >> 4) - 8;
+            } else w = (int)(int8_t)blk[2+i];
+            idot += w * xq[b*32+i];
+          }
+          acc += dw * xd[b] * (float)idot;
         }
-        acc += dw * xd[b] * (float)idot;
       } else {
         float s = 0.0f;
         for (int i = 0; i < 32; i++) {
@@ -183,6 +198,8 @@ static void matvec(Tensor *t, const float *x, float *y) {
         acc += s;
       }
     }
+    if (Q8ACTS && t->type == 3)
+      acc = ((dacc[0] + dacc[1]) + (dacc[2] + dacc[3])) + macc;
     y[r] = acc;
   }
 }
@@ -244,6 +261,7 @@ int main(int argc, char **argv) {
     snprintf(nm, sizeof nm, "blk.%d.ffn_up.weight", l);    Tensor *wu = find(nm);
     snprintf(nm, sizeof nm, "blk.%d.ffn_down.weight", l);  Tensor *wd = find(nm);
     rmsnorm(x, (float *)tdata(n1), D, xn);
+    if (stop == -10 && l == 0) { dump_floats(xout, xn, D); return 0; }
     /* position 0: one key, softmax=1, so each query head's context is its KV V */
     float *v = calloc(192, sizeof(float));
     matvec(wv, xn, v);

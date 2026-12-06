@@ -25,6 +25,7 @@
 .include "ata.nas"
 .include "ngguf.nas"
 .include "nmod_gqa.nas"
+.include "nq_kernels.nas"
 
 .equ SMOL_FILE_BYTES 91893088
 .equ SMOL_SECTORS    179479
@@ -1101,7 +1102,6 @@ smol_mlp_step:
   CALL @nmod_swiglu
   CMP r1,r0
   JMP[NE] @smm_fail
-
   LD r4,r0,#SMOL_SCR+43
   LD r1,r4,6
   MOVI r2,576
@@ -1114,7 +1114,6 @@ smol_mlp_step:
   CALL @nq_gemv_n
   CMP r1,r0
   JMP[NE] @smm_fail
-
   LA r1,#SMOL_X
   LA r2,#SMOL_OUTB
   MOVI r3,576
@@ -1225,6 +1224,7 @@ smol_forward_n:
   ST r2,r0,#SMOL_SCR+91
   ST r3,r0,#SMOL_SCR+92
   ST r0,r0,#SMOL_SCR+93
+  CALL @nq_ktab_init
 smfn_emb:
   LD r1,r0,#SMOL_SCR+93
   LD r2,r0,#SMOL_SCR+91
@@ -1657,6 +1657,7 @@ smol_forward_dec:
   ST r2,r0,#SMOL_SCR+113
   ST r3,r0,#SMOL_SCR+114
   ST r0,r0,#SMOL_SCR+110
+  CALL @nq_ktab_init
 sfd_p:
   LD r1,r0,#SMOL_SCR+110
   LD r2,r0,#SMOL_SCR+113
@@ -1776,6 +1777,7 @@ smol_generate:
   ST r3,r0,#SMOL_SCR+133
   ST r0,r0,#SMOL_SCR+134
   ST r1,r0,#SMOL_SCR+135
+  CALL @nq_ktab_init
 sgn_t:
   LD r1,r0,#SMOL_SCR+134
   LD r2,r0,#SMOL_SCR+132
@@ -1834,11 +1836,13 @@ sgn_out:
 smol_forward1:
   ST r15,r14,0
   ADD r14,r14,r13
+  ST r1,r0,#SMOL_SCR+40
   ST r2,r0,#SMOL_SCR+41
+  CALL @nq_ktab_init
+  LD r1,r0,#SMOL_SCR+40
   CALL @smol_embed_row
   CMP r1,r0
   JMP[NE] @smf_fail
-
   ST r0,r0,#SMOL_SCR+42
 smf_l:
   LD r1,r0,#SMOL_SCR+42

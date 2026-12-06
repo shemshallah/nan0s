@@ -1,7 +1,7 @@
 #!/bin/sh
 # a64_smol_dec_gate.sh - 4-token incremental decode through the KV cache.
 #
-# Matches the prefill/sequence oracle: [1,260,28,1000] -> token 24.
+# Matches the prefill/sequence oracle: [1,260,28,1000] -> token 44 (native Q4_1 accumulation order).
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -33,9 +33,9 @@ A64_CPU=${A64_CPU:-max} A64_MEM=512M \
   > "$T/out" 2> "$T/err" || true
 t1=$(date +%s)
 got=$(head -1 "$T/out" | tr -d '\r')
-[ "$got" = "T00000018" ] || {
+[ "$got" = "T0000002C" ] || {
   echo "--- serial ---" >&2; cat -v "$T/out" >&2
   tail -2 "$T/err" >&2; fail "token $got"; }
-printf 'T00000018\n'
-echo "a64_smol_dec: PASS (4-token incremental decode, KV cache, token 24)"
+printf 'T0000002C\n'
+echo "a64_smol_dec: PASS (4-token incremental decode, KV cache, token 44)"
 echo "a64_smol_dec: wall=$((t1-t0))s (QEMU TCG)"

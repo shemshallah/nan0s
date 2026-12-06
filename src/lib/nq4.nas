@@ -7824,14 +7824,22 @@ nqgn_native:
   LD r3,r0,#NQ_TMP+211
   LD r2,r6,4
   EXECN r2
-  ; Q8 uses stride 9, Q4 uses stride 5
+  ; stride 9 = Q8, 6 = Q4_1, else Q4_0
   LD r6,r0,#NQ_TMP+205
+  MOVI r1,6
+  CMP r6,r1
+  JMP[EQ] @nqgn_n_q41
   MOVI r1,9
   CMP r6,r1
   JMP[EQ] @nqgn_n_q8
   LA r6,#SMOL_KTAB
   LD r7,r6,0
   LD r6,r6,1
+  JMP @nqgn_n_have
+nqgn_n_q41:
+  LA r6,#SMOL_KTAB
+  LD r7,r6,8
+  LD r6,r6,9
   JMP @nqgn_n_have
 nqgn_n_q8:
   LA r6,#SMOL_KTAB

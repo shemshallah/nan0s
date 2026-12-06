@@ -1,7 +1,7 @@
 #!/bin/sh
 # a64_smol_seq_gate.sh - 4-token prefill with RoPE and causal GQA on A64.
 #
-# Reference: SMOL_Q8=1 nmod_smol_seq_oracle GGUF 1,260,28,1000 -> token 24.
+# Reference: SMOL_Q8=1 nmod_smol_seq_oracle GGUF 1,260,28,1000 -> token 44 (native Q4_1 accumulation order).
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -33,9 +33,9 @@ A64_CPU=${A64_CPU:-max} A64_MEM=512M \
   > "$T/out" 2> "$T/err" || true
 t1=$(date +%s)
 got=$(head -1 "$T/out" | tr -d '\r')
-[ "$got" = "T00000018" ] || {
+[ "$got" = "T0000002C" ] || {
   echo "--- serial ---" >&2; cat -v "$T/out" >&2
   tail -2 "$T/err" >&2; fail "token $got"; }
-printf 'T00000018\n'
-echo "a64_smol_seq: PASS (4-token prefill, RoPE + causal GQA, token 24 = Q8 oracle)"
+printf 'T0000002C\n'
+echo "a64_smol_seq: PASS (4-token prefill, RoPE + causal GQA, token 44 = Q4_1/Q8 oracle)"
 echo "a64_smol_seq: wall=$((t1-t0))s (QEMU TCG)"

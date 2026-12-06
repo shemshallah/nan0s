@@ -113,16 +113,24 @@ def main():
                 raw=b[data_start+off:data_start+off+rr*blocks*src_bs]
                 if len(raw)!=rr*blocks*src_bs: raise SystemExit('short q4_1 '+nm)
                 e.update({'rows':rr,'cols':cols,'blocks':blocks,'chunks':chunks})
-                e['guest_word']=len(fallback)//8
-                for bi in range(rr*blocks):
-                    blk=raw[bi*src_bs:(bi+1)*src_bs]
-                    d=f32(f16(blk[0:2])); m=f32(f16(blk[2:4]))
-                    for v in (d,m):
-                        fallback+=b'\0\0'+struct.pack('<f',v)+b'\0\0'
-                    for j in range(4):
-                        fallback+=b'\0\0'+blk[4+j*4:4+(j+1)*4]+b'\0\0'
-                e['native_off']=None
-                e['note']='q4_1 guest fallback'
+                e['native_off']=len(arena)
+                for row in range(rr):
+                    base=row*blocks*src_bs
+                    for c in range(chunks):
+                        ds=[]; ms=[]; ps=[]
+                        for b4 in range(4):
+                            bi=c*4+b4
+                            if bi<blocks:
+                                blk=raw[base+bi*src_bs:base+(bi+1)*src_bs]
+                                ds.append(f32(f16(blk[0:2])))
+                                ms.append(f32(f16(blk[2:4])))
+                                ps.append(blk[4:20])
+                            else:
+                                ds.append(0.0); ms.append(0.0); ps.append(bytes(16))
+                        for v in ds: arena+=struct.pack('<f',v)
+                        for v in ms: arena+=struct.pack('<f',v)
+                        for pp in ps: arena+=pp
+                e['native_bytes']=len(arena)-e['native_off']
             else:
                 e['native_off']=None
                 e['note']='guest fallback'

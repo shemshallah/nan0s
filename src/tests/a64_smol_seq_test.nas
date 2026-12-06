@@ -4,8 +4,6 @@
 JMP @main
 .org 0x10000
 .include "../lib/nmod_smol.nas"
-.include "../translate/a64_mv.nas"
-.include "../translate/a64_q8.nas"
 main:
   MOVI r13,1
   MOVI r0,0
@@ -25,32 +23,7 @@ pc:
   SUB r3,r3,r13
   JMP[NE] @pc
   ; KTAB
-  LA r6,#SMOL_KTAB
-  MOVI r2,16
-  SHL r2,r2,16
-  ST r2,r0,#SMOL_SCR+60
-  CALL @a64_emit_q4mv_gen
-  LD r2,r0,#SMOL_SCR+60
-  ST r2,r6,0
-  ST r1,r6,1
-  ADDI r2,r2,1024
-  ST r2,r0,#SMOL_SCR+60
-  CALL @a64_emit_q8mv_gen
-  LD r2,r0,#SMOL_SCR+60
-  ST r2,r6,2
-  ST r1,r6,3
-  ADDI r2,r2,1024
-  ST r2,r0,#SMOL_SCR+60
-  CALL @a64_emit_q8quant_gen
-  LD r2,r0,#SMOL_SCR+60
-  ST r2,r6,4
-  ST r1,r6,5
-  ADDI r2,r2,1024
-  ST r2,r0,#SMOL_SCR+60
-  CALL @a64_emit_q8deq
-  LD r2,r0,#SMOL_SCR+60
-  ST r2,r6,6
-  ST r1,r6,7
+  CALL @nq_ktab_init
   ; copy RoPE table to SMOL_ROPETAB
   LA r1,@smol_rope_table
   LA r2,#SMOL_ROPETAB
