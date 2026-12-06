@@ -199,3 +199,95 @@ Proof.
   - reflexivity.
   - vm_compute. reflexivity.
 Qed.
+
+Definition minsky_fields_small : bool :=
+  forallb (fun e => (e_write e <? 8) && (e_to e <? 23)) minsky_entries.
+
+Lemma minsky_fields_small_checked : minsky_fields_small = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma minsky_entry_write_lt8 :
+  forall e, In e minsky_entries -> e_write e < 8.
+Proof.
+  intros e Hin.
+  pose proof (MinskyTable.forallb_forall _ _ _
+    minsky_fields_small_checked e Hin) as H.
+  apply andb_true_iff in H. destruct H as [Hw _].
+  now apply Nat.ltb_lt in Hw.
+Qed.
+
+Lemma minsky_entry_to_lt23 :
+  forall e, In e minsky_entries -> e_to e < 23.
+Proof.
+  intros e Hin.
+  pose proof (MinskyTable.forallb_forall _ _ _
+    minsky_fields_small_checked e Hin) as H.
+  apply andb_true_iff in H. destruct H as [_ Ht].
+  now apply Nat.ltb_lt in Ht.
+Qed.
+
+Lemma fixture_entry_in :
+  forall state sym e, state < 23 -> sym < 8 ->
+    find_entry state sym = Some e -> In e minsky_entries.
+Proof.
+  intros state sym e Hst Hsym Hfind.
+  unfold find_entry in Hfind.
+  assert (Hb1 : (state <? 23) = true) by (apply Nat.ltb_lt; exact Hst).
+  assert (Hb2 : (sym <? 8) = true) by (apply Nat.ltb_lt; exact Hsym).
+  rewrite Hb1, Hb2 in Hfind. cbn in Hfind.
+  apply (nth_error_In _ _ _ Hfind).
+Qed.
+
+Lemma fixture_write_lt8 :
+  forall state sym, state < 23 -> sym < 8 ->
+    nth 2 (nth (8 * state + sym) fixture_table []) 0 < 8.
+Proof.
+  intros state sym Hst Hsym.
+  destruct (fixture_row_fields state sym Hst Hsym)
+    as [e [Hfind [Hf0 [Hf1 [Hf2 [Hf3 [Hf4 Hf5]]]]]]].
+  rewrite Hf2.
+  apply minsky_entry_write_lt8.
+  apply (fixture_entry_in state sym e Hst Hsym Hfind).
+Qed.
+
+Lemma fixture_to_lt23 :
+  forall state sym, state < 23 -> sym < 8 ->
+    nth 4 (nth (8 * state + sym) fixture_table []) 0 < 23.
+Proof.
+  intros state sym Hst Hsym.
+  destruct (fixture_row_fields state sym Hst Hsym)
+    as [e [Hfind [Hf0 [Hf1 [Hf2 [Hf3 [Hf4 Hf5]]]]]]].
+  rewrite Hf4.
+  apply minsky_entry_to_lt23.
+  apply (fixture_entry_in state sym e Hst Hsym Hfind).
+Qed.
+
+Lemma nat_lt_two32_N :
+  forall n, n < 2 ^ 32 -> (N.of_nat n < 2 ^ 32)%N.
+Proof.
+  intros. apply N_lt_two32_of_nat. rewrite Nat2N.id. exact H.
+Qed.
+
+Lemma body_mem0_payload_tape_auto :
+  forall L head state sym nh,
+    MemP_wf (lp_mem L) -> head < 256 -> state < 23 -> sym < 8 ->
+    word_payload
+      (mem_get (body_mem0 L head (8 * state + sym) nh) (tape_lo + head)) =
+    N.of_nat (nth 2 (nth (8 * state + sym) fixture_table []) 0).
+Proof.
+  intros. apply body_mem0_payload_tape; auto.
+  apply nat_lt_two32_N.
+  apply Nat.lt_trans with 8; [apply fixture_write_lt8; auto|lia].
+Qed.
+
+Lemma body_mem0_payload100_auto :
+  forall L head state sym nh,
+    MemP_wf (lp_mem L) -> head < 256 -> state < 23 -> sym < 8 ->
+    word_payload
+      (mem_get (body_mem0 L head (8 * state + sym) nh) 100) =
+    N.of_nat (nth 4 (nth (8 * state + sym) fixture_table []) 0).
+Proof.
+  intros. apply body_mem0_payload100; auto.
+  apply nat_lt_two32_N.
+  apply Nat.lt_trans with 23; [apply fixture_to_lt23; auto|lia].
+Qed.
