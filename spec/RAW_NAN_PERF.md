@@ -545,3 +545,17 @@ The factual prompt `The capital of France is` now continues with
 
 - `tools/a64_smol_prompt_gate.sh`: prompt prefill = seq oracle.
 - `tools/a64_smol_text_gate.sh`: factual continuation, 145 s.
+
+## Unicode-tolerant pre-tokenizer (2026-12-06)
+
+`ntok_is_letter` now treats every byte >= 0x80 as a letter, so contiguous
+UTF-8 sequences group with adjacent ASCII letters instead of being split
+as punctuation.  Validated against the reference BPE:
+
+- `café` -> `[83, 1939, 2756]`
+- `你好` -> `[18645, 250, 48392, 138]`
+- `naïve`, `Привет`, `こんにちは` also match.
+
+This is not full `\p{L}`/`\p{N}` Unicode property support: non-ASCII
+digits and punctuation are grouped as letters.  It is a deliberate
+tolerance layer until compact Unicode tables are added.

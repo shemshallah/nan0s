@@ -935,6 +935,9 @@ ntok_getbyte:
 
 ; ntok_is_letter r1=byte -> 1/0
 ntok_is_letter:
+  MOVI r2,0x7F
+  CMP r1,r2
+  JMP[GT] @nil_yes
   MOVI r2,0x20
   BOOL.14 r3,r1,r2
   MOVI r2,0x61
@@ -947,6 +950,9 @@ ntok_is_letter:
   RET
 nil_no:
   MOVI r1,0
+  RET
+nil_yes:
+  MOVI r1,1
   RET
 
 ; ntok_is_digit r1=byte -> 1/0

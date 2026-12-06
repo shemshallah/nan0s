@@ -110,7 +110,7 @@ bdone:
   MOVI r1,10
   PUTC r1
   LA r6,@encq
-  MOVI r7,4
+  MOVI r7,6
 enloop:
   CMP r7,r0
   JMP[EQ] @endone
@@ -247,6 +247,8 @@ encq:
  .word @e_hello_comma,13
  .word @e_world,6
  .word @e_comma_world,7
+ .word @e_cafe,5
+ .word @e_nihao,6
 e_hello_world:
  .word 0x6C6C6568,0x6F77206F,0x00646C72
 e_hello_comma:
@@ -255,3 +257,7 @@ e_world:
  .word 0x726F7720,0x0000646C
 e_comma_world:
  .word 0x6F77202C,0x00646C72
+e_cafe:
+ .word 0xC3666163,0x000000A9
+e_nihao:
+ .word 0xE5A0BDE4,0x0000BDA5
