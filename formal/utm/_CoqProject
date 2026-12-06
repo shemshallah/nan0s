@@ -133,3 +133,4 @@ MinskyNaN16LiteralScanGeneric.v
 MinskyNaN16LiteralBody.v
 MinskyNaN16LiteralTableLink.v
 MinskyNaN16LiteralTapeWindow.v
+MinskyNaN16LiteralStepLink.v
