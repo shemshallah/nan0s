@@ -1357,9 +1357,12 @@ Associative tables are payload-keyed entries, no string hashing.
    base 0 no longer clobbers nasm0's own variables.  Next: move the artifacts
    into nanix and run them from `nixsh`, replacing the `sh` + `nan_cli`
    launcher.
-2. [ ] Port the small line-oriented gates first; keep host shell only to
-   launch `nan_cli`.
-3. [~] Replace `mkimg.awk`, `nflat.awk`, `manifest_mk.awk`,
+2. [x] Port `nflat.awk` to `src/lib/nflat.nas`: file table, recursive
+   `.include`, comment stripping, quotes/backslashes and CRLF.  `nflat_gate`
+   matches the host output on the nawk graph (23,874 characters, 2,089,685
+   steps) and a nested/edge fixture (164 characters, 19,296 steps), with the
+   expected text embedded in the gate artifacts.
+3. [~] Replace `mkimg.awk`, `nhost_bundle.awk`, `manifest_mk.awk`,
    `nnuma_import.awk` with NaN-Awk programs and byte-compare their output
    against the current fixtures.  `manifest_mk` is byte-identical on a
    fixed vector (`nawk_manifest_gate`); dynamic args/build wiring remain.

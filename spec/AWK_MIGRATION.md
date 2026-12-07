@@ -10,7 +10,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 | --- | --- | --- | --- | --- |
 | `sweep_patch.awk` | 24 | 0 | unused patch sweeper | delete/ignore |
 | `nmkfs.awk` | 15 | 2 | text -> NaNFS image escapes | 3 |
-| `nflat.awk` | 16 | 6 | flatten `.include`, strip comments | 1 (needs FS recursion) |
+| `nflat.awk` | 16 | 6 | flatten `.include`, strip comments | 1 (done: `src/lib/nflat.nas`) |
 | `nhost_bundle.awk` | 48 | 7 | reachable include bundle | 3 |
 | `manifest_mk.awk` | 84 | 7 | 4096-byte signed manifest emit | 2 (fixed-vector port proven) |
 | `mkproof_flat.awk` | 89 | 1 | harness + source proof image | 3 |
@@ -48,6 +48,12 @@ shell-only argument/data packer (or a native packer), not Python.
 
 ## Proven ports
 
+- `nflat.awk`: `src/lib/nflat.nas` is a NaN-native file-table flattener with
+  recursive `.include`, comment stripping, quote/backslash handling and CRLF.
+  `nflat_gate` matches the host output on the `nawk_test` graph (23,874
+  characters, 2,089,685 steps) and on a nested/edge fixture (164 characters,
+  19,296 steps); both fixtures embed the expected text, so the gate needs no
+  gawk/dd/cmp.
 - `manifest_mk.awk`: `src/tests/nawk_manifest_test.nas` +
   `tools/nawk_manifest_gate.sh` emit 4096 bytes and self-check against an
   embedded reference in NaN code (58,309 guest steps); the gate uses no
@@ -56,9 +62,11 @@ shell-only argument/data packer (or a native packer), not Python.
 
 ## Stages
 
-1. **Small line/include filters.** `nflat.awk`/`nhost_bundle.awk` need the
-   nanix FS include resolver; the NaN-Awk program itself is a line scan plus
-   recursive `.include` descent.  Do this after the nanix file API is wired.
+1. **Small line/include filters.** `nflat.awk` is ported:
+   `src/lib/nflat.nas` takes a table of named files and reproduces the host
+   flattener exactly, including nested and duplicate includes, CRLF, comments
+   outside quotes, and escaped quotes/backslashes.  `nhost_bundle.awk` still
+   needs the same file table plus the `;@FILE` bundle writer.
 2. **Pure data transforms.** `manifest_mk.awk`, `nnuma_import.awk`,
    `acpi_fixture.awk`, `ots.awk` read structured records and emit bytes.
    `AWK_EMIT32` already covers the output side; add hex/byte input helpers

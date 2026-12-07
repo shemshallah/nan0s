@@ -18,6 +18,9 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `nasm0_selfhost.nan` — the assembler assembles its own flattened source
   and matches 3,920 reference words/classes, validating the `0xF0000`
   `LDS`/`STS` state encoding (11,448,612 steps).
+- `nflat_test.nan` / `nflat_nested.nan` — the NaN-native `.include`
+  flattener (`src/lib/nflat.nas`) matches the host output on the nawk graph
+  (23,874 characters) and on nested/duplicate/CRLF/quote edges.
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.
