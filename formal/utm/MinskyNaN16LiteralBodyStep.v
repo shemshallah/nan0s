@@ -291,13 +291,30 @@ Proof.
   - apply (body_mem0_payload_other L head j nh x Hwf Hhead Hx H100 H101 Htape).
 Qed.
 
+Lemma BodyMem_read_other :
+  forall L head j nh halted x,
+    MemP_wf (lp_mem L) -> head < 256 -> x < 4366 ->
+    x <> 100 -> x <> 101 -> x <> 102 -> x <> tape_lo + head ->
+    mem_get (BodyMem L head j nh halted) x = mem_get (lp_mem L) x.
+Proof.
+  intros L head j nh halted x Hwf Hhead Hx H100 H101 H102 Htape.
+  unfold BodyMem. destruct halted.
+  - rewrite (halt_mem_read_other (body_mem0 L head j nh)
+      (nan_mkwordN 1%N 10) x).
+    + apply (body_mem0_read_other L head j nh x Hwf Hhead Hx H100 H101 Htape).
+    + apply MemP_wf_body_mem0. exact Hwf.
+    + exact Hx.
+    + exact H102.
+  - apply (body_mem0_read_other L head j nh x Hwf Hhead Hx H100 H101 Htape).
+Qed.
+
 Lemma BodyMem_pad :
   forall L head j nh halted i,
     MemP_wf (lp_mem L) -> head < 256 -> i < 73 ->
     mem_get (BodyMem L head j nh halted) (1576 + i) =
     mem_get (lp_mem L) (1576 + i).
 Proof.
-  intros. apply BodyMem_payload_other; auto; lia.
+  intros. apply BodyMem_read_other; auto; lia.
 Qed.
 
 Lemma BodyMem_payload103 :
