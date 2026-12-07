@@ -1314,9 +1314,10 @@ oracle (stage 1/2/4 bit-exact, top-1 260).  Portable C VM has `CODELEN`/`EXECN`.
       single-token top-1 260, incremental prefill prefixes 260/282/260/28/30.
       Fixed arena scratch placement (including native attention scratch) and
       a one-word stack leak in the native/scalar wrappers.
-- [~] Portable text: `smol_shell_test` now matches the oracle greedy
-      tokens (`.e. Paris` for the bare prompt); next run the ChatML prompt
-      end-to-end and wire the nanix shell/model job.
+- [x] Portable text: full ChatML prompt emits
+      `The capital of France is Paris` on `nan_cli` (13m06, 54.1G steps);
+      bare-prompt shell matches the oracle greedy tokens.
+- [ ] Wire the nanix shell/model job to the portable model path.
 - [ ] Metadata-driven graph (layers/shapes/heads/rope/eps/context).
 - [ ] Metadata-driven loader/plan; arbitrary tensor counts and quant mix.
 - [ ] Q4_K/Q6_K/Q5 forward coverage and a correct scalar fallback for all.

@@ -48,10 +48,9 @@ Output: `The capital of France is Paris`.
 Screenshot: `/storage/emulated/0/download/nanix_smol.svg`.
 
 ## Remaining
-- Portable scalar now matches the f32 oracle bit-for-bit (stage 1/2/4,
-  single-token top-1 260, prefill prefixes, bare-prompt shell text).  The
-  next step is the ChatML prompt end-to-end, then wiring the nanix shell to
-  the model.
+- Portable text now matches the native A64 result
+  (`The capital of France is Paris`).  Next: wire the nanix shell/model job
+  and start the metadata-driven graph descriptor.
 - Native attention scratch is layout-selected (`0x03E40000` portable,
   `0x037B0000` A64) and covered by the portable parity and A64 decode gates.
 
@@ -82,4 +81,7 @@ Screenshot: `/storage/emulated/0/download/nanix_smol.svg`.
   the oracle.
 - Portable `smol_shell_test` now emits `.e. Paris`, exactly the oracle
   greedy tokens 30/85/30/7042 for the bare prompt.
-- Gate: `tools/smol_scalar_parity_gate.sh`.
+- Full portable ChatML text (`smol_portable_text_test`) emits
+  `The capital of France is Paris` in 13m06 / 54.1G guest steps.
+- Gate: `tools/smol_scalar_parity_gate.sh` (fast) and
+  `tools/smol_portable_text_gate.sh` (slow end-to-end).

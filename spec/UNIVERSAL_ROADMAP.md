@@ -13,19 +13,18 @@ optional native kernels.
 - Portable scalar values now match the f32 oracle exactly: layer-0
   hidden state and q/kt/vt/context are bit-exact, single-token top-1 is
   260.  The portable scalar blocker is cleared.
+- Portable ChatML text now produces `The capital of France is Paris`
+  (about 13 minutes on this Android host).
 - nanix is pure NaN and belongs in the universal 64-bit image; it is not
   yet wired to the model or a model registry.
 
-## Immediate next step: portable text and nanix wiring
+## Immediate next step: nanix wiring and metadata graph
 
-1. Run the ChatML prompt end-to-end on the portable path and verify it
-   produces `The capital of France is Paris`; the bare-prompt shell test
-   already matches the oracle (`.e. Paris`).
-2. Native A64 decode/sequence/text gates pass after the wrapper and scratch
-   changes; the QEMU native path is unchanged.
-3. Wire the nanix shell to the model (`smol` builtin or model job) so the
+1. Wire the nanix shell to the model (`smol` builtin or model job) so the
    portable image stops needing a dedicated test image.
-4. Then start the metadata-driven graph (layers/shapes/heads/rope/eps).
+2. Start the metadata-driven graph (layers/shapes/heads/rope/eps/context)
+   and a descriptor test that reads the GGUF architecture keys.
+3. Then generalize the loader/plan and tokenizer/chat-template metadata.
 
 The scalar fallback must stay green while the graph is generalized.
 
@@ -219,7 +218,11 @@ Verified against the f32 oracle (token 1 and the 5-token prompt):
   (oracle exactly)
 - portable `smol_shell_test`: `.e. Paris`, exactly the oracle greedy
   tokens 30, 85, 30, 7042 for the bare prompt
+- portable ChatML text: `The capital of France is Paris` (178-byte
+  prompt, 6 greedy tokens, 54.1G guest steps, 13m06 on this host)
 
 Reproducer: `tools/smol_scalar_parity_gate.sh` (single token, layer 0,
 stage-4 Q/K/V/context, and the incremental prefill prefixes).  Oracle
 stage=4 layout is `[q 576][kt 192][vt 192][ctx 576]` f32.
+Portable text: `src/tests/smol_portable_text_test.nas` plus
+`tools/smol_portable_text_gate.sh`.
