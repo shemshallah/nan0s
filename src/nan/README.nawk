@@ -33,6 +33,7 @@ These are checked-in NaN16 artifacts, not generated at gate time:
   Winternitz-4 sign/verify fixed vector (`src/lib/ots.nas`).
 - `hex_test.nan` — hex text <-> byte codec (`src/lib/hex.nas`).
 - `ots_cli_test.nan` — hex master/root -> hex signature/pubkey/keyid.
+- `manifest_test.nan` — runtime field block -> 4096-byte manifest.
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.
