@@ -95,12 +95,15 @@ Proof.
   { unfold T3. rewrite lp_exec_cmp_pc, Hpc2. reflexivity. }
   assert (Hk3 : lp_k (T3 Y) = 2).
   { unfold T3, T2, T1.
-    rewrite lp_exec_cmp_k, lp_exec_movi_regN_neq by lia.
+    rewrite lp_exec_cmp_k.
+    rewrite (lp_exec_movi_regN_eq (lp_exec Y (pLD 1 0 100)) 2 2)
+      by (rewrite lp_exec_reg_length; rewrite Hlen; lia).
+    rewrite (lp_exec_movi_regN_neq (lp_exec Y (pLD 1 0 100)) 2 2 1)
+      by lia.
     rewrite (lp_exec_ld_regN_eq Y 1 0 100) by (rewrite Hlen; lia).
     assert (Hl0 : lget_reg (lp_reg Y) 0 = 0).
     { unfold lget_reg. rewrite Hr0. reflexivity. }
     rewrite Hl0. replace (0 + 100) with 100 by lia. rewrite H100.
-    rewrite (lp_exec_movi_regN_eq Y 2 2) by (rewrite Hlen; lia).
     rewrite N_eqb_self, N_ltb_self. reflexivity. }
   assert (Hstep3 : lp_step (T2 Y) = T3 Y).
   { unfold T3. eapply lp_step_decode.
@@ -140,7 +143,8 @@ Proof.
   - split.
     + unfold T4, T3, T2.
       rewrite lp_exec_jmp_reg, lp_exec_cmp_reg,
-        (lp_exec_movi_regN_eq Y 2 2) by (rewrite Hlen; lia).
+        (lp_exec_movi_regN_eq (lp_exec Y (pLD 1 0 100)) 2 2)
+        by (rewrite lp_exec_reg_length; rewrite Hlen; lia).
       reflexivity.
     + split.
       * unfold T4, T3, T2, T1.
