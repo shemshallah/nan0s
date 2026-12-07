@@ -898,6 +898,35 @@ The read symbol is transported with `tape_bisim_read`, so a zipper
 `zipper_address_step_bisim`, so one literal iteration is now certified
 as one `MinskyTable.step` on every bisimilar zipper configuration.
 
+## Halted-entry iteration (kernel-checked)
+
+`MinskyNaN16LiteralLoopHalt.v` covers the other prelude branch.  The
+frame is
+
+    HaltedFrame L c K n head :=
+      pc = 32, running, 16 registers, CodeOK, MemP_wf,
+      r11 = n, r13 = 1, r0 = 0, r15 = 32,
+      a_head c = Z.of_nat head - Z.of_nat K,
+      payload 100/101/99 = state/head/tape_lo,
+      payload 102 <> 0, head < 256.
+
+`halted_iter_run` executes
+
+    pc 32: SUB 11 11 13; JMP pNE 31
+    pc 31: CALL 36
+    pc 36: LD 1 0 102; CMP 1 0; JMP pNE 78
+    pc 78: RET
+
+and proves
+
+    exists k X, lp_run k L = X /\ HaltedFrame X c K n head.
+
+The proof uses `SP3_pc_halt` and the computable decode certificate
+`fixture_prog_78_error : nth_error fixture_prog_full 78 = Some pRET`.
+No tape or table state changes, so the halted frame simply counts down.
+The running (`body_iter_run`) and halted (`halted_iter_run`) branches
+now cover both sides of the run100 prelude.
+
 ## Remaining work
 
 - Provide the per-iteration head-bound certificate for `body_iter_run`
@@ -907,8 +936,8 @@ as one `MinskyTable.step` on every bisimilar zipper configuration.
   (`body_iter_run_zip`, `body_iter_run_zip_indexed`).
 - Instantiate the run100 loop with the strengthened invariant and
   lift the run theorem to the universality statement.
-- Handle halting entries (the body-free `JMP pNE 78` path) and extend
-  the window beyond 256 cells for the unbounded-tape claim.
+- The body-free halted path is now closed (`halted_iter_run`).
+- Extend the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
