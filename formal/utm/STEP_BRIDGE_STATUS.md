@@ -1032,7 +1032,8 @@ frame (`lf_p103 : payload 103 = 7`) and proves:
       exit and the return, the literal executor is at pc 7 with r15 = 7
       and configuration
       address_run 100 address_step_indexed initial_address_config,
-      whose state is 2, head 38 and halt flag false.
+      whose state is 2, head 38 and halt flag false; cells 100/101/102/103
+      are exposed as 2/166/0/7 and the code/length invariants are retained.
 
 The loop refinement now covers the complete run100 subroutine and its
 return to the main program.  The remaining concrete tail is the
