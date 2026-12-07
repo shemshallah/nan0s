@@ -202,5 +202,45 @@ Proof.
     + rewrite Hc'. exact initial_final_halted.
 Qed.
 
+
+Theorem body_run100_exit :
+  forall L,
+    LoopFrame L initial_address_config 128 101 166 ->
+    exists k X c' head',
+      lp_run k L = X /\
+      lp_pc X = 34 /\
+      lp_halted X = false /\
+      lget_regN (lp_reg X) 11 = 0%N /\
+      c' = address_run 100 address_step_indexed initial_address_config /\
+      a_state c' = 2 /\
+      a_head c' = 38%Z /\
+      a_halted c' = false.
+Proof.
+  intros L Hfr.
+  destruct (body_run100_initial L Hfr)
+    as [k0 [X0 [c' [head' [Hrun0 [Hfr0 [Hc' [Hstate [Hhead Hhalt]]]]]]]]].
+  assert (Hcounter : AtCounter X0 1).
+  { unfold AtCounter. split; [exact (lf_pc Hfr0)|].
+    split; [exact (lf_halted Hfr0)|].
+    split; [exact (lf_len Hfr0)|].
+    split; [exact (lf_code Hfr0)|].
+    split.
+    - rewrite (lf_r11 Hfr0). reflexivity.
+    - exact (lf_r13 Hfr0). }
+  destruct (loop_sub_jmp_zero X0 Hcounter)
+    as [Hrun2 [Hpc [Hhalt2 [Hr11 Hmem]]]].
+  exists (k0 + 2), (TestState X0), c', head'. split.
+  - rewrite (lp_run_add k0 2 L).
+    2: { rewrite Hrun0. exact (lf_halted Hfr0). }
+    rewrite Hrun0. exact Hrun2.
+  - split; [exact Hpc|].
+    split; [exact Hhalt2|].
+    split; [exact Hr11|].
+    split; [exact Hc'|].
+    split; [exact Hstate|].
+    split; [exact Hhead|exact Hhalt].
+Qed.
+
 Print Assumptions body_iters_run.
 Print Assumptions body_run100_initial.
+Print Assumptions body_run100_exit.
