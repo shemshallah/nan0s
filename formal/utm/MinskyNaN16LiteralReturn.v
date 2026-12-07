@@ -137,7 +137,12 @@ Proof.
       (mem_get (lp_mem (TestState X)) 103) = N.of_nat 7).
   { rewrite Hmem2. exact (lf_p103 Hfr). }
   destruct (ret_to_main (TestState X) Hpc2 Hhalt2 Hlen2 Hcode2 Hr02 Hp103_2)
-    as [Y [HrunRet [HpcY [HhaltY [Hr15Y [HmemY HlenY]]]]]]].
+    as [Y Hrest].
+  destruct Hrest as [HrunRet Hrest].
+  destruct Hrest as [HpcY Hrest].
+  destruct Hrest as [HhaltY Hrest].
+  destruct Hrest as [Hr15Y Hrest].
+  destruct Hrest as [HmemY HlenY].
   exists (2 + 2), Y. split.
   - rewrite (lp_run_add 2 2 X).
     2: { rewrite Hrun2. exact Hhalt2. }
