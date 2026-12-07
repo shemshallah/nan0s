@@ -143,8 +143,8 @@ Proof.
   - split.
     + unfold T4, T3, T2.
       rewrite lp_exec_jmp_reg, lp_exec_cmp_reg,
-        (lp_exec_movi_regN_eq (lp_exec Y (pLD 1 0 100)) 2 2)
-        by (rewrite lp_exec_reg_length; rewrite Hlen; lia).
+        (lp_exec_movi_regN_eq (T1 Y) 2 2)
+        by (unfold T1; rewrite lp_exec_reg_length; rewrite Hlen; lia).
       reflexivity.
     + split.
       * unfold T4, T3, T2, T1.
