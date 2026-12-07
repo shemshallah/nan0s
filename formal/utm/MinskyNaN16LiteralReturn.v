@@ -84,6 +84,7 @@ Proof.
     rewrite (lp_run_add 1 1 L).
     2: { rewrite (lp_run_succ 0 L Hhalt), Hstep1. exact Hhalt1. }
     rewrite (lp_run_succ 0 L Hhalt), Hstep1.
+    change (lp_run 1 L1 = lp_exec L1 pRET).
     rewrite (lp_run_succ 0 L1 Hhalt1), Hstep2.
     reflexivity. }
   exists (lp_exec L1 pRET). split; [exact Hrun|].
