@@ -62,7 +62,7 @@ Proof.
   assert (Hpc1 : lp_pc L1 = 35).
   { unfold L1. rewrite lp_exec_ld_pc, Hpc. reflexivity. }
   assert (Hhalt1 : lp_halted L1 = false).
-  { unfold L1. rewrite Hhalt. reflexivity. }
+  { unfold L1. exact Hhalt. }
   assert (Hmem1 : lp_mem L1 = lp_mem L).
   { unfold L1. apply literal_lp_mem_pLD. }
   assert (Hr15_1 : lget_regN (lp_reg L1) 15 = N.of_nat 7).
