@@ -52,6 +52,9 @@ shell-only argument/data packer (or a native packer), not Python.
 (`nawk*`, `nasm0_selfhost`, `nflat`, `nmkfs`, `nbundle`, `mkimg`,
 `nnuma_nan_import`).
 
+- `hex.nas`: NaN-native hex text <-> byte codec (whitespace-tolerant parse,
+  lowercase emit); `hex_nan_gate` round-trips a 32-byte key.  This is the
+  input adapter for runtime OTS and manifest fields.
 - `ots.awk` math: `src/lib/ots.nas` derives the 67 chains from
   `SHA-256(master||root||LE32(i)||domain)`, computes the 15-step public
   chains, the 2144-byte signature, key id/public key, and verifies by
