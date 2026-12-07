@@ -30,7 +30,7 @@ fp_ready:
  add x1, x1, #0x200
  movz x19, #0x4400, lsl #16
  mov x2, x19
- movz w3, #2, lsl #16
+ movz w3, #4, lsl #16
 cp:
  ldr x4, [x1], #8
  str x4, [x2], #8

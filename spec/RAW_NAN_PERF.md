@@ -559,3 +559,19 @@ as punctuation.  Validated against the reference BPE:
 This is not full `\p{L}`/`\p{N}` Unicode property support: non-ASCII
 digits and punctuation are grouped as letters.  It is a deliberate
 tolerance layer until compact Unicode tables are added.
+
+## RoPE table fix (2026-12-06)
+
+The test RoPE fixture only covered positions 0..7.  `nmod_rope` indexes
+`tab[(pos*32 + i)*2]`, so every token after position 7 read past the
+table into unrelated memory.  This corrupted all prompts longer than
+eight positions and was the root cause of the degenerate chat output.
+
+- `.a64_rope256.nas`: 256 positions x 32 pairs (theta=100000),
+  16,384 words.
+- SmolLM tests copy the full table; the A64 core guest copy limit was
+  raised from 128K to 256K words.
+- Chat prompt now answers coherently: `Hello. I'm a helpful`.
+- Factual prompt: `.e. Paris.`.
+
+Gates: text 291 s, prompt, seq, dec, and gen all pass.

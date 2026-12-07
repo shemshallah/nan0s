@@ -24,7 +24,7 @@ pc:
   CALL @nq_ktab_init
   LA r1,@smol_rope_table
   LA r2,#SMOL_ROPETAB
-  MOVI r3,512
+  MOVI r3,16384
 rc:
   LD r4,r1,0
   ST r4,r2,0
@@ -93,4 +93,4 @@ prompt:
  .word 1,260,28,1000
 out:
  .word 0
-.include ".a64_rope8.nas"
+.include ".a64_rope256.nas"

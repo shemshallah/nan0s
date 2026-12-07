@@ -26,7 +26,7 @@ pc:
   ; copy RoPE table to SMOL_ROPETAB
   LA r1,@smol_rope_table
   LA r2,#SMOL_ROPETAB
-  MOVI r3,512
+  MOVI r3,16384
 rc:
   LD r4,r1,0
   ST r4,r2,0
@@ -93,4 +93,4 @@ tokens:
 .org 0x1E000
 genout:
  .word 0,0,0,0,0,0
-.include ".a64_rope8.nas"
+.include ".a64_rope256.nas"
