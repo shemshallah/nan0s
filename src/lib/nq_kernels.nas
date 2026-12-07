@@ -19,6 +19,7 @@
 .include "../translate/a64_rms.nas"
 .include "../translate/a64_swiglu.nas"
 .include "../translate/a64_add.nas"
+.equ SMOL_NATIVE_OK 1
 
 nq_ktab_init:
   ST r15,r14,0
@@ -85,6 +86,13 @@ nq_ktab_init:
   MOVI r1,1
   ST r1,r6,10
 nqk_done:
+  LA r1,#SMOL_NATIVE_OK
+  CMP r1,r0
+  JMP[EQ] @nqk_no_native
+  LA r1,#SMOL_NATIVE
+  MOVI r2,1
+  ST r2,r1,0
+nqk_no_native:
   MOVI r1,0
   SUB r14,r14,r13
   LD r15,r14,0

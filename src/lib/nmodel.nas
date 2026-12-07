@@ -43,6 +43,7 @@
 .equ NMD_TOPV   0x5460
 .equ NMD_TOPI   0x54A0
 .equ NMD_TMP    0x54E0
+.equ SMOL_NATIVE 0x037A1000
 
 .equ NMD_MAX_DIM  32
 .equ NMD_RMS_MAX  4096
@@ -53,6 +54,10 @@
 nmod_rmsnorm:
   ST r15,r14,0
   ADD r14,r14,r13
+  LA r6,#SMOL_NATIVE
+  LD r6,r6,0
+  CMP r6,r0
+  JMP[EQ] @nmod_rmsnorm_scalar
   LA r9,#SMOL_KTAB
   LD r8,r9,15
   CODELEN r8
@@ -66,6 +71,10 @@ nmod_rmsnorm:
 nmod_add:
   ST r15,r14,0
   ADD r14,r14,r13
+  LA r6,#SMOL_NATIVE
+  LD r6,r6,0
+  CMP r6,r0
+  JMP[EQ] @nmod_add_scalar
   LA r9,#SMOL_KTAB
   LD r8,r9,19
   CODELEN r8
@@ -136,12 +145,150 @@ nmod_si_out:
 nmod_swiglu:
   ST r15,r14,0
   ADD r14,r14,r13
+  LA r6,#SMOL_NATIVE
+  LD r6,r6,0
+  CMP r6,r0
+  JMP[EQ] @nmod_swiglu_scalar
   LA r9,#SMOL_KTAB
   LD r8,r9,17
   CODELEN r8
   LD r7,r9,16
   EXECN r7
   MOVI r1,0
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+
+nmod_rmsnorm_scalar:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NMD_TMP+0
+  ST r2,r0,#NMD_TMP+1
+  ST r3,r0,#NMD_TMP+2
+  ST r4,r0,#NMD_TMP+3
+  ST r5,r0,#NMD_TMP+4
+  CMP r3,r0
+  JMP[EQ] @nmod_rn_bad
+  MOVI r2,#NMD_RMS_MAX
+  CMP r3,r2
+  JMP[GT] @nmod_rn_bad
+  MOVI r1,0
+  ST r1,r0,#NMD_TMP+5
+  ST r0,r0,#NMD_TMP+6
+nmod_rn_l1:
+  LD r1,r0,#NMD_TMP+6
+  LD r2,r0,#NMD_TMP+2
+  CMP r1,r2
+  JMP[GE] @nmod_rn_l1d
+  LD r3,r0,#NMD_TMP+0
+  ADD r3,r3,r1
+  LD r3,r3,0
+  FMUL r4,r3,r3
+  LD r5,r0,#NMD_TMP+5
+  FADD r5,r5,r4
+  ST r5,r0,#NMD_TMP+5
+  LD r1,r0,#NMD_TMP+6
+  ADD r1,r1,r13
+  ST r1,r0,#NMD_TMP+6
+  JMP @nmod_rn_l1
+nmod_rn_l1d:
+  LD r1,r0,#NMD_TMP+5
+  LD r2,r0,#NMD_TMP+2
+  CVTIF r2,r2
+  FDIV r1,r1,r2
+  LD r2,r0,#NMD_TMP+3
+  FADD r1,r1,r2
+  FSQRT r1,r1
+  ST r1,r0,#NMD_TMP+7
+  ST r0,r0,#NMD_TMP+6
+nmod_rn_l2:
+  LD r1,r0,#NMD_TMP+6
+  LD r2,r0,#NMD_TMP+2
+  CMP r1,r2
+  JMP[GE] @nmod_rn_ok
+  LD r3,r0,#NMD_TMP+0
+  ADD r3,r3,r1
+  LD r3,r3,0
+  LD r4,r0,#NMD_TMP+7
+  FDIV r3,r3,r4
+  LD r5,r0,#NMD_TMP+1
+  ADD r5,r5,r1
+  LD r5,r5,0
+  FMUL r3,r3,r5
+  LD r5,r0,#NMD_TMP+4
+  ADD r5,r5,r1
+  ST r3,r5,0
+  LD r1,r0,#NMD_TMP+6
+  ADD r1,r1,r13
+  ST r1,r0,#NMD_TMP+6
+  JMP @nmod_rn_l2
+nmod_rn_ok:
+  MOVI r1,0
+  JMP @nmod_rn_out
+nmod_rn_bad:
+  LA r1,0xFFFFFFFF
+nmod_rn_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+nmod_add_scalar:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r3,r0
+  JMP[LE] @nmod_a_bad
+  MOVI r4,0
+nmod_a_l:
+  CMP r4,r3
+  JMP[GE] @nmod_a_ok
+  ADD r5,r1,r4
+  LD r6,r5,0
+  ADD r7,r2,r4
+  LD r7,r7,0
+  FADD r6,r6,r7
+  ST r6,r5,0
+  ADD r4,r4,r13
+  JMP @nmod_a_l
+nmod_a_ok:
+  MOVI r1,0
+  JMP @nmod_a_out
+nmod_a_bad:
+  LA r1,0xFFFFFFFF
+nmod_a_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+nmod_swiglu_scalar:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r3,r0
+  JMP[LE] @nmod_sw_bad
+  MOVI r4,0
+nmod_sw_l:
+  CMP r4,r3
+  JMP[GE] @nmod_sw_ok
+  ADD r5,r1,r4
+  LD r6,r5,0
+  ADD r7,r2,r4
+  LD r8,r7,0
+  MOVI r9,0
+  FSUB r9,r9,r6
+  FEXP r9,r9
+  LA r10,0x3F800000
+  FADD r9,r9,r10
+  FDIV r6,r6,r9
+  FMUL r6,r6,r8
+  ST r6,r5,0
+  ADD r4,r4,r13
+  JMP @nmod_sw_l
+nmod_sw_ok:
+  MOVI r1,0
+  JMP @nmod_sw_out
+nmod_sw_bad:
+  LA r1,0xFFFFFFFF
+nmod_sw_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET

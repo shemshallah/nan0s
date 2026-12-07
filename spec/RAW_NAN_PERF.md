@@ -607,3 +607,18 @@ The capital of France is Paris
 ```
 
 in six greedy tokens.  The text gate asserts that exact string (294 s).
+
+## Portable scalar fallback (2026-12-06)
+
+`SMOL_NATIVE` now selects the element/attention path at runtime.  A64
+tests call `nq_ktab_init`, which sets native mode; portable builds emit
+with `SMOL_NATIVE_OK=0` and run the old NaN RMSNorm/SwiGLU/add/attention
+bodies instead of `EXECN`.  The A64 gates are unchanged (seq 24, text
+`The capital of France is Paris`).
+
+`src/tests/smol_shell_test.nas` loads the GGUF through ATA, copies the
+256-position RoPE table, prints a nanix-style prompt, and runs the
+portable scalar path.  The load/encoder/generation path executes, but the
+portable scalar model currently emits EOS instead of the answer; the
+native A64 path remains the working demo.  Next step is comparing the
+scalar vs native hidden states to locate the numerical/layout difference.
