@@ -67,17 +67,15 @@ mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
 hash_range() { # skip count
-  dd if="$IMG" bs=1 skip="$1" count="$2" status=none | sha256sum | awk '{print $1}'
+  dd if="$IMG" bs=1 skip="$1" count="$2" status=none | sha256sum | cut -d' ' -f1
 }
 HB=$(hash_range 0 512)
 HK=$(hash_range "$KERNOFF" "$KERNSZ")
 HG=$(hash_range "$GUESTOFF" "$GSZ")
-BID=$(printf '%s\n' "$HB" "$HK" "$HG" | sha256sum | awk '{print substr($1,1,8)}')
+BID=$(printf '%s\n' "$HB" "$HK" "$HG" | sha256sum | cut -c1-8)
 
-hexbin() { # hexbytes count
-  gawk -v H="$1" -v N="$2" 'BEGIN {
-    for (i = 1; i <= N; i++) printf "%c", strtonum("0x" substr(H, 2*i-1, 2))
-  }'
+hexbin() { # hexbytes count out
+  sh tools/hexbin_nan.sh "$1" "$2" "$3"
 }
 
 Z32=$(printf '%064d' 0)
@@ -93,7 +91,7 @@ GSZ_LE=$(printf '%s' "$GSZHEX" | sed 's/\(..\)\(..\)\(..\)\(..\)/\4\3\2\1/')
 sh tools/manifest_nan.sh "$T/f0.txt" "$T/m0.bin"
 [ "$(wc -c < "$T/m0.bin")" -eq "$MANSZ" ] || {
   echo "manifest_build: manifest is not $MANSZ bytes" >&2; exit 1; }
-ROOT=$(dd if="$T/m0.bin" bs=1 count=232 status=none | sha256sum | awk '{print $1}')
+ROOT=$(dd if="$T/m0.bin" bs=1 count=232 status=none | sha256sum | cut -d' ' -f1)
 
 # Sign the root with the offline per-root Winternitz key.
 sh tools/ots_sign.sh "$ROOT" "$T/ots" >/dev/null
@@ -107,10 +105,10 @@ case "$KID$PK$SIG" in *[!0-9a-f]*) echo "manifest_build: signer emitted non-hex"
 [ "${#SIG}" -eq 4288 ] || { echo "manifest_build: bad signature length" >&2; exit 1; }
 
 # HMAC-SHA-256(key, root), defense in depth.
-{ hexbin "$KIPAD" 64; hexbin "$ROOT" 32; } > "$T/in.bin"
-INNER=$(sha256sum "$T/in.bin" | awk '{print $1}')
-{ hexbin "$KOPAD" 64; hexbin "$INNER" 32; } > "$T/out.bin"
-TAG=$(sha256sum "$T/out.bin" | awk '{print $1}')
+hexbin "$KIPAD" 64 "$T/i1.bin"; hexbin "$ROOT" 32 "$T/i2.bin"; cat "$T/i1.bin" "$T/i2.bin" > "$T/in.bin"
+INNER=$(sha256sum "$T/in.bin" | cut -d' ' -f1)
+hexbin "$KOPAD" 64 "$T/o1.bin"; hexbin "$INNER" 32 "$T/o2.bin"; cat "$T/o1.bin" "$T/o2.bin" > "$T/out.bin"
+TAG=$(sha256sum "$T/out.bin" | cut -d' ' -f1)
 
 {
   printf '%s\n' "$BID_LE" "$HB" "$HK" "$HG" "$GSZ_LE" "$ROOT" "$TAG" "$KID" "$PK" "$SIG"
@@ -120,13 +118,13 @@ sh tools/manifest_nan.sh "$T/f1.txt" "$T/manifest.bin"
   echo "manifest_build: final manifest is not $MANSZ bytes" >&2; exit 1; }
 
 # 512-byte anchor block: OTSA0001 | keyid | pubkey | zero.
-hexbin "$ANCHORHEX" 512 > "$T/anchor.bin"
+hexbin "$ANCHORHEX" 512 "$T/anchor.bin"
 [ "$(wc -c < "$T/anchor.bin")" -eq 512 ] || {
   echo "manifest_build: anchor block is not 512 bytes" >&2; exit 1; }
 
 dd if="$T/manifest.bin" of="$IMG" bs=1 seek="$MANOFF" conv=notrunc status=none
 dd if="$T/anchor.bin" of="$IMG" bs=1 seek="$ANCHOROFF" conv=notrunc status=none
 
-short() { printf '%s' "$1" | awk '{print substr($0,1,8)}'; }
+short() { printf '%s' "$1" | cut -c1-8; }
 echo "manifest: boot $(short "$HB") kernel $(short "$HK") guest $(short "$HG") root $(short "$ROOT") tag $(short "$TAG") build $BID"
-echo "ots: keyid $(printf '%s' "$KID" | awk '{print substr($0,1,16)}') pub $(printf '%s' "$PK" | awk '{print substr($0,1,16)}') sig 2144 bytes (Winternitz-4/SHA-256)"
+echo "ots: keyid $(printf '%s' "$KID" | cut -c1-16) pub $(printf '%s' "$PK" | cut -c1-16) sig 2144 bytes (Winternitz-4/SHA-256)"
