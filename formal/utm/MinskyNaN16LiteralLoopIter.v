@@ -206,7 +206,7 @@ Qed.
 Theorem body_run100_exit :
   forall L,
     LoopFrame L initial_address_config 128 101 166 ->
-    exists k X c' head',
+    exists k X c',
       lp_run k L = X /\
       lp_pc X = 34 /\
       lp_halted X = false /\
@@ -229,7 +229,7 @@ Proof.
     - exact (lf_r13 Hfr0). }
   destruct (loop_sub_jmp_zero X0 Hcounter)
     as [Hrun2 [Hpc [Hhalt2 [Hr11 Hmem]]]].
-  exists (k0 + 2), (TestState X0), c', head'. split.
+  exists (k0 + 2), (TestState X0), c'. split.
   - rewrite (lp_run_add k0 2 L).
     2: { rewrite Hrun0. exact (lf_halted Hfr0). }
     rewrite Hrun0. exact Hrun2.
