@@ -52,6 +52,11 @@ shell-only argument/data packer (or a native packer), not Python.
 (`nawk*`, `nasm0_selfhost`, `nflat`, `nmkfs`, `nbundle`, `mkimg`,
 `nnuma_nan_import`).
 
+- `sha256.nas`: NaN-native SHA-256 with immediate rotate/shift helpers,
+  multi-block padding and big-endian digest output; `sha256_nan_gate` passes
+  the NIST empty, `abc` and 56-byte two-block vectors (46,788 steps).  This
+  is the primitive for the `ots.awk` port.
+
 ## Proven ports
 
 - `nflat.awk`: `src/lib/nflat.nas` is a NaN-native file-table flattener with
