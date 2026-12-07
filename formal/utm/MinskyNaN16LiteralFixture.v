@@ -56,9 +56,9 @@ Lemma initial_tape_lt8 :
 Proof.
   intros z. unfold initial_address_config, list_tape.
   destruct (z <? 0)%Z eqn:E.
-  - unfold blank. lia.
+  - cbn. lia.
   - apply nth_lt8_of_forallb.
-    + unfold blank. lia.
+    + cbn [blank]. lia.
     + apply initial_cells_lt8.
 Qed.
 
