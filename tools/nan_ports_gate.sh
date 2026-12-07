@@ -1,0 +1,14 @@
+#!/bin/sh
+# nan_ports_gate.sh - run every checked-in NaN tool port gate.
+# Each gate runs a committed .nan artifact with nan_cli and needs no host
+# data transformation; this wrapper only sequences them.
+set -eu
+cd "$(dirname "$0")/.."
+for g in \
+  nawk_gate nawk_manifest_gate nawk_selfhost_gate \
+  nawk_manifest_selfhost_gate nawk_execself_gate nasm0_selfhost_gate \
+  nflat_gate nmkfs_gate nbundle_gate mkimg_gate nnuma_nan_import_gate
+do
+  sh "tools/$g.sh"
+done
+echo "nan_ports: PASS (all NaN tool gates)"

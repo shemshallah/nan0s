@@ -13,8 +13,8 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `nflat.awk` | 16 | 6 | flatten `.include`, strip comments | 1 (done: `src/lib/nflat.nas`) |
 | `nhost_bundle.awk` | 48 | 7 | reachable include bundle | 1/3 (done: `src/lib/nbundle.nas`) |
 | `manifest_mk.awk` | 84 | 7 | 4096-byte signed manifest emit | 2 (fixed-vector port proven) |
-| `mkproof_flat.awk` | 89 | 1 | harness + source proof image | 3 |
-| `nnuma_import.awk` | 106 | 5 | firmware table import | 2 |
+| `mkproof_flat.awk` | 89 | 1 | harness + source proof image | 3 (superseded by in-guest nasm0 proofs) |
+| `nnuma_import.awk` | 106 | 5 | firmware table import | 2 (decoded builder done: `src/lib/nnuma_import.nas`) |
 | `a64.awk` | 159 | 7 | A64 assembler | 5 |
 | `tools/a64.awk` | 159 | 7 | duplicate A64 assembler | 5 |
 | `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 |
@@ -45,6 +45,12 @@ POSIX sh + gawk + sha256sum/dd/od in the manifest/OTS path; the gate rejects
 C/Python toolchain tokens there.  The `manifest_mk` fixed-vector port is
 therefore proven but not yet wired into `manifest_build.sh`: wiring needs a
 shell-only argument/data packer (or a native packer), not Python.
+
+## Gate runner
+
+`tools/nan_ports_gate.sh` runs every committed NaN-tool gate
+(`nawk*`, `nasm0_selfhost`, `nflat`, `nmkfs`, `nbundle`, `mkimg`,
+`nnuma_nan_import`).
 
 ## Proven ports
 
