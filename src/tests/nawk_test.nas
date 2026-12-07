@@ -6,6 +6,7 @@
 ; /(error)([0-9]+)/ captures         -> error / 123
 ; text ingest "1 10\n2 20\n3 30\n" -> 60
 ; AWK_EMIT32 1+2 to a byte buffer    -> 3
+; AWK_ARG 7,5 + AWK_EMIT8            -> 12
 .org 0
 JMP @main
 .org 0x10000
@@ -88,6 +89,22 @@ main:
   CALL @nawk_putdec
   MOVI r1,10
   PUTC r1
+  LA r1,@prog_arg
+  MOVI r2,6
+  LA r3,@recs_sum
+  LA r4,@lits_sum
+  MOVI r5,0
+  MOVI r6,0
+  LA r7,0x19000
+  LA r8,@args
+  CALL @nawk_run
+  CMP r1,r0
+  JMP[NE] @fail
+  MOVI r1,0x6400
+  LD r1,r1,0
+  CALL @nawk_putdec
+  MOVI r1,10
+  PUTC r1
   MOVI r1,79
   PUTC r1
   MOVI r1,10
@@ -114,6 +131,8 @@ prog_cap:
  .word 0x04000000,0x080C1400,0x34000C00,0x38000000,0x38040000,0x30000000
 prog_emit:
  .word 0x04000000,0x20040001,0x20080002,0x1C040800,0x3C040000,0x30000000
+prog_arg:
+ .word 0x04000000,0x40040000,0x40080001,0x1C040800,0x44040000,0x30000000
 rx_err:
  .word 0xC0040065,0xC0080072,0xC00C0072,0xC010006F,0xC0140072,0xC8180000,0xCC141C00,0xD8000000
 rx_cap:
@@ -137,6 +156,8 @@ recs_rx:
 text_src:
  .word 0x00000031,0x00000020,0x00000031,0x00000030,0x0000000A,0x00000032,0x00000020,0x00000032
  .word 0x00000030,0x0000000A,0x00000033,0x00000020,0x00000033,0x00000030,0x0000000A,0x00000000
+args:
+ .word 7,5
 lits_sum:
  .word @lit_none,0
 lits_err:

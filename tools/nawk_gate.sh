@@ -15,9 +15,9 @@ awk -f tools/nmk.awk -v CMD=emit src/tests/nawk_test.nas \
   > "$T/t.nan" 2> "$T/emit.e" || { cat "$T/emit.e" >&2; fail emit; }
 timeout 60 ./aarch64/android/nan_cli --img "$T/t.nan" --mem 256 \
   --steps 200000000 --serial > "$T/out" 2> "$T/err" || true
-printf '120\n2\n4\n2\nerror\n123\n60\n3\nO\n' > "$T/expected"
+printf '120\n2\n4\n2\nerror\n123\n60\n3\n12\nO\n' > "$T/expected"
 cmp -s "$T/expected" "$T/out" || {
   echo '--- serial ---' >&2; cat -v "$T/out" >&2
   tail -2 "$T/err" >&2; fail "output mismatch"; }
 steps=$(grep -o '[0-9]* steps' "$T/err" | head -1 || true)
-echo "nawk: PASS (sum, literal, table, NFA, captures, text, emit; ${steps:-})"
+echo "nawk: PASS (sum, literal, table, NFA, captures, text, emit, args; ${steps:-})"

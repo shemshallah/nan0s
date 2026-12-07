@@ -10,7 +10,7 @@
 ;
 ; API: nawk_run r1=program r2=program length r3=record stream
 ;               r4=literal table r5=regex table r6=class table
-;               r7=byte output buffer -> 0/-1
+;               r7=byte output buffer r8=argument payloads -> 0/-1
 ; Literal table entries: .word <payload array>, <length>.
 
 .equ NAWK_REGS   0x6000
@@ -60,6 +60,7 @@
 .equ NAWK_EIN    0x6134
 .equ NAWK_ECNT   0x6135
 .equ NAWK_OUTP   0x6136
+.equ NAWK_ARGS   0x6137
 
 .equ REG_CHAR    0x30
 .equ REG_ANY     0x31
@@ -74,6 +75,8 @@
 .equ AWK_RMATCH  13
 .equ AWK_PRINTCAP 14
 .equ AWK_EMIT32  15
+.equ AWK_ARG     16
+.equ AWK_EMIT8   17
 
 .equ AWK_BEGIN   1
 .equ AWK_SCAN    2
@@ -99,6 +102,7 @@ nawk_run:
   ST r5,r0,#NAWK_RXTAB
   ST r6,r0,#NAWK_CLSTAB
   ST r7,r0,#NAWK_OUTP
+  ST r8,r0,#NAWK_ARGS
   ST r0,r0,#NAWK_PC
   ST r0,r0,#NAWK_MAPN
   ; zero registers and map
@@ -190,6 +194,12 @@ nawk_loop:
   MOVI r2,#AWK_EMIT32
   CMP r1,r2
   JMP[EQ] @awk_emit32
+  MOVI r2,#AWK_ARG
+  CMP r1,r2
+  JMP[EQ] @awk_arg
+  MOVI r2,#AWK_EMIT8
+  CMP r1,r2
+  JMP[EQ] @awk_emit8
   JMP @nawk_fail
 
 nawk_next:
@@ -344,6 +354,26 @@ em_l:
   ADD r4,r4,r13
   JMP @em_l
 em_done:
+  ST r3,r0,#NAWK_OUTP
+  JMP @nawk_next
+
+; AWK_ARG arg1=dest reg flags=argument index
+awk_arg:
+  LD r1,r0,#NAWK_A1
+  LD r2,r0,#NAWK_ARGS
+  LD r3,r0,#NAWK_FL
+  ADD r2,r2,r3
+  LD r2,r2,0
+  CALL @nawk_set
+  JMP @nawk_next
+
+; AWK_EMIT8 arg1=value reg -> one byte at the output buffer
+awk_emit8:
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_get
+  LD r3,r0,#NAWK_OUTP
+  STB r1,r3,0
+  ADD r3,r3,r13
   ST r3,r0,#NAWK_OUTP
   JMP @nawk_next
 
