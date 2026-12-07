@@ -131,3 +131,19 @@ RoPE theta, 256 context, arena size/layout, Q4_0/Q4_1/Q8_0-only forward,
 tied embeddings, 272-record plan.
 
 Those are the concrete things to delete on the way to Qwen3-0.6B.
+
+## Scalar layer-0 finding (2026-12-06)
+
+Scalar `SMOL_X` after layer 0 vs the f32 oracle (`stop=1`, `stage=2`,
+token 1):
+
+- both dumps are 2304 bytes (576 f32)
+- max abs diff 146.68; the first element already differs
+- scalar values are roughly 3-4x the oracle
+- divergence is inside layer 0, before the final norm/head
+
+Next: compare one Q4_0/Q8_0 block's dequantized scale and payload between
+the legacy converter + scalar dot and the oracle.  The 3-4x factor points
+at the f16->f32 scale word or the legacy block word layout, not the
+attention math.  Reproducer: `src/tests/smol_scalar_layer0_dump.nas` plus
+`nmod_smol_seq_oracle ... 1 xo.bin 2`.
