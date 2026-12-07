@@ -273,6 +273,33 @@ Proof.
   - apply MemP_wf_body_mem0. exact Hwf.
 Qed.
 
+Lemma BodyMem_payload103 :
+  forall L head j nh halted,
+    MemP_wf (lp_mem L) -> head < 256 ->
+    word_payload (mem_get (BodyMem L head j nh halted) 103) =
+    word_payload (mem_get (lp_mem L) 103).
+Proof.
+  intros L head j nh halted Hwf Hhead.
+  unfold BodyMem. destruct halted.
+  - rewrite (halt_mem_read_other (body_mem0 L head j nh)
+      (nan_mkwordN 1%N 10) 103).
+    + rewrite (body_mem0_payload_other L head j nh 103 Hwf Hhead).
+      * reflexivity.
+      * lia.
+      * lia.
+      * lia.
+      * unfold tape_lo. lia.
+    + apply MemP_wf_body_mem0. exact Hwf.
+    + lia.
+    + lia.
+  - rewrite (body_mem0_payload_other L head j nh 103 Hwf Hhead).
+    + reflexivity.
+    + lia.
+    + lia.
+    + lia.
+    + unfold tape_lo. lia.
+Qed.
+
 Lemma BodyMem_table :
   forall L head j nh halted i,
     MemP_wf (lp_mem L) -> head < 256 -> i < 184 ->

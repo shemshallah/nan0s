@@ -182,3 +182,9 @@ jobs:
               "formal/utm/MinskyNaN16LiteralFixture.v"
             echo "NAN0S FIXTURE COMPILE PASS"
           fi
+          if [ -f formal/utm/MinskyNaN16LiteralReturn.v ]; then
+            timeout 600s stdbuf -oL -eL coqc -time -Q formal/utm NaNLM \
+              -w -notation-overridden,-stdlib-vector \
+              "formal/utm/MinskyNaN16LiteralReturn.v"
+            echo "NAN0S RETURN COMPILE PASS"
+          fi

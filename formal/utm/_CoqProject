@@ -142,3 +142,4 @@ MinskyNaN16LiteralLoopHalt.v
 MinskyNaN16LiteralLoopIter.v
 MinskyNaN16LiteralSetup.v
 MinskyNaN16LiteralFixture.v
+MinskyNaN16LiteralReturn.v

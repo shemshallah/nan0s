@@ -50,6 +50,7 @@ Record LoopFrame
   lf_p100 : word_payload (mem_get (lp_mem L) 100) = N.of_nat (a_state c);
   lf_p101 : word_payload (mem_get (lp_mem L) 101) = N.of_nat head;
   lf_p99 : word_payload (mem_get (lp_mem L) 99) = N.of_nat tape_lo;
+  lf_p103 : word_payload (mem_get (lp_mem L) 103) = N.of_nat 7;
   lf_p102 : word_payload (mem_get (lp_mem L) 102) = 0%N;
   lf_window : WindowTape (lp_mem L) c K;
   lf_table : forall i, i < 184 -> TableRowInv (lp_mem L) i;
@@ -74,6 +75,7 @@ Arguments lf_head_eq {L c K n head} _.
 Arguments lf_p100 {L c K n head} _.
 Arguments lf_p101 {L c K n head} _.
 Arguments lf_p99 {L c K n head} _.
+Arguments lf_p103 {L c K n head} _.
 Arguments lf_p102 {L c K n head} _.
 Arguments lf_window {L c K n head} _.
 Arguments lf_table {L c K n head} _.
@@ -308,6 +310,7 @@ Proof.
               lf_p100 := H100;
               lf_p101 := H101;
               lf_p99 := _;
+              lf_p103 := _;
               lf_p102 := _;
               lf_window := HwinX';
               lf_table := _;
@@ -329,6 +332,12 @@ Proof.
           (8 * a_state c + a_tape c (a_head c))
           (BodyNewHead (e_move e) head) (e_halt e) Hwf Hhead).
       * exact (lf_p99 Hfr).
+    + rewrite Hmem.
+      transitivity (word_payload (mem_get (lp_mem L) 103)).
+      * apply (BodyMem_payload103 L head
+          (8 * a_state c + a_tape c (a_head c))
+          (BodyNewHead (e_move e) head) (e_halt e) Hwf Hhead).
+      * exact (lf_p103 Hfr).
     + rewrite H102, (address_step_halted c e Hah Hfind), Hhalt.
       reflexivity.
     + intros i Hi. rewrite Hmem.

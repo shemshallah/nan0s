@@ -187,6 +187,7 @@ Proof.
             lf_p100 := H100;
             lf_p101 := H101;
             lf_p99 := _;
+            lf_p103 := _;
             lf_p102 := _;
             lf_window := HwinX;
             lf_table := HtableX;
@@ -205,6 +206,13 @@ Proof.
           a_tape initial_address_config (a_head initial_address_config))
         (BodyNewHead (e_move e) 166) (e_halt e) HwfP ltac:(lia)).
     + exact P10_p99.
+  - rewrite Hmem.
+    transitivity (word_payload (mem_get (lp_mem P10) 103)).
+    + apply (BodyMem_payload103 P10 166
+        (8 * a_state initial_address_config +
+          a_tape initial_address_config (a_head initial_address_config))
+        (BodyNewHead (e_move e) 166) (e_halt e) HwfP ltac:(lia)).
+    + exact P10_p103.
   - rewrite H102, (address_step_halted initial_address_config e Hah Hfind),
       Hhalt. reflexivity.
   - lia.
@@ -213,7 +221,8 @@ Qed.
 (** ** The full 100-step fixture *)
 
 Theorem fixture_run100 :
-  exists k X c',
+  exists k X2 X c' head2,
+    LoopFrame X2 c' 128 1 head2 /\
     lp_run (10 + k) lp_reset = X /\
     lp_pc X = 34 /\
     lp_halted X = false /\
@@ -263,28 +272,27 @@ Proof.
     rewrite (address_run_succ 99 initial_address_config
       ltac:(vm_compute; reflexivity)).
     reflexivity. }
-  exists (k1 + (k2 + 2)), (TestState X2), c2.
+  exists (k1 + (k2 + 2)), X2, (TestState X2), c2, head2.
   split.
-  - rewrite (lp_run_add 10 (k1 + (k2 + 2)) lp_reset).
-    2: { rewrite lp_run_setup. exact P10_halted. }
-    rewrite lp_run_setup.
-    rewrite (lp_run_add k1 (k2 + 2) P10).
-    2: { rewrite Hrun1. exact (lf_halted Hfr1). }
-    rewrite Hrun1.
-    rewrite (lp_run_add k2 2 X1).
-    2: { rewrite Hrun2. exact (lf_halted Hfr2). }
-    rewrite Hrun2.
-    exact Hrun3.
-  - split; [exact Hpc3|].
-    split; [exact Hhalt3|].
-    split; [exact Hr11|].
-    split.
-    + exact Hcfinal.
-    + split.
-      * rewrite Hcfinal. exact initial_final_state.
-      * split; [rewrite Hcfinal; exact initial_final_head|
-                 rewrite Hcfinal; exact initial_final_halted].
+  - exact Hfr2.
+  - split.
+    + rewrite (lp_run_add 10 (k1 + (k2 + 2)) lp_reset).
+      2: { rewrite lp_run_setup. exact P10_halted. }
+      rewrite lp_run_setup.
+      rewrite (lp_run_add k1 (k2 + 2) P10).
+      2: { rewrite Hrun1. exact (lf_halted Hfr1). }
+      rewrite Hrun1.
+      rewrite (lp_run_add k2 2 X1).
+      2: { rewrite Hrun2. exact (lf_halted Hfr2). }
+      rewrite Hrun2.
+      exact Hrun3.
+    + split; [exact Hpc3|].
+      split; [exact Hhalt3|].
+      split; [exact Hr11|].
+      split.
+      * exact Hcfinal.
+      * split.
+        -- rewrite Hcfinal. exact initial_final_state.
+        -- split; [rewrite Hcfinal; exact initial_final_head|
+                   rewrite Hcfinal; exact initial_final_halted].
 Qed.
-
-Print Assumptions first_body_run.
-Print Assumptions fixture_run100.

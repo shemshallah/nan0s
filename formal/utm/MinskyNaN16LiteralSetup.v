@@ -234,6 +234,10 @@ Lemma P10_p99 :
   word_payload (mem_get (lp_mem P10) 99) = N.of_nat tape_lo.
 Proof. vm_compute. reflexivity. Qed.
 
+Lemma P10_p103 :
+  word_payload (mem_get (lp_mem P10) 103) = N.of_nat 7.
+Proof. vm_compute. reflexivity. Qed.
+
 Lemma P10_p102 :
   word_payload (mem_get (lp_mem P10) 102) = 0%N.
 Proof. vm_compute. reflexivity. Qed.
