@@ -83,9 +83,14 @@ hexbin() { # hexbytes count
 Z32=$(printf '%064d' 0)
 # Pass 1: header + table with zero root/tag/OTS fields.  Root is
 # SHA-256(manifest[0..0xE7]); OTS key/signature fields start at 0xE8.
-gawk -f tools/manifest_mk.awk -v HB="$HB" -v HK="$HK" -v HG="$HG" \
-  -v GSZ="$GSZ" -v BID="$BID" -v ROOT="$Z32" -v TAG="$Z32" \
-  -v KID="$Z32" -v PK="$Z32" -v SIG="$(printf '%04288d' 0)" > "$T/m0.bin"
+ZERO_SIG=$(printf '%04288d' 0)
+GSZHEX=$(printf '%08x' "$GSZ")
+BID_LE=$(printf '%s' "$BID" | sed 's/\(..\)\(..\)\(..\)\(..\)/\4\3\2\1/')
+GSZ_LE=$(printf '%s' "$GSZHEX" | sed 's/\(..\)\(..\)\(..\)\(..\)/\4\3\2\1/')
+{
+  printf '%s\n' "$BID_LE" "$HB" "$HK" "$HG" "$GSZ_LE" "$Z32" "$Z32" "$Z32" "$Z32" "$ZERO_SIG"
+} > "$T/f0.txt"
+sh tools/manifest_nan.sh "$T/f0.txt" "$T/m0.bin"
 [ "$(wc -c < "$T/m0.bin")" -eq "$MANSZ" ] || {
   echo "manifest_build: manifest is not $MANSZ bytes" >&2; exit 1; }
 ROOT=$(dd if="$T/m0.bin" bs=1 count=232 status=none | sha256sum | awk '{print $1}')
@@ -107,9 +112,10 @@ INNER=$(sha256sum "$T/in.bin" | awk '{print $1}')
 { hexbin "$KOPAD" 64; hexbin "$INNER" 32; } > "$T/out.bin"
 TAG=$(sha256sum "$T/out.bin" | awk '{print $1}')
 
-gawk -f tools/manifest_mk.awk -v HB="$HB" -v HK="$HK" -v HG="$HG" \
-  -v GSZ="$GSZ" -v BID="$BID" -v ROOT="$ROOT" -v TAG="$TAG" \
-  -v KID="$KID" -v PK="$PK" -v SIG="$SIG" > "$T/manifest.bin"
+{
+  printf '%s\n' "$BID_LE" "$HB" "$HK" "$HG" "$GSZ_LE" "$ROOT" "$TAG" "$KID" "$PK" "$SIG"
+} > "$T/f1.txt"
+sh tools/manifest_nan.sh "$T/f1.txt" "$T/manifest.bin"
 [ "$(wc -c < "$T/manifest.bin")" -eq "$MANSZ" ] || {
   echo "manifest_build: final manifest is not $MANSZ bytes" >&2; exit 1; }
 

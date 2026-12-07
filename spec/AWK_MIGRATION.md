@@ -59,7 +59,10 @@ shell-only argument/data packer (or a native packer), not Python.
   variant whose output is directly `--dump-bytes`-compatible; it matches the
   same reference.  `nan_cli --load-bytes` now stages raw text into guest
   memory, and `manifest_cli_nan_gate` proves loaded hex fields -> 4096-byte
-  manifest in one run (423,933 steps).
+  manifest in one run (423,933 steps).  `tools/manifest_build.sh` now calls
+  `tools/manifest_nan.sh` for both manifest passes; the manifest region and
+  the full image are byte-identical to the old gawk path.  The remaining
+  gawk in that script is `hexbin` and small text filters.
 - `hex.nas`: NaN-native hex text <-> byte codec (whitespace-tolerant parse,
   lowercase emit); `hex_nan_gate` round-trips a 32-byte key.  This is the
   input adapter for runtime OTS and manifest fields.
