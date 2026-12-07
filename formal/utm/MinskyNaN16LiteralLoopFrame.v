@@ -324,10 +324,11 @@ Proof.
     + rewrite (address_step_head c e Hah Hfind), Hahd.
       symmetry. apply (BodyNewHead_Z e head K Hin (lf_head_pos Hfr)).
     + rewrite Hmem.
-      rewrite (BodyMem_payload99 L head
-        (8 * a_state c + a_tape c (a_head c))
-        (BodyNewHead (e_move e) head) (e_halt e) Hwf Hhead).
-      exact (lf_p99 Hfr).
+      transitivity (word_payload (mem_get (lp_mem L) 99)).
+      * apply (BodyMem_payload99 L head
+          (8 * a_state c + a_tape c (a_head c))
+          (BodyNewHead (e_move e) head) (e_halt e) Hwf Hhead).
+      * exact (lf_p99 Hfr).
     + rewrite H102, (address_step_halted c e Hah Hfind), Hhalt.
       reflexivity.
     + intros i Hi. rewrite Hmem.
