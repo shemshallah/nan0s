@@ -2045,28 +2045,36 @@ sgp_out:
 smol_forward1:
   ST r15,r14,0
   ADD r14,r14,r13
-  ST r1,r0,#SMOL_SCR+170
-  ST r2,r0,#SMOL_SCR+171
+  ST r1,r0,#SMOL_SCR+201
+  ST r2,r0,#SMOL_SCR+202
+  LA r3,#SMOL_NATIVE_OK
+  CMP r3,r0
+  JMP[EQ] @smf_ktab_skip
   CALL @nq_ktab_init
-  LD r1,r0,#SMOL_SCR+170
+smf_ktab_skip:
+  LD r1,r0,#SMOL_SCR+201
   CALL @smol_embed_row
   CMP r1,r0
   JMP[NE] @smf_fail
-  ST r0,r0,#SMOL_SCR+172
+  ST r0,r0,#SMOL_SCR+200
+  MOVI r1,101
+  CALL @smf_dbg
 smf_l:
-  LD r1,r0,#SMOL_SCR+172
+  LD r1,r0,#SMOL_SCR+200
   MOVI r2,30
   CMP r1,r2
   JMP[GE] @smf_ld
   CALL @smol_layer_step
   CMP r1,r0
   JMP[NE] @smf_fail
-  LD r1,r0,#SMOL_SCR+172
+  LD r1,r0,#SMOL_SCR+200
   ADD r1,r1,r13
-  ST r1,r0,#SMOL_SCR+172
+  ST r1,r0,#SMOL_SCR+200
   JMP @smf_l
 
 smf_ld:
+  MOVI r1,76
+  CALL @smf_dbg
   LA r1,#SMOL_X
   LA r2,#SMOL_PLAN
   LD r2,r2,#SMOL_O_OUTNORM
@@ -2076,29 +2084,51 @@ smf_ld:
   CALL @nmod_rmsnorm
   CMP r1,r0
   JMP[NE] @smf_fail
+  MOVI r1,78
+  CALL @smf_dbg
 
   LA r1,#SMOL_PLAN
   LD r1,r1,#SMOL_O_EMBD
   MOVI r2,49152
   MOVI r3,18
   LA r4,#SMOL_XNORM
-  LD r5,r0,#SMOL_SCR+171
+  LD r5,r0,#SMOL_SCR+202
   MOVI r6,9
   LA r7,@nq8_dot32
   CALL @nq_gemv_n
   CMP r1,r0
   JMP[NE] @smf_fail
+  MOVI r1,81
+  CALL @smf_dbg
 
-  LD r1,r0,#SMOL_SCR+171
+  LD r1,r0,#SMOL_SCR+202
   MOVI r2,49152
   CALL @nmod_argmax
   MOVI r2,0
   CMP r1,r2
   JMP[LT] @smf_fail
+  MOVI r1,65
+  CALL @smf_dbg
   JMP @smf_out
 smf_fail:
+  MOVI r1,70
+  CALL @smf_dbg
   LA r1,0xFFFFFFFF
 smf_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+smf_dbg:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#SMOL_SCR+203
+  LA r2,#SMOL_NATIVE_OK
+  CMP r2,r0
+  JMP[NE] @smf_dbg_d
+  LD r1,r0,#SMOL_SCR+203
+  PUTC r1
+smf_dbg_d:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
