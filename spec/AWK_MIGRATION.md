@@ -55,7 +55,9 @@ shell-only argument/data packer (or a native packer), not Python.
 - `manifest_mk.awk` runtime fields: `src/lib/manifest.nas` emits the full
   4096-byte header/table/key/root/tag/signature layout from a 2360-byte
   field block; `manifest_nan_gate` matches the existing 4096-byte reference
-  (109,725 steps).  `manifest_build.sh` wiring remains.
+  (109,725 steps).  `src/lib/manifest_bytes.nas` is the byte-addressed
+  variant whose output is directly `--dump-bytes`-compatible; it matches the
+  same reference.  `manifest_build.sh` wiring remains.
 - `hex.nas`: NaN-native hex text <-> byte codec (whitespace-tolerant parse,
   lowercase emit); `hex_nan_gate` round-trips a 32-byte key.  This is the
   input adapter for runtime OTS and manifest fields.
