@@ -160,8 +160,7 @@ Proof.
   destruct Hrest as [Hr15Y Hrest].
   destruct Hrest as [HmemY Hrest].
   destruct Hrest as [HlenY Hrest].
-  destruct Hrest as [Hr0Y Hrest].
-  destruct Hrest as [H13Y Hrest].
+  destruct Hrest as [Hr0Y H13Y].
   exists (2 + 2), Y. split.
   - rewrite (lp_run_add 2 2 X).
     2: { rewrite Hrun2. exact Hhalt2. }
