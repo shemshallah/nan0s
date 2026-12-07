@@ -15,8 +15,8 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `manifest_mk.awk` | 84 | 7 | 4096-byte signed manifest emit | 2 (runtime fields: `src/lib/manifest.nas`) |
 | `mkproof_flat.awk` | 89 | 1 | harness + source proof image | 3 (superseded by in-guest nasm0 proofs) |
 | `nnuma_import.awk` | 106 | 5 | firmware table import | 2 (decoded builder done: `src/lib/nnuma_import.nas`) |
-| `a64.awk` | 159 | 7 | A64 assembler | 5 |
-| `tools/a64.awk` | 159 | 7 | duplicate A64 assembler | 5 |
+| `a64.awk` | 159 | 7 | A64 assembler | 5 (done: `src/prog/a64asm.nas`) |
+| `tools/a64.awk` | 159 | 7 | duplicate A64 assembler | 5 (done: `src/prog/a64asm.nas`) |
 | `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 (hex CLI proof: `src/lib/ots.nas` + `src/lib/hex.nas`) |
 | `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 |
 | `mkimg.awk` | 225 | 63 | image packer / core seed | 4 (NOTOC done; museum cart path dropped, program-file store TBD) |
@@ -128,9 +128,10 @@ shell-only argument/data packer (or a native packer), not Python.
    The museum cartridge/TOC/title/seal path is removed from the plan.  The
    remaining work is a generic program-file store (naming/format TBD), plus
    the A64 kernel window and class table.
-5. **Assemblers.** `src/prog/a64asm.nas` is the NaN replacement for
-   `a64.awk` (byte output protocol documented in the file); it still needs a
-   differential gate and build wiring.  `nmk.awk` remains last.  They are the
+5. **Assemblers.** `src/prog/a64asm.nas` is byte-identical to `a64.awk` on
+   `src/native/kan16_a64.xa64` (`a64asm_gate`, 4,640 bytes).  `a64_run.sh`
+   still calls the host assembler and needs wiring to the NaN artifact.
+   `nmk.awk` remains last.  They are the
    largest state machines and the ones the bootstrap most depends on; the
    certified scan proof must cover the full pattern engine before removal.
 
