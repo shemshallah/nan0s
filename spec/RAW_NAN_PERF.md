@@ -622,3 +622,19 @@ portable scalar path.  The load/encoder/generation path executes, but the
 portable scalar model currently emits EOS instead of the answer; the
 native A64 path remains the working demo.  Next step is comparing the
 scalar vs native hidden states to locate the numerical/layout difference.
+
+## Portable scalar layout blocker (2026-12-06)
+
+The portable scalar path now runs (the `smol_forward1` stack/link collision
+is fixed), but its logits are wrong: token 36482 instead of native 28 /
+f32 260.  Root cause: `smol_prepare` packs the arena in the A64-native
+layout (80-byte Q4_0, 96-byte Q4_1, 144-byte Q8_0 chunks), while the
+scalar `nq4_dot32` / `nq4_1_dot32` / `nq8_dot32` still expect the legacy
+GGUF block layout (18/20/34 bytes per 32 weights).  The scalar stages
+return success but consume misaligned weights.
+
+Fix options: (1) scalar packing mode in `smol_prepare` for
+`SMOL_NATIVE_OK=0`, using the legacy blocks and dots; (2) new scalar dots
+that consume the native 80/96/144-byte chunks; or (3) implement
+`CODELEN`/`EXECN` in the portable C VM so it can run the native kernels.
+The native A64 path remains correct: `The capital of France is Paris`.
