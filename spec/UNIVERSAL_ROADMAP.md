@@ -147,3 +147,16 @@ the legacy converter + scalar dot and the oracle.  The 3-4x factor points
 at the f16->f32 scale word or the legacy block word layout, not the
 attention math.  Reproducer: `src/tests/smol_scalar_layer0_dump.nas` plus
 `nmod_smol_seq_oracle ... 1 xo.bin 2`.
+
+## Scalar MLP isolation (2026-12-06)
+
+- GQA-only scalar `SMOL_X` vs oracle `stage=1`: max diff **0.40**
+  (values 0.1-0.4), so attention/RMSNorm/RoPE are close.
+- Full layer vs oracle `stage=2`: max diff **146.7**, so the error is
+  introduced by the **MLP/SwiGLU** stage.
+- Verified correct: C-VM `FEXP` (`expf`), Q4_1 dot formula
+  (`d*nibble + m`), Q4_0 low/high nibble passes, Q8 sign extension,
+  legacy converter scale/payload words.
+- Next: dump the SwiGLU gate buffer after `nmod_swiglu` and compare to
+  the oracle's gate (add a gate dump), then check the down-projection
+  GEMV.  Reproducer: `src/tests/smol_scalar_gqa_dump.nas`.
