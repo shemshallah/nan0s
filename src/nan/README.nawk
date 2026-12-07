@@ -24,6 +24,9 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `nmkfs_test.nan` / `nflat_nmkfs.nan` — the NaNFS image builder
   (`src/lib/nmkfs.nas`) matches the host 25,088-byte image, and the full
   `nflat -> nmkfs` pipeline runs in one guest.
+- `nbundle_test.nan` / `nbundle_norm.nan` — the nhost bundle writer
+  (`src/lib/nbundle.nas`) matches the host bundle and normalizes/dedups
+  `./`, `..` and repeated includes.
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.

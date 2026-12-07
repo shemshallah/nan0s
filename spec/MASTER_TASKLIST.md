@@ -1361,8 +1361,11 @@ Associative tables are payload-keyed entries, no string hashing.
    `.include`, comment stripping, quotes/backslashes and CRLF.  `nflat_gate`
    matches the host output on the nawk graph (23,874 characters, 2,089,685
    steps) and a nested/edge fixture (164 characters, 19,296 steps), with the
-   expected text embedded in the gate artifacts.
-3. [~] Replace `mkimg.awk`, `nhost_bundle.awk`, `manifest_mk.awk`,
+   expected text embedded in the gate artifacts.  `nhost_bundle.awk` is also
+   ported (`src/lib/nbundle.nas`): DFS pre-order, verbatim text, `./`/`..`
+   normalization and dedup; `nbundle_gate` matches 29,453 characters plus a
+   normalize/dedup edge fixture.
+3. [~] Replace `mkimg.awk`, `manifest_mk.awk`,
    `nnuma_import.awk` with NaN-Awk programs and byte-compare their output
    against the current fixtures.  `manifest_mk` is byte-identical on a
    fixed vector (`nawk_manifest_gate`); `nmkfs.awk` is ported to

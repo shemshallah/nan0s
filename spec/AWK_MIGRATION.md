@@ -11,7 +11,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `sweep_patch.awk` | 24 | 0 | unused patch sweeper | delete/ignore |
 | `nmkfs.awk` | 15 | 2 | text -> NaNFS image escapes | 3 (done: `src/lib/nmkfs.nas`) |
 | `nflat.awk` | 16 | 6 | flatten `.include`, strip comments | 1 (done: `src/lib/nflat.nas`) |
-| `nhost_bundle.awk` | 48 | 7 | reachable include bundle | 3 |
+| `nhost_bundle.awk` | 48 | 7 | reachable include bundle | 1/3 (done: `src/lib/nbundle.nas`) |
 | `manifest_mk.awk` | 84 | 7 | 4096-byte signed manifest emit | 2 (fixed-vector port proven) |
 | `mkproof_flat.awk` | 89 | 1 | harness + source proof image | 3 |
 | `nnuma_import.awk` | 106 | 5 | firmware table import | 2 |
@@ -54,6 +54,11 @@ shell-only argument/data packer (or a native packer), not Python.
   characters, 2,089,685 steps) and on a nested/edge fixture (164 characters,
   19,296 steps); both fixtures embed the expected text, so the gate needs no
   gawk/dd/cmp.
+- `nhost_bundle.awk`: `src/lib/nbundle.nas` walks the file table in DFS
+  pre-order, emits `;@MAIN`/`;@FILE` sections verbatim, and normalizes
+  `./`/`..` paths before dedup.  `nbundle_gate` matches the host bundle on
+  the nawk graph (29,453 characters, 2,093,413 steps) and a
+  normalize/dedup edge fixture (268 characters, 23,996 steps).
 - `nmkfs.awk`: `src/lib/nmkfs.nas` builds the NaNFS image (superblock,
   bitmap, 4-chars/word text, NUL padding) as little-endian 32-bit words.
   `nmkfs_gate` matches the host image byte-for-byte on a 25,088-byte image
@@ -67,11 +72,11 @@ shell-only argument/data packer (or a native packer), not Python.
 
 ## Stages
 
-1. **Small line/include filters.** `nflat.awk` is ported:
-   `src/lib/nflat.nas` takes a table of named files and reproduces the host
-   flattener exactly, including nested and duplicate includes, CRLF, comments
-   outside quotes, and escaped quotes/backslashes.  `nhost_bundle.awk` still
-   needs the same file table plus the `;@FILE` bundle writer.
+1. **Small line/include filters.** `nflat.awk` and `nhost_bundle.awk` are
+   ported.  `src/lib/nflat.nas` reproduces the host flattener exactly
+   (nested/duplicate includes, CRLF, comments outside quotes, escaped
+   quotes/backslashes).  `src/lib/nbundle.nas` emits the `;@FILE` bundle with
+   path normalization and dedup.
 2. **Pure data transforms.** `manifest_mk.awk`, `nnuma_import.awk`,
    `acpi_fixture.awk`, `ots.awk` read structured records and emit bytes.
    `AWK_EMIT32` already covers the output side; add hex/byte input helpers
