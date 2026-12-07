@@ -1046,14 +1046,35 @@ Those are already covered by the cached 21025-step evaluation; the
 formal connection from this pc-7 state to that cache is the next
 obligation (exact fuel alignment or a symbolic self-test/puts proof).
 
+## First main self-test check (kernel-checked)
+
+`MinskyNaN16LiteralSelfTest.v` starts the main-program self-test from
+a pc-7 state with `payload 100 = 2` and the usual code/register
+invariants:
+
+    dec7 .. dec10
+      the four instruction decodes at pc 7..10;
+    lp_step_decode
+      a decoded instruction is the actual lp_step;
+    selftest_state_check
+      LD 1 0 100; MOVI 2 2; CMP 1 2; JMP pNE 96
+      reaches pc 11 with r1 = r2 = 2, r0 = 0, r13 = 1,
+      unchanged memory, CodeOKm and length 16.
+
+The state-cell comparison therefore passes and control continues to
+the head check at pc 11.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
   `fixture_run100`).
 - The return to pc 7 is now closed (`ret_to_main`, `loop_exit_to_main`,
   `fixture_run100_pc7`).
-- Connect the pc-7 state to the cached 778-step self-test/puts tail (or
-  prove that tail symbolically) and derive the published PASS output.
+- The first state comparison is now closed (`selftest_state_check`).
+- Prove the pc 11 head comparison, then the 8-instruction pc18 loop
+  over 73 cells using `lf_window` + `lf_pad`.
+- Connect the resulting pc-26 state to the puts block and derive the
+  published PASS output.
 - The one-step zipper bridge is now closed
   (`body_iter_run_zip`, `body_iter_run_zip_indexed`).
 - Instantiate the run100 loop with the strengthened invariant and
