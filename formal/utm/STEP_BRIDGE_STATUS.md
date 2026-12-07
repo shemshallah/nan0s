@@ -977,11 +977,52 @@ The remaining setup obligation is exactly the initial pc-32 frame:
 the literal prologue (`lp_reset` through the first body call) must
 produce it.
 
+## Concrete fixture setup and run100 (kernel-checked)
+
+`MinskyNaN16LiteralSetup.v` defines the ten-instruction prologue
+`P0 .. P10` and proves:
+
+    CodeOKm_reset, reset_table_all, reset_window
+      the reset image decodes to fixture_prog_full, realizes all 184
+      table rows, and carries the 128-shifted tape window;
+    setup_mem
+      the four control-cell writes 100 := 5, 101 := 166, 102 := 0,
+      103 := 7;
+    lp_mem_setup
+      lp_mem P10 = setup_mem;
+    MemP_wf_setup, CodeOKm_setup, TableRowInv_setup, WindowTape_setup
+      the same invariants after the four writes;
+    P10_pc/payload/register lemmas and
+    lp_run_setup : lp_run 10 lp_reset = P10.
+
+`MinskyNaN16LiteralFixture.v` closes the first body call:
+
+    initial_tape_lt8
+      every source cell of initial_address_config is below 8;
+    first_body_run
+      from P10 (state 5, head 166, shift 128), the first scan/action
+      call returns a pc-32 LoopFrame with counter 100 and configuration
+      address_step initial_address_config;
+    fixture_run100
+      from lp_reset, after the 10-instruction prologue, the first body
+      call, the remaining 99 iterations and the counter exit:
+
+        lp_pc X = 34,
+        lp_halted X = false,
+        r11 = 0,
+        c' = address_run 100 address_step_indexed initial_address_config,
+        a_state c' = 2, a_head c' = 38, a_halted c' = false.
+
+This instantiates `body_run100_exit` on the concrete image.  The literal
+executor now follows the published 100-step abstract trace up to the
+pc-34 return, with no setup hypothesis left.
+
 ## Remaining work
 
-- Establish the initial pc-32 frame from `lp_reset` and the literal
-  prologue (counter 101, head 166, shift 128), then instantiate
-  `body_run100_exit` on the concrete image.
+- The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
+  `fixture_run100`).
+- Continue from pc 34 through the self-test and `puts` block, and
+  connect the final output to the published PASS string.
 - The one-step zipper bridge is now closed
   (`body_iter_run_zip`, `body_iter_run_zip_indexed`).
 - Instantiate the run100 loop with the strengthened invariant and
