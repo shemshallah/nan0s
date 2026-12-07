@@ -21,6 +21,9 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `nflat_test.nan` / `nflat_nested.nan` — the NaN-native `.include`
   flattener (`src/lib/nflat.nas`) matches the host output on the nawk graph
   (23,874 characters) and on nested/duplicate/CRLF/quote edges.
+- `nmkfs_test.nan` / `nflat_nmkfs.nan` — the NaNFS image builder
+  (`src/lib/nmkfs.nas`) matches the host 25,088-byte image, and the full
+  `nflat -> nmkfs` pipeline runs in one guest.
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.

@@ -1365,7 +1365,10 @@ Associative tables are payload-keyed entries, no string hashing.
 3. [~] Replace `mkimg.awk`, `nhost_bundle.awk`, `manifest_mk.awk`,
    `nnuma_import.awk` with NaN-Awk programs and byte-compare their output
    against the current fixtures.  `manifest_mk` is byte-identical on a
-   fixed vector (`nawk_manifest_gate`); dynamic args/build wiring remain.
+   fixed vector (`nawk_manifest_gate`); `nmkfs.awk` is ported to
+   `src/lib/nmkfs.nas` and the `nflat -> nmkfs` pipeline builds a 25,088-byte
+   image byte-exactly in one guest (`nmkfs_gate`).  Dynamic args/build
+   wiring remain for the manifest.
 4. [ ] Replace the assembler front end (`nmk.awk`) and `a64.awk` last; they
    are the largest state machines and need the certified scan proof before
    the host awk is removed.
