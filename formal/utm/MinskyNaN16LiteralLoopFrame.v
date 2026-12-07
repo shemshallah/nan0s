@@ -278,7 +278,10 @@ Proof.
   { intros i Hi. rewrite CallState_mem, (TestState_mem L).
     apply (lf_table Hfr). exact Hi. }
   assert (Hin : In e minsky_entries).
-  { eapply fixture_entry_in; eassumption. }
+  { eapply fixture_entry_in.
+    - exact (lf_state Hfr).
+    - apply (lf_sym Hfr (a_head c)).
+    - exact Hfind. }
   assert (Hnh : (N.of_nat (BodyNewHead (e_move e) head) < 2 ^ 32)%N)
     by (apply BodyNewHead_lt_two32; assumption).
   destruct (body_step_memory (CallState (TestState L)) c K head e
