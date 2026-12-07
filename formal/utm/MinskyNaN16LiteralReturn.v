@@ -216,7 +216,8 @@ Proof.
            ++ rewrite HmemY, Hx, (TestState_mem X2).
               exact (lf_p103 Hfr2).
            ++ split.
-              ** rewrite HmemY, Hx, (TestState_mem X2).
+              ** change (CodeOKm (lp_mem Y)).
+                 rewrite HmemY, Hx, (TestState_mem X2).
                  change (CodeOK X2). exact (lf_code Hfr2).
               ** exact HlenY.
 Qed.
