@@ -2043,19 +2043,17 @@ sgp_out:
 ; ---------------------------------------------------------------------------
 ; smol_forward1:
 smol_forward1:
-  ST r15,r14,0
-  ADD r14,r14,r13
-  LA r3,0x037A9000
-  ST r1,r3,0
-  LA r3,0x037A9001
-  ST r2,r3,0
+  LA r3,0x037A9002
+  ST r15,r3,0
   LA r3,#SMOL_NATIVE_OK
   CMP r3,r0
   JMP[EQ] @smf_no_ktab
+  LA r3,0x037A9000
+  ST r1,r3,0
   CALL @nq_ktab_init
-smf_no_ktab:
   LA r3,0x037A9000
   LD r1,r3,0
+smf_no_ktab:
   CALL @smol_embed_row
   CMP r1,r0
   JMP[NE] @smf_fail
@@ -2088,15 +2086,13 @@ smf_ld:
   MOVI r2,49152
   MOVI r3,18
   LA r4,#SMOL_XNORM
-  LA r5,0x037A9001
-  LD r5,r5,0
+  LA r5,#SMOL_LOGITS
   MOVI r6,9
   LA r7,@nq8_dot32
   CALL @nq_gemv_n
   CMP r1,r0
   JMP[NE] @smf_fail
-  LA r5,0x037A9001
-  LD r1,r5,0
+  LA r1,#SMOL_LOGITS
   MOVI r2,49152
   CALL @nmod_argmax
   MOVI r2,0
@@ -2106,6 +2102,6 @@ smf_ld:
 smf_fail:
   LA r1,0xFFFFFFFF
 smf_out:
-  SUB r14,r14,r13
-  LD r15,r14,0
+  LA r3,0x037A9002
+  LD r15,r3,0
   RET
