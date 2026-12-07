@@ -12,7 +12,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `nmkfs.awk` | 15 | 2 | text -> NaNFS image escapes | 3 |
 | `nflat.awk` | 16 | 6 | flatten `.include`, strip comments | 1 (needs FS recursion) |
 | `nhost_bundle.awk` | 48 | 7 | reachable include bundle | 3 |
-| `manifest_mk.awk` | 84 | 7 | 4096-byte signed manifest emit | 2 (pure binary emit) |
+| `manifest_mk.awk` | 84 | 7 | 4096-byte signed manifest emit | 2 (fixed-vector port proven) |
 | `mkproof_flat.awk` | 89 | 1 | harness + source proof image | 3 |
 | `nnuma_import.awk` | 106 | 5 | firmware table import | 2 |
 | `a64.awk` | 159 | 7 | A64 assembler | 5 |
@@ -21,6 +21,13 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 |
 | `mkimg.awk` | 225 | 63 | image packer / core seed | 4 |
 | `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (last) |
+
+## Proven ports
+
+- `manifest_mk.awk`: `src/tests/nawk_manifest_test.nas` +
+  `tools/nawk_manifest_gate.sh` emit 4096 bytes byte-identical to the host
+  awk reference on a fixed vector (48,058 guest steps).  `manifest_build.sh`
+  still calls gawk until dynamic argument injection lands.
 
 ## Stages
 

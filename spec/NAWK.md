@@ -154,6 +154,17 @@ dispatches.  The scan/match path is the same hit/miss shape certified in
 
 All fourteen run in 35,209 guest steps on `nan_cli`.
 
+## Host-tool port: `manifest_mk`
+
+`src/tests/nawk_manifest_test.nas` emits the full 4096-byte product manifest
+from payload arguments (digests, key id, public key, root, tag, signature).
+`tools/nawk_manifest_gate.sh` byte-compares it against
+`tools/manifest_mk.awk` on a fixed vector: **4096/4096 bytes identical**,
+48,058 guest steps.
+
+`manifest_build.sh` still calls `gawk` until dynamic argument injection and
+the OTS field wiring move into the NaN-Awk path.
+
 ## Replacement order
 
 1. Engine + fixtures (done).
