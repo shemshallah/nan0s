@@ -382,21 +382,43 @@ Proof.
   split; [exact Hpc3|].
   split; [exact Hhalt3|].
   split.
-  - unfold V3, V2, V1.
-    rewrite lp_exec_movi_regN_eq by (rewrite Hlen; lia). reflexivity.
+  - unfold V3.
+    rewrite (lp_exec_movi_regN_neq (V2 Y) 5 73 3) by lia.
+    unfold V2.
+    rewrite (lp_exec_movi_regN_neq (V1 Y) 4 1576 3) by lia.
+    unfold V1.
+    rewrite (lp_exec_movi_regN_eq (U4 Y) 3 4224)
+      by (rewrite Hlen; lia).
+    reflexivity.
   - split.
-    + unfold V3, V2, V1.
-      rewrite lp_exec_movi_regN_neq by lia.
-      rewrite lp_exec_movi_regN_eq by (rewrite Hlen; lia). reflexivity.
+    + unfold V3.
+      rewrite (lp_exec_movi_regN_neq (V2 Y) 5 73 4) by lia.
+      unfold V2.
+      rewrite (lp_exec_movi_regN_eq (V1 Y) 4 1576)
+        by (unfold V1; rewrite lp_exec_reg_length; rewrite Hlen; lia).
+      reflexivity.
     + split.
-      * unfold V3, V2, V1.
-        rewrite lp_exec_movi_regN_eq by (rewrite Hlen; lia). reflexivity.
+      * unfold V3.
+        rewrite (lp_exec_movi_regN_eq (V2 Y) 5 73)
+          by (unfold V2; unfold V1; repeat rewrite lp_exec_reg_length;
+              rewrite Hlen; lia).
+        reflexivity.
       * split.
-        -- unfold V3, V2, V1.
-           repeat rewrite lp_exec_movi_regN_neq by lia. exact Hr0.
+        -- unfold V3.
+           rewrite (lp_exec_movi_regN_neq (V2 Y) 5 73 0) by lia.
+           unfold V2.
+           rewrite (lp_exec_movi_regN_neq (V1 Y) 4 1576 0) by lia.
+           unfold V1.
+           rewrite (lp_exec_movi_regN_neq (U4 Y) 3 4224 0) by lia.
+           exact Hr0.
         -- split.
-           ++ unfold V3, V2, V1.
-              repeat rewrite lp_exec_movi_regN_neq by lia. exact Hr13.
+           ++ unfold V3.
+              rewrite (lp_exec_movi_regN_neq (V2 Y) 5 73 13) by lia.
+              unfold V2.
+              rewrite (lp_exec_movi_regN_neq (V1 Y) 4 1576 13) by lia.
+              unfold V1.
+              rewrite (lp_exec_movi_regN_neq (U4 Y) 3 4224 13) by lia.
+              exact Hr13.
            ++ split.
               ** unfold V3, V2, V1. reflexivity.
               ** split.
