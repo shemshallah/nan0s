@@ -19,7 +19,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `tools/a64.awk` | 159 | 7 | duplicate A64 assembler | 5 |
 | `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 (hex CLI proof: `src/lib/ots.nas` + `src/lib/hex.nas`) |
 | `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 |
-| `mkimg.awk` | 225 | 63 | image packer / core seed | 4 (NOTOC done: `src/lib/mkimg.nas`) |
+| `mkimg.awk` | 225 | 63 | image packer / core seed | 4 (NOTOC done; museum cart path dropped, program-file store TBD) |
 | `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (last) |
 
 ## Purity requirement (2026-12-07)
@@ -95,12 +95,9 @@ shell-only argument/data packer (or a native packer), not Python.
   and guest `.nan`, emits the 66,048-byte boot/kernel window (LMAX patched at
   504..507) and the 8*LMAX-byte guest region with the far/payload/near word
   layout.  `mkimg_gate` matches the host image byte-for-byte (5,139,510
-  steps).  The cartridge seal primitive is ported to `src/lib/mkseal.nas`
-  (FNV-1a A/B over payload/bswap32 plus the rotl4 class chain) and matches
-  the host fixed vector (`mkseal_nan_gate`).  Simplified cartridges
-  (`SLOT:FILE:TITLE`, year/hall/badge zero) now store, pack titles and emit
-  TOC entries in `src/lib/mkcart.nas` (`mkcart_nan_gate`, 340 steps).
-  `carts.txt` line parsing and boot/service records remain.
+  steps).  The museum cartridge/TOC/title/seal path is dropped; the
+  remaining image-layout work is a plain program-file store (name/format
+  TBD), with no catalog metadata.
 - `nmkfs.awk`: `src/lib/nmkfs.nas` builds the NaNFS image (superblock,
   bitmap, 4-chars/word text, NUL padding) as little-endian 32-bit words.
   `nmkfs_gate` matches the host image byte-for-byte on a 25,088-byte image
@@ -127,10 +124,10 @@ shell-only argument/data packer (or a native packer), not Python.
    flattening, word emission, and layout placement.  `nmkfs.awk` is ported:
    `src/lib/nmkfs.nas` reproduces the host image and composes with `nflat` in
    one guest.
-4. **`mkimg` full path.**  The NOTOC gold+guest path is ported.  The
-   63-reference seed path still needs cartridges, TOC/titles, boot/service
-   records and the FNV/rotl seals; the A64 kernel window and class table are
-   part of the same packer.
+4. **`mkimg` program-file path.**  The NOTOC gold+guest path is ported.
+   The museum cartridge/TOC/title/seal path is removed from the plan.  The
+   remaining work is a generic program-file store (naming/format TBD), plus
+   the A64 kernel window and class table.
 5. **Assemblers.** `a64.awk` (two copies) and `nmk.awk` last.  They are the
    largest state machines and the ones the bootstrap most depends on; the
    certified scan proof must cover the full pattern engine before removal.

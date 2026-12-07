@@ -1375,7 +1375,8 @@ Associative tables are payload-keyed entries, no string hashing.
    `--dump-bytes`); the resulting image is byte-identical to the gawk path.
    `mkimg.awk`'s NOTOC
    gold+guest path is ported to `src/lib/mkimg.nas` and matches the host
-   66,048-byte boot plus 8*LMAX guest bytes (`mkimg_gate`).  Dynamic
+   66,048-byte boot plus 8*LMAX guest bytes (`mkimg_gate`).  The museum
+   cartridge/TOC path is dropped; a plain program-file store is TBD.  Dynamic
    args/build wiring remain for the manifest.
 4. [ ] Replace the assembler front end (`nmk.awk`) and `a64.awk` last; they
    are the largest state machines and need the certified scan proof before
