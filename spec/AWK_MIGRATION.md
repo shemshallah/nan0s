@@ -22,6 +22,13 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `mkimg.awk` | 225 | 63 | image packer / core seed | 4 |
 | `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (last) |
 
+## Purity requirement (2026-12-07)
+
+No POSIX/gawk/dd in the product path.  The bootstrap target is `nasm0` +
+`nanfs` + `nixsh` from committed `.nan` images; host shell and `nmk.awk` are
+dev-only launchers until that chain replaces them.  Gates may use a host
+launcher only to start the VM, never to transform build data.
+
 ## Build-path constraint
 
 `tools/manifest_build.sh` and `tools/ots_gate.sh` intentionally allow only
@@ -33,9 +40,10 @@ shell-only argument/data packer (or a native packer), not Python.
 ## Proven ports
 
 - `manifest_mk.awk`: `src/tests/nawk_manifest_test.nas` +
-  `tools/nawk_manifest_gate.sh` emit 4096 bytes byte-identical to the host
-  awk reference on a fixed vector (48,058 guest steps).  `manifest_build.sh`
-  still calls gawk until dynamic argument injection lands.
+  `tools/nawk_manifest_gate.sh` emit 4096 bytes and self-check against an
+  embedded reference in NaN code (58,309 guest steps); the gate uses no
+  gawk/dd/cmp.  `manifest_build.sh` still calls gawk until dynamic argument
+  injection and a pure-NaN packer land.
 
 ## Stages
 

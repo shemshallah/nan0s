@@ -1303,6 +1303,10 @@ NaN stream; the certified scan loop is the engine, not a userspace regex
 interpreter.  Spec: `spec/NAWK.md`; host-tool inventory and deletion order:
 `spec/AWK_MIGRATION.md`.
 
+Purity: no POSIX/gawk/dd in the product path.  `nasm0` + `nanfs` + `nixsh`
+from committed `.nan` images are the bootstrap target; host shell and
+`nmk.awk` are dev-only launchers until that chain replaces them.
+
 ### Encoding
 
 The current NaN16 word carries a 32-bit payload.  Use:
@@ -1343,7 +1347,9 @@ Associative tables are payload-keyed entries, no string hashing.
    ingest, binary emit, arguments, LE/BE endian, arithmetic/control,
    block emit, memory/zero).  Gate `nawk_gate`: 120 / 2 / 4 / 2 / error
    / 123 / 60 / 3 / 12 / 287454020 / 1144201745 / 9 / 10 / 1 / 2 / 3 /
-   4660 / 0 / 2, 35,209 guest steps.
+   4660 / 0 / 2, 35,209 guest steps.  Next bootstrap: assemble these tests
+   with `nasm0` from a committed `.nan` image and stage source/output
+   through `nanfs`; no gawk/dd.
 2. [ ] Port the small line-oriented gates first; keep host shell only to
    launch `nan_cli`.
 3. [~] Replace `mkimg.awk`, `nflat.awk`, `manifest_mk.awk`,
