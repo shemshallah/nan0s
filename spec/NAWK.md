@@ -33,6 +33,7 @@ widen the payload without changing the opcode table.
 | `AWK_HALT` | 12 | exit | stop with 0 |
 | `AWK_RMATCH` | 13 | regex | run regex program `arg1`, hit -> `arg2` |
 | `AWK_PRINTCAP` | 14 | `$n` print | print slice `save[2n]..save[2n+1]` |
+| `AWK_EMIT32` | 15 | binary output | write `reg[arg1]` as 4 LE bytes |
 
 ## Regex states (Thompson NFA)
 
@@ -98,7 +99,8 @@ the state set still consumes, giving the longest match for `+`.
 `src/lib/nawk.nas`:
 
     nawk_run r1=program r2=program length r3=record stream
-             r4=literal table r5=regex table r6=class table -> 0/-1
+             r4=literal table r5=regex table r6=class table
+             r7=byte output buffer -> 0/-1
 
 The interpreter fetches one payload, decodes `op/arg1/arg2/flags`, and
 dispatches.  The scan/match path is the same hit/miss shape certified in
@@ -115,8 +117,9 @@ dispatches.  The scan/match path is the same hit/miss shape certified in
 - `awk '/error[0-9]+/ { count++ } END { print count }'` -> `2`
 - `awk '/(error)([0-9]+)/ { print $1; print $2 }'` -> `error`, `123`
 - text ingest `"1 10\n2 20\n3 30\n"` then `sum += $2` -> `60`
+- `AWK_EMIT32` writes `1+2` as four LE bytes -> word `3`
 
-All six run in 25,118 guest steps on `nan_cli`.
+All seven run in 25,880 guest steps on `nan_cli`.
 
 ## Replacement order
 
@@ -128,3 +131,5 @@ All six run in 25,118 guest steps on `nan_cli`.
    wired to the full pattern engine.
 5. Delete host awk from the product build path; CI keeps it only as a
    differential oracle until the NaN-Awk gates are green.
+
+Per-tool line counts, references and stages: `spec/AWK_MIGRATION.md`.

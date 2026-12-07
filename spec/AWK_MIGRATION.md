@@ -1,0 +1,53 @@
+# Host awk migration
+
+Status: NaN-Awk engine covers records, payload-keyed maps, literal match,
+Thompson NFA, captures, text ingest, and binary emit.  Host awk is still the
+bootstrap assembler/packer; the table below is the deletion order.
+
+## Inventory
+
+| Tool | Lines | References | Role | Stage |
+| --- | --- | --- | --- | --- |
+| `sweep_patch.awk` | 24 | 0 | unused patch sweeper | delete/ignore |
+| `nmkfs.awk` | 15 | 2 | text -> NaNFS image escapes | 3 |
+| `nflat.awk` | 16 | 6 | flatten `.include`, strip comments | 1 (needs FS recursion) |
+| `nhost_bundle.awk` | 48 | 7 | reachable include bundle | 3 |
+| `manifest_mk.awk` | 84 | 7 | 4096-byte signed manifest emit | 2 (pure binary emit) |
+| `mkproof_flat.awk` | 89 | 1 | harness + source proof image | 3 |
+| `nnuma_import.awk` | 106 | 5 | firmware table import | 2 |
+| `a64.awk` | 159 | 7 | A64 assembler | 5 |
+| `tools/a64.awk` | 159 | 7 | duplicate A64 assembler | 5 |
+| `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 |
+| `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 |
+| `mkimg.awk` | 225 | 63 | image packer / core seed | 4 |
+| `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (last) |
+
+## Stages
+
+1. **Small line/include filters.** `nflat.awk`/`nhost_bundle.awk` need the
+   nanix FS include resolver; the NaN-Awk program itself is a line scan plus
+   recursive `.include` descent.  Do this after the nanix file API is wired.
+2. **Pure data transforms.** `manifest_mk.awk`, `nnuma_import.awk`,
+   `acpi_fixture.awk`, `ots.awk` read structured records and emit bytes.
+   `AWK_EMIT32` already covers the output side; add hex/byte input helpers
+   and argument injection.
+3. **Image packers.** `mkimg.awk`, `nmkfs.awk`, `mkproof_flat.awk` combine
+   text flattening, word emission, and layout placement.
+4. **`mkimg` full path.**  The 63-reference seed path, including the A64
+   kernel window and class table.
+5. **Assemblers.** `a64.awk` (two copies) and `nmk.awk` last.  They are the
+   largest state machines and the ones the bootstrap most depends on; the
+   certified scan proof must cover the full pattern engine before removal.
+
+## Engine gaps to close before stage 1
+
+- File open/read/include recursion through nanix (not host shell).
+- Byte input -> payload records without host preprocessing.
+- Program arguments (`BID`, digests, paths) as a NaN argument block.
+- Binary output beyond 4-byte emit: block emit, word emit, and a dump/FS
+  write path.
+- A byte-oriented `AWK_MATCH` mode for text lines; the current NFA scans
+  payload records, which is the right internal form.
+
+Gate: `tools/nawk_gate.sh` covers the engine semantics; host tools stay as
+the differential oracle until each stage's byte comparison is green.

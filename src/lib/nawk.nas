@@ -9,7 +9,8 @@
 ; record; EOF -> AWK_END/AWK_PRINT.
 ;
 ; API: nawk_run r1=program r2=program length r3=record stream
-;               r4=literal table r5=regex table r6=class table -> 0/-1
+;               r4=literal table r5=regex table r6=class table
+;               r7=byte output buffer -> 0/-1
 ; Literal table entries: .word <payload array>, <length>.
 
 .equ NAWK_REGS   0x6000
@@ -58,6 +59,7 @@
 .equ NAWK_EVAL   0x6133
 .equ NAWK_EIN    0x6134
 .equ NAWK_ECNT   0x6135
+.equ NAWK_OUTP   0x6136
 
 .equ REG_CHAR    0x30
 .equ REG_ANY     0x31
@@ -71,6 +73,7 @@
 .equ REG_GREEDY  0x39
 .equ AWK_RMATCH  13
 .equ AWK_PRINTCAP 14
+.equ AWK_EMIT32  15
 
 .equ AWK_BEGIN   1
 .equ AWK_SCAN    2
@@ -95,6 +98,7 @@ nawk_run:
   ST r4,r0,#NAWK_LITS
   ST r5,r0,#NAWK_RXTAB
   ST r6,r0,#NAWK_CLSTAB
+  ST r7,r0,#NAWK_OUTP
   ST r0,r0,#NAWK_PC
   ST r0,r0,#NAWK_MAPN
   ; zero registers and map
@@ -183,6 +187,9 @@ nawk_loop:
   MOVI r2,#AWK_PRINTCAP
   CMP r1,r2
   JMP[EQ] @awk_printcap
+  MOVI r2,#AWK_EMIT32
+  CMP r1,r2
+  JMP[EQ] @awk_emit32
   JMP @nawk_fail
 
 nawk_next:
@@ -318,6 +325,26 @@ pc_l:
 pc_done:
   MOVI r1,10
   PUTC r1
+  JMP @nawk_next
+
+; AWK_EMIT32 arg1=value reg -> four little-endian bytes at the output buffer
+awk_emit32:
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_get
+  ADD r2,r1,r0
+  LD r3,r0,#NAWK_OUTP
+  MOVI r4,0
+em_l:
+  MOVI r5,4
+  CMP r4,r5
+  JMP[GE] @em_done
+  STB r2,r3,0
+  SHR r2,r2,8
+  ADD r3,r3,r13
+  ADD r4,r4,r13
+  JMP @em_l
+em_done:
+  ST r3,r0,#NAWK_OUTP
   JMP @nawk_next
 
 awk_jmp:
