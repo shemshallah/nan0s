@@ -264,6 +264,77 @@ Qed.
 
 (** ** Reading the result *)
 
+Lemma MemP_wf_BodyMem :
+  forall L head j nh halted,
+    MemP_wf (lp_mem L) -> MemP_wf (BodyMem L head j nh halted).
+Proof.
+  intros L head j nh halted Hwf. unfold BodyMem. destruct halted.
+  - apply MemP_wf_mem_set. apply MemP_wf_body_mem0. exact Hwf.
+  - apply MemP_wf_body_mem0. exact Hwf.
+Qed.
+
+Lemma BodyMem_table :
+  forall L head j nh halted i,
+    MemP_wf (lp_mem L) -> head < 256 -> i < 184 ->
+    TableRowInv (lp_mem L) i ->
+    TableRowInv (BodyMem L head j nh halted) i.
+Proof.
+  intros L head j nh halted i Hwf Hhead Hi Htable.
+  assert (Ht0 : TableRowInv (body_mem0 L head j nh) i).
+  { unfold body_mem0.
+    apply TableRowInv_mem_set_low with (a := 100)
+      (v := nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
+    - unfold fixture_table_base. lia.
+    - exact Hi.
+    - apply MemP_wf_mem_set. apply MemP_wf_mem_set. exact Hwf.
+    - apply TableRowInv_mem_set_low with (a := 101)
+        (v := nan_mkwordN (N.of_nat nh) 10).
+      + unfold fixture_table_base. lia.
+      + exact Hi.
+      + apply MemP_wf_mem_set. exact Hwf.
+      + apply (TableRowInv_mem_set_tape (lp_mem L) i head
+          (nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10)).
+        * exact Hwf.
+        * exact Hi.
+        * exact Hhead.
+        * exact Htable. }
+  unfold BodyMem. destruct halted.
+  - apply TableRowInv_mem_set_low with (a := 102)
+      (v := nan_mkwordN 1%N 10).
+    + unfold fixture_table_base. lia.
+    + exact Hi.
+    + apply MemP_wf_body_mem0. exact Hwf.
+    + exact Ht0.
+  - exact Ht0.
+Qed.
+
+Lemma BodyMem_payload99 :
+  forall L head j nh halted,
+    MemP_wf (lp_mem L) -> head < 256 ->
+    word_payload (mem_get (BodyMem L head j nh halted) 99) =
+    word_payload (mem_get (lp_mem L) 99).
+Proof.
+  intros L head j nh halted Hwf Hhead.
+  unfold BodyMem. destruct halted.
+  - rewrite (halt_mem_read_other (body_mem0 L head j nh)
+      (nan_mkwordN 1%N 10) 99).
+    + rewrite (body_mem0_payload_other L head j nh 99 Hwf Hhead).
+      * reflexivity.
+      * lia.
+      * lia.
+      * lia.
+      * unfold tape_lo. lia.
+    + apply MemP_wf_body_mem0. exact Hwf.
+    + lia.
+    + lia.
+  - rewrite (body_mem0_payload_other L head j nh 99 Hwf Hhead).
+    + reflexivity.
+    + lia.
+    + lia.
+    + lia.
+    + unfold tape_lo. lia.
+Qed.
+
 Lemma BodyMem_window :
   forall L c K head j nh halted,
     MemP_wf (lp_mem L) ->
@@ -360,6 +431,9 @@ Theorem body_step_memory :
     exists k X,
       lp_run k L = X /\
       BodyPost L X /\
+      lp_mem X = BodyMem L head
+        (8 * a_state c + a_tape c (a_head c))
+        (BodyNewHead (e_move e) head) (e_halt e) /\
       word_payload (mem_get (lp_mem X) 100) =
         N.of_nat (a_state (address_step_with find_entry c)) /\
       word_payload (mem_get (lp_mem X) 101) =
@@ -397,7 +471,7 @@ Proof.
     apply Nat.lt_trans with 8.
     - apply (fixture_write_lt8 (a_state c) (a_tape c (a_head c)) Hst Hsym).
     - apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
-  exists k, X. split; [exact Hrun|split; [exact Hpost|]].
+  exists k, X. split; [exact Hrun|split; [exact Hpost|split; [exact Hmem|]]].
   repeat split.
   - rewrite Hmem.
     rewrite (BodyMem_payload100 L head
