@@ -22,6 +22,14 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `mkimg.awk` | 225 | 63 | image packer / core seed | 4 |
 | `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (last) |
 
+## Build-path constraint
+
+`tools/manifest_build.sh` and `tools/ots_gate.sh` intentionally allow only
+POSIX sh + gawk + sha256sum/dd/od in the manifest/OTS path; the gate rejects
+C/Python toolchain tokens there.  The `manifest_mk` fixed-vector port is
+therefore proven but not yet wired into `manifest_build.sh`: wiring needs a
+shell-only argument/data packer (or a native packer), not Python.
+
 ## Proven ports
 
 - `manifest_mk.awk`: `src/tests/nawk_manifest_test.nas` +

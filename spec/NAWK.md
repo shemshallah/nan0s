@@ -163,7 +163,9 @@ from payload arguments (digests, key id, public key, root, tag, signature).
 48,058 guest steps.
 
 `manifest_build.sh` still calls `gawk` until dynamic argument injection and
-the OTS field wiring move into the NaN-Awk path.
+the OTS field wiring move into the NaN-Awk path.  The OTS source rule allows
+only POSIX sh + gawk + sha256sum/dd/od in that path, so the packer must be
+shell-only or native, not Python/C.
 
 ## Replacement order
 
