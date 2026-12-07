@@ -64,6 +64,10 @@
 .equ NAWK_BSW    0x6138
 .equ NAWK_BLKP   0x6139
 .equ NAWK_BLKN   0x613A
+.equ NAWK_LREC   0x613B
+.equ NAWK_LDST   0x613C
+.equ NAWK_LN     0x613D
+.equ NAWK_LCNT   0x613E
 
 .equ REG_CHAR    0x30
 .equ REG_ANY     0x31
@@ -1209,6 +1213,68 @@ et_flush:
   ST r7,r0,#NAWK_ENF
   ST r0,r0,#NAWK_EVAL
   ST r0,r0,#NAWK_EIN
+  RET
+
+; nawk_encode_lines r1=raw byte payloads r2=dst -> r1=record count.
+; One record per LF line: [len, byte payloads...].  No field splitting and
+; no numeric conversion; the matcher sees the characters as payloads.
+nawk_encode_lines:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r2,r0,#NAWK_LREC
+  ADD r3,r2,r13
+  ST r3,r0,#NAWK_LDST
+  ST r0,r0,#NAWK_LN
+  ST r0,r0,#NAWK_LCNT
+nl_l:
+  LD r4,r1,0
+  CMP r4,r0
+  JMP[EQ] @nl_eof
+  MOVI r5,10
+  CMP r4,r5
+  JMP[EQ] @nl_nl
+  LD r6,r0,#NAWK_LDST
+  ST r4,r6,0
+  ADD r6,r6,r13
+  ST r6,r0,#NAWK_LDST
+  LD r6,r0,#NAWK_LN
+  ADD r6,r6,r13
+  ST r6,r0,#NAWK_LN
+  ADD r1,r1,r13
+  JMP @nl_l
+nl_nl:
+  LD r6,r0,#NAWK_LREC
+  LD r5,r0,#NAWK_LN
+  ST r5,r6,0
+  LD r6,r0,#NAWK_LDST
+  ST r6,r0,#NAWK_LREC
+  ADD r6,r6,r13
+  ST r6,r0,#NAWK_LDST
+  ST r0,r0,#NAWK_LN
+  ADD r1,r1,r13
+  LD r5,r0,#NAWK_LCNT
+  ADD r5,r5,r13
+  ST r5,r0,#NAWK_LCNT
+  JMP @nl_l
+nl_eof:
+  LD r5,r0,#NAWK_LN
+  CMP r5,r0
+  JMP[EQ] @nl_end
+  LD r6,r0,#NAWK_LREC
+  ST r5,r6,0
+  LD r6,r0,#NAWK_LDST
+  ST r6,r0,#NAWK_LREC
+  ADD r6,r6,r13
+  ST r6,r0,#NAWK_LDST
+  LD r5,r0,#NAWK_LCNT
+  ADD r5,r5,r13
+  ST r5,r0,#NAWK_LCNT
+nl_end:
+  LD r6,r0,#NAWK_LDST
+  ST r0,r6,0
+  LD r1,r0,#NAWK_LCNT
+  SUB r14,r14,r13
+  LD r15,r14,0
   RET
 
 nawk_ok:

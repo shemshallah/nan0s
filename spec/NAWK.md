@@ -117,6 +117,9 @@ calling `AWK_EMIT32` then `AWK_EMIT32BE`; consumers choose the face.
 - Text ingest: `nawk_encode_text src dst` turns raw byte payloads into
   `[nf, fields...]`; lines end at LF, fields at space/tab/LF, ASCII digits
   accumulate numeric payloads.  The engine still sees only payload slices.
+- Raw line ingest: `nawk_encode_lines src dst` emits `[len, bytes...]` per
+  line with no field split or numeric conversion; the literal/NFA matcher
+  scans the characters directly.
 
 ## Engine
 
@@ -147,8 +150,9 @@ dispatches.  The scan/match path is the same hit/miss shape certified in
 - `(7*5)/5 + 7%5` -> `9`; loop sum 0..4 -> `10`
 - `AWK_EMITBLK` from a word array -> `1`, `2`, `3`
 - `AWK_POKE`/`AWK_PEEK` -> `4660`; `AWK_EMITZ` -> word `0`
+- raw lines `error here / hello / error 42` + `/error/` -> `2`
 
-All thirteen run in 33,333 guest steps on `nan_cli`.
+All fourteen run in 35,209 guest steps on `nan_cli`.
 
 ## Replacement order
 

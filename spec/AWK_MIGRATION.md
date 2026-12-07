@@ -49,7 +49,8 @@ bootstrap assembler/packer; the table below is the deletion order.
 Already covered: program arguments (`AWK_ARG`), LE/BE/byte/block emit
 (`AWK_EMIT32`, `AWK_EMIT8`, `AWK_EMIT32BE`, `AWK_EMITBLK`, `AWK_BSWAP`),
 zero fill (`AWK_EMITZ`), memory access (`AWK_PEEK`/`AWK_POKE`),
-arithmetic (`AWK_MUL/DIV/MOD`) and conditional jumps (`AWK_JLT/JGT/JEQ`).
+arithmetic (`AWK_MUL/DIV/MOD`), conditional jumps (`AWK_JLT/JGT/JEQ`),
+numeric text ingest and raw line ingest (`nawk_encode_text/lines`).
 
 Gate: `tools/nawk_gate.sh` covers the engine semantics; host tools stay as
 the differential oracle until each stage's byte comparison is green.
