@@ -927,11 +927,61 @@ No tape or table state changes, so the halted frame simply counts down.
 The running (`body_iter_run`) and halted (`halted_iter_run`) branches
 now cover both sides of the run100 prelude.
 
+## Composing the run100 iterations (kernel-checked)
+
+`MinskyNaN16LiteralLoopIter.v` adds the computable running
+certificate and folds one-step frames into the full driver:
+
+    head_of c K      := Z.to_nat (a_head c + Z.of_nat K)
+    head_ok c K      := 0 < head_of c K && head_of c K + 1 < 256
+    ok_run n c K     :=
+      at every step: a matching entry, e_halt = false,
+      head_ok for the next configuration, then recurse.
+
+    body_iters_run :
+      S n < 2^32 ->
+      LoopFrame L c K (S n) head ->
+      ok_run n c K = true ->
+      exists k X c' head',
+        lp_run k L = X /\
+        LoopFrame X c' K 1 head' /\
+        c' = address_run n address_step_indexed c.
+
+The counter convention matches the literal driver: a frame at counter
+`S n` runs `n` body calls and returns with counter 1.  The final
+`loop_sub_jmp_zero` step is then
+
+    body_run100_exit :
+      LoopFrame L initial_address_config 128 101 166 ->
+      exists k X c',
+        lp_run k L = X /\
+        lp_pc X = 34 /\
+        lp_halted X = false /\
+        lget_regN (lp_reg X) 11 = 0%N /\
+        c' = address_run 100 address_step_indexed initial_address_config /\
+        a_state c' = 2 /\ a_head c' = 38%Z /\ a_halted c' = false.
+
+The fixture certificate is kernel-computed:
+
+    ok_run_100_initial :
+      ok_run 100 initial_address_config 128 = true
+    initial_final_state / _head / _halted :
+      the published run100 final state, head and halt flag.
+
+Thus, from a pc-32 frame with counter 101, head 166 and the fixture
+address configuration under shift 128, the literal loop executes 100
+body calls plus the exit step and lands at pc 34 with counter 0 and the
+published abstract final configuration.
+
+The remaining setup obligation is exactly the initial pc-32 frame:
+the literal prologue (`lp_reset` through the first body call) must
+produce it.
+
 ## Remaining work
 
-- Provide the per-iteration head-bound certificate for `body_iter_run`
-  (or extend the literal tape block), then compose 100 iterations and
-  read the final frame at pc 34.
+- Establish the initial pc-32 frame from `lp_reset` and the literal
+  prologue (counter 101, head 166, shift 128), then instantiate
+  `body_run100_exit` on the concrete image.
 - The one-step zipper bridge is now closed
   (`body_iter_run_zip`, `body_iter_run_zip_indexed`).
 - Instantiate the run100 loop with the strengthened invariant and
