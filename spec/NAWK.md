@@ -32,6 +32,7 @@ widen the payload without changing the opcode table.
 | `AWK_JMP` | 11 | control flow | `pc = arg1` |
 | `AWK_HALT` | 12 | exit | stop with 0 |
 | `AWK_RMATCH` | 13 | regex | run regex program `arg1`, hit -> `arg2` |
+| `AWK_PRINTCAP` | 14 | `$n` print | print slice `save[2n]..save[2n+1]` |
 
 ## Regex states (Thompson NFA)
 
@@ -71,6 +72,16 @@ positions.
     SPLIT 5, 7
     MATCH
 
+Capture groups are `REG_SAVE` markers.  `/(error)([0-9]+)/` uses slots
+`0/1` for `$1` and `2/3` for `$2`:
+
+    SAVE 0 -> CHAR e ... CHAR r -> SAVE 1 -> SAVE 2
+    CLASS 0 -> SPLIT back to CLASS, exit -> SAVE 3 -> MATCH
+
+`AWK_PRINTCAP` prints the payload slice between `save[2n]` and
+`save[2n+1]`; no string copy.  The matcher keeps the **last** accept while
+the state set still consumes, giving the longest match for `+`.
+
 ## Data model
 
 - Record stream: `[nf, field1, ..., fieldnf]`; `nf = 0` is EOF.
@@ -78,6 +89,9 @@ positions.
   `flags = 1` selects `arg1` as the literal index.
 - Associative table: up to 16 `(key,value)` payload pairs, linear search.
 - Registers: 16 payload words.  `r0` is not special to the engine.
+- Text ingest: `nawk_encode_text src dst` turns raw byte payloads into
+  `[nf, fields...]`; lines end at LF, fields at space/tab/LF, ASCII digits
+  accumulate numeric payloads.  The engine still sees only payload slices.
 
 ## Engine
 
@@ -99,8 +113,10 @@ dispatches.  The scan/match path is the same hit/miss shape certified in
 - `awk '/error/ { count++ } END { print count }'` -> `2`
 - `awk '{ a[$1] += $2 } END { print a[10] }'` -> `4`
 - `awk '/error[0-9]+/ { count++ } END { print count }'` -> `2`
+- `awk '/(error)([0-9]+)/ { print $1; print $2 }'` -> `error`, `123`
+- text ingest `"1 10\n2 20\n3 30\n"` then `sum += $2` -> `60`
 
-All four run in 15,987 guest steps on `nan_cli`.
+All six run in 25,118 guest steps on `nan_cli`.
 
 ## Replacement order
 

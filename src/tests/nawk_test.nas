@@ -3,6 +3,8 @@
 ; /error/ literal count              -> 2
 ; a[$1] += $2; print a[10]           -> 4
 ; /error[0-9]+/ Thompson NFA count   -> 2
+; /(error)([0-9]+)/ captures         -> error / 123
+; text ingest "1 10\n2 20\n3 30\n" -> 60
 .org 0
 JMP @main
 .org 0x10000
@@ -47,6 +49,29 @@ main:
   CALL @nawk_run
   CMP r1,r0
   JMP[NE] @fail
+  LA r1,@prog_cap
+  MOVI r2,6
+  LA r3,@recs_rx
+  LA r4,@lits_sum
+  LA r5,@rxtab_cap
+  LA r6,@clstab
+  CALL @nawk_run
+  CMP r1,r0
+  JMP[NE] @fail
+  LA r1,@text_src
+  MOVI r2,0x6200
+  CALL @nawk_encode_text
+  CMP r1,r0
+  JMP[LE] @fail
+  LA r1,@prog_sum
+  MOVI r2,9
+  MOVI r3,0x6200
+  LA r4,@lits_sum
+  MOVI r5,0
+  MOVI r6,0
+  CALL @nawk_run
+  CMP r1,r0
+  JMP[NE] @fail
   MOVI r1,79
   PUTC r1
   MOVI r1,10
@@ -69,8 +94,13 @@ prog_map:
 prog_rx:
  .word 0x04000000,0x20140001,0x080C2400,0x34001400,0x2C080000,0x1C101400,0x2C080000,0x28000000
  .word 0x28000000,0x24100000,0x30000000
+prog_cap:
+ .word 0x04000000,0x080C1400,0x34000C00,0x38000000,0x38040000,0x30000000
 rx_err:
  .word 0xC0040065,0xC0080072,0xC00C0072,0xC010006F,0xC0140072,0xC8180000,0xCC141C00,0xD8000000
+rx_cap:
+ .word 0xD4000400,0xC0080065,0xC00C0072,0xC0100072,0xC014006F,0xC0180072,0xD4041C00,0xD4082000
+ .word 0xC8240000,0xCC202800,0xD40C2C00,0xD8000000
 recs_sum:
  .word 0x00000002,0x0000000A,0x00000014,0x00000002,0x0000001E,0x00000028,0x00000002,0x00000032
  .word 0x0000003C,0x00000000
@@ -86,6 +116,9 @@ recs_rx:
  .word 0x00000033,0x00000078,0x00000079,0x00000005,0x00000065,0x00000072,0x00000072,0x00000030
  .word 0x00000072,0x0000000A,0x00000078,0x00000078,0x00000065,0x00000072,0x00000072,0x0000006F
  .word 0x00000072,0x00000034,0x00000032,0x0000003F,0x00000000
+text_src:
+ .word 0x00000031,0x00000020,0x00000031,0x00000030,0x0000000A,0x00000032,0x00000020,0x00000032
+ .word 0x00000030,0x0000000A,0x00000033,0x00000020,0x00000033,0x00000030,0x0000000A,0x00000000
 lits_sum:
  .word @lit_none,0
 lits_err:
@@ -98,6 +131,8 @@ lit_error:
  .word 101,114,114,111,114
 rxtab:
  .word @rx_err,8
+rxtab_cap:
+ .word @rx_cap,12
 clstab:
  .word @cls_digit,1
 cls_digit:

@@ -1338,7 +1338,8 @@ Associative tables are payload-keyed entries, no string hashing.
 
 1. [x] Build `src/lib/nawk.nas` + `src/tests/nawk_test.nas` (sum `$2`,
    literal `/error/`, payload-keyed `a[$1] += $2`, Thompson NFA
-   `/error[0-9]+/`).  Gate `nawk_gate`: 120 / 2 / 4 / 2, 15,987 guest steps.
+   `/error[0-9]+/`, captures `/(error)([0-9]+)/`, text ingest).  Gate
+   `nawk_gate`: 120 / 2 / 4 / 2 / error / 123 / 60, 25,118 guest steps.
 2. [ ] Port the small line-oriented gates first; keep host shell only to
    launch `nan_cli`.
 3. [ ] Replace `mkimg.awk`, `nflat.awk`, `manifest_mk.awk`,

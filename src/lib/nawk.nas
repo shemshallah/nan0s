@@ -46,11 +46,18 @@
 .equ NAWK_AN     0x6098
 .equ NAWK_RXSN   0x6099
 .equ NAWK_RXPOS  0x609A
+.equ NAWK_HIT    0x609B
 .equ NAWK_SETA   0x60A0
 .equ NAWK_SETB   0x60C0
 .equ NAWK_SEEN   0x60E0
 .equ NAWK_SAVE   0x6100
 .equ NAWK_WL     0x6120
+.equ NAWK_EREC   0x6130
+.equ NAWK_EDST   0x6131
+.equ NAWK_ENF    0x6132
+.equ NAWK_EVAL   0x6133
+.equ NAWK_EIN    0x6134
+.equ NAWK_ECNT   0x6135
 
 .equ REG_CHAR    0x30
 .equ REG_ANY     0x31
@@ -63,6 +70,7 @@
 .equ REG_END     0x38
 .equ REG_GREEDY  0x39
 .equ AWK_RMATCH  13
+.equ AWK_PRINTCAP 14
 
 .equ AWK_BEGIN   1
 .equ AWK_SCAN    2
@@ -172,6 +180,9 @@ nawk_loop:
   MOVI r2,#AWK_RMATCH
   CMP r1,r2
   JMP[EQ] @awk_rmatch
+  MOVI r2,#AWK_PRINTCAP
+  CMP r1,r2
+  JMP[EQ] @awk_printcap
   JMP @nawk_fail
 
 nawk_next:
@@ -281,6 +292,30 @@ awk_print:
   LD r1,r0,#NAWK_A1
   CALL @nawk_get
   CALL @nawk_putdec
+  MOVI r1,10
+  PUTC r1
+  JMP @nawk_next
+
+; AWK_PRINTCAP arg1=capture index -> print the payload slice [save[2n],save[2n+1])
+awk_printcap:
+  LD r1,r0,#NAWK_A1
+  SHL r1,r1,1
+  LA r2,#NAWK_SAVE
+  ADD r2,r2,r1
+  LD r3,r2,0
+  LD r4,r2,1
+  LD r5,r0,#NAWK_CUREC
+  ADD r5,r5,r3
+  SUB r4,r4,r3
+pc_l:
+  CMP r4,r0
+  JMP[LE] @pc_done
+  LD r1,r5,0
+  PUTC r1
+  ADD r5,r5,r13
+  SUB r4,r4,r13
+  JMP @pc_l
+pc_done:
   MOVI r1,10
   PUTC r1
   JMP @nawk_next
@@ -611,6 +646,7 @@ rm_s:
   LD r2,r0,#NAWK_CURNF
   CMP r1,r2
   JMP[GE] @rm_miss
+  ST r0,r0,#NAWK_HIT
   CALL @rx_reset
   MOVI r1,0
   CALL @rx_seed
@@ -618,10 +654,13 @@ rm_s:
   CALL @rx_closure
   LD r1,r0,#NAWK_MATCH
   CMP r1,r0
-  JMP[NE] @rm_hit
+  JMP[EQ] @rm_first_nomatch
+  MOVI r1,1
+  ST r1,r0,#NAWK_HIT
+rm_first_nomatch:
   LD r1,r0,#NAWK_SETN
   CMP r1,r0
-  JMP[EQ] @rm_next_s
+  JMP[EQ] @rm_check
   LD r7,r0,#NAWK_SETN
   ST r7,r0,#NAWK_AN
   LA r8,#NAWK_SETA
@@ -643,7 +682,7 @@ rm_p:
   LD r1,r0,#NAWK_POS
   LD r2,r0,#NAWK_CURNF
   CMP r1,r2
-  JMP[GE] @rm_next_s
+  JMP[GE] @rm_check
   CALL @rx_reset
   ST r0,r0,#NAWK_I
 rm_states:
@@ -705,13 +744,16 @@ rm_st_next:
 rm_states_d:
   LD r1,r0,#NAWK_WLN
   CMP r1,r0
-  JMP[EQ] @rm_next_s
+  JMP[EQ] @rm_check
   LD r1,r0,#NAWK_POS
   ADD r1,r1,r13
   CALL @rx_closure
   LD r1,r0,#NAWK_MATCH
   CMP r1,r0
-  JMP[NE] @rm_hit
+  JMP[EQ] @rm_no_match_step
+  MOVI r1,1
+  ST r1,r0,#NAWK_HIT
+rm_no_match_step:
   LD r7,r0,#NAWK_SETN
   ST r7,r0,#NAWK_AN
   LA r8,#NAWK_SETA
@@ -731,6 +773,11 @@ rm_copy2_d:
   ADD r1,r1,r13
   ST r1,r0,#NAWK_POS
   JMP @rm_p
+rm_check:
+  LD r1,r0,#NAWK_HIT
+  CMP r1,r0
+  JMP[NE] @rm_hit
+  JMP @rm_next_s
 rm_next_s:
   LD r1,r0,#NAWK_RXSN
   ADD r1,r1,r13
@@ -742,6 +789,113 @@ rm_hit:
   JMP @nawk_loop
 rm_miss:
   JMP @nawk_next
+
+; nawk_encode_text r1=raw byte payloads r2=dst -> r1=record count.
+; Lines end at LF; fields end at space/tab/LF.  ASCII digits accumulate a
+; numeric payload; other field bytes leave the value at zero.  Output is
+; [nf, field...] records terminated by nf=0.  No string copy into the
+; engine: the records are payload slices already.
+nawk_encode_text:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r2,r0,#NAWK_EREC
+  ADD r3,r2,r13
+  ST r3,r0,#NAWK_EDST
+  ST r0,r0,#NAWK_ENF
+  ST r0,r0,#NAWK_EVAL
+  ST r0,r0,#NAWK_EIN
+  ST r0,r0,#NAWK_ECNT
+et_l:
+  LD r4,r1,0
+  CMP r4,r0
+  JMP[EQ] @et_eof
+  MOVI r5,10
+  CMP r4,r5
+  JMP[EQ] @et_nl
+  MOVI r5,32
+  CMP r4,r5
+  JMP[EQ] @et_space
+  MOVI r5,9
+  CMP r4,r5
+  JMP[EQ] @et_space
+  MOVI r5,1
+  ST r5,r0,#NAWK_EIN
+  MOVI r5,48
+  CMP r4,r5
+  JMP[LT] @et_next
+  MOVI r5,57
+  CMP r4,r5
+  JMP[GT] @et_next
+  ADDI r4,r4,-48
+  LD r5,r0,#NAWK_EVAL
+  MOVI r6,10
+  MUL r5,r5,r6
+  ADD r5,r5,r4
+  ST r5,r0,#NAWK_EVAL
+et_next:
+  ADD r1,r1,r13
+  JMP @et_l
+et_space:
+  LD r5,r0,#NAWK_EIN
+  CMP r5,r0
+  JMP[EQ] @et_space_skip
+  CALL @et_flush
+et_space_skip:
+  ADD r1,r1,r13
+  JMP @et_l
+et_nl:
+  LD r5,r0,#NAWK_EIN
+  CMP r5,r0
+  JMP[EQ] @et_nl_nof
+  CALL @et_flush
+et_nl_nof:
+  LD r6,r0,#NAWK_EREC
+  LD r5,r0,#NAWK_ENF
+  ST r5,r6,0
+  LD r6,r0,#NAWK_EDST
+  ST r6,r0,#NAWK_EREC
+  ADD r6,r6,r13
+  ST r6,r0,#NAWK_EDST
+  ST r0,r0,#NAWK_ENF
+  ADD r1,r1,r13
+  LD r5,r0,#NAWK_ECNT
+  ADD r5,r5,r13
+  ST r5,r0,#NAWK_ECNT
+  JMP @et_l
+et_eof:
+  LD r5,r0,#NAWK_EIN
+  CMP r5,r0
+  JMP[EQ] @et_eof_nof
+  CALL @et_flush
+et_eof_nof:
+  LD r5,r0,#NAWK_ENF
+  CMP r5,r0
+  JMP[EQ] @et_eof_norec
+  LD r6,r0,#NAWK_EREC
+  ST r5,r6,0
+  LD r5,r0,#NAWK_ECNT
+  ADD r5,r5,r13
+  ST r5,r0,#NAWK_ECNT
+et_eof_norec:
+  LD r6,r0,#NAWK_EDST
+  ST r0,r6,0
+  LD r1,r0,#NAWK_ECNT
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+et_flush:
+  LD r6,r0,#NAWK_EDST
+  LD r7,r0,#NAWK_EVAL
+  ST r7,r6,0
+  ADD r6,r6,r13
+  ST r6,r0,#NAWK_EDST
+  LD r7,r0,#NAWK_ENF
+  ADD r7,r7,r13
+  ST r7,r0,#NAWK_ENF
+  ST r0,r0,#NAWK_EVAL
+  ST r0,r0,#NAWK_EIN
+  RET
 
 nawk_ok:
   MOVI r1,0
