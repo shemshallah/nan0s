@@ -15,6 +15,9 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `nawk_execself.nan` — assemble-and-run: nasm0 assembles the flattened
   engine at base 0, the guest jumps to word 0, and the engine prints the
   full fixture output.  No reference comparison (7,508,572 steps).
+- `nasm0_selfhost.nan` — the assembler assembles its own flattened source
+  and matches 3,920 reference words/classes, validating the `0xF0000`
+  `LDS`/`STS` state encoding (11,448,612 steps).
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.

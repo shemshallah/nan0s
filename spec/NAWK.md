@@ -187,6 +187,14 @@ that range overwrote the assembler's own state.  The variables now live in
 the reserved `LDS`/`STS` bank at `0xF0000`; both host `nmk.awk` and in-guest
 `nasm0` rewrite `LD`/`ST` with such addresses to `LDS`/`STS`.
 
+`src/nan/nasm0_selfhost.nan` validates that rewrite on the assembler's own
+source: in-guest `nasm0` assembles the flattened `nasm.nas` and matches the
+reference 3,920 words/classes:
+
+```text
+nasm0_selfhost: PASS (nasm0 assembles 3920 words/classes; 11448612 steps)
+```
+
 ## Host-tool port: `manifest_mk`
 
 `src/tests/nawk_manifest_test.nas` emits the full 4096-byte product manifest
