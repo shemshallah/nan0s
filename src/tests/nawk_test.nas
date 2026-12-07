@@ -164,6 +164,22 @@ main:
   CALL @nawk_putdec
   MOVI r1,10
   PUTC r1
+  LA r1,@prog_mem
+  MOVI r2,9
+  LA r3,@recs_sum
+  LA r4,@lits_sum
+  MOVI r5,0
+  MOVI r6,0
+  LA r7,0x1BC00
+  LA r8,@args_mem
+  CALL @nawk_run
+  CMP r1,r0
+  JMP[NE] @fail
+  MOVI r1,0x6F00
+  LD r1,r1,0
+  CALL @nawk_putdec
+  MOVI r1,10
+  PUTC r1
   MOVI r1,79
   PUTC r1
   MOVI r1,10
@@ -198,6 +214,8 @@ prog_math:
  .word 0x04000000,0x40040000,0x40080001,0x500C0402,0x540C0C02,0x58040402,0x1C0C0400,0x240C0000,0x20040000,0x20080000,0x200C0005,0x20140001,0x5C080C0F,0x2C480000,0x28000000,0x1C040800,0x1C081400,0x2C300000,0x24040000,0x30000000
 prog_blk:
  .word 0x04000000,0x40040000,0x40080001,0x6C040800,0x30000000
+prog_mem:
+ .word 0x04000000,0x40040000,0x40080001,0x74040800,0x700C0400,0x240C0000,0x40040002,0x78040000,0x30000000
 rx_err:
  .word 0xC0040065,0xC0080072,0xC00C0072,0xC010006F,0xC0140072,0xC8180000,0xCC141C00,0xD8000000
 rx_cap:
@@ -229,6 +247,8 @@ blk:
  .word 1,2,3
 argsblk:
  .word @blk,3
+args_mem:
+ .word 0x6E00,0x1234,4
 lits_sum:
  .word @lit_none,0
 lits_err:

@@ -90,6 +90,9 @@
 .equ AWK_JEQ     25
 .equ AWK_MOV     26
 .equ AWK_EMITBLK 27
+.equ AWK_PEEK   28
+.equ AWK_POKE   29
+.equ AWK_EMITZ  30
 
 .equ AWK_BEGIN   1
 .equ AWK_SCAN    2
@@ -243,6 +246,15 @@ nawk_loop:
   MOVI r2,#AWK_EMITBLK
   CMP r1,r2
   JMP[EQ] @awk_emitblk
+  MOVI r2,#AWK_PEEK
+  CMP r1,r2
+  JMP[EQ] @awk_peek
+  MOVI r2,#AWK_POKE
+  CMP r1,r2
+  JMP[EQ] @awk_poke
+  MOVI r2,#AWK_EMITZ
+  CMP r1,r2
+  JMP[EQ] @awk_emitz
   JMP @nawk_fail
 
 nawk_next:
@@ -582,6 +594,44 @@ eb_next:
   ST r3,r0,#NAWK_BLKN
   JMP @eb_l
 eb_done:
+  JMP @nawk_next
+
+; AWK_PEEK arg1=dest arg2=pointer
+awk_peek:
+  LD r1,r0,#NAWK_A2
+  CALL @nawk_get
+  ADD r2,r1,r0
+  LD r2,r2,0
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_set
+  JMP @nawk_next
+
+; AWK_POKE arg1=pointer arg2=value
+awk_poke:
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_get
+  ADD r4,r1,r0
+  LD r1,r0,#NAWK_A2
+  CALL @nawk_get
+  ST r1,r4,0
+  JMP @nawk_next
+
+; AWK_EMITZ arg1=count -> count zero bytes
+awk_emitz:
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_get
+  ADD r2,r1,r0
+  LD r3,r0,#NAWK_OUTP
+  MOVI r4,0
+ez_l:
+  CMP r4,r2
+  JMP[GE] @ez_done
+  STB r0,r3,0
+  ADD r3,r3,r13
+  ADD r4,r4,r13
+  JMP @ez_l
+ez_done:
+  ST r3,r0,#NAWK_OUTP
   JMP @nawk_next
 
 awk_jmp:

@@ -46,6 +46,9 @@ widen the payload without changing the opcode table.
 | `AWK_JEQ` | 25 | control | jump if equal |
 | `AWK_MOV` | 26 | data | `reg[arg1] = reg[arg2]` |
 | `AWK_EMITBLK` | 27 | binary output | emit `count` words as 4 LE bytes each |
+| `AWK_PEEK` | 28 | memory | `reg[arg1] = mem[reg[arg2]]` |
+| `AWK_POKE` | 29 | memory | `mem[reg[arg1]] = reg[arg2]` |
+| `AWK_EMITZ` | 30 | binary output | emit `reg[arg1]` zero bytes |
 
 ## Regex states (Thompson NFA)
 
@@ -143,8 +146,9 @@ dispatches.  The scan/match path is the same hit/miss shape certified in
 - `0x11223344` LE then `AWK_EMIT32BE` -> `287454020`, `1144201745`
 - `(7*5)/5 + 7%5` -> `9`; loop sum 0..4 -> `10`
 - `AWK_EMITBLK` from a word array -> `1`, `2`, `3`
+- `AWK_POKE`/`AWK_PEEK` -> `4660`; `AWK_EMITZ` -> word `0`
 
-All twelve run in 32,079 guest steps on `nan_cli`.
+All thirteen run in 33,333 guest steps on `nan_cli`.
 
 ## Replacement order
 
