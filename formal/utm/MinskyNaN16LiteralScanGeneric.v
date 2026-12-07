@@ -2785,7 +2785,47 @@ Definition BodyPost (L X : LPState) : Prop :=
   List.length (lp_reg X) = 16 /\
   CodeOKm (lp_mem X) /\
   lget_regN (lp_reg X) 11 = lget_regN (lp_reg L) 11 /\
-  lget_regN (lp_reg X) 13 = N.of_nat 1.
+  lget_regN (lp_reg X) 13 = N.of_nat 1 /\
+  lget_regN (lp_reg X) 0 = 0%N /\
+  lget_regN (lp_reg X) 15 = N.of_nat 32.
+
+Lemma W7_reg0 :
+  forall X j nh, WriteInv X j nh ->
+    lget_regN (lp_reg (W7 X)) 0 = 0%N.
+Proof.
+  intros. unfold W7.
+  change (lget_regN (lp_reg (W6 X)) 0 = 0%N).
+  apply (W6_reg0 X j nh H).
+Qed.
+
+Lemma W7_reg15 :
+  forall X j nh, WriteInv X j nh ->
+    lget_regN (lp_reg (W7 X)) 15 = N.of_nat 32.
+Proof.
+  intros. unfold W7.
+  change (lget_regN (lp_reg (W6 X)) 15 = N.of_nat 32).
+  apply (W6_reg15 X j nh H).
+Qed.
+
+Lemma WH3_reg0 :
+  forall X j nh, WriteInv X j nh ->
+    lget_regN (lp_reg (WH3 X)) 0 = 0%N.
+Proof.
+  intros. unfold WH3.
+  change (lget_regN (lp_reg (WH2 X)) 0 = 0%N).
+  unfold WH2.
+  change (lget_regN (lp_reg (WH1 X)) 0 = 0%N).
+  apply (WH1_reg0 X j nh H).
+Qed.
+
+Lemma WH3_reg15 :
+  forall X j nh, WriteInv X j nh ->
+    lget_regN (lp_reg (WH3 X)) 15 = N.of_nat 32.
+Proof.
+  intros. unfold WH3.
+  change (lget_regN (lp_reg (WH2 X)) 15 = N.of_nat 32).
+  apply (WH2_reg15 X j nh H).
+Qed.
 
 Lemma W7_body_post :
   forall L X j nh,
@@ -2801,7 +2841,11 @@ Proof.
   split; [apply (W7_code X j nh HW)|].
   split.
   - rewrite (W7_regN11 X). exact H11.
-  - rewrite (W7_regN13 X). exact H13.
+  - split.
+    + rewrite (W7_regN13 X). exact H13.
+    + split.
+      * apply (W7_reg0 X j nh HW).
+      * apply (W7_reg15 X j nh HW).
 Qed.
 
 Lemma WH3_body_post :
@@ -2818,7 +2862,11 @@ Proof.
   split; [apply (WH3_code X j nh HW)|].
   split.
   - rewrite (WH3_regN11 X). exact H11.
-  - rewrite (WH3_regN13 X). exact H13.
+  - split.
+    + rewrite (WH3_regN13 X). exact H13.
+    + split.
+      * apply (WH3_reg0 X j nh HW).
+      * apply (WH3_reg15 X j nh HW).
 Qed.
 
 Lemma DL2_SG3_regN11 :

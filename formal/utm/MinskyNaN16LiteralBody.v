@@ -246,14 +246,16 @@ Lemma body_post_zero_k :
   forall L X, BodyPost (zero_k (SP11 L)) X -> BodyPost L X.
 Proof.
   intros L X Hpost. unfold BodyPost in *.
-  destruct Hpost as [Hpc [Hh [Hlen [Hcode [H11 H13]]]]].
+  destruct Hpost as [Hpc [Hh [Hlen [Hcode [H11 [H13 [Hr0 Hr15]]]]]]].
   split; [exact Hpc|].
   split; [exact Hh|].
   split; [exact Hlen|].
   split; [exact Hcode|].
   split.
   - rewrite H11, (zero_k_regN (SP11 L) 11). rewrite (SP11_regN11_gen L). reflexivity.
-  - exact H13.
+  - split.
+    + exact H13.
+    + split; [exact Hr0|exact Hr15].
 Qed.
 
 Definition body_mem0 (L : LPState) (head j nh : nat) : MemP :=
