@@ -251,6 +251,7 @@ Proof.
     - apply CallState_regN15. exact Hcall.
     - unfold CallState. rewrite (lp_exec_call_regN_neq _ 36 0) by lia.
       unfold TestState. rewrite lp_exec_jmp_regN.
+      unfold SubState.
       rewrite (lp_exec_sub_regN_neq L 11 11 13 0) by lia.
       exact (lf_r0 Hfr).
     - unfold CallState. rewrite lp_exec_call_mem, (TestState_mem L).
@@ -269,6 +270,7 @@ Proof.
       (lp_reg (CallState (TestState L))) 13 = 1%N).
   { unfold CallState. rewrite (lp_exec_call_regN_neq _ 36 13) by lia.
     unfold TestState. rewrite lp_exec_jmp_regN.
+    unfold SubState.
     rewrite (lp_exec_sub_regN_neq L 11 11 13 13) by lia.
     exact (lf_r13 Hfr). }
   assert (HtableX : forall i, i < 184 ->
