@@ -314,7 +314,13 @@ Lemma BodyMem_pad :
     mem_get (BodyMem L head j nh halted) (1576 + i) =
     mem_get (lp_mem L) (1576 + i).
 Proof.
-  intros. apply BodyMem_read_other; auto; lia.
+  intros L head j nh halted i Hwf Hhead Hi.
+  apply (BodyMem_read_other L head j nh halted (1576 + i) Hwf Hhead).
+  - lia.
+  - lia.
+  - lia.
+  - lia.
+  - unfold tape_lo. lia.
 Qed.
 
 Lemma BodyMem_payload103 :
