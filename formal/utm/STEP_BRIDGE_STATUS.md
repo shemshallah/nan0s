@@ -829,19 +829,66 @@ literal-to-abstract one-step refinement.  It does not yet package the
 pc-32 register frame (`r0`, `r15`, table preservation) or the four
 preamble instructions (pc 32 -> 36); those remain for the loop lift.
 
+## pc-32 loop frame (kernel-checked)
+
+`MinskyNaN16LiteralLoopFrame.v` defines the invariant at the run100
+counter:
+
+    LoopFrame L c K n head :=
+      pc = 32, running, 16 registers, CodeOK, MemP_wf,
+      r11 = n, r13 = 1, r0 = 0, r15 = 32,
+      a_state c < 23, a_halted c = false,
+      a_head c = Z.of_nat head - Z.of_nat K,
+      payload 100/101/99/102 = state/head/tape_lo/0,
+      WindowTape (lp_mem L) c K, every table row,
+      all source symbols < 8, and the head bounds.
+
+The record projections are declared implicit, so `lf_pc Hfr` and the
+other fields read naturally.  `BodyPost` was extended with `r0 = 0`
+and `r15 = 32`; the six body branches now carry both without any
+additional run analysis.
+
+`body_iter_run` executes one complete iteration:
+
+    pc 32: SUB 11 11 13; JMP pNE 31
+    pc 31: CALL 36
+    pc 36: the scan/action body
+    pc 32: RET from the body
+
+and returns
+
+    exists k X,
+      lp_run k L = X /      LoopFrame X (address_step_with find_entry c) K n
+        (BodyNewHead (e_move e) head)
+
+for a running entry (`e_halt e = false`), given the next-head bounds
+`0 < newhead` and `newhead + 1 < 256`.  The proof:
+
+- turns the frame into `AtCounter L (S n)`;
+- uses `loop_sub_jmp_succ` and `loop_call_run` for the 3-step prelude;
+- rebuilds `StepInv (CallState (TestState L))`, including the loaded
+  symbol `r4 = a_tape c (a_head c)` via `SP11_regN4`;
+- applies `body_step_memory` for the address-model update;
+- re-establishes `MemP_wf`, the table rows, cell 99, the window and all
+  symbol bounds for the next iteration.
+
+The two next-head bounds are explicit because the literal tape block is
+only 256 cells.  Proving them for all 100 concrete iterations (or
+extending the window) is the remaining boundary obligation; the
+abstract frame step itself is complete.
+
 ## Remaining work
 
-- Package `body_step_memory` as a `BodyOK`-style premise over the full
-  pc-32 frame: carry `r0 = 0`, `r15 = 32`, `TableRowInv` and the
-  counter through the body, and run the four preamble instructions
-  (pc 32 -> 36) before applying `StepInv`.
+- Provide the per-iteration head-bound certificate for `body_iter_run`
+  (or extend the literal tape block), then compose 100 iterations and
+  read the final frame at pc 34.
 - Compose the frame with `MinskyAddressRefinement.zipper_address_step_bisim`
   (or `zipper_address_run_bisim`) to state the one-step result against
   `MinskyTable.step`, including the read-symbol bridge `sym = read t`.
 - Instantiate the run100 loop with the strengthened invariant and
   lift the run theorem to the universality statement.
-- Extend the window beyond 256 cells (or prove the run never reaches
-  the boundary) for the unbounded-tape universality claim.
+- Handle halting entries (the body-free `JMP pNE 78` path) and extend
+  the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
