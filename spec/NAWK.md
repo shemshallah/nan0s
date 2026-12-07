@@ -38,6 +38,13 @@ widen the payload without changing the opcode table.
 | `AWK_EMIT8` | 17 | binary output | write `reg[arg1]` as one byte |
 | `AWK_BSWAP` | 18 | endian | byte-swap `reg[arg2]` into `reg[arg1]` |
 | `AWK_EMIT32BE` | 19 | binary output | write `reg[arg1]` as 4 BE bytes |
+| `AWK_MUL` | 20 | arithmetic | `reg[arg1] = reg[arg2] * reg[flags]` |
+| `AWK_DIV` | 21 | arithmetic | unsigned divide |
+| `AWK_MOD` | 22 | arithmetic | unsigned modulo |
+| `AWK_JLT` | 23 | control | jump `flags` if `reg[arg1] < reg[arg2]` |
+| `AWK_JGT` | 24 | control | jump if greater |
+| `AWK_JEQ` | 25 | control | jump if equal |
+| `AWK_MOV` | 26 | data | `reg[arg1] = reg[arg2]` |
 
 ## Regex states (Thompson NFA)
 
@@ -133,8 +140,9 @@ dispatches.  The scan/match path is the same hit/miss shape certified in
 - `AWK_EMIT32` writes `1+2` as four LE bytes -> word `3`
 - `AWK_ARG 7,5` + `AWK_EMIT8` -> byte `12`
 - `0x11223344` LE then `AWK_EMIT32BE` -> `287454020`, `1144201745`
+- `(7*5)/5 + 7%5` -> `9`; loop sum 0..4 -> `10`
 
-All nine run in 27,962 guest steps on `nan_cli`.
+All eleven run in 31,102 guest steps on `nan_cli`.
 
 ## Replacement order
 

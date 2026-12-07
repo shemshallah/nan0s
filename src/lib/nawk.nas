@@ -80,6 +80,13 @@
 .equ AWK_EMIT8   17
 .equ AWK_BSWAP   18
 .equ AWK_EMIT32BE 19
+.equ AWK_MUL     20
+.equ AWK_DIV     21
+.equ AWK_MOD     22
+.equ AWK_JLT     23
+.equ AWK_JGT     24
+.equ AWK_JEQ     25
+.equ AWK_MOV     26
 
 .equ AWK_BEGIN   1
 .equ AWK_SCAN    2
@@ -209,6 +216,27 @@ nawk_loop:
   MOVI r2,#AWK_EMIT32BE
   CMP r1,r2
   JMP[EQ] @awk_emit32be
+  MOVI r2,#AWK_MUL
+  CMP r1,r2
+  JMP[EQ] @awk_mul
+  MOVI r2,#AWK_DIV
+  CMP r1,r2
+  JMP[EQ] @awk_div
+  MOVI r2,#AWK_MOD
+  CMP r1,r2
+  JMP[EQ] @awk_mod
+  MOVI r2,#AWK_JLT
+  CMP r1,r2
+  JMP[EQ] @awk_jlt
+  MOVI r2,#AWK_JGT
+  CMP r1,r2
+  JMP[EQ] @awk_jgt
+  MOVI r2,#AWK_JEQ
+  CMP r1,r2
+  JMP[EQ] @awk_jeq
+  MOVI r2,#AWK_MOV
+  CMP r1,r2
+  JMP[EQ] @awk_mov
   JMP @nawk_fail
 
 nawk_next:
@@ -424,6 +452,94 @@ embe_l:
 embe_done:
   ST r3,r0,#NAWK_OUTP
   JMP @nawk_next
+
+awk_mul:
+  LD r1,r0,#NAWK_A1
+  LD r2,r0,#NAWK_A2
+  LA r3,#NAWK_REGS
+  ADD r3,r3,r2
+  LD r2,r3,0
+  LD r3,r0,#NAWK_FL
+  LA r4,#NAWK_REGS
+  ADD r4,r4,r3
+  LD r3,r4,0
+  MUL r2,r2,r3
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_set
+  JMP @nawk_next
+
+awk_div:
+  LD r1,r0,#NAWK_A1
+  LD r2,r0,#NAWK_A2
+  LA r3,#NAWK_REGS
+  ADD r3,r3,r2
+  LD r2,r3,0
+  LD r3,r0,#NAWK_FL
+  LA r4,#NAWK_REGS
+  ADD r4,r4,r3
+  LD r3,r4,0
+  DIVU r2,r2,r3
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_set
+  JMP @nawk_next
+
+awk_mod:
+  LD r1,r0,#NAWK_A1
+  LD r2,r0,#NAWK_A2
+  LA r3,#NAWK_REGS
+  ADD r3,r3,r2
+  LD r2,r3,0
+  LD r3,r0,#NAWK_FL
+  LA r4,#NAWK_REGS
+  ADD r4,r4,r3
+  LD r3,r4,0
+  MODU r2,r2,r3
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_set
+  JMP @nawk_next
+
+awk_mov:
+  LD r1,r0,#NAWK_A2
+  CALL @nawk_get
+  ADD r2,r1,r0
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_set
+  JMP @nawk_next
+
+awk_jlt:
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_get
+  ADD r4,r1,r0
+  LD r1,r0,#NAWK_A2
+  CALL @nawk_get
+  CMP r4,r1
+  JMP[LT] @awk_take
+  JMP @nawk_next
+
+awk_jgt:
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_get
+  ADD r4,r1,r0
+  LD r1,r0,#NAWK_A2
+  CALL @nawk_get
+  CMP r4,r1
+  JMP[GT] @awk_take
+  JMP @nawk_next
+
+awk_jeq:
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_get
+  ADD r4,r1,r0
+  LD r1,r0,#NAWK_A2
+  CALL @nawk_get
+  CMP r4,r1
+  JMP[EQ] @awk_take
+  JMP @nawk_next
+
+awk_take:
+  LD r1,r0,#NAWK_FL
+  ST r1,r0,#NAWK_PC
+  JMP @nawk_loop
 
 awk_jmp:
   LD r1,r0,#NAWK_A1
