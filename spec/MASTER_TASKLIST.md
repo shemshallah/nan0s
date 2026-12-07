@@ -1296,6 +1296,60 @@ green: those widen a layer with no complete path above it.  Accelerator work
 starts only after L1-L3, so the CPU fallback path and the serving contract are
 already real.
 
+## NaN-Awk replacement (2026-12-07)
+
+Goal: remove host `awk` from the product path. A pattern/action program is a
+NaN stream; the certified scan loop is the engine, not a userspace regex
+interpreter.  Spec: `spec/NAWK.md`.
+
+### Encoding
+
+The current NaN16 word carries a 32-bit payload.  Use:
+
+    [ op:6 | arg1:8 | arg2:8 | flags:10 ]
+
+The 51-bit double-NaN layout is the outer/nanix stream form; the first engine
+uses the native 32-bit payload and can widen later without changing the
+opcode table.
+
+### Opcodes
+
+| Op | Awk | Semantics |
+| --- | --- | --- |
+| AWK_BEGIN | BEGIN | initialize registers/tables |
+| AWK_SCAN | implicit main loop | take next record, set NF/$0; EOF jumps to arg2 |
+| AWK_MATCH | /pattern/ | certified scan; hit -> arg2, miss -> fall through |
+| AWK_FIELD | $n, NF, $0 | payload slice from the record |
+| AWK_GET | a[key] | NaN-payload-keyed table load |
+| AWK_SET | a[key]=v | NaN-payload-keyed table store |
+| AWK_ADD | x += y | payload add |
+| AWK_CONST | literal | load a small constant |
+| AWK_PRINT | print | emit through the NaN/nanix stream |
+| AWK_END | END | once after EOF |
+| AWK_JMP | control flow | unconditional program-counter move |
+| AWK_HALT | exit | terminate |
+
+Records are `[nf, field1, field2, ...]`; the stream ends with `nf = 0`.
+Associative tables are payload-keyed entries, no string hashing.
+`AWK_MATCH` uses the same hit/miss certificates as the formal literal scan
+(`SG_hit_run`, `SG_safe_twelve_mismatch`, `scan_iter_safe`).
+
+### Replacement order
+
+1. [x] Build `src/lib/nawk.nas` + `src/tests/nawk_test.nas` (sum `$2`,
+   literal `/error/`, payload-keyed `a[$1] += $2`).  Gate `nawk_gate`:
+   120 / 2 / 4, 4,671 guest steps.
+2. [ ] Port the small line-oriented gates first; keep host shell only to
+   launch `nan_cli`.
+3. [ ] Replace `mkimg.awk`, `nflat.awk`, `manifest_mk.awk`,
+   `nnuma_import.awk` with NaN-Awk programs and byte-compare their output
+   against the current fixtures.
+4. [ ] Replace the assembler front end (`nmk.awk`) and `a64.awk` last; they
+   are the largest state machines and need the certified scan proof before
+   the host awk is removed.
+5. [ ] Delete host awk from the product build path; CI may keep it only as
+   a differential oracle until the NaN-Awk gates are green.
+
 ## Universal model hosting (2026-12-06)
 
 Roadmap: `spec/UNIVERSAL_ROADMAP.md`.  Anchor model: SmolLM2-135M-Instruct
