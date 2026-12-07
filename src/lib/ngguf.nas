@@ -1947,3 +1947,228 @@ ng_key_tokens:
 .str "tokenizer.ggml.tokens"
 ng_key_merges:
 .str "tokenizer.ggml.merges"
+ngguf_blocks_to_legacy:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NGC+0
+  ST r2,r0,#NGC+1
+  ST r3,r0,#NGC+2
+  LD r2,r1,0
+  LA r3,#NG_ENTRY_MAGIC
+  CMP r2,r3
+  JMP[NE] @ngl_bad
+  LD r2,r1,#NG_T_DTYPE
+  CMP r2,r0
+  JMP[EQ] @ngl_fail
+  MOVI r3,#NG_DT_Q4_0
+  CMP r2,r3
+  JMP[EQ] @ngl_q4
+  MOVI r3,#NG_DT_Q4_1
+  CMP r2,r3
+  JMP[EQ] @ngl_q41
+  MOVI r3,#NG_DT_Q5_0
+  CMP r2,r3
+  JMP[EQ] @ngl_q50
+  MOVI r3,#NG_DT_Q5_1
+  CMP r2,r3
+  JMP[EQ] @ngl_q51
+  MOVI r3,#NG_DT_Q8_0
+  CMP r2,r3
+  JMP[NE] @ngl_fail
+  MOVI r3,#NG_Q8_BYTES
+  MOVI r4,9               ; dest stride (words)
+  MOVI r5,8               ; payload words
+  MOVI r6,2               ; src payload byte offset
+  MOVI r7,0               ; no min word
+  JMP @ngl_type
+ngl_q4:
+  MOVI r3,#NG_Q4_BYTES
+  MOVI r4,5
+  MOVI r5,4
+  MOVI r6,2
+  MOVI r7,0
+  JMP @ngl_type
+ngl_q41:
+  MOVI r3,#NG_Q4_1_BYTES
+  MOVI r4,6
+  MOVI r5,4
+  MOVI r6,4
+  MOVI r7,1
+  JMP @ngl_type
+ngl_q50:
+  MOVI r3,#NG_Q5_BYTES
+  MOVI r4,6
+  MOVI r5,5
+  MOVI r6,2
+  MOVI r7,0
+  JMP @ngl_type
+ngl_q51:
+  MOVI r3,#NG_Q5_1_BYTES
+  MOVI r4,7
+  MOVI r5,5
+  MOVI r6,4
+  MOVI r7,1
+ngl_type:
+  ST r3,r0,#NGC+3          ; source bytes/block
+  ST r4,r0,#NGC+4          ; destination stride (words)
+  ST r5,r0,#NGC+14         ; payload words
+  ST r6,r0,#NGC+17         ; source payload byte offset
+  ST r7,r0,#NGC+18         ; min word present
+  LD r2,r1,#NG_T_BLOCKS
+  LD r3,r1,#NG_T_BLOCKS+1
+  CMP r3,r0
+  JMP[NE] @ngl_fail
+  CMP r2,r0
+  JMP[EQ] @ngl_fail
+  ST r2,r0,#NGC+5          ; blocks
+  LD r3,r0,#NGC+2
+  CMP r2,r3
+  JMP[GT] @ngl_fail
+
+  ; first address of the tensor through its nkv view
+  LD r2,r1,#NG_T_VIEW
+  LA r3,#NKV_VIEW_MAGIC
+  CMP r2,r3
+  JMP[NE] @ngl_fail
+  ADDI r1,r1,#NG_T_VIEW
+  MOVI r2,0
+  MOVI r3,0
+  CALL @nkv_view_addr
+  CMP r3,r0
+  JMP[NE] @ngl_fail
+  CMP r2,r0
+  JMP[NE] @ngl_high
+  ST r1,r0,#NGC+6          ; addr lo
+
+  ; view size must cover blocks*bytes
+  LD r1,r0,#NGC+5
+  LD r2,r0,#NGC+3
+  MOVI r3,0
+  CALL @n64_mul32
+  ST r1,r0,#NGC+7
+  ST r2,r0,#NGC+8
+  LD r4,r0,#NGC+0
+  ADD r4,r4,r0
+  LD r3,r4,#NG_T_VIEW+8   ; view size lo
+  LD r4,r4,#NG_T_VIEW+9   ; view size hi
+  LD r1,r0,#NGC+7
+  LD r2,r0,#NGC+8
+  CALL @n64_cmp
+  CMP r1,r0
+  JMP[EQ] @ngl_size_ok
+  LA r5,0xFFFFFFFF
+  CMP r1,r5
+  JMP[NE] @ngl_fail
+ngl_size_ok:
+  ; end = addr + total must stay below 4 GiB
+  LD r1,r0,#NGC+6
+  MOVI r2,0
+  LD r3,r0,#NGC+7
+  LD r4,r0,#NGC+8
+  CALL @n64_add
+  CMP r2,r0
+  JMP[NE] @ngl_high
+  ST r1,r0,#NGC+9          ; end lo
+
+  ST r0,r0,#NGC+10         ; b
+  LD r1,r0,#NGC+1
+  ST r1,r0,#NGC+11         ; dst cursor
+ngl_loop:
+  LD r1,r0,#NGC+10
+  LD r2,r0,#NGC+5
+  CMP r1,r2
+  JMP[GE] @ngl_ok
+  ; src = addr + b*bytes/block
+  LD r1,r0,#NGC+10
+  LD r2,r0,#NGC+3
+  MOVI r3,0
+  CALL @n64_mul32
+  ADD r3,r1,r0
+  ADD r4,r2,r0
+  LD r1,r0,#NGC+6
+  MOVI r2,0
+  CALL @n64_add
+  CMP r2,r0
+  JMP[NE] @ngl_high
+  ST r1,r0,#NGC+12         ; src byte address
+  ; f16 scale (little endian)
+  ADD r3,r1,r0
+  LDB r1,r3,0
+  LDB r2,r3,1
+  SHL r2,r2,8
+  BOOL.14 r1,r1,r2
+  CALL @n64_f16_to_f32
+  LD r2,r0,#NGC+11
+  ST r1,r2,0
+  ; destination payload starts at +1, or +2 when a min word follows d
+  LD r1,r0,#NGC+18
+  ADDI r1,r1,1
+  ST r1,r0,#NGC+19
+  CMP r1,r13
+  JMP[EQ] @ngl_nomin
+  ; f16 min at src+2 -> dst+1
+  LD r3,r0,#NGC+12
+  ADDI r3,r3,2
+  LDB r1,r3,0
+  LDB r2,r3,1
+  SHL r2,r2,8
+  BOOL.14 r1,r1,r2
+  CALL @n64_f16_to_f32
+  LD r2,r0,#NGC+11
+  ST r1,r2,1
+ngl_nomin:
+  ST r0,r0,#NGC+13
+ngl_word:
+  LD r1,r0,#NGC+13
+  LD r2,r0,#NGC+14
+  CMP r1,r2
+  JMP[GE] @ngl_blkdone
+  ; byte base = src_payload_off + w*4
+  SHL r2,r1,2
+  LD r3,r0,#NGC+17
+  ADD r2,r2,r3
+  LD r3,r0,#NGC+12
+  ADD r2,r3,r2
+  LDB r1,r2,0
+  LDB r3,r2,1
+  SHL r3,r3,8
+  BOOL.14 r1,r1,r3
+  LDB r3,r2,2
+  SHL r3,r3,16
+  BOOL.14 r1,r1,r3
+  LDB r3,r2,3
+  SHL r3,r3,24
+  BOOL.14 r1,r1,r3
+  LD r2,r0,#NGC+11
+  LD r3,r0,#NGC+19
+  ADD r2,r2,r3
+  LD r3,r0,#NGC+13
+  ADD r2,r2,r3
+  ST r1,r2,0
+  LD r1,r0,#NGC+13
+  ADD r1,r1,r13
+  ST r1,r0,#NGC+13
+  JMP @ngl_word
+ngl_blkdone:
+  LD r1,r0,#NGC+11
+  LD r2,r0,#NGC+4
+  ADD r1,r1,r2
+  ST r1,r0,#NGC+11
+  LD r1,r0,#NGC+10
+  ADD r1,r1,r13
+  ST r1,r0,#NGC+10
+  JMP @ngl_loop
+ngl_ok:
+  LD r1,r0,#NGC+5
+  JMP @ngl_out
+ngl_high:
+  LA r1,0xFFFFFFFE
+  JMP @ngl_out
+ngl_fail:
+ngl_bad:
+  LA r1,0xFFFFFFFF
+ngl_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+

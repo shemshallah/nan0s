@@ -827,7 +827,14 @@ smc_okfam:
   LD r1,r0,#SMOL_SCR+21
   LD r3,r0,#SMOL_SCR+24
   LD r2,r0,#SMOL_SCR+26
+  LA r7,#SMOL_NATIVE_OK
+  CMP r7,r0
+  JMP[EQ] @smc_legacy
   CALL @ngguf_blocks_to_nq4
+  JMP @smc_conv_done
+smc_legacy:
+  CALL @ngguf_blocks_to_legacy
+smc_conv_done:
   LD r2,r0,#SMOL_SCR+24
   CMP r1,r2
   JMP[NE] @smc_bad
