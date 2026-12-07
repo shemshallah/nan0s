@@ -69,7 +69,7 @@ Proof.
   rewrite Bool.andb_true_iff in H. destruct H as [H1 H2].
   rewrite Bool.andb_true_iff in H1. destruct H1 as [Hhalt Hhead].
   apply negb_true_iff in Hhalt.
-  exists e. split; [exact Hfind|].
+  exists e. split; [reflexivity|].
   split; [exact Hhalt|].
   split; [exact Hhead|exact H2].
 Qed.
