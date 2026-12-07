@@ -283,7 +283,7 @@ Proof.
     - apply (lf_sym Hfr (a_head c)).
     - exact Hfind. }
   assert (Hnh : (N.of_nat (BodyNewHead (e_move e) head) < 2 ^ 32)%N)
-    by (apply BodyNewHead_lt_two32; assumption).
+    by (apply (BodyNewHead_lt_two32 e head Hin (lf_head_succ Hfr))).
   destruct (body_step_memory (CallState (TestState L)) c K head e
     Hah Hfind Hsi (lf_state Hfr) (lf_sym Hfr (a_head c)) HtableX Hload
     Hf102 H13X Hahd (lf_head_pos Hfr) (lf_head_succ Hfr) HwinX Hnh)
