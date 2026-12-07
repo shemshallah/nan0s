@@ -115,7 +115,7 @@ Proof.
   assert (Hpc4 : lp_pc (T4 Y) = 11).
   { unfold T4. rewrite lp_exec_jmp_pc, Hk3.
     replace (pred_nat pNE) with 3 by reflexivity.
-    vm_compute. }
+    vm_compute; reflexivity. }
   assert (Hstep4 : lp_step (T3 Y) = T4 Y).
   { unfold T4. eapply lp_step_decode.
     - exact Hpc3. - lia. - exact Hcode3. - exact dec10. }
