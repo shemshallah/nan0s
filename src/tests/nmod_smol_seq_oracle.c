@@ -2,9 +2,10 @@
  * single-token position-0 forward.  Test/oracle only: the product path is
  * src/lib/nmod_smol.nas (pure NaN).
  *
- * Mirrors the native arithmetic order: per-32-weight block float dot first,
- * then block sums accumulated; RMSNorm sum/div/sqrt in float; RoPE identity
- * at position 0; one-key attention context is V; tied Q8 logits.
+ * Mirrors the native arithmetic order: Q4_0/Q4_1 Q8 mode uses four sdot
+ * lanes and a horizontal (0+1)+(2+3) reduction; RMSNorm sum/div/sqrt in
+ * float; RoPE identity at position 0; one-key attention context is V;
+ * tied Q8 logits.
  *
  * Build: cc -O2 -ffp-contract=off -o tmp/smol/oracle src/tests/nmod_smol_oracle.c -lm
  * Run:   tmp/smol/oracle <model.gguf> [token_id]
@@ -175,13 +176,17 @@ static void matvec(Tensor *t, const float *x, float *y) {
           }
           for (int l = 0; l < 4; l++) dacc[l] += dw * xd[b] * (float)part[l];
           macc += m * xd[b] * (float)sa;
+        } else if (t->type == 2) {
+          int part[4] = {0, 0, 0, 0};
+          for (int i = 0; i < 32; i++) {
+            const uint8_t *q = blk + 2;
+            int w = (i < 16) ? (q[i] & 0xF) - 8 : (q[i-16] >> 4) - 8;
+            part[(i % 16) / 4] += w * xq[b*32+i];
+          }
+          for (int l = 0; l < 4; l++) dacc[l] += dw * xd[b] * (float)part[l];
         } else {
           for (int i = 0; i < 32; i++) {
-            int w;
-            if (t->type == 2) {
-              const uint8_t *q = blk + 2;
-              w = (i < 16) ? (q[i] & 0xF) - 8 : (q[i-16] >> 4) - 8;
-            } else w = (int)(int8_t)blk[2+i];
+            int w = (int)(int8_t)blk[2+i];
             idot += w * xq[b*32+i];
           }
           acc += dw * xd[b] * (float)idot;
@@ -200,6 +205,8 @@ static void matvec(Tensor *t, const float *x, float *y) {
     }
     if (Q8ACTS && t->type == 3)
       acc = ((dacc[0] + dacc[1]) + (dacc[2] + dacc[3])) + macc;
+    else if (Q8ACTS && t->type == 2)
+      acc = (dacc[0] + dacc[1]) + (dacc[2] + dacc[3]);
     y[r] = acc;
   }
 }

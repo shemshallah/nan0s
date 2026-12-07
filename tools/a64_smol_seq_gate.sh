@@ -1,7 +1,8 @@
 #!/bin/sh
 # a64_smol_seq_gate.sh - 4-token prefill with RoPE and causal GQA on A64.
 #
-# Reference: SMOL_Q8=1 nmod_smol_seq_oracle GGUF 1,260,28,1000 -> token 24 (native element order).
+# Reference: SMOL_Q8=1 nmod_smol_seq_oracle GGUF 1,260,28,1000 -> token 24
+# (native Q4_0/Q4_1 four-lane accumulation order).
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -20,6 +21,12 @@ python3 tools/mk_smol_plan.py "$T/manifest.json" "$T/plan.nas" \
   > "$T/plan.log" || fail "plan"
 sed -i 's/^smol_plan_src:/smol_native_plan_src:/' "$T/plan.nas"
 cmp -s "$T/plan.nas" src/tests/.a64_native_plan.nas || fail "stale native plan fixture"
+
+# The C oracle must agree with the native multi-token order.
+cc -O2 -ffp-contract=off -o "$T/oracle" src/tests/nmod_smol_seq_oracle.c -lm \
+  || fail "oracle build"
+oref=$(SMOL_Q8=1 "$T/oracle" "$MODEL" 1,260,28,1000 2>/dev/null | grep -o 'T[0-9A-F]*')
+[ "$oref" = "T00000018" ] || fail "oracle reference $oref"
 
 ( set -a; . tools/a64_smol_env.sh; set +a
   awk -f tools/nmk.awk -v CMD=emit src/tests/a64_smol_seq_test.nas \

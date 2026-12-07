@@ -575,3 +575,14 @@ eight positions and was the root cause of the degenerate chat output.
 - Factual prompt: `.e. Paris.`.
 
 Gates: text 291 s, prompt, seq, dec, and gen all pass.
+
+## Multi-token parity (2026-12-06)
+
+The Q8 oracle's Q4_0 path used a scalar per-block integer dot, while the
+native Q4_0 GEMV uses four `sdot` lanes and a horizontal
+`(lane0+lane1)+(lane2+lane3)` reduction.  The oracle now mirrors the
+native lane order.  For `1,260,28,1000` both the oracle and the native
+path return token 24; the seq gate builds and runs the oracle and asserts
+that reference before running the native path.
+
+Single-token references remain Q8 -> 28, f32 -> 260.
