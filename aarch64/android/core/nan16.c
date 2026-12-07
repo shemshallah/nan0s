@@ -3,6 +3,10 @@
    Semantics ref: OPS.md (verified against kan16.xa r28d). */
 #include "nan16_int.h"
 #include <math.h>
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <sys/mman.h>
 #if defined(__linux__) && defined(MADV_DONTNEED)
 #include <sys/mman.h>
 #define NAN_MMAP_MEM 1
@@ -430,7 +434,7 @@ int nan_run(nan_vm *v, uint32_t max_steps) {
     uint32_t p = (uint32_t)(w >> 16), op = p >> 24;
     int n = (int)((nan_hcls(nh) << 2) | nan_hcls(fh));
     if (op == 0xFF) { v->halted = 1; LEAVE(NAN_HALTED); }
-    if (op > 0x5F) {
+    if (op > 0x61) {
       KABI_GUEST_FAULT(at, at);
       trap(v, 'O', pc); pc = v->pc; LEAVE(NAN_HALTED);
     }
@@ -674,6 +678,28 @@ int nan_run(nan_vm *v, uint32_t max_steps) {
       if (!v->kin) { trap(v, 'O', pc); pc = v->pc; LEAVE(NAN_HALTED); }
       if (kabi_restore(v)) { trap(v, 'K', pc); pc = v->pc; LEAVE(NAN_HALTED); }
       pc = v->pc; break; }
+    case 0x60: v->code_len = A; break;                    /* CODELEN */
+    case 0x61: {                                          /* EXECN */
+      static uint8_t *execbuf; static size_t execcap;
+      if (!execbuf) {
+        void *p = mmap(NULL, 65536, PROT_READ|PROT_WRITE|PROT_EXEC,
+                       MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
+        if (p == MAP_FAILED) { trap(v, 'O', pc); pc = v->pc; LEAVE(NAN_HALTED); }
+        execbuf = (uint8_t *)p; execcap = 65536;
+      }
+      if (v->code_len == 0 || v->code_len > execcap) {
+        trap(v, 'O', pc); pc = v->pc; LEAVE(NAN_HALTED);
+      }
+      for (uint32_t i = 0; i < v->code_len; i++) {
+        uint32_t a2 = A + i;
+        uint32_t widx = a2 >> 2, lane = a2 & 3;
+        const uint8_t *wp = (const uint8_t *)(const void *)&v->mem[widx & v->mem_mask];
+        execbuf[i] = wp[2 + lane];
+      }
+      __builtin___clear_cache((char *)execbuf, (char *)execbuf + v->code_len);
+      extern void nan_execn_call(const void *, void *, uint32_t *, uint32_t);
+      nan_execn_call(execbuf, v->mem, v->r, v->mem_mask);
+      break; }
     default: KABI_GUEST_FAULT(at, at);
       trap(v, 'O', pc); pc = v->pc; LEAVE(NAN_HALTED);
     }

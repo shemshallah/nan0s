@@ -36,7 +36,7 @@ typedef struct {
 } nan_ata;
 
 struct nan_vm {
-  uint32_t r[16], pc; int k, halted; uint64_t steps; uint32_t ms;
+  uint32_t r[16], pc; uint32_t code_len; int k, halted; uint64_t steps; uint32_t ms;
   uint8_t vreg[16][64];        /* 512-bit abstract vectors, lane views below */
   uint64_t *mem; uint32_t mem_words, mem_mask; uint8_t mem_mmap; uint8_t *vram;
   uint64_t *addr_bank; uint32_t addr_h; uint8_t addr_bank_mmap;

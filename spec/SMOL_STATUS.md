@@ -48,3 +48,15 @@ Screenshot: `/storage/emulated/0/download/nanix_smol.svg`.
   dots; fix with scalar packing mode, native-layout dots, or C-VM
   `CODELEN`/`EXECN`.
 - Wire the nanix shell to the model once the portable path is correct.
+
+## Portable VM EXECN (2026-12-06)
+- `nan_cli` now implements `CODELEN`/`EXECN` with an A64 trampoline
+  (`core/nan_execn.S`), so the portable aarch64 VM can run emitted A64
+  element/attention kernels.
+- The tiny `a64_execn_test` passes on `nan_cli` (prints O).
+- Forcing the native Q4/Q8 GEMV on the product arena segfaults because
+  the native GEMV expects physical plan pointers (0x50000000 style),
+  while `smol_prepare` stores guest word addresses.  The dispatch is
+  reverted to the pointer check; the product GEMV remains scalar.
+- The universal 64-bit image should use the scalar path (or a plan with
+  physical pointers) so it runs on any CPU; native kernels stay optional.
