@@ -17,7 +17,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `nnuma_import.awk` | 106 | 5 | firmware table import | 2 (decoded builder done: `src/lib/nnuma_import.nas`) |
 | `a64.awk` | 159 | 7 | A64 assembler | 5 |
 | `tools/a64.awk` | 159 | 7 | duplicate A64 assembler | 5 |
-| `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 |
+| `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 (math done: `src/lib/ots.nas`; file/CLI wiring pending) |
 | `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 |
 | `mkimg.awk` | 225 | 63 | image packer / core seed | 4 (NOTOC done: `src/lib/mkimg.nas`) |
 | `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (last) |
@@ -52,6 +52,12 @@ shell-only argument/data packer (or a native packer), not Python.
 (`nawk*`, `nasm0_selfhost`, `nflat`, `nmkfs`, `nbundle`, `mkimg`,
 `nnuma_nan_import`).
 
+- `ots.awk` math: `src/lib/ots.nas` derives the 67 chains from
+  `SHA-256(master||root||LE32(i)||domain)`, computes the 15-step public
+  chains, the 2144-byte signature, key id/public key, and verifies by
+  re-hashing from the signature digits.  `ots_nan_gate` matches the host
+  fixed vector byte-for-byte and verifies it (20,183,163 steps).  The
+  file/CLI shell around `ots.awk` still needs wiring.
 - `sha256.nas`: NaN-native SHA-256 with immediate rotate/shift helpers,
   multi-block padding and big-endian digest output; `sha256_nan_gate` passes
   the NIST empty, `abc` and 56-byte two-block vectors (46,788 steps).  This

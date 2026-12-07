@@ -29,6 +29,8 @@ These are checked-in NaN16 artifacts, not generated at gate time:
   `./`, `..` and repeated includes.
 - `mkimg_test.nan` — the `mkimg.awk` NOTOC path (`src/lib/mkimg.nas`)
   matches the host 66,048-byte boot and 32,768-byte guest image.
+- `sha256_test.nan` / `ots_test.nan` — NIST SHA-256 vectors and the full
+  Winternitz-4 sign/verify fixed vector (`src/lib/ots.nas`).
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.
