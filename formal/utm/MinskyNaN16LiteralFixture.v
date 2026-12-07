@@ -114,13 +114,12 @@ Proof.
       initial_address_config 128 Hsi HwinP initial_head_eq Hzero). }
   assert (Hin : In e minsky_entries).
   { eapply fixture_entry_in.
-    - vm_compute. lia.
+    - change (5 < 23). lia.
     - apply initial_tape_lt8.
     - exact Hfind. }
-  assert (Hah : a_halted initial_address_config = false)
-    by (vm_compute; reflexivity).
+  assert (Hah : a_halted initial_address_config = false) by reflexivity.
   assert (Hst : a_state initial_address_config < 23)
-    by (vm_compute; lia).
+    by (change (5 < 23); lia).
   assert (Hsym : a_tape initial_address_config
       (a_head initial_address_config) < 8)
     by (apply initial_tape_lt8).
