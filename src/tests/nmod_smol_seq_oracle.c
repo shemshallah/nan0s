@@ -360,6 +360,10 @@ int main(int argc, char **argv) {
         float g = gate[i];
         gate[i] = (g / (1.0f + expf(-g))) * up[i];
       }
+      if (l + 1 == stop && stage == 3 && xdump) {
+        dump_floats(xdump, gate, FF);
+        return 0;
+      }
       matvec(wd, gate, tmp + (size_t)t * D);
       for (int i = 0; i < D; i++) x[(size_t)t * D + i] += tmp[(size_t)t * D + i];
       if (l + 1 == stop && stage == 2 && xdump)

@@ -160,3 +160,14 @@ attention math.  Reproducer: `src/tests/smol_scalar_layer0_dump.nas` plus
 - Next: dump the SwiGLU gate buffer after `nmod_swiglu` and compare to
   the oracle's gate (add a gate dump), then check the down-projection
   GEMV.  Reproducer: `src/tests/smol_scalar_gqa_dump.nas`.
+
+## MLP gate comparison (2026-12-07)
+
+- SwiGLU gate buffer vs oracle `stage=3`: max diff **2.54**, values in
+  the same range (e.g. -0.55 vs -0.89).
+- Full layer diff is **146.7**; the MLP linearly amplifies the small
+  GQA-residual diff (0.40).
+- So the MLP is not catastrophically wrong.  The primary fix is to drive
+  the GQA residual to ~1e-5: compare ffn RMSNorm output and each Q/K/V
+  GEMV against the oracle, then the attention context.
+- Oracle `stage=3` now dumps the post-SwiGLU gate.
