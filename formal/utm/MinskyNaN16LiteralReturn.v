@@ -48,7 +48,8 @@ Lemma ret_to_main :
       lp_pc X = 7 /\
       lp_halted X = false /\
       lget_regN (lp_reg X) 15 = N.of_nat 7 /\
-      lp_mem X = lp_mem L.
+      lp_mem X = lp_mem L /\
+      List.length (lp_reg X) = 16.
 Proof.
   intros L Hpc Hhalt Hlen Hcode Hr0 Hp103.
   assert (Hdec34 : decode_word_p (mem_get (lp_mem L) 34) =
@@ -95,7 +96,10 @@ Proof.
     + rewrite lp_exec_ret_halted. exact Hhalt1.
     + split.
       * rewrite lp_exec_ret_regN. exact Hr15_1.
-      * rewrite lp_exec_ret_mem, Hmem1. reflexivity.
+      * split.
+        -- rewrite lp_exec_ret_mem, Hmem1. reflexivity.
+        -- rewrite lp_exec_ret_reg_length. unfold L1.
+           rewrite lp_exec_reg_length. exact Hlen.
 Qed.
 
 Lemma loop_exit_to_main :
@@ -153,7 +157,13 @@ Theorem fixture_run100_pc7 :
     c' = address_run 100 address_step_indexed initial_address_config /\
     a_state c' = 2 /\
     a_head c' = 38%Z /\
-    a_halted c' = false.
+    a_halted c' = false /\
+    word_payload (mem_get (lp_mem X) 100) = N.of_nat 2 /\
+    word_payload (mem_get (lp_mem X) 101) = N.of_nat 166 /\
+    word_payload (mem_get (lp_mem X) 102) = 0%N /\
+    word_payload (mem_get (lp_mem X) 103) = N.of_nat 7 /\
+    CodeOK X /\
+    List.length (lp_reg X) = 16.
 Proof.
   destruct fixture_run100
     as [k0 [X2 [X3 [c' [head2 [Hfr2 [Hx [Hrun0 [Hpc3 [Hhalt3
@@ -172,7 +182,7 @@ Proof.
   assert (Hp103X : word_payload (mem_get (lp_mem X3) 103) = N.of_nat 7).
   { rewrite Hx, (TestState_mem X2). exact (lf_p103 Hfr2). }
   destruct (ret_to_main X3 Hpc3 Hhalt3 HlenX HcodeX Hr0X Hp103X)
-    as [Y [HrunRet [HpcY [HhaltY [Hr15Y HmemY]]]]].
+    as [Y [HrunRet [HpcY [HhaltY [Hr15Y [HmemY HlenY]]]]]].
   exists (k0 + 2), Y, c'. split.
   - change (lp_run ((10 + k0) + 2) lp_reset = Y).
     rewrite (lp_run_add (10 + k0) 2 lp_reset).
@@ -183,5 +193,25 @@ Proof.
     split; [exact Hr15Y|].
     split; [exact Hc'|].
     split; [exact Hstate|].
-    split; [exact Hhead|exact Hhalt].
+    split; [exact Hhead|].
+    split; [exact Hhalt|].
+    split.
+    + rewrite HmemY, Hx, (TestState_mem X2).
+      rewrite (lf_p100 Hfr2), Hstate. reflexivity.
+    + split.
+      * assert (Hhead2 : head2 = 166).
+        { pose proof (lf_head_eq Hfr2) as Heq.
+          rewrite Hhead in Heq. lia. }
+        rewrite HmemY, Hx, (TestState_mem X2).
+        rewrite (lf_p101 Hfr2), Hhead2. reflexivity.
+      * split.
+        -- rewrite HmemY, Hx, (TestState_mem X2).
+           rewrite (lf_p102 Hfr2). reflexivity.
+        -- split.
+           ++ rewrite HmemY, Hx, (TestState_mem X2).
+              exact (lf_p103 Hfr2).
+           ++ split.
+              ** rewrite HmemY, Hx, (TestState_mem X2).
+                 change (CodeOK X2). exact (lf_code Hfr2).
+              ** exact HlenY.
 Qed.
