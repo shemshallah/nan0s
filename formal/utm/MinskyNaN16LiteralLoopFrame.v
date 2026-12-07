@@ -227,7 +227,8 @@ Proof.
       exact (lf_len Hfr).
     - apply (TestState_code L (S n) Hcounter). }
   assert (Hrun3 : lp_run 3 L = CallState (TestState L)).
-  { rewrite (lp_run_add 2 1 L).
+  { change (lp_run (2 + 1) L = CallState (TestState L)).
+    rewrite (lp_run_add 2 1 L).
     2: { rewrite Hrun2. exact HhaltT. }
     rewrite Hrun2. apply (loop_call_run (TestState L) Hcall). }
   assert (Hf102 : word_payload
