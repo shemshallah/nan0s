@@ -59,6 +59,29 @@ Record LoopFrame
   lf_head_succ : head + 1 < 256
 }.
 
+Arguments lf_pc {L c K n head} _.
+Arguments lf_halted {L c K n head} _.
+Arguments lf_len {L c K n head} _.
+Arguments lf_code {L c K n head} _.
+Arguments lf_wf {L c K n head} _.
+Arguments lf_r11 {L c K n head} _.
+Arguments lf_r13 {L c K n head} _.
+Arguments lf_r0 {L c K n head} _.
+Arguments lf_r15 {L c K n head} _.
+Arguments lf_state {L c K n head} _.
+Arguments lf_ahalted {L c K n head} _.
+Arguments lf_head_eq {L c K n head} _.
+Arguments lf_p100 {L c K n head} _.
+Arguments lf_p101 {L c K n head} _.
+Arguments lf_p99 {L c K n head} _.
+Arguments lf_p102 {L c K n head} _.
+Arguments lf_window {L c K n head} _.
+Arguments lf_table {L c K n head} _.
+Arguments lf_sym {L c K n head} _.
+Arguments lf_head_bound {L c K n head} _.
+Arguments lf_head_pos {L c K n head} _.
+Arguments lf_head_succ {L c K n head} _.
+
 (** ** Head arithmetic *)
 
 Lemma BodyNewHead_Z :
