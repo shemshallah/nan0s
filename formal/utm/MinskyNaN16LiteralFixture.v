@@ -54,11 +54,12 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma initial_tape_lt8 :
   forall z, a_tape initial_address_config z < 8.
 Proof.
-  intros z. unfold initial_address_config, list_tape.
+  intros z. change (list_tape initial_cells z < 8).
+  unfold list_tape.
   destruct (z <? 0)%Z eqn:E.
-  - cbn. lia.
+  - change (2 < 8). lia.
   - apply nth_lt8_of_forallb.
-    + cbn [blank]. lia.
+    + change (2 < 8). lia.
     + apply initial_cells_lt8.
 Qed.
 
