@@ -170,7 +170,7 @@ Lemma initial_final_state :
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma initial_final_head :
-  a_head (address_run 100 address_step_indexed initial_address_config) = 38.
+  a_head (address_run 100 address_step_indexed initial_address_config) = 38%Z.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma initial_final_halted :
@@ -185,7 +185,7 @@ Theorem body_run100_initial :
       LoopFrame X c' 128 1 head' /\
       c' = address_run 100 address_step_indexed initial_address_config /\
       a_state c' = 2 /\
-      a_head c' = 38 /\
+      a_head c' = 38%Z /\
       a_halted c' = false.
 Proof.
   intros L Hfr.
