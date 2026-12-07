@@ -83,7 +83,7 @@ Proof.
   rewrite H.
   replace (Z.of_nat head - Z.of_nat K + Z.of_nat K)%Z
     with (Z.of_nat head) by lia.
-  apply Nat2N.id.
+  apply Nat2Z.id.
 Qed.
 
 Lemma head_of_step :
@@ -102,7 +102,7 @@ Proof.
       Z.of_nat (BodyNewHead (e_move e) head)).
   { rewrite (address_step_head c e Hhalt Hfind), Hhead.
     pose proof (BodyNewHead_Z e head K Hin Hpos). lia. }
-  rewrite HZ. apply Nat2N.id.
+  rewrite HZ. apply Nat2Z.id.
 Qed.
 
 Lemma address_run_succ :
