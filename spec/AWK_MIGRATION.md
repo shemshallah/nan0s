@@ -97,8 +97,10 @@ shell-only argument/data packer (or a native packer), not Python.
   layout.  `mkimg_gate` matches the host image byte-for-byte (5,139,510
   steps).  The cartridge seal primitive is ported to `src/lib/mkseal.nas`
   (FNV-1a A/B over payload/bswap32 plus the rotl4 class chain) and matches
-  the host fixed vector (`mkseal_nan_gate`).  Cartridge storage, TOC/titles
-  and boot/service records remain.
+  the host fixed vector (`mkseal_nan_gate`).  Simplified cartridges
+  (`SLOT:FILE:TITLE`, year/hall/badge zero) now store, pack titles and emit
+  TOC entries in `src/lib/mkcart.nas` (`mkcart_nan_gate`, 340 steps).
+  `carts.txt` line parsing and boot/service records remain.
 - `nmkfs.awk`: `src/lib/nmkfs.nas` builds the NaNFS image (superblock,
   bitmap, 4-chars/word text, NUL padding) as little-endian 32-bit words.
   `nmkfs_gate` matches the host image byte-for-byte on a 25,088-byte image

@@ -38,6 +38,7 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `manifest_cli_test.nan` — hex field text loaded with `--load-bytes` ->
   packed 4096-byte manifest.
 - `mkseal_test.nan` — mkimg cartridge FNV/class-chain seals.
+- `mkcart_test.nan` — simplified cartridge store, title packing and TOC.
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.

@@ -1,0 +1,99 @@
+; mkcart_test.nas - generated. Store/title/TOC fixed vector.
+.org 0
+JMP @main
+.org 0x1000
+.include "../lib/mkseal.nas"
+.include "../lib/mkcart.nas"
+main:
+  MOVI r13,1
+  LA r14,0x300000
+  LA r1,0x80000
+  LA r2,0x90000
+  LA r3,@cls
+  LA r4,@pay
+  MOVI r5,2
+  MOVI r6,25000
+  CALL @mkcart_store
+  ST r1,r0,0x6004
+  ST r2,r0,0x6005
+  ST r3,r0,0x6006
+  LA r1,0x90000
+  LA r2,@title
+  MOVI r3,3
+  MOVI r4,23600
+  CALL @mkcart_title
+  MOVI r1,7
+  ST r1,r0,0x6000
+  MOVI r1,23600
+  ST r1,r0,0x6001
+  MOVI r1,25000
+  ST r1,r0,0x6002
+  MOVI r1,2
+  ST r1,r0,0x6003
+  LA r1,0x90000
+  MOVI r2,0
+  LA r3,0x6000
+  CALL @mkcart_toc
+  LA r4,0x80000
+  LA r5,0x90000
+  LD r6,r5,22000
+  LA r7,7
+  CMP r6,r7
+  JMP[NE] @fail
+  LD r6,r5,22003
+  LA r7,23600
+  CMP r6,r7
+  JMP[NE] @fail
+  LD r6,r5,22004
+  LA r7,25000
+  CMP r6,r7
+  JMP[NE] @fail
+  LD r6,r5,22005
+  LA r7,2
+  CMP r6,r7
+  JMP[NE] @fail
+  LD r6,r5,22008
+  LA r7,883285428
+  CMP r6,r7
+  JMP[NE] @fail
+  LD r6,r5,22010
+  LA r7,1317375814
+  CMP r6,r7
+  JMP[NE] @fail
+  LD r6,r5,22011
+  LA r7,86
+  CMP r6,r7
+  JMP[NE] @fail
+  LD r6,r4,25000
+  LA r7,5
+  CMP r6,r7
+  JMP[NE] @fail
+  LD r6,r5,25000
+  LA r7,0x11223344
+  CMP r6,r7
+  JMP[NE] @fail
+  LD r6,r5,25001
+  LA r7,0xDEADBEEF
+  CMP r6,r7
+  JMP[NE] @fail
+  LD r6,r5,23600
+  LA r7,4407873
+  CMP r6,r7
+  JMP[NE] @fail
+  MOVI r1,80
+  PUTC r1
+  MOVI r1,10
+  PUTC r1
+  HALT
+fail:
+  MOVI r1,70
+  PUTC r1
+  MOVI r1,10
+  PUTC r1
+  HALT
+cls:
+ .word 5,6
+pay:
+ .word 287454020,3735928559
+title:
+ .word 65,66,67
