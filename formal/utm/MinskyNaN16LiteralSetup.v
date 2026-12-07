@@ -201,6 +201,36 @@ Qed.
 
 (** ** The pc-36 state fields *)
 
+Lemma setup_mem_pad :
+  forall i, i < 73 ->
+    mem_get setup_mem (1576 + i) = mem_get reset_mem (1576 + i).
+Proof.
+  intros i Hi. unfold setup_mem.
+  set (m0 := reset_mem).
+  set (m1 := mem_set m0 100 (nan_mkwordN 5%N 10)).
+  set (m2 := mem_set m1 101 (nan_mkwordN 166%N 10)).
+  set (m3 := mem_set m2 102 (nan_mkwordN 0%N 10)).
+  change (mem_get (mem_set m3 103 (nan_mkwordN 7%N 10)) (1576 + i) =
+          mem_get m0 (1576 + i)).
+  assert (Hwf0 : MemP_wf m0) by (unfold m0; apply MemP_wf_reset).
+  assert (Hwf1 : MemP_wf m1)
+    by (unfold m1; apply MemP_wf_mem_set; exact Hwf0).
+  assert (Hwf2 : MemP_wf m2)
+    by (unfold m2; apply MemP_wf_mem_set; exact Hwf1).
+  assert (Hwf3 : MemP_wf m3)
+    by (unfold m3; apply MemP_wf_mem_set; exact Hwf2).
+  assert (Hx : 1576 + i < 4366) by lia.
+  rewrite (mem_get_mem_set_neq_all m3 103 (nan_mkwordN 7%N 10)
+    (1576 + i) Hwf3 Hx ltac:(lia)).
+  rewrite (mem_get_mem_set_neq_all m2 102 (nan_mkwordN 0%N 10)
+    (1576 + i) Hwf2 Hx ltac:(lia)).
+  rewrite (mem_get_mem_set_neq_all m1 101 (nan_mkwordN 166%N 10)
+    (1576 + i) Hwf1 Hx ltac:(lia)).
+  rewrite (mem_get_mem_set_neq_all m0 100 (nan_mkwordN 5%N 10)
+    (1576 + i) Hwf0 Hx ltac:(lia)).
+  reflexivity.
+Qed.
+
 Lemma P10_pc : lp_pc P10 = 36.
 Proof. vm_compute. reflexivity. Qed.
 

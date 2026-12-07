@@ -188,6 +188,7 @@ Proof.
             lf_p101 := H101;
             lf_p99 := _;
             lf_p103 := _;
+            lf_pad := _;
             lf_p102 := _;
             lf_window := HwinX;
             lf_table := HtableX;
@@ -213,6 +214,13 @@ Proof.
           a_tape initial_address_config (a_head initial_address_config))
         (BodyNewHead (e_move e) 166) (e_halt e) HwfP ltac:(lia)).
     + exact P10_p103.
+  - intros i Hi. rewrite Hmem.
+    transitivity (mem_get (lp_mem P10) (1576 + i)).
+    + apply (BodyMem_pad P10 166
+        (8 * a_state initial_address_config +
+          a_tape initial_address_config (a_head initial_address_config))
+        (BodyNewHead (e_move e) 166) (e_halt e) i HwfP ltac:(lia) Hi).
+    + rewrite lp_mem_setup. apply setup_mem_pad. exact Hi.
   - rewrite H102, (address_step_halted initial_address_config e Hah Hfind),
       Hhalt. reflexivity.
   - lia.
