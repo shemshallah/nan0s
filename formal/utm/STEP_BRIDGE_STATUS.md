@@ -1017,12 +1017,38 @@ This instantiates `body_run100_exit` on the concrete image.  The literal
 executor now follows the published 100-step abstract trace up to the
 pc-34 return, with no setup hypothesis left.
 
+## Return to the main self-test (kernel-checked)
+
+`MinskyNaN16LiteralReturn.v` adds the saved-return cell to the loop
+frame (`lf_p103 : payload 103 = 7`) and proves:
+
+    ret_to_main
+      pc 34 LD 15 0 103; pc 35 RET reaches pc 7 with r15 = 7 and
+      unchanged memory;
+    loop_exit_to_main
+      any counter-1 LoopFrame reaches pc 7 through SUB/JMP, LD and RET;
+    fixture_run100_pc7
+      from lp_reset, after the prologue, 100 body calls, the counter
+      exit and the return, the literal executor is at pc 7 with r15 = 7
+      and configuration
+      address_run 100 address_step_indexed initial_address_config,
+      whose state is 2, head 38 and halt flag false.
+
+The loop refinement now covers the complete run100 subroutine and its
+return to the main program.  The remaining concrete tail is the
+self-test loop at pc 7..25, the CALL 84 puts block, and the final HALT.
+Those are already covered by the cached 21025-step evaluation; the
+formal connection from this pc-7 state to that cache is the next
+obligation (exact fuel alignment or a symbolic self-test/puts proof).
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
   `fixture_run100`).
-- Continue from pc 34 through the self-test and `puts` block, and
-  connect the final output to the published PASS string.
+- The return to pc 7 is now closed (`ret_to_main`, `loop_exit_to_main`,
+  `fixture_run100_pc7`).
+- Connect the pc-7 state to the cached 778-step self-test/puts tail (or
+  prove that tail symbolically) and derive the published PASS output.
 - The one-step zipper bridge is now closed
   (`body_iter_run_zip`, `body_iter_run_zip_indexed`).
 - Instantiate the run100 loop with the strengthened invariant and
