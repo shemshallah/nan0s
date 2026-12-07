@@ -62,6 +62,8 @@
 .equ NAWK_OUTP   0x6136
 .equ NAWK_ARGS   0x6137
 .equ NAWK_BSW    0x6138
+.equ NAWK_BLKP   0x6139
+.equ NAWK_BLKN   0x613A
 
 .equ REG_CHAR    0x30
 .equ REG_ANY     0x31
@@ -87,6 +89,7 @@
 .equ AWK_JGT     24
 .equ AWK_JEQ     25
 .equ AWK_MOV     26
+.equ AWK_EMITBLK 27
 
 .equ AWK_BEGIN   1
 .equ AWK_SCAN    2
@@ -237,6 +240,9 @@ nawk_loop:
   MOVI r2,#AWK_MOV
   CMP r1,r2
   JMP[EQ] @awk_mov
+  MOVI r2,#AWK_EMITBLK
+  CMP r1,r2
+  JMP[EQ] @awk_emitblk
   JMP @nawk_fail
 
 nawk_next:
@@ -540,6 +546,43 @@ awk_take:
   LD r1,r0,#NAWK_FL
   ST r1,r0,#NAWK_PC
   JMP @nawk_loop
+
+; AWK_EMITBLK arg1=pointer reg arg2=count reg -> 4 LE bytes per word
+awk_emitblk:
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_get
+  ST r1,r0,#NAWK_BLKP
+  LD r1,r0,#NAWK_A2
+  CALL @nawk_get
+  ST r1,r0,#NAWK_BLKN
+eb_l:
+  LD r3,r0,#NAWK_BLKN
+  CMP r3,r0
+  JMP[LE] @eb_done
+  LD r2,r0,#NAWK_BLKP
+  LD r4,r2,0
+  LD r5,r0,#NAWK_OUTP
+  MOVI r6,0
+eb_b:
+  MOVI r7,4
+  CMP r6,r7
+  JMP[GE] @eb_next
+  STB r4,r5,0
+  SHR r4,r4,8
+  ADD r5,r5,r13
+  ADD r6,r6,r13
+  JMP @eb_b
+eb_next:
+  ST r5,r0,#NAWK_OUTP
+  LD r2,r0,#NAWK_BLKP
+  ADD r2,r2,r13
+  ST r2,r0,#NAWK_BLKP
+  LD r3,r0,#NAWK_BLKN
+  SUB r3,r3,r13
+  ST r3,r0,#NAWK_BLKN
+  JMP @eb_l
+eb_done:
+  JMP @nawk_next
 
 awk_jmp:
   LD r1,r0,#NAWK_A1

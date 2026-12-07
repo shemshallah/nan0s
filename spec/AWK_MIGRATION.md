@@ -43,13 +43,12 @@ bootstrap assembler/packer; the table below is the deletion order.
 
 - File open/read/include recursion through nanix (not host shell).
 - Byte input -> payload records without host preprocessing.
-- Block emit (word arrays), not only 4-byte/1-byte writes.
 - A byte-oriented `AWK_MATCH` mode for text lines; the current NFA scans
   payload records, which is the right internal form.
 
-Already covered: program arguments (`AWK_ARG`), LE/BE/byte emit
-(`AWK_EMIT32`, `AWK_EMIT8`, `AWK_EMIT32BE`, `AWK_BSWAP`), arithmetic
-(`AWK_MUL/DIV/MOD`) and conditional jumps (`AWK_JLT/JGT/JEQ`).
+Already covered: program arguments (`AWK_ARG`), LE/BE/byte/block emit
+(`AWK_EMIT32`, `AWK_EMIT8`, `AWK_EMIT32BE`, `AWK_EMITBLK`, `AWK_BSWAP`),
+arithmetic (`AWK_MUL/DIV/MOD`) and conditional jumps (`AWK_JLT/JGT/JEQ`).
 
 Gate: `tools/nawk_gate.sh` covers the engine semantics; host tools stay as
 the differential oracle until each stage's byte comparison is green.

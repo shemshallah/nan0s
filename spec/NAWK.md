@@ -45,6 +45,7 @@ widen the payload without changing the opcode table.
 | `AWK_JGT` | 24 | control | jump if greater |
 | `AWK_JEQ` | 25 | control | jump if equal |
 | `AWK_MOV` | 26 | data | `reg[arg1] = reg[arg2]` |
+| `AWK_EMITBLK` | 27 | binary output | emit `count` words as 4 LE bytes each |
 
 ## Regex states (Thompson NFA)
 
@@ -141,8 +142,9 @@ dispatches.  The scan/match path is the same hit/miss shape certified in
 - `AWK_ARG 7,5` + `AWK_EMIT8` -> byte `12`
 - `0x11223344` LE then `AWK_EMIT32BE` -> `287454020`, `1144201745`
 - `(7*5)/5 + 7%5` -> `9`; loop sum 0..4 -> `10`
+- `AWK_EMITBLK` from a word array -> `1`, `2`, `3`
 
-All eleven run in 31,102 guest steps on `nan_cli`.
+All twelve run in 32,079 guest steps on `nan_cli`.
 
 ## Replacement order
 
