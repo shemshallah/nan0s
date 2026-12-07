@@ -190,7 +190,7 @@ Theorem body_run100_initial :
 Proof.
   intros L Hfr.
   destruct (body_iters_run 100 L initial_address_config 128 166
-    ltac:(apply Nat.lt_trans with 256; [vm_compute|exact two32_gt_256])
+    ltac:(apply Nat.lt_trans with 256; [lia|exact two32_gt_256])
     Hfr ok_run_100_initial) as [k [X [c' [head' [Hrun [Hfr' Hc']]]]]].
   exists k, X, c', head'. split; [exact Hrun|].
   split; [exact Hfr'|].
