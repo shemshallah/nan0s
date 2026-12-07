@@ -36,6 +36,8 @@ widen the payload without changing the opcode table.
 | `AWK_EMIT32` | 15 | binary output | write `reg[arg1]` as 4 LE bytes |
 | `AWK_ARG` | 16 | arguments | `reg[arg1] = args[flags]` |
 | `AWK_EMIT8` | 17 | binary output | write `reg[arg1]` as one byte |
+| `AWK_BSWAP` | 18 | endian | byte-swap `reg[arg2]` into `reg[arg1]` |
+| `AWK_EMIT32BE` | 19 | binary output | write `reg[arg1]` as 4 BE bytes |
 
 ## Regex states (Thompson NFA)
 
@@ -85,6 +87,15 @@ Capture groups are `REG_SAVE` markers.  `/(error)([0-9]+)/` uses slots
 `save[2n+1]`; no string copy.  The matcher keeps the **last** accept while
 the state set still consumes, giving the longest match for `+`.
 
+## Endianness
+
+The NaN word payload is little-endian in memory, while the far face is the
+byte-swapped view.  `AWK_BSWAP` stores the value in a scratch NaN word,
+runs `BSWAPM`, and loads the payload back: that is the same word read from
+the other face, with no separate byte buffer.  `AWK_EMIT32BE` uses that
+swap before emitting.  A producer can emit LE and BE from one value by
+calling `AWK_EMIT32` then `AWK_EMIT32BE`; consumers choose the face.
+
 ## Data model
 
 - Record stream: `[nf, field1, ..., fieldnf]`; `nf = 0` is EOF.
@@ -121,8 +132,9 @@ dispatches.  The scan/match path is the same hit/miss shape certified in
 - text ingest `"1 10\n2 20\n3 30\n"` then `sum += $2` -> `60`
 - `AWK_EMIT32` writes `1+2` as four LE bytes -> word `3`
 - `AWK_ARG 7,5` + `AWK_EMIT8` -> byte `12`
+- `0x11223344` LE then `AWK_EMIT32BE` -> `287454020`, `1144201745`
 
-All eight run in 26,692 guest steps on `nan_cli`.
+All nine run in 27,962 guest steps on `nan_cli`.
 
 ## Replacement order
 

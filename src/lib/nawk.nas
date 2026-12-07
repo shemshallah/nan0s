@@ -61,6 +61,7 @@
 .equ NAWK_ECNT   0x6135
 .equ NAWK_OUTP   0x6136
 .equ NAWK_ARGS   0x6137
+.equ NAWK_BSW    0x6138
 
 .equ REG_CHAR    0x30
 .equ REG_ANY     0x31
@@ -77,6 +78,8 @@
 .equ AWK_EMIT32  15
 .equ AWK_ARG     16
 .equ AWK_EMIT8   17
+.equ AWK_BSWAP   18
+.equ AWK_EMIT32BE 19
 
 .equ AWK_BEGIN   1
 .equ AWK_SCAN    2
@@ -200,6 +203,12 @@ nawk_loop:
   MOVI r2,#AWK_EMIT8
   CMP r1,r2
   JMP[EQ] @awk_emit8
+  MOVI r2,#AWK_BSWAP
+  CMP r1,r2
+  JMP[EQ] @awk_bswap
+  MOVI r2,#AWK_EMIT32BE
+  CMP r1,r2
+  JMP[EQ] @awk_emit32be
   JMP @nawk_fail
 
 nawk_next:
@@ -374,6 +383,45 @@ awk_emit8:
   LD r3,r0,#NAWK_OUTP
   STB r1,r3,0
   ADD r3,r3,r13
+  ST r3,r0,#NAWK_OUTP
+  JMP @nawk_next
+
+; AWK_BSWAP arg1=dest arg2=src -> swap the payload's byte order using the
+; NaN word's far face (BSWAPM reverses the whole word; LD reads the payload).
+awk_bswap:
+  LD r1,r0,#NAWK_A1
+  LD r2,r0,#NAWK_A2
+  LA r3,#NAWK_REGS
+  ADD r3,r3,r2
+  LD r2,r3,0
+  ST r2,r0,#NAWK_BSW
+  LA r3,#NAWK_BSW
+  BSWAPM r3,0
+  LD r2,r3,0
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_set
+  JMP @nawk_next
+
+; AWK_EMIT32BE arg1=value -> four big-endian bytes
+awk_emit32be:
+  LD r1,r0,#NAWK_A1
+  CALL @nawk_get
+  ST r1,r0,#NAWK_BSW
+  LA r3,#NAWK_BSW
+  BSWAPM r3,0
+  LD r2,r3,0
+  LD r3,r0,#NAWK_OUTP
+  MOVI r4,0
+embe_l:
+  MOVI r5,4
+  CMP r4,r5
+  JMP[GE] @embe_done
+  STB r2,r3,0
+  SHR r2,r2,8
+  ADD r3,r3,r13
+  ADD r4,r4,r13
+  JMP @embe_l
+embe_done:
   ST r3,r0,#NAWK_OUTP
   JMP @nawk_next
 
