@@ -223,6 +223,7 @@ Qed.
 Theorem fixture_run100 :
   exists k X2 X c' head2,
     LoopFrame X2 c' 128 1 head2 /\
+    X = TestState X2 /\
     lp_run (10 + k) lp_reset = X /\
     lp_pc X = 34 /\
     lp_halted X = false /\
@@ -276,23 +277,25 @@ Proof.
   split.
   - exact Hfr2.
   - split.
-    + rewrite (lp_run_add 10 (k1 + (k2 + 2)) lp_reset).
-      2: { rewrite lp_run_setup. exact P10_halted. }
-      rewrite lp_run_setup.
-      rewrite (lp_run_add k1 (k2 + 2) P10).
-      2: { rewrite Hrun1. exact (lf_halted Hfr1). }
-      rewrite Hrun1.
-      rewrite (lp_run_add k2 2 X1).
-      2: { rewrite Hrun2. exact (lf_halted Hfr2). }
-      rewrite Hrun2.
-      exact Hrun3.
-    + split; [exact Hpc3|].
-      split; [exact Hhalt3|].
-      split; [exact Hr11|].
-      split.
-      * exact Hcfinal.
-      * split.
-        -- rewrite Hcfinal. exact initial_final_state.
-        -- split; [rewrite Hcfinal; exact initial_final_head|
-                   rewrite Hcfinal; exact initial_final_halted].
+    + reflexivity.
+    + split.
+      * rewrite (lp_run_add 10 (k1 + (k2 + 2)) lp_reset).
+        2: { rewrite lp_run_setup. exact P10_halted. }
+        rewrite lp_run_setup.
+        rewrite (lp_run_add k1 (k2 + 2) P10).
+        2: { rewrite Hrun1. exact (lf_halted Hfr1). }
+        rewrite Hrun1.
+        rewrite (lp_run_add k2 2 X1).
+        2: { rewrite Hrun2. exact (lf_halted Hfr2). }
+        rewrite Hrun2.
+        exact Hrun3.
+      * split; [exact Hpc3|].
+        split; [exact Hhalt3|].
+        split; [exact Hr11|].
+        split.
+        -- exact Hcfinal.
+        -- split.
+           ++ rewrite Hcfinal. exact initial_final_state.
+           ++ split; [rewrite Hcfinal; exact initial_final_head|
+                      rewrite Hcfinal; exact initial_final_halted].
 Qed.

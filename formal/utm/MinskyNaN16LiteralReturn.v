@@ -156,15 +156,28 @@ Theorem fixture_run100_pc7 :
     a_halted c' = false.
 Proof.
   destruct fixture_run100
-    as [k0 [X2 [X3 [c' [head2 [Hfr2 [Hrun0 [Hpc3 [Hhalt3
-        [Hr11 [Hc' [Hstate [Hhead Hhalt]]]]]]]]]]]]].
-  destruct (loop_exit_to_main X2 c' 128 head2 Hfr2)
-    as [k1 [Y [Hrun1 [HpcY [HhaltY [Hr15Y HmemY]]]]]].
-  exists (k0 + k1), Y, c'. split.
-  - change (lp_run ((10 + k0) + k1) lp_reset = Y).
-    rewrite (lp_run_add (10 + k0) k1 lp_reset).
+    as [k0 [X2 [X3 [c' [head2 [Hfr2 [Hx [Hrun0 [Hpc3 [Hhalt3
+        [Hr11 [Hc' [Hstate [Hhead Hhalt]]]]]]]]]]]]]].
+  assert (HlenX : List.length (lp_reg X3) = 16).
+  { rewrite Hx. unfold TestState. rewrite lp_exec_reg_length.
+    unfold SubState. rewrite lp_exec_reg_length. exact (lf_len Hfr2). }
+  assert (HcodeX : CodeOKm (lp_mem X3)).
+  { rewrite Hx, (TestState_mem X2). change (CodeOK X2).
+    exact (lf_code Hfr2). }
+  assert (Hr0X : lget_regN (lp_reg X3) 0 = 0%N).
+  { rewrite Hx. unfold TestState. rewrite lp_exec_jmp_regN.
+    unfold SubState.
+    rewrite (lp_exec_sub_regN_neq X2 11 11 13 0) by lia.
+    exact (lf_r0 Hfr2). }
+  assert (Hp103X : word_payload (mem_get (lp_mem X3) 103) = N.of_nat 7).
+  { rewrite Hx, (TestState_mem X2). exact (lf_p103 Hfr2). }
+  destruct (ret_to_main X3 Hpc3 Hhalt3 HlenX HcodeX Hr0X Hp103X)
+    as [Y [HrunRet [HpcY [HhaltY [Hr15Y HmemY]]]]].
+  exists (k0 + 2), Y, c'. split.
+  - change (lp_run ((10 + k0) + 2) lp_reset = Y).
+    rewrite (lp_run_add (10 + k0) 2 lp_reset).
     2: { rewrite Hrun0. exact Hhalt3. }
-    rewrite Hrun0. exact Hrun1.
+    rewrite Hrun0. exact HrunRet.
   - split; [exact HpcY|].
     split; [exact HhaltY|].
     split; [exact Hr15Y|].
@@ -172,7 +185,3 @@ Proof.
     split; [exact Hstate|].
     split; [exact Hhead|exact Hhalt].
 Qed.
-
-Print Assumptions ret_to_main.
-Print Assumptions loop_exit_to_main.
-Print Assumptions fixture_run100_pc7.
