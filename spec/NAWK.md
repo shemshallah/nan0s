@@ -31,6 +31,45 @@ widen the payload without changing the opcode table.
 | `AWK_END` | 10 | END | no-op marker |
 | `AWK_JMP` | 11 | control flow | `pc = arg1` |
 | `AWK_HALT` | 12 | exit | stop with 0 |
+| `AWK_RMATCH` | 13 | regex | run regex program `arg1`, hit -> `arg2` |
+
+## Regex states (Thompson NFA)
+
+A regex is another NaN payload array.  The same field split is used:
+
+| Op | Value | Meaning |
+| --- | --- | --- |
+| `REG_CHAR` | `0x30` | literal payload in `flags`, next in `arg1` |
+| `REG_ANY` | `0x31` | any one payload, next in `arg1` |
+| `REG_CLASS` | `0x32` | class index in `flags`, next in `arg1` |
+| `REG_SPLIT` | `0x33` | epsilon fork to `arg1` and `arg2` |
+| `REG_JMP` | `0x34` | epsilon jump to `arg1` |
+| `REG_SAVE` | `0x35` | save position in slot `arg1`, next `arg2` |
+| `REG_MATCH` | `0x36` | accept |
+| `REG_START` | `0x37` | `^`, next in `arg1` |
+| `REG_END` | `0x38` | `$`, next in `arg1` |
+| `REG_GREEDY` | `0x39` | priority hint, next in `arg1` |
+
+The engine runs a parallel state set: epsilon closure (`SPLIT`/`JMP`/`SAVE`/
+`START`/`END`/`MATCH`) followed by one consume step for `CHAR`/`ANY`/`CLASS`.
+There is no backtracking and no exponential path.  Classes are range tables:
+
+    clstab: .word @cls_digit, 1
+    cls_digit: .word 48, 57
+
+Captures use `REG_SAVE` slots; `$n` is a payload slice between two saved
+positions.
+
+`/error[0-9]+/` compiles to eight states:
+
+    CHAR e -> 1
+    CHAR r -> 2
+    CHAR r -> 3
+    CHAR o -> 4
+    CHAR r -> 5
+    CLASS 0 (0-9) -> 6
+    SPLIT 5, 7
+    MATCH
 
 ## Data model
 
@@ -45,7 +84,7 @@ widen the payload without changing the opcode table.
 `src/lib/nawk.nas`:
 
     nawk_run r1=program r2=program length r3=record stream
-             r4=literal table -> 0/-1
+             r4=literal table r5=regex table r6=class table -> 0/-1
 
 The interpreter fetches one payload, decodes `op/arg1/arg2/flags`, and
 dispatches.  The scan/match path is the same hit/miss shape certified in
@@ -59,8 +98,9 @@ dispatches.  The scan/match path is the same hit/miss shape certified in
 - `awk '{ sum += $2 } END { print sum }'` -> `120`
 - `awk '/error/ { count++ } END { print count }'` -> `2`
 - `awk '{ a[$1] += $2 } END { print a[10] }'` -> `4`
+- `awk '/error[0-9]+/ { count++ } END { print count }'` -> `2`
 
-All three run in 4,671 guest steps on `nan_cli`.
+All four run in 15,987 guest steps on `nan_cli`.
 
 ## Replacement order
 

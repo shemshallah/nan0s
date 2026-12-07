@@ -9,7 +9,7 @@
 ; record; EOF -> AWK_END/AWK_PRINT.
 ;
 ; API: nawk_run r1=program r2=program length r3=record stream
-;               r4=literal table -> 0/-1
+;               r4=literal table r5=regex table r6=class table -> 0/-1
 ; Literal table entries: .word <payload array>, <length>.
 
 .equ NAWK_REGS   0x6000
@@ -33,6 +33,37 @@
 .equ NAWK_I      0x608D
 .equ NAWK_J      0x608E
 
+; regex state
+.equ NAWK_RXPROG 0x608F
+.equ NAWK_RXLEN  0x6090
+.equ NAWK_RXTAB  0x6091
+.equ NAWK_CLSTAB 0x6092
+.equ NAWK_SETN   0x6093
+.equ NAWK_WLN    0x6094
+.equ NAWK_WLH    0x6095
+.equ NAWK_MATCH  0x6096
+.equ NAWK_POS    0x6097
+.equ NAWK_AN     0x6098
+.equ NAWK_RXSN   0x6099
+.equ NAWK_RXPOS  0x609A
+.equ NAWK_SETA   0x60A0
+.equ NAWK_SETB   0x60C0
+.equ NAWK_SEEN   0x60E0
+.equ NAWK_SAVE   0x6100
+.equ NAWK_WL     0x6120
+
+.equ REG_CHAR    0x30
+.equ REG_ANY     0x31
+.equ REG_CLASS   0x32
+.equ REG_SPLIT   0x33
+.equ REG_JMP     0x34
+.equ REG_SAVE    0x35
+.equ REG_MATCH   0x36
+.equ REG_START   0x37
+.equ REG_END     0x38
+.equ REG_GREEDY  0x39
+.equ AWK_RMATCH  13
+
 .equ AWK_BEGIN   1
 .equ AWK_SCAN    2
 .equ AWK_MATCH   3
@@ -54,6 +85,8 @@ nawk_run:
   ST r3,r0,#NAWK_RECS
   ST r3,r0,#NAWK_RPTR
   ST r4,r0,#NAWK_LITS
+  ST r5,r0,#NAWK_RXTAB
+  ST r6,r0,#NAWK_CLSTAB
   ST r0,r0,#NAWK_PC
   ST r0,r0,#NAWK_MAPN
   ; zero registers and map
@@ -136,6 +169,9 @@ nawk_loop:
   MOVI r2,#AWK_HALT
   CMP r1,r2
   JMP[EQ] @nawk_ok
+  MOVI r2,#AWK_RMATCH
+  CMP r1,r2
+  JMP[EQ] @awk_rmatch
   JMP @nawk_fail
 
 nawk_next:
@@ -371,6 +407,341 @@ pd_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
+
+; ---- Thompson NFA over NaN payload states -------------------------------
+; regex program: array of payloads [op:6|arg1:8|arg2:8|flags:10]
+; ops REG_CHAR/ANY/CLASS consume one payload; SPLIT/JMP/SAVE/START/END are
+; epsilon; MATCH accepts.  The set simulation is parallel, no backtracking.
+
+rx_reset:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r0,r0,#NAWK_SETN
+  ST r0,r0,#NAWK_WLN
+  ST r0,r0,#NAWK_WLH
+  ST r0,r0,#NAWK_MATCH
+  LA r1,#NAWK_SEEN
+  MOVI r2,32
+rr_l:
+  CMP r2,r0
+  JMP[EQ] @rr_d
+  ST r0,r1,0
+  ADD r1,r1,r13
+  SUB r2,r2,r13
+  JMP @rr_l
+rr_d:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; rx_seed r1=state -> add once to the closure worklist
+rx_seed:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  LD r2,r0,#NAWK_RXLEN
+  CMP r1,r2
+  JMP[GE] @rs_out
+  LA r3,#NAWK_SEEN
+  ADD r3,r3,r1
+  LD r4,r3,0
+  CMP r4,r0
+  JMP[NE] @rs_out
+  MOVI r4,1
+  ST r4,r3,0
+  LA r3,#NAWK_WL
+  LD r4,r0,#NAWK_WLN
+  ADD r3,r3,r4
+  ST r1,r3,0
+  ADD r4,r4,r13
+  ST r4,r0,#NAWK_WLN
+rs_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; rx_closure r1=position -> epsilon closure; consuming states land in SETA
+rx_closure:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NAWK_RXPOS
+rc_l:
+  LD r1,r0,#NAWK_WLH
+  LD r2,r0,#NAWK_WLN
+  CMP r1,r2
+  JMP[GE] @rc_done
+  LA r3,#NAWK_WL
+  ADD r3,r3,r1
+  LD r4,r3,0
+  ADD r1,r1,r13
+  ST r1,r0,#NAWK_WLH
+  LD r2,r0,#NAWK_RXPROG
+  ADD r2,r2,r4
+  LD r5,r2,0
+  SHR r6,r5,26
+  SHR r7,r5,18
+  MOVI r10,0xFF
+  BOOL.8 r7,r7,r10
+  SHR r8,r5,10
+  MOVI r10,0xFF
+  BOOL.8 r8,r8,r10
+  MOVI r10,0x3FF
+  BOOL.8 r9,r5,r10
+  MOVI r10,#REG_CHAR
+  CMP r6,r10
+  JMP[EQ] @rc_consume
+  MOVI r10,#REG_ANY
+  CMP r6,r10
+  JMP[EQ] @rc_consume
+  MOVI r10,#REG_CLASS
+  CMP r6,r10
+  JMP[EQ] @rc_consume
+  MOVI r10,#REG_SPLIT
+  CMP r6,r10
+  JMP[EQ] @rc_split
+  MOVI r10,#REG_JMP
+  CMP r6,r10
+  JMP[EQ] @rc_jmp
+  MOVI r10,#REG_GREEDY
+  CMP r6,r10
+  JMP[EQ] @rc_jmp
+  MOVI r10,#REG_SAVE
+  CMP r6,r10
+  JMP[EQ] @rc_save
+  MOVI r10,#REG_START
+  CMP r6,r10
+  JMP[EQ] @rc_start
+  MOVI r10,#REG_END
+  CMP r6,r10
+  JMP[EQ] @rc_end
+  MOVI r10,#REG_MATCH
+  CMP r6,r10
+  JMP[EQ] @rc_match
+  JMP @rc_l
+rc_consume:
+  LD r10,r0,#NAWK_SETN
+  LA r11,#NAWK_SETA
+  ADD r11,r11,r10
+  ST r4,r11,0
+  ADD r10,r10,r13
+  ST r10,r0,#NAWK_SETN
+  JMP @rc_l
+rc_split:
+  ADD r1,r7,r0
+  CALL @rx_seed
+  ADD r1,r8,r0
+  CALL @rx_seed
+  JMP @rc_l
+rc_jmp:
+  ADD r1,r7,r0
+  CALL @rx_seed
+  JMP @rc_l
+rc_save:
+  LA r1,#NAWK_SAVE
+  ADD r1,r1,r7
+  LD r2,r0,#NAWK_RXPOS
+  ST r2,r1,0
+  ADD r1,r8,r0
+  CALL @rx_seed
+  JMP @rc_l
+rc_start:
+  LD r1,r0,#NAWK_RXPOS
+  CMP r1,r0
+  JMP[NE] @rc_l
+  ADD r1,r7,r0
+  CALL @rx_seed
+  JMP @rc_l
+rc_end:
+  LD r1,r0,#NAWK_RXPOS
+  LD r2,r0,#NAWK_CURNF
+  CMP r1,r2
+  JMP[NE] @rc_l
+  ADD r1,r7,r0
+  CALL @rx_seed
+  JMP @rc_l
+rc_match:
+  MOVI r1,1
+  ST r1,r0,#NAWK_MATCH
+  JMP @rc_l
+rc_done:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; rx_class_match r1=class index r2=payload -> r1=1/0
+rx_class_match:
+  LD r3,r0,#NAWK_CLSTAB
+  SHL r4,r1,1
+  ADD r3,r3,r4
+  LD r5,r3,0
+  LD r6,r3,1
+  MOVI r7,0
+cm_l:
+  CMP r7,r6
+  JMP[GE] @cm_no
+  SHL r8,r7,1
+  ADD r8,r5,r8
+  LD r9,r8,0
+  LD r10,r8,1
+  CMP r2,r9
+  JMP[LT] @cm_next
+  CMP r2,r10
+  JMP[GT] @cm_next
+  MOVI r1,1
+  RET
+cm_next:
+  ADD r7,r7,r13
+  JMP @cm_l
+cm_no:
+  MOVI r1,0
+  RET
+
+; AWK_RMATCH arg1=regex table index arg2=hit pc
+awk_rmatch:
+  LD r1,r0,#NAWK_A1
+  LD r2,r0,#NAWK_RXTAB
+  SHL r1,r1,1
+  ADD r2,r2,r1
+  LD r1,r2,0
+  ST r1,r0,#NAWK_RXPROG
+  LD r1,r2,1
+  ST r1,r0,#NAWK_RXLEN
+  ST r0,r0,#NAWK_RXSN
+rm_s:
+  LD r1,r0,#NAWK_RXSN
+  LD r2,r0,#NAWK_CURNF
+  CMP r1,r2
+  JMP[GE] @rm_miss
+  CALL @rx_reset
+  MOVI r1,0
+  CALL @rx_seed
+  LD r1,r0,#NAWK_RXSN
+  CALL @rx_closure
+  LD r1,r0,#NAWK_MATCH
+  CMP r1,r0
+  JMP[NE] @rm_hit
+  LD r1,r0,#NAWK_SETN
+  CMP r1,r0
+  JMP[EQ] @rm_next_s
+  LD r7,r0,#NAWK_SETN
+  ST r7,r0,#NAWK_AN
+  LA r8,#NAWK_SETA
+  LA r9,#NAWK_SETB
+  MOVI r10,0
+rm_copy:
+  CMP r10,r7
+  JMP[GE] @rm_copy_d
+  ADD r11,r8,r10
+  LD r12,r11,0
+  ADD r11,r9,r10
+  ST r12,r11,0
+  ADD r10,r10,r13
+  JMP @rm_copy
+rm_copy_d:
+  LD r1,r0,#NAWK_RXSN
+  ST r1,r0,#NAWK_POS
+rm_p:
+  LD r1,r0,#NAWK_POS
+  LD r2,r0,#NAWK_CURNF
+  CMP r1,r2
+  JMP[GE] @rm_next_s
+  CALL @rx_reset
+  ST r0,r0,#NAWK_I
+rm_states:
+  LD r1,r0,#NAWK_I
+  LD r2,r0,#NAWK_AN
+  CMP r1,r2
+  JMP[GE] @rm_states_d
+  LA r3,#NAWK_SETB
+  ADD r3,r3,r1
+  LD r4,r3,0
+  LD r5,r0,#NAWK_RXPROG
+  ADD r5,r5,r4
+  LD r6,r5,0
+  SHR r7,r6,26
+  SHR r8,r6,18
+  MOVI r9,0xFF
+  BOOL.8 r8,r8,r9
+  MOVI r9,0x3FF
+  BOOL.8 r9,r6,r9
+  LD r10,r0,#NAWK_CUREC
+  LD r11,r0,#NAWK_POS
+  ADD r10,r10,r11
+  LD r10,r10,0
+  MOVI r11,#REG_CHAR
+  CMP r7,r11
+  JMP[EQ] @rm_char
+  MOVI r11,#REG_ANY
+  CMP r7,r11
+  JMP[EQ] @rm_any
+  MOVI r11,#REG_CLASS
+  CMP r7,r11
+  JMP[EQ] @rm_class
+  JMP @rm_st_next
+rm_char:
+  CMP r10,r9
+  JMP[NE] @rm_st_next
+  ADD r1,r8,r0
+  CALL @rx_seed
+  JMP @rm_st_next
+rm_any:
+  ADD r1,r8,r0
+  CALL @rx_seed
+  JMP @rm_st_next
+rm_class:
+  ADD r11,r8,r0
+  ADD r1,r9,r0
+  ADD r2,r10,r0
+  CALL @rx_class_match
+  CMP r1,r0
+  JMP[EQ] @rm_st_next
+  ADD r1,r11,r0
+  CALL @rx_seed
+  JMP @rm_st_next
+rm_st_next:
+  LD r1,r0,#NAWK_I
+  ADD r1,r1,r13
+  ST r1,r0,#NAWK_I
+  JMP @rm_states
+rm_states_d:
+  LD r1,r0,#NAWK_WLN
+  CMP r1,r0
+  JMP[EQ] @rm_next_s
+  LD r1,r0,#NAWK_POS
+  ADD r1,r1,r13
+  CALL @rx_closure
+  LD r1,r0,#NAWK_MATCH
+  CMP r1,r0
+  JMP[NE] @rm_hit
+  LD r7,r0,#NAWK_SETN
+  ST r7,r0,#NAWK_AN
+  LA r8,#NAWK_SETA
+  LA r9,#NAWK_SETB
+  MOVI r10,0
+rm_copy2:
+  CMP r10,r7
+  JMP[GE] @rm_copy2_d
+  ADD r11,r8,r10
+  LD r12,r11,0
+  ADD r11,r9,r10
+  ST r12,r11,0
+  ADD r10,r10,r13
+  JMP @rm_copy2
+rm_copy2_d:
+  LD r1,r0,#NAWK_POS
+  ADD r1,r1,r13
+  ST r1,r0,#NAWK_POS
+  JMP @rm_p
+rm_next_s:
+  LD r1,r0,#NAWK_RXSN
+  ADD r1,r1,r13
+  ST r1,r0,#NAWK_RXSN
+  JMP @rm_s
+rm_hit:
+  LD r1,r0,#NAWK_A2
+  ST r1,r0,#NAWK_PC
+  JMP @nawk_loop
+rm_miss:
+  JMP @nawk_next
 
 nawk_ok:
   MOVI r1,0

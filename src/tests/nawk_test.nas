@@ -1,7 +1,8 @@
 ; nawk_test.nas - NaN-native pattern/action engine fixtures.
-; sum $2 over three records        -> 120
-; /error/ count over three records -> 2
-; a[$1] += $2, print a[10]         -> 4
+; sum $2 over three records          -> 120
+; /error/ literal count              -> 2
+; a[$1] += $2; print a[10]           -> 4
+; /error[0-9]+/ Thompson NFA count   -> 2
 .org 0
 JMP @main
 .org 0x10000
@@ -10,6 +11,8 @@ main:
   MOVI r13,1
   MOVI r0,0
   MOVI r14,0x7000
+  MOVI r5,0
+  MOVI r6,0
   LA r1,@prog_sum
   MOVI r2,9
   LA r3,@recs_sum
@@ -17,6 +20,8 @@ main:
   CALL @nawk_run
   CMP r1,r0
   JMP[NE] @fail
+  MOVI r5,0
+  MOVI r6,0
   LA r1,@prog_err
   MOVI r2,11
   LA r3,@recs_err
@@ -24,10 +29,21 @@ main:
   CALL @nawk_run
   CMP r1,r0
   JMP[NE] @fail
+  MOVI r5,0
+  MOVI r6,0
   LA r1,@prog_map
   MOVI r2,13
   LA r3,@recs_map
   LA r4,@lits_map
+  CALL @nawk_run
+  CMP r1,r0
+  JMP[NE] @fail
+  LA r1,@prog_rx
+  MOVI r2,11
+  LA r3,@recs_rx
+  LA r4,@lits_sum
+  LA r5,@rxtab
+  LA r6,@clstab
   CALL @nawk_run
   CMP r1,r0
   JMP[NE] @fail
@@ -50,6 +66,11 @@ prog_err:
 prog_map:
  .word 0x04000000,0x2014000A,0x080C2800,0x10080C01,0x10180C02,0x141C0800,0x1C1C1800,0x18081C00
  .word 0x2C080000,0x28000000,0x141C1400,0x241C0000,0x30000000
+prog_rx:
+ .word 0x04000000,0x20140001,0x080C2400,0x34001400,0x2C080000,0x1C101400,0x2C080000,0x28000000
+ .word 0x28000000,0x24100000,0x30000000
+rx_err:
+ .word 0xC0040065,0xC0080072,0xC00C0072,0xC010006F,0xC0140072,0xC8180000,0xCC141C00,0xD8000000
 recs_sum:
  .word 0x00000002,0x0000000A,0x00000014,0x00000002,0x0000001E,0x00000028,0x00000002,0x00000032
  .word 0x0000003C,0x00000000
@@ -60,6 +81,11 @@ recs_err:
 recs_map:
  .word 0x00000002,0x0000000A,0x00000001,0x00000002,0x00000014,0x00000002,0x00000002,0x0000000A
  .word 0x00000003,0x00000000
+recs_rx:
+ .word 0x0000000A,0x00000065,0x00000072,0x00000072,0x0000006F,0x00000072,0x00000031,0x00000032
+ .word 0x00000033,0x00000078,0x00000079,0x00000005,0x00000065,0x00000072,0x00000072,0x00000030
+ .word 0x00000072,0x0000000A,0x00000078,0x00000078,0x00000065,0x00000072,0x00000072,0x0000006F
+ .word 0x00000072,0x00000034,0x00000032,0x0000003F,0x00000000
 lits_sum:
  .word @lit_none,0
 lits_err:
@@ -70,3 +96,9 @@ lit_none:
  .word 0
 lit_error:
  .word 101,114,114,111,114
+rxtab:
+ .word @rx_err,8
+clstab:
+ .word @cls_digit,1
+cls_digit:
+ .word 48,57
