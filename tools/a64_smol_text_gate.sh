@@ -45,7 +45,7 @@ t1=$(date +%s)
 python3 - "$T/out" <<'PY'
 import sys
 got = open(sys.argv[1], 'rb').read()
-exp = b"Hello. I'm a helpful\n"
+exp = b'The capital of France is Paris\n'
 if not got.startswith(exp) or got[len(exp):].strip(b'\r\n'):
     print('--- serial ---')
     print(repr(got[:300]))

@@ -586,3 +586,24 @@ path return token 24; the seq gate builds and runs the oracle and asserts
 that reference before running the native path.
 
 Single-token references remain Q8 -> 28, f32 -> 260.
+
+## Paris chat answer (2026-12-06)
+
+With the 256-position RoPE table and the corrected special-token bounds,
+the full system+user chat prompt
+
+```
+<|im_start|>system
+You are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>
+<|im_start|>user
+What is the capital of France?<|im_end|>
+<|im_start|>assistant
+```
+
+answers:
+
+```
+The capital of France is Paris
+```
+
+in six greedy tokens.  The text gate asserts that exact string (294 s).
