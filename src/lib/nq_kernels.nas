@@ -24,6 +24,9 @@
 nq_ktab_init:
   ST r15,r14,0
   ADD r14,r14,r13
+  LA r1,#SMOL_NATIVE_OK
+  CMP r1,r0
+  JMP[EQ] @nqk_skip
   LA r6,#SMOL_KTAB
   LD r1,r6,10
   CMP r1,r0
@@ -93,6 +96,11 @@ nqk_done:
   MOVI r2,1
   ST r2,r1,0
 nqk_no_native:
+  MOVI r1,0
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+nqk_skip:
   MOVI r1,0
   SUB r14,r14,r13
   LD r15,r14,0
