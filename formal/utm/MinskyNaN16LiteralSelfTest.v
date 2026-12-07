@@ -233,9 +233,9 @@ Proof.
   assert (Hk3 : lp_k (U3 Y) = 2).
   { unfold U3, U2, U1.
     rewrite lp_exec_cmp_k.
-    rewrite (lp_exec_movi_regN_eq (T4 Y) 2 166)
+    rewrite (lp_exec_movi_regN_eq (U1 Y) 2 166)
       by (rewrite Hlen; lia).
-    rewrite (lp_exec_movi_regN_neq (T4 Y) 2 166 1) by lia.
+    rewrite (lp_exec_movi_regN_neq (U1 Y) 2 166 1) by lia.
     rewrite (lp_exec_ld_regN_eq (T4 Y) 1 0 101) by (rewrite Hlen; lia).
     assert (Hl0 : lget_reg (lp_reg (T4 Y)) 0 = 0).
     { unfold lget_reg. rewrite Hr0. reflexivity. }
@@ -271,7 +271,7 @@ Proof.
   split.
   - unfold U4, U3, U2, U1.
     rewrite lp_exec_jmp_reg, lp_exec_cmp_reg,
-      (lp_exec_movi_regN_neq (T4 Y) 2 166 1) by lia.
+      (lp_exec_movi_regN_neq (U1 Y) 2 166 1) by lia.
     rewrite (lp_exec_ld_regN_eq (T4 Y) 1 0 101) by (rewrite Hlen; lia).
     assert (Hl0 : lget_reg (lp_reg (T4 Y)) 0 = 0).
     { unfold lget_reg. rewrite Hr0. reflexivity. }
@@ -285,13 +285,13 @@ Proof.
     + split.
       * unfold U4, U3, U2, U1.
         rewrite lp_exec_jmp_reg, lp_exec_cmp_reg.
-        rewrite (lp_exec_movi_regN_neq (T4 Y) 2 166 0) by lia.
+        rewrite (lp_exec_movi_regN_neq (U1 Y) 2 166 0) by lia.
         rewrite (lp_exec_ld_regN_neq _ 1 0 101 0) by lia.
         exact Hr0.
       * split.
         -- unfold U4, U3, U2, U1.
            rewrite lp_exec_jmp_reg, lp_exec_cmp_reg.
-           rewrite (lp_exec_movi_regN_neq (T4 Y) 2 166 13) by lia.
+           rewrite (lp_exec_movi_regN_neq (U1 Y) 2 166 13) by lia.
            rewrite (lp_exec_ld_regN_neq _ 1 0 101 13) by lia.
            exact Hr13.
         -- split.
