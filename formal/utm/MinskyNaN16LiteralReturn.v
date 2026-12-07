@@ -42,6 +42,7 @@ Lemma ret_to_main :
     List.length (lp_reg L) = 16 ->
     CodeOKm (lp_mem L) ->
     lget_regN (lp_reg L) 0 = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
     word_payload (mem_get (lp_mem L) 103) = N.of_nat 7 ->
     exists X,
       lp_run 2 L = X /\
@@ -49,9 +50,11 @@ Lemma ret_to_main :
       lp_halted X = false /\
       lget_regN (lp_reg X) 15 = N.of_nat 7 /\
       lp_mem X = lp_mem L /\
-      List.length (lp_reg X) = 16.
+      List.length (lp_reg X) = 16 /\
+      lget_regN (lp_reg X) 0 = 0%N /\
+      lget_regN (lp_reg X) 13 = 1%N.
 Proof.
-  intros L Hpc Hhalt Hlen Hcode Hr0 Hp103.
+  intros L Hpc Hhalt Hlen Hcode Hr0 H13 Hp103.
   assert (Hdec34 : decode_word_p (mem_get (lp_mem L) 34) =
       Some (pLD 15 0 103)).
   { unfold CodeOKm in Hcode.
@@ -98,8 +101,16 @@ Proof.
       * rewrite lp_exec_ret_regN. exact Hr15_1.
       * split.
         -- rewrite lp_exec_ret_mem, Hmem1. reflexivity.
-        -- rewrite lp_exec_reg_length. unfold L1.
-           rewrite lp_exec_reg_length. exact Hlen.
+        -- split.
+           ++ rewrite lp_exec_reg_length. unfold L1.
+              rewrite lp_exec_reg_length. exact Hlen.
+           ++ split.
+              ** rewrite lp_exec_ret_regN.
+                 unfold L1. rewrite (lp_exec_ld_regN_neq _ 15 0 103 0) by lia.
+                 exact Hr0.
+              ** rewrite lp_exec_ret_regN.
+                 unfold L1. rewrite (lp_exec_ld_regN_neq _ 15 0 103 13) by lia.
+                 exact H13.
 Qed.
 
 Lemma loop_exit_to_main :
@@ -136,13 +147,21 @@ Proof.
   assert (Hp103_2 : word_payload
       (mem_get (lp_mem (TestState X)) 103) = N.of_nat 7).
   { rewrite Hmem2. exact (lf_p103 Hfr). }
-  destruct (ret_to_main (TestState X) Hpc2 Hhalt2 Hlen2 Hcode2 Hr02 Hp103_2)
+  assert (H13_2 : lget_regN (lp_reg (TestState X)) 13 = 1%N).
+  { unfold TestState. rewrite lp_exec_jmp_regN.
+    unfold SubState.
+    rewrite (lp_exec_sub_regN_neq X 11 11 13 13) by lia.
+    exact (lf_r13 Hfr). }
+  destruct (ret_to_main (TestState X) Hpc2 Hhalt2 Hlen2 Hcode2 Hr02 H13_2 Hp103_2)
     as [Y Hrest].
   destruct Hrest as [HrunRet Hrest].
   destruct Hrest as [HpcY Hrest].
   destruct Hrest as [HhaltY Hrest].
   destruct Hrest as [Hr15Y Hrest].
-  destruct Hrest as [HmemY HlenY].
+  destruct Hrest as [HmemY Hrest].
+  destruct Hrest as [HlenY Hrest].
+  destruct Hrest as [Hr0Y Hrest].
+  destruct Hrest as [H13Y Hrest].
   exists (2 + 2), Y. split.
   - rewrite (lp_run_add 2 2 X).
     2: { rewrite Hrun2. exact Hhalt2. }
@@ -168,7 +187,9 @@ Theorem fixture_run100_pc7 :
     word_payload (mem_get (lp_mem X) 102) = 0%N /\
     word_payload (mem_get (lp_mem X) 103) = N.of_nat 7 /\
     CodeOK X /\
-    List.length (lp_reg X) = 16.
+    List.length (lp_reg X) = 16 /\
+    lget_regN (lp_reg X) 0 = 0%N /\
+    lget_regN (lp_reg X) 13 = 1%N.
 Proof.
   destruct fixture_run100
     as [k0 [X2 [X3 [c' [head2 [Hfr2 [Hx [Hrun0 [Hpc3 [Hhalt3
@@ -186,8 +207,21 @@ Proof.
     exact (lf_r0 Hfr2). }
   assert (Hp103X : word_payload (mem_get (lp_mem X3) 103) = N.of_nat 7).
   { rewrite Hx, (TestState_mem X2). exact (lf_p103 Hfr2). }
-  destruct (ret_to_main X3 Hpc3 Hhalt3 HlenX HcodeX Hr0X Hp103X)
-    as [Y [HrunRet [HpcY [HhaltY [Hr15Y [HmemY HlenY]]]]]].
+  assert (H13X : lget_regN (lp_reg X3) 13 = 1%N).
+  { rewrite Hx. unfold TestState. rewrite lp_exec_jmp_regN.
+    unfold SubState.
+    rewrite (lp_exec_sub_regN_neq X2 11 11 13 13) by lia.
+    exact (lf_r13 Hfr2). }
+  destruct (ret_to_main X3 Hpc3 Hhalt3 HlenX HcodeX Hr0X H13X Hp103X)
+    as [Y Hrest].
+  destruct Hrest as [HrunRet Hrest].
+  destruct Hrest as [HpcY Hrest].
+  destruct Hrest as [HhaltY Hrest].
+  destruct Hrest as [Hr15Y Hrest].
+  destruct Hrest as [HmemY Hrest].
+  destruct Hrest as [HlenY Hrest].
+  destruct Hrest as [Hr0Y Hrest].
+  destruct Hrest as [H13Y Hrest].
   exists (k0 + 2), Y, c'. split.
   - change (lp_run ((10 + k0) + 2) lp_reset = Y).
     rewrite (lp_run_add (10 + k0) 2 lp_reset).
@@ -219,5 +253,6 @@ Proof.
               ** change (CodeOKm (lp_mem Y)).
                  rewrite HmemY, Hx, (TestState_mem X2).
                  change (CodeOK X2). exact (lf_code Hfr2).
-              ** exact HlenY.
+              ** split; [exact HlenY|].
+                 split; [exact Hr0Y|exact H13Y].
 Qed.
