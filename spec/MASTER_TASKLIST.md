@@ -1347,9 +1347,10 @@ Associative tables are payload-keyed entries, no string hashing.
    ingest, binary emit, arguments, LE/BE endian, arithmetic/control,
    block emit, memory/zero).  Gate `nawk_gate`: 120 / 2 / 4 / 2 / error
    / 123 / 60 / 3 / 12 / 287454020 / 1144201745 / 9 / 10 / 1 / 2 / 3 /
-   4660 / 0 / 2, 35,209 guest steps.  Next bootstrap: assemble these tests
-   with `nasm0` from a committed `.nan` image and stage source/output
-   through `nanfs`; no gawk/dd.
+   4660 / 0 / 2, 35,209 guest steps.  Gates run the checked-in
+   `src/nan/nawk_test.nan` / `src/nan/nawk_manifest.nan` artifacts with no
+   gawk/dd/cmp; the next bootstrap is `nasm0` + `nanfs` + `nixsh` to replace
+   the `sh` + `nan_cli` launcher and the regeneration assembler.
 2. [ ] Port the small line-oriented gates first; keep host shell only to
    launch `nan_cli`.
 3. [~] Replace `mkimg.awk`, `nflat.awk`, `manifest_mk.awk`,

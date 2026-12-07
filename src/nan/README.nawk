@@ -1,0 +1,18 @@
+# NaN-Awk compiled fixtures
+
+These are checked-in NaN16 artifacts, not generated at gate time:
+
+- `nawk_test.nan` — the fourteen-fixture engine test
+  (sum, literal, map, NFA, captures, text, emit, args, endian, math, block,
+  memory, lines).
+- `nawk_manifest.nan` — the 4096-byte `manifest_mk` port with the expected
+  manifest embedded and a NaN comparator (prints P/O).
+
+`tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
+directly, so the gates need no gawk, nmk.awk, dd, or cmp.
+
+Regenerate from `src/tests/nawk_test.nas` /
+`src/tests/nawk_manifest_test.nas` with the bootstrap assembler until the
+native `nasm0` path replaces `nmk.awk`.  The remaining host boundary is the
+`sh` + `nan_cli` launcher; moving the artifacts into nanix and running them
+from `nixsh` is the next purity step.

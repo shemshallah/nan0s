@@ -159,8 +159,9 @@ All fourteen run in 35,209 guest steps on `nan_cli`.
 `src/tests/nawk_manifest_test.nas` emits the full 4096-byte product manifest
 from payload arguments (digests, key id, public key, root, tag, signature).
 The expected manifest is embedded in guest memory and compared word-by-word
-by NaN code, so `tools/nawk_manifest_gate.sh` needs no gawk, dd, or cmp:
-**4096/4096 bytes identical**, 58,309 guest steps.
+by NaN code.  The checked-in `src/nan/nawk_manifest.nan` artifact passes in
+58,309 guest steps; `tools/nawk_manifest_gate.sh` needs no gawk, nmk.awk,
+dd, or cmp.
 
 `manifest_build.sh` still calls `gawk` until dynamic argument injection and
 the OTS field wiring move into the NaN-Awk path.  The OTS source rule allows

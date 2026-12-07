@@ -26,8 +26,12 @@ bootstrap assembler/packer; the table below is the deletion order.
 
 No POSIX/gawk/dd in the product path.  The bootstrap target is `nasm0` +
 `nanfs` + `nixsh` from committed `.nan` images; host shell and `nmk.awk` are
-dev-only launchers until that chain replaces them.  Gates may use a host
-launcher only to start the VM, never to transform build data.
+dev-only launchers until that chain replaces them.
+
+The NaN-Awk gates already run checked-in `.nan` artifacts
+(`src/nan/nawk_test.nan`, `src/nan/nawk_manifest.nan`) with no gawk/dd/cmp;
+the remaining host boundary is the `sh` + `nan_cli` launcher and the
+bootstrap assembler used to regenerate those artifacts.
 
 ## Build-path constraint
 
