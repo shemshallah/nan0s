@@ -63,6 +63,22 @@ Proof.
     + apply initial_cells_lt8.
 Qed.
 
+Lemma initial_entry_in :
+  forall e,
+    find_entry (a_state initial_address_config)
+      (a_tape initial_address_config (a_head initial_address_config)) = Some e ->
+    In e minsky_entries.
+Proof.
+  intros e H.
+  apply (fixture_entry_in 5
+    (a_tape initial_address_config (a_head initial_address_config)) e).
+  - lia.
+  - apply initial_tape_lt8.
+  - change (find_entry 5
+      (a_tape initial_address_config (a_head initial_address_config)) = Some e).
+    exact H.
+Qed.
+
 Lemma initial_head_eq :
   a_head initial_address_config = (Z.of_nat 166 - Z.of_nat 128)%Z.
 Proof. vm_compute. reflexivity. Qed.
@@ -112,12 +128,8 @@ Proof.
         (a_head initial_address_config))).
   { apply (SP11_symbol P10 (a_state initial_address_config) 166
       initial_address_config 128 Hsi HwinP initial_head_eq Hzero). }
-  assert (Hin : In e minsky_entries).
-  { unfold find_entry in Hfind.
-    destruct ((a_state initial_address_config <? 23) &&
-      (a_tape initial_address_config (a_head initial_address_config) <? 8))
-      eqn:E; try discriminate.
-    eapply nth_error_In. exact Hfind. }
+  assert (Hin : In e minsky_entries)
+    by (apply initial_entry_in; exact Hfind).
   assert (Hah : a_halted initial_address_config = false) by reflexivity.
   assert (Hst : a_state initial_address_config < 23)
     by (change (5 < 23); lia).
@@ -224,11 +236,7 @@ Proof.
     - vm_compute. reflexivity.
     - exact Hfind.
     - exact initial_head_eq.
-    - unfold find_entry in Hfind.
-      destruct ((a_state initial_address_config <? 23) &&
-        (a_tape initial_address_config (a_head initial_address_config) <? 8))
-        eqn:E; try discriminate.
-      eapply nth_error_In. exact Hfind.
+    - apply initial_entry_in. exact Hfind.
     - lia. }
   rewrite Hnew in Hhoppos, Hhopsucc.
   destruct (first_body_run e Hfind Hhalt Hhoppos Hhopsucc)
