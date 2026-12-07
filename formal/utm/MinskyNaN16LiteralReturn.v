@@ -98,7 +98,7 @@ Proof.
       * rewrite lp_exec_ret_regN. exact Hr15_1.
       * split.
         -- rewrite lp_exec_ret_mem, Hmem1. reflexivity.
-        -- rewrite lp_exec_ret_reg_length. unfold L1.
+        -- rewrite lp_exec_reg_length. unfold L1.
            rewrite lp_exec_reg_length. exact Hlen.
 Qed.
 
