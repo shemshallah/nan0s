@@ -1064,6 +1064,17 @@ invariants:
 The state-cell comparison therefore passes and control continues to
 the head check at pc 11.
 
+## Head comparison (kernel-checked)
+
+`selftest_head_check` continues the pc-7 state check with
+
+    LD 1 0 101; MOVI 2 166; CMP 1 2; JMP pNE 96
+
+and proves it reaches pc 15 with `r1 = r2 = 166`, `r0 = 0`,
+`r13 = 1`, unchanged memory, `CodeOKm` and length 16.  The head-cell
+check therefore passes and control reaches the pc-15 setup for the
+73-cell comparison loop.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1071,8 +1082,9 @@ the head check at pc 11.
 - The return to pc 7 is now closed (`ret_to_main`, `loop_exit_to_main`,
   `fixture_run100_pc7`).
 - The first state comparison is now closed (`selftest_state_check`).
-- Prove the pc 11 head comparison, then the 8-instruction pc18 loop
-  over 73 cells using `lf_window` + `lf_pad`.
+- The pc 11 head comparison is now closed (`selftest_head_check`).
+- Prove the pc 15..17 setup and the 8-instruction pc18 loop over 73
+  cells using `lf_window` + `lf_pad`.
 - Connect the resulting pc-26 state to the puts block and derive the
   published PASS output.
 - The one-step zipper bridge is now closed
