@@ -27,6 +27,8 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `nbundle_test.nan` / `nbundle_norm.nan` — the nhost bundle writer
   (`src/lib/nbundle.nas`) matches the host bundle and normalizes/dedups
   `./`, `..` and repeated includes.
+- `mkimg_test.nan` — the `mkimg.awk` NOTOC path (`src/lib/mkimg.nas`)
+  matches the host 66,048-byte boot and 32,768-byte guest image.
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.

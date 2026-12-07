@@ -6,6 +6,7 @@ JMP @main
 .include "../lib/nmkfs.nas"
 main:
   MOVI r13,1
+  LA r14,0x300000
   LA r1,@text
   LA r2,23874
   LA r3,0x200000

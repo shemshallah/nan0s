@@ -6,6 +6,7 @@ JMP @main
 .include "../lib/nflat.nas"
 main:
   MOVI r13,1
+  LA r14,0x300000
   LA r1,@ftab
   MOVI r2,0
   LA r3,0x40000

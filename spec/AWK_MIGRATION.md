@@ -19,7 +19,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `tools/a64.awk` | 159 | 7 | duplicate A64 assembler | 5 |
 | `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 |
 | `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 |
-| `mkimg.awk` | 225 | 63 | image packer / core seed | 4 |
+| `mkimg.awk` | 225 | 63 | image packer / core seed | 4 (NOTOC done: `src/lib/mkimg.nas`) |
 | `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (last) |
 
 ## Purity requirement (2026-12-07)
@@ -51,19 +51,24 @@ shell-only argument/data packer (or a native packer), not Python.
 - `nflat.awk`: `src/lib/nflat.nas` is a NaN-native file-table flattener with
   recursive `.include`, comment stripping, quote/backslash handling and CRLF.
   `nflat_gate` matches the host output on the `nawk_test` graph (23,874
-  characters, 2,089,685 steps) and on a nested/edge fixture (164 characters,
-  19,296 steps); both fixtures embed the expected text, so the gate needs no
+  characters, 2,089,687 steps) and on a nested/edge fixture (164 characters,
+  19,298 steps); both fixtures embed the expected text, so the gate needs no
   gawk/dd/cmp.
 - `nhost_bundle.awk`: `src/lib/nbundle.nas` walks the file table in DFS
   pre-order, emits `;@MAIN`/`;@FILE` sections verbatim, and normalizes
   `./`/`..` paths before dedup.  `nbundle_gate` matches the host bundle on
-  the nawk graph (29,453 characters, 2,093,413 steps) and a
-  normalize/dedup edge fixture (268 characters, 23,996 steps).
+  the nawk graph (29,453 characters, 2,093,415 steps) and a
+  normalize/dedup edge fixture (268 characters, 23,998 steps).
+- `mkimg.awk` (NOTOC path): `src/lib/mkimg.nas` parses the gold hex stream
+  and guest `.nan`, emits the 66,048-byte boot/kernel window (LMAX patched at
+  504..507) and the 8*LMAX-byte guest region with the far/payload/near word
+  layout.  `mkimg_gate` matches the host image byte-for-byte (5,139,510
+  steps).  Cartridge/TOC/boot-record and seal paths remain.
 - `nmkfs.awk`: `src/lib/nmkfs.nas` builds the NaNFS image (superblock,
   bitmap, 4-chars/word text, NUL padding) as little-endian 32-bit words.
   `nmkfs_gate` matches the host image byte-for-byte on a 25,088-byte image
-  (1,066,387 steps) and on the full `nflat -> nmkfs` pipeline in one guest
-  (2,821,818 steps).
+  (1,066,389 steps) and on the full `nflat -> nmkfs` pipeline in one guest
+  (2,821,820 steps).
 - `manifest_mk.awk`: `src/tests/nawk_manifest_test.nas` +
   `tools/nawk_manifest_gate.sh` emit 4096 bytes and self-check against an
   embedded reference in NaN code (58,309 guest steps); the gate uses no
@@ -85,8 +90,10 @@ shell-only argument/data packer (or a native packer), not Python.
    flattening, word emission, and layout placement.  `nmkfs.awk` is ported:
    `src/lib/nmkfs.nas` reproduces the host image and composes with `nflat` in
    one guest.
-4. **`mkimg` full path.**  The 63-reference seed path, including the A64
-   kernel window and class table.
+4. **`mkimg` full path.**  The NOTOC gold+guest path is ported.  The
+   63-reference seed path still needs cartridges, TOC/titles, boot/service
+   records and the FNV/rotl seals; the A64 kernel window and class table are
+   part of the same packer.
 5. **Assemblers.** `a64.awk` (two copies) and `nmk.awk` last.  They are the
    largest state machines and the ones the bootstrap most depends on; the
    certified scan proof must cover the full pattern engine before removal.

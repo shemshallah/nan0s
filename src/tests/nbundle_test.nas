@@ -6,6 +6,7 @@ JMP @main
 .include "../lib/nbundle.nas"
 main:
   MOVI r13,1
+  LA r14,0x300000
   LA r1,@seen
   ST r0,r1,0
   ST r0,r1,1
