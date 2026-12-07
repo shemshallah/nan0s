@@ -231,11 +231,12 @@ Proof.
   assert (Hpc3 : lp_pc (U3 Y) = 14).
   { unfold U3. rewrite lp_exec_cmp_pc, Hpc2. reflexivity. }
   assert (Hk3 : lp_k (U3 Y) = 2).
-  { unfold U3, U2, U1.
+  { unfold U3, U2.
     rewrite lp_exec_cmp_k.
     rewrite (lp_exec_movi_regN_eq (U1 Y) 2 166)
-      by (rewrite Hlen; lia).
+      by (unfold U1; rewrite lp_exec_reg_length; rewrite Hlen; lia).
     rewrite (lp_exec_movi_regN_neq (U1 Y) 2 166 1) by lia.
+    unfold U1.
     rewrite (lp_exec_ld_regN_eq (T4 Y) 1 0 101) by (rewrite Hlen; lia).
     assert (Hl0 : lget_reg (lp_reg (T4 Y)) 0 = 0).
     { unfold lget_reg. rewrite Hr0. reflexivity. }
@@ -269,9 +270,10 @@ Proof.
   split; [exact Hpc4|].
   split; [exact Hhalt4|].
   split.
-  - unfold U4, U3, U2, U1.
-    rewrite lp_exec_jmp_reg, lp_exec_cmp_reg,
-      (lp_exec_movi_regN_neq (U1 Y) 2 166 1) by lia.
+  - unfold U4, U3, U2.
+    rewrite lp_exec_jmp_reg, lp_exec_cmp_reg.
+    rewrite (lp_exec_movi_regN_neq (U1 Y) 2 166 1) by lia.
+    unfold U1.
     rewrite (lp_exec_ld_regN_eq (T4 Y) 1 0 101) by (rewrite Hlen; lia).
     assert (Hl0 : lget_reg (lp_reg (T4 Y)) 0 = 0).
     { unfold lget_reg. rewrite Hr0. reflexivity. }
@@ -283,15 +285,17 @@ Proof.
         by (unfold U1; rewrite lp_exec_reg_length; rewrite Hlen; lia).
       reflexivity.
     + split.
-      * unfold U4, U3, U2, U1.
+      * unfold U4, U3, U2.
         rewrite lp_exec_jmp_reg, lp_exec_cmp_reg.
         rewrite (lp_exec_movi_regN_neq (U1 Y) 2 166 0) by lia.
+        unfold U1.
         rewrite (lp_exec_ld_regN_neq _ 1 0 101 0) by lia.
         exact Hr0.
       * split.
-        -- unfold U4, U3, U2, U1.
+        -- unfold U4, U3, U2.
            rewrite lp_exec_jmp_reg, lp_exec_cmp_reg.
            rewrite (lp_exec_movi_regN_neq (U1 Y) 2 166 13) by lia.
+           unfold U1.
            rewrite (lp_exec_ld_regN_neq _ 1 0 101 13) by lia.
            exact Hr13.
         -- split.
