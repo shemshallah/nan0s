@@ -1,0 +1,133 @@
+# Universal model hosting roadmap
+
+Status date: 2026-12-06. Target: any GGUF/safetensors model that fits,
+loaded from disk, hosted by nanix, with a correct scalar fallback and
+optional native kernels.
+
+## Current anchor
+
+- SmolLM2-135M-Instruct Q4_0 (mixed Q4_0/Q4_1/Q8_0/F32), 135M params.
+- Native A64 core answers `The capital of France is Paris`.
+- Portable `nan_cli` runs the ATA load, tokenizer, and scalar path; the
+  C VM now supports `CODELEN`/`EXECN`.
+- Portable scalar values are still wrong (single token 36482 vs f32 260).
+  This is the immediate blocker for portable text output.
+- nanix is pure NaN and belongs in the universal 64-bit image; it is not
+  yet wired to the model or a model registry.
+
+## Immediate next step: scalar value parity
+
+1. Dump the scalar layer-0 hidden state (`SMOL_X`, env word 0x03785000)
+   with `nan_cli --dump-bytes` after one `smol_layer_step`.
+2. Run `nmod_smol_seq_oracle` with `stop=1` and `xdump` for token 1.
+3. Compare the first divergent element; fix RMSNorm, attention, or SwiGLU
+   in that order.
+4. Re-run the single-token probe until it matches the f32 oracle (260),
+   then re-run the factual prompt in the portable shell.
+
+This must pass before claiming a portable fallback.
+
+## The eight layers
+
+### 1. Universal loader
+- Done: generic GGUF header/metadata/tensor-table parser; zero-copy nkv
+  views; Q4_0/Q4_1/Q5_0/Q5_1/Q8_0/Q4_K/Q6_K/BF16/F32/F16 parsing.
+- Partial: ATA staging and arena conversion; split files; mmap/lazy load.
+- Missing: metadata-driven model plan; arbitrary tensor counts; arbitrary
+  quant mix for the forward path; safetensors; sharded GGUFs.
+- Hardcoded today: 272 records, 30 layers, SmolLM2 tensor names, arena
+  layout, 107,606,016-byte arena, 256-position context.
+
+### 2. Universal tokenizer
+- Done: GGUF BPE vocab/merges, GPT-2 byte map, special `<...>` tokens,
+  detokenizer, ASCII + UTF-8 tolerance.
+- Partial: chat template is hardcoded ChatML for the demo.
+- Missing: SentencePiece/WordPiece, metadata chat-template rendering,
+  stop strings, streaming detokenization, per-model special-token policy.
+- Hardcoded today: SmolLM2 ChatML, 49,152-token table size, 48,900 merges.
+
+### 3. Universal compute graph
+- Done: RMSNorm, GQA, RoPE, SwiGLU, residual, tied logits for one model.
+- Partial: generic GEMV rows/chunks/dim; attention generic over n_keys.
+- Missing: graph built from metadata (layers, hidden, heads, KV heads,
+  head dim, FF, vocab, context, rope theta/scaling, eps); MHA/MQA/MLA;
+  sliding window; LayerNorm; GELU/ReLU/ungated MLP; ALiBi/learned/none;
+  untied embeddings.
+- Hardcoded today: 30 layers, 576 hidden, 1536 FF, 9 Q / 3 KV, head 64,
+  49,152 vocab, RoPE theta 100000, 256 positions, tied embeddings.
+
+### 4. Portable fast kernels
+- Done: A64 Q4_0/Q4_1/Q8_0 GEMV, fused attention, RMSNorm/SwiGLU/add;
+  scalar fallbacks; `CODELEN`/`EXECN` in the A64 core and C VM.
+- Partial: generic chunk/row shapes; f32 fallback is correct-by-design but
+  the portable scalar values still need parity.
+- Missing: Q4_K/Q6_K native kernels; Q x F32/Q x Q/F16 x F16 matmul;
+  sliding-window attention; KV-head-parameterized attention; cache
+  blocking; a guaranteed-correct scalar path for every quant type.
+- Rule: universal means correct first, fast second.
+
+### 5. KV cache and memory manager
+- Done: fixed 256-position f32 K/V cache, per-layer/per-head stride.
+- Missing: context from metadata; paged/block KV; sliding-window eviction;
+  arena sizing from model metadata; batch>1; model unload/reload.
+- Today: ~200 MB for 135M; 0.6B-1B needs 1-3 GB and paging.
+
+### 6. Sampler
+- Done: greedy, xorshift32, temperature/top-k (`nmod_sample`).
+- Missing: top-p/min-p, repetition penalty, typical sampling, stop
+  strings/tokens from metadata, streaming tokens, Ctrl-C.
+- Small code, large usability impact.
+
+### 7. OS-level hosting (nanix)
+- Done: nanix shell is pure NaN and in the universal image; ATA loader;
+  file commands; terminal.
+- Partial: `smol_load`/tokenizer/model driver exist as test images.
+- Missing: `smol` builtin or model job; model registry (list/load/unload/
+  switch); disk-backed model cartridges; permissions/isolation; streaming
+  output; prompt history; model switch without reboot.
+- S1 runner lacks `--disk`; nanix must run on a VM with the ATA backend.
+
+### 8. Verification layer
+- Done: forward/seq/dec/gen/text/load/tokenizer/encoder/prompt gates;
+  Q4_0/Q4_1/Q8_0 oracles with native lane order; attention/element host
+  checks; 256/256 byte map.
+- Missing: arbitrary-metadata bounds fuzzing; dequant spec vectors for all
+  quant types; random small matmul/attention reference tests; arena
+  out-of-bounds checks for hostile files; Qwen3 cross-check.
+
+## Minimal universal milestone
+
+1. Load Qwen3-0.6B GGUF with a different path, zero code changes.
+2. Load a 1B model with a different quant (e.g. Q4_K_M) and arch.
+3. Tokenizer + chat template from the file.
+4. Same kernels handle both; scalar fallback handles the rest.
+5. nanix switches models live.
+
+## Recommended order
+
+1. Scalar layer-0 parity (unblocks portable text).
+2. Metadata-driven graph descriptor (layers/shapes/heads/rope/eps).
+3. Loader/plan generalization + Q4_K/Q6_K/Q5 coverage.
+4. Tokenizer/chat-template metadata.
+5. nanix model job + registry + disk-backed models.
+6. Sampler/stop/streaming.
+7. KV paging/context metadata.
+8. Verification fuzzing and Qwen3-0.6B gate.
+
+## What is already done (summary)
+
+- Generic GGUF parse and nkv views.
+- Real SmolLM2 ATA load, 272 records, 30 layers, native arena.
+- Native Q4_0/Q4_1/Q8_0 GEMV, fused attention, RMSNorm/SwiGLU/add.
+- Tokenizer/detokenizer, BPE encoder, special tokens, UTF-8 tolerance.
+- A64 native path answers Paris; screenshot in Downloads.
+- C VM `CODELEN`/`EXECN`; scalar fallback bodies and legacy converter.
+- Extensive gates and C oracles for the current model.
+
+## What is still SmolLM2-specific
+
+Tensor names/count, 30 layers, 576/1536, 9Q/3KV, 49,152 vocab, ChatML,
+RoPE theta, 256 context, arena size/layout, Q4_0/Q4_1/Q8_0-only forward,
+tied embeddings, 272-record plan.
+
+Those are the concrete things to delete on the way to Qwen3-0.6B.

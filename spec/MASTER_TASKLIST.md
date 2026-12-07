@@ -1295,3 +1295,31 @@ Do not add another speculative-decoding, KV-DAG or MoE variant before L1 is
 green: those widen a layer with no complete path above it.  Accelerator work
 starts only after L1-L3, so the CPU fallback path and the serving contract are
 already real.
+
+## Universal model hosting (2026-12-06)
+
+Roadmap: `spec/UNIVERSAL_ROADMAP.md`.  Anchor model: SmolLM2-135M-Instruct
+Q4_0 (mixed Q4_0/Q4_1/Q8_0/F32), 135M params.  Native A64 path answers
+`The capital of France is Paris`; portable C VM now has `CODELEN`/`EXECN`.
+
+- [x] Generic GGUF header/metadata/tensor-table parse and nkv views.
+- [x] ATA load, 272-record walk, native arena conversion for SmolLM2.
+- [x] Native Q4_0/Q4_1/Q8_0 GEMV, fused attention, RMSNorm/SwiGLU/add.
+- [x] Tokenizer/detokenizer, BPE encoder, special tokens, UTF-8 tolerance.
+- [x] A64 forward/seq/dec/gen/text/load/tokenizer/encoder/prompt gates.
+- [x] C VM `CODELEN`/`EXECN` (tiny A64 JIT test passes).
+- [x] Legacy scalar GGUF converter wired for `SMOL_NATIVE_OK=0`.
+- [ ] Scalar layer-0 hidden-state parity vs the f32 oracle (immediate).
+- [ ] Metadata-driven graph (layers/shapes/heads/rope/eps/context).
+- [ ] Metadata-driven loader/plan; arbitrary tensor counts and quant mix.
+- [ ] Q4_K/Q6_K/Q5 forward coverage and a correct scalar fallback for all.
+- [ ] Tokenizer/chat-template/stop-token metadata; SentencePiece/WordPiece.
+- [ ] nanix `smol` job, model registry, disk-backed models, live switch.
+- [ ] Sampler: top-p/min-p/repetition penalty, stop, streaming.
+- [ ] KV paging, context from metadata, sliding window, batch>1.
+- [ ] Hostile-metadata fuzzing and random small-kernel reference tests.
+- [ ] Universal milestone: Qwen3-0.6B GGUF loads and answers with zero
+      code changes, then a 1B Q4_K_M model.
+
+Order: scalar parity -> metadata graph -> loader/plan -> tokenizer ->
+nanix hosting -> sampler -> KV -> verification.
