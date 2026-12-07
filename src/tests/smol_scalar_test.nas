@@ -26,8 +26,9 @@ rc:
   MOVI r1,1
   LA r2,#SMOL_LOGITS
   CALL @smol_forward1
-  CMP r1,r0
-  JMP[LT] @fail
+  LA r2,0xFFFFFFFF
+  CMP r1,r2
+  JMP[EQ] @fail
   ST r1,r0,#SMOL_SCR+40
   MOVI r1,84
   PUTC r1
