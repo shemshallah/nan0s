@@ -146,3 +146,9 @@ jobs:
               "formal/utm/MinskyNaN16LiteralBodyStep.v"
             echo "NAN0S BODY STEP COMPILE PASS"
           fi
+          if [ -f formal/utm/MinskyNaN16LiteralLoopFrame.v ]; then
+            timeout 600s stdbuf -oL -eL coqc -time -Q formal/utm NaNLM \
+              -w -notation-overridden,-stdlib-vector \
+              "formal/utm/MinskyNaN16LiteralLoopFrame.v"
+            echo "NAN0S LOOP FRAME COMPILE PASS"
+          fi
