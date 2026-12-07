@@ -877,14 +877,34 @@ only 256 cells.  Proving them for all 100 concrete iterations (or
 extending the window) is the remaining boundary obligation; the
 abstract frame step itself is complete.
 
+## Zipper step corollary (kernel-checked)
+
+`MinskyNaN16LiteralLoopStep.v` composes `body_iter_run` with the
+certified zipper/address bisimulation:
+
+    body_iter_run_zip :
+      config_bisim zip c ->
+      LoopFrame L c K (S n) head ->
+      ... one literal iteration ...
+      exists k X,
+        lp_run k L = X /        LoopFrame X (address_step_with find_entry c) K n newhead /        config_bisim (step zip) (address_step_with find_entry c).
+
+    body_iter_run_zip_indexed :
+      the same with address_step_indexed c.
+
+The read symbol is transported with `tape_bisim_read`, so a zipper
+`find_entry (c_state zip) (read (c_tape zip))` is the same entry as
+`find_entry (a_state c) (a_tape c (a_head c))`.  The conclusion uses
+`zipper_address_step_bisim`, so one literal iteration is now certified
+as one `MinskyTable.step` on every bisimilar zipper configuration.
+
 ## Remaining work
 
 - Provide the per-iteration head-bound certificate for `body_iter_run`
   (or extend the literal tape block), then compose 100 iterations and
   read the final frame at pc 34.
-- Compose the frame with `MinskyAddressRefinement.zipper_address_step_bisim`
-  (or `zipper_address_run_bisim`) to state the one-step result against
-  `MinskyTable.step`, including the read-symbol bridge `sym = read t`.
+- The one-step zipper bridge is now closed
+  (`body_iter_run_zip`, `body_iter_run_zip_indexed`).
 - Instantiate the run100 loop with the strengthened invariant and
   lift the run theorem to the universality statement.
 - Handle halting entries (the body-free `JMP pNE 78` path) and extend
