@@ -308,3 +308,102 @@ Proof.
 Qed.
 
 Print Assumptions selftest_head_check.
+
+(** * Loop-entry setup *)
+
+Lemma dec15 : nth_error fixture_prog_full 15 = Some (pMOVI 3 4224).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dec16 : nth_error fixture_prog_full 16 = Some (pMOVI 4 1576).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dec17 : nth_error fixture_prog_full 17 = Some (pMOVI 5 73).
+Proof. vm_compute. reflexivity. Qed.
+
+Definition V1 (Y : LPState) : LPState := lp_exec (U4 Y) (pMOVI 3 4224).
+Definition V2 (Y : LPState) : LPState := lp_exec (V1 Y) (pMOVI 4 1576).
+Definition V3 (Y : LPState) : LPState := lp_exec (V2 Y) (pMOVI 5 73).
+
+Theorem selftest_loop_entry :
+  forall Y,
+    lp_pc (U4 Y) = 15 ->
+    lp_halted (U4 Y) = false ->
+    List.length (lp_reg (U4 Y)) = 16 ->
+    CodeOKm (lp_mem (U4 Y)) ->
+    lget_regN (lp_reg (U4 Y)) 0 = 0%N ->
+    lget_regN (lp_reg (U4 Y)) 13 = 1%N ->
+    lp_run 3 (U4 Y) = V3 Y /\
+    lp_pc (V3 Y) = 18 /\
+    lp_halted (V3 Y) = false /\
+    lget_regN (lp_reg (V3 Y)) 3 = N.of_nat 4224 /\
+    lget_regN (lp_reg (V3 Y)) 4 = N.of_nat 1576 /\
+    lget_regN (lp_reg (V3 Y)) 5 = N.of_nat 73 /\
+    lget_regN (lp_reg (V3 Y)) 0 = 0%N /\
+    lget_regN (lp_reg (V3 Y)) 13 = 1%N /\
+    lp_mem (V3 Y) = lp_mem (U4 Y) /\
+    CodeOKm (lp_mem (V3 Y)) /\
+    List.length (lp_reg (V3 Y)) = 16.
+Proof.
+  intros Y Hpc Hhalt Hlen Hcode Hr0 Hr13.
+  assert (Hhalt1 : lp_halted (V1 Y) = false).
+  { unfold V1. rewrite lp_exec_movi_halted. exact Hhalt. }
+  assert (Hcode1 : CodeOKm (lp_mem (V1 Y))).
+  { unfold V1. rewrite literal_lp_mem_pMOVI. exact Hcode. }
+  assert (Hpc1 : lp_pc (V1 Y) = 16).
+  { unfold V1. rewrite lp_exec_movi_pc, Hpc. reflexivity. }
+  assert (Hstep1 : lp_step (U4 Y) = V1 Y).
+  { unfold V1. eapply lp_step_decode.
+    - exact Hpc. - lia. - exact Hcode. - exact dec15. }
+  assert (Hhalt2 : lp_halted (V2 Y) = false).
+  { unfold V2. rewrite lp_exec_movi_halted. exact Hhalt1. }
+  assert (Hcode2 : CodeOKm (lp_mem (V2 Y))).
+  { unfold V2. rewrite literal_lp_mem_pMOVI. exact Hcode1. }
+  assert (Hpc2 : lp_pc (V2 Y) = 17).
+  { unfold V2. rewrite lp_exec_movi_pc, Hpc1. reflexivity. }
+  assert (Hstep2 : lp_step (V1 Y) = V2 Y).
+  { unfold V2. eapply lp_step_decode.
+    - exact Hpc1. - lia. - exact Hcode1. - exact dec16. }
+  assert (Hhalt3 : lp_halted (V3 Y) = false).
+  { unfold V3. rewrite lp_exec_movi_halted. exact Hhalt2. }
+  assert (Hcode3 : CodeOKm (lp_mem (V3 Y))).
+  { unfold V3. rewrite literal_lp_mem_pMOVI. exact Hcode2. }
+  assert (Hpc3 : lp_pc (V3 Y) = 18).
+  { unfold V3. rewrite lp_exec_movi_pc, Hpc2. reflexivity. }
+  assert (Hstep3 : lp_step (V2 Y) = V3 Y).
+  { unfold V3. eapply lp_step_decode.
+    - exact Hpc2. - lia. - exact Hcode2. - exact dec17. }
+  assert (Hrun : lp_run 3 (U4 Y) = V3 Y).
+  { change (lp_run (S 2) (U4 Y) = V3 Y).
+    rewrite (lp_run_succ 2 (U4 Y) Hhalt), Hstep1.
+    change (lp_run 2 (V1 Y) = V3 Y).
+    rewrite (lp_run_succ 1 (V1 Y) Hhalt1), Hstep2.
+    change (lp_run 1 (V2 Y) = V3 Y).
+    rewrite (lp_run_succ 0 (V2 Y) Hhalt2), Hstep3.
+    reflexivity. }
+  split; [exact Hrun|].
+  split; [exact Hpc3|].
+  split; [exact Hhalt3|].
+  split.
+  - unfold V3, V2, V1.
+    rewrite lp_exec_movi_regN_eq by (rewrite Hlen; lia). reflexivity.
+  - split.
+    + unfold V3, V2, V1.
+      rewrite lp_exec_movi_regN_neq by lia.
+      rewrite lp_exec_movi_regN_eq by (rewrite Hlen; lia). reflexivity.
+    + split.
+      * unfold V3, V2, V1.
+        rewrite lp_exec_movi_regN_eq by (rewrite Hlen; lia). reflexivity.
+      * split.
+        -- unfold V3, V2, V1.
+           repeat rewrite lp_exec_movi_regN_neq by lia. exact Hr0.
+        -- split.
+           ++ unfold V3, V2, V1.
+              repeat rewrite lp_exec_movi_regN_neq by lia. exact Hr13.
+           ++ split.
+              ** unfold V3, V2, V1. reflexivity.
+              ** split.
+                 --- unfold V3, V2, V1. change (CodeOKm (lp_mem (U4 Y))).
+                     exact Hcode.
+                 --- unfold V3, V2, V1.
+                     repeat rewrite lp_exec_reg_length. exact Hlen.
+Qed.
+
+Print Assumptions selftest_loop_entry.
