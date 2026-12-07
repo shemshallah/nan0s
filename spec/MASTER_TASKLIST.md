@@ -1350,7 +1350,11 @@ Associative tables are payload-keyed entries, no string hashing.
    4660 / 0 / 2, 35,209 guest steps.  `src/nan/nawk_selfhost.nan` proves
    the NaN-native `nasm0` assembles the flattened engine source and matches
    all 131,341 words/classes; `nawk_manifest_selfhost.nan` does the same for
-   the manifest source (132,795 words/classes).  Next: move the artifacts
+   the manifest source (132,795 words/classes).  `nawk_execself.nan` then
+   assembles the engine at base 0 and jumps into it, printing the fixture
+   output with no reference comparison (7,508,572 steps).  The assembler
+   state now lives in the `LDS`/`STS` bank at `0xF0000`, so assembling at
+   base 0 no longer clobbers nasm0's own variables.  Next: move the artifacts
    into nanix and run them from `nixsh`, replacing the `sh` + `nan_cli`
    launcher.
 2. [ ] Port the small line-oriented gates first; keep host shell only to

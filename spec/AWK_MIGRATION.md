@@ -33,8 +33,10 @@ The NaN-Awk gates already run checked-in `.nan` artifacts
 `src/nan/nawk_selfhost.nan` goes further: the NaN-native `nasm0` assembles
 the flattened source in-guest and matches 131,341 words/classes; the
 manifest source is also self-hosted (`nawk_manifest_selfhost.nan`, 132,795
-words/classes).  The remaining host boundary is the `sh` + `nan_cli`
-launcher and moving the artifacts into nanix/`nixsh`.
+words/classes).  `src/nan/nawk_execself.nan` assembles the engine at base 0
+and then jumps into it, producing the fixture output with no reference
+comparison at all (7,508,572 steps).  The remaining host boundary is the
+`sh` + `nan_cli` launcher and moving the artifacts into nanix/`nixsh`.
 
 ## Build-path constraint
 

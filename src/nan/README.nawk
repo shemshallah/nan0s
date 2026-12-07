@@ -12,6 +12,9 @@ These are checked-in NaN16 artifacts, not generated at gate time:
   emits 131,341 words and compares every payload and class (prints P/O).
 - `nawk_manifest_selfhost.nan` — the same proof for the flattened manifest
   source: 132,795 words/classes (prints P/O).
+- `nawk_execself.nan` — assemble-and-run: nasm0 assembles the flattened
+  engine at base 0, the guest jumps to word 0, and the engine prints the
+  full fixture output.  No reference comparison (7,508,572 steps).
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.

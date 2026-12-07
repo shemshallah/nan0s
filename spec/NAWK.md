@@ -170,6 +170,23 @@ nawk_manifest_selfhost: PASS (nasm0 assembles 132795 words/classes; 11005183 ste
 This is the point where both NaN-Awk artifacts stopped needing a host
 assembler at run time.
 
+## Assemble-and-run in one guest
+
+`src/nan/nawk_execself.nan` closes the loop: `nasm0` assembles the flattened
+source at base 0, then the program jumps to word 0 and executes the engine.
+No reference comparison and no host assembler are involved; the serial output
+is the fixture output itself:
+
+```text
+nawk_execself: PASS (nasm0 assembles and runs the engine; 7508572 steps)
+```
+
+This exposed a real assembler bug: nasm0's scratch variables lived at words
+6273–6299, so any program assembled at base 0 whose `.org` padding crossed
+that range overwrote the assembler's own state.  The variables now live in
+the reserved `LDS`/`STS` bank at `0xF0000`; both host `nmk.awk` and in-guest
+`nasm0` rewrite `LD`/`ST` with such addresses to `LDS`/`STS`.
+
 ## Host-tool port: `manifest_mk`
 
 `src/tests/nawk_manifest_test.nas` emits the full 4096-byte product manifest
