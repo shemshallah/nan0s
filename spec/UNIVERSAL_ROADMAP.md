@@ -14,7 +14,8 @@ optional native kernels.
   hidden state and q/kt/vt/context are bit-exact, single-token top-1 is
   260.  The portable scalar blocker is cleared.
 - Portable ChatML text now produces `The capital of France is Paris`
-  (about 13 minutes on this Android host).
+  (about 13 minutes on this Android host with the scalar interpreter; the
+  native EXECN benchmark is 5-7 s).
 - nanix is pure NaN and belongs in the universal 64-bit image; it is not
   yet wired to the model or a model registry.
 

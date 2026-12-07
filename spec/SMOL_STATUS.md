@@ -66,6 +66,19 @@ Screenshot: `/storage/emulated/0/download/nanix_smol.svg`.
 - The universal 64-bit image should use the scalar path (or a plan with
   physical pointers) so it runs on any CPU; native kernels stay optional.
 
+## Native EXECN benchmark (2026-12-07)
+
+- `nan_cli` can map the native Q4/Q8 arena at `0x50000000`, zero the acts
+  scratch at `0x43B00000`, and load the F32/Q4_1 fallback into guest words
+  (`--map-file`, `--map-zero`, `--load-words`).
+- The emitted A64 GEMV/attention kernels then run as native machine code:
+  ChatML text takes about **5-7 s / 353.8M steps**, versus **13m06 / 54.1G**
+  for the NaN16 scalar interpreter.
+- This is a JIT benchmark, not the final architecture: it still uses the
+  per-model native plan/arena fixture.  The product path must be one
+  metadata-driven plan with one GEMV kernel; the scalar path is the
+  bit-exact reference fallback.
+
 ## Portable scalar parity (2026-12-07)
 
 - Fixed arena scratch placement (`SMOL_KTAB`, `SMOL_NATIVE`,

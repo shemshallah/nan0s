@@ -8,6 +8,10 @@
 #include <unistd.h>
 #include <signal.h>
 #include <time.h>
+#include <sys/mman.h>
+#ifndef MAP_FIXED_NOREPLACE
+#define MAP_FIXED_NOREPLACE 0x100000
+#endif
 
 static volatile sig_atomic_t stop_requested;
 static volatile sig_atomic_t dump_requested;
@@ -113,6 +117,8 @@ static void dump_guest_console(nan_vm *v, uint32_t ctl, const char *path)
 
 int main(int argc, char **argv) {
   const char *vga = NULL, *img = NULL, *keys = NULL, *ppm = NULL, *disk = NULL, *peek = NULL, *dump_bytes = NULL, *state_out = NULL, *corpus = NULL, *candidate_out = NULL, *guest_stdout = NULL, *guest_stderr = NULL, *guest_script = NULL, *checkpoint = NULL; uint64_t steps = 50000000ull, per_ms = 1000; int endless = 0, checkpoint_every = 60;
+  struct { unsigned long addr, len; const char *file; } maps[8], zeros[8], loads[8];
+  int nmaps = 0, nzeros = 0, nloads = 0;
   unsigned long mem_mb = 0;
   int train_mode = 0;
   int dump_text = 0, serial = 0, trim = 1;
@@ -140,10 +146,26 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--guest-script") && i + 1 < argc) guest_script = argv[++i];
     else if (!strcmp(argv[i], "--state-out") && i + 1 < argc) state_out = argv[++i];
     else if (!strcmp(argv[i], "--clock") && i + 1 < argc) { const char *c = argv[++i]; if (!strncmp(c, "steps:", 6)) per_ms = strtoull(c + 6, 0, 0); }
+    else if (!strcmp(argv[i], "--map-file") && i + 1 < argc) {
+      const char *s = argv[++i]; char *e; unsigned long a = strtoul(s, &e, 0);
+      if (e == s || *e != ':' || nmaps >= 8) { fprintf(stderr, "map-file: expected ADDR:FILE\n"); return 2; }
+      maps[nmaps].addr = a; maps[nmaps].file = e + 1; maps[nmaps].len = 0; nmaps++;
+    }
+    else if (!strcmp(argv[i], "--map-zero") && i + 1 < argc) {
+      const char *s = argv[++i]; char *e; unsigned long a = strtoul(s, &e, 0);
+      if (e == s || *e != ':' || nzeros >= 8) { fprintf(stderr, "map-zero: expected ADDR:LEN\n"); return 2; }
+      { char *e2; unsigned long n = strtoul(e + 1, &e2, 0); if (e2 == e + 1) { fprintf(stderr, "map-zero: bad length\n"); return 2; }
+        zeros[nzeros].addr = a; zeros[nzeros].len = n; zeros[nzeros].file = NULL; nzeros++; }
+    }
+    else if (!strcmp(argv[i], "--load-words") && i + 1 < argc) {
+      const char *s = argv[++i]; char *e; unsigned long a = strtoul(s, &e, 0);
+      if (e == s || *e != ':' || nloads >= 8) { fprintf(stderr, "load-words: expected ADDR:FILE\n"); return 2; }
+      loads[nloads].addr = a; loads[nloads].file = e + 1; loads[nloads].len = 0; nloads++;
+    }
     else if (!strcmp(argv[i], "--dump-text")) dump_text = 1;
     else if (!strcmp(argv[i], "--no-trim")) trim = 0;
     else if (!strcmp(argv[i], "--serial")) serial = 1;
-    else { fprintf(stderr, "usage: nan_cli [--img f] [--mem MB] [--nannet-train [corpus.txt]] [--candidate-out state.nan1] [--state-out state.nan1] [--steps N] [--keys \"1,ESC,~,@5000000\"] [--serial] [--dump-text] [--dump-ppm f] [--peek ADDR[:LEN]] [--dump-bytes ADDR:LEN:FILE] [--guest-stdout FILE] [--guest-stderr FILE] [--guest-script PATH] [--checkpoint FILE] [--checkpoint-every S] [--disk f] [--clock steps:N]\n"); return 2; }
+    else { fprintf(stderr, "usage: nan_cli [--img f] [--mem MB] [--nannet-train [corpus.txt]] [--candidate-out state.nan1] [--state-out state.nan1] [--steps N] [--keys \"1,ESC,~,@5000000\"] [--serial] [--dump-text] [--dump-ppm f] [--peek ADDR[:LEN]] [--dump-bytes ADDR:LEN:FILE] [--guest-stdout FILE] [--guest-stderr FILE] [--guest-script PATH] [--checkpoint FILE] [--checkpoint-every S] [--disk f] [--clock steps:N] [--map-file ADDR:FILE] [--map-zero ADDR:LEN] [--load-words ADDR:FILE]\n"); return 2; }
   }
   if (!img && !train_mode) { fprintf(stderr, "need --img or --nannet-train\n"); return 2; }
   size_t len = 0;
@@ -153,6 +175,35 @@ int main(int argc, char **argv) {
   nan_vm *v = nan_create_words(words_for_mb(mem_mb));
   if (!v) { fprintf(stderr, "out of memory (mem=%lu MB)\n", mem_mb); return 1; }
   const char *kind; if (nan_load_auto(v, data, len, &kind)) { fprintf(stderr, "cannot load %s (text error line %d)\n", img ? img : "<built trainer>", nan_load_error(v)); return 1; }
+
+  for (int i = 0; i < nmaps; i++) {
+    int fd = open(maps[i].file, O_RDONLY);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) || st.st_size <= 0) {
+      if (fd >= 0) close(fd);
+      perror(maps[i].file); return 1;
+    }
+    void *p = mmap((void *)maps[i].addr, (size_t)st.st_size,
+                   PROT_READ | PROT_WRITE,
+                   MAP_PRIVATE | MAP_FIXED_NOREPLACE, fd, 0);
+    close(fd);
+    if (p == MAP_FAILED) { perror("map-file"); return 1; }
+  }
+  for (int i = 0; i < nzeros; i++) {
+    void *p = mmap((void *)zeros[i].addr, (size_t)zeros[i].len,
+                   PROT_READ | PROT_WRITE,
+                   MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (p == MAP_FAILED) { perror("map-zero"); return 1; }
+  }
+  for (int i = 0; i < nloads; i++) {
+    size_t n = 0; uint8_t *b = slurp(loads[i].file, &n);
+    if (!b) { perror(loads[i].file); return 1; }
+    if ((n & 7u) != 0 || nan_write_words_raw(v, (uint32_t)loads[i].addr, b, n / 8) != 0) {
+      fprintf(stderr, "load-words: %s must be 8-byte words and fit guest memory\n", loads[i].file);
+      free(b); return 1;
+    }
+    free(b);
+  }
 
   if (train_mode && corpus) {
     size_t corpus_len = 0;
