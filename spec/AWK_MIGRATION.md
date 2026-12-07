@@ -29,9 +29,11 @@ No POSIX/gawk/dd in the product path.  The bootstrap target is `nasm0` +
 dev-only launchers until that chain replaces them.
 
 The NaN-Awk gates already run checked-in `.nan` artifacts
-(`src/nan/nawk_test.nan`, `src/nan/nawk_manifest.nan`) with no gawk/dd/cmp;
-the remaining host boundary is the `sh` + `nan_cli` launcher and the
-bootstrap assembler used to regenerate those artifacts.
+(`src/nan/nawk_test.nan`, `src/nan/nawk_manifest.nan`) with no gawk/dd/cmp.
+`src/nan/nawk_selfhost.nan` goes further: the NaN-native `nasm0` assembles
+the flattened source in-guest and matches 131,341 words/classes.  The
+remaining host boundary is the `sh` + `nan_cli` launcher and moving the
+artifacts into nanix/`nixsh`.
 
 ## Build-path constraint
 

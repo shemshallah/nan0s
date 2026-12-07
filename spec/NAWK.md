@@ -154,6 +154,19 @@ dispatches.  The scan/match path is the same hit/miss shape certified in
 
 All fourteen run in 35,209 guest steps on `nan_cli`.
 
+## Native assembler self-host
+
+`src/nan/nawk_selfhost.nan` embeds the flattened NaN-Awk source plus the
+expected 131,341 words/classes.  The NaN-native `nasm0` runs two passes
+entirely in-guest and compares every payload and class:
+
+```text
+nawk_selfhost: PASS (nasm0 assembles 131341 words/classes; 10097338 steps)
+```
+
+`tools/nawk_selfhost_gate.sh` uses no gawk, nmk.awk, dd, or cmp.  This is the
+point where the NaN-Awk test stopped needing a host assembler at run time.
+
 ## Host-tool port: `manifest_mk`
 
 `src/tests/nawk_manifest_test.nas` emits the full 4096-byte product manifest
