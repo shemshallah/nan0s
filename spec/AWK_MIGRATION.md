@@ -8,7 +8,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 
 | Tool | Lines | References | Role | Stage |
 | --- | --- | --- | --- | --- |
-| `sweep_patch.awk` | 24 | 0 | unused patch sweeper | delete/ignore |
+
 | `nmkfs.awk` | 15 | 2 | text -> NaNFS image escapes | 3 (done: `src/lib/nmkfs.nas`) |
 | `nflat.awk` | 16 | 6 | flatten `.include`, strip comments | 1 (done: `src/lib/nflat.nas`) |
 | `nhost_bundle.awk` | 48 | 7 | reachable include bundle | 1/3 (done: `src/lib/nbundle.nas`) |
@@ -128,7 +128,9 @@ shell-only argument/data packer (or a native packer), not Python.
    The museum cartridge/TOC/title/seal path is removed from the plan.  The
    remaining work is a generic program-file store (naming/format TBD), plus
    the A64 kernel window and class table.
-5. **Assemblers.** `a64.awk` (two copies) and `nmk.awk` last.  They are the
+5. **Assemblers.** `src/prog/a64asm.nas` is the NaN replacement for
+   `a64.awk` (byte output protocol documented in the file); it still needs a
+   differential gate and build wiring.  `nmk.awk` remains last.  They are the
    largest state machines and the ones the bootstrap most depends on; the
    certified scan proof must cover the full pattern engine before removal.
 
