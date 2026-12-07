@@ -10,6 +10,8 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `nawk_selfhost.nan` — `nasm0` self-host proof: the flattened NaN-Awk
   source and the expected words/classes are embedded; the NaN assembler
   emits 131,341 words and compares every payload and class (prints P/O).
+- `nawk_manifest_selfhost.nan` — the same proof for the flattened manifest
+  source: 132,795 words/classes (prints P/O).
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.

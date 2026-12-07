@@ -1348,9 +1348,11 @@ Associative tables are payload-keyed entries, no string hashing.
    block emit, memory/zero).  Gate `nawk_gate`: 120 / 2 / 4 / 2 / error
    / 123 / 60 / 3 / 12 / 287454020 / 1144201745 / 9 / 10 / 1 / 2 / 3 /
    4660 / 0 / 2, 35,209 guest steps.  `src/nan/nawk_selfhost.nan` proves
-   the NaN-native `nasm0` assembles the flattened source and matches all
-   131,341 words/classes.  Next: move the artifacts into nanix and run them
-   from `nixsh`, replacing the `sh` + `nan_cli` launcher.
+   the NaN-native `nasm0` assembles the flattened engine source and matches
+   all 131,341 words/classes; `nawk_manifest_selfhost.nan` does the same for
+   the manifest source (132,795 words/classes).  Next: move the artifacts
+   into nanix and run them from `nixsh`, replacing the `sh` + `nan_cli`
+   launcher.
 2. [ ] Port the small line-oriented gates first; keep host shell only to
    launch `nan_cli`.
 3. [~] Replace `mkimg.awk`, `nflat.awk`, `manifest_mk.awk`,

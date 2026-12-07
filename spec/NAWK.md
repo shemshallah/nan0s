@@ -162,10 +162,13 @@ entirely in-guest and compares every payload and class:
 
 ```text
 nawk_selfhost: PASS (nasm0 assembles 131341 words/classes; 10097338 steps)
+nawk_manifest_selfhost: PASS (nasm0 assembles 132795 words/classes; 11005183 steps)
 ```
 
-`tools/nawk_selfhost_gate.sh` uses no gawk, nmk.awk, dd, or cmp.  This is the
-point where the NaN-Awk test stopped needing a host assembler at run time.
+`tools/nawk_selfhost_gate.sh` and
+`tools/nawk_manifest_selfhost_gate.sh` use no gawk, nmk.awk, dd, or cmp.
+This is the point where both NaN-Awk artifacts stopped needing a host
+assembler at run time.
 
 ## Host-tool port: `manifest_mk`
 
