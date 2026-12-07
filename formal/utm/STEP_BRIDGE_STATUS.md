@@ -1034,6 +1034,10 @@ frame (`lf_p103 : payload 103 = 7`) and proves:
       address_run 100 address_step_indexed initial_address_config,
       whose state is 2, head 38 and halt flag false; cells 100/101/102/103
       are exposed as 2/166/0/7 and the code/length invariants are retained.
+      The loop frame also carries
+      `lf_pad : forall i < 73, mem_get L (1576+i) = mem_get reset_mem (1576+i)`,
+      so the literal reference cells compared by the self-test are
+      preserved through every body call.
 
 The loop refinement now covers the complete run100 subroutine and its
 return to the main program.  The remaining concrete tail is the
