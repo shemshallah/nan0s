@@ -222,9 +222,30 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma P10_r15 : lget_regN (lp_reg P10) 15 = N.of_nat 32.
 Proof. vm_compute. reflexivity. Qed.
 
+Lemma P10_p100 :
+  word_payload (mem_get (lp_mem P10) 100) = N.of_nat 5.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma P10_p101 :
+  word_payload (mem_get (lp_mem P10) 101) = N.of_nat 166.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma P10_p99 :
+  word_payload (mem_get (lp_mem P10) 99) = N.of_nat tape_lo.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma P10_p102 :
+  word_payload (mem_get (lp_mem P10) 102) = 0%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma lp_run_setup : lp_run 10 lp_reset = P10.
+Proof. vm_compute. reflexivity. Qed.
+
 Print Assumptions reset_table_all.
 Print Assumptions reset_window.
 Print Assumptions lp_mem_setup.
 Print Assumptions CodeOKm_setup.
 Print Assumptions TableRowInv_setup.
 Print Assumptions WindowTape_setup.
+Print Assumptions P10_p100.
+Print Assumptions lp_run_setup.
