@@ -57,7 +57,9 @@ shell-only argument/data packer (or a native packer), not Python.
   field block; `manifest_nan_gate` matches the existing 4096-byte reference
   (109,725 steps).  `src/lib/manifest_bytes.nas` is the byte-addressed
   variant whose output is directly `--dump-bytes`-compatible; it matches the
-  same reference.  `manifest_build.sh` wiring remains.
+  same reference.  `nan_cli --load-bytes` now stages raw text into guest
+  memory, and `manifest_cli_nan_gate` proves loaded hex fields -> 4096-byte
+  manifest in one run (423,933 steps).
 - `hex.nas`: NaN-native hex text <-> byte codec (whitespace-tolerant parse,
   lowercase emit); `hex_nan_gate` round-trips a 32-byte key.  This is the
   input adapter for runtime OTS and manifest fields.

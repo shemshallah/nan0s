@@ -35,6 +35,8 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `ots_cli_test.nan` — hex master/root -> hex signature/pubkey/keyid.
 - `manifest_test.nan` / `manifest_bytes_test.nan` — runtime field block ->
   4096-byte manifest, char and byte-addressed forms.
+- `manifest_cli_test.nan` — hex field text loaded with `--load-bytes` ->
+  packed 4096-byte manifest.
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.
