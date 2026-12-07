@@ -234,6 +234,19 @@ static void dump_floats(const char *path, const float *v, int n) {
   fclose(g);
 }
 
+/* stage 4: concatenated [q 576][k after RoPE 192][v 192][ctx 576]. */
+static void dump_qkvctx(const char *path, const float *q, const float *kt,
+                        const float *vt, const float *ctx) {
+  if (!path) return;
+  FILE *g = fopen(path, "wb");
+  if (!g) { perror(path); exit(2); }
+  fwrite(q, sizeof(float), 576, g);
+  fwrite(kt, sizeof(float), 192, g);
+  fwrite(vt, sizeof(float), 192, g);
+  fwrite(ctx, sizeof(float), 576, g);
+  fclose(g);
+}
+
 
 static void rope_head(float *v, int pos, int heads, int hd) {
   for (int h = 0; h < heads; h++) {
@@ -255,7 +268,7 @@ static int cmp_desc(const void *a, const void *b) {
 
 int main(int argc, char **argv) {
   if (argc < 3) {
-    fprintf(stderr, "usage: %s model tok1,tok2,... [logits.bin] [stop] [x.bin] [stage]\n", argv[0]);
+    fprintf(stderr, "usage: %s model tok1,tok2,... [logits.bin] [stop] [x.bin] [stage 1|2|3|4]\n", argv[0]);
     return 2;
   }
   FILE *f = fopen(argv[1], "rb");
@@ -348,6 +361,10 @@ int main(int argc, char **argv) {
           }
           ctx[(size_t)t * D + h * HD + i] = a;
         }
+      }
+      if (l + 1 == stop && stage == 4 && xdump && t == 0) {
+        dump_qkvctx(xdump, q, kt, vt, ctx);
+        return 0;
       }
       matvec(wo, ctx + (size_t)t * D, tmp + (size_t)t * D);
       for (int i = 0; i < D; i++) x[(size_t)t * D + i] += tmp[(size_t)t * D + i];

@@ -2,8 +2,13 @@
 ;
 ; Q/K/V are guest-word f32 arrays; the context is written back in the same
 ; format.  Scores/e-weights and the context accumulator use packed f32
-; scratch at SMOL_ATTSC (0x037B0000).  Generic in n_keys (<=256) and dim
-; (multiple of 4).  ABI: r1=q r2=kbase r3=vbase r4=n_keys r5=dim r6=out.
+; scratch at SMOL_ATTSC.  Generic in n_keys (<=256) and dim (multiple of 4).
+; ABI: r1=q r2=kbase r3=vbase r4=n_keys r5=dim r6=out.
+;
+; SMOL_ATTSC_MOVZ is the movz x9,#imm,lsl#16 word that selects the scratch
+; base (imm = SMOL_ATTSC >> 16).  Portable builds default above the C-VM
+; arena; tools/a64_smol_env.sh overrides it to 0x037B0000 for the A64 layout.
+.equ SMOL_ATTSC_MOVZ 0xD2A07C89   ; 0x03E40000
 .include "common.nas"
 .include "a64.nas"
 a64_emit_attn_gen:
@@ -28,7 +33,7 @@ ag_start:
  .word 0
 ag_tmpl:
  .word 0xB94006A1,0xB9400AA2,0xB9400EA3,0xB94012A4,0xB94016A5,0xB9401AA6,0xAA0403EC,0xAA0503ED
- .word 0x8B010E70,0x8B060E71,0xAA0203E6,0xAA0303E7,0xD2A06F69,0x8B090E69,0x91100132,0xD2EFFF08
+ .word 0x8B010E70,0x8B060E71,0xAA0203E6,0xAA0303E7,#SMOL_ATTSC_MOVZ,0x8B090E69,0x91100132,0xD2EFFF08
  .word 0xF29F0FE8,0x52A7F700,0x72954760,0x1E270010,0x52A7E620,0x728E4300,0x1E270011,0x52A78100
  .word 0x72911120,0x1E270012,0x52A7A540,0x72955560,0x1E270013,0x52A7C540,0x72955560,0x1E270014
  .word 0x52A7E000,0x1E270015,0x52A7F000,0x1E270016,0x1E2E1018,0x1E2200B9,0x1E21C339,0x1E391B19

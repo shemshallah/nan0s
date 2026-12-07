@@ -76,8 +76,12 @@
 .equ SMOL_O_OUTNORM  362
 .equ SMOL_O_LAYERS   363
 
-.equ SMOL_ROPETAB    0x037A2000
-.equ SMOL_MLPSAVE    0x0378F800
+; Portable scratch defaults sit above the C-VM arena.  tools/a64_smol_env.sh
+; overrides these (and SMOL_KTAB/SMOL_NATIVE/N1_SCORES) for the relocated
+; A64 layout, which must stay below the 512 MiB word window.
+.equ SMOL_ROPETAB    0x03E34000
+.equ SMOL_MLPSAVE    0x03E38000
+.equ SMOL_FWD_TMP    0x03E39000
 .equ SMOL_EPS        0x3727C5AC      ; f32 1e-5
 .equ SMOL_DIM        576
 .equ SMOL_FF         1536
@@ -2050,15 +2054,15 @@ sgp_out:
 ; ---------------------------------------------------------------------------
 ; smol_forward1:
 smol_forward1:
-  LA r3,0x037A9002
+  LA r3,#SMOL_FWD_TMP+2
   ST r15,r3,0
   LA r3,#SMOL_NATIVE_OK
   CMP r3,r0
   JMP[EQ] @smf_no_ktab
-  LA r3,0x037A9000
+  LA r3,#SMOL_FWD_TMP
   ST r1,r3,0
   CALL @nq_ktab_init
-  LA r3,0x037A9000
+  LA r3,#SMOL_FWD_TMP
   LD r1,r3,0
 smf_no_ktab:
   CALL @smol_embed_row
@@ -2109,6 +2113,6 @@ smf_ld:
 smf_fail:
   LA r1,0xFFFFFFFF
 smf_out:
-  LA r3,0x037A9002
+  LA r3,#SMOL_FWD_TMP+2
   LD r15,r3,0
   RET

@@ -283,9 +283,12 @@ nma_out:
 ; N1_SCORES (512 words), core scratch at N1.  This is the incremental-decode
 ; path; it is used one query head at a time.
 .equ N1 0x5680
-.equ N1_SCORES 0x037A8000
+.equ N1_SCORES 0x03E39100
 
-; nmod_attn_1: native fused attention + softmax (KTAB+12/+13).
+; nmod_attn_1: single-query attention over cached K/V.  The native fused
+; branch is selected when nq_ktab_init has published the kernels.  Portable
+; builds place the kernel scratch above the C-VM arena; a64_smol_env.sh
+; keeps the original A64 scratch address.
 ;   r1=q r2=kbase r3=vbase r4=n_keys r5=dim r6=out -> 0
 nmod_attn_1:
   ST r15,r14,0
@@ -300,13 +303,12 @@ nmod_attn_1:
   LD r7,r9,12
   EXECN r7
   MOVI r1,0
+nmod_attn_1_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
 
 nmod_attn_1_scalar:
-  ST r15,r14,0
-  ADD r14,r14,r13
   ST r1,r0,#N1+0
   ST r2,r0,#N1+1
   ST r3,r0,#N1+2
@@ -451,6 +453,4 @@ n1_ok:
 n1_bad:
   LA r1,0xFFFFFFFF
 n1_out:
-  SUB r14,r14,r13
-  LD r15,r14,0
-  RET
+  JMP @nmod_attn_1_out

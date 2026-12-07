@@ -66,7 +66,7 @@
 .include "n64.nas"
 
 .equ NQ_TMP 0x6000
-.equ SMOL_KTAB 0x037A0000
+.equ SMOL_KTAB 0x03E33000
 
 ; r1=word r2=byte position 0..3 -> r1=byte
 nq_byte:

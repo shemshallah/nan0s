@@ -19,6 +19,10 @@
 - Native arena: 107,606,016 B.
 - Fallback: 281,088 B.
 - Total model footprint: about 200 MB plus code/plan.
+- Portable scratch defaults: KTAB/native flag/RoPE table/MLP save/attention
+  scores/forward1 save/native attention at 0x03E33000..0x03E42000, above
+  the C-VM arena.  `a64_smol_env.sh` overrides them to
+  0x0378F800..0x037B0000, below the A64 512 MiB word window (2026-12-07 fix).
 
 ## Measured
 - Host matmul benchmark: 16.7-19.1 ms/token, ~52-60 tok/s matmul-only,
@@ -44,10 +48,12 @@ Output: `The capital of France is Paris`.
 Screenshot: `/storage/emulated/0/download/nanix_smol.svg`.
 
 ## Remaining
-- Portable scalar path reads the native-packed arena with legacy GGUF
-  dots; fix with scalar packing mode, native-layout dots, or C-VM
-  `CODELEN`/`EXECN`.
-- Wire the nanix shell to the model once the portable path is correct.
+- Portable scalar now matches the f32 oracle bit-for-bit (stage 1/2/4,
+  single-token top-1 260, prefill prefixes, bare-prompt shell text).  The
+  next step is the ChatML prompt end-to-end, then wiring the nanix shell to
+  the model.
+- Native attention scratch is layout-selected (`0x03E40000` portable,
+  `0x037B0000` A64) and covered by the portable parity and A64 decode gates.
 
 ## Portable VM EXECN (2026-12-06)
 - `nan_cli` now implements `CODELEN`/`EXECN` with an A64 trampoline
@@ -60,3 +66,20 @@ Screenshot: `/storage/emulated/0/download/nanix_smol.svg`.
   reverted to the pointer check; the product GEMV remains scalar.
 - The universal 64-bit image should use the scalar path (or a plan with
   physical pointers) so it runs on any CPU; native kernels stay optional.
+
+## Portable scalar parity (2026-12-07)
+
+- Fixed arena scratch placement (`SMOL_KTAB`, `SMOL_NATIVE`,
+  `SMOL_ROPETAB`, `SMOL_MLPSAVE`, `N1_SCORES`, `smol_forward1` token save,
+  native attention scratch) and a one-word stack leak in the native wrappers
+  for RMSNorm/add/SwiGLU/attention-1.
+- Native fused `nmod_attn_1` scratch is selected per layout
+  (`SMOL_ATTSC_MOVZ`: 0x03E40000 portable, 0x037B0000 A64).
+- Result vs the f32 oracle for token 1: stage=1 max diff 0, stage=2 max
+  diff 0, stage=4 q/kt/vt/ctx max diff 0.
+- `smol_scalar_test` now prints `T00000104` (260), matching the oracle.
+- Incremental prefill/decode prefix top-1: 260, 282, 260, 28, 30, matching
+  the oracle.
+- Portable `smol_shell_test` now emits `.e. Paris`, exactly the oracle
+  greedy tokens 30/85/30/7042 for the bare prompt.
+- Gate: `tools/smol_scalar_parity_gate.sh`.

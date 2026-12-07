@@ -1300,7 +1300,8 @@ already real.
 
 Roadmap: `spec/UNIVERSAL_ROADMAP.md`.  Anchor model: SmolLM2-135M-Instruct
 Q4_0 (mixed Q4_0/Q4_1/Q8_0/F32), 135M params.  Native A64 path answers
-`The capital of France is Paris`; portable C VM now has `CODELEN`/`EXECN`.
+`The capital of France is Paris`; portable scalar path now matches the f32
+oracle (stage 1/2/4 bit-exact, top-1 260).  Portable C VM has `CODELEN`/`EXECN`.
 
 - [x] Generic GGUF header/metadata/tensor-table parse and nkv views.
 - [x] ATA load, 272-record walk, native arena conversion for SmolLM2.
@@ -1309,7 +1310,13 @@ Q4_0 (mixed Q4_0/Q4_1/Q8_0/F32), 135M params.  Native A64 path answers
 - [x] A64 forward/seq/dec/gen/text/load/tokenizer/encoder/prompt gates.
 - [x] C VM `CODELEN`/`EXECN` (tiny A64 JIT test passes).
 - [x] Legacy scalar GGUF converter wired for `SMOL_NATIVE_OK=0`.
-- [ ] Scalar layer-0 hidden-state parity vs the f32 oracle (immediate).
+- [x] Portable scalar parity vs the f32 oracle: stage 1/2/4 bit-exact,
+      single-token top-1 260, incremental prefill prefixes 260/282/260/28/30.
+      Fixed arena scratch placement (including native attention scratch) and
+      a one-word stack leak in the native/scalar wrappers.
+- [~] Portable text: `smol_shell_test` now matches the oracle greedy
+      tokens (`.e. Paris` for the bare prompt); next run the ChatML prompt
+      end-to-end and wire the nanix shell/model job.
 - [ ] Metadata-driven graph (layers/shapes/heads/rope/eps/context).
 - [ ] Metadata-driven loader/plan; arbitrary tensor counts and quant mix.
 - [ ] Q4_K/Q6_K/Q5 forward coverage and a correct scalar fallback for all.

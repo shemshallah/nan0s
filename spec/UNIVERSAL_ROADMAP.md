@@ -1,6 +1,6 @@
 # Universal model hosting roadmap
 
-Status date: 2026-12-06. Target: any GGUF/safetensors model that fits,
+Status date: 2026-12-07. Target: any GGUF/safetensors model that fits,
 loaded from disk, hosted by nanix, with a correct scalar fallback and
 optional native kernels.
 
@@ -10,22 +10,24 @@ optional native kernels.
 - Native A64 core answers `The capital of France is Paris`.
 - Portable `nan_cli` runs the ATA load, tokenizer, and scalar path; the
   C VM now supports `CODELEN`/`EXECN`.
-- Portable scalar values are still wrong (single token 36482 vs f32 260).
-  This is the immediate blocker for portable text output.
+- Portable scalar values now match the f32 oracle exactly: layer-0
+  hidden state and q/kt/vt/context are bit-exact, single-token top-1 is
+  260.  The portable scalar blocker is cleared.
 - nanix is pure NaN and belongs in the universal 64-bit image; it is not
   yet wired to the model or a model registry.
 
-## Immediate next step: scalar value parity
+## Immediate next step: portable text and nanix wiring
 
-1. Dump the scalar layer-0 hidden state (`SMOL_X`, env word 0x03785000)
-   with `nan_cli --dump-bytes` after one `smol_layer_step`.
-2. Run `nmod_smol_seq_oracle` with `stop=1` and `xdump` for token 1.
-3. Compare the first divergent element; fix RMSNorm, attention, or SwiGLU
-   in that order.
-4. Re-run the single-token probe until it matches the f32 oracle (260),
-   then re-run the factual prompt in the portable shell.
+1. Run the ChatML prompt end-to-end on the portable path and verify it
+   produces `The capital of France is Paris`; the bare-prompt shell test
+   already matches the oracle (`.e. Paris`).
+2. Native A64 decode/sequence/text gates pass after the wrapper and scratch
+   changes; the QEMU native path is unchanged.
+3. Wire the nanix shell to the model (`smol` builtin or model job) so the
+   portable image stops needing a dedicated test image.
+4. Then start the metadata-driven graph (layers/shapes/heads/rope/eps).
 
-This must pass before claiming a portable fallback.
+The scalar fallback must stay green while the graph is generalized.
 
 ## The eight layers
 
@@ -59,8 +61,9 @@ This must pass before claiming a portable fallback.
 ### 4. Portable fast kernels
 - Done: A64 Q4_0/Q4_1/Q8_0 GEMV, fused attention, RMSNorm/SwiGLU/add;
   scalar fallbacks; `CODELEN`/`EXECN` in the A64 core and C VM.
-- Partial: generic chunk/row shapes; f32 fallback is correct-by-design but
-  the portable scalar values still need parity.
+- Partial: generic chunk/row shapes; the SmolLM2 scalar fallback now
+  matches the f32 oracle bit-for-bit, but other quant types still need
+  their own parity vectors.
 - Missing: Q4_K/Q6_K native kernels; Q x F32/Q x Q/F16 x F16 matmul;
   sliding-window attention; KV-head-parameterized attention; cache
   blocking; a guaranteed-correct scalar path for every quant type.
@@ -148,6 +151,9 @@ at the f16->f32 scale word or the legacy block word layout, not the
 attention math.  Reproducer: `src/tests/smol_scalar_layer0_dump.nas` plus
 `nmod_smol_seq_oracle ... 1 xo.bin 2`.
 
+Historical: resolved by the arena-scratch and stack-frame fixes below;
+the converter and dot were correct.
+
 ## Scalar MLP isolation (2026-12-06)
 
 - GQA-only scalar `SMOL_X` vs oracle `stage=1`: max diff **0.40**
@@ -160,6 +166,8 @@ attention math.  Reproducer: `src/tests/smol_scalar_layer0_dump.nas` plus
 - Next: dump the SwiGLU gate buffer after `nmod_swiglu` and compare to
   the oracle's gate (add a gate dump), then check the down-projection
   GEMV.  Reproducer: `src/tests/smol_scalar_gqa_dump.nas`.
+  Historical: resolved below; the wrappers, not the gate math, were the
+  fault.
 
 ## MLP gate comparison (2026-12-07)
 
@@ -171,3 +179,47 @@ attention math.  Reproducer: `src/tests/smol_scalar_layer0_dump.nas` plus
   the GQA residual to ~1e-5: compare ffn RMSNorm output and each Q/K/V
   GEMV against the oracle, then the attention context.
 - Oracle `stage=3` now dumps the post-SwiGLU gate.
+- Resolved 2026-12-07: the MLP, dots and converter were fine; the error
+  came from arena scratch placement and a stack leak.  See the section
+  below.
+
+## Scalar parity fixed (2026-12-07)
+
+Four defects caused the 0.40 GQA residual and the 146.7 full-layer error:
+
+1. `SMOL_KTAB`, `SMOL_NATIVE`, `SMOL_ROPETAB` and `SMOL_MLPSAVE` sat
+   inside the portable arena (which ends at 0x03D7E400).  The converted
+   tensor bytes at 0x037A1000 were read as a "native kernels ready" flag,
+   so `nmod_rmsnorm`/`nmod_add`/`nmod_swiglu` took the native path and
+   executed uninitialised words.  The portable defaults now live at
+   0x03E33000..0x03E42000 above the C-VM arena; `a64_smol_env.sh` overrides
+   them back to 0x0378F800..0x037B0000 so the A64 512 MiB layout stays
+   below its 0x03800000 word window.
+2. `nmod_rmsnorm`, `nmod_add`, `nmod_swiglu` and `nmod_attn_1` pushed a
+   wrapper frame and then jumped into a scalar body that pushed a second
+   frame.  Only one pop happened, leaking one stack word per call.  After
+   a few calls GQA returned to a stale address and re-ran the token with
+   `t=2`, shifting every Q head by two.  The scalar bodies now share the
+   wrapper's frame and return through its epilogue.
+3. `N1_SCORES` (attention scores) and `smol_forward1`'s token save were
+   also inside the portable arena.  Defaults are 0x03E39100 and
+   0x03E39000; the A64 layout overrides them to 0x037A8000/0x037A9000.
+4. The native fused attention kernel hardcodes its scratch base at
+   0x037B0000, which is inside the portable arena.  `SMOL_ATTSC_MOVZ` now
+   selects 0x03E40000 for portable builds and 0x037B0000 for the A64
+   layout, so native attention is enabled on both.
+
+Verified against the f32 oracle (token 1 and the 5-token prompt):
+
+- stage=1 attention residual: max diff **0**
+- stage=2 full layer-0 `SMOL_X`: max diff **0**
+- stage=4 q, kt, vt, ctx: max diff **0**
+- single-token scalar forward: top-1 **260** (`T00000104`)
+- incremental prefill/decode prefixes: top-1 260, 282, 260, 28, 30
+  (oracle exactly)
+- portable `smol_shell_test`: `.e. Paris`, exactly the oracle greedy
+  tokens 30, 85, 30, 7042 for the bare prompt
+
+Reproducer: `tools/smol_scalar_parity_gate.sh` (single token, layer 0,
+stage-4 Q/K/V/context, and the incremental prefill prefixes).  Oracle
+stage=4 layout is `[q 576][kt 192][vt 192][ctx 576]` f32.

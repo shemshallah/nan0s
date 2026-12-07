@@ -43,7 +43,7 @@
 .equ NMD_TOPV   0x5460
 .equ NMD_TOPI   0x54A0
 .equ NMD_TMP    0x54E0
-.equ SMOL_NATIVE 0x037A1000
+.equ SMOL_NATIVE 0x03E33020
 
 .equ NMD_MAX_DIM  32
 .equ NMD_RMS_MAX  4096
@@ -64,6 +64,7 @@ nmod_rmsnorm:
   LD r7,r9,14
   EXECN r7
   MOVI r1,0
+nmod_rmsnorm_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
@@ -81,6 +82,7 @@ nmod_add:
   LD r7,r9,18
   EXECN r7
   MOVI r1,0
+nmod_add_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
@@ -155,14 +157,13 @@ nmod_swiglu:
   LD r7,r9,16
   EXECN r7
   MOVI r1,0
+nmod_swiglu_out:
   SUB r14,r14,r13
   LD r15,r14,0
   RET
 
 
 nmod_rmsnorm_scalar:
-  ST r15,r14,0
-  ADD r14,r14,r13
   ST r1,r0,#NMD_TMP+0
   ST r2,r0,#NMD_TMP+1
   ST r3,r0,#NMD_TMP+2
@@ -229,13 +230,9 @@ nmod_rn_ok:
 nmod_rn_bad:
   LA r1,0xFFFFFFFF
 nmod_rn_out:
-  SUB r14,r14,r13
-  LD r15,r14,0
-  RET
+  JMP @nmod_rmsnorm_out
 
 nmod_add_scalar:
-  ST r15,r14,0
-  ADD r14,r14,r13
   CMP r3,r0
   JMP[LE] @nmod_a_bad
   MOVI r4,0
@@ -256,13 +253,9 @@ nmod_a_ok:
 nmod_a_bad:
   LA r1,0xFFFFFFFF
 nmod_a_out:
-  SUB r14,r14,r13
-  LD r15,r14,0
-  RET
+  JMP @nmod_add_out
 
 nmod_swiglu_scalar:
-  ST r15,r14,0
-  ADD r14,r14,r13
   CMP r3,r0
   JMP[LE] @nmod_sw_bad
   MOVI r4,0
@@ -289,9 +282,7 @@ nmod_sw_ok:
 nmod_sw_bad:
   LA r1,0xFFFFFFFF
 nmod_sw_out:
-  SUB r14,r14,r13
-  LD r15,r14,0
-  RET
+  JMP @nmod_swiglu_out
 
 ; ---------------------------------------------------------------------------
 ; nmod_xorshift r1=seed -> r1=next

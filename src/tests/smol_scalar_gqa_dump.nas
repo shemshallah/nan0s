@@ -31,6 +31,29 @@ rc:
   CALL @smol_gqa_step
   CMP r1,r0
   JMP[NE] @fail
+  ; stage-4 layout: [q 576][k 192][v 192][ctx 576] at SMOL_CONCAT.
+  LA r1,#SMOL_QBUF
+  LA r2,#SMOL_CONCAT
+  MOVI r3,576
+  CALL @smol_copy_words
+  LA r1,#SMOL_KBUF
+  LA r2,#SMOL_CONCAT
+  MOVI r3,576
+  ADD r2,r2,r3
+  MOVI r3,192
+  CALL @smol_copy_words
+  LA r1,#SMOL_VBUF
+  LA r2,#SMOL_CONCAT
+  MOVI r3,768
+  ADD r2,r2,r3
+  MOVI r3,192
+  CALL @smol_copy_words
+  LA r1,#SMOL_CTXB
+  LA r2,#SMOL_CONCAT
+  MOVI r3,960
+  ADD r2,r2,r3
+  MOVI r3,576
+  CALL @smol_copy_words
   MOVI r1,79
   PUTC r1
   HALT
