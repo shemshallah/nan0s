@@ -148,15 +148,15 @@ Proof.
       reflexivity.
     + split.
       * unfold T4, T3, T2, T1.
-        rewrite lp_exec_jmp_reg, lp_exec_cmp_reg,
-          (lp_exec_movi_regN_neq (lp_exec Y (pLD 1 0 100)) 2 2 0) by lia,
-          (lp_exec_ld_regN_neq _ 1 0 100 0) by lia.
+        rewrite lp_exec_jmp_reg, lp_exec_cmp_reg.
+        rewrite (lp_exec_movi_regN_neq (lp_exec Y (pLD 1 0 100)) 2 2 0) by lia.
+        rewrite (lp_exec_ld_regN_neq _ 1 0 100 0) by lia.
         exact Hr0.
       * split.
         -- unfold T4, T3, T2, T1.
-           rewrite lp_exec_jmp_reg, lp_exec_cmp_reg,
-             (lp_exec_movi_regN_neq (lp_exec Y (pLD 1 0 100)) 2 2 13) by lia,
-             (lp_exec_ld_regN_neq _ 1 0 100 13) by lia.
+           rewrite lp_exec_jmp_reg, lp_exec_cmp_reg.
+           rewrite (lp_exec_movi_regN_neq (lp_exec Y (pLD 1 0 100)) 2 2 13) by lia.
+           rewrite (lp_exec_ld_regN_neq _ 1 0 100 13) by lia.
            exact Hr13.
         -- split.
            ++ unfold T4, T3, T2, T1. reflexivity.
