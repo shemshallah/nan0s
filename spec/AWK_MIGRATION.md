@@ -129,9 +129,9 @@ shell-only argument/data packer (or a native packer), not Python.
    remaining work is a generic program-file store (naming/format TBD), plus
    the A64 kernel window and class table.
 5. **Assemblers.** `src/prog/a64asm.nas` is byte-identical to `a64.awk` on
-   `src/native/kan16_a64.xa64` (`a64asm_gate`, 4,640 bytes).  `a64_run.sh`
-   still calls the host assembler and needs wiring to the NaN artifact.
-   `nmk.awk` remains last.  They are the
+   `src/native/kan16_a64.xa64` (`a64asm_gate`, 4,640 bytes) and
+   `a64_run.sh` now assembles through `src/nan/a64asm.nan`; the qemu AArch64
+   run passes the hex fixture.  `nmk.awk` remains last.  They are the
    largest state machines and the ones the bootstrap most depends on; the
    certified scan proof must cover the full pattern engine before removal.
 

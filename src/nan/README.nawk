@@ -38,7 +38,7 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `manifest_cli_test.nan` — hex field text loaded with `--load-bytes` ->
   packed 4096-byte manifest.
 - `a64asm.nan` — NaN A64 assembler, byte-identical to `a64.awk` on the
-  kan16 core.
+  kan16 core and wired into `tools/a64_run.sh`.
 
 `tools/nawk_gate.sh` and `tools/nawk_manifest_gate.sh` run these artifacts
 directly, so the gates need no gawk, nmk.awk, dd, or cmp.
