@@ -113,7 +113,7 @@ Proof.
   assert (Hcode4 : CodeOKm (lp_mem (T4 Y))).
   { unfold T4. rewrite literal_lp_mem_pJMP. exact Hcode3. }
   assert (Hpc4 : lp_pc (T4 Y) = 11).
-  { unfold T4. rewrite lp_exec_jmp_pc, Hk3.
+  { unfold T4. rewrite lp_exec_jmp_pc, Hk3, Hpc3.
     replace (pred_nat pNE) with 3 by reflexivity.
     vm_compute; reflexivity. }
   assert (Hstep4 : lp_step (T3 Y) = T4 Y).
