@@ -238,7 +238,7 @@ Proof.
   { rewrite CallState_mem, (TestState_mem L). exact (lf_window Hfr). }
   pose proof (lf_code Hfr) as HcodeL. unfold CodeOK in HcodeL.
   assert (Hsi : StepInv (CallState (TestState L)) (a_state c) head).
-  { unfold StepInv. repeat split.
+  { unfold StepInv. repeat match goal with |- _ /\ _ => split end.
     - apply CallState_pc.
     - apply CallState_halted. exact Hcall.
     - unfold CallState. rewrite lp_exec_reg_length.
