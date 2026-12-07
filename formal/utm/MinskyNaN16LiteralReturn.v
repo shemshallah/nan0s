@@ -219,8 +219,7 @@ Proof.
   destruct Hrest as [Hr15Y Hrest].
   destruct Hrest as [HmemY Hrest].
   destruct Hrest as [HlenY Hrest].
-  destruct Hrest as [Hr0Y Hrest].
-  destruct Hrest as [H13Y Hrest].
+  destruct Hrest as [Hr0Y H13Y].
   exists (k0 + 2), Y, c'. split.
   - change (lp_run ((10 + k0) + 2) lp_reset = Y).
     rewrite (lp_run_add (10 + k0) 2 lp_reset).
