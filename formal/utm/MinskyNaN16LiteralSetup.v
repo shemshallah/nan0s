@@ -222,10 +222,13 @@ Proof.
   assert (Hx : 1576 + i < 4366) by lia.
   rewrite (mem_get_mem_set_neq_all m3 103 (nan_mkwordN 7%N 10)
     (1576 + i) Hwf3 ltac:(lia) ltac:(lia)).
+  unfold m3.
   rewrite (mem_get_mem_set_neq_all m2 102 (nan_mkwordN 0%N 10)
     (1576 + i) Hwf2 ltac:(lia) ltac:(lia)).
+  unfold m2.
   rewrite (mem_get_mem_set_neq_all m1 101 (nan_mkwordN 166%N 10)
     (1576 + i) Hwf1 ltac:(lia) ltac:(lia)).
+  unfold m1.
   rewrite (mem_get_mem_set_neq_all m0 100 (nan_mkwordN 5%N 10)
     (1576 + i) Hwf0 ltac:(lia) ltac:(lia)).
   reflexivity.
