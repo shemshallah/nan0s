@@ -1075,6 +1075,17 @@ and proves it reaches pc 15 with `r1 = r2 = 166`, `r0 = 0`,
 check therefore passes and control reaches the pc-15 setup for the
 73-cell comparison loop.
 
+## Loop-entry setup (kernel-checked)
+
+`selftest_loop_entry` executes the pc 15..17 setup
+
+    MOVI 3 4224; MOVI 4 1576; MOVI 5 73
+
+from the pc-15 head-check state and proves it reaches pc 18 with
+`r3 = 4224`, `r4 = 1576`, `r5 = 73`, preserving `r0 = 0`,
+`r13 = 1`, memory, `CodeOKm` and register length.  This is the exact
+entry state of the 73-cell comparison loop.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1083,8 +1094,9 @@ check therefore passes and control reaches the pc-15 setup for the
   `fixture_run100_pc7`).
 - The first state comparison is now closed (`selftest_state_check`).
 - The pc 11 head comparison is now closed (`selftest_head_check`).
-- Prove the pc 15..17 setup and the 8-instruction pc18 loop over 73
-  cells using `lf_window` + `lf_pad`.
+- The pc 15..17 setup is now closed (`selftest_loop_entry`).
+- Prove the 8-instruction pc18 loop over 73 cells using `lf_window` +
+  `lf_pad`.
 - Connect the resulting pc-26 state to the puts block and derive the
   published PASS output.
 - The one-step zipper bridge is now closed
