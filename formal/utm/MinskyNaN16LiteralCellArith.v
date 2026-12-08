@@ -75,7 +75,11 @@ Proof.
 Qed.
 
 Lemma two32_gt_4352 : 4352 < 2 ^ 32.
-Proof. vm_compute. lia. Qed.
+Proof.
+  apply Nat.lt_trans with (2 ^ 13).
+  - vm_compute. lia.
+  - apply Nat.pow_lt_mono_r; lia.
+Qed.
 
 Lemma N_ltb_nat_one_false :
   forall n, 1 <= n -> N.ltb (N.of_nat n) 1%N = false.
