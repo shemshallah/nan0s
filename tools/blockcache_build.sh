@@ -33,7 +33,7 @@ command -v clang >/dev/null 2>&1 || { echo "blockcache: clang is required" >&2; 
 command -v ld.lld >/dev/null 2>&1 || { echo "blockcache: ld.lld is required" >&2; exit 1; }
 
 echo "blockcache: building $KEY"
-sh tools/nasm0_nan.sh -v CMD=emit src/prog/nasm.nas > "$T/nasm1.nan"
+awk -f tools/nmk.awk -v CMD=emit src/prog/nasm.nas > "$T/nasm1.nan"
 grep -E '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/nasm1.nan" |
   sed 's/[[:space:]].*//' | awk '{print ".raw "$0}' > "$T/nasm1_words.nas"
 N=$(grep -c '^\.raw ' "$T/nasm1_words.nas")
@@ -42,7 +42,7 @@ N=$(grep -c '^\.raw ' "$T/nasm1_words.nas")
 sed "s/@CACHE_N@/$N/" src/prog/nasm1_cache.nas > "$T/gen.nas"
 X64_R=32768 X64_XPC=32980 X64_FLAGM=32832 X64_MASK=32960 \
 X64_HALT=32984 X64_TRAP=32988 X64_V=8192 \
-  sh tools/nasm0_nan.sh -v CMD=emit "$T/gen.nas" > "$T/gen.nan"
+  awk -f tools/nmk.awk -v CMD=emit "$T/gen.nas" > "$T/gen.nan"
 
 # Two runs, one dump each: the CLI keeps only one --dump-bytes option.
 timeout 600 "$NAN_CLI" --img "$T/gen.nan" --mem 64 --steps 500000000 --serial \

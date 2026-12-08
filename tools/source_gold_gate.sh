@@ -172,7 +172,7 @@ echo "inner guest: nasm + kboot0.xa at 0x20000, $h_words words"
 
 INNER=135168
 make_n16i_outer "$T/h.nan" "$INNER" "$STAGE_O"
-if ! sh tools/nasm0_nan.sh -v CMD=emit "$STAGE_O" > "$T/outer.nan" 2>"$T/outer.err"; then
+if ! awk -f tools/nmk.awk -v CMD=emit "$STAGE_O" > "$T/outer.nan" 2>"$T/outer.err"; then
   cat "$T/outer.err" >&2
   fail "nmk could not emit the n16i driver"
 fi
@@ -275,7 +275,7 @@ if [ "${SOURCE_GOLD_FULL_N16I:-0}" = 1 ]; then
   [ -n "$hf_words" ] || fail "cannot read full-kernel inner guest word count"
   HF_INNER=135168
   make_n16i_outer "$T/hfull.nan" "$HF_INNER" "$STAGE_O"
-  if ! sh tools/nasm0_nan.sh -v CMD=emit "$STAGE_O" > "$T/outer_full.nan" 2>"$T/outer_full.err"; then
+  if ! awk -f tools/nmk.awk -v CMD=emit "$STAGE_O" > "$T/outer_full.nan" 2>"$T/outer_full.err"; then
     cat "$T/outer_full.err" >&2
     fail "nmk could not emit the full-kernel n16i driver"
   fi

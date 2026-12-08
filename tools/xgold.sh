@@ -45,7 +45,7 @@ asm_one() { # src out.bin
     }
     print "\""
   }' > "$STAGE"
-  sh tools/nasm0_nan.sh -v CMD=emit "$STAGE" > "$T/h.nan"
+  awk -f tools/nmk.awk -v CMD=emit "$STAGE" > "$T/h.nan"
   rm -f "$STAGE"
 
   # Full guest bytes, not the 512 KiB floppy limit.
