@@ -15,9 +15,9 @@ T="$TMPDIR/nanobj_gate.$$"
 mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nanobj_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nanobj_test.nas \
   > "$T/nanobj.nan" 2> "$T/emit.err"
-awk -f tools/nmk.awk -v CMD=check "$T/nanobj.nan" 2> "$T/check.err"
+sh tools/nasm0_check.sh "$T/nanobj.nan" 2> "$T/check.err"
 grep -q 'check: 0 mismatches' "$T/check.err" || {
   echo "nanobj_gate: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }
 
