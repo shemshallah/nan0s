@@ -173,8 +173,12 @@ Proof.
            rewrite literal_lp_mem_pLD.
            exact (ci_mem Hinv).
         -- split.
-           ++ unfold C4, C3, C2, C1. change (CodeOKm (lp_mem Y)).
-              rewrite <- (ci_mem Hinv). exact (ci_code Hinv).
+           ++ unfold C4, C3, C2, C1.
+              rewrite literal_lp_mem_pJMP.
+              rewrite literal_lp_mem_pCMP.
+              rewrite literal_lp_mem_pLD.
+              rewrite literal_lp_mem_pLD.
+              exact (ci_code Hinv).
            ++ unfold C4, C3, C2, C1.
               repeat rewrite lp_exec_reg_length. exact Hlen.
 Qed.
