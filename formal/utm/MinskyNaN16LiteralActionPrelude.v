@@ -2441,7 +2441,8 @@ Proof.
   - rewrite (DR3_pc_move2 L j head H Hmove). reflexivity.
   - apply LPInstrSide_add_local; [lia|lia|lia|lia|].
     rewrite (DR3_regN2 L j head H), (DR3_regN13 L j head H).
-    rewrite Nat2N.id, Nat2N.id.
+    change (N.to_nat (N.of_nat head) + 1 < 2 ^ 32).
+    rewrite Nat2N.id.
     apply head_succ_lt_two32. apply (AI_head L j head H).
 Qed.
 
