@@ -959,7 +959,7 @@ Proof.
       eapply lp_run_safe_append with (a := 1) (b := 8).
       * apply (SP2_safe L state head H Hf).
       * rewrite (lp_run_one_step_eq (SP2 L) (SP2_halted L state head H)).
-        rewrite (SP3_step L state head H Hf).
+        rewrite (SP3_step L state head H).
         change (lp_run_safe (1 + 7) (SP3 L) fixture_prog_full).
         eapply lp_run_safe_append with (a := 1) (b := 7).
         -- apply (SP3_safe L state head H Hf).
