@@ -89,12 +89,16 @@ Proof.
   assert (Hstep2 : lp_step (C1 L) = C2 L).
   { unfold C2. eapply lp_step_decode.
     - exact Hpc1. - lia. - exact Hcode1. - exact dec19. }
+  assert (Hr4_1 : lget_reg (lp_reg (C1 L)) 4 = 1576 + k).
+  { unfold C1. unfold lget_reg.
+    rewrite (lp_exec_ld_regN_neq L 1 3 0 4) by lia.
+    exact Hr4. }
   assert (Hr2_2 : lget_regN (lp_reg (C2 L)) 2 =
       word_payload (mem_get (lp_mem Y) (1576 + k))).
   { unfold C2.
     rewrite (lp_exec_ld_regN_eq (C1 L) 2 4 0)
       by (unfold C1; rewrite lp_exec_reg_length; rewrite Hlen; lia).
-    rewrite Hr4. replace (1576 + k + 0) with (1576 + k) by lia.
+    rewrite Hr4_1. replace (1576 + k + 0) with (1576 + k) by lia.
     rewrite Hmem1. reflexivity. }
   assert (Hr1_2 : lget_regN (lp_reg (C2 L)) 1 =
       word_payload (mem_get (lp_mem Y) (4224 + k))).
