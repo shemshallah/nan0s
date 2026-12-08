@@ -782,9 +782,12 @@ Print Assumptions step_prelude_run.
 Lemma tape_lo_head_lt_two32 :
   forall head, head < 256 -> tape_lo + head < 2 ^ 32.
 Proof.
-  intros head H. apply Nat.lt_le_trans with (2 ^ 16).
-  - unfold tape_lo. change (4096 + head < 65536). lia.
-  - exact le_2_16_2_32.
+  intros head H. unfold tape_lo.
+  apply Nat.lt_le_trans with (4096 + 256).
+  - apply Nat.add_lt_mono_l. exact H.
+  - apply Nat.le_trans with (2 ^ 16).
+    + vm_compute.
+    + exact le_2_16_2_32.
 Qed.
 
 Lemma step_prelude1_safe :
