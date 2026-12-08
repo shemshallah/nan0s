@@ -72,7 +72,7 @@ asm_one() { # src out.bin
         substr(a[1],3,2), substr(a[1],1,2)
   }' "$T/h.nan" | xxd -r -p > "$T/guest.bin"
   : > "$T/carts.txt"
-  awk -f tools/mkimg.awk -v GOLD=src/native/nan16_x86.nan \
+  sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
     -v GUEST="$T/h.nan" -v CARTS="$T/carts.txt" \
     -v OUTB="$T/host_boot.bin" -v OUTG="$T/junk.bin" >/dev/null
   cat "$T/host_boot.bin" > "$T/floppy.img"

@@ -21,11 +21,13 @@ T="$TMPDIR/nixsh_asm_gate.$$"
 mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
-awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas \
-  > "$T/gui.nan" 2> "$T/emit.err"
-awk -f tools/nmk.awk -v CMD=check "$T/gui.nan" 2> "$T/check.err"
-grep -q 'check: 0 mismatches' "$T/check.err" || {
-  echo "nixsh_asm_gate: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas \
+  > "$T/gui.nan" 2> "$T/emit.err" || {
+  echo "nixsh_asm_gate: FAIL (native emit)"; tail -3 "$T/emit.err"; exit 1; }
+grep -oE '^[0-9A-F]{4}_[0-9A-F]{8}_[0-9A-F]{4}' "$T/gui.nan" > "$T/gui.words"
+grep -oE '^[0-9A-F]{4}_[0-9A-F]{8}_[0-9A-F]{4}' src/nan/nixsched.nan > "$T/ref.words"
+cmp -s "$T/gui.words" "$T/ref.words" || {
+  echo "nixsh_asm_gate: FAIL (native emit differs from committed guest)"; exit 1; }
 
 # PS/2 set-1 scancodes.  Uppercase mnemonics and shifted punctuation are
 # emitted as shift-make, key, shift-break so kbd.nas tracks the modifier.

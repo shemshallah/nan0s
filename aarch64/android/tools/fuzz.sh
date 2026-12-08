@@ -5,7 +5,7 @@ MT=$1; S0=${2:-1}; N=${3:-60}; NOPS=${4:-80}; ROOT=$(cd "$(dirname "$0")/.." && 
 W=$(mktemp -d); cc -O2 -o "$W/fuzzgen" "$ROOT/tools/fuzzgen.c" || exit 2; [ -x "$ROOT/nan_cli" ] || (cd "$ROOT" && make nan_cli) >/dev/null
 one() { s=$1
   "$W/fuzzgen" $s $NOPS > "$W/p$s.nan"
-  gawk -f "$MT/tools/mkimg.awk" -v GOLD="$MT/x86/native/nan16_x86.nan" -v GUEST="$W/p$s.nan" -v CARTS=/dev/null -v OUTB="$W/b$s" -v OUTG="$W/g$s" 2>/dev/null || { echo "BUILD-FAIL $s"; return; }
+  sh "$MT/tools/mkimg_nan_compat.sh" -v NOTOC=1 -v GOLD="$MT/x86/native/nan16_x86.nan" -v GUEST="$W/p$s.nan" -v CARTS=/dev/null -v OUTB="$W/b$s" -v OUTG="$W/g$s" 2>/dev/null || { echo "BUILD-FAIL $s"; return; }
   cat "$W/b$s" "$W/g$s" > "$W/i$s.img"; truncate -s 1474560 "$W/i$s.img"
   timeout 20 qemu-system-i386 -m 32 -fda "$W/i$s.img" -display none -serial file:"$W/q$s.txt" -monitor none -no-reboot >/dev/null 2>&1 &
   qp=$!; i=0; while [ $i -lt 40 ]; do sleep 0.25; i=$((i+1)); [ -s "$W/q$s.txt" ] && [ $i -gt 8 ] && break; done; kill $qp 2>/dev/null; wait $qp 2>/dev/null

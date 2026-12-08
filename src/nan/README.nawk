@@ -18,6 +18,13 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `nasm0_cli_run.nan` — native assembler front end: source at byte
   `0x400000`, expected `.nan` words at `0x2000000`; `nasm0_cli_nan_gate`
   compares every payload/class on the boot-smoke source.
+- `nasm0_text_run.nan` — nmk-compatible text emitter: assembles source bytes
+  in-guest, writes canonical `.nan` text plus a `name value` label table, and
+  matches the full product guest (583,570 words/classes) and nmk labels.
+  Driven by `tools/nasm0_nan.sh`; covered by `nasm0_nan_gate`.
+- `npg1_img_test.nas` + `tools/npg1_pack.sh` — NPG1 store in the `mkimg`
+  guest layout (`.org` base, header, 16-word entries, payload words); the
+  test finds `hello` with `mkprog_find/get` and runs it under n16i.
 - `nasm0_selfhost.nan` — the assembler assembles its own flattened source
   and matches 3,920 reference words/classes, validating the `0xF0000`
   `LDS`/`STS` state encoding (11,448,612 steps).

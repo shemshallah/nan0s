@@ -116,8 +116,8 @@ static void dump_guest_console(nan_vm *v, uint32_t ctl, const char *path)
 }
 
 int main(int argc, char **argv) {
-  const char *vga = NULL, *img = NULL, *keys = NULL, *ppm = NULL, *disk = NULL, *peek = NULL, *dump_bytes = NULL, *state_out = NULL, *corpus = NULL, *candidate_out = NULL, *guest_stdout = NULL, *guest_stderr = NULL, *guest_script = NULL, *checkpoint = NULL; uint64_t steps = 50000000ull, per_ms = 1000; int endless = 0, checkpoint_every = 60;
-  struct { unsigned long addr, len; const char *file; } maps[8], zeros[8], loads[8], loadb[8]; int nloadb = 0;
+  const char *vga = NULL, *img = NULL, *keys = NULL, *ppm = NULL, *disk = NULL, *peek = NULL, *state_out = NULL, *corpus = NULL, *candidate_out = NULL, *guest_stdout = NULL, *guest_stderr = NULL, *guest_script = NULL, *checkpoint = NULL; uint64_t steps = 50000000ull, per_ms = 1000; int endless = 0, checkpoint_every = 60;
+  struct { unsigned long addr, len; const char *file; } maps[8], zeros[8], loads[8], loadb[8], dumps[8]; int nloadb = 0, ndumps = 0;
   int nmaps = 0, nzeros = 0, nloads = 0;
   unsigned long mem_mb = 0;
   int train_mode = 0;
@@ -140,7 +140,12 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--dump-vga") && i + 1 < argc) vga = argv[++i];
     else if (!strcmp(argv[i], "--disk") && i + 1 < argc) disk = argv[++i];
     else if (!strcmp(argv[i], "--peek") && i + 1 < argc) peek = argv[++i];
-    else if (!strcmp(argv[i], "--dump-bytes") && i + 1 < argc) dump_bytes = argv[++i];
+    else if (!strcmp(argv[i], "--dump-bytes") && i + 1 < argc) {
+      const char *s = argv[++i]; char *e; unsigned long a = strtoul(s, &e, 0);
+      if (e == s || *e != ':' || ndumps >= 8) { fprintf(stderr, "dump-bytes: expected ADDR:LEN:FILE\n"); return 2; }
+      { char *e2; unsigned long n = strtoul(e + 1, &e2, 0); if (e2 == e + 1 || *e2 != ':') { fprintf(stderr, "dump-bytes: expected ADDR:LEN:FILE\n"); return 2; }
+        dumps[ndumps].addr = a; dumps[ndumps].len = n; dumps[ndumps].file = e2 + 1; ndumps++; }
+    }
     else if (!strcmp(argv[i], "--guest-stdout") && i + 1 < argc) guest_stdout = argv[++i];
     else if (!strcmp(argv[i], "--guest-stderr") && i + 1 < argc) guest_stderr = argv[++i];
     else if (!strcmp(argv[i], "--guest-script") && i + 1 < argc) guest_script = argv[++i];
@@ -333,20 +338,14 @@ int main(int argc, char **argv) {
   }
   dump_guest_console(v, 0x03EFF000u, guest_stdout);
   dump_guest_console(v, 0x03EFF008u, guest_stderr);
-  if (dump_bytes) { /* --dump-bytes ADDR:LEN:FILE [--guest-stdout FILE] [--guest-stderr FILE]: copy guest payload bytes */
-    char *spec = strdup(dump_bytes), *sv = NULL;
-    char *a = strtok_r(spec, ":", &sv), *n = strtok_r(NULL, ":", &sv), *fn = strtok_r(NULL, ":", &sv);
-    if (a && n && fn) {
-      unsigned long addr = strtoul(a, NULL, 0), len2 = strtoul(n, NULL, 0);
-      uint8_t *buf = malloc(len2 ? len2 : 1);
-      if (buf && nan_read_bytes(v, (uint32_t)addr, buf, len2) == 0) {
-        FILE *f = fopen(fn, "wb");
-        if (f) { fwrite(buf, 1, len2, f); fclose(f); }
-        else perror(fn);
-      } else fprintf(stderr, "dump-bytes: read failed\n");
-      free(buf);
-    } else fprintf(stderr, "dump-bytes: expected ADDR:LEN:FILE\n");
-    free(spec);
+  for (int i = 0; i < ndumps; i++) { /* --dump-bytes ADDR:LEN:FILE, repeatable */
+    uint8_t *buf = malloc(dumps[i].len ? dumps[i].len : 1);
+    if (buf && nan_read_bytes(v, (uint32_t)dumps[i].addr, buf, dumps[i].len) == 0) {
+      FILE *f = fopen(dumps[i].file, "wb");
+      if (f) { fwrite(buf, 1, dumps[i].len, f); fclose(f); }
+      else perror(dumps[i].file);
+    } else fprintf(stderr, "dump-bytes: read failed\n");
+    free(buf);
   }
   if (vga) { FILE *f = fopen(vga, "wb"); if (f) { for (int i = 0; i < 2000; i++) { uint16_t c = nan_text_cell(v, i); fputc(c & 255, f); fputc(c >> 8, f); } fclose(f); } }
   if (ppm) {

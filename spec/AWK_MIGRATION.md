@@ -110,8 +110,14 @@ shell-only argument/data packer (or a native packer), not Python.
   is the transition shim for the old `-v NOTOC=1` callers; `mkall.sh`,
   `xgold.sh` and the NOTOC test scripts now go through it, so the product
   image build uses the native packer instead of gawk.  The museum
-  cartridge/TOC/title/seal path is dropped; legacy no-NOTOC/cart callers
-  remain on `mkimg.awk` until the NPG1 store is wired into that layout.  `src/lib/mkprog.nas` defines the
+  cartridge/TOC/title/seal path is dropped; the remaining empty-cart legacy
+  callers (`xgold64`, `pae16_asm`, `pae16_gate`, the `source_gold` slices and
+  the AArch64 fuzz loop) now pass `NOTOC=1` through the native packer, so they
+  no longer invoke `mkimg.awk`.  `src/lib/mkimg_bytes.nas` accepts
+  `.org 0xHEX`, which lets the NPG1 store be placed at a fixed word base;
+  `tools/npg1_pack.sh` emits the store text and `npg1_img_gate` packs it with
+  the guest, finds the entry through `mkprog_find/get`, and runs the stored
+  payload under n16i.  `src/lib/mkprog.nas` defines the
   replacement named program-file store: a 16-word header, fixed 16-word
   directory entries, four-byte-per-word names (16 bytes max), payload word
   address/count, entry pc and a caller-supplied limit.  `mkprog_nan_gate`
@@ -163,8 +169,12 @@ shell-only argument/data packer (or a native packer), not Python.
    reference core is committed (`src/tests/kan16_a64_core.bin`).  The native
    `nasm0_cli_run.nan` front end now assembles a real `.nas` source and
    compares every word/class against committed nmk output
-   (`nasm0_cli_nan_gate`).  Producing `.nan` text and replacing the remaining
-   nmk call sites is the last step.  They are the
+   (`nasm0_cli_nan_gate`).  The text emitter (`src/tests/nasm0_text_run.nas`
+   + `tools/nasm0_nan.sh`) assembles the full product guest to the same
+   583,570 words and nmk-compatible labels (`nasm0_nan_gate`); the
+   `NHOST_BUILD=0` build path and the trust cart now use it.  Replacing the
+   remaining `nmk.awk` call sites (mostly `CMD=check` and byte-identical
+   gates) is the last step.  They are the
    largest state machines and the ones the bootstrap most depends on; the
    certified scan proof must cover the full pattern engine before removal.
 

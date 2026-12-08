@@ -183,7 +183,7 @@ echo "n16i driver: $outer_words words; interpreted guest base word $INNER"
 
 # Raw image: GOLD boot+kernel on the boot floppy, the n16i guest on IDE LBA 129.
 : > "$T/carts.txt"
-if ! LC_ALL=C awk -f tools/mkimg.awk -v GOLD="$GOLD" -v GUEST="$T/outer.nan" \
+if ! LC_ALL=C sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$GOLD" -v GUEST="$T/outer.nan" \
      -v CARTS="$T/carts.txt" -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" \
      >/dev/null 2>"$T/mk.err"; then
   cat "$T/mk.err" >&2
@@ -285,7 +285,7 @@ if [ "${SOURCE_GOLD_FULL_N16I:-0}" = 1 ]; then
   echo "full kernel inner guest $hf_words words; driver $of_words words"
 
   : > "$T/carts.txt"
-  if ! LC_ALL=C awk -f tools/mkimg.awk -v GOLD="$GOLD" -v GUEST="$T/outer_full.nan" \
+  if ! LC_ALL=C sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$GOLD" -v GUEST="$T/outer_full.nan" \
        -v CARTS="$T/carts.txt" -v OUTB="$T/boot_full.bin" -v OUTG="$T/guest_full.bin" \
        >/dev/null 2>"$T/mk_full.err"; then
     cat "$T/mk_full.err" >&2

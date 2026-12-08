@@ -55,7 +55,7 @@ fi
 echo "pae16_gate: guest=$PWD/src/tests/pae16_test.nas mem=${MEM}MiB"
 awk -f tools/nmk.awk -v CMD=emit src/tests/pae16_test.nas > "$T/test.nan"
 : > "$T/carts.txt"
-awk -f tools/mkimg.awk -v GOLD="$ASM/gold.nan" -v GUEST="$T/test.nan" \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$ASM/gold.nan" -v GUEST="$T/test.nan" \
   -v CARTS="$T/carts.txt" -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" >/dev/null
 cat "$T/boot.bin" "$T/guest.bin" > "$T/pae16.img"
 truncate -s 1474560 "$T/pae16.img" 2>/dev/null || \

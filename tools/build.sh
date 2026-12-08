@@ -36,10 +36,10 @@ if [ "$NHOST_BUILD" = 1 ]; then
     cp "$CACHE" src/nan/nixsched.nan
   fi
 else
-  awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > src/nan/nixsched.nan
+  sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas > src/nan/nixsched.nan
 fi
 # Keep the Trusting Trust cart as a source artifact for the later conversion.
-awk -f tools/nmk.awk -v CMD=emit src/trust/trust_cart.nas > src/nan/trust_cart.nan
+sh tools/nasm0_nan.sh -v CMD=emit src/trust/trust_cart.nas > src/nan/trust_cart.nan
 # Product body: the raw-NaN packer (G2/H4).  NANPACK_BUILD=0 selects the
 # host packer for development only; the shipped image uses the native core.
 if [ "${NANPACK_BUILD:-1}" = 1 ]; then

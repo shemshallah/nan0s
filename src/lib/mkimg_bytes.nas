@@ -215,6 +215,78 @@ mgpb_rtn:
   ADD r8,r5,r0
   JMP @mgpb_rt
 mgpb_trimmed:
+  ; .org 0xHEX sets the absolute guest word index (NPG1 store placement)
+  ADD r5,r3,r4
+  LD r6,r5,0
+  MOVI r7,46
+  CMP r6,r7
+  JMP[NE] @mgpb_notorg
+  LD r6,r5,1
+  MOVI r7,111
+  CMP r6,r7
+  JMP[NE] @mgpb_notorg
+  LD r6,r5,2
+  MOVI r7,114
+  CMP r6,r7
+  JMP[NE] @mgpb_notorg
+  LD r6,r5,3
+  MOVI r7,103
+  CMP r6,r7
+  JMP[NE] @mgpb_notorg
+  ADDI r5,r5,4
+mgpb_oskip:
+  CMP r5,r8
+  JMP[GE] @mgpb_bad
+  LD r6,r5,0
+  MOVI r7,32
+  CMP r6,r7
+  JMP[EQ] @mgpb_onext
+  MOVI r7,9
+  CMP r6,r7
+  JMP[NE] @mgpb_onum
+mgpb_onext:
+  ADDI r5,r5,1
+  JMP @mgpb_oskip
+mgpb_onum:
+  LD r6,r5,0
+  MOVI r7,48
+  CMP r6,r7
+  JMP[NE] @mgpb_hexdig
+  LD r6,r5,1
+  MOVI r7,120
+  CMP r6,r7
+  JMP[EQ] @mgpb_hexmark
+  MOVI r7,88
+  CMP r6,r7
+  JMP[NE] @mgpb_hexdig
+mgpb_hexmark:
+  ADDI r5,r5,2
+mgpb_hexdig:
+  MOVI r9,0
+mgpb_hl:
+  CMP r5,r8
+  JMP[GE] @mgpb_hdone
+  LD r1,r5,0
+  CALL @mk_hexval
+  MOVI r2,65535
+  SHL r2,r2,16
+  MOVI r3,65535
+  BOOL.14 r2,r2,r3
+  CMP r1,r2
+  JMP[EQ] @mgpb_bad
+  SHL r9,r9,4
+  BOOL.14 r9,r9,r1
+  ADDI r5,r5,1
+  JMP @mgpb_hl
+mgpb_hdone:
+  LA r2,0x7FFFFF
+  CMP r9,r2
+  JMP[GT] @mgpb_bad
+  CMP r9,r12
+  JMP[LT] @mgpb_bad
+  ADD r12,r9,r0
+  JMP @mgpb_line
+mgpb_notorg:
   ; token 1
   ADD r5,r4,r0
 mgpb_t1:
