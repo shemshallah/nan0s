@@ -146,3 +146,4 @@ MinskyNaN16LiteralReturn.v
 MinskyNaN16LiteralSelfTest.v
 MinskyNaN16LiteralCellCheck.v
 MinskyNaN16LiteralCellLoop.v
+MinskyNaN16LiteralCellStep.v
