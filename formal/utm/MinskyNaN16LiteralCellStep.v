@@ -158,11 +158,13 @@ Proof.
       rewrite lp_exec_jmp_reg, lp_exec_cmp_reg.
       exact Hr2_2.
     + split.
-      * unfold C4, C3, C2.
+      * unfold C4, C3.
         rewrite lp_exec_jmp_reg, lp_exec_cmp_reg.
+        rewrite Hr2_2.
+        unfold C2.
         rewrite (lp_exec_ld_regN_neq (C1 L) 2 4 0 1) by lia.
-        rewrite Hr1_1, Hr2_2. unfold cell_eq in Hcell. rewrite Hcell.
-        reflexivity.
+        rewrite Hr1_1.
+        unfold cell_eq in Hcell. rewrite Hcell. reflexivity.
       * split.
         -- unfold C4, C3, C2, C1. reflexivity.
         -- split.
