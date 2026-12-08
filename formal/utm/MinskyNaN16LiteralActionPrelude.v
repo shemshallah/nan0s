@@ -2416,13 +2416,15 @@ Proof.
     rewrite (DR1_step L j head H Hne).
     change (lp_run_safe (1 + 2) (DR1 L) fixture_prog_full).
     eapply lp_run_safe_append with (a := 1) (b := 2).
-    + apply (DR2_safe L j head H Hne).
-    + rewrite (DR2_step L j head H Hne).
+    + apply (DR1_safe L j head H Hne).
+    + rewrite (lp_run_succ 0 (DR1 L) (DR1_halted L j head H)).
+      rewrite (DR2_step L j head H Hne).
       change (lp_run_safe (1 + 1) (DR2 L) fixture_prog_full).
       eapply lp_run_safe_append with (a := 1) (b := 1).
-      * apply (DR3_safe L j head H Hne).
-      * rewrite (DR3_step L j head H Hne).
-        apply (DM_safe L j head H Hmove).
+      * apply (DR2_safe L j head H Hne).
+      * rewrite (lp_run_succ 0 (DR2 L) (DR2_halted L j head H)).
+        rewrite (DR3_step L j head H Hne).
+        apply (DR3_safe L j head H Hne).
 Qed.
 
 Lemma action_move2_safe :
@@ -2439,13 +2441,15 @@ Proof.
     rewrite (DR1_step L j head H Hne).
     change (lp_run_safe (1 + 2) (DR1 L) fixture_prog_full).
     eapply lp_run_safe_append with (a := 1) (b := 2).
-    + apply (DR2_safe L j head H Hne).
-    + rewrite (DR2_step L j head H Hne).
+    + apply (DR1_safe L j head H Hne).
+    + rewrite (lp_run_succ 0 (DR1 L) (DR1_halted L j head H)).
+      rewrite (DR2_step L j head H Hne).
       change (lp_run_safe (1 + 1) (DR2 L) fixture_prog_full).
       eapply lp_run_safe_append with (a := 1) (b := 1).
-      * apply (DR3_safe L j head H Hne).
-      * rewrite (DR3_step L j head H Hne).
-        apply (DR4_safe L j head H Hmove).
+      * apply (DR2_safe L j head H Hne).
+      * rewrite (lp_run_succ 0 (DR2 L) (DR2_halted L j head H)).
+        rewrite (DR3_step L j head H Hne).
+        apply (DR3_safe L j head H Hne).
 Qed.
 
 (** ** Writeback *)
