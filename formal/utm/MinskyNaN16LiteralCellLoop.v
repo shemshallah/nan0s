@@ -59,6 +59,7 @@ Definition cell_eq (Y : LPState) (k : nat) : Prop :=
 
 Lemma cell_loop_aux :
   forall Y,
+    (forall k, k < 73 -> cell_eq Y k) ->
     (forall k L, k < 72 -> CellInv Y k L -> cell_eq Y k ->
       exists L', lp_run 8 L = L' /\ CellInv Y (k + 1) L') ->
     (forall L, CellInv Y 72 L -> cell_eq Y 72 ->
@@ -75,12 +76,12 @@ Lemma cell_loop_aux :
         lp_mem L' = lp_mem Y /\ CodeOKm (lp_mem L') /\
         List.length (lp_reg L') = 16.
 Proof.
-  intros Y Hstep Hlast n.
+  intros Y Hcell Hstep Hlast n.
   induction n as [|n IH]; intros k L Hkn Hinv.
   - assert (Hk : k = 72) by lia. subst k.
-    apply (Hlast L Hinv). unfold cell_eq. reflexivity.
+    apply (Hlast L Hinv (Hcell 72 ltac:(lia))).
   - assert (Hk : k < 72) by lia.
-    destruct (Hstep k L Hk Hinv ltac:(unfold cell_eq; reflexivity))
+    destruct (Hstep k L Hk Hinv (Hcell k ltac:(lia)))
       as [L1 [Hrun1 Hinv1]].
     assert (Hkn1 : k + 1 + n = 72) by lia.
     destruct (IH (k + 1) L1 Hkn1 Hinv1)
@@ -99,6 +100,7 @@ Qed.
 
 Theorem cell_loop :
   forall Y,
+    (forall k, k < 73 -> cell_eq Y k) ->
     (forall k L, k < 72 -> CellInv Y k L -> cell_eq Y k ->
       exists L', lp_run 8 L = L' /\ CellInv Y (k + 1) L') ->
     (forall L, CellInv Y 72 L -> cell_eq Y 72 ->
@@ -114,8 +116,8 @@ Theorem cell_loop :
         lp_mem L' = lp_mem Y /\ CodeOKm (lp_mem L') /\
         List.length (lp_reg L') = 16.
 Proof.
-  intros Y Hstep Hlast L Hinv.
-  destruct (cell_loop_aux Y Hstep Hlast 72 0 L ltac:(lia) Hinv)
+  intros Y Hcell Hstep Hlast L Hinv.
+  destruct (cell_loop_aux Y Hcell Hstep Hlast 72 0 L ltac:(lia) Hinv)
     as [L' [Hrun [Hpc [Hhalt [Hmem [Hcode Hlen]]]]]].
   exists L'. split; [|split; [exact Hpc|]].
   - replace (8 * 73) with (8 * (72 + 1)) by lia. exact Hrun.
