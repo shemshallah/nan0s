@@ -97,12 +97,12 @@ run_image() { # img bundle mem steps limit out
   fi
 }
 
-# Stage 0: the host awk bootstrap.
-awk -f tools/nmk.awk -v CMD=emit src/prog/nhost.nas > "$T/stage0.nan" 2> "$T/stage0.err" ||
+# Stage 0: the native assembler bootstrap (4,545 words, nmk-identical).
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/nhost.nas > "$T/stage0.nan" 2> "$T/stage0.err" ||
   { cat "$T/stage0.err" >&2; exit 1; }
 words "$T/stage0.nan" > "$T/stage0.words"
 
-# Stage 1: nhost assembles its own source; must be the same 4,532-word image.
+# Stage 1: nhost assembles its own source; must be the same 4,545-word image.
 bundle src/prog/nhost.nas
 run_image "$T/stage0.nan" "$T/bundle.img" 64 8000000000 180 "$T/self.out"
 cmp -s "$T/stage0.words" "$T/self.out.words" ||

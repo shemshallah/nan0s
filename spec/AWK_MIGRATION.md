@@ -171,14 +171,17 @@ shell-only argument/data packer (or a native packer), not Python.
    compares every word/class against committed nmk output
    (`nasm0_cli_nan_gate`).  The text emitter (`src/tests/nasm0_text_run.nas`
    + `tools/nasm0_nan.sh`) assembles the full product guest to the same
-   583,570 words and nmk-compatible labels (`nasm0_nan_gate`); the
+   583,579 words and nmk-compatible labels (`nasm0_nan_gate`); the
    `NHOST_BUILD=0` build path and the trust cart now use it.  `CMD=check`
    is native too: `src/tests/nasm0_check_run.nas` + `tools/nasm0_check.sh`
    rebuild each word, disassemble it, and compare the comment
-   (`nasm0_check_gate`).  Replacing the remaining byte-identical `nmk.awk`
-   call sites is the last step.  They are the
-   largest state machines and the ones the bootstrap most depends on; the
-   certified scan proof must cover the full pattern engine before removal.
+   (`nasm0_check_gate`).  A source-keyed cache under `build/nasm0_cache`
+   makes repeat emits fast.  323 tool scripts now call the native
+   emit/check wrappers, and the nhost stage-0 bootstrap uses the native
+   emitter too.  The remaining `nmk.awk` users are the `.raw` fixture gates
+   (the native grammar has no `.raw`), the hermetic `noc_product` audit, and
+   the byte-anchored packer/signer provenance checks, which now compare
+   canonical word columns and validate committed comments natively.
 
 ## Engine gaps to close before stage 1
 
