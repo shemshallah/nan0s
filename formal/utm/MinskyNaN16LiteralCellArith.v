@@ -395,3 +395,85 @@ Qed.
 
 Print Assumptions cell_arith_iter.
 Print Assumptions cell_arith_last.
+
+Lemma cell_iter :
+  forall Y k L,
+    k < 72 ->
+    CellInv Y k L ->
+    cell_eq Y k ->
+    exists L', lp_run 8 L = L' /\ CellInv Y (k + 1) L'.
+Proof.
+  intros Y k L Hk72 Hinv Hcell.
+  destruct (cell_compare_step Y k L ltac:(lia) Hinv Hcell)
+    as [Hrun4 Hrest].
+  destruct Hrest as [Hpc4 Hrest].
+  destruct Hrest as [Hhalt4 Hrest].
+  destruct Hrest as [Hk4 Hrest].
+  destruct Hrest as [Hr1 Hrest].
+  destruct Hrest as [Hr2 Hrest].
+  destruct Hrest as [Hr12 Hrest].
+  destruct Hrest as [Hmem4 Hrest].
+  destruct Hrest as [Hcode4 Hlen4].
+  destruct (cell_arith_iter Y k L Hk72 Hinv Hcell
+    Hpc4 Hk4 Hhalt4 Hlen4 Hcode4) as [L' [Hrun4' Hinv']].
+  exists L'. split.
+  - change (lp_run (4 + 4) L = L').
+    rewrite (lp_run_add 4 4 L).
+    2: { rewrite Hrun4. exact Hhalt4. }
+    rewrite Hrun4. exact Hrun4'.
+  - exact Hinv'.
+Qed.
+
+Lemma cell_last :
+  forall Y L,
+    CellInv Y 72 L ->
+    cell_eq Y 72 ->
+    exists L',
+      lp_run 8 L = L' /\
+      lp_pc L' = 26 /\ lp_halted L' = false /\
+      lp_mem L' = lp_mem Y /\ CodeOKm (lp_mem L') /\
+      List.length (lp_reg L') = 16.
+Proof.
+  intros Y L Hinv Hcell.
+  destruct (cell_compare_step Y 72 L ltac:(lia) Hinv Hcell)
+    as [Hrun4 Hrest].
+  destruct Hrest as [Hpc4 Hrest].
+  destruct Hrest as [Hhalt4 Hrest].
+  destruct Hrest as [Hk4 Hrest].
+  destruct Hrest as [Hr1 Hrest].
+  destruct Hrest as [Hr2 Hrest].
+  destruct Hrest as [Hr12 Hrest].
+  destruct Hrest as [Hmem4 Hrest].
+  destruct Hrest as [Hcode4 Hlen4].
+  destruct (cell_arith_last Y L Hinv Hcell
+    Hpc4 Hk4 Hhalt4 Hlen4 Hcode4)
+    as [L' [Hrun4' [Hpc [Hhalt [Hmem [Hcode Hlen]]]]]].
+  exists L'. split.
+  - change (lp_run (4 + 4) L = L').
+    rewrite (lp_run_add 4 4 L).
+    2: { rewrite Hrun4. exact Hhalt4. }
+    rewrite Hrun4. exact Hrun4'.
+  - split; [exact Hpc|].
+    split; [exact Hhalt|].
+    split; [exact Hmem|].
+    split; [exact Hcode|exact Hlen].
+Qed.
+
+Theorem cell_loop_all :
+  forall Y,
+    (forall k, k < 73 -> cell_eq Y k) ->
+    forall L,
+      CellInv Y 0 L ->
+      exists L',
+        lp_run (8 * 73) L = L' /\
+        lp_pc L' = 26 /\ lp_halted L' = false /\
+        lp_mem L' = lp_mem Y /\ CodeOKm (lp_mem L') /\
+        List.length (lp_reg L') = 16.
+Proof.
+  intros Y Hcell L Hinv.
+  apply (cell_loop Y Hcell cell_iter cell_last L Hinv).
+Qed.
+
+Print Assumptions cell_iter.
+Print Assumptions cell_last.
+Print Assumptions cell_loop_all.
