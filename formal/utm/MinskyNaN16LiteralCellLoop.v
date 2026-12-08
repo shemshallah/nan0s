@@ -87,11 +87,10 @@ Proof.
     destruct (IH (k + 1) L1 Hkn1 Hinv1)
       as [L2 [Hrun2 [Hpc [Hhalt [Hmem [Hcode Hlen]]]]]].
     exists L2. split.
-    + rewrite (lp_run_add 8 (8 * (n + 1)) L).
+    + change (lp_run (8 + 8 * (n + 1)) L = L2).
+      rewrite (lp_run_add 8 (8 * (n + 1)) L).
       2: { rewrite Hrun1. exact (ci_halted Hinv1). }
-      rewrite Hrun1. rewrite Hrun2.
-      replace (8 + 8 * (n + 1)) with (8 * (S n + 1)) by lia.
-      reflexivity.
+      rewrite Hrun1. exact Hrun2.
     + split; [exact Hpc|].
       split; [exact Hhalt|].
       split; [exact Hmem|].
