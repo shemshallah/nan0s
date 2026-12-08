@@ -2163,6 +2163,13 @@ Proof.
   rewrite E1 in E2. exact (N.lt_irrefl _ E2).
 Qed.
 
+
+Lemma lp_run_one_step_eq :
+  forall L, lp_halted L = false -> lp_run 1 L = lp_step L.
+Proof.
+  intros L H. rewrite (lp_run_succ 0 L H). reflexivity.
+Qed.
+
 Lemma action_prelude1_safe :
   forall L j head, ActionInv L j head ->
     lp_run_safe 1 L fixture_prog_full.
@@ -2248,23 +2255,28 @@ Proof.
   change (lp_run_safe (1 + 5) L fixture_prog_full).
   eapply lp_run_safe_append with (a := 1) (b := 5).
   - apply (action_prelude1_safe L j head H).
-  - rewrite (A1_step L j head H).
+  - rewrite (lp_run_one_step_eq L (AI_halted L j head H)).
+    rewrite (A1_step L j head H).
     change (lp_run_safe (1 + 4) (A1 L) fixture_prog_full).
     eapply lp_run_safe_append with (a := 1) (b := 4).
     + apply (A1_safe L j head H).
-    + rewrite (A2_step L j head H).
+    + rewrite (lp_run_one_step_eq (A1 L) (A1_halted L j head H)).
+      rewrite (A2_step L j head H).
       change (lp_run_safe (1 + 3) (A2 L) fixture_prog_full).
       eapply lp_run_safe_append with (a := 1) (b := 3).
       * apply (A2_safe L j head H).
-      * rewrite (A3_step L j head H).
+      * rewrite (lp_run_one_step_eq (A2 L) (A2_halted L j head H)).
+        rewrite (A3_step L j head H).
         change (lp_run_safe (1 + 2) (A3 L) fixture_prog_full).
         eapply lp_run_safe_append with (a := 1) (b := 2).
         -- apply (A3_safe L j head H).
-        -- rewrite (A4_step L j head H).
+        -- rewrite (lp_run_one_step_eq (A3 L) (A3_halted L j head H)).
+           rewrite (A4_step L j head H).
            change (lp_run_safe (1 + 1) (A4 L) fixture_prog_full).
            eapply lp_run_safe_append with (a := 1) (b := 1).
            ++ apply (A4_safe L j head H).
-           ++ rewrite (A5_step L j head H). exact (A5_safe L j head H).
+           ++ rewrite (lp_run_one_step_eq (A4 L) (A4_halted L j head H)).
+              rewrite (A5_step L j head H). exact (A5_safe L j head H).
 Qed.
 
 (** ** Move branches *)
@@ -2306,7 +2318,7 @@ Proof.
   change (lp_run_safe (1 + 1) (A6 L) fixture_prog_full).
   eapply lp_run_safe_append with (a := 1) (b := 1).
   - apply (A6_safe_move0 L j head H Hpos Hmove).
-  - rewrite (lp_run_succ 0 (A6 L) (A6_halted L j head H)).
+  - rewrite (lp_run_one_step_eq (A6 L) (A6_halted L j head H)).
     rewrite (DL1_step L j head H Hmove).
     apply (DL1_safe L j head H Hmove).
 Qed.
@@ -2456,17 +2468,17 @@ Proof.
   change (lp_run_safe (1 + 3) (A6 L) fixture_prog_full).
   eapply lp_run_safe_append with (a := 1) (b := 3).
   - apply (A6_safe_move_ne0 L j head H Hne).
-  - rewrite (lp_run_succ 0 (A6 L) (A6_halted L j head H)).
+  - rewrite (lp_run_one_step_eq (A6 L) (A6_halted L j head H)).
     rewrite (DR1_step L j head H Hne).
     change (lp_run_safe (1 + 2) (DR1 L) fixture_prog_full).
     eapply lp_run_safe_append with (a := 1) (b := 2).
     + apply (DR1_safe L j head H Hne).
-    + rewrite (lp_run_succ 0 (DR1 L) (DR1_halted L j head H)).
+    + rewrite (lp_run_one_step_eq (DR1 L) (DR1_halted L j head H)).
       rewrite (DR2_step L j head H Hne).
       change (lp_run_safe (1 + 1) (DR2 L) fixture_prog_full).
       eapply lp_run_safe_append with (a := 1) (b := 1).
       * apply (DR2_safe L j head H Hne).
-      * rewrite (lp_run_succ 0 (DR2 L) (DR2_halted L j head H)).
+      * rewrite (lp_run_one_step_eq (DR2 L) (DR2_halted L j head H)).
         rewrite (DR3_step L j head H Hne).
         apply (DR3_safe_move1 L j head H Hmove).
 Qed.
@@ -2481,17 +2493,17 @@ Proof.
   change (lp_run_safe (1 + 3) (A6 L) fixture_prog_full).
   eapply lp_run_safe_append with (a := 1) (b := 3).
   - apply (A6_safe_move_ne0 L j head H Hne).
-  - rewrite (lp_run_succ 0 (A6 L) (A6_halted L j head H)).
+  - rewrite (lp_run_one_step_eq (A6 L) (A6_halted L j head H)).
     rewrite (DR1_step L j head H Hne).
     change (lp_run_safe (1 + 2) (DR1 L) fixture_prog_full).
     eapply lp_run_safe_append with (a := 1) (b := 2).
     + apply (DR1_safe L j head H Hne).
-    + rewrite (lp_run_succ 0 (DR1 L) (DR1_halted L j head H)).
+    + rewrite (lp_run_one_step_eq (DR1 L) (DR1_halted L j head H)).
       rewrite (DR2_step L j head H Hne).
       change (lp_run_safe (1 + 1) (DR2 L) fixture_prog_full).
       eapply lp_run_safe_append with (a := 1) (b := 1).
       * apply (DR2_safe L j head H Hne).
-      * rewrite (lp_run_succ 0 (DR2 L) (DR2_halted L j head H)).
+      * rewrite (lp_run_one_step_eq (DR2 L) (DR2_halted L j head H)).
         rewrite (DR3_step L j head H Hne).
         apply (DR3_safe_move2 L j head H Hmove).
 Qed.
@@ -2582,23 +2594,28 @@ Proof.
   change (lp_run_safe (1 + 5) X fixture_prog_full).
   eapply lp_run_safe_append with (a := 1) (b := 5).
   - apply (W1_safe X j nh H).
-  - rewrite (W1_step X j nh H).
+  - rewrite (lp_run_one_step_eq X (wi_halted X j nh H)).
+    rewrite (W1_step X j nh H).
     change (lp_run_safe (1 + 4) (W1 X) fixture_prog_full).
     eapply lp_run_safe_append with (a := 1) (b := 4).
     + apply (W2_safe X j nh H).
-    + rewrite (W2_step X j nh H).
+    + rewrite (lp_run_one_step_eq (W1 X) (W1_halted X j nh H)).
+      rewrite (W2_step X j nh H).
       change (lp_run_safe (1 + 3) (W2 X) fixture_prog_full).
       eapply lp_run_safe_append with (a := 1) (b := 3).
       * apply (W3_safe X j nh H).
-      * rewrite (W3_step X j nh H).
+      * rewrite (lp_run_one_step_eq (W2 X) (W2_halted X j nh H)).
+        rewrite (W3_step X j nh H).
         change (lp_run_safe (1 + 2) (W3 X) fixture_prog_full).
         eapply lp_run_safe_append with (a := 1) (b := 2).
         -- apply (W4_safe X j nh H).
-        -- rewrite (W4_step X j nh H).
+        -- rewrite (lp_run_one_step_eq (W3 X) (W3_halted X j nh H)).
+           rewrite (W4_step X j nh H).
            change (lp_run_safe (1 + 1) (W4 X) fixture_prog_full).
            eapply lp_run_safe_append with (a := 1) (b := 1).
            ++ apply (W5_safe X j nh H).
-           ++ rewrite (W5_step X j nh H). exact (W5_jmp_safe X j nh H).
+           ++ rewrite (lp_run_one_step_eq (W4 X) (W4_halted X j nh H)).
+              rewrite (W5_step X j nh H). exact (W5_jmp_safe X j nh H).
 Qed.
 
 Lemma W6_safe_halt0 :
