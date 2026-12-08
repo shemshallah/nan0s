@@ -2291,7 +2291,8 @@ Proof.
   - rewrite (DL1_pc L j head H Hmove).
     rewrite (DL1_code L j head H 68 ltac:(lia)). reflexivity.
   - rewrite (DL1_pc L j head H Hmove). reflexivity.
-  - apply LPInstrSide_jmp. apply (DL1_k_lt4 L j head H).
+  - apply LPInstrSide_jmp.
+    pose proof (DL1_k_lt4 L j head H). lia.
 Qed.
 
 Lemma DL2_safe :
@@ -2698,11 +2699,13 @@ Proof.
     change (lp_run_safe (1 + 2) (W6 X) fixture_prog_full).
     eapply lp_run_safe_append with (a := 1) (b := 2).
     + apply (WH1_safe X j nh H Hhalt).
-    + rewrite (WH1_step X j nh H Hhalt).
+    + rewrite (lp_run_one_step_eq (W6 X) (W6_halted X j nh H)).
+      rewrite (WH1_step X j nh H Hhalt).
       change (lp_run_safe (1 + 1) (WH1 X) fixture_prog_full).
       eapply lp_run_safe_append with (a := 1) (b := 1).
       * apply (WH2_safe X j nh H Hhalt).
-      * rewrite (WH2_step X j nh H Hhalt).
+      * rewrite (lp_run_one_step_eq (WH1 X) (WH1_halted X j nh H)).
+        rewrite (WH2_step X j nh H Hhalt).
         apply (WH3_safe X j nh H Hhalt).
 Qed.
 
