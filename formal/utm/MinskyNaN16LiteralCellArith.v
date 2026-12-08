@@ -203,7 +203,7 @@ Proof.
       by (unfold A2; unfold A1; repeat rewrite lp_exec_reg_length;
           rewrite Hlen4; lia).
     rewrite Hr5_2, Hr13_2.
-    rewrite (sub32N_pred (73 - k)) by lia.
+    rewrite (sub32N_pred (73 - k)) by (try lia; apply Nat.lt_trans with 256; [lia|exact two32_gt_256]).
     replace (73 - k - 1) with (73 - (k + 1)) by lia. reflexivity. }
   assert (Hr3_3 : lget_regN (lp_reg (A3 L)) 3 = N.of_nat (4224 + (k + 1))).
   { unfold A3. rewrite (lp_exec_sub_regN_neq (A2 L) 5 5 13 3) by lia.
