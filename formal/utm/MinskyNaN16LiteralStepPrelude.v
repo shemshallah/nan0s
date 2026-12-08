@@ -785,8 +785,8 @@ Proof.
   intros head H.
   assert (H1 : tape_lo + head < tape_lo + 256)
     by (unfold tape_lo; lia).
-  assert (H2 : tape_lo + 256 <= 2 ^ 16)
-    by (unfold tape_lo; vm_compute).
+  assert (H2 : tape_lo + 256 <= 2 ^ 16).
+  { unfold tape_lo. apply Nat.leb_le. vm_compute. reflexivity. }
   assert (H3 : 2 ^ 16 <= 2 ^ 32) by exact le_2_16_2_32.
   lia.
 Qed.
