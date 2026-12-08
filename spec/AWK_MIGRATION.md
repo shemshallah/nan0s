@@ -133,7 +133,9 @@ shell-only argument/data packer (or a native packer), not Python.
    `a64_run.sh` now assembles through `src/nan/a64asm.nan`; the qemu AArch64
    run passes the hex fixture; `aarch64/tools/a64_run.sh` now assembles
    through the same NaN artifact.  The unused duplicate `tools/a64.awk` is
-   deleted.  `nmk.awk` remains last.  They are the
+   deleted, and the native runner now uses the NaN assembler too; the A64
+   reference core is committed (`src/tests/kan16_a64_core.bin`).  `nmk.awk`
+   remains last.  They are the
    largest state machines and the ones the bootstrap most depends on; the
    certified scan proof must cover the full pattern engine before removal.
 

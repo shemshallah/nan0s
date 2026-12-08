@@ -9,7 +9,7 @@ trap 'rm -rf "$T"' EXIT
 fail(){ echo "a64asm: FAIL ($*)" >&2; exit 1; }
 [ -x ./aarch64/android/nan_cli ] || fail "missing nan_cli"
 command -v xxd >/dev/null || fail "missing xxd"
-awk -f aarch64/tools/a64.awk src/native/kan16_a64.xa64 | xxd -r -p > "$T/ref.bin"
+cp src/tests/kan16_a64_core.bin "$T/ref.bin"
 timeout 120 ./aarch64/android/nan_cli --img src/nan/a64asm.nan --mem 64 \
   --load-bytes 0x80000:src/native/kan16_a64.xa64 --steps 50000000 \
   --serial > "$T/out" 2> "$T/err" || true
