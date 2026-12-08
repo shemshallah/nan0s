@@ -2301,6 +2301,24 @@ Proof.
     apply (DL1_safe L j head H Hmove).
 Qed.
 
+Lemma DR2_k_move1 :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    lp_k (DR2 L) = 1.
+Proof.
+  intros L j head H Hmove.
+  rewrite (DR2_k L j head H), Hmove. vm_compute. reflexivity.
+Qed.
+
+Lemma DR2_k_move2 :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    lp_k (DR2 L) = 2.
+Proof.
+  intros L j head H Hmove.
+  rewrite (DR2_k L j head H), Hmove. vm_compute. reflexivity.
+Qed.
+
 Lemma DR1_safe :
   forall L j head, ActionInv L j head ->
     nth 3 (nth j fixture_table []) 0 <> 0 ->
@@ -2311,8 +2329,7 @@ Proof.
   - rewrite (DR1_pc L j head H Hmove).
     rewrite (DR1_code L j head H 64 ltac:(lia)). reflexivity.
   - rewrite (DR1_pc L j head H Hmove). reflexivity.
-  - apply LPInstrSide_movi; [lia|lia|].
-    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
+  - apply LPInstrSide_cmp; lia.
 Qed.
 
 Lemma DR2_safe :
@@ -2325,22 +2342,43 @@ Proof.
   - rewrite (DR2_pc L j head H Hmove).
     rewrite (DR2_code L j head H 65 ltac:(lia)). reflexivity.
   - rewrite (DR2_pc L j head H Hmove). reflexivity.
-  - apply LPInstrSide_cmp; lia.
+  - apply LPInstrSide_jmp.
+    destruct (nth 3 (nth j fixture_table []) 0) as [|[|[|s]]] eqn:E;
+      try discriminate.
+    + rewrite (DR2_k_move1 L j head H E). discriminate.
+    + rewrite (DR2_k_move2 L j head H E). discriminate.
+    + exfalso. apply Hmove. reflexivity.
 Qed.
 
-Lemma DR3_safe :
+Lemma DR3_safe_move1 :
   forall L j head, ActionInv L j head ->
-    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
     lp_run_safe 1 (DR3 L) fixture_prog_full.
 Proof.
   intros L j head H Hmove. eapply lp_run_safe_one_step.
   - apply (DR3_halted L j head H).
-  - rewrite (DR3_pc L j head H Hmove).
+  - rewrite (DR3_pc_move1 L j head H Hmove).
     rewrite (DR3_code L j head H 66 ltac:(lia)). reflexivity.
-  - rewrite (DR3_pc L j head H Hmove). reflexivity.
+  - rewrite (DR3_pc_move1 L j head H Hmove). reflexivity.
   - apply LPInstrSide_jmp.
     unfold DR3. rewrite lp_exec_jmp_k.
-    pose proof (DR2_k_lt4 L j head H). lia.
+    rewrite (DR2_k_move1 L j head H Hmove). discriminate.
+Qed.
+
+Lemma DR3_safe_move2 :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    lp_run_safe 1 (DR3 L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove. eapply lp_run_safe_one_step.
+  - apply (DR3_halted L j head H).
+  - rewrite (DR3_pc_move2 L j head H Hmove).
+    rewrite (DR3_code L j head H 69 ltac:(lia)). reflexivity.
+  - rewrite (DR3_pc_move2 L j head H Hmove). reflexivity.
+  - apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+    rewrite (DR3_regN2 L j head H), (DR3_regN13 L j head H).
+    rewrite Nat2N.id, Nat2N.id.
+    apply head_succ_lt_two32. apply (AI_head L j head H).
 Qed.
 
 Lemma A6_safe_move0 :
@@ -2424,7 +2462,7 @@ Proof.
       * apply (DR2_safe L j head H Hne).
       * rewrite (lp_run_succ 0 (DR2 L) (DR2_halted L j head H)).
         rewrite (DR3_step L j head H Hne).
-        apply (DR3_safe L j head H Hne).
+        apply (DR3_safe_move1 L j head H Hmove).
 Qed.
 
 Lemma action_move2_safe :
@@ -2449,7 +2487,7 @@ Proof.
       * apply (DR2_safe L j head H Hne).
       * rewrite (lp_run_succ 0 (DR2 L) (DR2_halted L j head H)).
         rewrite (DR3_step L j head H Hne).
-        apply (DR3_safe L j head H Hne).
+        apply (DR3_safe_move2 L j head H Hmove).
 Qed.
 
 (** ** Writeback *)
