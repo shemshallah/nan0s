@@ -2,7 +2,7 @@
 # nanpack_gate.sh - prove the raw-NaN packer emits the exact mkimg body.
 #
 # Fast phase (default): a 4,096-word guest, byte-for-byte against mkimg.
-# Full phase (NANPACK_FULL=1): the 530,842-word product guest, ~5 minutes.
+# Full phase (NANPACK_FULL=1): the 583,579-word product guest, ~5 minutes.
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -78,7 +78,7 @@ else
 fi
 
 if [ "${NANPACK_FULL:-0}" = 1 ]; then
-  check src/nan/nixsched.nan "530,842-word product guest"
+  check src/nan/nixsched.nan "583,579-word product guest"
 else
   echo "nanpack_gate: SKIP full product guest (set NANPACK_FULL=1)"
 fi

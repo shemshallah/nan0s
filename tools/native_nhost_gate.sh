@@ -7,7 +7,7 @@
 # the high bundle LBA when it sees boot sectors instead of ;@MAIN.
 #
 # Phase 1 (always): nhost assembles itself (4,532 words, ~16 s).
-# Phase 2 (NHOST_NATIVE_FULL=1): nhost emits the full 530,842-word product
+# Phase 2 (NHOST_NATIVE_FULL=1): nhost emits the full 583,579-word product
 # guest (~30 min on the 32-bit interpreter).
 set -eu
 cd "$(dirname "$0")/.."
@@ -106,10 +106,10 @@ if [ "${NHOST_NATIVE_FULL:-0}" = 1 ]; then
     { echo "native_nhost_gate: FAIL (full guest differs)" >&2;
       diff -u "$T/nmk.words" "$T/guest.words" | head -12 >&2; exit 1; }
   n=$(wc -l < "$T/guest.words")
-  [ "$n" -eq 530842 ] ||
-    { echo "native_nhost_gate: FAIL (guest is $n words, want 530842)" >&2; exit 1; }
+  [ "$n" -eq 583579 ] ||
+    { echo "native_nhost_gate: FAIL (guest is $n words, want 583579)" >&2; exit 1; }
   echo "native_nhost_gate: PASS phase 2 ($n words; native core full guest)"
 else
-  echo "native_nhost_gate: SKIP phase 2 (set NHOST_NATIVE_FULL=1 for the 530,842-word run)"
+  echo "native_nhost_gate: SKIP phase 2 (set NHOST_NATIVE_FULL=1 for the 583,579-word run)"
 fi
 echo "native_nhost_gate: PASS"

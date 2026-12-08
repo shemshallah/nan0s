@@ -2,7 +2,7 @@
 # nhost_cache_gate.sh - native-block nhost must match the nmk word stream.
 #
 # Phase 1 (always): nhost self-host, 4,532 words, exact.
-# Phase 2 (NHOST_CACHE_FULL=1): the full 530,842-word product guest, exact.
+# Phase 2 (NHOST_CACHE_FULL=1): the full 583,579-word product guest, exact.
 # The cache is nhost's own NaN code translated once to x86-64 blocks; the
 # source bundle still travels through nhost's ATA driver, so this exercises
 # LDB/STB and OUTB/INB/INW as well as the arithmetic/flag paths.
@@ -49,7 +49,7 @@ if [ "${NHOST_CACHE_FULL:-0}" = 1 ]; then
   cmp -s "$T/guest.words" "$T/nmkfull.words" ||
     { diff -u "$T/nmkfull.words" "$T/guest.words" | head -12 >&2; fail "full guest differs"; }
   n=$(wc -l < "$T/guest.words")
-  [ "$n" -eq 530842 ] || fail "full guest is $n words, want 530842"
+  [ "$n" -eq 583579 ] || fail "full guest is $n words, want 583579"
   grep -aq '^;END .* err=00000000' "$T/guest.out" || fail "full guest errors"
   echo "full guest: $n words exact ($((t1-t0))s)"
 else

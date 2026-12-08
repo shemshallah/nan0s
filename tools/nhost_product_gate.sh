@@ -22,8 +22,8 @@ trap 'rm -rf "$T"' EXIT INT TERM
 [ "${NHOST_NATIVE:-0}" = 1 ] && export NHOST_NATIVE
 sh tools/nhost_emit_guest.sh src/gui/gui_sched_boot.nas "$T/nixsched.nan"
 n=$(wc -l < "$T/nixsched.nan")
-[ "$n" -eq 530842 ] ||
-  { echo "nhost_product_gate: FAIL (guest is $n words, want 530842)"; exit 1; }
+[ "$n" -eq 583579 ] ||
+  { echo "nhost_product_gate: FAIL (guest is $n words, want 583579)"; exit 1; }
 
 NAN0S_IMG="$T/nan0s.img" NAN0S_GUEST="$T/nixsched.nan" TMPDIR="$T/tmp" \
   sh tools/mkall.sh > "$T/mkall.out" 2> "$T/mkall.err" ||

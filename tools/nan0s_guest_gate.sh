@@ -16,7 +16,7 @@ ARCH=${NAN0S_GUEST_ARCH:-64}
 T="${TMPDIR:-/tmp}/nan0s_guest.$$"; mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 
-gawk -f tools/nmk.awk -v CMD=emit "$GUEST" > "$T/g.nan" 2> "$T/asm.err"
+sh tools/nasm0_nan.sh -v CMD=emit "$GUEST" > "$T/g.nan" 2> "$T/asm.err"
 
 if [ "$ARCH" = 64 ]; then
     RUNNER=${NAN0S_GUEST_RUNNER:-tools/s1_runner.sh}

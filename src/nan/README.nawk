@@ -25,6 +25,11 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `npg1_img_test.nas` + `tools/npg1_pack.sh` — NPG1 store in the `mkimg`
   guest layout (`.org` base, header, 16-word entries, payload words); the
   test finds `hello` with `mkprog_find/get` and runs it under n16i.
+- `nasm0_check_run.nan` — native `nmk CMD=check`: rebuilds each canonical
+  word from its near/payload/far fields, disassembles it with the shared
+  disassembler, and compares the comment text (spaces ignored).  Reports
+  `MISMATCH` / `check: N mismatches`; `nasm0_check_gate` covers the committed
+  reference, `src/tools/nanpack.nan`, and a deliberately corrupted line.
 - `nasm0_selfhost.nan` — the assembler assembles its own flattened source
   and matches 3,920 reference words/classes, validating the `0xF0000`
   `LDS`/`STS` state encoding (11,448,612 steps).

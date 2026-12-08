@@ -27,8 +27,8 @@ command -v "$QEMU_BIN" >/dev/null 2>&1 || {
 TIMEOUT=${NFS_PERSIST_TIMEOUT:-60}
 
 # 1. Assemble the boot probe and a bootable x86 image around the gold core.
-gawk -f tools/nmk.awk -v CMD=emit src/tests/nfs_persist_test.nas > "$T/persist.nan" 2>/dev/null
-gawk -f tools/nmk.awk -v CMD=check "$T/persist.nan" >/dev/null 2>&1
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nfs_persist_test.nas > "$T/persist.nan" 2>/dev/null
+sh tools/nasm0_check.sh "$T/persist.nan" >/dev/null 2>&1
 : > "$T/carts.txt"
 sh tools/mkimg_nan_compat.sh -v NOTOC=1 \
   -v GOLD=src/native/nan16_x86.nan \

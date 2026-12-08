@@ -20,7 +20,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 (hex CLI proof: `src/lib/ots.nas` + `src/lib/hex.nas`) |
 | `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 (done: `src/lib/acpi_fixture.nas`) |
 | `mkimg.awk` | 225 | 63 | image packer / core seed | 4 (NOTOC + byte CLI done; museum cart path dropped; `mkprog.nas` store) |
-| `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (native `nasm0_cli_run` front end + gate; text emit/wiring last) |
+| `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (native emit + `CMD=check`; remaining call sites) |
 
 ## Purity requirement (2026-12-07)
 
@@ -172,9 +172,11 @@ shell-only argument/data packer (or a native packer), not Python.
    (`nasm0_cli_nan_gate`).  The text emitter (`src/tests/nasm0_text_run.nas`
    + `tools/nasm0_nan.sh`) assembles the full product guest to the same
    583,570 words and nmk-compatible labels (`nasm0_nan_gate`); the
-   `NHOST_BUILD=0` build path and the trust cart now use it.  Replacing the
-   remaining `nmk.awk` call sites (mostly `CMD=check` and byte-identical
-   gates) is the last step.  They are the
+   `NHOST_BUILD=0` build path and the trust cart now use it.  `CMD=check`
+   is native too: `src/tests/nasm0_check_run.nas` + `tools/nasm0_check.sh`
+   rebuild each word, disassemble it, and compare the comment
+   (`nasm0_check_gate`).  Replacing the remaining byte-identical `nmk.awk`
+   call sites is the last step.  They are the
    largest state machines and the ones the bootstrap most depends on; the
    certified scan proof must cover the full pattern engine before removal.
 

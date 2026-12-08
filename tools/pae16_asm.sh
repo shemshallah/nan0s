@@ -75,10 +75,18 @@ asm_one() { # src out.bin
   sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
     -v GUEST="$T/h.nan" -v CARTS="$T/carts.txt" \
     -v OUTB="$T/host_boot.bin" -v OUTG="$T/junk.bin" >/dev/null
-  cat "$T/host_boot.bin" > "$T/floppy.img"
+  # Sign the boot window as in the product/xgold path: the gold core verifies
+  # the manifest before running nasm1.  Split the signed 129-sector window
+  # (floppy) from the guest words at IDE LBA 129.
+  cat "$T/host_boot.bin" "$T/junk.bin" > "$T/prod.img"
+  psz=$(wc -c < "$T/prod.img"); prem=$((psz % 512))
+  [ "$prem" -eq 0 ] || dd if=/dev/zero bs=1 count=$((512 - prem)) >> "$T/prod.img" 2>/dev/null
+  sh tools/manifest_build.sh "$T/prod.img" > "$T/man.out" 2> "$T/man.err" ||
+    { cat "$T/man.err" >&2; return 1; }
+  dd if="$T/prod.img" of="$T/floppy.img" bs=512 count=129 status=none
   truncate -s 1474560 "$T/floppy.img"
   dd if=/dev/zero of="$T/disk.img" bs=512 count=129 status=none
-  cat "$T/guest.bin" >> "$T/disk.img"
+  cat "$T/junk.bin" >> "$T/disk.img"
   truncate -s 1474560 "$T/disk.img"
   rm -f "$T/ser"
   "$QEMU" -machine accel=tcg -cpu qemu64 -m 256 \
