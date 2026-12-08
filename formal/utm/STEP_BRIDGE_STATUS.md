@@ -1203,6 +1203,24 @@ This is the literal half of the bounded-window universality interface:
 once `lp_run_safe` is supplied, the literal executor and the Coq VM
 agree on halting for every loaded 256-cell window.
 
+## Unconditional 381/390-step halting agreement (kernel-checked)
+
+Combining the all-window safety certificates with the literal/VM halting
+bridge discharges the `lp_run_safe` premise for the established scan
+frontiers:
+
+    bounded_window_halted_381 :
+      forall c K,
+        lp_halted (lp_run 381 (lp_load_window c K)) =
+        vm_halted (vm_run_p 381 fixture_prog_full
+          (vm_of_lp (lp_load_window c K)));
+
+    bounded_window_halted_390 :
+      the same for 390 steps (through the state-5 symbol test).
+
+These are unconditional literal/VM halting agreements for every loaded
+256-cell window up to the certified scan frontier.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1226,11 +1244,11 @@ agree on halting for every loaded 256-cell window.
 - Instantiate the run100 loop with the strengthened invariant and
   lift the run theorem to the universality statement.
 - The body-free halted path is now closed (`halted_iter_run`).
-- The literal/VM bounded-window halting bridge is closed
-  (`bounded_window_halted_bridge`).
-- Eliminate the `lp_run_safe` hypothesis for the full run100 loop (or
-  align `nan16_vm_of_addr` with the literal VM representation), then
-  extend the window beyond 256 cells for the unbounded-tape claim.
+- The bounded-window halting bridge and its unconditional 381/390-step
+  corollaries are closed.
+- Extend the safety certificate through the full run100 loop (or align
+  `nan16_vm_of_addr` with the literal VM representation).
+- Extend the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
