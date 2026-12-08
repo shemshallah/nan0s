@@ -52,3 +52,172 @@ Definition A3 (L : LPState) : LPState := lp_exec (A2 L) (pSUB 5 5 13).
 Definition A4 (L : LPState) : LPState := lp_exec (A3 L) (pJMP pNE 18).
 
 Print Assumptions C4_regN_other.
+
+Lemma A3_regN_other_from_C4 :
+  forall L i, i <> 3 -> i <> 4 -> i <> 5 ->
+    lget_regN (lp_reg (A3 L)) i = lget_regN (lp_reg (C4 L)) i.
+Proof.
+  intros L i H3 H4 H5.
+  unfold A3.
+  rewrite (lp_exec_sub_regN_neq (A2 L) 5 5 13 i) by lia.
+  unfold A2.
+  rewrite (lp_exec_add_regN_neq (A1 L) 4 4 13 i) by lia.
+  unfold A1.
+  rewrite (lp_exec_add_regN_neq (C4 L) 3 3 13 i) by lia.
+  reflexivity.
+Qed.
+
+Lemma N_eqb_nat_zero_false :
+  forall n, 0 < n -> N.eqb (N.of_nat n) 0%N = false.
+Proof.
+  intros n Hn. apply N.eqb_neq. intro H.
+  apply (f_equal N.to_nat) in H. rewrite Nat2N.id in H. cbn in H. lia.
+Qed.
+
+Lemma N_ltb_nat_one_false :
+  forall n, 1 <= n -> N.ltb (N.of_nat n) 1%N = false.
+Proof.
+  intros n Hn. apply N.ltb_ge. apply N.of_nat_le. exact Hn.
+Qed.
+
+Lemma cell_arith_base :
+  forall Y k L,
+    k < 73 ->
+    CellInv Y k L ->
+    lp_pc (C4 L) = 22 ->
+    lp_k (C4 L) = 2 ->
+    lp_halted (C4 L) = false ->
+    List.length (lp_reg (C4 L)) = 16 ->
+    CodeOKm (lp_mem (C4 L)) ->
+    lp_run 3 (C4 L) = A3 L /\
+    lget_regN (lp_reg (A3 L)) 3 = N.of_nat (4224 + (k + 1)) /\
+    lget_regN (lp_reg (A3 L)) 4 = N.of_nat (1576 + (k + 1)) /\
+    lget_regN (lp_reg (A3 L)) 5 = N.of_nat (73 - (k + 1)) /\
+    lget_regN (lp_reg (A3 L)) 0 = 0%N /\
+    lget_regN (lp_reg (A3 L)) 13 = 1%N /\
+    lget_regN (lp_reg (A3 L)) 15 = N.of_nat 7 /\
+    lp_pc (A3 L) = 25 /\
+    lp_halted (A3 L) = false /\
+    lp_mem (A3 L) = lp_mem Y /\
+    CodeOKm (lp_mem (A3 L)) /\
+    List.length (lp_reg (A3 L)) = 16.
+Proof.
+  intros Y k L Hk73 Hinv Hpc4 Hk4 Hhalt4 Hlen4 Hcode4.
+  assert (Hr3_4 : lget_regN (lp_reg (C4 L)) 3 = N.of_nat (4224 + k)).
+  { rewrite (C4_regN_other L 3) by lia. exact (ci_r3 Hinv). }
+  assert (Hr4_4 : lget_regN (lp_reg (C4 L)) 4 = N.of_nat (1576 + k)).
+  { rewrite (C4_regN_other L 4) by lia. exact (ci_r4 Hinv). }
+  assert (Hr5_4 : lget_regN (lp_reg (C4 L)) 5 = N.of_nat (73 - k)).
+  { rewrite (C4_regN_other L 5) by lia. exact (ci_r5 Hinv). }
+  assert (Hr0_4 : lget_regN (lp_reg (C4 L)) 0 = 0%N).
+  { rewrite (C4_regN_other L 0) by lia. exact (ci_r0 Hinv). }
+  assert (Hr13_4 : lget_regN (lp_reg (C4 L)) 13 = 1%N).
+  { rewrite (C4_regN_other L 13) by lia. exact (ci_r13 Hinv). }
+  assert (Hr15_4 : lget_regN (lp_reg (C4 L)) 15 = N.of_nat 7).
+  { rewrite (C4_regN_other L 15) by lia. exact (ci_r15 Hinv). }
+  assert (Hmem4 : lp_mem (C4 L) = lp_mem Y).
+  { unfold C4, C3, C2, C1.
+    rewrite literal_lp_mem_pJMP.
+    rewrite literal_lp_mem_pCMP.
+    rewrite literal_lp_mem_pLD.
+    rewrite literal_lp_mem_pLD.
+    exact (ci_mem Hinv). }
+  assert (Hhalt1 : lp_halted (A1 L) = false).
+  { unfold A1. rewrite lp_exec_add_halted. exact Hhalt4. }
+  assert (Hmem1 : lp_mem (A1 L) = lp_mem Y).
+  { unfold A1. rewrite literal_lp_mem_pADD. exact Hmem4. }
+  assert (Hcode1 : CodeOKm (lp_mem (A1 L))).
+  { rewrite Hmem1, <- (ci_mem Hinv). exact (ci_code Hinv). }
+  assert (Hpc1 : lp_pc (A1 L) = 23).
+  { unfold A1. rewrite lp_exec_add_pc, Hpc4. reflexivity. }
+  assert (Hstep1 : lp_step (C4 L) = A1 L).
+  { unfold A1. eapply lp_step_decode.
+    - exact Hpc4. - lia. - exact Hcode4. - exact dec22. }
+  assert (Hr3_1 : lget_regN (lp_reg (A1 L)) 3 = N.of_nat (4224 + (k + 1))).
+  { unfold A1.
+    rewrite (lp_exec_add_regN_eq (C4 L) 3 3 13) by (rewrite Hlen4; lia).
+    rewrite Hr3_4.
+    rewrite (mod32N_add_nat (4224 + k) 1) by lia.
+    replace (4224 + k + 1) with (4224 + (k + 1)) by lia. reflexivity. }
+  assert (Hhalt2 : lp_halted (A2 L) = false).
+  { unfold A2. rewrite lp_exec_add_halted. exact Hhalt1. }
+  assert (Hmem2 : lp_mem (A2 L) = lp_mem Y).
+  { unfold A2. rewrite literal_lp_mem_pADD. exact Hmem1. }
+  assert (Hcode2 : CodeOKm (lp_mem (A2 L))).
+  { rewrite Hmem2, <- (ci_mem Hinv). exact (ci_code Hinv). }
+  assert (Hpc2 : lp_pc (A2 L) = 24).
+  { unfold A2. rewrite lp_exec_add_pc, Hpc1. reflexivity. }
+  assert (Hstep2 : lp_step (A1 L) = A2 L).
+  { unfold A2. eapply lp_step_decode.
+    - exact Hpc1. - lia. - exact Hcode1. - exact dec23. }
+  assert (Hr4_2 : lget_regN (lp_reg (A2 L)) 4 = N.of_nat (1576 + (k + 1))).
+  { unfold A2.
+    rewrite (lp_exec_add_regN_eq (A1 L) 4 4 13)
+      by (unfold A1; rewrite lp_exec_reg_length; rewrite Hlen4; lia).
+    rewrite (lp_exec_add_regN_neq (A1 L) 3 3 13 4) by lia.
+    rewrite Hr4_4.
+    rewrite (mod32N_add_nat (1576 + k) 1) by lia.
+    replace (1576 + k + 1) with (1576 + (k + 1)) by lia. reflexivity. }
+  assert (Hr3_2 : lget_regN (lp_reg (A2 L)) 3 = N.of_nat (4224 + (k + 1))).
+  { unfold A2. rewrite (lp_exec_add_regN_neq (A1 L) 4 4 13 3) by lia.
+    exact Hr3_1. }
+  assert (Hhalt3 : lp_halted (A3 L) = false).
+  { unfold A3. rewrite lp_exec_sub_halted. exact Hhalt2. }
+  assert (Hmem3 : lp_mem (A3 L) = lp_mem Y).
+  { unfold A3. rewrite literal_lp_mem_pSUB. exact Hmem2. }
+  assert (Hcode3 : CodeOKm (lp_mem (A3 L))).
+  { rewrite Hmem3, <- (ci_mem Hinv). exact (ci_code Hinv). }
+  assert (Hpc3 : lp_pc (A3 L) = 25).
+  { unfold A3. rewrite lp_exec_sub_pc, Hpc2. reflexivity. }
+  assert (Hstep3 : lp_step (A2 L) = A3 L).
+  { unfold A3. eapply lp_step_decode.
+    - exact Hpc2. - lia. - exact Hcode2. - exact dec24. }
+  assert (Hr5_3 : lget_regN (lp_reg (A3 L)) 5 = N.of_nat (73 - (k + 1))).
+  { unfold A3.
+    rewrite (lp_exec_sub_regN_eq (A2 L) 5 5 13)
+      by (unfold A2; unfold A1; repeat rewrite lp_exec_reg_length;
+          rewrite Hlen4; lia).
+    rewrite (lp_exec_add_regN_neq (A2 L) 4 4 13 5) by lia.
+    rewrite (lp_exec_add_regN_neq (A1 L) 3 3 13 5) by lia.
+    rewrite Hr5_4.
+    rewrite (sub32N_pred (73 - k)) by lia.
+    replace (73 - k - 1) with (73 - (k + 1)) by lia. reflexivity. }
+  assert (Hr3_3 : lget_regN (lp_reg (A3 L)) 3 = N.of_nat (4224 + (k + 1))).
+  { unfold A3. rewrite (lp_exec_sub_regN_neq (A2 L) 5 5 13 3) by lia.
+    exact Hr3_2. }
+  assert (Hr4_3 : lget_regN (lp_reg (A3 L)) 4 = N.of_nat (1576 + (k + 1))).
+  { unfold A3. rewrite (lp_exec_sub_regN_neq (A2 L) 5 5 13 4) by lia.
+    exact Hr4_2. }
+  assert (Hr0_3 : lget_regN (lp_reg (A3 L)) 0 = 0%N).
+  { rewrite (A3_regN_other_from_C4 L 0) by lia.
+    rewrite (C4_regN_other L 0) by lia. exact (ci_r0 Hinv). }
+  assert (Hr13_3 : lget_regN (lp_reg (A3 L)) 13 = 1%N).
+  { rewrite (A3_regN_other_from_C4 L 13) by lia.
+    rewrite (C4_regN_other L 13) by lia. exact (ci_r13 Hinv). }
+  assert (Hr15_3 : lget_regN (lp_reg (A3 L)) 15 = N.of_nat 7).
+  { rewrite (A3_regN_other_from_C4 L 15) by lia.
+    rewrite (C4_regN_other L 15) by lia. exact (ci_r15 Hinv). }
+  assert (Hlen3 : List.length (lp_reg (A3 L)) = 16).
+  { unfold A3, A2, A1. repeat rewrite lp_exec_reg_length. exact Hlen4. }
+  assert (Hrun : lp_run 3 (C4 L) = A3 L).
+  { change (lp_run (S 2) (C4 L) = A3 L).
+    rewrite (lp_run_succ 2 (C4 L) Hhalt4), Hstep1.
+    change (lp_run 2 (A1 L) = A3 L).
+    rewrite (lp_run_succ 1 (A1 L) Hhalt1), Hstep2.
+    change (lp_run 1 (A2 L) = A3 L).
+    rewrite (lp_run_succ 0 (A2 L) Hhalt2), Hstep3.
+    reflexivity. }
+  split; [exact Hrun|].
+  split; [exact Hr3_3|].
+  split; [exact Hr4_3|].
+  split; [exact Hr5_3|].
+  split; [exact Hr0_3|].
+  split; [exact Hr13_3|].
+  split; [exact Hr15_3|].
+  split; [exact Hpc3|].
+  split; [exact Hhalt3|].
+  split; [exact Hmem3|].
+  split; [exact Hcode3|exact Hlen3].
+Qed.
+
+Print Assumptions cell_arith_base.
