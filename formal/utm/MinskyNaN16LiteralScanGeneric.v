@@ -3291,3 +3291,191 @@ Print Assumptions ScanG_skip_mismatch_safe.
 Print Assumptions ScanG_search_from_safe.
 Print Assumptions ScanG_search_row_safe.
 Print Assumptions ScanG_search_safe.
+
+(** ** Full scan-plus-action safety
+
+    These are the [lp_run_safe] counterparts of the six
+    [ScanG_move*_run] lemmas: ten steps for the symbol hit, six for the
+    action prelude, two/four for the direction branch, and seven/nine
+    for the writeback. *)
+
+Lemma ScanG_move0_halt0_safe :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    0 < head -> nth 3 (nth j fixture_table []) 0 = 0 ->
+    nth 5 (nth j fixture_table []) 0 = 0 ->
+    lp_run_safe 25 (ScanG L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hpos Hmove Hhalt.
+  assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+    by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hwrite : WriteInv (DL2 (SG3 L st s j r7 r9)) j (head - 1))
+    by (apply (SG_WriteInv_move0 L st s j r7 r9 head H HF Hmatch Hsym Hpos Hmove)).
+  change (lp_run_safe (18 + 7) (ScanG L st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 18) (b := 7).
+  - change (lp_run_safe (10 + 8) (ScanG L st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 10) (b := 8).
+    + apply (SG_safe_ten_hit L st s j r7 r9 H Hmatch).
+    + rewrite (SG_run_ten L st s j r7 r9 H Hmatch).
+      change (lp_run_safe (6 + 2) (SG3 L st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 6) (b := 2).
+      * apply (action_prelude_safe (SG3 L st s j r7 r9) j head HA).
+      * rewrite (action_prelude_run (SG3 L st s j r7 r9) j head HA).
+        apply (action_move0_safe (SG3 L st s j r7 r9) j head HA Hpos Hmove).
+  - rewrite (ScanG_move0_run L st s j r7 r9 head H HF Hmatch Hsym Hpos Hmove).
+    apply (writeback_halt0_safe (DL2 (SG3 L st s j r7 r9)) j (head - 1)
+      Hwrite Hhalt).
+Qed.
+
+Lemma ScanG_move0_halt1_safe :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    0 < head -> nth 3 (nth j fixture_table []) 0 = 0 ->
+    nth 5 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 27 (ScanG L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hpos Hmove Hhalt.
+  assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+    by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hwrite : WriteInv (DL2 (SG3 L st s j r7 r9)) j (head - 1))
+    by (apply (SG_WriteInv_move0 L st s j r7 r9 head H HF Hmatch Hsym Hpos Hmove)).
+  change (lp_run_safe (18 + 9) (ScanG L st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 18) (b := 9).
+  - change (lp_run_safe (10 + 8) (ScanG L st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 10) (b := 8).
+    + apply (SG_safe_ten_hit L st s j r7 r9 H Hmatch).
+    + rewrite (SG_run_ten L st s j r7 r9 H Hmatch).
+      change (lp_run_safe (6 + 2) (SG3 L st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 6) (b := 2).
+      * apply (action_prelude_safe (SG3 L st s j r7 r9) j head HA).
+      * rewrite (action_prelude_run (SG3 L st s j r7 r9) j head HA).
+        apply (action_move0_safe (SG3 L st s j r7 r9) j head HA Hpos Hmove).
+  - rewrite (ScanG_move0_run L st s j r7 r9 head H HF Hmatch Hsym Hpos Hmove).
+    apply (writeback_halt1_safe (DL2 (SG3 L st s j r7 r9)) j (head - 1)
+      Hwrite Hhalt).
+Qed.
+
+Lemma ScanG_move1_halt0_safe :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    nth 5 (nth j fixture_table []) 0 = 0 ->
+    lp_run_safe 27 (ScanG L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove Hhalt.
+  assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+    by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hwrite : WriteInv (DM (SG3 L st s j r7 r9)) j head)
+    by (apply (SG_WriteInv_move1 L st s j r7 r9 head H HF Hmatch Hsym Hmove)).
+  change (lp_run_safe (20 + 7) (ScanG L st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 20) (b := 7).
+  - change (lp_run_safe (16 + 4) (ScanG L st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 16) (b := 4).
+    + change (lp_run_safe (10 + 6) (ScanG L st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 10) (b := 6).
+      * apply (SG_safe_ten_hit L st s j r7 r9 H Hmatch).
+      * rewrite (SG_run_ten L st s j r7 r9 H Hmatch).
+        apply (action_prelude_safe (SG3 L st s j r7 r9) j head HA).
+    + rewrite (ScanG_action_prelude_run L st s j r7 r9 head H HF Hmatch Hsym).
+      apply (action_move1_safe (SG3 L st s j r7 r9) j head HA Hmove).
+  - rewrite (ScanG_move1_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+    apply (writeback_halt0_safe (DM (SG3 L st s j r7 r9)) j head
+      Hwrite Hhalt).
+Qed.
+
+Lemma ScanG_move1_halt1_safe :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    nth 5 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 29 (ScanG L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove Hhalt.
+  assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+    by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hwrite : WriteInv (DM (SG3 L st s j r7 r9)) j head)
+    by (apply (SG_WriteInv_move1 L st s j r7 r9 head H HF Hmatch Hsym Hmove)).
+  change (lp_run_safe (20 + 9) (ScanG L st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 20) (b := 9).
+  - change (lp_run_safe (16 + 4) (ScanG L st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 16) (b := 4).
+    + change (lp_run_safe (10 + 6) (ScanG L st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 10) (b := 6).
+      * apply (SG_safe_ten_hit L st s j r7 r9 H Hmatch).
+      * rewrite (SG_run_ten L st s j r7 r9 H Hmatch).
+        apply (action_prelude_safe (SG3 L st s j r7 r9) j head HA).
+    + rewrite (ScanG_action_prelude_run L st s j r7 r9 head H HF Hmatch Hsym).
+      apply (action_move1_safe (SG3 L st s j r7 r9) j head HA Hmove).
+  - rewrite (ScanG_move1_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+    apply (writeback_halt1_safe (DM (SG3 L st s j r7 r9)) j head
+      Hwrite Hhalt).
+Qed.
+
+Lemma ScanG_move2_halt0_safe :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    nth 5 (nth j fixture_table []) 0 = 0 ->
+    lp_run_safe 27 (ScanG L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove Hhalt.
+  assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+    by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hwrite : WriteInv (DR4 (SG3 L st s j r7 r9)) j (head + 1))
+    by (apply (SG_WriteInv_move2 L st s j r7 r9 head H HF Hmatch Hsym Hmove)).
+  change (lp_run_safe (20 + 7) (ScanG L st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 20) (b := 7).
+  - change (lp_run_safe (16 + 4) (ScanG L st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 16) (b := 4).
+    + change (lp_run_safe (10 + 6) (ScanG L st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 10) (b := 6).
+      * apply (SG_safe_ten_hit L st s j r7 r9 H Hmatch).
+      * rewrite (SG_run_ten L st s j r7 r9 H Hmatch).
+        apply (action_prelude_safe (SG3 L st s j r7 r9) j head HA).
+    + rewrite (ScanG_action_prelude_run L st s j r7 r9 head H HF Hmatch Hsym).
+      apply (action_move2_safe (SG3 L st s j r7 r9) j head HA Hmove).
+  - rewrite (ScanG_move2_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+    apply (writeback_halt0_safe (DR4 (SG3 L st s j r7 r9)) j (head + 1)
+      Hwrite Hhalt).
+Qed.
+
+Lemma ScanG_move2_halt1_safe :
+  forall L st s j r7 r9 head,
+    ScanGInv L j -> PreludeFrameInv L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    nth 5 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 29 (ScanG L st s j r7 r9) fixture_prog_full.
+Proof.
+  intros L st s j r7 r9 head H HF Hmatch Hsym Hmove Hhalt.
+  assert (HA : ActionInv (SG3 L st s j r7 r9) j head)
+    by (apply (SG3_ActionInv L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hwrite : WriteInv (DR4 (SG3 L st s j r7 r9)) j (head + 1))
+    by (apply (SG_WriteInv_move2 L st s j r7 r9 head H HF Hmatch Hsym Hmove)).
+  change (lp_run_safe (20 + 9) (ScanG L st s j r7 r9) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 20) (b := 9).
+  - change (lp_run_safe (16 + 4) (ScanG L st s j r7 r9) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 16) (b := 4).
+    + change (lp_run_safe (10 + 6) (ScanG L st s j r7 r9) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 10) (b := 6).
+      * apply (SG_safe_ten_hit L st s j r7 r9 H Hmatch).
+      * rewrite (SG_run_ten L st s j r7 r9 H Hmatch).
+        apply (action_prelude_safe (SG3 L st s j r7 r9) j head HA).
+    + rewrite (ScanG_action_prelude_run L st s j r7 r9 head H HF Hmatch Hsym).
+      apply (action_move2_safe (SG3 L st s j r7 r9) j head HA Hmove).
+  - rewrite (ScanG_move2_run L st s j r7 r9 head H HF Hmatch Hsym Hmove).
+    apply (writeback_halt1_safe (DR4 (SG3 L st s j r7 r9)) j (head + 1)
+      Hwrite Hhalt).
+Qed.
+
+Print Assumptions ScanG_move0_halt0_safe.
+Print Assumptions ScanG_move1_halt0_safe.
+Print Assumptions ScanG_move2_halt0_safe.
+Print Assumptions ScanG_move0_halt1_safe.
+Print Assumptions ScanG_move1_halt1_safe.
+Print Assumptions ScanG_move2_halt1_safe.
