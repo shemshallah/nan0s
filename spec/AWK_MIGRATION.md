@@ -20,7 +20,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 (hex CLI proof: `src/lib/ots.nas` + `src/lib/hex.nas`) |
 | `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 (done: `src/lib/acpi_fixture.nas`) |
 | `mkimg.awk` | 225 | 63 | image packer / core seed | 4 (NOTOC + byte CLI done; museum cart path dropped; `mkprog.nas` store) |
-| `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (last) |
+| `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (native `nasm0_cli_run` front end + gate; text emit/wiring last) |
 
 ## Purity requirement (2026-12-07)
 
@@ -160,8 +160,11 @@ shell-only argument/data packer (or a native packer), not Python.
    run passes the hex fixture; `aarch64/tools/a64_run.sh` now assembles
    through the same NaN artifact.  The unused duplicate `tools/a64.awk` is
    deleted, and the native runner now uses the NaN assembler too; the A64
-   reference core is committed (`src/tests/kan16_a64_core.bin`).  `nmk.awk`
-   remains last.  They are the
+   reference core is committed (`src/tests/kan16_a64_core.bin`).  The native
+   `nasm0_cli_run.nan` front end now assembles a real `.nas` source and
+   compares every word/class against committed nmk output
+   (`nasm0_cli_nan_gate`).  Producing `.nan` text and replacing the remaining
+   nmk call sites is the last step.  They are the
    largest state machines and the ones the bootstrap most depends on; the
    certified scan proof must cover the full pattern engine before removal.
 
