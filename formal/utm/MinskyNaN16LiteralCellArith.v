@@ -170,8 +170,10 @@ Proof.
   { unfold A2.
     rewrite (lp_exec_add_regN_eq (A1 L) 4 4 13)
       by (unfold A1; rewrite lp_exec_reg_length; rewrite Hlen4; lia).
-    rewrite (lp_exec_add_regN_neq (A1 L) 3 3 13 4) by lia.
-    rewrite Hr4_4, Hr13_1.
+    unfold A1.
+    rewrite (lp_exec_add_regN_neq (C4 L) 3 3 13 4) by lia.
+    rewrite (lp_exec_add_regN_neq (C4 L) 3 3 13 13) by lia.
+    rewrite Hr4_4, Hr13_4.
     rewrite (mod32N_succ_one (1576 + k)) by (apply Nat.lt_trans with 4352; [lia|exact two32_gt_4352]).
     replace (1576 + k + 1) with (1576 + (k + 1)) by lia. reflexivity. }
   assert (Hr3_2 : lget_regN (lp_reg (A2 L)) 3 = N.of_nat (4224 + (k + 1))).
@@ -191,14 +193,16 @@ Proof.
   assert (Hr13_2 : lget_regN (lp_reg (A2 L)) 13 = 1%N).
   { unfold A2. rewrite (lp_exec_add_regN_neq (A1 L) 4 4 13 13) by lia.
     exact Hr13_1. }
+  assert (Hr5_2 : lget_regN (lp_reg (A2 L)) 5 = N.of_nat (73 - k)).
+  { unfold A2. rewrite (lp_exec_add_regN_neq (A1 L) 4 4 13 5) by lia.
+    unfold A1. rewrite (lp_exec_add_regN_neq (C4 L) 3 3 13 5) by lia.
+    exact Hr5_4. }
   assert (Hr5_3 : lget_regN (lp_reg (A3 L)) 5 = N.of_nat (73 - (k + 1))).
   { unfold A3.
     rewrite (lp_exec_sub_regN_eq (A2 L) 5 5 13)
       by (unfold A2; unfold A1; repeat rewrite lp_exec_reg_length;
           rewrite Hlen4; lia).
-    rewrite (lp_exec_add_regN_neq (A2 L) 4 4 13 5) by lia.
-    rewrite (lp_exec_add_regN_neq (A1 L) 3 3 13 5) by lia.
-    rewrite Hr5_4, Hr13_2.
+    rewrite Hr5_2, Hr13_2.
     rewrite (sub32N_pred (73 - k)) by lia.
     replace (73 - k - 1) with (73 - (k + 1)) by lia. reflexivity. }
   assert (Hr3_3 : lget_regN (lp_reg (A3 L)) 3 = N.of_nat (4224 + (k + 1))).
