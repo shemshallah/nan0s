@@ -119,12 +119,12 @@ each item needs a real gate, a short proof, and a frontier note.
       independent 32-bit hashes + value), newest-first `llook` for nmk's
       last-definition-wins semantics, and the `LD/ST -> LDS/STS` plus
       `JMP/CALL -> JMPF/CALLF` promotions.  `nhost` now reproduces the full
-      51-file guest exactly: 530,842/530,842 words, SHA-256 match, 0 errors;
+      51-file guest exactly: 583,579/583,579 words, SHA-256 match, 0 errors;
       `tools/nhost_gate.sh` covers it.  The duplicate `tn_d` name in libcx
       was renamed `cx_tn_d`, fixing the in-shell `asm` operand hang;
       `tools/nixsh_asm_gate.sh` PASSes.
 - [x] (nasm) Self-hosted guest emission: `nhost` assembles itself to a
-      4,532-word fixed point; `tools/nhost_emit_guest.sh` emits the 530,842-word
+      4,545-word fixed point; `tools/nhost_emit_guest.sh` emits the 583,579-word
       guest, and `tools/nhost_product_gate.sh` proves it packs to the shipped
       `build/nan0s.img` byte-for-byte.  `NHOST_BUILD=1` selects it in
       `tools/build.sh` and `tools/mkn16iimg.sh`.
@@ -134,9 +134,9 @@ each item needs a real gate, a short proof, and a frontier note.
 - [x] (nasm) Native-core nhost: `native_nhost_gate.sh` boots the product boot
       sector + GOLD kernel with nhost as the guest and the source bundle at
       LBA 2048.  Self-host is 4,532 words in 17 s with no `nan_cli`/S1 KABI;
-      the full 530,842-word native run is opt-in (`NHOST_NATIVE_FULL=1`).
+      the full 583,579-word native run is opt-in (`NHOST_NATIVE_FULL=1`).
       `nhost_emit_guest.sh NHOST_NATIVE=1` exposes the same native chain.
-- [x] (nasm) Native-core full guest: nhost emitted 530,842/530,842 words,
+- [x] (nasm) Native-core full guest: nhost emitted 583,579/583,579 words,
       err=0/pre=0/pre=0, exact `nmk.awk` stream in 1,736 s (~29 min) on the
       raw 32-bit core; no `nan_cli`, no C harness.
 - [x] (nasm) Native-core nhost is the default product guest producer:
@@ -932,7 +932,7 @@ source-bundle builder is now covered by `source_singleboot_gate`.
 
 - [x] Native unified assembler `nasm1`/`src/prog/nasm.nas`; collision-proof
       label table; full 51-file guest exact; in-shell `asm`.
-- [x] `nhost` self-hosts to a 4,532-word fixed point; native full guest emit
+- [x] `nhost` self-hosts to a 4,545-word fixed point; native full guest emit
       and source-keyed cache; `NHOST_BUILD=1` default.
 - [x] Native GOLD producer for the 32-bit and x64 cores; `nan_cli` only a
       comparator; source-derived GOLD gates.

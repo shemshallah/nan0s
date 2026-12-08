@@ -17,10 +17,10 @@ sh tools/rootfs_seed.sh
 # The product guest is the flat scheduler image: GUI desktop at 0x2000,
 # kernel/scheduler at 0x10000 and the NANIX shell at 0x80000.  It is packed
 # without a cart TOC so the desktop code at word 22000 is not overwritten.
-# Default producer: the self-hosted native nhost.  Stage0 uses nmk.awk only
-# to bootstrap nhost itself; stage1 emits this guest on the raw native core.
-# A source-keyed cache skips the ~21 min native full-guest emit on repeat.
-# NHOST_BUILD=0 is the explicit oracle path (nmk.awk) for development only.
+# Default producer: the self-hosted native nhost.  Stage0 is emitted by the
+# native assembler; stage1 emits this guest on the raw native core.  A
+# source-keyed cache skips the ~21 min native full-guest emit on repeat.
+# NHOST_BUILD=0 uses the native text emitter directly for development.
 NHOST_BUILD=${NHOST_BUILD:-1}
 if [ "$NHOST_BUILD" = 1 ]; then
   KEY=$(sh tools/nhost_guest_key.sh)

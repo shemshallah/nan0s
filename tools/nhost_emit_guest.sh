@@ -4,7 +4,7 @@
 # Usage: sh tools/nhost_emit_guest.sh [MAIN.nas [OUT.nan]]
 #   MAIN defaults to src/gui/gui_sched_boot.nas; OUT defaults to stdout.
 #
-# BOOTSTRAP path: stage0 is built with nmk.awk, then nhost assembles itself
+# BOOTSTRAP path: stage0 is built with the native assembler, then nhost assembles itself
 # (stage1, fixed-point checked), then stage1 emits MAIN.
 #
 # Machine selection:

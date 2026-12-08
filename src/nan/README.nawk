@@ -20,7 +20,7 @@ These are checked-in NaN16 artifacts, not generated at gate time:
   compares every payload/class on the boot-smoke source.
 - `nasm0_text_run.nan` — nmk-compatible text emitter: assembles source bytes
   in-guest, writes canonical `.nan` text plus a `name value` label table, and
-  matches the full product guest (583,570 words/classes) and nmk labels.
+  matches the full product guest (583,579 words/classes) and nmk labels.
   Driven by `tools/nasm0_nan.sh`; covered by `nasm0_nan_gate`.
 - `npg1_img_test.nas` + `tools/npg1_pack.sh` — NPG1 store in the `mkimg`
   guest layout (`.org` base, header, 16-word entries, payload words); the
