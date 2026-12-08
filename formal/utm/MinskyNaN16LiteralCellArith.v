@@ -301,7 +301,8 @@ Proof.
   assert (Hrun1 : lp_run 1 (A3 L) = A4 L).
   { rewrite (lp_run_succ 0 (A3 L) Hhalt3). exact Hstep. }
   assert (Hrun4 : lp_run 4 (C4 L) = A4 L).
-  { rewrite (lp_run_add 3 1 (C4 L)).
+  { change (lp_run (3 + 1) (C4 L) = A4 L).
+    rewrite (lp_run_add 3 1 (C4 L)).
     2: { rewrite Hrun3. exact Hhalt3. }
     rewrite Hrun3. exact Hrun1. }
   exists (A4 L). split; [exact Hrun4|].
@@ -377,7 +378,8 @@ Proof.
   assert (Hrun1 : lp_run 1 (A3 L) = A4 L).
   { rewrite (lp_run_succ 0 (A3 L) Hhalt3). exact Hstep. }
   assert (Hrun4 : lp_run 4 (C4 L) = A4 L).
-  { rewrite (lp_run_add 3 1 (C4 L)).
+  { change (lp_run (3 + 1) (C4 L) = A4 L).
+    rewrite (lp_run_add 3 1 (C4 L)).
     2: { rewrite Hrun3. exact Hhalt3. }
     rewrite Hrun3. exact Hrun1. }
   exists (A4 L). split; [exact Hrun4|].
