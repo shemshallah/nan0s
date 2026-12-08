@@ -1,4 +1,9 @@
 From Coq Require Import NArith.
-Search (N.of_nat _ <= N.of_nat _)%N.
-Search (_ <= _)%N.
-Search (N.ltb _ _ = false).
+Check N.of_nat_succ.
+Check N.le_succ_l.
+Check N.lt_0_succ.
+Check N.lt_succ_r.
+Check N2Nat.inj_lt.
+Check N2Nat.inj_le.
+Check N2Nat.le_inj.
+Check N2Nat.lt_inj.
