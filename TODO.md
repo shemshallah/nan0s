@@ -50,6 +50,11 @@
   the compatibility route.
 
 ## Scale
+- NPAF defaults: 1,024 files, 16,000,000 arena words (64 MiB); the host
+  snapshot parser derives its header size from the NPAF MAX field.
+- Native mkimg CLI: 512 MiB VM window, 64 MiB source window, 8,000,000
+  guest words, 32 MiB output region; 4,096-word source lines.
+- NPG1 program store: up to 4,096 entries, 16-byte names.
 - 4096 logical NanCore records at 0x400000 (64 words each), online bitmap at
   0x440000; `tools/nancore_scale_gate.sh` PASS.
 - x86-64 S1 prototype compiles with NCPU_MAX=256; 2/4-CPU nansmp gate PASS.

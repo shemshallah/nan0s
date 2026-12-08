@@ -12,7 +12,7 @@
 ;             r4=max words -> r1=word count r2=error
 ;   0 ok, 1 empty, 2 line too long, 3 bad word, 4 destination full.
 .equ NR_STATE 0x1E0000              ; word scratch below NS_BASE
-.equ NR_LINE  0x1E0100              ; 256 word line buffer
+.equ NR_LINE  0x1E0100              ; 4096 word line buffer
 .equ NR_DEST  0
 .equ NR_MAX   1
 .equ NR_ERR   2
@@ -42,7 +42,7 @@ nrl_line:
   ADD r1,r11,r0
   ADD r2,r12,r0
   LA r3,#NR_LINE
-  MOVI r4,256
+  MOVI r4,4096
   CALL @nrl_getline
   ADD r11,r1,r0
   CMP r2,r0

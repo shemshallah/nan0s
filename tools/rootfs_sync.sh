@@ -75,8 +75,8 @@ if [ "$MODE" = disk ]; then
   MAGIC=$(le32_at "$SRC" $((16384 * 512)))
   [ "$MAGIC" = "1313231705" ] || die "bad snapshot magic at LBA 16384 (0x$(printf %08x "$MAGIC" 2>/dev/null || echo '?'))"
   COUNT=$(le32_at "$SRC" $((16384 * 512 + 4)))
-  [ "$COUNT" -ge 1032 ] 2>/dev/null || die "bad snapshot word count $COUNT"
-  [ "$COUNT" -le 401032 ] || die "snapshot word count $COUNT exceeds nfs_load limit 401032"
+  [ "$COUNT" -ge 24 ] 2>/dev/null || die "bad snapshot word count $COUNT"
+  [ "$COUNT" -le 16065544 ] || die "snapshot word count $COUNT exceeds the NPAF limit"
   SECT=$(((COUNT + 127) / 128))
   [ "$SZ" -ge $(( (16385 + SECT) * 512 )) ] || die "disk image ends before the snapshot sectors"
   # ATA transfers 4 payload bytes per snapshot word.
@@ -88,7 +88,8 @@ else
   if [ "$PACKED" = "1313882438" ]; then
     # Packed 4-byte logical words (same stream as the ATA snapshot).
     TOP=$(le32_at "$SRC" $((OFFSET + 8)))
-    COUNT=$((1032 + TOP))
+    MAXV=$(le32_at "$SRC" $((OFFSET + 16)))
+    COUNT=$((8 + MAXV * 16 + TOP))
     [ "$SZ" -ge $((OFFSET + COUNT * 4)) ] || die "memory dump ends inside the packed NPAF image"
     dd if="$SRC" bs=1 skip="$OFFSET" count=$((COUNT * 4)) of="$IMG" 2>/dev/null
   else
@@ -96,7 +97,8 @@ else
     MAGIC=$(le32_at "$SRC" $((OFFSET + 2)))
     [ "$MAGIC" = "1313882438" ] || die "memory dump has no NPAF magic at byte $OFFSET"
     TOP=$(le32_at "$SRC" $((OFFSET + 2 * 8 + 2)))
-    COUNT=$((1032 + TOP))
+    MAXV=$(le32_at "$SRC" $((OFFSET + 2 * 16 + 2)))
+    COUNT=$((8 + MAXV * 16 + TOP))
     [ "$SZ" -ge $((OFFSET + COUNT * 8)) ] || die "memory dump ends inside the NPAF image"
     dd if="$SRC" bs=1 skip="$OFFSET" count=$((COUNT * 8)) 2>/dev/null |
       od -An -v -tx1 | awk '{
@@ -117,9 +119,9 @@ MAX=$(le32_at "$IMG" 16)
 [ "$ENTRIES" -le "$MAX" ] || die "entry count $ENTRIES exceeds limit $MAX"
 [ "$TOP" -le "$CAP" ] || die "arena top $TOP exceeds capacity $CAP"
 [ "$CAP" -le 67108864 ] || die "implausible arena capacity $CAP"
-WANT=$((1032 + TOP))
+WANT=$((8 + MAX * 16 + TOP))
 if [ "$MODE" = disk ]; then
-  [ "$COUNT" = "$WANT" ] || die "header count $COUNT != 1032 + arena $TOP"
+  [ "$COUNT" = "$WANT" ] || die "header count $COUNT != 8 + $MAX*16 + arena $TOP"
 fi
 SZ=$(wc -c < "$IMG")
 [ "$SZ" -ge $((WANT * 4)) ] || die "short NPAF image ($SZ < $((WANT * 4)) bytes)"
@@ -165,7 +167,7 @@ while [ "$I" -lt "$MAX" ]; do
     NDIR=$((NDIR + 1))
   else
     mkdir -p "$(dirname "$OUT/$REL")"
-    dd if="$IMG" bs=1 skip=$(((1032 + OFFW) * 4)) count="$SIZE" \
+    dd if="$IMG" bs=1 skip=$(((8 + MAX * 16 + OFFW) * 4)) count="$SIZE" \
        of="$OUT/$REL" 2>/dev/null
     chmod 644 "$OUT/$REL" 2>/dev/null || true
     NFILE=$((NFILE + 1))

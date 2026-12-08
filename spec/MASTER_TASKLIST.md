@@ -1384,7 +1384,9 @@ Associative tables are payload-keyed entries, no string hashing.
    4-chars/word names, payload words + entry pc, bounds/duplicate/full
    checks; `mkprog_nan_gate`).  `tools/mkimg_nan_compat.sh` runs the native
    packer through the old NOTOC argument shape, so `mkall.sh`, `xgold.sh`
-   and the NOTOC test scripts no longer invoke `mkimg.awk`.  The `nixsh`
+   and the NOTOC test scripts no longer invoke `mkimg.awk`.  The CLI is
+   scaled to a 512 MiB VM window (64 MiB source, 8M guest words, 32 MiB
+   output); the NPG1 store accepts up to 4,096 entries.  The `nixsh`
    `nanrun FILE` path loads `.nan` text from nanfs, converts it to canonical
    words and runs it under `n16i` (`src/lib/nanrun.nas`,
    `nixsh_nanrun_gate`, seeded `nanfs/hi.nan`).  Dynamic

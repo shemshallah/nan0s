@@ -7,7 +7,7 @@
 ; Header (word offsets from the store base):
 ;   0  magic "NPG1" (0x3147504E)
 ;   1  entry count
-;   2  entry capacity (1..64)
+;   2  entry capacity (1..4096)
 ;   3  next free word address (absolute)
 ;   4  payload base word address (absolute)
 ;   5..15 zero
@@ -33,7 +33,7 @@ mkprog_format:
   MOVI r3,1
   CMP r2,r3
   JMP[LT] @mpf_bad
-  MOVI r3,64
+  MOVI r3,4096
   CMP r2,r3
   JMP[GT] @mpf_bad
   MOVI r3,4096

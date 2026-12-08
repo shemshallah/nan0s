@@ -103,7 +103,10 @@ shell-only argument/data packer (or a native packer), not Python.
   `--load-bytes` front end (`src/nan/mkimg_cli_run.nan` + `tools/mkimg_nan.sh`)
   parses files in place instead of staging a char-per-word copy over packer
   state.  `mkimg_cli_nan_gate` covers zero-gold and nonzero-gold images, and
-  `tools/a64_run.sh` no longer invokes `mkimg.awk`.  `tools/mkimg_nan_compat.sh`
+  `tools/a64_run.sh` no longer invokes `mkimg.awk`.  The CLI layout is
+  scaled to a 512 MiB VM window: a 64 MiB source window, 8,000,000 guest
+  words and a 32 MiB output region.  The line parser is 4,096 words and
+  the NPG1 store accepts up to 4,096 entries.  `tools/mkimg_nan_compat.sh`
   is the transition shim for the old `-v NOTOC=1` callers; `mkall.sh`,
   `xgold.sh` and the NOTOC test scripts now go through it, so the product
   image build uses the native packer instead of gawk.  The museum

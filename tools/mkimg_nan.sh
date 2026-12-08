@@ -4,7 +4,7 @@
 #   mkimg_nan.sh [--gold GOLD.hex] [--boot OUTB] GUEST.nan OUTG.bin
 #
 # No gawk, xxd, dd or host image assembler.  The guest is loaded at byte
-# 0x400000; optional gold hex is loaded at byte 0x1000000.  A count pass
+# 0x400000; optional gold hex is loaded at byte 0x4400000.  A count pass
 # reads LMAX from word 0xF0909, then the pack pass dumps exactly 8*LMAX
 # guest bytes.  Boot output is 66,048 bytes.
 set -eu
@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 CLI=${NAN_CLI:-./aarch64/android/nan_cli}
 IMG=${MKIMG_CLI_NAN:-src/nan/mkimg_cli_run.nan}
 STEPS=${MKIMG_STEPS:-2000000000}
-MEM=${MKIMG_MEM:-256}
+MEM=${MKIMG_MEM:-512}
 GOLD=
 BOOT=
 while [ $# -gt 0 ]; do
@@ -36,9 +36,9 @@ T="${TMPDIR:-$PWD/tmp}/mkimg_nan.$$"
 mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 LOAD="--load-bytes 0x400000:$GUEST"
-[ -z "$GOLD" ] || LOAD="$LOAD --load-bytes 0x4000000:$GOLD"
+[ -z "$GOLD" ] || LOAD="$LOAD --load-bytes 0x4400000:$GOLD"
 BOOTARG=
-[ -z "$BOOT" ] || BOOTARG="--dump-bytes 0x6000000:66048:$T/boot.bin"
+[ -z "$BOOT" ] || BOOTARG="--dump-bytes 0x6400000:66048:$T/boot.bin"
 
 # Count pass: prints P then the LMAX word through --peek.
 "$CLI" --img "$IMG" --mem "$MEM" $LOAD --steps "$STEPS" --serial \
@@ -54,13 +54,13 @@ case "$lhex" in
   *) echo "mkimg_nan: no LMAX ($lhex)" >&2; exit 1 ;;
 esac
 LMAX=$((0x$lhex))
-[ "$LMAX" -ge 1 ] && [ "$LMAX" -le 4000000 ] || {
+[ "$LMAX" -ge 1 ] && [ "$LMAX" -le 8000000 ] || {
   echo "mkimg_nan: bad LMAX $LMAX" >&2; exit 1; }
 GBYTES=$((LMAX * 8))
 
-# Pack pass: dump the guest region at byte 0x8800000.
+# Pack pass: dump the guest region at byte 0xA800000.
 "$CLI" --img "$IMG" --mem "$MEM" $LOAD --steps "$STEPS" \
-  --dump-bytes "0x8800000:$GBYTES:$T/guest.bin" > /dev/null 2> "$T/pack.err" || true
+  --dump-bytes "0xA800000:$GBYTES:$T/guest.bin" > /dev/null 2> "$T/pack.err" || true
 [ -s "$T/guest.bin" ] || {
   echo "mkimg_nan: guest dump failed" >&2
   tail -3 "$T/pack.err" >&2

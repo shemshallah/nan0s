@@ -41,8 +41,8 @@ These are checked-in NaN16 artifacts, not generated at gate time:
   place, with no staging buffer and no overlap with the `0xF0900` packer
   state.  `mkimg_cli_nan_gate` checks zero-gold and nonzero-gold outputs.
 - `mkprog_test.nan` — the named program-file store (`src/lib/mkprog.nas`):
-  16-word header/directory entries, four-byte-per-word names, payload
-  bounds, duplicate/full/limit errors and `find`/`get`.
+  16-word header/directory entries, four-byte-per-word names, up to 4,096
+  entries, payload bounds, duplicate/full/limit errors and `find`/`get`.
 - `nanrun_run.nan` — `--load-bytes` front end for `src/lib/nanrun.nas`;
   `nanrun_file_nan_gate` loads the checked-in `nanfs_test.nan` and runs it
   under n16i, printing `NANFS PASS`.
