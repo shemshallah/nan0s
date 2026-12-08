@@ -74,6 +74,9 @@ Proof.
   apply (f_equal N.to_nat) in H. rewrite Nat2N.id in H. cbn in H. lia.
 Qed.
 
+Lemma two32_gt_4352 : 4352 < 2 ^ 32.
+Proof. vm_compute. lia. Qed.
+
 Lemma N_ltb_nat_one_false :
   forall n, 1 <= n -> N.ltb (N.of_nat n) 1%N = false.
 Proof.
@@ -143,7 +146,7 @@ Proof.
   { unfold A1.
     rewrite (lp_exec_add_regN_eq (C4 L) 3 3 13) by (rewrite Hlen4; lia).
     rewrite Hr3_4, Hr13_4.
-    rewrite (mod32N_succ_one (4224 + k)) by lia.
+    rewrite (mod32N_succ_one (4224 + k)) by (apply Nat.lt_trans with 4352; [lia|exact two32_gt_4352]).
     replace (4224 + k + 1) with (4224 + (k + 1)) by lia. reflexivity. }
   assert (Hhalt2 : lp_halted (A2 L) = false).
   { unfold A2. rewrite lp_exec_add_halted. exact Hhalt1. }
@@ -165,7 +168,7 @@ Proof.
       by (unfold A1; rewrite lp_exec_reg_length; rewrite Hlen4; lia).
     rewrite (lp_exec_add_regN_neq (A1 L) 3 3 13 4) by lia.
     rewrite Hr4_4, Hr13_1.
-    rewrite (mod32N_succ_one (1576 + k)) by lia.
+    rewrite (mod32N_succ_one (1576 + k)) by (apply Nat.lt_trans with 4352; [lia|exact two32_gt_4352]).
     replace (1576 + k + 1) with (1576 + (k + 1)) by lia. reflexivity. }
   assert (Hr3_2 : lget_regN (lp_reg (A2 L)) 3 = N.of_nat (4224 + (k + 1))).
   { unfold A2. rewrite (lp_exec_add_regN_neq (A1 L) 4 4 13 3) by lia.
