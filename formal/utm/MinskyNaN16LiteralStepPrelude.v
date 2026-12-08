@@ -785,9 +785,7 @@ Proof.
   intros head H. unfold tape_lo.
   apply Nat.lt_le_trans with (4096 + 256).
   - apply Nat.add_lt_mono_l. exact H.
-  - apply Nat.le_trans with (2 ^ 16).
-    + vm_compute.
-    + exact le_2_16_2_32.
+  - apply Nat.le_trans with (2 ^ 16); [vm_compute|exact le_2_16_2_32].
 Qed.
 
 Lemma step_prelude1_safe :
