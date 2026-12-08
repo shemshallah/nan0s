@@ -121,11 +121,17 @@ words "$T/b1/nixsched.nan" > "$T/b1.words"
 words src/nan/nixsched.nan > "$T/src.words"
 same "$T/b1.words" "$T/src.words" \
   "src/nan/nixsched.nan word stream is stale; run sh tools/build.sh"
-same "$T/b1/nan0s.img" build/nan0s.img \
-  "build/nan0s.img is stale relative to sources; run sh tools/build.sh"
+# The shipped image is packed/signed by the native nanpack/nansign path;
+# the hermetic build uses mkall.  Their boot+kernel+guest body must agree.
+{ dd if="$T/b1/nan0s.img" bs=512 count=120 status=none
+  dd if="$T/b1/nan0s.img" bs=512 skip=129 status=none; } > "$T/b1.body"
+{ dd if=build/nan0s.img bs=512 count=120 status=none
+  dd if=build/nan0s.img bs=512 skip=129 status=none; } > "$T/ship.body"
+same "$T/b1.body" "$T/ship.body" \
+  "build/nan0s.img body is stale relative to sources; run sh tools/build.sh"
 I1=$(sha "$T/b1/nan0s.img")
 echo "hermetic image sha256 $I1 (2 isolated builds identical, compiler-free PATH)"
-echo "build/nan0s.img matches the hermetic rebuild"
+echo "build/nan0s.img body matches the hermetic rebuild (native manifest/signature)"
 # The boot sector is the GOLD stream, not a C-built object.
 dd if=build/nan0s.img of="$T/boot512.bin" bs=512 count=1 status=none
 [ "$(wc -c < "$T/boot512.bin")" -eq 512 ] || fail "bad boot sector extract"
