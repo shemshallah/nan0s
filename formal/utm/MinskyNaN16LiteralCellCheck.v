@@ -41,12 +41,13 @@ Lemma selftest_cells_eq :
     word_payload (mem_get reset_mem (1576 + k)).
 Proof.
   intros k Hk.
-  unfold selftest_cells_ok in selftest_cells_ok_final.
+  pose proof selftest_cells_ok_final as Hcells.
+  unfold selftest_cells_ok in Hcells.
   pose proof (forallb_forall_in nat
     (fun k0 =>
       N.eqb (N.of_nat (a_tape fixture_final_config (Z.of_nat k0)))
         (word_payload (mem_get reset_mem (1576 + k0))))
-    (seq 0 73) selftest_cells_ok_final k
+    (seq 0 73) Hcells k
     ltac:(apply in_seq; lia)) as H.
   apply N.eqb_eq in H. exact H.
 Qed.
