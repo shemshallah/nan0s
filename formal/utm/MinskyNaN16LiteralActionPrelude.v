@@ -2138,3 +2138,482 @@ Proof.
     (W3_mem X j nh H), (W1_mem X j nh H).
   reflexivity.
 Qed.
+
+(** ** Safety of the action prelude and writeback
+
+    Mirror the run certificates above at the [lp_run_safe] level.  The
+    per-instruction side conditions are the usual 32-bit/register bounds
+    and the packed-flag inequality [k <> 3]; no tape value is inspected. *)
+
+Lemma N_ltb_zero_false : forall x : N, N.ltb x 0%N = false.
+Proof.
+  intro x. apply N.ltb_ge. apply N.le_0_l.
+Qed.
+
+Lemma pack_k_lf_false_neq3 : forall b, pack_k b false <> 3.
+Proof. intros []; cbn; discriminate. Qed.
+
+Lemma action_prelude1_safe :
+  forall L j head, ActionInv L j head ->
+    lp_run_safe 1 L fixture_prog_full.
+Proof.
+  intros L j head H. eapply lp_run_safe_one_step.
+  - apply (AI_halted L j head H).
+  - rewrite (AI_pc L j head H).
+    rewrite (AI_code L j head H 57 ltac:(lia)). reflexivity.
+  - rewrite (AI_pc L j head H). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma A1_safe :
+  forall L j head, ActionInv L j head ->
+    lp_run_safe 1 (A1 L) fixture_prog_full.
+Proof.
+  intros L j head H. eapply lp_run_safe_one_step.
+  - apply (A1_halted L j head H).
+  - rewrite (A1_pc L j head H).
+    rewrite (A1_code L j head H 58 ltac:(lia)). reflexivity.
+  - rewrite (A1_pc L j head H). reflexivity.
+  - apply LPInstrSide_st; [lia|lia|].
+    rewrite (reg3_of_N (A1 L) head (A1_regN3 L j head H)).
+    pose proof (AI_head L j head H). unfold tape_lo. lia.
+Qed.
+
+Lemma A2_safe :
+  forall L j head, ActionInv L j head ->
+    lp_run_safe 1 (A2 L) fixture_prog_full.
+Proof.
+  intros L j head H. eapply lp_run_safe_one_step.
+  - apply (A2_halted L j head H).
+  - rewrite (A2_pc L j head H).
+    rewrite (A2_code L j head H 59 ltac:(lia)). reflexivity.
+  - rewrite (A2_pc L j head H). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma A3_safe :
+  forall L j head, ActionInv L j head ->
+    lp_run_safe 1 (A3 L) fixture_prog_full.
+Proof.
+  intros L j head H. eapply lp_run_safe_one_step.
+  - apply (A3_halted L j head H).
+  - rewrite (A3_pc L j head H).
+    rewrite (A3_code L j head H 60 ltac:(lia)). reflexivity.
+  - rewrite (A3_pc L j head H). reflexivity.
+  - apply LPInstrSide_movi; [lia|lia|].
+    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
+Qed.
+
+Lemma A4_safe :
+  forall L j head, ActionInv L j head ->
+    lp_run_safe 1 (A4 L) fixture_prog_full.
+Proof.
+  intros L j head H. eapply lp_run_safe_one_step.
+  - apply (A4_halted L j head H).
+  - rewrite (A4_pc L j head H).
+    rewrite (A4_code L j head H 61 ltac:(lia)). reflexivity.
+  - rewrite (A4_pc L j head H). reflexivity.
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma A5_safe :
+  forall L j head, ActionInv L j head ->
+    lp_run_safe 1 (A5 L) fixture_prog_full.
+Proof.
+  intros L j head H. eapply lp_run_safe_one_step.
+  - apply (A5_halted L j head H).
+  - rewrite (A5_pc L j head H).
+    rewrite (A5_code L j head H 62 ltac:(lia)). reflexivity.
+  - rewrite (A5_pc L j head H). reflexivity.
+  - apply LPInstrSide_jmp.
+    rewrite (A5_k L j head H), N_ltb_zero_false.
+    apply pack_k_lf_false_neq3.
+Qed.
+
+Lemma action_prelude_safe :
+  forall L j head, ActionInv L j head ->
+    lp_run_safe 6 L fixture_prog_full.
+Proof.
+  intros L j head H.
+  change (lp_run_safe (1 + 5) L fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 5).
+  - apply (action_prelude1_safe L j head H).
+  - rewrite (A1_step L j head H).
+    change (lp_run_safe (1 + 4) (A1 L) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 4).
+    + apply (A1_safe L j head H).
+    + rewrite (A2_step L j head H).
+      change (lp_run_safe (1 + 3) (A2 L) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 3).
+      * apply (A2_safe L j head H).
+      * rewrite (A3_step L j head H).
+        change (lp_run_safe (1 + 2) (A3 L) fixture_prog_full).
+        eapply lp_run_safe_append with (a := 1) (b := 2).
+        -- apply (A3_safe L j head H).
+        -- rewrite (A4_step L j head H).
+           change (lp_run_safe (1 + 1) (A4 L) fixture_prog_full).
+           eapply lp_run_safe_append with (a := 1) (b := 1).
+           ++ apply (A4_safe L j head H).
+           ++ rewrite (A5_step L j head H). exact (A5_safe L j head H).
+Qed.
+
+(** ** Move branches *)
+
+Lemma DL1_safe :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 0 ->
+    lp_run_safe 1 (DL1 L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove. eapply lp_run_safe_one_step.
+  - apply (DL1_halted L j head H).
+  - rewrite (DL1_pc L j head H Hmove).
+    rewrite (DL1_code L j head H 68 ltac:(lia)). reflexivity.
+  - rewrite (DL1_pc L j head H Hmove). reflexivity.
+  - apply LPInstrSide_jmp. apply (DL1_k_lt4 L j head H).
+Qed.
+
+Lemma DL2_safe :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 0 ->
+    lp_run_safe 1 (DL2 L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove. eapply lp_run_safe_one_step.
+  - apply (DL2_halted L j head H).
+  - rewrite (DL2_pc L j head H Hmove).
+    rewrite (DL2_code L j head H 70 ltac:(lia)). reflexivity.
+  - rewrite (DL2_pc L j head H Hmove). reflexivity.
+  - apply LPInstrSide_st; [lia|lia|].
+    unfold lget_reg.
+    rewrite (DL2_regN0_gen L), (AI_reg0 L j head H). cbn. lia.
+Qed.
+
+Lemma action_move0_safe :
+  forall L j head, ActionInv L j head -> 0 < head ->
+    nth 3 (nth j fixture_table []) 0 = 0 ->
+    lp_run_safe 2 (A6 L) fixture_prog_full.
+Proof.
+  intros L j head H Hpos Hmove.
+  change (lp_run_safe (1 + 1) (A6 L) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 1).
+  - rewrite (A6_step L j head H).
+    apply (DL1_safe L j head H Hmove).
+  - rewrite (DL1_step L j head H Hmove).
+    apply (DL2_safe L j head H Hmove).
+Qed.
+
+Lemma DR1_safe :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 1 (DR1 L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove. eapply lp_run_safe_one_step.
+  - apply (DR1_halted L j head H).
+  - rewrite (DR1_pc L j head H Hmove).
+    rewrite (DR1_code L j head H 64 ltac:(lia)). reflexivity.
+  - rewrite (DR1_pc L j head H Hmove). reflexivity.
+  - apply LPInstrSide_movi; [lia|lia|].
+    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
+Qed.
+
+Lemma DR2_safe :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 1 (DR2 L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove. eapply lp_run_safe_one_step.
+  - apply (DR2_halted L j head H).
+  - rewrite (DR2_pc L j head H Hmove).
+    rewrite (DR2_code L j head H 65 ltac:(lia)). reflexivity.
+  - rewrite (DR2_pc L j head H Hmove). reflexivity.
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma DR3_safe :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 1 (DR3 L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove. eapply lp_run_safe_one_step.
+  - apply (DR3_halted L j head H).
+  - rewrite (DR3_pc L j head H Hmove).
+    rewrite (DR3_code L j head H 66 ltac:(lia)). reflexivity.
+  - rewrite (DR3_pc L j head H Hmove). reflexivity.
+  - apply LPInstrSide_jmp.
+    destruct (nth 3 (nth j fixture_table []) 0); cbn; discriminate.
+Qed.
+
+Lemma DM_safe :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    lp_run_safe 1 (DM L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove. eapply lp_run_safe_one_step.
+  - apply (DM_halted L j head H).
+  - rewrite (DM_pc L j head H Hmove).
+    rewrite (DM_code L j head H 70 ltac:(lia)). reflexivity.
+  - rewrite (DM_pc L j head H Hmove). reflexivity.
+  - apply LPInstrSide_st; [lia|lia|].
+    unfold lget_reg.
+    rewrite (DM_regN0_gen L), (AI_reg0 L j head H). cbn. lia.
+Qed.
+
+Lemma DR4_safe :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    lp_run_safe 1 (DR4 L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove. eapply lp_run_safe_one_step.
+  - apply (DR4_halted L j head H).
+  - rewrite (DR4_pc L j head H Hmove).
+    rewrite (DR4_code L j head H 70 ltac:(lia)). reflexivity.
+  - rewrite (DR4_pc L j head H Hmove). reflexivity.
+  - apply LPInstrSide_st; [lia|lia|].
+    unfold lget_reg.
+    rewrite (DR4_regN0_gen L), (AI_reg0 L j head H). cbn. lia.
+Qed.
+
+Lemma action_move1_safe :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    lp_run_safe 4 (A6 L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove.
+  assert (Hne : nth 3 (nth j fixture_table []) 0 <> 0) by lia.
+  change (lp_run_safe (1 + 3) (A6 L) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 3).
+  - rewrite (A6_step L j head H).
+    apply (DR1_safe L j head H Hne).
+  - rewrite (DR1_step L j head H Hne).
+    change (lp_run_safe (1 + 2) (DR1 L) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 2).
+    + apply (DR2_safe L j head H Hne).
+    + rewrite (DR2_step L j head H Hne).
+      change (lp_run_safe (1 + 1) (DR2 L) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 1).
+      * apply (DR3_safe L j head H Hne).
+      * rewrite (DR3_step L j head H Hne).
+        apply (DM_safe L j head H Hmove).
+Qed.
+
+Lemma action_move2_safe :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    lp_run_safe 4 (A6 L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove.
+  assert (Hne : nth 3 (nth j fixture_table []) 0 <> 0) by lia.
+  change (lp_run_safe (1 + 3) (A6 L) fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 3).
+  - rewrite (A6_step L j head H).
+    apply (DR1_safe L j head H Hne).
+  - rewrite (DR1_step L j head H Hne).
+    change (lp_run_safe (1 + 2) (DR1 L) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 2).
+    + apply (DR2_safe L j head H Hne).
+    + rewrite (DR2_step L j head H Hne).
+      change (lp_run_safe (1 + 1) (DR2 L) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 1).
+      * apply (DR3_safe L j head H Hne).
+      * rewrite (DR3_step L j head H Hne).
+        apply (DR4_safe L j head H Hmove).
+Qed.
+
+(** ** Writeback *)
+
+Lemma W1_safe :
+  forall X j nh, WriteInv X j nh ->
+    lp_run_safe 1 X fixture_prog_full.
+Proof.
+  intros X j nh H. eapply lp_run_safe_one_step.
+  - apply (wi_halted X j nh H).
+  - rewrite (wi_pc X j nh H).
+    rewrite (wi_code X j nh H 70 ltac:(lia)). reflexivity.
+  - rewrite (wi_pc X j nh H). reflexivity.
+  - apply LPInstrSide_st; [lia|lia|].
+    unfold lget_reg. rewrite (wi_reg0 X j nh H). cbn. lia.
+Qed.
+
+Lemma W2_safe :
+  forall X j nh, WriteInv X j nh ->
+    lp_run_safe 1 (W1 X) fixture_prog_full.
+Proof.
+  intros X j nh H. eapply lp_run_safe_one_step.
+  - apply (W1_halted X j nh H).
+  - rewrite (W1_pc X j nh H).
+    rewrite (W1_code X j nh H 71 ltac:(lia)). reflexivity.
+  - rewrite (W1_pc X j nh H). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma W3_safe :
+  forall X j nh, WriteInv X j nh ->
+    lp_run_safe 1 (W2 X) fixture_prog_full.
+Proof.
+  intros X j nh H. eapply lp_run_safe_one_step.
+  - apply (W2_halted X j nh H).
+  - rewrite (W2_pc X j nh H).
+    rewrite (W2_code X j nh H 72 ltac:(lia)). reflexivity.
+  - rewrite (W2_pc X j nh H). reflexivity.
+  - apply LPInstrSide_st; [lia|lia|].
+    unfold lget_reg. rewrite (W2_reg0 X j nh H). cbn. lia.
+Qed.
+
+Lemma W4_safe :
+  forall X j nh, WriteInv X j nh ->
+    lp_run_safe 1 (W3 X) fixture_prog_full.
+Proof.
+  intros X j nh H. eapply lp_run_safe_one_step.
+  - apply (W3_halted X j nh H).
+  - rewrite (W3_pc X j nh H).
+    rewrite (W3_code X j nh H 73 ltac:(lia)). reflexivity.
+  - rewrite (W3_pc X j nh H). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma W5_safe :
+  forall X j nh, WriteInv X j nh ->
+    lp_run_safe 1 (W4 X) fixture_prog_full.
+Proof.
+  intros X j nh H. eapply lp_run_safe_one_step.
+  - apply (W4_halted X j nh H).
+  - rewrite (W4_pc X j nh H).
+    rewrite (W4_code X j nh H 74 ltac:(lia)). reflexivity.
+  - rewrite (W4_pc X j nh H). reflexivity.
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma W5_jmp_safe :
+  forall X j nh, WriteInv X j nh ->
+    lp_run_safe 1 (W5 X) fixture_prog_full.
+Proof.
+  intros X j nh H. eapply lp_run_safe_one_step.
+  - apply (W5_halted X j nh H).
+  - rewrite (W5_pc X j nh H).
+    rewrite (W5_code X j nh H 75 ltac:(lia)). reflexivity.
+  - rewrite (W5_pc X j nh H). reflexivity.
+  - apply LPInstrSide_jmp.
+    rewrite (W5_k X j nh H), N_ltb_zero_false.
+    apply pack_k_lf_false_neq3.
+Qed.
+
+Lemma writeback_common_safe :
+  forall X j nh, WriteInv X j nh ->
+    lp_run_safe 6 X fixture_prog_full.
+Proof.
+  intros X j nh H.
+  change (lp_run_safe (1 + 5) X fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 5).
+  - apply (W1_safe X j nh H).
+  - rewrite (W1_step X j nh H).
+    change (lp_run_safe (1 + 4) (W1 X) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 4).
+    + apply (W2_safe X j nh H).
+    + rewrite (W2_step X j nh H).
+      change (lp_run_safe (1 + 3) (W2 X) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 3).
+      * apply (W3_safe X j nh H).
+      * rewrite (W3_step X j nh H).
+        change (lp_run_safe (1 + 2) (W3 X) fixture_prog_full).
+        eapply lp_run_safe_append with (a := 1) (b := 2).
+        -- apply (W4_safe X j nh H).
+        -- rewrite (W4_step X j nh H).
+           change (lp_run_safe (1 + 1) (W4 X) fixture_prog_full).
+           eapply lp_run_safe_append with (a := 1) (b := 1).
+           ++ apply (W5_safe X j nh H).
+           ++ rewrite (W5_step X j nh H). exact (W5_jmp_safe X j nh H).
+Qed.
+
+Lemma W6_safe_halt0 :
+  forall X j nh, WriteInv X j nh ->
+    nth 5 (nth j fixture_table []) 0 = 0 ->
+    lp_run_safe 1 (W6 X) fixture_prog_full.
+Proof.
+  intros X j nh H Hhalt. eapply lp_run_safe_one_step.
+  - apply (W6_halted X j nh H).
+  - rewrite (W6_pc_halt0 X j nh H Hhalt).
+    rewrite (W6_code X j nh H 78 ltac:(lia)). reflexivity.
+  - rewrite (W6_pc_halt0 X j nh H Hhalt). reflexivity.
+  - change True. exact I.
+Qed.
+
+Lemma WH1_safe :
+  forall X j nh, WriteInv X j nh ->
+    nth 5 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 1 (W6 X) fixture_prog_full.
+Proof.
+  intros X j nh H Hhalt. eapply lp_run_safe_one_step.
+  - apply (W6_halted X j nh H).
+  - rewrite (W6_pc_halt1 X j nh H Hhalt).
+    rewrite (W6_code X j nh H 76 ltac:(lia)). reflexivity.
+  - rewrite (W6_pc_halt1 X j nh H Hhalt). reflexivity.
+  - apply LPInstrSide_movi; [lia|lia|].
+    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
+Qed.
+
+Lemma WH2_safe :
+  forall X j nh, WriteInv X j nh ->
+    nth 5 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 1 (WH1 X) fixture_prog_full.
+Proof.
+  intros X j nh H Hhalt. eapply lp_run_safe_one_step.
+  - apply (WH1_halted X j nh H Hhalt).
+  - rewrite (WH1_pc X j nh H Hhalt).
+    rewrite (WH1_code X j nh H Hhalt 77 ltac:(lia)). reflexivity.
+  - rewrite (WH1_pc X j nh H Hhalt). reflexivity.
+  - apply LPInstrSide_st; [lia|lia|].
+    unfold lget_reg. rewrite (WH1_reg0 X j nh H Hhalt). cbn. lia.
+Qed.
+
+Lemma WH3_safe :
+  forall X j nh, WriteInv X j nh ->
+    nth 5 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 1 (WH2 X) fixture_prog_full.
+Proof.
+  intros X j nh H Hhalt. eapply lp_run_safe_one_step.
+  - apply (WH2_halted X j nh H Hhalt).
+  - rewrite (WH2_pc X j nh H Hhalt).
+    rewrite (WH2_code X j nh H Hhalt 78 ltac:(lia)). reflexivity.
+  - rewrite (WH2_pc X j nh H Hhalt). reflexivity.
+  - change True. exact I.
+Qed.
+
+Lemma writeback_halt0_safe :
+  forall X j nh, WriteInv X j nh ->
+    nth 5 (nth j fixture_table []) 0 = 0 ->
+    lp_run_safe 7 X fixture_prog_full.
+Proof.
+  intros X j nh H Hhalt.
+  change (lp_run_safe (6 + 1) X fixture_prog_full).
+  eapply lp_run_safe_append with (a := 6) (b := 1).
+  - apply (writeback_common_safe X j nh H).
+  - rewrite (writeback_common_run X j nh H).
+    apply (W6_safe_halt0 X j nh H Hhalt).
+Qed.
+
+Lemma writeback_halt1_safe :
+  forall X j nh, WriteInv X j nh ->
+    nth 5 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 9 X fixture_prog_full.
+Proof.
+  intros X j nh H Hhalt.
+  change (lp_run_safe (6 + 3) X fixture_prog_full).
+  eapply lp_run_safe_append with (a := 6) (b := 3).
+  - apply (writeback_common_safe X j nh H).
+  - rewrite (writeback_common_run X j nh H).
+    change (lp_run_safe (1 + 2) (W6 X) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 2).
+    + apply (WH1_safe X j nh H Hhalt).
+    + rewrite (WH1_step X j nh H Hhalt).
+      change (lp_run_safe (1 + 1) (WH1 X) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 1).
+      * apply (WH2_safe X j nh H Hhalt).
+      * rewrite (WH2_step X j nh H Hhalt).
+        apply (WH3_safe X j nh H Hhalt).
+Qed.
+
+Print Assumptions action_prelude_safe.
+Print Assumptions action_move0_safe.
+Print Assumptions action_move1_safe.
+Print Assumptions action_move2_safe.
+Print Assumptions writeback_halt0_safe.
+Print Assumptions writeback_halt1_safe.
