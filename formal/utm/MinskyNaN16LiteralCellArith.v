@@ -77,7 +77,9 @@ Qed.
 Lemma N_ltb_nat_one_false :
   forall n, 1 <= n -> N.ltb (N.of_nat n) 1%N = false.
 Proof.
-  intros n Hn. apply N.ltb_ge. apply N.of_nat_le. exact Hn.
+  intros n Hn. apply N.ltb_ge.
+  apply (proj2 (N2Nat.inj_le (N.of_nat 1) (N.of_nat n))).
+  rewrite Nat2N.id, Nat2N.id. exact Hn.
 Qed.
 
 Lemma cell_arith_base :
