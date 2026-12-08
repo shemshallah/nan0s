@@ -19,7 +19,7 @@ gawk -f tools/nmk.awk -v CMD=emit src/tests/sha_port_test.nas > "$T/g.nan" 2> "$
   { echo "sha_port_gate: FAIL (assemble)" >&2; cat "$T/asm.err" >&2; exit 1; }
 
 build_image() { # GOLD OUT
-  gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD="$1" -v GUEST="$T/g.nan" \
+  sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$1" -v GUEST="$T/g.nan" \
     -v CARTS=/dev/null -v OUTB="$T/b.bin" -v OUTG="$T/g.bin" 2> "$T/mk.err" ||
     { echo "sha_port_gate: FAIL (mkimg)" >&2; cat "$T/mk.err" >&2; exit 1; }
   cat "$T/b.bin" "$T/g.bin" > "$2"

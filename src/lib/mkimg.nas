@@ -288,10 +288,12 @@ mgp_t3d:
   CALL @mk_hex
   CALL @mk_head_near
   ST r1,r0,#MK_NEAR
-  ; payload
+  ; payload (0xFFFFFFFF is a valid payload; mk_hex reports parse errors in r2)
   LD r1,r0,#MK_T2
   LD r2,r0,#MK_L2
   CALL @mk_hex
+  CMP r2,r0
+  JMP[NE] @mgp_bad
   ST r1,r0,#MK_PAY
   ; far
   LD r1,r0,#MK_T3
@@ -305,10 +307,6 @@ mgp_t3d:
   CMP r1,r0
   JMP[NE] @mgp_bad
   LD r1,r0,#MK_FAR
-  CALL @mk_isneg
-  CMP r1,r0
-  JMP[NE] @mgp_bad
-  LD r1,r0,#MK_PAY
   CALL @mk_isneg
   CMP r1,r0
   JMP[NE] @mgp_bad
@@ -541,12 +539,14 @@ mh_l:
   JMP @mh_l
 mh_done:
   ADD r1,r3,r0
+  MOVI r2,0
   JMP @mh_ret
 mh_bad:
   MOVI r1,65535
   SHL r1,r1,16
   MOVI r2,65535
   BOOL.14 r1,r1,r2
+  MOVI r2,1
 mh_ret:
   SUB r14,r14,r13
   LD r15,r14,0

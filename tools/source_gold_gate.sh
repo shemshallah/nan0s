@@ -93,11 +93,11 @@ GOLD=src/native/nan16_x86.nan
 # ---- 1. producer provenance: no C/Python in the GOLD path -------------------
 echo "== 1. producer provenance (no C oracle in the GOLD path) =="
 if grep -nE '(^|[^A-Za-z0-9_])(nan_cli|python3?|clang|gcc|ld\.lld|llvm-objcopy)([^A-Za-z0-9_]|$)' \
-     tools/xgold.sh tools/mkall.sh tools/mkimg.awk > "$T/prov" 2>/dev/null; then
+     tools/xgold.sh tools/mkall.sh tools/mkimg_nan_compat.sh > "$T/prov" 2>/dev/null; then
   cat "$T/prov" >&2
   fail "C/toolchain token in a GOLD producer"
 fi
-echo "producer: tools/xgold.sh + tools/mkimg.awk + QEMU native kan16 only; nan_cli/compiler/Python absent"
+echo "producer: tools/xgold.sh + native NaN mkimg + QEMU native kan16; host gawk/compiler/Python absent"
 # The 64-bit GOLD producer may call nan_cli only as the optional nc.ser
 # comparator.  Join backslash continuations and reject any nan_cli --img
 # command that writes the native producer stream.
@@ -187,7 +187,7 @@ if ! LC_ALL=C awk -f tools/mkimg.awk -v GOLD="$GOLD" -v GUEST="$T/outer.nan" \
      -v CARTS="$T/carts.txt" -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" \
      >/dev/null 2>"$T/mk.err"; then
   cat "$T/mk.err" >&2
-  fail "mkimg.awk could not stage the source-derived slice"
+  fail "native mkimg could not stage the source-derived slice"
 fi
 [ "$(wc -c < "$T/boot.bin")" -eq 66048 ] || fail "boot+kernel window is not 66048 bytes"
 stage_n16i_image "$T/boot.bin" "$T/guest.bin" slice
@@ -289,7 +289,7 @@ if [ "${SOURCE_GOLD_FULL_N16I:-0}" = 1 ]; then
        -v CARTS="$T/carts.txt" -v OUTB="$T/boot_full.bin" -v OUTG="$T/guest_full.bin" \
        >/dev/null 2>"$T/mk_full.err"; then
     cat "$T/mk_full.err" >&2
-    fail "mkimg.awk could not stage the full n16i guest"
+    fail "native mkimg could not stage the full n16i guest"
   fi
   stage_n16i_image "$T/boot_full.bin" "$T/guest_full.bin" full
   rm -f "$T/qemu_full.ser"

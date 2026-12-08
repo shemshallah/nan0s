@@ -22,7 +22,7 @@ GUI_W="$GUI_W" GUI_H="$GUI_H" GUI_RAMFS="$GUI_RAMFS" GUI_TERM_OVERLAY=0 GUI_TERM
 cat "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err")
 [ "$WORDS" -gt 0 ] && [ "$WORDS" -lt 4000000 ]
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
   -v GUEST="$T/gui.nan" -v CARTS=/dev/null -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin"
 cat "$T/boot.bin" "$T/guest.bin" > "$T/system.img"
 sz=$(wc -c < "$T/system.img")

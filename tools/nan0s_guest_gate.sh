@@ -40,7 +40,7 @@ fi
 
 # Legacy 32-bit unified image path.
 : > "$T/carts.txt"
-gawk -f tools/mkimg.awk -v NOTOC=1 \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 \
     -v GOLD=src/native/nan16_x86.nan \
     -v GUEST="$T/g.nan" -v CARTS="$T/carts.txt" \
     -v OUTB="$T/b" -v OUTG="$T/g2" > "$T/mk.log" 2>&1

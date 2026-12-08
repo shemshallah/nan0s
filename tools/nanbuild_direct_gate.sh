@@ -25,7 +25,7 @@ PSZ=$(stat -c %s build/nan0s.img)
 # Builder guest and signed builder image.
 awk -f tools/nmk.awk -v CMD=emit src/tests/nanbuild_direct.nas \
   > "$T/direct.nan" 2> "$T/nmk.err" || { cat "$T/nmk.err" >&2; fail "nmk"; }
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
   -v GUEST="$T/direct.nan" -v CARTS=/dev/null \
   -v OUTB="$T/b.bin" -v OUTG="$T/g.bin" 2> "$T/mk.err" ||
   { cat "$T/mk.err" >&2; fail "mkimg"; }

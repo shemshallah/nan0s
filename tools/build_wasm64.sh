@@ -12,7 +12,7 @@ NATIVE64_PS2_POLL=1 GUI_W=${WASM64_GUI_W:-1024} GUI_H=${WASM64_GUI_H:-768} GUI_R
 cat "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err")
 [ "$WORDS" -gt 0 ] && [ "$WORDS" -lt 4000000 ]
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
   -v GUEST="$T/gui.nan" -v CARTS=/dev/null -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin"
 cat "$T/boot.bin" "$T/guest.bin" > "$T/system.img"
 sz=$(wc -c < "$T/system.img")

@@ -124,6 +124,8 @@ nrl_t1d:
   ADD r2,r6,r0
   ST r5,r10,#NR_TMP
   CALL @nrl_hex
+  CMP r2,r0
+  JMP[NE] @nrl_bad
   ADD r1,r7,r0
   CALL @nrl_isneg
   CMP r1,r0
@@ -151,9 +153,7 @@ nrl_t2d:
   ADD r2,r6,r0
   ST r5,r10,#NR_TMP
   CALL @nrl_hex
-  ADD r1,r7,r0
-  CALL @nrl_isneg
-  CMP r1,r0
+  CMP r2,r0
   JMP[NE] @nrl_bad
   ST r7,r10,#NR_T2
   LD r4,r10,#NR_TMP
@@ -180,6 +180,8 @@ nrl_t3d:
   ADD r1,r3,r4
   ADD r2,r6,r0
   CALL @nrl_hex
+  CMP r2,r0
+  JMP[NE] @nrl_bad
   ADD r1,r7,r0
   CALL @nrl_isneg
   CMP r1,r0
@@ -287,12 +289,14 @@ nrl_h_l:
   ADD r4,r4,r13
   JMP @nrl_h_l
 nrl_h_d:
+  MOVI r2,0
   JMP @nrl_h_ret
 nrl_h_bad:
   MOVI r7,65535
   SHL r7,r7,16
   MOVI r2,65535
   BOOL.14 r7,r7,r2
+  MOVI r2,1
 nrl_h_ret:
   SUB r14,r14,r13
   LD r15,r14,0

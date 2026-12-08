@@ -76,7 +76,7 @@ grep -aq ";END words=$WANT_HEX .*err=00000000 .*mirror=00000000" "$T/ref.nan" ||
 echo "reference nhost: $WANT_WORDS words ($((t1 - t0))s)"
 
 echo "== S2/S3 reference: mkimg + native nansign =="
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD="$GOLD" -v GUEST="$T/ref.nan" \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$GOLD" -v GUEST="$T/ref.nan" \
   -v CARTS=/dev/null -v OUTB="$T/rb" -v OUTG="$T/rg" 2> "$T/mk.err" ||
   { cat "$T/mk.err" >&2; fail "mkimg reference"; }
 cat "$T/rb" "$T/rg" > "$T/refbody.img"

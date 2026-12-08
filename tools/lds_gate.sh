@@ -14,7 +14,7 @@ awk -f tools/nmk.awk -v CMD=emit src/tests/lds_test.nas > "$T/guest.nan" 2>"$T/a
 "$CLI" --img "$T/guest.nan" --steps 2000000 --serial > "$T/c.out" 2>/dev/null || true
 grep -qx 'LDS OK' "$T/c.out" || { echo "lds_gate: C CORE FAIL"; cat "$T/c.out"; exit 1; }
 
-gawk -f tools/mkimg.awk -v NOTOC=1 \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 \
   -v GOLD=x86/native/nan16_x86.nan \
   -v GUEST="$T/guest.nan" \
   -v CARTS=/dev/null \

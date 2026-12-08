@@ -103,8 +103,12 @@ shell-only argument/data packer (or a native packer), not Python.
   `--load-bytes` front end (`src/nan/mkimg_cli_run.nan` + `tools/mkimg_nan.sh`)
   parses files in place instead of staging a char-per-word copy over packer
   state.  `mkimg_cli_nan_gate` covers zero-gold and nonzero-gold images, and
-  `tools/a64_run.sh` no longer invokes `mkimg.awk`.  The museum
-  cartridge/TOC/title/seal path is dropped.  `src/lib/mkprog.nas` defines the
+  `tools/a64_run.sh` no longer invokes `mkimg.awk`.  `tools/mkimg_nan_compat.sh`
+  is the transition shim for the old `-v NOTOC=1` callers; `mkall.sh`,
+  `xgold.sh` and the NOTOC test scripts now go through it, so the product
+  image build uses the native packer instead of gawk.  The museum
+  cartridge/TOC/title/seal path is dropped; legacy no-NOTOC/cart callers
+  remain on `mkimg.awk` until the NPG1 store is wired into that layout.  `src/lib/mkprog.nas` defines the
   replacement named program-file store: a 16-word header, fixed 16-word
   directory entries, four-byte-per-word names (16 bytes max), payload word
   address/count, entry pc and a caller-supplied limit.  `mkprog_nan_gate`
@@ -144,8 +148,8 @@ shell-only argument/data packer (or a native packer), not Python.
    into the image layout, plus the A64 kernel window and class table.
    `src/lib/nanrun.nas` + the `nixsh` `nanrun FILE` command now load `.nan`
    text from nanfs, convert it to canonical class-bearing words, and execute
-   it under the in-guest `n16i` (`nixsh_nanrun_gate`); `nanfs/hi.nan` is the
-   first seeded artifact.  The same path still needs the full checked-in
+   it under the in-guest `n16i` (`nixsh_nanrun_gate`); `nanfs/mkprog_test.nan` is the
+   first real checked-in tool seeded.  The same path still needs the full checked-in
    `.nan` tool set moved into the nanfs image.
 5. **Assemblers.** `src/prog/a64asm.nas` is byte-identical to `a64.awk` on
    `src/native/kan16_a64.xa64` (`a64asm_gate`, 4,640 bytes) and

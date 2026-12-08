@@ -20,7 +20,7 @@ command -v "$QEMU" >/dev/null 2>&1 || { echo "la57_boot_gate: SKIP (no $QEMU)"; 
 
 fail() { echo "la57_boot_gate: FAIL: $*" >&2; exit 1; }
 
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
   -v GUEST=src/nan/nixsched.nan -v CARTS=/dev/null \
   -v OUTB="$T/b.bin" -v OUTG="$T/g.bin" 2> "$T/mk.err" ||
   { cat "$T/mk.err" >&2; fail "mkimg"; }

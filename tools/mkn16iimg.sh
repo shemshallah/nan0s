@@ -15,7 +15,7 @@ if [ "$GUEST" = "src/nan/nixsched.nan" ]; then
   fi
 fi
 awk -f tools/nmk.awk -v CMD=emit src/nan/n16i_runtime.nas > src/nan/n16i_runtime.nan
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
   -v GUEST="$GUEST" -v CARTS=/dev/null \
   -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" 2>"$T/mk.err"
 awk '{

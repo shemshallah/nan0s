@@ -37,7 +37,7 @@ echo "== S2: native packer =="
 NANPACK_NOCACHE=1 NANPACK_CACHE="$T/npc" \
   sh tools/nanpack_build.sh "$T/body.img" "$T/guest.words" > "$T/pack.out" 2> "$T/pack.err" ||
   { cat "$T/pack.err" >&2; fail "native packer"; }
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
   -v GUEST="$T/ref.nan" -v CARTS=/dev/null \
   -v OUTB="$T/rb" -v OUTG="$T/rg" 2> "$T/mk.err" ||
   { cat "$T/mk.err" >&2; fail "mkimg reference"; }

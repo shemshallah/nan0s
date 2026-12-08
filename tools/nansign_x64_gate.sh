@@ -19,7 +19,7 @@ command -v "$QEMU" >/dev/null 2>&1 || {
 [ -f src/native/nan16_x64.nan ] || {
   echo "nansign_x64_gate: SKIP (no x64 GOLD)"; exit 0; }
 
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
   -v GUEST=src/tools/nansign.nan -v CARTS=/dev/null \
   -v OUTB="$T/b.bin" -v OUTG="$T/g.bin" 2> "$T/mk.err" ||
   { echo "nansign_x64_gate: FAIL (mkimg)" >&2; cat "$T/mk.err" >&2; exit 1; }

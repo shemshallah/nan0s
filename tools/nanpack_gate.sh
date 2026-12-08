@@ -25,7 +25,7 @@ cmp -s "$T/nanpack.nan" src/tools/nanpack.nan ||
 
 # Expected body straight from the reference packer.
 expect() { # GUEST OUT
-  gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
+  sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
     -v GUEST="$1" -v CARTS=/dev/null \
     -v OUTB="$T/eb.bin" -v OUTG="$T/eg.bin" 2> "$T/mk.err" ||
     { echo "nanpack_gate: FAIL (mkimg)" >&2; cat "$T/mk.err" >&2; exit 1; }

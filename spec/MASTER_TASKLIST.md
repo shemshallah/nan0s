@@ -1382,10 +1382,13 @@ Associative tables are payload-keyed entries, no string hashing.
    (`mkimg_cli_nan_gate`).  The museum cartridge/TOC path is dropped.  The
    named program-file store is `src/lib/mkprog.nas` (NPG1, 16-word entries,
    4-chars/word names, payload words + entry pc, bounds/duplicate/full
-   checks; `mkprog_nan_gate`).  The `nixsh` `nanrun FILE` path loads `.nan`
-   text from nanfs, converts it to canonical words and runs it under `n16i`
-   (`src/lib/nanrun.nas`, `nixsh_nanrun_gate`, seeded `nanfs/hi.nan`).
-   Dynamic args/build wiring remain for the manifest.
+   checks; `mkprog_nan_gate`).  `tools/mkimg_nan_compat.sh` runs the native
+   packer through the old NOTOC argument shape, so `mkall.sh`, `xgold.sh`
+   and the NOTOC test scripts no longer invoke `mkimg.awk`.  The `nixsh`
+   `nanrun FILE` path loads `.nan` text from nanfs, converts it to canonical
+   words and runs it under `n16i` (`src/lib/nanrun.nas`,
+   `nixsh_nanrun_gate`, seeded `nanfs/mkprog_test.nan`).  Dynamic
+   args/build wiring remain for the manifest.
 4. [ ] Replace the assembler front end (`nmk.awk`) and `a64.awk` last; they
    are the largest state machines and need the certified scan proof before
    the host awk is removed.

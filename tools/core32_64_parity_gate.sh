@@ -21,7 +21,7 @@ command -v "$CLI64" >/dev/null 2>&1 || { echo "core_parity: SKIP (no x86_64 qemu
 
 build_image() { # gold guest out
   b_gold=$1; b_guest=$2; b_out=$3
-  LC_ALL=C gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD="$b_gold" \
+  LC_ALL=C sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$b_gold" \
     -v GUEST="$b_guest" -v CARTS=/dev/null \
     -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" >/dev/null 2> "$T/mkimg.err" ||
     { cat "$T/mkimg.err" >&2; exit 1; }

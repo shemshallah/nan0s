@@ -14,7 +14,7 @@ GUEST=${NAN0S_GUEST:-src/nan/nixsched.nan}
 T="$TMPDIR/nan0s_build.$$"
 rm -rf "$T"; mkdir -p "$T"
 mkdir -p "$(dirname "$IMG")"
-gawk -f tools/mkimg.awk -v NOTOC=1 \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 \
      -v GOLD=src/native/nan16_x86.nan \
      -v GUEST="$GUEST" \
      -v CARTS=/dev/null \

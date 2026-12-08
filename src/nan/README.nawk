@@ -33,6 +33,9 @@ These are checked-in NaN16 artifacts, not generated at gate time:
   (`src/lib/acpi_fixture.nas`): decoded dump -> E820/RSDP/RSDT/XSDT/SRAT/
   MADT plus optional SLIT/HMAT `.nas` text.  `acpi_nan_gate` matches the
   committed base fixture and generates the extended dump.
+- `tools/mkimg_nan_compat.sh` — transition shim for old `-v NOTOC=1`
+  callers; `mkall.sh`, `xgold.sh` and the NOTOC test scripts use the native
+  packer through it.
 - `mkimg_cli_run.nan` — the byte-addressed packer front end
   (`src/lib/mkimg_bytes.nas`): `--load-bytes` guest/gold text is parsed in
   place, with no staging buffer and no overlap with the `0xF0900` packer
@@ -42,7 +45,8 @@ These are checked-in NaN16 artifacts, not generated at gate time:
   bounds, duplicate/full/limit errors and `find`/`get`.
 - `nanrun_test.nan` — `.nan` text -> canonical raw words
   (`src/lib/nanrun.nas`), then executes the loaded program under `n16i`.
-  `nanfs/hi.nan` seeds a three-word program for the `nixsh` `nanrun` path.
+  `nanfs/mkprog_test.nan` seeds a real checked-in store-test artifact for the
+  `nixsh` `nanrun` path.
 - `sha256_test.nan` / `ots_test.nan` — NIST SHA-256 vectors and the full
   Winternitz-4 sign/verify fixed vector (`src/lib/ots.nas`).
 - `hex_test.nan` — hex text <-> byte codec (`src/lib/hex.nas`).

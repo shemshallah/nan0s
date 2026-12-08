@@ -1,10 +1,10 @@
 #!/bin/sh
-# nixsh_nanrun_gate.sh - NANIX shell loads /hi.nan and runs it under n16i.
+# nixsh_nanrun_gate.sh - NANIX shell loads a checked-in .nan tool and runs it.
 #
-# The committed nanfs/hi.nan is seeded into / at boot.  The Terminal enters
-# `nanrun /hi.nan`; the shell reads the .nan text, parses it to canonical
-# words, and n16i executes it.  Serial must show the guest 'N' followed by the
-# scheduler's halt marker, exactly like the in-shell asm path.
+# The committed nanfs/mkprog_test.nan is seeded into / at boot.  The Terminal
+# enters `nanrun /mkprog_test.nan`; the shell reads the .nan text, parses it
+# to canonical words, and n16i executes the store test.  Serial must show the
+# guest P followed by the scheduler halt marker, like the in-shell asm path.
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -35,18 +35,26 @@ for c, sc in zip("asdfghjkl", range(0x1e, 0x27)):
     plain[c] = sc
 for c, sc in zip("zxcvbnm", range(0x2c, 0x33)):
     plain[c] = sc
-text = "nanrun /hi.nan\n"
-open(sys.argv[1], "wb").write(bytes(plain[ch.lower()] for ch in text))
+shifted = {'_': 0x0c}
+SHIFT_MAKE, SHIFT_BREAK = 0x2a, 0xaa
+text = "nanrun /mkprog_test.nan\n"
+out = bytearray()
+for ch in text:
+    if ch in shifted:
+        out += bytes((SHIFT_MAKE, shifted[ch], SHIFT_BREAK))
+    else:
+        out.append(plain[ch.lower()])
+open(sys.argv[1], "wb").write(out)
 PY
 
 sh tools/s1_runner.sh --img "$T/gui.nan" --mem 128 --steps 6000000000 \
     --serial --key-delay 5000000 --guest-input "$T/keys.bin" \
     > "$T/run.out" 2> "$T/run.err" || true
-grep -q 'N!S' "$T/run.out" || {
-  echo "nixsh_nanrun: FAIL (no guest N + halt marker)"
+grep -q 'P!S' "$T/run.out" || {
+  echo "nixsh_nanrun: FAIL (no guest P + halt marker)"
   tail -10 "$T/run.out"
   tail -5 "$T/run.err"
   exit 1; }
 grep -q 'nanrun: no file\|nanrun: error' "$T/run.out" && {
   echo "nixsh_nanrun: FAIL (shell reported an error)"; tail -8 "$T/run.out"; exit 1; }
-echo "nixsh_nanrun: PASS (nixsh /hi.nan -> nanrun parser -> n16i -> N)"
+echo "nixsh_nanrun: PASS (nixsh /mkprog_test.nan -> nanrun -> n16i -> P)"

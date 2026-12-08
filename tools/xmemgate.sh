@@ -21,7 +21,7 @@ run_img() {  # img mb outfile
 }
 build_guest() {  # src outimg
   awk -f tools/nmk.awk -v CMD=emit "$1" > "$T/g.nan" 2>"$T/ge" || { cat "$T/ge"; exit 1; }
-  gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/g.nan" \
+  sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/g.nan" \
        -v CARTS=/dev/null -v OUTB="$T/b.bin" -v OUTG="$T/g.bin" 2>"$T/me" || { cat "$T/me"; exit 1; }
   cat "$T/b.bin" "$T/g.bin" > "$2"
   truncate -s 1474560 "$2"; sh tools/manifest_build.sh "$2"

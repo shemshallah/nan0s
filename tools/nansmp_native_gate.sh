@@ -24,7 +24,7 @@ awk -f tools/nmk.awk -v CMD=emit src/tests/nansmp_native_test.nas > "$T/test.nan
 
 build() { # gold out
   g=$1; out=$2
-  LC_ALL=C gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD="$g" \
+  LC_ALL=C sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$g" \
     -v GUEST="$T/test.nan" -v CARTS=/dev/null \
     -v OUTB="$T/b.bin" -v OUTG="$T/g.bin" >/dev/null 2> "$T/mk.err" ||
     { cat "$T/mk.err" >&2; exit 1; }
