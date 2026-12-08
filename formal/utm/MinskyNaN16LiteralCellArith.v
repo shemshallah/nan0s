@@ -86,10 +86,8 @@ Proof.
   rewrite Nat2N.inj_compare in Hcmp.
   change ((N.of_nat n ?= 1)%N <> Lt) in Hcmp.
   unfold N.ltb.
-  destruct (N.compare (N.of_nat n) 1) eqn:E.
-  - exfalso. apply Hcmp. exact E.
-  - reflexivity.
-  - reflexivity.
+  destruct (N.compare (N.of_nat n) 1) eqn:E;
+    try reflexivity; exfalso; apply Hcmp; exact E.
 Qed.
 
 Lemma cell_arith_base :
