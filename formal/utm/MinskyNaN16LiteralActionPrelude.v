@@ -2163,6 +2163,18 @@ Proof.
   rewrite E1 in E2. exact (N.lt_irrefl _ E2).
 Qed.
 
+Lemma N_ltb_nat_one_false_local :
+  forall n, 1 <= n -> N.ltb (N.of_nat n) 1%N = false.
+Proof.
+  intros n Hn.
+  destruct n as [|m]; [lia|].
+  rewrite Nat2N.inj_succ.
+  apply N.ltb_ge.
+  replace 1%N with (N.succ 0) by reflexivity.
+  apply (proj1 (N.succ_le_mono 0 (N.of_nat m))).
+  apply N.le_0_l.
+Qed.
+
 
 Lemma lp_run_one_step_eq :
   forall L, lp_halted L = false -> lp_run 1 L = lp_step L.
@@ -2282,18 +2294,20 @@ Qed.
 (** ** Move branches *)
 
 Lemma DL1_safe :
-  forall L j head, ActionInv L j head ->
+  forall L j head, ActionInv L j head -> 0 < head ->
     nth 3 (nth j fixture_table []) 0 = 0 ->
     lp_run_safe 1 (DL1 L) fixture_prog_full.
 Proof.
-  intros L j head H Hmove. eapply lp_run_safe_one_step.
+  intros L j head H Hpos Hmove. eapply lp_run_safe_one_step.
   - apply (DL1_halted L j head H).
   - rewrite (DL1_pc L j head H Hmove).
     rewrite (DL1_code L j head H 68 ltac:(lia)). reflexivity.
   - rewrite (DL1_pc L j head H Hmove). reflexivity.
   - apply LPInstrSide_jmp.
     unfold DL1. rewrite lp_exec_sub_k.
-    apply pack_k_eqb_ltb_neq3.
+    rewrite (A6_regN2 L j head H), (A6_regN13 L j head H).
+    rewrite (N_ltb_nat_one_false_local head (Nat.le_of_lt Hpos)).
+    apply pack_k_lf_false_neq3.
 Qed.
 
 Lemma DL2_safe :
@@ -2322,7 +2336,7 @@ Proof.
   - apply (A6_safe_move0 L j head H Hpos Hmove).
   - rewrite (lp_run_one_step_eq (A6 L) (A6_halted L j head H)).
     rewrite (DL1_step L j head H Hmove).
-    apply (DL1_safe L j head H Hmove).
+    apply (DL1_safe L j head H Hpos Hmove).
 Qed.
 
 Lemma DR2_k_move1 :
