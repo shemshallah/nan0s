@@ -1078,7 +1078,7 @@ Corollary bounded_window_halted_381 :
 Proof.
   intros c K.
   apply bounded_window_halted_bridge.
-  apply lp_run_safe_381.
+  apply lp_run_safe_39_plus_scan.
 Qed.
 
 Print Assumptions bounded_window_halted_390.
