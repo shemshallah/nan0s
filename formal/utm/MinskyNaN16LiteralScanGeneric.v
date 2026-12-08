@@ -3255,10 +3255,6 @@ Proof.
   { replace (8 * st + 0) with (0 + 8 * st) by lia.
     apply (ScanGInv_of_all L 0 (0 + 8 * st));
       [exact Hinv|exact Hall|lia]. }
-  rewrite (lp_run_add (9 * (8 * st)) (12 * s)
-    (ScanG L st s 0 r7 r9)).
-  2: { rewrite Hskiprun.
-       apply (ScanG_halted L st s (0 + 8 * st) r7' r9'). }
   eapply lp_run_safe_append with (a := 9 * (8 * st)) (b := 12 * s).
   - apply (ScanG_skip_mismatch_safe (8 * st) L st s 0 r7 r9
       Hbound Hskip Hinv Hall).
@@ -3283,10 +3279,6 @@ Proof.
   assert (Hinvj : ScanGInv L (8 * st + s)).
   { apply (ScanGInv_of_all L 0 (8 * st + s));
       [exact Hinv|exact Hall|lia]. }
-  rewrite (lp_run_add (9 * (8 * st) + 12 * s) 10
-    (ScanG L st s 0 r7 r9)).
-  2: { rewrite Hrun.
-       apply (ScanG_halted L st s (8 * st + s) r7' r9'). }
   eapply lp_run_safe_append with
     (a := 9 * (8 * st) + 12 * s) (b := 10).
   - apply (ScanG_search_row_safe L st s r7 r9 Hst Hs Hj Hinv Hall).
