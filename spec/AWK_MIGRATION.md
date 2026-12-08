@@ -16,7 +16,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `mkproof_flat.awk` | 89 | 1 | harness + source proof image | 3 (superseded by in-guest nasm0 proofs) |
 | `nnuma_import.awk` | 106 | 5 | firmware table import | 2 (decoded builder done: `src/lib/nnuma_import.nas`) |
 | `a64.awk` | 159 | 7 | A64 assembler | 5 (done: `src/prog/a64asm.nas`) |
-| `tools/a64.awk` | 159 | 7 | duplicate A64 assembler | 5 (done: `src/prog/a64asm.nas`) |
+
 | `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 (hex CLI proof: `src/lib/ots.nas` + `src/lib/hex.nas`) |
 | `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 |
 | `mkimg.awk` | 225 | 63 | image packer / core seed | 4 (NOTOC done; museum cart path dropped, program-file store TBD) |
@@ -131,7 +131,8 @@ shell-only argument/data packer (or a native packer), not Python.
 5. **Assemblers.** `src/prog/a64asm.nas` is byte-identical to `a64.awk` on
    `src/native/kan16_a64.xa64` (`a64asm_gate`, 4,640 bytes) and
    `a64_run.sh` now assembles through `src/nan/a64asm.nan`; the qemu AArch64
-   run passes the hex fixture.  `nmk.awk` remains last.  They are the
+   run passes the hex fixture.  The unused duplicate `tools/a64.awk` is
+   deleted.  `nmk.awk` remains last.  They are the
    largest state machines and the ones the bootstrap most depends on; the
    certified scan proof must cover the full pattern engine before removal.
 
