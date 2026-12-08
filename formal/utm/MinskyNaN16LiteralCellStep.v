@@ -66,7 +66,7 @@ Proof.
   assert (Hmem1 : lp_mem (C1 L) = lp_mem Y).
   { unfold C1. rewrite literal_lp_mem_pLD. exact (ci_mem Hinv). }
   assert (Hcode1 : CodeOKm (lp_mem (C1 L))).
-  { rewrite Hmem1. exact (ci_code Hinv). }
+  { rewrite Hmem1, <- (ci_mem Hinv). exact (ci_code Hinv). }
   assert (Hpc1 : lp_pc (C1 L) = 19).
   { unfold C1. rewrite lp_exec_ld_pc, (ci_pc Hinv). reflexivity. }
   assert (Hstep1 : lp_step L = C1 L).
@@ -83,7 +83,7 @@ Proof.
   assert (Hmem2 : lp_mem (C2 L) = lp_mem Y).
   { unfold C2. rewrite literal_lp_mem_pLD. exact Hmem1. }
   assert (Hcode2 : CodeOKm (lp_mem (C2 L))).
-  { rewrite Hmem2. exact (ci_code Hinv). }
+  { rewrite Hmem2, <- (ci_mem Hinv). exact (ci_code Hinv). }
   assert (Hpc2 : lp_pc (C2 L) = 20).
   { unfold C2. rewrite lp_exec_ld_pc, Hpc1. reflexivity. }
   assert (Hstep2 : lp_step (C1 L) = C2 L).
@@ -106,7 +106,7 @@ Proof.
   assert (Hmem3 : lp_mem (C3 L) = lp_mem Y).
   { unfold C3. rewrite literal_lp_mem_pCMP. exact Hmem2. }
   assert (Hcode3 : CodeOKm (lp_mem (C3 L))).
-  { rewrite Hmem3. exact (ci_code Hinv). }
+  { rewrite Hmem3, <- (ci_mem Hinv). exact (ci_code Hinv). }
   assert (Hpc3 : lp_pc (C3 L) = 21).
   { unfold C3. rewrite lp_exec_cmp_pc, Hpc2. reflexivity. }
   assert (Hk3 : lp_k (C3 L) = 2).
@@ -122,7 +122,7 @@ Proof.
   assert (Hmem4 : lp_mem (C4 L) = lp_mem Y).
   { unfold C4. rewrite literal_lp_mem_pJMP. exact Hmem3. }
   assert (Hcode4 : CodeOKm (lp_mem (C4 L))).
-  { rewrite Hmem4. exact (ci_code Hinv). }
+  { rewrite Hmem4, <- (ci_mem Hinv). exact (ci_code Hinv). }
   assert (Hpc4 : lp_pc (C4 L) = 22).
   { unfold C4. rewrite lp_exec_jmp_pc, Hk3, Hpc3.
     replace (pred_nat pNE) with 3 by reflexivity.
@@ -163,7 +163,7 @@ Proof.
         -- unfold C4, C3, C2, C1. reflexivity.
         -- split.
            ++ unfold C4, C3, C2, C1. change (CodeOKm (lp_mem Y)).
-              exact (ci_code Hinv).
+              rewrite <- (ci_mem Hinv). exact (ci_code Hinv).
            ++ unfold C4, C3, C2, C1.
               repeat rewrite lp_exec_reg_length. exact Hlen.
 Qed.
