@@ -1086,6 +1086,32 @@ from the pc-15 head-check state and proves it reaches pc 18 with
 `r13 = 1`, memory, `CodeOKm` and register length.  This is the exact
 entry state of the 73-cell comparison loop.
 
+## Self-test cell equality (kernel-checked)
+
+`MinskyNaN16LiteralCellCheck.v` certifies the 73 reference cells:
+
+    fixture_final_config :=
+      address_run 100 address_step_indexed initial_address_config;
+
+    selftest_cells_ok c :=
+      forallb (fun k < 73 =>
+        N.eqb (N.of_nat (a_tape c k))
+              (payload (mem_get reset_mem (1576+k))));
+
+    selftest_cells_ok_final :
+      selftest_cells_ok fixture_final_config = true;
+
+    frame_cell_eq :
+      LoopFrame X fixture_final_config 128 1 head ->
+      forall k < 73,
+        payload (mem_get (lp_mem X) (4224+k)) =
+        payload (mem_get (lp_mem X) (1576+k)).
+
+The first part is a kernel computation over the published final tape;
+the second transports it through `lf_window` (the 128-shifted tape
+window) and `lf_pad` (the preserved reference cells).  The pc18
+comparison loop therefore has its per-cell equality premise ready.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1095,8 +1121,9 @@ entry state of the 73-cell comparison loop.
 - The first state comparison is now closed (`selftest_state_check`).
 - The pc 11 head comparison is now closed (`selftest_head_check`).
 - The pc 15..17 setup is now closed (`selftest_loop_entry`).
-- Prove the 8-instruction pc18 loop over 73 cells using `lf_window` +
-  `lf_pad`.
+- The 73-cell equality certificate is now closed
+  (`selftest_cells_ok_final`, `frame_cell_eq`).
+- Prove the 8-instruction pc18 loop over those 73 cells.
 - Connect the resulting pc-26 state to the puts block and derive the
   published PASS output.
 - The one-step zipper bridge is now closed
