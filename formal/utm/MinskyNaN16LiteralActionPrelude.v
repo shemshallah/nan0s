@@ -2153,6 +2153,16 @@ Qed.
 Lemma pack_k_lf_false_neq3 : forall b, pack_k b false <> 3.
 Proof. intros []; cbn; discriminate. Qed.
 
+Lemma pack_k_eqb_ltb_neq3 :
+  forall x y : N, pack_k (N.eqb x y) (N.ltb x y) <> 3.
+Proof.
+  intros x y.
+  destruct (N.eqb x y) eqn:E1; destruct (N.ltb x y) eqn:E2;
+    cbn; try discriminate.
+  exfalso. apply N.eqb_eq in E1. apply N.ltb_lt in E2.
+  rewrite E1 in E2. exact (N.lt_irrefl _ E2).
+Qed.
+
 Lemma action_prelude1_safe :
   forall L j head, ActionInv L j head ->
     lp_run_safe 1 L fixture_prog_full.
@@ -2343,11 +2353,7 @@ Proof.
     rewrite (DR2_code L j head H 65 ltac:(lia)). reflexivity.
   - rewrite (DR2_pc L j head H Hmove). reflexivity.
   - apply LPInstrSide_jmp.
-    destruct (nth 3 (nth j fixture_table []) 0) as [|[|[|s]]] eqn:E;
-      try discriminate.
-    + rewrite (DR2_k_move1 L j head H E). discriminate.
-    + rewrite (DR2_k_move2 L j head H E). discriminate.
-    + exfalso. apply Hmove. reflexivity.
+    rewrite (DR2_k L j head H). apply pack_k_eqb_ltb_neq3.
 Qed.
 
 Lemma DR3_safe_move1 :
