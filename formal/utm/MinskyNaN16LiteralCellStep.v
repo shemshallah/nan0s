@@ -77,7 +77,7 @@ Proof.
   { unfold C1.
     rewrite (lp_exec_ld_regN_eq L 1 3 0) by (rewrite Hlen; lia).
     rewrite Hr3. replace (4224 + k + 0) with (4224 + k) by lia.
-    reflexivity. }
+    rewrite (ci_mem Hinv). reflexivity. }
   assert (Hhalt2 : lp_halted (C2 L) = false).
   { unfold C2. rewrite lp_exec_ld_halted. exact Hhalt1. }
   assert (Hmem2 : lp_mem (C2 L) = lp_mem Y).
