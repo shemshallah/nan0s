@@ -2292,7 +2292,8 @@ Proof.
     rewrite (DL1_code L j head H 68 ltac:(lia)). reflexivity.
   - rewrite (DL1_pc L j head H Hmove). reflexivity.
   - apply LPInstrSide_jmp.
-    pose proof (DL1_k_lt4 L j head H). lia.
+    unfold DL1. rewrite lp_exec_sub_k.
+    apply pack_k_eqb_ltb_neq3.
 Qed.
 
 Lemma DL2_safe :
