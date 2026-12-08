@@ -38,9 +38,10 @@ Lemma C4_regN_other :
     lget_regN (lp_reg (C4 L)) i = lget_regN (lp_reg L) i.
 Proof.
   intros L i H1 H2.
-  unfold C4, C3, C2, C1.
+  unfold C4, C3, C2.
   rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
   rewrite (lp_exec_ld_regN_neq (C1 L) 2 4 0 i) by lia.
+  unfold C1.
   rewrite (lp_exec_ld_regN_neq L 1 3 0 i) by lia.
   reflexivity.
 Qed.
