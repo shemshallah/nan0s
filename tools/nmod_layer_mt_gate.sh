@@ -31,12 +31,12 @@ grep -q '0x40C00000' src/tests/nmod_layer_mt_test.nas || fail "no 6.0 stack resi
 grep -q '0x42000000' src/tests/nmod_layer_mt_test.nas || fail "no 32.0 30-layer residual"
 grep -q '0x42080000' src/tests/nmod_layer_mt_test.nas || fail "no 34.0 30-layer residual"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nmod_layer_mt_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/emit.err" || fail "no word count"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || fail "assembler round-trip"
 

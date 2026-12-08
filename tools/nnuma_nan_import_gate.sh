@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 export LC_ALL=C TMPDIR="${TMPDIR:-$PWD/tmp}"
 mkdir -p "$TMPDIR"; T="$TMPDIR/nnuma_nan.$$"; mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
-awk -f tools/nmk.awk -v CMD=emit src/tests/nnuma_import_test.nas > "$T/t.nan" 2> "$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nnuma_import_test.nas > "$T/t.nan" 2> "$T/e" || {
   cat "$T/e"; exit 1; }
 timeout 60 aarch64/android/nan_cli --img "$T/t.nan" --mem 16 --steps 5000000 \
   --serial > "$T/out" 2> "$T/err" || true

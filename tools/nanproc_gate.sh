@@ -59,8 +59,8 @@ else
 fi
 [ -x "$RUNNER" ] || fail "runner not executable: $RUNNER"
 
-emit() { awk -f tools/nmk.awk -v CMD=emit "$1" > "$2" 2>"$2.emit" || fail "emit $1"; }
-check_asm() { awk -f tools/nmk.awk -v CMD=check "$1" >/dev/null 2>"$T/check.err" || fail "check $1"; }
+emit() { sh tools/nasm0_nan.sh -v CMD=emit "$1" > "$2" 2>"$2.emit" || fail "emit $1"; }
+check_asm() { sh tools/nasm0_check.sh "$1" >/dev/null 2>"$T/check.err" || fail "check $1"; }
 
 emit src/prog/nanproc_test.nas "$T/nanproc_test.nan"
 emit src/prog/ps.nas "$T/ps.nan"

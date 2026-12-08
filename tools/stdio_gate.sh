@@ -158,9 +158,9 @@ open(sys.argv[2], 'w').write(
 PY
 
 echo "stdio_gate: assemble"
-awk -f tools/nmk.awk -v CMD=emit "$T/cart.nas" > "$T/cart.nan" 2> "$T/emit.err" || {
+sh tools/nasm0_nan.sh -v CMD=emit "$T/cart.nas" > "$T/cart.nan" 2> "$T/emit.err" || {
     echo "stdio_gate: FAIL (assemble)"; cat "$T/emit.err"; exit 1; }
-awk -f tools/nmk.awk -v CMD=check "$T/cart.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/cart.nan" 2> "$T/check.err" || {
     echo "stdio_gate: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }
 grep -q 'check: 0 mismatches' "$T/check.err" || {
     echo "stdio_gate: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }

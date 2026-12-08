@@ -19,7 +19,7 @@ if [ ! -f "$STAGE" ] || [ "$STAGE" -ot "$MODEL" ]; then
 fi
 
 ( set -a; . tools/a64_smol_env.sh; set +a
-  awk -f tools/nmk.awk -v CMD=emit src/tests/a64_smol_tok_test.nas \
+  sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_smol_tok_test.nas \
     > "$T/t.nan" 2> "$T/emit.e" ) || { cat "$T/emit.e" >&2; fail emit; }
 
 t0=$(date +%s)

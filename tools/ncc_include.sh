@@ -9,7 +9,7 @@ T="${TMPDIR:-/tmp}/nccinc.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli; [ -x $CLI ] || (cd aarch64/android && make -s nan_cli)
 
 run() {
-  awk -f tools/nmk.awk -v CMD=emit "src/tests/$1.nas" > "$T/$1.nan" 2>"$T/$1.e" || {
+  sh tools/nasm0_nan.sh -v CMD=emit "src/tests/$1.nas" > "$T/$1.nan" 2>"$T/$1.e" || {
     cat "$T/$1.e"; exit 1; }
   "$CLI" --img "$T/$1.nan" --steps 50000000 --serial > "$T/$1.out" 2>"$T/$1.err" || true
 }

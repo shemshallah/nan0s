@@ -18,7 +18,7 @@ command -v "$QEMU" >/dev/null 2>&1 || { echo "la57_bank: SKIP (no $QEMU)"; exit 
 [ -f src/native/nan16_x64.nan ] || { echo "la57_bank: SKIP (no x64 GOLD)"; exit 0; }
 
 fail() { echo "la57_bank: FAIL: $*" >&2; exit 1; }
-awk -f tools/nmk.awk -v CMD=emit src/tests/addr_h5_la57.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/addr_h5_la57.nas \
   > "$T/t.nan" 2> "$T/nmk.err" || { cat "$T/nmk.err" >&2; fail "nmk"; }
 sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
   -v GUEST="$T/t.nan" -v CARTS=/dev/null \

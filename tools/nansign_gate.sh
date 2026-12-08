@@ -17,11 +17,15 @@ QEMU=${QEMU:-qemu-system-i386}
 command -v "$QEMU" >/dev/null 2>&1 || {
   echo "nansign_gate: SKIP ($QEMU absent)"; exit 0; }
 
-gawk -f tools/nmk.awk -v CMD=emit src/tools/nansign.nas > "$T/nansign.nan" 2> "$T/asm.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/tools/nansign.nas > "$T/nansign.nan" 2> "$T/asm.err" ||
   { echo "nansign_gate: FAIL (assemble)" >&2; cat "$T/asm.err" >&2; exit 1; }
-cmp -s "$T/nansign.nan" src/tools/nansign.nan ||
-  { echo "nansign_gate: FAIL (src/tools/nansign.nan is stale)" >&2;
-    diff -u src/tools/nansign.nan "$T/nansign.nan" | head -20 >&2; exit 1; }
+grep -oE '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/nansign.nan" > "$T/nansign.w"
+grep -oE '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' src/tools/nansign.nan > "$T/nansign.ref.w"
+cmp -s "$T/nansign.w" "$T/nansign.ref.w" ||
+  { echo "nansign_gate: FAIL (src/tools/nansign.nan words are stale)" >&2;
+    diff -u "$T/nansign.ref.w" "$T/nansign.w" | head -20 >&2; exit 1; }
+sh tools/nasm0_check.sh src/tools/nansign.nan 2> "$T/nansign.check" ||
+  { echo "nansign_gate: FAIL (committed comments)" >&2; cat "$T/nansign.check" >&2; exit 1; }
 
 # The committed signer image must carry the guest built from this source.
 NAN0S_IMG="$T/signer.img" NAN0S_GUEST="$PWD/src/tools/nansign.nan" \

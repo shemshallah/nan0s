@@ -12,9 +12,9 @@ T="$TMPDIR/nixsh_gate.$$"
 mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
-awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas \
   > "$T/gui.nan" 2> "$T/emit.err"
-awk -f tools/nmk.awk -v CMD=check "$T/gui.nan" 2> "$T/check.err"
+sh tools/nasm0_check.sh "$T/gui.nan" 2> "$T/check.err"
 grep -q 'check: 0 mismatches' "$T/check.err" || {
   echo "nixsh_gate: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }
 

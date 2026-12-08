@@ -35,7 +35,7 @@ T="$OUT/mkfix.$$"
 mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 ( set -a; . tools/a64_smol_env.sh; set +a
-  awk -f tools/nmk.awk -v CMD=emit src/tests/nmod_smol_load_test.nas \
+  sh tools/nasm0_nan.sh -v CMD=emit src/tests/nmod_smol_load_test.nas \
     > "$T/load.nan" 2> "$T/emit.err" ) || { cat "$T/emit.err" >&2; exit 1; }
 
 t0=$(date +%s)

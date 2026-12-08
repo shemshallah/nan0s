@@ -4,7 +4,7 @@
 # timings are the guest millisecond clock and are indicative (qemu TCG).
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/nanbench.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
-awk -f tools/nmk.awk -v CMD=emit src/tests/bench_vec_test.nas > "$T/b.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/bench_vec_test.nas > "$T/b.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
 
 check() { # file, core
   v=$(sed -n 's/^V\([0-9A-F]\{8\}\)\([0-9A-F]\{8\}\)$/\1 \2/p' "$1")

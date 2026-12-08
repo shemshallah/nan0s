@@ -9,7 +9,7 @@
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C; T="${TMPDIR:-/tmp}/fzgate.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 N=60
 CLI=aarch64/android/nan_cli; [ -x $CLI ] || (cd aarch64/android && make -s nan_cli)
-asm(){ awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/$2.lab" "$1" > "$T/$2.nan" 2>/dev/null; }
+asm(){ sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/$2.lab" "$1" > "$T/$2.nan" 2>/dev/null; }
 lab(){ awk -v k="$2" '$1==k{print $2}' "$T/$1.lab"; }
 dw(){ printf '.org %d\n7FF8_%08X_F87F\n' "$2" "$3" >> "$1"; }
 run(){ "$CLI" --img "$1" --steps 4000000000 --serial > "$1.out" 2> "$1.err"; }

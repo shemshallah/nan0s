@@ -19,7 +19,7 @@ fail() { echo "smol_portable_text: FAIL ($*)" >&2; exit 1; }
 
 cp "$MODEL" "$T/model.pad"
 truncate -s 91893248 "$T/model.pad"
-awk -f tools/nmk.awk -v CMD=emit src/tests/smol_portable_text_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/smol_portable_text_test.nas \
   > "$T/t.nan" 2> "$T/emit.e" || { cat "$T/emit.e" >&2; fail emit; }
 
 t0=$(date +%s)

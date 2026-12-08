@@ -22,14 +22,14 @@ trap 'rm -rf "$T"' EXIT INT TERM
 fail() { echo "ncscale: FAIL ($1)"; exit 1; }
 
 # ---------------------------------------------------------------- NaN image
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels.txt" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels.txt" \
   src/tests/ncscale_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
   cat "$T/emit.err"; fail "emit"; }
 WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ -n "$WORDS" ] || fail "no word count"
 [ "$WORDS" -le 28672 ] || fail "image $WORDS words overlaps the 0x7000 stack"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err"
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err"
 grep -q '^check: 0 mismatches$' "$T/check.err" || {
   cat "$T/check.err"; fail "nmk check"; }
 

@@ -36,7 +36,7 @@ if ! make -s -C aarch64/android nan_cli 2> "$T/make.err"; then
   fi
 fi
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nansched_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nansched_test.nas \
   > "$T/sched.nan" 2> "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err")
 [ -n "$WORDS" ] || { echo "nansched: FAIL (no word count)"; exit 1; }
@@ -45,7 +45,7 @@ WORDS=$(sed -n 's/^words //p' "$T/emit.err")
 [ "$WORDS" -lt 131072 ] || {
   echo "nansched: FAIL (image $WORDS words exceeds the process code region)"; exit 1; }
 
-awk -f tools/nmk.awk -v CMD=check "$T/sched.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/sched.nan" 2> "$T/check.err" || {
   echo "nansched: FAIL (nmk check)"; cat "$T/check.err"; exit 1; }
 grep -q 'check: 0 mismatches' "$T/check.err" || {
   echo "nansched: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }

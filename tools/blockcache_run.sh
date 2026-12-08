@@ -31,7 +31,7 @@ awk -v SRC="$SRC" 'BEGIN {
   }
   print "\""
 }' > "$W/stage.nas"
-awk -f tools/nmk.awk -v CMD=emit "$W/stage.nas" > "$W/stage.nan" 2>"$W/nmk.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit "$W/stage.nas" > "$W/stage.nan" 2>"$W/nmk.err" ||
   { cat "$W/nmk.err" >&2; exit 1; }
 
 awk '{

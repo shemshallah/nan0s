@@ -29,7 +29,7 @@ cmp -s "$T/plan.nas" src/tests/.a64_native_plan.nas || {
   fail "native plan fixture"; }
 
 ( set -a; . tools/a64_smol_env.sh; set +a
-  awk -f tools/nmk.awk -v CMD=emit src/tests/a64_smol_native_fwd_test.nas \
+  sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_smol_native_fwd_test.nas \
     > "$T/t.nan" 2> "$T/emit.e" ) || { cat "$T/emit.e" >&2; fail emit; }
 grep -q '^words ' "$T/emit.e" || fail "no word count"
 

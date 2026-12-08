@@ -12,7 +12,7 @@ mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 command -v qemu-system-i386 >/dev/null 2>&1 || { echo "ndbg_img: qemu-system-i386 missing"; exit 1; }
 
-awk -f tools/nmk.awk -v CMD=emit src/dbg/n16dbg.nas > "$T/guest.nan" 2>"$T/asm.err" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/dbg/n16dbg.nas > "$T/guest.nan" 2>"$T/asm.err" || {
   cat "$T/asm.err"; echo "ndbg_img: ASSEMBLY FAIL"; exit 1;
 }
 sh tools/mkimg_nan_compat.sh -v NOTOC=1 \

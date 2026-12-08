@@ -31,12 +31,12 @@ grep -q '0x7FC00000' src/tests/nq4k_test.nas || fail "no 256-boundary NaN"
 grep -q '0xBF800000' src/tests/nq4k_test.nas || fail "no negative min case"
 grep -q '36 words' src/tests/nq4k_test.nas || fail "no super-block layout note"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nq4k_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/emit.err" || fail "no word count"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || fail "assembler round-trip"
 

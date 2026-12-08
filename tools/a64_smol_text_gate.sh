@@ -32,7 +32,7 @@ fi
 
 ( set -a; . tools/a64_smol_env.sh; set +a
   SMOL_STAGE_B=0x09400000 SMOL_STAGE_W=0x02500000 \
-  awk -f tools/nmk.awk -v CMD=emit src/tests/a64_smol_text_test.nas \
+  sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_smol_text_test.nas \
     > "$T/t.nan" 2> "$T/emit.e" ) || { cat "$T/emit.e" >&2; fail emit; }
 
 t0=$(date +%s)

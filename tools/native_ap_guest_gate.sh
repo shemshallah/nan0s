@@ -26,7 +26,7 @@ CLI64=qemu-system-x86_64
 command -v "$CLI32" >/dev/null 2>&1 || { echo "native_ap_guest: SKIP (no i386 qemu)"; exit 0; }
 command -v "$CLI64" >/dev/null 2>&1 || { echo "native_ap_guest: SKIP (no x86_64 qemu)"; exit 0; }
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/smp_ap_guest_test.nas > "$T/test.nan" 2> "$T/e" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/smp_ap_guest_test.nas > "$T/test.nan" 2> "$T/e" ||
   { cat "$T/e" >&2; exit 1; }
 
 build() { # gold out

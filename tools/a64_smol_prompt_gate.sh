@@ -22,7 +22,7 @@ sed -i 's/^smol_plan_src:/smol_native_plan_src:/' "$T/plan.nas"
 cmp -s "$T/plan.nas" src/tests/.a64_native_plan.nas || fail "stale native plan fixture"
 
 ( set -a; . tools/a64_smol_env.sh; set +a
-  awk -f tools/nmk.awk -v CMD=emit src/tests/a64_smol_prompt_test.nas \
+  sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_smol_prompt_test.nas \
     > "$T/t.nan" 2> "$T/emit.e" ) || { cat "$T/emit.e" >&2; fail emit; }
 
 A64_CPU=${A64_CPU:-max} A64_MEM=512M \

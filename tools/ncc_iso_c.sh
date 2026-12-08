@@ -9,7 +9,7 @@ T="${TMPDIR:-/tmp}/ncciso.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli; [ -x $CLI ] || (cd aarch64/android && make -s nan_cli)
 fail=0
 for n in lang uchar wstdio c11lib; do
-  awk -f tools/nmk.awk -v CMD=emit "src/tests/ncc_iso_${n}_test.nas" > "$T/$n.nan" 2>"$T/e" || {
+  sh tools/nasm0_nan.sh -v CMD=emit "src/tests/ncc_iso_${n}_test.nas" > "$T/$n.nan" 2>"$T/e" || {
     echo "ncc_iso_c: FAIL $n (assemble)"; cat "$T/e"; exit 1; }
   "$CLI" --img "$T/$n.nan" --steps 200000000 --serial > "$T/out" 2>"$T/err" || true
   sed -e 's/^\[nan_cli\].*$//' -e '/^$/d' "$T/out" > "$T/got"

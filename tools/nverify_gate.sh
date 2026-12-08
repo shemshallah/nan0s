@@ -31,14 +31,14 @@ sha()  { sha256sum "$1" | awk '{print $1}'; }
 same() { cmp -s "$1" "$2" || fail "$3"; }
 
 emit_nmk() {
-  if ! awk -f tools/nmk.awk -v CMD=emit "$1" > "$2" 2>"$2.err"; then
+  if ! sh tools/nasm0_nan.sh -v CMD=emit "$1" > "$2" 2>"$2.err"; then
     cat "$2.err" >&2
     fail "nmk failed on $1"
   fi
 }
 
 emit_nmk_labels() {
-  if ! awk -f tools/nmk.awk -v CMD=emit -v LABELS="$3" "$1" > "$2" 2>"$2.err"; then
+  if ! sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$3" "$1" > "$2" 2>"$2.err"; then
     cat "$2.err" >&2
     fail "nmk failed on $1"
   fi
@@ -49,7 +49,7 @@ echo "== 1. reproducible nmk emission =="
 emit_nmk src/tests/xlate64_test.nas "$T/xt1.nan"
 emit_nmk src/tests/xlate64_test.nas "$T/xt2.nan"
 if ! env -i PATH="$PATH" LC_ALL=C TZ=UTC SOURCE_DATE_EPOCH=1 \
-     gawk -f tools/nmk.awk -v CMD=emit src/tests/xlate64_test.nas \
+     sh tools/nasm0_nan.sh -v CMD=emit src/tests/xlate64_test.nas \
      > "$T/xt3.nan" 2>"$T/xt3.err"; then
   cat "$T/xt3.err" >&2
   fail "scrubbed-environment nmk failed"

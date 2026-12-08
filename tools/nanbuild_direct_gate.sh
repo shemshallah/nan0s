@@ -23,7 +23,7 @@ fail() { echo "nanbuild_direct: FAIL: $*" >&2; exit 1; }
 PSZ=$(stat -c %s build/nan0s.img)
 
 # Builder guest and signed builder image.
-awk -f tools/nmk.awk -v CMD=emit src/tests/nanbuild_direct.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nanbuild_direct.nas \
   > "$T/direct.nan" 2> "$T/nmk.err" || { cat "$T/nmk.err" >&2; fail "nmk"; }
 sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
   -v GUEST="$T/direct.nan" -v CARTS=/dev/null \

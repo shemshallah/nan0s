@@ -35,14 +35,14 @@ trap 'rm -rf "$T"' EXIT INT TERM
 TIMEOUT=${NANSMP_TIMEOUT:-90}
 
 # ---------------------------------------------------------------- NaN image
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels.txt" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels.txt" \
   src/tests/nansmp_test.nas > "$T/test.nan" 2> "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ -n "$WORDS" ] || { echo "nansmp: FAIL (no word count)"; cat "$T/emit.err"; exit 1; }
 # Guest data starts at word 0x8000; code must stay below it.
 [ "$WORDS" -le 32768 ] || { echo "nansmp: FAIL (image $WORDS words overlaps guest data)"; exit 1; }
 
-awk -f tools/nmk.awk -v CMD=check "$T/test.nan" 2> "$T/check.err"
+sh tools/nasm0_check.sh "$T/test.nan" 2> "$T/check.err"
 grep -q '^check: 0 mismatches$' "$T/check.err" || {
   echo "nansmp: FAIL (nmk check)"; cat "$T/check.err"; exit 1; }
 

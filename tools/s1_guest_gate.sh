@@ -15,7 +15,7 @@ run_guest() {
   name=$1; src=$2; script=${3:-}
   script_arg=""
   [ -n "$script" ] && script_arg="--guest-script $script"
-  awk -f tools/nmk.awk -v CMD=emit "$src" > "$T/$name.nan" 2>"$T/$name.asm"
+  sh tools/nasm0_nan.sh -v CMD=emit "$src" > "$T/$name.nan" 2>"$T/$name.asm"
   words=$(awk '{
     line=$0; sub(/;.*/, "", line); gsub(/^[ \t]+|[ \t]+$/, "", line)
     n=split(line, a, "_")

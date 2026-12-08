@@ -24,7 +24,7 @@ asm_one() { # src out.bin
     }
     print "\""
   }' > "$STAGE"
-  awk -f tools/nmk.awk -v CMD=emit "$STAGE" > "$T/h.nan"
+  sh tools/nasm0_nan.sh -v CMD=emit "$STAGE" > "$T/h.nan"
   rm -f "$STAGE"
 
   # Fast development path: the adapter runs the same nasm1 NaN program.  The

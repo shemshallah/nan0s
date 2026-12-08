@@ -11,7 +11,7 @@ if [ ! -f "$STAGE" ]; then
 fi
 ( set -a; . tools/a64_smol_env.sh; set +a
   SMOL_STAGE_B=0x09400000 SMOL_STAGE_W=0x02500000 \
-  awk -f tools/nmk.awk -v CMD=emit src/tests/a64_ntok_vocab_test.nas \
+  sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_ntok_vocab_test.nas \
     > "$T/t.nan" 2> "$T/emit.e" ) || { cat "$T/emit.e" >&2; exit 1; }
 A64_CPU=max A64_MEM=1G A64_LOAD="$STAGE,0x56800000" \
   TMPDIR="$T" timeout 300 sh tools/a64_run.sh "$T/t.nan" 260 > "$T/out" 2>/dev/null || true

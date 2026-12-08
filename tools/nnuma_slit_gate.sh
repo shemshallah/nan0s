@@ -15,7 +15,7 @@ cat src/tests/nnuma_qemu_dump.txt src/tests/nnuma_slit_dump.txt > "$T/ext_dump.t
 sh tools/acpi_nan.sh "$T/ext_dump.txt" "$EXT" || {
   echo "nnuma_slit: FAIL (fixture)"; exit 1; }
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nnuma_slit_test.nas > "$T/t.nan" 2> "$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nnuma_slit_test.nas > "$T/t.nan" 2> "$T/e" || {
   echo "nnuma_slit: FAIL (assemble)"; cat "$T/e"; exit 1; }
 
 timeout 60 aarch64/android/nan_cli --img "$T/t.nan" --mem 16 --steps 8000000 \

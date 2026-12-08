@@ -8,7 +8,7 @@ T="$TMPDIR/addr_h.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT INT TERM
 CLI32=qemu-system-i386; CLI64=qemu-system-x86_64
 command -v "$CLI32" >/dev/null 2>&1 || { echo "addr_h: SKIP (no i386 qemu)"; exit 0; }
 command -v "$CLI64" >/dev/null 2>&1 || { echo "addr_h: SKIP (no x86_64 qemu)"; exit 0; }
-awk -f tools/nmk.awk -v CMD=emit src/tests/addr_h_test.nas > "$T/t.nan" 2> "$T/e" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/addr_h_test.nas > "$T/t.nan" 2> "$T/e" ||
   { cat "$T/e" >&2; exit 1; }
 build() { g=$1; out=$2
   LC_ALL=C sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$g" -v GUEST="$T/t.nan" \

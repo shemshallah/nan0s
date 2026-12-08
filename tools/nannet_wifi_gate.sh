@@ -2,7 +2,7 @@
 # NANNET M2 gate: WiFi state machine, fixture scan list, config apply/rollback.
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/wifi.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
-awk -f tools/nmk.awk -v CMD=emit src/nannet/wifi_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/nannet/wifi_test.nas \
     > "$T/w.nan" 2>"$T/err"
 aarch64/android/nan_cli --img "$T/w.nan" --steps 4000000 --serial \
     > "$T/out" 2>/dev/null

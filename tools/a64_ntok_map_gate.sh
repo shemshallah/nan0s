@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 T="${TMPDIR:-/tmp}/ntokmap.$$"; mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 set -a; . tools/a64_smol_env.sh; set +a
-SMOL_TOKTAB=0x00030000 awk -f tools/nmk.awk -v CMD=emit src/tests/a64_ntok_map_test.nas > "$T/map.nan" 2>"$T/emit.err" || { cat "$T/emit.err"; exit 1; }
+SMOL_TOKTAB=0x00030000 sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_ntok_map_test.nas > "$T/map.nan" 2>"$T/emit.err" || { cat "$T/emit.err"; exit 1; }
 A64_CPU=max A64_MEM=512M TMPDIR="$T" timeout 60 sh tools/a64_run.sh "$T/map.nan" 45 > "$T/out" 2>/dev/null || true
 python3 - "$T/out" <<'PY'
 import sys

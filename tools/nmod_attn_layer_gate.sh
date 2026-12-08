@@ -28,12 +28,12 @@ grep -q '0x314C414E' src/tests/nmod_attn_layer_test.nas || fail "no NAL1 context
 grep -q '0x40400000' src/tests/nmod_attn_layer_test.nas || fail "no 3.0 residual"
 grep -q '0x40A00000' src/tests/nmod_attn_layer_test.nas || fail "no 5.0 residual"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nmod_attn_layer_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/emit.err" || fail "no word count"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || fail "assembler round-trip"
 

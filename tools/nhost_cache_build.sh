@@ -33,7 +33,7 @@ command -v clang >/dev/null 2>&1 || { echo "nhost_cache: clang required" >&2; ex
 command -v ld.lld >/dev/null 2>&1 || { echo "nhost_cache: ld.lld required" >&2; exit 1; }
 
 echo "nhost_cache: building $KEY"
-awk -f tools/nmk.awk -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan"
 grep -E '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/nhost.nan" |
   sed 's/[[:space:]].*//' | awk '{print ".raw "$0}' > "$T/nhost_words.nas"
 N=$(grep -c '^\.raw ' "$T/nhost_words.nas")
@@ -43,7 +43,7 @@ N=$(grep -c '^\.raw ' "$T/nhost_words.nas")
 sed "s/@CACHE_N@/$N/" src/prog/nhost_cache.nas > "$T/gen.nas"
 X64_R=32768 X64_XPC=32980 X64_FLAGM=32832 X64_MASK=32960 \
 X64_HALT=32984 X64_TRAP=32988 X64_V=8192 \
-  awk -f tools/nmk.awk -v CMD=emit "$T/gen.nas" > "$T/gen.nan"
+  sh tools/nasm0_nan.sh -v CMD=emit "$T/gen.nas" > "$T/gen.nan"
 
 timeout 600 "$NAN_CLI" --img "$T/gen.nan" --mem 64 --steps 500000000 --serial \
   --dump-bytes "0x100000:$((N * 512)):$T/nhost.cache" > "$T/gen.out1" 2>"$T/gen.err1" || true

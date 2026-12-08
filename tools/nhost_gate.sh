@@ -16,7 +16,7 @@ trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli
 [ -x "$CLI" ] || { echo "nhost_gate: SKIP (nan_cli absent)"; exit 0; }
 
-awk -f tools/nmk.awk -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan" 2>"$T/nhost.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan" 2>"$T/nhost.err" ||
   { cat "$T/nhost.err" >&2; exit 1; }
 
 # Bundle the nrun_test include tree: tests/nrun_test.nas -> tools/n16i.nas,
@@ -38,7 +38,7 @@ timeout 180 "$CLI" --img "$T/nhost.nan" --disk "$T/bundle.img" --mem 64 \
 grep -q '^;END .* err=00000000' "$T/nhost.out" ||
   { echo "nhost_gate: FAIL (nhost errors)"; tail -3 "$T/nhost.out"; exit 1; }
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nrun_test.nas > "$T/nmk.nan" 2>"$T/nmk.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nrun_test.nas > "$T/nmk.nan" 2>"$T/nmk.err" ||
   { cat "$T/nmk.err" >&2; exit 1; }
 grep -E '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/nhost.out" |
   sed 's/[[:space:]].*//' > "$T/nhost.words"
@@ -84,7 +84,7 @@ timeout 600 "$CLI" --img "$T/nhost.nan" --disk "$T/guest.img" --mem 128 \
 grep -q '^;END .* err=00000000' "$T/guest.out" ||
   { echo "nhost_gate: FAIL (full guest errors)"; tail -3 "$T/guest.out"; exit 1; }
 
-awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > "$T/guest.nmk" 2> "$T/guest.nmk.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas > "$T/guest.nmk" 2> "$T/guest.nmk.err" ||
   { cat "$T/guest.nmk.err" >&2; exit 1; }
 grep -E '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/guest.out" |
   sed 's/[[:space:]].*//' > "$T/guest.nhost.words"

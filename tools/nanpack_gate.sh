@@ -17,11 +17,15 @@ command -v "$QEMU" >/dev/null 2>&1 || {
   echo "nanpack_gate: SKIP ($QEMU absent)"; exit 0; }
 
 # The committed bootstrap must be reproducible from its source.
-gawk -f tools/nmk.awk -v CMD=emit src/tools/nanpack.nas > "$T/nanpack.nan" 2> "$T/asm.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/tools/nanpack.nas > "$T/nanpack.nan" 2> "$T/asm.err" ||
   { echo "nanpack_gate: FAIL (nanpack.nas does not assemble)" >&2; cat "$T/asm.err" >&2; exit 1; }
-cmp -s "$T/nanpack.nan" src/tools/nanpack.nan ||
-  { echo "nanpack_gate: FAIL (src/tools/nanpack.nan is stale)" >&2;
-    diff -u src/tools/nanpack.nan "$T/nanpack.nan" | head -20 >&2; exit 1; }
+grep -oE '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/nanpack.nan" > "$T/nanpack.w"
+grep -oE '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' src/tools/nanpack.nan > "$T/nanpack.ref.w"
+cmp -s "$T/nanpack.w" "$T/nanpack.ref.w" ||
+  { echo "nanpack_gate: FAIL (src/tools/nanpack.nan words are stale)" >&2;
+    diff -u "$T/nanpack.ref.w" "$T/nanpack.w" | head -20 >&2; exit 1; }
+sh tools/nasm0_check.sh src/tools/nanpack.nan 2> "$T/nanpack.check" ||
+  { echo "nanpack_gate: FAIL (committed comments)" >&2; cat "$T/nanpack.check" >&2; exit 1; }
 
 # Expected body straight from the reference packer.
 expect() { # GUEST OUT

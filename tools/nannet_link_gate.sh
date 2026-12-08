@@ -2,7 +2,7 @@
 # NANNET direct-API gate: link state, bounds, addr/route/DNS, longest-prefix.
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/link.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
-awk -f tools/nmk.awk -v CMD=emit src/nannet/link_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/nannet/link_test.nas \
     > "$T/l.nan" 2>"$T/err"
 aarch64/android/nan_cli --img "$T/l.nan" --steps 3000000 --serial \
     > "$T/out" 2>/dev/null

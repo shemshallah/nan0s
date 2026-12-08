@@ -23,9 +23,9 @@ if [ -z "$RUNNER" ]; then
 fi
 [ -x "$RUNNER" ] || { echo "nfs2_extra: FAIL runner not executable: $RUNNER"; exit 1; }
 
-gawk -f tools/nmk.awk -v CMD=emit src/tests/nfs2_extra_test.nas > "$T/nfs2.nan" 2> "$T/emit.err" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nfs2_extra_test.nas > "$T/nfs2.nan" 2> "$T/emit.err" || {
     echo "nfs2_extra: FAIL assemble"; cat "$T/emit.err"; exit 1; }
-gawk -f tools/nmk.awk -v CMD=check "$T/nfs2.nan" >/dev/null 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/nfs2.nan" >/dev/null 2> "$T/check.err" || {
     echo "nfs2_extra: FAIL check"; cat "$T/check.err"; exit 1; }
 "$RUNNER" --img "$T/nfs2.nan" --mem 64 --steps 500000 --serial > "$T/out" 2> "$T/run.err" || true
 tr -d '\r' < "$T/out" > "$T/out.norm"

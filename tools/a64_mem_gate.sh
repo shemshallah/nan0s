@@ -16,7 +16,7 @@ import sys
 b=b'GGUF'+b'\0'*4
 open(sys.argv[1],'wb').write(b'\0\0'+b[:4]+b'\0\0')
 PY
-awk -f tools/nmk.awk -v CMD=emit src/tests/a64_mem_test.nas > "$T/t.nan" 2> "$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_mem_test.nas > "$T/t.nan" 2> "$T/e" || {
   cat "$T/e" >&2; fail "nmk emit"; }
 A64_CPU=${A64_CPU:-max} A64_MEM=512M A64_LOAD="$T/pre.bin,0x4C000000" \
   TMPDIR="$T" timeout 60 sh tools/a64_run.sh "$T/t.nan" 20 > "$T/out" 2> "$T/err" || true

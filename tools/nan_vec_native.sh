@@ -5,7 +5,7 @@ command -v qemu-system-i386 >/dev/null 2>&1 || { echo "nan_vec_native: SKIP (no 
 CPUARG=""
 if [ -n "$QEMU_CPU" ]; then CPUARG="-cpu $QEMU_CPU"; fi
 T="${TMPDIR:-/tmp}/nanvecn.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
-awk -f tools/nmk.awk -v CMD=emit src/tests/vec512_native_test.nas > "$T/t.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/vec512_native_test.nas > "$T/t.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
 sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/t.nan" \
      -v CARTS=/dev/null -v OUTB="$T/b.bin" -v OUTG="$T/g.bin" 2>"$T/m.err"
 cat "$T/b.bin" "$T/g.bin" > "$T/t.img"; truncate -s 1474560 "$T/t.img"; sh tools/manifest_build.sh "$T/t.img"

@@ -29,7 +29,7 @@ oref=$(SMOL_Q8=1 "$T/oracle" "$MODEL" 1,260,28,1000 2>/dev/null | grep -o 'T[0-9
 [ "$oref" = "T00000018" ] || fail "oracle reference $oref"
 
 ( set -a; . tools/a64_smol_env.sh; set +a
-  awk -f tools/nmk.awk -v CMD=emit src/tests/a64_smol_seq_test.nas \
+  sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_smol_seq_test.nas \
     > "$T/t.nan" 2> "$T/emit.e" ) || { cat "$T/emit.e" >&2; fail emit; }
 grep -q '^words ' "$T/emit.e" || fail "no word count"
 

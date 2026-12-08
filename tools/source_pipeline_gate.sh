@@ -26,7 +26,7 @@ NHOST_CACHE_LIMIT=120 sh tools/nhost_cache_run.sh "$MAIN" "$T/guest.out" ||
   fail "nhost cache emit"
 grep -aE '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/guest.out" |
   sed 's/[[:space:]].*//' > "$T/guest.words"
-awk -f tools/nmk.awk -v CMD=emit "$MAIN" > "$T/ref.nan" 2> "$T/ref.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit "$MAIN" > "$T/ref.nan" 2> "$T/ref.err" ||
   { cat "$T/ref.err" >&2; fail "nmk reference"; }
 grep -aE '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/ref.nan" |
   sed 's/[[:space:]].*//' > "$T/ref.words"

@@ -8,7 +8,7 @@ command -v qemu-system-x86_64 >/dev/null 2>&1 || { echo "qgate64putc: SKIP (no q
 T="${TMPDIR:-/tmp}/qgate64putc.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 
 # 1. NaN translator emits the block.
-awk -f tools/nmk.awk -v CMD=emit src/tests/xlate64_putc.nas > "$T/t.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/xlate64_putc.nas > "$T/t.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
 ./aarch64/android/nan_cli --img "$T/t.nan" --mem 16 --steps 100000 --serial --peek 0x4000:400 > "$T/peek" 2>/dev/null || true
 python3 - "$T/peek" "$T/block64.bin" <<'PY'
 import sys

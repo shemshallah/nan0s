@@ -12,7 +12,7 @@ command -v qemu-system-x86_64 >/dev/null 2>&1 || { echo "qgate64abi: SKIP"; exit
 
 T="${TMPDIR:-$PWD/tmp}/qgate64abi.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/xlate64_abi.nas > "$T/t.nan" 2>"$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/xlate64_abi.nas > "$T/t.nan" 2>"$T/e" || {
   cat "$T/e"; exit 1; }
 ./aarch64/android/nan_cli --img "$T/t.nan" --mem 16 --steps 200000 --serial \
   --peek 0x8000:8192 > "$T/peek" 2>/dev/null || true

@@ -11,7 +11,7 @@ T="$TMPBASE/a64_q8.$$"
 mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 fail() { echo "a64_q8: FAIL ($*)" >&2; exit 1; }
-awk -f tools/nmk.awk -v CMD=emit src/tests/a64_q8_test.nas > "$T/t.nan" 2> "$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_q8_test.nas > "$T/t.nan" 2> "$T/e" || {
   cat "$T/e" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/e" || fail "no word count"
 A64_CPU=${A64_CPU:-max} A64_MEM=512M TMPDIR="$T" timeout 90 \

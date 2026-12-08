@@ -79,7 +79,7 @@ run_native() {
   echo "native_nhost_gate: native run $((end - start))s" >&2
 }
 
-awk -f tools/nmk.awk -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan" 2> "$T/emit.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan" 2> "$T/emit.err" ||
   { cat "$T/emit.err" >&2; exit 1; }
 
 # Phase 1: self-host fixed point.
@@ -99,7 +99,7 @@ if [ "${NHOST_NATIVE_FULL:-0}" = 1 ]; then
   make_bundle src/gui/gui_sched_boot.nas "$T/guest.bundle"
   run_native "$T/guest.bundle" 3600 "$T/guest.com"
   words "$T/guest.com" > "$T/guest.words"
-  awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > "$T/nmk.nan" 2> "$T/nmk.err" ||
+  sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas > "$T/nmk.nan" 2> "$T/nmk.err" ||
     { cat "$T/nmk.err" >&2; exit 1; }
   words "$T/nmk.nan" > "$T/nmk.words"
   cmp -s "$T/guest.words" "$T/nmk.words" ||

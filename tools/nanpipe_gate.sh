@@ -8,7 +8,7 @@ trap 'rm -rf "$T"' EXIT
 RUNNER=${NANPIPE_RUNNER:-tools/s1_runner.sh}
 STEPS=${NANPIPE_STEPS:-10000000}
 MEM=${NANPIPE_MEM:-16}
-awk -f tools/nmk.awk -v CMD=emit src/tests/nanpipe_test.nas > "$T/p.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nanpipe_test.nas > "$T/p.nan"
 "$RUNNER" --img "$T/p.nan" --mem "$MEM" --steps "$STEPS" --serial \
     > "$T/out" 2> "$T/err" || true
 if ! grep -qx 'PASS' "$T/out"; then

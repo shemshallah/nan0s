@@ -11,7 +11,7 @@ grep -q 'TCC_TARGET_NAN16' "$TT/config.h" || \
   sed -i 's/TCC_TARGET_RISCV64 || TCC_TARGET_C67)/TCC_TARGET_RISCV64 || TCC_TARGET_C67 || TCC_TARGET_NAN16)/' "$TT/config.h"
 [ -f "$TT/tccdefs_.h" ] || (cd "$TT" && $CC -DC2STR conftest.c -o c2str.exe && ./c2str.exe include/tccdefs.h tccdefs_.h)
 $CC -std=gnu99 -O2 -DTCC_TARGET_NAN16 -DONE_SOURCE -I"$TT" "$TT/tcc.c" -o "$T/tcc_nan16" -lm -ldl
-awk -f tools/nmk.awk -v CMD=emit src/tests/cbare_fs_stub.nas > "$T/blob.nan" 2>"$T/blob.err"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/cbare_fs_stub.nas > "$T/blob.nan" 2>"$T/blob.err"
 python3 - "$T/blob.nan" "$T/blob.bin" <<'PY'
 import re, sys
 W = 0x10000

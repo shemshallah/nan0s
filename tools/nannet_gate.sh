@@ -3,7 +3,7 @@
 # restore-on-parse-failure, link up/down, address del/add.
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/netcfg.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
-awk -f tools/nmk.awk -v CMD=emit src/nannet/nannet_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/nannet/nannet_test.nas \
     > "$T/n.nan" 2>"$T/err"
 aarch64/android/nan_cli --img "$T/n.nan" --steps 3000000 --serial \
     > "$T/out" 2>/dev/null

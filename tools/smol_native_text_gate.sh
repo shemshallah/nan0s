@@ -30,7 +30,7 @@ cmp -s "$T/plan.nas" src/tests/.a64_native_plan.nas || fail "stale native plan f
 python3 tools/mk_smol_stage.py "$MODEL" "$T/stage_meta.bin" 0x200000 \
   >/dev/null || fail stage
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/a64_smol_text_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_smol_text_test.nas \
   > "$T/text.nan" 2> "$T/emit.e" || { cat "$T/emit.e" >&2; fail emit; }
 
 t0=$(date +%s)

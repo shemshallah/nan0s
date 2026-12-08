@@ -28,12 +28,12 @@ grep -q '0x31594C4E' src/tests/nmod_layer1_test.nas || fail "no NLY1 context"
 grep -q '0x40400000' src/tests/nmod_layer1_test.nas || fail "no 3.0 expected"
 grep -q '0x40800000' src/tests/nmod_layer1_test.nas || fail "no 4.0 expected"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nmod_layer1_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/emit.err" || fail "no word count"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || fail "assembler round-trip"
 

@@ -11,7 +11,7 @@ RUNNER=${NANFS_META_RUNNER:-tools/s1_runner.sh}
 STEPS=${NANFS_META_STEPS:-10000000}
 MEM=${NANFS_META_MEM:-16}
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nanfs_meta_test.nas > "$T/meta.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nanfs_meta_test.nas > "$T/meta.nan"
 "$RUNNER" --img "$T/meta.nan" --mem "$MEM" --steps "$STEPS" --serial \
     > "$T/out" 2> "$T/err" || true
 if ! grep -qx 'PASS' "$T/out"; then

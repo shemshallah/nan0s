@@ -11,7 +11,7 @@ T="$TMPBASE/a64_gen.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 fail() { echo "a64_gen: FAIL ($*)" >&2; exit 1; }
 run() {
   name=$1; src=$2; load=$3
-  awk -f tools/nmk.awk -v CMD=emit "$src" > "$T/$name.nan" 2> "$T/$name.e" || {
+  sh tools/nasm0_nan.sh -v CMD=emit "$src" > "$T/$name.nan" 2> "$T/$name.e" || {
     cat "$T/$name.e" >&2; fail "$name emit"; }
   A64_CPU=${A64_CPU:-max} A64_MEM=512M A64_LOAD="$load" \
     TMPDIR="$T/$name" timeout 60 sh tools/a64_run.sh "$T/$name.nan" 40 > "$T/$name.out" 2> "$T/$name.err" || true

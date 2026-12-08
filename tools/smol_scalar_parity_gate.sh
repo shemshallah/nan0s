@@ -40,7 +40,7 @@ run() { # run NAME NAN STEPS DUMPBYTES -> guest serial in $T/NAME.out
 }
 
 # 1. single-token scalar forward through all 30 layers.
-awk -f tools/nmk.awk -v CMD=emit src/tests/smol_scalar_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/smol_scalar_test.nas \
   > "$T/scalar_all.nan" 2> "$T/all.e" || { cat "$T/all.e" >&2; fail emit; }
 run all "$T/scalar_all.nan" 20000000000 ""
 got=$(head -1 "$T/all.out" | tr -d '\r')
@@ -49,7 +49,7 @@ got=$(head -1 "$T/all.out" | tr -d '\r')
 printf 'smol_scalar_parity: top1 %s = oracle\n' "$got"
 
 # 2. layer-0 hidden state after GQA + MLP vs oracle stage=2.
-awk -f tools/nmk.awk -v CMD=emit src/tests/smol_scalar_layer0_dump.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/smol_scalar_layer0_dump.nas \
   > "$T/scalar_l0.nan" 2> "$T/l0.e" || { cat "$T/l0.e" >&2; fail emit; }
 "$T/oracle" "$MODEL" 1 "$T/o_logits.bin" 1 "$T/o_l0.bin" 2 >/dev/null
 run l0 "$T/scalar_l0.nan" 3000000000 \
@@ -58,7 +58,7 @@ cmp -s "$T/o_l0.bin" "$T/s_l0.bin" || fail "layer-0 hidden state differs"
 printf 'smol_scalar_parity: layer-0 X bit-exact vs oracle stage=2\n'
 
 # 3. q/kt/vt/context vs oracle stage=4, direct QBUF..CTXB dump.
-awk -f tools/nmk.awk -v CMD=emit src/tests/smol_scalar_gqa_dump.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/smol_scalar_gqa_dump.nas \
   > "$T/scalar_gqa.nan" 2> "$T/gqa.e" || { cat "$T/gqa.e" >&2; fail emit; }
 "$T/oracle" "$MODEL" 1 "$T/o_logits2.bin" 1 "$T/o_gqa.bin" 4 >/dev/null
 run gqa "$T/scalar_gqa.nan" 3000000000 \
@@ -80,7 +80,7 @@ print('smol_scalar_parity: q/kt/vt/context bit-exact vs oracle stage=4')
 PY
 
 # 4. incremental prefill/decode: greedy top-1 after each prompt token.
-awk -f tools/nmk.awk -v CMD=emit src/tests/smol_scalar_prefill_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/smol_scalar_prefill_test.nas \
   > "$T/scalar_prefill.nan" 2> "$T/prefill.e" || {
     cat "$T/prefill.e" >&2; fail emit; }
 run prefill "$T/scalar_prefill.nan" 20000000000 ""

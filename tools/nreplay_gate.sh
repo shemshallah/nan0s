@@ -70,7 +70,7 @@ if ! make -s -C aarch64/android nan_cli 2> "$T/make.err"; then
   fi
 fi
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nreplay_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2
     fail "nmk emit"
@@ -78,7 +78,7 @@ awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
 WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ -n "$WORDS" ] || fail "no word count"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2
   fail "nmk check"
 }

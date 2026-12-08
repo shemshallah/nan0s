@@ -3,7 +3,7 @@
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 command -v qemu-system-x86_64 >/dev/null 2>&1 || { echo "qgate64port: SKIP"; exit 0; }
 T="${TMPDIR:-$PWD/tmp}/qgate64port.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
-awk -f tools/nmk.awk -v CMD=emit src/tests/xlate64_port.nas > "$T/t.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/xlate64_port.nas > "$T/t.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
 ./aarch64/android/nan_cli --img "$T/t.nan" --mem 16 --steps 100000 --serial --peek 0x4000:512 > "$T/peek" 2>/dev/null || true
 python3 - "$T/peek" "$T/block.bin" <<'PY'
 import sys

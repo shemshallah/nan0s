@@ -41,14 +41,14 @@ grep -q 'NOBJ_TAB' src/tests/nanobj_cow_test.nas || fail "no free-slot proof"
 grep -q 'NOBJ_G_NEWCAP' src/lib/nanobj.nas || fail "no COW child handle"
 grep -q 'NOBJ_G_DSTENT' src/lib/nanobj.nas || fail "no COW destination entry"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nanobj_cow_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ -n "$WORDS" ] || fail "no word count"
 [ "$WORDS" -lt 28672 ] || fail "image $WORDS words reaches the stack"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || fail "assembler round-trip"
 

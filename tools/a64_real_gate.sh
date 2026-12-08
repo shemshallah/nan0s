@@ -16,7 +16,7 @@ fail() { echo "a64_real: FAIL ($*)" >&2; exit 1; }
 python3 tools/mk_native_arena.py "$MODEL" blk.0.attn_q.weight \
   "$T/arena.bin" --acts 576 --expect-nas src/tests/.a64_real_data.nas \
   > "$T/manifest.json" || fail "arena pack"
-awk -f tools/nmk.awk -v CMD=emit src/tests/a64_real_test.nas > "$T/t.nan" 2> "$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_real_test.nas > "$T/t.nan" 2> "$T/e" || {
   cat "$T/e" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/e" || fail "no word count"
 A64_CPU=${A64_CPU:-max} A64_MEM=512M A64_LOAD="$T/arena.bin,0x50000000" \

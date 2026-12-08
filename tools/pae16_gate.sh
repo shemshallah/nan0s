@@ -53,7 +53,7 @@ if [ -f src/native/kan16_pae.sha256 ]; then
 fi
 
 echo "pae16_gate: guest=$PWD/src/tests/pae16_test.nas mem=${MEM}MiB"
-awk -f tools/nmk.awk -v CMD=emit src/tests/pae16_test.nas > "$T/test.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/pae16_test.nas > "$T/test.nan"
 : > "$T/carts.txt"
 sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$ASM/gold.nan" -v GUEST="$T/test.nan" \
   -v CARTS="$T/carts.txt" -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" >/dev/null

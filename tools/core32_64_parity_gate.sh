@@ -48,7 +48,7 @@ penny=0
 for guest in core_parity_test nixsched; do
   case "$guest" in
     core_parity_test)
-      awk -f tools/nmk.awk -v CMD=emit src/tests/core_parity_test.nas > "$T/test.nan" 2> "$T/emit.err" ||
+      sh tools/nasm0_nan.sh -v CMD=emit src/tests/core_parity_test.nas > "$T/test.nan" 2> "$T/emit.err" ||
         { cat "$T/emit.err" >&2; exit 1; }
       g="$T/test.nan" ;;
     nixsched)

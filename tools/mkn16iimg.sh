@@ -11,10 +11,10 @@ if [ "$GUEST" = "src/nan/nixsched.nan" ]; then
   if [ "${NHOST_BUILD:-0}" = 1 ]; then
     sh tools/nhost_emit_guest.sh src/gui/gui_sched_boot.nas "$GUEST"
   else
-    awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > src/nan/nixsched.nan
+    sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas > src/nan/nixsched.nan
   fi
 fi
-awk -f tools/nmk.awk -v CMD=emit src/nan/n16i_runtime.nas > src/nan/n16i_runtime.nan
+sh tools/nasm0_nan.sh -v CMD=emit src/nan/n16i_runtime.nas > src/nan/n16i_runtime.nan
 sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
   -v GUEST="$GUEST" -v CARTS=/dev/null \
   -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" 2>"$T/mk.err"

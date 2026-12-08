@@ -29,7 +29,7 @@ echo "nancli64: compile guest"
     src/tests/nancli64.c "$LIBC/src/libc.c" > "$T/build.log" 2>&1 || {
         tail -20 "$T/build.log"; exit 1; }
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/cbare_cli_stub.nas > "$T/stub.nan" 2>/dev/null
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/cbare_cli_stub.nas > "$T/stub.nan" 2>/dev/null
 python3 - "$T/stub.nan" "$T/stub.bin" "$BASE" <<'PY'
 import re, sys
 base = int(sys.argv[3], 0)

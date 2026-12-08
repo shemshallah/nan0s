@@ -127,7 +127,7 @@ echo "N16 corpus trainer gate: PASS"
 
 # The deterministic scheduler is a separate NaN16 guest kernel. Its rotated
 # epoch order is a full permutation, and invalid corpus/draw bounds are rejected.
-awk -f tools/nmk.awk -v CMD=emit src/training/n16_schedule.nas > "$tmp/n16_schedule.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/training/n16_schedule.nas > "$tmp/n16_schedule.nan"
 if ! aarch64/android/nan_cli --img "$tmp/n16_schedule.nan" --serial > "$tmp/schedule.out"; then
   cat "$tmp/schedule.out"
   echo "deterministic scheduler invocation failed"

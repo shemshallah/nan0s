@@ -20,7 +20,7 @@ if ! cmp -s "$T/acpi_fixture.nas" src/tests/acpi_fixture.nas; then
   exit 1
 fi
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nnuma_acpi_test.nas > "$T/t.nan" 2> "$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nnuma_acpi_test.nas > "$T/t.nan" 2> "$T/e" || {
   echo "nnuma_acpi: FAIL (assemble)"; cat "$T/e"; exit 1; }
 
 timeout 60 aarch64/android/nan_cli --img "$T/t.nan" --mem 16 --steps 8000000 \

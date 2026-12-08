@@ -63,12 +63,12 @@ grep -q 'NS_E_ROLLBACK' src/lib/nspec.nas || fail "no rollback event"
 grep -q '@nspec_trace' src/tests/nspec_test.nas || fail "no trace inspection"
 grep -q 'NS_C_CUR' src/lib/nspec.nas || fail "no current-logits parity path"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nspec_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/emit.err" || fail "no word count"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || {
   cat "$T/check.err" >&2; fail "assembler round-trip"; }

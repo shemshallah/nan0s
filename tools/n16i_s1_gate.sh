@@ -14,7 +14,7 @@ RUNNER=${N16I_S1_RUNNER:-tools/s1_runner.sh}
 STEPS=${N16I_S1_STEPS:-100000000}
 MEM=${N16I_S1_MEM:-1}
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/l.txt" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/l.txt" \
     src/tests/n16i_test.nas > "$T/t.nan" 2>/dev/null
 M=$(awk '$1=="mode"{print $2}' "$T/l.txt")
 G=$(awk '$1=="gsel"{print $2}' "$T/l.txt")

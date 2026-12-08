@@ -9,7 +9,7 @@ set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/tm_gate.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli
 [ -x "$CLI" ] || (cd aarch64/android && make -s nan_cli)
-asm(){ awk -f tools/nmk.awk -v CMD=emit "$1" > "$2" 2>/dev/null; }
+asm(){ sh tools/nasm0_nan.sh -v CMD=emit "$1" > "$2" 2>/dev/null; }
 run(){ "$CLI" --img "$1" --steps 10000000 --serial 2>"$2.err" >"$2.out"; }
 asm src/tests/tm_test.nas "$T/tm.nan"
 asm src/tests/tm_n16i_test.nas "$T/tm_n16i.nan"

@@ -31,12 +31,12 @@ grep -q 'NTK_MERGES     24' src/lib/ntok.nas || fail "no 24-merge table"
 grep -q '^ntok_merges:' src/lib/ntok.nas || fail "no merge table"
 grep -q '266' src/tests/ntok_test.nas || fail "no merged hello id"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/ntok_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/emit.err" || fail "no word count"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || {
   cat "$T/check.err" >&2; fail "assembler round-trip"; }

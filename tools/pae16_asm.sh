@@ -60,7 +60,7 @@ asm_one() { # src out.bin
     }
     print "\""
   }' > src/prog/_pae16_h.nas
-  awk -f tools/nmk.awk -v CMD=emit src/prog/_pae16_h.nas > "$T/h.nan"
+  sh tools/nasm0_nan.sh -v CMD=emit src/prog/_pae16_h.nas > "$T/h.nan"
   rm -f src/prog/_pae16_h.nas
   awk '{
     line=$0; sub(/;.*/, "", line); gsub(/^[ \t]+|[ \t]+$/, "", line)

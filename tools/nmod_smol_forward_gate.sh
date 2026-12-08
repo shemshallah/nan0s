@@ -35,11 +35,11 @@ $CC -O2 -ffp-contract=off -o "$T/oracle" src/tests/nmod_smol_oracle.c -lm \
 REF=$("$T/oracle" "$MODEL" 1 30 /dev/null /dev/null | head -1 | awk '{print $1}')
 [ "$REF" = "T00000104" ] || fail "oracle token $REF"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nmod_smol_forward_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/emit.err" || fail "no word count"
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || fail "assembler round-trip"
 for sym in smol_load smol_forward1 nmod_gqa nq_gemv_n nmod_swiglu nmod_argmax; do

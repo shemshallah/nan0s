@@ -16,7 +16,7 @@ fail() { echo "a64_jit: FAIL ($*)" >&2; exit 1; }
 
 for t in a64_execn_test a64_jit_test; do
   mkdir -p "$T/$t"
-  awk -f tools/nmk.awk -v CMD=emit "src/tests/$t.nas" > "$T/$t/t.nan" 2> "$T/$t/e" || {
+  sh tools/nasm0_nan.sh -v CMD=emit "src/tests/$t.nas" > "$T/$t/t.nan" 2> "$T/$t/e" || {
     cat "$T/$t/e" >&2; fail "$t nmk emit"; }
   grep -q '^words ' "$T/$t/e" || fail "$t no word count"
   TMPDIR="$T/$t" timeout 60 sh tools/a64_run.sh "$T/$t/t.nan" 20 > "$T/$t/out" 2> "$T/$t/err" || true

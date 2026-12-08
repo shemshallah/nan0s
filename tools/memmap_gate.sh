@@ -21,11 +21,11 @@ T="$TMPDIR/memmap_gate.$$"
 mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
-awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas \
   > "$T/gui_sched.nan" 2> "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err")
 [ -n "$WORDS" ] || { echo "memmap_gate: FAIL (no word count)"; exit 1; }
-awk -f tools/nmk.awk -v CMD=check "$T/gui_sched.nan" 2> "$T/check.err"
+sh tools/nasm0_check.sh "$T/gui_sched.nan" 2> "$T/check.err"
 grep -q 'check: 0 mismatches' "$T/check.err" || {
   echo "memmap_gate: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }
 echo "memmap_gate: image $WORDS words, assembler round-trip clean"
@@ -210,9 +210,9 @@ print("memmap_gate: oversized alloc fail leaves heap at 0xB00000 (rollback)")
 PY
 
 # memmap.nas unit path: real map + magic-removed fallback.
-awk -f tools/nmk.awk -v CMD=emit src/tests/memmap_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/memmap_test.nas \
   > "$T/memmap_test.nan" 2> "$T/mt.emit"
-awk -f tools/nmk.awk -v CMD=check "$T/memmap_test.nan" 2> "$T/mt.check"
+sh tools/nasm0_check.sh "$T/memmap_test.nan" 2> "$T/mt.check"
 grep -q 'check: 0 mismatches' "$T/mt.check" || {
   echo "memmap_gate: FAIL (memmap_test round-trip)"; cat "$T/mt.check"; exit 1; }
 S1_FB_DELAY=2 \

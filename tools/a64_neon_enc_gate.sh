@@ -9,7 +9,7 @@ T="$TMPBASE/a64_neon_enc.$$"
 mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 fail() { echo "a64_neon_enc: FAIL ($*)" >&2; exit 1; }
-awk -f tools/nmk.awk -v CMD=emit src/tests/a64_neon_enc_test.nas > "$T/t.nan" 2> "$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_neon_enc_test.nas > "$T/t.nan" 2> "$T/e" || {
   cat "$T/e" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/e" || fail "no word count"
 timeout 30 ./aarch64/android/nan_cli --img "$T/t.nan" --mem 16 \

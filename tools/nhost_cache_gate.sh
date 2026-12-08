@@ -43,7 +43,7 @@ if [ "${NHOST_CACHE_FULL:-0}" = 1 ]; then
     fail "full dispatcher"
   t1=$(date +%s)
   words "$T/guest.out" > "$T/guest.words"
-  awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > "$T/nmkfull.nan" 2>"$T/nmkfull.err" ||
+  sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas > "$T/nmkfull.nan" 2>"$T/nmkfull.err" ||
     fail "nmk oracle"
   words "$T/nmkfull.nan" > "$T/nmkfull.words"
   cmp -s "$T/guest.words" "$T/nmkfull.words" ||

@@ -83,7 +83,7 @@ if ! make -s -C aarch64/android nan_cli 2> "$T/make.err"; then
   fi
 fi
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nfabric_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2
     fail "nmk emit"
@@ -93,7 +93,7 @@ WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ "$WORDS" -gt 4096 ] || fail "image suspiciously small ($WORDS words)"
 [ "$WORDS" -le 16384 ] || fail "image reaches the 0x4000 buffer/data window"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2
   fail "nmk check"
 }
