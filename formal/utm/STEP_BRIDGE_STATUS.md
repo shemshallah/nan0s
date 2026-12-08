@@ -1165,6 +1165,26 @@ so `r3`, `r4`, `r5`, `r0`, `r13` and `r15` are available at the start
 of the ADD/SUB/back-edge half.  The named states `A1 .. A4` and the
 exact 4-step arithmetic certificate are the next proof.
 
+## Complete 73-cell loop (kernel-checked)
+
+`MinskyNaN16LiteralCellArith.v` now finishes the pc18 loop:
+
+    cell_arith_base
+      ADD 3 3 13; ADD 4 4 13; SUB 5 5 13 from the comparison state,
+      with r3 = 4224+(k+1), r4 = 1576+(k+1), r5 = 73-(k+1),
+      the packed back-edge flags, and all frame invariants;
+    cell_arith_iter / cell_arith_last
+      the two JMP branches (`k < 72 -> pc18`, `k = 72 -> pc26`);
+    cell_iter / cell_last
+      the two concrete 8-instruction certificates;
+    cell_loop_all
+      from CellInv Y 0 L and the 73 cell equalities,
+      lp_run (8*73) reaches pc 26 with mem/code/length preserved.
+
+The pc18 self-test loop is therefore proved abstractly; the remaining
+concrete step is to instantiate `CellInv Y 0` on the pc18 setup state
+and transport the 73 cell equalities from `frame_cell_eq`.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1176,11 +1196,13 @@ exact 4-step arithmetic certificate are the next proof.
 - The pc 15..17 setup is now closed (`selftest_loop_entry`).
 - The 73-cell equality certificate is now closed
   (`selftest_cells_ok_final`, `frame_cell_eq`).
-- The comparison half is now closed (`cell_compare_step`).
-- Its register frame is exposed (`C4_regN_other`).
-- Prove the pc22..25 arithmetic/back-edge half and the final iteration.
-- Connect the resulting pc-26 state to the puts block and derive the
-  published PASS output.
+- The comparison half and its register frame are closed
+  (`cell_compare_step`, `C4_regN_other`).
+- The arithmetic/back-edge half and both concrete iterations are closed
+  (`cell_arith_iter`, `cell_arith_last`, `cell_iter`, `cell_last`).
+- The full 73-cell loop is closed (`cell_loop_all`).
+- Instantiate `cell_loop_all` on the pc18 setup state, then connect the
+  pc-26 state to the puts block and derive the PASS output.
 - The one-step zipper bridge is now closed
   (`body_iter_run_zip`, `body_iter_run_zip_indexed`).
 - Instantiate the run100 loop with the strengthened invariant and
