@@ -1112,6 +1112,32 @@ the second transports it through `lf_window` (the 128-shifted tape
 window) and `lf_pad` (the preserved reference cells).  The pc18
 comparison loop therefore has its per-cell equality premise ready.
 
+## 73-cell loop composition (kernel-checked)
+
+`MinskyNaN16LiteralCellLoop.v` defines the pc-18 invariant
+
+    CellInv Y k L :=
+      pc = 18, running, mem = mem Y,
+      r3 = 4224+k, r4 = 1576+k, r5 = 73-k,
+      r0 = 0, r13 = 1, r15 = 7, CodeOKm, length 16.
+
+`cell_loop_aux` performs the arithmetic induction and `cell_loop`
+composes it into
+
+    cell_loop :
+      (forall k L, k < 72 -> CellInv Y k L -> cell_eq Y k ->
+         exists L', lp_run 8 L = L' /\ CellInv Y (k+1) L') ->
+      (forall L, CellInv Y 72 L -> cell_eq Y 72 ->
+         exists L', lp_run 8 L = L' /\
+           pc = 26, running, mem = mem Y, CodeOKm, length 16) ->
+      CellInv Y 0 L ->
+      exists L', lp_run (8*73) L = L' /\
+        pc = 26, running, mem = mem Y, CodeOKm, length 16.
+
+Together with `frame_cell_eq`, the remaining work is exactly the two
+concrete 8-instruction certificates: the normal iteration `k < 72`
+and the final iteration `k = 72`.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1123,7 +1149,8 @@ comparison loop therefore has its per-cell equality premise ready.
 - The pc 15..17 setup is now closed (`selftest_loop_entry`).
 - The 73-cell equality certificate is now closed
   (`selftest_cells_ok_final`, `frame_cell_eq`).
-- Prove the 8-instruction pc18 loop over those 73 cells.
+- The loop composition is closed (`cell_loop`); prove its two concrete
+  8-instruction one-iteration certificates.
 - Connect the resulting pc-26 state to the puts block and derive the
   published PASS output.
 - The one-step zipper bridge is now closed
