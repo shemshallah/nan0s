@@ -1221,6 +1221,26 @@ frontiers:
 These are unconditional literal/VM halting agreements for every loaded
 256-cell window up to the certified scan frontier.
 
+## Generic body-block safety (kernel-checked)
+
+The safety certificate is no longer tied to the fixture's state 5.  The
+generic scan, action and writeback paths now have `lp_run_safe`
+counterparts of their run lemmas:
+
+- `ScanG_skip_mismatch_safe`, `ScanG_search_from_safe`,
+  `ScanG_search_row_safe`, `ScanG_search_safe` — arbitrary state rows
+  `st < 23` and symbols `s < 8`;
+- `action_prelude_safe`, `action_move0/1/2_safe`,
+  `writeback_halt0/1_safe` — arbitrary table row, head and next value;
+- `step_prelude_safe` — the eleven-instruction body prelude from a
+  `StepInv` state;
+- `ScanG_move0/1/2_halt0/1_safe` — the six complete scan-plus-action
+  branches, with fuels 25/27/29 exactly matching the run lemmas.
+
+These compose to unconditional safety of one complete literal body step
+for every table row and direction/halt branch.  The remaining loop lift
+is to iterate that step over the run100 driver.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1246,8 +1266,9 @@ These are unconditional literal/VM halting agreements for every loaded
 - The body-free halted path is now closed (`halted_iter_run`).
 - The bounded-window halting bridge and its unconditional 381/390-step
   corollaries are closed.
-- Extend the safety certificate through the full run100 loop (or align
-  `nan16_vm_of_addr` with the literal VM representation).
+- Compose the prelude, scan and action safety into one body-step safety
+  certificate and iterate it over the run100 driver.  The per-block
+  certificates are closed; the remaining work is the loop invariant.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
