@@ -19,7 +19,7 @@ STEPS=${NFS2_CAPACITY_STEPS:-1000000000}
 export NFS_BASE=2250000
 export NFS_MAX=512
 export NFS_CAP=8388608
-awk -f tools/nmk.awk -v CMD=emit src/tests/nfs2_capacity_test.nas > "$T/cap.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nfs2_capacity_test.nas > "$T/cap.nan"
 
 "$CLI" --img "$T/cap.nan" --mem 128 --steps "$STEPS" --serial \
     --peek '0x225510:5' > "$T/out" 2> "$T/err" || true

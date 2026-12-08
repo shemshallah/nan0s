@@ -35,7 +35,12 @@ Descriptor entry: `{used, kind, handle, flags, pipe_id}`.
   keyboard ring and is not mistaken for stdin.
 
 Do not access the fd table directly outside `nixfd.nas`; the shell and stdio
-libraries use this ABI.
+libraries use this ABI.  `stdio.nas` carries default `nfd_read`/`nfd_write`
+implementations for GUI carts that link no fd layer.  An image that links
+`nixfd.nas` must also include `src/lib/nixfd_last.nas` after stdio/ncc; its
+late definitions win and jump to the real descriptor routines
+(`nfd_read_real`/`nfd_write_real`).  Without that include, redirected output
+silently loses the file write and only replays to the Terminal.
 
 ## Shell syntax (phase 1.5)
 

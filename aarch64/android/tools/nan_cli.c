@@ -56,6 +56,10 @@ static int keycode(const char *t) {
     {"UP",NANK_UP},{"DOWN",NANK_DOWN},{"LEFT",NANK_LEFT},{"RIGHT",NANK_RIGHT},{"HOME",NANK_HOME},{"END",NANK_END},
     {"PGUP",NANK_PGUP},{"PGDN",NANK_PGDN},{"INS",NANK_INS},{"DEL",NANK_DEL}};
   for (size_t i = 0; i < sizeof k / sizeof k[0]; i++) if (!strcmp(t, k[i].n)) return k[i].c;
+  if (t[0] == '#' && t[1] && t[2] && !t[3]) {
+    char *e = NULL; unsigned long v = strtoul(t + 1, &e, 16);
+    if (e && !*e && v < 256) return (int)v;
+  }
   return t[1] ? -1 : (unsigned char)t[0];
 }
 static void drain(nan_vm *v, int echo) {

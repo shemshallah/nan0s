@@ -14,11 +14,20 @@
 .equ FMTBUF   11010000
 .equ FMTBUFSZ 8192
 
-; nfs_ensure: format the RAM filesystem once if it has no magic
+; nfs_ensure: load the on-disk snapshot once per boot, then format only if
+; the in-memory RAM filesystem still has no magic.  Reloading on every open
+; would discard writes when a disk snapshot is older than the live store.
+.equ NFS_LOADED 0xF0739
 nfs_ensure:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r1,r0,#NFS_LOADED
+CMP r1,r0
+JMP[NE] @stnfe_ready
 CALL @nfs_load
+MOVI r1,1
+ST r1,r0,#NFS_LOADED
+stnfe_ready:
 LA r1,#NFS_BASE
 LD r2,r1,0
 LA r3,0x4E504146
@@ -327,10 +336,11 @@ RET
 
 ; Legacy-link fallback for the two ABI calls stdio makes.  A GUI cart has no
 ; nixfd.nas, so stdout/stderr replay through ncc_putc_base (ncc_out) and
-; stdin declines so st_fd_read can fall back to the keyboard.  nmk keeps the
-; last definition of a label: the NANIX image includes nixfd.nas after the
-; GUI cart, so the real nfd_read/nfd_write replace these there.  There is no
-; second fd table; this is only the default backend for a link without nixfd.
+; stdin declines so st_fd_read can fall back to the keyboard.  When the real
+; fd layer is linked, src/lib/nixfd_last.nas must come after stdio and the
+; shell include graph so its nfd_read/nfd_write definitions win (the
+; assembler keeps the last definition).  There is no second fd table; this is
+; only the default backend for a link without nixfd.
 nfd_write:
 ST r15,r14,0
 ADD r14,r14,r13

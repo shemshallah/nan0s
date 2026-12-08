@@ -586,3 +586,4 @@ n64_bad_msg:
 ; The C compiler is shared by the desktop Terminal and the shell, so it
 ; lives above the 64K cart slot; the cart reaches it with far calls.
 .include "../lib/ncc.nas"
+.include "../lib/nixfd_last.nas"

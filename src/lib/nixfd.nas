@@ -484,7 +484,7 @@ nfd_o_d:
 
 ; ---------------------------------------------------------------------------
 ; nfd_read: r1=fd r2=dst byte r3=len -> bytes / -1
-nfd_read:
+nfd_read_real:
   ST r15,r14,0
   ADDI r14,r14,30
   ST r1,r0,#NFD_R_FD
@@ -632,7 +632,7 @@ nfd_r_d:
 
 ; ---------------------------------------------------------------------------
 ; nfd_write: r1=fd r2=src byte r3=len -> bytes / -1
-nfd_write:
+nfd_write_real:
   ST r15,r14,0
   ADDI r14,r14,30
   ST r1,r0,#NFD_W_FD
@@ -930,7 +930,7 @@ nfd_pc_other:
   LD r1,r0,#NFD_PC_FD
   ADD r2,r3,r0
   MOVI r3,1
-  CALL @nfd_write
+  CALL @nfd_write_real
   JMP @nfd_pc_d
 nfd_pc_no:
   LA r1,0xFFFFFFFF

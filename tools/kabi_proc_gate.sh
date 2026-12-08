@@ -14,7 +14,7 @@ mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 
 make -s -C aarch64/android nan_cli
-awk -f tools/nmk.awk -v CMD=emit src/prog/kabi_proc_demo.nas > "$T/proc.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/kabi_proc_demo.nas > "$T/proc.nan"
 printf 'MAPPED\r\nFAULT\r\nISOLATED\r\nOK\r\n' > "$T/expect"
 
 ./aarch64/android/nan_cli --img "$T/proc.nan" --mem 64 --steps 4000000 \

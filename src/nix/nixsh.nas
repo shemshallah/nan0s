@@ -17,6 +17,7 @@
 
 .include "../lib/nanpipe.nas"
 .include "../lib/nixfd.nas"
+.include "../lib/nixfd_last.nas"
 .include "../lib/nixcmds.nas"
 .include "../lib/nixjobs.nas"
 .include "../lib/nixjobs_sh.nas"

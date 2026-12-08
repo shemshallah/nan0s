@@ -59,8 +59,28 @@ flat() # $1 = source path
   done < "$_f"
 }
 
-flat "$SRC" > "$T/flat.nas"
-[ -s "$T/flat.nas" ] || fail "empty source after flattening"
+flat "$SRC" > "$T/flat.raw"
+[ -s "$T/flat.raw" ] || fail "empty source after flattening"
+
+# nmk let an environment variable with the same name override any ".equ".
+# Preserve that build-config behaviour (NFS_MAX, NFS_CAP, ...) by rewriting
+# the flat text before it enters the assembler.
+while IFS= read -r _line || [ -n "$_line" ]; do
+  case $_line in
+    .equ[!A-Za-z0-9_]*|.equ)
+      set -- $_line
+      _name=${2:-}
+      if [ -n "$_name" ]; then
+        eval "_isset=\${$_name+set}"
+        if [ "$_isset" = set ]; then
+          eval "_val=\$$_name"
+          printf '.equ %s %s\n' "$_name" "$_val"
+          continue
+        fi
+      fi ;;
+  esac
+  printf '%s\n' "$_line"
+done < "$T/flat.raw" > "$T/flat.nas"
 
 run_cli() # $1 = output tag, rest = extra args
 {

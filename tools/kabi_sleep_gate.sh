@@ -14,7 +14,7 @@ mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 
 make -s -C aarch64/android nan_cli
-awk -f tools/nmk.awk -v CMD=emit src/prog/kabi_sleep_demo.nas > "$T/sleep.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/kabi_sleep_demo.nas > "$T/sleep.nan"
 printf 'SOK\n' > "$T/expect"
 
 ./aarch64/android/nan_cli --img "$T/sleep.nan" --mem 64 --steps 8000000 \

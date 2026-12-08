@@ -13,6 +13,8 @@ mnem:
 .word 5862732,9,1057   ; ST dai
 .word 193460204,10,4   ; JMP i
 .word 2088954753,11,4   ; CALL i
+.word 193462088,28,65   ; LDS di
+.word 193470239,29,65   ; STS di
 .word 193468656,12,0   ; RET 
 .word 2089219518,13,2   ; JMPR a
 .word 193464626,15,0   ; NOP 
