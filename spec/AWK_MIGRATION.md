@@ -19,7 +19,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 
 | `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 (hex CLI proof: `src/lib/ots.nas` + `src/lib/hex.nas`) |
 | `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 |
-| `mkimg.awk` | 225 | 63 | image packer / core seed | 4 (NOTOC done; museum cart path dropped, program-file store TBD) |
+| `mkimg.awk` | 225 | 63 | image packer / core seed | 4 (NOTOC + byte CLI done; museum cart path dropped; `mkprog.nas` store) |
 | `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (last) |
 
 ## Purity requirement (2026-12-07)
@@ -95,9 +95,16 @@ shell-only argument/data packer (or a native packer), not Python.
   and guest `.nan`, emits the 66,048-byte boot/kernel window (LMAX patched at
   504..507) and the 8*LMAX-byte guest region with the far/payload/near word
   layout.  `mkimg_gate` matches the host image byte-for-byte (5,139,510
-  steps).  The museum cartridge/TOC/title/seal path is dropped; the
-  remaining image-layout work is a plain program-file store (name/format
-  TBD), with no catalog metadata.
+  steps).  `src/lib/mkimg_bytes.nas` adds byte-addressed entries, so the
+  `--load-bytes` front end (`src/nan/mkimg_cli_run.nan` + `tools/mkimg_nan.sh`)
+  parses files in place instead of staging a char-per-word copy over packer
+  state.  `mkimg_cli_nan_gate` covers zero-gold and nonzero-gold images, and
+  `tools/a64_run.sh` no longer invokes `mkimg.awk`.  The museum
+  cartridge/TOC/title/seal path is dropped.  `src/lib/mkprog.nas` defines the
+  replacement named program-file store: a 16-word header, fixed 16-word
+  directory entries, four-byte-per-word names (16 bytes max), payload word
+  address/count, entry pc and a caller-supplied limit.  `mkprog_nan_gate`
+  covers format/find/get/add plus duplicate, full, long-name and limit paths.
 - `nmkfs.awk`: `src/lib/nmkfs.nas` builds the NaNFS image (superblock,
   bitmap, 4-chars/word text, NUL padding) as little-endian 32-bit words.
   `nmkfs_gate` matches the host image byte-for-byte on a 25,088-byte image
@@ -124,10 +131,17 @@ shell-only argument/data packer (or a native packer), not Python.
    flattening, word emission, and layout placement.  `nmkfs.awk` is ported:
    `src/lib/nmkfs.nas` reproduces the host image and composes with `nflat` in
    one guest.
-4. **`mkimg` program-file path.**  The NOTOC gold+guest path is ported.
-   The museum cartridge/TOC/title/seal path is removed from the plan.  The
-   remaining work is a generic program-file store (naming/format TBD), plus
-   the A64 kernel window and class table.
+4. **`mkimg` program-file path.**  The NOTOC gold+guest path and the
+   byte-addressed `--load-bytes` front end are ported; `a64_run.sh` uses the
+   native packer.  The museum cartridge/TOC/title/seal path is removed.  The
+   named store is `src/lib/mkprog.nas` (NPG1 header, 16-word entries,
+   4-chars/word names, payload words + entry pc).  Remaining: wire that store
+   into the image layout, plus the A64 kernel window and class table.
+   `src/lib/nanrun.nas` + the `nixsh` `nanrun FILE` command now load `.nan`
+   text from nanfs, convert it to canonical class-bearing words, and execute
+   it under the in-guest `n16i` (`nixsh_nanrun_gate`); `nanfs/hi.nan` is the
+   first seeded artifact.  The same path still needs the full checked-in
+   `.nan` tool set moved into the nanfs image.
 5. **Assemblers.** `src/prog/a64asm.nas` is byte-identical to `a64.awk` on
    `src/native/kan16_a64.xa64` (`a64asm_gate`, 4,640 bytes) and
    `a64_run.sh` now assembles through `src/nan/a64asm.nan`; the qemu AArch64

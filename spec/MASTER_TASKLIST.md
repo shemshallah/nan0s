@@ -1375,9 +1375,17 @@ Associative tables are payload-keyed entries, no string hashing.
    `--dump-bytes`); the resulting image is byte-identical to the gawk path.
    `mkimg.awk`'s NOTOC
    gold+guest path is ported to `src/lib/mkimg.nas` and matches the host
-   66,048-byte boot plus 8*LMAX guest bytes (`mkimg_gate`).  The museum
-   cartridge/TOC path is dropped; a plain program-file store is TBD.  Dynamic
-   args/build wiring remain for the manifest.
+   66,048-byte boot plus 8*LMAX guest bytes (`mkimg_gate`).  Byte-addressed
+   inputs (`src/lib/mkimg_bytes.nas`) feed `src/nan/mkimg_cli_run.nan`, and
+   both A64 runners use `tools/mkimg_nan.sh` instead of `mkimg.awk`; the
+   packer state at `0xF0900` no longer overlaps a source staging buffer
+   (`mkimg_cli_nan_gate`).  The museum cartridge/TOC path is dropped.  The
+   named program-file store is `src/lib/mkprog.nas` (NPG1, 16-word entries,
+   4-chars/word names, payload words + entry pc, bounds/duplicate/full
+   checks; `mkprog_nan_gate`).  The `nixsh` `nanrun FILE` path loads `.nan`
+   text from nanfs, converts it to canonical words and runs it under `n16i`
+   (`src/lib/nanrun.nas`, `nixsh_nanrun_gate`, seeded `nanfs/hi.nan`).
+   Dynamic args/build wiring remain for the manifest.
 4. [ ] Replace the assembler front end (`nmk.awk`) and `a64.awk` last; they
    are the largest state machines and need the certified scan proof before
    the host awk is removed.

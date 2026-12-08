@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 for g in \
   nawk_gate nawk_manifest_gate nawk_selfhost_gate \
   nawk_manifest_selfhost_gate nawk_execself_gate nasm0_selfhost_gate \
-  nflat_gate nmkfs_gate nbundle_gate mkimg_gate nnuma_nan_import_gate \
+  nflat_gate nmkfs_gate nbundle_gate mkimg_gate mkimg_cli_nan_gate \
+  mkprog_nan_gate nanrun_nan_gate nnuma_nan_import_gate \
   sha256_nan_gate ots_nan_gate ots_cli_nan_gate hex_nan_gate manifest_nan_gate manifest_cli_nan_gate a64asm_gate
 do
   sh "tools/$g.sh"

@@ -4,8 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 export LC_ALL=C
 T="${TMPDIR:-/tmp}/a64run"; rm -rf "$T"; mkdir -p "$T"
-head -c 6320 /dev/zero | xxd -p > "$T/gold0.hex"; : > "$T/nocarts.txt"
-gawk -f tools/mkimg.awk -v GOLD="$T/gold0.hex" -v GUEST="$1" -v CARTS="${CARTS:-$T/nocarts.txt}" -v OUTB="$T/ob.bin" -v OUTG="$T/og.bin" >/dev/null
+TMPDIR="$T" sh tools/mkimg_nan.sh "$1" "$T/og.bin"
 ./aarch64/android/nan_cli --img src/nan/a64asm.nan --mem 64 \
   --load-bytes 0x80000:src/native/kan16_a64.xa64 --steps 50000000 \
   --serial > "$T/a64.raw" 2> "$T/a64.err"

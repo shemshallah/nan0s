@@ -29,6 +29,16 @@ These are checked-in NaN16 artifacts, not generated at gate time:
   `./`, `..` and repeated includes.
 - `mkimg_test.nan` — the `mkimg.awk` NOTOC path (`src/lib/mkimg.nas`)
   matches the host 66,048-byte boot and 32,768-byte guest image.
+- `mkimg_cli_run.nan` — the byte-addressed packer front end
+  (`src/lib/mkimg_bytes.nas`): `--load-bytes` guest/gold text is parsed in
+  place, with no staging buffer and no overlap with the `0xF0900` packer
+  state.  `mkimg_cli_nan_gate` checks zero-gold and nonzero-gold outputs.
+- `mkprog_test.nan` — the named program-file store (`src/lib/mkprog.nas`):
+  16-word header/directory entries, four-byte-per-word names, payload
+  bounds, duplicate/full/limit errors and `find`/`get`.
+- `nanrun_test.nan` — `.nan` text -> canonical raw words
+  (`src/lib/nanrun.nas`), then executes the loaded program under `n16i`.
+  `nanfs/hi.nan` seeds a three-word program for the `nixsh` `nanrun` path.
 - `sha256_test.nan` / `ots_test.nan` — NIST SHA-256 vectors and the full
   Winternitz-4 sign/verify fixed vector (`src/lib/ots.nas`).
 - `hex_test.nan` — hex text <-> byte codec (`src/lib/hex.nas`).

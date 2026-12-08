@@ -20,6 +20,7 @@
 .include "../lib/nixcmds.nas"
 .include "../lib/nixjobs.nas"
 .include "../lib/nixjobs_sh.nas"
+.include "../lib/nanrun.nas"
 
 .equ NX_STACK   0x250000             ; words, below the heap
 .equ NX_SCAN    0x200                ; low globals, direct LD/ST
@@ -593,6 +594,11 @@ nx_dispatch:
   CALL @nx_streq
   CMP r1,r0
   JMP[NE] @nx_asm
+  LA r1,#NX_CMD
+  LA r2,@nx_c_nanrun
+  CALL @nx_streq
+  CMP r1,r0
+  JMP[NE] @nx_nanrun
 
   ; Everything not ported yet keeps the existing GUI/NANIX command handler.
   ; Hand it the clean line so redirect operators are not part of its args.
@@ -3072,6 +3078,88 @@ nx_asm_done:
   LD r15,r14,0
   JMP @nx_done
 
+; ---------------------------------------------------------------------------
+; nanrun FILE - load a .nan text word image, parse it in place, and run the
+; canonical words under the in-guest n16i.  Guest PUTC goes to fd 1 + COM1.
+nx_nanrun:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  LA r1,#NX_A1
+  CALL @nx_next_arg
+  LA r1,#NX_A1
+  LDB r2,r1,0
+  CMP r2,r0
+  JMP[EQ] @nx_nanrun_use
+  LA r1,#NX_A1
+  LA r2,#NX_P1
+  CALL @nx_abspath
+  LA r1,#NX_P1
+  LA r2,0x600000
+  LA r3,0x100000
+  CALL @bare_fs_load
+  LA r4,0xFFFFFFFF
+  CMP r1,r4
+  JMP[EQ] @nx_nanrun_nf
+  ST r1,r0,#NX_LEN
+  LA r2,0x600000
+  ADD r2,r2,r1
+  STB r0,r2,0
+  LA r1,0x600000
+  LD r2,r0,#NX_LEN
+  LA r3,0x700000
+  LA r4,0x20000
+  CALL @nanrun_load
+  ST r2,r0,#NX_STATUS
+  CMP r2,r0
+  JMP[NE] @nx_nanrun_err
+  ST r1,r0,#NX_LEN
+  LA r1,@nx_s_nanrun_load
+  CALL @nx_puts
+  LD r1,r0,#NX_LEN
+  CALL @nx_dec
+  LA r1,@nx_s_words
+  CALL @nx_puts
+  MOVI r1,0
+  LA r2,0x1C0000
+  LA r3,0x1FFFF
+  LA r4,@nx_asm_out
+  ST r4,r0,@ni_outcb
+  ST r14,r0,#NX_A_SP
+  LA r14,0x1D0000
+  ST r13,r0,#NX_A_R13
+  ST r15,r0,#NX_A_R15
+  CALL @n16i_run
+  ST r0,r0,@ni_outcb
+  LD r14,r0,#NX_A_SP
+  LD r13,r0,#NX_A_R13
+  LD r15,r0,#NX_A_R15
+  ST r1,r0,#NX_A_STEPS
+  LA r1,@nx_s_ran
+  CALL @nx_puts
+  LD r1,r0,#NX_A_STEPS
+  CALL @nx_dec
+  LA r1,@nx_s_steps
+  CALL @nx_puts
+  JMP @nx_nanrun_done
+nx_nanrun_err:
+  LA r1,@nx_s_nanrun_err
+  CALL @nx_puts
+  LD r1,r0,#NX_STATUS
+  CALL @nx_dec
+  CALL @nx_nl
+  JMP @nx_nanrun_done
+nx_nanrun_nf:
+  LA r1,@nx_s_nanrun_nf
+  CALL @nx_puts
+  JMP @nx_nanrun_done
+nx_nanrun_use:
+  LA r1,@nx_s_nanrun_use
+  CALL @nx_puts
+nx_nanrun_done:
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  JMP @nx_done
+
 ; n16i PUTC hook: terminal fd 1 plus COM1, preserving r14/r15.
 nx_asm_out:
   ST r15,r14,0
@@ -3185,6 +3273,8 @@ nx_c_exit:
 .str "exit"
 nx_c_asm:
 .str "asm"
+nx_c_nanrun:
+.str "nanrun"
 nx_s_asm_ok:
 .str "asm: "
 nx_s_words:
@@ -3197,6 +3287,14 @@ nx_s_asm_err:
 .str "asm: error "
 nx_s_asm_nf:
 .str "asm: no file\n"
+nx_s_nanrun_load:
+.str "nanrun: "
+nx_s_nanrun_err:
+.str "nanrun: error "
+nx_s_nanrun_nf:
+.str "nanrun: no file\n"
+nx_s_nanrun_use:
+.str "usage: nanrun FILE\n"
 nx_s_asm_use:
 .str "usage: asm FILE\n"
 nx_s_asm_ok_ser:
@@ -3269,4 +3367,4 @@ nx_s_reply:
 nx_s_nixsh:
 .str "/nixsh"
 nx_s_help:
-.str "NANIX shell (phase 1.5)\ncd pwd echo printf test true false cp mv touch rm mkdir rmdir ls cat wc stat truncate sleep kill read env sync help exit\nio: > >> < 2> 2>&1 | (sequential)\nvars: NAME=value, $NAME, read [NAME]\nlegacy: write edit cc run debug mem alloc execbig\nasm FILE (nasm0 + n16i in-guest)\n"
+.str "NANIX shell (phase 1.5)\ncd pwd echo printf test true false cp mv touch rm mkdir rmdir ls cat wc stat truncate sleep kill read env sync help exit\nio: > >> < 2> 2>&1 | (sequential)\nvars: NAME=value, $NAME, read [NAME]\nlegacy: write edit cc run debug mem alloc execbig\nasm FILE (nasm0 + n16i in-guest)\nnanrun FILE (.nan text -> n16i)\n"
