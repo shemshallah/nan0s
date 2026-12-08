@@ -71,7 +71,7 @@ Proof.
     by lia.
   pose proof (lf_pad Hfr k Hk) as Hp.
   rewrite Hp, Hw.
-  exact (eq_sym (selftest_cells_eq k Hk)).
+  exact (selftest_cells_eq k Hk).
 Qed.
 
 Print Assumptions frame_cell_eq.
