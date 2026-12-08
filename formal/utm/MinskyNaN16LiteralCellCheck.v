@@ -49,7 +49,7 @@ Proof.
         (word_payload (mem_get reset_mem (1576 + k0))))
     (seq 0 73) Hcells k
     ltac:(apply in_seq; lia)) as H.
-  apply N.eqb_eq in H. exact H.
+  exact (proj1 (N.eqb_eq _ _) H).
 Qed.
 
 Print Assumptions selftest_cells_ok_final.
