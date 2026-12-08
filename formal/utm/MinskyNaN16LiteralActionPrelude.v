@@ -2306,7 +2306,8 @@ Proof.
   - apply LPInstrSide_jmp.
     unfold DL1. rewrite lp_exec_sub_k.
     rewrite (A6_regN2 L j head H), (A6_regN13 L j head H).
-    rewrite (N_ltb_nat_one_false_local head (Nat.lt_le_incl Hpos)).
+    assert (Hhead1 : 1 <= head) by lia.
+    rewrite (N_ltb_nat_one_false_local head Hhead1).
     apply pack_k_lf_false_neq3.
 Qed.
 
