@@ -83,7 +83,8 @@ Proof.
     - lia.
     - vm_compute. discriminate.
     - vm_compute. discriminate. }
-  rewrite <- Nat2N.inj_compare in Hcmp.
+  rewrite Nat2N.inj_compare in Hcmp.
+  change ((N.of_nat n ?= 1)%N <> Lt) in Hcmp.
   unfold N.ltb.
   destruct (N.compare (N.of_nat n) 1) eqn:E.
   - exfalso. apply Hcmp. exact E.
