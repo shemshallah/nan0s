@@ -272,8 +272,18 @@ Lemma cell_arith_iter :
 Proof.
   intros Y k L Hk72 Hinv Hcell Hpc4 Hk4 Hhalt4 Hlen4 Hcode4.
   destruct (cell_arith_base Y k L ltac:(lia) Hinv Hpc4 Hk4 Hhalt4 Hlen4 Hcode4)
-    as [Hrun3 [Hr3 [Hr4 [Hr5 [HkA3 [Hr0 [Hr13 [Hr15
-        [Hpc3 [Hhalt3 [Hmem3 [Hcode3 Hlen3]]]]]]]]]]]]].
+    as [Hrun3 Hrest].
+  destruct Hrest as [Hr3 Hrest].
+  destruct Hrest as [Hr4 Hrest].
+  destruct Hrest as [Hr5 Hrest].
+  destruct Hrest as [HkA3 Hrest].
+  destruct Hrest as [Hr0 Hrest].
+  destruct Hrest as [Hr13 Hrest].
+  destruct Hrest as [Hr15 Hrest].
+  destruct Hrest as [Hpc3 Hrest].
+  destruct Hrest as [Hhalt3 Hrest].
+  destruct Hrest as [Hmem3 Hrest].
+  destruct Hrest as [Hcode3 Hlen3].
   assert (Hflag0 : lp_k (A3 L) = 0).
   { rewrite HkA3.
     rewrite N_eqb_nat_zero_false by lia.
@@ -341,8 +351,18 @@ Lemma cell_arith_last :
 Proof.
   intros Y L Hinv Hcell Hpc4 Hk4 Hhalt4 Hlen4 Hcode4.
   destruct (cell_arith_base Y 72 L ltac:(lia) Hinv Hpc4 Hk4 Hhalt4 Hlen4 Hcode4)
-    as [Hrun3 [Hr3 [Hr4 [Hr5 [HkA3 [Hr0 [Hr13 [Hr15
-        [Hpc3 [Hhalt3 [Hmem3 [Hcode3 Hlen3]]]]]]]]]]]]].
+    as [Hrun3 Hrest].
+  destruct Hrest as [Hr3 Hrest].
+  destruct Hrest as [Hr4 Hrest].
+  destruct Hrest as [Hr5 Hrest].
+  destruct Hrest as [HkA3 Hrest].
+  destruct Hrest as [Hr0 Hrest].
+  destruct Hrest as [Hr13 Hrest].
+  destruct Hrest as [Hr15 Hrest].
+  destruct Hrest as [Hpc3 Hrest].
+  destruct Hrest as [Hhalt3 Hrest].
+  destruct Hrest as [Hmem3 Hrest].
+  destruct Hrest as [Hcode3 Hlen3].
   assert (Hflag2 : lp_k (A3 L) = 2).
   { rewrite HkA3. vm_compute. reflexivity. }
   assert (HhaltA : lp_halted (A4 L) = false).
