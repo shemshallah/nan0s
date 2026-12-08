@@ -54,3 +54,24 @@ Qed.
 
 Print Assumptions selftest_cells_ok_final.
 Print Assumptions selftest_cells_eq.
+
+Lemma frame_cell_eq :
+  forall X head,
+    LoopFrame X fixture_final_config 128 1 head ->
+    forall k, k < 73 ->
+      word_payload (mem_get (lp_mem X) (4224 + k)) =
+      word_payload (mem_get (lp_mem X) (1576 + k)).
+Proof.
+  intros X head Hfr k Hk.
+  pose proof (WindowTape_at (lp_mem X) fixture_final_config 128
+    (128 + k) ltac:(lia) (lf_window Hfr)) as Hw.
+  replace (tape_lo + (128 + k)) with (4224 + k) in Hw
+    by (unfold tape_lo; lia).
+  replace (Z.of_nat (128 + k) - Z.of_nat 128)%Z with (Z.of_nat k) in Hw
+    by lia.
+  pose proof (lf_pad Hfr k Hk) as Hp.
+  rewrite Hp, Hw.
+  symmetry. apply selftest_cells_eq. exact Hk.
+Qed.
+
+Print Assumptions frame_cell_eq.
