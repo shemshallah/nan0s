@@ -106,6 +106,9 @@ Lemma cell_arith_base :
     lget_regN (lp_reg (A3 L)) 3 = N.of_nat (4224 + (k + 1)) /\
     lget_regN (lp_reg (A3 L)) 4 = N.of_nat (1576 + (k + 1)) /\
     lget_regN (lp_reg (A3 L)) 5 = N.of_nat (73 - (k + 1)) /\
+    lp_k (A3 L) =
+      pack_k (N.eqb (N.of_nat (73 - (k + 1))) 0%N)
+             (N.ltb (N.of_nat (73 - k)) 1%N) /\
     lget_regN (lp_reg (A3 L)) 0 = 0%N /\
     lget_regN (lp_reg (A3 L)) 13 = 1%N /\
     lget_regN (lp_reg (A3 L)) 15 = N.of_nat 7 /\
@@ -205,6 +208,15 @@ Proof.
     rewrite Hr5_2, Hr13_2.
     rewrite (sub32N_pred (73 - k)) by (first [lia | apply Nat.lt_trans with 256; [lia|exact two32_gt_256]]).
     replace (73 - k - 1) with (73 - (k + 1)) by lia. reflexivity. }
+  assert (HkA3 : lp_k (A3 L) =
+      pack_k (N.eqb (N.of_nat (73 - (k + 1))) 0%N)
+             (N.ltb (N.of_nat (73 - k)) 1%N)).
+  { unfold A3. rewrite lp_exec_sub_k.
+    rewrite Hr5_2, Hr13_2.
+    rewrite (sub32N_pred (73 - k))
+      by (first [lia | apply Nat.lt_trans with 256;
+                  [lia|exact two32_gt_256]]).
+    replace (73 - k - 1) with (73 - (k + 1)) by lia. reflexivity. }
   assert (Hr3_3 : lget_regN (lp_reg (A3 L)) 3 = N.of_nat (4224 + (k + 1))).
   { unfold A3. rewrite (lp_exec_sub_regN_neq (A2 L) 5 5 13 3) by lia.
     exact Hr3_2. }
@@ -234,6 +246,7 @@ Proof.
   split; [exact Hr3_3|].
   split; [exact Hr4_3|].
   split; [exact Hr5_3|].
+  split; [exact HkA3|].
   split; [exact Hr0_3|].
   split; [exact Hr13_3|].
   split; [exact Hr15_3|].
