@@ -29,6 +29,10 @@ These are checked-in NaN16 artifacts, not generated at gate time:
   `./`, `..` and repeated includes.
 - `mkimg_test.nan` — the `mkimg.awk` NOTOC path (`src/lib/mkimg.nas`)
   matches the host 66,048-byte boot and 32,768-byte guest image.
+- `acpi_fixture_run.nan` — the native ACPI/E820 fixture generator
+  (`src/lib/acpi_fixture.nas`): decoded dump -> E820/RSDP/RSDT/XSDT/SRAT/
+  MADT plus optional SLIT/HMAT `.nas` text.  `acpi_nan_gate` matches the
+  committed base fixture and generates the extended dump.
 - `mkimg_cli_run.nan` — the byte-addressed packer front end
   (`src/lib/mkimg_bytes.nas`): `--load-bytes` guest/gold text is parsed in
   place, with no staging buffer and no overlap with the `0xF0900` packer

@@ -87,7 +87,7 @@ range counts are derived from the final range table.
 
 ## Raw ACPI front end
 
-- `tools/acpi_fixture.awk` generates a byte-exact fixture from the decoded
+- `src/lib/acpi_fixture.nas` + `tools/acpi_nan.sh` generate a byte-exact fixture from the decoded
   dump: E820 words, RSDP v2 + v0 + bad-checksum v0, RSDT, XSDT, SRAT and MADT,
   with computed lengths and checksums.
 - `src/tests/acpi_fixture.nas` is the committed generated fixture; the gate

@@ -1365,7 +1365,7 @@ Associative tables are payload-keyed entries, no string hashing.
    ported (`src/lib/nbundle.nas`): DFS pre-order, verbatim text, `./`/`..`
    normalization and dedup; `nbundle_gate` matches 29,453 characters plus a
    normalize/dedup edge fixture.
-3. [~] Replace `mkimg.awk`, `manifest_mk.awk`,
+3. [~] Replace `mkimg.awk`, `manifest_mk.awk`, `acpi_fixture.awk`,
    `nnuma_import.awk` with NaN-Awk programs and byte-compare their output
    against the current fixtures.  `manifest_mk` is byte-identical on a
    fixed vector (`nawk_manifest_gate`); `nmkfs.awk` is ported to

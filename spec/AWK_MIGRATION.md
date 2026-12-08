@@ -18,7 +18,7 @@ bootstrap assembler/packer; the table below is the deletion order.
 | `a64.awk` | 159 | 7 | A64 assembler | 5 (done: `src/prog/a64asm.nas`) |
 
 | `ots.awk` | 220 | 5 | OTS/Winternitz packaging | 2 (hex CLI proof: `src/lib/ots.nas` + `src/lib/hex.nas`) |
-| `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 |
+| `acpi_fixture.awk` | 299 | 4 | ACPI fixture generator | 2 (done: `src/lib/acpi_fixture.nas`) |
 | `mkimg.awk` | 225 | 63 | image packer / core seed | 4 (NOTOC + byte CLI done; museum cart path dropped; `mkprog.nas` store) |
 | `nmk.awk` | 366 | 397 | NaN16 assembler front end | 5 (last) |
 
@@ -91,6 +91,10 @@ shell-only argument/data packer (or a native packer), not Python.
   `./`/`..` paths before dedup.  `nbundle_gate` matches the host bundle on
   the nawk graph (29,453 characters, 2,093,415 steps) and a
   normalize/dedup edge fixture (268 characters, 23,998 steps).
+- `acpi_fixture.awk`: `src/lib/acpi_fixture.nas` parses the decoded dump
+  bytes, builds E820/RSDP v2/v0/bad/RSDT/XSDT/SRAT/MADT and optional
+  SLIT/HMAT bytes, and emits the exact `.nas` text (`tools/acpi_nan.sh`,
+  `acpi_nan_gate`).  Both the base and extended NUMA gates now use it.
 - `mkimg.awk` (NOTOC path): `src/lib/mkimg.nas` parses the gold hex stream
   and guest `.nan`, emits the 66,048-byte boot/kernel window (LMAX patched at
   504..507) and the 8*LMAX-byte guest region with the far/payload/near word
@@ -124,7 +128,8 @@ shell-only argument/data packer (or a native packer), not Python.
    quotes/backslashes).  `src/lib/nbundle.nas` emits the `;@FILE` bundle with
    path normalization and dedup.
 2. **Pure data transforms.** `manifest_mk.awk`, `nnuma_import.awk`,
-   `acpi_fixture.awk`, `ots.awk` read structured records and emit bytes.
+   `acpi_fixture.awk` is ported to `src/lib/acpi_fixture.nas`; `ots.awk` reads
+   structured records and emits bytes.
    `AWK_EMIT32` already covers the output side; add hex/byte input helpers
    and argument injection.
 3. **Image packers.** `mkimg.awk`, `mkproof_flat.awk` combine text

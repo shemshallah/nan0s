@@ -13,7 +13,7 @@ mkdir -p "$TMPDIR"
 T="$TMPDIR/nnuma_acpi.$$"; mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
-awk -f tools/acpi_fixture.awk src/tests/nnuma_qemu_dump.txt > "$T/acpi_fixture.nas"
+sh tools/acpi_nan.sh src/tests/nnuma_qemu_dump.txt "$T/acpi_fixture.nas"
 if ! cmp -s "$T/acpi_fixture.nas" src/tests/acpi_fixture.nas; then
   echo "nnuma_acpi: FAIL (src/tests/acpi_fixture.nas is stale; regenerate it)"
   diff -u src/tests/acpi_fixture.nas "$T/acpi_fixture.nas" | head -20
