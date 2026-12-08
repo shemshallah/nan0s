@@ -1152,6 +1152,19 @@ from any `CellInv Y k L` with `k < 73` and `cell_eq Y k`:
 The comparison branch therefore falls through to the pc22 arithmetic
 half with the two loaded cells equal.
 
+## Arithmetic-half helpers (kernel-checked)
+
+`MinskyNaN16LiteralCellArith.v` adds the pc 22..25 decodes and the
+register frame
+
+    C4_regN_other :
+      i <> 1 -> i <> 2 ->
+      lget_regN (lp_reg (C4 L)) i = lget_regN (lp_reg L) i,
+
+so `r3`, `r4`, `r5`, `r0`, `r13` and `r15` are available at the start
+of the ADD/SUB/back-edge half.  The named states `A1 .. A4` and the
+exact 4-step arithmetic certificate are the next proof.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1164,6 +1177,7 @@ half with the two loaded cells equal.
 - The 73-cell equality certificate is now closed
   (`selftest_cells_ok_final`, `frame_cell_eq`).
 - The comparison half is now closed (`cell_compare_step`).
+- Its register frame is exposed (`C4_regN_other`).
 - Prove the pc22..25 arithmetic/back-edge half and the final iteration.
 - Connect the resulting pc-26 state to the puts block and derive the
   published PASS output.
