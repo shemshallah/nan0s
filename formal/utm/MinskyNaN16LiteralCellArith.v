@@ -471,7 +471,9 @@ Theorem cell_loop_all :
         List.length (lp_reg L') = 16.
 Proof.
   intros Y Hcell L Hinv.
-  apply (cell_loop Y Hcell cell_iter cell_last L Hinv).
+  apply (cell_loop Y Hcell
+    (fun k L Hk Hinv Hcell => cell_iter Y k L Hk Hinv Hcell)
+    (fun L Hinv Hcell => cell_last Y L Hinv Hcell) L Hinv).
 Qed.
 
 Print Assumptions cell_iter.
