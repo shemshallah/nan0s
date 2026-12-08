@@ -1185,6 +1185,24 @@ The pc18 self-test loop is therefore proved abstractly; the remaining
 concrete step is to instantiate `CellInv Y 0` on the pc18 setup state
 and transport the 73 cell equalities from `frame_cell_eq`.
 
+## Literal/VM bounded-window halting bridge (kernel-checked)
+
+`MinskyNaN16LiteralLoader.v` now projects the halted component of
+`lp_run_refines`:
+
+    bounded_window_halted_bridge :
+      lp_run_safe fuel (lp_load_window c K) fixture_prog_full ->
+      lp_halted (lp_run fuel (lp_load_window c K)) =
+      vm_halted (vm_run_p fuel fixture_prog_full
+        (vm_of_lp (lp_load_window c K)));
+
+    bounded_window_halts_iff :
+      the corresponding boolean iff.
+
+This is the literal half of the bounded-window universality interface:
+once `lp_run_safe` is supplied, the literal executor and the Coq VM
+agree on halting for every loaded 256-cell window.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1208,7 +1226,11 @@ and transport the 73 cell equalities from `frame_cell_eq`.
 - Instantiate the run100 loop with the strengthened invariant and
   lift the run theorem to the universality statement.
 - The body-free halted path is now closed (`halted_iter_run`).
-- Extend the window beyond 256 cells for the unbounded-tape claim.
+- The literal/VM bounded-window halting bridge is closed
+  (`bounded_window_halted_bridge`).
+- Eliminate the `lp_run_safe` hypothesis for the full run100 loop (or
+  align `nan16_vm_of_addr` with the literal VM representation), then
+  extend the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
