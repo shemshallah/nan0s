@@ -78,13 +78,17 @@ Lemma N_ltb_nat_one_false :
   forall n, 1 <= n -> N.ltb (N.of_nat n) 1%N = false.
 Proof.
   intros n Hn.
-  assert (Hcmp : Nat.compare n 1 = Gt).
+  assert (Hcmp : Nat.compare n 1 <> Lt).
   { destruct n as [|[|m]].
     - lia.
-    - vm_compute. reflexivity.
-    - vm_compute. reflexivity. }
+    - vm_compute. discriminate.
+    - vm_compute. discriminate. }
   rewrite <- Nat2N.inj_compare in Hcmp.
-  unfold N.ltb. rewrite Hcmp. reflexivity.
+  unfold N.ltb.
+  destruct (N.compare (N.of_nat n) 1) eqn:E.
+  - exfalso. apply Hcmp. exact E.
+  - reflexivity.
+  - reflexivity.
 Qed.
 
 Lemma cell_arith_base :
