@@ -716,17 +716,16 @@ Print Assumptions body_move2_halt1_run.
 
 Lemma lp_run_safe_tail :
   forall fuel L prog,
+    lp_halted L = false ->
     lp_run_safe (S fuel) L prog ->
     lp_run_safe fuel (lp_step L) prog.
 Proof.
-  intros fuel L prog H.
-  cbn [lp_run_safe] in H.
-  destruct (lp_halted L) eqn:Eh.
-  - cbn. exact I.
-  - destruct (decode_word_p (mem_get (lp_mem L) (lp_pc L))) as [ins|] eqn:Ed.
-    + cbn in H. destruct H as (_ & _ & Htail).
-      unfold lp_step. rewrite Ed. exact Htail.
-    + cbn in H. contradiction.
+  intros fuel L prog Hh H.
+  cbn [lp_run_safe] in H. rewrite Hh in H.
+  destruct (decode_word_p (mem_get (lp_mem L) (lp_pc L))) as [ins|] eqn:Ed.
+  - cbn in H. destruct H as (_ & _ & Htail).
+    unfold lp_step. rewrite Ed. exact Htail.
+  - cbn in H. contradiction.
 Qed.
 
 Lemma SP11_safe1 :
@@ -764,7 +763,10 @@ Proof.
   - apply (SP11_safe1 L state head H Hf).
   - rewrite Hone.
     replace fuel with (S (fuel - 1)) in Hscan by lia.
-    apply lp_run_safe_tail in Hscan. exact Hscan.
+    apply (lp_run_safe_tail (fuel - 1)
+      (ScanG (zero_k (SP11 L)) state sym 0 r7 r9) fixture_prog_full
+      (ScanG_halted (zero_k (SP11 L)) state sym 0 r7 r9)) in Hscan.
+    exact Hscan.
 Qed.
 
 Lemma body_move0_halt0_safe :
