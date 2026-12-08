@@ -2230,7 +2230,7 @@ Proof.
     rewrite (A3_code L j head H 60 ltac:(lia)). reflexivity.
   - rewrite (A3_pc L j head H). reflexivity.
   - apply LPInstrSide_movi; [lia|lia|].
-    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
+    apply Nat.lt_trans with 256; [lia|exact two32_gt_256].
 Qed.
 
 Lemma A4_safe :
@@ -2352,7 +2352,7 @@ Proof.
     rewrite (A6_code L j head H 63 ltac:(lia)). reflexivity.
   - rewrite (A6_pc_move_ne0 L j head H Hmove). reflexivity.
   - apply LPInstrSide_movi; [lia|lia|].
-    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
+    apply Nat.lt_trans with 256; [lia|exact two32_gt_256].
 Qed.
 
 Lemma action_move0_safe :
@@ -2659,7 +2659,7 @@ Proof.
     rewrite (W6_code X j nh H 76 ltac:(lia)). reflexivity.
   - rewrite (W6_pc_halt1 X j nh H Hhalt). reflexivity.
   - apply LPInstrSide_movi; [lia|lia|].
-    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
+    apply Nat.lt_trans with 256; [lia|exact two32_gt_256].
 Qed.
 
 Lemma WH2_safe :

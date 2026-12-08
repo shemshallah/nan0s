@@ -932,7 +932,7 @@ Proof.
     rewrite (SP10_code L state head H 46 ltac:(lia)). reflexivity.
   - rewrite (SP10_pc L state head H Hf). reflexivity.
   - apply LPInstrSide_movi; [lia|lia|].
-    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
+    apply Nat.lt_le_trans with 256; [lia|exact le_256_two32].
 Qed.
 
 Lemma step_prelude_safe :
