@@ -77,8 +77,14 @@ Qed.
 Lemma N_ltb_nat_one_false :
   forall n, 1 <= n -> N.ltb (N.of_nat n) 1%N = false.
 Proof.
-  intros n Hn. apply N.ltb_ge.
-  apply N2Nat.le_inj. exact Hn.
+  intros n Hn.
+  assert (Hcmp : Nat.compare n 1 = Gt).
+  { destruct n as [|[|m]].
+    - lia.
+    - vm_compute. reflexivity.
+    - vm_compute. reflexivity. }
+  rewrite <- Nat2N.inj_compare in Hcmp.
+  unfold N.ltb. rewrite Hcmp. reflexivity.
 Qed.
 
 Lemma cell_arith_base :
