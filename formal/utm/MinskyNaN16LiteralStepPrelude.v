@@ -772,3 +772,226 @@ Proof.
 Qed.
 
 Print Assumptions step_prelude_run.
+
+(** ** Safety of the eleven-step body prelude
+
+    The prelude loads the saved state/head, computes the tape address and
+    the row base, and reaches the scan head at pc 47.  These certificates
+    are the [lp_run_safe] counterparts of [step_prelude_run]. *)
+
+Lemma tape_lo_head_lt_two32 :
+  forall head, head < 256 -> tape_lo + head < 2 ^ 32.
+Proof.
+  intros head H. apply Nat.lt_le_trans with (2 ^ 16).
+  - unfold tape_lo. change (4096 + head < 65536). lia.
+  - exact le_2_16_2_32.
+Qed.
+
+Lemma step_prelude1_safe :
+  forall L state head, StepInv L state head ->
+    lp_run_safe 1 L fixture_prog_full.
+Proof.
+  intros L state head H. eapply lp_run_safe_one_step.
+  - apply (SI_halted L state head H).
+  - rewrite (SI_pc L state head H).
+    rewrite (SI_code L state head H 36 ltac:(lia)). reflexivity.
+  - rewrite (SI_pc L state head H). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma SP1_safe :
+  forall L state head, StepInv L state head ->
+    lp_run_safe 1 (SP1 L) fixture_prog_full.
+Proof.
+  intros L state head H. eapply lp_run_safe_one_step.
+  - apply (SP1_halted L state head H).
+  - rewrite (SP1_pc L state head H).
+    rewrite (SP1_code L state head H 37 ltac:(lia)). reflexivity.
+  - rewrite (SP1_pc L state head H). reflexivity.
+  - apply LPInstrSide_cmp; lia.
+Qed.
+
+Lemma SP2_safe :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lp_run_safe 1 (SP2 L) fixture_prog_full.
+Proof.
+  intros L state head H Hf. eapply lp_run_safe_one_step.
+  - apply (SP2_halted L state head H).
+  - rewrite (SP2_pc L state head H).
+    rewrite (SP2_code L state head H 38 ltac:(lia)). reflexivity.
+  - rewrite (SP2_pc L state head H). reflexivity.
+  - apply LPInstrSide_jmp.
+    rewrite (SP2_k L state head H), Hf. vm_compute. discriminate.
+Qed.
+
+Lemma SP3_safe :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lp_run_safe 1 (SP3 L) fixture_prog_full.
+Proof.
+  intros L state head H Hf. eapply lp_run_safe_one_step.
+  - apply (SP3_halted L state head H).
+  - rewrite (SP3_pc_run L state head H Hf).
+    rewrite (SP3_code L state head H 39 ltac:(lia)). reflexivity.
+  - rewrite (SP3_pc_run L state head H Hf). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma SP4_safe :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lp_run_safe 1 (SP4 L) fixture_prog_full.
+Proof.
+  intros L state head H Hf. eapply lp_run_safe_one_step.
+  - apply (SP4_halted L state head H).
+  - rewrite (SP4_pc L state head H Hf).
+    rewrite (SP4_code L state head H 40 ltac:(lia)). reflexivity.
+  - rewrite (SP4_pc L state head H Hf). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma SP5_safe :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lp_run_safe 1 (SP5 L) fixture_prog_full.
+Proof.
+  intros L state head H Hf. eapply lp_run_safe_one_step.
+  - apply (SP5_halted L state head H).
+  - rewrite (SP5_pc L state head H Hf).
+    rewrite (SP5_code L state head H 41 ltac:(lia)). reflexivity.
+  - rewrite (SP5_pc L state head H Hf). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma SP6_safe :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lp_run_safe 1 (SP6 L) fixture_prog_full.
+Proof.
+  intros L state head H Hf. eapply lp_run_safe_one_step.
+  - apply (SP6_halted L state head H).
+  - rewrite (SP6_pc L state head H Hf).
+    rewrite (SP6_code L state head H 42 ltac:(lia)). reflexivity.
+  - rewrite (SP6_pc L state head H Hf). reflexivity.
+  - apply LPInstrSide_add_local; [lia|lia|lia|lia|].
+    rewrite (SP6_regN3 L state head H Hf), (SP6_regN2 L state head H Hf).
+    rewrite Nat2N.id, Nat2N.id.
+    apply tape_lo_head_lt_two32. apply (SI_head_bound L state head H).
+Qed.
+
+Lemma SP7_safe :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lp_run_safe 1 (SP7 L) fixture_prog_full.
+Proof.
+  intros L state head H Hf. eapply lp_run_safe_one_step.
+  - apply (SP7_halted L state head H).
+  - rewrite (SP7_pc L state head H Hf).
+    rewrite (SP7_code L state head H 43 ltac:(lia)). reflexivity.
+  - rewrite (SP7_pc L state head H Hf). reflexivity.
+  - apply LPInstrSide_ld; lia.
+Qed.
+
+Lemma SP8_safe :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lp_run_safe 1 (SP8 L) fixture_prog_full.
+Proof.
+  intros L state head H Hf. eapply lp_run_safe_one_step.
+  - apply (SP8_halted L state head H).
+  - rewrite (SP8_pc L state head H Hf).
+    rewrite (SP8_code L state head H 44 ltac:(lia)). reflexivity.
+  - rewrite (SP8_pc L state head H Hf). reflexivity.
+  - apply LPInstrSide_movi; [lia|lia|].
+    apply Nat.lt_le_trans with 256; [lia|exact le_256_two32].
+Qed.
+
+Lemma SP9_safe :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lp_run_safe 1 (SP9 L) fixture_prog_full.
+Proof.
+  intros L state head H Hf. eapply lp_run_safe_one_step.
+  - apply (SP9_halted L state head H).
+  - rewrite (SP9_pc L state head H Hf).
+    rewrite (SP9_code L state head H 45 ltac:(lia)). reflexivity.
+  - rewrite (SP9_pc L state head H Hf). reflexivity.
+  - apply LPInstrSide_movi; [lia|lia|].
+    apply Nat.lt_le_trans with 256; [lia|exact le_256_two32].
+Qed.
+
+Lemma SP10_safe :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lp_run_safe 1 (SP10 L) fixture_prog_full.
+Proof.
+  intros L state head H Hf. eapply lp_run_safe_one_step.
+  - apply (SP10_halted L state head H).
+  - rewrite (SP10_pc L state head H Hf).
+    rewrite (SP10_code L state head H 46 ltac:(lia)). reflexivity.
+  - rewrite (SP10_pc L state head H Hf). reflexivity.
+  - apply LPInstrSide_movi; [lia|lia|].
+    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
+Qed.
+
+Lemma step_prelude_safe :
+  forall L state head, StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lp_run_safe 11 L fixture_prog_full.
+Proof.
+  intros L state head H Hf.
+  change (lp_run_safe (1 + 10) L fixture_prog_full).
+  eapply lp_run_safe_append with (a := 1) (b := 10).
+  - apply (step_prelude1_safe L state head H).
+  - rewrite (lp_run_one_step_eq L (SI_halted L state head H)).
+    rewrite (SP1_step L state head H).
+    change (lp_run_safe (1 + 9) (SP1 L) fixture_prog_full).
+    eapply lp_run_safe_append with (a := 1) (b := 9).
+    + apply (SP1_safe L state head H).
+    + rewrite (lp_run_one_step_eq (SP1 L) (SP1_halted L state head H)).
+      rewrite (SP2_step L state head H).
+      change (lp_run_safe (1 + 8) (SP2 L) fixture_prog_full).
+      eapply lp_run_safe_append with (a := 1) (b := 8).
+      * apply (SP2_safe L state head H Hf).
+      * rewrite (lp_run_one_step_eq (SP2 L) (SP2_halted L state head H)).
+        rewrite (SP3_step L state head H Hf).
+        change (lp_run_safe (1 + 7) (SP3 L) fixture_prog_full).
+        eapply lp_run_safe_append with (a := 1) (b := 7).
+        -- apply (SP3_safe L state head H Hf).
+        -- rewrite (lp_run_one_step_eq (SP3 L) (SP3_halted L state head H)).
+           rewrite (SP4_step L state head H Hf).
+           change (lp_run_safe (1 + 6) (SP4 L) fixture_prog_full).
+           eapply lp_run_safe_append with (a := 1) (b := 6).
+           ++ apply (SP4_safe L state head H Hf).
+           ++ rewrite (lp_run_one_step_eq (SP4 L) (SP4_halted L state head H)).
+              rewrite (SP5_step L state head H Hf).
+              change (lp_run_safe (1 + 5) (SP5 L) fixture_prog_full).
+              eapply lp_run_safe_append with (a := 1) (b := 5).
+              ** apply (SP5_safe L state head H Hf).
+              ** rewrite (lp_run_one_step_eq (SP5 L) (SP5_halted L state head H)).
+                 rewrite (SP6_step L state head H Hf).
+                 change (lp_run_safe (1 + 4) (SP6 L) fixture_prog_full).
+                 eapply lp_run_safe_append with (a := 1) (b := 4).
+                 --- apply (SP6_safe L state head H Hf).
+                 --- rewrite (lp_run_one_step_eq (SP6 L) (SP6_halted L state head H)).
+                     rewrite (SP7_step L state head H Hf).
+                     change (lp_run_safe (1 + 3) (SP7 L) fixture_prog_full).
+                     eapply lp_run_safe_append with (a := 1) (b := 3).
+                     +++ apply (SP7_safe L state head H Hf).
+                     +++ rewrite (lp_run_one_step_eq (SP7 L) (SP7_halted L state head H)).
+                         rewrite (SP8_step L state head H Hf).
+                         change (lp_run_safe (1 + 2) (SP8 L) fixture_prog_full).
+                         eapply lp_run_safe_append with (a := 1) (b := 2).
+                         *** apply (SP8_safe L state head H Hf).
+                         *** rewrite (lp_run_one_step_eq (SP8 L) (SP8_halted L state head H)).
+                             rewrite (SP9_step L state head H Hf).
+                             change (lp_run_safe (1 + 1) (SP9 L) fixture_prog_full).
+                             eapply lp_run_safe_append with (a := 1) (b := 1).
+                             ---- apply (SP9_safe L state head H Hf).
+                             ---- rewrite (lp_run_one_step_eq (SP9 L) (SP9_halted L state head H)).
+                                  rewrite (SP10_step L state head H Hf).
+                                  apply (SP10_safe L state head H Hf).
+Qed.
+
+Print Assumptions step_prelude_safe.
