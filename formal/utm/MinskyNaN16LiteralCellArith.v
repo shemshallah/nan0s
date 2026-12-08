@@ -257,3 +257,119 @@ Proof.
 Qed.
 
 Print Assumptions cell_arith_base.
+
+Lemma cell_arith_iter :
+  forall Y k L,
+    k < 72 ->
+    CellInv Y k L ->
+    cell_eq Y k ->
+    lp_pc (C4 L) = 22 ->
+    lp_k (C4 L) = 2 ->
+    lp_halted (C4 L) = false ->
+    List.length (lp_reg (C4 L)) = 16 ->
+    CodeOKm (lp_mem (C4 L)) ->
+    exists L', lp_run 4 (C4 L) = L' /\ CellInv Y (k + 1) L'.
+Proof.
+  intros Y k L Hk72 Hinv Hcell Hpc4 Hk4 Hhalt4 Hlen4 Hcode4.
+  destruct (cell_arith_base Y k L ltac:(lia) Hinv Hpc4 Hk4 Hhalt4 Hlen4 Hcode4)
+    as [Hrun3 [Hr3 [Hr4 [Hr5 [HkA3 [Hr0 [Hr13 [Hr15
+        [Hpc3 [Hhalt3 [Hmem3 [Hcode3 Hlen3]]]]]]]]]]]]].
+  assert (Hflag0 : lp_k (A3 L) = 0).
+  { rewrite HkA3.
+    rewrite N_eqb_nat_zero_false by lia.
+    rewrite N_ltb_nat_one_false by lia.
+    reflexivity. }
+  assert (HhaltA : lp_halted (A4 L) = false).
+  { unfold A4. rewrite lp_exec_jmp_halted. exact Hhalt3. }
+  assert (HpcA : lp_pc (A4 L) = 18).
+  { unfold A4. rewrite lp_exec_jmp_pc, Hflag0, Hpc3.
+    replace (pred_nat pNE) with 3 by reflexivity.
+    vm_compute; reflexivity. }
+  assert (Hstep : lp_step (A3 L) = A4 L).
+  { unfold A4. eapply lp_step_decode.
+    - exact Hpc3. - lia. - exact Hcode3. - exact dec25. }
+  assert (Hrun1 : lp_run 1 (A3 L) = A4 L).
+  { rewrite (lp_run_succ 0 (A3 L) Hhalt3). exact Hstep. }
+  assert (Hrun4 : lp_run 4 (C4 L) = A4 L).
+  { rewrite (lp_run_add 3 1 (C4 L)).
+    2: { rewrite Hrun3. exact Hhalt3. }
+    rewrite Hrun3. exact Hrun1. }
+  exists (A4 L). split; [exact Hrun4|].
+  refine {| ci_pc := HpcA;
+            ci_halted := HhaltA;
+            ci_mem := _;
+            ci_r3 := _;
+            ci_r4 := _;
+            ci_r5 := _;
+            ci_r0 := _;
+            ci_r13 := _;
+            ci_r15 := _;
+            ci_code := _;
+            ci_len := _ |}.
+  - unfold A4. rewrite literal_lp_mem_pJMP. exact Hmem3.
+  - unfold A4. rewrite lp_exec_jmp_regN. exact Hr3.
+  - unfold A4. rewrite lp_exec_jmp_regN. exact Hr4.
+  - unfold A4. rewrite lp_exec_jmp_regN. exact Hr5.
+  - unfold A4. rewrite lp_exec_jmp_regN.
+    rewrite (A3_regN_other_from_C4 L 0) by lia.
+    rewrite (C4_regN_other L 0) by lia. exact (ci_r0 Hinv).
+  - unfold A4. rewrite lp_exec_jmp_regN.
+    rewrite (A3_regN_other_from_C4 L 13) by lia.
+    rewrite (C4_regN_other L 13) by lia. exact (ci_r13 Hinv).
+  - unfold A4. rewrite lp_exec_jmp_regN.
+    rewrite (A3_regN_other_from_C4 L 15) by lia.
+    rewrite (C4_regN_other L 15) by lia. exact (ci_r15 Hinv).
+  - unfold A4. rewrite literal_lp_mem_pJMP.
+    rewrite Hmem3, <- (ci_mem Hinv). exact (ci_code Hinv).
+  - unfold A4. rewrite lp_exec_reg_length. exact Hlen3.
+Qed.
+
+Lemma cell_arith_last :
+  forall Y L,
+    CellInv Y 72 L ->
+    cell_eq Y 72 ->
+    lp_pc (C4 L) = 22 ->
+    lp_k (C4 L) = 2 ->
+    lp_halted (C4 L) = false ->
+    List.length (lp_reg (C4 L)) = 16 ->
+    CodeOKm (lp_mem (C4 L)) ->
+    exists L',
+      lp_run 4 (C4 L) = L' /\
+      lp_pc L' = 26 /\ lp_halted L' = false /\
+      lp_mem L' = lp_mem Y /\ CodeOKm (lp_mem L') /\
+      List.length (lp_reg L') = 16.
+Proof.
+  intros Y L Hinv Hcell Hpc4 Hk4 Hhalt4 Hlen4 Hcode4.
+  destruct (cell_arith_base Y 72 L ltac:(lia) Hinv Hpc4 Hk4 Hhalt4 Hlen4 Hcode4)
+    as [Hrun3 [Hr3 [Hr4 [Hr5 [HkA3 [Hr0 [Hr13 [Hr15
+        [Hpc3 [Hhalt3 [Hmem3 [Hcode3 Hlen3]]]]]]]]]]]]].
+  assert (Hflag2 : lp_k (A3 L) = 2).
+  { rewrite HkA3. vm_compute. reflexivity. }
+  assert (HhaltA : lp_halted (A4 L) = false).
+  { unfold A4. rewrite lp_exec_jmp_halted. exact Hhalt3. }
+  assert (HpcA : lp_pc (A4 L) = 26).
+  { unfold A4. rewrite lp_exec_jmp_pc, Hflag2, Hpc3.
+    replace (pred_nat pNE) with 3 by reflexivity.
+    vm_compute; reflexivity. }
+  assert (Hstep : lp_step (A3 L) = A4 L).
+  { unfold A4. eapply lp_step_decode.
+    - exact Hpc3. - lia. - exact Hcode3. - exact dec25. }
+  assert (Hrun1 : lp_run 1 (A3 L) = A4 L).
+  { rewrite (lp_run_succ 0 (A3 L) Hhalt3). exact Hstep. }
+  assert (Hrun4 : lp_run 4 (C4 L) = A4 L).
+  { rewrite (lp_run_add 3 1 (C4 L)).
+    2: { rewrite Hrun3. exact Hhalt3. }
+    rewrite Hrun3. exact Hrun1. }
+  exists (A4 L). split; [exact Hrun4|].
+  split; [exact HpcA|].
+  split; [exact HhaltA|].
+  split.
+  - unfold A4. rewrite literal_lp_mem_pJMP. exact Hmem3.
+  - split.
+    + unfold A4. rewrite literal_lp_mem_pJMP.
+      rewrite Hmem3, <- (ci_mem Hinv). exact (ci_code Hinv).
+    + unfold A4. rewrite lp_exec_reg_length. exact Hlen3.
+Qed.
+
+Print Assumptions cell_arith_iter.
+Print Assumptions cell_arith_last.
