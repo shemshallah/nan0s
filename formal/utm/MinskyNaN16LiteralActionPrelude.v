@@ -2326,6 +2326,35 @@ Proof.
     rewrite (DL2_regN0_gen L), (AI_reg0 L j head H). cbn. lia.
 Qed.
 
+Lemma A6_safe_move0 :
+  forall L j head, ActionInv L j head -> 0 < head ->
+    nth 3 (nth j fixture_table []) 0 = 0 ->
+    lp_run_safe 1 (A6 L) fixture_prog_full.
+Proof.
+  intros L j head H Hpos Hmove. eapply lp_run_safe_one_step.
+  - apply (A6_halted L j head H).
+  - rewrite (A6_pc_move0 L j head H Hmove).
+    rewrite (A6_code L j head H 67 ltac:(lia)). reflexivity.
+  - rewrite (A6_pc_move0 L j head H Hmove). reflexivity.
+  - apply LPInstrSide_sub_local; [lia|lia|lia|lia|].
+    rewrite (A6_regN13 L j head H), (A6_regN2 L j head H).
+    rewrite Nat2N.id. cbn. lia.
+Qed.
+
+Lemma A6_safe_move_ne0 :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 1 (A6 L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove. eapply lp_run_safe_one_step.
+  - apply (A6_halted L j head H).
+  - rewrite (A6_pc_move_ne0 L j head H Hmove).
+    rewrite (A6_code L j head H 63 ltac:(lia)). reflexivity.
+  - rewrite (A6_pc_move_ne0 L j head H Hmove). reflexivity.
+  - apply LPInstrSide_movi; [lia|lia|].
+    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
+Qed.
+
 Lemma action_move0_safe :
   forall L j head, ActionInv L j head -> 0 < head ->
     nth 3 (nth j fixture_table []) 0 = 0 ->
@@ -2414,35 +2443,6 @@ Proof.
     rewrite (DR3_regN2 L j head H), (DR3_regN13 L j head H).
     rewrite Nat2N.id, Nat2N.id.
     apply head_succ_lt_two32. apply (AI_head L j head H).
-Qed.
-
-Lemma A6_safe_move0 :
-  forall L j head, ActionInv L j head -> 0 < head ->
-    nth 3 (nth j fixture_table []) 0 = 0 ->
-    lp_run_safe 1 (A6 L) fixture_prog_full.
-Proof.
-  intros L j head H Hpos Hmove. eapply lp_run_safe_one_step.
-  - apply (A6_halted L j head H).
-  - rewrite (A6_pc_move0 L j head H Hmove).
-    rewrite (A6_code L j head H 67 ltac:(lia)). reflexivity.
-  - rewrite (A6_pc_move0 L j head H Hmove). reflexivity.
-  - apply LPInstrSide_sub_local; [lia|lia|lia|lia|].
-    rewrite (A6_regN13 L j head H), (A6_regN2 L j head H).
-    rewrite Nat2N.id. cbn. lia.
-Qed.
-
-Lemma A6_safe_move_ne0 :
-  forall L j head, ActionInv L j head ->
-    nth 3 (nth j fixture_table []) 0 <> 0 ->
-    lp_run_safe 1 (A6 L) fixture_prog_full.
-Proof.
-  intros L j head H Hmove. eapply lp_run_safe_one_step.
-  - apply (A6_halted L j head H).
-  - rewrite (A6_pc_move_ne0 L j head H Hmove).
-    rewrite (A6_code L j head H 63 ltac:(lia)). reflexivity.
-  - rewrite (A6_pc_move_ne0 L j head H Hmove). reflexivity.
-  - apply LPInstrSide_movi; [lia|lia|].
-    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
 Qed.
 
 Lemma DM_safe :
