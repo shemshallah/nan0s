@@ -67,3 +67,4 @@ build/builder_boot/
 build/builder_test/
 build/source_sup/
 build/tool_cache/
+build/nasm0_cache/

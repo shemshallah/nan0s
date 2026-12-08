@@ -54,7 +54,7 @@ if ! make -s -C aarch64/android nan_cli 2> "$T/make.err"; then
   fi
 fi
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nagent_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2
     fail "nmk emit"
@@ -70,7 +70,7 @@ LAST=$(awk '$2 < 28672 { if ($2+0 > m) m=$2+0 } END { print m+0 }' "$T/labels")
 [ "$(awk '$1=="stack" { print $2 }' "$T/labels")" = "28672" ] || \
   fail "stack is not at 0x7000"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2
   fail "nmk check"
 }
