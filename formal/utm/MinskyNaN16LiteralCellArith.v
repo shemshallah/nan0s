@@ -182,7 +182,7 @@ Proof.
   assert (Hhalt3 : lp_halted (A3 L) = false).
   { unfold A3. rewrite lp_exec_sub_halted. exact Hhalt2. }
   assert (Hmem3 : lp_mem (A3 L) = lp_mem Y).
-  { unfold A3. rewrite literal_lp_mem_pSUB. exact Hmem2. }
+  { unfold A3. rewrite lp_exec_sub_mem. exact Hmem2. }
   assert (Hcode3 : CodeOKm (lp_mem (A3 L))).
   { rewrite Hmem3, <- (ci_mem Hinv). exact (ci_code Hinv). }
   assert (Hpc3 : lp_pc (A3 L) = 25).
