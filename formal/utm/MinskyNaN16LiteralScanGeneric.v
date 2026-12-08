@@ -3165,3 +3165,137 @@ Print Assumptions SG_WriteInv_move0.
 Print Assumptions ScanG_move0_halt0_run.
 Print Assumptions ScanG_move1_halt0_run.
 Print Assumptions ScanG_move2_halt1_run.
+
+(** ** Generic scan safety for arbitrary states and symbols
+
+    [ScanG] is the memory- and head-parameterized scan head.  The run
+    lemmas above skip mismatching state rows and mismatching symbol
+    columns for an arbitrary [st < 23] and [s < 8].  The following
+    mirror those inductions at the [lp_run_safe] level, so the safety
+    frontier is no longer tied to the fixture's state 5. *)
+
+Lemma ScanG_skip_mismatch_safe :
+  forall n L st s j r7 r9,
+    j + n < 184 ->
+    (forall k, k < n -> (j + k) / 8 <> st) ->
+    ScanGInv L j ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    lp_run_safe (9 * n) (ScanG L st s j r7 r9) fixture_prog_full.
+Proof.
+  induction n as [|n IH]; intros L st s j r7 r9 Hbound Hmis Hinv Hall.
+  - cbn. exact I.
+  - assert (Hne : j / 8 <> st).
+    { pose proof (Hmis 0 ltac:(lia)) as H0.
+      replace (j + 0) with j in H0 by lia. exact H0. }
+    assert (Hj1 : j + 1 < 184) by lia.
+    destruct (ScanG_cycle_run_mismatch L st s j r7 r9 Hinv Hne Hj1)
+      as [r7' [r9' Hrun]].
+    assert (Hle : j + 1 + n < 184) by lia.
+    assert (Hmis' : forall k, k < n -> ((j + 1) + k) / 8 <> st).
+    { intros k Hk. replace ((j + 1) + k) with (j + (k + 1)) by lia.
+      apply Hmis. lia. }
+    assert (Hinv1 : ScanGInv L (j + 1))
+      by (apply (ScanGInv_of_all L j (j + 1)); [exact Hinv|exact Hall|lia]).
+    assert (Hfuel : 9 * S n = 9 + 9 * n) by lia.
+    rewrite Hfuel.
+    eapply lp_run_safe_append with (a := 9) (b := 9 * n).
+    + apply (ScanG_safe_nine_mismatch L st s j r7 r9 Hinv Hne).
+    + rewrite Hrun. apply (IH L st s (j + 1) r7' r9' Hle Hmis' Hinv1 Hall).
+Qed.
+
+Lemma ScanG_search_from_safe :
+  forall d k L st r7 r9,
+    st < 23 -> k + d < 8 ->
+    ScanGInv L (8 * st + k) ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    lp_run_safe (12 * d)
+      (ScanG L st (k + d) (8 * st + k) r7 r9) fixture_prog_full.
+Proof.
+  induction d as [|d IH]; intros k L st r7 r9 Hst Hkd Hinv Hall.
+  - replace (k + 0) with k by lia.
+    replace (12 * 0) with 0 by lia.
+    cbn. exact I.
+  - assert (Hk : k < 8) by lia.
+    assert (Hne : (8 * st + k) mod 8 <> k + S d).
+    { rewrite (mod8_add st k Hk). lia. }
+    assert (Hj1 : 8 * st + k + 1 < 184) by lia.
+    destruct (ScanG_cycle_run_symbol_mismatch L st (k + S d)
+      (8 * st + k) r7 r9 Hinv (div8_add st k Hk) Hne Hj1)
+      as [r7' [r9' Hrun]].
+    assert (Hinv1 : ScanGInv L (8 * st + (k + 1))).
+    { replace (8 * st + (k + 1)) with (8 * st + k + 1) by lia.
+      apply (ScanGInv_of_all L (8 * st + k) (8 * st + k + 1));
+        [exact Hinv|exact Hall|lia]. }
+    assert (Hfuel : 12 * S d = 12 + 12 * d) by lia.
+    rewrite Hfuel.
+    eapply lp_run_safe_append with (a := 12) (b := 12 * d).
+    + apply (SG_safe_twelve_mismatch L st (k + S d)
+        (8 * st + k) r7 r9 Hinv (div8_add st k Hk) Hne).
+    + rewrite Hrun.
+      replace (k + S d) with (k + 1 + d) by lia.
+      replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
+      apply (IH (k + 1) L st r7' r9' Hst ltac:(lia) Hinv1 Hall).
+Qed.
+
+Lemma ScanG_search_row_safe :
+  forall L st s r7 r9,
+    st < 23 -> s < 8 -> 8 * st + s < 184 ->
+    ScanGInv L 0 ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    lp_run_safe (9 * (8 * st) + 12 * s)
+      (ScanG L st s 0 r7 r9) fixture_prog_full.
+Proof.
+  intros L st s r7 r9 Hst Hs Hj Hinv Hall.
+  assert (Hskip : forall k, k < 8 * st -> (0 + k) / 8 <> st).
+  { intros k Hk. apply div8_ne_of_lt. exact Hk. }
+  assert (Hbound : 0 + 8 * st < 184) by lia.
+  destruct (ScanG_skip_mismatch_run (8 * st) L st s 0 r7 r9
+    Hbound Hskip Hinv Hall) as [r7' [r9' Hskiprun]].
+  assert (Hinv0 : ScanGInv L (8 * st + 0)).
+  { replace (8 * st + 0) with (0 + 8 * st) by lia.
+    apply (ScanGInv_of_all L 0 (0 + 8 * st));
+      [exact Hinv|exact Hall|lia]. }
+  rewrite (lp_run_add (9 * (8 * st)) (12 * s)
+    (ScanG L st s 0 r7 r9)).
+  2: { rewrite Hskiprun.
+       apply (ScanG_halted L st s (0 + 8 * st) r7' r9'). }
+  eapply lp_run_safe_append with (a := 9 * (8 * st)) (b := 12 * s).
+  - apply (ScanG_skip_mismatch_safe (8 * st) L st s 0 r7 r9
+      Hbound Hskip Hinv Hall).
+  - rewrite Hskiprun.
+    replace (0 + 8 * st) with (8 * st + 0) by lia.
+    replace (0 + s) with s by lia.
+    apply (ScanG_search_from_safe s 0 L st r7' r9' Hst ltac:(lia) Hinv0 Hall).
+Qed.
+
+Theorem ScanG_search_safe :
+  forall L st s r7 r9,
+    st < 23 -> s < 8 ->
+    ScanGInv L 0 ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    lp_run_safe (9 * (8 * st) + 12 * s + 10)
+      (ScanG L st s 0 r7 r9) fixture_prog_full.
+Proof.
+  intros L st s r7 r9 Hst Hs Hinv Hall.
+  assert (Hj : 8 * st + s < 184) by lia.
+  destruct (ScanG_search_row_run L st s r7 r9 Hst Hs Hj Hinv Hall)
+    as [r7' [r9' Hrun]].
+  assert (Hinvj : ScanGInv L (8 * st + s)).
+  { apply (ScanGInv_of_all L 0 (8 * st + s));
+      [exact Hinv|exact Hall|lia]. }
+  rewrite (lp_run_add (9 * (8 * st) + 12 * s) 10
+    (ScanG L st s 0 r7 r9)).
+  2: { rewrite Hrun.
+       apply (ScanG_halted L st s (8 * st + s) r7' r9'). }
+  eapply lp_run_safe_append with
+    (a := 9 * (8 * st) + 12 * s) (b := 10).
+  - apply (ScanG_search_row_safe L st s r7 r9 Hst Hs Hj Hinv Hall).
+  - rewrite Hrun.
+    apply (SG_safe_ten_hit L st s (8 * st + s) r7' r9' Hinvj).
+    apply (div8_add st s); exact Hs.
+Qed.
+
+Print Assumptions ScanG_skip_mismatch_safe.
+Print Assumptions ScanG_search_from_safe.
+Print Assumptions ScanG_search_row_safe.
+Print Assumptions ScanG_search_safe.
