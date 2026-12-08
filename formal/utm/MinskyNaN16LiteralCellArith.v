@@ -142,7 +142,7 @@ Proof.
   assert (Hr3_1 : lget_regN (lp_reg (A1 L)) 3 = N.of_nat (4224 + (k + 1))).
   { unfold A1.
     rewrite (lp_exec_add_regN_eq (C4 L) 3 3 13) by (rewrite Hlen4; lia).
-    rewrite Hr3_4.
+    rewrite Hr3_4, Hr13_4.
     rewrite (mod32N_add_nat (4224 + k) 1) by lia.
     replace (4224 + k + 1) with (4224 + (k + 1)) by lia. reflexivity. }
   assert (Hhalt2 : lp_halted (A2 L) = false).
@@ -156,12 +156,15 @@ Proof.
   assert (Hstep2 : lp_step (A1 L) = A2 L).
   { unfold A2. eapply lp_step_decode.
     - exact Hpc1. - lia. - exact Hcode1. - exact dec23. }
+  assert (Hr13_1 : lget_regN (lp_reg (A1 L)) 13 = 1%N).
+  { unfold A1. rewrite (lp_exec_add_regN_neq (C4 L) 3 3 13 13) by lia.
+    exact Hr13_4. }
   assert (Hr4_2 : lget_regN (lp_reg (A2 L)) 4 = N.of_nat (1576 + (k + 1))).
   { unfold A2.
     rewrite (lp_exec_add_regN_eq (A1 L) 4 4 13)
       by (unfold A1; rewrite lp_exec_reg_length; rewrite Hlen4; lia).
     rewrite (lp_exec_add_regN_neq (A1 L) 3 3 13 4) by lia.
-    rewrite Hr4_4.
+    rewrite Hr4_4, Hr13_1.
     rewrite (mod32N_add_nat (1576 + k) 1) by lia.
     replace (1576 + k + 1) with (1576 + (k + 1)) by lia. reflexivity. }
   assert (Hr3_2 : lget_regN (lp_reg (A2 L)) 3 = N.of_nat (4224 + (k + 1))).
@@ -178,6 +181,9 @@ Proof.
   assert (Hstep3 : lp_step (A2 L) = A3 L).
   { unfold A3. eapply lp_step_decode.
     - exact Hpc2. - lia. - exact Hcode2. - exact dec24. }
+  assert (Hr13_2 : lget_regN (lp_reg (A2 L)) 13 = 1%N).
+  { unfold A2. rewrite (lp_exec_add_regN_neq (A1 L) 4 4 13 13) by lia.
+    exact Hr13_1. }
   assert (Hr5_3 : lget_regN (lp_reg (A3 L)) 5 = N.of_nat (73 - (k + 1))).
   { unfold A3.
     rewrite (lp_exec_sub_regN_eq (A2 L) 5 5 13)
@@ -185,7 +191,7 @@ Proof.
           rewrite Hlen4; lia).
     rewrite (lp_exec_add_regN_neq (A2 L) 4 4 13 5) by lia.
     rewrite (lp_exec_add_regN_neq (A1 L) 3 3 13 5) by lia.
-    rewrite Hr5_4.
+    rewrite Hr5_4, Hr13_2.
     rewrite (sub32N_pred (73 - k)) by lia.
     replace (73 - k - 1) with (73 - (k + 1)) by lia. reflexivity. }
   assert (Hr3_3 : lget_regN (lp_reg (A3 L)) 3 = N.of_nat (4224 + (k + 1))).
