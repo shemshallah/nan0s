@@ -1059,6 +1059,31 @@ Qed.
 
 Print Assumptions bounded_window_bridge_390.
 
+Corollary bounded_window_halted_390 :
+  forall c K,
+    lp_halted (lp_run 390 (lp_load_window c K)) =
+    vm_halted (vm_run_p 390 fixture_prog_full
+      (vm_of_lp (lp_load_window c K))).
+Proof.
+  intros c K.
+  apply bounded_window_halted_bridge.
+  apply lp_run_safe_390.
+Qed.
+
+Corollary bounded_window_halted_381 :
+  forall c K,
+    lp_halted (lp_run 381 (lp_load_window c K)) =
+    vm_halted (vm_run_p 381 fixture_prog_full
+      (vm_of_lp (lp_load_window c K))).
+Proof.
+  intros c K.
+  apply bounded_window_halted_bridge.
+  apply lp_run_safe_381.
+Qed.
+
+Print Assumptions bounded_window_halted_390.
+Print Assumptions bounded_window_halted_381.
+
 
 (** ** Branch decision at the symbol-test jump *)
 
