@@ -1138,6 +1138,20 @@ Together with `frame_cell_eq`, the remaining work is exactly the two
 concrete 8-instruction certificates: the normal iteration `k < 72`
 and the final iteration `k = 72`.
 
+## Comparison half of one cell iteration (kernel-checked)
+
+`MinskyNaN16LiteralCellStep.v` proves
+
+    LD 1 3 0; LD 2 4 0; CMP 1 2; JMP pNE 96
+
+from any `CellInv Y k L` with `k < 73` and `cell_eq Y k`:
+
+    cell_compare_step :
+      lp_run 4 L = C4 L /      pc C4 = 22 /\ running /      r1 C4 = payload (mem Y (4224+k)) /      r2 C4 = payload (mem Y (1576+k)) /      r1 C4 = r2 C4 /      flags C4 = 2 /      memory/code/length invariants.
+
+The comparison branch therefore falls through to the pc22 arithmetic
+half with the two loaded cells equal.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1149,8 +1163,8 @@ and the final iteration `k = 72`.
 - The pc 15..17 setup is now closed (`selftest_loop_entry`).
 - The 73-cell equality certificate is now closed
   (`selftest_cells_ok_final`, `frame_cell_eq`).
-- The loop composition is closed (`cell_loop`); prove its two concrete
-  8-instruction one-iteration certificates.
+- The comparison half is now closed (`cell_compare_step`).
+- Prove the pc22..25 arithmetic/back-edge half and the final iteration.
 - Connect the resulting pc-26 state to the puts block and derive the
   published PASS output.
 - The one-step zipper bridge is now closed
