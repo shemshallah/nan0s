@@ -3164,10 +3164,14 @@ nx_nanrun_done:
 nx_asm_out:
   ST r15,r14,0
   ADDI r14,r14,9
+  ST r13,r14,0
   ST r1,r0,#NX_A_CH
   CALL @nx_putc
   LD r1,r0,#NX_A_CH
   PUTC r1
+  LD r13,r14,0
+  MOVI r0,0
+  MOVI r13,1
   ADDI r14,r14,-9
   LD r15,r14,0
   RET

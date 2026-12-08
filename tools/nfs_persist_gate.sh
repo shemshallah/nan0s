@@ -30,7 +30,7 @@ TIMEOUT=${NFS_PERSIST_TIMEOUT:-60}
 gawk -f tools/nmk.awk -v CMD=emit src/tests/nfs_persist_test.nas > "$T/persist.nan" 2>/dev/null
 gawk -f tools/nmk.awk -v CMD=check "$T/persist.nan" >/dev/null 2>&1
 : > "$T/carts.txt"
-gawk -f tools/mkimg.awk \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 \
   -v GOLD=src/native/nan16_x86.nan \
   -v GUEST="$T/persist.nan" -v CARTS="$T/carts.txt" \
   -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" >/dev/null 2>&1

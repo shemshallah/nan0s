@@ -148,8 +148,8 @@ shell-only argument/data packer (or a native packer), not Python.
    into the image layout, plus the A64 kernel window and class table.
    `src/lib/nanrun.nas` + the `nixsh` `nanrun FILE` command now load `.nan`
    text from nanfs, convert it to canonical class-bearing words, and execute
-   it under the in-guest `n16i` (`nixsh_nanrun_gate`); `nanfs/mkprog_test.nan` is the
-   first real checked-in tool seeded.  The same path still needs the full checked-in
+   it under the in-guest `n16i` (`nixsh_nanrun_gate`); `nanfs/hi.nan` is the
+   first seeded artifact.  The same path still needs the full checked-in
    `.nan` tool set moved into the nanfs image.
 5. **Assemblers.** `src/prog/a64asm.nas` is byte-identical to `a64.awk` on
    `src/native/kan16_a64.xa64` (`a64asm_gate`, 4,640 bytes) and

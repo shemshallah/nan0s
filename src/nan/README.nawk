@@ -43,10 +43,14 @@ These are checked-in NaN16 artifacts, not generated at gate time:
 - `mkprog_test.nan` — the named program-file store (`src/lib/mkprog.nas`):
   16-word header/directory entries, four-byte-per-word names, payload
   bounds, duplicate/full/limit errors and `find`/`get`.
+- `nanrun_run.nan` — `--load-bytes` front end for `src/lib/nanrun.nas`;
+  `nanrun_file_nan_gate` loads the checked-in `nanfs_test.nan` and runs it
+  under n16i, printing `NANFS PASS`.
 - `nanrun_test.nan` — `.nan` text -> canonical raw words
   (`src/lib/nanrun.nas`), then executes the loaded program under `n16i`.
-  `nanfs/mkprog_test.nan` seeds a real checked-in store-test artifact for the
-  `nixsh` `nanrun` path.
+  `nanfs/hi.nan` seeds a three-word artifact for the `nixsh` `nanrun` path;
+  `nanrun_file_nan_gate` runs the real checked-in `nanfs_test.nan` through
+  the same file-loaded parser.
 - `sha256_test.nan` / `ots_test.nan` — NIST SHA-256 vectors and the full
   Winternitz-4 sign/verify fixed vector (`src/lib/ots.nas`).
 - `hex_test.nan` — hex text <-> byte codec (`src/lib/hex.nas`).

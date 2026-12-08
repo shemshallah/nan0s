@@ -1387,7 +1387,7 @@ Associative tables are payload-keyed entries, no string hashing.
    and the NOTOC test scripts no longer invoke `mkimg.awk`.  The `nixsh`
    `nanrun FILE` path loads `.nan` text from nanfs, converts it to canonical
    words and runs it under `n16i` (`src/lib/nanrun.nas`,
-   `nixsh_nanrun_gate`, seeded `nanfs/mkprog_test.nan`).  Dynamic
+   `nixsh_nanrun_gate`, seeded `nanfs/hi.nan`).  Dynamic
    args/build wiring remain for the manifest.
 4. [ ] Replace the assembler front end (`nmk.awk`) and `a64.awk` last; they
    are the largest state machines and need the certified scan proof before
