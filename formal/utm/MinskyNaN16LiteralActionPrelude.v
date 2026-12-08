@@ -2295,10 +2295,10 @@ Proof.
   intros L j head H Hpos Hmove.
   change (lp_run_safe (1 + 1) (A6 L) fixture_prog_full).
   eapply lp_run_safe_append with (a := 1) (b := 1).
-  - rewrite (A6_step L j head H).
+  - apply (A6_safe_move0 L j head H Hpos Hmove).
+  - rewrite (lp_run_succ 0 (A6 L) (A6_halted L j head H)).
+    rewrite (DL1_step L j head H Hmove).
     apply (DL1_safe L j head H Hmove).
-  - rewrite (DL1_step L j head H Hmove).
-    apply (DL2_safe L j head H Hmove).
 Qed.
 
 Lemma DR1_safe :
@@ -2339,7 +2339,37 @@ Proof.
     rewrite (DR3_code L j head H 66 ltac:(lia)). reflexivity.
   - rewrite (DR3_pc L j head H Hmove). reflexivity.
   - apply LPInstrSide_jmp.
-    destruct (nth 3 (nth j fixture_table []) 0); cbn; discriminate.
+    unfold DR3. rewrite lp_exec_jmp_k.
+    pose proof (DR2_k_lt4 L j head H). lia.
+Qed.
+
+Lemma A6_safe_move0 :
+  forall L j head, ActionInv L j head -> 0 < head ->
+    nth 3 (nth j fixture_table []) 0 = 0 ->
+    lp_run_safe 1 (A6 L) fixture_prog_full.
+Proof.
+  intros L j head H Hpos Hmove. eapply lp_run_safe_one_step.
+  - apply (A6_halted L j head H).
+  - rewrite (A6_pc_move0 L j head H Hmove).
+    rewrite (A6_code L j head H 67 ltac:(lia)). reflexivity.
+  - rewrite (A6_pc_move0 L j head H Hmove). reflexivity.
+  - apply LPInstrSide_sub_local; [lia|lia|lia|lia|].
+    rewrite (A6_regN13 L j head H), (A6_regN2 L j head H).
+    rewrite Nat2N.id. cbn. lia.
+Qed.
+
+Lemma A6_safe_move_ne0 :
+  forall L j head, ActionInv L j head ->
+    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    lp_run_safe 1 (A6 L) fixture_prog_full.
+Proof.
+  intros L j head H Hmove. eapply lp_run_safe_one_step.
+  - apply (A6_halted L j head H).
+  - rewrite (A6_pc_move_ne0 L j head H Hmove).
+    rewrite (A6_code L j head H 63 ltac:(lia)). reflexivity.
+  - rewrite (A6_pc_move_ne0 L j head H Hmove). reflexivity.
+  - apply LPInstrSide_movi; [lia|lia|].
+    apply Nat.lt_trans with 1; [lia|exact one_lt_two32].
 Qed.
 
 Lemma DM_safe :
@@ -2381,9 +2411,9 @@ Proof.
   assert (Hne : nth 3 (nth j fixture_table []) 0 <> 0) by lia.
   change (lp_run_safe (1 + 3) (A6 L) fixture_prog_full).
   eapply lp_run_safe_append with (a := 1) (b := 3).
-  - rewrite (A6_step L j head H).
-    apply (DR1_safe L j head H Hne).
-  - rewrite (DR1_step L j head H Hne).
+  - apply (A6_safe_move_ne0 L j head H Hne).
+  - rewrite (lp_run_succ 0 (A6 L) (A6_halted L j head H)).
+    rewrite (DR1_step L j head H Hne).
     change (lp_run_safe (1 + 2) (DR1 L) fixture_prog_full).
     eapply lp_run_safe_append with (a := 1) (b := 2).
     + apply (DR2_safe L j head H Hne).
@@ -2404,9 +2434,9 @@ Proof.
   assert (Hne : nth 3 (nth j fixture_table []) 0 <> 0) by lia.
   change (lp_run_safe (1 + 3) (A6 L) fixture_prog_full).
   eapply lp_run_safe_append with (a := 1) (b := 3).
-  - rewrite (A6_step L j head H).
-    apply (DR1_safe L j head H Hne).
-  - rewrite (DR1_step L j head H Hne).
+  - apply (A6_safe_move_ne0 L j head H Hne).
+  - rewrite (lp_run_succ 0 (A6 L) (A6_halted L j head H)).
+    rewrite (DR1_step L j head H Hne).
     change (lp_run_safe (1 + 2) (DR1 L) fixture_prog_full).
     eapply lp_run_safe_append with (a := 1) (b := 2).
     + apply (DR2_safe L j head H Hne).
@@ -2556,12 +2586,12 @@ Lemma WH2_safe :
     lp_run_safe 1 (WH1 X) fixture_prog_full.
 Proof.
   intros X j nh H Hhalt. eapply lp_run_safe_one_step.
-  - apply (WH1_halted X j nh H Hhalt).
+  - apply (WH1_halted X j nh H).
   - rewrite (WH1_pc X j nh H Hhalt).
-    rewrite (WH1_code X j nh H Hhalt 77 ltac:(lia)). reflexivity.
+    rewrite (WH1_code X j nh H 77 ltac:(lia)). reflexivity.
   - rewrite (WH1_pc X j nh H Hhalt). reflexivity.
   - apply LPInstrSide_st; [lia|lia|].
-    unfold lget_reg. rewrite (WH1_reg0 X j nh H Hhalt). cbn. lia.
+    unfold lget_reg. rewrite (WH1_reg0 X j nh H). cbn. lia.
 Qed.
 
 Lemma WH3_safe :
@@ -2570,9 +2600,9 @@ Lemma WH3_safe :
     lp_run_safe 1 (WH2 X) fixture_prog_full.
 Proof.
   intros X j nh H Hhalt. eapply lp_run_safe_one_step.
-  - apply (WH2_halted X j nh H Hhalt).
+  - apply (WH2_halted X j nh H).
   - rewrite (WH2_pc X j nh H Hhalt).
-    rewrite (WH2_code X j nh H Hhalt 78 ltac:(lia)). reflexivity.
+    rewrite (WH2_code X j nh H 78 ltac:(lia)). reflexivity.
   - rewrite (WH2_pc X j nh H Hhalt). reflexivity.
   - change True. exact I.
 Qed.
