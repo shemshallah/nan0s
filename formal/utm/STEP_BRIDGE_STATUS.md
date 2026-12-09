@@ -1241,6 +1241,24 @@ These compose to unconditional safety of one complete literal body step
 for every table row and direction/halt branch.  The remaining loop lift
 is to iterate that step over the run100 driver.
 
+## One complete body step (kernel-checked)
+
+`MinskyNaN16LiteralBodySafe.v` assembles the prelude, scan and action
+certificates into six branch lemmas and the generic
+
+    body_run_safe_generic :
+      StepInv L state head ->
+      ... ->
+      find_entry state sym = Some e ->
+      0 < head -> head + 1 < 256 ->
+      exists k, lp_run_safe k L fixture_prog_full.
+
+The fuel formulas are exactly the six run fuels
+`11 + (9 * (8*state) + 12*sym + 25/27/29)`.  Thus one complete literal
+interpreter body step is unconditionally safe for every table entry and
+every direction/halt branch.  The remaining loop lift is to iterate this
+step over the run100 driver.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1266,9 +1284,9 @@ is to iterate that step over the run100 driver.
 - The body-free halted path is now closed (`halted_iter_run`).
 - The bounded-window halting bridge and its unconditional 381/390-step
   corollaries are closed.
-- Compose the prelude, scan and action safety into one body-step safety
-  certificate and iterate it over the run100 driver.  The per-block
-  certificates are closed; the remaining work is the loop invariant.
+- Iterate `body_run_safe_generic` over the run100 driver.  The
+  per-block and single-step certificates are closed; the remaining work
+  is the loop invariant.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
