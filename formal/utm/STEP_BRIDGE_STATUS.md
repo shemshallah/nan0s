@@ -1284,6 +1284,22 @@ through the run100 driver:
 The remaining loop lift is to copy `body_iter_run` with this full body
 step and iterate over `ok_run`.
 
+## Full run100 loop safety (kernel-checked)
+
+`MinskyNaN16LiteralLoopSafe.v` now proves:
+
+- `body_iter_run_safe` — one literal loop iteration with its run, its
+  `LoopFrame`, and `lp_run_safe` at the same fuel;
+- `body_iters_run_safe` — the induction over `ok_run n`, for arbitrary
+  `n`, arbitrary source window and arbitrary head, again carrying
+  `lp_run_safe`;
+- `body_run100_safe` — the concrete 100-step fixture instance, including
+  the final state/head/halt fields and the safety certificate.
+
+This closes the full run100 safety frontier.  The remaining universality
+step is to use the arbitrary-`n` result together with the bounded-window
+bridge, then extend the window beyond 256 cells.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1309,9 +1325,8 @@ step and iterate over `ok_run`.
 - The body-free halted path is now closed (`halted_iter_run`).
 - The bounded-window halting bridge and its unconditional 381/390-step
   corollaries are closed.
-- Copy `body_iter_run` with `body_step_memory_full` and iterate the
-  resulting `body_iter_run_safe` over `ok_run`.  The per-block,
-  single-step and driver-prefix certificates are closed.
+- Compose `body_iters_run_safe` with `bounded_window_bridge` for an
+  arbitrary `ok_run` window, then extend the window beyond 256 cells.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
