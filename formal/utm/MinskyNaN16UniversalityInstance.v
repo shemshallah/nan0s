@@ -51,3 +51,26 @@ Proof.
 Qed.
 
 Print Assumptions always_right_native_vm_halts.
+
+(** ** Canonical constructor form
+
+    The canonical theorem fixes the initial VM as
+    [nan16_vm_of_addr K ...], so the witness only carries [K] and [t]. *)
+
+Theorem always_right_canonical_vm_halts :
+  exists (K t : nat),
+    (K >= t)%nat /\
+    nan16_vm_halted
+      (vm_run t
+        (nan16_vm_of_addr K
+          (embed_config (lic_native_init always_right_rows
+            lic_always_right_start K) 0))
+        fixture_table fixture_table_base).
+Proof.
+  apply (proj1 (nan16_run_halting_equivalence_canonical 0%nat
+    always_right_rows lic_always_right_start always_right_wellformed
+    always_right_rows_nonempty always_right_state_length always_right_ok)).
+  exact always_right_halts.
+Qed.
+
+Print Assumptions always_right_canonical_vm_halts.
