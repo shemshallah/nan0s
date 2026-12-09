@@ -11,7 +11,8 @@ Open Scope nat_scope.
 From NaNLM Require Import MinskyTable MinskyTableData MinskyWideSource
   MinskyLeftInfinite MinskyLeftInfiniteEncode MinskyNaN16VM
   MinskyNaN16Run MinskyNaN16RunConcrete MinskyNaN16Window
-  MinskyAddressRefinement MinskyNaN16AddressStep MinskyNaN16Universality.
+  MinskyAddressRefinement MinskyNaN16StepSpec MinskyNaN16AddressStep
+  MinskyNaN16Universality.
 
 Lemma always_right_rows_nonempty : always_right_rows <> [].
 Proof. discriminate. Qed.
