@@ -24,7 +24,11 @@ cat "$T/n0sb.bin" "$T/n0sg.bin" > "$IMG"
 # 512-byte sector boundary; do not truncate to a 1.44 MiB floppy.
 sz=$(wc -c < "$IMG")
 rem=$((sz % 512))
-[ "$rem" -eq 0 ] || dd if=/dev/zero bs=1 count=$((512 - rem)) >> "$IMG"
+if [ "$rem" -ne 0 ]; then
+  sh tools/dd_nan.sh if=/dev/zero of="$T/pad.bin" bs=1 count=$((512 - rem)) status=none
+  cat "$IMG" "$T/pad.bin" > "$T/img.new"
+  mv "$T/img.new" "$IMG"
+fi
 # F16: deterministic manifest at LBA 128 over boot/kernel/guest bytes.
 sh tools/manifest_build.sh "$IMG"
 ls build/*.img | wc -l | sed 's/^/images in build\/: /'
