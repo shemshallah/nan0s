@@ -29,10 +29,10 @@ JMPR r1
 ; 0x80000 reaches them with near CALLs while their internals stay below 0x10000.
 ; Per-image core configuration word, patched by the image builder.
 ;   bit0: i8042 polled keyboard (x64) vs KEYQ IRQ (x86)
-;   bit1: native 7x11 glyph draw
+;   bit1: native 7x11 glyph draw (both x86 images default this on)
 .org 0x2F8
 core_cfg:
-.word 0
+.word 2
 
 .org 0x300
 .include "../prog/nasm.nas"

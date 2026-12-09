@@ -214,8 +214,8 @@ each item needs a real gate, a short proof, and a frontier note.
 - [x] (multiarch) One guest code stream for x86 and x64: the former
       build-time `NATIVE64_PS2_POLL`/`GUI_TERM_FAST` choices are bits in a
       per-image core-policy word at guest word `0x2F8`; boot publishes them
-      to `kb_ps2_poll` and `fb_glyph_fast`.  `build.sh` uses policy 0 (x86
-      IRQ + per-pixel glyph); `build_wasm64.sh` patches policy 3 (x64 i8042
+      to `kb_ps2_poll` and `fb_glyph_fast`.  `build.sh` uses policy 2 (x86
+      IRQ + native glyph); `build_wasm64.sh` patches policy 3 (x64 i8042
       poll + native glyph) with `tools/guest_cfg.sh`.  Both 583,579-word
       streams are the same code; only the policy data word differs.
       See `spec/MULTIARCH.md`; the native cores, boot wrappers, 16 MiB

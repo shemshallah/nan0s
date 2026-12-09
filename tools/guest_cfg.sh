@@ -13,7 +13,7 @@ case $VAL in ''|*[!0-9]*) echo "guest_cfg: bad value" >&2; exit 2 ;; esac
 awk -v idx=760 -v val="$VAL" '
   /^[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]_/ {
     if (w == idx) {
-      if ($0 != "7FF8_00000000_F87F") {
+      if ($0 != "7FF8_00000002_F87F") {
         print "guest_cfg: core_cfg word layout changed" > "/dev/stderr"
         exit 1
       }
