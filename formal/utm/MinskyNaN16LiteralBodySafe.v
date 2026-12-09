@@ -18,7 +18,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyChartEncoding MinskyNaN16Universality MinskyNaN16LiteralScan
   MinskyNaN16LiteralLoopControl MinskyNaN16LiteralActionPrelude
   MinskyNaN16LiteralStepPrelude MinskyNaN16LiteralScanGeneric
-  MinskyNaN16LiteralBody.
+  MinskyNaN16LiteralBody MinskyNaN16LiteralTableLink
+  MinskyNaN16LiteralTapeWindow MinskyNaN16LiteralBodyStep.
 
 (** ** One complete body-step safety certificate
 
@@ -398,3 +399,70 @@ Print Assumptions body_move1_halt0_safe.
 Print Assumptions body_move1_halt1_safe.
 Print Assumptions body_move2_halt0_safe.
 Print Assumptions body_move2_halt1_safe.
+
+
+(** ** Generic one-step body safety
+
+    The table entry selects one of the six direction/halt branches.  The
+    field projections [fixture_row_field3] and [fixture_row_field5] turn
+    the entry into the corresponding row fields consumed by the branch
+    certificates. *)
+
+Theorem body_run_safe_generic :
+  forall L state head sym e,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    find_entry state sym = Some e ->
+    0 < head -> head + 1 < 256 ->
+    exists k, lp_run_safe k L fixture_prog_full.
+Proof.
+  intros L state head sym e H Hf H13 Hst Hsym Hload Hall Hfind Hpos Hright.
+  assert (Hin : In e minsky_entries)
+    by (eapply fixture_entry_in; eassumption).
+  destruct (minsky_entry_move_cases e Hin) as [Hm | [Hm | Hm]].
+  - destruct (e_halt e) eqn:Ehalt.
+    + exists (11 + (9 * (8 * state) + 12 * sym + 27)).
+      apply (body_move0_halt1_safe L state head sym H Hf H13 Hst Hsym Hload Hall Hpos).
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+    + exists (11 + (9 * (8 * state) + 12 * sym + 25)).
+      apply (body_move0_halt0_safe L state head sym H Hf H13 Hst Hsym Hload Hall Hpos).
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+  - destruct (e_halt e) eqn:Ehalt.
+    + exists (11 + (9 * (8 * state) + 12 * sym + 29)).
+      apply (body_move1_halt1_safe L state head sym H Hf H13 Hst Hsym Hload Hall).
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+    + exists (11 + (9 * (8 * state) + 12 * sym + 27)).
+      apply (body_move1_halt0_safe L state head sym H Hf H13 Hst Hsym Hload Hall).
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+  - destruct (e_halt e) eqn:Ehalt.
+    + exists (11 + (9 * (8 * state) + 12 * sym + 29)).
+      apply (body_move2_halt1_safe L state head sym H Hf H13 Hst Hsym Hload Hall).
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+    + exists (11 + (9 * (8 * state) + 12 * sym + 27)).
+      apply (body_move2_halt0_safe L state head sym H Hf H13 Hst Hsym Hload Hall).
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+Qed.
+
+Print Assumptions body_run_safe_generic.
