@@ -1317,6 +1317,20 @@ The source halts at its finite right boundary, so the universality
 theorem produces an actual halting NaN16 VM window.  This is a
 non-vacuous instance of the native equivalence.
 
+The canonical constructor form is also instantiated:
+
+    always_right_canonical_vm_halts :
+      exists K t,
+        K >= t /\
+        nan16_vm_halted
+          (vm_run t (nan16_vm_of_addr K
+             (embed_config (lic_native_init always_right_rows
+                lic_always_right_start K) 0))
+             fixture_table fixture_table_base).
+
+Here the VM witness is the explicit `nan16_vm_of_addr` family, so no
+existential VM or representation hypothesis remains.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
