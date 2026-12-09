@@ -1300,6 +1300,23 @@ This closes the full run100 safety frontier.  The remaining universality
 step is to use the arbitrary-`n` result together with the bounded-window
 bridge, then extend the window beyond 256 cells.
 
+## Concrete universality instance (kernel-checked)
+
+`MinskyNaN16UniversalityInstance.v` instantiates the top-level theorem
+on the always-right source:
+
+    always_right_halts :
+      left_infinite_eventually_halts always_right_rows
+        lic_always_right_start;
+
+    always_right_native_vm_halts :
+      exists K t vm,
+        K >= t /        entry_ok vm fixture_table fixture_table_base fixture_tape_base /        nstate_window_rep ... /        nan16_vm_halted (vm_run t vm ...).
+
+The source halts at its finite right boundary, so the universality
+theorem produces an actual halting NaN16 VM window.  This is a
+non-vacuous instance of the native equivalence.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
