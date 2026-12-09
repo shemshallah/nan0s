@@ -113,7 +113,11 @@ Four real semantic bugs surfaced while wiring the cache:
   `build/rootfs_seed.key`, `build/mkbase.key`, `build/nhost/nan0s.body`
   (native pack body) and `build/nasm0_cache` (assembler emit).  Changing the
   source, seed or signer invalidates the relevant cache.
-- A product boot reaches `NANIX SHELL READY` in about 5 s under QEMU.
+- Cold boot on this host (QEMU TCG, 512 MiB): the shipped product image
+  reaches `NANIX SHELL READY` on COM1 in **5.6 s**.  The native x64 GUI image
+  reaches its first verified 1024x768 desktop+Terminal frame in **6.7 s**;
+  the first-boot format/seed/save marker is **12.3 s**, and the snapshot
+  reboot marker is **8.3 s** (`nan0s_gui64_native_gate`).
 - `tools/mkall.sh` consumes the checked-in GOLD and takes seconds; it does not
   run nasm1.
 - `nhost` self-hosts on the raw native core in 17 s (no `nan_cli`); the full
