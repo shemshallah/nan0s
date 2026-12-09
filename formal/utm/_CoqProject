@@ -141,6 +141,7 @@ MinskyNaN16LiteralLoopFrame.v
 MinskyNaN16LiteralLoopStep.v
 MinskyNaN16LiteralLoopHalt.v
 MinskyNaN16LiteralLoopIter.v
+MinskyNaN16LiteralLoopSafe.v
 MinskyNaN16LiteralSetup.v
 MinskyNaN16LiteralFixture.v
 MinskyNaN16LiteralReturn.v
