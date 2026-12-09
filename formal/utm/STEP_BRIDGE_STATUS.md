@@ -1259,6 +1259,16 @@ interpreter body step is unconditionally safe for every table entry and
 every direction/halt branch.  The remaining loop lift is to iterate this
 step over the run100 driver.
 
+## Synchronized body fuel (kernel-checked)
+
+`body_fuel state sym e` is the deterministic package of the six branch
+fuels.  `body_run_generic_full` returns, for the same fuel,
+
+    lp_run (body_fuel ...) L = X /    BodyPost L X /    lp_mem X = BodyMem ... /    lp_run_safe (body_fuel ...) L fixture_prog_full.
+
+This removes the existential-fuel mismatch between the run and safety
+certificates, so the run100 driver can compose them directly.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1284,9 +1294,9 @@ step over the run100 driver.
 - The body-free halted path is now closed (`halted_iter_run`).
 - The bounded-window halting bridge and its unconditional 381/390-step
   corollaries are closed.
-- Iterate `body_run_safe_generic` over the run100 driver.  The
-  per-block and single-step certificates are closed; the remaining work
-  is the loop invariant.
+- Copy `body_step_memory` with the synchronized run+safety result and
+  iterate it over the run100 driver.  The per-block and single-step
+  certificates are closed; the remaining work is the loop invariant.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
