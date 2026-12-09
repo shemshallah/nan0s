@@ -89,7 +89,7 @@ Proof.
     - apply (fixture_write_lt8 (a_state c) (a_tape c (a_head c)) Hst Hsym).
     - apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
   assert (P100 : word_payload (mem_get (lp_mem X) 100) =
-      N.of_nat (a_state (address_step_with find_entry c))).
+      N.of_nat (a_state c')).
   { rewrite Hmem.
     rewrite (BodyMem_payload100 L head
       (8 * a_state c + a_tape c (a_head c))
@@ -101,10 +101,9 @@ Proof.
       N.of_nat (BodyNewHead (e_move e) head)).
   { rewrite Hmem. apply BodyMem_payload101; auto. }
   assert (P102 : word_payload (mem_get (lp_mem X) 102) =
-      (if a_halted (address_step_with find_entry c) then 1 else 0)%N).
+      (if a_halted c' then 1 else 0)%N).
   { rewrite Hmem. rewrite Hc'. apply BodyMem_payload102; auto. }
-  assert (Pwin : WindowTape (lp_mem X)
-      (address_step_with find_entry c) K).
+  assert (Pwin : WindowTape (lp_mem X) c' K).
   { rewrite Hmem.
     apply (WindowTape_same_tape
       (BodyMem L head (8 * a_state c + a_tape c (a_head c))
