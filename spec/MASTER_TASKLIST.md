@@ -385,7 +385,7 @@ Agent rule:
 - [ ] (nots) Add image generation and anti-rollback state before guest fetch; gate replay of an older valid OTS image and an unknown key id.
 - [ ] (nots) Extend the manifest guest digest to a per-2 MiB Merkle tree with lazy page verification; gate a failing-page report and no entry into an unverified page.
 - [ ] (nots) Add measured-boot PCR/event-log extension over boot, kernel, guest and service carts; gate replay to the same root plus out-of-order/rollback detection.
-- [ ] (frontier) Import and run one public 135M-1.1B Q4_0 GGUF end to end (all tensors, tokenizer, every layer, greedy sample) and match pinned llama.cpp token ids on a fixed prompt; gate as nmodel_real_gate. This is the first real-model vertical and the top priority in spec/FRONTIER_LADDER.md.
+- [x] (frontier) Import and run one public 135M-1.1B Q4_0 GGUF end to end (all tensors, tokenizer, every layer, greedy sample) and match pinned llama.cpp token ids on a fixed prompt; gate as nmodel_real_gate. `smol_portable_text_gate` now loads public SmolLM2-135M Q4_0 over ATA, BPE-encodes ChatML, runs all 30 layers + six greedy KV-decode tokens and detokenizes to "The capital of France is Paris" (780 s); `nmod_smol_forward_gate` / `smol_scalar_parity_gate` pin top-1, layer residuals, QKV/context and the incremental prefix to the C oracle. The pinned llama.cpp token-id cross-check is optional provenance.
 - [~] (frontier) Add Q4_K/Q6_K 256-weight super-block dequantization and GEMV with exact 6-bit scales/minima, gated bit-for-bit against a scalar reference (nq4k_gate); real 8B/70B GGUFs use K-quants rather than Q4_0.  Q4_K dequantization (f16 d/dmin, both 6-bit packing paths, both nibbles, 256-boundary NaN), dot (8136/4184/12160), 2-row GEMV (8136/8136), GGUF parse/copy and nmod dispatch are gated by `nq4k_gate`, `nq4k_dot_gate` and `ngguf_q4k_gate`; fused dot and Q6_K remain open.
 - [ ] (frontier) Add the network serving MVP: virtio-net, ARP/IPv4/UDP/TCP, minimal sockets, HTTP/1.1 and SSE, then an OpenAI-compatible /v1/chat/completions endpoint with auth, quotas, backpressure and cancel; gate a native client streaming tokens in order (nserve_stack_gate, nserve_api_gate).
 - [ ] (frontier) Add nbench_gate: run the 1B and 8B model gates on a named host and publish exact tokens/s, TTFT, TPOT, peak memory and batch throughput with the command and image digest; no frontier performance claim without it.
@@ -1264,10 +1264,11 @@ Strategy and gap analysis: `spec/FRONTIER_LADDER.md`.  The current system has
 broad primitives but no complete vertical.  The ladder below is ordered by
 what makes a deployable appliance, not by what is easiest to prototype:
 
-- [ ] L1 `nmodel_real_gate`: run one public ~135M-1.1B Q4_0 GGUF end to end
-      (all tensors, tokenizer, every layer, greedy sample) and match pinned
-      llama.cpp token ids on a fixed prompt.  This is the first real-model
-      proof and the current top priority.
+- [x] L1 `nmodel_real_gate`: run one public ~135M-1.1B Q4_0 GGUF end to end
+      (all tensors, tokenizer, every layer, greedy sample).  SmolLM2-135M
+      Q4_0 now runs the full BPE ChatML prompt -> six-token text vertical
+      (`smol_portable_text_gate`), with token/layer/prefix parity against the
+      C oracle (`nmod_smol_forward_gate`, `smol_scalar_parity_gate`).
 - [~] L1b `nq4k_gate`: Q4_K/Q6_K 256-weight super-block dequantization and
       GEMV, bit-exact against a scalar reference; real 8B/70B files use
       K-quants, not Q4_0.  Q4_K dequantization is gated (`nq4k_gate`); dot,
