@@ -512,7 +512,7 @@ Proof.
     + destruct (body_move0_halt1_run L state head sym H Hf H13 Hst Hsym
         Hload Hall Hpos
         ltac:(rewrite Hcode, Hm; reflexivity)
-        ltac:(rewrite Hhalt, Ehalt; lia)) as [X [Hrun [Hpost Hmem]]].
+        ltac:(rewrite Hhalt; lia)) as [X [Hrun [Hpost Hmem]]].
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
@@ -521,11 +521,11 @@ Proof.
         apply (body_move0_halt1_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall Hpos
           ltac:(rewrite Hcode, Hm; reflexivity)
-          ltac:(rewrite Hhalt, Ehalt; lia)).
+          ltac:(rewrite Hhalt; lia)).
     + destruct (body_move0_halt0_run L state head sym H Hf H13 Hst Hsym
         Hload Hall Hpos
         ltac:(rewrite Hcode, Hm; reflexivity)
-        ltac:(rewrite Hhalt, Ehalt; lia)) as [X [Hrun [Hpost Hmem]]].
+        ltac:(rewrite Hhalt; lia)) as [X [Hrun [Hpost Hmem]]].
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
@@ -534,12 +534,12 @@ Proof.
         apply (body_move0_halt0_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall Hpos
           ltac:(rewrite Hcode, Hm; reflexivity)
-          ltac:(rewrite Hhalt, Ehalt; lia)).
+          ltac:(rewrite Hhalt; lia)).
   - destruct (e_halt e) eqn:Ehalt.
     + destruct (body_move1_halt1_run L state head sym H Hf H13 Hst Hsym
         Hload Hall
         ltac:(rewrite Hcode, Hm; reflexivity)
-        ltac:(rewrite Hhalt, Ehalt; lia)) as [X [Hrun [Hpost Hmem]]].
+        ltac:(rewrite Hhalt; lia)) as [X [Hrun [Hpost Hmem]]].
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
@@ -548,11 +548,11 @@ Proof.
         apply (body_move1_halt1_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall
           ltac:(rewrite Hcode, Hm; reflexivity)
-          ltac:(rewrite Hhalt, Ehalt; lia)).
+          ltac:(rewrite Hhalt; lia)).
     + destruct (body_move1_halt0_run L state head sym H Hf H13 Hst Hsym
         Hload Hall
         ltac:(rewrite Hcode, Hm; reflexivity)
-        ltac:(rewrite Hhalt, Ehalt; lia)) as [X [Hrun [Hpost Hmem]]].
+        ltac:(rewrite Hhalt; lia)) as [X [Hrun [Hpost Hmem]]].
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
@@ -561,12 +561,12 @@ Proof.
         apply (body_move1_halt0_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall
           ltac:(rewrite Hcode, Hm; reflexivity)
-          ltac:(rewrite Hhalt, Ehalt; lia)).
+          ltac:(rewrite Hhalt; lia)).
   - destruct (e_halt e) eqn:Ehalt.
     + destruct (body_move2_halt1_run L state head sym H Hf H13 Hst Hsym
         Hload Hall
         ltac:(rewrite Hcode, Hm; reflexivity)
-        ltac:(rewrite Hhalt, Ehalt; lia)) as [X [Hrun [Hpost Hmem]]].
+        ltac:(rewrite Hhalt; lia)) as [X [Hrun [Hpost Hmem]]].
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
@@ -575,11 +575,11 @@ Proof.
         apply (body_move2_halt1_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall
           ltac:(rewrite Hcode, Hm; reflexivity)
-          ltac:(rewrite Hhalt, Ehalt; lia)).
+          ltac:(rewrite Hhalt; lia)).
     + destruct (body_move2_halt0_run L state head sym H Hf H13 Hst Hsym
         Hload Hall
         ltac:(rewrite Hcode, Hm; reflexivity)
-        ltac:(rewrite Hhalt, Ehalt; lia)) as [X [Hrun [Hpost Hmem]]].
+        ltac:(rewrite Hhalt; lia)) as [X [Hrun [Hpost Hmem]]].
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
@@ -588,7 +588,7 @@ Proof.
         apply (body_move2_halt0_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall
           ltac:(rewrite Hcode, Hm; reflexivity)
-          ltac:(rewrite Hhalt, Ehalt; lia)).
+          ltac:(rewrite Hhalt; lia)).
 Qed.
 
 Print Assumptions body_run_generic_full.
