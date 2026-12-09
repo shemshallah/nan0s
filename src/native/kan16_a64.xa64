@@ -306,6 +306,24 @@ h_stw:
  orr x17, x17, x16, lsl #16
  str x17, [x19, x13, lsl #3]
  b loop
+h_lds:
+ movz w14, #0xF, lsl #16
+ add w13, w11, w14
+ and w13, w13, w23
+ ldr x1, [x19, x13, lsl #3]
+ ubfx x2, x1, #16, #32
+ str w2, [x21, x9, lsl #2]
+ b loop
+h_sts:
+ movz w14, #0xF, lsl #16
+ add w13, w11, w14
+ and w13, w13, w23
+ ldr w2, [x21, x9, lsl #2]
+ movz x1, #0x7FF8, lsl #48
+ movk x1, #0xF87F
+ orr x1, x1, x2, lsl #16
+ str x1, [x19, x13, lsl #3]
+ b loop
 h_ldn:
  ldr w13, [x21, x10, lsl #2]
  add w13, w13, w11
@@ -1095,8 +1113,8 @@ optab:
  b h_dispset
  b h_keyq
  b h_nop
- b trap_o
- b trap_o
+ b h_lds
+ b h_sts
  b trap_o
  b trap_o
  b h_mul
