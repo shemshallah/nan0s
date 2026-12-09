@@ -105,6 +105,7 @@ MinskyNaN16StepNone.v
 MinskyNaN16StepOk.v
 MinskyNaN16StepSpec.v
 MinskyNaN16Universality.v
+MinskyNaN16UniversalityInstance.v
 MinskyNaN16VM.v
 MinskyNaN16Window.v
 MinskyNaN16Words.v
