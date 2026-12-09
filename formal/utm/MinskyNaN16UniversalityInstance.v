@@ -36,7 +36,7 @@ Qed.
 
 Theorem always_right_native_vm_halts :
   exists (K : nat) (t : nat) vm,
-    K >= t /\
+    (K >= t)%nat /\
     entry_ok vm fixture_table fixture_table_base fixture_tape_base /\
     nstate_window_rep fixture_table_base fixture_tape_base K
       (embed_config (lic_native_init always_right_rows
