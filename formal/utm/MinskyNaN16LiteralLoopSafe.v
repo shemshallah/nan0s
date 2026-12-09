@@ -368,3 +368,56 @@ Qed.
 
 
 Print Assumptions body_iter_run_safe.
+
+Theorem body_iters_run_safe :
+  forall n L c K head,
+    S n < 2 ^ 32 ->
+    LoopFrame L c K (S n) head ->
+    ok_run n c K = true ->
+    exists k X c' head',
+      lp_run k L = X /\
+      LoopFrame X c' K 1 head' /\
+      c' = address_run n address_step_indexed c /\
+      lp_run_safe k L fixture_prog_full.
+Proof.
+  induction n as [|n IH]; intros L c K head Hlt Hfr Hok.
+  - exists 0, L, c, head. split; [reflexivity|split; [exact Hfr|]].
+    split; [reflexivity|]. cbn. exact I.
+  - destruct (ok_run_succ n c K Hok) as [e [Hfind [Hhalt [Hheadok Hok']]]].
+    assert (Hin : In e minsky_entries).
+    { eapply fixture_entry_in.
+      - exact (lf_state Hfr).
+      - apply (lf_sym Hfr (a_head c)).
+      - exact Hfind. }
+    assert (Hnew : head_of (address_step_with find_entry c) K =
+        BodyNewHead (e_move e) head).
+    { apply (head_of_step c K head e (lf_ahalted Hfr) Hfind
+        (lf_head_eq Hfr) Hin (lf_head_pos Hfr)). }
+    assert (Hbounds : 0 < BodyNewHead (e_move e) head /\
+        BodyNewHead (e_move e) head + 1 < 256).
+    { pose proof (head_ok_true _ _ Hheadok) as [Hp Hs].
+      rewrite Hnew in Hp, Hs. split; assumption. }
+    destruct Hbounds as [Hnhpos Hnhsucc].
+    destruct (body_iter_run_safe L c K (S n) head e
+      ltac:(lia) Hlt Hfr Hfind Hhalt Hnhpos Hnhsucc)
+      as [k1 [X1 [Hrun1 [Hfr1 Hsafe1]]]].
+    assert (Hlt' : S n < 2 ^ 32) by lia.
+    destruct (IH X1 (address_step_with find_entry c) K
+      (BodyNewHead (e_move e) head) Hlt' Hfr1 Hok')
+      as [k2 [X2 [c2 [head2 [Hrun2 [Hfr2 [Hc2 Hsafe2]]]]]]].
+    exists (k1 + k2), X2, c2, head2. split.
+    + rewrite (lp_run_add k1 k2 L).
+      2: { rewrite Hrun1. exact (lf_halted Hfr1). }
+      rewrite Hrun1. exact Hrun2.
+    + split; [exact Hfr2|].
+      split.
+      * rewrite Hc2.
+        rewrite (address_run_succ n c (lf_ahalted Hfr)).
+        reflexivity.
+      * eapply lp_run_safe_append with (a := k1) (b := k2).
+        -- exact Hsafe1.
+        -- rewrite Hrun1. exact Hsafe2.
+Qed.
+
+
+Print Assumptions body_iters_run_safe.
