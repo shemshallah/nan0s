@@ -466,3 +466,147 @@ Proof.
 Qed.
 
 Print Assumptions body_run_safe_generic.
+
+(** ** Deterministic body fuel
+
+    The six branch fuels are packaged as one function of the selected
+    table entry, so run and safety can be composed without an existential
+    fuel mismatch. *)
+
+Definition body_fuel (state sym : nat) (e : Entry) : nat :=
+  11 + (9 * (8 * state) + 12 * sym +
+    match e_move e with
+    | (-1)%Z => if e_halt e then 27 else 25
+    | 0%Z => if e_halt e then 29 else 27
+    | _ => if e_halt e then 29 else 27
+    end).
+
+Theorem body_run_generic_full :
+  forall L state head sym e,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    find_entry state sym = Some e ->
+    0 < head -> head + 1 < 256 ->
+    exists X,
+      lp_run (body_fuel state sym e) L = X /\
+      BodyPost L X /\
+      lp_mem X = BodyMem L head (8 * state + sym)
+        (BodyNewHead (e_move e) head) (e_halt e) /\
+      lp_run_safe (body_fuel state sym e) L fixture_prog_full.
+Proof.
+  intros L state head sym e H Hf H13 Hst Hsym Hload Hall Hfind Hpos Hright.
+  assert (Hin : In e minsky_entries)
+    by (eapply fixture_entry_in; eassumption).
+  destruct (minsky_entry_move_cases e Hin) as [Hm | [Hm | Hm]].
+  - destruct (e_halt e) eqn:Ehalt.
+    + destruct (body_move0_halt1_run L state head sym H Hf H13 Hst Hsym
+        Hload Hall Hpos) as [X [Hrun [Hpost Hmem]]].
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+      exists X. split; [|split; [|split]].
+      * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
+      * exact Hpost.
+      * exact Hmem.
+      * unfold body_fuel. rewrite Hm, Ehalt.
+        apply (body_move0_halt1_safe L state head sym H Hf H13 Hst Hsym
+          Hload Hall Hpos).
+        -- rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+           reflexivity.
+        -- rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+           reflexivity.
+    + destruct (body_move0_halt0_run L state head sym H Hf H13 Hst Hsym
+        Hload Hall Hpos) as [X [Hrun [Hpost Hmem]]].
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+      exists X. split; [|split; [|split]].
+      * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
+      * exact Hpost.
+      * exact Hmem.
+      * unfold body_fuel. rewrite Hm, Ehalt.
+        apply (body_move0_halt0_safe L state head sym H Hf H13 Hst Hsym
+          Hload Hall Hpos).
+        -- rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+           reflexivity.
+        -- rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+           reflexivity.
+  - destruct (e_halt e) eqn:Ehalt.
+    + destruct (body_move1_halt1_run L state head sym H Hf H13 Hst Hsym
+        Hload Hall) as [X [Hrun [Hpost Hmem]]].
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+      exists X. split; [|split; [|split]].
+      * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
+      * exact Hpost.
+      * exact Hmem.
+      * unfold body_fuel. rewrite Hm, Ehalt.
+        apply (body_move1_halt1_safe L state head sym H Hf H13 Hst Hsym
+          Hload Hall).
+        -- rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+           reflexivity.
+        -- rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+           reflexivity.
+    + destruct (body_move1_halt0_run L state head sym H Hf H13 Hst Hsym
+        Hload Hall) as [X [Hrun [Hpost Hmem]]].
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+      exists X. split; [|split; [|split]].
+      * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
+      * exact Hpost.
+      * exact Hmem.
+      * unfold body_fuel. rewrite Hm, Ehalt.
+        apply (body_move1_halt0_safe L state head sym H Hf H13 Hst Hsym
+          Hload Hall).
+        -- rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+           reflexivity.
+        -- rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+           reflexivity.
+  - destruct (e_halt e) eqn:Ehalt.
+    + destruct (body_move2_halt1_run L state head sym H Hf H13 Hst Hsym
+        Hload Hall) as [X [Hrun [Hpost Hmem]]].
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+      exists X. split; [|split; [|split]].
+      * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
+      * exact Hpost.
+      * exact Hmem.
+      * unfold body_fuel. rewrite Hm, Ehalt.
+        apply (body_move2_halt1_safe L state head sym H Hf H13 Hst Hsym
+          Hload Hall).
+        -- rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+           reflexivity.
+        -- rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+           reflexivity.
+    + destruct (body_move2_halt0_run L state head sym H Hf H13 Hst Hsym
+        Hload Hall) as [X [Hrun [Hpost Hmem]]].
+      * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+        reflexivity.
+      * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+        reflexivity.
+      exists X. split; [|split; [|split]].
+      * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
+      * exact Hpost.
+      * exact Hmem.
+      * unfold body_fuel. rewrite Hm, Ehalt.
+        apply (body_move2_halt0_safe L state head sym H Hf H13 Hst Hsym
+          Hload Hall).
+        -- rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
+           reflexivity.
+        -- rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
+           reflexivity.
+Qed.
+
+Print Assumptions body_run_generic_full.
