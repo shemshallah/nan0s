@@ -508,7 +508,7 @@ Proof.
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
@@ -525,7 +525,7 @@ Proof.
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
@@ -543,7 +543,7 @@ Proof.
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
@@ -560,7 +560,7 @@ Proof.
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
@@ -578,7 +578,7 @@ Proof.
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
@@ -595,7 +595,7 @@ Proof.
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
