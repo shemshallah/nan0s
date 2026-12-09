@@ -69,21 +69,20 @@ flush_cache_key() {
 flat "$SRC" > "$T/flat.raw"
 [ -s "$T/flat.raw" ] || fail "empty source after flattening"
 
-# nmk let an environment variable with the same name override any ".equ".
-# Preserve that build-config behaviour (NFS_MAX, NFS_CAP, ...) by rewriting
-# the flat text before it enters the assembler.
+# nmk let an exported environment variable with the same name override any
+# ".equ".  Preserve that build-config behaviour (NFS_MAX, NFS_CAP, ...) by
+# rewriting the flat text before it enters the assembler.  Consult the
+# exported environment only, never this script's local variables.
+env > "$T/env.txt"
 while IFS= read -r _line || [ -n "$_line" ]; do
   case $_line in
     .equ[!A-Za-z0-9_]*|.equ)
       set -- $_line
       _name=${2:-}
-      if [ -n "$_name" ]; then
-        eval "_isset=\${$_name+set}"
-        if [ "$_isset" = set ]; then
-          eval "_val=\$$_name"
-          printf '.equ %s %s\n' "$_name" "$_val"
-          continue
-        fi
+      if [ -n "$_name" ] && grep -q "^$_name=" "$T/env.txt"; then
+        _val=$(sed -n "s/^$_name=//p" "$T/env.txt" | head -1)
+        printf '.equ %s %s\n' "$_name" "$_val"
+        continue
       fi ;;
   esac
   printf '%s\n' "$_line"
