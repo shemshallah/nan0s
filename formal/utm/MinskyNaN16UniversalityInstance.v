@@ -30,7 +30,7 @@ Qed.
 Lemma always_right_halts :
   left_infinite_eventually_halts always_right_rows lic_always_right_start.
 Proof.
-  exists 3. exact left_infinite_always_right_halts_at_boundary.
+  exists 3%nat. exact left_infinite_always_right_halts_at_boundary.
 Qed.
 
 Theorem always_right_native_vm_halts :
@@ -43,7 +43,7 @@ Theorem always_right_native_vm_halts :
       (vm_to_nstate vm) /\
     nan16_vm_halted (vm_run t vm fixture_table fixture_table_base).
 Proof.
-  apply (proj1 (nan16_run_halting_equivalence 0 always_right_rows
+  apply (proj1 (nan16_run_halting_equivalence 0%nat always_right_rows
     lic_always_right_start always_right_wellformed
     always_right_rows_nonempty always_right_state_length always_right_ok)).
   exact always_right_halts.
