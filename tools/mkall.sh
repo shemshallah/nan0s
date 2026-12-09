@@ -26,8 +26,7 @@ sz=$(wc -c < "$IMG")
 rem=$((sz % 512))
 if [ "$rem" -ne 0 ]; then
   sh tools/dd_nan.sh if=/dev/zero of="$T/pad.bin" bs=1 count=$((512 - rem)) status=none
-  cat "$IMG" "$T/pad.bin" > "$T/img.new"
-  mv "$T/img.new" "$IMG"
+  cat "$T/pad.bin" >> "$IMG"
 fi
 # F16: deterministic manifest at LBA 128 over boot/kernel/guest bytes.
 sh tools/manifest_build.sh "$IMG"
