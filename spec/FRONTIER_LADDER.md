@@ -126,7 +126,7 @@ production hardware claim.
 | Model stack | the full 30-layer SmolLM2-135M forward runs natively from the raw GGUF through tied logits (`nmod_smol_forward_gate`, 1.45 G steps/token); multi-block rows and shape-derived bpr/rows gated (`nq_gemv_n`, `nq_gemv_n_256_gate`, `ngguf_shape_gate`) | `nmodel_gate` |
 | Network | no TCP/IP/HTTP/serving surface | no `src/lib` network stack |
 | Throughput | guest dispatch dominates; product cache is build-time only | `spec/BLOCK_CACHE.md`, `spec/FRONTIER_PERF.md` |
-| Storage | no model store / streaming path | `nnvme_gate` is a block-device primitive |
+| Storage | no model store / streaming path | `nnvme_gate` has 64-bit LBA/extent/queue primitives; `ata_high_lba_gate` reads a sector at byte 4,352,000,000 through the one-sector ATA window, so >4 GiB addressing works without mapping; a store with extents/eviction is still open |
 | Trust | OTS seed is public; no TPM/attestation | `nmanifest_gate`, `ots_gate` |
 
 ## 6. Claim policy
