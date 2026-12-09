@@ -128,6 +128,8 @@ Proof.
     (a := 11) (b := 9 * (8 * state) + 12 * sym + 25).
   - apply (step_prelude_safe L state head H Hf).
   - rewrite (proj1 (step_prelude_run L state head H Hf)).
+    replace (9 * (8 * state) + 12 * sym + 25)
+      with (1 + (9 * (8 * state) + 12 * sym + 25 - 1)) by lia.
     apply (SP11_scan_safe L state head sym r7 r9
       (9 * (8 * state) + 12 * sym + 25) H Hf Hload Hr7 Hr9 ltac:(lia) Hscan).
 Qed.
