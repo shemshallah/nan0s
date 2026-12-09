@@ -430,39 +430,39 @@ Proof.
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
     + exists (11 + (9 * (8 * state) + 12 * sym + 25)).
       apply (body_move0_halt0_safe L state head sym H Hf H13 Hst Hsym Hload Hall Hpos).
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
   - destruct (e_halt e) eqn:Ehalt.
     + exists (11 + (9 * (8 * state) + 12 * sym + 29)).
       apply (body_move1_halt1_safe L state head sym H Hf H13 Hst Hsym Hload Hall).
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
     + exists (11 + (9 * (8 * state) + 12 * sym + 27)).
       apply (body_move1_halt0_safe L state head sym H Hf H13 Hst Hsym Hload Hall).
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
   - destruct (e_halt e) eqn:Ehalt.
     + exists (11 + (9 * (8 * state) + 12 * sym + 29)).
       apply (body_move2_halt1_safe L state head sym H Hf H13 Hst Hsym Hload Hall).
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
     + exists (11 + (9 * (8 * state) + 12 * sym + 27)).
       apply (body_move2_halt0_safe L state head sym H Hf H13 Hst Hsym Hload Hall).
       * rewrite (fixture_row_field3 state sym e Hst Hsym Hfind), Hm.
         reflexivity.
       * rewrite (fixture_row_field5 state sym e Hst Hsym Hfind), Ehalt.
-        reflexivity.
+        lia.
 Qed.
 
 Print Assumptions body_run_safe_generic.
