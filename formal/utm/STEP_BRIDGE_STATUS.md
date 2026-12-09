@@ -1269,6 +1269,21 @@ fuels.  `body_run_generic_full` returns, for the same fuel,
 This removes the existential-fuel mismatch between the run and safety
 certificates, so the run100 driver can compose them directly.
 
+## Loop safety layer (kernel-checked)
+
+`MinskyNaN16LiteralLoopSafe.v` now carries the safety certificate
+through the run100 driver:
+
+- `body_step_memory_full` — the exact `body_step_memory` projection with
+  the synchronized `lp_run_safe (body_fuel ...)` result;
+- `loop_sub_safe`, `loop_test_safe`, `loop_call_safe` — the three driver
+  instructions;
+- `loop_control_safe` — the complete three-step counter/branch/call
+  prefix.
+
+The remaining loop lift is to copy `body_iter_run` with this full body
+step and iterate over `ok_run`.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1294,9 +1309,9 @@ certificates, so the run100 driver can compose them directly.
 - The body-free halted path is now closed (`halted_iter_run`).
 - The bounded-window halting bridge and its unconditional 381/390-step
   corollaries are closed.
-- Copy `body_step_memory` with the synchronized run+safety result and
-  iterate it over the run100 driver.  The per-block and single-step
-  certificates are closed; the remaining work is the loop invariant.
+- Copy `body_iter_run` with `body_step_memory_full` and iterate the
+  resulting `body_iter_run_safe` over `ok_run`.  The per-block,
+  single-step and driver-prefix certificates are closed.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
