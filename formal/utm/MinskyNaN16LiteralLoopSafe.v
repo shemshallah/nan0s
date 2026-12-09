@@ -122,7 +122,7 @@ Proof.
     - apply BodyMem_window; auto. }
   exists (body_fuel (a_state c) (a_tape c (a_head c)) e), X.
   split; [exact Hrun|split; [exact Hpost|split; [exact Hmem|split]]].
-  - repeat split; [exact P100|exact P101|exact P102|exact Pwin].
+  - split; [exact P100|split; [exact P101|split; [exact P102|exact Pwin]]].
   - exact Hsafe.
 Qed.
 
