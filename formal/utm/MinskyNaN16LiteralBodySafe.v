@@ -135,3 +135,266 @@ Proof.
 Qed.
 
 Print Assumptions body_move0_halt0_safe.
+
+Lemma body_move0_halt1_safe :
+  forall L state head sym,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    0 < head ->
+    nth 3 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
+    nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
+    lp_run_safe (11 + (9 * (8 * state) + 12 * sym + 27)) L
+      fixture_prog_full.
+Proof.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hpos Hmove Hhalt.
+  set (B := zero_k (SP11 L)).
+  set (r7 := lget_regN (lp_reg B) 7).
+  set (r9 := lget_regN (lp_reg B) 9).
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
+    as [HBinv [HBframe HBHall]].
+  assert (Hj : 8 * state + sym < 184) by lia.
+  assert (Hinvj : ScanGInv B (8 * state + sym))
+    by (apply (ScanGInv_of_all B 0 (8 * state + sym));
+        [exact HBinv|exact HBHall|exact Hj]).
+  assert (Hmatchj : (8 * state + sym) / 8 = state)
+    by (apply (div8_add state sym); exact Hsym).
+  assert (Hsymj : (8 * state + sym) mod 8 = sym)
+    by (apply (mod8_add state sym); exact Hsym).
+  destruct (ScanG_search_row_run B state sym r7 r9 Hst Hsym Hj HBinv HBHall)
+    as [r7' [r9' Hrow]].
+  assert (Hscan : lp_run_safe (9 * (8 * state) + 12 * sym + 27)
+      (ScanG B state sym 0 r7 r9) fixture_prog_full).
+  { eapply lp_run_safe_append with
+      (a := 9 * (8 * state) + 12 * sym) (b := 27).
+    - apply (ScanG_search_row_safe B state sym r7 r9 Hst Hsym Hj HBinv HBHall).
+    - rewrite Hrow.
+      apply (ScanG_move0_halt1_safe B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj Hpos Hmove Hhalt). }
+  assert (Hr7 : r7 = lget_regN (lp_reg (SP11 L)) 7)
+    by (unfold r7, B; rewrite (zero_k_regN (SP11 L) 7); reflexivity).
+  assert (Hr9 : r9 = lget_regN (lp_reg (SP11 L)) 9)
+    by (unfold r9, B; rewrite (zero_k_regN (SP11 L) 9); reflexivity).
+  eapply lp_run_safe_append with
+    (a := 11) (b := 9 * (8 * state) + 12 * sym + 27).
+  - apply (step_prelude_safe L state head H Hf).
+  - rewrite (proj1 (step_prelude_run L state head H Hf)).
+    replace (9 * (8 * state) + 12 * sym + 27)
+      with (1 + (9 * (8 * state) + 12 * sym + 27 - 1)) by lia.
+    apply (SP11_scan_safe L state head sym r7 r9
+      (9 * (8 * state) + 12 * sym + 27) H Hf Hload Hr7 Hr9 ltac:(lia) Hscan).
+Qed.
+
+Lemma body_move1_halt0_safe :
+  forall L state head sym,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    nth 3 (nth (8 * state + sym) fixture_table []) 0 = 1 ->
+    nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
+    lp_run_safe (11 + (9 * (8 * state) + 12 * sym + 27)) L
+      fixture_prog_full.
+Proof.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
+  set (B := zero_k (SP11 L)).
+  set (r7 := lget_regN (lp_reg B) 7).
+  set (r9 := lget_regN (lp_reg B) 9).
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
+    as [HBinv [HBframe HBHall]].
+  assert (Hj : 8 * state + sym < 184) by lia.
+  assert (Hinvj : ScanGInv B (8 * state + sym))
+    by (apply (ScanGInv_of_all B 0 (8 * state + sym));
+        [exact HBinv|exact HBHall|exact Hj]).
+  assert (Hmatchj : (8 * state + sym) / 8 = state)
+    by (apply (div8_add state sym); exact Hsym).
+  assert (Hsymj : (8 * state + sym) mod 8 = sym)
+    by (apply (mod8_add state sym); exact Hsym).
+  destruct (ScanG_search_row_run B state sym r7 r9 Hst Hsym Hj HBinv HBHall)
+    as [r7' [r9' Hrow]].
+  assert (Hscan : lp_run_safe (9 * (8 * state) + 12 * sym + 27)
+      (ScanG B state sym 0 r7 r9) fixture_prog_full).
+  { eapply lp_run_safe_append with
+      (a := 9 * (8 * state) + 12 * sym) (b := 27).
+    - apply (ScanG_search_row_safe B state sym r7 r9 Hst Hsym Hj HBinv HBHall).
+    - rewrite Hrow.
+      apply (ScanG_move1_halt0_safe B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj Hmove Hhalt). }
+  assert (Hr7 : r7 = lget_regN (lp_reg (SP11 L)) 7)
+    by (unfold r7, B; rewrite (zero_k_regN (SP11 L) 7); reflexivity).
+  assert (Hr9 : r9 = lget_regN (lp_reg (SP11 L)) 9)
+    by (unfold r9, B; rewrite (zero_k_regN (SP11 L) 9); reflexivity).
+  eapply lp_run_safe_append with
+    (a := 11) (b := 9 * (8 * state) + 12 * sym + 27).
+  - apply (step_prelude_safe L state head H Hf).
+  - rewrite (proj1 (step_prelude_run L state head H Hf)).
+    replace (9 * (8 * state) + 12 * sym + 27)
+      with (1 + (9 * (8 * state) + 12 * sym + 27 - 1)) by lia.
+    apply (SP11_scan_safe L state head sym r7 r9
+      (9 * (8 * state) + 12 * sym + 27) H Hf Hload Hr7 Hr9 ltac:(lia) Hscan).
+Qed.
+
+Lemma body_move1_halt1_safe :
+  forall L state head sym,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    nth 3 (nth (8 * state + sym) fixture_table []) 0 = 1 ->
+    nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
+    lp_run_safe (11 + (9 * (8 * state) + 12 * sym + 29)) L
+      fixture_prog_full.
+Proof.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
+  set (B := zero_k (SP11 L)).
+  set (r7 := lget_regN (lp_reg B) 7).
+  set (r9 := lget_regN (lp_reg B) 9).
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
+    as [HBinv [HBframe HBHall]].
+  assert (Hj : 8 * state + sym < 184) by lia.
+  assert (Hinvj : ScanGInv B (8 * state + sym))
+    by (apply (ScanGInv_of_all B 0 (8 * state + sym));
+        [exact HBinv|exact HBHall|exact Hj]).
+  assert (Hmatchj : (8 * state + sym) / 8 = state)
+    by (apply (div8_add state sym); exact Hsym).
+  assert (Hsymj : (8 * state + sym) mod 8 = sym)
+    by (apply (mod8_add state sym); exact Hsym).
+  destruct (ScanG_search_row_run B state sym r7 r9 Hst Hsym Hj HBinv HBHall)
+    as [r7' [r9' Hrow]].
+  assert (Hscan : lp_run_safe (9 * (8 * state) + 12 * sym + 29)
+      (ScanG B state sym 0 r7 r9) fixture_prog_full).
+  { eapply lp_run_safe_append with
+      (a := 9 * (8 * state) + 12 * sym) (b := 29).
+    - apply (ScanG_search_row_safe B state sym r7 r9 Hst Hsym Hj HBinv HBHall).
+    - rewrite Hrow.
+      apply (ScanG_move1_halt1_safe B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj Hmove Hhalt). }
+  assert (Hr7 : r7 = lget_regN (lp_reg (SP11 L)) 7)
+    by (unfold r7, B; rewrite (zero_k_regN (SP11 L) 7); reflexivity).
+  assert (Hr9 : r9 = lget_regN (lp_reg (SP11 L)) 9)
+    by (unfold r9, B; rewrite (zero_k_regN (SP11 L) 9); reflexivity).
+  eapply lp_run_safe_append with
+    (a := 11) (b := 9 * (8 * state) + 12 * sym + 29).
+  - apply (step_prelude_safe L state head H Hf).
+  - rewrite (proj1 (step_prelude_run L state head H Hf)).
+    replace (9 * (8 * state) + 12 * sym + 29)
+      with (1 + (9 * (8 * state) + 12 * sym + 29 - 1)) by lia.
+    apply (SP11_scan_safe L state head sym r7 r9
+      (9 * (8 * state) + 12 * sym + 29) H Hf Hload Hr7 Hr9 ltac:(lia) Hscan).
+Qed.
+
+Lemma body_move2_halt0_safe :
+  forall L state head sym,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    nth 3 (nth (8 * state + sym) fixture_table []) 0 = 2 ->
+    nth 5 (nth (8 * state + sym) fixture_table []) 0 = 0 ->
+    lp_run_safe (11 + (9 * (8 * state) + 12 * sym + 27)) L
+      fixture_prog_full.
+Proof.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
+  set (B := zero_k (SP11 L)).
+  set (r7 := lget_regN (lp_reg B) 7).
+  set (r9 := lget_regN (lp_reg B) 9).
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
+    as [HBinv [HBframe HBHall]].
+  assert (Hj : 8 * state + sym < 184) by lia.
+  assert (Hinvj : ScanGInv B (8 * state + sym))
+    by (apply (ScanGInv_of_all B 0 (8 * state + sym));
+        [exact HBinv|exact HBHall|exact Hj]).
+  assert (Hmatchj : (8 * state + sym) / 8 = state)
+    by (apply (div8_add state sym); exact Hsym).
+  assert (Hsymj : (8 * state + sym) mod 8 = sym)
+    by (apply (mod8_add state sym); exact Hsym).
+  destruct (ScanG_search_row_run B state sym r7 r9 Hst Hsym Hj HBinv HBHall)
+    as [r7' [r9' Hrow]].
+  assert (Hscan : lp_run_safe (9 * (8 * state) + 12 * sym + 27)
+      (ScanG B state sym 0 r7 r9) fixture_prog_full).
+  { eapply lp_run_safe_append with
+      (a := 9 * (8 * state) + 12 * sym) (b := 27).
+    - apply (ScanG_search_row_safe B state sym r7 r9 Hst Hsym Hj HBinv HBHall).
+    - rewrite Hrow.
+      apply (ScanG_move2_halt0_safe B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj Hmove Hhalt). }
+  assert (Hr7 : r7 = lget_regN (lp_reg (SP11 L)) 7)
+    by (unfold r7, B; rewrite (zero_k_regN (SP11 L) 7); reflexivity).
+  assert (Hr9 : r9 = lget_regN (lp_reg (SP11 L)) 9)
+    by (unfold r9, B; rewrite (zero_k_regN (SP11 L) 9); reflexivity).
+  eapply lp_run_safe_append with
+    (a := 11) (b := 9 * (8 * state) + 12 * sym + 27).
+  - apply (step_prelude_safe L state head H Hf).
+  - rewrite (proj1 (step_prelude_run L state head H Hf)).
+    replace (9 * (8 * state) + 12 * sym + 27)
+      with (1 + (9 * (8 * state) + 12 * sym + 27 - 1)) by lia.
+    apply (SP11_scan_safe L state head sym r7 r9
+      (9 * (8 * state) + 12 * sym + 27) H Hf Hload Hr7 Hr9 ltac:(lia) Hscan).
+Qed.
+
+Lemma body_move2_halt1_safe :
+  forall L state head sym,
+    StepInv L state head ->
+    word_payload (mem_get (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    state < 23 -> sym < 8 ->
+    lget_regN (lp_reg (SP11 L)) 4 = N.of_nat sym ->
+    (forall i, i < 184 -> TableRowInv (lp_mem L) i) ->
+    nth 3 (nth (8 * state + sym) fixture_table []) 0 = 2 ->
+    nth 5 (nth (8 * state + sym) fixture_table []) 0 <> 0 ->
+    lp_run_safe (11 + (9 * (8 * state) + 12 * sym + 29)) L
+      fixture_prog_full.
+Proof.
+  intros L state head sym H Hf H13 Hst Hsym Hload Hall Hmove Hhalt.
+  set (B := zero_k (SP11 L)).
+  set (r7 := lget_regN (lp_reg B) 7).
+  set (r9 := lget_regN (lp_reg B) 9).
+  destruct (body_setup L state head sym H Hf H13 Hst Hsym Hload Hall)
+    as [HBinv [HBframe HBHall]].
+  assert (Hj : 8 * state + sym < 184) by lia.
+  assert (Hinvj : ScanGInv B (8 * state + sym))
+    by (apply (ScanGInv_of_all B 0 (8 * state + sym));
+        [exact HBinv|exact HBHall|exact Hj]).
+  assert (Hmatchj : (8 * state + sym) / 8 = state)
+    by (apply (div8_add state sym); exact Hsym).
+  assert (Hsymj : (8 * state + sym) mod 8 = sym)
+    by (apply (mod8_add state sym); exact Hsym).
+  destruct (ScanG_search_row_run B state sym r7 r9 Hst Hsym Hj HBinv HBHall)
+    as [r7' [r9' Hrow]].
+  assert (Hscan : lp_run_safe (9 * (8 * state) + 12 * sym + 29)
+      (ScanG B state sym 0 r7 r9) fixture_prog_full).
+  { eapply lp_run_safe_append with
+      (a := 9 * (8 * state) + 12 * sym) (b := 29).
+    - apply (ScanG_search_row_safe B state sym r7 r9 Hst Hsym Hj HBinv HBHall).
+    - rewrite Hrow.
+      apply (ScanG_move2_halt1_safe B state sym (8 * state + sym) r7' r9' head
+        Hinvj HBframe Hmatchj Hsymj Hmove Hhalt). }
+  assert (Hr7 : r7 = lget_regN (lp_reg (SP11 L)) 7)
+    by (unfold r7, B; rewrite (zero_k_regN (SP11 L) 7); reflexivity).
+  assert (Hr9 : r9 = lget_regN (lp_reg (SP11 L)) 9)
+    by (unfold r9, B; rewrite (zero_k_regN (SP11 L) 9); reflexivity).
+  eapply lp_run_safe_append with
+    (a := 11) (b := 9 * (8 * state) + 12 * sym + 29).
+  - apply (step_prelude_safe L state head H Hf).
+  - rewrite (proj1 (step_prelude_run L state head H Hf)).
+    replace (9 * (8 * state) + 12 * sym + 29)
+      with (1 + (9 * (8 * state) + 12 * sym + 29 - 1)) by lia.
+    apply (SP11_scan_safe L state head sym r7 r9
+      (9 * (8 * state) + 12 * sym + 29) H Hf Hload Hr7 Hr9 ltac:(lia) Hscan).
+Qed.
+
+Print Assumptions body_move0_halt0_safe.
+Print Assumptions body_move0_halt1_safe.
+Print Assumptions body_move1_halt0_safe.
+Print Assumptions body_move1_halt1_safe.
+Print Assumptions body_move2_halt0_safe.
+Print Assumptions body_move2_halt1_safe.
