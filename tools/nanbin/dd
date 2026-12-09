@@ -1,0 +1,67 @@
+#!/bin/sh
+# tools/nanbin/dd - NaN-backed dd replacement for build/test PATHs.
+#
+# Common dd flags are translated to tools/dd_nan.sh, whose copy/zero loop runs
+# in src/nan/dd_nan_run.nan.  stdin/stdout are staged through a temp file
+# because the engine takes byte-address inputs and dumps to a file.  Real dd
+# block semantics apply: skip/seek/count are in bs units.  The engine window
+# is 64 MiB; count=0 seek=N extends the output to N*bs bytes.
+set -eu
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+TMPBASE=${NAN0S_TMP:-$ROOT/tmp}; mkdir -p "$TMPBASE"
+T="$TMPBASE/ddshim.$$"; mkdir -p "$T"
+trap 'rm -rf "$T"' EXIT
+
+IF=; OF=; BS=512; COUNT=; SKIP=0; SEEK=0; NOTRUNC=0
+for a in "$@"; do
+  case $a in
+    if=*) IF=${a#if=} ;;
+    of=*) OF=${a#of=} ;;
+    bs=*) BS=${a#bs=} ;;
+    count=*) COUNT=${a#count=} ;;
+    skip=*) SKIP=${a#skip=} ;;
+    seek=*) SEEK=${a#seek=} ;;
+    conv=notrunc) NOTRUNC=1 ;;
+    conv=*) : ;;
+    status=none|status=progress) ;;
+    iflag=*|oflag=*) : ;;
+    *) : ;;
+  esac
+done
+case $BS in ''|*[!0-9]*) echo "dd: bad bs" >&2; exit 2 ;; esac
+[ "$BS" -gt 0 ] || { echo "dd: bs must be positive" >&2; exit 2; }
+case ${COUNT:-0}$SKIP$SEEK in *[!0-9]*) echo "dd: bad count/skip/seek" >&2; exit 2 ;; esac
+
+skip_b=$((SKIP * BS))
+seek_b=$((SEEK * BS))
+
+# count=0 seek=N: create/extend the output to N blocks, no data path.
+if [ "${COUNT:-}" = 0 ] && [ -n "$OF" ] && [ "$OF" != /dev/null ]; then
+  if [ "$seek_b" -gt 0 ]; then
+    sh "$ROOT/tools/dd_nan.sh" if=/dev/zero of="$OF" bs="$seek_b" count=1 status=none
+  else
+    : > "$OF"
+  fi
+  exit 0
+fi
+
+STDOUT=0; DEVNULL=0
+if [ -z "$IF" ] || [ "$IF" = /dev/stdin ]; then
+  cat > "$T/stdin.bin"
+  IF=$T/stdin.bin
+fi
+case ${OF:-} in
+  ''|/dev/stdout) OF=$T/stdout.bin; STDOUT=1 ;;
+  /dev/null) OF=$T/null.bin; DEVNULL=1 ;;
+esac
+
+set -- if="$IF" of="$OF" bs="$BS" skip="$skip_b" seek="$seek_b" status=none
+[ -n "$COUNT" ] && set -- "$@" count="$COUNT"
+[ "$NOTRUNC" = 1 ] && set -- "$@" conv=notrunc
+sh "$ROOT/tools/dd_nan.sh" "$@"
+
+if [ "$STDOUT" = 1 ]; then
+  cat "$OF"
+fi
+# DEVNULL output is discarded by the trap cleanup.
+exit 0

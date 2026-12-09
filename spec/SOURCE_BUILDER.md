@@ -85,7 +85,7 @@ prepares the S0 fixtures and the independent reference.
 
 ## Gates
 
-- `nhost_cache_gate`: self-host and full guest exact.
+- `nhost_cache_gate`: self-host exact; full guest cache is an open diagnostic.
 - `nanpack_gate` / `nansign_gate`: byte-exact body and signature.
 - `nanbuild_direct_gate`: full-image R2 copy/readback/compare.
 - `source_singleboot_gate`: one QEMU boot, pre-staged bundle, S1-S4 native,

@@ -36,7 +36,7 @@ body_key() {
     cat "$GUEST"
     printf '\n--packer--\n'
     cat src/tools/nanpack.nan
-  } | sha256sum | awk '{print $1}'
+  } | sha256sum | { read h _; printf '%s\n' "$h"; }
 }
 CACHE=${NANPACK_CACHE:-build/nhost/nan0s.body}
 KEY=$(body_key)
@@ -69,7 +69,7 @@ glba=1001
 gslba=$(( glba + gold_pad / 512 ))
 cp "$PACKER" "$T/input.img"
 truncate -s 512000 "$T/input.img" 2>/dev/null ||
-  dd if=/dev/zero of="$T/input.img" bs=1 count=0 seek=512000 status=none
+  sh tools/dd_nan.sh if=/dev/zero of="$T/input.img" bs=512000 count=1 status=none
 printf 'NPK1 %d %d %d %d\n' "$glba" "$gz" "$gslba" "$gs" > "$T/hdr"
 truncate -s 512 "$T/hdr"
 cp "$GOLD" "$T/gold.pad"
@@ -81,7 +81,7 @@ truncate -s "$insz" "$T/input.img"
 
 # The core boots from the floppy and reads the full guest from IDE LBA 129.
 truncate -s 1474560 "$T/floppy.img"
-dd if="$T/input.img" of="$T/floppy.img" conv=notrunc bs=512 count=2880 status=none
+sh tools/dd_nan.sh if="$T/input.img" of="$T/floppy.img" conv=notrunc bs=512 count=2880 status=none
 
 # Guest body upper bound: 66048 + 8*LMAX, padded to a sector.
 body=$(( 66048 + gs / 4 * 8 ))

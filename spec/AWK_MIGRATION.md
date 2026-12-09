@@ -1,8 +1,10 @@
 # Host awk migration
 
 Status: NaN-Awk engine covers records, payload-keyed maps, literal match,
-Thompson NFA, captures, text ingest, and binary emit.  Host awk is still the
-bootstrap assembler/packer; the table below is the deletion order.
+Thompson NFA, captures, text ingest, and binary emit.  Host awk is no longer
+used by the product build: the remaining `nmk.awk` call sites are `.raw`
+fixtures, generated block-cache/xgold stages, and deliberate differential
+oracles.  The table below records the deletion order.
 
 ## Inventory
 
@@ -40,11 +42,36 @@ comparison at all (7,508,572 steps).  The remaining host boundary is the
 
 ## Build-path constraint
 
-`tools/manifest_build.sh` and `tools/ots_gate.sh` intentionally allow only
-POSIX sh + gawk + sha256sum/dd/od in the manifest/OTS path; the gate rejects
-C/Python toolchain tokens there.  The `manifest_mk` fixed-vector port is
-therefore proven but not yet wired into `manifest_build.sh`: wiring needs a
-shell-only argument/data packer (or a native packer), not Python.
+The manifest/OTS path now uses only POSIX sh plus native helpers:
+`manifest_nan.sh`, `hexbin_nan.sh`, `dd_nan.sh` and `ots_sign_nan.sh`.
+`tools/noc_product_gate.sh` still runs gawk as a hermetic audit oracle, and
+the `.raw` fixture gates keep `nmk.awk`; neither is part of the product
+build.  `manifest_build.sh` no longer invokes gawk, and `tools/build.sh`
+runs `mkbase.sh`, `rootfs_seed.sh`, `nmkfs.sh` and `nhost_emit_guest.sh`
+without gawk, host dd or xxd.
+
+## 2026-12-08 host-tool transfer
+
+- `dd`: `dd_nan_run.nan` + `dd_nan.sh`; `tools/nanbin/dd` supplies block
+  units for PATH use (`nanbin_dd_gate`).  Product padding, manifest slicing
+  and signer floppy staging use it.
+- `gawk`: `nmkfs_nan.sh` runs `nflat.nas` + `nmkfs.nas` on loaded source
+  (`nmkfs_nan_gate`); `nstr_escape_run.nan` replaces the `rootfs_seed`
+  awk filter (`rootfs_seed_nan_gate`); `nhexdump_run.nan` replaces
+  gawk/xxd in `mkbase` (`mkbase_nan_gate`); `ots_cli_run.nan` signs the
+  manifest (`ots_sign_nan_gate`); `nhost_bundle_sh.sh` reproduces the
+  gawk bundle byte-for-byte (`nhost_bundle_sh_gate`).
+- `manifest_verify.sh` now slices with `dd_nan`, reads fields with `od`,
+  packs HMAC inputs with `hexbin_nan` and verifies OTS in
+  `ots_verify_run.nan`; `manifest_verify_gawk.sh` is retained only as the
+  differential oracle.
+- `host_tool_absence_gate` runs `mkall` and `mkbase` with `gawk`, `awk`,
+  `dd` and `xxd` shims that exit 99; both succeed, so the dev product path
+  no longer reaches those host tools.
+- `sh`: the in-system shell is `src/nix/nixsh.nas`; `nixsh_asm_gate` runs
+  an in-shell `nasm0` assembly and n16i execution, and the source
+  single-boot supervisor runs S1-S4 natively.  Host sh remains only the
+  outer launcher for S0 staging and the QEMU launch.
 
 ## Gate runner
 

@@ -571,6 +571,91 @@ x64_addr_word:
   LD r15,r14,0
   RET
 
+; B8 <addr32> 23 04 25 <MASK> 05 <G> : absolute guest word address
+x64_addr_abs:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  MOVI r2,0xB8
+  CALL @x64_8
+  ADD r2,r7,r0
+  CALL @x64_32
+  MOVI r2,0x23
+  CALL @x64_8
+  MOVI r2,0x04
+  CALL @x64_8
+  MOVI r2,0x25
+  CALL @x64_8
+  LA r2,#X64_MASK
+  CALL @x64_32
+  MOVI r2,0xC1
+  CALL @x64_8
+  MOVI r2,0xE0
+  CALL @x64_8
+  MOVI r2,0x03
+  CALL @x64_8
+  MOVI r2,0x05
+  CALL @x64_8
+  LA r2,#X64_G
+  CALL @x64_32
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; LDS d,imm : absolute LDS-bank word
+x64_ld_abs:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CALL @x64_addr_abs
+  MOVI r2,0x8B
+  CALL @x64_8
+  MOVI r2,0x48
+  CALL @x64_8
+  MOVI r2,0x02
+  CALL @x64_8
+  CALL @x64_store_ecx_r
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; STS d,imm : absolute LDS-bank word
+x64_st_abs:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CALL @x64_addr_abs
+  ADD r8,r5,r0
+  CALL @x64_load_ecx_r
+  MOVI r2,0x89
+  CALL @x64_8
+  MOVI r2,0x48
+  CALL @x64_8
+  MOVI r2,0x02
+  CALL @x64_8
+  MOVI r2,0x66
+  CALL @x64_8
+  MOVI r2,0xC7
+  CALL @x64_8
+  MOVI r2,0x00
+  CALL @x64_8
+  MOVI r2,0xF8
+  CALL @x64_8
+  MOVI r2,0x7F
+  CALL @x64_8
+  MOVI r2,0x66
+  CALL @x64_8
+  MOVI r2,0xC7
+  CALL @x64_8
+  MOVI r2,0x40
+  CALL @x64_8
+  MOVI r2,0x06
+  CALL @x64_8
+  MOVI r2,0xF8
+  CALL @x64_8
+  MOVI r2,0x7F
+  CALL @x64_8
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
 ; LD d,a,imm
 x64_ld:
   ST r15,r14,0

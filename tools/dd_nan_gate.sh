@@ -30,4 +30,15 @@ sh tools/dd_nan.sh if="$T/in.bin" of="$T/short.bin" bs=64 count=8 status=none ||
   fail "short copy"
 [ "$(wc -c < "$T/short.bin")" -eq 24 ] || fail "short copy size"
 
-echo "dd_nan: PASS (copy, truncate-to-input, zero fill; engine on nan_cli)"
+printf 'ABCDEFGH' > "$T/base.bin"
+printf '1234' > "$T/in4.bin"
+sh tools/dd_nan.sh if="$T/in4.bin" of="$T/base.bin" bs=4 count=1 seek=2 conv=notrunc status=none ||
+  fail "seek/notrunc"
+printf 'AB1234GH' > "$T/base.want"
+cmp -s "$T/base.bin" "$T/base.want" || fail "seek/notrunc bytes differ"
+
+sh tools/dd_nan.sh if=/dev/zero of="$T/zseek.bin" bs=4 count=1 seek=2 status=none ||
+  fail "zero seek"
+[ "$(wc -c < "$T/zseek.bin")" -eq 6 ] || fail "zero seek size"
+
+echo "dd_nan: PASS (copy, skip/seek, notrunc, truncate-to-input, zero fill)"

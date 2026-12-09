@@ -69,3 +69,8 @@ build/source_sup/
 build/tool_cache/
 build/nasm0_cache/
 src/prog/_b11_f18_*.nas
+# deterministic product-build caches (rebuilt on demand)
+build/nhost/nan0s.signed
+build/nhost/nan0s.signed.key
+build/rootfs_seed.key
+build/mkbase.key

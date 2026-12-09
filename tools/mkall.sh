@@ -1,6 +1,6 @@
 #!/bin/sh
 # tools/mkall.sh - builds THE unified image build/nan0s.img (boot + hw kernel + shell + every
-# cartridge listed in tools/carts.txt). Outer stack: POSIX sh + gawk + xxd only. Overwrites; keeps no history.
+# cartridge listed in tools/carts.txt). Outer stack: POSIX sh + NaN-native tool CLIs only. Overwrites; keeps no history.
 # IMAGE RULE: build/ holds at most TWO images: nan0s.img (the system) and base.img (scaffold
 # input for nasm0 proofs). All test/mutant images go to $TMPDIR and are deleted.
 set -e

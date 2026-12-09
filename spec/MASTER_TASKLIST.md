@@ -450,12 +450,13 @@ Agent rule:
       real >4 GiB physical-RAM hardware gate (this host has 3.6 GiB), C-oracle
       ADDRH differential, and product tensor above 4 GiB.
 - [~] F23 In-product decoded block cache/translator: the fallthrough-chained
-      nhost native cache is exact (self-host 4,532 words in 4 s; full 530,842
-      words in 276 s, `err=0`; `nhost_cache_gate`).  The translator covers
-      OUTB/INB/INW/OUTW, and ADD/SUB set the interpreter's C/Z flags.
-      2,580 straight-line slots chain directly to the next block.  Still open:
-      superinstructions/fusion for <1 min and a product-resident per-core
-      cache; the <5 min target is met.
+      nhost native cache self-hosts exactly (4,545 words in ~2 s;
+      `nhost_cache_gate`).  The translator covers OUTB/INB/INW/OUTW and
+      LDS/STS, and ADD/SUB set the interpreter's C/Z flags.  The full
+      583,579-word guest still stops in the cached path at nhost error 0x8491
+      after 541,597 words; the raw-core path remains the full witness.  Still
+      open: full-guest cache correctness, superinstructions/fusion and a
+      product-resident per-core cache.
 - [x] F25 Native SHA-256 service: 0x4E16..0x4E1A on both native cores,
       host-memory scratch at 64 MiB, arbitrary byte counts, kernel SHA-256;
       `sha_port_gate` proves the NIST vector on i386 and x64.  The x64 port
@@ -943,9 +944,10 @@ source-bundle builder is now covered by `source_singleboot_gate`.
       8*LMAX guest bytes to the IDE slave, patches LMAX last, and reproduces
       the reference `mkimg.awk` body byte-for-byte.  Product `tools/build.sh`
       uses it by default with a source-keyed native-body cache; full pack is
-      ~5 min, cached repeat build ~16 s.  `nanpack_gate` proves 4,096-word,
-      825-word (zero padding) and 530,842-word bodies exactly, plus a
-      self-hosted bootstrap image; `nanpack_x64_gate` proves x64 parity.
+      ~5 min, cached repeat product build ~3.3 s with guest/signature caches
+      warm.  `nanpack_gate` proves 4,096-word, 825-word (zero padding) and
+      583,579-word bodies exactly, plus a self-hosted bootstrap image;
+      `nanpack_x64_gate` proves x64 parity.
       Remaining: TOC/cartridge stores, and the text-staging
       `cat`/`truncate` path moves to `nanfs`.
 - [ ] Raw-NaN filesystem image builder replacing `rootfs_seed.sh`,
@@ -1390,13 +1392,51 @@ Associative tables are payload-keyed entries, no string hashing.
    output); the NPG1 store accepts up to 4,096 entries.  The `nixsh`
    `nanrun FILE` path loads `.nan` text from nanfs, converts it to canonical
    words and runs it under `n16i` (`src/lib/nanrun.nas`,
-   `nixsh_nanrun_gate`, seeded `nanfs/hi.nan`).  Dynamic
-   args/build wiring remain for the manifest.
-4. [ ] Replace the assembler front end (`nmk.awk`) and `a64.awk` last; they
-   are the largest state machines and need the certified scan proof before
-   the host awk is removed.
-5. [ ] Delete host awk from the product build path; CI may keep it only as
-   a differential oracle until the NaN-Awk gates are green.
+   `nixsh_nanrun_gate`, seeded `nanfs/hi.nan`).  The manifest and OTS
+   fields are now fully wired (`manifest_build.sh` -> `manifest_nan.sh` +
+   `ots_sign_nan.sh`).
+4. [~] Replace the assembler front end (`nmk.awk`) and `a64.awk` last.  The
+   native `nasm0` path handles normal `.nas` sources and `nasm0_check` is
+   native; `nmk.awk` remains only for `.raw` fixtures and the generated
+   block-cache/xgold stages.
+5. [x] Delete host awk from the product build path; CI keeps gawk only as a
+   differential oracle.  The product scripts `mkbase.sh`, `rootfs_seed.sh`,
+   `nmkfs.sh`, `manifest_build.sh`, `nhost_emit_guest.sh` and
+   `nanpack_build.sh` no longer invoke gawk, host dd or xxd.
+   `host_tool_absence_gate` forces those names to fail and still builds the
+   unified image and scaffold base.
+
+### Host-tool transfer (2026-12-08)
+
+- `dd`: `src/nan/dd_nan_run.nan` + `tools/dd_nan.sh` copy, skip/seek,
+  notrunc and zero-fill bytes; `tools/nanbin/dd` adds real block units for
+  PATH use (`nanbin_dd_gate`).  `mkall.sh` padding, manifest slicing and the
+  signer's floppy staging use it.
+- `gawk` product uses: `nflat.nas` + `nmkfs.nas` build the NaNFS seed
+  image in-guest (`nmkfs_nan_gate`); `nstr_escape_run.nan` escapes the root
+  files (`rootfs_seed_nan_gate`); `nhexdump_run.nan` replaces gawk/xxd in
+  `mkbase` (`mkbase_nan_gate`); `ots_cli_run.nan` signs the manifest
+  (`ots_sign_nan_gate`); `nhost_bundle_sh.sh` replaces `nhost_bundle.awk`
+  with a byte-identical source bundle (`nhost_bundle_sh_gate`).
+- `sh`: the in-system shell is `src/nix/nixsh.nas` (`nixsh_asm_gate`,
+  `nixsh_io_gate`, `nixsh_filters_gate`); the source single-boot builder
+  already executes S1-S4 (nhost, nanpack, nansign, verify) in native
+  blocks.  Host sh is now only the outer S0 staging/QEMU launcher.
+
+### Build speed (2026-12-08)
+
+- `tools/build.sh` defaults to the native nasm0 text emitter
+  (`NHOST_BUILD=0`) and now caches the guest, signature, rootfs seed and
+  scaffold image by source/seed key.  Warm product build: ~3.3 s; cold
+  guest + cold signature: ~60 s.  The output is byte-identical to
+  `build/nan0s.img`; `NHOST_BUILD=1` keeps the self-hosted nhost proof path.
+- `nmkfs_nan.sh`, `nhexdump.sh` and `nstr_escape.sh` now run the engine once
+  and trim from metadata (or a computed window), halving those tool
+  invocations.
+- The translated-block nhost cache self-hosts exactly in ~2 s after LDS/STS
+  translation support; the full guest cache remains an open diagnostic
+  (`nhost_cache_gate`).
+- `tools/build_fast.sh` is retained as an explicit fast-native wrapper.
 
 ## Universal model hosting (2026-12-06)
 

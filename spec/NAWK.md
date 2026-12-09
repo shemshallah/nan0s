@@ -204,10 +204,12 @@ by NaN code.  The checked-in `src/nan/nawk_manifest.nan` artifact passes in
 58,309 guest steps; `tools/nawk_manifest_gate.sh` needs no gawk, nmk.awk,
 dd, or cmp.
 
-`manifest_build.sh` still calls `gawk` until dynamic argument injection and
-the OTS field wiring move into the NaN-Awk path.  The OTS source rule allows
-only POSIX sh + gawk + sha256sum/dd/od in that path, so the packer must be
-shell-only or native, not Python/C.
+`manifest_build.sh` now uses only native writers: `manifest_nan.sh` for the
+4096-byte manifest, `hexbin_nan.sh` for field packing, `dd_nan.sh` for byte
+slicing, and `ots_sign_nan.sh` for the Winternitz signature.  The OTS signer
+(`src/nan/ots_cli_run.nan`) emits sig/pub/kid/anchor byte-identically to the
+old gawk implementation (`ots_sign_nan_gate`).  gawk remains only in the
+differential oracles and in the `.raw` fixture assembler paths.
 
 ## Replacement order
 

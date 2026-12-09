@@ -103,19 +103,26 @@ Four real semantic bugs surfaced while wiring the cache:
 
 ## What is fast
 
-- A normal product build (`tools/mkall.sh`) consumes the checked-in GOLD and
-  takes seconds; it does not run nasm1.
+- `tools/build.sh` now defaults to the native nasm0 text emitter
+  (`NHOST_BUILD=0`).  On this host the full product build is ~60 s cold,
+  ~23 s with the guest cache warm but the signature cache cold, and ~3.3 s
+  with guest, signature, rootfs and mkbase caches warm.  The result is
+  byte-identical to the shipped signed image.
+- The caches are deterministic and source-keyed:
+  `build/nhost/nixsched.nan` (guest), `build/nhost/nan0s.signed` (signature),
+  `build/rootfs_seed.key`, `build/mkbase.key`, `build/nhost/nan0s.body`
+  (native pack body) and `build/nasm0_cache` (assembler emit).  Changing the
+  source, seed or signer invalidates the relevant cache.
 - A product boot reaches `NANIX SHELL READY` in about 5 s under QEMU.
+- `tools/mkall.sh` consumes the checked-in GOLD and takes seconds; it does not
+  run nasm1.
 - `nhost` self-hosts on the raw native core in 17 s (no `nan_cli`); the full
-  530,842-word native guest run is ~30 min and stays an opt-in proof.
-  Measured on this host: the native interpreter retires ~1.33M NaN16
-  steps/s, and the full guest is 2.257B steps.  The full native run completed
-  in 1,736 s (530,842 words, exact `nmk.awk` stream, no C harness).
-  `nan_cli` retires ~66M steps/s (34 s), so it remains the bootstrap default.
-- Through the chained nhost native block cache: self-host 4 s; the full
-  530,842-word guest 276 s, byte-identical to the nmk stream with `err=0`.
-  This is 6.3x faster than the raw 1,736 s run and under the 5 min target;
-  superinstructions and further fusion are the next step toward <1 min.
+  583,579-word native guest run is ~30 min and stays an opt-in proof
+  (`NHOST_BUILD=1`).  The native interpreter retires ~1.33M NaN16 steps/s.
+- The translated-block nhost cache now supports LDS/STS and self-hosts in
+  ~2 s (`nhost_cache_gate`).  The full guest still stops in the cached path
+  at a nhost error (0x8491); the full-cache phase remains an open diagnostic,
+  not a product path.
 - `tools/nhost_emit_guest.sh NHOST_NATIVE=1` runs the complete stage0 ->
   stage1 -> guest chain natively; the two self-host stages take ~46 s.
 - A GOLD rebuild through the cache takes seconds, not minutes.
@@ -132,12 +139,10 @@ Four real semantic bugs surfaced while wiring the cache:
    slice and the checked-in GOLD, so the cache is never the only witness.
 3. Development iterations may use the host `nan_cli` oracle only as a
    test bench.  It must never be the producer of the committed GOLD.  The
-   default product guest producer is the self-hosted native `nhost`
-   (`NHOST_BUILD=1`): stage0 uses `nmk.awk` only to bootstrap nhost, stage1
-   emits the guest on the raw native core.  A source-keyed cache
-   (`tools/nhost_guest_key.sh`) skips the ~21 min native full-guest emit on
-   repeat; a cold cache pays that once.  `NHOST_BUILD=0` is the explicit
-   oracle path and must keep producing the same word stream/image.
+   default guest producer is the native `nasm0` text emitter; the self-hosted
+   native `nhost` proof is `NHOST_BUILD=1`, and `nhost_product_gate` pins its
+   output to the shipped image.  `NHOST_EMIT=oracle` is the explicit nan_cli
+   test-bench path and must produce the same word stream/image.
 4. The real speed fix is translating nasm1/n16i into NaN-emitted x86-64 blocks
    and caching them, or finishing the self-hosted block translator.  Native C
    is not the product answer.  The build-path cache now covers both nasm1 and

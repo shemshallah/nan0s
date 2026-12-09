@@ -32,11 +32,35 @@ main:
   LDB r6,r4,7
   SHL r6,r6,24
   ADD r7,r7,r6
+  ; src offset
+  LDB r10,r4,8
+  LDB r6,r4,9
+  SHL r6,r6,8
+  ADD r10,r10,r6
+  LDB r6,r4,10
+  SHL r6,r6,16
+  ADD r10,r10,r6
+  LDB r6,r4,11
+  SHL r6,r6,24
+  ADD r10,r10,r6
+  ; dst offset
+  LDB r11,r4,12
+  LDB r6,r4,13
+  SHL r6,r6,8
+  ADD r11,r11,r6
+  LDB r6,r4,14
+  SHL r6,r6,16
+  ADD r11,r11,r6
+  LDB r6,r4,15
+  SHL r6,r6,24
+  ADD r11,r11,r6
 
   CMP r7,r0
   JMP[EQ] @done
   LA r8,0x400000
+  ADD r8,r8,r10
   LA r9,0x8000000
+  ADD r9,r9,r11
   CMP r5,r13
   JMP[EQ] @zero_l
 copy_l:

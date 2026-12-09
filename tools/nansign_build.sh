@@ -38,7 +38,7 @@ rm -rf "$T"; mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
 truncate -s 1474560 "$T/floppy.img"
-dd if="$SIGNER" of="$T/floppy.img" conv=notrunc bs=512 count=2880 status=none
+sh tools/dd_nan.sh if="$SIGNER" of="$T/floppy.img" conv=notrunc bs=512 count=2880 status=none
 cp "$IMG" "$T/target.img"
 
 rm -f "$T/serial.txt"

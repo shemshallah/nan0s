@@ -121,7 +121,7 @@ static void dump_guest_console(nan_vm *v, uint32_t ctl, const char *path)
 
 int main(int argc, char **argv) {
   const char *vga = NULL, *img = NULL, *keys = NULL, *ppm = NULL, *disk = NULL, *peek = NULL, *state_out = NULL, *corpus = NULL, *candidate_out = NULL, *guest_stdout = NULL, *guest_stderr = NULL, *guest_script = NULL, *checkpoint = NULL; uint64_t steps = 50000000ull, per_ms = 1000; int endless = 0, checkpoint_every = 60;
-  struct { unsigned long addr, len; const char *file; } maps[8], zeros[8], loads[8], loadb[8], dumps[8]; int nloadb = 0, ndumps = 0;
+  struct { unsigned long addr, len, off; int keep; const char *file; } maps[8], zeros[8], loads[8], loadb[8], dumps[8]; int nloadb = 0, ndumps = 0;
   int nmaps = 0, nzeros = 0, nloads = 0;
   unsigned long mem_mb = 0;
   int train_mode = 0;
@@ -148,7 +148,13 @@ int main(int argc, char **argv) {
       const char *s = argv[++i]; char *e; unsigned long a = strtoul(s, &e, 0);
       if (e == s || *e != ':' || ndumps >= 8) { fprintf(stderr, "dump-bytes: expected ADDR:LEN:FILE\n"); return 2; }
       { char *e2; unsigned long n = strtoul(e + 1, &e2, 0); if (e2 == e + 1 || *e2 != ':') { fprintf(stderr, "dump-bytes: expected ADDR:LEN:FILE\n"); return 2; }
-        dumps[ndumps].addr = a; dumps[ndumps].len = n; dumps[ndumps].file = e2 + 1; ndumps++; }
+        dumps[ndumps].addr = a; dumps[ndumps].len = n; dumps[ndumps].off = 0; dumps[ndumps].keep = 0;
+        dumps[ndumps].file = e2 + 1;
+        { char *e3 = strchr(e2 + 1, ':');
+          if (e3) { *e3 = 0; dumps[ndumps].off = strtoul(e3 + 1, NULL, 0);
+            { char *e4 = strchr(e3 + 1, ':');
+              if (e4) { *e4 = 0; dumps[ndumps].keep = 1; } } } }
+        ndumps++; }
     }
     else if (!strcmp(argv[i], "--guest-stdout") && i + 1 < argc) guest_stdout = argv[++i];
     else if (!strcmp(argv[i], "--guest-stderr") && i + 1 < argc) guest_stderr = argv[++i];
@@ -179,7 +185,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--dump-text")) dump_text = 1;
     else if (!strcmp(argv[i], "--no-trim")) trim = 0;
     else if (!strcmp(argv[i], "--serial")) serial = 1;
-    else { fprintf(stderr, "usage: nan_cli [--img f] [--mem MB] [--nannet-train [corpus.txt]] [--candidate-out state.nan1] [--state-out state.nan1] [--steps N] [--keys \"1,ESC,~,@5000000\"] [--serial] [--dump-text] [--dump-ppm f] [--peek ADDR[:LEN]] [--dump-bytes ADDR:LEN:FILE] [--guest-stdout FILE] [--guest-stderr FILE] [--guest-script PATH] [--checkpoint FILE] [--checkpoint-every S] [--disk f] [--clock steps:N] [--map-file ADDR:FILE] [--map-zero ADDR:LEN] [--load-words ADDR:FILE] [--load-bytes ADDR:FILE]\n"); return 2; }
+    else { fprintf(stderr, "usage: nan_cli [--img f] [--mem MB] [--nannet-train [corpus.txt]] [--candidate-out state.nan1] [--state-out state.nan1] [--steps N] [--keys \"1,ESC,~,@5000000\"] [--serial] [--dump-text] [--dump-ppm f] [--peek ADDR[:LEN]] [--dump-bytes ADDR:LEN:FILE[:OFFSET]] [--guest-stdout FILE] [--guest-stderr FILE] [--guest-script PATH] [--checkpoint FILE] [--checkpoint-every S] [--disk f] [--clock steps:N] [--map-file ADDR:FILE] [--map-zero ADDR:LEN] [--load-words ADDR:FILE] [--load-bytes ADDR:FILE]\n"); return 2; }
   }
   if (!img && !train_mode) { fprintf(stderr, "need --img or --nannet-train\n"); return 2; }
   size_t len = 0;
@@ -345,9 +351,11 @@ int main(int argc, char **argv) {
   for (int i = 0; i < ndumps; i++) { /* --dump-bytes ADDR:LEN:FILE, repeatable */
     uint8_t *buf = malloc(dumps[i].len ? dumps[i].len : 1);
     if (buf && nan_read_bytes(v, (uint32_t)dumps[i].addr, buf, dumps[i].len) == 0) {
-      FILE *f = fopen(dumps[i].file, "wb");
-      if (f) { fwrite(buf, 1, dumps[i].len, f); fclose(f); }
-      else perror(dumps[i].file);
+      FILE *f = fopen(dumps[i].file, (dumps[i].off || dumps[i].keep) ? "r+b" : "wb");
+      if (f) {
+        if (dumps[i].off) fseek(f, (long)dumps[i].off, SEEK_SET);
+        fwrite(buf, 1, dumps[i].len, f); fclose(f);
+      } else perror(dumps[i].file);
     } else fprintf(stderr, "dump-bytes: read failed\n");
     free(buf);
   }
