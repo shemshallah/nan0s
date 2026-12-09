@@ -165,7 +165,7 @@ Proof.
   - rewrite (AtCall_pc L H).
     rewrite (AtCall_code L H 31 ltac:(lia)). reflexivity.
   - rewrite (AtCall_pc L H). reflexivity.
-  - apply LPInstrSide_call. apply (AtCall_pc_lt99 L H).
+  - apply LPInstrSide_call. rewrite (AtCall_pc L H). lia.
 Qed.
 
 Lemma loop_control_safe :
