@@ -8,8 +8,7 @@
 ; NaN/0S virtual F0: otherwise-unmapped PS/2 Set-1 scancode 0x54 -> 0x100.
 ; F11/F12 remain standard Set-1 0x57/0x58 -> 0x10B/0x10C.
 ; Native x64 currently runs with IF clear and no installed IRQ1 handler.
-; Build-time hardware policy; other cores retain their KEYQ IRQ transport.
-.equ NATIVE64_PS2_POLL 0
+; The boot core config word selects polled i8042 vs KEYQ IRQ transport.
 kbd_init:
 MOVI r2,0xFFFF
 SHL r2,r2,16
@@ -25,7 +24,7 @@ ST r0,r0,@kb_h
 ST r0,r0,@kb_t
 ST r0,r0,@kb_touch_hook
 ST r0,r0,@kb_touch_count
-MOVI r3,#NATIVE64_PS2_POLL
+LD r3,r0,@kb_ps2_poll
 CMP r3,r0
 RET[EQ]
 ; Polled i8042 initialization. Disable the aux port; absolute browser touch
@@ -137,7 +136,7 @@ JMP[EQ] @kp_done
 CALL @kb_web_read
 CMP r2,r0
 JMP[NE] @kp_web_key
-MOVI r3,#NATIVE64_PS2_POLL
+LD r3,r0,@kb_ps2_poll
 CMP r3,r0
 JMP[NE] @kp_hw_poll
 KEYQ r2
@@ -425,3 +424,6 @@ RET
 kb_web_empty:
 MOVI r2,0
 RET
+; bit0 of the core config word (0 = KEYQ IRQ, 1 = i8042 poll)
+kb_ps2_poll:
+.word 0

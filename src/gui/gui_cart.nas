@@ -214,7 +214,7 @@ TICK r1
 LD r2,r0,@g_last
 SUB r3,r1,r2
 MOVI r4,#PERIOD
-MOVI r5,#NATIVE64_PS2_POLL
+LD r5,r0,@kb_ps2_poll
 CMP r5,r0
 JMP[EQ] @g_tick_period_ready
 LA r4,#PERIOD64

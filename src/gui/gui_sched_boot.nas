@@ -27,6 +27,13 @@ JMPR r1
 ; nasm0 and n16i live in the free pad below the 64K GUI cart.  Both are
 ; 16-bit-address code (nasm0 uses MOVI @label for its tables), so the shell at
 ; 0x80000 reaches them with near CALLs while their internals stay below 0x10000.
+; Per-image core configuration word, patched by the image builder.
+;   bit0: i8042 polled keyboard (x64) vs KEYQ IRQ (x86)
+;   bit1: native 7x11 glyph draw
+.org 0x2F8
+core_cfg:
+.word 0
+
 .org 0x300
 .include "../prog/nasm.nas"
 .org 0x18A0
@@ -75,6 +82,15 @@ JMPR r1
 gui_kernel_boot:
   MOVI r13,1
   LA r14,#KBOOT_STACK
+  ; Publish the image's core policy to the keyboard and glyph drivers.
+  LD r5,r0,@core_cfg
+  MOVI r6,1
+  BOOL.8 r5,r5,r6
+  ST r5,r0,@kb_ps2_poll
+  LD r5,r0,@core_cfg
+  MOVI r6,2
+  BOOL.8 r5,r5,r6
+  ST r5,r0,@fb_glyph_fast
   ; COM1 cold-boot banner: product boot smoke with no C harness.
   LA r1,@gui_boot_banner
   SHL r1,r1,2

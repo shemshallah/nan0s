@@ -156,7 +156,7 @@ each item needs a real gate, a short proof, and a frontier note.
       `nansmp`/`nansched_mp`/`nancore`/`ncscale` (2/4 CPUs, 4096 cores),
       `nanthr` (oracle), `narena64`, `nten`, `nmat64`, `nmat64x64`, and the
       32/64 host parity.  The 64-bit native test images are now signed.
-- [x] 64-bit host core parity: `kan16_x64` boots the same 530,842-word guest
+- [x] 64-bit host core parity: `kan16_x64` boots the same 583,579-word guest
       (`NANIX SHELL READY`); deterministic ISA guest output is identical to the
       32-bit core.  `core32_64_parity_gate` PASS.
 - [x] (cpu) 64-bit `(lo,hi)` product ABI: `n64_probe` uses
@@ -211,6 +211,15 @@ each item needs a real gate, a short proof, and a frontier note.
       `nfs_persist_gate` byte-checks the seeded root through
       `rootfs_sync.sh`.  The S1 interpreter also executes DP4B (0x4A),
       the missing op that previously faulted `n64_probe`.
+- [x] (multiarch) One guest code stream for x86 and x64: the former
+      build-time `NATIVE64_PS2_POLL`/`GUI_TERM_FAST` choices are bits in a
+      per-image core-policy word at guest word `0x2F8`; boot publishes them
+      to `kb_ps2_poll` and `fb_glyph_fast`.  `build.sh` uses policy 0 (x86
+      IRQ + per-pixel glyph); `build_wasm64.sh` patches policy 3 (x64 i8042
+      poll + native glyph) with `tools/guest_cfg.sh`.  Both 583,579-word
+      streams are the same code; only the policy data word differs.
+      See `spec/MULTIARCH.md`; the native cores, boot wrappers, 16 MiB
+      snapshot pad and signed manifests remain per-image.
 - [x] F18c Unified nasm: `src/prog/nasm.nas` is the single assembler with a
       NaN-word mode (z0, `run`/`V_*`) and an x86-byte mode (x1, `_start`);
       `nasm0.nas`/`nasm1.nas` are aliases.  x86 boot output is byte-identical
