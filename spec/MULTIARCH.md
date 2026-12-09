@@ -10,7 +10,7 @@ and no native core yet, so no RV64 image is claimed.
 
 | Layer | Portable? | Current x86 image | Current x64 image |
 | --- | --- | --- | --- |
-| Guest `.nan` word code | yes | `gui_sched_boot` 583,579 words | same code; one policy word patched |
+| Guest `.nan` word code | yes | `gui_sched_boot` 583,581 words | same code; one policy word patched |
 | Per-image core policy | yes | word `0x2F8` = 2 (IRQ, native glyph) | word `0x2F8` = 3 (i8042 poll, native glyph) |
 | Native core | no | `src/native/nan16_x86.nan` | `src/native/nan16_x64.nan` |
 | Boot/firmware | no | 512-byte BIOS boot + 64 KiB kernel | long-mode boot + 64 KiB kernel |
@@ -26,7 +26,7 @@ loaded at boot:
   path; browser x86 also uses it)
 
 `tools/guest_cfg.sh` patches only that word for an image.  Both emitted word
-streams have the same 583,579 instructions; x86-policy and x64-policy image
+streams have the same 583,581 instructions; x86-policy and x64-policy image
 differ in that one data word.  `build_wasm64.sh` writes core policy 3;
 `build.sh` uses the default 2.
 
@@ -58,7 +58,7 @@ next multi-arch step after the shared guest.
 | i386 | `nan16_x86.nan` | BIOS sector + 64 KiB kernel | implemented; policy 2 |
 | x86_64 | `nan16_x64.nan` | long-mode sector + 64 KiB kernel | implemented; policy 3 |
 | rv64 | `kan16_rv` (missing) | RISC-V M-mode `-M virt` shim (planned) | blocked; only `riscv/draft/rv64_smoke.hex` |
-| a64 | `kan16_a64.xa64` (core exists) | AArch64 `-M virt` PL011 shim | LDS/STS/DIV/MOD + 1M-word copy; portable tests PASS. Full guest stops in n16i at PC `0x1D49`; FTANH/FLOG and product boot/ATA/fb/keyboard remain |
+| a64 | `kan16_a64.xa64` (core exists) | AArch64 `-M virt` PL011 shim | CPUID, RDTSC, KABI ports, SVC/SVCRET, LDS/STS, DIV/MOD and a 1M-word copy; portable gates PASS and nansched_test runs. FTANH/FLOG, ATA/virtio storage, framebuffer and keyboard remain |
 
 `tools/build_arch.sh i386|x64` builds the implemented images from the one
 guest.  `rv64`/`a64` return an explicit blocked status rather than emitting a

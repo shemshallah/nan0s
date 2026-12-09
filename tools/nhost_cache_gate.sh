@@ -2,7 +2,7 @@
 # nhost_cache_gate.sh - native-block nhost must match the nmk word stream.
 #
 # Phase 1 (always): nhost self-host, 4,545 words, exact (~2 s).
-# Phase 2 (NHOST_CACHE_FULL=1) is a diagnostic: the full 583,579-word guest
+# Phase 2 (NHOST_CACHE_FULL=1) is a diagnostic: the full 583,581-word guest
 # still stops in the cached path at nhost error 0x8491.  LDS/STS translation
 # is now present and the self-host fixed point is green; the full-guest gap
 # is tracked as an open translator issue, not a product path.

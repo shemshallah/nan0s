@@ -198,7 +198,7 @@ without gawk, host dd or xxd.
    compares every word/class against committed nmk output
    (`nasm0_cli_nan_gate`).  The text emitter (`src/tests/nasm0_text_run.nas`
    + `tools/nasm0_nan.sh`) assembles the full product guest to the same
-   583,579 words and nmk-compatible labels (`nasm0_nan_gate`); the
+   583,581 words and nmk-compatible labels (`nasm0_nan_gate`); the
    `NHOST_BUILD=0` build path and the trust cart now use it.  `CMD=check`
    is native too: `src/tests/nasm0_check_run.nas` + `tools/nasm0_check.sh`
    rebuild each word, disassemble it, and compare the comment

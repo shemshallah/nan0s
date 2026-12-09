@@ -6,7 +6,7 @@
 #   sh tools/build_arch.sh rv64 [OUTDIR]   (blocked until the RV64 core lands)
 #   sh tools/build_arch.sh a64  [OUTDIR]   (blocked until the A64 product boot lands)
 #
-# Every target uses the same 583,579-word guest code, the same core-policy
+# Every target uses the same 583,581-word guest code, the same core-policy
 # word (0x2F8), the same manifest/anchor offsets and the same 16 MiB NPAF
 # storage geometry.  Only the native core and boot shim may differ.
 set -eu

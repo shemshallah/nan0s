@@ -56,7 +56,7 @@ with the interpreter's C/Z rule.  `tools/nhost_cache_run.sh` loads nhost at
 source bundle at LBA 2048.
 
 `tools/nhost_cache_gate.sh` proves self-host exact (4,545 words in ~2 s).
-`NHOST_CACHE_FULL=1` is a diagnostic: the full 583,579-word guest currently
+`NHOST_CACHE_FULL=1` is a diagnostic: the full 583,581-word guest currently
 stops in the cached path at nhost error 0x8491 after 541,597 words.  The full
 raw-core path remains the correctness witness; the cached full-emit target is
 open.

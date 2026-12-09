@@ -121,7 +121,7 @@ Four real semantic bugs surfaced while wiring the cache:
 - `tools/mkall.sh` consumes the checked-in GOLD and takes seconds; it does not
   run nasm1.
 - `nhost` self-hosts on the raw native core in 17 s (no `nan_cli`); the full
-  583,579-word native guest run is ~30 min and stays an opt-in proof
+  583,581-word native guest run is ~30 min and stays an opt-in proof
   (`NHOST_BUILD=1`).  The native interpreter retires ~1.33M NaN16 steps/s.
 - The translated-block nhost cache now supports LDS/STS and self-hosts in
   ~2 s (`nhost_cache_gate`).  The full guest still stops in the cached path
@@ -129,6 +129,10 @@ Four real semantic bugs surfaced while wiring the cache:
   not a product path.
 - `tools/nhost_emit_guest.sh NHOST_NATIVE=1` runs the complete stage0 ->
   stage1 -> guest chain natively; the two self-host stages take ~46 s.
+- A64 under QEMU TCG is much slower than the x86 native cores: the portable
+  core gates take seconds, while full-system guests take minutes.  The A64
+  core is a correctness port first; speed work follows once the full guest
+  completes.
 - A GOLD rebuild through the cache takes seconds, not minutes.
 - The translated block path executes NaN-emitted blocks natively; the current
   cache is the build-path version, and the product-resident per-core cache

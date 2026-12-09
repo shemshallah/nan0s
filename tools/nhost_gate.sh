@@ -3,7 +3,7 @@
 # nhost.nas (NaN) expands .include and assembles a bundle read from ATA; the
 # output must be the exact .nan word stream nmk.awk produces for the same tree.
 # Phase 1 is the small nrun_test tree; phase 2 is the full 51-file product
-# guest (583,579 words, ~35 s).
+# guest (583,581 words, ~35 s).
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -69,7 +69,7 @@ cmp -s "$T/self.words" "$T/self.nmk.words" ||
 n=$(wc -l < "$T/self.words")
 echo "nhost_gate: PASS phase 1b ($n words; nhost assembles itself exactly)"
 
-# ---- phase 2: the full 51-file product guest (583,579 words) ----------------
+# ---- phase 2: the full 51-file product guest (583,581 words) ----------------
 # nmk.awk is still the oracle here; nhost must reproduce its stream exactly,
 # including duplicate-name last-definition semantics, LDS/STS promotion and
 # far JMP/CALL -> JMPF/CALLF promotion.
@@ -94,7 +94,7 @@ cmp -s "$T/guest.nhost.words" "$T/guest.nmk.words" ||
   { echo "nhost_gate: FAIL (full guest word stream differs)";
     diff -u "$T/guest.nmk.words" "$T/guest.nhost.words" | head -12; exit 1; }
 n=$(wc -l < "$T/guest.nhost.words")
-[ "$n" -eq 583579 ] ||
-  { echo "nhost_gate: FAIL (full guest is $n words, want 583579)"; exit 1; }
+[ "$n" -eq 583581 ] ||
+  { echo "nhost_gate: FAIL (full guest is $n words, want 583581)"; exit 1; }
 echo "nhost_gate: PASS phase 2 ($n words; full guest == nmk.awk)"
 echo "nhost_gate: PASS"

@@ -23,8 +23,8 @@ trap 'rm -rf "$T"' EXIT INT TERM
 [ "${NHOST_NATIVE:-0}" = 1 ] && export NHOST_NATIVE
 sh tools/nhost_emit_guest.sh src/gui/gui_sched_boot.nas "$T/nixsched.nan"
 n=$(wc -l < "$T/nixsched.nan")
-[ "$n" -eq 583579 ] ||
-  { echo "nhost_product_gate: FAIL (guest is $n words, want 583579)"; exit 1; }
+[ "$n" -eq 583581 ] ||
+  { echo "nhost_product_gate: FAIL (guest is $n words, want 583581)"; exit 1; }
 
 # Pack and sign through the shipped native path, not the mkall dev path.
 NANPACK_NOCACHE=1 sh tools/nanpack_build.sh "$T/nan0s.img" "$T/nixsched.nan" \

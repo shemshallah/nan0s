@@ -84,7 +84,7 @@ loop:
  cmp w8, #0x4C
  b.eq op_pred
  cmp w8, #0x50
- b.lo trap_o
+ b.lo op_pred
  cmp w8, #0x60
  b.lo op_pred
  cmp w8, #0x62
@@ -307,7 +307,11 @@ h_stw:
  str x17, [x19, x13, lsl #3]
  b loop
 h_lds:
+ movz x14, #0x43D3, lsl #16
+ ldr w14, [x14, #28]
+ cbnz w14, lds_have
  movz w14, #0xF, lsl #16
+lds_have:
  add w13, w11, w14
  and w13, w13, w23
  ldr x1, [x19, x13, lsl #3]
@@ -315,7 +319,11 @@ h_lds:
  str w2, [x21, x9, lsl #2]
  b loop
 h_sts:
+ movz x14, #0x43D3, lsl #16
+ ldr w14, [x14, #28]
+ cbnz w14, sts_have
  movz w14, #0xF, lsl #16
+sts_have:
  add w13, w11, w14
  and w13, w13, w23
  ldr w16, [x21, x9, lsl #2]
@@ -994,6 +1002,322 @@ h_fexp:
  str w2, [x21, x9, lsl #2]
  movz w22, #0
  b loop
+; Byte/word port I/O.  KABI config ports 0x4E00..0x4E07 map to host state;
+; all other ports read 0 and ignore writes (no ATA/VGA/i8042 on -M virt yet).
+h_outb:
+ ldr w13, [x21, x10, lsl #2]
+ ldr w14, [x21, x9, lsl #2]
+ ubfx w13, w13, #0, #16
+ ubfx w14, w14, #0, #8
+ b port_out
+
+h_outw:
+ ldr w13, [x21, x10, lsl #2]
+ ldr w14, [x21, x9, lsl #2]
+ ubfx w13, w13, #0, #16
+ ubfx w14, w14, #0, #16
+ b port_out
+
+port_out:
+ movz x15, #0x43D3, lsl #16
+ movz w17, #0x4E00
+ cmp w13, w17
+ b.lo port_out_done
+ add w16, w17, #8
+ cmp w13, w16
+ b.hs port_out_done
+ sub w13, w13, w17
+ lsl w13, w13, #2
+ add x15, x15, x13
+ str w14, [x15]
+port_out_done:
+ b loop
+
+h_inb:
+ ldr w13, [x21, x10, lsl #2]
+ ubfx w13, w13, #0, #16
+ b port_in
+h_inw:
+ ldr w13, [x21, x10, lsl #2]
+ ubfx w13, w13, #0, #16
+ b port_in
+
+port_in:
+ movz x15, #0x43D3, lsl #16
+ movz w17, #0x4E00
+ cmp w13, w17
+ b.lo port_in_zero
+ add w16, w17, #8
+ cmp w13, w16
+ b.hs port_in_zero
+ sub w13, w13, w17
+ lsl w13, w13, #2
+ add x15, x15, x13
+ ldr w14, [x15]
+ b port_in_store
+port_in_zero:
+ movz w14, #0
+port_in_store:
+ str w14, [x21, x9, lsl #2]
+ b loop
+
+; OUTL a,d: 32-bit port write.  KABI config ports 0x4E00..0x4E07 are kept in
+; host state at 0x43D30000; other ports are ignored for now.
+h_outl:
+ ldr w13, [x21, x10, lsl #2]
+ ldr w14, [x21, x9, lsl #2]
+ ubfx w13, w13, #0, #16
+ movz x15, #0x43D3, lsl #16
+ movz w17, #0x4E00
+ cmp w13, w17
+ b.lo outl_done
+ add w16, w17, #8
+ cmp w13, w16
+ b.hs outl_done
+ sub w13, w13, w17
+ lsl w13, w13, #2
+ add x15, x15, x13
+ str w14, [x15]
+outl_done:
+ b loop
+
+; INL d,a: 32-bit port read.  KABI config ports return host state, others 0.
+h_inl:
+ ldr w13, [x21, x10, lsl #2]
+ ubfx w13, w13, #0, #16
+ movz x15, #0x43D3, lsl #16
+ movz w17, #0x4E00
+ cmp w13, w17
+ b.lo inl_zero
+ add w16, w17, #8
+ cmp w13, w16
+ b.hs inl_zero
+ sub w13, w13, w17
+ lsl w13, w13, #2
+ add x15, x15, x13
+ ldr w14, [x15]
+ b inl_store
+inl_zero:
+ movz w14, #0
+inl_store:
+ str w14, [x21, x9, lsl #2]
+ b loop
+
+; SVC imm: deliver a trap to the configured kernel entry.
+h_svc:
+ movz x15, #0x43D3, lsl #16
+ ldr w14, [x15]
+ movz w16, #0xFFFF
+ movk w16, #0xFFFF, lsl #16
+ cmp w14, w16
+ b.eq svc_bad
+ cbz w14, svc_bad
+ ldr w14, [x15, #32]
+ cbnz w14, svc_bad
+ ldr w14, [x15, #4]          ; kframe
+ cbz w14, svc_bad
+ movz w17, #0
+svc_cp:
+ cmp w17, #16
+ b.hs svc_meta
+ ldr w16, [x21, x17, lsl #2]
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ bl fw_put
+ add w17, w17, #1
+ b svc_cp
+svc_meta:
+ movz w17, #16
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ mov w16, w20
+ bl fw_put
+ movz w17, #17
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ mov w16, w22
+ bl fw_put
+ movz w17, #18
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ movz w16, #0
+ bl fw_put
+ movz w17, #19
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ movz w16, #0
+ bl fw_put
+ movz w17, #20
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ mov w16, w11
+ bl fw_put
+ movz w17, #21
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ movz w16, #0
+ bl fw_put
+ movz w17, #22
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ ldr w16, [x21, #56]
+ bl fw_put
+ movz w17, #23
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ movz w16, #0
+ bl fw_put
+ ; kernel mode on, pc = kentry, r14 = kstack when configured
+ movz w16, #1
+ str w16, [x15, #32]
+ ldr w14, [x15, #12]
+ cbz w14, svc_nostk
+ movz w16, #0xFFFF
+ movk w16, #0xFFFF, lsl #16
+ cmp w14, w16
+ b.eq svc_nostk
+ str w14, [x21, #56]
+svc_nostk:
+ ldr w20, [x15]
+ b loop
+svc_bad:
+ b trap_o
+
+; SVCRET: restore the trap frame saved by SVC.
+h_svcret:
+ movz x15, #0x43D3, lsl #16
+ ldr w14, [x15, #32]
+ cbz w14, svcret_bad
+ ldr w14, [x15, #4]
+ movz w17, #0
+svr_cp:
+ cmp w17, #16
+ b.hs svr_meta
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ bl fw_get
+ str w16, [x21, x17, lsl #2]
+ add w17, w17, #1
+ b svr_cp
+svr_meta:
+ movz w17, #16
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ bl fw_get
+ and w20, w16, w25
+ movz w17, #17
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ bl fw_get
+ ubfx w22, w16, #0, #2
+ movz w17, #19
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ bl fw_get
+ cbnz w16, svr_noret
+ movz w17, #21
+ add w13, w14, w17
+ lsl w13, w13, #3
+ add x13, x19, x13
+ bl fw_get
+ str w16, [x21, #4]
+svr_noret:
+ movz w16, #0
+ str w16, [x15, #32]
+ b loop
+svcret_bad:
+ b trap_o
+
+; fw_put: x13 = guest word address, w16 = payload -> class-10 NaN word
+fw_put:
+ movz x0, #0x7FF8, lsl #48
+ movk x0, #0xF87F
+ orr x0, x0, x16, lsl #16
+ str x0, [x13]
+ ret
+; fw_get: x13 -> w16 = payload
+fw_get:
+ ldr x0, [x13]
+ lsr x0, x0, #16
+ ubfx w16, w0, #0, #32
+ ret
+
+; CPUID d,a,b: machine/leaf query.  Same NaN leaf contract as the other cores.
+; RDTSC d,a: A=0 low counter, else high.  Monotonic guest step counter.
+h_rdtsc:
+ movz x15, #0x43D2, lsl #16
+ ldr x16, [x15, #0x10]
+ add x16, x16, #1
+ str x16, [x15, #0x10]
+ ldr w13, [x21, x10, lsl #2]
+ cbz w13, rd_low
+ lsr x16, x16, #32
+rd_low:
+ str w16, [x21, x9, lsl #2]
+ b loop
+h_cpuid:
+ ldr w13, [x21, x10, lsl #2]
+ ldr w14, [x21, x12, lsl #2]
+ movz x15, #0x43D2, lsl #16
+ str wzr, [x15, #0]
+ str wzr, [x15, #4]
+ str wzr, [x15, #8]
+ str wzr, [x15, #12]
+ movz w16, #0x00FF
+ movk w16, #0x4E4D, lsl #16
+ cmp w13, w16
+ b.ne cpuid_other
+ str w23, [x15, #0]
+ add w16, w23, #1
+ str w16, [x15, #4]
+ movz w16, #0x0001
+ movk w16, #0x4E16, lsl #16
+ str w16, [x15, #8]
+ add w16, w23, #1
+ lsl w16, w16, #2
+ str w16, [x15, #12]
+ b cpuid_sel
+cpuid_other:
+ cbz w13, cpuid_leaf0
+ cmp w13, #1
+ b.ne cpuid_sel
+ movz w16, #0x0F10
+ str w16, [x15, #0]
+ movz w16, #1
+ str w16, [x15, #12]
+ b cpuid_sel
+cpuid_leaf0:
+ movz w16, #0x16
+ str w16, [x15, #0]
+ movz w16, #0x614E
+ movk w16, #0x314E, lsl #16
+ str w16, [x15, #4]
+ movz w16, #0x5F65
+ movk w16, #0x4D56, lsl #16
+ str w16, [x15, #8]
+ movz w16, #0x4336
+ movk w16, #0x726F, lsl #16
+ str w16, [x15, #12]
+cpuid_sel:
+ ubfx w14, w14, #0, #2
+ lsl w14, w14, #2
+ add x15, x15, x14
+ ldr w16, [x15]
+ str w16, [x21, x9, lsl #2]
+ b loop
 h_cvtif:
  ldr w13, [x21, x10, lsl #2]
  .word 0x1E2201A0
@@ -1086,6 +1410,8 @@ trap_o:
  bl uart_c
  movz w0, #0x4F
  bl uart_c
+ b trap_pc
+; w0 = value; prints 8 hex digits.  Leaf: no bl, so x30 survives.
 trap_pc:
  movz w5, #12
 th:
@@ -1166,14 +1492,14 @@ optab:
  b trap_o
  b trap_o
  b trap_o
+ b h_outb
+ b h_inb
+ b h_inw
+ b h_outw
  b trap_o
- b trap_o
- b trap_o
- b trap_o
- b trap_o
- b trap_o
- b trap_o
- b trap_o
+ b h_outl
+ b h_cpuid
+ b h_rdtsc
  b h_fexp
  b trap_o
  b trap_o
@@ -1181,9 +1507,9 @@ optab:
  b trap_o
  b trap_o
  b h_vdp4b4
- b trap_o
- b trap_o
- b trap_o
+ b h_inl
+ b h_svc
+ b h_svcret
  b h_vzero
  b h_vbcast
  b h_vload
