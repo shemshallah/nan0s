@@ -71,6 +71,45 @@ those regions, routes UART output to stdout, and enters the core.  That
 loader is host code; written in A64 assembly (not C) it keeps the no-C rule.
 Until it exists, A64 tests use `qemu-system-aarch64 -M virt`.
 
+## nixsh script mode: first slice design
+
+Entry points already present in `src/nix/nixsh.nas`:
+
+- `nx_run`: executes the line in `FNB` (byte buffer) with redirections and
+  sequential pipelines.
+- `nx_exec_line` / `nx_exec_cmd` / `nx_dispatch`: the command path.
+- `nfd_open`/`nfd_read`/`nfd_close`: file descriptors used by `cat`.
+
+First slice (`source FILE`, no control flow yet):
+
+1. Add `nx_script_depth`, `nx_script_buf` (byte buffer), and
+   `nx_script_len/pos` globals next to the other `NX_G_*` state.
+2. Add a `source` builtin to the dispatch table (`nx_c_source`), with
+   `source FILE` resolving FILE against `NX_CWD` the same way `cat` does.
+3. Open the file, read it into `nx_script_buf`, then loop:
+   - take one line up to LF;
+   - strip a leading `#` comment and trailing CR;
+   - skip empty lines;
+   - copy the line into `FNB`, call `nx_run`;
+   - stop on `exit` status or EOF.
+4. Guard recursion with a small depth limit.
+
+Second slice (control flow) needs a keyword stack, not a full parser:
+
+- `if LIST; then LIST; [elif ...; else ...;] fi`
+- `while LIST; do LIST; done`
+- `for NAME in WORDS; do LIST; done`
+- `case WORD in PAT) LIST;; esac`
+- functions: `NAME() { LIST; }` stored as line ranges in the script buffer.
+
+Each is a frame `{kind, state, line_start}`; `nx_run` checks the first token
+and either evaluates the condition (running it as a command) or skips to the
+matching `fi/done/esac` when the condition is false.
+
+Gate: seed `nanfs/test.nsh` with a script that runs NaN shell builtins, run
+`source /test.nsh` in the GUI Terminal, and require the exact transcript.
+This keeps the test inside the system, with no host script.
+
 ## Stages
 
 1. Product build: one NaN driver inside the VM performs assemble, pack,
