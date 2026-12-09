@@ -58,7 +58,7 @@ next multi-arch step after the shared guest.
 | i386 | `nan16_x86.nan` | BIOS sector + 64 KiB kernel | implemented; policy 2 |
 | x86_64 | `nan16_x64.nan` | long-mode sector + 64 KiB kernel | implemented; policy 3 |
 | rv64 | `kan16_rv` (missing) | RISC-V M-mode `-M virt` shim (planned) | blocked; only `riscv/draft/rv64_smoke.hex` |
-| a64 | `kan16_a64.xa64` (core exists) | AArch64 `-M virt` PL011 shim | portable self-test + a64asm/vec/callf PASS; full guest traps early (`!O1D49`); product boot/ATA/fb/keyboard adapter still incomplete |
+| a64 | `kan16_a64.xa64` (core exists) | AArch64 `-M virt` PL011 shim | LDS/STS/DIV/MOD + 1M-word copy; portable tests PASS. Full guest stops in n16i at PC `0x1D49`; FTANH/FLOG and product boot/ATA/fb/keyboard remain |
 
 `tools/build_arch.sh i386|x64` builds the implemented images from the one
 guest.  `rv64`/`a64` return an explicit blocked status rather than emitting a

@@ -91,10 +91,11 @@ basenamegrowth.)
 - M-RV-1/2: same for RISC-V64 (M-mode, no SBI oracle).
 - M-v3: virtio-blk / virtio-gpu legs (both arches), then hardware focuses.
 
-STATUS 2026-12-09: the live A64 core now handles LDS/STS and passes the
-portable `a64_test`, `a64asm`, `a64_vec` and `a64_callf` gates.  The full
-`gui_sched_boot` guest still traps early (`!O1D49`) after the boot banner;
-the product boot/ATA/framebuffer/keyboard adapter remains open.
+STATUS 2026-12-09: the live A64 core now handles LDS/STS, signed DIV/MOD,
+the correct STS class and a 1M-word guest copy; `a64_test`, `a64asm`,
+`a64_vec` and `a64_callf` pass.  The full guest still stops at n16i PC
+`0x1D49`; `n16i_test` reaches the missing FTANH op (0x47).  FTANH/FLOG and
+the product boot/ATA/framebuffer/keyboard adapter remain open.
 
 STATUS r26k: M-A64-1 in progress. Smoke blobs written as pure hex
 (src/draft/a64_smoke.hex, rv64_smoke.hex); the FIRST bare-metal boot attempt
