@@ -88,37 +88,42 @@ Proof.
     apply Nat.lt_trans with 8.
     - apply (fixture_write_lt8 (a_state c) (a_tape c (a_head c)) Hst Hsym).
     - apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
+  assert (P100 : word_payload (mem_get (lp_mem X) 100) =
+      N.of_nat (a_state (address_step_with find_entry c))).
+  { rewrite Hmem.
+    rewrite (BodyMem_payload100 L head
+      (8 * a_state c + a_tape c (a_head c))
+      (BodyNewHead (e_move e) head) (e_halt e) Hwf Hhead Hw4).
+    rewrite (fixture_row_field4 (a_state c) (a_tape c (a_head c)) e
+      Hst Hsym Hfind).
+    rewrite Hc'. cbn. reflexivity. }
+  assert (P101 : word_payload (mem_get (lp_mem X) 101) =
+      N.of_nat (BodyNewHead (e_move e) head)).
+  { rewrite Hmem. apply BodyMem_payload101; auto. }
+  assert (P102 : word_payload (mem_get (lp_mem X) 102) =
+      (if a_halted (address_step_with find_entry c) then 1 else 0)%N).
+  { rewrite Hmem. rewrite Hc'. apply BodyMem_payload102; auto. }
+  assert (Pwin : WindowTape (lp_mem X)
+      (address_step_with find_entry c) K).
+  { rewrite Hmem.
+    apply (WindowTape_same_tape
+      (BodyMem L head (8 * a_state c + a_tape c (a_head c))
+        (BodyNewHead (e_move e) head) (e_halt e))
+      {| a_state := a_state c;
+         a_head := a_head c;
+         a_tape := write_at (a_tape c) (a_head c)
+                     (nth 2 (nth (8 * a_state c + a_tape c (a_head c))
+                       fixture_table []) 0);
+         a_halted := a_halted c |}
+      c' K).
+    - rewrite Hc'. cbn [a_tape].
+      rewrite (fixture_row_field2 (a_state c) (a_tape c (a_head c)) e
+        Hst Hsym Hfind).
+      reflexivity.
+    - apply BodyMem_window; auto. }
   exists (body_fuel (a_state c) (a_tape c (a_head c)) e), X.
   split; [exact Hrun|split; [exact Hpost|split; [exact Hmem|split]]].
-  - repeat split.
-    + rewrite Hmem.
-      rewrite (BodyMem_payload100 L head
-        (8 * a_state c + a_tape c (a_head c))
-        (BodyNewHead (e_move e) head) (e_halt e) Hwf Hhead Hw4).
-      rewrite (fixture_row_field4 (a_state c) (a_tape c (a_head c)) e
-        Hst Hsym Hfind).
-      rewrite Hc'. cbn. reflexivity.
-    + rewrite Hmem.
-      apply BodyMem_payload101; auto.
-    + rewrite Hmem.
-      rewrite Hc'.
-      apply BodyMem_payload102; auto.
-    + rewrite Hmem.
-      apply (WindowTape_same_tape
-        (BodyMem L head (8 * a_state c + a_tape c (a_head c))
-          (BodyNewHead (e_move e) head) (e_halt e))
-        {| a_state := a_state c;
-           a_head := a_head c;
-           a_tape := write_at (a_tape c) (a_head c)
-                       (nth 2 (nth (8 * a_state c + a_tape c (a_head c))
-                         fixture_table []) 0);
-           a_halted := a_halted c |}
-        c' K).
-      * rewrite Hc'. cbn [a_tape].
-        rewrite (fixture_row_field2 (a_state c) (a_tape c (a_head c)) e
-          Hst Hsym Hfind).
-        reflexivity.
-      * apply BodyMem_window; auto.
+  - repeat split; [exact P100|exact P101|exact P102|exact Pwin].
   - exact Hsafe.
 Qed.
 
