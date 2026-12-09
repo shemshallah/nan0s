@@ -35,7 +35,7 @@ Proof.
 Qed.
 
 Theorem always_right_native_vm_halts :
-  exists K t vm,
+  exists (K : nat) (t : nat) vm,
     K >= t /\
     entry_ok vm fixture_table fixture_table_base fixture_tape_base /\
     nstate_window_rep fixture_table_base fixture_tape_base K
