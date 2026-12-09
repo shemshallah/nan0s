@@ -516,7 +516,7 @@ Proof.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
-      * unfold BodyMem. rewrite Ehalt, Hm. exact Hmem.
+      * unfold BodyMem. rewrite Hm. exact Hmem.
       * unfold body_fuel. rewrite Hm, Ehalt.
         apply (body_move0_halt1_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall Hpos
@@ -529,7 +529,7 @@ Proof.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
-      * unfold BodyMem. rewrite Ehalt, Hm. exact Hmem.
+      * unfold BodyMem. rewrite Hm. exact Hmem.
       * unfold body_fuel. rewrite Hm, Ehalt.
         apply (body_move0_halt0_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall Hpos
@@ -543,7 +543,7 @@ Proof.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
-      * unfold BodyMem. rewrite Ehalt, Hm. exact Hmem.
+      * unfold BodyMem. rewrite Hm. exact Hmem.
       * unfold body_fuel. rewrite Hm, Ehalt.
         apply (body_move1_halt1_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall
@@ -556,7 +556,7 @@ Proof.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
-      * unfold BodyMem. rewrite Ehalt, Hm. exact Hmem.
+      * unfold BodyMem. rewrite Hm. exact Hmem.
       * unfold body_fuel. rewrite Hm, Ehalt.
         apply (body_move1_halt0_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall
@@ -570,7 +570,7 @@ Proof.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
-      * unfold BodyMem. rewrite Ehalt, Hm. exact Hmem.
+      * unfold BodyMem. rewrite Hm. exact Hmem.
       * unfold body_fuel. rewrite Hm, Ehalt.
         apply (body_move2_halt1_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall
@@ -583,7 +583,7 @@ Proof.
       exists X. split; [|split; [|split]].
       * unfold body_fuel. rewrite Hm, Ehalt. exact Hrun.
       * exact Hpost.
-      * unfold BodyMem. rewrite Ehalt, Hm. exact Hmem.
+      * unfold BodyMem. rewrite Hm. exact Hmem.
       * unfold body_fuel. rewrite Hm, Ehalt.
         apply (body_move2_halt0_safe L state head sym H Hf H13 Hst Hsym
           Hload Hall
