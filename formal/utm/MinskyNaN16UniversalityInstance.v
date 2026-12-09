@@ -17,7 +17,7 @@ Lemma always_right_rows_nonempty : always_right_rows <> [].
 Proof. discriminate. Qed.
 
 Lemma always_right_state_length :
-  length (lic_state lic_always_right_start) = 0.
+  length (lic_state lic_always_right_start) = 0%nat.
 Proof. reflexivity. Qed.
 
 Lemma always_right_ok : left_infinite_ok lic_always_right_start.
