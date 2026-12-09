@@ -184,7 +184,8 @@ Proof.
   - change (lp_run_safe (1 + 1) L fixture_prog_full).
     eapply lp_run_safe_append with (a := 1) (b := 1).
     + apply (loop_sub_safe L n Hpos H).
-    + rewrite (SubState_step L (S n) H).
+    + rewrite (lp_run_one_step_eq L (AtCounter_halted L (S n) H)).
+      rewrite (SubState_step L (S n) H).
       apply (loop_test_safe L n Hpos H).
   - rewrite Hrun.
     apply (loop_call_safe (TestState L)).
