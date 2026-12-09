@@ -193,3 +193,178 @@ Proof.
 Qed.
 
 Print Assumptions loop_control_safe.
+
+Theorem body_iter_run_safe :
+  forall L c K n head e,
+    0 < n -> S n < 2 ^ 32 ->
+    LoopFrame L c K (S n) head ->
+    find_entry (a_state c) (a_tape c (a_head c)) = Some e ->
+    e_halt e = false ->
+    0 < BodyNewHead (e_move e) head ->
+    BodyNewHead (e_move e) head + 1 < 256 ->
+    exists k X,
+      lp_run k L = X /\
+      LoopFrame X (address_step_with find_entry c) K n
+        (BodyNewHead (e_move e) head) /\
+      lp_run_safe k L fixture_prog_full.
+Proof.
+  intros L c K n head e Hnpos Hnlt Hfr Hfind Hhalt Hnhpos Hnhsucc.
+  pose proof (lf_ahalted Hfr) as Hah.
+  pose proof (lf_head_eq Hfr) as Hahd.
+  pose proof (lf_head_bound Hfr) as Hhead.
+  pose proof (lf_wf Hfr) as Hwf.
+  assert (Hcounter : AtCounter L (S n)).
+  { unfold AtCounter. split; [exact (lf_pc Hfr)|].
+    split; [exact (lf_halted Hfr)|].
+    split; [exact (lf_len Hfr)|].
+    split; [exact (lf_code Hfr)|].
+    split; [exact (lf_r11 Hfr)| exact (lf_r13 Hfr)]. }
+  destruct (loop_sub_jmp_succ L n Hnpos Hnlt Hcounter)
+    as [Hrun2 [HpcT [HhaltT [Hr11T HmemT]]]].
+  assert (Hcall : AtCall (TestState L)).
+  { unfold AtCall. split; [exact HpcT|].
+    split; [exact HhaltT|].
+    split.
+    - unfold TestState. rewrite lp_exec_reg_length.
+      unfold SubState. rewrite lp_exec_reg_length.
+      exact (lf_len Hfr).
+    - apply (TestState_code L (S n) Hcounter). }
+  assert (Hrun3 : lp_run 3 L = CallState (TestState L)).
+  { change (lp_run (2 + 1) L = CallState (TestState L)).
+    rewrite (lp_run_add 2 1 L).
+    2: { rewrite Hrun2. exact HhaltT. }
+    rewrite Hrun2. apply (loop_call_run (TestState L) Hcall). }
+  assert (Hf102 : word_payload
+      (mem_get (lp_mem (CallState (TestState L))) 102) = 0%N).
+  { rewrite CallState_mem, (TestState_mem L). exact (lf_p102 Hfr). }
+  assert (HwinX : WindowTape (lp_mem (CallState (TestState L))) c K).
+  { rewrite CallState_mem, (TestState_mem L). exact (lf_window Hfr). }
+  pose proof (lf_code Hfr) as HcodeL. unfold CodeOK in HcodeL.
+  assert (Hsi : StepInv (CallState (TestState L)) (a_state c) head).
+  { unfold StepInv. repeat match goal with |- _ /\ _ => split end.
+    - apply CallState_pc.
+    - apply CallState_halted. exact Hcall.
+    - unfold CallState. rewrite lp_exec_reg_length.
+      exact (AtCall_length (TestState L) Hcall).
+    - unfold CallState. rewrite lp_exec_call_mem, (TestState_mem L).
+      exact Hwf.
+    - unfold CodeOKm. intros pc Hpc.
+      rewrite CallState_mem, (TestState_mem L).
+      apply HcodeL. exact Hpc.
+    - apply CallState_regN15. exact Hcall.
+    - unfold CallState. rewrite (lp_exec_call_regN_neq _ 36 0) by lia.
+      unfold TestState. rewrite lp_exec_jmp_regN.
+      unfold SubState.
+      rewrite (lp_exec_sub_regN_neq L 11 11 13 0) by lia.
+      exact (lf_r0 Hfr).
+    - unfold CallState. rewrite lp_exec_call_mem, (TestState_mem L).
+      exact (lf_p100 Hfr).
+    - unfold CallState. rewrite lp_exec_call_mem, (TestState_mem L).
+      exact (lf_p101 Hfr).
+    - unfold CallState. rewrite lp_exec_call_mem, (TestState_mem L).
+      exact (lf_p99 Hfr).
+    - exact Hhead. }
+  assert (Hload : lget_regN
+      (lp_reg (SP11 (CallState (TestState L)))) 4 =
+      N.of_nat (a_tape c (a_head c))).
+  { apply (SP11_symbol (CallState (TestState L)) (a_state c) head c K
+      Hsi HwinX Hahd Hf102). }
+  assert (H13X : lget_regN
+      (lp_reg (CallState (TestState L))) 13 = 1%N).
+  { unfold CallState. rewrite (lp_exec_call_regN_neq _ 36 13) by lia.
+    unfold TestState. rewrite lp_exec_jmp_regN.
+    unfold SubState.
+    rewrite (lp_exec_sub_regN_neq L 11 11 13 13) by lia.
+    exact (lf_r13 Hfr). }
+  assert (HtableX : forall i, i < 184 ->
+      TableRowInv (lp_mem (CallState (TestState L))) i).
+  { intros i Hi. rewrite CallState_mem, (TestState_mem L).
+    apply (lf_table Hfr). exact Hi. }
+  assert (Hin : In e minsky_entries).
+  { eapply fixture_entry_in.
+    - exact (lf_state Hfr).
+    - apply (lf_sym Hfr (a_head c)).
+    - exact Hfind. }
+  assert (Hnh : (N.of_nat (BodyNewHead (e_move e) head) < 2 ^ 32)%N)
+    by (apply (BodyNewHead_lt_two32 e head Hin (lf_head_succ Hfr))).
+  destruct (body_step_memory_full (CallState (TestState L)) c K head e
+    Hah Hfind Hsi (lf_state Hfr) (lf_sym Hfr (a_head c)) HtableX Hload
+    Hf102 H13X Hahd (lf_head_pos Hfr) (lf_head_succ Hfr) HwinX Hnh)
+    as [k [X [Hrun [Hpost [Hmem [H100 [H101 [H102 [HwinX' Hsafe]]]]]]]]].
+  destruct Hpost as [HpcX [HhaltX [HlenX [HcodeX [H11X [H13X' [Hr0X Hr15X]]]]]]].
+  assert (HrunAll : lp_run (3 + k) L = X).
+  { rewrite (lp_run_add 3 k L).
+    2: { rewrite Hrun3. apply (CallState_halted (TestState L) Hcall). }
+    rewrite Hrun3. exact Hrun. }
+  assert (Hsafe3 : lp_run_safe (3 + k) L fixture_prog_full).
+  { eapply lp_run_safe_append with (a := 3) (b := k).
+    - apply (loop_control_safe L n Hnpos Hnlt Hcounter).
+    - rewrite Hrun3. exact Hsafe. }
+  exists (3 + k), X.
+  refine (conj HrunAll (conj _ Hsafe3)).
+  refine {| lf_pc := HpcX;
+              lf_halted := HhaltX;
+              lf_len := HlenX;
+              lf_code := _;
+              lf_wf := _;
+              lf_r11 := _;
+              lf_r13 := H13X';
+              lf_r0 := Hr0X;
+              lf_r15 := Hr15X;
+              lf_state := _;
+              lf_ahalted := _;
+              lf_head_eq := _;
+              lf_p100 := H100;
+              lf_p101 := H101;
+              lf_p99 := _;
+              lf_p103 := _;
+              lf_pad := _;
+              lf_p102 := _;
+              lf_window := HwinX';
+              lf_table := _;
+              lf_sym := _;
+              lf_head_bound := _;
+              lf_head_pos := Hnhpos;
+              lf_head_succ := Hnhsucc |}.
+    + unfold CodeOK, CodeOKm in *. exact HcodeX.
+    + rewrite Hmem. apply MemP_wf_BodyMem. exact Hwf.
+    + rewrite H11X, (CallState_regN11 (TestState L)). exact Hr11T.
+    + rewrite (address_step_state c e Hah Hfind).
+      apply minsky_entry_to_lt23. exact Hin.
+    + rewrite (address_step_halted c e Hah Hfind). exact Hhalt.
+    + rewrite (address_step_head c e Hah Hfind), Hahd.
+      symmetry. apply (BodyNewHead_Z e head K Hin (lf_head_pos Hfr)).
+    + rewrite Hmem.
+      transitivity (word_payload (mem_get (lp_mem L) 99)).
+      * apply (BodyMem_payload99 L head
+          (8 * a_state c + a_tape c (a_head c))
+          (BodyNewHead (e_move e) head) (e_halt e) Hwf Hhead).
+      * exact (lf_p99 Hfr).
+    + rewrite Hmem.
+      transitivity (word_payload (mem_get (lp_mem L) 103)).
+      * apply (BodyMem_payload103 L head
+          (8 * a_state c + a_tape c (a_head c))
+          (BodyNewHead (e_move e) head) (e_halt e) Hwf Hhead).
+      * exact (lf_p103 Hfr).
+    + intros i Hi. rewrite Hmem.
+      transitivity (mem_get (lp_mem L) (1576 + i)).
+      * apply (BodyMem_pad L head
+          (8 * a_state c + a_tape c (a_head c))
+          (BodyNewHead (e_move e) head) (e_halt e) i Hwf Hhead Hi).
+      * apply (lf_pad Hfr i Hi).
+    + rewrite H102, (address_step_halted c e Hah Hfind), Hhalt.
+      reflexivity.
+    + intros i Hi. rewrite Hmem.
+      apply (BodyMem_table L head
+        (8 * a_state c + a_tape c (a_head c))
+        (BodyNewHead (e_move e) head) (e_halt e) i Hwf Hhead Hi).
+      apply (lf_table Hfr). exact Hi.
+    + intros z. rewrite (address_step_tape c e Hah Hfind).
+      apply write_at_lt8.
+      * apply minsky_entry_write_lt8. exact Hin.
+      * apply (lf_sym Hfr).
+    + apply Nat.lt_le_trans with (BodyNewHead (e_move e) head + 1); lia.
+Qed.
+
+
+Print Assumptions body_iter_run_safe.
