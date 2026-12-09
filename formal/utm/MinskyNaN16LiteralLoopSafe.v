@@ -21,7 +21,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralLoopControl MinskyNaN16LiteralActionPrelude
   MinskyNaN16LiteralStepPrelude MinskyNaN16LiteralScanGeneric
   MinskyNaN16LiteralBody MinskyNaN16LiteralTableLink
-  MinskyNaN16LiteralTapeWindow MinskyNaN16LiteralBodyStep
+  MinskyNaN16LiteralTapeWindow MinskyNaN16LiteralTapeFrame
+  MinskyNaN16LiteralBodyStep
   MinskyNaN16LiteralBodySafe MinskyNaN16LiteralLoopFrame
   MinskyNaN16LiteralLoopStep MinskyNaN16LiteralLoopHalt
   MinskyNaN16LiteralLoopIter.
