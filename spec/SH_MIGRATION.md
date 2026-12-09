@@ -48,6 +48,29 @@ launcher:
 Everything it invokes can be NaN or native tools.  "Totally no sh on the
 host" would require a host launcher binary, which the no-C rule forbids.
 
+## Decisions (2026-12-09)
+
+- Prefer moving the 270 pure scripts into the system; recode the 276
+  host-tool scripts in NaN where feasible, then keep only what is absolutely
+  necessary (e.g. C/C++ parity fixtures) on the host.
+- One sh launcher stays on the host: it opens the image files and starts the
+  machine.  A "host launcher binary" means a compiled replacement for that
+  script (C/Rust/Go).  The no-C rule forbids it, so the launcher stays sh.
+- A64 becomes the primary development target once it reaches parity.  Tests
+  then run on the phone's own AArch64 CPU through Termux, and QEMU is used
+  only for the x86_64 build.
+- i386, RISC-V and other architectures are parity-coded as we go.
+
+## A64-native testing on Termux
+
+Termux on this phone is AArch64, so the A64 core can in principle run
+directly on the CPU instead of under QEMU TCG.  The blocker is the bare-metal
+shim: the core expects RAM at 0x44000000, a PL011 at 0x09000000 and a
+semihosting exit.  A native run needs a small user-space loader that maps
+those regions, routes UART output to stdout, and enters the core.  That
+loader is host code; written in A64 assembly (not C) it keeps the no-C rule.
+Until it exists, A64 tests use `qemu-system-aarch64 -M virt`.
+
 ## Stages
 
 1. Product build: one NaN driver inside the VM performs assemble, pack,
