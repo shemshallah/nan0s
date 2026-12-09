@@ -421,3 +421,37 @@ Qed.
 
 
 Print Assumptions body_iters_run_safe.
+
+(** ** The concrete 100-step safety corollary *)
+
+Theorem body_run100_safe :
+  forall L,
+    LoopFrame L initial_address_config 128 101 166 ->
+    exists k X c' head',
+      lp_run k L = X /\
+      LoopFrame X c' 128 1 head' /\
+      c' = address_run 100 address_step_indexed initial_address_config /\
+      a_state c' = 2 /\
+      a_head c' = 38%Z /\
+      a_halted c' = false /\
+      lp_run_safe k L fixture_prog_full.
+Proof.
+  intros L Hfr.
+  destruct (body_iters_run_safe 100 L initial_address_config 128 166
+    ltac:(apply Nat.lt_trans with 256; [lia|exact two32_gt_256])
+    Hfr ok_run_100_initial)
+    as [k [X [c' [head' [Hrun [Hfr' [Hc' Hsafe]]]]]]].
+  exists k, X, c', head'. split; [exact Hrun|].
+  split; [exact Hfr'|].
+  split; [exact Hc'|].
+  split.
+  - rewrite Hc'. exact initial_final_state.
+  - split.
+    + rewrite Hc'. exact initial_final_head.
+    + split.
+      * rewrite Hc'. exact initial_final_halted.
+      * exact Hsafe.
+Qed.
+
+Print Assumptions body_iters_run_safe.
+Print Assumptions body_run100_safe.
