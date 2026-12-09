@@ -1,8 +1,10 @@
 # CPU-architecture portability
 
-Status: one guest code stream now boots the shipped x86 image and the native
-x86-64 GUI image.  Multiple images remain because the native core is ISA
-specific, not because the guest differs.
+Status: one guest code stream now boots the i386 product image and the native
+x86-64 GUI image.  Multiple images remain because the native core and boot
+shim are ISA specific, not because the guest differs.  The A64 core artifact
+exists but its product boot adapter is incomplete; RV64 has only a smoke blob
+and no native core yet, so no RV64 image is claimed.
 
 ## Layers
 
@@ -12,7 +14,7 @@ specific, not because the guest differs.
 | Per-image core policy | yes | word `0x2F8` = 0 (IRQ, per-pixel glyph) | word `0x2F8` = 3 (i8042 poll, native glyph) |
 | Native core | no | `src/native/nan16_x86.nan` | `src/native/nan16_x64.nan` |
 | Boot/firmware | no | 512-byte BIOS boot + 64 KiB kernel | long-mode boot + 64 KiB kernel |
-| Storage image | policy | 4,734,976 bytes, no 16 MiB snapshot pad | 16,777,216 bytes, NPAF snapshot at LBA 16384 |
+| Storage image | policy | 16,777,216 bytes, NPAF snapshot at LBA 16384 | 16,777,216 bytes, NPAF snapshot at LBA 16384 |
 | Manifest/signature | per image | native signer | native signer |
 
 The guest source is the same file.  The only former build-time differences
@@ -35,8 +37,7 @@ The guest is portable, but the boot path and native core are not:
 - the 512-byte boot sector, kernel window and manifest layout are built around
   one core;
 - x86 boots via BIOS, x64 enters long mode; their loader code differs;
-- the x64 image reserves 16 MiB for the NPAF snapshot, the shipped image does
-  not;
+- both images now reserve 16 MiB for the NPAF snapshot at LBA 16384;
 - the manifest signatures currently cover one core at fixed LBAs.
 
 A true universal x86/x64 image needs a small selector/container:
@@ -50,19 +51,40 @@ A true universal x86/x64 image needs a small selector/container:
 This is a boot-loader and manifest change, not a guest change.  It is the
 next multi-arch step after the shared guest.
 
-## Other architectures
+## Target matrix
 
-`src/native/kan16_a64.xa64` is the existing A64 core artifact.  ARM64 needs
-its own boot/firmware wrapper and image container; the guest `.nan` does not
-change.  For ARM the practical product is another image in the build matrix,
-not the same BIOS image.
+| Target | Native core | Boot/firmware | Status |
+| --- | --- | --- | --- |
+| i386 | `nan16_x86.nan` | BIOS sector + 64 KiB kernel | implemented; policy 0 |
+| x86_64 | `nan16_x64.nan` | long-mode sector + 64 KiB kernel | implemented; policy 3 |
+| rv64 | `kan16_rv` (missing) | RISC-V M-mode `-M virt` shim (planned) | blocked; only `riscv/draft/rv64_smoke.hex` |
+| a64 | `kan16_a64.xa64` (core exists) | AArch64 `-M virt` PL011 shim | core tests exist; product boot/ATA/fb/keyboard adapter incomplete |
+
+`tools/build_arch.sh i386|x64` builds the implemented images from the one
+guest.  `rv64`/`a64` return an explicit blocked status rather than emitting a
+fake image.  A new core must first pass the portable core self-test
+(`src/tests/a64_test.nas`) and then the same guest/manifest/storage gates as
+i386/x64.
+
+## Cohesive contract
+
+All images must use the same logical layout even when the physical loader
+differs:
+
+- same guest code word stream and policy word `0x2F8`;
+- same signed manifest at LBA 120 and anchor at LBA 128;
+- same guest start at LBA 129;
+- same 16 MiB image with the NPAF snapshot at LBA 16384;
+- same keyboard/glyph policy bits, with only the transport implemented by the
+  per-arch core/boot adapter;
+- per-arch boot shim and native core are the only architecture-specific
+  executable bytes.
 
 Recommended artifact contract:
 
     shared guest .nan
-      + core-x86.img / core-x64.img / core-a64.img
-      + per-image policy word
-      + per-firmware boot wrapper
-      + signed manifest
+      + core-<arch> + boot-<arch>
+      + one policy word
+      + common manifest/anchor/storage geometry
 
-This gives a universal system source and a small number of auditable images.
+This is the cohesive system rule: different CPU adapters, one OS contract.

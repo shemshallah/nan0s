@@ -34,6 +34,8 @@ sh tools/nansign_build.sh "$T/nan0s.img" build/ots/master.hex \
   > "$T/sign.out" 2> "$T/sign.err" ||
   { cat "$T/sign.err" >&2; exit 1; }
 
+# build.sh pads the signed image to the common 16 MiB storage geometry.
+truncate -s "$(wc -c < build/nan0s.img)" "$T/nan0s.img"
 cmp -s "$T/nan0s.img" build/nan0s.img || {
   echo "nhost_product_gate: FAIL (nhost guest packs to a different image)"; exit 1; }
 echo "nhost_product_gate: ORACLE MATCH ($n words; nhost guest packs to the shipped build/nan0s.img)"

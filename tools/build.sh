@@ -73,6 +73,13 @@ fi
 # third kind of disk, NOT one of the two bootable images in the image rule
 sh tools/nmkfs.sh src/tests/nfix_test.nas build/disk.nanfs
 [ -d aarch64/android/app/src/main/assets ] && cp build/disk.nanfs aarch64/android/app/src/main/assets/disk.nanfs
+# One storage geometry for every architecture image: the NPAF snapshot lives
+# at LBA 16384 and needs a 16 MiB backing file.  Grow the image after signing;
+# padding is outside the signed boot/kernel/guest body.
+ISZ=${NAN0S_IMAGE_SIZE:-16777216}
+if [ "$ISZ" -gt 0 ] && [ "$(wc -c < "$IMG")" -lt "$ISZ" ]; then
+  truncate -s "$ISZ" "$IMG"
+fi
 # published live demo (docs/ is the GitHub Pages site): keep nan0s.img beside index.html
 # the APK ships the same image (assets/ held a stale copy until r29m)
 if [ "$IMG" = build/nan0s.img ] && [ -d aarch64/android/app/src/main/assets ]; then
