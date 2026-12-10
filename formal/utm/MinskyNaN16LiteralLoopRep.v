@@ -355,11 +355,16 @@ Proof.
     by (unfold m0; apply load_window_windowtape; exact Hlt8).
   assert (Hwin4 : WindowTape (lp_loop_init_mem c K head) c K).
   { unfold lp_loop_init_mem.
-    repeat (eapply WindowTape_mem_set_below; try exact Hwf0; try lia;
-      try]
-
-
-    apply Hwin0. }
+    apply (WindowTape_mem_set_below _ c K 103 (nan_mkwordN 7%N 10) Hwf3
+      ltac:(unfold tape_lo; lia)).
+    apply (WindowTape_mem_set_below _ c K 102 (nan_mkwordN 0%N 10) Hwf2
+      ltac:(unfold tape_lo; lia)).
+    apply (WindowTape_mem_set_below _ c K 101
+      (nan_mkwordN (N.of_nat head) 10) Hwf1 ltac:(unfold tape_lo; lia)).
+    apply (WindowTape_mem_set_below m0 c K 100
+      (nan_mkwordN (N.of_nat (a_state c)) 10) Hwf0
+      ltac:(unfold tape_lo; lia)).
+    exact Hwin0. }
   assert (Hlen0 : List.length regs0 = 16) by reflexivity.
   refine {| lf_pc := eq_refl;
             lf_halted := eq_refl;
