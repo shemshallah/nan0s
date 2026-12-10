@@ -1376,6 +1376,24 @@ configuration whose head stays inside the 256-cell window and whose
 `ok_run` certificate holds can be iterated safely.  Extending the
 physical tape block past 256 cells remains the unbounded-tape step.
 
+## Bounded native step layer (kernel-checked)
+
+`MinskyNaN16LiteralLoopRep.v` now also proves, for the bounded
+representation:
+
+- `nstate_window_rep_bounded_read` — the cell under the head reads the
+  source symbol;
+- `bounded_rep_scan_agrees` — the source and native scans agree;
+- `nstate_window_rep_bounded_of_full` / `..._of_bounded_coverage` — the
+  full and bounded representations relate by weakening/coverage;
+- `nstep_halted_bounded_rep` — a halted source is preserved by `nstep`;
+- `nstep_none_bounded_rep` — the active lookup-miss branch preserves
+  the bounded representation at the fixture layout, halting without
+  writing.
+
+The remaining active branch is the lookup-hit step, then the iteration
+of the bounded step over `nrun`.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
