@@ -50,7 +50,7 @@ Theorem loopframe_nstate_rep_bounded :
 Proof.
   intros L c K head Hfr.
   unfold nstate_window_rep_bounded, lp_nstate. cbn [n_state n_head n_halt n_mem].
-  assert (HheadZ : a_head c + Z.of_nat K = Z.of_nat head).
+  assert (HheadZ : (a_head c + Z.of_nat K)%Z = Z.of_nat head).
   { rewrite (lf_head_eq Hfr). lia. }
   assert (Hstate : payload_word (mem_get (lp_mem L) action_state_addr) = a_state c).
   { unfold payload_word.
