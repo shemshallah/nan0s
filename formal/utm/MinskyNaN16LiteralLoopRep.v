@@ -367,13 +367,27 @@ Proof.
       (nan_mkwordN (N.of_nat (a_state c)) 10) Hwf0
       ltac:(unfold tape_lo; lia)).
     exact Hwin0. }
+  assert (Hcode0 : CodeOKm m0) by (unfold m0; apply load_window_code).
+  assert (Hcode1 : CodeOKm (mem_set m0 100 (nan_mkwordN (N.of_nat (a_state c)) 10))).
+  { apply (CodeOKm_mem_set_data m0 100 _ ltac:(lia) ltac:(lia) Hwf0 Hcode0). }
+  assert (Hcode2 : CodeOKm (mem_set (mem_set m0 100
+      (nan_mkwordN (N.of_nat (a_state c)) 10)) 101
+      (nan_mkwordN (N.of_nat head) 10))).
+  { apply (CodeOKm_mem_set_data _ 101 _ ltac:(lia) ltac:(lia) Hwf1 Hcode1). }
+  assert (Hcode3 : CodeOKm (mem_set (mem_set (mem_set m0 100
+      (nan_mkwordN (N.of_nat (a_state c)) 10)) 101
+      (nan_mkwordN (N.of_nat head) 10)) 102 (nan_mkwordN 0%N 10))).
+  { apply (CodeOKm_mem_set_data _ 102 _ ltac:(lia) ltac:(lia) Hwf2 Hcode2). }
+  assert (Hcode4 : CodeOKm (lp_loop_init_mem c K head)).
+  { unfold lp_loop_init_mem, m0.
+    apply (CodeOKm_mem_set_data _ 103 _ ltac:(lia) ltac:(lia) Hwf3 Hcode3). }
   assert (Hlen0 : List.length regs0 = 16) by reflexivity.
   assert (HpcI : lp_pc (lp_loop_init c K n head) = 32) by reflexivity.
   assert (HhaltI : lp_halted (lp_loop_init c K n head) = false) by reflexivity.
   refine {| lf_pc := HpcI;
             lf_halted := HhaltI;
             lf_len := _;
-            lf_code := _;
+            lf_code := Hcode4;
             lf_wf := Hwf4;
             lf_r11 := _;
             lf_r13 := _;
@@ -396,9 +410,6 @@ Proof.
             lf_head_succ := Hsucc |}.
   - unfold lp_loop_init, lp_loop_init_regs.
     repeat rewrite lset_word_length. exact Hlen0.
-  - unfold CodeOK, lp_loop_init. cbn [lp_mem].
-    repeat (eapply CodeOKm_mem_set_data; try lia; try exact Hwf0;
-      try (apply load_window_code)).
   - unfold lp_loop_init, lp_loop_init_regs.
     rewrite (lget_regN_lset_word_neq _ 15 (N.of_nat 32) 11 ltac:(lia)).
     rewrite (lget_regN_lset_word_neq _ 13 1%N 11 ltac:(lia)).
