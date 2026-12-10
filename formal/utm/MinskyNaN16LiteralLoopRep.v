@@ -565,3 +565,61 @@ Print Assumptions bounded_rep_scan_agrees.
 Print Assumptions nstate_window_rep_bounded_of_full.
 Print Assumptions nstate_window_rep_of_bounded_coverage.
 Print Assumptions nstep_halted_bounded_rep.
+
+Lemma address_step_indexed_none :
+  forall c, a_halted c = false ->
+    find_entry (a_state c) (a_tape c (a_head c)) = None ->
+    address_step_indexed c = address_halt c.
+Proof.
+  intros c Hhalt Hfind.
+  unfold address_step_indexed, address_step_with.
+  rewrite Hhalt, Hfind. reflexivity.
+Qed.
+
+(** ** The active lookup-miss branch at the fixture layout *)
+
+Theorem nstep_none_bounded_rep :
+  forall K W c ns,
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K W c ns ->
+    a_halted c = false ->
+    scan_index_from 0 (a_state c) (a_tape c (a_head c)) nan16_rows = None ->
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K W
+      (address_halt c)
+      (nstep nan16_rows fixture_table_base fixture_tape_base ns).
+Proof.
+  intros K W c ns Hrep Hhalt HsrcNone.
+  destruct Hrep as [Hs [Hh [Hpos [Hb [Hnh [Hhcell [Hwin Htab]]]]]]].
+  assert (Hnh0 : n_halt ns = 0) by (rewrite Hnh, Hhalt; reflexivity).
+  assert (HscanNs : scan_index_from 0 (n_state ns)
+      (n_mem ns (fixture_tape_base + n_head ns)) nan16_rows = None).
+  { rewrite (bounded_rep_scan_agrees fixture_table_base fixture_tape_base
+      K W c ns nan16_rows
+      (conj Hs (conj Hh (conj Hpos (conj Hb (conj Hnh
+        (conj Hhcell (conj Hwin Htab)))))))).
+    exact HsrcNone. }
+  rewrite (nstep_active_none nan16_rows fixture_table_base fixture_tape_base
+    ns Hnh0 HscanNs).
+  unfold nstate_window_rep_bounded. cbn [n_state n_head n_halt n_mem].
+  unfold address_halt. cbn [a_state a_head a_tape a_halted].
+  split; [exact Hs|]. split; [exact Hh|].
+  split; [exact Hpos|]. split; [exact Hb|].
+  split; [reflexivity|].
+  split.
+  - rewrite set_mem_same. reflexivity.
+  - split.
+    + intros z Hz HW.
+      rewrite (set_mem_neq (n_mem ns) action_halt_addr 1
+        (win_addr fixture_tape_base K z)).
+      * apply Hwin; assumption.
+      * intro Heq.
+        pose proof (win_addr_ge_base fixture_tape_base K z) as Hge.
+        unfold fixture_tape_base, action_halt_addr in *. lia.
+    + apply (table_mem_at_set_mem_outside fixture_table_base nan16_rows
+        (n_mem ns) action_halt_addr 1 Htab).
+      intros i f Hi Hf.
+      apply (table_cell_outside_span fixture_table_base nan16_rows
+        action_halt_addr i f nan16_rows_nth_len_le Hi Hf).
+      left. unfold fixture_table_base, action_halt_addr. lia.
+Qed.
+
+Print Assumptions nstep_none_bounded_rep.
