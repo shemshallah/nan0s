@@ -137,3 +137,35 @@ bare-metal lattice path at native speed.
 
 Open question for the owner: whether any frontier workload needs >32 payload
 bits per word (option B).  If not, A is the whole answer.
+
+## 6. Are our words IEEE NaNs? Yes — verified
+
+Every one of the 16 class words is a genuine IEEE-754 double NaN.  With the
+word laid out as `near_head | payload<<16 | far_head`:
+
+```
+class 0  7FF1_01100001_F17F  exp=7FF sign=0 quiet=0  isnan=true
+class 8  7FF8_01100001_F17F  exp=7FF sign=0 quiet=1  isnan=true
+class 4  FFF1_01100001_F17F  exp=7FF sign=1 quiet=0  isnan=true
+class 12 FFF8_01100001_F17F  exp=7FF sign=1 quiet=1  isnan=true
+```
+
+The near head *is* the double header: its high nibble 7/F is bit 63 (sign)
+and its low nibble 1/8 is bit 51 (quiet).  The exponent is always 0x7FF.  The
+far head and payload live in mantissa bits 0..51, so the far face is
+payload-space, not header-space.  Consequences:
+
+- classes 0..7 (near head 7FF1/FFF1) are **signalling** NaNs; classes 8..15
+  (7FF8/FFF8) are **quiet** NaNs.
+- our own FADD/FSUB/FMUL/FDIV/FSQRT operate on the 32-bit *payload* as an
+  f32 and quiet payload bit 22; they never touch the heads, so NaN16 words
+  pass through our FP pipeline with their class intact.
+- handing a word to a real double unit (`movsd`/`addsd`) can quiet bit 51 on
+  signalling classes, turning class c into c+8.  Use quiet classes for any
+  word that crosses a hardware FP boundary.
+
+So no conversion layer is needed: our words are already IEEE NaNs.  What is
+worth adding is a gate (`nan_ieee_gate`) that asserts (a) all 16 patterns are
+NaNs, (b) our FP ops leave the heads untouched, and (c) a double arithmetic
+op on a signalling class quiets exactly bit 51.  If a future interface ever
+needs to hand a word to native double code, restrict it to classes 8..15.

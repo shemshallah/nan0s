@@ -102,6 +102,22 @@ preds:
 .word 5862486,6   ; LE
 .word 177663,4    ; Z  (same condition as EQ)
 .word 5862573,3   ; NZ (same condition as NE)
+.word 219588176,0   ; FALSE
+.word 193464628,1   ; NOR
+.word 27880748,2   ; NOTAANDB
+.word 2089365559,3   ; NOTA
+.word 3202402348,4   ; AANDNOTB
+.word 2089365560,5   ; NOTB
+.word 193475518,6   ; XOR
+.word 2089350118,7   ; NAND
+.word 193450424,8   ; AND
+.word 2089723692,9   ; XNOR
+.word 177639,10   ; B
+.word 2088891628,11   ; AIMP
+.word 177638,12   ; A
+.word 2088927565,13   ; BIMP
+.word 5862598,14   ; OR
+.word 2089584485,15   ; TRUE
 .word 0,0
 dirs:
 .word 2090874849,1   ; .word
