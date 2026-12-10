@@ -110,6 +110,23 @@ Gate: seed `nanfs/test.nsh` with a script that runs NaN shell builtins, run
 `source /test.nsh` in the GUI Terminal, and require the exact transcript.
 This keeps the test inside the system, with no host script.
 
+Implemented as `src/lib/nixsh_script.nas` (range executor) +
+`tools/nixsh_script_gate.sh` (native x64 boot, Terminal keystrokes, terminal
+buffer transcript).  Execution model: a script range `[start,end)` of byte
+offsets is walked segment by segment; compound statements find their matching
+terminator with a depth-counting scan and execute the chosen sub-range
+recursively; simple statements run through `nx_run`.  All cross-call state
+lives in the `SG` globals or the per-range table (`NX_SRNG`, 8 words per
+range: start, end, scan, buffer, aux 4-7), because shell callees reuse
+registers r1-r9 and their frame words.
+
+The script library is included at the end of the shell region (after
+`nixfd_last`), not between `nixsh` and `ncc`: it has no fixed-address
+dependencies there, and the product layout stays stable.
+
+Limits (v1): segments <= 255 bytes, scripts <= 32 KiB per source slot,
+source nesting <= 4, range nesting <= 8, functions <= 8.
+
 ## Stages
 
 1. Product build: one NaN driver inside the VM performs assemble, pack,

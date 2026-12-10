@@ -96,7 +96,7 @@ RDTSC, KABI/port I/O, SVC/SVCRET with the 24-word trap frame, LDS/STS,
 signed DIV/MOD, the STS class and a 1M-word guest copy.  `a64_test`,
 `a64asm`, `a64_vec`, `a64_callf`, `a64_math`, `a64_mem`, `a64_mv`,
 `a64_jit`, `a64_gen` and `a64_q8mv` pass, and `nansched_test` executes the
-SVC path.  Still missing: FTANH/FLOG, ATA/virtio storage, framebuffer,
+SVC path.  Still missing: ATA/virtio storage, framebuffer,
 keyboard and a product A64 image; the full GUI boot is not yet claimed.
 
 STATUS r26k: M-A64-1 in progress. Smoke blobs written as pure hex
