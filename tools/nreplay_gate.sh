@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/nreplay_gate.sh - F8 deterministic RNG, trace replay, checkpoint replay.
 #
-# Builds src/tests/nreplay_test.nas with tools/nmk.awk and runs it twice on
+# Builds src/tests/nreplay_test.nas with the NaN-native assembler and runs it twice on
 # the aarch64/android nan_cli NaN machine.  No C harness is built or linked:
 # the image contains the real nreplay/nantrace/nanobj libraries and the test.
 #

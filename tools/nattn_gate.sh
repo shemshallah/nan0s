@@ -1,7 +1,7 @@
 #!/bin/sh
 # nattn_gate.sh - one-head causal attention over nkv token views (F7b).
 #
-# Builds src/tests/nattn_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nattn_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image contains the real
 # src/lib/nattn.nas + nq4.nas + nkv.nas; no C harness is linked.
 #

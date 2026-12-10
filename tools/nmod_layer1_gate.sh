@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmod_layer1_gate.sh - first composed transformer layer (one token, one head).
 #
-# Builds src/tests/nmod_layer1_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nmod_layer1_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.
 #
 # Proves: x=2, RMSNorm=1, V/Wo identity -> attention context 1, residual 3,

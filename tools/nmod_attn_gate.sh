@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmod_attn_gate.sh - multi-token causal attention over f32 Q/K/V.
 #
-# Builds src/tests/nmod_attn_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nmod_attn_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.
 #
 # Q=K=0 (uniform scores), V rows 1/2/3/4.  Causal outputs per token:

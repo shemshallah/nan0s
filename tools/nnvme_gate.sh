@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/nnvme_gate.sh - F11 NVMe namespace/queue-pair gate.
 #
-# Builds src/tests/nnvme_test.nas with tools/nmk.awk and runs it twice on the
+# Builds src/tests/nnvme_test.nas with the NaN-native assembler and runs it twice on the
 # aarch64/android nan_cli NaN machine.  No C harness is built or linked: the
 # image contains the real nnvme library and the test.
 #
@@ -35,7 +35,6 @@ fail() {
 
 [ -f src/lib/nnvme.nas ] || fail "missing src/lib/nnvme.nas"
 [ -f src/tests/nnvme_test.nas ] || fail "missing test image"
-[ -f tools/nmk.awk ] || fail "missing tools/nmk.awk"
 
 # API surface the test must exercise.
 for sym in nnvme_ns_init nnvme_ns_add_ext nnvme_ns_info nnvme_ns_stats \

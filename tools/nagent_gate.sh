@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/nagent_gate.sh - F5 AI-native agent ABI gate.
 #
-# Builds src/tests/nagent_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nagent_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  No C harness is built or linked: the
 # image contains the real nagent policy library and its test.
 #

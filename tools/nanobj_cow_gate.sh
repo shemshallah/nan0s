@@ -1,7 +1,7 @@
 #!/bin/sh
 # nanobj_cow_gate.sh - shared references and COW object divergence.
 #
-# Builds src/tests/nanobj_cow_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nanobj_cow_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real
 # src/lib/nanobj.nas; no C harness is linked.
 #

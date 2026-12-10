@@ -1,7 +1,7 @@
 #!/bin/sh
 # ngguf_gate.sh - zero-copy GGUF v2/v3 import over a 2 TiB storage cap.
 #
-# Builds src/tests/ngguf_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/ngguf_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image contains the real
 # src/lib/ngguf.nas parser plus nkv views; no C harness is linked.
 #

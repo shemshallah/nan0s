@@ -85,6 +85,29 @@ while IFS= read -r _line || [ -n "$_line" ]; do
         continue
       fi ;;
   esac
+  # .raw HHHH_PPPPPPPP_FFFF: the native grammar has no literal-word
+  # directive, so map the head pair to its class nibble and emit .wraw.
+  _trim=${_line#"${_line%%[! 	]*}"}
+  case $_trim in
+    .raw[!A-Za-z0-9_]*|.raw)
+      set -- $_trim
+      _spec=${2:-}
+      _h1=${_spec%%_*}; _r=${_spec#*_}; _pay=${_r%%_*}; _h2=${_r#*_}
+      case $_h1 in
+        7FF1|7ff1) _n=0;; FFF1|fff1) _n=1;; 7FF8|7ff8) _n=2;; FFF8|fff8) _n=3;;
+        *) echo "nasm0_nan: bad .raw near head '$_h1'" >&2; exit 1;;
+      esac
+      # the far head is stored byte-reversed: 7FF1 -> F17F, FFF1 -> F1FF, ...
+      case $_h2 in
+        F17F|f17f) _f=0;; F1FF|f1ff) _f=1;; F87F|f87f) _f=2;; F8FF|f8ff) _f=3;;
+        *) echo "nasm0_nan: bad .raw far head '$_h2'" >&2; exit 1;;
+      esac
+      case $_pay in
+        ''|*[!0-9A-Fa-f]*) echo "nasm0_nan: bad .raw payload '$_pay'" >&2; exit 1;;
+      esac
+      printf '.wraw %d,0x%s\n' $((_n * 4 + _f)) "$_pay"
+      continue;;
+  esac
   printf '%s\n' "$_line"
 done < "$T/flat.raw" > "$T/flat.nas"
 

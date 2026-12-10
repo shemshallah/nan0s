@@ -1,7 +1,7 @@
 #!/bin/sh
 # nfs2_capacity_gate.sh - the NaN file store scales by compile-time config.
 #
-# NFS_MAX and NFS_CAP are .equ defaults that tools/nmk.awk lets the
+# NFS_MAX and NFS_CAP are .equ defaults that the native assembler lets the
 # environment override.  This gate assembles the same NPAF code with
 # 512 files and an 8 MiB arena, writes 512 x 7936 bytes, and verifies the
 # first/middle/last files plus the header counters.

@@ -41,12 +41,12 @@ N=$(grep -c '^\.raw ' "$T/nhost_words.nas")
 [ "$N" -le 65535 ] || { echo "nhost_cache: word count $N exceeds MOVI" >&2; exit 1; }
 
 sed "s/@CACHE_N@/$N/" src/prog/nhost_cache.nas > "$T/gen.nas"
-# The generated cache body carries `.raw` word lines, which the native
-# grammar does not accept yet.  This one generated stage stays on nmk.awk;
-# normal sources use nasm0_nan.
+# The generated cache body carries `.raw` word lines; the native emitter's
+# front end rewrites them to `.wraw class,payload`, so this stage uses the
+# same NaN-native assembler as every other build.
 X64_R=32768 X64_XPC=32980 X64_FLAGM=32832 X64_MASK=32960 \
 X64_HALT=32984 X64_TRAP=32988 X64_V=8192 \
-  gawk -f tools/nmk.awk -v CMD=emit "$T/gen.nas" > "$T/gen.nan"
+  sh tools/nasm0_nan.sh -v CMD=emit "$T/gen.nas" > "$T/gen.nan"
 
 timeout 600 "$NAN_CLI" --img "$T/gen.nan" --mem 64 --steps 500000000 --serial \
   --dump-bytes "0x100000:$((N * 512)):$T/nhost.cache" > "$T/gen.out1" 2>"$T/gen.err1" || true

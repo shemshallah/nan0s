@@ -1,7 +1,7 @@
 #!/bin/sh
 # nq4k_dot_gate.sh - Q4_K 256-weight dot and 2-row GEMV.
 #
-# Builds src/tests/nq4k_dot_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nq4k_dot_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real src/lib/nq4.nas.
 #
 # Proves: all-ones dot = 8136.0, alternating dot = 4184.0, ramp dot = 12160.0

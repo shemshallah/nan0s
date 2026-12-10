@@ -1,7 +1,7 @@
 #!/bin/sh
 # nq4_1_dot_gate.sh - expanded Q4_1 dot and 2-row GEMV.
 #
-# Builds src/tests/nq4_1_dot_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nq4_1_dot_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real src/lib/nq4.nas.
 #
 # Proves: y = d*q + m over all 32 weights, accumulation in i=0..31 order,

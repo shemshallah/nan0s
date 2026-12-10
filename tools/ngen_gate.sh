@@ -1,7 +1,7 @@
 #!/bin/sh
 # ngen_gate.sh - live generation publish/drain/start + epoch fences (F13e).
 #
-# Builds src/tests/ngen_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/ngen_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image contains the real
 # src/lib/ngen.nas; no C harness is linked.
 #

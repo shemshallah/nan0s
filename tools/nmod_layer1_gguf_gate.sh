@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmod_layer1_gguf_gate.sh - first layer over parsed GGUF tensor records.
 #
-# Builds src/tests/nmod_layer1_gguf_test.nas with tools/nmk.awk and runs it on
+# Builds src/tests/nmod_layer1_gguf_test.nas with the NaN-native assembler and runs it on
 # the aarch64/android nan_cli NaN machine.
 #
 # Five Q4_0 [32,32] tensors: V/Wo/up/down identity, gate zero.  x=2.0 ->

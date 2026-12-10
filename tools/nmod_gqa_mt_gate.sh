@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmod_gqa_mt_gate.sh - multi-token 3 Q / 1 KV GQA.
 #
-# Builds src/tests/nmod_gqa_mt_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nmod_gqa_mt_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.
 #
 # Two tokens x0=2, x1=4; model=96/head=32.  Wq/Wk zero, Wv=[I32|0|0],

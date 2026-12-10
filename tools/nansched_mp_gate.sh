@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/nansched_mp_gate.sh - F2 pure-NaN per-CPU NanCore scheduler gate.
 #
-# Builds src/tests/nansched_mp_test.nas with tools/nmk.awk for TEST_CPUS=2
+# Builds src/tests/nansched_mp_test.nas with the NaN-native assembler for TEST_CPUS=2
 # and TEST_CPUS=4 and runs both images on the aarch64/android/nan_cli NaN
 # machine.  No C harness is built or linked: the test image contains the
 # policy layer, the NanCore record layout, a single-thread shim with nansmp

@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmodel_gate.sh - RMSNorm + Q4/Q8 GEMV + deterministic sampler + tiny model.
 #
-# Builds src/tests/nmodel_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nmodel_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image contains the real
 # src/lib/nmodel.nas + src/lib/nq4.nas; no C harness is linked.
 #

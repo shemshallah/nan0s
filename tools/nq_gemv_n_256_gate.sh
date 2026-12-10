@@ -1,7 +1,7 @@
 #!/bin/sh
 # nq_gemv_n_256_gate.sh - multi-block rows for Q4_K/Q6_K.
 #
-# Builds src/tests/nq_gemv_n_256_test.nas with tools/nmk.awk and runs it on
+# Builds src/tests/nq_gemv_n_256_test.nas with the NaN-native assembler and runs it on
 # the aarch64/android nan_cli NaN machine.
 #
 # Proves: Q4_K two 256-weight blocks per row -> 16272.0; Q6_K two 53-word

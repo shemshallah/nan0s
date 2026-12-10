@@ -1,7 +1,7 @@
 #!/bin/sh
 # nq4_1_gate.sh - exact expanded Q4_1 dequantization.
 #
-# Builds src/tests/nq4_1_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nq4_1_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real src/lib/nq4.nas.
 #
 # Proves: the expanded Q4_1 block (f32 d, f32 m, 16 packed bytes) dequantizes

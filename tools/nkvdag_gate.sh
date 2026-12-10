@@ -1,7 +1,7 @@
 #!/bin/sh
 # nkvdag_gate.sh - content-hash prefix-page DAG, dedup and late joins (F13i).
 #
-# Builds src/tests/nkvdag_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nkvdag_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real
 # src/lib/nkvdag.nas, nagent.nas and ngen.nas; no C harness is linked.
 #

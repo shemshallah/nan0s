@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmodel_layer_gate.sh - layer primitives: add, scale, SiLU, SwiGLU.
 #
-# Builds src/tests/nmodel_layer_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nmodel_layer_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real src/lib/nmodel.nas.
 #
 # Proves: dst [1,2,3] + src [0.5,0.25,0] = [1.5,2.25,3.0]; scale by 2 gives

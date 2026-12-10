@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmod_gqa_9_3_gate.sh - real-shape 9 Q / 3 KV GQA (one token).
 #
-# Builds src/tests/nmod_gqa_9_3_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nmod_gqa_9_3_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.
 #
 # model=576, head=64, n_q=9, n_kv=3.  Wq/Wk zero, Wv=I64 shared by all KV

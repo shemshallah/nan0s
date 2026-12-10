@@ -1,7 +1,7 @@
 #!/bin/sh
 # ngguf_q4k_gate.sh - Q4_K GGUF parse -> 36-word copy -> dot/GEMV.
 #
-# Builds src/tests/ngguf_q4k_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/ngguf_q4k_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real ngguf.nas,
 # nq4.nas and nmodel_gguf.nas.
 #

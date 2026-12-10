@@ -1,7 +1,7 @@
 #!/bin/sh
 # nkvtree_gate.sh - three-agent shared-prefix branch tree (F13h).
 #
-# Builds src/tests/nkvtree_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nkvtree_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real
 # src/lib/nkvtree.nas, nkv.nas, nagent.nas and nsym.nas/ngen.nas; no C
 # harness is linked.

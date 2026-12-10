@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/naccel_gate.sh - F10 accelerator-boundary gate.
 #
-# Builds src/tests/naccel_test.nas with tools/nmk.awk and runs it twice on the
+# Builds src/tests/naccel_test.nas with the NaN-native assembler and runs it twice on the
 # aarch64/android nan_cli NaN machine.  No C harness is built or linked: the
 # image contains the real niommu/naccel libraries and the test.
 #
@@ -36,7 +36,6 @@ fail() {
 [ -f src/lib/niommu.nas ] || fail "missing src/lib/niommu.nas"
 [ -f src/lib/naccel.nas ] || fail "missing src/lib/naccel.nas"
 [ -f src/tests/naccel_test.nas ] || fail "missing test image"
-[ -f tools/nmk.awk ] || fail "missing tools/nmk.awk"
 
 # API surface the test must exercise.
 for sym in niom_init niom_domain_create niom_map niom_unmap niom_rebind \

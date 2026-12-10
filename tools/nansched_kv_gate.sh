@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/nansched_kv_gate.sh - KV/NUMA- and SLIT-distance-aware steal gate.
 #
-# Builds src/tests/nansched_kv_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nansched_kv_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android/nan_cli NaN machine.  The image proves:
 #   - per-task KV slab/bytes/node fields (+13/+14/+15) and the KV get/set API;
 #   - a per-CPU node map and node-aware victim selection;

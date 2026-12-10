@@ -1,7 +1,7 @@
 #!/bin/sh
 # nspec_gate.sh - speculative decode vs plain decode equality + KV rollback.
 #
-# Builds src/tests/nspec_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nspec_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real
 # src/lib/nspec.nas + npaged.nas + nattn.nas + nkv.nas + nheap.nas +
 # nanobj.nas; no C harness is linked.

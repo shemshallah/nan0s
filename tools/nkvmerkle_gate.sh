@@ -2,7 +2,7 @@
 # nkvmerkle_gate.sh - Merkle multi-parent prefix DAG with root-only proofs
 # (F13j).
 #
-# Builds src/tests/nkvmerkle_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nkvmerkle_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real
 # src/lib/nkvmerkle.nas, nagent.nas and ngen.nas; no C harness is linked.
 #

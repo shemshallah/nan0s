@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/nsecure_gate.sh - F9 isolation/security gate.
 #
-# Builds src/tests/nsecure_test.nas with tools/nmk.awk and runs it twice on the
+# Builds src/tests/nsecure_test.nas with the NaN-native assembler and runs it twice on the
 # aarch64/android nan_cli NaN machine.  No C harness is built or linked: the
 # image contains the real nanobj/nagent/nsecure libraries and the test.
 #

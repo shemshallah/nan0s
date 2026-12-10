@@ -100,6 +100,9 @@ JMP[EQ] @d_str
 MOVI r4,4
 CMP r2,r4
 JMP[EQ] @d_org
+MOVI r4,5
+CMP r2,r4
+JMP[EQ] @d_wraw
 JMP @d_equ
 pbad:
 LD r2,r0,#V_ERR
@@ -157,6 +160,22 @@ CALL @emit
 JMP @org_pad
 org_set:
 ST r8,r0,#V_IDX
+JMP @pskip
+; .wraw CLASS PAYLOAD - literal word with an explicit class nibble (0..15).
+; The .raw HHHH_PAYLOAD_FAR form is rewritten to this by the emitter front end,
+; which maps the head pair to its class; only the expr/emit path is used here.
+d_wraw:
+CALL @expr
+ST r8,r0,#V_A
+CALL @getc
+MOVI r4,44
+CMP r1,r4
+JMP[NE] @pbad
+CALL @expr
+ST r8,r0,#V_DIFF
+LD r1,r0,#V_A
+LD r2,r0,#V_DIFF
+CALL @emit
 JMP @pskip
 d_str:
 CALL @nextc

@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmod_attn_layer_gate.sh - two-token Q/K/V attention sublayer.
 #
-# Builds src/tests/nmod_attn_layer_test.nas with tools/nmk.awk and runs it on
+# Builds src/tests/nmod_attn_layer_test.nas with the NaN-native assembler and runs it on
 # the aarch64/android nan_cli NaN machine.
 #
 # x0=2, x1=4; Wq/Wk zero, Wv/Wo identity.  RMSNorm is 1 for both constant

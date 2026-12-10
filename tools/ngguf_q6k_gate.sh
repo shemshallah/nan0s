@@ -1,7 +1,7 @@
 #!/bin/sh
 # ngguf_q6k_gate.sh - Q6_K GGUF parse -> 53-word padded copy -> dot/GEMV.
 #
-# Builds src/tests/ngguf_q6k_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/ngguf_q6k_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links ngguf.nas, nq4.nas and
 # nmodel_gguf.nas.
 #

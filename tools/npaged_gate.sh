@@ -1,7 +1,7 @@
 #!/bin/sh
 # npaged_gate.sh - per-agent paged KV + incremental decode parity (F13a).
 #
-# Builds src/tests/npaged_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/npaged_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real
 # src/lib/npaged.nas + nattn.nas + nkv.nas + nheap.nas + nanobj.nas; no C
 # harness is linked.

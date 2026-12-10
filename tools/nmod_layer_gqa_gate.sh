@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmod_layer_gqa_gate.sh - multi-token GQA attention + SwiGLU MLP layer.
 #
-# Builds src/tests/nmod_layer_gqa_test.nas with tools/nmk.awk and runs it on
+# Builds src/tests/nmod_layer_gqa_test.nas with the NaN-native assembler and runs it on
 # the aarch64/android nan_cli NaN machine.
 #
 # Two tokens x0=2, x1=4; 3 Q / 1 KV model 96/head 32; GQA contexts 1 give

@@ -1,7 +1,7 @@
 #!/bin/sh
 # nsym_gate.sh - symbiotic multi-agent scheduling over 2 CPUs (F13f).
 #
-# Builds src/tests/nsym_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nsym_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image contains the real
 # src/lib/nsym.nas + src/lib/ngen.nas; no C harness is linked.
 #

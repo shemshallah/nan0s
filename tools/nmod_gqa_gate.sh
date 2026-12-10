@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmod_gqa_gate.sh - 3-query-head / 1-KV-head GQA.
 #
-# Builds src/tests/nmod_gqa_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nmod_gqa_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.
 #
 # model=96, head=32, x=2.  Wq0/1/2 and Wk zero, Wv=[I32|0|0], Wo=I96.

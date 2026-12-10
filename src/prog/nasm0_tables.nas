@@ -108,4 +108,5 @@ dirs:
 .word 193506174,2   ; .str
 .word 193490832,3   ; .equ
 .word 193501741,4  ; .org
+.word 2090877574,5  ; .wraw
 .word 0,0

@@ -1,7 +1,7 @@
 #!/bin/sh
 # nq_gemv_n_gate.sh - multi-block-per-row GEMV.
 #
-# Builds src/tests/nq_gemv_n_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nq_gemv_n_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real src/lib/nq4.nas.
 #
 # Proves: two Q4_1 blocks per row over two rows with all-ones acts gives

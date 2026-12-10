@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/nobs_gate.sh - F12 pure-NaN observability/ops gate.
 #
-# Builds src/tests/nobs_test.nas with tools/nmk.awk and runs it twice on the
+# Builds src/tests/nobs_test.nas with the NaN-native assembler and runs it twice on the
 # aarch64/android nan_cli NaN machine.  No C harness is built or linked: the
 # image contains the real nobs layer, the real nansched_mp policy, the real
 # nnuma/nheap topology and allocator, and a single-thread nansmp shim.

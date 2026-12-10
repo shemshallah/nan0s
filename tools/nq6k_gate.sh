@@ -1,7 +1,7 @@
 #!/bin/sh
 # nq6k_gate.sh - exact Q6_K byte-addressed dequantization.
 #
-# Builds src/tests/nq6k_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nq6k_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real src/lib/nq4.nas.
 #
 # Proves: a 210-byte Q6_K block (ql 0..127, qh 128..191, scales 192..207,

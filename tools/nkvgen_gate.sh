@@ -1,7 +1,7 @@
 #!/bin/sh
 # nkvgen_gate.sh - generation-tagged KV pages/views + COW prefix fork (F13g).
 #
-# Builds src/tests/nkvgen_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nkvgen_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real
 # src/lib/nkvgen.nas, ngen.nas and nkv.nas; no C harness is linked.
 #

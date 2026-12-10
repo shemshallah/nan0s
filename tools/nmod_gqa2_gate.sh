@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmod_gqa2_gate.sh - two-query-head / one-KV-head GQA sublayer.
 #
-# Builds src/tests/nmod_gqa2_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nmod_gqa2_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.
 #
 # x=2 (model 64, head 32).  Wq1/Wq2/Wk zero, Wv=[I32|0], Wo=I64.  V=1 for

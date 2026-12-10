@@ -2,7 +2,7 @@
 # nspectree_gate.sh - tree speculation vs plain decode, batched verifier,
 # branch promotion and npaged_trim rollback.
 #
-# Builds src/tests/nspectree_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nspectree_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real
 # src/lib/nspectree.nas + nspec.nas + npaged.nas + nattn.nas + nkv.nas +
 # nheap.nas + nanobj.nas; no C harness is linked.

@@ -1,7 +1,7 @@
 #!/bin/sh
 # ngguf_plan_gate.sh - mixed-type per-tensor dispatch table.
 #
-# Builds src/tests/ngguf_plan_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/ngguf_plan_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real ngguf.nas.
 #
 # Proves ngguf_tensor_plan returns family/converted-words/source-bytes for
