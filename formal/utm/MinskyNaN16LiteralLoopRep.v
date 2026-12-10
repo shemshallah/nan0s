@@ -462,8 +462,9 @@ Theorem lp_loop_init_run_bounded_rep :
 Proof.
   intros c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc Hlt Hok.
   apply (body_iters_run_bounded_rep (lp_loop_init c K (S n) head) c K n head
-    Hlt Hok).
-  apply lp_loop_init_loopframe; assumption.
+    Hlt).
+  - apply lp_loop_init_loopframe; assumption.
+  - exact Hok.
 Qed.
 
 Print Assumptions lp_loop_init_run_bounded_rep.
