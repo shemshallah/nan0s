@@ -100,6 +100,8 @@ preds:
 .word 5862321,5   ; GE
 .word 5862336,1   ; GT
 .word 5862486,6   ; LE
+.word 177663,4    ; Z  (same condition as EQ)
+.word 5862573,3   ; NZ (same condition as NE)
 .word 0,0
 dirs:
 .word 2090874849,1   ; .word

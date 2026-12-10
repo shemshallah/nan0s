@@ -17,7 +17,7 @@ BEGIN {
   nf = split(FORMS, FCT, ",")
   for (i=1; i<=nf; i++){ fl=index(FCT[i],"="); FORM[substr(FCT[i],1,fl-1)] = substr(FCT[i],fl+1) }
   delete FCT
-  pn["ALWAYS"]=15; pn["NEVER"]=0; pn["EQ"]=4; pn["NE"]=3; pn["LT"]=2; pn["GE"]=5; pn["GT"]=1; pn["LE"]=6
+  pn["ALWAYS"]=15; pn["NEVER"]=0; pn["EQ"]=4; pn["NE"]=3; pn["LT"]=2; pn["GE"]=5; pn["GT"]=1; pn["LE"]=6; pn["Z"]=4; pn["NZ"]=3
   for (k in pn) prname[pn[k]] = k
   for (i=0;i<256;i++){ CHI[i]=sprintf("%c",i); ORDC[sprintf("%c",i)]=i }
   if (CMD=="") die("usage: -v CMD=emit|check <file>")
@@ -294,7 +294,7 @@ function resolve(   i,t,v,mn,bn,predn,rest,args,na,ci,ch,x,f,d,a,imm0,imm2,p,tj2
     else if (match(mr,/^\[[A-Za-z_][A-Za-z0-9_]*\]/)){ predn=substr(mr,2,RLENGTH-2); mr=substr(mr,RLENGTH+1) }
     rest=trimx(mr)
     if (bn!="") n=bn+0
-    else if (predn!="") n=pn[predn]
+    else if (predn!="") { if (!(predn in pn)) die("unknown predicate: [" predn "]"); n=pn[predn] }
     else n=15
     if (!(mn in FORM)) die("unknown mnemonic: " mn)
     f=FORM[mn]
