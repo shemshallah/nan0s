@@ -118,6 +118,8 @@ gui_mem_have:
   ADD r11,r3,r0
   LA r4,@g_mem_words
   ST r3,r4,0
+  MOVI r1,65
+  PUTC r1
 
   ; PMEM: the highest usable range is the only legal home for the scheduler,
   ; process table and kernel stacks.  mm_top returns the legacy single range
@@ -166,8 +168,12 @@ gui_mem_have:
   ADD r3,r6,r0
   LA r4,@g_mem_words
   LD r4,r4,0
+  MOVI r1,66
+  PUTC r1
   CALL @ns_config
   CALL @nsch_init
+  MOVI r1,67
+  PUTC r1
   LA r1,@ns_svc
   CALL @nk_install_proc
 
@@ -238,15 +244,23 @@ gui_heap_done:
   LA r4,@g_heap_free
   ST r1,r4,0
 
+  MOVI r1,68
+  PUTC r1
   MOVI r1,0
   LA r2,@gui_desc_desktop
   CALL @nsch_spawn_desc
+  MOVI r1,69
+  PUTC r1
   CMP r1,r0
   JMP[EQ] @gui_boot_fail
 
+  MOVI r1,70
+  PUTC r1
   MOVI r1,0
   LA r2,@gui_desc_shell
   CALL @nsch_spawn_desc
+  MOVI r1,71
+  PUTC r1
   CMP r1,r0
   JMP[EQ] @gui_boot_fail
   LA r2,@g_shell_pid

@@ -29,7 +29,7 @@ if [ "${WASM64_COMPACT:-0}" != 1 ]; then
   truncate -s 16777216 "$T/system.img"
 fi
 cp "$T/system.img" "$OUT/system64.img"
-dd if="$OUT/system64.img" of="$OUT/boot64.img" bs=512 count=2880 status=none
+head -c 1474560 "$OUT/system64.img" > "$OUT/boot64.img"
 test "$(od -An -tx1 -j510 -N2 "$OUT/boot64.img" | tr -d ' \n')" = 55aa
 # Publish a deterministic gzip as well.  The disk is mostly zero padding and
 # compresses by more than 20x, which is the difference between a usable mobile

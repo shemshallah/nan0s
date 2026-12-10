@@ -10,7 +10,7 @@ TMPDIR="$T" sh tools/mkimg_nan.sh "$1" "$T/og.bin"
   --serial > "$T/a64.raw" 2> "$T/a64.err"
 head -c 2 "$T/a64.raw" | grep -q Y || { echo "a64_run: assembler failed" >&2; tail -3 "$T/a64.err" >&2; exit 1; }
 tail -n +2 "$T/a64.raw" > "$T/core.bin"
-cp "$T/core.bin" "$T/blob.bin"; truncate -s 8704 "$T/blob.bin"; cat "$T/og.bin" >> "$T/blob.bin"
+cp "$T/core.bin" "$T/blob.bin"; truncate -s 524288 "$T/blob.bin"; cat "$T/og.bin" >> "$T/blob.bin"
 CPU=${A64_CPU:-cortex-a57}
 MEM=${A64_MEM:-512M}
 LOADARG=""

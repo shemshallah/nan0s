@@ -138,4 +138,24 @@ source nesting <= 4, range nesting <= 8, functions <= 8.
 3. Convert the 270 pure host scripts that make sense inside the system.
 4. Keep the 276 host-tool harnesses as differential oracles only.
 
+### Production boundary (current)
+
+- **One host shell**: `tools/nanix.sh` is the single production launcher
+  (`x64` boots the signed product image on qemu-system-x86_64, `a64` boots
+  the A64 blob with the same disk as virtio-blk).  It only opens image files
+  and starts QEMU.
+- **No gawk, no dd** in the product path.  `tools/guest_cfg.sh` patches the
+  core-policy word with `sed`/`printf`; the boot floppy is the first 1.44 MiB
+  of the image produced with `head`, and the A64 blob is built with
+  `cat`/`head`/`tail` (`tools/a64_blob.sh`).
+- **All transforms are NaN**: the assembler (nasm0 text emitter), the image
+  packer (`mkimg_cli_run.nan`), the NPAF store builder and the OTS signer
+  (`nansign`) run on the native core; the sh wrappers are dev-side drivers.
+- The A64 boot shim copies the guest from `+0x80000` (Linux arm64
+  `TEXT_OFFSET`), so the native core has an OS-scale window and never
+  truncates.
+- Remaining for full consolidation: fold the dev build wrappers
+  (`build_wasm64.sh`, `nasm0_nan.sh`, `mkimg_nan.sh`, `manifest_build.sh`)
+  into a single in-guest build driver, so even the build is one boot.
+
 No claim is made that stages 1-3 are complete.

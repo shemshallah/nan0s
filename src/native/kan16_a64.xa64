@@ -1,6 +1,6 @@
 // kan16_a64.xa64 - NaN16 native core + boot shim for AArch64 (QEMU -M virt -kernel; raw blob entered at 0x40080000, EL1/EL2, MMU off).
 // Hand-written A64, assembled by tools/a64.awk (outer tool). Blob layout: core code padded to 0x2200, then the guest word image
-// (same bytes the x86 image carries from byte 8704). r25-r27 bring-up: ops listed in the table at optab; the rest trap !O<pc>.
+// (the same words the x86 image carries from byte 66048). r25-r27 bring-up: ops listed in the table at optab; the rest trap !O<pc>.
 // Registers: x27 console shadow (80x25 u16 at 0x43E00000), x28/x29 link regs for emit_cell/pdec, x19 guest mem base, w20 pc, x21 guest r0..r15 (u32 array), w22 flags k=2Z+L, w23 mem mask, x24 PL011, w25 pc mask,
 //            x26 op table, w8 op, w9 d, w10 a, w11 imm16, w12 b-index, w15 class nibble n, w6 payload.
 _start:
@@ -26,8 +26,7 @@ fp_ready:
  movz w0, #0x301
  str w0, [x24, #0x30]
  adr x1, _start
- add x1, x1, #2, lsl #12
- add x1, x1, #0x200
+ add x1, x1, #0x80, lsl #12      ; guest at +0x80000 (Linux arm64 TEXT_OFFSET)
  movz x19, #0x4400, lsl #16
  mov x2, x19
  movz w3, #0x10, lsl #16
