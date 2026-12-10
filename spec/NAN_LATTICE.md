@@ -169,3 +169,18 @@ worth adding is a gate (`nan_ieee_gate`) that asserts (a) all 16 patterns are
 NaNs, (b) our FP ops leave the heads untouched, and (c) a double arithmetic
 op on a signalling class quiets exactly bit 51.  If a future interface ever
 needs to hand a word to native double code, restrict it to classes 8..15.
+
+## 7. What already exists in the ISA (option A, part 2)
+
+- **`BOOL.n d,a,b` is `LSTEP`.**  `h_bool` evaluates the instruction's own
+  4-bit class nibble as a truth table applied bitwise across all 32 bits of
+  two operands.  The lattice evaluates one bit per cell; `BOOL` evaluates 32
+  lanes at once with the same table.
+- **`BSWAPM` is the endian flip.**  It byte-swaps the whole 64-bit word, so
+  the two heads exchange places (near face becomes far face), which is the
+  lattice's `f(a,b) -> f(not a,b)`.  Unlike the lattice's header-only flip it
+  also reverses the payload bytes, so a header-only `FLIP` remains a small
+  dedicated op if a workload needs it.
+- Predicate evaluation is already the lattice's `shrx`: the A64 core does
+  `lsr w13, w15, w22` and the C oracle selects the truth-table bit the same
+  way.  The i386 blob still uses compare chains and has no source.

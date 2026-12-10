@@ -1508,3 +1508,11 @@ shim differing.  Track:
 - [ ] (frontier) `frontier_model_gate`: SmolLM2-135M Q4_0 on i386, x64, A64.
 - [ ] (i386) Recover or rebuild the native core from source (the hex blob is
       not maintainable) before any frontier capability work.
+
+- [x] (lattice) 16-function predicate table in both assemblers (FALSE..TRUE),
+      `BOOL.n` as the 32-lane lattice step, and `nan_lattice_gate` covering
+      every predicate over flags 0/1/2, BOOL AND/OR/XOR, NaN quieting and the
+      IEEE-754 unpack of all 16 class words.
+- [ ] (lattice) header-only `FLIP` op and a dedicated `LSTEP` alias if a
+      workload needs them; rebuild the i386 core from source so its predicate
+      path matches (it still uses compare chains).
