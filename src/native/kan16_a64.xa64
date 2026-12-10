@@ -65,6 +65,18 @@ pcp:
  str w0, [x18, #16]
  str wzr, [x18, #20]
 loop:
+ movz x15, #0x43D3, lsl #16
+ ldr w16, [x15, #0xE0]
+ cbnz w16, loop_run
+ ldr w16, [x15, #8]
+ cbz w16, loop_run
+ ldr w17, [x15, #0xE4]
+ subs w17, w17, #1
+ str w17, [x15, #0xE4]
+ b.ne loop_run
+ str w16, [x15, #0xE4]
+ b timer_vec
+loop_run:
  and w0, w20, w23
  ldr x1, [x19, x0, lsl #3]
  lsr x2, x1, #48
@@ -1242,6 +1254,13 @@ port_out:
  add w16, w17, #0x1A
  cmp w13, w16
  b.hs port_out_done
+ movz w2, #0x4E02
+ cmp w13, w2
+ b.ne port_out_store
+ str w14, [x15, #8]
+ str w14, [x15, #0xE4]
+ b loop
+port_out_store:
  sub w13, w13, w17
  lsl w13, w13, #2
  add x15, x15, x13
@@ -1327,6 +1346,13 @@ h_outl:
  add w16, w17, #0x1A
  cmp w13, w16
  b.hs outl_done
+ movz w2, #0x4E02
+ cmp w13, w2
+ b.ne outl_store
+ str w14, [x15, #8]
+ str w14, [x15, #0xE4]
+ b loop
+outl_store:
  sub w13, w13, w17
  lsl w13, w13, #2
  add x15, x15, x13
@@ -1379,7 +1405,8 @@ h_svc:
  cbnz w14, svc_bad
  ldr w14, [x15, #4]          ; kframe
  cbz w14, svc_bad
- movz w17, #0
+ movz w12, #0                ; cause = SVC
+ movz w17, #0                ; frame word index
 svc_cp:
  cmp w17, #16
  b.hs svc_meta
@@ -1413,7 +1440,7 @@ svc_meta:
  add w13, w14, w17
  lsl w13, w13, #3
  add x13, x19, x13
- movz w16, #0
+ mov w16, w12
  bl fw_put
  movz w17, #20
  add w13, w14, w17
@@ -1454,6 +1481,18 @@ svc_nostk:
  b loop
 svc_bad:
  b trap_o
+; timer_vec - KABI timer IRQ: cause=1, svc=0, frame[16] = the instruction
+; about to run.  Reuses the SVC frame builder.
+timer_vec:
+ movz x15, #0x43D3, lsl #16
+ ldr w14, [x15, #4]          ; kframe (same frame the SVC path uses)
+ cbz w14, svc_bad
+ ldr w16, [x15]
+ cbz w16, svc_bad
+ movz w12, #1                ; cause = IRQ
+ movz w11, #0
+ movz w17, #0
+ b svc_cp
 
 ; SVCRET: restore the trap frame saved by SVC.
 h_svcret:
