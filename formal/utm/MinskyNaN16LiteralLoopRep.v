@@ -93,7 +93,7 @@ Proof.
   assert (Htable : table_mem_at fixture_table_base nan16_rows
       (fun a => payload_word (mem_get (lp_mem L) a))).
   { intros i f Hi Hf.
-    unfold table_mem_at, payload_word.
+    unfold payload_word.
     change (N.to_nat (word_payload
       (mem_get (lp_mem L) (fixture_table_base + 8 * i + f))) =
       nth f (nth i nan16_rows []) 0).
