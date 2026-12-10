@@ -20,8 +20,12 @@ if [ -n "${A64_LOAD:-}" ]; then
     LOADARG="$LOADARG -device loader,file=$lf,addr=$la,force-raw=on"
   done
 fi
-if [ -n "$KEYS" ]; then (sleep 1; printf "$KEYS") | timeout "${2:-8}" qemu-system-aarch64 -M virt -m "$MEM" -cpu "$CPU" $LOADARG -semihosting -display none -serial stdio -monitor none -kernel "$T/blob.bin" > "$T/ser.txt" 2>/dev/null || true
+DRIVEARG=""
+if [ -n "${A64_DISK:-}" ]; then
+  DRIVEARG="-drive if=none,id=d0,format=raw,file=$A64_DISK -device virtio-blk-device,drive=d0"
+fi
+if [ -n "$KEYS" ]; then (sleep 1; printf "$KEYS") | timeout "${2:-8}" qemu-system-aarch64 -M virt -m "$MEM" -cpu "$CPU" $LOADARG $DRIVEARG -semihosting -display none -serial stdio -monitor none -kernel "$T/blob.bin" > "$T/ser.txt" 2>/dev/null || true
 else
-  timeout "${2:-8}" qemu-system-aarch64 -M virt -m "$MEM" -cpu "$CPU" $LOADARG -semihosting -nographic -kernel "$T/blob.bin" -serial file:"$T/ser.txt" -monitor none 2>/dev/null || true
+  timeout "${2:-8}" qemu-system-aarch64 -M virt -m "$MEM" -cpu "$CPU" $LOADARG $DRIVEARG -semihosting -nographic -kernel "$T/blob.bin" -serial file:"$T/ser.txt" -monitor none 2>/dev/null || true
 fi
 cat "$T/ser.txt"; echo

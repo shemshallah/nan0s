@@ -52,6 +52,7 @@ pcp:
  adr x26, optab
  movz w20, #0
  movz w22, #0
+ bl virt_init
  movz x27, #0x43E0, lsl #16
  movz x18, #0x43D2, lsl #16
  str wzr, [x18, #0]
@@ -1247,6 +1248,13 @@ h_outw:
  b port_out
 
 port_out:
+ movz w2, #0x1F0
+ cmp w13, w2
+ b.lo po_notata
+ movz w2, #0x1F8
+ cmp w13, w2
+ b.lo ata_out
+po_notata:
  movz x15, #0x43D3, lsl #16
  movz w17, #0x4E00
  cmp w13, w17
@@ -1307,6 +1315,13 @@ h_inw:
  b port_in
 
 port_in:
+ movz w2, #0x1F0
+ cmp w13, w2
+ b.lo pi_notata
+ movz w2, #0x1F8
+ cmp w13, w2
+ b.lo ata_in
+pi_notata:
  movz x15, #0x43D3, lsl #16
  movz w17, #0x4E00
  cmp w13, w17
@@ -1962,6 +1977,338 @@ th_o:
  subs w5, w5, #4
  b.ge th
  b halt
+
+// ---- virtio-mmio block device + ATA PIO port emulation --------------------
+// The guest keeps using ATA ports 0x1F0..0x1F7 (LBA28, one sector); the core
+// turns each command into a virtio-blk request so the same image and driver
+// work on both native cores.
+// port page offsets: 0xF0 virtio base, 0xF4 used index, 0x100 LBA,
+//                    0x104 ATA status, 0x108 ATA mode (0 read, 1 write),
+//                    0x10C PIO word index.
+// Core buffers below the guest image: 0x43C00000 desc, +0x100 avail,
+// +0x200 used, +0x300 request header, +0x400 data sector, +0x800 status.
+virt_init:
+ movz x1, #0x0A00, lsl #16
+ mov w3, #32
+vi_scan:
+ ldr w4, [x1]
+ movz w5, #0x6976
+ movk w5, #0x7472, lsl #16
+ cmp w4, w5
+ b.ne vi_next
+ ldr w5, [x1, #8]
+ cmp w5, #2
+ b.eq vi_found
+vi_next:
+ add x1, x1, #0x200
+ subs w3, w3, #1
+ b.ne vi_scan
+ ret
+vi_found:
+ movz x6, #0x43D3, lsl #16
+ str w1, [x6, #0xF0]
+ str wzr, [x1, #0x70]
+ mov w4, #3
+ str w4, [x1, #0x70]
+ ; Legacy MMIO has no QueueNum register: the queue size is QueueNumMax and
+ ; the device derives avail/used from the descriptor base.  Compute and keep
+ ; those addresses so one request path serves both transport versions.
+ ldr w9, [x1, #0x34]
+ movz w5, #0x43C0, lsl #16
+ lsl w10, w9, #4
+ add w10, w5, w10
+ mov w11, #0
+ add w11, w10, #4
+ lsl w12, w9, #1
+ add w11, w11, w12
+ movz w12, #0xFFF
+ add w11, w11, w12
+ mov w12, #0xF000
+ movk w12, #0xFFFF, lsl #16
+ and w11, w11, w12
+ str w10, [x6, #0x114]
+ str w11, [x6, #0x118]
+ sub w12, w9, #1
+ str w12, [x6, #0x11C]
+ ldr w2, [x1, #4]
+ mov w3, #2
+ cmp w2, w3
+ b.eq vi_v2
+ ; ---- legacy (version 1): GuestPageSize + QueueAlign + QueuePFN ----
+ str wzr, [x1, #0x20]
+ movz w4, #0x1000
+ str w4, [x1, #0x28]
+ str wzr, [x1, #0x30]
+ movz w4, #0x1000
+ str w4, [x1, #0x3C]
+ movz w5, #0x43C0, lsl #16
+ lsr w4, w5, #12
+ str w4, [x1, #0x40]
+ mov w4, #0x0B
+ str w4, [x1, #0x70]
+ mov w4, #0x0F
+ str w4, [x1, #0x70]
+ ret
+vi_v2:
+ ; Accept VIRTIO_F_VERSION_1 (bit 32), required by a version-2 device.
+ mov w4, #1
+ str w4, [x1, #0x24]
+ str w4, [x1, #0x20]
+ str wzr, [x1, #0x24]
+ str wzr, [x1, #0x20]
+ mov w4, #0x0B
+ str w4, [x1, #0x70]
+ str wzr, [x1, #0x30]
+ ldr w9, [x1, #0x34]
+ str w9, [x1, #0x38]
+ movz w5, #0x43C0, lsl #16
+ str w5, [x1, #0x80]
+ str wzr, [x1, #0x84]
+ ldr w7, [x6, #0x114]
+ str w7, [x1, #0x90]
+ str wzr, [x1, #0x94]
+ ldr w7, [x6, #0x118]
+ str w7, [x1, #0xA0]
+ str wzr, [x1, #0xA4]
+ mov w4, #1
+ str w4, [x1, #0x44]
+ mov w4, #0x0F
+ str w4, [x1, #0x70]
+ ret
+
+// virt_req: w0 = sector, w1 = 0 read / 1 write.  Blocks until completion.
+virt_req:
+ movz x6, #0x43D3, lsl #16
+ ldr w7, [x6, #0xF0]
+ cbz w7, vr_out
+ movz x8, #0x43C0, lsl #16
+ str w1, [x8, #0x3000]
+ str wzr, [x8, #0x304]
+ str w0, [x8, #0x308]
+ str wzr, [x8, #0x30C]
+ movz w10, #0x3000
+ add w10, w8, w10
+ str w10, [x8, #0]
+ str wzr, [x8, #4]
+ mov w10, #16
+ str w10, [x8, #8]
+ mov w10, #1
+ strh w10, [x8, #0xC]
+ mov w10, #1
+ strh w10, [x8, #0xE]
+ add x12, x8, #16
+ movz w10, #0x4000
+ add w10, w8, w10
+ str w10, [x12, #0]
+ str wzr, [x12, #4]
+ mov w10, #512
+ str w10, [x12, #8]
+ mov w10, #1
+ cbnz w1, vr_d1
+ mov w5, #2
+ orr w10, w10, w5
+vr_d1:
+ strh w10, [x12, #0xC]
+ mov w10, #2
+ strh w10, [x12, #0xE]
+ add x12, x12, #16
+ movz w10, #0x5000
+ add w10, w8, w10
+ str w10, [x12, #0]
+ str wzr, [x12, #4]
+ mov w10, #1
+ str w10, [x12, #8]
+ mov w10, #2
+ strh w10, [x12, #0xC]
+ strh wzr, [x12, #0xE]
+ ldr w12, [x6, #0x114]
+ ldrh w10, [x12, #2]
+ ldr w11, [x6, #0x11C]
+ and w11, w10, w11
+ lsl w11, w11, #1
+ add w11, w11, #4
+ add x13, x12, w11
+ strh wzr, [x13]
+ add w10, w10, #1
+ strh w10, [x12, #2]
+ str wzr, [x7, #0x50]
+ ldr w12, [x6, #0x118]
+vr_poll:
+ ldrh w10, [x12, #2]
+ ldr w11, [x6, #0xF4]
+ cmp w10, w11
+ b.eq vr_poll
+ add w11, w11, #1
+ str w11, [x6, #0xF4]
+vr_out:
+ ret
+
+// ata_out: w13 = port, w14 = value
+ata_out:
+ movz w2, #0x1F2
+ cmp w13, w2
+ b.eq ao_cnt
+ movz w2, #0x1F3
+ cmp w13, w2
+ b.eq ao_l0
+ movz w2, #0x1F4
+ cmp w13, w2
+ b.eq ao_l1
+ movz w2, #0x1F5
+ cmp w13, w2
+ b.eq ao_l2
+ movz w2, #0x1F6
+ cmp w13, w2
+ b.eq ao_drv
+ movz w2, #0x1F7
+ cmp w13, w2
+ b.eq ao_cmd
+ movz w2, #0x1F0
+ cmp w13, w2
+ b.eq ao_data
+ b loop
+ao_l0:
+ movz x6, #0x43D3, lsl #16
+ ldr w3, [x6, #0x100]
+ mov w4, #0xFF00
+ and w3, w3, w4
+ mov w4, #255
+ and w14, w14, w4
+ orr w3, w3, w14
+ str w3, [x6, #0x100]
+ b loop
+ao_l1:
+ movz x6, #0x43D3, lsl #16
+ ldr w3, [x6, #0x100]
+ movz w4, #0x00FF
+ movk w4, #0xFF, lsl #16
+ and w3, w3, w4
+ mov w4, #255
+ and w14, w14, w4
+ lsl w14, w14, #8
+ orr w3, w3, w14
+ str w3, [x6, #0x100]
+ b loop
+ao_l2:
+ movz x6, #0x43D3, lsl #16
+ ldr w3, [x6, #0x100]
+ mov w4, #255
+ movk w4, #0xFF, lsl #16
+ and w3, w3, w4
+ mov w4, #255
+ and w14, w14, w4
+ lsl w14, w14, #16
+ orr w3, w3, w14
+ str w3, [x6, #0x100]
+ b loop
+ao_drv:
+ movz x6, #0x43D3, lsl #16
+ ldr w3, [x6, #0x100]
+ mov w4, #15
+ lsl w4, w4, #24
+ mov w5, #15
+ lsl w5, w5, #24
+ and w3, w3, w5
+ mov w5, #15
+ and w14, w14, w5
+ lsl w14, w14, #24
+ orr w3, w3, w14
+ str w3, [x6, #0x100]
+ b loop
+ao_cnt:
+ b loop
+ao_cmd:
+ mov w2, #0x20
+ cmp w14, w2
+ b.eq ao_read
+ mov w2, #0x30
+ cmp w14, w2
+ b.eq ao_write
+ movz x6, #0x43D3, lsl #16
+ mov w2, #0x51
+ str w2, [x6, #0x104]
+ b loop
+ao_read:
+ movz x6, #0x43D3, lsl #16
+ str wzr, [x6, #0x108]
+ str wzr, [x6, #0x10C]
+ ldr w0, [x6, #0x100]
+ movz w1, #0
+ bl virt_req
+ movz x6, #0x43D3, lsl #16
+ mov w2, #0x48
+ str w2, [x6, #0x104]
+ b loop
+ao_write:
+ movz x6, #0x43D3, lsl #16
+ mov w2, #1
+ str w2, [x6, #0x108]
+ str wzr, [x6, #0x10C]
+ mov w2, #0x48
+ str w2, [x6, #0x104]
+ b loop
+ao_data:
+ movz x6, #0x43D3, lsl #16
+ ldr w3, [x6, #0x108]
+ cbz w3, loop
+ ldr w4, [x6, #0x10C]
+ movz x12, #0x43C0, lsl #16
+ movz w13, #0x4000
+ add x12, x12, x13
+ add w10, w4, w4
+ add x12, x12, w10
+ strh w14, [x12]
+ add w4, w4, #1
+ str w4, [x6, #0x10C]
+ mov w2, #256
+ cmp w4, w2
+ b.ne loop
+ ldr w0, [x6, #0x100]
+ movz w1, #1
+ bl virt_req
+ movz x6, #0x43D3, lsl #16
+ mov w2, #0x50
+ str w2, [x6, #0x104]
+ b loop
+
+// ata_in: w13 = port -> w14 = value
+ata_in:
+ movz w2, #0x1F7
+ cmp w13, w2
+ b.eq ai_status
+ movz w2, #0x1F0
+ cmp w13, w2
+ b.eq ai_data
+ movz x6, #0x43D3, lsl #16
+ movz w14, #0
+ b port_in_store
+ai_status:
+ movz x6, #0x43D3, lsl #16
+ ldr w14, [x6, #0x104]
+ b port_in_store
+ai_data:
+ movz x6, #0x43D3, lsl #16
+ ldr w3, [x6, #0x108]
+ cbnz w3, ai_zero
+ ldr w4, [x6, #0x10C]
+ movz x12, #0x43C0, lsl #16
+ movz w13, #0x4000
+ add x12, x12, x13
+ add w10, w4, w4
+ add x12, x12, w10
+ ldrh w14, [x12]
+ add w4, w4, #1
+ str w4, [x6, #0x10C]
+ mov w2, #256
+ cmp w4, w2
+ b.ne port_in_store
+ mov w2, #0x50
+ str w2, [x6, #0x104]
+ b port_in_store
+ai_zero:
+ movz w14, #0
+ b port_in_store
+
  .align 2
 optab:
  b h_bool
