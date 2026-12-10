@@ -1357,6 +1357,25 @@ the halt flags and the 184x8 table.  Composing with the safe iteration:
 This is the literal-to-native bounded-window representation bridge.  The
 remaining gap is extending the window past 256 cells.
 
+## Initial loop frame for arbitrary windows (kernel-checked)
+
+`MinskyNaN16LiteralLoopRep.v` now constructs the loop-entry state for an
+arbitrary source configuration placed in a loaded window:
+
+- `lp_loop_init c K n head` — pc 32, counter `n`, loaded tape window,
+  control cells 100/101/102/103 = state/head/0/7;
+- `lp_loop_init_loopframe` — it satisfies `LoopFrame c K n head` under
+  the usual state/head/tape bounds;
+- `lp_loop_init_run_bounded_rep` — from `S n < 2^32` and
+  `ok_run n c K = true`, the literal loop runs from the initial frame to
+  `address_run n address_step_indexed c`, with the bounded native
+  representation and `lp_run_safe` at the same fuel.
+
+This is the entrypoint of the bounded-window literal loop: any source
+configuration whose head stays inside the 256-cell window and whose
+`ok_run` certificate holds can be iterated safely.  Extending the
+physical tape block past 256 cells remains the unbounded-tape step.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1382,8 +1401,8 @@ remaining gap is extending the window past 256 cells.
 - The body-free halted path is now closed (`halted_iter_run`).
 - The bounded-window halting bridge and its unconditional 381/390-step
   corollaries are closed.
-- Extend `nstate_window_rep_bounded` and `WindowTape` past 256 cells for
-  the unbounded-tape claim.
+- Extend the literal tape block and `WindowTape` past 256 cells for the
+  unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
