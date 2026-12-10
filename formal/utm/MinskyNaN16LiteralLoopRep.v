@@ -99,7 +99,9 @@ Proof.
       nth f (nth i nan16_rows []) 0).
     assert (Hi184 : i < 184).
     { rewrite <- nan16_rows_length. exact Hi. }
-    rewrite (lf_table Hfr i Hi184).
+    assert (Hf8 : f < 8).
+    { rewrite <- (nan16_rows_nth_len i Hi). exact Hf. }
+    rewrite (lf_table Hfr i Hi184 f Hf8).
     rewrite Nat2N.id.
     rewrite (fixture_table_eq_nan16_rows).
     reflexivity. }
