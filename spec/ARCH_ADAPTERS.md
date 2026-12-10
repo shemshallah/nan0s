@@ -96,7 +96,10 @@ RDTSC, KABI/port I/O, SVC/SVCRET with the 24-word trap frame, LDS/STS,
 signed DIV/MOD, the STS class and a 1M-word guest copy.  `a64_test`,
 `a64asm`, `a64_vec`, `a64_callf`, `a64_math`, `a64_mem`, `a64_mv`,
 `a64_jit`, `a64_gen` and `a64_q8mv` pass, and `nansched_test` executes the
-SVC path.  Still missing: ATA/virtio storage, framebuffer,
+SVC path.  The KABI port window is 0x4E00..0x4E1A with per-port storage, CPU id 0,
+AP bitmap/CPU count 1, and ADDRH bank selection in LD/ST (banks 1..4 at
+x19 + h*64 MiB, h>4 traps !A).  Still missing: the KABI timer IRQ,
+ATA/virtio storage, framebuffer,
 keyboard and a product A64 image; the full GUI boot is not yet claimed.
 
 STATUS r26k: M-A64-1 in progress. Smoke blobs written as pure hex
