@@ -368,8 +368,9 @@ Proof.
       ltac:(unfold tape_lo; lia)).
     exact Hwin0. }
   assert (Hlen0 : List.length regs0 = 16) by reflexivity.
-  refine {| lf_pc := ltac:(reflexivity);
-            lf_halted := ltac:(reflexivity);
+  unfold lp_loop_init.
+  refine {| lf_pc := _;
+            lf_halted := _;
             lf_len := _;
             lf_code := _;
             lf_wf := Hwf4;
@@ -392,7 +393,9 @@ Proof.
             lf_head_bound := ltac:(lia);
             lf_head_pos := Hpos;
             lf_head_succ := Hsucc |}.
-  - unfold lp_loop_init, lp_loop_init_regs.
+  - reflexivity.
+  - reflexivity.
+  - unfold lp_loop_init_regs.
     repeat rewrite lset_word_length. exact Hlen0.
   - unfold CodeOK, lp_loop_init. cbn [lp_mem].
     repeat (eapply CodeOKm_mem_set_data; try lia; try exact Hwf0;
