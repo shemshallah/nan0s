@@ -110,3 +110,31 @@ Proof.
 Qed.
 
 Print Assumptions loopframe_nstate_rep_bounded.
+
+(** ** Loop iterations produce a bounded native representation *)
+
+Theorem body_iters_run_bounded_rep :
+  forall L c K n head,
+    S n < 2 ^ 32 ->
+    LoopFrame L c K (S n) head ->
+    ok_run n c K = true ->
+    exists k X c' head',
+      lp_run k L = X /\
+      LoopFrame X c' K 1 head' /\
+      c' = address_run n address_step_indexed c /\
+      nstate_window_rep_bounded fixture_table_base fixture_tape_base K 256
+        c' (lp_nstate X head') /\
+      lp_run_safe k L fixture_prog_full.
+Proof.
+  intros L c K n head Hlt Hfr Hok.
+  destruct (body_iters_run_safe L c K n head Hlt Hfr Hok)
+    as [k [X [c' [head' [Hrun [Hfr' [Hc' Hsafe]]]]]]].
+  exists k, X, c', head'. split; [exact Hrun|].
+  split; [exact Hfr'|].
+  split; [exact Hc'|].
+  split.
+  - apply (loopframe_nstate_rep_bounded X c' K head' Hfr').
+  - exact Hsafe.
+Qed.
+
+Print Assumptions body_iters_run_bounded_rep.
