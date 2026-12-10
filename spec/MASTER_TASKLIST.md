@@ -1486,7 +1486,8 @@ nanix hosting -> sampler -> KV -> verification.
 ## Frontier capacity parity (all images)
 
 The capacity contract is `spec/FRONTIER_CAPACITY.md`: 4096 logical CPUs, 1 TiB
-RAM (4 GiB on i386), 2^64 guest address space with ADDRH/ADDRX windows, 16 TiB
+RAM on every image including i386, 2^64 guest address space with ADDRH/ADDRX
+windows, 16 TiB
 NPAF storage with a 4096-deep queue, 16 GiB VRAM and 8K scanout, 65536
 processes, 4096 threads per process, 1 TiB tensor/KV arena.  GOLD is whichever
 image is farthest along (x86_64 today); every other image must reach the same
@@ -1497,8 +1498,9 @@ shim differing.  Track:
       add `frontier_capacity_gate` comparing every image against the contract.
 - [ ] (frontier) `frontier_cpu_gate`: 4096-core histogram plus real 4/64/256
       core boots where the emulator permits (x86 x2APIC, A64 PSCI, RV64 HSM).
-- [ ] (frontier) `frontier_mem_gate`: 1 TiB word arithmetic, ADDRH/ADDRX
-      windows on x64/A64, PAE 4 GiB on i386 (retire the `!A` trap).
+- [ ] (frontier) `frontier_mem_gate`: 1 TiB word arithmetic and ADDRH/ADDRX
+      windows on every image; i386 runs 32-bit code with 64-bit page tables
+      (or PAE36 + banked windows) and must retire the `!A` trap.
 - [ ] (frontier) `frontier_store_gate`: 16 TiB LBA arithmetic and a 4096-deep
       queue drain on every image.
 - [ ] (frontier) `frontier_gpu_gate`: 16 GiB VRAM descriptor walk, 8K mode.
