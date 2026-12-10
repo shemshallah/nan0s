@@ -368,8 +368,8 @@ Proof.
       ltac:(unfold tape_lo; lia)).
     exact Hwin0. }
   assert (Hlen0 : List.length regs0 = 16) by reflexivity.
-  refine {| lf_pc := eq_refl;
-            lf_halted := eq_refl;
+  refine {| lf_pc := ltac:(reflexivity);
+            lf_halted := ltac:(reflexivity);
             lf_len := _;
             lf_code := _;
             lf_wf := Hwf4;
