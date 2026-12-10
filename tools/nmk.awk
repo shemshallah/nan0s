@@ -18,7 +18,7 @@ BEGIN {
   for (i=1; i<=nf; i++){ fl=index(FCT[i],"="); FORM[substr(FCT[i],1,fl-1)] = substr(FCT[i],fl+1) }
   delete FCT
   pn["ALWAYS"]=15; pn["NEVER"]=0; pn["EQ"]=4; pn["NE"]=3; pn["LT"]=2; pn["GE"]=5; pn["GT"]=1; pn["LE"]=6; pn["Z"]=4; pn["NZ"]=3
-  for (k in pn) prname[pn[k]] = k
+  split("NEVER LT GT NE EQ GE LE ALWAYS", cn, " "); for (k in cn) prname[pn[cn[k]]] = cn[k]
   for (i=0;i<256;i++){ CHI[i]=sprintf("%c",i); ORDC[sprintf("%c",i)]=i }
   if (CMD=="") die("usage: -v CMD=emit|check <file>")
   if (CMD=="emit") cmd_emit(ARGV[1])

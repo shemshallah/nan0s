@@ -231,20 +231,64 @@ h_cmps:
 h_ld:
  ldr w13, [x21, x10, lsl #2]
  add w13, w13, w11
+ movz x15, #0x43D3, lsl #16
+ ldr w16, [x15, #0x54]
+ cbnz w16, ld_bank
  and w13, w13, w23
  ldr x1, [x19, x13, lsl #3]
+ ubfx x1, x1, #16, #32
+ str w1, [x21, x9, lsl #2]
+ b loop
+ld_bank:
+ cmp w16, #4
+ b.hi trap_a
+ movz w4, #0xFFFF
+ movk w4, #0x7F, lsl #16
+ and w13, w13, w4
+ lsl w16, w16, #26
+ add x16, x19, x16
+ ldr x1, [x16, x13, lsl #3]
  ubfx x1, x1, #16, #32
  str w1, [x21, x9, lsl #2]
  b loop
 h_st:
  ldr w13, [x21, x10, lsl #2]
  add w13, w13, w11
+ movz x15, #0x43D3, lsl #16
+ ldr w16, [x15, #0x54]
+ cbnz w16, st_bank
  and w13, w13, w23
  ldr w2, [x21, x9, lsl #2]
- movz x1, #0x7FF8, lsl #48
- movk x1, #0xF87F
- orr x1, x1, x2, lsl #16
+ ; Replace only the payload: the destination word keeps its class heads,
+ ; exactly like the gold core (which stores 4 bytes at word+2).
+ ldr x1, [x19, x13, lsl #3]
+ movz x3, #0xFFFF
+ movk x3, #0xFFFF, lsl #16
+ lsl x3, x3, #16
+ bic x1, x1, x3
+ lsl x2, x2, #16
+ and x2, x2, x3
+ orr x1, x1, x2
  str x1, [x19, x13, lsl #3]
+ b loop
+st_bank:
+ cmp w16, #4
+ b.hi trap_a
+ movz w4, #0xFFFF
+ movk w4, #0x7F, lsl #16
+ and w13, w13, w4
+ lsl w16, w16, #26
+ add x16, x19, x16
+ ldr w2, [x21, x9, lsl #2]
+ ldr x1, [x16, x13, lsl #3]
+ movz x3, #0xFFFF
+ movk x3, #0xFFFF, lsl #16
+ lsl x3, x3, #16
+ bic x1, x1, x3
+ lsl x2, x2, #16
+ and x2, x2, x3
+ orr x1, x1, x2
+ str x1, [x16, x13, lsl #3]
  b loop
 h_jmp:
  mov w20, w11
@@ -460,9 +504,15 @@ h_stb:
  ubfx w6, w6, #0, #8
  lsl w6, w6, w4
  orr w1, w1, w6
- movz x7, #0x7FF8, lsl #48
- movk x7, #0xF87F
- orr x7, x7, x1, lsl #16
+ ; keep the destination word's heads (payload-only update, as in gold)
+ ldr x7, [x19, x3, lsl #3]
+ movz x8, #0xFFFF
+ movk x8, #0xFFFF, lsl #16
+ lsl x8, x8, #16
+ bic x7, x7, x8
+ lsl x1, x1, #16
+ and x1, x1, x8
+ orr x7, x7, x1
  str x7, [x19, x3, lsl #3]
  b loop
 h_bcopy:
@@ -1189,7 +1239,7 @@ port_out:
  movz w17, #0x4E00
  cmp w13, w17
  b.lo port_out_done
- add w16, w17, #8
+ add w16, w17, #0x1A
  cmp w13, w16
  b.hs port_out_done
  sub w13, w13, w17
@@ -1242,13 +1292,23 @@ port_in:
  movz w17, #0x4E00
  cmp w13, w17
  b.lo port_in_zero
- add w16, w17, #8
+ add w16, w17, #0x1A
  cmp w13, w16
  b.hs port_in_zero
+ ; AP bitmap (0x4E0E) and CPU count (0x4E0F) are 1 on a single-core A64.
+ movz w2, #0x4E0E
+ cmp w13, w2
+ b.eq port_in_one
+ movz w2, #0x4E0F
+ cmp w13, w2
+ b.eq port_in_one
  sub w13, w13, w17
  lsl w13, w13, #2
  add x15, x15, x13
  ldr w14, [x15]
+ b port_in_store
+port_in_one:
+ movz w14, #1
  b port_in_store
 port_in_zero:
  movz w14, #0
@@ -1256,8 +1316,6 @@ port_in_store:
  str w14, [x21, x9, lsl #2]
  b loop
 
-; OUTL a,d: 32-bit port write.  KABI config ports 0x4E00..0x4E07 are kept in
-; host state at 0x43D30000; other ports are ignored for now.
 h_outl:
  ldr w13, [x21, x10, lsl #2]
  ldr w14, [x21, x9, lsl #2]
@@ -1266,7 +1324,7 @@ h_outl:
  movz w17, #0x4E00
  cmp w13, w17
  b.lo outl_done
- add w16, w17, #8
+ add w16, w17, #0x1A
  cmp w13, w16
  b.hs outl_done
  sub w13, w13, w17
@@ -1284,13 +1342,23 @@ h_inl:
  movz w17, #0x4E00
  cmp w13, w17
  b.lo inl_zero
- add w16, w17, #8
+ add w16, w17, #0x1A
  cmp w13, w16
  b.hs inl_zero
+ ; AP bitmap/CPU count read 1 on a single-core A64; other slots are storage.
+ movz w2, #0x4E0E
+ cmp w13, w2
+ b.eq inl_one
+ movz w2, #0x4E0F
+ cmp w13, w2
+ b.eq inl_one
  sub w13, w13, w17
  lsl w13, w13, #2
  add x15, x15, x13
  ldr w14, [x15]
+ b inl_store
+inl_one:
+ movz w14, #1
  b inl_store
 inl_zero:
  movz w14, #0
@@ -1307,7 +1375,7 @@ h_svc:
  cmp w14, w16
  b.eq svc_bad
  cbz w14, svc_bad
- ldr w14, [x15, #32]
+ ldr w14, [x15, #0xE0]
  cbnz w14, svc_bad
  ldr w14, [x15, #4]          ; kframe
  cbz w14, svc_bad
@@ -1373,7 +1441,7 @@ svc_meta:
  bl fw_put
  ; kernel mode on, pc = kentry, r14 = kstack when configured
  movz w16, #1
- str w16, [x15, #32]
+ str w16, [x15, #0xE0]
  ldr w14, [x15, #12]
  cbz w14, svc_nostk
  movz w16, #0xFFFF
@@ -1390,7 +1458,7 @@ svc_bad:
 ; SVCRET: restore the trap frame saved by SVC.
 h_svcret:
  movz x15, #0x43D3, lsl #16
- ldr w14, [x15, #32]
+ ldr w14, [x15, #0xE0]
  cbz w14, svcret_bad
  ldr w14, [x15, #4]
  movz w17, #0
@@ -1431,7 +1499,7 @@ svr_meta:
  str w16, [x21, #4]
 svr_noret:
  movz w16, #0
- str w16, [x15, #32]
+ str w16, [x15, #0xE0]
  b loop
 svcret_bad:
  b trap_o
@@ -1830,6 +1898,12 @@ trap_o:
  movz w0, #0x21
  bl uart_c
  movz w0, #0x4F
+ bl uart_c
+ b trap_pc
+trap_a:
+ movz w0, #0x21
+ bl uart_c
+ movz w0, #0x41
  bl uart_c
  b trap_pc
 ; w0 = value; prints 8 hex digits.  Leaf: no bl, so x30 survives.
