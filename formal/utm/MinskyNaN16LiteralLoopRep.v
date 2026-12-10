@@ -90,7 +90,9 @@ Proof.
               rewrite Nat2N.id.
               assert (HzK : (Z.of_nat (Z.to_nat (z + Z.of_nat K)) =
                   z + Z.of_nat K)%Z) by (apply Z2Nat.id; exact Hz).
-              rewrite HzK. lia.
+              rewrite HzK.
+              replace (z + Z.of_nat K - Z.of_nat K)%Z with z by lia.
+              reflexivity.
            ++ intros i f Hi Hf.
               unfold payload_word.
               change (N.to_nat (word_payload
