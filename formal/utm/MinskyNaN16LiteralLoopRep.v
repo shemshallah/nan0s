@@ -22,7 +22,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralTableLink MinskyNaN16LiteralTapeWindow
   MinskyNaN16LiteralTapeFrame MinskyNaN16LiteralBodyStep
   MinskyNaN16LiteralLoopFrame MinskyNaN16LiteralLoopIter
-  MinskyNaN16LiteralLoopSafe MinskyNaN16Universality.
+  MinskyNaN16LiteralLoopSafe MinskyNaN16LiteralSetup
+  MinskyNaN16Universality.
 
 Definition lp_nstate (L : LPState) (head : nat) : NState :=
   {| n_state := payload_word (mem_get (lp_mem L) action_state_addr);
@@ -139,3 +140,283 @@ Proof.
 Qed.
 
 Print Assumptions body_iters_run_bounded_rep.
+
+(** ** Initial loop frame for an arbitrary loaded window
+
+    [lp_loop_init c K n head] is the Coq-level loop-entry state for a
+    source configuration [c] placed in a [K]-shifted window: pc 32, the
+    loop counter [n], tape window loaded from [c], and the control
+    cells 100/101/102/103 holding state, head, halted=false and the
+    return marker 7.  This is the literal counterpart of
+    [nan16_vm_of_addr]: the initial state from which the safe loop
+    iteration starts. *)
+
+Definition lp_loop_init_mem (c : AddressConfig) (K head : nat) : MemP :=
+  mem_set
+    (mem_set
+      (mem_set
+        (mem_set (lp_mem (lp_load_window c K)) 100
+          (nan_mkwordN (N.of_nat (a_state c)) 10))
+        101 (nan_mkwordN (N.of_nat head) 10))
+      102 (nan_mkwordN 0%N 10))
+    103 (nan_mkwordN 7%N 10).
+
+Definition lp_loop_init_regs (n : nat) : list N :=
+  lset_word
+    (lset_word
+      (lset_word regs0 11 (N.of_nat n))
+      13 1%N)
+    15 (N.of_nat 32).
+
+Definition lp_loop_init (c : AddressConfig) (K n head : nat) : LPState :=
+  {| lp_pc := 32;
+     lp_reg := lp_loop_init_regs n;
+     lp_mem := lp_loop_init_mem c K head;
+     lp_k := 0;
+     lp_halted := false;
+     lp_out := EmptyString |}.
+
+Lemma lp_loop_init_mem_wf :
+  forall c K head, MemP_wf (lp_loop_init_mem c K head).
+Proof.
+  intros c K head. unfold lp_loop_init_mem.
+  apply MemP_wf_mem_set. apply MemP_wf_mem_set.
+  apply MemP_wf_mem_set. apply MemP_wf_mem_set.
+  apply (MemP_wf_lp_load_tape (window_tape c K)).
+Qed.
+
+Lemma load_window_code :
+  forall c K, CodeOKm (lp_mem (lp_load_window c K)).
+Proof.
+  intros c K pc Hpc.
+  rewrite (mem_get_lp_load_window_lt c K pc)
+    by (unfold fixture_tape_base; lia).
+  exact (CodeOKm_reset pc Hpc).
+Qed.
+
+Lemma load_window_table :
+  forall c K i, i < 184 -> TableRowInv (lp_mem (lp_load_window c K)) i.
+Proof.
+  intros c K i Hi f Hf.
+  rewrite (mem_get_lp_load_window_lt c K
+    (fixture_table_base + 8 * i + f))
+    by (unfold fixture_tape_base; lia).
+  exact (reset_table_all i Hi f Hf).
+Qed.
+
+Lemma load_window_windowtape :
+  forall c K,
+    (forall z, a_tape c z < 8) ->
+    WindowTape (lp_mem (lp_load_window c K)) c K.
+Proof.
+  intros c K Hlt8 i Hi.
+  assert (Hb : win_mem c fixture_tape_base K (fixture_tape_base + i) < 2 ^ 32).
+  { unfold win_mem.
+    replace (fixture_tape_base + i - fixture_tape_base)%nat with i by lia.
+    apply Nat.lt_trans with 8.
+    - apply Hlt8.
+    - apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
+  pose proof (lp_load_window_tape c K i Hi Hb) as Hcell.
+  unfold payload_word in Hcell.
+  unfold win_mem in Hcell.
+  replace (fixture_tape_base + i - fixture_tape_base)%nat with i in Hcell by lia.
+  rewrite <- (N2Nat.id (word_payload
+    (mem_get (lp_mem (lp_load_window c K)) (fixture_tape_base + i)))).
+  rewrite Hcell.
+  unfold fixture_tape_base, tape_lo.
+  reflexivity.
+Qed.
+
+Theorem lp_loop_init_loopframe :
+  forall c K n head,
+    a_state c < 23 ->
+    a_halted c = false ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    (forall z, a_tape c z < 8) ->
+    0 < head -> head + 1 < 256 ->
+    LoopFrame (lp_loop_init c K n head) c K n head.
+Proof.
+  intros c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc.
+  set (m0 := lp_mem (lp_load_window c K)).
+  assert (Hwf0 : MemP_wf m0)
+    by (unfold m0; apply (MemP_wf_lp_load_tape (window_tape c K))).
+  assert (Hwf1 : MemP_wf (mem_set m0 100 (nan_mkwordN (N.of_nat (a_state c)) 10)))
+    by (apply MemP_wf_mem_set; exact Hwf0).
+  assert (Hwf2 : MemP_wf (mem_set (mem_set m0 100
+      (nan_mkwordN (N.of_nat (a_state c)) 10)) 101
+      (nan_mkwordN (N.of_nat head) 10)))
+    by (apply MemP_wf_mem_set; exact Hwf1).
+  assert (Hwf3 : MemP_wf (mem_set (mem_set (mem_set m0 100
+      (nan_mkwordN (N.of_nat (a_state c)) 10)) 101
+      (nan_mkwordN (N.of_nat head) 10)) 102 (nan_mkwordN 0%N 10)))
+    by (apply MemP_wf_mem_set; exact Hwf2).
+  assert (Hwf4 : MemP_wf (lp_loop_init_mem c K head))
+    by (unfold lp_loop_init_mem, m0; exact Hwf3).
+  assert (Htable1 : forall i, i < 184 ->
+      TableRowInv (mem_set m0 100 (nan_mkwordN (N.of_nat (a_state c)) 10)) i).
+  { intros i Hi. apply (TableRowInv_mem_set_low m0 i 100
+      (nan_mkwordN (N.of_nat (a_state c)) 10)).
+    - unfold fixture_table_base. lia.
+    - exact Hi.
+    - exact Hwf0.
+    - unfold m0. apply load_window_table. exact Hi. }
+  assert (Htable2 : forall i, i < 184 ->
+      TableRowInv (mem_set (mem_set m0 100
+        (nan_mkwordN (N.of_nat (a_state c)) 10)) 101
+        (nan_mkwordN (N.of_nat head) 10)) i).
+  { intros i Hi. apply (TableRowInv_mem_set_low _ i 101
+      (nan_mkwordN (N.of_nat head) 10)).
+    - unfold fixture_table_base. lia.
+    - exact Hi.
+    - exact Hwf1.
+    - exact (Htable1 i Hi). }
+  assert (Htable3 : forall i, i < 184 ->
+      TableRowInv (mem_set (mem_set (mem_set m0 100
+        (nan_mkwordN (N.of_nat (a_state c)) 10)) 101
+        (nan_mkwordN (N.of_nat head) 10)) 102 (nan_mkwordN 0%N 10)) i).
+  { intros i Hi. apply (TableRowInv_mem_set_low _ i 102 (nan_mkwordN 0%N 10)).
+    - unfold fixture_table_base. lia.
+    - exact Hi.
+    - exact Hwf2.
+    - exact (Htable2 i Hi). }
+  assert (Htable4 : forall i, i < 184 ->
+      TableRowInv (lp_loop_init_mem c K head) i).
+  { intros i Hi. unfold lp_loop_init_mem, m0.
+    apply (TableRowInv_mem_set_low _ i 103 (nan_mkwordN 7%N 10)).
+    - unfold fixture_table_base. lia.
+    - exact Hi.
+    - exact Hwf3.
+    - exact (Htable3 i Hi). }
+  assert (Hr100 : word_payload (mem_get (lp_loop_init_mem c K head) 100) =
+      N.of_nat (a_state c)).
+  { unfold lp_loop_init_mem.
+    rewrite (mem_get_mem_set_neq_all _ 103 (nan_mkwordN 7%N 10) 100 Hwf3)
+      by lia.
+    rewrite (mem_get_mem_set_neq_all _ 102 (nan_mkwordN 0%N 10) 100 Hwf2)
+      by lia.
+    rewrite (mem_get_mem_set_neq_all _ 101 (nan_mkwordN (N.of_nat head) 10)
+      100 Hwf1) by lia.
+    rewrite (mem_get_mem_set_eq m0 100 (nan_mkwordN (N.of_nat (a_state c)) 10)
+      Hwf0 ltac:(lia)).
+    apply nan_mkwordN_payload_small. apply nat_lt_two32_N. lia. }
+  assert (Hr101 : word_payload (mem_get (lp_loop_init_mem c K head) 101) =
+      N.of_nat head).
+  { unfold lp_loop_init_mem.
+    rewrite (mem_get_mem_set_neq_all _ 103 (nan_mkwordN 7%N 10) 101 Hwf3)
+      by lia.
+    rewrite (mem_get_mem_set_neq_all _ 102 (nan_mkwordN 0%N 10) 101 Hwf2)
+      by lia.
+    rewrite (mem_get_mem_set_eq _ 101 (nan_mkwordN (N.of_nat head) 10)
+      Hwf1 ltac:(lia)).
+    apply nan_mkwordN_payload_small. apply nat_lt_two32_N.
+    apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
+  assert (Hr102 : word_payload (mem_get (lp_loop_init_mem c K head) 102) = 0%N).
+  { unfold lp_loop_init_mem.
+    rewrite (mem_get_mem_set_neq_all _ 103 (nan_mkwordN 7%N 10) 102 Hwf3)
+      by lia.
+    rewrite (mem_get_mem_set_eq _ 102 (nan_mkwordN 0%N 10) Hwf2 ltac:(lia)).
+    rewrite nan_mkwordN_payload. reflexivity. }
+  assert (Hr103 : word_payload (mem_get (lp_loop_init_mem c K head) 103) =
+      N.of_nat 7).
+  { unfold lp_loop_init_mem.
+    rewrite (mem_get_mem_set_eq _ 103 (nan_mkwordN 7%N 10) Hwf3 ltac:(lia)).
+    apply nan_mkwordN_payload_small. vm_compute. reflexivity. }
+  assert (Hr99 : word_payload (mem_get (lp_loop_init_mem c K head) 99) =
+      N.of_nat tape_lo).
+  { unfold lp_loop_init_mem.
+    rewrite (mem_get_mem_set_neq_all _ 103 (nan_mkwordN 7%N 10) 99 Hwf3)
+      by lia.
+    rewrite (mem_get_mem_set_neq_all _ 102 (nan_mkwordN 0%N 10) 99 Hwf2)
+      by lia.
+    rewrite (mem_get_mem_set_neq_all _ 101 (nan_mkwordN (N.of_nat head) 10)
+      99 Hwf1) by lia.
+    rewrite (mem_get_mem_set_neq_all m0 100
+      (nan_mkwordN (N.of_nat (a_state c)) 10) 99 Hwf0) by lia.
+    unfold m0.
+    pose proof (tape_base_payload c K) as Ht.
+    unfold S0 in Ht. exact Ht. }
+  assert (Hpad : forall i, i < 73 ->
+      mem_get (lp_loop_init_mem c K head) (1576 + i) =
+      mem_get reset_mem (1576 + i)).
+  { intros i Hi. unfold lp_loop_init_mem.
+    rewrite (mem_get_mem_set_neq_all _ 103 (nan_mkwordN 7%N 10)
+      (1576 + i) Hwf3) by lia.
+    rewrite (mem_get_mem_set_neq_all _ 102 (nan_mkwordN 0%N 10)
+      (1576 + i) Hwf2) by lia.
+    rewrite (mem_get_mem_set_neq_all _ 101 (nan_mkwordN (N.of_nat head) 10)
+      (1576 + i) Hwf1) by lia.
+    rewrite (mem_get_mem_set_neq_all m0 100
+      (nan_mkwordN (N.of_nat (a_state c)) 10) (1576 + i) Hwf0) by lia.
+    unfold m0.
+    rewrite (mem_get_lp_load_window_lt c K (1576 + i))
+      by (unfold fixture_tape_base; lia).
+    reflexivity. }
+  assert (Hwin0 : WindowTape m0 c K)
+    by (unfold m0; apply load_window_windowtape; exact Hlt8).
+  assert (Hwin4 : WindowTape (lp_loop_init_mem c K head) c K).
+  { unfold lp_loop_init_mem.
+    repeat (eapply WindowTape_mem_set_below; try exact Hwf0; try lia;
+      try]
+
+
+    apply Hwin0. }
+  assert (Hlen0 : List.length regs0 = 16) by reflexivity.
+  refine {| lf_pc := eq_refl;
+            lf_halted := eq_refl;
+            lf_len := _;
+            lf_code := _;
+            lf_wf := Hwf4;
+            lf_r11 := _;
+            lf_r13 := _;
+            lf_r0 := _;
+            lf_r15 := _;
+            lf_state := Hst;
+            lf_ahalted := Hhalt;
+            lf_head_eq := Hhead;
+            lf_p100 := _;
+            lf_p101 := _;
+            lf_p99 := _;
+            lf_p103 := _;
+            lf_pad := _;
+            lf_p102 := _;
+            lf_window := Hwin4;
+            lf_table := Htable4;
+            lf_sym := Hlt8;
+            lf_head_bound := ltac:(lia);
+            lf_head_pos := Hpos;
+            lf_head_succ := Hsucc |}.
+  - unfold lp_loop_init, lp_loop_init_regs.
+    repeat rewrite lset_word_length. exact Hlen0.
+  - unfold CodeOK, lp_loop_init. cbn [lp_mem].
+    repeat (eapply CodeOKm_mem_set_data; try lia; try exact Hwf0;
+      try (apply load_window_code)).
+  - unfold lp_loop_init, lp_loop_init_regs.
+    rewrite (lget_regN_lset_word_neq _ 15 (N.of_nat 32) 11 ltac:(lia)).
+    rewrite (lget_regN_lset_word_neq _ 13 1%N 11 ltac:(lia)).
+    rewrite (lget_regN_lset_word_eq regs0 11 (N.of_nat n)).
+    + reflexivity.
+    + rewrite Hlen0. lia.
+  - unfold lp_loop_init, lp_loop_init_regs.
+    rewrite (lget_regN_lset_word_neq _ 15 (N.of_nat 32) 13 ltac:(lia)).
+    rewrite (lget_regN_lset_word_eq _ 13 1%N).
+    + reflexivity.
+    + unfold lp_loop_init, lp_loop_init_regs in *.
+      rewrite lset_word_length. exact (ltac:(rewrite Hlen0; lia)).
+  - unfold lp_loop_init, lp_loop_init_regs.
+    rewrite (lget_regN_lset_word_neq _ 15 (N.of_nat 32) 0 ltac:(lia)).
+    rewrite (lget_regN_lset_word_neq _ 13 1%N 0 ltac:(lia)).
+    rewrite (lget_regN_lset_word_neq _ 11 (N.of_nat n) 0 ltac:(lia)).
+    unfold lget_regN, regs0. cbn. reflexivity.
+  - unfold lp_loop_init, lp_loop_init_regs.
+    rewrite (lget_regN_lset_word_eq _ 15 (N.of_nat 32)).
+    + reflexivity.
+    + repeat rewrite lset_word_length. rewrite Hlen0. lia.
+  - unfold lp_loop_init. cbn [lp_mem]. exact Hr100.
+  - unfold lp_loop_init. cbn [lp_mem]. exact Hr101.
+  - unfold lp_loop_init. cbn [lp_mem]. exact Hr99.
+  - unfold lp_loop_init. cbn [lp_mem]. exact Hr103.
+  - unfold lp_loop_init. cbn [lp_mem]. exact Hpad.
+  - unfold lp_loop_init. cbn [lp_mem]. exact Hr102.
+Qed.
+
+Print Assumptions lp_loop_init_loopframe.
