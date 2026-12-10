@@ -478,6 +478,8 @@ Lemma nstate_window_rep_bounded_read :
 Proof.
   intros table_base base K W c ns Hrep.
   destruct Hrep as [Hs [Hh [Hpos [Hb [_ [_ [Hwin _]]]]]]].
+  assert (Hb' : Z.to_nat (a_head c + Z.of_nat K) < W)
+    by (rewrite <- Hh; exact Hb).
   rewrite Hh.
   replace (base + Z.to_nat (a_head c + Z.of_nat K))
     with (win_addr base K (a_head c)) by reflexivity.
