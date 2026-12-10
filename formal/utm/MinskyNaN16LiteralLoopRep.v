@@ -190,7 +190,7 @@ Lemma load_window_code :
 Proof.
   intros c K pc Hpc.
   rewrite (mem_get_lp_load_window_lt c K pc)
-    by (unfold fixture_tape_base; lia).
+    by (unfold fixture_tape_base, fixture_table_base; lia).
   exact (CodeOKm_reset pc Hpc).
 Qed.
 
@@ -200,7 +200,7 @@ Proof.
   intros c K i Hi f Hf.
   rewrite (mem_get_lp_load_window_lt c K
     (fixture_table_base + 8 * i + f))
-    by (unfold fixture_tape_base; lia).
+    by (unfold fixture_tape_base, fixture_table_base; lia).
   exact (reset_table_all i Hi f Hf).
 Qed.
 
@@ -349,7 +349,7 @@ Proof.
       (nan_mkwordN (N.of_nat (a_state c)) 10) (1576 + i) Hwf0) by lia.
     unfold m0.
     rewrite (mem_get_lp_load_window_lt c K (1576 + i))
-      by (unfold fixture_tape_base; lia).
+      by (unfold fixture_tape_base, fixture_table_base; lia).
     reflexivity. }
   assert (Hwin0 : WindowTape m0 c K)
     by (unfold m0; apply load_window_windowtape; exact Hlt8).
