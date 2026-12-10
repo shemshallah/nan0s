@@ -42,15 +42,6 @@ Definition nstate_window_rep_bounded
      n_mem ns (win_addr base K z) = a_tape c z) /\
   table_mem_at table_base nan16_rows (n_mem ns).
 
-Lemma payload_word_of_nat :
-  forall n : nat,
-    payload_word (nan_mkwordN (N.of_nat n) 10) = n.
-Proof.
-  intro n. unfold payload_word.
-  rewrite (word_payload_nan_mkwordN (N.of_nat n) 10 ltac:(VM_compute; reflexivity)).
-  rewrite Nat2N.id. reflexivity.
-Qed.
-
 Theorem loopframe_nstate_rep_bounded :
   forall L c K head,
     LoopFrame L c K 1 head ->
