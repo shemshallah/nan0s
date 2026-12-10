@@ -1331,6 +1331,32 @@ The canonical constructor form is also instantiated:
 Here the VM witness is the explicit `nan16_vm_of_addr` family, so no
 existential VM or representation hypothesis remains.
 
+## Bounded native representation of literal loops (kernel-checked)
+
+`MinskyNaN16LiteralLoopRep.v` projects a `LoopFrame` to an `NState`:
+
+    lp_nstate L head
+
+and proves the finite-window representation
+
+    loopframe_nstate_rep_bounded :
+      LoopFrame L c K 1 head ->
+      nstate_window_rep_bounded fixture_table_base fixture_tape_base K 256
+        c (lp_nstate L head).
+
+The representation covers the control cells, the 256-cell tape window,
+the halt flags and the 184x8 table.  Composing with the safe iteration:
+
+    body_iters_run_bounded_rep :
+      S n < 2^32 ->
+      LoopFrame L c K (S n) head ->
+      ok_run n c K = true ->
+      exists k X c' head',
+        lp_run k L = X /        LoopFrame X c' K 1 head' /        c' = address_run n address_step_indexed c /        nstate_window_rep_bounded ... c' (lp_nstate X head') /        lp_run_safe k L fixture_prog_full.
+
+This is the literal-to-native bounded-window representation bridge.  The
+remaining gap is extending the window past 256 cells.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
@@ -1356,8 +1382,8 @@ existential VM or representation hypothesis remains.
 - The body-free halted path is now closed (`halted_iter_run`).
 - The bounded-window halting bridge and its unconditional 381/390-step
   corollaries are closed.
-- Compose `body_iters_run_safe` with `bounded_window_bridge` for an
-  arbitrary `ok_run` window, then extend the window beyond 256 cells.
+- Extend `nstate_window_rep_bounded` and `WindowTape` past 256 cells for
+  the unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
