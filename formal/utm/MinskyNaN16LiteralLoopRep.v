@@ -68,7 +68,7 @@ Proof.
   - split.
     + rewrite HheadZ. apply Zle_0_nat.
     + split.
-      * rewrite HheadZ. rewrite Nat2Z.id. exact (lf_head_bound Hfr).
+      * exact (lf_head_bound Hfr).
       * split; [exact Hhalt|].
         split.
         -- change (payload_word (mem_get (lp_mem L) action_halt_addr) =
