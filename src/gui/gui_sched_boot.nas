@@ -603,3 +603,6 @@ n64_bad_msg:
 ; lives above the 64K cart slot; the cart reaches it with far calls.
 .include "../lib/ncc.nas"
 .include "../lib/nixfd_last.nas"
+; script mode lives at the end of the shell region so it cannot
+; shift the addresses of nixsh/ncc/nixfd_last.
+.include "../lib/nixsh_script.nas"

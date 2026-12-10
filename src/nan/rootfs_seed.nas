@@ -50,6 +50,10 @@ rootfs_seed_all:
   SHL r1,r1,2
   LA r2,@rootfs_d11
   CALL @fs_seed
+  LA r1,@rootfs_p12
+  SHL r1,r1,2
+  LA r2,@rootfs_d12
+  CALL @fs_seed
   ADDI r14,r14,-9
   LD r15,r14,0
   RET
@@ -98,6 +102,10 @@ rootfs_p10:
 rootfs_d10:
 .str "int k;\nint main(){\n  float A=0,B=0.3,i,j,z[1760];\n  char b[1760];\n  printf(\"\\x1b[2J\");\n  while(1){\n  memset(b,32,1760);\n  memset(z,0,7040);\n  for(j=0;6.28>j;j+=0.05)\n    for(i=0;6.28>i;i+=0.15){\n      float c=sin(i),d=cos(j),e=sin(A),f=sin(j),g=cos(A),h=d+2,D=1/(c*h*e+f*g+5),l=cos(i),m=cos(B),n=sin(B),t=c*h*g-f*e;\n      int x=40+30*D*(l*h*m-t*n),y=12+15*D*(l*h*n+t*m),o=x+80*y,N=8*((f*e-c*d*g)*m-c*d*e-f*g-l*d*n);\n      if(22>y&&y>0&&x>0&&80>x&&D>z[o]){z[o]=D;b[o]=\".,-~:;=!*#$@\"[N>0?N:0];}\n    }\n  printf(\"\\x1b[H\");\n  for(k=0;1761>k;k++) putchar(k%80?b[k]:10);\n  A+=0.04; B+=0.02;\n  }\n  return 0;\n}\n"
 rootfs_p11:
-.str "/useinc.c"
+.str "/test.nsh"
 rootfs_d11:
+.str "# NANIX script-mode smoke\nname=world\necho hello $name\nif test -e /test.nsh; then\necho if-ok\nelse\necho if-bad\nfi\ni=0\nwhile test $i != 3; do\necho loop $i\ni=3\ndone\nfor x in aa bb; do\necho item $x\ndone\ncase $name in\nworld) echo case-ok ;;\n*) echo case-bad ;;\nesac\ngreet() {\necho from-func\n}\ngreet\necho script-done\nn=2\nif test $n = 1; then\necho elif-one\nelif test $n = 2; then\necho elif-two\nelif test $n = 3; then\necho elif-three\nelse\necho elif-else\nfi\n"
+rootfs_p12:
+.str "/useinc.c"
+rootfs_d12:
 .str "#include \"/inc.h\"\nint main(void){ printf(\"%d\\n\", add(20,22)); return 0; }\n"
