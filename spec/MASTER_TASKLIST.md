@@ -1513,6 +1513,6 @@ shim differing.  Track:
       `BOOL.n` as the 32-lane lattice step, and `nan_lattice_gate` covering
       every predicate over flags 0/1/2, BOOL AND/OR/XOR, NaN quieting and the
       IEEE-754 unpack of all 16 class words.
-- [ ] (lattice) header-only `FLIP` op and a dedicated `LSTEP` alias if a
-      workload needs them; rebuild the i386 core from source so its predicate
-      path matches (it still uses compare chains).
+- [ ] (lattice) header-only `FLIP` and a data-word `LSTEP` op (word-class
+      access; see spec/NAN_LATTICE.md section 8 for the op contract), then
+      rebuild the i386 core from source so its predicate path matches.

@@ -184,3 +184,27 @@ needs to hand a word to native double code, restrict it to classes 8..15.
 - Predicate evaluation is already the lattice's `shrx`: the A64 core does
   `lsr w13, w15, w22` and the C oracle selects the truth-table bit the same
   way.  The i386 blob still uses compare chains and has no source.
+
+## 8. Remaining silicon, precisely
+
+The lattice's two data-word operations cannot be expressed by guest code
+alone, because a NaN16 word's class lives in the heads while guest registers
+hold only the 32-bit payload:
+
+- `BSWAPM` swaps a word in memory (heads exchange, payload bytes reverse),
+  so it can move the far head into the near position, and `LDN` then reads
+  that head as payload.  That is enough to *inspect* a data word's function,
+  but not to evaluate it without a loop of dynamic shifts (`SHR` takes imm5
+  only).
+- A header-only `FLIP` (swap the two class nibbles, payload untouched) needs
+  the same word access and is cleaner as a native op.
+- `LSTEP` (`f = (n >> 2a+b) & 1` with `n` taken from the *data word*'s class)
+  likewise belongs in the core; `BOOL.n` already does the 32-lane version
+  with `n` from the instruction.
+
+Recommended order: (1) native `FLIP` (header-only, one word, no new state),
+(2) native `LSTEP` (reads the word's nibble, two low bits in, one bit out),
+(3) keep `BOOL.n` as the vectorised form.  Both new ops are small additions
+to the same optab/table slots in every core and need the same cross-toolchain
+step (assembler mnemonic tables, C oracle, x64 body, A64 core, n16i, disasm,
+gate), which is why they are not landed in this pass.
