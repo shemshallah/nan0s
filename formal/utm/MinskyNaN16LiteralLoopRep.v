@@ -440,3 +440,30 @@ Proof.
 Qed.
 
 Print Assumptions lp_loop_init_loopframe.
+
+(** ** Running the literal loop from the initial frame *)
+
+Theorem lp_loop_init_run_bounded_rep :
+  forall c K n head,
+    a_state c < 23 ->
+    a_halted c = false ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    (forall z, a_tape c z < 8) ->
+    0 < head -> head + 1 < 256 ->
+    S n < 2 ^ 32 ->
+    ok_run n c K = true ->
+    exists k X c' head',
+      lp_run k (lp_loop_init c K (S n) head) = X /\
+      LoopFrame X c' K 1 head' /\
+      c' = address_run n address_step_indexed c /\
+      nstate_window_rep_bounded fixture_table_base fixture_tape_base K 256
+        c' (lp_nstate X head') /\
+      lp_run_safe k (lp_loop_init c K (S n) head) fixture_prog_full.
+Proof.
+  intros c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc Hlt Hok.
+  apply (body_iters_run_bounded_rep (lp_loop_init c K (S n) head) c K n head
+    Hlt Hok).
+  apply lp_loop_init_loopframe; assumption.
+Qed.
+
+Print Assumptions lp_loop_init_run_bounded_rep.
