@@ -291,7 +291,7 @@ Proof.
     - exact (Htable3 i Hi). }
   assert (Hr100 : word_payload (mem_get (lp_loop_init_mem c K head) 100) =
       N.of_nat (a_state c)).
-  { unfold lp_loop_init_mem.
+  { unfold lp_loop_init_mem. fold m0.
     rewrite (mem_get_mem_set_neq_all _ 103 (nan_mkwordN 7%N 10) 100 Hwf3)
       by lia.
     rewrite (mem_get_mem_set_neq_all _ 102 (nan_mkwordN 0%N 10) 100 Hwf2)
@@ -303,7 +303,7 @@ Proof.
     apply nan_mkwordN_payload_small. apply nat_lt_two32_N. lia. }
   assert (Hr101 : word_payload (mem_get (lp_loop_init_mem c K head) 101) =
       N.of_nat head).
-  { unfold lp_loop_init_mem.
+  { unfold lp_loop_init_mem. fold m0.
     rewrite (mem_get_mem_set_neq_all _ 103 (nan_mkwordN 7%N 10) 101 Hwf3)
       by lia.
     rewrite (mem_get_mem_set_neq_all _ 102 (nan_mkwordN 0%N 10) 101 Hwf2)
@@ -313,19 +313,19 @@ Proof.
     apply nan_mkwordN_payload_small. apply nat_lt_two32_N.
     apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
   assert (Hr102 : word_payload (mem_get (lp_loop_init_mem c K head) 102) = 0%N).
-  { unfold lp_loop_init_mem.
+  { unfold lp_loop_init_mem. fold m0.
     rewrite (mem_get_mem_set_neq_all _ 103 (nan_mkwordN 7%N 10) 102 Hwf3)
       by lia.
     rewrite (mem_get_mem_set_eq _ 102 (nan_mkwordN 0%N 10) Hwf2 ltac:(lia)).
     rewrite nan_mkwordN_payload. reflexivity. }
   assert (Hr103 : word_payload (mem_get (lp_loop_init_mem c K head) 103) =
       N.of_nat 7).
-  { unfold lp_loop_init_mem.
+  { unfold lp_loop_init_mem. fold m0.
     rewrite (mem_get_mem_set_eq _ 103 (nan_mkwordN 7%N 10) Hwf3 ltac:(lia)).
     apply nan_mkwordN_payload_small. vm_compute. reflexivity. }
   assert (Hr99 : word_payload (mem_get (lp_loop_init_mem c K head) 99) =
       N.of_nat tape_lo).
-  { unfold lp_loop_init_mem.
+  { unfold lp_loop_init_mem. fold m0.
     rewrite (mem_get_mem_set_neq_all _ 103 (nan_mkwordN 7%N 10) 99 Hwf3)
       by lia.
     rewrite (mem_get_mem_set_neq_all _ 102 (nan_mkwordN 0%N 10) 99 Hwf2)
@@ -340,7 +340,7 @@ Proof.
   assert (Hpad : forall i, i < 73 ->
       mem_get (lp_loop_init_mem c K head) (1576 + i) =
       mem_get reset_mem (1576 + i)).
-  { intros i Hi. unfold lp_loop_init_mem.
+  { intros i Hi. unfold lp_loop_init_mem. fold m0.
     rewrite (mem_get_mem_set_neq_all _ 103 (nan_mkwordN 7%N 10)
       (1576 + i) Hwf3) by lia.
     rewrite (mem_get_mem_set_neq_all _ 102 (nan_mkwordN 0%N 10)
