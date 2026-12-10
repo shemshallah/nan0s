@@ -300,7 +300,7 @@ Proof.
       100 Hwf1) by lia.
     rewrite (mem_get_mem_set_eq m0 100 (nan_mkwordN (N.of_nat (a_state c)) 10)
       Hwf0 ltac:(lia)).
-    apply nan_mkwordN_payload_small. apply nat_lt_two32_N. lia. }
+    apply nan_mkwordN_payload_small. apply nat_lt_two32_N. apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
   assert (Hr101 : word_payload (mem_get (lp_loop_init_mem c K head) 101) =
       N.of_nat head).
   { unfold lp_loop_init_mem. fold m0.
