@@ -468,3 +468,98 @@ Proof.
 Qed.
 
 Print Assumptions lp_loop_init_run_bounded_rep.
+
+(** ** Reading and scanning from a bounded representation *)
+
+Lemma nstate_window_rep_bounded_read :
+  forall table_base base K W c ns,
+    nstate_window_rep_bounded table_base base K W c ns ->
+    n_mem ns (base + n_head ns) = a_tape c (a_head c).
+Proof.
+  intros table_base base K W c ns Hrep.
+  destruct Hrep as [Hs [Hh [Hpos [Hb [_ [_ [Hwin _]]]]]]].
+  rewrite Hh.
+  replace (base + Z.to_nat (a_head c + Z.of_nat K))
+    with (win_addr base K (a_head c)) by reflexivity.
+  apply Hwin; assumption.
+Qed.
+
+Lemma bounded_rep_scan_agrees :
+  forall table_base base K W c ns rows,
+    nstate_window_rep_bounded table_base base K W c ns ->
+    scan_index_from 0 (n_state ns) (n_mem ns (base + n_head ns)) rows =
+    scan_index_from 0 (a_state c) (a_tape c (a_head c)) rows.
+Proof.
+  intros table_base base K W c ns rows Hrep.
+  pose proof (nstate_window_rep_bounded_read
+    table_base base K W c ns Hrep) as Hread.
+  destruct Hrep as [Hs _].
+  rewrite Hs, Hread. reflexivity.
+Qed.
+
+(** ** Full versus bounded representations *)
+
+Lemma nstate_window_rep_bounded_of_full :
+  forall table_base base K W c ns,
+    nstate_window_rep table_base base K c ns ->
+    n_head ns < W ->
+    nstate_window_rep_bounded table_base base K W c ns.
+Proof.
+  intros table_base base K W c ns Hrep Hb.
+  destruct Hrep as [Hs [Hh [Hpos [Hnh [Hhcell [Hwin Htab]]]]]].
+  unfold nstate_window_rep_bounded.
+  split; [exact Hs|]. split; [exact Hh|].
+  split; [exact Hpos|]. split; [exact Hb|].
+  split; [exact Hnh|]. split; [exact Hhcell|].
+  split.
+  - intros z Hz _. apply Hwin. exact Hz.
+  - exact Htab.
+Qed.
+
+Lemma nstate_window_rep_of_bounded_coverage :
+  forall table_base base K W c ns,
+    nstate_window_rep_bounded table_base base K W c ns ->
+    (forall z : Z, (0 <= z + Z.of_nat K)%Z ->
+       Z.to_nat (z + Z.of_nat K) < W) ->
+    nstate_window_rep table_base base K c ns.
+Proof.
+  intros table_base base K W c ns Hrep Hcov.
+  destruct Hrep as [Hs [Hh [Hpos [_ [Hnh [Hhcell [Hwin Htab]]]]]]].
+  unfold nstate_window_rep.
+  split; [exact Hs|]. split; [exact Hh|].
+  split; [exact Hpos|]. split; [exact Hnh|].
+  split; [exact Hhcell|]. split.
+  - intros z Hz. apply Hwin; [exact Hz|apply Hcov; exact Hz].
+  - exact Htab.
+Qed.
+
+(** ** The halted native step preserves the bounded representation *)
+
+Lemma nstep_halted_bounded_rep :
+  forall table_base base K W c ns,
+    nstate_window_rep_bounded table_base base K W c ns ->
+    a_halted c = true ->
+    nstate_window_rep_bounded table_base base K W c
+      (nstep nan16_rows table_base base ns).
+Proof.
+  intros table_base base K W c ns Hrep Hhalt.
+  assert (Hnh1 : n_halt ns = 1).
+  { destruct Hrep as [_ [_ [_ [_ [Hnh _]]]]].
+    rewrite Hnh, Hhalt. reflexivity. }
+  assert (Hstep : nstep nan16_rows table_base base ns = ns).
+  { unfold nstep. rewrite Hnh1. reflexivity. }
+  rewrite Hstep. exact Hrep.
+Qed.
+
+Lemma address_step_halted_bounded :
+  forall lookup c, a_halted c = true ->
+    address_step_with lookup c = c.
+Proof.
+  intros lookup c Hhalt. unfold address_step_with. rewrite Hhalt. reflexivity.
+Qed.
+
+Print Assumptions nstate_window_rep_bounded_read.
+Print Assumptions bounded_rep_scan_agrees.
+Print Assumptions nstate_window_rep_bounded_of_full.
+Print Assumptions nstate_window_rep_of_bounded_coverage.
+Print Assumptions nstep_halted_bounded_rep.
