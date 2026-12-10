@@ -1318,6 +1318,232 @@ cpuid_sel:
  ldr w16, [x15]
  str w16, [x21, x9, lsl #2]
  b loop
+
+; FTANH d,a: tanhf.  NaN quiets; |x|>9 (incl. inf) saturates to +-1 in f32.
+h_ftanh:
+ ldr w13, [x21, x10, lsl #2]
+ ; NaN check: exp==0xFF and mantissa!=0
+ movz w17, #0x0000
+ movk w17, #0x7F80, lsl #16
+ and w17, w13, w17
+ movz w18, #0x0000
+ movk w18, #0x7F80, lsl #16
+ cmp w17, w18
+ b.ne tanh_main
+ movz w17, #0xFFFF
+ movk w17, #0x007F, lsl #16
+ and w17, w13, w17
+ cbnz w17, tanh_nan
+tanh_main:
+ .word 0x1E2701A0          ; fmov s0,w13
+ ; s0 > 9 -> +1
+ movz w2, #0x0000
+ movk w2, #0x4110, lsl #16
+ .word 0x1E270044          ; fmov s4,w2
+ .word 0x1E242000          ; fcmp s0,s4
+ cset w3, gt
+ cbnz w3, tanh_plus1
+ ; s0 < -9 -> -1
+ movz w2, #0x0000
+ movk w2, #0xC110, lsl #16
+ .word 0x1E270044
+ .word 0x1E242000
+ cset w3, lt
+ cbnz w3, tanh_minus1
+ ; s0 = 2*s0
+ movz w2, #0x0000
+ movk w2, #0x4000, lsl #16
+ .word 0x1E270044
+ .word 0x1E240800          ; fmul s0,s0,s4
+ ; clamp x to [-88, 88]
+ movz w2, #0x0000
+ movk w2, #0x42B0, lsl #16
+ .word 0x1E270044          ; fmov s4,w2
+ .word 0x1E245800          ; fmin s0,s0,s4
+ movz w2, #0x0000
+ movk w2, #0xC2B0, lsl #16
+ .word 0x1E270044
+ .word 0x1E244800          ; fmax s0,s0,s4
+ ; k = round(x*log2e)
+ movz w2, #0xAA3B
+ movk w2, #0x3FB8, lsl #16
+ .word 0x1E270044
+ .word 0x1E240801          ; fmul s1,s0,s4
+ .word 0x1E244021          ; frintn s1,s1
+ ; r = x - k*ln2
+ movz w2, #0x7218
+ movk w2, #0x3F31, lsl #16
+ .word 0x1E270044
+ .word 0x1E240822          ; fmul s2,s1,s4
+ .word 0x1E223802          ; fsub s2,s0,s2
+ ; 2^k
+ .word 0x1E380022          ; fcvtzs w2,s1
+ add w2, w2, #127
+ lsl w2, w2, #23
+ .word 0x1E270043          ; fmov s3,w2
+ ; p = ((((((c6*r+c5)*r+c4)*r+c3)*r+c2)*r+c1)*r+c0)
+ movz w2, #0x0B61
+ movk w2, #0x3AB6, lsl #16
+ .word 0x1E270045          ; fmov s5,w2
+ movz w2, #0x8889
+ movk w2, #0x3C08, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5          ; fmadd s5,s5,s2,s4
+ movz w2, #0xAAAB
+ movk w2, #0x3D2A, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ movz w2, #0xAAAB
+ movk w2, #0x3E2A, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ movz w2, #0x0000
+ movk w2, #0x3F00, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ movz w2, #0x0000
+ movk w2, #0x3F80, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ .word 0x1F0210A5          ; c0 = 1.0, s4 still 1.0
+ .word 0x1E2308A5          ; fmul s5,s5,s3
+ ; s5 = exp(2x); tanh = (s5-1)/(s5+1)
+ movz w2, #0x0000
+ movk w2, #0x3F80, lsl #16
+ .word 0x1E270044          ; fmov s4,w2 (1.0)
+ .word 0x1E2438A0          ; fsub s0,s5,s4
+ .word 0x1E2428A1          ; fadd s1,s5,s4
+ .word 0x1E211800          ; fdiv s0,s0,s1
+ .word 0x1E260002          ; fmov w2,s0
+ b tanh_store
+tanh_plus1:
+ movz w2, #0x0000
+ movk w2, #0x3F80, lsl #16
+ b tanh_store
+tanh_minus1:
+ movz w2, #0x0000
+ movk w2, #0xBF80, lsl #16
+ b tanh_store
+tanh_nan:
+ movz w2, #0x0000
+ movk w2, #0x0040, lsl #16
+ orr w2, w13, w2
+tanh_store:
+ str w2, [x21, x9, lsl #2]
+ movz w22, #0
+ b loop
+
+; FLOG d,a: logf.  NaN quiets; log(+-0)=-inf; log(negative)=qNaN.
+h_flog:
+ ldr w13, [x21, x10, lsl #2]
+ movz w17, #0x0000
+ movk w17, #0x7F80, lsl #16
+ and w17, w13, w17
+ movz w18, #0x0000
+ movk w18, #0x7F80, lsl #16
+ cmp w17, w18
+ b.ne flog_sign
+ movz w17, #0xFFFF
+ movk w17, #0x007F, lsl #16
+ and w17, w13, w17
+ cbnz w17, flog_nan
+flog_sign:
+ movz w17, #0xFFFF
+ movk w17, #0x7FFF, lsl #16
+ and w17, w13, w17
+ cbnz w17, flog_negchk
+ movz w2, #0x0000
+ movk w2, #0xFF80, lsl #16
+ b flog_store
+flog_negchk:
+ lsr w17, w13, #31
+ cbz w17, flog_main
+ movz w2, #0x0000
+ movk w2, #0x7FC0, lsl #16
+ b flog_store
+flog_nan:
+ movz w2, #0x0000
+ movk w2, #0x0040, lsl #16
+ orr w2, w13, w2
+ b flog_store
+flog_main:
+ ; e = ((bits>>23)&0xFF)-127 in w16; f bits = (bits & 0x807FFFFF)|0x3F800000 in w17
+ lsr w16, w13, #23
+ ubfx w16, w16, #0, #8
+ sub w16, w16, #127
+ movz w17, #0xFFFF
+ movk w17, #0x807F, lsl #16
+ and w17, w13, w17
+ movz w18, #0x0000
+ movk w18, #0x3F80, lsl #16
+ orr w17, w17, w18
+ .word 0x1E2701A0          ; fmov s0,w17 (f in [1,2))
+ ; if f > sqrt2: f *= 0.5, e++
+ movz w2, #0x04F3
+ movk w2, #0x3FB5, lsl #16
+ .word 0x1E270044          ; fmov s4,w2 (sqrt2)
+ .word 0x1E242000          ; fcmp s0,s4
+ cset w3, gt
+ cbz w3, flog_t
+ movz w2, #0x0000
+ movk w2, #0x3F00, lsl #16
+ .word 0x1E270044          ; fmov s4,w2 (0.5)
+ .word 0x1E240800          ; fmul s0,s0,s4
+ add w16, w16, #1
+flog_t:
+ ; s4 = 1.0; s0 = (f-1)/(f+1) = t
+ movz w2, #0x0000
+ movk w2, #0x3F80, lsl #16
+ .word 0x1E270044          ; fmov s4,w2 (1.0)
+ .word 0x1E243801          ; fsub s1,s0,s4
+ .word 0x1E242802          ; fadd s2,s0,s4
+ .word 0x1E221820          ; fdiv s0,s1,s2
+ ; s2 = t*t (u)
+ .word 0x1E200802          ; fmul s2,s0,s0
+ ; acc s5 = 1/11; Horner with u up to 1
+ movz w2, #0x2E8C
+ movk w2, #0x3DBA, lsl #16
+ .word 0x1E270045          ; fmov s5,w2
+ movz w2, #0x8E39
+ movk w2, #0x3DE3, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5          ; fmadd s5,s5,s2,s4
+ movz w2, #0x4925
+ movk w2, #0x3E12, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ movz w2, #0xCCCD
+ movk w2, #0x3E4C, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ movz w2, #0xAAAB
+ movk w2, #0x3EAA, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ movz w2, #0x0000
+ movk w2, #0x3F80, lsl #16
+ .word 0x1E270044
+ .word 0x1F0210A5
+ ; acc *= t ; ln(f) = 2*acc
+ .word 0x1E2008A5          ; fmul s5,s5,s0
+ movz w2, #0x0000
+ movk w2, #0x4000, lsl #16
+ .word 0x1E270044          ; fmov s4,w2 (2.0)
+ .word 0x1E2408A5          ; fmul s5,s5,s4
+ ; s1 = e * ln2
+ .word 0x1E220201          ; scvtf s1,w16
+ movz w2, #0x7218
+ movk w2, #0x3F31, lsl #16
+ .word 0x1E270044          ; fmov s4,w2 (ln2)
+ .word 0x1E240821          ; fmul s1,s1,s4
+ ; s0 = ln(f) + e*ln2
+ .word 0x1E2128A0          ; fadd s0,s5,s1
+ .word 0x1E260002          ; fmov w2,s0
+flog_store:
+ str w2, [x21, x9, lsl #2]
+ movz w22, #0
+ b loop
+
 h_cvtif:
  ldr w13, [x21, x10, lsl #2]
  .word 0x1E2201A0
@@ -1501,8 +1727,8 @@ optab:
  b h_cpuid
  b h_rdtsc
  b h_fexp
- b trap_o
- b trap_o
+ b h_ftanh
+ b h_flog
  b trap_o
  b trap_o
  b trap_o
