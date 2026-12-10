@@ -14,7 +14,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralLoader MinskyNaN16LiteralStaticSafety
   MinskyNaN16RunConcrete MinskyNaN16Run MinskyNaN16Action MinskyNaN16StepSpec
   MinskyAddressRefinement MinskyNaN16Window MinskyNaN16AddressStep
-  MinskyNaN16LiteralValue MinskyTableData MinskyTable
+  MinskyNaN16LiteralValue MinskyTableData MinskyTable MinskyNaN16Lookup
   MinskyNaN16LiteralScan MinskyNaN16LiteralLoopControl
   MinskyNaN16LiteralActionPrelude MinskyNaN16LiteralStepPrelude
   MinskyNaN16LiteralScanGeneric MinskyNaN16LiteralBody
