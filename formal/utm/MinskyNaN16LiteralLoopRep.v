@@ -11,7 +11,8 @@ Open Scope nat_scope.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralDecode MinskyNaN16LiteralBridge MinskyNaN16LiteralMemory
-  MinskyNaN16LiteralStepBridge MinskyNaN16LiteralStaticSafety
+  MinskyNaN16LiteralPuts MinskyNaN16LiteralStepBridge
+  MinskyNaN16LiteralStaticSafety
   MinskyNaN16RunConcrete MinskyNaN16Run MinskyNaN16Action MinskyNaN16StepSpec
   MinskyAddressRefinement MinskyNaN16Window MinskyNaN16AddressStep
   MinskyNaN16LiteralValue MinskyTableData MinskyTable MinskyNaN16Lookup
