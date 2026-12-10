@@ -220,10 +220,12 @@ Proof.
   unfold payload_word in Hcell.
   unfold win_mem in Hcell.
   replace (fixture_tape_base + i - fixture_tape_base)%nat with i in Hcell by lia.
+  change (word_payload
+    (mem_get (lp_mem (lp_load_window c K)) (fixture_tape_base + i)) =
+    N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K)%Z)).
   rewrite <- (N2Nat.id (word_payload
     (mem_get (lp_mem (lp_load_window c K)) (fixture_tape_base + i)))).
   rewrite Hcell.
-  unfold fixture_tape_base, tape_lo.
   reflexivity.
 Qed.
 
