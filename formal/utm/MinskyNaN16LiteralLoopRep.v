@@ -128,7 +128,7 @@ Theorem body_iters_run_bounded_rep :
       lp_run_safe k L fixture_prog_full.
 Proof.
   intros L c K n head Hlt Hfr Hok.
-  destruct (body_iters_run_safe L c K n head Hlt Hfr Hok)
+  destruct (body_iters_run_safe n L c K head Hlt Hfr Hok)
     as [k [X [c' [head' [Hrun [Hfr' [Hc' Hsafe]]]]]]].
   exists k, X, c', head'. split; [exact Hrun|].
   split; [exact Hfr'|].
