@@ -11,11 +11,12 @@ trap 'rm -rf "$T"' EXIT
 GUI_W=${WASM64_GUI_W:-1024} GUI_H=${WASM64_GUI_H:-768} GUI_RAMFS=${WASM64_RAMFS:-0} GUI_TERM_OVERLAY=${WASM64_TERM_OVERLAY:-0} sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas > "$T/gui_base.nan" 2> "$T/emit.err" || { cat "$T/emit.err"; exit 1; }
 cat "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err")
-# One guest code stream; patch only the per-image core policy word.
-sh tools/guest_cfg.sh "$T/gui_base.nan" 3 "$T/gui.nan"
+# One guest code stream; the per-image core policy word is set in NaN after
+# packing (tools/cfgpatch.sh), before the manifest is signed.
 [ "$WORDS" -gt 0 ] && [ "$WORDS" -lt 4000000 ]
 sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
-  -v GUEST="$T/gui.nan" -v CARTS=/dev/null -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin"
+  -v GUEST="$T/gui_base.nan" -v CARTS=/dev/null -v OUTB="$T/boot.bin" -v OUTG="$T/guest_raw.bin"
+sh tools/cfgpatch.sh "$T/guest_raw.bin" 3 "$T/guest.bin"
 cat "$T/boot.bin" "$T/guest.bin" > "$T/system.img"
 sz=$(wc -c < "$T/system.img")
 truncate -s $(((sz + 511) / 512 * 512)) "$T/system.img"

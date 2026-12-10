@@ -1,6 +1,7 @@
 ; cfgpatch2_run.nas - set the core policy word (760) to 2, in NaN.
-; The C oracle (and mkimg) address guest payload bytes 4 per word: a guest
-; loaded with --load-bytes 0x400000 starts at word 0x400000>>2 = 0x100000.
+; The guest image is a byte stream: 8 bytes per word, payload byte 0 of word
+; W at stream byte W*8+2.  Byte space (STB) addresses 4 payload bytes per
+; word, so this patches both the C oracle and the native cores.
 .org 0
 JMP @main
 .org 0x1000
@@ -9,8 +10,6 @@ main:
   LA r14,0x80000
   MOVI r2,2
   LA r3,0x400000
-  SHR r3,r3,2
-  MOVI r4,1520
-  ADD r3,r3,r4
-  ST r2,r3,0
+  ADDI r3,r3,6082
+  STB r2,r3,0
   HALT
