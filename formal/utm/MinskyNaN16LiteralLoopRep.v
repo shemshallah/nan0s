@@ -410,24 +410,24 @@ Proof.
             lf_head_succ := Hsucc |}.
   - unfold lp_loop_init, lp_loop_init_regs.
     repeat rewrite lset_word_length. exact Hlen0.
-  - unfold lp_loop_init, lp_loop_init_regs.
+  - unfold lp_loop_init, lp_loop_init_regs. cbn [lp_reg].
     rewrite (lget_regN_lset_word_neq _ 15 (N.of_nat 32) 11 ltac:(lia)).
     rewrite (lget_regN_lset_word_neq _ 13 1%N 11 ltac:(lia)).
     rewrite (lget_regN_lset_word_eq regs0 11 (N.of_nat n)).
     + reflexivity.
     + rewrite Hlen0. lia.
-  - unfold lp_loop_init, lp_loop_init_regs.
+  - unfold lp_loop_init, lp_loop_init_regs. cbn [lp_reg].
     rewrite (lget_regN_lset_word_neq _ 15 (N.of_nat 32) 13 ltac:(lia)).
     rewrite (lget_regN_lset_word_eq _ 13 1%N).
     + reflexivity.
     + unfold lp_loop_init, lp_loop_init_regs in *.
       rewrite lset_word_length. exact (ltac:(rewrite Hlen0; lia)).
-  - unfold lp_loop_init, lp_loop_init_regs.
+  - unfold lp_loop_init, lp_loop_init_regs. cbn [lp_reg].
     rewrite (lget_regN_lset_word_neq _ 15 (N.of_nat 32) 0 ltac:(lia)).
     rewrite (lget_regN_lset_word_neq _ 13 1%N 0 ltac:(lia)).
     rewrite (lget_regN_lset_word_neq _ 11 (N.of_nat n) 0 ltac:(lia)).
     unfold lget_regN, regs0. cbn. reflexivity.
-  - unfold lp_loop_init, lp_loop_init_regs.
+  - unfold lp_loop_init, lp_loop_init_regs. cbn [lp_reg].
     rewrite (lget_regN_lset_word_eq _ 15 (N.of_nat 32)).
     + reflexivity.
     + repeat rewrite lset_word_length. rewrite Hlen0. lia.
