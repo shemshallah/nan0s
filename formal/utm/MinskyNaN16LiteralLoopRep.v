@@ -5,7 +5,7 @@
     version of [nstate_window_rep].  This is the representation bridge
     consumed by the bounded-window universality lift. *)
 
-From Coq Require Import List Arith Bool Lia NArith ZArith.
+From Coq Require Import List Arith Bool Lia NArith ZArith String.
 Import ListNotations.
 Open Scope nat_scope.
 
