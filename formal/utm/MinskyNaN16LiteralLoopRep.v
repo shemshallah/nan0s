@@ -97,10 +97,12 @@ Proof.
     change (N.to_nat (word_payload
       (mem_get (lp_mem L) (fixture_table_base + 8 * i + f))) =
       nth f (nth i nan16_rows []) 0).
-    assert (Hi184 : i < 184) by (rewrite <- nan16_rows_length; exact Hi).
+    assert (Hi184 : i < 184).
+    { rewrite <- nan16_rows_length. exact Hi. }
     rewrite (lf_table Hfr i Hi184).
     rewrite Nat2N.id.
-    rewrite (fixture_table_eq_nan16_rows). reflexivity. }
+    rewrite (fixture_table_eq_nan16_rows).
+    reflexivity. }
   unfold nstate_window_rep_bounded, lp_nstate. cbn.
   repeat split; assumption.
 Qed.
