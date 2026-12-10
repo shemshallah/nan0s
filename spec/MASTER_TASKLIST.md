@@ -1482,3 +1482,27 @@ oracle (stage 1/2/4 bit-exact, top-1 260).  Portable C VM has `CODELEN`/`EXECN`.
 
 Order: scalar parity -> metadata graph -> loader/plan -> tokenizer ->
 nanix hosting -> sampler -> KV -> verification.
+
+## Frontier capacity parity (all images)
+
+The capacity contract is `spec/FRONTIER_CAPACITY.md`: 4096 logical CPUs, 1 TiB
+RAM (4 GiB on i386), 2^64 guest address space with ADDRH/ADDRX windows, 16 TiB
+NPAF storage with a 4096-deep queue, 16 GiB VRAM and 8K scanout, 65536
+processes, 4096 threads per process, 1 TiB tensor/KV arena.  GOLD is whichever
+image is farthest along (x86_64 today); every other image must reach the same
+capability at equal or greater capacity, with only the native core and boot
+shim differing.  Track:
+
+- [ ] (frontier) Publish the capacity table in a fixed guest word block and
+      add `frontier_capacity_gate` comparing every image against the contract.
+- [ ] (frontier) `frontier_cpu_gate`: 4096-core histogram plus real 4/64/256
+      core boots where the emulator permits (x86 x2APIC, A64 PSCI, RV64 HSM).
+- [ ] (frontier) `frontier_mem_gate`: 1 TiB word arithmetic, ADDRH/ADDRX
+      windows on x64/A64, PAE 4 GiB on i386 (retire the `!A` trap).
+- [ ] (frontier) `frontier_store_gate`: 16 TiB LBA arithmetic and a 4096-deep
+      queue drain on every image.
+- [ ] (frontier) `frontier_gpu_gate`: 16 GiB VRAM descriptor walk, 8K mode.
+- [ ] (frontier) `frontier_proc_gate`: 65536 processes, 4096 threads, 1024 fds.
+- [ ] (frontier) `frontier_model_gate`: SmolLM2-135M Q4_0 on i386, x64, A64.
+- [ ] (i386) Recover or rebuild the native core from source (the hex blob is
+      not maintainable) before any frontier capability work.
