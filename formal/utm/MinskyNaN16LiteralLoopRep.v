@@ -64,7 +64,7 @@ Proof.
     rewrite (lf_p102 Hfr), (lf_ahalted Hfr). reflexivity. }
   split; [exact Hstate|].
   split.
-  - rewrite HheadZ. apply Nat2Z.id.
+  - rewrite HheadZ. symmetry. apply Nat2Z.id.
   - split.
     + rewrite HheadZ. apply Zle_0_nat.
     + split.
