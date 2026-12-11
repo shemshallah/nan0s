@@ -1248,7 +1248,7 @@ Proof.
       * apply in_app_or in Hx. destruct Hx as [Hx | Hx].
         -- apply in_map_iff in Hx. destruct Hx as [b [Hb _]].
            rewrite <- Hb. apply source_bit_lt8.
-        -- simpl in Hx. destruct Hx as [-> | []]. apply source_bit_lt8.
+        -- simpl in Hx. destruct Hx as [Heq | []]. rewrite <- Heq. apply source_bit_lt8.
     + destruct rest as [|r2 rest'].
       * cbn in Hx. contradiction.
       * cbn in Hx. simpl in Hx.
