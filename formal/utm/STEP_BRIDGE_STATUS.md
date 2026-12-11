@@ -1456,6 +1456,20 @@ run at this family: with `0 < Kw`, `Kw + 1 < 256` and
 `ok_run n (embed_config ... ) Kw = true`, the native `nrun` from the
 literal initial frame boundedly represents the address run.
 
+## VM halting from the bounded literal run (kernel-checked)
+
+- `vm_of_lp_loop_init` — the VM whose memory is the literal payload
+  projection and whose `r2`/`r13` are the head offset and `1`;
+- `vm_to_nstate_loop_init` — its `vm_to_nstate` is `lp_nstate` of the
+  initial frame;
+- `vm_of_loop_init_entry_ok` — it satisfies `entry_ok`;
+- `vm_loop_init_halted` — if the address run halts at step `n` (with
+  the `ok_run` certificate), then
+  `nan16_vm_halted (vm_run n vm fixture_table fixture_table_base)`,
+  via `vm_run_refines_fixture` and the bounded run representation;
+- `vm_loop_init_halted_embed` — the same for the embedded
+  `lic_native_init` source family.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
