@@ -1417,6 +1417,20 @@ The bounded one-step cases now compose over a native run:
 counter.  The remaining gap to the unbounded claim is the physical
 256-cell tape block.
 
+## Bounded-run hypotheses discharged from ok_run (kernel-checked)
+
+- `ok_run_run_bounds` — along an `ok_run` certificate, every visited
+  configuration has its head offset in `(0,256)` and (before the last
+  step) is active with state `< 23` and tape symbols `< 8`;
+- `ok_run_head_slack` / `ok_run_new_head_bound` — the slack and
+  new-head window hypotheses of `bounded_addr_run_rep`, discharged
+  from `ok_run` (the move comparison uses the entry move range);
+- `lp_loop_init_native_run_rep_ok` — the native bounded run from the
+  literal initial frame now needs only the initial configuration
+  bounds and `ok_run n c K = true`.
+
+Remaining: extend the physical tape block past 256 cells.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
