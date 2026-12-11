@@ -803,3 +803,114 @@ Proof.
 Qed.
 
 Print Assumptions nstep_hit_bounded_rep.
+
+(** ** One bounded native step, indexed form *)
+
+Theorem nstep_bounded_rep_indexed :
+  forall K W c ns,
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K W c ns ->
+    (0 < a_head c + Z.of_nat K)%Z ->
+    (forall e j,
+       scan_index_from 0 (a_state c) (a_tape c (a_head c)) nan16_rows =
+         Some (j, nan16_row e) ->
+       Z.to_nat (a_head c + e_move e + Z.of_nat K) < W) ->
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K W
+      (address_step_indexed c)
+      (nstep fixture_table fixture_table_base fixture_tape_base ns).
+Proof.
+  intros K W c ns Hrep Hslack HnewW.
+  rewrite fixture_table_eq_nan16_rows.
+  rewrite address_step_refines.
+  destruct (a_halted c) eqn:Eh.
+  - assert (Hsc : address_step_scanned c = c).
+    { unfold address_step_scanned, address_step_with. rewrite Eh. reflexivity. }
+    rewrite Hsc.
+    exact (nstep_halted_bounded_rep fixture_table_base fixture_tape_base
+      K W c ns Hrep Eh).
+  - destruct (scan_index_from 0 (a_state c) (a_tape c (a_head c))
+      nan16_rows) as [[j row]|] eqn:E.
+    + apply (nstep_hit_bounded_rep K W c ns Hrep Eh Hslack).
+      * exists j, row. exact E.
+      * exact HnewW.
+    + assert (Escan : scan_table (a_state c) (a_tape c (a_head c)) = None).
+      { rewrite <- (nan16_lookup_agrees_all (a_state c)
+          (a_tape c (a_head c))).
+        apply scan_index_nan16_rows_none. exact E. }
+      assert (Hsc : address_step_scanned c = address_halt c).
+      { unfold address_step_scanned, address_step_with.
+        rewrite Eh, Escan. reflexivity. }
+      rewrite Hsc.
+      exact (nstep_none_bounded_rep K W c ns Hrep Eh E).
+Qed.
+
+Print Assumptions nstep_bounded_rep_indexed.
+
+(** ** Iterating the bounded step over a native run *)
+
+Theorem bounded_addr_run_rep :
+  forall t K W c ns,
+    (forall i, i < t ->
+      (0 < a_head (address_run i address_step_indexed c) +
+           Z.of_nat K)%Z) ->
+    (forall i, i < t -> forall e j,
+       scan_index_from 0
+         (a_state (address_run i address_step_indexed c))
+         (a_tape (address_run i address_step_indexed c)
+           (a_head (address_run i address_step_indexed c))) nan16_rows =
+         Some (j, nan16_row e) ->
+       Z.to_nat (a_head (address_run i address_step_indexed c) +
+         e_move e + Z.of_nat K) < W) ->
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K W c ns ->
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K W
+      (address_run t address_step_indexed c)
+      (nrun t fixture_table fixture_table_base fixture_tape_base ns).
+Proof.
+  induction t as [|t IH]; intros K W c ns Hwin Hnew Hrep.
+  - cbn [nrun address_run]. exact Hrep.
+  - cbn [nrun]. cbn [address_run].
+    destruct (a_halted c) eqn:Eh.
+    + assert (Hnh : n_halt ns <> 0).
+      { destruct Hrep as [_ [_ [_ [_ [Hnh _]]]]].
+        rewrite Hnh, Eh. discriminate. }
+      cbn [address_run].
+      rewrite (nstep_halted fixture_table fixture_table_base
+        fixture_tape_base ns Hnh).
+      pose proof (IH K W c ns) as HIH.
+      rewrite (address_run_halted t address_step_indexed c Eh) in HIH.
+      apply HIH.
+      * intros i Hi. assert (HSi : S i < S t) by lia.
+        specialize (Hwin (S i) HSi).
+        cbn [address_run] in Hwin. rewrite Eh in Hwin.
+        rewrite (address_run_halted i address_step_indexed c Eh).
+        exact Hwin.
+      * intros i Hi e j Hij. assert (HSi : S i < S t) by lia.
+        specialize (Hnew (S i) HSi e j).
+        cbn [address_run] in Hnew. rewrite Eh in Hnew.
+        rewrite (address_run_halted i address_step_indexed c Eh).
+        apply Hnew. exact Hij.
+      * exact Hrep.
+    + assert (Hguard : (0 < a_head c + Z.of_nat K)%Z).
+      { assert (H0 : 0 < S t) by lia.
+        pose proof (Hwin 0 H0) as Hg.
+        cbn [address_run] in Hg. exact Hg. }
+      assert (Hnew0 : forall e j,
+          scan_index_from 0 (a_state c) (a_tape c (a_head c)) nan16_rows =
+            Some (j, nan16_row e) ->
+          Z.to_nat (a_head c + e_move e + Z.of_nat K) < W).
+      { intros e j Hij. assert (H0 : 0 < S t) by lia.
+        pose proof (Hnew 0 H0 e j) as Hn.
+        cbn [address_run] in Hn. apply Hn. exact Hij. }
+      pose proof (nstep_bounded_rep_indexed K W c ns Hrep Hguard Hnew0)
+        as Hstep.
+      apply (IH K W (address_step_indexed c)
+        (nstep fixture_table fixture_table_base fixture_tape_base ns)).
+      * intros i Hi. assert (HSi : S i < S t) by lia.
+        specialize (Hwin (S i) HSi).
+        cbn [address_run] in Hwin. rewrite Eh in Hwin. exact Hwin.
+      * intros i Hi e j Hij. assert (HSi : S i < S t) by lia.
+        specialize (Hnew (S i) HSi e j).
+        cbn [address_run] in Hnew. rewrite Eh in Hnew. apply Hnew. exact Hij.
+      * exact Hstep.
+Qed.
+
+Print Assumptions bounded_addr_run_rep.
