@@ -1165,7 +1165,7 @@ Theorem initial_native_run100_rep :
       (lp_nstate (lp_loop_init initial_address_config 128 101 166) 166)).
 Proof.
   apply (lp_loop_init_native_run_rep_ok initial_address_config 128 100 166).
-  - cbn [a_state]. lia.
+  - change (5 < 23)%nat. lia.
   - reflexivity.
   - exact initial_head_eq.
   - exact initial_tape_lt8.
