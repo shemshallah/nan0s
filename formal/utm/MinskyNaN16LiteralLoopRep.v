@@ -887,6 +887,7 @@ Proof.
         specialize (Hnew (S i) HSi e j).
         cbn [address_run] in Hnew. rewrite Eh in Hnew.
         rewrite (address_run_halted i address_step_indexed c Eh).
+        rewrite (address_run_halted i address_step_indexed c Eh) in Hij.
         apply Hnew. exact Hij.
       * exact Hrep.
     + assert (Hguard : (0 < a_head c + Z.of_nat K)%Z).
