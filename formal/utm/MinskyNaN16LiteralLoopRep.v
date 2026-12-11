@@ -1345,11 +1345,11 @@ Proof.
   - apply (nth_lt8_of_forall_elements
       (t_right (c_tape (lic_native_init rows c0 Kw))) blank).
     + unfold blank. lia.
-    + intros x Hx. destruct Hcfg as [Hl _]. apply Hl. exact Hx.
+    + intros x Hx. destruct Hcfg as [_ Hr]. apply Hr. exact Hx.
   - apply (nth_lt8_of_forall_elements
       (t_left (c_tape (lic_native_init rows c0 Kw))) blank).
     + unfold blank. lia.
-    + intros x Hx. destruct Hcfg as [_ Hr]. apply Hr. exact Hx.
+    + intros x Hx. destruct Hcfg as [Hl _]. apply Hl. exact Hx.
 Qed.
 
 Print Assumptions lic_native_init_tape_lt8.
