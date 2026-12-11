@@ -1017,7 +1017,7 @@ Proof.
         HStateStep HSymStep HHaltStep HheadStep Hb0 Hb1 Hok' i' ltac:(lia))
         as [B1 [B2 B3]].
       split; [exact B1|]. split; [exact B2|].
-      intros _. apply B3. lia.
+      intros Hlt. apply B3. lia.
 Qed.
 
 Print Assumptions ok_run_run_bounds.
