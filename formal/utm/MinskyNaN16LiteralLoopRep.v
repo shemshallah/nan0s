@@ -45,12 +45,12 @@ Definition nstate_window_rep_bounded
   table_mem_at table_base nan16_rows (n_mem ns).
 
 Theorem loopframe_nstate_rep_bounded :
-  forall L c K head,
-    LoopFrame L c K 1 head ->
+  forall L c K m head,
+    LoopFrame L c K m head ->
     nstate_window_rep_bounded fixture_table_base fixture_tape_base K 256
       c (lp_nstate L head).
 Proof.
-  intros L c K head Hfr.
+  intros L c K m head Hfr.
   assert (HheadZ : (a_head c + Z.of_nat K)%Z = Z.of_nat head).
   { rewrite (lf_head_eq Hfr). lia. }
   assert (Hnstate : payload_word (mem_get (lp_mem L) action_state_addr) =
@@ -915,3 +915,38 @@ Proof.
 Qed.
 
 Print Assumptions bounded_addr_run_rep.
+
+(** ** Native run from the literal initial frame *)
+
+Theorem lp_loop_init_native_run_rep :
+  forall c K n head,
+    a_state c < 23 ->
+    a_halted c = false ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    (forall z, a_tape c z < 8) ->
+    0 < head -> head + 1 < 256 ->
+    (forall i, i < n ->
+      (0 < a_head (address_run i address_step_indexed c) +
+           Z.of_nat K)%Z) ->
+    (forall i, i < n -> forall e j,
+       scan_index_from 0
+         (a_state (address_run i address_step_indexed c))
+         (a_tape (address_run i address_step_indexed c)
+           (a_head (address_run i address_step_indexed c))) nan16_rows =
+         Some (j, nan16_row e) ->
+       Z.to_nat (a_head (address_run i address_step_indexed c) +
+         e_move e + Z.of_nat K) < 256) ->
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K 256
+      (address_run n address_step_indexed c)
+      (nrun n fixture_table fixture_table_base fixture_tape_base
+        (lp_nstate (lp_loop_init c K (S n) head) head)).
+Proof.
+  intros c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc Hwin Hnew.
+  apply (bounded_addr_run_rep n K 256 c
+    (lp_nstate (lp_loop_init c K (S n) head) head) Hwin Hnew).
+  apply (loopframe_nstate_rep_bounded (lp_loop_init c K (S n) head) c K
+    (S n) head).
+  apply lp_loop_init_loopframe; assumption.
+Qed.
+
+Print Assumptions lp_loop_init_native_run_rep.
