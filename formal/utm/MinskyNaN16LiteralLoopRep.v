@@ -22,7 +22,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralTableLink MinskyNaN16LiteralTapeWindow
   MinskyNaN16LiteralTapeFrame MinskyNaN16LiteralBodyStep
   MinskyNaN16LiteralLoopFrame MinskyNaN16LiteralLoopIter
-  MinskyNaN16LiteralLoopSafe MinskyNaN16LiteralFixture MinskyNaN16LiteralSetup
+  MinskyNaN16LiteralLoopSafe MinskyNaN16LiteralFixture MinskyNaN16LiteralSetup MinskyLeftInfinite MinskyLeftInfiniteEncode
+  MinskyBookRawBuffer MinskyBookLocateRows MinskyMatchMacro MinskyConcreteEntry
   MinskyNaN16Universality.
 
 Definition lp_nstate (L : LPState) (head : nat) : NState :=
@@ -1192,3 +1193,180 @@ Qed.
 
 Print Assumptions initial_native_run100_rep.
 Print Assumptions initial_native_run100_fields.
+
+(** ** Bounds for the embedded native configuration *)
+
+Lemma source_bit_lt8 : forall b : bool, source_bit b < 8.
+Proof. intro b. destruct b; unfold source_bit; lia. Qed.
+
+Lemma cfg_ml_state : forall q L R, c_state (cfg_ml q L R) = q.
+Proof. intros q L R. destruct L; reflexivity. Qed.
+
+Lemma cfg_ml_halted : forall q L R, c_halted (cfg_ml q L R) = false.
+Proof. intros q L R. destruct L; reflexivity. Qed.
+
+Lemma cfg_ml_left_lt8 :
+  forall q L R x,
+    (forall y, In y L -> y < 8) ->
+    (forall y, In y R -> y < 8) ->
+    In x (t_left (c_tape (cfg_ml q L R))) -> x < 8.
+Proof.
+  intros q L R x HL HR Hx. destruct L as [|l0 L'].
+  - cbn [cfg_ml entry_config c_tape t_left] in Hx. contradiction.
+  - cbn [cfg_ml entry_config c_tape t_left] in Hx.
+    simpl in Hx. apply HL. apply in_cons. exact Hx.
+Qed.
+
+Lemma cfg_ml_right_lt8 :
+  forall q L R x,
+    (forall y, In y L -> y < 8) ->
+    (forall y, In y R -> y < 8) ->
+    In x (t_right (c_tape (cfg_ml q L R))) -> x < 8.
+Proof.
+  intros q L R x HL HR Hx. destruct L as [|l0 L'].
+  - cbn [cfg_ml entry_config c_tape t_right] in Hx.
+    simpl in Hx. destruct Hx as [-> | Hx].
+    + lia.
+    + apply HR. exact Hx.
+  - cbn [cfg_ml entry_config c_tape t_right] in Hx.
+    simpl in Hx. destruct Hx as [-> | Hx].
+    + apply HL. left. reflexivity.
+    + apply HR. exact Hx.
+Qed.
+
+Lemma book_raw_desc_lt8 :
+  forall rows x, In x (book_raw_desc rows) -> x < 8.
+Proof.
+  induction rows as [|r rest IH]; intros x Hx.
+  - cbn [book_raw_desc] in Hx. contradiction.
+  - cbn [book_raw_desc] in Hx.
+    apply in_app_or in Hx. destruct Hx as [Hx | Hx].
+    + unfold book_raw_row in Hx.
+      apply in_app_or in Hx. destruct Hx as [Hx | Hx].
+      * apply in_map_iff in Hx. destruct Hx as [b [Hb _]].
+        rewrite <- Hb. apply source_bit_lt8.
+      * apply in_app_or in Hx. destruct Hx as [Hx | Hx].
+        -- apply in_map_iff in Hx. destruct Hx as [b [Hb _]].
+           rewrite <- Hb. apply source_bit_lt8.
+        -- simpl in Hx. destruct Hx as [-> | []]. apply source_bit_lt8.
+    + destruct rest as [|r2 rest'].
+      * cbn in Hx. contradiction.
+      * cbn in Hx. simpl in Hx.
+        destruct Hx as [-> | Hx].
+        -- lia.
+        -- apply IH. exact Hx.
+Qed.
+
+Lemma raw_ptape_lt8 :
+  forall c lo x, In x (raw_ptape c lo) -> x < 8.
+Proof.
+  intros c lo x Hx. unfold raw_ptape in Hx.
+  apply in_map_iff in Hx. destruct Hx as [k [Hk _]].
+  rewrite <- Hk. apply source_bit_lt8.
+Qed.
+
+Lemma raw_ptape_prefix_lt8 :
+  forall c lo x, In x (raw_ptape_prefix c lo) -> x < 8.
+Proof.
+  intros c lo x Hx. unfold raw_ptape_prefix in Hx.
+  destruct (rev (raw_ptape c lo)) as [|h rest] eqn:E.
+  - cbn in Hx. contradiction.
+  - cbn in Hx. rewrite in_rev in Hx.
+    assert (Hin : In x (h :: rest)) by (apply in_cons; exact Hx).
+    rewrite <- E in Hin. rewrite in_rev in Hin.
+    exact (raw_ptape_lt8 c lo x Hin).
+Qed.
+
+Lemma lic_native_init_tape_lt8 :
+  forall rows c0 Kw,
+    lic_halted c0 = false ->
+    forall z, a_tape (embed_config (lic_native_init rows c0 Kw) 0) z < 8.
+Proof.
+  intros rows c0 Kw Hhalt z.
+  unfold embed_config. cbn [a_tape].
+  assert (Hcfg : forall y, In y
+      (t_left (c_tape (lic_native_init rows c0 Kw))) -> y < 8 /\
+      In y (t_right (c_tape (lic_native_init rows c0 Kw))) -> y < 8).
+  { unfold lic_native_init. rewrite Hhalt.
+    unfold lic_q5_encode, book_q5_raw.
+    set (lc := lic_lift_cfg c0).
+    set (lo := (lic_head c0 - Z.of_nat Kw - 2)%Z).
+    set (L0 := rev (raw_buf lc ++ [5] ++ map source_bit (lic_state lc)) ++
+      6 :: source_bit (raw_last lc lo) :: rev (raw_ptape_prefix lc lo)).
+    set (R0 := match_mark (lic_tape lc (lic_head lc)) :: 4 ::
+      book_raw_desc (lic_book_rows (lic_lift_rows rows)) ++ [5]).
+    assert (HL : forall y, In y L0 -> y < 8).
+    { intros y Hy. unfold L0 in Hy.
+      apply in_app_or in Hy. destruct Hy as [Hy | Hy].
+      - rewrite in_rev in Hy.
+        apply in_app_or in Hy. destruct Hy as [Hy | Hy].
+        + apply in_app_or in Hy. destruct Hy as [Hy | Hy].
+          * unfold raw_buf in Hy. apply in_map_iff in Hy.
+            destruct Hy as [k [Hk _]]. rewrite <- Hk. apply source_bit_lt8.
+          * simpl in Hy. destruct Hy as [-> | [Hy | []]].
+            -- lia.
+            -- apply in_map_iff in Hy. destruct Hy as [b [Hb _]].
+               rewrite <- Hb. apply source_bit_lt8.
+        + apply in_map_iff in Hy. destruct Hy as [b [Hb _]].
+          rewrite <- Hb. apply source_bit_lt8.
+      - simpl in Hy. destruct Hy as [-> | [Hy | Hy]].
+        + lia.
+        + rewrite <- Hy. apply source_bit_lt8.
+        + rewrite in_rev in Hy. exact (raw_ptape_prefix_lt8 lc lo y Hy). }
+    assert (HR : forall y, In y R0 -> y < 8).
+    { intros y Hy. unfold R0 in Hy.
+      simpl in Hy. destruct Hy as [-> | [-> | Hy]].
+      - destruct (lic_tape lc (lic_head lc)); unfold match_mark; lia.
+      - lia.
+      - apply in_app_or in Hy. destruct Hy as [Hy | Hy].
+        + exact (book_raw_desc_lt8 _ y Hy).
+        + simpl in Hy. destruct Hy as [-> | []]. lia. }
+    split.
+    - intro Hy. exact (cfg_ml_left_lt8 5 L0 R0 y HL HR Hy).
+    - intro Hy. exact (cfg_ml_right_lt8 5 L0 R0 y HL HR Hy). }
+  unfold embed_tape.
+  destruct ((0 <=? z)%Z) eqn:Ez.
+  - apply (nth_lt8_of_forallb _ blank).
+    + unfold blank. lia.
+    + apply forallb_forall. intros x Hx. apply Nat.ltb_lt.
+      destruct Hcfg as [Hl _]. apply Hl. exact Hx.
+  - apply (nth_lt8_of_forallb _ blank).
+    + unfold blank. lia.
+    + apply forallb_forall. intros x Hx. apply Nat.ltb_lt.
+      destruct Hcfg as [_ Hr]. apply Hr. exact Hx.
+Qed.
+
+Print Assumptions lic_native_init_tape_lt8.
+
+Theorem lp_loop_init_native_run_rep_embed :
+  forall rows c0 Kw n,
+    lic_halted c0 = false ->
+    0 < Kw -> Kw + 1 < 256 ->
+    ok_run n (embed_config (lic_native_init rows c0 Kw) 0) Kw = true ->
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base Kw 256
+      (address_run n address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0))
+      (nrun n fixture_table fixture_table_base fixture_tape_base
+        (lp_nstate
+          (lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+            Kw (S n) Kw) Kw)).
+Proof.
+  intros rows c0 Kw n Hhalt Hpos Hsucc Hok.
+  apply (lp_loop_init_native_run_rep_ok
+    (embed_config (lic_native_init rows c0 Kw) 0) Kw n Kw).
+  - unfold embed_config. cbn [a_state].
+    unfold lic_native_init. rewrite Hhalt.
+    unfold lic_q5_encode, book_q5_raw.
+    rewrite cfg_ml_state. lia.
+  - unfold embed_config. cbn [a_halted].
+    unfold lic_native_init. rewrite Hhalt.
+    unfold lic_q5_encode, book_q5_raw.
+    apply cfg_ml_halted.
+  - unfold embed_config. cbn [a_head]. lia.
+  - exact (lic_native_init_tape_lt8 rows c0 Kw Hhalt).
+  - exact Hpos.
+  - exact Hsucc.
+  - exact Hok.
+Qed.
+
+Print Assumptions lp_loop_init_native_run_rep_embed.
