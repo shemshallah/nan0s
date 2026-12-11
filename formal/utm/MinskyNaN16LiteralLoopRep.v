@@ -1323,8 +1323,8 @@ Proof.
         + exact (book_raw_desc_lt8 _ y Hy).
         + simpl in Hy. destruct Hy as [Heq | []]. rewrite <- Heq. lia. }
     split.
-    - intro Hy. exact (cfg_ml_left_lt8 5 L0 R0 y HL HR Hy).
-    - intro Hy. exact (cfg_ml_right_lt8 5 L0 R0 y HL HR Hy). }
+    - intros y Hy. exact (cfg_ml_left_lt8 5 L0 R0 y HL HR Hy).
+    - intros y Hy. exact (cfg_ml_right_lt8 5 L0 R0 y HL HR Hy). }
   unfold embed_tape.
   destruct ((0 <=? z)%Z) eqn:Ez.
   - apply (nth_lt8_of_forallb _ blank).
