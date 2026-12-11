@@ -718,7 +718,7 @@ Proof.
               { apply hit_nstate_halt_cell; assumption. }
               rewrite nan16_row_halt_one.
               assert (Hhcell0 : n_mem ns action_halt_addr = 0)
-                by (rewrite Hhcell; reflexivity).
+                by (rewrite Hhcell, Hhalt; reflexivity).
               rewrite Hhcell0.
               destruct (e_halt e); cbn; reflexivity.
            ++ split.
@@ -729,7 +729,7 @@ Proof.
                   Hdis_head Hdis_state Hdis_halt).
                 rewrite nan16_row_halt_one.
                 assert (Hhcell0 : n_mem ns action_halt_addr = 0)
-                  by (rewrite Hhcell; reflexivity).
+                  by (rewrite Hhcell, Hhalt; reflexivity).
                 rewrite Hhcell0.
                 destruct (e_halt e); cbn; reflexivity. }
               split.
