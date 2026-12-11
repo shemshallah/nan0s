@@ -22,7 +22,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralTableLink MinskyNaN16LiteralTapeWindow
   MinskyNaN16LiteralTapeFrame MinskyNaN16LiteralBodyStep
   MinskyNaN16LiteralLoopFrame MinskyNaN16LiteralLoopIter
-  MinskyNaN16LiteralLoopSafe MinskyNaN16LiteralSetup
+  MinskyNaN16LiteralLoopSafe MinskyNaN16LiteralFixture MinskyNaN16LiteralSetup
   MinskyNaN16Universality.
 
 Definition lp_nstate (L : LPState) (head : nat) : NState :=
