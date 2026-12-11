@@ -666,7 +666,7 @@ Proof.
   assert (Hidx_n : scan_index_from 0 (n_state ns)
       (n_mem ns (fixture_tape_base + n_head ns)) nan16_rows =
     Some (j, nan16_row e)).
-  { exact Hscan. }
+  { rewrite Hscan. exact HscanSrc. }
   rewrite (nstep_active_hit nan16_rows fixture_table_base fixture_tape_base
     ns j (nan16_row e) Hnh0 Hidx_n).
   replace (fixture_tape_base + n_head ns)
