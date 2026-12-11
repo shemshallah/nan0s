@@ -135,7 +135,7 @@ Proof.
   split; [exact Hfr'|].
   split; [exact Hc'|].
   split.
-  - apply (loopframe_nstate_rep_bounded X c' K head' Hfr').
+  - apply (loopframe_nstate_rep_bounded X c' K 1 head' Hfr').
   - exact Hsafe.
 Qed.
 
