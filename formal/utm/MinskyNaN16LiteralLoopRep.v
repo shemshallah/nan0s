@@ -1021,3 +1021,116 @@ Proof.
 Qed.
 
 Print Assumptions ok_run_run_bounds.
+
+Lemma address_run_succ_step :
+  forall i c,
+    address_run (S i) address_step_indexed c =
+    address_step_indexed (address_run i address_step_indexed c).
+Proof.
+  induction i as [|i IH]; intro c.
+  - reflexivity.
+  - cbn [address_run]. apply IH.
+Qed.
+
+(** ** Discharging the bounded-run hypotheses from [ok_run] *)
+
+Lemma ok_run_head_slack :
+  forall n c K head,
+    a_state c < 23 ->
+    (forall z, a_tape c z < 8) ->
+    a_halted c = false ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    0 < head -> head + 1 < 256 ->
+    ok_run n c K = true ->
+    forall i, i < n ->
+      (0 < a_head (address_run i address_step_indexed c) +
+           Z.of_nat K)%Z.
+Proof.
+  intros n c K head Hst Hsym Hhalt Hhead Hpos Hsucc Hok i Hi.
+  destruct (ok_run_run_bounds n c K head Hst Hsym Hhalt Hhead Hpos Hsucc
+    Hok i ltac:(lia)) as [B1 _].
+  unfold head_of in B1. lia.
+Qed.
+
+Lemma ok_run_new_head_bound :
+  forall n c K head,
+    a_state c < 23 ->
+    (forall z, a_tape c z < 8) ->
+    a_halted c = false ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    0 < head -> head + 1 < 256 ->
+    ok_run n c K = true ->
+    forall i, i < n -> forall e j,
+      scan_index_from 0
+        (a_state (address_run i address_step_indexed c))
+        (a_tape (address_run i address_step_indexed c)
+          (a_head (address_run i address_step_indexed c))) nan16_rows =
+        Some (j, nan16_row e) ->
+      Z.to_nat (a_head (address_run i address_step_indexed c) +
+        e_move e + Z.of_nat K) < 256.
+Proof.
+  intros n c K head Hst Hsym Hhalt Hhead Hpos Hsucc Hok i Hi e j Hscan.
+  set (ci := address_run i address_step_indexed c).
+  destruct (ok_run_run_bounds n c K head Hst Hsym Hhalt Hhead Hpos Hsucc
+    Hok i ltac:(lia)) as [Bi1 [Bi2 Bi3]].
+  destruct (Bi3 Hi) as [Hhalt_i [Hstate_i Hsym_i]].
+  destruct (ok_run_run_bounds n c K head Hst Hsym Hhalt Hhead Hpos Hsucc
+    Hok (S i) ltac:(lia)) as [Bs1 [Bs2 _]].
+  destruct (scan_index_nan16_rows_some (a_state ci) (a_tape ci (a_head ci))
+    j (nan16_row e) Hscan) as [e' [Hlu Hrow']].
+  assert (Hfind' : find_entry (a_state ci) (a_tape ci (a_head ci)) = Some e').
+  { rewrite find_entry_scan_all.
+    rewrite <- (nan16_lookup_agrees_all (a_state ci) (a_tape ci (a_head ci))).
+    exact Hlu. }
+  assert (Hin' : In e' minsky_entries).
+  { eapply fixture_entry_in.
+    - exact Hstate_i.
+    - apply Hsym_i.
+    - exact Hfind'. }
+  assert (HheadSucc : head_of (address_run (S i) address_step_indexed c) K =
+      Z.to_nat (a_head ci + e_move e' + Z.of_nat K)).
+  { rewrite (address_run_succ_step i c).
+    unfold head_of.
+    change (address_step_indexed ci) with
+      (address_step_with find_entry ci).
+    rewrite (address_step_head ci e' Hhalt_i Hfind').
+    reflexivity. }
+  rewrite HheadSucc in Bs2.
+  assert (HmoveNat : Z.to_nat (e_move e + 1) = Z.to_nat (e_move e' + 1)).
+  { assert (Hnth : nth 3 (nan16_row e) 0 = nth 3 (nan16_row e') 0)
+      by (rewrite Hrow'; reflexivity).
+    unfold nan16_row in Hnth.
+    rewrite (row_field3 e), (row_field3 e') in Hnth.
+    exact Hnth. }
+  destruct (minsky_entry_move_cases e' Hin') as [Hm | [Hm | Hm]];
+    rewrite Hm in *; unfold head_of in Bs2, Bi1; lia.
+Qed.
+
+Print Assumptions ok_run_head_slack.
+Print Assumptions ok_run_new_head_bound.
+
+Theorem lp_loop_init_native_run_rep_ok :
+  forall c K n head,
+    a_state c < 23 ->
+    a_halted c = false ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    (forall z, a_tape c z < 8) ->
+    0 < head -> head + 1 < 256 ->
+    ok_run n c K = true ->
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K 256
+      (address_run n address_step_indexed c)
+      (nrun n fixture_table fixture_table_base fixture_tape_base
+        (lp_nstate (lp_loop_init c K (S n) head) head)).
+Proof.
+  intros c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc Hok.
+  apply (lp_loop_init_native_run_rep c K n head Hst Hhalt Hhead Hlt8
+    Hpos Hsucc).
+  - intros i Hi.
+    exact (ok_run_head_slack n c K head Hst Hlt8 Hhalt Hhead Hpos Hsucc
+      Hok i Hi).
+  - intros i Hi e j Hij.
+    exact (ok_run_new_head_bound n c K head Hst Hlt8 Hhalt Hhead Hpos
+      Hsucc Hok i Hi e j Hij).
+Qed.
+
+Print Assumptions lp_loop_init_native_run_rep_ok.
