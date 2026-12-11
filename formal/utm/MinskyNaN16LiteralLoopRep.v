@@ -1299,7 +1299,7 @@ Proof.
     assert (HL : forall y, In y L0 -> y < 8).
     { intros y Hy. unfold L0 in Hy.
       apply in_app_or in Hy. destruct Hy as [Hy | Hy].
-      - rewrite in_rev in Hy.
+      - apply in_rev in Hy.
         apply in_app_or in Hy. destruct Hy as [Hy | Hy].
         + apply in_app_or in Hy. destruct Hy as [Hy | Hy].
           * unfold raw_buf in Hy. apply in_map_iff in Hy.
@@ -1313,7 +1313,7 @@ Proof.
       - simpl in Hy. destruct Hy as [-> | [Hy | Hy]].
         + lia.
         + rewrite <- Hy. apply source_bit_lt8.
-        + rewrite in_rev in Hy. exact (raw_ptape_prefix_lt8 lc lo y Hy). }
+        + apply in_rev in Hy. exact (raw_ptape_prefix_lt8 lc lo y Hy). }
     assert (HR : forall y, In y R0 -> y < 8).
     { intros y Hy. unfold R0 in Hy.
       simpl in Hy. destruct Hy as [-> | [-> | Hy]].
