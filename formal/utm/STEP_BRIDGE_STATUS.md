@@ -1431,6 +1431,15 @@ counter.  The remaining gap to the unbounded claim is the physical
 
 Remaining: extend the physical tape block past 256 cells.
 
+## Concrete fixture native run (kernel-checked)
+
+Instantiating `lp_loop_init_native_run_rep_ok` at the fixture
+configuration gives `initial_native_run100_rep`: the native `nrun 100`
+from `lp_nstate` of the literal initial frame boundedly represents
+`address_run 100 address_step_indexed initial_address_config`.
+`initial_native_run100_fields` projects the final native state/head/halt
+as `2 / 166 / 0`.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
