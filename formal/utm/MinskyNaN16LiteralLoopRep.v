@@ -1028,8 +1028,22 @@ Lemma address_run_succ_step :
     address_step_indexed (address_run i address_step_indexed c).
 Proof.
   induction i as [|i IH]; intro c.
-  - cbn [address_run]. reflexivity.
-  - cbn [address_run]. apply IH.
+  - cbn [address_run]. destruct (a_halted c) eqn:E.
+    + unfold address_step_indexed.
+      rewrite (address_step_halted_bounded find_entry c E). reflexivity.
+    + reflexivity.
+  - destruct (a_halted c) eqn:E.
+    + assert (Hlhs : address_run (S (S i)) address_step_indexed c = c)
+        by (cbn [address_run]; rewrite E; reflexivity).
+      assert (Hruni : address_run (S i) address_step_indexed c = c)
+        by (cbn [address_run]; rewrite E; reflexivity).
+      rewrite Hlhs, Hruni.
+      unfold address_step_indexed.
+      rewrite (address_step_halted_bounded find_entry c E). reflexivity.
+    + assert (Hlhs : address_run (S (S i)) address_step_indexed c =
+          address_run (S i) address_step_indexed (address_step_indexed c))
+        by (cbn [address_run]; rewrite E; reflexivity).
+      rewrite Hlhs. apply IH.
 Qed.
 
 (** ** Discharging the bounded-run hypotheses from [ok_run] *)
