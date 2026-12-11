@@ -1327,11 +1327,13 @@ Proof.
     - intros y Hy. exact (cfg_ml_right_lt8 5 L0 R0 y HL HR Hy). }
   unfold embed_tape.
   destruct ((0 <=? z)%Z) eqn:Ez.
-  - apply (nth_lt8_of_forallb _ blank).
+  - apply (nth_lt8_of_forallb
+      (t_right (c_tape (lic_native_init rows c0 Kw))) blank).
     + unfold blank. lia.
     + apply forallb_forall. intros x Hx. apply Nat.ltb_lt.
       destruct Hcfg as [Hl _]. apply Hl. exact Hx.
-  - apply (nth_lt8_of_forallb _ blank).
+  - apply (nth_lt8_of_forallb
+      (t_left (c_tape (lic_native_init rows c0 Kw))) blank).
     + unfold blank. lia.
     + apply forallb_forall. intros x Hx. apply Nat.ltb_lt.
       destruct Hcfg as [_ Hr]. apply Hr. exact Hx.
