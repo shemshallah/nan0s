@@ -1113,6 +1113,7 @@ Proof.
       apply (address_step_head ci e' Hhalt_i Hfind'). }
     unfold head_of.
     rewrite (address_run_succ_step i c).
+    fold ci.
     rewrite HstepHead.
     reflexivity. }
   rewrite HheadSucc in Bs2.
