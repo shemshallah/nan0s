@@ -1440,7 +1440,7 @@ Proof.
       assert (Hf8 : f < 8).
       { assert (Hlen8 : Datatypes.length (nth i fixture_table nil) = 8).
         { exact (@proj1 _ _
-            (@Forall_nth (list nat) (fun r => length r = 8) fixture_table)
+            (@Forall_nth (list nat) (fun r => Datatypes.length r = 8) fixture_table)
             fixture_table_rows8 i nil Hi). }
         lia. }
       rewrite (lf_table Hfr i Hi184 f Hf8).
