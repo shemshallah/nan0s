@@ -1314,9 +1314,10 @@ Proof.
         + apply in_rev in Hy. exact (raw_ptape_prefix_lt8 lc lo y Hy). }
     assert (HR : forall y, In y R0 -> y < 8).
     { intros y Hy. unfold R0 in Hy.
-      simpl in Hy. destruct Hy as [-> | [-> | Hy]].
-      - destruct (lic_tape lc (lic_head lc)); unfold match_mark; lia.
-      - lia.
+      simpl in Hy. destruct Hy as [Heq | [Heq | Hy]].
+      - rewrite <- Heq. destruct (lic_tape c0 (lic_head c0));
+          unfold match_mark; lia.
+      - rewrite <- Heq. lia.
       - apply in_app_or in Hy. destruct Hy as [Hy | Hy].
         + exact (book_raw_desc_lt8 _ y Hy).
         + simpl in Hy. destruct Hy as [-> | []]. lia. }
