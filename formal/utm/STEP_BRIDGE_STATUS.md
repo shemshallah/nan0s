@@ -1391,8 +1391,13 @@ representation:
   the bounded representation at the fixture layout, halting without
   writing.
 
-The remaining active branch is the lookup-hit step, then the iteration
-of the bounded step over `nrun`.
+The active lookup-hit branch is now closed as
+`nstep_hit_bounded_rep`: under a scan hit and a new-head window bound,
+`nstep` preserves the bounded representation for
+`address_step_scanned`.  Together with the halted and lookup-miss
+branches, every one-step case of the bounded native step is proved.
+Remaining is iterating the bounded step over `nrun` and extending the
+window.
 
 ## Remaining work
 
