@@ -1291,10 +1291,10 @@ Proof.
     unfold lic_q5_encode, book_q5_raw.
     set (lc := lic_lift_cfg c0).
     set (lo := (lic_head c0 - Z.of_nat Kw - 2)%Z).
-    set (L0 := rev (raw_buf lc ++ [5] ++ map source_bit (lic_state lc)) ++
-      6 :: source_bit (raw_last lc lo) :: rev (raw_ptape_prefix lc lo)).
-    set (R0 := match_mark (lic_tape lc (lic_head lc)) :: 4 ::
-      book_raw_desc (lic_book_rows (lic_lift_rows rows)) ++ [5]).
+    set (L0 := (rev (raw_buf lc ++ [5] ++ map source_bit (lic_state lc)) ++
+      6 :: source_bit (raw_last lc lo) :: rev (raw_ptape_prefix lc lo))%list_scope).
+    set (R0 := (match_mark (lic_tape lc (lic_head lc)) :: 4 ::
+      book_raw_desc (lic_book_rows (lic_lift_rows rows)) ++ [5])%list_scope).
     assert (HL : forall y, In y L0 -> y < 8).
     { intros y Hy. unfold L0 in Hy.
       apply in_app_or in Hy. destruct Hy as [Hy | Hy].
