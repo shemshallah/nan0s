@@ -1043,7 +1043,10 @@ Proof.
     + assert (Hlhs : address_run (S (S i)) address_step_indexed c =
           address_run (S i) address_step_indexed (address_step_indexed c))
         by (cbn [address_run]; rewrite E; reflexivity).
-      rewrite Hlhs. apply IH.
+      assert (Hrun : address_run (S i) address_step_indexed c =
+          address_run i address_step_indexed (address_step_indexed c))
+        by (cbn [address_run]; rewrite E; reflexivity).
+      rewrite Hlhs, Hrun. apply IH.
 Qed.
 
 (** ** Discharging the bounded-run hypotheses from [ok_run] *)
