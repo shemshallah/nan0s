@@ -1301,15 +1301,13 @@ Proof.
       apply in_app_or in Hy. destruct Hy as [Hy | Hy].
       - apply in_rev in Hy.
         apply in_app_or in Hy. destruct Hy as [Hy | Hy].
+        + unfold raw_buf in Hy. apply in_map_iff in Hy.
+          destruct Hy as [k [Hk _]]. rewrite <- Hk. apply source_bit_lt8.
         + apply in_app_or in Hy. destruct Hy as [Hy | Hy].
-          * unfold raw_buf in Hy. apply in_map_iff in Hy.
-            destruct Hy as [k [Hk _]]. rewrite <- Hk. apply source_bit_lt8.
-          * simpl in Hy. destruct Hy as [-> | [Hy | []]].
-            -- lia.
-            -- apply in_map_iff in Hy. destruct Hy as [b [Hb _]].
-               rewrite <- Hb. apply source_bit_lt8.
-        + apply in_map_iff in Hy. destruct Hy as [b [Hb _]].
-          rewrite <- Hb. apply source_bit_lt8.
+          * simpl in Hy. destruct Hy as [Heq | []].
+            rewrite <- Heq. lia.
+          * apply in_map_iff in Hy. destruct Hy as [b [Hb _]].
+            rewrite <- Hb. apply source_bit_lt8.
       - simpl in Hy. destruct Hy as [-> | [Hy | Hy]].
         + lia.
         + rewrite <- Hy. apply source_bit_lt8.
