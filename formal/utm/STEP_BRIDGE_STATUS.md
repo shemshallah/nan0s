@@ -1399,6 +1399,24 @@ branches, every one-step case of the bounded native step is proved.
 Remaining is iterating the bounded step over `nrun` and extending the
 window.
 
+## Bounded native run iteration (kernel-checked)
+
+The bounded one-step cases now compose over a native run:
+
+- `nstep_bounded_rep_indexed` — one `nstep` preserves the bounded
+  representation for `address_step_indexed`, under head slack and a
+  new-head window bound;
+- `bounded_addr_run_rep` — induction over `nrun t`, carrying the same
+  slack/bound hypotheses at every intermediate configuration;
+- `lp_loop_init_native_run_rep` — instantiated at the constructed
+  literal initial frame: the native run from `lp_nstate` of
+  `lp_loop_init c K (S n) head` boundedly represents
+  `address_run n address_step_indexed c`.
+
+`loopframe_nstate_rep_bounded` is generalized to an arbitrary loop
+counter.  The remaining gap to the unbounded claim is the physical
+256-cell tape block.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
