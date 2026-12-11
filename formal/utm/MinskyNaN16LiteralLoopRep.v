@@ -831,7 +831,7 @@ Proof.
       nan16_rows) as [[j row]|] eqn:E.
     + apply (nstep_hit_bounded_rep K W c ns Hrep Eh Hslack).
       * exists j, row. exact E.
-      * exact HnewW.
+      * intros e' j' Hij. rewrite E in Hij. exact (HnewW e' j' Hij).
     + assert (Escan : scan_table (a_state c) (a_tape c (a_head c)) = None).
       { rewrite <- (nan16_lookup_agrees_all (a_state c)
           (a_tape c (a_head c))).
