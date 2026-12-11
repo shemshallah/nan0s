@@ -1320,7 +1320,7 @@ Proof.
       - rewrite <- Heq. lia.
       - apply in_app_or in Hy. destruct Hy as [Hy | Hy].
         + exact (book_raw_desc_lt8 _ y Hy).
-        + simpl in Hy. destruct Hy as [-> | []]. lia. }
+        + simpl in Hy. destruct Hy as [Heq | []]. rewrite <- Heq. lia. }
     split.
     - intro Hy. exact (cfg_ml_left_lt8 5 L0 R0 y HL HR Hy).
     - intro Hy. exact (cfg_ml_right_lt8 5 L0 R0 y HL HR Hy). }
