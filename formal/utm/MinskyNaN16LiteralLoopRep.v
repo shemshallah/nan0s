@@ -623,3 +623,183 @@ Proof.
 Qed.
 
 Print Assumptions nstep_none_bounded_rep.
+
+(** ** The active lookup-hit bounded native step at the fixture layout *)
+
+Theorem nstep_hit_bounded_rep :
+  forall K W c ns,
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K W c ns ->
+    a_halted c = false ->
+    (0 < a_head c + Z.of_nat K)%Z ->
+    (exists j row, scan_index_from 0 (a_state c) (a_tape c (a_head c))
+       nan16_rows = Some (j, row)) ->
+    (forall e j,
+       scan_index_from 0 (a_state c) (a_tape c (a_head c)) nan16_rows =
+         Some (j, nan16_row e) ->
+       Z.to_nat (a_head c + e_move e + Z.of_nat K) < W) ->
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K W
+      (address_step_scanned c)
+      (nstep nan16_rows fixture_table_base fixture_tape_base ns).
+Proof.
+  intros K W c ns Hrep Hhalt Hslack HscanEx HnewW.
+  destruct HscanEx as [j [row HscanSrc]].
+  destruct (scan_index_nan16_rows_some (a_state c) (a_tape c (a_head c))
+    j row HscanSrc) as [e [Hlu Hrow]].
+  subst row.
+  destruct Hrep as [Hs [Hh [Hpos [Hb [Hnh [Hhcell [Hwin Htab]]]]]]].
+  assert (Hnh0 : n_halt ns = 0) by (rewrite Hnh, Hhalt; reflexivity).
+  assert (Hscan : scan_index_from 0 (n_state ns)
+      (n_mem ns (fixture_tape_base + n_head ns)) nan16_rows =
+    scan_index_from 0 (a_state c) (a_tape c (a_head c)) nan16_rows).
+  { apply (bounded_rep_scan_agrees fixture_table_base fixture_tape_base
+      K W c ns nan16_rows).
+    unfold nstate_window_rep_bounded.
+    split; [exact Hs|]. split; [exact Hh|].
+    split; [exact Hpos|]. split; [exact Hb|].
+    split; [exact Hnh|]. split; [exact Hhcell|].
+    split; [exact Hwin|exact Htab]. }
+  assert (Escan : scan_table (a_state c) (a_tape c (a_head c)) = Some e).
+  { rewrite <- (nan16_lookup_agrees_all (a_state c) (a_tape c (a_head c))).
+    exact Hlu. }
+  unfold address_step_scanned, address_step_with.
+  rewrite Hhalt, Escan. cbn beta iota zeta.
+  assert (Hidx_n : scan_index_from 0 (n_state ns)
+      (n_mem ns (fixture_tape_base + n_head ns)) nan16_rows =
+    Some (j, nan16_row e)).
+  { exact Hscan. }
+  rewrite (nstep_active_hit nan16_rows fixture_table_base fixture_tape_base
+    ns j (nan16_row e) Hnh0 Hidx_n).
+  replace (fixture_tape_base + n_head ns)
+    with (win_addr fixture_tape_base K (a_head c))
+    by (rewrite Hh; reflexivity).
+  pose proof (win_addr_ge_base fixture_tape_base K (a_head c)) as Htape_ge.
+  assert (Hdis_head : win_addr fixture_tape_base K (a_head c) <>
+      action_head_addr).
+  { unfold fixture_tape_base, action_head_addr in *. lia. }
+  assert (Hdis_state : win_addr fixture_tape_base K (a_head c) <>
+      action_state_addr).
+  { unfold fixture_tape_base, action_state_addr in *. lia. }
+  assert (Hdis_halt : win_addr fixture_tape_base K (a_head c) <>
+      action_halt_addr).
+  { unfold fixture_tape_base, action_halt_addr in *. lia. }
+  destruct (nan16_lookup_some_move_range (a_state c)
+    (a_tape c (a_head c)) e Hlu) as [Hlo Hhi].
+  assert (Hhithead : n_head (hit_nstate fixture_table_base
+      (win_addr fixture_tape_base K (a_head c)) (n_head ns)
+      (n_mem ns) (nan16_row e)) =
+      Z.to_nat (a_head c + e_move e + Z.of_nat K)).
+  { transitivity (action_new_head (n_head ns)
+      (nth 3 (nan16_row e) 1)).
+    - apply hit_nstate_head.
+    - rewrite Hh, nan16_row_move_one. symmetry.
+      apply (action_new_head_win (a_head c) K
+        (Z.to_nat (a_head c + Z.of_nat K)) (e_move e)).
+      + exact Hslack.
+      + exact Hlo.
+      + exact Hhi.
+      + reflexivity. }
+  assert (HnewBound : Z.to_nat (a_head c + e_move e + Z.of_nat K) < W)
+    by (apply (HnewW e j HscanSrc)).
+  unfold nstate_window_rep_bounded.
+  split.
+  - transitivity (nth 4 (nan16_row e) 1).
+    + apply hit_nstate_state_cell; assumption.
+    + rewrite nan16_row_to_one. reflexivity.
+  - split.
+    + exact Hhithead.
+    + split.
+      * cbn. lia.
+      * split.
+        -- rewrite Hhithead. exact HnewBound.
+        -- split.
+           ++ transitivity
+                (if Nat.eqb (nth 5 (nan16_row e) 1) 0
+                 then n_mem ns action_halt_addr else 1).
+              { apply hit_nstate_halt_cell; assumption. }
+              rewrite nan16_row_halt_one.
+              assert (Hhcell0 : n_mem ns action_halt_addr = 0)
+                by (rewrite Hhcell; reflexivity).
+              rewrite Hhcell0.
+              destruct (e_halt e); cbn; reflexivity.
+           ++ split.
+              { rewrite hit_nstate_mem.
+                rewrite (action_run_halt_cell fixture_table_base
+                  (win_addr fixture_tape_base K (a_head c)) (n_head ns)
+                  (n_mem ns) (nan16_row e)
+                  Hdis_head Hdis_state Hdis_halt).
+                rewrite nan16_row_halt_one.
+                assert (Hhcell0 : n_mem ns action_halt_addr = 0)
+                  by (rewrite Hhcell; reflexivity).
+                rewrite Hhcell0.
+                destruct (e_halt e); cbn; reflexivity. }
+              split.
+              { intros z Hz HW.
+                rewrite hit_nstate_mem.
+                destruct (Z.eqb z (a_head c)) eqn:Ez.
+                - apply Z.eqb_eq in Ez. subst z.
+                  rewrite (action_run_tape fixture_table_base
+                    (win_addr fixture_tape_base K (a_head c)) (n_head ns)
+                    (n_mem ns) (nan16_row e)
+                    Hdis_head Hdis_state Hdis_halt).
+                  rewrite nan16_row_write.
+                  cbn.
+                  symmetry. apply write_at_head.
+                - apply Z.eqb_neq in Ez.
+                  assert (Hne_addr :
+                    win_addr fixture_tape_base K z <>
+                    win_addr fixture_tape_base K (a_head c)).
+                  { intro Heq.
+                    assert (Hhn : (0 <= a_head c + Z.of_nat K)%Z) by lia.
+                    exact (Ez (win_addr_inj fixture_tape_base K z
+                      (a_head c) Hz Hhn Heq)). }
+                  assert (Hne_head :
+                    win_addr fixture_tape_base K z <> action_head_addr).
+                  { intro Heq.
+                    pose proof (win_addr_ge_base fixture_tape_base K z).
+                    unfold fixture_tape_base, action_head_addr in *. lia. }
+                  assert (Hne_state :
+                    win_addr fixture_tape_base K z <> action_state_addr).
+                  { intro Heq.
+                    pose proof (win_addr_ge_base fixture_tape_base K z).
+                    unfold fixture_tape_base, action_state_addr in *. lia. }
+                  assert (Hne_halt :
+                    win_addr fixture_tape_base K z <> action_halt_addr).
+                  { intro Heq.
+                    pose proof (win_addr_ge_base fixture_tape_base K z).
+                    unfold fixture_tape_base, action_halt_addr in *. lia. }
+                  rewrite (action_run_frame fixture_table_base
+                    (win_addr fixture_tape_base K (a_head c)) (n_head ns)
+                    (n_mem ns) (nan16_row e) (win_addr fixture_tape_base K z)
+                    Hne_addr Hne_head Hne_state Hne_halt).
+                  rewrite (Hwin z Hz HW).
+                  cbn.
+                  symmetry. apply write_at_frame. exact Ez. }
+              { rewrite hit_nstate_mem.
+                apply (table_mem_at_action_run fixture_table_base nan16_rows
+                  (n_mem ns) fixture_table_base
+                  (win_addr fixture_tape_base K (a_head c))
+                  (n_head ns) (nan16_row e) Htab).
+                - intros i f Hi Hf.
+                  apply (table_cell_outside_span fixture_table_base nan16_rows
+                    (win_addr fixture_tape_base K (a_head c)) i f
+                    nan16_rows_nth_len_le Hi Hf).
+                  right.
+                  pose proof (win_addr_ge_base fixture_tape_base K
+                    (a_head c)) as Hge.
+                  rewrite nan16_rows_length.
+                  unfold fixture_table_base, fixture_tape_base in *. lia.
+                - intros i f Hi Hf.
+                  apply (table_cell_outside_span fixture_table_base nan16_rows
+                    action_head_addr i f nan16_rows_nth_len_le Hi Hf).
+                  left. unfold fixture_table_base, action_head_addr. lia.
+                - intros i f Hi Hf.
+                  apply (table_cell_outside_span fixture_table_base nan16_rows
+                    action_state_addr i f nan16_rows_nth_len_le Hi Hf).
+                  left. unfold fixture_table_base, action_state_addr. lia.
+                - intros i f Hi Hf.
+                  apply (table_cell_outside_span fixture_table_base nan16_rows
+                    action_halt_addr i f nan16_rows_nth_len_le Hi Hf).
+                  left. unfold fixture_table_base, action_halt_addr. lia. }
+Qed.
+
+Print Assumptions nstep_hit_bounded_rep.
