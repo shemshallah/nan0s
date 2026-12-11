@@ -1106,11 +1106,14 @@ Proof.
     - exact Hfind'. }
   assert (HheadSucc : head_of (address_run (S i) address_step_indexed c) K =
       Z.to_nat (a_head ci + e_move e' + Z.of_nat K)).
-  { rewrite (address_run_succ_step i c).
+  { assert (HstepHead : a_head (address_step_indexed ci) =
+        (a_head ci + e_move e')%Z).
+    { change (address_step_indexed ci) with
+        (address_step_with find_entry ci).
+      apply (address_step_head ci e' Hhalt_i Hfind'). }
     unfold head_of.
-    change (address_step_indexed ci) with
-      (address_step_with find_entry ci).
-    rewrite (address_step_head ci e' Hhalt_i Hfind').
+    rewrite (address_run_succ_step i c).
+    rewrite HstepHead.
     reflexivity. }
   rewrite HheadSucc in Bs2.
   assert (HmoveNat : Z.to_nat (e_move e + 1) = Z.to_nat (e_move e' + 1)).
