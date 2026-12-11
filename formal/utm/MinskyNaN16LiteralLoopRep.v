@@ -1421,7 +1421,7 @@ Lemma vm_of_loop_init_entry_ok :
       fixture_table fixture_table_base fixture_tape_base.
 Proof.
   intros c K n head Hfr. unfold entry_ok, vm_of_lp_loop_init.
-  cbn [vm_reg vm_mem].
+  cbn [vm_reg vm_mem]. cbv beta.
   split; [reflexivity|]. split.
   - unfold payload_word.
     rewrite (lf_p101 Hfr). rewrite Nat2N.id. reflexivity.
