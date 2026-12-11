@@ -1409,7 +1409,8 @@ Lemma vm_to_nstate_loop_init :
     lp_nstate (lp_loop_init c K n head) head.
 Proof.
   intros c K n head.
-  unfold vm_to_nstate, lp_nstate, vm_of_lp_loop_init. cbn.
+  unfold vm_to_nstate, lp_nstate, vm_of_lp_loop_init.
+  cbn [n_state n_head n_halt n_mem vm_mem vm_reg].
   reflexivity.
 Qed.
 
@@ -1419,29 +1420,13 @@ Lemma vm_of_loop_init_entry_ok :
     entry_ok (vm_of_lp_loop_init c K n head)
       fixture_table fixture_table_base fixture_tape_base.
 Proof.
-  intros c K n head Hfr. unfold entry_ok, vm_of_lp_loop_init. cbn [vm_reg].
+  intros c K n head Hfr. unfold entry_ok, vm_of_lp_loop_init.
+  cbn [vm_reg vm_mem].
   split; [reflexivity|]. split.
   - unfold payload_word.
-    change (vm_mem {| vm_pc := 0;
-                      vm_reg :=
-                        (fun r : nat => match r with
-                                        | 2 => head
-                                        | 13 => 1
-                                        | _ => 0
-                                        end);
-                      vm_mem :=
-                        (fun a : nat => payload_word
-                           (mem_get (lp_mem (lp_loop_init c K n head)) a));
-                      vm_zf := false; vm_lf := false; vm_halted := false;
-                      vm_link := 0 |} 101) with
-      (payload_word (mem_get (lp_mem (lp_loop_init c K n head)) 101)).
-    unfold payload_word.
     rewrite (lf_p101 Hfr). rewrite Nat2N.id. reflexivity.
   - split; [reflexivity|]. split; [reflexivity|]. split.
     + unfold payload_word, tape_base_addr.
-      change (N.to_nat (word_payload
-        (mem_get (lp_mem (lp_loop_init c K n head)) 99)) =
-        fixture_tape_base).
       rewrite (lf_p99 Hfr). rewrite Nat2N.id.
       unfold fixture_tape_base, tape_lo. reflexivity.
     + intros i f Hi Hf.
