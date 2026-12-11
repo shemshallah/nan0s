@@ -1271,9 +1271,9 @@ Proof.
   intros c lo x Hx. unfold raw_ptape_prefix in Hx.
   destruct (rev (raw_ptape c lo)) as [|h rest] eqn:E.
   - cbn in Hx. contradiction.
-  - cbn in Hx. rewrite in_rev in Hx.
+  - cbn in Hx. apply in_rev in Hx.
     assert (Hin : In x (h :: rest)) by (apply in_cons; exact Hx).
-    rewrite <- E in Hin. rewrite in_rev in Hin.
+    rewrite <- E in Hin. apply in_rev in Hin.
     exact (raw_ptape_lt8 c lo x Hin).
 Qed.
 
