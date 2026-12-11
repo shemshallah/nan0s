@@ -1155,3 +1155,40 @@ Proof.
 Qed.
 
 Print Assumptions lp_loop_init_native_run_rep_ok.
+
+(** ** The concrete fixture instance *)
+
+Theorem initial_native_run100_rep :
+  nstate_window_rep_bounded fixture_table_base fixture_tape_base 128 256
+    (address_run 100 address_step_indexed initial_address_config)
+    (nrun 100 fixture_table fixture_table_base fixture_tape_base
+      (lp_nstate (lp_loop_init initial_address_config 128 101 166) 166)).
+Proof.
+  apply (lp_loop_init_native_run_rep_ok initial_address_config 128 100 166).
+  - cbn [a_state]. lia.
+  - reflexivity.
+  - exact initial_head_eq.
+  - exact initial_tape_lt8.
+  - lia.
+  - lia.
+  - exact ok_run_100_initial.
+Qed.
+
+Theorem initial_native_run100_fields :
+  n_state (nrun 100 fixture_table fixture_table_base fixture_tape_base
+      (lp_nstate (lp_loop_init initial_address_config 128 101 166) 166)) = 2 /\
+  n_head (nrun 100 fixture_table fixture_table_base fixture_tape_base
+      (lp_nstate (lp_loop_init initial_address_config 128 101 166) 166)) = 166 /\
+  n_halt (nrun 100 fixture_table fixture_table_base fixture_tape_base
+      (lp_nstate (lp_loop_init initial_address_config 128 101 166) 166)) = 0.
+Proof.
+  pose proof initial_native_run100_rep as Hrep.
+  destruct Hrep as [Hs [Hh [_ [_ [Hnh _]]]]].
+  rewrite initial_final_state in Hs.
+  rewrite initial_final_head in Hh.
+  rewrite initial_final_halted in Hnh.
+  split; [exact Hs|]. split; [exact Hh|exact Hnh].
+Qed.
+
+Print Assumptions initial_native_run100_rep.
+Print Assumptions initial_native_run100_fields.
