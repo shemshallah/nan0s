@@ -1284,7 +1284,7 @@ Lemma nth_lt8_of_forall_elements :
     nth n l d < 8.
 Proof.
   intros l. induction l as [|a l IH]; intros d n Hd H.
-  - cbn. exact Hd.
+  - destruct n; cbn; exact Hd.
   - destruct n as [|n].
     + cbn. apply H. left. reflexivity.
     + cbn. apply IH.
