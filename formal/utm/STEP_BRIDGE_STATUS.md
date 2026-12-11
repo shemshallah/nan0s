@@ -1440,6 +1440,22 @@ from `lp_nstate` of the literal initial frame boundedly represents
 `initial_native_run100_fields` projects the final native state/head/halt
 as `2 / 166 / 0`.
 
+## Embedded native source instantiation (kernel-checked)
+
+For a non-halted left-infinite source `c0`, the embedded configuration
+`embed_config (lic_native_init rows c0 Kw) 0` satisfies the initial
+frame bounds:
+
+- `lic_native_init_tape_lt8` — every embedded tape cell is `< 8`
+  (buffer/prefix bits, separators, match marks and the encoded book
+  rows);
+- state `5` and not halted, via `cfg_ml_state`/`cfg_ml_halted`.
+
+`lp_loop_init_native_run_rep_embed` instantiates the bounded native
+run at this family: with `0 < Kw`, `Kw + 1 < 256` and
+`ok_run n (embed_config ... ) Kw = true`, the native `nrun` from the
+literal initial frame boundedly represents the address run.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
