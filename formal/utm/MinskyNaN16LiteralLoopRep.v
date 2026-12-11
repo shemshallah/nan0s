@@ -1330,12 +1330,12 @@ Proof.
   - apply (nth_lt8_of_forallb
       (t_right (c_tape (lic_native_init rows c0 Kw))) blank).
     + unfold blank. lia.
-    + apply forallb_forall. intros x Hx. apply Nat.ltb_lt.
+    + rewrite forallb_forall. intros x Hx. apply Nat.ltb_lt.
       destruct Hcfg as [Hl _]. apply Hl. exact Hx.
   - apply (nth_lt8_of_forallb
       (t_left (c_tape (lic_native_init rows c0 Kw))) blank).
     + unfold blank. lia.
-    + apply forallb_forall. intros x Hx. apply Nat.ltb_lt.
+    + rewrite forallb_forall. intros x Hx. apply Nat.ltb_lt.
       destruct Hcfg as [_ Hr]. apply Hr. exact Hx.
 Qed.
 
