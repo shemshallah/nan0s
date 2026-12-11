@@ -1277,6 +1277,21 @@ Proof.
     exact (raw_ptape_lt8 c lo x Hin).
 Qed.
 
+Lemma nth_lt8_of_forall_elements :
+  forall (l : list nat) (d n : nat),
+    d < 8 ->
+    (forall x, In x l -> x < 8) ->
+    nth n l d < 8.
+Proof.
+  intros l. induction l as [|a l IH]; intros d n Hd H.
+  - cbn. exact Hd.
+  - destruct n as [|n].
+    + cbn. apply H. left. reflexivity.
+    + cbn. apply IH.
+      * exact Hd.
+      * intros x Hx. apply H. right. exact Hx.
+Qed.
+
 Lemma lic_native_init_tape_lt8 :
   forall rows c0 Kw,
     lic_halted c0 = false ->
@@ -1327,16 +1342,14 @@ Proof.
     - intros y Hy. exact (cfg_ml_right_lt8 5 L0 R0 y HL HR Hy). }
   unfold embed_tape.
   destruct ((0 <=? z)%Z) eqn:Ez.
-  - apply (nth_lt8_of_forallb
+  - apply (nth_lt8_of_forall_elements
       (t_right (c_tape (lic_native_init rows c0 Kw))) blank).
     + unfold blank. lia.
-    + rewrite forallb_forall. intros x Hx. apply Nat.ltb_lt.
-      destruct Hcfg as [Hl _]. apply Hl. exact Hx.
-  - apply (nth_lt8_of_forallb
+    + intros x Hx. destruct Hcfg as [Hl _]. apply Hl. exact Hx.
+  - apply (nth_lt8_of_forall_elements
       (t_left (c_tape (lic_native_init rows c0 Kw))) blank).
     + unfold blank. lia.
-    + rewrite forallb_forall. intros x Hx. apply Nat.ltb_lt.
-      destruct Hcfg as [_ Hr]. apply Hr. exact Hx.
+    + intros x Hx. destruct Hcfg as [_ Hr]. apply Hr. exact Hx.
 Qed.
 
 Print Assumptions lic_native_init_tape_lt8.
