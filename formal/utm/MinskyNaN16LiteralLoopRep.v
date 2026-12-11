@@ -1284,9 +1284,10 @@ Lemma lic_native_init_tape_lt8 :
 Proof.
   intros rows c0 Kw Hhalt z.
   unfold embed_config. cbn [a_tape].
-  assert (Hcfg : forall y, In y
-      (t_left (c_tape (lic_native_init rows c0 Kw))) -> y < 8 /\
-      In y (t_right (c_tape (lic_native_init rows c0 Kw))) -> y < 8).
+  assert (Hcfg : (forall y, In y
+      (t_left (c_tape (lic_native_init rows c0 Kw))) -> y < 8) /\
+      (forall y, In y (t_right (c_tape (lic_native_init rows c0 Kw))) ->
+       y < 8)).
   { unfold lic_native_init. rewrite Hhalt.
     unfold lic_q5_encode, book_q5_raw.
     set (lc := lic_lift_cfg c0).
