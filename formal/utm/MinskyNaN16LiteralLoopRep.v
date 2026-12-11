@@ -950,3 +950,74 @@ Proof.
 Qed.
 
 Print Assumptions lp_loop_init_native_run_rep.
+
+(** ** Head bounds along an [ok_run] certificate *)
+
+Lemma ok_run_run_bounds :
+  forall n c K head,
+    a_state c < 23 ->
+    (forall z, a_tape c z < 8) ->
+    a_halted c = false ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    0 < head -> head + 1 < 256 ->
+    ok_run n c K = true ->
+    forall i, i <= n ->
+      0 < head_of (address_run i address_step_indexed c) K /\
+      head_of (address_run i address_step_indexed c) K + 1 < 256 /\
+      (i < n ->
+        a_halted (address_run i address_step_indexed c) = false /\
+        a_state (address_run i address_step_indexed c) < 23 /\
+        (forall z, a_tape (address_run i address_step_indexed c) z < 8)).
+Proof.
+  induction n as [|n IH]; intros c K head Hst Hsym Hhalt Hhead Hpos Hsucc Hok i Hi.
+  - assert (Hi0 : i = 0) by lia. subst i.
+    cbn [address_run].
+    rewrite (head_of_eq c K head Hhead).
+    split; [exact Hpos|]. split; [exact Hsucc|].
+    intros Hlt. lia.
+  - destruct i as [|i'].
+    + cbn [address_run].
+      rewrite (head_of_eq c K head Hhead).
+      split; [exact Hpos|]. split; [exact Hsucc|].
+      intros _. repeat split; assumption.
+    + destruct (ok_run_succ n c K Hok)
+        as [e [Hfind [HhaltE [Hheadok Hok']]]].
+      assert (Hin : In e minsky_entries).
+      { eapply fixture_entry_in.
+        - exact Hst.
+        - apply Hsym.
+        - exact Hfind. }
+      assert (Hnewhead : head_of (address_step_with find_entry c) K =
+          BodyNewHead (e_move e) head).
+      { apply (head_of_step c K head e Hhalt Hfind Hhead Hin Hpos). }
+      destruct (head_ok_true _ _ Hheadok) as [Hb0 Hb1].
+      rewrite Hnewhead in Hb0, Hb1.
+      assert (HheadStep : a_head (address_step_with find_entry c) =
+          (Z.of_nat (BodyNewHead (e_move e) head) - Z.of_nat K)%Z).
+      { rewrite (address_step_head c e Hhalt Hfind), Hhead.
+        symmetry. apply (BodyNewHead_Z e head K Hin Hpos). }
+      assert (HHaltStep : a_halted (address_step_with find_entry c) = false).
+      { rewrite (address_step_halted c e Hhalt Hfind). exact HhaltE. }
+      assert (HStateStep : a_state (address_step_with find_entry c) < 23).
+      { rewrite (address_step_state c e Hhalt Hfind).
+        apply minsky_entry_to_lt23. exact Hin. }
+      assert (HSymStep : forall z,
+          a_tape (address_step_with find_entry c) z < 8).
+      { intro z. rewrite (address_step_tape c e Hhalt Hfind).
+        apply write_at_lt8.
+        - apply minsky_entry_write_lt8. exact Hin.
+        - exact Hsym. }
+      assert (HeqRun : address_run (S i') address_step_indexed c =
+          address_run i' address_step_indexed
+            (address_step_with find_entry c)).
+      { rewrite (address_run_succ i' c Hhalt). reflexivity. }
+      rewrite HeqRun.
+      destruct (IH (address_step_with find_entry c) K
+        (BodyNewHead (e_move e) head)
+        HStateStep HSymStep HHaltStep HheadStep Hb0 Hb1 Hok' i' ltac:(lia))
+        as [B1 [B2 B3]].
+      split; [exact B1|]. split; [exact B2|].
+      intros _. apply B3. lia.
+Qed.
+
+Print Assumptions ok_run_run_bounds.
