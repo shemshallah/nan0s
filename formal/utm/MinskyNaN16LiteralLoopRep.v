@@ -1028,7 +1028,7 @@ Lemma address_run_succ_step :
     address_step_indexed (address_run i address_step_indexed c).
 Proof.
   induction i as [|i IH]; intro c.
-  - reflexivity.
+  - cbn [address_run]. reflexivity.
   - cbn [address_run]. apply IH.
 Qed.
 
