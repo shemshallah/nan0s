@@ -1534,3 +1534,136 @@ Proof.
 Qed.
 
 Print Assumptions vm_loop_init_halted_embed.
+
+Lemma lp_loop_init_bounded_run_rep :
+  forall c K n head,
+    a_state c < 23 ->
+    a_halted c = false ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    (forall z, a_tape c z < 8) ->
+    0 < head -> head + 1 < 256 ->
+    ok_run n c K = true ->
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K 256
+      (address_run n address_step_indexed c)
+      (nrun n fixture_table fixture_table_base fixture_tape_base
+        (lp_nstate (lp_loop_init c K n head) head)).
+Proof.
+  intros c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc Hok.
+  assert (Hframe : LoopFrame (lp_loop_init c K n head) c K n head).
+  { apply (lp_loop_init_loopframe c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc). }
+  assert (HrepInit : nstate_window_rep_bounded fixture_table_base
+      fixture_tape_base K 256 c
+      (lp_nstate (lp_loop_init c K n head) head))
+    by (apply (loopframe_nstate_rep_bounded _ _ _ n head Hframe)).
+  apply (bounded_addr_run_rep n K 256 c
+    (lp_nstate (lp_loop_init c K n head) head)).
+  - intros i Hi.
+    exact (ok_run_head_slack n c K head Hst Hlt8 Hhalt Hhead Hpos Hsucc
+      Hok i Hi).
+  - intros i Hi e j Hij.
+    exact (ok_run_new_head_bound n c K head Hst Hlt8 Hhalt Hhead Hpos
+      Hsucc Hok i Hi e j Hij).
+  - exact HrepInit.
+Qed.
+
+Print Assumptions lp_loop_init_bounded_run_rep.
+
+(** ** The converse: VM halting reflects to the address run *)
+
+Theorem vm_loop_init_address_halted :
+  forall c K n head,
+    a_state c < 23 ->
+    a_halted c = false ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    (forall z, a_tape c z < 8) ->
+    0 < head -> head + 1 < 256 ->
+    ok_run n c K = true ->
+    nan16_vm_halted
+      (vm_run n (vm_of_lp_loop_init c K n head)
+        fixture_table fixture_table_base) ->
+    a_halted (address_run n address_step_indexed c) = true.
+Proof.
+  intros c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc Hok Hvm.
+  assert (Hframe : LoopFrame (lp_loop_init c K n head) c K n head).
+  { apply (lp_loop_init_loopframe c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc). }
+  assert (Hentry : entry_ok (vm_of_lp_loop_init c K n head)
+      fixture_table fixture_table_base fixture_tape_base)
+    by (apply vm_of_loop_init_entry_ok; exact Hframe).
+  destruct (vm_run_refines_fixture n _ Hentry) as [_ Hrel].
+  rewrite vm_to_nstate_loop_init in Hrel.
+  destruct Hrel as [_ [_ [Hnhrel _]]].
+  assert (HrepB : nstate_window_rep_bounded fixture_table_base
+      fixture_tape_base K 256 (address_run n address_step_indexed c)
+      (nrun n fixture_table fixture_table_base fixture_tape_base
+        (lp_nstate (lp_loop_init c K n head) head)))
+    by (exact (lp_loop_init_bounded_run_rep c K n head Hst Hhalt Hhead
+      Hlt8 Hpos Hsucc Hok)).
+  destruct HrepB as [_ [_ [_ [_ [HnhB _]]]]].
+  unfold nan16_vm_halted in Hvm.
+  change (n_halt (vm_to_nstate
+    (vm_run n (vm_of_lp_loop_init c K n head)
+      fixture_table fixture_table_base)) <> 0) in Hvm.
+  rewrite Hnhrel in Hvm. rewrite HnhB in Hvm.
+  destruct (a_halted (address_run n address_step_indexed c)) eqn:E.
+  - reflexivity.
+  - exfalso. apply Hvm. reflexivity.
+Qed.
+
+Print Assumptions vm_loop_init_address_halted.
+
+Theorem vm_loop_init_halted_iff :
+  forall c K n head,
+    a_state c < 23 ->
+    a_halted c = false ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    (forall z, a_tape c z < 8) ->
+    0 < head -> head + 1 < 256 ->
+    ok_run n c K = true ->
+    (nan16_vm_halted
+      (vm_run n (vm_of_lp_loop_init c K n head)
+        fixture_table fixture_table_base) <->
+     a_halted (address_run n address_step_indexed c) = true).
+Proof.
+  intros c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc Hok. split.
+  - intro Hvm.
+    exact (vm_loop_init_address_halted c K n head Hst Hhalt Hhead Hlt8
+      Hpos Hsucc Hok Hvm).
+  - intro Hrunhalt.
+    exact (vm_loop_init_halted c K n head Hst Hhalt Hhead Hlt8
+      Hpos Hsucc Hok Hrunhalt).
+Qed.
+
+Print Assumptions vm_loop_init_halted_iff.
+
+Theorem vm_loop_init_halted_iff_embed :
+  forall rows c0 Kw n,
+    lic_halted c0 = false ->
+    0 < Kw -> Kw + 1 < 256 ->
+    ok_run n (embed_config (lic_native_init rows c0 Kw) 0) Kw = true ->
+    (nan16_vm_halted
+      (vm_run n
+        (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+          Kw n Kw)
+        fixture_table fixture_table_base) <->
+     a_halted (address_run n address_step_indexed
+      (embed_config (lic_native_init rows c0 Kw) 0)) = true).
+Proof.
+  intros rows c0 Kw n Hhalt Hpos Hsucc Hok.
+  apply (vm_loop_init_halted_iff
+    (embed_config (lic_native_init rows c0 Kw) 0) Kw n Kw).
+  - unfold embed_config. cbn [a_state].
+    unfold lic_native_init. rewrite Hhalt.
+    unfold lic_q5_encode, book_q5_raw.
+    rewrite cfg_ml_state. lia.
+  - unfold embed_config. cbn [a_halted].
+    unfold lic_native_init. rewrite Hhalt.
+    unfold lic_q5_encode, book_q5_raw.
+    apply cfg_ml_halted.
+  - unfold embed_config. cbn [a_head]. lia.
+  - exact (lic_native_init_tape_lt8 rows c0 Kw Hhalt).
+  - exact Hpos.
+  - exact Hsucc.
+  - exact Hok.
+Qed.
+
+Print Assumptions vm_loop_init_halted_iff_embed.
