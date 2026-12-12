@@ -1482,6 +1482,16 @@ literal initial frame boundedly represents the address run.
 - `vm_loop_init_halted_iff_embed` — the same for the embedded
   `lic_native_init` family.
 
+## ok_run from Config runs (kernel-checked)
+
+- `run1_address_step` — one address step is the with-form step;
+- `ok_run_of_bisim_run` — if a bisimilar Config run has a non-halting
+  entry at every step before `n` and the address head stays in the
+  window, then `ok_run n c Kw = true`, by induction transporting the
+  bisimulation, the entry and the head bounds through `step`;
+- `ok_run_of_embed_run` — the embedded specialization used by the
+  `lic_native_init` family.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
