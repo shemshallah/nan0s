@@ -1667,3 +1667,88 @@ Proof.
 Qed.
 
 Print Assumptions vm_loop_init_halted_iff_embed.
+
+(** ** [ok_run] certificates from Config runs *)
+
+Lemma run1_address_step :
+  forall c, address_run 1 address_step_indexed c =
+            address_step_with find_entry c.
+Proof.
+  intro c. cbn [address_run].
+  destruct (a_halted c) eqn:E;
+    unfold address_step_indexed, address_step_with; rewrite E; reflexivity.
+Qed.
+
+Theorem ok_run_of_bisim_run :
+  forall n cfg c Kw,
+    config_bisim cfg c ->
+    (forall i, i < n ->
+      exists e, find_entry (c_state (run i cfg)) (read (c_tape (run i cfg))) =
+                  Some e /\ e_halt e = false) ->
+    (forall i, i <= n ->
+      0 < head_of (address_run i address_step_indexed c) Kw /\
+      head_of (address_run i address_step_indexed c) Kw + 1 < 256) ->
+    ok_run n c Kw = true.
+Proof.
+  induction n as [|n IH]; intros cfg c Kw Hsim Hfinds Hbounds.
+  - reflexivity.
+  - destruct Hsim as [Hs [Hh Htape]].
+    destruct (Hfinds 0 ltac:(lia)) as [e0 [Hf0 HhaltE]].
+    cbn [run] in Hf0.
+    assert (HfindEq : find_entry (a_state c) (a_tape c (a_head c)) =
+        Some e0).
+    { rewrite <- Hs.
+      rewrite <- (tape_bisim_read (c_tape cfg) (a_head c) (a_tape c) Htape).
+      exact Hf0. }
+    assert (Hheadok : head_ok (address_step_with find_entry c) Kw = true).
+    { unfold head_ok. apply andb_true_intro. split.
+      - apply Nat.ltb_lt. rewrite <- run1_address_step.
+        destruct (Hbounds 1 ltac:(lia)) as [B1 _]. exact B1.
+      - apply Nat.ltb_lt. rewrite <- run1_address_step.
+        destruct (Hbounds 1 ltac:(lia)) as [_ B2]. exact B2. }
+    assert (Hoktail : ok_run n (address_step_with find_entry c) Kw = true).
+    { apply (IH (step cfg) (address_step_with find_entry c) Kw).
+      - exact (zipper_address_step_bisim cfg c
+          (conj Hs (conj Hh Htape))).
+      - intros i Hi.
+        destruct (a_halted cfg) eqn:Ehcfg.
+        + assert (Hstepcfg : step cfg = cfg).
+          { unfold step. rewrite Ehcfg. reflexivity. }
+          rewrite Hstepcfg.
+          apply (Hfinds i ltac:(lia)).
+        + assert (Hrunstep : run (S i) cfg = run i (step cfg)).
+          { cbn [run]. rewrite Ehcfg. reflexivity. }
+          rewrite <- Hrunstep.
+          apply (Hfinds (S i) ltac:(lia)).
+      - intros i Hi.
+        destruct (a_halted c) eqn:Eh.
+        + assert (Hstepc : address_step_with find_entry c = c).
+          { unfold address_step_with. rewrite Eh. reflexivity. }
+          rewrite Hstepc.
+          destruct (Hbounds i ltac:(lia)) as [B1 B2]. auto.
+        + rewrite <- (address_run_succ i c Eh).
+          destruct (Hbounds (S i) ltac:(lia)) as [B1 B2]. auto. }
+    cbn [ok_run]. rewrite HfindEq, HhaltE. cbn.
+    apply andb_true_intro. split; [exact Hheadok|exact Hoktail].
+Qed.
+
+Print Assumptions ok_run_of_bisim_run.
+
+Corollary ok_run_of_embed_run :
+  forall n cfg Kw,
+    (forall i, i < n ->
+      exists e, find_entry (c_state (run i cfg)) (read (c_tape (run i cfg))) =
+                  Some e /\ e_halt e = false) ->
+    (forall i, i <= n ->
+      0 < head_of (address_run i address_step_indexed
+          (embed_config cfg 0)) Kw /\
+      head_of (address_run i address_step_indexed
+          (embed_config cfg 0)) Kw + 1 < 256) ->
+    ok_run n (embed_config cfg 0) Kw = true.
+Proof.
+  intros n cfg Kw Hfinds Hbounds.
+  exact (ok_run_of_bisim_run n cfg (embed_config cfg 0) Kw
+    (embed_config_bisim cfg 0) Hfinds Hbounds).
+Qed.
+
+Print Assumptions ok_run_of_embed_run.
