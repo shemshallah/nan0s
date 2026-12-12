@@ -2010,3 +2010,118 @@ Proof.
 Qed.
 
 Print Assumptions always_right_vm_halted_527.
+
+(** ** Head displacement along address runs *)
+
+Lemma address_run_head_displacement :
+  forall i c,
+    a_state c < 23 ->
+    (forall z, a_tape c z < 8) ->
+    (a_head (address_run i address_step_indexed c) - a_head c <=
+      Z.of_nat i)%Z /\
+    (a_head c - a_head (address_run i address_step_indexed c) <=
+      Z.of_nat i)%Z /\
+    (a_halted (address_run i address_step_indexed c) = true \/
+     (a_state (address_run i address_step_indexed c) < 23 /\
+      (forall z, a_tape (address_run i address_step_indexed c) z < 8))).
+Proof.
+  induction i as [|i IH]; intros c Hst Hsym.
+  - cbn [address_run]. split; [lia|]. split; [lia|].
+    right. split; assumption.
+  - destruct (a_halted c) eqn:Eh.
+    + assert (Hrun : address_run (S i) address_step_indexed c = c).
+      { cbn [address_run]. rewrite Eh. reflexivity. }
+      rewrite Hrun. split; [lia|]. split; [lia|].
+      left. exact Eh.
+    + assert (Hrun : address_run (S i) address_step_indexed c =
+          address_run i address_step_indexed (address_step_indexed c)).
+      { cbn [address_run]. rewrite Eh. reflexivity. }
+      rewrite Hrun.
+      destruct (find_entry (a_state c) (a_tape c (a_head c))) as [e|] eqn:Ef.
+      * assert (Hin : In e minsky_entries).
+        { eapply fixture_entry_in.
+          - exact Hst.
+          - apply Hsym.
+          - exact Ef. }
+        assert (HstepHead : a_head (address_step_indexed c) =
+            (a_head c + e_move e)%Z).
+        { change (address_step_indexed c) with
+            (address_step_with find_entry c).
+          apply (address_step_head c e Eh Ef). }
+        assert (HstepState : a_state (address_step_indexed c) < 23).
+        { change (address_step_indexed c) with
+            (address_step_with find_entry c).
+          rewrite (address_step_state c e Eh Ef).
+          apply minsky_entry_to_lt23. exact Hin. }
+        assert (HstepSym : forall z,
+            a_tape (address_step_indexed c) z < 8).
+        { intro z.
+          change (address_step_indexed c) with
+            (address_step_with find_entry c).
+          rewrite (address_step_tape c e Eh Ef).
+          apply write_at_lt8.
+          - apply minsky_entry_write_lt8. exact Hin.
+          - exact Hsym. }
+        destruct (IH (address_step_indexed c) HstepState HstepSym)
+          as [D1 [D2 D3]].
+        rewrite HstepHead in D1, D2.
+        destruct (minsky_entry_move_cases e Hin) as [Hm | [Hm | Hm]];
+          rewrite Hm in D1, D2, HstepHead; split; [lia|]; split; [lia|exact D3].
+      * assert (Hstep : address_step_indexed c = address_halt c).
+        { unfold address_step_indexed, address_step_with.
+          rewrite Eh, Ef. reflexivity. }
+        rewrite Hstep.
+        rewrite (address_run_halted i address_step_indexed (address_halt c)
+          eq_refl).
+        split; [lia|]. split; [lia|].
+        left. reflexivity.
+Qed.
+
+Print Assumptions address_run_head_displacement.
+
+Corollary ok_run_of_embed_displacement :
+  forall n cfg Kw,
+    c_state cfg < 23 ->
+    (forall z, a_tape (embed_config cfg 0) z < 8) ->
+    (forall i, i < n ->
+      exists e, find_entry (c_state (run i cfg)) (read (c_tape (run i cfg))) =
+                  Some e /\ e_halt e = false) ->
+    (n < Kw)%nat -> (Kw + n + 1 < 256)%nat ->
+    ok_run n (embed_config cfg 0) Kw = true.
+Proof.
+  intros n cfg Kw Hst Hsym Hfinds Hlt Hbound.
+  apply (ok_run_of_embed_run n cfg Kw Hfinds).
+  intros i Hi.
+  destruct (address_run_head_displacement i (embed_config cfg 0)
+    ltac:(unfold embed_config in *; cbn [a_state] in *; exact Hst)
+    Hsym) as [D1 [D2 _]].
+  unfold embed_config in D1, D2. cbn [a_head] in D1, D2.
+  unfold head_of. split; lia.
+Qed.
+
+Print Assumptions ok_run_of_embed_displacement.
+
+Corollary ok_run_of_embed_lic_displacement :
+  forall rows c0 Kw n,
+    lic_halted c0 = false ->
+    (forall i, i < n ->
+      exists e, find_entry
+        (c_state (run i (lic_native_init rows c0 Kw)))
+        (read (c_tape (run i (lic_native_init rows c0 Kw)))) =
+                  Some e /\ e_halt e = false) ->
+    (n < Kw)%nat -> (Kw + n + 1 < 256)%nat ->
+    ok_run n (embed_config (lic_native_init rows c0 Kw) 0) Kw = true.
+Proof.
+  intros rows c0 Kw n Hhalt Hfinds Hlt Hbound.
+  apply (ok_run_of_embed_displacement n
+    (lic_native_init rows c0 Kw) Kw).
+  - unfold lic_native_init. rewrite Hhalt.
+    unfold lic_q5_encode, book_q5_raw.
+    rewrite cfg_ml_state. lia.
+  - exact (lic_native_init_tape_lt8 rows c0 Kw Hhalt).
+  - exact Hfinds.
+  - exact Hlt.
+  - exact Hbound.
+Qed.
+
+Print Assumptions ok_run_of_embed_lic_displacement.
