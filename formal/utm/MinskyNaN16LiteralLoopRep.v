@@ -1902,3 +1902,111 @@ Lemma always_right_halted_1000 :
 Proof. vm_compute. reflexivity. Qed.
 
 Print Assumptions always_right_halted_1000.
+
+Lemma always_right_ok_run_526 :
+  ok_run 526 (embed_config
+    (lic_native_init always_right_rows lic_always_right_start 128) 0) 128 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma always_right_not_halted_526 :
+  a_halted (address_run 526 address_step_indexed
+    (embed_config (lic_native_init always_right_rows
+      lic_always_right_start 128) 0)) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma always_right_halted_527 :
+  a_halted (address_run 527 address_step_indexed
+    (embed_config (lic_native_init always_right_rows
+      lic_always_right_start 128) 0)) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem always_right_vm_halted_527 :
+  nan16_vm_halted
+    (vm_run 527
+      (vm_of_lp_loop_init
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128 527 128)
+      fixture_table fixture_table_base).
+Proof.
+  set (cfg := lic_native_init always_right_rows lic_always_right_start 128).
+  set (emb := embed_config cfg 0).
+  assert (Hstate5 : a_state emb < 23).
+  { unfold emb, embed_config. cbn [a_state].
+    unfold cfg, lic_native_init. cbn [lic_halted].
+    unfold lic_q5_encode, book_q5_raw.
+    rewrite cfg_ml_state. lia. }
+  assert (HhaltF : a_halted emb = false).
+  { unfold emb, embed_config. cbn [a_halted].
+    unfold cfg, lic_native_init. cbn [lic_halted].
+    unfold lic_q5_encode, book_q5_raw.
+    apply cfg_ml_halted. }
+  assert (HheadEq : a_head emb = (Z.of_nat 128 - Z.of_nat 128)%Z).
+  { unfold emb, embed_config. cbn [a_head]. lia. }
+  assert (Htape8 : forall z, a_tape emb z < 8).
+  { unfold emb. exact (lic_native_init_tape_lt8 always_right_rows
+      lic_always_right_start 128 eq_refl). }
+  apply (vm_loop_init_halted_from_bounds emb 128 527 128
+    Hstate5 HhaltF HheadEq Htape8 ltac:(lia) ltac:(lia)).
+  - intros i Hi.
+    destruct (ok_run_run_bounds 526 emb 128 128 Hstate5 Htape8 HhaltF
+      HheadEq ltac:(lia) ltac:(lia) always_right_ok_run_526 i ltac:(lia))
+      as [B1 _].
+    unfold head_of in B1. lia.
+  - intros i Hi e j Hij.
+    destruct (Nat.eq_dec i 526) as [Hi526 | Hine].
+    + subst i.
+      set (ci := address_run 526 address_step_indexed emb).
+      assert (Hhalt_i : a_halted ci = false) by exact always_right_not_halted_526.
+      assert (Hstate_i : a_state ci < 23).
+      { unfold ci. vm_compute. lia. }
+      assert (Hsym_i : a_tape ci (a_head ci) < 8).
+      { unfold ci. vm_compute. lia. }
+      destruct (scan_index_nan16_rows_some (a_state ci)
+        (a_tape ci (a_head ci)) j (nan16_row e) Hij)
+        as [e' [Hlu Hrow']].
+      assert (Hfind' : find_entry (a_state ci) (a_tape ci (a_head ci)) =
+          Some e').
+      { rewrite find_entry_scan_all.
+        rewrite <- (nan16_lookup_agrees_all (a_state ci)
+          (a_tape ci (a_head ci))).
+        exact Hlu. }
+      assert (Hin' : In e' minsky_entries).
+      { eapply fixture_entry_in.
+        - exact Hstate_i.
+        - exact Hsym_i.
+        - exact Hfind'. }
+      assert (HheadSucc : head_of (address_run 527 address_step_indexed emb)
+          128 = Z.to_nat (a_head ci + e_move e' + Z.of_nat 128)).
+      { assert (HstepHead : a_head (address_step_indexed ci) =
+            (a_head ci + e_move e')%Z).
+        { change (address_step_indexed ci) with
+            (address_step_with find_entry ci).
+          apply (address_step_head ci e' Hhalt_i Hfind'). }
+        unfold head_of.
+        rewrite (address_run_succ_step 526 emb).
+        fold ci.
+        rewrite HstepHead.
+        reflexivity. }
+      assert (Hfinal : head_of (address_run 527 address_step_indexed emb)
+          128 + 1 < 256).
+      { unfold emb. vm_compute. lia. }
+      rewrite HheadSucc in Hfinal.
+      destruct (ok_run_run_bounds 526 emb 128 128 Hstate5 Htape8 HhaltF
+        HheadEq ltac:(lia) ltac:(lia) always_right_ok_run_526 526
+        ltac:(lia)) as [Bi1 [Bi2 _]].
+      assert (HmoveNat : Z.to_nat (e_move e + 1) =
+          Z.to_nat (e_move e' + 1)).
+      { assert (Hnth : nth 3 (nan16_row e) 0 = nth 3 (nan16_row e') 0)
+          by (rewrite Hrow'; reflexivity).
+        unfold nan16_row in Hnth.
+        rewrite (row_field3 e), (row_field3 e') in Hnth.
+        exact Hnth. }
+      destruct (minsky_entry_move_cases e' Hin') as [Hm | [Hm | Hm]];
+        rewrite Hm in *; unfold head_of in Bi1; lia.
+    + exact (ok_run_new_head_bound 526 emb 128 128 Hstate5 Htape8 HhaltF
+        HheadEq ltac:(lia) ltac:(lia) always_right_ok_run_526 i
+        ltac:(lia) e j Hij).
+  - exact always_right_halted_527.
+Qed.
+
+Print Assumptions always_right_vm_halted_527.
