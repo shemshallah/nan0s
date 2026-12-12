@@ -2101,7 +2101,8 @@ Proof.
   destruct (address_run_head_displacement i (embed_config cfg 0)
     ltac:(unfold embed_config in *; cbn [a_state] in *; exact Hst)
     Hsym) as [D1 [D2 _]].
-  unfold embed_config in D1, D2. cbn [a_head] in D1, D2.
+  assert (HaHeadEmbed : a_head (embed_config cfg 0) = 0%Z) by reflexivity.
+  rewrite HaHeadEmbed in D1, D2.
   assert (Hlo : (0 < a_head (address_run i address_step_indexed
       (embed_config cfg 0)) + Z.of_nat Kw)%Z) by lia.
   assert (Hhi : (a_head (address_run i address_step_indexed
