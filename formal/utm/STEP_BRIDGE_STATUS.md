@@ -1470,6 +1470,18 @@ literal initial frame boundedly represents the address run.
 - `vm_loop_init_halted_embed` — the same for the embedded
   `lic_native_init` source family.
 
+## VM halting iff for the bounded literal run (kernel-checked)
+
+- `lp_loop_init_bounded_run_rep` — the bounded native run from the
+  literal initial frame, factored out;
+- `vm_loop_init_address_halted` — VM halting reflects to the address
+  run having halted;
+- `vm_loop_init_halted_iff` — for a frame with an `ok_run`
+  certificate, `vm_run` halting of `vm_of_lp_loop_init` is equivalent
+  to the address run having halted;
+- `vm_loop_init_halted_iff_embed` — the same for the embedded
+  `lic_native_init` family.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
