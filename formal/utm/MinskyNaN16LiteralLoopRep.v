@@ -1930,16 +1930,16 @@ Theorem always_right_vm_halted_527 :
 Proof.
   set (cfg := lic_native_init always_right_rows lic_always_right_start 128).
   set (emb := embed_config cfg 0).
+  assert (Hcfgstate : c_state cfg = 5).
+  { unfold cfg, lic_native_init. cbn [lic_halted].
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_state. }
+  assert (Hcfghalt : c_halted cfg = false).
+  { unfold cfg, lic_native_init. cbn [lic_halted].
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
   assert (Hstate5 : a_state emb < 23).
-  { unfold emb, embed_config. cbn [a_state].
-    unfold cfg, lic_native_init. cbn [lic_halted].
-    unfold lic_q5_encode, book_q5_raw.
-    rewrite cfg_ml_state. lia. }
+  { unfold emb, embed_config. cbn [a_state]. rewrite Hcfgstate. lia. }
   assert (HhaltF : a_halted emb = false).
-  { unfold emb, embed_config. cbn [a_halted].
-    unfold cfg, lic_native_init. cbn [lic_halted].
-    unfold lic_q5_encode, book_q5_raw.
-    apply cfg_ml_halted. }
+  { unfold emb, embed_config. cbn [a_halted]. exact Hcfghalt. }
   assert (HheadEq : a_head emb = (Z.of_nat 128 - Z.of_nat 128)%Z).
   { unfold emb, embed_config. cbn [a_head]. lia. }
   assert (Htape8 : forall z, a_tape emb z < 8).
