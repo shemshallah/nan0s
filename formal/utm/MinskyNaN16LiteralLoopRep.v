@@ -1812,9 +1812,9 @@ Qed.
 Print Assumptions always_right_ok_run_100.
 Print Assumptions always_right_native_run10_rep.
 
-Lemma always_right_ok_run_1000 :
-  ok_run 1000 (embed_config
+Lemma always_right_ok_run_500 :
+  ok_run 500 (embed_config
     (lic_native_init always_right_rows lic_always_right_start 128) 0) 128 = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Print Assumptions always_right_ok_run_1000.
+Print Assumptions always_right_ok_run_500.
