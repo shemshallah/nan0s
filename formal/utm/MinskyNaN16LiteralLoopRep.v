@@ -2078,6 +2078,7 @@ Proof.
         rewrite Hstep.
         rewrite (address_run_halted i address_step_indexed (address_halt c)
           eq_refl).
+        cbn [a_head address_halt].
         split; [lia|]. split; [lia|].
         left. reflexivity.
 Qed.
