@@ -1511,6 +1511,21 @@ Composing it at `527` gives `always_right_vm_halted_527`:
 `always_right_native_run10_rep`/`..._run500_rep` give the bounded
 native representations along the way.
 
+## Head displacement bounds (kernel-checked)
+
+- `address_run_head_displacement` — along any address run from a
+  state/tape-bounded configuration, the head moves at most one cell
+  per step, and every visited configuration is either halted or again
+  state/tape bounded;
+- `ok_run_of_embed_displacement` — for embedded configurations, the
+  head-window hypotheses of `ok_run_of_embed_run` follow from
+  displacement when `n < Kw` and `Kw + n + 1 < 256`;
+- `ok_run_of_embed_lic_displacement` — the same for the
+  `lic_native_init` family, using the embedded tape bound.
+
+Remaining: entry-existence/non-halting facts for the Config run of the
+embedded family, and extending the tape block past 256 cells.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
