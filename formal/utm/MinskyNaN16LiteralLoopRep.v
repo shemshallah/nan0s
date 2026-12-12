@@ -1784,3 +1784,30 @@ Proof. vm_compute. reflexivity. Qed.
 Print Assumptions always_right_ok_run_2.
 Print Assumptions always_right_ok_run_3.
 Print Assumptions always_right_ok_run_10.
+
+Lemma always_right_ok_run_100 :
+  ok_run 100 (embed_config
+    (lic_native_init always_right_rows lic_always_right_start 128) 0) 128 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem always_right_native_run10_rep :
+  nstate_window_rep_bounded fixture_table_base fixture_tape_base 128 256
+    (address_run 10 address_step_indexed
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0))
+    (nrun 10 fixture_table fixture_table_base fixture_tape_base
+      (lp_nstate
+        (lp_loop_init
+          (embed_config (lic_native_init always_right_rows
+            lic_always_right_start 128) 0) 128 11 128) 128)).
+Proof.
+  apply (lp_loop_init_native_run_rep_embed always_right_rows
+    lic_always_right_start 128 10).
+  - reflexivity.
+  - lia.
+  - lia.
+  - exact always_right_ok_run_10.
+Qed.
+
+Print Assumptions always_right_ok_run_100.
+Print Assumptions always_right_native_run10_rep.
