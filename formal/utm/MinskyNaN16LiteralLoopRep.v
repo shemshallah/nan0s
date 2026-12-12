@@ -1759,14 +1759,28 @@ Print Assumptions ok_run_of_embed_run.
 
 (** ** Concrete embedded always-right certificates *)
 
-Lemma always_right_embed_128 :
-  embed_config (lic_native_init always_right_rows lic_always_right_start 128) 0 =
-  embed_config (lic_native_init always_right_rows lic_always_right_start 128) 0.
-Proof. reflexivity. Qed.
-
 Lemma always_right_ok_run_1 :
   ok_run 1 (embed_config
     (lic_native_init always_right_rows lic_always_right_start 128) 0) 128 = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Print Assumptions always_right_ok_run_1.
+
+Lemma always_right_ok_run_2 :
+  ok_run 2 (embed_config
+    (lic_native_init always_right_rows lic_always_right_start 128) 0) 128 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma always_right_ok_run_3 :
+  ok_run 3 (embed_config
+    (lic_native_init always_right_rows lic_always_right_start 128) 0) 128 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma always_right_ok_run_10 :
+  ok_run 10 (embed_config
+    (lic_native_init always_right_rows lic_always_right_start 128) 0) 128 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Print Assumptions always_right_ok_run_2.
+Print Assumptions always_right_ok_run_3.
+Print Assumptions always_right_ok_run_10.
