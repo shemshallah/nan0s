@@ -2206,7 +2206,7 @@ Proof.
       (address_step_with find_entry
         (address_run i address_step_indexed (embed_config cfg 0))) in HnotHaltS.
     rewrite (address_step_halted _ e0 HnotHalt_i HfindEmb) in HnotHaltS.
-    symmetry. exact HnotHaltS.
+    exact HnotHaltS.
 Qed.
 
 Print Assumptions config_find_of_address_bounds.
