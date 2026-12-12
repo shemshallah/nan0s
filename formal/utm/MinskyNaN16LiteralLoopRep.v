@@ -2177,6 +2177,7 @@ Proof.
       - exfalso.
         apply nth_error_None in EN.
         rewrite minsky_entries_length in EN.
+        unfold minsky_entry_count in EN.
         pose proof (Hsym_i (a_head (address_run i address_step_indexed
           (embed_config cfg 0)))) as HsymAt.
         nia. }
