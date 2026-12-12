@@ -2179,7 +2179,7 @@ Proof.
         rewrite minsky_entries_length in EN.
         pose proof (Hsym_i (a_head (address_run i address_step_indexed
           (embed_config cfg 0)))) as HsymAt.
-        lia. }
+        nia. }
     destruct HfindEmb as [e0 HfindEmb].
     assert (HreadEq : read (c_tape (run i cfg)) =
         a_tape (address_run i address_step_indexed (embed_config cfg 0))
