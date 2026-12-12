@@ -1726,7 +1726,11 @@ Proof.
           { unfold address_step_with. rewrite Eh. reflexivity. }
           rewrite Hstepc.
           destruct (Hbounds i ltac:(lia)) as [B1 B2]. auto.
-        + rewrite <- (address_run_succ i c Eh).
+        + assert (Hsr : address_run i address_step_indexed
+              (address_step_with find_entry c) =
+              address_run (S i) address_step_indexed c).
+          { rewrite (address_run_succ i c Eh). reflexivity. }
+          rewrite Hsr.
           destruct (Hbounds (S i) ltac:(lia)) as [B1 B2]. auto. }
     cbn [ok_run]. rewrite HfindEq, HhaltE. cbn.
     apply andb_true_intro. split; [exact Hheadok|exact Hoktail].
