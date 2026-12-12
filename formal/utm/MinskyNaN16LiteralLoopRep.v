@@ -2066,12 +2066,12 @@ Proof.
           as [D1 [D2 D3]].
         rewrite HstepHead in D1, D2.
         destruct (minsky_entry_move_cases e Hin) as [Hm | [Hm | Hm]].
-        * rewrite Hm in D1, D2.
-          split; [lia | split; [lia | exact D3]].
-        * rewrite Hm in D1, D2.
-          split; [lia | split; [lia | exact D3]].
-        * rewrite Hm in D1, D2.
-          split; [lia | split; [lia | exact D3]].
+        -- rewrite Hm in D1, D2.
+           split; [lia | split; [lia | exact D3]].
+        -- rewrite Hm in D1, D2.
+           split; [lia | split; [lia | exact D3]].
+        -- rewrite Hm in D1, D2.
+           split; [lia | split; [lia | exact D3]].
       * assert (Hstep : address_step_indexed c = address_halt c).
         { unfold address_step_indexed, address_step_with.
           rewrite Eh, Ef. reflexivity. }
