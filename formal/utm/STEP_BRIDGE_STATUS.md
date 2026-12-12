@@ -1526,6 +1526,17 @@ native representations along the way.
 Remaining: entry-existence/non-halting facts for the Config run of the
 embedded family, and extending the tape block past 256 cells.
 
+## Config entry facts from address bounds (kernel-checked)
+
+- `config_find_of_address_bounds` — for a Config whose embed run stays
+  non-halted up to `n`, every step before `n` has a defined
+  non-halting entry: state/symbol bounds come from displacement, the
+  entry exists by the table index bound (`184`), and non-halting
+  follows from the next configuration not being halted;
+- `ok_run_of_embed_lic_displacement2` — the embedded
+  `lic_native_init` family therefore gets `ok_run` from
+  displacement bounds plus Config-run non-halting up to `n`.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
