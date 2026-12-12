@@ -1492,6 +1492,25 @@ literal initial frame boundedly represents the address run.
 - `ok_run_of_embed_run` — the embedded specialization used by the
   `lic_native_init` family.
 
+## Concrete embedded VM halting (kernel-checked)
+
+Computed certificates for the embedded always-right configuration at
+window `128` (`vm_compute`):
+
+- `always_right_ok_run_1/2/3/10/100/500/526` — `ok_run` certificates;
+- `always_right_not_halted_526`, `always_right_halted_527`,
+  `always_right_halted_1000` — the exact halting step is `527`
+  (found by binary search: 500 clear, 515/523/525/526 not halted,
+  527/531/562/625/750/1000 halted).
+
+`vm_loop_init_halted_from_bounds` is the applicable halting form at
+the halting step: it takes the slack/new-head bounds directly instead
+of `ok_run` (which by definition excludes the halting entry).
+Composing it at `527` gives `always_right_vm_halted_527`:
+`vm_run 527` of the literal initial frame's VM halts, and
+`always_right_native_run10_rep`/`..._run500_rep` give the bounded
+native representations along the way.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
