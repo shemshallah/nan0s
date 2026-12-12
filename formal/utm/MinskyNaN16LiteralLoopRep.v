@@ -1711,7 +1711,7 @@ Proof.
       - exact (zipper_address_step_bisim cfg c
           (conj Hs (conj Hh Htape))).
       - intros i Hi.
-        destruct (a_halted cfg) eqn:Ehcfg.
+        destruct (c_halted cfg) eqn:Ehcfg.
         + assert (Hstepcfg : step cfg = cfg).
           { unfold step. rewrite Ehcfg. reflexivity. }
           rewrite Hstepcfg.
