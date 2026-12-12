@@ -2136,3 +2136,100 @@ Proof.
 Qed.
 
 Print Assumptions ok_run_of_embed_lic_displacement.
+
+(** ** Entry facts for Config runs from address bounds *)
+
+Lemma config_find_of_address_bounds :
+  forall n cfg,
+    c_state cfg < 23 ->
+    (forall z, a_tape (embed_config cfg 0) z < 8) ->
+    (forall i, i <= n -> c_halted (run i cfg) = false) ->
+    forall i, i < n ->
+      exists e, find_entry (c_state (run i cfg))
+                  (read (c_tape (run i cfg))) = Some e /\
+                e_halt e = false.
+Proof.
+  intros n cfg Hst Hsym HnotHalt i Hi.
+  pose proof (every_zipper_run_has_address_refinement i cfg 0) as Hbis.
+  destruct Hbis as [Hs_i [Hh_i Htape_i]].
+  assert (HnotHalt_i : a_halted (address_run i address_step_indexed
+      (embed_config cfg 0)) = false).
+  { rewrite <- Hh_i. apply HnotHalt. lia. }
+  destruct (address_run_head_displacement i (embed_config cfg 0)
+    Hst Hsym) as [_ [_ [Hdisj | [Hst_i Hsym_i]]]].
+  - rewrite Hdisj in HnotHalt_i. discriminate.
+  - assert (HfindEmb : exists e,
+        find_entry (a_state (address_run i address_step_indexed
+            (embed_config cfg 0)))
+          (a_tape (address_run i address_step_indexed (embed_config cfg 0))
+            (a_head (address_run i address_step_indexed
+              (embed_config cfg 0)))) = Some e).
+    { unfold find_entry.
+      rewrite (proj2 (Nat.ltb_lt _ _) Hst_i).
+      rewrite (proj2 (Nat.ltb_lt _ _) (Hsym_i _)).
+      rewrite andb_true_r.
+      destruct (nth_error minsky_entries
+        (a_state (address_run i address_step_indexed (embed_config cfg 0)) * 8 +
+         a_tape (address_run i address_step_indexed (embed_config cfg 0))
+           (a_head (address_run i address_step_indexed
+             (embed_config cfg 0))))) as [e|] eqn:EN.
+      - exists e. reflexivity.
+      - exfalso.
+        apply nth_error_None in EN.
+        rewrite minsky_entries_length in EN.
+        lia. }
+    destruct HfindEmb as [e0 HfindEmb].
+    assert (HreadEq : read (c_tape (run i cfg)) =
+        a_tape (address_run i address_step_indexed (embed_config cfg 0))
+          (a_head (address_run i address_step_indexed
+            (embed_config cfg 0)))).
+    { exact (tape_bisim_read (c_tape (run i cfg))
+        (a_head (address_run i address_step_indexed (embed_config cfg 0)))
+        (a_tape (address_run i address_step_indexed (embed_config cfg 0)))
+        Htape_i). }
+    assert (HfindCfg : find_entry (c_state (run i cfg))
+        (read (c_tape (run i cfg))) = Some e0).
+    { rewrite Hs_i, HreadEq. exact HfindEmb. }
+    exists e0. split; [exact HfindCfg|].
+    pose proof (every_zipper_run_has_address_refinement (S i) cfg 0)
+      as HbisS.
+    destruct HbisS as [_ [Hh_S _]].
+    assert (HnotHaltS : a_halted (address_run (S i) address_step_indexed
+        (embed_config cfg 0)) = false).
+    { rewrite <- Hh_S. apply HnotHalt. lia. }
+    rewrite (address_run_succ_step i (embed_config cfg 0)) in HnotHaltS.
+    change (address_step_indexed
+      (address_run i address_step_indexed (embed_config cfg 0))) with
+      (address_step_with find_entry
+        (address_run i address_step_indexed (embed_config cfg 0))) in HnotHaltS.
+    rewrite (address_step_halted _ e0 HnotHalt_i HfindEmb) in HnotHaltS.
+    symmetry. exact HnotHaltS.
+Qed.
+
+Print Assumptions config_find_of_address_bounds.
+
+Corollary ok_run_of_embed_lic_displacement2 :
+  forall rows c0 Kw n,
+    lic_halted c0 = false ->
+    (forall i, i <= n ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (n < Kw)%nat -> (Kw + n + 1 < 256)%nat ->
+    ok_run n (embed_config (lic_native_init rows c0 Kw) 0) Kw = true.
+Proof.
+  intros rows c0 Kw n Hhalt HnotHalt Hlt Hbound.
+  apply (ok_run_of_embed_displacement n
+    (lic_native_init rows c0 Kw) Kw).
+  - unfold lic_native_init. rewrite Hhalt.
+    unfold lic_q5_encode, book_q5_raw.
+    rewrite cfg_ml_state. lia.
+  - exact (lic_native_init_tape_lt8 rows c0 Kw Hhalt).
+  - exact (config_find_of_address_bounds n
+      (lic_native_init rows c0 Kw)
+      ltac:(unfold lic_native_init; rewrite Hhalt;
+        unfold lic_q5_encode, book_q5_raw; rewrite cfg_ml_state; lia)
+      (lic_native_init_tape_lt8 rows c0 Kw Hhalt) HnotHalt).
+  - exact Hlt.
+  - exact Hbound.
+Qed.
+
+Print Assumptions ok_run_of_embed_lic_displacement2.
