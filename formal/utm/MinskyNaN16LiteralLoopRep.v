@@ -1818,3 +1818,79 @@ Lemma always_right_ok_run_500 :
 Proof. vm_compute. reflexivity. Qed.
 
 Print Assumptions always_right_ok_run_500.
+
+(** ** VM halting at the halting step (direct bounds form) *)
+
+Theorem vm_loop_init_halted_from_bounds :
+  forall c K n head,
+    a_state c < 23 ->
+    a_halted c = false ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    (forall z, a_tape c z < 8) ->
+    0 < head -> head + 1 < 256 ->
+    (forall i, i < n ->
+      (0 < a_head (address_run i address_step_indexed c) +
+           Z.of_nat K)%Z) ->
+    (forall i, i < n -> forall e j,
+       scan_index_from 0
+         (a_state (address_run i address_step_indexed c))
+         (a_tape (address_run i address_step_indexed c)
+           (a_head (address_run i address_step_indexed c))) nan16_rows =
+         Some (j, nan16_row e) ->
+       Z.to_nat (a_head (address_run i address_step_indexed c) +
+         e_move e + Z.of_nat K) < 256) ->
+    a_halted (address_run n address_step_indexed c) = true ->
+    nan16_vm_halted
+      (vm_run n (vm_of_lp_loop_init c K n head)
+        fixture_table fixture_table_base).
+Proof.
+  intros c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc Hwin Hnew Hrunhalt.
+  assert (Hframe : LoopFrame (lp_loop_init c K n head) c K n head).
+  { apply (lp_loop_init_loopframe c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc). }
+  assert (Hentry : entry_ok (vm_of_lp_loop_init c K n head)
+      fixture_table fixture_table_base fixture_tape_base)
+    by (apply vm_of_loop_init_entry_ok; exact Hframe).
+  destruct (vm_run_refines_fixture n _ Hentry) as [_ Hrel].
+  rewrite vm_to_nstate_loop_init in Hrel.
+  destruct Hrel as [_ [_ [Hnhrel _]]].
+  assert (HrepInit : nstate_window_rep_bounded fixture_table_base
+      fixture_tape_base K 256 c
+      (lp_nstate (lp_loop_init c K n head) head))
+    by (apply (loopframe_nstate_rep_bounded _ _ _ n head Hframe)).
+  assert (HrepB : nstate_window_rep_bounded fixture_table_base
+      fixture_tape_base K 256 (address_run n address_step_indexed c)
+      (nrun n fixture_table fixture_table_base fixture_tape_base
+        (lp_nstate (lp_loop_init c K n head) head))).
+  { apply (bounded_addr_run_rep n K 256 c
+      (lp_nstate (lp_loop_init c K n head) head) Hwin Hnew HrepInit). }
+  destruct HrepB as [_ [_ [_ [_ [HnhB _]]]]].
+  rewrite Hrunhalt in HnhB.
+  unfold nan16_vm_halted.
+  change (n_halt (vm_to_nstate
+    (vm_run n (vm_of_lp_loop_init c K n head)
+      fixture_table fixture_table_base)) <> 0).
+  rewrite Hnhrel. rewrite HnhB. discriminate.
+Qed.
+
+Print Assumptions vm_loop_init_halted_from_bounds.
+
+Theorem always_right_native_run500_rep :
+  nstate_window_rep_bounded fixture_table_base fixture_tape_base 128 256
+    (address_run 500 address_step_indexed
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0))
+    (nrun 500 fixture_table fixture_table_base fixture_tape_base
+      (lp_nstate
+        (lp_loop_init
+          (embed_config (lic_native_init always_right_rows
+            lic_always_right_start 128) 0) 128 501 128) 128)).
+Proof.
+  apply (lp_loop_init_native_run_rep_embed always_right_rows
+    lic_always_right_start 128 500).
+  - reflexivity.
+  - lia.
+  - lia.
+  - exact always_right_ok_run_500.
+Qed.
+
+Print Assumptions always_right_native_run500_rep.
