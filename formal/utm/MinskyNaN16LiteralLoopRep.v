@@ -1894,3 +1894,11 @@ Proof.
 Qed.
 
 Print Assumptions always_right_native_run500_rep.
+
+Lemma always_right_halted_1000 :
+  a_halted (address_run 1000 address_step_indexed
+    (embed_config (lic_native_init always_right_rows
+      lic_always_right_start 128) 0)) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Print Assumptions always_right_halted_1000.
