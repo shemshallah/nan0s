@@ -2177,6 +2177,8 @@ Proof.
       - exfalso.
         apply nth_error_None in EN.
         rewrite minsky_entries_length in EN.
+        pose proof (Hsym_i (a_head (address_run i address_step_indexed
+          (embed_config cfg 0)))) as HsymAt.
         lia. }
     destruct HfindEmb as [e0 HfindEmb].
     assert (HreadEq : read (c_tape (run i cfg)) =
