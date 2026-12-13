@@ -2502,7 +2502,7 @@ Proof.
           rewrite HstepHead.
           reflexivity. }
         assert (Hfinal : Z.to_nat (a_head ci + e_move e' +
-            Z.of_nat Kw) + 1 < 256).
+            Z.of_nat Kw) < 256).
         { rewrite <- HheadSucc.
           destruct (address_run_head_displacement m emb Hstate5 Htape8)
             as [Dm1 [Dm2 _]].
