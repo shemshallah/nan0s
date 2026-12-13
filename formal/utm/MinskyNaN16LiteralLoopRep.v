@@ -2515,7 +2515,7 @@ Proof.
             apply Z2Nat.inj_le; lia. }
           lia. }
         assert (Hpos_i : 0 < head_of ci Kw).
-        { unfold head_of.
+        { unfold ci. unfold head_of.
           destruct (address_run_head_displacement (m - 1) emb Hstate5 Htape8)
             as [_ [Dm2 _]].
           assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
