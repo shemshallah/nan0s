@@ -1537,6 +1537,19 @@ embedded family, and extending the tape block past 256 cells.
   `lic_native_init` family therefore gets `ok_run` from
   displacement bounds plus Config-run non-halting up to `n`.
 
+## Minimal halting times (kernel-checked)
+
+- `config_run_halted_succ` / `config_run_halted_add` /
+  `config_run_not_halted_before` — once a Config run halts it stays
+  halted, so non-halting at `n` implies non-halting at every `i <= n`;
+- `bounded_exists_dec`, `minimal_witness_aux`, `minimal_witness` —
+  constructive minimal witnesses for decidable nat predicates;
+- `ok_run_of_embed_lic_not_halted` — `ok_run` for the embedded family
+  from non-halting of the Config run at `n`;
+- `embed_lic_exists_minimal_halted` — a halting source yields a window
+  `Kw` and a minimal halting time `m` (`1 <= m <= Kw`) for
+  `lic_native_init rows c0 Kw`, with no halting before `m`.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
