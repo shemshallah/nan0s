@@ -2248,7 +2248,7 @@ Proof.
   - cbn [run] in *.
     destruct (c_halted cfg) eqn:E.
     + exact E.
-    + rewrite E in H. apply IH. exact H.
+    + apply IH. exact H.
 Qed.
 
 Lemma config_run_halted_add :
