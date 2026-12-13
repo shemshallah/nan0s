@@ -2305,8 +2305,11 @@ Proof.
   - assert (Hs0 : s = 0) by lia. subst s.
     exists 0. split; [lia|]. split; [exact HPs|]. intros i Hi. lia.
   - destruct (bounded_exists_dec P Hdec t) as [[i [Hi HPi]] | Hnone].
-    + destruct (IH i Hi HPi) as [m [Hmle [HPm Hmin]]].
-      exists m. split; [lia|]. split; [exact HPm|exact Hmin].
+    + destruct (le_lt_dec s t) as [Hsle | Hsgt].
+      * destruct (IH s Hsle HPs) as [m [Hmle [HPm Hmin]]].
+        exists m. split; [exact Hmle|]. split; [exact HPm|exact Hmin].
+      * destruct (IH i Hi HPi) as [m [Hmle [HPm Hmin]]].
+        exists m. split; [lia|]. split; [exact HPm|exact Hmin].
     + assert (Hseq : s = S t).
       { destruct (le_lt_dec s t) as [Hle | Hgt].
         - exfalso. exact (Hnone s Hle HPs).
