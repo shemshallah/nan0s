@@ -1583,6 +1583,15 @@ halted flag through the zipper bisimulation.
   yields such a pair `(Kw, m)` whenever its minimal window satisfies
   the bound hypothesis.
 
+## Canonical VM halting at 527 (kernel-checked)
+
+- `always_right_canonical_halted_527` — the canonical
+  `nan16_vm_of_addr 128` VM halts at `vm_run 527` for the embedded
+  always-right configuration, via the full representation
+  (`nan16_addr_run_rep`) with slack from `ok_run_run_bounds`;
+- `always_right_both_vms_halted_527` — both the literal VM and the
+  canonical VM halt at step 527 on the same embedded configuration.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
