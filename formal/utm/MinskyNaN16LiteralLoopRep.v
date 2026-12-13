@@ -2353,7 +2353,7 @@ Theorem embed_lic_exists_minimal_halted :
   forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
     Forall (wide_row_wellformed p) rows ->
     rows <> [] ->
-    length (lic_state c0) = p ->
+    Datatypes.length (lic_state c0) = p ->
     left_infinite_ok c0 ->
     lic_halted c0 = false ->
     left_infinite_eventually_halts rows c0 ->
