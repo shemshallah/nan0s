@@ -2295,19 +2295,35 @@ Proof.
         -- apply Hnone. lia.
 Qed.
 
+Lemma minimal_witness_aux :
+  forall (P : nat -> Prop),
+    (forall i, {P i} + {~ P i}) ->
+    forall t s, s <= t -> P s ->
+    exists m, m <= s /\ P m /\ (forall i, i < m -> ~ P i).
+Proof.
+  intros P Hdec t. induction t as [|t IH]; intros s Hs HPs.
+  - assert (Hs0 : s = 0) by lia. subst s.
+    exists 0. split; [lia|]. split; [exact HPs|]. intros i Hi. lia.
+  - destruct (bounded_exists_dec P Hdec t) as [[i [Hi HPi]] | Hnone].
+    + destruct (IH i Hi HPi) as [m [Hmle [HPm Hmin]]].
+      exists m. split; [lia|]. split; [exact HPm|exact Hmin].
+    + assert (Hseq : s = S t).
+      { destruct (le_lt_dec s t) as [Hle | Hgt].
+        - exfalso. exact (Hnone s Hle HPs).
+        - lia. }
+      subst s.
+      exists (S t). split; [lia|]. split; [exact HPs|].
+      intros i Hi. apply Hnone. lia.
+Qed.
+
 Lemma minimal_witness :
   forall (P : nat -> Prop),
     (forall i, {P i} + {~ P i}) ->
     forall t, P t ->
     exists m, m <= t /\ P m /\ (forall i, i < m -> ~ P i).
 Proof.
-  intros P Hdec t. induction t as [|t IH]; intro Ht.
-  - exists 0. split; [lia|]. split; [exact Ht|]. intros i Hi. lia.
-  - destruct (bounded_exists_dec P Hdec t) as [[i [Hi HPi]] | Hnone].
-    + destruct (IH HPi) as [m [Hmle [HPm Hmin]]].
-      exists m. split; [lia|]. split; [exact HPm|exact Hmin].
-    + exists (S t). split; [lia|]. split; [exact Ht|].
-      intros i Hi. apply Hnone. lia.
+  intros P Hdec t Ht.
+  exact (minimal_witness_aux P Hdec t t (le_n t) Ht).
 Qed.
 
 Print Assumptions minimal_witness.
