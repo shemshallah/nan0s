@@ -2468,7 +2468,7 @@ Proof.
       { pose proof (every_zipper_run_has_address_refinement (m - 1) cfg 0)
           as Hbis.
         destruct Hbis as [_ [Hh_i _]].
-        unfold ci. rewrite <- Hh_i. unfold cfg in Hbefore.
+        unfold ci, emb. rewrite <- Hh_i. unfold cfg in Hbefore.
         apply Hbefore. lia. }
       destruct (address_run_head_displacement (m - 1) emb Hstate5 Htape8)
         as [_ [_ [Hdisj | [Hstate_i Hsym_i]]]].
