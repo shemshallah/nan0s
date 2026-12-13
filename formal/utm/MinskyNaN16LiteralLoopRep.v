@@ -2389,11 +2389,11 @@ Proof.
   split; [exact Hmhalt|]. split.
   - destruct (c_halted (run (m - 1) cfg)) eqn:E.
     + exfalso. apply (Hmmin (m - 1) ltac:(lia)). exact E.
-    + reflexivity.
+    + exact E.
   - intros i Hi.
     destruct (c_halted (run i cfg)) eqn:E.
     + exfalso. apply (Hmmin i Hi). exact E.
-    + reflexivity.
+    + exact E.
 Qed.
 
 Print Assumptions embed_lic_exists_minimal_halted.
