@@ -1592,6 +1592,15 @@ halted flag through the zipper bisimulation.
 - `always_right_both_vms_halted_527` — both the literal VM and the
   canonical VM halt at step 527 on the same embedded configuration.
 
+## Width-parameterized tape windows (kernel-checked)
+
+`MinskyNaN16LiteralTapeFrame.v` now has `WindowTapeW m c K W` and the
+same preservation lemmas at arbitrary width (`W <= 256` today):
+`WindowTapeW_of_WindowTape`, `WindowTapeW_mem_set_below`,
+`WindowTapeW_write`, `body_mem0_windowW`, `body_halt_windowW`.
+Extending the physical block only needs the layout-level change; the
+window arguments are already width-generic.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
