@@ -2508,7 +2508,12 @@ Proof.
             as [Dm1 [Dm2 _]].
           assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
           rewrite HaHeadEmb in Dm1, Dm2.
-          unfold head_of. lia. }
+          unfold head_of.
+          assert (Hle : Z.to_nat (a_head (address_run m
+              address_step_indexed emb) + Z.of_nat Kw) <= Kw + m).
+          { rewrite <- (Nat2Z.id (Kw + m)).
+            apply Z2Nat.inj_le; lia. }
+          lia. }
         assert (Hpos_i : 0 < head_of ci Kw).
         { unfold head_of.
           destruct (address_run_head_displacement (m - 1) emb Hstate5 Htape8)
