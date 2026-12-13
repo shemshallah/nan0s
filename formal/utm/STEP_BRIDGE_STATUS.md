@@ -1573,6 +1573,16 @@ halted flag through the zipper bisimulation.
   Both halt cells reduce through `nan16_vm_run_halt_cell` to the same
   bounded/full representation halt flag of the address run.
 
+## Both VMs halt at minimal embedded times (kernel-checked)
+
+- `embed_lic_both_vms_halted_of_minimal` — at a minimal halting time
+  `m <= Kw` with `Kw + m < 256`, both the literal VM
+  (`vm_of_lp_loop_init`) and the canonical VM (`nan16_vm_of_addr`)
+  halt at `vm_run m`;
+- `embed_lic_eventually_both_vms_halted` — a halting source therefore
+  yields such a pair `(Kw, m)` whenever its minimal window satisfies
+  the bound hypothesis.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
