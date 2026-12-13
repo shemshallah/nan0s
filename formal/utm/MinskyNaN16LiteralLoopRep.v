@@ -2873,3 +2873,85 @@ Proof.
 Qed.
 
 Print Assumptions embed_lic_eventually_both_vms_halted.
+
+(** ** The canonical VM halts at 527 for the embedded always-right run *)
+
+Theorem always_right_canonical_halted_527 :
+  nan16_vm_halted
+    (vm_run 527
+      (nan16_vm_of_addr 128
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0))
+      fixture_table fixture_table_base).
+Proof.
+  set (cfg := lic_native_init always_right_rows lic_always_right_start 128).
+  set (emb := embed_config cfg 0).
+  assert (Hcfgstate : c_state cfg = 5).
+  { unfold cfg, lic_native_init. cbn [lic_halted].
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_state. }
+  assert (Hcfghalt : c_halted cfg = false).
+  { unfold cfg, lic_native_init. cbn [lic_halted].
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
+  assert (Hstate5 : a_state emb < 23).
+  { unfold emb, embed_config. cbn [a_state]. rewrite Hcfgstate. lia. }
+  assert (HhaltF : a_halted emb = false).
+  { unfold emb, embed_config. cbn [a_halted]. exact Hcfghalt. }
+  assert (HheadEq : a_head emb = (Z.of_nat 128 - Z.of_nat 128)%Z).
+  { unfold emb, embed_config. cbn [a_head]. lia. }
+  assert (Htape8 : forall z, a_tape emb z < 8).
+  { unfold emb, cfg.
+    exact (lic_native_init_tape_lt8 always_right_rows
+      lic_always_right_start 128 eq_refl). }
+  assert (Hslack : forall i, i < 527 ->
+      (0 < a_head (address_run i address_step_indexed emb) +
+           Z.of_nat 128)%Z).
+  { intros i Hi.
+    destruct (ok_run_run_bounds 526 emb 128 128 Hstate5 Htape8 HhaltF
+      HheadEq ltac:(lia) ltac:(lia) always_right_ok_run_526 i ltac:(lia))
+      as [B1 _].
+    unfold head_of in B1. lia. }
+  assert (HrepFull0 : nstate_window_rep fixture_table_base fixture_tape_base
+      128 emb (vm_to_nstate (nan16_vm_of_addr 128 emb))).
+  { apply (nan16_vm_of_addr_window_rep 128 emb).
+    unfold emb, embed_config. cbn [a_head]. lia. }
+  assert (HrepFull : nstate_window_rep fixture_table_base fixture_tape_base
+      128 (address_run 527 address_step_indexed emb)
+      (nrun 527 fixture_table fixture_table_base fixture_tape_base
+        (vm_to_nstate (nan16_vm_of_addr 128 emb)))).
+  { apply (nan16_addr_run_rep 527 128 emb
+      (vm_to_nstate (nan16_vm_of_addr 128 emb)) Hslack HrepFull0). }
+  destruct HrepFull as [_ [_ [_ [HnhF _]]]].
+  assert (Hrunhalt : a_halted (address_run 527 address_step_indexed emb) =
+      true).
+  { unfold emb, cfg. exact always_right_halted_527. }
+  rewrite Hrunhalt in HnhF.
+  assert (Hentry : entry_ok (nan16_vm_of_addr 128 emb)
+      fixture_table fixture_table_base fixture_tape_base)
+    by (apply nan16_vm_of_addr_entry_ok).
+  pose proof (nan16_vm_run_halt_cell 527 _ Hentry) as Hcell.
+  unfold nan16_vm_halted.
+  rewrite Hcell, HnhF. discriminate.
+Qed.
+
+Print Assumptions always_right_canonical_halted_527.
+
+Theorem always_right_both_vms_halted_527 :
+  nan16_vm_halted
+    (vm_run 527
+      (vm_of_lp_loop_init
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128 527 128)
+      fixture_table fixture_table_base) /\
+  nan16_vm_halted
+    (vm_run 527
+      (nan16_vm_of_addr 128
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0))
+      fixture_table fixture_table_base).
+Proof.
+  split.
+  - exact always_right_vm_halted_527.
+  - exact always_right_canonical_halted_527.
+Qed.
+
+Print Assumptions always_right_both_vms_halted_527.
