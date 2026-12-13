@@ -2831,7 +2831,7 @@ Proof.
           Kw m Kw)
         fixture_table fixture_table_base))
     by (exact (embed_vm_halted_of_minimal rows c0 Kw m Hhalt0 Hhaltm
-      Hbefore Hmpos HmKw Hbound)).
+      Hbefore HmKw Hbound)).
   split; [exact Hlp|].
   exact (proj1 (vm_halted_lp_iff_canonical_embed rows c0 Kw m Hhalt0
     Hhaltm Hbefore Hmpos HmKw Hbound) Hlp).
