@@ -2374,8 +2374,8 @@ Proof.
   assert (Hdec : forall i, {c_halted (run i cfg) = true} +
                            {~ c_halted (run i cfg) = true}).
   { intro i. destruct (c_halted (run i cfg)) eqn:E.
-    - left. exact E.
-    - right. intro Hc. rewrite Hc in E. discriminate. }
+    - left. reflexivity.
+    - right. intro Hc. discriminate Hc. }
   destruct (minimal_witness (fun i => c_halted (run i cfg) = true)
     Hdec t HhaltK) as [m [Hmle [Hmhalt Hmmin]]].
   assert (HcfgNotHalt : c_halted cfg = false).
