@@ -1550,6 +1550,16 @@ embedded family, and extending the tape block past 256 cells.
   `Kw` and a minimal halting time `m` (`1 <= m <= Kw`) for
   `lic_native_init rows c0 Kw`, with no halting before `m`.
 
+## VM halting at the minimal embedded halting time (kernel-checked)
+
+`embed_vm_halted_of_minimal`: for the embedded `lic_native_init`
+family, if the Config run first halts at step `m` (non-halted before),
+`m <= Kw` and `Kw + m < 256`, then
+`vm_run m (vm_of_lp_loop_init ...)` halts.  Slack comes from
+displacement, the new-head bound at the halting step from the
+successor head equation and the encoded move equality, and the final
+halted flag through the zipper bisimulation.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
