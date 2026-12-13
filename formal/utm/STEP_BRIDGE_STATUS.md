@@ -1560,6 +1560,19 @@ displacement, the new-head bound at the halting step from the
 successor head equation and the encoded move equality, and the final
 halted flag through the zipper bisimulation.
 
+## Literal VM coincides with canonical VM (kernel-checked)
+
+- `embed_head_slack` / `embed_new_head_bound` — the bounded-run
+  hypotheses for the embedded family, factored out;
+- `vm_halted_lp_iff_canonical_embed` — at a minimal halting time
+  `m <= Kw` with `Kw + m < 256`:
+  ```coq
+  nan16_vm_halted (vm_run m (vm_of_lp_loop_init embed Kw m Kw) ...) <->
+  nan16_vm_halted (vm_run m (nan16_vm_of_addr Kw embed) ...)
+  ```
+  Both halt cells reduce through `nan16_vm_run_halt_cell` to the same
+  bounded/full representation halt flag of the address run.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
