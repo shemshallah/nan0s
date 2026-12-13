@@ -2555,16 +2555,16 @@ Proof.
   set (cfg := lic_native_init rows c0 Kw).
   set (emb := embed_config cfg 0).
   assert (Hcfgstate : c_state cfg = 5).
-  { unfold cfg, lic_native_init. cbn [lic_halted].
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
     unfold lic_q5_encode, book_q5_raw. apply cfg_ml_state. }
   assert (Hcfghalt : c_halted cfg = false).
-  { unfold cfg, lic_native_init. cbn [lic_halted].
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
     unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
   assert (Hstate5 : a_state emb < 23).
   { unfold emb, embed_config. cbn [a_state]. rewrite Hcfgstate. lia. }
   assert (HhaltF : a_halted emb = false).
   { unfold emb, embed_config. cbn [a_halted]. exact Hcfghalt. }
-  assert (HheadEq : a_head emb = (Z.of_nat 128 - Z.of_nat 128)%Z).
+  assert (HheadEq : a_head emb = (Z.of_nat Kw - Z.of_nat Kw)%Z).
   { unfold emb, embed_config. cbn [a_head]. lia. }
   assert (Htape8 : forall z, a_tape emb z < 8).
   { unfold emb. exact (lic_native_init_tape_lt8 always_right_rows
@@ -3097,16 +3097,16 @@ Proof.
   set (cfg := lic_native_init rows c0 Kw).
   set (emb := embed_config cfg 0).
   assert (Hcfgstate : c_state cfg = 5).
-  { unfold cfg, lic_native_init. cbn [lic_halted].
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
     unfold lic_q5_encode, book_q5_raw. apply cfg_ml_state. }
   assert (Hcfghalt : c_halted cfg = false).
-  { unfold cfg, lic_native_init. cbn [lic_halted].
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
     unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
   assert (Hstate5 : a_state emb < 23).
   { unfold emb, embed_config. cbn [a_state]. rewrite Hcfgstate. lia. }
   assert (HhaltF : a_halted emb = false).
   { unfold emb, embed_config. cbn [a_halted]. exact Hcfghalt. }
-  assert (HheadEq : a_head emb = (Z.of_nat 128 - Z.of_nat 128)%Z).
+  assert (HheadEq : a_head emb = (Z.of_nat Kw - Z.of_nat Kw)%Z).
   { unfold emb, embed_config. cbn [a_head]. lia. }
   assert (Htape8 : forall z, a_tape emb z < 8).
   { unfold emb. exact (lic_native_init_tape_lt8 always_right_rows
