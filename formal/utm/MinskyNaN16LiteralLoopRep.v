@@ -2535,7 +2535,7 @@ Proof.
     Hstate5 HhaltF HheadEq Htape8 ltac:(lia) ltac:(lia) Hslack Hnewbound).
   pose proof (every_zipper_run_has_address_refinement m cfg 0) as Hbis.
   destruct Hbis as [_ [Hh_m _]].
-  rewrite <- Hh_m. exact Hhaltm.
+  unfold emb. rewrite <- Hh_m. exact Hhaltm.
 Qed.
 
 Print Assumptions embed_vm_halted_of_minimal.
