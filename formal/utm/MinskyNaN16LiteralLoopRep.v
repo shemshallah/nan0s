@@ -2236,3 +2236,145 @@ Proof.
 Qed.
 
 Print Assumptions ok_run_of_embed_lic_displacement2.
+
+(** ** Non-halting before the halting step *)
+
+Lemma config_run_halted_succ :
+  forall i cfg,
+    c_halted (run i cfg) = true -> c_halted (run (S i) cfg) = true.
+Proof.
+  induction i as [|i IH]; intros cfg H.
+  - cbn [run] in *. rewrite H. exact H.
+  - cbn [run] in *.
+    destruct (c_halted cfg) eqn:E.
+    + exact E.
+    + rewrite E in H. apply IH. exact H.
+Qed.
+
+Lemma config_run_halted_add :
+  forall d i cfg,
+    c_halted (run i cfg) = true -> c_halted (run (i + d) cfg) = true.
+Proof.
+  induction d as [|d IH]; intros i cfg H.
+  - rewrite Nat.add_0_r. exact H.
+  - replace (i + S d) with (S (i + d)) by lia.
+    apply config_run_halted_succ. apply IH. exact H.
+Qed.
+
+Lemma config_run_not_halted_before :
+  forall n cfg i,
+    c_halted (run n cfg) = false ->
+    i <= n ->
+    c_halted (run i cfg) = false.
+Proof.
+  intros n cfg i Hn Hi.
+  destruct (c_halted (run i cfg)) eqn:E; [|reflexivity].
+  exfalso.
+  assert (Hadd : c_halted (run (i + (n - i)) cfg) = true)
+    by (apply (config_run_halted_add (n - i) i cfg E)).
+  replace (i + (n - i)) with n in Hadd by lia.
+  rewrite Hn in Hadd. discriminate.
+Qed.
+
+Lemma bounded_exists_dec :
+  forall (P : nat -> Prop),
+    (forall i, {P i} + {~ P i}) ->
+    forall t, (exists i, i <= t /\ P i) \/ (forall i, i <= t -> ~ P i).
+Proof.
+  intros P Hdec t. induction t as [|t IH].
+  - destruct (Hdec 0) as [H0 | H0].
+    + left. exists 0. split; [lia|exact H0].
+    + right. intros i Hi. assert (Hi0 : i = 0) by lia. subst i. exact H0.
+  - destruct IH as [[i [Hi HPi]] | Hnone].
+    + left. exists i. split; [lia|exact HPi].
+    + destruct (Hdec (S t)) as [HS | HS].
+      * left. exists (S t). split; [lia|exact HS].
+      * right. intros i Hi.
+        destruct (Nat.eq_dec i (S t)) as [-> | Hne].
+        -- exact HS.
+        -- apply Hnone. lia.
+Qed.
+
+Lemma minimal_witness :
+  forall (P : nat -> Prop),
+    (forall i, {P i} + {~ P i}) ->
+    forall t, P t ->
+    exists m, m <= t /\ P m /\ (forall i, i < m -> ~ P i).
+Proof.
+  intros P Hdec t. induction t as [|t IH]; intro Ht.
+  - exists 0. split; [lia|]. split; [exact Ht|]. intros i Hi. lia.
+  - destruct (bounded_exists_dec P Hdec t) as [[i [Hi HPi]] | Hnone].
+    + destruct (IH HPi) as [m [Hmle [HPm Hmin]]].
+      exists m. split; [lia|]. split; [exact HPm|exact Hmin].
+    + exists (S t). split; [lia|]. split; [exact Ht|].
+      intros i Hi. apply Hnone. lia.
+Qed.
+
+Print Assumptions minimal_witness.
+Print Assumptions config_run_not_halted_before.
+
+Corollary ok_run_of_embed_lic_not_halted :
+  forall rows c0 Kw n,
+    lic_halted c0 = false ->
+    c_halted (run n (lic_native_init rows c0 Kw)) = false ->
+    (n < Kw)%nat -> (Kw + n + 1 < 256)%nat ->
+    ok_run n (embed_config (lic_native_init rows c0 Kw) 0) Kw = true.
+Proof.
+  intros rows c0 Kw n Hhalt HnotHaltN Hlt Hbound.
+  apply (ok_run_of_embed_lic_displacement2 rows c0 Kw n Hhalt).
+  - intros i Hi.
+    exact (config_run_not_halted_before n _ i HnotHaltN Hi).
+  - exact Hlt.
+  - exact Hbound.
+Qed.
+
+Print Assumptions ok_run_of_embed_lic_not_halted.
+
+Theorem embed_lic_exists_minimal_halted :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    left_infinite_eventually_halts rows c0 ->
+    exists Kw m,
+      (m <= Kw)%nat /\
+      (1 <= m)%nat /\
+      c_halted (run m (lic_native_init rows c0 Kw)) = true /\
+      c_halted (run (m - 1) (lic_native_init rows c0 Kw)) = false /\
+      (forall i, i < m ->
+        c_halted (run i (lic_native_init rows c0 Kw)) = false).
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt Hsrc.
+  destruct (proj1 (lic_lifted_halting_equivalence p rows c0
+    Hwf Hne Hlen Hok) Hsrc) as [K [t [HKt HhaltK]]].
+  set (cfg := lic_native_init rows c0 K).
+  assert (Hex : exists t, c_halted (run t cfg) = true).
+  { exists t. exact HhaltK. }
+  assert (Hdec : forall i, {c_halted (run i cfg) = true} +
+                           {~ c_halted (run i cfg) = true}).
+  { intro i. destruct (c_halted (run i cfg)) eqn:E.
+    - left. exact E.
+    - right. intro Hc. rewrite Hc in E. discriminate. }
+  destruct (minimal_witness (fun i => c_halted (run i cfg) = true)
+    Hdec t HhaltK) as [m [Hmle [Hmhalt Hmmin]]].
+  assert (HcfgNotHalt : c_halted cfg = false).
+  { unfold cfg, lic_native_init. rewrite Hhalt.
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
+  assert (Hmpos : (1 <= m)%nat).
+  { destruct m as [|m'].
+    - cbn [run] in Hmhalt. rewrite HcfgNotHalt in Hmhalt. discriminate.
+    - lia. }
+  exists K, m. split; [lia|]. split; [exact Hmpos|].
+  split; [exact Hmhalt|]. split.
+  - destruct (c_halted (run (m - 1) cfg)) eqn:E.
+    + exfalso. apply (Hmmin (m - 1) ltac:(lia)). exact E.
+    + reflexivity.
+  - intros i Hi.
+    destruct (c_halted (run i cfg)) eqn:E.
+    + exfalso. apply (Hmmin i Hi). exact E.
+    + reflexivity.
+Qed.
+
+Print Assumptions embed_lic_exists_minimal_halted.
