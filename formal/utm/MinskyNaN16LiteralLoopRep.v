@@ -2424,7 +2424,8 @@ Proof.
     unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
   assert (Hmpos : (1 <= m)%nat).
   { destruct m as [|m'].
-    - cbn [run] in Hhaltm. rewrite Hcfghalt in Hhaltm. discriminate.
+    - cbn [run] in Hhaltm. unfold cfg in Hcfghalt.
+      rewrite Hcfghalt in Hhaltm. discriminate.
     - lia. }
   assert (Hstate5 : a_state emb < 23).
   { unfold emb, embed_config. cbn [a_state]. rewrite Hcfgstate. lia. }
