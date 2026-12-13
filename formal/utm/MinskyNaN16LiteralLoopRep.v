@@ -2803,3 +2803,73 @@ Proof.
 Qed.
 
 Print Assumptions vm_halted_lp_iff_canonical_embed.
+
+(** ** Both VMs halt at a minimal embedded halting time *)
+
+Theorem embed_lic_both_vms_halted_of_minimal :
+  forall rows c0 Kw m,
+    lic_halted c0 = false ->
+    c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (1 <= m)%nat ->
+    (m <= Kw)%nat -> (Kw + m < 256)%nat ->
+    nan16_vm_halted
+      (vm_run m
+        (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+          Kw m Kw)
+        fixture_table fixture_table_base) /\
+    nan16_vm_halted
+      (vm_run m
+        (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+        fixture_table fixture_table_base).
+Proof.
+  intros rows c0 Kw m Hhalt0 Hhaltm Hbefore Hmpos HmKw Hbound.
+  assert (Hlp : nan16_vm_halted
+      (vm_run m
+        (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+          Kw m Kw)
+        fixture_table fixture_table_base))
+    by (exact (embed_vm_halted_of_minimal rows c0 Kw m Hhalt0 Hhaltm
+      Hbefore Hmpos HmKw Hbound)).
+  split; [exact Hlp|].
+  exact (proj1 (vm_halted_lp_iff_canonical_embed rows c0 Kw m Hhalt0
+    Hhaltm Hbefore Hmpos HmKw Hbound) Hlp).
+Qed.
+
+Print Assumptions embed_lic_both_vms_halted_of_minimal.
+
+Theorem embed_lic_eventually_both_vms_halted :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    left_infinite_eventually_halts rows c0 ->
+    (forall Kw m, (m <= Kw)%nat ->
+      c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+      (forall i, i < m ->
+        c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+      (Kw + m < 256)%nat) ->
+    exists Kw m,
+      (m <= Kw)%nat /\
+      nan16_vm_halted
+        (vm_run m
+          (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+            Kw m Kw)
+          fixture_table fixture_table_base) /\
+      nan16_vm_halted
+        (vm_run m
+          (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+          fixture_table fixture_table_base).
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0 Hsrc Hbound.
+  destruct (embed_lic_exists_minimal_halted p rows c0 Hwf Hne Hlen Hok
+    Hhalt0 Hsrc) as [Kw [m [HmKw [Hmpos [Hhaltm [HnotHaltm Hbefore]]]]]].
+  exists Kw, m. split; [exact HmKw|].
+  exact (embed_lic_both_vms_halted_of_minimal rows c0 Kw m Hhalt0 Hhaltm
+    Hbefore Hmpos HmKw (Hbound Kw m HmKw Hhaltm Hbefore)).
+Qed.
+
+Print Assumptions embed_lic_eventually_both_vms_halted.
