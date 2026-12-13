@@ -194,3 +194,160 @@ Print Assumptions WindowTape_write.
 Print Assumptions WindowTape_mem_set_below.
 Print Assumptions body_mem0_window.
 Print Assumptions body_halt_window.
+
+(** ** Width-parameterized tape windows
+
+    The physical tape block has 256 cells today.  These `W`-versions are
+    proved for every `W <= 256` with the same arguments, so a future
+    wider block only needs the `W <= 256` hypotheses discharged at the
+    layout level. *)
+
+Definition WindowTapeW (m : MemP) (c : AddressConfig) (K W : nat) : Prop :=
+  forall i, i < W ->
+    word_payload (mem_get m (tape_lo + i)) =
+    N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K)%Z).
+
+Lemma WindowTapeW_of_WindowTape :
+  forall m c K W,
+    (W <= 256)%nat -> WindowTape m c K -> WindowTapeW m c K W.
+Proof.
+  intros m c K W HW Hwin i Hi.
+  apply (WindowTape_at m c K i ltac:(lia) Hwin).
+Qed.
+
+Lemma WindowTapeW_at :
+  forall m c K W i,
+    i < W -> WindowTapeW m c K W ->
+    word_payload (mem_get m (tape_lo + i)) =
+    N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K)%Z).
+Proof.
+  intros m c K W i Hi H. unfold WindowTapeW in H. apply H. exact Hi.
+Qed.
+
+Lemma WindowTapeW_mem_set_below :
+  forall m c K W a v,
+    (W <= 256)%nat ->
+    MemP_wf m -> a < tape_lo ->
+    WindowTapeW m c K W ->
+    WindowTapeW (mem_set m a v) c K W.
+Proof.
+  intros m c K W a v HW Hwf Ha Hwin i Hi.
+  rewrite (mem_get_mem_set_neq_all m a v (tape_lo + i) Hwf).
+  - apply (WindowTapeW_at m c K W i Hi Hwin).
+  - unfold tape_lo in *. lia.
+  - intro H. unfold tape_lo in *. lia.
+Qed.
+
+Lemma WindowTapeW_write :
+  forall m c K W head w,
+    (W <= 256)%nat ->
+    MemP_wf m ->
+    head < W ->
+    (N.of_nat w < 2 ^ 32)%N ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    WindowTapeW m c K W ->
+    WindowTapeW
+      (mem_set m (tape_lo + head) (nan_mkwordN (N.of_nat w) 10))
+      {| a_state := a_state c;
+         a_head := a_head c;
+         a_tape := write_at (a_tape c) (a_head c) w;
+         a_halted := a_halted c |} K W.
+Proof.
+  intros m c K W head w HW Hwf Hhead Hw Hah Hwin i Hi.
+  destruct (Nat.eq_dec i head) as [-> | Hne].
+  - rewrite (mem_get_mem_set_eq m (tape_lo + head)
+      (nan_mkwordN (N.of_nat w) 10) Hwf ltac:(unfold tape_lo; lia)).
+    rewrite nan_mkwordN_payload_small by exact Hw.
+    change (N.of_nat w =
+      N.of_nat (write_at (a_tape c) (a_head c) w
+        (Z.of_nat head - Z.of_nat K)%Z)).
+    rewrite Hah, write_at_head. reflexivity.
+  - rewrite (mem_get_mem_set_neq_all m (tape_lo + head)
+      (nan_mkwordN (N.of_nat w) 10) (tape_lo + i) Hwf
+      ltac:(unfold tape_lo; lia) ltac:(intro H; apply Hne; lia)).
+    rewrite (WindowTapeW_at m c K W i Hi Hwin).
+    change (N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K)%Z) =
+      N.of_nat (write_at (a_tape c) (a_head c) w
+        (Z.of_nat i - Z.of_nat K)%Z)).
+    assert (Hp : (Z.of_nat i - Z.of_nat K)%Z <> a_head c).
+    { intro H. apply Hne. rewrite Hah in H. apply Nat2Z.inj. lia. }
+    rewrite (write_at_frame (a_tape c) (a_head c) w
+      (Z.of_nat i - Z.of_nat K)%Z Hp).
+    reflexivity.
+Qed.
+
+Lemma body_mem0_windowW :
+  forall (L : LPState) (c : AddressConfig) (K W head j nh : nat),
+    (W <= 256)%nat ->
+    MemP_wf (lp_mem L) ->
+    head < W ->
+    (N.of_nat (nth 2 (nth j fixture_table []) 0%nat) < 2 ^ 32)%N ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    WindowTapeW (lp_mem L) c K W ->
+    WindowTapeW (body_mem0 L head j nh)
+      {| a_state := a_state c;
+         a_head := a_head c;
+         a_tape := write_at (a_tape c) (a_head c)
+                     (nth 2 (nth j fixture_table []) 0);
+         a_halted := a_halted c |} K W.
+Proof.
+  intros L c K W head j nh HW Hwf Hhead Hw Hah Hwin.
+  unfold body_mem0.
+  set (vw := nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
+  set (vh := nan_mkwordN (N.of_nat nh) 10).
+  set (vs := nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
+  change (WindowTapeW
+    (mem_set (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
+      100 vs)
+    {| a_state := a_state c;
+       a_head := a_head c;
+       a_tape := write_at (a_tape c) (a_head c)
+                   (nth 2 (nth j fixture_table []) 0);
+       a_halted := a_halted c |} K W).
+  assert (H1 : MemP_wf (mem_set (lp_mem L) (tape_lo + head) vw))
+    by (apply MemP_wf_mem_set; exact Hwf).
+  assert (Hwin1 : WindowTapeW
+      (mem_set (lp_mem L) (tape_lo + head) vw)
+      {| a_state := a_state c;
+         a_head := a_head c;
+         a_tape := write_at (a_tape c) (a_head c)
+                     (nth 2 (nth j fixture_table []) 0);
+         a_halted := a_halted c |} K W).
+  { apply WindowTapeW_write; auto. }
+  assert (H2 : MemP_wf
+      (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh))
+    by (apply MemP_wf_mem_set; exact H1).
+  assert (Hwin2 : WindowTapeW
+      (mem_set (mem_set (lp_mem L) (tape_lo + head) vw) 101 vh)
+      {| a_state := a_state c;
+         a_head := a_head c;
+         a_tape := write_at (a_tape c) (a_head c)
+                     (nth 2 (nth j fixture_table []) 0);
+         a_halted := a_halted c |} K W).
+  { eapply WindowTapeW_mem_set_below.
+    - exact HW.
+    - exact H1.
+    - unfold tape_lo. lia.
+    - exact Hwin1. }
+  eapply WindowTapeW_mem_set_below.
+  - exact HW.
+  - exact H2.
+  - unfold tape_lo. lia.
+  - exact Hwin2.
+Qed.
+
+Lemma body_halt_windowW :
+  forall m c K W,
+    (W <= 256)%nat ->
+    MemP_wf m -> WindowTapeW m c K W ->
+    WindowTapeW (mem_set m 102 (nan_mkwordN 1%N 10)) c K W.
+Proof.
+  intros m c K W HW Hwf Hwin.
+  eapply WindowTapeW_mem_set_below;
+    [exact HW | exact Hwf | unfold tape_lo; lia | exact Hwin].
+Qed.
+
+Print Assumptions WindowTapeW_of_WindowTape.
+Print Assumptions WindowTapeW_write.
+Print Assumptions body_mem0_windowW.
+Print Assumptions body_halt_windowW.
