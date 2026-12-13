@@ -2397,3 +2397,139 @@ Proof.
 Qed.
 
 Print Assumptions embed_lic_exists_minimal_halted.
+
+(** ** VM halting for the embedded family at its minimal halting time *)
+
+Theorem embed_vm_halted_of_minimal :
+  forall rows c0 Kw m,
+    lic_halted c0 = false ->
+    c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (m <= Kw)%nat -> (Kw + m < 256)%nat ->
+    nan16_vm_halted
+      (vm_run m
+        (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+          Kw m Kw)
+        fixture_table fixture_table_base).
+Proof.
+  intros rows c0 Kw m Hhalt0 Hhaltm Hbefore HmKw Hbound.
+  set (cfg := lic_native_init rows c0 Kw).
+  set (emb := embed_config cfg 0).
+  assert (Hcfgstate : c_state cfg = 5).
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_state. }
+  assert (Hcfghalt : c_halted cfg = false).
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
+  assert (Hmpos : (1 <= m)%nat).
+  { destruct m as [|m'].
+    - cbn [run] in Hhaltm. rewrite Hcfghalt in Hhaltm. discriminate.
+    - lia. }
+  assert (Hstate5 : a_state emb < 23).
+  { unfold emb, embed_config. cbn [a_state]. rewrite Hcfgstate. lia. }
+  assert (HhaltF : a_halted emb = false).
+  { unfold emb, embed_config. cbn [a_halted]. exact Hcfghalt. }
+  assert (HheadEq : a_head emb = (Z.of_nat Kw - Z.of_nat Kw)%Z).
+  { unfold emb, embed_config. cbn [a_head]. lia. }
+  assert (Htape8 : forall z, a_tape emb z < 8).
+  { unfold emb, cfg.
+    exact (lic_native_init_tape_lt8 rows c0 Kw Hhalt0). }
+  assert (Hslack : forall i, i < m ->
+      (0 < a_head (address_run i address_step_indexed emb) +
+           Z.of_nat Kw)%Z).
+  { intros i Hi.
+    destruct (address_run_head_displacement i emb Hstate5 Htape8)
+      as [_ [D2 _]].
+    assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
+    rewrite HaHeadEmb in D2. lia. }
+  assert (Hokm1 : ok_run (m - 1) emb Kw = true).
+  { apply (ok_run_of_embed_lic_not_halted rows c0 Kw (m - 1) Hhalt0).
+    - unfold cfg in Hbefore.
+      assert (Hle : c_halted (run (m - 1) cfg) = false).
+      { apply Hbefore. lia. }
+      exact Hle.
+    - lia.
+    - lia. }
+  assert (Hnewbound : forall i, i < m -> forall e j,
+      scan_index_from 0
+        (a_state (address_run i address_step_indexed emb))
+        (a_tape (address_run i address_step_indexed emb)
+          (a_head (address_run i address_step_indexed emb))) nan16_rows =
+        Some (j, nan16_row e) ->
+      Z.to_nat (a_head (address_run i address_step_indexed emb) +
+        e_move e + Z.of_nat Kw) < 256).
+  { intros i Hi e j Hij.
+    destruct (Nat.eq_dec i (m - 1)) as [HiLast | HiNotLast].
+    - subst i.
+      set (ci := address_run (m - 1) address_step_indexed emb).
+      assert (Hhalt_i : a_halted ci = false).
+      { pose proof (every_zipper_run_has_address_refinement (m - 1) cfg 0)
+          as Hbis.
+        destruct Hbis as [_ [Hh_i _]].
+        rewrite <- Hh_i. unfold cfg in Hbefore.
+        apply Hbefore. lia. }
+      destruct (address_run_head_displacement (m - 1) emb Hstate5 Htape8)
+        as [_ [_ [Hdisj | [Hstate_i Hsym_i]]]].
+      + rewrite Hdisj in Hhalt_i. discriminate.
+      + destruct (scan_index_nan16_rows_some (a_state ci)
+          (a_tape ci (a_head ci)) j (nan16_row e) Hij)
+          as [e' [Hlu Hrow']].
+        assert (Hfind' : find_entry (a_state ci) (a_tape ci (a_head ci)) =
+            Some e').
+        { rewrite find_entry_scan_all.
+          rewrite <- (nan16_lookup_agrees_all (a_state ci)
+            (a_tape ci (a_head ci))).
+          exact Hlu. }
+        assert (Hin' : In e' minsky_entries).
+        { eapply fixture_entry_in.
+          - exact Hstate_i.
+          - apply Hsym_i.
+          - exact Hfind'. }
+        assert (HheadSucc : head_of (address_run m address_step_indexed emb)
+            Kw = Z.to_nat (a_head ci + e_move e' + Z.of_nat Kw)).
+        { assert (HstepHead : a_head (address_step_indexed ci) =
+              (a_head ci + e_move e')%Z).
+          { change (address_step_indexed ci) with
+              (address_step_with find_entry ci).
+            apply (address_step_head ci e' Hhalt_i Hfind'). }
+          assert (HmEq : m = S (m - 1)) by lia.
+          unfold head_of.
+          rewrite HmEq.
+          rewrite (address_run_succ_step (m - 1) emb).
+          fold ci.
+          rewrite HstepHead.
+          reflexivity. }
+        assert (Hfinal : Z.to_nat (a_head ci + e_move e' +
+            Z.of_nat Kw) + 1 < 256).
+        { rewrite <- HheadSucc.
+          destruct (address_run_head_displacement m emb Hstate5 Htape8)
+            as [Dm1 [Dm2 _]].
+          assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
+          rewrite HaHeadEmb in Dm1, Dm2.
+          unfold head_of. lia. }
+        assert (Hpos_i : 0 < head_of ci Kw).
+        { unfold head_of.
+          destruct (address_run_head_displacement (m - 1) emb Hstate5 Htape8)
+            as [_ [Dm2 _]].
+          assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
+          rewrite HaHeadEmb in Dm2. lia. }
+        assert (HmoveNat : Z.to_nat (e_move e + 1) =
+            Z.to_nat (e_move e' + 1)).
+        { assert (Hnth : nth 3 (nan16_row e) 0 = nth 3 (nan16_row e') 0)
+            by (rewrite Hrow'; reflexivity).
+          unfold nan16_row in Hnth.
+          rewrite (row_field3 e), (row_field3 e') in Hnth.
+          exact Hnth. }
+        destruct (minsky_entry_move_cases e' Hin') as [Hm | [Hm | Hm]];
+          unfold head_of in Hpos_i; lia.
+    - exact (ok_run_new_head_bound (m - 1) emb Kw Kw Hstate5 Htape8 HhaltF
+        HheadEq ltac:(lia) ltac:(lia) Hokm1 i ltac:(lia) e j Hij). }
+  apply (vm_loop_init_halted_from_bounds emb Kw m Kw
+    Hstate5 HhaltF HheadEq Htape8 ltac:(lia) ltac:(lia) Hslack Hnewbound).
+  pose proof (every_zipper_run_has_address_refinement m cfg 0) as Hbis.
+  destruct Hbis as [_ [Hh_m _]].
+  rewrite <- Hh_m. exact Hhaltm.
+Qed.
+
+Print Assumptions embed_vm_halted_of_minimal.
