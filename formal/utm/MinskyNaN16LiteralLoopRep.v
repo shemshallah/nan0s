@@ -2711,3 +2711,95 @@ Proof.
 Qed.
 
 Print Assumptions embed_new_head_bound.
+
+(** ** Literal VM halting coincides with canonical VM halting *)
+
+Theorem vm_halted_lp_iff_canonical_embed :
+  forall rows c0 Kw m,
+    lic_halted c0 = false ->
+    c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (1 <= m)%nat ->
+    (m <= Kw)%nat -> (Kw + m < 256)%nat ->
+    (nan16_vm_halted
+      (vm_run m
+        (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+          Kw m Kw)
+        fixture_table fixture_table_base) <->
+     nan16_vm_halted
+      (vm_run m
+        (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+        fixture_table fixture_table_base)).
+Proof.
+  intros rows c0 Kw m Hhalt0 Hhaltm Hbefore Hmpos HmKw Hbound.
+  set (cfg := lic_native_init rows c0 Kw).
+  set (emb := embed_config cfg 0).
+  assert (Hcfgstate : c_state cfg = 5).
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_state. }
+  assert (Hcfghalt : c_halted cfg = false).
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
+  assert (Hstate5 : a_state emb < 23).
+  { unfold emb, embed_config. cbn [a_state]. rewrite Hcfgstate. lia. }
+  assert (HhaltF : a_halted emb = false).
+  { unfold emb, embed_config. cbn [a_halted]. exact Hcfghalt. }
+  assert (HheadEq : a_head emb = (Z.of_nat Kw - Z.of_nat Kw)%Z).
+  { unfold emb, embed_config. cbn [a_head]. lia. }
+  assert (Htape8 : forall z, a_tape emb z < 8).
+  { unfold emb, cfg.
+    exact (lic_native_init_tape_lt8 rows c0 Kw Hhalt0). }
+  assert (Hframe : LoopFrame (lp_loop_init emb Kw m Kw) emb Kw m Kw).
+  { apply (lp_loop_init_loopframe emb Kw m Kw Hstate5 HhaltF HheadEq Htape8
+      ltac:(lia) ltac:(lia)). }
+  assert (HentryLp : entry_ok (vm_of_lp_loop_init emb Kw m Kw)
+      fixture_table fixture_table_base fixture_tape_base)
+    by (apply vm_of_loop_init_entry_ok; exact Hframe).
+  assert (HentryCan : entry_ok (nan16_vm_of_addr Kw emb)
+      fixture_table fixture_table_base fixture_tape_base)
+    by (apply nan16_vm_of_addr_entry_ok).
+  assert (HcellLp : vm_mem (vm_run m (vm_of_lp_loop_init emb Kw m Kw)
+      fixture_table fixture_table_base) action_halt_addr =
+    n_halt (nrun m fixture_table fixture_table_base fixture_tape_base
+      (lp_nstate (lp_loop_init emb Kw m Kw) Kw))).
+  { rewrite (nan16_vm_run_halt_cell m _ HentryLp).
+    rewrite vm_to_nstate_loop_init. reflexivity. }
+  assert (HcellCan : vm_mem (vm_run m (nan16_vm_of_addr Kw emb)
+      fixture_table fixture_table_base) action_halt_addr =
+    n_halt (nrun m fixture_table fixture_table_base fixture_tape_base
+      (vm_to_nstate (nan16_vm_of_addr Kw emb)))).
+  { apply (nan16_vm_run_halt_cell m _ HentryCan). }
+  assert (HrepInit : nstate_window_rep_bounded fixture_table_base
+      fixture_tape_base Kw 256 emb
+      (lp_nstate (lp_loop_init emb Kw m Kw) Kw))
+    by (apply (loopframe_nstate_rep_bounded _ _ _ m Kw Hframe)).
+  assert (HrepB : nstate_window_rep_bounded fixture_table_base
+      fixture_tape_base Kw 256 (address_run m address_step_indexed emb)
+      (nrun m fixture_table fixture_table_base fixture_tape_base
+        (lp_nstate (lp_loop_init emb Kw m Kw) Kw))).
+  { apply (bounded_addr_run_rep m Kw 256 emb
+      (lp_nstate (lp_loop_init emb Kw m Kw) Kw)).
+    - exact (embed_head_slack rows c0 Kw m Hhalt0 HmKw).
+    - exact (embed_new_head_bound rows c0 Kw m Hhalt0 Hbefore Hmpos
+        HmKw Hbound).
+    - exact HrepInit. }
+  assert (HrepFull : nstate_window_rep fixture_table_base fixture_tape_base
+      Kw emb (vm_to_nstate (nan16_vm_of_addr Kw emb))).
+  { apply (nan16_vm_of_addr_window_rep Kw emb).
+    unfold emb, embed_config. cbn [a_head]. lia. }
+  assert (HrepRunFull : nstate_window_rep fixture_table_base
+      fixture_tape_base Kw (address_run m address_step_indexed emb)
+      (nrun m fixture_table fixture_table_base fixture_tape_base
+        (vm_to_nstate (nan16_vm_of_addr Kw emb)))).
+  { apply (nan16_addr_run_rep m Kw emb
+      (vm_to_nstate (nan16_vm_of_addr Kw emb))).
+    - exact (embed_head_slack rows c0 Kw m Hhalt0 HmKw).
+    - exact HrepFull. }
+  destruct HrepB as [_ [_ [_ [_ [HnhB _]]]]].
+  destruct HrepRunFull as [_ [_ [_ [HnhF _]]]].
+  unfold nan16_vm_halted.
+  rewrite HcellLp, HcellCan, HnhB, HnhF. reflexivity.
+Qed.
+
+Print Assumptions vm_halted_lp_iff_canonical_embed.
