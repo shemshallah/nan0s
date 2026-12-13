@@ -2472,7 +2472,7 @@ Proof.
         apply Hbefore. lia. }
       destruct (address_run_head_displacement (m - 1) emb Hstate5 Htape8)
         as [_ [_ [Hdisj | [Hstate_i Hsym_i]]]].
-      + rewrite Hdisj in Hhalt_i. discriminate.
+      + unfold ci in Hhalt_i. rewrite Hdisj in Hhalt_i. discriminate.
       + destruct (scan_index_nan16_rows_some (a_state ci)
           (a_tape ci (a_head ci)) j (nan16_row e) Hij)
           as [e' [Hlu Hrow']].
