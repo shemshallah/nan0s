@@ -3165,3 +3165,85 @@ Proof.
 Qed.
 
 Print Assumptions embed_vm_halted_of_head_bounds.
+
+(** ** Concrete head bounds for the embedded always-right run *)
+
+Lemma always_right_head_bound_527 :
+  0 < head_of (address_run 527 address_step_indexed
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0)) 128 /\
+  head_of (address_run 527 address_step_indexed
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0)) 128 + 1 < 256.
+Proof. vm_compute. split; lia. Qed.
+
+Lemma always_right_cfg_halted_527 :
+  c_halted (run 527 (lic_native_init always_right_rows
+    lic_always_right_start 128)) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma always_right_cfg_not_halted_before :
+  forall i, i < 527 ->
+    c_halted (run i (lic_native_init always_right_rows
+      lic_always_right_start 128)) = false.
+Proof.
+  intros i Hi.
+  pose proof (every_zipper_run_has_address_refinement i
+    (lic_native_init always_right_rows lic_always_right_start 128) 0)
+    as Hbis.
+  destruct Hbis as [_ [Hh_i _]].
+  rewrite Hh_i.
+  destruct (Nat.eq_dec i 526) as [Hi526 | HiNot].
+  - subst i. exact always_right_not_halted_526.
+  - destruct (ok_run_run_bounds 526
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0) 128 128
+      ltac:(unfold embed_config; cbn [a_state];
+        unfold lic_native_init; cbn [lic_halted];
+        unfold lic_q5_encode, book_q5_raw;
+        rewrite cfg_ml_state; lia)
+      (lic_native_init_tape_lt8 always_right_rows lic_always_right_start
+        128 eq_refl)
+      ltac:(unfold embed_config; cbn [a_halted];
+        unfold lic_native_init; cbn [lic_halted];
+        unfold lic_q5_encode, book_q5_raw; apply cfg_ml_halted)
+      ltac:(unfold embed_config; cbn [a_head]; lia)
+      ltac:(lia) ltac:(lia) always_right_ok_run_526 i ltac:(lia))
+      as [_ [_ Hthird]].
+    destruct (Hthird ltac:(lia)) as [Hh _]. exact Hh.
+Qed.
+
+Theorem always_right_vm_halted_527_v2 :
+  nan16_vm_halted
+    (vm_run 527
+      (vm_of_lp_loop_init
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128 527 128)
+      fixture_table fixture_table_base).
+Proof.
+  apply (embed_vm_halted_of_head_bounds always_right_rows
+    lic_always_right_start 128 527 eq_refl always_right_cfg_halted_527
+    always_right_cfg_not_halted_before).
+  - lia.
+  - intros i Hi.
+    destruct (Nat.eq_dec i 527) as [Hi527 | HiNot].
+    + subst i. exact always_right_head_bound_527.
+    + destruct (ok_run_run_bounds 526
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128 128
+        ltac:(unfold embed_config; cbn [a_state];
+          unfold lic_native_init; cbn [lic_halted];
+          unfold lic_q5_encode, book_q5_raw;
+          rewrite cfg_ml_state; lia)
+        (lic_native_init_tape_lt8 always_right_rows lic_always_right_start
+          128 eq_refl)
+        ltac:(unfold embed_config; cbn [a_halted];
+          unfold lic_native_init; cbn [lic_halted];
+          unfold lic_q5_encode, book_q5_raw; apply cfg_ml_halted)
+        ltac:(unfold embed_config; cbn [a_head]; lia)
+        ltac:(lia) ltac:(lia) always_right_ok_run_526 i ltac:(lia))
+        as [B1 [B2 _]].
+      split; lia.
+Qed.
+
+Print Assumptions always_right_vm_halted_527_v2.
