@@ -3502,7 +3502,9 @@ Proof.
           by reflexivity.
         assert (HlenHalt : t_left (c_tape (halt cfg)) = t_left (c_tape cfg))
           by reflexivity.
-        rewrite HheadHalt in HIH. rewrite HlenHalt in HIH. lia.
+        rewrite HheadHalt in HIH. rewrite HlenHalt in HIH.
+        rewrite HstepCfg in Hcount0.
+        rewrite HstepC, HstepCfg. lia.
 Qed.
 
 Print Assumptions embed_head_displacement_formula.
