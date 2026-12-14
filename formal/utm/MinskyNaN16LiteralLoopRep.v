@@ -3130,7 +3130,7 @@ Proof.
            Z.of_nat Kw)%Z).
   { intros i Hi.
     destruct (HheadBounds i ltac:(lia)) as [B1 _].
-    unfold head_of in B1. lia. }
+    unfold head_of in B1. unfold emb, cfg. lia. }
   assert (HKwpos : (0 < Kw)%nat).
   { destruct (HheadBounds 0 ltac:(lia)) as [B1 _].
     unfold head_of in B1.
