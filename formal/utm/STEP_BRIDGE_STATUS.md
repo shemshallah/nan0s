@@ -1660,6 +1660,24 @@ Discharge of the head-position bounds for the `lic_native_init`
 family still needs bounds on `len(left(run i cfg))` (and on
 `left_empty_count`) along those runs.
 
+## Head-position bounds from numeric conditions (kernel-checked)
+
+- `embed_head_bounds_of_numconds` — for an embedded configuration
+  satisfying the state/tape side conditions, `i <= m < Kw` and
+  `Kw + m + 1 < 256` imply the head-position bounds at step `i`, via
+  `address_run_head_displacement`;
+- `lic_native_init_head_bounds_of_numconds` — the same for the
+  `lic_native_init rows c0 Kw` family (state side condition from
+  `cfg_ml_state`, tape side condition from
+  `lic_native_init_tape_lt8`);
+- `embed_both_vms_halted_of_numconds` and
+  `embed_lic_eventually_both_vms_halted_numconds` — both-VM halting
+  with the head-position hypothesis discharged by those numeric
+  conditions on the minimal witness.
+
+Longer concrete runs (e.g. always-right at step 527, where
+`Kw + m + 1 < 256` fails) still use the computed head bounds.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
