@@ -3133,8 +3133,9 @@ Proof.
     unfold head_of in B1. unfold emb, cfg. lia. }
   assert (HKwpos : (0 < Kw)%nat).
   { destruct (HheadBounds 0 ltac:(lia)) as [B1 _].
-    unfold head_of in B1.
-    assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
+    unfold head_of in B1. cbn [address_run] in B1.
+    assert (HaHeadEmb : a_head (embed_config
+        (lic_native_init rows c0 Kw) 0) = 0%Z) by reflexivity.
     rewrite HaHeadEmb in B1.
     replace (0 + Z.of_nat Kw)%Z with (Z.of_nat Kw) in B1 by lia.
     rewrite Nat2Z.id in B1. exact B1. }
