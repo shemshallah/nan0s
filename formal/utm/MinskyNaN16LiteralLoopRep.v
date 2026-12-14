@@ -3393,7 +3393,8 @@ Theorem embed_head_displacement_formula :
 Proof.
   induction i as [|i IH]; intros cfg c Hsim.
   - cbn [address_run run left_empty_count]. lia.
-  - destruct Hsim as [Hs [Hh Htape]].
+  - pose proof Hsim as Hsim0.
+    destruct Hsim as [Hs [Hh Htape]].
     destruct (c_halted cfg) eqn:Ehcfg.
     + assert (Hhaltc : a_halted c = true) by (symmetry; exact Hh).
       assert (HrunC : run (S i) cfg = cfg).
@@ -3413,8 +3414,7 @@ Proof.
       { rewrite <- Hs, <- Hread. reflexivity. }
       assert (Hsim' : config_bisim (step cfg)
           (address_step_indexed c)).
-      { exact (zipper_address_step_bisim cfg c
-          (conj Hs (conj Hh Htape))). }
+      { exact (zipper_address_step_bisim cfg c Hsim0). }
       pose proof (IH (step cfg) (address_step_indexed c) Hsim') as HIH.
       assert (HrunC : run (S i) cfg = run i (step cfg)).
       { cbn [run]. rewrite Ehcfg. reflexivity. }
