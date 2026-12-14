@@ -3006,7 +3006,7 @@ Proof.
         ltac:(rewrite Hcfgstate; lia) Htape8
         ltac:(intros i Hi; apply Hbefore; lia)).
     - intros i Hi. destruct (HheadBounds i ltac:(lia)) as [B1 B2].
-      split; assumption. }
+      split; [exact B1 | exact B2]. }
   assert (Hnewbound : forall i, i < m -> forall e j,
       scan_index_from 0
         (a_state (address_run i address_step_indexed emb))
