@@ -3429,8 +3429,8 @@ Proof.
           unfold find_entry in Ef.
           destruct (andb (Nat.ltb (a_state c) 23)
                       (Nat.ltb (a_tape c (a_head c)) 8)) eqn:Ec;
-            [|discriminate].
-          eapply nth_error_In. exact Ef. }
+            try rewrite Ec in Ef;
+            [eapply nth_error_In; exact Ef | discriminate Ef]. }
         assert (HstepHead : a_head (address_step_indexed c) =
             (a_head c + e_move e)%Z).
         { change (address_step_indexed c) with
