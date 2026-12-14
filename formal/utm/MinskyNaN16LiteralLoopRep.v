@@ -3425,18 +3425,17 @@ Proof.
       destruct (find_entry (c_state cfg) (read (c_tape cfg)))
         as [e|] eqn:Ef.
       * assert (Hin : In e minsky_entries).
-        { rewrite <- HfindEq in Ef.
-          unfold find_entry in Ef.
+        { unfold find_entry in HfindEq.
           destruct (andb (Nat.ltb (a_state c) 23)
                       (Nat.ltb (a_tape c (a_head c)) 8)) eqn:Ec;
-            try rewrite Ec in Ef;
-            [eapply nth_error_In; exact Ef | discriminate Ef]. }
+            try rewrite Ec in HfindEq;
+            [eapply nth_error_In; exact HfindEq | discriminate HfindEq]. }
         assert (HstepHead : a_head (address_step_indexed c) =
             (a_head c + e_move e)%Z).
         { change (address_step_indexed c) with
             (address_step_with find_entry c).
           apply (address_step_head c e Hhaltc).
-          rewrite HfindEq. exact Ef. }
+          exact HfindEq. }
         assert (HtapeStep : c_tape (step cfg) =
             move_tape (write (c_tape cfg) (e_write e)) (e_move e)).
         { unfold step. rewrite Ehcfg, Ef.
@@ -3488,7 +3487,7 @@ Proof.
       * assert (HstepC : address_step_indexed c = address_halt c).
         { unfold address_step_indexed, address_step_with.
           rewrite Hhaltc.
-          rewrite HfindEq, Ef. reflexivity. }
+          rewrite HfindEq. reflexivity. }
         assert (HstepCfg : step cfg = halt cfg).
         { unfold step. rewrite Ehcfg, Ef. reflexivity. }
         rewrite HstepC in HIH.
