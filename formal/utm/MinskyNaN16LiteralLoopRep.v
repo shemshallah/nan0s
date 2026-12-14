@@ -3201,7 +3201,7 @@ Proof.
       ltac:(unfold embed_config; cbn [a_state];
         unfold lic_native_init; cbn [lic_halted];
         unfold lic_q5_encode, book_q5_raw;
-        cbn [cfg_ml entry_config c_state]; lia)
+        vm_compute; lia)
       (lic_native_init_tape_lt8 always_right_rows lic_always_right_start
         128 eq_refl)
       ltac:(unfold embed_config; cbn [a_halted];
@@ -3234,7 +3234,7 @@ Proof.
         ltac:(unfold embed_config; cbn [a_state];
           unfold lic_native_init; cbn [lic_halted];
           unfold lic_q5_encode, book_q5_raw;
-          cbn [cfg_ml entry_config c_state]; lia)
+          vm_compute; lia)
         (lic_native_init_tape_lt8 always_right_rows lic_always_right_start
           128 eq_refl)
         ltac:(unfold embed_config; cbn [a_halted];
