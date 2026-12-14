@@ -3247,3 +3247,71 @@ Proof.
 Qed.
 
 Print Assumptions always_right_vm_halted_527_v2.
+
+(** ** Both VMs halt under actual head-position bounds *)
+
+Theorem embed_both_vms_halted_of_head_bounds :
+  forall rows c0 Kw m,
+    lic_halted c0 = false ->
+    c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (1 <= m)%nat ->
+    (forall i, i <= m ->
+      0 < head_of (address_run i address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)) Kw /\
+      head_of (address_run i address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)) Kw + 1 < 256) ->
+    nan16_vm_halted
+      (vm_run m
+        (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+          Kw m Kw)
+        fixture_table fixture_table_base) /\
+    nan16_vm_halted
+      (vm_run m
+        (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+        fixture_table fixture_table_base) /\
+    a_halted (address_run m address_step_indexed
+      (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros rows c0 Kw m Hhalt0 Hhaltm Hbefore Hmpos HheadBounds.
+  set (cfg := lic_native_init rows c0 Kw).
+  set (emb := embed_config cfg 0).
+  assert (Hlp : nan16_vm_halted
+      (vm_run m (vm_of_lp_loop_init emb Kw m Kw)
+        fixture_table fixture_table_base)).
+  { exact (embed_vm_halted_of_head_bounds rows c0 Kw m Hhalt0 Hhaltm
+      Hbefore Hmpos HheadBounds). }
+  assert (Hrunhalt : a_halted (address_run m address_step_indexed emb) =
+      true).
+  { pose proof (every_zipper_run_has_address_refinement m cfg 0) as Hbis.
+    destruct Hbis as [_ [Hh_m _]].
+    rewrite <- Hh_m. exact Hhaltm. }
+  assert (HrepFull0 : nstate_window_rep fixture_table_base fixture_tape_base
+      Kw emb (vm_to_nstate (nan16_vm_of_addr Kw emb))).
+  { apply (nan16_vm_of_addr_window_rep Kw emb).
+    unfold emb, embed_config. cbn [a_head]. lia. }
+  assert (Hslack : forall i, i < m ->
+      (0 < a_head (address_run i address_step_indexed emb) +
+           Z.of_nat Kw)%Z).
+  { intros i Hi.
+    destruct (HheadBounds i ltac:(lia)) as [B1 _].
+    unfold head_of in B1. unfold emb, cfg. lia. }
+  assert (HrepFull : nstate_window_rep fixture_table_base fixture_tape_base
+      Kw (address_run m address_step_indexed emb)
+      (nrun m fixture_table fixture_table_base fixture_tape_base
+        (vm_to_nstate (nan16_vm_of_addr Kw emb)))).
+  { apply (nan16_addr_run_rep m Kw emb
+      (vm_to_nstate (nan16_vm_of_addr Kw emb)) Hslack HrepFull0). }
+  destruct HrepFull as [_ [_ [_ [HnhF _]]]].
+  rewrite Hrunhalt in HnhF.
+  assert (Hentry : entry_ok (nan16_vm_of_addr Kw emb)
+      fixture_table fixture_table_base fixture_tape_base)
+    by (apply nan16_vm_of_addr_entry_ok).
+  pose proof (nan16_vm_run_halt_cell m _ Hentry) as Hcell.
+  split; [exact Hlp|]. split.
+  - unfold nan16_vm_halted. rewrite Hcell, HnhF. discriminate.
+  - exact Hrunhalt.
+Qed.
+
+Print Assumptions embed_both_vms_halted_of_head_bounds.
