@@ -3395,7 +3395,7 @@ Proof.
   - cbn [address_run run left_empty_count]. lia.
   - destruct Hsim as [Hs [Hh Htape]].
     destruct (c_halted cfg) eqn:Ehcfg.
-    + assert (Hhaltc : a_halted c = true) by (rewrite <- Hh; exact Ehcfg).
+    + assert (Hhaltc : a_halted c = true) by (symmetry; exact Hh).
       assert (HrunC : run (S i) cfg = cfg).
       { cbn [run]. rewrite Ehcfg. reflexivity. }
       assert (HrunA : address_run (S i) address_step_indexed c = c).
@@ -3404,7 +3404,7 @@ Proof.
       rewrite (left_empty_count_halted (S i) cfg Ehcfg). lia.
     + assert (Hhaltc : a_halted c = false).
       { destruct (a_halted c) eqn:Ehc.
-        - rewrite Ehc in Hh. congruence.
+        - congruence.
         - reflexivity. }
       assert (Hread : read (c_tape cfg) = a_tape c (a_head c)).
       { exact (tape_bisim_read (c_tape cfg) (a_head c) (a_tape c) Htape). }
