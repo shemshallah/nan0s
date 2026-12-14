@@ -1601,6 +1601,13 @@ same preservation lemmas at arbitrary width (`W <= 256` today):
 Extending the physical block only needs the layout-level change; the
 window arguments are already width-generic.
 
+## Arbitrary-width frame representation (kernel-checked)
+
+`loopframe_nstate_rep_bounded` is generalized to any width
+`W <= 256` with `head < W`: a `LoopFrame` at head `head` boundedly
+represents its configuration at window width `W`.  All existing uses
+instantiate `W = 256`.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
