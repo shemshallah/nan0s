@@ -1617,6 +1617,16 @@ instantiate `W = 256`.
 - `embed_vm_halted_of_head_bounds` — VM halting at a minimal halting
   time under those head-position bounds.
 
+## Concrete head bounds at 527 (kernel-checked)
+
+- `always_right_head_bound_527` — `head_of` bounds at step 527 by
+  computation;
+- `always_right_cfg_halted_527`,
+  `always_right_cfg_not_halted_before` — Config-run halting facts via
+  the bisimulation and `ok_run_run_bounds`;
+- `always_right_vm_halted_527_v2` — the same VM halting conclusion
+  through `embed_vm_halted_of_head_bounds`.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
