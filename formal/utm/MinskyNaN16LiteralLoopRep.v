@@ -3315,3 +3315,46 @@ Proof.
 Qed.
 
 Print Assumptions embed_both_vms_halted_of_head_bounds.
+
+(** ** Existence form under head-position bounds *)
+
+Theorem embed_lic_eventually_both_vms_halted_headbounds :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    left_infinite_eventually_halts rows c0 ->
+    (forall Kw m, (m <= Kw)%nat ->
+      c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+      (forall i, i < m ->
+        c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+      (forall i, i <= m ->
+        0 < head_of (address_run i address_step_indexed
+            (embed_config (lic_native_init rows c0 Kw) 0)) Kw /\
+        head_of (address_run i address_step_indexed
+            (embed_config (lic_native_init rows c0 Kw) 0)) Kw + 1 < 256)) ->
+    exists Kw m,
+      (m <= Kw)%nat /\
+      nan16_vm_halted
+        (vm_run m
+          (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+            Kw m Kw)
+          fixture_table fixture_table_base) /\
+      nan16_vm_halted
+        (vm_run m
+          (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+          fixture_table fixture_table_base) /\
+      a_halted (address_run m address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0 Hsrc Hbound.
+  destruct (embed_lic_exists_minimal_halted p rows c0 Hwf Hne Hlen Hok
+    Hhalt0 Hsrc) as [Kw [m [HmKw [Hmpos [Hhaltm [HnotHaltm Hbefore]]]]]].
+  exists Kw, m. split; [exact HmKw|].
+  exact (embed_both_vms_halted_of_head_bounds rows c0 Kw m Hhalt0 Hhaltm
+    Hbefore Hmpos (Hbound Kw m HmKw Hhaltm Hbefore)).
+Qed.
+
+Print Assumptions embed_lic_eventually_both_vms_halted_headbounds.
