@@ -3523,3 +3523,126 @@ Proof.
 Qed.
 
 Print Assumptions embed_head_le_left_length.
+
+(** ** Head-position bounds from numeric displacement bounds *)
+
+Lemma embed_head_bounds_of_numconds :
+  forall cfg Kw m i,
+    a_state (embed_config cfg 0) < 23 ->
+    (forall z, a_tape (embed_config cfg 0) z < 8) ->
+    (i <= m)%nat ->
+    (m < Kw)%nat ->
+    (Kw + m + 1 < 256)%nat ->
+    0 < head_of (address_run i address_step_indexed
+        (embed_config cfg 0)) Kw /\
+    head_of (address_run i address_step_indexed
+        (embed_config cfg 0)) Kw + 1 < 256.
+Proof.
+  intros cfg Kw m i Hst Hsym Hi HmKw Hsum.
+  set (emb := embed_config cfg 0).
+  destruct (address_run_head_displacement i emb Hst Hsym)
+    as [D1 [D2 _]].
+  assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
+  unfold head_of.
+  pose proof (Z2Nat.id
+    (a_head (address_run i address_step_indexed emb) + Z.of_nat Kw)
+    ltac:(lia)) as Hid.
+  split; lia.
+Qed.
+
+Print Assumptions embed_head_bounds_of_numconds.
+
+Lemma lic_native_init_head_bounds_of_numconds :
+  forall rows c0 Kw m i,
+    lic_halted c0 = false ->
+    (i <= m)%nat ->
+    (m < Kw)%nat ->
+    (Kw + m + 1 < 256)%nat ->
+    0 < head_of (address_run i address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) Kw /\
+    head_of (address_run i address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) Kw + 1 < 256.
+Proof.
+  intros rows c0 Kw m i Hhalt0 Hi HmKw Hsum.
+  assert (Hcfgstate :
+      c_state (lic_native_init rows c0 Kw) = 5).
+  { unfold lic_native_init. rewrite Hhalt0.
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_state. }
+  apply (embed_head_bounds_of_numconds
+    (lic_native_init rows c0 Kw) Kw m i).
+  - unfold embed_config. cbn [a_state]. rewrite Hcfgstate. lia.
+  - exact (lic_native_init_tape_lt8 rows c0 Kw Hhalt0).
+  - exact Hi.
+  - exact HmKw.
+  - exact Hsum.
+Qed.
+
+Print Assumptions lic_native_init_head_bounds_of_numconds.
+
+Theorem embed_both_vms_halted_of_numconds :
+  forall rows c0 Kw m,
+    lic_halted c0 = false ->
+    c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (1 <= m)%nat ->
+    (m < Kw)%nat ->
+    (Kw + m + 1 < 256)%nat ->
+    nan16_vm_halted
+      (vm_run m
+        (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+          Kw m Kw)
+        fixture_table fixture_table_base) /\
+    nan16_vm_halted
+      (vm_run m
+        (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+        fixture_table fixture_table_base) /\
+    a_halted (address_run m address_step_indexed
+      (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros rows c0 Kw m Hhalt0 Hhaltm Hbefore Hmpos HmKw Hsum.
+  exact (embed_both_vms_halted_of_head_bounds rows c0 Kw m Hhalt0 Hhaltm
+    Hbefore Hmpos
+    (fun i Hi => lic_native_init_head_bounds_of_numconds rows c0 Kw m i
+      Hhalt0 Hi HmKw Hsum)).
+Qed.
+
+Print Assumptions embed_both_vms_halted_of_numconds.
+
+Theorem embed_lic_eventually_both_vms_halted_numconds :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    left_infinite_eventually_halts rows c0 ->
+    (forall Kw m, (m <= Kw)%nat ->
+      c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+      (forall i, i < m ->
+        c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+      (m < Kw)%nat /\ (Kw + m + 1 < 256)%nat) ->
+    exists Kw m,
+      (m <= Kw)%nat /\
+      nan16_vm_halted
+        (vm_run m
+          (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+            Kw m Kw)
+          fixture_table fixture_table_base) /\
+      nan16_vm_halted
+        (vm_run m
+          (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+          fixture_table fixture_table_base) /\
+      a_halted (address_run m address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0 Hsrc Hnum.
+  destruct (embed_lic_exists_minimal_halted p rows c0 Hwf Hne Hlen Hok
+    Hhalt0 Hsrc) as [Kw [m [HmKw [Hmpos [Hhaltm [_ Hbefore]]]]]].
+  destruct (Hnum Kw m HmKw Hhaltm Hbefore) as [HmKw' Hsum].
+  exists Kw, m. split; [exact HmKw|].
+  exact (embed_both_vms_halted_of_numconds rows c0 Kw m Hhalt0 Hhaltm
+    Hbefore Hmpos HmKw' Hsum).
+Qed.
+
+Print Assumptions embed_lic_eventually_both_vms_halted_numconds.
