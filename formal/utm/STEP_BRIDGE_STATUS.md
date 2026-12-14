@@ -1636,6 +1636,13 @@ literal VM and the canonical `nan16_vm_of_addr` VM halt at `vm_run m`,
 and the address run has halted.  This replaces the displacement
 hypothesis `Kw + m < 256` with the actual head-position bounds.
 
+## Existence form under head bounds (kernel-checked)
+
+`embed_lic_eventually_both_vms_halted_headbounds`: a halting source
+whose minimal window/head bounds hold yields a pair `(Kw, m)` where
+both the literal VM and the canonical VM halt at `vm_run m` and the
+address run has halted.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
