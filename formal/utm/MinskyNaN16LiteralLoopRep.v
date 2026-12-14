@@ -3428,7 +3428,7 @@ Proof.
         { rewrite <- HfindEq in Ef.
           unfold find_entry in Ef.
           destruct ((a_state c <? 23) && (a_tape c (a_head c) <? 8)) eqn:Ec;
-            rewrite Ec in Ef; [|discriminate].
+            [|discriminate].
           eapply nth_error_In. exact Ef. }
         assert (HstepHead : a_head (address_step_indexed c) =
             (a_head c + e_move e)%Z).
