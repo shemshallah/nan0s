@@ -2968,7 +2968,7 @@ Lemma embed_new_head_bound2 :
       0 < head_of (address_run i address_step_indexed
           (embed_config (lic_native_init rows c0 Kw) 0)) Kw /\
       head_of (address_run i address_step_indexed
-          (embed_config (lic_native_init rows c0 Kw) 0)) Kw < 256) ->
+          (embed_config (lic_native_init rows c0 Kw) 0)) Kw + 1 < 256) ->
     forall i, i < m -> forall e j,
       scan_index_from 0
         (a_state (address_run i address_step_indexed
@@ -3058,8 +3058,10 @@ Proof.
           reflexivity. }
         assert (Hfinal : Z.to_nat (a_head ci + e_move e' +
             Z.of_nat Kw) < 256).
-        { rewrite <- HheadSucc.
-          destruct (HheadBounds m (le_n m)) as [_ Hb]. exact Hb. }
+        { assert (Hfin2 : head_of (address_run m address_step_indexed emb)
+              Kw + 1 < 256).
+          { destruct (HheadBounds m (le_n m)) as [_ Hb]. exact Hb. }
+          rewrite HheadSucc in Hfin2. lia. }
         assert (Hpos_i : 0 < head_of ci Kw).
         { destruct (HheadBounds (m - 1) ltac:(lia)) as [B1 _]. exact B1. }
         assert (HmoveNat : Z.to_nat (e_move e + 1) =
@@ -3089,7 +3091,7 @@ Theorem embed_vm_halted_of_head_bounds :
       0 < head_of (address_run i address_step_indexed
           (embed_config (lic_native_init rows c0 Kw) 0)) Kw /\
       head_of (address_run i address_step_indexed
-          (embed_config (lic_native_init rows c0 Kw) 0)) Kw < 256) ->
+          (embed_config (lic_native_init rows c0 Kw) 0)) Kw + 1 < 256) ->
     nan16_vm_halted
       (vm_run m
         (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
