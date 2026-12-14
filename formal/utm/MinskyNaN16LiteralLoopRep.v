@@ -46,12 +46,14 @@ Definition nstate_window_rep_bounded
   table_mem_at table_base nan16_rows (n_mem ns).
 
 Theorem loopframe_nstate_rep_bounded :
-  forall L c K m head,
+  forall L c K m head W,
+    (W <= 256)%nat ->
+    head < W ->
     LoopFrame L c K m head ->
-    nstate_window_rep_bounded fixture_table_base fixture_tape_base K 256
+    nstate_window_rep_bounded fixture_table_base fixture_tape_base K W
       c (lp_nstate L head).
 Proof.
-  intros L c K m head Hfr.
+  intros L c K m head W HW HheadW Hfr.
   assert (HheadZ : (a_head c + Z.of_nat K)%Z = Z.of_nat head).
   { rewrite (lf_head_eq Hfr). lia. }
   assert (Hnstate : payload_word (mem_get (lp_mem L) action_state_addr) =
@@ -63,7 +65,7 @@ Proof.
   { rewrite HheadZ. symmetry. apply Nat2Z.id. }
   assert (Hpos : (0 <= a_head c + Z.of_nat K)%Z).
   { rewrite HheadZ. apply Zle_0_nat. }
-  assert (Hbound : head < 256) by exact (lf_head_bound Hfr).
+  assert (Hbound : head < 256) by lia.
   assert (Hnhalt : payload_word (mem_get (lp_mem L) action_halt_addr) =
       (if a_halted c then 1 else 0)).
   { unfold payload_word.
@@ -73,7 +75,7 @@ Proof.
   assert (Hhaltcell : payload_word (mem_get (lp_mem L) action_halt_addr) =
       (if a_halted c then 1 else 0)) by exact Hnhalt.
   assert (Hwin : forall z : Z, (0 <= z + Z.of_nat K)%Z ->
-      Z.to_nat (z + Z.of_nat K) < 256 ->
+      Z.to_nat (z + Z.of_nat K) < W ->
       (fun a => payload_word (mem_get (lp_mem L) a))
         (win_addr fixture_tape_base K z) = a_tape c z).
   { intros z Hz Hlt.
@@ -136,7 +138,7 @@ Proof.
   split; [exact Hfr'|].
   split; [exact Hc'|].
   split.
-  - apply (loopframe_nstate_rep_bounded X c' K 1 head' Hfr').
+  - apply (loopframe_nstate_rep_bounded X c' K 1 head' 256 ltac:(lia) (lf_head_bound Hfr') Hfr').
   - exact Hsafe.
 Qed.
 
@@ -946,7 +948,7 @@ Proof.
   apply (bounded_addr_run_rep n K 256 c
     (lp_nstate (lp_loop_init c K (S n) head) head) Hwin Hnew).
   apply (loopframe_nstate_rep_bounded (lp_loop_init c K (S n) head) c K
-    (S n) head).
+    (S n) head 256 ltac:(lia) ltac:(lia)).
   apply lp_loop_init_loopframe; assumption.
 Qed.
 
@@ -1476,7 +1478,7 @@ Proof.
   assert (HrepInit : nstate_window_rep_bounded fixture_table_base
       fixture_tape_base K 256 c
       (lp_nstate (lp_loop_init c K n head) head))
-    by (apply (loopframe_nstate_rep_bounded _ _ _ n head Hframe)).
+    by (apply (loopframe_nstate_rep_bounded _ _ _ n head 256 ltac:(lia) (lf_head_bound Hframe) Hframe)).
   assert (HrepB : nstate_window_rep_bounded fixture_table_base
       fixture_tape_base K 256 (address_run n address_step_indexed c)
       (nrun n fixture_table fixture_table_base fixture_tape_base
@@ -1554,7 +1556,7 @@ Proof.
   assert (HrepInit : nstate_window_rep_bounded fixture_table_base
       fixture_tape_base K 256 c
       (lp_nstate (lp_loop_init c K n head) head))
-    by (apply (loopframe_nstate_rep_bounded _ _ _ n head Hframe)).
+    by (apply (loopframe_nstate_rep_bounded _ _ _ n head 256 ltac:(lia) (lf_head_bound Hframe) Hframe)).
   apply (bounded_addr_run_rep n K 256 c
     (lp_nstate (lp_loop_init c K n head) head)).
   - intros i Hi.
@@ -1856,7 +1858,7 @@ Proof.
   assert (HrepInit : nstate_window_rep_bounded fixture_table_base
       fixture_tape_base K 256 c
       (lp_nstate (lp_loop_init c K n head) head))
-    by (apply (loopframe_nstate_rep_bounded _ _ _ n head Hframe)).
+    by (apply (loopframe_nstate_rep_bounded _ _ _ n head 256 ltac:(lia) (lf_head_bound Hframe) Hframe)).
   assert (HrepB : nstate_window_rep_bounded fixture_table_base
       fixture_tape_base K 256 (address_run n address_step_indexed c)
       (nrun n fixture_table fixture_table_base fixture_tape_base
@@ -2773,7 +2775,7 @@ Proof.
   assert (HrepInit : nstate_window_rep_bounded fixture_table_base
       fixture_tape_base Kw 256 emb
       (lp_nstate (lp_loop_init emb Kw m Kw) Kw))
-    by (apply (loopframe_nstate_rep_bounded _ _ _ m Kw Hframe)).
+    by (apply (loopframe_nstate_rep_bounded _ _ _ m Kw 256 ltac:(lia) (lf_head_bound Hframe) Hframe)).
   assert (HrepB : nstate_window_rep_bounded fixture_table_base
       fixture_tape_base Kw 256 (address_run m address_step_indexed emb)
       (nrun m fixture_table fixture_table_base fixture_tape_base
