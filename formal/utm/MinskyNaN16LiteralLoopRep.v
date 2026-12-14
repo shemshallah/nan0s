@@ -2957,3 +2957,184 @@ Proof.
 Qed.
 
 Print Assumptions always_right_both_vms_halted_527.
+
+Lemma embed_new_head_bound2 :
+  forall rows c0 Kw m,
+    lic_halted c0 = false ->
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (1 <= m)%nat ->
+    (forall i, i <= m ->
+      0 < head_of (address_run i address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)) Kw /\
+      head_of (address_run i address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)) Kw < 256) ->
+    forall i, i < m -> forall e j,
+      scan_index_from 0
+        (a_state (address_run i address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)))
+        (a_tape (address_run i address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0))
+          (a_head (address_run i address_step_indexed
+            (embed_config (lic_native_init rows c0 Kw) 0)))) nan16_rows =
+        Some (j, nan16_row e) ->
+      Z.to_nat (a_head (address_run i address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)) +
+        e_move e + Z.of_nat Kw) < 256.
+Proof.
+  intros rows c0 Kw m Hhalt0 Hbefore Hmpos HheadBounds.
+  set (cfg := lic_native_init rows c0 Kw).
+  set (emb := embed_config cfg 0).
+  assert (Hcfgstate : c_state cfg = 5).
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_state. }
+  assert (Hcfghalt : c_halted cfg = false).
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
+  assert (Hstate5 : a_state emb < 23).
+  { unfold emb, embed_config. cbn [a_state]. rewrite Hcfgstate. lia. }
+  assert (HhaltF : a_halted emb = false).
+  { unfold emb, embed_config. cbn [a_halted]. exact Hcfghalt. }
+  assert (HheadEq : a_head emb = (Z.of_nat Kw - Z.of_nat Kw)%Z).
+  { unfold emb, embed_config. cbn [a_head]. lia. }
+  assert (Htape8 : forall z, a_tape emb z < 8).
+  { unfold emb, cfg.
+    exact (lic_native_init_tape_lt8 rows c0 Kw Hhalt0). }
+  assert (Hokm1 : ok_run (m - 1) emb Kw = true).
+  { apply (ok_run_of_embed_run (m - 1) cfg Kw).
+    - exact (config_find_of_address_bounds (m - 1) cfg
+        ltac:(rewrite Hcfgstate; lia) Htape8
+        ltac:(intros i Hi; apply Hbefore; lia)).
+    - intros i Hi. destruct (HheadBounds i ltac:(lia)) as [B1 B2].
+      split; assumption. }
+  assert (Hnewbound : forall i, i < m -> forall e j,
+      scan_index_from 0
+        (a_state (address_run i address_step_indexed emb))
+        (a_tape (address_run i address_step_indexed emb)
+          (a_head (address_run i address_step_indexed emb))) nan16_rows =
+        Some (j, nan16_row e) ->
+      Z.to_nat (a_head (address_run i address_step_indexed emb) +
+        e_move e + Z.of_nat Kw) < 256).
+  { intros i Hi e j Hij.
+    destruct (Nat.eq_dec i (m - 1)) as [HiLast | HiNotLast].
+    - subst i.
+      set (ci := address_run (m - 1) address_step_indexed emb).
+      assert (Hhalt_i : a_halted ci = false).
+      { pose proof (every_zipper_run_has_address_refinement (m - 1) cfg 0)
+          as Hbis.
+        destruct Hbis as [_ [Hh_i _]].
+        unfold ci, emb. rewrite <- Hh_i. unfold cfg in Hbefore.
+        apply Hbefore. lia. }
+      destruct (address_run_head_displacement (m - 1) emb Hstate5 Htape8)
+        as [_ [_ [Hdisj | [Hstate_i Hsym_i]]]].
+      + unfold ci in Hhalt_i. rewrite Hdisj in Hhalt_i. discriminate.
+      + destruct (scan_index_nan16_rows_some (a_state ci)
+          (a_tape ci (a_head ci)) j (nan16_row e) Hij)
+          as [e' [Hlu Hrow']].
+        assert (Hfind' : find_entry (a_state ci) (a_tape ci (a_head ci)) =
+            Some e').
+        { rewrite find_entry_scan_all.
+          rewrite <- (nan16_lookup_agrees_all (a_state ci)
+            (a_tape ci (a_head ci))).
+          exact Hlu. }
+        assert (Hin' : In e' minsky_entries).
+        { eapply fixture_entry_in.
+          - exact Hstate_i.
+          - apply Hsym_i.
+          - exact Hfind'. }
+        assert (HheadSucc : head_of (address_run m address_step_indexed emb)
+            Kw = Z.to_nat (a_head ci + e_move e' + Z.of_nat Kw)).
+        { assert (HstepHead : a_head (address_step_indexed ci) =
+              (a_head ci + e_move e')%Z).
+          { change (address_step_indexed ci) with
+              (address_step_with find_entry ci).
+            apply (address_step_head ci e' Hhalt_i Hfind'). }
+          assert (HmEq : m = S (m - 1)) by lia.
+          unfold head_of.
+          rewrite HmEq.
+          rewrite (address_run_succ_step (m - 1) emb).
+          fold ci.
+          rewrite HstepHead.
+          reflexivity. }
+        assert (Hfinal : Z.to_nat (a_head ci + e_move e' +
+            Z.of_nat Kw) < 256).
+        { rewrite <- HheadSucc.
+          destruct (HheadBounds m (le_n m)) as [_ Hb]. exact Hb. }
+        assert (Hpos_i : 0 < head_of ci Kw).
+        { destruct (HheadBounds (m - 1) ltac:(lia)) as [B1 _]. exact B1. }
+        assert (HmoveNat : Z.to_nat (e_move e + 1) =
+            Z.to_nat (e_move e' + 1)).
+        { assert (Hnth : nth 3 (nan16_row e) 0 = nth 3 (nan16_row e') 0)
+            by (rewrite Hrow'; reflexivity).
+          unfold nan16_row in Hnth.
+          rewrite (row_field3 e), (row_field3 e') in Hnth.
+          exact Hnth. }
+        destruct (minsky_entry_move_cases e' Hin') as [Hm | [Hm | Hm]];
+          unfold head_of in Hpos_i; lia.
+    - exact (ok_run_new_head_bound (m - 1) emb Kw Kw Hstate5 Htape8 HhaltF
+        HheadEq ltac:(lia) ltac:(lia) Hokm1 i ltac:(lia) e j Hij). }
+  exact Hnewbound.
+Qed.
+
+Print Assumptions embed_new_head_bound2.
+
+Theorem embed_vm_halted_of_head_bounds :
+  forall rows c0 Kw m,
+    lic_halted c0 = false ->
+    c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (1 <= m)%nat ->
+    (forall i, i <= m ->
+      0 < head_of (address_run i address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)) Kw /\
+      head_of (address_run i address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)) Kw < 256) ->
+    nan16_vm_halted
+      (vm_run m
+        (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+          Kw m Kw)
+        fixture_table fixture_table_base).
+Proof.
+  intros rows c0 Kw m Hhalt0 Hhaltm Hbefore Hmpos HheadBounds.
+  set (cfg := lic_native_init rows c0 Kw).
+  set (emb := embed_config cfg 0).
+  assert (Hcfgstate : c_state cfg = 5).
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_state. }
+  assert (Hcfghalt : c_halted cfg = false).
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
+  assert (Hstate5 : a_state emb < 23).
+  { unfold emb, embed_config. cbn [a_state]. rewrite Hcfgstate. lia. }
+  assert (HhaltF : a_halted emb = false).
+  { unfold emb, embed_config. cbn [a_halted]. exact Hcfghalt. }
+  assert (HheadEq : a_head emb = (Z.of_nat Kw - Z.of_nat Kw)%Z).
+  { unfold emb, embed_config. cbn [a_head]. lia. }
+  assert (Htape8 : forall z, a_tape emb z < 8).
+  { unfold emb, cfg.
+    exact (lic_native_init_tape_lt8 rows c0 Kw Hhalt0). }
+  assert (Hslack : forall i, i < m ->
+      (0 < a_head (address_run i address_step_indexed emb) +
+           Z.of_nat Kw)%Z).
+  { intros i Hi.
+    destruct (HheadBounds i ltac:(lia)) as [B1 _].
+    unfold head_of in B1. lia. }
+  assert (Hnewbound : forall i, i < m -> forall e j,
+      scan_index_from 0
+        (a_state (address_run i address_step_indexed emb))
+        (a_tape (address_run i address_step_indexed emb)
+          (a_head (address_run i address_step_indexed emb))) nan16_rows =
+        Some (j, nan16_row e) ->
+      Z.to_nat (a_head (address_run i address_step_indexed emb) +
+        e_move e + Z.of_nat Kw) < 256).
+  { exact (embed_new_head_bound2 rows c0 Kw m Hhalt0 Hbefore Hmpos
+      HheadBounds). }
+  apply (vm_loop_init_halted_from_bounds emb Kw m Kw
+    Hstate5 HhaltF HheadEq Htape8 ltac:(lia) ltac:(lia) Hslack Hnewbound).
+  pose proof (every_zipper_run_has_address_refinement m cfg 0) as Hbis.
+  destruct Hbis as [_ [Hh_m _]].
+  unfold emb. rewrite <- Hh_m. exact Hhaltm.
+Qed.
+
+Print Assumptions embed_vm_halted_of_head_bounds.
