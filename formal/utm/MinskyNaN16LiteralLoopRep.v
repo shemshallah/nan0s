@@ -3389,7 +3389,7 @@ Theorem embed_head_displacement_formula :
     (a_head (address_run i address_step_indexed c) - a_head c =
      (Z.of_nat (Datatypes.length (t_left (c_tape (run i cfg)))) -
       Z.of_nat (Datatypes.length (t_left (c_tape cfg))) -
-      Z.of_nat (left_empty_count i cfg))%Z).
+      Z.of_nat (left_empty_count i cfg))%Z)%Z.
 Proof.
   induction i as [|i IH]; intros cfg c Hsim.
   - cbn [address_run run left_empty_count]. lia.
