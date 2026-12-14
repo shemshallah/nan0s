@@ -3358,3 +3358,162 @@ Proof.
 Qed.
 
 Print Assumptions embed_lic_eventually_both_vms_halted_headbounds.
+
+(** ** Exact head displacement via left-list lengths *)
+
+Fixpoint left_empty_count (i : nat) (cfg : Config) : nat :=
+  match i with
+  | 0%nat => 0%nat
+  | S n =>
+      if c_halted cfg then 0%nat
+      else match find_entry (c_state cfg) (read (c_tape cfg)) with
+           | Some e =>
+               (if (Datatypes.length (t_left (c_tape cfg)) =? 0)%nat &&
+                   (e_move e =? (-1))%Z then 1%nat else 0%nat) +
+               left_empty_count n (step cfg)
+           | None => left_empty_count n (step cfg)
+           end
+  end.
+
+Lemma left_empty_count_halted :
+  forall i cfg, c_halted cfg = true -> left_empty_count i cfg = 0%nat.
+Proof.
+  intros i cfg H. destruct i as [|i']; cbn [left_empty_count].
+  - reflexivity.
+  - rewrite H. reflexivity.
+Qed.
+
+Theorem embed_head_displacement_formula :
+  forall i cfg c,
+    config_bisim cfg c ->
+    (a_head (address_run i address_step_indexed c) - a_head c =
+     (Z.of_nat (Datatypes.length (t_left (c_tape (run i cfg)))) -
+      Z.of_nat (Datatypes.length (t_left (c_tape cfg))) -
+      Z.of_nat (left_empty_count i cfg))%Z.
+Proof.
+  induction i as [|i IH]; intros cfg c Hsim.
+  - cbn [address_run run left_empty_count]. lia.
+  - destruct Hsim as [Hs [Hh Htape]].
+    destruct (c_halted cfg) eqn:Ehcfg.
+    + assert (Hhaltc : a_halted c = true) by (rewrite <- Hh; exact Ehcfg).
+      assert (HrunC : run (S i) cfg = cfg).
+      { cbn [run]. rewrite Ehcfg. reflexivity. }
+      assert (HrunA : address_run (S i) address_step_indexed c = c).
+      { cbn [address_run]. rewrite Hhaltc. reflexivity. }
+      rewrite HrunC, HrunA.
+      rewrite (left_empty_count_halted (S i) cfg Ehcfg). lia.
+    + assert (Hhaltc : a_halted c = false).
+      { destruct (a_halted c) eqn:Ehc.
+        - rewrite Ehc in Hh. congruence.
+        - reflexivity. }
+      assert (Hread : read (c_tape cfg) = a_tape c (a_head c)).
+      { exact (tape_bisim_read (c_tape cfg) (a_head c) (a_tape c) Htape). }
+      assert (HfindEq : find_entry (a_state c) (a_tape c (a_head c)) =
+          find_entry (c_state cfg) (read (c_tape cfg))).
+      { rewrite <- Hs, <- Hread. reflexivity. }
+      assert (Hsim' : config_bisim (step cfg)
+          (address_step_indexed c)).
+      { exact (zipper_address_step_bisim cfg c
+          (conj Hs (conj Hh Htape))). }
+      pose proof (IH (step cfg) (address_step_indexed c) Hsim') as HIH.
+      assert (HrunC : run (S i) cfg = run i (step cfg)).
+      { cbn [run]. rewrite Ehcfg. reflexivity. }
+      assert (HrunA : address_run (S i) address_step_indexed c =
+          address_run i address_step_indexed (address_step_indexed c)).
+      { cbn [address_run]. rewrite Hhaltc. reflexivity. }
+      rewrite HrunC, HrunA.
+      destruct (find_entry (c_state cfg) (read (c_tape cfg)))
+        as [e|] eqn:Ef.
+      * assert (Hin : In e minsky_entries).
+        { rewrite <- HfindEq in Ef.
+          unfold find_entry in Ef.
+          destruct ((a_state c <? 23) && (a_tape c (a_head c) <? 8)) eqn:Ec;
+            [|discriminate].
+          eapply nth_error_In. exact Ef. }
+        assert (HstepHead : a_head (address_step_indexed c) =
+            (a_head c + e_move e)%Z).
+        { change (address_step_indexed c) with
+            (address_step_with find_entry c).
+          apply (address_step_head c e Hhaltc).
+          rewrite HfindEq. exact Ef. }
+        assert (HtapeStep : c_tape (step cfg) =
+            move_tape (write (c_tape cfg) (e_write e)) (e_move e)).
+        { unfold step. rewrite Ehcfg, Ef.
+          destruct (e_halt e); reflexivity. }
+        assert (Hcount : left_empty_count (S i) cfg =
+            (if (Datatypes.length (t_left (c_tape cfg)) =? 0)%nat &&
+                (e_move e =? (-1))%Z then 1%nat else 0%nat) +
+            left_empty_count i (step cfg)).
+        { cbn [left_empty_count]. rewrite Ehcfg, Ef. reflexivity. }
+        rewrite Hcount.
+        rewrite HstepHead in HIH.
+        destruct (minsky_entry_move_cases e Hin) as [Hm | [Hm | Hm]].
+        -- assert (HlenStep : Datatypes.length (t_left (c_tape (step cfg))) =
+               (Datatypes.length (t_left (c_tape cfg)) - 1)%nat).
+           { rewrite HtapeStep, Hm.
+             unfold move_tape, move_left, write. cbn [Z.eqb].
+             destruct (t_left (c_tape cfg)) as [|x xs]; cbn [Datatypes.length];
+               lia. }
+           assert (Hind : (if (Datatypes.length (t_left (c_tape cfg)) =? 0)%nat &&
+                (e_move e =? (-1))%Z then 1%nat else 0%nat) =
+               (if (Datatypes.length (t_left (c_tape cfg)) =? 0)%nat
+                then 1%nat else 0%nat)).
+           { rewrite Hm. reflexivity. }
+           rewrite Hind in *.
+           destruct (Datatypes.length (t_left (c_tape cfg))) eqn:ELen;
+             cbn in *; lia.
+        -- assert (HlenStep : Datatypes.length (t_left (c_tape (step cfg))) =
+               Datatypes.length (t_left (c_tape cfg))).
+           { rewrite HtapeStep, Hm.
+             unfold move_tape, write. cbn [Z.eqb t_left]. reflexivity. }
+           assert (Hind : (if (Datatypes.length (t_left (c_tape cfg)) =? 0)%nat &&
+                (e_move e =? (-1))%Z then 1%nat else 0%nat) = 0%nat).
+           { rewrite Hm. reflexivity. }
+           rewrite Hind in *. lia.
+        -- assert (HlenStep : Datatypes.length (t_left (c_tape (step cfg))) =
+               (Datatypes.length (t_left (c_tape cfg)) + 1)%nat).
+           { rewrite HtapeStep, Hm.
+             unfold move_tape, move_right, write. cbn [Z.eqb t_left].
+             destruct (t_right (c_tape cfg)) as [|y ys];
+               cbn [Datatypes.length]; lia. }
+           assert (Hind : (if (Datatypes.length (t_left (c_tape cfg)) =? 0)%nat &&
+                (e_move e =? (-1))%Z then 1%nat else 0%nat) = 0%nat).
+           { rewrite Hm. reflexivity. }
+           rewrite Hind in *. lia.
+      * assert (HstepC : address_step_indexed c = address_halt c).
+        { unfold address_step_indexed, address_step_with.
+          rewrite Hhaltc.
+          rewrite HfindEq, Ef. reflexivity. }
+        assert (HstepCfg : step cfg = halt cfg).
+        { unfold step. rewrite Ehcfg, Ef. reflexivity. }
+        rewrite HstepC in HIH.
+        rewrite HstepCfg in HIH.
+        assert (Hcount0 : left_empty_count i (step cfg) = 0%nat).
+        { apply left_empty_count_halted. rewrite HstepCfg. reflexivity. }
+        assert (Hcount : left_empty_count (S i) cfg = 0%nat).
+        { cbn [left_empty_count]. rewrite Ehcfg, Ef.
+          exact Hcount0. }
+        rewrite Hcount in *.
+        assert (HheadHalt : a_head (address_halt c) = a_head c)
+          by reflexivity.
+        assert (HlenHalt : t_left (c_tape (halt cfg)) = t_left (c_tape cfg))
+          by reflexivity.
+        rewrite HheadHalt in HIH. rewrite HlenHalt in HIH. lia.
+Qed.
+
+Print Assumptions embed_head_displacement_formula.
+
+Corollary embed_head_le_left_length :
+  forall i cfg,
+    (a_head (address_run i address_step_indexed
+       (embed_config cfg 0)) <=
+     Z.of_nat (Datatypes.length (t_left (c_tape (run i cfg)))))%Z.
+Proof.
+  intros i cfg.
+  pose proof (embed_head_displacement_formula i cfg
+    (embed_config cfg 0) (embed_config_bisim cfg 0)) as Hf.
+  assert (HaHeadEmb : a_head (embed_config cfg 0) = 0%Z) by reflexivity.
+  rewrite HaHeadEmb in Hf. lia.
+Qed.
+
+Print Assumptions embed_head_le_left_length.
