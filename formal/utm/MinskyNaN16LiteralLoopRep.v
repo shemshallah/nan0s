@@ -3057,11 +3057,11 @@ Proof.
           rewrite HstepHead.
           reflexivity. }
         assert (Hfinal : Z.to_nat (a_head ci + e_move e' +
-            Z.of_nat Kw) < 256).
+            Z.of_nat Kw) + 1 < 256).
         { assert (Hfin2 : head_of (address_run m address_step_indexed emb)
               Kw + 1 < 256).
           { destruct (HheadBounds m (le_n m)) as [_ Hb]. exact Hb. }
-          rewrite HheadSucc in Hfin2. lia. }
+          rewrite HheadSucc in Hfin2. exact Hfin2. }
         assert (Hpos_i : 0 < head_of ci Kw).
         { destruct (HheadBounds (m - 1) ltac:(lia)) as [B1 _]. exact B1. }
         assert (HmoveNat : Z.to_nat (e_move e + 1) =
