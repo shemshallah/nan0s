@@ -2994,8 +2994,9 @@ Proof.
     unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
   assert (HKwbound : (Kw + 1 < 256)%nat).
   { destruct (HheadBounds 0 ltac:(lia)) as [_ B2].
-    unfold head_of in B2.
-    assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
+    unfold head_of in B2. cbn [address_run] in B2.
+    assert (HaHeadEmb : a_head (embed_config
+        (lic_native_init rows c0 Kw) 0) = 0%Z) by reflexivity.
     rewrite HaHeadEmb in B2.
     replace (0 + Z.of_nat Kw)%Z with (Z.of_nat Kw) in B2 by lia.
     rewrite Nat2Z.id in B2. exact B2. }
