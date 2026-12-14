@@ -1608,6 +1608,15 @@ window arguments are already width-generic.
 represents its configuration at window width `W`.  All existing uses
 instantiate `W = 256`.
 
+## VM halting from actual head-position bounds (kernel-checked)
+
+- `embed_new_head_bound2` — the new-head bound for the embedded
+  family from actual head-position bounds
+  (`0 < head_of ...` and `head_of ... + 1 < 256` at every visited
+  configuration), replacing the displacement bound `Kw + m < 256`;
+- `embed_vm_halted_of_head_bounds` — VM halting at a minimal halting
+  time under those head-position bounds.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
