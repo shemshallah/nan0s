@@ -1643,6 +1643,23 @@ whose minimal window/head bounds hold yields a pair `(Kw, m)` where
 both the literal VM and the canonical VM halt at `vm_run m` and the
 address run has halted.
 
+## Exact head displacement (kernel-checked)
+
+- `left_empty_count i cfg` — counts, along `run i cfg`, the steps that
+  move left from an empty left list (where the head displacement is
+  not reflected in the left-list length);
+- `embed_head_displacement_formula` — for `config_bisim cfg c`,
+  `a_head (address_run i address_step_indexed c) - a_head c =
+  len(left(run i cfg)) - len(left cfg) - left_empty_count i cfg`
+  (in `Z`);
+- `embed_head_le_left_length` — corollary for the embedded
+  configuration: the embedded head displacement is at most
+  `len(left(run i cfg))`.
+
+Discharge of the head-position bounds for the `lic_native_init`
+family still needs bounds on `len(left(run i cfg))` (and on
+`left_empty_count`) along those runs.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
