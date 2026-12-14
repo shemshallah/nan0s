@@ -3286,7 +3286,7 @@ Proof.
       true).
   { pose proof (every_zipper_run_has_address_refinement m cfg 0) as Hbis.
     destruct Hbis as [_ [Hh_m _]].
-    rewrite <- Hh_m. exact Hhaltm. }
+    unfold emb. rewrite <- Hh_m. exact Hhaltm. }
   assert (HrepFull0 : nstate_window_rep fixture_table_base fixture_tape_base
       Kw emb (vm_to_nstate (nan16_vm_of_addr Kw emb))).
   { apply (nan16_vm_of_addr_window_rep Kw emb).
