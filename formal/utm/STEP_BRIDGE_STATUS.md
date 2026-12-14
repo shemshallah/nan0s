@@ -1627,6 +1627,15 @@ instantiate `W = 256`.
 - `always_right_vm_halted_527_v2` — the same VM halting conclusion
   through `embed_vm_halted_of_head_bounds`.
 
+## Both VMs halt under head-position bounds (kernel-checked)
+
+`embed_both_vms_halted_of_head_bounds`: at a minimal halting time
+`m` for `lic_native_init rows c0 Kw`, if every visited head position
+satisfies `0 < head_of ...` and `head_of ... + 1 < 256`, then both the
+literal VM and the canonical `nan16_vm_of_addr` VM halt at `vm_run m`,
+and the address run has halted.  This replaces the displacement
+hypothesis `Kw + m < 256` with the actual head-position bounds.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
