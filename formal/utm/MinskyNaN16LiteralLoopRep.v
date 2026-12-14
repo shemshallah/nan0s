@@ -2964,6 +2964,7 @@ Lemma embed_new_head_bound2 :
     (forall i, i < m ->
       c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
     (1 <= m)%nat ->
+    (0 < Kw)%nat ->
     (forall i, i <= m ->
       0 < head_of (address_run i address_step_indexed
           (embed_config (lic_native_init rows c0 Kw) 0)) Kw /\
@@ -2982,7 +2983,7 @@ Lemma embed_new_head_bound2 :
           (embed_config (lic_native_init rows c0 Kw) 0)) +
         e_move e + Z.of_nat Kw) < 256.
 Proof.
-  intros rows c0 Kw m Hhalt0 Hbefore Hmpos HheadBounds.
+  intros rows c0 Kw m Hhalt0 Hbefore Hmpos HKwpos HheadBounds.
   set (cfg := lic_native_init rows c0 Kw).
   set (emb := embed_config cfg 0).
   assert (Hcfgstate : c_state cfg = 5).
@@ -2991,6 +2992,13 @@ Proof.
   assert (Hcfghalt : c_halted cfg = false).
   { unfold cfg, lic_native_init. rewrite Hhalt0.
     unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
+  assert (HKwbound : (Kw + 1 < 256)%nat).
+  { destruct (HheadBounds 0 ltac:(lia)) as [_ B2].
+    unfold head_of in B2.
+    assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
+    rewrite HaHeadEmb in B2.
+    replace (0 + Z.of_nat Kw)%Z with (Z.of_nat Kw) in B2 by lia.
+    rewrite Nat2Z.id in B2. exact B2. }
   assert (Hstate5 : a_state emb < 23).
   { unfold emb, embed_config. cbn [a_state]. rewrite Hcfgstate. lia. }
   assert (HhaltF : a_halted emb = false).
@@ -3122,6 +3130,13 @@ Proof.
   { intros i Hi.
     destruct (HheadBounds i ltac:(lia)) as [B1 _].
     unfold head_of in B1. lia. }
+  assert (HKwpos : (0 < Kw)%nat).
+  { destruct (HheadBounds 0 ltac:(lia)) as [B1 _].
+    unfold head_of in B1.
+    assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
+    rewrite HaHeadEmb in B1.
+    replace (0 + Z.of_nat Kw)%Z with (Z.of_nat Kw) in B1 by lia.
+    rewrite Nat2Z.id in B1. exact B1. }
   assert (Hnewbound : forall i, i < m -> forall e j,
       scan_index_from 0
         (a_state (address_run i address_step_indexed emb))
@@ -3130,7 +3145,7 @@ Proof.
         Some (j, nan16_row e) ->
       Z.to_nat (a_head (address_run i address_step_indexed emb) +
         e_move e + Z.of_nat Kw) < 256).
-  { exact (embed_new_head_bound2 rows c0 Kw m Hhalt0 Hbefore Hmpos
+  { exact (embed_new_head_bound2 rows c0 Kw m Hhalt0 Hbefore Hmpos HKwpos
       HheadBounds). }
   apply (vm_loop_init_halted_from_bounds emb Kw m Kw
     Hstate5 HhaltF HheadEq Htape8 ltac:(lia) ltac:(lia) Hslack Hnewbound).
