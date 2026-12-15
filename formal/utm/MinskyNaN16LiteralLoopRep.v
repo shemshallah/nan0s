@@ -3646,3 +3646,118 @@ Proof.
 Qed.
 
 Print Assumptions embed_lic_eventually_both_vms_halted_numconds.
+
+(** ** Head-position bounds from zipper left-length facts *)
+
+Lemma embed_head_bounds_of_lenbounds :
+  forall cfg Kw i,
+    (Z.of_nat (Datatypes.length (t_left (c_tape cfg))) <
+     Z.of_nat (Datatypes.length (t_left (c_tape (run i cfg)))) -
+     Z.of_nat (left_empty_count i cfg) + Z.of_nat Kw)%Z ->
+    (Z.of_nat (Datatypes.length (t_left (c_tape (run i cfg)))) -
+     Z.of_nat (left_empty_count i cfg) + Z.of_nat Kw <= 254)%Z ->
+    0 < head_of (address_run i address_step_indexed
+        (embed_config cfg 0)) Kw /\
+    head_of (address_run i address_step_indexed
+        (embed_config cfg 0)) Kw + 1 < 256.
+Proof.
+  intros cfg Kw i Hlo Hhi.
+  pose proof (embed_head_displacement_formula i cfg
+    (embed_config cfg 0) (embed_config_bisim cfg 0)) as Hf.
+  assert (HaHeadEmb : a_head (embed_config cfg 0) = 0%Z) by reflexivity.
+  rewrite HaHeadEmb in Hf.
+  unfold head_of.
+  pose proof (Z2Nat.id
+    (a_head (address_run i address_step_indexed (embed_config cfg 0)) +
+     Z.of_nat Kw) ltac:(lia)) as Hid.
+  split; lia.
+Qed.
+
+Print Assumptions embed_head_bounds_of_lenbounds.
+
+Theorem embed_both_vms_halted_of_lenbounds :
+  forall rows c0 Kw m,
+    lic_halted c0 = false ->
+    c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (1 <= m)%nat ->
+    (forall i, i <= m ->
+      (Z.of_nat (Datatypes.length
+          (t_left (c_tape (lic_native_init rows c0 Kw)))) <
+       Z.of_nat (Datatypes.length
+          (t_left (c_tape (run i (lic_native_init rows c0 Kw))))) -
+       Z.of_nat (left_empty_count i (lic_native_init rows c0 Kw)) +
+       Z.of_nat Kw)%Z /\
+      (Z.of_nat (Datatypes.length
+          (t_left (c_tape (run i (lic_native_init rows c0 Kw))))) -
+       Z.of_nat (left_empty_count i (lic_native_init rows c0 Kw)) +
+       Z.of_nat Kw <= 254)%Z) ->
+    nan16_vm_halted
+      (vm_run m
+        (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+          Kw m Kw)
+        fixture_table fixture_table_base) /\
+    nan16_vm_halted
+      (vm_run m
+        (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+        fixture_table fixture_table_base) /\
+    a_halted (address_run m address_step_indexed
+      (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros rows c0 Kw m Hhalt0 Hhaltm Hbefore Hmpos Hlen.
+  exact (embed_both_vms_halted_of_head_bounds rows c0 Kw m Hhalt0 Hhaltm
+    Hbefore Hmpos
+    (fun i Hi => embed_head_bounds_of_lenbounds
+      (lic_native_init rows c0 Kw) Kw i
+      (proj1 (Hlen i Hi)) (proj2 (Hlen i Hi)))).
+Qed.
+
+Print Assumptions embed_both_vms_halted_of_lenbounds.
+
+Theorem embed_lic_eventually_both_vms_halted_lenbounds :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    left_infinite_eventually_halts rows c0 ->
+    (forall Kw m, (m <= Kw)%nat ->
+      c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+      (forall i, i < m ->
+        c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+      (forall i, i <= m ->
+        (Z.of_nat (Datatypes.length
+            (t_left (c_tape (lic_native_init rows c0 Kw)))) <
+         Z.of_nat (Datatypes.length
+            (t_left (c_tape (run i (lic_native_init rows c0 Kw))))) -
+         Z.of_nat (left_empty_count i (lic_native_init rows c0 Kw)) +
+         Z.of_nat Kw)%Z /\
+        (Z.of_nat (Datatypes.length
+            (t_left (c_tape (run i (lic_native_init rows c0 Kw))))) -
+         Z.of_nat (left_empty_count i (lic_native_init rows c0 Kw)) +
+         Z.of_nat Kw <= 254)%Z)) ->
+    exists Kw m,
+      (m <= Kw)%nat /\
+      nan16_vm_halted
+        (vm_run m
+          (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+            Kw m Kw)
+          fixture_table fixture_table_base) /\
+      nan16_vm_halted
+        (vm_run m
+          (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+          fixture_table fixture_table_base) /\
+      a_halted (address_run m address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0 Hsrc Hbound.
+  destruct (embed_lic_exists_minimal_halted p rows c0 Hwf Hne Hlen Hok
+    Hhalt0 Hsrc) as [Kw [m [HmKw [Hmpos [Hhaltm [_ Hbefore]]]]]].
+  exists Kw, m. split; [exact HmKw|].
+  exact (embed_both_vms_halted_of_lenbounds rows c0 Kw m Hhalt0 Hhaltm
+    Hbefore Hmpos (Hbound Kw m HmKw Hhaltm Hbefore)).
+Qed.
+
+Print Assumptions embed_lic_eventually_both_vms_halted_lenbounds.
