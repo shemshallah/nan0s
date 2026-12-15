@@ -106,10 +106,15 @@ order for the rest of the P1 C++17 track.
   members and methods declared later in the class and prototypes defined
   out of line.  `operator=` uses a synthesized `asgn` method name; inline
   overloaded methods and free functions get distinct symbols and are
-  matched by parameter types.
+  matched by parameter types.  Static data members are supported
+  (`tools/ncc_cpp_static_gate.sh`): in-class declarations with inline
+  initializers, out-of-line initializers (`int C::x = 0;`), qualified
+  `C::x`, bare method access, `obj.x` / `ptr->x`, and private/protected
+  access enforcement; storage lives in the global region (zeroed at
+  startup, then initializer emitted in declaration order).
 
-  Known limits: static data members, friends, inheritance/virtual
-  dispatch, templates, member pointers, user-defined conversions and the
+  Known limits: friends, inheritance/virtual dispatch, templates, member
+  pointers, user-defined conversions, static member functions and the
   standard library remain for later slices.  Local/global static objects
   use a simple guard (not thread-safe); non-constant default member
   initializers and class-typed member default initializers are not parsed;

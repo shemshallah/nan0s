@@ -1100,6 +1100,13 @@
 .equ W_FNC_PARS     0xF0BDB  ; free resolver param table
 .equ W_CALL_SNAPBASE 0xF0BDE ; current free-call snapshot base
 .equ W_PRESET_SYM   0xF0BDF  ; preset function symbol for deferred body replay
+.equ W_STAT_CLS     0xF0C70  ; static member class type during lookup
+.equ W_STAT_OLDTHIS 0xF0C71  ; saved W_CURTHIS during definition access bypass
+.equ W_STAT_ADDR    0xF0C72  ; static member global storage address
+.equ W_STAT_TYPE    0xF0C73  ; static member type
+.equ W_STAT_ALIGN   0xF0C74  ; static member alignment
+.equ W_STAT_SIZE    0xF0C75  ; static member size
+.equ W_STAT_BASE    0xF0C76  ; static member allocated base
 .equ W_LP_NEWSYM   0xF0BE0  ; prototype linker new symbol index
 .equ W_LP_NEWENT   0xF0BE1  ; prototype linker new symbol entry address
 .equ W_LP_IDX      0xF0BE2  ; prototype linker scan index
@@ -5797,6 +5804,94 @@ ST r1,r0,#W_STYPE
 LD r1,r0,#W_STYPE
 CALL @p_ptr_suffix
 ST r1,r0,#W_STYPE
+; static data member declaration: static T name [= init];
+LD r1,r0,#W_SCLASS
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pss_mem_not_static
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pss_mem_not_static
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pss_static_go
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @pss_mem_not_static
+pss_static_go:
+MOVI r1,#SK_MEMBER
+CALL @sym_get_cur
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
+CALL @p_adv
+LD r1,r0,#W_STYPE
+CALL @p_array_suffix
+ST r1,r0,#W_STYPE
+LD r1,r0,#W_STYPE
+CALL @ty_size
+ST r1,r0,#W_STAT_SIZE
+LD r1,r0,#W_STYPE
+CALL @ty_align
+ST r1,r0,#W_STAT_ALIGN
+LD r1,r0,#W_GLOBP
+LD r2,r0,#W_STAT_ALIGN
+CALL @px_align_up
+ST r1,r0,#W_STAT_BASE
+LD r2,r0,#W_STAT_SIZE
+ADD r2,r1,r2
+LA r3,#C_GLOBEND
+CMP r2,r3
+JMP[LT] @pss_st_room
+MOVI r1,71
+CALL @p_err
+pss_st_room:
+ST r2,r0,#W_GLOBP
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r0,#W_STYPE
+ST r2,r1,#SY_TYPE
+LD r2,r0,#W_STAT_SIZE
+ST r2,r1,#SY_SIZE
+LD r2,r0,#W_STAT_BASE
+ST r2,r1,#SY_AUX
+MOVI r1,1
+LD r2,r0,#W_STAT_BASE
+LD r3,r0,#W_STAT_SIZE
+CALL @p_zero_range
+MOVI r1,#P_ASSIGN
+CALL @p_take_p
+CMP r1,r0
+JMP[EQ] @pss_st_noinit
+LD r1,r0,#W_STAT_BASE
+CALL @px_addr_g
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_STYPE
+CALL @px_cast_stack
+LD r1,r0,#W_STYPE
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+pss_st_noinit:
+ST r0,r0,#W_SANON
+LD r1,r0,#W_STAT_BASE
+ST r1,r0,#W_STMP
+LD r1,r0,#W_STYPE
+ST r1,r0,#W_STYPE
+LA r1,0x40000000
+ST r1,r0,#W_STBIT
+JMP @pss_mem_entry
+pss_mem_not_static:
 CALL @pss_method_try
 CMP r1,r0
 JMP[NE] @pss_mem_l
@@ -11295,6 +11390,9 @@ LD r1,r0,#W_TKB+1
 MOVI r2,#P_LPAREN
 CMP r1,r2
 JMP[EQ] @pp_call
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[EQ] @pp_qualified
 pp_ident_var:
 MOVI r1,#SK_ENUM
 CALL @sym_find_cur
@@ -11441,6 +11539,42 @@ MOVI r1,1
 ST r1,r0,#W_LVAL
 CALL @p_adv
 JMP @pp_done
+; qualified static data member expression: Class::member
+pp_qualified:
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @ppq_tyok
+JMP @pp_ident_var
+ppq_tyok:
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_STAT_CLS
+CALL @p_adv
+CALL @p_adv
+ST r0,r0,#W_ML_SOFT
+LD r1,r0,#W_STAT_CLS
+CALL @p_member_lookup
+ST r2,r0,#W_STAT_TYPE
+LD r3,r0,#W_MEMBIT
+LA r4,0x40000000
+CMP r3,r4
+JMP[NE] @ppq_bad
+CALL @px_addr_g
+LD r1,r0,#W_STAT_TYPE
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LCONST
+ST r0,r0,#W_LBIT
+MOVI r1,1
+ST r1,r0,#W_LVAL
+JMP @pp_done
+ppq_bad:
+MOVI r1,72
+CALL @p_err
 pp_call:
 LD r1,r0,#W_TKA+2
 LA r2,0xBF979A06
@@ -12346,6 +12480,11 @@ JMP[NE] @pxf_loop
 LD r1,r0,#W_LTYPE
 CALL @p_member_lookup
 ST r2,r0,#W_TY_ID
+; static data member via obj.name: discard object address, use global
+LD r3,r0,#W_MEMBIT
+LA r4,0x40000000
+CMP r3,r4
+JMP[EQ] @pxf_dot_static
 LD r2,r0,#W_TA
 MOVI r3,2
 CMP r2,r3
@@ -12376,6 +12515,30 @@ ST r1,r0,#W_ETYPE
 LD r1,r0,#W_TA
 ST r1,r0,#W_LVAL
 JMP @pxf_loop
+pxf_dot_static:
+ST r1,r0,#W_TB
+LD r1,r0,#W_TA
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pxf_ds_two
+LA r1,#I_POP
+CALL @ir_op
+JMP @pxf_ds_gaddr
+pxf_ds_two:
+LA r1,#I_POP
+CALL @ir_op
+LA r1,#I_POP
+CALL @ir_op
+pxf_ds_gaddr:
+LD r1,r0,#W_TB
+CALL @px_addr_g
+ST r0,r0,#W_LBIT
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,1
+ST r1,r0,#W_LVAL
+JMP @pxf_loop
 pxf_arrow:
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
@@ -12397,6 +12560,10 @@ LD r1,r0,#W_TY_TMP
 CALL @p_member_lookup
 ST r2,r0,#W_TY_ID
 ST r1,r0,#W_TB
+LD r3,r0,#W_MEMBIT
+LA r4,0x40000000
+CMP r3,r4
+JMP[EQ] @pxf_arrow_static
 LA r1,#I_PUSH
 LD r2,r0,#W_TB
 CALL @ir_emit
@@ -12412,6 +12579,20 @@ LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
 MOVI r1,2
+ST r1,r0,#W_LVAL
+JMP @pxf_loop
+pxf_arrow_static:
+LA r1,#I_POP
+CALL @ir_op
+LA r1,#I_POP
+CALL @ir_op
+LD r1,r0,#W_TB
+CALL @px_addr_g
+ST r0,r0,#W_LBIT
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,1
 ST r1,r0,#W_LVAL
 JMP @pxf_loop
 pxf_inc:
@@ -17214,6 +17395,9 @@ LD r1,r0,#W_TKB+1
 MOVI r2,#P_COLON
 CMP r1,r2
 JMP[EQ] @pst_label
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[EQ] @pst_expr
 pst_typeck:
 CALL @p_is_type
 CMP r1,r0
@@ -21195,6 +21379,20 @@ JMP[EQ] @pf_init
 CALL @p_adv
 JMP @pf_cond
 pf_init:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pf_init_type
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pf_init_type
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[EQ] @pf_expinit
+pf_init_type:
 CALL @p_is_type
 CMP r1,r0
 JMP[EQ] @pf_expinit
@@ -21901,6 +22099,57 @@ ADD r14,r14,r13
 CALL @p_adv
 CALL @p_adv
 CALL @p_opasgn_name
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pde_static_def
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @pde_method_define
+; out-of-line static data member definition: T Class::name [= init];
+pde_static_def:
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_STAT_CLS
+LD r2,r0,#W_CURTHIS
+ST r2,r0,#W_STAT_OLDTHIS
+ST r1,r0,#W_CURTHIS
+ST r0,r0,#W_ML_SOFT
+LD r1,r0,#W_STAT_CLS
+CALL @p_member_lookup
+ST r2,r0,#W_STAT_TYPE
+ST r1,r0,#W_STAT_ADDR
+LD r2,r0,#W_STAT_OLDTHIS
+ST r2,r0,#W_CURTHIS
+LD r3,r0,#W_MEMBIT
+LA r4,0x40000000
+CMP r3,r4
+JMP[EQ] @pde_st_ok
+MOVI r1,72
+CALL @p_err
+pde_st_ok:
+MOVI r1,#P_ASSIGN
+CALL @p_take_p
+CMP r1,r0
+JMP[EQ] @pde_st_noinit
+LD r1,r0,#W_STAT_ADDR
+CALL @px_addr_g
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_STAT_TYPE
+CALL @px_cast_stack
+LD r1,r0,#W_STAT_TYPE
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+pde_st_noinit:
+MOVI r1,#P_SEMI
+MOVI r2,24
+CALL @p_expect_p
+JMP @pde_d
+pde_method_define:
 SUB r14,r14,r13
 LD r1,r14,0
 LD r2,r0,#W_TY_ID
@@ -24109,6 +24358,11 @@ ST r1,r0,#W_ML_SOFT
 LD r2,r0,#W_MT_RET
 CMP r2,r0
 JMP[EQ] @pbm_no
+; static data member: global storage address, not this-relative
+LD r1,r0,#W_MEMBIT
+LA r2,0x40000000
+CMP r1,r2
+JMP[EQ] @pbm_static
 CALL @p_emit_this_ptr
 LA r1,#I_PUSH
 LD r2,r0,#W_MT_ACC
@@ -24126,6 +24380,18 @@ ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LCONST
 MOVI r1,2
+ST r1,r0,#W_LVAL
+MOVI r1,1
+JMP @pbm_d
+pbm_static:
+LD r1,r0,#W_MT_ACC
+CALL @px_addr_g
+LD r1,r0,#W_MT_RET
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LCONST
+ST r0,r0,#W_LBIT
+MOVI r1,1
 ST r1,r0,#W_LVAL
 MOVI r1,1
 JMP @pbm_d
