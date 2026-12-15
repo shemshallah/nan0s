@@ -3900,3 +3900,131 @@ Proof.
 Qed.
 
 Print Assumptions always_right_both_vms_halted_lenbounds.
+
+(** ** Unconditional head displacement bounds *)
+
+Lemma address_step_indexed_head_le :
+  forall c,
+    (a_head (address_step_indexed c) <= a_head c + 1)%Z.
+Proof.
+  intro c. unfold address_step_indexed, address_step_with.
+  destruct (a_halted c) eqn:Eh.
+  - cbn. lia.
+  - destruct (find_entry (a_state c) (a_tape c (a_head c)))
+      as [e|] eqn:El.
+    + destruct (find_entry_move_allowed _ _ _ El) as [-> | [-> | ->]];
+        cbn; lia.
+    + cbn. lia.
+Qed.
+
+Print Assumptions address_step_indexed_head_le.
+
+Lemma address_run_head_le :
+  forall fuel c,
+    (a_head (address_run fuel address_step_indexed c) <=
+     a_head c + Z.of_nat fuel)%Z.
+Proof.
+  induction fuel as [|n IH]; intro c.
+  - cbn. lia.
+  - cbn [address_run].
+    destruct (a_halted c) eqn:Eh.
+    + rewrite Nat2Z.inj_succ. lia.
+    + pose proof (IH (address_step_indexed c)) as Hrec.
+      pose proof (address_step_indexed_head_le c) as Hstep.
+      rewrite Nat2Z.inj_succ. lia.
+Qed.
+
+Print Assumptions address_run_head_le.
+
+Lemma embed_head_bounds_of_numconds_uncond :
+  forall cfg Kw m i,
+    (i <= m)%nat ->
+    (m < Kw)%nat ->
+    (Kw + m + 1 < 256)%nat ->
+    0 < head_of (address_run i address_step_indexed
+        (embed_config cfg 0)) Kw /\
+    head_of (address_run i address_step_indexed
+        (embed_config cfg 0)) Kw + 1 < 256.
+Proof.
+  intros cfg Kw m i Hi HmKw Hsum.
+  set (emb := embed_config cfg 0).
+  pose proof (address_run_head_ge i emb) as D2.
+  pose proof (address_run_head_le i emb) as D1.
+  assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
+  unfold head_of.
+  pose proof (Z2Nat.id
+    (a_head (address_run i address_step_indexed emb) + Z.of_nat Kw)
+    ltac:(lia)) as Hid.
+  split; lia.
+Qed.
+
+Print Assumptions embed_head_bounds_of_numconds_uncond.
+
+Lemma lic_native_init_head_bounds_of_numconds_uncond :
+  forall rows c0 Kw m i,
+    (i <= m)%nat ->
+    (m < Kw)%nat ->
+    (Kw + m + 1 < 256)%nat ->
+    0 < head_of (address_run i address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) Kw /\
+    head_of (address_run i address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) Kw + 1 < 256.
+Proof.
+  intros rows c0 Kw m i Hi HmKw Hsum.
+  exact (embed_head_bounds_of_numconds_uncond
+    (lic_native_init rows c0 Kw) Kw m i Hi HmKw Hsum).
+Qed.
+
+Print Assumptions lic_native_init_head_bounds_of_numconds_uncond.
+
+Theorem embed_both_vms_halted_of_numconds_uncond :
+  forall rows c0 Kw m,
+    lic_halted c0 = false ->
+    c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (1 <= m)%nat ->
+    (m < Kw)%nat ->
+    (Kw + m + 1 < 256)%nat ->
+    nan16_vm_halted
+      (vm_run m
+        (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
+          Kw m Kw)
+        fixture_table fixture_table_base) /\
+    nan16_vm_halted
+      (vm_run m
+        (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+        fixture_table fixture_table_base) /\
+    a_halted (address_run m address_step_indexed
+      (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros rows c0 Kw m Hhalt0 Hhaltm Hbefore Hmpos HmKw Hsum.
+  exact (embed_both_vms_halted_of_head_bounds rows c0 Kw m Hhalt0 Hhaltm
+    Hbefore Hmpos
+    (fun i Hi => lic_native_init_head_bounds_of_numconds_uncond rows c0 Kw m i
+      Hi HmKw Hsum)).
+Qed.
+
+Print Assumptions embed_both_vms_halted_of_numconds_uncond.
+
+Lemma left_len_sub_count_bounds :
+  forall i cfg,
+    (Z.of_nat (Datatypes.length (t_left (c_tape cfg))) - Z.of_nat i <=
+     Z.of_nat (Datatypes.length (t_left (c_tape (run i cfg)))) -
+     Z.of_nat (left_empty_count i cfg))%Z /\
+    (Z.of_nat (Datatypes.length (t_left (c_tape (run i cfg)))) -
+     Z.of_nat (left_empty_count i cfg) <=
+     Z.of_nat (Datatypes.length (t_left (c_tape cfg))) + Z.of_nat i)%Z.
+Proof.
+  intros i cfg.
+  pose proof (embed_head_displacement_formula i cfg
+    (embed_config cfg 0) (embed_config_bisim cfg 0)) as Hf.
+  assert (HaHeadEmb : a_head (embed_config cfg 0) = 0%Z) by reflexivity.
+  rewrite HaHeadEmb in Hf.
+  pose proof (address_run_head_ge i (embed_config cfg 0)) as D2.
+  pose proof (address_run_head_le i (embed_config cfg 0)) as D1.
+  rewrite HaHeadEmb in D1, D2.
+  split; lia.
+Qed.
+
+Print Assumptions left_len_sub_count_bounds.
