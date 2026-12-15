@@ -1694,6 +1694,14 @@ Longer concrete runs (e.g. always-right at step 527, where
 - `left_empty_count_le` — `left_empty_count i cfg <= i` for every
   configuration.
 
+- `head_of_bounds_to_Z` — nat head-position bounds convert to
+  `1 <= a_head c + Kw <= 254` in `Z`;
+- `always_right_lenbounds_to_527` — the corrected length/count
+  conditions for always-right (`Kw = 128`) at every `i <= 527`, from
+  the computed head bound at 527 and `ok_run_run_bounds` below it;
+- `always_right_both_vms_halted_lenbounds` — both VMs halt for
+  always-right via the length/count path.
+
 These conditions are checkable directly on the zipper run
 (`run i (lic_native_init rows c0 Kw)`), unlike the numeric
 conditions (which fail for always-right at step 527).
