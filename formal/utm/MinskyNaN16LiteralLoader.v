@@ -290,3 +290,42 @@ Proof.
 Qed.
 
 Print Assumptions lp_run_k_lt4_loaded.
+
+(** ** Literal/VM halting bridge
+
+    [lp_run_refines] gives the representation relation between the
+    literal executor and the Coq VM.  Projecting its halted component is
+    the literal half of the bounded-window universality interface. *)
+
+Theorem bounded_window_halted_bridge :
+  forall c K fuel,
+    lp_run_safe fuel (lp_load_window c K) fixture_prog_full ->
+    lp_halted (lp_run fuel (lp_load_window c K)) =
+    vm_halted (vm_run_p fuel fixture_prog_full
+      (vm_of_lp (lp_load_window c K))).
+Proof.
+  intros c K fuel Hsafe.
+  destruct (lp_run_refines fuel (lp_load_window c K)
+    (vm_of_lp (lp_load_window c K)) fixture_prog_full
+    (Rlp_lp_load_window c K) eq_refl
+    (MemP_wf_lp_load_tape (window_tape c K)) Hsafe)
+    as [HR _].
+  unfold Rlp, R in HR.
+  destruct HR as (_ & _ & _ & _ & _ & _ & _ & _ & Hhalt & _).
+  symmetry. exact Hhalt.
+Qed.
+
+Corollary bounded_window_halts_iff :
+  forall c K fuel,
+    lp_run_safe fuel (lp_load_window c K) fixture_prog_full ->
+    (lp_halted (lp_run fuel (lp_load_window c K)) = true <->
+     vm_halted (vm_run_p fuel fixture_prog_full
+       (vm_of_lp (lp_load_window c K))) = true).
+Proof.
+  intros c K fuel Hsafe.
+  rewrite (bounded_window_halted_bridge c K fuel Hsafe).
+  reflexivity.
+Qed.
+
+Print Assumptions bounded_window_halted_bridge.
+Print Assumptions bounded_window_halts_iff.

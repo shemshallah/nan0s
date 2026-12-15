@@ -613,28 +613,1162 @@ and the full row/symbol search:
 
 All named declarations are closed under the global context (Coq 8.20
 debug lane on `cb88cfc8`).  This closes the search half of one
-simulated step for an arbitrary table state and symbol **from the
-initial `S30` head**.
+simulated step for an arbitrary table state and symbol.
 
-Scope caveat: `ScanSt` keeps the `S30` memory and the initial
-head/tape address (`r2 = 166`, `r3 = 4262`).  After the first action the
-head and tape contents change, so the next iteration needs a scan head
-parameterized by the current memory and head, e.g.
-`ScanHead c K mem st s head`.  The search lemmas above are the pattern
-to lift; they are not yet a run-time-independent encoder.
+## Run100 control loop (kernel-checked)
+
+`MinskyNaN16LiteralLoopControl.v` now certifies the driver around the
+step body:
+
+- `loop_sub_jmp_zero` / `loop_sub_jmp_succ` — `SUB 11 11 13;
+  JMP pNE 31` decrements the counter and either exits to pc 34 or
+  returns to pc 31.
+- `loop_call_run` — pc 31 `CALL 36` reaches the body entry pc 36 and
+  sets the link register to 32.
+- `loop_iter_run` — packages one full iteration from a pc-32 counter
+  frame to the next pc-32 frame, given a body run from pc 36 to pc 32.
+- `loop_iters_run` — iterates all the way to the pc-34 exit for any
+  initial counter `S n`, under the single abstract premise `BodyOK`
+  (the body must return from `CallState` to `AtCounter`).
+
+The remaining premise is deliberately explicit: instantiate `BodyOK`
+with the concrete scan/action body, then append the pc 34 `LD 15 0
+103; RET` exit.  This closes the control skeleton without pretending
+the step body is already available for arbitrary tape/head states.
+
+## Symbolic-head action block (kernel-checked)
+
+`MinskyNaN16LiteralActionPrelude.v` certifies the action block
+(pc 57..78) for an arbitrary row and head:
+
+- `ActionInv` carries `r2 = head`, `r3 = tape_lo + head`, the code
+  view, and the eight table fields of row `j`.
+- `A1..A6` write the row action bit to the symbolic tape address, load
+  the move field, and reach pc 67 (move 0) or pc 63 (move 1/2).
+- `action_prelude_run` is the exact six-step run.
+- `action_move0_run`, `action_move1_run`, `action_move2_run` cover the
+  three direction branches, including the move-1 fall-through and the
+  `head ± 1` updates.
+- `writeback_common_run` writes head cell 101, next-state cell 100,
+  loads the halt field and reaches pc 78 or 76.
+- `writeback_halt0_run` returns to pc 32 in 7 steps;
+  `writeback_halt1_run` sets halt cell 102 and returns in 9 steps.
+
+This removes the initial-head constant (`4262`) and the state-5 row
+restriction from the action certificate.
+
+## Step prelude and symbolic scan entry (kernel-checked)
+
+`MinskyNaN16LiteralStepPrelude.v` certifies pc 36..47 for arbitrary
+memory:
+
+- `step_prelude_run` — 11 steps to pc 47, with `r1 = state`,
+  `r2 = head`, `r3 = mod32N (tape_lo + head)`, `r4 = source symbol`,
+  `r5 = 104`, `r6 = 184`, `r8 = 0`.
+- `SP3_pc_halt` / `SP3_pc_run` — halt flag short path to pc 78 or the
+  running path.
+- `StepInv` carries the code view, tape base cell 99, state/head cells
+  100/101 and the link register.
+
+The scan search still needs a head parameterized by this memory and
+`r3` (the current `ScanSt` is tied to `S30`).
+
+## Memory-parameterized scan head (in progress)
+
+`MinskyNaN16LiteralScanGeneric.v` replaces the fixed `S30` base with
+`ScanG L st s j r7 r9`, which preserves the prelude's memory and
+`r2/r3/r5/r6/r13`:
+
+- `ScanG1..ScanG7` — index bound, address computation, row-state load
+  and the state comparison.  `ScanG7_pc_eq` reaches pc 54;
+  `ScanG7_pc_neq` reaches pc 79.
+- `ScanG8/ScanG9` — mismatch increment and return to pc 47, with
+  `r8 = j+1`.
+- `ScanG_run_nine_mismatch` / `ScanG_safe_nine_mismatch` — exact
+  9-step mismatch run and its LP safety certificate;
+  `ScanG9_eq_ScanG_succ` identifies the endpoint with the next
+  `ScanG (j+1)`.
+- All declarations compile and close assumptions.
+
+The row-level search and action composition are now closed too:
+
+- `ScanG_cycle_run_mismatch` / `ScanG_cycle_run_symbol_mismatch` —
+  9- and 12-step cycles returning to `ScanG (j+1)`.
+- `ScanG_skip_mismatch_run` — `9 * n` steps over state mismatches.
+- `ScanG_search_row_from_run` / `ScanG_search_row_run` — the
+  12-step-per-symbol phase and the full row search, fuel
+  `9 * (8 * st) + 12 * s`, ending at the matching row
+  `8 * st + s`.
+- `ScanG_search_from_run` / `ScanG_search_run` — the same search
+  followed by the 10-step hit, ending at `SG3`.
+- `ScanGInv_of_all` — rebuilds the scan invariant from the global
+  table-row hypothesis at any row bound.
+- `ScanG_search_move{0,1,2}_halt{0,1}_run` — six complete
+  search + action + writeback macros from `ScanG` at row 0 to pc 32,
+  with fuels `9*(8*st)+12*s+25`, `+27`, or `+29`.
+
+## Literal step body (kernel-checked)
+
+`MinskyNaN16LiteralBody.v` connects the pc 36..47 prelude to those
+macros:
+
+- `zero_k` and `SP11_step_eq_ScanG` — the prelude output and the scan
+  entry agree on pc/memory/registers; only the dead flag register
+  differs, and pc 47 begins with a comparison, so the two frames step
+  in lockstep.
+- `SP11_prelude_frame` — `PreludeFrameInv` at the scan entry derived
+  from `StepInv`, including the tape-address bound
+  `tape_lo + head < 2^32`.
+- `body_setup` — `ScanGInv` and the global table-row frame at the
+  scan entry.
+- `body_move{0,1,2}_halt{0,1}_run` — six body branches from the pc 36
+  entry (`StepInv`, halt flag 0, `r13 = 1`, state/symbol bounds,
+  loaded symbol, full table rows) to a pc 32 frame preserving `r11`
+  and `r13 = 1`, with fuel `11 + (9*(8*st)+12*s+25/27/29)`.
+- `body_mem0` — the exact memory update of one simulated step:
+  `mem_set` at `tape_lo + head` with the row's write symbol (field 2),
+  at 101 with the new head, and at 100 with the row's next state
+  (field 4).  The halt branches additionally write 1 to cell 102.
+- `DL2_mem_full` / `DM_mem_full` / `DR4_mem_full`,
+  `W7_mem_full` / `WH3_mem_full` — the corresponding action and
+  writeback memory equations, with all `nan_mkwordN` values exposed.
+- Each of the six body branches now concludes
+  `lp_mem X = body_mem0 ...` (plus the cell-102 halt write), so the
+  loop invariant can read back the simulated state/head/tape cells.
+
+All declarations close under the global context (Coq 8.20 debug lane).
+
+## Literal rows and abstract table entries (kernel-checked)
+
+`MinskyNaN16LiteralTableLink.v` identifies the scan row with the
+abstract 23x8 entry:
+
+- `minsky_rows_move_le_one`, `minsky_entry_move_cases`,
+  `minsky_entry_move_code_cases` — every encoded move is -1/0/+1, so
+  the literal row code `Z.to_nat (move + 1)` is 0/1/2.
+- `minsky_entry_move_of_code0/1/2` — the encoded code determines the
+  abstract move.
+- `fixture_row_entry` — for `state < 23`, `sym < 8`,
+  `find_entry state sym = Some e` and the literal row
+  `8*state+sym` is exactly `encode_nan16_words e`.
+- `row_field0..5` — the six encoded fields (`from`, `read`, `write`,
+  move code, next state, halt flag).
+- `fixture_row_fields` — packages the entry and all six literal row
+  fields in one frame.
+
+## Updated-memory reads (kernel-checked)
+
+`MinskyNaN16LiteralTapeWindow.v` exposes the state after one body
+branch:
+
+- `body_mem0_read100` / `body_mem0_read101` — the writeback cells hold
+  the next state and the new head.
+- `body_mem0_read_tape` — the current tape cell holds the row's write
+  symbol.
+- `body_mem0_read_other` — every other address still reads exactly as
+  in the entry memory.
+- `halt_mem_read102` / `halt_mem_read_other` — the additional halt
+  write and its frame.
+- `body_mem0_payload100/101/_tape` and `body_mem0_payload_other` —
+  the same reads at the payload level, with the smallness side
+  conditions explicit.
+- `halt_mem_payload102` — the halt payload is 1.
+- `nan_mkwordN_payload_small` — payload of a small `nan_mkwordN`.
+
+The proofs name each `mem_set` layer and its `MemP_wf` fact explicitly,
+which keeps elaboration cheap.
+
+## Literal 256-cell tape window and one body step (kernel-checked)
+
+`MinskyNaN16LiteralTapeFrame.v` defines the finite tape window used by
+the literal interpreter:
+
+    WindowTape m c K :=
+      forall i < 256,
+        payload (mem_get m (tape_lo + i)) =
+        N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K)).
+
+Thus address `tape_lo + i` realizes the signed source cell `i - K`.
+The one-cell update lemmas are
+
+    WindowTape_write        -- write the cell under the head;
+    WindowTape_mem_set_below -- frame any write below the tape block;
+    body_mem0_window         -- the exact three-write body_mem0 layout;
+    body_halt_window         -- the extra halt write at cell 102.
+
+`MinskyNaN16LiteralBodyStep.v` packages the six concrete body runs
+behind the current table entry:
+
+    BodyMem L head j nh halted :=
+      if halted then mem_set (body_mem0 L head j nh) 102 <1>
+      else body_mem0 L head j nh.
+
+    fixture_row_field2..5  -- the selected row's write/move/next/halt
+                              fields, from find_entry and encode_nan16_words;
+    BodyNewHead            -- -1 / 0 / +1 encoded head move;
+    body_run_left/same/right -- the three direction branches, each with
+                              its two halt variants and exact fuel;
+    body_run_generic       -- one body run for any matching entry;
+    BodyMem_payload100/101/102 -- the new state, head and halt cells;
+    BodyMem_window          -- the tape window after the body update;
+    body_step_memory        -- the full memory result expressed against
+                              address_step_with find_entry c.
+
+`body_step_memory` proves, for a running address configuration with
+`find_entry (a_state c) (a_tape c (a_head c)) = Some e`, a 256-cell
+window, `0 < head` and `head + 1 < 256`, that one literal body branch
+returns to pc 32 with
+
+    payload 100 = a_state (address_step_with find_entry c)
+    payload 101 = BodyNewHead (e_move e) head
+    payload 102 = if a_halted (address_step_with find_entry c) then 1 else 0
+    WindowTape ... (address_step_with find_entry c) K,
+
+together with `BodyPost`.  This is the concrete memory half of the
+literal-to-abstract one-step refinement.  It does not yet package the
+pc-32 register frame (`r0`, `r15`, table preservation) or the four
+preamble instructions (pc 32 -> 36); those remain for the loop lift.
+
+## pc-32 loop frame (kernel-checked)
+
+`MinskyNaN16LiteralLoopFrame.v` defines the invariant at the run100
+counter:
+
+    LoopFrame L c K n head :=
+      pc = 32, running, 16 registers, CodeOK, MemP_wf,
+      r11 = n, r13 = 1, r0 = 0, r15 = 32,
+      a_state c < 23, a_halted c = false,
+      a_head c = Z.of_nat head - Z.of_nat K,
+      payload 100/101/99/102 = state/head/tape_lo/0,
+      WindowTape (lp_mem L) c K, every table row,
+      all source symbols < 8, and the head bounds.
+
+The record projections are declared implicit, so `lf_pc Hfr` and the
+other fields read naturally.  `BodyPost` was extended with `r0 = 0`
+and `r15 = 32`; the six body branches now carry both without any
+additional run analysis.
+
+`body_iter_run` executes one complete iteration:
+
+    pc 32: SUB 11 11 13; JMP pNE 31
+    pc 31: CALL 36
+    pc 36: the scan/action body
+    pc 32: RET from the body
+
+and returns
+
+    exists k X,
+      lp_run k L = X /      LoopFrame X (address_step_with find_entry c) K n
+        (BodyNewHead (e_move e) head)
+
+for a running entry (`e_halt e = false`), given the next-head bounds
+`0 < newhead` and `newhead + 1 < 256`.  The proof:
+
+- turns the frame into `AtCounter L (S n)`;
+- uses `loop_sub_jmp_succ` and `loop_call_run` for the 3-step prelude;
+- rebuilds `StepInv (CallState (TestState L))`, including the loaded
+  symbol `r4 = a_tape c (a_head c)` via `SP11_regN4`;
+- applies `body_step_memory` for the address-model update;
+- re-establishes `MemP_wf`, the table rows, cell 99, the window and all
+  symbol bounds for the next iteration.
+
+The two next-head bounds are explicit because the literal tape block is
+only 256 cells.  Proving them for all 100 concrete iterations (or
+extending the window) is the remaining boundary obligation; the
+abstract frame step itself is complete.
+
+## Zipper step corollary (kernel-checked)
+
+`MinskyNaN16LiteralLoopStep.v` composes `body_iter_run` with the
+certified zipper/address bisimulation:
+
+    body_iter_run_zip :
+      config_bisim zip c ->
+      LoopFrame L c K (S n) head ->
+      ... one literal iteration ...
+      exists k X,
+        lp_run k L = X /        LoopFrame X (address_step_with find_entry c) K n newhead /        config_bisim (step zip) (address_step_with find_entry c).
+
+    body_iter_run_zip_indexed :
+      the same with address_step_indexed c.
+
+The read symbol is transported with `tape_bisim_read`, so a zipper
+`find_entry (c_state zip) (read (c_tape zip))` is the same entry as
+`find_entry (a_state c) (a_tape c (a_head c))`.  The conclusion uses
+`zipper_address_step_bisim`, so one literal iteration is now certified
+as one `MinskyTable.step` on every bisimilar zipper configuration.
+
+## Halted-entry iteration (kernel-checked)
+
+`MinskyNaN16LiteralLoopHalt.v` covers the other prelude branch.  The
+frame is
+
+    HaltedFrame L c K n head :=
+      pc = 32, running, 16 registers, CodeOK, MemP_wf,
+      r11 = n, r13 = 1, r0 = 0, r15 = 32,
+      a_head c = Z.of_nat head - Z.of_nat K,
+      payload 100/101/99 = state/head/tape_lo,
+      payload 102 <> 0, head < 256.
+
+`halted_iter_run` executes
+
+    pc 32: SUB 11 11 13; JMP pNE 31
+    pc 31: CALL 36
+    pc 36: LD 1 0 102; CMP 1 0; JMP pNE 78
+    pc 78: RET
+
+and proves
+
+    exists k X, lp_run k L = X /\ HaltedFrame X c K n head.
+
+The proof uses `SP3_pc_halt` and the computable decode certificate
+`fixture_prog_78_error : nth_error fixture_prog_full 78 = Some pRET`.
+No tape or table state changes, so the halted frame simply counts down.
+The running (`body_iter_run`) and halted (`halted_iter_run`) branches
+now cover both sides of the run100 prelude.
+
+## Composing the run100 iterations (kernel-checked)
+
+`MinskyNaN16LiteralLoopIter.v` adds the computable running
+certificate and folds one-step frames into the full driver:
+
+    head_of c K      := Z.to_nat (a_head c + Z.of_nat K)
+    head_ok c K      := 0 < head_of c K && head_of c K + 1 < 256
+    ok_run n c K     :=
+      at every step: a matching entry, e_halt = false,
+      head_ok for the next configuration, then recurse.
+
+    body_iters_run :
+      S n < 2^32 ->
+      LoopFrame L c K (S n) head ->
+      ok_run n c K = true ->
+      exists k X c' head',
+        lp_run k L = X /\
+        LoopFrame X c' K 1 head' /\
+        c' = address_run n address_step_indexed c.
+
+The counter convention matches the literal driver: a frame at counter
+`S n` runs `n` body calls and returns with counter 1.  The final
+`loop_sub_jmp_zero` step is then
+
+    body_run100_exit :
+      LoopFrame L initial_address_config 128 101 166 ->
+      exists k X c',
+        lp_run k L = X /\
+        lp_pc X = 34 /\
+        lp_halted X = false /\
+        lget_regN (lp_reg X) 11 = 0%N /\
+        c' = address_run 100 address_step_indexed initial_address_config /\
+        a_state c' = 2 /\ a_head c' = 38%Z /\ a_halted c' = false.
+
+The fixture certificate is kernel-computed:
+
+    ok_run_100_initial :
+      ok_run 100 initial_address_config 128 = true
+    initial_final_state / _head / _halted :
+      the published run100 final state, head and halt flag.
+
+Thus, from a pc-32 frame with counter 101, head 166 and the fixture
+address configuration under shift 128, the literal loop executes 100
+body calls plus the exit step and lands at pc 34 with counter 0 and the
+published abstract final configuration.
+
+The remaining setup obligation is exactly the initial pc-32 frame:
+the literal prologue (`lp_reset` through the first body call) must
+produce it.
+
+## Concrete fixture setup and run100 (kernel-checked)
+
+`MinskyNaN16LiteralSetup.v` defines the ten-instruction prologue
+`P0 .. P10` and proves:
+
+    CodeOKm_reset, reset_table_all, reset_window
+      the reset image decodes to fixture_prog_full, realizes all 184
+      table rows, and carries the 128-shifted tape window;
+    setup_mem
+      the four control-cell writes 100 := 5, 101 := 166, 102 := 0,
+      103 := 7;
+    lp_mem_setup
+      lp_mem P10 = setup_mem;
+    MemP_wf_setup, CodeOKm_setup, TableRowInv_setup, WindowTape_setup
+      the same invariants after the four writes;
+    P10_pc/payload/register lemmas and
+    lp_run_setup : lp_run 10 lp_reset = P10.
+
+`MinskyNaN16LiteralFixture.v` closes the first body call:
+
+    initial_tape_lt8
+      every source cell of initial_address_config is below 8;
+    first_body_run
+      from P10 (state 5, head 166, shift 128), the first scan/action
+      call returns a pc-32 LoopFrame with counter 100 and configuration
+      address_step initial_address_config;
+    fixture_run100
+      from lp_reset, after the 10-instruction prologue, the first body
+      call, the remaining 99 iterations and the counter exit:
+
+        lp_pc X = 34,
+        lp_halted X = false,
+        r11 = 0,
+        c' = address_run 100 address_step_indexed initial_address_config,
+        a_state c' = 2, a_head c' = 38, a_halted c' = false.
+
+This instantiates `body_run100_exit` on the concrete image.  The literal
+executor now follows the published 100-step abstract trace up to the
+pc-34 return, with no setup hypothesis left.
+
+## Return to the main self-test (kernel-checked)
+
+`MinskyNaN16LiteralReturn.v` adds the saved-return cell to the loop
+frame (`lf_p103 : payload 103 = 7`) and proves:
+
+    ret_to_main
+      pc 34 LD 15 0 103; pc 35 RET reaches pc 7 with r15 = 7 and
+      unchanged memory;
+    loop_exit_to_main
+      any counter-1 LoopFrame reaches pc 7 through SUB/JMP, LD and RET;
+    fixture_run100_pc7
+      from lp_reset, after the prologue, 100 body calls, the counter
+      exit and the return, the literal executor is at pc 7 with r15 = 7
+      and configuration
+      address_run 100 address_step_indexed initial_address_config,
+      whose state is 2, head 38 and halt flag false; cells 100/101/102/103
+      are exposed as 2/166/0/7 and the code/length invariants are retained.
+      The loop frame also carries
+      `lf_pad : forall i < 73, mem_get L (1576+i) = mem_get reset_mem (1576+i)`,
+      so the literal reference cells compared by the self-test are
+      preserved through every body call.
+
+The loop refinement now covers the complete run100 subroutine and its
+return to the main program.  The remaining concrete tail is the
+self-test loop at pc 7..25, the CALL 84 puts block, and the final HALT.
+Those are already covered by the cached 21025-step evaluation; the
+formal connection from this pc-7 state to that cache is the next
+obligation (exact fuel alignment or a symbolic self-test/puts proof).
+
+## First main self-test check (kernel-checked)
+
+`MinskyNaN16LiteralSelfTest.v` starts the main-program self-test from
+a pc-7 state with `payload 100 = 2` and the usual code/register
+invariants:
+
+    dec7 .. dec10
+      the four instruction decodes at pc 7..10;
+    lp_step_decode
+      a decoded instruction is the actual lp_step;
+    selftest_state_check
+      LD 1 0 100; MOVI 2 2; CMP 1 2; JMP pNE 96
+      reaches pc 11 with r1 = r2 = 2, r0 = 0, r13 = 1,
+      unchanged memory, CodeOKm and length 16.
+
+The state-cell comparison therefore passes and control continues to
+the head check at pc 11.
+
+## Head comparison (kernel-checked)
+
+`selftest_head_check` continues the pc-7 state check with
+
+    LD 1 0 101; MOVI 2 166; CMP 1 2; JMP pNE 96
+
+and proves it reaches pc 15 with `r1 = r2 = 166`, `r0 = 0`,
+`r13 = 1`, unchanged memory, `CodeOKm` and length 16.  The head-cell
+check therefore passes and control reaches the pc-15 setup for the
+73-cell comparison loop.
+
+## Loop-entry setup (kernel-checked)
+
+`selftest_loop_entry` executes the pc 15..17 setup
+
+    MOVI 3 4224; MOVI 4 1576; MOVI 5 73
+
+from the pc-15 head-check state and proves it reaches pc 18 with
+`r3 = 4224`, `r4 = 1576`, `r5 = 73`, preserving `r0 = 0`,
+`r13 = 1`, memory, `CodeOKm` and register length.  This is the exact
+entry state of the 73-cell comparison loop.
+
+## Self-test cell equality (kernel-checked)
+
+`MinskyNaN16LiteralCellCheck.v` certifies the 73 reference cells:
+
+    fixture_final_config :=
+      address_run 100 address_step_indexed initial_address_config;
+
+    selftest_cells_ok c :=
+      forallb (fun k < 73 =>
+        N.eqb (N.of_nat (a_tape c k))
+              (payload (mem_get reset_mem (1576+k))));
+
+    selftest_cells_ok_final :
+      selftest_cells_ok fixture_final_config = true;
+
+    frame_cell_eq :
+      LoopFrame X fixture_final_config 128 1 head ->
+      forall k < 73,
+        payload (mem_get (lp_mem X) (4224+k)) =
+        payload (mem_get (lp_mem X) (1576+k)).
+
+The first part is a kernel computation over the published final tape;
+the second transports it through `lf_window` (the 128-shifted tape
+window) and `lf_pad` (the preserved reference cells).  The pc18
+comparison loop therefore has its per-cell equality premise ready.
+
+## 73-cell loop composition (kernel-checked)
+
+`MinskyNaN16LiteralCellLoop.v` defines the pc-18 invariant
+
+    CellInv Y k L :=
+      pc = 18, running, mem = mem Y,
+      r3 = 4224+k, r4 = 1576+k, r5 = 73-k,
+      r0 = 0, r13 = 1, r15 = 7, CodeOKm, length 16.
+
+`cell_loop_aux` performs the arithmetic induction and `cell_loop`
+composes it into
+
+    cell_loop :
+      (forall k L, k < 72 -> CellInv Y k L -> cell_eq Y k ->
+         exists L', lp_run 8 L = L' /\ CellInv Y (k+1) L') ->
+      (forall L, CellInv Y 72 L -> cell_eq Y 72 ->
+         exists L', lp_run 8 L = L' /\
+           pc = 26, running, mem = mem Y, CodeOKm, length 16) ->
+      CellInv Y 0 L ->
+      exists L', lp_run (8*73) L = L' /\
+        pc = 26, running, mem = mem Y, CodeOKm, length 16.
+
+Together with `frame_cell_eq`, the remaining work is exactly the two
+concrete 8-instruction certificates: the normal iteration `k < 72`
+and the final iteration `k = 72`.
+
+## Comparison half of one cell iteration (kernel-checked)
+
+`MinskyNaN16LiteralCellStep.v` proves
+
+    LD 1 3 0; LD 2 4 0; CMP 1 2; JMP pNE 96
+
+from any `CellInv Y k L` with `k < 73` and `cell_eq Y k`:
+
+    cell_compare_step :
+      lp_run 4 L = C4 L /      pc C4 = 22 /\ running /      r1 C4 = payload (mem Y (4224+k)) /      r2 C4 = payload (mem Y (1576+k)) /      r1 C4 = r2 C4 /      flags C4 = 2 /      memory/code/length invariants.
+
+The comparison branch therefore falls through to the pc22 arithmetic
+half with the two loaded cells equal.
+
+## Arithmetic-half helpers (kernel-checked)
+
+`MinskyNaN16LiteralCellArith.v` adds the pc 22..25 decodes and the
+register frame
+
+    C4_regN_other :
+      i <> 1 -> i <> 2 ->
+      lget_regN (lp_reg (C4 L)) i = lget_regN (lp_reg L) i,
+
+so `r3`, `r4`, `r5`, `r0`, `r13` and `r15` are available at the start
+of the ADD/SUB/back-edge half.  The named states `A1 .. A4` and the
+exact 4-step arithmetic certificate are the next proof.
+
+## Complete 73-cell loop (kernel-checked)
+
+`MinskyNaN16LiteralCellArith.v` now finishes the pc18 loop:
+
+    cell_arith_base
+      ADD 3 3 13; ADD 4 4 13; SUB 5 5 13 from the comparison state,
+      with r3 = 4224+(k+1), r4 = 1576+(k+1), r5 = 73-(k+1),
+      the packed back-edge flags, and all frame invariants;
+    cell_arith_iter / cell_arith_last
+      the two JMP branches (`k < 72 -> pc18`, `k = 72 -> pc26`);
+    cell_iter / cell_last
+      the two concrete 8-instruction certificates;
+    cell_loop_all
+      from CellInv Y 0 L and the 73 cell equalities,
+      lp_run (8*73) reaches pc 26 with mem/code/length preserved.
+
+The pc18 self-test loop is therefore proved abstractly; the remaining
+concrete step is to instantiate `CellInv Y 0` on the pc18 setup state
+and transport the 73 cell equalities from `frame_cell_eq`.
+
+## Literal/VM bounded-window halting bridge (kernel-checked)
+
+`MinskyNaN16LiteralLoader.v` now projects the halted component of
+`lp_run_refines`:
+
+    bounded_window_halted_bridge :
+      lp_run_safe fuel (lp_load_window c K) fixture_prog_full ->
+      lp_halted (lp_run fuel (lp_load_window c K)) =
+      vm_halted (vm_run_p fuel fixture_prog_full
+        (vm_of_lp (lp_load_window c K)));
+
+    bounded_window_halts_iff :
+      the corresponding boolean iff.
+
+This is the literal half of the bounded-window universality interface:
+once `lp_run_safe` is supplied, the literal executor and the Coq VM
+agree on halting for every loaded 256-cell window.
+
+## Unconditional 381/390-step halting agreement (kernel-checked)
+
+Combining the all-window safety certificates with the literal/VM halting
+bridge discharges the `lp_run_safe` premise for the established scan
+frontiers:
+
+    bounded_window_halted_381 :
+      forall c K,
+        lp_halted (lp_run 381 (lp_load_window c K)) =
+        vm_halted (vm_run_p 381 fixture_prog_full
+          (vm_of_lp (lp_load_window c K)));
+
+    bounded_window_halted_390 :
+      the same for 390 steps (through the state-5 symbol test).
+
+These are unconditional literal/VM halting agreements for every loaded
+256-cell window up to the certified scan frontier.
+
+## Generic body-block safety (kernel-checked)
+
+The safety certificate is no longer tied to the fixture's state 5.  The
+generic scan, action and writeback paths now have `lp_run_safe`
+counterparts of their run lemmas:
+
+- `ScanG_skip_mismatch_safe`, `ScanG_search_from_safe`,
+  `ScanG_search_row_safe`, `ScanG_search_safe` — arbitrary state rows
+  `st < 23` and symbols `s < 8`;
+- `action_prelude_safe`, `action_move0/1/2_safe`,
+  `writeback_halt0/1_safe` — arbitrary table row, head and next value;
+- `step_prelude_safe` — the eleven-instruction body prelude from a
+  `StepInv` state;
+- `ScanG_move0/1/2_halt0/1_safe` — the six complete scan-plus-action
+  branches, with fuels 25/27/29 exactly matching the run lemmas.
+
+These compose to unconditional safety of one complete literal body step
+for every table row and direction/halt branch.  The remaining loop lift
+is to iterate that step over the run100 driver.
+
+## One complete body step (kernel-checked)
+
+`MinskyNaN16LiteralBodySafe.v` assembles the prelude, scan and action
+certificates into six branch lemmas and the generic
+
+    body_run_safe_generic :
+      StepInv L state head ->
+      ... ->
+      find_entry state sym = Some e ->
+      0 < head -> head + 1 < 256 ->
+      exists k, lp_run_safe k L fixture_prog_full.
+
+The fuel formulas are exactly the six run fuels
+`11 + (9 * (8*state) + 12*sym + 25/27/29)`.  Thus one complete literal
+interpreter body step is unconditionally safe for every table entry and
+every direction/halt branch.  The remaining loop lift is to iterate this
+step over the run100 driver.
+
+## Synchronized body fuel (kernel-checked)
+
+`body_fuel state sym e` is the deterministic package of the six branch
+fuels.  `body_run_generic_full` returns, for the same fuel,
+
+    lp_run (body_fuel ...) L = X /    BodyPost L X /    lp_mem X = BodyMem ... /    lp_run_safe (body_fuel ...) L fixture_prog_full.
+
+This removes the existential-fuel mismatch between the run and safety
+certificates, so the run100 driver can compose them directly.
+
+## Loop safety layer (kernel-checked)
+
+`MinskyNaN16LiteralLoopSafe.v` now carries the safety certificate
+through the run100 driver:
+
+- `body_step_memory_full` — the exact `body_step_memory` projection with
+  the synchronized `lp_run_safe (body_fuel ...)` result;
+- `loop_sub_safe`, `loop_test_safe`, `loop_call_safe` — the three driver
+  instructions;
+- `loop_control_safe` — the complete three-step counter/branch/call
+  prefix.
+
+The remaining loop lift is to copy `body_iter_run` with this full body
+step and iterate over `ok_run`.
+
+## Full run100 loop safety (kernel-checked)
+
+`MinskyNaN16LiteralLoopSafe.v` now proves:
+
+- `body_iter_run_safe` — one literal loop iteration with its run, its
+  `LoopFrame`, and `lp_run_safe` at the same fuel;
+- `body_iters_run_safe` — the induction over `ok_run n`, for arbitrary
+  `n`, arbitrary source window and arbitrary head, again carrying
+  `lp_run_safe`;
+- `body_run100_safe` — the concrete 100-step fixture instance, including
+  the final state/head/halt fields and the safety certificate.
+
+This closes the full run100 safety frontier.  The remaining universality
+step is to use the arbitrary-`n` result together with the bounded-window
+bridge, then extend the window beyond 256 cells.
+
+## Concrete universality instance (kernel-checked)
+
+`MinskyNaN16UniversalityInstance.v` instantiates the top-level theorem
+on the always-right source:
+
+    always_right_halts :
+      left_infinite_eventually_halts always_right_rows
+        lic_always_right_start;
+
+    always_right_native_vm_halts :
+      exists K t vm,
+        K >= t /        entry_ok vm fixture_table fixture_table_base fixture_tape_base /        nstate_window_rep ... /        nan16_vm_halted (vm_run t vm ...).
+
+The source halts at its finite right boundary, so the universality
+theorem produces an actual halting NaN16 VM window.  This is a
+non-vacuous instance of the native equivalence.
+
+The canonical constructor form is also instantiated:
+
+    always_right_canonical_vm_halts :
+      exists K t,
+        K >= t /\
+        nan16_vm_halted
+          (vm_run t (nan16_vm_of_addr K
+             (embed_config (lic_native_init always_right_rows
+                lic_always_right_start K) 0))
+             fixture_table fixture_table_base).
+
+Here the VM witness is the explicit `nan16_vm_of_addr` family, so no
+existential VM or representation hypothesis remains.
+
+## Bounded native representation of literal loops (kernel-checked)
+
+`MinskyNaN16LiteralLoopRep.v` projects a `LoopFrame` to an `NState`:
+
+    lp_nstate L head
+
+and proves the finite-window representation
+
+    loopframe_nstate_rep_bounded :
+      LoopFrame L c K 1 head ->
+      nstate_window_rep_bounded fixture_table_base fixture_tape_base K 256
+        c (lp_nstate L head).
+
+The representation covers the control cells, the 256-cell tape window,
+the halt flags and the 184x8 table.  Composing with the safe iteration:
+
+    body_iters_run_bounded_rep :
+      S n < 2^32 ->
+      LoopFrame L c K (S n) head ->
+      ok_run n c K = true ->
+      exists k X c' head',
+        lp_run k L = X /        LoopFrame X c' K 1 head' /        c' = address_run n address_step_indexed c /        nstate_window_rep_bounded ... c' (lp_nstate X head') /        lp_run_safe k L fixture_prog_full.
+
+This is the literal-to-native bounded-window representation bridge.  The
+remaining gap is extending the window past 256 cells.
+
+## Initial loop frame for arbitrary windows (kernel-checked)
+
+`MinskyNaN16LiteralLoopRep.v` now constructs the loop-entry state for an
+arbitrary source configuration placed in a loaded window:
+
+- `lp_loop_init c K n head` — pc 32, counter `n`, loaded tape window,
+  control cells 100/101/102/103 = state/head/0/7;
+- `lp_loop_init_loopframe` — it satisfies `LoopFrame c K n head` under
+  the usual state/head/tape bounds;
+- `lp_loop_init_run_bounded_rep` — from `S n < 2^32` and
+  `ok_run n c K = true`, the literal loop runs from the initial frame to
+  `address_run n address_step_indexed c`, with the bounded native
+  representation and `lp_run_safe` at the same fuel.
+
+This is the entrypoint of the bounded-window literal loop: any source
+configuration whose head stays inside the 256-cell window and whose
+`ok_run` certificate holds can be iterated safely.  Extending the
+physical tape block past 256 cells remains the unbounded-tape step.
+
+## Bounded native step layer (kernel-checked)
+
+`MinskyNaN16LiteralLoopRep.v` now also proves, for the bounded
+representation:
+
+- `nstate_window_rep_bounded_read` — the cell under the head reads the
+  source symbol;
+- `bounded_rep_scan_agrees` — the source and native scans agree;
+- `nstate_window_rep_bounded_of_full` / `..._of_bounded_coverage` — the
+  full and bounded representations relate by weakening/coverage;
+- `nstep_halted_bounded_rep` — a halted source is preserved by `nstep`;
+- `nstep_none_bounded_rep` — the active lookup-miss branch preserves
+  the bounded representation at the fixture layout, halting without
+  writing.
+
+The active lookup-hit branch is now closed as
+`nstep_hit_bounded_rep`: under a scan hit and a new-head window bound,
+`nstep` preserves the bounded representation for
+`address_step_scanned`.  Together with the halted and lookup-miss
+branches, every one-step case of the bounded native step is proved.
+Remaining is iterating the bounded step over `nrun` and extending the
+window.
+
+## Bounded native run iteration (kernel-checked)
+
+The bounded one-step cases now compose over a native run:
+
+- `nstep_bounded_rep_indexed` — one `nstep` preserves the bounded
+  representation for `address_step_indexed`, under head slack and a
+  new-head window bound;
+- `bounded_addr_run_rep` — induction over `nrun t`, carrying the same
+  slack/bound hypotheses at every intermediate configuration;
+- `lp_loop_init_native_run_rep` — instantiated at the constructed
+  literal initial frame: the native run from `lp_nstate` of
+  `lp_loop_init c K (S n) head` boundedly represents
+  `address_run n address_step_indexed c`.
+
+`loopframe_nstate_rep_bounded` is generalized to an arbitrary loop
+counter.  The remaining gap to the unbounded claim is the physical
+256-cell tape block.
+
+## Bounded-run hypotheses discharged from ok_run (kernel-checked)
+
+- `ok_run_run_bounds` — along an `ok_run` certificate, every visited
+  configuration has its head offset in `(0,256)` and (before the last
+  step) is active with state `< 23` and tape symbols `< 8`;
+- `ok_run_head_slack` / `ok_run_new_head_bound` — the slack and
+  new-head window hypotheses of `bounded_addr_run_rep`, discharged
+  from `ok_run` (the move comparison uses the entry move range);
+- `lp_loop_init_native_run_rep_ok` — the native bounded run from the
+  literal initial frame now needs only the initial configuration
+  bounds and `ok_run n c K = true`.
+
+Remaining: extend the physical tape block past 256 cells.
+
+## Concrete fixture native run (kernel-checked)
+
+Instantiating `lp_loop_init_native_run_rep_ok` at the fixture
+configuration gives `initial_native_run100_rep`: the native `nrun 100`
+from `lp_nstate` of the literal initial frame boundedly represents
+`address_run 100 address_step_indexed initial_address_config`.
+`initial_native_run100_fields` projects the final native state/head/halt
+as `2 / 166 / 0`.
+
+## Embedded native source instantiation (kernel-checked)
+
+For a non-halted left-infinite source `c0`, the embedded configuration
+`embed_config (lic_native_init rows c0 Kw) 0` satisfies the initial
+frame bounds:
+
+- `lic_native_init_tape_lt8` — every embedded tape cell is `< 8`
+  (buffer/prefix bits, separators, match marks and the encoded book
+  rows);
+- state `5` and not halted, via `cfg_ml_state`/`cfg_ml_halted`.
+
+`lp_loop_init_native_run_rep_embed` instantiates the bounded native
+run at this family: with `0 < Kw`, `Kw + 1 < 256` and
+`ok_run n (embed_config ... ) Kw = true`, the native `nrun` from the
+literal initial frame boundedly represents the address run.
+
+## VM halting from the bounded literal run (kernel-checked)
+
+- `vm_of_lp_loop_init` — the VM whose memory is the literal payload
+  projection and whose `r2`/`r13` are the head offset and `1`;
+- `vm_to_nstate_loop_init` — its `vm_to_nstate` is `lp_nstate` of the
+  initial frame;
+- `vm_of_loop_init_entry_ok` — it satisfies `entry_ok`;
+- `vm_loop_init_halted` — if the address run halts at step `n` (with
+  the `ok_run` certificate), then
+  `nan16_vm_halted (vm_run n vm fixture_table fixture_table_base)`,
+  via `vm_run_refines_fixture` and the bounded run representation;
+- `vm_loop_init_halted_embed` — the same for the embedded
+  `lic_native_init` source family.
+
+## VM halting iff for the bounded literal run (kernel-checked)
+
+- `lp_loop_init_bounded_run_rep` — the bounded native run from the
+  literal initial frame, factored out;
+- `vm_loop_init_address_halted` — VM halting reflects to the address
+  run having halted;
+- `vm_loop_init_halted_iff` — for a frame with an `ok_run`
+  certificate, `vm_run` halting of `vm_of_lp_loop_init` is equivalent
+  to the address run having halted;
+- `vm_loop_init_halted_iff_embed` — the same for the embedded
+  `lic_native_init` family.
+
+## ok_run from Config runs (kernel-checked)
+
+- `run1_address_step` — one address step is the with-form step;
+- `ok_run_of_bisim_run` — if a bisimilar Config run has a non-halting
+  entry at every step before `n` and the address head stays in the
+  window, then `ok_run n c Kw = true`, by induction transporting the
+  bisimulation, the entry and the head bounds through `step`;
+- `ok_run_of_embed_run` — the embedded specialization used by the
+  `lic_native_init` family.
+
+## Concrete embedded VM halting (kernel-checked)
+
+Computed certificates for the embedded always-right configuration at
+window `128` (`vm_compute`):
+
+- `always_right_ok_run_1/2/3/10/100/500/526` — `ok_run` certificates;
+- `always_right_not_halted_526`, `always_right_halted_527`,
+  `always_right_halted_1000` — the exact halting step is `527`
+  (found by binary search: 500 clear, 515/523/525/526 not halted,
+  527/531/562/625/750/1000 halted).
+
+`vm_loop_init_halted_from_bounds` is the applicable halting form at
+the halting step: it takes the slack/new-head bounds directly instead
+of `ok_run` (which by definition excludes the halting entry).
+Composing it at `527` gives `always_right_vm_halted_527`:
+`vm_run 527` of the literal initial frame's VM halts, and
+`always_right_native_run10_rep`/`..._run500_rep` give the bounded
+native representations along the way.
+
+## Head displacement bounds (kernel-checked)
+
+- `address_run_head_displacement` — along any address run from a
+  state/tape-bounded configuration, the head moves at most one cell
+  per step, and every visited configuration is either halted or again
+  state/tape bounded;
+- `ok_run_of_embed_displacement` — for embedded configurations, the
+  head-window hypotheses of `ok_run_of_embed_run` follow from
+  displacement when `n < Kw` and `Kw + n + 1 < 256`;
+- `ok_run_of_embed_lic_displacement` — the same for the
+  `lic_native_init` family, using the embedded tape bound.
+
+Remaining: entry-existence/non-halting facts for the Config run of the
+embedded family, and extending the tape block past 256 cells.
+
+## Config entry facts from address bounds (kernel-checked)
+
+- `config_find_of_address_bounds` — for a Config whose embed run stays
+  non-halted up to `n`, every step before `n` has a defined
+  non-halting entry: state/symbol bounds come from displacement, the
+  entry exists by the table index bound (`184`), and non-halting
+  follows from the next configuration not being halted;
+- `ok_run_of_embed_lic_displacement2` — the embedded
+  `lic_native_init` family therefore gets `ok_run` from
+  displacement bounds plus Config-run non-halting up to `n`.
+
+## Minimal halting times (kernel-checked)
+
+- `config_run_halted_succ` / `config_run_halted_add` /
+  `config_run_not_halted_before` — once a Config run halts it stays
+  halted, so non-halting at `n` implies non-halting at every `i <= n`;
+- `bounded_exists_dec`, `minimal_witness_aux`, `minimal_witness` —
+  constructive minimal witnesses for decidable nat predicates;
+- `ok_run_of_embed_lic_not_halted` — `ok_run` for the embedded family
+  from non-halting of the Config run at `n`;
+- `embed_lic_exists_minimal_halted` — a halting source yields a window
+  `Kw` and a minimal halting time `m` (`1 <= m <= Kw`) for
+  `lic_native_init rows c0 Kw`, with no halting before `m`.
+
+## VM halting at the minimal embedded halting time (kernel-checked)
+
+`embed_vm_halted_of_minimal`: for the embedded `lic_native_init`
+family, if the Config run first halts at step `m` (non-halted before),
+`m <= Kw` and `Kw + m < 256`, then
+`vm_run m (vm_of_lp_loop_init ...)` halts.  Slack comes from
+displacement, the new-head bound at the halting step from the
+successor head equation and the encoded move equality, and the final
+halted flag through the zipper bisimulation.
+
+## Literal VM coincides with canonical VM (kernel-checked)
+
+- `embed_head_slack` / `embed_new_head_bound` — the bounded-run
+  hypotheses for the embedded family, factored out;
+- `vm_halted_lp_iff_canonical_embed` — at a minimal halting time
+  `m <= Kw` with `Kw + m < 256`:
+  ```coq
+  nan16_vm_halted (vm_run m (vm_of_lp_loop_init embed Kw m Kw) ...) <->
+  nan16_vm_halted (vm_run m (nan16_vm_of_addr Kw embed) ...)
+  ```
+  Both halt cells reduce through `nan16_vm_run_halt_cell` to the same
+  bounded/full representation halt flag of the address run.
+
+## Both VMs halt at minimal embedded times (kernel-checked)
+
+- `embed_lic_both_vms_halted_of_minimal` — at a minimal halting time
+  `m <= Kw` with `Kw + m < 256`, both the literal VM
+  (`vm_of_lp_loop_init`) and the canonical VM (`nan16_vm_of_addr`)
+  halt at `vm_run m`;
+- `embed_lic_eventually_both_vms_halted` — a halting source therefore
+  yields such a pair `(Kw, m)` whenever its minimal window satisfies
+  the bound hypothesis.
+
+## Canonical VM halting at 527 (kernel-checked)
+
+- `always_right_canonical_halted_527` — the canonical
+  `nan16_vm_of_addr 128` VM halts at `vm_run 527` for the embedded
+  always-right configuration, via the full representation
+  (`nan16_addr_run_rep`) with slack from `ok_run_run_bounds`;
+- `always_right_both_vms_halted_527` — both the literal VM and the
+  canonical VM halt at step 527 on the same embedded configuration.
+
+## Width-parameterized tape windows (kernel-checked)
+
+`MinskyNaN16LiteralTapeFrame.v` now has `WindowTapeW m c K W` and the
+same preservation lemmas at arbitrary width (`W <= 256` today):
+`WindowTapeW_of_WindowTape`, `WindowTapeW_mem_set_below`,
+`WindowTapeW_write`, `body_mem0_windowW`, `body_halt_windowW`.
+Extending the physical block only needs the layout-level change; the
+window arguments are already width-generic.
+
+## Arbitrary-width frame representation (kernel-checked)
+
+`loopframe_nstate_rep_bounded` is generalized to any width
+`W <= 256` with `head < W`: a `LoopFrame` at head `head` boundedly
+represents its configuration at window width `W`.  All existing uses
+instantiate `W = 256`.
+
+## VM halting from actual head-position bounds (kernel-checked)
+
+- `embed_new_head_bound2` — the new-head bound for the embedded
+  family from actual head-position bounds
+  (`0 < head_of ...` and `head_of ... + 1 < 256` at every visited
+  configuration), replacing the displacement bound `Kw + m < 256`;
+- `embed_vm_halted_of_head_bounds` — VM halting at a minimal halting
+  time under those head-position bounds.
+
+## Concrete head bounds at 527 (kernel-checked)
+
+- `always_right_head_bound_527` — `head_of` bounds at step 527 by
+  computation;
+- `always_right_cfg_halted_527`,
+  `always_right_cfg_not_halted_before` — Config-run halting facts via
+  the bisimulation and `ok_run_run_bounds`;
+- `always_right_vm_halted_527_v2` — the same VM halting conclusion
+  through `embed_vm_halted_of_head_bounds`.
+
+## Both VMs halt under head-position bounds (kernel-checked)
+
+`embed_both_vms_halted_of_head_bounds`: at a minimal halting time
+`m` for `lic_native_init rows c0 Kw`, if every visited head position
+satisfies `0 < head_of ...` and `head_of ... + 1 < 256`, then both the
+literal VM and the canonical `nan16_vm_of_addr` VM halt at `vm_run m`,
+and the address run has halted.  This replaces the displacement
+hypothesis `Kw + m < 256` with the actual head-position bounds.
+
+## Existence form under head bounds (kernel-checked)
+
+`embed_lic_eventually_both_vms_halted_headbounds`: a halting source
+whose minimal window/head bounds hold yields a pair `(Kw, m)` where
+both the literal VM and the canonical VM halt at `vm_run m` and the
+address run has halted.
+
+## Exact head displacement (kernel-checked)
+
+- `left_empty_count i cfg` — counts, along `run i cfg`, the steps that
+  move left from an empty left list (where the head displacement is
+  not reflected in the left-list length);
+- `embed_head_displacement_formula` — for `config_bisim cfg c`,
+  `a_head (address_run i address_step_indexed c) - a_head c =
+  len(left(run i cfg)) - len(left cfg) - left_empty_count i cfg`
+  (in `Z`);
+- `embed_head_le_left_length` — corollary for the embedded
+  configuration: the embedded head displacement is at most
+  `len(left(run i cfg))`.
+
+Discharge of the head-position bounds for the `lic_native_init`
+family still needs bounds on `len(left(run i cfg))` (and on
+`left_empty_count`) along those runs.
+
+## Head-position bounds from numeric conditions (kernel-checked)
+
+- `embed_head_bounds_of_numconds` — for an embedded configuration
+  satisfying the state/tape side conditions, `i <= m < Kw` and
+  `Kw + m + 1 < 256` imply the head-position bounds at step `i`, via
+  `address_run_head_displacement`;
+- `lic_native_init_head_bounds_of_numconds` — the same for the
+  `lic_native_init rows c0 Kw` family (state side condition from
+  `cfg_ml_state`, tape side condition from
+  `lic_native_init_tape_lt8`);
+- `embed_both_vms_halted_of_numconds` and
+  `embed_lic_eventually_both_vms_halted_numconds` — both-VM halting
+  with the head-position hypothesis discharged by those numeric
+  conditions on the minimal witness.
+
+Longer concrete runs (e.g. always-right at step 527, where
+`Kw + m + 1 < 256` fails) still use the computed head bounds.
+
+## Head-position bounds from zipper left lengths (kernel-checked)
+
+- `embed_head_bounds_of_lenbounds` — the head-position bounds at
+  step `i` follow from the zipper-run facts
+  `len(left cfg) < len(left(run i cfg)) - left_empty_count i cfg + Kw`
+  and `len(left(run i cfg)) - left_empty_count i cfg + Kw <=
+  254 + len(left cfg)`
+  (via `embed_head_displacement_formula`);
+- `embed_both_vms_halted_of_lenbounds` and
+  `embed_lic_eventually_both_vms_halted_lenbounds` — both-VM halting
+  with the head-position hypothesis discharged by those Config-run
+  length/count conditions on the `lic_native_init` run.
+
+- `left_empty_count_le` — `left_empty_count i cfg <= i` for every
+  configuration.
+
+- `head_of_bounds_to_Z` — nat head-position bounds convert to
+  `1 <= a_head c + Kw <= 254` in `Z`;
+- `always_right_lenbounds_to_527` — the corrected length/count
+  conditions for always-right (`Kw = 128`) at every `i <= 527`, from
+  the computed head bound at 527 and `ok_run_run_bounds` below it;
+- `always_right_both_vms_halted_lenbounds` — both VMs halt for
+  always-right via the length/count path.
+
+These conditions are checkable directly on the zipper run
+(`run i (lic_native_init rows c0 Kw)`), unlike the numeric
+conditions (which fail for always-right at step 527).
+
+## Unconditional displacement and zipper wander bounds (kernel-checked)
+
+- `address_step_indexed_head_le`, `address_run_head_le` — the upper
+  head-displacement bound (mirroring the existing lower bound
+  `address_run_head_ge`), with no side conditions, via
+  `find_entry_move_allowed`;
+- `embed_head_bounds_of_numconds_uncond` and
+  `lic_native_init_head_bounds_of_numconds_uncond` — the numeric
+  head-position bounds without the state/tape side conditions;
+- `embed_both_vms_halted_of_numconds_uncond` — both-VM halting under
+  `m < Kw` and `Kw + m + 1 < 256` with no side conditions;
+- `left_len_sub_count_bounds` — pure zipper-run wander bounds:
+  `len(left cfg) - i <= len(left(run i cfg)) - left_empty_count i cfg
+  <= len(left cfg) + i` (in `Z`);
+- `left_length_run_bounds` — corollaries
+  `len(left cfg) - i <= len(left(run i cfg)) <= len(left cfg) + 2i`;
+- `embed_lic_eventually_both_vms_halted_numconds_uncond` — the
+  existence form of the unconditional numeric discharge.
+
+## Exact forward-clock simulation while running (kernel-checked)
+
+`lic_forward_clock_encode_run_running`
+(`MinskyLeftInfiniteClockRun.v`): while the source has not halted
+and every lookup hits with `left_infinite_right_blocked = false`,
+the zipper run for `n` source steps lands exactly on the encoding
+of the resulting source configuration:
+
+`run (lic_forward_clock rows n lo c) (encode_or_halt c)
+ = lic_q5_encode lo (lic_lift_cfg (left_infinite_run n rows c)) …`.
+
+This is the boundary-value half of the lic_head-wander bridge
+(Track B1 in `formal/UNIVERSALITY_PLAN.md`); the remaining pieces
+are the left-length formula for encodings (interior excursion
+bound B2) and the `N`-tape parameterization (Track A).
 
 ## Remaining work
 
-- Generalize the action certificates from rows 40..47 (state 5) to all
-  184 rows, including the move-1 fall-through at pc 66 and the
-  halt-flag branch at pc 76..77.  The state-5 certificates pin the
-  tape address to `4262` (initial head 166); the generic proof must
-  carry `r3 = tape_base + head` through the write and the following
-  load.  The generic row-field lemmas and `ScanSt` supply the table
-  keys and the generalized head.
-- Prove the outer run100 loop (pc 32: `SUB 11 11 13; JMP pNE 31;
-  LD 15 0 103; RET`) for the 100 iterations.
-- Lift the run theorem to the universality statement.
+- The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
+  `fixture_run100`).
+- The return to pc 7 is now closed (`ret_to_main`, `loop_exit_to_main`,
+  `fixture_run100_pc7`).
+- The first state comparison is now closed (`selftest_state_check`).
+- The pc 11 head comparison is now closed (`selftest_head_check`).
+- The pc 15..17 setup is now closed (`selftest_loop_entry`).
+- The 73-cell equality certificate is now closed
+  (`selftest_cells_ok_final`, `frame_cell_eq`).
+- The comparison half and its register frame are closed
+  (`cell_compare_step`, `C4_regN_other`).
+- The arithmetic/back-edge half and both concrete iterations are closed
+  (`cell_arith_iter`, `cell_arith_last`, `cell_iter`, `cell_last`).
+- The full 73-cell loop is closed (`cell_loop_all`).
+- Instantiate `cell_loop_all` on the pc18 setup state, then connect the
+  pc-26 state to the puts block and derive the PASS output.
+- The one-step zipper bridge is now closed
+  (`body_iter_run_zip`, `body_iter_run_zip_indexed`).
+- Instantiate the run100 loop with the strengthened invariant and
+  lift the run theorem to the universality statement.
+- The body-free halted path is now closed (`halted_iter_run`).
+- The bounded-window halting bridge and its unconditional 381/390-step
+  corollaries are closed.
+- Extend the literal tape block and `WindowTape` past 256 cells for the
+  unbounded-tape claim.
+- Extend the window beyond 256 cells for the unbounded-tape claim.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
