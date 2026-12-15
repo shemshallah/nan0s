@@ -119,6 +119,21 @@
 .equ KW_NORETURN 40
 .equ KW_ATOMIC   41
 .equ KW_THREAD_LOCAL 42
+.equ KW_CONSTEXPR  43
+; C++ cast spellings (P1 C++17 ladder) and alternative operator tokens.
+; Operator aliases use ids 100+P_x and are rewritten to punctuators by
+; the lexer, so every existing expression path handles them unchanged.
+.equ KW_STATIC_CAST 44
+.equ KW_REINTERPRET_CAST 45
+.equ KW_CONST_CAST 46
+.equ KW_DYNAMIC_CAST 47
+.equ KW_ALIAS_BASE 100
+.equ KW_NEW      48
+.equ KW_DELETE   49
+.equ KW_CLASS    50
+.equ KW_PUBLIC   51
+.equ KW_PRIVATE  52
+.equ KW_PROTECTED 53
 
 ; punctuator ids
 .equ P_PLUS     1
@@ -165,6 +180,7 @@
 .equ P_RBRACK   42
 .equ P_LBRACE   43
 .equ P_RBRACE   44
+.equ P_COLONCOLON 45
 .equ P_HASH     45
 .equ P_DOT      46
 
@@ -309,6 +325,7 @@
 .equ TY_BOOL    9
 .equ TY_LL      10
 .equ TY_DOUBLE  11
+.equ TY_REF     12
 
 ; type entry fields (8 words)
 .equ TY_KIND    0
@@ -674,6 +691,7 @@
 .equ B_TSS_SET 307
 .equ B_TSS_DELETE 308
 .equ B_CALL_ONCE 309
+.equ B_ISNAN    310
 
 ; ------------------------------------------------------------------ compiler state
 ; Kept below word 65536 so ST/LD can use the 16-bit immediate form directly.
@@ -913,6 +931,225 @@
 .equ W_AW       0xF0B0A      ; lvalue address words at px_emit_store
 .equ W_AWSAVE   0xF0B0B      ; lvalue width across assignment RHS
 .equ W_CALLSP    0xF07AB
+.equ W_STRLIT   0xF0B0C      ; last primary was a string literal (for sizeof)
+.equ W_MALLOCSYM 0xF0B0D     ; symbol index of malloc (builtin), 0 = unbound
+.equ W_FREESYM   0xF0B0E     ; symbol index of free (builtin)
+.equ W_NEWTY     0xF0B0F     ; new-expression element type (survives calls)
+.equ W_METHODTYPE 0xF0B10    ; nonzero: p_func adds a hidden "this" parameter
+.equ W_CURTHIS   0xF0B1B    ; class id while compiling a method body (bare members)
+.equ W_THIS_SYM  0xF0B1C    ; symbol index of the hidden "this" parameter
+.equ W_MT_ACC    0xF0B1D    ; method-call word accumulator / member offset
+.equ W_ACCESS    0xF0B1E    ; current member access (0 public, 1 private, 2 protected)
+.equ W_TMPCLASS  0xF0B1F    ; 1 when the type specifier was KW_CLASS
+.equ W_ML_TY     0xF0B20    ; owner type id during p_member_lookup (access checks)
+.equ W_MT_DEFSYM 0xF0B21    ; method symbol captured by p_method_define
+.equ W_CTORARG   0xF0B22    ; declarator name( was taken as constructor args
+.equ W_CTOR_TY   0xF0B23    ; constructor/destructor class type
+.equ W_CTOR_OFF  0xF0B24    ; local object frame offset
+.equ W_CTOR_SYM  0xF0B25    ; constructor/destructor symbol
+.equ W_CTOR_KIND 0xF0B26    ; 0 constructor, 1 destructor
+.equ W_LASTFUNC  0xF0B27    ; symbol of the function just parsed by p_func
+.equ W_CTORDEF   0xF0B28    ; 1 while defining a constructor (force new symbol)
+.equ W_CTOR_N    0xF0B29    ; explicit argument count of a constructor call
+.equ W_CTOR_ARITY 0xF0B2A   ; requested constructor arity (-1 = any)
+.equ W_CTOR_IDX  0xF0B2B    ; symbol scan index for constructors
+.equ W_CLEAN_N   0xF0B2C    ; number of active local destructor entries
+.equ W_CLEAN_BASE 0xF0B2D   ; first entry owned by the current function
+.equ W_CLEAN_I   0xF0B2E    ; cleanup emission index
+.equ W_DELARR    0xF0B2F    ; delete[] form (skip destructor)
+.equ W_CLEAN_STOP 0xF0B30   ; emit_cleanups lower bound (block or function base)
+.equ W_CLEAN_OFF 0xF0B31    ; cleanup entry base offset
+.equ W_CLEAN_CNT 0xF0B32    ; cleanup element count (arrays)
+.equ W_CLEAN_J   0xF0B33    ; cleanup element index
+.equ W_CLEAN_ESZ 0xF0B34    ; cleanup element size
+.equ W_ARR_ON   0xF0B35     ; array new/delete temp frame offset: count
+.equ W_ARR_OP   0xF0B36     ; array new/delete temp frame offset: base pointer
+.equ W_ARR_OI   0xF0B37     ; array new/delete temp frame offset: loop index
+.equ W_ARR_TY   0xF0B38     ; array new/delete element type
+.equ W_ARR_SYM  0xF0B39     ; array new/delete ctor/dtor symbol
+.equ W_ARR_HDR  0xF0B3A     ; array cookie header bytes
+.equ W_ARR_ESZ  0xF0B3B     ; array element size
+.equ W_ARR_TOP  0xF0B3C     ; emitted loop top address
+.equ W_ARR_JCC  0xF0B3D     ; emitted conditional-jump instruction address
+.equ W_ARR_TMP  0xF0B3E     ; IR helper scratch
+.equ W_ARR_TMP2 0xF0B3F     ; IR helper scratch 2
+; global/static object construction and destruction
+.equ W_GDST_N      0xF0B60  ; number of global dtor entries
+.equ W_GDST_I      0xF0B61  ; teardown loop index
+.equ W_GDST_ADDR   0xF0B62  ; current dtor object base address
+.equ W_GDST_SYM    0xF0B63  ; current dtor symbol
+.equ W_GDST_GUARD  0xF0B64  ; current dtor guard address (0 none)
+.equ W_GDST_L1     0xF0B65  ; guard jump instruction address
+.equ W_GDST_L2     0xF0B66  ; guard skip target
+.equ W_GDST_COUNT  0xF0B67  ; current dtor element count
+.equ W_GDST_ESZ    0xF0B68  ; current dtor element size
+.equ W_GDST_J      0xF0B69  ; teardown element index
+.equ W_GDST_A      0xF0B6A  ; dtor call address scratch
+.equ W_GDST_S      0xF0B6B  ; dtor call symbol scratch
+.equ W_GUARD_N     0xF0B6C  ; number of local-static guard addresses
+.equ W_GCTOR_TY    0xF0B6D  ; object construction type
+.equ W_GCTOR_BASE  0xF0B6E  ; object construction global base address
+.equ W_GCTOR_SYM   0xF0B6F  ; object construction ctor symbol
+.equ W_GCTOR_GUARD 0xF0B70  ; local-static guard address (0 global)
+.equ W_TAILDTOR    0xF0B71  ; IR address of global destructor teardown
+.equ W_GARR_J      0xF0B72  ; element unroll index
+.equ W_GARR_N      0xF0B73  ; element count
+.equ W_GARR_ESZ    0xF0B74  ; element size
+.equ W_GARR_SYM    0xF0B75  ; ctor symbol
+.equ W_GARR_TY     0xF0B76  ; element type
+.equ W_GARR_L1     0xF0B77  ; guard JNZ instruction address
+.equ W_GARR_L2     0xF0B78  ; guard skip target
+.equ W_GARR_DTOR   0xF0B79  ; dtor symbol
+.equ W_GARR_Z      0xF0B7A  ; zero-fill size scratch
+.equ W_GCTOR_J     0xF0B7B  ; ctor unroll index
+.equ W_GARR_A      0xF0B7C  ; element address scratch
+.equ W_GUARD_TMP   0xF0B7D  ; guard allocator scratch
+.equ W_GDST_R1     0xF0B7E  ; gdst_register argument 1
+.equ W_GDST_R2     0xF0B7F  ; gdst_register argument 2
+.equ W_GDST_R3     0xF0B80  ; gdst_register argument 3
+.equ W_GDST_R4     0xF0B81  ; gdst_register argument 4
+.equ W_GDST_R5     0xF0B82  ; gdst_register argument 5
+.equ W_GDST_T1     0xF0B83  ; emit call scratch 1
+.equ W_GDST_T2     0xF0B84  ; emit call scratch 2
+.equ W_INIT_OFF    0xF0B85  ; member init offset
+.equ W_INIT_TY     0xF0B86  ; member init type
+.equ W_INIT_VAL    0xF0B87  ; member default constant value
+.equ W_INIT_MEM    0xF0B88  ; class member table base
+.equ W_INIT_N      0xF0B89  ; class member count
+.equ W_INIT_I      0xF0B8A  ; class member loop index
+.equ W_INIT_SYM    0xF0B8B  ; member symbol
+.equ W_INIT_KIND   0xF0B8C  ; direct default emitter mode (0 local, 1 global)
+.equ W_INIT_BASE   0xF0B8D  ; direct default emitter base
+.equ W_INIT_TOTAL  0xF0B8E  ; direct default emitter extra offset
+.equ W_DEFKIND     0xF0B8F  ; current function definition: 0 normal,1 ctor,2 dtor
+.equ W_DEFVAL      0xF0B90  ; parsed member default value
+.equ W_INIT_MEMB   0xF0B91  ; current member table entry address
+.equ W_INIT_TMP    0xF0B92  ; member default temp type
+.equ W_INIT_TMP2   0xF0B93  ; member default temp addr
+.equ W_INIT_TY2    0xF0B94  ; type for default emitter
+.equ W_GARR_DEF    0xF0B95  ; element type has default member initializers
+.equ W_OPA_TY      0xF0B98  ; operator= lookup class type scratch
+.equ W_OPA_FOUND   0xF0B99  ; operator= lookup result
+.equ W_CTL_TY       0xF0B9A  ; typed constructor lookup type
+.equ W_CTL_KIND     0xF0B9B  ; typed constructor lookup kind
+.equ W_CTL_ARGC     0xF0B9C  ; typed constructor lookup arg count
+.equ W_CTL_ARGS     0xF0B9D  ; typed constructor lookup arg-type array pointer
+.equ W_CTL_IDX      0xF0B9E  ; typed constructor scan index
+.equ W_CTL_BEST     0xF0B9F  ; best overload score
+.equ W_CTL_SYM      0xF0BA0  ; best overload symbol index
+.equ W_CTL_SCORE    0xF0BA1  ; candidate score
+.equ W_CTL_I        0xF0BA2  ; candidate arg index
+.equ W_CTL_ARG      0xF0BA3  ; match arg type
+.equ W_CTL_PAR      0xF0BA4  ; match param type
+.equ W_CTOR_DEPTH   0xF0BA5  ; nested constructor-args depth
+.equ W_CTL_ENT      0xF0BA6  ; candidate symbol entry address
+.equ W_CTL_PARS     0xF0BA7  ; candidate parameter table address
+.equ W_CTL_TMP      0xF0BA8  ; match temp type
+.equ W_CTL_AK       0xF0BA9  ; match arg kind
+.equ W_CTL_PK       0xF0BAA  ; match param kind
+.equ W_SI_AUX      0xF0BAB  ; scalar/class initializer symbol base
+.equ W_SI_SYM      0xF0BAC  ; copy-ctor symbol during initializer
+.equ W_SI_MODE     0xF0BAD  ; initializer base mode (0 local,1 global)
+.equ W_CTOR_BRACE  0xF0BB0  ; constructor args delimited by { } (list-init)
+.equ W_BR_TY       0xF0BB1  ; brace-init class type
+.equ W_BR_AUX      0xF0BB2  ; brace-init symbol aux/base
+.equ W_BR_STATIC   0xF0BB3  ; brace-init symbol is static/global
+.equ W_BR_VAL      0xF0BB4  ; brace-init scalar value temp
+.equ W_SNAP_BASE    0xF0BB5  ; snapshot save/restore base pointer
+.equ W_DEFER_N      0xF0BB6  ; deferred inline methods count
+.equ W_DEFER_DEPTH  0xF0BB7  ; brace scan depth for deferral
+.equ W_DEFER_SIG    0xF0BB8  ; signature-only function parse mode
+.equ W_DEFER_KINDS  0xF0BB9  ; defer argument: defkind
+.equ W_DEFER_CLS    0xF0BBA  ; defer argument: class type id
+.equ W_DEFER_RET    0xF0BBB  ; defer argument: return type
+.equ W_DEFER_ACC    0xF0BBC  ; defer argument: access level
+.equ W_DEFER_KIND   0xF0BBD  ; defer argument: 0 method/1 ctor/2 dtor
+.equ W_DEFER_ENT    0xF0BBE  ; current defer entry address
+.equ W_DEFER_TOTAL  0xF0BBF  ; replay total count
+.equ W_DEFER_I      0xF0BC0  ; replay index
+.equ W_DEFER_MTY    0xF0BC1  ; replay entry class type
+.equ W_DEFER_MRET   0xF0BC2  ; replay entry return type
+.equ W_DEFER_MACC   0xF0BC3  ; replay entry access
+.equ W_DEFER_MKIND  0xF0BC4  ; replay entry kind
+.equ NCC_DEFER      2040000  ; 32 deferred inline method snapshots x 160 words
+.equ NCC_DEFERMAX   32
+.equ NCC_DSNAPOUT   2050000  ; outer parser snapshot across replay
+.equ NCC_DSAVE      2051000  ; saved parser globals across replay
+.equ W_MLT_TOK      0xF0BC5  ; method typed resolver token address
+.equ W_MLT_ARGC     0xF0BC6  ; method typed resolver arg count
+.equ W_MLT_ARGS     0xF0BC7  ; method typed resolver arg-type pointer
+.equ W_MLT_IDX      0xF0BC8  ; method typed resolver scan index
+.equ W_MLT_BEST     0xF0BC9  ; method typed resolver best score
+.equ W_MLT_SYM      0xF0BCA  ; method typed resolver best symbol
+.equ W_MLT_SCORE    0xF0BCB  ; method typed resolver candidate score
+.equ W_MLT_I        0xF0BCC  ; method typed resolver arg index
+.equ W_MLT_ENT      0xF0BCD  ; method typed resolver candidate entry
+.equ W_MT_DEPTH     0xF0BCE  ; nested method call arg-type depth
+.equ W_MLT_PARS     0xF0BCF  ; method resolver param table
+.equ W_ACC_TMP      0xF0BD0  ; access-level copy temp across sym_entry
+.equ W_CALL_DEPTH   0xF0BD1  ; nested free-function call arg-type depth
+.equ W_FNC_TOK      0xF0BD2  ; free resolver token address
+.equ W_FNC_ARGC     0xF0BD3  ; free resolver arg count
+.equ W_FNC_ARGS     0xF0BD4  ; free resolver arg-type pointer
+.equ W_FNC_IDX      0xF0BD5  ; free resolver scan index
+.equ W_FNC_BEST     0xF0BD6  ; free resolver best score
+.equ W_FNC_SYM      0xF0BD7  ; free resolver best symbol
+.equ W_FNC_SCORE    0xF0BD8  ; free resolver candidate score
+.equ W_FNC_I        0xF0BD9  ; free resolver arg index
+.equ W_FNC_ENT      0xF0BDA  ; free resolver candidate entry
+.equ W_FNC_PARS     0xF0BDB  ; free resolver param table
+.equ W_CALL_SNAPBASE 0xF0BDE ; current free-call snapshot base
+.equ W_PRESET_SYM   0xF0BDF  ; preset function symbol for deferred body replay
+.equ W_LP_NEWSYM   0xF0BE0  ; prototype linker new symbol index
+.equ W_LP_NEWENT   0xF0BE1  ; prototype linker new symbol entry address
+.equ W_LP_IDX      0xF0BE2  ; prototype linker scan index
+.equ W_LP_ENT      0xF0BE3  ; prototype linker candidate entry address
+.equ W_LP_NEWPAR   0xF0BE4  ; prototype linker new param table
+.equ W_LP_CANDPAR  0xF0BE5  ; prototype linker candidate param table
+.equ W_LP_I        0xF0BE6  ; prototype linker param index
+.equ W_LP_NAME     0xF0BE7  ; prototype linker new name word address
+.equ W_LP_LEN      0xF0BE8  ; prototype linker new name length
+.equ W_LP_NP       0xF0BE9  ; prototype linker new param count
+.equ W_LP_FENTRY   0xF0BEA  ; prototype linker new code entry
+.equ W_LP_NL       0xF0BEB  ; prototype linker new frame size
+.equ W_INIT_EXN    0xF0BF0  ; explicit member-init list count
+.equ W_INIT_EXJ    0xF0BF1  ; explicit list scan index
+.equ W_INIT_IMI    0xF0BF2  ; implicit member scan index
+.equ W_INIT_IMOFF  0xF0BF3  ; implicit member offset
+.equ W_INIT_IMTY   0xF0BF4  ; implicit member type
+.equ W_INIT_IMSYM  0xF0BF5  ; implicit member ctor/dtor symbol
+.equ W_INIT_IMMEM  0xF0BF6  ; implicit member entry pointer
+.equ W_INIT_IMN    0xF0BF7  ; implicit member count
+.equ W_INIT_IMI2   0xF0BF8  ; member dtor reverse index
+.equ NCC_EXPL      2084000  ; explicit member-init offsets (64 words)
+.equ NCC_CALLSNAP   2080000  ; 16 nested free-call parser snapshots x 160 words
+.equ NCC_FARGS      2083000  ; 16 nested free-call arg-type arrays x 32 words
+.equ NCC_FARGC      2083600  ; 16 nested free-call arg counts
+.equ NCC_CFLAGS     2083700  ; 16 nested free-call resolved flags
+.equ NCC_METHTOK    2070000  ; 16 nested method mangled tokens x 128 words
+.equ NCC_MARGS      2073000  ; 16 nested method arg-type arrays x 32 words
+.equ NCC_MARGC      2073600  ; 16 nested method arg counts
+.equ NCC_CTARGS     2032000  ; 16 nested constructor arg-type arrays x 32 words
+.equ NCC_CTARGC     2032600  ; 16 nested constructor arg counts
+.equ NCC_COPYARG    2032700  ; argument-type slot for copy ctor lookup
+.equ W_GARR_DBASE  0xF0B96  ; default-store loop type scratch
+.equ NCC_CLEAN   2009000    ; local destructor entries (offset,type)
+.equ NCC_GDST    2020000    ; global dtor entries: 256 x 5 words
+.equ NCC_GDSTMAX 256
+.equ NCC_GUARDS  2030000    ; local-static guard addresses: 256 words
+.equ NCC_GUARDMAX 256
+.equ NCC_TOKSAVE 2031000    ; saved token across synthesized method lookup
+.equ W_MT_TYID   0xF0B11    ; class type id used for a method name
+.equ W_MT_TXT    0xF0B12    ; method-name text pointer
+.equ W_MT_LEN    0xF0B13    ; method-name length
+.equ W_MT_SYM    0xF0B14    ; resolved method symbol index
+.equ W_MT_RET    0xF0B15    ; method return type
+.equ W_MT_WORDS  0xF0B16    ; leading call words (this)
+.equ W_MLEN      0xF0B17    ; mangled-name length
+.equ W_MI        0xF0B18    ; mangled-name byte index
+.equ W_MCH       0xF0B19    ; mangled-name current char
+.equ NCC_MANG    2008000    ; packed mangled-name scratch
+.equ NCC_TSAVE   2008100    ; saved/synthesized token scratch
 .equ W_CALLSAVE  0xF07AC
 .equ W_EXITCODE  0xF0474      ; last main()/exit() status, returned by ncc_run
 .equ W_INCSTEP   0xF0475      ; ++/-- step preserved across px_emit_store
@@ -1801,6 +2038,10 @@ ST r0,r0,#W_SW_N
 ST r0,r0,#W_CASE_N
 ST r0,r0,#W_GOTO_N
 ST r0,r0,#W_PP_N
+ST r0,r0,#W_CTOR_BRACE
+ST r0,r0,#W_GDST_N
+ST r0,r0,#W_GUARD_N
+ST r0,r0,#W_TAILDTOR
 LA r1,#C_GLOB
 ST r1,r0,#W_GLOBP
 LA r1,#C_RODATA
@@ -1821,15 +2062,20 @@ ST r1,r0,#W_LOCALB
 ST r1,r0,#W_FRAMEB
 CALL @ncc_types_init
 CALL @ncc_builtins
+CALL @ncc_bind_mem
 CALL @iso_register_all
-CALL @np_init
+CALL @ncc_np_init
 CALL @p_tu
+CALL @gd_zero_guards
 CALL @sym_find_main
 ADD r2,r1,r0
 LA r1,#I_CALL
 CALL @ir_emit
-LD r2,r0,#W_IRPC
-ST r2,r0,#W_TAILHALT
+CALL @ir_here
+ST r1,r0,#W_TAILDTOR
+CALL @gdst_emit_teardown
+CALL @ir_here
+ST r1,r0,#W_TAILHALT
 LA r1,#I_HALT
 MOVI r2,0
 CALL @ir_emit
@@ -2440,6 +2686,51 @@ ST r0,r0,#W_TY_NMEM
 ST r0,r0,#W_TY_SIGN
 CALL @ty_new
 pty_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_ref: r1=base -> reference type id (storage is a pointer pair:
+; size/align 8 like TY_PTR, TY_BASE is the referenced type)
+ty_ref:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_TY_TMP
+MOVI r2,16
+tyr_l:
+LD r3,r0,#W_TYPEN
+CMP r2,r3
+JMP[GE] @tyr_new
+SHL r3,r2,3
+LA r4,#NCC_TYPEB
+ADD r3,r3,r4
+LD r4,r3,#TY_KIND
+MOVI r5,#TY_REF
+CMP r4,r5
+JMP[NE] @tyr_next
+LD r4,r3,#TY_BASE
+LD r5,r0,#W_TY_TMP
+CMP r4,r5
+JMP[NE] @tyr_next
+ADD r1,r2,r0
+JMP @tyr_d
+tyr_next:
+ADD r2,r2,r13
+JMP @tyr_l
+tyr_new:
+MOVI r1,#TY_REF
+ST r1,r0,#W_TY_KIND
+MOVI r1,8
+ST r1,r0,#W_TY_SIZE
+ST r1,r0,#W_TY_ALIGN
+LD r1,r0,#W_TY_TMP
+ST r1,r0,#W_TY_BASE
+ST r0,r0,#W_TY_COUNT
+ST r0,r0,#W_TY_MEM
+ST r0,r0,#W_TY_NMEM
+ST r0,r0,#W_TY_SIGN
+CALL @ty_new
+tyr_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -3555,10 +3846,16 @@ CMP r1,r2
 JMP[GE] @sn_ll
 LD r1,r0,#L_VALH
 CMP r1,r0
-JMP[EQ] @sn_int_kind
+JMP[EQ] @sn_int32
 sn_ll:
 MOVI r2,1
 ST r2,r0,#L_LL
+JMP @sn_int_kind
+sn_int32:
+; 32-bit result: a single trailing L (long, 32-bit in this ABI) must not
+; leave the 64-bit flag set, or the token is typed long long and every
+; call passing 100L pushes two words.
+ST r0,r0,#L_LL
 sn_int_kind:
 MOVI r1,2
 ST r1,r0,#L_KIND
@@ -3744,8 +4041,17 @@ LD r1,r0,#L_HASH
 CALL @kw_lookup
 CMP r1,r0
 JMP[EQ] @si_id
+MOVI r2,#KW_ALIAS_BASE
+CMP r1,r2
+JMP[GT] @si_alias
 ST r1,r0,#L_VAL
-MOVI r1,8
+MOVI r1,#K_KEYWORD
+ST r1,r0,#L_KIND
+JMP @si_d
+si_alias:
+SUB r1,r1,r2
+ST r1,r0,#L_VAL
+MOVI r1,#K_PUNCT
 ST r1,r0,#L_KIND
 JMP @si_d
 si_id:
@@ -4372,6 +4678,15 @@ sp_quest:
 MOVI r1,35
 JMP @sp_one
 sp_colon:
+LD r2,r0,#L_TMP1
+MOVI r3,58
+CMP r2,r3
+JMP[NE] @sp_colon1
+MOVI r1,45
+MOVI r2,2
+CALL @p_set
+JMP @sp_d
+sp_colon1:
 MOVI r1,36
 JMP @sp_one
 sp_comma:
@@ -4463,6 +4778,29 @@ kw_tab:
 .word 0x3974EFA7, 40
 .word 0xFF2BDAB7, 41
 .word 0x1D0E8DBE, 42
+.word 0x5AA35603, 43
+.word 0xFB9673DE, 36
+.word 0xC919731F, 37
+.word 0xEC3C3C7A, 38
+.word 0xCD3C1AA1, 42
+.word 0x28999611, 48
+.word 0x67C2444A, 49
+.word 0xA7226423, 44
+.word 0x13251E95, 45
+.word 0x44E4E5F2, 46
+.word 0x676A80DC, 47
+.word 0x0F29C2A6, 115
+.word 0x5D342984, 116
+.word 0x29B19C8A, 121
+.word 0xB7B4AFBD, 108
+.word 0x437C3109, 117
+.word 0xB3D6D26D, 118
+.word 0xCC6BDB7E, 119
+.word 0xBEEDB7F2, 120
+.word 0xAB3E0BFF, 50
+.word 0xCC909380, 51
+.word 0x62CB0D0C, 52
+.word 0x1E54727D, 53
 .word 0
 
 ; ================================================================== IR EMITTER
@@ -4508,7 +4846,7 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-np_init:
+ncc_np_init:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r0,r0,#W_HAVE
@@ -4744,6 +5082,9 @@ JMP[EQ] @kit_y
 MOVI r2,25
 CMP r1,r2
 JMP[EQ] @kit_y
+MOVI r2,#KW_CLASS
+CMP r1,r2
+JMP[EQ] @kit_y
 MOVI r2,27
 CMP r1,r2
 JMP[EQ] @kit_y
@@ -4761,6 +5102,9 @@ MOVI r2,#KW_ATOMIC
 CMP r1,r2
 JMP[EQ] @kit_y
 MOVI r2,#KW_THREAD_LOCAL
+CMP r1,r2
+JMP[EQ] @kit_y
+MOVI r2,#KW_CONSTEXPR
 CMP r1,r2
 JMP[EQ] @kit_y
 MOVI r1,0
@@ -4805,6 +5149,9 @@ MOVI r2,#KW_TYPEDEF
 CMP r1,r2
 JMP[EQ] @pts_typedef
 MOVI r2,#KW_CONST
+CMP r1,r2
+JMP[EQ] @pts_const
+MOVI r2,#KW_CONSTEXPR
 CMP r1,r2
 JMP[EQ] @pts_const
 MOVI r2,#KW_VOLATILE
@@ -4863,11 +5210,22 @@ CMP r1,r2
 JMP[EQ] @pts_enum
 MOVI r2,#KW_STRUCT
 CMP r1,r2
-JMP[EQ] @pts_struct
+JMP[NE] @pts_chkclass
+ST r0,r0,#W_TMPCLASS
+JMP @pts_struct
+pts_chkclass:
+MOVI r2,#KW_CLASS
+CMP r1,r2
+JMP[NE] @pts_chkunion
+MOVI r2,1
+ST r2,r0,#W_TMPCLASS
+JMP @pts_struct
+pts_chkunion:
 MOVI r2,#KW_UNION
 CMP r1,r2
-JMP[EQ] @pts_union
-JMP @pts_choose
+JMP[NE] @pts_choose
+ST r0,r0,#W_TMPCLASS
+JMP @pts_union
 pts_auto:
 MOVI r1,4
 ST r1,r0,#W_SCLASS
@@ -4879,7 +5237,13 @@ JMP @pts_skip
 pts_extern:
 MOVI r1,2
 ST r1,r0,#W_SCLASS
-JMP @pts_skip
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_STRING
+CMP r1,r2
+JMP[NE] @pts_l
+CALL @p_adv
+JMP @pts_l
 pts_typedef:
 MOVI r1,3
 ST r1,r0,#W_SCLASS
@@ -5126,7 +5490,7 @@ pps_l:
 MOVI r1,#P_STAR
 CALL @p_at_p
 CMP r1,r0
-JMP[EQ] @pps_d
+JMP[EQ] @pps_refchk
 CALL @p_adv
 pps_q:
 MOVI r1,#KW_CONST
@@ -5147,6 +5511,18 @@ JMP @pps_q
 pps_go:
 LD r1,r0,#R_T0
 CALL @ty_ptr
+ST r1,r0,#R_T0
+JMP @pps_l
+pps_refchk:
+; C++ reference declarator: '&' wraps the type built so far in TY_REF
+; (so "T &name" is a reference and "T *&name" a reference to a pointer)
+MOVI r1,#P_AMP
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pps_d
+CALL @p_adv
+LD r1,r0,#R_T0
+CALL @ty_ref
 ST r1,r0,#R_T0
 JMP @pps_l
 pps_d:
@@ -5271,6 +5647,9 @@ ST r2,r1,#SY_TYPE
 pss_type_ok:
 ; save the parent table state, then this definition's type/kind/class.
 ; Parent state is pushed first so pss_final can pop type/kind/class first.
+LD r1,r0,#W_ACCESS
+ST r1,r14,0
+ADD r14,r14,r13
 LD r1,r0,#W_SSIZE
 ST r1,r14,0
 ADD r14,r14,r13
@@ -5305,6 +5684,8 @@ ST r1,r14,0
 ADD r14,r14,r13
 LD r1,r0,#W_STRUCTKIND
 ST r1,r0,#W_SSPKIND
+LD r1,r0,#W_TMPCLASS
+ST r1,r0,#W_ACCESS
 LD r1,r0,#W_STRUCTID
 CALL @ty_addr
 ST r0,r1,#TY_SIZE
@@ -5355,12 +5736,56 @@ JMP[NE] @pss_final
 LD r1,r0,#W_TKA
 MOVI r2,#K_KEYWORD
 CMP r1,r2
-JMP[NE] @pss_mem_go
+JMP[NE] @pss_ctor_chk
 LD r1,r0,#W_TKA+1
 MOVI r2,#KW_STATIC_ASSERT
 CMP r1,r2
-JMP[NE] @pss_mem_go
+JMP[NE] @pss_ctor_chk
 CALL @p_static_assert
+JMP @pss_mem_l
+pss_ctor_chk:
+CALL @pss_ctor_try
+CMP r1,r0
+JMP[NE] @pss_mem_l
+JMP @pss_access_chk
+pss_access_chk:
+LD r1,r0,#W_TKA
+MOVI r2,#K_KEYWORD
+CMP r1,r2
+JMP[NE] @pss_mem_go
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_PUBLIC
+CMP r1,r2
+JMP[EQ] @pss_access
+MOVI r2,#KW_PRIVATE
+CMP r1,r2
+JMP[EQ] @pss_access
+MOVI r2,#KW_PROTECTED
+CMP r1,r2
+JMP[EQ] @pss_access
+JMP @pss_mem_go
+pss_access:
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_PUBLIC
+CMP r1,r2
+JMP[EQ] @pss_acc_pub
+MOVI r2,#KW_PRIVATE
+CMP r1,r2
+JMP[EQ] @pss_acc_priv
+MOVI r2,2
+ST r2,r0,#W_ACCESS
+JMP @pss_acc_go
+pss_acc_priv:
+MOVI r2,1
+ST r2,r0,#W_ACCESS
+JMP @pss_acc_go
+pss_acc_pub:
+ST r0,r0,#W_ACCESS
+pss_acc_go:
+CALL @p_adv
+MOVI r1,#P_COLON
+MOVI r2,24
+CALL @p_expect_p
 JMP @pss_mem_l
 pss_mem_go:
 CALL @p_typespec
@@ -5372,6 +5797,12 @@ ST r1,r0,#W_STYPE
 LD r1,r0,#W_STYPE
 CALL @p_ptr_suffix
 ST r1,r0,#W_STYPE
+CALL @pss_method_try
+CMP r1,r0
+JMP[NE] @pss_mem_l
+CALL @pss_opasgn_try
+CMP r1,r0
+JMP[NE] @pss_mem_l
 CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @pss_mem_normal_decl
@@ -5407,6 +5838,11 @@ MOVI r1,#SK_MEMBER
 CALL @sym_get_cur
 ST r1,r14,0
 ADD r14,r14,r13
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
 CALL @p_adv
 MOVI r1,#P_RPAREN
 MOVI r2,10
@@ -5537,6 +5973,11 @@ MOVI r1,#SK_MEMBER
 CALL @sym_get_cur
 ST r1,r14,0
 ADD r14,r14,r13
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
 CALL @p_adv
 ; bit-field width?
 LD r1,r0,#W_TKA
@@ -5578,6 +6019,28 @@ pss_named_zero:
 CALL @p_ss_bits_zero
 JMP @pss_anon_done
 pss_mem_plain:
+; member default initializer: name = constant;
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pss_mem_plain_nodef
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_ASSIGN
+CMP r1,r2
+JMP[NE] @pss_mem_plain_nodef
+CALL @p_adv
+CALL @p_cexpr
+ST r1,r0,#W_DEFVAL
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+LD r2,r0,#W_DEFVAL
+ST r2,r1,#SY_SCOPE
+pss_mem_plain_nodef:
 LD r1,r0,#W_SANON
 CMP r1,r0
 JMP[NE] @pss_mem_plain_go
@@ -5667,6 +6130,18 @@ LD r1,r0,#W_SNMEM
 ADD r1,r1,r13
 ST r1,r0,#W_SNMEM
 pme_after:
+; method bodies are parsed while the class is still open: publish the
+; member count/size of the up-arena (outermost) type on every append
+LD r3,r0,#W_SDOWN
+CMP r3,r0
+JMP[NE] @pme_after_final
+LD r1,r0,#W_STRUCTID
+CALL @ty_addr
+LD r2,r0,#W_SNMEM
+ST r2,r1,#TY_NMEM
+LD r2,r0,#W_SSIZE
+ST r2,r1,#TY_SIZE
+pme_after_final:
 MOVI r1,#P_COMMA
 CALL @p_take_p
 CMP r1,r0
@@ -5748,6 +6223,9 @@ ST r1,r0,#W_SALIGN
 SUB r14,r14,r13
 LD r1,r14,0
 ST r1,r0,#W_SSIZE
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_ACCESS
 ; an up-arena parent resumes at its saved pointer; a down-arena parent
 ; must resume below the nested table just allocated.
 LD r2,r0,#W_SDOWN
@@ -5771,7 +6249,20 @@ SUB r14,r14,r13
 SUB r14,r14,r13
 SUB r14,r14,r13
 SUB r14,r14,r13
+SUB r14,r14,r13
+ST r0,r0,#W_ACCESS
 pssf_done:
+; outermost class complete: replay deferred inline method definitions so
+; their bodies see every member and method declaration in the class
+LD r1,r0,#W_SSDEPTH
+CMP r1,r0
+JMP[NE] @pssf_no_replay
+LD r1,r0,#W_DEFER_N
+CMP r1,r0
+JMP[EQ] @pssf_no_replay
+LD r1,r0,#W_STRUCTID
+CALL @defer_replay
+pssf_no_replay:
 LD r1,r0,#W_STRUCTID
 JMP @pss_d
 pss_no_body:
@@ -5895,6 +6386,7 @@ p_member_lookup:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
+ST r1,r0,#W_ML_TY
 CALL @ty_addr
 LD r3,r1,#TY_MEM
 ST r3,r0,#W_TY_MEM
@@ -5936,10 +6428,16 @@ ADD r14,r14,r13
 LD r1,r0,#W_ML_SOFT
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_ML_TY
+ST r1,r14,0
+ADD r14,r14,r13
 MOVI r1,1
 ST r1,r0,#W_ML_SOFT
 LD r1,r0,#W_ANON_TY
 CALL @p_member_lookup
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_ML_TY
 SUB r14,r14,r13
 LD r1,r14,0
 ST r1,r0,#W_ML_SOFT
@@ -5973,6 +6471,19 @@ LD r3,r0,#W_TKA+3
 CALL @sym_name_eq
 CMP r1,r0
 JMP[EQ] @pml_next
+; access control: private/protected members require the same class
+LD r1,r0,#W_TY_TMP
+CALL @sym_entry
+LD r2,r1,#SY_CLS
+CMP r2,r0
+JMP[EQ] @pml_acc_ok
+LD r2,r0,#W_ML_TY
+LD r3,r0,#W_CURTHIS
+CMP r2,r3
+JMP[EQ] @pml_acc_ok
+MOVI r1,88
+CALL @p_err
+pml_acc_ok:
 LD r5,r0,#W_TY_BASE
 ST r5,r0,#W_MEMIDX
 LD r1,r0,#W_TY_MEM
@@ -6304,6 +6815,49 @@ ncc_s_main:
 ; Add the four C-runtime helpers used by M1 tests. Their names live in the
 ; same function namespace as user functions (user definitions win only if the
 ; builtin is shadowed; duplicate builtins are rejected by sym_get_cur).
+; ncc_bind_mem: bind the builtin symbol indices used by new/delete.
+; Stores index+1 in W_MALLOCSYM/W_FREESYM (0 = not found).
+ncc_bind_mem:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_MALLOCSYM
+ST r0,r0,#W_FREESYM
+LD r6,r0,#W_SYMUSED
+SUB r6,r6,r13
+nbm_l:
+CMPS r6,r0
+JMP[LT] @nbm_d
+SHL r3,r6,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_BUILTIN
+CMP r4,r5
+JMP[NE] @nbm_next
+LD r4,r3,#SY_HASH
+LA r5,0x558C274D
+CMP r4,r5
+JMP[NE] @nbm_free
+ADD r1,r6,r0
+ADDI r1,r1,1
+ST r1,r0,#W_MALLOCSYM
+JMP @nbm_next
+nbm_free:
+LD r4,r3,#SY_HASH
+LA r5,0x99B3EEDB
+CMP r4,r5
+JMP[NE] @nbm_next
+ADD r1,r6,r0
+ADDI r1,r1,1
+ST r1,r0,#W_FREESYM
+nbm_next:
+SUB r6,r6,r13
+JMP @nbm_l
+nbm_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ncc_builtins:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -6801,6 +7355,11 @@ CALL @ncc_add_enum_const
 LA r1,0x0B069958
 LA r2,@ncc_s_false
 MOVI r3,5
+MOVI r4,0
+CALL @ncc_add_enum_const
+LA r1,0x0BBDE79E
+LA r2,@ncc_s_nullptr
+MOVI r3,7
 MOVI r4,0
 CALL @ncc_add_enum_const
 ; standard typedefs
@@ -7356,6 +7915,14 @@ MOVI r3,6
 MOVI r4,#B_STRTOD
 MOVI r5,2
 MOVI r6,#T_DOUBLE
+CALL @ncc_add_builtin
+; isnan (probe)
+LA r1,0xB1B3C06A
+LA r2,@ncc_s_isnan
+MOVI r3,5
+MOVI r4,#B_ISNAN
+MOVI r5,1
+MOVI r6,#T_INT
 CALL @ncc_add_builtin
 ; stdio streams
 LA r1,0x4DC909C5
@@ -9202,6 +9769,8 @@ ncc_s_exit:
 .str "exit"
 ncc_s_va_start:
 .str "va_start"
+ncc_s_operator:
+.str "operator"
 ncc_s_va_arg:
 .str "va_arg"
 ncc_s_va_end:
@@ -9376,6 +9945,8 @@ ncc_s_atof:
 .str "atof"
 ncc_s_strtod:
 .str "strtod"
+ncc_s_isnan:
+.str "isnan"
 ncc_s_lconv:
 .str "lconv"
 ncc_s_lc_decimal_point:
@@ -9474,6 +10045,8 @@ ncc_s_true:
 .str "true"
 ncc_s_false:
 .str "false"
+ncc_s_nullptr:
+.str "nullptr"
 ncc_s_sprintf:
 .str "sprintf"
 ncc_s_snprintf:
@@ -9930,12 +10503,19 @@ RET
 px_discard:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LVAL
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pxd_two
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_LL
 CMP r1,r2
 JMP[EQ] @pxd_two
 MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pxd_two
+MOVI r2,#TY_REF
 CMP r1,r2
 JMP[EQ] @pxd_two
 MOVI r2,#TY_DOUBLE
@@ -10259,6 +10839,13 @@ px_cast_stack:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
+LD r2,r0,#W_TY_ID
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pxc_notref
+JMP @pxc_done
+pxc_notref:
 LD r2,r0,#W_ETYPE
 CMP r1,r2
 JMP[EQ] @pxc_done
@@ -10656,6 +11243,11 @@ JMP @pstr_cat
 pstr_done:
 SUB r14,r14,r13
 LD r1,r14,0
+; record the literal's char[N] length for an enclosing sizeof
+LD r3,r0,#W_STRP
+SUB r3,r3,r1
+ADD r3,r3,r13
+ST r3,r0,#W_STRLIT
 ADD r2,r1,r0
 LA r1,#I_PUSH
 CALL @ir_emit
@@ -10722,7 +11314,25 @@ ST r0,r0,#W_LVAL
 CALL @p_adv
 JMP @pp_done
 pp_try_var:
-CALL @sym_lookup_var
+; block scope first (locals/parameters/static locals)
+MOVI r1,#SK_LOCAL
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pp_var_ok
+; class scope: bare class member (C++ method bodies), x means this->x
+LD r1,r0,#W_CURTHIS
+CMP r1,r0
+JMP[EQ] @pp_var_noclass
+CALL @pp_bare_member
+CMP r1,r0
+JMP[NE] @pp_done
+pp_var_noclass:
+; file scope variables
+MOVI r1,#SK_GLOBAL
+CALL @sym_find_cur
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -10805,6 +11415,28 @@ pp_var_global:
 ADD r1,r3,r0
 CALL @px_addr_g
 pp_var_set:
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pp_vs_norm
+; reference variable: the slot holds the pointee address (pair).
+; Load it and expose the pointee as a far lvalue of the base type.
+MOVI r1,1
+ST r1,r0,#W_LVAL
+LD r1,r0,#W_LTYPE
+CALL @ty_base
+CALL @ty_ptr
+CALL @px_emit_load
+LD r1,r0,#W_LTYPE
+CALL @ty_base
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,2
+ST r1,r0,#W_LVAL
+CALL @p_adv
+JMP @pp_done
+pp_vs_norm:
 MOVI r1,1
 ST r1,r0,#W_LVAL
 CALL @p_adv
@@ -10817,6 +11449,23 @@ JMP[EQ] @pp_setjmp
 LA r2,0xC8F2ABD6
 CMP r1,r2
 JMP[EQ] @pp_longjmp
+; 1. block-scope local (function pointer)
+MOVI r1,#SK_LOCAL
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pp_call_fp
+; 2. bare method call inside a method: m(args) means this->m(args)
+LD r1,r0,#W_CURTHIS
+CMP r1,r0
+JMP[EQ] @pp_call_global
+CALL @pp_bare_method
+CMP r1,r0
+JMP[NE] @pp_done
+pp_call_global:
+; 3. file-scope function or builtin
 MOVI r1,#SK_FUNC
 CALL @sym_find_cur
 MOVI r2,0xFFFF
@@ -10831,12 +11480,16 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[NE] @pp_call_normal
-CALL @sym_lookup_var
+; 4. file-scope variable used as a function pointer
+MOVI r1,#SK_GLOBAL
+CALL @sym_find_cur
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[EQ] @pp_call_bad
+JMP[NE] @pp_call_fp
+JMP @pp_call_bad
+pp_call_fp:
 ST r1,r0,#W_FPSYM
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
@@ -10864,6 +11517,37 @@ pp_call_bad:
 MOVI r1,8
 CALL @p_err
 pp_call_args:
+; save parser/IR state per call depth so a wrong overload can be reparsed
+LD r1,r0,#W_CALL_DEPTH
+MOVI r2,16
+CMP r1,r2
+JMP[LT] @ppca_depth_ok
+MOVI r1,16
+CALL @p_err
+ppca_depth_ok:
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_CALLSNAP
+ADD r2,r3,r2
+ST r2,r0,#W_CALL_SNAPBASE
+ADD r1,r2,r0
+CALL @snap_save
+LD r2,r0,#W_CALL_SNAPBASE
+LD r1,r0,#W_IRPC
+ST r1,r2,149
+LD r1,r0,#W_LOCALB
+ST r1,r2,150
+LD r1,r0,#W_CALL_DEPTH
+LA r2,#NCC_CFLAGS
+ADD r2,r2,r1
+ST r0,r2,0
+LA r2,#NCC_FARGC
+ADD r2,r2,r1
+ST r0,r2,0
+ADD r1,r1,r13
+ST r1,r0,#W_CALL_DEPTH
+pp_call_args_parse:
 CALL @p_adv
 MOVI r1,#P_LPAREN
 MOVI r2,9
@@ -10879,7 +11563,35 @@ pp_args_l:
 CALL @px_call_push
 CALL @p_assign
 CALL @px_call_pop
+CALL @px_arg_ref_param
+CMP r1,r0
+JMP[EQ] @pp_arg_normrv
+; record the argument's declared type before reference rewriting
+LD r1,r0,#W_LTYPE
+CALL @call_arg_record
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @pp_arg_ref_ok
+MOVI r1,85
+CALL @p_err
+pp_arg_ref_ok:
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pp_arg_ref_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pp_arg_ref_pair:
+LD r1,r0,#W_TLL
+CALL @ty_base
+CALL @ty_ptr
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+JMP @pp_arg_no_bcast
+pp_arg_normrv:
 CALL @p_emit_rv
+LD r1,r0,#W_ETYPE
+CALL @call_arg_record
 ADDI r3,r14,-2
 LD r1,r3,0
 CMP r1,r0
@@ -10915,6 +11627,9 @@ JMP[EQ] @pp_w2
 MOVI r2,#TY_PTR
 CMP r1,r2
 JMP[EQ] @pp_w2
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @pp_w2
 MOVI r2,#TY_DOUBLE
 CMP r1,r2
 JMP[NE] @pp_w1
@@ -10933,6 +11648,68 @@ pp_args_done:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+; resolve overloaded free function by arity/types on first pass
+LD r1,r0,#W_CALLFTYPE
+CMP r1,r0
+JMP[NE] @pp_args_no_resolve
+LD r1,r0,#W_CALL_DEPTH
+SUB r1,r1,r13
+ST r1,r0,#W_ACC_TMP
+LA r2,#NCC_CFLAGS
+ADD r2,r2,r1
+LD r3,r2,0
+CMP r3,r0
+JMP[NE] @pp_args_no_resolve
+; snapshot base = NCC_CALLSNAP + depth*160
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_CALLSNAP
+ADD r2,r3,r2
+ST r2,r0,#W_CALL_SNAPBASE
+; token is snapshot W_TKA at +5
+ADDI r1,r2,5
+LA r3,#NCC_FARGC
+LD r4,r0,#W_ACC_TMP
+ADD r3,r3,r4
+LD r3,r3,0
+SHL r5,r4,5
+LA r6,#NCC_FARGS
+ADD r5,r6,r5
+ADD r2,r3,r0
+ADD r3,r5,r0
+CALL @sym_call_lookup_typed
+; compare against tentative W_CALLSYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pp_args_no_resolve
+LD r2,r0,#W_CALLSYM
+CMP r1,r2
+JMP[EQ] @pp_args_no_resolve
+; switch to the selected overload: mark flag and reparse arguments
+ST r1,r0,#W_CALLSYM
+LD r2,r0,#W_ACC_TMP
+LA r3,#NCC_CFLAGS
+ADD r3,r3,r2
+MOVI r4,1
+ST r4,r3,0
+; restore parser/token snapshot and reset IR position/local allocator
+LD r1,r0,#W_CALL_SNAPBASE
+CALL @snap_restore
+LD r2,r0,#W_CALL_SNAPBASE
+LD r1,r2,149
+ST r1,r0,#W_IRPC
+LD r1,r2,150
+ST r1,r0,#W_LOCALB
+; drop first-pass argcount slot; update first slot to selected symbol
+SUB r14,r14,r13
+ADDI r3,r14,-2
+LD r4,r0,#W_CALLSYM
+ST r4,r3,0
+JMP @pp_call_args_parse
+pp_args_no_resolve:
 ADDI r3,r14,-2
 LD r1,r3,0
 CMP r1,r0
@@ -10952,6 +11729,9 @@ CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_ETYPE
 ADDI r14,r14,-3
+LD r1,r0,#W_CALL_DEPTH
+SUB r1,r1,r13
+ST r1,r0,#W_CALL_DEPTH
 CALL @p_set_call_result
 JMP @pp_done
 pp_callv_emit:
@@ -10988,6 +11768,9 @@ CALL @ir_emit
 LD r1,r0,#W_FPTR_TYPE
 CALL @ty_funcptr_ret
 ST r1,r0,#W_ETYPE
+LD r1,r0,#W_CALL_DEPTH
+SUB r1,r1,r13
+ST r1,r0,#W_CALL_DEPTH
 CALL @p_set_call_result
 JMP @pp_done
 pp_setjmp:
@@ -11557,6 +12340,9 @@ pxf_dot_ok:
 LD r1,r0,#W_LVAL
 ST r1,r0,#W_TA
 CALL @p_adv
+CALL @pxf_meth_dot
+CMP r1,r0
+JMP[NE] @pxf_loop
 LD r1,r0,#W_LTYPE
 CALL @p_member_lookup
 ST r2,r0,#W_TY_ID
@@ -11604,6 +12390,9 @@ LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_TY_TMP
 CALL @p_adv
+CALL @pxf_meth_ptr
+CMP r1,r0
+JMP[NE] @pxf_loop
 LD r1,r0,#W_TY_TMP
 CALL @p_member_lookup
 ST r2,r0,#W_TY_ID
@@ -11893,7 +12682,2156 @@ JMP[EQ] @pu_alignof
 MOVI r2,#KW_GENERIC
 CMP r1,r2
 JMP[EQ] @pu_generic
+MOVI r2,#KW_STATIC_CAST
+CMP r1,r2
+JMP[EQ] @pu_cpp_cast
+MOVI r2,#KW_REINTERPRET_CAST
+CMP r1,r2
+JMP[EQ] @pu_cpp_cast
+MOVI r2,#KW_CONST_CAST
+CMP r1,r2
+JMP[EQ] @pu_cpp_cast
+MOVI r2,#KW_DYNAMIC_CAST
+CMP r1,r2
+JMP[EQ] @pu_cpp_cast
+MOVI r2,#KW_NEW
+CMP r1,r2
+JMP[EQ] @pu_new
 JMP @pu_post
+; ---- array new/delete IR helpers -------------------------------------
+; arr_temp: reserve a 4-byte frame temporary in the current function -> r1=offset
+arr_temp:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LOCALB
+MOVI r2,4
+CALL @px_align_up
+ADDI r2,r1,4
+ST r2,r0,#W_LOCALB
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; arr_hdr_size: r1=element type -> r1=array cookie header bytes
+; (at least 8 and a multiple of the type alignment)
+arr_hdr_size:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @ty_align
+ST r1,r0,#W_ARR_TMP
+MOVI r1,8
+LD r2,r0,#W_ARR_TMP
+CALL @px_align_up
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; art_push_imm: r1=immediate -> emit I_PUSH r1
+art_push_imm:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_ARR_TMP
+LA r1,#I_PUSH
+LD r2,r0,#W_ARR_TMP
+CALL @ir_emit
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; art_ld_off: r1=frame offset -> emit load of that 32-bit temp (pushes value)
+art_ld_off:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_ARR_TMP
+LA r1,#I_LADDR
+LD r2,r0,#W_ARR_TMP
+CALL @ir_emit
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; art_st_off: r1=frame offset -> store top eval word into temp (pops it)
+art_st_off:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_ARR_TMP
+LA r1,#I_LADDR
+LD r2,r0,#W_ARR_TMP
+CALL @ir_emit
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; arr_emit_ctor_loop: emit for(i=0;i<n;i++) ctor(raw+hdr+i*esz)
+; inputs: W_ARR_ON/W_ARR_OP temp offsets, W_ARR_HDR, W_ARR_ESZ, W_ARR_SYM
+arr_emit_ctor_loop:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @arr_temp
+ST r1,r0,#W_ARR_OI
+MOVI r1,0
+CALL @art_push_imm
+LD r1,r0,#W_ARR_OI
+CALL @art_st_off
+CALL @ir_here
+ST r1,r0,#W_ARR_TOP
+LD r1,r0,#W_ARR_OI
+CALL @art_ld_off
+LD r1,r0,#W_ARR_ON
+CALL @art_ld_off
+LA r1,#I_LT
+CALL @ir_op
+LA r1,#I_JZ
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ST r2,r0,#W_ARR_JCC
+LD r1,r0,#W_ARR_OI
+CALL @art_ld_off
+LD r1,r0,#W_ARR_ESZ
+CALL @art_push_imm
+LA r1,#I_MUL
+CALL @ir_op
+LD r1,r0,#W_ARR_HDR
+CALL @art_push_imm
+LA r1,#I_ADD
+CALL @ir_op
+LD r1,r0,#W_ARR_OP
+CALL @art_ld_off
+LA r1,#I_ADD
+CALL @ir_op
+MOVI r1,0
+CALL @art_push_imm
+LA r1,#I_CALL
+LD r2,r0,#W_ARR_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+LD r1,r0,#W_ARR_OI
+CALL @art_ld_off
+MOVI r1,1
+CALL @art_push_imm
+LA r1,#I_ADD
+CALL @ir_op
+LD r1,r0,#W_ARR_OI
+CALL @art_st_off
+LA r1,#I_JMP
+LD r2,r0,#W_ARR_TOP
+CALL @ir_emit
+CALL @ir_here
+ST r1,r0,#W_ARR_TOP
+LD r1,r0,#W_ARR_JCC
+LD r2,r0,#W_ARR_TOP
+CALL @ir_patch
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; arr_emit_dtor_loop: emit do { if (!i) break; --i; dtor(raw+hdr+i*esz); } while(1)
+; inputs: W_ARR_ON/W_ARR_OP temp offsets, W_ARR_HDR, W_ARR_ESZ, W_ARR_SYM
+arr_emit_dtor_loop:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @arr_temp
+ST r1,r0,#W_ARR_OI
+LD r1,r0,#W_ARR_ON
+CALL @art_ld_off
+LD r1,r0,#W_ARR_OI
+CALL @art_st_off
+CALL @ir_here
+ST r1,r0,#W_ARR_TOP
+LD r1,r0,#W_ARR_OI
+CALL @art_ld_off
+LA r1,#I_JZ
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ST r2,r0,#W_ARR_JCC
+LD r1,r0,#W_ARR_OI
+CALL @art_ld_off
+MOVI r1,1
+CALL @art_push_imm
+LA r1,#I_SUB
+CALL @ir_op
+LD r1,r0,#W_ARR_OI
+CALL @art_st_off
+LD r1,r0,#W_ARR_OI
+CALL @art_ld_off
+LD r1,r0,#W_ARR_ESZ
+CALL @art_push_imm
+LA r1,#I_MUL
+CALL @ir_op
+LD r1,r0,#W_ARR_HDR
+CALL @art_push_imm
+LA r1,#I_ADD
+CALL @ir_op
+LD r1,r0,#W_ARR_OP
+CALL @art_ld_off
+LA r1,#I_ADD
+CALL @ir_op
+MOVI r1,0
+CALL @art_push_imm
+LA r1,#I_CALL
+LD r2,r0,#W_ARR_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+LA r1,#I_JMP
+LD r2,r0,#W_ARR_TOP
+CALL @ir_emit
+CALL @ir_here
+ST r1,r0,#W_ARR_TMP2
+LD r1,r0,#W_ARR_JCC
+LD r2,r0,#W_ARR_TMP2
+CALL @ir_patch
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ---- global/static object construction and destruction IR helpers ----
+; gdst_register: r1=object base, r2=dtor symbol, r3=guard address (0 none),
+;                r4=element count, r5=element size
+gdst_register:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_GDST_R1
+ST r2,r0,#W_GDST_R2
+ST r3,r0,#W_GDST_R3
+ST r4,r0,#W_GDST_R4
+ST r5,r0,#W_GDST_R5
+LD r1,r0,#W_GDST_N
+MOVI r2,#NCC_GDSTMAX
+CMP r1,r2
+JMP[GE] @gdr_d
+SHL r2,r1,2
+ADD r2,r2,r1
+LA r3,#NCC_GDST
+ADD r3,r3,r2
+LD r1,r0,#W_GDST_R1
+ST r1,r3,0
+LD r1,r0,#W_GDST_R2
+ST r1,r3,1
+LD r1,r0,#W_GDST_R3
+ST r1,r3,2
+LD r1,r0,#W_GDST_R4
+ST r1,r3,3
+LD r1,r0,#W_GDST_R5
+ST r1,r3,4
+LD r1,r0,#W_GDST_N
+ADD r1,r1,r13
+ST r1,r0,#W_GDST_N
+gdr_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; guard_alloc: reserve one 4-byte local-static guard in C globals and record
+; it in NCC_GUARDS so the compiler tail zeroes it before main -> r1=address
+guard_alloc:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GLOBP
+MOVI r2,4
+CALL @px_align_up
+ST r1,r0,#W_GUARD_TMP
+ADDI r2,r1,4
+ST r2,r0,#W_GLOBP
+LD r2,r0,#W_GUARD_N
+MOVI r3,#NCC_GUARDMAX
+CMP r2,r3
+JMP[GE] @gda_d
+LA r3,#NCC_GUARDS
+ADD r3,r3,r2
+LD r4,r0,#W_GUARD_TMP
+ST r4,r3,0
+ADD r2,r2,r13
+ST r2,r0,#W_GUARD_N
+gda_d:
+LD r1,r0,#W_GUARD_TMP
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; gctor_emit_call: r1=object byte address, r2=ctor/dtor symbol -> emit this
+; pair + call + pop of the always-pushed result word
+gctor_emit_call:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_GDST_T1
+ST r2,r0,#W_GDST_T2
+LD r1,r0,#W_GDST_T1
+CALL @px_addr_g
+MOVI r1,0
+CALL @art_push_imm
+LA r1,#I_CALL
+LD r2,r0,#W_GDST_T2
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; gobj_reg_for_type: r1=base byte addr, r2=type, r3=guard addr (0 none)
+; registers a destructor entry when the element type is a struct with a dtor.
+gobj_reg_for_type:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_GCTOR_BASE
+ST r2,r0,#W_GCTOR_TY
+ST r3,r0,#W_GCTOR_GUARD
+LD r1,r0,#W_GCTOR_TY
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @grf_scalar
+LD r1,r0,#W_GCTOR_TY
+CALL @ty_count
+ST r1,r0,#W_GARR_N
+LD r1,r0,#W_GCTOR_TY
+CALL @ty_base
+ST r1,r0,#W_GARR_TY
+JMP @grf_elem
+grf_scalar:
+MOVI r1,1
+ST r1,r0,#W_GARR_N
+LD r1,r0,#W_GCTOR_TY
+ST r1,r0,#W_GARR_TY
+grf_elem:
+LD r1,r0,#W_GARR_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @grf_d
+LD r1,r0,#W_GARR_TY
+CALL @ty_size
+ST r1,r0,#W_GARR_ESZ
+LD r1,r0,#W_GARR_TY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+ST r1,r0,#W_GARR_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @grf_d
+LD r1,r0,#W_GCTOR_BASE
+LD r2,r0,#W_GARR_SYM
+LD r3,r0,#W_GCTOR_GUARD
+LD r4,r0,#W_GARR_N
+LD r5,r0,#W_GARR_ESZ
+CALL @gdst_register
+grf_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; gobj_construct: r1=base byte addr, r2=type, r3=guard addr (0=global object)
+; zero-inits guarded local statics, runs unrolled default constructors and
+; records destructor registration for globals/statics arrays and scalars.
+gobj_construct:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_GCTOR_BASE
+ST r2,r0,#W_GCTOR_TY
+ST r3,r0,#W_GCTOR_GUARD
+; unwrap array element type
+LD r1,r0,#W_GCTOR_TY
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @goc_scalar
+LD r1,r0,#W_GCTOR_TY
+CALL @ty_count
+ST r1,r0,#W_GARR_N
+LD r1,r0,#W_GCTOR_TY
+CALL @ty_base
+ST r1,r0,#W_GARR_TY
+JMP @goc_elem
+goc_scalar:
+MOVI r1,1
+ST r1,r0,#W_GARR_N
+LD r1,r0,#W_GCTOR_TY
+ST r1,r0,#W_GARR_TY
+goc_elem:
+LD r1,r0,#W_GARR_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @goc_d
+; default ctor lookup (arity 0) and dtor lookup
+LD r1,r0,#W_GARR_TY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+ST r1,r0,#W_GARR_SYM
+LD r1,r0,#W_GARR_TY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+ST r1,r0,#W_GARR_DTOR
+LD r1,r0,#W_GARR_TY
+CALL @ty_has_defmem
+ST r1,r0,#W_GARR_DEF
+; neither ctor nor dtor nor default member init: POD struct, nothing to do
+LD r1,r0,#W_GARR_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @goc_dynamic
+LD r1,r0,#W_GARR_DTOR
+CMP r1,r2
+JMP[NE] @goc_dynamic
+LD r1,r0,#W_GARR_DEF
+CMP r1,r0
+JMP[EQ] @goc_d
+goc_dynamic:
+LD r1,r0,#W_GARR_TY
+CALL @ty_size
+ST r1,r0,#W_GARR_ESZ
+; guarded local static: skip if already constructed; zero once before ctor
+LD r1,r0,#W_GCTOR_GUARD
+CMP r1,r0
+JMP[EQ] @goc_noguard
+CALL @px_addr_g
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_JNZ
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ST r2,r0,#W_GARR_L1
+LD r1,r0,#W_GCTOR_TY
+CALL @ty_size
+ST r1,r0,#W_GARR_Z
+MOVI r1,1
+LD r2,r0,#W_GCTOR_BASE
+LD r3,r0,#W_GARR_Z
+CALL @p_zero_range
+JMP @goc_ready
+goc_noguard:
+MOVI r2,0
+ST r2,r0,#W_GARR_L1
+goc_ready:
+; unrolled default ctor calls
+LD r1,r0,#W_GARR_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @goc_defmem
+MOVI r1,0
+ST r1,r0,#W_GCTOR_J
+goc_cl:
+LD r1,r0,#W_GCTOR_J
+LD r2,r0,#W_GARR_N
+CMP r1,r2
+JMP[GE] @goc_after_calls
+LD r2,r0,#W_GARR_ESZ
+MUL r2,r1,r2
+LD r3,r0,#W_GCTOR_BASE
+ADD r2,r2,r3
+ST r2,r0,#W_GARR_A
+ADD r1,r2,r0
+LD r2,r0,#W_GARR_SYM
+CALL @gctor_emit_call
+LD r1,r0,#W_GCTOR_J
+ADD r1,r1,r13
+ST r1,r0,#W_GCTOR_J
+JMP @goc_cl
+goc_defmem:
+; no user default ctor: apply default member initializers per element
+LD r1,r0,#W_GARR_DEF
+CMP r1,r0
+JMP[EQ] @goc_after_calls
+MOVI r1,0
+ST r1,r0,#W_GCTOR_J
+goc_dl:
+LD r1,r0,#W_GCTOR_J
+LD r2,r0,#W_GARR_N
+CMP r1,r2
+JMP[GE] @goc_after_calls
+LD r2,r0,#W_GARR_ESZ
+MUL r2,r1,r2
+ST r2,r0,#W_GARR_A
+MOVI r1,1
+LD r2,r0,#W_GCTOR_BASE
+LD r3,r0,#W_GARR_TY
+LD r4,r0,#W_GARR_A
+CALL @emit_defmem_direct
+LD r1,r0,#W_GCTOR_J
+ADD r1,r1,r13
+ST r1,r0,#W_GCTOR_J
+JMP @goc_dl
+goc_after_calls:
+; mark local static constructed and patch the skip
+LD r1,r0,#W_GCTOR_GUARD
+CMP r1,r0
+JMP[EQ] @goc_reg
+CALL @px_addr_g
+MOVI r1,1
+CALL @art_push_imm
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+CALL @ir_here
+ST r1,r0,#W_GARR_L2
+LD r1,r0,#W_GARR_L1
+LD r2,r0,#W_GARR_L2
+CALL @ir_patch
+goc_reg:
+LD r1,r0,#W_GCTOR_BASE
+LD r2,r0,#W_GCTOR_TY
+LD r3,r0,#W_GCTOR_GUARD
+CALL @gobj_reg_for_type
+goc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; gdst_emit_teardown: emit reverse-order global/static destructor calls
+gdst_emit_teardown:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GDST_N
+ST r1,r0,#W_GDST_I
+gdt_l:
+LD r1,r0,#W_GDST_I
+CMP r1,r0
+JMP[EQ] @gdt_d
+SUB r1,r1,r13
+ST r1,r0,#W_GDST_I
+SHL r2,r1,2
+ADD r2,r2,r1
+LA r3,#NCC_GDST
+ADD r3,r3,r2
+LD r2,r3,0
+ST r2,r0,#W_GDST_ADDR
+LD r2,r3,1
+ST r2,r0,#W_GDST_SYM
+LD r2,r3,2
+ST r2,r0,#W_GDST_GUARD
+LD r2,r3,3
+ST r2,r0,#W_GDST_COUNT
+LD r2,r3,4
+ST r2,r0,#W_GDST_ESZ
+LD r1,r0,#W_GDST_GUARD
+CMP r1,r0
+JMP[EQ] @gdt_noguard
+CALL @px_addr_g
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_JZ
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ST r2,r0,#W_GDST_L1
+JMP @gdt_guard_ok
+gdt_noguard:
+MOVI r2,0
+ST r2,r0,#W_GDST_L1
+gdt_guard_ok:
+LD r1,r0,#W_GDST_COUNT
+ST r1,r0,#W_GDST_J
+gdt_elem:
+LD r1,r0,#W_GDST_J
+CMP r1,r0
+JMP[EQ] @gdt_elems_done
+SUB r1,r1,r13
+ST r1,r0,#W_GDST_J
+LD r2,r0,#W_GDST_ESZ
+MUL r2,r1,r2
+LD r3,r0,#W_GDST_ADDR
+ADD r2,r2,r3
+ST r2,r0,#W_GDST_A
+ADD r1,r2,r0
+LD r2,r0,#W_GDST_SYM
+CALL @gctor_emit_call
+JMP @gdt_elem
+gdt_elems_done:
+LD r1,r0,#W_GDST_L1
+CMP r1,r0
+JMP[EQ] @gdt_l
+CALL @ir_here
+ST r1,r0,#W_GDST_L2
+LD r1,r0,#W_GDST_L1
+LD r2,r0,#W_GDST_L2
+CALL @ir_patch
+JMP @gdt_l
+gdt_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; gd_zero_guards: emit zero stores for all local-static guard words
+gd_zero_guards:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GUARD_N
+ST r1,r0,#W_GDST_I
+gzg_l:
+LD r1,r0,#W_GDST_I
+CMP r1,r0
+JMP[EQ] @gzg_d
+SUB r1,r1,r13
+ST r1,r0,#W_GDST_I
+LA r3,#NCC_GUARDS
+ADD r3,r3,r1
+LD r1,r3,0
+CALL @px_addr_g
+MOVI r1,0
+CALL @art_push_imm
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+JMP @gzg_l
+gzg_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ---- typed constructor overload resolution --------------------------
+; ty_match_score: r1=arg type, r2=param type -> r1=score (2 exact, 1 conv,
+; -1 incompatible).  No conversion IR is emitted here, so only same-ABI
+; conversions are accepted as score 1.
+ty_match_score:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CTL_ARG
+ST r2,r0,#W_CTL_PAR
+CMP r1,r2
+JMP[NE] @tms_notexact
+MOVI r1,2
+JMP @tms_d
+tms_notexact:
+LD r1,r0,#W_CTL_PAR
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @tms_notref
+; reference parameter: require the argument to be the same object type
+LD r1,r0,#W_CTL_PAR
+CALL @ty_base
+ST r1,r0,#W_CTL_TMP
+LD r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_TMP
+CMP r1,r2
+JMP[EQ] @tms_two
+LD r1,r0,#W_CTL_ARG
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @tms_fail
+LD r1,r0,#W_CTL_ARG
+CALL @ty_base
+LD r2,r0,#W_CTL_TMP
+CMP r1,r2
+JMP[EQ] @tms_two
+JMP @tms_fail
+tms_notref:
+LD r1,r0,#W_CTL_ARG
+CALL @ty_kind
+ST r1,r0,#W_CTL_AK
+LD r1,r0,#W_CTL_PAR
+CALL @ty_kind
+ST r1,r0,#W_CTL_PK
+; one-word integer family conversions
+LD r1,r0,#W_CTL_PK
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[NE] @tms_pk_notint
+LD r1,r0,#W_CTL_AK
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[NE] @tms_pk_notint
+LD r1,r0,#W_CTL_ARG
+CALL @ty_size
+MOVI r2,4
+CMP r1,r2
+JMP[GT] @tms_fail
+LD r1,r0,#W_CTL_PAR
+CALL @ty_size
+MOVI r2,4
+CMP r1,r2
+JMP[GT] @tms_fail
+JMP @tms_one
+tms_pk_notint:
+; pointer to pointer (same 64-bit pair ABI)
+LD r1,r0,#W_CTL_PK
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @tms_pk_notptr
+LD r1,r0,#W_CTL_AK
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @tms_fail
+JMP @tms_one
+tms_pk_notptr:
+; 64-bit long long signedness variants (exact was handled above)
+LD r1,r0,#W_CTL_PK
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[NE] @tms_fail
+LD r1,r0,#W_CTL_AK
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[NE] @tms_fail
+JMP @tms_one
+tms_two:
+MOVI r1,2
+JMP @tms_d
+tms_one:
+MOVI r1,1
+JMP @tms_d
+tms_fail:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+tms_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; sym_ctor_lookup_typed: r1=class type, r2=kind(0 ctor,1 dtor),
+; r3=argc, r4=arg-type array -> r1=symbol index or -1
+sym_ctor_lookup_typed:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CTL_TY
+ST r2,r0,#W_CTL_KIND
+ST r3,r0,#W_CTL_ARGC
+ST r4,r0,#W_CTL_ARGS
+; synthesize the mangled ctor/dtor token
+LA r4,#NCC_TSAVE+#TK_TEXT
+LD r2,r0,#W_CTL_KIND
+CMP r2,r0
+JMP[NE] @sclt_dtor
+LA r1,0x726F7463
+JMP @sclt_put
+sclt_dtor:
+LA r1,0x726F7464
+sclt_put:
+ST r1,r4,0
+LD r1,r0,#W_CTL_TY
+ADD r2,r4,r0
+MOVI r3,4
+CALL @mangle_to_buf
+CALL @mtok_from_buf
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ST r1,r0,#W_CTL_BEST
+ST r1,r0,#W_CTL_SYM
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r0,#W_CTL_IDX
+sclt_scan:
+LD r1,r0,#W_CTL_IDX
+CMPS r1,r0
+JMP[LT] @sclt_done
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+ST r3,r0,#W_CTL_ENT
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_FUNC
+CMP r4,r5
+JMP[NE] @sclt_next
+LD r4,r3,#SY_HASH
+LD r5,r0,#L_HASH
+CMP r4,r5
+JMP[NE] @sclt_next
+ADD r1,r3,r0
+LA r4,#NCC_TSAVE
+LA r2,#NCC_TSAVE+#TK_TEXT
+LD r3,r4,#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @sclt_next
+LD r3,r0,#W_CTL_ENT
+LD r4,r3,#SY_NP
+LD r5,r0,#W_CTL_ARGC
+ADD r5,r5,r13
+CMP r4,r5
+JMP[NE] @sclt_next
+ST r0,r0,#W_CTL_SCORE
+ST r0,r0,#W_CTL_I
+LD r3,r0,#W_CTL_ENT
+LD r3,r3,#SY_ARG
+ST r3,r0,#W_CTL_PARS
+sclt_pl:
+LD r1,r0,#W_CTL_I
+LD r2,r0,#W_CTL_ARGC
+CMP r1,r2
+JMP[GE] @sclt_cand
+ADD r2,r1,r13
+SHL r2,r2,1
+ADDI r2,r2,1
+LD r3,r0,#W_CTL_PARS
+ADD r3,r3,r2
+LD r2,r3,0
+LD r3,r0,#W_CTL_ARGS
+ADD r3,r3,r1
+LD r1,r3,0
+CALL @ty_match_score
+CMPS r1,r0
+JMP[LT] @sclt_next
+LD r2,r0,#W_CTL_SCORE
+ADD r2,r2,r1
+ST r2,r0,#W_CTL_SCORE
+LD r1,r0,#W_CTL_I
+ADD r1,r1,r13
+ST r1,r0,#W_CTL_I
+JMP @sclt_pl
+sclt_cand:
+LD r1,r0,#W_CTL_SCORE
+LD r2,r0,#W_CTL_BEST
+CMPS r1,r2
+JMP[GT] @sclt_take
+JMP[LT] @sclt_next
+; tie: prefer defined (SY_ENTRY nonzero) over prototype if best undefined
+LD r3,r0,#W_CTL_ENT
+LD r4,r3,#SY_ENTRY
+CMP r4,r0
+JMP[EQ] @sclt_next
+LD r3,r0,#W_CTL_SYM
+CMPS r3,r0
+JMP[LT] @sclt_take
+SHL r3,r3,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_ENTRY
+CMP r4,r0
+JMP[NE] @sclt_next
+sclt_take:
+LD r1,r0,#W_CTL_SCORE
+ST r1,r0,#W_CTL_BEST
+LD r1,r0,#W_CTL_IDX
+ST r1,r0,#W_CTL_SYM
+sclt_next:
+LD r1,r0,#W_CTL_IDX
+SUB r1,r1,r13
+ST r1,r0,#W_CTL_IDX
+JMP @sclt_scan
+sclt_done:
+LD r1,r0,#W_CTL_SYM
+CMPS r1,r0
+JMP[LT] @sclt_none
+CALL @sym_entry
+LD r2,r1,#SY_CLS
+CMP r2,r0
+JMP[EQ] @sclt_ok
+LD r2,r0,#W_CTL_TY
+LD r3,r0,#W_CURTHIS
+CMP r2,r3
+JMP[EQ] @sclt_ok
+MOVI r1,88
+CALL @p_err
+sclt_ok:
+LD r1,r0,#W_CTL_SYM
+JMP @sclt_d
+sclt_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+sclt_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; copy_ctor_lookup: r1=class type -> r1=copy ctor symbol or -1
+copy_ctor_lookup:
+ST r15,r14,0
+ADD r14,r14,r13
+LA r2,#NCC_COPYARG
+ST r1,r2,0
+MOVI r2,0
+MOVI r3,1
+LA r4,#NCC_COPYARG
+CALL @sym_ctor_lookup_typed
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; sym_method_lookup_typed: r1=mangled token addr, r2=argc, r3=arg-types
+; -> r1=best method symbol or -1. Parameters skip the hidden this (index 0).
+sym_method_lookup_typed:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MLT_TOK
+ST r2,r0,#W_MLT_ARGC
+ST r3,r0,#W_MLT_ARGS
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ST r1,r0,#W_MLT_BEST
+ST r1,r0,#W_MLT_SYM
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r0,#W_MLT_IDX
+sml_scan:
+LD r1,r0,#W_MLT_IDX
+CMPS r1,r0
+JMP[LT] @sml_done
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+ST r3,r0,#W_MLT_ENT
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_FUNC
+CMP r4,r5
+JMP[NE] @sml_next
+; token hash/len match
+LD r1,r0,#W_MLT_TOK
+LD r2,r1,#TK_HASH
+LD r4,r3,#SY_HASH
+CMP r2,r4
+JMP[NE] @sml_next
+LD r2,r1,#TK_LEN
+LD r4,r3,#SY_LEN
+CMP r2,r4
+JMP[NE] @sml_next
+LD r3,r0,#W_MLT_ENT
+ADD r1,r3,r0
+LD r2,r0,#W_MLT_TOK
+ADDI r2,r2,8
+LD r3,r0,#W_MLT_TOK
+LD r3,r3,#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @sml_next
+LD r3,r0,#W_MLT_ENT
+LD r4,r3,#SY_NP
+LD r5,r0,#W_MLT_ARGC
+ADD r5,r5,r13
+CMP r4,r5
+JMP[NE] @sml_next
+ST r0,r0,#W_MLT_SCORE
+ST r0,r0,#W_MLT_I
+LD r3,r3,#SY_ARG
+ST r3,r0,#W_MLT_PARS
+sml_pl:
+LD r1,r0,#W_MLT_I
+LD r2,r0,#W_MLT_ARGC
+CMP r1,r2
+JMP[GE] @sml_cand
+ADD r2,r1,r13
+SHL r2,r2,1
+ADDI r2,r2,1
+LD r3,r0,#W_MLT_PARS
+ADD r3,r3,r2
+LD r2,r3,0
+LD r3,r0,#W_MLT_ARGS
+ADD r3,r3,r1
+LD r1,r3,0
+CALL @ty_match_score
+CMPS r1,r0
+JMP[LT] @sml_next
+LD r2,r0,#W_MLT_SCORE
+ADD r2,r2,r1
+ST r2,r0,#W_MLT_SCORE
+LD r1,r0,#W_MLT_I
+ADD r1,r1,r13
+ST r1,r0,#W_MLT_I
+JMP @sml_pl
+sml_cand:
+LD r1,r0,#W_MLT_SCORE
+LD r2,r0,#W_MLT_BEST
+CMPS r1,r2
+JMP[GT] @sml_take
+JMP[LT] @sml_next
+LD r3,r0,#W_MLT_ENT
+LD r4,r3,#SY_ENTRY
+CMP r4,r0
+JMP[EQ] @sml_next
+LD r3,r0,#W_MLT_SYM
+CMPS r3,r0
+JMP[LT] @sml_take
+SHL r3,r3,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_ENTRY
+CMP r4,r0
+JMP[NE] @sml_next
+sml_take:
+LD r1,r0,#W_MLT_SCORE
+ST r1,r0,#W_MLT_BEST
+LD r1,r0,#W_MLT_IDX
+ST r1,r0,#W_MLT_SYM
+sml_next:
+LD r1,r0,#W_MLT_IDX
+SUB r1,r1,r13
+ST r1,r0,#W_MLT_IDX
+JMP @sml_scan
+sml_done:
+LD r1,r0,#W_MLT_SYM
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; call_arg_record: r1=arg type -> record for current free-call depth
+call_arg_record:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_CALL_DEPTH
+SUB r2,r2,r13
+LA r3,#NCC_FARGC
+ADD r3,r3,r2
+LD r4,r3,0
+MOVI r5,32
+CMP r4,r5
+JMP[GE] @car_d
+SHL r5,r2,5
+ADD r5,r5,r4
+LA r6,#NCC_FARGS
+ADD r6,r6,r5
+ST r1,r6,0
+ADD r4,r4,r13
+ST r4,r3,0
+car_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; sym_call_lookup_typed: r1=name token addr, r2=argc, r3=arg-types
+; -> r1=best free-function symbol or -1
+sym_call_lookup_typed:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_FNC_TOK
+ST r2,r0,#W_FNC_ARGC
+ST r3,r0,#W_FNC_ARGS
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ST r1,r0,#W_FNC_BEST
+ST r1,r0,#W_FNC_SYM
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r0,#W_FNC_IDX
+snc_scan:
+LD r1,r0,#W_FNC_IDX
+CMPS r1,r0
+JMP[LT] @snc_done
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+ST r3,r0,#W_FNC_ENT
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_FUNC
+CMP r4,r5
+JMP[NE] @snc_next
+LD r1,r0,#W_FNC_TOK
+LD r2,r1,#TK_HASH
+LD r4,r3,#SY_HASH
+CMP r2,r4
+JMP[NE] @snc_next
+LD r2,r1,#TK_LEN
+LD r4,r3,#SY_LEN
+CMP r2,r4
+JMP[NE] @snc_next
+LD r3,r0,#W_FNC_ENT
+ADD r1,r3,r0
+LD r2,r0,#W_FNC_TOK
+ADDI r2,r2,8
+LD r3,r0,#W_FNC_TOK
+LD r3,r3,#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @snc_next
+LD r3,r0,#W_FNC_ENT
+LD r4,r3,#SY_NP
+LD r5,r0,#W_FNC_ARGC
+CMP r4,r5
+JMP[NE] @snc_next
+ST r0,r0,#W_FNC_SCORE
+ST r0,r0,#W_FNC_I
+LD r3,r3,#SY_ARG
+ST r3,r0,#W_FNC_PARS
+snc_pl:
+LD r1,r0,#W_FNC_I
+LD r2,r0,#W_FNC_ARGC
+CMP r1,r2
+JMP[GE] @snc_cand
+SHL r2,r1,1
+ADDI r2,r2,1
+LD r3,r0,#W_FNC_PARS
+ADD r3,r3,r2
+LD r2,r3,0
+LD r3,r0,#W_FNC_ARGS
+ADD r3,r3,r1
+LD r1,r3,0
+CALL @ty_match_score
+CMPS r1,r0
+JMP[LT] @snc_next
+LD r2,r0,#W_FNC_SCORE
+ADD r2,r2,r1
+ST r2,r0,#W_FNC_SCORE
+LD r1,r0,#W_FNC_I
+ADD r1,r1,r13
+ST r1,r0,#W_FNC_I
+JMP @snc_pl
+snc_cand:
+LD r1,r0,#W_FNC_SCORE
+LD r2,r0,#W_FNC_BEST
+CMPS r1,r2
+JMP[GT] @snc_take
+JMP[LT] @snc_next
+LD r3,r0,#W_FNC_ENT
+LD r4,r3,#SY_ENTRY
+CMP r4,r0
+JMP[EQ] @snc_next
+LD r3,r0,#W_FNC_SYM
+CMPS r3,r0
+JMP[LT] @snc_take
+SHL r3,r3,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_ENTRY
+CMP r4,r0
+JMP[NE] @snc_next
+snc_take:
+LD r1,r0,#W_FNC_SCORE
+ST r1,r0,#W_FNC_BEST
+LD r1,r0,#W_FNC_IDX
+ST r1,r0,#W_FNC_SYM
+snc_next:
+LD r1,r0,#W_FNC_IDX
+SUB r1,r1,r13
+ST r1,r0,#W_FNC_IDX
+JMP @snc_scan
+snc_done:
+LD r1,r0,#W_FNC_SYM
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; link_proto_entry: after a definition body is emitted, bind matching
+; earlier undefined prototypes (same name/arity/param types) to its code
+link_proto_entry:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FUNCSYM
+ST r1,r0,#W_LP_NEWSYM
+CALL @sym_entry
+ST r1,r0,#W_LP_NEWENT
+LD r2,r1,#SY_ARG
+ST r2,r0,#W_LP_NEWPAR
+LD r2,r1,#SY_NP
+ST r2,r0,#W_LP_NP
+LD r2,r1,#SY_LEN
+ST r2,r0,#W_LP_LEN
+LD r2,r1,#SY_NAME
+LA r3,#NCC_NAME
+ADD r2,r3,r2
+ST r2,r0,#W_LP_NAME
+LD r2,r1,#SY_ENTRY
+ST r2,r0,#W_LP_FENTRY
+LD r2,r1,#SY_NL
+ST r2,r0,#W_LP_NL
+ST r0,r0,#W_LP_IDX
+lp_l:
+LD r1,r0,#W_LP_IDX
+LD r2,r0,#W_SYMUSED
+CMP r1,r2
+JMP[GE] @lp_d
+LD r2,r0,#W_LP_NEWSYM
+CMP r1,r2
+JMP[EQ] @lp_next
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+ST r3,r0,#W_LP_ENT
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_FUNC
+CMP r4,r5
+JMP[NE] @lp_next
+LD r4,r3,#SY_ENTRY
+CMP r4,r0
+JMP[NE] @lp_next
+LD r4,r3,#SY_HASH
+LD r5,r0,#W_LP_NEWENT
+LD r5,r5,#SY_HASH
+CMP r4,r5
+JMP[NE] @lp_next
+LD r4,r3,#SY_LEN
+LD r5,r0,#W_LP_LEN
+CMP r4,r5
+JMP[NE] @lp_next
+ADD r1,r3,r0
+LD r2,r0,#W_LP_NAME
+LD r3,r0,#W_LP_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @lp_next
+LD r3,r0,#W_LP_ENT
+LD r4,r3,#SY_NP
+LD r5,r0,#W_LP_NP
+CMP r4,r5
+JMP[NE] @lp_next
+LD r4,r3,#SY_ARG
+ST r4,r0,#W_LP_CANDPAR
+ST r0,r0,#W_LP_I
+lp_pl:
+LD r1,r0,#W_LP_I
+LD r2,r0,#W_LP_NP
+CMP r1,r2
+JMP[GE] @lp_link
+SHL r2,r1,1
+ADDI r2,r2,1
+LD r3,r0,#W_LP_NEWPAR
+ADD r3,r3,r2
+LD r4,r3,0
+LD r3,r0,#W_LP_CANDPAR
+ADD r3,r3,r2
+LD r5,r3,0
+CMP r4,r5
+JMP[NE] @lp_next
+LD r1,r0,#W_LP_I
+ADD r1,r1,r13
+ST r1,r0,#W_LP_I
+JMP @lp_pl
+lp_link:
+LD r3,r0,#W_LP_ENT
+LD r4,r0,#W_LP_FENTRY
+ST r4,r3,#SY_ENTRY
+LD r4,r0,#W_LP_NL
+ST r4,r3,#SY_NL
+; copy full signature metadata from the definition symbol
+LD r2,r0,#W_LP_NEWENT
+LD r4,r2,#SY_TYPE
+ST r4,r3,#SY_TYPE
+LD r4,r2,#SY_NP
+ST r4,r3,#SY_NP
+LD r4,r2,#SY_ARG
+ST r4,r3,#SY_ARG
+JMP @lp_next
+lp_next:
+LD r1,r0,#W_LP_IDX
+ADD r1,r1,r13
+ST r1,r0,#W_LP_IDX
+JMP @lp_l
+lp_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ---- C++ operator= support -----------------------------------------
+; p_opasgn_name: current token "operator" and peek '=' -> replace the token
+; stream with synthesized method name "asgn" and lookahead '(' -> r1=1.
+p_opasgn_name:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @poa_no
+LA r2,@ncc_s_operator
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @poa_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @poa_no
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_ASSIGN
+CMP r1,r2
+JMP[NE] @poa_no
+CALL @p_adv
+CALL @p_adv
+; W_TKA now holds '('; stash it in W_TKB and synthesize the method name
+LA r1,#W_TKB
+LA r2,#W_TKA
+CALL @tok_copy
+MOVI r1,3
+ST r1,r0,#W_TKA+#TK_KIND
+ST r0,r0,#W_TKA+#TK_VAL
+MOVI r1,4
+ST r1,r0,#W_TKA+#TK_LEN
+LA r1,#W_TKA+#TK_TEXT
+LA r2,0x6E677361
+ST r2,r1,0
+MOVI r2,0
+ST r2,r1,1
+MOVI r1,1
+ST r1,r0,#W_HAVE
+MOVI r1,1
+JMP @poa_d
+poa_no:
+MOVI r1,0
+poa_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mt_lookup_asgn: r1=class type -> r1=1 when operator= exists; sets W_MT_SYM
+mt_lookup_asgn:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_OPA_TY
+LA r1,#NCC_TOKSAVE
+LA r2,#W_TKA
+CALL @tok_copy
+MOVI r1,4
+ST r1,r0,#W_TKA+#TK_LEN
+LA r1,#W_TKA+#TK_TEXT
+LA r2,0x6E677361
+ST r2,r1,0
+MOVI r2,0
+ST r2,r1,1
+LD r1,r0,#W_OPA_TY
+CALL @mt_lookup
+ST r1,r0,#W_OPA_FOUND
+LA r1,#W_TKA
+LA r2,#NCC_TOKSAVE
+CALL @tok_copy
+LD r1,r0,#W_OPA_FOUND
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; pss_opasgn_try: inline class-body operator= definition
+pss_opasgn_try:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_opasgn_name
+CMP r1,r0
+JMP[EQ] @pssot_no
+LD r1,r0,#W_SSDEPTH
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pssot_direct
+MOVI r1,0
+LD r2,r0,#W_STRUCTID
+LD r3,r0,#W_STYPE
+LD r4,r0,#W_ACCESS
+CALL @defer_member_begin
+MOVI r1,1
+JMP @pssot_d
+pssot_direct:
+LD r1,r0,#W_STRUCTID
+LD r2,r0,#W_STYPE
+CALL @p_method_define
+LD r1,r0,#W_LASTFUNC
+CALL @sym_entry
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
+MOVI r1,1
+JMP @pssot_d
+pssot_no:
+MOVI r1,0
+pssot_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ---- default member initializers / constructor init lists -----------
+; ty_has_defmem: r1=type -> r1=1 when struct has members with default init
+ty_has_defmem:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_INIT_TY2
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @thd_no
+LD r1,r0,#W_INIT_TY2
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_INIT_MEM
+LD r2,r1,#TY_NMEM
+ST r2,r0,#W_INIT_N
+ST r0,r0,#W_INIT_I
+thd_l:
+LD r1,r0,#W_INIT_I
+LD r2,r0,#W_INIT_N
+CMP r1,r2
+JMP[GE] @thd_no
+SHL r2,r1,2
+LD r3,r0,#W_INIT_MEM
+ADD r3,r3,r2
+LD r4,r3,3
+LA r5,0x80000000
+CMP r4,r5
+JMP[EQ] @thd_next
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @thd_yes
+thd_next:
+LD r1,r0,#W_INIT_I
+ADD r1,r1,r13
+ST r1,r0,#W_INIT_I
+JMP @thd_l
+thd_yes:
+MOVI r1,1
+JMP @thd_d
+thd_no:
+MOVI r1,0
+thd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_defmem_direct: r1=mode(0 local offset,1 global addr), r2=base,
+; r3=struct type, r4=extra byte offset. Emits constant default stores.
+emit_defmem_direct:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_INIT_KIND
+ST r2,r0,#W_INIT_BASE
+ST r3,r0,#W_INIT_TY2
+ST r4,r0,#W_INIT_TOTAL
+LD r1,r0,#W_INIT_TY2
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @edd_d
+LD r1,r0,#W_INIT_TY2
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_INIT_MEM
+LD r2,r1,#TY_NMEM
+ST r2,r0,#W_INIT_N
+ST r0,r0,#W_INIT_I
+edd_l:
+LD r1,r0,#W_INIT_I
+LD r2,r0,#W_INIT_N
+CMP r1,r2
+JMP[GE] @edd_d
+SHL r2,r1,2
+LD r3,r0,#W_INIT_MEM
+ADD r3,r3,r2
+ST r3,r0,#W_INIT_MEMB
+LD r4,r3,3
+LA r5,0x80000000
+CMP r4,r5
+JMP[EQ] @edd_next
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @edd_next
+LD r2,r1,#SY_SCOPE
+ST r2,r0,#W_INIT_VAL
+LD r3,r0,#W_INIT_MEMB
+LD r1,r3,2
+ST r1,r0,#W_INIT_TMP
+CALL @ty_size
+MOVI r2,4
+CMP r1,r2
+JMP[GT] @edd_next
+LD r3,r0,#W_INIT_MEMB
+LD r1,r3,1
+LD r2,r0,#W_INIT_TOTAL
+ADD r1,r1,r2
+LD r2,r0,#W_INIT_BASE
+ADD r1,r1,r2
+ST r1,r0,#W_INIT_TMP2
+LD r1,r0,#W_INIT_KIND
+CMP r1,r0
+JMP[NE] @edd_glob
+LD r1,r0,#W_INIT_TMP2
+CALL @px_addr_l
+JMP @edd_addr
+edd_glob:
+LD r1,r0,#W_INIT_TMP2
+CALL @px_addr_g
+edd_addr:
+LA r1,#I_PUSH
+LD r2,r0,#W_INIT_VAL
+CALL @ir_emit
+LD r1,r0,#W_INIT_TMP
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+edd_next:
+LD r1,r0,#W_INIT_I
+ADD r1,r1,r13
+ST r1,r0,#W_INIT_I
+JMP @edd_l
+edd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_defmem_this: r1=class type; emits default constant member stores
+; through the current method's hidden this pointer.
+emit_defmem_this:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_INIT_TY2
+LD r1,r0,#W_INIT_TY2
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @edt_d
+LD r1,r0,#W_INIT_TY2
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_INIT_MEM
+LD r2,r1,#TY_NMEM
+ST r2,r0,#W_INIT_N
+ST r0,r0,#W_INIT_I
+edt_l:
+LD r1,r0,#W_INIT_I
+LD r2,r0,#W_INIT_N
+CMP r1,r2
+JMP[GE] @edt_d
+SHL r2,r1,2
+LD r3,r0,#W_INIT_MEM
+ADD r3,r3,r2
+ST r3,r0,#W_INIT_MEMB
+LD r4,r3,3
+LA r5,0x80000000
+CMP r4,r5
+JMP[EQ] @edt_next
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @edt_next
+LD r2,r1,#SY_SCOPE
+ST r2,r0,#W_INIT_VAL
+LD r3,r0,#W_INIT_MEMB
+LD r1,r3,2
+ST r1,r0,#W_INIT_TMP
+CALL @ty_size
+MOVI r2,4
+CMP r1,r2
+JMP[GT] @edt_next
+LD r3,r0,#W_INIT_MEMB
+LD r1,r3,1
+ST r1,r0,#W_INIT_OFF
+CALL @p_emit_this_ptr
+LA r1,#I_PUSH
+LD r2,r0,#W_INIT_OFF
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+LA r1,#I_PUSH
+LD r2,r0,#W_INIT_VAL
+CALL @ir_emit
+ST r0,r0,#W_LBIT
+LD r1,r0,#W_INIT_TMP
+MOVI r2,0
+MOVI r3,2
+CALL @px_emit_store
+edt_next:
+LD r1,r0,#W_INIT_I
+ADD r1,r1,r13
+ST r1,r0,#W_INIT_I
+JMP @edt_l
+edt_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_implicit_members: for each class-typed member not explicitly listed
+; in the constructor initializer list, call its default constructor.
+emit_implicit_members:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_METHODTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @eim_d
+LD r1,r0,#W_METHODTYPE
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_INIT_IMMEM
+LD r2,r1,#TY_NMEM
+ST r2,r0,#W_INIT_IMN
+ST r0,r0,#W_INIT_IMI
+eim_l:
+LD r1,r0,#W_INIT_IMI
+LD r2,r0,#W_INIT_IMN
+CMP r1,r2
+JMP[GE] @eim_d
+SHL r2,r1,2
+LD r3,r0,#W_INIT_IMMEM
+ADD r3,r3,r2
+LD r4,r3,3
+LA r5,0x80000000
+CMP r4,r5
+JMP[EQ] @eim_next
+LD r2,r3,1
+ST r2,r0,#W_INIT_IMOFF
+LD r2,r3,2
+ST r2,r0,#W_INIT_IMTY
+; skip members explicitly named in the init list
+ST r0,r0,#W_INIT_EXJ
+eim_chk:
+LD r1,r0,#W_INIT_EXJ
+LD r2,r0,#W_INIT_EXN
+CMP r1,r2
+JMP[GE] @eim_not_explicit
+LA r4,#NCC_EXPL
+ADD r4,r4,r1
+LD r5,r4,0
+LD r6,r0,#W_INIT_IMOFF
+CMP r5,r6
+JMP[EQ] @eim_next
+LD r1,r0,#W_INIT_EXJ
+ADD r1,r1,r13
+ST r1,r0,#W_INIT_EXJ
+JMP @eim_chk
+eim_not_explicit:
+; only class-typed members with a default constructor
+LD r1,r0,#W_INIT_IMTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @eim_next
+LD r1,r0,#W_INIT_IMTY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @eim_next
+ST r1,r0,#W_INIT_IMSYM
+; emit this->member address pair + constructor call
+CALL @p_emit_this_ptr
+LA r1,#I_PUSH
+LD r2,r0,#W_INIT_IMOFF
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+LA r1,#I_CALL
+LD r2,r0,#W_INIT_IMSYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+eim_next:
+LD r1,r0,#W_INIT_IMI
+ADD r1,r1,r13
+ST r1,r0,#W_INIT_IMI
+JMP @eim_l
+eim_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_member_dtors: destruct class-typed members in reverse declaration
+; order (called at destructor exit)
+emit_member_dtors:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_METHODTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @emd_d
+LD r1,r0,#W_METHODTYPE
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_INIT_IMMEM
+LD r2,r1,#TY_NMEM
+ST r2,r0,#W_INIT_IMN
+LD r1,r0,#W_INIT_IMN
+ST r1,r0,#W_INIT_IMI2
+emd_l:
+LD r1,r0,#W_INIT_IMI2
+CMP r1,r0
+JMP[EQ] @emd_d
+SUB r1,r1,r13
+ST r1,r0,#W_INIT_IMI2
+SHL r2,r1,2
+LD r3,r0,#W_INIT_IMMEM
+ADD r3,r3,r2
+LD r4,r3,3
+LA r5,0x80000000
+CMP r4,r5
+JMP[EQ] @emd_l
+LD r2,r3,1
+ST r2,r0,#W_INIT_IMOFF
+LD r2,r3,2
+ST r2,r0,#W_INIT_IMTY
+LD r1,r0,#W_INIT_IMTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @emd_l
+LD r1,r0,#W_INIT_IMTY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @emd_l
+ST r1,r0,#W_INIT_IMSYM
+CALL @p_emit_this_ptr
+LA r1,#I_PUSH
+LD r2,r0,#W_INIT_IMOFF
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+LA r1,#I_CALL
+LD r2,r0,#W_INIT_IMSYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+JMP @emd_l
+emd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_ctor_init_emits: constructor entry; apply default member initializers
+; and an optional ": member(expr), ..." initializer list.
+p_ctor_init_emits:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_INIT_EXN
+LD r1,r0,#W_METHODTYPE
+CALL @emit_defmem_this
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcie_implicit
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLON
+CMP r1,r2
+JMP[NE] @pcie_implicit
+CALL @p_adv
+pcie_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pcie_bad
+ST r0,r0,#W_ML_SOFT
+LD r1,r0,#W_METHODTYPE
+CALL @p_member_lookup
+ST r1,r0,#W_INIT_OFF
+ST r2,r0,#W_INIT_TY
+; remember explicit member offsets to avoid implicit default construction
+LD r2,r0,#W_INIT_EXN
+MOVI r3,64
+CMP r2,r3
+JMP[GE] @pcie_expl_done
+LA r4,#NCC_EXPL
+ADD r4,r4,r2
+LD r5,r0,#W_INIT_OFF
+ST r5,r4,0
+ADD r2,r2,r13
+ST r2,r0,#W_INIT_EXN
+pcie_expl_done:
+; class-typed member with a constructor: construct in place
+LD r1,r0,#W_INIT_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pcie_scalar
+LD r1,r0,#W_INIT_TY
+MOVI r2,0
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pcie_scalar
+; this member address pair + constructor arg list
+CALL @p_emit_this_ptr
+LA r1,#I_PUSH
+LD r2,r0,#W_INIT_OFF
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+LD r1,r0,#W_INIT_TY
+ST r1,r0,#W_CTOR_TY
+ST r0,r0,#W_CTOR_BRACE
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcie_mcall
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @pcie_mcall
+MOVI r1,1
+ST r1,r0,#W_CTOR_BRACE
+pcie_mcall:
+CALL @p_ctor_args_emit
+ST r0,r0,#W_CTOR_BRACE
+JMP @pcie_next
+pcie_scalar:
+CALL @p_emit_this_ptr
+LA r1,#I_PUSH
+LD r2,r0,#W_INIT_OFF
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+; '(' expression ')' or '{' expression '}' / empty braces
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcie_scalar_paren
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @pcie_scalar_paren
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcie_sbrace_expr
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[NE] @pcie_sbrace_expr
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+CALL @p_adv
+JMP @pcie_scalar_done
+pcie_sbrace_expr:
+CALL @p_assign
+CALL @p_emit_rv
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+JMP @pcie_scalar_done
+pcie_scalar_paren:
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+CALL @p_assign
+CALL @p_emit_rv
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+pcie_scalar_done:
+LD r1,r0,#W_INIT_TY
+CALL @px_cast_stack
+ST r0,r0,#W_LBIT
+LD r1,r0,#W_INIT_TY
+MOVI r2,0
+MOVI r3,2
+CALL @px_emit_store
+pcie_next:
+MOVI r1,#P_COMMA
+CALL @p_take_p
+CMP r1,r0
+JMP[NE] @pcie_l
+pcie_implicit:
+CALL @emit_implicit_members
+JMP @pcie_d
+pcie_bad:
+MOVI r1,23
+CALL @p_err
+pcie_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; new T / new T[n]: malloc(sizeof T) / malloc(n * sizeof T), typed T*.
+; n is a 32-bit size in this phase; the high eval word is dropped.
+pu_new:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+CALL @p_typespec
+CALL @p_ptr_suffix
+ST r1,r0,#W_NEWTY
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pu_new_arr
+LD r1,r0,#W_NEWTY
+CALL @ty_size
+ST r1,r0,#W_TY_TMP
+LA r1,#I_PUSH
+LD r2,r0,#W_TY_TMP
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+; class types construct through a constructor when one exists
+LD r1,r0,#W_NEWTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pu_new_valuechk
+CALL @pu_new_malloc
+MOVI r1,#P_LPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pu_new_class_def
+LA r1,#I_DUP2
+CALL @ir_op
+LD r1,r0,#W_NEWTY
+ST r1,r0,#W_CTOR_TY
+CALL @p_ctor_args_emit
+JMP @pu_new_type
+pu_new_class_def:
+LD r1,r0,#W_NEWTY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pu_new_type
+ST r1,r0,#W_CTOR_SYM
+LA r1,#I_DUP2
+CALL @ir_op
+LD r2,r0,#W_CTOR_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+JMP @pu_new_type
+pu_new_valuechk:
+; new T(init): drop the high word, keep the pointer for the store and result
+MOVI r1,#P_LPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pu_new_plain
+CALL @pu_new_malloc
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_POP
+CALL @ir_op
+LA r1,#I_DUP
+CALL @ir_op
+CALL @p_adv
+CALL @p_assign
+CALL @p_emit_rv
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LD r1,r0,#W_NEWTY
+CALL @ty_store_code
+ADD r2,r1,r0
+LA r1,#I_STORE
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+JMP @pu_new_type
+pu_new_plain:
+CALL @pu_new_malloc
+JMP @pu_new_type
+pu_new_arr:
+CALL @p_adv
+CALL @p_assign
+CALL @p_emit_rv
+; class arrays carry a length cookie and run a default-ctor loop
+LD r1,r0,#W_NEWTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pna_struct
+LD r1,r0,#W_NEWTY
+CALL @ty_size
+ST r1,r0,#W_TY_TMP
+LA r1,#I_PUSH
+LD r2,r0,#W_TY_TMP
+CALL @ir_emit
+LA r1,#I_MUL
+CALL @ir_op
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+MOVI r1,#P_RBRACK
+MOVI r2,10
+CALL @p_expect_p
+CALL @pu_new_malloc
+JMP @pu_new_type
+pna_struct:
+; save element count in a frame temp
+CALL @arr_temp
+ST r1,r0,#W_ARR_ON
+LD r1,r0,#W_ARR_ON
+CALL @art_st_off
+CALL @arr_temp
+ST r1,r0,#W_ARR_OP
+; header bytes and element size
+LD r1,r0,#W_NEWTY
+CALL @arr_hdr_size
+ST r1,r0,#W_ARR_HDR
+LD r1,r0,#W_NEWTY
+CALL @ty_size
+ST r1,r0,#W_ARR_ESZ
+; raw = malloc(n * esz + hdr)
+LD r1,r0,#W_ARR_ON
+CALL @art_ld_off
+LD r1,r0,#W_ARR_ESZ
+CALL @art_push_imm
+LA r1,#I_MUL
+CALL @ir_op
+LD r1,r0,#W_ARR_HDR
+CALL @art_push_imm
+LA r1,#I_ADD
+CALL @ir_op
+MOVI r1,0
+CALL @art_push_imm
+MOVI r1,#P_RBRACK
+MOVI r2,10
+CALL @p_expect_p
+CALL @pu_new_malloc
+; drop pointer high word and save raw base
+LA r1,#I_POP
+CALL @ir_op
+LD r1,r0,#W_ARR_OP
+CALL @art_st_off
+; store count at raw base
+LD r1,r0,#W_ARR_OP
+CALL @art_ld_off
+LD r1,r0,#W_ARR_ON
+CALL @art_ld_off
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+; default constructor loop when one exists
+LD r1,r0,#W_NEWTY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+ST r1,r0,#W_ARR_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pna_noctor
+CALL @arr_emit_ctor_loop
+pna_noctor:
+; result = raw + hdr, as a two-word pointer pair
+LD r1,r0,#W_ARR_OP
+CALL @art_ld_off
+LD r1,r0,#W_ARR_HDR
+CALL @art_push_imm
+LA r1,#I_ADD
+CALL @ir_op
+MOVI r1,0
+CALL @art_push_imm
+JMP @pu_new_type
+pu_new_type:
+LD r1,r0,#W_NEWTY
+CALL @ty_ptr
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+SUB r14,r14,r13
+LD r15,r14,0
+JMP @pu_done
+; pu_new_malloc: emit malloc(size) where the size pair is already on the
+; eval stack; result is the pointer pair.  r1 must stay free for p_err.
+pu_new_malloc:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_MALLOCSYM
+CMP r2,r0
+JMP[EQ] @pnm_nosym
+SUB r2,r2,r13
+MOVI r3,1
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+pnm_nosym:
+MOVI r1,3
+JMP @p_err
+; static_cast<T>(e) / reinterpret_cast / const_cast / dynamic_cast:
+; all lower to the existing C cast machinery (dynamic_cast is static:
+; no RTTI).  The type is parsed inside angle brackets.
+pu_cpp_cast:
+CALL @p_adv
+MOVI r1,#P_LT
+MOVI r2,9
+CALL @p_expect_p
+CALL @p_typespec
+CALL @p_ptr_suffix
+CALL @p_array_suffix
+ST r1,r0,#W_CASTTYPE
+MOVI r1,#P_GT
+MOVI r2,10
+CALL @p_expect_p
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+CALL @p_assign
+CALL @p_emit_rv
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LD r1,r0,#W_CASTTYPE
+CALL @px_cast_stack
+LD r1,r0,#W_CASTTYPE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+JMP @pu_done
 pu_ptr:
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -12088,6 +15026,38 @@ ST r1,r0,#W_LVAL
 JMP @pu_done
 pu_sizeof:
 CALL @p_adv
+; sizeof on a string literal: type char[N], N includes the NUL (decoded
+; lengths sum; adjacent literals concatenate).  Handled lexically so the
+; literal keeps its char* value form elsewhere.
+LD r1,r0,#W_TKA
+MOVI r2,#K_STRING
+CMP r1,r2
+JMP[NE] @pu_sz_chkparen
+CALL @p_strlit_len
+ST r1,r0,#W_TY_ID
+JMP @pu_sz_push
+pu_sz_chkparen:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pu_sz_afterparen
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pu_sz_afterparen
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_STRING
+CMP r1,r2
+JMP[NE] @pu_sz_afterparen
+CALL @p_adv
+CALL @p_strlit_len
+ST r1,r0,#W_TY_ID
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+JMP @pu_sz_push
+pu_sz_afterparen:
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -12132,15 +15102,43 @@ MOVI r2,10
 CALL @p_expect_p
 JMP @pu_sz_push
 pu_sz_paren_expr:
+; same ISO no-evaluation rule as pu_sz_expr (operand code is rewound)
+LD r1,r0,#W_IRPC
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_STRLIT
 CALL @p_unary
+LD r1,r0,#W_STRLIT
+CMP r1,r0
+JMP[NE] @szp_str
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[EQ] @szp_etype
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @szp_etype
+LD r1,r0,#W_LTYPE
+CALL @ty_size
+ST r1,r0,#W_TY_ID
+JMP @szp_have
+szp_str:
+LD r1,r0,#W_STRLIT
+ST r1,r0,#W_TY_ID
+JMP @szp_have
+szp_etype:
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
 CALL @ty_size
 ST r1,r0,#W_TY_ID
+szp_have:
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_IRPC
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
-CALL @px_discard
 JMP @pu_sz_push
 pu_sz_simple:
 CALL @p_is_type
@@ -12160,12 +15158,44 @@ CALL @p_sizeof_name
 ST r1,r0,#W_TY_ID
 JMP @pu_sz_push
 pu_sz_expr:
+; ISO C: the operand of sizeof is not evaluated.  Parse it for its type,
+; then rewind the IR write pointer so no operand code runs (nested
+; sizeof operands save/restore their own pointer on the frame stack).
+LD r1,r0,#W_IRPC
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_STRLIT
 CALL @p_unary
+; ISO C: a string literal operand has type char[N] (recorded by
+; pp_string); real array lvalues keep their array type as well.
+LD r1,r0,#W_STRLIT
+CMP r1,r0
+JMP[NE] @szs_str
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[EQ] @szs_etype
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @szs_etype
+LD r1,r0,#W_LTYPE
+CALL @ty_size
+ST r1,r0,#W_TY_ID
+JMP @szs_have
+szs_str:
+LD r1,r0,#W_STRLIT
+ST r1,r0,#W_TY_ID
+JMP @szs_have
+szs_etype:
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
 CALL @ty_size
 ST r1,r0,#W_TY_ID
-CALL @px_discard
+szs_have:
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_IRPC
 pu_sz_push:
 LD r2,r0,#W_TY_ID
 LA r1,#I_PUSH
@@ -12177,6 +15207,32 @@ MOVI r1,#T_ULONGLONG
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
 JMP @pu_done
+
+
+p_strlit_len:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @str_add_cur
+ST r1,r0,#W_STRLIT
+CALL @p_adv
+psl_more:
+LD r1,r0,#W_TKA
+MOVI r2,#K_STRING
+CMP r1,r2
+JMP[NE] @psl_done
+LD r1,r0,#W_STRP
+SUB r1,r1,r13
+ST r1,r0,#W_STRP
+CALL @str_add_cur
+CALL @p_adv
+JMP @psl_more
+psl_done:
+LD r1,r0,#W_STRP
+LD r2,r0,#W_STRLIT
+SUB r1,r1,r2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
 
 ; _Alignof(type-name): C11 alignment query. Returns size_t-compatible uint.
 pu_alignof:
@@ -12385,6 +15441,16 @@ CMP r1,r2
 JMP[EQ] @psn_one
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
+ST r1,r0,#W_TY_ID
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @psn_sz
+LD r1,r0,#W_TY_ID
+CALL @ty_base
+ST r1,r0,#W_TY_ID
+psn_sz:
+LD r1,r0,#W_TY_ID
 CALL @ty_size
 ST r1,r0,#W_TY_ID
 CALL @p_adv
@@ -13939,7 +17005,15 @@ ST r1,r0,#W_TY_ID
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[EQ] @pas_struct
+JMP[NE] @pas_simple_union
+LD r1,r0,#W_TY_ID
+CALL @mt_lookup_asgn
+CMP r1,r0
+JMP[NE] @pas_opasgn
+JMP @pas_struct
+pas_simple_union:
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
 MOVI r2,#TY_UNION
 CMP r1,r2
 JMP[EQ] @pas_struct
@@ -13961,6 +17035,53 @@ LD r1,r3,0
 ST r1,r0,#W_ETYPE
 ADDI r14,r14,-4
 ST r0,r0,#W_LVAL
+JMP @pas_d
+pas_opasgn:
+; saved W_LVAL (W_AWSAVE) is the lhs address word count; widen to pair
+LD r1,r0,#W_AWSAVE
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pas_oa_lhs_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pas_oa_lhs_pair:
+; preserve operator= symbol in the saved L_BIT slot across RHS parsing
+ADDI r3,r14,-2
+LD r1,r0,#W_MT_SYM
+ST r1,r3,0
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @pas_oa_rhs_ok
+MOVI r1,65
+CALL @p_err
+pas_oa_rhs_ok:
+LD r1,r0,#W_LVAL
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pas_oa_rhs_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pas_oa_rhs_pair:
+LA r1,#I_CALL
+ADDI r3,r14,-2
+LD r2,r3,0
+MOVI r3,4
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+; result is a reference lvalue: pair address, far lvalue of the class type
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r14,r14,-4
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,2
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_LBIT
 JMP @pas_d
 pas_struct:
 ADDI r14,r14,-4
@@ -14029,6 +17150,9 @@ RET
 p_block:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_CLEAN_N
+ST r1,r14,0
+ADD r14,r14,r13
 LD r1,r0,#W_SCOPEID
 LD r2,r0,#W_NEXTSCOPE
 LA r3,#W_SCOPEPAR
@@ -14056,6 +17180,14 @@ CALL @p_stmt
 JMP @pb_l
 pb_d:
 CALL @p_adv
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_CLEAN_STOP
+CALL @emit_cleanups
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_CLEAN_N
+SUB r14,r14,r13
 LD r1,r0,#W_SCOPEID
 LA r2,#W_SCOPEPAR
 ADD r2,r2,r1
@@ -14145,6 +17277,9 @@ JMP[EQ] @pst_default
 MOVI r2,#KW_GOTO
 CMP r1,r2
 JMP[EQ] @pst_goto
+MOVI r2,#KW_DELETE
+CMP r1,r2
+JMP[EQ] @pst_delete
 CALL @p_is_type
 CMP r1,r0
 JMP[NE] @pst_decl
@@ -14182,6 +17317,141 @@ JMP @pst_d
 pst_goto:
 CALL @p_goto
 JMP @pst_d
+; delete p / delete[] p: free(low word of p), discard the result.
+pst_delete:
+ST r0,r0,#W_DELARR
+CALL @p_adv
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pstd_go
+CALL @p_adv
+MOVI r1,#P_RBRACK
+MOVI r2,10
+CALL @p_expect_p
+MOVI r1,1
+ST r1,r0,#W_DELARR
+pstd_go:
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_DELARR
+CMP r1,r0
+JMP[NE] @pstd_arr
+; scalar delete: call the class destructor when one exists
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pstd_noctor
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+ST r1,r0,#W_CTOR_TY
+LD r1,r0,#W_CTOR_TY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pstd_noctor
+ST r1,r0,#W_CTOR_SYM
+LA r1,#I_DUP2
+CALL @ir_op
+LD r2,r0,#W_CTOR_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+pstd_noctor:
+; pointer pair [lo,hi]: drop hi, leave lo for free()
+LA r1,#I_POP
+CALL @ir_op
+JMP @pstd_callfree
+pstd_arr:
+; delete[]: struct elements carry a count cookie and destroy newest-first
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pstd_noctor
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+ST r1,r0,#W_ARR_TY
+LD r1,r0,#W_ARR_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pstd_noctor
+; drop pointer high word and save the user pointer low word
+LA r1,#I_POP
+CALL @ir_op
+CALL @arr_temp
+ST r1,r0,#W_ARR_OP
+LD r1,r0,#W_ARR_OP
+CALL @art_st_off
+LD r1,r0,#W_ARR_TY
+CALL @arr_hdr_size
+ST r1,r0,#W_ARR_HDR
+LD r1,r0,#W_ARR_TY
+CALL @ty_size
+ST r1,r0,#W_ARR_ESZ
+; destructor lookup; no destructor means just free the raw block
+LD r1,r0,#W_ARR_TY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+ST r1,r0,#W_ARR_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pstd_arr_raw
+; count = *(unsigned int*)(user - hdr)
+LD r1,r0,#W_ARR_OP
+CALL @art_ld_off
+LD r1,r0,#W_ARR_HDR
+CALL @art_push_imm
+LA r1,#I_SUB
+CALL @ir_op
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+CALL @arr_temp
+ST r1,r0,#W_ARR_ON
+LD r1,r0,#W_ARR_ON
+CALL @art_st_off
+CALL @arr_emit_dtor_loop
+pstd_arr_raw:
+; free raw base = user - hdr (single word on the eval stack)
+LD r1,r0,#W_ARR_OP
+CALL @art_ld_off
+LD r1,r0,#W_ARR_HDR
+CALL @art_push_imm
+LA r1,#I_SUB
+CALL @ir_op
+pstd_callfree:
+LD r2,r0,#W_FREESYM
+CMP r2,r0
+JMP[EQ] @pstd_nosym
+SUB r2,r2,r13
+MOVI r3,1
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+MOVI r1,#P_SEMI
+MOVI r2,22
+CALL @p_expect_p
+JMP @pst_d
+pstd_nosym:
+MOVI r1,3
+CALL @p_err
 pst_label:
 CALL @p_label
 JMP @pst_d
@@ -16006,7 +19276,18 @@ JMP[EQ] @pscr_agg
 MOVI r2,#TY_UNION
 CMP r1,r2
 JMP[EQ] @pscr_agg
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @pscr_ref
 ST r0,r0,#W_LVAL
+JMP @pscr_d
+pscr_ref:
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,2
+ST r1,r0,#W_LVAL
 JMP @pscr_d
 pscr_agg:
 LD r1,r0,#W_ETYPE
@@ -16105,7 +19386,21 @@ JMP[NE] @pd_not_proto
 LD r1,r0,#W_TKB+1
 MOVI r2,#P_LPAREN
 CMP r1,r2
+JMP[NE] @pd_not_proto
+; a class type with a constructor makes name(args) an object declaration
+LD r1,r0,#W_TY_ID
+MOVI r2,0
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
 JMP[EQ] @pd_func_proto
+MOVI r1,1
+ST r1,r0,#W_CTORARG
 pd_not_proto:
 LD r1,r0,#W_SCLASS
 MOVI r2,3
@@ -16195,6 +19490,82 @@ LD r2,r0,#W_TY_ID
 ST r2,r1,#SY_TYPE
 LD r2,r0,#W_TY_TMP
 ST r2,r1,#SY_SIZE
+; constructor call syntax: name(args)
+LD r1,r0,#W_CTORARG
+CMP r1,r0
+JMP[EQ] @pd_ctor_done
+ST r0,r0,#W_CTORARG
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_CTOR_OFF
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_CTOR_TY
+LD r2,r1,#SY_CLS
+MOVI r3,1
+CMP r2,r3
+JMP[EQ] @pd_ctor_static
+LD r1,r0,#W_CTOR_OFF
+CALL @emit_this_off
+CALL @p_ctor_args_emit
+JMP @pd_afterinit
+pd_ctor_static:
+; local static object with ctor args: guard, zero once, construct globally
+CALL @guard_alloc
+ST r1,r0,#W_GCTOR_GUARD
+LD r1,r0,#W_GCTOR_GUARD
+CALL @px_addr_g
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_JNZ
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ST r2,r0,#W_GARR_L1
+LD r1,r0,#W_CTOR_TY
+CALL @ty_size
+ST r1,r0,#W_GARR_Z
+MOVI r1,1
+LD r2,r0,#W_CTOR_OFF
+LD r3,r0,#W_GARR_Z
+CALL @p_zero_range
+LD r1,r0,#W_CTOR_OFF
+CALL @px_addr_g
+MOVI r1,0
+CALL @art_push_imm
+CALL @p_ctor_args_emit
+LD r1,r0,#W_GCTOR_GUARD
+CALL @px_addr_g
+MOVI r1,1
+CALL @art_push_imm
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+CALL @ir_here
+ST r1,r0,#W_GARR_L2
+LD r1,r0,#W_GARR_L1
+LD r2,r0,#W_GARR_L2
+CALL @ir_patch
+LD r1,r0,#W_CTOR_OFF
+LD r2,r0,#W_CTOR_TY
+LD r3,r0,#W_GCTOR_GUARD
+CALL @gobj_reg_for_type
+JMP @pd_afterinit
+pd_ctor_done:
+; direct-list-initialization: name{...}
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pd_not_direct_brace
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @pd_not_direct_brace
+CALL @pd_direct_brace
+JMP @pd_afterinit
+pd_not_direct_brace:
 ; initializer
 MOVI r1,#P_ASSIGN
 CALL @p_take_p
@@ -16258,11 +19629,20 @@ CMP r1,r2
 JMP[EQ] @pd_struct_init
 MOVI r2,#TY_ARRAY
 CMP r1,r2
-JMP[NE] @pd_scalar_init
+JMP[NE] @pd_scalar_eq_brace_chk
 MOVI r1,#P_LBRACE
 CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pd_scalar_init
+JMP @pd_array_eq_brace
+pd_scalar_eq_brace_chk:
+MOVI r1,#P_LBRACE
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pd_scalar_init
+CALL @pd_direct_brace
+JMP @pd_afterinit
+pd_array_eq_brace:
 ; zero the array then fill the brace list
 LD r1,r0,#W_SCLASS
 MOVI r2,1
@@ -16470,25 +19850,423 @@ MOVI r2,35
 CALL @p_expect_p
 ADDI r14,r14,-1
 JMP @pd_afterinit
+; p_ref_init_value: store the address of the initializer lvalue into a
+; reference slot.  On entry the slot address is on the stack (from
+; p_decl_store_addr) and W_TY_ID is the TY_REF type; the current token is
+; the initializer expression after '='.  Consumes slot address + value.
+p_ref_init_value:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_assign
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @pri_ok
+MOVI r1,84
+CALL @p_err
+pri_ok:
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pri_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pri_pair:
+LD r1,r0,#W_TY_ID
+CALL @ty_base
+CALL @ty_ptr
+ST r1,r0,#W_TY_ID
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+; pd_brace_ctor_common: list-initialize a class object by calling a
+; constructor with the arguments inside the current '{...}'.
+; uses W_BR_TY, W_BR_AUX, W_BR_STATIC; current token is '{'.
+pd_brace_ctor_common:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_BR_TY
+ST r1,r0,#W_CTOR_TY
+LD r1,r0,#W_BR_AUX
+ST r1,r0,#W_CTOR_OFF
+LD r1,r0,#W_BR_STATIC
+CMP r1,r0
+JMP[NE] @pbc_static
+; automatic local: this address pair on the eval stack
+LD r1,r0,#W_CTOR_OFF
+CALL @emit_this_off
+MOVI r1,1
+ST r1,r0,#W_CTOR_BRACE
+CALL @p_ctor_args_emit
+ST r0,r0,#W_CTOR_BRACE
+JMP @pbc_d
+pbc_static:
+; static local: guard, zero once, construct with global this, register dtor
+CALL @guard_alloc
+ST r1,r0,#W_GCTOR_GUARD
+LD r1,r0,#W_GCTOR_GUARD
+CALL @px_addr_g
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_JNZ
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ST r2,r0,#W_GARR_L1
+LD r1,r0,#W_CTOR_TY
+CALL @ty_size
+ST r1,r0,#W_GARR_Z
+MOVI r1,1
+LD r2,r0,#W_CTOR_OFF
+LD r3,r0,#W_GARR_Z
+CALL @p_zero_range
+LD r1,r0,#W_CTOR_OFF
+CALL @px_addr_g
+MOVI r1,0
+CALL @art_push_imm
+MOVI r1,1
+ST r1,r0,#W_CTOR_BRACE
+CALL @p_ctor_args_emit
+ST r0,r0,#W_CTOR_BRACE
+LD r1,r0,#W_GCTOR_GUARD
+CALL @px_addr_g
+MOVI r1,1
+CALL @art_push_imm
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+CALL @ir_here
+ST r1,r0,#W_GARR_L2
+LD r1,r0,#W_GARR_L1
+LD r2,r0,#W_GARR_L2
+CALL @ir_patch
+LD r1,r0,#W_CTOR_OFF
+LD r2,r0,#W_CTOR_TY
+LD r3,r0,#W_GCTOR_GUARD
+CALL @gobj_reg_for_type
+pbc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; pde_brace_init: file-scope list-initialization; symbol pushed by caller
+pde_brace_init:
+ST r15,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_BR_TY
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_BR_AUX
+LD r1,r0,#W_BR_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pdebi_not_struct
+LD r1,r0,#W_BR_TY
+MOVI r2,0
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pdebi_ctor
+JMP @pdebi_agg
+pdebi_not_struct:
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pdebi_agg
+JMP @pdebi_scalar
+pdebi_ctor:
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @sym_entry
+LD r3,r1,#SY_SIZE
+LD r2,r1,#SY_AUX
+MOVI r1,1
+CALL @p_zero_range
+LD r1,r0,#W_BR_AUX
+CALL @px_addr_g
+MOVI r1,0
+CALL @art_push_imm
+LD r1,r0,#W_BR_TY
+ST r1,r0,#W_CTOR_TY
+LD r1,r0,#W_BR_AUX
+ST r1,r0,#W_CTOR_OFF
+MOVI r1,1
+ST r1,r0,#W_CTOR_BRACE
+CALL @p_ctor_args_emit
+ST r0,r0,#W_CTOR_BRACE
+LD r1,r0,#W_BR_AUX
+LD r2,r0,#W_BR_TY
+MOVI r3,0
+CALL @gobj_reg_for_type
+JMP @pdebi_d
+pdebi_agg:
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @sym_entry
+LD r3,r1,#SY_SIZE
+LD r2,r1,#SY_AUX
+MOVI r1,1
+CALL @p_zero_range
+MOVI r1,1
+LD r2,r0,#W_BR_AUX
+LD r3,r0,#W_BR_TY
+CALL @p_struct_init
+JMP @pdebi_d
+pdebi_scalar:
+LD r1,r0,#W_BR_AUX
+CALL @px_addr_g
+MOVI r1,#P_LBRACE
+MOVI r2,20
+CALL @p_expect_p
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pdebi_sexpr
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[NE] @pdebi_sexpr
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LD r1,r0,#W_BR_TY
+CALL @ty_size
+MOVI r2,4
+CMP r1,r2
+JMP[LE] @pdebi_sz1
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pdebi_sz1:
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+JMP @pdebi_sstore
+pdebi_sexpr:
+CALL @p_assign
+CALL @p_emit_rv
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+LD r1,r0,#W_BR_TY
+CALL @px_cast_stack
+pdebi_sstore:
+LD r1,r0,#W_BR_TY
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+pdebi_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; pd_direct_brace: direct-list-initialization name{...} (current token '{')
+pd_direct_brace:
+ST r15,r14,0
+ADD r14,r14,r13
+; recover the symbol from the caller frame
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_BR_TY
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_BR_AUX
+LD r2,r1,#SY_CLS
+MOVI r3,1
+CMP r2,r3
+JMP[NE] @pdb_not_static
+MOVI r2,1
+JMP @pdb_static_set
+pdb_not_static:
+MOVI r2,0
+pdb_static_set:
+ST r2,r0,#W_BR_STATIC
+; type kind dispatch
+LD r1,r0,#W_BR_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pdb_struct
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pdb_agg
+JMP @pdb_scalar
+pdb_struct:
+; user constructor? then list-initialise by constructor call
+LD r1,r0,#W_BR_TY
+MOVI r2,0
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pdb_ctor
+pdb_agg:
+LD r1,r0,#W_BR_STATIC
+LD r2,r0,#W_BR_AUX
+LD r3,r0,#W_BR_TY
+CALL @p_struct_init
+JMP @pdb_d
+pdb_ctor:
+CALL @pd_brace_ctor_common
+JMP @pdb_d
+pdb_scalar:
+; scalar list-init: empty zero or a single expression
+LD r1,r0,#W_BR_STATIC
+LD r2,r0,#W_BR_AUX
+CALL @p_decl_store_addr
+MOVI r1,#P_LBRACE
+MOVI r2,20
+CALL @p_expect_p
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pdb_scalar_expr
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[NE] @pdb_scalar_expr
+; empty {} value-initialises to zero
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LD r1,r0,#W_BR_TY
+CALL @ty_size
+MOVI r2,4
+CMP r1,r2
+JMP[LE] @pdb_zero_one
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pdb_zero_one:
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+JMP @pdb_scalar_store
+pdb_scalar_expr:
+CALL @p_assign
+CALL @p_emit_rv
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+LD r1,r0,#W_BR_TY
+CALL @px_cast_stack
+pdb_scalar_store:
+LD r1,r0,#W_BR_TY
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+pdb_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 pd_scalar_init:
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @sym_entry
 LD r2,r1,#SY_AUX
 LD r3,r1,#SY_TYPE
+ST r2,r0,#W_SI_AUX
 ST r3,r0,#W_TY_ID
 ST r3,r0,#W_DECLTYPE
+; local class copy initialization: P b = a; calls the copy ctor when present
+LD r1,r0,#W_DECLTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pd_si_nocopy
+LD r1,r0,#W_DECLTYPE
+CALL @copy_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pd_si_nocopy
+ST r1,r0,#W_SI_SYM
+LD r1,r0,#W_SCLASS
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @pd_si_cp_g
+MOVI r1,0
+ST r1,r0,#W_SI_MODE
+LD r1,r0,#W_SI_AUX
+CALL @px_addr_l
+JMP @pd_si_cp_this
+pd_si_cp_g:
+MOVI r1,1
+ST r1,r0,#W_SI_MODE
+LD r1,r0,#W_SI_AUX
+CALL @px_addr_g
+pd_si_cp_this:
+; complete this address pair and parse the source lvalue
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @pd_si_cp_rhs
+MOVI r1,65
+CALL @p_err
+pd_si_cp_rhs:
+LD r1,r0,#W_LVAL
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pd_si_cp_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pd_si_cp_pair:
+LA r1,#I_CALL
+LD r2,r0,#W_SI_SYM
+MOVI r3,4
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+JMP @pd_afterinit
+pd_si_nocopy:
 LD r1,r0,#W_SCLASS
 MOVI r3,1
 CMP r1,r3
 JMP[EQ] @pd_si_g
 MOVI r1,0
+LD r2,r0,#W_SI_AUX
 CALL @p_decl_store_addr
 JMP @pd_si_val
 pd_si_g:
 MOVI r1,1
+LD r2,r0,#W_SI_AUX
 CALL @p_decl_store_addr
 pd_si_val:
+LD r1,r0,#W_DECLTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pd_si_norm
+LD r1,r0,#W_DECLTYPE
+ST r1,r0,#W_TY_ID
+CALL @p_ref_init_value
+JMP @pd_afterinit
+pd_si_norm:
 CALL @p_assign
 CALL @p_emit_rv
 LD r1,r0,#W_DECLTYPE
@@ -16499,7 +20277,182 @@ MOVI r3,1
 CALL @px_emit_store
 JMP @pd_afterinit
 pd_noinit:
+; default constructor for auto class locals
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_CLS
+CMP r2,r0
+JMP[NE] @pd_noinit_static
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_CTOR_TY
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_CTOR_OFF
+; array of class type: default-construct each element (constant bound)
+LD r1,r0,#W_CTOR_TY
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @pd_noinit_scalar
+LD r1,r0,#W_CTOR_TY
+CALL @ty_count
+ST r1,r0,#W_CLEAN_CNT
+MOVI r2,256
+CMP r1,r2
+JMP[GT] @pd_noinit_ref
+LD r1,r0,#W_CTOR_TY
+CALL @ty_base
+ST r1,r0,#W_CTOR_TY
+LD r1,r0,#W_CTOR_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pd_noinit_ref
+LD r1,r0,#W_CTOR_TY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pd_noinit_arr_def
+ST r1,r0,#W_CTOR_SYM
+LD r1,r0,#W_CTOR_TY
+CALL @ty_size
+ST r1,r0,#W_CLEAN_ESZ
+LD r1,r0,#W_CTOR_OFF
+ST r1,r0,#W_CLEAN_OFF
+ST r0,r0,#W_CLEAN_J
+pd_na_l:
+LD r1,r0,#W_CLEAN_J
+LD r2,r0,#W_CLEAN_CNT
+CMP r1,r2
+JMP[GE] @pd_noinit_ref
+LD r2,r0,#W_CLEAN_ESZ
+MUL r2,r1,r2
+LD r3,r0,#W_CLEAN_OFF
+ADD r2,r2,r3
+ST r2,r0,#W_CTOR_OFF
+ADD r1,r2,r0
+CALL @emit_this_off
+LD r2,r0,#W_CTOR_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+LD r1,r0,#W_CLEAN_J
+ADD r1,r1,r13
+ST r1,r0,#W_CLEAN_J
+JMP @pd_na_l
+pd_noinit_arr_def:
+; class array without a default ctor: apply default member inits per element
+LD r1,r0,#W_CTOR_TY
+CALL @ty_has_defmem
+CMP r1,r0
+JMP[EQ] @pd_noinit_ref
+LD r1,r0,#W_CTOR_TY
+CALL @ty_size
+ST r1,r0,#W_CLEAN_ESZ
+ST r0,r0,#W_CLEAN_J
+pd_nad_l:
+LD r1,r0,#W_CLEAN_J
+LD r2,r0,#W_CLEAN_CNT
+CMP r1,r2
+JMP[GE] @pd_noinit_ref
+LD r2,r0,#W_CLEAN_ESZ
+MUL r2,r1,r2
+LD r3,r0,#W_CTOR_OFF
+ADD r2,r2,r3
+ST r2,r0,#W_CLEAN_OFF
+MOVI r1,0
+LD r2,r0,#W_CLEAN_OFF
+LD r3,r0,#W_CTOR_TY
+MOVI r4,0
+CALL @emit_defmem_direct
+LD r1,r0,#W_CLEAN_J
+ADD r1,r1,r13
+ST r1,r0,#W_CLEAN_J
+JMP @pd_nad_l
+pd_noinit_scalar:
+LD r1,r0,#W_CTOR_TY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pd_noinit_scalar_def
+ST r1,r0,#W_CTOR_SYM
+LD r1,r0,#W_CTOR_OFF
+CALL @emit_this_off
+LD r2,r0,#W_CTOR_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+JMP @pd_noinit_ref
+pd_noinit_scalar_def:
+; no user default ctor: apply default member initializers if declared
+LD r1,r0,#W_CTOR_TY
+CALL @ty_has_defmem
+CMP r1,r0
+JMP[EQ] @pd_noinit_ref
+MOVI r1,0
+LD r2,r0,#W_CTOR_OFF
+LD r3,r0,#W_CTOR_TY
+MOVI r4,0
+CALL @emit_defmem_direct
+pd_noinit_static:
+; function-local static class object: construct once under a guard
+LD r2,r1,#SY_CLS
+MOVI r3,1
+CMP r2,r3
+JMP[NE] @pd_noinit_ref
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_GCTOR_TY
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_GCTOR_BASE
+LD r1,r0,#W_GCTOR_TY
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @pdns_arr
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pd_noinit_ref
+JMP @pdns_go
+pdns_arr:
+LD r1,r0,#W_GCTOR_TY
+CALL @ty_base
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pd_noinit_ref
+pdns_go:
+CALL @guard_alloc
+ST r1,r0,#W_GCTOR_GUARD
+LD r1,r0,#W_GCTOR_BASE
+LD r2,r0,#W_GCTOR_TY
+LD r3,r0,#W_GCTOR_GUARD
+CALL @gobj_construct
+pd_noinit_ref:
 ; C locals are uninitialised; static locals/globals are zeroed by the loader
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pd_noinit_ok
+MOVI r1,87
+CALL @p_err
+pd_noinit_ok:
 JMP @pd_afterinit
 pd_struct_init:
 MOVI r1,#P_LBRACE
@@ -16511,10 +20464,45 @@ LD r1,r3,0
 CALL @sym_entry
 LD r2,r1,#SY_AUX
 LD r3,r1,#SY_TYPE
-MOVI r1,0
+; a class with a constructor: list-initialization calls the constructor
+ST r2,r0,#W_BR_AUX
+ST r3,r0,#W_BR_TY
+LD r2,r1,#SY_CLS
+MOVI r4,1
+CMP r2,r4
+JMP[NE] @pdsi_not_static
+MOVI r2,1
+JMP @pdsi_static_set
+pdsi_not_static:
+MOVI r2,0
+pdsi_static_set:
+ST r2,r0,#W_BR_STATIC
+LD r1,r0,#W_BR_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pdsi_agg
+LD r1,r0,#W_BR_TY
+MOVI r2,0
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pdsi_agg
+CALL @pd_brace_ctor_common
+JMP @pd_afterinit
+pdsi_agg:
+LD r1,r0,#W_BR_STATIC
+LD r2,r0,#W_BR_AUX
+LD r3,r0,#W_BR_TY
 CALL @p_struct_init
 JMP @pd_afterinit
 pd_afterinit:
+CALL @reg_local_dtor
 ADDI r14,r14,-1
 MOVI r1,#P_COMMA
 CALL @p_take_p
@@ -17465,6 +21453,30 @@ CALL @ir_emit
 JMP @pret_go
 pret_val:
 CALL @p_expr
+LD r1,r0,#W_FUNCRET
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pret_val_norm
+; reference return: preserve/obtain the lvalue address pair
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @pret_ref_ok
+MOVI r1,84
+CALL @p_err
+pret_ref_ok:
+LD r1,r0,#W_LVAL
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pret_ref_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pret_ref_pair:
+LD r1,r0,#W_FUNCRET
+ST r1,r0,#W_ETYPE
+JMP @pret_go
+pret_val_norm:
 CALL @p_emit_rv
 LD r1,r0,#W_FUNCRET
 CALL @ty_kind
@@ -17495,6 +21507,15 @@ pret_go:
 MOVI r1,#P_SEMI
 MOVI r2,24
 CALL @p_expect_p
+LD r1,r0,#W_CLEAN_BASE
+ST r1,r0,#W_CLEAN_STOP
+CALL @emit_cleanups
+LD r1,r0,#W_DEFKIND
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @pret_no_mdtor
+CALL @emit_member_dtors
+pret_no_mdtor:
 CALL @px_ret_emit
 SUB r14,r14,r13
 LD r15,r14,0
@@ -17511,6 +21532,9 @@ MOVI r2,#TY_LL
 CMP r1,r2
 JMP[EQ] @pxre_two
 MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pxre_two
+MOVI r2,#TY_REF
 CMP r1,r2
 JMP[EQ] @pxre_two
 MOVI r2,#TY_DOUBLE
@@ -17540,6 +21564,9 @@ MOVI r2,#TY_LL
 CMP r1,r2
 JMP[EQ] @pxrz_two
 MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pxrz_two
+MOVI r2,#TY_REF
 CMP r1,r2
 JMP[EQ] @pxrz_two
 MOVI r2,#TY_DOUBLE
@@ -17622,6 +21649,62 @@ RET
 
 ; px_arg_cast: cast the current call argument to its declared parameter type
 ; and apply the default float->double promotion on variadic calls.
+; px_arg_ref_param: r1=1 and W_TLL=param type when the current argument's
+; parameter is TY_REF, else r1=0.  Mirrors px_arg_cast's two lookups
+; (direct SY_ARG table and function-pointer CALLFTYPE).
+px_arg_ref_param:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_CALLSYM
+CMP r1,r0
+JMP[NE] @pxarp_direct
+LD r1,r0,#W_CALLFTYPE
+CMP r1,r0
+JMP[EQ] @pxarp_no
+SHL r2,r1,3
+LA r3,#NCC_TYPEB
+ADD r2,r2,r3
+LD r3,r2,#TY_NMEM
+LD r4,r0,#W_ARGIDX
+CMP r4,r3
+JMP[GE] @pxarp_no
+LD r2,r2,#TY_MEM
+ADD r2,r2,r4
+LD r1,r2,0
+JMP @pxarp_check
+pxarp_direct:
+CALL @sym_entry
+LD r2,r1,#SY_ARG
+CMP r2,r0
+JMP[EQ] @pxarp_no
+LD r3,r1,#SY_NP
+MOVI r5,0xFFFF
+CMP r3,r5
+JMP[NE] @pxarp_np
+LD r3,r1,#SY_NL
+pxarp_np:
+LD r4,r0,#W_ARGIDX
+CMP r4,r3
+JMP[GE] @pxarp_no
+SHL r4,r4,1
+ADD r2,r2,r4
+LD r1,r2,1
+pxarp_check:
+ST r1,r0,#W_TLL
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @pxarp_yes
+pxarp_no:
+MOVI r1,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+pxarp_yes:
+MOVI r1,1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
 px_arg_cast:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -17775,6 +21858,18 @@ pde_one_have:
 LD r1,r0,#W_TY_RET
 ST r1,r0,#W_TY_ID
 CALL @px_decl_mark
+; out-of-line constructor/destructor: Class::Class(...) / Class::~Class(...)
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pde_name_chk
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pde_name_chk
+CALL @p_ctor_outofline
+JMP @pde_d
+pde_name_chk:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -17786,11 +21881,63 @@ CALL @p_peek
 LD r1,r0,#W_TKB
 MOVI r2,#K_PUNCT
 CMP r1,r2
+JMP[NE] @pde_name_norm
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pde_name_norm
+; out-of-line method definition: Class::method(...)
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pde_name_norm
+CALL @sym_entry
+LD r3,r1,#SY_TYPE
+ST r3,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+CALL @p_adv
+CALL @p_opasgn_name
+SUB r14,r14,r13
+LD r1,r14,0
+LD r2,r0,#W_TY_ID
+CALL @p_method_define
+JMP @pde_d
+pde_name_norm:
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
 JMP[NE] @pde_var
 LD r1,r0,#W_TKB+1
 MOVI r2,#P_LPAREN
 CMP r1,r2
+JMP[EQ] @pde_maybe_ctor
+JMP @pde_var
+pde_maybe_ctor:
+; Class name(args); declares a constructed global object when the type has
+; a constructor; otherwise fall through to a function declaration.
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pde_func
+LD r1,r0,#W_TY_ID
+MOVI r2,0
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
 JMP[EQ] @pde_func
+MOVI r1,1
+ST r1,r0,#W_CTORARG
 pde_var:
 MOVI r1,#SK_GLOBAL
 CALL @sym_get_cur
@@ -17854,6 +22001,50 @@ LD r2,r0,#W_TY_ID
 ST r2,r1,#SY_TYPE
 LD r2,r0,#W_TY_TMP
 ST r2,r1,#SY_SIZE
+; constructor-args declaration: Class obj(args);
+LD r1,r0,#W_CTORARG
+CMP r1,r0
+JMP[EQ] @pde_noctorargs
+ST r0,r0,#W_CTORARG
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_GCTOR_BASE
+LD r3,r1,#SY_SIZE
+MOVI r1,1
+CALL @p_zero_range
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_CTOR_TY
+LD r1,r0,#W_GCTOR_BASE
+CALL @px_addr_g
+MOVI r1,0
+CALL @art_push_imm
+CALL @p_ctor_args_emit
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+LD r1,r0,#W_GCTOR_BASE
+MOVI r3,0
+CALL @gobj_reg_for_type
+JMP @pde_after
+pde_noctorargs:
+; direct-list-initialization: Class obj{...};
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pde_not_direct_brace
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @pde_not_direct_brace
+CALL @pde_brace_init
+JMP @pde_after
+pde_not_direct_brace:
 MOVI r1,#P_ASSIGN
 CALL @p_take_p
 CMP r1,r0
@@ -17916,7 +22107,7 @@ CMP r1,r2
 JMP[EQ] @pde_struct_init
 MOVI r2,#TY_ARRAY
 CMP r1,r2
-JMP[NE] @pde_scalar
+JMP[NE] @pde_scalar_eq_brace_chk
 MOVI r1,#P_LBRACE
 CALL @p_at_p
 CMP r1,r0
@@ -18114,13 +22305,14 @@ MOVI r1,#P_LBRACE
 CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pde_scalar
-ADDI r3,r14,-1
-LD r1,r3,0
-CALL @sym_entry
-LD r2,r1,#SY_AUX
-LD r3,r1,#SY_TYPE
-MOVI r1,1
-CALL @p_struct_init
+CALL @pde_brace_init
+JMP @pde_after
+pde_scalar_eq_brace_chk:
+MOVI r1,#P_LBRACE
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pde_scalar
+CALL @pde_brace_init
 JMP @pde_after
 pde_scalar:
 ADDI r3,r14,-1
@@ -18131,6 +22323,14 @@ LD r3,r1,#SY_TYPE
 ST r3,r0,#W_TY_ID
 MOVI r1,1
 CALL @p_decl_store_addr
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pde_sc_norm
+CALL @p_ref_init_value
+JMP @pde_after
+pde_sc_norm:
 CALL @p_assign
 CALL @p_emit_rv
 ADDI r3,r14,-1
@@ -18150,6 +22350,17 @@ pde_zero:
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @sym_entry
+LD r3,r1,#SY_TYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pde_zero_ok
+MOVI r1,87
+CALL @p_err
+pde_zero_ok:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
 LD r2,r1,#SY_SIZE
 CMP r2,r0
 JMP[EQ] @pde_after
@@ -18157,6 +22368,19 @@ LD r2,r1,#SY_AUX
 LD r3,r1,#SY_SIZE
 MOVI r1,1
 CALL @p_zero_range
+; static-storage class objects: run default ctor / register destructor
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r1,r1,#SY_AUX
+ST r1,r0,#W_GCTOR_BASE
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+LD r1,r0,#W_GCTOR_BASE
+MOVI r3,0
+CALL @gobj_construct
 pde_after:
 ADDI r14,r14,-1
 MOVI r1,#P_COMMA
@@ -18226,6 +22450,1713 @@ pde_type_only:
 CALL @p_adv
 JMP @pde_d
 
+
+; ================================================================== C++ METHODS
+; Names are mangled as "M<4 hex type id>_<method>"; the type id comes from
+; the class/struct table, so nested and anonymous classes stay unique.
+
+; mang_putc: r1=char -> append to NCC_MANG, update L_HASH/W_MLEN
+mang_putc:
+ST r1,r0,#W_MCH
+LD r2,r0,#L_HASH
+BOOL.6 r2,r2,r1
+LA r3,@k_fnvp
+LD r3,r3,0
+MUL r2,r2,r3
+ST r2,r0,#L_HASH
+LD r1,r0,#W_MCH
+LD r2,r0,#W_MLEN
+SHR r3,r2,2
+LA r4,#NCC_MANG
+ADD r4,r4,r3
+; SHL has no register-shift form on NaN16: branch on the byte position
+MOVI r5,3
+BOOL.8 r5,r2,r5
+CMP r5,r0
+JMP[EQ] @mp_or
+SHL r1,r1,8
+CMP r5,r13
+JMP[EQ] @mp_or
+SHL r1,r1,8
+MOVI r6,2
+CMP r5,r6
+JMP[EQ] @mp_or
+SHL r1,r1,8
+mp_or:
+LD r6,r4,0
+BOOL.14 r1,r1,r6
+ST r1,r4,0
+ADD r2,r2,r13
+ST r2,r0,#W_MLEN
+RET
+
+; mang_hexnib: r1=0..15 -> append uppercase hex digit
+mang_hexnib:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r2,15
+BOOL.8 r1,r1,r2
+MOVI r2,10
+CMP r1,r2
+JMP[LT] @mhn_digit
+ADDI r1,r1,55
+JMP @mhn_put
+mhn_digit:
+ADDI r1,r1,48
+mhn_put:
+CALL @mang_putc
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mangle_to_buf: r1=type id r2=name text ptr r3=len
+; -> packed name in NCC_MANG, r1=len, L_HASH set
+mangle_to_buf:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MT_TYID
+ST r2,r0,#W_MT_TXT
+ST r3,r0,#W_MT_LEN
+LA r3,#NCC_MANG
+MOVI r4,32
+mtb_zero:
+ST r0,r3,0
+ADD r3,r3,r13
+SUB r4,r4,r13
+CMP r4,r0
+JMP[NE] @mtb_zero
+LA r1,@k_fnv0
+LD r1,r1,0
+ST r1,r0,#L_HASH
+ST r0,r0,#W_MLEN
+MOVI r1,77
+CALL @mang_putc
+LD r1,r0,#W_MT_TYID
+SHR r1,r1,12
+CALL @mang_hexnib
+LD r1,r0,#W_MT_TYID
+SHR r1,r1,8
+CALL @mang_hexnib
+LD r1,r0,#W_MT_TYID
+SHR r1,r1,4
+CALL @mang_hexnib
+LD r1,r0,#W_MT_TYID
+CALL @mang_hexnib
+MOVI r1,95
+CALL @mang_putc
+ST r0,r0,#W_MI
+mtb_name_l:
+LD r1,r0,#W_MI
+LD r2,r0,#W_MT_LEN
+CMP r1,r2
+JMP[GE] @mtb_done
+LD r3,r0,#W_MT_TXT
+SHR r4,r1,2
+ADD r3,r3,r4
+LD r5,r3,0
+MOVI r6,3
+BOOL.8 r6,r1,r6
+; SHR also lacks a register-shift form: branch on the byte position
+CMP r6,r0
+JMP[EQ] @mbe_b0
+SHR r5,r5,8
+CMP r6,r13
+JMP[EQ] @mbe_b0
+SHR r5,r5,8
+MOVI r7,2
+CMP r6,r7
+JMP[EQ] @mbe_b0
+SHR r5,r5,8
+mbe_b0:
+MOVI r6,255
+BOOL.8 r5,r5,r6
+ADD r1,r5,r0
+CALL @mang_putc
+LD r1,r0,#W_MI
+ADD r1,r1,r13
+ST r1,r0,#W_MI
+JMP @mtb_name_l
+mtb_done:
+LD r1,r0,#W_MLEN
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mtok_from_buf: r1=len -> NCC_TSAVE token from NCC_MANG/L_HASH
+mtok_from_buf:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MT_LEN
+; NCC_TSAVE is above the 20-bit immediate-offset range: use a base register
+LA r4,#NCC_TSAVE
+MOVI r2,3
+ST r2,r4,#TK_KIND
+ST r0,r4,#TK_VAL
+LD r2,r0,#L_HASH
+ST r2,r4,#TK_HASH
+ST r1,r4,#TK_LEN
+ST r0,r4,#TK_LINE
+ST r0,r4,#TK_AUX
+ADDI r3,r1,3
+SHR r3,r3,2
+LA r1,#NCC_TSAVE+#TK_TEXT
+LA r2,#NCC_MANG
+BCOPY r1,r2,r3
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mtok_to_cur: r1=len -> current token from NCC_MANG/L_HASH
+mtok_to_cur:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MT_LEN
+MOVI r2,3
+ST r2,r0,#W_TKA+#TK_KIND
+ST r0,r0,#W_TKA+#TK_VAL
+LD r2,r0,#L_HASH
+ST r2,r0,#W_TKA+#TK_HASH
+ST r1,r0,#W_TKA+#TK_LEN
+ST r0,r0,#W_TKA+#TK_LINE
+ADDI r3,r1,3
+SHR r3,r3,2
+LA r1,#W_TKA+#TK_TEXT
+LA r2,#NCC_MANG
+BCOPY r1,r2,r3
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; pfu_add_this: create the hidden first parameter "this" for a method
+pfu_add_this:
+ST r15,r14,0
+ADD r14,r14,r13
+LA r1,#NCC_TSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LA r1,0x73696874
+ST r1,r0,#W_TKA+#TK_TEXT
+MOVI r1,4
+ST r1,r0,#W_TKA+#TK_LEN
+LA r1,0xDA2BD281
+ST r1,r0,#W_TKA+#TK_HASH
+MOVI r1,3
+ST r1,r0,#W_TKA+#TK_KIND
+ST r0,r0,#W_TKA+#TK_VAL
+MOVI r1,#SK_LOCAL
+CALL @sym_new_cur
+ST r1,r0,#W_MT_SYM
+ST r1,r0,#W_THIS_SYM
+LD r1,r0,#W_METHODTYPE
+CALL @ty_ptr
+ST r1,r0,#W_MT_RET
+CALL @ty_size
+ST r1,r0,#W_MT_LEN
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+MOVI r2,80
+ST r2,r1,#SY_AUX
+LD r2,r0,#W_MT_RET
+ST r2,r1,#SY_TYPE
+LD r2,r0,#W_MT_LEN
+ST r2,r1,#SY_SIZE
+ST r0,r1,#SY_CLS
+LA r1,#W_TKA
+LA r2,#NCC_TSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r2,r0,#W_FUNCARG
+LD r3,r0,#W_FUNCNP
+ADD r3,r3,r3
+ADD r2,r2,r3
+MOVI r3,80
+ST r3,r2,0
+LD r3,r0,#W_MT_RET
+ST r3,r2,1
+ADDI r2,r2,2
+ST r2,r0,#W_PARAMP
+LD r3,r0,#W_FUNCNP
+ADD r3,r3,r13
+ST r3,r0,#W_FUNCNP
+MOVI r2,80
+LD r3,r0,#W_MT_LEN
+ADD r2,r2,r3
+ST r2,r0,#W_LOCALB
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+
+; p_method_define: r1=class type id, r2=return type; current token is the
+; method name.  Mangles M<type>_<name>, installs it as the current token and
+; runs p_func with the hidden this parameter.  Used for in-class definitions
+; and out-of-line C::m definitions.
+p_method_define:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_METHODTYPE
+ST r2,r14,0
+ADD r14,r14,r13
+; W_METHODTYPE is the type id; rebuild the mangled token from it
+LD r3,r0,#W_TKA+#TK_LEN
+LA r2,#W_TKA+#TK_TEXT
+CALL @mangle_to_buf
+CALL @mtok_to_cur
+LD r1,r0,#W_CTORDEF
+CMP r1,r0
+JMP[EQ] @pmd_noforce
+MOVI r1,1
+ST r1,r0,#W_FORCENEW
+pmd_noforce:
+SUB r14,r14,r13
+LD r1,r14,0
+CALL @p_func
+ST r0,r0,#W_METHODTYPE
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+
+; ---- deferred inline method parsing ---------------------------------
+; snap_save: r1=dest (word addr) -> save lexer cursor + current/lookahead tokens
+; layout: 0..4 L_WP,L_BI,L_LINE,L_TOKP,W_HAVE; 5..76 W_TKA; 77..148 W_TKB
+snap_save:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_SNAP_BASE
+LD r2,r0,#L_WP
+ST r2,r1,0
+LD r2,r0,#L_BI
+ST r2,r1,1
+LD r2,r0,#L_LINE
+ST r2,r1,2
+LD r2,r0,#L_TOKP
+ST r2,r1,3
+LD r2,r0,#W_HAVE
+ST r2,r1,4
+LD r1,r0,#W_SNAP_BASE
+ADDI r1,r1,5
+LA r2,#W_TKA
+CALL @tok_copy
+LD r1,r0,#W_SNAP_BASE
+ADDI r1,r1,77
+LA r2,#W_TKB
+CALL @tok_copy
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; snap_restore: r1=src
+snap_restore:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_SNAP_BASE
+LD r2,r1,0
+ST r2,r0,#L_WP
+LD r2,r1,1
+ST r2,r0,#L_BI
+LD r2,r1,2
+ST r2,r0,#L_LINE
+LD r2,r1,3
+ST r2,r0,#L_TOKP
+LD r2,r1,4
+ST r2,r0,#W_HAVE
+LA r1,#W_TKA
+LD r2,r0,#W_SNAP_BASE
+ADDI r2,r2,5
+CALL @tok_copy
+LA r1,#W_TKB
+LD r2,r0,#W_SNAP_BASE
+ADDI r2,r2,77
+CALL @tok_copy
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; defer_skip_member: after snapshot, consume a member method/ctor from its
+; name token through its matching body '}' or prototype ';' -> r1=1 def,0 proto
+defer_skip_member:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+ST r0,r0,#W_DEFER_DEPTH
+dsm_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @dsm_next
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @dsm_rb
+LD r2,r0,#W_DEFER_DEPTH
+ADD r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+JMP @dsm_next
+dsm_rb:
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[NE] @dsm_semi
+LD r2,r0,#W_DEFER_DEPTH
+CMP r2,r0
+JMP[EQ] @dsm_next
+SUB r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+CMP r2,r0
+JMP[NE] @dsm_next
+CALL @p_adv
+MOVI r1,1
+JMP @dsm_d
+dsm_semi:
+MOVI r2,#P_SEMI
+CMP r1,r2
+JMP[NE] @dsm_next
+LD r2,r0,#W_DEFER_DEPTH
+CMP r2,r0
+JMP[NE] @dsm_next
+CALL @p_adv
+MOVI r1,0
+JMP @dsm_d
+dsm_next:
+CALL @p_adv
+JMP @dsm_l
+dsm_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; skip_func_body_tokens: current token is ':' or '{'; skip balanced body.
+skip_func_body_tokens:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_DEFER_DEPTH
+sfb_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @sfb_next
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @sfb_rb
+LD r2,r0,#W_DEFER_DEPTH
+ADD r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+JMP @sfb_next
+sfb_rb:
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[NE] @sfb_next
+LD r2,r0,#W_DEFER_DEPTH
+CMP r2,r0
+JMP[EQ] @sfb_next
+SUB r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+CMP r2,r0
+JMP[NE] @sfb_next
+CALL @p_adv
+JMP @sfb_d
+sfb_next:
+CALL @p_adv
+JMP @sfb_l
+sfb_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; defer_member_begin: r1=kind(0 method,1 ctor,2 dtor), r2=class type,
+; r3=return type, r4=access; current parser state is at the member name token.
+defer_member_begin:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_DEFER_KINDS
+ST r2,r0,#W_DEFER_CLS
+ST r3,r0,#W_DEFER_RET
+ST r4,r0,#W_DEFER_ACC
+LD r1,r0,#W_DEFER_N
+MOVI r2,#NCC_DEFERMAX
+CMP r1,r2
+JMP[LT] @dmb_room
+MOVI r1,27
+CALL @p_err
+dmb_room:
+; entry = NCC_DEFER + n*160
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_DEFER
+ADD r2,r3,r2
+ST r2,r0,#W_DEFER_ENT
+ADD r1,r2,r0
+CALL @snap_save
+LD r2,r0,#W_DEFER_ENT
+LD r1,r0,#W_DEFER_CLS
+ST r1,r2,149
+LD r1,r0,#W_DEFER_RET
+ST r1,r2,150
+LD r1,r0,#W_DEFER_ACC
+ST r1,r2,151
+LD r1,r0,#W_DEFER_KINDS
+ST r1,r2,152
+CALL @defer_skip_member
+LD r2,r0,#W_DEFER_ENT
+ST r1,r2,153
+LD r1,r0,#W_DEFER_N
+ADD r1,r1,r13
+ST r1,r0,#W_DEFER_N
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; defer_replay: r1=class type; two-pass replay of deferred inline methods
+defer_replay:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_DEFER_CLS
+; save outer parser token/lexer state
+LA r1,#NCC_DSNAPOUT
+CALL @snap_save
+; save parser context globals to NCC_DSAVE
+LA r3,#NCC_DSAVE
+LD r2,r0,#W_STRUCTID
+ST r2,r3,0
+LD r2,r0,#W_ACCESS
+ST r2,r3,1
+LD r2,r0,#W_SSPKIND
+ST r2,r3,2
+LD r2,r0,#W_MEMBP
+ST r2,r3,3
+LD r2,r0,#W_SMEM
+ST r2,r3,4
+LD r2,r0,#W_SNMEM
+ST r2,r3,5
+LD r2,r0,#W_SDOWN
+ST r2,r3,6
+LD r2,r0,#W_SSIZE
+ST r2,r3,7
+LD r2,r0,#W_SALIGN
+ST r2,r3,8
+LD r2,r0,#W_STRUCTKIND
+ST r2,r3,9
+LD r2,r0,#W_SCLASS
+ST r2,r3,10
+LD r2,r0,#W_ANON_OFF
+ST r2,r3,11
+LD r2,r0,#W_SCOPEID
+ST r2,r3,12
+LD r2,r0,#W_NEXTSCOPE
+ST r2,r3,13
+LD r2,r0,#W_LOCALB
+ST r2,r3,14
+LD r2,r0,#W_FRAMEB
+ST r2,r3,15
+LD r2,r0,#W_LOOPN
+ST r2,r3,16
+LD r2,r0,#W_GOTO_N
+ST r2,r3,17
+LD r1,r0,#W_DEFER_N
+ST r1,r0,#W_DEFER_TOTAL
+; during replay the active class context is the replay class
+LD r1,r0,#W_DEFER_CLS
+ST r1,r0,#W_STRUCTID
+; ---------- phase 1: register signatures for every deferred member ----
+ST r0,r0,#W_DEFER_I
+pdr_p1_l:
+LD r1,r0,#W_DEFER_I
+LD r2,r0,#W_DEFER_TOTAL
+CMP r1,r2
+JMP[GE] @pdr_p1_done
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_DEFER
+ADD r2,r3,r2
+ST r2,r0,#W_DEFER_ENT
+ADD r1,r2,r0
+CALL @snap_restore
+LD r2,r0,#W_DEFER_ENT
+LD r1,r2,149
+ST r1,r0,#W_DEFER_MTY
+LD r1,r2,150
+ST r1,r0,#W_DEFER_MRET
+LD r1,r2,151
+ST r1,r0,#W_DEFER_MACC
+LD r1,r2,152
+ST r1,r0,#W_DEFER_MKIND
+MOVI r1,1
+ST r1,r0,#W_DEFER_SIG
+LD r1,r0,#W_DEFER_MKIND
+ST r1,r0,#W_DEFKIND
+ST r0,r0,#W_CTORDEF
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pdr_p1_noctor
+MOVI r2,1
+ST r2,r0,#W_CTORDEF
+pdr_p1_noctor:
+; force a fresh symbol for every deferred member signature so overloads
+; remain distinct
+MOVI r1,1
+ST r1,r0,#W_FORCENEW
+LD r1,r0,#W_DEFER_MTY
+LD r2,r0,#W_DEFER_MRET
+CALL @p_method_define
+ST r0,r0,#W_DEFER_SIG
+ST r0,r0,#W_DEFKIND
+ST r0,r0,#W_CTORDEF
+ST r0,r0,#W_FORCENEW
+LD r1,r0,#W_LASTFUNC
+LD r2,r0,#W_DEFER_ENT
+ST r1,r2,154
+CALL @sym_entry
+LD r2,r0,#W_DEFER_MACC
+ST r2,r1,#SY_CLS
+LD r1,r0,#W_DEFER_I
+ADD r1,r1,r13
+ST r1,r0,#W_DEFER_I
+JMP @pdr_p1_l
+pdr_p1_done:
+; ---------- phase 2: emit bodies for definitions ----------------------
+ST r0,r0,#W_DEFER_I
+pdr_p2_l:
+LD r1,r0,#W_DEFER_I
+LD r2,r0,#W_DEFER_TOTAL
+CMP r1,r2
+JMP[GE] @pdr_p2_done
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_DEFER
+ADD r2,r3,r2
+ST r2,r0,#W_DEFER_ENT
+LD r3,r2,153
+CMP r3,r0
+JMP[EQ] @pdr_p2_next
+ADD r1,r2,r0
+CALL @snap_restore
+LD r2,r0,#W_DEFER_ENT
+LD r1,r2,149
+ST r1,r0,#W_DEFER_MTY
+LD r1,r2,150
+ST r1,r0,#W_DEFER_MRET
+LD r1,r2,151
+ST r1,r0,#W_DEFER_MACC
+LD r1,r2,152
+ST r1,r0,#W_DEFER_MKIND
+ST r0,r0,#W_DEFER_SIG
+LD r1,r0,#W_DEFER_MKIND
+ST r1,r0,#W_DEFKIND
+ST r0,r0,#W_CTORDEF
+ST r0,r0,#W_FORCENEW
+LD r2,r0,#W_DEFER_ENT
+LD r1,r2,154
+ST r1,r0,#W_PRESET_SYM
+LD r1,r0,#W_DEFER_MTY
+LD r2,r0,#W_DEFER_MRET
+CALL @p_method_define
+ST r0,r0,#W_DEFKIND
+ST r0,r0,#W_CTORDEF
+ST r0,r0,#W_PRESET_SYM
+LD r1,r0,#W_LASTFUNC
+CALL @sym_entry
+LD r2,r0,#W_DEFER_MACC
+ST r2,r1,#SY_CLS
+pdr_p2_next:
+LD r1,r0,#W_DEFER_I
+ADD r1,r1,r13
+ST r1,r0,#W_DEFER_I
+JMP @pdr_p2_l
+pdr_p2_done:
+; restore outer parser token/lexer state and context globals
+LA r1,#NCC_DSNAPOUT
+CALL @snap_restore
+LA r3,#NCC_DSAVE
+LD r2,r3,0
+ST r2,r0,#W_STRUCTID
+LD r2,r3,1
+ST r2,r0,#W_ACCESS
+LD r2,r3,2
+ST r2,r0,#W_SSPKIND
+LD r2,r3,3
+ST r2,r0,#W_MEMBP
+LD r2,r3,4
+ST r2,r0,#W_SMEM
+LD r2,r3,5
+ST r2,r0,#W_SNMEM
+LD r2,r3,6
+ST r2,r0,#W_SDOWN
+LD r2,r3,7
+ST r2,r0,#W_SSIZE
+LD r2,r3,8
+ST r2,r0,#W_SALIGN
+LD r2,r3,9
+ST r2,r0,#W_STRUCTKIND
+LD r2,r3,10
+ST r2,r0,#W_SCLASS
+LD r2,r3,11
+ST r2,r0,#W_ANON_OFF
+LD r2,r3,12
+ST r2,r0,#W_SCOPEID
+LD r2,r3,13
+ST r2,r0,#W_NEXTSCOPE
+LD r2,r3,14
+ST r2,r0,#W_LOCALB
+LD r2,r3,15
+ST r2,r0,#W_FRAMEB
+LD r2,r3,16
+ST r2,r0,#W_LOOPN
+LD r2,r3,17
+ST r2,r0,#W_GOTO_N
+ST r0,r0,#W_DEFER_N
+ST r0,r0,#W_DEFER_SIG
+ST r0,r0,#W_DEFER_DEPTH
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ---- C++ constructors and destructors ---------------------------------
+; ctor/dtor symbols are mangled M<type>_ctor and M<type>_dtor; the parser
+; synthesizes the "ctor"/"dtor" name token and reuses p_method_define.
+
+; pss_ctor_try: in a class body, recognize ClassName(...) and ~ClassName(...)
+pss_ctor_try:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[EQ] @pctt_tilde
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pctt_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pctt_no
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pctt_no
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pctt_no
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+LD r2,r0,#W_STRUCTID
+CMP r1,r2
+JMP[NE] @pctt_no
+LA r1,0x726F7463
+ST r1,r0,#W_TKA+#TK_TEXT
+MOVI r1,4
+ST r1,r0,#W_TKA+#TK_LEN
+MOVI r1,3
+ST r1,r0,#W_TKA+#TK_KIND
+ST r0,r0,#W_TKA+#TK_VAL
+; defer inline definitions/prototypes until the class is complete
+LD r1,r0,#W_SSDEPTH
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pctt_ctor_direct
+MOVI r1,1
+LD r2,r0,#W_STRUCTID
+MOVI r3,#T_VOID
+LD r4,r0,#W_ACCESS
+CALL @defer_member_begin
+JMP @pctt_ret1
+pctt_ctor_direct:
+LD r1,r0,#W_STRUCTID
+MOVI r2,#T_VOID
+MOVI r1,1
+ST r1,r0,#W_CTORDEF
+ST r1,r0,#W_DEFKIND
+LD r1,r0,#W_STRUCTID
+MOVI r2,#T_VOID
+CALL @p_method_define
+ST r0,r0,#W_CTORDEF
+ST r0,r0,#W_DEFKIND
+JMP @pctt_access
+pctt_tilde:
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_TILDE
+CMP r1,r2
+JMP[NE] @pctt_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pctt_no
+CALL @p_adv
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pctt_bad
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+LD r2,r0,#W_STRUCTID
+CMP r1,r2
+JMP[NE] @pctt_bad
+LA r1,0x726F7464
+ST r1,r0,#W_TKA+#TK_TEXT
+MOVI r1,4
+ST r1,r0,#W_TKA+#TK_LEN
+MOVI r1,3
+ST r1,r0,#W_TKA+#TK_KIND
+ST r0,r0,#W_TKA+#TK_VAL
+LD r1,r0,#W_SSDEPTH
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pctt_dtor_direct
+MOVI r1,2
+LD r2,r0,#W_STRUCTID
+MOVI r3,#T_VOID
+LD r4,r0,#W_ACCESS
+CALL @defer_member_begin
+JMP @pctt_ret1
+pctt_dtor_direct:
+LD r1,r0,#W_STRUCTID
+MOVI r2,#T_VOID
+MOVI r3,2
+ST r3,r0,#W_DEFKIND
+CALL @p_method_define
+ST r0,r0,#W_DEFKIND
+pctt_access:
+LD r1,r0,#W_LASTFUNC
+CALL @sym_entry
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
+MOVI r1,1
+JMP @pctt_d
+pctt_ret1:
+MOVI r1,1
+JMP @pctt_d
+pctt_bad:
+MOVI r1,23
+CALL @p_err
+pctt_no:
+MOVI r1,0
+pctt_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_ctor_outofline: current token is "::" after a Class type specifier.
+; Parses Class::Class(...) and Class::~Class(...) definitions.
+p_ctor_outofline:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[EQ] @pco_tilde
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pco_bad
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+LD r2,r0,#W_DECLBASE
+CMP r1,r2
+JMP[NE] @pco_bad
+LA r1,0x726F7463
+ST r1,r0,#W_TKA+#TK_TEXT
+MOVI r1,4
+ST r1,r0,#W_TKA+#TK_LEN
+MOVI r1,3
+ST r1,r0,#W_TKA+#TK_KIND
+ST r0,r0,#W_TKA+#TK_VAL
+MOVI r1,1
+ST r1,r0,#W_CTORDEF
+ST r1,r0,#W_DEFKIND
+LD r1,r0,#W_DECLBASE
+MOVI r2,#T_VOID
+CALL @p_method_define
+ST r0,r0,#W_CTORDEF
+ST r0,r0,#W_DEFKIND
+JMP @pco_d
+pco_tilde:
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_TILDE
+CMP r1,r2
+JMP[NE] @pco_bad
+CALL @p_adv
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pco_bad
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+LD r2,r0,#W_DECLBASE
+CMP r1,r2
+JMP[NE] @pco_bad
+LA r1,0x726F7464
+ST r1,r0,#W_TKA+#TK_TEXT
+MOVI r1,4
+ST r1,r0,#W_TKA+#TK_LEN
+MOVI r1,3
+ST r1,r0,#W_TKA+#TK_KIND
+ST r0,r0,#W_TKA+#TK_VAL
+MOVI r1,1
+ST r1,r0,#W_CTORDEF
+LD r1,r0,#W_DECLBASE
+MOVI r2,#T_VOID
+MOVI r3,2
+ST r3,r0,#W_DEFKIND
+CALL @p_method_define
+ST r0,r0,#W_CTORDEF
+ST r0,r0,#W_DEFKIND
+JMP @pco_d
+pco_bad:
+MOVI r1,23
+CALL @p_err
+pco_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+
+
+; reg_local_dtor: register a function-scope object whose class has a dtor.
+; Called with the local's symbol pushed at [r14-1]; only auto locals.
+reg_local_dtor:
+ST r15,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_CLS
+CMP r2,r0
+JMP[NE] @rld_d
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_CTOR_TY
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_CTOR_OFF
+MOVI r1,1
+ST r1,r0,#W_CLEAN_CNT
+; arrays: count elements and use the base type
+LD r1,r0,#W_CTOR_TY
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @rld_chkst
+LD r1,r0,#W_CTOR_TY
+CALL @ty_count
+ST r1,r0,#W_CLEAN_CNT
+LD r1,r0,#W_CTOR_TY
+CALL @ty_base
+ST r1,r0,#W_CTOR_TY
+rld_chkst:
+LD r1,r0,#W_CTOR_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @rld_d
+LD r1,r0,#W_CTOR_TY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @rld_d
+LD r2,r0,#W_CLEAN_N
+MOVI r3,128
+CMP r2,r3
+JMP[GE] @rld_d
+; entry = NCC_CLEAN + index*3
+ADD r3,r2,r2
+ADD r3,r3,r2
+LA r4,#NCC_CLEAN
+ADD r4,r4,r3
+LD r1,r0,#W_CTOR_OFF
+ST r1,r4,0
+LD r1,r0,#W_CTOR_TY
+ST r1,r4,1
+LD r1,r0,#W_CLEAN_CNT
+ST r1,r4,2
+ADD r2,r2,r13
+ST r2,r0,#W_CLEAN_N
+rld_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_cleanups: call destructors for entries [BASE, N) newest-first.
+emit_cleanups:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_CLEAN_N
+ST r1,r0,#W_CLEAN_I
+ecl_l:
+LD r1,r0,#W_CLEAN_I
+LD r2,r0,#W_CLEAN_STOP
+CMP r1,r2
+JMP[LE] @ecl_d
+SUB r1,r1,r13
+ST r1,r0,#W_CLEAN_I
+; entry = NCC_CLEAN + index*3
+ADD r2,r1,r1
+ADD r2,r2,r1
+LA r3,#NCC_CLEAN
+ADD r3,r3,r2
+LD r2,r3,0
+ST r2,r0,#W_CLEAN_OFF
+LD r2,r3,1
+ST r2,r0,#W_CTOR_TY
+LD r2,r3,2
+ST r2,r0,#W_CLEAN_CNT
+LD r1,r0,#W_CTOR_TY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @ecl_l
+ST r1,r0,#W_CTOR_SYM
+LD r1,r0,#W_CTOR_TY
+CALL @ty_size
+ST r1,r0,#W_CLEAN_ESZ
+LD r1,r0,#W_CLEAN_CNT
+SUB r1,r1,r13
+ST r1,r0,#W_CLEAN_J
+ecl_el:
+LD r1,r0,#W_CLEAN_J
+CMPS r1,r0
+JMP[LT] @ecl_l
+LD r2,r0,#W_CLEAN_J
+LD r3,r0,#W_CLEAN_ESZ
+MUL r2,r2,r3
+LD r3,r0,#W_CLEAN_OFF
+ADD r2,r2,r3
+ST r2,r0,#W_CTOR_OFF
+LD r1,r0,#W_CTOR_OFF
+CALL @emit_this_off
+LD r2,r0,#W_CTOR_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+LD r1,r0,#W_CLEAN_J
+SUB r1,r1,r13
+ST r1,r0,#W_CLEAN_J
+JMP @ecl_el
+ecl_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; sym_ctor_lookup: r1=class type id, r2=0 ctor / 1 dtor, r3=arity
+; (-1 = any) -> r1=symbol index or -1.  Constructors share one mangled
+; name, so the scan matches the hidden-this signature (SY_NP = 1 + arity).
+sym_ctor_lookup:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CTOR_TY
+ST r2,r0,#W_CTOR_KIND
+ST r3,r0,#W_CTOR_ARITY
+LA r4,#NCC_TSAVE+#TK_TEXT
+CMP r2,r0
+JMP[NE] @scl_dtor
+LA r1,0x726F7463
+JMP @scl_put
+scl_dtor:
+LA r1,0x726F7464
+scl_put:
+ST r1,r4,0
+LD r1,r0,#W_CTOR_TY
+ADD r2,r4,r0
+MOVI r3,4
+CALL @mangle_to_buf
+CALL @mtok_from_buf
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r0,#W_CTOR_IDX
+scl_scan:
+LD r1,r0,#W_CTOR_IDX
+CMPS r1,r0
+JMP[LT] @scl_no
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_FUNC
+CMP r4,r5
+JMP[NE] @scl_next
+LD r4,r3,#SY_HASH
+LD r5,r0,#L_HASH
+CMP r4,r5
+JMP[NE] @scl_next
+ADD r1,r3,r0
+LA r4,#NCC_TSAVE
+LA r2,#NCC_TSAVE+#TK_TEXT
+LD r3,r4,#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @scl_next
+LD r2,r0,#W_CTOR_ARITY
+CMPS r2,r0
+JMP[LT] @scl_hit
+LD r1,r0,#W_CTOR_IDX
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_NP
+ADD r2,r2,r13
+CMP r4,r2
+JMP[NE] @scl_next
+scl_hit:
+LD r1,r0,#W_CTOR_IDX
+ST r1,r0,#W_CTOR_SYM
+CALL @sym_entry
+LD r2,r1,#SY_CLS
+CMP r2,r0
+JMP[EQ] @scl_ok
+LD r2,r0,#W_CTOR_TY
+LD r3,r0,#W_CURTHIS
+CMP r2,r3
+JMP[EQ] @scl_ok
+MOVI r1,88
+CALL @p_err
+scl_ok:
+LD r1,r0,#W_CTOR_SYM
+JMP @scl_d
+scl_next:
+LD r1,r0,#W_CTOR_IDX
+SUB r1,r1,r13
+ST r1,r0,#W_CTOR_IDX
+JMP @scl_scan
+scl_no:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+scl_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_this_off: r1=frame offset -> push this pointer pair
+emit_this_off:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @px_addr_l
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_ctor_args_emit: current token is "("; this pair already on the stack.
+; Parses arguments, resolves the constructor by arity and emits the call.
+p_ctor_args_emit:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_CTOR_TY
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,2
+ST r1,r14,0
+ADD r14,r14,r13
+; third slot: nesting depth for argument-type arrays
+LD r1,r0,#W_CTOR_DEPTH
+ST r1,r14,0
+ADD r14,r14,r13
+; clear arg count for this depth
+LA r3,#NCC_CTARGC
+ADD r3,r3,r1
+ST r0,r3,0
+ADD r1,r1,r13
+ST r1,r0,#W_CTOR_DEPTH
+; open delimiter: '(' normally, '{' for list-initialization
+LD r1,r0,#W_CTOR_BRACE
+CMP r1,r0
+JMP[NE] @pca_open_brace
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+JMP @pca_open_done
+pca_open_brace:
+MOVI r1,#P_LBRACE
+MOVI r2,20
+CALL @p_expect_p
+pca_open_done:
+; empty argument list?
+LD r1,r0,#W_CTOR_BRACE
+CMP r1,r0
+JMP[NE] @pca_chk_brace
+MOVI r1,#P_RPAREN
+JMP @pca_chk_tok
+pca_chk_brace:
+MOVI r1,#P_RBRACE
+pca_chk_tok:
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pca_done
+pca_l:
+CALL @p_assign
+CALL @p_emit_rv
+; record the argument's static type in the current depth's array
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CTARGC
+ADD r2,r2,r1
+LD r3,r2,0
+MOVI r4,32
+CMP r3,r4
+JMP[GE] @pca_arg_rec_done
+SHL r4,r1,5
+ADD r4,r4,r3
+LA r5,#NCC_CTARGS
+ADD r5,r5,r4
+LD r6,r0,#W_ETYPE
+ST r6,r5,0
+ADD r3,r3,r13
+ST r3,r2,0
+pca_arg_rec_done:
+; class-typed arguments are passed as address pairs for reference params
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pca_struct_arg
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pca_struct_arg
+LD r1,r0,#W_ETYPE
+CALL @mt_words
+JMP @pca_words_ok
+pca_struct_arg:
+LD r1,r0,#W_LVAL
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pca_struct_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pca_struct_pair:
+MOVI r1,2
+pca_words_ok:
+ADDI r3,r14,-2
+LD r2,r3,0
+ADD r2,r2,r1
+ST r2,r3,0
+MOVI r1,#P_COMMA
+CALL @p_take_p
+CMP r1,r0
+JMP[EQ] @pca_done
+; braced-init-list allows a trailing comma before the closing brace
+LD r1,r0,#W_CTOR_BRACE
+CMP r1,r0
+JMP[EQ] @pca_l
+MOVI r1,#P_RBRACE
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pca_done
+JMP @pca_l
+pca_done:
+; close delimiter
+LD r1,r0,#W_CTOR_BRACE
+CMP r1,r0
+JMP[NE] @pca_close_brace
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+JMP @pca_close_done
+pca_close_brace:
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+pca_close_done:
+; resolve overload by explicit argument types
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r4,r3,0
+LA r5,#NCC_CTARGC
+ADD r5,r5,r4
+LD r3,r5,0
+SHL r2,r4,5
+LA r5,#NCC_CTARGS
+ADD r5,r5,r2
+ADD r4,r5,r0
+MOVI r2,0
+CALL @sym_ctor_lookup_typed
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pca_have
+MOVI r1,41
+CALL @p_err
+pca_have:
+ST r1,r0,#W_CTOR_SYM
+ADDI r3,r14,-2
+LD r2,r3,0
+LD r3,r0,#W_CTOR_SYM
+SHL r2,r2,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+ST r1,r0,#W_CTOR_DEPTH
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; pss_method_try: called after p_ptr_suffix in a member declaration.
+; Current token is IDENT and peek is "(": parse an in-class method.
+pss_method_try:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pssmt_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pssmt_no
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pssmt_no
+LD r1,r0,#W_STRUCTID
+CMP r1,r0
+JMP[EQ] @pssmt_no
+LD r3,r0,#W_TKA+#TK_LEN
+MOVI r2,48
+CMP r3,r2
+JMP[GT] @pssmt_no
+LD r1,r0,#W_SSDEPTH
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pssmt_direct
+MOVI r1,0
+LD r2,r0,#W_STRUCTID
+LD r3,r0,#W_STYPE
+LD r4,r0,#W_ACCESS
+CALL @defer_member_begin
+MOVI r1,1
+JMP @pssmt_d
+pssmt_direct:
+LD r1,r0,#W_STRUCTID
+LD r2,r0,#W_STYPE
+CALL @p_method_define
+LD r1,r0,#W_LASTFUNC
+CALL @sym_entry
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
+MOVI r1,1
+JMP @pssmt_d
+pssmt_no:
+MOVI r1,0
+pssmt_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mt_words: r1=type -> r1=words on the eval stack
+mt_words:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @ty_kind
+MOVI r2,1
+MOVI r3,#TY_LL
+CMP r1,r3
+JMP[EQ] @mtw_two
+MOVI r3,#TY_PTR
+CMP r1,r3
+JMP[EQ] @mtw_two
+MOVI r3,#TY_REF
+CMP r1,r3
+JMP[EQ] @mtw_two
+MOVI r3,#TY_DOUBLE
+CMP r1,r3
+JMP[EQ] @mtw_two
+JMP @mtw_d
+mtw_two:
+MOVI r2,2
+mtw_d:
+ADD r1,r2,r0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mt_lookup: r1=type id, current token = method name -> 1 if found
+mt_lookup:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MT_TYID
+LD r3,r0,#W_TKA+#TK_LEN
+MOVI r2,48
+CMP r3,r2
+JMP[GT] @mtl_no
+LA r2,#W_TKA+#TK_TEXT
+CALL @mangle_to_buf
+CALL @mtok_from_buf
+MOVI r1,#SK_FUNC
+LA r2,#NCC_TSAVE
+CALL @sym_find_tok
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @mtl_no
+ST r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_MT_RET
+; access control: private/protected methods require the same class
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_CLS
+CMP r2,r0
+JMP[EQ] @mtl_acc_ok
+LD r2,r0,#W_MT_TYID
+LD r3,r0,#W_CURTHIS
+CMP r2,r3
+JMP[EQ] @mtl_acc_ok
+MOVI r1,88
+CALL @p_err
+mtl_acc_ok:
+MOVI r1,1
+JMP @mtl_d
+mtl_no:
+MOVI r1,0
+mtl_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mt_args_emit: from the "(" after a method name, parse arguments, emit the
+; call with the leading this word(s), and type the result.
+mt_args_emit:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_MT_SYM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_MT_RET
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_MT_WORDS
+ST r1,r14,0
+ADD r14,r14,r13
+; preserve the mangled method token produced by mt_lookup at this call depth
+LD r1,r0,#W_MT_DEPTH
+MOVI r2,16
+CMP r1,r2
+JMP[LT] @mta_depth_ok
+MOVI r1,16
+CALL @p_err
+mta_depth_ok:
+SHL r2,r1,7
+LA r3,#NCC_METHTOK
+ADD r2,r3,r2
+ST r2,r0,#W_MLT_TOK
+ADD r1,r2,r0
+LA r2,#NCC_TSAVE
+CALL @tok_copy
+LD r1,r0,#W_MT_DEPTH
+LA r2,#NCC_MARGC
+ADD r2,r2,r1
+ST r0,r2,0
+ADD r1,r1,r13
+ST r1,r0,#W_MT_DEPTH
+CALL @p_adv
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+MOVI r1,#P_RPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @mta_done
+mta_l:
+CALL @p_assign
+CALL @p_emit_rv
+; record argument type for overload resolution
+LD r1,r0,#W_MT_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_MARGC
+ADD r2,r2,r1
+LD r3,r2,0
+MOVI r4,32
+CMP r3,r4
+JMP[GE] @mta_rec_done
+SHL r4,r1,5
+ADD r4,r4,r3
+LA r5,#NCC_MARGS
+ADD r5,r5,r4
+LD r6,r0,#W_ETYPE
+ST r6,r5,0
+ADD r3,r3,r13
+ST r3,r2,0
+mta_rec_done:
+LD r1,r0,#W_ETYPE
+CALL @mt_words
+ADDI r3,r14,-1
+LD r2,r3,0
+ADD r2,r2,r1
+ST r2,r3,0
+MOVI r1,#P_COMMA
+CALL @p_take_p
+CMP r1,r0
+JMP[NE] @mta_l
+mta_done:
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+; resolve overloaded method by recorded argument types
+LD r1,r0,#W_MT_DEPTH
+SUB r1,r1,r13
+SHL r2,r1,7
+LA r3,#NCC_METHTOK
+ADD r2,r3,r2
+LA r3,#NCC_MARGC
+ADD r3,r3,r1
+LD r4,r3,0
+SHL r5,r1,5
+LA r6,#NCC_MARGS
+ADD r5,r6,r5
+ADD r1,r2,r0
+ADD r2,r4,r0
+ADD r3,r5,r0
+CALL @sym_method_lookup_typed
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @mta_no_res
+ADDI r3,r14,-3
+ST r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ADDI r3,r14,-2
+ST r2,r3,0
+mta_no_res:
+LD r1,r0,#W_MT_DEPTH
+SUB r1,r1,r13
+ST r1,r0,#W_MT_DEPTH
+ADDI r3,r14,-1
+LD r2,r3,0
+ADDI r3,r14,-3
+LD r3,r3,0
+SHL r2,r2,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+CALL @p_set_call_result
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; pxf_meth_dot: object address already on the eval stack (W_TA=lvalue kind)
+pxf_meth_dot:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pmd_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pmd_no
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pmd_no
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pmd_no
+LD r1,r0,#W_LTYPE
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @pmd_no
+LD r1,r0,#W_TA
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pmd_ptr
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pmd_ptr:
+MOVI r1,2
+ST r1,r0,#W_MT_WORDS
+CALL @mt_args_emit
+MOVI r1,1
+JMP @pmd_d
+pmd_no:
+MOVI r1,0
+pmd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; pxf_meth_ptr: pointer pair already on the stack; W_TY_TMP = object type
+pxf_meth_ptr:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pmp_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pmp_no
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pmp_no
+LD r1,r0,#W_TY_TMP
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pmp_no
+LD r1,r0,#W_TY_TMP
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @pmp_no
+MOVI r1,2
+ST r1,r0,#W_MT_WORDS
+CALL @mt_args_emit
+MOVI r1,1
+JMP @pmp_d
+pmp_no:
+MOVI r1,0
+pmp_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+
+; p_emit_this_ptr: push the hidden this pointer (pair) as an rvalue
+p_emit_this_ptr:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_THIS_SYM
+CALL @sym_entry
+LD r3,r1,#SY_AUX
+LD r4,r1,#SY_TYPE
+ST r4,r0,#W_LTYPE
+ST r4,r0,#W_ETYPE
+MOVI r5,1
+ST r5,r0,#W_LVAL
+ADD r1,r3,r0
+CALL @px_addr_l
+LD r1,r0,#W_LTYPE
+CALL @px_emit_load
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; pp_bare_member: unqualified member inside a method (x for this->x).
+; Current token is the identifier; consumes it on success.
+pp_bare_member:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ML_SOFT
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,1
+ST r1,r0,#W_ML_SOFT
+LD r1,r0,#W_CURTHIS
+CALL @p_member_lookup
+ST r1,r0,#W_MT_ACC
+ST r2,r0,#W_MT_RET
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_ML_SOFT
+LD r2,r0,#W_MT_RET
+CMP r2,r0
+JMP[EQ] @pbm_no
+CALL @p_emit_this_ptr
+LA r1,#I_PUSH
+LD r2,r0,#W_MT_ACC
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+LD r1,r0,#W_MEMBIT
+ST r1,r0,#W_LBIT
+LD r1,r0,#W_MT_RET
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LCONST
+MOVI r1,2
+ST r1,r0,#W_LVAL
+MOVI r1,1
+JMP @pbm_d
+pbm_no:
+MOVI r1,0
+pbm_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; pp_bare_method: unqualified method call inside a method (m() for this->m())
+pp_bare_method:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_CURTHIS
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @pbm2_no
+CALL @p_emit_this_ptr
+MOVI r1,2
+ST r1,r0,#W_MT_WORDS
+CALL @mt_args_emit
+MOVI r1,1
+JMP @pbm2_d
+pbm2_no:
+MOVI r1,0
+pbm2_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; function definition/prototype; current token is the name, r1=return type
 p_func:
 ST r15,r14,0
@@ -18235,6 +24166,12 @@ ST r0,r0,#W_SCOPEID
 MOVI r2,1
 ST r2,r0,#W_NEXTSCOPE
 ST r1,r0,#W_FUNCRET
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pfu_ret_ok
+; reference return values are supported (two-word address pair)
+pfu_ret_ok:
 ; a prototype for a standard-library name (e.g. "int strlen(char*);")
 ; must not hide the builtin implementation
 MOVI r1,#SK_BUILTIN
@@ -18243,11 +24180,47 @@ ST r1,r0,#W_BUILTIN_IDX
 MOVI r1,#SK_FUNC
 CALL @sym_find_cur
 ST r1,r0,#W_EXISTFUNC
+; deferred method body replay supplies the Phase-1 symbol directly
+LD r2,r0,#W_PRESET_SYM
+CMP r2,r0
+JMP[EQ] @pfu_normal_sym
+ST r0,r0,#W_PRESET_SYM
+ST r0,r0,#W_FORCENEW
+ADD r1,r2,r0
+JMP @pfu_have_newsym
+pfu_normal_sym:
+; overloads/redefinitions get a fresh symbol; link_proto_entry at the end
+; of a definition body binds matching earlier prototypes to its entry
+LD r2,r0,#W_EXISTFUNC
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CMP r2,r3
+JMP[EQ] @pfu_no_redef
+MOVI r3,1
+ST r3,r0,#W_FORCENEW
+pfu_no_redef:
 MOVI r1,#SK_FUNC
 CALL @sym_get_cur
+pfu_have_newsym:
 ST r1,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_FUNCSYM
+LD r2,r0,#W_EXISTFUNC
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CMP r2,r3
+JMP[EQ] @pfu_no_acc_copy
+LD r1,r0,#W_EXISTFUNC
+CALL @sym_entry
+LD r1,r1,#SY_CLS
+ST r1,r0,#W_ACC_TMP
+LD r1,r0,#W_FUNCSYM
+CALL @sym_entry
+LD r2,r0,#W_ACC_TMP
+ST r2,r1,#SY_CLS
+pfu_no_acc_copy:
 CALL @p_adv
 MOVI r1,#P_LPAREN
 MOVI r2,9
@@ -18257,6 +24230,11 @@ ST r1,r0,#W_LOCALB
 ST r0,r0,#W_FUNCNP
 LD r1,r0,#W_PARAMP
 ST r1,r0,#W_FUNCARG
+LD r1,r0,#W_METHODTYPE
+CMP r1,r0
+JMP[EQ] @pfu_this_ready
+CALL @pfu_add_this
+pfu_this_ready:
 MOVI r1,#P_RPAREN
 CALL @p_at_p
 CMP r1,r0
@@ -18420,7 +24398,7 @@ ST r2,r1,#SY_ARG
 MOVI r1,#P_SEMI
 CALL @p_take_p
 CMP r1,r0
-JMP[EQ] @pfu_body
+JMP[EQ] @pfu_body_chk
 ; if this prototype names a builtin, make the symbol dispatch to it
 LD r2,r0,#W_BUILTIN_IDX
 MOVI r3,0xFFFF
@@ -18457,7 +24435,14 @@ LD r1,r5,0
 CALL @sym_entry
 ST r3,r1,#SY_ENTRY
 pfu_proto_done:
-ADDI r14,r14,-1
+JMP @pfu_d
+pfu_body_chk:
+LD r1,r0,#W_DEFER_SIG
+CMP r1,r0
+JMP[NE] @pfu_defer_body
+JMP @pfu_body
+pfu_defer_body:
+CALL @skip_func_body_tokens
 JMP @pfu_d
 pfu_body:
 LA r1,#I_JMP
@@ -18473,8 +24458,46 @@ CALL @sym_entry
 LD r2,r0,#W_FENTRY
 ST r2,r1,#SY_ENTRY
 ST r0,r0,#W_GOTO_N
+; bare member names resolve against this class only inside a method body
+LD r1,r0,#W_CURTHIS
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_METHODTYPE
+ST r1,r0,#W_CURTHIS
+LD r1,r0,#W_CLEAN_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_CLEAN_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_CLEAN_N
+ST r2,r0,#W_CLEAN_BASE
+LD r1,r0,#W_DEFKIND
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pfu_no_cinit
+CALL @p_ctor_init_emits
+pfu_no_cinit:
 CALL @p_block
+LD r1,r0,#W_CLEAN_BASE
+ST r1,r0,#W_CLEAN_STOP
+CALL @emit_cleanups
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_CLEAN_N
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_CLEAN_BASE
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_CURTHIS
 CALL @p_goto_resolve
+LD r1,r0,#W_DEFKIND
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @pfu_no_mdtor
+CALL @emit_member_dtors
+pfu_no_mdtor:
 CALL @px_ret_zero
 CALL @px_ret_emit
 CALL @ir_here
@@ -18491,9 +24514,14 @@ LD r1,r3,0
 CALL @sym_entry
 LD r2,r0,#W_FRAMEB
 ST r2,r1,#SY_NL
-ADDI r14,r14,-1
+LD r1,r0,#W_FUNCSYM
+CALL @link_proto_entry
 pfu_d:
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_LASTFUNC
 ST r0,r0,#W_FUNCSYM
+SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -22184,6 +28212,9 @@ JMP[EQ] @nbi_atof
 MOVI r2,#B_STRTOD
 CMP r1,r2
 JMP[EQ] @nbi_strtod
+MOVI r2,#B_ISNAN
+CMP r1,r2
+JMP[EQ] @nbi_isnan
 MOVI r2,#B_FOPEN
 CMP r1,r2
 JMP[EQ] @nbi_fopen
@@ -23194,6 +29225,10 @@ LD r1,r0,#W_TAILHALT
 ST r1,r0,#R_IP
 JMP @nbi_d
 
+nbi_isnan:
+CALL @ni_pop
+CALL @ni_push
+JMP @nbi_d
 nbi_abs:
 CALL @ni_pop
 CMPS r1,r0
@@ -24286,7 +30321,11 @@ MOVI r1,1
 ST r1,r0,#W_ATEXIT_RUN
 CALL @run_atexit
 nex_go:
+LD r2,r0,#W_TAILDTOR
+CMP r2,r0
+JMP[NE] @nex_dt
 LD r2,r0,#W_TAILHALT
+nex_dt:
 ST r2,r0,#R_IP
 JMP @nbi_d
 nbi_zero:
@@ -24518,6 +30557,9 @@ MOVI r3,#TY_LL
 CMP r1,r3
 JMP[EQ] @ncl_copy_ll
 MOVI r3,#TY_PTR
+CMP r1,r3
+JMP[EQ] @ncl_copy_ll
+MOVI r3,#TY_REF
 CMP r1,r3
 JMP[EQ] @ncl_copy_ll
 MOVI r3,#TY_DOUBLE

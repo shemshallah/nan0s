@@ -434,7 +434,7 @@ int nan_run(nan_vm *v, uint32_t max_steps) {
     uint32_t p = (uint32_t)(w >> 16), op = p >> 24;
     int n = (int)((nan_hcls(nh) << 2) | nan_hcls(fh));
     if (op == 0xFF) { v->halted = 1; LEAVE(NAN_HALTED); }
-    if (op > 0x61) {
+    if (op > 0x63) {
       KABI_GUEST_FAULT(at, at);
       trap(v, 'O', pc); pc = v->pc; LEAVE(NAN_HALTED);
     }
@@ -493,6 +493,29 @@ int nan_run(nan_vm *v, uint32_t max_steps) {
       if (!q) { KABI_GUEST_FAULT(at, ad); ADDR_FAULT(at); }
       if (v->addr_h == 0 && !kabi_region_range(v, ad, 1, NAN_PROT_R | NAN_PROT_W)) KABI_FAULT(at, ad);
       *q = __builtin_bswap64(*q); break; }
+    case 0x62: { uint32_t ad = A + imm;       /* FLIP: header-only face swap */
+      uint64_t *q = addr_word_ptr(v, ad);
+      if (!q) { KABI_GUEST_FAULT(at, ad); ADDR_FAULT(at); }
+      if (v->addr_h == 0 && !kabi_region_range(v, ad, 1, NAN_PROT_R | NAN_PROT_W)) KABI_FAULT(at, ad);
+      uint64_t w = *q;
+      uint32_t nh = nan_near(w), fh = nan_far(w);
+      if (nan_hvalid(nh) && nan_hvalid(fh)) {
+        int nc = (int)nan_hcls(nh), fc = (int)nan_hcls(fh);
+        *q = nan_mkword((uint32_t)(w >> 16), (fc << 2) | nc);
+      }
+      break; }
+    case 0x63: { uint32_t ad = A;             /* LSTEP: data-word lattice step */
+      uint64_t *q = addr_word_ptr(v, ad);
+      if (!q) { KABI_GUEST_FAULT(at, ad); ADDR_FAULT(at); }
+      if (v->addr_h == 0 && !kabi_region_range(v, ad, 1, NAN_PROT_R)) KABI_FAULT(at, ad);
+      uint64_t w = *q;
+      uint32_t nh = nan_near(w), fh = nan_far(w);
+      uint32_t res = 0;
+      if (nan_hvalid(nh) && nan_hvalid(fh)) {
+        int ncls = (int)((nan_hcls(nh) << 2) | nan_hcls(fh));
+        res = ((uint32_t)ncls >> (B & 3u)) & 1u;
+      }
+      r[d] = res; SETK(res == 0, 0); break; }
     case 0x15: nan_ser_putc(v, (uint8_t)r[d]); break;
     case 0x16: { uint64_t *mp = addr_word_ptr(v, A);
       if (!mp) { KABI_GUEST_FAULT(at, A); ADDR_FAULT(at); }

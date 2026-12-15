@@ -1,7 +1,8 @@
 #!/bin/sh
 # a64_blob.sh - build the A64 boot blob: native core padded to 0x80000
 # (Linux arm64 TEXT_OFFSET) followed by the product guest words taken from the
-# signed image.  One sh launcher, head/tail/cat only: no dd, no awk.
+# signed image, plus a NANMAN1 manifest sector at +0x900000 holding the
+# guest length and SHA-256 (the core verifies it before copying the guest).
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -22,6 +23,11 @@ LMAX=$(od -An -tu4 -j504 -N4 "$IMG" | tr -d ' \n')
 case $LMAX in ''|*[!0-9]*) echo "a64_blob: bad LMAX" >&2; exit 1 ;; esac
 N=$((LMAX * 8))
 { cat "$T/core.bin"; cat /dev/zero; } | head -c 524288 > "$T/blob.bin"
-tail -c +66049 "$IMG" | head -c "$N" >> "$T/blob.bin"
+tail -c +66049 "$IMG" | head -c "$N" > "$T/guest.bin"
+cat "$T/guest.bin" >> "$T/blob.bin"
+le32() { printf '%08x' "$1" | sed 's/\(..\)\(..\)\(..\)\(..\)/\4\3\2\1/' | xxd -r -p; }
+sha256sum "$T/guest.bin" | cut -d' ' -f1 | xxd -r -p > "$T/sha.bin"
+truncate -s 9437184 "$T/blob.bin"
+{ printf 'NANMAN1\000'; le32 1; le32 "$N"; cat "$T/sha.bin"; head -c 464 /dev/zero; } >> "$T/blob.bin"
 mv "$T/blob.bin" "$OUT"
 wc -c "$OUT"

@@ -12,5 +12,9 @@ sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_kabi_test.nas > "$T/t.nan" 2> "$
 A64_CPU=${A64_CPU:-max} A64_MEM=512M TMPDIR="$T" timeout 30 sh tools/a64_run.sh "$T/t.nan" 20 > "$T/out" 2> "$T/err" || true
 got=$(head -1 "$T/out" | tr -d '\r')
 [ "$got" = "P" ] || { echo "got: $got" >&2; cat -v "$T/out" >&2; fail "KABI/ADDRH checks"; }
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/a64_atomic_test.nas > "$T/at.nan" 2> "$T/ae" || { cat "$T/ae" >&2; fail atomic-emit; }
+A64_CPU=${A64_CPU:-max} A64_MEM=512M TMPDIR="$T" timeout 30 sh tools/a64_run.sh "$T/at.nan" 20 > "$T/at.out" 2> "$T/at.err" || true
+got2=$(head -1 "$T/at.out" | tr -d '\r')
+[ "$got2" = "P" ] || { echo "atomic got: $got2" >&2; cat -v "$T/at.out" >&2; fail "exclusive CAS/fetch-add/fence"; }
 printf '%s\n' "$got"
-echo "a64_kabi: PASS (config round-trip, CPU id, AP bitmap/count, ADDRH read-back, bank isolation)"
+echo "a64_kabi: PASS (config round-trip, CPU id, AP bitmap/count, ADDRH read-back, bank isolation, LDXR/STXR CAS/fetch-add/fence)"

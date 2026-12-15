@@ -47,4 +47,14 @@ for n in range(16):
     assert quiet==((n>>2)>=2), (n,'quiet')
 print('nan_lattice: 16 class words are IEEE-754 NaNs (exp 7FF, sign/quiet = near class)')
 PY
-echo "nan_lattice: PASS (predicates 0..15 over flags 0/1/2, BOOL AND/OR/XOR, NaN quieting, IEEE unpack)"
+# FLIP/LSTEP over all 16 classes and all four index bits (portable C core).
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/lattice_ops_test.nas > "$T/ops.nan" 2> "$T/ops.err" || {
+  cat "$T/ops.err" >&2; fail emit-flip-lstep; }
+./aarch64/android/nan_cli --img "$T/ops.nan" --mem 64 --steps 2000000 --serial > "$T/ops.out" 2>/dev/null || true
+head -1 "$T/ops.out" | grep -qx P || { cat -v "$T/ops.out" | head -3 >&2; fail "FLIP/LSTEP matrix"; }
+# The shared assembler table and the disassembler must agree on the new ops.
+sh tools/nasm0_check.sh "$T/ops.nan" > "$T/check.out" 2>&1 || {
+  cat "$T/check.out" >&2; fail "assembler/disassembler"; }
+grep -q 'check: 0 mismatches' "$T/check.out" || {
+  cat "$T/check.out" >&2; fail "assembler/disassembler mismatch"; }
+echo "nan_lattice: PASS (predicates 0..15 over flags 0/1/2, BOOL AND/OR/XOR, FLIP/LSTEP matrix, NaN quieting, IEEE unpack)"

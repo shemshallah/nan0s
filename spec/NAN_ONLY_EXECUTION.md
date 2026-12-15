@@ -85,8 +85,9 @@ Raw-NaN gates, not oracle claims:
   and performs open/write/read/seek/close on NPAF, on S1.
 - `tools/nanfs_meta_gate.sh` — mkdir, stat, readdir, rmdir, access and
   truncate are NaN services over NPAF, on S1.
-- `tools/n16i_s1_gate.sh` — the NaN-coded n16i interpreter runs the same
-  guest as the native machine with byte-identical output on S1.
+- `tools/n16i_native_gate.sh` — the NaN-coded n16i interpreter runs the
+  FLIP/LSTEP lattice matrix on the native i386 and x86-64 cores.  The old
+  S1 C-harness gate is gone.
 - `tools/nan0s_guest_gate.sh` — a NaN guest (POSIX metadata/FS) runs on the
   x86_64 S1 machine by default and on the 32-bit `kboot0+kan16` image in
   `NAN0S_GUEST_ARCH=32` parity mode.

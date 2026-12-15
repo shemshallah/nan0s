@@ -25,7 +25,7 @@ an aarch64 Android host running x86-64 QEMU).
 | Strict aliasing / effective types | `[~]` | runtime union/char/memcpy/struct views gated (`ncc_alias_gate`); no optimizer, so this is not an optimizer proof | none until an optimizer exists |
 | External ELF/COFF ABI | `[ ]` | C ABI is internal; ncc does not emit linkable objects | not required for native runtime |
 | TCC ABI parity | `[ ]` | TCC self-hosts and runs SQLite, but remains ILP32 while ncc is P64 | `tcc_ncc_abi_gate` |
-| C++17 (classes, templates, STL, exceptions) | `[ ]` | not started; required only for llama.cpp compatibility | separate C++ track |
+| C++17 (classes, templates, STL, exceptions) | `[~]` | seed in NaN-native ncc: `extern "C"`, `constexpr`, `nullptr`, bool/true/false, C++ `static_assert`/`alignof`/`alignas`/`thread_local` spellings (`ncc_cpp_gate`); classes/templates/STL still open | `ncc_cpp_gate` then P1 C++17 slices |
 
 **Bottom line:** ncc is a strong documented C subset, not full ISO C.  Full C11
 would still not run llama.cpp: that needs C++17, STL, pthreads, POSIX `mmap`

@@ -1,0 +1,17 @@
++G1 +G2 +G3 G:1 2 3
+copy 5 105 105 live=3
+asgn 205 405 5 live=5
+larr 1 1 live=7
+larr-end live=5
+newarr live=8
+newarr-end live=5
+member 4 7 2 3
+brace 8 9 3 4 5 6 5 0 7
+mem 11 22 ml=1
+mem-end ml=0
+ov 4 14 10 5
+gf 9 105 4.75
+late 15
+oc 33
+live=5
+-G3 -G2 -G1 

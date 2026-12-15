@@ -185,26 +185,33 @@ needs to hand a word to native double code, restrict it to classes 8..15.
   `lsr w13, w15, w22` and the C oracle selects the truth-table bit the same
   way.  The i386 blob still uses compare chains and has no source.
 
-## 8. Remaining silicon, precisely
+## 8. Data-word lattice ops (landed)
 
 The lattice's two data-word operations cannot be expressed by guest code
 alone, because a NaN16 word's class lives in the heads while guest registers
-hold only the 32-bit payload:
+hold only the 32-bit payload.  They are now native ops in every core, with
+the same contract:
 
-- `BSWAPM` swaps a word in memory (heads exchange, payload bytes reverse),
-  so it can move the far head into the near position, and `LDN` then reads
-  that head as payload.  That is enough to *inspect* a data word's function,
-  but not to evaluate it without a loop of dynamic shifts (`SHR` takes imm5
-  only).
-- A header-only `FLIP` (swap the two class nibbles, payload untouched) needs
-  the same word access and is cleaner as a native op.
-- `LSTEP` (`f = (n >> 2a+b) & 1` with `n` taken from the *data word*'s class)
-  likewise belongs in the core; `BOOL.n` already does the 32-lane version
-  with `n` from the instruction.
+- **`FLIP a,imm` — opcode 0x62, form `ai`.**  `addr = (r[a] + imm) & mask`.
+  If both heads are legal NaN16 heads, swap the two face classes while
+  keeping the 32-bit payload: new near class = old far class, new far class
+  = old near class.  Heads are rewritten canonically.  If either head is
+  illegal the word is left unchanged.  No register write, no flags.
+  `class' = ((class & 3) << 2) | (class >> 2)` — the same rot2 as BSWAPM,
+  but without touching payload bytes.
+- **`LSTEP d,a,b` — opcode 0x63, form `dab`.**  `addr = r[a] & mask` (no
+  immediate; b supplies the index in `imm[3:0]`).  Read the data word at
+  `addr`; if both heads are legal, `n = (near_class << 2) | far_class`,
+  `k = r[b] & 3`, and `r[d] = (n >> k) & 1`.  An illegal word yields 0.
+  Flags are `Z = (result == 0)`, `L = 0` (same tail as BOOL).  This is the
+  lattice step `f(a,b)` with the two input bits packed in the low two bits
+  of `r[b]`.
+- `BOOL.n d,a,b` remains the vectorised 32-lane form with `n` taken from the
+  instruction word.
 
-Recommended order: (1) native `FLIP` (header-only, one word, no new state),
-(2) native `LSTEP` (reads the word's nibble, two low bits in, one bit out),
-(3) keep `BOOL.n` as the vectorised form.  Both new ops are small additions
-to the same optab/table slots in every core and need the same cross-toolchain
-step (assembler mnemonic tables, C oracle, x64 body, A64 core, n16i, disasm,
-gate), which is why they are not landed in this pass.
+The i386 and x86-64 bodies, the A64 core, the portable C core, the
+NaN-coded `n16i` interpreter, the NANDBG step core, the assembler table and
+the disassembler all implement this contract.  `nan_lattice_gate` exercises
+all 16 classes through both ops on the C core, and
+`lattice_ops_test.nas` is the cross-architecture differential guest
+(`nan_lattice_native_gate.sh` runs it on i386, x86-64 and A64, plus n16i).

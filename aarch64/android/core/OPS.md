@@ -34,6 +34,8 @@ Trap text: "!" + 'G'|'O' + uppercase hex of (pc after the fetch increment), min 
 10 VPOKE(idx=A,val=r[d])  11 VPEEK  12 KEY(blocking)  13 TICK r[d]=ms  14 BSWAPM word[(A+imm)&M] = bswap64(word)
 15 PUTC serial<-r[d]&255  16 STW word r[A]&M payload=r[d], nibble r[b]&15 (b=imm&15)  17 LDN r[d]=n of word (A+imm)&M, or 0xFFFFFFFF if a head is bad
 18 DISPQ  19 DISPSET(r[d])  1A KEYQ(non-blocking, 0 if empty)  1B NOP  1C-1F bad
+62 FLIP word[(A+imm)&M]: swap near/far face classes, payload unchanged; bad head leaves it unchanged
+63 LSTEP r[d]=(class(word[A&M])>>(r[b]&3))&1; bad head gives 0; Z=result==0, L=0
 20 MUL low32 (Z)  21 MULH signed hi (Z)  22 MULHU unsigned hi (Z)
 23 DIV 24 MOD (signed) 25 DIVU 26 MODU: B==0 -> DIV/DIVU=0, MOD/MODU=A, and k=3, result still written; DIV by -1 = -A; MOD by -1 = 0 (Z from result)
 29 ADDI A+sext(imm) (Z, L=carry of the 32-bit add)

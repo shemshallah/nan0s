@@ -933,14 +933,14 @@ vs_loop:
 LD r2,r0,@vs_p
 LDB r3,r2,0
 CMP r3,r0
-JMP[EQ] @vs_done
+JMP[EQ] @vs_done_cart
 ADD r2,r2,r13
 ST r2,r0,@vs_p
 LD r1,r0,@vs_id
 ADD r2,r3,r0
 CALL @vc_putc
 JMP @vs_loop
-vs_done:
+vs_done_cart:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -4825,13 +4825,13 @@ MOVI r5,0
 da_digit:
 LDB r2,r1,0
 CMP r2,r0
-JMP[EQ] @da_done
+JMP[EQ] @da_done_cart
 MOVI r3,48
 CMP r2,r3
-JMP[LT] @da_done
+JMP[LT] @da_done_cart
 MOVI r3,57
 CMP r2,r3
-JMP[GT] @da_done
+JMP[GT] @da_done_cart
 MOVI r3,48
 SUB r2,r2,r3
 MOVI r3,10
@@ -4840,7 +4840,7 @@ ADD r4,r4,r2
 MOVI r5,1
 ADD r1,r1,r13
 JMP @da_digit
-da_done:
+da_done_cart:
 ADD r1,r4,r0
 ADD r2,r5,r0
 SUB r14,r14,r13

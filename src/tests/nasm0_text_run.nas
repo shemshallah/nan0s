@@ -1,6 +1,6 @@
 ; nasm0_text_run.nas - assemble source bytes and emit canonical .nan text.
 ;
-; Source at byte 0x400000, packed 4-chars/word at word 0x180000, output at
+; Source at byte 0x400000, packed 4-chars/word at word 0x600000, output at
 ; word 0x200000.  The emitted .nan text is written at byte 0x3000000 and its
 ; byte length is stored at word 0x40E1 for a --peek/count pass.
 .org 0
@@ -19,10 +19,10 @@ JMP @main
 
 main:
   MOVI r13,1
-  LA r14,0x600000
+  LA r14,0x500000
 
   LA r1,0x400000
-  LA r2,0x600000
+  LA r2,0x1800000
 ntr_pack:
   LDB r3,r1,0
   STB r3,r2,0
@@ -31,7 +31,7 @@ ntr_pack:
   CMP r3,r0
   JMP[NE] @ntr_pack
 
-  LA r1,0x180000
+  LA r1,0x600000
   ST r1,r0,#V_SRCB
   LA r1,0x200000
   ST r1,r0,#V_OUTB

@@ -173,7 +173,7 @@ done
 [ -f tools/cbare_sqlite_gate.sh ] && run cbare_sqlite sh tools/cbare_sqlite_gate.sh
 [ -f tools/nfs2_capacity_gate.sh ] && run nfs2_capacity sh tools/nfs2_capacity_gate.sh
 [ -f tools/nanfs_svc_gate.sh ] && run nanfs_svc sh tools/nanfs_svc_gate.sh
-[ -f tools/n16i_s1_gate.sh ] && run n16i_s1 sh tools/n16i_s1_gate.sh
+[ -f tools/n16i_native_gate.sh ] && run n16i_native sh tools/n16i_native_gate.sh
 [ -f tools/nanfs_meta_gate.sh ] && run nanfs_meta sh tools/nanfs_meta_gate.sh
 [ -f tools/ndbg_gui.sh ] && run ndbg_gui sh tools/ndbg_gui.sh
 

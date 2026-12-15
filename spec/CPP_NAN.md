@@ -1,0 +1,163 @@
+# C++ on NaN native (start)
+
+Status: **seed landed**.  The NaN-native compiler `src/lib/ncc.nas` is still a
+C compiler; this note records the first C++ compatibility slice and the agreed
+order for the rest of the P1 C++17 track.
+
+## What already works
+
+- `//` line comments and `/* ... */` block comments.
+- `bool`, `true`, `false` via the existing `stdbool`-style typedef/enum.
+- `nullptr` as a zero enum constant.
+- `constexpr` as a `const` declaration specifier.
+- `extern "C"` declaration prefix.
+- C++ spellings of `static_assert`, `alignof`, `alignas` and `thread_local`
+  map to the existing C11 keyword semantics.
+- `tools/ncc_cpp_gate.sh` compiles and runs:
+
+      extern "C" int putchar(int);
+      constexpr int N=3;
+      static_assert(N==3, "N");
+      alignas(4) int a=1;
+      int main(){ bool ok=true; int *p=nullptr; ... putchar('A'+i); }
+
+  and requires the exact serial `ABC`.
+
+## What else works
+
+- **References** (`tools/ncc_cpp_ref_gate.sh`, oracle + native x86-64):
+  `T&` locals, globals and parameters (new `TY_REF` type kind, storage is a
+  pointer pair), binding at declaration, implicit dereference on use,
+  passing a plain lvalue or a reference to a reference parameter, `&ref`,
+  reference-to-pointer (`T*&`), and `sizeof(ref) == sizeof(base)`.
+  References must be initialized (error 87) and cannot bind temporaries
+  (errors 84/85); returning a reference returns its address pair and a
+  reference-returning call is an lvalue (used by `operator=` returning
+  `*this`).  Arrays of references and reference members are not yet
+  supported.
+
+## What else works
+
+- **Data classes and access labels** (`tools/ncc_cpp_class_gate.sh`):
+  `class` is accepted anywhere `struct` is (including tagged elaborations)
+  and produces the same layout; `public:`, `private:` and `protected:`
+  labels inside a class/struct body are parsed and skipped (no access
+  enforcement yet; members are all reachable).  Nested class members,
+  `sizeof`, and heap use through `new`/`delete` work.  No methods,
+  constructors, inheritance or RTTI yet.
+- **`new` / `delete`** (`tools/ncc_cpp_new_gate.sh`): scalar `new T`,
+  array `new T[n]`, value-initialised `new T(init)` and `new T`
+  for struct/class types, plus `delete` and `delete[]`; lowered to the
+  builtin allocator (`malloc`/`free`) with the object typed `T*`.
+  Class arrays (`new T[n]`, `delete[]`) carry an 8-byte-or-aligned length
+  cookie: `new T[n]` allocates the cookie plus elements, stores `n`, runs a
+  runtime default-constructor loop, and `delete[]` reads the cookie and runs
+  a reverse destructor loop before freeing the raw block.  Local arrays of
+  class type unroll their default constructor/destructor loops (constant
+  bound).  Placement `new` remains.
+- **In-class and out-of-line member functions and `this`**
+  (`tools/ncc_cpp_method_gate.sh`): methods are registered under a
+  mangled `M<type>_<name>` symbol with a hidden first parameter `this`
+  (type `C*`) and called through `.`/`->` on objects, pointers, nested
+  members and other methods (`this->m()`, recursion).  In-class
+  declarations/prototypes and definitions work, and the `::` token now
+  exists so `Ret Class::method(...) { ... }` can be defined out of line
+  (it reuses the prototype symbol).  Inside a method, bare member names
+  work for both data (`x` = `this->x`, nested `p.x`) and methods;
+  a local/parameter or global of the same name takes precedence over
+  the member for now.  Arguments, return values, loops and multiple
+  classes work; access labels are ignored.  Constructors/destructors,
+  access enforcement, overloads, inheritance and virtual dispatch remain.
+- **Constructors and destructors** (`tools/ncc_cpp_ctor_gate.sh`):
+  `Class(...)` and `~Class()` can be declared/defined inline and out of
+  line (`Class::Class(...)`, `Class::~Class()`); they are registered as
+  `M<type>_ctor` / `M<type>_dtor` with the hidden `this` parameter and
+  honour access labels (private ctor/dtor rejected with error 88 outside
+  the class).  Local declarations construct automatically — `P a(5);`
+  resolves the constructor by explicit argument count (so `P()` and
+  `P(int)` coexist), and `P b;` calls a zero-argument constructor when
+  present.  Destructors run automatically at block exit, at `return`
+  (after evaluating the return value), and at function fallthrough, in
+  reverse declaration order and per lexical block; `new P(args)`,
+  `new P` (default ctor) and scalar `delete p` call constructor and
+  destructor.  Member objects of class type are default-constructed
+  implicitly when not listed in the constructor initializer list, and
+  destroyed in reverse declaration order when the enclosing destructor
+  exits.  Copy constructors, copy-initialization (`P b = a;`, `P b(a);`,
+  `P b{a};`), `operator=` (including chained assignment and returning
+  `*this`), constructor initializer lists (`: m(expr)`, `: m{expr}`),
+  constant default member initializers (`int x = 5;`), and braced
+  list-initialization (`P p{7}`, `P p = {7}`, `S s{1,2}`, `int x{5}`)
+  are supported.  Overloads resolve by explicit argument types as well as
+  arity for constructors, methods and free functions (exact and same-ABI
+  conversions; no user-defined conversions).  All of these are gated by
+  `tools/ncc_cpp_ctor_gate.sh` and `tools/ncc_cpp_iso_gate.sh` (oracle +
+  native x86-64).
+
+- **Global/static objects, arrays and late member visibility**
+  (`tools/ncc_cpp_iso_gate.sh`): file-scope objects (scalars, class
+  objects, and class arrays) run constructors in declaration order during
+  the startup pass and destructors in reverse order at normal program exit
+  and `exit()` (`_Exit`/`abort` skip teardown).  Function-local static
+  objects construct once under a zero-initialised guard word and register
+  conditional destruction at exit.  Inline methods/constructors/destructors
+  defined inside a class body are deferred until the class closes (two-pass
+  signature registration then body emission), so inline bodies see data
+  members and methods declared later in the class and prototypes defined
+  out of line.  `operator=` uses a synthesized `asgn` method name; inline
+  overloaded methods and free functions get distinct symbols and are
+  matched by parameter types.
+
+  Known limits: static data members, friends, inheritance/virtual
+  dispatch, templates, member pointers, user-defined conversions and the
+  standard library remain for later slices.  Local/global static objects
+  use a simple guard (not thread-safe); non-constant default member
+  initializers and class-typed member default initializers are not parsed;
+  arrays of class members inside a class are not automatically constructed.
+- **Access control and class-scope lookup**
+  (`tools/ncc_cpp_access_gate.sh`): `class` defaults to private and
+  `struct`/`union` to public; `public:`/`private:`/`protected:` labels are
+  recorded per member symbol and per method symbol (in-class prototypes,
+  inline definitions and out-of-line definitions).  Private/protected
+  data and methods are rejected outside their own class with error 88
+  (`!C0058`) — from `main`, free functions, other classes, and from
+  outside callers of out-of-line definitions; same-class access through
+  another object (`o->b`) and calls from the class's own methods are
+  allowed.  Unqualified lookup order is now: block scope (locals/
+  parameters) → class scope (bare members/methods) → file scope
+  (variables, functions, builtins), so members and methods shadow
+  globals while a parameter/local shadows a member.  Limitation: an
+  inline method body only sees data members declared *earlier* in the
+  class (the member table grows as the body is parsed); declare data
+  before inline methods or define methods out-of-line to see all
+  members.
+- **Alternative operator tokens and cast spellings**
+  (`tools/ncc_cpp_ops_gate.sh`): `and or not not_eq bitand bitor xor compl`
+  are lexer-level aliases of the corresponding punctuators, and
+  `static_cast<T>(e)`, `reinterpret_cast<T>(e)`, `const_cast<T>(e)` and
+  `dynamic_cast<T>(e)` lower to the existing C cast path (dynamic_cast is
+  static; there is no RTTI).  Gated on the C oracle and native x86-64.
+
+## Next slices (in order)
+
+1. **Class semantics**: static data members, friends, move special members,
+   inheritance layout and virtual dispatch (vtable only after non-virtual
+   classes are gated), member pointers and user-defined conversions.
+2. **Name mangling + overloads**: a deterministic Itanium-style subset for
+   free functions and methods (current mangling is enough for intra-TU
+   overloading; `extern "C"` stays unmangled).
+3. **Templates**: function and class templates, one-level instantiation and
+   specialization; variadic templates last.
+4. **Runtime**: thread-safe guards, `std::terminate`, no-exception build,
+   RTTI policy.
+5. **STL subset** and the `llamanan` model port.
+
+## Rules
+
+- The compiler and runtime stay raw NaN16; no host C++ compiler in the product
+  path.
+- Every slice needs a gate that compiles and runs on the C oracle and at least
+  one native core; no C++ feature is claimed before it passes the same guest
+  on x86-64.
+- Keep `extern "C"` byte-compatible with the existing C ABI; do not link
+  C++-mangled and C objects until the ABI gate covers both.

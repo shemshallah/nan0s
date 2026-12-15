@@ -61,6 +61,6 @@ shared.
 | image | state |
 |---|---|
 | x86_64 | **gold**. ADDRH 4 banks + ADDRX >4 GiB + LA57 bank; nansmp/AP startup; 64-bit tensors; `N64 OK`. |
-| i386 | same guest stream (parity gate green: 585562 words, policy 0x2/0x3 only); nansmp + AP startup exist; the core is a frozen hex blob with no source; ADDRH still traps `!A` and the 1 TiB / 2^64 path is not implemented yet. |
+| i386 | same guest stream (parity gate green: 585562 words, policy 0x2/0x3 only); nansmp + AP startup exist; the core is now source-derived (`src/native/kan16.xa`, `source_gold_gate` reproduces 512+15202 bytes byte-for-byte) with a branchless predicate path and FLIP/LSTEP; ADDRH still traps `!A` and the 1 TiB / 2^64 path is not implemented yet. |
 | A64 | optab/ports/ADDRH/timer/virtio storage gated; display write, multicore and product boot open. |
 | RV64 | no core or shim; may not claim any capacity. |

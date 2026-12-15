@@ -1477,10 +1477,10 @@ ncc_loop:
   JMP @ncc_loop
 ncc_done:
   LD r1,r14,3
-  JMP @ncc_out
+  JMP @np_out
 ncc_zero:
   MOVI r1,0
-ncc_out:
+np_out:
   ADDI r14,r14,#NP_FRAME_NEG
   LD r15,r14,0
   RET

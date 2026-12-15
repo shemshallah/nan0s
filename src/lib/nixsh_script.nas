@@ -29,7 +29,7 @@
 ; r1, r2 = byte ptrs -> r1 = 1 equal / 0 differ.  nx_streq shifts r2 because
 ; its second operand is a .str word address; argument buffers are already
 ; byte addresses, so test needs this variant.
-nx_streqb:
+nx_script_streqb:
   LDB r3,r1,0
   LDB r4,r2,0
   CMP r3,r4
@@ -38,7 +38,7 @@ nx_streqb:
   JMP[EQ] @nx_sb_y
   ADD r1,r1,r13
   ADD r2,r2,r13
-  JMP @nx_streqb
+  JMP @nx_script_streqb
 nx_sb_y:
   MOVI r1,1
   RET
@@ -1741,7 +1741,7 @@ nx_fn_slot:
   JMP[EQ] @nx_fn_use
   LD r1,r6,0
   LA r2,#NX_SNAME
-  CALL @nx_streqb
+  CALL @nx_script_streqb
   LD r4,r14,5
   CMP r1,r0
   JMP[NE] @nx_fn_use
@@ -1803,7 +1803,7 @@ nx_ff_l:
   JMP[EQ] @nx_ff_next
   LD r1,r6,0
   LD r2,r14,1
-  CALL @nx_streqb
+  CALL @nx_script_streqb
   LD r4,r14,2
   CMP r1,r0
   JMP[NE] @nx_ff_yes

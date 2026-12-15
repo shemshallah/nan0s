@@ -89,6 +89,8 @@ mnem:
 .word 193459144,77,33   ; INL da
 .word 193470289,78,4   ; SVC i
 .word 3484782524,79,0   ; SVCRET
+.word 2089074448,98,66   ; FLIP ai
+.word 227358829,99,801   ; LSTEP dab
 .word 2089134446,255,0   ; HALT 
 .word 0,0,0
 preds:

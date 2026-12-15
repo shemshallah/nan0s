@@ -1,8 +1,7 @@
 // kan16_a64.xa64 - NaN16 native core + boot shim for AArch64 (QEMU -M virt -kernel; raw blob entered at 0x40080000, EL1/EL2, MMU off).
 // Hand-written A64, assembled by tools/a64.awk (outer tool). Blob layout: core code padded to 0x2200, then the guest word image
 // (the same words the x86 image carries from byte 66048). r25-r27 bring-up: ops listed in the table at optab; the rest trap !O<pc>.
-// Registers: x27 console shadow (80x25 u16 at 0x43E00000), x28/x29 link regs for emit_cell/pdec, x19 guest mem base, w20 pc, x21 guest r0..r15 (u32 array), w22 flags k=2Z+L, w23 mem mask, x24 PL011, w25 pc mask,
-//            x26 op table, w8 op, w9 d, w10 a, w11 imm16, w12 b-index, w15 class nibble n, w6 payload.
+// Registers: w27 CPU index (0=BSP; APs skip timer/trap paths), x28/x29 link regs (emit_cell/pdec), x19 guest mem, w20 pc, x21 r0..r15, w22 flags, w23 mask, x24 PL011, w25 pc mask, x26 optab.
 _start:
  movz x0, #0x47F0, lsl #16
  add sp, x0, #0
@@ -25,6 +24,63 @@ fp_ready:
  str w0, [x24, #0x44]
  movz w0, #0x301
  str w0, [x24, #0x30]
+ ; Optional A64 manifest: a NANMAN1 sector at blob+0x900000 holding the
+ ; guest byte count (le32 at +12) and its SHA-256 (+16).  Dev blobs
+ ; without the magic skip verification; a present manifest that fails
+ ; prints !MAN and halts before any guest byte is copied.
+ adr x1, _start
+ movz x2, #0x90, lsl #16
+ add x1, x1, x2
+ ldr x0, [x1]
+ movz x3, #0x414E
+ movk x3, #0x4D4E, lsl #16
+ movk x3, #0x4E41, lsl #32
+ movk x3, #0x0031, lsl #48
+ cmp x0, x3
+ b.ne man_skip
+ ldr w4, [x1, #12]
+ movz w5, #0x88, lsl #16
+ cmp w4, w5
+ b.hi man_bad
+ mov x16, x1
+ adr x2, _start
+ movz x3, #0x8, lsl #16
+ add x2, x2, x3
+ bl sha256_verify
+ cbz w0, man_skip
+man_bad:
+ movz w0, #0x21
+man_bw1:
+ ldr w1, [x24, #0x18]
+ ubfx w1, w1, #5, #1
+ cbnz w1, man_bw1
+ strb w0, [x24]
+ movz w0, #0x4D
+man_bw2:
+ ldr w1, [x24, #0x18]
+ ubfx w1, w1, #5, #1
+ cbnz w1, man_bw2
+ strb w0, [x24]
+ movz w0, #0x41
+man_bw3:
+ ldr w1, [x24, #0x18]
+ ubfx w1, w1, #5, #1
+ cbnz w1, man_bw3
+ strb w0, [x24]
+ movz w0, #0x4E
+man_bw4:
+ ldr w1, [x24, #0x18]
+ ubfx w1, w1, #5, #1
+ cbnz w1, man_bw4
+ strb w0, [x24]
+ movz w0, #0x0A
+man_bw5:
+ ldr w1, [x24, #0x18]
+ ubfx w1, w1, #5, #1
+ cbnz w1, man_bw5
+ strb w0, [x24]
+ b halt
+man_skip:
  adr x1, _start
  add x1, x1, #0x80, lsl #12      ; guest at +0x80000 (Linux arm64 TEXT_OFFSET)
  movz x19, #0x4400, lsl #16
@@ -52,7 +108,8 @@ pcp:
  movz w20, #0
  movz w22, #0
  bl virt_init
- movz x27, #0x43E0, lsl #16
+ bl ap_probe
+ movz w27, #0		// CPU index: 0 on the BSP, id on APs
  movz x18, #0x43D2, lsl #16
  str wzr, [x18, #0]
  mov w0, #80
@@ -65,30 +122,45 @@ pcp:
  str w0, [x18, #16]
  str wzr, [x18, #20]
 loop:
+ cbnz w27, loop_run		// APs have no timer/kernel state
  movz x15, #0x43D3, lsl #16
  ldr w16, [x15, #0xE0]
  cbnz w16, loop_run
- ldr w16, [x15, #8]
- cbz w16, loop_run
  ldr w17, [x15, #0xE4]
  subs w17, w17, #1
  str w17, [x15, #0xE4]
  b.ne loop_run
+ ldr w16, [x15, #8]
  str w16, [x15, #0xE4]
+ cbz w16, loop_run
  b timer_vec
 loop_run:
  and w0, w20, w23
  ldr x1, [x19, x0, lsl #3]
+ ; near class (cls inlined: c = 2*Q+S over head bits 3/15, valid iff
+ ; head == 0x7FF1 + 7*Q + (S<<15)); far class likewise on rev16(lo16).
  lsr x2, x1, #48
- bl cls
- cmp w2, #3
- b.hi trap_g
+ ubfx w4, w2, #3, #1
+ lsr w5, w2, #15
+ movz w6, #0x7FF1
+ movz w7, #7
+ madd w6, w4, w7, w6
+ add w6, w6, w5, lsl #15
+ cmp w6, w2
+ b.ne trap_g
+ add w2, w5, w4, lsl #1
  lsl w15, w2, #2
  ubfx w2, w1, #0, #16
  rev16 w2, w2
- bl cls
- cmp w2, #3
- b.hi trap_g
+ ubfx w4, w2, #3, #1
+ lsr w5, w2, #15
+ movz w6, #0x7FF1
+ movz w7, #7
+ madd w6, w4, w7, w6
+ add w6, w6, w5, lsl #15
+ cmp w6, w2
+ b.ne trap_g
+ add w2, w5, w4, lsl #1
  orr w15, w15, w2
  ubfx x6, x1, #16, #32
  lsr w8, w6, #24
@@ -110,7 +182,7 @@ loop_run:
  b.lo op_pred
  cmp w8, #0x60
  b.lo op_pred
- cmp w8, #0x62
+ cmp w8, #0x64
  b.hs trap_o
  b op_pred
 op_low:
@@ -271,15 +343,11 @@ h_st:
  cbnz w16, st_bank
  and w13, w13, w23
  ldr w2, [x21, x9, lsl #2]
- ; Replace only the payload: the destination word keeps its class heads,
- ; exactly like the gold core (which stores 4 bytes at word+2).
- ldr x1, [x19, x13, lsl #3]
- movz x3, #0xFFFF
- movk x3, #0xFFFF, lsl #16
- lsl x3, x3, #16
- bic x1, x1, x3
+ ; Gold ST writes a full class-10 (+q/+q) word (putw class 10), not a
+ ; payload-only update: the destination heads are rewritten to +q/+q.
+ movz x1, #0x7FF8, lsl #48
+ movk x1, #0xF87F
  lsl x2, x2, #16
- and x2, x2, x3
  orr x1, x1, x2
  str x1, [x19, x13, lsl #3]
  b loop
@@ -292,13 +360,9 @@ st_bank:
  lsl w16, w16, #26
  add x16, x19, x16
  ldr w2, [x21, x9, lsl #2]
- ldr x1, [x16, x13, lsl #3]
- movz x3, #0xFFFF
- movk x3, #0xFFFF, lsl #16
- lsl x3, x3, #16
- bic x1, x1, x3
+ movz x1, #0x7FF8, lsl #48
+ movk x1, #0xF87F
  lsl x2, x2, #16
- and x2, x2, x3
  orr x1, x1, x2
  str x1, [x16, x13, lsl #3]
  b loop
@@ -340,6 +404,99 @@ h_bswapm:
  ldr x1, [x19, x13, lsl #3]
  rev x1, x1
  str x1, [x19, x13, lsl #3]
+ b loop
+// FLIP: header-only face swap (n -> rot2(n)), payload untouched; invalid unchanged.
+h_flip:
+ ldr w13, [x21, x10, lsl #2]
+ add w13, w13, w11
+ and w13, w13, w23
+ ldr x1, [x19, x13, lsl #3]
+ lsr x2, x1, #48
+ ubfx w4, w2, #3, #1
+ lsr w5, w2, #15
+ movz w6, #0x7FF1
+ movz w7, #7
+ madd w6, w4, w7, w6
+ add w6, w6, w5, lsl #15
+ cmp w6, w2
+ b.ne flip_bad
+ add w14, w5, w4, lsl #1
+ ubfx w2, x1, #0, #16
+ rev16 w2, w2
+ ubfx w4, w2, #3, #1
+ lsr w5, w2, #15
+ movz w6, #0x7FF1
+ movz w7, #7
+ madd w6, w4, w7, w6
+ add w6, w6, w5, lsl #15
+ cmp w6, w2
+ b.ne flip_bad
+ add w16, w5, w4, lsl #1
+ mov w2, w16
+ ubfx w4, w2, #1, #1
+ ubfx w5, w2, #0, #1
+ movz w6, #0x7FF1
+ movz w7, #7
+ madd w6, w4, w7, w6
+ add w2, w6, w5, lsl #15
+ lsl x17, x2, #48
+ mov w2, w14
+ ubfx w4, w2, #1, #1
+ ubfx w5, w2, #0, #1
+ movz w6, #0x7FF1
+ movz w7, #7
+ madd w6, w4, w7, w6
+ add w2, w6, w5, lsl #15
+ rev16 w2, w2
+ orr x17, x17, x2
+ ubfx x1, x1, #16, #32
+ lsl x1, x1, #16
+ orr x1, x1, x17
+ str x1, [x19, x13, lsl #3]
+ b loop
+flip_bad:
+ b loop
+// LSTEP d,a,b: n = class of mem[r[a]], k = r[b] & 3, r[d] = (n >> k) & 1.
+h_lstep:
+ ldr w13, [x21, x10, lsl #2]
+ and w13, w13, w23
+ ldr x1, [x19, x13, lsl #3]
+ lsr x2, x1, #48
+ ubfx w4, w2, #3, #1
+ lsr w5, w2, #15
+ movz w6, #0x7FF1
+ movz w7, #7
+ madd w6, w4, w7, w6
+ add w6, w6, w5, lsl #15
+ cmp w6, w2
+ b.ne lstep_bad
+ add w2, w5, w4, lsl #1
+ lsl w14, w2, #2
+ ubfx w2, x1, #0, #16
+ rev16 w2, w2
+ ubfx w4, w2, #3, #1
+ lsr w5, w2, #15
+ movz w6, #0x7FF1
+ movz w7, #7
+ madd w6, w4, w7, w6
+ add w6, w6, w5, lsl #15
+ cmp w6, w2
+ b.ne lstep_bad
+ add w2, w5, w4, lsl #1
+ orr w14, w14, w2
+ ldr w13, [x21, x12, lsl #2]
+ ubfx w13, w13, #0, #2
+ lsr w14, w14, w13
+ ubfx w14, w14, #0, #1
+ str w14, [x21, x9, lsl #2]
+ cmp w14, #0
+ cset w22, eq
+ lsl w22, w22, #1
+ b loop
+lstep_bad:
+ mov w14, #0
+ str w14, [x21, x9, lsl #2]
+ mov w22, #2
  b loop
 h_putc:
  ldr w13, [x21, x9, lsl #2]
@@ -394,14 +551,9 @@ sts_have:
  add w13, w11, w14
  and w13, w13, w23
  ldr w16, [x21, x9, lsl #2]
- ubfx w14, w11, #0, #4
- ubfx w2, w14, #2, #2
- bl mkhead
- lsl x17, x2, #48
- ubfx w2, w14, #0, #2
- bl mkhead
- rev16 w2, w2
- orr x17, x17, x2
+ ; Gold STS writes a full class-10 word (putw class 10), like ST.
+ movz x17, #0x7FF8, lsl #48
+ movk x17, #0xF87F
  orr x17, x17, x16, lsl #16
  str x17, [x19, x13, lsl #3]
  b loop
@@ -411,15 +563,26 @@ h_ldn:
  and w13, w13, w23
  ldr x1, [x19, x13, lsl #3]
  lsr x2, x1, #48
- bl cls
- mov w16, w2
- ubfx w2, w1, #0, #16
+ ubfx w4, w2, #3, #1
+ lsr w5, w2, #15
+ movz w6, #0x7FF1
+ movz w7, #7
+ madd w6, w4, w7, w6
+ add w6, w6, w5, lsl #15
+ cmp w6, w2
+ b.ne ldn_bad
+ add w16, w5, w4, lsl #1
+ ubfx w2, x1, #0, #16
  rev16 w2, w2
- bl cls
- cmp w16, #3
- b.hi ldn_bad
- cmp w2, #3
- b.hi ldn_bad
+ ubfx w4, w2, #3, #1
+ lsr w5, w2, #15
+ movz w6, #0x7FF1
+ movz w7, #7
+ madd w6, w4, w7, w6
+ add w6, w6, w5, lsl #15
+ cmp w6, w2
+ b.ne ldn_bad
+ add w2, w5, w4, lsl #1
  lsl w16, w16, #2
  orr w2, w2, w16
  str w2, [x21, x9, lsl #2]
@@ -516,14 +679,11 @@ h_stb:
  ubfx w6, w6, #0, #8
  lsl w6, w6, w4
  orr w1, w1, w6
- ; keep the destination word's heads (payload-only update, as in gold)
- ldr x7, [x19, x3, lsl #3]
- movz x8, #0xFFFF
- movk x8, #0xFFFF, lsl #16
- lsl x8, x8, #16
- bic x7, x7, x8
+ ; Gold STB then writes a full class-10 word (putw class 10), rewriting
+ ; the destination heads to +q/+q (payload byte already merged above).
+ movz x7, #0x7FF8, lsl #48
+ movk x7, #0xF87F
  lsl x1, x1, #16
- and x1, x1, x8
  orr x7, x7, x1
  str x7, [x19, x3, lsl #3]
  b loop
@@ -584,10 +744,11 @@ h_vpoke:
  cmp w13, #2000
  b.hs loop
  ubfx w14, w14, #0, #16
- ldrh w2, [x27, x13, lsl #1]
+ movz x3, #0x43E0, lsl #16
+ ldrh w2, [x3, x13, lsl #1]
  cmp w14, w2
  b.eq loop
- strh w14, [x27, x13, lsl #1]
+ strh w14, [x3, x13, lsl #1]
  bl emit_cell
  b loop
 vp_gfx:
@@ -604,7 +765,8 @@ h_vpeek:
  cbnz w2, vpk_gfx
  cmp w13, #2000
  b.hs loop
- ldrh w2, [x27, x13, lsl #1]
+ movz x3, #0x43E0, lsl #16
+ ldrh w2, [x3, x13, lsl #1]
  str w2, [x21, x9, lsl #2]
  b loop
 vpk_gfx:
@@ -645,8 +807,9 @@ h_dispset:
  str w2, [x18, #8]
  movz x3, #0
  movz w2, #0
+ movz x4, #0x43E0, lsl #16
 ds1:
- str x3, [x27, x2, lsl #3]
+ str x3, [x4, x2, lsl #3]
  add w2, w2, #1
  cmp w2, #500
  b.lo ds1
@@ -836,6 +999,11 @@ h_fbcopy:
  ldr w15, [x21, x12, lsl #2]
  add w14, w14, w13
  add w15, w15, w13
+ movz w16, #3
+ and w17, w14, w16
+ cbnz w17, fc_bytes
+ and w17, w15, w16
+ cbnz w17, fc_bytes
  lsr w16, w2, #2
  cbz w16, fc_tail
 fc_d:
@@ -853,6 +1021,12 @@ fc_b:
  subs w16, w16, #1
  b.ne fc_b
  b loop
+fc_bytes:
+ ldrb w17, [x15], #1
+ strb w17, [x14], #1
+ subs w2, w2, #1
+ b.ne fc_bytes
+ b loop
 // FBFILL d,a,b: fill r[d] bytes at framebuffer offset a with (b & 0xFF).
 h_fbfill:
  ldr w2, [x21, x9, lsl #2]
@@ -863,6 +1037,9 @@ h_fbfill:
  ldr w13, [x18, #16]
  ldr w14, [x21, x10, lsl #2]
  add w14, w14, w13
+ movz w16, #3
+ and w16, w14, w16
+ cbnz w16, ff_bytes
  lsr w16, w2, #2
  cbz w16, ff_tail
 ff_d:
@@ -877,6 +1054,13 @@ ff_b:
  strb w3, [x14], #1
  subs w16, w16, #1
  b.ne ff_b
+ b loop
+ff_bytes:
+ cbz w2, loop
+ff_bl:
+ strb w3, [x14], #1
+ subs w2, w2, #1
+ b.ne ff_bl
  b loop
 
 h_vzero:
@@ -1328,13 +1512,20 @@ pi_notata:
  add w16, w17, #0x1A
  cmp w13, w16
  b.hs port_in_zero
- ; AP bitmap (0x4E0E) and CPU count (0x4E0F) are 1 on a single-core A64.
+ ; AP bitmap (0x4E0E) and CPU count (0x4E0F) from the PSCI probe
+ ; (state+0x150 = count, state+0x154 = bitmap; see ap_probe).
  movz w2, #0x4E0E
  cmp w13, w2
- b.eq port_in_one
+ b.ne port_in_c16
+ ldr w14, [x15, #0x154]
+ b port_in_store
+port_in_c16:
  movz w2, #0x4E0F
  cmp w13, w2
- b.eq port_in_one
+ b.ne port_in_norm
+ ldr w14, [x15, #0x150]
+ b port_in_store
+port_in_norm:
  sub w13, w13, w17
  lsl w13, w13, #2
  add x15, x15, x13
@@ -1360,6 +1551,18 @@ h_outl:
  add w16, w17, #0x1A
  cmp w13, w16
  b.hs outl_done
+ movz w2, #0x4E0B
+ cmp w13, w2
+ b.eq kabi_cas
+ movz w2, #0x4E0C
+ cmp w13, w2
+ b.eq kabi_fadd
+ movz w2, #0x4E0D
+ cmp w13, w2
+ b.eq kabi_fence
+ movz w2, #0x4E10
+ cmp w13, w2
+ b.eq kabi_aprun
  movz w2, #0x4E02
  cmp w13, w2
  b.ne outl_store
@@ -1385,13 +1588,19 @@ h_inl:
  add w16, w17, #0x1A
  cmp w13, w16
  b.hs inl_zero
- ; AP bitmap/CPU count read 1 on a single-core A64; other slots are storage.
+ ; AP bitmap (0x4E0E) / CPU count (0x4E0F) from the PSCI probe cells.
  movz w2, #0x4E0E
  cmp w13, w2
- b.eq inl_one
+ b.ne inl_c16
+ ldr w14, [x15, #0x154]
+ b inl_store
+inl_c16:
  movz w2, #0x4E0F
  cmp w13, w2
- b.eq inl_one
+ b.ne inl_norm
+ ldr w14, [x15, #0x150]
+ b inl_store
+inl_norm:
  sub w13, w13, w17
  lsl w13, w13, #2
  add x15, x15, x13
@@ -1406,8 +1615,115 @@ inl_store:
  str w14, [x21, x9, lsl #2]
  b loop
 
+; nansmp atomics.  Guest words are 8-byte slots with payload bits 16..47.
+; LSR (not UBFX #32) keeps the W-form op encodable by a64asm.
+kabi_cas:
+ and w16, w14, w23
+ ldr x1, [x19, x16, lsl #3]
+ lsr x6, x1, #16
+ add w16, w14, #1
+ and w16, w16, w23
+ ldr x2, [x19, x16, lsl #3]
+ lsr w7, x2, #16
+ add w16, w14, #2
+ and w16, w16, w23
+ ldr x3, [x19, x16, lsl #3]
+ lsr w8, x3, #16
+ and w6, w6, w23
+ add x4, x19, x6, lsl #3
+kabi_cas_retry:
+ .word 0xC85FFC81          // ldaxr x1,[x4]
+ lsr w9, x1, #16
+ cmp w9, w7
+ b.ne kabi_cas_out
+ movz x5, #0xFFFF
+ movk x5, #0xFFFF, lsl #16
+ lsl x5, x5, #16
+ bic x1, x1, x5
+ lsl x2, w8, #16
+ orr x1, x1, x2
+ .word 0xC80AFC81          // stlxr w10,x1,[x4]
+ cbnz w10, kabi_cas_retry
+kabi_cas_out:
+ str w9, [x15, #0x2C]
+ b outl_done
+kabi_fadd:
+ and w16, w14, w23
+ ldr x1, [x19, x16, lsl #3]
+ lsr x6, x1, #16
+ add w16, w14, #1
+ and w16, w16, w23
+ ldr x2, [x19, x16, lsl #3]
+ lsr w7, x2, #16
+ and w6, w6, w23
+ add x4, x19, x6, lsl #3
+kabi_fadd_retry:
+ .word 0xC85FFC81          // ldaxr x1,[x4]
+ lsr w9, x1, #16
+ add w8, w9, w7
+ movz x5, #0xFFFF
+ movk x5, #0xFFFF, lsl #16
+ lsl x5, x5, #16
+ bic x1, x1, x5
+ lsl x2, w8, #16
+ orr x1, x1, x2
+ .word 0xC80AFC81          // stlxr w10,x1,[x4]
+ cbnz w10, kabi_fadd_retry
+ str w9, [x15, #0x30]
+ b outl_done
+kabi_fence:
+ .word 0xD5033BBF          // dmb ish
+ str wzr, [x15, #0x34]
+ b outl_done
+; OUTL 0x4E10: dispatch a self-contained guest task to an AP.  w14 =
+; word address of {ap, pc, sp, status}; the AP's interpreter state is
+; private (own register file at 0x42002000+id*0x100), so the task must
+; avoid shared-kernel services (SVC/SVCRET trap to a parked 0xFF
+; status; HALT finishes with 0).  On completion descriptor+3 holds the
+; status payload and control+8 the raw status.
+kabi_aprun:
+ and w16, w14, w23
+ ldr x1, [x19, x16, lsl #3]
+ lsr w2, x1, #16		// ap id
+ cmp w2, #8
+ b.hs apr_bad
+ ldr w3, [x15, #0x154]		// AP bitmap from the PSCI probe
+ movz w4, #1
+ lsl w4, w4, w2
+ and w4, w4, w3
+ cbz w4, apr_bad
+ add w5, w16, #1
+ and w5, w5, w23
+ ldr x1, [x19, x5, lsl #3]
+ lsr w6, x1, #16		// guest pc
+ movz x9, #0x4200, lsl #16
+ movz x10, #0x1000
+ add x9, x9, x10
+ lsl w11, w2, #8
+ add x9, x9, x11
+ str w6, [x9, #4]
+ and w12, w16, w23
+ str w12, [x9, #12]		// descriptor address
+ str wzr, [x9, #8]
+ movz w12, #1
+ str w12, [x9, #0]		// release the AP
+ b loop
+apr_bad:
+ add w5, w16, #3
+ and w5, w5, w23
+ lsl x5, x5, #3
+ add x5, x19, x5
+ movz x6, #0x7FF8, lsl #48
+ movk x6, #0xF87F
+ movz w7, #0xFF
+ mov w8, w7
+ orr x6, x6, x8, lsl #16
+ str x6, [x5]
+ b loop
+
 ; SVC imm: deliver a trap to the configured kernel entry.
 h_svc:
+ cbnz w27, ap_task_trap	// SVC unsupported on AP guest tasks
  movz x15, #0x43D3, lsl #16
  ldr w14, [x15]
  movz w16, #0xFFFF
@@ -1510,6 +1826,7 @@ timer_vec:
 
 ; SVCRET: restore the trap frame saved by SVC.
 h_svcret:
+ cbnz w27, ap_task_trap	// SVCRET unsupported on AP guest tasks
  movz x15, #0x43D3, lsl #16
  ldr w14, [x15, #0xE0]
  cbz w14, svcret_bad
@@ -1571,6 +1888,305 @@ fw_get:
  ubfx w16, w0, #0, #32
  ret
 
+; sha256_verify: x2=bytes, w4=len, x16=manifest ptr -> w0=0 ok, 1 bad.
+; H at state+0x120, W at state+0x140, tail block at state+0x240, saved
+; length at state+0x2C0.  Preserves x16 (manifest), x24 (UART) and sp.
+sha256_verify:
+ sub sp, sp, #16
+ str x30, [sp]
+ movz x15, #0x43D3, lsl #16
+ str w4, [x15, #0x2C0]
+ mov x0, x2
+ ubfx x1, x4, #0, #32
+ movz w2, #0xE667
+ movk w2, #0x6A09, lsl #16
+ str w2, [x15, #0x120]
+ movz w2, #0xAE85
+ movk w2, #0xBB67, lsl #16
+ str w2, [x15, #0x124]
+ movz w2, #0xF372
+ movk w2, #0x3C6E, lsl #16
+ str w2, [x15, #0x128]
+ movz w2, #0xF53A
+ movk w2, #0xA54F, lsl #16
+ str w2, [x15, #0x12C]
+ movz w2, #0x527F
+ movk w2, #0x510E, lsl #16
+ str w2, [x15, #0x130]
+ movz w2, #0x688C
+ movk w2, #0x9B05, lsl #16
+ str w2, [x15, #0x134]
+ movz w2, #0xD9AB
+ movk w2, #0x1F83, lsl #16
+ str w2, [x15, #0x138]
+ movz w2, #0xCD19
+ movk w2, #0x5BE0, lsl #16
+ str w2, [x15, #0x13C]
+sha_blk_l:
+ cmp x1, #64
+ b.lo sha_tail
+ bl sha_block
+ add x0, x0, #64
+ sub x1, x1, #64
+ b sha_blk_l
+sha_tail2:
+; two-block padding: copy tail, 0x80, zeros to 64, compress, then a
+; zero block whose last word is the bit length (rem was >= 56)
+ add x3, x15, #0x240
+ mov x4, x3
+sha_t2c:
+ ldrb w6, [x0], #1
+ strb w6, [x4], #1
+ subs x1, x1, #1
+ b.ne sha_t2c
+ movz w6, #128
+ strb w6, [x4], #1
+sha_t2z:
+ sub x5, x4, x3
+ cmp x5, #64
+ b.hs sha_t2d
+ strb wzr, [x4], #1
+ b sha_t2z
+sha_t2d:
+ mov x0, x3
+ bl sha_block
+ add x3, x15, #0x240
+ mov x4, x3
+sha_t2z2:
+ sub x5, x4, x3
+ cmp x5, #64
+ b.hs sha_t2d2
+ strb wzr, [x4], #1
+ b sha_t2z2
+sha_t2d2:
+ ldr w0, [x15, #0x2C0]
+ lsl w0, w0, #3
+ rev w0, w0
+ str w0, [x3, #60]
+ mov x0, x3
+ bl sha_block
+ b sha_cmp
+sha_tail:
+ cmp x1, #56
+ b.hs sha_tail2
+ add x3, x15, #0x240
+ mov x4, x3
+ cmp x1, #0
+ b.eq sha_tz
+sha_tc:
+ ldrb w6, [x0], #1
+ strb w6, [x4], #1
+ subs x1, x1, #1
+ b.ne sha_tc
+sha_tz:
+ movz w6, #128
+ strb w6, [x4], #1
+sha_tz_l:
+ sub x5, x4, x3
+ cmp x5, #56
+ b.hs sha_tdone
+ strb wzr, [x4], #1
+ b sha_tz_l
+sha_tdone:
+ str wzr, [x3, #56]
+ ldr w0, [x15, #0x2C0]
+ lsl w0, w0, #3
+ rev w0, w0
+ str w0, [x3, #60]
+ mov x0, x3
+ bl sha_block
+sha_cmp:
+ movz x4, #0
+sha_cmp_l:
+ cmp x4, #8
+ b.hs sha_ok
+ lsl x5, x4, #2
+ add x6, x15, x5
+ ldr w0, [x6, #0x120]
+ add x6, x16, x5
+ ldr w1, [x6, #16]
+ rev w1, w1
+ cmp w0, w1
+ b.ne sha_bad
+ add x4, x4, #1
+ b sha_cmp_l
+sha_ok:
+ movz w0, #0
+ ldr x30, [sp]
+ add sp, sp, #16
+ ret
+sha_bad:
+ movz w0, #1
+ ldr x30, [sp]
+ add sp, sp, #16
+ ret
+; sha_block: x0=64-byte block, x15=state base.  Clobbers w2-w14,x3-x6.
+sha_block:
+ movz x4, #0
+sha_w1:
+ lsl x5, x4, #2
+ add x6, x0, x5
+ ldr w3, [x6]
+ rev w3, w3
+ add x6, x15, x5
+ str w3, [x6, #0x140]
+ add x4, x4, #1
+ cmp x4, #16
+ b.lo sha_w1
+sha_w2:
+ cmp x4, #64
+ b.hs sha_rnds
+ sub x5, x4, #15
+ lsl x5, x5, #2
+ add x6, x15, x5
+ ldr w13, [x6, #0x140]
+ mov w8, w13
+ lsr w6, w13, #7
+ lsl w7, w13, #25
+ orr w6, w6, w7
+ lsr w7, w8, #18
+ lsl w5, w8, #14
+ orr w7, w7, w5
+ eor w13, w6, w7
+ lsr w6, w8, #3
+ eor w13, w13, w6
+ sub x5, x4, #2
+ lsl x5, x5, #2
+ add x6, x15, x5
+ ldr w14, [x6, #0x140]
+ mov w8, w14
+ lsr w6, w14, #17
+ lsl w7, w14, #15
+ orr w6, w6, w7
+ lsr w7, w8, #19
+ lsl w5, w8, #13
+ orr w7, w7, w5
+ eor w14, w6, w7
+ lsr w6, w8, #10
+ eor w14, w14, w6
+ sub x5, x4, #16
+ lsl x5, x5, #2
+ add x6, x15, x5
+ ldr w6, [x6, #0x140]
+ add w14, w14, w6
+ sub x5, x4, #7
+ lsl x5, x5, #2
+ add x6, x15, x5
+ ldr w6, [x6, #0x140]
+ add w14, w14, w6
+ add w14, w14, w13
+ lsl x5, x4, #2
+ add x6, x15, x5
+ str w14, [x6, #0x140]
+ add x4, x4, #1
+ b sha_w2
+sha_rnds:
+ ldr w5, [x15, #0x120]
+ ldr w6, [x15, #0x124]
+ ldr w7, [x15, #0x128]
+ ldr w8, [x15, #0x12C]
+ ldr w9, [x15, #0x130]
+ ldr w10, [x15, #0x134]
+ ldr w11, [x15, #0x138]
+ ldr w12, [x15, #0x13C]
+ adr x3, sha_k
+ movz x4, #0
+sha_rnd_l:
+ lsr w13, w9, #6
+ lsl w14, w9, #26
+ orr w13, w13, w14
+ lsr w14, w9, #11
+ lsl w2, w9, #21
+ orr w14, w14, w2
+ eor w13, w13, w14
+ lsr w14, w9, #25
+ lsl w2, w9, #7
+ orr w14, w14, w2
+ eor w13, w13, w14
+ and w14, w9, w10
+ mvn w2, w9
+ and w2, w2, w11
+ orr w14, w14, w2
+ add w13, w13, w14
+ adr x3, sha_k
+ ldr w14, [x3, x4, lsl #2]
+ add w13, w13, w14
+ lsl x2, x4, #2
+ add x2, x15, x2
+ ldr w14, [x2, #0x140]
+ add w13, w13, w14
+ add w13, w13, w12
+ lsr w14, w5, #2
+ lsl w2, w5, #30
+ orr w14, w14, w2
+ lsr w2, w5, #13
+ lsl w3, w5, #19
+ orr w2, w2, w3
+ eor w14, w14, w2
+ lsr w2, w5, #22
+ lsl w3, w5, #10
+ orr w2, w2, w3
+ eor w14, w14, w2
+ and w2, w5, w6
+ and w3, w5, w7
+ eor w2, w2, w3
+ and w3, w6, w7
+ eor w2, w2, w3
+ add w14, w14, w2
+ mov w12, w11
+ mov w11, w10
+ mov w10, w9
+ add w9, w8, w13
+ mov w8, w7
+ mov w7, w6
+ mov w6, w5
+ add w5, w13, w14
+ add x4, x4, #1
+ cmp x4, #64
+ b.lo sha_rnd_l
+ ldr w2, [x15, #0x120]
+ add w2, w2, w5
+ str w2, [x15, #0x120]
+ ldr w2, [x15, #0x124]
+ add w2, w2, w6
+ str w2, [x15, #0x124]
+ ldr w2, [x15, #0x128]
+ add w2, w2, w7
+ str w2, [x15, #0x128]
+ ldr w2, [x15, #0x12C]
+ add w2, w2, w8
+ str w2, [x15, #0x12C]
+ ldr w2, [x15, #0x130]
+ add w2, w2, w9
+ str w2, [x15, #0x130]
+ ldr w2, [x15, #0x134]
+ add w2, w2, w10
+ str w2, [x15, #0x134]
+ ldr w2, [x15, #0x138]
+ add w2, w2, w11
+ str w2, [x15, #0x138]
+ ldr w2, [x15, #0x13C]
+ add w2, w2, w12
+ str w2, [x15, #0x13C]
+ ret
+sha_k:
+ .word 0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5
+ .word 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5
+ .word 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3
+ .word 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174
+ .word 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc
+ .word 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da
+ .word 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7
+ .word 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967
+ .word 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13
+ .word 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85
+ .word 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3
+ .word 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070
+ .word 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5
+ .word 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3
+ .word 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208
+ .word 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+
 ; CPUID d,a,b: machine/leaf query.  Same NaN leaf contract as the other cores.
 ; RDTSC d,a: A=0 low counter, else high.  Monotonic guest step counter.
 h_rdtsc:
@@ -1588,6 +2204,8 @@ h_cpuid:
  ldr w13, [x21, x10, lsl #2]
  ldr w14, [x21, x12, lsl #2]
  movz x15, #0x43D2, lsl #16
+ movz w16, #0x3000
+ add x15, x15, x16
  str wzr, [x15, #0]
  str wzr, [x15, #4]
  str wzr, [x15, #8]
@@ -1597,12 +2215,17 @@ h_cpuid:
  cmp w13, w16
  b.ne cpuid_other
  str w23, [x15, #0]
- add w16, w23, #1
+ ; Usable guest words: RAM ends at 0x60000000 on -m 512M and the guest base
+ ; is 0x44000000, so 0x1C000000 bytes / 8 = 0x03800000 words.  The address
+ ; mask above stays 0x3FFFFFF; the guest must not allocate the unmapped tail.
+ movz w16, #0x0000
+ movk w16, #0x0380, lsl #16
  str w16, [x15, #4]
  movz w16, #0x0001
  movk w16, #0x4E16, lsl #16
  str w16, [x15, #8]
- add w16, w23, #1
+ movz w16, #0x0000
+ movk w16, #0x0380, lsl #16
  lsl w16, w16, #2
  str w16, [x15, #12]
  b cpuid_sel
@@ -1793,7 +2416,7 @@ flog_main:
  movz w18, #0x0000
  movk w18, #0x3F80, lsl #16
  orr w17, w17, w18
- .word 0x1E2701A0          ; fmov s0,w17 (f in [1,2))
+ .word 0x1E270220          ; fmov s0,w17 (f in [1,2))
  ; if f > sqrt2: f *= 0.5, e++
  movz w2, #0x04F3
  movk w2, #0x3FB5, lsl #16
@@ -1920,11 +2543,16 @@ he_f:
 he_do:
  .word 0xD5033B9F
  .word 0xD5033FDF
+ sub sp, sp, #16
+ str x18, [sp]
  add x0, x15, #0
  blr x0
+ ldr x18, [sp]
+ add sp, sp, #16
  b loop
 
 halt:
+ cbnz w27, ap_task_ok	// AP task halted normally
  ; QEMU semihosting SYS_EXIT (ADP_Stopped_ApplicationExit); a real board
  ; replaces this with its poweroff path.
  movz x0, #0x18
@@ -1933,6 +2561,35 @@ halt:
  .word 0xD45E0000
  wfi
  b halt
+; ---- AP task completion: publish status, flag the descriptor, park.
+; Control block (0x42001000 + id*0x100): +0 cmd, +4 pc, +8 status,
+; +12 descriptor word address.  The guest polls descriptor+3.
+ap_task_ok:
+ movz w0, #1		// 1 = completed; the guest polls descriptor+3
+ b ap_task_done
+ap_task_trap:
+ movz w0, #0xFF		// SVC/SVCRET unsupported on AP tasks
+ap_task_done:
+ movz x1, #0x4200, lsl #16
+ movz x2, #0x1000
+ add x1, x1, x2
+ lsl w2, w27, #8
+ add x1, x1, x2
+ str w0, [x1, #8]
+ ldr w3, [x1, #12]
+ cbz w3, ap_task_park
+ and x3, x3, x23
+ lsl x3, x3, #3
+ add x3, x19, x3
+ movz x4, #0x7FF8, lsl #48
+ movk x4, #0xF87F
+ mov w5, w0
+ orr x4, x4, x5, lsl #16
+ str x4, [x3, #24]		// descriptor+3 = status
+ap_task_park:
+ .word 0xD503205F
+ b ap_task_park
+
 uart_c:
  ldr w14, [x24, #0x18]
  ubfx w14, w14, #5, #1
@@ -1986,6 +2643,141 @@ th_o:
 //                    0x10C PIO word index.
 // Core buffers below the guest image: 0x43C00000 desc, +0x100 avail,
 // +0x200 used, +0x300 request header, +0x400 data sector, +0x800 status.
+; ap_probe: release secondary CPUs with PSCI CPU_ON (via HVC: this
+; core enters at EL1 under QEMU -kernel, where SMC traps to EL1 but
+; HVC reaches the virtualization PSCI service) into the park
+; trampoline at 0x42000000, publish CPU count (state+0x150) and AP
+; bitmap (state+0x154) for ports 0x4E0F/0x4E0E.  QEMU -M virt ids are
+; contiguous Aff0 values, so probing stops at the first failure.  APs
+; write their id to mailbox[id] and park in wfe; running guest code on
+; the APs is a follow-up (the guest interpreter stays on the BSP).
+ap_probe:
+ ; Resolve the absolute addresses the copied trampoline jumps to and
+ ; patch them into its in-image slots (the copy carries the values).
+ adr x9, optab
+ adr x3, ap_slots
+ str x9, [x3, #0]
+ adr x10, loop_run
+ str x10, [x3, #8]
+ ; Zero the 4 KiB AP control area (cmd/pc/status/desc blocks at
+ ; +0x1000 and per-AP register arrays at +0x2000) before releasing
+ ; any CPU: a released AP must see cmd=0 and park.
+ movz x1, #0x4200, lsl #16
+ movz x2, #0x1000
+ add x1, x1, x2
+ movz w2, #0x1000
+ap_zero:
+ str wzr, [x1, #0]
+ add x1, x1, #4
+ subs w2, w2, #4
+ b.ne ap_zero
+ adr x1, ap_tramp
+ adr x2, ap_tramp_end
+ sub x2, x2, x1
+ lsr x2, x2, #2
+ movz x3, #0x4200, lsl #16
+ap_cp:
+ cbz x2, ap_cp_d
+ ldr w4, [x1], #4
+ str w4, [x3], #4
+ sub x2, x2, #1
+ b ap_cp
+ap_cp_d:
+ .word 0xD5033BBF
+ .word 0xD508711F
+ movz x15, #0x43D3, lsl #16
+ movz w4, #1
+ movz w5, #1
+ movz w6, #1
+ap_try:
+ cmp w6, #8
+ b.hs ap_done
+ movz x0, #3
+ movk x0, #0xC400, lsl #16
+ mov w10, w6
+ mov x1, x6
+ movz x2, #0x4200, lsl #16
+ mov x3, x6
+ .word 0xD4000002
+ mov x6, x10
+ cbz w0, ap_ok
+ b ap_done
+ap_ok:
+ movz x7, #0x4200, lsl #16
+ movz x9, #0x3000
+ add x7, x7, x9
+ movz x8, #0x10, lsl #16
+ lsl x9, x6, #2
+ add x7, x7, x9
+ap_poll_l:
+ ldr w11, [x7]
+ cbnz w11, ap_seen
+ subs w8, w8, #1
+ b.ne ap_poll_l
+ap_seen:
+ add w4, w4, #1
+ movz w7, #1
+ lsl w7, w7, w6
+ orr w5, w5, w7
+ add w6, w6, #1
+ b ap_try
+ap_done:
+ str w4, [x15, #0x150]
+ str w5, [x15, #0x154]
+ ret
+ .align 3
+ap_tramp:
+ .word 0xD53800A0		// mrs x0, mpidr_el1
+ movz x2, #0xFFF
+ and x0, x0, x2
+ movz x1, #0x4200, lsl #16
+ movz x2, #0x3000
+ add x1, x1, x2
+ str w0, [x1, x0, lsl #2]	// mailbox[id] = id (0x42003000+)
+ mov w27, w0			// CPU index for the interpreter
+ap_wait:
+ movz x3, #0x4200, lsl #16
+ movz x4, #0x1000
+ add x3, x3, x4
+ lsl w5, w27, #8
+ add x3, x3, x5
+ ldr w6, [x3, #0]		// cmd
+ cbz w6, ap_idle
+ ldr w20, [x3, #4]		// guest pc
+ movz x7, #0x4200, lsl #16
+ movz x4, #0x2000
+ add x7, x7, x4
+ add x7, x7, x5			// this AP's guest register file
+ movz x8, #0
+ str x8, [x7, #0]
+ str x8, [x7, #8]
+ str x8, [x7, #16]
+ str x8, [x7, #24]
+ str x8, [x7, #32]
+ str x8, [x7, #40]
+ str x8, [x7, #48]
+ str x8, [x7, #56]
+ movz w8, #1
+ str w8, [x7, #52]		// r13 = 1
+ mov x21, x7
+ movz x19, #0x4400, lsl #16	// guest memory
+ movz w22, #0
+ movz w23, #0x3FF, lsl #16
+ movk w23, #0xFFFF
+ movz x24, #0x0900, lsl #16	// PL011 (console ops on APs)
+ movz w25, #0xFF, lsl #16
+ movk w25, #0xFFFF
+ adr x9, ap_slots
+ ldr x26, [x9, #0]		// optab
+ ldr x10, [x9, #8]		// loop_run
+ br x10
+ap_idle:
+ b ap_wait			// poll: a WFE would sleep through the cmd store
+ .align 3			// ap_slots must be 8-byte aligned (image + copy)
+ap_slots:
+ .word 0,0			// optab (patched by ap_probe; copied)
+ .word 0,0			// loop_run (patched by ap_probe; copied)
+ap_tramp_end:
 virt_init:
  movz x1, #0x0A00, lsl #16
  mov w3, #32
@@ -2082,9 +2874,9 @@ virt_req:
  cbz w7, vr_out
  movz x8, #0x43C0, lsl #16
  str w1, [x8, #0x3000]
- str wzr, [x8, #0x304]
- str w0, [x8, #0x308]
- str wzr, [x8, #0x30C]
+ str wzr, [x8, #0x3004]
+ str w0, [x8, #0x3008]
+ str wzr, [x8, #0x300C]
  movz w10, #0x3000
  add w10, w8, w10
  str w10, [x8, #0]
@@ -2170,6 +2962,7 @@ ao_l0:
  movz x6, #0x43D3, lsl #16
  ldr w3, [x6, #0x100]
  mov w4, #0xFF00
+ movk w4, #0xFFFF, lsl #16
  and w3, w3, w4
  mov w4, #255
  and w14, w14, w4
@@ -2180,7 +2973,7 @@ ao_l1:
  movz x6, #0x43D3, lsl #16
  ldr w3, [x6, #0x100]
  movz w4, #0x00FF
- movk w4, #0xFF, lsl #16
+ movk w4, #0xFFFF, lsl #16
  and w3, w3, w4
  mov w4, #255
  and w14, w14, w4
@@ -2191,8 +2984,8 @@ ao_l1:
 ao_l2:
  movz x6, #0x43D3, lsl #16
  ldr w3, [x6, #0x100]
- mov w4, #255
- movk w4, #0xFF, lsl #16
+ mov w4, #0xFFFF
+ movk w4, #0xFF00, lsl #16
  and w3, w3, w4
  mov w4, #255
  and w14, w14, w4
@@ -2203,11 +2996,9 @@ ao_l2:
 ao_drv:
  movz x6, #0x43D3, lsl #16
  ldr w3, [x6, #0x100]
- mov w4, #15
- lsl w4, w4, #24
- mov w5, #15
- lsl w5, w5, #24
- and w3, w3, w5
+ mov w4, #0xFFFF
+ movk w4, #0xF0FF, lsl #16
+ and w3, w3, w4
  mov w5, #15
  and w14, w14, w5
  lsl w14, w14, #24
@@ -2408,6 +3199,8 @@ optab:
  b h_vset
  b h_codelen
  b h_execn
+ b h_flip
+ b h_lstep
 
 .align 3
 packsrc:

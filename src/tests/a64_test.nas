@@ -126,6 +126,52 @@ MOVI r4,1
 CMPS r3,r4
 MOVI r11,18
 JMP[GE] @fail
+; 19 ST rewrites heads to class 10 (gold putw): STW class 6, ST, LDN=10
+MOVI r1,@scr4
+MOVI r4,6
+MOVI r3,0x1234
+STW r3,r1,r4
+MOVI r3,0x5678
+ST r3,r1,0
+LDN r5,r1,0
+MOVI r7,10
+CMP r5,r7
+MOVI r11,19
+JMP[NE] @fail
+; 20,21 STB rewrites heads to class 10 and merges the byte lane
+MOVI r1,@scr4
+MOVI r4,6
+MOVI r3,0x1234
+STW r3,r1,r4
+MOVI r8,@scr4
+SHL r8,r8,2
+MOVI r3,0xAB
+STB r3,r8,1
+LDN r5,r1,0
+MOVI r7,10
+CMP r5,r7
+MOVI r11,20
+JMP[NE] @fail
+LDB r5,r8,1
+MOVI r7,0xAB
+CMP r5,r7
+MOVI r11,21
+JMP[NE] @fail
+; 22,23 STS rewrites heads to class 10 in the LDS/STS window (0xF0000+imm)
+MOVI r1,0x10
+MOVHI r1,0xF
+MOVI r3,0x1234
+STS r3,0x10
+LDN r5,r1,0
+MOVI r7,10
+CMP r5,r7
+MOVI r11,22
+JMP[NE] @fail
+LD r5,r1,0
+MOVI r7,0x1234
+CMP r5,r7
+MOVI r11,23
+JMP[NE] @fail
 ; all passed
 MOVI r1,@okmsg
 SHL r1,r1,2
@@ -168,3 +214,5 @@ scr2:
 .word 0,0,0,0
 scr3:
 .word 0,0,0,0
+scr4:
+.word 0
