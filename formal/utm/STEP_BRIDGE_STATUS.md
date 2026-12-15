@@ -1683,12 +1683,16 @@ Longer concrete runs (e.g. always-right at step 527, where
 - `embed_head_bounds_of_lenbounds` — the head-position bounds at
   step `i` follow from the zipper-run facts
   `len(left cfg) < len(left(run i cfg)) - left_empty_count i cfg + Kw`
-  and `len(left(run i cfg)) - left_empty_count i cfg + Kw <= 254`
+  and `len(left(run i cfg)) - left_empty_count i cfg + Kw <=
+  254 + len(left cfg)`
   (via `embed_head_displacement_formula`);
 - `embed_both_vms_halted_of_lenbounds` and
   `embed_lic_eventually_both_vms_halted_lenbounds` — both-VM halting
   with the head-position hypothesis discharged by those Config-run
   length/count conditions on the `lic_native_init` run.
+
+- `left_empty_count_le` — `left_empty_count i cfg <= i` for every
+  configuration.
 
 These conditions are checkable directly on the zipper run
 (`run i (lic_native_init rows c0 Kw)`), unlike the numeric
