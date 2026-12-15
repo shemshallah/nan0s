@@ -4130,6 +4130,7 @@ Proof.
                 Z.to_nat (lic_head c - lo))%nat).
   { pose proof (raw_ptape_prefix_last c lo
       (raw_ptape_nonempty c lo Hlo)) as Hp.
+    apply (f_equal Datatypes.length) in Hp.
     rewrite app_length in Hp. cbn [Datatypes.length] in Hp.
     rewrite raw_ptape_length in Hp. exact Hp. }
   pose proof (Z2Nat.id (lic_R c - lic_head c) ltac:(lia)) as Hid1.
