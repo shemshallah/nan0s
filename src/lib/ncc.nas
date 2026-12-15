@@ -1107,6 +1107,9 @@
 .equ W_STAT_ALIGN   0xF0C74  ; static member alignment
 .equ W_STAT_SIZE    0xF0C75  ; static member size
 .equ W_STAT_BASE    0xF0C76  ; static member allocated base
+.equ W_NO_THIS      0xF0C77  ; function has no hidden this parameter
+.equ W_MT_STATIC    0xF0C78  ; resolved method is static
+.equ W_MLT_CSTAT    0xF0C79  ; candidate method staticness
 .equ W_LP_NEWSYM   0xF0BE0  ; prototype linker new symbol index
 .equ W_LP_NEWENT   0xF0BE1  ; prototype linker new symbol entry address
 .equ W_LP_IDX      0xF0BE2  ; prototype linker scan index
@@ -11555,6 +11558,27 @@ LD r1,r1,#SY_TYPE
 ST r1,r0,#W_STAT_CLS
 CALL @p_adv
 CALL @p_adv
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ppq_data
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @ppq_data
+; qualified static method call: Class::method(...)
+LD r1,r0,#W_STAT_CLS
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @ppq_bad
+LD r1,r0,#W_MT_STATIC
+CMP r1,r0
+JMP[EQ] @ppq_bad
+ST r0,r0,#W_MT_WORDS
+CALL @mt_args_emit
+JMP @pp_done
+ppq_data:
 ST r0,r0,#W_ML_SOFT
 LD r1,r0,#W_STAT_CLS
 CALL @p_member_lookup
@@ -13803,9 +13827,20 @@ CALL @sym_name_eq
 CMP r1,r0
 JMP[EQ] @sml_next
 LD r3,r0,#W_MLT_ENT
+LD r4,r3,#SY_USED
+LA r5,0x40000000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+MOVI r5,0
+MOVI[NE] r5,1
+ST r5,r0,#W_MLT_CSTAT
 LD r4,r3,#SY_NP
 LD r5,r0,#W_MLT_ARGC
+LD r6,r0,#W_MLT_CSTAT
+CMP r6,r0
+JMP[NE] @sml_static_np
 ADD r5,r5,r13
+sml_static_np:
 CMP r4,r5
 JMP[NE] @sml_next
 ST r0,r0,#W_MLT_SCORE
@@ -13817,15 +13852,21 @@ LD r1,r0,#W_MLT_I
 LD r2,r0,#W_MLT_ARGC
 CMP r1,r2
 JMP[GE] @sml_cand
-ADD r2,r1,r13
+LD r2,r0,#W_MLT_I
+LD r3,r0,#W_MLT_CSTAT
+CMP r3,r0
+JMP[NE] @sml_pidx
+ADD r2,r2,r13
+sml_pidx:
 SHL r2,r2,1
 ADDI r2,r2,1
 LD r3,r0,#W_MLT_PARS
 ADD r3,r3,r2
 LD r2,r3,0
-LD r3,r0,#W_MLT_ARGS
-ADD r3,r3,r1
-LD r1,r3,0
+LD r3,r0,#W_MLT_I
+LD r4,r0,#W_MLT_ARGS
+ADD r4,r4,r3
+LD r1,r4,0
 CALL @ty_match_score
 CMPS r1,r0
 JMP[LT] @sml_next
@@ -23238,6 +23279,14 @@ ST r1,r0,#W_DEFER_SIG
 LD r1,r0,#W_DEFER_MKIND
 ST r1,r0,#W_DEFKIND
 ST r0,r0,#W_CTORDEF
+ST r0,r0,#W_NO_THIS
+MOVI r2,3
+CMP r1,r2
+JMP[NE] @pdr_p1_not_static
+MOVI r2,1
+ST r2,r0,#W_NO_THIS
+pdr_p1_not_static:
+LD r1,r0,#W_DEFER_MKIND
 MOVI r2,1
 CMP r1,r2
 JMP[NE] @pdr_p1_noctor
@@ -23298,6 +23347,13 @@ LD r1,r0,#W_DEFER_MKIND
 ST r1,r0,#W_DEFKIND
 ST r0,r0,#W_CTORDEF
 ST r0,r0,#W_FORCENEW
+ST r0,r0,#W_NO_THIS
+MOVI r2,3
+CMP r1,r2
+JMP[NE] @pdr_p2_not_static
+MOVI r2,1
+ST r2,r0,#W_NO_THIS
+pdr_p2_not_static:
 LD r2,r0,#W_DEFER_ENT
 LD r1,r2,154
 ST r1,r0,#W_PRESET_SYM
@@ -24008,7 +24064,14 @@ LD r1,r0,#W_SSDEPTH
 MOVI r2,1
 CMP r1,r2
 JMP[NE] @pssmt_direct
+; static method definitions use deferred kind 3 (no hidden this)
 MOVI r1,0
+LD r2,r0,#W_SCLASS
+MOVI r3,1
+CMP r2,r3
+JMP[NE] @pssmt_kind_set
+MOVI r1,3
+pssmt_kind_set:
 LD r2,r0,#W_STRUCTID
 LD r3,r0,#W_STYPE
 LD r4,r0,#W_ACCESS
@@ -24016,6 +24079,13 @@ CALL @defer_member_begin
 MOVI r1,1
 JMP @pssmt_d
 pssmt_direct:
+LD r1,r0,#W_SCLASS
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pssmt_direct_norm
+MOVI r1,1
+ST r1,r0,#W_NO_THIS
+pssmt_direct_norm:
 LD r1,r0,#W_STRUCTID
 LD r2,r0,#W_STYPE
 CALL @p_method_define
@@ -24064,6 +24134,7 @@ mt_lookup:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_MT_TYID
+ST r0,r0,#W_MT_STATIC
 LD r3,r0,#W_TKA+#TK_LEN
 MOVI r2,48
 CMP r3,r2
@@ -24083,6 +24154,16 @@ ST r1,r0,#W_MT_SYM
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_MT_RET
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @mtl_not_static
+MOVI r2,1
+ST r2,r0,#W_MT_STATIC
+mtl_not_static:
 ; access control: private/protected methods require the same class
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
@@ -24259,6 +24340,28 @@ LD r1,r0,#W_LTYPE
 CALL @mt_lookup
 CMP r1,r0
 JMP[EQ] @pmd_no
+; static method through obj.method: discard object address, no this arg
+LD r1,r0,#W_MT_STATIC
+CMP r1,r0
+JMP[EQ] @pmd_instance
+LD r1,r0,#W_TA
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pmd_static_two
+LA r1,#I_POP
+CALL @ir_op
+JMP @pmd_static_done
+pmd_static_two:
+LA r1,#I_POP
+CALL @ir_op
+LA r1,#I_POP
+CALL @ir_op
+pmd_static_done:
+ST r0,r0,#W_MT_WORDS
+CALL @mt_args_emit
+MOVI r1,1
+JMP @pmd_d
+pmd_instance:
 LD r1,r0,#W_TA
 MOVI r2,2
 CMP r1,r2
@@ -24305,6 +24408,19 @@ LD r1,r0,#W_TY_TMP
 CALL @mt_lookup
 CMP r1,r0
 JMP[EQ] @pmp_no
+LD r1,r0,#W_MT_STATIC
+CMP r1,r0
+JMP[EQ] @pmp_instance
+; static method through pointer: drop pointer pair, no this arg
+LA r1,#I_POP
+CALL @ir_op
+LA r1,#I_POP
+CALL @ir_op
+ST r0,r0,#W_MT_WORDS
+CALL @mt_args_emit
+MOVI r1,1
+JMP @pmp_d
+pmp_instance:
 MOVI r1,2
 ST r1,r0,#W_MT_WORDS
 CALL @mt_args_emit
@@ -24410,6 +24526,14 @@ LD r1,r0,#W_CURTHIS
 CALL @mt_lookup
 CMP r1,r0
 JMP[EQ] @pbm2_no
+LD r1,r0,#W_MT_STATIC
+CMP r1,r0
+JMP[EQ] @pbm2_instance
+ST r0,r0,#W_MT_WORDS
+CALL @mt_args_emit
+MOVI r1,1
+JMP @pbm2_d
+pbm2_instance:
 CALL @p_emit_this_ptr
 MOVI r1,2
 ST r1,r0,#W_MT_WORDS
@@ -24446,6 +24570,23 @@ ST r1,r0,#W_BUILTIN_IDX
 MOVI r1,#SK_FUNC
 CALL @sym_find_cur
 ST r1,r0,#W_EXISTFUNC
+; out-of-line definition of a static method inherits no-this from prototype
+LD r2,r0,#W_EXISTFUNC
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CMP r2,r3
+JMP[EQ] @pfu_no_static_exist
+LD r1,r0,#W_EXISTFUNC
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pfu_no_static_exist
+MOVI r2,1
+ST r2,r0,#W_NO_THIS
+pfu_no_static_exist:
 ; deferred method body replay supplies the Phase-1 symbol directly
 LD r2,r0,#W_PRESET_SYM
 CMP r2,r0
@@ -24472,6 +24613,17 @@ pfu_have_newsym:
 ST r1,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_FUNCSYM
+; mark the new symbol as a static method when no-this is active
+LD r2,r0,#W_NO_THIS
+CMP r2,r0
+JMP[EQ] @pfu_no_static_mark
+LD r1,r0,#W_FUNCSYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+pfu_no_static_mark:
 LD r2,r0,#W_EXISTFUNC
 MOVI r3,0xFFFF
 SHL r3,r3,16
@@ -24499,6 +24651,9 @@ ST r1,r0,#W_FUNCARG
 LD r1,r0,#W_METHODTYPE
 CMP r1,r0
 JMP[EQ] @pfu_this_ready
+LD r1,r0,#W_NO_THIS
+CMP r1,r0
+JMP[NE] @pfu_this_ready
 CALL @pfu_add_this
 pfu_this_ready:
 MOVI r1,#P_RPAREN
@@ -24787,6 +24942,7 @@ ADDI r3,r14,-1
 LD r1,r3,0
 ST r1,r0,#W_LASTFUNC
 ST r0,r0,#W_FUNCSYM
+ST r0,r0,#W_NO_THIS
 SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0

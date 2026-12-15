@@ -113,9 +113,12 @@ order for the rest of the P1 C++17 track.
   access enforcement; storage lives in the global region (zeroed at
   startup, then initializer emitted in declaration order).
 
-  Known limits: friends, inheritance/virtual dispatch, templates, member
-  pointers, user-defined conversions, static member functions and the
-  standard library remain for later slices.  Local/global static objects
+  Static member functions are also supported (inline and out-of-line,
+  overloaded by arity/types, callable via `C::f()`, `obj.f()`, `ptr->f()`
+  and unqualified inside members; no hidden `this`, private/protected
+  access enforced).  Known limits: friends, inheritance/virtual dispatch,
+  templates, member pointers, user-defined conversions and the standard
+  library remain for later slices.  Local/global static objects
   use a simple guard (not thread-safe); non-constant default member
   initializers and class-typed member default initializers are not parsed;
   arrays of class members inside a class are not automatically constructed.
