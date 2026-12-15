@@ -378,3 +378,236 @@ Proof.
 Qed.
 
 Print Assumptions lic_lifted_halting_equivalence.
+
+
+(** ** Exact forward-clock simulation while running *)
+
+Theorem lic_forward_clock_encode_run_running :
+  forall (n p : nat) (lo : Z) (c : LeftInfiniteConfig)
+         (rows : list WideSourceRow),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c) = p ->
+    left_infinite_ok c ->
+    lic_left_ok lo n c ->
+    (forall j, (j <= n)%nat ->
+      lic_halted (left_infinite_run j rows c) = false) ->
+    (forall j, (j < n)%nat ->
+      exists r0,
+        wide_source_lookup rows (lic_state (left_infinite_run j rows c))
+          (lic_tape (left_infinite_run j rows c)
+             (lic_head (left_infinite_run j rows c))) = Some r0 /\
+        left_infinite_right_blocked (left_infinite_run j rows c) r0 = false) ->
+    run (lic_forward_clock rows n lo c)
+      (if lic_halted c then dispatch_halt_at_y [] []
+       else lic_q5_encode lo (lic_lift_cfg c)
+              (lic_book_rows (lic_lift_rows rows)) [])
+    = lic_q5_encode lo (lic_lift_cfg (left_infinite_run n rows c))
+        (lic_book_rows (lic_lift_rows rows)) [].
+Proof.
+  intros n. induction n as [|n IH];
+    intros p lo c rows Hwf Hne Hlen Hok Hleft HnotHalt_all Hlook.
+  - cbn [left_infinite_run lic_forward_clock run].
+    pose proof (HnotHalt_all 0%nat ltac:(lia)) as H0.
+    cbn [left_infinite_run] in H0.
+    rewrite H0. reflexivity.
+  - assert (Hwf' : Forall (wide_row_wellformed (p + 2))
+      (lic_lift_rows rows))
+      by (apply lic_lift_rows_wellformed; exact Hwf).
+    assert (Hne' : lic_lift_rows rows <> []).
+    { destruct rows as [|r rest]; [contradiction|].
+      simpl. discriminate. }
+    assert (Hlen' : length (lic_state (lic_lift_cfg c)) = p + 2)
+      by (rewrite lic_lift_cfg_state_length; lia).
+    assert (Hok' : left_infinite_ok (lic_lift_cfg c))
+      by (apply (proj1 (lic_lift_cfg_ok c)); exact Hok).
+    assert (Hleft' : lic_left_ok lo (S n) (lic_lift_cfg c))
+      by (apply (proj2 (lic_left_ok_lift lo (S n) c)); exact Hleft).
+    cbn [lic_forward_clock].
+    destruct (lic_halted c) eqn:Eh.
+    + exfalso.
+      pose proof (HnotHalt_all 0%nat ltac:(lia)) as H0.
+      cbn [left_infinite_run] in H0.
+      congruence.
+    + destruct (wide_source_lookup rows (lic_state c)
+        (lic_tape c (lic_head c))) as [r0|] eqn:El.
+      * (* lookup hit *)
+        assert (Hin0 : In r0 rows).
+        { pose proof (find_some
+            (fun row => wide_row_matches row (lic_state c)
+               (lic_tape c (lic_head c))) rows El) as Hfs.
+          exact (proj1 Hfs). }
+        assert (Hwf0 : wide_row_wellformed p r0).
+        { rewrite Forall_forall in Hwf. apply Hwf. exact Hin0. }
+        assert (Hlookup_lift : wide_source_lookup (lic_lift_rows rows)
+          (lic_state (lic_lift_cfg c))
+          (lic_tape (lic_lift_cfg c) (lic_head (lic_lift_cfg c))) =
+          Some (lic_lift_row r0)).
+        { cbn [lic_state lic_tape lic_head lic_lift_cfg].
+          rewrite wide_source_lookup_lift. rewrite El. reflexivity. }
+        destruct (wide_source_lookup_some_book_first_match_hit (p + 2)
+          (lic_lift_rows rows) (lic_state (lic_lift_cfg c))
+          (lic_tape (lic_lift_cfg c) (lic_head (lic_lift_cfg c)))
+          (lic_lift_row r0) Hwf' Hlen' Hlookup_lift)
+          as [steps [hit [after [Hbf_src [Hhit [Hrows_src Hforall]]]]]].
+        destruct (wr_right r0) eqn:Hright.
+        -- destruct (left_infinite_right_blocked c r0) eqn:Eb.
+           ++ exfalso.
+              destruct (Hlook 0%nat ltac:(lia)) as [r1 [El1 Hb1]].
+              cbn [left_infinite_run] in El1, Hb1.
+              congruence.
+           ++ (* right hit: one native macro, then the induction hypothesis *)
+              assert (Hb : left_infinite_right_blocked c r0 = false)
+                by exact Eb.
+              destruct (left_infinite_step_running_fields rows c r0
+                Eh El Hb) as [Hs [Hh [Ht [HR Hhalted_step]]]].
+              assert (Hlt : (lic_head (lic_lift_cfg c) <
+                lic_R (lic_lift_cfg c))%Z).
+              { assert (Hle : (lic_head c <= lic_R c)%Z)
+                  by (destruct Hok as [Hle _]; exact Hle).
+                assert (HneR : lic_head c <> lic_R c).
+                { intro He. unfold left_infinite_right_blocked in Hb.
+                  rewrite Hright, He, Z.eqb_refl in Hb. discriminate Hb. }
+                destruct (Z.lt_ge_cases (lic_head c) (lic_R c))
+                  as [Hlt'|Hge]; [exact Hlt'|].
+                exfalso. apply HneR. lia. }
+              rewrite (lic_step_cost_right_eq rows lo c (lic_lift_row r0)
+                steps hit after Hlookup_lift Hbf_src Hright).
+              rewrite (dispatch_run_add
+                (lic_q5_right_hit_cost lo (lic_lift_cfg c) steps hit
+                  (wr_next (lic_lift_row r0)) (wr_write (lic_lift_row r0)))
+                (lic_forward_clock rows n lo (left_infinite_step rows c))).
+              assert (Hlo1 : (lo < lic_head (lic_lift_cfg c))%Z).
+              { destruct Hleft as [Hlo _]. rewrite Nat2Z.inj_succ in Hlo.
+                rewrite lic_lift_cfg_head. lia. }
+              rewrite (lic_book_rows_right_hit_step (p + 2) lo
+                (lic_lift_cfg c) (lic_lift_rows rows) (lic_lift_row r0) []
+                steps hit after Hlo1 Eh Hwf' Hlen' Hne' Hlookup_lift
+                Hright Hlt Hbf_src Hhit).
+              rewrite <- (left_infinite_step_lift rows c).
+
+              assert (Hleft_tail : lic_left_ok lo n
+                (left_infinite_step rows c))
+                by (apply (lic_left_ok_right lo n c rows r0
+                      Hleft Eh El Hright)).
+              assert (Hlen_tail : length (lic_state
+                (left_infinite_step rows c)) = p)
+                by (apply (lic_state_length_step_general p rows c Hlen Hwf)).
+              assert (HnotHalt_tail : forall j, (j <= n)%nat ->
+                  lic_halted (left_infinite_run j rows
+                    (left_infinite_step rows c)) = false).
+              { intros j Hj. exact (HnotHalt_all (S j) ltac:(lia)). }
+              assert (Hlook_tail : forall j, (j < n)%nat ->
+                  exists r1,
+                    wide_source_lookup rows
+                      (lic_state (left_infinite_run j rows
+                         (left_infinite_step rows c)))
+                      (lic_tape (left_infinite_run j rows
+                         (left_infinite_step rows c))
+                         (lic_head (left_infinite_run j rows
+                         (left_infinite_step rows c)))) = Some r1 /\
+                    left_infinite_right_blocked
+                      (left_infinite_run j rows
+                         (left_infinite_step rows c)) r1 = false).
+              { intros j Hj. exact (Hlook (S j) ltac:(lia)). }
+              pose proof (IH p lo (left_infinite_step rows c) rows Hwf
+                Hne Hlen_tail (left_infinite_step_ok rows c Hok)
+                Hleft_tail HnotHalt_tail Hlook_tail) as HIH.
+              assert (Hstep_notHalt :
+                  lic_halted (left_infinite_step rows c) = false).
+              { pose proof (HnotHalt_all 1%nat ltac:(lia)) as H1.
+                cbn [left_infinite_run] in H1. exact H1. }
+              rewrite Hstep_notHalt in HIH.
+              exact HIH.
+        -- (* left hit: one native macro, then the induction hypothesis *)
+           assert (Hb : left_infinite_right_blocked c r0 = false).
+           { unfold left_infinite_right_blocked. rewrite Hright. reflexivity. }
+           destruct (left_infinite_step_running_fields rows c r0
+             Eh El Hb) as [Hs [Hh [Ht [HR Hhalted_step]]]].
+           destruct (lic_book_rows_first_match_hit_snoc
+             (lic_state (lic_lift_cfg c) ++
+              [lic_tape (lic_lift_cfg c) (lic_head (lic_lift_cfg c))])
+             (lic_lift_rows rows) steps hit after Hbf_src)
+             as [next [rest Hbf_aug]].
+           destruct (book_first_match_hit_sound
+             (lic_state (lic_lift_cfg c) ++
+              [lic_tape (lic_lift_cfg c) (lic_head (lic_lift_cfg c))])
+             (lic_book_rows (lic_lift_rows rows)) steps hit
+             (next :: rest) Hbf_aug)
+             as [Hrows_aug [Hforall_aug Hcond_aug]].
+           assert (Hnext_cond : exists c0 creast,
+             br_cond next = c0 :: creast).
+           { assert (Hcond_ne : Forall (fun br => br_cond br <> [])
+               (lic_book_rows (lic_lift_rows rows)))
+               by (apply (lic_book_rows_cond_nonempty (p + 2)
+                     (lic_lift_rows rows) Hwf' Hne')).
+             assert (Hin_next : In next
+               (lic_book_rows (lic_lift_rows rows))).
+             { rewrite Hrows_aug. apply in_or_app. right.
+               right. left. reflexivity. }
+             pose proof (proj1 (@Forall_forall book_row
+               (fun br => br_cond br <> [])
+               (lic_book_rows (lic_lift_rows rows)))
+               Hcond_ne next Hin_next) as Hne_next.
+             destruct (br_cond next) as [|c0 creast] eqn:E.
+             - exfalso. apply Hne_next. exact E.
+             - exists c0, creast. reflexivity. }
+           destruct Hnext_cond as [c0 [creast Hnext_cond]].
+           assert (Hlo2 : (lo < lic_head (lic_lift_cfg c) - 1)%Z).
+           { destruct Hleft as [Hlo _]. rewrite Nat2Z.inj_succ in Hlo.
+             rewrite lic_lift_cfg_head. lia. }
+           rewrite (lic_step_cost_left_eq rows lo c (lic_lift_row r0)
+             steps hit after Hlookup_lift Hbf_src Hright).
+           rewrite Hb.
+           rewrite (dispatch_run_add
+             (lic_q5_left_hit_cost lo (lic_lift_cfg c) steps hit
+               (wr_next (lic_lift_row r0)) (wr_write (lic_lift_row r0)))
+             (lic_forward_clock rows n lo (left_infinite_step rows c))).
+           rewrite (lic_book_rows_left_hit_step (p + 2) lo
+             (lic_lift_cfg c) (lic_lift_rows rows) (lic_lift_row r0) []
+             steps hit next rest c0 creast Hlo2 Eh Hok' Hwf' Hlen' Hne'
+             Hlookup_lift Hright Hbf_aug Hhit Hrows_aug Hnext_cond).
+           rewrite <- (left_infinite_step_lift rows c).
+
+              assert (Hleft_tail : lic_left_ok lo n
+                (left_infinite_step rows c))
+                by (apply (lic_left_ok_left lo n c rows r0
+                      Hleft Eh El Hright)).
+              assert (Hlen_tail : length (lic_state
+                (left_infinite_step rows c)) = p)
+                by (apply (lic_state_length_step_general p rows c Hlen Hwf)).
+              assert (HnotHalt_tail : forall j, (j <= n)%nat ->
+                  lic_halted (left_infinite_run j rows
+                    (left_infinite_step rows c)) = false).
+              { intros j Hj. exact (HnotHalt_all (S j) ltac:(lia)). }
+              assert (Hlook_tail : forall j, (j < n)%nat ->
+                  exists r1,
+                    wide_source_lookup rows
+                      (lic_state (left_infinite_run j rows
+                         (left_infinite_step rows c)))
+                      (lic_tape (left_infinite_run j rows
+                         (left_infinite_step rows c))
+                         (lic_head (left_infinite_run j rows
+                         (left_infinite_step rows c)))) = Some r1 /\
+                    left_infinite_right_blocked
+                      (left_infinite_run j rows
+                         (left_infinite_step rows c)) r1 = false).
+              { intros j Hj. exact (Hlook (S j) ltac:(lia)). }
+              pose proof (IH p lo (left_infinite_step rows c) rows Hwf
+                Hne Hlen_tail (left_infinite_step_ok rows c Hok)
+                Hleft_tail HnotHalt_tail Hlook_tail) as HIH.
+              assert (Hstep_notHalt :
+                  lic_halted (left_infinite_step rows c) = false).
+              { pose proof (HnotHalt_all 1%nat ltac:(lia)) as H1.
+                cbn [left_infinite_run] in H1. exact H1. }
+              rewrite Hstep_notHalt in HIH.
+              exact HIH.
+
+      * (* lookup none: excluded by the running hypotheses *)
+        exfalso.
+        destruct (Hlook 0%nat ltac:(lia)) as [r1 [El1 Hb1]].
+        cbn [left_infinite_run] in El1.
+        congruence.
+Qed.
+
+Print Assumptions lic_forward_clock_encode_run_running.
