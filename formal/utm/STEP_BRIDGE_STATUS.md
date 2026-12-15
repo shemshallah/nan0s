@@ -1678,6 +1678,22 @@ family still needs bounds on `len(left(run i cfg))` (and on
 Longer concrete runs (e.g. always-right at step 527, where
 `Kw + m + 1 < 256` fails) still use the computed head bounds.
 
+## Head-position bounds from zipper left lengths (kernel-checked)
+
+- `embed_head_bounds_of_lenbounds` — the head-position bounds at
+  step `i` follow from the zipper-run facts
+  `len(left cfg) < len(left(run i cfg)) - left_empty_count i cfg + Kw`
+  and `len(left(run i cfg)) - left_empty_count i cfg + Kw <= 254`
+  (via `embed_head_displacement_formula`);
+- `embed_both_vms_halted_of_lenbounds` and
+  `embed_lic_eventually_both_vms_halted_lenbounds` — both-VM halting
+  with the head-position hypothesis discharged by those Config-run
+  length/count conditions on the `lic_native_init` run.
+
+These conditions are checkable directly on the zipper run
+(`run i (lic_native_init rows c0 Kw)`), unlike the numeric
+conditions (which fail for always-right at step 527).
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
