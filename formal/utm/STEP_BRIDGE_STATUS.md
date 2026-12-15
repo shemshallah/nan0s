@@ -1719,7 +1719,11 @@ conditions (which fail for always-right at step 527).
   `m < Kw` and `Kw + m + 1 < 256` with no side conditions;
 - `left_len_sub_count_bounds` — pure zipper-run wander bounds:
   `len(left cfg) - i <= len(left(run i cfg)) - left_empty_count i cfg
-  <= len(left cfg) + i` (in `Z`).
+  <= len(left cfg) + i` (in `Z`);
+- `left_length_run_bounds` — corollaries
+  `len(left cfg) - i <= len(left(run i cfg)) <= len(left cfg) + 2i`;
+- `embed_lic_eventually_both_vms_halted_numconds_uncond` — the
+  existence form of the unconditional numeric discharge.
 
 ## Remaining work
 
