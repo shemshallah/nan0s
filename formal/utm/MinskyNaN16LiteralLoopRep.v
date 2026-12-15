@@ -3788,3 +3788,112 @@ Proof.
 Qed.
 
 Print Assumptions left_empty_count_le.
+
+(** ** Z form of head-position bounds *)
+
+Lemma head_of_bounds_to_Z :
+  forall c Kw,
+    0 < head_of c Kw ->
+    head_of c Kw + 1 < 256 ->
+    (1 <= a_head c + Z.of_nat Kw)%Z /\
+    (a_head c + Z.of_nat Kw <= 254)%Z.
+Proof.
+  intros c Kw H1 H2.
+  assert (Hzpos : (0 < a_head c + Z.of_nat Kw)%Z).
+  { destruct (Z.le_gt_cases (a_head c + Z.of_nat Kw) 0) as [Hz|Hz]; [|lia].
+    exfalso. unfold head_of in H1.
+    rewrite (Z.to_nat_nonpos _ Hz) in H1. lia. }
+  unfold head_of in H1, H2.
+  pose proof (Z2Nat.id (a_head c + Z.of_nat Kw) ltac:(lia)) as Hid.
+  split; lia.
+Qed.
+
+Print Assumptions head_of_bounds_to_Z.
+
+Lemma always_right_lenbounds_to_527 :
+  forall i, (i <= 527)%nat ->
+    (Z.of_nat (Datatypes.length
+        (t_left (c_tape (lic_native_init always_right_rows
+          lic_always_right_start 128)))) <
+     Z.of_nat (Datatypes.length
+        (t_left (c_tape (run i (lic_native_init always_right_rows
+          lic_always_right_start 128))))) -
+     Z.of_nat (left_empty_count i (lic_native_init always_right_rows
+          lic_always_right_start 128)) + Z.of_nat 128)%Z /\
+    (Z.of_nat (Datatypes.length
+        (t_left (c_tape (run i (lic_native_init always_right_rows
+          lic_always_right_start 128))))) -
+     Z.of_nat (left_empty_count i (lic_native_init always_right_rows
+          lic_always_right_start 128)) + Z.of_nat 128 <=
+     254 + Z.of_nat (Datatypes.length
+        (t_left (c_tape (lic_native_init always_right_rows
+          lic_always_right_start 128)))))%Z.
+Proof.
+  intros i Hi.
+  assert (Hb : 0 < head_of (address_run i address_step_indexed
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0)) 128 /\
+      head_of (address_run i address_step_indexed
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0)) 128 + 1 < 256).
+  { destruct (Nat.eq_dec i 527) as [Hi527 | HiNot].
+    - subst i. exact always_right_head_bound_527.
+    - destruct (ok_run_run_bounds 526
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128 128
+        ltac:(unfold embed_config; cbn [a_state];
+          unfold lic_native_init; cbn [lic_halted];
+          unfold lic_q5_encode, book_q5_raw;
+          vm_compute; lia)
+        (lic_native_init_tape_lt8 always_right_rows lic_always_right_start
+          128 eq_refl)
+        ltac:(unfold embed_config; cbn [a_halted];
+          unfold lic_native_init; cbn [lic_halted];
+          unfold lic_q5_encode, book_q5_raw; apply cfg_ml_halted)
+        ltac:(unfold embed_config; cbn [a_head]; lia)
+        ltac:(lia) ltac:(lia) always_right_ok_run_526 i ltac:(lia))
+        as [B1 [B2 _]].
+      split; lia. }
+  destruct Hb as [Hb1 Hb2].
+  destruct (head_of_bounds_to_Z
+    (address_run i address_step_indexed
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0)) 128 Hb1 Hb2) as [Hz1 Hz2].
+  pose proof (embed_head_displacement_formula i
+    (lic_native_init always_right_rows lic_always_right_start 128)
+    (embed_config (lic_native_init always_right_rows
+      lic_always_right_start 128) 0)
+    (embed_config_bisim _ _)) as Hf.
+  assert (HaHeadEmb :
+      a_head (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0) = 0%Z) by reflexivity.
+  rewrite HaHeadEmb in Hf.
+  split; lia.
+Qed.
+
+Print Assumptions always_right_lenbounds_to_527.
+
+Theorem always_right_both_vms_halted_lenbounds :
+  nan16_vm_halted
+    (vm_run 527
+      (vm_of_lp_loop_init
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128 527 128)
+      fixture_table fixture_table_base) /\
+  nan16_vm_halted
+    (vm_run 527
+      (nan16_vm_of_addr 128
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0))
+      fixture_table fixture_table_base) /\
+  a_halted (address_run 527 address_step_indexed
+    (embed_config (lic_native_init always_right_rows
+      lic_always_right_start 128) 0)) = true.
+Proof.
+  exact (embed_both_vms_halted_of_lenbounds always_right_rows
+    lic_always_right_start 128 527 eq_refl always_right_cfg_halted_527
+    always_right_cfg_not_halted_before ltac:(lia)
+    always_right_lenbounds_to_527).
+Qed.
+
+Print Assumptions always_right_both_vms_halted_lenbounds.
