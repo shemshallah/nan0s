@@ -1706,6 +1706,21 @@ These conditions are checkable directly on the zipper run
 (`run i (lic_native_init rows c0 Kw)`), unlike the numeric
 conditions (which fail for always-right at step 527).
 
+## Unconditional displacement and zipper wander bounds (kernel-checked)
+
+- `address_step_indexed_head_le`, `address_run_head_le` — the upper
+  head-displacement bound (mirroring the existing lower bound
+  `address_run_head_ge`), with no side conditions, via
+  `find_entry_move_allowed`;
+- `embed_head_bounds_of_numconds_uncond` and
+  `lic_native_init_head_bounds_of_numconds_uncond` — the numeric
+  head-position bounds without the state/tape side conditions;
+- `embed_both_vms_halted_of_numconds_uncond` — both-VM halting under
+  `m < Kw` and `Kw + m + 1 < 256` with no side conditions;
+- `left_len_sub_count_bounds` — pure zipper-run wander bounds:
+  `len(left cfg) - i <= len(left(run i cfg)) - left_empty_count i cfg
+  <= len(left cfg) + i` (in `Z`).
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
