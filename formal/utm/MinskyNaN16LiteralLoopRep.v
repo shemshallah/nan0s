@@ -3802,7 +3802,7 @@ Proof.
   assert (Hzpos : (0 < a_head c + Z.of_nat Kw)%Z).
   { destruct (Z.le_gt_cases (a_head c + Z.of_nat Kw) 0) as [Hz|Hz]; [|lia].
     exfalso. unfold head_of in H1.
-    destruct (a_head c + Z.of_nat Kw) as [|p|p] eqn:Ez.
+    destruct ((a_head c + Z.of_nat Kw)%Z) as [|p|p] eqn:Ez.
     - cbn [Z.to_nat] in H1. lia.
     - lia.
     - cbn [Z.to_nat] in H1. lia. }
