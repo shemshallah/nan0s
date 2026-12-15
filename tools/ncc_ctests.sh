@@ -64,7 +64,7 @@ HALT
 .org 110000
 EOF
 
-if ! awk -f tools/nmk.awk -v CMD=emit "$BASE_NAS" > "$BASE_NAN" 2>"$T/base.err"; then
+if ! sh tools/nasm0_nan.sh -v CMD=emit "$BASE_NAS" > "$BASE_NAN" 2>"$T/base.err"; then
   echo "ncc_ctests: FAIL (runner assembly)"; cat "$T/base.err"; exit 1
 fi
 

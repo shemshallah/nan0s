@@ -6,7 +6,7 @@ set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/qgate_a64.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 run_one(){
   name=$1; src=$2; clk=$3; keys=$4; kbytes=$5
-  awk -f tools/nmk.awk -v CMD=emit "$src" 2>/dev/null > "$T/$name.nan"
+  sh tools/nasm0_nan.sh -v CMD=emit "$src" 2>/dev/null > "$T/$name.nan"
   if [ -n "$clk" ]; then CLK="--clock $clk"; else CLK=""; fi
   if [ -n "$keys" ]; then KEYS="--keys $keys"; else KEYS=""; fi
   aarch64/android/nan_cli --img "$T/$name.nan" --steps 20000000 --serial \

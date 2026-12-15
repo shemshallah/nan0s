@@ -475,7 +475,7 @@ existing op/ABI or its op is added here with a version.
 | NaNFS read, ATA PIO read | DONE |
 | DISPQ/DISPSET text boundary | DONE |
 | sealed-image verify (L4) | DONE (`spec/INTEGRITY_PLAN.md`) |
-| NaNVM1 op set 0x20-0x48 (32-bit mul/div, bytes, BCOPY, float32, FEXP/FTANH/FLOG) | DONE in the C core (`aarch64/android/core/nan16.c`, `tests/test_core.c`); native implementation PLAN (§4) |
+| NaNVM1 op set 0x20-0x48 (32-bit mul/div, bytes, BCOPY, float32, FEXP/FTANH/FLOG) | DONE in the C core and native i386/x86-64/A64 cores; `fmath_gate` covers FEXP/FLOG/FTANH on x86 against C. A64 FLOG now matches C after its fmov encoding fix |
 | 64-bit effective addresses (ADDRH, 0x40) | PLAN (§4.1) |
 | SMP cores, atomics, fences (0x41-0x44) | PLAN (§9.2, §9.3) |
 | AI packed math: DP4B (0x4A), VDP4B4 (0x4C), 512-bit V family/VDP4B (0x50-0x5F) | DP4B/VDP4B4/512-bit family DONE both cores; AVX2 VDP4B + packed ALU DONE; AVX-512/NEON/RVV PLAN |

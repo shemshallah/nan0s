@@ -17,10 +17,10 @@ export LC_ALL=C
 ROOT=$(pwd)
 
 usage() {
-  echo "usage: $0 --img FILE [--mem MB] [--steps N] [--serial] [--keys TEXT] [--key-delay STEPS] [--guest-input FILE] [--dump-fb FILE] [--dump-mem ADDR:SIZE:FILE] [--guest-script PATH] [--guest-stdout FILE] [--guest-stderr FILE] [--peek 'ADDR[:LEN][,ADDR[:LEN]...]']" >&2
+  echo "usage: $0 --img FILE [--mem MB] [--steps N] [--serial] [--keys TEXT] [--key-delay STEPS] [--guest-input FILE] [--dump-fb FILE] [--dump-mem ADDR:SIZE:FILE] [--guest-script PATH] [--guest-stdout FILE] [--guest-stderr FILE] [--peek 'ADDR[:LEN][,ADDR[:LEN]...]'] [--stop-on TEXT]" >&2
   exit 2
 }
-IMG=""; MEM_MB=128; STEPS=50000000; SERIAL=0; GOUT=""; GERR=""; PEEK=""; GSCRIPT=""; KEYS=""; GINPUT=""; DUMPFB=""; DUMPMEM=""; KEYDELAY=0
+IMG=""; MEM_MB=128; STEPS=50000000; SERIAL=0; GOUT=""; GERR=""; PEEK=""; GSCRIPT=""; KEYS=""; GINPUT=""; DUMPFB=""; DUMPMEM=""; KEYDELAY=0; STOPON=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --img) [ "$#" -ge 2 ] || usage; IMG=$2; shift 2 ;;
@@ -36,6 +36,7 @@ while [ "$#" -gt 0 ]; do
     --guest-stdout) [ "$#" -ge 2 ] || usage; GOUT=$2; shift 2 ;;
     --guest-stderr) [ "$#" -ge 2 ] || usage; GERR=$2; shift 2 ;;
     --peek) [ "$#" -ge 2 ] || usage; PEEK=$2; shift 2 ;;
+    --stop-on) [ "$#" -ge 2 ] || usage; STOPON=$2; shift 2 ;;
     *) echo "s1_runner: unknown argument $1" >&2; usage ;;
   esac
 done
@@ -235,7 +236,31 @@ if [ -n "${S1_EXPORT_DIR:-}" ]; then
 fi
 
 rm -f "$T/com" "$T/dbg"
-if [ -n "$DUMPFB" ] || [ -n "$DUMPMEM" ]; then
+if [ -n "$STOPON" ]; then
+  # Early-stop mode: run QEMU in the background and kill it as soon as the
+  # COM1 text contains STOPON (plus a short grace so following output lands).
+  S1_STOP_HIT=0
+  timeout "${S1_QEMU_TIMEOUT:-600}" "$QEMU_BIN" -m "$QMEM" $QEMU_ACCEL \
+    -drive format=raw,if=floppy,file="$T/image" $DRIVE -boot a \
+    -device isa-debug-exit,iobase=0xf4,iosize=0x04 \
+    -display none -serial "file:$T/com" -debugcon "file:$T/dbg" \
+    -no-reboot >/dev/null 2>&1 &
+  qp=$!
+  while kill -0 "$qp" 2>/dev/null; do
+    if grep -aq -- "$STOPON" "$T/com" 2>/dev/null; then
+      S1_STOP_HIT=1; sleep 1; kill "$qp" 2>/dev/null; break
+    fi
+    sleep 0.2
+  done
+  wait "$qp" 2>/dev/null || true
+  if [ "$S1_STOP_HIT" = 1 ]; then
+    [ "$SERIAL" = 1 ] && cat "$T/com"
+    exit 0
+  fi
+fi
+if [ -n "$STOPON" ]; then
+  : # QEMU already ran (no stop text found); fall through to frame parsing.
+elif [ -n "$DUMPFB" ] || [ -n "$DUMPMEM" ]; then
   ( sleep "${S1_FB_DELAY:-8}"
     if [ -n "$DUMPFB" ]; then
       printf 'pmemsave 0x11000000 0x300000 "%s"\n' "$DUMPFB"

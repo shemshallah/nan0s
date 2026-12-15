@@ -24,7 +24,7 @@ asm_one() { # src out.bin
     }
     print "\""
   }' > "$STAGE"
-  awk -f tools/nmk.awk -v CMD=emit "$STAGE" > "$T/h.nan"
+  sh tools/nasm0_nan.sh -v CMD=emit "$STAGE" > "$T/h.nan"
   rm -f "$STAGE"
 
   # Fast development path: the adapter runs the same nasm1 NaN program.  The
@@ -54,7 +54,7 @@ asm_one() { # src out.bin
   # Native producer: the 32-bit GOLD boot sector + kan16 core execute nasm1 on
   # bare QEMU; the guest image is read from IDE LBA 129.  No C, no Python.
   : > "$T/carts.txt"
-  awk -f tools/mkimg.awk -v GOLD=src/native/nan16_x86.nan \
+  sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
     -v GUEST="$T/h.nan" -v CARTS="$T/carts.txt" \
     -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" >/dev/null
   # Build the temp image and sign it, then split the signed boot window

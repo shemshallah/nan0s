@@ -12,13 +12,13 @@ fail() { echo "nagent_sched: FAIL ($*)" >&2; exit 1; }
 [ -f src/tests/nagent_sched_test.nas ] || fail "missing test image"
 grep -q '^nagent_task_bind:' src/lib/nagent_sched.nas || fail "missing bind"
 grep -q '^nagent_task_sync:' src/lib/nagent_sched.nas || fail "missing sync"
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nagent_sched_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ -n "$WORDS" ] || fail "no word count"
 [ "$WORDS" -lt 28672 ] || fail "image $WORDS words reaches the stack"
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err"
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err"
 grep -q '^check: 0 mismatches$' "$T/check.err" || fail "assembler round-trip"
 for sym in nagent_task_bind nagent_task_sync nagent_migrate nagent_checkpoint \
            nagent_restore nsched_migrate; do

@@ -22,8 +22,8 @@
 ; overlapped ncc once the compiler grew past the old cart.
 .equ NFS_BASE    0x90000
 .equ NFS_MAGIC   0x4E504146
-.equ NFS_MAX     64
-.equ NFS_CAP     400000
+.equ NFS_MAX     1024
+.equ NFS_CAP     16000000
 .equ NF_E_USED   0
 .equ NF_E_DIR    1
 .equ NF_E_SIZE   2
@@ -49,7 +49,7 @@
 .equ W_DK_I    0xF053F
 .equ W_DK_C    0xF0540
 .equ NFS_DISK_LBA 16384
-.equ NFS_HDR 11023000
+.equ NFS_HDR 20000000
 
 nfs_format:
 ST r15,r14,0
@@ -606,7 +606,7 @@ JMP[GT] @nsv_err
 SHL r4,r3,4
 ADDI r4,r4,8
 ADD r4,r4,r2
-LA r5,401032
+LA r5,16001032
 CMP r4,r5
 JMP[GT] @nsv_err
 ADDI r5,r4,127

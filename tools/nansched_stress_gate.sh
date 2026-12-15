@@ -36,13 +36,13 @@ if ! make -s -C aarch64/android nan_cli 2> "$T/make.err"; then
   fi
 fi
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nansched_stress_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nansched_stress_test.nas \
   > "$T/stress.nan" 2> "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err")
 [ -n "$WORDS" ] || { echo "nansched_stress: FAIL (no word count)"; exit 1; }
 [ "$WORDS" -lt 131072 ] || {
   echo "nansched_stress: FAIL (image $WORDS words exceeds code region)"; exit 1; }
-awk -f tools/nmk.awk -v CMD=check "$T/stress.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/stress.nan" 2> "$T/check.err" || {
   echo "nansched_stress: FAIL (nmk check)"; cat "$T/check.err"; exit 1; }
 grep -q 'check: 0 mismatches' "$T/check.err" || {
   echo "nansched_stress: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }

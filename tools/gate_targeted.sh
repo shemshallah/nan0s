@@ -62,6 +62,64 @@ for f in $FILES; do
       add "f64_gate f64_int_gate f64_add_gate f64_mul_gate f64_div_gate f64_cmp_gate f64_sqrt_gate f64_parse_gate f64_dtoa_gate" ;;
     src/lib/f64_fmt.nas|src/lib/f64_exact.nas|src/lib/f64_parse.nas|src/tests/ncc_fmt_*|src/tests/ncc_hex_*|tools/ncc_fmt_*.sh|tools/ncc_hex_*.sh)
       add "f64_parse_gate ncc_hex_parse ncc_strtod_long ncc_literal ncc_fmt_e ncc_fmt_fg ncc_fmt_f_exact ncc_fmt_hi" ;;
+    src/lib/nq4.nas|src/tests/nq4*|src/tests/nq5*|tools/nq4*.sh|tools/nq5*.sh)
+      add "nq4_gate nq4_1_gate nq4_1_dot_gate nq5_gate nq4k_gate nq4k_dot_gate nq6k_gate nq6k_dot_gate nq_gemv_n_gate nq_gemv_n_256_gate" ;;
+    tools/hardware_readiness*.sh|tools/ncc_alias*.sh|src/tests/ncc_alias*)
+      add "hardware_readiness_gate ncc_alias_gate" ;;
+    src/lib/ngguf.nas|src/tests/ngguf*|tools/ngguf*.sh)
+      add "ngguf_gate ngguf_q5_gate ngguf_scale_gate ngguf_q4_1_gate ngguf_plan_gate ngguf_q4k_gate ngguf_q6k_gate ngguf_shape_gate" ;;
+    src/lib/nmodel.nas|src/tests/nmodel_layer*|tools/nmodel_layer*.sh)
+      add "nmodel_layer_gate" ;;
+    src/lib/nmodel_layer.nas|src/tests/nmod_layer1*|tools/nmod_layer1*.sh)
+      add "nmod_layer1_gate" ;;
+    src/lib/nmodel_layer_gguf.nas|src/tests/nmod_layer1_gguf*|tools/nmod_layer1_gguf*.sh)
+      add "nmod_layer1_gguf_gate" ;;
+    src/lib/nmod_attn.nas|src/tests/nmod_attn*|tools/nmod_attn*.sh)
+      add "nmod_attn_gate" ;;
+    src/lib/nmod_attn_layer.nas|src/tests/nmod_attn_layer*|tools/nmod_attn_layer*.sh)
+      add "nmod_attn_layer_gate" ;;
+    src/lib/nmod_layer_mt.nas|src/tests/nmod_layer_mt*|tools/nmod_layer_mt*.sh)
+      add "nmod_layer_mt_gate" ;;
+    src/lib/nmod_gqa2.nas|src/tests/nmod_gqa2*|tools/nmod_gqa2*.sh)
+      add "nmod_gqa2_gate" ;;
+    src/lib/nmod_gqa.nas|src/tests/nmod_gqa*|tools/nmod_gqa*.sh)
+      add "nmod_gqa_gate" ;;
+    src/tests/nmod_gqa_mt*|tools/nmod_gqa_mt*.sh)
+      add "nmod_gqa_mt_gate" ;;
+    src/lib/nmod_layer_gqa.nas|src/tests/nmod_layer_gqa*|tools/nmod_layer_gqa*.sh)
+      add "nmod_layer_gqa_gate" ;;
+    src/tests/nmod_gqa_9_3*|tools/nmod_gqa_9_3*.sh)
+      add "nmod_gqa_9_3_gate" ;;
+    src/tests/nmod_gqa_9_3_mt*|tools/nmod_gqa_9_3_mt*.sh)
+      add "nmod_gqa_9_3_mt_gate" ;;
+    src/lib/nmod_smol.nas|src/tests/nmod_smol_load_test.nas|tools/nmod_smol_load_gate.sh)
+      add "nmod_smol_load_gate" ;;
+    src/lib/nq4v.nas|src/tests/nq4v_dot_test.nas|tools/nq4v_dot_gate.sh)
+      add "nq4v_dot_gate" ;;
+    src/native/kan16_a64.xa64|src/tests/a64_vec_test.nas|tools/a64_vec_gate.sh)
+      add "a64_vec_gate" ;;
+    src/translate/a64.nas|src/tests/a64_execn_test.nas|src/tests/a64_jit_test.nas|tools/a64_jit_gate.sh)
+      add "a64_jit_gate" ;;
+    src/tests/a64_neon_enc_test.nas|tools/a64_neon_enc_gate.sh)
+      add "a64_neon_enc_gate" ;;
+    src/translate/a64_mv.nas|src/tests/a64_mv_test.nas|tools/a64_mv_gate.sh)
+      add "a64_mv_gate" ;;
+    src/tests/a64_mem_test.nas|tools/a64_mem_gate.sh|tools/a64_run.sh)
+      add "a64_mem_gate a64_mv_gate a64_vec_gate a64_jit_gate a64_neon_enc_gate" ;;
+    src/tests/a64_real_test.nas|tools/a64_real_gate.sh|tools/mk_native_arena.py)
+      add "a64_real_gate" ;;
+    src/translate/a64_q8.nas|src/tests/a64_q8_test.nas|tools/a64_q8_gate.sh)
+      add "a64_q8_gate" ;;
+    src/tests/a64_math_test.nas|tools/a64_math_gate.sh)
+      add "a64_math_gate" ;;
+    src/tests/a64_q4gen_test.nas|src/tests/a64_q8gen_test.nas|src/tests/a64_deq_test.nas|tools/a64_gen_gate.sh)
+      add "a64_gen_gate" ;;
+    src/tests/a64_q8mv_test.nas|tools/a64_q8mv_gate.sh|tools/mk_native_arena.py)
+      add "a64_q8mv_gate" ;;
+    src/tests/nmod_smol_forward_test.nas|tools/nmod_smol_forward_gate.sh|src/tests/nmod_smol_oracle.c)
+      add "nmod_smol_forward_gate" ;;
+    src/tests/native64/mem64.c|src/native64/mem64_boot.S|tools/mem64_high_gate.sh)
+      add "mem64_gate mem64_high_gate" ;;
     src/lib/ncc.nas|src/lib/ppexpr.nas|src/lib/mpp.nas|src/lib/wide*.nas|src/lib/vscanf.nas|src/lib/iso*.nas|src/lib/mathx.nas|src/prog/nasm0_tables.nas|src/tools/disasm.nas|src/tests/ctests/*|src/tests/ncc_*)
       add "$COMPILER" ;;
     aarch64/android/core/*|aarch64/android/tests/*|aarch64/android/tools/nan_cli.c|aarch64/android/Makefile)

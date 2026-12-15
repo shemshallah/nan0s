@@ -443,7 +443,7 @@ nd_loop:
   MOVI r5,255
   CMP r4,r5
   JMP[EQ] @nd_halt
-  MOVI r5,0x61
+  MOVI r5,0x63
   CMP r4,r5
   JMP[GT] @nd_trapo
   CMP r4,r0
@@ -887,6 +887,43 @@ nd_h_bswapm:
   CALL @nd_uwr
   BSWAPM r14,0
   JMP @nd_loop
+; FLIP: header-only face swap; invalid words are unchanged.
+nd_h_flip:
+  CALL @nd_ea
+  ADD r1,r14,r0
+  CALL @nd_uwr
+  LDN r4,r14,0
+  LA r1,0xFFFFFFFF
+  CMP r4,r1
+  JMP[EQ] @nd_loop
+  MOVI r1,3
+  BOOL.8 r2,r4,r1
+  SHR r4,r4,2
+  SHL r2,r2,2
+  BOOL.14 r4,r2,r4
+  ADD r9,r4,r0
+  LD r4,r14,0
+  STW r4,r14,r9
+  JMP @nd_loop
+; LSTEP d,a,b: n = class of mem[r[a]], k = r[b]&3, r[d] = (n>>k)&1.
+nd_h_lstep:
+  CALL @nd_ea0
+  LDN r4,r14,0
+  LA r1,0xFFFFFFFF
+  CMP r4,r1
+  JMP[EQ] @nd_ls_bad
+  MOVI r1,3
+  BOOL.8 r1,r9,r1
+  LD r14,r1,@nd_pow2
+  DIVU r4,r4,r14
+  MOVI r14,1
+  BOOL.8 r4,r4,r14
+  JMP @nd_ls_fin
+nd_ls_bad:
+  ADD r4,r0,r0
+nd_ls_fin:
+  CMP r4,r0
+  JMP @nd_t_stf
 nd_h_putc:
   JMP @nd_putc_cap
 nd_h_stw:
@@ -1675,7 +1712,7 @@ nd_optab:
 .word @nd_h_flog,@nd_h_bad,@nd_h_dp4b,@nd_h_bad,@nd_h_vdp4b4,@nd_h_bad,@nd_h_bad,@nd_h_bad
 .word @nd_h_vzero,@nd_h_vbcast,@nd_h_vload,@nd_h_vstore,@nd_h_vadd8,@nd_h_vsub8,@nd_h_vadd32,@nd_h_vsub32
 .word @nd_h_vmul32,@nd_h_vdp4b,@nd_h_bad,@nd_h_bad,@nd_h_bad,@nd_h_bad,@nd_h_vget,@nd_h_vset
-.word @nd_h_hostext,@nd_h_hostext
+.word @nd_h_hostext,@nd_h_hostext,@nd_h_flip,@nd_h_lstep
 
 ; ---- undo recording state (ring at host word 0x30000) ----------------------
 nd_urec:

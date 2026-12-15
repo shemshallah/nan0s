@@ -8,13 +8,13 @@ mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli
 [ -x "$CLI" ] || (cd aarch64/android && make -s nan_cli)
-awk -f tools/nmk.awk -v CMD=emit src/tests/lds_test.nas > "$T/guest.nan" 2>"$T/asm.err" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/lds_test.nas > "$T/guest.nan" 2>"$T/asm.err" || {
   cat "$T/asm.err"; echo "lds_gate: ASSEMBLY FAIL"; exit 1;
 }
 "$CLI" --img "$T/guest.nan" --steps 2000000 --serial > "$T/c.out" 2>/dev/null || true
 grep -qx 'LDS OK' "$T/c.out" || { echo "lds_gate: C CORE FAIL"; cat "$T/c.out"; exit 1; }
 
-gawk -f tools/mkimg.awk -v NOTOC=1 \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 \
   -v GOLD=x86/native/nan16_x86.nan \
   -v GUEST="$T/guest.nan" \
   -v CARTS=/dev/null \

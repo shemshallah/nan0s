@@ -45,7 +45,7 @@ asm_one() { # src out.bin
     }
     print "\""
   }' > "$STAGE"
-  awk -f tools/nmk.awk -v CMD=emit "$STAGE" > "$T/h.nan"
+  sh tools/nasm0_nan.sh -v CMD=emit "$STAGE" > "$T/h.nan"
   rm -f "$STAGE"
 
   # Full guest bytes, not the 512 KiB floppy limit.
@@ -65,7 +65,7 @@ asm_one() { # src out.bin
   # apply.  F16: the kernel verifies the manifest before fetching the guest,
   # so stage a full boot+kernel+guest image, write the manifest, then split.
   : > "$T/carts.txt"
-  awk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
+  sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
     -v GUEST="$T/h.nan" -v CARTS="$T/carts.txt" \
     -v OUTB="$T/boot.bin" -v OUTG="$T/junk.bin" >/dev/null
   cat "$T/boot.bin" "$T/junk.bin" > "$T/full.img"

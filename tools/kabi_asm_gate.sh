@@ -7,7 +7,7 @@
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/kabi_asm.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/kabi_asm_test.nas > "$T/k.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/kabi_asm_test.nas > "$T/k.nan"
 for row in \
   FFF8_4D120000_F8FF \
   FFF1_4D340000_F17F \
@@ -21,7 +21,7 @@ for row in \
 do
   grep -q "^$row" "$T/k.nan" || { echo "kabi_asm: FAIL missing $row"; cat "$T/k.nan"; exit 1; }
 done
-awk -f tools/nmk.awk -v CMD=check "$T/k.nan" > "$T/check.out" 2>&1
+sh tools/nasm0_check.sh "$T/k.nan" > "$T/check.out" 2>&1
 grep -q 'check: 0 mismatches' "$T/check.out" || { echo "kabi_asm: FAIL round-trip"; cat "$T/check.out"; exit 1; }
 
 # The NaN disassembler source table must contain the same three ops.
@@ -31,7 +31,7 @@ grep -q '^\.word 79,0$'  src/tools/disasm.nas || { echo "kabi_asm: FAIL disasm S
 
 # Optional differential run of the guest disassembler on the C-core oracle.
 if [ -x aarch64/android/nan_cli ] || make -s -C aarch64/android nan_cli 2>/dev/null; then
-  awk -f tools/nmk.awk -v CMD=emit src/tests/disasm_test.nas > "$T/d.nan"
+  sh tools/nasm0_nan.sh -v CMD=emit src/tests/disasm_test.nas > "$T/d.nan"
   ./aarch64/android/nan_cli --img "$T/d.nan" --steps 30000000 --serial > "$T/d.out" 2>/dev/null || true
   for s in 'INL r1,r2' 'SVC 7' 'SVCRET' 'DISASM DONE'; do
     grep -q "$s" "$T/d.out" || { echo "kabi_asm: FAIL disassembler missing '$s'"; tail -20 "$T/d.out"; exit 1; }

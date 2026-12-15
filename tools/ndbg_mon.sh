@@ -12,7 +12,7 @@ mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli
 [ -x "$CLI" ] || (cd aarch64/android && make -s nan_cli)
-awk -f tools/nmk.awk -v CMD=emit src/dbg/n16dbg.nas > "$T/m.nan" 2>"$T/asm.err" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/dbg/n16dbg.nas > "$T/m.nan" 2>"$T/asm.err" || {
   cat "$T/asm.err"; echo "ndbg_mon: ASSEMBLY FAIL"; exit 1;
 }
 "$CLI" --img "$T/m.nan" --steps 5000000 --keys "s,s,l,f,t,m,d,p,g,2,0,0,2,ENTER,b,r,n,v,b,w,3,0,0,0,ENTER,r,m,w,3,0,0,0,ENTER,s,r,o,H,F,R,2,0,0,0,Q,q" --serial > "$T/out" 2>"$T/err" || true

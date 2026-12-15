@@ -36,7 +36,7 @@ R="$T/raw64"
 mkdir -p "$R"
 
 # ------------------------------------------------------- NaN block emission
-awk -f tools/nmk.awk -v CMD=emit src/tests/xlate64_smpblock.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/xlate64_smpblock.nas \
   > "$R/t.nan" 2> "$R/emit.err" || { cat "$R/emit.err" >&2; fail "raw64 nmk"; }
 timeout 60 ./aarch64/android/nan_cli --img "$R/t.nan" --mem 32 --steps 200000 \
   --serial --dump-bytes "0x20000:4096:$R/raw.bin" >/dev/null 2> "$R/nc.err" || true

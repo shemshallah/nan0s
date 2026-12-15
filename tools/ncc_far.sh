@@ -5,7 +5,7 @@
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/nccfar.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli; [ -x $CLI ] || (cd aarch64/android && make -s nan_cli)
-awk -f tools/nmk.awk -v CMD=emit src/tests/ncc_far_test.nas > "$T/a.nan" 2>"$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/ncc_far_test.nas > "$T/a.nan" 2>"$T/e" || {
   echo "ncc_far: FAIL (assemble)"; cat "$T/e"; exit 1; }
 "$CLI" --img "$T/a.nan" --mem 16 --steps 200000000 --serial > "$T/out" 2>"$T/err" || true
 if grep -qx 'far ncc ok 42' "$T/out"; then

@@ -999,7 +999,7 @@ nv_sr_loop:
   BOOL.14 r8,r7,r5
   JMP @nv_sr_store
 nv_sr_clear:
-  BOOL.3 r9,r5
+  BOOL.3 r9,r5,r0
   BOOL.8 r8,r7,r9
 nv_sr_store:
   LD r2,r14,6

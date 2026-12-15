@@ -16,7 +16,7 @@ ARCH=${NAN0S_GUEST_ARCH:-64}
 T="${TMPDIR:-/tmp}/nan0s_guest.$$"; mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 
-gawk -f tools/nmk.awk -v CMD=emit "$GUEST" > "$T/g.nan" 2> "$T/asm.err"
+sh tools/nasm0_nan.sh -v CMD=emit "$GUEST" > "$T/g.nan" 2> "$T/asm.err"
 
 if [ "$ARCH" = 64 ]; then
     RUNNER=${NAN0S_GUEST_RUNNER:-tools/s1_runner.sh}
@@ -40,7 +40,7 @@ fi
 
 # Legacy 32-bit unified image path.
 : > "$T/carts.txt"
-gawk -f tools/mkimg.awk -v NOTOC=1 \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 \
     -v GOLD=src/native/nan16_x86.nan \
     -v GUEST="$T/g.nan" -v CARTS="$T/carts.txt" \
     -v OUTB="$T/b" -v OUTG="$T/g2" > "$T/mk.log" 2>&1

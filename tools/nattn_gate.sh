@@ -1,7 +1,7 @@
 #!/bin/sh
 # nattn_gate.sh - one-head causal attention over nkv token views (F7b).
 #
-# Builds src/tests/nattn_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nattn_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image contains the real
 # src/lib/nattn.nas + nq4.nas + nkv.nas; no C harness is linked.
 #
@@ -40,12 +40,12 @@ grep -q '0x3F000000' src/tests/nattn_test.nas || fail "no exact 1/2 context"
 grep -q 'FEXP' src/lib/nattn.nas || fail "no f32 exp softmax"
 grep -q 'CMPS' src/lib/nattn.nas || fail "no signed quantize clamp"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nattn_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/emit.err" || fail "no word count"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || {
   cat "$T/check.err" >&2; fail "assembler round-trip"; }

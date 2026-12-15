@@ -48,17 +48,18 @@ digest before it can replace the interpreter.
 
 ## nhost native cache
 
-Status: implemented (2026-11-29).  `tools/nhost_cache_build.sh` translates
-nhost's 4,532-word image with the same `x64_block` backend.  The translator
-now emits OUTB/INB/INW/OUTW, and ADD/SUB update FLAGM with the interpreter's
-C/Z rule.  `tools/nhost_cache_run.sh` loads nhost at 0x200000, the blocks at
-0x2000000, the predicate masks at 0x2236800, and the source bundle at LBA 2048.
+Status: self-host green (2026-12-08); full guest open.  `tools/nhost_cache_build.sh`
+translates nhost's 4,545-word image with the same `x64_block` backend.  The
+translator emits OUTB/INB/INW/OUTW, handles LDS/STS, and ADD/SUB update FLAGM
+with the interpreter's C/Z rule.  `tools/nhost_cache_run.sh` loads nhost at
+0x200000, the blocks at 0x2000000, the predicate masks at 0x2238200, and the
+source bundle at LBA 2048.
 
-`tools/nhost_cache_gate.sh` proves self-host exact (4,532 words); with
-`NHOST_CACHE_FULL=1` it proves the full 530,842-word product guest.  Measured:
-self-host 4 s; full guest 276 s, byte-identical to the nmk word stream and
-`err=0`, down from 1,736 s on the raw core (6.3x).  The full-emit target is
-now under five minutes.
+`tools/nhost_cache_gate.sh` proves self-host exact (4,545 words in ~2 s).
+`NHOST_CACHE_FULL=1` is a diagnostic: the full 583,581-word guest currently
+stops in the cached path at nhost error 0x8491 after 541,597 words.  The full
+raw-core path remains the correctness witness; the cached full-emit target is
+open.
 
 Fallthrough chaining replaces the standard "set XPC; ret" epilogue of a
 straight-line block with an inline predicate check and a direct `jmp` to the

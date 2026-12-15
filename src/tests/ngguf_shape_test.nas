@@ -1,0 +1,109 @@
+; ngguf_shape_test.nas - shape-derived multi-block GEMV.
+;
+; One Q4_1 tensor [64,2] (two 32-weight blocks per row, two rows), data at 96.
+; Proves nmod_gemv_gguf_tensor derives bpr=2/rows=2 and returns 896/896.
+; Prints O on success, F on failure.
+
+.org 0
+JMP @main
+
+.org 0x9000
+gimg:
+  .word 0x46554747,0x00000003,0x00000001,0x00000000,0x00000000,0x00000000,0x00000004,0x00000000
+  .word 0x6D313471,0x00000002,0x00000040,0x00000000,0x00000002,0x00000000,0x00000003,0x00000000
+  .word 0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+  .word 0xBC004000,0xF0E1D2C3,0xB4A59687,0x78695A4B,0x3C2D1E0F,0xBC004000,0xF0E1D2C3,0xB4A59687
+  .word 0x78695A4B,0x3C2D1E0F,0xBC004000,0xF0E1D2C3,0xB4A59687,0x78695A4B,0x3C2D1E0F,0xBC004000
+  .word 0xF0E1D2C3,0xB4A59687,0x78695A4B,0x3C2D1E0F
+ghdr:
+  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+gtens:
+  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+q41conv:
+  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+acts:
+  .word 0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000
+  .word 0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000
+  .word 0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000
+  .word 0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000
+  .word 0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000
+  .word 0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000
+  .word 0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000
+  .word 0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000,0x3F800000
+out:
+  .word 0,0
+scap:
+  .word 0
+
+.org 0x10000
+.include "../lib/nmodel_gguf.nas"
+
+main:
+  MOVI r0,0
+  MOVI r13,1
+  MOVI r14,0x7000
+  CALL @nobj_init
+
+  LA r1,@gimg
+  SHL r1,r1,2
+  MOVI r2,0
+  MOVI r3,0
+  MOVI r4,512
+  MOVI r5,1
+  MOVI r6,0
+  CALL @nkv_storage_create
+  CMP r1,r0
+  JMP[EQ] @fail
+  ST r1,r0,@scap
+  LA r1,@scap
+  LD r1,r1,0
+  LA r2,@ghdr
+  LA r3,@gtens
+  MOVI r4,1
+  CALL @ngguf_parse
+  CMP r1,r0
+  JMP[NE] @fail
+  LA r6,@gtens
+  LD r1,r6,#NG_T_DTYPE
+  MOVI r2,3
+  CMP r1,r2
+  JMP[NE] @fail
+  LD r1,r6,#NG_T_BLOCKS
+  MOVI r2,4
+  CMP r1,r2
+  JMP[NE] @fail
+  LD r1,r6,#NG_T_ABSOFF
+  MOVI r2,96
+  CMP r1,r2
+  JMP[NE] @fail
+  LD r1,r6,#NG_T_SIZE
+  MOVI r2,80
+  CMP r1,r2
+  JMP[NE] @fail
+
+  LA r1,@gtens
+  LA r2,@q41conv
+  MOVI r3,4
+  LA r4,@acts
+  LA r5,@out
+  CALL @nmod_gemv_gguf_tensor
+  CMP r1,r0
+  JMP[NE] @fail
+  LA r1,@out
+  LD r2,r1,0
+  LA r3,0x44600000
+  CMP r2,r3
+  JMP[NE] @fail
+  LD r2,r1,1
+  CMP r2,r3
+  JMP[NE] @fail
+
+  MOVI r1,79
+  PUTC r1
+  HALT
+fail:
+  MOVI r1,70
+  PUTC r1
+  HALT

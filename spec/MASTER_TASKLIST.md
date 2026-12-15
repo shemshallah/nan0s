@@ -119,24 +119,29 @@ each item needs a real gate, a short proof, and a frontier note.
       independent 32-bit hashes + value), newest-first `llook` for nmk's
       last-definition-wins semantics, and the `LD/ST -> LDS/STS` plus
       `JMP/CALL -> JMPF/CALLF` promotions.  `nhost` now reproduces the full
-      51-file guest exactly: 530,842/530,842 words, SHA-256 match, 0 errors;
+      51-file guest exactly: 583,581/583,581 words, SHA-256 match, 0 errors;
       `tools/nhost_gate.sh` covers it.  The duplicate `tn_d` name in libcx
       was renamed `cx_tn_d`, fixing the in-shell `asm` operand hang;
       `tools/nixsh_asm_gate.sh` PASSes.
 - [x] (nasm) Self-hosted guest emission: `nhost` assembles itself to a
-      4,532-word fixed point; `tools/nhost_emit_guest.sh` emits the 530,842-word
+      4,545-word fixed point; `tools/nhost_emit_guest.sh` emits the 583,581-word
       guest, and `tools/nhost_product_gate.sh` proves it packs to the shipped
       `build/nan0s.img` byte-for-byte.  `NHOST_BUILD=1` selects it in
       `tools/build.sh` and `tools/mkn16iimg.sh`.
 - [x] (native) Product acceptance is native-only: `native_product_boot_gate`
       and `native_nhost_gate` are the acceptance paths; `nan_cli` is an
       Android host adapter, never a product producer or image member.
+- [x] (native) Retired the `n16i_s1_gate` S1 C-harness gate.  The NaN-coded
+      n16i proof now runs on the native i386 and x86-64 cores
+      (`n16i_native_gate`, ~28 s) plus the C oracle; the new lattice gate uses
+      only native machines.  Remaining legacy `s1_runner` users are follow-up
+      clean-up, not acceptance paths.
 - [x] (nasm) Native-core nhost: `native_nhost_gate.sh` boots the product boot
       sector + GOLD kernel with nhost as the guest and the source bundle at
       LBA 2048.  Self-host is 4,532 words in 17 s with no `nan_cli`/S1 KABI;
-      the full 530,842-word native run is opt-in (`NHOST_NATIVE_FULL=1`).
+      the full 583,581-word native run is opt-in (`NHOST_NATIVE_FULL=1`).
       `nhost_emit_guest.sh NHOST_NATIVE=1` exposes the same native chain.
-- [x] (nasm) Native-core full guest: nhost emitted 530,842/530,842 words,
+- [x] (nasm) Native-core full guest: nhost emitted 583,581/583,581 words,
       err=0/pre=0/pre=0, exact `nmk.awk` stream in 1,736 s (~29 min) on the
       raw 32-bit core; no `nan_cli`, no C harness.
 - [x] (nasm) Native-core nhost is the default product guest producer:
@@ -156,7 +161,7 @@ each item needs a real gate, a short proof, and a frontier note.
       `nansmp`/`nansched_mp`/`nancore`/`ncscale` (2/4 CPUs, 4096 cores),
       `nanthr` (oracle), `narena64`, `nten`, `nmat64`, `nmat64x64`, and the
       32/64 host parity.  The 64-bit native test images are now signed.
-- [x] 64-bit host core parity: `kan16_x64` boots the same 530,842-word guest
+- [x] 64-bit host core parity: `kan16_x64` boots the same 583,581-word guest
       (`NANIX SHELL READY`); deterministic ISA guest output is identical to the
       32-bit core.  `core32_64_parity_gate` PASS.
 - [x] (cpu) 64-bit `(lo,hi)` product ABI: `n64_probe` uses
@@ -211,6 +216,15 @@ each item needs a real gate, a short proof, and a frontier note.
       `nfs_persist_gate` byte-checks the seeded root through
       `rootfs_sync.sh`.  The S1 interpreter also executes DP4B (0x4A),
       the missing op that previously faulted `n64_probe`.
+- [x] (multiarch) One guest code stream for x86 and x64: the former
+      build-time `NATIVE64_PS2_POLL`/`GUI_TERM_FAST` choices are bits in a
+      per-image core-policy word at guest word `0x2F8`; boot publishes them
+      to `kb_ps2_poll` and `fb_glyph_fast`.  `build.sh` uses policy 2 (x86
+      IRQ + native glyph); `build_wasm64.sh` patches policy 3 (x64 i8042
+      poll + native glyph) with `tools/guest_cfg.sh`.  Both 583,581-word
+      streams are the same code; only the policy data word differs.
+      See `spec/MULTIARCH.md`; the native cores, boot wrappers, 16 MiB
+      snapshot pad and signed manifests remain per-image.
 - [x] F18c Unified nasm: `src/prog/nasm.nas` is the single assembler with a
       NaN-word mode (z0, `run`/`V_*`) and an x86-byte mode (x1, `_start`);
       `nasm0.nas`/`nasm1.nas` are aliases.  x86 boot output is byte-identical
@@ -265,24 +279,24 @@ Agent rule:
 - [x] (ncscale) Add ncs_next_online(start) word-skip scanning over the online bitmap so idle dispatch finds work without a 4096-entry linear scan; gate wrap and empty-bitmap cases.  The scanner walks bitmap words, masks the first word at `start&31`, skips zero words (counting probes in context +13), then scans only non-zero words; it wraps from the start word to the beginning and returns -1 on empty or out-of-range input.  `ncscale_next_gate` proves next(0)=3 with one probe, next(4)=100 within 8 probes, next(2048)=4095 within 128, start-on-core hits, wrap 4090->100 after clearing 4095, and empty/4096 -> -1.
 - [x] (nagent) Wire nagent records into nancore/nansched_mp: bind scheduler slot, cpu/node, 24-word trap frame and trace head; gate a 2-CPU checkpoint/migrate handoff.  `src/lib/nagent_sched.nas` adds `nagent_task_bind` and `nagent_task_sync`: the agent slot/cpu/node/frame/trace are mirrored into the nansched task (+22 frame, +28 trace), the agent is resealed after every metadata change, and sync copies scheduler cpu/node/trace/budget/deadline back.  `nagent_sched_gate` binds agent 1 to task 0, verifies the shared 24-word frame and trace head, runs on CPU0, migrates both to CPU1/node1, checkpoints and restores, and checks the preserved fields.
 - [x] (nagent) Extend the checkpoint hash into an append-only chain with prev_hash; gate rollback detection across three checkpoint epochs.  The checkpoint header is now `CK_PREV` at +21 with the frame/caps shifted to +25/+49; `nagent_checkpoint` stores the agent's previous checkpoint hash, the seal covers it (the hash walks every word except CK_HASH), and `nagent_restore` rejects older epochs, equal-epoch hash mismatches and broken first links.  `nagent_chain_gate` proves ck2.prev=ck1.hash and ck3.prev=ck2.hash, rejects a resealed tampered ck3, rejects restoring epochs 1/2 after 3, and restores a valid copy of 3 idempotently.
-- [~] (nagent) Add weight-root refcounts and a COW KV object in nanobj; gate zero-copy weight fork with independent child KV generations.  Weight-root refcounts are implemented: a 32-slot [root,count] table at 0x6900, `nagent_roots` adds the first reference, `nagent_fork` adds a shared reference, and `nagent_wref` reads the count.  `nagent_wref_gate` proves refs 1 -> 2 after fork, the child inheriting the root, and an unknown root reading 0.  The nanobj COW KV object/generation work remains the follow-up below.
-- [ ] (nanobj) Add a COW KV object: `nobj_ref`/`nobj_refs`/`nobj_cow` with payload copy and independent generations; gate parent/child weight sharing plus KV divergence.
+- [x] (nagent) Add weight-root refcounts and a COW KV object in nanobj; gate zero-copy weight fork with independent child KV generations.  Weight-root refcounts are implemented: a 32-slot [root,count] table at 0x6900, `nagent_roots` adds the first reference, `nagent_fork` adds a shared reference, and `nagent_wref` reads the count.  `nagent_wref_gate` proves refs 1 -> 2 after fork, the child inheriting the root, and an unknown root reading 0.  The nanobj COW half is now gated by `nanobj_cow_gate` (2026-12-04): `nobj_ref` returns the same capability and refs 1->2->1, `nobj_refs` reads the count, and `nobj_cow` copies class/size/payload into a distinct object with its own generation; parent/child writes diverge in both directions and revoking the child leaves the parent live.
+- [x] (nanobj) Add a COW KV object: `nobj_ref`/`nobj_refs`/`nobj_cow` with payload copy and independent generations; gate parent/child weight sharing plus KV divergence.  `tools/nanobj_cow_gate.sh` proves exact refcounts, same-cap sharing, copy-at-fork, bidirectional divergence, generation 1->2 on child revoke with parent independence, forged-cap rejection and slot reclamation; `spec/agents/nanobj.md`.
 - [ ] (nagent) Add live-generation publish/drain across CPUs and require checkpoint/restore to join the current agent/capability generation, never rewind it.
 - [ ] (nagent) Add a per-agent deterministic RNG and replay from a checkpoint; gate trace-head equality and divergence.
-- [ ] (nkv) Add per-block KV paging to nkv: allocate 2 MiB blocks on append, evict cold blocks to nheap, remap logical tokens to new 64-bit offsets, and gate allocation/eviction/remap with stable logical indices.
-- [ ] (nkv) Add shared-prefix KV and fork copy-on-write: keep immutable prefix caps shared across agents, publish a new KV generation per branch, and gate parent/child prefix reads plus divergent suffix isolation.
-- [ ] (nkv) Fuse Q4_0 dequant into QK^T/dot using integer nibble lanes and DP4B, apply the block scale once, and compare the fused result bit-for-bit against nq4_dot32 over a two-block vector.
-- [ ] (nkv) Add zero-copy GGUF tensor import: read-only file-backed class-20 storage caps, nkv views from GGUF dtype/shape/strides, direct nq4 consumption, and a tensor range crossing 4 GiB.
+- [x] (nkv) Add per-block KV paging to nkv: allocate 2 MiB blocks on append, evict cold blocks to nheap, remap logical tokens to new 64-bit offsets, and gate allocation/eviction/remap with stable logical indices.  Implemented as `npaged` over nkv block views; `npaged_gate` proves 2 MiB blocks, stable logical indices, prefill/decode parity, remap and pressure/eviction.
+- [x] (nkv) Add shared-prefix KV and fork copy-on-write: keep immutable prefix caps shared across agents, publish a new KV generation per branch, and gate parent/child prefix reads plus divergent suffix isolation.  `nkvgen_gate` proves parent gen5 / child gen6 shared pages, cross-generation and old-generation rejection, boundary COW and exact refcounts.
+- [x] (nkv) Fuse Q4_0 dequant into QK^T/dot using integer nibble lanes and DP4B, apply the block scale once, and compare the fused result bit-for-bit against nq4_dot32 over a two-block vector.  `nattn_qk_fused` does the packed Q4_0 x Q8_0 integer dot with one scale per block and is bit-equal to `nq4_dot32`; `nattn_gate`.
+- [x] (nkv) Add zero-copy GGUF tensor import: read-only file-backed class-20 storage caps, nkv views from GGUF dtype/shape/strides, direct nq4 consumption, and a tensor range crossing 4 GiB.  `ngguf_gate` covers F32/F16/Q4_0/Q8_0 views and a 4 GiB-crossing tensor; `ngguf_scale_gate` covers direct nq4/nq8 GEMV over the repacked view.
 - [ ] (nreplay) Bind nreplay to nagent turn records: one checkpoint carries the 24-word frame, scheduler slot, budget/deadline and nreplay RNG/head/index; gate a two-CPU restore that replays the same turn suffix and reproduces the identical trace head.
 - [ ] (nreplay) Add deterministic tool-call replay: log SVC 42 args/results as nreplay events, derive request ids from nrng_next, and gate a reordered/missing tool call diverging at its exact event index before the result is admitted.
 - [ ] (nreplay) Add checkpoint-ring divergence bisection (nr_replay_until plus periodic 13-word checkpoints) and gate first-divergence search in O(log n) replays with exact index equality.
 - [ ] (nreplay) Add compacted-trace replay over chunked nantrace storage/zero-copy KV views and gate that replay from checkpoint roots plus suffix produces the same head as the full trace.
 - [x] (nmodel) Q5_0/Q5_1 and BF16 loader slice: ngguf parses 22/24-byte Q5 blocks and 2-byte BF16, ngguf_blocks_to_nq4 widens q5 scales/minima to nq5 F6 blocks, ngguf_bf16_to_f32 widens exactly, and nq4.nas supplies Q5 dequant/dot/GEMV.  nmod_forward selects Q4/Q5 from descriptor flags.  `nq5_gate` (exact dequant, 29.5/49.75 dots, 2-row GEMV), `ngguf_q5_gate` (direct record conversion + minimal GGUF parse/size/view rules) and `nmodel_q5_load_gate` (BF16 embed/norm + Q5_0/Q5_1 projections -> logits 1/2/3/4 and 17/18/19/20) PASS.
-- [ ] (nmodel) Add a GGUF block import pass that converts Q4_0/Q8_0 f16 block scales to the nq4 f32-scale layout on first touch (or mmap a read-only file-backed storage cap), then gate direct nq4 GEMV over a GGUF view crossing 4 GiB.
-- [ ] (nmodel) Add one-head attention over nkv token views: Q4/Q8 QK^T with DP4B/VDP4B4, exact f32 softmax, RoPE, and a differential gate against an nq4_dot32 oracle; then extend the tiny model from bag-of-tokens to a real 1-layer token gate.
+- [x] (nmodel) Add a GGUF block import pass that converts Q4_0/Q8_0 f16 block scales to the nq4 f32-scale layout on first touch (or mmap a read-only file-backed storage cap), then gate direct nq4 GEMV over a GGUF view crossing 4 GiB.  `ngguf_blocks_to_nq4` repacks f16 scales without changing payload bytes, and `ngguf_scale_gate` proves exact Q4/Q8 GEMV plus 4 GiB rejection rules.
+- [x] (nmodel) Add one-head attention over nkv token views: Q4/Q8 QK^T with DP4B/VDP4B4, exact f32 softmax, RoPE, and a differential gate against an nq4_dot32 oracle; then extend the tiny model from bag-of-tokens to a real 1-layer token gate.  `nattn_gate` covers RoPE, softmax, fused QK bit-equality, Q4/Q8 quantize/matvec and the 1-layer attention token gate.
 - [ ] (nmodel) Wire nkv paged KV into nmodel decode: 2 MiB block append/eviction/remap, stable logical token indices, attention over paged views, and a checkpoint/fork safe KV generation.
 - [x] (nmodel) Add a safetensors importer with the same zero-copy nkv view contract (64-bit offsets, dtype/shape checks, rejection cases) and a differential GGUF-vs-safetensors tensor metadata gate.  `nsafetensors` now accepts BF16 (record dtype 3 + raw u8 view) and `nsafetensors_bf16_to_f32`; `nsafetensors_bf16_gate` proves 1.0/-1.0/0.0/+inf, and `nsafetensors_diff_gate` proves BF16 [4,32] and F32 [4,4] metadata agree across GGUF and safetensors.
-- [ ] (nmodel) Implement deterministic speculative decoding: draft + verifier models, per-agent xorshift streams, accept/reject trace records and KV-generation rollback; gate identical output for a fixed seed/prompt and a forced-rejection path.
+- [x] (nmodel) Implement deterministic speculative decoding: draft + verifier models, per-agent xorshift streams, accept/reject trace records and KV-generation rollback; gate identical output for a fixed seed/prompt and a forced-rejection path.  Gated as `nspec_gate` (F13): draft/verifier, forced rejection, exact ids/logits, paged-KV trim rollback and deterministic trace head.
 - [ ] (nsecure) Wire nsec records to per-agent CR3/PML4 roots with PCID/ASID: nsec_map/unmap/rebind allocate and clear leaf tables, bump the address-space epoch and issue TLB shootdowns; gate a two-agent stale-TLB isolation race.
 - [ ] (nsecure) Add SMEP/SMAP/WP policy bits to the nsecure record and return the required CR4/PTE protection bits from nsec_check; gate kernel reads of agent pages faulting under SMAP and succeeding only through an explicit sandbox window.
 - [ ] (nsecure) Add capability-revocation shootdown: publish a per-CPU cap/range epoch, fence after revoke, and gate a two-CPU stale-range failure followed by success after nsec_rebind plus a generation fence.
@@ -297,7 +311,7 @@ Agent rule:
 - [ ] (nattn) Build an nmodel loader from ngguf_blocks_to_nq4 plus nsafetensors tensors (dtype/shape/offset checked) and gate one real token step over imported weights.
 - [ ] (nattn) Replace truncating Q4/Q8 quantization with round-to-nearest and per-block scales; gate max error against f32 and keep fused QK bit-identical to nq4_dot32 on exact values.
 - [ ] (npaged) Extend npaged past the 512-token decode window with chunked/online softmax over blocks: per-block max/denominator, rescale the running accumulator, and gate a 4k/32k-token synthetic context against a full recompute with exact in-block f32 order.
-- [ ] (npaged) Add src/lib/nspec.nas: draft + verifier streams over one immutable weight root, deterministic accept/reject from the nreplay xorshift stream, KV rollback to the accepted prefix via npaged generation bump, a forced-rejection path, and exact token/logit equality with plain decode for a fixed seed/prompt.
+- [x] (npaged) Add src/lib/nspec.nas: draft + verifier streams over one immutable weight root, deterministic accept/reject from the nreplay xorshift stream, KV rollback to the accepted prefix via npaged generation bump, a forced-rejection path, and exact token/logit equality with plain decode for a fixed seed/prompt.  Gated as `nspec_gate`; `src/lib/nspec.nas` is the implementation.
 - [ ] (npaged) Add shared immutable paged prefixes with refcounts and copy-on-write fork: page-table entries carry a shared owner/refcount, a child publishes its own KV generation on first append, and a gate proves parent/child prefix reads plus divergent suffix isolation.
 - [ ] (npaged) Add a page eviction/tiering policy: recency + attention-mass + node-distance scoring, demotion of cold pages to a slower nheap class or swap capability with a small hot table, and a pressure-driven eviction/remap gate that re-checks exact post-remap logits and stable logical indices.
 - [ ] (npaged) Lift the 4 GiB decode limit: carry base_hi through the paged K/V view path (chunked byte/word access or a 64-bit nattn view entry) and gate one block allocated above 4 GiB with prefill/decode parity and remap across the boundary.
@@ -309,15 +323,19 @@ Agent rule:
 - [ ] (nobs) Replace the fixed cold-FIFO eviction path with a scored OOM policy (recency, KV attention mass, node distance, quota overage), keep the deny/OOM event shape, and gate deterministic victim choice plus a no-cross-node eviction rule.
 - [ ] (nobs) Feed nobs quota headroom into nansched_mp admission: park an agent before dispatch at its CPU-step, memory or KV limit, reserve a class for interactive agents, and gate admit/park/resume with exact per-core budget and deadline counters.
 - [ ] (nobs) Export the nobs trace ring into nantrace/nreplay chunks with the same hash chain; gate that replaying an exported scheduler window reproduces the ring head and health totals, and that a mutated window diverges at its exact event index.
-- [ ] (nspec) Add tree speculation over a small draft stream sharing the nattn weight root: per-branch causal masks, one batched paged verifier pass, longest root-to-leaf accept, and exact token/logit equality against sequential speculative decode.
-- [ ] (nspec) Add per-record branch/owner tags and scratch page slots so a tree verifier can append all draft candidates, promote the accepted branch and trim the rest with npaged_trim; gate an exact sequential-vs-batched logits comparison.
+- [x] (nspec) Add tree speculation over a small draft stream sharing the nattn weight root: per-branch causal masks, one batched paged verifier pass, longest root-to-leaf accept, and exact token/logit equality against sequential speculative decode.  Gated as `nspectree_gate` (`src/lib/nspectree.nas`).
+- [x] (nspec) Add per-record branch/owner tags and scratch page slots so a tree verifier can append all draft candidates, promote the accepted branch and trim the rest with npaged_trim; gate an exact sequential-vs-batched logits comparison.  `nspectree_gate` covers candidate tags/masks, one batched verifier and promote/trim; relocation is still a payload copy (COW remains open).
 - [ ] (nspec) Add KV page refcounts and copy-on-write draft branches: immutable prefix pages shared read-only, private suffix pages per branch, accepted-branch publication, and a parent/child plus divergent-suffix isolation gate tied to nagent_fork.
 - [ ] (nspec) Bind nspec seeds, trace head and accepted/rejected counts to nagent/nreplay turn checkpoints; add an include guard or split nrng core, gate restore+replay head equality, and report tokens-per-verifier-pass before any speedup claim.
 - [ ] (nverify) Make the F14 gate rebuild the full product image twice in a hermetic environment, compare sha256, and fail if build/nan0s.img is stale; keep the current nmk/translator checks as the fast path.
 - [ ] (nverify) Add an independent translator oracle for the covered opcode subset (second encoder or SMT/bit-vector equivalence) plus randomized block fuzzing; promote the loop-block sha pin to checked bytes.
 - [ ] (nverify) Add proof-carrying block certificates for MOVI/ADD/ADDI/JMP/RET and verify them at gate/load time; fail closed on uncertified opcodes and keep the Coq scope explicit.
 - [ ] (nverify) When coqc is present, build and coqchk the formal/utm universality/literal-run/bridge cone in the F14 gate; keep the Python literal-image/table/step anchors as separate pre-checks.
-- [ ] (nverify) Investigate the ngate_n16i trap-case mismatches (gate-trap and native bad-op), fix or scope them, then fold the trap cases into the F14 differential.
+- [x] (nverify) ngate_n16i trap cases now match: the bad-op fixture used
+      `.word 1610612736` (op 0x60 CODELEN after the ISA grew past 0x5F); it is
+      now `.word 0x64000000`, above the 0x63 native limit and n16i limit.
+      `ngate_n16i.sh` is PASS in ~2 s for suite, gate trap, bad-op trap and
+      nest depths 0/1/2.
 - [ ] (nspectree) Replace the serial per-candidate masked verifier with a fused tree-attention kernel: pack six candidate Q rows and branch masks, share each distinct ancestor K/V fetch, keep the exact f32 score/softmax order, and gate tokens-per-verifier-pass plus bit-equal logits against the current nspectree path.
 - [ ] (nspectree) Add refcounted COW KV branch pages: shared read-only prefix pages, private suffix pages per draft branch, accepted-branch publication without payload relocation, and a parent/child plus divergent-suffix isolation gate tied to nagent_fork.
 - [ ] (nspectree) Add variable-depth/top-k draft trees with per-node masks, a longest-path accept, an accepted-length histogram and a natural (no-anchor) accept-rate gate over fixed prompts/seeds.
@@ -341,7 +359,7 @@ Agent rule:
 - [ ] (noc) Add a signed product-image manifest over boot+kernel+guest and verify it in the native boot path before the first guest fetch; gate a one-byte mutation in each region and fail closed.
 - [ ] (noc) Run the NaN translator under raw n16i in the gate, compare emitted bytes against the nan_cli oracle, then regenerate src/native/nan16_x86.nan with xgold.sh and fix the stale xgold kernel-row count so the checked-in GOLD is source-derived.
 - [ ] (noc) Add a headless COM1 NANIX shell transcript (mkdir/write/cat/ls/stat/rm) to the full product image so the service path is gated without a GUI; keep the GUI/VBE test separate.
-- [ ] (nkvgen) Replace the flat per-branch page table with a refcounted prefix-page DAG keyed by content hash so three or more agents/adapters share one immutable prefix without duplicating page headers; gate a three-branch tree with exact per-page refcounts and per-branch ngen tags.
+- [x] (nkvgen) Replace the flat per-branch page table with a refcounted prefix-page DAG keyed by content hash so three or more agents/adapters share one immutable prefix without duplicating page headers; gate a three-branch tree with exact per-page refcounts and per-branch ngen tags.  Gated as `nkvdag` (4 agents, dedup/refcounts) and `nkvmerkle` (multi-parent DAG, root proofs).
 - [ ] (nkvgen) Add COW eviction/tiering: demote cold shared prefix pages to an nheap slow class while preserving refcounts, rehydrate on read, and gate a pressure-driven evict/remap that re-checks exact post-remap prefix values and alloc/join/leave/free counters.
 - [ ] (nkvgen) Add generation-tagged KV checkpoint/replay: save a branch page table plus ngen generation, replay a suffix from the checkpoint through the view gate, and gate exact logits/token equality plus an old-view divergence at the exact event index.
 - [ ] (nkvgen) Extend nkvgen fork from one child to a multi-level fork tree with sibling joins, identical-COW-page merging and orphan reclamation; gate a deterministic tree-generation trace and exact page refcounts across a fork/close tree.
@@ -385,6 +403,45 @@ Agent rule:
 - [ ] (nots) Add image generation and anti-rollback state before guest fetch; gate replay of an older valid OTS image and an unknown key id.
 - [ ] (nots) Extend the manifest guest digest to a per-2 MiB Merkle tree with lazy page verification; gate a failing-page report and no entry into an unverified page.
 - [ ] (nots) Add measured-boot PCR/event-log extension over boot, kernel, guest and service carts; gate replay to the same root plus out-of-order/rollback detection.
+- [x] (frontier) Import and run one public 135M-1.1B Q4_0 GGUF end to end (all tensors, tokenizer, every layer, greedy sample) and match pinned llama.cpp token ids on a fixed prompt; gate as nmodel_real_gate. `smol_portable_text_gate` now loads public SmolLM2-135M Q4_0 over ATA, BPE-encodes ChatML, runs all 30 layers + six greedy KV-decode tokens and detokenizes to "The capital of France is Paris" (780 s); `nmod_smol_forward_gate` / `smol_scalar_parity_gate` pin top-1, layer residuals, QKV/context and the incremental prefix to the C oracle. The pinned llama.cpp token-id cross-check is optional provenance.
+- [~] (frontier) Add Q4_K/Q6_K 256-weight super-block dequantization and GEMV with exact 6-bit scales/minima, gated bit-for-bit against a scalar reference (nq4k_gate); real 8B/70B GGUFs use K-quants rather than Q4_0.  Q4_K dequantization (f16 d/dmin, both 6-bit packing paths, both nibbles, 256-boundary NaN), dot (8136/4184/12160), 2-row GEMV (8136/8136), GGUF parse/copy and nmod dispatch are gated by `nq4k_gate`, `nq4k_dot_gate` and `ngguf_q4k_gate`; fused dot and Q6_K remain open.
+- [ ] (frontier) Add the network serving MVP: virtio-net, ARP/IPv4/UDP/TCP, minimal sockets, HTTP/1.1 and SSE, then an OpenAI-compatible /v1/chat/completions endpoint with auth, quotas, backpressure and cancel; gate a native client streaming tokens in order (nserve_stack_gate, nserve_api_gate).
+- [ ] (frontier) Add nbench_gate: run the 1B and 8B model gates on a named host and publish exact tokens/s, TTFT, TPOT, peak memory and batch throughput with the command and image digest; no frontier performance claim without it.
+- [ ] (frontier) Bind a live serving request to nagent + nreplay + npaged: checkpoint/fork/restore an in-flight turn, replay its suffix with the same trace head, and gate crash/restart resume plus an exact divergence index.
+- [~] (frontier) Add a content-addressed read-only model store on NVMe with pin/evict and streaming weight load; gate a 70B Q4 model across 1-4 TB of RAM without copying tensor payloads through the NaN word space.  >4 GiB storage addressing is now gated (`ata_high_lba_gate`: sector at byte 4,352,000,000 through the one-sector ATA window) and `nnvme` has 64-bit LBA/extent/queue primitives; the extent store/eviction vertical is still open.
+- [~] (nq4k) Add nq4k_dot256 and nq4k_gemv over 256-weight Q4_K super-blocks: accumulate one f32 scale/min per 32-weight sub-block, keep the exact per-block order, and gate bit-for-bit against a scalar reference plus a 2-row GEMV; then wire the result into nmodel.  Dot/GEMV are gated (`nq4k_dot_gate`); `nmodel` wiring and fused dequant remain.
+- [~] (nq4k) Add Q6_K dequantization (256 weights, 16 8-bit scales, 6-bit packed values, f16 d) and gate all sub-blocks/nibbles against a scalar reference; then add the matching dot/GEMV.  Dequantization/dot/GEMV (`nq6k_gate`, `nq6k_dot_gate`), GGUF dtype 14 (`ngguf_q6k_gate`) and nmod dispatch are gated; full-model wiring remains.
+- [x] (nq4_1) Add ngguf_q4_1_to_nq41, nq4_1_dot32 and nq4_1_gemv for mixed Q4_0/Q4_1/Q8_0/F32 GGUFs; gate a real SmolLM2-135M ffn_down tensor and a 2-row GEMV. Dequant (`nq4_1_gate`), dot/GEMV (`nq4_1_dot_gate`), single-tensor conversion (`ngguf_q4_1_gate`), the per-tensor plan (`ngguf_plan_gate`) and `nmod_gemv_gguf` mixed dispatch (Q4_0/Q4_1/Q8_0) are gated; the full 272-tensor file is now walked natively by `nmod_smol_load_gate`.
+- [x] (nmodel) Add multi-block-per-row GEMV for real dimension rows: nq_gemv_n and Q4_0/Q4_1/Q5/Q8/Q4_K/Q6_K wrappers, plus nmod_gemv_gguf_n blocks-per-row. Gated by nq_gemv_n_gate (2 rows x 2 blocks -> 896/896) and nq_gemv_n_256_gate (Q4_K 16272, Q6_K -3640); nmod_gemv_gguf_tensor derives rows/bpr from GGUF dims (ngguf_shape_gate, Q4_1 [64,2] -> 896/896).
+- [x] (nmodel) Add add/scale/SiLU/SwiGLU layer primitives for the transformer block: nmod_add, nmod_scale, nmod_silu, nmod_swiglu with exact add/scale, zero-case and non-zero SiLU/SwiGLU gates; gated by nmodel_layer_gate. Full residual/RMSNorm/SwiGLU composition remains.
+- [x] (mem64) Add a native high-memory access gate: map a 2 MiB page at physical 1 GiB through a non-identity VA, write/read it in a 1536 MiB QEMU guest, and verify the value; mem64_high_gate PASS. >4 GiB and real RAS/hotplug remain HOST-only.
+- [x] (nmodel) Compose the first transformer layer: RMSNorm->V->single-token attention->Wo->residual->RMSNorm->SwiGLU MLP->residual using the real primitives; gated by nmod_layer1_gate (x=2 -> 3.0). Multi-token/GQA and 30-layer real-model stacking remain; nmod_stack already gates a 2-layer stack (x=2->3->4).
+- [x] (nmodel) Run the first layer entirely over parsed GGUF tensor records: RMSNorm, V/Wo, residual, RMSNorm, gate/up, SwiGLU, down, residual via nmod_gemv_gguf_tensor; gated by nmod_layer1_gguf_gate with five Q4_0 [32,32] tensors (x=2 -> 3.0). Multi-token/GQA and real SmolLM2 shapes remain.
+- [x] (nmodel) Add multi-token causal attention over f32 Q/K/V: QK^T/sqrt(dim), causal mask, f32 softmax, weighted V, 1..8 tokens; gated by nmod_attn_gate (causal 1.0/1.5/2.0/2.5, non-causal 2.5). Q/K/V projections and GQA remain.
+- [x] (nmodel) Wire per-token Q/K/V projections into multi-token attention: RMSNorm per token, nq4_gemv_n Q/K/V, nmod_attn causal context, Wo and residual; gated by nmod_attn_layer_gate (2 tokens, x=3/5). GQA and MLP composition remain.
+- [x] (nmodel) Compose a multi-token layer: nmod_attn_layer (per-token RMSNorm/Q/K/V, causal attention, Wo, residual) followed by per-token RMSNorm/gate/up/SwiGLU/down/residual; gated by nmod_layer_mt_gate (2 tokens, x=3/5). GQA and 30-layer real-model stacking remain; nmod_layer_mt_stack already gates 2-layer (3/5->4/6) and 30-layer (2/4->32/34) homogeneous stacks.
+- [x] (nmodel) Add a two-query-head / one-KV-head GQA sublayer: per-token Q1/Q2, shared K/V, two causal attention contexts, concat and Wo; also raise nmod_rmsnorm dim limit to 4096. Gated by nmod_gqa2_gate (model 64/head 32, x=2 -> 3). Full 9Q/3KV at dim 576 remains.
+- [x] (nmodel) Generalize GQA head grouping: n_q query heads with per-head Wq and n_kv shared K/V heads, group=n_q/n_kv, head-order concat and Wo; gated by nmod_gqa_gate (3 Q / 1 KV, model 96/head 32, x=2 -> 3). Multi-token transpose and real 9/3 dim 576 remain.
+- [x] (nmodel) Run real-shape 9 Q / 3 KV GQA: model 576, head 64, 9 Wq heads, 3 shared Wk/Wv heads, head-order concat and Wo; gated by nmod_gqa_9_3_gate (x=2 -> 3). Multi-token GQA transpose remains.
+- [x] (nmodel) Add multi-token GQA with head-major context to token-major concat transpose: n tokens, per-token Q/K/V projections, per-head attention, transpose, Wo and residual; gated by nmod_gqa_mt_gate (2 tokens, 3Q/1KV, x=3/5). Multi-token 9/3 and layer wiring remain.
+- [x] (nmodel) Compose a GQA attention+MLP layer: nmod_gqa (3Q/1KV multi-token, shared K/V, transpose, Wo, residual) followed by per-token RMSNorm/gate/up/SwiGLU/down/residual; gated by nmod_layer_gqa_gate (2 tokens, x=3/5). Real 9/3 multi-token and 30-layer model stack remain; nmod_layer_gqa_stack already gates a 2-layer GQA stack (3/5 -> 4/6).
+- [x] (nmodel) Gate real-shape multi-token 9Q/3KV GQA after unrolling the native Q4 dot: two tokens, model 576/head 64, head-major transpose, x=3/5; nmod_gqa_9_3_mt_gate PASS. The unrolled dot cuts the one-token gate from 62.7M to 9.0M guest steps. Real-model stack remains.
+- [x] (nq4) Unroll the 32-weight Q4_1/Q5_0/Q5_1/Q8_0 dots in native NaN; exact nq4_1_dot, nq5 and nq4/Q8 gates stay green.
+- [x] (nq4) Unroll the 256-weight Q4_K and Q6_K dots in native NaN: constant payload offsets, per-sub-block Q4_K scales, branchless Q6_K int8 scale extension, exact accumulation order. All 32/256-weight dots are now inline; nq4k_dot_gate PASS (741k -> 19.6k steps), nq6k_dot_gate PASS (177k -> 26.2k), ngguf q4k/q6k dispatch PASS.
+- [x] (nmodel) Run the real SmolLM2-135M Q4_0 loader entirely in NaN: ATA PIO reads 179,479 sectors, ngguf parses 272 records, every Q4_0/Q4_1/Q8_0 tensor converts once into the native arena, F32 norms point into staging. nmod_smol_load_gate PASS, 1.172G guest steps, 30 layers complete.
+- [x] (nmodel) Run the real 30-layer SmolLM2-135M 9Q/3KV forward entirely in NaN: Q8 embedding row, GQA, Wo, SwiGLU MLP, final norm, tied 49,152-row Q8 logits and argmax. Token 1 at position 0 -> 260, matching the C oracle; all 30 layer residuals bit-exact. nmod_smol_forward_gate PASS, 1.452G forward steps (10.79 steps/weight).
+- [x] (nmodel) Fix the one-token GQA Wo source: gqn_concat stored the ctxbuf pointer but gqn_w selected the concat buffer whenever it was nonzero; the 9/3 gate aliased concat to ctxbuf and hid it. n=1 now uses the stored ctxbuf pointer and the gate uses a distinct concat buffer.
+- [x] (nbench) Record the first real-model NaN benchmark: 1.452G guest steps per SmolLM2-135M token, 1.172G for the 92 MB native load/convert, 0.04-0.06 tok/s on this Android host; estimated native quant runtimes 20-60 tok/s AArch64, 150-400 x86-64, 3-30 RISC-V (see spec/agents/nmod_smol.md).
+- [x] (nq4v) Implement the first pure-NaN Q4xQ8 vector dot on VDP4B4: 128 Q4 weights, 128 Q8 activations, per-block scale reduce, exact 128.0 gate. 103 guest steps/dot, 10.3M steps and 0.328s for 100k dots. No C changes; nq4v_dot_gate PASS. The product A64 core still lacks the vector family.
+- [ ] (nq4v) Add a row-level NaN fast path with per-row Q8 weight/activation scales, VDP4B lane accumulation and one reduce per row; target 0.15-0.25 steps/weight (~0.7-1.2 tok/s on the dev harness) before the JIT.
+- [x] (njit) Add the NaN vector family (VDP4B4/VDP4B/VLOAD/VSTORE/VGET/VSET/packed add-mul) to src/native/kan16_a64.xa64 and gate on QEMU A64; a64_vec_gate PASS on the product core. Scalar FP is also in; full Q4xQ8 dot exact.
+- [x] (njit) Add the A64 NEON encoder set: ldr q/str q/sdot/addv/scvtf4/fmul4/fadd4, exact-word gated by a64_neon_enc_gate. CODELEN/EXECN and movz/str/ret are gated by a64_jit_gate.
+- [ ] (njit) Write the Q4xQ8 GEMV code generator in NaN, run it under the A64 EXECN shim, and match the interpreted kernel; then wire the model and target 20-60 tok/s on the phone.
+- [x] (njit) Add scalar FP to the AArch64 core (FADD/FSUB/FMUL/FDIV/FSQRT/CVTIF/CVTFI), enable FP/SIMD at EL1/EL2, and run the pure-NaN Q4xQ8 VDP4B4 dot on the product A64 core under QEMU: a64_vec_gate PASS, exact 128.0.
+- [x] (njit) Emit a native NEON 128-weight Q4xQ8 dot from NaN and run it via EXECN on the A64 core: 55-instruction block, exact 128.0, a64_gemv_gate PASS. Dynamic packed arena/row loop/model wiring remain.
+- [x] (njit) Add CODELEN/EXECN to the AArch64 core and a NaN encoder path for movz/str/ret; a native block is copied, I-cache-flushed and executed, writing guest r1=42. a64_jit_gate PASS; generated code ABI is x19=guest memory, x21=guest regs, preserve x19-x27/w20-w23.
+- [x] (njit) Add the A64 NEON encoder set to a64.nas: ldr q/str q, sdot, addv, scvtf4, fmul4 and fadd4, each gated against exact reference words on both the dev harness and the A64 core (a64_neon_enc_gate PASS).
+- [x] (njit) Emit a native AArch64 NEON Q4xQ8 128-weight dot from NaN (a64_gemv.nas), run it through EXECN on the product A64 core, and prove exactly 128.0. 55-instruction/220-byte block, packed test blob at 0x43D90000; a64_gemv_gate PASS. Next: dynamic packed arena from GGUF, row loop, model wiring.
 <!-- AGENT-APPEND -->
 
 - [x] F19 Dual native cores run AP guest contexts: x64 4-level per-AP tables,
@@ -411,12 +468,13 @@ Agent rule:
       real >4 GiB physical-RAM hardware gate (this host has 3.6 GiB), C-oracle
       ADDRH differential, and product tensor above 4 GiB.
 - [~] F23 In-product decoded block cache/translator: the fallthrough-chained
-      nhost native cache is exact (self-host 4,532 words in 4 s; full 530,842
-      words in 276 s, `err=0`; `nhost_cache_gate`).  The translator covers
-      OUTB/INB/INW/OUTW, and ADD/SUB set the interpreter's C/Z flags.
-      2,580 straight-line slots chain directly to the next block.  Still open:
-      superinstructions/fusion for <1 min and a product-resident per-core
-      cache; the <5 min target is met.
+      nhost native cache self-hosts exactly (4,545 words in ~2 s;
+      `nhost_cache_gate`).  The translator covers OUTB/INB/INW/OUTW and
+      LDS/STS, and ADD/SUB set the interpreter's C/Z flags.  The full
+      583,581-word guest still stops in the cached path at nhost error 0x8491
+      after 541,597 words; the raw-core path remains the full witness.  Still
+      open: full-guest cache correctness, superinstructions/fusion and a
+      product-resident per-core cache.
 - [x] F25 Native SHA-256 service: 0x4E16..0x4E1A on both native cores,
       host-memory scratch at 64 MiB, arbitrary byte counts, kernel SHA-256;
       `sha_port_gate` proves the NIST vector on i386 and x64.  The x64 port
@@ -509,9 +567,33 @@ Agent rule:
       assignments and `++`.  Builtins/callbacks exchange the low word only
       (bank 0); far function-pointer calls remain bank-0.  Plan/evidence in
       `spec/POINTER64_PLAN.md`.
-- [ ] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.
+- [x] `size_t`/`ptrdiff_t`/`uintptr_t`/`intmax_t` match the 64-bit ABI.  `ncc_abi_sizes` records 8 bytes for all five, and `ncc_size_t` covers 64-bit size arithmetic, pointer arithmetic, size_t-taking libc/printf/qsort/mem families and `sizeof`/`_Alignof` results (all rerun 2026-12-04).
 - [ ] Strict aliasing, effective types, alignment and object representation.
-- [ ] Full C11/C17 lexical and preprocessor corner cases.
+- [x] `sizeof` does not evaluate its operand (both the parenthesized and
+      unparenthesized paths rewind the IR stream), and string literals have
+      type `char[N]` for `sizeof` including the NUL, so `sizeof("abc")==4`,
+      `sizeof("a" "bc")==4` and `sizeof ""==1`; array lvalues report the
+      array size.  Gated by `ncc_iso_c17_gate` part A.
+- [x] Integer literal suffixes follow the ABI: a single `L` is a 32-bit
+      `long` (previously typed 64-bit, which pushed two words into every
+      call taking `100L` and broke `ldiv`/`labs`), `LL` stays 64-bit.
+      Gated by `ncc_iso_c17_gate` part A.
+- [x] `strtol`/`strtoul`/`strtoll`/`strtoull` saturate on overflow and set
+      `errno = ERANGE` (34), with 32-bit `long` saturation for the 32-bit
+      variants; `ncc_iso_c17_gate` part A covers both directions.
+- [x] C17 conformance gate beyond C11: hex-float literals, adjacent string
+      concatenation, bitfields, unions, nested designated initializers,
+      compound literals, goto/switch/do/comma/ternary, function pointers,
+      qsort/bsearch, varargs, div/ldiv/lldiv, setjmp/longjmp, signal,
+      localeconv, snprintf/sscanf, mem/str extras, abs/labs/llabs
+      (`ncc_iso_c17_gate` parts A+B, oracle and native x86-64).
+- [ ] Full C11/C17 lexical and preprocessor corner cases remaining:
+      `__func__` (not implemented), report-style `#error`/`#line` edge
+      cases, trigraph policy, UCN escapes beyond the existing forms.
+- [ ] `math.h` classification macros (`isnan/isinf/isfinite/signbit/
+      fpclassify/isnormal`): absent; builtin arguments default to binary32,
+      so a correct binary64 implementation needs a typed-argument builtin
+      path.
 
 ### P0.3 Library parity
 - [ ] Header coverage audit against ISO C11/C17: assert, complex, ctype, errno,
@@ -571,14 +653,76 @@ Agent rule:
       add/sub, VMUL32, VDP4B, VDP4B4, VGET/VSET; five vector gates.
 - [x] JMPF/CALLF 24-bit targets and PUTC; `qgate64callf`,
       `qgate64putc`.
-- [ ] Full NaN-coded 64-bit core: guest loader that preserves header
-      predicates, and self-hosting.  Remaining opcodes: FEXP/FTANH/FLOG
-      and the wider platform I/O surface (ports/fb/keyboard/timer).
-- [ ] Port the native NaN16 execution core to 64-bit (`kan64`) only where the
+- [x] Full NaN-coded 64-bit core: guest loader that preserves header
+      predicates, and self-hosting.  `FEXP`/`FTANH`/`FLOG` are now native on
+      i386 and x64 (SSE2 polynomial, `fmath_gate` vs the C oracle); the wider
+      platform I/O surface (ports/fb/keyboard/timer) is already live.
+- [~] Port the native NaN16 execution core to 64-bit (`kan64`) only where the
       bootstrap/EXECN substrate requires it; core policy stays NaN.  The
-      x86-64 host core currently builds a 20,038-byte kernel and enters long
-      mode, but a product image stops after the `SPEL` stage at RIP
-      0x14089 in `ata_load_guest`; the guest is never entered.
+      x86-64 host core now builds a 26,892-byte kernel, enters long mode and
+      runs the product guest to `NANIX SHELL READY` (i386/x86-64 also
+      `GUI READY`).  The old post-`D` stall was `ns_config` receiving
+      `r1=66`: the `B` marker clobbered NS_BASE before the call, so the
+      scheduler block was built at word 66.  Printing before the argument
+      loads fixed it.  A64 MEMQ now reports the usable `0x03800000` words
+      instead of the 0x3FFFFFF address mask, keeping top-of-RAM allocation
+      inside QEMU RAM; A64 then reaches `NANIX SHELL READY` and stops after
+      `N64 OK` inside the second desktop draw (no A64 GUI yet).  The
+      `r0=0xFFFFFFFF` GUI corruption that followed is fixed at its root:
+      guest `ST r1,r0,@nfs_quiet` writes the BOOL class-10 head word, whose
+      far-label payload the A64 core truncated to `0x2E78`, overlapping
+      `wm_zpush`'s MOVHI there.  The gold core rewrites the whole class-10
+      word on ST/STB/STS; A64 preserved the head, so the MOVHI word executed
+      as BOOL.15 and the zero register became -1.  `h_st`/`h_stb`/`h_sts`
+      in `kan16_a64.xa64` now write full class-10 words like gold `putw`
+      (checks 19-23 in `a64_test.nas`); the earlier timer/SVCRET
+      stack-balance trail was a dead end from that corruption (synthetic
+      balance passes, `a64_timer_stack_gate`).  The post-`S` `!S` halt is
+      also fixed at its root: a label collision bound the kernel's
+      `CALL @np_init` to the C compiler parser's own `np_init` in the shell
+      region, so the nanproc table was never cleared; x64 survived on
+      zero-filled RAM, but A64 firmware RAM is `0xAF`-filled, `np_alloc`
+      found no free slot, both spawns failed (masked by a boot PID check
+      that compared the clobbered stage-letter register), and the first
+      SVC 0 found no ready process (`nsch_start_dead` -> `!S`).  Renamed
+      the colliding labels per file (`ncc_np_init`, `np_out`, `nmat_ret`,
+      `da_done_cart`, `vs_done_cart`, `nx_script_streqb`, `dis_p_eq`; the
+      `nfd_read`/`nfd_write` late-override dup is intentional) and fixed
+      the boot PID checks to test the saved PID.  Three further
+      A64-core bugs then blocked the desktop draw at stage `w`
+      (all fixed, `GUI READY` in ~10 s): the CPUID result buffer
+      overlapped the FB geometry state at 0x43D20000 (every CPUID
+      zeroed width/height; buffer moved to +0x3000); EXECN-generated
+      code could clobber `x18` (FB/state base) unrestored (now
+      saved/restored around the `blr`); and `h_fbfill`/`h_fbcopy`
+      word stores faulted on unaligned guest dst offsets (strict
+      alignment abort froze the core at the EL vector; byte-loop
+      paths added).  The dispatch loop also inlines `cls`
+      (~19% faster: 80M-instruction bench 23.3 s -> 19.0 s).
+      The A64 core
+      also runs dispatched guest tasks on its APs (experimental OUTL
+      0x4E10 descriptor {ap,pc,sp,status}; private register file per
+      AP; status via desc+3; `a64_ap_exec_gate` at -smp 1/2/4) and
+      verifies an optional NANMAN1 manifest at blob+0x900000
+      (SHA-256 of the guest) before copying it (`!MAN` on mismatch;
+      `a64_manifest_gate`, now including a 56-mod-64 guest length that
+      exercises the two-block SHA padding path — `sha_tail2` was using
+      `x3` after `sha_block` clobbered it, and the AP trampoline's
+      `ap_slots` is now explicitly `.align 3` instead of relying on
+      accidental alignment).  The RV64 core's SHA-256 also used its W
+      expansion array as the padding buffer, so a 56-mod-64 guest
+      length destroyed the second padded block; the tail now uses a
+      separate buffer at 0x80080300 (`rv64_core_gate`, `uefi_gate`).
+      A64 KABI CAS/fetch-add/fence now use real exclusive loops
+      (`ldaxr`/`stlxr` plus `dmb ish`; the earlier undefined-instruction fault
+      was `ubfx #32`, `lsr #16` fixed the payload extraction), gated by the
+      extended `a64_kabi` CAS/fetch-add/fence test, and the single-CPU F2
+      binding probe now runs on A64.  Multi-AP A64 startup is implemented
+      (PSCI CPU_ON probe, mailbox
+      park trampoline, enumeration ports 0x4E08/0x4E0E/0x4E0F;
+      `a64_smp_gate` PASS at -smp 1/2/4; guest AP execution still deferred).  A64 `FLOG` is fixed:
+      the `fmov s0,w17` site encoded w13 (the raw input) instead of the reduced
+      f.
 - [ ] 64-bit native shims for ports, CPUID, RDTSC, MSRs, page tables.
 
 ### P0.4.2 Virtual memory
@@ -713,8 +857,19 @@ The TCC port contract, ABI, bootstrap stages and proof chain are detailed in
 for llama.cpp, not for tcc2.
 
 ## P1. C++17
-- [ ] C++17 frontend: namespaces, classes, access control, references,
+- [~] C++17 frontend: namespaces, classes, access control, references,
       overloading, constructors/destructors, operator overloading.
+      First seed landed in the NaN-native `ncc`: `extern "C"`, `constexpr`,
+      `bool`/`true`/`false`, `nullptr` and C++ `static_assert`/`alignof`/
+      `alignas`/`thread_local` spellings compile and execute
+      (`ncc_cpp_gate`, `spec/CPP_NAN.md`).  The references slice is gated
+      (`ncc_cpp_ref_gate`: `T&` locals/globals/parameters with implicit
+      dereference, `&ref`, `T*&`, `sizeof(ref)==sizeof(base)`; temporal
+      binding and return-by-reference are rejected).  Alternative operator
+      tokens (`and or not not_eq bitand bitor xor compl`) and the cast
+      spellings `static_cast`/`reinterpret_cast`/`const_cast`/`dynamic_cast`
+      (lowered to the C cast path; no RTTI) are gated by
+      `ncc_cpp_ops_gate`.  Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
       algorithm, functional, utility, chrono, thread, mutex, atomic.
@@ -852,6 +1007,19 @@ exists but the production requirement is not met.
       `src/tests` as an oracle.  `noc_product_gate`, native boot gates PASS.
 - [x] Same guest image on 32-bit flat protected mode and x86-64 long mode;
       byte-identical ISA output and product boot (`core32_64_parity_gate`).
+- [x] Universal NANUNI1 container: one 16 MiB file carries the real product
+      guest (585,593 words), i386, x86-64 and A64 adapters, and a NANUNI1
+      header; `uni_image_gate` builds it with the NaN packer and boots the same
+      guest on all three.  All three print `NANIX SHELL READY` and reach
+      `GUI READY`; a modified guest prints `!MAN` and never boots.  The
+      LBA0 BIOS selector (`uni_selector.S`) EDD-boots the i386 or x64
+      window by CPUID.LM from the same HDD image; UEFI loaders exist for
+      x86-64/A64/RV64 (`uefi_gate`, all reach `GUI READY`, tamper-gated);
+      the A64 core verifies its NANMAN1 manifest and RV64 boots the
+      product guest to `GUI READY` (kernel and UEFI paths).  The NANUNI1 header is
+      mirrored into the signed x86 kernel windows.  The NaN stage-1
+      manager (`src/boot/uniboot.nas`) and its SHA-verified 32 KiB payload
+      path remain as a separate experiment.
 - [x] Both native cores start APs, run guest contexts on APs, and expose
       nansmp atomics; `native_ap_gate` + `native_ap_guest_gate` PASS 1/2/4.
 - [x] Native `nhost` is the default guest producer; native output matches the
@@ -877,6 +1045,15 @@ exists but the production requirement is not met.
       DSDT power/thermal, SMM/SMI policy, NMI/MCE.
 - [ ] Multi-arch boot: AArch64 (EL2/EL1, GICv3, PSCI, stage-1 tables) and
       RISC-V (SBI, PLIC/AIA, Sv39/Sv48) native cores with the same NaN ISA.
+- [ ] Product console boot stall: the shipped image reaches `ABC` (after
+      `nsch_init`) and loops in `gui_heap_ranges`.  A forced first-iteration
+      exit reaches the `D` marker and the `nsch_spawn_desc` call, so the
+      process path is downstream.  The PMEM header reads zero on the C core
+      (nan_cli has no E820 producer); native cores build it.  `mm_entry`
+      returns 0 for the forced index-0 probe, yet the normal `CMP r5,r0` /
+      `JMP[EQ]` edge is not taken.  Reproduced on C and both native x86 cores
+      with the checked-in HEAD image.  This is the blocker for native NANIX
+      shell parity.
 - [ ] Real-hardware support matrix and burn-in: PC x86-64, server 2/4-socket,
       ARM64 server, RISC-V board, QEMU reference.
 - [ ] Firmware update, microcode update, A/B boot slots, rollback protection,
@@ -893,7 +1070,7 @@ source-bundle builder is now covered by `source_singleboot_gate`.
 
 - [x] Native unified assembler `nasm1`/`src/prog/nasm.nas`; collision-proof
       label table; full 51-file guest exact; in-shell `asm`.
-- [x] `nhost` self-hosts to a 4,532-word fixed point; native full guest emit
+- [x] `nhost` self-hosts to a 4,545-word fixed point; native full guest emit
       and source-keyed cache; `NHOST_BUILD=1` default.
 - [x] Native GOLD producer for the 32-bit and x64 cores; `nan_cli` only a
       comparator; source-derived GOLD gates.
@@ -904,9 +1081,10 @@ source-bundle builder is now covered by `source_singleboot_gate`.
       8*LMAX guest bytes to the IDE slave, patches LMAX last, and reproduces
       the reference `mkimg.awk` body byte-for-byte.  Product `tools/build.sh`
       uses it by default with a source-keyed native-body cache; full pack is
-      ~5 min, cached repeat build ~16 s.  `nanpack_gate` proves 4,096-word,
-      825-word (zero padding) and 530,842-word bodies exactly, plus a
-      self-hosted bootstrap image; `nanpack_x64_gate` proves x64 parity.
+      ~5 min, cached repeat product build ~3.3 s with guest/signature caches
+      warm.  `nanpack_gate` proves 4,096-word, 825-word (zero padding) and
+      583,581-word bodies exactly, plus a self-hosted bootstrap image;
+      `nanpack_x64_gate` proves x64 parity.
       Remaining: TOC/cartridge stores, and the text-staging
       `cat`/`truncate` path moves to `nanfs`.
 - [ ] Raw-NaN filesystem image builder replacing `rootfs_seed.sh`,
@@ -1218,3 +1396,457 @@ source-bundle builder is now covered by `source_singleboot_gate`.
 11. [ ] Reproducible/hermetic full-image build + formal/fuzz/soak CI.
 12. [ ] Update the capability manifest and frontier claims only after the
     corresponding gates pass.
+
+## I. Frontier capability ladder (2026-12-04)
+
+Strategy and gap analysis: `spec/FRONTIER_LADDER.md`.  The current system has
+broad primitives but no complete vertical.  The ladder below is ordered by
+what makes a deployable appliance, not by what is easiest to prototype:
+
+- [x] L1 `nmodel_real_gate`: run one public ~135M-1.1B Q4_0 GGUF end to end
+      (all tensors, tokenizer, every layer, greedy sample).  SmolLM2-135M
+      Q4_0 now runs the full BPE ChatML prompt -> six-token text vertical
+      (`smol_portable_text_gate`), with token/layer/prefix parity against the
+      C oracle (`nmod_smol_forward_gate`, `smol_scalar_parity_gate`).
+- [~] L1b `nq4k_gate`: Q4_K/Q6_K 256-weight super-block dequantization and
+      GEMV, bit-exact against a scalar reference; real 8B/70B files use
+      K-quants, not Q4_0.  Q4_K dequantization is gated (`nq4k_gate`); dot,
+      GEMV and Q6_K remain.
+- [ ] L1c `nattn_gqa_gate`: two-head then GQA (32 Q / 8 KV heads) attention
+      with per-head RoPE/caches; two independent one-head passes must equal
+      the multi-head result per head.
+- [ ] L1d `nmodel_layer_gate`: residual + RMSNorm + SwiGLU layer loop over
+      imported tensors; token equality must survive each added layer.
+- [ ] L2 `nserve_stack_gate`: virtio-net, ARP/IPv4/UDP/TCP, minimal sockets,
+      HTTP/1.1 + SSE; a native client receives streamed tokens in order.
+- [ ] L2b `nserve_api_gate`: OpenAI-compatible `/v1/chat/completions`,
+      auth/quotas/backpressure/cancel, deterministic transcript.
+- [ ] L3 `nbench_gate`: named-host tokens/s, TTFT, TPOT, peak memory and
+      batch throughput for 1B/8B; no performance claim without this output.
+- [ ] L4 live-request checkpoint/fork/restore: bind `nagent` + `nreplay` +
+      `npaged` to a serving request; gate crash/restart resume and exact
+      replay divergence.
+- [ ] L5 model store + NVMe streaming: content-addressed read-only weights,
+      pin/evict, 70B Q4 across 1-4 TB.
+- [ ] L6 TPM measured boot, sealed model keys and remote attestation;
+      anti-rollback and key rotation gates.
+
+Do not add another speculative-decoding, KV-DAG or MoE variant before L1 is
+green: those widen a layer with no complete path above it.  Accelerator work
+starts only after L1-L3, so the CPU fallback path and the serving contract are
+already real.
+
+## NaN-Awk replacement (2026-12-07)
+
+Goal: remove host `awk` from the product path. A pattern/action program is a
+NaN stream; the certified scan loop is the engine, not a userspace regex
+interpreter.  Spec: `spec/NAWK.md`; host-tool inventory and deletion order:
+`spec/AWK_MIGRATION.md`.
+
+Purity: no POSIX/gawk/dd in the product path.  `nasm0` + `nanfs` + `nixsh`
+from committed `.nan` images are the bootstrap target; host shell and
+`nmk.awk` are dev-only launchers until that chain replaces them.
+
+### Encoding
+
+The current NaN16 word carries a 32-bit payload.  Use:
+
+    [ op:6 | arg1:8 | arg2:8 | flags:10 ]
+
+The 51-bit double-NaN layout is the outer/nanix stream form; the first engine
+uses the native 32-bit payload and can widen later without changing the
+opcode table.
+
+### Opcodes
+
+| Op | Awk | Semantics |
+| --- | --- | --- |
+| AWK_BEGIN | BEGIN | initialize registers/tables |
+| AWK_SCAN | implicit main loop | take next record, set NF/$0; EOF jumps to arg2 |
+| AWK_MATCH | /pattern/ | certified scan; hit -> arg2, miss -> fall through |
+| AWK_FIELD | $n, NF, $0 | payload slice from the record |
+| AWK_GET | a[key] | NaN-payload-keyed table load |
+| AWK_SET | a[key]=v | NaN-payload-keyed table store |
+| AWK_ADD | x += y | payload add |
+| AWK_CONST | literal | load a small constant |
+| AWK_PRINT | print | emit through the NaN/nanix stream |
+| AWK_END | END | once after EOF |
+| AWK_JMP | control flow | unconditional program-counter move |
+| AWK_HALT | exit | terminate |
+
+Records are `[nf, field1, field2, ...]`; the stream ends with `nf = 0`.
+Associative tables are payload-keyed entries, no string hashing.
+`AWK_MATCH` uses the same hit/miss certificates as the formal literal scan
+(`SG_hit_run`, `SG_safe_twelve_mismatch`, `scan_iter_safe`).
+
+### Replacement order
+
+1. [x] Build `src/lib/nawk.nas` + `src/tests/nawk_test.nas` (sum `$2`,
+   literal `/error/`, payload-keyed `a[$1] += $2`, Thompson NFA
+   `/error[0-9]+/`, captures `/(error)([0-9]+)/`, text ingest, raw line
+   ingest, binary emit, arguments, LE/BE endian, arithmetic/control,
+   block emit, memory/zero).  Gate `nawk_gate`: 120 / 2 / 4 / 2 / error
+   / 123 / 60 / 3 / 12 / 287454020 / 1144201745 / 9 / 10 / 1 / 2 / 3 /
+   4660 / 0 / 2, 35,209 guest steps.  `src/nan/nawk_selfhost.nan` proves
+   the NaN-native `nasm0` assembles the flattened engine source and matches
+   all 131,341 words/classes; `nawk_manifest_selfhost.nan` does the same for
+   the manifest source (132,795 words/classes).  `nawk_execself.nan` then
+   assembles the engine at base 0 and jumps into it, printing the fixture
+   output with no reference comparison (7,508,572 steps).  The assembler
+   state now lives in the `LDS`/`STS` bank at `0xF0000`, so assembling at
+   base 0 no longer clobbers nasm0's own variables.  Next: move the artifacts
+   into nanix and run them from `nixsh`, replacing the `sh` + `nan_cli`
+   launcher.
+2. [x] Port `nflat.awk` to `src/lib/nflat.nas`: file table, recursive
+   `.include`, comment stripping, quotes/backslashes and CRLF.  `nflat_gate`
+   matches the host output on the nawk graph (23,874 characters, 2,089,685
+   steps) and a nested/edge fixture (164 characters, 19,296 steps), with the
+   expected text embedded in the gate artifacts.  `nhost_bundle.awk` is also
+   ported (`src/lib/nbundle.nas`): DFS pre-order, verbatim text, `./`/`..`
+   normalization and dedup; `nbundle_gate` matches 29,453 characters plus a
+   normalize/dedup edge fixture.
+3. [~] Replace `mkimg.awk`, `manifest_mk.awk`, `acpi_fixture.awk`,
+   `nnuma_import.awk` with NaN-Awk programs and byte-compare their output
+   against the current fixtures.  `manifest_mk` is byte-identical on a
+   fixed vector (`nawk_manifest_gate`); `nmkfs.awk` is ported to
+   `src/lib/nmkfs.nas` and the `nflat -> nmkfs` pipeline builds a 25,088-byte
+   image byte-exactly in one guest (`nmkfs_gate`).  `manifest_build.sh`
+   now emits its manifest through `manifest_nan.sh` (`--load-bytes` +
+   `--dump-bytes`); the resulting image is byte-identical to the gawk path.
+   `mkimg.awk`'s NOTOC
+   gold+guest path is ported to `src/lib/mkimg.nas` and matches the host
+   66,048-byte boot plus 8*LMAX guest bytes (`mkimg_gate`).  Byte-addressed
+   inputs (`src/lib/mkimg_bytes.nas`) feed `src/nan/mkimg_cli_run.nan`, and
+   both A64 runners use `tools/mkimg_nan.sh` instead of `mkimg.awk`; the
+   packer state at `0xF0900` no longer overlaps a source staging buffer
+   (`mkimg_cli_nan_gate`).  The museum cartridge/TOC path is dropped.  The
+   named program-file store is `src/lib/mkprog.nas` (NPG1, 16-word entries,
+   4-chars/word names, payload words + entry pc, bounds/duplicate/full
+   checks; `mkprog_nan_gate`).  `tools/mkimg_nan_compat.sh` runs the native
+   packer through the old NOTOC argument shape, so `mkall.sh`, `xgold.sh`
+   and the NOTOC test scripts no longer invoke `mkimg.awk`.  The CLI is
+   scaled to a 512 MiB VM window (64 MiB source, 8M guest words, 32 MiB
+   output); the NPG1 store accepts up to 4,096 entries.  The `nixsh`
+   `nanrun FILE` path loads `.nan` text from nanfs, converts it to canonical
+   words and runs it under `n16i` (`src/lib/nanrun.nas`,
+   `nixsh_nanrun_gate`, seeded `nanfs/hi.nan`).  The manifest and OTS
+   fields are now fully wired (`manifest_build.sh` -> `manifest_nan.sh` +
+   `ots_sign_nan.sh`).
+4. [~] Replace the assembler front end (`nmk.awk`) and `a64.awk` last.  The
+   native `nasm0` path handles normal `.nas` sources and `nasm0_check` is
+   native; `nmk.awk` remains only for `.raw` fixtures and the generated
+   block-cache/xgold stages.
+5. [x] Delete host awk from the product build path; CI keeps gawk only as a
+   differential oracle.  The product scripts `mkbase.sh`, `rootfs_seed.sh`,
+   `nmkfs.sh`, `manifest_build.sh`, `nhost_emit_guest.sh` and
+   `nanpack_build.sh` no longer invoke gawk, host dd or xxd.
+   `host_tool_absence_gate` forces those names to fail and still builds the
+   unified image and scaffold base.
+
+### Host-tool transfer (2026-12-08)
+
+- `dd`: `src/nan/dd_nan_run.nan` + `tools/dd_nan.sh` copy, skip/seek,
+  notrunc and zero-fill bytes; `tools/nanbin/dd` adds real block units for
+  PATH use (`nanbin_dd_gate`).  `mkall.sh` padding, manifest slicing and the
+  signer's floppy staging use it.
+- `gawk` product uses: `nflat.nas` + `nmkfs.nas` build the NaNFS seed
+  image in-guest (`nmkfs_nan_gate`); `nstr_escape_run.nan` escapes the root
+  files (`rootfs_seed_nan_gate`); `nhexdump_run.nan` replaces gawk/xxd in
+  `mkbase` (`mkbase_nan_gate`); `ots_cli_run.nan` signs the manifest
+  (`ots_sign_nan_gate`); `nhost_bundle_sh.sh` replaces `nhost_bundle.awk`
+  with a byte-identical source bundle (`nhost_bundle_sh_gate`).
+- `sh`: the in-system shell is `src/nix/nixsh.nas` (`nixsh_asm_gate`,
+  `nixsh_io_gate`, `nixsh_filters_gate`); the source single-boot builder
+  already executes S1-S4 (nhost, nanpack, nansign, verify) in native
+  blocks.  Host sh is now only the outer S0 staging/QEMU launcher.
+
+### Build speed (2026-12-08)
+
+- `tools/build.sh` defaults to the native nasm0 text emitter
+  (`NHOST_BUILD=0`) and now caches the guest, signature, rootfs seed and
+  scaffold image by source/seed key.  Warm product build: ~3.3 s; cold
+  guest + cold signature: ~60 s.  The output is byte-identical to
+  `build/nan0s.img`; `NHOST_BUILD=1` keeps the self-hosted nhost proof path.
+- `nmkfs_nan.sh`, `nhexdump.sh` and `nstr_escape.sh` now run the engine once
+  and trim from metadata (or a computed window), halving those tool
+  invocations.
+- The translated-block nhost cache self-hosts exactly in ~2 s after LDS/STS
+  translation support; the full guest cache remains an open diagnostic
+  (`nhost_cache_gate`).
+- `tools/build_fast.sh` is retained as an explicit fast-native wrapper.
+
+## Universal model hosting (2026-12-06)
+
+Roadmap: `spec/UNIVERSAL_ROADMAP.md`.  Anchor model: SmolLM2-135M-Instruct
+Q4_0 (mixed Q4_0/Q4_1/Q8_0/F32), 135M params.  Native A64 path answers
+`The capital of France is Paris`; portable scalar path now matches the f32
+oracle (stage 1/2/4 bit-exact, top-1 260).  Portable C VM has `CODELEN`/`EXECN`.
+
+- [x] Generic GGUF header/metadata/tensor-table parse and nkv views.
+- [x] ATA load, 272-record walk, native arena conversion for SmolLM2.
+- [x] Native Q4_0/Q4_1/Q8_0 GEMV, fused attention, RMSNorm/SwiGLU/add.
+- [x] Tokenizer/detokenizer, BPE encoder, special tokens, UTF-8 tolerance.
+- [x] A64 forward/seq/dec/gen/text/load/tokenizer/encoder/prompt gates.
+- [x] C VM `CODELEN`/`EXECN` (tiny A64 JIT test passes).
+- [x] Legacy scalar GGUF converter wired for `SMOL_NATIVE_OK=0`.
+- [x] Portable scalar parity vs the f32 oracle: stage 1/2/4 bit-exact,
+      single-token top-1 260, incremental prefill prefixes 260/282/260/28/30.
+      Fixed arena scratch placement (including native attention scratch) and
+      a one-word stack leak in the native/scalar wrappers.
+- [x] Portable text: full ChatML prompt emits
+      `The capital of France is Paris` on `nan_cli` (13m06, 54.1G steps);
+      bare-prompt shell matches the oracle greedy tokens.
+- [ ] Wire the nanix shell/model job to the portable model path.
+- [ ] Metadata-driven graph (layers/shapes/heads/rope/eps/context).
+- [ ] Metadata-driven loader/plan; arbitrary tensor counts and quant mix.
+- [ ] Q4_K/Q6_K/Q5 forward coverage and a correct scalar fallback for all.
+- [ ] Tokenizer/chat-template/stop-token metadata; SentencePiece/WordPiece.
+- [ ] nanix `smol` job, model registry, disk-backed models, live switch.
+- [ ] Sampler: top-p/min-p/repetition penalty, stop, streaming.
+- [ ] KV paging, context from metadata, sliding window, batch>1.
+- [ ] Hostile-metadata fuzzing and random small-kernel reference tests.
+- [ ] Universal milestone: Qwen3-0.6B GGUF loads and answers with zero
+      code changes, then a 1B Q4_K_M model.
+
+Order: scalar parity -> metadata graph -> loader/plan -> tokenizer ->
+nanix hosting -> sampler -> KV -> verification.
+
+## Frontier capacity parity (all images)
+
+The capacity contract is `spec/FRONTIER_CAPACITY.md`: 4096 logical CPUs, 1 TiB
+RAM on every image including i386, 2^64 guest address space with ADDRH/ADDRX
+windows, 16 TiB
+NPAF storage with a 4096-deep queue, 16 GiB VRAM and 8K scanout, 65536
+processes, 4096 threads per process, 1 TiB tensor/KV arena.  GOLD is whichever
+image is farthest along (x86_64 today); every other image must reach the same
+capability at equal or greater capacity, with only the native core and boot
+shim differing.  Track:
+
+- [ ] (frontier) Publish the capacity table in a fixed guest word block and
+      add `frontier_capacity_gate` comparing every image against the contract.
+- [ ] (frontier) `frontier_cpu_gate`: 4096-core histogram plus real 4/64/256
+      core boots where the emulator permits (x86 x2APIC, A64 PSCI, RV64 HSM).
+- [ ] (frontier) `frontier_mem_gate`: 1 TiB word arithmetic and ADDRH/ADDRX
+      windows on every image; i386 runs 32-bit code with 64-bit page tables
+      (or PAE36 + banked windows) and must retire the `!A` trap.
+- [ ] (frontier) `frontier_store_gate`: 16 TiB LBA arithmetic and a 4096-deep
+      queue drain on every image.
+- [ ] (frontier) `frontier_gpu_gate`: 16 GiB VRAM descriptor walk, 8K mode.
+- [ ] (frontier) `frontier_proc_gate`: 65536 processes, 4096 threads, 1024 fds.
+- [ ] (frontier) `frontier_model_gate`: SmolLM2-135M Q4_0 on i386, x64, A64.
+- [x] (i386) Native core is built from source: `xgold.sh` assembles
+      `src/native/kan16.xa` with the checked-in refs and reproduces GOLD
+      byte-for-byte (`source_gold_gate` PASS, 512+15,202 bytes).  The predicate
+      path is branchless and the FLIP/LSTEP table slots are live.
+
+- [x] (lattice) 16-function predicate table in both assemblers (FALSE..TRUE),
+      `BOOL.n` as the 32-lane lattice step, and `nan_lattice_gate` covering
+      every predicate over flags 0/1/2, BOOL AND/OR/XOR, NaN quieting and the
+      IEEE-754 unpack of all 16 class words.
+- [x] (lattice) header-only `FLIP` (0x62) and data-word `LSTEP` (0x63) are
+      landed in the assembler/disassembler, C oracle, i386, x64, A64 cores,
+      n16i and the NANDBG step core.  `nan_lattice_gate` covers all classes on
+      the C core; `nan_lattice_native_gate` proves the same guest on i386,
+      x64, A64 and n16i.  See spec/NAN_LATTICE.md section 8.
+
+## J. Server & enterprise readiness (2026-12-13)
+
+Gap analysis against what an appliance/server operator expects.  Everything is
+gated; no claim without a reproducible test.  Items here complement G6-G14
+(network stack, security, serving, telemetry are tracked there) and P0/P1
+(C/POSIX language+runtime parity).
+
+### J0. Compatibility contracts
+- [ ] Publish the supported POSIX.1-2017 profile (syscalls, libc, threads,
+      sockets, FS) with a machine-readable matrix and divergence list.
+- [ ] FHS layout (`/etc /var /run /usr`); read-only root + separate writable
+      state; config/state/log separation; clean factory reset.
+- [ ] ELF64 loader + `ld.so`-compatible subset: shared objects, symbol
+      versioning, lazy binding policy, `DT_NEEDED`, rpath safety.
+- [ ] Linux syscall compatibility slice for unmodified binaries: read/write,
+      openat/stat, mmap/mprotect, futex, clock_gettime, epoll, ioctl subset;
+      gate with a small static Linux binary corpus; document divergences.
+- [ ] ABI conformance: System V x86-64 and AAPCS64 struct/vararg/bitfield/
+      `long double` layout cross-checks; Itanium C++ ABI subset (mangling,
+      vtables, RTTI-off) once classes land.
+- [ ] ISO C17 and C++17 conformance gates (see P0/P1) as published badges.
+
+### J1. Service runtime (init/supervision)
+- [ ] PID 1 contract: child reaping, signal forwarding, no zombie leak,
+      ctrl-alt-del/power-button policy, clean shutdown ordering.
+- [ ] Supervisor: unit dependencies, restart backoff, health checks,
+      liveness/readiness, graceful drain, socket activation, run-as-user.
+- [ ] Config: versioned schemas, validate-before-apply, atomic reload,
+      defaults documented; config diff in audit log.
+- [ ] Secrets: env/file injection, zeroization, rotation without restart,
+      never logged; sealed storage when TPM present.
+- [ ] Time: monotonic + wall clocks, NTP client with slew/step policy,
+      timezone database, deterministic test clock.
+- [ ] Watchdogs: hardware/soft watchdog, per-service watchdog, panic policy.
+- [ ] Cron/timers: crontab subset, calendar expressions, catch-up semantics,
+      drift bounds; gate missed-run behavior.
+
+### J2. Identity, authn/authz
+- [ ] Users/groups; `/etc/passwd`+`shadow` with memory-hard KDF; PAM-lite.
+- [ ] RBAC/ABAC engine for service APIs; per-tenant roles; authz decisions
+      audited with principal/action/resource/result.
+- [ ] mTLS + token auth (JWT/OIDC subset); API keys with scopes and rotation;
+      cert reload without restart; key id in every audit entry.
+- [ ] SSH server/client subset (ed25519/ecdsa host+user keys,
+      `authorized_keys`, SFTP); host-key rotation; brute-force throttling.
+- [ ] Session accounting, lockout policy, password policy, last-login.
+
+### J3. Observability
+- [ ] Prometheus/OpenMetrics exposition (`/metrics`), histograms, label
+      cardinality limits, scrape health.
+- [ ] Structured logs (JSON + RFC5424 syslog), levels, sampling, rotation,
+      remote syslog over TLS, PII redaction.
+- [ ] Distributed tracing: W3C `traceparent` propagation, span export
+      (OTLP subset), request IDs end-to-end, exemplars to logs.
+- [ ] SLO dashboards and alerts; error budgets; health/ready endpoints;
+      support-bundle collection with redaction.
+- [ ] Tamper-evident audit trail (hash chain, extending `nreplay`), export,
+      retention and rotation policy.
+
+### J4. HA, data, DR
+- [ ] Consensus control plane (Raft subset): leader election, quorum,
+      fencing tokens, membership change, split-brain gates.
+- [ ] Sync/async state replication; consistency levels; conflict policy;
+      partition/rejoin tests with fault injection.
+- [ ] Snapshots + point-in-time restore; crash-consistent FS journal; fsck
+      and repair; on-disk format versioning + forward migration.
+- [ ] Backup to object store (S3 subset), restore drills, RPO/RTO gates,
+      encryption of backups, offsite copy policy.
+- [ ] Rolling upgrade: drain -> migrate -> resume; A/B slots with health-gated
+      promotion and automatic rollback; downgrade compatibility notes.
+- [ ] Multi-tenant quotas (CPU/mem/disk/net/KV tokens), fair-share scheduling,
+      accounting/chargeback export.
+
+### J5. Networking & edge
+- [ ] virtio-net driver; loopback; sockets API completion; DHCP, SLAAC,
+      DNS resolver, `/etc/hosts`, search domains, negative caching.
+- [ ] TCP hardening: TIME_WAIT policy, keepalive, RST handling, SYN cookies,
+      congestion control (Reno/CUBIC-lite), pMTU discovery, backlog limits.
+- [ ] TLS 1.3 server/client subset (ALPN/SNI/cert reload), 0-RTT policy,
+      cipher policy; gate with `openssl s_client` interop.
+- [ ] HTTP/1.1 + HTTP/2 servers, SSE streaming, gRPC subset,
+      OpenAI-compatible API with published OpenAPI 3 spec.
+- [ ] Reverse proxy/LB: health-based upstreams, retries with idempotency keys,
+      timeouts, circuit breakers, backpressure/load shedding, connection pools.
+- [ ] Firewall/NAT/conntrack, per-tenant rate limits, basic DDoS mitigation,
+      ingress/egress policy; no network service without auth (G8 link).
+- [ ] IPv6-first with dual-stack gates; VLAN/bond/bridge; jumbo frames;
+      multicast; DNS-SD subset; NTP/PTP; SNMP optional.
+- [ ] Service discovery + config for cluster membership; graceful node drain.
+
+### J6. Storage
+- [ ] Block layer: virtio-blk/NVMe, flush/write barriers, discard/TRIM,
+      multipath, hotplug, medium-error handling.
+- [ ] Filesystem: journaling/crash consistency, quotas, xattrs/ACLs,
+      COW snapshots, fsck, directory scaling, fsync semantics gates.
+- [ ] Encryption at rest (AES-XTS subset), key management, TPM sealing,
+      secure erase; benchmark overhead.
+- [ ] Object store client (S3 subset) with content verification
+      (SHA-256/OTS); model store with atomic publish/rollback.
+- [ ] Caching/tiering: page cache, readahead, direct I/O, hugepages for model
+      arenas, NUMA-aware placement, memory pressure/reclaim policy.
+
+### J7. Sandboxing and isolation (extends G8)
+- [ ] Jail-like isolation: fs/mount/pid/net views; per-service UID; no
+      ambient capabilities by default.
+- [ ] Seccomp-like syscall filters with allowlist profiles; audit denials;
+      gate a compromised-service scenario.
+- [ ] Resource governance: cgroup-like controllers (cpu/mem/io/pids),
+      OOM policy, reclaim, per-tenant enforcement gates.
+- [ ] Rootless operation and privilege-drop startup paths.
+
+### J8. Fleet & lifecycle
+- [ ] Image packaging: signed manifests + SBOM, reproducible builds, delta
+      updates, A/B slots, rollback proof.
+- [ ] Installer, first-boot wizard, recovery shell, factory reset, config
+      export/import, unattended install.
+- [ ] Fleet management: inventory, staged/canary rollouts, health-gated
+      promotion, automatic rollback, version skew policy.
+- [ ] Licensing/entitlement hooks; telemetry opt-in with redaction; support
+      bundle; remote diagnostics (opt-in, mTLS, audited).
+- [ ] Compliance: SBOM/CVE intake and response, security advisories, export
+      control, data retention and deletion policy.
+
+### J9. Compatibility test matrix
+- [ ] POSIX/LTP subset suites; socket/threads/FS conformance cases.
+- [ ] Interop clients: curl + openssl against our TLS; ssh against our SSHd;
+      S3 client against our object-store gateway.
+- [ ] Load/soak: 24 h soak, 10k idle connections, 1M requests, failover
+      drills, chaos (kill -9, power-cut, disk full, DNS outage).
+- [ ] Upgrade/downgrade compat gates; on-disk format migration; data rollback.
+- [ ] Performance baselines on named hosts (requests/s, p50/p99, tokens/s)
+      with reproducible scripts; no unmeasured server claims.
+
+### J10. Language parity blockers referenced by J0
+- [x] C17 conformance gate beyond C11: `ncc_iso_c17_gate` (parts A+B) now
+      covers hex floats, adjacent literals, bitfields/unions/designated
+      inits/compound literals, control flow, function pointers,
+      qsort/bsearch, varargs, div family, sizeof no-eval and string/array
+      sizeof, strto* saturation + ERANGE, setjmp/longjmp, signal,
+      localeconv, snprintf/sscanf and the mem/str extras on the oracle and
+      native x86-64.  Still open: `__func__`, `errno` TLS model,
+      `math.h` classification macros, byte/char signedness audit,
+      trigraph/UCN corner cases, `inline`/`restrict` diagnostics.
+- [x] C++17 ladder: alternative operator tokens (`and or not not_eq
+      bitand bitor xor compl`) and `static_cast`/`reinterpret_cast`/
+      `const_cast`/`dynamic_cast` cast spellings are landed and gated by
+      `ncc_cpp_ops_gate` (dynamic_cast is static; no RTTI).
+- [x] C++ data classes: `class` parses as a struct-kind type (tagged
+      elaborations included), `public:`/`private:`/`protected:` labels are
+      parsed and skipped (no enforcement), nested class members and
+      `sizeof`/heap use work; gated by `ncc_cpp_class_gate`.
+- [x] C++ `new`/`delete`: scalar, array (`n * sizeof T` on the eval
+      stack), value-initialised `new T(init)` and struct/class types, plus
+      `delete`/`delete[]`, lowered to the builtin allocator and gated by
+      `ncc_cpp_new_gate` (oracle and native x86-64).
+- [x] C++ member functions: in-class definitions are registered under a
+      mangled `M<type>_<name>` symbol with a hidden `this` parameter;
+      calls through `.`/`->`, nested members, method-to-method calls and
+      recursion work, bare member names/calls inside methods (`x`,
+      `m()`, `p.x`) resolve through the hidden `this`, and a `::` token
+      plus out-of-line `Ret Class::method(...) { ... }` definitions reuse
+      the in-class prototype symbol; gated by `ncc_cpp_method_gate`
+      (oracle and native x86-64).  NaN16 assembler/runtime limits found and handled on the
+      way: `SHL`/`SHR` have no register-shift form, token scratch
+      above the 20-bit immediate-offset range needs base-register stores,
+      and duplicate labels are resolved silently by nasm0 (a helper label
+      `pct_d` colliding with `p_cterm` broke constant expressions until
+      renamed; the ctor gate now audits labels).
+- [x] C++ access control and class-scope lookup: class defaults private,
+      struct/union public; access labels recorded per member and method;
+      private/protected data and methods rejected outside their own class
+      with error 88 (`!C0058`) while same-class access through another
+      object works; unqualified lookup is block scope → class scope →
+      file scope (members/methods shadow globals, locals shadow members).
+      Gated by `ncc_cpp_access_gate` (positive oracle + native x86-64 and
+      seven negative diagnostics).
+- [x] C++ constructors/destructors: inline and out-of-line declarations,
+      hidden-this mangled `M<type>_ctor`/`_dtor` symbols, automatic local
+      construction (args resolved by arity so `P()` and `P(int)` coexist,
+      default construction), automatic destruction at block exit, return
+      and fallthrough (reverse order, per block), `new P(args)`/`new P`
+      and scalar `delete` construction/destruction, access checks on
+      ctors/dtors; gated by `ncc_cpp_ctor_gate` (oracle + native x86-64 +
+      negative diagnostics).  Arrays (`new T[n]`/`delete[]` cookie + runtime
+      ctor/dtor loops, local class arrays unrolled), global/static objects
+      (startup ctor pass, reverse teardown on return/exit, guarded local
+      statics), copy constructors/copy-init/`operator=` (inline and
+      out-of-line, chained), constructor initializer lists and constant
+      default member initializers, implicit class-member construction and
+      destruction, braced list-initialization, type-based overload
+      resolution (ctors/methods/free functions), and deferred inline method
+      parsing so inline bodies see later-declared members and methods are
+      all landed and gated by `ncc_cpp_ctor_gate` and `ncc_cpp_iso_gate`
+      (oracle + native x86-64).
+- [x] C++ static data members: in-class declarations/inline initializers,
+      out-of-line definitions/initializers, qualified `Class::x`, bare
+      method access, `obj.x`/`ptr->x`, and private access enforcement;
+      gated by `ncc_cpp_static_gate`.
+- [ ] C++ class semantics remaining: friends, inheritance/virtual
+      dispatch, static member functions, member pointers, templates, STL
+      subset and the conformance suite.

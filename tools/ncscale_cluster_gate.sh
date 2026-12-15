@@ -40,7 +40,7 @@ grep -q 'CALL @ncs_atom_andnot' src/lib/ncscale.nas || \
 grep -q 'CALL @ncs_claim' src/tests/ncscale_cluster_test.nas || \
   fail "test does not exercise ncs_claim"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/ncscale_cluster_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2
     fail "nmk emit"
@@ -48,7 +48,7 @@ awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
 WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ -n "$WORDS" ] || fail "no word count"
 [ "$WORDS" -lt 28672 ] || fail "image $WORDS words reaches the stack"
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2
   fail "nmk check"
 }

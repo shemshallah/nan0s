@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/nnvme_gate.sh - F11 NVMe namespace/queue-pair gate.
 #
-# Builds src/tests/nnvme_test.nas with tools/nmk.awk and runs it twice on the
+# Builds src/tests/nnvme_test.nas with the NaN-native assembler and runs it twice on the
 # aarch64/android nan_cli NaN machine.  No C harness is built or linked: the
 # image contains the real nnvme library and the test.
 #
@@ -35,7 +35,6 @@ fail() {
 
 [ -f src/lib/nnvme.nas ] || fail "missing src/lib/nnvme.nas"
 [ -f src/tests/nnvme_test.nas ] || fail "missing test image"
-[ -f tools/nmk.awk ] || fail "missing tools/nmk.awk"
 
 # API surface the test must exercise.
 for sym in nnvme_ns_init nnvme_ns_add_ext nnvme_ns_info nnvme_ns_stats \
@@ -89,7 +88,7 @@ if ! make -s -C aarch64/android nan_cli 2> "$T/make.err"; then
   fi
 fi
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nnvme_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2
     fail "nmk emit"
@@ -99,7 +98,7 @@ WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ "$WORDS" -gt 2048 ] || fail "image suspiciously small ($WORDS words)"
 [ "$WORDS" -le 16384 ] || fail "image reaches the 0x4000 buffer/data window"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2
   fail "nmk check"
 }

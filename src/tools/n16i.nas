@@ -76,7 +76,7 @@ ni_no_timer:
   MOVI r5,255
   CMP r4,r5
   JMP[EQ] @ni_halt
-  MOVI r5,79
+  MOVI r5,99
   CMP r4,r5
   JMP[GT] @ni_trapo
   CMP r4,r0
@@ -301,6 +301,41 @@ ni_h_bswapm:
   CALL @ni_ea
   BSWAPM r14,0
   JMP @ni_loop
+; FLIP: header-only face swap; invalid words are unchanged.
+ni_h_flip:
+  CALL @ni_ea
+  LDN r4,r14,0
+  LA r1,0xFFFFFFFF
+  CMP r4,r1
+  JMP[EQ] @ni_loop
+  MOVI r1,3
+  BOOL.8 r2,r4,r1
+  SHR r4,r4,2
+  SHL r2,r2,2
+  BOOL.14 r4,r2,r4
+  ADD r9,r4,r0
+  LD r4,r14,0
+  STW r4,r14,r9
+  JMP @ni_loop
+; LSTEP d,a,b: n = class of mem[r[a]], k = r[b]&3, r[d] = (n>>k)&1.
+ni_h_lstep:
+  CALL @ni_ea0
+  LDN r4,r14,0
+  LA r1,0xFFFFFFFF
+  CMP r4,r1
+  JMP[EQ] @ni_ls_bad
+  MOVI r1,3
+  BOOL.8 r1,r9,r1
+  LD r14,r1,@ni_pow2
+  DIVU r4,r4,r14
+  MOVI r14,1
+  BOOL.8 r4,r4,r14
+  JMP @ni_ls_fin
+ni_ls_bad:
+  ADD r4,r0,r0
+ni_ls_fin:
+  CMP r4,r0
+  JMP @ni_t_stf
 ni_h_putc:
   LD r4,r5,@ni_regs
   LD r6,r0,@ni_outcb
@@ -871,3 +906,6 @@ ni_optab:
 .word @ni_h_inw,@ni_h_outw,@ni_h_outsw,@ni_h_outl
 .word @ni_h_cpuid,@ni_h_rdtsc,@ni_h_fexp,@ni_h_ftanh,@ni_h_flog
 .word @ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_inl,@ni_h_svc,@ni_h_svcret
+.word @ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad
+.word @ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad,@ni_h_bad
+.word @ni_h_bad,@ni_h_bad,@ni_h_flip,@ni_h_lstep

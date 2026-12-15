@@ -19,13 +19,13 @@ mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
 # A completed line is written to FNB by the Terminal and consumed by PID 2.
-awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas \
   > "$T/gui_sched.nan" 2> "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err")
 [ -n "$WORDS" ] || { echo "gui64_sched: FAIL (no word count)"; exit 1; }
 [ "$WORDS" -lt 4000000 ] || {
   echo "gui64_sched: FAIL (image $WORDS words exceeds the VM limit)"; exit 1; }
-awk -f tools/nmk.awk -v CMD=check "$T/gui_sched.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/gui_sched.nan" 2> "$T/check.err" || {
   echo "gui64_sched: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }
 grep -q 'check: 0 mismatches' "$T/check.err" || {
   echo "gui64_sched: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }

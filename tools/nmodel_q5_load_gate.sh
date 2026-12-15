@@ -11,7 +11,7 @@ mkdir -p "$TMPDIR"; T="$TMPDIR/nmod_q5.$$"; mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 
 [ -f src/tests/nmodel_q5_load_test.nas ] || { echo "nmodel_q5_load: missing test" >&2; exit 1; }
-awk -f tools/nmk.awk -v CMD=emit src/tests/nmodel_q5_load_test.nas > "$T/t.nan" 2> "$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nmodel_q5_load_test.nas > "$T/t.nan" 2> "$T/e" || {
   cat "$T/e" >&2; exit 1; }
 timeout 120 aarch64/android/nan_cli --img "$T/t.nan" --mem 16 --steps 5000000 \
   --serial > "$T/out" 2> "$T/err" || true

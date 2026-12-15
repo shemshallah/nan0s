@@ -513,6 +513,9 @@ nsch_bootmem:
 ; nankernel's kentry.
 nsch_kentry:
   MOVI r13,1
+  ; The trap entry must not depend on the guest's r0 convention; the guest
+  ; value is already saved in the trap frame.
+  MOVI r0,0
   MOVI r1,#NS_P_FRAME
   INL r10,r1
   LD r3,r10,19
@@ -573,6 +576,7 @@ nsch_ke_thread:
 ; nsch_svc - kernel SVC/timer entry.  r1 = 24-word trap frame pointer.
 ; Owns SVCRET; never returns to the caller.
 nsch_svc:
+  MOVI r0,0
   ADD r10,r1,r0
   LA r2,#NS_PTR
   LD r2,r2,0

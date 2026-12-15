@@ -16,7 +16,7 @@
 #   sh tools/ots_keygen.sh [--force] [--seed HEX64]
 #   OTS_SEED=HEX64 sh tools/ots_keygen.sh --force
 #
-# No C, no Python: od/tr/gawk/sha256sum only (git/chmod optional).
+# No C, no Python: od/tr/sha256sum + the native hexbin codec only.
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -35,6 +35,7 @@ done
 
 DIR=build/ots
 MASTER="$DIR/master.hex"
+TMPBASE=${NAN0S_TMP:-$PWD/tmp}
 if [ -e "$MASTER" ] && [ "$FORCE" -ne 1 ]; then
   echo "ots_keygen: $MASTER already exists (use --force to REPLACE the signing key)" >&2
   exit 1
@@ -49,13 +50,11 @@ case "$SEED" in
 esac
 [ "${#SEED}" -eq 64 ] || { echo "ots_keygen: seed must be 32 bytes (64 hex chars)" >&2; exit 1; }
 # Reject all-zero / constant seeds; they are almost certainly a mistake.
-if ! gawk -v S="$SEED" 'BEGIN {
-  if (S == sprintf("%064d", 0)) exit 1
-  first = substr(S, 1, 2)
-  for (i = 1; i <= length(S); i += 2)
-    if (substr(S, i, 2) != first) exit 0
-  exit 1
-}'; then
+case "$SEED" in
+  0000000000000000000000000000000000000000000000000000000000000000)
+    echo "ots_keygen: refusing degenerate seed" >&2; exit 1 ;;
+esac
+if [ "$(printf '%s' "$SEED" | fold -w2 | sort -u | wc -l)" -eq 1 ]; then
   echo "ots_keygen: refusing degenerate seed" >&2; exit 1
 fi
 
@@ -70,7 +69,12 @@ mkdir -p "$DIR"
 printf '%s\n' "$SEED" > "$MASTER"
 command -v chmod >/dev/null 2>&1 && chmod 600 "$MASTER"
 
-FP=$(gawk -f tools/ots.awk -v CMD=fingerprint -v MASTER="$SEED")
+mkdir -p "$TMPBASE"
+TF="$TMPBASE/ots_keygen.$$"; mkdir -p "$TF"
+sh tools/hexbin_nan.sh "$SEED" 32 "$TF/master.bin"
+{ printf 'NaN0S-F16b-master-id-v1'; cat "$TF/master.bin"; } > "$TF/fp.bin"
+FP=$(sha256sum "$TF/fp.bin" | cut -c1-32)
+rm -rf "$TF"
 echo "ots_keygen: wrote $MASTER (0600, git-ignored)"
 echo "ots_keygen: master fingerprint $FP"
 echo "ots_keygen: next: sh tools/ots_sign.sh <root-hex> <outdir>  (or sh tools/mkall.sh)"

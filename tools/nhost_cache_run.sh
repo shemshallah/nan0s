@@ -23,9 +23,12 @@ C=build/nhost_cache
 MASK_BASE=$(cat "$C/mask_base")
 
 # Flat ;@MAIN/;@FILE bundle, sector padded, at LBA 2048.
-awk -f tools/nhost_bundle.awk -v MAIN="$MAIN" > "$T/bundle"
+sh tools/nhost_bundle_sh.sh "$MAIN" > "$T/bundle"
 sz=$(wc -c < "$T/bundle"); rem=$((sz % 512))
-[ "$rem" -eq 0 ] || dd if=/dev/zero bs=1 count=$((512 - rem)) >> "$T/bundle" 2>/dev/null
+if [ "$rem" -ne 0 ]; then
+  sh tools/dd_nan.sh if=/dev/zero of="$T/pad" bs=1 count=$((512 - rem)) status=none
+  cat "$T/pad" >> "$T/bundle"
+fi
 truncate -s $((2048 * 512)) "$T/disk.img"
 cat "$T/bundle" >> "$T/disk.img"
 end=$(wc -c < "$T/disk.img")

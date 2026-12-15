@@ -16,13 +16,14 @@ trap 'rm -rf "$T"' EXIT
 GUI_W=${WASM64_GUI_W:-640}
 GUI_H=${WASM64_GUI_H:-480}
 GUI_RAMFS=${WASM64_RAMFS:-1}
-GUI_TERM_FAST=${WASM32_TERM_FAST:-1}
-GUI_W="$GUI_W" GUI_H="$GUI_H" GUI_RAMFS="$GUI_RAMFS" GUI_TERM_OVERLAY=0 GUI_TERM_FAST="$GUI_TERM_FAST" \
-  gawk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > "$T/gui.nan" 2> "$T/emit.err" || { cat "$T/emit.err"; exit 1; }
+GUI_W="$GUI_W" GUI_H="$GUI_H" GUI_RAMFS="$GUI_RAMFS" GUI_TERM_OVERLAY=0 \
+  sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas > "$T/gui_base.nan" 2> "$T/emit.err" || { cat "$T/emit.err"; exit 1; }
 cat "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err")
+# Browser x86 policy: KEYQ/IRQ keyboard, native glyph fast path.
+sh tools/guest_cfg.sh "$T/gui_base.nan" 2 "$T/gui.nan"
 [ "$WORDS" -gt 0 ] && [ "$WORDS" -lt 4000000 ]
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
   -v GUEST="$T/gui.nan" -v CARTS=/dev/null -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin"
 cat "$T/boot.bin" "$T/guest.bin" > "$T/system.img"
 sz=$(wc -c < "$T/system.img")

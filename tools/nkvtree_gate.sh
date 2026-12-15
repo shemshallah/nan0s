@@ -1,7 +1,7 @@
 #!/bin/sh
 # nkvtree_gate.sh - three-agent shared-prefix branch tree (F13h).
 #
-# Builds src/tests/nkvtree_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nkvtree_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real
 # src/lib/nkvtree.nas, nkv.nas, nagent.nas and nsym.nas/ngen.nas; no C
 # harness is linked.
@@ -99,12 +99,12 @@ grep -q '@cmpbuf' src/tests/nkvtree_test.nas || fail "no deterministic compare"
 
 [ -x ./aarch64/android/nan_cli ] || fail "missing aarch64/android/nan_cli"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nkvtree_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/emit.err" || fail "no word count"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || {
   cat "$T/check.err" >&2; fail "assembler round-trip"; }

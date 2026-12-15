@@ -5,7 +5,7 @@
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/lanesmoke.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli; [ -x $CLI ] || (cd aarch64/android && make -s nan_cli)
-awk -f tools/nmk.awk -v CMD=emit src/nan/netcart.nas > "$T/l.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/nan/netcart.nas > "$T/l.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
 "$CLI" --img "$T/l.nan" --steps 250000000 --serial > "$T/out" 2>"$T/err" || true
 [ -s "$T/out" ] || { echo "lanesmoke: FAIL (no output)"; exit 1; }
 if grep -qE ' NO$' "$T/out"; then

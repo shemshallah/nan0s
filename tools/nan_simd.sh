@@ -5,12 +5,12 @@
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/nansimd.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli; [ -x "$CLI" ] || (cd aarch64/android && make -s nan_cli)
-awk -f tools/nmk.awk -v CMD=emit src/tests/dp4b_test.nas > "$T/t.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/dp4b_test.nas > "$T/t.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
 "$CLI" --img "$T/t.nan" --mem 16 --steps 100000 --serial > "$T/c.out" 2>"$T/c.err" || true
 sed -e 's/^\[nan_cli\].*$//' -e '/^$/d' "$T/c.out" > "$T/c.got"
 cmp -s "$T/c.got" src/tests/dp4b.expected || { echo "nan_simd: FAIL (C core)"; diff -u src/tests/dp4b.expected "$T/c.got" | head -20; exit 1; }
 if command -v qemu-system-i386 >/dev/null 2>&1 && [ -f src/native/nan16_x86.nan ]; then
-  gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/t.nan" \
+  sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/t.nan" \
        -v CARTS=/dev/null -v OUTB="$T/b.bin" -v OUTG="$T/g.bin" 2>"$T/m.err"
   cat "$T/b.bin" "$T/g.bin" > "$T/t.img"; truncate -s 1474560 "$T/t.img"; sh tools/manifest_build.sh "$T/t.img"
   rm -f "$T/n.com"

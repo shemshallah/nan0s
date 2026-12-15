@@ -4,7 +4,7 @@
 # Cases: suite, both-face gate trap (!G), bad-op trap (!O), nest depth 0/1/2 (n16i_nest). Outer box = nan_cli only.
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C; T="${TMPDIR:-/tmp}/ngate.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli; [ -x $CLI ] || (cd aarch64/android && make -s nan_cli)
-asm(){ awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/$2.lab" "$1" > "$T/$2.nan" 2>/dev/null; }
+asm(){ sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/$2.lab" "$1" > "$T/$2.nan" 2>/dev/null; }
 lab(){ awk -v k="$2" '$1==k{print $2}' "$T/$1.lab"; }
 dw(){ printf '.org %d\n7FF8_%08X_F87F\n' "$2" "$3" >> "$1"; }
 run(){ "$CLI" --img "$1" --steps 4000000000 --serial 2>"$1.err" >"$1.out"; sed -n 's/.*: \([0-9]*\) steps, rc=\([0-9]*\).*/\1 \2/p' "$1.err"; }

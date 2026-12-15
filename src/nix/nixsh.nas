@@ -17,9 +17,11 @@
 
 .include "../lib/nanpipe.nas"
 .include "../lib/nixfd.nas"
+.include "../lib/nixfd_last.nas"
 .include "../lib/nixcmds.nas"
 .include "../lib/nixjobs.nas"
 .include "../lib/nixjobs_sh.nas"
+.include "../lib/nanrun.nas"
 
 .equ NX_STACK   0x250000             ; words, below the heap
 .equ NX_SCAN    0x200                ; low globals, direct LD/ST
@@ -143,7 +145,50 @@
 .equ NX_VG_NT_DST  9
 .equ NX_VG_NT_LONG 10
 
+; Script-mode state (src/lib/nixsh_script.nas, included at end of file).
+.equ NX_SG      0x404800
+.equ NX_SRNG    0x404840
+.equ NX_SFN     0x404880
+.equ NX_SCRBUF  0x1A00000
+.equ NX_SCOND   0x1011900
+.equ NX_SDELTXT 0x1011800
+.equ NX_SWORDS  0x1011A00
+.equ NX_SNAME   0x1011C00
+.equ NX_SSUBJ   0x1011C20
+.equ NX_SFNAMES 0x1011C60
+.equ SG_BUF      0
+.equ SG_DEPTH    1
+.equ SG_STATUS   2
+.equ SG_QUIT     3
+.equ SG_RET      4
+.equ SG_BRK      5
+.equ SG_CONT     6
+.equ SG_RDEPTH   7
+.equ SG_FSCAN    8
+.equ SG_FEND     9
+.equ SG_SEGSTART 10
+.equ SG_SEGEND   11
+.equ SG_DELIMST  12
+.equ SG_DELIMEND 13
+.equ SG_DELIMKW  14
+.equ SG_FISTART  15
+.equ SG_AFTER    16
+.equ SG_DONE     17
+.equ SG_CASEEND  18
+.equ SG_TOKREST  19
+.equ SG_SAVERET  20
+.equ SG_SAVEBRK  21
+.equ SG_SAVECONT 22
+.equ SG_FORPTR   23
+.equ SG_FDEPTH   24
+.equ SG_CONDST   25
+.equ SG_BODYST   26
+.equ SG_PAREN    27
+.equ SG_SRCBUF   28
+.equ SG_SRCLEN   29
+
 ; ---------------------------------------------------------------------------
+
 nx_main:
   MOVI r13,1
   LA r14,#NX_STACK
@@ -593,6 +638,21 @@ nx_dispatch:
   CALL @nx_streq
   CMP r1,r0
   JMP[NE] @nx_asm
+  LA r1,#NX_CMD
+  LA r2,@nx_c_nanrun
+  CALL @nx_streq
+  CMP r1,r0
+  JMP[NE] @nx_nanrun
+  LA r1,#NX_CMD
+  LA r2,@nx_c_source
+  CALL @nx_streq
+  CMP r1,r0
+  JMP[NE] @nx_source
+  LA r1,#NX_CMD
+  LA r2,@nx_c_dot
+  CALL @nx_streq
+  CMP r1,r0
+  JMP[NE] @nx_source
 
   ; Everything not ported yet keeps the existing GUI/NANIX command handler.
   ; Hand it the clean line so redirect operators are not part of its args.
@@ -1926,14 +1986,14 @@ nx_test_n:
 nx_test_eq:
   LA r1,#NX_A1
   LA r2,#NX_A3
-  CALL @nx_streq
+  CALL @nx_streqb
   CMP r1,r0
   JMP[NE] @nx_test_ok
   JMP @nx_test_bad
 nx_test_ne:
   LA r1,#NX_A1
   LA r2,#NX_A3
-  CALL @nx_streq
+  CALL @nx_streqb
   CMP r1,r0
   JMP[EQ] @nx_test_ok
   JMP @nx_test_bad
@@ -2916,6 +2976,77 @@ nx_exit:
   JMP @nx_done
 
 ; ---------------------------------------------------------------------------
+; source FILE / . FILE - run a NANIX script file in this shell.
+; The file is loaded whole into a 32 KiB slot (NX_SCRBUF + depth*0x8000)
+; and executed by lib/nixsh_script.nas.  Depth is capped at 4.
+nx_source:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  LA r1,#NX_A1
+  CALL @nx_next_arg
+  LA r1,#NX_A1
+  LDB r2,r1,0
+  CMP r2,r0
+  JMP[EQ] @nx_src_use
+  LA r12,#NX_SG
+  LD r3,r12,#SG_DEPTH
+  MOVI r4,4
+  CMP r3,r4
+  JMP[GE] @nx_src_deep
+  MOVI r5,1
+  SHL r5,r5,15
+  MUL r4,r3,r5
+  LA r3,#NX_SCRBUF
+  ADD r3,r3,r4
+  ST r3,r12,#SG_SRCBUF
+  LA r1,#NX_A1
+  LA r2,#NX_P1
+  CALL @nx_abspath
+  LA r1,#NX_P1
+  LA r12,#NX_SG
+  LD r2,r12,#SG_SRCBUF
+  MOVI r3,32767
+  CALL @bare_fs_load
+  LA r4,0xFFFFFFFF
+  CMP r1,r4
+  JMP[EQ] @nx_src_nf
+  LA r12,#NX_SG
+  ST r1,r12,#SG_SRCLEN
+  LD r3,r12,#SG_DEPTH
+  ADD r3,r3,r13
+  ST r3,r12,#SG_DEPTH
+  LD r1,r12,#SG_SRCBUF
+  LD r2,r12,#SG_SRCLEN
+  CALL @nx_script_file
+  ST r1,r0,#NX_STATUS
+  LA r12,#NX_SG
+  LD r3,r12,#SG_DEPTH
+  SUB r3,r3,r13
+  ST r3,r12,#SG_DEPTH
+  JMP @nx_src_done
+nx_src_nf:
+  LA r1,@nx_s_src_nf
+  CALL @nx_eputs
+  MOVI r1,1
+  ST r1,r0,#NX_STATUS
+  JMP @nx_src_done
+nx_src_deep:
+  LA r1,@nx_s_src_deep
+  CALL @nx_eputs
+  MOVI r1,1
+  ST r1,r0,#NX_STATUS
+  JMP @nx_src_done
+nx_src_use:
+  LA r1,@nx_s_src_use
+  CALL @nx_eputs
+  MOVI r1,1
+  ST r1,r0,#NX_STATUS
+nx_src_done:
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  JMP @nx_done
+
+; ---------------------------------------------------------------------------
 ; asm FILE - assemble a packed .nas file with the in-guest nasm0, then run
 ; the emitted words under the in-guest n16i.  Guest PUTC goes to fd 1 and
 ; COM1 through nx_asm_out.
@@ -3072,14 +3203,100 @@ nx_asm_done:
   LD r15,r14,0
   JMP @nx_done
 
+; ---------------------------------------------------------------------------
+; nanrun FILE - load a .nan text word image, parse it in place, and run the
+; canonical words under the in-guest n16i.  Guest PUTC goes to fd 1 + COM1.
+nx_nanrun:
+  ST r15,r14,0
+  ADDI r14,r14,9
+  LA r1,#NX_A1
+  CALL @nx_next_arg
+  LA r1,#NX_A1
+  LDB r2,r1,0
+  CMP r2,r0
+  JMP[EQ] @nx_nanrun_use
+  LA r1,#NX_A1
+  LA r2,#NX_P1
+  CALL @nx_abspath
+  LA r1,#NX_P1
+  LA r2,0x600000
+  LA r3,0x100000
+  CALL @bare_fs_load
+  LA r4,0xFFFFFFFF
+  CMP r1,r4
+  JMP[EQ] @nx_nanrun_nf
+  ST r1,r0,#NX_LEN
+  LA r2,0x600000
+  ADD r2,r2,r1
+  STB r0,r2,0
+  LA r1,0x600000
+  LD r2,r0,#NX_LEN
+  LA r3,0x700000
+  LA r4,0x20000
+  CALL @nanrun_load
+  ST r2,r0,#NX_STATUS
+  CMP r2,r0
+  JMP[NE] @nx_nanrun_err
+  ST r1,r0,#NX_LEN
+  LA r1,@nx_s_nanrun_load
+  CALL @nx_puts
+  LD r1,r0,#NX_LEN
+  CALL @nx_dec
+  LA r1,@nx_s_words
+  CALL @nx_puts
+  MOVI r1,0
+  LA r2,0x1C0000
+  LA r3,0x1FFFF
+  LA r4,@nx_asm_out
+  ST r4,r0,@ni_outcb
+  ST r14,r0,#NX_A_SP
+  LA r14,0x1D0000
+  ST r13,r0,#NX_A_R13
+  ST r15,r0,#NX_A_R15
+  CALL @n16i_run
+  ST r0,r0,@ni_outcb
+  LD r14,r0,#NX_A_SP
+  LD r13,r0,#NX_A_R13
+  LD r15,r0,#NX_A_R15
+  ST r1,r0,#NX_A_STEPS
+  LA r1,@nx_s_ran
+  CALL @nx_puts
+  LD r1,r0,#NX_A_STEPS
+  CALL @nx_dec
+  LA r1,@nx_s_steps
+  CALL @nx_puts
+  JMP @nx_nanrun_done
+nx_nanrun_err:
+  LA r1,@nx_s_nanrun_err
+  CALL @nx_puts
+  LD r1,r0,#NX_STATUS
+  CALL @nx_dec
+  CALL @nx_nl
+  JMP @nx_nanrun_done
+nx_nanrun_nf:
+  LA r1,@nx_s_nanrun_nf
+  CALL @nx_puts
+  JMP @nx_nanrun_done
+nx_nanrun_use:
+  LA r1,@nx_s_nanrun_use
+  CALL @nx_puts
+nx_nanrun_done:
+  ADDI r14,r14,-9
+  LD r15,r14,0
+  JMP @nx_done
+
 ; n16i PUTC hook: terminal fd 1 plus COM1, preserving r14/r15.
 nx_asm_out:
   ST r15,r14,0
   ADDI r14,r14,9
+  ST r13,r14,0
   ST r1,r0,#NX_A_CH
   CALL @nx_putc
   LD r1,r0,#NX_A_CH
   PUTC r1
+  LD r13,r14,0
+  MOVI r0,0
+  MOVI r13,1
   ADDI r14,r14,-9
   LD r15,r14,0
   RET
@@ -3185,6 +3402,12 @@ nx_c_exit:
 .str "exit"
 nx_c_asm:
 .str "asm"
+nx_c_nanrun:
+.str "nanrun"
+nx_c_source:
+.str "source"
+nx_c_dot:
+.str "."
 nx_s_asm_ok:
 .str "asm: "
 nx_s_words:
@@ -3197,6 +3420,20 @@ nx_s_asm_err:
 .str "asm: error "
 nx_s_asm_nf:
 .str "asm: no file\n"
+nx_s_nanrun_load:
+.str "nanrun: "
+nx_s_nanrun_err:
+.str "nanrun: error "
+nx_s_nanrun_nf:
+.str "nanrun: no file\n"
+nx_s_nanrun_use:
+.str "usage: nanrun FILE\n"
+nx_s_src_nf:
+.str "source: no file\n"
+nx_s_src_deep:
+.str "source: too deep\n"
+nx_s_src_use:
+.str "usage: source FILE\n"
 nx_s_asm_use:
 .str "usage: asm FILE\n"
 nx_s_asm_ok_ser:
@@ -3269,4 +3506,5 @@ nx_s_reply:
 nx_s_nixsh:
 .str "/nixsh"
 nx_s_help:
-.str "NANIX shell (phase 1.5)\ncd pwd echo printf test true false cp mv touch rm mkdir rmdir ls cat wc stat truncate sleep kill read env sync help exit\nio: > >> < 2> 2>&1 | (sequential)\nvars: NAME=value, $NAME, read [NAME]\nlegacy: write edit cc run debug mem alloc execbig\nasm FILE (nasm0 + n16i in-guest)\n"
+.str "NANIX shell (phase 1.5)\ncd pwd echo printf test true false cp mv touch rm mkdir rmdir ls cat wc stat truncate sleep kill read env sync help exit\nio: > >> < 2> 2>&1 | (sequential)\nvars: NAME=value, $NAME, read [NAME]\nlegacy: write edit cc run debug mem alloc execbig\nasm FILE (nasm0 + n16i in-guest)\nnanrun FILE (.nan text -> n16i)\nsource FILE (script: if/while/for/case, name() {...})\n"
+

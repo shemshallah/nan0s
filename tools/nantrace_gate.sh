@@ -13,9 +13,9 @@ T="$TMPDIR/nantrace_gate.$$"
 mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nantrace_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nantrace_test.nas \
   > "$T/nantrace.nan" 2> "$T/emit.err"
-awk -f tools/nmk.awk -v CMD=check "$T/nantrace.nan" 2> "$T/check.err"
+sh tools/nasm0_check.sh "$T/nantrace.nan" 2> "$T/check.err"
 grep -q 'check: 0 mismatches' "$T/check.err" || {
   echo "nantrace_gate: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }
 

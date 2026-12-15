@@ -7,6 +7,7 @@
 .equ W_SX_BASE  0xF06A8
 .equ W_SX_SIGN  0xF06A9
 .equ W_SX_DIGITS 0xF06AA
+.equ W_SX_OVF    0xF06AB      ; conversion overflowed (saturated)
 
 ; sx_parse: uses W_SX_S/W_SX_BASE/W_SX_SIGN; sets W_LLD0/1, W_SX_ENDVAL
 sx_parse:
@@ -88,6 +89,7 @@ ADDI r5,r5,2
 sx_loop:
 ST r0,r0,#W_LLD0
 ST r0,r0,#W_LLD1
+ST r0,r0,#W_SX_OVF
 sx_l:
 LDB r1,r5,0
 MOVI r2,255
@@ -125,6 +127,10 @@ CMP r2,r3
 JMP[EQ] @sx_done
 CMP r2,r6
 JMP[GE] @sx_done
+; once saturated keep scanning digits without arithmetic
+LD r1,r0,#W_SX_OVF
+CMP r1,r0
+JMP[NE] @sx_digit_only
 ; pair = pair*base + digit
 ST r2,r0,#W_EL_OFF
 LD r4,r0,#W_LLD0
@@ -141,8 +147,37 @@ JMP[GE] @sx_nc
 MOVI r11,1
 sx_nc:
 ADD r9,r9,r11
+; signed 64-bit saturation: positive must stay < 2^63, negative >= -2^63
+LD r1,r0,#W_SX_SIGN
+CMP r1,r0
+JMP[NE] @sx_ovf_negchk
+LA r1,0x80000000
+CMP r9,r1
+JMP[GE] @sx_ovf_pos
+JMP @sx_store
+sx_ovf_negchk:
+LA r1,0x80000000
+CMP r9,r1
+JMP[GT] @sx_ovf_neg
+JMP[LT] @sx_store
+CMP r8,r0
+JMP[EQ] @sx_store
+sx_ovf_neg:
+MOVI r8,0
+LA r9,0x80000000
+LA r1,1
+ST r1,r0,#W_SX_OVF
+JMP @sx_store
+sx_ovf_pos:
+LA r1,0xFFFFFFFF
+ST r1,r0,#W_LLD0
+LA r9,0x7FFFFFFF
+LA r1,1
+ST r1,r0,#W_SX_OVF
+sx_store:
 ST r8,r0,#W_LLD0
 ST r9,r0,#W_LLD1
+sx_digit_only:
 LD r1,r0,#W_SX_DIGITS
 ADD r1,r1,r13
 ST r1,r0,#W_SX_DIGITS
@@ -199,6 +234,41 @@ nbi_strtol:
 ST r15,r14,0
 ADD r14,r14,r13
 CALL @sx_setup
+; 32-bit long saturation + ERANGE (ISO C)
+LD r2,r0,#W_LLD1
+LD r3,r0,#W_SX_SIGN
+CMP r3,r0
+JMP[NE] @nst_neg
+CMP r2,r0
+JMP[NE] @nst_pos_ovf
+LD r4,r0,#W_LLD0
+LA r1,0x7FFFFFFF
+CMP r4,r1
+JMP[GT] @nst_pos_ovf
+JMP @nst_push
+nst_neg:
+LA r1,0xFFFFFFFF
+CMP r2,r1
+JMP[NE] @nst_neg_ovf
+LD r4,r0,#W_LLD0
+LA r1,0x80000000
+CMP r4,r1
+JMP[GE] @nst_push
+nst_neg_ovf:
+MOVI r1,0
+ST r1,r0,#W_LLD0
+LA r1,0x80000000
+ST r1,r0,#W_LLD1
+JMP @nst_err
+nst_pos_ovf:
+LA r1,0x7FFFFFFF
+ST r1,r0,#W_LLD0
+MOVI r1,0
+ST r1,r0,#W_LLD1
+nst_err:
+LA r1,34
+CALL @ex_seterr
+nst_push:
 LD r1,r0,#W_LLD0
 CALL @ni_push
 SUB r14,r14,r13
@@ -209,6 +279,21 @@ nbi_strtoul:
 ST r15,r14,0
 ADD r14,r14,r13
 CALL @sx_setup
+; unsigned long: accept hi 0 or 0xFFFFFFFF (negative wrap), else saturate
+LD r2,r0,#W_LLD1
+CMP r2,r0
+JMP[EQ] @nstu_push
+LA r1,0xFFFFFFFF
+CMP r2,r1
+JMP[EQ] @nstu_push
+nstu_ovf:
+LA r1,0xFFFFFFFF
+ST r1,r0,#W_LLD0
+MOVI r1,0
+ST r1,r0,#W_LLD1
+LA r1,34
+CALL @ex_seterr
+nstu_push:
 LD r1,r0,#W_LLD0
 CALL @ni_push
 SUB r14,r14,r13
@@ -219,6 +304,12 @@ nbi_strtoll:
 ST r15,r14,0
 ADD r14,r14,r13
 CALL @sx_setup
+LD r2,r0,#W_SX_OVF
+CMP r2,r0
+JMP[EQ] @nstl_push
+LA r1,34
+CALL @ex_seterr
+nstl_push:
 LD r1,r0,#W_LLD0
 CALL @ni_push
 LD r1,r0,#W_LLD1
@@ -231,6 +322,12 @@ nbi_strtoull:
 ST r15,r14,0
 ADD r14,r14,r13
 CALL @sx_setup
+LD r2,r0,#W_SX_OVF
+CMP r2,r0
+JMP[EQ] @nstu2_push
+LA r1,34
+CALL @ex_seterr
+nstu2_push:
 LD r1,r0,#W_LLD0
 CALL @ni_push
 LD r1,r0,#W_LLD1

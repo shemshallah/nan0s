@@ -29,14 +29,14 @@ trap 'rm -rf "$T"' EXIT INT TERM
 TIMEOUT=${QSMPSBLOCK_TIMEOUT:-90}
 
 # ------------------------------------------------------- translate the block
-awk -f tools/nmk.awk -v CMD=emit src/tests/xlate64_smpblock.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/xlate64_smpblock.nas \
   > "$T/t.nan" 2> "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ -n "$WORDS" ] || { echo "qgate64smpblock: FAIL (no word count)"; cat "$T/emit.err"; exit 1; }
 # The translator driver must not sit under its own byte-memory output at 0x20000.
 [ $((WORDS * 8)) -le $((0x20000)) ] || {
   echo "qgate64smpblock: FAIL (translator image overlaps 0x20000)"; exit 1; }
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err"
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err"
 grep -q '^check: 0 mismatches$' "$T/check.err" || {
   echo "qgate64smpblock: FAIL (nmk check)"; cat "$T/check.err"; exit 1; }
 

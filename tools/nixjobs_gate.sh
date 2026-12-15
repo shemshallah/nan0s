@@ -96,7 +96,7 @@ if grep -nE '_[0-9A-Fa-f]{4}4E[0-9A-Fa-f]{6}_' \
   fail "raw SVC opcode word in guest source"
 fi
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nixjobs_test.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nixjobs_test.nas \
   > "$T/test.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "assembler emit"; }
 WORDS=$(sed -n 's/^words //p' "$T/emit.err")
@@ -104,7 +104,7 @@ WORDS=$(sed -n 's/^words //p' "$T/emit.err")
 [ "$WORDS" -lt 131072 ] || fail "image $WORDS words exceeds the 0x20000-word code region"
 [ "$WORDS" -lt 262144 ] || fail "image $WORDS words reaches NP_BASE"
 
-awk -f tools/nmk.awk -v CMD=check "$T/test.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/test.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "assembler round-trip"; }
 grep -q 'check: 0 mismatches' "$T/check.err" || {
   cat "$T/check.err" >&2; fail "assembler round-trip"; }

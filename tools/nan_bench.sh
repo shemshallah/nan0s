@@ -4,7 +4,7 @@
 # timings are the guest millisecond clock and are indicative (qemu TCG).
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/nanbench.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
-awk -f tools/nmk.awk -v CMD=emit src/tests/bench_vec_test.nas > "$T/b.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/bench_vec_test.nas > "$T/b.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
 
 check() { # file, core
   v=$(sed -n 's/^V\([0-9A-F]\{8\}\)\([0-9A-F]\{8\}\)$/\1 \2/p' "$1")
@@ -25,7 +25,7 @@ check() { # file, core
 ./aarch64/android/nan_cli --img "$T/b.nan" --mem 16 --steps 100000000 --serial > "$T/c.out" 2>/dev/null || true
 cvals=$(check "$T/c.out" "C-reference(guest-clock)")
 if command -v qemu-system-i386 >/dev/null 2>&1; then
-  gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/b.nan" \
+  sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/b.nan" \
        -v CARTS=/dev/null -v OUTB="$T/bb.bin" -v OUTG="$T/bg.bin" 2>/dev/null
   cat "$T/bb.bin" "$T/bg.bin" > "$T/b.img"; truncate -s 1474560 "$T/b.img"; sh tools/manifest_build.sh "$T/b.img"
   rm -f "$T/b.com"

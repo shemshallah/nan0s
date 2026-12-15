@@ -40,7 +40,7 @@ echo "nanpipe_libc: compile guest libc + pipe test"
         cat "$T/build.log"; exit 1; }
 
 echo "nanpipe_libc: assemble NaN pipe service stub"
-LC_ALL=C awk -f tools/nmk.awk -v CMD=emit src/tests/cbare_pipe_stub.nas \
+LC_ALL=C sh tools/nasm0_nan.sh -v CMD=emit src/tests/cbare_pipe_stub.nas \
     > "$T/stub.nan" 2>"$T/stub.err"
 python3 - "$T/stub.nan" "$T/stub.bin" "$BASE" <<'PY'
 import re, sys

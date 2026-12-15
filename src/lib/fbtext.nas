@@ -1,6 +1,5 @@
 ; fbtext.nas - NaNGlyph 7x11 text (cell 8x13). Needs fb.nas (fb_w, fb_nextbyte). r0=0, r13=1.
-; Browser builds set GUI_TERM_FAST=1 to use the native host glyph op.
-.equ GUI_TERM_FAST 0
+; bit1 of the core config word selects the native host glyph op.
 ;   fb_char7 r1=x r2=y r3=ascii r4=colour   (clobbers r1-r12)
 ;   fb_text7 r1=x r2=y r3=string r4=colour  (.str packed 4/word, \n = newline, clobbers r1-r12)
 ;   t7_clip: if non-zero, glyph cells that would end beyond this x are skipped
@@ -58,7 +57,7 @@ ST r5,r0,@f7_tab
 ; build.  One CPUID draws the 7x11 bit rows in x86 instead of 7 guest
 ; FBFILLs per row.  Other colours, clipped cells, and the native product
 ; keep the per-pixel path.
-MOVI r5,#GUI_TERM_FAST
+LD r5,r0,@fb_glyph_fast
 CMP r5,r0
 JMP[EQ] @f7_slow
 LD r5,r0,@f7_c
@@ -283,4 +282,7 @@ ft7_p:
 ft7_w:
 .word 0
 ft7_n:
+.word 0
+; bit1 of the core config word (native 7x11 glyph draw)
+fb_glyph_fast:
 .word 0

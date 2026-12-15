@@ -8,7 +8,7 @@
 .equ DATAB 0x80CC
 .equ RAW 0x01000000
 .equ RAWG 0xF000
-.equ MAXOP 0x61
+.equ MAXOP 0x63
 .equ G 0x200000
 .equ R 0x8000
 .equ VGA 0xB8000
@@ -318,34 +318,43 @@ stf:
   JMP @loop
 h_bool:
   MOV [BOOLP],%EDI
+  PUSH %EBP
   XOR %EBX,%EBX
-  MOV %ECX,%EAX
+  MOV %ECX,%EAX          ; term 0: ~(A|B)
   OR %EDX,%EAX
   NOT %EAX
-  TEST $1,%EDI
-  JZ @hb1
+  MOV %EDI,%EBP
+  AND $1,%EBP
+  NEG %EBP
+  AND %EBP,%EAX
   OR %EAX,%EBX
-hb1:
-  MOV %ECX,%EAX
+  MOV %ECX,%EAX          ; term 1: ~A & B
   NOT %EAX
   AND %EDX,%EAX
-  TEST $2,%EDI
-  JZ @hb2
+  MOV %EDI,%EBP
+  SHR $1,%EBP
+  AND $1,%EBP
+  NEG %EBP
+  AND %EBP,%EAX
   OR %EAX,%EBX
-hb2:
-  MOV %EDX,%EAX
+  MOV %EDX,%EAX          ; term 2: A & ~B
   NOT %EAX
   AND %ECX,%EAX
-  TEST $4,%EDI
-  JZ @hb3
+  MOV %EDI,%EBP
+  SHR $2,%EBP
+  AND $1,%EBP
+  NEG %EBP
+  AND %EBP,%EAX
   OR %EAX,%EBX
-hb3:
-  MOV %ECX,%EAX
+  MOV %ECX,%EAX          ; term 3: A & B
   AND %EDX,%EAX
-  TEST $8,%EDI
-  JZ @hb4
+  MOV %EDI,%EBP
+  SHR $3,%EBP
+  AND $1,%EBP
+  NEG %EBP
+  AND %EBP,%EAX
   OR %EAX,%EBX
-hb4:
+  POP %EBP
   JMP @wrz
 h_movi:
   MOVZWL %AX,%EBX
@@ -1950,10 +1959,10 @@ tbl:
   .long @h_mul,@h_mulh,@h_mulhu,@h_div,@h_mod,@h_divu,@h_modu,@h_sar,@h_cmps,@h_addi,@h_ldb,@h_stb,@h_callr,@h_bcopy,@h_bfill,@h_nop
   .long @h_fadd,@h_fsub,@h_fmul,@h_fdiv,@h_fsqrt,@h_fcmp,@h_cvtif,@h_cvtfi,@h_jmpf,@h_callf
   .long @h_fbinfo,@h_vsync,@h_fbcopy,@h_fbfill,@h_outb,@h_inb,@h_inw,@h_outw,@h_outsw,@h_outl,@h_cpuid,@h_rdtsc
-  .long @badop,@badop,@badop,@badop,@h_dp4b
+  .long @h_fexp,@h_ftanh,@h_flog,@badop,@h_dp4b
   .long @badop,@h_vdp4b4,@h_inl,@h_svc,@h_svcret
   .long @h_vzero,@h_vbcast,@h_vload_sse2,@h_vstore_sse2,@h_vadd8_disp,@h_vsub8_disp,@h_vadd32_disp,@h_vsub32_disp,@h_vmul32_disp,@h_vdp4b_disp,@badop,@badop,@badop,@badop,@h_vget,@h_vset
-  .long @h_codelen,@h_execn
+  .long @h_codelen,@h_execn,@h_flip,@h_lstep
 
 
 ; ---- memory discovery: E820 -> runtime word mask --------------------
@@ -4479,3 +4488,351 @@ hft_7:
   JNZ @hft_row
   POP %ESI
   JMP @loop
+
+; FLIP a,imm: header-only face swap (class n -> rot2(n)), payload untouched.
+; Invalid heads leave the word unchanged.  No register write, no flags.
+h_flip:
+  PUSH %EDI
+  MOVZWL %AX,%EAX
+  ADD %ECX,%EAX
+  AND [MASKM],%EAX
+  MOV [G+EAX*8],%ECX
+  MOV [G+4+EAX*8],%EDX
+  MOV %EDX,%EBX
+  SHR $16,%EBX               ; near head
+  MOV %ECX,%EDI
+  AND $0xFFFF,%EDI
+  ROL $8,%DI                 ; far head canonical
+  MOV %EBX,%EBP              ; near validity
+  AND $0x7FF0,%EBP
+  CMP $0x7FF0,%EBP
+  JNE @fl_bad
+  MOV $0x01020000,%EBP
+  BT %EBX,%EBP
+  JNC @fl_bad
+  MOV %EDI,%EBP              ; far validity
+  AND $0x7FF0,%EBP
+  CMP $0x7FF0,%EBP
+  JNE @fl_bad
+  MOV $0x01020000,%EBP
+  BT %EDI,%EBP
+  JNC @fl_bad
+  ; new near head from far class
+  MOV %EDI,%EBP
+  SHR $3,%EBP
+  AND $1,%EBP
+  SHL $1,%EBP
+  SHR $15,%EDI
+  AND $1,%EDI
+  OR %EDI,%EBP               ; fc
+  MOVZWL [heads+EBP*2],%EDI  ; new near head
+  ; new far head from near class
+  MOV %EBX,%EBP
+  SHR $3,%EBP
+  AND $1,%EBP
+  SHL $1,%EBP
+  SHR $15,%EBX
+  AND $1,%EBX
+  OR %EBX,%EBP               ; nc
+  MOVZWL [heads+EBP*2],%EBX  ; new far head canonical
+  ROL $8,%BX                 ; far stored
+  ; merge heads back into the two dwords
+  AND $0xFFFF0000,%ECX
+  AND $0xFFFF,%EBX
+  OR %EBX,%ECX
+  AND $0xFFFF,%EDX
+  SHL $16,%EDI
+  OR %EDI,%EDX
+  MOV %ECX,[G+EAX*8]
+  MOV %EDX,[G+4+EAX*8]
+fl_bad:
+  POP %EDI
+  JMP @loop
+; LSTEP d,a,b: class of the word at r[a], index by the low two bits of r[b].
+; r[d] = (n >> (r[b] & 3)) & 1; invalid heads give 0.  Z = result == 0.
+h_lstep:
+  PUSH %EDX
+  AND [MASKM],%ECX
+  MOV [G+ECX*8],%EBX
+  MOV [G+4+ECX*8],%EAX
+  MOV %EAX,%ECX
+  SHR $16,%ECX               ; near head
+  MOV %ECX,%EDX              ; valid head check
+  AND $0x7FF0,%EDX
+  CMP $0x7FF0,%EDX
+  JNE @ls_bad
+  MOV $0x01020000,%EDX
+  BT %ECX,%EDX
+  JNC @ls_bad
+  BSWAP %EBX
+  SHR $16,%EBX               ; far head
+  MOV %EBX,%EDX
+  AND $0x7FF0,%EDX
+  CMP $0x7FF0,%EDX
+  JNE @ls_bad
+  MOV $0x01020000,%EDX
+  BT %EBX,%EDX
+  JNC @ls_bad
+  MOV %ECX,%EDX              ; near class
+  SHR $3,%EDX
+  AND $1,%EDX
+  SHL $1,%EDX
+  SHR $15,%ECX
+  AND $1,%ECX
+  OR %ECX,%EDX
+  SHL $2,%EDX
+  MOV %EBX,%ECX              ; far class
+  SHR $3,%ECX
+  AND $1,%ECX
+  SHL $1,%ECX
+  SHR $15,%EBX
+  AND $1,%EBX
+  OR %EBX,%ECX
+  OR %ECX,%EDX               ; n
+  POP %ECX
+  AND $3,%ECX
+  SHR %CL,%EDX
+  AND $1,%EDX
+  MOV %EDX,%EBX
+  JMP @wrz
+ls_bad:
+  POP %ECX
+  XOR %EBX,%EBX
+  JMP @wrz
+
+; ---- FEXP/FTANH/FLOG (0x46-0x48): A64 polynomial translated to SSE2 ----
+; @fexp_core: XMM0 = finite f32 x -> XMM0 = exp(x); clobbers XMM1-XMM5, EAX, EBX.
+fexp_core:
+  MOV $0x42B00000,%EAX       ; 88.0
+  MOVD %EAX,%XMM4
+  UCOMISS %XMM4,%XMM0
+  JBE @fexp_lo
+  MOVD %XMM4,%EAX
+  MOVD %EAX,%XMM0
+fexp_lo:
+  MOV $0xC2B00000,%EAX       ; -88.0
+  MOVD %EAX,%XMM4
+  UCOMISS %XMM4,%XMM0
+  JAE @fexp_hi
+  MOVD %XMM4,%EAX
+  MOVD %EAX,%XMM0
+fexp_hi:
+  MOV $0x3FB8AA3B,%EAX       ; log2(e)
+  MOVD %EAX,%XMM1
+  MULSS %XMM0,%XMM1          ; y = x*log2e
+  CVTTSS2SI %XMM1,%EBX
+  CVTSI2SS %EBX,%XMM2
+  SUBSS %XMM2,%XMM1          ; frac = y - trunc(y)
+  MOV $0x3F000000,%EAX
+  MOVD %EAX,%XMM4
+  UCOMISS %XMM4,%XMM1
+  JB @fexp_neg_frac
+  ADD $1,%EBX
+  JMP @fexp_round
+fexp_neg_frac:
+  MOV $0xBF000000,%EAX
+  MOVD %EAX,%XMM4
+  UCOMISS %XMM4,%XMM1
+  JA @fexp_round
+  SUB $1,%EBX
+fexp_round:
+  CVTSI2SS %EBX,%XMM2
+  MOV $0x3F317218,%EAX       ; ln2
+  MOVD %EAX,%XMM4
+  MULSS %XMM4,%XMM2          ; k*ln2
+  SUBSS %XMM2,%XMM0          ; r
+  MOV %EBX,%EAX
+  ADD $127,%EAX
+  SHL $23,%EAX
+  MOVD %EAX,%XMM3            ; 2^k
+  MOV $0x3AB60B61,%EAX
+  MOVD %EAX,%XMM5
+  MOV $0x3C088889,%EAX
+  MOVD %EAX,%XMM4
+  MULSS %XMM0,%XMM5
+  ADDSS %XMM4,%XMM5
+  MOV $0x3D2AAAAB,%EAX
+  MOVD %EAX,%XMM4
+  MULSS %XMM0,%XMM5
+  ADDSS %XMM4,%XMM5
+  MOV $0x3E2AAAAB,%EAX
+  MOVD %EAX,%XMM4
+  MULSS %XMM0,%XMM5
+  ADDSS %XMM4,%XMM5
+  MOV $0x3F000000,%EAX
+  MOVD %EAX,%XMM4
+  MULSS %XMM0,%XMM5
+  ADDSS %XMM4,%XMM5
+  MOV $0x3F800000,%EAX
+  MOVD %EAX,%XMM4
+  MULSS %XMM0,%XMM5
+  ADDSS %XMM4,%XMM5
+  MULSS %XMM0,%XMM5
+  ADDSS %XMM4,%XMM5
+  MULSS %XMM3,%XMM5
+  MOVD %XMM5,%EAX
+  MOVD %EAX,%XMM0
+  RET
+
+h_fexp:
+  MOV %ECX,%EBX
+  MOV %EBX,%EAX
+  AND $0x7F800000,%EAX
+  CMP $0x7F800000,%EAX
+  JNE @fexp_finite
+  MOV %EBX,%EAX
+  AND $0x007FFFFF,%EAX
+  JZ @fexp_inf
+  OR $0x00400000,%EBX
+  JMP @stf
+fexp_inf:
+  TEST %EBX,%EBX
+  JS @fexp_zero
+  JMP @stf
+fexp_zero:
+  XOR %EBX,%EBX
+  JMP @stf
+fexp_finite:
+  MOVD %ECX,%XMM0
+  CALL @fexp_core
+  MOVD %XMM0,%EBX
+  JMP @stf
+
+h_ftanh:
+  MOV %ECX,%EBX
+  MOV %EBX,%EAX
+  AND $0x7F800000,%EAX
+  CMP $0x7F800000,%EAX
+  JNE @ftanh_finite
+  MOV %EBX,%EAX
+  AND $0x007FFFFF,%EAX
+  JZ @ftanh_inf
+  OR $0x00400000,%EBX
+  JMP @stf
+ftanh_inf:
+  MOV $0x3F800000,%EBX
+  TEST %ECX,%ECX
+  JNS @stf
+  MOV $0xBF800000,%EBX
+  JMP @stf
+ftanh_finite:
+  MOV %ECX,%EAX
+  AND $0x7FFFFFFF,%EAX
+  JNZ @ftanh_nonzero
+  MOV %ECX,%EBX              ; preserve +-0
+  JMP @stf
+ftanh_nonzero:
+  CMP $0x41100000,%EAX       ; |x| > 9.0
+  JA @ftanh_sat
+  MOVD %ECX,%XMM0
+  MOV $0x40000000,%EAX       ; 2.0
+  MOVD %EAX,%XMM4
+  MULSS %XMM4,%XMM0          ; 2x
+  CALL @fexp_core
+  MOV $0x3F800000,%EAX
+  MOVD %EAX,%XMM4
+  XORPS %XMM1,%XMM1
+  ADDSS %XMM0,%XMM1
+  SUBSS %XMM4,%XMM1          ; e-1
+  XORPS %XMM2,%XMM2
+  ADDSS %XMM0,%XMM2
+  ADDSS %XMM4,%XMM2          ; e+1
+  DIVSS %XMM2,%XMM1
+  MOVD %XMM1,%EBX
+  JMP @stf
+ftanh_sat:
+  MOV $0x3F800000,%EBX
+  TEST %ECX,%ECX
+  JNS @stf
+  MOV $0xBF800000,%EBX
+  JMP @stf
+
+h_flog:
+  MOV %ECX,%EBX
+  MOV %EBX,%EAX
+  AND $0x7F800000,%EAX
+  CMP $0x7F800000,%EAX
+  JNE @flog_finite
+  MOV %EBX,%EAX
+  AND $0x007FFFFF,%EAX
+  JZ @flog_inf
+  OR $0x00400000,%EBX
+  JMP @stf
+flog_inf:
+  TEST %EBX,%EBX
+  JS @flog_nan
+  JMP @stf
+flog_nan:
+  MOV $0x7FC00000,%EBX
+  JMP @stf
+flog_finite:
+  MOV %EBX,%EAX
+  AND $0x7FFFFFFF,%EAX
+  JZ @flog_zero
+  TEST %EBX,%EBX
+  JS @flog_nan
+  MOV %EBX,%EAX
+  SHR $23,%EAX
+  AND $0xFF,%EAX
+  SUB $127,%EAX              ; e
+  MOV %EBX,%EDX
+  AND $0x807FFFFF,%EDX
+  OR $0x3F800000,%EDX
+  MOVD %EDX,%XMM0            ; f in [1,2)
+  MOV $0x3FB504F3,%EDX       ; sqrt2
+  MOVD %EDX,%XMM4
+  UCOMISS %XMM4,%XMM0
+  JBE @flog_t
+  MOV $0x3F000000,%EDX
+  MOVD %EDX,%XMM4
+  MULSS %XMM4,%XMM0
+  ADD $1,%EAX
+flog_t:
+  MOV $0x3F800000,%EDX
+  MOVD %EDX,%XMM4
+  XORPS %XMM1,%XMM1
+  ADDSS %XMM0,%XMM1
+  SUBSS %XMM4,%XMM1          ; f-1
+  XORPS %XMM2,%XMM2
+  ADDSS %XMM0,%XMM2
+  ADDSS %XMM4,%XMM2          ; f+1
+  DIVSS %XMM2,%XMM1          ; t
+  XORPS %XMM2,%XMM2
+  ADDSS %XMM1,%XMM2
+  MULSS %XMM2,%XMM2          ; u=t*t
+  MOV $0x3DBA2E8C,%EDX
+  MOVD %EDX,%XMM5
+  MOV $0x3DE38E39,%EDX
+  MOVD %EDX,%XMM4
+  MULSS %XMM2,%XMM5
+  ADDSS %XMM4,%XMM5
+  MOV $0x3E124925,%EDX
+  MOVD %EDX,%XMM4
+  MULSS %XMM2,%XMM5
+  ADDSS %XMM4,%XMM5
+  MOV $0x3E4CCCCD,%EDX
+  MOVD %EDX,%XMM4
+  MULSS %XMM2,%XMM5
+  ADDSS %XMM4,%XMM5
+  MOV $0x3EAAAAAB,%EDX
+  MOVD %EDX,%XMM4
+  MULSS %XMM2,%XMM5
+  ADDSS %XMM4,%XMM5
+  MOV $0x3F800000,%EDX
+  MOVD %EDX,%XMM4
+  MULSS %XMM2,%XMM5
+  ADDSS %XMM4,%XMM5
+  MULSS %XMM1,%XMM5
+  MOV $0x40000000,%EDX
+  MOVD %EDX,%XMM4
+  MULSS %XMM4,%XMM5          ; 2*acc
+  CVTSI2SS %EAX,%XMM3
+  MOV $0x3F317218,%EDX
+  MOVD %EDX,%XMM4
+  MULSS %XMM4,%XMM3          ; e*ln2
+  ADDSS %XMM3,%XMM5
+  MOVD %XMM5,%EBX
+  JMP @stf
+flog_zero:
+  MOV $0xFF800000,%EBX
+  JMP @stf

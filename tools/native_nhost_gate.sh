@@ -7,7 +7,7 @@
 # the high bundle LBA when it sees boot sectors instead of ;@MAIN.
 #
 # Phase 1 (always): nhost assembles itself (4,532 words, ~16 s).
-# Phase 2 (NHOST_NATIVE_FULL=1): nhost emits the full 530,842-word product
+# Phase 2 (NHOST_NATIVE_FULL=1): nhost emits the full 583,581-word product
 # guest (~30 min on the 32-bit interpreter).
 set -eu
 cd "$(dirname "$0")/.."
@@ -79,7 +79,7 @@ run_native() {
   echo "native_nhost_gate: native run $((end - start))s" >&2
 }
 
-awk -f tools/nmk.awk -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan" 2> "$T/emit.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan" 2> "$T/emit.err" ||
   { cat "$T/emit.err" >&2; exit 1; }
 
 # Phase 1: self-host fixed point.
@@ -99,17 +99,17 @@ if [ "${NHOST_NATIVE_FULL:-0}" = 1 ]; then
   make_bundle src/gui/gui_sched_boot.nas "$T/guest.bundle"
   run_native "$T/guest.bundle" 3600 "$T/guest.com"
   words "$T/guest.com" > "$T/guest.words"
-  awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > "$T/nmk.nan" 2> "$T/nmk.err" ||
+  sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas > "$T/nmk.nan" 2> "$T/nmk.err" ||
     { cat "$T/nmk.err" >&2; exit 1; }
   words "$T/nmk.nan" > "$T/nmk.words"
   cmp -s "$T/guest.words" "$T/nmk.words" ||
     { echo "native_nhost_gate: FAIL (full guest differs)" >&2;
       diff -u "$T/nmk.words" "$T/guest.words" | head -12 >&2; exit 1; }
   n=$(wc -l < "$T/guest.words")
-  [ "$n" -eq 530842 ] ||
-    { echo "native_nhost_gate: FAIL (guest is $n words, want 530842)" >&2; exit 1; }
+  [ "$n" -eq 583581 ] ||
+    { echo "native_nhost_gate: FAIL (guest is $n words, want 583581)" >&2; exit 1; }
   echo "native_nhost_gate: PASS phase 2 ($n words; native core full guest)"
 else
-  echo "native_nhost_gate: SKIP phase 2 (set NHOST_NATIVE_FULL=1 for the 530,842-word run)"
+  echo "native_nhost_gate: SKIP phase 2 (set NHOST_NATIVE_FULL=1 for the 583,581-word run)"
 fi
 echo "native_nhost_gate: PASS"

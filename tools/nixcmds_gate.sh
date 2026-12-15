@@ -17,13 +17,13 @@ T=$(mktemp -d "$TMPDIR/nixcmds_gate.XXXXXX") || {
 trap 'rm -rf "$T"' EXIT INT TERM
 
 echo "nixcmds_gate: assemble"
-if ! awk -f tools/nmk.awk -v CMD=emit src/tests/nixcmds_test.nas \
+if ! sh tools/nasm0_nan.sh -v CMD=emit src/tests/nixcmds_test.nas \
         > "$T/nixcmds.nan" 2> "$T/emit.err"; then
     echo "nixcmds_gate: FAIL (assemble)"
     cat "$T/emit.err"
     exit 1
 fi
-if ! awk -f tools/nmk.awk -v CMD=check "$T/nixcmds.nan" \
+if ! sh tools/nasm0_check.sh "$T/nixcmds.nan" \
         > /dev/null 2> "$T/check.err"; then
     echo "nixcmds_gate: FAIL (assembler round-trip)"
     cat "$T/check.err"

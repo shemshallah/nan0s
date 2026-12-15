@@ -8,6 +8,10 @@
 #include <unistd.h>
 #include <signal.h>
 #include <time.h>
+#include <sys/mman.h>
+#ifndef MAP_FIXED_NOREPLACE
+#define MAP_FIXED_NOREPLACE 0x100000
+#endif
 
 static volatile sig_atomic_t stop_requested;
 static volatile sig_atomic_t dump_requested;
@@ -52,6 +56,10 @@ static int keycode(const char *t) {
     {"UP",NANK_UP},{"DOWN",NANK_DOWN},{"LEFT",NANK_LEFT},{"RIGHT",NANK_RIGHT},{"HOME",NANK_HOME},{"END",NANK_END},
     {"PGUP",NANK_PGUP},{"PGDN",NANK_PGDN},{"INS",NANK_INS},{"DEL",NANK_DEL}};
   for (size_t i = 0; i < sizeof k / sizeof k[0]; i++) if (!strcmp(t, k[i].n)) return k[i].c;
+  if (t[0] == '#' && t[1] && t[2] && !t[3]) {
+    char *e = NULL; unsigned long v = strtoul(t + 1, &e, 16);
+    if (e && !*e && v < 256) return (int)v;
+  }
   return t[1] ? -1 : (unsigned char)t[0];
 }
 static void drain(nan_vm *v, int echo) {
@@ -112,7 +120,9 @@ static void dump_guest_console(nan_vm *v, uint32_t ctl, const char *path)
 }
 
 int main(int argc, char **argv) {
-  const char *vga = NULL, *img = NULL, *keys = NULL, *ppm = NULL, *disk = NULL, *peek = NULL, *dump_bytes = NULL, *state_out = NULL, *corpus = NULL, *candidate_out = NULL, *guest_stdout = NULL, *guest_stderr = NULL, *guest_script = NULL, *checkpoint = NULL; uint64_t steps = 50000000ull, per_ms = 1000; int endless = 0, checkpoint_every = 60;
+  const char *vga = NULL, *img = NULL, *keys = NULL, *ppm = NULL, *disk = NULL, *peek = NULL, *state_out = NULL, *corpus = NULL, *candidate_out = NULL, *guest_stdout = NULL, *guest_stderr = NULL, *guest_script = NULL, *checkpoint = NULL; uint64_t steps = 50000000ull, per_ms = 1000; int endless = 0, checkpoint_every = 60;
+  struct { unsigned long addr, len, off; int keep, words; const char *file; } maps[8], zeros[8], loads[8], loadb[8], dumps[8]; int nloadb = 0, ndumps = 0;
+  int nmaps = 0, nzeros = 0, nloads = 0;
   unsigned long mem_mb = 0;
   int train_mode = 0;
   int dump_text = 0, serial = 0, trim = 1;
@@ -134,16 +144,55 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--dump-vga") && i + 1 < argc) vga = argv[++i];
     else if (!strcmp(argv[i], "--disk") && i + 1 < argc) disk = argv[++i];
     else if (!strcmp(argv[i], "--peek") && i + 1 < argc) peek = argv[++i];
-    else if (!strcmp(argv[i], "--dump-bytes") && i + 1 < argc) dump_bytes = argv[++i];
+    else if (!strcmp(argv[i], "--dump-words") && i + 1 < argc) {
+      const char *s = argv[++i]; char *e; unsigned long a = strtoul(s, &e, 0);
+      if (e == s || *e != ':' || ndumps >= 8) { fprintf(stderr, "dump-words: expected ADDR:COUNT:FILE\n"); return 2; }
+      { char *e2; unsigned long n = strtoul(e + 1, &e2, 0); if (e2 == e + 1 || *e2 != ':') { fprintf(stderr, "dump-words: expected ADDR:COUNT:FILE\n"); return 2; }
+        dumps[ndumps].addr = a; dumps[ndumps].len = n; dumps[ndumps].off = 0;
+        dumps[ndumps].keep = 0; dumps[ndumps].words = 1; dumps[ndumps].file = e2 + 1; ndumps++; }
+    }
+    else if (!strcmp(argv[i], "--dump-bytes") && i + 1 < argc) {
+      const char *s = argv[++i]; char *e; unsigned long a = strtoul(s, &e, 0);
+      if (e == s || *e != ':' || ndumps >= 8) { fprintf(stderr, "dump-bytes: expected ADDR:LEN:FILE\n"); return 2; }
+      { char *e2; unsigned long n = strtoul(e + 1, &e2, 0); if (e2 == e + 1 || *e2 != ':') { fprintf(stderr, "dump-bytes: expected ADDR:LEN:FILE\n"); return 2; }
+        dumps[ndumps].addr = a; dumps[ndumps].len = n; dumps[ndumps].off = 0; dumps[ndumps].keep = 0; dumps[ndumps].words = 0;
+        dumps[ndumps].file = e2 + 1;
+        { char *e3 = strchr(e2 + 1, ':');
+          if (e3) { *e3 = 0; dumps[ndumps].off = strtoul(e3 + 1, NULL, 0);
+            { char *e4 = strchr(e3 + 1, ':');
+              if (e4) { *e4 = 0; dumps[ndumps].keep = 1; } } } }
+        ndumps++; }
+    }
     else if (!strcmp(argv[i], "--guest-stdout") && i + 1 < argc) guest_stdout = argv[++i];
     else if (!strcmp(argv[i], "--guest-stderr") && i + 1 < argc) guest_stderr = argv[++i];
     else if (!strcmp(argv[i], "--guest-script") && i + 1 < argc) guest_script = argv[++i];
     else if (!strcmp(argv[i], "--state-out") && i + 1 < argc) state_out = argv[++i];
     else if (!strcmp(argv[i], "--clock") && i + 1 < argc) { const char *c = argv[++i]; if (!strncmp(c, "steps:", 6)) per_ms = strtoull(c + 6, 0, 0); }
+    else if (!strcmp(argv[i], "--map-file") && i + 1 < argc) {
+      const char *s = argv[++i]; char *e; unsigned long a = strtoul(s, &e, 0);
+      if (e == s || *e != ':' || nmaps >= 8) { fprintf(stderr, "map-file: expected ADDR:FILE\n"); return 2; }
+      maps[nmaps].addr = a; maps[nmaps].file = e + 1; maps[nmaps].len = 0; nmaps++;
+    }
+    else if (!strcmp(argv[i], "--map-zero") && i + 1 < argc) {
+      const char *s = argv[++i]; char *e; unsigned long a = strtoul(s, &e, 0);
+      if (e == s || *e != ':' || nzeros >= 8) { fprintf(stderr, "map-zero: expected ADDR:LEN\n"); return 2; }
+      { char *e2; unsigned long n = strtoul(e + 1, &e2, 0); if (e2 == e + 1) { fprintf(stderr, "map-zero: bad length\n"); return 2; }
+        zeros[nzeros].addr = a; zeros[nzeros].len = n; zeros[nzeros].file = NULL; nzeros++; }
+    }
+    else if (!strcmp(argv[i], "--load-bytes") && i + 1 < argc) {
+      const char *s = argv[++i]; char *e; unsigned long a = strtoul(s, &e, 0);
+      if (e == s || *e != ':' || nloadb >= 8) { fprintf(stderr, "load-bytes: expected ADDR:FILE\n"); return 2; }
+      loadb[nloadb].addr = a; loadb[nloadb].file = e + 1; loadb[nloadb].len = 0; nloadb++;
+    }
+    else if (!strcmp(argv[i], "--load-words") && i + 1 < argc) {
+      const char *s = argv[++i]; char *e; unsigned long a = strtoul(s, &e, 0);
+      if (e == s || *e != ':' || nloads >= 8) { fprintf(stderr, "load-words: expected ADDR:FILE\n"); return 2; }
+      loads[nloads].addr = a; loads[nloads].file = e + 1; loads[nloads].len = 0; nloads++;
+    }
     else if (!strcmp(argv[i], "--dump-text")) dump_text = 1;
     else if (!strcmp(argv[i], "--no-trim")) trim = 0;
     else if (!strcmp(argv[i], "--serial")) serial = 1;
-    else { fprintf(stderr, "usage: nan_cli [--img f] [--mem MB] [--nannet-train [corpus.txt]] [--candidate-out state.nan1] [--state-out state.nan1] [--steps N] [--keys \"1,ESC,~,@5000000\"] [--serial] [--dump-text] [--dump-ppm f] [--peek ADDR[:LEN]] [--dump-bytes ADDR:LEN:FILE] [--guest-stdout FILE] [--guest-stderr FILE] [--guest-script PATH] [--checkpoint FILE] [--checkpoint-every S] [--disk f] [--clock steps:N]\n"); return 2; }
+    else { fprintf(stderr, "usage: nan_cli [--img f] [--mem MB] [--nannet-train [corpus.txt]] [--candidate-out state.nan1] [--state-out state.nan1] [--steps N] [--keys \"1,ESC,~,@5000000\"] [--serial] [--dump-text] [--dump-ppm f] [--peek ADDR[:LEN]] [--dump-bytes ADDR:LEN:FILE[:OFFSET]] [--dump-words ADDR:COUNT:FILE] [--guest-stdout FILE] [--guest-stderr FILE] [--guest-script PATH] [--checkpoint FILE] [--checkpoint-every S] [--disk f] [--clock steps:N] [--map-file ADDR:FILE] [--map-zero ADDR:LEN] [--load-words ADDR:FILE] [--load-bytes ADDR:FILE]\n"); return 2; }
   }
   if (!img && !train_mode) { fprintf(stderr, "need --img or --nannet-train\n"); return 2; }
   size_t len = 0;
@@ -154,6 +203,43 @@ int main(int argc, char **argv) {
   if (!v) { fprintf(stderr, "out of memory (mem=%lu MB)\n", mem_mb); return 1; }
   const char *kind; if (nan_load_auto(v, data, len, &kind)) { fprintf(stderr, "cannot load %s (text error line %d)\n", img ? img : "<built trainer>", nan_load_error(v)); return 1; }
 
+  for (int i = 0; i < nmaps; i++) {
+    int fd = open(maps[i].file, O_RDONLY);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) || st.st_size <= 0) {
+      if (fd >= 0) close(fd);
+      perror(maps[i].file); return 1;
+    }
+    void *p = mmap((void *)maps[i].addr, (size_t)st.st_size,
+                   PROT_READ | PROT_WRITE,
+                   MAP_PRIVATE | MAP_FIXED_NOREPLACE, fd, 0);
+    close(fd);
+    if (p == MAP_FAILED) { perror("map-file"); return 1; }
+  }
+  for (int i = 0; i < nzeros; i++) {
+    void *p = mmap((void *)zeros[i].addr, (size_t)zeros[i].len,
+                   PROT_READ | PROT_WRITE,
+                   MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (p == MAP_FAILED) { perror("map-zero"); return 1; }
+  }
+  for (int i = 0; i < nloads; i++) {
+    size_t n = 0; uint8_t *b = slurp(loads[i].file, &n);
+    if (!b) { perror(loads[i].file); return 1; }
+    if ((n & 7u) != 0 || nan_write_words_raw(v, (uint32_t)loads[i].addr, b, n / 8) != 0) {
+      fprintf(stderr, "load-words: %s must be 8-byte words and fit guest memory\n", loads[i].file);
+      free(b); return 1;
+    }
+    free(b);
+  }
+
+  for (int i = 0; i < nloadb; i++) {
+    size_t n = 0; uint8_t *b = slurp(loadb[i].file, &n);
+    if (!b || nan_write_bytes(v, (uint32_t)loadb[i].addr, b, n) != 0) {
+      fprintf(stderr, "load-bytes: %s failed\n", loadb[i].file);
+      free(b); return 1;
+    }
+    free(b);
+  }
   if (train_mode && corpus) {
     size_t corpus_len = 0;
     uint8_t *raw = slurp(corpus, &corpus_len);
@@ -269,20 +355,20 @@ int main(int argc, char **argv) {
   }
   dump_guest_console(v, 0x03EFF000u, guest_stdout);
   dump_guest_console(v, 0x03EFF008u, guest_stderr);
-  if (dump_bytes) { /* --dump-bytes ADDR:LEN:FILE [--guest-stdout FILE] [--guest-stderr FILE]: copy guest payload bytes */
-    char *spec = strdup(dump_bytes), *sv = NULL;
-    char *a = strtok_r(spec, ":", &sv), *n = strtok_r(NULL, ":", &sv), *fn = strtok_r(NULL, ":", &sv);
-    if (a && n && fn) {
-      unsigned long addr = strtoul(a, NULL, 0), len2 = strtoul(n, NULL, 0);
-      uint8_t *buf = malloc(len2 ? len2 : 1);
-      if (buf && nan_read_bytes(v, (uint32_t)addr, buf, len2) == 0) {
-        FILE *f = fopen(fn, "wb");
-        if (f) { fwrite(buf, 1, len2, f); fclose(f); }
-        else perror(fn);
-      } else fprintf(stderr, "dump-bytes: read failed\n");
-      free(buf);
-    } else fprintf(stderr, "dump-bytes: expected ADDR:LEN:FILE\n");
-    free(spec);
+  for (int i = 0; i < ndumps; i++) { /* --dump-bytes / --dump-words, repeatable */
+    size_t bytes = dumps[i].words ? dumps[i].len * 8u : dumps[i].len;
+    uint8_t *buf = malloc(bytes ? bytes : 1);
+    int ok = buf && (dumps[i].words
+        ? nan_read_words_raw(v, (uint32_t)dumps[i].addr, buf, dumps[i].len)
+        : nan_read_bytes(v, (uint32_t)dumps[i].addr, buf, dumps[i].len)) == 0;
+    if (ok) {
+      FILE *f = fopen(dumps[i].file, (dumps[i].off || dumps[i].keep) ? "r+b" : "wb");
+      if (f) {
+        if (dumps[i].off) fseek(f, (long)dumps[i].off, SEEK_SET);
+        fwrite(buf, 1, bytes, f); fclose(f);
+      } else perror(dumps[i].file);
+    } else fprintf(stderr, "dump: read failed\n");
+    free(buf);
   }
   if (vga) { FILE *f = fopen(vga, "wb"); if (f) { for (int i = 0; i < 2000; i++) { uint16_t c = nan_text_cell(v, i); fputc(c & 255, f); fputc(c >> 8, f); } fclose(f); } }
   if (ppm) {

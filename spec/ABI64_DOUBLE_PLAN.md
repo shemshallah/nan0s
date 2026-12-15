@@ -6,16 +6,16 @@ pair (low at offset 0, high at offset 4) with two-word loads/stores,
 calls/returns and varargs.  Arithmetic, comparisons, casts and the
 double-returning builtins use the binary64 softfloat layer; `scanf %lf`
 stores a binary64 pair, `wcstod`/`wcstold` return `T_DOUBLE`, and the union
-view now exposes IEEE bits.  `printf` consumes the full pair but currently
-widens it to f32 for the existing decimal formatter.  `strtod`/`scanf`,
+view now exposes IEEE bits.  `printf` consumes the full pair and routes it to
+the exact binary64 formatter (`ncc_fmt_e`, `ncc_fmt_fg`, `ncc_fmt_f_exact`,
+`ncc_fmt_hi`, `f64_dtoa_gate`).  `strtod`/`scanf`,
 `atof`, `wcstod` and `strtold` parse with the binary64 converter in
 `src/lib/f64_parse.nas` (128-bit powers of ten, one final rounding), so
 values with up to 19 significant digits, including subnormals and
 `DBL_MIN`/`DBL_MAX` neighbours, round once instead of the old
-float-widening path; the exact-vector gate covers 387 such strings.  True
-17-digit `printf` formatting, >19-digit exact-tie decimals and unsuffixed
-double literals remain.  The line references below use the pre-phase-1
-baseline (`3eee07d`).
+float-widening path; the exact-vector gate covers 387 such strings.  >19-digit
+exact-tie decimals and unsuffixed double literals remain.  The line
+references below use the pre-phase-1 baseline (`3eee07d`).
 
 Baseline used for line numbers: `3eee07d` ("ncc: 64-bit long long ABI
 runtime gate"). That commit added `ncc_abi_ll`, so the tree currently has

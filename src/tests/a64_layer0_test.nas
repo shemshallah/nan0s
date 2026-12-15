@@ -1,0 +1,176 @@
+; a64_layer0_test.nas - embed token 1, GQA layer 0, then MLP layer 0.
+; Prints X[0..3] after each stage.  Expected from the C oracle:
+; G 3DC8500D 3E89048A BE4519A0 BCDD6656
+; M 40AE78F5 BD1C1E40 C13045FE BFF52DB7
+.org 0
+JMP @main
+.org 0x10000
+.include "../lib/nmod_smol.nas"
+main:
+  MOVI r13,1
+  MOVI r0,0
+  MOVI r14,0x7000
+  CALL @nobj_init
+  MOVI r0,0
+  MOVI r13,1
+  LA r1,@smol_plan_src
+  LA r2,#SMOL_PLAN
+  MOVI r3,372
+plan_copy:
+  LD r4,r1,0
+  ST r4,r2,0
+  ADD r1,r1,r13
+  ADD r2,r2,r13
+  SUB r3,r3,r13
+  JMP[NE] @plan_copy
+  MOVI r4,0
+  MOVI r5,30
+dot_loop:
+  MOVI r2,12
+  MUL r6,r4,r2
+  LA r2,#SMOL_PLAN
+  ADD r2,r2,r6
+  LD r7,r2,9
+  MOVI r1,6
+  CMP r7,r1
+  JMP[EQ] @dot_q41
+  LA r7,@nq4_dot32
+  JMP @dot_set
+dot_q41:
+  LA r7,@nq4_1_dot32
+dot_set:
+  ST r7,r2,10
+  ADD r4,r4,r13
+  CMP r4,r5
+  JMP[NE] @dot_loop
+  MOVI r0,0
+  MOVI r13,1
+  MOVI r1,1
+  CALL @smol_embed_row
+  CMP r1,r0
+  JMP[NE] @fail
+  MOVI r0,0
+  MOVI r13,1
+  MOVI r1,0
+  CALL @smol_gqa_step
+  CMP r1,r0
+  JMP[NE] @fail
+  MOVI r2,71
+  PUTC r2
+  MOVI r11,0
+prg:
+  LA r1,#SMOL_X
+  ADD r1,r1,r11
+  LD r1,r1,0
+  CALL @puthex
+  MOVI r2,32
+  PUTC r2
+  ADD r11,r11,r13
+  MOVI r2,4
+  CMP r11,r2
+  JMP[NE] @prg
+  MOVI r2,10
+  PUTC r2
+  MOVI r0,0
+  MOVI r13,1
+  MOVI r1,0
+  CALL @smol_mlp_step
+  CMP r1,r0
+  JMP[NE] @fail
+  MOVI r2,77
+  PUTC r2
+  MOVI r11,0
+prm:
+  LA r1,#SMOL_X
+  ADD r1,r1,r11
+  LD r1,r1,0
+  CALL @puthex
+  MOVI r2,32
+  PUTC r2
+  ADD r11,r11,r13
+  MOVI r2,4
+  CMP r11,r2
+  JMP[NE] @prm
+  MOVI r2,10
+  PUTC r2
+  HALT
+fail:
+  MOVI r2,70
+  PUTC r2
+  HALT
+puthex:
+  SHR r5,r1,28
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,24
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,20
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,16
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,12
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,8
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,4
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  SHR r5,r1,0
+  MOVI r6,15
+  BOOL.8 r5,r5,r6
+  MOVI r7,48
+  MOVI r8,10
+  CMP r5,r8
+  MOVI[GE] r7,55
+  ADD r7,r7,r5
+  PUTC r7
+  RET
+.org 0x18000
+.include ".a64_layer_plan.nas"

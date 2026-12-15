@@ -12,7 +12,7 @@ RUNNER=${NANFS_SVC_RUNNER:-tools/s1_runner.sh}
 STEPS=${NANFS_SVC_STEPS:-10000000}
 MEM=${NANFS_SVC_MEM:-16}
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nanfs_svc_test.nas > "$T/svc.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nanfs_svc_test.nas > "$T/svc.nan"
 "$RUNNER" --img "$T/svc.nan" --mem "$MEM" --steps "$STEPS" --serial \
     > "$T/out" 2> "$T/err" || true
 if ! grep -qx 'PASS' "$T/out"; then

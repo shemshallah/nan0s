@@ -213,6 +213,12 @@ xb_loop:
   MOVI r11,9
   CMP r7,r11
   JMP[EQ] @xb_st
+  MOVI r11,0x1C
+  CMP r7,r11
+  JMP[EQ] @xb_lds
+  MOVI r11,0x1D
+  CMP r7,r11
+  JMP[EQ] @xb_sts
   MOVI r11,0x2A
   CMP r7,r11
   JMP[EQ] @xb_ldb
@@ -789,6 +795,26 @@ xb_st:
   ADD r6,r9,r0
   ADD r7,r10,r0
   CALL @x64_st
+  ST r1,r0,@xb_out
+  JMP @xb_adv
+
+xb_lds:
+  LD r1,r0,@xb_out
+  ADD r5,r8,r0
+  ADD r7,r10,r0
+  LA r11,0xF0000
+  ADD r7,r7,r11
+  CALL @x64_ld_abs
+  ST r1,r0,@xb_out
+  JMP @xb_adv
+
+xb_sts:
+  LD r1,r0,@xb_out
+  ADD r5,r8,r0
+  ADD r7,r10,r0
+  LA r11,0xF0000
+  ADD r7,r7,r11
+  CALL @x64_st_abs
   ST r1,r0,@xb_out
   JMP @xb_adv
 

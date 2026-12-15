@@ -1,7 +1,7 @@
 #!/bin/sh
 # npaged_gate.sh - per-agent paged KV + incremental decode parity (F13a).
 #
-# Builds src/tests/npaged_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/npaged_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image links the real
 # src/lib/npaged.nas + nattn.nas + nkv.nas + nheap.nas + nanobj.nas; no C
 # harness is linked.
@@ -55,12 +55,12 @@ grep -q 'MOVI r4,0x67' src/tests/npaged_test.nas || fail "no second prompt"
 grep -q 'MOVI r4,0x68' src/tests/npaged_test.nas || fail "no second decode"
 grep -q 'FEXP' src/lib/npaged.nas || fail "no f32 exp softmax"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/npaged_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/emit.err" || fail "no word count"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || {
   cat "$T/check.err" >&2; fail "assembler round-trip"; }

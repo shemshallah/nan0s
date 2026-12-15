@@ -93,11 +93,11 @@ GOLD=src/native/nan16_x86.nan
 # ---- 1. producer provenance: no C/Python in the GOLD path -------------------
 echo "== 1. producer provenance (no C oracle in the GOLD path) =="
 if grep -nE '(^|[^A-Za-z0-9_])(nan_cli|python3?|clang|gcc|ld\.lld|llvm-objcopy)([^A-Za-z0-9_]|$)' \
-     tools/xgold.sh tools/mkall.sh tools/mkimg.awk > "$T/prov" 2>/dev/null; then
+     tools/xgold.sh tools/mkall.sh tools/mkimg_nan_compat.sh > "$T/prov" 2>/dev/null; then
   cat "$T/prov" >&2
   fail "C/toolchain token in a GOLD producer"
 fi
-echo "producer: tools/xgold.sh + tools/mkimg.awk + QEMU native kan16 only; nan_cli/compiler/Python absent"
+echo "producer: tools/xgold.sh + native NaN mkimg + QEMU native kan16; host gawk/compiler/Python absent"
 # The 64-bit GOLD producer may call nan_cli only as the optional nc.ser
 # comparator.  Join backslash continuations and reject any nan_cli --img
 # command that writes the native producer stream.
@@ -162,7 +162,7 @@ awk -v SRC=x86/boot/kboot0.xa 'BEGIN {
   }
   print "\""
 }' > "$STAGE_H"
-if ! awk -f tools/nmk.awk -v CMD=emit "$STAGE_H" > "$T/h.nan" 2>"$T/h.err"; then
+if ! sh tools/nasm0_nan.sh -v CMD=emit "$STAGE_H" > "$T/h.nan" 2>"$T/h.err"; then
   cat "$T/h.err" >&2
   fail "nmk could not emit the nasm1/n16i slice"
 fi
@@ -172,7 +172,7 @@ echo "inner guest: nasm + kboot0.xa at 0x20000, $h_words words"
 
 INNER=135168
 make_n16i_outer "$T/h.nan" "$INNER" "$STAGE_O"
-if ! awk -f tools/nmk.awk -v CMD=emit "$STAGE_O" > "$T/outer.nan" 2>"$T/outer.err"; then
+if ! sh tools/nasm0_nan.sh -v CMD=emit "$STAGE_O" > "$T/outer.nan" 2>"$T/outer.err"; then
   cat "$T/outer.err" >&2
   fail "nmk could not emit the n16i driver"
 fi
@@ -183,11 +183,11 @@ echo "n16i driver: $outer_words words; interpreted guest base word $INNER"
 
 # Raw image: GOLD boot+kernel on the boot floppy, the n16i guest on IDE LBA 129.
 : > "$T/carts.txt"
-if ! LC_ALL=C awk -f tools/mkimg.awk -v GOLD="$GOLD" -v GUEST="$T/outer.nan" \
+if ! LC_ALL=C sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$GOLD" -v GUEST="$T/outer.nan" \
      -v CARTS="$T/carts.txt" -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" \
      >/dev/null 2>"$T/mk.err"; then
   cat "$T/mk.err" >&2
-  fail "mkimg.awk could not stage the source-derived slice"
+  fail "native mkimg could not stage the source-derived slice"
 fi
 [ "$(wc -c < "$T/boot.bin")" -eq 66048 ] || fail "boot+kernel window is not 66048 bytes"
 stage_n16i_image "$T/boot.bin" "$T/guest.bin" slice
@@ -267,7 +267,7 @@ if [ "${SOURCE_GOLD_FULL_N16I:-0}" = 1 ]; then
     }
     print "\""
   }' > "$STAGE_H"
-  if ! awk -f tools/nmk.awk -v CMD=emit "$STAGE_H" > "$T/hfull.nan" 2>"$T/hfull.err"; then
+  if ! sh tools/nasm0_nan.sh -v CMD=emit "$STAGE_H" > "$T/hfull.nan" 2>"$T/hfull.err"; then
     cat "$T/hfull.err" >&2
     fail "nmk could not emit the full-kernel n16i guest"
   fi
@@ -275,7 +275,7 @@ if [ "${SOURCE_GOLD_FULL_N16I:-0}" = 1 ]; then
   [ -n "$hf_words" ] || fail "cannot read full-kernel inner guest word count"
   HF_INNER=135168
   make_n16i_outer "$T/hfull.nan" "$HF_INNER" "$STAGE_O"
-  if ! awk -f tools/nmk.awk -v CMD=emit "$STAGE_O" > "$T/outer_full.nan" 2>"$T/outer_full.err"; then
+  if ! sh tools/nasm0_nan.sh -v CMD=emit "$STAGE_O" > "$T/outer_full.nan" 2>"$T/outer_full.err"; then
     cat "$T/outer_full.err" >&2
     fail "nmk could not emit the full-kernel n16i driver"
   fi
@@ -285,11 +285,11 @@ if [ "${SOURCE_GOLD_FULL_N16I:-0}" = 1 ]; then
   echo "full kernel inner guest $hf_words words; driver $of_words words"
 
   : > "$T/carts.txt"
-  if ! LC_ALL=C awk -f tools/mkimg.awk -v GOLD="$GOLD" -v GUEST="$T/outer_full.nan" \
+  if ! LC_ALL=C sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$GOLD" -v GUEST="$T/outer_full.nan" \
        -v CARTS="$T/carts.txt" -v OUTB="$T/boot_full.bin" -v OUTG="$T/guest_full.bin" \
        >/dev/null 2>"$T/mk_full.err"; then
     cat "$T/mk_full.err" >&2
-    fail "mkimg.awk could not stage the full n16i guest"
+    fail "native mkimg could not stage the full n16i guest"
   fi
   stage_n16i_image "$T/boot_full.bin" "$T/guest_full.bin" full
   rm -f "$T/qemu_full.ser"

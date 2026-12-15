@@ -16,5 +16,6 @@ export LC_ALL=C
       cat "$f"
     done
   printf '==== tools\n'
-  cat tools/nhost_emit_guest.sh tools/nhost_bundle.awk
-} | sha256sum | awk '{print $1}'
+  cat tools/nhost_emit_guest.sh tools/nhost_bundle_sh.sh \
+      tools/nasm0_nan.sh src/nan/nasm0_text_run.nan
+} | sha256sum | { read h _; printf '%s\n' "$h"; }

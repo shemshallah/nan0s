@@ -22,13 +22,13 @@ trap 'rm -rf "$T"' EXIT INT TERM
 TIMEOUT=${QSMPNSCH_TIMEOUT:-90}
 
 # ------------------------------------------------------- translate two blocks
-awk -f tools/nmk.awk -v CMD=emit src/tests/xlate64_smpcache.nas \
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/xlate64_smpcache.nas \
   > "$T/t.nan" 2> "$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ -n "$WORDS" ] || { echo "qgate64smpnsch: FAIL (no word count)"; cat "$T/emit.err"; exit 1; }
 [ $((WORDS * 8)) -le $((0x20000)) ] || {
   echo "qgate64smpnsch: FAIL (translator image overlaps 0x20000)"; exit 1; }
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err"
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err"
 grep -q '^check: 0 mismatches$' "$T/check.err" || {
   echo "qgate64smpnsch: FAIL (nmk check)"; cat "$T/check.err"; exit 1; }
 

@@ -427,14 +427,14 @@ p_lt:
 .str "LT"
 p_ne:
 .str "NE"
-p_eq:
+dis_p_eq:
 .str "EQ"
 p_ge:
 .str "GE"
 p_le:
 .str "LE"
 t_pred:
-.word @p_never,@p_gt,@p_lt,@p_ne,@p_eq,@p_ge,@p_le,0,0,0,0,0,0,0,0,0
+.word @p_never,@p_gt,@p_lt,@p_ne,@dis_p_eq,@p_ge,@p_le,0,0,0,0,0,0,0,0,0
 ; op, form (nibbles low-first: 1=d 2=a 3=b 4=imm16 5=j24), 7-char space-padded name
 t_ops:
 .word 1,65
@@ -605,6 +605,10 @@ t_ops:
 .str "CODELEN"
 .word 97,2
 .str "EXECN  "
+.word 98,66
+.str "FLIP   "
+.word 99,801
+.str "LSTEP  "
 .word 255,0
 .str "HALT   "
 .word 4096,0

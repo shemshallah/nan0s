@@ -9,7 +9,10 @@ machine and 8 MiB register.
 - [x] `FEXP` (0x46), `FTANH` (0x47), `FLOG` (0x48) in the portable C core.
 - [x] Same ops in the raw-NaN N16I guest interpreter.
 - [x] Same mnemonics in the raw assembler (`tools/nmk.awk`).
-- [x] Differential native/N16I gate passes (`tools/ngate_n16i.sh`).
+- [x] Native i386 and x86-64 SSE2 polynomial implementations; `fmath_gate`
+      checks them against the C oracle (tanh <=1 ulp).  A64 has all three;
+      the FLOG `fmov s0,w17` encoding bug is fixed.
+- [x] Differential native/N16I gate passes (`tools/ngate_n16i.sh`, ~2 s).
 - [x] One ISA document (`spec/NANVM_SPEC.md`), no VM2/VM3 fork.
 - Existing `MUL/DIV/FADD/FSUB/FMUL/FDIV/FSQRT/FCMP/CVTIF/CVTFI`, byte/block
   moves and flat memory are the rest of the micro-transformer arithmetic.

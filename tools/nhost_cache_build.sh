@@ -19,7 +19,7 @@ KEY=$(cat src/prog/nhost.nas src/prog/nasm0.nas src/prog/nasm.nas \
           src/translate/x64_block.nas src/translate/x86_64.nas \
           src/translate/abi64.nas src/native64/cache_body.S \
           src/native64/cache.ld tools/nmk.awk tools/nhost_cache_build.sh |
-      sha256sum | awk '{print $1}')
+      sha256sum | { read h _; printf '%s\n' "$h"; })
 if [ "$FORCE" != "--force" ] && [ -f "$T/key" ] && [ "$(cat "$T/key")" = "$KEY" ] &&
    [ -f "$T/nhost.cache" ] && [ -f "$T/nhost.masks" ] && [ -f "$T/nhost_cache.elf" ] &&
    [ -f "$T/cache.sha256" ] &&
@@ -33,17 +33,20 @@ command -v clang >/dev/null 2>&1 || { echo "nhost_cache: clang required" >&2; ex
 command -v ld.lld >/dev/null 2>&1 || { echo "nhost_cache: ld.lld required" >&2; exit 1; }
 
 echo "nhost_cache: building $KEY"
-awk -f tools/nmk.awk -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan"
 grep -E '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/nhost.nan" |
-  sed 's/[[:space:]].*//' | awk '{print ".raw "$0}' > "$T/nhost_words.nas"
+  sed 's/[[:space:]].*//; s/^/.raw /' > "$T/nhost_words.nas"
 N=$(grep -c '^\.raw ' "$T/nhost_words.nas")
 [ "$N" -gt 0 ] || { echo "nhost_cache: empty word table" >&2; exit 1; }
 [ "$N" -le 65535 ] || { echo "nhost_cache: word count $N exceeds MOVI" >&2; exit 1; }
 
 sed "s/@CACHE_N@/$N/" src/prog/nhost_cache.nas > "$T/gen.nas"
+# The generated cache body carries `.raw` word lines; the native emitter's
+# front end rewrites them to `.wraw class,payload`, so this stage uses the
+# same NaN-native assembler as every other build.
 X64_R=32768 X64_XPC=32980 X64_FLAGM=32832 X64_MASK=32960 \
 X64_HALT=32984 X64_TRAP=32988 X64_V=8192 \
-  awk -f tools/nmk.awk -v CMD=emit "$T/gen.nas" > "$T/gen.nan"
+  sh tools/nasm0_nan.sh -v CMD=emit "$T/gen.nas" > "$T/gen.nan"
 
 timeout 600 "$NAN_CLI" --img "$T/gen.nan" --mem 64 --steps 500000000 --serial \
   --dump-bytes "0x100000:$((N * 512)):$T/nhost.cache" > "$T/gen.out1" 2>"$T/gen.err1" || true

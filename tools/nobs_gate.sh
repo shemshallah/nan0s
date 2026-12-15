@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/nobs_gate.sh - F12 pure-NaN observability/ops gate.
 #
-# Builds src/tests/nobs_test.nas with tools/nmk.awk and runs it twice on the
+# Builds src/tests/nobs_test.nas with the NaN-native assembler and runs it twice on the
 # aarch64/android nan_cli NaN machine.  No C harness is built or linked: the
 # image contains the real nobs layer, the real nansched_mp policy, the real
 # nnuma/nheap topology and allocator, and a single-thread nansmp shim.
@@ -85,7 +85,7 @@ if ! make -s -C aarch64/android nan_cli 2> "$T/make.err"; then
   fi
 fi
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nobs_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2
     fail "nmk emit"
@@ -98,7 +98,7 @@ LAST=$(awk '$2 < 28672 { if ($2+0 > m) m=$2+0 } END { print m+0 }' "$T/labels")
 [ "$LAST" -lt 28672 ] || fail "code/data reaches the stack (last=$LAST)"
 [ "$(awk '$1=="main" { print $2 }' "$T/labels")" -gt 0 ] || fail "no main"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2
   fail "nmk check"
 }

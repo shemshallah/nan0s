@@ -27,6 +27,13 @@ JMPR r1
 ; nasm0 and n16i live in the free pad below the 64K GUI cart.  Both are
 ; 16-bit-address code (nasm0 uses MOVI @label for its tables), so the shell at
 ; 0x80000 reaches them with near CALLs while their internals stay below 0x10000.
+; Per-image core configuration word, patched by the image builder.
+;   bit0: i8042 polled keyboard (x64) vs KEYQ IRQ (x86)
+;   bit1: native 7x11 glyph draw (both x86 images default this on)
+.org 0x2F8
+core_cfg:
+.word 2
+
 .org 0x300
 .include "../prog/nasm.nas"
 .org 0x18A0
@@ -75,6 +82,15 @@ JMPR r1
 gui_kernel_boot:
   MOVI r13,1
   LA r14,#KBOOT_STACK
+  ; Publish the image's core policy to the keyboard and glyph drivers.
+  LD r5,r0,@core_cfg
+  MOVI r6,1
+  BOOL.8 r5,r5,r6
+  ST r5,r0,@kb_ps2_poll
+  LD r5,r0,@core_cfg
+  MOVI r6,2
+  BOOL.8 r5,r5,r6
+  ST r5,r0,@fb_glyph_fast
   ; COM1 cold-boot banner: product boot smoke with no C harness.
   LA r1,@gui_boot_banner
   SHL r1,r1,2
@@ -102,6 +118,8 @@ gui_mem_have:
   ADD r11,r3,r0
   LA r4,@g_mem_words
   ST r3,r4,0
+  MOVI r1,65
+  PUTC r1
 
   ; PMEM: the highest usable range is the only legal home for the scheduler,
   ; process table and kernel stacks.  mm_top returns the legacy single range
@@ -145,6 +163,8 @@ gui_mem_have:
   LD r1,r1,0
   CMP r6,r1
   JMP[LE] @gui_boot_fail       ; scheduler block leaves the usable range
+  MOVI r1,66
+  PUTC r1
   ADD r1,r4,r0
   ADD r2,r5,r0
   ADD r3,r6,r0
@@ -152,6 +172,8 @@ gui_mem_have:
   LD r4,r4,0
   CALL @ns_config
   CALL @nsch_init
+  MOVI r1,67
+  PUTC r1
   LA r1,@ns_svc
   CALL @nk_install_proc
 
@@ -185,56 +207,56 @@ gui_mem_have:
   LA r4,@g_map_i
   ST r0,r4,0
 gui_heap_ranges:
-  LA r4,@g_map_i
-  LD r1,r4,0
-  ADD r2,r11,r0
-  CALL @mm_entry
-  CMP r5,r0
-  JMP[EQ] @gui_heap_done
-  MOVI r6,#MM_K_RAM
-  CMP r3,r6
-  JMP[NE] @gui_heap_next
-  ADD r6,r1,r2                 ; range end
+  ; Single highest usable range via mm_top.  The per-entry loop was not
+  ; terminating in the product boot; one range is enough for the bump heap
+  ; and preserves the PMEM hole/fallback rules.
+  ADD r1,r11,r0
+  CALL @mm_top
+  CMP r2,r1
+  JMP[LE] @gui_heap_done
   LA r7,#HEAP_BASE
   CMP r1,r7
-  JMP[GE] @gui_heap_base_ok
+  JMP[GE] @gui_heap_base_ok2
   ADD r1,r7,r0
-gui_heap_base_ok:
+gui_heap_base_ok2:
   LA r7,@g_heap_end
   LD r7,r7,0
-  CMP r6,r7
-  JMP[LE] @gui_heap_end_ok
-  ADD r6,r7,r0
-gui_heap_end_ok:
-  CMP r6,r1
-  JMP[LE] @gui_heap_next
-  ADD r2,r6,r0
+  CMP r2,r7
+  JMP[LE] @gui_heap_end_ok2
+  ADD r2,r7,r0
+gui_heap_end_ok2:
+  CMP r2,r1
+  JMP[LE] @gui_heap_done
   CALL @ns_heap_add_range
-gui_heap_next:
-  LA r4,@g_map_i
-  LD r4,r4,0
-  ADD r4,r4,r13
-  LA r5,@g_map_i
-  ST r4,r5,0
-  JMP @gui_heap_ranges
+  JMP @gui_heap_done
 gui_heap_done:
   CALL @ns_heap_free
   LA r4,@g_heap_free
   ST r1,r4,0
 
+  MOVI r1,68
+  PUTC r1
   MOVI r1,0
   LA r2,@gui_desc_desktop
   CALL @nsch_spawn_desc
-  CMP r1,r0
+  ADD r12,r1,r0
+  MOVI r1,69
+  PUTC r1
+  CMP r12,r0
   JMP[EQ] @gui_boot_fail
 
+  MOVI r1,70
+  PUTC r1
   MOVI r1,0
   LA r2,@gui_desc_shell
   CALL @nsch_spawn_desc
-  CMP r1,r0
+  ADD r12,r1,r0
+  MOVI r1,71
+  PUTC r1
+  CMP r12,r0
   JMP[EQ] @gui_boot_fail
   LA r2,@g_shell_pid
-  ST r1,r2,0
+  ST r12,r2,0
   ; Shell startup smoke: proves PID 2 was created before the first SVC 0.
   LA r1,@gui_shell_banner
   SHL r1,r1,2
@@ -586,3 +608,7 @@ n64_bad_msg:
 ; The C compiler is shared by the desktop Terminal and the shell, so it
 ; lives above the 64K cart slot; the cart reaches it with far calls.
 .include "../lib/ncc.nas"
+.include "../lib/nixfd_last.nas"
+; script mode lives at the end of the shell region so it cannot
+; shift the addresses of nixsh/ncc/nixfd_last.
+.include "../lib/nixsh_script.nas"

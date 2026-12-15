@@ -12,6 +12,9 @@
 ;   nobj_grant  r1=cap r2=new rights -> new cap or 0
 ;   nobj_revoke r1=cap -> new generation, old caps invalidated
 ;   nobj_release r1=cap -> 0 / -1
+;   nobj_ref    r1=cap -> cap / 0 (adds one reference)
+;   nobj_refs   r1=cap -> refcount / -1
+;   nobj_cow    r1=cap -> child cap / 0 (independent copy, new object)
 ;   nobj_check  r1=cap r2=required rights -> entry ptr or 0
 ;   nobj_set_io r1=save hook r2=load hook
 ;   nobj_save   r1=path byte -> 0/-1
@@ -51,6 +54,8 @@
 .equ NOBJ_G_SRC     0x3AA
 .equ NOBJ_G_WORDS   0x3AB
 .equ NOBJ_G_IDX     0x3AC
+.equ NOBJ_G_NEWCAP  0x3AD
+.equ NOBJ_G_DSTENT  0x3AE
 .equ NOBJ_HOOK_SAVE 0x3D0
 .equ NOBJ_HOOK_LOAD 0x3D1
 .equ NOBJ_G_PATH    0x3D2
@@ -549,6 +554,100 @@ nobj_rel_ok:
 nobj_rel_n:
   LA r1,0xFFFFFFFF
 nobj_rel_d:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nobj_ref: r1=cap -> cap / 0.  Adds one reference to a live object.  The
+; returned capability is the same id/generation/rights word, so shared
+; immutable weight roots can be handed to a child without copying payload.
+nobj_ref:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NOBJ_G_CAP
+  MOVI r2,0
+  CALL @nobj_check
+  CMP r1,r0
+  JMP[EQ] @nobj_rf_n
+  LD r2,r1,5
+  ADD r2,r2,r13
+  ST r2,r1,5
+  LD r1,r0,#NOBJ_G_CAP
+  JMP @nobj_rf_d
+nobj_rf_n:
+  MOVI r1,0
+nobj_rf_d:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nobj_refs: r1=cap -> refcount / -1.  Metadata read; any live capability
+; generation is accepted, even a read-only grant.
+nobj_refs:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  MOVI r2,0
+  CALL @nobj_check
+  CMP r1,r0
+  JMP[EQ] @nobj_rs_n
+  LD r1,r1,5
+  JMP @nobj_rs_d
+nobj_rs_n:
+  LA r1,0xFFFFFFFF
+nobj_rs_d:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nobj_cow: r1=cap -> child cap / 0.  Copies class, size and the payload into
+; a fresh object with its own id, generation 1 and refcount 1.  The parent is
+; untouched, so writes to either side diverge and revoking the child cannot
+; invalidate the parent.  Requires a live read capability on the parent.
+nobj_cow:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  ST r1,r0,#NOBJ_G_CAP
+  MOVI r2,#NOBJ_R_READ
+  CALL @nobj_check
+  CMP r1,r0
+  JMP[EQ] @nobj_cw_n
+  ST r1,r0,#NOBJ_G_ENT
+  ; create the child with the parent class and size
+  LD r1,r1,3
+  LD r2,r0,#NOBJ_G_ENT
+  LD r2,r2,4
+  CALL @nobj_create
+  CMP r1,r0
+  JMP[EQ] @nobj_cw_n
+  ST r1,r0,#NOBJ_G_NEWCAP
+  ; child entry = table + create's index * entry stride
+  LD r2,r0,#NOBJ_G_ID
+  MOVI r3,#NOBJ_ENT
+  MUL r2,r2,r3
+  LA r3,#NOBJ_TAB
+  ADD r2,r2,r3
+  ST r2,r0,#NOBJ_G_DSTENT
+  ; copy payload words (create zeroed all 24)
+  LD r5,r0,#NOBJ_G_ENT
+  LD r6,r5,4
+  ADDI r5,r5,8
+  LD r3,r0,#NOBJ_G_DSTENT
+  ADDI r3,r3,8
+nobj_cw_l:
+  CMP r6,r0
+  JMP[EQ] @nobj_cw_ok
+  LD r7,r5,0
+  ST r7,r3,0
+  ADD r5,r5,r13
+  ADD r3,r3,r13
+  SUB r6,r6,r13
+  JMP @nobj_cw_l
+nobj_cw_ok:
+  LD r1,r0,#NOBJ_G_NEWCAP
+  JMP @nobj_cw_d
+nobj_cw_n:
+  MOVI r1,0
+nobj_cw_d:
   SUB r14,r14,r13
   LD r15,r14,0
   RET

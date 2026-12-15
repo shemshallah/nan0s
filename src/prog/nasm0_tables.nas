@@ -13,6 +13,8 @@ mnem:
 .word 5862732,9,1057   ; ST dai
 .word 193460204,10,4   ; JMP i
 .word 2088954753,11,4   ; CALL i
+.word 193462088,28,65   ; LDS di
+.word 193470239,29,65   ; STS di
 .word 193468656,12,0   ; RET 
 .word 2089219518,13,2   ; JMPR a
 .word 193464626,15,0   ; NOP 
@@ -87,6 +89,8 @@ mnem:
 .word 193459144,77,33   ; INL da
 .word 193470289,78,4   ; SVC i
 .word 3484782524,79,0   ; SVCRET
+.word 2089074448,98,66   ; FLIP ai
+.word 227358829,99,801   ; LSTEP dab
 .word 2089134446,255,0   ; HALT 
 .word 0,0,0
 preds:
@@ -98,10 +102,29 @@ preds:
 .word 5862321,5   ; GE
 .word 5862336,1   ; GT
 .word 5862486,6   ; LE
+.word 177663,4    ; Z  (same condition as EQ)
+.word 5862573,3   ; NZ (same condition as NE)
+.word 219588176,0   ; FALSE
+.word 193464628,1   ; NOR
+.word 27880748,2   ; NOTAANDB
+.word 2089365559,3   ; NOTA
+.word 3202402348,4   ; AANDNOTB
+.word 2089365560,5   ; NOTB
+.word 193475518,6   ; XOR
+.word 2089350118,7   ; NAND
+.word 193450424,8   ; AND
+.word 2089723692,9   ; XNOR
+.word 177639,10   ; B
+.word 2088891628,11   ; AIMP
+.word 177638,12   ; A
+.word 2088927565,13   ; BIMP
+.word 5862598,14   ; OR
+.word 2089584485,15   ; TRUE
 .word 0,0
 dirs:
 .word 2090874849,1   ; .word
 .word 193506174,2   ; .str
 .word 193490832,3   ; .equ
 .word 193501741,4  ; .org
+.word 2090877574,5  ; .wraw
 .word 0,0

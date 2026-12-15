@@ -13,7 +13,7 @@ mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT
 
 make -s -C aarch64/android nan_cli
-awk -f tools/nmk.awk -v CMD=emit src/prog/kabi_kill_demo.nas > "$T/kill.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/kabi_kill_demo.nas > "$T/kill.nan"
 printf 'KOK\n' > "$T/expect"
 
 ./aarch64/android/nan_cli --img "$T/kill.nan" --mem 64 --steps 8000000 \

@@ -13,13 +13,13 @@ for sym in CK_PREV CK_FRAMEW CK_CAPW CK_TOTAL; do
   grep -q "^\.equ $sym " src/lib/nagent.nas || fail "missing $sym"
 done
 grep -q '#CK_PREV' src/lib/nagent.nas || fail "prev hash unused"
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nagent_chain_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ -n "$WORDS" ] || fail "no word count"
 [ "$WORDS" -lt 28672 ] || fail "image $WORDS words reaches the stack"
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err"
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err"
 grep -q '^check: 0 mismatches$' "$T/check.err" || fail "assembler round-trip"
 for sym in nagent_checkpoint nagent_restore nagent_ck_seal; do
   grep -q "^$sym " "$T/labels" || fail "missing image symbol $sym"

@@ -34,7 +34,8 @@ awb_l:
   JMP[NE] @awb_err
   SUB r4,r4,r13
   CMP r4,r0
-  JMP[NE] @awb_l
+  JMP[EQ] @awb_err
+  JMP @awb_l
 awb_err:
   MOVI r1,0
   JMP @awb_out
@@ -62,7 +63,8 @@ awd_l:
   JMP[NE] @awd_ok
   SUB r4,r4,r13
   CMP r4,r0
-  JMP[NE] @awd_l
+  JMP[EQ] @awd_err
+  JMP @awd_l
 awd_err:
   MOVI r1,0
   JMP @awd_out

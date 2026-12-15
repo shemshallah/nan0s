@@ -26,7 +26,7 @@ NHOST_CACHE_LIMIT=120 sh tools/nhost_cache_run.sh "$MAIN" "$T/guest.out" ||
   fail "nhost cache emit"
 grep -aE '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/guest.out" |
   sed 's/[[:space:]].*//' > "$T/guest.words"
-awk -f tools/nmk.awk -v CMD=emit "$MAIN" > "$T/ref.nan" 2> "$T/ref.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit "$MAIN" > "$T/ref.nan" 2> "$T/ref.err" ||
   { cat "$T/ref.err" >&2; fail "nmk reference"; }
 grep -aE '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/ref.nan" |
   sed 's/[[:space:]].*//' > "$T/ref.words"
@@ -37,7 +37,7 @@ echo "== S2: native packer =="
 NANPACK_NOCACHE=1 NANPACK_CACHE="$T/npc" \
   sh tools/nanpack_build.sh "$T/body.img" "$T/guest.words" > "$T/pack.out" 2> "$T/pack.err" ||
   { cat "$T/pack.err" >&2; fail "native packer"; }
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x86.nan \
   -v GUEST="$T/ref.nan" -v CARTS=/dev/null \
   -v OUTB="$T/rb" -v OUTG="$T/rg" 2> "$T/mk.err" ||
   { cat "$T/mk.err" >&2; fail "mkimg reference"; }

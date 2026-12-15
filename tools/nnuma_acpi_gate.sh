@@ -13,14 +13,14 @@ mkdir -p "$TMPDIR"
 T="$TMPDIR/nnuma_acpi.$$"; mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
-awk -f tools/acpi_fixture.awk src/tests/nnuma_qemu_dump.txt > "$T/acpi_fixture.nas"
+sh tools/acpi_nan.sh src/tests/nnuma_qemu_dump.txt "$T/acpi_fixture.nas"
 if ! cmp -s "$T/acpi_fixture.nas" src/tests/acpi_fixture.nas; then
   echo "nnuma_acpi: FAIL (src/tests/acpi_fixture.nas is stale; regenerate it)"
   diff -u src/tests/acpi_fixture.nas "$T/acpi_fixture.nas" | head -20
   exit 1
 fi
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nnuma_acpi_test.nas > "$T/t.nan" 2> "$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nnuma_acpi_test.nas > "$T/t.nan" 2> "$T/e" || {
   echo "nnuma_acpi: FAIL (assemble)"; cat "$T/e"; exit 1; }
 
 timeout 60 aarch64/android/nan_cli --img "$T/t.nan" --mem 16 --steps 8000000 \

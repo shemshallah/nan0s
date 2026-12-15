@@ -31,7 +31,7 @@ done
 grep -q '@ncs_mask_tab' src/lib/ncscale.nas || fail "bit mask table unused"
 grep -q 'ST r3,r2,13' src/lib/ncscale.nas || fail "probe counter unused"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/ncscale_next_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2
     fail "nmk emit"
@@ -39,7 +39,7 @@ awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
 WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ -n "$WORDS" ] || fail "no word count"
 [ "$WORDS" -lt 28672 ] || fail "image $WORDS words reaches the stack"
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2
   fail "nmk check"
 }

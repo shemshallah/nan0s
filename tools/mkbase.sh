@@ -1,63 +1,44 @@
 #!/bin/sh
-# tools/mkbase.sh - builds x86/build/base.img, the scaffold input for nasm0 proofs: a full
-# 1474560-byte floppy with boot0.bin at byte 0, the 55 AA boot signature at 510/511, and
-# nanvm0.bin (NaNVM0 native boundary, 1536-byte limit) at 512; rest zero. Also writes
-# src/vm/nanvm0.nan, a hex dump of x86/scaffold/nanvm0.bin (';' comments, sixteen bytes per
-# row with the byte offset). gawk port of the retired tools/mkbase.py, byte-for-byte on the image
-# and all data; the emitted header comment names tools/scaffold/nanvm0.s (py said x86/scaffold/,
-# but the .s lives in tools/scaffold now). no Python. Outer stack: POSIX sh + gawk + xxd only. Run under LC_ALL=C. Overwrites; keeps
-# no history.
+# tools/mkbase.sh - build x86/build/base.img and src/vm/nanvm0.nan.
+#
+# The image is assembled from the scaffold binaries with the NaN dd engine;
+# the hex/offset listing is emitted by src/nan/nhexdump_run.nan.  No host
+# gawk, xxd or dd is used.
 set -e
 cd "$(dirname "$0")/.."
 export LC_ALL=C
 mkdir -p x86/build
-BHEX=$(xxd -p x86/scaffold/boot0.bin | tr -d '\n')
-VHEX=$(xxd -p x86/scaffold/nanvm0.bin | tr -d '\n')
-gawk -v BHEX="$BHEX" -v VHEX="$VHEX" \
-     -v OUTB=x86/build/base.img -v OUTN=src/vm/nanvm0.nan '
-function die(m){ print "mkbase: " m > "/dev/stderr"; exit 1 }
-function hexv(h,   i, c, v){
-  v = 0
-  for (i = 1; i <= length(h); i++){ c = toupper(substr(h, i, 1)); v = v*16 + index("0123456789ABCDEF", c) - 1 }
-  return v
-}
-function unhex(t, arr,   h, i, n){
-  h = t; gsub(/[^0-9a-fA-F]/, "", h)
-  n = 0
-  for (i = 1; i <= length(h); i += 2) arr[n++] = hexv(substr(h, i, 2))
-  return n
-}
-function zpad(n,   z){
-  if (n <= 0) return ""
-  z = sprintf("%c", 0)
-  while (length(z) < n) z = z z
-  return substr(z, 1, n)
-}
-BEGIN {
-  nb = unhex(BHEX, BY)   # x86/scaffold/boot0.bin
-  nv = unhex(VHEX, VY)   # x86/scaffold/nanvm0.bin
-  if (nv > 1536) die("nanvm0.bin is " nv " bytes, the mkbase limit is 1536")
-  if (nb > 510)  die("boot0.bin is " nb " bytes, overruns the 55 AA signature at 510/511")
-  if (nb > 1474560) die("boot0.bin is " nb " bytes, overruns the floppy")
-  # ---- base.img: padded floppy image, boot signature 55 AA, kernel payload at 512
-  IMG = ""
-  if (nb > 0) for (i = 0; i < nb; i++) IMG = IMG sprintf("%c", BY[i])
-  IMG = IMG zpad(510 - nb)
-  IMG = IMG sprintf("%c", 0x55) sprintf("%c", 0xAA)
-  for (i = 0; i < nv; i++) IMG = IMG sprintf("%c", VY[i])
-  IMG = IMG zpad(1474560 - 512 - nv)
-  printf "%s", IMG > OUTB; close(OUTB)
-  # ---- nanvm0.nan: header line + rows of 16 hex bytes + "   ; +off", one trailing newline ----
-  TXT = "; NaNVM0 native boundary (NaN16 + DISPQ/DISPSET); bytes from tools/scaffold/nanvm0.s, objdump-verified"
-  for (i = 0; i < nv; i += 16){
-    ROW = ""
-    for (j = i; j < i + 16 && j < nv; j++){
-      D = sprintf("%02x", VY[j])
-      ROW = (j == i) ? D : ROW " " D
-    }
-    TXT = TXT "\n" ROW "   ; +" sprintf("%04x", i)
-  }
-  TXT = TXT "\n"
-  printf "%s", TXT > OUTN; close(OUTN)
+B=x86/scaffold/boot0.bin
+V=x86/scaffold/nanvm0.bin
+[ -f "$B" ] || { echo "mkbase: missing $B" >&2; exit 1; }
+[ -f "$V" ] || { echo "mkbase: missing $V" >&2; exit 1; }
+KEYFILE=build/mkbase.key
+KEY=$( { sha256sum "$B" "$V" src/nan/nhexdump_run.nan tools/nhexdump.sh 2>/dev/null |
+         sed 's/ .*//'; } | sha256sum | { read h _; printf '%s\n' "$h"; } )
+if [ "${MKBASE_FORCE:-0}" != 1 ] && [ -s x86/build/base.img ] &&
+   [ -s src/vm/nanvm0.nan ] && [ "$(cat "$KEYFILE" 2>/dev/null)" = "$KEY" ]; then
+  echo "mkbase: cached -> x86/build/base.img, src/vm/nanvm0.nan"
   exit 0
-}'
+fi
+NB=$(wc -c < "$B")
+NV=$(wc -c < "$V")
+[ "$NB" -le 510 ] || { echo "mkbase: boot0.bin is $NB bytes, overruns 55 AA at 510/511" >&2; exit 1; }
+[ "$NV" -le 1536 ] || { echo "mkbase: nanvm0.bin is $NV bytes, the mkbase limit is 1536" >&2; exit 1; }
+[ $((512 + NV)) -le 1474560 ] || { echo "mkbase: nanvm0.bin overruns the floppy" >&2; exit 1; }
+
+TMPBASE=${NAN0S_TMP:-$PWD/tmp}; mkdir -p "$TMPBASE"
+T="$TMPBASE/mkbase.$$"; mkdir -p "$T"
+trap 'rm -rf "$T"' EXIT
+
+sh tools/dd_nan.sh if=/dev/zero of="$T/base.img" bs=1474560 count=1 status=none
+sh tools/dd_nan.sh if="$B" of="$T/base.img" bs=1 count="$NB" seek=0 conv=notrunc status=none
+printf '\125\252' > "$T/sig.bin"
+sh tools/dd_nan.sh if="$T/sig.bin" of="$T/base.img" bs=1 count=2 seek=510 conv=notrunc status=none
+sh tools/dd_nan.sh if="$V" of="$T/base.img" bs=1 count="$NV" seek=512 conv=notrunc status=none
+[ "$(wc -c < "$T/base.img")" -eq 1474560 ] || { echo "mkbase: wrong image size" >&2; exit 1; }
+mv "$T/base.img" x86/build/base.img
+
+sh tools/nhexdump.sh "$V" src/vm/nanvm0.nan
+mkdir -p build
+printf '%s\n' "$KEY" > "$KEYFILE"
+echo "mkbase: $NB boot bytes + $NV nanvm0 bytes -> x86/build/base.img, src/vm/nanvm0.nan"

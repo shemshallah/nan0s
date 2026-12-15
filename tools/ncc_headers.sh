@@ -6,7 +6,7 @@
 set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/nccheaders.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli; [ -x $CLI ] || (cd aarch64/android && make -s nan_cli)
-awk -f tools/nmk.awk -v CMD=emit src/tests/ncc_headers_test.nas > "$T/a.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/ncc_headers_test.nas > "$T/a.nan" 2>"$T/e" || { cat "$T/e"; exit 1; }
 "$CLI" --img "$T/a.nan" --steps 100000000 --serial > "$T/out" 2>"$T/err" || true
 sed -e 's/^\[nan_cli\].*$//' -e '/^$/d' "$T/out" > "$T/got"
 if cmp -s "$T/got" src/tests/ncc_headers.expected; then

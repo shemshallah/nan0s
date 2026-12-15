@@ -76,10 +76,9 @@ for f in tools/mkall.sh tools/mkbase.sh tools/rootfs_seed.sh tools/build.sh tool
     fail "C toolchain invocation in the product image build"
   fi
 done
-[ -f tools/mkimg.awk ] || fail "missing tools/mkimg.awk"
 grep -q 'GOLD=src/native/nan16_x86.nan' tools/mkall.sh || fail "mkall GOLD changed"
 grep -q 'GUEST=' tools/mkall.sh || fail "mkall GUEST changed"
-echo "product build: sh/gawk/cat/dd/sha256sum only; GOLD is raw .nan; manifest is derived from emitted bytes; no C compiler step"
+echo "product build: sh/gawk/cat/dd/sha256sum + native mkimg; GOLD is raw .nan; manifest is derived from emitted bytes; no C compiler step"
 check_not_elf build/nan0s.img
 echo "build/nan0s.img: $(wc -c < build/nan0s.img) bytes, magic $(od -An -tx1 -N4 build/nan0s.img | tr -d ' \n') (not ELF)"
 scan_markers build/nan0s.img
@@ -90,7 +89,7 @@ echo "== 2. hermetic two-build and staleness =="
 SH=$(command -v sh) || fail "no sh"
 BIN="$T/bin"
 mkdir -p "$BIN"
-for t in sh gawk awk cat dd wc sed ls rm mkdir dirname basename tr head cmp od grep sha256sum; do
+for t in sh gawk awk cat dd wc sed ls rm mkdir dirname basename tr tail cp cut head cmp od grep sha256sum; do
   p=$(command -v "$t" 2>/dev/null || true)
   if [ -n "$p" ]; then ln -sf "$p" "$BIN/$t"; fi
 done
@@ -122,11 +121,17 @@ words "$T/b1/nixsched.nan" > "$T/b1.words"
 words src/nan/nixsched.nan > "$T/src.words"
 same "$T/b1.words" "$T/src.words" \
   "src/nan/nixsched.nan word stream is stale; run sh tools/build.sh"
-same "$T/b1/nan0s.img" build/nan0s.img \
-  "build/nan0s.img is stale relative to sources; run sh tools/build.sh"
+# The shipped image is packed/signed by the native nanpack/nansign path;
+# the hermetic build uses mkall.  Their boot+kernel+guest body must agree.
+{ dd if="$T/b1/nan0s.img" bs=512 count=120 status=none
+  dd if="$T/b1/nan0s.img" bs=512 skip=129 status=none; } > "$T/b1.body"
+{ dd if=build/nan0s.img bs=512 count=120 status=none
+  dd if=build/nan0s.img bs=512 skip=129 status=none; } > "$T/ship.body"
+same "$T/b1.body" "$T/ship.body" \
+  "build/nan0s.img body is stale relative to sources; run sh tools/build.sh"
 I1=$(sha "$T/b1/nan0s.img")
 echo "hermetic image sha256 $I1 (2 isolated builds identical, compiler-free PATH)"
-echo "build/nan0s.img matches the hermetic rebuild"
+echo "build/nan0s.img body matches the hermetic rebuild (native manifest/signature)"
 # The boot sector is the GOLD stream, not a C-built object.
 dd if=build/nan0s.img of="$T/boot512.bin" bs=512 count=1 status=none
 [ "$(wc -c < "$T/boot512.bin")" -eq 512 ] || fail "bad boot sector extract"
@@ -137,7 +142,7 @@ echo "== 3. product substrate boot (32-bit boot sector + native core, no C) =="
 command -v qemu-system-i386 >/dev/null 2>&1 || fail "qemu-system-i386 missing"
 "$BIN/gawk" -f tools/nmk.awk -v CMD=emit src/tests/nan0s_boot_smoke.nas \
   > "$T/smoke.nan" 2> "$T/smoke.err" || { cat "$T/smoke.err" >&2; fail "smoke nmk"; }
-env -i PATH="$BIN" LC_ALL=C gawk -f tools/mkimg.awk -v NOTOC=1 \
+env -i PATH="$BIN" LC_ALL=C sh tools/mkimg_nan_compat.sh -v NOTOC=1 \
   -v GOLD=src/native/nan16_x86.nan -v GUEST="$T/smoke.nan" \
   -v CARTS=/dev/null -v OUTB="$T/sb.bin" -v OUTG="$T/sg.bin" >/dev/null 2> "$T/mkimg.err" ||
   { cat "$T/mkimg.err" >&2; fail "smoke mkimg"; }

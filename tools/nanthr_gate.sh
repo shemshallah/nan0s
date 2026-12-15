@@ -28,14 +28,14 @@ if [ ! -x "$CLI" ]; then
 fi
 
 # 1. assemble the exact image
-awk -f tools/nmk.awk -v CMD=emit src/tests/nanthr_test.nas > "$T/t.nan" 2>"$T/emit.err"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nanthr_test.nas > "$T/t.nan" 2>"$T/emit.err"
 WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ -n "$WORDS" ] || { echo "nanthr_gate: FAIL (no word count)"; cat "$T/emit.err"; exit 1; }
 # TCB arena starts at word 0x4000; code/data must not overlap it.
 [ "$WORDS" -le 16383 ] || { echo "nanthr_gate: FAIL (image $WORDS words overlaps TCB arena)"; exit 1; }
 
 # 2. the seed assembler must round-trip every instruction, including SVC imm
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2>"$T/check.err"
+sh tools/nasm0_check.sh "$T/t.nan" 2>"$T/check.err"
 grep -q '^check: 0 mismatches$' "$T/check.err" || {
   echo "nanthr_gate: FAIL (nmk check)"; cat "$T/check.err"; exit 1; }
 

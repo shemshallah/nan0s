@@ -19,7 +19,7 @@ command -v "$QEMU" >/dev/null 2>&1 || {
   echo "nanpack_x64_gate: SKIP (no x64 GOLD)"; exit 0; }
 
 # x64 packer bootstrap.
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
   -v GUEST=src/tools/nanpack.nan -v CARTS=/dev/null \
   -v OUTB="$T/b.bin" -v OUTG="$T/g.bin" 2> "$T/mk.err" ||
   { echo "nanpack_x64_gate: FAIL (mkimg packer)" >&2; cat "$T/mk.err" >&2; exit 1; }
@@ -30,7 +30,7 @@ sh tools/manifest_build.sh "$T/packer.img" >/dev/null 2> "$T/man.err" ||
   { echo "nanpack_x64_gate: FAIL (manifest)" >&2; cat "$T/man.err" >&2; exit 1; }
 
 # Reference body for the same GOLD/guest.
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
   -v GUEST=src/tools/nansign.nan -v CARTS=/dev/null \
   -v OUTB="$T/eb.bin" -v OUTG="$T/eg.bin" 2> "$T/mk2.err" ||
   { echo "nanpack_x64_gate: FAIL (mkimg expected)" >&2; cat "$T/mk2.err" >&2; exit 1; }

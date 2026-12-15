@@ -16,34 +16,34 @@ JMP @x1__start
 .equ OUT 6400
 .equ LAB 7424
 .equ STACK 7936
-.equ V_PASS 6272
-.equ V_IDX 6273
-.equ V_CW 6274
-.equ V_CN 6275
-.equ V_SRCP 6276
-.equ V_PB 6277
-.equ V_NLAB 6278
-.equ V_ERR 6279
-.equ V_MIRR 6280
-.equ V_OP 6281
-.equ V_FORM 6282
-.equ V_N 6283
-.equ V_D 6284
-.equ V_A 6285
-.equ V_I 6286
-.equ V_ACC 6287
-.equ V_SGN 6288
-.equ V_H 6289
-.equ V_EXPN 6290
-.equ V_FIRST 6291
-.equ V_DIFF 6292
-.equ V_SRCB 6293
-.equ V_OUTB 6294
-.equ V_LABB 6295
-.equ V_EXPB 6296
-.equ V_EXPCB 6297
-.equ V_H2 6298
-.equ V_H2S 6299
+.equ V_PASS 0xF0000
+.equ V_IDX 0xF0001
+.equ V_CW 0xF0002
+.equ V_CN 0xF0003
+.equ V_SRCP 0xF0004
+.equ V_PB 0xF0005
+.equ V_NLAB 0xF0006
+.equ V_ERR 0xF0007
+.equ V_MIRR 0xF0008
+.equ V_OP 0xF0009
+.equ V_FORM 0xF000A
+.equ V_N 0xF000B
+.equ V_D 0xF000C
+.equ V_A 0xF000D
+.equ V_I 0xF000E
+.equ V_ACC 0xF000F
+.equ V_SGN 0xF0010
+.equ V_H 0xF0011
+.equ V_EXPN 0xF0012
+.equ V_FIRST 0xF0013
+.equ V_DIFF 0xF0014
+.equ V_SRCB 0xF0015
+.equ V_OUTB 0xF0016
+.equ V_LABB 0xF0017
+.equ V_EXPB 0xF0018
+.equ V_EXPCB 0xF0019
+.equ V_H2 0xF001A
+.equ V_H2S 0xF001B
 ; ---- run: one full pass over the source (V_PASS = 1 or 2 set by caller)
 run:
 ST r15,r14,0
@@ -86,7 +86,7 @@ CALL @define
 JMP @pskip
 pdir:
 CALL @rdhash
-MOVI r6,@dirs
+LA r6,@dirs
 MOVI r7,2
 CALL @look
 CMP r1,r0
@@ -100,6 +100,9 @@ JMP[EQ] @d_str
 MOVI r4,4
 CMP r2,r4
 JMP[EQ] @d_org
+MOVI r4,5
+CMP r2,r4
+JMP[EQ] @d_wraw
 JMP @d_equ
 pbad:
 LD r2,r0,#V_ERR
@@ -157,6 +160,22 @@ CALL @emit
 JMP @org_pad
 org_set:
 ST r8,r0,#V_IDX
+JMP @pskip
+; .wraw CLASS PAYLOAD - literal word with an explicit class nibble (0..15).
+; The .raw HHHH_PAYLOAD_FAR form is rewritten to this by the emitter front end,
+; which maps the head pair to its class; only the expr/emit path is used here.
+d_wraw:
+CALL @expr
+ST r8,r0,#V_A
+CALL @getc
+MOVI r4,44
+CMP r1,r4
+JMP[NE] @pbad
+CALL @expr
+ST r8,r0,#V_DIFF
+LD r1,r0,#V_A
+LD r2,r0,#V_DIFF
+CALL @emit
 JMP @pskip
 d_str:
 CALL @nextc
@@ -220,7 +239,7 @@ RET
 do_ins:
 ST r15,r14,0
 ADD r14,r14,r13
-MOVI r6,@mnem
+LA r6,@mnem
 MOVI r7,3
 CALL @look
 CMP r1,r0
@@ -250,7 +269,7 @@ ST r8,r0,#V_N
 JMP @dl
 di_pred:
 CALL @rdhash
-MOVI r6,@preds
+LA r6,@preds
 MOVI r7,2
 CALL @look
 CMP r1,r0
@@ -951,7 +970,7 @@ x1_pl_done:
   JMP @x1_pskip
 x1_pdir:
   CALL @x1_rdhash
-  MOVI r6,@x1_dirs
+  LA r6,@x1_dirs
   MOVI r7,3
   CALL @x1_look
   CMP r1,r0
@@ -966,7 +985,7 @@ x1_pdone:
   LD r15,r14,0
   RET
 x1_do_ins:
-  MOVI r6,@x1_mnem
+  LA r6,@x1_mnem
   MOVI r7,3
   CALL @x1_look
   CMP r1,r0
@@ -1029,7 +1048,7 @@ x1_op_np:
   CMP r1,r4
   JMP[EQ] @x1_op_expr
   CALL @x1_rdhash1
-  MOVI r6,@x1_regs
+  LA r6,@x1_regs
   MOVI r7,2
   CALL @x1_look
   CMP r1,r0
@@ -1142,7 +1161,7 @@ x1_mpct:
   JMP @x1_mregid
 x1_mregid:
   CALL @x1_rdhash1
-  MOVI r6,@x1_regs
+  LA r6,@x1_regs
   MOVI r7,2
   CALL @x1_look
   CMP r1,r0

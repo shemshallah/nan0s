@@ -20,12 +20,12 @@ CLI64=qemu-system-x86_64
 command -v "$CLI32" >/dev/null 2>&1 || { echo "nansched_native: SKIP (no i386 qemu)"; exit 0; }
 command -v "$CLI64" >/dev/null 2>&1 || { echo "nansched_native: SKIP (no x86_64 qemu)"; exit 0; }
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nansched_native_test.nas > "$T/test.nan" 2> "$T/e" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nansched_native_test.nas > "$T/test.nan" 2> "$T/e" ||
   { cat "$T/e" >&2; exit 1; }
 
 build() { # gold out
   g=$1; out=$2
-  LC_ALL=C gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD="$g" \
+  LC_ALL=C sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$g" \
     -v GUEST="$T/test.nan" -v CARTS=/dev/null \
     -v OUTB="$T/b.bin" -v OUTG="$T/g.bin" >/dev/null 2> "$T/mk.err" ||
     { cat "$T/mk.err" >&2; exit 1; }

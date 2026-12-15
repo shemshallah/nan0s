@@ -110,8 +110,8 @@ static void t_predication_and_traps(void) {
   begin(); I(0x1F, 0, 0, 0); go(10); ser(b, sizeof b); CHECK(!strcmp(b, "!O0001"));
   /* predicated-off bad table op does not trap; 0x2F is a NOP */
   begin(); emit(0x0E, 0, 0, 0, 1 << 3); I(0x2F, 0, 0, 0); I(0x01, 3, 0, 5); halt(); go(10); EQ(R(3), 5); ser(b, sizeof b); CHECK(b[0] == 0);
-  /* but op>0x5F traps even when predicated off */
-  begin(); emit(0x60, 0, 0, 0, 1 << 3); go(10); ser(b, sizeof b); CHECK(!strcmp(b, "!O0001"));
+  /* but an unknown op > 0x63 traps even when predicated off */
+  begin(); emit(0x64, 0, 0, 0, 1 << 3); go(10); ser(b, sizeof b); CHECK(!strcmp(b, "!O0001"));
   /* gate: zero word (invalid heads) at pc -> !G + pc+1 */
   begin(); I(0x0F, 0, 0, 0); I(0x0F, 0, 0, 0); go(10); ser(b, sizeof b); CHECK(!strcmp(b, "!G0003"));
   /* one bad head only is still a gate trap */

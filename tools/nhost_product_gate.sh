@@ -2,9 +2,10 @@
 # nhost_product_gate.sh - nhost's guest packs to the exact shipped image.
 #
 # The guest is emitted by the self-hosted nhost bootstrap
-# (tools/nhost_emit_guest.sh), packed with the hermetic tools/mkall.sh, and
-# compared byte-for-byte with build/nan0s.img.  nan_cli is an ORACLE machine
-# here; this gate does not replace the committed product build.
+# (tools/nhost_emit_guest.sh), packed with the native nanpack/nansign path, and
+# packed with the native nanpack/nansign path and compared byte-for-byte with
+# build/nan0s.img.  nan_cli is an ORACLE machine here; this gate does not
+# replace the committed product build.
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -22,13 +23,19 @@ trap 'rm -rf "$T"' EXIT INT TERM
 [ "${NHOST_NATIVE:-0}" = 1 ] && export NHOST_NATIVE
 sh tools/nhost_emit_guest.sh src/gui/gui_sched_boot.nas "$T/nixsched.nan"
 n=$(wc -l < "$T/nixsched.nan")
-[ "$n" -eq 530842 ] ||
-  { echo "nhost_product_gate: FAIL (guest is $n words, want 530842)"; exit 1; }
+[ "$n" -eq 583581 ] ||
+  { echo "nhost_product_gate: FAIL (guest is $n words, want 583581)"; exit 1; }
 
-NAN0S_IMG="$T/nan0s.img" NAN0S_GUEST="$T/nixsched.nan" TMPDIR="$T/tmp" \
-  sh tools/mkall.sh > "$T/mkall.out" 2> "$T/mkall.err" ||
-  { cat "$T/mkall.err" >&2; exit 1; }
+# Pack and sign through the shipped native path, not the mkall dev path.
+NANPACK_NOCACHE=1 sh tools/nanpack_build.sh "$T/nan0s.img" "$T/nixsched.nan" \
+  > "$T/pack.out" 2> "$T/pack.err" ||
+  { cat "$T/pack.err" >&2; exit 1; }
+sh tools/nansign_build.sh "$T/nan0s.img" build/ots/master.hex \
+  > "$T/sign.out" 2> "$T/sign.err" ||
+  { cat "$T/sign.err" >&2; exit 1; }
 
+# build.sh pads the signed image to the common 16 MiB storage geometry.
+truncate -s "$(wc -c < build/nan0s.img)" "$T/nan0s.img"
 cmp -s "$T/nan0s.img" build/nan0s.img || {
   echo "nhost_product_gate: FAIL (nhost guest packs to a different image)"; exit 1; }
 echo "nhost_product_gate: ORACLE MATCH ($n words; nhost guest packs to the shipped build/nan0s.img)"

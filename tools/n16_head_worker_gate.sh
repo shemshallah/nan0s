@@ -5,9 +5,9 @@ cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 export LC_ALL=C
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$TMP/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$TMP/labels" \
     src/nannet/n16_head_worker.nas > "$TMP/worker.nan"
-awk -f tools/nmk.awk -v CMD=check "$TMP/worker.nan"
+sh tools/nasm0_check.sh "$TMP/worker.nan"
 for label in nh_format nh_open nh_put nh_get nhr_attach nhr_detach nhr_read nhr_observe; do
   grep -Eq "^$label [0-9]+$" "$TMP/labels"
 done

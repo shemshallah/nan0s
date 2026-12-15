@@ -15,7 +15,7 @@ grep -q 'TCC_TARGET_NAN16' "$TT/config.h" || \
 $CC -std=gnu99 -O2 -DTCC_TARGET_NAN16 -DONE_SOURCE -I"$TT" "$TT/tcc.c" \
     -o "$T/tcc_nan16" -lm -ldl
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/cbare_stub.nas > "$T/stub.nan" 2>"$T/stub.err"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/cbare_stub.nas > "$T/stub.nan" 2>"$T/stub.err"
 python3 - "$T/stub.nan" "$T/stub.bin" <<'PY'
 import re, sys
 out = bytearray()

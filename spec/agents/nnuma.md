@@ -153,7 +153,7 @@ real firmware data.  Three import paths now target the same word table:
   decoded dump, then calls `nnuma_import`.
 
 The raw path is exercised by a byte-exact fixture generated from the decoded
-dump (`tools/acpi_fixture.awk` -> `src/tests/acpi_fixture.nas`): RSDP v2 with
+dump (`src/lib/acpi_fixture.nas` via `tools/acpi_nan.sh` -> `src/tests/acpi_fixture.nas`): RSDP v2 with
 XSDT+RSDT, RSDP v0 with RSDT only, an intentionally bad RSDP checksum, and
 x2APIC id 256 encoded as MADT type 9 / SRAT type 2.  The test builds through
 both roots, requires both tables to be word-identical to `nnuma_map.nas`, then

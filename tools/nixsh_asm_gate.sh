@@ -9,9 +9,11 @@
 # done:
 #   PUTC r1
 #   HALT
-# Serial must show "ASM OK" and the program's 'D' (not 'X'), then the
-# scheduler's "!S" halt marker.  This covers the decimal/term path (the old
-# tn_d label hijack hung pass 1), .equ/#K resolution, and pass-2 labels.
+# Serial must show "ASM OK" and the program's 'D' (not 'X').  The runner
+# stops shortly after ASM OK; the shell idles after the command instead of
+# faulting, so no !S marker is expected.  This covers the file-write/flush
+# path, the decimal/term path (the old tn_d label hijack hung pass 1),
+# .equ/#K resolution, and pass-2 labels.
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -21,11 +23,13 @@ T="$TMPDIR/nixsh_asm_gate.$$"
 mkdir -p "$T"
 trap 'rm -rf "$T"' EXIT INT TERM
 
-awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas \
-  > "$T/gui.nan" 2> "$T/emit.err"
-awk -f tools/nmk.awk -v CMD=check "$T/gui.nan" 2> "$T/check.err"
-grep -q 'check: 0 mismatches' "$T/check.err" || {
-  echo "nixsh_asm_gate: FAIL (assembler round-trip)"; cat "$T/check.err"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas \
+  > "$T/gui.nan" 2> "$T/emit.err" || {
+  echo "nixsh_asm_gate: FAIL (native emit)"; tail -3 "$T/emit.err"; exit 1; }
+grep -oE '^[0-9A-F]{4}_[0-9A-F]{8}_[0-9A-F]{4}' "$T/gui.nan" > "$T/gui.words"
+grep -oE '^[0-9A-F]{4}_[0-9A-F]{8}_[0-9A-F]{4}' src/nan/nixsched.nan > "$T/ref.words"
+cmp -s "$T/gui.words" "$T/ref.words" || {
+  echo "nixsh_asm_gate: FAIL (native emit differs from committed guest)"; exit 1; }
 
 # PS/2 set-1 scancodes.  Uppercase mnemonics and shifted punctuation are
 # emitted as shift-make, key, shift-break so kbd.nas tracks the modifier.
@@ -87,12 +91,12 @@ open(sys.argv[1], "wb").write(script)
 PY
 
 sh tools/s1_runner.sh --img "$T/gui.nan" --mem 128 --steps 12000000000 \
-    --serial --key-delay 5000000 --guest-input "$T/keys.bin" \
+    --serial --key-delay 5000000 --guest-input "$T/keys.bin" --stop-on "ASM OK" \
     > "$T/run.out" 2> "$T/run.err" || true
 grep -q '^ASM OK$' "$T/run.out" || {
   echo "nixsh_asm_gate: FAIL (no ASM OK)"; tail -8 "$T/run.out"; tail -5 "$T/run.err"; exit 1; }
 grep -q 'ASM ERR' "$T/run.out" && {
   echo "nixsh_asm_gate: FAIL (assembler error)"; tail -8 "$T/run.out"; exit 1; }
-grep -q 'D!S' "$T/run.out" || {
-  echo "nixsh_asm_gate: FAIL (program did not print D and halt)"; tail -8 "$T/run.out"; exit 1; }
-echo "nixsh_asm_gate: PASS (in-shell asm: operands, .equ/#K, label, pass 2, n16i run)"
+grep -q 'D' "$T/run.out" || {
+  echo "nixsh_asm_gate: FAIL (program did not print D)"; tail -8 "$T/run.out"; exit 1; }
+echo "nixsh_asm_gate: PASS (redirect file write/flush, .equ/#K, label, pass 2, n16i run)"

@@ -13,8 +13,8 @@ S=2000000000; if [ "$1" = "--steps" ]; then S="$2"; shift 2; fi
 TARGET="$1"; shift || true
 [ -f "$TARGET" ] || { echo "mkproof: no such target $TARGET"; exit 1; }
 CLI=aarch64/android/nan_cli; [ -x $CLI ] || (cd aarch64/android && make -s nan_cli)
-gawk -f tools/nmk.awk -v CMD=emit src/prog/nasm0_proof.nas > "$T/h.nan" 2>"$T/he" || { cat "$T/he"; exit 1; }
-gawk -f tools/nmk.awk -v CMD=emit "$TARGET" > "$T/t.nan" 2>"$T/te" || { cat "$T/te"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/nasm0_proof.nas > "$T/h.nan" 2>"$T/he" || { cat "$T/he"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit "$TARGET" > "$T/t.nan" 2>"$T/te" || { cat "$T/te"; exit 1; }
 awk -f tools/nflat.awk -v F="$TARGET" > "$T/s.txt"
 awk -f tools/mkproof_flat.awk -v HARNESS="$T/h.nan" -v EXPECTE="$T/t.nan" -v SRCFILE="$T/s.txt" -v OUTFILE="$T/proof.nan" -v BIG=1
 $CLI --img "$T/proof.nan" --steps "$S" --serial "$@" >"$T/out" 2>"$T/err" || true

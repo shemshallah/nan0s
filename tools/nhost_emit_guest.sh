@@ -4,7 +4,7 @@
 # Usage: sh tools/nhost_emit_guest.sh [MAIN.nas [OUT.nan]]
 #   MAIN defaults to src/gui/gui_sched_boot.nas; OUT defaults to stdout.
 #
-# BOOTSTRAP path: stage0 is built with nmk.awk, then nhost assembles itself
+# BOOTSTRAP path: stage0 is built with the native assembler, then nhost assembles itself
 # (stage1, fixed-point checked), then stage1 emits MAIN.
 #
 # Machine selection:
@@ -26,6 +26,7 @@ trap 'rm -rf "$T"' EXIT INT TERM
 
 CLI=${NAN_CLI:-aarch64/android/nan_cli}
 NATIVE=${NHOST_NATIVE:-0}
+CACHE=${NHOST_CACHE:-0}
 QEMU=${QEMU:-qemu-system-i386}
 MAIN=${1:-src/gui/gui_sched_boot.nas}
 OUT=${2:-}
@@ -36,9 +37,12 @@ words() { # .nan/.out -> word-only stream
 }
 
 bundle() { # MAIN -> padded disk image path
-  awk -f tools/nhost_bundle.awk -v MAIN="$1" > "$T/bundle"
+  sh tools/nhost_bundle_sh.sh "$1" > "$T/bundle"
   sz=$(wc -c < "$T/bundle"); rem=$((sz % 512))
-  [ "$rem" -eq 0 ] || dd if=/dev/zero bs=1 count=$((512 - rem)) >> "$T/bundle" 2>/dev/null
+  if [ "$rem" -ne 0 ]; then
+    sh tools/dd_nan.sh if=/dev/zero of="$T/pad" bs=1 count=$((512 - rem)) status=none
+    cat "$T/pad" >> "$T/bundle"
+  fi
   cp "$T/bundle" "$T/bundle.img"
 }
 
@@ -62,7 +66,7 @@ run_native() { # img bundle limit out
   # QEMU's auto CHS for a small raw disk can be shorter than the bundle.
   truncate -s 8388608 "$T/native.img"
   truncate -s 1474560 "$T/floppy.img"
-  dd if="$T/native.img" of="$T/floppy.img" conv=notrunc bs=512 count=2880 status=none
+  sh tools/dd_nan.sh if="$T/native.img" of="$T/floppy.img" conv=notrunc bs=512 count=2880 status=none
 
   rm -f "$out"
   "$QEMU" -m 512 \
@@ -88,6 +92,14 @@ run_native() { # img bundle limit out
   words "$out" > "$out.words"
 }
 
+run_cache() { # main out limit
+  NHOST_CACHE_LIMIT=${3:-1800} sh tools/nhost_cache_run.sh "$1" "$2" ||
+    { echo "nhost_emit: cached dispatcher failed" >&2; exit 1; }
+  grep -q '^;END .* err=00000000' "$2" ||
+    { echo "nhost_emit: nhost errors (cache)" >&2; tail -3 "$2" >&2; exit 1; }
+  words "$2" > "$2.words"
+}
+
 run_image() { # img bundle mem steps limit out
   if [ "$NATIVE" = 1 ]; then
     run_native "$1" "$2" "$5" "$6"
@@ -97,21 +109,29 @@ run_image() { # img bundle mem steps limit out
   fi
 }
 
-# Stage 0: the host awk bootstrap.
-awk -f tools/nmk.awk -v CMD=emit src/prog/nhost.nas > "$T/stage0.nan" 2> "$T/stage0.err" ||
+# Stage 0: the native assembler bootstrap (4,545 words, nmk-identical).
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/nhost.nas > "$T/stage0.nan" 2> "$T/stage0.err" ||
   { cat "$T/stage0.err" >&2; exit 1; }
 words "$T/stage0.nan" > "$T/stage0.words"
 
-# Stage 1: nhost assembles its own source; must be the same 4,532-word image.
-bundle src/prog/nhost.nas
-run_image "$T/stage0.nan" "$T/bundle.img" 64 8000000000 180 "$T/self.out"
+# Stage 1: nhost assembles its own source; must be the same 4,545-word image.
+if [ "$CACHE" = 1 ]; then
+  run_cache src/prog/nhost.nas "$T/self.out" 120
+else
+  bundle src/prog/nhost.nas
+  run_image "$T/stage0.nan" "$T/bundle.img" 64 8000000000 180 "$T/self.out"
+fi
 cmp -s "$T/stage0.words" "$T/self.out.words" ||
   { echo "nhost_emit: self-host fixed point differs" >&2; exit 1; }
 cp "$T/self.out.words" "$T/stage1.nan"
 
 # Product guest: stage 1 (self-hosted) emits MAIN.
-bundle "$MAIN"
-run_image "$T/stage1.nan" "$T/bundle.img" 128 80000000000 3600 "$T/guest.out"
+if [ "$CACHE" = 1 ]; then
+  run_cache "$MAIN" "$T/guest.out" "${NHOST_CACHE_FULL_LIMIT:-1800}"
+else
+  bundle "$MAIN"
+  run_image "$T/stage1.nan" "$T/bundle.img" 128 80000000000 3600 "$T/guest.out"
+fi
 if [ -n "$OUT" ]; then
   cp "$T/guest.out.words" "$OUT"
 else

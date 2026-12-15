@@ -41,7 +41,7 @@ gawk -v imp="$IMP" '
   { print }
 ' src/tests/nnuma_test.nas > "src/tests/$TEST"
 
-awk -f tools/nmk.awk -v CMD=emit "src/tests/$TEST" > "$T/t.nan" 2> "$T/e" || {
+sh tools/nasm0_nan.sh -v CMD=emit "src/tests/$TEST" > "$T/t.nan" 2> "$T/e" || {
   echo "nnuma_import: FAIL (assemble)"; cat "$T/e"; exit 1; }
 
 CLI=aarch64/android/nan_cli

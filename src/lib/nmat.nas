@@ -32,7 +32,7 @@ nd_d:
   RET
 
 nmat_i8:
-  ST r15,r0,@ni_ret
+  ST r15,r0,@nmat_ret
   ADD r10,r1,r0          ; ctx
   MOVI r11,0             ; i
 ni_i:
@@ -72,9 +72,9 @@ ni_nexti:
   ADD r11,r11,r13
   JMP @ni_i
 ni_done:
-  LD r15,r0,@ni_ret
+  LD r15,r0,@nmat_ret
   RET
-ni_ret:
+nmat_ret:
   .word 0
 
 ; nmat_dot64: r1=A_lo r2=A_hi r3=B_lo r4=B_hi r5=Kwords

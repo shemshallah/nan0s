@@ -22,7 +22,7 @@ trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli
 [ -x "$CLI" ] || (cd aarch64/android && make -s nan_cli)
 
-asm() { awk -f tools/nmk.awk -v CMD=emit "$1" > "$2" 2>"$2.err" || { cat "$2.err"; exit 1; }; }
+asm() { sh tools/nasm0_nan.sh -v CMD=emit "$1" > "$2" 2>"$2.err" || { cat "$2.err"; exit 1; }; }
 
 # --- 1. reusable core on a small target -------------------------------------
 asm src/tests/ndbg_core_test.nas "$T/core.nan"

@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/nfabric_gate.sh - F11 emulated two-node RDMA/KV/checkpoint gate.
 #
-# Builds src/tests/nfabric_test.nas with tools/nmk.awk and runs it twice on the
+# Builds src/tests/nfabric_test.nas with the NaN-native assembler and runs it twice on the
 # aarch64/android nan_cli NaN machine.  No C harness is built or linked: the
 # image contains the real nfabric, nkv, nheap and nanobj libraries.
 #
@@ -32,7 +32,6 @@ fail() {
 
 [ -f src/lib/nfabric.nas ] || fail "missing src/lib/nfabric.nas"
 [ -f src/tests/nfabric_test.nas ] || fail "missing test image"
-[ -f tools/nmk.awk ] || fail "missing tools/nmk.awk"
 
 for sym in nfab_init nfab_node_init nfab_mr_register nfab_mr_revoke \
            nfab_mr_key nfab_mr_info nfab_qp_create nfab_qp_connect \
@@ -83,7 +82,7 @@ if ! make -s -C aarch64/android nan_cli 2> "$T/make.err"; then
   fi
 fi
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nfabric_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2
     fail "nmk emit"
@@ -93,7 +92,7 @@ WORDS=$(sed -n 's/^words //p' "$T/emit.err" | tail -1)
 [ "$WORDS" -gt 4096 ] || fail "image suspiciously small ($WORDS words)"
 [ "$WORDS" -le 16384 ] || fail "image reaches the 0x4000 buffer/data window"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2
   fail "nmk check"
 }

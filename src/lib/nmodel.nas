@@ -17,6 +17,10 @@
 ;
 ; API:
 ;   nmod_rmsnorm r1=x r2=w r3=dim r4=eps_bits r5=out -> 0/-1
+;   nmod_add r1=dst r2=src r3=n -> 0/-1
+;   nmod_scale r1=dst r2=scale_bits r3=n -> 0/-1
+;   nmod_silu r1=x r2=n -> 0/-1
+;   nmod_swiglu r1=gate r2=up r3=n -> 0/-1
 ;   nmod_gemv_q4 r1=blocks r2=rows r3=acts r4=out -> 0/-1
 ;   nmod_gemv_q8 r1=blocks r2=rows r3=acts r4=out -> 0/-1
 ;   nmod_argmax r1=logits r2=n -> index or -1
@@ -39,8 +43,10 @@
 .equ NMD_TOPV   0x5460
 .equ NMD_TOPI   0x54A0
 .equ NMD_TMP    0x54E0
+.equ SMOL_NATIVE 0x03E33020
 
 .equ NMD_MAX_DIM  32
+.equ NMD_RMS_MAX  4096
 .equ NMD_MAX_VOC  64
 
 ; ---------------------------------------------------------------------------
@@ -48,6 +54,116 @@
 nmod_rmsnorm:
   ST r15,r14,0
   ADD r14,r14,r13
+  LA r6,#SMOL_NATIVE
+  LD r6,r6,0
+  CMP r6,r0
+  JMP[EQ] @nmod_rmsnorm_scalar
+  LA r9,#SMOL_KTAB
+  LD r8,r9,15
+  CODELEN r8
+  LD r7,r9,14
+  EXECN r7
+  MOVI r1,0
+nmod_rmsnorm_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+nmod_add:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  LA r6,#SMOL_NATIVE
+  LD r6,r6,0
+  CMP r6,r0
+  JMP[EQ] @nmod_add_scalar
+  LA r9,#SMOL_KTAB
+  LD r8,r9,19
+  CODELEN r8
+  LD r7,r9,18
+  EXECN r7
+  MOVI r1,0
+nmod_add_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+nmod_scale:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r3,r0
+  JMP[LE] @nmod_s_bad
+  MOVI r4,0
+nmod_s_l:
+  CMP r4,r3
+  JMP[GE] @nmod_s_ok
+  ADD r5,r1,r4
+  LD r6,r5,0
+  FMUL r6,r6,r2
+  ST r6,r5,0
+  ADD r4,r4,r13
+  JMP @nmod_s_l
+nmod_s_ok:
+  MOVI r1,0
+  JMP @nmod_s_out
+nmod_s_bad:
+  LA r1,0xFFFFFFFF
+nmod_s_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nmod_silu r1=x r2=n -> 0/-1.  x = x / (1 + exp(-x)).
+nmod_silu:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  CMP r2,r0
+  JMP[LE] @nmod_si_bad
+  MOVI r4,0
+nmod_si_l:
+  CMP r4,r2
+  JMP[GE] @nmod_si_ok
+  ADD r5,r1,r4
+  LD r6,r5,0
+  MOVI r7,0
+  FSUB r7,r7,r6
+  FEXP r7,r7
+  LA r8,0x3F800000
+  FADD r7,r7,r8
+  FDIV r6,r6,r7
+  ST r6,r5,0
+  ADD r4,r4,r13
+  JMP @nmod_si_l
+nmod_si_ok:
+  MOVI r1,0
+  JMP @nmod_si_out
+nmod_si_bad:
+  LA r1,0xFFFFFFFF
+nmod_si_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+; nmod_swiglu r1=gate r2=up r3=n -> 0/-1.  gate = silu(gate) * up.
+nmod_swiglu:
+  ST r15,r14,0
+  ADD r14,r14,r13
+  LA r6,#SMOL_NATIVE
+  LD r6,r6,0
+  CMP r6,r0
+  JMP[EQ] @nmod_swiglu_scalar
+  LA r9,#SMOL_KTAB
+  LD r8,r9,17
+  CODELEN r8
+  LD r7,r9,16
+  EXECN r7
+  MOVI r1,0
+nmod_swiglu_out:
+  SUB r14,r14,r13
+  LD r15,r14,0
+  RET
+
+
+nmod_rmsnorm_scalar:
   ST r1,r0,#NMD_TMP+0
   ST r2,r0,#NMD_TMP+1
   ST r3,r0,#NMD_TMP+2
@@ -55,11 +171,9 @@ nmod_rmsnorm:
   ST r5,r0,#NMD_TMP+4
   CMP r3,r0
   JMP[EQ] @nmod_rn_bad
-  MOVI r2,#NMD_MAX_DIM
+  MOVI r2,#NMD_RMS_MAX
   CMP r3,r2
   JMP[GT] @nmod_rn_bad
-
-  ; sum = sum(x*x)
   MOVI r1,0
   ST r1,r0,#NMD_TMP+5
   ST r0,r0,#NMD_TMP+6
@@ -80,7 +194,6 @@ nmod_rn_l1:
   ST r1,r0,#NMD_TMP+6
   JMP @nmod_rn_l1
 nmod_rn_l1d:
-  ; mean = sum/dim + eps
   LD r1,r0,#NMD_TMP+5
   LD r2,r0,#NMD_TMP+2
   CVTIF r2,r2
@@ -89,8 +202,6 @@ nmod_rn_l1d:
   FADD r1,r1,r2
   FSQRT r1,r1
   ST r1,r0,#NMD_TMP+7
-
-  ; out[i] = (x[i]/rms)*w[i]
   ST r0,r0,#NMD_TMP+6
 nmod_rn_l2:
   LD r1,r0,#NMD_TMP+6
@@ -119,22 +230,62 @@ nmod_rn_ok:
 nmod_rn_bad:
   LA r1,0xFFFFFFFF
 nmod_rn_out:
-  SUB r14,r14,r13
-  LD r15,r14,0
-  RET
+  JMP @nmod_rmsnorm_out
+
+nmod_add_scalar:
+  CMP r3,r0
+  JMP[LE] @nmod_a_bad
+  MOVI r4,0
+nmod_a_l:
+  CMP r4,r3
+  JMP[GE] @nmod_a_ok
+  ADD r5,r1,r4
+  LD r6,r5,0
+  ADD r7,r2,r4
+  LD r7,r7,0
+  FADD r6,r6,r7
+  ST r6,r5,0
+  ADD r4,r4,r13
+  JMP @nmod_a_l
+nmod_a_ok:
+  MOVI r1,0
+  JMP @nmod_a_out
+nmod_a_bad:
+  LA r1,0xFFFFFFFF
+nmod_a_out:
+  JMP @nmod_add_out
+
+nmod_swiglu_scalar:
+  CMP r3,r0
+  JMP[LE] @nmod_sw_bad
+  MOVI r4,0
+nmod_sw_l:
+  CMP r4,r3
+  JMP[GE] @nmod_sw_ok
+  ADD r5,r1,r4
+  LD r6,r5,0
+  ADD r7,r2,r4
+  LD r8,r7,0
+  MOVI r9,0
+  FSUB r9,r9,r6
+  FEXP r9,r9
+  LA r10,0x3F800000
+  FADD r9,r9,r10
+  FDIV r6,r6,r9
+  FMUL r6,r6,r8
+  ST r6,r5,0
+  ADD r4,r4,r13
+  JMP @nmod_sw_l
+nmod_sw_ok:
+  MOVI r1,0
+  JMP @nmod_sw_out
+nmod_sw_bad:
+  LA r1,0xFFFFFFFF
+nmod_sw_out:
+  JMP @nmod_swiglu_out
 
 ; ---------------------------------------------------------------------------
-nmod_gemv_q4:
-  JMP @nq4_gemv
-nmod_gemv_q8:
-  JMP @nq8_gemv
-nmod_gemv_q5_0:
-  JMP @nq5_0_gemv
-nmod_gemv_q5_1:
-  JMP @nq5_1_gemv
-
-; ---------------------------------------------------------------------------
-; nmod_xorshift32: r1=seed -> r1=next (seed 0 maps to 0x12345678)
+; nmod_xorshift r1=seed -> r1=next
 nmod_xorshift:
   CMP r1,r0
   JMP[NE] @nmod_xs_go
@@ -151,8 +302,6 @@ nmod_xs_go:
   BOOL.6 r1,r3,r2
   RET
 
-; ---------------------------------------------------------------------------
-; nmod_argmax r1=logits r2=n -> index/-1
 nmod_argmax:
   CMP r2,r0
   JMP[LE] @nmod_am_bad

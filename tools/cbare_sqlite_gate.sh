@@ -45,7 +45,7 @@ N=$(( $(wc -c < "$T/guest.bin") / 8 ))
 }
 echo "cbare_sqlite: C image $N words, stub at $BASE"
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/cbare_sqlite_stub.nas > "$T/blob.nan" 2> "$T/blob.err"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/cbare_sqlite_stub.nas > "$T/blob.nan" 2> "$T/blob.err"
 python3 - "$T/blob.nan" "$T/blob.bin" <<'PY'
 import re, sys
 BASE = 0x280000

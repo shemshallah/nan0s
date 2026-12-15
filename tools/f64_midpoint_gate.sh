@@ -6,7 +6,7 @@ set -eu; cd "$(dirname "$0")/.."; export LC_ALL=C
 CLI=aarch64/android/nan_cli
 [ -x "$CLI" ] || (cd aarch64/android && make -s nan_cli)
 T="${TMPDIR:-/tmp}/f64mid.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
-awk -f tools/nmk.awk -v CMD=emit src/tests/f64_midpoint_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/f64_midpoint_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
   echo "f64_midpoint: FAIL (assemble)"; cat "$T/emit.err"; exit 1; }
 timeout 120 "$CLI" --img "$T/t.nan" --mem 16 --steps 200000000 --serial > "$T/out" 2> "$T/err" || true
 if grep -qx 'PASS' "$T/out"; then

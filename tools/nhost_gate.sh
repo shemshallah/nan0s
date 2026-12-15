@@ -3,7 +3,7 @@
 # nhost.nas (NaN) expands .include and assembles a bundle read from ATA; the
 # output must be the exact .nan word stream nmk.awk produces for the same tree.
 # Phase 1 is the small nrun_test tree; phase 2 is the full 51-file product
-# guest (530,842 words, ~35 s).
+# guest (583,581 words, ~35 s).
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -16,7 +16,7 @@ trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli
 [ -x "$CLI" ] || { echo "nhost_gate: SKIP (nan_cli absent)"; exit 0; }
 
-awk -f tools/nmk.awk -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan" 2>"$T/nhost.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/prog/nhost.nas > "$T/nhost.nan" 2>"$T/nhost.err" ||
   { cat "$T/nhost.err" >&2; exit 1; }
 
 # Bundle the nrun_test include tree: tests/nrun_test.nas -> tools/n16i.nas,
@@ -38,7 +38,7 @@ timeout 180 "$CLI" --img "$T/nhost.nan" --disk "$T/bundle.img" --mem 64 \
 grep -q '^;END .* err=00000000' "$T/nhost.out" ||
   { echo "nhost_gate: FAIL (nhost errors)"; tail -3 "$T/nhost.out"; exit 1; }
 
-awk -f tools/nmk.awk -v CMD=emit src/tests/nrun_test.nas > "$T/nmk.nan" 2>"$T/nmk.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/nrun_test.nas > "$T/nmk.nan" 2>"$T/nmk.err" ||
   { cat "$T/nmk.err" >&2; exit 1; }
 grep -E '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/nhost.out" |
   sed 's/[[:space:]].*//' > "$T/nhost.words"
@@ -69,7 +69,7 @@ cmp -s "$T/self.words" "$T/self.nmk.words" ||
 n=$(wc -l < "$T/self.words")
 echo "nhost_gate: PASS phase 1b ($n words; nhost assembles itself exactly)"
 
-# ---- phase 2: the full 51-file product guest (530,842 words) ----------------
+# ---- phase 2: the full 51-file product guest (583,581 words) ----------------
 # nmk.awk is still the oracle here; nhost must reproduce its stream exactly,
 # including duplicate-name last-definition semantics, LDS/STS promotion and
 # far JMP/CALL -> JMPF/CALLF promotion.
@@ -84,7 +84,7 @@ timeout 600 "$CLI" --img "$T/nhost.nan" --disk "$T/guest.img" --mem 128 \
 grep -q '^;END .* err=00000000' "$T/guest.out" ||
   { echo "nhost_gate: FAIL (full guest errors)"; tail -3 "$T/guest.out"; exit 1; }
 
-awk -f tools/nmk.awk -v CMD=emit src/gui/gui_sched_boot.nas > "$T/guest.nmk" 2> "$T/guest.nmk.err" ||
+sh tools/nasm0_nan.sh -v CMD=emit src/gui/gui_sched_boot.nas > "$T/guest.nmk" 2> "$T/guest.nmk.err" ||
   { cat "$T/guest.nmk.err" >&2; exit 1; }
 grep -E '^[0-9A-Fa-f]{4}_[0-9A-Fa-f]{8}_[0-9A-Fa-f]{4}' "$T/guest.out" |
   sed 's/[[:space:]].*//' > "$T/guest.nhost.words"
@@ -94,7 +94,7 @@ cmp -s "$T/guest.nhost.words" "$T/guest.nmk.words" ||
   { echo "nhost_gate: FAIL (full guest word stream differs)";
     diff -u "$T/guest.nmk.words" "$T/guest.nhost.words" | head -12; exit 1; }
 n=$(wc -l < "$T/guest.nhost.words")
-[ "$n" -eq 530842 ] ||
-  { echo "nhost_gate: FAIL (full guest is $n words, want 530842)"; exit 1; }
+[ "$n" -eq 583581 ] ||
+  { echo "nhost_gate: FAIL (full guest is $n words, want 583581)"; exit 1; }
 echo "nhost_gate: PASS phase 2 ($n words; full guest == nmk.awk)"
 echo "nhost_gate: PASS"

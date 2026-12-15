@@ -14,7 +14,7 @@ trap 'rm -rf "$T"' EXIT
 
 run_one() {
   name=$1
-  awk -f tools/nmk.awk -v CMD=emit "src/tests/$name.nas" > "$T/$name.nan" 2> "$T/$name.e" || {
+  sh tools/nasm0_nan.sh -v CMD=emit "src/tests/$name.nas" > "$T/$name.nan" 2> "$T/$name.e" || {
     cat "$T/$name.e" >&2; exit 1; }
   timeout 60 aarch64/android/nan_cli --img "$T/$name.nan" --mem 16 \
     --steps 5000000 --serial > "$T/$name.out" 2> "$T/$name.err" || true

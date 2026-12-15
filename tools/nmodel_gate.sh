@@ -1,7 +1,7 @@
 #!/bin/sh
 # nmodel_gate.sh - RMSNorm + Q4/Q8 GEMV + deterministic sampler + tiny model.
 #
-# Builds src/tests/nmodel_test.nas with tools/nmk.awk and runs it on the
+# Builds src/tests/nmodel_test.nas with the NaN-native assembler and runs it on the
 # aarch64/android nan_cli NaN machine.  The image contains the real
 # src/lib/nmodel.nas + src/lib/nq4.nas; no C harness is linked.
 #
@@ -36,12 +36,12 @@ grep -q '0x87985AA5' src/tests/nmodel_test.nas || fail "no exact seed-2 sample"
 grep -q 'FEXP' src/lib/nmodel.nas || fail "no temperature exp"
 grep -q 'FSQRT' src/lib/nmodel.nas || fail "no RMSNorm sqrt"
 
-awk -f tools/nmk.awk -v CMD=emit -v LABELS="$T/labels" \
+sh tools/nasm0_nan.sh -v CMD=emit -v LABELS="$T/labels" \
   src/tests/nmodel_test.nas > "$T/t.nan" 2> "$T/emit.err" || {
     cat "$T/emit.err" >&2; fail "nmk emit"; }
 grep -q '^words ' "$T/emit.err" || fail "no word count"
 
-awk -f tools/nmk.awk -v CMD=check "$T/t.nan" 2> "$T/check.err" || {
+sh tools/nasm0_check.sh "$T/t.nan" 2> "$T/check.err" || {
   cat "$T/check.err" >&2; fail "nmk check"; }
 grep -q '^check: 0 mismatches$' "$T/check.err" || {
   cat "$T/check.err" >&2; fail "assembler round-trip"; }

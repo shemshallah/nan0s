@@ -53,11 +53,15 @@ if [ -f src/native/kan16_pae.sha256 ]; then
 fi
 
 echo "pae16_gate: guest=$PWD/src/tests/pae16_test.nas mem=${MEM}MiB"
-awk -f tools/nmk.awk -v CMD=emit src/tests/pae16_test.nas > "$T/test.nan"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/pae16_test.nas > "$T/test.nan"
 : > "$T/carts.txt"
-awk -f tools/mkimg.awk -v GOLD="$ASM/gold.nan" -v GUEST="$T/test.nan" \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$ASM/gold.nan" -v GUEST="$T/test.nan" \
   -v CARTS="$T/carts.txt" -v OUTB="$T/boot.bin" -v OUTG="$T/guest.bin" >/dev/null
 cat "$T/boot.bin" "$T/guest.bin" > "$T/pae16.img"
+psz=$(wc -c < "$T/pae16.img"); prem=$((psz % 512))
+[ "$prem" -eq 0 ] || dd if=/dev/zero bs=1 count=$((512 - prem)) >> "$T/pae16.img" 2>/dev/null
+sh tools/manifest_build.sh "$T/pae16.img" > "$T/man.out" 2> "$T/man.err" || {
+  cat "$T/man.err" >&2; echo "pae16_gate: FAIL (manifest)"; exit 1; }
 truncate -s 1474560 "$T/pae16.img" 2>/dev/null || \
   dd if=/dev/zero bs=1 count=$((1474560 - $(wc -c < "$T/pae16.img"))) >> "$T/pae16.img"
 

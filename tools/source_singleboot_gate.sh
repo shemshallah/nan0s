@@ -9,7 +9,7 @@
 # S5  the produced image boots independently and prints H + !A (small mode)
 #
 # Default: the 65,536-word addr_h gate guest, full S1-S5.
-# SOURCE_SINGLEBOOT_FULL=1: the 530,842-word gui_sched_boot product guest.
+# SOURCE_SINGLEBOOT_FULL=1: the 583,581-word gui_sched_boot product guest.
 #   This is the full-body scale gate; S5 is covered by the default gate and
 #   the separate direct builder gate because the product image enters the GUI.
 set -eu
@@ -25,7 +25,7 @@ fail() { echo "source_singleboot: FAIL: $*" >&2; exit 1; }
 FULL=${SOURCE_SINGLEBOOT_FULL:-0}
 if [ "$FULL" = 1 ]; then
   MAIN=src/gui/gui_sched_boot.nas
-  WANT_WORDS=530842
+  WANT_WORDS=583581
   GUEST_LBA=8192
   MASTER_MB=32
   RUN_LIMIT=${SOURCE_SINGLEBOOT_LIMIT:-1800}
@@ -76,7 +76,7 @@ grep -aq ";END words=$WANT_HEX .*err=00000000 .*mirror=00000000" "$T/ref.nan" ||
 echo "reference nhost: $WANT_WORDS words ($((t1 - t0))s)"
 
 echo "== S2/S3 reference: mkimg + native nansign =="
-gawk -f tools/mkimg.awk -v NOTOC=1 -v GOLD="$GOLD" -v GUEST="$T/ref.nan" \
+sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD="$GOLD" -v GUEST="$T/ref.nan" \
   -v CARTS=/dev/null -v OUTB="$T/rb" -v OUTG="$T/rg" 2> "$T/mk.err" ||
   { cat "$T/mk.err" >&2; fail "mkimg reference"; }
 cat "$T/rb" "$T/rg" > "$T/refbody.img"
@@ -162,5 +162,5 @@ if [ "$MODE" = small ]; then
   echo "source_singleboot: PASS (S0 pre-staged; S1 nhost $WANT_WORDS words; S2 pack; S3 sign; S4 manifest exact; S5 boot)"
 else
   echo "S5: covered by the small-guest gate and the direct builder gate (product GUI image)"
-  echo "source_singleboot: PASS (full 530,842-word S1-S4; signed 4,313,088-byte product image exact)"
+  echo "source_singleboot: PASS (full 583,581-word S1-S4; signed 4,313,088-byte product image exact)"
 fi

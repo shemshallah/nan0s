@@ -316,6 +316,23 @@ void mem64_main(uint64_t root, uint32_t levels) {
   volatile uint32_t *hi = (volatile uint32_t *)(uintptr_t)(dm + 0x10000);
   if (*id != *hi) fail(40);
 
+#ifdef MEM64_HIGH_PA
+  /* Map and access a real page above 1 GiB.  Requires QEMU -m >= 1536M. */
+  uint64_t va_hi = 0x0000530000000000ULL;
+  uint64_t pa_hi = MEM64_HIGH_PA;
+  if (mem64_map(&m, va_hi, pa_hi, 2ULL << 20, PTE_RW | PTE_NX, MEM64_2M))
+    fail(60);
+  if (check_walk(&m, va_hi + 0x123000ULL, pa_hi + 0x123000ULL, 2ULL << 20))
+    fail(61);
+  flush_tlb(&m);
+  volatile uint64_t *hp = (volatile uint64_t *)(uintptr_t)(va_hi + 0x123000ULL);
+  *hp = 0x123456789ABCDEF0ULL;
+  if (*hp != 0x123456789ABCDEF0ULL) fail(62);
+  serial_puts("MEM64 HIGH OK PA=");
+  put_hex64(pa_hi);
+  serial_putc('\n');
+#endif
+
   /* Reject the first physical byte past MAXPHYADDR. */
   if (mem64_map(&m, 0x0000600000000000ULL, maxphys, 1ULL << 30,
                 PTE_RW | PTE_NX, MEM64_AUTO) == 0) fail(50);

@@ -7,7 +7,7 @@ set -e; cd "$(dirname "$0")/.."; export LC_ALL=C
 T="${TMPDIR:-/tmp}/f64parse.$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
 CLI=aarch64/android/nan_cli; [ -x $CLI ] || (cd aarch64/android && make -s nan_cli)
 for t in f64_parse_stress f64_parse_test f64_parse_end_test; do
-  awk -f tools/nmk.awk -v CMD=emit "src/tests/$t.nas" > "$T/$t.nan" 2>"$T/$t.err" || {
+  sh tools/nasm0_nan.sh -v CMD=emit "src/tests/$t.nas" > "$T/$t.nan" 2>"$T/$t.err" || {
     echo "f64_parse: FAIL (assemble $t)"; cat "$T/$t.err"; exit 1; }
   "$CLI" --img "$T/$t.nan" --steps 200000000 --serial > "$T/$t.out" 2>"$T/$t.err" || true
   if ! grep -qx 'PASS' "$T/$t.out"; then
