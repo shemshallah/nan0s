@@ -1725,6 +1725,22 @@ conditions (which fail for always-right at step 527).
 - `embed_lic_eventually_both_vms_halted_numconds_uncond` — the
   existence form of the unconditional numeric discharge.
 
+## Exact forward-clock simulation while running (kernel-checked)
+
+`lic_forward_clock_encode_run_running`
+(`MinskyLeftInfiniteClockRun.v`): while the source has not halted
+and every lookup hits with `left_infinite_right_blocked = false`,
+the zipper run for `n` source steps lands exactly on the encoding
+of the resulting source configuration:
+
+`run (lic_forward_clock rows n lo c) (encode_or_halt c)
+ = lic_q5_encode lo (lic_lift_cfg (left_infinite_run n rows c)) …`.
+
+This is the boundary-value half of the lic_head-wander bridge
+(Track B1 in `formal/UNIVERSALITY_PLAN.md`); the remaining pieces
+are the left-length formula for encodings (interior excursion
+bound B2) and the `N`-tape parameterization (Track A).
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
