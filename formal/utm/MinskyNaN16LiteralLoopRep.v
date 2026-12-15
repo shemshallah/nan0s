@@ -4106,7 +4106,7 @@ Proof.
   intros lo c rows tail.
   unfold lic_q5_encode, book_q5_raw.
   rewrite cfg_ml_left_length.
-  rewrite !app_length, !rev_length, !map_length.
+  rewrite !app_length, !rev_length, !app_length, !map_length.
   cbn [Datatypes.length].
   rewrite rev_length.
   lia.
