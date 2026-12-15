@@ -3655,7 +3655,8 @@ Lemma embed_head_bounds_of_lenbounds :
      Z.of_nat (Datatypes.length (t_left (c_tape (run i cfg)))) -
      Z.of_nat (left_empty_count i cfg) + Z.of_nat Kw)%Z ->
     (Z.of_nat (Datatypes.length (t_left (c_tape (run i cfg)))) -
-     Z.of_nat (left_empty_count i cfg) + Z.of_nat Kw <= 254)%Z ->
+     Z.of_nat (left_empty_count i cfg) + Z.of_nat Kw <=
+     254 + Z.of_nat (Datatypes.length (t_left (c_tape cfg))))%Z ->
     0 < head_of (address_run i address_step_indexed
         (embed_config cfg 0)) Kw /\
     head_of (address_run i address_step_indexed
@@ -3692,7 +3693,9 @@ Theorem embed_both_vms_halted_of_lenbounds :
       (Z.of_nat (Datatypes.length
           (t_left (c_tape (run i (lic_native_init rows c0 Kw))))) -
        Z.of_nat (left_empty_count i (lic_native_init rows c0 Kw)) +
-       Z.of_nat Kw <= 254)%Z) ->
+       Z.of_nat Kw <=
+       254 + Z.of_nat (Datatypes.length
+          (t_left (c_tape (lic_native_init rows c0 Kw)))))%Z) ->
     nan16_vm_halted
       (vm_run m
         (vm_of_lp_loop_init (embed_config (lic_native_init rows c0 Kw) 0)
@@ -3737,7 +3740,9 @@ Theorem embed_lic_eventually_both_vms_halted_lenbounds :
         (Z.of_nat (Datatypes.length
             (t_left (c_tape (run i (lic_native_init rows c0 Kw))))) -
          Z.of_nat (left_empty_count i (lic_native_init rows c0 Kw)) +
-         Z.of_nat Kw <= 254)%Z)) ->
+         Z.of_nat Kw <=
+         254 + Z.of_nat (Datatypes.length
+            (t_left (c_tape (lic_native_init rows c0 Kw)))))%Z)) ->
     exists Kw m,
       (m <= Kw)%nat /\
       nan16_vm_halted
@@ -3761,3 +3766,25 @@ Proof.
 Qed.
 
 Print Assumptions embed_lic_eventually_both_vms_halted_lenbounds.
+
+(** ** Bound on left-empty moves *)
+
+Lemma left_empty_count_le :
+  forall i cfg, (left_empty_count i cfg <= i)%nat.
+Proof.
+  induction i as [|i IH]; intros cfg.
+  - cbn [left_empty_count]. lia.
+  - pose proof (IH (step cfg)) as HIH.
+    cbn [left_empty_count].
+    destruct (c_halted cfg) eqn:Eh.
+    + change (0 <= S i)%nat. lia.
+    + destruct (find_entry (c_state cfg) (read (c_tape cfg))) as [e|] eqn:Ef.
+      * change ((if (Datatypes.length (t_left (c_tape cfg)) =? 0)%nat &&
+                    (e_move e =? (-1))%Z then 1%nat else 0%nat) +
+                left_empty_count i (step cfg) <= S i)%nat.
+        destruct ((Datatypes.length (t_left (c_tape cfg)) =? 0)%nat &&
+                    (e_move e =? (-1))%Z); lia.
+      * change (left_empty_count i (step cfg) <= S i)%nat. lia.
+Qed.
+
+Print Assumptions left_empty_count_le.
