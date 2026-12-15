@@ -1738,8 +1738,15 @@ of the resulting source configuration:
 
 This is the boundary-value half of the lic_head-wander bridge
 (Track B1 in `formal/UNIVERSALITY_PLAN.md`); the remaining pieces
-are the left-length formula for encodings (interior excursion
-bound B2) and the `N`-tape parameterization (Track A).
+are the interior excursion bound (B2b) and the `N`-tape
+parameterization (Track A).
+
+- `cfg_ml_left_length`, `lic_q5_encode_left_length`,
+  `lic_q5_encode_left_length_Z` — left length of encodings:
+  `len(left(lic_q5_encode lo c rows tail)) =
+  len(raw_buf c) + len(lic_state c) + len(raw_ptape_prefix c lo) + 2`,
+  and in `Z`, under `lic_head c <= lic_R c` and `lo < lic_head c`,
+  `len(lic_state c) + (lic_R c - lic_head c) + (lic_head c - lo) + 1`.
 
 ## Remaining work
 
