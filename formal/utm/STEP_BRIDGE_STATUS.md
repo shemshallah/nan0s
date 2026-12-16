@@ -1746,7 +1746,12 @@ parameterization (Track A).
   `len(left(lic_q5_encode lo c rows tail)) =
   len(raw_buf c) + len(lic_state c) + len(raw_ptape_prefix c lo) + 2`,
   and in `Z`, under `lic_head c <= lic_R c` and `lo < lic_head c`,
-  `len(lic_state c) + (lic_R c - lic_head c) + (lic_head c - lo) + 1`.
+  `len(lic_state c) + (lic_R c - lic_head c) + (lic_head c - lo) + 1`;
+- `restore_clock_length_eq`, `book_return_rail_raw_length`,
+  `book_q12_perform_right_clock_raw_eq`,
+  `book_q13_perform_left_clock_raw_eq` — perform-clock length
+  formulas (first slice of the interior excursion bound B2b;
+  locate-clock components remain).
 
 ## Remaining work
 
