@@ -1531,8 +1531,9 @@ Lemma book_marked_prefix_length :
 Proof.
   induction rows as [|r rest IH].
   - reflexivity.
-  - cbn [book_marked_prefix length book_rows_weight].
-    rewrite book_marked_row_length, IH. lia.
+  - cbn [book_marked_prefix book_rows_weight].
+    rewrite app_length. cbn [length].
+    rewrite book_marked_row_length, IH. cbn [length]. lia.
 Qed.
 
 Lemma book_marked_prefix_app :
