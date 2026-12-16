@@ -1859,7 +1859,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       access while non-friends keep error-88 diagnostics; gated by
       `ncc_cpp_friend_gate`.
 - [x] C++ placement new: scalar and class in-place construction
-      (`new (ptr) T`, `new (ptr) T(args)`) without allocation; gated by
-      `ncc_cpp_placement_gate`.
+      (`new (ptr) T`, `new (ptr) T(args)`, `new (ptr) T[n]`) without
+      allocation; gated by `ncc_cpp_placement_gate`.
 - [ ] C++ class semantics remaining: inheritance/virtual dispatch, member
       pointers, templates, STL subset and the conformance suite.

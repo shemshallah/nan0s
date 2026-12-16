@@ -1,7 +1,7 @@
 #!/bin/sh
 # ncc_cpp_placement_gate.sh - placement new for scalar and class types:
-#  new (buf) int(init), new (buf) int, new (buf) P, new (buf) P(args);
-#  regular new/delete still works.
+#  new (buf) int(init), new (buf) int, new (buf) P, new (buf) P(args),
+#  placement scalar/class arrays new (buf) T[n]; regular new/delete still works.
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -25,7 +25,7 @@ sed -e 's/^\[nan_cli\].*$//' -e '/^$/d' "$T/out" > "$T/got"
 cmp -s "$T/got" src/tests/ncc_cpp_placement.expected || {
   echo "ncc_cpp_placement: FAIL"; diff -u src/tests/ncc_cpp_placement.expected "$T/got" | head -30
   tail -2 "$T/err"; exit 1; }
-echo "ncc_cpp_placement: PASS positive (scalar/class placement new)"
+echo "ncc_cpp_placement: PASS positive (scalar/class placement new/array)"
 if command -v qemu-system-x86_64 >/dev/null 2>&1; then
   sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
     -v GUEST="$T/a.nan" -v CARTS=/dev/null -v OUTB="$T/b" -v OUTG="$T/g" \

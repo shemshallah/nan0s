@@ -54,10 +54,11 @@ order for the rest of the P1 C++17 track.
   runtime default-constructor loop, and `delete[]` reads the cookie and runs
   a reverse destructor loop before freeing the raw block.  Local arrays of
   class type unroll their default constructor/destructor loops (constant
-  bound).  Placement `new` (`new (ptr) T`, `new (ptr) T(args)` for scalar
-  and class types; `tools/ncc_cpp_placement_gate.sh`) constructs in place
-  and returns the placement pointer without allocating; placement array
-  forms remain.
+  bound).  Placement `new` (`new (ptr) T`, `new (ptr) T(args)`,
+  `new (ptr) T[n]` for scalar and class types;
+  `tools/ncc_cpp_placement_gate.sh`) constructs in place and returns the
+  placement pointer without allocating; placement class arrays run a
+  runtime default-constructor loop.
 - **In-class and out-of-line member functions and `this`**
   (`tools/ncc_cpp_method_gate.sh`): methods are registered under a
   mangled `M<type>_<name>` symbol with a hidden first parameter `this`

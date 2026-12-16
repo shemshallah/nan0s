@@ -16589,6 +16589,10 @@ CALL @pu_new_malloc
 JMP @pu_new_type
 pu_place:
 ; placement new: target pointer pair is already on the eval stack
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pu_place_arr
 LD r1,r0,#W_NEWTY
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
@@ -16625,6 +16629,49 @@ LA r1,#I_CALL
 CALL @ir_emit
 LA r1,#I_POP
 CALL @ir_op
+JMP @pu_new_type
+pu_place_arr:
+; placement array: evaluate the bound (for side effects) and construct
+; class elements in place with their default constructor if present.
+CALL @p_adv
+LA r1,#I_DUP2
+CALL @ir_op
+LA r1,#I_POP
+CALL @ir_op
+CALL @arr_temp
+ST r1,r0,#W_ARR_OP
+LD r1,r0,#W_ARR_OP
+CALL @art_st_off
+CALL @p_assign
+CALL @p_emit_rv
+CALL @arr_temp
+ST r1,r0,#W_ARR_ON
+LD r1,r0,#W_ARR_ON
+CALL @art_st_off
+MOVI r1,#P_RBRACK
+MOVI r2,10
+CALL @p_expect_p
+LD r1,r0,#W_NEWTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pu_place_arr_done
+ST r0,r0,#W_ARR_HDR
+LD r1,r0,#W_NEWTY
+CALL @ty_size
+ST r1,r0,#W_ARR_ESZ
+LD r1,r0,#W_NEWTY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+ST r1,r0,#W_ARR_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pu_place_arr_done
+CALL @arr_emit_ctor_loop
+pu_place_arr_done:
 JMP @pu_new_type
 pu_place_scalar:
 MOVI r1,#P_LPAREN
