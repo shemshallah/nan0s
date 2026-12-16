@@ -1954,7 +1954,7 @@ Proof.
        map match_mark (br_action hit))
       (map match_mark (br_action hit)) <=
       2 * (P + 2 * M + 1) + 2 * M + 4).
-  { rewrite direction_clock_eq, !app_length, !map_length.
+  { rewrite direction_clock_eq, !app_length, !map_length, !app_length.
     rewrite book_cycle_region_length. cbn [length]. lia. }
   apply Nat.add_le_mono; [lia|].
   apply Nat.add_le_mono; [exact Hfail|].
