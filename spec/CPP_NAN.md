@@ -55,7 +55,12 @@ order for the rest of the P1 C++17 track.
   work when written as the first mem-initializer in either `Base(args)` or
   `Base{args}` form, constructing the base before derived member defaults
   and members (inline constructors also skip braced mem-initializers during
-  deferral).  Limits: private/protected base-specifier semantics, base
+  deferral).  Base-specifier access is enforced for inherited data/method
+  lookup (`tools/ncc_cpp_baseacc_gate.sh`): public, protected and private
+  inheritance compose across multi-level chains, `class` defaults to
+  private and `struct` to public base inheritance, and protected/private
+  member/method accesses are checked against the effective owner class.
+  Limits: base pointer/reference conversion access restrictions, base
   initializers placed after a derived member initializer, multiple
   inheritance and virtual dispatch remain for later slices.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
@@ -213,7 +218,7 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: move special members, virtual dispatch and multiple
-   inheritance, private/protected base specifiers, member-function-pointer
+   inheritance, base conversion access checks, member-function-pointer
    overload disambiguation/static methods and user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU

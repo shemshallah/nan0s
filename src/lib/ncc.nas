@@ -1297,6 +1297,12 @@
 .equ W_MF_RET      0xF0EDF  ; method return type
 .equ W_MF_FTYPE    0xF0EE0  ; method function type
 .equ W_MF_I        0xF0EE1  ; method param loop index
+.equ W_BASE_ACCESS  0xF0EE2  ; current class base access specifier
+.equ W_MT_LOOKUP    0xF0EE3  ; mt_lookup original lookup type
+.equ W_EA_PACK      0xF0EE4  ; effective access packed result
+.equ W_EA_LVL       0xF0EE5  ; effective access level
+.equ W_EA_OWN       0xF0EE6  ; effective access owner class
+.equ W_EA_EDGE      0xF0EE7  ; current inheritance edge access
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -6047,6 +6053,8 @@ ST r1,r0,#W_STRUCTKIND
 ST r0,r0,#W_STRUCTID
 ST r0,r0,#W_STAG
 ST r0,r0,#W_BASE_TYPE
+LD r1,r0,#W_TMPCLASS
+ST r1,r0,#W_BASE_ACCESS
 CALL @p_adv
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -6077,14 +6085,24 @@ JMP[NE] @pss_base_ty
 LD r1,r0,#W_TKA+1
 MOVI r3,#KW_PUBLIC
 CMP r1,r3
-JMP[EQ] @pss_base_acc
+JMP[EQ] @pss_base_pub
 MOVI r3,#KW_PRIVATE
 CMP r1,r3
-JMP[EQ] @pss_base_acc
+JMP[EQ] @pss_base_priv
 MOVI r3,#KW_PROTECTED
 CMP r1,r3
 JMP[NE] @pss_base_ty
-pss_base_acc:
+MOVI r2,2
+ST r2,r0,#W_BASE_ACCESS
+CALL @p_adv
+JMP @pss_base_ty
+pss_base_pub:
+ST r0,r0,#W_BASE_ACCESS
+CALL @p_adv
+JMP @pss_base_ty
+pss_base_priv:
+MOVI r2,1
+ST r2,r0,#W_BASE_ACCESS
 CALL @p_adv
 pss_base_ty:
 LD r1,r0,#W_TKA
@@ -6193,6 +6211,8 @@ LA r3,#NCC_TYPEB
 ADD r2,r2,r3
 LD r1,r0,#W_BASE_TYPE
 ST r1,r2,#TY_BASE
+LD r1,r0,#W_BASE_ACCESS
+ST r1,r2,#TY_SIGN
 LD r1,r0,#W_BASE_TYPE
 CALL @ty_size
 ST r1,r0,#W_SSIZE
@@ -7111,29 +7131,35 @@ LD r3,r0,#W_TKA+3
 CALL @sym_name_eq
 CMP r1,r0
 JMP[EQ] @pml_next
-; access control: public always; private/protected need same declaring
-; class, declaring-class friendship, or protected via derivation
+; access control: compose base inheritance specifiers with member access
 LD r1,r0,#W_TY_TMP
 CALL @sym_entry
-LD r2,r1,#SY_CLS
+LD r3,r1,#SY_CLS
+LD r1,r0,#W_ML_TY
+LD r2,r0,#W_ML_SCAN
+CALL @effective_member_access
+ST r1,r0,#W_EA_PACK
+SHR r2,r1,24
 CMP r2,r0
 JMP[EQ] @pml_acc_ok
-LD r2,r0,#W_ML_SCAN
-LD r3,r0,#W_CURTHIS
+ST r2,r0,#W_EA_LVL
+LA r3,0xFFFFFF
+BOOL.8 r1,r1,r3
+ST r1,r0,#W_EA_OWN
+LD r2,r0,#W_CURTHIS
+LD r3,r0,#W_EA_OWN
 CMP r2,r3
 JMP[EQ] @pml_acc_ok
-LD r1,r0,#W_ML_SCAN
+LD r1,r0,#W_EA_OWN
 CALL @friend_allowed
 CMP r1,r0
 JMP[NE] @pml_acc_ok
-LD r1,r0,#W_TY_TMP
-CALL @sym_entry
-LD r2,r1,#SY_CLS
-MOVI r3,2
-CMP r2,r3
+LD r1,r0,#W_EA_LVL
+MOVI r2,2
+CMP r1,r2
 JMP[NE] @pml_acc_bad
 LD r1,r0,#W_CURTHIS
-LD r2,r0,#W_ML_SCAN
+LD r2,r0,#W_EA_OWN
 CALL @class_derives_from
 CMP r1,r0
 JMP[NE] @pml_acc_ok
@@ -14953,6 +14979,104 @@ ST r1,r4,3
 ADD r2,r2,r13
 ST r2,r0,#W_FRIEND_N
 fad_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; effective_member_access: r1=lookup class L, r2=declaring class C,
+; r3=original member access (0 public, 1 private, 2 protected) ->
+; r1=packed ((level << 24) | owner class type).  Composes the base access
+; specifiers along the L..C inheritance path; a private edge turns public/
+; protected members into private members of the derived class.
+effective_member_access:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @ema_recurse
+; base case: original access, owner declaring class
+ADDI r3,r14,-1
+LD r1,r3,0
+SHL r1,r1,24
+ADDI r3,r14,-2
+LD r2,r3,0
+LA r3,0xFFFFFF
+BOOL.8 r2,r2,r3
+BOOL.14 r1,r1,r2
+JMP @ema_d
+ema_recurse:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-2
+LD r2,r3,0
+ADDI r3,r14,-1
+LD r3,r3,0
+CALL @effective_member_access
+ST r1,r0,#W_EA_PACK
+SHR r2,r1,24
+ST r2,r0,#W_EA_LVL
+LA r3,0xFFFFFF
+BOOL.8 r1,r1,r3
+ST r1,r0,#W_EA_OWN
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_sign
+ST r1,r0,#W_EA_EDGE
+LD r1,r0,#W_EA_LVL
+CMP r1,r0
+JMP[NE] @ema_notpub
+; public member of base: apply this inheritance edge
+LD r2,r0,#W_EA_EDGE
+CMP r2,r0
+JMP[NE] @ema_edge_restrict
+MOVI r1,0
+ST r1,r0,#W_EA_LVL
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_EA_OWN
+JMP @ema_pack
+ema_edge_restrict:
+ST r2,r0,#W_EA_LVL
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_EA_OWN
+JMP @ema_pack
+ema_notpub:
+LD r1,r0,#W_EA_LVL
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @ema_pack
+; protected member of base: private edge makes it private of L
+LD r2,r0,#W_EA_EDGE
+CMP r2,r0
+JMP[EQ] @ema_pack
+MOVI r1,2
+CMP r2,r1
+JMP[EQ] @ema_pack
+MOVI r1,1
+ST r1,r0,#W_EA_LVL
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_EA_OWN
+ema_pack:
+LD r1,r0,#W_EA_LVL
+SHL r1,r1,24
+LD r2,r0,#W_EA_OWN
+BOOL.14 r1,r1,r2
+ema_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -28522,6 +28646,7 @@ ADD r14,r14,r13
 ST r1,r0,#W_MT_TYID
 ST r0,r0,#W_MT_STATIC
 ST r1,r0,#W_MT_SCAN
+ST r1,r0,#W_MT_LOOKUP
 mtl_scan:
 LD r1,r0,#W_MT_SCAN
 ST r1,r0,#W_MT_TYID
@@ -28554,29 +28679,35 @@ JMP[EQ] @mtl_not_static
 MOVI r2,1
 ST r2,r0,#W_MT_STATIC
 mtl_not_static:
-; method access: public, same declaring class, declaring-class friend,
-; or protected accessible from a derived class
+; method access: compose base inheritance specifiers with method access
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
-LD r2,r1,#SY_CLS
+LD r3,r1,#SY_CLS
+LD r1,r0,#W_MT_LOOKUP
+LD r2,r0,#W_MT_SCAN
+CALL @effective_member_access
+ST r1,r0,#W_EA_PACK
+SHR r2,r1,24
 CMP r2,r0
 JMP[EQ] @mtl_acc_ok
-LD r2,r0,#W_MT_SCAN
-LD r3,r0,#W_CURTHIS
+ST r2,r0,#W_EA_LVL
+LA r3,0xFFFFFF
+BOOL.8 r1,r1,r3
+ST r1,r0,#W_EA_OWN
+LD r2,r0,#W_CURTHIS
+LD r3,r0,#W_EA_OWN
 CMP r2,r3
 JMP[EQ] @mtl_acc_ok
-LD r1,r0,#W_MT_SCAN
+LD r1,r0,#W_EA_OWN
 CALL @friend_allowed
 CMP r1,r0
 JMP[NE] @mtl_acc_ok
-LD r1,r0,#W_MT_SYM
-CALL @sym_entry
-LD r2,r1,#SY_CLS
-MOVI r3,2
-CMP r2,r3
+LD r1,r0,#W_EA_LVL
+MOVI r2,2
+CMP r1,r2
 JMP[NE] @mtl_acc_bad
 LD r1,r0,#W_CURTHIS
-LD r2,r0,#W_MT_SCAN
+LD r2,r0,#W_EA_OWN
 CALL @class_derives_from
 CMP r1,r0
 JMP[NE] @mtl_acc_ok
