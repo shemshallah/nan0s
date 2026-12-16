@@ -1566,7 +1566,7 @@ Lemma book_mismatch_scan_gen_length :
     2 * length good + 3.
 Proof.
   intros b good restbits row1_rest action1 dir1 done.
-  unfold book_mismatch_scan_gen.
+  unfold book_mismatch_scan_gen. cbn zeta.
   rewrite !app_length. cbn [length].
   rewrite !app_length. cbn [length].
   rewrite !rev_length, !map_length. lia.
