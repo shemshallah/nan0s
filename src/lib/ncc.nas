@@ -1262,8 +1262,17 @@
 .equ W_MP_OFF      0xF0EB1  ; member-pointer member offset/address
 .equ W_MP_MEMTY    0xF0EB2  ; member-pointer member type
 .equ W_MP_AW       0xF0EB3  ; saved lvalue address words across .* RHS
+.equ W_FR_RET      0xF0EC0  ; friend function return type
+.equ W_FR_HASBODY  0xF0EC1  ; friend function inline definition flag
+.equ W_FR_RECADDR  0xF0EC2  ; friend definition record address
+.equ W_FRDEF_N     0xF0EC3  ; deferred inline friend definitions count
+.equ W_FRDEF_I     0xF0EC4  ; deferred inline friend replay index
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
+.equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
+.equ NCC_FRDEFMAX   16
+.equ NCC_FRSOUT     2048600  ; outer parser snapshot across friend replay
+.equ NCC_FRSAVE     2048800  ; saved parser globals across friend replay
 .equ NCC_DEFINIT    2100000  ; 128 default-init expression snapshots x 160 words
 .equ NCC_DEFINITMAX 128
 .equ NCC_DI_SAVE    2121000  ; outer parser snapshot across default-init replay
@@ -2191,6 +2200,8 @@ LA r1,0xFFFFFFFF
 ST r1,r0,#W_SNLIM
 ST r0,r0,#W_Q2DEPTH
 ST r0,r0,#W_FUNCSYM
+ST r0,r0,#W_FRIEND_N
+ST r0,r0,#W_FRDEF_N
 ST r0,r0,#W_LOOPN
 ST r0,r0,#W_SCOPEID
 MOVI r1,1
@@ -6669,15 +6680,21 @@ SUB r14,r14,r13
 ST r0,r0,#W_ACCESS
 pssf_done:
 ; outermost class complete: replay deferred inline method definitions so
-; their bodies see every member and method declaration in the class
+; their bodies see every member and method declaration in the class, then
+; replay deferred inline friend definitions
 LD r1,r0,#W_SSDEPTH
 CMP r1,r0
 JMP[NE] @pssf_no_replay
 LD r1,r0,#W_DEFER_N
 CMP r1,r0
-JMP[EQ] @pssf_no_replay
+JMP[EQ] @pssf_chk_frd
 LD r1,r0,#W_STRUCTID
 CALL @defer_replay
+pssf_chk_frd:
+LD r1,r0,#W_FRDEF_N
+CMP r1,r0
+JMP[EQ] @pssf_no_replay
+CALL @friend_replay
 pssf_no_replay:
 LD r1,r0,#W_STRUCTID
 JMP @pss_d
@@ -26240,9 +26257,70 @@ MOVI r1,#P_SEMI
 MOVI r2,24
 CALL @p_expect_p
 JMP @pfd_d
+; friend_func_has_body: current token is a function name identifier ->
+; r1=1 when the matching parameter list is followed by '{'.
+friend_func_has_body:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_lex_save
+CALL @p_adv
+ST r0,r0,#W_FR_HASBODY
+ST r0,r0,#W_FRDEF_I
+ffhb_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ffhb_next
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @ffhb_inc
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[EQ] @ffhb_dec
+JMP @ffhb_next
+ffhb_inc:
+LD r1,r0,#W_FRDEF_I
+ADD r1,r1,r13
+ST r1,r0,#W_FRDEF_I
+JMP @ffhb_next
+ffhb_dec:
+LD r1,r0,#W_FRDEF_I
+SUB r1,r1,r13
+ST r1,r0,#W_FRDEF_I
+CMP r1,r0
+JMP[NE] @ffhb_next
+; consumed matching ')': advance to following token and check '{'
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ffhb_done
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @ffhb_done
+MOVI r1,1
+ST r1,r0,#W_FR_HASBODY
+JMP @ffhb_done
+ffhb_next:
+LD r1,r0,#W_TKA
+MOVI r2,#K_EOF
+CMP r1,r2
+JMP[EQ] @ffhb_done
+CALL @p_adv
+JMP @ffhb_l
+ffhb_done:
+CALL @p_lex_restore
+LD r1,r0,#W_FR_HASBODY
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 pfd_func:
 CALL @p_typespec
 CALL @p_ptr_suffix
+ST r1,r0,#W_FR_RET
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -26254,30 +26332,175 @@ MOVI r1,1
 LD r2,r0,#W_TKA+2
 LD r3,r0,#W_TKA+3
 CALL @friend_add
-CALL @p_adv
-; skip the parameter list to the terminating semicolon
-pfd_skip_l:
-LD r1,r0,#W_TKA
-MOVI r2,#K_PUNCT
+CALL @friend_func_has_body
+ST r1,r0,#W_FR_HASBODY
+CMP r1,r0
+JMP[EQ] @pfd_func_proto
+; inline friend definition: snapshot at name token for deferred body replay
+LD r1,r0,#W_FRDEF_N
+MOVI r2,#NCC_FRDEFMAX
 CMP r1,r2
-JMP[NE] @pfd_skip_chk
-LD r1,r0,#W_TKA+1
-MOVI r2,#P_SEMI
-CMP r1,r2
-JMP[NE] @pfd_skip_chk
-CALL @p_adv
-JMP @pfd_d
-pfd_skip_chk:
-LD r1,r0,#W_TKA
-MOVI r2,#K_EOF
-CMP r1,r2
-JMP[EQ] @pfd_bad
-CALL @p_adv
-JMP @pfd_skip_l
-pfd_bad:
-MOVI r1,23
+JMP[LT] @pfd_fr_room
+MOVI r1,27
 CALL @p_err
+pfd_fr_room:
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_FRDEF
+ADD r2,r3,r2
+ST r2,r0,#W_FR_RECADDR
+ADD r1,r1,r13
+ST r1,r0,#W_FRDEF_N
+LD r1,r0,#W_FR_RECADDR
+CALL @snap_save
+LD r2,r0,#W_FR_RECADDR
+LD r1,r0,#W_FR_RET
+ST r1,r2,149
+pfd_func_proto:
+ST r0,r0,#W_METHODTYPE
+ST r0,r0,#W_NO_THIS
+ST r0,r0,#W_PRESET_SYM
+MOVI r1,1
+ST r1,r0,#W_DEFER_SIG
+LD r1,r0,#W_FR_RET
+CALL @p_func
+ST r0,r0,#W_DEFER_SIG
+LD r1,r0,#W_FR_HASBODY
+CMP r1,r0
+JMP[EQ] @pfd_d
+LD r2,r0,#W_FR_RECADDR
+LD r1,r0,#W_LASTFUNC
+ST r1,r2,151
+JMP @pfd_d
 pfd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; friend_replay: replay deferred inline friend definitions after the class
+; completes (and after method defer_replay registered/emitted members).
+friend_replay:
+ST r15,r14,0
+ADD r14,r14,r13
+LA r1,#NCC_FRSOUT
+CALL @snap_save
+LA r3,#NCC_FRSAVE
+LD r2,r0,#W_STRUCTID
+ST r2,r3,0
+LD r2,r0,#W_ACCESS
+ST r2,r3,1
+LD r2,r0,#W_SSPKIND
+ST r2,r3,2
+LD r2,r0,#W_MEMBP
+ST r2,r3,3
+LD r2,r0,#W_SMEM
+ST r2,r3,4
+LD r2,r0,#W_SNMEM
+ST r2,r3,5
+LD r2,r0,#W_SDOWN
+ST r2,r3,6
+LD r2,r0,#W_SSIZE
+ST r2,r3,7
+LD r2,r0,#W_SALIGN
+ST r2,r3,8
+LD r2,r0,#W_STRUCTKIND
+ST r2,r3,9
+LD r2,r0,#W_SCLASS
+ST r2,r3,10
+LD r2,r0,#W_ANON_OFF
+ST r2,r3,11
+LD r2,r0,#W_SCOPEID
+ST r2,r3,12
+LD r2,r0,#W_NEXTSCOPE
+ST r2,r3,13
+LD r2,r0,#W_LOCALB
+ST r2,r3,14
+LD r2,r0,#W_FRAMEB
+ST r2,r3,15
+LD r2,r0,#W_LOOPN
+ST r2,r3,16
+LD r2,r0,#W_GOTO_N
+ST r2,r3,17
+LD r2,r0,#W_CURTHIS
+ST r2,r3,18
+LD r2,r0,#W_FUNCSYM
+ST r2,r3,19
+ST r0,r0,#W_FRDEF_I
+frr_l:
+LD r1,r0,#W_FRDEF_I
+LD r2,r0,#W_FRDEF_N
+CMP r1,r2
+JMP[GE] @frr_done
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_FRDEF
+ADD r2,r3,r2
+ST r2,r0,#W_FR_RECADDR
+ADD r1,r2,r0
+CALL @snap_restore
+LD r2,r0,#W_FR_RECADDR
+LD r1,r2,151
+ST r1,r0,#W_PRESET_SYM
+ST r0,r0,#W_METHODTYPE
+ST r0,r0,#W_NO_THIS
+ST r0,r0,#W_DEFER_SIG
+ST r0,r0,#W_FORCENEW
+LD r1,r2,149
+CALL @p_func
+LD r1,r0,#W_FRDEF_I
+ADD r1,r1,r13
+ST r1,r0,#W_FRDEF_I
+JMP @frr_l
+frr_done:
+LA r1,#NCC_FRSOUT
+CALL @snap_restore
+LA r3,#NCC_FRSAVE
+LD r2,r3,0
+ST r2,r0,#W_STRUCTID
+LD r2,r3,1
+ST r2,r0,#W_ACCESS
+LD r2,r3,2
+ST r2,r0,#W_SSPKIND
+LD r2,r3,3
+ST r2,r0,#W_MEMBP
+LD r2,r3,4
+ST r2,r0,#W_SMEM
+LD r2,r3,5
+ST r2,r0,#W_SNMEM
+LD r2,r3,6
+ST r2,r0,#W_SDOWN
+LD r2,r3,7
+ST r2,r0,#W_SSIZE
+LD r2,r3,8
+ST r2,r0,#W_SALIGN
+LD r2,r3,9
+ST r2,r0,#W_STRUCTKIND
+LD r2,r3,10
+ST r2,r0,#W_SCLASS
+LD r2,r3,11
+ST r2,r0,#W_ANON_OFF
+LD r2,r3,12
+ST r2,r0,#W_SCOPEID
+LD r2,r3,13
+ST r2,r0,#W_NEXTSCOPE
+LD r2,r3,14
+ST r2,r0,#W_LOCALB
+LD r2,r3,15
+ST r2,r0,#W_FRAMEB
+LD r2,r3,16
+ST r2,r0,#W_LOOPN
+LD r2,r3,17
+ST r2,r0,#W_GOTO_N
+LD r2,r3,18
+ST r2,r0,#W_CURTHIS
+LD r2,r3,19
+ST r2,r0,#W_FUNCSYM
+ST r0,r0,#W_FRDEF_N
+ST r0,r0,#W_PRESET_SYM
+ST r0,r0,#W_DEFER_SIG
+ST r0,r0,#W_FORCENEW
 SUB r14,r14,r13
 LD r15,r14,0
 RET

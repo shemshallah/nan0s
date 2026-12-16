@@ -170,10 +170,12 @@ order for the rest of the P1 C++17 track.
   and `friend Ret f(args);` declarations grant the named class or free
   function access to the granting class's private/protected data members,
   member and static methods, static data members and constructors.
-  Non-friends are still rejected with error 88 (`!C0058`); friend
-  declarations do not introduce an ordinary namespace-scope name for the
-  friend function (declare/define it at namespace scope as usual), and
-  inline friend function definitions and friend templates remain.
+  Non-friends are still rejected with error 88 (`!C0058`).  Friend
+  function declarations register ordinary prototypes, and inline friend
+  function definitions (`friend Ret f(args) { ... }`) are parsed and
+  replayed after the class completes so they can access private members and
+  methods declared later in the class.  Friend templates remain
+  unsupported.
 - **Alternative operator tokens and cast spellings**
   (`tools/ncc_cpp_ops_gate.sh`): `and or not not_eq bitand bitor xor compl`
   are lexer-level aliases of the corresponding punctuators, and
