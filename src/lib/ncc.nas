@@ -1402,6 +1402,11 @@
 .equ W_M_PURE       0xF0F4A  ; method declaration is pure virtual (= 0)
 .equ W_M_ENT        0xF0F4B  ; method symbol entry scratch
 .equ W_VF_FLAGS     0xF0F4C  ; out-of-line virtual flag bits copy scratch
+.equ W_ALLOW_ABSTRACT 0xF0F4D ; constructing base subobject allows abstract type
+.equ W_VA_ID        0xF0F4E  ; abstract check vtable id
+.equ W_VA_SLOTS     0xF0F4F  ; abstract check slot count
+.equ W_VA_I         0xF0F50  ; abstract check slot index
+.equ W_VA_SYM       0xF0F51  ; abstract check method symbol
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -2366,6 +2371,7 @@ ST r0,r0,#W_GUARD_N
 ST r0,r0,#W_TAILDTOR
 ST r0,r0,#W_VCLS_N
 ST r0,r0,#W_VIRT_DECL
+ST r0,r0,#W_ALLOW_ABSTRACT
 LA r1,#C_GLOB
 ST r1,r0,#W_GLOBP
 LA r1,#C_RODATA
@@ -3711,6 +3717,71 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; virt_is_abstract: r1=class type -> 1 when its vtable has a pure slot
+virt_is_abstract:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @virt_entry_find
+CMP r1,r0
+JMP[NE] @va_found
+MOVI r1,0
+JMP @va_d
+va_found:
+LD r2,r1,4
+ST r2,r0,#W_VA_ID
+LD r2,r1,2
+ST r2,r0,#W_VA_SLOTS
+ST r0,r0,#W_VA_I
+va_l:
+LD r1,r0,#W_VA_I
+LD r2,r0,#W_VA_SLOTS
+CMP r1,r2
+JMP[GE] @va_no
+LD r2,r0,#W_VA_ID
+SHL r2,r2,7
+ADD r2,r2,r1
+LA r3,#NCC_VDISP
+ADD r2,r2,r3
+LD r1,r2,0
+ST r1,r0,#W_VA_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x10000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @va_yes
+LD r1,r0,#W_VA_I
+ADD r1,r1,r13
+ST r1,r0,#W_VA_I
+JMP @va_l
+va_yes:
+MOVI r1,1
+JMP @va_d
+va_no:
+MOVI r1,0
+va_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; check_not_abstract: r1=class type -> error 90 when abstract unless base
+; subobject construction is active
+check_not_abstract:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_ALLOW_ABSTRACT
+CMP r2,r0
+JMP[NE] @cna_ok
+CALL @virt_is_abstract
+CMP r1,r0
+JMP[EQ] @cna_ok
+MOVI r1,90
+CALL @p_err
+cna_ok:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; virt_register_class: r1=type, r2=vptr byte offset, r3=base type -> entry
 virt_register_class:
 ST r15,r14,0
@@ -3903,7 +3974,11 @@ ADD r2,r3,r2
 ST r2,r0,#W_VFIN_REC
 LD r3,r2,152
 CMP r3,r0
+JMP[EQ] @vfin_kind_ok
+MOVI r4,2
+CMP r3,r4
 JMP[NE] @vfin_next
+vfin_kind_ok:
 LD r1,r2,154
 ST r1,r0,#W_VFIN_SYM
 LD r3,r2,155
@@ -15147,6 +15222,8 @@ LD r1,r0,#W_GCTOR_TY
 ST r1,r0,#W_GARR_TY
 goc_elem:
 LD r1,r0,#W_GARR_TY
+CALL @check_not_abstract
+LD r1,r0,#W_GARR_TY
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
@@ -16800,11 +16877,19 @@ ADD r14,r14,r13
 LD r1,r0,#W_ID_I
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_ALLOW_ABSTRACT
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,1
+ST r1,r0,#W_ALLOW_ABSTRACT
 LD r1,r0,#W_BC_MODE
 LD r2,r0,#W_BC_BASE
 LD r3,r0,#W_BC_BASETY
 LD r4,r0,#W_BC_EXTRA
 CALL @emit_implicit_construct_direct
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_ALLOW_ABSTRACT
 SUB r14,r14,r13
 LD r2,r14,0
 ST r2,r0,#W_ID_I
@@ -16841,6 +16926,8 @@ ST r1,r0,#W_ID_MODE
 ST r2,r0,#W_ID_BASE
 ST r3,r0,#W_ID_TY
 ST r4,r0,#W_ID_EXTRA
+LD r1,r0,#W_ID_TY
+CALL @check_not_abstract
 ; construct base subobject before derived member initializers/members
 LD r1,r0,#W_ID_MODE
 LD r2,r0,#W_ID_BASE
@@ -19200,8 +19287,16 @@ ST r1,r0,#W_CTOR_BRACE
 pcie_cb_call:
 LD r1,r0,#W_CB_BASE
 ST r1,r0,#W_CTOR_TY
+LD r1,r0,#W_ALLOW_ABSTRACT
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,1
+ST r1,r0,#W_ALLOW_ABSTRACT
 CALL @p_emit_this_ptr
 CALL @p_ctor_args_emit
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_ALLOW_ABSTRACT
 ST r0,r0,#W_CTOR_BRACE
 LD r1,r0,#W_METHODTYPE
 CALL @emit_defmem_this
@@ -19443,6 +19538,8 @@ pu_new_not_place:
 CALL @p_typespec
 CALL @p_ptr_suffix
 ST r1,r0,#W_NEWTY
+LD r1,r0,#W_NEWTY
+CALL @check_not_abstract
 LD r1,r0,#W_NEW_PLACE
 CMP r1,r0
 JMP[NE] @pu_place
@@ -22431,6 +22528,41 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pstd_noctor
 ST r1,r0,#W_CTOR_SYM
+; virtual destructor: dispatch through object vtable slot
+LD r1,r0,#W_CTOR_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pstd_dtor_direct
+LD r1,r0,#W_CTOR_SYM
+CALL @sym_entry
+LD r1,r1,#SY_AUX
+ST r1,r0,#W_VP_SLOT
+LD r1,r0,#W_CTOR_TY
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @pstd_dtor_direct
+LD r2,r1,1
+ST r2,r0,#W_VP_VPTR
+LA r1,#I_DUP2
+CALL @ir_op
+; pack (vptr_off<<16) | (2 words this <<8) | dtor slot
+LD r1,r0,#W_VP_SLOT
+LD r2,r0,#W_VP_VPTR
+SHL r2,r2,16
+BOOL.14 r1,r1,r2
+MOVI r2,512
+BOOL.14 r1,r1,r2
+ST r1,r0,#W_VP_PACK
+LA r1,#I_VCALL
+LD r2,r0,#W_VP_PACK
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+JMP @pstd_noctor
+pstd_dtor_direct:
 LA r1,#I_DUP2
 CALL @ir_op
 LD r2,r0,#W_CTOR_SYM
@@ -25531,6 +25663,8 @@ LD r3,r1,#SY_TYPE
 ST r2,r0,#W_SI_AUX
 ST r3,r0,#W_TY_ID
 ST r3,r0,#W_DECLTYPE
+LD r1,r0,#W_DECLTYPE
+CALL @check_not_abstract
 ; local class copy initialization: P b = a; calls the copy ctor when present
 LD r1,r0,#W_DECLTYPE
 CALL @ty_kind
@@ -25637,6 +25771,20 @@ LD r2,r1,#SY_TYPE
 ST r2,r0,#W_CTOR_TY
 LD r2,r1,#SY_AUX
 ST r2,r0,#W_CTOR_OFF
+; reject abstract local objects and arrays of abstract classes
+LD r1,r0,#W_CTOR_TY
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @pdn_abs_scalar
+LD r1,r0,#W_CTOR_TY
+CALL @ty_base
+CALL @check_not_abstract
+JMP @pdn_abs_done
+pdn_abs_scalar:
+LD r1,r0,#W_CTOR_TY
+CALL @check_not_abstract
+pdn_abs_done:
 ; array of class type: default-construct each element (constant bound)
 LD r1,r0,#W_CTOR_TY
 CALL @ty_kind
@@ -29947,6 +30095,9 @@ MOVI r1,41
 CALL @p_err
 pca_have:
 ST r1,r0,#W_CTOR_SYM
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @check_not_abstract
 ADDI r3,r14,-2
 LD r2,r3,0
 LD r3,r0,#W_CTOR_SYM

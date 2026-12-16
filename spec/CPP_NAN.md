@@ -82,10 +82,15 @@ order for the rest of the P1 C++17 track.
   `= 0` declarations (`tools/ncc_cpp_virt2_gate.sh`) occupy vtable slots and
   dispatch to derived overrides; `override` specifiers are validated against
   a matching base virtual method and overriding a `final` virtual method is
-  rejected (`!C0059`).  Limits: abstract-class instantiation rejection,
-  virtual destructor dispatch, covariant returns, virtual dispatch through
-  pointers to member functions, multiple inheritance and RTTI remain
-  unsupported.
+  rejected (`!C0059`).  Virtual destructors
+  (`tools/ncc_cpp_virt3_gate.sh`) take vtable slots, derived destructors
+  override them, and scalar `delete Base*` dispatches through the vtable
+  before freeing; abstract classes with unoverridden pure slots are rejected
+  at local/global/new object construction with `!C005A` while base
+  subobject construction remains allowed.  Limits: virtual `delete[]` and
+  implicit-derived-destructor vtable synthesis, covariant returns, virtual
+  dispatch through pointers to member functions, multiple inheritance and
+  RTTI remain unsupported.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and
@@ -256,8 +261,7 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: move special members, multiple inheritance,
-   virtual destructors/abstract instantiation and RTTI policy, and
-   user-defined conversions.
+   RTTI policy, and user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
