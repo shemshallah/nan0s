@@ -40,6 +40,14 @@ order for the rest of the P1 C++17 track.
   `obj.r`, `ptr->r` and bare member access, with rvalue binding rejected
   (`!C0054`); constructor reference parameters are bound by address as
   well.  Arrays of references remain unsupported.
+- **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
+  `T C::*` declarations work for locals, globals, arrays, parameters and
+  class member defaults; `&C::member` produces a member offset (and
+  `&C::static_data` a static data address), and `obj.*pm` / `ptr->*pm`
+  yield lvalues that can be read, written and passed around.  Missing
+  members (`!C0048`), private access (`!C0058`) and non-member-pointer
+  operands (`!C0044`) are rejected; gated on native x86-64.  Member
+  function pointers remain unsupported.
 
 ## What else works
 
@@ -141,9 +149,9 @@ order for the rest of the P1 C++17 track.
   defaults (`B b = B(args...)`, `B b = B{args...}`), and copy-initialization
   from existing class expressions (`B b = existing`, using a user copy
   constructor when present or an aggregate copy otherwise) without double
-  construction; inheritance/virtual dispatch, templates, member pointers,
-  user-defined conversions and the standard library remain for later
-  slices.  Local/global static objects use a simple guard (not
+  construction; inheritance/virtual dispatch, templates, member function
+  pointers, user-defined conversions and the standard library remain for
+  later slices.  Local/global static objects use a simple guard (not
   thread-safe).
 - **Access control and class-scope lookup**
   (`tools/ncc_cpp_access_gate.sh`): `class` defaults to private and
@@ -177,7 +185,7 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: move special members, inheritance layout and
    virtual dispatch (vtable only after non-virtual classes are gated),
-   member pointers and user-defined conversions.
+   member function pointers and user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
