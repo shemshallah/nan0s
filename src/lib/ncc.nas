@@ -1280,6 +1280,9 @@
 .equ W_BC_CLS       0xF0ECF  ; base-construct-direct class type
 .equ W_BT_CLS       0xF0ED0  ; base-construct-this class type
 .equ W_II_BASETY    0xF0ED1  ; implicit-init predicate base type
+.equ W_CB_BASE      0xF0ED2  ; derived base-ctor-init base type
+.equ W_CB_DER       0xF0ED3  ; derived base-ctor-init derived type
+.equ W_CB_RES       0xF0ED4  ; derived base-ctor-init lookahead result
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -17590,24 +17593,120 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ctor_base_init_head: r1=derived type, current token is ':' ->
+; 1 when the first mem-initializer is the immediate base type name followed
+; by '(' or '{', i.e. an explicit base constructor initializer.
+ctor_base_init_head:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CB_DER
+CALL @p_lex_save
+ST r0,r0,#W_CB_RES
+LD r1,r0,#W_CB_DER
+CALL @ty_base
+ST r1,r0,#W_CB_BASE
+CMP r1,r0
+JMP[EQ] @cbih_done
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @cbih_done
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cbih_done
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+LD r2,r0,#W_CB_BASE
+CMP r1,r2
+JMP[NE] @cbih_done
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cbih_done
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @cbih_yes
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @cbih_done
+cbih_yes:
+MOVI r1,1
+ST r1,r0,#W_CB_RES
+cbih_done:
+CALL @p_lex_restore
+LD r1,r0,#W_CB_RES
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_ctor_init_emits: constructor entry; apply default member initializers
 ; and an optional ": member(expr), ..." initializer list.
 p_ctor_init_emits:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r0,r0,#W_INIT_EXN
+; no mem-initializer list: default-construct base, apply derived defaults
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcie_no_list
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLON
+CMP r1,r2
+JMP[NE] @pcie_no_list
+; check whether the first mem-initializer is explicit Base(args)
+LD r1,r0,#W_METHODTYPE
+CALL @ctor_base_init_head
+CMP r1,r0
+JMP[EQ] @pcie_list_default_base
+; explicit base constructor initializer must construct the base first
+CALL @p_adv
+LD r1,r0,#W_METHODTYPE
+CALL @ty_base
+ST r1,r0,#W_CB_BASE
+CALL @p_adv
+ST r0,r0,#W_CTOR_BRACE
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcie_bad
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @pcie_cb_call
+MOVI r1,1
+ST r1,r0,#W_CTOR_BRACE
+pcie_cb_call:
+LD r1,r0,#W_CB_BASE
+ST r1,r0,#W_CTOR_TY
+CALL @p_emit_this_ptr
+CALL @p_ctor_args_emit
+ST r0,r0,#W_CTOR_BRACE
+LD r1,r0,#W_METHODTYPE
+CALL @emit_defmem_this
+MOVI r1,#P_COMMA
+CALL @p_take_p
+CMP r1,r0
+JMP[NE] @pcie_l
+JMP @pcie_implicit
+pcie_no_list:
 LD r1,r0,#W_METHODTYPE
 CALL @emit_base_construct_this
 LD r1,r0,#W_METHODTYPE
 CALL @emit_defmem_this
-LD r1,r0,#W_TKA
-MOVI r2,#K_PUNCT
-CMP r1,r2
-JMP[NE] @pcie_implicit
-LD r1,r0,#W_TKA+1
-MOVI r2,#P_COLON
-CMP r1,r2
-JMP[NE] @pcie_implicit
+JMP @pcie_implicit
+pcie_list_default_base:
+LD r1,r0,#W_METHODTYPE
+CALL @emit_base_construct_this
+LD r1,r0,#W_METHODTYPE
+CALL @emit_defmem_this
 CALL @p_adv
 pcie_l:
 LD r1,r0,#W_TKA
@@ -26305,9 +26404,191 @@ RET
 
 ; defer_skip_member: after snapshot, consume a member method/ctor from its
 ; name token through its matching body '}' or prototype ';' -> r1=1 def,0 proto
+; defer_skip_ctor: constructor version of defer_skip_member that handles
+; mem-initializer lists containing braced initializers before the body '{'
+defer_skip_ctor:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+ST r0,r0,#W_DEFER_DEPTH
+dsc_pl:
+LD r1,r0,#W_TKA
+MOVI r2,#K_EOF
+CMP r1,r2
+JMP[EQ] @dsc_bad
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @dsc_pnext
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @dsc_popen
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[EQ] @dsc_pclose
+JMP @dsc_pnext
+dsc_popen:
+LD r2,r0,#W_DEFER_DEPTH
+ADD r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+JMP @dsc_pnext
+dsc_pclose:
+LD r2,r0,#W_DEFER_DEPTH
+SUB r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+CMP r2,r0
+JMP[NE] @dsc_pnext
+CALL @p_adv
+JMP @dsc_after_params
+dsc_pnext:
+CALL @p_adv
+JMP @dsc_pl
+dsc_after_params:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @dsc_bad
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLON
+CMP r1,r2
+JMP[EQ] @dsc_colon
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @dsc_body
+MOVI r2,#P_SEMI
+CMP r1,r2
+JMP[EQ] @dsc_semi
+JMP @dsc_bad
+dsc_colon:
+CALL @p_adv
+dsc_item:
+; consume member/base identifier, then one balanced (...) or {...} group
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @dsc_bad
+CALL @p_adv
+ST r0,r0,#W_DEFER_DEPTH
+dsc_args:
+LD r1,r0,#W_TKA
+MOVI r2,#K_EOF
+CMP r1,r2
+JMP[EQ] @dsc_bad
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @dsc_anext
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @dsc_ainc
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @dsc_ainc
+MOVI r2,#P_LBRACK
+CMP r1,r2
+JMP[EQ] @dsc_ainc
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[EQ] @dsc_adec
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[EQ] @dsc_adec
+MOVI r2,#P_RBRACK
+CMP r1,r2
+JMP[EQ] @dsc_adec
+JMP @dsc_anext
+dsc_ainc:
+LD r2,r0,#W_DEFER_DEPTH
+ADD r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+JMP @dsc_anext
+dsc_adec:
+LD r2,r0,#W_DEFER_DEPTH
+SUB r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+CMP r2,r0
+JMP[NE] @dsc_anext
+CALL @p_adv
+JMP @dsc_after_item
+dsc_anext:
+CALL @p_adv
+JMP @dsc_args
+dsc_after_item:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @dsc_bad
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COMMA
+CMP r1,r2
+JMP[EQ] @dsc_comma
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @dsc_body
+MOVI r2,#P_SEMI
+CMP r1,r2
+JMP[EQ] @dsc_semi
+JMP @dsc_bad
+dsc_comma:
+CALL @p_adv
+JMP @dsc_item
+dsc_body:
+ST r0,r0,#W_DEFER_DEPTH
+dsc_body_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_EOF
+CMP r1,r2
+JMP[EQ] @dsc_bad
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @dsc_body_next
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @dsc_body_rb
+LD r2,r0,#W_DEFER_DEPTH
+ADD r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+JMP @dsc_body_next
+dsc_body_rb:
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[NE] @dsc_body_next
+LD r2,r0,#W_DEFER_DEPTH
+CMP r2,r0
+JMP[EQ] @dsc_body_next
+SUB r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+CMP r2,r0
+JMP[NE] @dsc_body_next
+CALL @p_adv
+MOVI r1,1
+JMP @dsc_d
+dsc_body_next:
+CALL @p_adv
+JMP @dsc_body_l
+dsc_semi:
+CALL @p_adv
+MOVI r1,0
+JMP @dsc_d
+dsc_bad:
+MOVI r1,23
+CALL @p_err
+dsc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 defer_skip_member:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_DEFER_KINDS
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @dsm_generic
+CALL @defer_skip_ctor
+JMP @dsm_d
+dsm_generic:
 CALL @p_adv
 ST r0,r0,#W_DEFER_DEPTH
 dsm_l:

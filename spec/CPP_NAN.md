@@ -51,10 +51,13 @@ order for the rest of the P1 C++17 track.
   recursively for implicit and user constructors/destructors, locals,
   globals and arrays.  Derived-to-base pointer/reference conversions work
   for the offset-0 base (`Base* p = &d`, `Base& r = d`, passing to
-  functions taking `Base*`/`Base&`).  Limits: explicit base-constructor
-  arguments in derived initializer lists, private/protected base-specifier
-  semantics, multiple inheritance and virtual dispatch remain for later
-  slices.
+  functions taking `Base*`/`Base&`).  Explicit base-constructor arguments
+  work when written as the first mem-initializer in either `Base(args)` or
+  `Base{args}` form, constructing the base before derived member defaults
+  and members (inline constructors also skip braced mem-initializers during
+  deferral).  Limits: private/protected base-specifier semantics, base
+  initializers placed after a derived member initializer, multiple
+  inheritance and virtual dispatch remain for later slices.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and
@@ -200,9 +203,9 @@ order for the rest of the P1 C++17 track.
 
 ## Next slices (in order)
 
-1. **Class semantics**: move special members, explicit base-constructor
-   arguments/derived-to-base conversions, virtual dispatch and multiple
-   inheritance, member function pointers and user-defined conversions.
+1. **Class semantics**: move special members, virtual dispatch and multiple
+   inheritance, private/protected base specifiers, member function pointers
+   and user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
