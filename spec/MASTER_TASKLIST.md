@@ -1896,6 +1896,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       params, `&C::method`, `(obj.*pm)(args)` / `(ptr->*pm)(args)` calls with
       hidden-this dispatch, and diagnostics for private/missing/non-member
       pointer operands; gated by `ncc_cpp_mfunc_gate` (native x86-64).
+- [x] C++ overloaded/static member-function-pointer addresses:
+      `&C::overloaded` selects a method by expected target type (declaration,
+      assignment, return, call argument) including staticness and exact
+      signature, `&C::static_method` produces an ordinary function pointer,
+      and mismatched/private overload diagnostics are enforced; gated by
+      `ncc_cpp_mfover_gate` (native x86-64).
 - [ ] C++ class semantics remaining: virtual dispatch, multiple inheritance,
-      overloaded/static member-function pointer disambiguation, user-defined
-      conversions, templates, STL subset and the conformance suite.
+      user-defined conversions, move special members, templates, STL subset
+      and the conformance suite.
