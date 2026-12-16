@@ -1569,6 +1569,7 @@ Proof.
   unfold book_mismatch_scan_gen.
   rewrite !app_length. cbn [length].
   rewrite !rev_length, !map_length. cbn [length].
+  rewrite !app_length. cbn [length].
   rewrite !rev_length, !map_length. lia.
 Qed.
 
