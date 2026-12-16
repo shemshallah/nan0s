@@ -1585,9 +1585,13 @@ Proof.
   intros b good restbits row1_rest action1 dir1 done.
   unfold book_mismatch_clock_gen.
   rewrite book_mismatch_scan_gen_length.
-  rewrite !app_length. cbn [length].
-  rewrite !rev_length, !map_length. cbn [length].
-  rewrite !rev_length, !map_length. lia.
+  repeat match goal with
+  | |- context [Datatypes.length (_ ++ _)] => rewrite app_length
+  | |- context [Datatypes.length (rev _)] => rewrite rev_length
+  | |- context [Datatypes.length (map _ _)] => rewrite map_length
+  | |- context [Datatypes.length (_ :: _)] => cbn [length]
+  end.
+  lia.
 Qed.
 
 Lemma book_failure_clock_le :
@@ -1606,7 +1610,12 @@ Proof.
   replace (length (map match_mark (bf_bit st :: bf_src_rest st) ++
              (book_marked_prefix failed ++ [4])))
     with (length (bf_src_rest st) + length (book_marked_prefix failed) + 2)
-    by (rewrite !app_length, !map_length; cbn [length]; lia).
+    by (repeat match goal with
+  | |- context [Datatypes.length (_ ++ _)] => rewrite app_length
+  | |- context [Datatypes.length (rev _)] => rewrite rev_length
+  | |- context [Datatypes.length (map _ _)] => rewrite map_length
+  | |- context [Datatypes.length (_ :: _)] => cbn [length]
+  end. lia).
   pose proof (matched_comparison_steps_le (bf_good st) 0
     (length (bf_src_rest st) + length (book_marked_prefix failed) + 2))
     as Hm.
