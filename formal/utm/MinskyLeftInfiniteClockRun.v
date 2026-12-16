@@ -611,3 +611,93 @@ Proof.
 Qed.
 
 Print Assumptions lic_forward_clock_encode_run_running.
+
+(** ** Hit-cost bounds *)
+
+Lemma list_tl_length_le :
+  forall (A : Type) (l : list A), (length (tl l) <= length l)%nat.
+Proof.
+  intros A l. destruct l as [|x xs]; cbn; lia.
+Qed.
+
+Print Assumptions list_tl_length_le.
+
+Lemma book_cycle_tags_length :
+  forall steps bits hit,
+    length (book_cycle_tags steps bits hit) =
+    length (book_cycle_region steps) + length bits +
+    length (br_action hit) + 2.
+Proof.
+  intros steps bits hit.
+  unfold book_cycle_tags, book_cycle_marked.
+  rewrite rev_length, app_length. cbn [length].
+  rewrite !app_length, !map_length. lia.
+Qed.
+
+Print Assumptions book_cycle_tags_length.
+
+Lemma lic_q5_right_hit_cost_le :
+  forall lo c steps hit hit_init hit_w M P R0,
+    (forall st, In st steps ->
+      length (bf_good st) <= M /\ length (bf_src_rest st) <= M /\
+      length (bf_row_rest st) <= M /\ length (br_action (bf_row st)) <= M) ->
+    length (book_marked_prefix (map bf_row steps)) <= P ->
+    length (lic_state c) <= M ->
+    length (br_action hit) <= M ->
+    length hit_init <= M ->
+    length (raw_buf c) <= R0 ->
+    lic_q5_right_hit_cost lo c steps hit hit_init hit_w <=
+    steady_bound (length steps) M P +
+    (3 * (M + R0) + 2 * (P + 2 * M + 3) + (R0 + 1 + M) + 13).
+Proof.
+  intros lo c steps hit hit_init hit_w M P R0 Hs HP Hst Hact Hhi HR.
+  unfold lic_q5_right_hit_cost.
+  rewrite book_q12_perform_right_clock_raw_eq.
+  rewrite book_cycle_tags_length, book_cycle_region_length.
+  rewrite !app_length, !map_length. cbn [length].
+  apply Nat.add_le_mono.
+  - apply book_steady_locate_q12_clock_gen_le with (M := M) (P := P).
+    + exact Hs.
+    + exact HP.
+    + exact Hst.
+    + exact Hact.
+  - apply Nat.add_le_mono.
+    + apply Nat.mul_le_mono; lia.
+    + apply Nat.add_le_mono.
+      * apply Nat.mul_le_mono; lia.
+      * pose proof (list_tl_length_le nat (raw_buf c)) as Htl. lia.
+Qed.
+
+Print Assumptions lic_q5_right_hit_cost_le.
+
+Lemma lic_q5_left_hit_cost_le :
+  forall lo c steps hit hit_init hit_w M P R0,
+    (forall st, In st steps ->
+      length (bf_good st) <= M /\ length (bf_src_rest st) <= M /\
+      length (bf_row_rest st) <= M /\ length (br_action (bf_row st)) <= M) ->
+    length (book_marked_prefix (map bf_row steps)) <= P ->
+    length (lic_state c) <= M ->
+    length (br_action hit) <= M ->
+    length hit_init <= M ->
+    length (raw_buf c) <= R0 ->
+    lic_q5_left_hit_cost lo c steps hit hit_init hit_w <=
+    steady_bound (length steps) M P +
+    (4 * (M + R0) + 2 * (P + 2 * M + 3) + 15).
+Proof.
+  intros lo c steps hit hit_init hit_w M P R0 Hs HP Hst Hact Hhi HR.
+  unfold lic_q5_left_hit_cost.
+  rewrite book_q13_perform_left_clock_raw_eq.
+  rewrite book_cycle_tags_length, book_cycle_region_length.
+  rewrite !app_length, !map_length. cbn [length].
+  apply Nat.add_le_mono.
+  - apply book_steady_locate_q12_clock_gen_le with (M := M) (P := P).
+    + exact Hs.
+    + exact HP.
+    + exact Hst.
+    + exact Hact.
+  - apply Nat.add_le_mono.
+    + apply Nat.mul_le_mono; lia.
+    + apply Nat.mul_le_mono; lia.
+Qed.
+
+Print Assumptions lic_q5_left_hit_cost_le.
