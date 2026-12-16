@@ -1506,3 +1506,176 @@ Proof.
 Qed.
 
 Print Assumptions book_steady_q5_locate_to_q12.
+
+(** ** Locate clock bounds *)
+
+Fixpoint book_rows_weight (rows : list book_row) : nat :=
+  match rows with
+  | [] => 0
+  | r :: rest => length (br_cond r) + length (br_action r) + book_rows_weight rest
+  end.
+
+Lemma book_marked_row_length :
+  forall r,
+    length (book_marked_row r) =
+    length (br_cond r) + length (br_action r) + 1.
+Proof.
+  intros r. unfold book_marked_row.
+  rewrite !app_length, !map_length. cbn [length]. lia.
+Qed.
+
+Lemma book_marked_prefix_length :
+  forall rows,
+    length (book_marked_prefix rows) =
+    2 * length rows + book_rows_weight rows.
+Proof.
+  induction rows as [|r rest IH].
+  - reflexivity.
+  - cbn [book_marked_prefix length book_rows_weight].
+    rewrite book_marked_row_length, IH. lia.
+Qed.
+
+Lemma book_marked_prefix_app :
+  forall a b,
+    exists x, book_marked_prefix (a ++ b) = book_marked_prefix a ++ x.
+Proof.
+  induction a as [|r rest IH]; intros b.
+  - exists (book_marked_prefix b). reflexivity.
+  - cbn [book_marked_prefix app].
+    destruct (IH b) as [x Hx].
+    exists x. rewrite Hx. rewrite app_assoc. reflexivity.
+Qed.
+
+Lemma book_marked_prefix_length_le :
+  forall a b, length (book_marked_prefix a) <= length (book_marked_prefix (a ++ b)).
+Proof.
+  intros a b. destruct (book_marked_prefix_app a b) as [x Hx].
+  rewrite Hx, app_length. lia.
+Qed.
+
+Lemma book_mismatch_scan_gen_length :
+  forall b good restbits row1_rest action1 dir1 done,
+    length (book_mismatch_scan_gen b good restbits row1_rest action1 dir1 done) =
+    length row1_rest + length action1 + length restbits + length done +
+    2 * length good + 3.
+Proof.
+  intros b good restbits row1_rest action1 dir1 done.
+  unfold book_mismatch_scan_gen.
+  rewrite !app_length, !rev_length, !map_length. cbn [length]. lia.
+Qed.
+
+Lemma book_mismatch_clock_gen_exact :
+  forall b good restbits row1_rest action1 dir1 done,
+    book_mismatch_clock_gen b good restbits row1_rest action1 dir1 done =
+    2 * length row1_rest + 2 * length action1 +
+    2 * length restbits + 2 * length done + 4 * length good + 7.
+Proof.
+  intros b good restbits row1_rest action1 dir1 done.
+  unfold book_mismatch_clock_gen.
+  rewrite book_mismatch_scan_gen_length.
+  rewrite !app_length, !rev_length, !map_length. cbn [length]. lia.
+Qed.
+
+Lemma book_failure_clock_le :
+  forall failed st,
+    book_failure_clock failed st <=
+    length (bf_good st) *
+      (3 * length (bf_good st) +
+       2 * (length (bf_src_rest st) + length (book_marked_prefix failed) + 2) + 1) +
+    (2 * length (bf_row_rest st) + 2 * length (br_action (bf_row st)) +
+     2 * length (bf_src_rest st) +
+     2 * (length (book_marked_prefix failed) + 1) +
+     4 * length (bf_good st) + 7).
+Proof.
+  intros failed st.
+  unfold book_failure_clock.
+  rewrite !app_length, !map_length. cbn [length].
+  pose proof (matched_comparison_steps_le (bf_good st) 0
+    (length (bf_src_rest st) + length (book_marked_prefix failed) + 2))
+    as Hm.
+  rewrite book_mismatch_clock_gen_exact.
+  lia.
+Qed.
+
+Definition step_bound (M P : nat) : nat :=
+  M * (3 * M + 2 * (M + P + 2) + 1) +
+  (2 * M + 2 * M + 2 * M + 2 * (P + 1) + 4 * M + 7).
+
+Lemma book_failure_clock_le_step_bound :
+  forall failed st M P,
+    length (bf_good st) <= M ->
+    length (bf_src_rest st) <= M ->
+    length (bf_row_rest st) <= M ->
+    length (br_action (bf_row st)) <= M ->
+    length (book_marked_prefix failed) <= P ->
+    book_failure_clock failed st <= step_bound M P.
+Proof.
+  intros failed st M P HG HB HR HA HP.
+  pose proof (book_failure_clock_le failed st) as Hc.
+  unfold step_bound.
+  apply Nat.le_trans with
+    (length (bf_good st) *
+      (3 * length (bf_good st) +
+       2 * (length (bf_src_rest st) + length (book_marked_prefix failed) + 2) + 1) +
+    (2 * length (bf_row_rest st) + 2 * length (br_action (bf_row st)) +
+     2 * length (bf_src_rest st) +
+     2 * (length (book_marked_prefix failed) + 1) +
+     4 * length (bf_good st) + 7)); [exact Hc|].
+  apply Nat.add_le_mono.
+  - apply Nat.mul_le_mono; [exact HG|]. lia.
+  - lia.
+Qed.
+
+Lemma book_failures_clock_le :
+  forall steps failed M P,
+    (forall st, In st steps ->
+      length (bf_good st) <= M /\ length (bf_src_rest st) <= M /\
+      length (bf_row_rest st) <= M /\ length (br_action (bf_row st)) <= M) ->
+    length (book_marked_prefix (failed ++ map bf_row steps)) <= P ->
+    book_failures_clock failed steps <=
+    length steps * step_bound M P.
+Proof.
+  induction steps as [|st rest IH]; intros failed M P Hsizes HP.
+  - cbn [book_failures_clock length]. lia.
+  - cbn [book_failures_clock length].
+    assert (Hstep : book_failure_clock failed st <= step_bound M P).
+    { apply book_failure_clock_le_step_bound.
+      - exact (proj1 (Hsizes st (or_introl eq_refl))).
+      - exact (proj1 (proj2 (Hsizes st (or_introl eq_refl)))).
+      - exact (proj1 (proj2 (proj2 (Hsizes st (or_introl eq_refl))))).
+      - exact (proj2 (proj2 (proj2 (Hsizes st (or_introl eq_refl))))).
+      - apply Nat.le_trans with
+          (length (book_marked_prefix (failed ++ map bf_row (st :: rest))));
+          [apply book_marked_prefix_length_le|exact HP]. }
+    assert (Hrest : book_failures_clock (failed ++ [bf_row st]) rest <=
+        length rest * step_bound M P).
+    { apply IH with (M := M) (P := P).
+      - intros st' Hin'. apply Hsizes. apply in_cons. exact Hin'.
+      - assert (Heq : (failed ++ [bf_row st]) ++ map bf_row rest =
+            failed ++ map bf_row (st :: rest))
+          by (rewrite app_assoc; reflexivity).
+        rewrite Heq. exact HP. }
+    rewrite Nat.succ_mul. lia.
+Qed.
+
+Lemma book_hit_clock_le :
+  forall src failed,
+    book_hit_clock src failed <=
+    length src * (3 * length src +
+      2 * (length (book_marked_prefix failed) + 1) + 1) +
+    (length src + 1).
+Proof.
+  intros src failed. unfold book_hit_clock.
+  rewrite app_length. cbn [length].
+  pose proof (matched_comparison_steps_le src 0
+    (length (book_marked_prefix failed) + 1)) as Hm.
+  lia.
+Qed.
+
+Print Assumptions book_marked_prefix_length.
+Print Assumptions book_marked_prefix_length_le.
+Print Assumptions book_mismatch_clock_gen_exact.
+Print Assumptions book_failure_clock_le.
+Print Assumptions book_failure_clock_le_step_bound.
+Print Assumptions book_failures_clock_le.
+Print Assumptions book_hit_clock_le.
