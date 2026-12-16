@@ -60,9 +60,14 @@ order for the rest of the P1 C++17 track.
   inheritance compose across multi-level chains, `class` defaults to
   private and `struct` to public base inheritance, and protected/private
   member/method accesses are checked against the effective owner class.
-  Limits: base pointer/reference conversion access restrictions, base
-  initializers placed after a derived member initializer, multiple
-  inheritance and virtual dispatch remain for later slices.
+  Derived-to-base pointer/reference conversion access is enforced
+  (`tools/ncc_cpp_baseconv_gate.sh`): public base paths convert freely,
+  protected/private base paths are permitted only in deriving-class member
+  contexts, friends, or protected derived contexts as appropriate, and
+  inaccessible pointer casts, reference bindings/arguments/returns and
+  constructor reference arguments fail with `!C0058`.
+  Limits: base initializers placed after a derived member initializer,
+  multiple inheritance and virtual dispatch remain for later slices.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and
@@ -218,8 +223,8 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: move special members, virtual dispatch and multiple
-   inheritance, base conversion access checks, member-function-pointer
-   overload disambiguation/static methods and user-defined conversions.
+   inheritance, member-function-pointer overload disambiguation/static
+   methods and user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

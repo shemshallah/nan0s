@@ -1886,11 +1886,16 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       protected/private base-specifier access composition for inherited
       data/method lookup; gated by `ncc_cpp_inherit_gate` and
       `ncc_cpp_baseacc_gate`.
+- [x] C++ derived-to-base conversion access: effective base accessibility
+      for pointer conversions, reference bindings/arguments/returns and
+      constructor reference arguments, with public conversion allowed and
+      protected/private paths checked against derived/friend contexts
+      (`!C0058` on inaccessible conversions); gated by
+      `ncc_cpp_baseconv_gate`.
 - [x] C++ member function pointers: `Ret (C::*pm)(args)` locals/globals/
       params, `&C::method`, `(obj.*pm)(args)` / `(ptr->*pm)(args)` calls with
       hidden-this dispatch, and diagnostics for private/missing/non-member
       pointer operands; gated by `ncc_cpp_mfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: virtual dispatch, multiple inheritance,
-      base conversion access checks, overloaded/static member-function
-      pointer disambiguation, user-defined conversions, templates, STL
-      subset and the conformance suite.
+      overloaded/static member-function pointer disambiguation, user-defined
+      conversions, templates, STL subset and the conformance suite.

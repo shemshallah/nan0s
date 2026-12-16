@@ -1303,6 +1303,16 @@
 .equ W_EA_LVL       0xF0EE5  ; effective access level
 .equ W_EA_OWN       0xF0EE6  ; effective access owner class
 .equ W_EA_EDGE      0xF0EE7  ; current inheritance edge access
+.equ W_BCV_TGT      0xF0EE8  ; base-conversion target type
+.equ W_BCV_SRC      0xF0EE9  ; base-conversion source type
+.equ W_BCV_KIND     0xF0EEA  ; base-conversion mode 1 ptr / 2 ref
+.equ W_BCV_TB       0xF0EEB  ; base-conversion target class type
+.equ W_BCV_SB       0xF0EEC  ; base-conversion source class type
+.equ W_BCV_PACK     0xF0EED  ; base-conversion access pack
+.equ W_BCV_LVL      0xF0EEE  ; base-conversion access level
+.equ W_BCV_OWN      0xF0EEF  ; base-conversion access owner
+.equ W_CTA_TYPE     0xF0EF0  ; uniform constructor ref parameter type
+.equ W_CTA_CUR      0xF0EF1  ; current constructor ref parameter type
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1347,6 +1357,7 @@
 .equ NCC_COPYARG    2032700  ; argument-type slot for copy ctor lookup
 .equ NCC_CTA_ARITY  2032650  ; 16 nested constructor-call arities
 .equ NCC_CTA_ARGI   2032670  ; 16 nested constructor arg indices
+.equ NCC_CTA_RTYP  2032690  ; 16 nested constructor ref parameter types
 .equ W_GARR_DBASE  0xF0B96  ; default-store loop type scratch
 .equ NCC_CLEAN   2009000    ; local destructor entries (offset,type)
 .equ NCC_GDST    2020000    ; global dtor entries: 256 x 5 words
@@ -11545,7 +11556,9 @@ px_cast_stack:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
-LD r2,r0,#W_TY_ID
+LD r2,r0,#W_ETYPE
+CALL @base_conv_check
+LD r1,r0,#W_TY_ID
 CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
@@ -12341,6 +12354,10 @@ JMP[NE] @pp_arg_ref_ok
 MOVI r1,85
 CALL @p_err
 pp_arg_ref_ok:
+LD r1,r0,#W_TLL
+LD r2,r0,#W_LTYPE
+CALL @base_conv_check
+LD r1,r0,#W_LVAL
 MOVI r2,1
 CMP r1,r2
 JMP[NE] @pp_arg_ref_pair
@@ -15110,6 +15127,108 @@ JMP @cdrf_d
 cdrf_no:
 MOVI r1,0
 cdrf_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; base_conv_check: r1=target type, r2=source type.  When an implicit or
+; explicit static conversion (pointer cast or reference binding) converts a
+; derived object/pointer to a base class, apply the composed base-specifier
+; accessibility rules; reject inaccessible conversions with error 88.
+base_conv_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_BCV_TGT
+ST r2,r0,#W_BCV_SRC
+LD r1,r0,#W_BCV_TGT
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @bcc_ptr_mode
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @bcc_d
+MOVI r1,2
+ST r1,r0,#W_BCV_KIND
+JMP @bcc_tb
+bcc_ptr_mode:
+MOVI r1,1
+ST r1,r0,#W_BCV_KIND
+bcc_tb:
+LD r1,r0,#W_BCV_TGT
+CALL @ty_base
+ST r1,r0,#W_BCV_TB
+LD r1,r0,#W_BCV_KIND
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @bcc_src_ptr
+; reference binding: source is the referent class or a source TY_REF
+LD r1,r0,#W_BCV_SRC
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @bcc_src_self
+LD r1,r0,#W_BCV_SRC
+CALL @ty_base
+ST r1,r0,#W_BCV_SB
+JMP @bcc_cmp
+bcc_src_self:
+LD r1,r0,#W_BCV_SRC
+ST r1,r0,#W_BCV_SB
+JMP @bcc_cmp
+bcc_src_ptr:
+LD r1,r0,#W_BCV_SRC
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @bcc_d
+LD r1,r0,#W_BCV_SRC
+CALL @ty_base
+ST r1,r0,#W_BCV_SB
+bcc_cmp:
+LD r1,r0,#W_BCV_TB
+LD r2,r0,#W_BCV_SB
+CMP r1,r2
+JMP[EQ] @bcc_d
+LD r1,r0,#W_BCV_SB
+LD r2,r0,#W_BCV_TB
+CALL @class_derives_from
+CMP r1,r0
+JMP[EQ] @bcc_d
+; effective access of an invented public member of the target base
+LD r1,r0,#W_BCV_SB
+LD r2,r0,#W_BCV_TB
+MOVI r3,0
+CALL @effective_member_access
+ST r1,r0,#W_BCV_PACK
+SHR r2,r1,24
+CMP r2,r0
+JMP[EQ] @bcc_d
+ST r2,r0,#W_BCV_LVL
+LA r3,0xFFFFFF
+BOOL.8 r1,r1,r3
+ST r1,r0,#W_BCV_OWN
+LD r2,r0,#W_CURTHIS
+LD r3,r0,#W_BCV_OWN
+CMP r2,r3
+JMP[EQ] @bcc_d
+LD r1,r0,#W_BCV_OWN
+CALL @friend_allowed
+CMP r1,r0
+JMP[NE] @bcc_d
+LD r1,r0,#W_BCV_LVL
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @bcc_bad
+LD r1,r0,#W_CURTHIS
+LD r2,r0,#W_BCV_OWN
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @bcc_d
+bcc_bad:
+MOVI r1,88
+CALL @p_err
+bcc_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -23840,7 +23959,15 @@ RET
 p_ref_init_value:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_TY_ID
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_assign
+ADDI r3,r14,-1
+LD r1,r3,0
+LD r2,r0,#W_LTYPE
+CALL @base_conv_check
+ADDI r14,r14,-1
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pri_ok
@@ -25465,6 +25592,9 @@ MOVI r2,#TY_REF
 CMP r1,r2
 JMP[NE] @pret_val_norm
 ; reference return: preserve/obtain the lvalue address pair
+LD r1,r0,#W_FUNCRET
+LD r2,r0,#W_LTYPE
+CALL @base_conv_check
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pret_ref_ok
@@ -28240,6 +28370,7 @@ ADD r14,r14,r13
 ST r1,r0,#W_CTA_CLS
 ST r2,r0,#W_CTA_N
 ST r3,r0,#W_CTA_K
+ST r0,r0,#W_CTA_TYPE
 LA r4,#NCC_TSAVE+#TK_TEXT
 LA r1,0x726F7463
 ST r1,r4,0
@@ -28293,10 +28424,27 @@ LD r2,r0,#W_CTA_ENT
 LD r2,r2,#SY_ARG
 ADD r2,r2,r1
 LD r1,r2,0
+ST r1,r0,#W_CTA_CUR
 CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
+JMP[NE] @caur_nonref
+; all matching constructors take references; remember a common parameter
+; type when they agree so base-conversion access can be checked later
+LD r1,r0,#W_CTA_TYPE
+CMP r1,r0
+JMP[NE] @caur_have_type
+LD r1,r0,#W_CTA_CUR
+ST r1,r0,#W_CTA_TYPE
+JMP @caur_next
+caur_have_type:
+LD r1,r0,#W_CTA_TYPE
+LD r2,r0,#W_CTA_CUR
+CMP r1,r2
 JMP[EQ] @caur_next
+ST r0,r0,#W_CTA_TYPE
+JMP @caur_next
+caur_nonref:
 ST r0,r0,#W_CTA_REF
 JMP @caur_done
 caur_next:
@@ -28411,7 +28559,16 @@ ADDI r4,r14,-3
 LD r1,r4,0
 CALL @ctor_arg_uniform_ref
 CMP r1,r0
-JMP[NE] @pca_ref_arg
+JMP[EQ] @pca_norm_arg
+; save uniform ref parameter type for this constructor-call depth
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CTA_RTYP
+ADD r2,r2,r1
+LD r3,r0,#W_CTA_TYPE
+ST r3,r2,0
+JMP @pca_ref_arg
+pca_norm_arg:
 CALL @p_assign
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
@@ -28427,6 +28584,17 @@ JMP[NE] @pca_ref_ok
 MOVI r1,85
 CALL @p_err
 pca_ref_ok:
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CTA_RTYP
+ADD r2,r2,r1
+LD r1,r2,0
+CMP r1,r0
+JMP[EQ] @pca_ref_chk_done
+LD r2,r0,#W_LTYPE
+CALL @base_conv_check
+pca_ref_chk_done:
+LD r1,r0,#W_LVAL
 MOVI r2,1
 CMP r1,r2
 JMP[NE] @pca_ref_pair
