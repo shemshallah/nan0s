@@ -1630,6 +1630,14 @@ Proof.
   lia.
 Qed.
 
+Lemma book_succ_mul :
+  forall a b : nat, S a * b = b + a * b.
+Proof.
+  intros a b. induction a as [|a IH].
+  - cbn. lia.
+  - cbn. reflexivity.
+Qed.
+
 Definition step_bound (M P : nat) : nat :=
   M * (3 * M + 2 * (M + P + 2) + 1) +
   (2 * M + 2 * M + 2 * M + 2 * (P + 1) + 4 * M + 8).
@@ -1685,7 +1693,7 @@ Proof.
     { apply IH with (M := M) (P := P).
       - intros st' Hin'. apply Hsizes. apply in_cons. exact Hin'.
       - rewrite <- app_assoc. exact HP. }
-    rewrite Nat.succ_mul. lia.
+    rewrite book_succ_mul. lia.
 Qed.
 
 Lemma book_hit_clock_le :
