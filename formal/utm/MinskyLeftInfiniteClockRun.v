@@ -690,7 +690,7 @@ Proof.
   unfold lic_q5_left_hit_cost.
   rewrite book_q13_perform_left_clock_raw_eq.
   rewrite book_cycle_tags_length, book_cycle_region_length.
-  rewrite !app_length, !map_length. cbn [length].
+  rewrite !app_length. cbn [length].
   apply Nat.add_le_mono.
   - apply book_steady_locate_q12_clock_gen_le with (M := M) (P := P).
     + exact Hs.
