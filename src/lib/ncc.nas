@@ -1313,6 +1313,32 @@
 .equ W_BCV_OWN      0xF0EEF  ; base-conversion access owner
 .equ W_CTA_TYPE     0xF0EF0  ; uniform constructor ref parameter type
 .equ W_CTA_CUR      0xF0EF1  ; current constructor ref parameter type
+.equ W_EXPECT_TY    0xF0EF2  ; expected target type for &Class::method lookup
+.equ W_EXPECT_N     0xF0EF3  ; expected-type context stack depth
+.equ W_MFT_MODE     0xF0EF4  ; mf lookup mode 1 mfunc / 2 funcptr
+.equ W_MFT_FTYPE    0xF0EF5  ; mf lookup expected function type
+.equ W_MFT_CLASS    0xF0EF6  ; mf lookup starting class type
+.equ W_MFT_ORIG     0xF0EF7  ; mf lookup original named class type
+.equ W_MFT_SCAN     0xF0EF8  ; mf lookup current scanned class type
+.equ W_MFT_BEST     0xF0EF9  ; mf lookup selected method symbol
+.equ W_MFT_BSTAT    0xF0EFA  ; mf lookup selected method static flag
+.equ W_MFT_BDEF     0xF0EFB  ; mf lookup selected symbol defined flag
+.equ W_MFT_IDX      0xF0EFC  ; mf lookup symbol scan index
+.equ W_MFT_ENT      0xF0EFD  ; mf lookup current symbol entry address
+.equ W_MFT_STATIC   0xF0EFE  ; mf lookup selected/current static flag
+.equ W_MFT_BASE     0xF0EFF  ; ty_func_from_method param base index
+.equ W_MSG_SYM      0xF0F00  ; method signature matcher symbol index
+.equ W_MSG_FT       0xF0F01  ; method signature matcher target function type
+.equ W_MSG_ENT      0xF0F02  ; method signature matcher symbol entry
+.equ W_MSG_HASTHIS  0xF0F03  ; method signature matcher hidden-this flag
+.equ W_MSG_N        0xF0F04  ; method signature matcher explicit param count
+.equ W_MSG_I        0xF0F05  ; method signature matcher param index
+.equ W_MSG_PARS     0xF0F06  ; method signature matcher SY_ARG pointer
+.equ W_MSG_TMEM     0xF0F07  ; method signature matcher target param array
+.equ W_MFT_EXP      0xF0F08  ; mf lookup expected target type
+.equ W_FPTYPEP      0xF0F09  ; function-pointer nested param type arena pointer
+.equ W_FPSZ         0xF0F0A  ; function-pointer variable storage size
+.equ W_FPAL         0xF0F0B  ; function-pointer variable storage alignment
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1358,6 +1384,8 @@
 .equ NCC_CTA_ARITY  2032650  ; 16 nested constructor-call arities
 .equ NCC_CTA_ARGI   2032670  ; 16 nested constructor arg indices
 .equ NCC_CTA_RTYP  2032690  ; 16 nested constructor ref parameter types
+.equ NCC_EXPCTX   20326A0  ; 64 nested expected-type context slots
+.equ NCC_FPTYPES  2033000  ; nested function-pointer parameter type arena
 .equ W_GARR_DBASE  0xF0B96  ; default-store loop type scratch
 .equ NCC_CLEAN   2009000    ; local destructor entries (offset,type)
 .equ NCC_GDST    2020000    ; global dtor entries: 256 x 5 words
@@ -2278,6 +2306,8 @@ LA r1,#C_HEAP
 ST r1,r0,#W_HEAP
 LA r1,#NCC_PARM
 ST r1,r0,#W_PARAMP
+LA r1,#NCC_FPTYPES
+ST r1,r0,#W_FPTYPEP
 LA r1,#NCC_MEMB
 ST r1,r0,#W_MEMBP
 LA r2,#NCC_MEMBMAX
@@ -3067,15 +3097,29 @@ LD r15,r14,0
 RET
 
 ; ty_func_from_method: r1=method symbol index -> r1=TY_FUNC type for its
-; explicit parameters (skipping the hidden this parameter)
+; explicit parameters (skipping the hidden this parameter for non-static
+; methods; static methods have no hidden this slot)
 ty_func_from_method:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_MF_SYM
 CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @tffm_static
 LD r2,r1,#SY_NP
 SUB r2,r2,r13
 ST r2,r0,#W_MF_N
+MOVI r2,1
+ST r2,r0,#W_MFT_BASE
+JMP @tffm_ready
+tffm_static:
+LD r2,r1,#SY_NP
+ST r2,r0,#W_MF_N
+ST r0,r0,#W_MFT_BASE
+tffm_ready:
 LD r2,r1,#SY_ARG
 ST r2,r0,#W_MF_ARG
 LD r1,r1,#SY_TYPE
@@ -3086,7 +3130,8 @@ LD r1,r0,#W_MF_I
 LD r2,r0,#W_MF_N
 CMP r1,r2
 JMP[GE] @tffm_done
-ADD r2,r1,r13
+LD r2,r0,#W_MFT_BASE
+ADD r2,r2,r1
 SHL r2,r2,1
 ADDI r2,r2,1
 LD r3,r0,#W_MF_ARG
@@ -3108,6 +3153,397 @@ LD r2,r0,#NCC_MFARGS
 LD r3,r0,#W_MF_N
 CALL @ty_func_set_params
 LD r1,r0,#W_MF_FTYPE
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; expect_set: r1=expected target type (0 clears).  Pushes the previous
+; expected type on the static context stack so nested declarations/calls can
+; provide context for &Class::overloaded_method resolution.
+expect_set:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_EXPECT_N
+MOVI r3,64
+CMP r2,r3
+JMP[LT] @exs_room
+MOVI r1,27
+CALL @p_err
+exs_room:
+LA r4,#NCC_EXPCTX
+ADD r4,r4,r2
+LD r3,r0,#W_EXPECT_TY
+ST r3,r4,0
+ADD r2,r2,r13
+ST r2,r0,#W_EXPECT_N
+ST r1,r0,#W_EXPECT_TY
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; expect_leave: restore the previous expected-type context.
+expect_leave:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EXPECT_N
+CMP r1,r0
+JMP[NE] @exl_go
+ST r0,r0,#W_EXPECT_TY
+JMP @exl_d
+exl_go:
+SUB r1,r1,r13
+ST r1,r0,#W_EXPECT_N
+LA r4,#NCC_EXPCTX
+ADD r4,r4,r1
+LD r2,r4,0
+ST r2,r0,#W_EXPECT_TY
+exl_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; call_arg_expected: current call argument's declared parameter type, or 0
+; when unknown/variadic.  Handles direct calls (W_CALLSYM) and indirect
+; function/member-function-pointer calls (W_CALLFTYPE).
+call_arg_expected:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_CALLSYM
+CMP r1,r0
+JMP[EQ] @cae_fp
+CALL @sym_entry
+LD r3,r1,#SY_OFF
+CMP r3,r0
+JMP[NE] @cae_none
+LD r2,r1,#SY_ARG
+CMP r2,r0
+JMP[EQ] @cae_none
+LD r3,r1,#SY_NP
+MOVI r5,0xFFFF
+CMP r3,r5
+JMP[NE] @cae_np
+LD r3,r1,#SY_NL
+cae_np:
+LD r4,r0,#W_ARGIDX
+CMP r4,r3
+JMP[GE] @cae_none
+SHL r4,r4,1
+ADD r2,r2,r4
+LD r1,r2,1
+JMP @cae_d
+cae_fp:
+LD r1,r0,#W_CALLFTYPE
+CMP r1,r0
+JMP[EQ] @cae_none
+SHL r2,r1,3
+LA r3,#NCC_TYPEB
+ADD r2,r2,r3
+LD r3,r2,#TY_NMEM
+LD r4,r0,#W_ARGIDX
+CMP r4,r3
+JMP[GE] @cae_none
+LD r2,r2,#TY_MEM
+ADD r2,r2,r4
+LD r1,r2,0
+JMP @cae_d
+cae_none:
+MOVI r1,0
+cae_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; method_sig_match: r1=method symbol index, r2=target function type ->
+; r1=1 when the method return type and explicit parameter types match.
+method_sig_match:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MSG_SYM
+ST r2,r0,#W_MSG_FT
+CALL @sym_entry
+ST r1,r0,#W_MSG_ENT
+; return type match
+LD r1,r0,#W_MSG_FT
+CALL @ty_base
+LD r2,r0,#W_MSG_ENT
+LD r2,r2,#SY_TYPE
+CMP r1,r2
+JMP[NE] @msg_fail
+; hidden this slot: non-static methods have one
+LD r2,r0,#W_MSG_ENT
+LD r2,r2,#SY_USED
+LA r3,0x40000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+MOVI r3,0
+MOVI[NE] r3,1
+; static (r2 != 0) -> has_this=0; non-static (r2==0) -> has_this=1
+MOVI r4,1
+CMP r2,r0
+JMP[EQ] @msg_have_this
+MOVI r4,0
+msg_have_this:
+ST r4,r0,#W_MSG_HASTHIS
+LD r2,r0,#W_MSG_ENT
+LD r3,r2,#SY_NP
+SUB r3,r3,r4
+ST r3,r0,#W_MSG_N
+LD r1,r0,#W_MSG_FT
+CALL @ty_count
+LD r2,r0,#W_MSG_N
+CMP r1,r2
+JMP[NE] @msg_fail
+; target param type array
+LD r1,r0,#W_MSG_FT
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_MSG_TMEM
+LD r2,r0,#W_MSG_ENT
+LD r2,r2,#SY_ARG
+ST r2,r0,#W_MSG_PARS
+ST r0,r0,#W_MSG_I
+msg_l:
+LD r1,r0,#W_MSG_I
+LD r2,r0,#W_MSG_N
+CMP r1,r2
+JMP[GE] @msg_ok
+LD r3,r0,#W_MSG_TMEM
+ADD r3,r3,r1
+LD r4,r3,0
+LD r2,r0,#W_MSG_HASTHIS
+ADD r1,r1,r2
+SHL r1,r1,1
+ADDI r1,r1,1
+LD r3,r0,#W_MSG_PARS
+ADD r3,r3,r1
+LD r5,r3,0
+CMP r4,r5
+JMP[NE] @msg_fail
+LD r1,r0,#W_MSG_I
+ADD r1,r1,r13
+ST r1,r0,#W_MSG_I
+JMP @msg_l
+msg_ok:
+MOVI r1,1
+JMP @msg_d
+msg_fail:
+MOVI r1,0
+msg_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mf_find_addr: r1=class type, r2=expected target type -> r1=method symbol
+; index or -1, W_MFT_STATIC = 1 when selected method is static.  Scans the
+; single-inheritance chain for the mangled method name; when the expected
+; target is a member-function pointer or pointer-to-function, filters by
+; staticness and exact method signature.  Enforces method access control.
+mf_find_addr:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MFT_CLASS
+ST r1,r0,#W_MFT_ORIG
+ST r1,r0,#W_MFT_SCAN
+ST r2,r0,#W_MFT_EXP
+ST r0,r0,#W_MFT_MODE
+ST r0,r0,#W_MFT_FTYPE
+ST r0,r0,#W_MFT_STATIC
+ST r0,r0,#W_MFT_BSTAT
+CMP r2,r0
+JMP[EQ] @mfa_scan_start
+LD r1,r0,#W_MFT_EXP
+CALL @ty_kind
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @mfa_mode_mfunc
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @mfa_mode_ptr
+JMP @mfa_scan_start
+mfa_mode_mfunc:
+MOVI r1,1
+ST r1,r0,#W_MFT_MODE
+LD r1,r0,#W_MFT_EXP
+CALL @ty_count
+ST r1,r0,#W_MFT_FTYPE
+JMP @mfa_scan_start
+mfa_mode_ptr:
+LD r1,r0,#W_MFT_EXP
+CALL @ty_base
+ST r1,r0,#W_MFT_FTYPE
+CALL @ty_kind
+MOVI r2,#TY_FUNC
+CMP r1,r2
+JMP[NE] @mfa_mode_none
+MOVI r1,2
+ST r1,r0,#W_MFT_MODE
+JMP @mfa_scan_start
+mfa_mode_none:
+ST r0,r0,#W_MFT_FTYPE
+mfa_scan_start:
+LD r1,r0,#W_MFT_SCAN
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @mfa_fail
+LD r1,r0,#W_MFT_SCAN
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+#TK_LEN
+CALL @mangle_to_buf
+CALL @mtok_from_buf
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ST r1,r0,#W_MFT_BEST
+ST r0,r0,#W_MFT_BDEF
+ST r0,r0,#W_MFT_BSTAT
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r0,#W_MFT_IDX
+mfa_sym_l:
+LD r1,r0,#W_MFT_IDX
+CMPS r1,r0
+JMP[LT] @mfa_after_scan
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+ST r3,r0,#W_MFT_ENT
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_FUNC
+CMP r4,r5
+JMP[NE] @mfa_next
+LA r4,#NCC_TSAVE
+LD r5,r3,#SY_HASH
+LD r6,r4,#TK_HASH
+CMP r5,r6
+JMP[NE] @mfa_next
+LD r5,r3,#SY_LEN
+LD r6,r4,#TK_LEN
+CMP r5,r6
+JMP[NE] @mfa_next
+ADD r1,r3,r0
+LA r2,#NCC_TSAVE+#TK_TEXT
+LD r3,r4,#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @mfa_next
+LD r3,r0,#W_MFT_ENT
+LD r4,r3,#SY_USED
+LA r5,0x40000000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+MOVI r5,0
+MOVI[NE] r5,1
+ST r5,r0,#W_MFT_STATIC
+LD r1,r0,#W_MFT_MODE
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @mfa_mode2_chk
+LD r1,r0,#W_MFT_STATIC
+CMP r1,r0
+JMP[NE] @mfa_next
+JMP @mfa_sig_filter
+mfa_mode2_chk:
+LD r1,r0,#W_MFT_MODE
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @mfa_take
+LD r1,r0,#W_MFT_STATIC
+CMP r1,r0
+JMP[EQ] @mfa_next
+mfa_sig_filter:
+LD r1,r0,#W_MFT_IDX
+LD r2,r0,#W_MFT_FTYPE
+CALL @method_sig_match
+CMP r1,r0
+JMP[EQ] @mfa_next
+mfa_take:
+LD r1,r0,#W_MFT_BEST
+CMPS r1,r0
+JMP[LT] @mfa_take_now
+LD r1,r0,#W_MFT_BDEF
+CMP r1,r0
+JMP[NE] @mfa_next
+LD r2,r0,#W_MFT_ENT
+LD r2,r2,#SY_ENTRY
+CMP r2,r0
+JMP[EQ] @mfa_next
+mfa_take_now:
+LD r1,r0,#W_MFT_IDX
+ST r1,r0,#W_MFT_BEST
+LD r1,r0,#W_MFT_STATIC
+ST r1,r0,#W_MFT_BSTAT
+LD r2,r0,#W_MFT_ENT
+LD r2,r2,#SY_ENTRY
+CMP r2,r0
+MOVI r3,0
+MOVI[NE] r3,1
+ST r3,r0,#W_MFT_BDEF
+mfa_next:
+LD r1,r0,#W_MFT_IDX
+SUB r1,r1,r13
+ST r1,r0,#W_MFT_IDX
+JMP @mfa_sym_l
+mfa_after_scan:
+LD r1,r0,#W_MFT_BEST
+CMPS r1,r0
+JMP[LT] @mfa_try_base
+LD r1,r0,#W_MFT_BEST
+CALL @sym_entry
+LD r3,r1,#SY_CLS
+LD r1,r0,#W_MFT_ORIG
+LD r2,r0,#W_MFT_SCAN
+CALL @effective_member_access
+ST r1,r0,#W_EA_PACK
+SHR r2,r1,24
+CMP r2,r0
+JMP[EQ] @mfa_acc_ok
+ST r2,r0,#W_EA_LVL
+LA r3,0xFFFFFF
+BOOL.8 r1,r1,r3
+ST r1,r0,#W_EA_OWN
+LD r2,r0,#W_CURTHIS
+LD r3,r0,#W_EA_OWN
+CMP r2,r3
+JMP[EQ] @mfa_acc_ok
+LD r1,r0,#W_EA_OWN
+CALL @friend_allowed
+CMP r1,r0
+JMP[NE] @mfa_acc_ok
+LD r1,r0,#W_EA_LVL
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @mfa_acc_bad
+LD r1,r0,#W_CURTHIS
+LD r2,r0,#W_EA_OWN
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @mfa_acc_ok
+mfa_acc_bad:
+MOVI r1,88
+CALL @p_err
+mfa_acc_ok:
+LD r1,r0,#W_MFT_BSTAT
+ST r1,r0,#W_MFT_STATIC
+LD r1,r0,#W_MFT_BEST
+JMP @mfa_d
+mfa_try_base:
+LD r1,r0,#W_MFT_SCAN
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @mfa_fail
+LD r1,r0,#W_MFT_SCAN
+CALL @ty_base
+CMP r1,r0
+JMP[EQ] @mfa_fail
+ST r1,r0,#W_MFT_SCAN
+JMP @mfa_scan_start
+mfa_fail:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+mfa_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -12340,7 +12776,10 @@ CMP r1,r0
 JMP[NE] @pp_args_done
 pp_args_l:
 CALL @px_call_push
+CALL @call_arg_expected
+CALL @expect_set
 CALL @p_assign
+CALL @expect_leave
 CALL @px_call_pop
 CALL @px_arg_ref_param
 CMP r1,r0
@@ -13427,7 +13866,10 @@ CMP r1,r0
 JMP[NE] @pxf_call_done
 pxf_call_args:
 CALL @px_call_push
+CALL @call_arg_expected
+CALL @expect_set
 CALL @p_assign
+CALL @expect_leave
 CALL @px_call_pop
 CALL @p_emit_rv
 CALL @px_arg_cast
@@ -18914,16 +19356,20 @@ ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
 JMP @pu_done
 pu_addr_qmethod:
-; &Class::method -> non-static member function pointer value (symbol index)
+; &Class::method -> symbol index (member function pointer for non-static
+; methods; ordinary function pointer for static methods), resolving
+; overloads against the expected target type when present
 LD r1,r0,#W_MP_CLS
-CALL @mt_lookup
-CMP r1,r0
-JMP[EQ] @pu_addr_qbad
-LD r1,r0,#W_MT_STATIC
-CMP r1,r0
-JMP[NE] @pu_addr_qbad
+LD r2,r0,#W_EXPECT_TY
+CALL @mf_find_addr
+CMPS r1,r0
+JMP[LT] @pu_addr_qbad
+ST r1,r0,#W_MP_OFF
 CALL @p_adv
-LD r1,r0,#W_MT_SYM
+LD r1,r0,#W_MFT_STATIC
+CMP r1,r0
+JMP[NE] @pu_addr_qsm
+LD r1,r0,#W_MP_OFF
 CALL @ty_func_from_method
 ST r1,r0,#W_MF_FTYPE
 LD r1,r0,#W_MP_CLS
@@ -18931,7 +19377,22 @@ LD r2,r0,#W_MF_FTYPE
 CALL @ty_mfunc
 ST r1,r0,#W_ETYPE
 LA r1,#I_PUSH
-LD r2,r0,#W_MT_SYM
+LD r2,r0,#W_MP_OFF
+CALL @ir_emit
+ST r0,r0,#W_LVAL
+ST r0,r0,#W_LCONST
+JMP @pu_done
+pu_addr_qsm:
+; static method address: ordinary pointer-to-function value (symbol pair)
+LD r1,r0,#W_MP_OFF
+CALL @ty_func_from_method
+CALL @ty_ptr
+ST r1,r0,#W_ETYPE
+LA r1,#I_PUSH
+LD r2,r0,#W_MP_OFF
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
 CALL @ir_emit
 ST r0,r0,#W_LVAL
 ST r0,r0,#W_LCONST
@@ -20992,7 +21453,11 @@ CALL @ty_kind
 MOVI r2,#TY_UNION
 CMP r1,r2
 JMP[EQ] @pas_struct
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @expect_set
 CALL @p_assign
+CALL @expect_leave
 CALL @p_emit_rv
 ADDI r3,r14,-4
 LD r1,r3,0
@@ -22987,7 +23452,7 @@ MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
 ST r0,r0,#W_FPNP
-LD r1,r0,#W_PARAMP
+LD r1,r0,#W_FPTYPEP
 ST r1,r0,#W_FPSTART
 MOVI r1,#P_RPAREN
 CALL @p_at_p
@@ -23018,12 +23483,12 @@ CMP r1,r2
 JMP[NE] @pfpd_noid
 CALL @p_adv
 pfpd_noid:
-LD r2,r0,#W_PARAMP
+LD r2,r0,#W_FPTYPEP
 ADD r3,r2,r0
 LD r1,r0,#W_FPTMP
 ST r1,r3,0
 ADD r2,r2,r13
-ST r2,r0,#W_PARAMP
+ST r2,r0,#W_FPTYPEP
 LD r1,r0,#W_FPNP
 ADD r1,r1,r13
 ST r1,r0,#W_FPNP
@@ -23058,12 +23523,18 @@ pfpd_type_done:
 LD r1,r0,#W_OUTER
 CMP r1,r0
 JMP[NE] @pfpd_outer_final
+LD r1,r0,#W_FPTR_TYPE
+CALL @ty_size
+ST r1,r0,#W_FPSZ
+LD r1,r0,#W_FPTR_TYPE
+CALL @ty_align
+ST r1,r0,#W_FPAL
 LD r1,r0,#W_FPSYM
 CALL @sym_entry
 LD r2,r0,#W_FPTR_TYPE
 ST r2,r1,#SY_TYPE
-MOVI r3,4
-ST r3,r1,#SY_SIZE
+LD r2,r0,#W_FPSZ
+ST r2,r1,#SY_SIZE
 ST r0,r1,#SY_CLS
 LD r1,r0,#W_FPGLOBAL
 MOVI r2,2
@@ -23072,18 +23543,20 @@ JMP[EQ] @pfpd_setaux
 CMP r1,r0
 JMP[EQ] @pfpd_alloc_l
 LD r1,r0,#W_GLOBP
-MOVI r2,4
+LD r2,r0,#W_FPAL
 CALL @px_align_up
 ST r1,r0,#W_TY_BASE
-ADDI r2,r1,4
+LD r2,r0,#W_FPSZ
+ADD r2,r1,r2
 ST r2,r0,#W_GLOBP
 JMP @pfpd_setaux
 pfpd_alloc_l:
 LD r1,r0,#W_LOCALB
-MOVI r2,4
+LD r2,r0,#W_FPAL
 CALL @px_align_up
 ST r1,r0,#W_TY_BASE
-ADDI r2,r1,4
+LD r2,r0,#W_FPSZ
+ADD r2,r1,r2
 ST r2,r0,#W_LOCALB
 pfpd_setaux:
 LD r1,r0,#W_FPGLOBAL
@@ -23302,7 +23775,10 @@ JMP @pfpi_val
 pfpi_g:
 CALL @px_addr_g
 pfpi_val:
+LD r1,r0,#W_FPTR_TYPE
+CALL @expect_set
 CALL @p_assign
+CALL @expect_leave
 CALL @p_emit_rv
 LD r1,r0,#W_FPTR_TYPE
 CALL @px_cast_stack
@@ -24377,7 +24853,10 @@ ST r1,r0,#W_TY_ID
 CALL @p_ref_init_value
 JMP @pd_afterinit
 pd_si_norm:
+LD r1,r0,#W_DECLTYPE
+CALL @expect_set
 CALL @p_assign
+CALL @expect_leave
 CALL @p_emit_rv
 LD r1,r0,#W_DECLTYPE
 CALL @px_cast_stack
@@ -25585,7 +26064,10 @@ MOVI r2,0
 CALL @ir_emit
 JMP @pret_go
 pret_val:
+LD r1,r0,#W_FUNCRET
+CALL @expect_set
 CALL @p_expr
+CALL @expect_leave
 LD r1,r0,#W_FUNCRET
 CALL @ty_kind
 MOVI r2,#TY_REF
@@ -26518,7 +27000,13 @@ JMP[NE] @pde_sc_norm
 CALL @p_ref_init_value
 JMP @pde_after
 pde_sc_norm:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+CALL @expect_set
 CALL @p_assign
+CALL @expect_leave
 CALL @p_emit_rv
 ADDI r3,r14,-1
 LD r1,r3,0

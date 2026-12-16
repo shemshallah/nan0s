@@ -82,8 +82,18 @@ order for the rest of the P1 C++17 track.
   runtime method-symbol dispatch while preserving the hidden `this` pair.
   Private methods (`!C0058`), missing methods (`!C0048`) and non-member
   pointer operands (`!C0044`) are rejected; gated on native x86-64.
-  Address-of-overloaded-method casts and static-method pointer conversions
-  remain.
+  Taking addresses of overloaded and static methods
+  (`tools/ncc_cpp_mfover_gate.sh`) resolves the selected overload against
+  the expected member-function-pointer or function-pointer target type in
+  declarations, assignments, returns and free-function/function-pointer
+  call arguments (by staticness and exact return/parameter signature), while
+  `&C::static_method` produces an ordinary function-pointer value callable
+  through function-pointer variables and parameters.  Mismatched
+  signatures/staticness (`!C0048`) and inaccessible selected overloads
+  (`!C0058`) are rejected.  Nested function-pointer parameter type arrays
+  and ordinary function-pointer variable storage sizes are fixed to keep
+  signatures and adjacent locals intact.  Address-of-overloaded-method casts
+  remain unsupported.
 
 ## What else works
 
@@ -222,9 +232,8 @@ order for the rest of the P1 C++17 track.
 
 ## Next slices (in order)
 
-1. **Class semantics**: move special members, virtual dispatch and multiple
-   inheritance, member-function-pointer overload disambiguation/static
-   methods and user-defined conversions.
+1. **Class semantics**: move special members, virtual dispatch, multiple
+   inheritance and user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
