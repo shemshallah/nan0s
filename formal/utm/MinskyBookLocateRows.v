@@ -1611,11 +1611,11 @@ Proof.
              (book_marked_prefix failed ++ [4])))
     with (length (bf_src_rest st) + length (book_marked_prefix failed) + 2)
     by (repeat match goal with
-  | |- context [Datatypes.length (_ ++ _)] => rewrite app_length
-  | |- context [Datatypes.length (rev _)] => rewrite rev_length
-  | |- context [Datatypes.length (map _ _)] => rewrite map_length
-  | |- context [Datatypes.length (_ :: _)] => cbn [length]
-  end. lia).
+      | |- context [Datatypes.length (_ ++ _)] => rewrite app_length
+      | |- context [Datatypes.length (rev _)] => rewrite rev_length
+      | |- context [Datatypes.length (map _ _)] => rewrite map_length
+      | |- context [Datatypes.length (_ :: _)] => cbn [length]
+      end; lia).
   pose proof (matched_comparison_steps_le (bf_good st) 0
     (length (bf_src_rest st) + length (book_marked_prefix failed) + 2))
     as Hm.
