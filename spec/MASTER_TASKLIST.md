@@ -1902,6 +1902,14 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       signature, `&C::static_method` produces an ordinary function pointer,
       and mismatched/private overload diagnostics are enforced; gated by
       `ncc_cpp_mfover_gate` (native x86-64).
-- [ ] C++ class semantics remaining: virtual dispatch, multiple inheritance,
-      user-defined conversions, move special members, templates, STL subset
-      and the conformance suite.
+- [x] C++ virtual dispatch: `virtual` methods, derived overrides matched by
+      raw name and signature, single-inheritance vtable slots, vptr/vtable-id
+      initialization for user and implicit constructors (including classes
+      with a non-polymorphic base), dispatch through objects/pointers/
+      references, and private virtual access diagnostics; gated by
+      `ncc_cpp_virtual_gate` (native x86-64).  Limits: pure virtual, override/
+      final, virtual destructors, covariant returns, virtual pointers to
+      members, multiple inheritance and RTTI.
+- [ ] C++ class semantics remaining: multiple inheritance, user-defined
+      conversions, move special members, templates, STL subset and the
+      conformance suite.

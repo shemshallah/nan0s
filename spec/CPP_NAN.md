@@ -66,8 +66,22 @@ order for the rest of the P1 C++17 track.
   contexts, friends, or protected derived contexts as appropriate, and
   inaccessible pointer casts, reference bindings/arguments/returns and
   constructor reference arguments fail with `!C0058`.
-  Limits: base initializers placed after a derived member initializer,
-  multiple inheritance and virtual dispatch remain for later slices.
+  Limits: base initializers placed after a derived member initializer and
+  multiple inheritance remain for later slices.
+- **Virtual dispatch** (`tools/ncc_cpp_virtual_gate.sh`): `virtual` method
+  declarations/definitions on top-level classes and automatic override
+  detection in derived classes (with or without repeating `virtual`) select
+  per-hierarchy vtable slots by raw method name and exact return/parameter
+  signature.  Polymorphic classes carry a vptr/vtable-id slot initialized by
+  user and implicit constructors (objects, globals, implicit `Shape`-style
+  base classes, and derived classes whose non-polymorphic base remains at
+  offset 0).  Virtual calls through `obj.m()`, `ptr->m()` and references
+  dispatch through the runtime vtable-symbol row while preserving argument
+  and return ABIs; inherited non-virtual methods remain direct calls.
+  Private virtual method access is still rejected (`!C0058`).  Limits: pure
+  virtual `=0`, `override`/`final` keywords, virtual destructor dispatch,
+  covariant returns, virtual dispatch through pointers to member functions,
+  multiple inheritance and RTTI remain unsupported.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and
@@ -101,9 +115,9 @@ order for the rest of the P1 C++17 track.
   `class` is accepted anywhere `struct` is (including tagged elaborations)
   and produces the same layout; `public:`, `private:` and `protected:`
   labels are parsed and enforced as described below.  Nested class members,
-  `sizeof`, and heap use through `new`/`delete` work.  Single inheritance is
-  supported; virtual dispatch, multiple inheritance and RTTI are not yet
-  implemented.
+  `sizeof`, and heap use through `new`/`delete` work.  Single inheritance and
+  basic virtual dispatch are supported; multiple inheritance and RTTI are
+  not yet implemented.
 - **`new` / `delete`** (`tools/ncc_cpp_new_gate.sh`): scalar `new T`,
   array `new T[n]`, value-initialised `new T(init)` and `new T`
   for struct/class types, plus `delete` and `delete[]`; lowered to the
@@ -129,9 +143,9 @@ order for the rest of the P1 C++17 track.
   work for both data (`x` = `this->x`, nested `p.x`) and methods;
   a local/parameter or global of the same name takes precedence over
   the member for now.  Arguments, return values, loops and multiple
-  classes work.  Constructors/destructors, access enforcement, overloads
-  and static members are supported; inheritance and virtual dispatch
-  remain.
+  classes work.  Constructors/destructors, access enforcement, overloads,
+  static members and single inheritance/basic virtual dispatch are
+  supported.
 - **Constructors and destructors** (`tools/ncc_cpp_ctor_gate.sh`):
   `Class(...)` and `~Class()` can be declared/defined inline and out of
   line (`Class::Class(...)`, `Class::~Class()`); they are registered as
@@ -196,10 +210,10 @@ order for the rest of the P1 C++17 track.
   defaults (`B b = B(args...)`, `B b = B{args...}`), and copy-initialization
   from existing class expressions (`B b = existing`, using a user copy
   constructor when present or an aggregate copy otherwise) without double
-  construction; virtual dispatch, multiple inheritance, templates, member
-  function pointers, user-defined conversions and the standard library
-  remain for later slices.  Local/global static objects use a simple guard
-  (not thread-safe).
+  construction; multiple inheritance, templates, member function pointer
+  completeness, user-defined conversions and the standard library remain for
+  later slices.  Local/global static objects use a simple guard (not
+  thread-safe).
 - **Access control and class-scope lookup**
   (`tools/ncc_cpp_access_gate.sh`): `class` defaults to private and
   `struct`/`union` to public; `public:`/`private:`/`protected:` labels are
@@ -232,8 +246,8 @@ order for the rest of the P1 C++17 track.
 
 ## Next slices (in order)
 
-1. **Class semantics**: move special members, virtual dispatch, multiple
-   inheritance and user-defined conversions.
+1. **Class semantics**: move special members, multiple inheritance,
+   pure/virtual-destructor and RTTI policy, and user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
