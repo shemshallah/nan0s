@@ -1686,7 +1686,7 @@ Proof.
       - intros st' Hin'. apply Hsizes. apply in_cons. exact Hin'.
       - assert (Heq : (failed ++ [bf_row st]) ++ map bf_row rest =
             failed ++ map bf_row (st :: rest))
-          by (rewrite List.app_assoc; reflexivity).
+          by apply app_assoc.
         rewrite Heq. exact HP. }
     rewrite Nat.succ_mul. lia.
 Qed.
