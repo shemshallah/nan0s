@@ -417,3 +417,52 @@ Lemma MemP_wfN_tape :
 Proof.
   intros N m [_ [_ [_ [H _]]]]. exact H.
 Qed.
+
+Lemma MemP_wfN_mem_setN :
+  forall N m a v, MemP_wfN N m -> MemP_wfN N (mem_setN N m a v).
+Proof.
+  intros N m a v (H1 & H2 & H3 & H4 & H5).
+  unfold MemP_wfN, mem_setN.
+  destruct (a <? tape_lo) eqn:E1;
+    destruct (a <? data_hi) eqn:E2;
+    destruct (a <? code_hi) eqn:E3;
+    destruct (a <? tape_hi_of N) eqn:E4;
+    cbn;
+    repeat split;
+    try (rewrite lset_word_length);
+    assumption.
+Qed.
+
+Lemma mem_getN_tape :
+  forall N m a i, MemP_wfN N m -> i < N -> a = tape_lo + i ->
+    mem_getN N m a = nth i (mp_tape m) 0%N.
+Proof.
+  intros N m a i Hwf Hi Ha. subst a.
+  unfold mem_getN.
+  assert (E1 : (tape_lo + i <? tape_lo) = false)
+    by (apply Nat.ltb_ge; lia).
+  assert (E4 : (tape_lo + i <? tape_hi_of N) = true)
+    by (apply Nat.ltb_lt; unfold tape_hi_of; lia).
+  rewrite E1, E4. cbn.
+  replace (tape_lo + i - tape_lo) with i by lia. reflexivity.
+Qed.
+
+Lemma mem_getN_mem_setN_tape :
+  forall N m a v,
+    MemP_wfN N m -> tape_lo <= a -> a < tape_hi_of N ->
+    mem_getN N (mem_setN N m a v) a = v.
+Proof.
+  intros N m a v (H1 & H2 & H3 & H4 & H5) Hlo Hhi.
+  unfold mem_setN, mem_getN.
+  assert (E1 : (a <? tape_lo) = false)
+    by (apply Nat.ltb_ge; exact Hlo).
+  assert (E4 : (a <? tape_hi_of N) = true)
+    by (apply Nat.ltb_lt; exact Hhi).
+  rewrite E1, E4. cbn.
+  apply nth_lset_word_eq.
+  rewrite H4. unfold tape_hi_of in Hhi. lia.
+Qed.
+
+Print Assumptions MemP_wfN_mem_setN.
+Print Assumptions mem_getN_tape.
+Print Assumptions mem_getN_mem_setN_tape.
