@@ -1947,8 +1947,6 @@ Proof.
     | context [Datatypes.length (_ :: _)] => cbn [length] in H
     end.
     rewrite book_cycle_region_length in H.
-    assert (Hnil : length ([] : list nat) = 0) by reflexivity.
-    rewrite Hnil in H.
     eapply Nat.le_trans; [exact H|].
     apply Nat.mul_le_mono; lia. }
   assert (Hdir : direction_clock
