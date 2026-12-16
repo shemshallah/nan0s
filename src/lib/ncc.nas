@@ -1244,6 +1244,7 @@
 .equ W_DI_AW        0xF0E9D  ; default-init target address words
 .equ W_DI_SSCOPE    0xF0E9E  ; saved W_SCOPEID across replay
 .equ W_DI_STYLE     0xF0E9F  ; default-init style 0 expr / 1 braced
+.equ W_DI_DEFMARK   0xF0EA0  ; current member has default initializer
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_DEFINIT    2045500  ; 24 default-init expression snapshots x 160 words
@@ -6217,6 +6218,7 @@ pss_bad_name:
 MOVI r1,23
 CALL @p_err
 pss_mem_name:
+ST r0,r0,#W_DI_DEFMARK
 MOVI r1,#SK_MEMBER
 CALL @sym_get_cur
 ST r1,r14,0
@@ -6281,15 +6283,7 @@ JMP[EQ] @pss_def_assign
 MOVI r2,#P_LBRACE
 CMP r1,r2
 JMP[NE] @pss_mem_plain_nodef
-; direct braced default init: only scalar/pointer members for now
-LD r1,r0,#W_STYPE
-CALL @ty_kind
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[EQ] @pss_mem_plain_nodef
-MOVI r2,#TY_UNION
-CMP r1,r2
-JMP[EQ] @pss_mem_plain_nodef
+; direct braced default init (scalar/pointer or class constructor args)
 ADDI r3,r14,-1
 LD r1,r3,0
 MOVI r2,1
@@ -6301,27 +6295,30 @@ MOVI r2,0
 LD r1,r0,#W_TKA
 MOVI r3,#K_PUNCT
 CMP r1,r3
-JMP[NE] @pss_def_go
+JMP[NE] @pss_def_expr_chk
 LD r1,r0,#W_TKA+1
 MOVI r3,#P_LBRACE
 CMP r1,r3
-JMP[NE] @pss_def_go
-; braced copy-list-init after '=': reject aggregate members for now
+JMP[NE] @pss_def_expr_chk
+MOVI r2,1
+JMP @pss_def_go
+pss_def_expr_chk:
+; unbraced expression defaults for class/union members remain unsupported
 LD r1,r0,#W_STYPE
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[EQ] @pss_def_badbrace
+JMP[EQ] @pss_def_bad
 MOVI r2,#TY_UNION
 CMP r1,r2
-JMP[EQ] @pss_def_badbrace
-MOVI r2,1
+JMP[EQ] @pss_def_bad
+MOVI r2,0
 pss_def_go:
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @p_member_definit_begin
 JMP @pss_mem_plain_nodef
-pss_def_badbrace:
+pss_def_bad:
 MOVI r1,31
 CALL @p_err
 pss_mem_plain_nodef:
@@ -6329,6 +6326,11 @@ LD r1,r0,#W_SANON
 CMP r1,r0
 JMP[NE] @pss_mem_plain_go
 ST r0,r0,#W_STBIT
+LD r1,r0,#W_DI_DEFMARK
+CMP r1,r0
+JMP[EQ] @pss_mem_plain_go
+LA r1,0x20000000
+ST r1,r0,#W_STBIT
 pss_mem_plain_go:
 LD r1,r0,#W_STYPE
 CALL @ty_size
@@ -6779,6 +6781,8 @@ LD r2,r0,#W_TY_BASE
 SHL r2,r2,2
 ADD r1,r1,r2
 LD r1,r1,3
+LA r2,0xDFFFFFFF
+BOOL.8 r1,r1,r2
 ST r1,r0,#W_MEMBIT
 LD r1,r0,#W_TY_RET
 LD r2,r0,#W_TY_KIND
@@ -14845,11 +14849,19 @@ JMP[GE] @eic_d
 SHL r2,r1,2
 LD r3,r0,#W_ID_MEM
 ADD r3,r3,r2
-ST r3,r0,#W_ID_ENT? use W_ID_OFF? need entry pointer; use W_ID_TMP? Define W_ID_ENT? We haven't. Reuse W_ID_TY? can't. Use W_CD? no. Add W_ID_TMP? We have no; add W_ID_LTMP 0xF0E3F.
+ST r3,r0,#W_ID_ENT
 LD r4,r3,3
 LA r5,0x80000000
 CMP r4,r5
 JMP[EQ] @eic_next
+; members with default initializers were already constructed by defmem
+LD r1,r0,#W_ID_ENT
+LD r1,r1,3
+LA r2,0x20000000
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[NE] @eic_next
+LD r3,r0,#W_ID_ENT
 LD r2,r3,1
 ST r2,r0,#W_ID_OFF
 LD r2,r3,2
@@ -15473,12 +15485,8 @@ LD r1,r0,#W_DI_SYM
 ST r1,r2,150
 LD r1,r0,#W_DI_STYLE
 ST r1,r2,151
-LD r1,r0,#W_DI_SYM
-CALL @sym_entry
-LD r2,r1,#SY_USED
-LA r3,0x40000000
-BOOL.14 r2,r2,r3
-ST r2,r1,#SY_USED
+MOVI r1,1
+ST r1,r0,#W_DI_DEFMARK
 ST r0,r0,#W_DI_DEPTH
 pmdb_l:
 LD r1,r0,#W_TKA
@@ -15617,6 +15625,15 @@ ST r0,r3,0
 ST r2,r0,#W_SCOPEID
 ADD r2,r2,r13
 ST r2,r0,#W_NEXTSCOPE
+; class-typed braced default initializer constructs through a constructor
+LD r1,r0,#W_DI_MEMTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @eds_class
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @eds_class
 LD r1,r0,#W_DI_REC
 LD r2,r1,151
 CMP r2,r0
@@ -15671,6 +15688,23 @@ LD r1,r0,#W_DI_MEMTY
 MOVI r2,0
 LD r3,r0,#W_DI_AW
 CALL @px_emit_store
+JMP @eds_after_emit
+eds_class:
+; make sure a pointer pair is on the eval stack (direct addresses get high=0)
+LD r2,r0,#W_DI_AW
+CMP r2,r13
+JMP[NE] @eds_class_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+eds_class_pair:
+LD r1,r0,#W_DI_MEMTY
+ST r1,r0,#W_CTOR_TY
+MOVI r1,1
+ST r1,r0,#W_CTOR_BRACE
+CALL @p_ctor_args_emit
+ST r0,r0,#W_CTOR_BRACE
+eds_after_emit:
 ST r0,r0,#W_DI_ACTIVE
 LD r1,r0,#W_DI_SSTRUCT
 ST r1,r0,#W_STRUCTID
@@ -15719,12 +15753,9 @@ LD r4,r3,3
 LA r5,0x80000000
 CMP r4,r5
 JMP[EQ] @thd_next
-LD r1,r3,0
-CALL @sym_entry
-LD r2,r1,#SY_USED
-LA r3,0x40000000
-BOOL.8 r2,r2,r3
-CMP r2,r0
+LA r5,0x20000000
+BOOL.8 r4,r4,r5
+CMP r4,r0
 JMP[NE] @thd_yes
 thd_next:
 LD r1,r0,#W_INIT_I
@@ -15775,11 +15806,8 @@ LD r4,r3,3
 LA r5,0x80000000
 CMP r4,r5
 JMP[EQ] @edd_next
-LD r1,r3,0
-CALL @sym_entry
-LD r2,r1,#SY_USED
-LA r3,0x40000000
-BOOL.8 r2,r2,r3
+LA r5,0x20000000
+BOOL.8 r2,r4,r5
 CMP r2,r0
 JMP[EQ] @edd_next
 ; expression-backed default initializer?
@@ -15897,11 +15925,8 @@ LD r4,r3,3
 LA r5,0x80000000
 CMP r4,r5
 JMP[EQ] @edt_next
-LD r1,r3,0
-CALL @sym_entry
-LD r2,r1,#SY_USED
-LA r3,0x40000000
-BOOL.8 r2,r2,r3
+LA r5,0x20000000
+BOOL.8 r2,r4,r5
 CMP r2,r0
 JMP[EQ] @edt_next
 LD r1,r0,#W_INIT_TY2
@@ -16009,11 +16034,8 @@ LD r4,r3,3
 LA r5,0x80000000
 CMP r4,r5
 JMP[EQ] @dfa_next
-LD r1,r3,0
-CALL @sym_entry
-LD r2,r1,#SY_USED
-LA r3,0x40000000
-BOOL.8 r2,r2,r3
+LA r5,0x20000000
+BOOL.8 r2,r4,r5
 CMP r2,r0
 JMP[EQ] @dfa_next
 LD r1,r0,#W_DF_TYPE
@@ -16185,6 +16207,13 @@ ADD r1,r1,r13
 ST r1,r0,#W_EM_EXJ
 JMP @emc_ex_l
 emc_dispatch:
+; members with default initializers were already handled by emit_defmem
+LD r1,r0,#W_EM_ENT
+LD r1,r1,3
+LA r2,0x20000000
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[NE] @emc_next
 LD r1,r0,#W_EM_CTY
 CALL @ty_kind
 MOVI r2,#TY_STRUCT

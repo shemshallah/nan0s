@@ -1,8 +1,8 @@
 #!/bin/sh
-# ncc_cpp_definit_gate.sh - non-constant and expression default member
-# initializers: function calls, globals, earlier-member references, nested
-# class members, user constructors, pointers, local/global class arrays,
-# repeated evaluation in declaration order.
+# ncc_cpp_definit_gate.sh - expression/braced default member initializers:
+#  function calls, globals, earlier-member references, nested class
+#  members, braced class-typed constructor initializers, user constructors,
+#  pointers, local/global class arrays, repeated declaration-order eval.
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C

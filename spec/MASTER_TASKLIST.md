@@ -1862,9 +1862,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (`new (ptr) T`, `new (ptr) T(args)`, `new (ptr) T[n]`) without
       allocation; gated by `ncc_cpp_placement_gate`.
 - [x] C++ expression default member initializers: arbitrary scalar/pointer
-      expressions and braced scalar forms (`{}`, `{expr}`, `= {expr}`)
-      including calls, globals, earlier members, nested class members,
-      user constructors and arrays, evaluated in declaration order; gated
-      by `ncc_cpp_definit_gate`.
+      expressions and braced forms (`{}`, `{expr}`, `= {expr}`), including
+      class-typed braced constructor initialization (`B b{args}`), calls,
+      globals, earlier members, nested class members, user constructors and
+      arrays, evaluated in declaration order; gated by
+      `ncc_cpp_definit_gate`.
 - [ ] C++ class semantics remaining: inheritance/virtual dispatch, member
       pointers, templates, STL subset and the conformance suite.
