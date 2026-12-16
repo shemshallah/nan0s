@@ -41,10 +41,9 @@ order for the rest of the P1 C++17 track.
 - **Data classes and access labels** (`tools/ncc_cpp_class_gate.sh`):
   `class` is accepted anywhere `struct` is (including tagged elaborations)
   and produces the same layout; `public:`, `private:` and `protected:`
-  labels inside a class/struct body are parsed and skipped (no access
-  enforcement yet; members are all reachable).  Nested class members,
-  `sizeof`, and heap use through `new`/`delete` work.  No methods,
-  constructors, inheritance or RTTI yet.
+  labels are parsed and enforced as described below.  Nested class members,
+  `sizeof`, and heap use through `new`/`delete` work.  Inheritance and RTTI
+  are not implemented yet.
 - **`new` / `delete`** (`tools/ncc_cpp_new_gate.sh`): scalar `new T`,
   array `new T[n]`, value-initialised `new T(init)` and `new T`
   for struct/class types, plus `delete` and `delete[]`; lowered to the
@@ -70,8 +69,9 @@ order for the rest of the P1 C++17 track.
   work for both data (`x` = `this->x`, nested `p.x`) and methods;
   a local/parameter or global of the same name takes precedence over
   the member for now.  Arguments, return values, loops and multiple
-  classes work; access labels are ignored.  Constructors/destructors,
-  access enforcement, overloads, inheritance and virtual dispatch remain.
+  classes work.  Constructors/destructors, access enforcement, overloads
+  and static members are supported; inheritance and virtual dispatch
+  remain.
 - **Constructors and destructors** (`tools/ncc_cpp_ctor_gate.sh`):
   `Class(...)` and `~Class()` can be declared/defined inline and out of
   line (`Class::Class(...)`, `Class::~Class()`); they are registered as
@@ -125,12 +125,18 @@ order for the rest of the P1 C++17 track.
   declaration order and destroy them in reverse order, recursively through
   nested class members and member arrays, for local objects, globals, static
   locals, and classes that also define user constructors/destructors; scalar
-  default member initializers are applied at each level.  Known limits:
-  inheritance/virtual dispatch, templates, member pointers, user-defined
-  conversions and the standard library remain for later slices.
-  Local/global static objects use a simple guard (not thread-safe);
-  non-constant default member initializers and class-typed member default
-  initializers are not parsed.
+  default member initializers are applied at each level.  Default member
+  initializers accept arbitrary scalar/pointer expressions and braced
+  forms (`{}`, `{expr}`, `= {expr}`; `tools/ncc_cpp_definit_gate.sh`),
+  including function calls, globals, earlier-member references, nested
+  class members, local/global arrays and user constructors; evaluation
+  happens in declaration order each time an object is constructed.
+  Class-typed members support braced constructor initializers
+  (`B b{args...}`, `B b = {args...}`) without double construction, while
+  unbraced class-typed expression defaults (`B b = expr`) remain
+  unsupported along with inheritance/virtual dispatch, templates, member
+  pointers, user-defined conversions and the standard library.  Local/
+  global static objects use a simple guard (not thread-safe).
 - **Access control and class-scope lookup**
   (`tools/ncc_cpp_access_gate.sh`): `class` defaults to private and
   `struct`/`union` to public; `public:`/`private:`/`protected:` labels are
@@ -143,11 +149,7 @@ order for the rest of the P1 C++17 track.
   allowed.  Unqualified lookup order is now: block scope (locals/
   parameters) → class scope (bare members/methods) → file scope
   (variables, functions, builtins), so members and methods shadow
-  globals while a parameter/local shadows a member.  Limitation: an
-  inline method body only sees data members declared *earlier* in the
-  class (the member table grows as the body is parsed); declare data
-  before inline methods or define methods out-of-line to see all
-  members.
+  globals while a parameter/local shadows a member.
 - **Friends** (`tools/ncc_cpp_friend_gate.sh`): `friend class/struct B;`
   and `friend Ret f(args);` declarations grant the named class or free
   function access to the granting class's private/protected data members,
