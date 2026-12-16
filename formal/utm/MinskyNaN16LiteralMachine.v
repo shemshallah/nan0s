@@ -141,16 +141,16 @@ Definition mem_set (m : MemP) (a : nat) (v : N) : MemP :=
 
 (** Tape-size-parameterized memory access: the [N = 256]
     instances are [mem_get] and [mem_set]. *)
-Definition mem_getN (N : nat) (m : MemP) (a : nat) : N :=
+Definition mem_getN (tn : nat) (m : MemP) (a : nat) : N :=
   if a <? tape_lo then
     if a <? data_hi then
       if a <? code_hi then nth a (mp_low m) 0%N
       else nth (a - data_lo) (mp_data m) 0%N
     else nth (a - pad_lo) (mp_pad m) 0%N
-  else if a <? tape_hi_of N then nth (a - tape_lo) (mp_tape m) 0%N
-  else nth (a - str_lo_of N) (mp_str m) 0%N.
+  else if a <? tape_hi_of tn then nth (a - tape_lo) (mp_tape m) 0%N
+  else nth (a - str_lo_of tn) (mp_str m) 0%N.
 
-Definition mem_setN (N : nat) (m : MemP) (a : nat) (v : N) : MemP :=
+Definition mem_setN (tn : nat) (m : MemP) (a : nat) (v : N) : MemP :=
   if a <? tape_lo then
     if a <? data_hi then
       if a <? code_hi then
@@ -166,14 +166,14 @@ Definition mem_setN (N : nat) (m : MemP) (a : nat) (v : N) : MemP :=
       {| mp_low := mp_low m; mp_data := mp_data m;
          mp_pad := lset_word (mp_pad m) (a - pad_lo) v;
          mp_tape := mp_tape m; mp_str := mp_str m |}
-  else if a <? tape_hi_of N then
+  else if a <? tape_hi_of tn then
     {| mp_low := mp_low m; mp_data := mp_data m; mp_pad := mp_pad m;
        mp_tape := lset_word (mp_tape m) (a - tape_lo) v;
        mp_str := mp_str m |}
   else
     {| mp_low := mp_low m; mp_data := mp_data m; mp_pad := mp_pad m;
        mp_tape := mp_tape m;
-       mp_str := lset_word (mp_str m) (a - str_lo_of N) v |}.
+       mp_str := lset_word (mp_str m) (a - str_lo_of tn) v |}.
 
 Lemma mem_getN_256 :
   forall m a, mem_getN 256 m a = mem_get m a.
