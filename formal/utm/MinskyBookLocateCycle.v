@@ -1905,9 +1905,9 @@ Print Assumptions book_cycle_region_length.
 Definition steady_bound (K M P : nat) : nat :=
   S M +
   (K * step_bound M P +
-   ((M + 1) * (3 * (M + 1) + 2 * (P + 1) + 1) + ((M + 1) + 1)) +
-   ((M + 1) * (2 * (P + M + 1) + 8 * (M + 1) + 6) +
-    2 * (P + 2 * M + 1) + 2 * M + 4)).
+   (((M + 1) * (3 * (M + 1) + 2 * (P + 1) + 1) + ((M + 1) + 1)) +
+    (((M + 1) * (2 * (P + M + 1) + 8 * (M + 1) + 6)) +
+     (2 * (P + 2 * M + 1) + 2 * M + 4)))).
 
 Lemma book_steady_locate_q12_clock_gen_le :
   forall init w_read w_tape steps hit M P,
