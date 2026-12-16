@@ -1591,3 +1591,56 @@ Proof.
 Qed.
 
 Print Assumptions book_left_raw_physical.
+
+(** ** Perform clock length formulas *)
+
+Lemma restore_clock_length_eq :
+  forall s remaining tbuffer,
+    restore_clock s remaining tbuffer =
+    (2 * (length remaining + length tbuffer) + 6)%nat.
+Proof.
+  intros s remaining tbuffer. unfold restore_clock.
+  cbn [length]. rewrite !app_length, !rev_length. cbn [length]. lia.
+Qed.
+
+Print Assumptions restore_clock_length_eq.
+
+Lemma book_return_rail_raw_length :
+  forall init buf,
+    length (book_return_rail_raw init buf) =
+    (length init + 1 + length buf)%nat.
+Proof.
+  intros init buf. unfold book_return_rail_raw.
+  rewrite !app_length, !rev_length, !map_length. cbn [length]. lia.
+Qed.
+
+Print Assumptions book_return_rail_raw_length.
+
+Lemma book_q12_perform_right_clock_raw_eq :
+  forall hit_init hit_w buf tags between,
+    book_q12_perform_right_clock_raw hit_init hit_w buf tags between =
+    (3 * (length hit_init + length buf) + 2 * length tags +
+     length between + 13)%nat.
+Proof.
+  intros hit_init hit_w buf tags between.
+  unfold book_q12_perform_right_clock_raw.
+  rewrite restore_clock_length_eq, book_return_rail_raw_length.
+  rewrite !app_length, !rev_length, !map_length.
+  cbn [length]. lia.
+Qed.
+
+Print Assumptions book_q12_perform_right_clock_raw_eq.
+
+Lemma book_q13_perform_left_clock_raw_eq :
+  forall hit_init hit_w buf tags,
+    book_q13_perform_left_clock_raw hit_init hit_w buf tags =
+    (4 * (length hit_init + length buf) + 2 * length tags + 15)%nat.
+Proof.
+  intros hit_init hit_w buf tags.
+  unfold book_q13_perform_left_clock_raw.
+  rewrite restore_clock_length_eq, book_return_rail_raw_length.
+  rewrite !app_length, !rev_length, !map_length.
+  cbn [length]. lia.
+Qed.
+
+Print Assumptions book_q13_perform_left_clock_raw_eq.
