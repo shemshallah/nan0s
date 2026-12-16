@@ -32,6 +32,18 @@ sh tools/nasm0_nan.sh -v CMD=emit src/tests/ncc_cpp_static_n1_test.nas > "$T/n1.
 "$CLI" --img "$T/n1.nan" --mem 128 --steps 200000000 --serial > "$T/n1.out" 2> "$T/n1.err" || true
 grep -q '!C0058' "$T/n1.out" || { echo "ncc_cpp_static: FAIL negative access"; cat -v "$T/n1.out" | head -3; exit 1; }
 echo "ncc_cpp_static: PASS negative private static access (!C0058)"
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/ncc_cpp_smethod_test.nas > "$T/m.nan" 2> "$T/e" || {
+  cat "$T/e" >&2; fail "assemble static methods"; }
+"$CLI" --img "$T/m.nan" --mem 128 --steps 400000000 --serial > "$T/m.out" 2> "$T/m.err" || true
+sed -e 's/^\[nan_cli\].*$//' -e '/^$/d' "$T/m.out" > "$T/m.got"
+cmp -s "$T/m.got" src/tests/ncc_cpp_smethod.expected || {
+  echo "ncc_cpp_static: FAIL static methods"; diff -u src/tests/ncc_cpp_smethod.expected "$T/m.got" | head -20
+  tail -2 "$T/m.err"; exit 1; }
+sh tools/nasm0_nan.sh -v CMD=emit src/tests/ncc_cpp_smethod_n1_test.nas > "$T/mn.nan" 2> "$T/e" || {
+  cat "$T/e" >&2; fail "assemble smethod neg"; }
+"$CLI" --img "$T/mn.nan" --mem 128 --steps 200000000 --serial > "$T/mn.out" 2> "$T/mn.err" || true
+grep -q '!C0058' "$T/mn.out" || { echo "ncc_cpp_static: FAIL negative static method access"; cat -v "$T/mn.out" | head -3; exit 1; }
+echo "ncc_cpp_static: PASS static member functions (inline/out-of-line/overloads/access)"
 if command -v qemu-system-x86_64 >/dev/null 2>&1; then
   sh tools/mkimg_nan_compat.sh -v NOTOC=1 -v GOLD=src/native/nan16_x64.nan \
     -v GUEST="$T/a.nan" -v CARTS=/dev/null -v OUTB="$T/b" -v OUTG="$T/g" \
@@ -51,4 +63,4 @@ if command -v qemu-system-x86_64 >/dev/null 2>&1; then
     { echo "ncc_cpp_static: FAIL (native x64)"; cat -v "$T/x.ser" | head -5; exit 1; }
   echo "ncc_cpp_static: native x64 PASS"
 fi
-echo "ncc_cpp_static: PASS (static data members)"
+echo "ncc_cpp_static: PASS (static data members and member functions)"
