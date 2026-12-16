@@ -1603,7 +1603,7 @@ Lemma book_failure_clock_le :
     (2 * length (bf_row_rest st) + 2 * length (br_action (bf_row st)) +
      2 * length (bf_src_rest st) +
      2 * (length (book_marked_prefix failed) + 1) +
-     4 * length (bf_good st) + 7).
+     4 * length (bf_good st) + 8).
 Proof.
   intros failed st.
   unfold book_failure_clock.
@@ -1646,7 +1646,7 @@ Proof.
     (2 * length (bf_row_rest st) + 2 * length (br_action (bf_row st)) +
      2 * length (bf_src_rest st) +
      2 * (length (book_marked_prefix failed) + 1) +
-     4 * length (bf_good st) + 7)); [exact Hc|].
+     4 * length (bf_good st) + 8)); [exact Hc|].
   apply Nat.add_le_mono.
   - apply Nat.mul_le_mono; [exact HG|]. lia.
   - lia.
