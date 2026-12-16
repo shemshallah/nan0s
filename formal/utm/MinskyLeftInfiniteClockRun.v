@@ -662,10 +662,12 @@ Proof.
     + exact Hst.
     + exact Hact.
   - apply Nat.add_le_mono.
-    + apply Nat.mul_le_mono; lia.
     + apply Nat.add_le_mono.
-      * apply Nat.mul_le_mono; lia.
+      * apply Nat.add_le_mono.
+        -- apply Nat.mul_le_mono; lia.
+        -- apply Nat.mul_le_mono; lia.
       * pose proof (list_tl_length_le nat (raw_buf c)) as Htl. lia.
+    + lia.
 Qed.
 
 Print Assumptions lic_q5_right_hit_cost_le.
@@ -696,8 +698,10 @@ Proof.
     + exact Hst.
     + exact Hact.
   - apply Nat.add_le_mono.
-    + apply Nat.mul_le_mono; lia.
-    + apply Nat.mul_le_mono; lia.
+    + apply Nat.add_le_mono.
+      * apply Nat.mul_le_mono; lia.
+      * apply Nat.mul_le_mono; lia.
+    + lia.
 Qed.
 
 Print Assumptions lic_q5_left_hit_cost_le.
