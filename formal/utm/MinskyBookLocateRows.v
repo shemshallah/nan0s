@@ -1616,9 +1616,6 @@ Proof.
       | |- context [Datatypes.length (map _ _)] => rewrite map_length
       | |- context [Datatypes.length (_ :: _)] => cbn [length]
       end; lia).
-  replace (length (book_marked_prefix failed ++ [4]))
-    with (length (book_marked_prefix failed) + 1)
-    by (rewrite app_length; cbn [length]; lia).
   assert (Hm : matched_comparison_steps (bf_good st) 0
       (length (bf_src_rest st) + length (book_marked_prefix failed) + 2) <=
       length (bf_good st) *
@@ -1627,6 +1624,9 @@ Proof.
          + 1))
     by apply matched_comparison_steps_le.
   rewrite book_mismatch_clock_gen_exact.
+  replace (length (book_marked_prefix failed ++ [4]))
+    with (length (book_marked_prefix failed) + 1)
+    by (rewrite app_length; cbn [length]; lia).
   lia.
 Qed.
 
