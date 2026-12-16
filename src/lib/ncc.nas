@@ -1228,8 +1228,26 @@
 .equ W_FR_HASH      0xF0E87  ; friend_allowed current name hash
 .equ W_FR_LEN       0xF0E88  ; friend_allowed current name len
 .equ W_FR_I         0xF0E89  ; friend scan index
+.equ W_DEFINIT_N    0xF0E90  ; expression default-init records count
+.equ W_DI_ACTIVE    0xF0E91  ; replayed default-init expression active
+.equ W_DI_MODE      0xF0E92  ; this-override mode 0 local/1 global/2 this-rel
+.equ W_DI_ADDR      0xF0E93  ; this-override base offset/address
+.equ W_DI_TY        0xF0E94  ; default-init class type
+.equ W_DI_SYM       0xF0E95  ; default-init member symbol index
+.equ W_DI_REC       0xF0E96  ; default-init record address
+.equ W_DI_I         0xF0E97  ; default-init record scan index
+.equ W_DI_SSTRUCT   0xF0E98  ; saved W_STRUCTID across replay
+.equ W_DI_SCURTHIS  0xF0E99  ; saved W_CURTHIS across replay
+.equ W_DI_SLOCALB   0xF0E9A  ; saved W_LOCALB across replay
+.equ W_DI_DEPTH     0xF0E9B  ; default-init skip brace depth
+.equ W_DI_MEMTY     0xF0E9C  ; default-init member type
+.equ W_DI_AW        0xF0E9D  ; default-init target address words
+.equ W_DI_SSCOPE    0xF0E9E  ; saved W_SCOPEID across replay
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
+.equ NCC_DEFINIT    2045500  ; 24 default-init expression snapshots x 160 words
+.equ NCC_DEFINITMAX 24
+.equ NCC_DI_SAVE    2049500  ; outer parser snapshot across default-init replay
 .equ W_LP_NEWSYM   0xF0BE0  ; prototype linker new symbol index
 .equ W_LP_NEWENT   0xF0BE1  ; prototype linker new symbol entry address
 .equ W_LP_IDX      0xF0BE2  ; prototype linker scan index
@@ -6248,7 +6266,8 @@ pss_named_zero:
 CALL @p_ss_bits_zero
 JMP @pss_anon_done
 pss_mem_plain:
-; member default initializer: name = constant;
+; member default initializer: name = expression; store a deferred parser
+; snapshot at the expression start and skip to the declaration semicolon.
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -6258,17 +6277,9 @@ MOVI r2,#P_ASSIGN
 CMP r1,r2
 JMP[NE] @pss_mem_plain_nodef
 CALL @p_adv
-CALL @p_cexpr
-ST r1,r0,#W_DEFVAL
 ADDI r3,r14,-1
 LD r1,r3,0
-CALL @sym_entry
-LD r2,r1,#SY_USED
-LA r3,0x40000000
-BOOL.14 r2,r2,r3
-ST r2,r1,#SY_USED
-LD r2,r0,#W_DEFVAL
-ST r2,r1,#SY_SCOPE
+CALL @p_member_definit_begin
 pss_mem_plain_nodef:
 LD r1,r0,#W_SANON
 CMP r1,r0
@@ -15384,6 +15395,209 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; p_member_definit_begin: r1=member symbol index; current token is the
+; first token of a default member initializer expression. Snapshots the
+; expression, marks the member as default-initialized, and skips the
+; declaration tokens through the top-level semicolon (not consumed).
+p_member_definit_begin:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_DI_SYM
+LD r1,r0,#W_DEFINIT_N
+MOVI r2,#NCC_DEFINITMAX
+CMP r1,r2
+JMP[LT] @pmdb_room
+MOVI r1,27
+CALL @p_err
+pmdb_room:
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_DEFINIT
+ADD r2,r3,r2
+ST r2,r0,#W_DI_REC
+ADD r1,r1,r13
+ST r1,r0,#W_DEFINIT_N
+LD r1,r0,#W_DI_REC
+CALL @snap_save
+LD r2,r0,#W_DI_REC
+LD r1,r0,#W_STRUCTID
+ST r1,r2,149
+LD r1,r0,#W_DI_SYM
+ST r1,r2,150
+LD r1,r0,#W_DI_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+ST r0,r0,#W_DI_DEPTH
+pmdb_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pmdb_next
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @pmdb_open
+MOVI r2,#P_LBRACK
+CMP r1,r2
+JMP[EQ] @pmdb_open
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @pmdb_open
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[EQ] @pmdb_close
+MOVI r2,#P_RBRACK
+CMP r1,r2
+JMP[EQ] @pmdb_close
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[EQ] @pmdb_close
+MOVI r2,#P_SEMI
+CMP r1,r2
+JMP[NE] @pmdb_next
+LD r1,r0,#W_DI_DEPTH
+CMP r1,r0
+JMP[EQ] @pmdb_d
+pmdb_next:
+LD r1,r0,#W_TKA
+MOVI r2,#K_EOF
+CMP r1,r2
+JMP[EQ] @pmdb_d
+CALL @p_adv
+JMP @pmdb_l
+pmdb_open:
+LD r1,r0,#W_DI_DEPTH
+ADD r1,r1,r13
+ST r1,r0,#W_DI_DEPTH
+JMP @pmdb_next
+pmdb_close:
+LD r1,r0,#W_DI_DEPTH
+CMP r1,r0
+JMP[EQ] @pmdb_next
+SUB r1,r1,r13
+ST r1,r0,#W_DI_DEPTH
+JMP @pmdb_next
+pmdb_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; definit_find: r1=class type, r2=member symbol index -> record address or 0
+definit_find:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_DI_TY
+ST r2,r0,#W_DI_SYM
+ST r0,r0,#W_DI_I
+df_l:
+LD r1,r0,#W_DI_I
+LD r2,r0,#W_DEFINIT_N
+CMP r1,r2
+JMP[GE] @df_no
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_DEFINIT
+ADD r2,r3,r2
+LD r3,r2,149
+LD r4,r0,#W_DI_TY
+CMP r3,r4
+JMP[NE] @df_next
+LD r3,r2,150
+LD r4,r0,#W_DI_SYM
+CMP r3,r4
+JMP[NE] @df_next
+ADD r1,r2,r0
+JMP @df_d
+df_next:
+LD r1,r0,#W_DI_I
+ADD r1,r1,r13
+ST r1,r0,#W_DI_I
+JMP @df_l
+df_no:
+MOVI r1,0
+df_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_definit_store: r1=class type, r2=member symbol index,
+; r3=member type, r4=address words on eval stack (1 direct/2 far pair).
+; Target address must already be on the eval stack. Replays the member's
+; default-expression snapshot, casts, and stores when a record exists;
+; returns r1=1 on success or r1=0 when the member has no expression record.
+emit_definit_store:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_DI_TY
+ST r2,r0,#W_DI_SYM
+ST r3,r0,#W_DI_MEMTY
+ST r4,r0,#W_DI_AW
+LD r1,r0,#W_DI_TY
+LD r2,r0,#W_DI_SYM
+CALL @definit_find
+ST r1,r0,#W_DI_REC
+CMP r1,r0
+JMP[EQ] @eds_no
+LA r1,#NCC_DI_SAVE
+CALL @snap_save
+LD r1,r0,#W_STRUCTID
+ST r1,r0,#W_DI_SSTRUCT
+LD r1,r0,#W_CURTHIS
+ST r1,r0,#W_DI_SCURTHIS
+LD r1,r0,#W_LOCALB
+ST r1,r0,#W_DI_SLOCALB
+LD r1,r0,#W_SCOPEID
+ST r1,r0,#W_DI_SSCOPE
+MOVI r1,1
+ST r1,r0,#W_DI_ACTIVE
+LD r1,r0,#W_DI_REC
+CALL @snap_restore
+LD r1,r0,#W_DI_TY
+ST r1,r0,#W_STRUCTID
+ST r1,r0,#W_CURTHIS
+; evaluate in a fresh empty scope so caller locals/parameters cannot shadow
+; class members or globals referenced by the default member initializer
+LD r2,r0,#W_NEXTSCOPE
+LA r3,#W_SCOPEPAR
+ADD r3,r3,r2
+ST r0,r3,0
+ST r2,r0,#W_SCOPEID
+ADD r2,r2,r13
+ST r2,r0,#W_NEXTSCOPE
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_DI_MEMTY
+CALL @px_cast_stack
+ST r0,r0,#W_LBIT
+LD r1,r0,#W_DI_MEMTY
+MOVI r2,0
+LD r3,r0,#W_DI_AW
+CALL @px_emit_store
+ST r0,r0,#W_DI_ACTIVE
+LD r1,r0,#W_DI_SSTRUCT
+ST r1,r0,#W_STRUCTID
+LD r1,r0,#W_DI_SCURTHIS
+ST r1,r0,#W_CURTHIS
+LD r1,r0,#W_DI_SLOCALB
+ST r1,r0,#W_LOCALB
+LD r1,r0,#W_DI_SSCOPE
+ST r1,r0,#W_SCOPEID
+LA r1,#NCC_DI_SAVE
+CALL @snap_restore
+MOVI r1,1
+JMP @eds_d
+eds_no:
+MOVI r1,0
+eds_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ty_has_defmem: r1=type -> r1=1 when struct has members with default init
 ty_has_defmem:
 ST r15,r14,0
@@ -15475,6 +15689,16 @@ LA r3,0x40000000
 BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[EQ] @edd_next
+; expression-backed default initializer?
+LD r1,r0,#W_INIT_TY2
+LD r3,r0,#W_INIT_MEMB
+LD r2,r3,0
+CALL @definit_find
+CMP r1,r0
+JMP[NE] @edd_expr
+LD r3,r0,#W_INIT_MEMB
+LD r1,r3,0
+CALL @sym_entry
 LD r2,r1,#SY_SCOPE
 ST r2,r0,#W_INIT_VAL
 LD r3,r0,#W_INIT_MEMB
@@ -15508,6 +15732,37 @@ LD r1,r0,#W_INIT_TMP
 MOVI r2,0
 MOVI r3,1
 CALL @px_emit_store
+JMP @edd_next
+edd_expr:
+LD r1,r0,#W_INIT_KIND
+ST r1,r0,#W_DI_MODE
+LD r1,r0,#W_INIT_BASE
+LD r2,r0,#W_INIT_TOTAL
+ADD r1,r1,r2
+ST r1,r0,#W_DI_ADDR
+LD r3,r0,#W_INIT_MEMB
+LD r1,r3,1
+LD r2,r0,#W_INIT_TOTAL
+ADD r1,r1,r2
+LD r2,r0,#W_INIT_BASE
+ADD r1,r1,r2
+ST r1,r0,#W_INIT_TMP2
+LD r1,r0,#W_INIT_KIND
+CMP r1,r0
+JMP[NE] @edd_expr_glob
+LD r1,r0,#W_INIT_TMP2
+CALL @px_addr_l
+JMP @edd_expr_addr
+edd_expr_glob:
+LD r1,r0,#W_INIT_TMP2
+CALL @px_addr_g
+edd_expr_addr:
+LD r1,r0,#W_INIT_TY2
+LD r3,r0,#W_INIT_MEMB
+LD r2,r3,0
+LD r3,r3,2
+MOVI r4,1
+CALL @emit_definit_store
 edd_next:
 LD r1,r0,#W_INIT_I
 ADD r1,r1,r13
@@ -15556,6 +15811,15 @@ LA r3,0x40000000
 BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[EQ] @edt_next
+LD r1,r0,#W_INIT_TY2
+LD r3,r0,#W_INIT_MEMB
+LD r2,r3,0
+CALL @definit_find
+CMP r1,r0
+JMP[NE] @edt_expr
+LD r3,r0,#W_INIT_MEMB
+LD r1,r3,0
+CALL @sym_entry
 LD r2,r1,#SY_SCOPE
 ST r2,r0,#W_INIT_VAL
 LD r3,r0,#W_INIT_MEMB
@@ -15586,6 +15850,30 @@ LD r1,r0,#W_INIT_TMP
 MOVI r2,0
 MOVI r3,2
 CALL @px_emit_store
+JMP @edt_next
+edt_expr:
+MOVI r1,2
+ST r1,r0,#W_DI_MODE
+ST r0,r0,#W_DI_ADDR
+LD r3,r0,#W_INIT_MEMB
+LD r1,r3,1
+ST r1,r0,#W_INIT_OFF
+CALL @p_emit_this_ptr
+LA r1,#I_PUSH
+LD r2,r0,#W_INIT_OFF
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+LD r1,r0,#W_INIT_TY2
+LD r3,r0,#W_INIT_MEMB
+LD r2,r3,0
+LD r3,r3,2
+MOVI r4,2
+CALL @emit_definit_store
 edt_next:
 LD r1,r0,#W_INIT_I
 ADD r1,r1,r13
@@ -15635,6 +15923,15 @@ LA r3,0x40000000
 BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[EQ] @dfa_next
+LD r1,r0,#W_DF_TYPE
+LD r3,r0,#W_DF_MEMB
+LD r2,r3,0
+CALL @definit_find
+CMP r1,r0
+JMP[NE] @dfa_expr
+LD r3,r0,#W_DF_MEMB
+LD r1,r3,0
+CALL @sym_entry
 LD r2,r1,#SY_SCOPE
 ST r2,r0,#W_DF_VAL
 LD r3,r0,#W_DF_MEMB
@@ -15669,6 +15966,37 @@ LD r1,r0,#W_DF_TY
 MOVI r2,0
 MOVI r3,2
 CALL @px_emit_store
+JMP @dfa_next
+dfa_expr:
+MOVI r1,2
+ST r1,r0,#W_DI_MODE
+LD r1,r0,#W_DF_BASE
+ST r1,r0,#W_DI_ADDR
+LD r3,r0,#W_DF_MEMB
+LD r2,r3,1
+ST r2,r0,#W_DF_OFF
+LD r2,r3,2
+ST r2,r0,#W_DF_TY
+LD r1,r0,#W_DF_BASE
+LD r2,r0,#W_DF_OFF
+ADD r1,r1,r2
+ST r1,r0,#W_DF_OFF
+CALL @p_emit_this_ptr
+LA r1,#I_PUSH
+LD r2,r0,#W_DF_OFF
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+LD r1,r0,#W_DF_TYPE
+LD r3,r0,#W_DF_MEMB
+LD r2,r3,0
+LD r3,r3,2
+MOVI r4,2
+CALL @emit_definit_store
 dfa_next:
 LD r1,r0,#W_DF_I
 ADD r1,r1,r13
@@ -26344,7 +26672,56 @@ RET
 
 
 ; p_emit_this_ptr: push the hidden this pointer (pair) as an rvalue
+; p_emit_this_ptr: normally loads the hidden this parameter; while
+; replaying a default member initializer it emits the construction target
+; base pointer pair instead so member references bind to that object.
 p_emit_this_ptr:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_DI_ACTIVE
+CMP r2,r0
+JMP[EQ] @peth_norm
+LD r2,r0,#W_DI_MODE
+CMP r2,r0
+JMP[EQ] @peth_local
+CMP r2,r13
+JMP[EQ] @peth_global
+CALL @p_emit_this_ptr_raw
+LD r1,r0,#W_DI_ADDR
+CMP r1,r0
+JMP[EQ] @peth_d
+LA r1,#I_PUSH
+LD r2,r0,#W_DI_ADDR
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+JMP @peth_d
+peth_local:
+LD r1,r0,#W_DI_ADDR
+CALL @px_addr_l
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+JMP @peth_d
+peth_global:
+LD r1,r0,#W_DI_ADDR
+CALL @px_addr_g
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+JMP @peth_d
+peth_norm:
+CALL @p_emit_this_ptr_raw
+peth_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+p_emit_this_ptr_raw:
 ST r15,r14,0
 ADD r14,r14,r13
 LD r1,r0,#W_THIS_SYM
