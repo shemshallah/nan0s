@@ -54,7 +54,10 @@ order for the rest of the P1 C++17 track.
   runtime default-constructor loop, and `delete[]` reads the cookie and runs
   a reverse destructor loop before freeing the raw block.  Local arrays of
   class type unroll their default constructor/destructor loops (constant
-  bound).  Placement `new` remains.
+  bound).  Placement `new` (`new (ptr) T`, `new (ptr) T(args)` for scalar
+  and class types; `tools/ncc_cpp_placement_gate.sh`) constructs in place
+  and returns the placement pointer without allocating; placement array
+  forms remain.
 - **In-class and out-of-line member functions and `this`**
   (`tools/ncc_cpp_method_gate.sh`): methods are registered under a
   mangled `M<type>_<name>` symbol with a hidden first parameter `this`
@@ -122,12 +125,11 @@ order for the rest of the P1 C++17 track.
   nested class members and member arrays, for local objects, globals, static
   locals, and classes that also define user constructors/destructors; scalar
   default member initializers are applied at each level.  Known limits:
-  friends, inheritance/virtual dispatch, templates, member pointers,
-  user-defined conversions and the standard library remain for later
-  slices.  Local/global static objects
-  use a simple guard (not thread-safe); non-constant default member
-  initializers and class-typed member default initializers are not parsed;
-  arrays of class members inside a class are not automatically constructed.
+  inheritance/virtual dispatch, templates, member pointers, user-defined
+  conversions and the standard library remain for later slices.
+  Local/global static objects use a simple guard (not thread-safe);
+  non-constant default member initializers and class-typed member default
+  initializers are not parsed.
 - **Access control and class-scope lookup**
   (`tools/ncc_cpp_access_gate.sh`): `class` defaults to private and
   `struct`/`union` to public; `public:`/`private:`/`protected:` labels are
@@ -145,6 +147,14 @@ order for the rest of the P1 C++17 track.
   class (the member table grows as the body is parsed); declare data
   before inline methods or define methods out-of-line to see all
   members.
+- **Friends** (`tools/ncc_cpp_friend_gate.sh`): `friend class/struct B;`
+  and `friend Ret f(args);` declarations grant the named class or free
+  function access to the granting class's private/protected data members,
+  member and static methods, static data members and constructors.
+  Non-friends are still rejected with error 88 (`!C0058`); friend
+  declarations do not introduce an ordinary namespace-scope name for the
+  friend function (declare/define it at namespace scope as usual), and
+  inline friend function definitions and friend templates remain.
 - **Alternative operator tokens and cast spellings**
   (`tools/ncc_cpp_ops_gate.sh`): `and or not not_eq bitand bitor xor compl`
   are lexer-level aliases of the corresponding punctuators, and
@@ -154,9 +164,9 @@ order for the rest of the P1 C++17 track.
 
 ## Next slices (in order)
 
-1. **Class semantics**: static data members, friends, move special members,
-   inheritance layout and virtual dispatch (vtable only after non-virtual
-   classes are gated), member pointers and user-defined conversions.
+1. **Class semantics**: move special members, inheritance layout and
+   virtual dispatch (vtable only after non-virtual classes are gated),
+   member pointers and user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

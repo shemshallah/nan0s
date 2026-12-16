@@ -1218,6 +1218,18 @@
 .equ W_DF_TY        0xF0E76  ; defmem member type
 .equ W_DF_VAL       0xF0E77  ; defmem value
 .equ W_DF_TYPE      0xF0E78  ; defmem class type
+.equ W_NEW_PLACE    0xF0E80  ; placement new expression active
+.equ W_FRIEND_N     0xF0E81  ; number of friend declarations
+.equ W_FR_K         0xF0E82  ; friend_add kind scratch
+.equ W_FR_H         0xF0E83  ; friend_add hash scratch
+.equ W_FR_L         0xF0E84  ; friend_add len scratch
+.equ W_FR_OWNER     0xF0E85  ; friend_allowed owner type
+.equ W_FR_KIND      0xF0E86  ; friend_allowed current kind
+.equ W_FR_HASH      0xF0E87  ; friend_allowed current name hash
+.equ W_FR_LEN       0xF0E88  ; friend_allowed current name len
+.equ W_FR_I         0xF0E89  ; friend scan index
+.equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
+.equ NCC_FRIENDMAX  256
 .equ W_LP_NEWSYM   0xF0BE0  ; prototype linker new symbol index
 .equ W_LP_NEWENT   0xF0BE1  ; prototype linker new symbol entry address
 .equ W_LP_IDX      0xF0BE2  ; prototype linker scan index
@@ -5852,6 +5864,17 @@ CALL @p_at_p
 CMP r1,r0
 JMP[NE] @pss_final
 LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pss_not_friend
+LA r2,@ncc_s_friend
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pss_not_friend
+CALL @pss_friend_decl
+JMP @pss_mem_l
+pss_not_friend:
+LD r1,r0,#W_TKA
 MOVI r2,#K_KEYWORD
 CMP r1,r2
 JMP[NE] @pss_ctor_chk
@@ -6687,6 +6710,10 @@ LD r2,r0,#W_ML_TY
 LD r3,r0,#W_CURTHIS
 CMP r2,r3
 JMP[EQ] @pml_acc_ok
+LD r1,r0,#W_ML_TY
+CALL @friend_allowed
+CMP r1,r0
+JMP[NE] @pml_acc_ok
 MOVI r1,88
 CALL @p_err
 pml_acc_ok:
@@ -9977,6 +10004,8 @@ ncc_s_va_start:
 .str "va_start"
 ncc_s_operator:
 .str "operator"
+ncc_s_friend:
+.str "friend"
 ncc_s_va_arg:
 .str "va_arg"
 ncc_s_va_end:
@@ -13890,6 +13919,10 @@ LD r2,r0,#W_CTL_TY
 LD r3,r0,#W_CURTHIS
 CMP r2,r3
 JMP[EQ] @sclt_ok
+LD r1,r0,#W_CTL_TY
+CALL @friend_allowed
+CMP r1,r0
+JMP[NE] @sclt_ok
 MOVI r1,88
 CALL @p_err
 sclt_ok:
@@ -14294,6 +14327,126 @@ ADD r1,r1,r13
 ST r1,r0,#W_LP_IDX
 JMP @lp_l
 lp_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; friend_add: r1=kind(0 class,1 function), r2=name hash, r3=name len
+friend_add:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_FR_K
+ST r2,r0,#W_FR_H
+ST r3,r0,#W_FR_L
+LD r2,r0,#W_FRIEND_N
+MOVI r3,#NCC_FRIENDMAX
+CMP r2,r3
+JMP[GE] @fad_d
+SHL r3,r2,2
+LA r4,#NCC_FRIENDS
+ADD r4,r4,r3
+LD r1,r0,#W_STRUCTID
+ST r1,r4,0
+LD r1,r0,#W_FR_K
+ST r1,r4,1
+LD r1,r0,#W_FR_H
+ST r1,r4,2
+LD r1,r0,#W_FR_L
+ST r1,r4,3
+ADD r2,r2,r13
+ST r2,r0,#W_FRIEND_N
+fad_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; friend_allowed: r1=owner class type id -> r1=1 if current class/function
+; is a friend of the owner class
+friend_allowed:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_FR_OWNER
+LD r1,r0,#W_CURTHIS
+CMP r1,r0
+JMP[EQ] @fa_func
+; current context is a method in class W_CURTHIS: find its tag symbol name
+ST r0,r0,#W_FR_I
+fa_cl_l:
+LD r1,r0,#W_FR_I
+LD r2,r0,#W_SYMUSED
+CMP r1,r2
+JMP[GE] @fa_no
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_TYPE
+CMP r4,r5
+JMP[NE] @fa_cl_next
+LD r4,r3,#SY_TYPE
+LD r5,r0,#W_CURTHIS
+CMP r4,r5
+JMP[NE] @fa_cl_next
+LD r4,r3,#SY_HASH
+ST r4,r0,#W_FR_HASH
+LD r4,r3,#SY_LEN
+ST r4,r0,#W_FR_LEN
+ST r0,r0,#W_FR_KIND
+JMP @fa_scan_start
+fa_cl_next:
+LD r1,r0,#W_FR_I
+ADD r1,r1,r13
+ST r1,r0,#W_FR_I
+JMP @fa_cl_l
+fa_func:
+; free function context uses the current function symbol's name
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[EQ] @fa_no
+CALL @sym_entry
+LD r2,r1,#SY_KIND
+MOVI r3,#SK_FUNC
+CMP r2,r3
+JMP[NE] @fa_no
+LD r2,r1,#SY_HASH
+ST r2,r0,#W_FR_HASH
+LD r2,r1,#SY_LEN
+ST r2,r0,#W_FR_LEN
+MOVI r1,1
+ST r1,r0,#W_FR_KIND
+fa_scan_start:
+LD r2,r0,#W_FRIEND_N
+ST r2,r0,#W_FR_I
+fa_l:
+LD r1,r0,#W_FR_I
+CMP r1,r0
+JMP[EQ] @fa_no
+SUB r1,r1,r13
+ST r1,r0,#W_FR_I
+SHL r2,r1,2
+LA r3,#NCC_FRIENDS
+ADD r3,r3,r2
+LD r4,r3,0
+LD r5,r0,#W_FR_OWNER
+CMP r4,r5
+JMP[NE] @fa_l
+LD r4,r3,1
+LD r5,r0,#W_FR_KIND
+CMP r4,r5
+JMP[NE] @fa_l
+LD r4,r3,2
+LD r5,r0,#W_FR_HASH
+CMP r4,r5
+JMP[NE] @fa_l
+LD r4,r3,3
+LD r5,r0,#W_FR_LEN
+CMP r4,r5
+JMP[NE] @fa_l
+MOVI r1,1
+JMP @fa_d
+fa_no:
+MOVI r1,0
+fa_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -16327,9 +16480,30 @@ pu_new:
 ST r15,r14,0
 ADD r14,r14,r13
 CALL @p_adv
+ST r0,r0,#W_NEW_PLACE
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pu_new_not_place
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pu_new_not_place
+CALL @p_adv
+CALL @p_assign
+CALL @p_emit_rv
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+MOVI r1,1
+ST r1,r0,#W_NEW_PLACE
+pu_new_not_place:
 CALL @p_typespec
 CALL @p_ptr_suffix
 ST r1,r0,#W_NEWTY
+LD r1,r0,#W_NEW_PLACE
+CMP r1,r0
+JMP[NE] @pu_place
 MOVI r1,#P_LBRACK
 CALL @p_at_p
 CMP r1,r0
@@ -16412,6 +16586,70 @@ CALL @ir_emit
 JMP @pu_new_type
 pu_new_plain:
 CALL @pu_new_malloc
+JMP @pu_new_type
+pu_place:
+; placement new: target pointer pair is already on the eval stack
+LD r1,r0,#W_NEWTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pu_place_scalar
+MOVI r1,#P_LPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pu_place_class_def
+LA r1,#I_DUP2
+CALL @ir_op
+LD r1,r0,#W_NEWTY
+ST r1,r0,#W_CTOR_TY
+CALL @p_ctor_args_emit
+JMP @pu_new_type
+pu_place_class_def:
+LD r1,r0,#W_NEWTY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pu_new_type
+ST r1,r0,#W_CTOR_SYM
+LA r1,#I_DUP2
+CALL @ir_op
+LD r2,r0,#W_CTOR_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+JMP @pu_new_type
+pu_place_scalar:
+MOVI r1,#P_LPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pu_new_type
+LA r1,#I_POP
+CALL @ir_op
+LA r1,#I_DUP
+CALL @ir_op
+CALL @p_adv
+CALL @p_assign
+CALL @p_emit_rv
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LD r1,r0,#W_NEWTY
+CALL @px_cast_stack
+LD r1,r0,#W_NEWTY
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
 JMP @pu_new_type
 pu_new_arr:
 CALL @p_adv
@@ -16512,6 +16750,7 @@ LD r1,r0,#W_NEWTY
 CALL @ty_ptr
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
+ST r0,r0,#W_NEW_PLACE
 SUB r14,r14,r13
 LD r15,r14,0
 JMP @pu_done
@@ -24943,6 +25182,86 @@ RET
 ; ctor/dtor symbols are mangled M<type>_ctor and M<type>_dtor; the parser
 ; synthesizes the "ctor"/"dtor" name token and reuses p_method_define.
 
+; pss_friend_decl: parse friend class/struct or friend function declaration
+pss_friend_decl:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_KEYWORD
+CMP r1,r2
+JMP[NE] @pfd_func
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_CLASS
+CMP r1,r2
+JMP[EQ] @pfd_class
+MOVI r2,#KW_STRUCT
+CMP r1,r2
+JMP[EQ] @pfd_class
+MOVI r2,#KW_UNION
+CMP r1,r2
+JMP[EQ] @pfd_class
+JMP @pfd_func
+pfd_class:
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[EQ] @pfd_class_name
+MOVI r1,23
+CALL @p_err
+pfd_class_name:
+MOVI r1,0
+LD r2,r0,#W_TKA+2
+LD r3,r0,#W_TKA+3
+CALL @friend_add
+CALL @p_adv
+MOVI r1,#P_SEMI
+MOVI r2,24
+CALL @p_expect_p
+JMP @pfd_d
+pfd_func:
+CALL @p_typespec
+CALL @p_ptr_suffix
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[EQ] @pfd_func_name
+MOVI r1,23
+CALL @p_err
+pfd_func_name:
+MOVI r1,1
+LD r2,r0,#W_TKA+2
+LD r3,r0,#W_TKA+3
+CALL @friend_add
+CALL @p_adv
+; skip the parameter list to the terminating semicolon
+pfd_skip_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pfd_skip_chk
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_SEMI
+CMP r1,r2
+JMP[NE] @pfd_skip_chk
+CALL @p_adv
+JMP @pfd_d
+pfd_skip_chk:
+LD r1,r0,#W_TKA
+MOVI r2,#K_EOF
+CMP r1,r2
+JMP[EQ] @pfd_bad
+CALL @p_adv
+JMP @pfd_skip_l
+pfd_bad:
+MOVI r1,23
+CALL @p_err
+pfd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; pss_ctor_try: in a class body, recognize ClassName(...) and ~ClassName(...)
 pss_ctor_try:
 ST r15,r14,0
@@ -25376,6 +25695,10 @@ LD r2,r0,#W_CTOR_TY
 LD r3,r0,#W_CURTHIS
 CMP r2,r3
 JMP[EQ] @scl_ok
+LD r1,r0,#W_CTOR_TY
+CALL @friend_allowed
+CMP r1,r0
+JMP[NE] @scl_ok
 MOVI r1,88
 CALL @p_err
 scl_ok:
@@ -25709,6 +26032,10 @@ LD r2,r0,#W_MT_TYID
 LD r3,r0,#W_CURTHIS
 CMP r2,r3
 JMP[EQ] @mtl_acc_ok
+LD r1,r0,#W_MT_TYID
+CALL @friend_allowed
+CMP r1,r0
+JMP[NE] @mtl_acc_ok
 MOVI r1,88
 CALL @p_err
 mtl_acc_ok:
