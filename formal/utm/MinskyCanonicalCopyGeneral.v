@@ -460,3 +460,27 @@ Proof.
 Qed.
 
 Print Assumptions canonical_q6_copy_all.
+
+(** ** Copy-all clock bound *)
+
+Lemma copy_all_clock_le :
+  forall bits record_bits processed region,
+    (copy_all_clock bits record_bits processed region <=
+     length bits *
+       (2 * (length region + length processed) +
+        8 * length bits + 6))%nat.
+Proof.
+  induction bits as [|c cs IH]; intros record_bits processed region.
+  - cbn [copy_all_clock length]. lia.
+  - destruct record_bits as [|r rs].
+    + cbn [copy_all_clock length]. apply Nat.le_0_l.
+    + cbn [copy_all_clock length].
+      rewrite !app_length, !rev_length, !map_length.
+      cbn [length].
+      pose proof (IH rs (match_mark r :: processed)
+        (region ++ [match_mark r])) as HIH.
+      rewrite app_length in HIH. cbn [length] in HIH.
+      nia.
+Qed.
+
+Print Assumptions copy_all_clock_le.

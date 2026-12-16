@@ -1205,3 +1205,20 @@ Qed.
 
 Print Assumptions first_mismatch_clock_polynomial.
 Print Assumptions q1_first_mismatch_exact_clock.
+
+(** ** Matched comparison clock bound *)
+
+Lemma matched_comparison_steps_le :
+  forall remaining pass_length done_length,
+    (matched_comparison_steps remaining pass_length done_length <=
+     length remaining *
+       (2 * pass_length + 3 * length remaining + 2 * done_length + 1))%nat.
+Proof.
+  induction remaining as [|x rest IH]; intros pass_length done_length.
+  - cbn. lia.
+  - cbn [matched_comparison_steps length].
+    pose proof (IH (S pass_length) (S done_length)) as HIH.
+    nia.
+Qed.
+
+Print Assumptions matched_comparison_steps_le.

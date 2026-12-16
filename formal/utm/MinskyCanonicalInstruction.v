@@ -3466,3 +3466,16 @@ Proof.
 Qed.
 
 Print Assumptions canonical_return_step_run.
+
+(** ** Direction clock length formula *)
+
+Lemma direction_clock_eq :
+  forall marked record_marks,
+    direction_clock marked record_marks =
+    (2 * length marked + 2 * length record_marks + 4)%nat.
+Proof.
+  intros marked record_marks. unfold direction_clock.
+  rewrite !app_length, !rev_length. cbn [length]. lia.
+Qed.
+
+Print Assumptions direction_clock_eq.
