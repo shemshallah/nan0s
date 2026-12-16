@@ -1904,10 +1904,10 @@ Print Assumptions book_cycle_region_length.
 
 Definition steady_bound (K M P : nat) : nat :=
   S M +
-  (K * step_bound M P +
-   (((M + 1) * (3 * (M + 1) + 2 * (P + 1) + 1) + ((M + 1) + 1)) +
-    (((M + 1) * (2 * (P + M + 1) + 8 * (M + 1) + 6)) +
-     (2 * (P + 2 * M + 1) + 2 * M + 4)))).
+  (((K * step_bound M P +
+     ((M + 1) * (3 * (M + 1) + 2 * (P + 1) + 1) + ((M + 1) + 1)))) +
+   (((M + 1) * (2 * (P + M + 1) + 8 * (M + 1) + 6)) +
+    (2 * (P + 2 * M + 1) + 2 * M + 4))).
 
 Lemma book_steady_locate_q12_clock_gen_le :
   forall init w_read w_tape steps hit M P,
@@ -1957,9 +1957,9 @@ Proof.
   { rewrite direction_clock_eq, !app_length, !map_length, !app_length.
     rewrite book_cycle_region_length. cbn [length]. lia. }
   apply Nat.add_le_mono; [lia|].
-  apply Nat.add_le_mono; [exact Hfail|].
-  apply Nat.add_le_mono; [exact Hhit|].
-  apply Nat.add_le_mono; [exact Hcopy|exact Hdir].
+  apply Nat.add_le_mono.
+  - apply Nat.add_le_mono; [exact Hfail|exact Hhit].
+  - apply Nat.add_le_mono; [exact Hcopy|exact Hdir].
 Qed.
 
 Print Assumptions book_steady_locate_q12_clock_gen_le.
