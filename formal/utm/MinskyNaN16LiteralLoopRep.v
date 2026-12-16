@@ -4082,3 +4082,60 @@ Proof.
 Qed.
 
 Print Assumptions embed_lic_eventually_both_vms_halted_numconds_uncond.
+
+(** ** Left length of encodings *) 
+
+Lemma cfg_ml_left_length :
+  forall q L R,
+    Datatypes.length (t_left (c_tape (cfg_ml q L R))) =
+    (Datatypes.length L - 1)%nat.
+Proof.
+  intros q L R. unfold cfg_ml.
+  destruct L as [|x xs];
+    cbn [t_left c_tape entry_config Datatypes.length]; lia.
+Qed.
+
+Print Assumptions cfg_ml_left_length.
+
+Lemma lic_q5_encode_left_length :
+  forall lo c rows tail,
+    Datatypes.length (t_left (c_tape (lic_q5_encode lo c rows tail))) =
+    (Datatypes.length (raw_buf c) + Datatypes.length (lic_state c) +
+     Datatypes.length (raw_ptape_prefix c lo) + 2)%nat.
+Proof.
+  intros lo c rows tail.
+  unfold lic_q5_encode, book_q5_raw.
+  rewrite cfg_ml_left_length.
+  rewrite !app_length, !rev_length, !app_length, !map_length.
+  cbn [Datatypes.length].
+  rewrite rev_length.
+  lia.
+Qed.
+
+Print Assumptions lic_q5_encode_left_length.
+
+Lemma lic_q5_encode_left_length_Z :
+  forall lo c rows tail,
+    (lic_head c <= lic_R c)%Z ->
+    (lo < lic_head c)%Z ->
+    (Z.of_nat (Datatypes.length
+        (t_left (c_tape (lic_q5_encode lo c rows tail)))) =
+     Z.of_nat (Datatypes.length (lic_state c)) +
+     (lic_R c - lic_head c) + (lic_head c - lo) + 1)%Z.
+Proof.
+  intros lo c rows tail Hle Hlo.
+  rewrite lic_q5_encode_left_length.
+  pose proof (raw_buf_length c Hle) as Hbuf.
+  assert (Hpt : (Datatypes.length (raw_ptape_prefix c lo) + 1 =
+                Z.to_nat (lic_head c - lo))%nat).
+  { pose proof (raw_ptape_prefix_last c lo
+      (raw_ptape_nonempty c lo Hlo)) as Hp.
+    apply (f_equal (@Datatypes.length nat)) in Hp.
+    rewrite app_length in Hp. cbn [Datatypes.length] in Hp.
+    rewrite raw_ptape_length in Hp. exact Hp. }
+  pose proof (Z2Nat.id (lic_R c - lic_head c) ltac:(lia)) as Hid1.
+  pose proof (Z2Nat.id (lic_head c - lo) ltac:(lia)) as Hid2.
+  lia.
+Qed.
+
+Print Assumptions lic_q5_encode_left_length_Z.
