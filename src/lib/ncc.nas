@@ -134,6 +134,7 @@
 .equ KW_PUBLIC   51
 .equ KW_PRIVATE  52
 .equ KW_PROTECTED 53
+.equ KW_VIRTUAL  54
 
 ; punctuator ids
 .equ P_PLUS     1
@@ -283,6 +284,7 @@
 .equ I_FARLOAD 102
 .equ I_FARSTORE 103
 .equ I_DUP2   104
+.equ I_VCALL  105
 .equ CALB_SCRATCH 2700000
 
 ; symbol entry: 16 words
@@ -1339,6 +1341,55 @@
 .equ W_FPTYPEP      0xF0F09  ; function-pointer nested param type arena pointer
 .equ W_FPSZ         0xF0F0A  ; function-pointer variable storage size
 .equ W_FPAL         0xF0F0B  ; function-pointer variable storage alignment
+.equ W_VCLS_N       0xF0F10  ; polymorphic class record count
+.equ W_VP_TYPE      0xF0F11  ; vclass scratch class type
+.equ W_VP_I         0xF0F12  ; vclass scan index
+.equ W_VP_ENT       0xF0F13  ; vclass entry address
+.equ W_VP_OFF       0xF0F14  ; vclass vptr byte offset
+.equ W_VP_BASE      0xF0F15  ; vclass base type
+.equ W_VSCAN_FOUND  0xF0F16  ; virtual keyword body scan result
+.equ W_VSCAN_DEPTH  0xF0F17  ; virtual keyword body scan brace depth
+.equ W_VIRT_DECL    0xF0F18  ; current member declaration has virtual
+.equ W_VFIN_TY      0xF0F19  ; vtable finalizer class type
+.equ W_VFIN_TOTAL   0xF0F1A  ; vtable finalizer defer record count
+.equ W_VFIN_ENT     0xF0F1B  ; vtable finalizer vclass entry
+.equ W_VFIN_ID      0xF0F1C  ; vtable finalizer vtable id
+.equ W_VFIN_BASE    0xF0F1D  ; vtable finalizer base class type
+.equ W_VFIN_BID     0xF0F1E  ; vtable finalizer base vtable id
+.equ W_VFIN_BSLOTS  0xF0F1F  ; vtable finalizer base slot count
+.equ W_VFIN_SLOTS   0xF0F20  ; vtable finalizer current slot count
+.equ W_VFIN_I       0xF0F21  ; vtable finalizer index
+.equ W_VFIN_J       0xF0F22  ; vtable finalizer slot loop index
+.equ W_VFIN_REC     0xF0F23  ; vtable finalizer defer record address
+.equ W_VFIN_SYM     0xF0F24  ; vtable finalizer candidate method symbol
+.equ W_VFIN_VFLAG   0xF0F25  ; vtable finalizer candidate virtual flag
+.equ W_VFIN_MATCH   0xF0F26  ; vtable finalizer matched base slot
+.equ W_VFIN_BSYM    0xF0F27  ; vtable finalizer base slot method symbol
+.equ W_VME_SA       0xF0F28  ; raw method name compare sym A
+.equ W_VME_SB       0xF0F29  ; raw method name compare sym B
+.equ W_VME_EA       0xF0F2A  ; raw method name compare entry A
+.equ W_VME_EB       0xF0F2B  ; raw method name compare entry B
+.equ W_VME_LEN      0xF0F2C  ; raw method name compare length
+.equ W_VME_PA       0xF0F2D  ; raw method name compare byte ptr A
+.equ W_VME_PB       0xF0F2E  ; raw method name compare byte ptr B
+.equ W_MSA_A        0xF0F2F  ; signature compare sym A
+.equ W_MSA_B        0xF0F30  ; signature compare sym B
+.equ W_MSA_FT       0xF0F31  ; signature compare target function type
+.equ W_VP_VPTR      0xF0F32  ; virtual call vptr offset scratch
+.equ W_VP_ID        0xF0F33  ; virtual class id scratch
+.equ W_VP_SLOT      0xF0F34  ; virtual call slot scratch
+.equ W_VP_PACK      0xF0F35  ; virtual call packed operand
+.equ W_VD_MODE      0xF0F36  ; direct vptr store mode
+.equ W_VD_BASE      0xF0F37  ; direct vptr store base address
+.equ W_VD_TY        0xF0F38  ; direct vptr store class type
+.equ W_VD_EXTRA     0xF0F39  ; direct vptr store extra offset
+.equ W_VD_ADDR      0xF0F3A  ; direct vptr store total address
+.equ W_VC_WORDS     0xF0F3B  ; runtime vcall arg word count
+.equ W_VC_SLOT      0xF0F3C  ; runtime vcall slot index
+.equ W_VC_VOFF      0xF0F3D  ; runtime vcall vptr offset
+.equ W_VC_I         0xF0F3E  ; runtime vcall scratch loop index
+.equ W_VC_SYM       0xF0F3F  ; runtime vcall resolved method symbol
+.equ W_VF_AUX       0xF0F40  ; out-of-line virtual marker copy scratch
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1386,6 +1437,9 @@
 .equ NCC_CTA_RTYP  2032690  ; 16 nested constructor ref parameter types
 .equ NCC_EXPCTX   20326A0  ; 64 nested expected-type context slots
 .equ NCC_FPTYPES  2033000  ; nested function-pointer parameter type arena
+.equ NCC_VCLS     2130000  ; polymorphic class records: 128 x 8 words
+.equ NCC_VDISP    2132000  ; vtable method symbol rows: 128 x 128 words
+.equ NCC_METHV    2074000  ; 16 nested method-call receiver class types
 .equ W_GARR_DBASE  0xF0B96  ; default-store loop type scratch
 .equ NCC_CLEAN   2009000    ; local destructor entries (offset,type)
 .equ NCC_GDST    2020000    ; global dtor entries: 256 x 5 words
@@ -2298,6 +2352,8 @@ ST r0,r0,#W_CTOR_BRACE
 ST r0,r0,#W_GDST_N
 ST r0,r0,#W_GUARD_N
 ST r0,r0,#W_TAILDTOR
+ST r0,r0,#W_VCLS_N
+ST r0,r0,#W_VIRT_DECL
 LA r1,#C_GLOB
 ST r1,r0,#W_GLOBP
 LA r1,#C_RODATA
@@ -3149,7 +3205,7 @@ LD r1,r0,#W_MF_RET
 LD r2,r0,#W_MF_N
 CALL @ty_func
 ST r1,r0,#W_MF_FTYPE
-LD r2,r0,#NCC_MFARGS
+LA r2,#NCC_MFARGS
 LD r3,r0,#W_MF_N
 CALL @ty_func_set_params
 LD r1,r0,#W_MF_FTYPE
@@ -3544,6 +3600,470 @@ MOVI r1,0xFFFF
 SHL r1,r1,16
 ADDI r1,r1,-1
 mfa_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ---- C++ virtual dispatch metadata helpers -------------------------
+; class_scan_virtual: current token is class-body '{'; scan ahead to the
+; matching close brace and report whether KW_VIRTUAL appears at body depth 1.
+class_scan_virtual:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_lex_save
+ST r0,r0,#W_VSCAN_FOUND
+MOVI r1,1
+ST r1,r0,#W_VSCAN_DEPTH
+CALL @p_adv
+vcsv_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_EOF
+CMP r1,r2
+JMP[EQ] @vcsv_done
+LD r1,r0,#W_TKA
+MOVI r2,#K_KEYWORD
+CMP r1,r2
+JMP[NE] @vcsv_punct
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_VIRTUAL
+CMP r1,r2
+JMP[NE] @vcsv_next
+LD r1,r0,#W_VSCAN_DEPTH
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @vcsv_next
+MOVI r1,1
+ST r1,r0,#W_VSCAN_FOUND
+JMP @vcsv_done
+vcsv_punct:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @vcsv_next
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @vcsv_chk_rb
+LD r1,r0,#W_VSCAN_DEPTH
+ADD r1,r1,r13
+ST r1,r0,#W_VSCAN_DEPTH
+JMP @vcsv_next
+vcsv_chk_rb:
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[NE] @vcsv_next
+LD r1,r0,#W_VSCAN_DEPTH
+SUB r1,r1,r13
+ST r1,r0,#W_VSCAN_DEPTH
+CMP r1,r0
+JMP[EQ] @vcsv_done
+vcsv_next:
+CALL @p_adv
+JMP @vcsv_l
+vcsv_done:
+CALL @p_lex_restore
+LD r1,r0,#W_VSCAN_FOUND
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; virt_entry_find: r1=class type -> r1=vclass record address or 0
+virt_entry_find:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_VP_TYPE
+ST r0,r0,#W_VP_I
+vcls_l:
+LD r1,r0,#W_VP_I
+LD r2,r0,#W_VCLS_N
+CMP r1,r2
+JMP[GE] @vcls_none
+SHL r2,r1,3
+LA r3,#NCC_VCLS
+ADD r2,r2,r3
+LD r3,r2,0
+LD r4,r0,#W_VP_TYPE
+CMP r3,r4
+JMP[EQ] @vcls_found
+LD r1,r0,#W_VP_I
+ADD r1,r1,r13
+ST r1,r0,#W_VP_I
+JMP @vcls_l
+vcls_found:
+ADD r1,r2,r0
+JMP @vcls_d
+vcls_none:
+MOVI r1,0
+vcls_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; virt_register_class: r1=type, r2=vptr byte offset, r3=base type -> entry
+virt_register_class:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_VP_TYPE
+ST r2,r0,#W_VP_OFF
+ST r3,r0,#W_VP_BASE
+CALL @virt_entry_find
+CMP r1,r0
+JMP[NE] @vreg_d
+LD r1,r0,#W_VCLS_N
+MOVI r2,128
+CMP r1,r2
+JMP[LT] @vreg_room
+MOVI r1,27
+CALL @p_err
+vreg_room:
+SHL r2,r1,3
+LA r3,#NCC_VCLS
+ADD r2,r2,r3
+ST r2,r0,#W_VP_ENT
+LD r3,r0,#W_VP_TYPE
+ST r3,r2,0
+LD r3,r0,#W_VP_OFF
+ST r3,r2,1
+ST r0,r2,2
+LD r3,r0,#W_VP_BASE
+ST r3,r2,3
+LD r3,r0,#W_VCLS_N
+ST r3,r2,4
+ST r0,r2,5
+ST r0,r2,6
+ST r0,r2,7
+ADD r1,r1,r13
+ST r1,r0,#W_VCLS_N
+LD r1,r0,#W_VP_ENT
+vreg_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; method_raw_name_eq: r1=symA r2=symB -> 1 when raw method name suffixes
+; (after the 6-byte M<type>_ prefix) are equal.
+method_raw_name_eq:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_VME_SA
+ST r2,r0,#W_VME_SB
+LD r1,r0,#W_VME_SA
+CALL @sym_entry
+ST r1,r0,#W_VME_EA
+LD r1,r0,#W_VME_SB
+CALL @sym_entry
+ST r1,r0,#W_VME_EB
+LD r1,r0,#W_VME_EA
+LD r2,r1,#SY_LEN
+ADDI r2,r2,-6
+ST r2,r0,#W_VME_LEN
+LD r3,r1,#SY_NAME
+LA r4,#NCC_NAME
+ADD r3,r3,r4
+SHL r3,r3,2
+ADDI r3,r3,6
+ST r3,r0,#W_VME_PA
+LD r1,r0,#W_VME_EB
+LD r2,r1,#SY_LEN
+ADDI r2,r2,-6
+LD r3,r0,#W_VME_LEN
+CMP r2,r3
+JMP[NE] @vme_no
+LD r3,r1,#SY_NAME
+LA r4,#NCC_NAME
+ADD r3,r3,r4
+SHL r3,r3,2
+ADDI r3,r3,6
+ST r3,r0,#W_VME_PB
+vme_l:
+LD r1,r0,#W_VME_LEN
+CMP r1,r0
+JMP[EQ] @vme_yes
+LD r1,r0,#W_VME_PA
+LDB r2,r1,0
+ST r2,r0,#W_VP_I
+LD r1,r0,#W_VME_PB
+LDB r2,r1,0
+LD r3,r0,#W_VP_I
+CMP r2,r3
+JMP[NE] @vme_no
+LD r1,r0,#W_VME_PA
+ADDI r1,r1,1
+ST r1,r0,#W_VME_PA
+LD r1,r0,#W_VME_PB
+ADDI r1,r1,1
+ST r1,r0,#W_VME_PB
+LD r1,r0,#W_VME_LEN
+ADDI r1,r1,-1
+ST r1,r0,#W_VME_LEN
+JMP @vme_l
+vme_yes:
+MOVI r1,1
+JMP @vme_d
+vme_no:
+MOVI r1,0
+vme_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; method_sig_match_sym: r1=symA r2=symB -> 1 when signatures match
+method_sig_match_sym:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MSA_A
+ST r2,r0,#W_MSA_B
+LD r1,r0,#W_MSA_B
+CALL @ty_func_from_method
+ST r1,r0,#W_MSA_FT
+LD r1,r0,#W_MSA_A
+LD r2,r0,#W_MSA_FT
+CALL @method_sig_match
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; virt_finalize_class: r1=class type, r2=deferred method record count.
+; Copies inherited vtable slots, matches overrides, assigns new virtual slots
+; for records marked virtual, marks method symbols and fills NCC_VDISP rows.
+virt_finalize_class:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_VFIN_TY
+ST r2,r0,#W_VFIN_TOTAL
+LD r1,r0,#W_VFIN_TY
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @vfin_d
+ST r1,r0,#W_VFIN_ENT
+LD r2,r1,4
+ST r2,r0,#W_VFIN_ID
+ST r0,r0,#W_VFIN_BID
+ST r0,r0,#W_VFIN_BSLOTS
+LD r3,r1,3
+CMP r3,r0
+JMP[EQ] @vfin_base_done
+ST r3,r0,#W_VFIN_BASE
+ADD r1,r3,r0
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @vfin_base_done
+LD r2,r1,4
+ST r2,r0,#W_VFIN_BID
+LD r2,r1,2
+ST r2,r0,#W_VFIN_BSLOTS
+ST r0,r0,#W_VFIN_I
+vfin_cp_l:
+LD r1,r0,#W_VFIN_I
+LD r2,r0,#W_VFIN_BSLOTS
+CMP r1,r2
+JMP[GE] @vfin_base_done
+LD r2,r0,#W_VFIN_BID
+SHL r2,r2,7
+ADD r2,r2,r1
+LA r3,#NCC_VDISP
+ADD r2,r2,r3
+LD r4,r2,0
+LD r2,r0,#W_VFIN_ID
+SHL r2,r2,7
+ADD r2,r2,r1
+LA r3,#NCC_VDISP
+ADD r2,r2,r3
+ST r4,r2,0
+LD r1,r0,#W_VFIN_I
+ADD r1,r1,r13
+ST r1,r0,#W_VFIN_I
+JMP @vfin_cp_l
+vfin_base_done:
+LD r1,r0,#W_VFIN_BSLOTS
+ST r1,r0,#W_VFIN_SLOTS
+ST r0,r0,#W_VFIN_I
+vfin_rec_l:
+LD r1,r0,#W_VFIN_I
+LD r2,r0,#W_VFIN_TOTAL
+CMP r1,r2
+JMP[GE] @vfin_rec_done
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_DEFER
+ADD r2,r3,r2
+ST r2,r0,#W_VFIN_REC
+LD r3,r2,152
+CMP r3,r0
+JMP[NE] @vfin_next
+LD r1,r2,154
+ST r1,r0,#W_VFIN_SYM
+LD r3,r2,155
+ST r3,r0,#W_VFIN_VFLAG
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ST r1,r0,#W_VFIN_MATCH
+ST r0,r0,#W_VFIN_J
+vfin_slot_l:
+LD r1,r0,#W_VFIN_J
+LD r2,r0,#W_VFIN_BSLOTS
+CMP r1,r2
+JMP[GE] @vfin_slot_done
+LD r2,r0,#W_VFIN_BID
+SHL r2,r2,7
+ADD r2,r2,r1
+LA r3,#NCC_VDISP
+ADD r2,r2,r3
+LD r4,r2,0
+ST r4,r0,#W_VFIN_BSYM
+LD r1,r0,#W_VFIN_SYM
+LD r2,r0,#W_VFIN_BSYM
+CALL @method_raw_name_eq
+CMP r1,r0
+JMP[EQ] @vfin_slot_next
+LD r1,r0,#W_VFIN_SYM
+LD r2,r0,#W_VFIN_BSYM
+CALL @method_sig_match_sym
+CMP r1,r0
+JMP[EQ] @vfin_slot_next
+LD r1,r0,#W_VFIN_J
+ST r1,r0,#W_VFIN_MATCH
+JMP @vfin_slot_done
+vfin_slot_next:
+LD r1,r0,#W_VFIN_J
+ADD r1,r1,r13
+ST r1,r0,#W_VFIN_J
+JMP @vfin_slot_l
+vfin_slot_done:
+LD r1,r0,#W_VFIN_MATCH
+CMPS r1,r0
+JMP[LT] @vfin_new_slot
+LD r1,r0,#W_VFIN_MATCH
+ST r1,r0,#W_VFIN_J
+JMP @vfin_assign_slot
+vfin_new_slot:
+LD r1,r0,#W_VFIN_VFLAG
+CMP r1,r0
+JMP[EQ] @vfin_next
+LD r1,r0,#W_VFIN_SLOTS
+MOVI r2,128
+CMP r1,r2
+JMP[LT] @vfin_new_room
+MOVI r1,27
+CALL @p_err
+vfin_new_room:
+ST r1,r0,#W_VFIN_J
+LD r1,r0,#W_VFIN_SLOTS
+ADD r1,r1,r13
+ST r1,r0,#W_VFIN_SLOTS
+vfin_assign_slot:
+LD r2,r0,#W_VFIN_ID
+SHL r2,r2,7
+LD r3,r0,#W_VFIN_J
+ADD r2,r2,r3
+LA r3,#NCC_VDISP
+ADD r2,r2,r3
+LD r4,r0,#W_VFIN_SYM
+ST r4,r2,0
+LD r1,r0,#W_VFIN_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+LD r2,r0,#W_VFIN_J
+ST r2,r1,#SY_AUX
+vfin_next:
+LD r1,r0,#W_VFIN_I
+ADD r1,r1,r13
+ST r1,r0,#W_VFIN_I
+JMP @vfin_rec_l
+vfin_rec_done:
+LD r2,r0,#W_VFIN_ENT
+LD r1,r0,#W_VFIN_SLOTS
+ST r1,r2,2
+vfin_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_vptr_store_this: store current class vtable id to this->vptr field
+emit_vptr_store_this:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_METHODTYPE
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @evst_d
+ST r1,r0,#W_VP_ENT
+LD r2,r1,4
+ST r2,r0,#W_VP_ID
+LD r2,r1,1
+ST r2,r0,#W_VP_VPTR
+CALL @p_emit_this_ptr
+LD r1,r0,#W_VP_VPTR
+CMP r1,r0
+JMP[EQ] @evst_addr
+LA r1,#I_PUSH
+LD r2,r0,#W_VP_VPTR
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+evst_addr:
+LA r1,#I_PUSH
+LD r2,r0,#W_VP_ID
+CALL @ir_emit
+LA r1,#I_FARSTORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+evst_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_vptr_store_direct: r1=mode(0 local/1 global), r2=base, r3=type,
+; r4=extra byte offset. Stores class vtable id to object vptr field.
+emit_vptr_store_direct:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_VD_MODE
+ST r2,r0,#W_VD_BASE
+ST r3,r0,#W_VD_TY
+ST r4,r0,#W_VD_EXTRA
+LD r1,r0,#W_VD_TY
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @evsd_d
+ST r1,r0,#W_VP_ENT
+LD r2,r1,4
+ST r2,r0,#W_VP_ID
+LD r2,r1,1
+ST r2,r0,#W_VP_VPTR
+LD r1,r0,#W_VD_BASE
+LD r2,r0,#W_VD_EXTRA
+ADD r1,r1,r2
+LD r2,r0,#W_VP_VPTR
+ADD r1,r1,r2
+ST r1,r0,#W_VD_ADDR
+LD r1,r0,#W_VD_MODE
+CMP r1,r0
+JMP[NE] @evsd_glob
+LD r1,r0,#W_VD_ADDR
+CALL @px_addr_l
+JMP @evsd_ast
+evsd_glob:
+LD r1,r0,#W_VD_ADDR
+CALL @px_addr_g
+evsd_ast:
+LA r1,#I_PUSH
+LD r2,r0,#W_VP_ID
+CALL @ir_emit
+MOVI r1,#T_INT
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+evsd_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -5614,6 +6134,7 @@ kw_tab:
 .word 0xCC909380, 51
 .word 0x62CB0D0C, 52
 .word 0x1E54727D, 53
+.word 0x5D967EBC, 54
 .word 0
 
 ; ================================================================== IR EMITTER
@@ -6667,6 +7188,47 @@ LD r1,r0,#W_BASE_TYPE
 CALL @ty_align
 ST r1,r0,#W_SALIGN
 pss_base_layout_done:
+; polymorphic class layout: reserve a vptr-word (vtable id) slot at offset 0
+; for a virtual root, or share the polymorphic base's vptr offset.  A
+; virtual class with a non-polymorphic base places its vptr after the base
+; subobject (base remains at offset 0) and stores its offset in metadata.
+LD r1,r0,#W_STRUCTKIND
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pss_virt_done
+CALL @class_scan_virtual
+ST r1,r0,#W_VSCAN_FOUND
+LD r1,r0,#W_BASE_TYPE
+CMP r1,r0
+JMP[EQ] @pss_virt_no_base
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @pss_virt_no_base
+LD r2,r1,1
+ST r2,r0,#W_VP_OFF
+JMP @pss_virt_register
+pss_virt_no_base:
+LD r1,r0,#W_VSCAN_FOUND
+CMP r1,r0
+JMP[EQ] @pss_virt_done
+LD r1,r0,#W_SSIZE
+MOVI r2,8
+CALL @px_align_up
+ST r1,r0,#W_VP_OFF
+ADDI r2,r1,8
+ST r2,r0,#W_SSIZE
+LD r1,r0,#W_SALIGN
+MOVI r2,8
+CMP r1,r2
+JMP[GE] @pss_virt_register
+MOVI r1,8
+ST r1,r0,#W_SALIGN
+pss_virt_register:
+LD r1,r0,#W_STRUCTID
+LD r2,r0,#W_VP_OFF
+LD r3,r0,#W_BASE_TYPE
+CALL @virt_register_class
+pss_virt_done:
 ; outermost definitions grow up from NCC_MEMB; nested definitions grow
 ; down from W_MEMTOP so the parent table stays contiguous.
 LD r1,r0,#W_SSDEPTH
@@ -6699,6 +7261,7 @@ ST r0,r0,#W_BITUSED
 CALL @p_adv
 pss_mem_l:
 ST r0,r0,#W_SANON
+ST r0,r0,#W_VIRT_DECL
 MOVI r1,#P_RBRACE
 CALL @p_at_p
 CMP r1,r0
@@ -6717,13 +7280,25 @@ pss_not_friend:
 LD r1,r0,#W_TKA
 MOVI r2,#K_KEYWORD
 CMP r1,r2
-JMP[NE] @pss_ctor_chk
+JMP[NE] @pss_virt_chk
 LD r1,r0,#W_TKA+1
 MOVI r2,#KW_STATIC_ASSERT
 CMP r1,r2
-JMP[NE] @pss_ctor_chk
+JMP[NE] @pss_virt_chk
 CALL @p_static_assert
 JMP @pss_mem_l
+pss_virt_chk:
+LD r1,r0,#W_TKA
+MOVI r2,#K_KEYWORD
+CMP r1,r2
+JMP[NE] @pss_ctor_chk
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_VIRTUAL
+CMP r1,r2
+JMP[NE] @pss_ctor_chk
+CALL @p_adv
+MOVI r1,1
+ST r1,r0,#W_VIRT_DECL
 pss_ctor_chk:
 CALL @pss_ctor_try
 CMP r1,r0
@@ -7354,7 +7929,12 @@ CMP r1,r0
 JMP[NE] @pssf_no_replay
 LD r1,r0,#W_DEFER_N
 CMP r1,r0
-JMP[EQ] @pssf_chk_frd
+JMP[NE] @pssf_do_defer
+LD r1,r0,#W_STRUCTID
+MOVI r2,0
+CALL @virt_finalize_class
+JMP @pssf_chk_frd
+pssf_do_defer:
 LD r1,r0,#W_STRUCTID
 CALL @defer_replay
 pssf_chk_frd:
@@ -15888,6 +16468,11 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @tii_no
+; polymorphic classes always need implicit vptr initialization
+LD r1,r0,#W_II_TYPE
+CALL @virt_entry_find
+CMP r1,r0
+JMP[NE] @tii_yes
 ; base class requiring default construction makes implicit init needed
 LD r1,r0,#W_II_TYPE
 CALL @ty_base
@@ -16223,6 +16808,12 @@ LD r2,r0,#W_ID_BASE
 LD r3,r0,#W_ID_TY
 LD r4,r0,#W_ID_EXTRA
 CALL @emit_base_construct_direct
+; set object vptr/vtable id for polymorphic classes before member init
+LD r1,r0,#W_ID_MODE
+LD r2,r0,#W_ID_BASE
+LD r3,r0,#W_ID_TY
+LD r4,r0,#W_ID_EXTRA
+CALL @emit_vptr_store_direct
 ; scalar default member initializers at this level
 LD r1,r0,#W_ID_MODE
 LD r2,r0,#W_ID_BASE
@@ -18775,6 +19366,7 @@ CALL @p_take_p
 CMP r1,r0
 JMP[NE] @pcie_l
 pcie_implicit:
+CALL @emit_vptr_store_this
 CALL @emit_implicit_members
 JMP @pcie_d
 pcie_bad:
@@ -27756,6 +28348,8 @@ LD r1,r0,#W_DEFER_ACC
 ST r1,r2,151
 LD r1,r0,#W_DEFER_KINDS
 ST r1,r2,152
+LD r1,r0,#W_VIRT_DECL
+ST r1,r2,155
 CALL @defer_skip_member
 LD r2,r0,#W_DEFER_ENT
 ST r1,r2,153
@@ -27882,6 +28476,10 @@ ADD r1,r1,r13
 ST r1,r0,#W_DEFER_I
 JMP @pdr_p1_l
 pdr_p1_done:
+; finalize virtual slots/override markers before method bodies are emitted
+LD r1,r0,#W_DEFER_CLS
+LD r2,r0,#W_DEFER_TOTAL
+CALL @virt_finalize_class
 ; ---------- phase 2: emit bodies for definitions ----------------------
 ST r0,r0,#W_DEFER_I
 pdr_p2_l:
@@ -29414,6 +30012,12 @@ JMP[LT] @mta_depth_ok
 MOVI r1,16
 CALL @p_err
 mta_depth_ok:
+; remember receiver static class type for possible virtual dispatch
+LD r1,r0,#W_MT_DEPTH
+LA r2,#NCC_METHV
+ADD r2,r2,r1
+LD r3,r0,#W_MT_LOOKUP
+ST r3,r2,0
 SHL r2,r1,7
 LA r3,#NCC_METHTOK
 ADD r2,r3,r2
@@ -29501,6 +30105,46 @@ mta_no_res:
 LD r1,r0,#W_MT_DEPTH
 SUB r1,r1,r13
 ST r1,r0,#W_MT_DEPTH
+; virtual call through vtable id stored in object when selected method is
+; marked virtual and receiver static type is polymorphic
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @mta_emit_direct
+LD r1,r0,#W_MT_DEPTH
+LA r2,#NCC_METHV
+ADD r2,r2,r1
+LD r1,r2,0
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @mta_emit_direct
+LD r2,r1,1
+ST r2,r0,#W_VP_VPTR
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @sym_entry
+LD r1,r1,#SY_AUX
+ST r1,r0,#W_VP_SLOT
+ADDI r3,r14,-1
+LD r2,r3,0
+MOVI r3,255
+CMP r2,r3
+JMP[GT] @mta_emit_direct
+SHL r2,r2,8
+BOOL.14 r1,r1,r2
+LD r2,r0,#W_VP_VPTR
+SHL r2,r2,16
+BOOL.14 r1,r1,r2
+ST r1,r0,#W_VP_PACK
+LA r1,#I_VCALL
+LD r2,r0,#W_VP_PACK
+CALL @ir_emit
+JMP @mta_after_emit
+mta_emit_direct:
 ADDI r3,r14,-1
 LD r2,r3,0
 ADDI r3,r14,-3
@@ -29509,6 +30153,7 @@ SHL r2,r2,16
 BOOL.14 r2,r2,r3
 LA r1,#I_CALL
 CALL @ir_emit
+mta_after_emit:
 ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
@@ -29894,6 +30539,24 @@ LD r1,r0,#W_FUNCSYM
 CALL @sym_entry
 LD r2,r0,#W_ACC_TMP
 ST r2,r1,#SY_CLS
+; out-of-line virtual method definition inherits virtual marker and slot
+LD r1,r0,#W_EXISTFUNC
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pfu_no_acc_copy
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_VF_AUX
+LD r1,r0,#W_FUNCSYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+LD r2,r0,#W_VF_AUX
+ST r2,r1,#SY_AUX
 pfu_no_acc_copy:
 CALL @p_adv
 MOVI r1,#P_LPAREN
@@ -36672,6 +37335,9 @@ JMP[EQ] @nil_calli
 MOVI r2,#I_CALLB
 CMP r1,r2
 JMP[EQ] @nil_callb
+MOVI r2,#I_VCALL
+CMP r1,r2
+JMP[EQ] @nil_vcall
 MOVI r2,#I_RETSTRUCT
 CMP r1,r2
 JMP[EQ] @nil_retstruct
@@ -37010,6 +37676,83 @@ nilcb_call:
 LD r1,r0,#R_T2
 SHL r1,r1,16
 LD r2,r0,#R_T0
+BOOL.14 r1,r1,r2
+ST r1,r0,#R_T0
+CALL @ni_call
+JMP @nil_again
+
+; I_VCALL: virtual method call.  Operand packs
+;   (vptr_off << 16) | (argwords << 8) | slot.
+; Stack layout is the normal method-call frame [this_lo,this_hi,args...].
+; Loads the object's vtable id from [this+0], reads the method symbol from
+; NCC_VDISP[id*128+slot], then dispatches with ni_call.
+nil_vcall:
+LD r1,r0,#R_T0
+MOVI r2,255
+BOOL.8 r3,r1,r2
+ST r3,r0,#W_VC_SLOT
+SHR r3,r1,8
+BOOL.8 r3,r3,r2
+ST r3,r0,#W_VC_WORDS
+SHR r3,r1,16
+ST r3,r0,#W_VC_VOFF
+ST r0,r0,#W_VC_I
+nvc_pop_l:
+LD r1,r0,#W_VC_I
+LD r2,r0,#W_VC_WORDS
+CMP r1,r2
+JMP[GE] @nvc_lookup
+CALL @ni_pop
+LA r2,#CALB_SCRATCH
+LD r3,r0,#W_VC_I
+SHL r3,r3,2
+ADD r2,r2,r3
+ST r1,r2,0
+LD r1,r0,#W_VC_I
+ADD r1,r1,r13
+ST r1,r0,#W_VC_I
+JMP @nvc_pop_l
+nvc_lookup:
+; hidden this pointer low word is the last popped word
+LD r1,r0,#W_VC_WORDS
+ADDI r1,r1,-1
+SHL r1,r1,2
+LA r2,#CALB_SCRATCH
+ADD r2,r2,r1
+LD r3,r2,0
+LD r2,r0,#W_VC_VOFF
+ADD r1,r3,r2
+MOVI r2,#SZ_32
+CALL @ni_loadv
+; r1 = vtable id stored in object
+SHL r2,r1,7
+LD r3,r0,#W_VC_SLOT
+ADD r2,r2,r3
+LA r3,#NCC_VDISP
+ADD r2,r2,r3
+LD r1,r2,0
+ST r1,r0,#W_VC_SYM
+; restore argument words in original order for ni_call
+LD r1,r0,#W_VC_WORDS
+SUB r1,r1,r13
+ST r1,r0,#W_VC_I
+nvc_push_l:
+LD r1,r0,#W_VC_I
+CMPS r1,r0
+JMP[LT] @nvc_call
+LA r2,#CALB_SCRATCH
+SHL r3,r1,2
+ADD r2,r2,r3
+LD r1,r2,0
+CALL @ni_push
+LD r1,r0,#W_VC_I
+SUB r1,r1,r13
+ST r1,r0,#W_VC_I
+JMP @nvc_push_l
+nvc_call:
+LD r1,r0,#W_VC_WORDS
+SHL r1,r1,16
+LD r2,r0,#W_VC_SYM
 BOOL.14 r1,r1,r2
 ST r1,r0,#R_T0
 CALL @ni_call
