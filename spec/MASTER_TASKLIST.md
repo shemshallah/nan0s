@@ -1863,10 +1863,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       allocation; gated by `ncc_cpp_placement_gate`.
 - [x] C++ expression default member initializers: arbitrary scalar/pointer
       expressions and braced forms (`{}`, `{expr}`, `= {expr}`), including
-      class-typed braced constructor initialization (`B b{args}`), calls,
-      globals, earlier members, nested class members, user constructors and
-      arrays, evaluated in declaration order; gated by
-      `ncc_cpp_definit_gate`.
+      class-typed braced and direct constructor-expression initialization
+      (`B b{args}`, `B b = B(args)`), calls, globals, earlier members,
+      nested class members, user constructors and arrays, evaluated in
+      declaration order; gated by `ncc_cpp_definit_gate`.
 - [x] C++ reference data members: constructor initializer lists, default
       member initializers, globals/arrays, auto-dereference through
       `./->`/bare members, rvalue rejection, and constructor reference

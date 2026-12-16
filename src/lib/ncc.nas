@@ -6316,24 +6316,12 @@ JMP[NE] @pss_def_expr_chk
 MOVI r2,1
 JMP @pss_def_go
 pss_def_expr_chk:
-; unbraced expression defaults for class/union members remain unsupported
-LD r1,r0,#W_STYPE
-CALL @ty_kind
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[EQ] @pss_def_bad
-MOVI r2,#TY_UNION
-CMP r1,r2
-JMP[EQ] @pss_def_bad
 MOVI r2,0
 pss_def_go:
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @p_member_definit_begin
 JMP @pss_mem_plain_nodef
-pss_def_bad:
-MOVI r1,31
-CALL @p_err
 pss_mem_plain_nodef:
 LD r1,r0,#W_SANON
 CMP r1,r0
@@ -15744,12 +15732,58 @@ LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 eds_class_pair:
-LD r1,r0,#W_DI_MEMTY
-ST r1,r0,#W_CTOR_TY
+; style 1 is braced initialization (current token '{'); style 0 expects
+; an explicit Type(args) / Type{args} constructor expression
+LD r1,r0,#W_DI_REC
+LD r2,r1,151
+CMP r2,r0
+JMP[NE] @eds_class_braced
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @eds_class_bad
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @eds_class_bad
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+LD r3,r0,#W_DI_MEMTY
+CMP r2,r3
+JMP[NE] @eds_class_bad
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @eds_class_bad
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @eds_class_paren
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @eds_class_bad
 MOVI r1,1
 ST r1,r0,#W_CTOR_BRACE
+JMP @eds_class_go
+eds_class_paren:
+ST r0,r0,#W_CTOR_BRACE
+JMP @eds_class_go
+eds_class_braced:
+MOVI r1,1
+ST r1,r0,#W_CTOR_BRACE
+eds_class_go:
+LD r1,r0,#W_DI_MEMTY
+ST r1,r0,#W_CTOR_TY
 CALL @p_ctor_args_emit
 ST r0,r0,#W_CTOR_BRACE
+JMP @eds_after_emit
+eds_class_bad:
+MOVI r1,31
+CALL @p_err
 eds_after_emit:
 ST r0,r0,#W_DI_ACTIVE
 LD r1,r0,#W_DI_SSTRUCT

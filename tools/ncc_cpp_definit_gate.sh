@@ -1,7 +1,7 @@
 #!/bin/sh
 # ncc_cpp_definit_gate.sh - expression/braced default member initializers:
 #  function calls, globals, earlier-member references, nested class
-#  members, braced class-typed constructor initializers, user constructors,
+#  members, braced/direct class-typed constructor initializers, user constructors,
 #  pointers, local/global class arrays, repeated declaration-order eval.
 set -eu
 cd "$(dirname "$0")/.."

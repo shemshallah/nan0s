@@ -137,11 +137,13 @@ order for the rest of the P1 C++17 track.
   class members, local/global arrays and user constructors; evaluation
   happens in declaration order each time an object is constructed.
   Class-typed members support braced constructor initializers
-  (`B b{args...}`, `B b = {args...}`) without double construction, while
-  unbraced class-typed expression defaults (`B b = expr`) remain
-  unsupported along with inheritance/virtual dispatch, templates, member
-  pointers, user-defined conversions and the standard library.  Local/
-  global static objects use a simple guard (not thread-safe).
+  (`B b{args...}`, `B b = {args...}`) and direct constructor-expression
+  defaults (`B b = B(args...)`, `B b = B{args...}`) without double
+  construction; copy-initialization from arbitrary class expressions
+  (`B b = existing`) remains unsupported along with inheritance/virtual
+  dispatch, templates, member pointers, user-defined conversions and the
+  standard library.  Local/global static objects use a simple guard (not
+  thread-safe).
 - **Access control and class-scope lookup**
   (`tools/ncc_cpp_access_gate.sh`): `class` defaults to private and
   `struct`/`union` to public; `public:`/`private:`/`protected:` labels are
