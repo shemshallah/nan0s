@@ -64,8 +64,16 @@ order for the rest of the P1 C++17 track.
   `&C::static_data` a static data address), and `obj.*pm` / `ptr->*pm`
   yield lvalues that can be read, written and passed around.  Missing
   members (`!C0048`), private access (`!C0058`) and non-member-pointer
-  operands (`!C0044`) are rejected; gated on native x86-64.  Member
-  function pointers remain unsupported.
+  operands (`!C0044`) are rejected; gated on native x86-64.
+- **Member function pointers** (`tools/ncc_cpp_mfunc_gate.sh`):
+  `Ret (C::*pm)(args)` declarations work for locals, globals and function
+  parameters; `&C::method` takes a non-static method pointer, and
+  `(obj.*pm)(args)` / `(ptr->*pm)(args)` call through the bound object via
+  runtime method-symbol dispatch while preserving the hidden `this` pair.
+  Private methods (`!C0058`), missing methods (`!C0048`) and non-member
+  pointer operands (`!C0044`) are rejected; gated on native x86-64.
+  Address-of-overloaded-method casts and static-method pointer conversions
+  remain.
 
 ## What else works
 
@@ -73,8 +81,9 @@ order for the rest of the P1 C++17 track.
   `class` is accepted anywhere `struct` is (including tagged elaborations)
   and produces the same layout; `public:`, `private:` and `protected:`
   labels are parsed and enforced as described below.  Nested class members,
-  `sizeof`, and heap use through `new`/`delete` work.  Inheritance and RTTI
-  are not implemented yet.
+  `sizeof`, and heap use through `new`/`delete` work.  Single inheritance is
+  supported; virtual dispatch, multiple inheritance and RTTI are not yet
+  implemented.
 - **`new` / `delete`** (`tools/ncc_cpp_new_gate.sh`): scalar `new T`,
   array `new T[n]`, value-initialised `new T(init)` and `new T`
   for struct/class types, plus `delete` and `delete[]`; lowered to the
@@ -204,8 +213,8 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: move special members, virtual dispatch and multiple
-   inheritance, private/protected base specifiers, member function pointers
-   and user-defined conversions.
+   inheritance, private/protected base specifiers, member-function-pointer
+   overload disambiguation/static methods and user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

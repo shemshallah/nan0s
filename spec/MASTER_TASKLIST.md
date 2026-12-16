@@ -1884,7 +1884,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       pointer/reference conversions, and explicit first mem-initializer base
       constructor arguments (`Base(args)`/`Base{args}`); gated by
       `ncc_cpp_inherit_gate`.
+- [x] C++ member function pointers: `Ret (C::*pm)(args)` locals/globals/
+      params, `&C::method`, `(obj.*pm)(args)` / `(ptr->*pm)(args)` calls with
+      hidden-this dispatch, and diagnostics for private/missing/non-member
+      pointer operands; gated by `ncc_cpp_mfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: virtual dispatch, multiple inheritance,
-      private/protected base specifiers, member function pointers,
-      user-defined conversions, templates, STL subset and the conformance
-      suite.
+      private/protected base specifiers, overloaded/static member-function
+      pointer disambiguation, user-defined conversions, templates, STL
+      subset and the conformance suite.

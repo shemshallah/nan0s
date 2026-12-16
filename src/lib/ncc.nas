@@ -327,6 +327,7 @@
 .equ TY_DOUBLE  11
 .equ TY_REF     12
 .equ TY_MEMPTR  13
+.equ TY_MFUNC   14
 
 ; type entry fields (8 words)
 .equ TY_KIND    0
@@ -1283,12 +1284,26 @@
 .equ W_CB_BASE      0xF0ED2  ; derived base-ctor-init base type
 .equ W_CB_DER       0xF0ED3  ; derived base-ctor-init derived type
 .equ W_CB_RES       0xF0ED4  ; derived base-ctor-init lookahead result
+.equ W_MF_CLS      0xF0ED5  ; member-function-pointer class type
+.equ W_MF_FLAG     0xF0ED6  ; function pointer declarator is member ptr
+.equ W_MF_MTYPE    0xF0ED7  ; bound member function pointer type
+.equ W_MF_TLO      0xF0ED8  ; reorder temp lo
+.equ W_MF_THI      0xF0ED9  ; reorder temp hi
+.equ W_MF_TSYM     0xF0EDA  ; reorder temp symbol
+.equ W_PAF_RES     0xF0EDB  ; funcptr lookahead result
+.equ W_MF_SYM      0xF0EDC  ; method symbol scratch
+.equ W_MF_N        0xF0EDD  ; method explicit param count
+.equ W_MF_ARG      0xF0EDE  ; method SY_ARG pointer
+.equ W_MF_RET      0xF0EDF  ; method return type
+.equ W_MF_FTYPE    0xF0EE0  ; method function type
+.equ W_MF_I        0xF0EE1  ; method param loop index
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
 .equ NCC_FRDEFMAX   16
 .equ NCC_FRSOUT     2048600  ; outer parser snapshot across friend replay
 .equ NCC_FRSAVE     2048800  ; saved parser globals across friend replay
+.equ NCC_MFARGS     2092000  ; member-function-pointer param type scratch
 .equ NCC_DEFINIT    2100000  ; 128 default-init expression snapshots x 160 words
 .equ NCC_DEFINITMAX 128
 .equ NCC_DI_SAVE    2121000  ; outer parser snapshot across default-init replay
@@ -2979,6 +2994,103 @@ ST r0,r0,#W_TY_NMEM
 ST r0,r0,#W_TY_SIGN
 CALL @ty_new
 tym_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_mfunc: r1=class type, r2=function type -> member function pointer type
+; (4-byte method symbol index; TY_BASE=class type, TY_COUNT=function type)
+ty_mfunc:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MF_CLS
+ST r2,r0,#W_MF_FTYPE
+MOVI r2,16
+tymf_l:
+LD r3,r0,#W_TYPEN
+CMP r2,r3
+JMP[GE] @tymf_new
+SHL r3,r2,3
+LA r4,#NCC_TYPEB
+ADD r3,r3,r4
+LD r4,r3,#TY_KIND
+MOVI r5,#TY_MFUNC
+CMP r4,r5
+JMP[NE] @tymf_next
+LD r4,r3,#TY_BASE
+LD r5,r0,#W_MF_CLS
+CMP r4,r5
+JMP[NE] @tymf_next
+LD r4,r3,#TY_COUNT
+LD r5,r0,#W_MF_FTYPE
+CMP r4,r5
+JMP[NE] @tymf_next
+ADD r1,r2,r0
+JMP @tymf_d
+tymf_next:
+ADD r2,r2,r13
+JMP @tymf_l
+tymf_new:
+MOVI r1,#TY_MFUNC
+ST r1,r0,#W_TY_KIND
+MOVI r1,4
+ST r1,r0,#W_TY_SIZE
+ST r1,r0,#W_TY_ALIGN
+LD r1,r0,#W_MF_CLS
+ST r1,r0,#W_TY_BASE
+LD r1,r0,#W_MF_FTYPE
+ST r1,r0,#W_TY_COUNT
+ST r0,r0,#W_TY_MEM
+ST r0,r0,#W_TY_NMEM
+ST r0,r0,#W_TY_SIGN
+CALL @ty_new
+tymf_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_func_from_method: r1=method symbol index -> r1=TY_FUNC type for its
+; explicit parameters (skipping the hidden this parameter)
+ty_func_from_method:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MF_SYM
+CALL @sym_entry
+LD r2,r1,#SY_NP
+SUB r2,r2,r13
+ST r2,r0,#W_MF_N
+LD r2,r1,#SY_ARG
+ST r2,r0,#W_MF_ARG
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_MF_RET
+ST r0,r0,#W_MF_I
+tffm_l:
+LD r1,r0,#W_MF_I
+LD r2,r0,#W_MF_N
+CMP r1,r2
+JMP[GE] @tffm_done
+ADD r2,r1,r13
+SHL r2,r2,1
+ADDI r2,r2,1
+LD r3,r0,#W_MF_ARG
+ADD r3,r3,r2
+LD r3,r3,0
+LA r4,#NCC_MFARGS
+ADD r4,r4,r1
+ST r3,r4,0
+LD r1,r0,#W_MF_I
+ADD r1,r1,r13
+ST r1,r0,#W_MF_I
+JMP @tffm_l
+tffm_done:
+LD r1,r0,#W_MF_RET
+LD r2,r0,#W_MF_N
+CALL @ty_func
+ST r1,r0,#W_MF_FTYPE
+LD r2,r0,#NCC_MFARGS
+LD r3,r0,#W_MF_N
+CALL @ty_func_set_params
+LD r1,r0,#W_MF_FTYPE
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -12984,6 +13096,9 @@ CALL @p_unary
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @pxf_dot_mfunc
 MOVI r2,#TY_MEMPTR
 CMP r1,r2
 JMP[NE] @pxf_memptr_bad
@@ -13018,6 +13133,29 @@ ST r0,r0,#W_LBIT
 ST r0,r0,#W_LCONST
 MOVI r1,2
 ST r1,r0,#W_LVAL
+JMP @pxf_loop
+pxf_dot_mfunc:
+LD r1,r0,#W_ETYPE
+ST r1,r0,#W_MF_MTYPE
+LD r1,r0,#W_MP_AW
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pxf_dot_mfunc_far
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+JMP @pxf_mfunc_ready
+pxf_dot_mfunc_far:
+CALL @emit_mfunc_reorder_far
+pxf_mfunc_ready:
+LD r1,r0,#W_MF_MTYPE
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LBIT
+ST r0,r0,#W_LCONST
+ST r0,r0,#W_LVAL
 JMP @pxf_loop
 pxf_memptr_bad:
 MOVI r1,68
@@ -13117,6 +13255,9 @@ CALL @p_unary
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @pxf_arrow_mfunc
 MOVI r2,#TY_MEMPTR
 CMP r1,r2
 JMP[NE] @pxf_memptr_bad
@@ -13136,6 +13277,17 @@ ST r0,r0,#W_LBIT
 ST r0,r0,#W_LCONST
 MOVI r1,2
 ST r1,r0,#W_LVAL
+JMP @pxf_loop
+pxf_arrow_mfunc:
+LD r1,r0,#W_ETYPE
+ST r1,r0,#W_MF_MTYPE
+CALL @emit_mfunc_reorder_far
+LD r1,r0,#W_MF_MTYPE
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LBIT
+ST r0,r0,#W_LCONST
+ST r0,r0,#W_LVAL
 JMP @pxf_loop
 pxf_arrow_meth:
 CALL @pxf_meth_ptr
@@ -13189,6 +13341,11 @@ JMP[EQ] @pxf_inc_orig
 ; call through a function-pointer expression
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @pxf_mfunc_call
+LD r1,r0,#W_ETYPE
 CALL @ty_is_funcptr
 CMP r1,r0
 JMP[EQ] @pxf_badcall
@@ -13206,6 +13363,21 @@ CALL @p_adv
 ST r0,r0,#W_ARGIDX
 ST r0,r14,0
 ADD r14,r14,r13
+JMP @pxf_call_after_setup
+pxf_mfunc_call:
+LD r1,r0,#W_ETYPE
+CALL @ty_count
+ST r1,r0,#W_CALLFTYPE
+ST r0,r0,#W_CALLSYM
+LD r1,r0,#W_CALLFTYPE
+CALL @ty_base
+ST r1,r0,#W_FPRET
+CALL @p_adv
+ST r0,r0,#W_ARGIDX
+MOVI r1,2
+ST r1,r14,0
+ADD r14,r14,r13
+pxf_call_after_setup:
 MOVI r1,#P_RPAREN
 CALL @p_at_p
 CMP r1,r0
@@ -15228,6 +15400,33 @@ JMP @ecd_d
 ecd_no:
 MOVI r1,0
 ecd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_mfunc_reorder_far: reorder eval stack [obj_lo,obj_hi,sym] into
+; [sym,obj_lo,obj_hi] for a bound member-function-pointer call
+emit_mfunc_reorder_far:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @arr_temp
+ST r1,r0,#W_MF_TLO
+CALL @arr_temp
+ST r1,r0,#W_MF_THI
+CALL @arr_temp
+ST r1,r0,#W_MF_TSYM
+LD r1,r0,#W_MF_TSYM
+CALL @art_st_off
+LD r1,r0,#W_MF_THI
+CALL @art_st_off
+LD r1,r0,#W_MF_TLO
+CALL @art_st_off
+LD r1,r0,#W_MF_TSYM
+CALL @art_ld_off
+LD r1,r0,#W_MF_TLO
+CALL @art_ld_off
+LD r1,r0,#W_MF_THI
+CALL @art_ld_off
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -18436,10 +18635,16 @@ LD r1,r1,#SY_TYPE
 ST r1,r0,#W_MP_CLS
 CALL @p_adv
 CALL @p_adv
+MOVI r1,1
+ST r1,r0,#W_ML_SOFT
 LD r1,r0,#W_MP_CLS
 CALL @p_member_lookup
 ST r1,r0,#W_MP_OFF
 ST r2,r0,#W_MP_MEMTY
+ST r0,r0,#W_ML_SOFT
+LD r2,r0,#W_MP_MEMTY
+CMP r2,r0
+JMP[EQ] @pu_addr_qmethod
 LD r3,r0,#W_MEMBIT
 LA r4,0x40000000
 CMP r3,r4
@@ -18465,6 +18670,32 @@ CALL @ty_ptr
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
 JMP @pu_done
+pu_addr_qmethod:
+; &Class::method -> non-static member function pointer value (symbol index)
+LD r1,r0,#W_MP_CLS
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @pu_addr_qbad
+LD r1,r0,#W_MT_STATIC
+CMP r1,r0
+JMP[NE] @pu_addr_qbad
+CALL @p_adv
+LD r1,r0,#W_MT_SYM
+CALL @ty_func_from_method
+ST r1,r0,#W_MF_FTYPE
+LD r1,r0,#W_MP_CLS
+LD r2,r0,#W_MF_FTYPE
+CALL @ty_mfunc
+ST r1,r0,#W_ETYPE
+LA r1,#I_PUSH
+LD r2,r0,#W_MT_SYM
+CALL @ir_emit
+ST r0,r0,#W_LVAL
+ST r0,r0,#W_LCONST
+JMP @pu_done
+pu_addr_qbad:
+MOVI r1,72
+CALL @p_err
 pu_addr_generic:
 CALL @p_unary
 LD r1,r0,#W_LVAL
@@ -22370,16 +22601,50 @@ MOVI r1,#P_LPAREN
 CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pafpd_n
-CALL @p_peek
-LD r1,r0,#W_TKB
+CALL @p_lex_save
+CALL @p_adv
+LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
-JMP[NE] @pafpd_n
-LD r1,r0,#W_TKB+1
+JMP[NE] @pafpd_check_member
+LD r1,r0,#W_TKA+1
 MOVI r2,#P_STAR
 CMP r1,r2
-JMP[NE] @pafpd_n
+JMP[NE] @pafpd_no_r
 MOVI r1,1
+ST r1,r0,#W_PAF_RES
+JMP @pafpd_done
+pafpd_check_member:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pafpd_no_r
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pafpd_no_r
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pafpd_no_r
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pafpd_no_r
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @pafpd_no_r
+MOVI r1,1
+ST r1,r0,#W_PAF_RES
+JMP @pafpd_done
+pafpd_no_r:
+ST r0,r0,#W_PAF_RES
+pafpd_done:
+CALL @p_lex_restore
+LD r1,r0,#W_PAF_RES
 JMP @pafpd_d
 pafpd_n:
 MOVI r1,0
@@ -22397,9 +22662,39 @@ ST r0,r0,#W_OUTER
 ST r0,r0,#W_FPDEF
 ST r1,r0,#W_FPRET
 ST r2,r0,#W_FPGLOBAL
+ST r0,r0,#W_MF_FLAG
+ST r0,r0,#W_MF_CLS
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
+; member function pointer declarator (Class::*name)
+CALL @p_memptr_pending
+CMP r1,r0
+JMP[EQ] @pfpd_plain_ptr
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pfpd_mp_tyok
+MOVI r1,23
+CALL @p_err
+pfpd_mp_tyok:
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_MF_CLS
+MOVI r1,1
+ST r1,r0,#W_MF_FLAG
+CALL @p_adv
+MOVI r1,#P_COLONCOLON
+MOVI r2,24
+CALL @p_expect_p
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+JMP @pfpd_name
+pfpd_plain_ptr:
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
@@ -22504,9 +22799,19 @@ ST r1,r0,#W_TY_TMP
 LD r2,r0,#W_FPSTART
 LD r3,r0,#W_FPNP
 CALL @ty_func_set_params
+LD r1,r0,#W_MF_FLAG
+CMP r1,r0
+JMP[EQ] @pfpd_make_ptr
+LD r1,r0,#W_MF_CLS
+LD r2,r0,#W_TY_TMP
+CALL @ty_mfunc
+ST r1,r0,#W_FPTR_TYPE
+JMP @pfpd_type_done
+pfpd_make_ptr:
 LD r1,r0,#W_TY_TMP
 CALL @ty_ptr
 ST r1,r0,#W_FPTR_TYPE
+pfpd_type_done:
 LD r1,r0,#W_OUTER
 CMP r1,r0
 JMP[NE] @pfpd_outer_final
