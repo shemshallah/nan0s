@@ -126,15 +126,15 @@ order for the rest of the P1 C++17 track.
   nested class members and member arrays, for local objects, globals, static
   locals, and classes that also define user constructors/destructors; scalar
   default member initializers are applied at each level.  Default member
-  initializers accept arbitrary scalar/pointer expressions
-  (`tools/ncc_cpp_definit_gate.sh`), including function calls, globals,
-  earlier-member references, nested class members, local/global arrays and
-  user constructors; evaluation happens in declaration order each time an
-  object is constructed.  Known limits: inheritance/virtual dispatch,
-  templates, member pointers, user-defined conversions and the standard
-  library remain for later slices.  Local/global static objects use a
-  simple guard (not thread-safe); class-typed and braced default member
-  initializers are still not parsed.
+  initializers accept arbitrary scalar/pointer expressions and braced
+  scalar forms (`{}`, `{expr}`, `= {expr}`; `tools/ncc_cpp_definit_gate.sh`),
+  including function calls, globals, earlier-member references, nested
+  class members, local/global arrays and user constructors; evaluation
+  happens in declaration order each time an object is constructed.  Known
+  limits: class-typed default member initializers, inheritance/virtual
+  dispatch, templates, member pointers, user-defined conversions and the
+  standard library remain for later slices.  Local/global static objects
+  use a simple guard (not thread-safe).
 - **Access control and class-scope lookup**
   (`tools/ncc_cpp_access_gate.sh`): `class` defaults to private and
   `struct`/`union` to public; `public:`/`private:`/`protected:` labels are

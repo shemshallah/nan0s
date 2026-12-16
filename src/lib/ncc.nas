@@ -1243,6 +1243,7 @@
 .equ W_DI_MEMTY     0xF0E9C  ; default-init member type
 .equ W_DI_AW        0xF0E9D  ; default-init target address words
 .equ W_DI_SSCOPE    0xF0E9E  ; saved W_SCOPEID across replay
+.equ W_DI_STYLE     0xF0E9F  ; default-init style 0 expr / 1 braced
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_DEFINIT    2045500  ; 24 default-init expression snapshots x 160 words
@@ -6266,8 +6267,9 @@ pss_named_zero:
 CALL @p_ss_bits_zero
 JMP @pss_anon_done
 pss_mem_plain:
-; member default initializer: name = expression; store a deferred parser
-; snapshot at the expression start and skip to the declaration semicolon.
+; member default initializer: '= expr', '= {expr}' or direct '{expr}';
+; store a deferred parser snapshot at the initializer start and skip to
+; the declaration semicolon.
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -6275,11 +6277,53 @@ JMP[NE] @pss_mem_plain_nodef
 LD r1,r0,#W_TKA+1
 MOVI r2,#P_ASSIGN
 CMP r1,r2
+JMP[EQ] @pss_def_assign
+MOVI r2,#P_LBRACE
+CMP r1,r2
 JMP[NE] @pss_mem_plain_nodef
+; direct braced default init: only scalar/pointer members for now
+LD r1,r0,#W_STYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pss_mem_plain_nodef
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pss_mem_plain_nodef
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,1
+CALL @p_member_definit_begin
+JMP @pss_mem_plain_nodef
+pss_def_assign:
 CALL @p_adv
+MOVI r2,0
+LD r1,r0,#W_TKA
+MOVI r3,#K_PUNCT
+CMP r1,r3
+JMP[NE] @pss_def_go
+LD r1,r0,#W_TKA+1
+MOVI r3,#P_LBRACE
+CMP r1,r3
+JMP[NE] @pss_def_go
+; braced copy-list-init after '=': reject aggregate members for now
+LD r1,r0,#W_STYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pss_def_badbrace
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pss_def_badbrace
+MOVI r2,1
+pss_def_go:
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @p_member_definit_begin
+JMP @pss_mem_plain_nodef
+pss_def_badbrace:
+MOVI r1,31
+CALL @p_err
 pss_mem_plain_nodef:
 LD r1,r0,#W_SANON
 CMP r1,r0
@@ -15395,14 +15439,16 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; p_member_definit_begin: r1=member symbol index; current token is the
-; first token of a default member initializer expression. Snapshots the
-; expression, marks the member as default-initialized, and skips the
-; declaration tokens through the top-level semicolon (not consumed).
+; p_member_definit_begin: r1=member symbol index, r2=style (0 expression,
+; 1 braced); current token is the first token of a default member
+; initializer. Snapshots the initializer, marks the member as
+; default-initialized, and skips the declaration tokens through the
+; top-level semicolon (not consumed).
 p_member_definit_begin:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_DI_SYM
+ST r2,r0,#W_DI_STYLE
 LD r1,r0,#W_DEFINIT_N
 MOVI r2,#NCC_DEFINITMAX
 CMP r1,r2
@@ -15425,6 +15471,8 @@ LD r1,r0,#W_STRUCTID
 ST r1,r2,149
 LD r1,r0,#W_DI_SYM
 ST r1,r2,150
+LD r1,r0,#W_DI_STYLE
+ST r1,r2,151
 LD r1,r0,#W_DI_SYM
 CALL @sym_entry
 LD r2,r1,#SY_USED
@@ -15569,10 +15617,55 @@ ST r0,r3,0
 ST r2,r0,#W_SCOPEID
 ADD r2,r2,r13
 ST r2,r0,#W_NEXTSCOPE
+LD r1,r0,#W_DI_REC
+LD r2,r1,151
+CMP r2,r0
+JMP[NE] @eds_braced
 CALL @p_assign
 CALL @p_emit_rv
+JMP @eds_gotval
+eds_braced:
+MOVI r1,#P_LBRACE
+MOVI r2,35
+CALL @p_expect_p
+MOVI r1,#P_RBRACE
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @eds_brace_expr
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+; empty braces: zero-initialize scalar/pointer/double
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LD r1,r0,#W_DI_MEMTY
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @eds_zero_pair
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @eds_zero_pair
+MOVI r2,#TY_DOUBLE
+CMP r1,r2
+JMP[EQ] @eds_zero_pair
+JMP @eds_store_now
+eds_zero_pair:
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+JMP @eds_store_now
+eds_brace_expr:
+CALL @p_assign
+CALL @p_emit_rv
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+eds_gotval:
 LD r1,r0,#W_DI_MEMTY
 CALL @px_cast_stack
+eds_store_now:
 ST r0,r0,#W_LBIT
 LD r1,r0,#W_DI_MEMTY
 MOVI r2,0
