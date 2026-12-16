@@ -1750,8 +1750,12 @@ parameterization (Track A).
 - `restore_clock_length_eq`, `book_return_rail_raw_length`,
   `book_q12_perform_right_clock_raw_eq`,
   `book_q13_perform_left_clock_raw_eq` — perform-clock length
-  formulas (first slice of the interior excursion bound B2b;
-  locate-clock components remain).
+  formulas (perform half of the interior excursion bound B2b);
+- `matched_comparison_steps_le`, `direction_clock_eq`,
+  `copy_all_clock_le` — locate-clock component bounds (matched
+  comparison, direction, and copy-all clocks; the failure-scan
+  clocks `book_failures_clock`/`book_mismatch_clock_gen` and the
+  `book_steady_locate_q12_clock_gen` assembly remain).
 
 ## Remaining work
 
