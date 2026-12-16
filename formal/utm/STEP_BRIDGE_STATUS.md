@@ -1776,6 +1776,18 @@ parameterization (Track A).
   `length (raw_buf c)`.  This is the per-step excursion constant
   `E` of the head-wander bridge.
 
+## Tape-size parameterization (start, kernel-checked)
+
+- `tape_hi_of N := tape_lo + N`, `str_lo_of N`, `image_len_of N`
+  (`MinskyNaN16LiteralMachine.v`), with `tape_hi_of_256`,
+  `str_lo_of_256`, `image_len_of_256`: the concrete layout is the
+  `N = 256` instance;
+- `MemP_wfN N m` (`MinskyNaN16LiteralMemory.v`), with
+  `MemP_wfN_256 : MemP_wfN 256 m <-> MemP_wf m` and `MemP_wfN_tape`.
+
+This is Track A (tickets A1/A2) of `formal/UNIVERSALITY_PLAN.md`; the
+window lemmas (`W ≤ 256` -> `W ≤ N`) and the loader migration remain.
+
 ## Remaining work
 
 - The concrete setup is now closed (`lp_run_setup`, `first_body_run`,
