@@ -49,10 +49,12 @@ order for the rest of the P1 C++17 track.
   enforced relative to the declaring base.  Base default construction runs
   before derived members and base destruction runs after derived members,
   recursively for implicit and user constructors/destructors, locals,
-  globals and arrays.  Limits: explicit base-constructor arguments in
-  derived initializer lists, derived-to-base pointer/reference conversion,
-  private/protected base-specifier semantics, multiple inheritance and
-  virtual dispatch remain for later slices.
+  globals and arrays.  Derived-to-base pointer/reference conversions work
+  for the offset-0 base (`Base* p = &d`, `Base& r = d`, passing to
+  functions taking `Base*`/`Base&`).  Limits: explicit base-constructor
+  arguments in derived initializer lists, private/protected base-specifier
+  semantics, multiple inheritance and virtual dispatch remain for later
+  slices.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and

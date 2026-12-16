@@ -1880,9 +1880,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
 - [x] C++ single non-virtual inheritance: base at offset 0, derived member
       layout, multi-level chains, inherited data/methods, protected/private
       access checks, base default construction and destruction for local/
-      global/array and user/implicit ctor/dtor paths; gated by
-      `ncc_cpp_inherit_gate`.
+      global/array and user/implicit ctor/dtor paths, and derived-to-base
+      pointer/reference conversions; gated by `ncc_cpp_inherit_gate`.
 - [ ] C++ class semantics remaining: virtual dispatch, multiple inheritance,
-      explicit base-ctor arguments/derived-to-base conversions, member
-      function pointers, user-defined conversions, templates, STL subset
-      and the conformance suite.
+      explicit base-ctor arguments, member function pointers,
+      user-defined conversions, templates, STL subset and the conformance
+      suite.
