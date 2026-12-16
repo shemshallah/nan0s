@@ -1755,7 +1755,14 @@ parameterization (Track A).
   `copy_all_clock_le` — locate-clock component bounds (matched
   comparison, direction, and copy-all clocks; the failure-scan
   clocks `book_failures_clock`/`book_mismatch_clock_gen` and the
-  `book_steady_locate_q12_clock_gen` assembly remain).
+  `book_steady_locate_q12_clock_gen` assembly remain);
+- `book_marked_prefix_length`, `book_marked_prefix_length_le`,
+  `book_mismatch_scan_gen_length`, `book_mismatch_clock_gen_exact`,
+  `book_failure_clock_le`, `book_failures_clock_le`,
+  `book_hit_clock_le` — lengths of the locate scan and clocks,
+  with the telescoped failure clock bounded by
+  `length steps * step_bound M P` under per-step size bounds `M`
+  and a marked-prefix bound `P`.
 
 ## Remaining work
 
