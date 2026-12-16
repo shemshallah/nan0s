@@ -1531,9 +1531,14 @@ Lemma book_marked_prefix_length :
 Proof.
   induction rows as [|r rest IH].
   - reflexivity.
-  - cbn [book_marked_prefix book_rows_weight].
-    rewrite app_length. cbn [length].
-    rewrite book_marked_row_length, IH. cbn [length]. lia.
+  - assert (Hlen : length (book_marked_prefix (r :: rest)) =
+      S (length (book_marked_row r ++ book_marked_prefix rest)))
+      by reflexivity.
+    assert (Hw : book_rows_weight (r :: rest) =
+      length (br_cond r) + length (br_action r) + book_rows_weight rest)
+      by reflexivity.
+    rewrite Hlen, app_length, book_marked_row_length, IH, Hw.
+    cbn [length]. lia.
 Qed.
 
 Lemma book_marked_prefix_app :
