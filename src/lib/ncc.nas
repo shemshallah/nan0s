@@ -1256,11 +1256,12 @@
 .equ W_CTA_DEPTH    0xF0EA9  ; lookahead arg-scan nesting depth
 .equ W_CTA_CNT      0xF0EAA  ; lookahead arg count
 .equ W_CTA_HAS      0xF0EAB  ; lookahead current arg has tokens
+.equ W_DI_CPYSZ     0xF0EAC  ; class copy-init byte size
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
-.equ NCC_DEFINIT    2045500  ; 24 default-init expression snapshots x 160 words
-.equ NCC_DEFINITMAX 24
-.equ NCC_DI_SAVE    2049500  ; outer parser snapshot across default-init replay
+.equ NCC_DEFINIT    2100000  ; 128 default-init expression snapshots x 160 words
+.equ NCC_DEFINITMAX 128
+.equ NCC_DI_SAVE    2121000  ; outer parser snapshot across default-init replay
 .equ W_LP_NEWSYM   0xF0BE0  ; prototype linker new symbol index
 .equ W_LP_NEWENT   0xF0BE1  ; prototype linker new symbol entry address
 .equ W_LP_IDX      0xF0BE2  ; prototype linker scan index
@@ -15741,19 +15742,19 @@ JMP[NE] @eds_class_braced
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
-JMP[NE] @eds_class_bad
+JMP[NE] @eds_class_copy
 MOVI r1,#SK_TYPE
 CALL @sym_find_cur
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[EQ] @eds_class_bad
+JMP[EQ] @eds_class_copy
 CALL @sym_entry
 LD r2,r1,#SY_TYPE
 LD r3,r0,#W_DI_MEMTY
 CMP r2,r3
-JMP[NE] @eds_class_bad
+JMP[NE] @eds_class_copy
 CALL @p_adv
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -15780,6 +15781,72 @@ LD r1,r0,#W_DI_MEMTY
 ST r1,r0,#W_CTOR_TY
 CALL @p_ctor_args_emit
 ST r0,r0,#W_CTOR_BRACE
+JMP @eds_after_emit
+eds_class_copy:
+; copy-initialize the class member from an existing object expression
+LD r1,r0,#W_DI_MEMTY
+CALL @copy_ctor_lookup
+ST r1,r0,#W_CTOR_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @eds_copy_memcpy
+; user copy constructor: target pair is already on the stack
+CALL @p_assign
+LD r1,r0,#W_LTYPE
+LD r2,r0,#W_DI_MEMTY
+CMP r1,r2
+JMP[NE] @eds_class_bad
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @eds_copy_ok
+MOVI r1,65
+CALL @p_err
+eds_copy_ok:
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @eds_copy_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+eds_copy_pair:
+LA r1,#I_CALL
+LD r2,r0,#W_CTOR_SYM
+MOVI r3,4
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+JMP @eds_after_emit
+eds_copy_memcpy:
+; no user copy constructor: emit a raw aggregate copy
+LA r1,#I_POP
+CALL @ir_op
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_LTYPE
+LD r2,r0,#W_DI_MEMTY
+CMP r1,r2
+JMP[NE] @eds_class_bad
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[EQ] @eds_class_bad
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @eds_copy_low_ok
+LA r1,#I_POP
+CALL @ir_op
+eds_copy_low_ok:
+LD r1,r0,#W_DI_MEMTY
+CALL @ty_size
+ST r1,r0,#W_DI_CPYSZ
+LA r1,#I_PUSH
+LD r2,r0,#W_DI_CPYSZ
+CALL @ir_emit
+LA r1,#I_MEMCPY
+CALL @ir_op
 JMP @eds_after_emit
 eds_class_bad:
 MOVI r1,31
