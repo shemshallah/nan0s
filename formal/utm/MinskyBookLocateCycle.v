@@ -1941,8 +1941,14 @@ Proof.
       (M + 1) * (2 * (P + M + 1) + 8 * (M + 1) + 6)).
   { pose proof (copy_all_clock_le (init ++ [w_read]) (br_action hit) []
       (book_cycle_region steps ++ map match_mark (init ++ [w_read]))) as H.
-    rewrite !map_length in H. rewrite !app_length in H.
-    rewrite book_cycle_region_length in H. cbn [length] in H.
+    repeat match type of H with
+    | context [Datatypes.length (_ ++ _)] => rewrite app_length in H
+    | context [Datatypes.length (map _ _)] => rewrite map_length in H
+    | context [Datatypes.length (_ :: _)] => cbn [length] in H
+    end.
+    rewrite book_cycle_region_length in H.
+    assert (Hnil : length ([] : list nat) = 0) by reflexivity.
+    rewrite Hnil in H.
     eapply Nat.le_trans; [exact H|].
     apply Nat.mul_le_mono; lia. }
   assert (Hdir : direction_clock
