@@ -1390,6 +1390,13 @@
 .equ W_VC_I         0xF0F3E  ; runtime vcall scratch loop index
 .equ W_VC_SYM       0xF0F3F  ; runtime vcall resolved method symbol
 .equ W_VF_AUX       0xF0F40  ; out-of-line virtual marker copy scratch
+.equ W_CT_RET       0xF0F41  ; cast type-id return/base type
+.equ W_CT_MF        0xF0F42  ; cast type-id member-pointer flag
+.equ W_CT_CLS       0xF0F43  ; cast type-id member-pointer class type
+.equ W_CT_NP        0xF0F44  ; cast type-id function parameter count
+.equ W_CT_START     0xF0F45  ; cast type-id function parameter array start
+.equ W_CT_FT        0xF0F46  ; cast type-id function type
+.equ W_CT_TMP       0xF0F47  ; cast type-id parameter scratch type
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -13795,9 +13802,7 @@ CALL @p_tok_is_type
 CMP r1,r0
 JMP[EQ] @pp_paren_expr
 CALL @p_adv
-CALL @p_typespec
-CALL @p_ptr_suffix
-CALL @p_array_suffix
+CALL @p_cast_type
 ST r1,r0,#W_CASTTYPE
 MOVI r1,#P_RPAREN
 MOVI r2,10
@@ -13812,7 +13817,10 @@ JMP[NE] @pp_compound
 LD r1,r0,#W_CASTTYPE
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_CASTTYPE
+CALL @expect_set
 CALL @p_unary
+CALL @expect_leave
 CALL @p_emit_rv
 SUB r14,r14,r13
 LD r1,r14,0
@@ -19732,9 +19740,7 @@ CALL @p_adv
 MOVI r1,#P_LT
 MOVI r2,9
 CALL @p_expect_p
-CALL @p_typespec
-CALL @p_ptr_suffix
-CALL @p_array_suffix
+CALL @p_cast_type
 ST r1,r0,#W_CASTTYPE
 MOVI r1,#P_GT
 MOVI r2,10
@@ -19742,7 +19748,10 @@ CALL @p_expect_p
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
+LD r1,r0,#W_CASTTYPE
+CALL @expect_set
 CALL @p_assign
+CALL @expect_leave
 CALL @p_emit_rv
 MOVI r1,#P_RPAREN
 MOVI r2,10
@@ -23949,6 +23958,134 @@ JMP @pafpd_d
 pafpd_n:
 MOVI r1,0
 pafpd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_cast_type: parse a type-id for casts, including abstract function
+; pointer `Ret (*)(args)` and member-function pointer `Ret (C::*)(args)`
+; declarators.  Returns r1 = type id.
+p_cast_type:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_typespec
+ST r1,r0,#W_CT_RET
+CALL @p_at_funcptr_decl
+CMP r1,r0
+JMP[EQ] @pct_plain
+ST r0,r0,#W_CT_MF
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+CALL @p_memptr_pending
+CMP r1,r0
+JMP[EQ] @pct_plain_star
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pct_cls_ok
+MOVI r1,23
+CALL @p_err
+pct_cls_ok:
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_CT_CLS
+MOVI r1,1
+ST r1,r0,#W_CT_MF
+CALL @p_adv
+MOVI r1,#P_COLONCOLON
+MOVI r2,24
+CALL @p_expect_p
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+JMP @pct_after_star
+pct_plain_star:
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+pct_after_star:
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+ST r0,r0,#W_CT_NP
+LD r1,r0,#W_FPTYPEP
+ST r1,r0,#W_CT_START
+MOVI r1,#P_RPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pct_params_done
+MOVI r1,#KW_VOID
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pct_param_l
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pct_param_l
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[NE] @pct_param_l
+CALL @p_adv
+JMP @pct_params_done
+pct_param_l:
+CALL @p_typespec
+CALL @p_ptr_suffix
+ST r1,r0,#W_CT_TMP
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pct_param_noid
+CALL @p_adv
+pct_param_noid:
+LD r2,r0,#W_FPTYPEP
+LD r1,r0,#W_CT_TMP
+ST r1,r2,0
+ADD r2,r2,r13
+ST r2,r0,#W_FPTYPEP
+LD r1,r0,#W_CT_NP
+ADD r1,r1,r13
+ST r1,r0,#W_CT_NP
+MOVI r1,#P_COMMA
+CALL @p_take_p
+CMP r1,r0
+JMP[NE] @pct_param_l
+pct_params_done:
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LD r1,r0,#W_CT_RET
+LD r2,r0,#W_CT_NP
+CALL @ty_func
+ST r1,r0,#W_CT_FT
+LD r1,r0,#W_CT_FT
+LD r2,r0,#W_CT_START
+LD r3,r0,#W_CT_NP
+CALL @ty_func_set_params
+LD r1,r0,#W_CT_MF
+CMP r1,r0
+JMP[NE] @pct_member
+LD r1,r0,#W_CT_FT
+CALL @ty_ptr
+JMP @pct_done
+pct_member:
+LD r1,r0,#W_CT_CLS
+LD r2,r0,#W_CT_FT
+CALL @ty_mfunc
+JMP @pct_done
+pct_plain:
+LD r1,r0,#W_CT_RET
+CALL @p_ptr_suffix
+CALL @p_array_suffix
+pct_done:
 SUB r14,r14,r13
 LD r15,r14,0
 RET

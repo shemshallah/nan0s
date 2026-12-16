@@ -106,8 +106,13 @@ order for the rest of the P1 C++17 track.
   signatures/staticness (`!C0048`) and inaccessible selected overloads
   (`!C0058`) are rejected.  Nested function-pointer parameter type arrays
   and ordinary function-pointer variable storage sizes are fixed to keep
-  signatures and adjacent locals intact.  Address-of-overloaded-method casts
-  remain unsupported.
+  signatures and adjacent locals intact.  Explicit `static_cast`,
+  `reinterpret_cast`, `const_cast`, `dynamic_cast` and C-style casts to
+  abstract function pointer (`Ret (*)(args)`) or member-function pointer
+  (`Ret (C::*)(args)`)
+  type-ids supply the expected target type for `&Class::overloaded`
+  resolution (`tools/ncc_cpp_mfcast_gate.sh`), with mismatched signatures
+  (`!C0048`) and private selected overloads (`!C0058`) rejected.
 
 ## What else works
 
