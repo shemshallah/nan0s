@@ -444,7 +444,7 @@ Proof.
   assert (E4 : (tape_lo + i <? tape_hi_of N) = true)
     by (apply Nat.ltb_lt; unfold tape_hi_of; lia).
   rewrite E1, E4. cbn.
-  replace (tape_lo + i - tape_lo) with i by lia. reflexivity.
+  apply f_equal. lia.
 Qed.
 
 Lemma mem_getN_mem_setN_tape :
