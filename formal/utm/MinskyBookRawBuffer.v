@@ -1641,7 +1641,7 @@ Proof.
   unfold book_q13_perform_left_clock_raw.
   rewrite restore_clock_length_eq, book_return_rail_raw_length.
   rewrite !app_length, !rev_length, !map_length.
-  cbn [length]. lia.
+  cbn [length]. rewrite !rev_length. lia.
 Qed.
 
 Print Assumptions book_q13_perform_left_clock_raw_eq.
