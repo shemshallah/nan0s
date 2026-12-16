@@ -1397,6 +1397,11 @@
 .equ W_CT_START     0xF0F45  ; cast type-id function parameter array start
 .equ W_CT_FT        0xF0F46  ; cast type-id function type
 .equ W_CT_TMP       0xF0F47  ; cast type-id parameter scratch type
+.equ W_M_OVERRIDE   0xF0F48  ; method declaration has override specifier
+.equ W_M_FINAL      0xF0F49  ; method declaration has final specifier
+.equ W_M_PURE       0xF0F4A  ; method declaration is pure virtual (= 0)
+.equ W_M_ENT        0xF0F4B  ; method symbol entry scratch
+.equ W_VF_FLAGS     0xF0F4C  ; out-of-line virtual flag bits copy scratch
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -3930,6 +3935,17 @@ LD r2,r0,#W_VFIN_BSYM
 CALL @method_sig_match_sym
 CMP r1,r0
 JMP[EQ] @vfin_slot_next
+; final base virtual methods cannot be overridden
+LD r1,r0,#W_VFIN_BSYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x08000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @vfin_match_ok
+MOVI r1,89
+CALL @p_err
+vfin_match_ok:
 LD r1,r0,#W_VFIN_J
 ST r1,r0,#W_VFIN_MATCH
 JMP @vfin_slot_done
@@ -3946,6 +3962,17 @@ LD r1,r0,#W_VFIN_MATCH
 ST r1,r0,#W_VFIN_J
 JMP @vfin_assign_slot
 vfin_new_slot:
+; override specifier requires a matching base virtual method
+LD r1,r0,#W_VFIN_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x04000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @vfin_no_ov_err
+MOVI r1,89
+CALL @p_err
+vfin_no_ov_err:
 LD r1,r0,#W_VFIN_VFLAG
 CMP r1,r0
 JMP[EQ] @vfin_next
@@ -11787,6 +11814,10 @@ ncc_s_false:
 .str "false"
 ncc_s_nullptr:
 .str "nullptr"
+ncc_s_override:
+.str "override"
+ncc_s_final:
+.str "final"
 ncc_s_sprintf:
 .str "sprintf"
 ncc_s_snprintf:
@@ -30590,6 +30621,9 @@ p_func:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r0,r0,#W_MARK_CONST
+ST r0,r0,#W_M_OVERRIDE
+ST r0,r0,#W_M_FINAL
+ST r0,r0,#W_M_PURE
 ST r0,r0,#W_SCOPEID
 MOVI r2,1
 ST r2,r0,#W_NEXTSCOPE
@@ -30680,16 +30714,17 @@ ST r2,r1,#SY_CLS
 LD r1,r0,#W_EXISTFUNC
 CALL @sym_entry
 LD r2,r1,#SY_USED
-LA r3,0x20000000
+LA r3,0x3C000000
 BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[EQ] @pfu_no_acc_copy
+ST r2,r0,#W_VF_FLAGS
 LD r2,r1,#SY_AUX
 ST r2,r0,#W_VF_AUX
 LD r1,r0,#W_FUNCSYM
 CALL @sym_entry
 LD r2,r1,#SY_USED
-LA r3,0x20000000
+LD r3,r0,#W_VF_FLAGS
 BOOL.14 r2,r2,r3
 ST r2,r1,#SY_USED
 LD r2,r0,#W_VF_AUX
@@ -30862,6 +30897,75 @@ pfu_done_params:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+; optional override/final trailing specifiers and pure-virtual = 0
+pfu_spec_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pfu_spec_assign
+LA r2,@ncc_s_override
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pfu_spec_final_chk
+MOVI r1,1
+ST r1,r0,#W_M_OVERRIDE
+CALL @p_adv
+JMP @pfu_spec_l
+pfu_spec_final_chk:
+LA r2,@ncc_s_final
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pfu_spec_assign
+MOVI r1,1
+ST r1,r0,#W_M_FINAL
+CALL @p_adv
+JMP @pfu_spec_l
+pfu_spec_assign:
+MOVI r1,#P_ASSIGN
+CALL @p_take_p
+CMP r1,r0
+JMP[EQ] @pfu_spec_done
+LD r1,r0,#W_TKA
+MOVI r2,#K_INT
+CMP r1,r2
+JMP[NE] @pfu_spec_bad
+LD r1,r0,#W_TKA+1
+CMP r1,r0
+JMP[NE] @pfu_spec_bad
+CALL @p_adv
+MOVI r1,1
+ST r1,r0,#W_M_PURE
+pfu_spec_done:
+; stamp override/final/pure flags on the method symbol
+LD r1,r0,#W_FUNCSYM
+CALL @sym_entry
+ST r1,r0,#W_M_ENT
+LD r2,r1,#SY_USED
+LD r3,r0,#W_M_OVERRIDE
+CMP r3,r0
+JMP[EQ] @pfu_spec_no_ov
+LA r3,0x04000000
+BOOL.14 r2,r2,r3
+pfu_spec_no_ov:
+LD r3,r0,#W_M_FINAL
+CMP r3,r0
+JMP[EQ] @pfu_spec_no_fin
+LA r3,0x08000000
+BOOL.14 r2,r2,r3
+pfu_spec_no_fin:
+LD r3,r0,#W_M_PURE
+CMP r3,r0
+JMP[EQ] @pfu_spec_no_pure
+LA r3,0x10000000
+BOOL.14 r2,r2,r3
+pfu_spec_no_pure:
+LD r1,r0,#W_M_ENT
+ST r2,r1,#SY_USED
+JMP @pfu_spec_marked
+pfu_spec_bad:
+MOVI r1,23
+CALL @p_err
+pfu_spec_marked:
 ; record the signature on the function symbol
 ADDI r3,r14,-1
 LD r1,r3,0

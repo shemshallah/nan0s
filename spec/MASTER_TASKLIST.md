@@ -1913,9 +1913,14 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       initialization for user and implicit constructors (including classes
       with a non-polymorphic base), dispatch through objects/pointers/
       references, and private virtual access diagnostics; gated by
-      `ncc_cpp_virtual_gate` (native x86-64).  Limits: pure virtual, override/
-      final, virtual destructors, covariant returns, virtual pointers to
-      members, multiple inheritance and RTTI.
+      `ncc_cpp_virtual_gate` (native x86-64).  Limits: virtual destructors,
+      covariant returns, virtual pointers to members, multiple inheritance
+      and RTTI.
+- [x] C++ pure virtual and override/final methods: pure `= 0` declarations
+      occupy vtable slots and dispatch to derived overrides, `override`
+      validates a matching base virtual method, and overriding `final`
+      methods is rejected (`!C0059`); gated by `ncc_cpp_virt2_gate` (native
+      x86-64).  Abstract-class instantiation diagnostics remain pending.
 - [ ] C++ class semantics remaining: multiple inheritance, user-defined
       conversions, move special members, templates, STL subset and the
       conformance suite.
