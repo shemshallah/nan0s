@@ -33,6 +33,21 @@ Definition tape_lo : nat := 4096.
 Definition tape_hi : nat := 4352.
 Definition str_lo : nat := 4352.
 
+(** Tape-size parameterization: the concrete layout above is the
+    [N = 256] instance. *)
+Definition tape_hi_of (N : nat) : nat := tape_lo + N.
+Definition str_lo_of (N : nat) : nat := tape_hi_of N.
+Definition image_len_of (N : nat) : nat := str_lo_of N + 14.
+
+Lemma tape_hi_of_256 : tape_hi_of 256 = tape_hi.
+Proof. reflexivity. Qed.
+
+Lemma str_lo_of_256 : str_lo_of 256 = str_lo.
+Proof. reflexivity. Qed.
+
+Lemma image_len_of_256 : image_len_of 256 = 4366.
+Proof. reflexivity. Qed.
+
 (** ** Concrete literal state *)
 
 Record MemP := {

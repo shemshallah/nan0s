@@ -396,3 +396,24 @@ Proof.
 Qed.
 
 Print Assumptions mem_get_mem_set_neq_all.
+
+(** ** Tape-size-parameterized memory well-formedness *)
+
+Definition MemP_wfN (N : nat) (m : MemP) : Prop :=
+  List.length (mp_low m) = 99 /\
+  List.length (mp_data m) = 1477 /\
+  List.length (mp_pad m) = 2520 /\
+  List.length (mp_tape m) = N /\
+  List.length (mp_str m) = 14.
+
+Lemma MemP_wfN_256 :
+  forall m, MemP_wfN 256 m <-> MemP_wf m.
+Proof.
+  intros m. unfold MemP_wfN, MemP_wf. tauto.
+Qed.
+
+Lemma MemP_wfN_tape :
+  forall N m, MemP_wfN N m -> List.length (mp_tape m) = N.
+Proof.
+  intros N m [_ [_ [_ [H _]]]]. exact H.
+Qed.
