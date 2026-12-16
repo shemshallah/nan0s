@@ -1267,6 +1267,19 @@
 .equ W_FR_RECADDR  0xF0EC2  ; friend definition record address
 .equ W_FRDEF_N     0xF0EC3  ; deferred inline friend definitions count
 .equ W_FRDEF_I     0xF0EC4  ; deferred inline friend replay index
+.equ W_BASE_TYPE    0xF0EC5  ; parsed base class type for current class
+.equ W_ML_SCAN      0xF0EC6  ; p_member_lookup current scanned class
+.equ W_MT_SCAN      0xF0EC7  ; mt_lookup current scanned class
+.equ W_CDR_CUR      0xF0EC8  ; class_derives_from current type
+.equ W_CDR_BASE     0xF0EC9  ; class_derives_from target base
+.equ W_BC_MODE      0xF0ECA  ; base construct direct mode
+.equ W_BC_BASE      0xF0ECB  ; base construct direct base addr/off
+.equ W_BC_EXTRA     0xF0ECC  ; base construct direct extra offset
+.equ W_BC_BASETY    0xF0ECD  ; base construct direct base type
+.equ W_BT_BASE      0xF0ECE  ; base-construct-this base type
+.equ W_BC_CLS       0xF0ECF  ; base-construct-direct class type
+.equ W_BT_CLS       0xF0ED0  ; base-construct-this class type
+.equ W_II_BASETY    0xF0ED1  ; implicit-init predicate base type
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -5918,6 +5931,7 @@ ADD r14,r14,r13
 ST r1,r0,#W_STRUCTKIND
 ST r0,r0,#W_STRUCTID
 ST r0,r0,#W_STAG
+ST r0,r0,#W_BASE_TYPE
 CALL @p_adv
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -5931,6 +5945,60 @@ LD r1,r1,#SY_TYPE
 ST r1,r0,#W_STRUCTID
 CALL @p_adv
 pss_tag_done:
+; optional single base-clause: ": [public|private|protected] Base"
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pss_no_base_clause
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLON
+CMP r1,r2
+JMP[NE] @pss_no_base_clause
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_KEYWORD
+CMP r1,r2
+JMP[NE] @pss_base_ty
+LD r1,r0,#W_TKA+1
+MOVI r3,#KW_PUBLIC
+CMP r1,r3
+JMP[EQ] @pss_base_acc
+MOVI r3,#KW_PRIVATE
+CMP r1,r3
+JMP[EQ] @pss_base_acc
+MOVI r3,#KW_PROTECTED
+CMP r1,r3
+JMP[NE] @pss_base_ty
+pss_base_acc:
+CALL @p_adv
+pss_base_ty:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pss_base_bad
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pss_base_bad
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_BASE_TYPE
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pss_no_base_clause
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COMMA
+CMP r1,r2
+JMP[NE] @pss_no_base_clause
+pss_base_bad:
+MOVI r1,23
+CALL @p_err
+pss_no_base_clause:
 MOVI r1,#P_LBRACE
 CALL @p_at_p
 CMP r1,r0
@@ -6000,6 +6068,23 @@ ST r0,r1,#TY_NMEM
 ST r0,r0,#W_SSIZE
 MOVI r2,1
 ST r2,r0,#W_SALIGN
+; single inheritance: base subobject at offset 0, derived members follow it
+LD r1,r0,#W_BASE_TYPE
+CMP r1,r0
+JMP[EQ] @pss_base_layout_done
+LD r2,r0,#W_STRUCTID
+SHL r2,r2,3
+LA r3,#NCC_TYPEB
+ADD r2,r2,r3
+LD r1,r0,#W_BASE_TYPE
+ST r1,r2,#TY_BASE
+LD r1,r0,#W_BASE_TYPE
+CALL @ty_size
+ST r1,r0,#W_SSIZE
+LD r1,r0,#W_BASE_TYPE
+CALL @ty_align
+ST r1,r0,#W_SALIGN
+pss_base_layout_done:
 ; outermost definitions grow up from NCC_MEMB; nested definitions grow
 ; down from W_MEMTOP so the parent table stays contiguous.
 LD r1,r0,#W_SSDEPTH
@@ -6820,6 +6905,7 @@ ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
 ST r1,r0,#W_ML_TY
+ST r1,r0,#W_ML_SCAN
 CALL @ty_addr
 LD r3,r1,#TY_MEM
 ST r3,r0,#W_TY_MEM
@@ -6864,10 +6950,16 @@ ADD r14,r14,r13
 LD r1,r0,#W_ML_TY
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_ML_SCAN
+ST r1,r14,0
+ADD r14,r14,r13
 MOVI r1,1
 ST r1,r0,#W_ML_SOFT
 LD r1,r0,#W_ANON_TY
 CALL @p_member_lookup
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ML_SCAN
 SUB r14,r14,r13
 LD r1,r14,0
 ST r1,r0,#W_ML_TY
@@ -6904,20 +6996,33 @@ LD r3,r0,#W_TKA+3
 CALL @sym_name_eq
 CMP r1,r0
 JMP[EQ] @pml_next
-; access control: private/protected members require the same class
+; access control: public always; private/protected need same declaring
+; class, declaring-class friendship, or protected via derivation
 LD r1,r0,#W_TY_TMP
 CALL @sym_entry
 LD r2,r1,#SY_CLS
 CMP r2,r0
 JMP[EQ] @pml_acc_ok
-LD r2,r0,#W_ML_TY
+LD r2,r0,#W_ML_SCAN
 LD r3,r0,#W_CURTHIS
 CMP r2,r3
 JMP[EQ] @pml_acc_ok
-LD r1,r0,#W_ML_TY
+LD r1,r0,#W_ML_SCAN
 CALL @friend_allowed
 CMP r1,r0
 JMP[NE] @pml_acc_ok
+LD r1,r0,#W_TY_TMP
+CALL @sym_entry
+LD r2,r1,#SY_CLS
+MOVI r3,2
+CMP r2,r3
+JMP[NE] @pml_acc_bad
+LD r1,r0,#W_CURTHIS
+LD r2,r0,#W_ML_SCAN
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @pml_acc_ok
+pml_acc_bad:
 MOVI r1,88
 CALL @p_err
 pml_acc_ok:
@@ -6945,6 +7050,25 @@ ADD r1,r1,r13
 ST r1,r0,#W_TY_BASE
 JMP @pml_l
 pml_nf:
+; if the current class has a base class, continue lookup there (offset 0)
+LD r1,r0,#W_ML_SCAN
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pml_nf_real
+LD r1,r0,#W_ML_SCAN
+CALL @ty_base
+CMP r1,r0
+JMP[EQ] @pml_nf_real
+ST r1,r0,#W_ML_SCAN
+CALL @ty_addr
+LD r3,r1,#TY_MEM
+ST r3,r0,#W_TY_MEM
+LD r4,r1,#TY_NMEM
+ST r4,r0,#W_TY_COUNT
+ST r0,r0,#W_TY_BASE
+JMP @pml_l
+pml_nf_real:
 LD r1,r0,#W_ML_SOFT
 CMP r1,r0
 JMP[NE] @pml_soft_nf
@@ -14658,6 +14782,39 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; class_derives_from: r1=derived type, r2=base type -> 1 if equal or
+; the single-inheritance chain includes base.
+class_derives_from:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CDR_CUR
+ST r2,r0,#W_CDR_BASE
+cdrf_l:
+LD r1,r0,#W_CDR_CUR
+CMP r1,r0
+JMP[EQ] @cdrf_no
+LD r2,r0,#W_CDR_BASE
+CMP r1,r2
+JMP[EQ] @cdrf_yes
+LD r1,r0,#W_CDR_CUR
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @cdrf_no
+LD r1,r0,#W_CDR_CUR
+CALL @ty_base
+ST r1,r0,#W_CDR_CUR
+JMP @cdrf_l
+cdrf_yes:
+MOVI r1,1
+JMP @cdrf_d
+cdrf_no:
+MOVI r1,0
+cdrf_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; friend_allowed: r1=owner class type id -> r1=1 if current class/function
 ; is a friend of the owner class
 friend_allowed:
@@ -14871,6 +15028,26 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @tii_no
+; base class requiring default construction makes implicit init needed
+LD r1,r0,#W_II_TYPE
+CALL @ty_base
+CMP r1,r0
+JMP[EQ] @tii_no_base
+ST r1,r0,#W_II_BASETY
+LD r1,r0,#W_II_BASETY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @tii_yes
+LD r1,r0,#W_II_BASETY
+CALL @ty_has_implicit_init
+CMP r1,r0
+JMP[NE] @tii_yes
+tii_no_base:
 LD r1,r0,#W_II_TYPE
 CALL @ty_has_defmem
 CMP r1,r0
@@ -15052,6 +15229,97 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; emit_base_construct_direct: r1=mode, r2=base, r3=class type,
+; r4=extra offset. Constructs the immediate base subobject of class type
+; at the same object address (base offset 0) before derived members.
+emit_base_construct_direct:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_BC_MODE
+ST r2,r0,#W_BC_BASE
+ST r3,r0,#W_BC_CLS
+ST r4,r0,#W_BC_EXTRA
+LD r1,r0,#W_BC_CLS
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @ebcd_d
+LD r1,r0,#W_BC_CLS
+CALL @ty_base
+ST r1,r0,#W_BC_BASETY
+CMP r1,r0
+JMP[EQ] @ebcd_d
+LD r1,r0,#W_BC_BASETY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @ebcd_rec
+LD r1,r0,#W_BC_MODE
+LD r2,r0,#W_BC_BASE
+LD r4,r0,#W_BC_EXTRA
+ADD r2,r2,r4
+LD r3,r0,#W_BC_BASETY
+CALL @emit_ctor_direct
+CMP r1,r0
+JMP[NE] @ebcd_d
+ebcd_rec:
+; recursively construct an implicit base subobject, saving outer W_ID_*
+LD r1,r0,#W_ID_MODE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_TY
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_EXTRA
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_BC_MODE
+LD r2,r0,#W_BC_BASE
+LD r3,r0,#W_BC_BASETY
+LD r4,r0,#W_BC_EXTRA
+CALL @emit_implicit_construct_direct
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_MEM
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_EXTRA
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_TY
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_BASE
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_MODE
+ebcd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; emit_implicit_construct_direct: r1=mode, r2=base, r3=class type,
 ; r4=extra byte offset. Emits default member stores, default ctor calls
 ; for class-typed members (including member arrays), recursively.
@@ -15062,6 +15330,12 @@ ST r1,r0,#W_ID_MODE
 ST r2,r0,#W_ID_BASE
 ST r3,r0,#W_ID_TY
 ST r4,r0,#W_ID_EXTRA
+; construct base subobject before derived member initializers/members
+LD r1,r0,#W_ID_MODE
+LD r2,r0,#W_ID_BASE
+LD r3,r0,#W_ID_TY
+LD r4,r0,#W_ID_EXTRA
+CALL @emit_base_construct_direct
 ; scalar default member initializers at this level
 LD r1,r0,#W_ID_MODE
 LD r2,r0,#W_ID_BASE
@@ -15342,6 +15616,43 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @lad_d
+; register base cleanup first so reverse cleanup destroys it last
+LD r1,r0,#W_LD_TY
+CALL @ty_base
+ST r1,r0,#W_BT_BASE
+CMP r1,r0
+JMP[EQ] @lad_no_base
+LD r1,r0,#W_BT_BASE
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @lad_base_rec
+LD r1,r0,#W_LD_BASE
+LD r2,r0,#W_BT_BASE
+MOVI r3,1
+CALL @clean_append
+JMP @lad_no_base
+lad_base_rec:
+LD r1,r0,#W_LD_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LD_TY
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LD_BASE
+LD r2,r0,#W_BT_BASE
+CALL @local_append_dtors
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_LD_TY
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_LD_BASE
+lad_no_base:
 LD r1,r0,#W_LD_TY
 CALL @ty_addr
 LD r2,r1,#TY_MEM
@@ -15517,6 +15828,56 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @gad_d
+; register base teardown before derived members (reverse teardown order)
+LD r1,r0,#W_GD_TY
+CALL @ty_base
+ST r1,r0,#W_BT_BASE
+CMP r1,r0
+JMP[EQ] @gad_no_base
+LD r1,r0,#W_BT_BASE
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @gad_base_rec
+ST r1,r0,#W_GD_SYM
+LD r1,r0,#W_BT_BASE
+CALL @ty_size
+ST r1,r0,#W_GD_SZ
+LD r1,r0,#W_GD_BASE
+LD r2,r0,#W_GD_SYM
+LD r3,r0,#W_GD_GUARD
+MOVI r4,1
+LD r5,r0,#W_GD_SZ
+CALL @gdst_register
+JMP @gad_no_base
+gad_base_rec:
+LD r1,r0,#W_GD_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GD_TY
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GD_GUARD
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GD_BASE
+LD r2,r0,#W_BT_BASE
+LD r3,r0,#W_GD_GUARD
+CALL @global_append_class_dtors
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_GD_GUARD
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_GD_TY
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_GD_BASE
+gad_no_base:
 LD r1,r0,#W_GD_TY
 CALL @ty_addr
 LD r2,r1,#TY_MEM
@@ -16915,7 +17276,7 @@ ST r1,r0,#W_ED_I
 edat_l:
 LD r1,r0,#W_ED_I
 CMP r1,r0
-JMP[EQ] @edat_d
+JMP[EQ] @edat_base
 SUB r1,r1,r13
 ST r1,r0,#W_ED_I
 SHL r2,r1,2
@@ -17131,6 +17492,35 @@ SUB r14,r14,r13
 LD r2,r14,0
 ST r2,r0,#W_ED_BASE
 JMP @edat_arl
+edat_base:
+; destroy the base subobject after all derived members
+LD r1,r0,#W_ED_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @edat_d
+LD r1,r0,#W_ED_TY
+CALL @ty_base
+ST r1,r0,#W_BT_BASE
+CMP r1,r0
+JMP[EQ] @edat_d
+LD r1,r0,#W_BT_BASE
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @edat_base_rec
+ST r1,r0,#W_ED_SYM
+LD r1,r0,#W_ED_BASE
+CALL @emit_dtor_call_offset
+JMP @edat_d
+edat_base_rec:
+LD r1,r0,#W_ED_BASE
+LD r2,r0,#W_BT_BASE
+CALL @emit_dtors_at_this
 edat_d:
 SUB r14,r14,r13
 LD r15,r14,0
@@ -17148,12 +17538,66 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; emit_base_construct_this: r1=derived class type; constructs the
+; immediate base subobject at the current constructor's this pointer.
+emit_base_construct_this:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_BT_CLS
+LD r1,r0,#W_BT_CLS
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @ebct_d
+LD r1,r0,#W_BT_CLS
+CALL @ty_base
+ST r1,r0,#W_BT_BASE
+CMP r1,r0
+JMP[EQ] @ebct_d
+; use base default constructor if defined
+LD r1,r0,#W_BT_BASE
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @ebct_implicit
+ST r1,r0,#W_EM_SYM
+MOVI r1,0
+CALL @emit_ctor_call_this_offset
+JMP @ebct_d
+ebct_implicit:
+; construct base's own base, then base default member initializers/members
+LD r1,r0,#W_BT_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_BT_BASE
+CALL @emit_base_construct_this
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_BT_BASE
+MOVI r1,0
+LD r2,r0,#W_BT_BASE
+CALL @emit_defmem_at_this
+MOVI r1,0
+LD r2,r0,#W_BT_BASE
+MOVI r3,0
+CALL @emit_member_ctors_at_this
+ebct_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_ctor_init_emits: constructor entry; apply default member initializers
 ; and an optional ": member(expr), ..." initializer list.
 p_ctor_init_emits:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r0,r0,#W_INIT_EXN
+LD r1,r0,#W_METHODTYPE
+CALL @emit_base_construct_this
 LD r1,r0,#W_METHODTYPE
 CALL @emit_defmem_this
 LD r1,r0,#W_TKA
@@ -27485,11 +27929,16 @@ LD r15,r14,0
 RET
 
 ; mt_lookup: r1=type id, current token = method name -> 1 if found
+; (searches the single-inheritance base chain; base subobject is at offset 0)
 mt_lookup:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_MT_TYID
 ST r0,r0,#W_MT_STATIC
+ST r1,r0,#W_MT_SCAN
+mtl_scan:
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_MT_TYID
 LD r3,r0,#W_TKA+#TK_LEN
 MOVI r2,48
 CMP r3,r2
@@ -27504,7 +27953,7 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[EQ] @mtl_no
+JMP[EQ] @mtl_try_base
 ST r1,r0,#W_MT_SYM
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
@@ -27519,25 +27968,50 @@ JMP[EQ] @mtl_not_static
 MOVI r2,1
 ST r2,r0,#W_MT_STATIC
 mtl_not_static:
-; access control: private/protected methods require the same class
+; method access: public, same declaring class, declaring-class friend,
+; or protected accessible from a derived class
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
 LD r2,r1,#SY_CLS
 CMP r2,r0
 JMP[EQ] @mtl_acc_ok
-LD r2,r0,#W_MT_TYID
+LD r2,r0,#W_MT_SCAN
 LD r3,r0,#W_CURTHIS
 CMP r2,r3
 JMP[EQ] @mtl_acc_ok
-LD r1,r0,#W_MT_TYID
+LD r1,r0,#W_MT_SCAN
 CALL @friend_allowed
 CMP r1,r0
 JMP[NE] @mtl_acc_ok
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_CLS
+MOVI r3,2
+CMP r2,r3
+JMP[NE] @mtl_acc_bad
+LD r1,r0,#W_CURTHIS
+LD r2,r0,#W_MT_SCAN
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @mtl_acc_ok
+mtl_acc_bad:
 MOVI r1,88
 CALL @p_err
 mtl_acc_ok:
 MOVI r1,1
 JMP @mtl_d
+mtl_try_base:
+LD r1,r0,#W_MT_SCAN
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @mtl_no
+LD r1,r0,#W_MT_SCAN
+CALL @ty_base
+CMP r1,r0
+JMP[EQ] @mtl_no
+ST r1,r0,#W_MT_SCAN
+JMP @mtl_scan
 mtl_no:
 MOVI r1,0
 mtl_d:

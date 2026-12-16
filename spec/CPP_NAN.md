@@ -40,6 +40,21 @@ order for the rest of the P1 C++17 track.
   `obj.r`, `ptr->r` and bare member access, with rvalue binding rejected
   (`!C0054`); constructor reference parameters are bound by address as
   well.  Arrays of references remain unsupported.
+- **Single non-virtual inheritance** (`tools/ncc_cpp_inherit_gate.sh`):
+  `class D : public B { ... }` / `struct D : B { ... }` lay out the base
+  subobject at offset 0 and derived members after it, including multi-level
+  chains.  Inherited data and methods resolve through the base chain
+  (including inherited methods called via `obj.m()`, `ptr->m()`, bare names
+  and inherited data through `obj.x`), with public/protected/private access
+  enforced relative to the declaring base.  Base default construction runs
+  before derived members and base destruction runs after derived members,
+  recursively for implicit and user constructors/destructors, locals,
+  globals and arrays.  Derived-to-base pointer/reference conversions work
+  for the offset-0 base (`Base* p = &d`, `Base& r = d`, passing to
+  functions taking `Base*`/`Base&`).  Limits: explicit base-constructor
+  arguments in derived initializer lists, private/protected base-specifier
+  semantics, multiple inheritance and virtual dispatch remain for later
+  slices.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and
@@ -149,10 +164,10 @@ order for the rest of the P1 C++17 track.
   defaults (`B b = B(args...)`, `B b = B{args...}`), and copy-initialization
   from existing class expressions (`B b = existing`, using a user copy
   constructor when present or an aggregate copy otherwise) without double
-  construction; inheritance/virtual dispatch, templates, member function
-  pointers, user-defined conversions and the standard library remain for
-  later slices.  Local/global static objects use a simple guard (not
-  thread-safe).
+  construction; virtual dispatch, multiple inheritance, templates, member
+  function pointers, user-defined conversions and the standard library
+  remain for later slices.  Local/global static objects use a simple guard
+  (not thread-safe).
 - **Access control and class-scope lookup**
   (`tools/ncc_cpp_access_gate.sh`): `class` defaults to private and
   `struct`/`union` to public; `public:`/`private:`/`protected:` labels are
@@ -185,9 +200,9 @@ order for the rest of the P1 C++17 track.
 
 ## Next slices (in order)
 
-1. **Class semantics**: move special members, inheritance layout and
-   virtual dispatch (vtable only after non-virtual classes are gated),
-   member function pointers and user-defined conversions.
+1. **Class semantics**: move special members, explicit base-constructor
+   arguments/derived-to-base conversions, virtual dispatch and multiple
+   inheritance, member function pointers and user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
