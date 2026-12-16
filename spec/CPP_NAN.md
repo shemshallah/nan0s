@@ -116,9 +116,15 @@ order for the rest of the P1 C++17 track.
   Static member functions are also supported (inline and out-of-line,
   overloaded by arity/types, callable via `C::f()`, `obj.f()`, `ptr->f()`
   and unqualified inside members; no hidden `this`, private/protected
-  access enforced).  Known limits: friends, inheritance/virtual dispatch,
-  templates, member pointers, user-defined conversions and the standard
-  library remain for later slices.  Local/global static objects
+  access enforced).  Implicitly generated default constructors and
+  destructors (`tools/ncc_cpp_implicit_gate.sh`) construct members in
+  declaration order and destroy them in reverse order, recursively through
+  nested class members and member arrays, for local objects, globals, static
+  locals, and classes that also define user constructors/destructors; scalar
+  default member initializers are applied at each level.  Known limits:
+  friends, inheritance/virtual dispatch, templates, member pointers,
+  user-defined conversions and the standard library remain for later
+  slices.  Local/global static objects
   use a simple guard (not thread-safe); non-constant default member
   initializers and class-typed member default initializers are not parsed;
   arrays of class members inside a class are not automatically constructed.

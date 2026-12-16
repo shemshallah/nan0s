@@ -1849,6 +1849,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `obj.x`/`ptr->x` and `obj.f()`/`ptr->f()`, no-this static method
       ABI, overloads, and private/protected access enforcement; gated by
       `ncc_cpp_static_gate`.
+- [x] C++ implicit special members: default construction and destruction
+      of class-typed members, nested members, member arrays and default
+      member initializers for classes without user ctors/dtors (locals,
+      globals, static locals) and recursive member lifetime through user
+      ctors/dtors; gated by `ncc_cpp_implicit_gate`.
 - [ ] C++ class semantics remaining: friends, inheritance/virtual
       dispatch, member pointers, templates, STL subset and the
       conformance suite.

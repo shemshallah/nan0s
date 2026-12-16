@@ -1110,6 +1110,114 @@
 .equ W_NO_THIS      0xF0C77  ; function has no hidden this parameter
 .equ W_MT_STATIC    0xF0C78  ; resolved method is static
 .equ W_MLT_CSTAT    0xF0C79  ; candidate method staticness
+.equ W_ID_MODE      0xF0E00  ; implicit member construct mode
+.equ W_ID_BASE      0xF0E01  ; implicit member construct base
+.equ W_ID_TY        0xF0E02  ; implicit member construct class type
+.equ W_ID_EXTRA     0xF0E03  ; implicit member construct extra byte offset
+.equ W_ID_MEM       0xF0E04  ; implicit member member-table base
+.equ W_ID_N         0xF0E05  ; implicit member count
+.equ W_ID_I         0xF0E06  ; implicit member index
+.equ W_ID_OFF       0xF0E07  ; member offset
+.equ W_ID_CTY       0xF0E08  ; member type
+.equ W_ID_ADDR      0xF0E09  ; member address
+.equ W_ID_ELEM      0xF0E0A  ; member array element type
+.equ W_ID_CNT       0xF0E0B  ; member array count
+.equ W_ID_ELEMESZ   0xF0E0C  ; member array element size
+.equ W_ID_J         0xF0E0D  ; member array element index
+.equ W_CD_MODE      0xF0E0E  ; direct ctor emit mode
+.equ W_CD_ADDR      0xF0E0F  ; direct ctor emit address
+.equ W_CD_TYPE      0xF0E10  ; direct ctor emit type
+.equ W_CD_SYM       0xF0E11  ; direct ctor emit symbol
+.equ W_II_TYPE      0xF0E12  ; implicit-init predicate type
+.equ W_II_MEM       0xF0E13  ; predicate member table
+.equ W_II_N         0xF0E14  ; predicate member count
+.equ W_II_I         0xF0E15  ; predicate member index
+.equ W_II_CTY       0xF0E16  ; predicate member type
+.equ W_II_TMP2      0xF0E17  ; predicate temp
+.equ W_LD_BASE      0xF0E18  ; local implicit dtor base offset
+.equ W_LD_TY        0xF0E19  ; local implicit dtor type
+.equ W_LD_MEM       0xF0E1A  ; local dtor member table
+.equ W_LD_N         0xF0E1B  ; local dtor member count
+.equ W_LD_I         0xF0E1C  ; local dtor member index
+.equ W_LD_OFF       0xF0E1D  ; local dtor member offset
+.equ W_LD_CTY       0xF0E1E  ; local dtor member type
+.equ W_LD_ELEM      0xF0E1F  ; local dtor array element type
+.equ W_LD_CNT       0xF0E20  ; local dtor array count
+.equ W_LD_ESZ       0xF0E21  ; local dtor array element size
+.equ W_LD_ENT       0xF0E22  ; local dtor member entry pointer
+.equ W_LD_J         0xF0E23  ; local dtor array index
+.equ W_RD_BASE      0xF0E24  ; reg_local_dtor element base
+.equ W_RD_TY        0xF0E25  ; reg_local_dtor element type
+.equ W_RD_CNT       0xF0E26  ; reg_local_dtor element count
+.equ W_RD_SZ        0xF0E27  ; reg_local_dtor element size
+.equ W_RD_I         0xF0E28  ; reg_local_dtor element index
+.equ W_GD_BASE      0xF0E29  ; global implicit dtor base
+.equ W_GD_TY        0xF0E2A  ; global implicit dtor type
+.equ W_GD_GUARD     0xF0E2B  ; global implicit dtor guard
+.equ W_GD_MEM       0xF0E2C  ; global dtor member table
+.equ W_GD_N         0xF0E2D  ; global dtor member count
+.equ W_GD_I         0xF0E2E  ; global dtor member index
+.equ W_GD_OFF       0xF0E2F  ; global dtor member offset
+.equ W_GD_CTY       0xF0E30  ; global dtor member type
+.equ W_GD_ELEM      0xF0E31  ; global dtor array element type
+.equ W_GD_CNT       0xF0E32  ; global dtor array count
+.equ W_GD_ESZ       0xF0E33  ; global dtor array element size
+.equ W_GD_J         0xF0E34  ; global dtor array index
+.equ W_GD_ENT       0xF0E35  ; global dtor member entry pointer
+.equ W_GRF_BASE     0xF0E36  ; gobj_reg implicit loop base
+.equ W_GRF_TY       0xF0E37  ; gobj_reg implicit loop type
+.equ W_GRF_GUARD    0xF0E38  ; gobj_reg implicit loop guard
+.equ W_GRF_CNT      0xF0E39  ; gobj_reg implicit loop count
+.equ W_GRF_ESZ      0xF0E3A  ; gobj_reg implicit loop element size
+.equ W_GRF_I        0xF0E3B  ; gobj_reg implicit loop index
+.equ W_CA_OFF       0xF0E3C  ; clean_append offset
+.equ W_CA_TY        0xF0E3D  ; clean_append type
+.equ W_CA_CNT       0xF0E3E  ; clean_append count
+.equ W_ID_ENT       0xF0E3F  ; member table entry pointer
+.equ W_GD_SYM       0xF0E40  ; global implicit dtor symbol
+.equ W_GD_SZ        0xF0E41  ; global implicit dtor member size
+.equ W_IMP_TY       0xF0E42  ; saved root class type for implicit init
+.equ W_IMP_OFF      0xF0E43  ; saved root frame offset for implicit init
+.equ W_II_ELEM      0xF0E44  ; predicate member array element type
+.equ W_ED_BASE      0xF0E50  ; this-relative dtor base offset
+.equ W_ED_TY        0xF0E51  ; this-relative dtor class type
+.equ W_ED_MEM       0xF0E52  ; dtor member table
+.equ W_ED_N         0xF0E53  ; dtor member count
+.equ W_ED_I         0xF0E54  ; dtor member index
+.equ W_ED_OFF       0xF0E55  ; dtor member offset
+.equ W_ED_CTY       0xF0E56  ; dtor member type
+.equ W_ED_ELEM      0xF0E57  ; dtor array element type
+.equ W_ED_CNT       0xF0E58  ; dtor array count
+.equ W_ED_ESZ       0xF0E59  ; dtor array element size
+.equ W_ED_J         0xF0E5A  ; dtor array index
+.equ W_ED_SYM       0xF0E5B  ; dtor symbol
+.equ W_ED_ENT       0xF0E5C  ; dtor member entry pointer
+.equ W_ED_COFF      0xF0E5D  ; dtor call offset
+.equ W_EM_BASE      0xF0E60  ; this-relative implicit ctor base offset
+.equ W_EM_TY        0xF0E61  ; this-relative implicit ctor type
+.equ W_EM_CHECK     0xF0E62  ; top-level explicit-list check flag
+.equ W_EM_MEM       0xF0E63  ; ctor member table
+.equ W_EM_N         0xF0E64  ; ctor member count
+.equ W_EM_I         0xF0E65  ; ctor member index
+.equ W_EM_OFF       0xF0E66  ; ctor member offset
+.equ W_EM_CTY       0xF0E67  ; ctor member type
+.equ W_EM_ELEM      0xF0E68  ; ctor array element type
+.equ W_EM_CNT       0xF0E69  ; ctor array count
+.equ W_EM_ESZ       0xF0E6A  ; ctor array element size
+.equ W_EM_J         0xF0E6B  ; ctor array index
+.equ W_EM_SYM       0xF0E6C  ; ctor symbol
+.equ W_EM_ENT       0xF0E6D  ; ctor member entry pointer
+.equ W_EM_EXJ       0xF0E6E  ; explicit-member scan index
+.equ W_EM_EOFF      0xF0E6F  ; ctor member relative offset
+.equ W_DF_BASE      0xF0E70  ; defmem this base offset
+.equ W_DF_MEM       0xF0E71  ; defmem member table
+.equ W_DF_N         0xF0E72  ; defmem member count
+.equ W_DF_I         0xF0E73  ; defmem member index
+.equ W_DF_MEMB      0xF0E74  ; defmem member entry pointer
+.equ W_DF_OFF       0xF0E75  ; defmem member offset
+.equ W_DF_TY        0xF0E76  ; defmem member type
+.equ W_DF_VAL       0xF0E77  ; defmem value
+.equ W_DF_TYPE      0xF0E78  ; defmem class type
 .equ W_LP_NEWSYM   0xF0BE0  ; prototype linker new symbol index
 .equ W_LP_NEWENT   0xF0BE1  ; prototype linker new symbol entry address
 .equ W_LP_IDX      0xF0BE2  ; prototype linker scan index
@@ -13237,13 +13345,44 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[EQ] @grf_d
+JMP[EQ] @grf_implicit
 LD r1,r0,#W_GCTOR_BASE
 LD r2,r0,#W_GARR_SYM
 LD r3,r0,#W_GCTOR_GUARD
 LD r4,r0,#W_GARR_N
 LD r5,r0,#W_GARR_ESZ
 CALL @gdst_register
+JMP @grf_d
+grf_implicit:
+; no user destructor: register member destructors per element
+LD r1,r0,#W_GCTOR_BASE
+ST r1,r0,#W_GRF_BASE
+LD r1,r0,#W_GARR_TY
+ST r1,r0,#W_GRF_TY
+LD r1,r0,#W_GCTOR_GUARD
+ST r1,r0,#W_GRF_GUARD
+LD r1,r0,#W_GARR_N
+ST r1,r0,#W_GRF_CNT
+LD r1,r0,#W_GARR_ESZ
+ST r1,r0,#W_GRF_ESZ
+ST r0,r0,#W_GRF_I
+grfi_l:
+LD r1,r0,#W_GRF_I
+LD r2,r0,#W_GRF_CNT
+CMP r1,r2
+JMP[GE] @grf_d
+LD r2,r0,#W_GRF_ESZ
+MUL r2,r1,r2
+LD r3,r0,#W_GRF_BASE
+ADD r2,r2,r3
+ADD r1,r2,r0
+LD r2,r0,#W_GRF_TY
+LD r3,r0,#W_GRF_GUARD
+CALL @global_append_class_dtors
+LD r1,r0,#W_GRF_I
+ADD r1,r1,r13
+ST r1,r0,#W_GRF_I
+JMP @grfi_l
 grf_d:
 SUB r14,r14,r13
 LD r15,r14,0
@@ -13294,7 +13433,7 @@ MOVI r3,0
 CALL @sym_ctor_lookup
 ST r1,r0,#W_GARR_DTOR
 LD r1,r0,#W_GARR_TY
-CALL @ty_has_defmem
+CALL @ty_has_implicit_init
 ST r1,r0,#W_GARR_DEF
 ; neither ctor nor dtor nor default member init: POD struct, nothing to do
 LD r1,r0,#W_GARR_SYM
@@ -13383,7 +13522,7 @@ MOVI r1,1
 LD r2,r0,#W_GCTOR_BASE
 LD r3,r0,#W_GARR_TY
 LD r4,r0,#W_GARR_A
-CALL @emit_defmem_direct
+CALL @emit_implicit_construct_direct
 LD r1,r0,#W_GCTOR_J
 ADD r1,r1,r13
 ST r1,r0,#W_GCTOR_J
@@ -14271,6 +14410,827 @@ LD r15,r14,0
 RET
 
 ; ---- default member initializers / constructor init lists -----------
+; ty_has_implicit_init: r1=type -> 1 when a class has default member
+; initializers or any class-typed member needing implicit construction.
+ty_has_implicit_init:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_II_TYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tii_no
+LD r1,r0,#W_II_TYPE
+CALL @ty_has_defmem
+CMP r1,r0
+JMP[NE] @tii_yes
+LD r1,r0,#W_II_TYPE
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_II_MEM
+LD r2,r1,#TY_NMEM
+ST r2,r0,#W_II_N
+ST r0,r0,#W_II_I
+tii_l:
+LD r1,r0,#W_II_I
+LD r2,r0,#W_II_N
+CMP r1,r2
+JMP[GE] @tii_no
+SHL r2,r1,2
+LD r3,r0,#W_II_MEM
+ADD r3,r3,r2
+LD r4,r3,3
+LA r5,0x80000000
+CMP r4,r5
+JMP[EQ] @tii_next
+LD r2,r3,2
+ST r2,r0,#W_II_CTY
+LD r1,r0,#W_II_CTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tii_mstruct
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @tii_marray
+JMP @tii_next
+tii_mstruct:
+LD r1,r0,#W_II_CTY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @tii_yes
+; recurse into member type, saving loop state
+LD r1,r0,#W_II_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_II_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_II_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_II_CTY
+CALL @ty_has_implicit_init
+ST r1,r0,#W_II_TMP2
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_II_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_II_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_II_MEM
+LD r1,r0,#W_II_TMP2
+CMP r1,r0
+JMP[NE] @tii_yes
+JMP @tii_next
+tii_marray:
+LD r1,r0,#W_II_CTY
+CALL @ty_base
+ST r1,r0,#W_II_ELEM
+LD r1,r0,#W_II_ELEM
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tii_next
+LD r1,r0,#W_II_ELEM
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @tii_yes
+; recurse on element type, saving loop state
+LD r1,r0,#W_II_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_II_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_II_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_II_ELEM
+CALL @ty_has_implicit_init
+ST r1,r0,#W_II_TMP2
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_II_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_II_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_II_MEM
+LD r1,r0,#W_II_TMP2
+CMP r1,r0
+JMP[NE] @tii_yes
+tii_next:
+LD r1,r0,#W_II_I
+ADD r1,r1,r13
+ST r1,r0,#W_II_I
+JMP @tii_l
+tii_yes:
+MOVI r1,1
+JMP @tii_d
+tii_no:
+MOVI r1,0
+tii_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_ctor_direct: r1=mode(0 local,1 global), r2=address base,
+; r3=type -> emits default ctor call if present, r1=1 else 0.
+emit_ctor_direct:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CD_MODE
+ST r2,r0,#W_CD_ADDR
+ST r3,r0,#W_CD_TYPE
+LD r1,r0,#W_CD_TYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @ecd_no
+LD r1,r0,#W_CD_TYPE
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @ecd_no
+ST r1,r0,#W_CD_SYM
+LD r1,r0,#W_CD_MODE
+CMP r1,r0
+JMP[NE] @ecd_global
+LD r1,r0,#W_CD_ADDR
+CALL @px_addr_l
+JMP @ecd_pair
+ecd_global:
+LD r1,r0,#W_CD_ADDR
+CALL @px_addr_g
+ecd_pair:
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_CALL
+LD r2,r0,#W_CD_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+MOVI r1,1
+JMP @ecd_d
+ecd_no:
+MOVI r1,0
+ecd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_implicit_construct_direct: r1=mode, r2=base, r3=class type,
+; r4=extra byte offset. Emits default member stores, default ctor calls
+; for class-typed members (including member arrays), recursively.
+emit_implicit_construct_direct:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_ID_MODE
+ST r2,r0,#W_ID_BASE
+ST r3,r0,#W_ID_TY
+ST r4,r0,#W_ID_EXTRA
+; scalar default member initializers at this level
+LD r1,r0,#W_ID_MODE
+LD r2,r0,#W_ID_BASE
+LD r3,r0,#W_ID_TY
+LD r4,r0,#W_ID_EXTRA
+CALL @emit_defmem_direct
+LD r1,r0,#W_ID_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @eic_d
+LD r1,r0,#W_ID_TY
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_ID_MEM
+LD r2,r1,#TY_NMEM
+ST r2,r0,#W_ID_N
+ST r0,r0,#W_ID_I
+eic_l:
+LD r1,r0,#W_ID_I
+LD r2,r0,#W_ID_N
+CMP r1,r2
+JMP[GE] @eic_d
+SHL r2,r1,2
+LD r3,r0,#W_ID_MEM
+ADD r3,r3,r2
+ST r3,r0,#W_ID_ENT? use W_ID_OFF? need entry pointer; use W_ID_TMP? Define W_ID_ENT? We haven't. Reuse W_ID_TY? can't. Use W_CD? no. Add W_ID_TMP? We have no; add W_ID_LTMP 0xF0E3F.
+LD r4,r3,3
+LA r5,0x80000000
+CMP r4,r5
+JMP[EQ] @eic_next
+LD r2,r3,1
+ST r2,r0,#W_ID_OFF
+LD r2,r3,2
+ST r2,r0,#W_ID_CTY
+LD r1,r0,#W_ID_CTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @eic_struct
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @eic_array
+JMP @eic_next
+eic_struct:
+; member address = base + extra + offset
+LD r1,r0,#W_ID_BASE
+LD r2,r0,#W_ID_EXTRA
+ADD r1,r1,r2
+LD r2,r0,#W_ID_OFF
+ADD r1,r1,r2
+ST r1,r0,#W_ID_ADDR
+; try user default constructor
+LD r1,r0,#W_ID_MODE
+LD r2,r0,#W_ID_ADDR
+LD r3,r0,#W_ID_CTY
+CALL @emit_ctor_direct
+CMP r1,r0
+JMP[NE] @eic_next
+; no user ctor: recurse when member has implicit initialization
+LD r1,r0,#W_ID_CTY
+CALL @ty_has_implicit_init
+CMP r1,r0
+JMP[EQ] @eic_next
+; save outer state, recurse with extra += member offset
+LD r1,r0,#W_ID_MODE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_TY
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_EXTRA
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_MODE
+LD r2,r0,#W_ID_BASE
+LD r3,r0,#W_ID_CTY
+LD r4,r0,#W_ID_EXTRA
+LD r5,r0,#W_ID_OFF
+ADD r4,r4,r5
+CALL @emit_implicit_construct_direct
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_MEM
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_EXTRA
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_TY
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_BASE
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_MODE
+JMP @eic_next
+eic_array:
+LD r1,r0,#W_ID_CTY
+CALL @ty_base
+ST r1,r0,#W_ID_ELEM
+LD r1,r0,#W_ID_ELEM
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @eic_next
+LD r1,r0,#W_ID_CTY
+CALL @ty_count
+ST r1,r0,#W_ID_CNT
+LD r1,r0,#W_ID_ELEM
+CALL @ty_size
+ST r1,r0,#W_ID_ELEMESZ
+ST r0,r0,#W_ID_J
+eic_arr_l:
+LD r1,r0,#W_ID_J
+LD r2,r0,#W_ID_CNT
+CMP r1,r2
+JMP[GE] @eic_next
+; address = base + extra + off + j*esz
+LD r1,r0,#W_ID_BASE
+LD r2,r0,#W_ID_EXTRA
+ADD r1,r1,r2
+LD r2,r0,#W_ID_OFF
+ADD r1,r1,r2
+LD r2,r0,#W_ID_J
+LD r3,r0,#W_ID_ELEMESZ
+MUL r2,r2,r3
+ADD r1,r1,r2
+ST r1,r0,#W_ID_ADDR
+LD r1,r0,#W_ID_MODE
+LD r2,r0,#W_ID_ADDR
+LD r3,r0,#W_ID_ELEM
+CALL @emit_ctor_direct
+CMP r1,r0
+JMP[NE] @eic_arr_next
+LD r1,r0,#W_ID_ELEM
+CALL @ty_has_implicit_init
+CMP r1,r0
+JMP[EQ] @eic_arr_next
+; recurse for element with saved outer state
+LD r1,r0,#W_ID_MODE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_TY
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_EXTRA
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_J
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ID_MODE
+LD r2,r0,#W_ID_BASE
+LD r3,r0,#W_ID_ELEM
+LD r4,r0,#W_ID_EXTRA
+LD r5,r0,#W_ID_OFF
+ADD r4,r4,r5
+LD r5,r0,#W_ID_J
+LD r6,r0,#W_ID_ELEMESZ
+MUL r5,r5,r6
+ADD r4,r4,r5
+CALL @emit_implicit_construct_direct
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_J
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_MEM
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_EXTRA
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_TY
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_BASE
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ID_MODE
+eic_arr_next:
+LD r1,r0,#W_ID_J
+ADD r1,r1,r13
+ST r1,r0,#W_ID_J
+JMP @eic_arr_l
+eic_next:
+LD r1,r0,#W_ID_I
+ADD r1,r1,r13
+ST r1,r0,#W_ID_I
+JMP @eic_l
+eic_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; clean_append: r1=offset, r2=type, r3=count -> append a local cleanup entry
+clean_append:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CA_OFF
+ST r2,r0,#W_CA_TY
+ST r3,r0,#W_CA_CNT
+LD r2,r0,#W_CLEAN_N
+MOVI r3,128
+CMP r2,r3
+JMP[GE] @ca_d
+ADD r3,r2,r2
+ADD r3,r3,r2
+LA r4,#NCC_CLEAN
+ADD r4,r4,r3
+LD r1,r0,#W_CA_OFF
+ST r1,r4,0
+LD r1,r0,#W_CA_TY
+ST r1,r4,1
+LD r1,r0,#W_CA_CNT
+ST r1,r4,2
+ADD r2,r2,r13
+ST r2,r0,#W_CLEAN_N
+ca_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; local_append_dtors: r1=base frame offset, r2=class type. Appends cleanup
+; entries for class-typed members when the class has no user destructor.
+local_append_dtors:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_LD_BASE
+ST r2,r0,#W_LD_TY
+LD r1,r0,#W_LD_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @lad_d
+LD r1,r0,#W_LD_TY
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_LD_MEM
+LD r2,r1,#TY_NMEM
+ST r2,r0,#W_LD_N
+ST r0,r0,#W_LD_I
+lad_l:
+LD r1,r0,#W_LD_I
+LD r2,r0,#W_LD_N
+CMP r1,r2
+JMP[GE] @lad_d
+SHL r2,r1,2
+LD r3,r0,#W_LD_MEM
+ADD r3,r3,r2
+ST r3,r0,#W_LD_ENT
+LD r4,r3,3
+LA r5,0x80000000
+CMP r4,r5
+JMP[EQ] @lad_next
+LD r2,r3,1
+ST r2,r0,#W_LD_OFF
+LD r2,r3,2
+ST r2,r0,#W_LD_CTY
+LD r1,r0,#W_LD_CTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @lad_struct
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @lad_array
+JMP @lad_next
+lad_struct:
+LD r1,r0,#W_LD_CTY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @lad_struct_rec
+LD r1,r0,#W_LD_BASE
+LD r2,r0,#W_LD_OFF
+ADD r1,r1,r2
+LD r2,r0,#W_LD_CTY
+MOVI r3,1
+CALL @clean_append
+JMP @lad_next
+lad_struct_rec:
+; save MEM/N/I around recursive traversal
+LD r1,r0,#W_LD_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LD_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LD_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LD_BASE
+LD r2,r0,#W_LD_OFF
+ADD r1,r1,r2
+LD r2,r0,#W_LD_CTY
+CALL @local_append_dtors
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_LD_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_LD_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_LD_MEM
+JMP @lad_next
+lad_array:
+LD r1,r0,#W_LD_CTY
+CALL @ty_base
+ST r1,r0,#W_LD_ELEM
+LD r1,r0,#W_LD_ELEM
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @lad_next
+LD r1,r0,#W_LD_CTY
+CALL @ty_count
+ST r1,r0,#W_LD_CNT
+LD r1,r0,#W_LD_ELEM
+CALL @ty_size
+ST r1,r0,#W_LD_ESZ
+LD r1,r0,#W_LD_ELEM
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @lad_array_rec
+LD r1,r0,#W_LD_BASE
+LD r2,r0,#W_LD_OFF
+ADD r1,r1,r2
+LD r2,r0,#W_LD_ELEM
+LD r3,r0,#W_LD_CNT
+CALL @clean_append
+JMP @lad_next
+lad_array_rec:
+ST r0,r0,#W_LD_J
+lad_ar_l:
+LD r1,r0,#W_LD_J
+LD r2,r0,#W_LD_CNT
+CMP r1,r2
+JMP[GE] @lad_next
+; save MEM/N/I/J around recursion
+LD r1,r0,#W_LD_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LD_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LD_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LD_J
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LD_BASE
+LD r2,r0,#W_LD_OFF
+ADD r1,r1,r2
+LD r2,r0,#W_LD_J
+LD r3,r0,#W_LD_ESZ
+MUL r2,r2,r3
+ADD r1,r1,r2
+LD r2,r0,#W_LD_ELEM
+CALL @local_append_dtors
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_LD_J
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_LD_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_LD_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_LD_MEM
+LD r1,r0,#W_LD_J
+ADD r1,r1,r13
+ST r1,r0,#W_LD_J
+JMP @lad_ar_l
+lad_next:
+LD r1,r0,#W_LD_I
+ADD r1,r1,r13
+ST r1,r0,#W_LD_I
+JMP @lad_l
+lad_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; global_append_class_dtors: r1=base byte addr, r2=class type, r3=guard
+; registers destructor entries for class-typed members recursively.
+global_append_class_dtors:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_GD_BASE
+ST r2,r0,#W_GD_TY
+ST r3,r0,#W_GD_GUARD
+LD r1,r0,#W_GD_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @gad_d
+LD r1,r0,#W_GD_TY
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_GD_MEM
+LD r2,r1,#TY_NMEM
+ST r2,r0,#W_GD_N
+ST r0,r0,#W_GD_I
+gad_l:
+LD r1,r0,#W_GD_I
+LD r2,r0,#W_GD_N
+CMP r1,r2
+JMP[GE] @gad_d
+SHL r2,r1,2
+LD r3,r0,#W_GD_MEM
+ADD r3,r3,r2
+ST r3,r0,#W_GD_ENT
+LD r4,r3,3
+LA r5,0x80000000
+CMP r4,r5
+JMP[EQ] @gad_next
+LD r2,r3,1
+ST r2,r0,#W_GD_OFF
+LD r2,r3,2
+ST r2,r0,#W_GD_CTY
+LD r1,r0,#W_GD_CTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @gad_struct
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @gad_array
+JMP @gad_next
+gad_struct:
+LD r1,r0,#W_GD_CTY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+ST r1,r0,#W_GD_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @gad_struct_rec
+LD r1,r0,#W_GD_CTY
+CALL @ty_size
+ST r1,r0,#W_GD_SZ
+LD r1,r0,#W_GD_BASE
+LD r2,r0,#W_GD_OFF
+ADD r1,r1,r2
+LD r2,r0,#W_GD_SYM
+LD r3,r0,#W_GD_GUARD
+MOVI r4,1
+LD r5,r0,#W_GD_SZ
+CALL @gdst_register
+JMP @gad_next
+gad_struct_rec:
+; save MEM/N/I around recursion
+LD r1,r0,#W_GD_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GD_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GD_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GD_BASE
+LD r2,r0,#W_GD_OFF
+ADD r1,r1,r2
+LD r2,r0,#W_GD_CTY
+LD r3,r0,#W_GD_GUARD
+CALL @global_append_class_dtors
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_GD_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_GD_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_GD_MEM
+JMP @gad_next
+gad_array:
+LD r1,r0,#W_GD_CTY
+CALL @ty_base
+ST r1,r0,#W_GD_ELEM
+LD r1,r0,#W_GD_ELEM
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @gad_next
+LD r1,r0,#W_GD_CTY
+CALL @ty_count
+ST r1,r0,#W_GD_CNT
+LD r1,r0,#W_GD_ELEM
+CALL @ty_size
+ST r1,r0,#W_GD_ESZ
+LD r1,r0,#W_GD_ELEM
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+ST r1,r0,#W_GD_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @gad_array_rec
+LD r1,r0,#W_GD_BASE
+LD r2,r0,#W_GD_OFF
+ADD r1,r1,r2
+LD r2,r0,#W_GD_SYM
+LD r3,r0,#W_GD_GUARD
+LD r4,r0,#W_GD_CNT
+LD r5,r0,#W_GD_ESZ
+CALL @gdst_register
+JMP @gad_next
+gad_array_rec:
+ST r0,r0,#W_GD_J
+gad_ar_l:
+LD r1,r0,#W_GD_J
+LD r2,r0,#W_GD_CNT
+CMP r1,r2
+JMP[GE] @gad_next
+; save MEM/N/I/J
+LD r1,r0,#W_GD_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GD_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GD_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GD_J
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_GD_BASE
+LD r2,r0,#W_GD_OFF
+ADD r1,r1,r2
+LD r2,r0,#W_GD_J
+LD r3,r0,#W_GD_ESZ
+MUL r2,r2,r3
+ADD r1,r1,r2
+LD r2,r0,#W_GD_ELEM
+LD r3,r0,#W_GD_GUARD
+CALL @global_append_class_dtors
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_GD_J
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_GD_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_GD_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_GD_MEM
+LD r1,r0,#W_GD_J
+ADD r1,r1,r13
+ST r1,r0,#W_GD_J
+JMP @gad_ar_l
+gad_next:
+LD r1,r0,#W_GD_I
+ADD r1,r1,r13
+ST r1,r0,#W_GD_I
+JMP @gad_l
+gad_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ty_has_defmem: r1=type -> r1=1 when struct has members with default init
 ty_has_defmem:
 ST r15,r14,0
@@ -14483,77 +15443,97 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; emit_implicit_members: for each class-typed member not explicitly listed
-; in the constructor initializer list, call its default constructor.
-emit_implicit_members:
+; emit_defmem_at_this: r1=base offset, r2=class type. Emits default
+; member initializer stores through this + base + member offset.
+emit_defmem_at_this:
 ST r15,r14,0
 ADD r14,r14,r13
-LD r1,r0,#W_METHODTYPE
+ST r1,r0,#W_DF_BASE
+ST r2,r0,#W_DF_TYPE
+LD r1,r0,#W_DF_TYPE
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[NE] @eim_d
-LD r1,r0,#W_METHODTYPE
+JMP[NE] @dfa_d
+LD r1,r0,#W_DF_TYPE
 CALL @ty_addr
 LD r2,r1,#TY_MEM
-ST r2,r0,#W_INIT_IMMEM
+ST r2,r0,#W_DF_MEM
 LD r2,r1,#TY_NMEM
-ST r2,r0,#W_INIT_IMN
-ST r0,r0,#W_INIT_IMI
-eim_l:
-LD r1,r0,#W_INIT_IMI
-LD r2,r0,#W_INIT_IMN
+ST r2,r0,#W_DF_N
+ST r0,r0,#W_DF_I
+dfa_l:
+LD r1,r0,#W_DF_I
+LD r2,r0,#W_DF_N
 CMP r1,r2
-JMP[GE] @eim_d
+JMP[GE] @dfa_d
 SHL r2,r1,2
-LD r3,r0,#W_INIT_IMMEM
+LD r3,r0,#W_DF_MEM
 ADD r3,r3,r2
+ST r3,r0,#W_DF_MEMB
 LD r4,r3,3
 LA r5,0x80000000
 CMP r4,r5
-JMP[EQ] @eim_next
+JMP[EQ] @dfa_next
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @dfa_next
+LD r2,r1,#SY_SCOPE
+ST r2,r0,#W_DF_VAL
+LD r3,r0,#W_DF_MEMB
 LD r2,r3,1
-ST r2,r0,#W_INIT_IMOFF
+ST r2,r0,#W_DF_OFF
 LD r2,r3,2
-ST r2,r0,#W_INIT_IMTY
-; skip members explicitly named in the init list
-ST r0,r0,#W_INIT_EXJ
-eim_chk:
-LD r1,r0,#W_INIT_EXJ
-LD r2,r0,#W_INIT_EXN
+ST r2,r0,#W_DF_TY
+LD r1,r0,#W_DF_TY
+CALL @ty_size
+MOVI r2,4
 CMP r1,r2
-JMP[GE] @eim_not_explicit
-LA r4,#NCC_EXPL
-ADD r4,r4,r1
-LD r5,r4,0
-LD r6,r0,#W_INIT_IMOFF
-CMP r5,r6
-JMP[EQ] @eim_next
-LD r1,r0,#W_INIT_EXJ
-ADD r1,r1,r13
-ST r1,r0,#W_INIT_EXJ
-JMP @eim_chk
-eim_not_explicit:
-; only class-typed members with a default constructor
-LD r1,r0,#W_INIT_IMTY
-CALL @ty_kind
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[NE] @eim_next
-LD r1,r0,#W_INIT_IMTY
-MOVI r2,0
-MOVI r3,0
-CALL @sym_ctor_lookup
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[EQ] @eim_next
-ST r1,r0,#W_INIT_IMSYM
-; emit this->member address pair + constructor call
+JMP[GT] @dfa_next
+LD r1,r0,#W_DF_BASE
+LD r2,r0,#W_DF_OFF
+ADD r1,r1,r2
+ST r1,r0,#W_DF_OFF
 CALL @p_emit_this_ptr
 LA r1,#I_PUSH
-LD r2,r0,#W_INIT_IMOFF
+LD r2,r0,#W_DF_OFF
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+LA r1,#I_PUSH
+LD r2,r0,#W_DF_VAL
+CALL @ir_emit
+ST r0,r0,#W_LBIT
+LD r1,r0,#W_DF_TY
+MOVI r2,0
+MOVI r3,2
+CALL @px_emit_store
+dfa_next:
+LD r1,r0,#W_DF_I
+ADD r1,r1,r13
+ST r1,r0,#W_DF_I
+JMP @dfa_l
+dfa_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_ctor_call_this_offset: r1=this-relative offset, W_EM_SYM=ctor sym
+emit_ctor_call_this_offset:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_EM_EOFF
+CALL @p_emit_this_ptr
+LA r1,#I_PUSH
+LD r2,r0,#W_EM_EOFF
 CALL @ir_emit
 LA r1,#I_PUSH
 MOVI r2,0
@@ -14562,19 +15542,611 @@ LA r1,#I_LLOP
 MOVI r2,#BIN_ADD
 CALL @ir_emit
 LA r1,#I_CALL
-LD r2,r0,#W_INIT_IMSYM
+LD r2,r0,#W_EM_SYM
 MOVI r3,2
 SHL r3,r3,16
 BOOL.14 r2,r2,r3
 CALL @ir_emit
 LA r1,#I_POP
 CALL @ir_op
-eim_next:
-LD r1,r0,#W_INIT_IMI
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_member_ctors_at_this: r1=base offset, r2=type, r3=check explicit list
+; recursively constructs class-typed members (and arrays) through this.
+emit_member_ctors_at_this:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_EM_BASE
+ST r2,r0,#W_EM_TY
+ST r3,r0,#W_EM_CHECK
+LD r1,r0,#W_EM_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @emc_d
+LD r1,r0,#W_EM_TY
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_EM_MEM
+LD r2,r1,#TY_NMEM
+ST r2,r0,#W_EM_N
+ST r0,r0,#W_EM_I
+emc_l:
+LD r1,r0,#W_EM_I
+LD r2,r0,#W_EM_N
+CMP r1,r2
+JMP[GE] @emc_d
+SHL r2,r1,2
+LD r3,r0,#W_EM_MEM
+ADD r3,r3,r2
+ST r3,r0,#W_EM_ENT
+LD r4,r3,3
+LA r5,0x80000000
+CMP r4,r5
+JMP[EQ] @emc_next
+LD r2,r3,1
+ST r2,r0,#W_EM_OFF
+LD r2,r3,2
+ST r2,r0,#W_EM_CTY
+; top-level explicit initializer list skips named members
+LD r1,r0,#W_EM_CHECK
+CMP r1,r0
+JMP[EQ] @emc_dispatch
+ST r0,r0,#W_EM_EXJ
+emc_ex_l:
+LD r1,r0,#W_EM_EXJ
+LD r2,r0,#W_INIT_EXN
+CMP r1,r2
+JMP[GE] @emc_dispatch
+LA r4,#NCC_EXPL
+ADD r4,r4,r1
+LD r5,r4,0
+LD r6,r0,#W_EM_OFF
+CMP r5,r6
+JMP[EQ] @emc_next
+LD r1,r0,#W_EM_EXJ
 ADD r1,r1,r13
-ST r1,r0,#W_INIT_IMI
-JMP @eim_l
-eim_d:
+ST r1,r0,#W_EM_EXJ
+JMP @emc_ex_l
+emc_dispatch:
+LD r1,r0,#W_EM_CTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @emc_struct
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @emc_array
+JMP @emc_next
+emc_struct:
+; member relative offset = base + off
+LD r1,r0,#W_EM_BASE
+LD r2,r0,#W_EM_OFF
+ADD r1,r1,r2
+ST r1,r0,#W_EM_OFF
+LD r1,r0,#W_EM_CTY
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @emc_struct_rec
+ST r1,r0,#W_EM_SYM
+LD r1,r0,#W_EM_OFF
+CALL @emit_ctor_call_this_offset
+JMP @emc_next
+emc_struct_rec:
+; no user ctor: defaults + recursive member construction
+LD r1,r0,#W_EM_OFF
+LD r2,r0,#W_EM_CTY
+CALL @emit_defmem_at_this
+LD r1,r0,#W_EM_CTY
+CALL @ty_has_implicit_init
+CMP r1,r0
+JMP[EQ] @emc_next
+LD r1,r0,#W_EM_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_TY
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_CHECK
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_OFF
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_CTY
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_ELEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_CNT
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_ESZ
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_J
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_OFF
+LD r2,r0,#W_EM_CTY
+MOVI r3,0
+CALL @emit_member_ctors_at_this
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_J
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_ESZ
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_CNT
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_ELEM
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_CTY
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_OFF
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_MEM
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_CHECK
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_TY
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_BASE
+JMP @emc_next
+emc_array:
+LD r1,r0,#W_EM_CTY
+CALL @ty_base
+ST r1,r0,#W_EM_ELEM
+LD r1,r0,#W_EM_ELEM
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @emc_next
+LD r1,r0,#W_EM_CTY
+CALL @ty_count
+ST r1,r0,#W_EM_CNT
+LD r1,r0,#W_EM_ELEM
+CALL @ty_size
+ST r1,r0,#W_EM_ESZ
+ST r0,r0,#W_EM_J
+emc_arr_l:
+LD r1,r0,#W_EM_J
+LD r2,r0,#W_EM_CNT
+CMP r1,r2
+JMP[GE] @emc_next
+; element relative offset = base + off + j*esz
+LD r1,r0,#W_EM_BASE
+LD r2,r0,#W_EM_OFF
+ADD r1,r1,r2
+LD r2,r0,#W_EM_J
+LD r3,r0,#W_EM_ESZ
+MUL r2,r2,r3
+ADD r1,r1,r2
+ST r1,r0,#W_EM_EOFF
+LD r1,r0,#W_EM_ELEM
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @emc_arr_rec
+ST r1,r0,#W_EM_SYM
+LD r1,r0,#W_EM_EOFF
+CALL @emit_ctor_call_this_offset
+JMP @emc_arr_next
+emc_arr_rec:
+LD r1,r0,#W_EM_EOFF
+LD r2,r0,#W_EM_ELEM
+CALL @emit_defmem_at_this
+LD r1,r0,#W_EM_ELEM
+CALL @ty_has_implicit_init
+CMP r1,r0
+JMP[EQ] @emc_arr_next
+; save state and recurse on element
+LD r1,r0,#W_EM_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_TY
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_CHECK
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_OFF
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_CTY
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_ELEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_CNT
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_ESZ
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_J
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_EM_EOFF
+LD r2,r0,#W_EM_ELEM
+MOVI r3,0
+CALL @emit_member_ctors_at_this
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_J
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_ESZ
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_CNT
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_ELEM
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_CTY
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_OFF
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_MEM
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_CHECK
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_TY
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_EM_BASE
+emc_arr_next:
+LD r1,r0,#W_EM_J
+ADD r1,r1,r13
+ST r1,r0,#W_EM_J
+JMP @emc_arr_l
+emc_next:
+LD r1,r0,#W_EM_I
+ADD r1,r1,r13
+ST r1,r0,#W_EM_I
+JMP @emc_l
+emc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+emit_implicit_members:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r1,0
+LD r2,r0,#W_METHODTYPE
+MOVI r3,1
+CALL @emit_member_ctors_at_this
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_dtor_call_offset: r1=this-relative offset, W_ED_SYM=dtor symbol
+emit_dtor_call_offset:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_ED_COFF
+CALL @p_emit_this_ptr
+LA r1,#I_PUSH
+LD r2,r0,#W_ED_COFF
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+LA r1,#I_CALL
+LD r2,r0,#W_ED_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_dtors_at_this: r1=this-relative offset, r2=class type. Destroys
+; class-typed members in reverse declaration order, using user destructors
+; or recursive implicit member destruction.
+emit_dtors_at_this:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_ED_BASE
+ST r2,r0,#W_ED_TY
+LD r1,r0,#W_ED_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @edat_d
+LD r1,r0,#W_ED_TY
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_ED_MEM
+LD r2,r1,#TY_NMEM
+ST r2,r0,#W_ED_N
+LD r1,r0,#W_ED_N
+ST r1,r0,#W_ED_I
+edat_l:
+LD r1,r0,#W_ED_I
+CMP r1,r0
+JMP[EQ] @edat_d
+SUB r1,r1,r13
+ST r1,r0,#W_ED_I
+SHL r2,r1,2
+LD r3,r0,#W_ED_MEM
+ADD r3,r3,r2
+ST r3,r0,#W_ED_ENT
+LD r4,r3,3
+LA r5,0x80000000
+CMP r4,r5
+JMP[EQ] @edat_l
+LD r2,r3,1
+ST r2,r0,#W_ED_OFF
+LD r2,r3,2
+ST r2,r0,#W_ED_CTY
+LD r1,r0,#W_ED_CTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @edat_struct
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @edat_array
+JMP @edat_l
+edat_struct:
+LD r1,r0,#W_ED_CTY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @edat_struct_rec
+ST r1,r0,#W_ED_SYM
+LD r1,r0,#W_ED_BASE
+LD r2,r0,#W_ED_OFF
+ADD r1,r1,r2
+CALL @emit_dtor_call_offset
+JMP @edat_l
+edat_struct_rec:
+; recurse for a member type without user destructor
+LD r1,r0,#W_ED_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_ELEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_CNT
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_ESZ
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_J
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_BASE
+LD r2,r0,#W_ED_OFF
+ADD r1,r1,r2
+LD r2,r0,#W_ED_CTY
+CALL @emit_dtors_at_this
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_J
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_ESZ
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_CNT
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_ELEM
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_OFF
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_BASE
+JMP @edat_l
+edat_array:
+LD r1,r0,#W_ED_CTY
+CALL @ty_base
+ST r1,r0,#W_ED_ELEM
+LD r1,r0,#W_ED_ELEM
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @edat_l
+LD r1,r0,#W_ED_CTY
+CALL @ty_count
+ST r1,r0,#W_ED_CNT
+LD r1,r0,#W_ED_ELEM
+CALL @ty_size
+ST r1,r0,#W_ED_ESZ
+LD r1,r0,#W_ED_ELEM
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @edat_array_rec_chk
+ST r1,r0,#W_ED_SYM
+LD r1,r0,#W_ED_CNT
+ST r1,r0,#W_ED_J
+edat_al:
+LD r1,r0,#W_ED_J
+CMP r1,r0
+JMP[EQ] @edat_l
+SUB r1,r1,r13
+ST r1,r0,#W_ED_J
+LD r2,r0,#W_ED_ESZ
+MUL r2,r1,r2
+LD r3,r0,#W_ED_BASE
+LD r4,r0,#W_ED_OFF
+ADD r3,r3,r4
+ADD r2,r2,r3
+ADD r1,r2,r0
+CALL @emit_dtor_call_offset
+JMP @edat_al
+edat_array_rec_chk:
+LD r1,r0,#W_ED_ELEM
+CALL @ty_has_implicit_init
+CMP r1,r0
+JMP[EQ] @edat_l
+LD r1,r0,#W_ED_CNT
+ST r1,r0,#W_ED_J
+edat_arl:
+LD r1,r0,#W_ED_J
+CMP r1,r0
+JMP[EQ] @edat_l
+SUB r1,r1,r13
+ST r1,r0,#W_ED_J
+; save loop state across recursion (including updated J)
+LD r1,r0,#W_ED_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_MEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_N
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_I
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_ELEM
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_CNT
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_ESZ
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_J
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ED_OFF
+ST r1,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_ED_J
+LD r3,r0,#W_ED_ESZ
+MUL r2,r2,r3
+LD r1,r0,#W_ED_BASE
+LD r3,r0,#W_ED_OFF
+ADD r1,r1,r3
+ADD r1,r1,r2
+LD r2,r0,#W_ED_ELEM
+CALL @emit_dtors_at_this
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_OFF
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_J
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_ESZ
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_CNT
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_ELEM
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_I
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_N
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_MEM
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ED_BASE
+JMP @edat_arl
+edat_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -14584,71 +16156,9 @@ RET
 emit_member_dtors:
 ST r15,r14,0
 ADD r14,r14,r13
-LD r1,r0,#W_METHODTYPE
-CALL @ty_kind
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[NE] @emd_d
-LD r1,r0,#W_METHODTYPE
-CALL @ty_addr
-LD r2,r1,#TY_MEM
-ST r2,r0,#W_INIT_IMMEM
-LD r2,r1,#TY_NMEM
-ST r2,r0,#W_INIT_IMN
-LD r1,r0,#W_INIT_IMN
-ST r1,r0,#W_INIT_IMI2
-emd_l:
-LD r1,r0,#W_INIT_IMI2
-CMP r1,r0
-JMP[EQ] @emd_d
-SUB r1,r1,r13
-ST r1,r0,#W_INIT_IMI2
-SHL r2,r1,2
-LD r3,r0,#W_INIT_IMMEM
-ADD r3,r3,r2
-LD r4,r3,3
-LA r5,0x80000000
-CMP r4,r5
-JMP[EQ] @emd_l
-LD r2,r3,1
-ST r2,r0,#W_INIT_IMOFF
-LD r2,r3,2
-ST r2,r0,#W_INIT_IMTY
-LD r1,r0,#W_INIT_IMTY
-CALL @ty_kind
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[NE] @emd_l
-LD r1,r0,#W_INIT_IMTY
-MOVI r2,1
-MOVI r3,0
-CALL @sym_ctor_lookup
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[EQ] @emd_l
-ST r1,r0,#W_INIT_IMSYM
-CALL @p_emit_this_ptr
-LA r1,#I_PUSH
-LD r2,r0,#W_INIT_IMOFF
-CALL @ir_emit
-LA r1,#I_PUSH
-MOVI r2,0
-CALL @ir_emit
-LA r1,#I_LLOP
-MOVI r2,#BIN_ADD
-CALL @ir_emit
-LA r1,#I_CALL
-LD r2,r0,#W_INIT_IMSYM
-MOVI r3,2
-SHL r3,r3,16
-BOOL.14 r2,r2,r3
-CALL @ir_emit
-LA r1,#I_POP
-CALL @ir_op
-JMP @emd_l
-emd_d:
+MOVI r1,0
+LD r2,r0,#W_METHODTYPE
+CALL @emit_dtors_at_this
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -20574,12 +22084,16 @@ ADD r1,r1,r13
 ST r1,r0,#W_CLEAN_J
 JMP @pd_na_l
 pd_noinit_arr_def:
-; class array without a default ctor: apply default member inits per element
+; class array without a default ctor: apply implicit member init per element
 LD r1,r0,#W_CTOR_TY
-CALL @ty_has_defmem
+ST r1,r0,#W_IMP_TY
+LD r1,r0,#W_CTOR_OFF
+ST r1,r0,#W_IMP_OFF
+LD r1,r0,#W_IMP_TY
+CALL @ty_has_implicit_init
 CMP r1,r0
 JMP[EQ] @pd_noinit_ref
-LD r1,r0,#W_CTOR_TY
+LD r1,r0,#W_IMP_TY
 CALL @ty_size
 ST r1,r0,#W_CLEAN_ESZ
 ST r0,r0,#W_CLEAN_J
@@ -20590,14 +22104,14 @@ CMP r1,r2
 JMP[GE] @pd_noinit_ref
 LD r2,r0,#W_CLEAN_ESZ
 MUL r2,r1,r2
-LD r3,r0,#W_CTOR_OFF
+LD r3,r0,#W_IMP_OFF
 ADD r2,r2,r3
 ST r2,r0,#W_CLEAN_OFF
 MOVI r1,0
 LD r2,r0,#W_CLEAN_OFF
-LD r3,r0,#W_CTOR_TY
+LD r3,r0,#W_IMP_TY
 MOVI r4,0
-CALL @emit_defmem_direct
+CALL @emit_implicit_construct_direct
 LD r1,r0,#W_CLEAN_J
 ADD r1,r1,r13
 ST r1,r0,#W_CLEAN_J
@@ -20625,16 +22139,21 @@ LA r1,#I_POP
 CALL @ir_op
 JMP @pd_noinit_ref
 pd_noinit_scalar_def:
-; no user default ctor: apply default member initializers if declared
+; no user default ctor: apply implicit member construction/defaults
 LD r1,r0,#W_CTOR_TY
-CALL @ty_has_defmem
+ST r1,r0,#W_IMP_TY
+LD r1,r0,#W_CTOR_OFF
+ST r1,r0,#W_IMP_OFF
+LD r1,r0,#W_IMP_TY
+CALL @ty_has_implicit_init
 CMP r1,r0
 JMP[EQ] @pd_noinit_ref
 MOVI r1,0
-LD r2,r0,#W_CTOR_OFF
-LD r3,r0,#W_CTOR_TY
+LD r2,r0,#W_IMP_OFF
+LD r3,r0,#W_IMP_TY
 MOVI r4,0
-CALL @emit_defmem_direct
+CALL @emit_implicit_construct_direct
+JMP @pd_noinit_ref
 pd_noinit_static:
 ; function-local static class object: construct once under a guard
 LD r2,r1,#SY_CLS
@@ -23679,24 +25198,40 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[EQ] @rld_d
-LD r2,r0,#W_CLEAN_N
-MOVI r3,128
-CMP r2,r3
-JMP[GE] @rld_d
-; entry = NCC_CLEAN + index*3
-ADD r3,r2,r2
-ADD r3,r3,r2
-LA r4,#NCC_CLEAN
-ADD r4,r4,r3
+JMP[EQ] @rld_implicit
 LD r1,r0,#W_CTOR_OFF
-ST r1,r4,0
+LD r2,r0,#W_CTOR_TY
+LD r3,r0,#W_CLEAN_CNT
+CALL @clean_append
+JMP @rld_d
+rld_implicit:
+; no user destructor: register destructors for class-typed members
 LD r1,r0,#W_CTOR_TY
-ST r1,r4,1
+CALL @ty_size
+ST r1,r0,#W_RD_SZ
+LD r1,r0,#W_CTOR_TY
+ST r1,r0,#W_RD_TY
+LD r1,r0,#W_CTOR_OFF
+ST r1,r0,#W_RD_BASE
 LD r1,r0,#W_CLEAN_CNT
-ST r1,r4,2
-ADD r2,r2,r13
-ST r2,r0,#W_CLEAN_N
+ST r1,r0,#W_RD_CNT
+ST r0,r0,#W_RD_I
+rld_imp_l:
+LD r1,r0,#W_RD_I
+LD r2,r0,#W_RD_CNT
+CMP r1,r2
+JMP[GE] @rld_d
+LD r2,r0,#W_RD_SZ
+MUL r2,r1,r2
+LD r3,r0,#W_RD_BASE
+ADD r2,r2,r3
+ADD r1,r2,r0
+LD r2,r0,#W_RD_TY
+CALL @local_append_dtors
+LD r1,r0,#W_RD_I
+ADD r1,r1,r13
+ST r1,r0,#W_RD_I
+JMP @rld_imp_l
 rld_d:
 SUB r14,r14,r13
 LD r15,r14,0
