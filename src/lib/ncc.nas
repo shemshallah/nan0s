@@ -326,6 +326,7 @@
 .equ TY_LL      10
 .equ TY_DOUBLE  11
 .equ TY_REF     12
+.equ TY_MEMPTR  13
 
 ; type entry fields (8 words)
 .equ TY_KIND    0
@@ -1257,6 +1258,10 @@
 .equ W_CTA_CNT      0xF0EAA  ; lookahead arg count
 .equ W_CTA_HAS      0xF0EAB  ; lookahead current arg has tokens
 .equ W_DI_CPYSZ     0xF0EAC  ; class copy-init byte size
+.equ W_MP_CLS      0xF0EB0  ; member-pointer class type
+.equ W_MP_OFF      0xF0EB1  ; member-pointer member offset/address
+.equ W_MP_MEMTY    0xF0EB2  ; member-pointer member type
+.equ W_MP_AW       0xF0EB3  ; saved lvalue address words across .* RHS
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_DEFINIT    2100000  ; 128 default-init expression snapshots x 160 words
@@ -2895,6 +2900,58 @@ ST r0,r0,#W_TY_NMEM
 ST r0,r0,#W_TY_SIGN
 CALL @ty_new
 tyr_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_memptr: r1=member type, r2=class type -> data member pointer type
+; (internal representation: 4-byte member byte offset; TY_BASE=member type,
+; TY_COUNT=class type)
+ty_memptr:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MP_MEMTY
+ST r2,r0,#W_MP_CLS
+MOVI r2,16
+tym_l:
+LD r3,r0,#W_TYPEN
+CMP r2,r3
+JMP[GE] @tym_new
+SHL r3,r2,3
+LA r4,#NCC_TYPEB
+ADD r3,r3,r4
+LD r4,r3,#TY_KIND
+MOVI r5,#TY_MEMPTR
+CMP r4,r5
+JMP[NE] @tym_next
+LD r4,r3,#TY_BASE
+LD r5,r0,#W_MP_MEMTY
+CMP r4,r5
+JMP[NE] @tym_next
+LD r4,r3,#TY_COUNT
+LD r5,r0,#W_MP_CLS
+CMP r4,r5
+JMP[NE] @tym_next
+ADD r1,r2,r0
+JMP @tym_d
+tym_next:
+ADD r2,r2,r13
+JMP @tym_l
+tym_new:
+MOVI r1,#TY_MEMPTR
+ST r1,r0,#W_TY_KIND
+MOVI r1,4
+ST r1,r0,#W_TY_SIZE
+ST r1,r0,#W_TY_ALIGN
+LD r1,r0,#W_MP_MEMTY
+ST r1,r0,#W_TY_BASE
+LD r1,r0,#W_MP_CLS
+ST r1,r0,#W_TY_COUNT
+ST r0,r0,#W_TY_MEM
+ST r0,r0,#W_TY_NMEM
+ST r0,r0,#W_TY_SIGN
+CALL @ty_new
+tym_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -5645,6 +5702,47 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; p_memptr_pending: current token is IDENT followed by '::' and '*' ->
+; r1=1 without consuming input, for declarations like "int C::*p".
+p_memptr_pending:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pmpnd_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pmpnd_no
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pmpnd_no
+CALL @p_lex_save
+CALL @p_adv
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pmpnd_restore
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @pmpnd_restore
+CALL @p_lex_restore
+MOVI r1,1
+JMP @pmpnd_d
+pmpnd_restore:
+CALL @p_lex_restore
+pmpnd_no:
+MOVI r1,0
+pmpnd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_ptr_suffix: r1=base -> type with all leading '*' applied
 p_ptr_suffix:
 ST r15,r14,0
@@ -5683,10 +5781,40 @@ pps_refchk:
 MOVI r1,#P_AMP
 CALL @p_at_p
 CMP r1,r0
-JMP[EQ] @pps_d
+JMP[EQ] @pps_memptr
 CALL @p_adv
 LD r1,r0,#R_T0
 CALL @ty_ref
+ST r1,r0,#R_T0
+JMP @pps_l
+pps_memptr:
+; data member pointer declarator: "T C::*name"
+CALL @p_memptr_pending
+CMP r1,r0
+JMP[EQ] @pps_d
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pps_mp_tyok
+MOVI r1,23
+CALL @p_err
+pps_mp_tyok:
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_MP_CLS
+CALL @p_adv
+MOVI r1,#P_COLONCOLON
+MOVI r2,24
+CALL @p_expect_p
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+LD r1,r0,#R_T0
+LD r2,r0,#W_MP_CLS
+CALL @ty_memptr
 ST r1,r0,#R_T0
 JMP @pps_l
 pps_d:
@@ -12696,6 +12824,61 @@ pxf_dot_ok:
 LD r1,r0,#W_LVAL
 ST r1,r0,#W_TA
 CALL @p_adv
+; member pointer operator .* ?
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pxf_dot_meth
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @pxf_dot_meth
+CALL @p_adv
+LD r1,r0,#W_TA
+ST r1,r0,#W_MP_AW
+CALL @p_unary
+CALL @p_emit_rv
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_MEMPTR
+CMP r1,r2
+JMP[NE] @pxf_memptr_bad
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+ST r1,r0,#W_TY_ID
+LD r1,r0,#W_MP_AW
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pxf_dot_mp_far
+LA r1,#I_ADD
+CALL @ir_op
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LBIT
+ST r0,r0,#W_LCONST
+MOVI r1,1
+ST r1,r0,#W_LVAL
+JMP @pxf_loop
+pxf_dot_mp_far:
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LBIT
+ST r0,r0,#W_LCONST
+MOVI r1,2
+ST r1,r0,#W_LVAL
+JMP @pxf_loop
+pxf_memptr_bad:
+MOVI r1,68
+CALL @p_err
+pxf_dot_meth:
 CALL @pxf_meth_dot
 CMP r1,r0
 JMP[NE] @pxf_loop
@@ -12776,6 +12959,41 @@ LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_TY_TMP
 CALL @p_adv
+; member pointer operator ->* ?
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pxf_arrow_meth
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @pxf_arrow_meth
+CALL @p_adv
+CALL @p_unary
+CALL @p_emit_rv
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_MEMPTR
+CMP r1,r2
+JMP[NE] @pxf_memptr_bad
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+ST r1,r0,#W_TY_ID
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LBIT
+ST r0,r0,#W_LCONST
+MOVI r1,2
+ST r1,r0,#W_LVAL
+JMP @pxf_loop
+pxf_arrow_meth:
 CALL @pxf_meth_ptr
 CMP r1,r0
 JMP[NE] @pxf_loop
@@ -17632,6 +17850,62 @@ CALL @ir_op
 JMP @pu_done
 pu_addr:
 CALL @p_adv
+; &Class::member -> data member pointer (or &Class::static_data)
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pu_addr_generic
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pu_addr_generic
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pu_addr_generic
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pu_addr_generic
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_MP_CLS
+CALL @p_adv
+CALL @p_adv
+LD r1,r0,#W_MP_CLS
+CALL @p_member_lookup
+ST r1,r0,#W_MP_OFF
+ST r2,r0,#W_MP_MEMTY
+LD r3,r0,#W_MEMBIT
+LA r4,0x40000000
+CMP r3,r4
+JMP[EQ] @pu_addr_qstatic
+LA r1,#I_PUSH
+LD r2,r0,#W_MP_OFF
+CALL @ir_emit
+LD r1,r0,#W_MP_MEMTY
+LD r2,r0,#W_MP_CLS
+CALL @ty_memptr
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+ST r0,r0,#W_LCONST
+JMP @pu_done
+pu_addr_qstatic:
+LD r1,r0,#W_MP_OFF
+CALL @px_addr_g
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LD r1,r0,#W_MP_MEMTY
+CALL @ty_ptr
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+JMP @pu_done
+pu_addr_generic:
 CALL @p_unary
 LD r1,r0,#W_LVAL
 CMP r1,r0

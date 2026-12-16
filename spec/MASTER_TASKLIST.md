@@ -1872,5 +1872,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       member initializers, globals/arrays, auto-dereference through
       `./->`/bare members, rvalue rejection, and constructor reference
       parameters; gated by `ncc_cpp_refmember_gate`.
+- [x] C++ data member pointers: `T C::*` declarations (locals/globals/
+      arrays/params/member defaults), `&C::member`, `&C::static_data`,
+      `obj.*pm`/`ptr->*pm` lvalue access, and diagnostics for missing,
+      private and non-member-pointer uses; gated by `ncc_cpp_memptr_gate`
+      (native x86-64).
 - [ ] C++ class semantics remaining: inheritance/virtual dispatch, member
-      pointers, templates, STL subset and the conformance suite.
+      function pointers, user-defined conversions, templates, STL subset
+      and the conformance suite.
