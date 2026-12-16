@@ -1245,6 +1245,17 @@
 .equ W_DI_SSCOPE    0xF0E9E  ; saved W_SCOPEID across replay
 .equ W_DI_STYLE     0xF0E9F  ; default-init style 0 expr / 1 braced
 .equ W_DI_DEFMARK   0xF0EA0  ; current member has default initializer
+.equ W_DRL_BASE     0xF0EA1  ; deref_ref_lvalue saved base type
+.equ W_CTA_CLS      0xF0EA2  ; ctor ref-scan class type
+.equ W_CTA_N        0xF0EA3  ; ctor ref-scan arity
+.equ W_CTA_K        0xF0EA4  ; ctor ref-scan arg index
+.equ W_CTA_IDX      0xF0EA5  ; ctor ref-scan symbol index
+.equ W_CTA_ENT      0xF0EA6  ; ctor ref-scan symbol entry
+.equ W_CTA_FOUND    0xF0EA7  ; ctor ref-scan found flag
+.equ W_CTA_REF      0xF0EA8  ; ctor ref-scan uniform ref flag
+.equ W_CTA_DEPTH    0xF0EA9  ; lookahead arg-scan nesting depth
+.equ W_CTA_CNT      0xF0EAA  ; lookahead arg count
+.equ W_CTA_HAS      0xF0EAB  ; lookahead current arg has tokens
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_DEFINIT    2045500  ; 24 default-init expression snapshots x 160 words
@@ -1282,6 +1293,8 @@
 .equ NCC_CTARGS     2032000  ; 16 nested constructor arg-type arrays x 32 words
 .equ NCC_CTARGC     2032600  ; 16 nested constructor arg counts
 .equ NCC_COPYARG    2032700  ; argument-type slot for copy ctor lookup
+.equ NCC_CTA_ARITY  2032650  ; 16 nested constructor-call arities
+.equ NCC_CTA_ARGI   2032670  ; 16 nested constructor arg indices
 .equ W_GARR_DBASE  0xF0B96  ; default-store loop type scratch
 .equ NCC_CLEAN   2009000    ; local destructor entries (offset,type)
 .equ NCC_GDST    2020000    ; global dtor entries: 256 x 5 words
@@ -12734,6 +12747,7 @@ ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
 LD r1,r0,#W_TA
 ST r1,r0,#W_LVAL
+CALL @deref_ref_lvalue
 JMP @pxf_loop
 pxf_dot_static:
 ST r1,r0,#W_TB
@@ -12800,6 +12814,7 @@ ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
 MOVI r1,2
 ST r1,r0,#W_LVAL
+CALL @deref_ref_lvalue
 JMP @pxf_loop
 pxf_arrow_static:
 LA r1,#I_POP
@@ -15625,6 +15640,12 @@ ST r0,r3,0
 ST r2,r0,#W_SCOPEID
 ADD r2,r2,r13
 ST r2,r0,#W_NEXTSCOPE
+; reference member default initializer binds a referent address pair
+LD r1,r0,#W_DI_MEMTY
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @eds_ref
 ; class-typed braced default initializer constructs through a constructor
 LD r1,r0,#W_DI_MEMTY
 CALL @ty_kind
@@ -15685,6 +15706,31 @@ CALL @px_cast_stack
 eds_store_now:
 ST r0,r0,#W_LBIT
 LD r1,r0,#W_DI_MEMTY
+MOVI r2,0
+LD r3,r0,#W_DI_AW
+CALL @px_emit_store
+JMP @eds_after_emit
+eds_ref:
+LD r1,r0,#W_DI_REC
+LD r2,r1,151
+CMP r2,r0
+JMP[NE] @eds_ref_brace
+CALL @p_assign
+JMP @eds_ref_have
+eds_ref_brace:
+MOVI r1,#P_LBRACE
+MOVI r2,35
+CALL @p_expect_p
+CALL @p_assign
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+eds_ref_have:
+CALL @ref_bind_pair
+ST r0,r0,#W_LBIT
+LD r1,r0,#W_DI_MEMTY
+CALL @ty_base
+CALL @ty_ptr
 MOVI r2,0
 LD r3,r0,#W_DI_AW
 CALL @px_emit_store
@@ -16861,6 +16907,12 @@ CALL @ir_emit
 LA r1,#I_LLOP
 MOVI r2,#BIN_ADD
 CALL @ir_emit
+; reference members bind the referenced lvalue address pair
+LD r1,r0,#W_INIT_TY
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @pcie_ref
 ; '(' expression ')' or '{' expression '}' / empty braces
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -16908,6 +16960,52 @@ LD r1,r0,#W_INIT_TY
 MOVI r2,0
 MOVI r3,2
 CALL @px_emit_store
+JMP @pcie_next
+pcie_ref:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcie_ref_paren
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @pcie_ref_paren
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcie_ref_bexpr
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[NE] @pcie_ref_bexpr
+MOVI r1,84
+CALL @p_err
+pcie_ref_bexpr:
+CALL @p_assign
+CALL @ref_bind_pair
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+JMP @pcie_ref_store
+pcie_ref_paren:
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+CALL @p_assign
+CALL @ref_bind_pair
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+pcie_ref_store:
+ST r0,r0,#W_LBIT
+LD r1,r0,#W_INIT_TY
+CALL @ty_base
+CALL @ty_ptr
+MOVI r2,0
+MOVI r3,2
+CALL @px_emit_store
+JMP @pcie_next
 pcie_next:
 MOVI r1,#P_COMMA
 CALL @p_take_p
@@ -22321,6 +22419,56 @@ MOVI r2,35
 CALL @p_expect_p
 ADDI r14,r14,-1
 JMP @pd_afterinit
+; ref_bind_pair: after parsing an lvalue expression in W_LVAL/W_LTYPE,
+; require a bindable lvalue (error 84 otherwise) and leave a pointer pair
+; to the referent on the eval stack.
+ref_bind_pair:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @rbp_ok
+MOVI r1,84
+CALL @p_err
+rbp_ok:
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @rbp_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+rbp_pair:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; deref_ref_lvalue: if W_LTYPE is TY_REF, load the referent pointer pair
+; from the current slot lvalue (near W_LVAL=1 or far W_LVAL=2) and turn
+; the expression into a far lvalue of the referenced base type.
+deref_ref_lvalue:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @deref_ref_d
+LD r1,r0,#W_LTYPE
+CALL @ty_base
+ST r1,r0,#W_DRL_BASE
+CALL @ty_ptr
+CALL @px_emit_load
+LD r1,r0,#W_DRL_BASE
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LBIT
+MOVI r1,2
+ST r1,r0,#W_LVAL
+deref_ref_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_ref_init_value: store the address of the initializer lvalue into a
 ; reference slot.  On entry the slot address is on the stack (from
 ; p_decl_store_addr) and W_TY_ID is the TY_REF type; the current token is
@@ -26227,6 +26375,220 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; lookahead_arg_count: current token is '(' or '{' -> number of top-level
+; arguments up to the matching close delimiter, without consuming input.
+lookahead_arg_count:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_lex_save
+ST r0,r0,#W_CTA_DEPTH
+ST r0,r0,#W_CTA_CNT
+ST r0,r0,#W_CTA_HAS
+CALL @p_adv
+lac_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_EOF
+CMP r1,r2
+JMP[EQ] @lac_endchk
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @lac_set_has
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @lac_open
+MOVI r2,#P_LBRACK
+CMP r1,r2
+JMP[EQ] @lac_open
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @lac_open
+LD r3,r0,#W_CTA_DEPTH
+CMP r3,r0
+JMP[NE] @lac_close_nested
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[EQ] @lac_endchk
+MOVI r2,#P_RBRACK
+CMP r1,r2
+JMP[EQ] @lac_endchk
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[EQ] @lac_endchk
+JMP @lac_set_has
+lac_close_nested:
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[EQ] @lac_dec
+MOVI r2,#P_RBRACK
+CMP r1,r2
+JMP[EQ] @lac_dec
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[EQ] @lac_dec
+JMP @lac_set_has
+lac_open:
+LD r1,r0,#W_CTA_DEPTH
+ADD r1,r1,r13
+ST r1,r0,#W_CTA_DEPTH
+MOVI r1,1
+ST r1,r0,#W_CTA_HAS
+JMP @lac_next
+lac_dec:
+LD r1,r0,#W_CTA_DEPTH
+SUB r1,r1,r13
+ST r1,r0,#W_CTA_DEPTH
+MOVI r1,1
+ST r1,r0,#W_CTA_HAS
+JMP @lac_next
+lac_set_has:
+; top-level comma separates arguments
+LD r3,r0,#W_CTA_DEPTH
+CMP r3,r0
+JMP[NE] @lac_mark_has
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @lac_mark_has
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COMMA
+CMP r1,r2
+JMP[NE] @lac_mark_has
+LD r1,r0,#W_CTA_CNT
+ADD r1,r1,r13
+ST r1,r0,#W_CTA_CNT
+ST r0,r0,#W_CTA_HAS
+JMP @lac_next
+lac_mark_has:
+MOVI r1,1
+ST r1,r0,#W_CTA_HAS
+lac_next:
+CALL @p_adv
+JMP @lac_l
+lac_endchk:
+LD r1,r0,#W_CTA_HAS
+CMP r1,r0
+JMP[EQ] @lac_finish
+LD r1,r0,#W_CTA_CNT
+ADD r1,r1,r13
+ST r1,r0,#W_CTA_CNT
+lac_finish:
+CALL @p_lex_restore
+LD r1,r0,#W_CTA_CNT
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ctor_arg_uniform_ref: r1=class type, r2=arity, r3=arg index ->
+; r1=1 when every matching constructor symbol of that arity has a TY_REF
+; parameter at that index (so argument emission can pass an address pair).
+ctor_arg_uniform_ref:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CTA_CLS
+ST r2,r0,#W_CTA_N
+ST r3,r0,#W_CTA_K
+LA r4,#NCC_TSAVE+#TK_TEXT
+LA r1,0x726F7463
+ST r1,r4,0
+LD r1,r0,#W_CTA_CLS
+ADD r2,r4,r0
+MOVI r3,4
+CALL @mangle_to_buf
+CALL @mtok_from_buf
+ST r0,r0,#W_CTA_FOUND
+MOVI r1,1
+ST r1,r0,#W_CTA_REF
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r0,#W_CTA_IDX
+caur_l:
+LD r1,r0,#W_CTA_IDX
+CMPS r1,r0
+JMP[LT] @caur_done
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+ST r3,r0,#W_CTA_ENT
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_FUNC
+CMP r4,r5
+JMP[NE] @caur_next
+LD r4,r3,#SY_HASH
+LD r5,r0,#L_HASH
+CMP r4,r5
+JMP[NE] @caur_next
+ADD r1,r3,r0
+LA r4,#NCC_TSAVE
+LA r2,#NCC_TSAVE+#TK_TEXT
+LD r3,r4,#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @caur_next
+LD r1,r0,#W_CTA_ENT
+LD r4,r1,#SY_NP
+LD r5,r0,#W_CTA_N
+ADD r5,r5,r13
+CMP r4,r5
+JMP[NE] @caur_next
+MOVI r1,1
+ST r1,r0,#W_CTA_FOUND
+LD r1,r0,#W_CTA_K
+ADD r1,r1,r13
+SHL r1,r1,1
+ADDI r1,r1,1
+LD r2,r0,#W_CTA_ENT
+LD r2,r2,#SY_ARG
+ADD r2,r2,r1
+LD r1,r2,0
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @caur_next
+ST r0,r0,#W_CTA_REF
+JMP @caur_done
+caur_next:
+LD r1,r0,#W_CTA_IDX
+SUB r1,r1,r13
+ST r1,r0,#W_CTA_IDX
+JMP @caur_l
+caur_done:
+LD r1,r0,#W_CTA_FOUND
+CMP r1,r0
+JMP[EQ] @caur_no
+LD r1,r0,#W_CTA_REF
+JMP @caur_d
+caur_no:
+MOVI r1,0
+caur_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ctarg_record: r1=argument type -> append to current depth type array
+ctarg_record:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_CTOR_DEPTH
+SUB r2,r2,r13
+LA r3,#NCC_CTARGC
+ADD r3,r3,r2
+LD r4,r3,0
+MOVI r5,32
+CMP r4,r5
+JMP[GE] @ctar_d
+SHL r5,r2,5
+ADD r5,r5,r4
+LA r6,#NCC_CTARGS
+ADD r6,r6,r5
+ST r1,r6,0
+ADD r4,r4,r13
+ST r4,r3,0
+ctar_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_ctor_args_emit: current token is "("; this pair already on the stack.
 ; Parses arguments, resolves the constructor by arity and emits the call.
 p_ctor_args_emit:
@@ -26246,8 +26608,17 @@ ADD r14,r14,r13
 LA r3,#NCC_CTARGC
 ADD r3,r3,r1
 ST r0,r3,0
-ADD r1,r1,r13
-ST r1,r0,#W_CTOR_DEPTH
+; count arguments by lookahead and remember arity/arg index for this depth
+CALL @lookahead_arg_count
+LD r2,r0,#W_CTOR_DEPTH
+LA r3,#NCC_CTA_ARITY
+ADD r3,r3,r2
+ST r1,r3,0
+LA r3,#NCC_CTA_ARGI
+ADD r3,r3,r2
+ST r0,r3,0
+ADD r2,r2,r13
+ST r2,r0,#W_CTOR_DEPTH
 ; open delimiter: '(' normally, '{' for list-initialization
 LD r1,r0,#W_CTOR_BRACE
 CMP r1,r0
@@ -26274,26 +26645,49 @@ CALL @p_at_p
 CMP r1,r0
 JMP[NE] @pca_done
 pca_l:
-CALL @p_assign
-CALL @p_emit_rv
-; record the argument's static type in the current depth's array
+; if every matching constructor of this arity takes a reference at this
+; argument index, bind and pass the argument address pair directly
 LD r1,r0,#W_CTOR_DEPTH
 SUB r1,r1,r13
-LA r2,#NCC_CTARGC
+LA r2,#NCC_CTA_ARITY
 ADD r2,r2,r1
-LD r3,r2,0
-MOVI r4,32
-CMP r3,r4
-JMP[GE] @pca_arg_rec_done
-SHL r4,r1,5
-ADD r4,r4,r3
-LA r5,#NCC_CTARGS
-ADD r5,r5,r4
-LD r6,r0,#W_ETYPE
-ST r6,r5,0
-ADD r3,r3,r13
-ST r3,r2,0
-pca_arg_rec_done:
+LD r2,r2,0
+LA r3,#NCC_CTA_ARGI
+ADD r3,r3,r1
+LD r3,r3,0
+ADDI r4,r14,-3
+LD r1,r4,0
+CALL @ctor_arg_uniform_ref
+CMP r1,r0
+JMP[NE] @pca_ref_arg
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_ETYPE
+CALL @ctarg_record
+JMP @pca_arg_after_rec
+pca_ref_arg:
+CALL @p_assign
+LD r1,r0,#W_LTYPE
+CALL @ctarg_record
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @pca_ref_ok
+MOVI r1,85
+CALL @p_err
+pca_ref_ok:
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pca_ref_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pca_ref_pair:
+LD r1,r0,#W_LTYPE
+CALL @ty_base
+CALL @ty_ptr
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+pca_arg_after_rec:
 ; class-typed arguments are passed as address pairs for reference params
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
@@ -26321,6 +26715,14 @@ ADDI r3,r14,-2
 LD r2,r3,0
 ADD r2,r2,r1
 ST r2,r3,0
+; advance argument index for this constructor-call depth
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CTA_ARGI
+ADD r2,r2,r1
+LD r3,r2,0
+ADD r3,r3,r13
+ST r3,r2,0
 MOVI r1,#P_COMMA
 CALL @p_take_p
 CMP r1,r0
@@ -26905,6 +27307,7 @@ ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LCONST
 MOVI r1,2
 ST r1,r0,#W_LVAL
+CALL @deref_ref_lvalue
 MOVI r1,1
 JMP @pbm_d
 pbm_static:

@@ -33,8 +33,13 @@ order for the rest of the P1 C++17 track.
   References must be initialized (error 87) and cannot bind temporaries
   (errors 84/85); returning a reference returns its address pair and a
   reference-returning call is an lvalue (used by `operator=` returning
-  `*this`).  Arrays of references and reference members are not yet
-  supported.
+  `*this`).  Reference data members are supported
+  (`tools/ncc_cpp_refmember_gate.sh`): initialized through constructor
+  initializer lists or default member initializers (including from globals,
+  members and reference-returning calls), automatically dereferenced for
+  `obj.r`, `ptr->r` and bare member access, with rvalue binding rejected
+  (`!C0054`); constructor reference parameters are bound by address as
+  well.  Arrays of references remain unsupported.
 
 ## What else works
 

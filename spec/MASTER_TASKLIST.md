@@ -1867,5 +1867,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       globals, earlier members, nested class members, user constructors and
       arrays, evaluated in declaration order; gated by
       `ncc_cpp_definit_gate`.
+- [x] C++ reference data members: constructor initializer lists, default
+      member initializers, globals/arrays, auto-dereference through
+      `./->`/bare members, rvalue rejection, and constructor reference
+      parameters; gated by `ncc_cpp_refmember_gate`.
 - [ ] C++ class semantics remaining: inheritance/virtual dispatch, member
       pointers, templates, STL subset and the conformance suite.
