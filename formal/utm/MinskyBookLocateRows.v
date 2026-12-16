@@ -1580,7 +1580,7 @@ Lemma book_mismatch_clock_gen_exact :
   forall b good restbits row1_rest action1 dir1 done,
     book_mismatch_clock_gen b good restbits row1_rest action1 dir1 done =
     2 * length row1_rest + 2 * length action1 +
-    2 * length restbits + 2 * length done + 4 * length good + 7.
+    2 * length restbits + 2 * length done + 4 * length good + 8.
 Proof.
   intros b good restbits row1_rest action1 dir1 done.
   unfold book_mismatch_clock_gen.
