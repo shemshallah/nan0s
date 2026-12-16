@@ -1767,7 +1767,14 @@ parameterization (Track A).
   region length equals the marked prefix length;
 - `book_steady_locate_q12_clock_gen_le` — the whole locate clock is
   bounded by `steady_bound (length steps) M P` under the same
-  hypotheses.
+  hypotheses;
+- `list_tl_length_le`, `book_cycle_tags_length`,
+  `lic_q5_{right,left}_hit_cost_le` — the complete per-step native
+  costs bounded explicitly: `steady_bound (length steps) M P +`
+  the perform clock (`3*(M+R0) + 2*(P+2M+3) + (R0+1+M) + 13`
+  right, `4*(M+R0) + 2*(P+2M+3) + 15` left), with `R0` bounding
+  `length (raw_buf c)`.  This is the per-step excursion constant
+  `E` of the head-wander bridge.
 
 ## Remaining work
 
