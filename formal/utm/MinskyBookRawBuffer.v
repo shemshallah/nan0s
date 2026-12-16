@@ -1600,7 +1600,8 @@ Lemma restore_clock_length_eq :
     (2 * (length remaining + length tbuffer) + 6)%nat.
 Proof.
   intros s remaining tbuffer. unfold restore_clock.
-  cbn [length]. rewrite !app_length, !rev_length. cbn [length]. lia.
+  cbn [length]. rewrite !app_length, !rev_length. cbn [length].
+  rewrite !rev_length. lia.
 Qed.
 
 Print Assumptions restore_clock_length_eq.
