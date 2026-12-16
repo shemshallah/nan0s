@@ -1762,7 +1762,12 @@ parameterization (Track A).
   `book_hit_clock_le` — lengths of the locate scan and clocks,
   with the telescoped failure clock bounded by
   `length steps * step_bound M P` under per-step size bounds `M`
-  and a marked-prefix bound `P`.
+  and a marked-prefix bound `P`;
+- `tl_app_single_length`, `book_cycle_region_length` — the copy
+  region length equals the marked prefix length;
+- `book_steady_locate_q12_clock_gen_le` — the whole locate clock is
+  bounded by `steady_bound (length steps) M P` under the same
+  hypotheses.
 
 ## Remaining work
 

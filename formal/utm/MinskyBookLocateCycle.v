@@ -1878,3 +1878,88 @@ Proof.
 Qed.
 
 Print Assumptions book_steady_q5_locate_perform_right_sentinel_halt_gen.
+
+(** ** Steady locate clock bound *)
+
+Lemma tl_app_single_length :
+  forall (A : Type) (l : list A) (x : A),
+    length (tl (l ++ [x])) = length l.
+Proof.
+  intros A l x. destruct l as [|y ys].
+  - reflexivity.
+  - cbn [app tl]. rewrite app_length. cbn [length]. lia.
+Qed.
+
+Print Assumptions tl_app_single_length.
+
+Lemma book_cycle_region_length :
+  forall steps,
+    length (book_cycle_region steps) =
+    length (book_marked_prefix (map bf_row steps)).
+Proof.
+  intros steps. unfold book_cycle_region. apply tl_app_single_length.
+Qed.
+
+Print Assumptions book_cycle_region_length.
+
+Definition steady_bound (K M P : nat) : nat :=
+  S M +
+  (((K * step_bound M P +
+     ((M + 1) * (3 * (M + 1) + 2 * (P + 1) + 1) + ((M + 1) + 1)))) +
+   (((M + 1) * (2 * (P + M + 1) + 8 * (M + 1) + 6)) +
+    (2 * (P + 2 * M + 1) + 2 * M + 4))).
+
+Lemma book_steady_locate_q12_clock_gen_le :
+  forall init w_read w_tape steps hit M P,
+    (forall st, In st steps ->
+      length (bf_good st) <= M /\ length (bf_src_rest st) <= M /\
+      length (bf_row_rest st) <= M /\ length (br_action (bf_row st)) <= M) ->
+    length (book_marked_prefix (map bf_row steps)) <= P ->
+    length init <= M ->
+    length (br_action hit) <= M ->
+    book_steady_locate_q12_clock_gen init w_read w_tape steps hit <=
+    steady_bound (length steps) M P.
+Proof.
+  intros init w_read w_tape steps hit M P Hsizes HP Hinit Hact.
+  unfold book_steady_locate_q12_clock_gen, steady_bound.
+  assert (Hfail : book_failures_clock [] steps <=
+      length steps * step_bound M P).
+  { apply book_failures_clock_le with (M := M) (P := P).
+    - exact Hsizes.
+    - cbn [app]. exact HP. }
+  assert (Hhit : book_hit_clock (init ++ [w_read]) (map bf_row steps) <=
+      (M + 1) * (3 * (M + 1) + 2 * (P + 1) + 1) + ((M + 1) + 1)).
+  { pose proof (book_hit_clock_le (init ++ [w_read])
+      (map bf_row steps)) as H.
+    rewrite app_length in H. cbn [length] in H.
+    eapply Nat.le_trans; [exact H|].
+    apply Nat.add_le_mono.
+    - apply Nat.mul_le_mono; lia.
+    - lia. }
+  assert (Hcopy : copy_all_clock (init ++ [w_read]) (br_action hit) []
+      (book_cycle_region steps ++ map match_mark (init ++ [w_read])) <=
+      (M + 1) * (2 * (P + M + 1) + 8 * (M + 1) + 6)).
+  { pose proof (copy_all_clock_le (init ++ [w_read]) (br_action hit) []
+      (book_cycle_region steps ++ map match_mark (init ++ [w_read]))) as H.
+    repeat match type of H with
+    | context [Datatypes.length (_ ++ _)] => rewrite app_length in H
+    | context [Datatypes.length (map _ _)] => rewrite map_length in H
+    | context [Datatypes.length (_ :: _)] => cbn [length] in H
+    end.
+    rewrite book_cycle_region_length in H.
+    eapply Nat.le_trans; [exact H|].
+    apply Nat.mul_le_mono; lia. }
+  assert (Hdir : direction_clock
+      (book_cycle_region steps ++ map match_mark (init ++ [w_read]) ++
+       map match_mark (br_action hit))
+      (map match_mark (br_action hit)) <=
+      2 * (P + 2 * M + 1) + 2 * M + 4).
+  { rewrite direction_clock_eq, !app_length, !map_length, !app_length.
+    rewrite book_cycle_region_length. cbn [length]. lia. }
+  apply Nat.add_le_mono; [lia|].
+  apply Nat.add_le_mono.
+  - apply Nat.add_le_mono; [exact Hfail|exact Hhit].
+  - apply Nat.add_le_mono; [exact Hcopy|exact Hdir].
+Qed.
+
+Print Assumptions book_steady_locate_q12_clock_gen_le.
