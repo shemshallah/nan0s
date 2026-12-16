@@ -1632,7 +1632,7 @@ Qed.
 
 Definition step_bound (M P : nat) : nat :=
   M * (3 * M + 2 * (M + P + 2) + 1) +
-  (2 * M + 2 * M + 2 * M + 2 * (P + 1) + 4 * M + 7).
+  (2 * M + 2 * M + 2 * M + 2 * (P + 1) + 4 * M + 8).
 
 Lemma book_failure_clock_le_step_bound :
   forall failed st M P,
