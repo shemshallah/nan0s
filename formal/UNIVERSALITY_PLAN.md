@@ -219,6 +219,22 @@ LoopRep/Loader/TapeFrame; `grep 256` in those files only inside
 `N=256` instances and compat lemmas; always-right certificates
 unchanged.
 
+**Findings so far (2026-12-16):**
+
+- Landed: `tape_hi_of`/`str_lo_of`/`image_len_of` with `N=256`
+  compatibility, and `MemP_wfN` with `MemP_wfN_256 <-> MemP_wf`
+  (`MinskyNaN16LiteralMachine`, `MinskyNaN16LiteralMemory`).
+- Deeper than expected: `mem_get`/`mem_set` themselves hard-code the
+  layout. `mem_set` selects the tape branch by `a <? tape_hi` and the
+  string block is the fallthrough branch indexed by
+  `a - str_lo`; for `N > 256` a tape address would fall through into
+  the string block. So `N`-parameterization must reach the executor
+  semantics (`mem_get`, `mem_set`) and every lemma stated over them,
+  not only the loader. This makes Track A a semantics-wide migration:
+  do it as `mem_getN`/`mem_setN` with `mem_getN 256 = mem_get`
+  compatibility lemmas, migrate the literal cone bottom-up, and keep
+  the concrete certificates instantiated at `N = 256`.
+
 Risk: blast radius. Mitigation: compat-lemma strategy (keep old
 names as specialized corollaries), module-by-module migration in
 dependency order (Machine → TapeFrame/TapeWindow → Loader →
@@ -261,6 +277,20 @@ Risk: B2 may be the single hardest lemma in the project to date.
 Fallback if B2 resists: prove head bounds only at clock
 boundaries and strengthen the native-rep bridge to need bounds
 only there (changes Track A bridge hypotheses — more invasive).
+
+**Findings so far (2026-12-16):**
+
+- Closed: the exact clock-boundary equality
+  (`lic_forward_clock_encode_run_running`), the encoding left-length
+  formula (`lic_q5_encode_left_length_Z`), and the full per-step
+  excursion constant `E` (`lic_q5_{right,left}_hit_cost_le`,
+  `book_steady_locate_q12_clock_gen_le`).
+- `ok_run (m-1)` checks head bounds at address steps `1..m-1`; the
+  new-head check after a left move at `i = m-1` needs
+  `head_i + Kw >= 2`, so the minimal witness (`m <= Kw`) is one short
+  of the strict condition `m < Kw`. Closing it needs either a
+  strict-window witness or the `E`-based wander bound
+  `i <= clock <= m*E` (which would also let `N = 2*m*E + 2`).
 
 ### Track C — Unified image builder and gates
 
