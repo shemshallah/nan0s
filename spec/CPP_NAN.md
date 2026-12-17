@@ -178,11 +178,26 @@ order for the rest of the P1 C++17 track.
   members are marked through deferred class replay: implicit contexts fail
   with `!C005D` while C-style casts and `static_cast`/`reinterpret_cast`/
   `const_cast` allow the explicit conversion.  `explicit` is also accepted on
-  constructors (implicit conversion-constructor enforcement awaits the
-  conversion-constructor slice).  Limits: conversion constructors,
-  conversion operators to class/reference types, chaining a conversion-operator
-  result through a following standard conversion, and conversions inside
-  arbitrary expression operators remain.
+  constructors (enforcement is covered by the conversion-constructor gate
+  below).  Limits: conversion operators to class/reference types, chaining a
+  conversion-operator result through a following standard conversion, and
+  conversions inside arbitrary expression operators remain.
+
+- **Conversion constructors** (`tools/ncc_cpp_convctor_gate.sh`): implicit
+  one-argument constructors `T(S)` convert non-class sources (ints, doubles,
+  pointers) in local/global copy-initialization, class assignment through
+  implicit aggregate copy or a user `operator=` (a temporary is constructed
+  and passed), and by-value free-function arguments.  The temporary object is
+  allocated in the current frame inside functions or in the global arena for
+  file-scope initializers and constructed through the normal constructor call
+  ABI; copy-constructor lookup distinguishes same-class copy construction
+  from conversion-constructor initialization.  `explicit` constructors still
+  work in direct initialization and fail implicit conversions with `!C005D`.
+  Limits: conversion constructors with reference parameters, default member
+  initializer conversion constructors, aggregate/brace copy-list
+  initialization, method argument conversion, class-returning functions
+  (parsed as object declarations), temporary destructor cleanup, chained
+  conversions and conversion-aware overload ranking remain.
 
 - **Runtime type identification (`typeid`)** (`tools/ncc_cpp_typeid_gate.sh`):
   contextual `typeid(Type)` and `typeid(expr)` expressions produce an
@@ -345,8 +360,8 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: move special members, polymorphic/virtual multiple
-   inheritance, full RTTI (`dynamic_cast` references, `std::type_info` API),
-   conversion constructors and explicit-constructor enforcement.
+   inheritance, full RTTI (`dynamic_cast` references, `std::type_info` API)
+   and the remaining conversion-constructor contexts listed above.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

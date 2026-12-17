@@ -1057,6 +1057,7 @@
 .equ W_SI_AUX      0xF0BAB  ; scalar/class initializer symbol base
 .equ W_SI_SYM      0xF0BAC  ; copy-ctor symbol during initializer
 .equ W_SI_MODE     0xF0BAD  ; initializer base mode (0 local,1 global)
+.equ W_SI_TRIAL    0xF0BAE  ; trial initializer expression type
 .equ W_CTOR_BRACE  0xF0BB0  ; constructor args delimited by { } (list-init)
 .equ W_BR_TY       0xF0BB1  ; brace-init class type
 .equ W_BR_AUX      0xF0BB2  ; brace-init symbol aux/base
@@ -1513,6 +1514,15 @@
 .equ W_TI_ENT        0xF0FC5  ; typeid source vclass entry
 .equ W_CONV_EXPLICIT 0xF0FC6  ; 1 inside explicit cast conversion context
 .equ W_DECL_EXPLICIT 0xF0FC7  ; current class member declared explicit
+.equ W_CC_TGT       0xF0FC8  ; conversion-constructor target class type
+.equ W_CC_SRC       0xF0FC9  ; conversion-constructor source type
+.equ W_CC_SYM       0xF0FCA  ; conversion-constructor symbol index
+.equ W_CC_MODE      0xF0FCB  ; conversion temp storage: 0 frame, 1 global
+.equ W_CC_BASE      0xF0FCC  ; conversion temp object offset/address
+.equ W_CC_SCR       0xF0FCD  ; conversion temp source-word scratch
+.equ W_CC_WORDS     0xF0FCE  ; conversion source value word count
+.equ W_CC_I         0xF0FCF  ; conversion scratch word index
+.equ W_CTOR_IMPLICIT 0xF0FD0 ; implicit-only constructor lookup filter
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1573,6 +1583,8 @@
 .equ NCC_SDTOK   2095000    ; saved token around synthetic destructor emission
 .equ NCC_CVTOK   2094000    ; saved token around conversion-operator lookup
 .equ NCC_TIDSAVE 2094200    ; parser snapshot around typeid type-id lookahead
+.equ NCC_SISAVE  2094400    ; parser/IR/frame snapshot around class copy-init trial
+.equ NCC_CCARG   2094600    ; argument-type slot for conversion-ctor lookup
 .equ NCC_CDSNAP0 2096200    ; ctor mem-initializer list-start snapshot
 .equ NCC_CDSNAP  2096400    ; ctor base-initializer snapshots (16 x 200 words)
 .equ NCC_BSEEN   2099700    ; ctor explicit-base-index seen flags (16 words)
@@ -2488,6 +2500,7 @@ ST r0,r0,#W_VCLS_N
 ST r0,r0,#W_VIRT_DECL
 ST r0,r0,#W_DECL_EXPLICIT
 ST r0,r0,#W_CONV_EXPLICIT
+ST r0,r0,#W_CTOR_IMPLICIT
 ST r0,r0,#W_ALLOW_ABSTRACT
 ST r0,r0,#W_MSG_SKIPRET
 LA r1,#NCC_BASEARENA
@@ -13208,6 +13221,12 @@ LD r2,r0,#W_ETYPE
 CALL @try_user_conv_op
 CMP r1,r0
 JMP[NE] @pxc_done
+; scalar-to-class conversion constructors
+LD r1,r0,#W_TY_ID
+LD r2,r0,#W_ETYPE
+CALL @try_conv_ctor
+CMP r1,r0
+JMP[NE] @pxc_done
 LD r1,r0,#W_TY_ID
 LD r2,r0,#W_ETYPE
 CALL @base_conv_offset
@@ -16370,6 +16389,16 @@ LD r5,r0,#W_CTL_ARGC
 ADD r5,r5,r13
 CMP r4,r5
 JMP[NE] @sclt_next
+; implicit-only conversion lookup skips explicit constructors
+LD r1,r0,#W_CTOR_IMPLICIT
+CMP r1,r0
+JMP[EQ] @sclt_exp_ok
+LD r4,r3,#SY_USED
+LA r5,0x02000000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+JMP[NE] @sclt_next
+sclt_exp_ok:
 ST r0,r0,#W_CTL_SCORE
 ST r0,r0,#W_CTL_I
 LD r3,r0,#W_CTL_ENT
@@ -16469,6 +16498,59 @@ MOVI r2,0
 MOVI r3,1
 LA r4,#NCC_COPYARG
 CALL @sym_ctor_lookup_typed
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; conv_ctor_lookup: r1=class type, r2=source type -> r1=ctor symbol or -1.
+; Finds the best implicit one-argument constructor; explicit constructors are
+; skipped and matched only to diagnose implicit use with !C005D.
+conv_ctor_lookup:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CC_TGT
+ST r2,r0,#W_CC_SRC
+LA r3,#NCC_CCARG
+LD r4,r0,#W_CC_SRC
+ST r4,r3,0
+MOVI r1,1
+ST r1,r0,#W_CTOR_IMPLICIT
+LD r1,r0,#W_CC_TGT
+MOVI r2,0
+MOVI r3,1
+LA r4,#NCC_CCARG
+CALL @sym_ctor_lookup_typed
+ST r0,r0,#W_CTOR_IMPLICIT
+ST r1,r0,#W_CC_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @ccl_d
+; no implicit candidate: look for an explicit match to diagnose
+LD r1,r0,#W_CC_TGT
+MOVI r2,0
+MOVI r3,1
+LA r4,#NCC_CCARG
+CALL @sym_ctor_lookup_typed
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @ccl_d
+ST r1,r0,#W_CC_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @ccl_d_ok
+MOVI r1,93
+CALL @p_err
+ccl_d_ok:
+LD r1,r0,#W_CC_SYM
+JMP @ccl_d
+ccl_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -17783,6 +17865,205 @@ JMP @tuc_d
 tuc_no:
 MOVI r1,0
 tuc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; try_conv_ctor: r1=target class type, r2=source type; source value is on
+; the eval stack.  Applies an implicit one-argument conversion constructor,
+; building a temporary object (frame-local inside functions, globals for
+; file-scope initializers) and leaving its address as a class rvalue
+; (W_ETYPE=W_LTYPE=target, W_LVAL=1).  Returns 1 when applied.
+try_conv_ctor:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CC_TGT
+ST r2,r0,#W_CC_SRC
+LD r1,r0,#W_CC_TGT
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tcc_no
+LD r1,r0,#W_CC_SRC
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tcc_no
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tcc_no
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @tcc_no
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @tcc_no
+LD r1,r0,#W_CC_TGT
+LD r2,r0,#W_CC_SRC
+CALL @conv_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @tcc_no
+ST r1,r0,#W_CC_SYM
+; only by-value parameters are supported for conversion temporaries
+CALL @sym_entry
+LD r2,r1,#SY_ARG
+LD r2,r2,3
+ADD r1,r2,r0
+CALL @ty_kind
+MOVI r3,#TY_REF
+CMP r1,r3
+JMP[EQ] @tcc_no
+LD r1,r0,#W_CC_TGT
+CALL @check_not_abstract
+; allocate temp object plus a 2-word source save area
+LD r1,r0,#W_CC_TGT
+CALL @ty_align
+ST r1,r0,#W_TY_TMP
+LD r1,r0,#W_CC_TGT
+CALL @ty_size
+ST r1,r0,#W_TY_COUNT
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[EQ] @tcc_global
+MOVI r1,0
+ST r1,r0,#W_CC_MODE
+LD r1,r0,#W_LOCALB
+LD r2,r0,#W_TY_TMP
+CALL @px_align_up
+ST r1,r0,#W_CC_BASE
+LD r1,r0,#W_TY_COUNT
+MOVI r2,4
+CALL @px_align_up
+LD r2,r0,#W_CC_BASE
+ADD r1,r1,r2
+ST r1,r0,#W_CC_SCR
+ADDI r1,r1,8
+ST r1,r0,#W_LOCALB
+JMP @tcc_alloc_done
+tcc_global:
+MOVI r1,1
+ST r1,r0,#W_CC_MODE
+LD r1,r0,#W_GLOBP
+LD r2,r0,#W_TY_TMP
+CALL @px_align_up
+ST r1,r0,#W_CC_BASE
+LD r1,r0,#W_TY_COUNT
+MOVI r2,4
+CALL @px_align_up
+LD r2,r0,#W_CC_BASE
+ADD r1,r1,r2
+ST r1,r0,#W_CC_SCR
+ADDI r1,r1,8
+LA r2,#C_GLOBEND
+CMP r1,r2
+JMP[LT] @tcc_groom
+MOVI r1,71
+CALL @p_err
+tcc_groom:
+ST r1,r0,#W_GLOBP
+tcc_alloc_done:
+; save source value words into the scratch area (top word first)
+LD r1,r0,#W_CC_SRC
+CALL @mt_words
+ST r1,r0,#W_CC_WORDS
+SUB r1,r1,r13
+ST r1,r0,#W_CC_I
+tcc_save_l:
+LD r1,r0,#W_CC_I
+CMPS r1,r0
+JMP[LT] @tcc_saved
+SHL r2,r1,2
+LD r1,r0,#W_CC_SCR
+ADD r1,r1,r2
+LD r2,r0,#W_CC_MODE
+CMP r2,r0
+JMP[NE] @tcc_sv_g
+CALL @px_addr_l
+JMP @tcc_sv_st
+tcc_sv_g:
+CALL @px_addr_g
+tcc_sv_st:
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+LD r1,r0,#W_CC_I
+SUB r1,r1,r13
+ST r1,r0,#W_CC_I
+JMP @tcc_save_l
+tcc_saved:
+; push hidden this pair for the temporary object
+LD r1,r0,#W_CC_BASE
+LD r2,r0,#W_CC_MODE
+CMP r2,r0
+JMP[NE] @tcc_this_g
+CALL @px_addr_l
+JMP @tcc_this_pair
+tcc_this_g:
+CALL @px_addr_g
+tcc_this_pair:
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+; reload source argument words in order
+ST r0,r0,#W_CC_I
+tcc_load_l:
+LD r1,r0,#W_CC_I
+LD r2,r0,#W_CC_WORDS
+CMP r1,r2
+JMP[GE] @tcc_args_loaded
+SHL r2,r1,2
+LD r1,r0,#W_CC_SCR
+ADD r1,r1,r2
+LD r2,r0,#W_CC_MODE
+CMP r2,r0
+JMP[NE] @tcc_ld_g
+CALL @px_addr_l
+JMP @tcc_ld_ld
+tcc_ld_g:
+CALL @px_addr_g
+tcc_ld_ld:
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LD r1,r0,#W_CC_I
+ADD r1,r1,r13
+ST r1,r0,#W_CC_I
+JMP @tcc_load_l
+tcc_args_loaded:
+LD r2,r0,#W_CC_WORDS
+ADDI r2,r2,2
+SHL r2,r2,16
+LD r3,r0,#W_CC_SYM
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+; leave the temp object's address as the class rvalue
+LD r1,r0,#W_CC_BASE
+LD r2,r0,#W_CC_MODE
+CMP r2,r0
+JMP[NE] @tcc_ret_g
+CALL @px_addr_l
+JMP @tcc_ret_done
+tcc_ret_g:
+CALL @px_addr_g
+tcc_ret_done:
+LD r1,r0,#W_CC_TGT
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+MOVI r1,1
+ST r1,r0,#W_LVAL
+MOVI r1,1
+JMP @tcc_d
+tcc_no:
+MOVI r1,0
+tcc_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -24378,6 +24659,16 @@ LD r1,r0,#W_MT_SYM
 ST r1,r3,0
 CALL @p_assign
 CALL @p_emit_rv
+; implicit conversion constructor for class assignment from another type
+ADDI r3,r14,-4
+LD r2,r3,0
+LD r1,r0,#W_ETYPE
+CMP r1,r2
+JMP[EQ] @pas_oa_conv_ok
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @px_cast_stack
+pas_oa_conv_ok:
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pas_oa_rhs_ok
@@ -24416,6 +24707,14 @@ LD r1,r0,#W_TY_ID
 CALL @ty_size
 ST r1,r0,#W_TY_TMP
 CALL @p_cond
+; implicit conversion constructor when RHS type differs from the class
+LD r1,r0,#W_ETYPE
+LD r2,r0,#W_TY_ID
+CMP r1,r2
+JMP[EQ] @pas_struct_conv_ok
+LD r1,r0,#W_TY_ID
+CALL @px_cast_stack
+pas_struct_conv_ok:
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pas_struct_ok
@@ -27843,6 +28142,34 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pd_si_nocopy
 ST r1,r0,#W_SI_SYM
+; trial-parse the initializer to tell same-class copy construction from a
+; conversion-constructor initializer, then rewind parser/IR/frame state.
+LA r1,#NCC_SISAVE
+CALL @snap_save
+LA r3,#NCC_SISAVE
+LD r1,r0,#W_IRPC
+ST r1,r3,149
+LD r1,r0,#W_LOCALB
+ST r1,r3,150
+LD r1,r0,#W_GLOBP
+ST r1,r3,151
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_ETYPE
+ST r1,r0,#W_SI_TRIAL
+LA r1,#NCC_SISAVE
+CALL @snap_restore
+LA r3,#NCC_SISAVE
+LD r1,r3,149
+ST r1,r0,#W_IRPC
+LD r1,r3,150
+ST r1,r0,#W_LOCALB
+LD r1,r3,151
+ST r1,r0,#W_GLOBP
+LD r1,r0,#W_SI_TRIAL
+LD r2,r0,#W_DECLTYPE
+CMP r1,r2
+JMP[NE] @pd_si_nocopy
 LD r1,r0,#W_SCLASS
 MOVI r2,1
 CMP r1,r2
