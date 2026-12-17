@@ -1913,9 +1913,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       initialization for user and implicit constructors (including classes
       with a non-polymorphic base), dispatch through objects/pointers/
       references, and private virtual access diagnostics; gated by
-      `ncc_cpp_virtual_gate` (native x86-64).  Limits: virtual `delete[]`,
-      implicit-derived-destructor vtable synthesis, virtual pointers to
-      members, multiple inheritance and RTTI.
+      `ncc_cpp_virtual_gate` (native x86-64).  Limits: multiple inheritance
+      and RTTI.
 - [x] C++ pure virtual and override/final methods: pure `= 0` declarations
       occupy vtable slots and dispatch to derived overrides, `override`
       validates a matching base virtual method, and overriding `final`
@@ -1933,6 +1932,18 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parameters, unrelated classes, pointer/reference kind mismatches and
       non-virtual bases are rejected with `!C0059`; gated by
       `ncc_cpp_covret_gate` (native x86-64).
+- [x] C++ implicit derived destructors and virtual `delete[]`: polymorphic
+      classes without a user destructor get synthesized virtual destructors
+      that override the base vtable slot and destroy class-typed members and
+      base subobjects in order; `delete[]` dispatches each element through
+      its vtable slot (and uses user-pointer element offsets); gated by
+      `ncc_cpp_virt4_gate` (native x86-64).
+- [x] C++ virtual dispatch through member function pointers: member-function
+      pointer calls inspect the runtime method symbol and dispatch virtual
+      methods through the receiver vtable slot (including multi-level
+      overrides, runtime pointer reassignment and non-zero vptr offsets),
+      while non-virtual methods call directly; gated by
+      `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple inheritance, user-defined
       conversions, move special members, templates, STL subset and the
       conformance suite.

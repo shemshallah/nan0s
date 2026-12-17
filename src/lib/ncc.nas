@@ -285,6 +285,7 @@
 .equ I_FARSTORE 103
 .equ I_DUP2   104
 .equ I_VCALL  105
+.equ I_MCALL  106
 .equ CALB_SCRATCH 2700000
 
 ; symbol entry: 16 words
@@ -1414,6 +1415,27 @@
 .equ W_MSA_CA        0xF0F56  ; signature compare A return referent class
 .equ W_MSA_CB        0xF0F57  ; signature compare B return referent class
 .equ W_MSA_R         0xF0F58  ; signature compare params-only result
+.equ W_SD_CLS        0xF0F60  ; synthetic dtor class type
+.equ W_SD_LEN        0xF0F61  ; synthetic dtor mangled length
+.equ W_SD_SYM        0xF0F62  ; synthetic dtor symbol
+.equ W_SD_ARG        0xF0F63  ; synthetic dtor param array pointer
+.equ W_SD_SKIP       0xF0F64  ; synthetic dtor skip-jump IR address
+.equ W_SD_ENTRY      0xF0F65  ; synthetic dtor entry IR address
+.equ W_SD_END        0xF0F66  ; synthetic dtor end IR address
+.equ W_SD_NL         0xF0F67  ; synthetic dtor frame size
+.equ W_SD_OLDMT      0xF0F68  ; saved W_METHODTYPE
+.equ W_SD_OLDTHIS    0xF0F69  ; saved W_THIS_SYM
+.equ W_SD_OLDCUR     0xF0F6A  ; saved W_CURTHIS
+.equ W_SD_OLDLOC     0xF0F6B  ; saved W_LOCALB
+.equ W_SD_OLDFR      0xF0F6C  ; saved W_FRAMEB
+.equ W_SD_OLDRET     0xF0F6D  ; saved W_FUNCRET
+.equ W_SD_OLDFORCE   0xF0F6E  ; saved W_FORCENEW
+.equ W_SD_OLDFA      0xF0F6F  ; saved W_FUNCARG
+.equ W_SD_OLDFNP     0xF0F70  ; saved W_FUNCNP
+.equ W_SD_OLDNOTHIS  0xF0F71  ; saved W_NO_THIS
+.equ W_VFIN_BDTOR    0xF0F72  ; vtable finalizer base destructor symbol
+.equ W_CMF_FLAG      0xF0F73  ; pending call is member-function-pointer call
+.equ W_CMF_VOFF      0xF0F74  ; pending mfunc call member-pointer vptr offset
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1471,6 +1493,7 @@
 .equ NCC_GUARDS  2030000    ; local-static guard addresses: 256 words
 .equ NCC_GUARDMAX 256
 .equ NCC_TOKSAVE 2031000    ; saved token across synthesized method lookup
+.equ NCC_SDTOK   2095000    ; saved token around synthetic destructor emission
 .equ W_MT_TYID   0xF0B11    ; class type id used for a method name
 .equ W_MT_TXT    0xF0B12    ; method-name text pointer
 .equ W_MT_LEN    0xF0B13    ; method-name length
@@ -4050,7 +4073,7 @@ vfin_cp_l:
 LD r1,r0,#W_VFIN_I
 LD r2,r0,#W_VFIN_BSLOTS
 CMP r1,r2
-JMP[GE] @vfin_base_done
+JMP[GE] @vfin_synth_chk
 LD r2,r0,#W_VFIN_BID
 SHL r2,r2,7
 ADD r2,r2,r1
@@ -4067,6 +4090,84 @@ LD r1,r0,#W_VFIN_I
 ADD r1,r1,r13
 ST r1,r0,#W_VFIN_I
 JMP @vfin_cp_l
+vfin_synth_chk:
+; an implicit derived destructor overrides a virtual base destructor slot
+LD r1,r0,#W_CURTHIS
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_VFIN_TY
+ST r1,r0,#W_CURTHIS
+LD r1,r0,#W_VFIN_BASE
+CMP r1,r0
+JMP[EQ] @vfin_synth_out
+LD r1,r0,#W_VFIN_BASE
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @vfin_synth_out
+ST r1,r0,#W_VFIN_BDTOR
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @vfin_synth_out
+; a user-declared derived destructor overrides via the record loop
+LD r1,r0,#W_VFIN_TY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @vfin_synth_out
+LD r1,r0,#W_VFIN_TY
+CALL @synth_implicit_dtor
+ST r1,r0,#W_VFIN_SYM
+ST r0,r0,#W_VFIN_J
+vfin_synth_l:
+LD r1,r0,#W_VFIN_J
+LD r2,r0,#W_VFIN_BSLOTS
+CMP r1,r2
+JMP[GE] @vfin_synth_out
+LD r2,r0,#W_VFIN_BID
+SHL r2,r2,7
+ADD r2,r2,r1
+LA r3,#NCC_VDISP
+ADD r2,r2,r3
+LD r4,r2,0
+LD r3,r0,#W_VFIN_BDTOR
+CMP r4,r3
+JMP[NE] @vfin_synth_next
+LD r2,r0,#W_VFIN_ID
+SHL r2,r2,7
+ADD r2,r2,r1
+LA r3,#NCC_VDISP
+ADD r2,r2,r3
+LD r3,r0,#W_VFIN_SYM
+ST r3,r2,0
+LD r1,r0,#W_VFIN_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+LD r2,r0,#W_VFIN_J
+ST r2,r1,#SY_AUX
+vfin_synth_next:
+LD r1,r0,#W_VFIN_J
+ADD r1,r1,r13
+ST r1,r0,#W_VFIN_J
+JMP @vfin_synth_l
+vfin_synth_out:
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_CURTHIS
 vfin_base_done:
 LD r1,r0,#W_VFIN_BSLOTS
 ST r1,r0,#W_VFIN_SLOTS
@@ -14642,6 +14743,8 @@ LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_CALLFTYPE
 ST r0,r0,#W_CALLSYM
+ST r0,r0,#W_CMF_FLAG
+ST r0,r0,#W_CMF_VOFF
 LA r1,#I_LLTRUNC
 MOVI r2,0
 CALL @ir_emit
@@ -14658,6 +14761,19 @@ ST r0,r0,#W_CALLSYM
 LD r1,r0,#W_CALLFTYPE
 CALL @ty_base
 ST r1,r0,#W_FPRET
+MOVI r1,1
+ST r1,r0,#W_CMF_FLAG
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @pxf_mfunc_no_voff
+LD r2,r1,1
+ST r2,r0,#W_CMF_VOFF
+JMP @pxf_mfunc_voff_done
+pxf_mfunc_no_voff:
+ST r0,r0,#W_CMF_VOFF
+pxf_mfunc_voff_done:
 CALL @p_adv
 ST r0,r0,#W_ARGIDX
 MOVI r1,2
@@ -14707,8 +14823,22 @@ MOVI r2,10
 CALL @p_expect_p
 ADDI r3,r14,-1
 LD r2,r3,0
+LD r1,r0,#W_CMF_FLAG
+CMP r1,r0
+JMP[EQ] @pxf_call_callb
+; member function pointer call: argwords include hidden this pair;
+; pack (vptr_off << 16) | (argwords << 8)
+SHL r2,r2,8
+LD r3,r0,#W_CMF_VOFF
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_MCALL
+CALL @ir_emit
+JMP @pxf_call_emitted
+pxf_call_callb:
 LA r1,#I_CALLB
 CALL @ir_emit
+pxf_call_emitted:
 ADDI r14,r14,-1
 LD r1,r0,#W_FPRET
 ST r1,r0,#W_ETYPE
@@ -15100,16 +15230,52 @@ LD r1,r0,#W_ARR_ESZ
 CALL @art_push_imm
 LA r1,#I_MUL
 CALL @ir_op
-LD r1,r0,#W_ARR_HDR
-CALL @art_push_imm
-LA r1,#I_ADD
-CALL @ir_op
+; W_ARR_OP already holds the user element pointer (raw + header)
 LD r1,r0,#W_ARR_OP
 CALL @art_ld_off
 LA r1,#I_ADD
 CALL @ir_op
 MOVI r1,0
 CALL @art_push_imm
+; virtual destructor: dispatch each element through its vtable slot
+LD r1,r0,#W_ARR_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @aed_direct
+LD r1,r0,#W_ARR_SYM
+CALL @sym_entry
+LD r1,r1,#SY_AUX
+ST r1,r0,#W_VP_SLOT
+LD r1,r0,#W_ARR_TY
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @aed_direct
+LD r2,r1,1
+ST r2,r0,#W_VP_VPTR
+LA r1,#I_DUP2
+CALL @ir_op
+LD r1,r0,#W_VP_SLOT
+LD r2,r0,#W_VP_VPTR
+SHL r2,r2,16
+BOOL.14 r1,r1,r2
+MOVI r2,512
+BOOL.14 r1,r1,r2
+ST r1,r0,#W_VP_PACK
+LA r1,#I_VCALL
+LD r2,r0,#W_VP_PACK
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+; discard the duplicated element address pair left underneath
+LA r1,#I_POP
+CALL @ir_op
+LA r1,#I_POP
+CALL @ir_op
+JMP @aed_next
+aed_direct:
 LA r1,#I_CALL
 LD r2,r0,#W_ARR_SYM
 MOVI r3,2
@@ -15118,6 +15284,7 @@ BOOL.14 r2,r2,r3
 CALL @ir_emit
 LA r1,#I_POP
 CALL @ir_op
+aed_next:
 LA r1,#I_JMP
 LD r2,r0,#W_ARR_TOP
 CALL @ir_emit
@@ -19236,6 +19403,137 @@ LD r1,r0,#W_ED_BASE
 LD r2,r0,#W_BT_BASE
 CALL @emit_dtors_at_this
 edat_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; synth_implicit_dtor: r1=class type -> r1=implicit destructor symbol.
+; Creates and emits a destructor that destroys class-typed members and the
+; base subobject (without a user body) for polymorphic classes.
+synth_implicit_dtor:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_SD_CLS
+; save current parser token and compiler globals clobbered by emission
+LA r1,#NCC_SDTOK
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_METHODTYPE
+ST r1,r0,#W_SD_OLDMT
+LD r1,r0,#W_THIS_SYM
+ST r1,r0,#W_SD_OLDTHIS
+LD r1,r0,#W_CURTHIS
+ST r1,r0,#W_SD_OLDCUR
+LD r1,r0,#W_LOCALB
+ST r1,r0,#W_SD_OLDLOC
+LD r1,r0,#W_FRAMEB
+ST r1,r0,#W_SD_OLDFR
+LD r1,r0,#W_FUNCRET
+ST r1,r0,#W_SD_OLDRET
+LD r1,r0,#W_FORCENEW
+ST r1,r0,#W_SD_OLDFORCE
+LD r1,r0,#W_FUNCARG
+ST r1,r0,#W_SD_OLDFA
+LD r1,r0,#W_FUNCNP
+ST r1,r0,#W_SD_OLDFNP
+LD r1,r0,#W_NO_THIS
+ST r1,r0,#W_SD_OLDNOTHIS
+; build mangled M<cls>_dtor token
+LA r4,#NCC_TSAVE+#TK_TEXT
+LA r1,0x726F7464
+ST r1,r4,0
+LD r1,r0,#W_SD_CLS
+ADD r2,r4,r0
+MOVI r3,4
+CALL @mangle_to_buf
+ST r1,r0,#W_SD_LEN
+LD r1,r0,#W_SD_LEN
+CALL @mtok_to_cur
+MOVI r1,1
+ST r1,r0,#W_FORCENEW
+MOVI r1,#SK_FUNC
+CALL @sym_get_cur
+ST r1,r0,#W_SD_SYM
+ST r0,r0,#W_FORCENEW
+; hidden this parameter/local and function signature
+LD r1,r0,#W_SD_CLS
+ST r1,r0,#W_METHODTYPE
+ST r0,r0,#W_NO_THIS
+ST r0,r0,#W_FUNCNP
+LD r2,r0,#W_PARAMP
+ST r2,r0,#W_FUNCARG
+CALL @pfu_add_this
+LD r1,r0,#W_FUNCARG
+ST r1,r0,#W_SD_ARG
+LD r1,r0,#W_SD_SYM
+CALL @sym_entry
+LD r2,r0,#W_SD_ARG
+ST r2,r1,#SY_ARG
+MOVI r2,1
+ST r2,r1,#SY_NP
+MOVI r2,#T_VOID
+ST r2,r1,#SY_TYPE
+ST r0,r1,#SY_CLS
+ST r0,r1,#SY_ENTRY
+; emit the destructor body with implicit member/base destruction
+LD r1,r0,#W_SD_CLS
+ST r1,r0,#W_CURTHIS
+MOVI r1,#T_VOID
+ST r1,r0,#W_FUNCRET
+LA r1,#I_JMP
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ST r2,r0,#W_SD_SKIP
+CALL @ir_here
+ST r1,r0,#W_SD_ENTRY
+MOVI r1,0
+LD r2,r0,#W_SD_CLS
+CALL @emit_dtors_at_this
+CALL @px_ret_zero
+CALL @px_ret_emit
+CALL @ir_here
+ST r1,r0,#W_SD_END
+LD r1,r0,#W_SD_SKIP
+LD r2,r0,#W_SD_END
+CALL @ir_patch
+LD r1,r0,#W_LOCALB
+MOVI r2,8
+CALL @px_align_up
+ST r1,r0,#W_SD_NL
+LD r1,r0,#W_SD_SYM
+CALL @sym_entry
+LD r2,r0,#W_SD_ENTRY
+ST r2,r1,#SY_ENTRY
+LD r2,r0,#W_SD_NL
+ST r2,r1,#SY_NL
+; restore compiler state
+LD r1,r0,#W_SD_OLDMT
+ST r1,r0,#W_METHODTYPE
+LD r1,r0,#W_SD_OLDTHIS
+ST r1,r0,#W_THIS_SYM
+LD r1,r0,#W_SD_OLDCUR
+ST r1,r0,#W_CURTHIS
+LD r1,r0,#W_SD_OLDLOC
+ST r1,r0,#W_LOCALB
+LD r1,r0,#W_SD_OLDFR
+ST r1,r0,#W_FRAMEB
+LD r1,r0,#W_SD_OLDRET
+ST r1,r0,#W_FUNCRET
+LD r1,r0,#W_SD_OLDFORCE
+ST r1,r0,#W_FORCENEW
+LD r1,r0,#W_SD_OLDFA
+ST r1,r0,#W_FUNCARG
+LD r1,r0,#W_SD_OLDFNP
+ST r1,r0,#W_FUNCNP
+LD r1,r0,#W_SD_OLDNOTHIS
+ST r1,r0,#W_NO_THIS
+LA r1,#W_TKA
+LA r2,#NCC_SDTOK
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_SD_SYM
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -27225,7 +27523,7 @@ RET
 ; expression, so px_arg_cast sees the call being parsed, not its last callee.
 px_call_push:
 LD r1,r0,#W_CALLSP
-MOVI r4,3
+MOVI r4,5
 MUL r2,r1,r4
 LA r3,#W_CALLSAVE
 ADD r2,r2,r3
@@ -27235,6 +27533,10 @@ LD r3,r0,#W_CALLSYM
 ST r3,r2,1
 LD r3,r0,#W_CALLFTYPE
 ST r3,r2,2
+LD r3,r0,#W_CMF_FLAG
+ST r3,r2,3
+LD r3,r0,#W_CMF_VOFF
+ST r3,r2,4
 ADD r1,r1,r13
 ST r1,r0,#W_CALLSP
 RET
@@ -27242,7 +27544,7 @@ px_call_pop:
 LD r1,r0,#W_CALLSP
 SUB r1,r1,r13
 ST r1,r0,#W_CALLSP
-MOVI r4,3
+MOVI r4,5
 MUL r2,r1,r4
 LA r3,#W_CALLSAVE
 ADD r2,r2,r3
@@ -27252,6 +27554,10 @@ LD r3,r2,1
 ST r3,r0,#W_CALLSYM
 LD r3,r2,2
 ST r3,r0,#W_CALLFTYPE
+LD r3,r2,3
+ST r3,r0,#W_CMF_FLAG
+LD r3,r2,4
+ST r3,r0,#W_CMF_VOFF
 RET
 
 ; px_builtin_ptr_arg: builtins keep 32-bit pointer arguments (low word only).
@@ -37840,6 +38146,9 @@ JMP[EQ] @nil_callb
 MOVI r2,#I_VCALL
 CMP r1,r2
 JMP[EQ] @nil_vcall
+MOVI r2,#I_MCALL
+CMP r1,r2
+JMP[EQ] @nil_mcall
 MOVI r2,#I_RETSTRUCT
 CMP r1,r2
 JMP[EQ] @nil_retstruct
@@ -38252,6 +38561,94 @@ SUB r1,r1,r13
 ST r1,r0,#W_VC_I
 JMP @nvc_push_l
 nvc_call:
+LD r1,r0,#W_VC_WORDS
+SHL r1,r1,16
+LD r2,r0,#W_VC_SYM
+BOOL.14 r1,r1,r2
+ST r1,r0,#R_T0
+CALL @ni_call
+JMP @nil_again
+
+; I_MCALL: member-function-pointer call with virtual dispatch.
+; Operand packs (vptr_off << 16) | (argwords << 8); argwords includes the
+; hidden this pair.  Stack layout is [method_sym, this_lo, this_hi, args...].
+; If the method symbol is virtual, look up SY_AUX slot in the receiver's
+; vtable row; otherwise call the method symbol directly.
+nil_mcall:
+LD r1,r0,#R_T0
+MOVI r2,255
+SHR r3,r1,8
+BOOL.8 r3,r3,r2
+ST r3,r0,#W_VC_WORDS
+SHR r3,r1,16
+ST r3,r0,#W_VC_VOFF
+ST r0,r0,#W_VC_I
+nmc_pop_l:
+LD r1,r0,#W_VC_I
+LD r2,r0,#W_VC_WORDS
+CMP r1,r2
+JMP[GE] @nmc_fp
+CALL @ni_pop
+LA r2,#CALB_SCRATCH
+LD r3,r0,#W_VC_I
+SHL r3,r3,2
+ADD r2,r2,r3
+ST r1,r2,0
+LD r1,r0,#W_VC_I
+ADD r1,r1,r13
+ST r1,r0,#W_VC_I
+JMP @nmc_pop_l
+nmc_fp:
+CALL @ni_pop
+ST r1,r0,#W_VC_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @nmc_restore
+; virtual method: resolve slot from the method symbol
+LD r1,r0,#W_VC_SYM
+CALL @sym_entry
+LD r1,r1,#SY_AUX
+ST r1,r0,#W_VC_SLOT
+; hidden this pointer low word is the last popped word
+LD r1,r0,#W_VC_WORDS
+ADDI r1,r1,-1
+SHL r1,r1,2
+LA r2,#CALB_SCRATCH
+ADD r2,r2,r1
+LD r3,r2,0
+LD r2,r0,#W_VC_VOFF
+ADD r1,r3,r2
+MOVI r2,#SZ_32
+CALL @ni_loadv
+; r1 = vtable id stored in object
+SHL r2,r1,7
+LD r3,r0,#W_VC_SLOT
+ADD r2,r2,r3
+LA r3,#NCC_VDISP
+ADD r2,r2,r3
+LD r1,r2,0
+ST r1,r0,#W_VC_SYM
+nmc_restore:
+LD r1,r0,#W_VC_WORDS
+SUB r1,r1,r13
+ST r1,r0,#W_VC_I
+nmc_push_l:
+LD r1,r0,#W_VC_I
+CMPS r1,r0
+JMP[LT] @nmc_call
+LA r2,#CALB_SCRATCH
+SHL r3,r1,2
+ADD r2,r2,r3
+LD r1,r2,0
+CALL @ni_push
+LD r1,r0,#W_VC_I
+SUB r1,r1,r13
+ST r1,r0,#W_VC_I
+JMP @nmc_push_l
+nmc_call:
 LD r1,r0,#W_VC_WORDS
 SHL r1,r1,16
 LD r2,r0,#W_VC_SYM
