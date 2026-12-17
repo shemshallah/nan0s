@@ -286,6 +286,7 @@
 .equ I_DUP2   104
 .equ I_VCALL  105
 .equ I_MCALL  106
+.equ I_DYNCAST 107
 .equ CALB_SCRATCH 2700000
 
 ; symbol entry: 16 words
@@ -1492,6 +1493,15 @@
 .equ W_MP_OBJTY      0xF0FB2  ; member-pointer operator object static class type
 .equ W_MP_MCLS       0xF0FB3  ; member-pointer target class type (TY_COUNT)
 .equ W_MP_OFFADJ     0xF0FB4  ; member-pointer base offset adjustment scratch
+.equ W_DYN_TCLS      0xF0FB5  ; dynamic_cast target class type
+.equ W_DYN_SCLS      0xF0FB6  ; dynamic_cast source class type
+.equ W_DYN_TID       0xF0FB7  ; dynamic_cast target vtable id
+.equ W_DYN_VOFF      0xF0FB8  ; dynamic_cast source vptr offset
+.equ W_DC_LO         0xF0FB9  ; runtime dyncast saved pointer low word
+.equ W_DC_HI         0xF0FBA  ; runtime dyncast saved pointer high word
+.equ W_DC_TGT        0xF0FBB  ; runtime dyncast target vtable id
+.equ W_DC_VOFF       0xF0FBC  ; runtime dyncast source vptr offset
+.equ W_DC_CUR        0xF0FBD  ; runtime dyncast current vtable id
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -3914,6 +3924,23 @@ ST r3,r2,4
 ST r0,r2,5
 ST r0,r2,6
 ST r0,r2,7
+ST r2,r0,#W_VP_ENT
+; field 5: parent polymorphic base vtable id, or -1 for a polymorphic root
+LD r4,r0,#W_VP_BASE
+CMP r4,r0
+JMP[EQ] @vreg_nopar
+ADD r1,r4,r0
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @vreg_nopar
+LD r2,r1,4
+JMP @vreg_setpar
+vreg_nopar:
+LA r2,0xFFFFFFFF
+vreg_setpar:
+LD r1,r0,#W_VP_ENT
+ST r2,r1,5
+LD r1,r0,#W_VCLS_N
 ADD r1,r1,r13
 ST r1,r0,#W_VCLS_N
 LD r1,r0,#W_VP_ENT
@@ -15335,7 +15362,7 @@ CMP r1,r2
 JMP[EQ] @pu_cpp_cast
 MOVI r2,#KW_DYNAMIC_CAST
 CMP r1,r2
-JMP[EQ] @pu_cpp_cast
+JMP[EQ] @pu_dynamic_cast
 MOVI r2,#KW_NEW
 CMP r1,r2
 JMP[EQ] @pu_new
@@ -21438,9 +21465,79 @@ RET
 pnm_nosym:
 MOVI r1,3
 JMP @p_err
-; static_cast<T>(e) / reinterpret_cast / const_cast / dynamic_cast:
-; all lower to the existing C cast machinery (dynamic_cast is static:
-; no RTTI).  The type is parsed inside angle brackets.
+; static_cast<T>(e) / reinterpret_cast / const_cast: lower to the existing
+; C cast machinery.  dynamic_cast<T*>(e) has its own runtime hierarchy check.
+pu_dynamic_cast:
+CALL @p_adv
+MOVI r1,#P_LT
+MOVI r2,9
+CALL @p_expect_p
+CALL @p_cast_type
+ST r1,r0,#W_CASTTYPE
+MOVI r1,#P_GT
+MOVI r2,10
+CALL @p_expect_p
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+LD r1,r0,#W_CASTTYPE
+CALL @expect_set
+CALL @p_assign
+CALL @expect_leave
+CALL @p_emit_rv
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+; pointer-to-polymorphic-class runtime cast when both sides have vclasses
+LD r1,r0,#W_CASTTYPE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pdc_fallback
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pdc_fallback
+LD r1,r0,#W_CASTTYPE
+CALL @ty_base
+ST r1,r0,#W_DYN_TCLS
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+ST r1,r0,#W_DYN_SCLS
+LD r1,r0,#W_DYN_TCLS
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @pdc_fallback
+LD r2,r1,4
+ST r2,r0,#W_DYN_TID
+LD r1,r0,#W_DYN_SCLS
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @pdc_fallback
+LD r2,r1,1
+ST r2,r0,#W_DYN_VOFF
+; check base conversion access for static upcast forms
+LD r1,r0,#W_CASTTYPE
+LD r2,r0,#W_ETYPE
+CALL @base_conv_check
+LA r1,#I_DYNCAST
+LD r2,r0,#W_DYN_TID
+LD r3,r0,#W_DYN_VOFF
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+JMP @pdc_done
+pdc_fallback:
+LD r1,r0,#W_CASTTYPE
+CALL @px_cast_stack
+pdc_done:
+LD r1,r0,#W_CASTTYPE
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+JMP @pu_done
+; static_cast<T>(e) / reinterpret_cast / const_cast: type is parsed inside
+; angle brackets.
 pu_cpp_cast:
 CALL @p_adv
 MOVI r1,#P_LT
@@ -39449,6 +39546,9 @@ JMP[EQ] @nil_vcall
 MOVI r2,#I_MCALL
 CMP r1,r2
 JMP[EQ] @nil_mcall
+MOVI r2,#I_DYNCAST
+CMP r1,r2
+JMP[EQ] @nil_dyncast
 MOVI r2,#I_RETSTRUCT
 CMP r1,r2
 JMP[EQ] @nil_retstruct
@@ -39955,6 +40055,62 @@ LD r2,r0,#W_VC_SYM
 BOOL.14 r1,r1,r2
 ST r1,r0,#R_T0
 CALL @ni_call
+JMP @nil_again
+
+; I_DYNCAST: dynamic_cast pointer runtime hierarchy check.
+; Operand packs (source_vptr_off << 16) | target_vtable_id.
+; Stack has one pointer pair; result is the same pair on success or null.
+nil_dyncast:
+LD r1,r0,#R_T0
+MOVI r2,0xFFFF
+BOOL.8 r3,r1,r2
+ST r3,r0,#W_DC_TGT
+SHR r3,r1,16
+ST r3,r0,#W_DC_VOFF
+CALL @ni_pop
+ST r1,r0,#W_DC_HI
+CALL @ni_pop
+ST r1,r0,#W_DC_LO
+CMP r1,r0
+JMP[EQ] @ndc_fail
+; load dynamic vtable id from the source object
+LD r3,r0,#W_DC_LO
+LD r2,r0,#W_DC_VOFF
+ADD r1,r3,r2
+MOVI r2,#SZ_32
+CALL @ni_loadv
+ST r1,r0,#W_DC_CUR
+ndc_loop:
+LD r1,r0,#W_DC_CUR
+LD r2,r0,#W_DC_TGT
+CMP r1,r2
+JMP[EQ] @ndc_ok
+CMPS r1,r0
+JMP[LT] @ndc_fail
+MOVI r2,128
+CMP r1,r2
+JMP[GE] @ndc_fail
+; follow parent polymorphic base vtable id in NCC_VCLS entry field 5
+LD r1,r0,#W_DC_CUR
+SHL r2,r1,3
+LA r3,#NCC_VCLS
+ADD r2,r2,r3
+LD r2,r2,5
+CMPS r2,r0
+JMP[LT] @ndc_fail
+ST r2,r0,#W_DC_CUR
+JMP @ndc_loop
+ndc_ok:
+LD r1,r0,#W_DC_LO
+CALL @ni_push
+LD r1,r0,#W_DC_HI
+CALL @ni_push
+JMP @nil_again
+ndc_fail:
+MOVI r1,0
+CALL @ni_push
+MOVI r1,0
+CALL @ni_push
 JMP @nil_again
 nil_vaarg:
 LD r1,r0,#R_T0

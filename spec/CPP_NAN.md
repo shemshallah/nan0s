@@ -115,7 +115,8 @@ order for the rest of the P1 C++17 track.
   class-typed members in reverse order and then the base subobject; virtual
   `delete[]` dispatches each array element through its vtable slot at the
   correct user-pointer offset before freeing the raw block.  Limits:
-  polymorphic multiple inheritance and RTTI remain unsupported.
+  polymorphic multiple inheritance and full RTTI beyond pointer dynamic_cast
+  remain unsupported.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and
@@ -163,9 +164,10 @@ order for the rest of the P1 C++17 track.
   `class` is accepted anywhere `struct` is (including tagged elaborations)
   and produces the same layout; `public:`, `private:` and `protected:`
   labels are parsed and enforced as described below.  Nested class members,
-  `sizeof`, and heap use through `new`/`delete` work.  Non-virtual single/multiple inheritance and
-  basic single-base virtual dispatch are supported; polymorphic multiple
-  inheritance and RTTI are not yet implemented.
+  `sizeof`, and heap use through `new`/`delete` work.  Non-virtual
+  single/multiple inheritance and basic single-base virtual dispatch are
+  supported; polymorphic multiple inheritance and full RTTI are not yet
+  implemented (pointer `dynamic_cast` works).
 - **`new` / `delete`** (`tools/ncc_cpp_new_gate.sh`): scalar `new T`,
   array `new T[n]`, value-initialised `new T(init)` and `new T`
   for struct/class types, plus `delete` and `delete[]`; lowered to the
@@ -289,13 +291,21 @@ order for the rest of the P1 C++17 track.
   (`tools/ncc_cpp_ops_gate.sh`): `and or not not_eq bitand bitor xor compl`
   are lexer-level aliases of the corresponding punctuators, and
   `static_cast<T>(e)`, `reinterpret_cast<T>(e)`, `const_cast<T>(e)` and
-  `dynamic_cast<T>(e)` lower to the existing C cast path (dynamic_cast is
-  static; there is no RTTI).  Gated on the C oracle and native x86-64.
+  non-polymorphic `dynamic_cast<T>(e)` lower to the existing C cast path.
+  `dynamic_cast<T*>(e)` between polymorphic classes
+  (`tools/ncc_cpp_dyncast_gate.sh`) performs a runtime hierarchy check using
+  the object's vtable id and parent polymorphic base ids, returning the
+  source pointer on success or null on mismatch/null input, including
+  classes whose vptr is not at offset 0; inaccessible static upcast paths
+  are rejected with `!C0058`.  Gated on the C oracle and native x86-64.
+  Limits: `typeid`, `dynamic_cast` references and casts involving
+  polymorphic multiple inheritance remain unsupported.
 
 ## Next slices (in order)
 
-1. **Class semantics**: move special members, multiple inheritance,
-   RTTI policy, and user-defined conversions.
+1. **Class semantics**: move special members, polymorphic/virtual multiple
+   inheritance, full RTTI (`typeid`, dynamic_cast references), and
+   user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
