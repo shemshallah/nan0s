@@ -869,11 +869,15 @@ for llama.cpp, not for tcc2.
       tokens (`and or not not_eq bitand bitor xor compl`) and the cast
       spellings `static_cast`/`reinterpret_cast`/`const_cast`/`dynamic_cast`
       (lowered to the C cast path; no RTTI) are gated by
-      `ncc_cpp_ops_gate`.  Classes/namespaces/templates remain.
+      `ncc_cpp_ops_gate`.  Pointer `dynamic_cast` runtime hierarchy checks
+      are gated by `ncc_cpp_dyncast_gate`.  Classes/namespaces/templates
+      remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
       algorithm, functional, utility, chrono, thread, mutex, atomic.
-- [ ] RTTI, exceptions or a documented no-exception build, `new`/`delete`.
+- [ ] RTTI (`typeid`, `dynamic_cast` references; pointer `dynamic_cast`
+      hierarchy checks landed), exceptions or a documented no-exception
+      build, `new`/`delete`.
 - [ ] Name mangling and C++ ABI; `extern "C"`.
 - [ ] C++ runtime: initializers, static destructors, `std::terminate`.
 - [ ] C++17 conformance gate suite.
@@ -1795,7 +1799,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
 - [x] C++17 ladder: alternative operator tokens (`and or not not_eq
       bitand bitor xor compl`) and `static_cast`/`reinterpret_cast`/
       `const_cast`/`dynamic_cast` cast spellings are landed and gated by
-      `ncc_cpp_ops_gate` (dynamic_cast is static; no RTTI).
+      `ncc_cpp_ops_gate`; pointer `dynamic_cast` runtime hierarchy checks
+      are landed and gated by `ncc_cpp_dyncast_gate`.
 - [x] C++ data classes: `class` parses as a struct-kind type (tagged
       elaborations included), `public:`/`private:`/`protected:` labels are
       parsed and skipped (no enforcement), nested class members and
@@ -1891,6 +1896,13 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       arguments are evaluated/constructed before derived default and explicit
       member initializers, and base items are skipped while walking members;
       gated by `ncc_cpp_baseinit_gate` (native x86-64).
+- [x] C++ dynamic_cast pointer runtime checks: dynamic casts between
+      polymorphic single-inheritance classes inspect the object's vtable id
+      and walk parent polymorphic base ids in `NCC_VCLS`, returning the
+      source pointer on success and null on mismatch/null input (including
+      non-primary vptr offsets); inaccessible static upcast access is
+      rejected with `!C0058`; gated by `ncc_cpp_dyncast_gate` (native
+      x86-64).
 - [x] C++ multiple non-virtual inheritance: multiple direct bases laid out
       in declaration order with offsets, member/method lookup across all
       bases with accumulated offsets and `this` adjustment, multiple base
@@ -1932,7 +1944,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       with a non-polymorphic base), dispatch through objects/pointers/
       references, and private virtual access diagnostics; gated by
       `ncc_cpp_virtual_gate` (native x86-64).  Limits: polymorphic multiple
-      inheritance and RTTI.
+      inheritance and full RTTI beyond pointer dynamic_cast.
 - [x] C++ pure virtual and override/final methods: pure `= 0` declarations
       occupy vtable slots and dispatch to derived overrides, `override`
       validates a matching base virtual method, and overriding `final`
@@ -1963,5 +1975,5 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: polymorphic/virtual multiple
-      inheritance, user-defined conversions, move special members, templates,
-      STL subset and the conformance suite.
+      inheritance, `typeid`/reference dynamic_cast, user-defined conversions,
+      move special members, templates, STL subset and the conformance suite.
