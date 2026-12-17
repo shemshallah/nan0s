@@ -1914,8 +1914,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       with a non-polymorphic base), dispatch through objects/pointers/
       references, and private virtual access diagnostics; gated by
       `ncc_cpp_virtual_gate` (native x86-64).  Limits: virtual `delete[]`,
-      implicit-derived-destructor vtable synthesis, covariant returns,
-      virtual pointers to members, multiple inheritance and RTTI.
+      implicit-derived-destructor vtable synthesis, virtual pointers to
+      members, multiple inheritance and RTTI.
 - [x] C++ pure virtual and override/final methods: pure `= 0` declarations
       occupy vtable slots and dispatch to derived overrides, `override`
       validates a matching base virtual method, and overriding `final`
@@ -1927,6 +1927,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       abstract local/global/new object construction is rejected with
       `!C005A` while base subobject construction is allowed; gated by
       `ncc_cpp_virt3_gate` (native x86-64).
+- [x] C++ covariant return types on virtual overrides: derived overrides may
+      return pointers/references to classes derived from the base return
+      class with exact parameters, sharing the base vtable slot; mismatched
+      parameters, unrelated classes, pointer/reference kind mismatches and
+      non-virtual bases are rejected with `!C0059`; gated by
+      `ncc_cpp_covret_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple inheritance, user-defined
       conversions, move special members, templates, STL subset and the
       conformance suite.

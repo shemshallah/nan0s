@@ -1407,6 +1407,13 @@
 .equ W_VA_SLOTS     0xF0F4F  ; abstract check slot count
 .equ W_VA_I         0xF0F50  ; abstract check slot index
 .equ W_VA_SYM       0xF0F51  ; abstract check method symbol
+.equ W_MSG_SKIPRET   0xF0F52  ; method signature matcher skip return compare
+.equ W_MSA_RA        0xF0F53  ; signature compare sym A return type
+.equ W_MSA_RB        0xF0F54  ; signature compare sym B return type
+.equ W_MSA_K         0xF0F55  ; signature compare return kind
+.equ W_MSA_CA        0xF0F56  ; signature compare A return referent class
+.equ W_MSA_CB        0xF0F57  ; signature compare B return referent class
+.equ W_MSA_R         0xF0F58  ; signature compare params-only result
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -2372,6 +2379,7 @@ ST r0,r0,#W_TAILDTOR
 ST r0,r0,#W_VCLS_N
 ST r0,r0,#W_VIRT_DECL
 ST r0,r0,#W_ALLOW_ABSTRACT
+ST r0,r0,#W_MSG_SKIPRET
 LA r1,#C_GLOB
 ST r1,r0,#W_GLOBP
 LA r1,#C_RODATA
@@ -3336,13 +3344,17 @@ ST r1,r0,#W_MSG_SYM
 ST r2,r0,#W_MSG_FT
 CALL @sym_entry
 ST r1,r0,#W_MSG_ENT
-; return type match
+; return type match (unless caller is checking covariant returns separately)
+LD r2,r0,#W_MSG_SKIPRET
+CMP r2,r0
+JMP[NE] @msg_ret_ok
 LD r1,r0,#W_MSG_FT
 CALL @ty_base
 LD r2,r0,#W_MSG_ENT
 LD r2,r2,#SY_TYPE
 CMP r1,r2
 JMP[NE] @msg_fail
+msg_ret_ok:
 ; hidden this slot: non-static methods have one
 LD r2,r0,#W_MSG_ENT
 LD r2,r2,#SY_USED
@@ -3891,6 +3903,8 @@ LD r15,r14,0
 RET
 
 ; method_sig_match_sym: r1=symA r2=symB -> 1 when signatures match
+; exactly, or when parameters match and symA returns a pointer/reference to a
+; class derived from symB's pointer/reference class (covariant override).
 method_sig_match_sym:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -3902,6 +3916,71 @@ ST r1,r0,#W_MSA_FT
 LD r1,r0,#W_MSA_A
 LD r2,r0,#W_MSA_FT
 CALL @method_sig_match
+CMP r1,r0
+JMP[NE] @msa_yes
+; covariant return: both pointer or both reference to class types with
+; derived return class derived from base return class
+LD r1,r0,#W_MSA_A
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_MSA_RA
+LD r1,r0,#W_MSA_B
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_MSA_RB
+LD r1,r0,#W_MSA_RA
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @msa_cov_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @msa_no
+msa_cov_kind:
+ST r1,r0,#W_MSA_K
+LD r1,r0,#W_MSA_RB
+CALL @ty_kind
+LD r2,r0,#W_MSA_K
+CMP r1,r2
+JMP[NE] @msa_no
+LD r1,r0,#W_MSA_RA
+CALL @ty_base
+ST r1,r0,#W_MSA_CA
+LD r1,r0,#W_MSA_RB
+CALL @ty_base
+ST r1,r0,#W_MSA_CB
+LD r1,r0,#W_MSA_CA
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @msa_no
+LD r1,r0,#W_MSA_CB
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @msa_no
+LD r1,r0,#W_MSA_CA
+LD r2,r0,#W_MSA_CB
+CALL @class_derives_from
+CMP r1,r0
+JMP[EQ] @msa_no
+; parameters must still match exactly
+MOVI r1,1
+ST r1,r0,#W_MSG_SKIPRET
+LD r1,r0,#W_MSA_A
+LD r2,r0,#W_MSA_FT
+CALL @method_sig_match
+ST r1,r0,#W_MSA_R
+ST r0,r0,#W_MSG_SKIPRET
+LD r1,r0,#W_MSA_R
+CMP r1,r0
+JMP[EQ] @msa_no
+msa_yes:
+MOVI r1,1
+JMP @msa_d
+msa_no:
+MOVI r1,0
+msa_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -3917,7 +3996,38 @@ ST r2,r0,#W_VFIN_TOTAL
 LD r1,r0,#W_VFIN_TY
 CALL @virt_entry_find
 CMP r1,r0
-JMP[EQ] @vfin_d
+JMP[NE] @vfin_have_ent
+; non-polymorphic class: any override specifier is invalid
+ST r0,r0,#W_VFIN_I
+vfin_noent_l:
+LD r1,r0,#W_VFIN_I
+LD r2,r0,#W_VFIN_TOTAL
+CMP r1,r2
+JMP[GE] @vfin_d
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_DEFER
+ADD r2,r3,r2
+ST r2,r0,#W_VFIN_REC
+LD r3,r2,152
+CMP r3,r0
+JMP[NE] @vfin_noent_next
+LD r1,r2,154
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x04000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @vfin_noent_next
+MOVI r1,89
+CALL @p_err
+vfin_noent_next:
+LD r1,r0,#W_VFIN_I
+ADD r1,r1,r13
+ST r1,r0,#W_VFIN_I
+JMP @vfin_noent_l
+vfin_have_ent:
 ST r1,r0,#W_VFIN_ENT
 LD r2,r1,4
 ST r2,r0,#W_VFIN_ID
