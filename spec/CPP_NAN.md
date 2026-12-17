@@ -71,9 +71,10 @@ order for the rest of the P1 C++17 track.
 - **Virtual dispatch** (`tools/ncc_cpp_virtual_gate.sh`): `virtual` method
   declarations/definitions on top-level classes and automatic override
   detection in derived classes (with or without repeating `virtual`) select
-  per-hierarchy vtable slots by raw method name and exact return/parameter
-  signature.  Polymorphic classes carry a vptr/vtable-id slot initialized by
-  user and implicit constructors (objects, globals, implicit `Shape`-style
+  per-hierarchy vtable slots by raw method name and exact parameter signature
+  with identical or covariant pointer/reference return types.  Polymorphic
+  classes carry a vptr/vtable-id slot initialized by user and implicit
+  constructors (objects, globals, implicit `Shape`-style
   base classes, and derived classes whose non-polymorphic base remains at
   offset 0).  Virtual calls through `obj.m()`, `ptr->m()` and references
   dispatch through the runtime vtable-symbol row while preserving argument
@@ -82,8 +83,17 @@ order for the rest of the P1 C++17 track.
   `= 0` declarations (`tools/ncc_cpp_virt2_gate.sh`) occupy vtable slots and
   dispatch to derived overrides; `override` specifiers are validated against
   a matching base virtual method and overriding a `final` virtual method is
-  rejected (`!C0059`).  Limits: abstract-class instantiation rejection,
-  virtual destructor dispatch, covariant returns, virtual dispatch through
+  rejected (`!C0059`).  Virtual destructors
+  (`tools/ncc_cpp_virt3_gate.sh`) take vtable slots, derived destructors
+  override them, and scalar `delete Base*` dispatches through the vtable
+  before freeing; abstract classes with unoverridden pure slots are rejected
+  at local/global/new object construction with `!C005A` while base
+  subobject construction remains allowed.  Covariant return types
+  (`tools/ncc_cpp_covret_gate.sh`) let a derived override return a
+  pointer/reference to a class derived from the base method's return class
+  while keeping the same vtable slot and exact parameters; invalid covariant
+  overrides are rejected (`!C0059`).  Limits: virtual `delete[]` and
+  implicit-derived-destructor vtable synthesis, virtual dispatch through
   pointers to member functions, multiple inheritance and RTTI remain
   unsupported.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
@@ -256,8 +266,7 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: move special members, multiple inheritance,
-   virtual destructors/abstract instantiation and RTTI policy, and
-   user-defined conversions.
+   RTTI policy, and user-defined conversions.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

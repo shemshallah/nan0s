@@ -1913,14 +1913,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       initialization for user and implicit constructors (including classes
       with a non-polymorphic base), dispatch through objects/pointers/
       references, and private virtual access diagnostics; gated by
-      `ncc_cpp_virtual_gate` (native x86-64).  Limits: virtual destructors,
-      covariant returns, virtual pointers to members, multiple inheritance
-      and RTTI.
+      `ncc_cpp_virtual_gate` (native x86-64).  Limits: virtual `delete[]`,
+      implicit-derived-destructor vtable synthesis, virtual pointers to
+      members, multiple inheritance and RTTI.
 - [x] C++ pure virtual and override/final methods: pure `= 0` declarations
       occupy vtable slots and dispatch to derived overrides, `override`
       validates a matching base virtual method, and overriding `final`
       methods is rejected (`!C0059`); gated by `ncc_cpp_virt2_gate` (native
-      x86-64).  Abstract-class instantiation diagnostics remain pending.
+      x86-64).
+- [x] C++ virtual destructors and abstract instantiation rejection: virtual
+      destructors occupy vtable slots, derived destructors override them, and
+      scalar `delete Base*` dispatches through the vtable before free;
+      abstract local/global/new object construction is rejected with
+      `!C005A` while base subobject construction is allowed; gated by
+      `ncc_cpp_virt3_gate` (native x86-64).
+- [x] C++ covariant return types on virtual overrides: derived overrides may
+      return pointers/references to classes derived from the base return
+      class with exact parameters, sharing the base vtable slot; mismatched
+      parameters, unrelated classes, pointer/reference kind mismatches and
+      non-virtual bases are rejected with `!C0059`; gated by
+      `ncc_cpp_covret_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple inheritance, user-defined
       conversions, move special members, templates, STL subset and the
       conformance suite.
