@@ -1798,6 +1798,9 @@ parameterization (Track A).
   `lp_load_windowN_256`, `MemP_wfN_lp_load_tapeN`,
   `Rlp_lp_load_windowN`, `mem_getN_tape`, `nth_window_tapeN`,
   `lp_load_windowN_tape`.
+- `win_mem_at`, `lp_load_windowN_window` (`MinskyNaN16LiteralLoader.v`)
+  — the loaded N-window realizes the address tape at every in-window
+  position.
 
 This is Track A (tickets A1/A2 and the start of the semantics
 migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
