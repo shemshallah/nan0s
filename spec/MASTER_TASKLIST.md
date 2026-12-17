@@ -870,9 +870,10 @@ for llama.cpp, not for tcc2.
       spellings `static_cast`/`reinterpret_cast`/`const_cast`/`dynamic_cast`
       (lowered to the C cast path; no RTTI) are gated by
       `ncc_cpp_ops_gate`.  Pointer `dynamic_cast` runtime hierarchy checks
-      are gated by `ncc_cpp_dyncast_gate`, and `typeid` static/dynamic type
-      tokens are gated by `ncc_cpp_typeid_gate`.  Classes/namespaces/templates
-      remain.
+      are gated by `ncc_cpp_dyncast_gate`, `typeid` static/dynamic type
+      tokens are gated by `ncc_cpp_typeid_gate`, and out-of-line/explicit
+      conversion operators are gated by `ncc_cpp_convop2_gate`.
+      Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
       algorithm, functional, utility, chrono, thread, mutex, atomic.
@@ -1927,6 +1928,13 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       returns, with inherited/multiple-base `this` adjustment, virtual
       conversion dispatch, and private access diagnostics (`!C0058`); gated
       by `ncc_cpp_convop_gate` (native x86-64).
+- [x] C++ out-of-line and explicit conversion operators: out-of-line
+      `Class::operator T(){}` definitions link to synthetic conversion method
+      symbols (including virtual conversion dispatch inheriting prototype
+      flags), `explicit operator T()` is marked through deferred class replay
+      and rejected in implicit contexts with `!C005D` while allowed in C-style
+      and C++ explicit casts, and `explicit` is accepted on constructors;
+      gated by `ncc_cpp_convop2_gate` (native x86-64).
 - [x] C++ typeid runtime type identification: contextual `typeid(Type)` and
       `typeid(expr)` produce comparable internal type tokens; polymorphic
       class glvalues load the dynamic class type id from the object vtable id
@@ -2002,5 +2010,5 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, reference dynamic_cast and the `std::type_info` API,
-      conversion constructors and explicit/out-of-line conversion operators,
-      move special members, templates, STL subset and the conformance suite.
+      conversion constructors and explicit-constructor enforcement, move
+      special members, templates, STL subset and the conformance suite.

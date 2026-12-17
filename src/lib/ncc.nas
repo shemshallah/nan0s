@@ -1511,6 +1511,8 @@
 .equ W_TI_TYPE       0xF0FC3  ; typeid result/static type token
 .equ W_TI_VOFF       0xF0FC4  ; typeid source vptr offset
 .equ W_TI_ENT        0xF0FC5  ; typeid source vclass entry
+.equ W_CONV_EXPLICIT 0xF0FC6  ; 1 inside explicit cast conversion context
+.equ W_DECL_EXPLICIT 0xF0FC7  ; current class member declared explicit
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -2484,6 +2486,8 @@ ST r0,r0,#W_GUARD_N
 ST r0,r0,#W_TAILDTOR
 ST r0,r0,#W_VCLS_N
 ST r0,r0,#W_VIRT_DECL
+ST r0,r0,#W_DECL_EXPLICIT
+ST r0,r0,#W_CONV_EXPLICIT
 ST r0,r0,#W_ALLOW_ABSTRACT
 ST r0,r0,#W_MSG_SKIPRET
 LA r1,#NCC_BASEARENA
@@ -7812,6 +7816,7 @@ CALL @p_adv
 pss_mem_l:
 ST r0,r0,#W_SANON
 ST r0,r0,#W_VIRT_DECL
+ST r0,r0,#W_DECL_EXPLICIT
 MOVI r1,#P_RBRACE
 CALL @p_at_p
 CMP r1,r0
@@ -7827,6 +7832,20 @@ JMP[EQ] @pss_not_friend
 CALL @pss_friend_decl
 JMP @pss_mem_l
 pss_not_friend:
+pss_explicit_chk:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pss_not_static_assert
+LA r2,@ncc_s_explicit
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pss_not_static_assert
+MOVI r1,1
+ST r1,r0,#W_DECL_EXPLICIT
+CALL @p_adv
+JMP @pss_explicit_chk
+pss_not_static_assert:
 LD r1,r0,#W_TKA
 MOVI r2,#K_KEYWORD
 CMP r1,r2
@@ -12387,6 +12406,8 @@ ncc_s_final:
 .str "final"
 ncc_s_typeid:
 .str "typeid"
+ncc_s_explicit:
+.str "explicit"
 ncc_s_sprintf:
 .str "sprintf"
 ncc_s_snprintf:
@@ -14527,8 +14548,12 @@ CALL @p_at_p
 CMP r1,r0
 JMP[NE] @pp_compound
 ; Save the outer cast type across a nested cast in the operand; otherwise
-; (int)(double)x is parsed as a second (double) cast.
+; (int)(double)x is parsed as a second (double) cast.  Explicit casts may use
+; explicit conversion operators.
 LD r1,r0,#W_CASTTYPE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_CONV_EXPLICIT
 ST r1,r14,0
 ADD r14,r14,r13
 LD r1,r0,#W_CASTTYPE
@@ -14536,10 +14561,19 @@ CALL @expect_set
 CALL @p_unary
 CALL @expect_leave
 CALL @p_emit_rv
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_CASTTYPE
+MOVI r1,1
+ST r1,r0,#W_CONV_EXPLICIT
+LD r1,r0,#W_CASTTYPE
+CALL @px_cast_stack
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_CONV_EXPLICIT
 SUB r14,r14,r13
 LD r1,r14,0
 ST r1,r0,#W_CASTTYPE
-CALL @px_cast_stack
 LD r1,r0,#W_CASTTYPE
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
@@ -17586,6 +17620,8 @@ ST r1,r2,151
 ST r0,r2,152
 LD r3,r0,#W_VIRT_DECL
 ST r3,r2,155
+LD r3,r0,#W_DECL_EXPLICIT
+ST r3,r2,156
 LD r1,r0,#W_DEFER_N
 ADD r1,r1,r13
 ST r1,r0,#W_DEFER_N
@@ -17613,6 +17649,14 @@ LD r1,r0,#W_LASTFUNC
 CALL @sym_entry
 LD r2,r0,#W_ACCESS
 ST r2,r1,#SY_CLS
+LD r2,r0,#W_DECL_EXPLICIT
+CMP r2,r0
+JMP[EQ] @pcv_dir_noexp
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+pcv_dir_noexp:
 MOVI r1,1
 JMP @pcv_d
 pcv_bad:
@@ -17672,6 +17716,20 @@ BCOPY r1,r2,r3
 LD r1,r0,#W_CV_FOUND
 CMP r1,r0
 JMP[EQ] @tuc_no
+; explicit conversion operators are only usable in explicit casts
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @tuc_exp_ok
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[NE] @tuc_exp_ok
+MOVI r1,93
+CALL @p_err
+tuc_exp_ok:
 ; normalize receiver lvalue to a pointer pair on the eval stack
 LD r1,r0,#W_LVAL
 MOVI r2,1
@@ -21975,8 +22033,16 @@ CALL @p_emit_rv
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+LD r1,r0,#W_CONV_EXPLICIT
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,1
+ST r1,r0,#W_CONV_EXPLICIT
 LD r1,r0,#W_CASTTYPE
 CALL @px_cast_stack
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_CONV_EXPLICIT
 LD r1,r0,#W_CASTTYPE
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
@@ -30776,6 +30842,8 @@ LD r1,r0,#W_DEFER_KINDS
 ST r1,r2,152
 LD r1,r0,#W_VIRT_DECL
 ST r1,r2,155
+LD r3,r0,#W_DECL_EXPLICIT
+ST r3,r2,156
 CALL @defer_skip_member
 LD r2,r0,#W_DEFER_ENT
 ST r1,r2,153
@@ -30897,6 +30965,15 @@ ST r1,r2,154
 CALL @sym_entry
 LD r2,r0,#W_DEFER_MACC
 ST r2,r1,#SY_CLS
+LD r2,r0,#W_DEFER_ENT
+LD r2,r2,156
+CMP r2,r0
+JMP[EQ] @pdr_p1_noexp
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+pdr_p1_noexp:
 LD r1,r0,#W_DEFER_I
 ADD r1,r1,r13
 ST r1,r0,#W_DEFER_I
@@ -31415,6 +31492,14 @@ LD r1,r0,#W_LASTFUNC
 CALL @sym_entry
 LD r2,r0,#W_ACCESS
 ST r2,r1,#SY_CLS
+LD r2,r0,#W_DECL_EXPLICIT
+CMP r2,r0
+JMP[EQ] @pctt_acc_noexp
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+pctt_acc_noexp:
 MOVI r1,1
 JMP @pctt_d
 pctt_ret1:
@@ -31436,6 +31521,15 @@ p_ctor_outofline:
 ST r15,r14,0
 ADD r14,r14,r13
 CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pco_not_conv
+LA r2,@ncc_s_operator
+CALL @tok_is_str
+CMP r1,r0
+JMP[NE] @pco_convop
+pco_not_conv:
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -31502,6 +31596,35 @@ ST r3,r0,#W_DEFKIND
 CALL @p_method_define
 ST r0,r0,#W_CTORDEF
 ST r0,r0,#W_DEFKIND
+JMP @pco_d
+pco_convop:
+CALL @p_adv
+CALL @p_typespec
+ST r1,r0,#W_STYPE
+CALL @p_ptr_suffix
+ST r1,r0,#W_STYPE
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pco_bad
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pco_bad
+LA r1,#W_TKB
+LA r2,#W_TKA
+CALL @tok_copy
+LD r1,r0,#W_STYPE
+CALL @conv_tok_set
+MOVI r1,1
+ST r1,r0,#W_HAVE
+ST r0,r0,#W_CTORDEF
+ST r0,r0,#W_DEFKIND
+LD r1,r0,#W_DECLBASE
+LD r2,r0,#W_STYPE
+CALL @p_method_define
+ST r0,r0,#W_DEFKIND
+ST r0,r0,#W_CTORDEF
 JMP @pco_d
 pco_bad:
 MOVI r1,23
@@ -33094,7 +33217,7 @@ ST r2,r1,#SY_CLS
 LD r1,r0,#W_EXISTFUNC
 CALL @sym_entry
 LD r2,r1,#SY_USED
-LA r3,0x3C000000
+LA r3,0x3E000000
 BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[EQ] @pfu_no_acc_copy

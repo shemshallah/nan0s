@@ -164,16 +164,25 @@ order for the rest of the P1 C++17 track.
   resolution (`tools/ncc_cpp_mfcast_gate.sh`), with mismatched signatures
   (`!C0048`) and private selected overloads (`!C0058`) rejected.
 
-- **User-defined conversion operators** (`tools/ncc_cpp_convop_gate.sh`):
+- **User-defined conversion operators** (`tools/ncc_cpp_convop_gate.sh`,
+  `tools/ncc_cpp_convop2_gate.sh`):
   inline `operator T()` members are registered under synthetic `cv<type>`
   method names and applied when a class expression converts to a non-class
   target in copy-initialization, assignment, function/constructor arguments
   and returns.  Inherited and multiple-base conversion operators adjust
   `this` to the declaring base subobject, virtual conversion operators
   dispatch through the vtable, and private conversion operators are rejected
-  (`!C0058`).  Limits: conversion constructors, `explicit`, out-of-line
-  conversion-operator definitions, conversion operators to class/reference
-  types, and conversions inside arbitrary expression operators remain.
+  (`!C0058`).  Out-of-line `Class::operator T(){}` definitions link to the
+  synthetic class method symbol, including virtual conversion operators that
+  inherit the prototype's virtual marker and slot, and `explicit operator T()`
+  members are marked through deferred class replay: implicit contexts fail
+  with `!C005D` while C-style casts and `static_cast`/`reinterpret_cast`/
+  `const_cast` allow the explicit conversion.  `explicit` is also accepted on
+  constructors (implicit conversion-constructor enforcement awaits the
+  conversion-constructor slice).  Limits: conversion constructors,
+  conversion operators to class/reference types, chaining a conversion-operator
+  result through a following standard conversion, and conversions inside
+  arbitrary expression operators remain.
 
 - **Runtime type identification (`typeid`)** (`tools/ncc_cpp_typeid_gate.sh`):
   contextual `typeid(Type)` and `typeid(expr)` expressions produce an
@@ -251,7 +260,7 @@ order for the rest of the P1 C++17 track.
   list-initialization (`P p{7}`, `P p = {7}`, `S s{1,2}`, `int x{5}`)
   are supported.  Overloads resolve by explicit argument types as well as
   arity for constructors, methods and free functions (exact and same-ABI
-  conversions; no user-defined conversions).  All of these are gated by
+  conversions; user-defined conversions are not ranked).  All of these are gated by
   `tools/ncc_cpp_ctor_gate.sh` and `tools/ncc_cpp_iso_gate.sh` (oracle +
   native x86-64).
 
@@ -337,7 +346,7 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: move special members, polymorphic/virtual multiple
    inheritance, full RTTI (`dynamic_cast` references, `std::type_info` API),
-   conversion constructors and explicit/out-of-line conversion operators.
+   conversion constructors and explicit-constructor enforcement.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
