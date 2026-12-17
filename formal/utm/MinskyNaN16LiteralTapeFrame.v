@@ -478,3 +478,45 @@ Proof.
 Qed.
 
 Print Assumptions body_mem0_windowWN'.
+
+Lemma mem_getN_tape_eq :
+  forall tn m i,
+    i < 256 -> i < tn ->
+    mem_getN tn m (tape_lo + i) = mem_get m (tape_lo + i).
+Proof.
+  intros tn m i Hi Htn.
+  unfold mem_getN, mem_get.
+  assert (E1 : (tape_lo + i <? tape_lo) = false)
+    by (apply Nat.ltb_ge; lia).
+  assert (E4 : (tape_lo + i <? tape_hi_of tn) = true)
+    by (apply Nat.ltb_lt; unfold tape_hi_of; lia).
+  assert (E5 : (tape_lo + i <? tape_hi) = true)
+    by (apply Nat.ltb_lt; unfold tape_hi, tape_lo; lia).
+  rewrite E1, E4, E5. reflexivity.
+Qed.
+
+Print Assumptions mem_getN_tape_eq.
+
+Lemma WindowTapeWN_of_WindowTape :
+  forall tn m c K W,
+    (W <= 256)%nat -> (W <= tn)%nat ->
+    WindowTape m c K -> WindowTapeWN tn m c K W.
+Proof.
+  intros tn m c K W HW Htn Hwin i Hi.
+  rewrite mem_getN_tape_eq by lia.
+  apply (WindowTape_at m c K i ltac:(lia) Hwin).
+Qed.
+
+Print Assumptions WindowTapeWN_of_WindowTape.
+
+Lemma WindowTape_of_WindowTapeWN :
+  forall tn m c K W,
+    (256 <= tn)%nat -> (256 <= W)%nat ->
+    WindowTapeWN tn m c K W -> WindowTape m c K.
+Proof.
+  intros tn m c K W Htn HW Hwin i Hi.
+  rewrite <- (mem_getN_tape_eq tn m i Hi ltac:(lia)).
+  apply (Hwin i ltac:(lia)).
+Qed.
+
+Print Assumptions WindowTape_of_WindowTapeWN.
