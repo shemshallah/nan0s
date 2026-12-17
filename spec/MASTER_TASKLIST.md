@@ -1881,11 +1881,16 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       layout, multi-level chains, inherited data/methods, protected/private
       access checks, base default construction and destruction for local/
       global/array and user/implicit ctor/dtor paths, derived-to-base
-      pointer/reference conversions, and explicit first mem-initializer base
-      constructor arguments (`Base(args)`/`Base{args}`), plus public/
+      pointer/reference conversions, and explicit base constructor arguments
+      (`Base(args)`/`Base{args}`), plus public/
       protected/private base-specifier access composition for inherited
       data/method lookup; gated by `ncc_cpp_inherit_gate` and
       `ncc_cpp_baseacc_gate`.
+- [x] C++ base initializer ordering: explicit `Base(args)`/`Base{args}`
+      mem-initializers are recognized anywhere in the initializer list, base
+      arguments are evaluated/constructed before derived default and explicit
+      member initializers, and base items are skipped while walking members;
+      gated by `ncc_cpp_baseinit_gate` (native x86-64).
 - [x] C++ derived-to-base conversion access: effective base accessibility
       for pointer conversions, reference bindings/arguments/returns and
       constructor reference arguments, with public conversion allowed and

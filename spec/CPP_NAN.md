@@ -52,9 +52,12 @@ order for the rest of the P1 C++17 track.
   globals and arrays.  Derived-to-base pointer/reference conversions work
   for the offset-0 base (`Base* p = &d`, `Base& r = d`, passing to
   functions taking `Base*`/`Base&`).  Explicit base-constructor arguments
-  work when written as the first mem-initializer in either `Base(args)` or
-  `Base{args}` form, constructing the base before derived member defaults
-  and members (inline constructors also skip braced mem-initializers during
+  work anywhere in the mem-initializer list in either `Base(args)` or
+  `Base{args}` form (`tools/ncc_cpp_baseinit_gate.sh`): the list is scanned
+  for the base initializer, base construction and argument evaluation run
+  before derived default and explicit member initializers regardless of
+  textual position, and the base item is skipped while walking member
+  initializers (inline constructors also skip braced mem-initializers during
   deferral).  Base-specifier access is enforced for inherited data/method
   lookup (`tools/ncc_cpp_baseacc_gate.sh`): public, protected and private
   inheritance compose across multi-level chains, `class` defaults to
@@ -66,8 +69,7 @@ order for the rest of the P1 C++17 track.
   contexts, friends, or protected derived contexts as appropriate, and
   inaccessible pointer casts, reference bindings/arguments/returns and
   constructor reference arguments fail with `!C0058`.
-  Limits: base initializers placed after a derived member initializer and
-  multiple inheritance remain for later slices.
+  Limits: multiple inheritance remains for later slices.
 - **Virtual dispatch** (`tools/ncc_cpp_virtual_gate.sh`): `virtual` method
   declarations/definitions on top-level classes and automatic override
   detection in derived classes (with or without repeating `virtual`) select

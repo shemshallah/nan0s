@@ -1436,6 +1436,9 @@
 .equ W_VFIN_BDTOR    0xF0F72  ; vtable finalizer base destructor symbol
 .equ W_CMF_FLAG      0xF0F73  ; pending call is member-function-pointer call
 .equ W_CMF_VOFF      0xF0F74  ; pending mfunc call member-pointer vptr offset
+.equ W_CBI_RES       0xF0F75  ; ctor base-item detection result
+.equ W_CBI_DEPTH     0xF0F76  ; ctor skip-group nesting depth
+.equ W_CBI_FOUND     0xF0F77  ; ctor base-init scan found flag
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1494,6 +1497,8 @@
 .equ NCC_GUARDMAX 256
 .equ NCC_TOKSAVE 2031000    ; saved token across synthesized method lookup
 .equ NCC_SDTOK   2095000    ; saved token around synthetic destructor emission
+.equ NCC_CDSNAP0 2096200    ; ctor mem-initializer list-start snapshot
+.equ NCC_CDSNAP  2096400    ; ctor explicit base-initializer snapshot
 .equ W_MT_TYID   0xF0B11    ; class type id used for a method name
 .equ W_MT_TXT    0xF0B12    ; method-name text pointer
 .equ W_MT_LEN    0xF0B13    ; method-name length
@@ -19655,44 +19660,207 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; p_ctor_init_emits: constructor entry; apply default member initializers
-; and an optional ": member(expr), ..." initializer list.
-p_ctor_init_emits:
+; ctor_item_is_base: current token is a mem-initializer name ->
+; r1=1 when it is the immediate base type name followed by '(' or '{'.
+ctor_item_is_base:
 ST r15,r14,0
 ADD r14,r14,r13
-ST r0,r0,#W_INIT_EXN
-; no mem-initializer list: default-construct base, apply derived defaults
-LD r1,r0,#W_TKA
-MOVI r2,#K_PUNCT
-CMP r1,r2
-JMP[NE] @pcie_no_list
-LD r1,r0,#W_TKA+1
-MOVI r2,#P_COLON
-CMP r1,r2
-JMP[NE] @pcie_no_list
-; check whether the first mem-initializer is explicit Base(args)
-LD r1,r0,#W_METHODTYPE
-CALL @ctor_base_init_head
-CMP r1,r0
-JMP[EQ] @pcie_list_default_base
-; explicit base constructor initializer must construct the base first
-CALL @p_adv
+ST r0,r0,#W_CBI_RES
 LD r1,r0,#W_METHODTYPE
 CALL @ty_base
 ST r1,r0,#W_CB_BASE
+CMP r1,r0
+JMP[EQ] @cib_done
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @cib_done
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cib_done
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+LD r2,r0,#W_CB_BASE
+CMP r1,r2
+JMP[NE] @cib_done
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cib_done
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @cib_yes
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @cib_done
+cib_yes:
+MOVI r1,1
+ST r1,r0,#W_CBI_RES
+cib_done:
+LD r1,r0,#W_CBI_RES
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ctor_skip_group: current token is '(' '{' or '['; skip through the
+; matching closing delimiter and advance to the following token.
+ctor_skip_group:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r1,1
+ST r1,r0,#W_CBI_DEPTH
+csg_l:
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_EOF
+CMP r1,r2
+JMP[EQ] @csg_bad
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @csg_l
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @csg_inc
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @csg_inc
+MOVI r2,#P_LBRACK
+CMP r1,r2
+JMP[EQ] @csg_inc
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[EQ] @csg_dec
+MOVI r2,#P_RBRACE
+CMP r1,r2
+JMP[EQ] @csg_dec
+MOVI r2,#P_RBRACK
+CMP r1,r2
+JMP[NE] @csg_l
+csg_dec:
+LD r1,r0,#W_CBI_DEPTH
+SUB r1,r1,r13
+ST r1,r0,#W_CBI_DEPTH
+CMP r1,r0
+JMP[NE] @csg_l
+CALL @p_adv
+JMP @csg_d
+csg_inc:
+LD r1,r0,#W_CBI_DEPTH
+ADD r1,r1,r13
+ST r1,r0,#W_CBI_DEPTH
+JMP @csg_l
+csg_bad:
+MOVI r1,23
+CALL @p_err
+csg_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ctor_base_init_scan: current token is ':' -> r1=1 when the mem-initializer
+; list contains the immediate base type initializer anywhere, saving the
+; parser state at that item in NCC_CDSNAP and restoring the list start.
+ctor_base_init_scan:
+ST r15,r14,0
+ADD r14,r14,r13
+LA r1,#NCC_CDSNAP0
+CALL @snap_save
+ST r0,r0,#W_CBI_FOUND
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cbs_done
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLON
+CMP r1,r2
+JMP[NE] @cbs_done
+CALL @p_adv
+cbs_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_EOF
+CMP r1,r2
+JMP[EQ] @cbs_done
+CALL @ctor_item_is_base
+CMP r1,r0
+JMP[EQ] @cbs_notbase
+LA r1,#NCC_CDSNAP
+CALL @snap_save
+MOVI r1,1
+ST r1,r0,#W_CBI_FOUND
+JMP @cbs_done
+cbs_notbase:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[EQ] @cbs_done
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cbs_done
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @cbs_group
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @cbs_group
+MOVI r2,#P_LBRACK
+CMP r1,r2
+JMP[EQ] @cbs_group
+JMP @cbs_done
+cbs_group:
+CALL @ctor_skip_group
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cbs_done
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COMMA
+CMP r1,r2
+JMP[NE] @cbs_done
+CALL @p_adv
+JMP @cbs_l
+cbs_done:
+LA r1,#NCC_CDSNAP0
+CALL @snap_restore
+LD r1,r0,#W_CBI_FOUND
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ctor_base_init_emit: restore the saved explicit base initializer snapshot
+; and emit its constructor call plus default member initializers.
+ctor_base_init_emit:
+ST r15,r14,0
+ADD r14,r14,r13
+LA r1,#NCC_CDSNAP
+CALL @snap_restore
+LD r1,r0,#W_METHODTYPE
+CALL @ty_base
+ST r1,r0,#W_CB_BASE
+CMP r1,r0
+JMP[EQ] @cbe_bad
 CALL @p_adv
 ST r0,r0,#W_CTOR_BRACE
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
-JMP[NE] @pcie_bad
+JMP[NE] @cbe_bad
 LD r1,r0,#W_TKA+1
 MOVI r2,#P_LBRACE
 CMP r1,r2
-JMP[NE] @pcie_cb_call
+JMP[NE] @cbe_call
 MOVI r1,1
 ST r1,r0,#W_CTOR_BRACE
-pcie_cb_call:
+cbe_call:
 LD r1,r0,#W_CB_BASE
 ST r1,r0,#W_CTOR_TY
 LD r1,r0,#W_ALLOW_ABSTRACT
@@ -19708,11 +19876,40 @@ ST r1,r0,#W_ALLOW_ABSTRACT
 ST r0,r0,#W_CTOR_BRACE
 LD r1,r0,#W_METHODTYPE
 CALL @emit_defmem_this
-MOVI r1,#P_COMMA
-CALL @p_take_p
+JMP @cbe_done
+cbe_bad:
+MOVI r1,23
+CALL @p_err
+cbe_done:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_ctor_init_emits: constructor entry; apply default member initializers
+; and an optional ": member(expr), ..." initializer list.
+p_ctor_init_emits:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_INIT_EXN
+; no mem-initializer list: default-construct base, apply derived defaults
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcie_no_list
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLON
+CMP r1,r2
+JMP[NE] @pcie_no_list
+; find an explicit base initializer anywhere in the list; base construction
+; always runs before derived member initializers/initializers defaults
+CALL @ctor_base_init_scan
 CMP r1,r0
-JMP[NE] @pcie_l
-JMP @pcie_implicit
+JMP[EQ] @pcie_list_default_base
+CALL @ctor_base_init_emit
+LA r1,#NCC_CDSNAP0
+CALL @snap_restore
+CALL @p_adv
+JMP @pcie_l
 pcie_no_list:
 LD r1,r0,#W_METHODTYPE
 CALL @emit_base_construct_this
@@ -19726,6 +19923,14 @@ LD r1,r0,#W_METHODTYPE
 CALL @emit_defmem_this
 CALL @p_adv
 pcie_l:
+; skip the explicit base initializer when walking the list for members
+CALL @ctor_item_is_base
+CMP r1,r0
+JMP[EQ] @pcie_member
+CALL @p_adv
+CALL @ctor_skip_group
+JMP @pcie_next
+pcie_member:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
