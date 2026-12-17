@@ -1788,6 +1788,16 @@ parameterization (Track A).
   `mem_getN_256`/`mem_setN_256` compatibility, and
   `MemP_wfN_mem_setN`, `mem_getN_tape`, `mem_getN_mem_setN_tape`
   (`MinskyNaN16LiteralMemory.v`).
+- `lset_word_neq`, `mem_getN_mem_setN_tape_neq`,
+  `mem_getN_mem_setN_below_window` (`MinskyNaN16LiteralMemory.v`)
+  and `WindowTapeWN`, `WindowTapeWN_mem_set_below`,
+  `WindowTapeWN_write` (`MinskyNaN16LiteralTapeFrame.v`) — the
+  window lemmas at any width `W <= tn`;
+- `lp_load_tapeN`, `window_tapeN`, `lp_load_windowN`
+  (`MinskyNaN16LiteralLoader.v`) with `lp_load_tapeN_256`,
+  `lp_load_windowN_256`, `MemP_wfN_lp_load_tapeN`,
+  `Rlp_lp_load_windowN`, `mem_getN_tape`, `nth_window_tapeN`,
+  `lp_load_windowN_tape`.
 
 This is Track A (tickets A1/A2 and the start of the semantics
 migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
