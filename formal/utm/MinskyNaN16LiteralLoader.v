@@ -374,7 +374,7 @@ Proof.
   repeat split; try assumption.
   rewrite length_firstn, length_app.
   cbn [length repeat].
-  rewrite Nat.min_r by lia. reflexivity.
+  rewrite Nat.min_l by lia. reflexivity.
 Qed.
 
 Lemma Rlp_core_lp_load_tapeN :
