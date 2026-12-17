@@ -872,8 +872,10 @@ for llama.cpp, not for tcc2.
       `ncc_cpp_ops_gate`.  Pointer `dynamic_cast` runtime hierarchy checks
       are gated by `ncc_cpp_dyncast_gate`, `typeid` static/dynamic type
       tokens are gated by `ncc_cpp_typeid_gate`, and out-of-line/explicit
-      conversion operators are gated by `ncc_cpp_convop2_gate`, and implicit
-      conversion constructors are gated by `ncc_cpp_convctor_gate`.
+      conversion operators are gated by `ncc_cpp_convop2_gate`, implicit
+      conversion constructors are gated by `ncc_cpp_convctor_gate`, and
+      class-returning functions plus return/default-init conversion
+      constructors are gated by `ncc_cpp_convret_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1944,10 +1946,20 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       constructor; same-class copy constructors are distinguished by a trial
       parse; `explicit` constructors allow direct initialization but fail
       implicit conversions with `!C005D`; limits: reference parameters,
-      default member initializer constructors, brace copy-list elements,
-      method argument conversion, class-returning functions, temporary
+      brace copy-list elements, method argument conversion, temporary
       destructor cleanup and overload ranking remain; gated by
       `ncc_cpp_convctor_gate` (native x86-64).
+- [x] C++ class-returning functions and conversion returns/default-init:
+      file-scope class-returning function declarations/definitions are
+      distinguished from constructed global objects by parameter-list
+      lookahead; return statements use `I_RETSTRUCT` copies and apply
+      conversion constructors for class return types in free functions and
+      methods; class-typed default member initializers (`U u = 4;`) use
+      conversion constructors in user/implicit constructors and globals;
+      returned class rvalues support member calls; explicit conversion
+      constructors are rejected in returns/default-initializers with
+      `!C005D`; limits: user copy-constructor elision nuances on returns and
+      union returns remain; gated by `ncc_cpp_convret_gate` (native x86-64).
 - [x] C++ typeid runtime type identification: contextual `typeid(Type)` and
       `typeid(expr)` produce comparable internal type tokens; polymorphic
       class glvalues load the dynamic class type id from the object vtable id
@@ -2023,7 +2035,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, reference dynamic_cast and the `std::type_info` API,
-      remaining conversion-constructor contexts (reference params, default
-      member initializers, brace lists, method arguments, class returns,
-      temporary cleanup, overload ranking), move special members, templates,
-      STL subset and the conformance suite.
+      remaining conversion-constructor contexts (reference params, brace
+      lists, method arguments, temporary cleanup, overload ranking), move
+      special members, templates, STL subset and the conformance suite.

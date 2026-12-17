@@ -1523,6 +1523,7 @@
 .equ W_CC_WORDS     0xF0FCE  ; conversion source value word count
 .equ W_CC_I         0xF0FCF  ; conversion scratch word index
 .equ W_CTOR_IMPLICIT 0xF0FD0 ; implicit-only constructor lookup filter
+.equ W_DI_TRIAL    0xF0FD1  ; default member initializer trial expression type
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1585,6 +1586,7 @@
 .equ NCC_TIDSAVE 2094200    ; parser snapshot around typeid type-id lookahead
 .equ NCC_SISAVE  2094400    ; parser/IR/frame snapshot around class copy-init trial
 .equ NCC_CCARG   2094600    ; argument-type slot for conversion-ctor lookup
+.equ NCC_DISAVE  2094700    ; parser/IR/frame snapshot around default-init trial
 .equ NCC_CDSNAP0 2096200    ; ctor mem-initializer list-start snapshot
 .equ NCC_CDSNAP  2096400    ; ctor base-initializer snapshots (16 x 200 words)
 .equ NCC_BSEEN   2099700    ; ctor explicit-base-index seen flags (16 words)
@@ -19758,6 +19760,49 @@ CALL @p_ctor_args_emit
 ST r0,r0,#W_CTOR_BRACE
 JMP @eds_after_emit
 eds_class_copy:
+; Trial-parse the initializer expression to classify same-class copy
+; construction versus a conversion-constructor initializer.
+LA r1,#NCC_DISAVE
+CALL @snap_save
+LA r3,#NCC_DISAVE
+LD r1,r0,#W_IRPC
+ST r1,r3,149
+LD r1,r0,#W_LOCALB
+ST r1,r3,150
+LD r1,r0,#W_GLOBP
+ST r1,r3,151
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_ETYPE
+ST r1,r0,#W_DI_TRIAL
+LA r1,#NCC_DISAVE
+CALL @snap_restore
+LA r3,#NCC_DISAVE
+LD r1,r3,149
+ST r1,r0,#W_IRPC
+LD r1,r3,150
+ST r1,r0,#W_LOCALB
+LD r1,r3,151
+ST r1,r0,#W_GLOBP
+LD r1,r0,#W_DI_TRIAL
+LD r2,r0,#W_DI_MEMTY
+CMP r1,r2
+JMP[EQ] @eds_class_same
+; different type: drop the high address word, convert the RHS through a
+; conversion constructor, and store the resulting class value.
+LA r1,#I_POP
+CALL @ir_op
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_DI_MEMTY
+CALL @px_cast_stack
+ST r0,r0,#W_LBIT
+LD r1,r0,#W_DI_MEMTY
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+JMP @eds_after_emit
+eds_class_same:
 ; copy-initialize the class member from an existing object expression
 LD r1,r0,#W_DI_MEMTY
 CALL @copy_ctor_lookup
@@ -19832,8 +19877,15 @@ LD r1,r0,#W_DI_SSTRUCT
 ST r1,r0,#W_STRUCTID
 LD r1,r0,#W_DI_SCURTHIS
 ST r1,r0,#W_CURTHIS
+; Keep temporaries allocated while replaying default member initializers in
+; the current function's frame; only restore the saved local base outside a
+; function (file-scope/global emission).
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[NE] @eds_keep_localb
 LD r1,r0,#W_DI_SLOCALB
 ST r1,r0,#W_LOCALB
+eds_keep_localb:
 LD r1,r0,#W_DI_SSCOPE
 ST r1,r0,#W_SCOPEID
 LA r1,#NCC_DI_SAVE
@@ -29499,6 +29551,19 @@ ST r1,r0,#W_ETYPE
 JMP @pret_go
 pret_val_norm:
 CALL @p_emit_rv
+; class return type: apply a conversion constructor for non-class values
+LD r1,r0,#W_FUNCRET
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pret_no_cconv
+LD r1,r0,#W_ETYPE
+LD r2,r0,#W_FUNCRET
+CMP r1,r2
+JMP[EQ] @pret_no_cconv
+LD r1,r0,#W_FUNCRET
+CALL @px_cast_stack
+pret_no_cconv:
 LD r1,r0,#W_FUNCRET
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
@@ -29997,6 +30062,52 @@ MOVI r2,#P_LPAREN
 CMP r1,r2
 JMP[EQ] @pde_maybe_ctor
 JMP @pde_var
+; pde_class_func_p: current token is a declarator name and its lookahead is
+; '(' -> 1 when the parenthesized tokens look like a function parameter list
+; (empty list or starting with a type specifier/type name), 0 when they look
+; like constructor arguments for a global object.
+pde_class_func_p:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_lex_save
+CALL @p_adv
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcfp_not_rparen
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[EQ] @pcfp_yes
+pcfp_not_rparen:
+LA r1,#W_TKA
+CALL @p_tok_is_type
+CMP r1,r0
+JMP[EQ] @pcfp_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcfp_yes
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @pcfp_no
+JMP @pcfp_yes
+pcfp_yes:
+MOVI r1,1
+JMP @pcfp_restore
+pcfp_no:
+MOVI r1,0
+pcfp_restore:
+ST r1,r0,#L_TMP0
+CALL @p_lex_restore
+LD r1,r0,#L_TMP0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 pde_maybe_ctor:
 ; Class name(args); declares a constructed global object when the type has
 ; a constructor; otherwise fall through to a function declaration.
@@ -30004,6 +30115,11 @@ LD r1,r0,#W_TY_ID
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
+JMP[NE] @pde_func
+; distinguish a class-returning function declaration/definition from a
+; constructed global object by inspecting the first token inside '('.
+CALL @pde_class_func_p
+CMP r1,r0
 JMP[NE] @pde_func
 LD r1,r0,#W_TY_ID
 MOVI r2,0

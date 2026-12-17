@@ -193,11 +193,21 @@ order for the rest of the P1 C++17 track.
   ABI; copy-constructor lookup distinguishes same-class copy construction
   from conversion-constructor initialization.  `explicit` constructors still
   work in direct initialization and fail implicit conversions with `!C005D`.
-  Limits: conversion constructors with reference parameters, default member
-  initializer conversion constructors, aggregate/brace copy-list
-  initialization, method argument conversion, class-returning functions
-  (parsed as object declarations), temporary destructor cleanup, chained
-  conversions and conversion-aware overload ranking remain.
+  Limits: conversion constructors with reference parameters, aggregate/brace
+  copy-list initialization, method argument conversion, temporary destructor
+  cleanup, chained conversions and conversion-aware overload ranking remain.
+
+- **Class-returning functions and return/default-init conversions**
+  (`tools/ncc_cpp_convret_gate.sh`): file-scope class-returning
+  declarations/definitions are distinguished from constructed global objects
+  by parameter-list lookahead, and return statements return class values
+  through `I_RETSTRUCT` copies, applying conversion constructors when a
+  non-class expression is returned from a class-returning free function or
+  method.  Class-typed default member initializers such as `U u = 4;` use
+  conversion constructors in explicit and implicit constructors (including
+  globals) while rejecting explicit constructors with `!C005D`; returned
+  rvalues support member calls.  Limits: user-defined copy-constructor
+  elision semantics on returned class objects and returning unions remain.
 
 - **Runtime type identification (`typeid`)** (`tools/ncc_cpp_typeid_gate.sh`):
   contextual `typeid(Type)` and `typeid(expr)` expressions produce an
@@ -361,7 +371,9 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: move special members, polymorphic/virtual multiple
    inheritance, full RTTI (`dynamic_cast` references, `std::type_info` API)
-   and the remaining conversion-constructor contexts listed above.
+   and the remaining conversion-constructor contexts (reference parameters,
+   aggregate/brace lists, method arguments, temporary cleanup, overload
+   ranking).
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
