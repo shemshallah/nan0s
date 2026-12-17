@@ -1439,6 +1439,56 @@
 .equ W_CBI_RES       0xF0F75  ; ctor base-item detection result
 .equ W_CBI_DEPTH     0xF0F76  ; ctor skip-group nesting depth
 .equ W_CBI_FOUND     0xF0F77  ; ctor base-init scan found flag
+.equ W_BTMP_N       0xF0F80  ; parsed direct base count for current class
+.equ W_BASEP        0xF0F81  ; persistent base record arena pointer
+.equ W_BASE_FIRSTACC 0xF0F82 ; first direct base access specifier
+.equ W_BL_I         0xF0F83  ; base layout loop index
+.equ W_BL_REC       0xF0F84  ; base layout record address
+.equ W_BL_ATY       0xF0F85  ; base layout base type
+.equ W_BL_ALIGN     0xF0F86  ; base layout base alignment
+.equ W_BL_HDR       0xF0F87  ; base layout persistent header
+.equ W_MS_LOOKUP    0xF0F88  ; member search original lookup class
+.equ W_MS_COUNT     0xF0F89  ; member search match count
+.equ W_MS_OFF       0xF0F8A  ; member search match offset
+.equ W_MS_TY        0xF0F8B  ; member search match type
+.equ W_MS_BITS      0xF0F8C  ; member search match bit flags
+.equ W_MS_MIDX      0xF0F8D  ; member search match member index
+.equ W_MTS_COUNT    0xF0F8E  ; method search match count
+.equ W_CVO_TGT      0xF0F8F  ; conversion offset target type
+.equ W_CVO_SRC      0xF0F90  ; conversion offset source type
+.equ W_CVO_OFF      0xF0F91  ; conversion offset result
+.equ W_MT_ADJ       0xF0F92  ; method-call this adjustment offset
+.equ W_BH_CLS       0xF0F93  ; base helper class argument
+.equ W_BH_IDX       0xF0F94  ; base helper index argument
+.equ W_BH_HDR       0xF0F95  ; base helper header pointer
+.equ W_CVO_TB       0xF0F96  ; conversion offset target referent class
+.equ W_CVO_SB       0xF0F97  ; conversion offset source referent class
+.equ W_PAO_OFF      0xF0F98  ; pair add-offset helper value
+.equ W_EA_BT        0xF0F99  ; effective access recursive base type
+.equ W_MST_SYM       0xF0F9A  ; member search current member symbol
+.equ W_MST_OFF       0xF0F9B  ; member search current member offset
+.equ W_MST_TY        0xF0F9C  ; member search current member type
+.equ W_MST_FLAGS     0xF0F9D  ; member search current member flags
+.equ W_MTS_SYM       0xF0F9E  ; method search current symbol
+.equ W_MTS_RET       0xF0F9F  ; method search current return type
+.equ W_MTS_STATIC    0xF0FA0  ; method search current static flag
+.equ W_RI_OFF        0xF0FA1  ; reference-init base conversion offset
+.equ W_BT_I         0xF0FA2  ; base construction loop index
+.equ W_BT_REC       0xF0FA3  ; base construction record address
+.equ W_BT_BT        0xF0FA4  ; base construction base type
+.equ W_BT_OFF       0xF0FA5  ; base construction base offset
+.equ W_EIO_BT       0xF0FA6  ; implicit object construction base type
+.equ W_EIO_TOFF     0xF0FA7  ; implicit object construction total offset
+.equ W_DB_TY        0xF0FA8  ; base destructor class type
+.equ W_DB_OFF       0xF0FA9  ; base destructor total offset
+.equ W_GB_BT        0xF0FAA  ; global base teardown base type
+.equ W_GB_ADDR      0xF0FAB  ; global base teardown base address
+.equ W_CBI_IDX      0xF0FAC  ; ctor base item matching index
+.equ W_CBI_J        0xF0FAD  ; ctor base initializer loop index
+.equ W_CBI_BT       0xF0FAE  ; ctor base initializer base type
+.equ W_CBI_OFF      0xF0FAF  ; ctor base initializer base offset
+.equ W_ONE_BT       0xF0FB0  ; one-base construct helper base type
+.equ W_ONE_OFF      0xF0FB1  ; one-base construct helper base offset
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1498,7 +1548,11 @@
 .equ NCC_TOKSAVE 2031000    ; saved token across synthesized method lookup
 .equ NCC_SDTOK   2095000    ; saved token around synthetic destructor emission
 .equ NCC_CDSNAP0 2096200    ; ctor mem-initializer list-start snapshot
-.equ NCC_CDSNAP  2096400    ; ctor explicit base-initializer snapshot
+.equ NCC_CDSNAP  2096400    ; ctor base-initializer snapshots (16 x 200 words)
+.equ NCC_BSEEN   2099700    ; ctor explicit-base-index seen flags (16 words)
+.equ NCC_BASEPTR  2600000    ; per-type base record header pointer table
+.equ NCC_BTMP     2604300    ; temporary direct base list (16 x 4 words)
+.equ NCC_BASEARENA 2605000   ; persistent base records arena
 .equ W_MT_TYID   0xF0B11    ; class type id used for a method name
 .equ W_MT_TXT    0xF0B12    ; method-name text pointer
 .equ W_MT_LEN    0xF0B13    ; method-name length
@@ -2408,6 +2462,8 @@ ST r0,r0,#W_VCLS_N
 ST r0,r0,#W_VIRT_DECL
 ST r0,r0,#W_ALLOW_ABSTRACT
 ST r0,r0,#W_MSG_SKIPRET
+LA r1,#NCC_BASEARENA
+ST r1,r0,#W_BASEP
 LA r1,#C_GLOB
 ST r1,r0,#W_GLOBP
 LA r1,#C_RODATA
@@ -7346,8 +7402,10 @@ ST r1,r0,#W_STRUCTKIND
 ST r0,r0,#W_STRUCTID
 ST r0,r0,#W_STAG
 ST r0,r0,#W_BASE_TYPE
+ST r0,r0,#W_BTMP_N
 LD r1,r0,#W_TMPCLASS
 ST r1,r0,#W_BASE_ACCESS
+ST r1,r0,#W_BASE_FIRSTACC
 CALL @p_adv
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -7361,7 +7419,7 @@ LD r1,r1,#SY_TYPE
 ST r1,r0,#W_STRUCTID
 CALL @p_adv
 pss_tag_done:
-; optional single base-clause: ": [public|private|protected] Base"
+; optional base-clause: ": [access] Base [, [access] Base]*"
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -7371,6 +7429,9 @@ MOVI r2,#P_COLON
 CMP r1,r2
 JMP[NE] @pss_no_base_clause
 CALL @p_adv
+pss_base_l:
+LD r1,r0,#W_TMPCLASS
+ST r1,r0,#W_BASE_ACCESS
 LD r1,r0,#W_TKA
 MOVI r2,#K_KEYWORD
 CMP r1,r2
@@ -7384,7 +7445,7 @@ CMP r1,r3
 JMP[EQ] @pss_base_priv
 MOVI r3,#KW_PROTECTED
 CMP r1,r3
-JMP[NE] @pss_base_ty
+JMP[NE] @pss_base_bad
 MOVI r2,2
 ST r2,r0,#W_BASE_ACCESS
 CALL @p_adv
@@ -7411,7 +7472,24 @@ CMP r1,r2
 JMP[EQ] @pss_base_bad
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
+; append temporary base record [type, access, offset, 0]
+LD r2,r0,#W_BTMP_N
+SHL r3,r2,2
+LA r4,#NCC_BTMP
+ADD r4,r4,r3
+ST r1,r4,0
+LD r3,r0,#W_BASE_ACCESS
+ST r3,r4,1
+ST r0,r4,2
+ST r0,r4,3
+; remember the first base in legacy globals
+CMP r2,r0
+JMP[NE] @pss_base_notfirst
 ST r1,r0,#W_BASE_TYPE
+ST r3,r0,#W_BASE_FIRSTACC
+pss_base_notfirst:
+ADD r2,r2,r13
+ST r2,r0,#W_BTMP_N
 CALL @p_adv
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -7421,6 +7499,8 @@ LD r1,r0,#W_TKA+1
 MOVI r2,#P_COMMA
 CMP r1,r2
 JMP[NE] @pss_no_base_clause
+CALL @p_adv
+JMP @pss_base_l
 pss_base_bad:
 MOVI r1,23
 CALL @p_err
@@ -7494,29 +7574,133 @@ ST r0,r1,#TY_NMEM
 ST r0,r0,#W_SSIZE
 MOVI r2,1
 ST r2,r0,#W_SALIGN
-; single inheritance: base subobject at offset 0, derived members follow it
-LD r1,r0,#W_BASE_TYPE
+; direct bases: first base subobject at offset 0, additional bases follow
+; in declaration order (aligned), then derived members follow them
+LD r1,r0,#W_BTMP_N
 CMP r1,r0
 JMP[EQ] @pss_base_layout_done
+; clear any stale base table pointer for this class type
+LD r2,r0,#W_STRUCTID
+LA r3,#NCC_BASEPTR
+ADD r3,r3,r2
+ST r0,r3,0
+; first base at offset 0
+LA r4,#NCC_BTMP
+LD r1,r4,0
+ST r1,r0,#W_BASE_TYPE
+LD r3,r4,1
+ST r3,r0,#W_BASE_FIRSTACC
 LD r2,r0,#W_STRUCTID
 SHL r2,r2,3
 LA r3,#NCC_TYPEB
 ADD r2,r2,r3
-LD r1,r0,#W_BASE_TYPE
 ST r1,r2,#TY_BASE
-LD r1,r0,#W_BASE_ACCESS
-ST r1,r2,#TY_SIGN
+LD r3,r0,#W_BASE_FIRSTACC
+ST r3,r2,#TY_SIGN
+ST r0,r4,2
 LD r1,r0,#W_BASE_TYPE
 CALL @ty_size
 ST r1,r0,#W_SSIZE
 LD r1,r0,#W_BASE_TYPE
 CALL @ty_align
 ST r1,r0,#W_SALIGN
+; lay out remaining direct bases in declaration order
+MOVI r1,1
+ST r1,r0,#W_BL_I
+pss_base_ll:
+LD r1,r0,#W_BL_I
+LD r2,r0,#W_BTMP_N
+CMP r1,r2
+JMP[GE] @pss_base_alloc
+SHL r3,r1,2
+LA r4,#NCC_BTMP
+ADD r4,r4,r3
+ST r4,r0,#W_BL_REC
+LD r2,r4,0
+ST r2,r0,#W_BL_ATY
+LD r1,r0,#W_BL_ATY
+CALL @ty_align
+ST r1,r0,#W_BL_ALIGN
+LD r1,r0,#W_SSIZE
+LD r2,r0,#W_BL_ALIGN
+CALL @px_align_up
+LD r4,r0,#W_BL_REC
+ST r1,r4,2
+LD r2,r0,#W_BL_ATY
+CALL @ty_size
+LD r4,r0,#W_BL_REC
+LD r3,r4,2
+ADD r3,r3,r1
+ST r3,r0,#W_SSIZE
+LD r1,r0,#W_BL_ALIGN
+LD r2,r0,#W_SALIGN
+CMP r1,r2
+JMP[LE] @pss_base_lnext
+ST r1,r0,#W_SALIGN
+pss_base_lnext:
+LD r1,r0,#W_BL_I
+ADD r1,r1,r13
+ST r1,r0,#W_BL_I
+JMP @pss_base_ll
+pss_base_alloc:
+; allocate persistent base list [count, records...]
+LD r5,r0,#W_BASEP
+ST r5,r0,#W_BL_HDR
+LD r2,r0,#W_BTMP_N
+ST r2,r5,0
+LD r3,r0,#W_STRUCTID
+LA r4,#NCC_BASEPTR
+ADD r4,r4,r3
+ST r5,r4,0
+ADDI r1,r5,1
+LA r2,#NCC_BTMP
+LD r3,r0,#W_BTMP_N
+SHL r3,r3,2
+BCOPY r1,r2,r3
+LD r3,r0,#W_BTMP_N
+SHL r3,r3,2
+ADD r3,r3,r13
+LD r5,r0,#W_BL_HDR
+ADD r5,r5,r3
+ST r5,r0,#W_BASEP
 pss_base_layout_done:
 ; polymorphic class layout: reserve a vptr-word (vtable id) slot at offset 0
 ; for a virtual root, or share the polymorphic base's vptr offset.  A
 ; virtual class with a non-polymorphic base places its vptr after the base
 ; subobject (base remains at offset 0) and stores its offset in metadata.
+; Multiple-base classes are currently restricted to non-polymorphic bases.
+LD r1,r0,#W_BTMP_N
+MOVI r2,1
+CMP r1,r2
+JMP[LE] @pss_virt_single
+LD r1,r0,#W_STRUCTKIND
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pss_virt_done
+CALL @class_scan_virtual
+CMP r1,r0
+JMP[NE] @pss_virt_multi_bad
+ST r0,r0,#W_BL_I
+pss_virt_multi_l:
+LD r1,r0,#W_BL_I
+LD r2,r0,#W_BTMP_N
+CMP r1,r2
+JMP[GE] @pss_virt_done
+SHL r3,r1,2
+LA r4,#NCC_BTMP
+ADD r4,r4,r3
+LD r1,r4,0
+CALL @virt_entry_find
+CMP r1,r0
+JMP[NE] @pss_virt_multi_bad
+LD r1,r0,#W_BL_I
+ADD r1,r1,r13
+ST r1,r0,#W_BL_I
+JMP @pss_virt_multi_l
+pss_virt_multi_bad:
+MOVI r1,92
+CALL @p_err
+pss_virt_single:
 LD r1,r0,#W_STRUCTKIND
 MOVI r2,#TY_STRUCT
 CMP r1,r2
@@ -8387,113 +8571,99 @@ mr_d:
 RET
 
 
-p_member_lookup:
+; member_search: recursive direct/indirect member lookup over the base
+; graph. r1=class type, r2=byte offset of this class subobject from the
+; original lookup object. Accumulates matches into W_MS_* globals.
+member_search:
 ST r15,r14,0
 ADD r14,r14,r13
-ST r1,r0,#W_TY_ID
-ST r1,r0,#W_ML_TY
-ST r1,r0,#W_ML_SCAN
-CALL @ty_addr
-LD r3,r1,#TY_MEM
-ST r3,r0,#W_TY_MEM
-LD r4,r1,#TY_NMEM
-ST r4,r0,#W_TY_COUNT
-ST r0,r0,#W_TY_BASE
-pml_l:
-LD r1,r0,#W_TY_BASE
-LD r2,r0,#W_TY_COUNT
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -6 r15, -5 class, -4 baseoff, -3 mem, -2 nmem, -1 index
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[GE] @pml_nf
-LD r3,r0,#W_TY_MEM
-SHL r4,r1,2
-ADD r3,r3,r4
+JMP[NE] @ms_d
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ADDI r3,r14,-3
+ST r2,r3,0
+LD r2,r1,#TY_NMEM
+ADDI r3,r14,-2
+ST r2,r3,0
+ADDI r3,r14,-1
+ST r0,r3,0
+ms_loop:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CMP r1,r2
+JMP[GE] @ms_bases
+ADDI r3,r14,-3
+LD r6,r3,0
+SHL r2,r1,2
+ADD r6,r6,r2
+LD r1,r6,0
+ST r1,r0,#W_MST_SYM
+LD r1,r6,1
+ST r1,r0,#W_MST_OFF
+LD r1,r6,2
+ST r1,r0,#W_MST_TY
+LD r1,r6,3
+ST r1,r0,#W_MST_FLAGS
+LA r2,0x80000000
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[EQ] @ms_named
+; anonymous member: recurse with accumulated offset
+LD r1,r0,#W_MST_TY
+LD r2,r0,#W_MST_OFF
+ADDI r3,r14,-4
 LD r4,r3,0
-ST r4,r0,#W_TY_TMP
-LD r5,r3,1
-ST r5,r0,#W_TY_RET
-LD r5,r3,2
-ST r5,r0,#W_TY_KIND
-LD r6,r3,3
-LA r7,0x80000000
-CMP r6,r7
-JMP[NE] @pml_named
-; anonymous member: recursively search its type and add its offset
-LD r1,r3,2
-ST r1,r0,#W_ANON_TY
-LD r1,r3,1
-ST r1,r0,#W_ANON_OFF
-LD r1,r0,#W_TY_MEM
-ST r1,r14,0
-ADD r14,r14,r13
-LD r1,r0,#W_TY_COUNT
-ST r1,r14,0
-ADD r14,r14,r13
-LD r1,r0,#W_TY_BASE
-ST r1,r14,0
-ADD r14,r14,r13
-LD r1,r0,#W_ML_SOFT
-ST r1,r14,0
-ADD r14,r14,r13
-LD r1,r0,#W_ML_TY
-ST r1,r14,0
-ADD r14,r14,r13
-LD r1,r0,#W_ML_SCAN
-ST r1,r14,0
-ADD r14,r14,r13
-MOVI r1,1
-ST r1,r0,#W_ML_SOFT
-LD r1,r0,#W_ANON_TY
-CALL @p_member_lookup
-SUB r14,r14,r13
-LD r2,r14,0
-ST r2,r0,#W_ML_SCAN
-SUB r14,r14,r13
-LD r1,r14,0
-ST r1,r0,#W_ML_TY
-SUB r14,r14,r13
-LD r1,r14,0
-ST r1,r0,#W_ML_SOFT
-SUB r14,r14,r13
-LD r1,r14,0
-ST r1,r0,#W_TY_BASE
-SUB r14,r14,r13
-LD r1,r14,0
-ST r1,r0,#W_TY_COUNT
-SUB r14,r14,r13
-LD r1,r14,0
-ST r1,r0,#W_TY_MEM
-CMP r2,r0
-JMP[EQ] @pml_next
-LD r3,r0,#W_ANON_OFF
-ADD r1,r1,r3
-JMP @pml_d
-pml_named:
-LD r1,r0,#W_TY_TMP
+ADD r2,r2,r4
+CALL @member_search
+JMP @ms_next
+ms_named:
+LD r1,r0,#W_MST_SYM
 CALL @sym_entry
 LD r2,r1,#SY_HASH
 LD r3,r0,#W_TKA+2
 CMP r2,r3
-JMP[NE] @pml_next
+JMP[NE] @ms_next
 LD r2,r1,#SY_LEN
 LD r3,r0,#W_TKA+3
 CMP r2,r3
-JMP[NE] @pml_next
+JMP[NE] @ms_next
 LA r2,#W_TKA+#TK_TEXT
 LD r3,r0,#W_TKA+3
 CALL @sym_name_eq
 CMP r1,r0
-JMP[EQ] @pml_next
+JMP[EQ] @ms_next
 ; access control: compose base inheritance specifiers with member access
-LD r1,r0,#W_TY_TMP
+LD r1,r0,#W_MST_SYM
 CALL @sym_entry
 LD r3,r1,#SY_CLS
-LD r1,r0,#W_ML_TY
-LD r2,r0,#W_ML_SCAN
+LD r1,r0,#W_MS_LOOKUP
+ADDI r2,r14,-5
+LD r2,r2,0
 CALL @effective_member_access
 ST r1,r0,#W_EA_PACK
 SHR r2,r1,24
 CMP r2,r0
-JMP[EQ] @pml_acc_ok
+JMP[EQ] @ms_acc_ok
 ST r2,r0,#W_EA_LVL
 LA r3,0xFFFFFF
 BOOL.8 r1,r1,r3
@@ -8501,66 +8671,129 @@ ST r1,r0,#W_EA_OWN
 LD r2,r0,#W_CURTHIS
 LD r3,r0,#W_EA_OWN
 CMP r2,r3
-JMP[EQ] @pml_acc_ok
+JMP[EQ] @ms_acc_ok
 LD r1,r0,#W_EA_OWN
 CALL @friend_allowed
 CMP r1,r0
-JMP[NE] @pml_acc_ok
+JMP[NE] @ms_acc_ok
 LD r1,r0,#W_EA_LVL
 MOVI r2,2
 CMP r1,r2
-JMP[NE] @pml_acc_bad
+JMP[NE] @ms_acc_bad
 LD r1,r0,#W_CURTHIS
 LD r2,r0,#W_EA_OWN
 CALL @class_derives_from
 CMP r1,r0
-JMP[NE] @pml_acc_ok
-pml_acc_bad:
+JMP[NE] @ms_acc_ok
+ms_acc_bad:
 MOVI r1,88
 CALL @p_err
-pml_acc_ok:
-LD r5,r0,#W_TY_BASE
-ST r5,r0,#W_MEMIDX
-LD r1,r0,#W_TY_MEM
-LD r2,r0,#W_TY_BASE
-SHL r2,r2,2
+ms_acc_ok:
+LD r1,r0,#W_MS_COUNT
+CMP r1,r0
+JMP[NE] @ms_count
+ADDI r3,r14,-4
+LD r1,r3,0
+LD r2,r0,#W_MST_OFF
 ADD r1,r1,r2
-LD r1,r1,3
+ST r1,r0,#W_MS_OFF
+LD r1,r0,#W_MST_TY
+ST r1,r0,#W_MS_TY
+LD r1,r0,#W_MST_FLAGS
 LA r2,0xDFFFFFFF
 BOOL.8 r1,r1,r2
+ST r1,r0,#W_MS_BITS
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_MS_MIDX
+ms_count:
+LD r1,r0,#W_MS_COUNT
+ADD r1,r1,r13
+ST r1,r0,#W_MS_COUNT
+ms_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @ms_loop
+ms_bases:
+ADDI r3,r14,-1
+ST r0,r3,0
+ms_base_l:
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @base_count
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r1
+JMP[GE] @ms_d
+ADDI r3,r14,-5
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @ms_d
+ADD r6,r1,r0
+LD r1,r6,0
+ST r1,r0,#W_MST_TY
+LD r2,r6,2
+ADDI r3,r14,-4
+LD r3,r3,0
+ADD r2,r2,r3
+LD r1,r0,#W_MST_TY
+CALL @member_search
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @ms_base_l
+ms_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_member_lookup: r1=class type, current token = member name ->
+; r1=byte offset, r2=member type; sets W_MEMBIT/W_MEMIDX; consumes token.
+p_member_lookup:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MS_LOOKUP
+ST r1,r0,#W_ML_TY
+ST r1,r0,#W_ML_SCAN
+ST r0,r0,#W_MS_COUNT
+ST r0,r0,#W_MS_OFF
+ST r0,r0,#W_MS_TY
+ST r0,r0,#W_MS_BITS
+ST r0,r0,#W_MS_MIDX
+MOVI r2,0
+CALL @member_search
+LD r1,r0,#W_MS_COUNT
+CMP r1,r0
+JMP[EQ] @pml_nf_real
+MOVI r2,1
+CMP r1,r2
+JMP[GT] @pml_ambig
+LD r1,r0,#W_MS_BITS
 ST r1,r0,#W_MEMBIT
-LD r1,r0,#W_TY_RET
-LD r2,r0,#W_TY_KIND
+LD r1,r0,#W_MS_MIDX
+ST r1,r0,#W_MEMIDX
+LD r1,r0,#W_MS_OFF
+LD r2,r0,#W_MS_TY
 ST r1,r0,#W_TY_TMP
 ST r2,r0,#W_TY_RET
 CALL @p_adv
 LD r1,r0,#W_TY_TMP
 LD r2,r0,#W_TY_RET
 JMP @pml_d
-pml_next:
-LD r1,r0,#W_TY_BASE
-ADD r1,r1,r13
-ST r1,r0,#W_TY_BASE
-JMP @pml_l
-pml_nf:
-; if the current class has a base class, continue lookup there (offset 0)
-LD r1,r0,#W_ML_SCAN
-CALL @ty_kind
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[NE] @pml_nf_real
-LD r1,r0,#W_ML_SCAN
-CALL @ty_base
-CMP r1,r0
-JMP[EQ] @pml_nf_real
-ST r1,r0,#W_ML_SCAN
-CALL @ty_addr
-LD r3,r1,#TY_MEM
-ST r3,r0,#W_TY_MEM
-LD r4,r1,#TY_NMEM
-ST r4,r0,#W_TY_COUNT
-ST r0,r0,#W_TY_BASE
-JMP @pml_l
+pml_ambig:
+MOVI r1,91
+CALL @p_err
 pml_nf_real:
 LD r1,r0,#W_ML_SOFT
 CMP r1,r0
@@ -8574,7 +8807,6 @@ pml_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
-
 ; ================================================================== SYMBOLS
 ; sym_name_eq: r1=entry word address, r2=token text word addr, r3=len
 sym_name_eq:
@@ -12904,6 +13136,10 @@ ST r1,r0,#W_TY_ID
 LD r2,r0,#W_ETYPE
 CALL @base_conv_check
 LD r1,r0,#W_TY_ID
+LD r2,r0,#W_ETYPE
+CALL @base_conv_offset
+CALL @emit_pair_add_offset
+LD r1,r0,#W_TY_ID
 CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
@@ -13713,6 +13949,10 @@ LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 pp_arg_ref_pair:
+LD r1,r0,#W_TLL
+LD r2,r0,#W_LTYPE
+CALL @base_conv_offset
+CALL @emit_pair_add_offset
 LD r1,r0,#W_TLL
 CALL @ty_base
 CALL @ty_ptr
@@ -16420,6 +16660,240 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; base_hdr: r1=class type -> r1=persistent direct base header ptr or 0
+base_hdr:
+LA r2,#NCC_BASEPTR
+ADD r2,r2,r1
+LD r1,r2,0
+RET
+
+; base_count: r1=class type -> r1=direct base count (0 for non-classes)
+base_count:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_BH_CLS
+CALL @base_hdr
+CMP r1,r0
+JMP[NE] @bcnt_has
+MOVI r1,0
+JMP @bcnt_d
+bcnt_has:
+LD r1,r1,0
+bcnt_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; base_rec: r1=class type, r2=direct base index -> r1=record addr or 0.
+; Record fields: 0 base type, 1 access, 2 subobject byte offset, 3 unused.
+base_rec:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_BH_CLS
+ST r2,r0,#W_BH_IDX
+CALL @base_hdr
+ST r1,r0,#W_BH_HDR
+CMP r1,r0
+JMP[EQ] @brec_none
+LD r2,r1,0
+LD r3,r0,#W_BH_IDX
+CMP r3,r2
+JMP[GE] @brec_none
+SHL r3,r3,2
+ADD r1,r1,r3
+ADDI r1,r1,1
+JMP @brec_d
+brec_none:
+MOVI r1,0
+brec_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_base_offset: r1=derived class, r2=target base class -> r1=byte
+; offset of target within derived (0 for equal) or -1 when not a base.
+class_base_offset:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -6 r15, -5 cur, -4 tgt, -3 count, -2 idx, -1 rec
+ADDI r3,r14,-5
+LD r1,r3,0
+ADDI r3,r14,-4
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @cbo_chk
+MOVI r1,0
+JMP @cbo_ret
+cbo_chk:
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @cbo_none
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @base_count
+ADDI r3,r14,-3
+ST r1,r3,0
+cbo_loop:
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CMP r1,r2
+JMP[GE] @cbo_none
+ADDI r3,r14,-5
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @cbo_none
+ADDI r3,r14,-1
+ST r1,r3,0
+LD r1,r1,0
+ADDI r3,r14,-4
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @cbo_recurse
+ADDI r3,r14,-1
+LD r6,r3,0
+LD r1,r6,2
+JMP @cbo_ret
+cbo_recurse:
+ADDI r3,r14,-1
+LD r6,r3,0
+LD r1,r6,0
+ADDI r3,r14,-4
+LD r2,r3,0
+CALL @class_base_offset
+CMPS r1,r0
+JMP[LT] @cbo_next
+ADDI r3,r14,-1
+LD r6,r3,0
+LD r2,r6,2
+ADD r1,r1,r2
+JMP @cbo_ret
+cbo_next:
+ADDI r3,r14,-2
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @cbo_loop
+cbo_none:
+LA r1,0xFFFFFFFF
+cbo_ret:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; base_conv_offset: r1=target type, r2=source type -> r1=byte offset for a
+; derived-to-base pointer/reference conversion (0 when not a base conversion)
+base_conv_offset:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CVO_TGT
+ST r2,r0,#W_CVO_SRC
+ST r0,r0,#W_CVO_OFF
+LD r1,r0,#W_CVO_TGT
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @cvo_ptr
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @cvo_ref
+JMP @cvo_d
+cvo_ptr:
+LD r1,r0,#W_CVO_TGT
+CALL @ty_base
+ST r1,r0,#W_CVO_TB
+LD r1,r0,#W_CVO_SRC
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @cvo_d
+LD r1,r0,#W_CVO_SRC
+CALL @ty_base
+ST r1,r0,#W_CVO_SB
+JMP @cvo_cmp
+cvo_ref:
+LD r1,r0,#W_CVO_TGT
+CALL @ty_base
+ST r1,r0,#W_CVO_TB
+LD r1,r0,#W_CVO_SRC
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @cvo_ref_self
+LD r1,r0,#W_CVO_SRC
+CALL @ty_base
+ST r1,r0,#W_CVO_SB
+JMP @cvo_cmp
+cvo_ref_self:
+LD r1,r0,#W_CVO_SRC
+ST r1,r0,#W_CVO_SB
+cvo_cmp:
+LD r1,r0,#W_CVO_TB
+CMP r1,r0
+JMP[EQ] @cvo_d
+LD r1,r0,#W_CVO_SB
+CMP r1,r0
+JMP[EQ] @cvo_d
+LD r1,r0,#W_CVO_TB
+LD r2,r0,#W_CVO_SB
+CMP r1,r2
+JMP[EQ] @cvo_d
+LD r1,r0,#W_CVO_SB
+LD r2,r0,#W_CVO_TB
+CALL @class_base_offset
+CMPS r1,r0
+JMP[LT] @cvo_d
+ST r1,r0,#W_CVO_OFF
+cvo_d:
+LD r1,r0,#W_CVO_OFF
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_pair_add_offset: r1=byte offset; add to the low word of the pointer/
+; reference pair on top of the eval stack (no-op when offset is 0)
+emit_pair_add_offset:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_PAO_OFF
+CMP r1,r0
+JMP[EQ] @epao_d
+LA r1,#I_PUSH
+LD r2,r0,#W_PAO_OFF
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_LLOP
+MOVI r2,#BIN_ADD
+CALL @ir_emit
+epao_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; effective_member_access: r1=lookup class L, r2=declaring class C,
 ; r3=original member access (0 public, 1 private, 2 protected) ->
 ; r1=packed ((level << 24) | owner class type).  Composes the base access
@@ -16434,41 +16908,69 @@ ST r2,r14,0
 ADD r14,r14,r13
 ST r3,r14,0
 ADD r14,r14,r13
-ADDI r3,r14,-3
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -5 r15, -4 L, -3 C, -2 access, -1 base index
+ADDI r3,r14,-4
 LD r1,r3,0
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 LD r2,r3,0
 CMP r1,r2
 JMP[NE] @ema_recurse
 ; base case: original access, owner declaring class
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r1,r3,0
 SHL r1,r1,24
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 LD r2,r3,0
 LA r3,0xFFFFFF
 BOOL.8 r2,r2,r3
 BOOL.14 r1,r1,r2
 JMP @ema_d
 ema_recurse:
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
-CALL @ty_base
-ADDI r3,r14,-2
-LD r2,r3,0
+CALL @base_count
 ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r1
+JMP[GE] @ema_notfound
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @ema_notfound
+LD r1,r1,0
+ST r1,r0,#W_EA_BT
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @class_derives_from
+CMP r1,r0
+JMP[EQ] @ema_next
+; recurse through the matching base branch
+LD r1,r0,#W_EA_BT
+ADDI r3,r14,-3
+LD r2,r3,0
+ADDI r3,r14,-2
 LD r3,r3,0
 CALL @effective_member_access
 ST r1,r0,#W_EA_PACK
+; edge access is the access specifier of L's direct base record
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @base_rec
+LD r1,r1,1
+ST r1,r0,#W_EA_EDGE
+LD r1,r0,#W_EA_PACK
 SHR r2,r1,24
 ST r2,r0,#W_EA_LVL
 LA r3,0xFFFFFF
 BOOL.8 r1,r1,r3
 ST r1,r0,#W_EA_OWN
-ADDI r3,r14,-3
-LD r1,r3,0
-CALL @ty_sign
-ST r1,r0,#W_EA_EDGE
 LD r1,r0,#W_EA_LVL
 CMP r1,r0
 JMP[NE] @ema_notpub
@@ -16478,13 +16980,13 @@ CMP r2,r0
 JMP[NE] @ema_edge_restrict
 MOVI r1,0
 ST r1,r0,#W_EA_LVL
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
 ST r1,r0,#W_EA_OWN
 JMP @ema_pack
 ema_edge_restrict:
 ST r2,r0,#W_EA_LVL
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
 ST r1,r0,#W_EA_OWN
 JMP @ema_pack
@@ -16502,7 +17004,7 @@ CMP r2,r1
 JMP[EQ] @ema_pack
 MOVI r1,1
 ST r1,r0,#W_EA_LVL
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
 ST r1,r0,#W_EA_OWN
 ema_pack:
@@ -16510,7 +17012,24 @@ LD r1,r0,#W_EA_LVL
 SHL r1,r1,24
 LD r2,r0,#W_EA_OWN
 BOOL.14 r1,r1,r2
+JMP @ema_d
+ema_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @ema_recurse
+ema_notfound:
+ADDI r3,r14,-2
+LD r1,r3,0
+SHL r1,r1,24
+ADDI r3,r14,-4
+LD r2,r3,0
+LA r3,0xFFFFFF
+BOOL.8 r2,r2,r3
+BOOL.14 r1,r1,r2
 ema_d:
+SUB r14,r14,r13
 SUB r14,r14,r13
 SUB r14,r14,r13
 SUB r14,r14,r13
@@ -16523,25 +17042,9 @@ RET
 class_derives_from:
 ST r15,r14,0
 ADD r14,r14,r13
-ST r1,r0,#W_CDR_CUR
-ST r2,r0,#W_CDR_BASE
-cdrf_l:
-LD r1,r0,#W_CDR_CUR
-CMP r1,r0
-JMP[EQ] @cdrf_no
-LD r2,r0,#W_CDR_BASE
-CMP r1,r2
-JMP[EQ] @cdrf_yes
-LD r1,r0,#W_CDR_CUR
-CALL @ty_kind
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[NE] @cdrf_no
-LD r1,r0,#W_CDR_CUR
-CALL @ty_base
-ST r1,r0,#W_CDR_CUR
-JMP @cdrf_l
-cdrf_yes:
+CALL @class_base_offset
+CMPS r1,r0
+JMP[LT] @cdrf_no
 MOVI r1,1
 JMP @cdrf_d
 cdrf_no:
@@ -17105,21 +17608,56 @@ RET
 emit_base_construct_direct:
 ST r15,r14,0
 ADD r14,r14,r13
-ST r1,r0,#W_BC_MODE
-ST r2,r0,#W_BC_BASE
-ST r3,r0,#W_BC_CLS
-ST r4,r0,#W_BC_EXTRA
-LD r1,r0,#W_BC_CLS
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+ST r4,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -8 r15, -7 mode, -6 base, -5 class, -4 extra,
+;        -3 base index, -2 base type, -1 base total extra
+ADDI r3,r14,-5
+LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @ebcd_d
-LD r1,r0,#W_BC_CLS
-CALL @ty_base
-ST r1,r0,#W_BC_BASETY
+ebcd_l:
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @base_count
+ADDI r3,r14,-3
+LD r2,r3,0
+CMP r2,r1
+JMP[GE] @ebcd_d
+ADDI r3,r14,-5
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @base_rec
 CMP r1,r0
 JMP[EQ] @ebcd_d
-LD r1,r0,#W_BC_BASETY
+ADD r6,r1,r0
+LD r1,r6,0
+ADDI r3,r14,-2
+ST r1,r3,0
+LD r2,r6,2
+ADDI r3,r14,-4
+LD r3,r3,0
+ADD r2,r2,r3
+ADDI r3,r14,-1
+ST r2,r3,0
+; user default ctor of this direct base?
+ADDI r3,r14,-2
+LD r1,r3,0
 MOVI r2,0
 MOVI r3,0
 CALL @sym_ctor_lookup
@@ -17128,16 +17666,20 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @ebcd_rec
-LD r1,r0,#W_BC_MODE
-LD r2,r0,#W_BC_BASE
-LD r4,r0,#W_BC_EXTRA
+; found: emit direct ctor call at base + extra + base offset
+ADDI r3,r14,-7
+LD r1,r3,0
+ADDI r3,r14,-6
+LD r2,r3,0
+ADDI r3,r14,-1
+LD r4,r3,0
 ADD r2,r2,r4
-LD r3,r0,#W_BC_BASETY
+ADDI r3,r14,-2
+LD r3,r3,0
 CALL @emit_ctor_direct
-CMP r1,r0
-JMP[NE] @ebcd_d
+JMP @ebcd_next
 ebcd_rec:
-; recursively construct an implicit base subobject, saving outer W_ID_*
+; recursively construct implicit base subobject (saving outer W_ID_*)
 LD r1,r0,#W_ID_MODE
 ST r1,r14,0
 ADD r14,r14,r13
@@ -17164,10 +17706,14 @@ ST r1,r14,0
 ADD r14,r14,r13
 MOVI r1,1
 ST r1,r0,#W_ALLOW_ABSTRACT
-LD r1,r0,#W_BC_MODE
-LD r2,r0,#W_BC_BASE
-LD r3,r0,#W_BC_BASETY
-LD r4,r0,#W_BC_EXTRA
+ADDI r3,r14,-15
+LD r1,r3,0
+ADDI r3,r14,-14
+LD r2,r3,0
+ADDI r3,r14,-10
+LD r3,r3,0
+ADDI r5,r14,-9
+LD r4,r5,0
 CALL @emit_implicit_construct_direct
 SUB r14,r14,r13
 LD r1,r14,0
@@ -17193,11 +17739,23 @@ ST r2,r0,#W_ID_BASE
 SUB r14,r14,r13
 LD r2,r14,0
 ST r2,r0,#W_ID_MODE
+ebcd_next:
+ADDI r3,r14,-3
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @ebcd_l
 ebcd_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
 RET
-
 ; emit_implicit_construct_direct: r1=mode, r2=base, r3=class type,
 ; r4=extra byte offset. Emits default member stores, default ctor calls
 ; for class-typed members (including member arrays), recursively.
@@ -17490,6 +18048,86 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; local_append_bases_at: r1=frame base offset, r2=class type. Appends
+; cleanup entries for direct bases in declaration order (reversed at exit).
+local_append_bases_at:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -6 r15, -5 baseoff, -4 class, -3 idx, -2 bt, -1 toff
+lab_l:
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @base_count
+ADDI r3,r14,-3
+LD r2,r3,0
+CMP r2,r1
+JMP[GE] @lab_d
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @lab_d
+ADD r6,r1,r0
+LD r1,r6,0
+ADDI r3,r14,-2
+ST r1,r3,0
+LD r2,r6,2
+ADDI r3,r14,-5
+LD r3,r3,0
+ADD r2,r2,r3
+ADDI r3,r14,-1
+ST r2,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @lab_rec
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+MOVI r3,1
+CALL @clean_append
+JMP @lab_next
+lab_rec:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @local_append_dtors
+lab_next:
+ADDI r3,r14,-3
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @lab_l
+lab_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; local_append_dtors: r1=base frame offset, r2=class type. Appends cleanup
 ; entries for class-typed members when the class has no user destructor.
 local_append_dtors:
@@ -17502,27 +18140,7 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @lad_d
-; register base cleanup first so reverse cleanup destroys it last
-LD r1,r0,#W_LD_TY
-CALL @ty_base
-ST r1,r0,#W_BT_BASE
-CMP r1,r0
-JMP[EQ] @lad_no_base
-LD r1,r0,#W_BT_BASE
-MOVI r2,1
-MOVI r3,0
-CALL @sym_ctor_lookup
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[EQ] @lad_base_rec
-LD r1,r0,#W_LD_BASE
-LD r2,r0,#W_BT_BASE
-MOVI r3,1
-CALL @clean_append
-JMP @lad_no_base
-lad_base_rec:
+; register base cleanups first so reverse cleanup destroys them last
 LD r1,r0,#W_LD_BASE
 ST r1,r14,0
 ADD r14,r14,r13
@@ -17530,15 +18148,14 @@ LD r1,r0,#W_LD_TY
 ST r1,r14,0
 ADD r14,r14,r13
 LD r1,r0,#W_LD_BASE
-LD r2,r0,#W_BT_BASE
-CALL @local_append_dtors
+LD r2,r0,#W_LD_TY
+CALL @local_append_bases_at
 SUB r14,r14,r13
 LD r2,r14,0
 ST r2,r0,#W_LD_TY
 SUB r14,r14,r13
 LD r2,r14,0
 ST r2,r0,#W_LD_BASE
-lad_no_base:
 LD r1,r0,#W_LD_TY
 CALL @ty_addr
 LD r2,r1,#TY_MEM
@@ -17701,6 +18318,88 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; global_append_bases_for: r1=base byte addr, r2=class type, r3=guard.
+; Registers direct base teardowns in declaration order (reverse at exit).
+global_append_bases_for:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -6 r15, -5 baseaddr, -4 class, -3 guard, -2 idx, -1 addr/type scratch
+gab_l:
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @base_count
+ADDI r3,r14,-2
+LD r2,r3,0
+CMP r2,r1
+JMP[GE] @gab_d
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @gab_d
+ADD r6,r1,r0
+LD r1,r6,0
+ST r1,r0,#W_GB_BT
+LD r2,r6,2
+ADDI r3,r14,-5
+LD r3,r3,0
+ADD r2,r2,r3
+ST r2,r0,#W_GB_ADDR
+LD r1,r0,#W_GB_BT
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @gab_rec
+ST r1,r0,#W_GD_SYM
+LD r1,r0,#W_GB_BT
+CALL @ty_size
+ST r1,r0,#W_GD_SZ
+LD r1,r0,#W_GB_ADDR
+LD r2,r0,#W_GD_SYM
+ADDI r3,r14,-3
+LD r3,r3,0
+MOVI r4,1
+LD r5,r0,#W_GD_SZ
+CALL @gdst_register
+JMP @gab_next
+gab_rec:
+LD r1,r0,#W_GB_ADDR
+LD r2,r0,#W_GB_BT
+ADDI r3,r14,-3
+LD r3,r3,0
+CALL @global_append_class_dtors
+gab_next:
+ADDI r3,r14,-2
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @gab_l
+gab_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; global_append_class_dtors: r1=base byte addr, r2=class type, r3=guard
 ; registers destructor entries for class-typed members recursively.
 global_append_class_dtors:
@@ -17714,33 +18413,7 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @gad_d
-; register base teardown before derived members (reverse teardown order)
-LD r1,r0,#W_GD_TY
-CALL @ty_base
-ST r1,r0,#W_BT_BASE
-CMP r1,r0
-JMP[EQ] @gad_no_base
-LD r1,r0,#W_BT_BASE
-MOVI r2,1
-MOVI r3,0
-CALL @sym_ctor_lookup
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[EQ] @gad_base_rec
-ST r1,r0,#W_GD_SYM
-LD r1,r0,#W_BT_BASE
-CALL @ty_size
-ST r1,r0,#W_GD_SZ
-LD r1,r0,#W_GD_BASE
-LD r2,r0,#W_GD_SYM
-LD r3,r0,#W_GD_GUARD
-MOVI r4,1
-LD r5,r0,#W_GD_SZ
-CALL @gdst_register
-JMP @gad_no_base
-gad_base_rec:
+; register base teardowns before derived members (reverse teardown order)
 LD r1,r0,#W_GD_BASE
 ST r1,r14,0
 ADD r14,r14,r13
@@ -17751,9 +18424,9 @@ LD r1,r0,#W_GD_GUARD
 ST r1,r14,0
 ADD r14,r14,r13
 LD r1,r0,#W_GD_BASE
-LD r2,r0,#W_BT_BASE
+LD r2,r0,#W_GD_TY
 LD r3,r0,#W_GD_GUARD
-CALL @global_append_class_dtors
+CALL @global_append_bases_for
 SUB r14,r14,r13
 LD r2,r14,0
 ST r2,r0,#W_GD_GUARD
@@ -17763,7 +18436,6 @@ ST r2,r0,#W_GD_TY
 SUB r14,r14,r13
 LD r2,r14,0
 ST r2,r0,#W_GD_BASE
-gad_no_base:
 LD r1,r0,#W_GD_TY
 CALL @ty_addr
 LD r2,r1,#TY_MEM
@@ -19138,6 +19810,75 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; emit_class_bases_dtor_at: r1=class type, r2=this-relative byte offset.
+; Destroys direct bases in reverse declaration order.
+emit_class_bases_dtor_at:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -4 r15, -3 class, -2 offset, -1 index (-1 done)
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @base_count
+SUB r1,r1,r13
+ADDI r3,r14,-1
+ST r1,r3,0
+edb_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMPS r1,r0
+JMP[LT] @edb_d
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @edb_d
+ADD r6,r1,r0
+LD r1,r6,0
+ST r1,r0,#W_DB_TY
+LD r2,r6,2
+ADDI r3,r14,-2
+LD r3,r3,0
+ADD r2,r2,r3
+ST r2,r0,#W_DB_OFF
+LD r1,r0,#W_DB_TY
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @edb_rec
+ST r1,r0,#W_ED_SYM
+LD r1,r0,#W_DB_OFF
+CALL @emit_dtor_call_offset
+JMP @edb_next
+edb_rec:
+LD r1,r0,#W_DB_OFF
+LD r2,r0,#W_DB_TY
+CALL @emit_dtors_at_this
+edb_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r1,r1,r13
+ST r1,r3,0
+JMP @edb_l
+edb_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; emit_dtors_at_this: r1=this-relative offset, r2=class type. Destroys
 ; class-typed members in reverse declaration order, using user destructors
 ; or recursive implicit member destruction.
@@ -19379,34 +20120,15 @@ LD r2,r14,0
 ST r2,r0,#W_ED_BASE
 JMP @edat_arl
 edat_base:
-; destroy the base subobject after all derived members
+; destroy direct base subobjects in reverse declaration order
 LD r1,r0,#W_ED_TY
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @edat_d
 LD r1,r0,#W_ED_TY
-CALL @ty_base
-ST r1,r0,#W_BT_BASE
-CMP r1,r0
-JMP[EQ] @edat_d
-LD r1,r0,#W_BT_BASE
-MOVI r2,1
-MOVI r3,0
-CALL @sym_ctor_lookup
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[EQ] @edat_base_rec
-ST r1,r0,#W_ED_SYM
-LD r1,r0,#W_ED_BASE
-CALL @emit_dtor_call_offset
-JMP @edat_d
-edat_base_rec:
-LD r1,r0,#W_ED_BASE
-LD r2,r0,#W_BT_BASE
-CALL @emit_dtors_at_this
+LD r2,r0,#W_ED_BASE
+CALL @emit_class_bases_dtor_at
 edat_d:
 SUB r14,r14,r13
 LD r15,r14,0
@@ -19555,24 +20277,43 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; emit_base_construct_this: r1=derived class type; constructs the
-; immediate base subobject at the current constructor's this pointer.
-emit_base_construct_this:
+; emit_implicit_object_at: r1=class type, r2=this-relative byte offset.
+; Constructs direct bases (default ctors or recursive implicit construction),
+; applies the class default member initializers, and constructs its members.
+emit_implicit_object_at:
 ST r15,r14,0
 ADD r14,r14,r13
-ST r1,r0,#W_BT_CLS
-LD r1,r0,#W_BT_CLS
-CALL @ty_kind
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[NE] @ebct_d
-LD r1,r0,#W_BT_CLS
-CALL @ty_base
-ST r1,r0,#W_BT_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -4 r15, -3 class, -2 offset, -1 base index
+eio_bl:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @base_count
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r1
+JMP[GE] @eio_def
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @base_rec
 CMP r1,r0
-JMP[EQ] @ebct_d
-; use base default constructor if defined
-LD r1,r0,#W_BT_BASE
+JMP[EQ] @eio_def
+ADD r6,r1,r0
+LD r1,r6,0
+ST r1,r0,#W_EIO_BT
+LD r2,r6,2
+ADDI r3,r14,-2
+LD r3,r3,0
+ADD r2,r2,r3
+ST r2,r0,#W_EIO_TOFF
+LD r1,r0,#W_EIO_BT
 MOVI r2,0
 MOVI r3,0
 CALL @sym_ctor_lookup
@@ -19580,28 +20321,91 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[EQ] @ebct_implicit
+JMP[EQ] @eio_rec
 ST r1,r0,#W_EM_SYM
-MOVI r1,0
+LD r1,r0,#W_EIO_TOFF
 CALL @emit_ctor_call_this_offset
-JMP @ebct_d
-ebct_implicit:
-; construct base's own base, then base default member initializers/members
-LD r1,r0,#W_BT_BASE
-ST r1,r14,0
-ADD r14,r14,r13
-LD r1,r0,#W_BT_BASE
-CALL @emit_base_construct_this
-SUB r14,r14,r13
-LD r2,r14,0
-ST r2,r0,#W_BT_BASE
-MOVI r1,0
-LD r2,r0,#W_BT_BASE
+JMP @eio_bnext
+eio_rec:
+LD r1,r0,#W_EIO_BT
+LD r2,r0,#W_EIO_TOFF
+CALL @emit_implicit_object_at
+eio_bnext:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @eio_bl
+eio_def:
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
 CALL @emit_defmem_at_this
-MOVI r1,0
-LD r2,r0,#W_BT_BASE
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
 MOVI r3,0
 CALL @emit_member_ctors_at_this
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_base_construct_this: r1=derived class type; constructs all direct base
+; subobjects at the current constructor's this pointer in declaration order.
+emit_base_construct_this:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_BT_CLS
+ST r0,r0,#W_BT_I
+LD r1,r0,#W_BT_CLS
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @ebct_d
+ebct_l:
+LD r1,r0,#W_BT_CLS
+CALL @base_count
+LD r2,r0,#W_BT_I
+CMP r2,r1
+JMP[GE] @ebct_d
+LD r1,r0,#W_BT_CLS
+LD r2,r0,#W_BT_I
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @ebct_d
+ST r1,r0,#W_BT_REC
+LD r6,r0,#W_BT_REC
+LD r1,r6,0
+ST r1,r0,#W_BT_BT
+LD r1,r6,2
+ST r1,r0,#W_BT_OFF
+LD r1,r0,#W_BT_BT
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @ebct_rec
+ST r1,r0,#W_EM_SYM
+LD r1,r0,#W_BT_OFF
+CALL @emit_ctor_call_this_offset
+JMP @ebct_next
+ebct_rec:
+LD r1,r0,#W_BT_BT
+LD r2,r0,#W_BT_OFF
+CALL @emit_implicit_object_at
+ebct_next:
+LD r1,r0,#W_BT_I
+ADD r1,r1,r13
+ST r1,r0,#W_BT_I
+JMP @ebct_l
 ebct_d:
 SUB r14,r14,r13
 LD r15,r14,0
@@ -19660,21 +20464,35 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; ctor_item_is_base: current token is a mem-initializer name ->
-; r1=1 when it is the immediate base type name followed by '(' or '{'.
-ctor_item_is_base:
+; ctor_item_base_index: current token is a mem-initializer name ->
+; r1=direct base index when it names a direct base type followed by
+; '(' or '{', otherwise -1.
+ctor_item_base_index:
 ST r15,r14,0
 ADD r14,r14,r13
-ST r0,r0,#W_CBI_RES
-LD r1,r0,#W_METHODTYPE
-CALL @ty_base
-ST r1,r0,#W_CB_BASE
-CMP r1,r0
-JMP[EQ] @cib_done
+LA r1,0xFFFFFFFF
+ST r1,r0,#W_CBI_RES
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @cib_done
+LD r1,r0,#W_METHODTYPE
+CALL @base_count
+CMP r1,r0
+JMP[EQ] @cib_done
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cib_done
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @cib_delim_ok
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @cib_done
+cib_delim_ok:
 MOVI r1,#SK_TYPE
 CALL @sym_find_cur
 MOVI r2,0xFFFF
@@ -19684,30 +20502,36 @@ CMP r1,r2
 JMP[EQ] @cib_done
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
-LD r2,r0,#W_CB_BASE
-CMP r1,r2
-JMP[NE] @cib_done
-CALL @p_peek
-LD r1,r0,#W_TKB
-MOVI r2,#K_PUNCT
-CMP r1,r2
-JMP[NE] @cib_done
-LD r1,r0,#W_TKB+1
-MOVI r2,#P_LPAREN
-CMP r1,r2
-JMP[EQ] @cib_yes
-MOVI r2,#P_LBRACE
-CMP r1,r2
-JMP[NE] @cib_done
-cib_yes:
-MOVI r1,1
+ST r1,r0,#W_CB_BASE
+ST r0,r0,#W_CBI_IDX
+cib_loop:
+LD r1,r0,#W_METHODTYPE
+CALL @base_count
+LD r2,r0,#W_CBI_IDX
+CMP r2,r1
+JMP[GE] @cib_done
+LD r1,r0,#W_METHODTYPE
+LD r2,r0,#W_CBI_IDX
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @cib_done
+LD r2,r1,0
+LD r3,r0,#W_CB_BASE
+CMP r2,r3
+JMP[NE] @cib_next
+LD r1,r0,#W_CBI_IDX
 ST r1,r0,#W_CBI_RES
+JMP @cib_done
+cib_next:
+LD r1,r0,#W_CBI_IDX
+ADD r1,r1,r13
+ST r1,r0,#W_CBI_IDX
+JMP @cib_loop
 cib_done:
 LD r1,r0,#W_CBI_RES
 SUB r14,r14,r13
 LD r15,r14,0
 RET
-
 ; ctor_skip_group: current token is '(' '{' or '['; skip through the
 ; matching closing delimiter and advance to the following token.
 ctor_skip_group:
@@ -19765,14 +20589,25 @@ LD r15,r14,0
 RET
 
 ; ctor_base_init_scan: current token is ':' -> r1=1 when the mem-initializer
-; list contains the immediate base type initializer anywhere, saving the
-; parser state at that item in NCC_CDSNAP and restoring the list start.
+; list contains any direct base type initializer; snapshots each explicit
+; base item at NCC_CDSNAP + index*200, sets NCC_BSEEN[index], restores list
+; start and returns whether any was found.
 ctor_base_init_scan:
 ST r15,r14,0
 ADD r14,r14,r13
 LA r1,#NCC_CDSNAP0
 CALL @snap_save
 ST r0,r0,#W_CBI_FOUND
+; clear seen flags
+MOVI r1,0
+LA r2,#NCC_BSEEN
+MOVI r3,16
+cbs_clr:
+ST r1,r2,0
+ADDI r2,r2,1
+SUB r3,r3,r13
+CMP r3,r0
+JMP[NE] @cbs_clr
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -19787,14 +20622,38 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_EOF
 CMP r1,r2
 JMP[EQ] @cbs_done
-CALL @ctor_item_is_base
-CMP r1,r0
-JMP[EQ] @cbs_notbase
-LA r1,#NCC_CDSNAP
+CALL @ctor_item_base_index
+CMPS r1,r0
+JMP[LT] @cbs_notbase
+ST r1,r0,#W_CBI_IDX
+; snapshot parser state at this base item
+MOVI r2,200
+MUL r3,r1,r2
+LA r4,#NCC_CDSNAP
+ADD r4,r4,r3
+ADD r1,r4,r0
 CALL @snap_save
+; mark seen
+LD r1,r0,#W_CBI_IDX
+LA r2,#NCC_BSEEN
+ADD r2,r2,r1
+MOVI r3,1
+ST r3,r2,0
 MOVI r1,1
 ST r1,r0,#W_CBI_FOUND
-JMP @cbs_done
+; skip the base item
+CALL @p_adv
+CALL @ctor_skip_group
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cbs_done
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COMMA
+CMP r1,r2
+JMP[NE] @cbs_done
+CALL @p_adv
+JMP @cbs_l
 cbs_notbase:
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -19835,33 +20694,88 @@ LD r1,r0,#W_CBI_FOUND
 SUB r14,r14,r13
 LD r15,r14,0
 RET
-
-; ctor_base_init_emit: restore the saved explicit base initializer snapshot
-; and emit its constructor call plus default member initializers.
-ctor_base_init_emit:
+; emit_one_base_construct_this: r1=base type, r2=base-relative offset.
+; Constructs one direct base subobject through the current this pointer,
+; calling its user default ctor at the offset or recursively constructing it.
+emit_one_base_construct_this:
 ST r15,r14,0
 ADD r14,r14,r13
-LA r1,#NCC_CDSNAP
-CALL @snap_restore
+ST r1,r0,#W_ONE_BT
+ST r2,r0,#W_ONE_OFF
+LD r1,r0,#W_ONE_BT
+MOVI r2,0
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @oab_rec
+ST r1,r0,#W_EM_SYM
+LD r1,r0,#W_ONE_OFF
+CALL @emit_ctor_call_this_offset
+JMP @oab_d
+oab_rec:
+LD r1,r0,#W_ONE_BT
+LD r2,r0,#W_ONE_OFF
+CALL @emit_implicit_object_at
+oab_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ctor_base_init_emit_all: emit all direct base initializers in declaration
+; order, using saved snapshots for explicit ones and default construction
+; for the rest, then apply derived default member initializers.
+ctor_base_init_emit_all:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_CBI_J
+cbea_l:
 LD r1,r0,#W_METHODTYPE
-CALL @ty_base
-ST r1,r0,#W_CB_BASE
+CALL @base_count
+LD r2,r0,#W_CBI_J
+CMP r2,r1
+JMP[GE] @cbea_done
+LD r1,r0,#W_METHODTYPE
+LD r2,r0,#W_CBI_J
+CALL @base_rec
 CMP r1,r0
-JMP[EQ] @cbe_bad
+JMP[EQ] @cbea_done
+LD r2,r1,0
+ST r2,r0,#W_CBI_BT
+LD r2,r1,2
+ST r2,r0,#W_CBI_OFF
+; explicit initializer snapshot?
+LD r1,r0,#W_CBI_J
+LA r2,#NCC_BSEEN
+ADD r2,r2,r1
+LD r3,r2,0
+CMP r3,r0
+JMP[EQ] @cbea_default
+; restore this base item's snapshot
+MOVI r2,200
+MUL r3,r1,r2
+LA r4,#NCC_CDSNAP
+ADD r4,r4,r3
+ADD r1,r4,r0
+CALL @snap_restore
+LD r1,r0,#W_CBI_BT
+ST r1,r0,#W_CB_BASE
 CALL @p_adv
 ST r0,r0,#W_CTOR_BRACE
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
-JMP[NE] @cbe_bad
+JMP[NE] @cbea_bad
 LD r1,r0,#W_TKA+1
 MOVI r2,#P_LBRACE
 CMP r1,r2
-JMP[NE] @cbe_call
+JMP[NE] @cbea_call
 MOVI r1,1
 ST r1,r0,#W_CTOR_BRACE
-cbe_call:
-LD r1,r0,#W_CB_BASE
+cbea_call:
+LD r1,r0,#W_CBI_BT
 ST r1,r0,#W_CTOR_TY
 LD r1,r0,#W_ALLOW_ABSTRACT
 ST r1,r14,0
@@ -19869,22 +20783,34 @@ ADD r14,r14,r13
 MOVI r1,1
 ST r1,r0,#W_ALLOW_ABSTRACT
 CALL @p_emit_this_ptr
+LD r1,r0,#W_CBI_OFF
+CALL @emit_pair_add_offset
 CALL @p_ctor_args_emit
 SUB r14,r14,r13
 LD r1,r14,0
 ST r1,r0,#W_ALLOW_ABSTRACT
 ST r0,r0,#W_CTOR_BRACE
+JMP @cbea_next
+cbea_default:
+LD r1,r0,#W_CBI_BT
+LD r2,r0,#W_CBI_OFF
+CALL @emit_one_base_construct_this
+cbea_next:
+LD r1,r0,#W_CBI_J
+ADD r1,r1,r13
+ST r1,r0,#W_CBI_J
+JMP @cbea_l
+cbea_done:
 LD r1,r0,#W_METHODTYPE
 CALL @emit_defmem_this
-JMP @cbe_done
-cbe_bad:
+JMP @cbea_ret
+cbea_bad:
 MOVI r1,23
 CALL @p_err
-cbe_done:
+cbea_ret:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
-
 ; p_ctor_init_emits: constructor entry; apply default member initializers
 ; and an optional ": member(expr), ..." initializer list.
 p_ctor_init_emits:
@@ -19905,7 +20831,7 @@ JMP[NE] @pcie_no_list
 CALL @ctor_base_init_scan
 CMP r1,r0
 JMP[EQ] @pcie_list_default_base
-CALL @ctor_base_init_emit
+CALL @ctor_base_init_emit_all
 LA r1,#NCC_CDSNAP0
 CALL @snap_restore
 CALL @p_adv
@@ -19923,10 +20849,10 @@ LD r1,r0,#W_METHODTYPE
 CALL @emit_defmem_this
 CALL @p_adv
 pcie_l:
-; skip the explicit base initializer when walking the list for members
-CALL @ctor_item_is_base
-CMP r1,r0
-JMP[EQ] @pcie_member
+; skip explicit base initializers when walking the list for members
+CALL @ctor_item_base_index
+CMPS r1,r0
+JMP[LT] @pcie_member
 CALL @p_adv
 CALL @ctor_skip_group
 JMP @pcie_next
@@ -25948,6 +26874,11 @@ ADDI r3,r14,-1
 LD r1,r3,0
 LD r2,r0,#W_LTYPE
 CALL @base_conv_check
+ADDI r3,r14,-1
+LD r1,r3,0
+LD r2,r0,#W_LTYPE
+CALL @base_conv_offset
+ST r1,r0,#W_RI_OFF
 ADDI r14,r14,-1
 LD r1,r0,#W_LVAL
 CMP r1,r0
@@ -25962,6 +26893,8 @@ LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 pri_pair:
+LD r1,r0,#W_RI_OFF
+CALL @emit_pair_add_offset
 LD r1,r0,#W_TY_ID
 CALL @ty_base
 CALL @ty_ptr
@@ -27612,6 +28545,10 @@ LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 pret_ref_pair:
+LD r1,r0,#W_FUNCRET
+LD r2,r0,#W_LTYPE
+CALL @base_conv_offset
+CALL @emit_pair_add_offset
 LD r1,r0,#W_FUNCRET
 ST r1,r0,#W_ETYPE
 JMP @pret_go
@@ -30625,6 +31562,17 @@ LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 pca_ref_pair:
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CTA_RTYP
+ADD r2,r2,r1
+LD r1,r2,0
+CMP r1,r0
+JMP[EQ] @pca_ref_nooff
+LD r2,r0,#W_LTYPE
+CALL @base_conv_offset
+CALL @emit_pair_add_offset
+pca_ref_nooff:
 LD r1,r0,#W_LTYPE
 CALL @ty_base
 CALL @ty_ptr
@@ -30834,20 +31782,28 @@ RET
 
 ; mt_lookup: r1=type id, current token = method name -> 1 if found
 ; (searches the single-inheritance base chain; base subobject is at offset 0)
-mt_lookup:
+; mt_search: recursive method lookup over the base graph. r1=class type;
+; accumulates matches in W_MTS_COUNT and records the first in W_MT_*.
+mt_search:
 ST r15,r14,0
 ADD r14,r14,r13
-ST r1,r0,#W_MT_TYID
-ST r0,r0,#W_MT_STATIC
-ST r1,r0,#W_MT_SCAN
-ST r1,r0,#W_MT_LOOKUP
-mtl_scan:
-LD r1,r0,#W_MT_SCAN
-ST r1,r0,#W_MT_TYID
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -3 r15, -2 class, -1 base loop index
+ADDI r3,r14,-2
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @mts_d
 LD r3,r0,#W_TKA+#TK_LEN
 MOVI r2,48
 CMP r3,r2
-JMP[GT] @mtl_no
+JMP[GT] @mts_bases
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_MT_TYID
+LD r3,r0,#W_TKA+#TK_LEN
 LA r2,#W_TKA+#TK_TEXT
 CALL @mangle_to_buf
 CALL @mtok_from_buf
@@ -30858,32 +31814,36 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[EQ] @mtl_try_base
-ST r1,r0,#W_MT_SYM
+JMP[EQ] @mts_bases
+ST r1,r0,#W_MTS_SYM
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
-ST r1,r0,#W_MT_RET
-LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_MTS_RET
+LD r1,r0,#W_MTS_SYM
 CALL @sym_entry
 LD r2,r1,#SY_USED
 LA r3,0x40000000
 BOOL.8 r2,r2,r3
 CMP r2,r0
-JMP[EQ] @mtl_not_static
-MOVI r2,1
-ST r2,r0,#W_MT_STATIC
-mtl_not_static:
+JMP[NE] @mts_st1
+MOVI r3,0
+JMP @mts_stset
+mts_st1:
+MOVI r3,1
+mts_stset:
+ST r3,r0,#W_MTS_STATIC
 ; method access: compose base inheritance specifiers with method access
-LD r1,r0,#W_MT_SYM
+LD r1,r0,#W_MTS_SYM
 CALL @sym_entry
 LD r3,r1,#SY_CLS
 LD r1,r0,#W_MT_LOOKUP
-LD r2,r0,#W_MT_SCAN
+ADDI r2,r14,-2
+LD r2,r2,0
 CALL @effective_member_access
 ST r1,r0,#W_EA_PACK
 SHR r2,r1,24
 CMP r2,r0
-JMP[EQ] @mtl_acc_ok
+JMP[EQ] @mts_acc_ok
 ST r2,r0,#W_EA_LVL
 LA r3,0xFFFFFF
 BOOL.8 r1,r1,r3
@@ -30891,45 +31851,101 @@ ST r1,r0,#W_EA_OWN
 LD r2,r0,#W_CURTHIS
 LD r3,r0,#W_EA_OWN
 CMP r2,r3
-JMP[EQ] @mtl_acc_ok
+JMP[EQ] @mts_acc_ok
 LD r1,r0,#W_EA_OWN
 CALL @friend_allowed
 CMP r1,r0
-JMP[NE] @mtl_acc_ok
+JMP[NE] @mts_acc_ok
 LD r1,r0,#W_EA_LVL
 MOVI r2,2
 CMP r1,r2
-JMP[NE] @mtl_acc_bad
+JMP[NE] @mts_acc_bad
 LD r1,r0,#W_CURTHIS
 LD r2,r0,#W_EA_OWN
 CALL @class_derives_from
 CMP r1,r0
-JMP[NE] @mtl_acc_ok
-mtl_acc_bad:
+JMP[NE] @mts_acc_ok
+mts_acc_bad:
 MOVI r1,88
 CALL @p_err
-mtl_acc_ok:
-MOVI r1,1
-JMP @mtl_d
-mtl_try_base:
-LD r1,r0,#W_MT_SCAN
-CALL @ty_kind
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[NE] @mtl_no
-LD r1,r0,#W_MT_SCAN
-CALL @ty_base
+mts_acc_ok:
+LD r1,r0,#W_MTS_COUNT
+CMP r1,r0
+JMP[NE] @mts_count
+LD r1,r0,#W_MTS_SYM
+ST r1,r0,#W_MT_SYM
+LD r1,r0,#W_MTS_RET
+ST r1,r0,#W_MT_RET
+LD r1,r0,#W_MTS_STATIC
+ST r1,r0,#W_MT_STATIC
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_MT_SCAN
+mts_count:
+LD r1,r0,#W_MTS_COUNT
+ADD r1,r1,r13
+ST r1,r0,#W_MTS_COUNT
+JMP @mts_d
+mts_bases:
+ADDI r3,r14,-1
+ST r0,r3,0
+mts_base_l:
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @base_count
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r1
+JMP[GE] @mts_d
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @mts_d
+LD r1,r1,0
+CALL @mt_search
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @mts_base_l
+mts_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mt_lookup: r1=type id, current token = method name -> 1 if found
+; Searches the class and all direct/indirect bases; reports ambiguity.
+mt_lookup:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MT_LOOKUP
+ST r1,r0,#W_MT_SCAN
+ST r0,r0,#W_MT_STATIC
+ST r0,r0,#W_MTS_COUNT
+LD r1,r0,#W_MT_LOOKUP
+CALL @mt_search
+LD r1,r0,#W_MTS_COUNT
 CMP r1,r0
 JMP[EQ] @mtl_no
-ST r1,r0,#W_MT_SCAN
-JMP @mtl_scan
+MOVI r2,1
+CMP r1,r2
+JMP[GT] @mtl_ambig
+MOVI r1,1
+JMP @mtl_d
+mtl_ambig:
+MOVI r1,91
+CALL @p_err
 mtl_no:
 MOVI r1,0
 mtl_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
-
 ; mt_args_emit: from the "(" after a method name, parse arguments, emit the
 ; call with the leading this word(s), and type the result.
 mt_args_emit:
@@ -31105,6 +32121,23 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; emit_method_this_adjust: add the byte offset from the receiver static
+; class to the declaring class of the selected method on the this pair
+; currently on top of the eval stack.
+emit_method_this_adjust:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_MT_LOOKUP
+LD r2,r0,#W_MT_SCAN
+CALL @class_base_offset
+CMPS r1,r0
+JMP[LT] @emta_d
+CALL @emit_pair_add_offset
+emta_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; pxf_meth_dot: object address already on the eval stack (W_TA=lvalue kind)
 pxf_meth_dot:
 ST r15,r14,0
@@ -31161,6 +32194,7 @@ LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 pmd_ptr:
+CALL @emit_method_this_adjust
 MOVI r1,2
 ST r1,r0,#W_MT_WORDS
 CALL @mt_args_emit
@@ -31212,6 +32246,7 @@ CALL @mt_args_emit
 MOVI r1,1
 JMP @pmp_d
 pmp_instance:
+CALL @emit_method_this_adjust
 MOVI r1,2
 ST r1,r0,#W_MT_WORDS
 CALL @mt_args_emit
@@ -31376,6 +32411,7 @@ MOVI r1,1
 JMP @pbm2_d
 pbm2_instance:
 CALL @p_emit_this_ptr
+CALL @emit_method_this_adjust
 MOVI r1,2
 ST r1,r0,#W_MT_WORDS
 CALL @mt_args_emit
