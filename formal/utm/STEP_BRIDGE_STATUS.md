@@ -1810,6 +1810,10 @@ parameterization (Track A).
   (`MinskyNaN16LiteralLoopRep.v`) — frame data plus a `WindowTapeWN`
   hypothesis yields the `N` bounded representation, at any width
   `W <= tn`.
+- `mem_getN_tape_eq`, `WindowTapeWN_of_WindowTape`,
+  `WindowTape_of_WindowTapeWN` (`MinskyNaN16LiteralTapeFrame.v`) —
+  the concrete and `N` window predicates agree on the first 256
+  cells, so existing 256-width proofs feed the `N` machinery.
 
 This is Track A (tickets A1/A2 and the start of the semantics
 migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
