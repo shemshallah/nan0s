@@ -500,7 +500,10 @@ Proof.
     by (apply Nat.ltb_lt; exact Hhx).
   rewrite E1a, E4a, E1x, E4x. cbn.
   apply lset_word_neq.
-  intro H. apply Hneq. unfold tape_lo in H. lia.
+  intro H. apply Hneq.
+  rewrite <- (Nat.sub_add tape_lo x ltac:(lia)).
+  rewrite <- H.
+  apply Nat.sub_add. lia.
 Qed.
 
 Lemma mem_getN_mem_setN_below_window :
