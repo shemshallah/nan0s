@@ -1801,6 +1801,11 @@ parameterization (Track A).
 - `win_mem_at`, `lp_load_windowN_window` (`MinskyNaN16LiteralLoader.v`)
   — the loaded N-window realizes the address tape at every in-window
   position.
+- `lp_nstateN` with `lp_nstateN_256`, and
+  `nstate_window_rep_boundedN` with
+  `nstate_window_rep_boundedN_256` and
+  `nstate_window_rep_boundedN_read` (`MinskyNaN16LiteralLoopRep.v`) —
+  the loop-cone bounded representation over `mem_getN`.
 
 This is Track A (tickets A1/A2 and the start of the semantics
 migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
