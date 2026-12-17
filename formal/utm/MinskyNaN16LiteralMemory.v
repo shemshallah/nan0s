@@ -466,3 +466,62 @@ Qed.
 Print Assumptions MemP_wfN_mem_setN.
 Print Assumptions mem_getN_tape.
 Print Assumptions mem_getN_mem_setN_tape.
+
+Lemma lset_word_neq :
+  forall (l : list N) i j v,
+    i <> j -> nth j (lset_word l i v) 0%N = nth j l 0%N.
+Proof.
+  intros l. induction l as [|x xs IH]; intros i j v Hij.
+  - reflexivity.
+  - destruct i as [|i]; destruct j as [|j]; cbn.
+    + exfalso. apply Hij. reflexivity.
+    + reflexivity.
+    + reflexivity.
+    + apply IH. intro H. apply Hij. now f_equal.
+Qed.
+
+Lemma mem_getN_mem_setN_tape_neq :
+  forall tn m a v x,
+    MemP_wfN tn m ->
+    tape_lo <= a -> a < tape_hi_of tn ->
+    tape_lo <= x -> x < tape_hi_of tn ->
+    x <> a ->
+    mem_getN tn (mem_setN tn m a v) x = mem_getN tn m x.
+Proof.
+  intros tn m a v x Hwf Hla Hha Hlx Hhx Hneq.
+  unfold mem_setN, mem_getN.
+  assert (E1a : (a <? tape_lo) = false)
+    by (apply Nat.ltb_ge; exact Hla).
+  assert (E4a : (a <? tape_hi_of tn) = true)
+    by (apply Nat.ltb_lt; exact Hha).
+  assert (E1x : (x <? tape_lo) = false)
+    by (apply Nat.ltb_ge; exact Hlx).
+  assert (E4x : (x <? tape_hi_of tn) = true)
+    by (apply Nat.ltb_lt; exact Hhx).
+  rewrite E1a, E4a, E1x, E4x. cbn.
+  apply lset_word_neq.
+  intro H. apply Hneq. unfold tape_lo in H. lia.
+Qed.
+
+Lemma mem_getN_mem_setN_below_window :
+  forall tn m a v x,
+    a < tape_lo ->
+    tape_lo <= x -> x < tape_hi_of tn ->
+    mem_getN tn (mem_setN tn m a v) x = mem_getN tn m x.
+Proof.
+  intros tn m a v x Ha Hlx Hhx.
+  unfold mem_setN, mem_getN.
+  assert (E1a : (a <? tape_lo) = true)
+    by (apply Nat.ltb_lt; exact Ha).
+  assert (E1x : (x <? tape_lo) = false)
+    by (apply Nat.ltb_ge; exact Hlx).
+  assert (E4x : (x <? tape_hi_of tn) = true)
+    by (apply Nat.ltb_lt; exact Hhx).
+  rewrite E1a, E1x, E4x. cbn.
+  destruct (a <? data_hi) eqn:E2;
+    destruct (a <? code_hi) eqn:E3; reflexivity.
+Qed.
+
+Print Assumptions lset_word_neq.
+Print Assumptions mem_getN_mem_setN_tape_neq.
+Print Assumptions mem_getN_mem_setN_below_window.
