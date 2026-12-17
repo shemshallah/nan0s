@@ -266,6 +266,22 @@ Definition body_mem0 (L : LPState) (head j nh : nat) : MemP :=
       101 (nan_mkwordN (N.of_nat nh) 10))
     100 (nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
 
+(** Tape-size-parameterized body memory update. *)
+Definition body_mem0N (tn : nat) (L : LPState) (head j nh : nat) : MemP :=
+  mem_setN tn
+    (mem_setN tn
+      (mem_setN tn (lp_mem L) (tape_lo + head)
+        (nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10))
+      101 (nan_mkwordN (N.of_nat nh) 10))
+    100 (nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
+
+Lemma body_mem0N_256 :
+  forall L head j nh, body_mem0N 256 L head j nh = body_mem0 L head j nh.
+Proof.
+  intros. unfold body_mem0N, body_mem0. rewrite !mem_setN_256.
+  reflexivity.
+Qed.
+
 Lemma body_move0_halt0_run :
   forall L state head sym,
     StepInv L state head ->
