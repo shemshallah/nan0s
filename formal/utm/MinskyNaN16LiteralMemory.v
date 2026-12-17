@@ -513,16 +513,17 @@ Lemma mem_getN_mem_setN_below_window :
     mem_getN tn (mem_setN tn m a v) x = mem_getN tn m x.
 Proof.
   intros tn m a v x Ha Hlx Hhx.
-  unfold mem_setN, mem_getN.
   assert (E1a : (a <? tape_lo) = true)
     by (apply Nat.ltb_lt; exact Ha).
   assert (E1x : (x <? tape_lo) = false)
     by (apply Nat.ltb_ge; exact Hlx).
   assert (E4x : (x <? tape_hi_of tn) = true)
     by (apply Nat.ltb_lt; exact Hhx).
-  rewrite E1a, E1x, E4x. cbn.
-  destruct (a <? data_hi) eqn:E2;
-    destruct (a <? code_hi) eqn:E3; reflexivity.
+  assert (Htape : mp_tape (mem_setN tn m a v) = mp_tape m).
+  { unfold mem_setN. rewrite E1a.
+    destruct (a <? data_hi); destruct (a <? code_hi); reflexivity. }
+  unfold mem_getN.
+  rewrite E1x, E4x, Htape. reflexivity.
 Qed.
 
 Print Assumptions lset_word_neq.
