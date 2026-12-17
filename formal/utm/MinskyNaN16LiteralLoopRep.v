@@ -4195,3 +4195,86 @@ Qed.
 Print Assumptions lp_nstateN_256.
 Print Assumptions nstate_window_rep_boundedN_256.
 Print Assumptions nstate_window_rep_boundedN_read.
+
+Lemma mem_getN_below :
+  forall tn m a, a < tape_lo -> mem_getN tn m a = mem_get m a.
+Proof.
+  intros tn m a Ha. unfold mem_getN, mem_get.
+  assert (E : (a <? tape_lo) = true) by (apply Nat.ltb_lt; exact Ha).
+  rewrite E. reflexivity.
+Qed.
+
+Print Assumptions mem_getN_below.
+
+Theorem loopframe_nstate_rep_boundedN :
+  forall tn L c K m head W,
+    (W <= tn)%nat ->
+    head < W ->
+    LoopFrame L c K m head ->
+    WindowTapeWN tn (lp_mem L) c K W ->
+    nstate_window_rep_boundedN tn fixture_table_base fixture_tape_base K W
+      c (lp_nstateN tn L head).
+Proof.
+  intros tn L c K m head W HW HheadW Hfr HwinN.
+  assert (HheadZ : (a_head c + Z.of_nat K)%Z = Z.of_nat head).
+  { rewrite (lf_head_eq Hfr). lia. }
+  assert (Hnstate :
+      payload_word (mem_getN tn (lp_mem L) action_state_addr) = a_state c).
+  { unfold payload_word.
+    change (N.to_nat (word_payload (mem_getN tn (lp_mem L) 100)) =
+      a_state c).
+    rewrite mem_getN_below by (unfold tape_lo; lia).
+    rewrite (lf_p100 Hfr). rewrite Nat2N.id. reflexivity. }
+  assert (Hnhead : head = Z.to_nat (a_head c + Z.of_nat K)).
+  { rewrite HheadZ. symmetry. apply Nat2Z.id. }
+  assert (Hpos : (0 <= a_head c + Z.of_nat K)%Z).
+  { rewrite HheadZ. apply Zle_0_nat. }
+  assert (Hnhalt :
+      payload_word (mem_getN tn (lp_mem L) action_halt_addr) =
+      (if a_halted c then 1 else 0)).
+  { unfold payload_word.
+    change (N.to_nat (word_payload (mem_getN tn (lp_mem L) 102)) =
+      (if a_halted c then 1 else 0)).
+    rewrite mem_getN_below by (unfold tape_lo; lia).
+    rewrite (lf_p102 Hfr), (lf_ahalted Hfr). reflexivity. }
+  assert (Hwin : forall z : Z, (0 <= z + Z.of_nat K)%Z ->
+      Z.to_nat (z + Z.of_nat K) < W ->
+      (fun a => payload_word (mem_getN tn (lp_mem L) a))
+        (win_addr fixture_tape_base K z) = a_tape c z).
+  { intros z Hz Hlt.
+    unfold payload_word.
+    change (N.to_nat (word_payload
+      (mem_getN tn (lp_mem L) (win_addr fixture_tape_base K z))) =
+      a_tape c z).
+    assert (Haddr : win_addr fixture_tape_base K z =
+        tape_lo + Z.to_nat (z + Z.of_nat K)).
+    { unfold win_addr, fixture_tape_base, tape_lo. reflexivity. }
+    rewrite Haddr.
+    rewrite (HwinN (Z.to_nat (z + Z.of_nat K)) Hlt).
+    rewrite Nat2N.id.
+    assert (HzK : (Z.of_nat (Z.to_nat (z + Z.of_nat K)) =
+        z + Z.of_nat K)%Z) by (apply Z2Nat.id; exact Hz).
+    rewrite HzK.
+    replace (z + Z.of_nat K - Z.of_nat K)%Z with z by lia.
+    reflexivity. }
+  assert (Htable : table_mem_at fixture_table_base nan16_rows
+      (fun a => payload_word (mem_getN tn (lp_mem L) a))).
+  { intros i f Hi Hf.
+    unfold payload_word.
+    change (N.to_nat (word_payload
+      (mem_getN tn (lp_mem L) (fixture_table_base + 8 * i + f))) =
+      nth f (nth i nan16_rows []) 0).
+    rewrite mem_getN_below by (unfold fixture_table_base, tape_lo; lia).
+    assert (Hi184 : i < 184).
+    { rewrite <- nan16_rows_length. exact Hi. }
+    assert (Hf8 : f < 8).
+    { rewrite <- (nan16_rows_nth_len i Hi). exact Hf. }
+    rewrite (lf_table Hfr i Hi184 f Hf8).
+    rewrite Nat2N.id.
+    rewrite (fixture_table_eq_nan16_rows).
+    reflexivity. }
+  unfold nstate_window_rep_boundedN, lp_nstateN. cbn.
+  repeat split; assumption.
+Qed.
+
+Print Assumptions loopframe_nstate_rep_boundedN.
