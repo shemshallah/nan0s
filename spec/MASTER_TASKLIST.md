@@ -1908,9 +1908,16 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       bases with accumulated offsets and `this` adjustment, multiple base
       initializers and construction/destruction ordering, derived-to-base
       pointer/reference conversion offset adjustments, protected/private base
-      access composition, ambiguity diagnostics (`!C005B`), and rejection of
-      polymorphic multiple inheritance (`!C005C`); gated by
+      access composition, and ambiguity diagnostics (`!C005B`); gated by
       `ncc_cpp_multi_gate` (native x86-64).
+- [x] C++ polymorphic multiple inheritance subset: a single primary
+      polymorphic base as the first base plus non-polymorphic mixins, or
+      derived virtual methods over non-polymorphic mixin bases (vptr after
+      bases); virtual dispatch/overrides, virtual destructor delete through
+      the primary base, mixin `this` adjustment, `dynamic_cast`, and
+      non-zero-vptr derived virtual dispatch; multiple polymorphic bases or a
+      polymorphic non-primary base are rejected (`!C005C`); gated by
+      `ncc_cpp_polymulti_gate` (native x86-64).
 - [x] C++ member pointers into non-primary bases: applying a base member
       function pointer or data member pointer to a derived object adjusts
       the object/receiver address by the base subobject offset for `.*` and
@@ -1943,8 +1950,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       initialization for user and implicit constructors (including classes
       with a non-polymorphic base), dispatch through objects/pointers/
       references, and private virtual access diagnostics; gated by
-      `ncc_cpp_virtual_gate` (native x86-64).  Limits: polymorphic multiple
-      inheritance and full RTTI beyond pointer dynamic_cast.
+      `ncc_cpp_virtual_gate` (native x86-64).  Limits: multiple polymorphic
+      bases, virtual inheritance and full RTTI beyond pointer dynamic_cast.
 - [x] C++ pure virtual and override/final methods: pure `= 0` declarations
       occupy vtable slots and dispatch to derived overrides, `override`
       validates a matching base virtual method, and overriding `final`
@@ -1974,6 +1981,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       overrides, runtime pointer reassignment and non-zero vptr offsets),
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
-- [ ] C++ class semantics remaining: polymorphic/virtual multiple
+- [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `typeid`/reference dynamic_cast, user-defined conversions,
       move special members, templates, STL subset and the conformance suite.

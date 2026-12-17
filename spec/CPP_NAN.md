@@ -77,14 +77,19 @@ order for the rest of the P1 C++17 track.
   base subobject, base construction/destruction and explicit base
   mem-initializers follow declaration order, and derived-to-base pointer/
   reference conversions add the base subobject offset.  Ambiguous member or
-  method names across bases fail with `!C005B`; polymorphic multiple
-  inheritance (virtual methods or polymorphic bases) is rejected with
-  `!C005C`.  Member pointers of a base class applied to derived objects
-  (`tools/ncc_cpp_mpbase_gate.sh`) adjust the receiver/object address by the
-  base subobject offset for both member-function-pointer calls and data
-  member pointer accesses (including reference parameters).  Limits:
-  polymorphic multiple inheritance and virtual inheritance remain for later
-  slices.
+  method names across bases fail with `!C005B`.  Polymorphic multiple
+  inheritance (`tools/ncc_cpp_polymulti_gate.sh`) supports a single primary
+  polymorphic base as the first base plus non-polymorphic mixins, or derived
+  virtual methods over non-polymorphic mixin bases (vptr placed after the
+  bases); virtual dispatch/overrides, virtual destructor `delete` through the
+  primary base, mixin method `this` adjustment, `dynamic_cast` and
+  non-zero-vptr derived virtual dispatch work.  Multiple polymorphic bases or
+  a polymorphic non-primary base are rejected with `!C005C`.  Member pointers
+  of a base class applied to derived objects (`tools/ncc_cpp_mpbase_gate.sh`)
+  adjust the receiver/object address by the base subobject offset for both
+  member-function-pointer calls and data member pointer accesses (including
+  reference parameters).  Limits: multiple polymorphic bases, virtual
+  inheritance and non-primary polymorphic bases remain for later slices.
 - **Virtual dispatch** (`tools/ncc_cpp_virtual_gate.sh`): `virtual` method
   declarations/definitions on top-level classes and automatic override
   detection in derived classes (with or without repeating `virtual`) select
@@ -114,9 +119,9 @@ order for the rest of the P1 C++17 track.
   without a user destructor, override virtual base destructor slots, destroy
   class-typed members in reverse order and then the base subobject; virtual
   `delete[]` dispatches each array element through its vtable slot at the
-  correct user-pointer offset before freeing the raw block.  Limits:
-  polymorphic multiple inheritance and full RTTI beyond pointer dynamic_cast
-  remain unsupported.
+  correct user-pointer offset before freeing the raw block.  Limits: multiple
+  polymorphic bases, virtual inheritance and full RTTI beyond pointer
+  dynamic_cast remain unsupported.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and
@@ -166,8 +171,10 @@ order for the rest of the P1 C++17 track.
   labels are parsed and enforced as described below.  Nested class members,
   `sizeof`, and heap use through `new`/`delete` work.  Non-virtual
   single/multiple inheritance and basic single-base virtual dispatch are
-  supported; polymorphic multiple inheritance and full RTTI are not yet
-  implemented (pointer `dynamic_cast` works).
+  supported, including polymorphic multiple inheritance with a single
+  primary polymorphic base plus non-polymorphic mixins; multiple polymorphic
+  bases, virtual inheritance and full RTTI are not yet implemented (pointer
+  `dynamic_cast` works).
 - **`new` / `delete`** (`tools/ncc_cpp_new_gate.sh`): scalar `new T`,
   array `new T[n]`, value-initialised `new T(init)` and `new T`
   for struct/class types, plus `delete` and `delete[]`; lowered to the

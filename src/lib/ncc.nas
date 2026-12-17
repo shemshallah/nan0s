@@ -7698,7 +7698,9 @@ pss_base_layout_done:
 ; for a virtual root, or share the polymorphic base's vptr offset.  A
 ; virtual class with a non-polymorphic base places its vptr after the base
 ; subobject (base remains at offset 0) and stores its offset in metadata.
-; Multiple-base classes are currently restricted to non-polymorphic bases.
+; Multiple-base classes support one primary polymorphic base (the first
+; base at offset 0) plus non-polymorphic mixins; a polymorphic non-primary
+; base is currently rejected.
 LD r1,r0,#W_BTMP_N
 MOVI r2,1
 CMP r1,r2
@@ -7707,15 +7709,13 @@ LD r1,r0,#W_STRUCTKIND
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @pss_virt_done
-CALL @class_scan_virtual
-CMP r1,r0
-JMP[NE] @pss_virt_multi_bad
-ST r0,r0,#W_BL_I
+MOVI r1,1
+ST r1,r0,#W_BL_I
 pss_virt_multi_l:
 LD r1,r0,#W_BL_I
 LD r2,r0,#W_BTMP_N
 CMP r1,r2
-JMP[GE] @pss_virt_done
+JMP[GE] @pss_virt_single
 SHL r3,r1,2
 LA r4,#NCC_BTMP
 ADD r4,r4,r3
