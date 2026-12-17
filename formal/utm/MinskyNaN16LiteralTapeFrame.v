@@ -354,16 +354,23 @@ Print Assumptions body_halt_windowW.
 
 (** ** N-parameterized window lemmas *)
 
+Definition WindowTapeWN (tn : nat) (m : MemP) (c : AddressConfig)
+    (K W : nat) : Prop :=
+  forall i, i < W ->
+    word_payload (mem_getN tn m (tape_lo + i)) =
+    N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K)%Z).
+
 Lemma WindowTapeWN_mem_set_below :
   forall tn m c K W a v,
     (W <= tn)%nat ->
     a < tape_lo ->
-    WindowTapeW m c K W ->
-    WindowTapeW (mem_setN tn m a v) c K W.
+    WindowTapeWN tn m c K W ->
+    WindowTapeWN tn (mem_setN tn m a v) c K W.
 Proof.
   intros tn m c K W a v HW Ha Hwin i Hi.
-  rewrite mem_getN_mem_setN_below_window; auto.
-  - apply (WindowTapeW_at m c K W i Hi Hwin).
+  rewrite mem_getN_mem_setN_below_window.
+  - exact (Hwin i Hi).
+  - lia.
   - lia.
   - unfold tape_hi_of.
     pose proof (Nat.lt_le_trans _ _ _ Hi HW). lia.
@@ -376,8 +383,8 @@ Lemma WindowTapeWN_write :
     head < W ->
     (N.of_nat w < 2 ^ 32)%N ->
     a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
-    WindowTapeW m c K W ->
-    WindowTapeW
+    WindowTapeWN tn m c K W ->
+    WindowTapeWN tn
       (mem_setN tn m (tape_lo + head) (nan_mkwordN (N.of_nat w) 10))
       {| a_state := a_state c;
          a_head := a_head c;
@@ -398,7 +405,7 @@ Proof.
       (nan_mkwordN (N.of_nat w) 10) (tape_lo + i) Hwf
       ltac:(lia) ltac:(unfold tape_hi_of; lia) ltac:(lia)
       ltac:(unfold tape_hi_of; lia) ltac:(intro H; apply Hne; lia)).
-    rewrite (WindowTapeW_at m c K W i Hi Hwin).
+    rewrite (Hwin i Hi).
     change (N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K)%Z) =
       N.of_nat (write_at (a_tape c) (a_head c) w
         (Z.of_nat i - Z.of_nat K)%Z)).
