@@ -1524,6 +1524,12 @@
 .equ W_CC_I         0xF0FCF  ; conversion scratch word index
 .equ W_CTOR_IMPLICIT 0xF0FD0 ; implicit-only constructor lookup filter
 .equ W_DI_TRIAL    0xF0FD1  ; default member initializer trial expression type
+.equ W_CC_PARREF    0xF0FD2  ; conversion ctor selected param is a reference
+.equ W_CC_CALLW     0xF0FD3  ; conversion ctor total call argument words
+.equ W_MT_LEAD      0xF0FD4  ; method call leading (this) word count
+.equ W_MT_ARGI      0xF0FD5  ; method argument conversion index
+.equ W_MT_PTY       0xF0FD6  ; selected method parameter type
+.equ W_MT_NEED      0xF0FD7  ; method args need conversion cast/reparse
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1587,6 +1593,7 @@
 .equ NCC_SISAVE  2094400    ; parser/IR/frame snapshot around class copy-init trial
 .equ NCC_CCARG   2094600    ; argument-type slot for conversion-ctor lookup
 .equ NCC_DISAVE  2094700    ; parser/IR/frame snapshot around default-init trial
+.equ NCC_MSAVE   2082600    ; parser/IR/frame snapshot around method arg reparse
 .equ NCC_CDSNAP0 2096200    ; ctor mem-initializer list-start snapshot
 .equ NCC_CDSNAP  2096400    ; ctor base-initializer snapshots (16 x 200 words)
 .equ NCC_BSEEN   2099700    ; ctor explicit-base-index seen flags (16 words)
@@ -17909,7 +17916,7 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @tcc_no
 ST r1,r0,#W_CC_SYM
-; only by-value parameters are supported for conversion temporaries
+; record whether the selected parameter is a reference (bind to scratch)
 CALL @sym_entry
 LD r2,r1,#SY_ARG
 LD r2,r2,3
@@ -17917,7 +17924,13 @@ ADD r1,r2,r0
 CALL @ty_kind
 MOVI r3,#TY_REF
 CMP r1,r3
-JMP[EQ] @tcc_no
+JMP[NE] @tcc_not_ref
+MOVI r1,1
+ST r1,r0,#W_CC_PARREF
+JMP @tcc_ref_done
+tcc_not_ref:
+ST r0,r0,#W_CC_PARREF
+tcc_ref_done:
 LD r1,r0,#W_CC_TGT
 CALL @check_not_abstract
 ; allocate temp object plus a 2-word source save area
@@ -18011,7 +18024,11 @@ tcc_this_pair:
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
-; reload source argument words in order
+; reload source argument words in order, or pass the scratch address pair
+; when the selected constructor parameter is a reference
+LD r1,r0,#W_CC_PARREF
+CMP r1,r0
+JMP[NE] @tcc_load_ref
 ST r0,r0,#W_CC_I
 tcc_load_l:
 LD r1,r0,#W_CC_I
@@ -18039,6 +18056,25 @@ JMP @tcc_load_l
 tcc_args_loaded:
 LD r2,r0,#W_CC_WORDS
 ADDI r2,r2,2
+ST r2,r0,#W_CC_CALLW
+JMP @tcc_do_call
+tcc_load_ref:
+LD r1,r0,#W_CC_SCR
+LD r2,r0,#W_CC_MODE
+CMP r2,r0
+JMP[NE] @tcc_ref_g
+CALL @px_addr_l
+JMP @tcc_ref_hi
+tcc_ref_g:
+CALL @px_addr_g
+tcc_ref_hi:
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+MOVI r1,4
+ST r1,r0,#W_CC_CALLW
+tcc_do_call:
+LD r2,r0,#W_CC_CALLW
 SHL r2,r2,16
 LD r3,r0,#W_CC_SYM
 BOOL.14 r2,r2,r3
@@ -33078,6 +33114,18 @@ ADD r14,r14,r13
 LD r1,r0,#W_MT_WORDS
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_MT_WORDS
+ST r1,r0,#W_MT_LEAD
+; snapshot parser/IR/frame state for optional argument-conversion reparse
+LA r1,#NCC_MSAVE
+CALL @snap_save
+LA r3,#NCC_MSAVE
+LD r1,r0,#W_IRPC
+ST r1,r3,149
+LD r1,r0,#W_LOCALB
+ST r1,r3,150
+LD r1,r0,#W_GLOBP
+ST r1,r3,151
 ; preserve the mangled method token produced by mt_lookup at this call depth
 LD r1,r0,#W_MT_DEPTH
 MOVI r2,16
@@ -33176,6 +33224,120 @@ LD r2,r1,#SY_TYPE
 ADDI r3,r14,-2
 ST r2,r3,0
 mta_no_res:
+; check whether a class-typed parameter needs a conversion-constructor cast;
+; if so, rewind and reparse the argument list with casts to selected params.
+ST r0,r0,#W_MT_NEED
+ST r0,r0,#W_MT_ARGI
+mcr_chk_l:
+LD r1,r0,#W_MT_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_MARGC
+ADD r2,r2,r1
+LD r3,r2,0
+LD r1,r0,#W_MT_ARGI
+CMP r1,r3
+JMP[GE] @mcr_chk_done
+; fetch selected method parameter type for this explicit argument index
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_ARG
+LD r1,r0,#W_MT_ARGI
+SHL r1,r1,1
+ADDI r1,r1,3
+ADD r2,r2,r1
+LD r3,r2,0
+ST r3,r0,#W_MT_PTY
+; fetch recorded argument type
+LD r2,r0,#W_MT_DEPTH
+SUB r2,r2,r13
+SHL r2,r2,5
+LA r3,#NCC_MARGS
+ADD r3,r3,r2
+LD r1,r0,#W_MT_ARGI
+ADD r3,r3,r1
+LD r4,r3,0
+LD r2,r0,#W_MT_PTY
+CMP r2,r4
+JMP[EQ] @mcr_chk_next
+LD r1,r0,#W_MT_PTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @mcr_chk_next
+MOVI r1,1
+ST r1,r0,#W_MT_NEED
+mcr_chk_next:
+LD r1,r0,#W_MT_ARGI
+ADD r1,r1,r13
+ST r1,r0,#W_MT_ARGI
+JMP @mcr_chk_l
+mcr_chk_done:
+LD r1,r0,#W_MT_NEED
+CMP r1,r0
+JMP[EQ] @mcr_done
+; restore parser/IR/frame state and reparse arguments with casts
+LA r1,#NCC_MSAVE
+CALL @snap_restore
+LA r3,#NCC_MSAVE
+LD r1,r3,149
+ST r1,r0,#W_IRPC
+LD r1,r3,150
+ST r1,r0,#W_LOCALB
+LD r1,r3,151
+ST r1,r0,#W_GLOBP
+ADDI r3,r14,-1
+LD r2,r0,#W_MT_LEAD
+ST r2,r3,0
+CALL @p_adv
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+MOVI r1,#P_RPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @mcr_done
+ST r0,r0,#W_MT_ARGI
+mcr_arg_l:
+; save outer arg index across nested calls during argument parsing
+LD r1,r0,#W_MT_ARGI
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_assign
+CALL @p_emit_rv
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_MT_ARGI
+; fetch selected parameter type
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_ARG
+LD r1,r0,#W_MT_ARGI
+SHL r1,r1,1
+ADDI r1,r1,3
+ADD r2,r2,r1
+LD r1,r2,0
+ST r1,r0,#W_MT_PTY
+CALL @px_cast_stack
+LD r1,r0,#W_MT_PTY
+ST r1,r0,#W_ETYPE
+CALL @mt_words
+ADDI r3,r14,-1
+LD r2,r3,0
+ADD r2,r2,r1
+ST r2,r3,0
+LD r1,r0,#W_MT_ARGI
+ADD r1,r1,r13
+ST r1,r0,#W_MT_ARGI
+MOVI r1,#P_COMMA
+CALL @p_take_p
+CMP r1,r0
+JMP[NE] @mcr_arg_l
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+mcr_done:
 LD r1,r0,#W_MT_DEPTH
 SUB r1,r1,r13
 ST r1,r0,#W_MT_DEPTH
