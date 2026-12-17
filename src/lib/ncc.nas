@@ -287,6 +287,7 @@
 .equ I_VCALL  105
 .equ I_MCALL  106
 .equ I_DYNCAST 107
+.equ I_TYPEID 108
 .equ CALB_SCRATCH 2700000
 
 ; symbol entry: 16 words
@@ -1507,6 +1508,9 @@
 .equ W_CV_SRC        0xF0FC0  ; user conversion source class type
 .equ W_CV_FOUND      0xF0FC1  ; user conversion lookup result
 .equ W_CV_TK         0xF0FC2  ; user conversion target kind scratch
+.equ W_TI_TYPE       0xF0FC3  ; typeid result/static type token
+.equ W_TI_VOFF       0xF0FC4  ; typeid source vptr offset
+.equ W_TI_ENT        0xF0FC5  ; typeid source vclass entry
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1566,6 +1570,7 @@
 .equ NCC_TOKSAVE 2031000    ; saved token across synthesized method lookup
 .equ NCC_SDTOK   2095000    ; saved token around synthetic destructor emission
 .equ NCC_CVTOK   2094000    ; saved token around conversion-operator lookup
+.equ NCC_TIDSAVE 2094200    ; parser snapshot around typeid type-id lookahead
 .equ NCC_CDSNAP0 2096200    ; ctor mem-initializer list-start snapshot
 .equ NCC_CDSNAP  2096400    ; ctor base-initializer snapshots (16 x 200 words)
 .equ NCC_BSEEN   2099700    ; ctor explicit-base-index seen flags (16 words)
@@ -12380,6 +12385,8 @@ ncc_s_override:
 .str "override"
 ncc_s_final:
 .str "final"
+ncc_s_typeid:
+.str "typeid"
 ncc_s_sprintf:
 .str "sprintf"
 ncc_s_snprintf:
@@ -13619,6 +13626,10 @@ ST r0,r0,#W_LVAL
 CALL @p_adv
 JMP @pp_done
 pp_ident:
+LA r2,@ncc_s_typeid
+CALL @tok_is_str
+CMP r1,r0
+JMP[NE] @pp_typeid
 LA r2,@ncc_s_va_start
 CALL @tok_is_str
 CMP r1,r0
@@ -14252,6 +14263,102 @@ CALL @ir_emit
 MOVI r1,#T_VOID
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
+JMP @pp_done
+
+; pp_typeid: contextual typeid(Type) / typeid(expr) operator.  Produces an
+; internal comparable type-token integer; polymorphic class lvalues load the
+; dynamic class type id from the object vtable id via I_TYPEID.
+pp_typeid:
+CALL @p_adv
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+; try a type-id when the operand starts with a type name
+CALL @p_is_type
+CMP r1,r0
+JMP[EQ] @ptid_expr
+LA r1,#NCC_TIDSAVE
+CALL @snap_save
+CALL @p_cast_type
+ST r1,r0,#W_TI_TYPE
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ptid_try_expr
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[NE] @ptid_try_expr
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LA r1,#I_PUSH
+LD r2,r0,#W_TI_TYPE
+CALL @ir_emit
+MOVI r1,#T_INT
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+JMP @pp_done
+ptid_try_expr:
+LA r1,#NCC_TIDSAVE
+CALL @snap_restore
+ptid_expr:
+; Save the IR write pointer; a non-polymorphic typeid operand is unevaluated.
+LD r1,r0,#W_IRPC
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @ptid_static
+LD r1,r0,#W_ETYPE
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @ptid_static
+ST r1,r0,#W_TI_ENT
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[EQ] @ptid_static
+; Polymorphic glvalue: operand is evaluated.  Drop the saved IR pointer
+; and keep the operand's IR before emitting the dynamic type lookup.
+SUB r14,r14,r13
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @ptid_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+ptid_pair:
+LD r6,r0,#W_TI_ENT
+LD r2,r6,1
+ST r2,r0,#W_TI_VOFF
+LA r1,#I_TYPEID
+LD r2,r0,#W_TI_VOFF
+CALL @ir_emit
+MOVI r1,#T_INT
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+JMP @ptid_close
+ptid_static:
+; Non-polymorphic operand: rewind the emitted IR, discarding evaluation.
+LD r1,r0,#W_ETYPE
+ST r1,r0,#W_TI_TYPE
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_IRPC
+LA r1,#I_PUSH
+LD r2,r0,#W_TI_TYPE
+CALL @ir_emit
+MOVI r1,#T_INT
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+ptid_close:
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
 JMP @pp_done
 
 pp_va_start:
@@ -39858,6 +39965,9 @@ JMP[EQ] @nil_mcall
 MOVI r2,#I_DYNCAST
 CMP r1,r2
 JMP[EQ] @nil_dyncast
+MOVI r2,#I_TYPEID
+CMP r1,r2
+JMP[EQ] @nil_typeid
 MOVI r2,#I_RETSTRUCT
 CMP r1,r2
 JMP[EQ] @nil_retstruct
@@ -40419,6 +40529,25 @@ ndc_fail:
 MOVI r1,0
 CALL @ni_push
 MOVI r1,0
+CALL @ni_push
+JMP @nil_again
+
+; I_TYPEID: dynamic typeid for polymorphic class lvalues.  Operand is the
+; source class vptr offset; stack holds the object address pair.  Replaces it
+; with the dynamic class type id from NCC_VCLS[vtbl_id].field0.
+nil_typeid:
+LD r1,r0,#R_T0
+ST r1,r0,#W_TI_VOFF
+CALL @ni_pop
+CALL @ni_pop
+LD r2,r0,#W_TI_VOFF
+ADD r1,r1,r2
+MOVI r2,#SZ_32
+CALL @ni_loadv
+SHL r2,r1,3
+LA r3,#NCC_VCLS
+ADD r2,r2,r3
+LD r1,r2,0
 CALL @ni_push
 JMP @nil_again
 nil_vaarg:
