@@ -1899,6 +1899,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       access composition, ambiguity diagnostics (`!C005B`), and rejection of
       polymorphic multiple inheritance (`!C005C`); gated by
       `ncc_cpp_multi_gate` (native x86-64).
+- [x] C++ member pointers into non-primary bases: applying a base member
+      function pointer or data member pointer to a derived object adjusts
+      the object/receiver address by the base subobject offset for `.*` and
+      `->*` forms, including calls through reference parameters; gated by
+      `ncc_cpp_mpbase_gate` (native x86-64).
 - [x] C++ derived-to-base conversion access: effective base accessibility
       for pointer conversions, reference bindings/arguments/returns and
       constructor reference arguments, with public conversion allowed and

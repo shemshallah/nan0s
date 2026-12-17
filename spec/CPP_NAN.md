@@ -79,8 +79,11 @@ order for the rest of the P1 C++17 track.
   reference conversions add the base subobject offset.  Ambiguous member or
   method names across bases fail with `!C005B`; polymorphic multiple
   inheritance (virtual methods or polymorphic bases) is rejected with
-  `!C005C`.  Limits: polymorphic multiple inheritance, virtual inheritance
-  and member-function-pointer calls into non-primary bases remain for later
+  `!C005C`.  Member pointers of a base class applied to derived objects
+  (`tools/ncc_cpp_mpbase_gate.sh`) adjust the receiver/object address by the
+  base subobject offset for both member-function-pointer calls and data
+  member pointer accesses (including reference parameters).  Limits:
+  polymorphic multiple inheritance and virtual inheritance remain for later
   slices.
 - **Virtual dispatch** (`tools/ncc_cpp_virtual_gate.sh`): `virtual` method
   declarations/definitions on top-level classes and automatic override
@@ -131,7 +134,11 @@ order for the rest of the P1 C++17 track.
   multi-level overrides, runtime pointer reassignment and non-polymorphic
   base vptr offsets), while non-virtual methods call directly.  Private
   methods (`!C0058`), missing methods (`!C0048`) and non-member pointer
-  operands (`!C0044`) are rejected; gated on native x86-64.
+  operands (`!C0044`) are rejected; gated on native x86-64.  Applying a
+  base member pointer to a derived object (`tools/ncc_cpp_mpbase_gate.sh`)
+  adds the base subobject offset between the object expression class and the
+  member pointer class before invoking the method, including non-primary
+  bases of multiple-inheritance objects.
   Taking addresses of overloaded and static methods
   (`tools/ncc_cpp_mfover_gate.sh`) resolves the selected overload against
   the expected member-function-pointer or function-pointer target type in
