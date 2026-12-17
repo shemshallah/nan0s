@@ -4260,15 +4260,15 @@ Proof.
   assert (Htable : table_mem_at fixture_table_base nan16_rows
       (fun a => payload_word (mem_getN tn (lp_mem L) a))).
   { intros i f Hi Hf.
+    assert (Hi184 : i < 184).
+    { rewrite <- nan16_rows_length. exact Hi. }
+    assert (Hf8 : f < 8).
+    { rewrite <- (nan16_rows_nth_len i Hi). exact Hf. }
     unfold payload_word.
     change (N.to_nat (word_payload
       (mem_getN tn (lp_mem L) (fixture_table_base + 8 * i + f))) =
       nth f (nth i nan16_rows []) 0).
     rewrite mem_getN_below by (unfold fixture_table_base, tape_lo; lia).
-    assert (Hi184 : i < 184).
-    { rewrite <- nan16_rows_length. exact Hi. }
-    assert (Hf8 : f < 8).
-    { rewrite <- (nan16_rows_nth_len i Hi). exact Hf. }
     rewrite (lf_table Hfr i Hi184 f Hf8).
     rewrite Nat2N.id.
     rewrite (fixture_table_eq_nan16_rows).
