@@ -472,3 +472,30 @@ Qed.
 Print Assumptions MemP_wfN_lp_load_tapeN.
 Print Assumptions Rlp_lp_load_windowN.
 Print Assumptions lp_load_windowN_tape.
+
+Lemma win_mem_at :
+  forall c base K i,
+    win_mem c base K (base + i) = a_tape c (Z.of_nat i - Z.of_nat K).
+Proof.
+  intros c base K i. unfold win_mem.
+  replace (base + i - base) with i by lia.
+  reflexivity.
+Qed.
+
+Lemma lp_load_windowN_window :
+  forall tn c K,
+    (forall i, i < tn ->
+      win_mem c fixture_tape_base K (fixture_tape_base + i) < 2 ^ 32) ->
+    forall i, i < tn ->
+      payload_word
+        (mem_getN tn (lp_mem (lp_load_windowN tn c K))
+          (fixture_tape_base + i)) =
+      a_tape c (Z.of_nat i - Z.of_nat K).
+Proof.
+  intros tn c K Hb i Hi.
+  rewrite (lp_load_windowN_tape tn c K i Hi (Hb i Hi)).
+  rewrite (win_mem_at c fixture_tape_base K i).
+  reflexivity.
+Qed.
+
+Print Assumptions lp_load_windowN_window.
