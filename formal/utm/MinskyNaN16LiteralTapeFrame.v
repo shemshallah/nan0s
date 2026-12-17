@@ -351,3 +351,70 @@ Print Assumptions WindowTapeW_of_WindowTape.
 Print Assumptions WindowTapeW_write.
 Print Assumptions body_mem0_windowW.
 Print Assumptions body_halt_windowW.
+
+(** ** N-parameterized window lemmas *)
+
+Definition WindowTapeWN (tn : nat) (m : MemP) (c : AddressConfig)
+    (K W : nat) : Prop :=
+  forall i, i < W ->
+    word_payload (mem_getN tn m (tape_lo + i)) =
+    N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K)%Z).
+
+Lemma WindowTapeWN_mem_set_below :
+  forall tn m c K W a v,
+    (W <= tn)%nat ->
+    a < tape_lo ->
+    WindowTapeWN tn m c K W ->
+    WindowTapeWN tn (mem_setN tn m a v) c K W.
+Proof.
+  intros tn m c K W a v HW Ha Hwin i Hi.
+  rewrite mem_getN_mem_setN_below_window.
+  - exact (Hwin i Hi).
+  - lia.
+  - lia.
+  - unfold tape_hi_of.
+    pose proof (Nat.lt_le_trans _ _ _ Hi HW). lia.
+Qed.
+
+Lemma WindowTapeWN_write :
+  forall tn m c K W head w,
+    (W <= tn)%nat ->
+    MemP_wfN tn m ->
+    head < W ->
+    (N.of_nat w < 2 ^ 32)%N ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    WindowTapeWN tn m c K W ->
+    WindowTapeWN tn
+      (mem_setN tn m (tape_lo + head) (nan_mkwordN (N.of_nat w) 10))
+      {| a_state := a_state c;
+         a_head := a_head c;
+         a_tape := write_at (a_tape c) (a_head c) w;
+         a_halted := a_halted c |} K W.
+Proof.
+  intros tn m c K W head w HW Hwf Hhead Hw Hah Hwin i Hi.
+  destruct (Nat.eq_dec i head) as [-> | Hne].
+  - rewrite (mem_getN_mem_setN_tape tn m (tape_lo + head)
+      (nan_mkwordN (N.of_nat w) 10) Hwf ltac:(lia)
+      ltac:(unfold tape_hi_of; lia)).
+    rewrite nan_mkwordN_payload_small by exact Hw.
+    change (N.of_nat w =
+      N.of_nat (write_at (a_tape c) (a_head c) w
+        (Z.of_nat head - Z.of_nat K)%Z)).
+    rewrite Hah, write_at_head. reflexivity.
+  - rewrite (mem_getN_mem_setN_tape_neq tn m (tape_lo + head)
+      (nan_mkwordN (N.of_nat w) 10) (tape_lo + i) Hwf
+      ltac:(lia) ltac:(unfold tape_hi_of; lia) ltac:(lia)
+      ltac:(unfold tape_hi_of; lia) ltac:(intro H; apply Hne; lia)).
+    rewrite (Hwin i Hi).
+    change (N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K)%Z) =
+      N.of_nat (write_at (a_tape c) (a_head c) w
+        (Z.of_nat i - Z.of_nat K)%Z)).
+    assert (Hp : (Z.of_nat i - Z.of_nat K)%Z <> a_head c).
+    { intro H. apply Hne. rewrite Hah in H. apply Nat2Z.inj. lia. }
+    rewrite (write_at_frame (a_tape c) (a_head c) w
+      (Z.of_nat i - Z.of_nat K)%Z Hp).
+    reflexivity.
+Qed.
+
+Print Assumptions WindowTapeWN_mem_set_below.
+Print Assumptions WindowTapeWN_write.
