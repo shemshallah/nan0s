@@ -418,3 +418,63 @@ Qed.
 
 Print Assumptions WindowTapeWN_mem_set_below.
 Print Assumptions WindowTapeWN_write.
+
+Lemma body_mem0_windowWN' :
+  forall (L : LPState) (c : AddressConfig) (tn K W head j nh : nat),
+    (W <= tn)%nat ->
+    MemP_wfN tn (lp_mem L) ->
+    head < W ->
+    (N.of_nat (nth 2 (nth j fixture_table []) 0%nat) < 2 ^ 32)%N ->
+    a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
+    WindowTapeWN tn (lp_mem L) c K W ->
+    WindowTapeWN tn (body_mem0N tn L head j nh)
+      {| a_state := a_state c;
+         a_head := a_head c;
+         a_tape := write_at (a_tape c) (a_head c)
+                     (nth 2 (nth j fixture_table []) 0);
+         a_halted := a_halted c |} K W.
+Proof.
+  intros L c tn K W head j nh HW Hwf Hhead Hw Hah Hwin.
+  unfold body_mem0N.
+  set (vw := nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
+  set (vh := nan_mkwordN (N.of_nat nh) 10).
+  set (vs := nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
+  change (WindowTapeWN tn
+    (mem_setN tn (mem_setN tn (mem_setN tn (lp_mem L)
+      (tape_lo + head) vw) 101 vh) 100 vs)
+    {| a_state := a_state c;
+       a_head := a_head c;
+       a_tape := write_at (a_tape c) (a_head c)
+                   (nth 2 (nth j fixture_table []) 0);
+       a_halted := a_halted c |} K W).
+  assert (H1 : MemP_wfN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw))
+    by (apply MemP_wfN_mem_setN; exact Hwf).
+  assert (Hwin1 : WindowTapeWN tn
+      (mem_setN tn (lp_mem L) (tape_lo + head) vw)
+      {| a_state := a_state c;
+         a_head := a_head c;
+         a_tape := write_at (a_tape c) (a_head c)
+                     (nth 2 (nth j fixture_table []) 0);
+         a_halted := a_halted c |} K W).
+  { apply WindowTapeWN_write; auto. }
+  assert (H2 : MemP_wfN tn
+      (mem_setN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh))
+    by (apply MemP_wfN_mem_setN; exact H1).
+  assert (Hwin2 : WindowTapeWN tn
+      (mem_setN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh)
+      {| a_state := a_state c;
+         a_head := a_head c;
+         a_tape := write_at (a_tape c) (a_head c)
+                     (nth 2 (nth j fixture_table []) 0);
+         a_halted := a_halted c |} K W).
+  { eapply WindowTapeWN_mem_set_below.
+    - exact HW.
+    - unfold tape_lo. lia.
+    - exact Hwin1. }
+  eapply WindowTapeWN_mem_set_below.
+  - exact HW.
+  - unfold tape_lo. lia.
+  - exact Hwin2.
+Qed.
+
+Print Assumptions body_mem0_windowWN'.
