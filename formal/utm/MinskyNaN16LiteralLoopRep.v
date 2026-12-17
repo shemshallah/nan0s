@@ -4139,3 +4139,59 @@ Proof.
 Qed.
 
 Print Assumptions lic_q5_encode_left_length_Z.
+
+(** ** N-parameterized native state and bounded representation *)
+
+Definition lp_nstateN (tn : nat) (L : LPState) (head : nat) : NState :=
+  {| n_state := payload_word (mem_getN tn (lp_mem L) action_state_addr);
+     n_head := head;
+     n_halt := payload_word (mem_getN tn (lp_mem L) action_halt_addr);
+     n_mem := fun a => payload_word (mem_getN tn (lp_mem L) a) |}.
+
+Lemma lp_nstateN_256 :
+  forall L head, lp_nstateN 256 L head = lp_nstate L head.
+Proof.
+  intros L head. unfold lp_nstateN, lp_nstate.
+  rewrite !mem_getN_256. reflexivity.
+Qed.
+
+Definition nstate_window_rep_boundedN
+    (tn table_base base K W : nat) (c : AddressConfig) (ns : NState) : Prop :=
+  n_state ns = a_state c /\
+  n_head ns = Z.to_nat (a_head c + Z.of_nat K) /\
+  (0 <= a_head c + Z.of_nat K)%Z /\
+  n_head ns < W /\
+  n_halt ns = (if a_halted c then 1 else 0) /\
+  n_mem ns action_halt_addr = (if a_halted c then 1 else 0) /\
+  (forall z : Z, (0 <= z + Z.of_nat K)%Z ->
+     Z.to_nat (z + Z.of_nat K) < W ->
+     n_mem ns (win_addr base K z) = a_tape c z) /\
+  table_mem_at table_base nan16_rows (n_mem ns).
+
+Lemma nstate_window_rep_boundedN_256 :
+  forall table_base base K W c ns,
+    nstate_window_rep_boundedN 256 table_base base K W c ns <->
+    nstate_window_rep_bounded table_base base K W c ns.
+Proof.
+  intros. unfold nstate_window_rep_boundedN,
+    nstate_window_rep_bounded. tauto.
+Qed.
+
+Lemma nstate_window_rep_boundedN_read :
+  forall tn table_base base K W c ns,
+    nstate_window_rep_boundedN tn table_base base K W c ns ->
+    n_mem ns (base + n_head ns) = a_tape c (a_head c).
+Proof.
+  intros tn table_base base K W c ns Hrep.
+  destruct Hrep as [Hs [Hh [Hpos [Hb [_ [_ [Hwin _]]]]]]].
+  assert (Hb' : Z.to_nat (a_head c + Z.of_nat K) < W)
+    by (rewrite <- Hh; exact Hb).
+  rewrite Hh.
+  replace (base + Z.to_nat (a_head c + Z.of_nat K))
+    with (win_addr base K (a_head c)) by reflexivity.
+  apply Hwin; assumption.
+Qed.
+
+Print Assumptions lp_nstateN_256.
+Print Assumptions nstate_window_rep_boundedN_256.
+Print Assumptions nstate_window_rep_boundedN_read.
