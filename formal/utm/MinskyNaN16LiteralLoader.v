@@ -492,6 +492,10 @@ Lemma lp_load_windowN_window :
       N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K)).
 Proof.
   intros tn c K Hb i Hi.
+  change (word_payload
+    (mem_getN tn (lp_mem (lp_load_windowN tn c K))
+      (fixture_tape_base + i)) =
+    N.of_nat (a_tape c (Z.of_nat i - Z.of_nat K))).
   rewrite (lp_load_windowN_tape tn c K i Hi (Hb i Hi)).
   rewrite (win_mem_at c fixture_tape_base K i).
   reflexivity.
