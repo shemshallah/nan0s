@@ -422,7 +422,7 @@ Lemma mem_getN_tape :
     mem_getN tn m (fixture_tape_base + i) = nth i (mp_tape m) 0%N.
 Proof.
   intros tn m i Hi.
-  unfold mem_getN, tape_lo, data_hi, code_hi, tape_hi_of,
+  unfold mem_getN, data_hi, code_hi, tape_hi_of, tape_lo,
     fixture_tape_base.
   assert (E1 : (4096 + i <? 4096) = false)
     by (apply Nat.ltb_ge; lia).
