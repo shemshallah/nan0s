@@ -163,6 +163,17 @@ order for the rest of the P1 C++17 track.
   resolution (`tools/ncc_cpp_mfcast_gate.sh`), with mismatched signatures
   (`!C0048`) and private selected overloads (`!C0058`) rejected.
 
+- **User-defined conversion operators** (`tools/ncc_cpp_convop_gate.sh`):
+  inline `operator T()` members are registered under synthetic `cv<type>`
+  method names and applied when a class expression converts to a non-class
+  target in copy-initialization, assignment, function/constructor arguments
+  and returns.  Inherited and multiple-base conversion operators adjust
+  `this` to the declaring base subobject, virtual conversion operators
+  dispatch through the vtable, and private conversion operators are rejected
+  (`!C0058`).  Limits: conversion constructors, `explicit`, out-of-line
+  conversion-operator definitions, conversion operators to class/reference
+  types, and conversions inside arbitrary expression operators remain.
+
 ## What else works
 
 - **Data classes and access labels** (`tools/ncc_cpp_class_gate.sh`):
@@ -267,9 +278,8 @@ order for the rest of the P1 C++17 track.
   defaults (`B b = B(args...)`, `B b = B{args...}`), and copy-initialization
   from existing class expressions (`B b = existing`, using a user copy
   constructor when present or an aggregate copy otherwise) without double
-  construction; multiple inheritance, templates, member function pointer
-  completeness, user-defined conversions and the standard library remain for
-  later slices.  Local/global static objects use a simple guard (not
+  construction; conversion constructors, templates, full member function
+  pointer completeness and the standard library remain for later slices.  Local/global static objects use a simple guard (not
   thread-safe).
 - **Access control and class-scope lookup**
   (`tools/ncc_cpp_access_gate.sh`): `class` defaults to private and
@@ -311,8 +321,8 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: move special members, polymorphic/virtual multiple
-   inheritance, full RTTI (`typeid`, dynamic_cast references), and
-   user-defined conversions.
+   inheritance, full RTTI (`typeid`, dynamic_cast references), conversion
+   constructors and explicit/out-of-line conversion operators.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

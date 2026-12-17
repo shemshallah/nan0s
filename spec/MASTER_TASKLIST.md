@@ -1918,6 +1918,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       non-zero-vptr derived virtual dispatch; multiple polymorphic bases or a
       polymorphic non-primary base are rejected (`!C005C`); gated by
       `ncc_cpp_polymulti_gate` (native x86-64).
+- [x] C++ user-defined conversion operators: inline `operator T()` members
+      converted to synthetic `cv<type>` method names and invoked for
+      class-to-non-class conversions in copy-init, assignment, arguments and
+      returns, with inherited/multiple-base `this` adjustment, virtual
+      conversion dispatch, and private access diagnostics (`!C0058`); gated
+      by `ncc_cpp_convop_gate` (native x86-64).
 - [x] C++ member pointers into non-primary bases: applying a base member
       function pointer or data member pointer to a derived object adjusts
       the object/receiver address by the base subobject offset for `.*` and
@@ -1982,5 +1988,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
-      inheritance, `typeid`/reference dynamic_cast, user-defined conversions,
-      move special members, templates, STL subset and the conformance suite.
+      inheritance, `typeid`/reference dynamic_cast, conversion constructors
+      and explicit/out-of-line conversion operators, move special members,
+      templates, STL subset and the conformance suite.
