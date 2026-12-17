@@ -1877,7 +1877,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `obj.*pm`/`ptr->*pm` lvalue access, and diagnostics for missing,
       private and non-member-pointer uses; gated by `ncc_cpp_memptr_gate`
       (native x86-64).
-- [x] C++ single non-virtual inheritance: base at offset 0, derived member
+- [x] C++ non-virtual inheritance: base at offset 0, derived member
       layout, multi-level chains, inherited data/methods, protected/private
       access checks, base default construction and destruction for local/
       global/array and user/implicit ctor/dtor paths, derived-to-base
@@ -1891,6 +1891,14 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       arguments are evaluated/constructed before derived default and explicit
       member initializers, and base items are skipped while walking members;
       gated by `ncc_cpp_baseinit_gate` (native x86-64).
+- [x] C++ multiple non-virtual inheritance: multiple direct bases laid out
+      in declaration order with offsets, member/method lookup across all
+      bases with accumulated offsets and `this` adjustment, multiple base
+      initializers and construction/destruction ordering, derived-to-base
+      pointer/reference conversion offset adjustments, protected/private base
+      access composition, ambiguity diagnostics (`!C005B`), and rejection of
+      polymorphic multiple inheritance (`!C005C`); gated by
+      `ncc_cpp_multi_gate` (native x86-64).
 - [x] C++ derived-to-base conversion access: effective base accessibility
       for pointer conversions, reference bindings/arguments/returns and
       constructor reference arguments, with public conversion allowed and
@@ -1918,8 +1926,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       initialization for user and implicit constructors (including classes
       with a non-polymorphic base), dispatch through objects/pointers/
       references, and private virtual access diagnostics; gated by
-      `ncc_cpp_virtual_gate` (native x86-64).  Limits: multiple inheritance
-      and RTTI.
+      `ncc_cpp_virtual_gate` (native x86-64).  Limits: polymorphic multiple
+      inheritance and RTTI.
 - [x] C++ pure virtual and override/final methods: pure `= 0` declarations
       occupy vtable slots and dispatch to derived overrides, `override`
       validates a matching base virtual method, and overriding `final`
@@ -1949,6 +1957,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       overrides, runtime pointer reassignment and non-zero vptr offsets),
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
-- [ ] C++ class semantics remaining: multiple inheritance, user-defined
-      conversions, move special members, templates, STL subset and the
-      conformance suite.
+- [ ] C++ class semantics remaining: polymorphic/virtual multiple
+      inheritance, user-defined conversions, move special members, templates,
+      STL subset and the conformance suite.
