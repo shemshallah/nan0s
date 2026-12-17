@@ -1784,9 +1784,15 @@ parameterization (Track A).
   `N = 256` instance;
 - `MemP_wfN N m` (`MinskyNaN16LiteralMemory.v`), with
   `MemP_wfN_256 : MemP_wfN 256 m <-> MemP_wf m` and `MemP_wfN_tape`.
+- `mem_getN`/`mem_setN` (`MinskyNaN16LiteralMachine.v`), with
+  `mem_getN_256`/`mem_setN_256` compatibility, and
+  `MemP_wfN_mem_setN`, `mem_getN_tape`, `mem_getN_mem_setN_tape`
+  (`MinskyNaN16LiteralMemory.v`).
 
-This is Track A (tickets A1/A2) of `formal/UNIVERSALITY_PLAN.md`; the
-window lemmas (`W ≤ 256` -> `W ≤ N`) and the loader migration remain.
+This is Track A (tickets A1/A2 and the start of the semantics
+migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
+semantics over `mem_get`/`mem_set`, the window lemmas and the loader
+migration remain.
 
 ## Remaining work
 

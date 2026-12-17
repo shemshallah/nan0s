@@ -139,6 +139,56 @@ Definition mem_set (m : MemP) (a : nat) (v : N) : MemP :=
        mp_tape := mp_tape m;
        mp_str := lset_word (mp_str m) (a - str_lo) v |}.
 
+(** Tape-size-parameterized memory access: the [N = 256]
+    instances are [mem_get] and [mem_set]. *)
+Definition mem_getN (tn : nat) (m : MemP) (a : nat) : N :=
+  if a <? tape_lo then
+    if a <? data_hi then
+      if a <? code_hi then nth a (mp_low m) 0%N
+      else nth (a - data_lo) (mp_data m) 0%N
+    else nth (a - pad_lo) (mp_pad m) 0%N
+  else if a <? tape_hi_of tn then nth (a - tape_lo) (mp_tape m) 0%N
+  else nth (a - str_lo_of tn) (mp_str m) 0%N.
+
+Definition mem_setN (tn : nat) (m : MemP) (a : nat) (v : N) : MemP :=
+  if a <? tape_lo then
+    if a <? data_hi then
+      if a <? code_hi then
+        {| mp_low := lset_word (mp_low m) a v;
+           mp_data := mp_data m; mp_pad := mp_pad m;
+           mp_tape := mp_tape m; mp_str := mp_str m |}
+      else
+        {| mp_low := mp_low m;
+           mp_data := lset_word (mp_data m) (a - data_lo) v;
+           mp_pad := mp_pad m; mp_tape := mp_tape m;
+           mp_str := mp_str m |}
+    else
+      {| mp_low := mp_low m; mp_data := mp_data m;
+         mp_pad := lset_word (mp_pad m) (a - pad_lo) v;
+         mp_tape := mp_tape m; mp_str := mp_str m |}
+  else if a <? tape_hi_of tn then
+    {| mp_low := mp_low m; mp_data := mp_data m; mp_pad := mp_pad m;
+       mp_tape := lset_word (mp_tape m) (a - tape_lo) v;
+       mp_str := mp_str m |}
+  else
+    {| mp_low := mp_low m; mp_data := mp_data m; mp_pad := mp_pad m;
+       mp_tape := mp_tape m;
+       mp_str := lset_word (mp_str m) (a - str_lo_of tn) v |}.
+
+Lemma mem_getN_256 :
+  forall m a, mem_getN 256 m a = mem_get m a.
+Proof.
+  intros m a. unfold mem_getN, mem_get.
+  rewrite tape_hi_of_256, str_lo_of_256. reflexivity.
+Qed.
+
+Lemma mem_setN_256 :
+  forall m a v, mem_setN 256 m a v = mem_set m a v.
+Proof.
+  intros m a v. unfold mem_setN, mem_set.
+  rewrite tape_hi_of_256, str_lo_of_256. reflexivity.
+Qed.
+
 Definition reset_mem : MemP :=
   {| mp_low := firstn 99 literal_image;
      mp_data := firstn 1477 (skipn 99 literal_image);
