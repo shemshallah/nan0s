@@ -285,6 +285,7 @@
 .equ I_FARSTORE 103
 .equ I_DUP2   104
 .equ I_VCALL  105
+.equ I_MCALL  106
 .equ CALB_SCRATCH 2700000
 
 ; symbol entry: 16 words
@@ -1433,6 +1434,8 @@
 .equ W_SD_OLDFNP     0xF0F70  ; saved W_FUNCNP
 .equ W_SD_OLDNOTHIS  0xF0F71  ; saved W_NO_THIS
 .equ W_VFIN_BDTOR    0xF0F72  ; vtable finalizer base destructor symbol
+.equ W_CMF_FLAG      0xF0F73  ; pending call is member-function-pointer call
+.equ W_CMF_VOFF      0xF0F74  ; pending mfunc call member-pointer vptr offset
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -14740,6 +14743,8 @@ LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_CALLFTYPE
 ST r0,r0,#W_CALLSYM
+ST r0,r0,#W_CMF_FLAG
+ST r0,r0,#W_CMF_VOFF
 LA r1,#I_LLTRUNC
 MOVI r2,0
 CALL @ir_emit
@@ -14756,6 +14761,19 @@ ST r0,r0,#W_CALLSYM
 LD r1,r0,#W_CALLFTYPE
 CALL @ty_base
 ST r1,r0,#W_FPRET
+MOVI r1,1
+ST r1,r0,#W_CMF_FLAG
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @pxf_mfunc_no_voff
+LD r2,r1,1
+ST r2,r0,#W_CMF_VOFF
+JMP @pxf_mfunc_voff_done
+pxf_mfunc_no_voff:
+ST r0,r0,#W_CMF_VOFF
+pxf_mfunc_voff_done:
 CALL @p_adv
 ST r0,r0,#W_ARGIDX
 MOVI r1,2
@@ -14805,8 +14823,22 @@ MOVI r2,10
 CALL @p_expect_p
 ADDI r3,r14,-1
 LD r2,r3,0
+LD r1,r0,#W_CMF_FLAG
+CMP r1,r0
+JMP[EQ] @pxf_call_callb
+; member function pointer call: argwords include hidden this pair;
+; pack (vptr_off << 16) | (argwords << 8)
+SHL r2,r2,8
+LD r3,r0,#W_CMF_VOFF
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_MCALL
+CALL @ir_emit
+JMP @pxf_call_emitted
+pxf_call_callb:
 LA r1,#I_CALLB
 CALL @ir_emit
+pxf_call_emitted:
 ADDI r14,r14,-1
 LD r1,r0,#W_FPRET
 ST r1,r0,#W_ETYPE
@@ -27491,7 +27523,7 @@ RET
 ; expression, so px_arg_cast sees the call being parsed, not its last callee.
 px_call_push:
 LD r1,r0,#W_CALLSP
-MOVI r4,3
+MOVI r4,5
 MUL r2,r1,r4
 LA r3,#W_CALLSAVE
 ADD r2,r2,r3
@@ -27501,6 +27533,10 @@ LD r3,r0,#W_CALLSYM
 ST r3,r2,1
 LD r3,r0,#W_CALLFTYPE
 ST r3,r2,2
+LD r3,r0,#W_CMF_FLAG
+ST r3,r2,3
+LD r3,r0,#W_CMF_VOFF
+ST r3,r2,4
 ADD r1,r1,r13
 ST r1,r0,#W_CALLSP
 RET
@@ -27508,7 +27544,7 @@ px_call_pop:
 LD r1,r0,#W_CALLSP
 SUB r1,r1,r13
 ST r1,r0,#W_CALLSP
-MOVI r4,3
+MOVI r4,5
 MUL r2,r1,r4
 LA r3,#W_CALLSAVE
 ADD r2,r2,r3
@@ -27518,6 +27554,10 @@ LD r3,r2,1
 ST r3,r0,#W_CALLSYM
 LD r3,r2,2
 ST r3,r0,#W_CALLFTYPE
+LD r3,r2,3
+ST r3,r0,#W_CMF_FLAG
+LD r3,r2,4
+ST r3,r0,#W_CMF_VOFF
 RET
 
 ; px_builtin_ptr_arg: builtins keep 32-bit pointer arguments (low word only).
@@ -38106,6 +38146,9 @@ JMP[EQ] @nil_callb
 MOVI r2,#I_VCALL
 CMP r1,r2
 JMP[EQ] @nil_vcall
+MOVI r2,#I_MCALL
+CMP r1,r2
+JMP[EQ] @nil_mcall
 MOVI r2,#I_RETSTRUCT
 CMP r1,r2
 JMP[EQ] @nil_retstruct
@@ -38518,6 +38561,94 @@ SUB r1,r1,r13
 ST r1,r0,#W_VC_I
 JMP @nvc_push_l
 nvc_call:
+LD r1,r0,#W_VC_WORDS
+SHL r1,r1,16
+LD r2,r0,#W_VC_SYM
+BOOL.14 r1,r1,r2
+ST r1,r0,#R_T0
+CALL @ni_call
+JMP @nil_again
+
+; I_MCALL: member-function-pointer call with virtual dispatch.
+; Operand packs (vptr_off << 16) | (argwords << 8); argwords includes the
+; hidden this pair.  Stack layout is [method_sym, this_lo, this_hi, args...].
+; If the method symbol is virtual, look up SY_AUX slot in the receiver's
+; vtable row; otherwise call the method symbol directly.
+nil_mcall:
+LD r1,r0,#R_T0
+MOVI r2,255
+SHR r3,r1,8
+BOOL.8 r3,r3,r2
+ST r3,r0,#W_VC_WORDS
+SHR r3,r1,16
+ST r3,r0,#W_VC_VOFF
+ST r0,r0,#W_VC_I
+nmc_pop_l:
+LD r1,r0,#W_VC_I
+LD r2,r0,#W_VC_WORDS
+CMP r1,r2
+JMP[GE] @nmc_fp
+CALL @ni_pop
+LA r2,#CALB_SCRATCH
+LD r3,r0,#W_VC_I
+SHL r3,r3,2
+ADD r2,r2,r3
+ST r1,r2,0
+LD r1,r0,#W_VC_I
+ADD r1,r1,r13
+ST r1,r0,#W_VC_I
+JMP @nmc_pop_l
+nmc_fp:
+CALL @ni_pop
+ST r1,r0,#W_VC_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @nmc_restore
+; virtual method: resolve slot from the method symbol
+LD r1,r0,#W_VC_SYM
+CALL @sym_entry
+LD r1,r1,#SY_AUX
+ST r1,r0,#W_VC_SLOT
+; hidden this pointer low word is the last popped word
+LD r1,r0,#W_VC_WORDS
+ADDI r1,r1,-1
+SHL r1,r1,2
+LA r2,#CALB_SCRATCH
+ADD r2,r2,r1
+LD r3,r2,0
+LD r2,r0,#W_VC_VOFF
+ADD r1,r3,r2
+MOVI r2,#SZ_32
+CALL @ni_loadv
+; r1 = vtable id stored in object
+SHL r2,r1,7
+LD r3,r0,#W_VC_SLOT
+ADD r2,r2,r3
+LA r3,#NCC_VDISP
+ADD r2,r2,r3
+LD r1,r2,0
+ST r1,r0,#W_VC_SYM
+nmc_restore:
+LD r1,r0,#W_VC_WORDS
+SUB r1,r1,r13
+ST r1,r0,#W_VC_I
+nmc_push_l:
+LD r1,r0,#W_VC_I
+CMPS r1,r0
+JMP[LT] @nmc_call
+LA r2,#CALB_SCRATCH
+SHL r3,r1,2
+ADD r2,r2,r3
+LD r1,r2,0
+CALL @ni_push
+LD r1,r0,#W_VC_I
+SUB r1,r1,r13
+ST r1,r0,#W_VC_I
+JMP @nmc_push_l
+nmc_call:
 LD r1,r0,#W_VC_WORDS
 SHL r1,r1,16
 LD r2,r0,#W_VC_SYM

@@ -97,9 +97,8 @@ order for the rest of the P1 C++17 track.
   without a user destructor, override virtual base destructor slots, destroy
   class-typed members in reverse order and then the base subobject; virtual
   `delete[]` dispatches each array element through its vtable slot at the
-  correct user-pointer offset before freeing the raw block.  Limits: virtual
-  dispatch through pointers to member functions, multiple inheritance and
-  RTTI remain unsupported.
+  correct user-pointer offset before freeing the raw block.  Limits: multiple
+  inheritance and RTTI remain unsupported.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and
@@ -112,8 +111,13 @@ order for the rest of the P1 C++17 track.
   parameters; `&C::method` takes a non-static method pointer, and
   `(obj.*pm)(args)` / `(ptr->*pm)(args)` call through the bound object via
   runtime method-symbol dispatch while preserving the hidden `this` pair.
-  Private methods (`!C0058`), missing methods (`!C0048`) and non-member
-  pointer operands (`!C0044`) are rejected; gated on native x86-64.
+  Virtual methods called through member pointers
+  (`tools/ncc_cpp_vmfunc_gate.sh`) inspect the runtime method symbol's
+  virtual bit and dispatch through the receiver vtable slot (honoring
+  multi-level overrides, runtime pointer reassignment and non-polymorphic
+  base vptr offsets), while non-virtual methods call directly.  Private
+  methods (`!C0058`), missing methods (`!C0048`) and non-member pointer
+  operands (`!C0044`) are rejected; gated on native x86-64.
   Taking addresses of overloaded and static methods
   (`tools/ncc_cpp_mfover_gate.sh`) resolves the selected overload against
   the expected member-function-pointer or function-pointer target type in
