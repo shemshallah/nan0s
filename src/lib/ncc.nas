@@ -1502,6 +1502,11 @@
 .equ W_DC_TGT        0xF0FBB  ; runtime dyncast target vtable id
 .equ W_DC_VOFF       0xF0FBC  ; runtime dyncast source vptr offset
 .equ W_DC_CUR        0xF0FBD  ; runtime dyncast current vtable id
+.equ W_CV_TY         0xF0FBE  ; conversion token type id scratch
+.equ W_CV_TGT        0xF0FBF  ; user conversion target type
+.equ W_CV_SRC        0xF0FC0  ; user conversion source class type
+.equ W_CV_FOUND      0xF0FC1  ; user conversion lookup result
+.equ W_CV_TK         0xF0FC2  ; user conversion target kind scratch
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1560,6 +1565,7 @@
 .equ NCC_GUARDMAX 256
 .equ NCC_TOKSAVE 2031000    ; saved token across synthesized method lookup
 .equ NCC_SDTOK   2095000    ; saved token around synthetic destructor emission
+.equ NCC_CVTOK   2094000    ; saved token around conversion-operator lookup
 .equ NCC_CDSNAP0 2096200    ; ctor mem-initializer list-start snapshot
 .equ NCC_CDSNAP  2096400    ; ctor base-initializer snapshots (16 x 200 words)
 .equ NCC_BSEEN   2099700    ; ctor explicit-base-index seen flags (16 words)
@@ -7844,6 +7850,9 @@ CMP r1,r0
 JMP[NE] @pss_mem_l
 JMP @pss_access_chk
 pss_access_chk:
+CALL @pss_convop_try
+CMP r1,r0
+JMP[NE] @pss_mem_l
 LD r1,r0,#W_TKA
 MOVI r2,#K_KEYWORD
 CMP r1,r2
@@ -13165,6 +13174,12 @@ ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
 LD r2,r0,#W_ETYPE
 CALL @base_conv_check
+; class-to-scalar conversion operators
+LD r1,r0,#W_TY_ID
+LD r2,r0,#W_ETYPE
+CALL @try_user_conv_op
+CMP r1,r0
+JMP[NE] @pxc_done
 LD r1,r0,#W_TY_ID
 LD r2,r0,#W_ETYPE
 CALL @base_conv_offset
@@ -17309,6 +17324,300 @@ JMP @fa_d
 fa_no:
 MOVI r1,0
 fa_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ---- C++ conversion operators --------------------------------------
+; conv_tok_set: r1=type id -> W_TKA synthetic method name token
+; "cv" followed by 4 uppercase hex digits of the type id.
+conv_tok_set:
+ADD r5,r1,r0
+MOVI r2,3
+ST r2,r0,#W_TKA+#TK_KIND
+ST r0,r0,#W_TKA+#TK_VAL
+MOVI r2,6
+ST r2,r0,#W_TKA+#TK_LEN
+LA r2,0x00007663
+; byte 2: type>>12 nibble
+SHR r3,r5,12
+MOVI r4,15
+BOOL.8 r3,r3,r4
+MOVI r4,10
+CMP r3,r4
+JMP[LT] @cts_d0
+ADDI r3,r3,55
+JMP @cts_s0
+cts_d0:
+ADDI r3,r3,48
+cts_s0:
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+; byte 3: type>>8 nibble
+SHR r3,r5,8
+MOVI r4,15
+BOOL.8 r3,r3,r4
+MOVI r4,10
+CMP r3,r4
+JMP[LT] @cts_d1
+ADDI r3,r3,55
+JMP @cts_s1
+cts_d1:
+ADDI r3,r3,48
+cts_s1:
+SHL r3,r3,24
+BOOL.14 r2,r2,r3
+LA r6,#W_TKA+#TK_TEXT
+ST r2,r6,0
+; word 1 byte 0: type>>4 nibble, byte 1: type nibble
+MOVI r2,0
+SHR r3,r5,4
+MOVI r4,15
+BOOL.8 r3,r3,r4
+MOVI r4,10
+CMP r3,r4
+JMP[LT] @cts_d2
+ADDI r3,r3,55
+JMP @cts_s2
+cts_d2:
+ADDI r3,r3,48
+cts_s2:
+BOOL.14 r2,r2,r3
+MOVI r4,15
+BOOL.8 r3,r5,r4
+MOVI r4,10
+CMP r3,r4
+JMP[LT] @cts_d3
+ADDI r3,r3,55
+JMP @cts_s3
+cts_d3:
+ADDI r3,r3,48
+cts_s3:
+SHL r3,r3,8
+BOOL.14 r2,r2,r3
+ST r2,r6,1
+MOVI r2,0
+ST r2,r6,2
+RET
+
+; pss_convop_try: current token "operator" followed by a type (not '='):
+; parse a conversion operator declaration/definition, synthesize the
+; cv<type> method name, and defer/direct-emit it as a zero-argument method.
+pss_convop_try:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pcv_no
+LA r2,@ncc_s_operator
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pcv_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcv_peek_ok
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_ASSIGN
+CMP r1,r2
+JMP[EQ] @pcv_no
+pcv_peek_ok:
+CALL @p_adv
+CALL @p_typespec
+ST r1,r0,#W_STYPE
+CALL @p_ptr_suffix
+ST r1,r0,#W_STYPE
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcv_bad
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pcv_bad
+; nested class: emit directly; top-level: defer body replay
+LD r1,r0,#W_SSDEPTH
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pcv_direct
+CALL @p_lex_save
+; build modified snapshot state: current token name = synthetic cv token,
+; lookahead token = '(' for p_func to consume after the method name
+LD r1,r0,#W_STYPE
+CALL @conv_tok_set
+LA r1,#W_TKB
+LA r2,#ISO_SAVE+5
+MOVI r3,#TKSZ
+CALL @tok_copy
+MOVI r1,1
+ST r1,r0,#W_HAVE
+; allocate defer record
+LD r1,r0,#W_DEFER_N
+MOVI r2,#NCC_DEFERMAX
+CMP r1,r2
+JMP[LT] @pcv_room
+MOVI r1,27
+CALL @p_err
+pcv_room:
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_DEFER
+ADD r2,r3,r2
+ST r2,r0,#W_DEFER_ENT
+ADD r1,r2,r0
+CALL @snap_save
+LD r2,r0,#W_DEFER_ENT
+LD r1,r0,#W_STRUCTID
+ST r1,r2,149
+LD r1,r0,#W_STYPE
+ST r1,r2,150
+LD r1,r0,#W_ACCESS
+ST r1,r2,151
+ST r0,r2,152
+LD r3,r0,#W_VIRT_DECL
+ST r3,r2,155
+LD r1,r0,#W_DEFER_N
+ADD r1,r1,r13
+ST r1,r0,#W_DEFER_N
+; restore real parser state at '(' and skip this member's tokens
+CALL @p_lex_restore
+MOVI r1,0
+ST r1,r0,#W_DEFER_KINDS
+CALL @defer_skip_member
+LD r2,r0,#W_DEFER_ENT
+ST r1,r2,153
+MOVI r1,1
+JMP @pcv_d
+pcv_direct:
+LA r1,#W_TKB
+LA r2,#W_TKA
+CALL @tok_copy
+LD r1,r0,#W_STYPE
+CALL @conv_tok_set
+MOVI r1,1
+ST r1,r0,#W_HAVE
+LD r1,r0,#W_STRUCTID
+LD r2,r0,#W_STYPE
+CALL @p_method_define
+LD r1,r0,#W_LASTFUNC
+CALL @sym_entry
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
+MOVI r1,1
+JMP @pcv_d
+pcv_bad:
+MOVI r1,23
+CALL @p_err
+pcv_no:
+MOVI r1,0
+pcv_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; try_user_conv_op: r1=target type, r2=source type.  When source is a class
+; with a conversion operator matching target, emit the conversion call on the
+; source object lvalue on the eval stack and leave the converted value.
+try_user_conv_op:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CV_TGT
+ST r2,r0,#W_CV_SRC
+; source must be struct/class
+LD r1,r0,#W_CV_SRC
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tuc_no
+; target must not be class/union/array/reference
+LD r1,r0,#W_CV_TGT
+CALL @ty_kind
+ST r1,r0,#W_CV_TK
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tuc_no
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tuc_no
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @tuc_no
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @tuc_no
+; save parser token and synthesize cv<target> method name
+LA r1,#NCC_CVTOK
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_CV_TGT
+CALL @conv_tok_set
+LD r1,r0,#W_CV_SRC
+CALL @mt_lookup
+ST r1,r0,#W_CV_FOUND
+LA r1,#W_TKA
+LA r2,#NCC_CVTOK
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_CV_FOUND
+CMP r1,r0
+JMP[EQ] @tuc_no
+; normalize receiver lvalue to a pointer pair on the eval stack
+LD r1,r0,#W_LVAL
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @tuc_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+tuc_pair:
+CALL @emit_method_this_adjust
+; virtual dispatch if the selected conversion operator is virtual
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @tuc_direct
+LD r1,r0,#W_CV_SRC
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @tuc_direct
+LD r2,r1,1
+ST r2,r0,#W_VP_VPTR
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r1,r1,#SY_AUX
+ST r1,r0,#W_VP_SLOT
+LD r2,r0,#W_VP_VPTR
+SHL r2,r2,16
+BOOL.14 r1,r1,r2
+MOVI r2,512
+BOOL.14 r1,r1,r2
+ST r1,r0,#W_VP_PACK
+LA r1,#I_VCALL
+LD r2,r0,#W_VP_PACK
+CALL @ir_emit
+JMP @tuc_emit_done
+tuc_direct:
+LA r1,#I_CALL
+LD r2,r0,#W_MT_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+tuc_emit_done:
+LD r1,r0,#W_CV_TGT
+ST r1,r0,#W_ETYPE
+MOVI r1,1
+JMP @tuc_d
+tuc_no:
+MOVI r1,0
+tuc_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
