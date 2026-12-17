@@ -1489,6 +1489,9 @@
 .equ W_CBI_OFF      0xF0FAF  ; ctor base initializer base offset
 .equ W_ONE_BT       0xF0FB0  ; one-base construct helper base type
 .equ W_ONE_OFF      0xF0FB1  ; one-base construct helper base offset
+.equ W_MP_OBJTY      0xF0FB2  ; member-pointer operator object static class type
+.equ W_MP_MCLS       0xF0FB3  ; member-pointer target class type (TY_COUNT)
+.equ W_MP_OFFADJ     0xF0FB4  ; member-pointer base offset adjustment scratch
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -14724,6 +14727,8 @@ JMP[NE] @pxf_dot_meth
 CALL @p_adv
 LD r1,r0,#W_TA
 ST r1,r0,#W_MP_AW
+LD r1,r0,#W_LTYPE
+ST r1,r0,#W_MP_OBJTY
 CALL @p_unary
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
@@ -14737,6 +14742,22 @@ JMP[NE] @pxf_memptr_bad
 LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_TY_ID
+; member pointer class may be a base of the object class: add base offset
+LD r1,r0,#W_ETYPE
+CALL @ty_count
+ST r1,r0,#W_MP_MCLS
+LD r1,r0,#W_MP_OBJTY
+LD r2,r0,#W_MP_MCLS
+CALL @class_base_offset
+CMPS r1,r0
+JMP[LT] @pxf_dot_mp_noadj
+ST r1,r0,#W_MP_OFFADJ
+LA r1,#I_PUSH
+LD r2,r0,#W_MP_OFFADJ
+CALL @ir_emit
+LA r1,#I_ADD
+CALL @ir_op
+pxf_dot_mp_noadj:
 LD r1,r0,#W_MP_AW
 MOVI r2,1
 CMP r1,r2
@@ -14782,6 +14803,7 @@ JMP @pxf_mfunc_ready
 pxf_dot_mfunc_far:
 CALL @emit_mfunc_reorder_far
 pxf_mfunc_ready:
+CALL @emit_mfunc_obj_adjust
 LD r1,r0,#W_MF_MTYPE
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
@@ -14872,6 +14894,7 @@ pxf_arrow_ok:
 LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_TY_TMP
+ST r1,r0,#W_MP_OBJTY
 CALL @p_adv
 ; member pointer operator ->* ?
 LD r1,r0,#W_TKA
@@ -14896,6 +14919,21 @@ JMP[NE] @pxf_memptr_bad
 LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_TY_ID
+LD r1,r0,#W_ETYPE
+CALL @ty_count
+ST r1,r0,#W_MP_MCLS
+LD r1,r0,#W_MP_OBJTY
+LD r2,r0,#W_MP_MCLS
+CALL @class_base_offset
+CMPS r1,r0
+JMP[LT] @pxf_arrow_mp_noadj
+ST r1,r0,#W_MP_OFFADJ
+LA r1,#I_PUSH
+LD r2,r0,#W_MP_OFFADJ
+CALL @ir_emit
+LA r1,#I_ADD
+CALL @ir_op
+pxf_arrow_mp_noadj:
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
@@ -14914,6 +14952,7 @@ pxf_arrow_mfunc:
 LD r1,r0,#W_ETYPE
 ST r1,r0,#W_MF_MTYPE
 CALL @emit_mfunc_reorder_far
+CALL @emit_mfunc_obj_adjust
 LD r1,r0,#W_MF_MTYPE
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
@@ -32134,6 +32173,26 @@ CMPS r1,r0
 JMP[LT] @emta_d
 CALL @emit_pair_add_offset
 emta_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; emit_mfunc_obj_adjust: adjust the receiver pair on top of the eval stack
+; by the offset from the object expression class (W_MP_OBJTY) to the member
+; function pointer class (ty_base of W_MF_MTYPE).
+emit_mfunc_obj_adjust:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_MF_MTYPE
+CALL @ty_base
+ST r1,r0,#W_MP_MCLS
+LD r1,r0,#W_MP_OBJTY
+LD r2,r0,#W_MP_MCLS
+CALL @class_base_offset
+CMPS r1,r0
+JMP[LT] @emfoa_d
+CALL @emit_pair_add_offset
+emfoa_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
