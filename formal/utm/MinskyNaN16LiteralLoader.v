@@ -329,3 +329,146 @@ Qed.
 
 Print Assumptions bounded_window_halted_bridge.
 Print Assumptions bounded_window_halts_iff.
+
+(** ** N-parameterized loading *)
+
+Definition lp_load_tapeN (tn : nat) (tape : list N) : LPState :=
+  {| lp_pc := 0;
+     lp_reg := regs0;
+     lp_mem :=
+       {| mp_low := mp_low reset_mem;
+          mp_data := mp_data reset_mem;
+          mp_pad := mp_pad reset_mem;
+          mp_tape := firstn tn (tape ++ repeat 0%N tn);
+          mp_str := mp_str reset_mem |};
+     lp_k := 0;
+     lp_halted := false;
+     lp_out := EmptyString |}.
+
+Definition window_tapeN (tn : nat) (c : AddressConfig) (K : nat) : list N :=
+  map (fun i =>
+         tape_word (win_mem c fixture_tape_base K
+                      (fixture_tape_base + i)))
+      (seq 0 tn).
+
+Definition lp_load_windowN (tn : nat) (c : AddressConfig) (K : nat) : LPState :=
+  lp_load_tapeN tn (window_tapeN tn c K).
+
+Lemma lp_load_tapeN_256 :
+  forall tape, lp_load_tapeN 256 tape = lp_load_tape tape.
+Proof. intro tape. reflexivity. Qed.
+
+Lemma lp_load_windowN_256 :
+  forall c K, lp_load_windowN 256 c K = lp_load_window c K.
+Proof.
+  intros c K. unfold lp_load_windowN, lp_load_window, window_tapeN,
+    window_tape. rewrite lp_load_tapeN_256. reflexivity.
+Qed.
+
+Lemma MemP_wfN_lp_load_tapeN :
+  forall tn tape, MemP_wfN tn (lp_mem (lp_load_tapeN tn tape)).
+Proof.
+  intros tn tape. unfold MemP_wfN, lp_load_tapeN.
+  cbn [lp_mem mp_low mp_data mp_pad mp_tape mp_str].
+  destruct MemP_wf_reset as (H1 & H2 & H3 & H4 & H5).
+  repeat split; try assumption.
+  rewrite length_firstn, length_app, repeat_length.
+  rewrite Nat.min_l by lia. reflexivity.
+Qed.
+
+Lemma Rlp_core_lp_load_tapeN :
+  forall tn tape,
+    Rlp_core (lp_load_tapeN tn tape) (vm_of_lp (lp_load_tapeN tn tape)).
+Proof.
+  intros tn tape. constructor.
+  - reflexivity.
+  - intros i Hi.
+    change (0%nat = Nat.modulo (N.to_nat (lget_regN regs0 i)) (2 ^ 32)%nat).
+    rewrite lget_regN_regs0.
+    symmetry. apply Nat.mod_0_l. exact two32_neq_0.
+  - change (0%nat = Nat.modulo (N.to_nat (lget_regN regs0 15)) (2 ^ 32)%nat).
+    rewrite lget_regN_regs0.
+    symmetry. apply Nat.mod_0_l. exact two32_neq_0.
+  - change (0%nat = N.to_nat (lget_regN regs0 15)).
+    rewrite lget_regN_regs0. reflexivity.
+  - reflexivity.
+  - reflexivity.
+  - change (Nat.lt 0 4). lia.
+  - reflexivity.
+  - intros i Hi.
+    change (Nat.lt (N.to_nat (lget_regN regs0 i)) (2 ^ 32)%nat).
+    rewrite lget_regN_regs0.
+    pose proof one_lt_two32. lia.
+Qed.
+
+Lemma Rlp_lp_load_tapeN :
+  forall tn tape,
+    Rlp (lp_load_tapeN tn tape) (vm_of_lp (lp_load_tapeN tn tape)).
+Proof.
+  intros tn tape.
+  apply R_of_core_mem.
+  - apply Rlp_core_lp_load_tapeN.
+  - apply vm_mem_of_lp.
+Qed.
+
+Lemma Rlp_lp_load_windowN :
+  forall tn c K,
+    Rlp (lp_load_windowN tn c K) (vm_of_lp (lp_load_windowN tn c K)).
+Proof. intros tn c K. apply Rlp_lp_load_tapeN. Qed.
+
+Lemma mem_getN_tape :
+  forall tn m i,
+    i < tn ->
+    mem_getN tn m (fixture_tape_base + i) = nth i (mp_tape m) 0%N.
+Proof.
+  intros tn m i Hi.
+  unfold mem_getN, data_hi, code_hi, tape_hi_of, tape_lo,
+    fixture_tape_base.
+  assert (E1 : (4096 + i <? 4096) = false)
+    by (apply Nat.ltb_ge; lia).
+  assert (E4 : (4096 + i <? 4096 + tn) = true)
+    by (apply Nat.ltb_lt; lia).
+  rewrite E1, E4.
+  replace (4096 + i - 4096) with i by lia.
+  reflexivity.
+Qed.
+
+Lemma nth_window_tapeN :
+  forall tn c K i,
+    i < tn ->
+    nth i (firstn tn (window_tapeN tn c K ++ repeat 0%N tn)) 0%N =
+    tape_word (win_mem c fixture_tape_base K (fixture_tape_base + i)).
+Proof.
+  intros tn c K i Hi.
+  rewrite nth_firstn_lt by exact Hi.
+  rewrite app_nth1.
+  - unfold window_tapeN.
+    rewrite nth_map_seq_lt by exact Hi.
+    replace (0 + i) with i by lia.
+    reflexivity.
+  - unfold window_tapeN. rewrite length_map, length_seq. exact Hi.
+Qed.
+
+Lemma lp_load_windowN_tape :
+  forall tn c K i,
+    i < tn ->
+    win_mem c fixture_tape_base K (fixture_tape_base + i) < 2 ^ 32 ->
+    payload_word
+      (mem_getN tn (lp_mem (lp_load_windowN tn c K))
+        (fixture_tape_base + i)) =
+    win_mem c fixture_tape_base K (fixture_tape_base + i).
+Proof.
+  intros tn c K i Hi Hb.
+  unfold lp_load_windowN, lp_load_tapeN.
+  rewrite mem_getN_tape by exact Hi.
+  change (payload_word
+    (nth i (firstn tn (window_tapeN tn c K ++ repeat 0%N tn)) 0%N) =
+    win_mem c fixture_tape_base K (fixture_tape_base + i)).
+  rewrite nth_window_tapeN by exact Hi.
+  rewrite payload_word_tape_word.
+  apply Nat.mod_small. exact Hb.
+Qed.
+
+Print Assumptions MemP_wfN_lp_load_tapeN.
+Print Assumptions Rlp_lp_load_windowN.
+Print Assumptions lp_load_windowN_tape.
