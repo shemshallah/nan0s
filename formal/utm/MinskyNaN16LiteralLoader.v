@@ -477,7 +477,8 @@ Lemma win_mem_at :
   forall c base K i,
     win_mem c base K (base + i) = a_tape c (Z.of_nat i - Z.of_nat K).
 Proof.
-  intros c base K i. unfold win_mem. rewrite Nat.add_sub.
+  intros c base K i. unfold win_mem.
+  replace (base + i - base) with i by lia.
   reflexivity.
 Qed.
 
