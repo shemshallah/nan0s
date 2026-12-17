@@ -1806,6 +1806,10 @@ parameterization (Track A).
   `nstate_window_rep_boundedN_256` and
   `nstate_window_rep_boundedN_read` (`MinskyNaN16LiteralLoopRep.v`) —
   the loop-cone bounded representation over `mem_getN`.
+- `mem_getN_below` and `loopframe_nstate_rep_boundedN`
+  (`MinskyNaN16LiteralLoopRep.v`) — frame data plus a `WindowTapeWN`
+  hypothesis yields the `N` bounded representation, at any width
+  `W <= tn`.
 
 This is Track A (tickets A1/A2 and the start of the semantics
 migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
