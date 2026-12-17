@@ -92,10 +92,14 @@ order for the rest of the P1 C++17 track.
   (`tools/ncc_cpp_covret_gate.sh`) let a derived override return a
   pointer/reference to a class derived from the base method's return class
   while keeping the same vtable slot and exact parameters; invalid covariant
-  overrides are rejected (`!C0059`).  Limits: virtual `delete[]` and
-  implicit-derived-destructor vtable synthesis, virtual dispatch through
-  pointers to member functions, multiple inheritance and RTTI remain
-  unsupported.
+  overrides are rejected (`!C0059`).  Implicit derived destructors
+  (`tools/ncc_cpp_virt4_gate.sh`) are synthesized for polymorphic classes
+  without a user destructor, override virtual base destructor slots, destroy
+  class-typed members in reverse order and then the base subobject; virtual
+  `delete[]` dispatches each array element through its vtable slot at the
+  correct user-pointer offset before freeing the raw block.  Limits: virtual
+  dispatch through pointers to member functions, multiple inheritance and
+  RTTI remain unsupported.
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and
