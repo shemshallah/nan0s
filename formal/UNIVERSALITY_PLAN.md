@@ -234,6 +234,12 @@ unchanged.
   do it as `mem_getN`/`mem_setN` with `mem_getN 256 = mem_get`
   compatibility lemmas, migrate the literal cone bottom-up, and keep
   the concrete certificates instantiated at `N = 256`.
+- Confirmed at the loop-cone level: `body_mem0` (and the rest of the
+  literal body) is defined over the concrete `mem_set`, so
+  `body_mem0_windowW`-style lemmas cannot be generalized to
+  `W > 256` until the body definitions themselves are
+  `N`-parameterized (`body_mem0N tn` etc.). Do that before migrating
+  the bounded representation in `MinskyNaN16LiteralLoopRep.v`.
 
 Risk: blast radius. Mitigation: compat-lemma strategy (keep old
 names as specialized corollaries), module-by-module migration in
