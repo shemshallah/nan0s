@@ -689,7 +689,8 @@ Proof.
         destruct (x <? tape_hi_of tn); cbn; reflexivity.
   - destruct (x <? tape_lo) eqn:X1.
     + unfold mem_setN, mem_getN. rewrite A1, X1.
-      destruct (x <? data_hi); destruct (x <? code_hi); cbn; reflexivity.
+      destruct (a <? tape_hi_of tn);
+        destruct (x <? data_hi); destruct (x <? code_hi); cbn; reflexivity.
     + unfold mem_setN, mem_getN. rewrite A1, X1.
       destruct (a <? tape_hi_of tn) eqn:A4;
         destruct (x <? tape_hi_of tn) eqn:X4; cbn.
