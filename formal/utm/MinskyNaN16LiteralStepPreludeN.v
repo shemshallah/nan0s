@@ -30,6 +30,18 @@ Definition SP4N (tn : nat) (L : LPState) : LPState :=
   lp_execN tn (SP3N tn L) (pLD 1 0 100).
 Definition SP5N (tn : nat) (L : LPState) : LPState :=
   lp_execN tn (SP4N tn L) (pLD 2 0 101).
+Definition SP6N (tn : nat) (L : LPState) : LPState :=
+  lp_execN tn (SP5N tn L) (pLD 3 0 99).
+Definition SP7N (tn : nat) (L : LPState) : LPState :=
+  lp_execN tn (SP6N tn L) (pADD 3 3 2).
+Definition SP8N (tn : nat) (L : LPState) : LPState :=
+  lp_execN tn (SP7N tn L) (pLD 4 3 0).
+Definition SP9N (tn : nat) (L : LPState) : LPState :=
+  lp_execN tn (SP8N tn L) (pMOVI 5 104).
+Definition SP10N (tn : nat) (L : LPState) : LPState :=
+  lp_execN tn (SP9N tn L) (pMOVI 6 184).
+Definition SP11N (tn : nat) (L : LPState) : LPState :=
+  lp_execN tn (SP10N tn L) (pMOVI 8 0).
 
 (** ** Stage 1 *)
 
@@ -866,3 +878,51 @@ Qed.
 
 Print Assumptions SP11_regN4N.
 Print Assumptions SP11_stepN.
+
+(** ** The eleven-step run *)
+
+Lemma step_prelude_runN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lp_runN tn 11 L = SP11N tn L /\
+    lp_pc (SP11N tn L) = 47 /\
+    lget_regN (lp_reg (SP11N tn L)) 1 = N.of_nat state /\
+    lget_regN (lp_reg (SP11N tn L)) 2 = N.of_nat head /\
+    lget_regN (lp_reg (SP11N tn L)) 5 = 104%N /\
+    lget_regN (lp_reg (SP11N tn L)) 6 = 184%N /\
+    lget_regN (lp_reg (SP11N tn L)) 8 = 0%N.
+Proof.
+  intros tn L state head H Hhalt.
+  assert (Hrun : lp_runN tn 11 L = SP11N tn L).
+  { rewrite (lp_run_succN tn 10 L (SIN_halted tn L state head H)).
+    rewrite (SP1_stepN tn L state head H).
+    rewrite (lp_run_succN tn 9 (SP1N tn L) (SP1_haltedN tn L state head H)).
+    rewrite (SP2_stepN tn L state head H).
+    rewrite (lp_run_succN tn 8 (SP2N tn L) (SP2_haltedN tn L state head H)).
+    rewrite (SP3_stepN tn L state head H).
+    rewrite (lp_run_succN tn 7 (SP3N tn L) (SP3_haltedN tn L state head H)).
+    rewrite (SP4_stepN tn L state head H Hhalt).
+    rewrite (lp_run_succN tn 6 (SP4N tn L) (SP4_haltedN tn L state head H)).
+    rewrite (SP5_stepN tn L state head H Hhalt).
+    rewrite (lp_run_succN tn 5 (SP5N tn L) (SP5_haltedN tn L state head H)).
+    rewrite (SP6_stepN tn L state head H Hhalt).
+    rewrite (lp_run_succN tn 4 (SP6N tn L) (SP6_haltedN tn L state head H)).
+    rewrite (SP7_stepN tn L state head H Hhalt).
+    rewrite (lp_run_succN tn 3 (SP7N tn L) (SP7_haltedN tn L state head H)).
+    rewrite (SP8_stepN tn L state head H Hhalt).
+    rewrite (lp_run_succN tn 2 (SP8N tn L) (SP8_haltedN tn L state head H)).
+    rewrite (SP9_stepN tn L state head H Hhalt).
+    rewrite (lp_run_succN tn 1 (SP9N tn L) (SP9_haltedN tn L state head H)).
+    rewrite (SP10_stepN tn L state head H Hhalt).
+    rewrite (lp_run_succN tn 0 (SP10N tn L) (SP10_haltedN tn L state head H)).
+    apply (SP11_stepN tn L state head H Hhalt). }
+  split; [exact Hrun|].
+  split; [apply (SP11_pcN tn L state head H Hhalt)|].
+  split; [apply (SP11_regN1N tn L state head H Hhalt)|].
+  split; [apply (SP11_regN2N tn L state head H Hhalt)|].
+  split; [apply (SP11_regN5N tn L state head H Hhalt)|].
+  split; [apply (SP11_regN6N tn L state head H Hhalt)|].
+  apply (SP11_regN8N tn L state head H Hhalt).
+Qed.
+
+Print Assumptions step_prelude_runN.

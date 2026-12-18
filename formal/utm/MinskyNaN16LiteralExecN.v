@@ -322,3 +322,14 @@ Proof. reflexivity. Qed.
 Print Assumptions lp_execN_ld_regN_eq.
 Print Assumptions lp_execN_movi_regN_eq.
 Print Assumptions lp_execN_add_regN_eq.
+
+Fixpoint lp_runN (tn : nat) (fuel : nat) (L : LPState) : LPState :=
+  match fuel with
+  | 0 => L
+  | S f => if lp_halted L then L else lp_runN tn f (lp_stepN tn L)
+  end.
+
+Lemma lp_run_succN :
+  forall tn n L, lp_halted L = false ->
+    lp_runN tn (S n) L = lp_runN tn n (lp_stepN tn L).
+Proof. intros. cbn [lp_runN]. rewrite H. reflexivity. Qed.
