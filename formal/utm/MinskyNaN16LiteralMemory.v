@@ -662,7 +662,14 @@ Proof.
        try (apply Nat.ltb_lt in A3); try (apply Nat.ltb_ge in A3);
        try (apply Nat.ltb_lt in X2); try (apply Nat.ltb_ge in X2);
        try (apply Nat.ltb_lt in X3); try (apply Nat.ltb_ge in X3);
-       unfold code_hi, data_lo, data_hi in *; lia.
+       unfold code_hi, data_lo, data_hi in *.
+  all: try (match goal with
+            | H : ?x - ?o = ?a - ?o |- ?x = ?a =>
+              assert (Hx : x - o + o = x) by (apply Nat.sub_add; lia);
+              assert (Ha : a - o + o = a) by (apply Nat.sub_add; lia);
+              rewrite <- Hx, <- Ha, H; reflexivity
+            end).
+  all: lia.
 Qed.
 
 Lemma mem_getN_mem_setN_neq :
