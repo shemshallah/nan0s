@@ -878,7 +878,8 @@ for llama.cpp, not for tcc2.
       return/default-init conversion constructors are gated by
       `ncc_cpp_convret_gate`, rvalue references/move special members are
       gated by `ncc_cpp_move_gate`, contextual `std::move` plus
-      rvalue-reference returns are gated by `ncc_cpp_move2_gate`, and
+      rvalue-reference returns are gated by `ncc_cpp_move2_gate`, contextual
+      `std::forward` is gated by `ncc_cpp_forward_gate`, and
       conversion-constructor reference mutation propagation is gated by
       `ncc_cpp_convref_gate`.
       Classes/namespaces/templates remain.
@@ -1979,10 +1980,16 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       overloaded `operator=` lookup trial-parses RHS type to select copy/move
       assignment (including chained assignment); implicit aggregate
       assignment handles rvalue-ref values; limits: general
-      `<utility>`/namespace support, `std::forward`, ref-qualified members,
-      prvalue value-category tracking and general conversion-aware overload
-      ranking remain (`std::move` intrinsic and rvalue-ref returns landed in
-      the next item); gated by `ncc_cpp_move_gate` (native x86-64).
+      `<utility>`/namespace support, ref-qualified members, prvalue
+      value-category tracking and general conversion-aware overload ranking
+      remain (`std::move`/`std::forward` intrinsics and rvalue-ref returns
+      landed in later items); gated by `ncc_cpp_move_gate` (native x86-64).
+- [x] C++ std::forward contextual intrinsic: `std::forward<T>(x)` applies
+      reference collapsing (`T` -> `T&&`, `T&` -> `T&`, `T&&` -> `T&&`) and
+      exposes forwarded lvalue/xvalue references verified through forwarding
+      functions, move/copy construction, lvalue ref binding/mutation,
+      rvalue-ref arguments and native x86-64; gated by
+      `ncc_cpp_forward_gate`.
 - [x] C++ conversion-constructor reference mutation propagation:
       `try_conv_ctor_ref_lvalue` constructs temporaries with the original
       lvalue address pair when the selected conversion constructor takes a

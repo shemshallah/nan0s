@@ -12531,6 +12531,8 @@ ncc_s_std:
 .str "std"
 ncc_s_move:
 .str "move"
+ncc_s_forward:
+.str "forward"
 ncc_s_sprintf:
 .str "sprintf"
 ncc_s_snprintf:
@@ -13803,7 +13805,40 @@ CALL @p_adv
 LA r2,@ncc_s_move
 CALL @tok_is_str
 CMP r1,r0
+JMP[NE] @pp_stdmove_go
+LA r2,@ncc_s_forward
+CALL @tok_is_str
+CMP r1,r0
 JMP[EQ] @pp_stdmove_restore
+; std::forward<T>(x): reference-collapsing cast to T&&/T&
+CALL @p_adv
+MOVI r1,#P_LT
+MOVI r2,9
+CALL @p_expect_p
+CALL @p_cast_type
+ST r1,r0,#W_CASTTYPE
+LD r1,r0,#W_CASTTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @pp_fwd_ty_ok
+LD r1,r0,#W_CASTTYPE
+CALL @ty_rref
+ST r1,r0,#W_CASTTYPE
+pp_fwd_ty_ok:
+MOVI r1,#P_GT
+MOVI r2,10
+CALL @p_expect_p
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+CALL @p_assign
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+CALL @emit_ref_cast_result
+JMP @pp_done
+pp_stdmove_go:
 CALL @p_adv
 MOVI r1,#P_LPAREN
 MOVI r2,9
