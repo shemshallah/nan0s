@@ -306,6 +306,7 @@
 .equ SY_CLS     12
 .equ SY_USED    13
 .equ SY_SCOPE   14
+.equ SY_RQ      15
 .equ SYSZ       16
 
 .equ SK_GLOBAL  1
@@ -1536,6 +1537,9 @@
 .equ W_ASG_DEPTH    0xF0FDB  ; nested assignment trial snapshot depth
 .equ W_ASG_SYM      0xF0FDC  ; fallback operator= symbol
 .equ W_PSCR_REF     0xF0FDD  ; saved reference return type across p_set_call_result
+.equ W_M_RQ         0xF0FDE  ; method ref-qualifier (0 none,1 lvalue,2 rvalue)
+.equ W_MT_RVCUR     0xF0FDF  ; current method receiver value category (1 rvalue)
+.equ W_MLT_RQMIS    0xF0FE0  ; typed method lookup skipped ref-qualified candidate
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1586,6 +1590,7 @@
 .equ NCC_VCLS     2130000  ; polymorphic class records: 128 x 8 words
 .equ NCC_VDISP    2132000  ; vtable method symbol rows: 128 x 128 words
 .equ NCC_METHV    2074000  ; 16 nested method-call receiver class types
+.equ NCC_METHRV   2073700  ; 16 nested method-call receiver value categories
 .equ W_GARR_DBASE  0xF0B96  ; default-store loop type scratch
 .equ NCC_CLEAN   2009000    ; local destructor entries (offset,type)
 .equ NCC_GDST    2020000    ; global dtor entries: 256 x 5 words
@@ -2514,6 +2519,7 @@ ST r0,r0,#W_PP_N
 ST r0,r0,#W_CTOR_BRACE
 ST r0,r0,#W_CTOR_NOEXP
 ST r0,r0,#W_ASG_DEPTH
+ST r0,r0,#W_MT_RVCUR
 ST r0,r0,#W_GDST_N
 ST r0,r0,#W_GUARD_N
 ST r0,r0,#W_TAILDTOR
@@ -9149,6 +9155,7 @@ ST r0,r3,#SY_CLS
 ST r0,r3,#SY_USED
 LD r4,r0,#W_SCOPEID
 ST r4,r3,#SY_SCOPE
+ST r0,r3,#SY_RQ
 LD r4,r0,#R_T0
 MOVI r5,2
 CMP r4,r5
@@ -14051,6 +14058,7 @@ MOVI r2,#P_LPAREN
 CMP r1,r2
 JMP[NE] @ppq_data
 ; qualified static method call: Class::method(...)
+ST r0,r0,#W_MT_RVCUR
 LD r1,r0,#W_STAT_CLS
 CALL @mt_lookup
 CMP r1,r0
@@ -15093,6 +15101,11 @@ p_postfix:
 ST r15,r14,0
 ADD r14,r14,r13
 CALL @p_primary
+JMP @pxf_loop
+; p_postfix_loop: apply postfix operators to an already-parsed primary/cast value
+p_postfix_loop:
+ST r15,r14,0
+ADD r14,r14,r13
 pxf_loop:
 MOVI r1,#P_LBRACK
 CALL @p_at_p
@@ -16819,6 +16832,7 @@ SHL r1,r1,16
 ADDI r1,r1,-1
 ST r1,r0,#W_MLT_BEST
 ST r1,r0,#W_MLT_SYM
+ST r0,r0,#W_MLT_RQMIS
 LD r1,r0,#W_SYMUSED
 SUB r1,r1,r13
 ST r1,r0,#W_MLT_IDX
@@ -16870,6 +16884,27 @@ ADD r5,r5,r13
 sml_static_np:
 CMP r4,r5
 JMP[NE] @sml_next
+; ref-qualifier filter: 0 unqualified, 1 lvalue-only, 2 rvalue-only
+LD r3,r0,#W_MLT_ENT
+LD r4,r3,#SY_RQ
+CMP r4,r0
+JMP[EQ] @sml_rq_ok
+CMP r4,r13
+JMP[NE] @sml_rq_rval
+LD r5,r0,#W_MT_RVCUR
+CMP r5,r0
+JMP[EQ] @sml_rq_ok
+MOVI r5,1
+ST r5,r0,#W_MLT_RQMIS
+JMP @sml_next
+sml_rq_rval:
+LD r5,r0,#W_MT_RVCUR
+CMP r5,r0
+JMP[NE] @sml_rq_ok
+MOVI r5,1
+ST r5,r0,#W_MLT_RQMIS
+JMP @sml_next
+sml_rq_ok:
 ST r0,r0,#W_MLT_SCORE
 ST r0,r0,#W_MLT_I
 LD r3,r3,#SY_ARG
@@ -22932,6 +22967,7 @@ ST r1,r0,#W_ETYPE
 MOVI r1,2
 ST r1,r0,#W_LVAL
 ST r0,r0,#W_LBIT
+CALL @p_postfix_loop
 JMP @pu_done
 pdc_fallback:
 LD r1,r0,#W_CASTTYPE
@@ -22940,6 +22976,7 @@ pdc_done:
 LD r1,r0,#W_CASTTYPE
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
+CALL @p_postfix_loop
 JMP @pu_done
 ; static_cast<T>(e) / reinterpret_cast / const_cast: type is parsed inside
 ; angle brackets.
@@ -22970,6 +23007,7 @@ MOVI r2,#TY_REF
 CMP r1,r2
 JMP[NE] @puc_cast_norm
 CALL @emit_ref_cast_result
+CALL @p_postfix_loop
 JMP @pu_done
 puc_cast_norm:
 LD r1,r0,#W_CONV_EXPLICIT
@@ -22985,6 +23023,7 @@ ST r1,r0,#W_CONV_EXPLICIT
 LD r1,r0,#W_CASTTYPE
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
+CALL @p_postfix_loop
 JMP @pu_done
 pu_ptr:
 LD r1,r0,#W_TKA
@@ -33961,11 +34000,16 @@ JMP[LT] @mta_depth_ok
 MOVI r1,16
 CALL @p_err
 mta_depth_ok:
-; remember receiver static class type for possible virtual dispatch
+; remember receiver static class type and receiver value category
 LD r1,r0,#W_MT_DEPTH
 LA r2,#NCC_METHV
 ADD r2,r2,r1
 LD r3,r0,#W_MT_LOOKUP
+ST r3,r2,0
+LD r1,r0,#W_MT_DEPTH
+LA r2,#NCC_METHRV
+ADD r2,r2,r1
+LD r3,r0,#W_MT_RVCUR
 ST r3,r2,0
 SHL r2,r1,7
 LA r3,#NCC_METHTOK
@@ -34023,6 +34067,13 @@ mta_done:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+; restore receiver value category for typed method overload resolution
+LD r1,r0,#W_MT_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_METHRV
+ADD r2,r2,r1
+LD r3,r2,0
+ST r3,r0,#W_MT_RVCUR
 ; resolve overloaded method by recorded argument types
 LD r1,r0,#W_MT_DEPTH
 SUB r1,r1,r13
@@ -34043,7 +34094,14 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
+JMP[NE] @mta_have_res
+LD r1,r0,#W_MLT_RQMIS
+CMP r1,r0
 JMP[EQ] @mta_no_res
+MOVI r1,94
+CALL @p_err
+JMP @mta_no_res
+mta_have_res:
 ADDI r3,r14,-3
 ST r1,r3,0
 CALL @sym_entry
@@ -34296,6 +34354,9 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @pmd_no
+LD r1,r0,#W_ETYPE
+CALL @ty_is_rref
+ST r1,r0,#W_MT_RVCUR
 LD r1,r0,#W_LTYPE
 CALL @mt_lookup
 CMP r1,r0
@@ -34365,6 +34426,7 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @pmp_no
+ST r0,r0,#W_MT_RVCUR
 LD r1,r0,#W_TY_TMP
 CALL @mt_lookup
 CMP r1,r0
@@ -34534,6 +34596,7 @@ RET
 pp_bare_method:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r0,r0,#W_MT_RVCUR
 LD r1,r0,#W_CURTHIS
 CALL @mt_lookup
 CMP r1,r0
@@ -34568,6 +34631,7 @@ ST r0,r0,#W_MARK_CONST
 ST r0,r0,#W_M_OVERRIDE
 ST r0,r0,#W_M_FINAL
 ST r0,r0,#W_M_PURE
+ST r0,r0,#W_M_RQ
 ST r0,r0,#W_SCOPEID
 MOVI r2,1
 ST r2,r0,#W_NEXTSCOPE
@@ -34843,6 +34907,30 @@ MOVI r2,10
 CALL @p_expect_p
 ; optional override/final trailing specifiers and pure-virtual = 0
 pfu_spec_l:
+; trailing ref-qualifiers '&' and '&&'
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pfu_spec_ident
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_AMP
+CMP r1,r2
+JMP[EQ] @pfu_spec_rql
+MOVI r2,#P_LAND
+CMP r1,r2
+JMP[EQ] @pfu_spec_rqr
+JMP @pfu_spec_assign
+pfu_spec_rql:
+MOVI r1,1
+ST r1,r0,#W_M_RQ
+CALL @p_adv
+JMP @pfu_spec_l
+pfu_spec_rqr:
+MOVI r1,2
+ST r1,r0,#W_M_RQ
+CALL @p_adv
+JMP @pfu_spec_l
+pfu_spec_ident:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -34905,6 +34993,8 @@ BOOL.14 r2,r2,r3
 pfu_spec_no_pure:
 LD r1,r0,#W_M_ENT
 ST r2,r1,#SY_USED
+LD r2,r0,#W_M_RQ
+ST r2,r1,#SY_RQ
 JMP @pfu_spec_marked
 pfu_spec_bad:
 MOVI r1,23

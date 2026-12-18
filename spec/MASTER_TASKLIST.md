@@ -879,9 +879,10 @@ for llama.cpp, not for tcc2.
       `ncc_cpp_convret_gate`, rvalue references/move special members are
       gated by `ncc_cpp_move_gate`, contextual `std::move` plus
       rvalue-reference returns are gated by `ncc_cpp_move2_gate`, contextual
-      `std::forward` is gated by `ncc_cpp_forward_gate`, and
-      conversion-constructor reference mutation propagation is gated by
-      `ncc_cpp_convref_gate`.
+      `std::forward` is gated by `ncc_cpp_forward_gate`,
+      reference-qualified member functions are gated by
+      `ncc_cpp_refqual_gate`, and conversion-constructor reference mutation
+      propagation is gated by `ncc_cpp_convref_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1980,10 +1981,18 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       overloaded `operator=` lookup trial-parses RHS type to select copy/move
       assignment (including chained assignment); implicit aggregate
       assignment handles rvalue-ref values; limits: general
-      `<utility>`/namespace support, ref-qualified members, prvalue
-      value-category tracking and general conversion-aware overload ranking
-      remain (`std::move`/`std::forward` intrinsics and rvalue-ref returns
+      `<utility>`/namespace support, prvalue value-category tracking and
+      general conversion-aware overload ranking remain (`std::move`/
+      `std::forward` intrinsics, rvalue-ref returns and ref-qualified members
       landed in later items); gated by `ncc_cpp_move_gate` (native x86-64).
+- [x] C++ reference-qualified member functions: method declarations and
+      definitions accept trailing `&`/`&&` ref-qualifiers stored in SY_RQ;
+      typed method overload resolution filters lvalue- vs rvalue-qualified
+      overloads against receiver value category (std::move/static_cast/rvalue
+      ref returns rvalue; named rvalue refs lvalue), mismatched receiver
+      calls fail with `!C005E`, and named-cast results support postfix member
+      calls; limits: class prvalue value-category tracking remains; gated by
+      `ncc_cpp_refqual_gate` (native x86-64).
 - [x] C++ std::forward contextual intrinsic: `std::forward<T>(x)` applies
       reference collapsing (`T` -> `T&&`, `T&` -> `T&`, `T&&` -> `T&&`) and
       exposes forwarded lvalue/xvalue references verified through forwarding

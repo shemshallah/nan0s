@@ -229,10 +229,18 @@ order for the rest of the P1 C++17 track.
   calls so move construction/assignment/arguments select correctly.  A
   contextual `std::forward<T>(x)` intrinsic applies reference collapsing
   (`T` -> `T&&`, `T&` -> `T&`, `T&&` -> `T&&`) to expose lvalue/xvalue
-  references for forwarding functions.  Limits: general
-  `<utility>`/namespace support, reference-qualified member functions, class
-  prvalue value-category tracking and general conversion-aware overload
-  ranking remain.
+  references for forwarding functions.  A contextual
+  reference-qualified member declaration/definition (`Ret f() &` / `&&`,
+  `tools/ncc_cpp_refqual_gate.sh`) records the receiver qualifier on the
+  method symbol, and typed method overload resolution filters lvalue- versus
+  rvalue-qualified overloads by the receiver expression value category
+  (`std::move`/`static_cast<T&&>`/rvalue-reference returns are rvalues; named
+  rvalue-reference variables are lvalues), rejecting mismatched receiver
+  calls with `!C005E`; named-cast results also support postfix member calls.
+  Limits: general `<utility>`/namespace support, class prvalue value-category
+  tracking (by-value returns are treated as lvalue receivers for
+  ref-qualified selection) and general conversion-aware overload ranking
+  remain.
 
 - **Class-returning functions and return/default-init conversions**
   (`tools/ncc_cpp_convret_gate.sh`): file-scope class-returning
