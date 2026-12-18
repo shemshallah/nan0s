@@ -351,7 +351,9 @@ Proof.
   assert (H2 : MemP_wfN tn
     (mem_setN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh))
     by (apply MemP_wfN_mem_setN; exact H1).
-  exact (mem_getN_mem_setN_eq _ _ _ _ H2
+  exact (mem_getN_mem_setN_eq tn
+    (mem_setN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh)
+    100 vs H2
     ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia)).
 Qed.
 
