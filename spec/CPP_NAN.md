@@ -205,13 +205,16 @@ order for the rest of the P1 C++17 track.
   one-argument or multi-argument).  When a conversion constructor takes a
   reference parameter and the source expression is an lvalue, the temporary
   is constructed with the original lvalue address pair so non-const
-  mutations propagate back (local copy-initialization and class assignment,
-  including user `operator=`).  `explicit` constructors still work in direct
-  initialization and fail implicit conversions and nested copy-list
-  initialization with `!C005D`.  Limits: reference mutation propagation
-  through conversion constructors in function/method arguments, aggregate
-  array elements and file-scope initializers, temporary destructor cleanup,
-  chained conversions and conversion-aware overload ranking remain.
+  mutations propagate back across local copy-initialization, class
+  assignment (including user `operator=`), free-function, function-pointer
+  and method by-value arguments, local/global flat class-array elements,
+  aggregate member and nested braced member initializers, file-scope dynamic
+  initializers, out-of-line static data member initializers and
+  return-statement conversions (`tools/ncc_cpp_convmut_gate.sh`).
+  `explicit` constructors still work in direct initialization and fail
+  implicit conversions and nested copy-list initialization with `!C005D`.
+  Limits: temporary destructor cleanup, chained conversions and
+  conversion-aware overload ranking remain.
 
 - **Rvalue references and move special members**
   (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct

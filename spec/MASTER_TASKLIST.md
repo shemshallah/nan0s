@@ -882,9 +882,11 @@ for llama.cpp, not for tcc2.
       `std::forward` is gated by `ncc_cpp_forward_gate`,
       reference-qualified member functions are gated by
       `ncc_cpp_refqual_gate`, class prvalue value-category tracking and
-      functional-cast temporaries are gated by `ncc_cpp_prvalue_gate`, and
+      functional-cast temporaries are gated by `ncc_cpp_prvalue_gate`,
       conversion-constructor reference mutation propagation is gated by
-      `ncc_cpp_convref_gate`.
+      `ncc_cpp_convref_gate`, and conversion-constructor mutation propagation
+      across call/aggregate/global/return contexts is gated by
+      `ncc_cpp_convmut_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -2010,14 +2012,20 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       functions, move/copy construction, lvalue ref binding/mutation,
       rvalue-ref arguments and native x86-64; gated by
       `ncc_cpp_forward_gate`.
+- [x] C++ conversion-constructor mutation propagation in call/aggregate/
+      global/return contexts: `try_refconv_lvalue_cast` wraps lvalue sources
+      with `try_conv_ctor_ref_lvalue` in free-function, function-pointer and
+      method by-value arguments, local/global flat class-array elements,
+      aggregate member and nested braced initializers, file-scope dynamic
+      initializers, out-of-line static data member initializers and return
+      conversions; gated by `ncc_cpp_convmut_gate` (native x86-64).
 - [x] C++ conversion-constructor reference mutation propagation:
       `try_conv_ctor_ref_lvalue` constructs temporaries with the original
       lvalue address pair when the selected conversion constructor takes a
       reference parameter, so non-const mutations propagate back to the
       source in local copy-initialization and class assignment (implicit
-      copy and user operator=); limits: mutation propagation in function/
-      method arguments, aggregate array elements and file-scope initializers
-      remains; gated by `ncc_cpp_convref_gate` (native x86-64).
+      copy and user operator=); broader mutation propagation contexts landed
+      in the next item; gated by `ncc_cpp_convref_gate` (native x86-64).
 - [x] C++ std::move and rvalue-reference returns: contextual `std::move(x)`
       intrinsic recognized without general namespace support produces an
       xvalue reference through the reference-cast path; rvalue-reference
@@ -2123,6 +2131,5 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, the `std::type_info` API, remaining conversion-constructor
-      contexts (reference mutation in call/aggregate/global conversions,
-      temporary cleanup, overload ranking), templates, STL subset and the
-      conformance suite.
+      contexts (temporary cleanup, overload ranking), templates, STL subset
+      and the conformance suite.

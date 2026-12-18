@@ -1547,6 +1547,7 @@
 .equ W_FCT_SIZE     0xF0FE5  ; functional-cast temporary size (rounded to 4)
 .equ W_FCT_ALIGN    0xF0FE6  ; functional-cast temporary alignment
 .equ W_RV_SAVE      0xF0FE7  ; saved receiver value category across member lookup
+.equ W_RC_TGT       0xF0FE8  ; lvalue-preserving conversion cast target type
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -14391,6 +14392,13 @@ ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
 JMP @pp_arg_no_bcast
 pp_arg_normrv:
+; class by-value parameter conversion from an lvalue source: preserve the
+; original lvalue binding so reference-parameter conversion ctors mutate it
+LD r1,r0,#W_TLL
+CMP r1,r0
+JMP[EQ] @pp_arg_norm_emit
+CALL @try_refconv_lvalue_cast
+pp_arg_norm_emit:
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
 CALL @call_arg_record
@@ -18529,6 +18537,34 @@ JMP @tcr_d
 tcr_no:
 MOVI r1,0
 tcr_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; try_refconv_lvalue_cast: r1=target type; source expression after p_assign
+; has an lvalue address on the eval stack (W_LVAL!=0).  When the target is
+; a class and the source is a non-class lvalue with a conversion constructor
+; taking a reference parameter, construct a temporary binding the original
+; source lvalue so non-const mutations propagate.  Returns 1 with the class
+; temporary rvalue state on the stack, or 0 leaving the expression intact.
+try_refconv_lvalue_cast:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_RC_TGT
+LD r2,r0,#W_LVAL
+CMP r2,r0
+JMP[EQ] @trl_no
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @trl_no
+LD r1,r0,#W_RC_TGT
+LD r2,r0,#W_LTYPE
+CALL @try_conv_ctor_ref_lvalue
+JMP @trl_d
+trl_no:
+MOVI r1,0
+trl_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -27145,9 +27181,14 @@ MOVI r2,#TY_ARRAY
 CMP r1,r2
 JMP[EQ] @piv_arr
 CALL @p_assign
+LD r1,r0,#W_ITYPE
+CALL @try_refconv_lvalue_cast
+CMP r1,r0
+JMP[NE] @piv_sc_store
 CALL @p_emit_rv
 LD r1,r0,#W_ITYPE
 CALL @px_cast_stack
+piv_sc_store:
 LD r1,r0,#W_ITYPE
 MOVI r2,0
 MOVI r3,1
@@ -27191,9 +27232,14 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @piv_agg_noc
 CALL @p_assign
+LD r1,r0,#W_ITYPE
+CALL @try_refconv_lvalue_cast
+CMP r1,r0
+JMP[NE] @piv_ac_store
 CALL @p_emit_rv
 LD r1,r0,#W_ITYPE
 CALL @px_cast_stack
+piv_ac_store:
 LD r1,r0,#W_ITYPE
 MOVI r2,0
 MOVI r3,1
@@ -27297,9 +27343,14 @@ JMP[EQ] @pib_struct
 LA r1,#I_DUP
 CALL @ir_op
 CALL @p_assign
+LD r1,r0,#W_ITYPE
+CALL @try_refconv_lvalue_cast
+CMP r1,r0
+JMP[NE] @pib_sc_store
 CALL @p_emit_rv
 LD r1,r0,#W_ITYPE
 CALL @px_cast_stack
+pib_sc_store:
 LD r1,r0,#W_ITYPE
 MOVI r2,0
 MOVI r3,1
@@ -30612,7 +30663,14 @@ LD r1,r0,#W_FUNCRET
 ST r1,r0,#W_ETYPE
 JMP @pret_go
 pret_val_norm:
+; class return conversion from an lvalue source preserves the original
+; lvalue binding so reference-parameter conversion constructors mutate it
+LD r1,r0,#W_FUNCRET
+CALL @try_refconv_lvalue_cast
+CMP r1,r0
+JMP[NE] @pret_after_emit
 CALL @p_emit_rv
+pret_after_emit:
 ; class return type: apply a conversion constructor for non-class values
 LD r1,r0,#W_FUNCRET
 CALL @ty_kind
@@ -30811,6 +30869,7 @@ RET
 px_arg_ref_param:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r0,r0,#W_TLL
 LD r1,r0,#W_CALLSYM
 CMP r1,r0
 JMP[NE] @pxarp_direct
@@ -31095,9 +31154,14 @@ JMP[EQ] @pde_st_noinit
 LD r1,r0,#W_STAT_ADDR
 CALL @px_addr_g
 CALL @p_assign
+LD r1,r0,#W_STAT_TYPE
+CALL @try_refconv_lvalue_cast
+CMP r1,r0
+JMP[NE] @pde_st_store
 CALL @p_emit_rv
 LD r1,r0,#W_STAT_TYPE
 CALL @px_cast_stack
+pde_st_store:
 LD r1,r0,#W_STAT_TYPE
 MOVI r2,0
 MOVI r3,1
@@ -31596,14 +31660,19 @@ LD r1,r1,#SY_TYPE
 CALL @expect_set
 CALL @p_assign
 CALL @expect_leave
-CALL @p_emit_rv
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_TY_ID
 LD r1,r0,#W_TY_ID
+CALL @try_refconv_lvalue_cast
+CMP r1,r0
+JMP[NE] @pde_sc_store
+CALL @p_emit_rv
+LD r1,r0,#W_TY_ID
 CALL @px_cast_stack
+pde_sc_store:
 LD r1,r0,#W_TY_ID
 MOVI r2,0
 MOVI r3,1
@@ -34364,7 +34433,6 @@ LD r1,r0,#W_MT_ARGI
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_assign
-CALL @p_emit_rv
 SUB r14,r14,r13
 LD r1,r14,0
 ST r1,r0,#W_MT_ARGI
@@ -34379,6 +34447,12 @@ ADDI r1,r1,3
 ADD r2,r2,r1
 LD r1,r2,0
 ST r1,r0,#W_MT_PTY
+; lvalue-preserving conversion for class by-value arguments
+LD r1,r0,#W_MT_PTY
+CALL @try_refconv_lvalue_cast
+CMP r1,r0
+JMP[NE] @mcr_cast_skip
+CALL @p_emit_rv
 ; preserve reference-parameter argument handling from the first pass
 LD r1,r0,#W_MT_PTY
 CALL @ty_kind
