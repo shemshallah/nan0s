@@ -662,7 +662,7 @@ Proof.
        try (apply Nat.ltb_lt in A3); try (apply Nat.ltb_ge in A3);
        try (apply Nat.ltb_lt in X2); try (apply Nat.ltb_ge in X2);
        try (apply Nat.ltb_lt in X3); try (apply Nat.ltb_ge in X3);
-       unfold code_hi, data_lo, data_hi in *.
+       unfold code_hi, data_lo, data_hi, pad_lo in *.
   all: try (match goal with
             | H : ?x - ?o = ?a - ?o |- ?x = ?a =>
               assert (Hx : x - o + o = x) by (apply Nat.sub_add; lia);
