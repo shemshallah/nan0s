@@ -237,10 +237,14 @@ order for the rest of the P1 C++17 track.
   (`std::move`/`static_cast<T&&>`/rvalue-reference returns are rvalues; named
   rvalue-reference variables are lvalues), rejecting mismatched receiver
   calls with `!C005E`; named-cast results also support postfix member calls.
-  Limits: general `<utility>`/namespace support, class prvalue value-category
-  tracking (by-value returns are treated as lvalue receivers for
-  ref-qualified selection) and general conversion-aware overload ranking
-  remain.
+  Class prvalue value-category tracking (`tools/ncc_cpp_prvalue_gate.sh`)
+  marks by-value class returns and functional-cast temporaries (`C(args)`)
+  as rvalues, propagates rvalue category to members (xvalues) while keeping
+  arrow/deref/subscript/named rvalue-reference expressions lvalues, and uses
+  that category for ref-qualified overload selection.  Limits: general
+  `<utility>`/namespace support, functional casts cover class constructor
+  temporaries rather than scalar casts, and general conversion-aware overload
+  ranking remain.
 
 - **Class-returning functions and return/default-init conversions**
   (`tools/ncc_cpp_convret_gate.sh`): file-scope class-returning

@@ -1540,6 +1540,13 @@
 .equ W_M_RQ         0xF0FDE  ; method ref-qualifier (0 none,1 lvalue,2 rvalue)
 .equ W_MT_RVCUR     0xF0FDF  ; current method receiver value category (1 rvalue)
 .equ W_MLT_RQMIS    0xF0FE0  ; typed method lookup skipped ref-qualified candidate
+.equ W_RVAL         0xF0FE1  ; current class expression is rvalue/xvalue
+.equ W_FCT_TY       0xF0FE2  ; functional-cast temporary class type
+.equ W_FCT_BASE     0xF0FE3  ; functional-cast temporary offset/address
+.equ W_FCT_MODE     0xF0FE4  ; functional-cast temp storage: 0 frame, 1 global
+.equ W_FCT_SIZE     0xF0FE5  ; functional-cast temporary size (rounded to 4)
+.equ W_FCT_ALIGN    0xF0FE6  ; functional-cast temporary alignment
+.equ W_RV_SAVE      0xF0FE7  ; saved receiver value category across member lookup
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -2520,6 +2527,7 @@ ST r0,r0,#W_CTOR_BRACE
 ST r0,r0,#W_CTOR_NOEXP
 ST r0,r0,#W_ASG_DEPTH
 ST r0,r0,#W_MT_RVCUR
+ST r0,r0,#W_RVAL
 ST r0,r0,#W_GDST_N
 ST r0,r0,#W_GUARD_N
 ST r0,r0,#W_TAILDTOR
@@ -3297,6 +3305,24 @@ JMP @tir_d
 tir_no:
 MOVI r1,0
 tir_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; expr_is_rvalue: -> r1=1 if current class expression has rvalue/xvalue
+; category (flagged by expression producers or an xvalue reference type)
+expr_is_rvalue:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_RVAL
+CMP r1,r0
+JMP[NE] @eir_yes
+LD r1,r0,#W_ETYPE
+CALL @ty_is_rref
+JMP @eir_d
+eir_yes:
+MOVI r1,1
+eir_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -13627,6 +13653,7 @@ RET
 p_primary:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r0,r0,#W_RVAL
 LD r1,r0,#W_TKA
 MOVI r2,#K_INT
 CMP r1,r2
@@ -14106,6 +14133,23 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[NE] @pp_call_fp
+; 1b. class type functional cast / temporary: C(args)
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pp_call_chk_method
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_FCT_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pp_fcast
+JMP @pp_call_bad
+pp_call_chk_method:
 ; 2. bare method call inside a method: m(args) means this->m(args)
 LD r1,r0,#W_CURTHIS
 CMP r1,r0
@@ -14165,6 +14209,104 @@ JMP @pp_call_args
 pp_call_bad:
 MOVI r1,8
 CALL @p_err
+; pp_fcast: construct a temporary object of class type W_FCT_TY from the
+; parenthesized constructor arguments, leaving its address as a class rvalue.
+pp_fcast:
+LD r1,r0,#W_FCT_TY
+CALL @check_not_abstract
+LD r1,r0,#W_FCT_TY
+CALL @ty_align
+ST r1,r0,#W_FCT_ALIGN
+LD r1,r0,#W_FCT_TY
+CALL @ty_size
+MOVI r2,4
+CALL @px_align_up
+ST r1,r0,#W_FCT_SIZE
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[EQ] @ppf_global
+MOVI r1,0
+ST r1,r0,#W_FCT_MODE
+LD r1,r0,#W_LOCALB
+LD r2,r0,#W_FCT_ALIGN
+CALL @px_align_up
+ST r1,r0,#W_FCT_BASE
+LD r2,r0,#W_FCT_SIZE
+ADD r1,r1,r2
+ST r1,r0,#W_LOCALB
+JMP @ppf_alloc_done
+ppf_global:
+MOVI r1,1
+ST r1,r0,#W_FCT_MODE
+LD r1,r0,#W_GLOBP
+LD r2,r0,#W_FCT_ALIGN
+CALL @px_align_up
+ST r1,r0,#W_FCT_BASE
+LD r2,r0,#W_FCT_SIZE
+ADD r1,r1,r2
+LA r2,#C_GLOBEND
+CMP r1,r2
+JMP[LT] @ppf_groom
+MOVI r1,71
+CALL @p_err
+ppf_groom:
+ST r1,r0,#W_GLOBP
+ppf_alloc_done:
+; push hidden this pair for the temporary object
+LD r1,r0,#W_FCT_BASE
+LD r2,r0,#W_FCT_MODE
+CMP r2,r0
+JMP[NE] @ppf_this_g
+CALL @px_addr_l
+JMP @ppf_this_hi
+ppf_this_g:
+CALL @px_addr_g
+ppf_this_hi:
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+CALL @p_adv
+LD r1,r0,#W_FCT_TY
+ST r1,r0,#W_CTOR_TY
+ST r0,r0,#W_CTOR_BRACE
+ST r0,r0,#W_CTOR_NOEXP
+; save outer temporary bookkeeping across nested functional casts in args
+LD r1,r0,#W_FCT_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FCT_MODE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FCT_TY
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_ctor_args_emit
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_FCT_TY
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_FCT_MODE
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_FCT_BASE
+; leave the temporary object's address as a class rvalue
+LD r1,r0,#W_FCT_BASE
+LD r2,r0,#W_FCT_MODE
+CMP r2,r0
+JMP[NE] @ppf_ret_g
+CALL @px_addr_l
+JMP @ppf_ret_d
+ppf_ret_g:
+CALL @px_addr_g
+ppf_ret_d:
+LD r1,r0,#W_FCT_TY
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,1
+ST r1,r0,#W_LVAL
+ST r1,r0,#W_RVAL
+JMP @pp_done
 pp_call_args:
 ; save parser/IR state per call depth so a wrong overload can be reparsed
 LD r1,r0,#W_CALL_DEPTH
@@ -14778,6 +14920,9 @@ ST r1,r0,#W_ETYPE
 MOVI r1,2
 ST r1,r0,#W_LVAL
 ST r0,r0,#W_LBIT
+LD r1,r0,#W_CASTTYPE
+CALL @ty_is_rref
+ST r1,r0,#W_RVAL
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -15149,6 +15294,7 @@ ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
 MOVI r1,2
 ST r1,r0,#W_LVAL
+ST r0,r0,#W_RVAL
 JMP @pxf_loop
 pxf_member:
 MOVI r1,#P_DOT
@@ -15224,6 +15370,7 @@ ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LBIT
 ST r0,r0,#W_LCONST
+ST r0,r0,#W_RVAL
 MOVI r1,1
 ST r1,r0,#W_LVAL
 JMP @pxf_loop
@@ -15239,6 +15386,7 @@ ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LBIT
 ST r0,r0,#W_LCONST
+ST r0,r0,#W_RVAL
 MOVI r1,2
 ST r1,r0,#W_LVAL
 JMP @pxf_loop
@@ -15265,11 +15413,14 @@ ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LBIT
 ST r0,r0,#W_LCONST
 ST r0,r0,#W_LVAL
+ST r0,r0,#W_RVAL
 JMP @pxf_loop
 pxf_memptr_bad:
 MOVI r1,68
 CALL @p_err
 pxf_dot_meth:
+CALL @expr_is_rvalue
+ST r1,r0,#W_RV_SAVE
 CALL @pxf_meth_dot
 CMP r1,r0
 JMP[NE] @pxf_loop
@@ -15308,6 +15459,17 @@ ST r1,r0,#W_LBIT
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
+; member of an rvalue object is an xvalue: propagate receiver category,
+; except reference members which are always lvalues
+LD r1,r0,#W_RV_SAVE
+ST r1,r0,#W_RVAL
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pxf_dot_rv_ok
+ST r0,r0,#W_RVAL
+pxf_dot_rv_ok:
 LD r1,r0,#W_TA
 ST r1,r0,#W_LVAL
 CALL @deref_ref_lvalue
@@ -15333,6 +15495,7 @@ ST r0,r0,#W_LBIT
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
+ST r0,r0,#W_RVAL
 MOVI r1,1
 ST r1,r0,#W_LVAL
 JMP @pxf_loop
@@ -15400,6 +15563,7 @@ ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LBIT
 ST r0,r0,#W_LCONST
+ST r0,r0,#W_RVAL
 MOVI r1,2
 ST r1,r0,#W_LVAL
 JMP @pxf_loop
@@ -15414,6 +15578,7 @@ ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LBIT
 ST r0,r0,#W_LCONST
 ST r0,r0,#W_LVAL
+ST r0,r0,#W_RVAL
 JMP @pxf_loop
 pxf_arrow_meth:
 CALL @pxf_meth_ptr
@@ -15441,6 +15606,7 @@ ST r1,r0,#W_LBIT
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
+ST r0,r0,#W_RVAL
 MOVI r1,2
 ST r1,r0,#W_LVAL
 CALL @deref_ref_lvalue
@@ -15456,6 +15622,7 @@ ST r0,r0,#W_LBIT
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
+ST r0,r0,#W_RVAL
 MOVI r1,1
 ST r1,r0,#W_LVAL
 JMP @pxf_loop
@@ -18356,6 +18523,7 @@ ST r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
 MOVI r1,1
 ST r1,r0,#W_LVAL
+ST r1,r0,#W_RVAL
 MOVI r1,1
 JMP @tcr_d
 tcr_no:
@@ -18584,6 +18752,7 @@ ST r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
 MOVI r1,1
 ST r1,r0,#W_LVAL
+ST r1,r0,#W_RVAL
 MOVI r1,1
 JMP @tcc_d
 tcc_no:
@@ -23321,6 +23490,7 @@ LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
+ST r0,r0,#W_RVAL
 MOVI r1,2
 ST r1,r0,#W_LVAL
 JMP @pu_done
@@ -28052,6 +28222,8 @@ MOVI r2,#TY_REF
 CMP r1,r2
 JMP[EQ] @pscr_ref
 ST r0,r0,#W_LVAL
+MOVI r1,1
+ST r1,r0,#W_RVAL
 JMP @pscr_d
 pscr_ref:
 LD r1,r0,#W_ETYPE
@@ -28061,6 +28233,7 @@ ST r1,r0,#W_LTYPE
 ; rvalue-reference returns expose an xvalue-ref type; lvalue refs expose base
 LD r1,r0,#W_PSCR_REF
 CALL @ty_is_rref
+ST r1,r0,#W_RVAL
 CMP r1,r0
 JMP[EQ] @pscr_ref_lval
 LD r1,r0,#W_PSCR_REF
@@ -28077,6 +28250,7 @@ LD r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
 MOVI r1,1
 ST r1,r0,#W_LVAL
+ST r1,r0,#W_RVAL
 pscr_d:
 SUB r14,r14,r13
 LD r15,r14,0
@@ -34354,8 +34528,7 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @pmd_no
-LD r1,r0,#W_ETYPE
-CALL @ty_is_rref
+CALL @expr_is_rvalue
 ST r1,r0,#W_MT_RVCUR
 LD r1,r0,#W_LTYPE
 CALL @mt_lookup
