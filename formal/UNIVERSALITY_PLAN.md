@@ -257,6 +257,12 @@ unchanged.
   `ScanGInvN`, ...) and then the scan/action macro tower over it;
   every macro proof must be replayed at `N` because the tape branch
   and the string offsets change with `tn`.
+- Executor N layer landed: `lp_execN`/`lp_stepN`/`lp_runN` with the
+  register and memory projections (`MinskyNaN16LiteralExecN.v`), and
+  `StepInvN` with the full `SP1N`..`SP11N` prelude tower plus
+  `step_prelude_runN` (`MinskyNaN16LiteralStepPreludeN.v`). The `N`
+  mirror files are appended to `_CoqProject` and import the concrete
+  cone, so each migration step stays additive; both files are green.
 
 Risk: blast radius. Mitigation: compat-lemma strategy (keep old
 names as specialized corollaries), module-by-module migration in
