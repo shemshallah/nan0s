@@ -738,9 +738,9 @@ Proof.
   - apply Nat.ltb_lt in Hx.
     apply mem_getN_mem_setN_neq; auto.
   - apply Nat.ltb_ge in Hx.
-    rewrite (mem_getN_high (mem_setN tn m a v) x
+    rewrite (mem_getN_high tn (mem_setN tn m a v) x
       (MemP_wfN_mem_setN tn m a v Hwf) Hx).
-    rewrite (mem_getN_high m x Hwf Hx).
+    rewrite (mem_getN_high tn m x Hwf Hx).
     reflexivity.
 Qed.
 
