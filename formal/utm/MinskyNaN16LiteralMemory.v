@@ -529,3 +529,160 @@ Qed.
 Print Assumptions lset_word_neq.
 Print Assumptions mem_getN_mem_setN_tape_neq.
 Print Assumptions mem_getN_mem_setN_below_window.
+
+(** ** N-parameterized projection lemmas
+
+    The analogues of [mem_get_mem_set_{eq,neq}] and
+    [mem_get_mem_set_neq_all] for a tape of size [tn].  The low, data
+    and pad blocks do not depend on the tape bound; the tape and string
+    blocks use [tape_hi_of tn]/[str_lo_of tn]. *)
+
+Lemma mem_getN_mem_setN_low :
+  forall tn m a v, MemP_wfN tn m -> a < code_hi ->
+    mem_getN tn (mem_setN tn m a v) a = v.
+Proof.
+  intros tn m a v (H1 & H2 & H3 & H4 & H5) Ha.
+  unfold mem_setN, mem_getN.
+  assert (E1 : (a <? tape_lo) = true)
+    by (apply Nat.ltb_lt; unfold code_hi, tape_lo in *; lia).
+  assert (E2 : (a <? data_hi) = true)
+    by (apply Nat.ltb_lt; unfold code_hi, data_hi in *; lia).
+  assert (E3 : (a <? code_hi) = true)
+    by (apply Nat.ltb_lt; exact Ha).
+  rewrite E1, E2, E3. cbn.
+  apply nth_lset_word_eq. rewrite H1. unfold code_hi in Ha. exact Ha.
+Qed.
+
+Lemma mem_getN_mem_setN_data :
+  forall tn m a v, MemP_wfN tn m -> code_hi <= a -> a < data_hi ->
+    mem_getN tn (mem_setN tn m a v) a = v.
+Proof.
+  intros tn m a v (H1 & H2 & H3 & H4 & H5) Hlo Hhi.
+  unfold mem_setN, mem_getN.
+  assert (E1 : (a <? tape_lo) = true)
+    by (apply Nat.ltb_lt; unfold tape_lo, data_hi, code_hi in *; lia).
+  assert (E2 : (a <? data_hi) = true)
+    by (apply Nat.ltb_lt; exact Hhi).
+  assert (E3 : (a <? code_hi) = false)
+    by (apply Nat.ltb_ge; exact Hlo).
+  rewrite E1, E2, E3. cbn.
+  apply nth_lset_word_eq.
+  rewrite H2. unfold data_lo, data_hi, code_hi in *. lia.
+Qed.
+
+Lemma mem_getN_mem_setN_pad :
+  forall tn m a v, MemP_wfN tn m -> data_hi <= a -> a < tape_lo ->
+    mem_getN tn (mem_setN tn m a v) a = v.
+Proof.
+  intros tn m a v (H1 & H2 & H3 & H4 & H5) Hlo Hhi.
+  unfold mem_setN, mem_getN.
+  assert (E1 : (a <? tape_lo) = true)
+    by (apply Nat.ltb_lt; exact Hhi).
+  assert (E2 : (a <? data_hi) = false)
+    by (apply Nat.ltb_ge; exact Hlo).
+  rewrite E1, E2. cbn.
+  apply nth_lset_word_eq.
+  rewrite H3. unfold pad_lo, data_hi, tape_lo in *. lia.
+Qed.
+
+Lemma mem_getN_mem_setN_str :
+  forall tn m a v, MemP_wfN tn m ->
+    tape_hi_of tn <= a -> a < image_len_of tn ->
+    mem_getN tn (mem_setN tn m a v) a = v.
+Proof.
+  intros tn m a v (H1 & H2 & H3 & H4 & H5) Hlo Hhi.
+  unfold mem_setN, mem_getN.
+  assert (E1 : (a <? tape_lo) = false)
+    by (apply Nat.ltb_ge; unfold tape_lo, tape_hi_of in *; lia).
+  assert (E4 : (a <? tape_hi_of tn) = false)
+    by (apply Nat.ltb_ge; exact Hlo).
+  rewrite E1, E4. cbn.
+  apply nth_lset_word_eq.
+  rewrite H5. unfold str_lo_of, image_len_of in *. lia.
+Qed.
+
+Lemma mem_getN_mem_setN_eq :
+  forall tn m a v, MemP_wfN tn m -> a < image_len_of tn ->
+    mem_getN tn (mem_setN tn m a v) a = v.
+Proof.
+  intros tn m a v Hwf Ha.
+  destruct (a <? code_hi) eqn:E3.
+  - apply mem_getN_mem_setN_low; auto. now apply Nat.ltb_lt.
+  - apply Nat.ltb_ge in E3.
+    destruct (a <? data_hi) eqn:E2.
+    + apply mem_getN_mem_setN_data; auto. now apply Nat.ltb_lt.
+    + apply Nat.ltb_ge in E2.
+      destruct (a <? tape_lo) eqn:E1.
+      * apply mem_getN_mem_setN_pad; auto. now apply Nat.ltb_lt.
+      * apply Nat.ltb_ge in E1.
+        destruct (a <? tape_hi_of tn) eqn:E4.
+        -- apply mem_getN_mem_setN_tape; auto. now apply Nat.ltb_lt.
+        -- apply Nat.ltb_ge in E4.
+           apply mem_getN_mem_setN_str; auto.
+Qed.
+
+Lemma mem_getN_mem_setN_neq :
+  forall tn m a v x,
+    MemP_wfN tn m -> a < image_len_of tn -> x < image_len_of tn ->
+    x <> a ->
+    mem_getN tn (mem_setN tn m a v) x = mem_getN tn m x.
+Proof.
+  intros tn m a v x (H1 & H2 & H3 & H4 & H5) Ha Hx Hneq.
+  unfold mem_setN, mem_getN.
+  destruct (a <? tape_lo) eqn:A1;
+    destruct (a <? data_hi) eqn:A2;
+    destruct (a <? code_hi) eqn:A3;
+    destruct (a <? tape_hi_of tn) eqn:A4;
+    destruct (x <? tape_lo) eqn:X1;
+    destruct (x <? data_hi) eqn:X2;
+    destruct (x <? code_hi) eqn:X3;
+    destruct (x <? tape_hi_of tn) eqn:X4;
+    cbn.
+  all: try reflexivity.
+  all: apply lset_word_neq.
+  all: intro Hidx; apply Hneq.
+  all: try (apply Nat.ltb_lt in A1); try (apply Nat.ltb_ge in A1);
+       try (apply Nat.ltb_lt in A2); try (apply Nat.ltb_ge in A2);
+       try (apply Nat.ltb_lt in A3); try (apply Nat.ltb_ge in A3);
+       try (apply Nat.ltb_lt in A4); try (apply Nat.ltb_ge in A4);
+       try (apply Nat.ltb_lt in X1); try (apply Nat.ltb_ge in X1);
+       try (apply Nat.ltb_lt in X2); try (apply Nat.ltb_ge in X2);
+       try (apply Nat.ltb_lt in X3); try (apply Nat.ltb_ge in X3);
+       try (apply Nat.ltb_lt in X4); try (apply Nat.ltb_ge in X4);
+       unfold code_hi, data_lo, data_hi, pad_lo, tape_lo, tape_hi_of,
+         str_lo_of in *; lia.
+Qed.
+
+Lemma mem_getN_high :
+  forall tn m x, MemP_wfN tn m -> image_len_of tn <= x ->
+    mem_getN tn m x = 0%N.
+Proof.
+  intros tn m x (H1 & H2 & H3 & H4 & H5) Hx.
+  unfold mem_getN, tape_lo, tape_hi_of, str_lo_of, image_len_of in *.
+  assert (E1 : (x <? 4096) = false) by (apply Nat.ltb_ge; lia).
+  assert (E4 : (x <? 4096 + tn) = false) by (apply Nat.ltb_ge; lia).
+  rewrite E1, E4.
+  rewrite nth_overflow by (rewrite H5; lia).
+  reflexivity.
+Qed.
+
+Lemma mem_getN_mem_setN_neq_all :
+  forall tn m a v x,
+    MemP_wfN tn m -> a < image_len_of tn -> x <> a ->
+    mem_getN tn (mem_setN tn m a v) x = mem_getN tn m x.
+Proof.
+  intros tn m a v x Hwf Ha Hneq.
+  destruct (x <? image_len_of tn) eqn:Hx.
+  - apply Nat.ltb_lt in Hx.
+    apply mem_getN_mem_setN_neq; auto.
+  - apply Nat.ltb_ge in Hx.
+    rewrite (mem_getN_high (mem_setN tn m a v) x
+      (MemP_wfN_mem_setN tn m a v Hwf) Hx).
+    rewrite (mem_getN_high m x Hwf Hx).
+    reflexivity.
+Qed.
+
+Print Assumptions mem_getN_mem_setN_eq.
+Print Assumptions mem_getN_mem_setN_neq.
+Print Assumptions mem_getN_high.
+Print Assumptions mem_getN_mem_setN_neq_all.
