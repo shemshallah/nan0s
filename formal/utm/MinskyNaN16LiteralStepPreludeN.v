@@ -416,5 +416,453 @@ Proof.
   reflexivity.
 Qed.
 
-Print Assumptions SP5_regN2N.
-Print Assumptions SP5_stepN.
+
+(** ** Stage 6 *)
+
+Lemma SP6_pcN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N -> lp_pc (SP6N tn L) = 42.
+Proof.
+  intros. unfold SP6N.
+  rewrite lp_execN_ld_pc, (SP5_pcN tn L state head H H0).
+  reflexivity.
+Qed.
+
+Lemma SP6_haltedN :
+  forall tn L state head, StepInvN tn L state head ->
+    lp_halted (SP6N tn L) = false.
+Proof.
+  intros. unfold SP6N. rewrite lp_execN_ld_halted.
+  exact (SP5_haltedN tn L state head H).
+Qed.
+
+Lemma SP6_lenN :
+  forall tn L state head, StepInvN tn L state head ->
+    List.length (lp_reg (SP6N tn L)) = 16.
+Proof.
+  intros. unfold SP6N. rewrite lp_execN_reg_length.
+  exact (SP5_lenN tn L state head H).
+Qed.
+
+Lemma SP6_memN : forall tn L, lp_mem (SP6N tn L) = lp_mem L.
+Proof.
+  intros. unfold SP6N. rewrite literal_lp_memN_pLD, SP5_memN.
+  reflexivity.
+Qed.
+
+Lemma SP6_codeN :
+  forall tn L state head, StepInvN tn L state head ->
+    CodeOKmN tn (lp_mem (SP6N tn L)).
+Proof. intros. rewrite SP6_memN. exact (SIN_code tn L state head H). Qed.
+
+Lemma SP6_regN3N :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP6N tn L)) 3 = N.of_nat tape_lo.
+Proof.
+  intros. unfold SP6N.
+  rewrite (lp_execN_ld_regN_eq tn (SP5N tn L) 3 0 99)
+    by (rewrite (SP5_lenN tn L state head H); lia).
+  change (word_payload (mem_getN tn (lp_mem (SP5N tn L))
+    (lget_reg (lp_reg (SP5N tn L)) 0 + 99)) = N.of_nat tape_lo).
+  assert (Hzero : lget_reg (lp_reg (SP5N tn L)) 0 = 0)
+    by (unfold lget_reg; rewrite (SP5_reg0N tn L state head H); reflexivity).
+  rewrite Hzero. replace (0 + 99) with 99 by lia.
+  rewrite SP5_memN. exact (SIN_base tn L state head H).
+Qed.
+
+Lemma SP6_regN2N :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP6N tn L)) 2 = N.of_nat head.
+Proof.
+  intros. unfold SP6N.
+  rewrite (lp_execN_ld_regN_neq tn (SP5N tn L) 3 0 99 2) by lia.
+  exact (SP5_regN2N tn L state head H H0).
+Qed.
+
+(** ** Stage 7 *)
+
+Lemma SP7_pcN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N -> lp_pc (SP7N tn L) = 43.
+Proof.
+  intros. unfold SP7N.
+  rewrite lp_execN_add_pc, (SP6_pcN tn L state head H H0).
+  reflexivity.
+Qed.
+
+Lemma SP7_haltedN :
+  forall tn L state head, StepInvN tn L state head ->
+    lp_halted (SP7N tn L) = false.
+Proof.
+  intros. unfold SP7N. rewrite lp_execN_add_halted.
+  exact (SP6_haltedN tn L state head H).
+Qed.
+
+Lemma SP7_lenN :
+  forall tn L state head, StepInvN tn L state head ->
+    List.length (lp_reg (SP7N tn L)) = 16.
+Proof.
+  intros. unfold SP7N. rewrite lp_execN_reg_length.
+  exact (SP6_lenN tn L state head H).
+Qed.
+
+Lemma SP7_memN : forall tn L, lp_mem (SP7N tn L) = lp_mem L.
+Proof.
+  intros. unfold SP7N. rewrite literal_lp_memN_pADD, SP6_memN.
+  reflexivity.
+Qed.
+
+Lemma SP7_codeN :
+  forall tn L state head, StepInvN tn L state head ->
+    CodeOKmN tn (lp_mem (SP7N tn L)).
+Proof. intros. rewrite SP7_memN. exact (SIN_code tn L state head H). Qed.
+
+Lemma SP7_regN3N :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP7N tn L)) 3 =
+    mod32N (N.add (N.of_nat tape_lo) (N.of_nat head)).
+Proof.
+  intros. unfold SP7N.
+  rewrite (lp_execN_add_regN_eq tn (SP6N tn L) 3 3 2)
+    by (rewrite (SP6_lenN tn L state head H); lia).
+  rewrite (SP6_regN3N tn L state head H H0).
+  rewrite (SP6_regN2N tn L state head H H0).
+  reflexivity.
+Qed.
+
+(** ** Stage 8 *)
+
+Lemma SP8_pcN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N -> lp_pc (SP8N tn L) = 44.
+Proof.
+  intros. unfold SP8N.
+  rewrite lp_execN_ld_pc, (SP7_pcN tn L state head H H0).
+  reflexivity.
+Qed.
+
+Lemma SP8_haltedN :
+  forall tn L state head, StepInvN tn L state head ->
+    lp_halted (SP8N tn L) = false.
+Proof.
+  intros. unfold SP8N. rewrite lp_execN_ld_halted.
+  exact (SP7_haltedN tn L state head H).
+Qed.
+
+Lemma SP8_lenN :
+  forall tn L state head, StepInvN tn L state head ->
+    List.length (lp_reg (SP8N tn L)) = 16.
+Proof.
+  intros. unfold SP8N. rewrite lp_execN_reg_length.
+  exact (SP7_lenN tn L state head H).
+Qed.
+
+Lemma SP8_memN : forall tn L, lp_mem (SP8N tn L) = lp_mem L.
+Proof.
+  intros. unfold SP8N. rewrite literal_lp_memN_pLD, SP7_memN.
+  reflexivity.
+Qed.
+
+Lemma SP8_codeN :
+  forall tn L state head, StepInvN tn L state head ->
+    CodeOKmN tn (lp_mem (SP8N tn L)).
+Proof. intros. rewrite SP8_memN. exact (SIN_code tn L state head H). Qed.
+
+Lemma SP8_regN4N :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP8N tn L)) 4 =
+    word_payload (mem_getN tn (lp_mem L)
+      (N.to_nat (mod32N (N.add (N.of_nat tape_lo) (N.of_nat head))))).
+Proof.
+  intros. unfold SP8N.
+  rewrite (lp_execN_ld_regN_eq tn (SP7N tn L) 4 3 0)
+    by (rewrite (SP7_lenN tn L state head H); lia).
+  change (word_payload
+    (mem_getN tn (lp_mem (SP7N tn L)) (lget_reg (lp_reg (SP7N tn L)) 3 + 0)) =
+    word_payload (mem_getN tn (lp_mem L)
+      (N.to_nat (mod32N (N.add (N.of_nat tape_lo) (N.of_nat head)))))).
+  replace (lget_reg (lp_reg (SP7N tn L)) 3 + 0)
+    with (lget_reg (lp_reg (SP7N tn L)) 3) by lia.
+  unfold lget_reg. rewrite (SP7_regN3N tn L state head H H0).
+  rewrite SP7_memN. reflexivity.
+Qed.
+
+(** ** Stages 9-11 *)
+
+Lemma SP9_pcN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N -> lp_pc (SP9N tn L) = 45.
+Proof.
+  intros. unfold SP9N.
+  rewrite lp_execN_movi_pc, (SP8_pcN tn L state head H H0).
+  reflexivity.
+Qed.
+
+Lemma SP9_haltedN :
+  forall tn L state head, StepInvN tn L state head ->
+    lp_halted (SP9N tn L) = false.
+Proof.
+  intros. unfold SP9N. rewrite lp_execN_movi_halted.
+  exact (SP8_haltedN tn L state head H).
+Qed.
+
+Lemma SP9_lenN :
+  forall tn L state head, StepInvN tn L state head ->
+    List.length (lp_reg (SP9N tn L)) = 16.
+Proof.
+  intros. unfold SP9N. rewrite lp_execN_reg_length.
+  exact (SP8_lenN tn L state head H).
+Qed.
+
+Lemma SP10_pcN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N -> lp_pc (SP10N tn L) = 46.
+Proof.
+  intros. unfold SP10N.
+  rewrite lp_execN_movi_pc, (SP9_pcN tn L state head H H0).
+  reflexivity.
+Qed.
+
+Lemma SP10_haltedN :
+  forall tn L state head, StepInvN tn L state head ->
+    lp_halted (SP10N tn L) = false.
+Proof.
+  intros. unfold SP10N. rewrite lp_execN_movi_halted.
+  exact (SP9_haltedN tn L state head H).
+Qed.
+
+Lemma SP10_lenN :
+  forall tn L state head, StepInvN tn L state head ->
+    List.length (lp_reg (SP10N tn L)) = 16.
+Proof.
+  intros. unfold SP10N. rewrite lp_execN_reg_length.
+  exact (SP9_lenN tn L state head H).
+Qed.
+
+Lemma SP11_pcN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N -> lp_pc (SP11N tn L) = 47.
+Proof.
+  intros. unfold SP11N.
+  rewrite lp_execN_movi_pc, (SP10_pcN tn L state head H H0).
+  reflexivity.
+Qed.
+
+Lemma SP11_haltedN :
+  forall tn L state head, StepInvN tn L state head ->
+    lp_halted (SP11N tn L) = false.
+Proof.
+  intros. unfold SP11N. rewrite lp_execN_movi_halted.
+  exact (SP10_haltedN tn L state head H).
+Qed.
+
+Lemma SP11_lenN :
+  forall tn L state head, StepInvN tn L state head ->
+    List.length (lp_reg (SP11N tn L)) = 16.
+Proof.
+  intros. unfold SP11N. rewrite lp_execN_reg_length.
+  exact (SP10_lenN tn L state head H).
+Qed.
+
+Lemma SP11_regN1N :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP11N tn L)) 1 = N.of_nat state.
+Proof.
+  intros. unfold SP11N, SP10N, SP9N.
+  rewrite (lp_execN_movi_regN_neq tn _ 8 0 1) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 6 184 1) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 5 104 1) by lia.
+  unfold SP8N. rewrite (lp_execN_ld_regN_neq tn _ 4 3 0 1) by lia.
+  unfold SP7N, SP6N. rewrite (lp_execN_add_regN_neq tn _ 3 3 2 1) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 3 0 99 1) by lia.
+  unfold SP5N. rewrite (lp_execN_ld_regN_neq tn _ 2 0 101 1) by lia.
+  exact (SP4_regN1N tn L state head H H0).
+Qed.
+
+Lemma SP11_regN2N :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP11N tn L)) 2 = N.of_nat head.
+Proof.
+  intros. unfold SP11N, SP10N, SP9N, SP8N, SP7N, SP6N, SP5N.
+  rewrite (lp_execN_movi_regN_neq tn _ 8 0 2) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 6 184 2) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 5 104 2) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 4 3 0 2) by lia.
+  rewrite (lp_execN_add_regN_neq tn _ 3 3 2 2) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 3 0 99 2) by lia.
+  exact (SP5_regN2N tn L state head H H0).
+Qed.
+
+Lemma SP11_regN3N :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP11N tn L)) 3 =
+    mod32N (N.add (N.of_nat tape_lo) (N.of_nat head)).
+Proof.
+  intros. unfold SP11N, SP10N, SP9N, SP8N.
+  rewrite (lp_execN_movi_regN_neq tn _ 8 0 3) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 6 184 3) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 5 104 3) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 4 3 0 3) by lia.
+  exact (SP7_regN3N tn L state head H H0).
+Qed.
+
+Lemma SP11_regN4N :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP11N tn L)) 4 =
+    word_payload (mem_getN tn (lp_mem L)
+      (N.to_nat (mod32N (N.add (N.of_nat tape_lo) (N.of_nat head))))).
+Proof.
+  intros. unfold SP11N, SP10N, SP9N.
+  rewrite (lp_execN_movi_regN_neq tn _ 8 0 4) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 6 184 4) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 5 104 4) by lia.
+  exact (SP8_regN4N tn L state head H H0).
+Qed.
+
+Lemma SP11_regN5N :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP11N tn L)) 5 = 104%N.
+Proof.
+  intros. unfold SP11N, SP10N, SP9N.
+  rewrite (lp_execN_movi_regN_neq tn _ 8 0 5) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 6 184 5) by lia.
+  rewrite (lp_execN_movi_regN_eq tn _ 5 104)
+    by (rewrite (SP8_lenN tn L state head H); lia).
+  reflexivity.
+Qed.
+
+Lemma SP11_regN6N :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP11N tn L)) 6 = 184%N.
+Proof.
+  intros. unfold SP11N, SP10N.
+  rewrite (lp_execN_movi_regN_neq tn _ 8 0 6) by lia.
+  rewrite (lp_execN_movi_regN_eq tn _ 6 184)
+    by (rewrite (SP9_lenN tn L state head H); lia).
+  reflexivity.
+Qed.
+
+Lemma SP11_regN8N :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lget_regN (lp_reg (SP11N tn L)) 8 = 0%N.
+Proof.
+  intros. unfold SP11N.
+  rewrite (lp_execN_movi_regN_eq tn _ 8 0)
+    by (rewrite (SP10_lenN tn L state head H); lia).
+  reflexivity.
+Qed.
+
+Lemma SP9_memN : forall tn L, lp_mem (SP9N tn L) = lp_mem L.
+Proof.
+  intros. unfold SP9N. rewrite literal_lp_memN_pMOVI, SP8_memN.
+  reflexivity.
+Qed.
+
+Lemma SP10_memN : forall tn L, lp_mem (SP10N tn L) = lp_mem L.
+Proof.
+  intros. unfold SP10N. rewrite literal_lp_memN_pMOVI, SP9_memN.
+  reflexivity.
+Qed.
+
+Lemma SP11_memN : forall tn L, lp_mem (SP11N tn L) = lp_mem L.
+Proof.
+  intros. unfold SP11N. rewrite literal_lp_memN_pMOVI, SP10_memN.
+  reflexivity.
+Qed.
+
+Lemma SP9_codeN :
+  forall tn L state head, StepInvN tn L state head ->
+    CodeOKmN tn (lp_mem (SP9N tn L)).
+Proof. intros. rewrite SP9_memN. exact (SIN_code tn L state head H). Qed.
+
+Lemma SP10_codeN :
+  forall tn L state head, StepInvN tn L state head ->
+    CodeOKmN tn (lp_mem (SP10N tn L)).
+Proof. intros. rewrite SP10_memN. exact (SIN_code tn L state head H). Qed.
+
+Lemma SP11_codeN :
+  forall tn L state head, StepInvN tn L state head ->
+    CodeOKmN tn (lp_mem (SP11N tn L)).
+Proof. intros. rewrite SP11_memN. exact (SIN_code tn L state head H). Qed.
+
+(** ** Step identities *)
+
+Lemma SP6_stepN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lp_stepN tn (SP5N tn L) = SP6N tn L.
+Proof.
+  intros. unfold lp_stepN, SP6N.
+  rewrite (SP5_pcN tn L state head H H0),
+    (SP5_codeN tn L state head H 41 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP7_stepN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lp_stepN tn (SP6N tn L) = SP7N tn L.
+Proof.
+  intros. unfold lp_stepN, SP7N.
+  rewrite (SP6_pcN tn L state head H H0),
+    (SP6_codeN tn L state head H 42 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP8_stepN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lp_stepN tn (SP7N tn L) = SP8N tn L.
+Proof.
+  intros. unfold lp_stepN, SP8N.
+  rewrite (SP7_pcN tn L state head H H0),
+    (SP7_codeN tn L state head H 43 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP9_stepN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lp_stepN tn (SP8N tn L) = SP9N tn L.
+Proof.
+  intros. unfold lp_stepN, SP9N.
+  rewrite (SP8_pcN tn L state head H H0),
+    (SP8_codeN tn L state head H 44 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP10_stepN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lp_stepN tn (SP9N tn L) = SP10N tn L.
+Proof.
+  intros. unfold lp_stepN, SP10N.
+  rewrite (SP9_pcN tn L state head H H0),
+    (SP9_codeN tn L state head H 45 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma SP11_stepN :
+  forall tn L state head, StepInvN tn L state head ->
+    word_payload (mem_getN tn (lp_mem L) 102) = 0%N ->
+    lp_stepN tn (SP10N tn L) = SP11N tn L.
+Proof.
+  intros. unfold lp_stepN, SP11N.
+  rewrite (SP10_pcN tn L state head H H0),
+    (SP10_codeN tn L state head H 46 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Print Assumptions SP11_regN4N.
+Print Assumptions SP11_stepN.
