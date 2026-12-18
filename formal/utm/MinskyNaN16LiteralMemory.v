@@ -672,6 +672,14 @@ Proof.
   all: lia.
 Qed.
 
+Lemma sub_eq_cancel :
+  forall s x a, s <= x -> s <= a -> x - s = a - s -> x = a.
+Proof.
+  intros s x a Hx Ha Heq.
+  rewrite <- (Nat.sub_add x s Hx), <- (Nat.sub_add a s Ha), Heq.
+  reflexivity.
+Qed.
+
 Lemma mem_getN_mem_setN_neq :
   forall tn m a v x,
     MemP_wfN tn m -> a < image_len_of tn -> x < image_len_of tn ->
@@ -679,7 +687,6 @@ Lemma mem_getN_mem_setN_neq :
     mem_getN tn (mem_setN tn m a v) x = mem_getN tn m x.
 Proof.
   intros tn m a v x Hwf Ha Hx Hneq.
-  assert (Hsl : str_lo_of tn = tape_hi_of tn) by reflexivity.
   destruct (a <? tape_lo) eqn:A1.
   - destruct (x <? tape_lo) eqn:X1.
     + apply Nat.ltb_lt in A1. apply Nat.ltb_lt in X1.
@@ -702,12 +709,10 @@ Proof.
       * reflexivity.
       * reflexivity.
       * apply lset_word_neq. intro Hidx. apply Hneq.
-        apply Nat.ltb_ge in A4. apply Nat.ltb_ge in X4.
-        assert (Hx' : x - tape_hi_of tn + tape_hi_of tn = x)
-          by (apply Nat.sub_add; lia).
-        assert (Ha' : a - tape_hi_of tn + tape_hi_of tn = a)
-          by (apply Nat.sub_add; lia).
-        rewrite <- Hx', <- Ha', Hidx; reflexivity.
+        apply (sub_eq_cancel (s := tape_hi_of tn)).
+        + apply Nat.ltb_ge in X4. exact X4.
+        + apply Nat.ltb_ge in A4. exact A4.
+        + symmetry. exact Hidx.
 Qed.
 
 Lemma mem_getN_high :
