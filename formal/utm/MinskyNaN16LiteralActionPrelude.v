@@ -2732,3 +2732,98 @@ Print Assumptions action_move1_safe.
 Print Assumptions action_move2_safe.
 Print Assumptions writeback_halt0_safe.
 Print Assumptions writeback_halt1_safe.
+
+(** ** N-parameterized code and table invariants
+
+    The code and table blocks live below [tape_lo], so their reads are
+    the same in every tape size.  These are the invariant forms
+    preserved by the N memory moves of the executor. *)
+
+Definition CodeOKmN (tn : nat) (m : MemP) : Prop :=
+  forall pc, pc < 99 ->
+    decode_word_p (mem_getN tn m pc) = nth_error fixture_prog_full pc.
+
+Definition TableRowInvN (tn : nat) (m : MemP) (j : nat) : Prop :=
+  forall f, f < 8 ->
+    word_payload (mem_getN tn m (fixture_table_base + 8 * j + f)) =
+    N.of_nat (nth f (nth j fixture_table []) 0).
+
+Lemma CodeOKmN_iff :
+  forall tn m, CodeOKmN tn m <-> CodeOKm m.
+Proof.
+  intros tn m. unfold CodeOKmN, CodeOKm. split; intros H pc Hpc.
+  - rewrite <- (mem_getN_below tn m pc ltac:(unfold tape_lo; lia)).
+    apply H. exact Hpc.
+  - rewrite (mem_getN_below tn m pc ltac:(unfold tape_lo; lia)).
+    apply H. exact Hpc.
+Qed.
+
+Lemma TableRowInvN_iff :
+  forall tn m j, j < 184 -> TableRowInvN tn m j <-> TableRowInv m j.
+Proof.
+  intros tn m j Hj. unfold TableRowInvN, TableRowInv. split;
+    intros H f Hf.
+  - rewrite <- (mem_getN_below tn m (fixture_table_base + 8 * j + f)
+      ltac:(unfold fixture_table_base, tape_lo; lia)).
+    apply H. exact Hf.
+  - rewrite (mem_getN_below tn m (fixture_table_base + 8 * j + f)
+      ltac:(unfold fixture_table_base, tape_lo; lia)).
+    apply H. exact Hf.
+Qed.
+
+Lemma CodeOKmN_mem_setN_tape :
+  forall tn m head v,
+    MemP_wfN tn m -> head < tn -> CodeOKmN tn m ->
+    CodeOKmN tn (mem_setN tn m (tape_lo + head) v).
+Proof.
+  intros tn m head v Hwf Hhead Hcode pc Hpc.
+  rewrite (mem_getN_mem_setN_neq_all tn m (tape_lo + head) v pc Hwf
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia)
+    ltac:(intro H; unfold tape_lo in *; lia)).
+  apply Hcode. exact Hpc.
+Qed.
+
+Lemma TableRowInvN_mem_setN_tape :
+  forall tn m j head v,
+    MemP_wfN tn m -> j < 184 -> head < tn -> TableRowInvN tn m j ->
+    TableRowInvN tn (mem_setN tn m (tape_lo + head) v) j.
+Proof.
+  intros tn m j head v Hwf Hj Hhead Htable f Hf.
+  rewrite (mem_getN_mem_setN_neq_all tn m (tape_lo + head) v
+    (fixture_table_base + 8 * j + f) Hwf
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia)
+    ltac:(intro H; unfold fixture_table_base, tape_lo in *; lia)).
+  apply Htable. exact Hf.
+Qed.
+
+Lemma CodeOKmN_mem_setN_data :
+  forall tn m a v,
+    99 <= a -> a < image_len_of tn -> MemP_wfN tn m -> CodeOKmN tn m ->
+    CodeOKmN tn (mem_setN tn m a v).
+Proof.
+  intros tn m a v Hlo Hhi Hwf Hcode pc Hpc.
+  rewrite (mem_getN_mem_setN_neq_all tn m a v pc Hwf Hhi
+    ltac:(intro H; lia)).
+  apply Hcode. exact Hpc.
+Qed.
+
+Lemma TableRowInvN_mem_setN_low :
+  forall tn m j a v,
+    a < fixture_table_base -> j < 184 -> MemP_wfN tn m ->
+    TableRowInvN tn m j -> TableRowInvN tn (mem_setN tn m a v) j.
+Proof.
+  intros tn m j a v Ha Hj Hwf Htable f Hf.
+  assert (Ha_img : a < image_len_of tn).
+  { unfold fixture_table_base, image_len_of, str_lo_of, tape_hi_of,
+      tape_lo in *. lia. }
+  rewrite (mem_getN_mem_setN_neq_all tn m a v
+    (fixture_table_base + 8 * j + f) Hwf Ha_img ltac:(intro H; lia)).
+  apply Htable. exact Hf.
+Qed.
+
+Print Assumptions CodeOKmN_iff.
+Print Assumptions TableRowInvN_iff.
+Print Assumptions CodeOKmN_mem_setN_tape.
+Print Assumptions TableRowInvN_mem_setN_tape.
+Print Assumptions CodeOKmN_mem_setN_data.
+Print Assumptions TableRowInvN_mem_setN_low.

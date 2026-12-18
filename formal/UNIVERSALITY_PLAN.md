@@ -248,6 +248,15 @@ unchanged.
   the lemma layer over `lp_exec`/`lp_run` (`MinskyNaN16LiteralValue`,
   `MinskyNaN16LiteralStepBridge`, the body/loop safety files), not
   the executor itself.
+- Memory interface N-complete: `mem_getN_mem_setN_{eq,neq}`,
+  `mem_getN_mem_setN_neq_all`, `mem_getN_high`,
+  `mem_getN_below` (`MinskyNaN16LiteralMemory.v`) and the
+  `body_mem0` N read/payload lemmas
+  (`MinskyNaN16LiteralTapeWindow.v`). The next layer is the
+  invariant set (`CodeOKmN`, `TableRowInvN`, `StepInvN`,
+  `ScanGInvN`, ...) and then the scan/action macro tower over it;
+  every macro proof must be replayed at `N` because the tape branch
+  and the string offsets change with `tn`.
 
 Risk: blast radius. Mitigation: compat-lemma strategy (keep old
 names as specialized corollaries), module-by-module migration in

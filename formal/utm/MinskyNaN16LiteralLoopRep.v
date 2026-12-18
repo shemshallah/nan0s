@@ -4196,16 +4196,6 @@ Print Assumptions lp_nstateN_256.
 Print Assumptions nstate_window_rep_boundedN_256.
 Print Assumptions nstate_window_rep_boundedN_read.
 
-Lemma mem_getN_below :
-  forall tn m a, a < tape_lo -> mem_getN tn m a = mem_get m a.
-Proof.
-  intros tn m a Ha. unfold mem_getN, mem_get.
-  assert (E : (a <? tape_lo) = true) by (apply Nat.ltb_lt; exact Ha).
-  rewrite E. reflexivity.
-Qed.
-
-Print Assumptions mem_getN_below.
-
 Theorem loopframe_nstate_rep_boundedN :
   forall tn L c K m head W,
     (W <= tn)%nat ->
