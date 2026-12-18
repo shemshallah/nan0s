@@ -57,27 +57,25 @@ Lemma ScanGInvN_256 :
 Proof.
   intros L j. split.
   - intros (Hh & Hl & Hw & Hc & Ht & H5 & H6 & H13 & Hj).
-    repeat split.
-    + exact Hh.
-    + exact Hl.
-    + exact (proj1 (MemP_wfN_256 (lp_mem L)) Hw).
-    + exact (proj1 (CodeOKmN_iff 256 (lp_mem L)) Hc).
-    + exact (proj1 (TableRowInvN_iff 256 (lp_mem L) j Hj) Ht).
-    + exact H5.
-    + exact H6.
-    + exact H13.
-    + exact Hj.
+    split; [exact Hh|].
+    split; [exact Hl|].
+    split; [exact (proj1 (MemP_wfN_256 (lp_mem L)) Hw)|].
+    split; [exact (proj1 (CodeOKmN_iff 256 (lp_mem L)) Hc)|].
+    split; [exact (proj1 (TableRowInvN_iff 256 (lp_mem L) j Hj) Ht)|].
+    split; [exact H5|].
+    split; [exact H6|].
+    split; [exact H13|].
+    exact Hj.
   - intros (Hh & Hl & Hw & Hc & Ht & H5 & H6 & H13 & Hj).
-    repeat split.
-    + exact Hh.
-    + exact Hl.
-    + exact (proj2 (MemP_wfN_256 (lp_mem L)) Hw).
-    + exact (proj2 (CodeOKmN_iff 256 (lp_mem L)) Hc).
-    + exact (proj2 (TableRowInvN_iff 256 (lp_mem L) j Hj) Ht).
-    + exact H5.
-    + exact H6.
-    + exact H13.
-    + exact Hj.
+    split; [exact Hh|].
+    split; [exact Hl|].
+    split; [exact (proj2 (MemP_wfN_256 (lp_mem L)) Hw)|].
+    split; [exact (proj2 (CodeOKmN_iff 256 (lp_mem L)) Hc)|].
+    split; [exact (proj2 (TableRowInvN_iff 256 (lp_mem L) j Hj) Ht)|].
+    split; [exact H5|].
+    split; [exact H6|].
+    split; [exact H13|].
+    exact Hj.
 Qed.
 
 Lemma ScanG_regN1N :
