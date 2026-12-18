@@ -1823,14 +1823,25 @@ parameterization (Track A).
   (`MinskyNaN16LiteralTapeWindow.v`) — the block reads of the
   `N` body update, with the tape/string offsets and the
   `image_len_of tn` bound.
+- `lp_execN`, `lp_stepN`, `lp_runN`, `lp_run_succN` with the register
+  and memory projections (`MinskyNaN16LiteralExecN.v`) — the executor
+  semantics at tape size `tn`.
+- `StepInvN`, `SIN_*`, `StepInvN_256`, the `SP1N`..`SP11N` tower and
+  `step_prelude_runN` (`MinskyNaN16LiteralStepPrelude.v`,
+  `MinskyNaN16LiteralStepPreludeN.v`) — the pc 36..47 prelude
+  replayed over `lp_execN`.
+- `ScanGInvN`, `SGIN_*`, `ScanGInvN_256`, and the `ScanG1`..`ScanG4`
+  invariant-dependent lemmas at `N`
+  (`MinskyNaN16LiteralScanGenericN.v`) — the scan head invariant over
+  `mem_getN`, with the register-only stages shared.
 
 This is Track A (tickets A1/A2 and the start of the semantics
 migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
 semantics over `mem_get`/`mem_set`, the window lemmas and the loader
 migration remain.  The memory interface now has `N` projections for
-every block, so the next layer is the invariant set
-(`CodeOKmN`, `TableRowInvN`, `StepInvN`, `ScanGInvN`, ...) and then the
-scan/action macro tower over it.
+every block, and the invariant set is underway (`CodeOKmN`,
+`TableRowInvN`, `StepInvN`, `ScanGInvN` are in place); the rest of the
+scan/action macro tower over it remains.
 
 ## Remaining work
 
