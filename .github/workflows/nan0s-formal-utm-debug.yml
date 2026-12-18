@@ -56,11 +56,11 @@ jobs:
           "$COQBIN/coqc" --version | head -1
 
       - name: Compile the bridge modules
-        timeout-minutes: 6
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           ulimit -s unlimited 2>/dev/null || ulimit -s 65536
-          for f in MinskyNaN16LiteralExec MinskyNaN16LiteralMemory MinskyNaN16LiteralBridge MinskyNaN16LiteralStepBridge MinskyNaN16LiteralCapstone; do
+          for f in MinskyNaN16LiteralExec MinskyNaN16LiteralMemory MinskyNaN16LiteralTapeWindow MinskyNaN16LiteralBridge MinskyNaN16LiteralStepBridge MinskyNaN16LiteralCapstone; do
             if [ -f "formal/utm/$f.v" ]; then
               echo "=== coqc $f"
               stdbuf -oL -eL coqc -time -Q formal/utm NaNLM \

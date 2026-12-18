@@ -1789,7 +1789,9 @@ parameterization (Track A).
   `MemP_wfN_mem_setN`, `mem_getN_tape`, `mem_getN_mem_setN_tape`
   (`MinskyNaN16LiteralMemory.v`).
 - `lset_word_neq`, `mem_getN_mem_setN_tape_neq`,
-  `mem_getN_mem_setN_below_window` (`MinskyNaN16LiteralMemory.v`)
+  `mem_getN_mem_setN_below_window`, `mem_getN_mem_setN_{eq,neq}`,
+  `mem_getN_mem_setN_neq_all`, `mem_getN_high`
+  (`MinskyNaN16LiteralMemory.v`)
   and `WindowTapeWN`, `WindowTapeWN_mem_set_below`,
   `WindowTapeWN_write` (`MinskyNaN16LiteralTapeFrame.v`) — the
   window lemmas at any width `W <= tn`;
@@ -1814,11 +1816,21 @@ parameterization (Track A).
   `WindowTape_of_WindowTapeWN` (`MinskyNaN16LiteralTapeFrame.v`) —
   the concrete and `N` window predicates agree on the first 256
   cells, so existing 256-width proofs feed the `N` machinery.
+- `body_mem0_read{100,101,tape,other}N`, `halt_mem_read{102,other}N`,
+  `body_mem0_payload{100,101,tape,other}N`, `halt_mem_payload102N`,
+  `body_mem0_payload{tape,100}_autoN`,
+  `body_mem0_payload101_{head,pred,succ}N`
+  (`MinskyNaN16LiteralTapeWindow.v`) — the block reads of the
+  `N` body update, with the tape/string offsets and the
+  `image_len_of tn` bound.
 
 This is Track A (tickets A1/A2 and the start of the semantics
 migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
 semantics over `mem_get`/`mem_set`, the window lemmas and the loader
-migration remain.
+migration remain.  The memory interface now has `N` projections for
+every block, so the next layer is the invariant set
+(`CodeOKmN`, `TableRowInvN`, `StepInvN`, `ScanGInvN`, ...) and then the
+scan/action macro tower over it.
 
 ## Remaining work
 

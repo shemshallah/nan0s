@@ -598,7 +598,11 @@ Proof.
     by (apply Nat.ltb_ge; exact Hlo).
   rewrite E1, E4. cbn.
   apply nth_lset_word_eq.
-  rewrite H5. cbn [str_lo_of image_len_of tape_hi_of tape_lo] in *. lia.
+  rewrite H5.
+  assert (Hsl : str_lo_of tn = tape_hi_of tn) by reflexivity.
+  assert (Hil : image_len_of tn = tape_hi_of tn + 14).
+  { rewrite Hsl. reflexivity. }
+  rewrite Hsl, Hil in *. lia.
 Qed.
 
 Lemma mem_getN_mem_setN_eq :
@@ -628,6 +632,13 @@ Lemma mem_getN_mem_setN_neq :
     mem_getN tn (mem_setN tn m a v) x = mem_getN tn m x.
 Proof.
   intros tn m a v x (H1 & H2 & H3 & H4 & H5) Ha Hx Hneq.
+  assert (Hch : code_hi = 99) by reflexivity.
+  assert (Hdl : data_lo = code_hi) by reflexivity.
+  assert (Hdh : data_hi = 1576) by reflexivity.
+  assert (Hpl : pad_lo = data_hi) by reflexivity.
+  assert (Htl : tape_lo = 4096) by reflexivity.
+  assert (Hth : tape_hi_of tn = tape_lo + tn) by reflexivity.
+  assert (Hsl : str_lo_of tn = tape_hi_of tn) by reflexivity.
   unfold mem_setN, mem_getN.
   destruct (a <? tape_lo) eqn:A1;
     destruct (a <? data_hi) eqn:A2;
@@ -648,9 +659,11 @@ Proof.
        try (apply Nat.ltb_lt in X1); try (apply Nat.ltb_ge in X1);
        try (apply Nat.ltb_lt in X2); try (apply Nat.ltb_ge in X2);
        try (apply Nat.ltb_lt in X3); try (apply Nat.ltb_ge in X3);
-       try (apply Nat.ltb_lt in X4); try (apply Nat.ltb_ge in X4);
-       cbn [code_hi data_lo data_hi pad_lo tape_lo tape_hi_of str_lo_of]
-         in *; lia.
+       try (apply Nat.ltb_lt in X4); try (apply Nat.ltb_ge in X4).
+  all: try (rewrite Hch in *); try (rewrite Hdl in *);
+       try (rewrite Hdh in *); try (rewrite Hpl in *);
+       try (rewrite Htl in *); try (rewrite Hth in *);
+       try (rewrite Hsl in *); lia.
 Qed.
 
 Lemma mem_getN_high :

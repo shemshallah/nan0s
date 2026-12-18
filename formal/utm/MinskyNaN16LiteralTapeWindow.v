@@ -324,3 +324,261 @@ Proof.
   intros. apply body_mem0_payload101; auto.
   apply nat_lt_two32_N. apply head_succ_lt_two32. exact H0.
 Qed.
+
+(** ** N-parameterized reads from the body's updated memory
+
+    The same lemmas over a tape of size [tn]; the block offsets that do
+    not involve the tape are unchanged, the tape and string blocks use
+    [tape_hi_of tn]/[str_lo_of tn], and the image bound is
+    [image_len_of tn]. *)
+
+Lemma body_mem0_read100N :
+  forall tn L head j nh,
+    MemP_wfN tn (lp_mem L) -> head < tn ->
+    mem_getN tn (body_mem0N tn L head j nh) 100 =
+      nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10.
+Proof.
+  intros tn L head j nh H Hhead.
+  unfold body_mem0N.
+  set (vw := nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
+  set (vh := nan_mkwordN (N.of_nat nh) 10).
+  set (vs := nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
+  change (mem_getN tn
+    (mem_setN tn (mem_setN tn (mem_setN tn (lp_mem L)
+      (tape_lo + head) vw) 101 vh) 100 vs) 100 = vs).
+  assert (H1 : MemP_wfN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw))
+    by (apply MemP_wfN_mem_setN; exact H).
+  assert (H2 : MemP_wfN tn
+    (mem_setN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh))
+    by (apply MemP_wfN_mem_setN; exact H1).
+  exact (mem_getN_mem_setN_eq _ _ _ _ H2
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia)).
+Qed.
+
+Lemma body_mem0_read101N :
+  forall tn L head j nh,
+    MemP_wfN tn (lp_mem L) -> head < tn ->
+    mem_getN tn (body_mem0N tn L head j nh) 101 =
+      nan_mkwordN (N.of_nat nh) 10.
+Proof.
+  intros tn L head j nh H Hhead.
+  unfold body_mem0N.
+  set (vw := nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
+  set (vh := nan_mkwordN (N.of_nat nh) 10).
+  set (vs := nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
+  change (mem_getN tn
+    (mem_setN tn (mem_setN tn (mem_setN tn (lp_mem L)
+      (tape_lo + head) vw) 101 vh) 100 vs) 101 = vh).
+  assert (H1 : MemP_wfN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw))
+    by (apply MemP_wfN_mem_setN; exact H).
+  assert (H2 : MemP_wfN tn
+    (mem_setN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh))
+    by (apply MemP_wfN_mem_setN; exact H1).
+  rewrite (mem_getN_mem_setN_neq_all tn
+    (mem_setN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh)
+    100 vs 101 H2
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia)
+    ltac:(lia)).
+  exact (mem_getN_mem_setN_eq tn
+    (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh H1
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia)).
+Qed.
+
+Lemma body_mem0_read_tapeN :
+  forall tn L head j nh,
+    MemP_wfN tn (lp_mem L) -> head < tn ->
+    mem_getN tn (body_mem0N tn L head j nh) (tape_lo + head) =
+      nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10.
+Proof.
+  intros tn L head j nh H Hhead.
+  unfold body_mem0N.
+  set (vw := nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
+  set (vh := nan_mkwordN (N.of_nat nh) 10).
+  set (vs := nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
+  change (mem_getN tn
+    (mem_setN tn (mem_setN tn (mem_setN tn (lp_mem L)
+      (tape_lo + head) vw) 101 vh) 100 vs) (tape_lo + head) = vw).
+  assert (H1 : MemP_wfN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw))
+    by (apply MemP_wfN_mem_setN; exact H).
+  assert (H2 : MemP_wfN tn
+    (mem_setN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh))
+    by (apply MemP_wfN_mem_setN; exact H1).
+  rewrite (mem_getN_mem_setN_neq_all tn
+    (mem_setN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh)
+    100 vs (tape_lo + head) H2
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia)
+    ltac:(unfold tape_lo; lia)).
+  rewrite (mem_getN_mem_setN_neq_all tn
+    (mem_setN tn (lp_mem L) (tape_lo + head) vw)
+    101 vh (tape_lo + head) H1
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia)
+    ltac:(unfold tape_lo; lia)).
+  apply mem_getN_mem_setN_tape; [exact H|lia|].
+  unfold tape_hi_of. lia.
+Qed.
+
+Lemma body_mem0_read_otherN :
+  forall tn L head j nh x,
+    MemP_wfN tn (lp_mem L) -> head < tn -> x < image_len_of tn ->
+    x <> 100 -> x <> 101 -> x <> tape_lo + head ->
+    mem_getN tn (body_mem0N tn L head j nh) x = mem_getN tn (lp_mem L) x.
+Proof.
+  intros tn L head j nh x H Hhead Hx H100 H101 Hheadx.
+  unfold body_mem0N.
+  set (vw := nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
+  set (vh := nan_mkwordN (N.of_nat nh) 10).
+  set (vs := nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
+  change (mem_getN tn
+    (mem_setN tn (mem_setN tn (mem_setN tn (lp_mem L)
+      (tape_lo + head) vw) 101 vh) 100 vs) x =
+    mem_getN tn (lp_mem L) x).
+  assert (H1 : MemP_wfN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw))
+    by (apply MemP_wfN_mem_setN; exact H).
+  assert (H2 : MemP_wfN tn
+    (mem_setN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh))
+    by (apply MemP_wfN_mem_setN; exact H1).
+  rewrite (mem_getN_mem_setN_neq_all tn
+    (mem_setN tn (mem_setN tn (lp_mem L) (tape_lo + head) vw) 101 vh)
+    100 vs x H2
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia) H100).
+  rewrite (mem_getN_mem_setN_neq_all tn
+    (mem_setN tn (lp_mem L) (tape_lo + head) vw)
+    101 vh x H1
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia) H101).
+  apply mem_getN_mem_setN_neq_all; [exact H| |exact Hheadx].
+  unfold image_len_of, str_lo_of, tape_hi_of, tape_lo. lia.
+Qed.
+
+Lemma halt_mem_read102N :
+  forall tn M h, MemP_wfN tn M -> mem_getN tn (mem_setN tn M 102 h) 102 = h.
+Proof.
+  intros tn M h H.
+  apply mem_getN_mem_setN_eq; [exact H|].
+  unfold image_len_of, str_lo_of, tape_hi_of, tape_lo. lia.
+Qed.
+
+Lemma halt_mem_read_otherN :
+  forall tn M h x, MemP_wfN tn M -> x < image_len_of tn -> x <> 102 ->
+    mem_getN tn (mem_setN tn M 102 h) x = mem_getN tn M x.
+Proof.
+  intros tn M h x H Hx H102.
+  apply mem_getN_mem_setN_neq_all; [exact H| |exact H102].
+  unfold image_len_of, str_lo_of, tape_hi_of, tape_lo. lia.
+Qed.
+
+Lemma body_mem0_payload100N :
+  forall L tn head j nh,
+    MemP_wfN tn (lp_mem L) -> head < tn ->
+    (N.of_nat (nth 4 (nth j fixture_table []) 0%nat) < 2 ^ 32)%N ->
+    word_payload (mem_getN tn (body_mem0N tn L head j nh) 100) =
+      N.of_nat (nth 4 (nth j fixture_table []) 0).
+Proof.
+  intros. rewrite body_mem0_read100N by auto.
+  apply nan_mkwordN_payload_small. exact H1.
+Qed.
+
+Lemma body_mem0_payload101N :
+  forall L tn head j nh,
+    MemP_wfN tn (lp_mem L) -> head < tn ->
+    (N.of_nat nh < 2 ^ 32)%N ->
+    word_payload (mem_getN tn (body_mem0N tn L head j nh) 101) = N.of_nat nh.
+Proof.
+  intros. rewrite body_mem0_read101N by auto.
+  apply nan_mkwordN_payload_small. exact H1.
+Qed.
+
+Lemma body_mem0_payload_tapeN :
+  forall L tn head j nh,
+    MemP_wfN tn (lp_mem L) -> head < tn ->
+    (N.of_nat (nth 2 (nth j fixture_table []) 0%nat) < 2 ^ 32)%N ->
+    word_payload
+      (mem_getN tn (body_mem0N tn L head j nh) (tape_lo + head)) =
+      N.of_nat (nth 2 (nth j fixture_table []) 0).
+Proof.
+  intros. rewrite body_mem0_read_tapeN by auto.
+  apply nan_mkwordN_payload_small. exact H1.
+Qed.
+
+Lemma body_mem0_payload_otherN :
+  forall L tn head j nh x,
+    MemP_wfN tn (lp_mem L) -> head < tn -> x < image_len_of tn ->
+    x <> 100 -> x <> 101 -> x <> tape_lo + head ->
+    word_payload (mem_getN tn (body_mem0N tn L head j nh) x) =
+    word_payload (mem_getN tn (lp_mem L) x).
+Proof.
+  intros. rewrite body_mem0_read_otherN by auto. reflexivity.
+Qed.
+
+Lemma halt_mem_payload102N :
+  forall tn M, MemP_wfN tn M ->
+    word_payload (mem_getN tn (mem_setN tn M 102 (nan_mkwordN 1%N 10)) 102) =
+      1%N.
+Proof.
+  intros. rewrite halt_mem_read102N by exact H.
+  rewrite nan_mkwordN_payload_small.
+  - reflexivity.
+  - vm_compute. reflexivity.
+Qed.
+
+Lemma body_mem0_payload_tape_autoN :
+  forall L tn head state sym nh,
+    MemP_wfN tn (lp_mem L) -> head < tn -> state < 23 -> sym < 8 ->
+    word_payload
+      (mem_getN tn (body_mem0N tn L head (8 * state + sym) nh)
+        (tape_lo + head)) =
+    N.of_nat (nth 2 (nth (8 * state + sym) fixture_table []) 0).
+Proof.
+  intros. apply body_mem0_payload_tapeN; auto.
+  apply nat_lt_two32_N.
+  apply Nat.lt_trans with 8; [apply fixture_write_lt8; auto|].
+  apply Nat.lt_trans with 256; [lia|exact two32_gt_256].
+Qed.
+
+Lemma body_mem0_payload100_autoN :
+  forall L tn head state sym nh,
+    MemP_wfN tn (lp_mem L) -> head < tn -> state < 23 -> sym < 8 ->
+    word_payload
+      (mem_getN tn (body_mem0N tn L head (8 * state + sym) nh) 100) =
+    N.of_nat (nth 4 (nth (8 * state + sym) fixture_table []) 0).
+Proof.
+  intros. apply body_mem0_payload100N; auto.
+  apply nat_lt_two32_N.
+  apply Nat.lt_trans with 23; [apply fixture_to_lt23; auto|].
+  apply Nat.lt_trans with 256; [lia|exact two32_gt_256].
+Qed.
+
+Lemma body_mem0_payload101_headN :
+  forall L tn head j,
+    MemP_wfN tn (lp_mem L) -> head < tn -> tn < 2 ^ 32 ->
+    word_payload (mem_getN tn (body_mem0N tn L head j head) 101) =
+      N.of_nat head.
+Proof.
+  intros. apply body_mem0_payload101N; auto.
+  apply nat_lt_two32_N. lia.
+Qed.
+
+Lemma body_mem0_payload101_predN :
+  forall L tn head j,
+    MemP_wfN tn (lp_mem L) -> 0 < head -> head < tn -> tn < 2 ^ 32 ->
+    word_payload (mem_getN tn (body_mem0N tn L head j (head - 1)) 101) =
+      N.of_nat (head - 1).
+Proof.
+  intros. apply body_mem0_payload101N; auto.
+  apply nat_lt_two32_N. lia.
+Qed.
+
+Lemma body_mem0_payload101_succN :
+  forall L tn head j,
+    MemP_wfN tn (lp_mem L) -> head < tn -> tn < 2 ^ 32 ->
+    word_payload (mem_getN tn (body_mem0N tn L head j (head + 1)) 101) =
+      N.of_nat (head + 1).
+Proof.
+  intros. apply body_mem0_payload101N; auto.
+  apply nat_lt_two32_N. lia.
+Qed.
+
+Print Assumptions body_mem0_read100N.
+Print Assumptions body_mem0_read_tapeN.
+Print Assumptions body_mem0_read_otherN.
+Print Assumptions body_mem0_payload_tape_autoN.
+Print Assumptions body_mem0_payload101_predN.
