@@ -610,8 +610,7 @@ Proof.
   assert (Hsl : str_lo_of tn = tape_hi_of tn) by reflexivity.
   assert (Hil : image_len_of tn = str_lo_of tn + 14) by reflexivity.
   rewrite Hil in Hhi.
-  rewrite Hsl in Hhi.
-  rewrite Hsl.
+  rewrite <- Hsl in Hlo.
   lia.
 Qed.
 
