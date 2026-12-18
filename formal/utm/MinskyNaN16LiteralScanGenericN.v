@@ -11,8 +11,15 @@ Import ListNotations.
 Open Scope nat_scope.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
-  MinskyNaN16LiteralDecode MinskyNaN16LiteralMemory
-  MinskyNaN16LiteralActionPrelude MinskyNaN16LiteralScanGeneric.
+  MinskyNaN16LiteralDecode MinskyNaN16LiteralImage MinskyNaN16LiteralBridge
+  MinskyNaN16LiteralStepBridge MinskyNaN16LiteralMemory
+  MinskyNaN16LiteralPuts MinskyNaN16LiteralLoader
+  MinskyNaN16LiteralStaticSafety MinskyNaN16RunConcrete
+  MinskyAddressRefinement MinskyNaN16LiteralValue
+  MinskyTableData MinskyTable MinskyNaN16Lookup MinskyNaN16Words
+  MinskyChartEncoding MinskyNaN16Universality MinskyNaN16LiteralScan
+  MinskyNaN16LiteralLoopControl MinskyNaN16LiteralActionPrelude
+  MinskyNaN16LiteralStepPrelude MinskyNaN16LiteralScanGeneric.
 
 Definition ScanGInvN (tn : nat) (L : LPState) (j : nat) : Prop :=
   lp_halted L = false /\
