@@ -199,13 +199,15 @@ order for the rest of the P1 C++17 track.
   (supporting conversion constructors, scalar standard conversions and
   user-defined conversion operators, including multi-argument methods).
   Flat class-array brace initializers (`T arr[2] = {a, b};`, local and
-  global) apply conversion constructors to scalar elements, and classes with
-  constructors are excluded from flat-aggregate brace elision.
-  `explicit` constructors still work in direct initialization and fail
-  implicit conversions with `!C005D`.  Limits: nested/per-element braced
-  aggregate initializers, non-const reference mutation propagation to the
-  original lvalue, temporary destructor cleanup, chained conversions and
-  conversion-aware overload ranking remain.
+  global) apply conversion constructors to scalar elements, classes with
+  constructors are excluded from flat-aggregate brace elision, and nested
+  per-element braced initializers (`T arr[2] = {{args}, ...};`, local and
+  global) call the matching user constructor (default empty braces,
+  one-argument or multi-argument).  `explicit` constructors still work in
+  direct initialization and fail implicit conversions and nested copy-list
+  initialization with `!C005D`.  Limits: non-const reference mutation
+  propagation to the original lvalue, temporary destructor cleanup, chained
+  conversions and conversion-aware overload ranking remain.
 
 - **Class-returning functions and return/default-init conversions**
   (`tools/ncc_cpp_convret_gate.sh`): file-scope class-returning
@@ -381,9 +383,8 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: move special members, polymorphic/virtual multiple
    inheritance, full RTTI (`dynamic_cast` references, `std::type_info` API)
-   and the remaining conversion-constructor contexts (nested/per-element
-   braced aggregates, non-const reference mutation propagation, temporary
-   cleanup, overload ranking).
+   and the remaining conversion-constructor contexts (non-const reference
+   mutation propagation, temporary cleanup, overload ranking).
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

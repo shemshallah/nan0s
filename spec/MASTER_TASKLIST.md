@@ -1964,8 +1964,13 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       all non-reference parameter mismatches (scalar standard conversions,
       conversion operators, conversion constructors), with explicit
       conversion operators/constructors rejected by `!C005D`; limits:
-      nested/per-element braced aggregate initializers remain; gated by
-      `ncc_cpp_convarr_gate` (native x86-64).
+      nested/per-element braced aggregate initializers landed in the next
+      item; gated by `ncc_cpp_convarr_gate` (native x86-64).
+- [x] C++ nested braced class-array initializers: per-element braced
+      initializers (`T arr[2] = {{args}, ...};`) on local and global class
+      arrays call the matching user constructor (default/one/multi-argument),
+      and copy-list initialization rejects explicit constructors with
+      `!C005D`; gated by `ncc_cpp_convbrace_gate` (native x86-64).
 - [x] C++ class-returning functions and conversion returns/default-init:
       file-scope class-returning function declarations/definitions are
       distinguished from constructed global objects by parameter-list
@@ -2052,7 +2057,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, reference dynamic_cast and the `std::type_info` API,
-      remaining conversion-constructor contexts (nested/per-element braced
-      aggregate initializers, non-const reference mutation propagation,
-      temporary cleanup, overload ranking), move special members, templates,
-      STL subset and the conformance suite.
+      remaining conversion-constructor contexts (non-const reference
+      mutation propagation, temporary cleanup, overload ranking), move
+      special members, templates, STL subset and the conformance suite.

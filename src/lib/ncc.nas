@@ -1530,6 +1530,7 @@
 .equ W_MT_ARGI      0xF0FD5  ; method argument conversion index
 .equ W_MT_PTY       0xF0FD6  ; selected method parameter type
 .equ W_MT_NEED      0xF0FD7  ; method args need conversion cast/reparse
+.equ W_CTOR_NOEXP   0xF0FD8  ; copy-list-init constructor rejects explicit
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -2502,6 +2503,7 @@ ST r0,r0,#W_CASE_N
 ST r0,r0,#W_GOTO_N
 ST r0,r0,#W_PP_N
 ST r0,r0,#W_CTOR_BRACE
+ST r0,r0,#W_CTOR_NOEXP
 ST r0,r0,#W_GDST_N
 ST r0,r0,#W_GUARD_N
 ST r0,r0,#W_TAILDTOR
@@ -26328,6 +26330,39 @@ p_init_braced:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_ITYPE
+; a class with a user constructor consumes the braced element as a
+; constructor call (this pair is completed with high=0 then args parsed)
+LD r1,r0,#W_ITYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pib_noc_ctor
+LD r1,r0,#W_ITYPE
+MOVI r2,0
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pib_noc_ctor
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LD r1,r0,#W_ITYPE
+ST r1,r0,#W_CTOR_TY
+MOVI r1,1
+ST r1,r0,#W_CTOR_BRACE
+ST r1,r0,#W_CTOR_NOEXP
+CALL @p_ctor_args_emit
+ST r0,r0,#W_CTOR_BRACE
+ST r0,r0,#W_CTOR_NOEXP
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+pib_noc_ctor:
 ; zero the object (keep the base address on the stack)
 CALL @ty_size
 ST r1,r0,#W_INUM
@@ -32858,6 +32893,20 @@ MOVI r1,41
 CALL @p_err
 pca_have:
 ST r1,r0,#W_CTOR_SYM
+; copy-list initialization contexts reject explicit constructors
+LD r2,r0,#W_CTOR_NOEXP
+CMP r2,r0
+JMP[EQ] @pca_exp_ok
+LD r1,r0,#W_CTOR_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pca_exp_ok
+MOVI r1,93
+CALL @p_err
+pca_exp_ok:
 ADDI r3,r14,-3
 LD r1,r3,0
 CALL @check_not_abstract
