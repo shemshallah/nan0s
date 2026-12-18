@@ -709,7 +709,7 @@ Proof.
       * reflexivity.
       * reflexivity.
       * apply lset_word_neq. intro Hidx. apply Hneq.
-        apply (sub_eq_cancel tape_hi_of tn).
+        apply (sub_eq_cancel (tape_hi_of tn)).
         + apply Nat.ltb_ge in X4. exact X4.
         + apply Nat.ltb_ge in A4. exact A4.
         + symmetry. exact Hidx.
