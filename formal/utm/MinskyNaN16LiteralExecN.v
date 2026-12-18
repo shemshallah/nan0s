@@ -11,7 +11,8 @@ Import ListNotations.
 Open Scope nat_scope.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
-  MinskyNaN16LiteralDecode MinskyNaN16LiteralMemory.
+  MinskyNaN16LiteralDecode MinskyNaN16LiteralMemory
+  MinskyNaN16LiteralPuts.
 
 Definition lp_execN (tn : nat) (L : LPState) (ins : InstrP) : LPState :=
   match ins with
