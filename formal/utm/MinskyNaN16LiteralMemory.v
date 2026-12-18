@@ -433,6 +433,14 @@ Proof.
     assumption.
 Qed.
 
+Lemma mem_getN_below :
+  forall tn m a, a < tape_lo -> mem_getN tn m a = mem_get m a.
+Proof.
+  intros tn m a Ha. unfold mem_getN, mem_get.
+  assert (E : (a <? tape_lo) = true) by (apply Nat.ltb_lt; exact Ha).
+  rewrite E. reflexivity.
+Qed.
+
 Lemma mem_getN_tape :
   forall N m a i, MemP_wfN N m -> i < N -> a = tape_lo + i ->
     mem_getN N m a = nth i (mp_tape m) 0%N.
@@ -600,9 +608,11 @@ Proof.
   apply nth_lset_word_eq.
   rewrite H5.
   assert (Hsl : str_lo_of tn = tape_hi_of tn) by reflexivity.
-  assert (Hil : image_len_of tn = tape_hi_of tn + 14).
-  { unfold image_len_of. rewrite Hsl. reflexivity. }
-  rewrite Hsl, Hil in *. lia.
+  assert (Hil : image_len_of tn = str_lo_of tn + 14) by reflexivity.
+  rewrite Hil in Hhi.
+  rewrite Hsl in Hhi.
+  rewrite Hsl.
+  lia.
 Qed.
 
 Lemma mem_getN_mem_setN_eq :
