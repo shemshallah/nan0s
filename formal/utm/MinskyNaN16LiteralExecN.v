@@ -333,3 +333,29 @@ Lemma lp_run_succN :
   forall tn n L, lp_halted L = false ->
     lp_runN tn (S n) L = lp_runN tn n (lp_stepN tn L).
 Proof. intros. cbn [lp_runN]. rewrite H. reflexivity. Qed.
+
+Lemma lp_execN_add_k :
+  forall tn L d a b,
+    lp_k (lp_execN tn L (pADD d a b)) =
+    pack_k
+      (N.eqb (mod32N (N.add (lget_regN (lp_reg L) a)
+                            (lget_regN (lp_reg L) b))) 0%N)
+      (N.leb two32 (N.add (lget_regN (lp_reg L) a)
+                          (lget_regN (lp_reg L) b))).
+Proof. reflexivity. Qed.
+
+Lemma lp_execN_ld_out :
+  forall tn L d a imm, lp_out (lp_execN tn L (pLD d a imm)) = lp_out L.
+Proof. reflexivity. Qed.
+
+Lemma lp_execN_cmp_out :
+  forall tn L a b, lp_out (lp_execN tn L (pCMP a b)) = lp_out L.
+Proof. reflexivity. Qed.
+
+Lemma lp_execN_jmp_out :
+  forall tn L p t, lp_out (lp_execN tn L (pJMP p t)) = lp_out L.
+Proof. reflexivity. Qed.
+
+Lemma lp_execN_add_out :
+  forall tn L d a b, lp_out (lp_execN tn L (pADD d a b)) = lp_out L.
+Proof. reflexivity. Qed.
