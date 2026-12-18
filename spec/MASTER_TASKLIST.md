@@ -870,21 +870,22 @@ for llama.cpp, not for tcc2.
       spellings `static_cast`/`reinterpret_cast`/`const_cast`/`dynamic_cast`
       (lowered to the C cast path; no RTTI) are gated by
       `ncc_cpp_ops_gate`.  Pointer `dynamic_cast` runtime hierarchy checks
-      are gated by `ncc_cpp_dyncast_gate`, `typeid` static/dynamic type
-      tokens are gated by `ncc_cpp_typeid_gate`, and out-of-line/explicit
-      conversion operators are gated by `ncc_cpp_convop2_gate`, implicit
-      conversion constructors are gated by `ncc_cpp_convctor_gate`, and
-      class-returning functions plus return/default-init conversion
-      constructors are gated by `ncc_cpp_convret_gate`.
+      are gated by `ncc_cpp_dyncast_gate`, reference dynamic_cast is gated by
+      `ncc_cpp_dyncast2_gate`, `typeid` static/dynamic type tokens are gated
+      by `ncc_cpp_typeid_gate`, out-of-line/explicit conversion operators are
+      gated by `ncc_cpp_convop2_gate`, implicit conversion constructors are
+      gated by `ncc_cpp_convctor_gate`, and class-returning functions plus
+      return/default-init conversion constructors are gated by
+      `ncc_cpp_convret_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
       algorithm, functional, utility, chrono, thread, mutex, atomic.
-- [~] RTTI: pointer `dynamic_cast` hierarchy checks and `typeid`
-      static/dynamic type tokens landed (`ncc_cpp_dyncast_gate`,
-      `ncc_cpp_typeid_gate`); `dynamic_cast` references, the
-      `<typeinfo>`/`std::type_info` API, exceptions or a documented
-      no-exception build remain.
+- [~] RTTI: pointer and reference `dynamic_cast` hierarchy checks and
+      `typeid` static/dynamic type tokens landed (`ncc_cpp_dyncast_gate`,
+      `ncc_cpp_dyncast2_gate`, `ncc_cpp_typeid_gate`); the
+      `<typeinfo>`/`std::type_info` API and exceptions (beyond the documented
+      no-exception `!C0060` failed reference-cast abort) remain.
 - [ ] Name mangling and C++ ABI; `extern "C"`.
 - [ ] C++ runtime: initializers, static destructors, `std::terminate`.
 - [ ] C++17 conformance gate suite.
@@ -1982,6 +1983,14 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       constructors are rejected in returns/default-initializers with
       `!C005D`; limits: user copy-constructor elision nuances on returns and
       union returns remain; gated by `ncc_cpp_convret_gate` (native x86-64).
+- [x] C++ reference dynamic_cast: `dynamic_cast<T&>(e)` on polymorphic class
+      lvalues (reference variables, object lvalues and dereferenced
+      polymorphic pointers) performs the vtable-id/parent-chain hierarchy
+      check and yields target-class lvalue references for valid up/down
+      casts; inaccessible static upcast access is rejected with `!C0058`;
+      failed reference casts abort at runtime in the no-exception build with
+      `!C0060`; limits: sibling cross-casts and multiple polymorphic bases
+      remain; gated by `ncc_cpp_dyncast2_gate` (native x86-64).
 - [x] C++ typeid runtime type identification: contextual `typeid(Type)` and
       `typeid(expr)` produce comparable internal type tokens; polymorphic
       class glvalues load the dynamic class type id from the object vtable id
@@ -2024,8 +2033,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       with a non-polymorphic base), dispatch through objects/pointers/
       references, and private virtual access diagnostics; gated by
       `ncc_cpp_virtual_gate` (native x86-64).  Limits: multiple polymorphic
-      bases, virtual inheritance, reference `dynamic_cast` and the
-      `std::type_info` API.
+      bases, virtual inheritance and the `std::type_info` API.
 - [x] C++ pure virtual and override/final methods: pure `= 0` declarations
       occupy vtable slots and dispatch to derived overrides, `override`
       validates a matching base virtual method, and overriding `final`
@@ -2056,7 +2064,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
-      inheritance, reference dynamic_cast and the `std::type_info` API,
-      remaining conversion-constructor contexts (non-const reference
-      mutation propagation, temporary cleanup, overload ranking), move
-      special members, templates, STL subset and the conformance suite.
+      inheritance, the `std::type_info` API, remaining conversion-constructor
+      contexts (non-const reference mutation propagation, temporary cleanup,
+      overload ranking), move special members, templates, STL subset and the
+      conformance suite.

@@ -120,9 +120,8 @@ order for the rest of the P1 C++17 track.
   class-typed members in reverse order and then the base subobject; virtual
   `delete[]` dispatches each array element through its vtable slot at the
   correct user-pointer offset before freeing the raw block.  Limits: multiple
-  polymorphic bases, virtual inheritance, reference `dynamic_cast` and the
-  `std::type_info` API remain unsupported (pointer `dynamic_cast` and `typeid`
-  work).
+  polymorphic bases, virtual inheritance and the `std::type_info` API remain
+  unsupported (pointer/reference `dynamic_cast` and `typeid` work).
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and
@@ -221,6 +220,16 @@ order for the rest of the P1 C++17 track.
   rvalues support member calls.  Limits: user-defined copy-constructor
   elision semantics on returned class objects and returning unions remain.
 
+- **Reference `dynamic_cast`** (`tools/ncc_cpp_dyncast2_gate.sh`):
+  `dynamic_cast<T&>(e)` on polymorphic class lvalues (reference variables,
+  object lvalues and dereferenced polymorphic pointers) performs the same
+  vtable-id/parent-chain hierarchy check as pointer `dynamic_cast`, returning
+  a target-class lvalue reference pair for valid up/down casts and rejecting
+  inaccessible static upcasts with `!C0058`.  In the no-exception build a
+  failed reference cast aborts at runtime with `!C0060` instead of throwing
+  `std::bad_cast`.  Limits: sibling cross-casts and casts involving multiple
+  polymorphic bases remain.
+
 - **Runtime type identification (`typeid`)** (`tools/ncc_cpp_typeid_gate.sh`):
   contextual `typeid(Type)` and `typeid(expr)` expressions produce an
   internal comparable integer type token used with `==`/`!=` (and storable in
@@ -245,8 +254,8 @@ order for the rest of the P1 C++17 track.
   single/multiple inheritance and basic single-base virtual dispatch are
   supported, including polymorphic multiple inheritance with a single
   primary polymorphic base plus non-polymorphic mixins; multiple polymorphic
-  bases and virtual inheritance are not yet implemented (pointer `dynamic_cast`
-  and `typeid` work).
+  bases and virtual inheritance are not yet implemented (pointer/reference
+  `dynamic_cast` and `typeid` work).
 - **`new` / `delete`** (`tools/ncc_cpp_new_gate.sh`): scalar `new T`,
   array `new T[n]`, value-initialised `new T(init)` and `new T`
   for struct/class types, plus `delete` and `delete[]`; lowered to the
@@ -376,15 +385,15 @@ order for the rest of the P1 C++17 track.
   source pointer on success or null on mismatch/null input, including
   classes whose vptr is not at offset 0; inaccessible static upcast paths
   are rejected with `!C0058`.  Gated on the C oracle and native x86-64.
-  Limits: `dynamic_cast` references and casts involving polymorphic multiple
-  inheritance remain unsupported.
+  Limits: casts involving polymorphic multiple inheritance remain unsupported
+  (`dynamic_cast<T&>` is covered by `tools/ncc_cpp_dyncast2_gate.sh`).
 
 ## Next slices (in order)
 
 1. **Class semantics**: move special members, polymorphic/virtual multiple
-   inheritance, full RTTI (`dynamic_cast` references, `std::type_info` API)
-   and the remaining conversion-constructor contexts (non-const reference
-   mutation propagation, temporary cleanup, overload ranking).
+   inheritance, full RTTI (`std::type_info` API) and the remaining
+   conversion-constructor contexts (non-const reference mutation propagation,
+   temporary cleanup, overload ranking).
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

@@ -1531,6 +1531,7 @@
 .equ W_MT_PTY       0xF0FD6  ; selected method parameter type
 .equ W_MT_NEED      0xF0FD7  ; method args need conversion cast/reparse
 .equ W_CTOR_NOEXP   0xF0FD8  ; copy-list-init constructor rejects explicit
+.equ W_DC_REF       0xF0FD9  ; dynamic_cast reference-mode flag
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -22333,6 +22334,12 @@ CALL @p_emit_rv
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+; reference-to-polymorphic-class runtime cast
+LD r1,r0,#W_CASTTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @pdc_ref
 ; pointer-to-polymorphic-class runtime cast when both sides have vclasses
 LD r1,r0,#W_CASTTYPE
 CALL @ty_kind
@@ -22373,6 +22380,58 @@ SHL r3,r3,16
 BOOL.14 r2,r2,r3
 CALL @ir_emit
 JMP @pdc_done
+pdc_ref:
+; reference dynamic_cast: operand must be a polymorphic class lvalue
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pdc_fallback
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[EQ] @pdc_fallback
+LD r1,r0,#W_CASTTYPE
+CALL @ty_base
+ST r1,r0,#W_DYN_TCLS
+LD r1,r0,#W_DYN_TCLS
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @pdc_fallback
+LD r2,r1,4
+ST r2,r0,#W_DYN_TID
+LD r1,r0,#W_ETYPE
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @pdc_fallback
+LD r2,r1,1
+ST r2,r0,#W_DYN_VOFF
+LD r1,r0,#W_CASTTYPE
+LD r2,r0,#W_ETYPE
+CALL @base_conv_check
+; normalize lvalue address to a pointer pair
+LD r1,r0,#W_LVAL
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pdc_ref_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pdc_ref_pair:
+LA r1,#I_DYNCAST
+LD r2,r0,#W_DYN_TID
+LD r3,r0,#W_DYN_VOFF
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r3,0x80000000
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+LD r1,r0,#W_DYN_TCLS
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,2
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+JMP @pu_done
 pdc_fallback:
 LD r1,r0,#W_CASTTYPE
 CALL @px_cast_stack
@@ -41307,10 +41366,16 @@ JMP @nil_again
 ; Stack has one pointer pair; result is the same pair on success or null.
 nil_dyncast:
 LD r1,r0,#R_T0
+; high operand bit selects reference mode (fatal on failure)
+LA r2,0x80000000
+BOOL.8 r3,r1,r2
+ST r3,r0,#W_DC_REF
 MOVI r2,0xFFFF
 BOOL.8 r3,r1,r2
 ST r3,r0,#W_DC_TGT
 SHR r3,r1,16
+LA r4,0x7FFF
+BOOL.8 r3,r3,r4
 ST r3,r0,#W_DC_VOFF
 CALL @ni_pop
 ST r1,r0,#W_DC_HI
@@ -41352,11 +41417,17 @@ LD r1,r0,#W_DC_HI
 CALL @ni_push
 JMP @nil_again
 ndc_fail:
+LD r1,r0,#W_DC_REF
+CMP r1,r0
+JMP[NE] @ndc_badref
 MOVI r1,0
 CALL @ni_push
 MOVI r1,0
 CALL @ni_push
 JMP @nil_again
+ndc_badref:
+MOVI r1,96
+CALL @ncc_err
 
 ; I_TYPEID: dynamic typeid for polymorphic class lvalues.  Operand is the
 ; source class vptr offset; stack holds the object address pair.  Replaces it
