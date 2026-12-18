@@ -593,7 +593,7 @@ Proof.
   intros tn m a v (H1 & H2 & H3 & H4 & H5) Hlo Hhi.
   unfold mem_setN, mem_getN.
   assert (E1 : (a <? tape_lo) = false)
-    by (apply Nat.ltb_ge; unfold tape_lo, tape_hi_of in *; lia).
+    by (apply Nat.ltb_ge; unfold tape_hi_of in Hlo; lia).
   assert (E4 : (a <? tape_hi_of tn) = false)
     by (apply Nat.ltb_ge; exact Hlo).
   rewrite E1, E4. cbn.
@@ -649,8 +649,8 @@ Proof.
        try (apply Nat.ltb_lt in X2); try (apply Nat.ltb_ge in X2);
        try (apply Nat.ltb_lt in X3); try (apply Nat.ltb_ge in X3);
        try (apply Nat.ltb_lt in X4); try (apply Nat.ltb_ge in X4);
-       unfold code_hi, data_lo, data_hi, pad_lo, tape_lo, tape_hi_of,
-         str_lo_of in *; lia.
+       cbn [code_hi data_lo data_hi pad_lo tape_lo tape_hi_of str_lo_of]
+         in *; lia.
 Qed.
 
 Lemma mem_getN_high :
@@ -658,7 +658,7 @@ Lemma mem_getN_high :
     mem_getN tn m x = 0%N.
 Proof.
   intros tn m x (H1 & H2 & H3 & H4 & H5) Hx.
-  unfold mem_getN, tape_lo, tape_hi_of, str_lo_of, image_len_of in *.
+  cbn [tape_lo tape_hi_of str_lo_of image_len_of] in *.
   assert (E1 : (x <? 4096) = false) by (apply Nat.ltb_ge; lia).
   assert (E4 : (x <? 4096 + tn) = false) by (apply Nat.ltb_ge; lia).
   rewrite E1, E4.
