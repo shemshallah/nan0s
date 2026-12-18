@@ -11,6 +11,13 @@ Open Scope nat_scope.
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralDecode MinskyNaN16LiteralImage MinskyNaN16LiteralBridge
   MinskyNaN16LiteralStepBridge MinskyNaN16LiteralMemory
+  MinskyNaN16LiteralPuts MinskyNaN16LiteralLoader
+  MinskyNaN16LiteralStaticSafety MinskyNaN16RunConcrete
+  MinskyAddressRefinement MinskyNaN16LiteralValue
+  MinskyTableData MinskyTable MinskyNaN16Lookup MinskyNaN16Words
+  MinskyChartEncoding MinskyChartScan MinskyNaN16Universality
+  MinskyNaN16LiteralScan MinskyNaN16LiteralLoopControl
+  MinskyNaN16LiteralActionPrelude
   MinskyNaN16LiteralExecN MinskyNaN16LiteralStepPrelude.
 
 Definition SP1N (tn : nat) (L : LPState) : LPState :=
