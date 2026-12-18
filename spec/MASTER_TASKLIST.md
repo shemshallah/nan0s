@@ -876,7 +876,8 @@ for llama.cpp, not for tcc2.
       gated by `ncc_cpp_convop2_gate`, implicit conversion constructors are
       gated by `ncc_cpp_convctor_gate`, and class-returning functions plus
       return/default-init conversion constructors are gated by
-      `ncc_cpp_convret_gate`.
+      `ncc_cpp_convret_gate`, and rvalue references/move special members are
+      gated by `ncc_cpp_move_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1967,6 +1968,17 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       conversion operators/constructors rejected by `!C005D`; limits:
       nested/per-element braced aggregate initializers landed in the next
       item; gated by `ncc_cpp_convarr_gate` (native x86-64).
+- [x] C++ rvalue references and move special members: `T&&` declarators
+      create flagged rvalue-reference types; `static_cast<T&&>(lvalue)` and
+      C-style `(T&&)lvalue` produce xvalue reference expressions (named
+      rvalue-ref variables stay lvalues); class copy-init and direct
+      constructor calls select move vs copy constructors by argument type;
+      overloaded `operator=` lookup trial-parses RHS type to select copy/move
+      assignment (including chained assignment); implicit aggregate
+      assignment handles rvalue-ref values; limits: `std::move`/`<utility>`
+      names, ref-qualified members, rvalue-ref returns, prvalue value-category
+      tracking and general conversion-aware overload ranking remain; gated by
+      `ncc_cpp_move_gate` (native x86-64).
 - [x] C++ nested braced class-array initializers: per-element braced
       initializers (`T arr[2] = {{args}, ...};`) on local and global class
       arrays call the matching user constructor (default/one/multi-argument),
@@ -2066,5 +2078,4 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, the `std::type_info` API, remaining conversion-constructor
       contexts (non-const reference mutation propagation, temporary cleanup,
-      overload ranking), move special members, templates, STL subset and the
-      conformance suite.
+      overload ranking), templates, STL subset and the conformance suite.

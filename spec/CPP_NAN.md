@@ -208,6 +208,20 @@ order for the rest of the P1 C++17 track.
   propagation to the original lvalue, temporary destructor cleanup, chained
   conversions and conversion-aware overload ranking remain.
 
+- **Rvalue references and move special members**
+  (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct
+  flagged reference type; `static_cast<T&&>(lvalue)` and C-style
+  `(T&&)lvalue` produce xvalue reference expressions, while named
+  rvalue-reference variables remain lvalues.  Class copy-initialization and
+  direct constructor calls choose move constructors for rvalue-ref arguments
+  versus copy constructors for same-class lvalues; overloaded `operator=`
+  selection trial-parses the RHS type to choose copy versus move assignment
+  (including chained assignment), and implicit aggregate assignment handles
+  rvalue-ref values.  Limits: `std::move`/`<utility>` names,
+  reference-qualified member functions, rvalue-reference returns, class
+  prvalue value-category tracking and general conversion-aware overload
+  ranking remain.
+
 - **Class-returning functions and return/default-init conversions**
   (`tools/ncc_cpp_convret_gate.sh`): file-scope class-returning
   declarations/definitions are distinguished from constructed global objects
@@ -390,10 +404,10 @@ order for the rest of the P1 C++17 track.
 
 ## Next slices (in order)
 
-1. **Class semantics**: move special members, polymorphic/virtual multiple
-   inheritance, full RTTI (`std::type_info` API) and the remaining
-   conversion-constructor contexts (non-const reference mutation propagation,
-   temporary cleanup, overload ranking).
+1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
+   (`std::type_info` API) and the remaining conversion-constructor contexts
+   (non-const reference mutation propagation, temporary cleanup, overload
+   ranking).
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

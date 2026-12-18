@@ -1532,6 +1532,9 @@
 .equ W_MT_NEED      0xF0FD7  ; method args need conversion cast/reparse
 .equ W_CTOR_NOEXP   0xF0FD8  ; copy-list-init constructor rejects explicit
 .equ W_DC_REF       0xF0FD9  ; dynamic_cast reference-mode flag
+.equ W_ASG_ARG      0xF0FDA  ; assignment RHS trial type for operator= lookup
+.equ W_ASG_DEPTH    0xF0FDB  ; nested assignment trial snapshot depth
+.equ W_ASG_SYM      0xF0FDC  ; fallback operator= symbol
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1594,6 +1597,10 @@
 .equ NCC_TIDSAVE 2094200    ; parser snapshot around typeid type-id lookahead
 .equ NCC_SISAVE  2094400    ; parser/IR/frame snapshot around class copy-init trial
 .equ NCC_CCARG   2094600    ; argument-type slot for conversion-ctor lookup
+.equ NCC_SIARG   2095100    ; constructor-init trial argument type slot
+.equ NCC_ASGSAVE 2095200    ; nested assignment trial snapshots (6 x 160 words)
+.equ NCC_ASGTOK  2082800    ; copied mangled operator= token
+.equ NCC_ASGARG  2082900    ; operator= typed-lookup argument slot
 .equ NCC_DISAVE  2094700    ; parser/IR/frame snapshot around default-init trial
 .equ NCC_MSAVE   2082600    ; parser/IR/frame snapshot around method arg reparse
 .equ NCC_CDSNAP0 2096200    ; ctor mem-initializer list-start snapshot
@@ -2505,6 +2512,7 @@ ST r0,r0,#W_GOTO_N
 ST r0,r0,#W_PP_N
 ST r0,r0,#W_CTOR_BRACE
 ST r0,r0,#W_CTOR_NOEXP
+ST r0,r0,#W_ASG_DEPTH
 ST r0,r0,#W_GDST_N
 ST r0,r0,#W_GUARD_N
 ST r0,r0,#W_TAILDTOR
@@ -3185,6 +3193,9 @@ LD r4,r3,#TY_KIND
 MOVI r5,#TY_REF
 CMP r4,r5
 JMP[NE] @tyr_next
+LD r4,r3,#TY_SIGN
+CMP r4,r0
+JMP[NE] @tyr_next
 LD r4,r3,#TY_BASE
 LD r5,r0,#W_TY_TMP
 CMP r4,r5
@@ -3208,6 +3219,77 @@ ST r0,r0,#W_TY_NMEM
 ST r0,r0,#W_TY_SIGN
 CALL @ty_new
 tyr_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_rref: r1=base -> rvalue-reference type id (TY_REF kind with sign flag)
+ty_rref:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_TY_TMP
+MOVI r2,16
+tyrr_l:
+LD r3,r0,#W_TYPEN
+CMP r2,r3
+JMP[GE] @tyrr_new
+SHL r3,r2,3
+LA r4,#NCC_TYPEB
+ADD r3,r3,r4
+LD r4,r3,#TY_KIND
+MOVI r5,#TY_REF
+CMP r4,r5
+JMP[NE] @tyrr_next
+LD r4,r3,#TY_SIGN
+MOVI r5,1
+CMP r4,r5
+JMP[NE] @tyrr_next
+LD r4,r3,#TY_BASE
+LD r5,r0,#W_TY_TMP
+CMP r4,r5
+JMP[NE] @tyrr_next
+ADD r1,r2,r0
+JMP @tyrr_d
+tyrr_next:
+ADD r2,r2,r13
+JMP @tyrr_l
+tyrr_new:
+MOVI r1,#TY_REF
+ST r1,r0,#W_TY_KIND
+MOVI r1,8
+ST r1,r0,#W_TY_SIZE
+ST r1,r0,#W_TY_ALIGN
+LD r1,r0,#W_TY_TMP
+ST r1,r0,#W_TY_BASE
+ST r0,r0,#W_TY_COUNT
+ST r0,r0,#W_TY_MEM
+ST r0,r0,#W_TY_NMEM
+MOVI r1,1
+ST r1,r0,#W_TY_SIGN
+CALL @ty_new
+tyrr_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_is_rref: r1=type -> 1 if TY_REF with rvalue-reference sign flag
+ty_is_rref:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_TY_TMP
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @tir_no
+LD r1,r0,#W_TY_TMP
+CALL @ty_sign
+CMP r1,r0
+JMP[EQ] @tir_no
+MOVI r1,1
+JMP @tir_d
+tir_no:
+MOVI r1,0
+tir_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -7340,6 +7422,17 @@ CALL @ty_ptr
 ST r1,r0,#R_T0
 JMP @pps_l
 pps_refchk:
+; C++ rvalue reference declarator: '&&' wraps the type in TY_REF flagged rref
+MOVI r1,#P_LAND
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pps_ref_lval
+CALL @p_adv
+LD r1,r0,#R_T0
+CALL @ty_rref
+ST r1,r0,#R_T0
+JMP @pps_l
+pps_ref_lval:
 ; C++ reference declarator: '&' wraps the type built so far in TY_REF
 ; (so "T &name" is a reference and "T *&name" a reference to a pointer)
 MOVI r1,#P_AMP
@@ -14561,6 +14654,46 @@ LD r2,r3,2
 ST r2,r0,#W_CPLX_LOCAL
 RET
 
+; emit_ref_cast_result: W_CASTTYPE is a TY_REF target and an lvalue operand
+; address is on the eval stack.  Normalizes to an address pair, checks base
+; conversion access/offset, and exposes the result as an lvalue/reference
+; expression with W_LTYPE=base class and W_ETYPE=reference target type.
+emit_ref_cast_result:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @erc_ok
+MOVI r1,84
+CALL @p_err
+erc_ok:
+LD r1,r0,#W_CASTTYPE
+LD r2,r0,#W_LTYPE
+CALL @base_conv_check
+LD r1,r0,#W_LVAL
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @erc_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+erc_pair:
+LD r1,r0,#W_CASTTYPE
+LD r2,r0,#W_LTYPE
+CALL @base_conv_offset
+CALL @emit_pair_add_offset
+LD r1,r0,#W_CASTTYPE
+CALL @ty_base
+ST r1,r0,#W_LTYPE
+LD r1,r0,#W_CASTTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,2
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 pp_paren:
 CALL @p_peek
 LA r1,#W_TKB
@@ -14595,6 +14728,21 @@ CALL @p_emit_rv
 ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_CASTTYPE
+; reference cast path: restore saved slots and expose the reference lvalue
+LD r1,r0,#W_CASTTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pp_cast_norm
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_CONV_EXPLICIT
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_CASTTYPE
+CALL @emit_ref_cast_result
+JMP @pp_done
+pp_cast_norm:
 MOVI r1,1
 ST r1,r0,#W_CONV_EXPLICIT
 LD r1,r0,#W_CASTTYPE
@@ -16256,6 +16404,13 @@ CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[NE] @tms_notref
+; rvalue reference parameters accept only exact rvalue-ref argument types
+LD r1,r0,#W_CTL_PAR
+CALL @ty_is_rref
+CMP r1,r0
+JMP[EQ] @tms_ref_lval
+JMP @tms_fail
+tms_ref_lval:
 ; reference parameter: require the argument to be the same object type
 LD r1,r0,#W_CTL_PAR
 CALL @ty_base
@@ -16269,6 +16424,10 @@ CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[NE] @tms_fail
+LD r1,r0,#W_CTL_ARG
+CALL @ty_is_rref
+CMP r1,r0
+JMP[NE] @tms_one
 LD r1,r0,#W_CTL_ARG
 CALL @ty_base
 LD r2,r0,#W_CTL_TMP
@@ -18181,6 +18340,58 @@ LA r1,#W_TKA
 LA r2,#NCC_TOKSAVE
 CALL @tok_copy
 LD r1,r0,#W_OPA_FOUND
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; asgn_overload_count: NCC_TSAVE holds mangled operator= token -> count
+; matching method symbols in the symbol table.
+asgn_overload_count:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r0,#L_TMP0
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r0,#L_TMP1
+aoc_l:
+LD r1,r0,#L_TMP1
+CMPS r1,r0
+JMP[LT] @aoc_done
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+ST r3,r0,#W_MLT_ENT
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_FUNC
+CMP r4,r5
+JMP[NE] @aoc_next
+LD r1,r0,#W_MLT_ENT
+LA r2,#NCC_TSAVE
+LD r4,r2,#TK_HASH
+LD r5,r1,#SY_HASH
+CMP r4,r5
+JMP[NE] @aoc_next
+LD r4,r2,#TK_LEN
+LD r5,r1,#SY_LEN
+CMP r4,r5
+JMP[NE] @aoc_next
+ADD r1,r1,r0
+LA r2,#NCC_TSAVE+#TK_TEXT
+LA r4,#NCC_TSAVE
+LD r3,r4,#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @aoc_next
+LD r1,r0,#L_TMP0
+ADD r1,r1,r13
+ST r1,r0,#L_TMP0
+aoc_next:
+LD r1,r0,#L_TMP1
+SUB r1,r1,r13
+ST r1,r0,#L_TMP1
+JMP @aoc_l
+aoc_done:
+LD r1,r0,#L_TMP0
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -22463,6 +22674,14 @@ CALL @p_emit_rv
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+LD r1,r0,#W_CASTTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @puc_cast_norm
+CALL @emit_ref_cast_result
+JMP @pu_done
+puc_cast_norm:
 LD r1,r0,#W_CONV_EXPLICIT
 ST r1,r14,0
 ADD r14,r14,r13
@@ -24761,8 +24980,82 @@ JMP[NE] @pas_simple_union
 LD r1,r0,#W_TY_ID
 CALL @mt_lookup_asgn
 CMP r1,r0
-JMP[NE] @pas_opasgn
-JMP @pas_struct
+JMP[EQ] @pas_struct
+; copy mangled operator= token before any trial parsing
+LA r1,#NCC_ASGTOK
+LA r2,#NCC_TSAVE
+CALL @tok_copy
+CALL @asgn_overload_count
+CMP r1,r13
+JMP[LE] @pas_opasgn
+; overloaded operator=: trial-parse RHS type and select typed overload
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_ASG_SYM
+LD r1,r0,#W_ASG_DEPTH
+MOVI r2,6
+CMP r1,r2
+JMP[GE] @pas_oa_restore_sym
+; snapshot slot = NCC_ASGSAVE + depth*160
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_ASGSAVE
+ADD r2,r3,r2
+ST r2,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ASG_DEPTH
+ADD r1,r1,r13
+ST r1,r0,#W_ASG_DEPTH
+ADDI r3,r14,-1
+LD r4,r3,0
+LD r1,r0,#W_IRPC
+ST r1,r4,149
+LD r1,r0,#W_LOCALB
+ST r1,r4,150
+LD r1,r0,#W_GLOBP
+ST r1,r4,151
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @snap_save
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_ETYPE
+ST r1,r0,#W_ASG_ARG
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @snap_restore
+ADDI r3,r14,-1
+LD r4,r3,0
+LD r1,r4,149
+ST r1,r0,#W_IRPC
+LD r1,r4,150
+ST r1,r0,#W_LOCALB
+LD r1,r4,151
+ST r1,r0,#W_GLOBP
+SUB r14,r14,r13
+LD r1,r0,#W_ASG_DEPTH
+SUB r1,r1,r13
+ST r1,r0,#W_ASG_DEPTH
+; typed operator= lookup with trial RHS type
+LA r3,#NCC_ASGARG
+LD r1,r0,#W_ASG_ARG
+ST r1,r3,0
+LA r1,#NCC_ASGTOK
+MOVI r2,1
+LA r3,#NCC_ASGARG
+CALL @sym_method_lookup_typed
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pas_oa_use_sym
+pas_oa_restore_sym:
+LD r1,r0,#W_ASG_SYM
+ST r1,r0,#W_MT_SYM
+JMP @pas_opasgn
+pas_oa_use_sym:
+ST r1,r0,#W_MT_SYM
+JMP @pas_opasgn
 pas_simple_union:
 LD r1,r0,#W_TY_ID
 CALL @ty_kind
@@ -24814,6 +25107,19 @@ LD r2,r3,0
 LD r1,r0,#W_ETYPE
 CMP r1,r2
 JMP[EQ] @pas_oa_conv_ok
+; reference expression to same class (rvalue/lvalue ref) passes through
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pas_oa_do_conv
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+ADDI r3,r14,-4
+LD r2,r3,0
+CMP r1,r2
+JMP[EQ] @pas_oa_conv_ok
+pas_oa_do_conv:
 ADDI r3,r14,-4
 LD r1,r3,0
 CALL @px_cast_stack
@@ -24861,9 +25167,28 @@ LD r1,r0,#W_ETYPE
 LD r2,r0,#W_TY_ID
 CMP r1,r2
 JMP[EQ] @pas_struct_conv_ok
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pas_struct_do_conv
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+LD r2,r0,#W_TY_ID
+CMP r1,r2
+JMP[EQ] @pas_struct_conv_ok
+pas_struct_do_conv:
 LD r1,r0,#W_TY_ID
 CALL @px_cast_stack
 pas_struct_conv_ok:
+; far RHS pair: drop high word so MEMCPY consumes one-word source address
+LD r1,r0,#W_LVAL
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @pas_struct_lvalchk
+LA r1,#I_POP
+CALL @ir_op
+pas_struct_lvalchk:
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pas_struct_ok
@@ -28350,22 +28675,13 @@ ST r3,r0,#W_TY_ID
 ST r3,r0,#W_DECLTYPE
 LD r1,r0,#W_DECLTYPE
 CALL @check_not_abstract
-; local class copy initialization: P b = a; calls the copy ctor when present
+; local class copy initialization: trial-parse initializer first, then use
+; a typed constructor lookup for same-class copy/move construction.
 LD r1,r0,#W_DECLTYPE
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @pd_si_nocopy
-LD r1,r0,#W_DECLTYPE
-CALL @copy_ctor_lookup
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[EQ] @pd_si_nocopy
-ST r1,r0,#W_SI_SYM
-; trial-parse the initializer to tell same-class copy construction from a
-; conversion-constructor initializer, then rewind parser/IR/frame state.
 LA r1,#NCC_SISAVE
 CALL @snap_save
 LA r3,#NCC_SISAVE
@@ -28388,10 +28704,36 @@ LD r1,r3,150
 ST r1,r0,#W_LOCALB
 LD r1,r3,151
 ST r1,r0,#W_GLOBP
+; direct copy/move constructor only for target class or reference to target
 LD r1,r0,#W_SI_TRIAL
 LD r2,r0,#W_DECLTYPE
 CMP r1,r2
+JMP[EQ] @pd_si_ctor_lookup
+LD r1,r0,#W_SI_TRIAL
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
 JMP[NE] @pd_si_nocopy
+LD r1,r0,#W_SI_TRIAL
+CALL @ty_base
+LD r2,r0,#W_DECLTYPE
+CMP r1,r2
+JMP[NE] @pd_si_nocopy
+pd_si_ctor_lookup:
+LA r3,#NCC_SIARG
+LD r1,r0,#W_SI_TRIAL
+ST r1,r3,0
+LD r1,r0,#W_DECLTYPE
+MOVI r2,0
+MOVI r3,1
+LA r4,#NCC_SIARG
+CALL @sym_ctor_lookup_typed
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pd_si_nocopy
+ST r1,r0,#W_SI_SYM
 LD r1,r0,#W_SCLASS
 MOVI r2,1
 CMP r1,r2
@@ -32824,7 +33166,7 @@ CALL @ctarg_record
 JMP @pca_arg_after_rec
 pca_ref_arg:
 CALL @p_assign
-LD r1,r0,#W_LTYPE
+LD r1,r0,#W_ETYPE
 CALL @ctarg_record
 LD r1,r0,#W_LVAL
 CMP r1,r0
