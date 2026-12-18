@@ -192,9 +192,9 @@ Qed.
 
 Lemma ScanG2_pcN :
   forall tn L st s j r7 r9, ScanGInvN tn L j ->
-    lp_pc (lp_exec (ScanG1 L st s j r7 r9) (pJMP pGE 81)) = 49.
+    lp_pc (ScanG2 L st s j r7 r9) = 49.
 Proof.
-  intros. rewrite lp_exec_jmp_pc.
+  intros. unfold ScanG2. rewrite lp_exec_jmp_pc.
   rewrite (ScanG1_pc L st s j r7 r9).
   rewrite (ScanG1_k_lt184N tn L st s j r7 r9 H).
   reflexivity.
