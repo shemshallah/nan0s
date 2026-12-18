@@ -701,8 +701,7 @@ Proof.
         rewrite <- Hx', <- Ha', Hidx; reflexivity.
       * reflexivity.
       * reflexivity.
-      * rewrite Hsl in *.
-        apply lset_word_neq. intro Hidx. apply Hneq.
+      * apply lset_word_neq. intro Hidx. apply Hneq.
         apply Nat.ltb_ge in A4. apply Nat.ltb_ge in X4.
         assert (Hx' : x - tape_hi_of tn + tape_hi_of tn = x)
           by (apply Nat.sub_add; lia).
