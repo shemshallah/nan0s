@@ -616,7 +616,8 @@ Proof.
   rewrite <- Hsum in Hhi.
   replace (str_lo_of tn + 14) with (14 + str_lo_of tn) in Hhi
     by (rewrite Nat.add_comm; reflexivity).
-  lia.
+  apply (Nat.add_lt_mono_r _ _ (str_lo_of tn)).
+  exact Hhi.
 Qed.
 
 Lemma mem_getN_mem_setN_eq :
