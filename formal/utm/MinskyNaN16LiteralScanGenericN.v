@@ -19,7 +19,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyTableData MinskyTable MinskyNaN16Lookup MinskyNaN16Words
   MinskyChartEncoding MinskyNaN16Universality MinskyNaN16LiteralScan
   MinskyNaN16LiteralLoopControl MinskyNaN16LiteralActionPrelude
-  MinskyNaN16LiteralStepPrelude MinskyNaN16LiteralScanGeneric.
+  MinskyNaN16LiteralStepPrelude MinskyNaN16LiteralExecN
+  MinskyNaN16LiteralScanGeneric.
 
 Definition ScanGInvN (tn : nat) (L : LPState) (j : nat) : Prop :=
   lp_halted L = false /\
