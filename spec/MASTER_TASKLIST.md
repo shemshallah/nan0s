@@ -1955,8 +1955,17 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       requiring class conversion constructors are reparsed against selected
       method parameter types and converted via `px_cast_stack` (multi-argument
       methods included), with explicit constructors rejected by `!C005D`;
-      limits: non-const reference mutation propagation and scalar method-arg
-      conversions remain; gated by `ncc_cpp_convarg_gate` (native x86-64).
+      limits: non-const reference mutation propagation remains; gated by
+      `ncc_cpp_convarg_gate` (native x86-64).
+- [x] C++ conversion constructors in arrays and broad method-argument
+      conversions: flat class-array brace initializers apply conversion
+      constructors to scalar elements (local/global) and exclude constructor
+      classes from flat-aggregate elision; method-call argument reparse covers
+      all non-reference parameter mismatches (scalar standard conversions,
+      conversion operators, conversion constructors), with explicit
+      conversion operators/constructors rejected by `!C005D`; limits:
+      nested/per-element braced aggregate initializers remain; gated by
+      `ncc_cpp_convarr_gate` (native x86-64).
 - [x] C++ class-returning functions and conversion returns/default-init:
       file-scope class-returning function declarations/definitions are
       distinguished from constructed global objects by parameter-list
@@ -2043,7 +2052,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, reference dynamic_cast and the `std::type_info` API,
-      remaining conversion-constructor contexts (aggregate array/brace
-      elements, non-const reference mutation propagation, scalar method-arg
-      conversions, temporary cleanup, overload ranking), move special members,
-      templates, STL subset and the conformance suite.
+      remaining conversion-constructor contexts (nested/per-element braced
+      aggregate initializers, non-const reference mutation propagation,
+      temporary cleanup, overload ranking), move special members, templates,
+      STL subset and the conformance suite.

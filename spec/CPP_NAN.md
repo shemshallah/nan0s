@@ -193,15 +193,19 @@ order for the rest of the P1 C++17 track.
   ABI; copy-constructor lookup distinguishes same-class copy construction
   from conversion-constructor initialization.  One-parameter reference
   conversion constructors bind the converted source value through the
-  temporary's scratch storage, and method-call arguments that need a class
-  conversion are reparsed against the selected method's parameter types and
-  converted through `px_cast_stack` (including multi-argument methods).
+  temporary's scratch storage, and method-call arguments whose non-reference
+  parameter type differs from the argument type are reparsed against the
+  selected method's parameter types and converted through `px_cast_stack`
+  (supporting conversion constructors, scalar standard conversions and
+  user-defined conversion operators, including multi-argument methods).
+  Flat class-array brace initializers (`T arr[2] = {a, b};`, local and
+  global) apply conversion constructors to scalar elements, and classes with
+  constructors are excluded from flat-aggregate brace elision.
   `explicit` constructors still work in direct initialization and fail
-  implicit conversions with `!C005D`.  Limits: conversion constructors in
-  aggregate array/brace element initializers, non-const reference mutation
-  propagation to the original lvalue, scalar method-argument conversions,
-  temporary destructor cleanup, chained conversions and conversion-aware
-  overload ranking remain.
+  implicit conversions with `!C005D`.  Limits: nested/per-element braced
+  aggregate initializers, non-const reference mutation propagation to the
+  original lvalue, temporary destructor cleanup, chained conversions and
+  conversion-aware overload ranking remain.
 
 - **Class-returning functions and return/default-init conversions**
   (`tools/ncc_cpp_convret_gate.sh`): file-scope class-returning
@@ -377,9 +381,9 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: move special members, polymorphic/virtual multiple
    inheritance, full RTTI (`dynamic_cast` references, `std::type_info` API)
-   and the remaining conversion-constructor contexts (aggregate array/brace
-   element lists, non-const reference mutation propagation, scalar method
-   arguments, temporary cleanup, overload ranking).
+   and the remaining conversion-constructor contexts (nested/per-element
+   braced aggregates, non-const reference mutation propagation, temporary
+   cleanup, overload ranking).
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

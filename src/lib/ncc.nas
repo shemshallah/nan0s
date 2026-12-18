@@ -25345,6 +25345,18 @@ JMP[EQ] @pfa_go
 MOVI r1,0
 JMP @pfa_d
 pfa_go:
+; classes with constructors are not flat aggregates and must not be elided
+LD r1,r0,#W_EL_MTYPE
+MOVI r2,0
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pfa_no
 LD r1,r0,#W_EL_MTYPE
 CALL @ty_addr
 LD r2,r1,#TY_MEM
@@ -26255,6 +26267,34 @@ LD r1,r0,#W_ITYPE
 CALL @p_elide_into
 JMP @piv_d
 piv_agg:
+; a class with a user constructor initializes the element through its
+; constructor/conversion constructor instead of aggregate member elision
+LD r1,r0,#W_ITYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @piv_agg_noc
+LD r1,r0,#W_ITYPE
+MOVI r2,0
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @piv_agg_noc
+CALL @p_assign
+CALL @p_emit_rv
+LD r1,r0,#W_ITYPE
+CALL @px_cast_stack
+LD r1,r0,#W_ITYPE
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+JMP @piv_d
+piv_agg_noc:
 ; an expression of the same aggregate type copies the whole object;
 ; otherwise a brace-elided list feeds its scalar leaves
 LD r1,r0,#W_ITYPE
@@ -33260,11 +33300,12 @@ LD r4,r3,0
 LD r2,r0,#W_MT_PTY
 CMP r2,r4
 JMP[EQ] @mcr_chk_next
+; narrow to non-reference parameters for conversion reparse
 LD r1,r0,#W_MT_PTY
 CALL @ty_kind
-MOVI r2,#TY_STRUCT
+MOVI r2,#TY_REF
 CMP r1,r2
-JMP[NE] @mcr_chk_next
+JMP[EQ] @mcr_chk_next
 MOVI r1,1
 ST r1,r0,#W_MT_NEED
 mcr_chk_next:
@@ -33319,9 +33360,17 @@ ADDI r1,r1,3
 ADD r2,r2,r1
 LD r1,r2,0
 ST r1,r0,#W_MT_PTY
+; preserve reference-parameter argument handling from the first pass
+LD r1,r0,#W_MT_PTY
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @mcr_cast_skip
+LD r1,r0,#W_MT_PTY
 CALL @px_cast_stack
 LD r1,r0,#W_MT_PTY
 ST r1,r0,#W_ETYPE
+mcr_cast_skip:
 CALL @mt_words
 ADDI r3,r14,-1
 LD r2,r3,0
