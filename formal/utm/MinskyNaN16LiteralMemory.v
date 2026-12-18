@@ -720,7 +720,7 @@ Lemma mem_getN_high :
     mem_getN tn m x = 0%N.
 Proof.
   intros tn m x (H1 & H2 & H3 & H4 & H5) Hx.
-  cbn [tape_lo tape_hi_of str_lo_of image_len_of] in *.
+  unfold image_len_of, str_lo_of, tape_hi_of, tape_lo in *.
   assert (E1 : (x <? 4096) = false) by (apply Nat.ltb_ge; lia).
   assert (E4 : (x <? 4096 + tn) = false) by (apply Nat.ltb_ge; lia).
   rewrite E1, E4.
