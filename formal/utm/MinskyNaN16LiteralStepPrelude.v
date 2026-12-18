@@ -83,6 +83,78 @@ Proof. intros L state head H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (p
 Lemma SI_head_bound : forall L state head, StepInv L state head -> head < 256.
 Proof. intros L state head H. exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H)))))))))). Qed.
 
+(** ** Tape-size-parameterized step invariant
+
+    The [N] analogue of [StepInv]: the memory is well formed for a tape
+    of size [tn], the code invariant is the [N] one, the state/head/base
+    reads go through [mem_getN], and the head is bounded by [tn].  At
+    [tn = 256] it is the same predicate as [StepInv]. *)
+
+Definition StepInvN (tn : nat) (L : LPState) (state head : nat) : Prop :=
+  lp_pc L = 36 /\
+  lp_halted L = false /\
+  List.length (lp_reg L) = 16 /\
+  MemP_wfN tn (lp_mem L) /\
+  CodeOKmN tn (lp_mem L) /\
+  lget_regN (lp_reg L) 15 = N.of_nat 32 /\
+  lget_regN (lp_reg L) 0 = 0%N /\
+  word_payload (mem_getN tn (lp_mem L) 100) = N.of_nat state /\
+  word_payload (mem_getN tn (lp_mem L) 101) = N.of_nat head /\
+  word_payload (mem_getN tn (lp_mem L) 99) = N.of_nat tape_lo /\
+  head < tn.
+
+Lemma SIN_pc : forall tn L state head, StepInvN tn L state head -> lp_pc L = 36.
+Proof. intros tn L state head H. exact (proj1 H). Qed.
+
+Lemma SIN_halted : forall tn L state head, StepInvN tn L state head -> lp_halted L = false.
+Proof. intros tn L state head H. exact (proj1 (proj2 H)). Qed.
+
+Lemma SIN_len : forall tn L state head, StepInvN tn L state head -> List.length (lp_reg L) = 16.
+Proof. intros tn L state head H. exact (proj1 (proj2 (proj2 H))). Qed.
+
+Lemma SIN_wf : forall tn L state head, StepInvN tn L state head -> MemP_wfN tn (lp_mem L).
+Proof. intros tn L state head H. exact (proj1 (proj2 (proj2 (proj2 H)))). Qed.
+
+Lemma SIN_code : forall tn L state head, StepInvN tn L state head -> CodeOKmN tn (lp_mem L).
+Proof. intros tn L state head H. exact (proj1 (proj2 (proj2 (proj2 (proj2 H))))). Qed.
+
+Lemma SIN_reg15 : forall tn L state head, StepInvN tn L state head ->
+  lget_regN (lp_reg L) 15 = N.of_nat 32.
+Proof. intros tn L state head H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 H)))))). Qed.
+
+Lemma SIN_reg0 : forall tn L state head, StepInvN tn L state head ->
+  lget_regN (lp_reg L) 0 = 0%N.
+Proof. intros tn L state head H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H))))))). Qed.
+
+Lemma SIN_state : forall tn L state head, StepInvN tn L state head ->
+  word_payload (mem_getN tn (lp_mem L) 100) = N.of_nat state.
+Proof. intros tn L state head H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H)))))))). Qed.
+
+Lemma SIN_head : forall tn L state head, StepInvN tn L state head ->
+  word_payload (mem_getN tn (lp_mem L) 101) = N.of_nat head.
+Proof. intros tn L state head H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H))))))))). Qed.
+
+Lemma SIN_base : forall tn L state head, StepInvN tn L state head ->
+  word_payload (mem_getN tn (lp_mem L) 99) = N.of_nat tape_lo.
+Proof. intros tn L state head H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H)))))))))). Qed.
+
+Lemma SIN_head_bound : forall tn L state head, StepInvN tn L state head -> head < tn.
+Proof. intros tn L state head H. exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H)))))))))). Qed.
+
+Lemma StepInvN_256 :
+  forall L state head, StepInvN 256 L state head <-> StepInv L state head.
+Proof.
+  intros L state head. unfold StepInvN, StepInv.
+  rewrite MemP_wfN_256, CodeOKmN_iff.
+  assert (H100 : mem_getN 256 (lp_mem L) 100 = mem_get (lp_mem L) 100)
+    by (apply mem_getN_below; unfold tape_lo; lia).
+  assert (H101 : mem_getN 256 (lp_mem L) 101 = mem_get (lp_mem L) 101)
+    by (apply mem_getN_below; unfold tape_lo; lia).
+  assert (H99 : mem_getN 256 (lp_mem L) 99 = mem_get (lp_mem L) 99)
+    by (apply mem_getN_below; unfold tape_lo; lia).
+  rewrite H100, H101, H99. tauto.
+Qed.
+
 Definition SP1 (L : LPState) : LPState := lp_exec L (pLD 1 0 102).
 Definition SP2 (L : LPState) : LPState := lp_exec (SP1 L) (pCMP 1 0).
 Definition SP3 (L : LPState) : LPState := lp_exec (SP2 L) (pJMP pNE 78).

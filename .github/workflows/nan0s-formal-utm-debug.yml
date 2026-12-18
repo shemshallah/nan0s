@@ -4,8 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: 'Successful NaN0S formal UTM run id supplying cached .vo artifacts'
+        description: 'NaN0S formal UTM run id supplying cached .vo artifacts'
         required: true
+      force:
+        description: 'Space-separated module basenames whose .vo must be rebuilt'
+        required: false
+        default: ''
+      targets:
+        description: 'Space-separated make targets'
+        required: false
+        default: 'MinskyNaN16LiteralMemory.vo MinskyNaN16LiteralTapeWindow.vo MinskyNaN16LiteralBridge.vo MinskyNaN16LiteralStepBridge.vo MinskyNaN16LiteralCapstone.vo'
 
 permissions:
   actions: read
@@ -38,6 +46,9 @@ jobs:
         run: |
           set -euo pipefail
           cp artifacts/*.vo formal/utm/
+          for f in ${{ inputs.force }}; do
+            rm -f "formal/utm/$f.vo"
+          done
           test -f formal/utm/MinskyNaN16LiteralMachine.vo
           echo "restored $(ls formal/utm/*.vo | wc -l) .vo files"
 
@@ -55,17 +66,21 @@ jobs:
           echo "$COQBIN" >> "$GITHUB_PATH"
           "$COQBIN/coqc" --version | head -1
 
-      - name: Compile the bridge modules
-        timeout-minutes: 45
+      - name: Compile the requested modules
+        timeout-minutes: 50
         run: |
           set -euo pipefail
           ulimit -s unlimited 2>/dev/null || ulimit -s 65536
           cd formal/utm
           coq_makefile -f _CoqProject -o Makefile.coq
-          make -f Makefile.coq -j1 \
-            MinskyNaN16LiteralMemory.vo \
-            MinskyNaN16LiteralTapeWindow.vo \
-            MinskyNaN16LiteralBridge.vo \
-            MinskyNaN16LiteralStepBridge.vo \
-            MinskyNaN16LiteralCapstone.vo
+          make -f Makefile.coq -j1 ${{ inputs.targets }}
           echo "NAN0S STEP BRIDGE COMPILE PASS"
+
+      - name: Upload updated Coq object graph
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nan0s-formal-utm-allvo-${{ github.run_id }}
+          path: formal/utm/*.vo
+          if-no-files-found: warn
+          retention-days: 7
