@@ -23,32 +23,6 @@ Proof.
   - destruct i; simpl; [reflexivity|rewrite IH; reflexivity].
 Qed.
 
-Lemma lget_regN_lset_word_eq :
-  forall r i v,
-    i < List.length r ->
-    lget_regN (lset_word r i v) i = v.
-Proof.
-  intros r. induction r as [|x xs IH]; intros i v Hi.
-  - simpl in Hi. lia.
-  - destruct i as [|i].
-    + reflexivity.
-    + simpl. apply IH. simpl in Hi. lia.
-Qed.
-
-Lemma lget_regN_lset_word_neq :
-  forall r i v j,
-    j <> i ->
-    lget_regN (lset_word r i v) j = lget_regN r j.
-Proof.
-  intros r. induction r as [|x xs IH]; intros i v j Hneq.
-  - destruct i, j; simpl; reflexivity.
-  - destruct i as [|i], j as [|j].
-    + exfalso. apply Hneq. reflexivity.
-    + reflexivity.
-    + reflexivity.
-    + simpl. apply IH. intro H. apply Hneq. now f_equal.
-Qed.
-
 Lemma l_k_lp_to_LState :
   forall L, l_k (lp_to_LState L) = lp_k L.
 Proof. intros L. reflexivity. Qed.
