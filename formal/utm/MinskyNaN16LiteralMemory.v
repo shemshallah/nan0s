@@ -676,7 +676,7 @@ Lemma sub_eq_cancel :
   forall s x a, s <= x -> s <= a -> x - s = a - s -> x = a.
 Proof.
   intros s x a Hx Ha Heq.
-  rewrite <- (Nat.sub_add x s Hx), <- (Nat.sub_add a s Ha), Heq.
+  rewrite <- (Nat.sub_add s x Hx), <- (Nat.sub_add s a Ha), Heq.
   reflexivity.
 Qed.
 
