@@ -611,6 +611,11 @@ Proof.
   assert (Hil : image_len_of tn = str_lo_of tn + 14) by reflexivity.
   rewrite Hil in Hhi.
   rewrite <- Hsl in Hlo.
+  assert (Hsum : a - str_lo_of tn + str_lo_of tn = a)
+    by (apply Nat.sub_add; exact Hlo).
+  rewrite <- Hsum in Hhi.
+  replace (str_lo_of tn + 14) with (14 + str_lo_of tn) in Hhi
+    by (rewrite Nat.add_comm; reflexivity).
   lia.
 Qed.
 
