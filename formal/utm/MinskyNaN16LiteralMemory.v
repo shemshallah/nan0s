@@ -601,7 +601,7 @@ Proof.
   rewrite H5.
   assert (Hsl : str_lo_of tn = tape_hi_of tn) by reflexivity.
   assert (Hil : image_len_of tn = tape_hi_of tn + 14).
-  { rewrite Hsl. reflexivity. }
+  { unfold image_len_of. rewrite Hsl. reflexivity. }
   rewrite Hsl, Hil in *. lia.
 Qed.
 

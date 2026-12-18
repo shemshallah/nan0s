@@ -305,6 +305,14 @@ only there (changes Track A bridge hypotheses — more invasive).
   of the strict condition `m < Kw`. Closing it needs either a
   strict-window witness or the `E`-based wander bound
   `i <= clock <= m*E` (which would also let `N = 2*m*E + 2`).
+- Probed the strict-window witness: dead end as-is. The halting
+  equivalence only produces `K >= t`, not `K > t`, and changing `Kw`
+  changes the encoded configuration, so a strict witness cannot be
+  obtained without window-agreement machinery. The lower-bound
+  strictness issue therefore remains tied to the `E`-based wander
+  bound: prove `clock_total(m) <= m * E` (summing the closed per-step
+  hit-cost bounds), then `head_i >= head_0 - m*E` and the `N` choice
+  `N = 2*m*E + 2` discharges the head bounds.
 
 ### Track C — Unified image builder and gates
 
