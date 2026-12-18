@@ -240,6 +240,14 @@ unchanged.
   `W > 256` until the body definitions themselves are
   `N`-parameterized (`body_mem0N tn` etc.). Do that before migrating
   the bounded representation in `MinskyNaN16LiteralLoopRep.v`.
+- Scoped the executor: `lp_step` reads the instruction with
+  `mem_get` at the pc (always below the tape block) and `lp_exec` has
+  exactly two memory-touching sites (the load and store instruction
+  branches). So the executor parameterization is `lp_execN tn` with
+  `mem_getN`/`mem_setN` at those two sites; the size of the job is
+  the lemma layer over `lp_exec`/`lp_run` (`MinskyNaN16LiteralValue`,
+  `MinskyNaN16LiteralStepBridge`, the body/loop safety files), not
+  the executor itself.
 
 Risk: blast radius. Mitigation: compat-lemma strategy (keep old
 names as specialized corollaries), module-by-module migration in
