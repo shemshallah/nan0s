@@ -1535,6 +1535,7 @@
 .equ W_ASG_ARG      0xF0FDA  ; assignment RHS trial type for operator= lookup
 .equ W_ASG_DEPTH    0xF0FDB  ; nested assignment trial snapshot depth
 .equ W_ASG_SYM      0xF0FDC  ; fallback operator= symbol
+.equ W_PSCR_REF     0xF0FDD  ; saved reference return type across p_set_call_result
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -12526,6 +12527,10 @@ ncc_s_typeid:
 .str "typeid"
 ncc_s_explicit:
 .str "explicit"
+ncc_s_std:
+.str "std"
+ncc_s_move:
+.str "move"
 ncc_s_sprintf:
 .str "sprintf"
 ncc_s_snprintf:
@@ -13775,6 +13780,46 @@ LA r2,@ncc_s_typeid
 CALL @tok_is_str
 CMP r1,r0
 JMP[NE] @pp_typeid
+; std::move(x) intrinsic: token pattern std :: move ( lvalue )
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pp_ident_not_stdmove
+LA r2,@ncc_s_std
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pp_ident_not_stdmove
+CALL @p_lex_save
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pp_stdmove_restore
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pp_stdmove_restore
+CALL @p_adv
+LA r2,@ncc_s_move
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pp_stdmove_restore
+CALL @p_adv
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+CALL @p_assign
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LD r1,r0,#W_LTYPE
+CALL @ty_rref
+ST r1,r0,#W_CASTTYPE
+CALL @emit_ref_cast_result
+JMP @pp_done
+pp_stdmove_restore:
+CALL @p_lex_restore
+pp_ident_not_stdmove:
 LA r2,@ncc_s_va_start
 CALL @tok_is_str
 CMP r1,r0
@@ -27706,8 +27751,19 @@ ST r0,r0,#W_LVAL
 JMP @pscr_d
 pscr_ref:
 LD r1,r0,#W_ETYPE
+ST r1,r0,#W_PSCR_REF
 CALL @ty_base
 ST r1,r0,#W_LTYPE
+; rvalue-reference returns expose an xvalue-ref type; lvalue refs expose base
+LD r1,r0,#W_PSCR_REF
+CALL @ty_is_rref
+CMP r1,r0
+JMP[EQ] @pscr_ref_lval
+LD r1,r0,#W_PSCR_REF
+JMP @pscr_ref_set
+pscr_ref_lval:
+LD r1,r0,#W_LTYPE
+pscr_ref_set:
 ST r1,r0,#W_ETYPE
 MOVI r1,2
 ST r1,r0,#W_LVAL

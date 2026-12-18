@@ -876,8 +876,9 @@ for llama.cpp, not for tcc2.
       gated by `ncc_cpp_convop2_gate`, implicit conversion constructors are
       gated by `ncc_cpp_convctor_gate`, and class-returning functions plus
       return/default-init conversion constructors are gated by
-      `ncc_cpp_convret_gate`, and rvalue references/move special members are
-      gated by `ncc_cpp_move_gate`.
+      `ncc_cpp_convret_gate`, rvalue references/move special members are
+      gated by `ncc_cpp_move_gate`, and contextual `std::move` plus
+      rvalue-reference returns are gated by `ncc_cpp_move2_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1975,10 +1976,18 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       constructor calls select move vs copy constructors by argument type;
       overloaded `operator=` lookup trial-parses RHS type to select copy/move
       assignment (including chained assignment); implicit aggregate
-      assignment handles rvalue-ref values; limits: `std::move`/`<utility>`
-      names, ref-qualified members, rvalue-ref returns, prvalue value-category
-      tracking and general conversion-aware overload ranking remain; gated by
-      `ncc_cpp_move_gate` (native x86-64).
+      assignment handles rvalue-ref values; limits: general
+      `<utility>`/namespace support, `std::forward`, ref-qualified members,
+      prvalue value-category tracking and general conversion-aware overload
+      ranking remain (`std::move` intrinsic and rvalue-ref returns landed in
+      the next item); gated by `ncc_cpp_move_gate` (native x86-64).
+- [x] C++ std::move and rvalue-reference returns: contextual `std::move(x)`
+      intrinsic recognized without general namespace support produces an
+      xvalue reference through the reference-cast path; rvalue-reference
+      returns preserve xvalue reference type across calls so move
+      constructors, move assignment, rvalue-reference arguments and direct
+      construction select correctly; gated by `ncc_cpp_move2_gate` (native
+      x86-64).
 - [x] C++ nested braced class-array initializers: per-element braced
       initializers (`T arr[2] = {{args}, ...};`) on local and global class
       arrays call the matching user constructor (default/one/multi-argument),

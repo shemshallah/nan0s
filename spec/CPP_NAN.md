@@ -217,10 +217,14 @@ order for the rest of the P1 C++17 track.
   versus copy constructors for same-class lvalues; overloaded `operator=`
   selection trial-parses the RHS type to choose copy versus move assignment
   (including chained assignment), and implicit aggregate assignment handles
-  rvalue-ref values.  Limits: `std::move`/`<utility>` names,
-  reference-qualified member functions, rvalue-reference returns, class
-  prvalue value-category tracking and general conversion-aware overload
-  ranking remain.
+  rvalue-ref values.  A contextual `std::move(x)` intrinsic (recognized
+  without general namespace/header support) produces an xvalue reference via
+  the reference-cast path, and rvalue-reference returns (`T&& f(T&&)` /
+  `return static_cast<T&&>(x)`) preserve the xvalue reference type across
+  calls so move construction/assignment/arguments select correctly.  Limits:
+  general `<utility>`/namespace support, `std::forward`, reference-qualified
+  member functions, class prvalue value-category tracking and general
+  conversion-aware overload ranking remain.
 
 - **Class-returning functions and return/default-init conversions**
   (`tools/ncc_cpp_convret_gate.sh`): file-scope class-returning
