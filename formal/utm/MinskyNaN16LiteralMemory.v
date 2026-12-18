@@ -598,7 +598,7 @@ Proof.
     by (apply Nat.ltb_ge; exact Hlo).
   rewrite E1, E4. cbn.
   apply nth_lset_word_eq.
-  rewrite H5. unfold str_lo_of, image_len_of in *. lia.
+  rewrite H5. cbn [str_lo_of image_len_of tape_hi_of tape_lo] in *. lia.
 Qed.
 
 Lemma mem_getN_mem_setN_eq :
