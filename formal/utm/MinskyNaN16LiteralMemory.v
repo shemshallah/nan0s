@@ -640,45 +640,67 @@ Proof.
            apply mem_getN_mem_setN_str; auto.
 Qed.
 
+Lemma mem_getN_mem_setN_low_neq :
+  forall tn m a v x,
+    MemP_wfN tn m -> a < tape_lo -> x < tape_lo -> x <> a ->
+    mem_getN tn (mem_setN tn m a v) x = mem_getN tn m x.
+Proof.
+  intros tn m a v x (H1 & H2 & H3 & H4 & H5) Ha Hx Hneq.
+  unfold mem_setN, mem_getN.
+  assert (A1 : (a <? tape_lo) = true) by (apply Nat.ltb_lt; exact Ha).
+  assert (X1 : (x <? tape_lo) = true) by (apply Nat.ltb_lt; exact Hx).
+  rewrite A1, X1.
+  destruct (a <? data_hi) eqn:A2;
+    destruct (a <? code_hi) eqn:A3;
+    destruct (x <? data_hi) eqn:X2;
+    destruct (x <? code_hi) eqn:X3;
+    cbn.
+  all: try reflexivity.
+  all: apply lset_word_neq.
+  all: intro Hidx; apply Hneq.
+  all: try (apply Nat.ltb_lt in A2); try (apply Nat.ltb_ge in A2);
+       try (apply Nat.ltb_lt in A3); try (apply Nat.ltb_ge in A3);
+       try (apply Nat.ltb_lt in X2); try (apply Nat.ltb_ge in X2);
+       try (apply Nat.ltb_lt in X3); try (apply Nat.ltb_ge in X3);
+       unfold code_hi, data_lo, data_hi in *; lia.
+Qed.
+
 Lemma mem_getN_mem_setN_neq :
   forall tn m a v x,
     MemP_wfN tn m -> a < image_len_of tn -> x < image_len_of tn ->
     x <> a ->
     mem_getN tn (mem_setN tn m a v) x = mem_getN tn m x.
 Proof.
-  intros tn m a v x (H1 & H2 & H3 & H4 & H5) Ha Hx Hneq.
-  assert (Hch : code_hi = 99) by reflexivity.
-  assert (Hdl : data_lo = code_hi) by reflexivity.
-  assert (Hdh : data_hi = 1576) by reflexivity.
-  assert (Hpl : pad_lo = data_hi) by reflexivity.
-  assert (Htl : tape_lo = 4096) by reflexivity.
-  assert (Hth : tape_hi_of tn = tape_lo + tn) by reflexivity.
+  intros tn m a v x Hwf Ha Hx Hneq.
   assert (Hsl : str_lo_of tn = tape_hi_of tn) by reflexivity.
-  unfold mem_setN, mem_getN.
-  destruct (a <? tape_lo) eqn:A1;
-    destruct (a <? data_hi) eqn:A2;
-    destruct (a <? code_hi) eqn:A3;
-    destruct (a <? tape_hi_of tn) eqn:A4;
-    destruct (x <? tape_lo) eqn:X1;
-    destruct (x <? data_hi) eqn:X2;
-    destruct (x <? code_hi) eqn:X3;
-    destruct (x <? tape_hi_of tn) eqn:X4;
-    cbn.
-  all: try reflexivity.
-  all: apply lset_word_neq.
-  all: intro Hidx; apply Hneq.
-  all: try (apply Nat.ltb_lt in A1); try (apply Nat.ltb_ge in A1);
-       try (apply Nat.ltb_lt in A2); try (apply Nat.ltb_ge in A2);
-       try (apply Nat.ltb_lt in A3); try (apply Nat.ltb_ge in A3);
-       try (apply Nat.ltb_lt in A4); try (apply Nat.ltb_ge in A4);
-       try (apply Nat.ltb_lt in X1); try (apply Nat.ltb_ge in X1);
-       try (apply Nat.ltb_lt in X2); try (apply Nat.ltb_ge in X2);
-       try (apply Nat.ltb_lt in X3); try (apply Nat.ltb_ge in X3);
-       try (apply Nat.ltb_lt in X4); try (apply Nat.ltb_ge in X4).
-  all: try (rewrite Hch in *); try (rewrite Hdl in *);
-       try (rewrite Hdh in *); try (rewrite Hpl in *);
-       try (rewrite Htl in *); try (rewrite Hth in *);
-       try (rewrite Hsl in *); lia.
+  destruct (a <? tape_lo) eqn:A1.
+  - destruct (x <? tape_lo) eqn:X1.
+    + apply Nat.ltb_lt in A1. apply Nat.ltb_lt in X1.
+      apply mem_getN_mem_setN_low_neq; auto.
+    + unfold mem_setN, mem_getN. rewrite A1, X1.
+      destruct (a <? data_hi); destruct (a <? code_hi);
+        destruct (x <? tape_hi_of tn); cbn; reflexivity.
+  - destruct (x <? tape_lo) eqn:X1.
+    + unfold mem_setN, mem_getN. rewrite A1, X1.
+      destruct (x <? data_hi); destruct (x <? code_hi); cbn; reflexivity.
+    + unfold mem_setN, mem_getN. rewrite A1, X1.
+      destruct (a <? tape_hi_of tn) eqn:A4;
+        destruct (x <? tape_hi_of tn) eqn:X4; cbn.
+      * apply lset_word_neq. intro Hidx. apply Hneq.
+        apply Nat.ltb_ge in A1. apply Nat.ltb_ge in X1.
+        assert (Hx' : x - tape_lo + tape_lo = x) by (apply Nat.sub_add; lia).
+        assert (Ha' : a - tape_lo + tape_lo = a) by (apply Nat.sub_add; lia).
+        rewrite <- Hx', <- Ha', Hidx; reflexivity.
+      * reflexivity.
+      * reflexivity.
+      * rewrite Hsl in *.
+        apply lset_word_neq. intro Hidx. apply Hneq.
+        apply Nat.ltb_ge in A4. apply Nat.ltb_ge in X4.
+        assert (Hx' : x - tape_hi_of tn + tape_hi_of tn = x)
+          by (apply Nat.sub_add; lia).
+        assert (Ha' : a - tape_hi_of tn + tape_hi_of tn = a)
+          by (apply Nat.sub_add; lia).
+        rewrite <- Hx', <- Ha', Hidx; reflexivity.
 Qed.
 
 Lemma mem_getN_high :
