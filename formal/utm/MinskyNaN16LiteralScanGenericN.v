@@ -138,15 +138,5 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma ScanG_regN_of_LN :
-  forall tn L st s j r7 r9 i,
-    i <> 1 -> i <> 4 -> i <> 8 -> i <> 7 -> i <> 9 ->
-    lget_regN (lp_reg (ScanG L st s j r7 r9)) i = lget_regN (lp_reg L) i.
-Proof.
-  intros. unfold ScanG. cbn [lp_reg].
-  repeat rewrite (lget_regN_lset_word_neq _ _ _ i) by lia.
-  reflexivity.
-Qed.
-
 Print Assumptions ScanGInvN_256.
 Print Assumptions ScanG_regN1N.
