@@ -18085,6 +18085,216 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; try_conv_ctor_ref_lvalue: r1=target class type, r2=source lvalue type.
+; Source lvalue address is on the eval stack (W_LVAL=1/2).  When the target
+; has an implicit conversion constructor taking that source by reference,
+; construct a temporary passing the original lvalue address pair so mutations
+; propagate to the source object.  Returns 1 and leaves the temp class rvalue
+; on the stack (W_ETYPE=W_LTYPE=target, W_LVAL=1), or 0 if not applicable.
+try_conv_ctor_ref_lvalue:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CC_TGT
+ST r2,r0,#W_CC_SRC
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[EQ] @tcr_no
+LD r1,r0,#W_CC_TGT
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tcr_no
+LD r1,r0,#W_CC_SRC
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tcr_no
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tcr_no
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @tcr_no
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @tcr_no
+LD r1,r0,#W_CC_TGT
+LD r2,r0,#W_CC_SRC
+CALL @conv_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @tcr_no
+ST r1,r0,#W_CC_SYM
+; selected parameter must be a reference
+CALL @sym_entry
+LD r2,r1,#SY_ARG
+LD r2,r2,3
+ADD r1,r2,r0
+CALL @ty_kind
+MOVI r3,#TY_REF
+CMP r1,r3
+JMP[NE] @tcr_no
+LD r1,r0,#W_CC_TGT
+CALL @check_not_abstract
+; allocate temp object plus a 2-word scratch save area
+LD r1,r0,#W_CC_TGT
+CALL @ty_align
+ST r1,r0,#W_TY_TMP
+LD r1,r0,#W_CC_TGT
+CALL @ty_size
+ST r1,r0,#W_TY_COUNT
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[EQ] @tcr_global
+MOVI r1,0
+ST r1,r0,#W_CC_MODE
+LD r1,r0,#W_LOCALB
+LD r2,r0,#W_TY_TMP
+CALL @px_align_up
+ST r1,r0,#W_CC_BASE
+LD r1,r0,#W_TY_COUNT
+MOVI r2,4
+CALL @px_align_up
+LD r2,r0,#W_CC_BASE
+ADD r1,r1,r2
+ST r1,r0,#W_CC_SCR
+ADDI r1,r1,8
+ST r1,r0,#W_LOCALB
+JMP @tcr_alloc_done
+tcr_global:
+MOVI r1,1
+ST r1,r0,#W_CC_MODE
+LD r1,r0,#W_GLOBP
+LD r2,r0,#W_TY_TMP
+CALL @px_align_up
+ST r1,r0,#W_CC_BASE
+LD r1,r0,#W_TY_COUNT
+MOVI r2,4
+CALL @px_align_up
+LD r2,r0,#W_CC_BASE
+ADD r1,r1,r2
+ST r1,r0,#W_CC_SCR
+ADDI r1,r1,8
+LA r2,#C_GLOBEND
+CMP r1,r2
+JMP[LT] @tcr_groom
+MOVI r1,71
+CALL @p_err
+tcr_groom:
+ST r1,r0,#W_GLOBP
+tcr_alloc_done:
+; normalize source lvalue address to a 2-word pair
+LD r1,r0,#W_LVAL
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @tcr_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+tcr_pair:
+; stash top two address words (high then low) into scratch
+MOVI r1,2
+ST r1,r0,#W_CC_WORDS
+MOVI r1,1
+ST r1,r0,#W_CC_I
+tcr_save_l:
+LD r1,r0,#W_CC_I
+CMPS r1,r0
+JMP[LT] @tcr_saved
+SHL r2,r1,2
+LD r1,r0,#W_CC_SCR
+ADD r1,r1,r2
+LD r2,r0,#W_CC_MODE
+CMP r2,r0
+JMP[NE] @tcr_sv_g
+CALL @px_addr_l
+JMP @tcr_sv_st
+tcr_sv_g:
+CALL @px_addr_g
+tcr_sv_st:
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+LD r1,r0,#W_CC_I
+SUB r1,r1,r13
+ST r1,r0,#W_CC_I
+JMP @tcr_save_l
+tcr_saved:
+; push hidden this pair for the temporary object
+LD r1,r0,#W_CC_BASE
+LD r2,r0,#W_CC_MODE
+CMP r2,r0
+JMP[NE] @tcr_this_g
+CALL @px_addr_l
+JMP @tcr_this_pair
+tcr_this_g:
+CALL @px_addr_g
+tcr_this_pair:
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+; reload source lvalue address pair in order
+ST r0,r0,#W_CC_I
+tcr_load_l:
+LD r1,r0,#W_CC_I
+LD r2,r0,#W_CC_WORDS
+CMP r1,r2
+JMP[GE] @tcr_args_loaded
+SHL r2,r1,2
+LD r1,r0,#W_CC_SCR
+ADD r1,r1,r2
+LD r2,r0,#W_CC_MODE
+CMP r2,r0
+JMP[NE] @tcr_ld_g
+CALL @px_addr_l
+JMP @tcr_ld_ld
+tcr_ld_g:
+CALL @px_addr_g
+tcr_ld_ld:
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LD r1,r0,#W_CC_I
+ADD r1,r1,r13
+ST r1,r0,#W_CC_I
+JMP @tcr_load_l
+tcr_args_loaded:
+LD r2,r0,#W_CC_SYM
+MOVI r3,4
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+; leave temp object address as class rvalue
+LD r1,r0,#W_CC_BASE
+LD r2,r0,#W_CC_MODE
+CMP r2,r0
+JMP[NE] @tcr_ret_g
+CALL @px_addr_l
+JMP @tcr_ret_done
+tcr_ret_g:
+CALL @px_addr_g
+tcr_ret_done:
+LD r1,r0,#W_CC_TGT
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+MOVI r1,1
+ST r1,r0,#W_LVAL
+MOVI r1,1
+JMP @tcr_d
+tcr_no:
+MOVI r1,0
+tcr_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; try_conv_ctor: r1=target class type, r2=source type; source value is on
 ; the eval stack.  Applies an implicit one-argument conversion constructor,
 ; building a temporary object (frame-local inside functions, globals for
@@ -25145,7 +25355,19 @@ ADDI r3,r14,-2
 LD r1,r0,#W_MT_SYM
 ST r1,r3,0
 CALL @p_assign
+; reference-parameter conversion ctor from an lvalue RHS
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[EQ] @pas_oa_no_refconv
+ADDI r3,r14,-4
+LD r1,r3,0
+LD r2,r0,#W_LTYPE
+CALL @try_conv_ctor_ref_lvalue
+CMP r1,r0
+JMP[NE] @pas_oa_after_refconv
+pas_oa_no_refconv:
 CALL @p_emit_rv
+pas_oa_after_refconv:
 ; implicit conversion constructor for class assignment from another type
 ADDI r3,r14,-4
 LD r2,r3,0
@@ -25207,6 +25429,14 @@ LD r1,r0,#W_TY_ID
 CALL @ty_size
 ST r1,r0,#W_TY_TMP
 CALL @p_cond
+; reference-parameter conversion ctor from an lvalue RHS
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[EQ] @pas_struct_no_refconv
+LD r1,r0,#W_TY_ID
+LD r2,r0,#W_LTYPE
+CALL @try_conv_ctor_ref_lvalue
+pas_struct_no_refconv:
 ; implicit conversion constructor when RHS type differs from the class
 LD r1,r0,#W_ETYPE
 LD r2,r0,#W_TY_ID
@@ -28862,9 +29092,25 @@ LD r1,r0,#W_DECLTYPE
 CALL @expect_set
 CALL @p_assign
 CALL @expect_leave
+; conversion ctor with reference parameter from lvalue preserves mutation
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[EQ] @pd_si_norm_rv
+LD r1,r0,#W_DECLTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pd_si_norm_rv
+LD r1,r0,#W_DECLTYPE
+LD r2,r0,#W_LTYPE
+CALL @try_conv_ctor_ref_lvalue
+CMP r1,r0
+JMP[NE] @pd_si_norm_done
+pd_si_norm_rv:
 CALL @p_emit_rv
 LD r1,r0,#W_DECLTYPE
 CALL @px_cast_stack
+pd_si_norm_done:
 LD r1,r0,#W_DECLTYPE
 MOVI r2,0
 MOVI r3,1

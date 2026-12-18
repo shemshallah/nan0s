@@ -877,8 +877,10 @@ for llama.cpp, not for tcc2.
       gated by `ncc_cpp_convctor_gate`, and class-returning functions plus
       return/default-init conversion constructors are gated by
       `ncc_cpp_convret_gate`, rvalue references/move special members are
-      gated by `ncc_cpp_move_gate`, and contextual `std::move` plus
-      rvalue-reference returns are gated by `ncc_cpp_move2_gate`.
+      gated by `ncc_cpp_move_gate`, contextual `std::move` plus
+      rvalue-reference returns are gated by `ncc_cpp_move2_gate`, and
+      conversion-constructor reference mutation propagation is gated by
+      `ncc_cpp_convref_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1981,6 +1983,14 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       prvalue value-category tracking and general conversion-aware overload
       ranking remain (`std::move` intrinsic and rvalue-ref returns landed in
       the next item); gated by `ncc_cpp_move_gate` (native x86-64).
+- [x] C++ conversion-constructor reference mutation propagation:
+      `try_conv_ctor_ref_lvalue` constructs temporaries with the original
+      lvalue address pair when the selected conversion constructor takes a
+      reference parameter, so non-const mutations propagate back to the
+      source in local copy-initialization and class assignment (implicit
+      copy and user operator=); limits: mutation propagation in function/
+      method arguments, aggregate array elements and file-scope initializers
+      remains; gated by `ncc_cpp_convref_gate` (native x86-64).
 - [x] C++ std::move and rvalue-reference returns: contextual `std::move(x)`
       intrinsic recognized without general namespace support produces an
       xvalue reference through the reference-cast path; rvalue-reference
@@ -2086,5 +2096,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, the `std::type_info` API, remaining conversion-constructor
-      contexts (non-const reference mutation propagation, temporary cleanup,
-      overload ranking), templates, STL subset and the conformance suite.
+      contexts (reference mutation in call/aggregate/global conversions,
+      temporary cleanup, overload ranking), templates, STL subset and the
+      conformance suite.

@@ -202,11 +202,16 @@ order for the rest of the P1 C++17 track.
   constructors are excluded from flat-aggregate brace elision, and nested
   per-element braced initializers (`T arr[2] = {{args}, ...};`, local and
   global) call the matching user constructor (default empty braces,
-  one-argument or multi-argument).  `explicit` constructors still work in
-  direct initialization and fail implicit conversions and nested copy-list
-  initialization with `!C005D`.  Limits: non-const reference mutation
-  propagation to the original lvalue, temporary destructor cleanup, chained
-  conversions and conversion-aware overload ranking remain.
+  one-argument or multi-argument).  When a conversion constructor takes a
+  reference parameter and the source expression is an lvalue, the temporary
+  is constructed with the original lvalue address pair so non-const
+  mutations propagate back (local copy-initialization and class assignment,
+  including user `operator=`).  `explicit` constructors still work in direct
+  initialization and fail implicit conversions and nested copy-list
+  initialization with `!C005D`.  Limits: reference mutation propagation
+  through conversion constructors in function/method arguments, aggregate
+  array elements and file-scope initializers, temporary destructor cleanup,
+  chained conversions and conversion-aware overload ranking remain.
 
 - **Rvalue references and move special members**
   (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct
@@ -410,8 +415,8 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
    (`std::type_info` API) and the remaining conversion-constructor contexts
-   (non-const reference mutation propagation, temporary cleanup, overload
-   ranking).
+   (reference mutation in call/aggregate/global conversions, temporary
+   cleanup, overload ranking).
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
