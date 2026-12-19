@@ -192,8 +192,9 @@ order for the rest of the P1 C++17 track.
   local/global reference initialization, free-function and method reference
   arguments, reference-returning functions/methods, constructor reference
   members and value conversions; method reference parameters reparse and bind
-  address pairs for ordinary scalar lvalues as well.  Limits: ranking among
-  multiple user-defined conversion sequences and conversions inside arbitrary
+  address pairs for ordinary scalar lvalues as well.  Limits: ambiguity
+  diagnostics for tied user-defined conversion sequences,
+  conversion-constructor sequence ranking, and conversions inside arbitrary
   expression operators remain.
 
 - **Conversion constructors** (`tools/ncc_cpp_convctor_gate.sh`): implicit
@@ -238,9 +239,23 @@ order for the rest of the P1 C++17 track.
   candidates therefore beat user-defined conversion-constructor candidates
   independent of declaration order, exact `double`/`int` overloads select the
   exact match, and reference identity binding outranks scalar conversion
-  candidates.  Limits: ranking among multiple user-defined conversion
-  sequences, finer promotion/narrowing sub-ranks and ambiguity diagnostics
-  remain.
+  candidates.  Limits: conversion-operator sequence ranking landed in the
+  next item; conversion-constructor sequence ranking, finer
+  promotion/narrowing sub-ranks and ambiguity diagnostics remain.
+
+- **Conversion-operator overload ranking**
+  (`tools/ncc_cpp_convrank_gate.sh`): `ty_match_score` calls
+  `ty_convop_score` for class arguments to rank implicit conversion-operator
+  sequences below standard conversions (30 exact result match, 20 same-ABI
+  family conversion, 10 scalar standard conversion) across value- and
+  reference-returning builtin conversion operators.  Free-function and
+  method overload selection therefore prefers an operator whose result needs
+  no further conversion (for example `operator int()` with `int` versus
+  `double` parameters), exact class-parameter matches outrank
+  conversion-operator candidates, and selection is independent of
+  declaration order.  Limits: ambiguity diagnostics for ties,
+  conversion-constructor sequence ranking and conversions in arbitrary
+  expression operators remain.
 
 - **Rvalue references and move special members**
   (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct
@@ -275,8 +290,8 @@ order for the rest of the P1 C++17 track.
   (`int(x)`, `double(x)`, `unsigned long(x)`) and typedef scalar/pointer
   names with parenthesized operands, support nested casts and empty parens
   value-initialization, and reuse the scalar cast path.  Limits: general
-  `<utility>`/namespace support and general user-defined conversion overload
-  ranking remain.
+  `<utility>`/namespace support, conversion-constructor sequence ranking and
+  ambiguity diagnostics remain.
 
 - **Class-returning functions and return/default-init conversions**
   (`tools/ncc_cpp_convret_gate.sh`): file-scope class-returning
@@ -375,8 +390,9 @@ order for the rest of the P1 C++17 track.
   constant default member initializers (`int x = 5;`), and braced
   list-initialization (`P p{7}`, `P p = {7}`, `S s{1,2}`, `int x{5}`)
   are supported.  Overloads resolve by explicit argument types as well as
-  arity for constructors, methods and free functions (exact and same-ABI
-  conversions; user-defined conversions are not ranked).  All of these are gated by
+  arity for constructors, methods and free functions (exact, same-ABI,
+  scalar standard and conversion-operator sequences are ranked;
+  conversion-constructor sequence ranking remains).  All of these are gated by
   `tools/ncc_cpp_ctor_gate.sh` and `tools/ncc_cpp_iso_gate.sh` (oracle +
   native x86-64).
 
@@ -461,8 +477,8 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
-   (`std::type_info` API), temporary destructor cleanup and user-defined
-   conversion overload ranking.
+   (`std::type_info` API), temporary destructor cleanup and
+   conversion-constructor overload ranking/ambiguity diagnostics.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

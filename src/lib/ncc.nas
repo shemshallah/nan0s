@@ -1554,6 +1554,12 @@
 .equ W_CV_I         0xF0FEC  ; conversion-operator candidate type id
 .equ W_CV_SCAN      0xF0FED  ; conversion-operator declaring class scan result
 .equ W_CV_RTY       0xF0FEE  ; conversion-operator reference result type temp
+.equ W_CVQ_TGT      0xF0FEF  ; conversion-operator ranking target type
+.equ W_CVQ_SRC      0xF0FF0  ; conversion-operator ranking source class type
+.equ W_CVQ_BEST     0xF0FF1  ; conversion-operator ranking best user score
+.equ W_CVQ_SYM      0xF0FF2  ; conversion-operator ranking selected symbol
+.equ W_CVQ_I        0xF0FF3  ; conversion-operator ranking candidate type id
+.equ W_CVQ_RTY      0xF0FF4  ; conversion-operator ranking candidate ref type
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1626,6 +1632,7 @@
 .equ NCC_CDSNAP0 2096200    ; ctor mem-initializer list-start snapshot
 .equ NCC_CDSNAP  2096400    ; ctor base-initializer snapshots (16 x 200 words)
 .equ NCC_BSEEN   2099700    ; ctor explicit-base-index seen flags (16 words)
+.equ NCC_CVQSAVE 2099800    ; saved token around conversion-operator ranking
 .equ NCC_BASEPTR  2600000    ; per-type base record header pointer table
 .equ NCC_BTMP     2604300    ; temporary direct base list (16 x 4 words)
 .equ NCC_BASEARENA 2605000   ; persistent base records arena
@@ -16839,12 +16846,22 @@ tms_generic:
 LD r1,r0,#W_CTL_PK
 CALL @kind_is_arith
 CMP r1,r0
-JMP[EQ] @tms_fail
+JMP[EQ] @tms_try_user
 LD r1,r0,#W_CTL_AK
 CALL @kind_is_arith
 CMP r1,r0
-JMP[EQ] @tms_fail
+JMP[EQ] @tms_try_user
 JMP @tms_conv40
+tms_try_user:
+; class source argument: rank implicit conversion-operator sequences
+LD r1,r0,#W_CTL_AK
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tms_fail
+LD r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_PAR
+CALL @ty_convop_score
+JMP @tms_d
 tms_exact:
 MOVI r1,100
 JMP @tms_d
@@ -16890,6 +16907,150 @@ MOVI r1,0
 RET
 kia_y:
 MOVI r1,1
+RET
+
+; ty_convop_score: r1=source class type, r2=target parameter type -> best
+; implicit conversion-operator sequence score (100 exact-result rank -> 30,
+; same-ABI family -> 20, scalar standard conversion -> 10) or -1.  Read-only:
+; saves/restores the parser token around synthesized cv<type> lookups.
+ty_convop_score:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CVQ_SRC
+ST r2,r0,#W_CVQ_TGT
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ST r1,r0,#W_CVQ_SYM
+ST r1,r0,#W_CVQ_BEST
+LA r1,#NCC_CVQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+; exact conversion operator returning the target type
+LD r1,r0,#W_CVQ_TGT
+CALL @conv_tok_set
+LD r1,r0,#W_CVQ_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @tcqs_scan
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @tcqs_scan
+MOVI r1,30
+ST r1,r0,#W_CVQ_BEST
+JMP @tcqs_restore
+tcqs_scan:
+MOVI r1,2
+ST r1,r0,#W_CVQ_I
+tcqs_l:
+LD r1,r0,#W_CVQ_I
+MOVI r2,15
+CMPS r1,r2
+JMP[GE] @tcqs_rstart
+; value-returning builtin conversion operator
+LD r1,r0,#W_CVQ_I
+CALL @conv_tok_set
+LD r1,r0,#W_CVQ_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @tcqs_try_ref
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @tcqs_try_ref
+LD r1,r0,#W_CVQ_I
+LD r2,r0,#W_CVQ_TGT
+CALL @ty_match_score
+CMPS r1,r0
+JMP[LT] @tcqs_try_ref
+CALL @tcqs_map
+LD r2,r0,#W_CVQ_BEST
+CMPS r1,r2
+JMP[LE] @tcqs_try_ref
+ST r1,r0,#W_CVQ_BEST
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_CVQ_SYM
+tcqs_try_ref:
+; reference-returning builtin conversion operator
+LD r1,r0,#W_CVQ_I
+CALL @ty_ref
+ST r1,r0,#W_CVQ_RTY
+LD r1,r0,#W_CVQ_RTY
+CALL @conv_tok_set
+LD r1,r0,#W_CVQ_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @tcqs_next
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @tcqs_next
+LD r1,r0,#W_CVQ_I
+LD r2,r0,#W_CVQ_TGT
+CALL @ty_match_score
+CMPS r1,r0
+JMP[LT] @tcqs_next
+CALL @tcqs_map
+SUB r1,r1,r13
+LD r2,r0,#W_CVQ_BEST
+CMPS r1,r2
+JMP[LE] @tcqs_next
+ST r1,r0,#W_CVQ_BEST
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_CVQ_SYM
+tcqs_next:
+LD r1,r0,#W_CVQ_I
+ADD r1,r1,r13
+ST r1,r0,#W_CVQ_I
+JMP @tcqs_l
+tcqs_rstart:
+; second pass skipped: reference candidates are considered per type above
+tcqs_restore:
+LA r1,#W_TKA
+LA r2,#NCC_CVQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_CVQ_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @tcqs_found
+LD r1,r0,#W_CVQ_BEST
+JMP @tcqs_d
+tcqs_found:
+LD r1,r0,#W_CVQ_BEST
+tcqs_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; tcqs_map: map a standard-conversion score to a user-conversion score
+tcqs_map:
+MOVI r2,100
+CMP r1,r2
+JMP[EQ] @tcqm_30
+MOVI r2,50
+CMP r1,r2
+JMP[EQ] @tcqm_20
+MOVI r1,10
+RET
+tcqm_30:
+MOVI r1,30
+RET
+tcqm_20:
+MOVI r1,20
 RET
 
 ; sym_ctor_lookup_typed: r1=class type, r2=kind(0 ctor,1 dtor),

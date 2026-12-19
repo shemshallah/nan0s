@@ -890,8 +890,9 @@ for llama.cpp, not for tcc2.
       gated by `ncc_cpp_overload_gate`, scalar/typedef functional casts are
       gated by `ncc_cpp_fcast_gate`, conversion-operator result chaining is
       gated by `ncc_cpp_convchain_gate`, conversion operators to class types
-      are gated by `ncc_cpp_convclass_gate`, and reference conversion-operator
-      binding is gated by `ncc_cpp_convrefop_gate`.
+      are gated by `ncc_cpp_convclass_gate`, reference conversion-operator
+      binding is gated by `ncc_cpp_convrefop_gate`, and conversion-operator
+      overload ranking is gated by `ncc_cpp_convrank_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1962,8 +1963,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       requested target in local initialization, assignment, call arguments
       and return conversions; limits: class/reference conversion operators
       and ranking among multiple user-defined conversion sequences remain
-      (class conversion operators landed in the next item); gated by
-      `ncc_cpp_convchain_gate` (native x86-64).
+      (landed in later items); gated by `ncc_cpp_convchain_gate`
+      (native x86-64).
 - [x] C++ conversion operators to class types: `try_user_conv_op` accepts
       class/union target kinds, looks up exact `cv<target>` conversion
       operators and exposes the class-returning operator call result as a
@@ -1980,7 +1981,20 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       conversions invoke matching `operator T&()` operators, while method
       reference parameter reparsing now binds address pairs for ordinary
       scalar lvalues; limits: multiple user-defined conversion sequence
-      ranking remains; gated by `ncc_cpp_convrefop_gate` (native x86-64).
+      ranking remains (landed in the next item); gated by
+      `ncc_cpp_convrefop_gate` (native x86-64).
+- [x] C++ conversion-operator overload ranking: `ty_convop_score` gives
+      class arguments implicit conversion-operator sequence scores below
+      standard conversions (30 exact result match, 20 same-ABI family, 10
+      scalar standard) across value- and reference-returning builtin
+      conversion operators, used by free-function and method overload
+      selection so an operator needing no further conversion wins over one
+      needing a standard conversion, exact class-parameter matches stay
+      above conversion-operator candidates, and selection is declaration
+      order independent; limits: ambiguity diagnostics for ties,
+      conversion-constructor sequence ranking and conversions in arbitrary
+      expression operators remain; gated by `ncc_cpp_convrank_gate`
+      (native x86-64).
 - [x] C++ implicit conversion constructors: one-argument `T(S)` constructors
       convert scalar/pointer/double sources in local/global
       copy-initialization, class assignment (implicit aggregate copy and user
@@ -1990,7 +2004,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parse; `explicit` constructors allow direct initialization but fail
       implicit conversions with `!C005D`; limits: reference parameters,
       brace copy-list elements, method argument conversion, temporary
-      destructor cleanup and user-defined conversion overload ranking
+      destructor cleanup and conversion-constructor overload ranking
       remain; gated by `ncc_cpp_convctor_gate` (native x86-64).
 - [x] C++ conversion-constructor reference parameters and method arguments:
       conversion constructors with one reference parameter bind the converted
@@ -2017,11 +2031,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       overloaded `operator=` lookup trial-parses RHS type to select copy/move
       assignment (including chained assignment); implicit aggregate
       assignment handles rvalue-ref values; limits: general
-      `<utility>`/namespace support and general user-defined conversion
-      overload ranking remain (`std::move`/`std::forward` intrinsics,
-      rvalue-ref returns, ref-qualified members, class prvalue tracking and
-      scalar standard-conversion overload ranking landed in later items);
-      gated by `ncc_cpp_move_gate` (native x86-64).
+      `<utility>`/namespace support, conversion-constructor overload ranking
+      and ambiguity diagnostics remain (`std::move`/`std::forward`
+      intrinsics, rvalue-ref returns, ref-qualified members, class prvalue
+      tracking, scalar standard-conversion and conversion-operator overload
+      ranking landed in later items); gated by `ncc_cpp_move_gate`
+      (native x86-64).
 - [x] C++ class prvalue value-category tracking: parse class functional-cast
       temporaries `C(args)` (constructing in the current frame or global arena,
       including nested casts), mark by-value class returns and temporaries as
@@ -2063,9 +2078,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       method and constructor overload selection, choosing standard scalar
       conversion candidates over user-defined conversion-constructor
       candidates independent of declaration order and exact overloads over
-      convertible ones; limits: user-defined conversion sequence ranking,
-      finer promotion/narrowing sub-ranks and ambiguity diagnostics remain;
-      gated by `ncc_cpp_overload_gate` (native x86-64).
+      convertible ones; limits: conversion-operator sequence ranking landed
+      in a later item, while conversion-constructor sequence ranking, finer
+      promotion/narrowing sub-ranks and ambiguity diagnostics remain; gated
+      by `ncc_cpp_overload_gate` (native x86-64).
 - [x] C++ conversion-constructor reference mutation propagation:
       `try_conv_ctor_ref_lvalue` constructs temporaries with the original
       lvalue address pair when the selected conversion constructor takes a
@@ -2178,5 +2194,5 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, the `std::type_info` API, temporary destructor cleanup,
-      user-defined conversion overload ranking, templates, STL subset and the
-      conformance suite.
+      conversion-constructor overload ranking and ambiguity diagnostics,
+      templates, STL subset and the conformance suite.
