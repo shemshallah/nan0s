@@ -912,3 +912,105 @@ Qed.
 
 Print Assumptions ScanG9_eq_ScanG_succN.
 Print Assumptions ScanG9_stepN.
+
+(** ** Run identities *)
+
+Lemma ScanG_run_nine_mismatchN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 <> st ->
+    lp_runN tn 9 (ScanG L st s j r7 r9) = ScanG9N tn L st s j r7 r9.
+Proof.
+  intros tn L st s j r7 r9 H Hne.
+  rewrite (lp_run_succN tn 8 (ScanG L st s j r7 r9) (ScanG_halted L st s j r7 r9)).
+  rewrite (ScanG1_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 7 (ScanG1 L st s j r7 r9) (ScanG1_halted L st s j r7 r9)).
+  rewrite (ScanG2_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 6 (ScanG2 L st s j r7 r9) (ScanG2_halted L st s j r7 r9)).
+  rewrite (ScanG3_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 5 (ScanG3 L st s j r7 r9) (ScanG3_halted L st s j r7 r9)).
+  rewrite (ScanG4_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 4 (ScanG4 L st s j r7 r9) (ScanG4_halted L st s j r7 r9)).
+  rewrite (ScanG5_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 3 (ScanG5N tn L st s j r7 r9) (ScanG5_haltedN tn L st s j r7 r9)).
+  rewrite (ScanG6_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 2 (ScanG6N tn L st s j r7 r9) (ScanG6_haltedN tn L st s j r7 r9)).
+  rewrite (ScanG7_stepN tn L st s j r7 r9 H Hne).
+  rewrite (lp_run_succN tn 1 (ScanG7N tn L st s j r7 r9) (ScanG7_haltedN tn L st s j r7 r9)).
+  rewrite (ScanG8_stepN tn L st s j r7 r9 H Hne).
+  rewrite (lp_run_succN tn 0 (ScanG8N tn L st s j r7 r9) (ScanG8_haltedN tn L st s j r7 r9)).
+  rewrite (ScanG9_stepN tn L st s j r7 r9 H Hne).
+  reflexivity.
+Qed.
+
+Lemma ScanG1_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lp_runN tn 1 (ScanG L st s j r7 r9) = ScanG1 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (ScanG L st s j r7 r9) (ScanG_halted L st s j r7 r9)).
+  apply (ScanG1_stepN tn L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG2_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lp_runN tn 1 (ScanG1 L st s j r7 r9) = ScanG2 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (ScanG1 L st s j r7 r9) (ScanG1_halted L st s j r7 r9)).
+  apply (ScanG2_stepN tn L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG3_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lp_runN tn 1 (ScanG2 L st s j r7 r9) = ScanG3 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (ScanG2 L st s j r7 r9) (ScanG2_halted L st s j r7 r9)).
+  apply (ScanG3_stepN tn L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG4_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lp_runN tn 1 (ScanG3 L st s j r7 r9) = ScanG4 L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (ScanG3 L st s j r7 r9) (ScanG3_halted L st s j r7 r9)).
+  apply (ScanG4_stepN tn L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG5_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lp_runN tn 1 (ScanG4 L st s j r7 r9) = ScanG5N tn L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (ScanG4 L st s j r7 r9) (ScanG4_halted L st s j r7 r9)).
+  apply (ScanG5_stepN tn L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG6_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lp_runN tn 1 (ScanG5N tn L st s j r7 r9) = ScanG6N tn L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (ScanG5N tn L st s j r7 r9) (ScanG5_haltedN tn L st s j r7 r9)).
+  apply (ScanG6_stepN tn L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG7_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 <> st ->
+    lp_runN tn 1 (ScanG6N tn L st s j r7 r9) = ScanG7N tn L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (ScanG6N tn L st s j r7 r9) (ScanG6_haltedN tn L st s j r7 r9)).
+  apply (ScanG7_stepN tn L st s j r7 r9 H H0).
+Qed.
+
+Lemma ScanG8_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 <> st ->
+    lp_runN tn 1 (ScanG7N tn L st s j r7 r9) = ScanG8N tn L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (ScanG7N tn L st s j r7 r9) (ScanG7_haltedN tn L st s j r7 r9)).
+  apply (ScanG8_stepN tn L st s j r7 r9 H H0).
+Qed.
+
+Lemma ScanG9_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 <> st ->
+    lp_runN tn 1 (ScanG8N tn L st s j r7 r9) = ScanG9N tn L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (ScanG8N tn L st s j r7 r9) (ScanG8_haltedN tn L st s j r7 r9)).
+  apply (ScanG9_stepN tn L st s j r7 r9 H H0).
+Qed.
+
+Print Assumptions ScanG_run_nine_mismatchN.
