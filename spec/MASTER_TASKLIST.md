@@ -884,9 +884,10 @@ for llama.cpp, not for tcc2.
       `ncc_cpp_refqual_gate`, class prvalue value-category tracking and
       functional-cast temporaries are gated by `ncc_cpp_prvalue_gate`,
       conversion-constructor reference mutation propagation is gated by
-      `ncc_cpp_convref_gate`, and conversion-constructor mutation propagation
+      `ncc_cpp_convref_gate`, conversion-constructor mutation propagation
       across call/aggregate/global/return contexts is gated by
-      `ncc_cpp_convmut_gate`.
+      `ncc_cpp_convmut_gate`, and scalar standard-conversion overload ranking
+      is gated by `ncc_cpp_overload_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1958,8 +1959,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parse; `explicit` constructors allow direct initialization but fail
       implicit conversions with `!C005D`; limits: reference parameters,
       brace copy-list elements, method argument conversion, temporary
-      destructor cleanup and overload ranking remain; gated by
-      `ncc_cpp_convctor_gate` (native x86-64).
+      destructor cleanup and user-defined conversion overload ranking
+      remain; gated by `ncc_cpp_convctor_gate` (native x86-64).
 - [x] C++ conversion-constructor reference parameters and method arguments:
       conversion constructors with one reference parameter bind the converted
       source value through temporary scratch storage; method-call arguments
@@ -1985,10 +1986,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       overloaded `operator=` lookup trial-parses RHS type to select copy/move
       assignment (including chained assignment); implicit aggregate
       assignment handles rvalue-ref values; limits: general
-      `<utility>`/namespace support and general conversion-aware overload
-      ranking remain (`std::move`/`std::forward` intrinsics, rvalue-ref
-      returns, ref-qualified members and class prvalue tracking landed in
-      later items); gated by `ncc_cpp_move_gate` (native x86-64).
+      `<utility>`/namespace support and general user-defined conversion
+      overload ranking remain (`std::move`/`std::forward` intrinsics,
+      rvalue-ref returns, ref-qualified members, class prvalue tracking and
+      scalar standard-conversion overload ranking landed in later items);
+      gated by `ncc_cpp_move_gate` (native x86-64).
 - [x] C++ class prvalue value-category tracking: parse class functional-cast
       temporaries `C(args)` (constructing in the current frame or global arena,
       including nested casts), mark by-value class returns and temporaries as
@@ -2019,6 +2021,16 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       aggregate member and nested braced initializers, file-scope dynamic
       initializers, out-of-line static data member initializers and return
       conversions; gated by `ncc_cpp_convmut_gate` (native x86-64).
+- [x] C++ scalar standard-conversion overload ranking: `ty_match_score`
+      ranks exact matches (100) above same-ABI family conversions (50) above
+      scalar arithmetic standard conversions (40: integer, long long,
+      float/double, bool, enum) and applies the scores in free-function,
+      method and constructor overload selection, choosing standard scalar
+      conversion candidates over user-defined conversion-constructor
+      candidates independent of declaration order and exact overloads over
+      convertible ones; limits: user-defined conversion sequence ranking,
+      finer promotion/narrowing sub-ranks and ambiguity diagnostics remain;
+      gated by `ncc_cpp_overload_gate` (native x86-64).
 - [x] C++ conversion-constructor reference mutation propagation:
       `try_conv_ctor_ref_lvalue` constructs temporaries with the original
       lvalue address pair when the selected conversion constructor takes a
@@ -2130,6 +2142,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
-      inheritance, the `std::type_info` API, remaining conversion-constructor
-      contexts (temporary cleanup, overload ranking), templates, STL subset
-      and the conformance suite.
+      inheritance, the `std::type_info` API, temporary destructor cleanup,
+      user-defined conversion overload ranking, templates, STL subset and the
+      conformance suite.

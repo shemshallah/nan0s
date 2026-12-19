@@ -213,8 +213,20 @@ order for the rest of the P1 C++17 track.
   return-statement conversions (`tools/ncc_cpp_convmut_gate.sh`).
   `explicit` constructors still work in direct initialization and fail
   implicit conversions and nested copy-list initialization with `!C005D`.
-  Limits: temporary destructor cleanup, chained conversions and
-  conversion-aware overload ranking remain.
+  Limits: temporary destructor cleanup and chained conversions remain.
+
+- **Scalar standard-conversion overload ranking**
+  (`tools/ncc_cpp_overload_gate.sh`): `ty_match_score` ranks overload
+  candidates with exact matches (100) above same-ABI family conversions (50)
+  above scalar arithmetic standard conversions (40, covering integer, long
+  long, float/double, bool and enum kinds), and applies this ranking in
+  free-function, method and constructor lookup.  Standard conversion
+  candidates therefore beat user-defined conversion-constructor candidates
+  independent of declaration order, exact `double`/`int` overloads select the
+  exact match, and reference identity binding outranks scalar conversion
+  candidates.  Limits: ranking among multiple user-defined conversion
+  sequences, finer promotion/narrowing sub-ranks and ambiguity diagnostics
+  remain.
 
 - **Rvalue references and move special members**
   (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct
@@ -246,8 +258,8 @@ order for the rest of the P1 C++17 track.
   arrow/deref/subscript/named rvalue-reference expressions lvalues, and uses
   that category for ref-qualified overload selection.  Limits: general
   `<utility>`/namespace support, functional casts cover class constructor
-  temporaries rather than scalar casts, and general conversion-aware overload
-  ranking remain.
+  temporaries rather than scalar casts, and general user-defined conversion
+  overload ranking remain.
 
 - **Class-returning functions and return/default-init conversions**
   (`tools/ncc_cpp_convret_gate.sh`): file-scope class-returning
@@ -432,9 +444,8 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
-   (`std::type_info` API) and the remaining conversion-constructor contexts
-   (reference mutation in call/aggregate/global conversions, temporary
-   cleanup, overload ranking).
+   (`std::type_info` API), temporary destructor cleanup and user-defined
+   conversion overload ranking.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

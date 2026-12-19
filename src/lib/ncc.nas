@@ -16654,18 +16654,16 @@ LD r15,r14,0
 RET
 
 ; ---- typed constructor overload resolution --------------------------
-; ty_match_score: r1=arg type, r2=param type -> r1=score (2 exact, 1 conv,
-; -1 incompatible).  No conversion IR is emitted here, so only same-ABI
-; conversions are accepted as score 1.
+; ty_match_score: r1=arg type, r2=param type -> r1=score (higher is
+; better: 100 exact, 50 same-ABI family conversion, 40 scalar standard
+; conversion, -1 incompatible).  No conversion IR is emitted here.
 ty_match_score:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_CTL_ARG
 ST r2,r0,#W_CTL_PAR
 CMP r1,r2
-JMP[NE] @tms_notexact
-MOVI r1,2
-JMP @tms_d
+JMP[EQ] @tms_exact
 tms_notexact:
 LD r1,r0,#W_CTL_PAR
 CALL @ty_kind
@@ -16686,7 +16684,7 @@ ST r1,r0,#W_CTL_TMP
 LD r1,r0,#W_CTL_ARG
 LD r2,r0,#W_CTL_TMP
 CMP r1,r2
-JMP[EQ] @tms_two
+JMP[EQ] @tms_exact
 LD r1,r0,#W_CTL_ARG
 CALL @ty_kind
 MOVI r2,#TY_REF
@@ -16700,7 +16698,7 @@ LD r1,r0,#W_CTL_ARG
 CALL @ty_base
 LD r2,r0,#W_CTL_TMP
 CMP r1,r2
-JMP[EQ] @tms_two
+JMP[EQ] @tms_exact
 JMP @tms_fail
 tms_notref:
 LD r1,r0,#W_CTL_ARG
@@ -16722,13 +16720,13 @@ LD r1,r0,#W_CTL_ARG
 CALL @ty_size
 MOVI r2,4
 CMP r1,r2
-JMP[GT] @tms_fail
+JMP[GT] @tms_pk_notint
 LD r1,r0,#W_CTL_PAR
 CALL @ty_size
 MOVI r2,4
 CMP r1,r2
-JMP[GT] @tms_fail
-JMP @tms_one
+JMP[GT] @tms_pk_notint
+JMP @tms_conv50
 tms_pk_notint:
 ; pointer to pointer (same 64-bit pair ABI)
 LD r1,r0,#W_CTL_PK
@@ -16738,24 +16736,41 @@ JMP[NE] @tms_pk_notptr
 LD r1,r0,#W_CTL_AK
 MOVI r2,#TY_PTR
 CMP r1,r2
-JMP[NE] @tms_fail
-JMP @tms_one
+JMP[NE] @tms_pk_notptr
+JMP @tms_conv50
 tms_pk_notptr:
 ; 64-bit long long signedness variants (exact was handled above)
 LD r1,r0,#W_CTL_PK
 MOVI r2,#TY_LL
 CMP r1,r2
-JMP[NE] @tms_fail
+JMP[NE] @tms_generic
 LD r1,r0,#W_CTL_AK
 MOVI r2,#TY_LL
 CMP r1,r2
-JMP[NE] @tms_fail
-JMP @tms_one
-tms_two:
-MOVI r1,2
+JMP[NE] @tms_generic
+JMP @tms_conv50
+tms_generic:
+; scalar arithmetic standard conversions (integer/floating/bool/enum)
+LD r1,r0,#W_CTL_PK
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @tms_fail
+LD r1,r0,#W_CTL_AK
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @tms_fail
+JMP @tms_conv40
+tms_exact:
+MOVI r1,100
+JMP @tms_d
+tms_conv50:
+MOVI r1,50
+JMP @tms_d
+tms_conv40:
+MOVI r1,40
 JMP @tms_d
 tms_one:
-MOVI r1,1
+MOVI r1,40
 JMP @tms_d
 tms_fail:
 MOVI r1,0xFFFF
@@ -16764,6 +16779,32 @@ ADDI r1,r1,-1
 tms_d:
 SUB r14,r14,r13
 LD r15,r14,0
+RET
+
+; kind_is_arith: r1=type kind -> 1 for arithmetic/bool/enum kind
+kind_is_arith:
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @kia_y
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @kia_y
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[EQ] @kia_y
+MOVI r2,#TY_DOUBLE
+CMP r1,r2
+JMP[EQ] @kia_y
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @kia_y
+MOVI r2,#TY_ENUM
+CMP r1,r2
+JMP[EQ] @kia_y
+MOVI r1,0
+RET
+kia_y:
+MOVI r1,1
 RET
 
 ; sym_ctor_lookup_typed: r1=class type, r2=kind(0 ctor,1 dtor),
