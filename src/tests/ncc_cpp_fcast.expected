@@ -1,0 +1,7 @@
+cast 3 -2 7 3
+nested 3
+ll 1
+alias 3 0 0
+narrow 65 255 123
+ptr 9
+ul 70000

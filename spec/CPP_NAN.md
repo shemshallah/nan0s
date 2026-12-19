@@ -256,10 +256,13 @@ order for the rest of the P1 C++17 track.
   marks by-value class returns and functional-cast temporaries (`C(args)`)
   as rvalues, propagates rvalue category to members (xvalues) while keeping
   arrow/deref/subscript/named rvalue-reference expressions lvalues, and uses
-  that category for ref-qualified overload selection.  Limits: general
-  `<utility>`/namespace support, functional casts cover class constructor
-  temporaries rather than scalar casts, and general user-defined conversion
-  overload ranking remain.
+  that category for ref-qualified overload selection.  Scalar/typedef
+  functional casts (`tools/ncc_cpp_fcast_gate.sh`) parse builtin type names
+  (`int(x)`, `double(x)`, `unsigned long(x)`) and typedef scalar/pointer
+  names with parenthesized operands, support nested casts and empty parens
+  value-initialization, and reuse the scalar cast path.  Limits: general
+  `<utility>`/namespace support and general user-defined conversion overload
+  ranking remain.
 
 - **Class-returning functions and return/default-init conversions**
   (`tools/ncc_cpp_convret_gate.sh`): file-scope class-returning

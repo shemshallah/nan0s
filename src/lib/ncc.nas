@@ -14149,7 +14149,7 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[EQ] @pp_fcast
-JMP @pp_call_bad
+JMP @pp_scalar_fcast_ident
 pp_call_chk_method:
 ; 2. bare method call inside a method: m(args) means this->m(args)
 LD r1,r0,#W_CURTHIS
@@ -14207,6 +14207,10 @@ ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
 JMP @pp_call_args
+pp_scalar_fcast_ident:
+CALL @p_adv
+CALL @p_scalar_fcast_body
+JMP @pp_done
 pp_call_bad:
 MOVI r1,8
 CALL @p_err
@@ -14308,6 +14312,68 @@ MOVI r1,1
 ST r1,r0,#W_LVAL
 ST r1,r0,#W_RVAL
 JMP @pp_done
+; p_scalar_fcast_body: W_FCT_TY is a non-class cast target type and the
+; current token is '('; parse the operand, cast to the target and expose a
+; scalar prvalue result (or zero-value words for empty parens).
+p_scalar_fcast_body:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+MOVI r1,#P_RPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @psfb_empty
+; save target type across operand parsing (nested casts clobber W_FCT_TY)
+LD r1,r0,#W_FCT_TY
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_assign
+CALL @p_emit_rv
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_FCT_TY
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LD r1,r0,#W_FCT_TY
+CALL @px_cast_stack
+LD r1,r0,#W_FCT_TY
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ST r0,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+MOVI r1,1
+ST r1,r0,#W_RVAL
+JMP @psfb_d
+psfb_empty:
+CALL @p_adv
+LD r1,r0,#W_FCT_TY
+CALL @mt_words
+ST r1,r0,#W_TY_COUNT
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LD r1,r0,#W_TY_COUNT
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @psfb_zero_done
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+psfb_zero_done:
+LD r1,r0,#W_FCT_TY
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ST r0,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+MOVI r1,1
+ST r1,r0,#W_RVAL
+psfb_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
 pp_call_args:
 ; save parser/IR state per call depth so a wrong overload can be reparsed
 LD r1,r0,#W_CALL_DEPTH
@@ -15969,7 +16035,16 @@ JMP[EQ] @pu_dynamic_cast
 MOVI r2,#KW_NEW
 CMP r1,r2
 JMP[EQ] @pu_new
-JMP @pu_post
+; scalar/typedef type functional cast: int(expr), unsigned long(expr), ...
+LD r1,r0,#W_TKA+1
+CALL @kw_is_type
+CMP r1,r0
+JMP[EQ] @pu_post
+CALL @p_typespec
+ST r1,r0,#W_FCT_TY
+CALL @p_scalar_fcast_body
+CALL @p_postfix_loop
+JMP @pu_done
 ; ---- array new/delete IR helpers -------------------------------------
 ; arr_temp: reserve a 4-byte frame temporary in the current function -> r1=offset
 arr_temp:

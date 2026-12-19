@@ -886,8 +886,9 @@ for llama.cpp, not for tcc2.
       conversion-constructor reference mutation propagation is gated by
       `ncc_cpp_convref_gate`, conversion-constructor mutation propagation
       across call/aggregate/global/return contexts is gated by
-      `ncc_cpp_convmut_gate`, and scalar standard-conversion overload ranking
-      is gated by `ncc_cpp_overload_gate`.
+      `ncc_cpp_convmut_gate`, scalar standard-conversion overload ranking is
+      gated by `ncc_cpp_overload_gate`, and scalar/typedef functional casts
+      are gated by `ncc_cpp_fcast_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1997,9 +1998,13 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       rvalues, propagate rvalue/xvalue category through member access while
       keeping arrow/deref/subscript/named rvalue-reference expressions lvalues,
       and select ref-qualified overloads accordingly; mismatched receivers
-      fail with `!C005E`; limits: functional casts cover class constructor
-      temporaries rather than scalar casts; gated by `ncc_cpp_prvalue_gate`
-      (native x86-64).
+      fail with `!C005E`; scalar/typedef functional casts landed in the next
+      item; gated by `ncc_cpp_prvalue_gate` (native x86-64).
+- [x] C++ scalar and typedef functional casts: builtin type-name functional
+      casts (`int(x)`, `double(x)`, multiword/qualified type specifiers),
+      typedef scalar and typedef pointer functional casts, nested casts with
+      saved target types and empty-parens zero initialization parse and route
+      through `px_cast_stack`; gated by `ncc_cpp_fcast_gate` (native x86-64).
 - [x] C++ reference-qualified member functions: method declarations and
       definitions accept trailing `&`/`&&` ref-qualifiers stored in SY_RQ;
       typed method overload resolution filters lvalue- vs rvalue-qualified
