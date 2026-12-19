@@ -894,8 +894,9 @@ for llama.cpp, not for tcc2.
       binding is gated by `ncc_cpp_convrefop_gate`, conversion-operator
       overload ranking is gated by `ncc_cpp_convrank_gate`, conversion
       operators in expression operators are gated by `ncc_cpp_opconv_gate`,
-      and conversion-constructor acceptance plus ambiguous overload
-      diagnostics are gated by `ncc_cpp_ambig_gate`.
+      conversion-constructor acceptance plus ambiguous overload diagnostics
+      are gated by `ncc_cpp_ambig_gate`, and temporary destructor cleanup is
+      gated by `ncc_cpp_tempdtor_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -2018,6 +2019,17 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       resolve; limits: ambiguous multiple conversion-operator candidates in
       implicit conversion and overloaded operator functions remain; gated by
       `ncc_cpp_ambig_gate` (native x86-64).
+- [x] C++ temporary destructor cleanup: conversion-constructor and
+      functional-cast temporaries with a user destructor are registered in
+      `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
+      window) and destroyed newest-first by `temp_flush` at statement,
+      declaration, condition, loop-header/body, block-end and return
+      full-expression boundaries, with balanced eval-stack cleanup preserving
+      conditions/return values and comma-expression temporaries living to the
+      enclosing statement end; limits: conditional/short-circuit temporary
+      runtime guards, implicit member/base destructor cleanup for temporaries,
+      class-returning operator temporaries and file-scope temporary dtors
+      remain; gated by `ncc_cpp_tempdtor_gate` (native x86-64).
 - [x] C++ implicit conversion constructors: one-argument `T(S)` constructors
       convert scalar/pointer/double sources in local/global
       copy-initialization, class assignment (implicit aggregate copy and user
@@ -2026,9 +2038,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       constructor; same-class copy constructors are distinguished by a trial
       parse; `explicit` constructors allow direct initialization but fail
       implicit conversions with `!C005D`; limits: reference parameters,
-      brace copy-list elements, method argument conversion and temporary
-      destructor cleanup remain (conversion-constructor acceptance and
-      ambiguity diagnostics landed later); gated by
+      brace copy-list elements and method argument conversion remain
+      (conversion-constructor acceptance, ambiguity diagnostics and temporary
+      destructor cleanup landed later); gated by
       `ncc_cpp_convctor_gate` (native x86-64).
 - [x] C++ conversion-constructor reference parameters and method arguments:
       conversion constructors with one reference parameter bind the converted
@@ -2217,6 +2229,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
-      inheritance, the `std::type_info` API, temporary destructor cleanup,
-      overloaded operator functions/remaining conversion-ranking edge cases,
+      inheritance, the `std::type_info` API, overloaded operator functions/
+      remaining conversion-ranking edge cases, temporary-cleanup edge cases,
       templates, STL subset and the conformance suite.

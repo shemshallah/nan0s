@@ -1,0 +1,11 @@
+.org 0
+JMP @main
+.include "../lib/ncc.nas"
+main:
+MOVI r13,1
+LA r1,@c_src
+CALL @ncc_compile
+CALL @ncc_run
+HALT
+c_src:
+.str "extern \"C\" int printf(const char*,...);\nint logv = 0;\nstruct T { int v; T(int x):v(x){} ~T(){ logv = logv * 10 + v; } int get(){ return v; } };\nvoid sink(T t){ }\nint retfunc(){ return T(7).get(); }\nint main(){\n  T t(1);\n  int dummy = 0;\n  printf(\"a %d %d\\n\", t.get(), logv);\n  dummy = T(2).get();\n  printf(\"b %d\\n\", logv);\n  logv = 0;\n  dummy = T(3).get(), dummy = T(4).get();\n  printf(\"c %d\\n\", logv);\n  logv = 0;\n  sink(5);\n  printf(\"d %d\\n\", logv);\n  logv = 0;\n  int i;\n  for(i = 0; i < 2; i++){ dummy = T(6 + i).get(); }\n  printf(\"e %d\\n\", logv);\n  logv = 0;\n  int flag = 1;\n  if(flag) dummy = T(8).get(); else dummy = T(9).get();\n  printf(\"f %d\\n\", logv);\n  logv = 0;\n  if(T(1).get()){ }\n  printf(\"g %d\\n\", logv);\n  logv = 0;\n  int r = retfunc();\n  printf(\"h %d %d\\n\", r, logv);\n  return 0;\n}\n"

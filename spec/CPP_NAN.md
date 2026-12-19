@@ -227,7 +227,7 @@ order for the rest of the P1 C++17 track.
   return-statement conversions (`tools/ncc_cpp_convmut_gate.sh`).
   `explicit` constructors still work in direct initialization and fail
   implicit conversions and nested copy-list initialization with `!C005D`.
-  Limits: temporary destructor cleanup and chained conversions remain.
+  Limits: chained conversions remain.
 
 - **Scalar standard-conversion overload ranking**
   (`tools/ncc_cpp_overload_gate.sh`): `ty_match_score` ranks overload
@@ -278,6 +278,17 @@ order for the rest of the P1 C++17 track.
   prototype/definition duplicates of one signature still resolve to the
   defined entry.  Limits: ambiguous multiple conversion-operator candidates in
   implicit conversion selection and overloaded operator functions remain.
+
+- **Temporary destructor cleanup** (`tools/ncc_cpp_tempdtor_gate.sh`):
+  conversion-constructor and functional-cast temporaries whose class has a
+  user destructor are registered in `NCC_TEMPS` and destroyed newest-first at
+  statement, declaration, `if`/`while`/`do`/`for`/`switch` condition,
+  `for` init/post, block-end and return-statement full-expression boundaries;
+  temporaries from comma expressions live to the enclosing statement end.
+  Limits: temporaries inside conditionally executed subexpressions (`?:`,
+  short-circuit `&&`/`||`) are not runtime-guarded, temporaries needing only
+  implicit member/base destructors and class-returning operator temporaries
+  are not registered, and file-scope temporary destructors remain.
 
 - **Rvalue references and move special members**
   (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct
@@ -500,8 +511,8 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
-   (`std::type_info` API), temporary destructor cleanup, and overloaded
-   operator functions/remaining conversion-ranking edge cases.
+   (`std::type_info` API), overloaded operator functions/remaining
+   conversion-ranking edge cases, and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

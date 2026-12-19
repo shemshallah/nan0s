@@ -1334,7 +1334,6 @@
 .equ W_MFT_ENT      0xF0EFD  ; mf lookup current symbol entry address
 .equ W_MFT_STATIC   0xF0EFE  ; mf lookup selected/current static flag
 .equ W_MFT_BASE     0xF0EFF  ; ty_func_from_method param base index
-.equ W_MSG_SYM      0xF0F00  ; method signature matcher symbol index
 .equ W_MSG_FT       0xF0F01  ; method signature matcher target function type
 .equ W_MSG_ENT      0xF0F02  ; method signature matcher symbol entry
 .equ W_MSG_HASTHIS  0xF0F03  ; method signature matcher hidden-this flag
@@ -1411,7 +1410,6 @@
 .equ W_VA_ID        0xF0F4E  ; abstract check vtable id
 .equ W_VA_SLOTS     0xF0F4F  ; abstract check slot count
 .equ W_VA_I         0xF0F50  ; abstract check slot index
-.equ W_VA_SYM       0xF0F51  ; abstract check method symbol
 .equ W_MSG_SKIPRET   0xF0F52  ; method signature matcher skip return compare
 .equ W_MSA_RA        0xF0F53  ; signature compare sym A return type
 .equ W_MSA_RB        0xF0F54  ; signature compare sym B return type
@@ -1461,10 +1459,8 @@
 .equ W_CVO_TGT      0xF0F8F  ; conversion offset target type
 .equ W_CVO_SRC      0xF0F90  ; conversion offset source type
 .equ W_CVO_OFF      0xF0F91  ; conversion offset result
-.equ W_MT_ADJ       0xF0F92  ; method-call this adjustment offset
 .equ W_BH_CLS       0xF0F93  ; base helper class argument
 .equ W_BH_IDX       0xF0F94  ; base helper index argument
-.equ W_BH_HDR       0xF0F95  ; base helper header pointer
 .equ W_CVO_TB       0xF0F96  ; conversion offset target referent class
 .equ W_CVO_SB       0xF0F97  ; conversion offset source referent class
 .equ W_PAO_OFF      0xF0F98  ; pair add-offset helper value
@@ -1505,10 +1501,8 @@
 .equ W_DC_TGT        0xF0FBB  ; runtime dyncast target vtable id
 .equ W_DC_VOFF       0xF0FBC  ; runtime dyncast source vptr offset
 .equ W_DC_CUR        0xF0FBD  ; runtime dyncast current vtable id
-.equ W_CV_TY         0xF0FBE  ; conversion token type id scratch
 .equ W_CV_TGT        0xF0FBF  ; user conversion target type
 .equ W_CV_SRC        0xF0FC0  ; user conversion source class type
-.equ W_CV_FOUND      0xF0FC1  ; user conversion lookup result
 .equ W_CV_TK         0xF0FC2  ; user conversion target kind scratch
 .equ W_TI_TYPE       0xF0FC3  ; typeid result/static type token
 .equ W_TI_VOFF       0xF0FC4  ; typeid source vptr offset
@@ -1563,15 +1557,16 @@
 .equ W_OP_TY        0xF0FF5  ; operator class auto-conversion target type
 .equ W_OP_SRC       0xF0FF6  ; operator class auto-conversion source class
 .equ W_OP_I         0xF0FF7  ; operator class auto-conversion scan type id
-.equ W_CCQ_ARG      0xF1000  ; conversion-ctor ranking source argument type
-.equ W_CCQ_TGT      0xF1001  ; conversion-ctor ranking target class type
-.equ W_CCQ_BEST     0xF1002  ; conversion-ctor ranking result score
-.equ W_CCQ_DEPTH    0xF1003  ; conversion-ctor scoring recursion guard
-.equ W_CCQ_IDX      0xF1004  ; conversion-ctor ranking symbol scan index
-.equ W_CCQ_ENT      0xF1005  ; conversion-ctor ranking candidate symbol entry
-.equ W_CCQ_HASH     0xF1006  ; saved L_HASH across ctor token synthesis
-.equ W_SS_A         0xF1007  ; overload tie signature entry A
-.equ W_SS_B         0xF1008  ; overload tie signature entry B
+.equ W_CCQ_ARG      0xF0FBE  ; conversion-ctor ranking source argument type
+.equ W_CCQ_TGT      0xF0FC1  ; conversion-ctor ranking target class type
+.equ W_CCQ_BEST     0xF0F92  ; conversion-ctor ranking result score
+.equ W_CCQ_DEPTH    0xF0F95  ; conversion-ctor scoring recursion guard
+.equ W_CCQ_IDX      0xF0F00  ; conversion-ctor ranking symbol scan index
+.equ W_CCQ_ENT      0xF0F51  ; conversion-ctor ranking candidate symbol entry
+.equ W_CCQ_HASH     0xF0FF8  ; saved L_HASH across ctor token synthesis
+.equ W_SS_A         0xF0FF9  ; overload tie signature entry A
+.equ W_SS_B         0xF0FFA  ; overload tie signature entry B
+.equ W_TMPN         0xF0FFB  ; pending temporary destructor entries
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1647,6 +1642,7 @@
 .equ NCC_CVQSAVE 2099800    ; saved token around conversion-operator ranking
 .equ NCC_OPQSAVE 2099900    ; saved token around operator class conversion scan
 .equ NCC_CTQSAVE 2099940    ; saved token around conversion-constructor ranking
+.equ NCC_TEMPS 2053000      ; pending temporary dtor entries (128 x 4 words)
 .equ NCC_BASEPTR  2600000    ; per-type base record header pointer table
 .equ NCC_BTMP     2604300    ; temporary direct base list (16 x 4 words)
 .equ NCC_BASEARENA 2605000   ; persistent base records arena
@@ -2557,6 +2553,7 @@ ST r0,r0,#W_ASG_DEPTH
 ST r0,r0,#W_MT_RVCUR
 ST r0,r0,#W_RVAL
 ST r0,r0,#W_CCQ_DEPTH
+ST r0,r0,#W_TMPN
 ST r0,r0,#W_GDST_N
 ST r0,r0,#W_GUARD_N
 ST r0,r0,#W_TAILDTOR
@@ -3621,7 +3618,6 @@ RET
 method_sig_match:
 ST r15,r14,0
 ADD r14,r14,r13
-ST r1,r0,#W_MSG_SYM
 ST r2,r0,#W_MSG_FT
 CALL @sym_entry
 ST r1,r0,#W_MSG_ENT
@@ -4036,7 +4032,6 @@ ADD r2,r2,r1
 LA r3,#NCC_VDISP
 ADD r2,r2,r3
 LD r1,r2,0
-ST r1,r0,#W_VA_SYM
 CALL @sym_entry
 LD r2,r1,#SY_USED
 LA r3,0x10000000
@@ -14323,6 +14318,11 @@ ST r1,r0,#W_FCT_MODE
 SUB r14,r14,r13
 LD r1,r14,0
 ST r1,r0,#W_FCT_BASE
+; register temporary destructor if the class has a user dtor
+LD r1,r0,#W_FCT_MODE
+LD r2,r0,#W_FCT_BASE
+LD r3,r0,#W_FCT_TY
+CALL @temp_register
 ; leave the temporary object's address as a class rvalue
 LD r1,r0,#W_FCT_BASE
 LD r2,r0,#W_FCT_MODE
@@ -17954,7 +17954,6 @@ ADD r14,r14,r13
 ST r1,r0,#W_BH_CLS
 ST r2,r0,#W_BH_IDX
 CALL @base_hdr
-ST r1,r0,#W_BH_HDR
 CMP r1,r0
 JMP[EQ] @brec_none
 LD r2,r1,0
@@ -19032,6 +19031,117 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; temp_register: r1=mode(0 frame,1 global), r2=base offset/address, r3=type.
+; Registers a constructed class temporary with a user destructor as a pending
+; full-expression cleanup.  No-op at file scope or without a user destructor.
+temp_register:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+LD r4,r0,#W_FUNCSYM
+CMP r4,r0
+JMP[EQ] @treg_d
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @treg_d
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @treg_d
+LD r2,r0,#W_TMPN
+MOVI r3,128
+CMP r2,r3
+JMP[GE] @treg_d
+SHL r3,r2,2
+LA r4,#NCC_TEMPS
+ADD r4,r4,r3
+ADDI r3,r14,-3
+LD r5,r3,0
+ST r5,r4,0
+ADDI r3,r14,-2
+LD r5,r3,0
+ST r5,r4,1
+ADDI r3,r14,-1
+LD r5,r3,0
+ST r5,r4,2
+ST r1,r4,3
+ADD r2,r2,r13
+ST r2,r0,#W_TMPN
+treg_d:
+ADDI r14,r14,-3
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; temp_flush: emit destructor calls for pending temporaries newest-first and
+; reset the pending list.  Balanced on the eval stack so surrounding values
+; (conditions, return values) stay intact.
+temp_flush:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TMPN
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+tfl_l:
+ADDI r3,r14,-2
+LD r1,r3,0
+CMPS r1,r0
+JMP[LE] @tfl_done
+SUB r1,r1,r13
+ADDI r3,r14,-2
+ST r1,r3,0
+SHL r2,r1,2
+LA r3,#NCC_TEMPS
+ADD r3,r3,r2
+ADDI r4,r14,-1
+ST r3,r4,0
+LD r2,r3,0
+CMP r2,r0
+JMP[NE] @tfl_global
+LD r1,r3,1
+CALL @emit_this_off
+JMP @tfl_call
+tfl_global:
+LD r1,r3,1
+CALL @px_addr_g
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+tfl_call:
+ADDI r3,r14,-1
+LD r3,r3,0
+LD r2,r3,3
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
+JMP @tfl_l
+tfl_done:
+ST r0,r0,#W_TMPN
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; try_conv_ctor_ref_lvalue: r1=target class type, r2=source lvalue type.
 ; Source lvalue address is on the eval stack (W_LVAL=1/2).  When the target
 ; has an implicit conversion constructor taking that source by reference,
@@ -19218,6 +19328,11 @@ LA r1,#I_CALL
 CALL @ir_emit
 LA r1,#I_POP
 CALL @ir_op
+; register temporary destructor if the class has a user dtor
+LD r1,r0,#W_CC_MODE
+LD r2,r0,#W_CC_BASE
+LD r3,r0,#W_CC_TGT
+CALL @temp_register
 ; leave temp object address as class rvalue
 LD r1,r0,#W_CC_BASE
 LD r2,r0,#W_CC_MODE
@@ -19475,6 +19590,11 @@ LA r1,#I_CALL
 CALL @ir_emit
 LA r1,#I_POP
 CALL @ir_op
+; register temporary destructor if the class has a user dtor
+LD r1,r0,#W_CC_MODE
+LD r2,r0,#W_CC_BASE
+LD r3,r0,#W_CC_TGT
+CALL @temp_register
 ; leave the temp object's address as the class rvalue
 LD r1,r0,#W_CC_BASE
 LD r2,r0,#W_CC_MODE
@@ -26681,6 +26801,7 @@ CALL @p_stmt
 JMP @pb_l
 pb_d:
 CALL @p_adv
+CALL @temp_flush
 ADDI r3,r14,-1
 LD r1,r3,0
 ST r1,r0,#W_CLEAN_STOP
@@ -26999,11 +27120,13 @@ CALL @p_static_assert
 JMP @pst_d
 pst_decl:
 CALL @p_decl
+CALL @temp_flush
 JMP @pst_d
 pst_expr:
 CALL @p_expr
 CALL @p_emit_rv
 CALL @px_discard
+CALL @temp_flush
 MOVI r1,#P_SEMI
 MOVI r2,22
 CALL @p_expect_p
@@ -30867,6 +30990,7 @@ MOVI r2,9
 CALL @p_expect_p
 CALL @p_expr
 CALL @p_emit_rv
+CALL @temp_flush
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
@@ -31084,6 +31208,7 @@ CALL @p_expect_p
 CALL @p_expr
 CALL @p_emit_rv
 CALL @px_cond_bool
+CALL @temp_flush
 LA r1,#I_JZ
 CALL @ir_op
 LD r2,r0,#W_IRPC
@@ -31147,6 +31272,7 @@ CALL @loop_set_here
 CALL @p_expr
 CALL @p_emit_rv
 CALL @px_cond_bool
+CALL @temp_flush
 LA r1,#I_JZ
 CALL @ir_op
 LD r2,r0,#W_IRPC
@@ -31227,11 +31353,13 @@ CALL @p_is_type
 CMP r1,r0
 JMP[EQ] @pf_expinit
 CALL @p_decl
+CALL @temp_flush
 JMP @pf_cond
 pf_expinit:
 CALL @p_expr
 CALL @p_emit_rv
 CALL @px_discard
+CALL @temp_flush
 MOVI r1,#P_SEMI
 MOVI r2,22
 CALL @p_expect_p
@@ -31251,6 +31379,7 @@ MOVI r2,1
 CALL @ir_emit
 pf_condtest:
 CALL @px_cond_bool
+CALL @temp_flush
 LA r1,#I_JZ
 CALL @ir_op
 LD r2,r0,#W_IRPC
@@ -31277,6 +31406,7 @@ JMP[NE] @pf_nopost
 CALL @p_expr
 CALL @p_emit_rv
 CALL @px_discard
+CALL @temp_flush
 pf_nopost:
 MOVI r1,#P_RPAREN
 MOVI r2,10
@@ -31354,6 +31484,7 @@ CALL @loop_set_here
 CALL @p_expr
 CALL @p_emit_rv
 CALL @px_cond_bool
+CALL @temp_flush
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
@@ -31568,6 +31699,7 @@ pret_go:
 MOVI r1,#P_SEMI
 MOVI r2,24
 CALL @p_expect_p
+CALL @temp_flush
 LD r1,r0,#W_CLEAN_BASE
 ST r1,r0,#W_CLEAN_STOP
 CALL @emit_cleanups
