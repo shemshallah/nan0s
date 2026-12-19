@@ -374,7 +374,7 @@ Lemma ScanG5_regN9N :
   forall tn L st s j r7 r9, ScanGInvN tn L j ->
     lget_regN (lp_reg (ScanG5N tn L st s j r7 r9)) 9 = N.of_nat (j / 8).
 Proof.
-  intros L st s j r7 r9 H. unfold ScanG5N.
+  intros tn L st s j r7 r9 H. unfold ScanG5N.
   rewrite (lp_execN_ld_regN_eq tn (ScanG4 L st s j r7 r9) 9 7 0)
     by (rewrite (ScanG4_length L st s j r7 r9 (SGIN_len tn L j H)); lia).
   change (word_payload
