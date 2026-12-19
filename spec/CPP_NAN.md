@@ -183,9 +183,13 @@ order for the rest of the P1 C++17 track.
   class/base hierarchy, selects the best standard-convertible result via
   overload scoring (skipping explicit operators in implicit contexts), emits
   the operator call and applies the following standard conversion
-  (`tools/ncc_cpp_convchain_gate.sh`).  Limits: conversion operators to
-  class/reference types, ranking among multiple user-defined conversion
-  sequences, and conversions inside arbitrary expression operators remain.
+  (`tools/ncc_cpp_convchain_gate.sh`).  Conversion operators to class types
+  (`operator B()`, `tools/ncc_cpp_convclass_gate.sh`) are selected in
+  copy-initialization, assignment, by-value arguments and return conversions,
+  exposing the operator call result as a class temporary address.  Limits:
+  reference-binding conversion-operator semantics beyond the existing
+  paths, ranking among multiple user-defined conversion sequences, and
+  conversions inside arbitrary expression operators remain.
 
 - **Conversion constructors** (`tools/ncc_cpp_convctor_gate.sh`): implicit
   one-argument constructors `T(S)` convert non-class sources (ints, doubles,

@@ -888,8 +888,9 @@ for llama.cpp, not for tcc2.
       across call/aggregate/global/return contexts is gated by
       `ncc_cpp_convmut_gate`, scalar standard-conversion overload ranking is
       gated by `ncc_cpp_overload_gate`, scalar/typedef functional casts are
-      gated by `ncc_cpp_fcast_gate`, and conversion-operator result chaining
-      is gated by `ncc_cpp_convchain_gate`.
+      gated by `ncc_cpp_fcast_gate`, conversion-operator result chaining is
+      gated by `ncc_cpp_convchain_gate`, and conversion operators to class
+      types are gated by `ncc_cpp_convclass_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1959,8 +1960,17 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       and chains the selected operator call through `px_cast_stack` to the
       requested target in local initialization, assignment, call arguments
       and return conversions; limits: class/reference conversion operators
-      and ranking among multiple user-defined conversion sequences remain;
-      gated by `ncc_cpp_convchain_gate` (native x86-64).
+      and ranking among multiple user-defined conversion sequences remain
+      (class conversion operators landed in the next item); gated by
+      `ncc_cpp_convchain_gate` (native x86-64).
+- [x] C++ conversion operators to class types: `try_user_conv_op` accepts
+      class/union target kinds, looks up exact `cv<target>` conversion
+      operators and exposes the class-returning operator call result as a
+      temporary address (W_LTYPE/W_ETYPE=target, W_LVAL=1, rvalue) in
+      copy-initialization, class assignment, by-value arguments and return
+      conversions; limits: chaining a class operator result to a base class
+      and reference-binding conversion-operator semantics remain; gated by
+      `ncc_cpp_convclass_gate` (native x86-64).
 - [x] C++ implicit conversion constructors: one-argument `T(S)` constructors
       convert scalar/pointer/double sources in local/global
       copy-initialization, class assignment (implicit aggregate copy and user

@@ -18347,16 +18347,10 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @tuc_no
-; target must not be class/union/array/reference
+; target must not be array/reference (class/union conversion targets allowed)
 LD r1,r0,#W_CV_TGT
 CALL @ty_kind
 ST r1,r0,#W_CV_TK
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[EQ] @tuc_no
-MOVI r2,#TY_UNION
-CMP r1,r2
-JMP[EQ] @tuc_no
 MOVI r2,#TY_ARRAY
 CMP r1,r2
 JMP[EQ] @tuc_no
@@ -18379,7 +18373,17 @@ CALL @conv_tok_set
 LD r1,r0,#W_CV_SRC
 CALL @mt_lookup
 CMP r1,r0
-JMP[EQ] @tuc_scan
+JMP[NE] @tuc_exact_hit
+; aggregate target conversions do not chain through builtin results
+LD r1,r0,#W_CV_TK
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tuc_scan_done
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tuc_scan_done
+JMP @tuc_scan
+tuc_exact_hit:
 LD r1,r0,#W_MT_SYM
 ST r1,r0,#W_CV_SYM
 LD r1,r0,#W_MT_SCAN
@@ -18517,6 +18521,15 @@ SHL r3,r3,16
 BOOL.14 r2,r2,r3
 CALL @ir_emit
 tuc_emit_done:
+; class/union conversion result is already the target temporary address
+LD r1,r0,#W_CV_TGT
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tuc_tgt_agg
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tuc_tgt_agg
 LD r1,r0,#W_CV_OTY
 ST r1,r0,#W_ETYPE
 ; chain operator result through standard conversion to requested target
@@ -18528,6 +18541,15 @@ CALL @px_cast_stack
 LD r1,r0,#W_CV_TGT
 ST r1,r0,#W_ETYPE
 tuc_conv_done:
+MOVI r1,1
+JMP @tuc_d
+tuc_tgt_agg:
+LD r1,r0,#W_CV_TGT
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+MOVI r1,1
+ST r1,r0,#W_LVAL
+ST r1,r0,#W_RVAL
 MOVI r1,1
 JMP @tuc_d
 tuc_no:
