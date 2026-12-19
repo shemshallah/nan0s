@@ -1595,3 +1595,192 @@ Proof.
 Qed.
 
 Print Assumptions ScanG_skip_mismatch_runN.
+
+(** ** SG run identities and the search composition *)
+
+Lemma ScanG7_step_anyN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lp_stepN tn (ScanG6N tn L st s j r7 r9) = ScanG7N tn L st s j r7 r9.
+Proof.
+  intros. unfold lp_stepN, ScanG7N.
+  rewrite (ScanG6_pcN tn L st s j r7 r9 H), (ScanG6_memN tn L st s j r7 r9).
+  rewrite (SGIN_code tn L j H 53 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG1_stepN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 = st ->
+    lp_stepN tn (ScanG7N tn L st s j r7 r9) = SG1N tn L st s j r7 r9.
+Proof.
+  intros. unfold lp_stepN, SG1N.
+  rewrite (ScanG7_pc_eqN tn L st s j r7 r9 H H0), (ScanG7_memN tn L st s j r7 r9).
+  rewrite (SGIN_code tn L j H 54 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG2_stepN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 = st ->
+    lp_stepN tn (SG1N tn L st s j r7 r9) = SG2N tn L st s j r7 r9.
+Proof.
+  intros. unfold lp_stepN, SG2N.
+  rewrite (SG1_pcN tn L st s j r7 r9 H H0), (SG1_memN tn L st s j r7 r9).
+  rewrite (SGIN_code tn L j H 55 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG3_stepN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 = st ->
+    lp_stepN tn (SG2N tn L st s j r7 r9) = SG3N tn L st s j r7 r9.
+Proof.
+  intros. unfold lp_stepN, SG3N.
+  rewrite (SG2_pcN tn L st s j r7 r9 H H0), (SG2_memN tn L st s j r7 r9).
+  rewrite (SGIN_code tn L j H 56 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG1_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 = st ->
+    lp_runN tn 1 (ScanG7N tn L st s j r7 r9) = SG1N tn L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (ScanG7N tn L st s j r7 r9) (ScanG7_haltedN tn L st s j r7 r9)).
+  apply (SG1_stepN tn L st s j r7 r9 H H0).
+Qed.
+
+Lemma SG2_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 = st ->
+    lp_runN tn 1 (SG1N tn L st s j r7 r9) = SG2N tn L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (SG1N tn L st s j r7 r9) (SG1_haltedN tn L st s j r7 r9)).
+  apply (SG2_stepN tn L st s j r7 r9 H H0).
+Qed.
+
+Lemma SG3_runN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 = st ->
+    lp_runN tn 1 (SG2N tn L st s j r7 r9) = SG3N tn L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (SG2N tn L st s j r7 r9) (SG2_haltedN tn L st s j r7 r9)).
+  apply (SG3_stepN tn L st s j r7 r9 H H0).
+Qed.
+
+Lemma SG_run_tenN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 = st ->
+    lp_runN tn 10 (ScanG L st s j r7 r9) = SG3N tn L st s j r7 r9.
+Proof.
+  intros tn L st s j r7 r9 H Hmatch.
+  rewrite (lp_run_succN tn 9 (ScanG L st s j r7 r9) (ScanG_halted L st s j r7 r9)).
+  rewrite (ScanG1_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 8 (ScanG1 L st s j r7 r9) (ScanG1_halted L st s j r7 r9)).
+  rewrite (ScanG2_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 7 (ScanG2 L st s j r7 r9) (ScanG2_halted L st s j r7 r9)).
+  rewrite (ScanG3_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 6 (ScanG3 L st s j r7 r9) (ScanG3_halted L st s j r7 r9)).
+  rewrite (ScanG4_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 5 (ScanG4 L st s j r7 r9) (ScanG4_halted L st s j r7 r9)).
+  rewrite (ScanG5_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 4 (ScanG5N tn L st s j r7 r9) (ScanG5_haltedN tn L st s j r7 r9)).
+  rewrite (ScanG6_stepN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 3 (ScanG6N tn L st s j r7 r9) (ScanG6_haltedN tn L st s j r7 r9)).
+  rewrite (ScanG7_step_anyN tn L st s j r7 r9 H).
+  rewrite (lp_run_succN tn 2 (ScanG7N tn L st s j r7 r9) (ScanG7_haltedN tn L st s j r7 r9)).
+  rewrite (SG1_stepN tn L st s j r7 r9 H Hmatch).
+  rewrite (lp_run_succN tn 1 (SG1N tn L st s j r7 r9) (SG1_haltedN tn L st s j r7 r9)).
+  rewrite (SG2_stepN tn L st s j r7 r9 H Hmatch).
+  rewrite (lp_run_succN tn 0 (SG2N tn L st s j r7 r9) (SG2_haltedN tn L st s j r7 r9)).
+  rewrite (SG3_stepN tn L st s j r7 r9 H Hmatch).
+  reflexivity.
+Qed.
+
+Lemma SG4_stepN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 = st -> j mod 8 <> s ->
+    lp_stepN tn (SG3N tn L st s j r7 r9) = SG4N tn L st s j r7 r9.
+Proof.
+  intros. unfold lp_stepN, SG4N.
+  rewrite (SG3_pc_neqN tn L st s j r7 r9 H H0 H1), (SG3_memN tn L st s j r7 r9).
+  rewrite (SGIN_code tn L j H 79 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG5_stepN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 = st -> j mod 8 <> s ->
+    lp_stepN tn (SG4N tn L st s j r7 r9) = SG5N tn L st s j r7 r9.
+Proof.
+  intros. unfold lp_stepN, SG5N.
+  rewrite (SG4_pcN tn L st s j r7 r9 H H0 H1), (SG4_memN tn L st s j r7 r9).
+  rewrite (SGIN_code tn L j H 80 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma SG_run_twelve_mismatchN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j -> j / 8 = st -> j mod 8 <> s ->
+    lp_runN tn 12 (ScanG L st s j r7 r9) = SG5N tn L st s j r7 r9.
+Proof.
+  intros tn L st s j r7 r9 H Hmatch Hne.
+  change (lp_runN tn (10 + 2) (ScanG L st s j r7 r9) = SG5N tn L st s j r7 r9).
+  rewrite (lp_run_addN tn 10 2 (ScanG L st s j r7 r9)).
+  2: { rewrite (SG_run_tenN tn L st s j r7 r9 H Hmatch).
+       exact (SG3_haltedN tn L st s j r7 r9). }
+  rewrite (SG_run_tenN tn L st s j r7 r9 H Hmatch).
+  rewrite (lp_run_succN tn 1 (SG3N tn L st s j r7 r9) (SG3_haltedN tn L st s j r7 r9)).
+  rewrite (SG4_stepN tn L st s j r7 r9 H Hmatch Hne).
+  rewrite (lp_run_succN tn 0 (SG4N tn L st s j r7 r9) (SG4_haltedN tn L st s j r7 r9)).
+  apply (SG5_stepN tn L st s j r7 r9 H Hmatch Hne).
+Qed.
+
+Lemma ScanG7_run_anyN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lp_runN tn 1 (ScanG6N tn L st s j r7 r9) = ScanG7N tn L st s j r7 r9.
+Proof.
+  intros. rewrite (lp_run_succN tn 0 (ScanG6N tn L st s j r7 r9)
+    (ScanG6_haltedN tn L st s j r7 r9)).
+  apply (ScanG7_step_anyN tn L st s j r7 r9 H).
+Qed.
+
+Lemma ScanG_cycle_run_symbol_mismatchN :
+  forall tn L st s j r7 r9,
+    ScanGInvN tn L j -> j / 8 = st -> j mod 8 <> s -> j + 1 < 184 ->
+    exists r7' r9',
+      lp_runN tn 12 (ScanG L st s j r7 r9) = ScanG L st s (j + 1) r7' r9'.
+Proof.
+  intros tn L st s j r7 r9 H Hmatch Hne Hj.
+  exists (lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 7),
+         (lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 9).
+  rewrite (SG_run_twelve_mismatchN tn L st s j r7 r9 H Hmatch Hne).
+  apply (SG5_eq_ScanG_succN tn L st s j r7 r9 H Hmatch Hne Hj).
+Qed.
+
+Lemma ScanG_search_from_runN :
+  forall tn d k L st r7 r9,
+    st < 23 -> k + d < 8 ->
+    ScanGInvN tn L (8 * st + k) ->
+    (forall i, i < 184 -> TableRowInvN tn (lp_mem L) i) ->
+    exists r7' r9',
+      lp_runN tn (12 * d + 10)
+        (ScanG L st (k + d) (8 * st + k) r7 r9) =
+      SG3N tn L st (k + d) (8 * st + k + d) r7' r9'.
+Proof.
+  induction d as [|d IH]; intros k L st r7 r9 Hst Hkd Hinv Hall.
+  - exists r7, r9.
+    replace (k + 0) with k by lia.
+    replace (8 * st + k + 0) with (8 * st + k) by lia.
+    replace (12 * 0 + 10) with 10 by lia.
+    apply (SG_run_tenN tn L st k (8 * st + k) r7 r9 Hinv).
+    apply (div8_add st k); lia.
+  - assert (Hk : k < 8) by lia.
+    assert (Hne : (8 * st + k) mod 8 <> k + S d).
+    { rewrite (mod8_add st k Hk). lia. }
+    assert (Hj1 : 8 * st + k + 1 < 184) by lia.
+    destruct (ScanG_cycle_run_symbol_mismatchN tn st (k + S d)
+      (8 * st + k) r7 r9 Hinv (div8_add st k Hk) Hne Hj1)
+      as [r7' [r9' Hrun]].
+    assert (Hinv1 : ScanGInvN tn L (8 * st + (k + 1))).
+    { replace (8 * st + (k + 1)) with (8 * st + k + 1) by lia.
+      apply (ScanGInv_of_allN tn L (8 * st + k) (8 * st + k + 1));
+        [exact Hinv|exact Hall|lia]. }
+    destruct (IH (k + 1) L st r7' r9' Hst ltac:(lia) Hinv1 Hall)
+      as [r7'' [r9'' Hsearch]].
+    exists r7'', r9''.
+    assert (Hfuel : 12 * S d + 10 = 12 + (12 * d + 10)) by lia.
+    rewrite Hfuel.
+    rewrite (lp_run_addN tn 12 (12 * d + 10) (ScanG L st (k + S d) (8 * st + k) r7 r9)).
+    2: { rewrite Hrun.
+         apply (ScanG_halted L st (k + S d) (8 * st + k + 1) r7' r9'). }
+    rewrite Hrun, Hsearch.
+    replace (8 * st + k + S d) with (8 * st + (k + 1) + d) by lia.
+    reflexivity.
+Qed.
+
+Print Assumptions ScanG_search_from_runN.
