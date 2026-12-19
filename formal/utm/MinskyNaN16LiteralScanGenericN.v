@@ -1763,7 +1763,7 @@ Proof.
     assert (Hne : (8 * st + k) mod 8 <> k + S d).
     { rewrite (mod8_add st k Hk). lia. }
     assert (Hj1 : 8 * st + k + 1 < 184) by lia.
-    destruct (ScanG_cycle_run_symbol_mismatchN tn st (k + S d)
+    destruct (ScanG_cycle_run_symbol_mismatchN tn L st (k + S d)
       (8 * st + k) r7 r9 Hinv (div8_add st k Hk) Hne Hj1)
       as [r7' [r9' Hrun]].
     assert (Hinv1 : ScanGInvN tn L (8 * st + (k + 1))).
