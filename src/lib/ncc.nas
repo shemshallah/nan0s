@@ -1548,6 +1548,11 @@
 .equ W_FCT_ALIGN    0xF0FE6  ; functional-cast temporary alignment
 .equ W_RV_SAVE      0xF0FE7  ; saved receiver value category across member lookup
 .equ W_RC_TGT       0xF0FE8  ; lvalue-preserving conversion cast target type
+.equ W_CV_BEST      0xF0FE9  ; conversion-operator chain best score
+.equ W_CV_SYM       0xF0FEA  ; conversion-operator chain selected symbol
+.equ W_CV_OTY       0xF0FEB  ; conversion-operator result type
+.equ W_CV_I         0xF0FEC  ; conversion-operator candidate type id
+.equ W_CV_SCAN      0xF0FED  ; conversion-operator declaring class scan result
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -18358,23 +18363,100 @@ JMP[EQ] @tuc_no
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[EQ] @tuc_no
-; save parser token and synthesize cv<target> method name
+; save parser token; try exact cv<target> first, then scan builtin
+; conversion-operator result types that standard-convert to target
 LA r1,#NCC_CVTOK
 LA r2,#W_TKA
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ST r1,r0,#W_CV_SYM
+ST r0,r0,#W_CV_OTY
 LD r1,r0,#W_CV_TGT
 CALL @conv_tok_set
 LD r1,r0,#W_CV_SRC
 CALL @mt_lookup
-ST r1,r0,#W_CV_FOUND
+CMP r1,r0
+JMP[EQ] @tuc_scan
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_CV_SYM
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_CV_SCAN
+LD r1,r0,#W_CV_TGT
+ST r1,r0,#W_CV_OTY
+JMP @tuc_restore
+tuc_scan:
+MOVI r1,2
+ST r1,r0,#W_CV_I
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ST r1,r0,#W_CV_BEST
+tuc_scan_l:
+LD r1,r0,#W_CV_I
+MOVI r2,15
+CMPS r1,r2
+JMP[GE] @tuc_scan_done
+LD r1,r0,#W_CV_I
+CALL @conv_tok_set
+LD r1,r0,#W_CV_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @tuc_scan_next
+; implicit conversion contexts skip explicit conversion operators
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @tuc_scan_exp_ok
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[NE] @tuc_scan_exp_ok
+JMP @tuc_scan_next
+tuc_scan_exp_ok:
+LD r1,r0,#W_CV_I
+LD r2,r0,#W_CV_TGT
+CALL @ty_match_score
+CMPS r1,r0
+JMP[LT] @tuc_scan_next
+LD r2,r0,#W_CV_BEST
+CMPS r1,r2
+JMP[LE] @tuc_scan_next
+ST r1,r0,#W_CV_BEST
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_CV_SYM
+LD r1,r0,#W_CV_I
+ST r1,r0,#W_CV_OTY
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_CV_SCAN
+tuc_scan_next:
+LD r1,r0,#W_CV_I
+ADD r1,r1,r13
+ST r1,r0,#W_CV_I
+JMP @tuc_scan_l
+tuc_scan_done:
+tuc_restore:
 LA r1,#W_TKA
 LA r2,#NCC_CVTOK
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-LD r1,r0,#W_CV_FOUND
-CMP r1,r0
+LD r1,r0,#W_CV_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
 JMP[EQ] @tuc_no
+; restore selected method lookup state for receiver adjust/emit
+LD r1,r0,#W_CV_SYM
+ST r1,r0,#W_MT_SYM
+LD r1,r0,#W_CV_SCAN
+ST r1,r0,#W_MT_SCAN
+LD r1,r0,#W_CV_SRC
+ST r1,r0,#W_MT_LOOKUP
 ; explicit conversion operators are only usable in explicit casts
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
@@ -18435,8 +18517,17 @@ SHL r3,r3,16
 BOOL.14 r2,r2,r3
 CALL @ir_emit
 tuc_emit_done:
+LD r1,r0,#W_CV_OTY
+ST r1,r0,#W_ETYPE
+; chain operator result through standard conversion to requested target
+LD r2,r0,#W_CV_TGT
+CMP r1,r2
+JMP[EQ] @tuc_conv_done
+LD r1,r0,#W_CV_TGT
+CALL @px_cast_stack
 LD r1,r0,#W_CV_TGT
 ST r1,r0,#W_ETYPE
+tuc_conv_done:
 MOVI r1,1
 JMP @tuc_d
 tuc_no:

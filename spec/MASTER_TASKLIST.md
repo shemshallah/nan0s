@@ -887,8 +887,9 @@ for llama.cpp, not for tcc2.
       `ncc_cpp_convref_gate`, conversion-constructor mutation propagation
       across call/aggregate/global/return contexts is gated by
       `ncc_cpp_convmut_gate`, scalar standard-conversion overload ranking is
-      gated by `ncc_cpp_overload_gate`, and scalar/typedef functional casts
-      are gated by `ncc_cpp_fcast_gate`.
+      gated by `ncc_cpp_overload_gate`, scalar/typedef functional casts are
+      gated by `ncc_cpp_fcast_gate`, and conversion-operator result chaining
+      is gated by `ncc_cpp_convchain_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1951,6 +1952,15 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       and rejected in implicit contexts with `!C005D` while allowed in C-style
       and C++ explicit casts, and `explicit` is accepted on constructors;
       gated by `ncc_cpp_convop2_gate` (native x86-64).
+- [x] C++ conversion-operator result chaining: `try_user_conv_op` tries the
+      exact conversion-operator target first, then scans builtin result types
+      across the class/base hierarchy, ranks standard-convertible candidates
+      with `ty_match_score`, skips explicit operators in implicit contexts,
+      and chains the selected operator call through `px_cast_stack` to the
+      requested target in local initialization, assignment, call arguments
+      and return conversions; limits: class/reference conversion operators
+      and ranking among multiple user-defined conversion sequences remain;
+      gated by `ncc_cpp_convchain_gate` (native x86-64).
 - [x] C++ implicit conversion constructors: one-argument `T(S)` constructors
       convert scalar/pointer/double sources in local/global
       copy-initialization, class assignment (implicit aggregate copy and user

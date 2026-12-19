@@ -178,9 +178,14 @@ order for the rest of the P1 C++17 track.
   with `!C005D` while C-style casts and `static_cast`/`reinterpret_cast`/
   `const_cast` allow the explicit conversion.  `explicit` is also accepted on
   constructors (enforcement is covered by the conversion-constructor gate
-  below).  Limits: conversion operators to class/reference types, chaining a
-  conversion-operator result through a following standard conversion, and
-  conversions inside arbitrary expression operators remain.
+  below).  When no exact conversion operator matches the target type, a
+  chained conversion scans builtin conversion-operator result types in the
+  class/base hierarchy, selects the best standard-convertible result via
+  overload scoring (skipping explicit operators in implicit contexts), emits
+  the operator call and applies the following standard conversion
+  (`tools/ncc_cpp_convchain_gate.sh`).  Limits: conversion operators to
+  class/reference types, ranking among multiple user-defined conversion
+  sequences, and conversions inside arbitrary expression operators remain.
 
 - **Conversion constructors** (`tools/ncc_cpp_convctor_gate.sh`): implicit
   one-argument constructors `T(S)` convert non-class sources (ints, doubles,
