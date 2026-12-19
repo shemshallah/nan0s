@@ -359,3 +359,18 @@ Proof. reflexivity. Qed.
 Lemma lp_execN_add_out :
   forall tn L d a b, lp_out (lp_execN tn L (pADD d a b)) = lp_out L.
 Proof. reflexivity. Qed.
+
+Lemma lp_run_addN :
+  forall tn a b L,
+    lp_halted (lp_runN tn a L) = false ->
+    lp_runN tn (a + b) L = lp_runN tn b (lp_runN tn a L).
+Proof.
+  induction a as [|a IH]; intros b L H.
+  - cbn. reflexivity.
+  - cbn [lp_runN] in *.
+    destruct (lp_halted L) eqn:E.
+    + rewrite E in H. discriminate.
+    + replace (S a + b) with (S (a + b)) by lia.
+      cbn [lp_runN]. rewrite E.
+      apply IH. exact H.
+Qed.

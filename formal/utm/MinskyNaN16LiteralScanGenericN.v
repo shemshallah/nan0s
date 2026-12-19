@@ -1523,3 +1523,75 @@ Proof.
 Qed.
 
 Print Assumptions SG5_eq_ScanG_succN.
+
+(** ** Scan loop *)
+
+Lemma ScanGInv_of_allN :
+  forall tn L j0 j, ScanGInvN tn L j0 ->
+    (forall i, i < 184 -> TableRowInvN tn (lp_mem L) i) ->
+    j < 184 -> ScanGInvN tn L j.
+Proof.
+  intros tn L j0 j H Hall Hj.
+  destruct H as [Hh [Hlen [Hwf [Hcode [_ [H5 [H6 [H13 _]]]]]]]].
+  unfold ScanGInvN.
+  split; [exact Hh|].
+  split; [exact Hlen|].
+  split; [exact Hwf|].
+  split; [exact Hcode|].
+  split; [exact (Hall j Hj)|].
+  split; [exact H5|].
+  split; [exact H6|].
+  split; [exact H13|].
+  exact Hj.
+Qed.
+
+Lemma ScanG_cycle_run_mismatchN :
+  forall tn L st s j r7 r9,
+    ScanGInvN tn L j -> j / 8 <> st -> j + 1 < 184 ->
+    exists r7' r9',
+      lp_runN tn 9 (ScanG L st s j r7 r9) = ScanG L st s (j + 1) r7' r9'.
+Proof.
+  intros tn L st s j r7 r9 H Hne Hj.
+  exists (lget_regN (lp_reg (ScanG7N tn L st s j r7 r9)) 7),
+         (lget_regN (lp_reg (ScanG7N tn L st s j r7 r9)) 9).
+  rewrite (ScanG_run_nine_mismatchN tn L st s j r7 r9 H Hne).
+  apply (ScanG9_eq_ScanG_succN tn L st s j r7 r9 H Hne Hj).
+Qed.
+
+Lemma ScanG_skip_mismatch_runN :
+  forall tn n L st s j r7 r9,
+    j + n < 184 ->
+    (forall k, k < n -> (j + k) / 8 <> st) ->
+    ScanGInvN tn L j ->
+    (forall i, i < 184 -> TableRowInvN tn (lp_mem L) i) ->
+    exists r7' r9',
+      lp_runN tn (9 * n) (ScanG L st s j r7 r9) =
+      ScanG L st s (j + n) r7' r9'.
+Proof.
+  induction n as [|n IH]; intros L st s j r7 r9 Hbound Hmis Hinv Hall.
+  - exists r7, r9. cbn. rewrite Nat.add_0_r. reflexivity.
+  - assert (Hne : j / 8 <> st).
+    { pose proof (Hmis 0 ltac:(lia)) as H0.
+      replace (j + 0) with j in H0 by lia. exact H0. }
+    assert (Hj1 : j + 1 < 184) by lia.
+    destruct (ScanG_cycle_run_mismatchN tn L st s j r7 r9 Hinv Hne Hj1)
+      as [r7' [r9' Hrun]].
+    assert (Hle : j + 1 + n < 184) by lia.
+    assert (Hmis' : forall k, k < n -> ((j + 1) + k) / 8 <> st).
+    { intros k Hk. replace ((j + 1) + k) with (j + (k + 1)) by lia.
+      apply Hmis. lia. }
+    assert (Hinv1 : ScanGInvN tn L (j + 1))
+      by (apply (ScanGInv_of_allN tn L j (j + 1)); [exact Hinv|exact Hall|lia]).
+    destruct (IH L st s (j + 1) r7' r9' Hle Hmis' Hinv1 Hall)
+      as [r7'' [r9'' Hrun']].
+    exists r7'', r9''.
+    assert (Hfuel : 9 * S n = 9 + 9 * n) by lia.
+    rewrite Hfuel.
+    rewrite (lp_run_addN tn 9 (9 * n) (ScanG L st s j r7 r9)).
+    2: { rewrite Hrun.
+         apply (ScanG_halted L st s (j + 1) r7' r9'). }
+    rewrite Hrun, Hrun'.
+    replace (j + S n) with (j + 1 + n) by lia. reflexivity.
+Qed.
+
+Print Assumptions ScanG_skip_mismatch_runN.
