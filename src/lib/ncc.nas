@@ -1563,6 +1563,15 @@
 .equ W_OP_TY        0xF0FF5  ; operator class auto-conversion target type
 .equ W_OP_SRC       0xF0FF6  ; operator class auto-conversion source class
 .equ W_OP_I         0xF0FF7  ; operator class auto-conversion scan type id
+.equ W_CCQ_ARG      0xF1000  ; conversion-ctor ranking source argument type
+.equ W_CCQ_TGT      0xF1001  ; conversion-ctor ranking target class type
+.equ W_CCQ_BEST     0xF1002  ; conversion-ctor ranking result score
+.equ W_CCQ_DEPTH    0xF1003  ; conversion-ctor scoring recursion guard
+.equ W_CCQ_IDX      0xF1004  ; conversion-ctor ranking symbol scan index
+.equ W_CCQ_ENT      0xF1005  ; conversion-ctor ranking candidate symbol entry
+.equ W_CCQ_HASH     0xF1006  ; saved L_HASH across ctor token synthesis
+.equ W_SS_A         0xF1007  ; overload tie signature entry A
+.equ W_SS_B         0xF1008  ; overload tie signature entry B
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1637,6 +1646,7 @@
 .equ NCC_BSEEN   2099700    ; ctor explicit-base-index seen flags (16 words)
 .equ NCC_CVQSAVE 2099800    ; saved token around conversion-operator ranking
 .equ NCC_OPQSAVE 2099900    ; saved token around operator class conversion scan
+.equ NCC_CTQSAVE 2099940    ; saved token around conversion-constructor ranking
 .equ NCC_BASEPTR  2600000    ; per-type base record header pointer table
 .equ NCC_BTMP     2604300    ; temporary direct base list (16 x 4 words)
 .equ NCC_BASEARENA 2605000   ; persistent base records arena
@@ -2546,6 +2556,7 @@ ST r0,r0,#W_CTOR_NOEXP
 ST r0,r0,#W_ASG_DEPTH
 ST r0,r0,#W_MT_RVCUR
 ST r0,r0,#W_RVAL
+ST r0,r0,#W_CCQ_DEPTH
 ST r0,r0,#W_GDST_N
 ST r0,r0,#W_GUARD_N
 ST r0,r0,#W_TAILDTOR
@@ -16861,10 +16872,22 @@ tms_try_user:
 LD r1,r0,#W_CTL_AK
 MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[NE] @tms_fail
+JMP[NE] @tms_try_ctor
 LD r1,r0,#W_CTL_ARG
 LD r2,r0,#W_CTL_PAR
 CALL @ty_convop_score
+CMPS r1,r0
+JMP[GE] @tms_d
+tms_try_ctor:
+; class target parameter: accept implicit conversion constructors with a
+; constant user-conversion rank (different constructors are indistinguishable)
+LD r1,r0,#W_CTL_PK
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tms_fail
+LD r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_PAR
+CALL @ty_convctor_score
 JMP @tms_d
 tms_exact:
 MOVI r1,100
@@ -17057,6 +17080,180 @@ tcqm_20:
 MOVI r1,20
 RET
 
+; ty_convctor_score: r1=argument type, r2=target class type -> 20 when the
+; class has an implicit one-argument constructor that can accept the argument,
+; else -1.  Different conversion constructors are indistinguishable in
+; overload ranking (ties are diagnosed as ambiguous), so the score is
+; constant.  Saves/restores token/hash around synthesized ctor lookup.
+ty_convctor_score:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r3,r0,#W_CCQ_DEPTH
+CMP r3,r0
+JMP[NE] @tccs_none
+ST r1,r0,#W_CCQ_ARG
+ST r2,r0,#W_CCQ_TGT
+MOVI r1,1
+ST r1,r0,#W_CCQ_DEPTH
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ST r1,r0,#W_CCQ_BEST
+LA r1,#NCC_CTQSAVE
+LA r2,#NCC_TSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#L_HASH
+ST r1,r0,#W_CCQ_HASH
+LA r4,#NCC_TSAVE+#TK_TEXT
+LA r1,0x726F7463
+ST r1,r4,0
+LD r1,r0,#W_CCQ_TGT
+ADD r2,r4,r0
+MOVI r3,4
+CALL @mangle_to_buf
+CALL @mtok_from_buf
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r0,#W_CCQ_IDX
+tccs_l:
+LD r1,r0,#W_CCQ_IDX
+CMPS r1,r0
+JMP[LT] @tccs_done
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+ST r3,r0,#W_CCQ_ENT
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_FUNC
+CMP r4,r5
+JMP[NE] @tccs_next
+LD r4,r3,#SY_HASH
+LD r5,r0,#L_HASH
+CMP r4,r5
+JMP[NE] @tccs_next
+ADD r1,r3,r0
+LA r4,#NCC_TSAVE
+LA r2,#NCC_TSAVE+#TK_TEXT
+LD r3,r4,#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @tccs_next
+LD r3,r0,#W_CCQ_ENT
+LD r4,r3,#SY_NP
+MOVI r5,2
+CMP r4,r5
+JMP[NE] @tccs_next
+; skip explicit constructors in implicit conversions
+LD r4,r3,#SY_USED
+LA r5,0x02000000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+JMP[NE] @tccs_next
+LD r3,r0,#W_CCQ_ENT
+LD r3,r3,#SY_ARG
+LD r2,r3,3
+LD r1,r0,#W_CCQ_ARG
+CALL @ty_match_score
+CMPS r1,r0
+JMP[LT] @tccs_next
+MOVI r1,20
+ST r1,r0,#W_CCQ_BEST
+JMP @tccs_done
+tccs_next:
+LD r1,r0,#W_CCQ_IDX
+SUB r1,r1,r13
+ST r1,r0,#W_CCQ_IDX
+JMP @tccs_l
+tccs_done:
+LA r1,#NCC_TSAVE
+LA r2,#NCC_CTQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_CCQ_HASH
+ST r1,r0,#L_HASH
+ST r0,r0,#W_CCQ_DEPTH
+LD r1,r0,#W_CCQ_BEST
+JMP @tccs_d
+tccs_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+tccs_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; sym_same_sig: r1=entry A, r2=entry B -> 1 when parameter count, types and
+; ref-qualifier match (prototype/definition duplicates vs distinct overloads)
+sym_same_sig:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_SS_A
+ST r2,r0,#W_SS_B
+LD r3,r1,#SY_NP
+LD r4,r2,#SY_NP
+CMP r3,r4
+JMP[NE] @smsg_no
+LD r3,r1,#SY_RQ
+LD r4,r2,#SY_RQ
+CMP r3,r4
+JMP[NE] @smsg_no
+LD r1,r1,#SY_ARG
+LD r2,r2,#SY_ARG
+MOVI r3,0
+smsg_l:
+LD r4,r0,#W_SS_A
+LD r4,r4,#SY_NP
+CMP r3,r4
+JMP[GE] @smsg_yes
+SHL r4,r3,1
+ADDI r4,r4,1
+ADD r5,r1,r4
+LD r7,r5,0
+ADD r6,r2,r4
+LD r6,r6,0
+CMP r7,r6
+JMP[NE] @smsg_no
+ADD r3,r3,r13
+JMP @smsg_l
+smsg_yes:
+MOVI r1,1
+JMP @smsg_d
+smsg_no:
+MOVI r1,0
+smsg_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; lookup_tie_check: r1=current candidate entry, r2=best symbol index -> error
+; 97 (!C0061 ambiguous overload) when the tied candidates have different
+; signatures; prototype/definition duplicates of one signature return.
+lookup_tie_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+ADD r2,r1,r0
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @sym_same_sig
+CMP r1,r0
+JMP[NE] @ltc_d
+MOVI r1,97
+CALL @p_err
+ltc_d:
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; sym_ctor_lookup_typed: r1=class type, r2=kind(0 ctor,1 dtor),
 ; r3=argc, r4=arg-type array -> r1=symbol index or -1
 sym_ctor_lookup_typed:
@@ -17164,6 +17361,9 @@ LD r2,r0,#W_CTL_BEST
 CMPS r1,r2
 JMP[GT] @sclt_take
 JMP[LT] @sclt_next
+LD r1,r0,#W_CTL_ENT
+LD r2,r0,#W_CTL_SYM
+CALL @lookup_tie_check
 ; tie: prefer defined (SY_ENTRY nonzero) over prototype if best undefined
 LD r3,r0,#W_CTL_ENT
 LD r4,r3,#SY_ENTRY
@@ -17411,6 +17611,9 @@ LD r2,r0,#W_MLT_BEST
 CMPS r1,r2
 JMP[GT] @sml_take
 JMP[LT] @sml_next
+LD r1,r0,#W_MLT_ENT
+LD r2,r0,#W_MLT_SYM
+CALL @lookup_tie_check
 LD r3,r0,#W_MLT_ENT
 LD r4,r3,#SY_ENTRY
 CMP r4,r0
@@ -17548,6 +17751,9 @@ LD r2,r0,#W_FNC_BEST
 CMPS r1,r2
 JMP[GT] @snc_take
 JMP[LT] @snc_next
+LD r1,r0,#W_FNC_ENT
+LD r2,r0,#W_FNC_SYM
+CALL @lookup_tie_check
 LD r3,r0,#W_FNC_ENT
 LD r4,r3,#SY_ENTRY
 CMP r4,r0
