@@ -891,8 +891,10 @@ for llama.cpp, not for tcc2.
       gated by `ncc_cpp_fcast_gate`, conversion-operator result chaining is
       gated by `ncc_cpp_convchain_gate`, conversion operators to class types
       are gated by `ncc_cpp_convclass_gate`, reference conversion-operator
-      binding is gated by `ncc_cpp_convrefop_gate`, and conversion-operator
-      overload ranking is gated by `ncc_cpp_convrank_gate`.
+      binding is gated by `ncc_cpp_convrefop_gate`, conversion-operator
+      overload ranking is gated by `ncc_cpp_convrank_gate`, and conversion
+      operators in expression operators are gated by
+      `ncc_cpp_opconv_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1991,10 +1993,19 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       selection so an operator needing no further conversion wins over one
       needing a standard conversion, exact class-parameter matches stay
       above conversion-operator candidates, and selection is declaration
-      order independent; limits: ambiguity diagnostics for ties,
-      conversion-constructor sequence ranking and conversions in arbitrary
-      expression operators remain; gated by `ncc_cpp_convrank_gate`
-      (native x86-64).
+      order independent; limits: ambiguity diagnostics for ties and
+      conversion-constructor sequence ranking remain (conversions in
+      expression operators landed in the next item); gated by
+      `ncc_cpp_convrank_gate` (native x86-64).
+- [x] C++ conversion operators in expression operators: px_op_convert_class
+      scans implicit value/reference conversion operators (token saved and
+      restored) and emits the conversion for class operands of unary
+      (+ - ! ~) and binary (+ - * / % << >> & | ^, comparisons, &&/||)
+      built-in operators, covering left/right class operands,
+      reference-returning conversion operators and mixed int/double
+      expressions; limits: overloaded operator functions and ambiguous
+      multiple conversion-operator candidates remain; gated by
+      `ncc_cpp_opconv_gate` (native x86-64).
 - [x] C++ implicit conversion constructors: one-argument `T(S)` constructors
       convert scalar/pointer/double sources in local/global
       copy-initialization, class assignment (implicit aggregate copy and user

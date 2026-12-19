@@ -1,0 +1,8 @@
+add 8 3 10
+mul 21 3 3
+shift 28 3
+bit 3 15 5 -8
+cmp 1 0 1 0 1
+un -7 7 0 1
+mix 3 5
+log 1 1

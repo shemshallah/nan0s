@@ -193,9 +193,8 @@ order for the rest of the P1 C++17 track.
   arguments, reference-returning functions/methods, constructor reference
   members and value conversions; method reference parameters reparse and bind
   address pairs for ordinary scalar lvalues as well.  Limits: ambiguity
-  diagnostics for tied user-defined conversion sequences,
-  conversion-constructor sequence ranking, and conversions inside arbitrary
-  expression operators remain.
+  diagnostics for tied user-defined conversion sequences and
+  conversion-constructor sequence ranking remain.
 
 - **Conversion constructors** (`tools/ncc_cpp_convctor_gate.sh`): implicit
   one-argument constructors `T(S)` convert non-class sources (ints, doubles,
@@ -253,9 +252,19 @@ order for the rest of the P1 C++17 track.
   no further conversion (for example `operator int()` with `int` versus
   `double` parameters), exact class-parameter matches outrank
   conversion-operator candidates, and selection is independent of
-  declaration order.  Limits: ambiguity diagnostics for ties,
-  conversion-constructor sequence ranking and conversions in arbitrary
-  expression operators remain.
+  declaration order.  Limits: ambiguity diagnostics for ties and
+  conversion-constructor sequence ranking remain.
+
+- **Conversion operators in expression operators**
+  (`tools/ncc_cpp_opconv_gate.sh`): `px_op_convert_class` detects class
+  operands in unary and binary operator parsing, scans implicit value and
+  reference conversion operators (saving/restoring the parser token) and
+  emits the selected conversion before built-in operator processing.  Covered
+  unary operators are `+ - ! ~`; covered binary operators are
+  `+ - * / % << >> & | ^`, comparisons and `&&`/`||`, including left- and
+  right-hand class operands, reference-returning conversion operators and
+  mixed `int`/`double` operands.  Limits: overloaded operator functions and
+  ambiguous multiple conversion-operator candidates remain.
 
 - **Rvalue references and move special members**
   (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct

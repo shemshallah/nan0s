@@ -1560,6 +1560,9 @@
 .equ W_CVQ_SYM      0xF0FF2  ; conversion-operator ranking selected symbol
 .equ W_CVQ_I        0xF0FF3  ; conversion-operator ranking candidate type id
 .equ W_CVQ_RTY      0xF0FF4  ; conversion-operator ranking candidate ref type
+.equ W_OP_TY        0xF0FF5  ; operator class auto-conversion target type
+.equ W_OP_SRC       0xF0FF6  ; operator class auto-conversion source class
+.equ W_OP_I         0xF0FF7  ; operator class auto-conversion scan type id
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1633,6 +1636,7 @@
 .equ NCC_CDSNAP  2096400    ; ctor base-initializer snapshots (16 x 200 words)
 .equ NCC_BSEEN   2099700    ; ctor explicit-base-index seen flags (16 words)
 .equ NCC_CVQSAVE 2099800    ; saved token around conversion-operator ranking
+.equ NCC_OPQSAVE 2099900    ; saved token around operator class conversion scan
 .equ NCC_BASEPTR  2600000    ; per-type base record header pointer table
 .equ NCC_BTMP     2604300    ; temporary direct base list (16 x 4 words)
 .equ NCC_BASEARENA 2605000   ; persistent base records arena
@@ -23766,6 +23770,7 @@ pu_plus:
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
+CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 CALL @px_promote
 ST r1,r0,#W_ETYPE
@@ -23774,6 +23779,7 @@ pu_minus:
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
+CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_DOUBLE
@@ -23810,6 +23816,7 @@ pu_lnot:
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
+CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_DOUBLE
@@ -23840,6 +23847,7 @@ pu_not:
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
+CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_LL
@@ -24587,6 +24595,118 @@ JMP @pu_done
 pu_post:
 CALL @p_postfix
 pu_done:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; px_op_convert_class: after p_emit_rv, if the operand is a class lvalue with
+; an implicit conversion operator to a builtin scalar/pointer/ref type, emit
+; the conversion and leave the converted scalar value (so built-in unary and
+; binary operators accept class operands).  Parser token is saved/restored.
+px_op_convert_class:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pocc_d
+LD r1,r0,#W_LTYPE
+ST r1,r0,#W_OP_SRC
+; save parser token around synthesized cv<type> scans
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+; value-returning conversion operators
+MOVI r1,2
+ST r1,r0,#W_OP_I
+pocc_vl:
+LD r1,r0,#W_OP_I
+MOVI r2,15
+CMPS r1,r2
+JMP[GE] @pocc_rstart
+LD r1,r0,#W_OP_I
+CALL @conv_tok_set
+LD r1,r0,#W_OP_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @pocc_vnext
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @pocc_vnext
+LD r1,r0,#W_OP_I
+ST r1,r0,#W_OP_TY
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_OP_TY
+LD r2,r0,#W_OP_SRC
+CALL @try_user_conv_op
+CMP r1,r0
+JMP[NE] @pocc_d
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+JMP @pocc_d
+pocc_vnext:
+LD r1,r0,#W_OP_I
+ADD r1,r1,r13
+ST r1,r0,#W_OP_I
+JMP @pocc_vl
+pocc_rstart:
+; reference-returning conversion operators
+MOVI r1,2
+ST r1,r0,#W_OP_I
+pocc_rl:
+LD r1,r0,#W_OP_I
+MOVI r2,15
+CMPS r1,r2
+JMP[GE] @pocc_none
+LD r1,r0,#W_OP_I
+CALL @ty_ref
+ST r1,r0,#W_OP_TY
+LD r1,r0,#W_OP_TY
+CALL @conv_tok_set
+LD r1,r0,#W_OP_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @pocc_rnext
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @pocc_rnext
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_OP_TY
+LD r2,r0,#W_OP_SRC
+CALL @try_user_conv_op
+CMP r1,r0
+JMP[EQ] @pocc_rnext
+CALL @p_emit_rv
+JMP @pocc_d
+pocc_rnext:
+LD r1,r0,#W_OP_I
+ADD r1,r1,r13
+ST r1,r0,#W_OP_I
+JMP @pocc_rl
+pocc_none:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+pocc_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -25344,12 +25464,14 @@ pml_go:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_emit_rv
+CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
+CALL @px_op_convert_class
 ADDI r3,r14,-1
 LD r2,r3,0
 ADDI r3,r3,-1
@@ -25389,12 +25511,14 @@ pal_go:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_emit_rv
+CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_mul
 CALL @p_emit_rv
+CALL @px_op_convert_class
 ADDI r3,r14,-1
 LD r2,r3,0
 ADDI r3,r3,-1
@@ -25434,12 +25558,14 @@ psl_go:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_emit_rv
+CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_add
 CALL @p_emit_rv
+CALL @px_op_convert_class
 ADDI r3,r14,-1
 LD r2,r3,0
 ADDI r3,r3,-1
@@ -25491,12 +25617,14 @@ prl_go:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_emit_rv
+CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_shift
 CALL @p_emit_rv
+CALL @px_op_convert_class
 ADDI r3,r14,-1
 LD r2,r3,0
 ADDI r3,r3,-1
@@ -25536,12 +25664,14 @@ pel_go:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_emit_rv
+CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_rel
 CALL @p_emit_rv
+CALL @px_op_convert_class
 ADDI r3,r14,-1
 LD r2,r3,0
 ADDI r3,r3,-1
@@ -25565,6 +25695,7 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pbal_d
 CALL @p_emit_rv
+CALL @px_op_convert_class
 MOVI r1,#BIN_AND
 ST r1,r14,0
 ADD r14,r14,r13
@@ -25574,6 +25705,7 @@ ADD r14,r14,r13
 CALL @p_adv
 CALL @p_eq
 CALL @p_emit_rv
+CALL @px_op_convert_class
 ADDI r3,r14,-1
 LD r2,r3,0
 ADDI r3,r3,-1
@@ -25597,6 +25729,7 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pbxl_d
 CALL @p_emit_rv
+CALL @px_op_convert_class
 MOVI r1,#BIN_XOR
 ST r1,r14,0
 ADD r14,r14,r13
@@ -25606,6 +25739,7 @@ ADD r14,r14,r13
 CALL @p_adv
 CALL @p_band
 CALL @p_emit_rv
+CALL @px_op_convert_class
 ADDI r3,r14,-1
 LD r2,r3,0
 ADDI r3,r3,-1
@@ -25629,6 +25763,7 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pbol_d
 CALL @p_emit_rv
+CALL @px_op_convert_class
 MOVI r1,#BIN_OR
 ST r1,r14,0
 ADD r14,r14,r13
@@ -25638,6 +25773,7 @@ ADD r14,r14,r13
 CALL @p_adv
 CALL @p_bxor
 CALL @p_emit_rv
+CALL @px_op_convert_class
 ADDI r3,r14,-1
 LD r2,r3,0
 ADDI r3,r3,-1
@@ -25661,6 +25797,7 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pll_d
 CALL @p_emit_rv
+CALL @px_op_convert_class
 CALL @px_cond_bool
 CALL @p_adv
 LA r1,#I_JZ
@@ -25671,6 +25808,7 @@ ST r2,r14,0
 ADD r14,r14,r13
 CALL @p_bor
 CALL @p_emit_rv
+CALL @px_op_convert_class
 CALL @px_cond_bool
 LA r1,#I_JZ
 CALL @ir_op
@@ -25729,6 +25867,7 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @plol_d
 CALL @p_emit_rv
+CALL @px_op_convert_class
 CALL @px_cond_bool
 CALL @p_adv
 LA r1,#I_JNZ
@@ -25739,6 +25878,7 @@ ST r2,r14,0
 ADD r14,r14,r13
 CALL @p_land
 CALL @p_emit_rv
+CALL @px_op_convert_class
 CALL @px_cond_bool
 LA r1,#I_JNZ
 CALL @ir_op
