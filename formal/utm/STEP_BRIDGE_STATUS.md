@@ -1830,10 +1830,12 @@ parameterization (Track A).
   `step_prelude_runN` (`MinskyNaN16LiteralStepPrelude.v`,
   `MinskyNaN16LiteralStepPreludeN.v`) — the pc 36..47 prelude
   replayed over `lp_execN`.
-- `ScanGInvN`, `SGIN_*`, `ScanGInvN_256`, and the `ScanG1`..`ScanG4`
-  invariant-dependent lemmas at `N`
-  (`MinskyNaN16LiteralScanGenericN.v`) — the scan head invariant over
-  `mem_getN`, with the register-only stages shared.
+- `ScanGInvN`, `SGIN_*`, `ScanGInvN_256`, the `ScanG1`..`ScanG9`
+  invariant-dependent lemmas with their step and run identities
+  (`MinskyNaN16LiteralScanGenericN.v`), and `lp_run_safeN` with the
+  `ScanG*_safeN` certificates
+  (`MinskyNaN16LiteralRunSafeN.v`) — the scan head at tape size `tn`,
+  with the register-only stages shared.
 
 This is Track A (tickets A1/A2 and the start of the semantics
 migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
