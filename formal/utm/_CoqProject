@@ -155,3 +155,4 @@ MinskyNaN16LiteralCellLoop.v
 MinskyNaN16LiteralCellStep.v
 MinskyNaN16LiteralCellArith.v
 MinskyNaN16LiteralScanGenericN.v
+MinskyNaN16LiteralRunSafeN.v
