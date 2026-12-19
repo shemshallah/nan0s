@@ -889,8 +889,9 @@ for llama.cpp, not for tcc2.
       `ncc_cpp_convmut_gate`, scalar standard-conversion overload ranking is
       gated by `ncc_cpp_overload_gate`, scalar/typedef functional casts are
       gated by `ncc_cpp_fcast_gate`, conversion-operator result chaining is
-      gated by `ncc_cpp_convchain_gate`, and conversion operators to class
-      types are gated by `ncc_cpp_convclass_gate`.
+      gated by `ncc_cpp_convchain_gate`, conversion operators to class types
+      are gated by `ncc_cpp_convclass_gate`, and reference conversion-operator
+      binding is gated by `ncc_cpp_convrefop_gate`.
       Classes/namespaces/templates remain.
 - [ ] Templates (function/class, partial/full specialization, variadic).
 - [ ] STL subset: vector, string, string_view, unordered_map, map, memory,
@@ -1969,8 +1970,17 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       temporary address (W_LTYPE/W_ETYPE=target, W_LVAL=1, rvalue) in
       copy-initialization, class assignment, by-value arguments and return
       conversions; limits: chaining a class operator result to a base class
-      and reference-binding conversion-operator semantics remain; gated by
-      `ncc_cpp_convclass_gate` (native x86-64).
+      remains (reference-binding conversion-operator semantics landed in the
+      next item); gated by `ncc_cpp_convclass_gate` (native x86-64).
+- [x] C++ reference conversion-operator binding: `try_user_conv_op` accepts
+      TY_REF targets and exposes reference-returning operator calls as
+      referent address pairs; local/global reference variable initializers,
+      free-function and method reference arguments, reference-returning
+      functions/methods, constructor/default reference members and value
+      conversions invoke matching `operator T&()` operators, while method
+      reference parameter reparsing now binds address pairs for ordinary
+      scalar lvalues; limits: multiple user-defined conversion sequence
+      ranking remains; gated by `ncc_cpp_convrefop_gate` (native x86-64).
 - [x] C++ implicit conversion constructors: one-argument `T(S)` constructors
       convert scalar/pointer/double sources in local/global
       copy-initialization, class assignment (implicit aggregate copy and user

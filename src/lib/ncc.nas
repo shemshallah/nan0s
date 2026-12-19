@@ -1553,6 +1553,7 @@
 .equ W_CV_OTY       0xF0FEB  ; conversion-operator result type
 .equ W_CV_I         0xF0FEC  ; conversion-operator candidate type id
 .equ W_CV_SCAN      0xF0FED  ; conversion-operator declaring class scan result
+.equ W_CV_RTY       0xF0FEE  ; conversion-operator reference result type temp
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -14435,6 +14436,10 @@ JMP[EQ] @pp_arg_normrv
 ; record the argument's declared type before reference rewriting
 LD r1,r0,#W_LTYPE
 CALL @call_arg_record
+; class source with a conversion operator returning the parameter reference
+LD r1,r0,#W_TLL
+LD r2,r0,#W_LTYPE
+CALL @try_user_conv_op
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pp_arg_ref_ok
@@ -18347,14 +18352,11 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @tuc_no
-; target must not be array/reference (class/union conversion targets allowed)
+; target must not be array (class/union/reference conversion targets allowed)
 LD r1,r0,#W_CV_TGT
 CALL @ty_kind
 ST r1,r0,#W_CV_TK
 MOVI r2,#TY_ARRAY
-CMP r1,r2
-JMP[EQ] @tuc_no
-MOVI r2,#TY_REF
 CMP r1,r2
 JMP[EQ] @tuc_no
 ; save parser token; try exact cv<target> first, then scan builtin
@@ -18374,14 +18376,17 @@ LD r1,r0,#W_CV_SRC
 CALL @mt_lookup
 CMP r1,r0
 JMP[NE] @tuc_exact_hit
-; aggregate target conversions do not chain through builtin results
+; aggregate/reference target conversions do not chain through builtin results
 LD r1,r0,#W_CV_TK
 MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[EQ] @tuc_scan_done
+JMP[EQ] @tuc_restore
 MOVI r2,#TY_UNION
 CMP r1,r2
-JMP[EQ] @tuc_scan_done
+JMP[EQ] @tuc_restore
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @tuc_restore
 JMP @tuc_scan
 tuc_exact_hit:
 LD r1,r0,#W_MT_SYM
@@ -18443,6 +18448,59 @@ ADD r1,r1,r13
 ST r1,r0,#W_CV_I
 JMP @tuc_scan_l
 tuc_scan_done:
+; second pass: builtin reference conversion operators (operator T&/T&&)
+MOVI r1,2
+ST r1,r0,#W_CV_I
+tuc_rscan_l:
+LD r1,r0,#W_CV_I
+MOVI r2,15
+CMPS r1,r2
+JMP[GE] @tuc_rscan_done
+LD r1,r0,#W_CV_I
+CALL @ty_ref
+ST r1,r0,#W_CV_RTY
+LD r1,r0,#W_CV_RTY
+CALL @conv_tok_set
+LD r1,r0,#W_CV_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @tuc_rscan_next
+; implicit conversion contexts skip explicit conversion operators
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @tuc_rscan_exp_ok
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[NE] @tuc_rscan_exp_ok
+JMP @tuc_rscan_next
+tuc_rscan_exp_ok:
+LD r1,r0,#W_CV_I
+LD r2,r0,#W_CV_TGT
+CALL @ty_match_score
+CMPS r1,r0
+JMP[LT] @tuc_rscan_next
+; slightly below an equivalent value-returning conversion operator
+SUB r1,r1,r13
+LD r2,r0,#W_CV_BEST
+CMPS r1,r2
+JMP[LE] @tuc_rscan_next
+ST r1,r0,#W_CV_BEST
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_CV_SYM
+LD r1,r0,#W_CV_RTY
+ST r1,r0,#W_CV_OTY
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_CV_SCAN
+tuc_rscan_next:
+LD r1,r0,#W_CV_I
+ADD r1,r1,r13
+ST r1,r0,#W_CV_I
+JMP @tuc_rscan_l
+tuc_rscan_done:
 tuc_restore:
 LA r1,#W_TKA
 LA r2,#NCC_CVTOK
@@ -18521,6 +18579,12 @@ SHL r3,r3,16
 BOOL.14 r2,r2,r3
 CALL @ir_emit
 tuc_emit_done:
+; reference conversion result is a referent address pair (lvalue/xvalue)
+LD r1,r0,#W_CV_TGT
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @tuc_tgt_ref
 ; class/union conversion result is already the target temporary address
 LD r1,r0,#W_CV_TGT
 CALL @ty_kind
@@ -18531,11 +18595,31 @@ MOVI r2,#TY_UNION
 CMP r1,r2
 JMP[EQ] @tuc_tgt_agg
 LD r1,r0,#W_CV_OTY
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @tuc_val_from_ref
+LD r1,r0,#W_CV_OTY
 ST r1,r0,#W_ETYPE
 ; chain operator result through standard conversion to requested target
 LD r2,r0,#W_CV_TGT
 CMP r1,r2
 JMP[EQ] @tuc_conv_done
+LD r1,r0,#W_CV_TGT
+CALL @px_cast_stack
+LD r1,r0,#W_CV_TGT
+ST r1,r0,#W_ETYPE
+JMP @tuc_conv_done
+tuc_val_from_ref:
+; reference-returning conversion operator: load referent value then convert
+LD r1,r0,#W_CV_OTY
+CALL @ty_base
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,2
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+CALL @p_emit_rv
 LD r1,r0,#W_CV_TGT
 CALL @px_cast_stack
 LD r1,r0,#W_CV_TGT
@@ -18550,6 +18634,24 @@ ST r1,r0,#W_LTYPE
 MOVI r1,1
 ST r1,r0,#W_LVAL
 ST r1,r0,#W_RVAL
+MOVI r1,1
+JMP @tuc_d
+tuc_tgt_ref:
+LD r1,r0,#W_CV_TGT
+CALL @ty_base
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+LD r1,r0,#W_CV_TGT
+CALL @ty_is_rref
+CMP r1,r0
+JMP[EQ] @tuc_tref_lval
+LD r1,r0,#W_CV_TGT
+ST r1,r0,#W_ETYPE
+tuc_tref_lval:
+ST r0,r0,#W_RVAL
+MOVI r1,2
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_LBIT
 MOVI r1,1
 JMP @tuc_d
 tuc_no:
@@ -20701,6 +20803,9 @@ MOVI r1,#P_RBRACE
 MOVI r2,35
 CALL @p_expect_p
 eds_ref_have:
+LD r1,r0,#W_DI_MEMTY
+LD r2,r0,#W_LTYPE
+CALL @try_user_conv_op
 CALL @ref_bind_pair
 ST r0,r0,#W_LBIT
 LD r1,r0,#W_DI_MEMTY
@@ -22892,6 +22997,9 @@ MOVI r1,84
 CALL @p_err
 pcie_ref_bexpr:
 CALL @p_assign
+LD r1,r0,#W_INIT_TY
+LD r2,r0,#W_LTYPE
+CALL @try_user_conv_op
 CALL @ref_bind_pair
 MOVI r1,#P_RBRACE
 MOVI r2,35
@@ -22902,6 +23010,9 @@ MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
 CALL @p_assign
+LD r1,r0,#W_INIT_TY
+LD r2,r0,#W_LTYPE
+CALL @try_user_conv_op
 CALL @ref_bind_pair
 MOVI r1,#P_RPAREN
 MOVI r2,10
@@ -29148,6 +29259,11 @@ LD r1,r0,#W_TY_ID
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_assign
+; class source with a conversion operator returning the target reference
+ADDI r3,r14,-1
+LD r1,r3,0
+LD r2,r0,#W_LTYPE
+CALL @try_user_conv_op
 ADDI r3,r14,-1
 LD r1,r3,0
 LD r2,r0,#W_LTYPE
@@ -30867,6 +30983,9 @@ MOVI r2,#TY_REF
 CMP r1,r2
 JMP[NE] @pret_val_norm
 ; reference return: preserve/obtain the lvalue address pair
+LD r1,r0,#W_FUNCRET
+LD r2,r0,#W_LTYPE
+CALL @try_user_conv_op
 LD r1,r0,#W_FUNCRET
 LD r2,r0,#W_LTYPE
 CALL @base_conv_check
@@ -34616,13 +34735,14 @@ ADD r3,r3,r1
 LD r4,r3,0
 LD r2,r0,#W_MT_PTY
 CMP r2,r4
-JMP[EQ] @mcr_chk_next
-; narrow to non-reference parameters for conversion reparse
+JMP[NE] @mcr_chk_need
+; equal types: reference parameters still reparse to emit binding
 LD r1,r0,#W_MT_PTY
 CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
-JMP[EQ] @mcr_chk_next
+JMP[NE] @mcr_chk_next
+mcr_chk_need:
 MOVI r1,1
 ST r1,r0,#W_MT_NEED
 mcr_chk_next:
@@ -34676,20 +34796,49 @@ ADDI r1,r1,3
 ADD r2,r2,r1
 LD r1,r2,0
 ST r1,r0,#W_MT_PTY
+; reference parameters bind an address pair (or conversion-op reference)
+LD r1,r0,#W_MT_PTY
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @mcr_arg_ref
 ; lvalue-preserving conversion for class by-value arguments
 LD r1,r0,#W_MT_PTY
 CALL @try_refconv_lvalue_cast
 CMP r1,r0
 JMP[NE] @mcr_cast_skip
 CALL @p_emit_rv
-; preserve reference-parameter argument handling from the first pass
-LD r1,r0,#W_MT_PTY
-CALL @ty_kind
-MOVI r2,#TY_REF
-CMP r1,r2
-JMP[EQ] @mcr_cast_skip
 LD r1,r0,#W_MT_PTY
 CALL @px_cast_stack
+LD r1,r0,#W_MT_PTY
+ST r1,r0,#W_ETYPE
+JMP @mcr_cast_skip
+mcr_arg_ref:
+; class source with a conversion operator returning the parameter reference
+LD r1,r0,#W_MT_PTY
+LD r2,r0,#W_LTYPE
+CALL @try_user_conv_op
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @mcr_ref_ok
+MOVI r1,85
+CALL @p_err
+mcr_ref_ok:
+LD r1,r0,#W_MT_PTY
+LD r2,r0,#W_LTYPE
+CALL @base_conv_check
+LD r1,r0,#W_LVAL
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @mcr_ref_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+mcr_ref_pair:
+LD r1,r0,#W_MT_PTY
+LD r2,r0,#W_LTYPE
+CALL @base_conv_offset
+CALL @emit_pair_add_offset
 LD r1,r0,#W_MT_PTY
 ST r1,r0,#W_ETYPE
 mcr_cast_skip:

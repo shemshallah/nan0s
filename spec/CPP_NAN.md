@@ -186,10 +186,15 @@ order for the rest of the P1 C++17 track.
   (`tools/ncc_cpp_convchain_gate.sh`).  Conversion operators to class types
   (`operator B()`, `tools/ncc_cpp_convclass_gate.sh`) are selected in
   copy-initialization, assignment, by-value arguments and return conversions,
-  exposing the operator call result as a class temporary address.  Limits:
-  reference-binding conversion-operator semantics beyond the existing
-  paths, ranking among multiple user-defined conversion sequences, and
-  conversions inside arbitrary expression operators remain.
+  exposing the operator call result as a class temporary address.
+  Reference-returning conversion operators (`operator T&()`,
+  `tools/ncc_cpp_convrefop_gate.sh`) bind the returned referent in
+  local/global reference initialization, free-function and method reference
+  arguments, reference-returning functions/methods, constructor reference
+  members and value conversions; method reference parameters reparse and bind
+  address pairs for ordinary scalar lvalues as well.  Limits: ranking among
+  multiple user-defined conversion sequences and conversions inside arbitrary
+  expression operators remain.
 
 - **Conversion constructors** (`tools/ncc_cpp_convctor_gate.sh`): implicit
   one-argument constructors `T(S)` convert non-class sources (ints, doubles,
