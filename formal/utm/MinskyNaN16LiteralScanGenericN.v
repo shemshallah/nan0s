@@ -1778,9 +1778,11 @@ Proof.
     rewrite (lp_run_addN tn 12 (12 * d + 10) (ScanG L st (k + S d) (8 * st + k) r7 r9)).
     2: { rewrite Hrun.
          apply (ScanG_halted L st (k + S d) (8 * st + k + 1) r7' r9'). }
-    rewrite Hrun, Hsearch.
+    rewrite Hrun.
+    replace (8 * st + k + 1) with (8 * st + (k + 1)) by lia.
+    replace (k + S d) with (k + 1 + d) by lia.
     replace (8 * st + k + S d) with (8 * st + (k + 1) + d) by lia.
-    reflexivity.
+    exact Hsearch.
 Qed.
 
 Print Assumptions ScanG_search_from_runN.
