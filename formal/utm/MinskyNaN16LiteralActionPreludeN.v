@@ -1355,6 +1355,14 @@ Lemma W1_reg7N : forall tn X j nh, WriteInvN tn X j nh ->
   lget_regN (lp_reg (W1N tn X)) 7 = N.of_nat (j * 8 + 104).
 Proof. intros. unfold W1N. rewrite lp_execN_st_regN. exact (win_reg7 tn X j nh H). Qed.
 
+Lemma W1_reg0N : forall tn X j nh, WriteInvN tn X j nh ->
+  lget_regN (lp_reg (W1N tn X)) 0 = 0%N.
+Proof. intros. unfold W1N. rewrite lp_execN_st_regN. exact (win_reg0 tn X j nh H). Qed.
+
+Lemma W1_reg15N : forall tn X j nh, WriteInvN tn X j nh ->
+  lget_regN (lp_reg (W1N tn X)) 15 = N.of_nat 32.
+Proof. intros. unfold W1N. rewrite lp_execN_st_regN. exact (win_reg15 tn X j nh H). Qed.
+
 Lemma W2_pcN : forall tn X j nh, WriteInvN tn X j nh -> lp_pc (W2N tn X) = 72.
 Proof. intros. unfold W2N. rewrite lp_execN_ld_pc, (W1_pcN tn X j nh H). reflexivity. Qed.
 
@@ -1465,11 +1473,3 @@ Lemma W3_len'N : forall tn X j nh, WriteInvN tn X j nh -> List.length (lp_reg (W
 Proof. intros. exact (W3_lenN tn X j nh H). Qed.
 
 Print Assumptions W3_tableN.
-
-Lemma W1_reg0N : forall tn X j nh, WriteInvN tn X j nh ->
-  lget_regN (lp_reg (W1N tn X)) 0 = 0%N.
-Proof. intros. unfold W1N. rewrite lp_execN_st_regN. exact (win_reg0 tn X j nh H). Qed.
-
-Lemma W1_reg15N : forall tn X j nh, WriteInvN tn X j nh ->
-  lget_regN (lp_reg (W1N tn X)) 15 = N.of_nat 32.
-Proof. intros. unfold W1N. rewrite lp_execN_st_regN. exact (win_reg15 tn X j nh H). Qed.
