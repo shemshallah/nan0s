@@ -1125,7 +1125,8 @@ Proof.
   rewrite (DR3_regN2N tn L j head H).
   rewrite (DR3_regN13N tn L j head H).
   replace (N.of_nat 1) with 1%N by reflexivity.
-  assert (Hs : head + 1 < 2 ^ 32) by lia.
+  assert (Hs : head + 1 < 2 ^ 32)
+    by (pose proof (AIN_head tn L j head H); lia).
   rewrite (mod32N_succ_one head Hs).
   reflexivity.
 Qed.
