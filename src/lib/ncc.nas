@@ -404,6 +404,7 @@
 ; increment/decrement member operator ids (prefix 0-arg / postfix int-arg)
 .equ OP_INC     29
 .equ OP_DEC     30
+.equ OP_ARROW   31
 
 ; builtin ids
 .equ B_PUTCHAR  1
@@ -15629,11 +15630,24 @@ ST r1,r0,#W_LVAL
 JMP @pxf_loop
 pxf_arrow:
 CALL @p_emit_rv
+pxf_arrow_dispatch:
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_PTR
 CMP r1,r2
 JMP[EQ] @pxf_arrow_ok
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pxf_arrow_bad
+; class operand: recursive member operator->() dispatch
+LD r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+MOVI r1,#OP_ARROW
+CALL @try_overload_unop
+CMP r1,r0
+JMP[EQ] @pxf_arrow_bad
+JMP @pxf_arrow_dispatch
+pxf_arrow_bad:
 MOVI r1,68
 CALL @p_err
 pxf_arrow_ok:
@@ -20149,6 +20163,9 @@ JMP[EQ] @pon_29
 MOVI r2,#P_DEC
 CMP r1,r2
 JMP[EQ] @pon_30
+MOVI r2,#P_ARROW
+CMP r1,r2
+JMP[EQ] @pon_31
 JMP @pon_no
 pon_1:
 LA r1,1
@@ -20239,6 +20256,9 @@ MOVI r1,#OP_INC
 JMP @pon_go
 pon_30:
 MOVI r1,#OP_DEC
+JMP @pon_go
+pon_31:
+MOVI r1,#OP_ARROW
 JMP @pon_go
 pon_go:
 ST r1,r14,0
@@ -24967,6 +24987,17 @@ MOVI r1,72
 CALL @p_err
 pu_addr_generic:
 CALL @p_unary
+; class operand: overloaded unary operator&()
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pu_addr_not_class
+MOVI r1,#BIN_AND
+CALL @try_overload_unop
+CMP r1,r0
+JMP[NE] @pu_done
+pu_addr_not_class:
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pu_addr_ok

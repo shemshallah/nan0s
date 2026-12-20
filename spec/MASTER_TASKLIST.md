@@ -2057,10 +2057,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       lvalues, scalar rvalues, class-by-value temp cleanup; private/missing
       operators reject with !C0058/!C0045); limits: non-member
       compound-assignment operators, class/multi-word RHS operands, RHS scalar
-      standard conversions for mismatched parameter types, operator&,
-      operator-> and logical &&/|| operator functions remain
-      (increment/decrement, unary * and non-member/friend operators landed in
-      later items); gated by `ncc_cpp_opassign_gate` (native x86-64).
+      standard conversions for mismatched parameter types and logical &&/||
+      operator functions remain (increment/decrement, unary *, non-member/
+      friend operators and operator->/unary operator& landed in later items);
+      gated by `ncc_cpp_opassign_gate` (native x86-64).
 - [x] C++ increment/decrement and unary dereference operators: p_opname maps
       ++/-- to canonical OP_INC/OP_DEC ids shared by prefix and postfix
       definitions (inline/out-of-line); prefix pu_incdec and postfix pxf_go
@@ -2071,9 +2071,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       member operator*() before pointer dereference, coexisting with binary
       operator*(int) via typed arity selection; built-in scalar ++/-- and
       pointer dereference paths unchanged, private operators !C0058; limits:
-      operator&, operator->, logical &&/||, non-member postfix ++/--,
-      class/multi-word operands and RHS scalar standard conversions remain
-      (non-member/friend operators landed in the next item); gated by
+      logical &&/||, non-member postfix ++/--, class/multi-word operands and
+      RHS scalar standard conversions remain (non-member/friend operators and
+      operator->/unary operator& landed in later items); gated by
       `ncc_cpp_opinc_gate` (native x86-64).
 - [x] C++ non-member and friend operator functions: hook p_opname into
       p_decl_external top-level declarators and pss_friend_decl (inline friend
@@ -2088,9 +2088,21 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       member access without friend rejects !C0058; limits: joint member/free
       overload ranking, non-member compound-assignment and postfix ++/--,
       scalar standard conversions for mismatched parameter types,
-      derived-to-base reference parameters, multi-word ABI and free operators
-      combined with conversion operators remain; gated by
+      derived-to-base reference parameters, multi-word ABI, logical &&/|| and
+      free operators combined with conversion operators remain; gated by
       `ncc_cpp_opfree_gate` (native x86-64).
+- [x] C++ operator-> and unary operator& overloads: p_opname maps -> to
+      OP_ARROW (31); pxf_arrow detects class operands and repeatedly dispatches
+      zero-argument member operator->() via try_overload_unop until a pointer
+      result is obtained (inline/out-of-line/inherited), then reuses existing
+      arrow member access; pu_addr_generic tries member operator&() and free
+      friend operator&(Class&) via try_overload_unop before built-in
+      address-of, preserving &Class::member/built-in address/function pointer
+      paths; private operators !C0058; limits: chained class-valued
+      operator-> results limited by class by-value return/copy support,
+      logical &&/||, non-member compound-assignment/postfix ++/--, joint
+      member/free overload ranking, class/multi-word operands and RHS scalar
+      conversions remain; gated by `ncc_cpp_oparrow_gate` (native x86-64).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2312,7 +2324,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
-      inheritance, the `std::type_info` API, remaining pointer/logical operator
-      overloads and joint member/free overload ranking, conversion-ranking edge
-      cases, temporary-cleanup edge cases,
+      inheritance, the `std::type_info` API, remaining logical/non-member
+      operator overloads and joint member/free overload ranking,
+      conversion-ranking edge cases, temporary-cleanup edge cases,
       templates, STL subset and the conformance suite.
