@@ -2029,10 +2029,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       enclosing statement end; each temporary also has a zero-initialised
       global runtime guard word set after construction, tested before
       destruction and cleared after, so `?:` and short-circuit `&&`/`||`
-      temporaries are destroyed only when constructed; limits: recursive
-      invocations sharing a temporary-site guard, implicit member/base
-      destructor cleanup for temporaries, class-returning operator temporaries
-      and file-scope temporary dtors remain; gated by `ncc_cpp_tempdtor_gate`
+      temporaries are destroyed only when constructed; classes without a user
+      destructor destroy class-typed members, arrays and base subobjects
+      through `emit_dtors_at_this` with a temporary pointer override
+      (W_DI_ACTIVE/MODE/ADDR); limits: recursive invocations sharing a
+      temporary-site guard, class-returning operator temporaries and
+      file-scope temporary dtors remain; gated by `ncc_cpp_tempdtor_gate`
       (native x86-64).
 - [x] C++ implicit conversion constructors: one-argument `T(S)` constructors
       convert scalar/pointer/double sources in local/global

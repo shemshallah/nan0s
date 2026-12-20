@@ -6,8 +6,9 @@
 #    (comma-expression temporaries live to the enclosing statement end);
 #  - verified for functional-cast temporaries, comma operands, argument
 #    conversion temporaries, loop iterations, if/else branches, if condition,
-#    return-expression temporaries and guarded/taken vs untaken `?:` and
-#    short-circuit `&&`/`||` temporaries;
+#    return-expression temporaries, guarded/taken vs untaken `?:` and
+#    short-circuit `&&`/`||` temporaries, and implicit member/base destructor
+#    cleanup for temporaries without a user destructor;
 #  - positive case also runs on native x86-64.
 set -eu
 cd "$(dirname "$0")/.."

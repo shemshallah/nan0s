@@ -288,10 +288,12 @@ order for the rest of the P1 C++17 track.
   Each temporary carries a zero-initialised global runtime guard word that is
   set after construction, tested before destruction, and cleared afterwards,
   so conditionally executed temporaries in `?:` and short-circuit `&&`/`||`
-  are destroyed only when actually constructed.  Limits: recursive
-  invocations sharing the same temporary site guard, temporaries needing only
-  implicit member/base destructors, class-returning operator temporaries and
-  file-scope temporary destructors remain.
+  are destroyed only when actually constructed.  Temporaries whose class has
+  no user destructor destroy class-typed members, arrays and base subobjects
+  through the existing implicit-destructor traversal using a temporary
+  pointer override.  Limits: recursive invocations sharing the same temporary
+  site guard, class-returning operator temporaries and file-scope temporary
+  destructors remain.
 
 - **Rvalue references and move special members**
   (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct

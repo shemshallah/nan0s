@@ -1567,6 +1567,9 @@
 .equ W_SS_A         0xF0FF9  ; overload tie signature entry A
 .equ W_SS_B         0xF0FFA  ; overload tie signature entry B
 .equ W_TMPN         0xF0FFB  ; pending temporary destructor entries
+.equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
+.equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
+.equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -19065,9 +19068,14 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[EQ] @treg_d
+JMP[NE] @treg_have_dtor
+ADDI r3,r14,-2
+ST r0,r3,0
+JMP @treg_after_dtor
+treg_have_dtor:
 ADDI r3,r14,-2
 ST r1,r3,0
+treg_after_dtor:
 LD r2,r0,#W_TMPN
 MOVI r3,128
 CMP r2,r3
@@ -19168,6 +19176,10 @@ ADDI r3,r14,-1
 ST r2,r3,0
 ADDI r3,r14,-2
 LD r3,r3,0
+LD r2,r3,3
+CMP r2,r0
+JMP[EQ] @tfl_implicit
+; explicit user destructor: push this pair and call it
 LD r2,r3,0
 CMP r2,r0
 JMP[NE] @tfl_global
@@ -19191,6 +19203,35 @@ LA r1,#I_CALL
 CALL @ir_emit
 LA r1,#I_POP
 CALL @ir_op
+JMP @tfl_clr
+tfl_implicit:
+; no user destructor: destroy class-typed members/bases via DI override
+LD r1,r0,#W_DI_ACTIVE
+ST r1,r0,#W_TF_ODIA
+LD r1,r0,#W_DI_MODE
+ST r1,r0,#W_TF_ODIM
+LD r1,r0,#W_DI_ADDR
+ST r1,r0,#W_TF_ODID
+MOVI r1,1
+ST r1,r0,#W_DI_ACTIVE
+ADDI r3,r14,-2
+LD r3,r3,0
+LD r2,r3,0
+ST r2,r0,#W_DI_MODE
+LD r2,r3,1
+ST r2,r0,#W_DI_ADDR
+MOVI r1,0
+ADDI r3,r14,-2
+LD r3,r3,0
+LD r2,r3,2
+CALL @emit_dtors_at_this
+LD r1,r0,#W_TF_ODIA
+ST r1,r0,#W_DI_ACTIVE
+LD r1,r0,#W_TF_ODIM
+ST r1,r0,#W_DI_MODE
+LD r1,r0,#W_TF_ODID
+ST r1,r0,#W_DI_ADDR
+tfl_clr:
 ; clear guard back to zero for future loop iterations/calls
 ADDI r3,r14,-2
 LD r3,r3,0
