@@ -19043,16 +19043,20 @@ ST r2,r14,0
 ADD r14,r14,r13
 ST r3,r14,0
 ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
 LD r4,r0,#W_FUNCSYM
 CMP r4,r0
 JMP[EQ] @treg_d
-ADDI r3,r14,-1
+ADDI r3,r14,-3
 LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @treg_d
-ADDI r3,r14,-1
+ADDI r3,r14,-3
 LD r1,r3,0
 MOVI r2,1
 MOVI r3,0
@@ -19062,27 +19066,62 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @treg_d
+ADDI r3,r14,-2
+ST r1,r3,0
 LD r2,r0,#W_TMPN
 MOVI r3,128
 CMP r2,r3
 JMP[GE] @treg_d
+; allocate a zero-initialised global runtime guard word
+LD r1,r0,#W_GLOBP
+MOVI r2,4
+CALL @px_align_up
+ADDI r3,r14,-1
+ST r1,r3,0
+ADD r2,r1,r0
+ADDI r2,r2,4
+LA r3,#C_GLOBEND
+CMP r2,r3
+JMP[LT] @treg_room
+MOVI r1,71
+CALL @p_err
+treg_room:
+ST r2,r0,#W_GLOBP
+; append 5-word entry [mode,base,type,dtor,guard]
+LD r2,r0,#W_TMPN
 SHL r3,r2,2
+ADD r3,r3,r2
 LA r4,#NCC_TEMPS
 ADD r4,r4,r3
-ADDI r3,r14,-3
+ADDI r3,r14,-5
 LD r5,r3,0
 ST r5,r4,0
-ADDI r3,r14,-2
+ADDI r3,r14,-4
 LD r5,r3,0
 ST r5,r4,1
-ADDI r3,r14,-1
+ADDI r3,r14,-3
 LD r5,r3,0
 ST r5,r4,2
-ST r1,r4,3
+ADDI r3,r14,-2
+LD r5,r3,0
+ST r5,r4,3
+ADDI r3,r14,-1
+LD r5,r3,0
+ST r5,r4,4
 ADD r2,r2,r13
 ST r2,r0,#W_TMPN
+; set runtime guard = 1 at construction
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @px_addr_g
+LA r1,#I_PUSH
+MOVI r2,1
+CALL @ir_emit
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
 treg_d:
-ADDI r14,r14,-3
+ADDI r14,r14,-5
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -19098,19 +19137,37 @@ ST r1,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
 tfl_l:
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 LD r1,r3,0
 CMPS r1,r0
 JMP[LE] @tfl_done
 SUB r1,r1,r13
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 ST r1,r3,0
+; entry = NCC_TEMPS + i*5
 SHL r2,r1,2
+ADD r2,r2,r1
 LA r3,#NCC_TEMPS
 ADD r3,r3,r2
-ADDI r4,r14,-1
+ADDI r4,r14,-2
 ST r3,r4,0
+; check runtime guard (global word); skip cleanup if zero
+LD r1,r3,4
+CALL @px_addr_g
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_JZ
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ADDI r3,r14,-1
+ST r2,r3,0
+ADDI r3,r14,-2
+LD r3,r3,0
 LD r2,r3,0
 CMP r2,r0
 JMP[NE] @tfl_global
@@ -19124,7 +19181,7 @@ LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 tfl_call:
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r3,r3,0
 LD r2,r3,3
 MOVI r3,2
@@ -19134,10 +19191,28 @@ LA r1,#I_CALL
 CALL @ir_emit
 LA r1,#I_POP
 CALL @ir_op
+; clear guard back to zero for future loop iterations/calls
+ADDI r3,r14,-2
+LD r3,r3,0
+LD r1,r3,4
+CALL @px_addr_g
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+; patch JZ past dtor/clear to here
+CALL @ir_here
+ADD r4,r1,r0
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r2,r4,r0
+CALL @ir_patch
 JMP @tfl_l
 tfl_done:
 ST r0,r0,#W_TMPN
-ADDI r14,r14,-2
+ADDI r14,r14,-3
 SUB r14,r14,r13
 LD r15,r14,0
 RET

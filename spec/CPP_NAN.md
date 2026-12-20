@@ -285,10 +285,13 @@ order for the rest of the P1 C++17 track.
   statement, declaration, `if`/`while`/`do`/`for`/`switch` condition,
   `for` init/post, block-end and return-statement full-expression boundaries;
   temporaries from comma expressions live to the enclosing statement end.
-  Limits: temporaries inside conditionally executed subexpressions (`?:`,
-  short-circuit `&&`/`||`) are not runtime-guarded, temporaries needing only
-  implicit member/base destructors and class-returning operator temporaries
-  are not registered, and file-scope temporary destructors remain.
+  Each temporary carries a zero-initialised global runtime guard word that is
+  set after construction, tested before destruction, and cleared afterwards,
+  so conditionally executed temporaries in `?:` and short-circuit `&&`/`||`
+  are destroyed only when actually constructed.  Limits: recursive
+  invocations sharing the same temporary site guard, temporaries needing only
+  implicit member/base destructors, class-returning operator temporaries and
+  file-scope temporary destructors remain.
 
 - **Rvalue references and move special members**
   (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct

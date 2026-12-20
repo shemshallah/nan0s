@@ -5,8 +5,9 @@
 #    condition, loop-header/body and return full-expression boundaries
 #    (comma-expression temporaries live to the enclosing statement end);
 #  - verified for functional-cast temporaries, comma operands, argument
-#    conversion temporaries, loop iterations, if/else branches, if condition
-#    and return-expression temporaries;
+#    conversion temporaries, loop iterations, if/else branches, if condition,
+#    return-expression temporaries and guarded/taken vs untaken `?:` and
+#    short-circuit `&&`/`||` temporaries;
 #  - positive case also runs on native x86-64.
 set -eu
 cd "$(dirname "$0")/.."

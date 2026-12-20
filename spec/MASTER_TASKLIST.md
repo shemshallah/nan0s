@@ -2026,10 +2026,14 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       declaration, condition, loop-header/body, block-end and return
       full-expression boundaries, with balanced eval-stack cleanup preserving
       conditions/return values and comma-expression temporaries living to the
-      enclosing statement end; limits: conditional/short-circuit temporary
-      runtime guards, implicit member/base destructor cleanup for temporaries,
-      class-returning operator temporaries and file-scope temporary dtors
-      remain; gated by `ncc_cpp_tempdtor_gate` (native x86-64).
+      enclosing statement end; each temporary also has a zero-initialised
+      global runtime guard word set after construction, tested before
+      destruction and cleared after, so `?:` and short-circuit `&&`/`||`
+      temporaries are destroyed only when constructed; limits: recursive
+      invocations sharing a temporary-site guard, implicit member/base
+      destructor cleanup for temporaries, class-returning operator temporaries
+      and file-scope temporary dtors remain; gated by `ncc_cpp_tempdtor_gate`
+      (native x86-64).
 - [x] C++ implicit conversion constructors: one-argument `T(S)` constructors
       convert scalar/pointer/double sources in local/global
       copy-initialization, class assignment (implicit aggregate copy and user
