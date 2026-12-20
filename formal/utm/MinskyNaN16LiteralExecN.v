@@ -374,3 +374,12 @@ Proof.
       cbn [lp_runN]. rewrite E.
       apply IH. exact H.
 Qed.
+
+Lemma lp_execN_mem_wf :
+  forall tn L ins,
+    MemP_wfN tn (lp_mem L) ->
+    MemP_wfN tn (lp_mem (lp_execN tn L ins)).
+Proof.
+  intros tn L ins Hwf. destruct ins; cbn; try exact Hwf;
+    apply MemP_wfN_mem_setN; exact Hwf.
+Qed.
