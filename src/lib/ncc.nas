@@ -1588,6 +1588,11 @@
 .equ W_SS_B         0xF0FFA  ; overload tie signature entry B
 .equ W_TMPN         0xF0FFB  ; pending temporary destructor entries
 .equ W_CP_TMP       0xF0FFC  ; compound-assignment operator RHS temp offset
+.equ W_SCV_T        0xF0A00  ; scalar operator arg conversion target type
+.equ W_SCV_S        0xF0A01  ; scalar operator arg conversion source type
+.equ W_SCV_TK       0xF0A02  ; scalar operator arg conversion target kind
+.equ W_SCV_SK       0xF0A03  ; scalar operator arg conversion source kind
+.equ W_OP_PTY       0xF0A04  ; selected member operator parameter type
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -1664,9 +1669,9 @@
 .equ NCC_CDSNAP  2096400    ; ctor base-initializer snapshots (16 x 200 words)
 .equ NCC_BSEEN   2099700    ; ctor explicit-base-index seen flags (16 words)
 .equ NCC_CVQSAVE 2099800    ; saved token around conversion-operator ranking
-.equ NCC_OPQSAVE 2099900    ; saved token around operator class conversion scan
-.equ NCC_CTQSAVE 2099940    ; saved token around conversion-constructor ranking
-.equ NCC_FOPARG  2099972    ; free operator arg types/flags (4 words)
+.equ NCC_OPQSAVE 2123000    ; saved token around operator class conversion scan
+.equ NCC_CTQSAVE 2123100    ; saved token around conversion-constructor ranking
+.equ NCC_FOPARG  2123200    ; free operator arg types/flags (16 words)
 .equ NCC_TEMPS 2053000      ; pending temporary dtor entries (128 x 4 words)
 .equ NCC_BASEPTR  2600000    ; per-type base record header pointer table
 .equ NCC_BTMP     2604300    ; temporary direct base list (16 x 4 words)
@@ -25909,6 +25914,96 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; op_scalar_conv_ok: r1=target type, r2=source type -> 1 when scalar standard
+; conversion between the two types is supported by operator argument casting.
+op_scalar_conv_ok:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_SCV_T
+ST r2,r0,#W_SCV_S
+; identical type ids are always accepted (including exact enum matches)
+LD r1,r0,#W_SCV_T
+LD r2,r0,#W_SCV_S
+CMP r1,r2
+JMP[EQ] @osc_yes
+LD r1,r0,#W_SCV_T
+CALL @ty_kind
+ST r1,r0,#W_SCV_TK
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @osc_t_ok
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[EQ] @osc_t_ok
+MOVI r2,#TY_DOUBLE
+CMP r1,r2
+JMP[EQ] @osc_t_ok
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @osc_t_ok
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @osc_t_ok
+JMP @osc_no
+osc_t_ok:
+LD r1,r0,#W_SCV_S
+CALL @ty_kind
+ST r1,r0,#W_SCV_SK
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @osc_yes
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[EQ] @osc_yes
+MOVI r2,#TY_ENUM
+CMP r1,r2
+JMP[EQ] @osc_yes
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @osc_yes
+osc_no:
+MOVI r1,0
+JMP @osc_d
+osc_yes:
+MOVI r1,1
+osc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; op_free_arg_conv: r1=parameter type, r2=operand type -> 0 reject,
+; 1 by-value argument (possibly needing a scalar cast), 2 class reference.
+op_free_arg_conv:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @op_free_arg_kind
+CMP r1,r0
+JMP[NE] @ofac_d
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @op_scalar_conv_ok
+CMP r1,r0
+JMP[EQ] @ofac_no
+MOVI r1,1
+JMP @ofac_d
+ofac_no:
+MOVI r1,0
+ofac_d:
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; op_free_arg_kind: r1=parameter type, r2=operand type -> 0 reject,
 ; 1 one-word by-value argument, 2 reference argument needing a high zero word.
 op_free_arg_kind:
@@ -26314,10 +26409,13 @@ LD r1,r0,#W_MT_SYM
 CALL @sym_entry
 LD r1,r1,#SY_ARG
 LD r2,r1,3
+ST r2,r0,#W_OP_PTY
+LD r1,r0,#W_OP_PTY
 ADDI r3,r14,-4
-LD r3,r3,0
-CMP r2,r3
-JMP[NE] @tob_restore_try_free
+LD r2,r3,0
+CALL @op_scalar_conv_ok
+CMP r1,r0
+JMP[EQ] @tob_restore_try_free
 LD r1,r0,#W_MT_SYM
 ADDI r3,r14,-1
 ST r1,r3,0
@@ -26427,15 +26525,17 @@ CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ADDI r3,r14,-2
 ST r1,r3,0
-; validate parameter 0
+; validate parameter 0, save param type and argument kind
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @sym_entry
 LD r2,r1,#SY_ARG
 LD r1,r2,1
+LA r3,#NCC_FOPARG
+ST r1,r3,4
 ADDI r3,r14,-5
 LD r2,r3,0
-CALL @op_free_arg_kind
+CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @tob_free_restore_no
 LA r3,#NCC_FOPARG
@@ -26446,9 +26546,11 @@ LD r1,r3,0
 CALL @sym_entry
 LD r2,r1,#SY_ARG
 LD r1,r2,3
+LA r3,#NCC_FOPARG
+ST r1,r3,5
 ADDI r3,r14,-4
 LD r2,r3,0
-CALL @op_free_arg_kind
+CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @tob_free_restore_no
 LA r3,#NCC_FOPARG
@@ -26457,60 +26559,127 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-; normalize reference flags (param kind 2 means needs high zero word)
-LA r3,#NCC_FOPARG
-LD r1,r3,2
-MOVI r2,2
-CMP r1,r2
-MOVI r1,0
-MOVI[EQ] r1,1
-ST r1,r3,6
-LA r3,#NCC_FOPARG
-LD r1,r3,3
-MOVI r2,2
-CMP r1,r2
-MOVI r1,0
-MOVI[EQ] r1,1
-ST r1,r3,7
-; adjust argument stack for reference pairs
-LA r3,#NCC_FOPARG
-LD r1,r3,6
-CMP r1,r0
-JMP[EQ] @tob_free_left_ready
-; save right operand into temp, widen left into a pair, reload right
+; save right then left operand words into frame temps
 CALL @arr_temp
-ADDI r3,r14,-3
-ST r1,r3,0
+LA r3,#NCC_FOPARG
+ST r1,r3,9
 CALL @px_addr_l
 LA r1,#I_SWAP
 CALL @ir_op
 LA r1,#I_STORE
 MOVI r2,#SZ_32
 CALL @ir_emit
-LA r1,#I_PUSH
-MOVI r2,0
+CALL @arr_temp
+LA r3,#NCC_FOPARG
+ST r1,r3,8
+CALL @px_addr_l
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
 CALL @ir_emit
-ADDI r3,r14,-3
-LD r1,r3,0
+; ---- rebuild left argument in parameter ABI form ----
+LA r4,#NCC_FOPARG
+LD r1,r4,8
 CALL @px_addr_l
 LA r1,#I_LOAD
 MOVI r2,#SZ_32
 CALL @ir_emit
-tob_free_left_ready:
-LA r3,#NCC_FOPARG
-LD r1,r3,7
-CMP r1,r0
-JMP[EQ] @tob_free_right_ready
+LA r4,#NCC_FOPARG
+LD r1,r4,2
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @tob_free_lref
+LA r4,#NCC_FOPARG
+LD r1,r4,4
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tob_free_lstruct
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tob_free_lstruct
+LA r4,#NCC_FOPARG
+LD r2,r4,0
+LD r1,r4,4
+CMP r2,r1
+JMP[EQ] @tob_free_lscalar_done
+ST r2,r0,#W_ETYPE
+ST r1,r0,#W_TY_ID
+CALL @px_cast_stack
+tob_free_lscalar_done:
+LA r4,#NCC_FOPARG
+LD r1,r4,4
+CALL @mt_words
+LA r4,#NCC_FOPARG
+ST r1,r4,6
+JMP @tob_free_ldone
+tob_free_lstruct:
+LA r4,#NCC_FOPARG
+MOVI r1,1
+ST r1,r4,6
+JMP @tob_free_ldone
+tob_free_lref:
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
-tob_free_right_ready:
-; total argument words = 2 + left_ref + right_ref
-LA r3,#NCC_FOPARG
-LD r1,r3,6
-LD r2,r3,7
+LA r4,#NCC_FOPARG
+MOVI r1,2
+ST r1,r4,6
+tob_free_ldone:
+; ---- rebuild right argument in parameter ABI form ----
+LA r4,#NCC_FOPARG
+LD r1,r4,9
+CALL @px_addr_l
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r4,#NCC_FOPARG
+LD r1,r4,3
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @tob_free_rref
+LA r4,#NCC_FOPARG
+LD r1,r4,5
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tob_free_rstruct
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tob_free_rstruct
+LA r4,#NCC_FOPARG
+LD r2,r4,1
+LD r1,r4,5
+CMP r2,r1
+JMP[EQ] @tob_free_rscalar_done
+ST r2,r0,#W_ETYPE
+ST r1,r0,#W_TY_ID
+CALL @px_cast_stack
+tob_free_rscalar_done:
+LA r4,#NCC_FOPARG
+LD r1,r4,5
+CALL @mt_words
+LA r4,#NCC_FOPARG
+ST r1,r4,7
+JMP @tob_free_rdone
+tob_free_rstruct:
+LA r4,#NCC_FOPARG
+MOVI r1,1
+ST r1,r4,7
+JMP @tob_free_rdone
+tob_free_rref:
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r4,#NCC_FOPARG
+MOVI r1,2
+ST r1,r4,7
+tob_free_rdone:
+LA r4,#NCC_FOPARG
+LD r1,r4,6
+LD r2,r4,7
 ADD r2,r2,r1
-ADDI r2,r2,2
 SHL r2,r2,16
 ADDI r3,r14,-1
 LD r3,r3,0
@@ -26552,8 +26721,21 @@ CALL @px_addr_l
 LA r1,#I_LOAD
 MOVI r2,#SZ_32
 CALL @ir_emit
-; call selected member operator with 3 argument words
-MOVI r2,3
+; convert right operand to selected member parameter type if different
+ADDI r3,r14,-4
+LD r2,r3,0
+LD r3,r0,#W_OP_PTY
+CMP r2,r3
+JMP[EQ] @tob_member_nocast
+ST r2,r0,#W_ETYPE
+LD r1,r0,#W_OP_PTY
+ST r1,r0,#W_TY_ID
+CALL @px_cast_stack
+tob_member_nocast:
+LD r1,r0,#W_OP_PTY
+CALL @mt_words
+MOVI r2,2
+ADD r2,r2,r1
 SHL r2,r2,16
 ADDI r3,r14,-1
 LD r3,r3,0
