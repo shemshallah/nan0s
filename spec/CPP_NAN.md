@@ -291,9 +291,11 @@ order for the rest of the P1 C++17 track.
   are destroyed only when actually constructed.  Temporaries whose class has
   no user destructor destroy class-typed members, arrays and base subobjects
   through the existing implicit-destructor traversal using a temporary
-  pointer override.  Limits: recursive invocations sharing the same temporary
-  site guard, class-returning operator temporaries and file-scope temporary
-  destructors remain.
+  pointer override.  File-scope initializer temporaries register and flush
+  through the same cleanup path at the end of their file-scope declaration,
+  so their destructors execute during global initialization.  Limits:
+  recursive invocations sharing the same temporary site guard and
+  class-returning operator temporaries remain.
 
 - **Rvalue references and move special members**
   (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct

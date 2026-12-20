@@ -19050,9 +19050,6 @@ ST r0,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
-LD r4,r0,#W_FUNCSYM
-CMP r4,r0
-JMP[EQ] @treg_d
 ADDI r3,r14,-3
 LD r1,r3,0
 CALL @ty_kind
@@ -32818,6 +32815,7 @@ LD r1,r0,#W_GCTOR_BASE
 MOVI r3,0
 CALL @gobj_construct
 pde_after:
+CALL @temp_flush
 ADDI r14,r14,-1
 MOVI r1,#P_COMMA
 CALL @p_take_p

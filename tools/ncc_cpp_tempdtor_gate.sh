@@ -8,7 +8,8 @@
 #    conversion temporaries, loop iterations, if/else branches, if condition,
 #    return-expression temporaries, guarded/taken vs untaken `?:` and
 #    short-circuit `&&`/`||` temporaries, and implicit member/base destructor
-#    cleanup for temporaries without a user destructor;
+#    cleanup for temporaries without a user destructor, and file-scope
+#    initializer temporaries destroyed during global initialization;
 #  - positive case also runs on native x86-64.
 set -eu
 cd "$(dirname "$0")/.."

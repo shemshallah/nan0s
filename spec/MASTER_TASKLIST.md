@@ -2032,10 +2032,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       temporaries are destroyed only when constructed; classes without a user
       destructor destroy class-typed members, arrays and base subobjects
       through `emit_dtors_at_this` with a temporary pointer override
-      (W_DI_ACTIVE/MODE/ADDR); limits: recursive invocations sharing a
-      temporary-site guard, class-returning operator temporaries and
-      file-scope temporary dtors remain; gated by `ncc_cpp_tempdtor_gate`
-      (native x86-64).
+      (W_DI_ACTIVE/MODE/ADDR); file-scope initializer temporaries register
+      and flush through the same cleanup path at the end of their file-scope
+      declaration during global initialization; limits: recursive invocations
+      sharing a temporary-site guard and class-returning operator temporaries
+      remain; gated by `ncc_cpp_tempdtor_gate` (native x86-64).
 - [x] C++ implicit conversion constructors: one-argument `T(S)` constructors
       convert scalar/pointer/double sources in local/global
       copy-initialization, class assignment (implicit aggregate copy and user
