@@ -1663,6 +1663,7 @@
 .equ NCC_CVQSAVE 2099800    ; saved token around conversion-operator ranking
 .equ NCC_OPQSAVE 2099900    ; saved token around operator class conversion scan
 .equ NCC_CTQSAVE 2099940    ; saved token around conversion-constructor ranking
+.equ NCC_FOPARG  2099972    ; free operator arg types/flags (4 words)
 .equ NCC_TEMPS 2053000      ; pending temporary dtor entries (128 x 4 words)
 .equ NCC_BASEPTR  2600000    ; per-type base record header pointer table
 .equ NCC_BTMP     2604300    ; temporary direct base list (16 x 4 words)
@@ -20015,6 +20016,25 @@ MOVI r3,3
 ST r3,r0,#W_TKA+#TK_LEN
 ST r2,r0,#W_TKA+#TK_TEXT
 ST r0,r0,#W_TKA+#TK_TEXT+1
+ST r0,r0,#W_TKA+#TK_LINE
+ST r0,r0,#W_TKA+#TK_AUX
+ST r0,r0,#W_TKA+#TK_AUXHI
+; FNV-1a hash of the three name bytes ('o','p',0x80+id)
+LA r6,@k_fnv0
+LD r2,r6,0
+LA r6,@k_fnvp
+LD r6,r6,0
+MOVI r3,0x6F
+BOOL.6 r2,r2,r3
+MUL r2,r2,r6
+MOVI r3,0x70
+BOOL.6 r2,r2,r3
+MUL r2,r2,r6
+MOVI r3,0x80
+ADD r3,r3,r5
+BOOL.6 r2,r2,r3
+MUL r2,r2,r6
+ST r2,r0,#W_TKA+#TK_HASH
 RET
 
 ; p_opname: current token "operator" followed by a punctuator -> replace the
@@ -25705,6 +25725,78 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; op_free_arg_kind: r1=parameter type, r2=operand type -> 0 reject,
+; 1 one-word by-value argument, 2 reference argument needing a high zero word.
+op_free_arg_kind:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+; slots: -2 param type, -1 operand type
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @ofak_ref
+; by-value: parameter and operand types must match exactly
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @ofak_no
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @ofak_one
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @ofak_one
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @ofak_one
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[EQ] @ofak_one
+MOVI r2,#TY_ENUM
+CMP r1,r2
+JMP[EQ] @ofak_one
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @ofak_one
+JMP @ofak_no
+ofak_ref:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @ofak_no
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @ofak_no
+MOVI r1,2
+JMP @ofak_d
+ofak_one:
+MOVI r1,1
+JMP @ofak_d
+ofak_no:
+MOVI r1,0
+ofak_d:
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; op_lookup_method: r1=class type, r2=argc, r3=arg-types ptr; current token is
 ; a synthetic operator method name.  Performs typed method lookup over the
 ; class and its base graph (mangled name + argument types, arity and
@@ -25852,13 +25944,19 @@ BCOPY r1,r2,r3
 ADDI r3,r14,-3
 LD r1,r3,0
 CALL @op_token_set
+; member operator (only for class operands)
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tou_try_free
 LD r1,r0,#W_LTYPE
 ST r1,r0,#W_MT_LOOKUP
 MOVI r2,0
 MOVI r3,0
 CALL @op_lookup_method
 CMP r1,r0
-JMP[EQ] @tou_no
+JMP[EQ] @tou_try_free
 LD r1,r0,#W_MT_SYM
 ADDI r3,r14,-2
 ST r1,r3,0
@@ -25869,6 +25967,73 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+JMP @tou_member_emit
+tou_try_free:
+; non-member unary operator for class operands
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tou_restore_no
+LA r3,#NCC_FOPARG
+LD r1,r0,#W_LTYPE
+ST r1,r3,0
+LA r1,#W_TKA
+MOVI r2,1
+LA r3,#NCC_FOPARG
+CALL @sym_call_lookup_typed
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @tou_restore_no
+ADDI r3,r14,-2
+ST r1,r3,0
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_ARG
+LD r1,r2,1
+LD r2,r0,#W_LTYPE
+CALL @op_free_arg_kind
+CMP r1,r0
+JMP[EQ] @tou_restore_no
+LA r3,#NCC_FOPARG
+ST r1,r3,2
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LA r3,#NCC_FOPARG
+LD r1,r3,2
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @tou_free_byval
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+MOVI r2,2
+JMP @tou_free_call
+tou_free_byval:
+MOVI r2,1
+tou_free_call:
+SHL r2,r2,16
+ADDI r3,r14,-2
+LD r3,r3,0
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+CALL @p_set_call_result
+MOVI r1,1
+JMP @tou_d
+tou_member_emit:
 ; hidden this pair: high word then receiver adjustment
 LA r1,#I_PUSH
 MOVI r2,0
@@ -25888,7 +26053,7 @@ ST r1,r0,#W_ETYPE
 CALL @p_set_call_result
 MOVI r1,1
 JMP @tou_d
-tou_no:
+tou_restore_no:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
@@ -25900,9 +26065,6 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; try_overload_binop: r1=bin kind, r2=left type, r3=right type; stack
-; [left,right] with one-word values.  Calls a member operator method on the
-; left class operand when present; returns 1 when a call was emitted.
 try_overload_binop:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -25919,19 +26081,19 @@ ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
 ; slots: kind -6, left -5, right -4, temp -3, ret -2, sym -1
+; ---- member operator attempt: class LHS + one-word scalar RHS ----
 ADDI r3,r14,-5
 LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[NE] @tob_no
+JMP[NE] @tob_try_free
 ADDI r3,r14,-4
 LD r1,r3,0
 CALL @mt_words
 MOVI r2,1
 CMP r1,r2
-JMP[NE] @tob_no
-; right operand must be a scalar one-word value (not class/aggregate)
+JMP[NE] @tob_try_free
 ADDI r3,r14,-4
 LD r1,r3,0
 CALL @ty_kind
@@ -25947,7 +26109,7 @@ JMP[EQ] @tob_rhs_ok
 MOVI r2,#TY_BOOL
 CMP r1,r2
 JMP[EQ] @tob_rhs_ok
-JMP @tob_no
+JMP @tob_try_free
 tob_rhs_ok:
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
@@ -25963,8 +26125,7 @@ MOVI r2,1
 ADDI r3,r14,-4
 CALL @op_lookup_method
 CMP r1,r0
-JMP[EQ] @tob_restore_no
-; selected operator parameter type must match the one-word scalar RHS type
+JMP[EQ] @tob_restore_try_free
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
 LD r1,r1,#SY_ARG
@@ -25972,7 +26133,7 @@ LD r2,r1,3
 ADDI r3,r14,-4
 LD r3,r3,0
 CMP r2,r3
-JMP[NE] @tob_restore_no
+JMP[NE] @tob_restore_try_free
 LD r1,r0,#W_MT_SYM
 ADDI r3,r14,-1
 ST r1,r3,0
@@ -25983,14 +26144,208 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-JMP @tob_found
-tob_restore_no:
+JMP @tob_member_found
+tob_restore_try_free:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+tob_try_free:
+; ---- non-member operator attempt: class operand + scalar/class operand ----
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tob_l_scalar
+LA r3,#NCC_FOPARG
+MOVI r1,1
+ST r1,r3,4
+JMP @tob_l_done
+tob_l_scalar:
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @tob_l_sok
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[EQ] @tob_l_sok
+MOVI r2,#TY_ENUM
+CMP r1,r2
+JMP[EQ] @tob_l_sok
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @tob_l_sok
+JMP @tob_no
+tob_l_sok:
+LA r3,#NCC_FOPARG
+ST r0,r3,4
+tob_l_done:
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tob_r_scalar
+LA r3,#NCC_FOPARG
+MOVI r1,1
+ST r1,r3,5
+JMP @tob_r_done
+tob_r_scalar:
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @tob_r_sok
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[EQ] @tob_r_sok
+MOVI r2,#TY_ENUM
+CMP r1,r2
+JMP[EQ] @tob_r_sok
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @tob_r_sok
+JMP @tob_no
+tob_r_sok:
+LA r3,#NCC_FOPARG
+ST r0,r3,5
+tob_r_done:
+LA r3,#NCC_FOPARG
+LD r1,r3,4
+LD r2,r3,5
+BOOL.14 r1,r1,r2
+CMP r1,r0
+JMP[EQ] @tob_no
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+ADDI r3,r14,-6
+LD r1,r3,0
+CALL @op_token_set
+LA r3,#NCC_FOPARG
+ADDI r2,r14,-5
+LD r1,r2,0
+ST r1,r3,0
+ADDI r2,r14,-4
+LD r1,r2,0
+ST r1,r3,1
+LA r1,#W_TKA
+MOVI r2,2
+LA r3,#NCC_FOPARG
+CALL @sym_call_lookup_typed
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @tob_free_restore_no
+ADDI r3,r14,-1
+ST r1,r3,0
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ADDI r3,r14,-2
+ST r1,r3,0
+; validate parameter 0
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_ARG
+LD r1,r2,1
+ADDI r3,r14,-5
+LD r2,r3,0
+CALL @op_free_arg_kind
+CMP r1,r0
+JMP[EQ] @tob_free_restore_no
+LA r3,#NCC_FOPARG
+ST r1,r3,2
+; validate parameter 1
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_ARG
+LD r1,r2,3
+ADDI r3,r14,-4
+LD r2,r3,0
+CALL @op_free_arg_kind
+CMP r1,r0
+JMP[EQ] @tob_free_restore_no
+LA r3,#NCC_FOPARG
+ST r1,r3,3
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+; normalize reference flags (param kind 2 means needs high zero word)
+LA r3,#NCC_FOPARG
+LD r1,r3,2
+MOVI r2,2
+CMP r1,r2
+MOVI r1,0
+MOVI[EQ] r1,1
+ST r1,r3,6
+LA r3,#NCC_FOPARG
+LD r1,r3,3
+MOVI r2,2
+CMP r1,r2
+MOVI r1,0
+MOVI[EQ] r1,1
+ST r1,r3,7
+; adjust argument stack for reference pairs
+LA r3,#NCC_FOPARG
+LD r1,r3,6
+CMP r1,r0
+JMP[EQ] @tob_free_left_ready
+; save right operand into temp, widen left into a pair, reload right
+CALL @arr_temp
+ADDI r3,r14,-3
+ST r1,r3,0
+CALL @px_addr_l
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @px_addr_l
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+tob_free_left_ready:
+LA r3,#NCC_FOPARG
+LD r1,r3,7
+CMP r1,r0
+JMP[EQ] @tob_free_right_ready
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+tob_free_right_ready:
+; total argument words = 2 + left_ref + right_ref
+LA r3,#NCC_FOPARG
+LD r1,r3,6
+LD r2,r3,7
+ADD r2,r2,r1
+ADDI r2,r2,2
+SHL r2,r2,16
+ADDI r3,r14,-1
+LD r3,r3,0
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+CALL @p_set_call_result
+MOVI r1,1
+JMP @tob_d
+tob_free_restore_no:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
 JMP @tob_no
-tob_found:
+tob_member_found:
 ; save right operand word into frame temp: [left,right] -> [left]
 CALL @arr_temp
 ADDI r3,r14,-3
@@ -33192,9 +33547,16 @@ pde_name_chk:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
-JMP[EQ] @pde_name
+JMP[NE] @pde_name_bad
+CALL @p_opname
+CMP r1,r0
+JMP[NE] @pde_opname_func
+JMP @pde_name
+pde_name_bad:
 MOVI r1,23
 CALL @p_err
+pde_opname_func:
+JMP @pde_func
 pde_name:
 CALL @p_peek
 LD r1,r0,#W_TKB
@@ -34876,9 +35238,15 @@ ST r1,r0,#W_FR_RET
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
-JMP[EQ] @pfd_func_name
+JMP[NE] @pfd_func_bad
+CALL @p_opname
+CMP r1,r0
+JMP[NE] @pfd_func_name
+JMP @pfd_func_ident
+pfd_func_bad:
 MOVI r1,23
 CALL @p_err
+pfd_func_ident:
 pfd_func_name:
 MOVI r1,1
 LD r2,r0,#W_TKA+2

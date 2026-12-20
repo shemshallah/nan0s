@@ -2005,8 +2005,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (+ - ! ~) and binary (+ - * / % << >> & | ^, comparisons, &&/||)
       built-in operators, covering left/right class operands,
       reference-returning conversion operators and mixed int/double
-      expressions; limits: non-member/friend operator overloading and ambiguous
-      multiple conversion-operator candidates remain; gated by
+      expressions; limits: joint member/free operator overload ranking and
+      ambiguous multiple conversion-operator candidates remain; gated by
       `ncc_cpp_opconv_gate` (native x86-64).
 - [x] C++ conversion-constructor acceptance and ambiguous overload
       diagnostics: ty_convctor_score accepts implicit one-argument
@@ -2027,11 +2027,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       LHS with one-word scalar RHS (int/float/enum/bool), preserves hidden
       this adjustment and p_set_call_result (class-returning operator temps
       cleaned up), works in chained/precedence expressions and inherited
-      operators, and keeps conversion-operator fallback; limits: non-member/
-      friend operators and class/multi-word RHS operands remain (unary
-      operators, typed operator overload selection, compound-assignment and
-      increment/decrement/unary-* operators landed in later items); gated by
-      `ncc_cpp_opover_gate` (native x86-64).
+      operators, and keeps conversion-operator fallback; limits: class/
+      multi-word RHS operands and joint member/free overload ranking remain
+      (unary operators, typed operator overload selection, compound-assignment,
+      increment/decrement/unary-* and non-member/friend operators landed in
+      later items); gated by `ncc_cpp_opover_gate` (native x86-64).
 - [x] C++ unary member operators and typed operator selection: inline and
       out-of-line unary member operator+ - ! ~ dispatch through canonical
       synthetic names (unary +/- share binary ids by arity, !/~ use
@@ -2041,11 +2041,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       recursively searches bases while preserving the original receiver class
       for this adjustment (including multiple inheritance base offsets),
       rejects static methods, enforces member access (`!C0058`), and applies
-      p_set_call_result for class-returning unary temporaries; limits:
-      non-member/friend operators, class/multi-word RHS operands, RHS scalar
-      conversions for mismatched parameter types, operator&, operator-> and
-      logical &&/|| operator functions remain (increment/decrement and unary *
-      landed in the next item); gated by `ncc_cpp_opunary_gate` (native x86-64).
+      p_set_call_result for class-returning unary temporaries; limits: class/
+      multi-word RHS operands, RHS scalar conversions for mismatched parameter
+      types, operator&, operator-> and logical &&/|| operator functions remain
+      (increment/decrement, unary * and non-member/friend operators landed in
+      later items); gated by `ncc_cpp_opunary_gate` (native x86-64).
 - [x] C++ compound-assignment member operators: p_opname maps += -= *= /= %=
       <<= >>= &= |= ^= to canonical ids OP_ADDEQ..OP_XOREQ (19..28) for inline
       and out-of-line definitions; p_assign dispatches class-LHS compound
@@ -2055,11 +2055,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       RHS (int/float overload selection), adjusting inherited/multiple-base
       this via W_MT_LOOKUP/W_MT_SCAN, and applying p_set_call_result (reference
       lvalues, scalar rvalues, class-by-value temp cleanup; private/missing
-      operators reject with !C0058/!C0045); limits: non-member/friend
-      operators, class/multi-word RHS operands, RHS scalar standard
-      conversions for mismatched parameter types, operator&, operator-> and
-      logical &&/|| operator functions remain (increment/decrement and unary *
-      landed in the next item); gated by `ncc_cpp_opassign_gate` (native x86-64).
+      operators reject with !C0058/!C0045); limits: non-member
+      compound-assignment operators, class/multi-word RHS operands, RHS scalar
+      standard conversions for mismatched parameter types, operator&,
+      operator-> and logical &&/|| operator functions remain
+      (increment/decrement, unary * and non-member/friend operators landed in
+      later items); gated by `ncc_cpp_opassign_gate` (native x86-64).
 - [x] C++ increment/decrement and unary dereference operators: p_opname maps
       ++/-- to canonical OP_INC/OP_DEC ids shared by prefix and postfix
       definitions (inline/out-of-line); prefix pu_incdec and postfix pxf_go
@@ -2070,9 +2071,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       member operator*() before pointer dereference, coexisting with binary
       operator*(int) via typed arity selection; built-in scalar ++/-- and
       pointer dereference paths unchanged, private operators !C0058; limits:
-      operator&, operator->, logical &&/||, non-member/friend operators,
-      class/multi-word operands and RHS scalar standard conversions remain;
-      gated by `ncc_cpp_opinc_gate` (native x86-64).
+      operator&, operator->, logical &&/||, non-member postfix ++/--,
+      class/multi-word operands and RHS scalar standard conversions remain
+      (non-member/friend operators landed in the next item); gated by
+      `ncc_cpp_opinc_gate` (native x86-64).
+- [x] C++ non-member and friend operator functions: hook p_opname into
+      p_decl_external top-level declarators and pss_friend_decl (inline friend
+      definitions replay and friend prototypes pair with global definitions);
+      op_token_set computes FNV hashes for synthetic free operator names so
+      sym_call_lookup_typed resolves overloads; try_overload_binop/unop fall
+      back to free operators for class+scalar/scalar+class/class+class/unary
+      operands; op_free_arg_kind distinguishes 2-word reference pairs from
+      one-word by-value class/scalar args, hooks widen/reorder stack operands
+      and emit I_CALL with p_set_call_result (class-returning temp cleanup,
+      prototype/definition pairs, int/float overload selection); private
+      member access without friend rejects !C0058; limits: joint member/free
+      overload ranking, non-member compound-assignment and postfix ++/--,
+      scalar standard conversions for mismatched parameter types,
+      derived-to-base reference parameters, multi-word ABI and free operators
+      combined with conversion operators remain; gated by
+      `ncc_cpp_opfree_gate` (native x86-64).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2294,7 +2312,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
-      inheritance, the `std::type_info` API, non-member/friend operator
-      overloading, remaining pointer/logical operator overloads and
-      conversion-ranking edge cases, temporary-cleanup edge cases,
+      inheritance, the `std::type_info` API, remaining pointer/logical operator
+      overloads and joint member/free overload ranking, conversion-ranking edge
+      cases, temporary-cleanup edge cases,
       templates, STL subset and the conformance suite.
