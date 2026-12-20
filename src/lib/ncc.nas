@@ -19002,6 +19002,8 @@ MOVI r1,1
 JMP @tuc_d
 tuc_tgt_agg:
 LD r1,r0,#W_CV_TGT
+CALL @temp_register_runtime
+LD r1,r0,#W_CV_TGT
 ST r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
 MOVI r1,1
@@ -19030,6 +19032,152 @@ JMP @tuc_d
 tuc_no:
 MOVI r1,0
 tuc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; temp_register_runtime: r1=class type; a runtime object pointer is on top
+; of the eval stack.  For classes with an explicit user destructor, reserve a
+; pointer slot (frame or global), save the pointer without consuming it, and
+; register a mode-2/3 cleanup entry with a global guard.
+temp_register_runtime:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: type r14-5, mode -4, slot -3, dtor -2, guard -1
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @trr_d
+ADDI r3,r14,-5
+LD r1,r3,0
+MOVI r2,1
+MOVI r3,0
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @trr_d
+ADDI r3,r14,-2
+ST r1,r3,0
+LD r2,r0,#W_TMPN
+MOVI r3,128
+CMP r2,r3
+JMP[GE] @trr_d
+; allocate runtime pointer slot
+LD r4,r0,#W_FUNCSYM
+CMP r4,r0
+JMP[EQ] @trr_gslot
+CALL @arr_temp
+ADDI r3,r14,-3
+ST r1,r3,0
+MOVI r1,2
+ADDI r3,r14,-4
+ST r1,r3,0
+JMP @trr_slot_done
+trr_gslot:
+LD r1,r0,#W_GLOBP
+MOVI r2,4
+CALL @px_align_up
+ADDI r3,r14,-3
+ST r1,r3,0
+ADD r2,r1,r0
+ADDI r2,r2,4
+LA r3,#C_GLOBEND
+CMP r2,r3
+JMP[LT] @trr_groom
+MOVI r1,71
+CALL @p_err
+trr_groom:
+ST r2,r0,#W_GLOBP
+MOVI r1,3
+ADDI r3,r14,-4
+ST r1,r3,0
+trr_slot_done:
+; preserve top pointer while storing it into the slot
+LA r1,#I_DUP
+CALL @ir_op
+ADDI r3,r14,-4
+LD r2,r3,0
+MOVI r3,2
+CMP r2,r3
+JMP[NE] @trr_addr_g
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @px_addr_l
+JMP @trr_store
+trr_addr_g:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @px_addr_g
+trr_store:
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+; allocate runtime guard word
+LD r1,r0,#W_GLOBP
+MOVI r2,4
+CALL @px_align_up
+ADDI r3,r14,-1
+ST r1,r3,0
+ADD r2,r1,r0
+ADDI r2,r2,4
+LA r3,#C_GLOBEND
+CMP r2,r3
+JMP[LT] @trr_guard_ok
+MOVI r1,71
+CALL @p_err
+trr_guard_ok:
+ST r2,r0,#W_GLOBP
+; append 5-word entry [mode,slot,type,dtor,guard]
+LD r2,r0,#W_TMPN
+SHL r3,r2,2
+ADD r3,r3,r2
+LA r4,#NCC_TEMPS
+ADD r4,r4,r3
+ADDI r3,r14,-4
+LD r5,r3,0
+ST r5,r4,0
+ADDI r3,r14,-3
+LD r5,r3,0
+ST r5,r4,1
+ADDI r3,r14,-5
+LD r5,r3,0
+ST r5,r4,2
+ADDI r3,r14,-2
+LD r5,r3,0
+ST r5,r4,3
+ADDI r3,r14,-1
+LD r5,r3,0
+ST r5,r4,4
+ADD r2,r2,r13
+ST r2,r0,#W_TMPN
+; set runtime guard = 1
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @px_addr_g
+LA r1,#I_PUSH
+MOVI r2,1
+CALL @ir_emit
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+trr_d:
+ADDI r14,r14,-5
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -19178,6 +19326,9 @@ CMP r2,r0
 JMP[EQ] @tfl_implicit
 ; explicit user destructor: push this pair and call it
 LD r2,r3,0
+MOVI r4,2
+CMP r2,r4
+JMP[GE] @tfl_ptrslot
 CMP r2,r0
 JMP[NE] @tfl_global
 LD r1,r3,1
@@ -19186,6 +19337,23 @@ JMP @tfl_call
 tfl_global:
 LD r1,r3,1
 CALL @px_addr_g
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+JMP @tfl_call
+tfl_ptrslot:
+CMP r2,r4
+JMP[NE] @tfl_ps_g
+LD r1,r3,1
+CALL @px_addr_l
+JMP @tfl_ps_ld
+tfl_ps_g:
+LD r1,r3,1
+CALL @px_addr_g
+tfl_ps_ld:
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
@@ -29380,6 +29548,8 @@ MOVI r1,2
 ST r1,r0,#W_LVAL
 JMP @pscr_d
 pscr_agg:
+LD r1,r0,#W_ETYPE
+CALL @temp_register_runtime
 LD r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
 MOVI r1,1

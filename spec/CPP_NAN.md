@@ -293,9 +293,12 @@ order for the rest of the P1 C++17 track.
   through the existing implicit-destructor traversal using a temporary
   pointer override.  File-scope initializer temporaries register and flush
   through the same cleanup path at the end of their file-scope declaration,
-  so their destructors execute during global initialization.  Limits:
-  recursive invocations sharing the same temporary site guard and
-  class-returning operator temporaries remain.
+  so their destructors execute during global initialization.  Temporaries
+  returned by struct-returning calls and class conversion operators with an
+  explicit user destructor are captured in runtime pointer slots (mode 2/3
+  entries) and destroyed via the same guarded cleanup.  Limits: recursive
+  invocations sharing the same temporary site guard and implicit destructor
+  cleanup for runtime-pointer temporaries remain.
 
 - **Rvalue references and move special members**
   (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct
