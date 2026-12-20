@@ -2005,8 +2005,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (+ - ! ~) and binary (+ - * / % << >> & | ^, comparisons, &&/||)
       built-in operators, covering left/right class operands,
       reference-returning conversion operators and mixed int/double
-      expressions; limits: overloaded operator functions and ambiguous
-      multiple conversion-operator candidates remain; gated by
+      expressions; limits: non-member/unary/compound operator overloading and
+      ambiguous multiple conversion-operator candidates remain; gated by
       `ncc_cpp_opconv_gate` (native x86-64).
 - [x] C++ conversion-constructor acceptance and ambiguous overload
       diagnostics: ty_convctor_score accepts implicit one-argument
@@ -2017,8 +2017,20 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       signatures fail with `!C0061` (including conversion-constructor and
       scalar-conversion ties) while prototype/definition duplicates still
       resolve; limits: ambiguous multiple conversion-operator candidates in
-      implicit conversion and overloaded operator functions remain; gated by
+      implicit conversion and remaining operator-overload forms remain; gated by
       `ncc_cpp_ambig_gate` (native x86-64).
+- [x] C++ member binary operator overloading: p_opname maps operator
+      punctuators to canonical binary ids and op_token_set synthesizes
+      collision-free 3-byte method names, supporting inline and out-of-line
+      Class::operator+ - * / % << >> & | ^ < > <= >= == != definitions;
+      try_overload_binop in p_binop dispatches member operator calls on class
+      LHS with one-word scalar RHS (int/float/enum/bool), preserves hidden
+      this adjustment and p_set_call_result (class-returning operator temps
+      cleaned up), works in chained/precedence expressions and inherited
+      operators, and keeps conversion-operator fallback; limits: non-member/
+      friend, unary and compound-assignment operators, class/multi-word RHS
+      operands and overload selection among multiple same-name operator
+      signatures remain; gated by `ncc_cpp_opover_gate` (native x86-64).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2078,7 +2090,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       overloaded `operator=` lookup trial-parses RHS type to select copy/move
       assignment (including chained assignment); implicit aggregate
       assignment handles rvalue-ref values; limits: general
-      `<utility>`/namespace support, overloaded operator functions and
+      `<utility>`/namespace support, remaining operator-overload forms and
       ambiguous conversion-operator candidates remain (`std::move`/
       `std::forward` intrinsics, rvalue-ref returns, ref-qualified members,
       class prvalue tracking, scalar standard-conversion, conversion-operator
@@ -2240,6 +2252,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
-      inheritance, the `std::type_info` API, overloaded operator functions/
-      remaining conversion-ranking edge cases, temporary-cleanup edge cases,
+      inheritance, the `std::type_info` API, non-member/unary/compound
+      operator overloading and remaining conversion-ranking edge cases,
+      temporary-cleanup edge cases,
       templates, STL subset and the conformance suite.

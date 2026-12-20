@@ -19917,6 +19917,167 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; op_token_set: r1=canonical binary operator id (1..16) -> W_TKA holds a
+; synthetic 3-byte method name "op" + (0x80+id), avoiding identifier clashes.
+op_token_set:
+ADD r5,r1,r0
+MOVI r2,0x0000706F
+MOVI r3,0x80
+ADD r3,r3,r5
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+MOVI r3,3
+ST r3,r0,#W_TKA+#TK_KIND
+ST r0,r0,#W_TKA+#TK_VAL
+MOVI r3,3
+ST r3,r0,#W_TKA+#TK_LEN
+ST r2,r0,#W_TKA+#TK_TEXT
+ST r0,r0,#W_TKA+#TK_TEXT+1
+RET
+
+; p_opname: current token "operator" followed by a punctuator -> replace the
+; token stream with a synthetic method name and lookahead '('; r1=1 if found.
+p_opname:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pon_no
+LA r2,@ncc_s_operator
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pon_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pon_no
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_PLUS
+CMP r1,r2
+JMP[EQ] @pon_1
+MOVI r2,#P_MINUS
+CMP r1,r2
+JMP[EQ] @pon_2
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[EQ] @pon_3
+MOVI r2,#P_SLASH
+CMP r1,r2
+JMP[EQ] @pon_4
+MOVI r2,#P_PCT
+CMP r1,r2
+JMP[EQ] @pon_5
+MOVI r2,#P_SHL
+CMP r1,r2
+JMP[EQ] @pon_6
+MOVI r2,#P_SHR
+CMP r1,r2
+JMP[EQ] @pon_7
+MOVI r2,#P_AMP
+CMP r1,r2
+JMP[EQ] @pon_8
+MOVI r2,#P_BAR
+CMP r1,r2
+JMP[EQ] @pon_9
+MOVI r2,#P_CARET
+CMP r1,r2
+JMP[EQ] @pon_10
+MOVI r2,#P_LT
+CMP r1,r2
+JMP[EQ] @pon_11
+MOVI r2,#P_GT
+CMP r1,r2
+JMP[EQ] @pon_12
+MOVI r2,#P_LE
+CMP r1,r2
+JMP[EQ] @pon_13
+MOVI r2,#P_GE
+CMP r1,r2
+JMP[EQ] @pon_14
+MOVI r2,#P_EQ
+CMP r1,r2
+JMP[EQ] @pon_15
+MOVI r2,#P_NE
+CMP r1,r2
+JMP[EQ] @pon_16
+MOVI r2,#P_ASSIGN
+CMP r1,r2
+JMP[EQ] @pon_asgn
+JMP @pon_no
+pon_1:
+LA r1,1
+JMP @pon_go
+pon_2:
+LA r1,2
+JMP @pon_go
+pon_3:
+LA r1,3
+JMP @pon_go
+pon_4:
+LA r1,4
+JMP @pon_go
+pon_5:
+LA r1,5
+JMP @pon_go
+pon_6:
+LA r1,6
+JMP @pon_go
+pon_7:
+LA r1,7
+JMP @pon_go
+pon_8:
+LA r1,8
+JMP @pon_go
+pon_9:
+LA r1,9
+JMP @pon_go
+pon_10:
+LA r1,10
+JMP @pon_go
+pon_11:
+LA r1,11
+JMP @pon_go
+pon_12:
+LA r1,12
+JMP @pon_go
+pon_13:
+LA r1,13
+JMP @pon_go
+pon_14:
+LA r1,14
+JMP @pon_go
+pon_15:
+LA r1,15
+JMP @pon_go
+pon_16:
+LA r1,16
+pon_go:
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+CALL @p_adv
+LA r1,#W_TKB
+LA r2,#W_TKA
+CALL @tok_copy
+SUB r14,r14,r13
+LD r1,r14,0
+CALL @op_token_set
+MOVI r1,1
+ST r1,r0,#W_HAVE
+MOVI r1,1
+JMP @pon_d
+pon_asgn:
+CALL @p_opasgn_name
+JMP @pon_d
+pon_no:
+MOVI r1,0
+pon_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ---- C++ operator= support -----------------------------------------
 ; p_opasgn_name: current token "operator" and peek '=' -> replace the token
 ; stream with synthesized method name "asgn" and lookahead '(' -> r1=1.
@@ -20049,7 +20210,7 @@ RET
 pss_opasgn_try:
 ST r15,r14,0
 ADD r14,r14,r13
-CALL @p_opasgn_name
+CALL @p_opname
 CMP r1,r0
 JMP[EQ] @pssot_no
 LD r1,r0,#W_SSDEPTH
@@ -25334,6 +25495,127 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; try_overload_binop: r1=bin kind, r2=left type, r3=right type; stack
+; [left,right] with one-word values.  Calls a member operator method on the
+; left class operand when present; returns 1 when a call was emitted.
+try_overload_binop:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: kind -6, left -5, right -4, temp -3, ret -2, sym -1
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tob_no
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @mt_words
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @tob_no
+; right operand must be a scalar one-word value (not class/aggregate)
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @tob_rhs_ok
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[EQ] @tob_rhs_ok
+MOVI r2,#TY_ENUM
+CMP r1,r2
+JMP[EQ] @tob_rhs_ok
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @tob_rhs_ok
+JMP @tob_no
+tob_rhs_ok:
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+ADDI r3,r14,-6
+LD r1,r3,0
+CALL @op_token_set
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @mt_lookup
+CMP r1,r0
+JMP[NE] @tob_found
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+JMP @tob_no
+tob_found:
+LD r1,r0,#W_MT_SYM
+ADDI r3,r14,-1
+ST r1,r3,0
+LD r1,r0,#W_MT_RET
+ADDI r3,r14,-2
+ST r1,r3,0
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+; save right operand word into frame temp: [left,right] -> [left]
+CALL @arr_temp
+ADDI r3,r14,-3
+ST r1,r3,0
+CALL @px_addr_l
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+; hidden this pair high word, then receiver adjustment
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+CALL @emit_method_this_adjust
+; reload right operand value
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @px_addr_l
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+; call selected member operator with 3 argument words
+MOVI r2,3
+SHL r2,r2,16
+ADDI r3,r14,-1
+LD r3,r3,0
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+CALL @p_set_call_result
+MOVI r1,1
+JMP @tob_d
+tob_no:
+MOVI r1,0
+tob_d:
+ADDI r14,r14,-6
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ------------------------------------------------------------------ binary
 ; p_binop: r1=bin kind, r2=left type, r3=right type; stack [left,right].
 p_binop:
@@ -25345,6 +25627,15 @@ ST r2,r14,0
 ADD r14,r14,r13
 ST r3,r14,0
 ADD r14,r14,r13
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+ADDI r3,r14,-1
+LD r3,r3,0
+CALL @try_overload_binop
+CMP r1,r0
+JMP[NE] @pb_done
 ADDI r3,r14,-2
 LD r1,r3,0
 CALL @ty_kind
@@ -32401,7 +32692,7 @@ ST r3,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_adv
-CALL @p_opasgn_name
+CALL @p_opname
 CALL @p_peek
 LD r1,r0,#W_TKB
 MOVI r2,#K_PUNCT

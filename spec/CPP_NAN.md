@@ -264,8 +264,25 @@ order for the rest of the P1 C++17 track.
   unary operators are `+ - ! ~`; covered binary operators are
   `+ - * / % << >> & | ^`, comparisons and `&&`/`||`, including left- and
   right-hand class operands, reference-returning conversion operators and
-  mixed `int`/`double` operands.  Limits: overloaded operator functions and
+  mixed `int`/`double` operands.  Limits: non-member/friend, unary and
+  compound operator functions, class/multi-word right-hand operands, and
   ambiguous multiple conversion-operator candidates remain.
+
+- **Member binary operator overloading** (`tools/ncc_cpp_opover_gate.sh`):
+  `p_opname` maps the punctuator after `operator` to canonical binary ids
+  and `op_token_set` synthesizes a collision-free 3-byte method name
+  (`op` + encoded id), supporting inline and out-of-line
+  `Class::operator+ - * / % << >> & | ^ < > <= >= == !=(...)` definitions.
+  `try_overload_binop` at the top of `p_binop` looks up the member operator on
+  a class left operand with a one-word scalar right operand (`int`, `float`,
+  `enum`, `bool`), emits hidden-`this` plus argument call IR and applies
+  `p_set_call_result` (including class-returning operator temporaries with
+  destructor cleanup).  Works in chained/precedence expressions, inherited
+  operators and functional-cast temporary receivers; conversion-operator
+  fallback still applies when no member operator exists.  Limits: non-member/
+  friend operator functions, unary and compound-assignment operators,
+  class/multi-word RHS operands and overload selection among multiple
+  same-name operator signatures remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -277,7 +294,7 @@ order for the rest of the P1 C++17 track.
   and ref-qualifier); distinct tied signatures report `!C0061`, while
   prototype/definition duplicates of one signature still resolve to the
   defined entry.  Limits: ambiguous multiple conversion-operator candidates in
-  implicit conversion selection and overloaded operator functions remain.
+  implicit conversion selection and remaining operator-overload forms remain.
 
 - **Temporary destructor cleanup** (`tools/ncc_cpp_tempdtor_gate.sh`):
   conversion-constructor and functional-cast temporaries whose class has a
@@ -334,7 +351,7 @@ order for the rest of the P1 C++17 track.
   names with parenthesized operands, support nested casts and empty parens
   value-initialization, and reuse the scalar cast path.  Limits: general
   `<utility>`/namespace support, finer scalar conversion sub-ranks,
-  constructed-operator ambiguity and overloaded operator functions remain.
+  constructed-operator ambiguity and remaining operator-overload forms remain.
 
 - **Class-returning functions and return/default-init conversions**
   (`tools/ncc_cpp_convret_gate.sh`): file-scope class-returning
@@ -521,8 +538,8 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
-   (`std::type_info` API), overloaded operator functions/remaining
-   conversion-ranking edge cases, and temporary-cleanup edge cases.
+   (`std::type_info` API), non-member/unary/compound operator overloading and
+   remaining conversion-ranking edge cases, and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
