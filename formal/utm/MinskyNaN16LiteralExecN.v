@@ -383,3 +383,54 @@ Proof.
   intros tn L ins Hwf. destruct ins; cbn; try exact Hwf;
     apply MemP_wfN_mem_setN; exact Hwf.
 Qed.
+
+Lemma lp_execN_sub_pc :
+  forall tn L d a b, lp_pc (lp_execN tn L (pSUB d a b)) = S (lp_pc L).
+Proof. reflexivity. Qed.
+
+Lemma lp_execN_sub_halted :
+  forall tn L d a b, lp_halted (lp_execN tn L (pSUB d a b)) = lp_halted L.
+Proof. reflexivity. Qed.
+
+Lemma lp_execN_sub_mem :
+  forall tn L d a b, lp_mem (lp_execN tn L (pSUB d a b)) = lp_mem L.
+Proof. reflexivity. Qed.
+
+Lemma lp_execN_sub_k :
+  forall tn L d a b,
+    lp_k (lp_execN tn L (pSUB d a b)) =
+    pack_k
+      (N.eqb (sub32N (lget_regN (lp_reg L) a)
+                       (lget_regN (lp_reg L) b)) 0%N)
+      (N.ltb (lget_regN (lp_reg L) a)
+             (lget_regN (lp_reg L) b)).
+Proof. reflexivity. Qed.
+
+Lemma lp_execN_sub_regN_eq :
+  forall tn L d a b, d < List.length (lp_reg L) ->
+    lget_regN (lp_reg (lp_execN tn L (pSUB d a b))) d =
+    sub32N (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b).
+Proof.
+  intros tn L d a b Hlen.
+  change (lget_regN (lset_word (lp_reg L) d
+    (sub32N (lget_regN (lp_reg L) a)
+            (lget_regN (lp_reg L) b))) d =
+    sub32N (lget_regN (lp_reg L) a)
+           (lget_regN (lp_reg L) b)).
+  rewrite (lget_regN_lset_word_eq _ d _) by exact Hlen.
+  reflexivity.
+Qed.
+
+Lemma lp_execN_sub_regN_neq :
+  forall tn L d a b i, i <> d ->
+    lget_regN (lp_reg (lp_execN tn L (pSUB d a b))) i =
+    lget_regN (lp_reg L) i.
+Proof.
+  intros tn L d a b i Hneq.
+  change (lget_regN (lset_word (lp_reg L) d
+    (sub32N (lget_regN (lp_reg L) a)
+            (lget_regN (lp_reg L) b))) i =
+    lget_regN (lp_reg L) i).
+  rewrite (lget_regN_lset_word_neq _ d _ i) by exact Hneq.
+  reflexivity.
+Qed.
