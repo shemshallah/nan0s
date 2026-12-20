@@ -358,10 +358,10 @@ order for the rest of the P1 C++17 track.
   clean up; prototype/definition pairs and `int`/`float` overload selection
   work).  Member operators keep precedence over free candidates; private member
   access without friend is rejected (`!C0058`).  Limits: joint member/free
-  overload ranking, derived-to-base reference parameter conversion and free
-  operators combined with conversion operators remain (non-member postfix/
-  compound, logical `&&`/`||` and binary/compound operator scalar argument
-  conversions/multi-word scalar parameter ABI landed in later items).
+  overload ranking and free operators combined with conversion operators
+  remain (non-member postfix/compound, logical `&&`/`||`, binary/compound
+  operator scalar argument conversions/multi-word scalar parameter ABI and
+  derived-to-base reference operator arguments landed in later items).
 
 - **Arrow and address-of operators** (`tools/ncc_cpp_oparrow_gate.sh`):
   `p_opname` maps `->` to canonical `OP_ARROW` (31).  For class operands,
@@ -375,9 +375,10 @@ order for the rest of the P1 C++17 track.
   plain `&obj` and function designator paths; private operators reject with
   `!C0058`.  Limits: chained class-valued `operator->` results are limited by
   existing class by-value return/copy support; joint member/free overload
-  ranking, class/multi-word operands and derived-to-base reference parameters
-  remain (non-member compound/postfix `++`/`--`, logical `&&`/`||` and
-  binary/compound operator scalar argument conversions landed in later items).
+  ranking and class/multi-word operands remain (non-member compound/postfix
+  `++`/`--`, logical `&&`/`||`, binary/compound operator scalar argument
+  conversions and derived-to-base reference operator arguments landed in
+  later items).
 
 - **Non-member postfix and compound-assignment operators**
   (`tools/ncc_cpp_opfree2_gate.sh`): class-lvalue postfix `++`/`--` falls back
@@ -393,10 +394,12 @@ order for the rest of the P1 C++17 track.
   prototype/definition pairs, and applies `p_set_call_result` for
   reference/scalar/class results with temporary cleanup.  Limits: non-member
   compound operators require a class reference first parameter and one-word
-  scalar RHS; joint member/free overload ranking, derived-to-base reference
-  parameters, multi-word/class RHS operands and free operators combined with
-  conversion operators remain (logical `&&`/`||` and binary/compound operator
-  scalar argument conversions landed in later items).
+  scalar RHS; joint member/free overload ranking, compound/postfix
+  derived-to-base first-parameter references, multi-word/class RHS operands
+  and free operators combined with conversion operators remain (logical
+  `&&`/`||`, binary/compound operator scalar argument conversions and
+  derived-to-base reference operator arguments for binary/unary operators
+  landed in later items).
 
 - **Logical operator overloads** (`tools/ncc_cpp_oplogic_gate.sh`):
   `p_opname` maps `&&`/`||` to canonical `OP_LAND` (32)/`OP_LOR` (33) ids for
@@ -412,10 +415,11 @@ order for the rest of the P1 C++17 track.
   unrelated-class free logical operators do not divert them; scalar `&&`/`||`
   short-circuiting is unchanged and private operators reject with `!C0058`.
   Limits: right-class logical operator overloads with a scalar left operand,
-  joint member/free overload ranking, derived-to-base reference parameters,
-  multi-word/class operands and free operators combined with conversion
-  operators remain (binary/compound operator scalar argument conversions
-  landed in the next item).
+  joint member/free overload ranking, compound/postfix/member-RHS
+  derived-to-base references, multi-word/class operands and free operators
+  combined with conversion operators remain (binary/compound operator scalar
+  argument conversions and free binary/unary derived-to-base reference
+  arguments landed in later items).
 
 - **Scalar conversions for operator arguments**
   (`tools/ncc_cpp_opconvarg_gate.sh`): `op_scalar_conv_ok` accepts standard
@@ -436,9 +440,24 @@ order for the rest of the P1 C++17 track.
   scratch so conversion-constructor scoring during free overload lookup can no
   longer corrupt the saved operator token or argument-type table.  Limits:
   postfix/class-conversion operands, source two-word scalar or
-  class-conversion operands, derived-to-base reference parameters,
-  conversion-operator combinations and joint member/free overload ranking
-  remain.
+  class-conversion operands, conversion-operator combinations and joint
+  member/free overload ranking remain.
+
+- **Derived-to-base reference operator arguments**
+  (`tools/ncc_cpp_opbasearg_gate.sh`): `ty_match_score` accepts derived class
+  values and references for base reference parameters with a standard
+  conversion score, and `op_free_exists` uses `op_free_arg_conv` so class-aware
+  logical operator detection also sees derived operands.  `op_free_arg_conv`
+  accepts derived-to-base reference bindings after verifying inheritance and
+  accessibility through `base_conv_check` (private inheritance rejects
+  `!C0058`).  Free binary and unary operator call rebuilding computes the base
+  subobject offset with `base_conv_offset` and applies it via
+  `emit_pair_add_offset` to the reference pair low word, handling multiple
+  inheritance with non-zero base offsets and derived operands on either side
+  or as unary operands.  Limits: derived-to-base references in compound/
+  postfix first parameters and class-valued member operator RHS, class
+  by-value slicing, conversion-operator combinations and joint member/free
+  overload ranking remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -696,7 +715,7 @@ order for the rest of the P1 C++17 track.
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
    (`std::type_info` API), remaining operator-overload forms (joint
    member/free overload ranking, multi-word/class operands, right-class
-   logical overloads, derived-to-base reference parameters),
+   logical overloads, compound/postfix/member derived-to-base references),
    conversion-ranking edge cases, and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU

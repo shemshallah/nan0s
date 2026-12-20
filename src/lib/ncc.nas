@@ -16963,6 +16963,19 @@ LD r1,r0,#W_CTL_ARG
 LD r2,r0,#W_CTL_TMP
 CMP r1,r2
 JMP[EQ] @tms_exact
+; derived class object to base reference conversion
+LD r1,r0,#W_CTL_ARG
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tms_ref_argref
+LD r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_TMP
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @tms_conv50
+JMP @tms_fail
+tms_ref_argref:
 LD r1,r0,#W_CTL_ARG
 CALL @ty_kind
 MOVI r2,#TY_REF
@@ -16977,6 +16990,13 @@ CALL @ty_base
 LD r2,r0,#W_CTL_TMP
 CMP r1,r2
 JMP[EQ] @tms_exact
+; derived reference argument to base reference parameter
+LD r1,r0,#W_CTL_ARG
+CALL @ty_base
+LD r2,r0,#W_CTL_TMP
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @tms_conv50
 JMP @tms_fail
 tms_notref:
 LD r1,r0,#W_CTL_ARG
@@ -25895,7 +25915,7 @@ JMP[EQ] @ofe_next
 LD r1,r2,1
 ADDI r3,r14,-2
 LD r2,r3,0
-CALL @op_free_arg_kind
+CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @ofe_next
 MOVI r1,1
@@ -25972,7 +25992,8 @@ LD r15,r14,0
 RET
 
 ; op_free_arg_conv: r1=parameter type, r2=operand type -> 0 reject,
-; 1 by-value argument (possibly needing a scalar cast), 2 class reference.
+; 1 by-value argument (possibly needing a scalar cast), 2 class reference
+; (exact base or derived-to-base conversion with access checking).
 op_free_arg_conv:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -25980,16 +26001,52 @@ ST r1,r14,0
 ADD r14,r14,r13
 ST r2,r14,0
 ADD r14,r14,r13
-ADDI r3,r14,-2
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: param -3, operand -2, base class -1
+ADDI r3,r14,-3
 LD r1,r3,0
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r2,r3,0
 CALL @op_free_arg_kind
 CMP r1,r0
 JMP[NE] @ofac_d
+; derived-to-base reference binding
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @ofac_scalar
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @ofac_scalar
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-1
+ST r1,r3,0
 ADDI r3,r14,-2
 LD r1,r3,0
 ADDI r3,r14,-1
+LD r2,r3,0
+CALL @class_derives_from
+CMP r1,r0
+JMP[EQ] @ofac_no
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @base_conv_check
+MOVI r1,2
+JMP @ofac_d
+ofac_scalar:
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-2
 LD r2,r3,0
 CALL @op_scalar_conv_ok
 CMP r1,r0
@@ -25999,7 +26056,7 @@ JMP @ofac_d
 ofac_no:
 MOVI r1,0
 ofac_d:
-ADDI r14,r14,-2
+ADDI r14,r14,-3
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -26277,12 +26334,28 @@ LD r1,r3,0
 CALL @sym_entry
 LD r2,r1,#SY_ARG
 LD r1,r2,1
+LA r3,#NCC_FOPARG
+ST r1,r3,4
 LD r2,r0,#W_LTYPE
-CALL @op_free_arg_kind
+CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @tou_restore_no
 LA r3,#NCC_FOPARG
 ST r1,r3,2
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @tou_free_off_zero
+LA r4,#NCC_FOPARG
+LD r1,r4,4
+LD r2,r0,#W_LTYPE
+CALL @base_conv_offset
+LA r4,#NCC_FOPARG
+ST r1,r4,12
+JMP @tou_free_off_done
+tou_free_off_zero:
+LA r4,#NCC_FOPARG
+ST r0,r4,12
+tou_free_off_done:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
@@ -26295,6 +26368,9 @@ JMP[NE] @tou_free_byval
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
+LA r4,#NCC_FOPARG
+LD r1,r4,12
+CALL @emit_pair_add_offset
 MOVI r2,2
 JMP @tou_free_call
 tou_free_byval:
@@ -26540,6 +26616,22 @@ CMP r1,r0
 JMP[EQ] @tob_free_restore_no
 LA r3,#NCC_FOPARG
 ST r1,r3,2
+; unless reference, offset is zero
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @tob_free_off0_zero
+LA r4,#NCC_FOPARG
+LD r1,r4,4
+ADDI r3,r14,-5
+LD r2,r3,0
+CALL @base_conv_offset
+LA r4,#NCC_FOPARG
+ST r1,r4,12
+JMP @tob_free_off0_done
+tob_free_off0_zero:
+LA r4,#NCC_FOPARG
+ST r0,r4,12
+tob_free_off0_done:
 ; validate parameter 1
 ADDI r3,r14,-1
 LD r1,r3,0
@@ -26555,6 +26647,21 @@ CMP r1,r0
 JMP[EQ] @tob_free_restore_no
 LA r3,#NCC_FOPARG
 ST r1,r3,3
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @tob_free_off1_zero
+LA r4,#NCC_FOPARG
+LD r1,r4,5
+ADDI r3,r14,-4
+LD r2,r3,0
+CALL @base_conv_offset
+LA r4,#NCC_FOPARG
+ST r1,r4,13
+JMP @tob_free_off1_done
+tob_free_off1_zero:
+LA r4,#NCC_FOPARG
+ST r0,r4,13
+tob_free_off1_done:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
@@ -26624,6 +26731,9 @@ LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 LA r4,#NCC_FOPARG
+LD r1,r4,12
+CALL @emit_pair_add_offset
+LA r4,#NCC_FOPARG
 MOVI r1,2
 ST r1,r4,6
 tob_free_ldone:
@@ -26672,6 +26782,9 @@ tob_free_rref:
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
+LA r4,#NCC_FOPARG
+LD r1,r4,13
+CALL @emit_pair_add_offset
 LA r4,#NCC_FOPARG
 MOVI r1,2
 ST r1,r4,7
