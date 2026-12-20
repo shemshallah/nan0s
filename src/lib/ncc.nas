@@ -19069,9 +19069,14 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[EQ] @trr_d
+JMP[NE] @trr_have_dtor
+ADDI r3,r14,-2
+ST r0,r3,0
+JMP @trr_after_dtor
+trr_have_dtor:
 ADDI r3,r14,-2
 ST r1,r3,0
+trr_after_dtor:
 LD r2,r0,#W_TMPN
 MOVI r3,128
 CMP r2,r3
@@ -19382,6 +19387,17 @@ ST r1,r0,#W_DI_ACTIVE
 ADDI r3,r14,-2
 LD r3,r3,0
 LD r2,r3,0
+MOVI r4,2
+CMP r2,r4
+JMP[NE] @tfl_im_m3
+MOVI r2,4
+JMP @tfl_im_mset
+tfl_im_m3:
+MOVI r4,3
+CMP r2,r4
+JMP[NE] @tfl_im_mset
+MOVI r2,5
+tfl_im_mset:
 ST r2,r0,#W_DI_MODE
 LD r2,r3,1
 ST r2,r0,#W_DI_ADDR
@@ -36021,6 +36037,12 @@ CMP r2,r0
 JMP[EQ] @peth_local
 CMP r2,r13
 JMP[EQ] @peth_global
+MOVI r3,4
+CMP r2,r3
+JMP[EQ] @peth_lptr
+MOVI r3,5
+CMP r2,r3
+JMP[EQ] @peth_gptr
 CALL @p_emit_this_ptr_raw
 LD r1,r0,#W_DI_ADDR
 CMP r1,r0
@@ -36045,6 +36067,26 @@ JMP @peth_d
 peth_global:
 LD r1,r0,#W_DI_ADDR
 CALL @px_addr_g
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+JMP @peth_d
+peth_lptr:
+LD r1,r0,#W_DI_ADDR
+CALL @px_addr_l
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+JMP @peth_d
+peth_gptr:
+LD r1,r0,#W_DI_ADDR
+CALL @px_addr_g
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit

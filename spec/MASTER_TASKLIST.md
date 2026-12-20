@@ -2037,9 +2037,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       declaration during global initialization; struct-returning call and class
       conversion-operator temporaries with explicit user destructors are
       captured in runtime pointer slots (mode 2/3 NCC_TEMPS entries) and
-      cleaned up by `temp_flush`; limits: recursive invocations sharing a
-      temporary-site guard and implicit destructor cleanup for runtime-pointer
-      temporaries remain; gated by `ncc_cpp_tempdtor_gate` (native x86-64).
+      cleaned up by `temp_flush` with implicit member/base destructor
+      traversal through pointer-slot this overrides (DI modes 4/5); limits:
+      recursive invocations sharing a temporary-site guard remain; gated by
+      `ncc_cpp_tempdtor_gate` (native x86-64).
 - [x] C++ implicit conversion constructors: one-argument `T(S)` constructors
       convert scalar/pointer/double sources in local/global
       copy-initialization, class assignment (implicit aggregate copy and user

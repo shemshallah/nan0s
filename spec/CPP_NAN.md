@@ -296,9 +296,9 @@ order for the rest of the P1 C++17 track.
   so their destructors execute during global initialization.  Temporaries
   returned by struct-returning calls and class conversion operators with an
   explicit user destructor are captured in runtime pointer slots (mode 2/3
-  entries) and destroyed via the same guarded cleanup.  Limits: recursive
-  invocations sharing the same temporary site guard and implicit destructor
-  cleanup for runtime-pointer temporaries remain.
+  entries) and destroyed via the same guarded cleanup, including implicit
+  member/base destructor traversal via pointer-slot this overrides.  Limits:
+  recursive invocations sharing the same temporary site guard remain.
 
 - **Rvalue references and move special members**
   (`tools/ncc_cpp_move_gate.sh`): `T&&` declarators create a distinct

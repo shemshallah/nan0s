@@ -11,7 +11,8 @@
 #    cleanup for temporaries without a user destructor, and file-scope
 #    initializer temporaries destroyed during global initialization, plus
 #    struct-returning call and class-conversion-operator temporaries with
-#    explicit destructors captured through runtime pointer slots;
+#    explicit destructors and implicit member destructors captured through
+#    runtime pointer slots;
 #  - positive case also runs on native x86-64.
 set -eu
 cd "$(dirname "$0")/.."
