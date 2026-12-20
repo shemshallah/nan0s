@@ -28370,26 +28370,40 @@ LA r3,#W_ASG_ARG
 CALL @op_lookup_method
 CMP r1,r0
 JMP[EQ] @pcs_try_free
-; selected operator parameter type must match the scalar RHS type
+; selected operator parameter must accept the scalar RHS via standard conversion
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
 LD r1,r1,#SY_ARG
 LD r2,r1,3
-LD r3,r0,#W_ASG_ARG
-CMP r2,r3
-JMP[NE] @pcs_try_free
+ST r2,r0,#W_OP_PTY
+LD r1,r0,#W_OP_PTY
+LD r2,r0,#W_ASG_ARG
+CALL @op_scalar_conv_ok
+CMP r1,r0
+JMP[EQ] @pcs_try_free
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-; adjust hidden-this pair, reload RHS value and call with 3 argument words
+; adjust hidden-this pair, reload RHS value, cast and call
 CALL @emit_method_this_adjust
 LD r1,r0,#W_CP_TMP
 CALL @px_addr_l
 LA r1,#I_LOAD
 MOVI r2,#SZ_32
 CALL @ir_emit
-MOVI r2,3
+LD r2,r0,#W_ASG_ARG
+LD r1,r0,#W_OP_PTY
+CMP r2,r1
+JMP[EQ] @pcs_member_nocast
+ST r2,r0,#W_ETYPE
+ST r1,r0,#W_TY_ID
+CALL @px_cast_stack
+pcs_member_nocast:
+LD r1,r0,#W_OP_PTY
+CALL @mt_words
+MOVI r2,2
+ADD r2,r2,r1
 SHL r2,r2,16
 LD r3,r0,#W_MT_SYM
 BOOL.14 r2,r2,r3
@@ -28441,8 +28455,10 @@ LD r1,r3,2
 CALL @sym_entry
 LD r2,r1,#SY_ARG
 LD r1,r2,3
+LA r3,#NCC_FOPARG
+ST r1,r3,5
 LD r2,r0,#W_ASG_ARG
-CALL @op_free_arg_kind
+CALL @op_free_arg_conv
 MOVI r2,1
 CMP r1,r2
 JMP[NE] @pcs_restore_bad
@@ -28455,7 +28471,20 @@ CALL @px_addr_l
 LA r1,#I_LOAD
 MOVI r2,#SZ_32
 CALL @ir_emit
-MOVI r2,3
+LA r4,#NCC_FOPARG
+LD r2,r0,#W_ASG_ARG
+LD r1,r4,5
+CMP r2,r1
+JMP[EQ] @pcs_free_nocast
+ST r2,r0,#W_ETYPE
+ST r1,r0,#W_TY_ID
+CALL @px_cast_stack
+pcs_free_nocast:
+LA r4,#NCC_FOPARG
+LD r1,r4,5
+CALL @mt_words
+MOVI r2,2
+ADD r2,r2,r1
 SHL r2,r2,16
 LA r3,#NCC_FOPARG
 LD r3,r3,2

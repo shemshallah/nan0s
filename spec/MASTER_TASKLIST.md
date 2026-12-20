@@ -2056,11 +2056,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       this via W_MT_LOOKUP/W_MT_SCAN, and applying p_set_call_result (reference
       lvalues, scalar rvalues, class-by-value temp cleanup; private/missing
       operators reject with !C0058/!C0045); limits: class/multi-word RHS
-      operands and compound RHS scalar standard conversions remain
-      (increment/decrement, unary *, non-member/friend operators,
-      operator->/unary operator&, non-member compound/postfix, logical &&/||
-      and binary operator scalar argument conversions landed in later items);
-      gated by `ncc_cpp_opassign_gate` (native x86-64).
+      operands remain (increment/decrement, unary *, non-member/friend
+      operators, operator->/unary operator&, non-member compound/postfix,
+      logical &&/|| and binary/compound operator scalar argument conversions
+      landed in later items); gated by `ncc_cpp_opassign_gate` (native x86-64).
 - [x] C++ increment/decrement and unary dereference operators: p_opname maps
       ++/-- to canonical OP_INC/OP_DEC ids shared by prefix and postfix
       definitions (inline/out-of-line); prefix pu_incdec and postfix pxf_go
@@ -2071,11 +2070,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       member operator*() before pointer dereference, coexisting with binary
       operator*(int) via typed arity selection; built-in scalar ++/-- and
       pointer dereference paths unchanged, private operators !C0058; limits:
-      class/multi-word operands and compound/postfix RHS scalar conversions
-      remain (non-member/friend operators, operator->/unary operator&,
-      non-member postfix/compound, logical &&/|| and binary operator scalar
-      argument conversions landed in later items); gated by
-      `ncc_cpp_opinc_gate` (native x86-64).
+      class/multi-word operands remain (non-member/friend operators,
+      operator->/unary operator&, non-member postfix/compound, logical &&/||
+      and binary/compound operator scalar argument conversions landed in later
+      items); gated by `ncc_cpp_opinc_gate` (native x86-64).
 - [x] C++ non-member and friend operator functions: hook p_opname into
       p_decl_external top-level declarators and pss_friend_decl (inline friend
       definitions replay and friend prototypes pair with global definitions);
@@ -2087,11 +2085,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       and emit I_CALL with p_set_call_result (class-returning temp cleanup,
       prototype/definition pairs, int/float overload selection); private
       member access without friend rejects !C0058; limits: joint member/free
-      overload ranking, derived-to-base reference parameters, compound/postfix
-      scalar conversions and free operators combined with conversion operators
-      remain (non-member postfix/compound, logical &&/|| and binary operator
-      scalar argument conversions/multi-word scalar parameter ABI landed in
-      later items); gated by `ncc_cpp_opfree_gate` (native x86-64).
+      overload ranking, derived-to-base reference parameters and free operators
+      combined with conversion operators remain (non-member postfix/compound,
+      logical &&/|| and binary/compound operator scalar argument
+      conversions/multi-word scalar parameter ABI landed in later items);
+      gated by `ncc_cpp_opfree_gate` (native x86-64).
 - [x] C++ operator-> and unary operator& overloads: p_opname maps -> to
       OP_ARROW (31); pxf_arrow detects class operands and repeatedly dispatches
       zero-argument member operator->() via try_overload_unop until a pointer
@@ -2102,11 +2100,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       paths; private operators !C0058; limits: chained class-valued
       operator-> results limited by class by-value return/copy support,
       logical &&/||, non-member compound-assignment/postfix ++/--, joint
-      member/free overload ranking, class/multi-word operands and compound/
-      postfix RHS scalar conversions remain (non-member compound-assignment/
-      postfix ++/--, logical &&/|| and binary operator scalar argument
-      conversions landed in later items); gated by `ncc_cpp_oparrow_gate`
-      (native x86-64).
+      member/free overload ranking, class/multi-word operands and
+      derived-to-base reference parameters remain (non-member
+      compound-assignment/postfix ++/--, logical &&/|| and binary/compound
+      operator scalar argument conversions landed in later items); gated by
+      `ncc_cpp_oparrow_gate` (native x86-64).
 - [x] C++ non-member postfix and compound-assignment operators: pxf_go class
       postfix ++/-- falls back from member lookup to free operator++(Class&,
       int)/--(Class&, int) with widened reference pair plus dummy zero int arg,
@@ -2117,10 +2115,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       selection, friend declarations and prototype/definition pairs, and
       applies p_set_call_result; limits: non-member compound ops require class
       reference first param + one-word scalar RHS, joint member/free overload
-      ranking, compound RHS scalar conversions, derived-to-base refs,
-      multi-word/class RHS operands and conversion-operator combinations
-      remain (logical &&/|| and binary operator scalar arg conversions landed
-      in later items); gated by `ncc_cpp_opfree2_gate` (native x86-64).
+      ranking, derived-to-base refs, multi-word/class RHS operands and
+      conversion-operator combinations remain (logical &&/|| and binary/
+      compound operator scalar arg conversions landed in later items); gated
+      by `ncc_cpp_opfree2_gate` (native x86-64).
 - [x] C++ logical operator overloads: p_opname maps &&/|| to OP_LAND (32)/
       OP_LOR (33); p_land/p_lor class-struct LHS checks member operator via
       mt_lookup or matching free operator via op_free_exists (class-aware
@@ -2131,10 +2129,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       short-circuit conversion path and scalar short-circuiting is unchanged;
       private operators !C0058; limits: right-class logical overloads with
       scalar left, joint member/free overload ranking, derived-to-base
-      reference params, compound/postfix scalar conversions, multi-word/class
-      operands and conversion-operator combinations remain (binary operator
-      scalar argument conversions landed in the next item); gated by
-      `ncc_cpp_oplogic_gate` (native x86-64).
+      reference params, multi-word/class operands and conversion-operator
+      combinations remain (binary/compound operator scalar argument
+      conversions landed in the next item); gated by `ncc_cpp_oplogic_gate`
+      (native x86-64).
 - [x] C++ scalar conversions for operator arguments: op_scalar_conv_ok accepts
       one-word scalar sources (int/float/enum/bool) to scalar targets
       (int/float/double/long long/bool); member binary operators validate
@@ -2143,10 +2141,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       operators validate via op_free_arg_conv, save both operand words to
       frame temps, rebuild args in parameter ABI form (ref pairs with high
       zero, by-value class address, cast scalar), sum words and call with
-      p_set_call_result; moved NCC_OPQSAVE/NCC_CTQSAVE/NCC_FOPARG into
-      non-overlapping high scratch so conversion-ctor scoring cannot corrupt
-      saved operator tokens/arg tables; limits: compound/postfix scalar
-      conversions, source two-word scalar/class-conversion operands,
+      p_set_call_result; member/free compound operators also cast reloaded RHS
+      to scalar params and derive words via mt_words; moved NCC_OPQSAVE/
+      NCC_CTQSAVE/NCC_FOPARG into non-overlapping high scratch so
+      conversion-ctor scoring cannot corrupt saved operator tokens/arg tables;
+      limits: source two-word scalar/class-conversion operands,
       derived-to-base refs, conversion-operator combinations and joint
       member/free ranking remain; gated by `ncc_cpp_opconvarg_gate`
       (native x86-64).
@@ -2372,7 +2371,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, the `std::type_info` API, remaining joint member-free
-      ranking/compound-postfix scalar conversions/derived-to-base refs/
-      right-class logical overloads, conversion-ranking edge cases,
-      temporary-cleanup edge cases,
+      ranking/derived-to-base refs/right-class logical overloads,
+      conversion-ranking edge cases, temporary-cleanup edge cases,
       templates, STL subset and the conformance suite.

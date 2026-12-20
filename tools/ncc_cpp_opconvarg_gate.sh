@@ -8,6 +8,8 @@
 #    widening class reference params for both scalar+class/class+scalar orders
 #    and supporting long long/double two-word argument ABI, class by-value
 #    operands and int/float overload selection;
+#  - compound-assignment member/free operators also cast scalar RHS operands to
+#    double/long long parameters and derive their call word counts;
 #  - moved operator token/free-operator scratch buffers avoid overlap with
 #    conversion-ctor scoring token saves;
 #  - positive case also runs on native x86-64.
