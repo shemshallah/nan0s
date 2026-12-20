@@ -1286,3 +1286,190 @@ Qed.
 
 Print Assumptions action_move1_runN.
 Print Assumptions action_move2_runN.
+
+(** ** Writeback invariant and stages W1-W3 *)
+
+Record WriteInvN (tn : nat) (X : LPState) (j nh : nat) : Prop := {
+  win_pc : lp_pc X = 70;
+  win_halted : lp_halted X = false;
+  win_len : List.length (lp_reg X) = 16;
+  win_wf : MemP_wfN tn (lp_mem X);
+  win_code : CodeOKmN tn (lp_mem X);
+  win_table : TableRowInvN tn (lp_mem X) j;
+  win_reg2 : lget_regN (lp_reg X) 2 = N.of_nat nh;
+  win_reg7 : lget_regN (lp_reg X) 7 = N.of_nat (j * 8 + 104);
+  win_reg15 : lget_regN (lp_reg X) 15 = N.of_nat 32;
+  win_reg0 : lget_regN (lp_reg X) 0 = 0%N;
+  win_j : j < 184
+}.
+
+Definition W1N (tn : nat) (X : LPState) : LPState := lp_execN tn X (pST 2 0 101).
+Definition W2N (tn : nat) (X : LPState) : LPState := lp_execN tn (W1N tn X) (pLD 9 7 4).
+Definition W3N (tn : nat) (X : LPState) : LPState := lp_execN tn (W2N tn X) (pST 9 0 100).
+
+Lemma W1_pcN : forall tn X j nh, WriteInvN tn X j nh -> lp_pc (W1N tn X) = 71.
+Proof. intros. unfold W1N. rewrite lp_execN_st_pc, (win_pc tn X j nh H). reflexivity. Qed.
+
+Lemma W1_haltedN : forall tn X j nh, WriteInvN tn X j nh -> lp_halted (W1N tn X) = false.
+Proof. intros. unfold W1N. rewrite lp_execN_st_halted. exact (win_halted tn X j nh H). Qed.
+
+Lemma W1_lenN : forall tn X j nh, WriteInvN tn X j nh -> List.length (lp_reg (W1N tn X)) = 16.
+Proof. intros. unfold W1N. rewrite lp_execN_reg_length. exact (win_len tn X j nh H). Qed.
+
+Lemma W1_wfN : forall tn X j nh, WriteInvN tn X j nh -> MemP_wfN tn (lp_mem (W1N tn X)).
+Proof. intros. unfold W1N. apply lp_execN_mem_wf. exact (win_wf tn X j nh H). Qed.
+
+Lemma W1_memN :
+  forall tn X j nh, WriteInvN tn X j nh ->
+    lp_mem (W1N tn X) =
+    mem_setN tn (lp_mem X) 101 (nan_mkwordN (N.of_nat nh) 10).
+Proof.
+  intros. unfold W1N. rewrite lp_execN_st_mem.
+  assert (Hzero : lget_reg (lp_reg X) 0 = 0)
+    by (unfold lget_reg; rewrite (win_reg0 tn X j nh H); reflexivity).
+  rewrite Hzero. replace (0 + 101) with 101 by lia.
+  rewrite (win_reg2 tn X j nh H). reflexivity.
+Qed.
+
+Lemma W1_codeN : forall tn X j nh, WriteInvN tn X j nh -> CodeOKmN tn (lp_mem (W1N tn X)).
+Proof.
+  intros. rewrite (W1_memN tn X j nh H).
+  apply CodeOKmN_mem_setN_data;
+    [lia|ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia)
+    |exact (win_wf tn X j nh H)|exact (win_code tn X j nh H)].
+Qed.
+
+Lemma W1_tableN : forall tn X j nh, WriteInvN tn X j nh -> TableRowInvN tn (lp_mem (W1N tn X)) j.
+Proof.
+  intros. rewrite (W1_memN tn X j nh H).
+  apply TableRowInvN_mem_setN_low;
+    [ltac:(unfold fixture_table_base; lia)|exact (win_j tn X j nh H)
+    |exact (win_wf tn X j nh H)|exact (win_table tn X j nh H)].
+Qed.
+
+Lemma W1_reg2N : forall tn X j nh, WriteInvN tn X j nh ->
+  lget_regN (lp_reg (W1N tn X)) 2 = N.of_nat nh.
+Proof. intros. unfold W1N. rewrite lp_execN_st_regN. exact (win_reg2 tn X j nh H). Qed.
+
+Lemma W1_reg7N : forall tn X j nh, WriteInvN tn X j nh ->
+  lget_regN (lp_reg (W1N tn X)) 7 = N.of_nat (j * 8 + 104).
+Proof. intros. unfold W1N. rewrite lp_execN_st_regN. exact (win_reg7 tn X j nh H). Qed.
+
+Lemma W2_pcN : forall tn X j nh, WriteInvN tn X j nh -> lp_pc (W2N tn X) = 72.
+Proof. intros. unfold W2N. rewrite lp_execN_ld_pc, (W1_pcN tn X j nh H). reflexivity. Qed.
+
+Lemma W2_haltedN : forall tn X j nh, WriteInvN tn X j nh -> lp_halted (W2N tn X) = false.
+Proof. intros. unfold W2N. rewrite lp_execN_ld_halted. exact (W1_haltedN tn X j nh H). Qed.
+
+Lemma W2_lenN : forall tn X j nh, WriteInvN tn X j nh -> List.length (lp_reg (W2N tn X)) = 16.
+Proof. intros. unfold W2N. rewrite lp_execN_reg_length. exact (W1_lenN tn X j nh H). Qed.
+
+Lemma W2_memN : forall tn X, lp_mem (W2N tn X) = lp_mem (W1N tn X).
+Proof. intros. unfold W2N. apply literal_lp_memN_pLD. Qed.
+
+Lemma W2_codeN : forall tn X j nh, WriteInvN tn X j nh -> CodeOKmN tn (lp_mem (W2N tn X)).
+Proof. intros. rewrite W2_memN. exact (W1_codeN tn X j nh H). Qed.
+
+Lemma W2_tableN : forall tn X j nh, WriteInvN tn X j nh -> TableRowInvN tn (lp_mem (W2N tn X)) j.
+Proof. intros. rewrite W2_memN. exact (W1_tableN tn X j nh H). Qed.
+
+Lemma W2_reg0N : forall tn X j nh, WriteInvN tn X j nh ->
+  lget_regN (lp_reg (W2N tn X)) 0 = 0%N.
+Proof.
+  intros. unfold W2N. rewrite (lp_execN_ld_regN_neq tn _ 9 7 4 0) by lia.
+  exact (W1_reg0N tn X j nh H).
+Qed.
+
+Lemma W2_reg7N : forall tn X j nh, WriteInvN tn X j nh ->
+  lget_regN (lp_reg (W2N tn X)) 7 = N.of_nat (j * 8 + 104).
+Proof.
+  intros. unfold W2N. rewrite (lp_execN_ld_regN_neq tn _ 9 7 4 7) by lia.
+  exact (W1_reg7N tn X j nh H).
+Qed.
+
+Lemma W2_regN9N :
+  forall tn X j nh, WriteInvN tn X j nh ->
+    lget_regN (lp_reg (W2N tn X)) 9 =
+    N.of_nat (nth 4 (nth j fixture_table []) 0).
+Proof.
+  intros tn X j nh H. unfold W2N.
+  rewrite (lp_execN_ld_regN_eq tn (W1N tn X) 9 7 4)
+    by (rewrite (W1_lenN tn X j nh H); lia).
+  change (word_payload
+    (mem_getN tn (lp_mem (W1N tn X)) (lget_reg (lp_reg (W1N tn X)) 7 + 4)) =
+    N.of_nat (nth 4 (nth j fixture_table []) 0)).
+  rewrite (reg7_of_N (W1N tn X) j (W1_reg7N tn X j nh H)).
+  replace (j * 8 + 104 + 4)
+    with (fixture_table_base + 8 * j + 4) by (unfold fixture_table_base; lia).
+  exact (W1_tableN tn X j nh H 4 ltac:(lia)).
+Qed.
+
+Lemma W3_pcN : forall tn X j nh, WriteInvN tn X j nh -> lp_pc (W3N tn X) = 73.
+Proof. intros. unfold W3N. rewrite lp_execN_st_pc, (W2_pcN tn X j nh H). reflexivity. Qed.
+
+Lemma W3_haltedN : forall tn X j nh, WriteInvN tn X j nh -> lp_halted (W3N tn X) = false.
+Proof. intros. unfold W3N. rewrite lp_execN_st_halted. exact (W2_haltedN tn X j nh H). Qed.
+
+Lemma W3_lenN : forall tn X j nh, WriteInvN tn X j nh -> List.length (lp_reg (W3N tn X)) = 16.
+Proof. intros. unfold W3N. rewrite lp_execN_reg_length. exact (W2_lenN tn X j nh H). Qed.
+
+Lemma W3_wfN : forall tn X j nh, WriteInvN tn X j nh -> MemP_wfN tn (lp_mem (W3N tn X)).
+Proof.
+  intros. unfold W3N. apply lp_execN_mem_wf. rewrite W2_memN.
+  exact (W1_wfN tn X j nh H).
+Qed.
+
+Lemma W3_memN :
+  forall tn X j nh, WriteInvN tn X j nh ->
+    lp_mem (W3N tn X) =
+    mem_setN tn (lp_mem (W1N tn X)) 100
+      (nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
+Proof.
+  intros. unfold W3N. rewrite lp_execN_st_mem, W2_memN.
+  change (mem_setN tn (lp_mem (W1N tn X))
+    (lget_reg (lp_reg (W2N tn X)) 0 + 100)
+    (nan_mkwordN (lget_regN (lp_reg (W2N tn X)) 9) 10) =
+    mem_setN tn (lp_mem (W1N tn X)) 100
+      (nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10)).
+  rewrite (W2_regN9N tn X j nh H).
+  assert (Hzero : lget_reg (lp_reg (W2N tn X)) 0 = 0)
+    by (unfold lget_reg; rewrite (W2_reg0N tn X j nh H); reflexivity).
+  rewrite Hzero. replace (0 + 100) with 100 by lia. reflexivity.
+Qed.
+
+Lemma W3_codeN : forall tn X j nh, WriteInvN tn X j nh -> CodeOKmN tn (lp_mem (W3N tn X)).
+Proof.
+  intros. rewrite (W3_memN tn X j nh H).
+  apply CodeOKmN_mem_setN_data;
+    [lia|ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia)
+    |exact (W1_wfN tn X j nh H)|exact (W1_codeN tn X j nh H)].
+Qed.
+
+Lemma W3_tableN : forall tn X j nh, WriteInvN tn X j nh -> TableRowInvN tn (lp_mem (W3N tn X)) j.
+Proof.
+  intros. rewrite (W3_memN tn X j nh H).
+  apply TableRowInvN_mem_setN_low;
+    [ltac:(unfold fixture_table_base; lia)|exact (win_j tn X j nh H)
+    |exact (W1_wfN tn X j nh H)|exact (W1_tableN tn X j nh H)].
+Qed.
+
+Lemma W3_reg0N : forall tn X j nh, WriteInvN tn X j nh ->
+  lget_regN (lp_reg (W3N tn X)) 0 = 0%N.
+Proof. intros. unfold W3N. rewrite lp_execN_st_regN. exact (W2_reg0N tn X j nh H). Qed.
+
+Lemma W3_reg7N : forall tn X j nh, WriteInvN tn X j nh ->
+  lget_regN (lp_reg (W3N tn X)) 7 = N.of_nat (j * 8 + 104).
+Proof. intros. unfold W3N. rewrite lp_execN_st_regN. exact (W2_reg7N tn X j nh H). Qed.
+
+Lemma W3_len'N : forall tn X j nh, WriteInvN tn X j nh -> List.length (lp_reg (W3N tn X)) = 16.
+Proof. intros. exact (W3_lenN tn X j nh H). Qed.
+
+Print Assumptions W3_tableN.
+
+Lemma W1_reg0N : forall tn X j nh, WriteInvN tn X j nh ->
+  lget_regN (lp_reg (W1N tn X)) 0 = 0%N.
+Proof. intros. unfold W1N. rewrite lp_execN_st_regN. exact (win_reg0 tn X j nh H). Qed.
+
+Lemma W1_reg15N : forall tn X j nh, WriteInvN tn X j nh ->
+  lget_regN (lp_reg (W1N tn X)) 15 = N.of_nat 32.
+Proof. intros. unfold W1N. rewrite lp_execN_st_regN. exact (win_reg15 tn X j nh H). Qed.
