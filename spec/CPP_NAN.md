@@ -315,11 +315,11 @@ order for the rest of the P1 C++17 track.
   the member call with `p_set_call_result`: reference results remain lvalues,
   scalar results are rvalues, class-by-value results register runtime
   temporary cleanup, and private/missing operators are rejected
-  (`!C0058`/`!C0045`).  Limits: non-member compound-assignment operators,
-  class/multi-word RHS operands, RHS scalar standard conversions for
-  mismatched parameter types and logical `&&`/`||` operator functions remain
-  (increment/decrement, unary `*`, non-member/friend operators and
-  `operator->`/unary `operator&` landed in later items).
+  (`!C0058`/`!C0045`).  Limits: class/multi-word RHS operands, RHS scalar
+  standard conversions for mismatched parameter types and logical `&&`/`||`
+  operator functions remain (increment/decrement, unary `*`, non-member/friend
+  operators, `operator->`/unary `operator&` and non-member compound/postfix
+  operators landed in later items).
 
 - **Increment/decrement and unary dereference operators**
   (`tools/ncc_cpp_opinc_gate.sh`): `p_opname` maps `++`/`--` to canonical
@@ -335,10 +335,10 @@ order for the rest of the P1 C++17 track.
   dereference, coexisting with binary `operator*(int)` by typed arity
   selection and supporting reference-returning lvalues.  Built-in scalar
   `++`/`--` and pointer dereference paths are unchanged; private operators
-  reject with `!C0058`.  Limits: logical `&&`/`||`, non-member postfix
-  increment/decrement, class/multi-word operands and RHS scalar standard
-  conversions remain (non-member/friend operators and `operator->`/unary
-  `operator&` landed in later items).
+  reject with `!C0058`.  Limits: logical `&&`/`||`, class/multi-word operands
+  and RHS scalar standard conversions remain (non-member/friend operators,
+  `operator->`/unary `operator&` and non-member postfix/compound operators
+  landed in later items).
 
 - **Non-member and friend operator functions**
   (`tools/ncc_cpp_opfree_gate.sh`): top-level `operator...` declarations and
@@ -358,11 +358,11 @@ order for the rest of the P1 C++17 track.
   clean up; prototype/definition pairs and `int`/`float` overload selection
   work).  Member operators keep precedence over free candidates; private member
   access without friend is rejected (`!C0058`).  Limits: joint member/free
-  overload ranking, non-member compound-assignment and postfix `++`/`--`
-  operators, scalar standard conversions for mismatched parameter types,
-  derived-to-base reference parameter conversion, multi-word parameter ABI,
-  logical `&&`/`||` operator functions and free operators combined with
-  conversion operators remain.
+  overload ranking, scalar standard conversions for mismatched parameter
+  types, derived-to-base reference parameter conversion, multi-word parameter
+  ABI, logical `&&`/`||` operator functions and free operators combined with
+  conversion operators remain (non-member postfix and compound-assignment
+  operators landed in a later item).
 
 - **Arrow and address-of operators** (`tools/ncc_cpp_oparrow_gate.sh`):
   `p_opname` maps `->` to canonical `OP_ARROW` (31).  For class operands,
@@ -376,9 +376,29 @@ order for the rest of the P1 C++17 track.
   plain `&obj` and function designator paths; private operators reject with
   `!C0058`.  Limits: chained class-valued `operator->` results are limited by
   existing class by-value return/copy support; logical `&&`/`||` operator
-  functions, non-member compound-assignment/postfix `++`/`--`, joint
-  member/free overload ranking, class/multi-word operands, RHS scalar standard
-  conversions and derived-to-base reference parameters remain.
+  functions, joint member/free overload ranking, class/multi-word operands,
+  RHS scalar standard conversions and derived-to-base reference parameters
+  remain (non-member compound-assignment/postfix `++`/`--` landed in the next
+  item).
+
+- **Non-member postfix and compound-assignment operators**
+  (`tools/ncc_cpp_opfree2_gate.sh`): class-lvalue postfix `++`/`--` falls back
+  from member lookup to free `operator++(Class&, int)`/`operator--(Class&, int)`
+  using the already-widened reference pair for the object plus a dummy zero
+  `int` argument; `pxf_go` validates the selected free parameter kinds and
+  emits the 3-word call, restoring the parser token afterwards.  Class-LHS
+  compound assignments (`+= -= *= /= %= <<= >>= &= |= ^=`) fall back from
+  member lookup to free `operator+=(Class&, scalar)` (and the other compound
+  ids) using the widened reference pair plus the saved RHS temp; `p_assign`
+  validates `(Class&, scalar)` parameters through `op_free_arg_kind`, supports
+  `int`/`float` RHS overload selection, friend declarations and
+  prototype/definition pairs, and applies `p_set_call_result` for
+  reference/scalar/class results with temporary cleanup.  Limits: non-member
+  compound operators require a class reference first parameter and one-word
+  scalar RHS; joint member/free overload ranking, scalar standard conversions
+  for mismatched parameter types, derived-to-base reference parameters,
+  multi-word/class RHS operands, logical `&&`/`||` and free operators combined
+  with conversion operators remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -635,9 +655,9 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
    (`std::type_info` API), remaining operator-overload forms (logical
-   `&&`/`||`, non-member compound-assignment/postfix `++`/`--`, joint
-   member/free overload ranking), conversion-ranking edge cases, and
-   temporary-cleanup edge cases.
+   `&&`/`||`, joint member/free overload ranking, scalar operator argument
+   conversions, multi-word/class operands), conversion-ranking edge cases,
+   and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
