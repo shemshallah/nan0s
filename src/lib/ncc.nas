@@ -387,6 +387,9 @@
 .equ BIN_GE     14
 .equ BIN_EQ     15
 .equ BIN_NE     16
+; canonical operator-method ids for operators with no binary form
+.equ OP_UNOT    17
+.equ OP_UBITNOT 18
 
 ; builtin ids
 .equ B_PUTCHAR  1
@@ -20005,6 +20008,12 @@ JMP[EQ] @pon_16
 MOVI r2,#P_ASSIGN
 CMP r1,r2
 JMP[EQ] @pon_asgn
+MOVI r2,#P_BANG
+CMP r1,r2
+JMP[EQ] @pon_17
+MOVI r2,#P_TILDE
+CMP r1,r2
+JMP[EQ] @pon_18
 JMP @pon_no
 pon_1:
 LA r1,1
@@ -20053,6 +20062,13 @@ LA r1,15
 JMP @pon_go
 pon_16:
 LA r1,16
+JMP @pon_go
+pon_17:
+LA r1,17
+JMP @pon_go
+pon_18:
+LA r1,18
+JMP @pon_go
 pon_go:
 ST r1,r14,0
 ADD r14,r14,r13
@@ -24554,6 +24570,10 @@ pu_plus:
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
+MOVI r1,#BIN_ADD
+CALL @try_overload_unop
+CMP r1,r0
+JMP[NE] @pu_done
 CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 CALL @px_promote
@@ -24563,6 +24583,10 @@ pu_minus:
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
+MOVI r1,#BIN_SUB
+CALL @try_overload_unop
+CMP r1,r0
+JMP[NE] @pu_done
 CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
@@ -24600,6 +24624,10 @@ pu_lnot:
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
+MOVI r1,#OP_UNOT
+CALL @try_overload_unop
+CMP r1,r0
+JMP[NE] @pu_done
 CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
@@ -24631,6 +24659,10 @@ pu_not:
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
+MOVI r1,#OP_UBITNOT
+CALL @try_overload_unop
+CMP r1,r0
+JMP[NE] @pu_done
 CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
@@ -25495,6 +25527,201 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; op_lookup_method: r1=class type, r2=argc, r3=arg-types ptr; current token is
+; a synthetic operator method name.  Performs typed method lookup over the
+; class and its base graph (mangled name + argument types, arity and
+; ref-qualifier filtering), records W_MT_SYM/W_MT_RET/W_MT_SCAN, rejects
+; static methods and applies member access control.  W_MT_LOOKUP must hold
+; the original receiver class for this adjustment.  Returns 1 when found.
+op_lookup_method:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -4 class, -3 argc, -2 args, -1 base loop index
+; operator dispatch treats the receiver as an lvalue for ref-qualification
+ST r0,r0,#W_MT_RVCUR
+LD r3,r0,#W_TKA+#TK_LEN
+LA r2,#W_TKA+#TK_TEXT
+CALL @mangle_to_buf
+CALL @mtok_from_buf
+LA r1,#NCC_TSAVE
+ADDI r3,r14,-3
+LD r2,r3,0
+ADDI r3,r14,-2
+LD r3,r3,0
+CALL @sym_method_lookup_typed
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @olm_bases
+ST r1,r0,#W_MT_SYM
+CALL @sym_entry
+; reject static member operator candidates
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @olm_no
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_MT_RET
+; declaring class is the pointee of the hidden this parameter type
+LD r2,r1,#SY_ARG
+LD r2,r2,1
+ST r2,r0,#W_OP_SRC
+LD r1,r0,#W_OP_SRC
+CALL @ty_base
+ST r1,r0,#W_MT_SCAN
+; member access control (same checks as mt_search)
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r3,r1,#SY_CLS
+LD r1,r0,#W_MT_LOOKUP
+LD r2,r0,#W_MT_SCAN
+CALL @effective_member_access
+ST r1,r0,#W_EA_PACK
+SHR r2,r1,24
+CMP r2,r0
+JMP[EQ] @olm_acc_ok
+ST r2,r0,#W_EA_LVL
+LA r3,0xFFFFFF
+BOOL.8 r1,r1,r3
+ST r1,r0,#W_EA_OWN
+LD r2,r0,#W_CURTHIS
+LD r3,r0,#W_EA_OWN
+CMP r2,r3
+JMP[EQ] @olm_acc_ok
+LD r1,r0,#W_EA_OWN
+CALL @friend_allowed
+CMP r1,r0
+JMP[NE] @olm_acc_ok
+LD r1,r0,#W_EA_LVL
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @olm_acc_bad
+LD r1,r0,#W_CURTHIS
+LD r2,r0,#W_EA_OWN
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @olm_acc_ok
+olm_acc_bad:
+MOVI r1,88
+CALL @p_err
+olm_acc_ok:
+MOVI r1,1
+JMP @olm_d
+olm_bases:
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @base_count
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r1
+JMP[GE] @olm_no
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @olm_no
+LD r1,r1,0
+ADDI r3,r14,-3
+LD r2,r3,0
+ADDI r3,r14,-2
+LD r3,r3,0
+CALL @op_lookup_method
+CMP r1,r0
+JMP[NE] @olm_d
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @olm_bases
+olm_no:
+MOVI r1,0
+olm_d:
+ADDI r14,r14,-4
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; try_overload_unop: r1=canonical operator id; the class operand value is on
+; top of the eval stack with its type in W_LTYPE.  Looks up a zero-argument
+; member operator (arity 0) via typed lookup, emits the hidden-this call and
+; applies p_set_call_result; returns 1 when a member operator was emitted.
+try_overload_unop:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -3 op id, -2 sym, -1 ret
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @op_token_set
+LD r1,r0,#W_LTYPE
+ST r1,r0,#W_MT_LOOKUP
+MOVI r2,0
+MOVI r3,0
+CALL @op_lookup_method
+CMP r1,r0
+JMP[EQ] @tou_no
+LD r1,r0,#W_MT_SYM
+ADDI r3,r14,-2
+ST r1,r3,0
+LD r1,r0,#W_MT_RET
+ADDI r3,r14,-1
+ST r1,r3,0
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+; hidden this pair: high word then receiver adjustment
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+CALL @emit_method_this_adjust
+; call selected member operator with 2 argument words (this pair)
+MOVI r2,2
+SHL r2,r2,16
+ADDI r3,r14,-2
+LD r3,r3,0
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+CALL @p_set_call_result
+MOVI r1,1
+JMP @tou_d
+tou_no:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+MOVI r1,0
+tou_d:
+ADDI r14,r14,-3
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; try_overload_binop: r1=bin kind, r2=left type, r3=right type; stack
 ; [left,right] with one-word values.  Calls a member operator method on the
 ; left class operand when present; returns 1 when a call was emitted.
@@ -25553,15 +25780,21 @@ LD r1,r3,0
 CALL @op_token_set
 ADDI r3,r14,-5
 LD r1,r3,0
-CALL @mt_lookup
+ST r1,r0,#W_MT_LOOKUP
+MOVI r2,1
+ADDI r3,r14,-4
+CALL @op_lookup_method
 CMP r1,r0
-JMP[NE] @tob_found
-LA r1,#W_TKA
-LA r2,#NCC_OPQSAVE
-MOVI r3,#TKSZ
-BCOPY r1,r2,r3
-JMP @tob_no
-tob_found:
+JMP[EQ] @tob_restore_no
+; selected operator parameter type must match the one-word scalar RHS type
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r1,r1,#SY_ARG
+LD r2,r1,3
+ADDI r3,r14,-4
+LD r3,r3,0
+CMP r2,r3
+JMP[NE] @tob_restore_no
 LD r1,r0,#W_MT_SYM
 ADDI r3,r14,-1
 ST r1,r3,0
@@ -25572,6 +25805,14 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+JMP @tob_found
+tob_restore_no:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+JMP @tob_no
+tob_found:
 ; save right operand word into frame temp: [left,right] -> [left]
 CALL @arr_temp
 ADDI r3,r14,-3

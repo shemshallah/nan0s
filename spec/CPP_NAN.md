@@ -264,9 +264,9 @@ order for the rest of the P1 C++17 track.
   unary operators are `+ - ! ~`; covered binary operators are
   `+ - * / % << >> & | ^`, comparisons and `&&`/`||`, including left- and
   right-hand class operands, reference-returning conversion operators and
-  mixed `int`/`double` operands.  Limits: non-member/friend, unary and
-  compound operator functions, class/multi-word right-hand operands, and
-  ambiguous multiple conversion-operator candidates remain.
+  mixed `int`/`double` operands.  Limits: non-member/friend and
+  compound-assignment operator functions, class/multi-word right-hand
+  operands, and ambiguous multiple conversion-operator candidates remain.
 
 - **Member binary operator overloading** (`tools/ncc_cpp_opover_gate.sh`):
   `p_opname` maps the punctuator after `operator` to canonical binary ids
@@ -280,9 +280,26 @@ order for the rest of the P1 C++17 track.
   destructor cleanup).  Works in chained/precedence expressions, inherited
   operators and functional-cast temporary receivers; conversion-operator
   fallback still applies when no member operator exists.  Limits: non-member/
-  friend operator functions, unary and compound-assignment operators,
-  class/multi-word RHS operands and overload selection among multiple
-  same-name operator signatures remain.
+  friend operator functions, compound-assignment operators and class/multi-word
+  RHS operands remain (unary member operators and typed operator overload
+  selection landed in the next item).
+
+- **Unary member operators and typed operator selection**
+  (`tools/ncc_cpp_opunary_gate.sh`): inline and out-of-line unary member
+  `operator+ - ! ~` dispatch through the same synthetic operator names;
+  unary `+`/`-` share canonical ids with binary `+`/`-` while `!`/`~` use
+  `OP_UNOT`/`OP_UBITNOT`.  `op_lookup_method` resolves member operators with
+  `sym_method_lookup_typed` using argument types and arity (so unary and
+  binary `operator+`/`operator-` overloads coexist and `int`/`float` RHS
+  overloads select by argument type), recursively searches the base graph
+  while preserving the original receiver class for hidden-`this` adjustment
+  (including multiple inheritance with non-zero base offsets), rejects static
+  methods and enforces member access (`!C0058`), and applies
+  `p_set_call_result` so class-returning unary temporaries clean up.
+  Limits: non-member/friend and compound-assignment operators, class/multi-word
+  RHS operands, RHS scalar standard conversions for mismatched parameter
+  types, postfix/unary `++ -- * &` and logical `&&`/`||` operator functions
+  remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -538,8 +555,9 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
-   (`std::type_info` API), non-member/unary/compound operator overloading and
-   remaining conversion-ranking edge cases, and temporary-cleanup edge cases.
+   (`std::type_info` API), non-member/friend and compound-assignment operator
+   overloading, remaining conversion-ranking edge cases, and
+   temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
