@@ -1786,3 +1786,45 @@ Proof.
 Qed.
 
 Print Assumptions ScanG_search_from_runN.
+
+(** ** SG3 register facts *)
+
+Lemma SG3_reg7N :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lget_reg (lp_reg (SG3N tn L st s j r7 r9)) 7 = j * 8 + 104.
+Proof.
+  intros. unfold lget_reg.
+  rewrite (SG3_regN7N tn L st s j r7 r9 H).
+  rewrite to_nat_mod32N_add_small.
+  - rewrite (scan_to_nat_shl_184 j (SGIN_j tn L j H)). rewrite Nat2N.id.
+    reflexivity.
+  - rewrite (scan_to_nat_shl_184 j (SGIN_j tn L j H)). rewrite Nat2N.id.
+    change (j * 8 + 104 < 2 ^ 32). apply scan_add104_lt_two32_184.
+    exact (SGIN_j tn L j H).
+Qed.
+
+Lemma SG3_regN7_NN :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 7 = N.of_nat (j * 8 + 104).
+Proof.
+  intros. apply N2Nat.inj. rewrite Nat2N.id.
+  apply (SG3_reg7N tn L st s j r7 r9 H).
+Qed.
+
+Lemma SG3_regN_of_LN :
+  forall tn L st s j r7 r9 i,
+    ScanGInvN tn L j ->
+    i <> 1 -> i <> 4 -> i <> 8 -> i <> 7 -> i <> 9 ->
+    lget_regN (lp_reg (SG3N tn L st s j r7 r9)) i = lget_regN (lp_reg L) i.
+Proof.
+  intros. unfold SG3N, SG2N, SG1N, ScanG7N, ScanG6N, ScanG5N, ScanG4,
+    ScanG3, ScanG2, ScanG1.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite lp_execN_ld_regN_neq by lia.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite lp_execN_ld_regN_neq by lia.
+  rewrite lp_exec_add_regN_neq by lia.
+  rewrite lp_exec_shl_regN_neq by lia.
+  rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
+  apply (ScanG_regN_of_L L st s j r7 r9 i H0 H1 H2 H3 H4).
+Qed.
