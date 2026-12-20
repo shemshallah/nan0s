@@ -566,3 +566,74 @@ Lemma A6_tableN :
 Proof. intros. rewrite A6_memN. exact (A5_tableN tn L j head H). Qed.
 
 Print Assumptions A6_tableN.
+
+(** ** Action prelude steps and run *)
+
+Lemma A1_stepN :
+  forall tn L j head, ActionInvN tn L j head -> lp_stepN tn L = A1N tn L.
+Proof.
+  intros tn L j head H. unfold lp_stepN, A1N.
+  rewrite (AIN_pc tn L j head H).
+  rewrite (AIN_code tn L j head H 57 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma A2_stepN :
+  forall tn L j head, ActionInvN tn L j head -> lp_stepN tn (A1N tn L) = A2N tn L.
+Proof.
+  intros tn L j head H. unfold lp_stepN, A2N.
+  rewrite (A1_pcN tn L j head H).
+  rewrite (A1_codeN tn L j head H 58 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma A3_stepN :
+  forall tn L j head, ActionInvN tn L j head -> lp_stepN tn (A2N tn L) = A3N tn L.
+Proof.
+  intros tn L j head H. unfold lp_stepN, A3N.
+  rewrite (A2_pcN tn L j head H).
+  rewrite (A2_codeN tn L j head H 59 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma A4_stepN :
+  forall tn L j head, ActionInvN tn L j head -> lp_stepN tn (A3N tn L) = A4N tn L.
+Proof.
+  intros tn L j head H. unfold lp_stepN, A4N.
+  rewrite (A3_pcN tn L j head H).
+  rewrite (A3_codeN tn L j head H 60 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma A5_stepN :
+  forall tn L j head, ActionInvN tn L j head -> lp_stepN tn (A4N tn L) = A5N tn L.
+Proof.
+  intros tn L j head H. unfold lp_stepN, A5N.
+  rewrite (A4_pcN tn L j head H).
+  rewrite (A4_codeN tn L j head H 61 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma A6_stepN :
+  forall tn L j head, ActionInvN tn L j head -> lp_stepN tn (A5N tn L) = A6N tn L.
+Proof.
+  intros tn L j head H. unfold lp_stepN, A6N.
+  rewrite (A5_pcN tn L j head H).
+  rewrite (A5_codeN tn L j head H 62 ltac:(lia)). reflexivity.
+Qed.
+
+Lemma action_prelude_runN :
+  forall tn L j head, ActionInvN tn L j head -> lp_runN tn 6 L = A6N tn L.
+Proof.
+  intros tn L j head H.
+  rewrite (lp_run_succN tn 5 L (AIN_halted tn L j head H)).
+  rewrite (A1_stepN tn L j head H).
+  rewrite (lp_run_succN tn 4 (A1N tn L) (A1_haltedN tn L j head H)).
+  rewrite (A2_stepN tn L j head H).
+  rewrite (lp_run_succN tn 3 (A2N tn L) (A2_haltedN tn L j head H)).
+  rewrite (A3_stepN tn L j head H).
+  rewrite (lp_run_succN tn 2 (A3N tn L) (A3_haltedN tn L j head H)).
+  rewrite (A4_stepN tn L j head H).
+  rewrite (lp_run_succN tn 1 (A4N tn L) (A4_haltedN tn L j head H)).
+  rewrite (A5_stepN tn L j head H).
+  rewrite (lp_run_succN tn 0 (A5N tn L) (A5_haltedN tn L j head H)).
+  rewrite (A6_stepN tn L j head H).
+  reflexivity.
+Qed.
+
+Print Assumptions action_prelude_runN.
