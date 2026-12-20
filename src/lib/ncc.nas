@@ -390,6 +390,17 @@
 ; canonical operator-method ids for operators with no binary form
 .equ OP_UNOT    17
 .equ OP_UBITNOT 18
+; compound-assignment member operator ids (18 + binary id)
+.equ OP_ADDEQ   19
+.equ OP_SUBEQ   20
+.equ OP_MULEQ   21
+.equ OP_DIVEQ   22
+.equ OP_MODEQ   23
+.equ OP_SHLEQ   24
+.equ OP_SHREQ   25
+.equ OP_ANDEQ   26
+.equ OP_OREQ    27
+.equ OP_XOREQ   28
 
 ; builtin ids
 .equ B_PUTCHAR  1
@@ -1570,6 +1581,7 @@
 .equ W_SS_A         0xF0FF9  ; overload tie signature entry A
 .equ W_SS_B         0xF0FFA  ; overload tie signature entry B
 .equ W_TMPN         0xF0FFB  ; pending temporary destructor entries
+.equ W_CP_TMP       0xF0FFC  ; compound-assignment operator RHS temp offset
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -20014,6 +20026,36 @@ JMP[EQ] @pon_17
 MOVI r2,#P_TILDE
 CMP r1,r2
 JMP[EQ] @pon_18
+MOVI r2,#P_PLUSEQ
+CMP r1,r2
+JMP[EQ] @pon_19
+MOVI r2,#P_MINUSEQ
+CMP r1,r2
+JMP[EQ] @pon_20
+MOVI r2,#P_STAREQ
+CMP r1,r2
+JMP[EQ] @pon_21
+MOVI r2,#P_SLASHEQ
+CMP r1,r2
+JMP[EQ] @pon_22
+MOVI r2,#P_PCTEQ
+CMP r1,r2
+JMP[EQ] @pon_23
+MOVI r2,#P_SHLEQ
+CMP r1,r2
+JMP[EQ] @pon_24
+MOVI r2,#P_SHREQ
+CMP r1,r2
+JMP[EQ] @pon_25
+MOVI r2,#P_AMPEQ
+CMP r1,r2
+JMP[EQ] @pon_26
+MOVI r2,#P_BAREQ
+CMP r1,r2
+JMP[EQ] @pon_27
+MOVI r2,#P_CARETEQ
+CMP r1,r2
+JMP[EQ] @pon_28
 JMP @pon_no
 pon_1:
 LA r1,1
@@ -20068,6 +20110,36 @@ LA r1,17
 JMP @pon_go
 pon_18:
 LA r1,18
+JMP @pon_go
+pon_19:
+MOVI r1,#OP_ADDEQ
+JMP @pon_go
+pon_20:
+MOVI r1,#OP_SUBEQ
+JMP @pon_go
+pon_21:
+MOVI r1,#OP_MULEQ
+JMP @pon_go
+pon_22:
+MOVI r1,#OP_DIVEQ
+JMP @pon_go
+pon_23:
+MOVI r1,#OP_MODEQ
+JMP @pon_go
+pon_24:
+MOVI r1,#OP_SHLEQ
+JMP @pon_go
+pon_25:
+MOVI r1,#OP_SHREQ
+JMP @pon_go
+pon_26:
+MOVI r1,#OP_ANDEQ
+JMP @pon_go
+pon_27:
+MOVI r1,#OP_OREQ
+JMP @pon_go
+pon_28:
+MOVI r1,#OP_XOREQ
 JMP @pon_go
 pon_go:
 ST r1,r14,0
@@ -27257,7 +27329,14 @@ LD r1,r3,0
 MOVI r2,#P_ASSIGN
 CMP r1,r2
 JMP[EQ] @pas_simple
-; compound: duplicate address, load old, RHS, binop, cast, store-keep
+; compound: class LHS dispatches a member compound-assignment operator
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pas_comp_struct
+; scalar compound: duplicate address, load old, RHS, binop, cast, store-keep
 LD r1,r14,-1
 MOVI r2,2
 CMP r1,r2
@@ -27301,6 +27380,107 @@ ST r1,r0,#W_ETYPE
 ADDI r14,r14,-4
 ST r0,r0,#W_LVAL
 JMP @pas_d
+pas_comp_struct:
+; widen LHS address word to hidden-this pair
+LD r1,r0,#W_AWSAVE
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pcs_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pcs_pair:
+CALL @p_assign
+CALL @p_emit_rv
+; RHS must be a one-word scalar (int/float/enum/bool)
+LD r1,r0,#W_ETYPE
+CALL @mt_words
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pcs_bad
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @pcs_rhs_ok
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[EQ] @pcs_rhs_ok
+MOVI r2,#TY_ENUM
+CMP r1,r2
+JMP[EQ] @pcs_rhs_ok
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @pcs_rhs_ok
+JMP @pcs_bad
+pcs_rhs_ok:
+LD r1,r0,#W_ETYPE
+ST r1,r0,#W_ASG_ARG
+; stash RHS value in a frame temp, leaving this pair on the eval stack
+CALL @arr_temp
+ST r1,r0,#W_CP_TMP
+CALL @px_addr_l
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+; synthesize compound operator token and typed-lookup member operator
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @p_compop
+ADDI r1,r1,18
+CALL @op_token_set
+ADDI r3,r14,-4
+LD r1,r3,0
+ST r1,r0,#W_MT_LOOKUP
+MOVI r2,1
+LA r3,#W_ASG_ARG
+CALL @op_lookup_method
+CMP r1,r0
+JMP[EQ] @pcs_restore_bad
+; selected operator parameter type must match the scalar RHS type
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r1,r1,#SY_ARG
+LD r2,r1,3
+LD r3,r0,#W_ASG_ARG
+CMP r2,r3
+JMP[NE] @pcs_restore_bad
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+; adjust hidden-this pair, reload RHS value and call with 3 argument words
+CALL @emit_method_this_adjust
+LD r1,r0,#W_CP_TMP
+CALL @px_addr_l
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+MOVI r2,3
+SHL r2,r2,16
+LD r3,r0,#W_MT_SYM
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LD r1,r0,#W_MT_RET
+ST r1,r0,#W_ETYPE
+CALL @p_set_call_result
+ADDI r14,r14,-4
+JMP @pas_d
+pcs_restore_bad:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+pcs_bad:
+MOVI r1,69
+CALL @p_err
 pas_simple:
 LD r1,r0,#W_LTYPE
 ST r1,r0,#W_TY_ID

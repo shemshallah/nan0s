@@ -264,9 +264,9 @@ order for the rest of the P1 C++17 track.
   unary operators are `+ - ! ~`; covered binary operators are
   `+ - * / % << >> & | ^`, comparisons and `&&`/`||`, including left- and
   right-hand class operands, reference-returning conversion operators and
-  mixed `int`/`double` operands.  Limits: non-member/friend and
-  compound-assignment operator functions, class/multi-word right-hand
-  operands, and ambiguous multiple conversion-operator candidates remain.
+  mixed `int`/`double` operands.  Limits: non-member/friend operator
+  functions, class/multi-word right-hand operands, and ambiguous multiple
+  conversion-operator candidates remain.
 
 - **Member binary operator overloading** (`tools/ncc_cpp_opover_gate.sh`):
   `p_opname` maps the punctuator after `operator` to canonical binary ids
@@ -280,9 +280,9 @@ order for the rest of the P1 C++17 track.
   destructor cleanup).  Works in chained/precedence expressions, inherited
   operators and functional-cast temporary receivers; conversion-operator
   fallback still applies when no member operator exists.  Limits: non-member/
-  friend operator functions, compound-assignment operators and class/multi-word
-  RHS operands remain (unary member operators and typed operator overload
-  selection landed in the next item).
+  friend operator functions and class/multi-word RHS operands remain (unary
+  member operators, typed operator overload selection and compound-assignment
+  member operators landed in later items).
 
 - **Unary member operators and typed operator selection**
   (`tools/ncc_cpp_opunary_gate.sh`): inline and out-of-line unary member
@@ -296,10 +296,27 @@ order for the rest of the P1 C++17 track.
   (including multiple inheritance with non-zero base offsets), rejects static
   methods and enforces member access (`!C0058`), and applies
   `p_set_call_result` so class-returning unary temporaries clean up.
-  Limits: non-member/friend and compound-assignment operators, class/multi-word
-  RHS operands, RHS scalar standard conversions for mismatched parameter
-  types, postfix/unary `++ -- * &` and logical `&&`/`||` operator functions
-  remain.
+  Limits: non-member/friend operator functions, class/multi-word RHS operands,
+  RHS scalar standard conversions for mismatched parameter types, postfix/unary
+  `++ -- * &` and logical `&&`/`||` operator functions remain.
+
+- **Compound-assignment member operators**
+  (`tools/ncc_cpp_opassign_gate.sh`): `p_opname` maps compound punctuators
+  `+= -= *= /= %= <<= >>= &= |= ^=` to canonical method ids
+  `OP_ADDEQ..OP_XOREQ` (19..28, distinct from binary operator names),
+  supporting inline and out-of-line definitions.  In `p_assign`, a class LHS
+  compound assignment widens the lvalue address to a hidden-`this` pair,
+  parses the one-word scalar RHS, saves it in a frame temp, performs typed
+  method lookup (`op_lookup_method`) requiring the selected parameter type to
+  match the RHS type (so `int`/`float` overloads select by type), adjusts
+  inherited/multiple-base `this` through `W_MT_LOOKUP`/`W_MT_SCAN`, and emits
+  the member call with `p_set_call_result`: reference results remain lvalues,
+  scalar results are rvalues, class-by-value results register runtime
+  temporary cleanup, and private/missing operators are rejected
+  (`!C0058`/`!C0045`).  Limits: non-member/friend operator functions,
+  class/multi-word RHS operands, RHS scalar standard conversions for
+  mismatched parameter types, postfix/unary `++ -- * &` and logical `&&`/`||`
+  operator functions remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -555,9 +572,8 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
-   (`std::type_info` API), non-member/friend and compound-assignment operator
-   overloading, remaining conversion-ranking edge cases, and
-   temporary-cleanup edge cases.
+   (`std::type_info` API), non-member/friend operator overloading, remaining
+   conversion-ranking edge cases, and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

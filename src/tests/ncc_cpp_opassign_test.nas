@@ -1,0 +1,11 @@
+.org 0
+JMP @main
+.include "../lib/ncc.nas"
+main:
+MOVI r13,1
+LA r1,@c_src
+CALL @ncc_compile
+CALL @ncc_run
+HALT
+c_src:
+.str "extern \"C\" int printf(const char*,...);\nint logv = 0;\nstruct R {\n  int v;\n  R(int a):v(a){}\n  ~R(){ logv = logv * 10 + v; }\n};\nstruct V {\n  int x;\n  V(int a):x(a){}\n  V& operator+=(int y){ x = x + y; return *this; }\n  V& operator-=(int y){ x = x - y; return *this; }\n  V& operator*=(int y){ x = x * y; return *this; }\n  V& operator/=(int y){ x = x / y; return *this; }\n  V& operator%=(int y){ x = x % y; return *this; }\n  V& operator<<=(int y){ x = x << y; return *this; }\n  V& operator>>=(int y){ x = x >> y; return *this; }\n  V& operator&=(int y){ x = x & y; return *this; }\n  V& operator|=(int y);\n  V& operator^=(int y){ x = x ^ y; return *this; }\n  int operator+(int y){ return x + y + 100; }\n};\nV& V::operator|=(int y){ x = x | y; return *this; }\nstruct S {\n  int x;\n  S(int a):x(a){}\n  int operator+=(int y){ x = x + y; return x; }\n  S& operator+=(float y){ x = x + (int)y * 10; return *this; }\n  S& operator-=(float y){ x = x - (int)y; return *this; }\n};\nstruct B1 { int p; B1():p(1){} };\nstruct B2 {\n  int x;\n  B2(int a):x(a){}\n  B2& operator*=(int y){ x = x * y; return *this; }\n};\nstruct D : B1, B2 { D(int a):B2(a){} };\nstruct W {\n  int x;\n  W(int a):x(a){}\n  R operator+=(int y){ x = x + y; return R(x); }\n};\nint main(){\n  V v(10);\n  v += 5; printf(\"a %d\\n\", v.x);\n  v -= 3; printf(\"b %d\\n\", v.x);\n  v *= 2; printf(\"c %d\\n\", v.x);\n  v /= 4; printf(\"d %d\\n\", v.x);\n  v %= 4; printf(\"e %d\\n\", v.x);\n  v <<= 3; printf(\"f %d\\n\", v.x);\n  v >>= 2; printf(\"g %d\\n\", v.x);\n  v &= 6; printf(\"h %d\\n\", v.x);\n  v |= 9; printf(\"i %d\\n\", v.x);\n  v ^= 5; printf(\"j %d\\n\", v.x);\n  int z = (v += 1).x;\n  printf(\"ret %d %d\\n\", v.x, z);\n  printf(\"co %d\\n\", v + 2);\n  V& rr = (v += 2);\n  rr.x = rr.x + 10;\n  printf(\"rf %d\\n\", v.x);\n  S s(3);\n  int a = (s += 4);\n  printf(\"s %d %d\\n\", s.x, a);\n  float f = 2.0f;\n  s -= f;\n  printf(\"f %d\\n\", s.x);\n  s += f;\n  printf(\"o %d\\n\", s.x);\n  D d(4);\n  d *= 3;\n  printf(\"d %d\\n\", d.x);\n  W w(5);\n  logv = 0;\n  int q = (w += 2).v;\n  printf(\"r %d %d %d\\n\", w.x, q, logv);\n  return 0;\n}\n"

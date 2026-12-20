@@ -2005,9 +2005,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (+ - ! ~) and binary (+ - * / % << >> & | ^, comparisons, &&/||)
       built-in operators, covering left/right class operands,
       reference-returning conversion operators and mixed int/double
-      expressions; limits: non-member/friend and compound-assignment operator
-      overloading and ambiguous multiple conversion-operator candidates remain;
-      gated by
+      expressions; limits: non-member/friend operator overloading and ambiguous
+      multiple conversion-operator candidates remain; gated by
       `ncc_cpp_opconv_gate` (native x86-64).
 - [x] C++ conversion-constructor acceptance and ambiguous overload
       diagnostics: ty_convctor_score accepts implicit one-argument
@@ -2029,9 +2028,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       this adjustment and p_set_call_result (class-returning operator temps
       cleaned up), works in chained/precedence expressions and inherited
       operators, and keeps conversion-operator fallback; limits: non-member/
-      friend and compound-assignment operators and class/multi-word RHS
-      operands remain (unary operators and typed operator overload selection
-      landed in the next item); gated by `ncc_cpp_opover_gate` (native x86-64).
+      friend operators and class/multi-word RHS operands remain (unary
+      operators, typed operator overload selection and compound-assignment
+      member operators landed in later items); gated by `ncc_cpp_opover_gate`
+      (native x86-64).
 - [x] C++ unary member operators and typed operator selection: inline and
       out-of-line unary member operator+ - ! ~ dispatch through canonical
       synthetic names (unary +/- share binary ids by arity, !/~ use
@@ -2042,10 +2042,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       for this adjustment (including multiple inheritance base offsets),
       rejects static methods, enforces member access (`!C0058`), and applies
       p_set_call_result for class-returning unary temporaries; limits:
-      non-member/friend and compound-assignment operators, class/multi-word
-      RHS operands, RHS scalar conversions for mismatched parameter types,
-      postfix/unary ++ -- * & and logical &&/|| operator functions remain;
-      gated by `ncc_cpp_opunary_gate` (native x86-64).
+      non-member/friend operators, class/multi-word RHS operands, RHS scalar
+      conversions for mismatched parameter types, postfix/unary ++ -- * & and
+      logical &&/|| operator functions remain; gated by `ncc_cpp_opunary_gate`
+      (native x86-64).
+- [x] C++ compound-assignment member operators: p_opname maps += -= *= /= %=
+      <<= >>= &= |= ^= to canonical ids OP_ADDEQ..OP_XOREQ (19..28) for inline
+      and out-of-line definitions; p_assign dispatches class-LHS compound
+      assignments by widening the lvalue address to a hidden-this pair,
+      parsing a one-word scalar RHS into a frame temp, typed-looking up the
+      member operator and requiring the selected parameter type to match the
+      RHS (int/float overload selection), adjusting inherited/multiple-base
+      this via W_MT_LOOKUP/W_MT_SCAN, and applying p_set_call_result (reference
+      lvalues, scalar rvalues, class-by-value temp cleanup; private/missing
+      operators reject with !C0058/!C0045); limits: non-member/friend
+      operators, class/multi-word RHS operands, RHS scalar standard
+      conversions for mismatched parameter types, postfix/unary ++ -- * & and
+      logical &&/|| operator functions remain; gated by
+      `ncc_cpp_opassign_gate` (native x86-64).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2267,7 +2281,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
-      inheritance, the `std::type_info` API, non-member/friend and
-      compound-assignment operator overloading, remaining conversion-ranking
-      edge cases, temporary-cleanup edge cases,
+      inheritance, the `std::type_info` API, non-member/friend operator
+      overloading, remaining conversion-ranking edge cases, temporary-cleanup
+      edge cases,
       templates, STL subset and the conformance suite.
