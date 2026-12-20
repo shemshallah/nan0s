@@ -405,6 +405,8 @@
 .equ OP_INC     29
 .equ OP_DEC     30
 .equ OP_ARROW   31
+.equ OP_LAND    32
+.equ OP_LOR     33
 
 ; builtin ids
 .equ B_PUTCHAR  1
@@ -20230,6 +20232,12 @@ JMP[EQ] @pon_30
 MOVI r2,#P_ARROW
 CMP r1,r2
 JMP[EQ] @pon_31
+MOVI r2,#P_LAND
+CMP r1,r2
+JMP[EQ] @pon_32
+MOVI r2,#P_LOR
+CMP r1,r2
+JMP[EQ] @pon_33
 JMP @pon_no
 pon_1:
 LA r1,1
@@ -20323,6 +20331,12 @@ MOVI r1,#OP_DEC
 JMP @pon_go
 pon_31:
 MOVI r1,#OP_ARROW
+JMP @pon_go
+pon_32:
+MOVI r1,#OP_LAND
+JMP @pon_go
+pon_33:
+MOVI r1,#OP_LOR
 JMP @pon_go
 pon_go:
 ST r1,r14,0
@@ -25820,6 +25834,81 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; op_free_exists: r1=token ptr, r2=class type -> r1=1 if any SK_FUNC with
+; this name has a first parameter that accepts the class (ref or by value)
+op_free_exists:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: token -3, class type -2, scan index -1
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ADDI r3,r14,-1
+ST r1,r3,0
+ofe_l:
+ADDI r3,r14,-1
+LD r2,r3,0
+CMPS r2,r0
+JMP[LT] @ofe_no
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r5,r3,r4
+LD r1,r5,#SY_KIND
+MOVI r2,#SK_FUNC
+CMP r1,r2
+JMP[NE] @ofe_next
+ADDI r3,r14,-3
+LD r6,r3,0
+LD r1,r6,#TK_HASH
+LD r2,r5,#SY_HASH
+CMP r1,r2
+JMP[NE] @ofe_next
+LD r1,r6,#TK_LEN
+LD r2,r5,#SY_LEN
+CMP r1,r2
+JMP[NE] @ofe_next
+ADD r1,r5,r0
+ADDI r2,r6,8
+LD r3,r6,#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @ofe_next
+; check first parameter type accepts the class type
+ADDI r3,r14,-1
+LD r2,r3,0
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r5,r3,r4
+LD r2,r5,#SY_ARG
+CMP r2,r0
+JMP[EQ] @ofe_next
+LD r1,r2,1
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @op_free_arg_kind
+CMP r1,r0
+JMP[EQ] @ofe_next
+MOVI r1,1
+JMP @ofe_d
+ofe_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r1,r1,r13
+ST r1,r3,0
+JMP @ofe_l
+ofe_no:
+MOVI r1,0
+ofe_d:
+ADDI r14,r14,-3
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; op_free_arg_kind: r1=parameter type, r2=operand type -> 0 reject,
 ; 1 one-word by-value argument, 2 reference argument needing a high zero word.
 op_free_arg_kind:
@@ -27580,6 +27669,56 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pll_d
 CALL @p_emit_rv
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pll_builtin
+; class LHS: check for a member or free operator&& overload
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+MOVI r1,#OP_LAND
+CALL @op_token_set
+LD r1,r0,#W_ETYPE
+CALL @mt_lookup
+CMP r1,r0
+JMP[NE] @pll_have_op
+LA r1,#W_TKA
+LD r2,r0,#W_ETYPE
+CALL @op_free_exists
+CMP r1,r0
+JMP[NE] @pll_have_op
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+JMP @pll_builtin
+pll_have_op:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_ETYPE
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+CALL @p_bor
+CALL @p_emit_rv
+ADDI r3,r14,-1
+LD r2,r3,0
+SUB r14,r14,r13
+LD r3,r0,#W_ETYPE
+MOVI r1,#OP_LAND
+CALL @try_overload_binop
+CMP r1,r0
+JMP[EQ] @pll_op_bad
+JMP @pll_l
+pll_op_bad:
+MOVI r1,69
+CALL @p_err
+pll_builtin:
 CALL @px_op_convert_class
 CALL @px_cond_bool
 CALL @p_adv
@@ -27650,6 +27789,56 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @plol_d
 CALL @p_emit_rv
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @plol_builtin
+; class LHS: check for a member or free operator|| overload
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+MOVI r1,#OP_LOR
+CALL @op_token_set
+LD r1,r0,#W_ETYPE
+CALL @mt_lookup
+CMP r1,r0
+JMP[NE] @plol_have_op
+LA r1,#W_TKA
+LD r2,r0,#W_ETYPE
+CALL @op_free_exists
+CMP r1,r0
+JMP[NE] @plol_have_op
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+JMP @plol_builtin
+plol_have_op:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_ETYPE
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+CALL @p_land
+CALL @p_emit_rv
+ADDI r3,r14,-1
+LD r2,r3,0
+SUB r14,r14,r13
+LD r3,r0,#W_ETYPE
+MOVI r1,#OP_LOR
+CALL @try_overload_binop
+CMP r1,r0
+JMP[EQ] @plol_op_bad
+JMP @plol_l
+plol_op_bad:
+MOVI r1,69
+CALL @p_err
+plol_builtin:
 CALL @px_op_convert_class
 CALL @px_cond_bool
 CALL @p_adv

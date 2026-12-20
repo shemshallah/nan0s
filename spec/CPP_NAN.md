@@ -297,10 +297,10 @@ order for the rest of the P1 C++17 track.
   (including multiple inheritance with non-zero base offsets), rejects static
   methods and enforces member access (`!C0058`), and applies
   `p_set_call_result` so class-returning unary temporaries clean up.
-  Limits: class/multi-word RHS operands, RHS scalar standard conversions for
-  mismatched parameter types and logical `&&`/`||` operator functions remain
-  (increment/decrement, unary `*`, non-member/friend operators and
-  `operator->`/unary `operator&` landed in later items).
+  Limits: class/multi-word RHS operands and RHS scalar standard conversions
+  for mismatched parameter types remain (increment/decrement, unary `*`,
+  non-member/friend operators, `operator->`/unary `operator&` and logical
+  `&&`/`||` operators landed in later items).
 
 - **Compound-assignment member operators**
   (`tools/ncc_cpp_opassign_gate.sh`): `p_opname` maps compound punctuators
@@ -315,11 +315,11 @@ order for the rest of the P1 C++17 track.
   the member call with `p_set_call_result`: reference results remain lvalues,
   scalar results are rvalues, class-by-value results register runtime
   temporary cleanup, and private/missing operators are rejected
-  (`!C0058`/`!C0045`).  Limits: class/multi-word RHS operands, RHS scalar
-  standard conversions for mismatched parameter types and logical `&&`/`||`
-  operator functions remain (increment/decrement, unary `*`, non-member/friend
-  operators, `operator->`/unary `operator&` and non-member compound/postfix
-  operators landed in later items).
+  (`!C0058`/`!C0045`).  Limits: class/multi-word RHS operands and RHS scalar
+  standard conversions for mismatched parameter types remain
+  (increment/decrement, unary `*`, non-member/friend operators,
+  `operator->`/unary `operator&`, non-member compound/postfix and logical
+  `&&`/`||` operators landed in later items).
 
 - **Increment/decrement and unary dereference operators**
   (`tools/ncc_cpp_opinc_gate.sh`): `p_opname` maps `++`/`--` to canonical
@@ -335,10 +335,10 @@ order for the rest of the P1 C++17 track.
   dereference, coexisting with binary `operator*(int)` by typed arity
   selection and supporting reference-returning lvalues.  Built-in scalar
   `++`/`--` and pointer dereference paths are unchanged; private operators
-  reject with `!C0058`.  Limits: logical `&&`/`||`, class/multi-word operands
-  and RHS scalar standard conversions remain (non-member/friend operators,
-  `operator->`/unary `operator&` and non-member postfix/compound operators
-  landed in later items).
+  reject with `!C0058`.  Limits: class/multi-word operands and RHS scalar
+  standard conversions remain (non-member/friend operators,
+  `operator->`/unary `operator&`, non-member postfix/compound and logical
+  `&&`/`||` operators landed in later items).
 
 - **Non-member and friend operator functions**
   (`tools/ncc_cpp_opfree_gate.sh`): top-level `operator...` declarations and
@@ -360,9 +360,8 @@ order for the rest of the P1 C++17 track.
   access without friend is rejected (`!C0058`).  Limits: joint member/free
   overload ranking, scalar standard conversions for mismatched parameter
   types, derived-to-base reference parameter conversion, multi-word parameter
-  ABI, logical `&&`/`||` operator functions and free operators combined with
-  conversion operators remain (non-member postfix and compound-assignment
-  operators landed in a later item).
+  ABI and free operators combined with conversion operators remain (non-member
+  postfix/compound and logical `&&`/`||` operators landed in later items).
 
 - **Arrow and address-of operators** (`tools/ncc_cpp_oparrow_gate.sh`):
   `p_opname` maps `->` to canonical `OP_ARROW` (31).  For class operands,
@@ -375,11 +374,10 @@ order for the rest of the P1 C++17 track.
   before falling back to built-in address-of, preserving `&Class::member`,
   plain `&obj` and function designator paths; private operators reject with
   `!C0058`.  Limits: chained class-valued `operator->` results are limited by
-  existing class by-value return/copy support; logical `&&`/`||` operator
-  functions, joint member/free overload ranking, class/multi-word operands,
-  RHS scalar standard conversions and derived-to-base reference parameters
-  remain (non-member compound-assignment/postfix `++`/`--` landed in the next
-  item).
+  existing class by-value return/copy support; joint member/free overload
+  ranking, class/multi-word operands, RHS scalar standard conversions and
+  derived-to-base reference parameters remain (non-member compound-assignment/
+  postfix `++`/`--` and logical `&&`/`||` operators landed in later items).
 
 - **Non-member postfix and compound-assignment operators**
   (`tools/ncc_cpp_opfree2_gate.sh`): class-lvalue postfix `++`/`--` falls back
@@ -397,8 +395,28 @@ order for the rest of the P1 C++17 track.
   compound operators require a class reference first parameter and one-word
   scalar RHS; joint member/free overload ranking, scalar standard conversions
   for mismatched parameter types, derived-to-base reference parameters,
-  multi-word/class RHS operands, logical `&&`/`||` and free operators combined
-  with conversion operators remain.
+  multi-word/class RHS operands and free operators combined with conversion
+  operators remain (logical `&&`/`||` operator functions landed in the next
+  item).
+
+- **Logical operator overloads** (`tools/ncc_cpp_oplogic_gate.sh`):
+  `p_opname` maps `&&`/`||` to canonical `OP_LAND` (32)/`OP_LOR` (33) ids for
+  inline/out-of-line member and free operator definitions.  In `p_land`/`p_lor`,
+  after emitting the left operand, class-struct LHS expressions check for a
+  member operator via `mt_lookup` or a matching free operator via
+  `op_free_exists` (first parameter accepts the class) before entering the
+  short-circuit path; when an operator exists, the right operand is parsed
+  normally (`p_bor`/`p_land` precedence) and `try_overload_binop` emits the
+  member/free call, whose result continues the logical chain.  Overloaded
+  forms evaluate both operands (no short-circuit), classes with only conversion
+  operators fall back to the original short-circuit conversion path and
+  unrelated-class free logical operators do not divert them; scalar `&&`/`||`
+  short-circuiting is unchanged and private operators reject with `!C0058`.
+  Limits: right-class logical operator overloads with a scalar left operand,
+  joint member/free overload ranking, scalar standard conversions for
+  mismatched parameter types, derived-to-base reference parameters,
+  multi-word/class operands and free operators combined with conversion
+  operators remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -654,10 +672,10 @@ order for the rest of the P1 C++17 track.
 ## Next slices (in order)
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
-   (`std::type_info` API), remaining operator-overload forms (logical
-   `&&`/`||`, joint member/free overload ranking, scalar operator argument
-   conversions, multi-word/class operands), conversion-ranking edge cases,
-   and temporary-cleanup edge cases.
+   (`std::type_info` API), remaining operator-overload forms (joint
+   member/free overload ranking, scalar operator argument conversions,
+   multi-word/class operands, right-class logical overloads),
+   conversion-ranking edge cases, and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
