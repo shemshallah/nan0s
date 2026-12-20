@@ -20,7 +20,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyChartEncoding MinskyNaN16Universality MinskyNaN16LiteralScan
   MinskyNaN16LiteralLoopControl MinskyNaN16LiteralActionPrelude
   MinskyNaN16LiteralStepPrelude MinskyNaN16LiteralExecN
-  MinskyNaN16LiteralScanGeneric.
+  MinskyNaN16LiteralActionPreludeN MinskyNaN16LiteralScanGeneric.
 
 Definition ScanGInvN (tn : nat) (L : LPState) (j : nat) : Prop :=
   lp_halted L = false /\
@@ -1828,3 +1828,57 @@ Proof.
   rewrite lp_exec_jmp_regN, lp_exec_cmp_regN.
   apply (ScanG_regN_of_L L st s j r7 r9 i H0 H1 H2 H3 H4).
 Qed.
+
+(** ** Bridge from the scan head to the action invariant *)
+
+Definition PreludeFrameInvN (tn : nat) (L : LPState) (head : nat) : Prop :=
+  lget_regN (lp_reg L) 2 = N.of_nat head /\
+  lget_regN (lp_reg L) 3 = N.of_nat (tape_lo + head) /\
+  lget_regN (lp_reg L) 0 = 0%N /\
+  lget_regN (lp_reg L) 15 = N.of_nat 32 /\
+  head < tn.
+
+Lemma SG3_ActionInvN :
+  forall tn L st s j r7 r9 head,
+    ScanGInvN tn L j -> PreludeFrameInvN tn L head ->
+    j / 8 = st -> j mod 8 = s ->
+    ActionInvN tn (SG3N tn L st s j r7 r9) j head.
+Proof.
+  intros tn L st s j r7 r9 head H HF Hmatch Hsym.
+  assert (Hpc : lp_pc (SG3N tn L st s j r7 r9) = 57)
+    by (apply (SG3_pc_eqN tn L st s j r7 r9 H Hmatch Hsym)).
+  assert (Hhalt : lp_halted (SG3N tn L st s j r7 r9) = false)
+    by (apply (SG3_haltedN tn L st s j r7 r9)).
+  assert (Hlen : List.length (lp_reg (SG3N tn L st s j r7 r9)) = 16)
+    by (apply (SG3_lengthN tn L st s j r7 r9 (SGIN_len tn L j H))).
+  assert (Hwf : MemP_wfN tn (lp_mem (SG3N tn L st s j r7 r9)))
+    by (rewrite (SG3_memN tn L st s j r7 r9); apply (SGIN_wf tn L j H)).
+  assert (Hcode : CodeOKmN tn (lp_mem (SG3N tn L st s j r7 r9)))
+    by (rewrite (SG3_memN tn L st s j r7 r9); apply (SGIN_code tn L j H)).
+  assert (Htable : TableRowInvN tn (lp_mem (SG3N tn L st s j r7 r9)) j)
+    by (rewrite (SG3_memN tn L st s j r7 r9); apply (SGIN_table tn L j H)).
+  assert (Hreg7 : lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 7 =
+    N.of_nat (j * 8 + 104))
+    by (apply (SG3_regN7_NN tn L st s j r7 r9 H)).
+  assert (Hreg2 : lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 2 = N.of_nat head).
+  { rewrite (SG3_regN_of_LN tn L st s j r7 r9 2 H
+      ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+    apply (proj1 HF). }
+  assert (Hreg3 : lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 3 =
+    N.of_nat (tape_lo + head)).
+  { rewrite (SG3_regN_of_LN tn L st s j r7 r9 3 H
+      ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+    apply (proj1 (proj2 HF)). }
+  assert (Hreg0 : lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 0 = 0%N).
+  { rewrite (SG3_regN_of_LN tn L st s j r7 r9 0 H
+      ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+    apply (proj1 (proj2 (proj2 HF))). }
+  assert (Hreg13 : lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 13 = 1%N)
+    by (apply (SG3_regN13N tn L st s j r7 r9 H)).
+  assert (Hj : j < 184) by (apply (SGIN_j tn L j H)).
+  assert (Hhead : head < tn)
+    by (apply (proj2 (proj2 (proj2 (proj2 HF))))).
+  unfold ActionInvN. tauto.
+Qed.
+
+Print Assumptions SG3_ActionInvN.
