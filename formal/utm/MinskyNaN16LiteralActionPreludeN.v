@@ -361,3 +361,208 @@ Proof.
 Qed.
 
 Print Assumptions A3_regN9N.
+
+(** ** Action prelude stages A4-A6 *)
+
+Lemma A4_pcN :
+  forall tn L j head, ActionInvN tn L j head -> lp_pc (A4N tn L) = 61.
+Proof. intros. unfold A4N. rewrite lp_execN_movi_pc, (A3_pcN tn L j head H). reflexivity. Qed.
+
+Lemma A4_haltedN :
+  forall tn L j head, ActionInvN tn L j head -> lp_halted (A4N tn L) = false.
+Proof. intros. unfold A4N. rewrite lp_execN_movi_halted. exact (A3_haltedN tn L j head H). Qed.
+
+Lemma A4_lenN :
+  forall tn L j head, ActionInvN tn L j head -> List.length (lp_reg (A4N tn L)) = 16.
+Proof. intros. unfold A4N. rewrite lp_execN_reg_length. exact (A3_lenN tn L j head H). Qed.
+
+Lemma A4_memN : forall tn L, lp_mem (A4N tn L) = lp_mem (A3N tn L).
+Proof. intros. unfold A4N. apply literal_lp_memN_pMOVI. Qed.
+
+Lemma A4_codeN :
+  forall tn L j head, ActionInvN tn L j head -> CodeOKmN tn (lp_mem (A4N tn L)).
+Proof. intros. rewrite A4_memN. exact (A3_codeN tn L j head H). Qed.
+
+Lemma A4_tableN :
+  forall tn L j head, ActionInvN tn L j head -> TableRowInvN tn (lp_mem (A4N tn L)) j.
+Proof. intros. rewrite A4_memN. exact (A3_tableN tn L j head H). Qed.
+
+Lemma A4_regN9N :
+  forall tn L j head, ActionInvN tn L j head ->
+    lget_regN (lp_reg (A4N tn L)) 9 =
+    N.of_nat (nth 3 (nth j fixture_table []) 0).
+Proof.
+  intros. unfold A4N. rewrite (lp_execN_movi_regN_neq tn _ 10 0 9) by lia.
+  exact (A3_regN9N tn L j head H).
+Qed.
+
+Lemma A4_regN10N :
+  forall tn L j head, ActionInvN tn L j head ->
+    lget_regN (lp_reg (A4N tn L)) 10 = 0%N.
+Proof.
+  intros. unfold A4N.
+  rewrite (lp_execN_movi_regN_eq tn _ 10 0)
+    by (rewrite (A3_lenN tn L j head H); lia).
+  reflexivity.
+Qed.
+
+Lemma A5_pcN :
+  forall tn L j head, ActionInvN tn L j head -> lp_pc (A5N tn L) = 62.
+Proof. intros. unfold A5N. rewrite lp_execN_cmp_pc, (A4_pcN tn L j head H). reflexivity. Qed.
+
+Lemma A5_haltedN :
+  forall tn L j head, ActionInvN tn L j head -> lp_halted (A5N tn L) = false.
+Proof. intros. unfold A5N. rewrite lp_execN_cmp_halted. exact (A4_haltedN tn L j head H). Qed.
+
+Lemma A5_lenN :
+  forall tn L j head, ActionInvN tn L j head -> List.length (lp_reg (A5N tn L)) = 16.
+Proof. intros. unfold A5N. rewrite lp_execN_reg_length. exact (A4_lenN tn L j head H). Qed.
+
+Lemma A5_memN : forall tn L, lp_mem (A5N tn L) = lp_mem (A4N tn L).
+Proof. intros. unfold A5N. apply literal_lp_memN_pCMP. Qed.
+
+Lemma A5_codeN :
+  forall tn L j head, ActionInvN tn L j head -> CodeOKmN tn (lp_mem (A5N tn L)).
+Proof. intros. rewrite A5_memN. exact (A4_codeN tn L j head H). Qed.
+
+Lemma A5_tableN :
+  forall tn L j head, ActionInvN tn L j head -> TableRowInvN tn (lp_mem (A5N tn L)) j.
+Proof. intros. rewrite A5_memN. exact (A4_tableN tn L j head H). Qed.
+
+Lemma A5_kN :
+  forall tn L j head, ActionInvN tn L j head ->
+    lp_k (A5N tn L) =
+    pack_k
+      (N.eqb (N.of_nat (nth 3 (nth j fixture_table []) 0)) 0%N)
+      (N.ltb (N.of_nat (nth 3 (nth j fixture_table []) 0)) 0%N).
+Proof.
+  intros. unfold A5N. rewrite lp_execN_cmp_k.
+  rewrite (A4_regN9N tn L j head H), (A4_regN10N tn L j head H).
+  reflexivity.
+Qed.
+
+Lemma A6_pc_move0N :
+  forall tn L j head, ActionInvN tn L j head ->
+    nth 3 (nth j fixture_table []) 0 = 0 ->
+    lp_pc (A6N tn L) = 67.
+Proof.
+  intros. unfold A6N.
+  rewrite lp_execN_jmp_pc, (A5_pcN tn L j head H), (A5_kN tn L j head H).
+  rewrite H0, N_eqb_self, N_ltb_self. reflexivity.
+Qed.
+
+Lemma A6_pc_move_ne0N :
+  forall tn L j head, ActionInvN tn L j head ->
+    nth 3 (nth j fixture_table []) 0 <> 0 ->
+    lp_pc (A6N tn L) = 63.
+Proof.
+  intros. unfold A6N.
+  rewrite lp_execN_jmp_pc, (A5_pcN tn L j head H), (A5_kN tn L j head H).
+  assert (Heqb : N.eqb (N.of_nat (nth 3 (nth j fixture_table []) 0)) 0%N = false).
+  { apply N.eqb_neq. intro E. apply H0.
+    apply (f_equal N.to_nat) in E.
+    repeat rewrite Nat2N.id in E. cbn in E. exact E. }
+  rewrite Heqb.
+  destruct (N.ltb (N.of_nat (nth 3 (nth j fixture_table []) 0)) 0%N);
+    reflexivity.
+Qed.
+
+Lemma A6_regN2N :
+  forall tn L j head, ActionInvN tn L j head ->
+    lget_regN (lp_reg (A6N tn L)) 2 = N.of_nat head.
+Proof.
+  intros tn L j head H. unfold A6N, A5N, A4N, A3N.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite (lp_execN_movi_regN_neq tn _ 10 0 2) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 9 7 3 2) by lia.
+  exact (A2_regN2N tn L j head H).
+Qed.
+
+Lemma A6_regN7N :
+  forall tn L j head, ActionInvN tn L j head ->
+    lget_regN (lp_reg (A6N tn L)) 7 = N.of_nat (j * 8 + 104).
+Proof.
+  intros tn L j head H. unfold A6N, A5N, A4N, A3N.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite (lp_execN_movi_regN_neq tn _ 10 0 7) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 9 7 3 7) by lia.
+  exact (A2_regN7N tn L j head H).
+Qed.
+
+Lemma A6_regN13N :
+  forall tn L j head, ActionInvN tn L j head ->
+    lget_regN (lp_reg (A6N tn L)) 13 = 1%N.
+Proof.
+  intros tn L j head H. unfold A6N, A5N, A4N, A3N.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite (lp_execN_movi_regN_neq tn _ 10 0 13) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 9 7 3 13) by lia.
+  unfold A2N. rewrite lp_execN_st_regN.
+  unfold A1N. rewrite (lp_execN_ld_regN_neq tn _ 9 7 2 13) by lia.
+  exact (AIN_reg13 tn L j head H).
+Qed.
+
+Lemma A6_regN9N :
+  forall tn L j head, ActionInvN tn L j head ->
+    lget_regN (lp_reg (A6N tn L)) 9 =
+    N.of_nat (nth 3 (nth j fixture_table []) 0).
+Proof.
+  intros tn L j head H. unfold A6N, A5N, A4N.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite (lp_execN_movi_regN_neq tn _ 10 0 9) by lia.
+  exact (A3_regN9N tn L j head H).
+Qed.
+
+Lemma A6_regN15_genN :
+  forall tn L, lget_regN (lp_reg (A6N tn L)) 15 = lget_regN (lp_reg L) 15.
+Proof.
+  intros tn L. unfold A6N, A5N, A4N, A3N.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite (lp_execN_movi_regN_neq tn _ 10 0 15) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 9 7 3 15) by lia.
+  unfold A2N. rewrite lp_execN_st_regN.
+  unfold A1N. rewrite (lp_execN_ld_regN_neq tn _ 9 7 2 15) by lia.
+  reflexivity.
+Qed.
+
+Lemma A6_regN0_genN :
+  forall tn L, lget_regN (lp_reg (A6N tn L)) 0 = lget_regN (lp_reg L) 0.
+Proof.
+  intros tn L. unfold A6N, A5N, A4N, A3N.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite (lp_execN_movi_regN_neq tn _ 10 0 0) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 9 7 3 0) by lia.
+  unfold A2N. rewrite lp_execN_st_regN.
+  unfold A1N. rewrite (lp_execN_ld_regN_neq tn _ 9 7 2 0) by lia.
+  reflexivity.
+Qed.
+
+Lemma A6_haltedN :
+  forall tn L j head, ActionInvN tn L j head -> lp_halted (A6N tn L) = false.
+Proof.
+  intros. unfold A6N. rewrite lp_execN_jmp_halted. exact (A5_haltedN tn L j head H).
+Qed.
+
+Lemma A6_lenN :
+  forall tn L j head, ActionInvN tn L j head -> List.length (lp_reg (A6N tn L)) = 16.
+Proof. intros. unfold A6N. rewrite lp_execN_reg_length. exact (A5_lenN tn L j head H). Qed.
+
+Lemma A6_memN : forall tn L, lp_mem (A6N tn L) = lp_mem (A5N tn L).
+Proof. intros. unfold A6N. apply literal_lp_memN_pJMP. Qed.
+
+Lemma A6_wfN :
+  forall tn L j head, ActionInvN tn L j head -> MemP_wfN tn (lp_mem (A6N tn L)).
+Proof.
+  intros. rewrite A6_memN, A5_memN, A4_memN, A3_memN.
+  apply (A2_wfN tn L j head H).
+Qed.
+
+Lemma A6_codeN :
+  forall tn L j head, ActionInvN tn L j head -> CodeOKmN tn (lp_mem (A6N tn L)).
+Proof. intros. rewrite A6_memN. exact (A5_codeN tn L j head H). Qed.
+
+Lemma A6_tableN :
+  forall tn L j head, ActionInvN tn L j head -> TableRowInvN tn (lp_mem (A6N tn L)) j.
+Proof. intros. rewrite A6_memN. exact (A5_tableN tn L j head H). Qed.
+
+Print Assumptions A6_tableN.
