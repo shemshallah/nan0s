@@ -401,6 +401,9 @@
 .equ OP_ANDEQ   26
 .equ OP_OREQ    27
 .equ OP_XOREQ   28
+; increment/decrement member operator ids (prefix 0-arg / postfix int-arg)
+.equ OP_INC     29
+.equ OP_DEC     30
 
 ; builtin ids
 .equ B_PUTCHAR  1
@@ -15895,6 +15898,70 @@ JMP[NE] @pxf_done
 pxf_go:
 LD r1,r0,#W_TKA+1
 ST r1,r0,#W_TY_RET
+; class lvalue: overloaded postfix operator++(int) / operator--(int)
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pxf_scalar
+LD r1,r0,#W_LVAL
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pxf_post_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pxf_post_pair:
+MOVI r1,#T_INT
+ST r1,r0,#W_ASG_ARG
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_TY_RET
+MOVI r2,#P_INC
+CMP r1,r2
+JMP[NE] @pxf_post_dec
+MOVI r1,#OP_INC
+JMP @pxf_post_opgo
+pxf_post_dec:
+MOVI r1,#OP_DEC
+pxf_post_opgo:
+CALL @op_token_set
+LD r1,r0,#W_LTYPE
+ST r1,r0,#W_MT_LOOKUP
+MOVI r2,1
+LA r3,#W_ASG_ARG
+CALL @op_lookup_method
+CMP r1,r0
+JMP[EQ] @pxf_post_restore_bad
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+CALL @emit_method_this_adjust
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+MOVI r2,3
+SHL r2,r2,16
+LD r3,r0,#W_MT_SYM
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+LD r1,r0,#W_MT_RET
+ST r1,r0,#W_ETYPE
+CALL @p_set_call_result
+CALL @p_adv
+JMP @pxf_loop
+pxf_post_restore_bad:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+MOVI r1,69
+CALL @p_err
+pxf_scalar:
 LD r1,r0,#W_LTYPE
 ST r1,r0,#W_TY_ID
 CALL @px_inc_step
@@ -20056,6 +20123,12 @@ JMP[EQ] @pon_27
 MOVI r2,#P_CARETEQ
 CMP r1,r2
 JMP[EQ] @pon_28
+MOVI r2,#P_INC
+CMP r1,r2
+JMP[EQ] @pon_29
+MOVI r2,#P_DEC
+CMP r1,r2
+JMP[EQ] @pon_30
 JMP @pon_no
 pon_1:
 LA r1,1
@@ -20140,6 +20213,12 @@ MOVI r1,#OP_OREQ
 JMP @pon_go
 pon_28:
 MOVI r1,#OP_XOREQ
+JMP @pon_go
+pon_29:
+MOVI r1,#OP_INC
+JMP @pon_go
+pon_30:
+MOVI r1,#OP_DEC
 JMP @pon_go
 pon_go:
 ST r1,r14,0
@@ -24907,6 +24986,11 @@ pu_deref:
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
+; class operand: overloaded unary operator*()
+MOVI r1,#BIN_MUL
+CALL @try_overload_unop
+CMP r1,r0
+JMP[NE] @pu_done
 LD r1,r0,#W_ETYPE
 CALL @ty_is_funcptr
 CMP r1,r0
@@ -25371,6 +25455,28 @@ LD r1,r0,#W_TKA+1
 ST r1,r0,#W_TY_RET
 CALL @p_adv
 CALL @p_unary
+; class operand: overloaded prefix operator++() / operator--()
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pu_inc_scalar
+CALL @p_emit_rv
+LD r1,r0,#W_TY_RET
+MOVI r2,#P_INC
+CMP r1,r2
+JMP[NE] @pu_inc_opdec
+MOVI r1,#OP_INC
+JMP @pu_inc_opgo
+pu_inc_opdec:
+MOVI r1,#OP_DEC
+pu_inc_opgo:
+CALL @try_overload_unop
+CMP r1,r0
+JMP[NE] @pu_done
+MOVI r1,69
+CALL @p_err
+pu_inc_scalar:
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pu_inc_ok

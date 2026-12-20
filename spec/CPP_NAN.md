@@ -281,8 +281,9 @@ order for the rest of the P1 C++17 track.
   operators and functional-cast temporary receivers; conversion-operator
   fallback still applies when no member operator exists.  Limits: non-member/
   friend operator functions and class/multi-word RHS operands remain (unary
-  member operators, typed operator overload selection and compound-assignment
-  member operators landed in later items).
+  member operators, typed operator overload selection, compound-assignment
+  member operators and increment/decrement/unary-* operators landed in later
+  items).
 
 - **Unary member operators and typed operator selection**
   (`tools/ncc_cpp_opunary_gate.sh`): inline and out-of-line unary member
@@ -297,8 +298,9 @@ order for the rest of the P1 C++17 track.
   methods and enforces member access (`!C0058`), and applies
   `p_set_call_result` so class-returning unary temporaries clean up.
   Limits: non-member/friend operator functions, class/multi-word RHS operands,
-  RHS scalar standard conversions for mismatched parameter types, postfix/unary
-  `++ -- * &` and logical `&&`/`||` operator functions remain.
+  RHS scalar standard conversions for mismatched parameter types,
+  `operator&`, `operator->` and logical `&&`/`||` operator functions remain
+  (increment/decrement and unary `*` landed in the next item).
 
 - **Compound-assignment member operators**
   (`tools/ncc_cpp_opassign_gate.sh`): `p_opname` maps compound punctuators
@@ -315,8 +317,27 @@ order for the rest of the P1 C++17 track.
   temporary cleanup, and private/missing operators are rejected
   (`!C0058`/`!C0045`).  Limits: non-member/friend operator functions,
   class/multi-word RHS operands, RHS scalar standard conversions for
-  mismatched parameter types, postfix/unary `++ -- * &` and logical `&&`/`||`
-  operator functions remain.
+  mismatched parameter types, `operator&`, `operator->` and logical `&&`/`||`
+  operator functions remain (increment/decrement and unary `*` landed in the
+  next item).
+
+- **Increment/decrement and unary dereference operators**
+  (`tools/ncc_cpp_opinc_gate.sh`): `p_opname` maps `++`/`--` to canonical
+  `OP_INC`/`OP_DEC` ids shared by prefix `operator++()`/`operator--()` and
+  postfix `operator++(int)`/`operator--(int)` definitions (inline and
+  out-of-line).  Prefix `pu_incdec` and postfix `pxf_go` detect class operands
+  and use typed member lookup by arity: prefix calls the zero-argument
+  operator with a hidden-this pair, while postfix prepares an `int` argument
+  type row, supplies the dummy zero argument and adjusts inherited/multiple
+  base `this`; both return through `p_set_call_result` (reference lvalues,
+  scalar values and class-by-value temporaries cleaned up).  Unary `*` on
+  class operands looks up a zero-argument member `operator*()` before pointer
+  dereference, coexisting with binary `operator*(int)` by typed arity
+  selection and supporting reference-returning lvalues.  Built-in scalar
+  `++`/`--` and pointer dereference paths are unchanged; private operators
+  reject with `!C0058`.  Limits: `operator&`, `operator->`, logical
+  `&&`/`||`, non-member/friend operator functions, class/multi-word operands
+  and RHS scalar standard conversions remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -573,7 +594,8 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
    (`std::type_info` API), non-member/friend operator overloading, remaining
-   conversion-ranking edge cases, and temporary-cleanup edge cases.
+   operator-overload/pointer-operator forms, conversion-ranking edge cases,
+   and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

@@ -2029,9 +2029,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       cleaned up), works in chained/precedence expressions and inherited
       operators, and keeps conversion-operator fallback; limits: non-member/
       friend operators and class/multi-word RHS operands remain (unary
-      operators, typed operator overload selection and compound-assignment
-      member operators landed in later items); gated by `ncc_cpp_opover_gate`
-      (native x86-64).
+      operators, typed operator overload selection, compound-assignment and
+      increment/decrement/unary-* operators landed in later items); gated by
+      `ncc_cpp_opover_gate` (native x86-64).
 - [x] C++ unary member operators and typed operator selection: inline and
       out-of-line unary member operator+ - ! ~ dispatch through canonical
       synthetic names (unary +/- share binary ids by arity, !/~ use
@@ -2043,9 +2043,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       rejects static methods, enforces member access (`!C0058`), and applies
       p_set_call_result for class-returning unary temporaries; limits:
       non-member/friend operators, class/multi-word RHS operands, RHS scalar
-      conversions for mismatched parameter types, postfix/unary ++ -- * & and
-      logical &&/|| operator functions remain; gated by `ncc_cpp_opunary_gate`
-      (native x86-64).
+      conversions for mismatched parameter types, operator&, operator-> and
+      logical &&/|| operator functions remain (increment/decrement and unary *
+      landed in the next item); gated by `ncc_cpp_opunary_gate` (native x86-64).
 - [x] C++ compound-assignment member operators: p_opname maps += -= *= /= %=
       <<= >>= &= |= ^= to canonical ids OP_ADDEQ..OP_XOREQ (19..28) for inline
       and out-of-line definitions; p_assign dispatches class-LHS compound
@@ -2057,9 +2057,22 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       lvalues, scalar rvalues, class-by-value temp cleanup; private/missing
       operators reject with !C0058/!C0045); limits: non-member/friend
       operators, class/multi-word RHS operands, RHS scalar standard
-      conversions for mismatched parameter types, postfix/unary ++ -- * & and
-      logical &&/|| operator functions remain; gated by
-      `ncc_cpp_opassign_gate` (native x86-64).
+      conversions for mismatched parameter types, operator&, operator-> and
+      logical &&/|| operator functions remain (increment/decrement and unary *
+      landed in the next item); gated by `ncc_cpp_opassign_gate` (native x86-64).
+- [x] C++ increment/decrement and unary dereference operators: p_opname maps
+      ++/-- to canonical OP_INC/OP_DEC ids shared by prefix and postfix
+      definitions (inline/out-of-line); prefix pu_incdec and postfix pxf_go
+      dispatch class operands through typed member lookup by arity (prefix
+      0-arg hidden-this call, postfix dummy int arg 0 with inherited/multiple
+      base this adjust) and p_set_call_result for reference/scalar/class
+      results with temp cleanup; unary * on class operands tries zero-arg
+      member operator*() before pointer dereference, coexisting with binary
+      operator*(int) via typed arity selection; built-in scalar ++/-- and
+      pointer dereference paths unchanged, private operators !C0058; limits:
+      operator&, operator->, logical &&/||, non-member/friend operators,
+      class/multi-word operands and RHS scalar standard conversions remain;
+      gated by `ncc_cpp_opinc_gate` (native x86-64).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2282,6 +2295,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, the `std::type_info` API, non-member/friend operator
-      overloading, remaining conversion-ranking edge cases, temporary-cleanup
-      edge cases,
+      overloading, remaining pointer/logical operator overloads and
+      conversion-ranking edge cases, temporary-cleanup edge cases,
       templates, STL subset and the conformance suite.
