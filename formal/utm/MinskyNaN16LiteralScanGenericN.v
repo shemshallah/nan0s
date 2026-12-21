@@ -1907,7 +1907,8 @@ Lemma SG3_linkN :
     ScanGInvN tn L j -> PreludeFrameInvN tn L head ->
     lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 15 = N.of_nat 32.
 Proof.
-  intros. rewrite (SG3_regN_of_LN tn L st s j r7 r9 15 H
+  intros tn L st s j r7 r9 head H HF.
+  rewrite (SG3_regN_of_LN tn L st s j r7 r9 15 H
     ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
   apply (proj1 (proj2 (proj2 (proj2 HF)))).
 Qed.
