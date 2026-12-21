@@ -2374,6 +2374,6 @@ Proof.
   - split.
     + rewrite (WH3_regN13N tn X). exact H13.
     + split.
-      * apply (WH3_regN0N tn X j nh HW).
-      * apply (WH3_regN15N tn X j nh HW).
+      * apply (WH3_reg0N tn X j nh HW).
+      * apply (WH3_reg15N tn X j nh HW).
 Qed.
