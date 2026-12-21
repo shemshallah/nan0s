@@ -2366,6 +2366,16 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       and narrowing results to 5 alongside 30/20/10; `ncc_cpp_optwoword_n1`
       updated to a double -> int/long long narrowing tie; gated by
       `ncc_cpp_convpromo_gate` (native x86-64 positive + !C0061 negative).
+- [x] C++ joint member/free partial-order ranking: `sym_call_lookup_typed`
+      records per-argument scores of the selected free candidate
+      (`W_FNC_S0/S1`), and binary/compound/postfix dispatch saves member and
+      free components and compares them with `op_partial_pick` (member
+      dominates if >= on every argument and > on one; free symmetrically;
+      mixed trade-offs and component ties report `!C0061`) instead of
+      additive total scores; unary keeps single-argument scoring; limits:
+      multiple inherited base member ambiguity remains; gated by
+      `ncc_cpp_oppart_gate` (native x86-64 positive + two !C0061
+      negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2599,7 +2609,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
-      ranking edge cases (additive scoring, inherited base ambiguity),
+      ranking edge cases (inherited base ambiguity),
       remaining conversion-ranking edge cases,
       full built-in-vs-overloaded candidate ranking, operator
       conversion-operator ranking/combinations, conversion-ranking edge cases,

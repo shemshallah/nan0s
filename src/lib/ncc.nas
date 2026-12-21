@@ -1645,6 +1645,18 @@
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
 .equ W_TG_N         0xF0A53  ; current-function frame temporary guard slot count
+.equ W_FNC_C0       0xF0A54  ; free resolver candidate arg 0 score
+.equ W_FNC_C1       0xF0A55  ; free resolver candidate arg 1 score
+.equ W_FNC_S0       0xF0A56  ; free resolver selected arg 0 score
+.equ W_FNC_S1       0xF0A57  ; free resolver selected arg 1 score
+.equ W_OPJ_M0       0xF0A58  ; joint operator member arg 0 score
+.equ W_OPJ_M1       0xF0A59  ; joint operator member arg 1 score
+.equ W_OPJ_F0       0xF0A5A  ; joint operator free arg 0 score
+.equ W_OPJ_F1       0xF0A5B  ; joint operator free arg 1 score
+.equ W_PP_M0        0xF0A5C  ; partial-order compare member arg 0
+.equ W_PP_F0        0xF0A5D  ; partial-order compare free arg 0
+.equ W_PP_M1        0xF0A5E  ; partial-order compare member arg 1
+.equ W_PP_F1        0xF0A5F  ; partial-order compare free arg 1
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -16663,6 +16675,7 @@ CMP r1,r2
 MOVI r1,100
 MOVI[NE] r1,50
 ST r1,r0,#W_OPJ_MSCORE
+ST r1,r0,#W_OPJ_M0
 LD r1,r0,#W_OPJ_SYM
 CALL @sym_entry
 LD r1,r1,#SY_ARG
@@ -16673,6 +16686,7 @@ CMPS r1,r0
 JMP[GE] @pxf_post_mscore_ok
 MOVI r1,0
 pxf_post_mscore_ok:
+ST r1,r0,#W_OPJ_M1
 LD r2,r0,#W_OPJ_MSCORE
 ADD r2,r2,r1
 ST r2,r0,#W_OPJ_MSCORE
@@ -16727,6 +16741,10 @@ LD r2,r0,#W_FNC_BEST
 ST r2,r0,#W_OPJ_FSCORE
 LD r2,r0,#W_FNC_TIE
 ST r2,r0,#W_OPJ_FTIE
+LD r2,r0,#W_FNC_S0
+ST r2,r0,#W_OPJ_F0
+LD r2,r0,#W_FNC_S1
+ST r2,r0,#W_OPJ_F1
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 LA r3,#NCC_FOPARG
@@ -16768,12 +16786,17 @@ BCOPY r1,r2,r3
 LD r1,r0,#W_OPJ_MEM
 CMP r1,r0
 JMP[EQ] @pxf_post_choose_free
-LD r1,r0,#W_OPJ_MSCORE
-LD r2,r0,#W_OPJ_FSCORE
-CMPS r1,r2
-JMP[GT] @pxf_post_choose_member
-JMP[LT] @pxf_post_choose_free
-; equal member/free scores are ambiguous
+LD r1,r0,#W_OPJ_M0
+LD r2,r0,#W_OPJ_F0
+LD r3,r0,#W_OPJ_M1
+LD r4,r0,#W_OPJ_F1
+CALL @op_partial_pick
+CMP r1,r13
+JMP[EQ] @pxf_post_choose_member
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pxf_post_choose_free
+; ambiguous member/free partial order
 MOVI r1,97
 CALL @p_err
 ST r0,r0,#W_OPJ_MTIE
@@ -18832,6 +18855,8 @@ ADDI r1,r1,-1
 ST r1,r0,#W_FNC_BEST
 ST r1,r0,#W_FNC_SYM
 ST r0,r0,#W_FNC_TIE
+ST r0,r0,#W_FNC_S0
+ST r0,r0,#W_FNC_S1
 LD r1,r0,#W_SYMUSED
 SUB r1,r1,r13
 ST r1,r0,#W_FNC_IDX
@@ -18919,6 +18944,8 @@ JMP[EQ] @snc_next
 snc_score_start:
 ST r0,r0,#W_FNC_SCORE
 ST r0,r0,#W_FNC_I
+ST r0,r0,#W_FNC_C0
+ST r0,r0,#W_FNC_C1
 snc_pl:
 LD r1,r0,#W_FNC_I
 LD r2,r0,#W_FNC_ARGC
@@ -18935,6 +18962,18 @@ LD r1,r3,0
 CALL @ty_match_score
 CMPS r1,r0
 JMP[LT] @snc_next
+; save per-argument component score for joint partial-order ranking
+LD r2,r0,#W_FNC_I
+CMP r2,r0
+JMP[NE] @snc_comp1
+ST r1,r0,#W_FNC_C0
+JMP @snc_comp_done
+snc_comp1:
+MOVI r3,1
+CMP r2,r3
+JMP[NE] @snc_comp_done
+ST r1,r0,#W_FNC_C1
+snc_comp_done:
 LD r2,r0,#W_FNC_SCORE
 ADD r2,r2,r1
 ST r2,r0,#W_FNC_SCORE
@@ -18977,6 +19016,10 @@ LD r1,r0,#W_FNC_SCORE
 ST r1,r0,#W_FNC_BEST
 LD r1,r0,#W_FNC_IDX
 ST r1,r0,#W_FNC_SYM
+LD r1,r0,#W_FNC_C0
+ST r1,r0,#W_FNC_S0
+LD r1,r0,#W_FNC_C1
+ST r1,r0,#W_FNC_S1
 snc_next:
 LD r1,r0,#W_FNC_IDX
 SUB r1,r1,r13
@@ -28405,6 +28448,58 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; op_partial_pick: compare member components (r1=m0, r3=m1) against free
+; components (r2=f0, r4=f1) using per-argument dominance -> r1=1 member
+; better, 2 free better, 0 ambiguous/tie.
+op_partial_pick:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_PP_M0
+ST r2,r0,#W_PP_F0
+ST r3,r0,#W_PP_M1
+ST r4,r0,#W_PP_F1
+; member dominates when >= on both and > on at least one
+LD r1,r0,#W_PP_M0
+LD r2,r0,#W_PP_F0
+CMPS r1,r2
+JMP[LT] @opp_try_free
+LD r1,r0,#W_PP_M1
+LD r2,r0,#W_PP_F1
+CMPS r1,r2
+JMP[LT] @opp_try_free
+LD r1,r0,#W_PP_M0
+LD r2,r0,#W_PP_F0
+CMPS r1,r2
+JMP[GT] @opp_member
+LD r1,r0,#W_PP_M1
+LD r2,r0,#W_PP_F1
+CMPS r1,r2
+JMP[GT] @opp_member
+JMP @opp_tie
+opp_try_free:
+; free dominates when >= on both (not all-equal was handled above)
+LD r1,r0,#W_PP_F0
+LD r2,r0,#W_PP_M0
+CMPS r1,r2
+JMP[LT] @opp_tie
+LD r1,r0,#W_PP_F1
+LD r2,r0,#W_PP_M1
+CMPS r1,r2
+JMP[LT] @opp_tie
+JMP @opp_free
+opp_member:
+MOVI r1,1
+JMP @opp_d
+opp_free:
+MOVI r1,2
+JMP @opp_d
+opp_tie:
+MOVI r1,0
+opp_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 try_overload_binop:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -28503,6 +28598,7 @@ CMP r1,r2
 MOVI r1,100
 MOVI[NE] r1,50
 ST r1,r0,#W_OPJ_MSCORE
+ST r1,r0,#W_OPJ_M0
 LD r1,r0,#W_OPJ_PTY
 ADDI r3,r14,-4
 LD r2,r3,0
@@ -28511,6 +28607,7 @@ CMPS r1,r0
 JMP[GE] @tob_member_score_ok
 MOVI r1,0
 tob_member_score_ok:
+ST r1,r0,#W_OPJ_M1
 LD r2,r0,#W_OPJ_MSCORE
 ADD r2,r2,r1
 ST r2,r0,#W_OPJ_MSCORE
@@ -28597,6 +28694,10 @@ LD r2,r0,#W_FNC_BEST
 ST r2,r0,#W_OPJ_FSCORE
 LD r2,r0,#W_FNC_TIE
 ST r2,r0,#W_OPJ_FTIE
+LD r2,r0,#W_FNC_S0
+ST r2,r0,#W_OPJ_F0
+LD r2,r0,#W_FNC_S1
+ST r2,r0,#W_OPJ_F1
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ADDI r3,r14,-2
@@ -28670,12 +28771,17 @@ BCOPY r1,r2,r3
 LD r1,r0,#W_OPJ_MEM
 CMP r1,r0
 JMP[EQ] @tob_choose_free
-LD r1,r0,#W_OPJ_MSCORE
-LD r2,r0,#W_OPJ_FSCORE
-CMPS r1,r2
-JMP[GT] @tob_choose_member
-JMP[LT] @tob_choose_free
-; equal member/free scores are ambiguous
+LD r1,r0,#W_OPJ_M0
+LD r2,r0,#W_OPJ_F0
+LD r3,r0,#W_OPJ_M1
+LD r4,r0,#W_OPJ_F1
+CALL @op_partial_pick
+CMP r1,r13
+JMP[EQ] @tob_choose_member
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @tob_choose_free
+; ambiguous member/free partial order
 MOVI r1,97
 CALL @p_err
 ST r0,r0,#W_OPJ_MTIE
@@ -31065,6 +31171,7 @@ CMP r1,r2
 MOVI r1,100
 MOVI[NE] r1,50
 ST r1,r0,#W_OPJ_MSCORE
+ST r1,r0,#W_OPJ_M0
 LD r1,r0,#W_OPJ_PTY
 LD r2,r0,#W_ASG_ARG
 CALL @ty_match_score
@@ -31072,6 +31179,7 @@ CMPS r1,r0
 JMP[GE] @pcs_member_score_ok
 MOVI r1,0
 pcs_member_score_ok:
+ST r1,r0,#W_OPJ_M1
 LD r2,r0,#W_OPJ_MSCORE
 ADD r2,r2,r1
 ST r2,r0,#W_OPJ_MSCORE
@@ -31173,6 +31281,10 @@ LD r2,r0,#W_FNC_BEST
 ST r2,r0,#W_OPJ_FSCORE
 LD r2,r0,#W_FNC_TIE
 ST r2,r0,#W_OPJ_FTIE
+LD r2,r0,#W_FNC_S0
+ST r2,r0,#W_OPJ_F0
+LD r2,r0,#W_FNC_S1
+ST r2,r0,#W_OPJ_F1
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 LA r3,#NCC_FOPARG
@@ -31233,12 +31345,17 @@ BCOPY r1,r2,r3
 LD r1,r0,#W_OPJ_MEM
 CMP r1,r0
 JMP[EQ] @pcs_choose_free
-LD r1,r0,#W_OPJ_MSCORE
-LD r2,r0,#W_OPJ_FSCORE
-CMPS r1,r2
-JMP[GT] @pcs_choose_member
-JMP[LT] @pcs_choose_free
-; equal member/free scores are ambiguous
+LD r1,r0,#W_OPJ_M0
+LD r2,r0,#W_OPJ_F0
+LD r3,r0,#W_OPJ_M1
+LD r4,r0,#W_OPJ_F1
+CALL @op_partial_pick
+CMP r1,r13
+JMP[EQ] @pcs_choose_member
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pcs_choose_free
+; ambiguous member/free partial order
 MOVI r1,97
 CALL @p_err
 ST r0,r0,#W_OPJ_MTIE

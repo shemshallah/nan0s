@@ -782,6 +782,21 @@ order for the rest of the P1 C++17 track.
   combinations and built-in-vs-overloaded ranking remain; the existing
   ambiguous-operator gate uses a double -> int/long long narrowing tie.
 
+- **Joint member/free partial-order ranking**
+  (`tools/ncc_cpp_oppart_gate.sh`): `sym_call_lookup_typed` records the
+  selected free candidate's per-argument component scores (`W_FNC_S0`/
+  `W_FNC_S1`), and binary `try_overload_binop`, class compound assignment
+  (`p_assign`) and class postfix `++`/`--` (`pxf_go`) record member
+  components (`W_OPJ_M0`/`W_OPJ_M1`) plus saved free components.
+  `op_partial_pick` replaces additive total-score comparison with
+  per-argument dominance: member wins when its component is at least as good
+  on every argument and strictly better on one, free wins symmetrically, and
+  mixed trade-offs or component ties report `!C0061`.  Unary operators keep
+  the single-argument score comparison.  Covers member-exact and free-exact
+  dominance plus mixed inherited-base member vs derived-exact free binary
+  and compound-assignment candidates rejected as ambiguous.  Limits:
+  ambiguity between multiple inherited base member operators remains.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank
