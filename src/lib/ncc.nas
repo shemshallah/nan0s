@@ -1130,6 +1130,9 @@
 .equ W_FNC_I        0xF0BD9  ; free resolver arg index
 .equ W_FNC_ENT      0xF0BDA  ; free resolver candidate entry
 .equ W_FNC_PARS     0xF0BDB  ; free resolver param table
+.equ W_FNC_TIE      0xF0BAF  ; free resolver pending ambiguity flag
+.equ W_CTL_TIE      0xF0BDC  ; constructor resolver pending ambiguity flag
+.equ W_MLT_TIE      0xF0BDD  ; method resolver pending ambiguity flag
 .equ W_CALL_SNAPBASE 0xF0BDE ; current free-call snapshot base
 .equ W_PRESET_SYM   0xF0BDF  ; preset function symbol for deferred body replay
 .equ W_STAT_CLS     0xF0C70  ; static member class type during lookup
@@ -18030,9 +18033,11 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; lookup_tie_check: r1=current candidate entry, r2=best symbol index -> error
-; 97 (!C0061 ambiguous overload) when the tied candidates have different
-; signatures; prototype/definition duplicates of one signature return.
+; lookup_tie_check: r1=current candidate entry, r2=best symbol index ->
+; r1=1 when the tied candidates have different signatures, 0 for
+; prototype/definition duplicates or same signature.  Callers defer the
+; !C0061 ambiguity diagnostic until the scan finishes so a later candidate
+; with a strictly better score can supersede a lower-scoring tie.
 lookup_tie_check:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -18048,9 +18053,11 @@ ADDI r3,r14,-2
 LD r1,r3,0
 CALL @sym_same_sig
 CMP r1,r0
-JMP[NE] @ltc_d
-MOVI r1,97
-CALL @p_err
+JMP[NE] @ltc_same
+MOVI r1,1
+JMP @ltc_d
+ltc_same:
+MOVI r1,0
 ltc_d:
 ADDI r14,r14,-2
 SUB r14,r14,r13
@@ -18087,6 +18094,7 @@ SHL r1,r1,16
 ADDI r1,r1,-1
 ST r1,r0,#W_CTL_BEST
 ST r1,r0,#W_CTL_SYM
+ST r0,r0,#W_CTL_TIE
 LD r1,r0,#W_SYMUSED
 SUB r1,r1,r13
 ST r1,r0,#W_CTL_IDX
@@ -18162,11 +18170,16 @@ sclt_cand:
 LD r1,r0,#W_CTL_SCORE
 LD r2,r0,#W_CTL_BEST
 CMPS r1,r2
-JMP[GT] @sclt_take
+JMP[GT] @sclt_take_clear
 JMP[LT] @sclt_next
 LD r1,r0,#W_CTL_ENT
 LD r2,r0,#W_CTL_SYM
 CALL @lookup_tie_check
+CMP r1,r0
+JMP[EQ] @sclt_tie_ok
+MOVI r1,1
+ST r1,r0,#W_CTL_TIE
+sclt_tie_ok:
 ; tie: prefer defined (SY_ENTRY nonzero) over prototype if best undefined
 LD r3,r0,#W_CTL_ENT
 LD r4,r3,#SY_ENTRY
@@ -18181,6 +18194,9 @@ ADD r3,r3,r4
 LD r4,r3,#SY_ENTRY
 CMP r4,r0
 JMP[NE] @sclt_next
+JMP @sclt_take
+sclt_take_clear:
+ST r0,r0,#W_CTL_TIE
 sclt_take:
 LD r1,r0,#W_CTL_SCORE
 ST r1,r0,#W_CTL_BEST
@@ -18192,6 +18208,12 @@ SUB r1,r1,r13
 ST r1,r0,#W_CTL_IDX
 JMP @sclt_scan
 sclt_done:
+LD r1,r0,#W_CTL_TIE
+CMP r1,r0
+JMP[EQ] @sclt_noamb
+MOVI r1,97
+CALL @p_err
+sclt_noamb:
 LD r1,r0,#W_CTL_SYM
 CMPS r1,r0
 JMP[LT] @sclt_none
@@ -18302,6 +18324,7 @@ ADDI r1,r1,-1
 ST r1,r0,#W_MLT_BEST
 ST r1,r0,#W_MLT_SYM
 ST r0,r0,#W_MLT_RQMIS
+ST r0,r0,#W_MLT_TIE
 LD r1,r0,#W_SYMUSED
 SUB r1,r1,r13
 ST r1,r0,#W_MLT_IDX
@@ -18412,11 +18435,16 @@ sml_cand:
 LD r1,r0,#W_MLT_SCORE
 LD r2,r0,#W_MLT_BEST
 CMPS r1,r2
-JMP[GT] @sml_take
+JMP[GT] @sml_take_clear
 JMP[LT] @sml_next
 LD r1,r0,#W_MLT_ENT
 LD r2,r0,#W_MLT_SYM
 CALL @lookup_tie_check
+CMP r1,r0
+JMP[EQ] @sml_tie_ok
+MOVI r1,1
+ST r1,r0,#W_MLT_TIE
+sml_tie_ok:
 LD r3,r0,#W_MLT_ENT
 LD r4,r3,#SY_ENTRY
 CMP r4,r0
@@ -18430,6 +18458,9 @@ ADD r3,r3,r4
 LD r4,r3,#SY_ENTRY
 CMP r4,r0
 JMP[NE] @sml_next
+JMP @sml_take
+sml_take_clear:
+ST r0,r0,#W_MLT_TIE
 sml_take:
 LD r1,r0,#W_MLT_SCORE
 ST r1,r0,#W_MLT_BEST
@@ -18441,6 +18472,12 @@ SUB r1,r1,r13
 ST r1,r0,#W_MLT_IDX
 JMP @sml_scan
 sml_done:
+LD r1,r0,#W_MLT_TIE
+CMP r1,r0
+JMP[EQ] @sml_noamb
+MOVI r1,97
+CALL @p_err
+sml_noamb:
 LD r1,r0,#W_MLT_SYM
 SUB r14,r14,r13
 LD r15,r14,0
@@ -18483,6 +18520,7 @@ SHL r1,r1,16
 ADDI r1,r1,-1
 ST r1,r0,#W_FNC_BEST
 ST r1,r0,#W_FNC_SYM
+ST r0,r0,#W_FNC_TIE
 LD r1,r0,#W_SYMUSED
 SUB r1,r1,r13
 ST r1,r0,#W_FNC_IDX
@@ -18552,11 +18590,16 @@ snc_cand:
 LD r1,r0,#W_FNC_SCORE
 LD r2,r0,#W_FNC_BEST
 CMPS r1,r2
-JMP[GT] @snc_take
+JMP[GT] @snc_take_clear
 JMP[LT] @snc_next
 LD r1,r0,#W_FNC_ENT
 LD r2,r0,#W_FNC_SYM
 CALL @lookup_tie_check
+CMP r1,r0
+JMP[EQ] @snc_tie_ok
+MOVI r1,1
+ST r1,r0,#W_FNC_TIE
+snc_tie_ok:
 LD r3,r0,#W_FNC_ENT
 LD r4,r3,#SY_ENTRY
 CMP r4,r0
@@ -18570,6 +18613,9 @@ ADD r3,r3,r4
 LD r4,r3,#SY_ENTRY
 CMP r4,r0
 JMP[NE] @snc_next
+JMP @snc_take
+snc_take_clear:
+ST r0,r0,#W_FNC_TIE
 snc_take:
 LD r1,r0,#W_FNC_SCORE
 ST r1,r0,#W_FNC_BEST
@@ -18581,6 +18627,12 @@ SUB r1,r1,r13
 ST r1,r0,#W_FNC_IDX
 JMP @snc_scan
 snc_done:
+LD r1,r0,#W_FNC_TIE
+CMP r1,r0
+JMP[EQ] @snc_noamb
+MOVI r1,97
+CALL @p_err
+snc_noamb:
 LD r1,r0,#W_FNC_SYM
 SUB r14,r14,r13
 LD r15,r14,0
@@ -26597,12 +26649,119 @@ JMP[EQ] @osc_yes
 MOVI r2,#TY_BOOL
 CMP r1,r2
 JMP[EQ] @osc_yes
+MOVI r2,#TY_DOUBLE
+CMP r1,r2
+JMP[EQ] @osc_yes
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @osc_yes
 osc_no:
 MOVI r1,0
 JMP @osc_d
 osc_yes:
 MOVI r1,1
 osc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; op_stash_value: r1=value type; pop a one- or two-word value from the eval
+; stack into a fresh frame temp pair and return r1=temp base offset.  Word
+; order is preserved for both LL (lo,hi) and double (hi,lo) stack layouts.
+op_stash_value:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -2 value type, -1 temp base offset
+CALL @arr_temp
+ADDI r3,r14,-1
+ST r1,r3,0
+CALL @arr_temp
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @mt_words
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @osv_two
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @px_addr_l
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+JMP @osv_ret
+osv_two:
+; stack [.., deeper, top]: top -> base+4, then deeper -> base
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r1,r1,4
+CALL @px_addr_l
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @px_addr_l
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+osv_ret:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; op_reload_value: r1=value type, r2=temp base offset; push the saved value
+; back on the eval stack in its original one- or two-word order.
+op_reload_value:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+; slots: -2 value type, -1 temp base offset
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @mt_words
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @orv_two
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @px_addr_l
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+JMP @orv_d
+orv_two:
+; reload deeper word (base) then top word (base+4)
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @px_addr_l
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r1,r1,4
+CALL @px_addr_l
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+orv_d:
+ADDI r14,r14,-2
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -27059,34 +27218,16 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @tob_try_free
-; right operand may be a class value or a one-word scalar
+; right operand may be a class value or any arithmetic scalar (1 or 2 words)
 ADDI r3,r14,-4
 LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[EQ] @tob_rhs_ok
-ADDI r3,r14,-4
-LD r1,r3,0
-CALL @mt_words
-MOVI r2,1
-CMP r1,r2
-JMP[NE] @tob_try_free
-ADDI r3,r14,-4
-LD r1,r3,0
-CALL @ty_kind
-MOVI r2,#TY_INT
-CMP r1,r2
-JMP[EQ] @tob_rhs_ok
-MOVI r2,#TY_FLOAT
-CMP r1,r2
-JMP[EQ] @tob_rhs_ok
-MOVI r2,#TY_ENUM
-CMP r1,r2
-JMP[EQ] @tob_rhs_ok
-MOVI r2,#TY_BOOL
-CMP r1,r2
-JMP[EQ] @tob_rhs_ok
+CALL @kind_is_arith
+CMP r1,r0
+JMP[NE] @tob_rhs_ok
 JMP @tob_try_free
 tob_rhs_ok:
 LA r1,#NCC_OPQSAVE
@@ -27096,6 +27237,10 @@ BCOPY r1,r2,r3
 ADDI r3,r14,-6
 LD r1,r3,0
 CALL @op_token_set
+LA r3,#NCC_OPQSAVE
+LD r2,r3,4
+LA r3,#W_TKA
+ST r2,r3,4
 ADDI r3,r14,-5
 LD r1,r3,0
 ST r1,r0,#W_MT_LOOKUP
@@ -27157,20 +27302,9 @@ MOVI r1,1
 ST r1,r3,4
 JMP @tob_l_done
 tob_l_scalar:
-MOVI r2,#TY_INT
-CMP r1,r2
-JMP[EQ] @tob_l_sok
-MOVI r2,#TY_FLOAT
-CMP r1,r2
-JMP[EQ] @tob_l_sok
-MOVI r2,#TY_ENUM
-CMP r1,r2
-JMP[EQ] @tob_l_sok
-MOVI r2,#TY_BOOL
-CMP r1,r2
-JMP[EQ] @tob_l_sok
-JMP @tob_no
-tob_l_sok:
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @tob_no
 LA r3,#NCC_FOPARG
 ST r0,r3,4
 tob_l_done:
@@ -27185,20 +27319,9 @@ MOVI r1,1
 ST r1,r3,5
 JMP @tob_r_done
 tob_r_scalar:
-MOVI r2,#TY_INT
-CMP r1,r2
-JMP[EQ] @tob_r_sok
-MOVI r2,#TY_FLOAT
-CMP r1,r2
-JMP[EQ] @tob_r_sok
-MOVI r2,#TY_ENUM
-CMP r1,r2
-JMP[EQ] @tob_r_sok
-MOVI r2,#TY_BOOL
-CMP r1,r2
-JMP[EQ] @tob_r_sok
-JMP @tob_no
-tob_r_sok:
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @tob_no
 LA r3,#NCC_FOPARG
 ST r0,r3,5
 tob_r_done:
@@ -27215,6 +27338,10 @@ BCOPY r1,r2,r3
 ADDI r3,r14,-6
 LD r1,r3,0
 CALL @op_token_set
+LA r3,#NCC_OPQSAVE
+LD r2,r3,4
+LA r3,#W_TKA
+ST r2,r3,4
 LA r3,#NCC_FOPARG
 ADDI r2,r14,-5
 LD r1,r2,0
@@ -27302,32 +27429,22 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-; save right then left operand words into frame temps
-CALL @arr_temp
-LA r3,#NCC_FOPARG
-ST r1,r3,9
-CALL @px_addr_l
-LA r1,#I_SWAP
-CALL @ir_op
-LA r1,#I_STORE
-MOVI r2,#SZ_32
-CALL @ir_emit
-CALL @arr_temp
-LA r3,#NCC_FOPARG
-ST r1,r3,8
-CALL @px_addr_l
-LA r1,#I_SWAP
-CALL @ir_op
-LA r1,#I_STORE
-MOVI r2,#SZ_32
-CALL @ir_emit
+; save right then left operand words into frame temps (1 or 2 words each)
+LA r4,#NCC_FOPARG
+LD r1,r4,1
+CALL @op_stash_value
+LA r4,#NCC_FOPARG
+ST r1,r4,9
+LA r4,#NCC_FOPARG
+LD r1,r4,0
+CALL @op_stash_value
+LA r4,#NCC_FOPARG
+ST r1,r4,8
 ; ---- rebuild left argument in parameter ABI form ----
 LA r4,#NCC_FOPARG
-LD r1,r4,8
-CALL @px_addr_l
-LA r1,#I_LOAD
-MOVI r2,#SZ_32
-CALL @ir_emit
+LD r2,r4,8
+LD r1,r4,0
+CALL @op_reload_value
 LA r4,#NCC_FOPARG
 LD r1,r4,2
 MOVI r2,2
@@ -27375,11 +27492,9 @@ ST r1,r4,6
 tob_free_ldone:
 ; ---- rebuild right argument in parameter ABI form ----
 LA r4,#NCC_FOPARG
-LD r1,r4,9
-CALL @px_addr_l
-LA r1,#I_LOAD
-MOVI r2,#SZ_32
-CALL @ir_emit
+LD r2,r4,9
+LD r1,r4,1
+CALL @op_reload_value
 LA r4,#NCC_FOPARG
 LD r1,r4,3
 MOVI r2,2
@@ -27448,28 +27563,23 @@ MOVI r3,#TKSZ
 BCOPY r1,r2,r3
 JMP @tob_no
 tob_member_found:
-; save right operand word into frame temp: [left,right] -> [left]
-CALL @arr_temp
+; save right operand words into a frame temp: [left,right] -> [left]
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @op_stash_value
 ADDI r3,r14,-3
 ST r1,r3,0
-CALL @px_addr_l
-LA r1,#I_SWAP
-CALL @ir_op
-LA r1,#I_STORE
-MOVI r2,#SZ_32
-CALL @ir_emit
 ; hidden this pair high word, then receiver adjustment
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 CALL @emit_method_this_adjust
-; reload right operand value
-ADDI r3,r14,-3
+; reload right operand value in source word order
+ADDI r3,r14,-4
 LD r1,r3,0
-CALL @px_addr_l
-LA r1,#I_LOAD
-MOVI r2,#SZ_32
-CALL @ir_emit
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @op_reload_value
 ; reference class parameter: widen to a pointer pair and adjust base offset
 LD r1,r0,#W_OP_PKIND
 MOVI r2,2

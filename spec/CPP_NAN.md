@@ -440,9 +440,9 @@ order for the rest of the P1 C++17 track.
   `NCC_OPQSAVE`/`NCC_CTQSAVE`/`NCC_FOPARG` were moved into non-overlapping high
   scratch so conversion-constructor scoring during free overload lookup can no
   longer corrupt the saved operator token or argument-type table.  Limits:
-  postfix/class-conversion operands, source two-word scalar or
-  class-conversion operands, conversion-operator combinations and joint
-  member/free overload ranking remain.
+  postfix/class-conversion operands, class-conversion operands,
+  conversion-operator combinations and joint member/free overload ranking
+  remain (source two-word scalar operands landed in the next item).
 
 - **Derived-to-base reference operator arguments**
   (`tools/ncc_cpp_opbasearg_gate.sh`): `ty_match_score` accepts derived class
@@ -477,6 +477,34 @@ order for the rest of the P1 C++17 track.
   in compound/postfix first parameters and member compound operators taking
   class RHS remain, along with class-conversion operands, conversion-operator
   combinations and joint member/free overload ranking.
+
+- **Two-word scalar operator operands and deferred overload ties**
+  (`tools/ncc_cpp_optwoword_gate.sh`): member and free binary operators accept
+  arithmetic source operands on both sides, including two-word `double` and
+  `long long` values (`kind_is_arith` gates the operand kinds and
+  `op_scalar_conv_ok` accepts `double`/`long long` source kinds as well as
+  one-word arithmetic sources).  `op_stash_value`/`op_reload_value` stash and
+  reload one- or two-word operands in a frame temp pair while preserving the
+  native eval-stack word order (`double` is hi-below-lo, `long long` is
+  lo-below-hi) and use explicit `ADDI r3,r14,-N` frame addressing (direct
+  negative LD/ST immediates are zero-extended by the NaN16 core).  Member
+  operators reload two-word RHS values, cast them to the selected parameter
+  through `px_cast_stack` and derive call words from `mt_words`; free
+  operators rebuild both operands in parameter ABI form, mixing class
+  by-value/reference parameters with two-word scalar parameters in either
+  operand position, and support conversions among `int`, `float`, `double`
+  and `long long` (including double->int/float/long long, long long->double/int
+  and float->double).  Typed overload resolution now defers the `!C0061`
+  ambiguity diagnostic: `lookup_tie_check` returns a signature-conflict flag
+  and `sym_method_lookup_typed`, `sym_call_lookup_typed` and
+  `sym_ctor_lookup_typed` clear that flag when a later candidate has a
+  strictly higher score, so a later exact overload supersedes an earlier
+  lower-scoring conversion tie while true ties (including a three-way
+  conversion tie) still report `!C0061`.  `try_overload_binop` also preserves
+  the original token line across synthetic operator-token synthesis for
+  diagnostics.  Limits: compound-assignment/postfix operators still require
+  one-word scalar RHS operands, and joint member/free overload ranking and
+  conversion-operator operand combinations remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -751,8 +779,8 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance,
    `std::bad_typeid`/exceptions, remaining operator-overload forms (joint
-   member/free overload ranking, multi-word/class operands, right-class
-   logical overloads, compound/postfix derived-to-base references),
+   member/free overload ranking, right-class logical overloads,
+   compound/postfix derived-to-base references and two-word RHS operands),
    conversion-ranking edge cases, and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU

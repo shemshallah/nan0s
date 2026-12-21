@@ -2175,6 +2175,21 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       compound class RHS remain, plus class-conversion operands,
       conversion-operator combinations and joint member/free ranking; gated by
       `ncc_cpp_opmemberclass_gate` (native x86-64).
+- [x] C++ two-word scalar operator operands and deferred overload ties:
+      op_scalar_conv_ok accepts double/long long sources; member/free binary
+      operand acceptance uses kind_is_arith; op_stash_value/op_reload_value
+      preserve one/two-word operand stack order (double hi/lo, LL lo/hi) using
+      explicit ADDI r3,r14,-N frame addressing; member/free binary operators
+      rebuild two-word scalar args, cast via px_cast_stack, derive call words
+      from mt_words (free mixes class by-value/ref and two-word scalars in
+      either position; double/int/float/long long conversions both ways);
+      lookup_tie_check returns a conflict flag and method/free/ctor resolvers
+      defer !C0061 to scan end, clearing it on a later strictly higher score so
+      exact candidates supersede lower conversion ties while true ties still
+      fail; try_overload_binop preserves token line across synthetic operator
+      tokens; limits: compound/postfix two-word RHS, joint member/free ranking,
+      conversion-operator operands remain; gated by `ncc_cpp_optwoword_gate`
+      (native x86-64 positive + !C0061 negative).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2408,6 +2423,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
-      ranking/compound-postfix derived-to-base refs/right-class logical
-      overloads, conversion-ranking edge cases, temporary-cleanup edge cases,
-      templates, STL subset and the conformance suite.
+      ranking, compound-postfix derived-to-base refs and two-word operands,
+      right-class logical overloads, conversion-ranking edge cases,
+      temporary-cleanup edge cases, templates, STL subset and the conformance
+      suite.
