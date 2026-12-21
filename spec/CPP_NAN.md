@@ -415,12 +415,32 @@ order for the rest of the P1 C++17 track.
   operators fall back to the original short-circuit conversion path and
   unrelated-class free logical operators do not divert them; scalar `&&`/`||`
   short-circuiting is unchanged and private operators reject with `!C0058`.
-  Limits: right-class logical operator overloads with a scalar left operand,
-  joint member/free overload ranking, class-valued operands and free operators
-  combined with conversion operators remain (binary/compound operator scalar
-  argument conversions, free binary/unary derived-to-base reference arguments,
+  Limits: joint member/free overload ranking, class-valued operands and free
+  operators combined with conversion operators remain (right-class logical
+  overloads with scalar left, binary/compound operator scalar argument
+  conversions, free binary/unary derived-to-base reference arguments,
   compound/postfix first-parameter derived-to-base refs and member class-RHS
   operators landed in later items).
+
+- **Right-class logical operator overloads**
+  (`tools/ncc_cpp_oplogicrhs_gate.sh`): for `&&`/`||` with a non-class
+  arithmetic scalar LHS and a class RHS expression, `p_land`/`p_lor` trial
+  parse the RHS using a bounded nested snapshot (`NCC_LANDSAVE`, 16 x 160
+  words, `W_LAND_DEPTH`) that saves the lexer/token state plus `W_IRPC`,
+  `W_LOCALB`, `W_GLOBP`, `W_STRP` and `W_TMPN`; after restoring state they
+  call `op_free_exists2` to probe free functions with matching operator name,
+  exact two-parameter signature and both parameters accepting the LHS/RHS
+  types through `op_free_arg_conv` (derived-to-base RHS refs included,
+  private inheritance rejects `!C0058`).  When found, the RHS is reparsed and
+  dispatched through `try_overload_binop` with `OP_LAND`/`OP_LOR`, so both
+  operands are evaluated and typed overload selection/argument conversions
+  apply (including two-word `double`/`long long` LHS and non-zero
+  multiple-inheritance RHS base offsets); chained and nested logical
+  expressions work.  When no overload matches, the left type state is
+  restored and the built-in short-circuit path runs unchanged, preserving
+  conversion-only class fallback and scalar short-circuiting.  Limits: joint
+  member/free overload ranking, class-LHS conversion-operator combinations and
+  class-valued logical operands with member-only candidates remain.
 
 - **Scalar conversions for operator arguments**
   (`tools/ncc_cpp_opconvarg_gate.sh`): `op_scalar_conv_ok` accepts standard
@@ -819,9 +839,8 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance,
    `std::bad_typeid`/exceptions, remaining operator-overload forms (joint
-   member/free overload ranking, right-class logical overloads,
-   compound/postfix class-valued operands), conversion-ranking edge cases,
-   and temporary-cleanup edge cases.
+   member/free overload ranking, compound/postfix class-valued operands),
+   conversion-ranking edge cases, and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

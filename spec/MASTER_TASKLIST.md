@@ -2128,12 +2128,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (member scalar-RHS and free class-ref/class-value combinations, chained
       results), while conversion-only classes fall back to the built-in
       short-circuit conversion path and scalar short-circuiting is unchanged;
-      private operators !C0058; limits: right-class logical overloads with
-      scalar left, joint member/free overload ranking, compound/postfix
-      derived-to-base refs, multi-word/class operands and conversion-operator
-      combinations remain (binary/compound operator scalar argument
-      conversions, free binary/unary derived-to-base reference arguments and
-      member class-RHS operators landed in later items); gated by
+      private operators !C0058; limits: joint member/free overload ranking,
+      class-valued operands and conversion-operator combinations remain
+      (right-class logical overloads with scalar left, binary/compound
+      operator scalar argument conversions, free binary/unary derived-to-base
+      reference arguments, compound/postfix first-param derived refs and member
+      class-RHS operators landed in later items); gated by
       `ncc_cpp_oplogic_gate` (native x86-64).
 - [x] C++ scalar conversions for operator arguments: op_scalar_conv_ok accepts
       one-word scalar sources (int/float/enum/bool) to scalar targets
@@ -2217,6 +2217,19 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       operands, class-conversion operands, conversion-operator combinations and
       joint member/free ranking remain; gated by `ncc_cpp_opbasecp_gate`
       (native x86-64 positive + !C0058 negatives).
+- [x] C++ right-class logical operator overloads: scalar-LHS &&/|| with
+      class RHS trial-parses RHS using bounded NCC_LANDSAVE snapshots
+      (W_LAND_DEPTH; saves lexer/token/IRPC/LOCALB/GLOBP/STRP/TMPN), restores
+      state, probes two-param free operators matching both operand types via
+      op_free_exists2/op_free_arg_conv (derived RHS refs allowed, private
+      inheritance !C0058); when found reparses RHS and dispatches through
+      try_overload_binop with OP_LAND/OP_LOR (both operands evaluated, two-word
+      scalar LHS, multiple-inheritance RHS offsets, chained/nested logical
+      expressions); otherwise restores left type and uses built-in
+      short-circuit/conversion fallback unchanged; limits: joint member/free
+      ranking, class-LHS conversion-operator combos and class-valued member-only
+      logical candidates remain; gated by `ncc_cpp_oplogicrhs_gate` (native
+      x86-64 positive + !C0058 negative).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2450,6 +2463,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
-      ranking, compound-postfix class-valued operands, right-class logical
-      overloads, conversion-ranking edge cases, temporary-cleanup edge cases,
-      templates, STL subset and the conformance suite.
+      ranking, compound-postfix class-valued operands, conversion-ranking edge
+      cases, temporary-cleanup edge cases, templates, STL subset and the
+      conformance suite.

@@ -1607,6 +1607,8 @@
 .equ W_TI_I         0xF0A13  ; type_info string copy index
 .equ W_TI_TIDX      0xF0A14  ; type_info table build type-id index
 .equ W_TI_TMP       0xF0A15  ; type_info materialized frame temp offset
+.equ W_LAND_DEPTH   0xF0A20  ; right-class logical trial-parse snapshot depth
+.equ W_LAND_FOUND   0xF0A21  ; right-class logical free operator probe result
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -1686,6 +1688,8 @@
 .equ NCC_OPQSAVE 2123000    ; saved token around operator class conversion scan
 .equ NCC_CTQSAVE 2123100    ; saved token around conversion-constructor ranking
 .equ NCC_FOPARG  2123200    ; free operator arg types/flags (16 words)
+.equ NCC_LANDSAVE 2124000   ; right-class logical trial snapshots (16 x 160 words)
+.equ NCC_LANDMAX 16
 .equ NCC_TEMPS 2053000      ; pending temporary dtor entries (128 x 4 words)
 .equ NCC_BASEPTR  2600000    ; per-type base record header pointer table
 .equ NCC_BTMP     2604300    ; temporary direct base list (16 x 4 words)
@@ -26617,6 +26621,99 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; op_free_exists2: r1=token ptr, r2=left type, r3=right type -> r1=1 if a
+; free function with this operator name has exactly two parameters accepting
+; the left and right operand types (used for scalar-LHS/class-RHS logical ops).
+op_free_exists2:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: token -4, left type -3, right type -2, scan index -1
+ADDI r3,r14,-1
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r3,0
+ofe2_l:
+ADDI r3,r14,-1
+LD r2,r3,0
+CMPS r2,r0
+JMP[LT] @ofe2_no
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r5,r3,r4
+LD r1,r5,#SY_KIND
+MOVI r2,#SK_FUNC
+CMP r1,r2
+JMP[NE] @ofe2_next
+ADDI r3,r14,-4
+LD r6,r3,0
+LD r1,r6,#TK_HASH
+LD r2,r5,#SY_HASH
+CMP r1,r2
+JMP[NE] @ofe2_next
+LD r1,r6,#TK_LEN
+LD r2,r5,#SY_LEN
+CMP r1,r2
+JMP[NE] @ofe2_next
+ADD r1,r5,r0
+ADDI r2,r6,8
+LD r3,r6,#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @ofe2_next
+ADDI r3,r14,-1
+LD r2,r3,0
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r5,r3,r4
+LD r1,r5,#SY_NP
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @ofe2_next
+LD r2,r5,#SY_ARG
+CMP r2,r0
+JMP[EQ] @ofe2_next
+LD r1,r2,1
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @op_free_arg_conv
+CMP r1,r0
+JMP[EQ] @ofe2_next
+ADDI r3,r14,-1
+LD r2,r3,0
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r5,r3,r4
+LD r2,r5,#SY_ARG
+LD r1,r2,3
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @op_free_arg_conv
+CMP r1,r0
+JMP[EQ] @ofe2_next
+MOVI r1,1
+JMP @ofe2_d
+ofe2_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r1,r1,r13
+ST r1,r3,0
+JMP @ofe2_l
+ofe2_no:
+MOVI r1,0
+ofe2_d:
+ADDI r14,r14,-4
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; op_scalar_conv_ok: r1=target type, r2=source type -> 1 when scalar standard
 ; conversion between the two types is supported by operator argument casting.
 op_scalar_conv_ok:
@@ -28750,7 +28847,7 @@ LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[NE] @pll_builtin
+JMP[NE] @pll_try_rhs_class
 ; class LHS: check for a member or free operator&& overload
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
@@ -28795,6 +28892,131 @@ JMP @pll_l
 pll_op_bad:
 MOVI r1,69
 CALL @p_err
+pll_try_rhs_class:
+; non-class LHS: only a free operator with scalar LHS + class RHS diverts
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @pll_builtin
+; save LHS type on frame while trial-parsing RHS
+LD r1,r0,#W_ETYPE
+ST r1,r14,0
+ADD r14,r14,r13
+; nested snapshot slot = NCC_LANDSAVE + W_LAND_DEPTH*160
+LD r1,r0,#W_LAND_DEPTH
+MOVI r2,#NCC_LANDMAX
+CMP r1,r2
+JMP[GE] @pll_rc_drop_builtin
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_LANDSAVE
+ADD r2,r3,r2
+ADD r1,r2,r0
+CALL @snap_save
+LD r1,r0,#W_LAND_DEPTH
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_LANDSAVE
+ADD r2,r3,r2
+LD r1,r0,#W_IRPC
+ST r1,r2,149
+LD r1,r0,#W_LOCALB
+ST r1,r2,150
+LD r1,r0,#W_GLOBP
+ST r1,r2,151
+LD r1,r0,#W_STRP
+ST r1,r2,152
+LD r1,r0,#W_TMPN
+ST r1,r2,153
+LD r1,r0,#W_LAND_DEPTH
+ADD r1,r1,r13
+ST r1,r0,#W_LAND_DEPTH
+CALL @p_adv
+CALL @p_bor
+LD r1,r0,#W_ETYPE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LAND_DEPTH
+SUB r1,r1,r13
+ST r1,r0,#W_LAND_DEPTH
+LD r1,r0,#W_LAND_DEPTH
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_LANDSAVE
+ADD r2,r3,r2
+LD r1,r2,149
+ST r1,r0,#W_IRPC
+LD r1,r2,150
+ST r1,r0,#W_LOCALB
+LD r1,r2,151
+ST r1,r0,#W_GLOBP
+LD r1,r2,152
+ST r1,r0,#W_STRP
+LD r1,r2,153
+ST r1,r0,#W_TMPN
+ADD r1,r2,r0
+CALL @snap_restore
+; RHS must be a class type
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pll_rc_drop2_builtin
+; check for a free operator matching (scalar LHS, class RHS)
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+MOVI r1,#OP_LAND
+CALL @op_token_set
+LA r3,#NCC_OPQSAVE
+LD r2,r3,4
+LA r3,#W_TKA
+ST r2,r3,4
+LA r1,#W_TKA
+ADDI r3,r14,-2
+LD r2,r3,0
+ADDI r3,r14,-1
+LD r3,r3,0
+CALL @op_free_exists2
+ST r1,r0,#W_LAND_FOUND
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_LAND_FOUND
+CMP r1,r0
+JMP[EQ] @pll_rc_drop2_builtin
+; overload exists: actual RHS parse, then free-operator dispatch
+CALL @p_adv
+CALL @p_bor
+CALL @p_emit_rv
+ADDI r3,r14,-2
+LD r2,r3,0
+ADDI r14,r14,-2
+LD r3,r0,#W_ETYPE
+MOVI r1,#OP_LAND
+CALL @try_overload_binop
+CMP r1,r0
+JMP[EQ] @pll_op_bad
+JMP @pll_l
+pll_rc_drop_builtin:
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ADDI r14,r14,-1
+JMP @pll_builtin
+pll_rc_drop2_builtin:
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ADDI r14,r14,-2
+JMP @pll_builtin
 pll_builtin:
 CALL @px_op_convert_class
 CALL @px_cond_bool
@@ -28870,7 +29092,7 @@ LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[NE] @plol_builtin
+JMP[NE] @plol_try_rhs_class
 ; class LHS: check for a member or free operator|| overload
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
@@ -28915,6 +29137,131 @@ JMP @plol_l
 plol_op_bad:
 MOVI r1,69
 CALL @p_err
+plol_try_rhs_class:
+; non-class LHS: only a free operator with scalar LHS + class RHS diverts
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @plol_builtin
+; save LHS type on frame while trial-parsing RHS
+LD r1,r0,#W_ETYPE
+ST r1,r14,0
+ADD r14,r14,r13
+; nested snapshot slot = NCC_LANDSAVE + W_LAND_DEPTH*160
+LD r1,r0,#W_LAND_DEPTH
+MOVI r2,#NCC_LANDMAX
+CMP r1,r2
+JMP[GE] @plol_rc_drop_builtin
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_LANDSAVE
+ADD r2,r3,r2
+ADD r1,r2,r0
+CALL @snap_save
+LD r1,r0,#W_LAND_DEPTH
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_LANDSAVE
+ADD r2,r3,r2
+LD r1,r0,#W_IRPC
+ST r1,r2,149
+LD r1,r0,#W_LOCALB
+ST r1,r2,150
+LD r1,r0,#W_GLOBP
+ST r1,r2,151
+LD r1,r0,#W_STRP
+ST r1,r2,152
+LD r1,r0,#W_TMPN
+ST r1,r2,153
+LD r1,r0,#W_LAND_DEPTH
+ADD r1,r1,r13
+ST r1,r0,#W_LAND_DEPTH
+CALL @p_adv
+CALL @p_land
+LD r1,r0,#W_ETYPE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LAND_DEPTH
+SUB r1,r1,r13
+ST r1,r0,#W_LAND_DEPTH
+LD r1,r0,#W_LAND_DEPTH
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_LANDSAVE
+ADD r2,r3,r2
+LD r1,r2,149
+ST r1,r0,#W_IRPC
+LD r1,r2,150
+ST r1,r0,#W_LOCALB
+LD r1,r2,151
+ST r1,r0,#W_GLOBP
+LD r1,r2,152
+ST r1,r0,#W_STRP
+LD r1,r2,153
+ST r1,r0,#W_TMPN
+ADD r1,r2,r0
+CALL @snap_restore
+; RHS must be a class type
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @plol_rc_drop2_builtin
+; check for a free operator matching (scalar LHS, class RHS)
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+MOVI r1,#OP_LOR
+CALL @op_token_set
+LA r3,#NCC_OPQSAVE
+LD r2,r3,4
+LA r3,#W_TKA
+ST r2,r3,4
+LA r1,#W_TKA
+ADDI r3,r14,-2
+LD r2,r3,0
+ADDI r3,r14,-1
+LD r3,r3,0
+CALL @op_free_exists2
+ST r1,r0,#W_LAND_FOUND
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_LAND_FOUND
+CMP r1,r0
+JMP[EQ] @plol_rc_drop2_builtin
+; overload exists: actual RHS parse, then free-operator dispatch
+CALL @p_adv
+CALL @p_land
+CALL @p_emit_rv
+ADDI r3,r14,-2
+LD r2,r3,0
+ADDI r14,r14,-2
+LD r3,r0,#W_ETYPE
+MOVI r1,#OP_LOR
+CALL @try_overload_binop
+CMP r1,r0
+JMP[EQ] @plol_op_bad
+JMP @plol_l
+plol_rc_drop_builtin:
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ADDI r14,r14,-1
+JMP @plol_builtin
+plol_rc_drop2_builtin:
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ADDI r14,r14,-2
+JMP @plol_builtin
 plol_builtin:
 CALL @px_op_convert_class
 CALL @px_cond_bool
