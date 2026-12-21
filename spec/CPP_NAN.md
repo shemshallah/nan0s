@@ -797,6 +797,21 @@ order for the rest of the P1 C++17 track.
   and compound-assignment candidates rejected as ambiguous.  Limits:
   ambiguity between multiple inherited base member operators remains.
 
+- **Inherited base member operator ranking**
+  (`tools/ncc_cpp_opinh_gate.sh`): `op_lookup_method` now scans every direct
+  base class when the derived class has no direct operator match, saving the
+  first candidate's symbol/return/declaring-class/score/tie state in caller
+  frame slots and continuing the base walk.  Higher-scoring candidates from
+  another base replace lower-scoring ones (preserving base-subobject `this`
+  adjustment for non-primary bases); equal scores from distinct base
+  subobjects set `W_MLT_TIE` so joint member/free ranking reports `!C0061`
+  when the member candidate is selected.  Covers two bases with int vs
+  double member operators selecting the exact/conversion-ranked candidate
+  and correcting `this` for the second base, plus equal-signature and
+  equal-rank inherited candidates rejected as ambiguous.  Limits: ambiguous
+  diamonds with shared base subobjects still report as equal-score ties
+  without full virtual-base disambiguation.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

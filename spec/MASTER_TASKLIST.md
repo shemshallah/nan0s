@@ -2376,6 +2376,13 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       multiple inherited base member ambiguity remains; gated by
       `ncc_cpp_oppart_gate` (native x86-64 positive + two !C0061
       negatives).
+- [x] C++ inherited base member operator ranking: `op_lookup_method` scans
+      all direct bases when no direct operator matches, compares per-base
+      typed-lookup scores (W_MLT_BEST), replaces lower-scoring candidates
+      while preserving the winning base's declaring-class/this adjustment,
+      and sets W_MLT_TIE for equal scores from distinct base subobjects
+      (joint dispatch reports !C0061 when member wins); gated by
+      `ncc_cpp_opinh_gate` (native x86-64 positive + two !C0061 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2609,7 +2616,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
-      ranking edge cases (inherited base ambiguity),
+      ranking edge cases (remaining joint member-free edge cases),
       remaining conversion-ranking edge cases,
       full built-in-vs-overloaded candidate ranking, operator
       conversion-operator ranking/combinations, conversion-ranking edge cases,

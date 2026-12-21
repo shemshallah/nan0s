@@ -28089,7 +28089,20 @@ ST r3,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
-; slots: -4 class, -3 argc, -2 args, -1 base loop index
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: class -10, argc -9, args -8, base-index -7, found -6,
+;        saved-sym -5, ret -4, scan -3, score -2, tie -1
 ; operator dispatch treats the receiver as an lvalue for ref-qualification
 ST r0,r0,#W_MT_RVCUR
 LD r3,r0,#W_TKA+#TK_LEN
@@ -28097,9 +28110,9 @@ LA r2,#W_TKA+#TK_TEXT
 CALL @mangle_to_buf
 CALL @mtok_from_buf
 LA r1,#NCC_TSAVE
-ADDI r3,r14,-3
+ADDI r3,r14,-9
 LD r2,r3,0
-ADDI r3,r14,-2
+ADDI r3,r14,-8
 LD r3,r3,0
 CALL @sym_method_lookup_typed
 MOVI r2,0xFFFF
@@ -28163,37 +28176,112 @@ olm_acc_ok:
 MOVI r1,1
 JMP @olm_d
 olm_bases:
-ADDI r3,r14,-4
+ADDI r3,r14,-10
 LD r1,r3,0
 CALL @base_count
-ADDI r3,r14,-1
+ADDI r3,r14,-7
 LD r2,r3,0
 CMP r2,r1
-JMP[GE] @olm_no
-ADDI r3,r14,-4
+JMP[GE] @olm_bases_done
+ADDI r3,r14,-10
 LD r1,r3,0
-ADDI r3,r14,-1
+ADDI r3,r14,-7
 LD r2,r3,0
 CALL @base_rec
 CMP r1,r0
-JMP[EQ] @olm_no
+JMP[EQ] @olm_bases_next
 LD r1,r1,0
-ADDI r3,r14,-3
+ADDI r3,r14,-9
 LD r2,r3,0
-ADDI r3,r14,-2
+ADDI r3,r14,-8
 LD r3,r3,0
 CALL @op_lookup_method
 CMP r1,r0
-JMP[NE] @olm_d
+JMP[EQ] @olm_bases_next
+; compare candidate against previously saved base candidate by score
+ADDI r3,r14,-6
+LD r1,r3,0
+CMP r1,r0
+JMP[NE] @olm_base_cmp
+MOVI r1,1
+ADDI r3,r14,-6
+ST r1,r3,0
+LD r1,r0,#W_MT_SYM
+ADDI r3,r14,-5
+ST r1,r3,0
+LD r1,r0,#W_MT_RET
+ADDI r3,r14,-4
+ST r1,r3,0
+LD r1,r0,#W_MT_SCAN
+ADDI r3,r14,-3
+ST r1,r3,0
+LD r1,r0,#W_MLT_BEST
+ADDI r3,r14,-2
+ST r1,r3,0
+LD r1,r0,#W_MLT_TIE
 ADDI r3,r14,-1
+ST r1,r3,0
+JMP @olm_bases_next
+olm_base_cmp:
+LD r1,r0,#W_MLT_BEST
+ADDI r3,r14,-2
+LD r2,r3,0
+CMPS r1,r2
+JMP[GT] @olm_base_take
+JMP[LT] @olm_bases_next
+; equal scores from distinct base subobjects are ambiguous
+MOVI r1,1
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @olm_bases_next
+olm_base_take:
+LD r1,r0,#W_MT_SYM
+ADDI r3,r14,-5
+ST r1,r3,0
+LD r1,r0,#W_MT_RET
+ADDI r3,r14,-4
+ST r1,r3,0
+LD r1,r0,#W_MT_SCAN
+ADDI r3,r14,-3
+ST r1,r3,0
+LD r1,r0,#W_MLT_BEST
+ADDI r3,r14,-2
+ST r1,r3,0
+LD r1,r0,#W_MLT_TIE
+ADDI r3,r14,-1
+ST r1,r3,0
+olm_bases_next:
+ADDI r3,r14,-7
 LD r1,r3,0
 ADD r1,r1,r13
 ST r1,r3,0
 JMP @olm_bases
+olm_bases_done:
+ADDI r3,r14,-6
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @olm_no
+ADDI r3,r14,-5
+LD r1,r3,0
+ST r1,r0,#W_MT_SYM
+ADDI r3,r14,-4
+LD r1,r3,0
+ST r1,r0,#W_MT_RET
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_MT_SCAN
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_MLT_BEST
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_MLT_TIE
+MOVI r1,1
+JMP @olm_d
 olm_no:
 MOVI r1,0
 olm_d:
-ADDI r14,r14,-4
+ADDI r14,r14,-10
 SUB r14,r14,r13
 LD r15,r14,0
 RET
