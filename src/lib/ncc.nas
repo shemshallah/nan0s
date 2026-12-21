@@ -410,6 +410,7 @@
 .equ OP_ARROW   31
 .equ OP_LAND    32
 .equ OP_LOR     33
+.equ OP_SUBSCR  34
 
 ; builtin ids
 .equ B_PUTCHAR  1
@@ -15968,6 +15969,210 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; pxf_index_class: current token is '[' with a class receiver on the eval
+; stack; dispatch member operator[] with one index argument.
+pxf_index_class:
+ST r15,r14,0
+ADD r14,r14,r13
+; frame slots: class -8, index-type -7, temp -6, sym -5, ret -4,
+;               param-type -3, kind -2, offset -1
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LTYPE
+ADDI r3,r14,-8
+ST r1,r3,0
+CALL @p_emit_rv
+CALL @p_adv
+CALL @p_expr
+CALL @p_emit_rv
+LD r1,r0,#W_ETYPE
+ADDI r3,r14,-7
+ST r1,r3,0
+MOVI r1,#P_RBRACK
+MOVI r2,33
+CALL @p_expect_p
+; look up member operator[]
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+MOVI r1,#OP_SUBSCR
+CALL @op_token_set
+LA r3,#NCC_OPQSAVE
+LD r2,r3,4
+LA r3,#W_TKA
+ST r2,r3,4
+ADDI r3,r14,-8
+LD r1,r3,0
+ST r1,r0,#W_MT_LOOKUP
+MOVI r2,1
+ADDI r3,r14,-7
+CALL @op_lookup_method
+CMP r1,r0
+JMP[EQ] @pxf_ic_bad
+LD r1,r0,#W_MT_SYM
+ADDI r3,r14,-5
+ST r1,r3,0
+LD r1,r0,#W_MT_RET
+ADDI r3,r14,-4
+ST r1,r3,0
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_OPJ_MCLS
+; validate selected index parameter
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_ARG
+LD r1,r2,3
+ADDI r3,r14,-3
+ST r1,r3,0
+ADDI r3,r14,-7
+LD r2,r3,0
+CALL @op_free_arg_conv
+CMP r1,r0
+JMP[EQ] @pxf_ic_bad
+ADDI r3,r14,-2
+ST r1,r3,0
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @pxf_ic_off0
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-7
+LD r2,r3,0
+CALL @base_conv_offset
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @pxf_ic_off_done
+pxf_ic_off0:
+ADDI r3,r14,-1
+ST r0,r3,0
+pxf_ic_off_done:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+ADDI r3,r14,-8
+LD r1,r3,0
+ST r1,r0,#W_MT_LOOKUP
+LD r1,r0,#W_OPJ_MCLS
+ST r1,r0,#W_MT_SCAN
+; stash index value, widen hidden this, reload index, convert and call
+ADDI r3,r14,-7
+LD r1,r3,0
+CALL @op_stash_value
+ADDI r3,r14,-6
+ST r1,r3,0
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+CALL @emit_method_this_adjust
+ADDI r3,r14,-7
+LD r1,r3,0
+ADDI r3,r14,-6
+LD r2,r3,0
+CALL @op_reload_value
+ADDI r3,r14,-2
+LD r1,r3,0
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pxf_ic_ref_direct
+MOVI r2,4
+CMP r1,r2
+JMP[EQ] @pxf_ic_ref_conv
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pxf_ic_cls_byval
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pxf_ic_cls_byval
+ADDI r3,r14,-7
+LD r2,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+CMP r2,r1
+JMP[EQ] @pxf_ic_argwords
+CALL @op_cast_arg
+JMP @pxf_ic_argwords
+pxf_ic_cls_byval:
+ADDI r3,r14,-7
+LD r2,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+CMP r2,r1
+JMP[EQ] @pxf_ic_argwords
+CALL @op_cast_arg
+JMP @pxf_ic_argwords
+pxf_ic_ref_direct:
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @emit_pair_add_offset
+JMP @pxf_ic_argwords
+pxf_ic_ref_conv:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-7
+LD r2,r3,0
+CALL @op_cast_arg
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pxf_ic_argwords:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @mt_words
+ADDI r3,r14,-6
+ST r1,r3,0
+; call operator[](index): 2 hidden-this words + argument words
+ADDI r3,r14,-6
+LD r1,r3,0
+MOVI r2,2
+ADD r2,r2,r1
+SHL r2,r2,16
+ADDI r3,r14,-5
+LD r3,r3,0
+BOOL.14 r2,r2,r3
+LA r1,#I_CALL
+CALL @ir_emit
+ADDI r3,r14,-4
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+CALL @p_set_call_result
+MOVI r1,1
+JMP @pxf_ic_d
+pxf_ic_bad:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+MOVI r1,69
+CALL @p_err
+pxf_ic_d:
+ADDI r14,r14,-8
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ------------------------------------------------------------------ postfix
 p_postfix:
 ST r15,r14,0
@@ -15983,6 +16188,12 @@ MOVI r1,#P_LBRACK
 CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pxf_member
+; class operand: overloaded member operator[] dispatch
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pxf_idx_class
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
@@ -16023,6 +16234,9 @@ ST r1,r0,#W_ETYPE
 MOVI r1,2
 ST r1,r0,#W_LVAL
 ST r0,r0,#W_RVAL
+JMP @pxf_loop
+pxf_idx_class:
+CALL @pxf_index_class
 JMP @pxf_loop
 pxf_member:
 MOVI r1,#P_DOT
@@ -21641,6 +21855,9 @@ JMP[EQ] @pon_32
 MOVI r2,#P_LOR
 CMP r1,r2
 JMP[EQ] @pon_33
+MOVI r2,#P_LBRACK
+CMP r1,r2
+JMP[EQ] @pon_sub
 JMP @pon_no
 pon_1:
 LA r1,1
@@ -21741,6 +21958,27 @@ JMP @pon_go
 pon_33:
 MOVI r1,#OP_LOR
 JMP @pon_go
+pon_sub:
+; current "operator", lookahead '[' -> consume "[ ]" and synthesize OP_SUBSCR
+CALL @p_adv
+CALL @p_adv
+MOVI r1,#P_RBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pon_sub_bad
+CALL @p_adv
+LA r1,#W_TKB
+LA r2,#W_TKA
+CALL @tok_copy
+MOVI r1,#OP_SUBSCR
+CALL @op_token_set
+MOVI r1,1
+ST r1,r0,#W_HAVE
+MOVI r1,1
+JMP @pon_d
+pon_sub_bad:
+MOVI r1,23
+CALL @p_err
 pon_go:
 ST r1,r14,0
 ADD r14,r14,r13

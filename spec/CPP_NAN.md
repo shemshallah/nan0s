@@ -812,6 +812,23 @@ order for the rest of the P1 C++17 track.
   diamonds with shared base subobjects still report as equal-score ties
   without full virtual-base disambiguation.
 
+- **Member subscript operator (`operator[]`)**
+  (`tools/ncc_cpp_opsubscr_gate.sh`): `p_opname` recognizes `operator[]`
+  by consuming the `[` `]` pair and synthesizing canonical operator id 34
+  (`OP_SUBSCR`), supporting inline and out-of-line member definitions.
+  In `p_postfix`, a class/struct subscript operand dispatches through
+  `pxf_index_class`: it materializes the receiver, parses the index
+  expression, looks up the typed one-argument member `operator[]`, validates
+  and casts the index parameter through `op_free_arg_conv` (scalar standard
+  conversions, class conversion operators, references and class values),
+  stashes/reloads the index around hidden-`this` pair widening and receiver
+  adjustment, emits the member call, and applies `p_set_call_result` so
+  reference returns remain lvalues for assignment and nested subscripting.
+  Missing operator rejects with `!C0045`.  Covers ref-return mutation,
+  `long long` and class-conversion indexes, nested `x[x[1]-19]` indexing
+  and out-of-line definitions.  Limits: virtual `operator[]` dispatch and
+  member `operator()` call syntax remain.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

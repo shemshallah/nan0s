@@ -2383,6 +2383,16 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       and sets W_MLT_TIE for equal scores from distinct base subobjects
       (joint dispatch reports !C0061 when member wins); gated by
       `ncc_cpp_opinh_gate` (native x86-64 positive + two !C0061 negatives).
+- [x] C++ member subscript operator (`operator[]`): `p_opname` consumes
+      `operator[` `]` as OP_SUBSCR=34 for inline/out-of-line definitions;
+      `p_postfix` class subscript dispatch calls `pxf_index_class`, which
+      parses the index expression, performs typed member `operator[]` lookup
+      with parameter validation/casting (`op_free_arg_conv`), widens hidden
+      this and stashes/reloads the index, then applies `p_set_call_result`
+      so references remain lvalues for assignment/chaining; missing operator
+      rejects !C0045; limits: virtual operator[] dispatch and member
+      operator() call syntax remain; gated by `ncc_cpp_opsubscr_gate`
+      (native x86-64 positive + !C0045 negative).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
