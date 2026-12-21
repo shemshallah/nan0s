@@ -434,3 +434,15 @@ Proof.
   rewrite (lget_regN_lset_word_neq _ d _ i) by exact Hneq.
   reflexivity.
 Qed.
+
+Lemma lp_execN_ret_pc :
+  forall tn L, lp_pc (lp_execN tn L pRET) = lget_reg (lp_reg L) 15.
+Proof. reflexivity. Qed.
+
+Lemma lp_execN_ret_halted :
+  forall tn L, lp_halted (lp_execN tn L pRET) = lp_halted L.
+Proof. reflexivity. Qed.
+
+Lemma lp_execN_ret_mem :
+  forall tn L, lp_mem (lp_execN tn L pRET) = lp_mem L.
+Proof. reflexivity. Qed.
