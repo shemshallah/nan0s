@@ -1593,6 +1593,8 @@
 .equ W_SCV_TK       0xF0A02  ; scalar operator arg conversion target kind
 .equ W_SCV_SK       0xF0A03  ; scalar operator arg conversion source kind
 .equ W_OP_PTY       0xF0A04  ; selected member operator parameter type
+.equ W_OP_PKIND     0xF0A05  ; selected member operator arg kind (1 value/2 ref)
+.equ W_OP_POFF      0xF0A06  ; selected member operator reference base offset
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -26443,6 +26445,13 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @tob_try_free
+; right operand may be a class value or a one-word scalar
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tob_rhs_ok
 ADDI r3,r14,-4
 LD r1,r3,0
 CALL @mt_words
@@ -26489,9 +26498,22 @@ ST r2,r0,#W_OP_PTY
 LD r1,r0,#W_OP_PTY
 ADDI r3,r14,-4
 LD r2,r3,0
-CALL @op_scalar_conv_ok
+CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @tob_restore_try_free
+ST r1,r0,#W_OP_PKIND
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @tob_member_offzero
+LD r1,r0,#W_OP_PTY
+ADDI r3,r14,-4
+LD r2,r3,0
+CALL @base_conv_offset
+ST r1,r0,#W_OP_POFF
+JMP @tob_member_offdone
+tob_member_offzero:
+ST r0,r0,#W_OP_POFF
+tob_member_offdone:
 LD r1,r0,#W_MT_SYM
 ADDI r3,r14,-1
 ST r1,r3,0
@@ -26834,17 +26856,38 @@ CALL @px_addr_l
 LA r1,#I_LOAD
 MOVI r2,#SZ_32
 CALL @ir_emit
-; convert right operand to selected member parameter type if different
+; reference class parameter: widen to a pointer pair and adjust base offset
+LD r1,r0,#W_OP_PKIND
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @tob_member_byval
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LD r1,r0,#W_OP_POFF
+CALL @emit_pair_add_offset
+JMP @tob_member_argwords
+tob_member_byval:
+; class by-value argument stays a one-word object address
+LD r1,r0,#W_OP_PTY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tob_member_argwords
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tob_member_argwords
+; convert scalar right operand to selected parameter type if different
 ADDI r3,r14,-4
 LD r2,r3,0
 LD r3,r0,#W_OP_PTY
 CMP r2,r3
-JMP[EQ] @tob_member_nocast
+JMP[EQ] @tob_member_argwords
 ST r2,r0,#W_ETYPE
 LD r1,r0,#W_OP_PTY
 ST r1,r0,#W_TY_ID
 CALL @px_cast_stack
-tob_member_nocast:
+tob_member_argwords:
 LD r1,r0,#W_OP_PTY
 CALL @mt_words
 MOVI r2,2

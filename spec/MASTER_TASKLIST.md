@@ -2129,11 +2129,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       results), while conversion-only classes fall back to the built-in
       short-circuit conversion path and scalar short-circuiting is unchanged;
       private operators !C0058; limits: right-class logical overloads with
-      scalar left, joint member/free overload ranking, compound/postfix/
-      member-RHS derived-to-base refs, multi-word/class operands and
-      conversion-operator combinations remain (binary/compound operator
-      scalar argument conversions and free binary/unary derived-to-base
-      reference arguments landed in later items); gated by
+      scalar left, joint member/free overload ranking, compound/postfix
+      derived-to-base refs, multi-word/class operands and conversion-operator
+      combinations remain (binary/compound operator scalar argument
+      conversions, free binary/unary derived-to-base reference arguments and
+      member class-RHS operators landed in later items); gated by
       `ncc_cpp_oplogic_gate` (native x86-64).
 - [x] C++ scalar conversions for operator arguments: op_scalar_conv_ok accepts
       one-word scalar sources (int/float/enum/bool) to scalar targets
@@ -2158,10 +2158,23 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (private inheritance !C0058); free binary/unary operator rebuilding
       applies base_conv_offset via emit_pair_add_offset to the pointer pair
       low word (including multiple inheritance non-zero base offsets and class
-      operands on either side/unary); limits: compound/postfix first-param and
-      member-operator class RHS derived refs, by-value slicing,
-      conversion-operator combinations and joint member/free ranking remain;
-      gated by `ncc_cpp_opbasearg_gate` (native x86-64).
+      operands on either side/unary); limits: compound/postfix first-param
+      derived refs, by-value derived-to-base slicing, conversion-operator
+      combinations and joint member/free ranking remain (member class-RHS
+      derived refs landed in the next item); gated by
+      `ncc_cpp_opbasearg_gate` (native x86-64).
+- [x] C++ member binary operators with class-valued RHS: try_overload_binop
+      member path accepts class RHS operands plus one-word scalars, validates
+      selected parameters through op_free_arg_conv (same-class value/ref,
+      derived-to-base refs with access check); member emission widens class
+      refs to 2-word pairs and applies base_conv_offset via
+      emit_pair_add_offset, passes by-value class operands as one-word object
+      addresses, casts scalar RHS via px_cast_stack and derives arg words from
+      mt_words; limits: by-value class operands lack full copy-constructor
+      slicing semantics, compound/postfix first-param derived refs and member
+      compound class RHS remain, plus class-conversion operands,
+      conversion-operator combinations and joint member/free ranking; gated by
+      `ncc_cpp_opmemberclass_gate` (native x86-64).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2384,6 +2397,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, the `std::type_info` API, remaining joint member-free
-      ranking/compound-postfix-member derived-to-base refs/right-class logical
+      ranking/compound-postfix derived-to-base refs/right-class logical
       overloads, conversion-ranking edge cases, temporary-cleanup edge cases,
       templates, STL subset and the conformance suite.

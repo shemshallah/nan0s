@@ -415,11 +415,11 @@ order for the rest of the P1 C++17 track.
   unrelated-class free logical operators do not divert them; scalar `&&`/`||`
   short-circuiting is unchanged and private operators reject with `!C0058`.
   Limits: right-class logical operator overloads with a scalar left operand,
-  joint member/free overload ranking, compound/postfix/member-RHS
-  derived-to-base references, multi-word/class operands and free operators
-  combined with conversion operators remain (binary/compound operator scalar
-  argument conversions and free binary/unary derived-to-base reference
-  arguments landed in later items).
+  joint member/free overload ranking, compound/postfix derived-to-base
+  references, multi-word/class operands and free operators combined with
+  conversion operators remain (binary/compound operator scalar argument
+  conversions, free binary/unary derived-to-base reference arguments and
+  member class-RHS operators landed in later items).
 
 - **Scalar conversions for operator arguments**
   (`tools/ncc_cpp_opconvarg_gate.sh`): `op_scalar_conv_ok` accepts standard
@@ -454,10 +454,28 @@ order for the rest of the P1 C++17 track.
   subobject offset with `base_conv_offset` and applies it via
   `emit_pair_add_offset` to the reference pair low word, handling multiple
   inheritance with non-zero base offsets and derived operands on either side
-  or as unary operands.  Limits: derived-to-base references in compound/
-  postfix first parameters and class-valued member operator RHS, class
-  by-value slicing, conversion-operator combinations and joint member/free
-  overload ranking remain.
+  or as unary operands.  Limits: derived-to-base references in compound/postfix
+  first parameters, class by-value derived-to-base slicing, conversion-operator
+  combinations and joint member/free overload ranking remain (member class-RHS
+  derived-to-base references landed in the next item).
+
+- **Member binary operators with class RHS**
+  (`tools/ncc_cpp_opmemberclass_gate.sh`): `try_overload_binop`'s member path
+  accepts class-valued right operands in addition to one-word scalars and
+  validates the selected parameter through `op_free_arg_conv`, allowing
+  same-class value/reference parameters and derived-to-base reference
+  parameters with inheritance/access checking.  Member call emission widens
+  reference class operands to 2-word pointer pairs and applies the base
+  subobject offset via `emit_pair_add_offset`, passes by-value class operands
+  as one-word object addresses, casts scalar RHS operands via `px_cast_stack`
+  and computes argument words from `mt_words`.  Works for
+  `V::operator+(const V&)`, class comparisons, by-value class parameters and
+  derived/multiple-inheritance RHS operands; private inheritance rejects
+  `!C0058`.  Limits: by-value class operands are passed by object address
+  without full copy-constructor slicing semantics; derived-to-base references
+  in compound/postfix first parameters and member compound operators taking
+  class RHS remain, along with class-conversion operands, conversion-operator
+  combinations and joint member/free overload ranking.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -715,7 +733,7 @@ order for the rest of the P1 C++17 track.
 1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
    (`std::type_info` API), remaining operator-overload forms (joint
    member/free overload ranking, multi-word/class operands, right-class
-   logical overloads, compound/postfix/member derived-to-base references),
+   logical overloads, compound/postfix derived-to-base references),
    conversion-ranking edge cases, and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
