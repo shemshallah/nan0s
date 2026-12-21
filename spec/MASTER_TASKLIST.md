@@ -2329,9 +2329,20 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       via `I_TYPEID` (pointer/reference/member, primary polymorphic base
       multiple inheritance and non-zero-vptr derived objects), non-polymorphic
       operands use static types and are unevaluated (operand IR rewound),
-      polymorphic operands are evaluated; limits: no `<typeinfo>` /
-      `std::type_info` API or `std::bad_typeid`, no array/function operand
-      type preservation; gated by `ncc_cpp_typeid_gate` (native x86-64).
+      polymorphic operands are evaluated; limits: no `std::bad_typeid`, no
+      array/function operand type preservation (contextual `std::type_info`
+      API landed in the next item); gated by `ncc_cpp_typeid_gate`
+      (native x86-64).
+- [x] C++ contextual std::type_info API: p_typespec/p_is_type and
+      peek_std_type_info recognize std::type_info in declarations/casts/sizeof;
+      T_TYPEINFO (4-byte token) type id; typeid results materialize as lvalue
+      frame temps so const refs/copies work; name() loads C_TINFO[type_id]
+      populated at compile end by tinfo_build_table with simple builtin/class
+      tag names (C_RODATA strings, <unnamed> fallback); before() compares
+      tokens numerically, hash_code() returns the token, equality uses integer
+      compare; limits: simple names not mangled ABI names, composite type
+      names fallback <unnamed>, type_info is copyable token storage, no
+      std::bad_typeid; gated by `ncc_cpp_typeinfo2_gate` (native x86-64).
 - [x] C++ member pointers into non-primary bases: applying a base member
       function pointer or data member pointer to a derived object adjusts
       the object/receiver address by the base subobject offset for `.*` and
@@ -2396,7 +2407,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
-      inheritance, the `std::type_info` API, remaining joint member-free
+      inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking/compound-postfix derived-to-base refs/right-class logical
       overloads, conversion-ranking edge cases, temporary-cleanup edge cases,
       templates, STL subset and the conformance suite.

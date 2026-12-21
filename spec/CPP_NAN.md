@@ -120,8 +120,9 @@ order for the rest of the P1 C++17 track.
   class-typed members in reverse order and then the base subobject; virtual
   `delete[]` dispatches each array element through its vtable slot at the
   correct user-pointer offset before freeing the raw block.  Limits: multiple
-  polymorphic bases, virtual inheritance and the `std::type_info` API remain
-  unsupported (pointer/reference `dynamic_cast` and `typeid` work).
+  polymorphic bases and virtual inheritance remain unsupported
+  (pointer/reference `dynamic_cast`, `typeid` and the contextual
+  `std::type_info` API work).
 - **Data member pointers** (`tools/ncc_cpp_memptr_gate.sh`):
   `T C::*` declarations work for locals, globals, arrays, parameters and
   class member defaults; `&C::member` produces a member offset (and
@@ -577,10 +578,28 @@ order for the rest of the P1 C++17 track.
   pointer dereferences, references, member subobjects) are evaluated and load
   the dynamic class type id from the object's vtable id via `I_TYPEID`,
   including non-zero-vptr derived objects and primary-polymorphic-base
-  multiple inheritance.  Limits: there is no `<typeinfo>`/`std::type_info`
-  interface (`name()`, `before()`), no `std::bad_typeid` throw for null
+  multiple inheritance.  Typeid results materialize as `std::type_info`
+  lvalues (see next item).  Limits: no `std::bad_typeid` throw for null
   polymorphic dereferences, and array/function operand type preservation and
   rvalue class temporaries are not covered yet.
+
+- **`std::type_info` API** (`tools/ncc_cpp_typeinfo2_gate.sh`): contextual
+  `std::type_info` type names are recognized by `p_typespec`/`p_is_type` and
+  `peek_std_type_info` lookahead (including casts and `sizeof`) and mapped to
+  built-in type id `T_TYPEINFO` (a 4-byte integer token).  `typeid` results
+  materialize into frame temporaries inside functions so `const
+  std::type_info&` bindings and by-value copies work.  `.name()` returns
+  `const char*` into compile-time generated strings: `tinfo_build_table`
+  populates `C_TINFO[type_id]` with simple names for builtin types (`int`,
+  `double`, ...), class/union/enum tag symbols from the symbol table, and an
+  `<unnamed>` fallback; the method loads the pointer for the runtime type-id
+  token.  `.before()` compares type-id tokens numerically, `.hash_code()`
+  returns the token as `unsigned int`, and equality/inequality use the builtin
+  integer token compare.  Limits: names are simple names rather than GCC
+  mangled ABI names; composite/pointer/reference/array type names fall back to
+  `<unnamed>`; `type_info` remains copyable token storage and has no deleted
+  copy constructor; `before()` ordering is implementation-defined token order
+  and there is no `std::bad_typeid` exception path.
 
 ## What else works
 
@@ -593,7 +612,7 @@ order for the rest of the P1 C++17 track.
   supported, including polymorphic multiple inheritance with a single
   primary polymorphic base plus non-polymorphic mixins; multiple polymorphic
   bases and virtual inheritance are not yet implemented (pointer/reference
-  `dynamic_cast` and `typeid` work).
+  `dynamic_cast`, `typeid` and the contextual `std::type_info` API work).
 - **`new` / `delete`** (`tools/ncc_cpp_new_gate.sh`): scalar `new T`,
   array `new T[n]`, value-initialised `new T(init)` and `new T`
   for struct/class types, plus `delete` and `delete[]`; lowered to the
@@ -730,8 +749,8 @@ order for the rest of the P1 C++17 track.
 
 ## Next slices (in order)
 
-1. **Class semantics**: polymorphic/virtual multiple inheritance, full RTTI
-   (`std::type_info` API), remaining operator-overload forms (joint
+1. **Class semantics**: polymorphic/virtual multiple inheritance,
+   `std::bad_typeid`/exceptions, remaining operator-overload forms (joint
    member/free overload ranking, multi-word/class operands, right-class
    logical overloads, compound/postfix derived-to-base references),
    conversion-ranking edge cases, and temporary-cleanup edge cases.

@@ -44,6 +44,8 @@
 ; C program memory is byte-addressed: 4 payload bytes per NaN word.
 .equ C_RODATA   500000       ; string literals and const data
 .equ C_ROEND    1000000
+.equ C_TINFO    990000       ; type_info name pointer table (1024 x 4 bytes)
+.equ C_TINFO_MAX 1024
 .equ C_GLOB     1000000      ; globals and static locals
 .equ C_GLOBEND  1500000
 .equ C_HEAP     8100000      ; growable malloc arena (base)
@@ -361,6 +363,7 @@
 .equ T_BOOL     12
 .equ T_LONGLONG 13
 .equ T_ULONGLONG 14
+.equ T_TYPEINFO 15
 
 ; load/store size codes
 .equ SZ_8S      0
@@ -1595,6 +1598,12 @@
 .equ W_OP_PTY       0xF0A04  ; selected member operator parameter type
 .equ W_OP_PKIND     0xF0A05  ; selected member operator arg kind (1 value/2 ref)
 .equ W_OP_POFF      0xF0A06  ; selected member operator reference base offset
+.equ W_TI_SRC       0xF0A10  ; type_info string copy source byte ptr
+.equ W_TI_LEN       0xF0A11  ; type_info string copy length
+.equ W_TI_DST       0xF0A12  ; type_info string copy destination byte ptr
+.equ W_TI_I         0xF0A13  ; type_info string copy index
+.equ W_TI_TIDX      0xF0A14  ; type_info table build type-id index
+.equ W_TI_TMP       0xF0A15  ; type_info materialized frame temp offset
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -2624,6 +2633,7 @@ CALL @ncc_bind_mem
 CALL @iso_register_all
 CALL @ncc_np_init
 CALL @p_tu
+CALL @tinfo_build_table
 CALL @gd_zero_guards
 CALL @sym_find_main
 ADD r2,r1,r0
@@ -3074,6 +3084,14 @@ MOVI r5,1
 MOVI r6,0
 CALL @ty_set
 MOVI r1,9
+MOVI r2,#TY_INT
+MOVI r3,4
+MOVI r4,4
+MOVI r5,0
+MOVI r6,0
+CALL @ty_set
+; 15 std::type_info token (modeled as a four-byte integer token)
+MOVI r1,15
 MOVI r2,#TY_INT
 MOVI r3,4
 MOVI r4,4
@@ -6940,9 +6958,122 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; std_type_info_ahead: current token ident "std" -> r1=1 when the next two
+; tokens are "::" "type_info" (current token/lookahead state unchanged).
+std_type_info_ahead:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; local -1 holds the result
+LA r2,@ncc_s_std
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @stia_no
+CALL @p_lex_save
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @stia_restore_no
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @stia_restore_no
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @stia_restore_no
+LA r2,@ncc_s_type_info
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @stia_restore_no
+CALL @p_lex_restore
+MOVI r1,1
+ST r1,r14,-1
+JMP @stia_d
+stia_restore_no:
+CALL @p_lex_restore
+stia_no:
+ST r0,r14,-1
+stia_d:
+LD r1,r14,-1
+ADDI r14,r14,-1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; peek_std_type_info: current token is a prefix and lookahead W_TKB is "std";
+; r1=1 when the lookahead tokens are std :: type_info. Parser state unchanged.
+peek_std_type_info:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+CALL @p_lex_save
+CALL @p_adv
+; current token should now be the lookahead identifier "std"
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @psti_no
+LA r2,@ncc_s_std
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @psti_no
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @psti_no
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @psti_no
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @psti_no
+LA r2,@ncc_s_type_info
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @psti_no
+MOVI r1,1
+ST r1,r14,-1
+JMP @psti_restore
+psti_no:
+ST r0,r14,-1
+psti_restore:
+CALL @p_lex_restore
+LD r1,r14,-1
+ADDI r14,r14,-1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 p_is_type:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pit_norm
+LA r2,@ncc_s_std
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pit_norm
+CALL @std_type_info_ahead
+CMP r1,r0
+JMP[NE] @pit_d
+pit_norm:
 LA r1,#W_TKA
-JMP @p_tok_is_type
+CALL @p_tok_is_type
+pit_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
 
 p_tok_is_type:
 ST r15,r14,0
@@ -7332,6 +7463,42 @@ pts_skip:
 CALL @p_adv
 JMP @pts_l
 pts_ident:
+; contextual std::type_info type name
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pts_ident_norm
+LA r2,@ncc_s_std
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pts_ident_norm
+CALL @p_lex_save
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pts_ti_restore
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pts_ti_restore
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pts_ti_restore
+LA r2,@ncc_s_type_info
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pts_ti_restore
+CALL @p_adv
+MOVI r1,#T_TYPEINFO
+ST r1,r0,#W_TY_ID
+LD r1,r0,#W_TY_ID
+JMP @pts_ret
+pts_ti_restore:
+CALL @p_lex_restore
+pts_ident_norm:
 LD r1,r0,#W_TSEEN
 CMP r1,r0
 JMP[NE] @pts_choose
@@ -12618,6 +12785,46 @@ ncc_s_explicit:
 .str "explicit"
 ncc_s_std:
 .str "std"
+ncc_s_type_info:
+.str "type_info"
+ncc_s_name:
+.str "name"
+ncc_s_before:
+.str "before"
+ncc_s_hash_code:
+.str "hash_code"
+ncc_tn_void:
+.str "void"
+ncc_tn_char:
+.str "char"
+ncc_tn_uchar:
+.str "unsigned char"
+ncc_tn_short:
+.str "short"
+ncc_tn_ushort:
+.str "unsigned short"
+ncc_tn_int:
+.str "int"
+ncc_tn_uint:
+.str "unsigned int"
+ncc_tn_long:
+.str "long"
+ncc_tn_ulong:
+.str "unsigned long"
+ncc_tn_float:
+.str "float"
+ncc_tn_double:
+.str "double"
+ncc_tn_bool:
+.str "bool"
+ncc_tn_ll:
+.str "long long"
+ncc_tn_ull:
+.str "unsigned long long"
+ncc_tn_tinfo:
+.str "std::type_info"
+ncc_tn_unnamed:
+.str "<unnamed>"
 ncc_s_move:
 .str "move"
 ncc_s_forward:
@@ -12724,6 +12931,273 @@ STB r0,r2,0
 ADD r2,r2,r13
 ST r2,r0,#W_STRP
 LD r1,r0,#R_T0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; tinfo_add_bytes: r1=byte src ptr, r2=len -> r1=byte dest ptr in C_RODATA
+; copy len bytes and append NUL, advancing W_STRP.
+tinfo_add_bytes:
+ST r1,r0,#W_TI_SRC
+ST r2,r0,#W_TI_LEN
+LD r3,r0,#W_STRP
+ST r3,r0,#W_TI_DST
+ADD r4,r3,r2
+ADD r4,r4,r13
+LA r5,#C_TINFO
+CMP r4,r5
+JMP[LT] @tiab_room
+MOVI r1,4
+JMP @ncc_err
+tiab_room:
+ST r0,r0,#W_TI_I
+tiab_l:
+LD r1,r0,#W_TI_I
+LD r2,r0,#W_TI_LEN
+CMP r1,r2
+JMP[GE] @tiab_done
+LD r3,r0,#W_TI_SRC
+ADD r3,r3,r1
+LDB r4,r3,0
+LD r5,r0,#W_TI_DST
+ADD r5,r5,r1
+STB r4,r5,0
+ADD r1,r1,r13
+ST r1,r0,#W_TI_I
+JMP @tiab_l
+tiab_done:
+LD r1,r0,#W_TI_DST
+LD r2,r0,#W_TI_LEN
+ADD r2,r1,r2
+STB r0,r2,0
+ADD r2,r2,r13
+ST r2,r0,#W_STRP
+LD r1,r0,#W_TI_DST
+RET
+
+; tinfo_add_cstr: r1=byte ptr to NUL-terminated packed string -> r1=dest ptr
+tinfo_add_cstr:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_TI_SRC
+MOVI r2,0
+tiac_l:
+LD r1,r0,#W_TI_SRC
+ADD r1,r1,r2
+LDB r3,r1,0
+CMP r3,r0
+JMP[EQ] @tiac_done
+ADD r2,r2,r13
+JMP @tiac_l
+tiac_done:
+LD r1,r0,#W_TI_SRC
+CALL @tinfo_add_bytes
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; tinfo_builtin_name: r1=type id -> r1=byte ptr to packed name or 0
+tinfo_builtin_name:
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @tibn_2
+LA r1,@ncc_tn_void
+JMP @tibn_shift
+tibn_2:
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @tibn_3
+LA r1,@ncc_tn_char
+JMP @tibn_shift
+tibn_3:
+MOVI r2,3
+CMP r1,r2
+JMP[NE] @tibn_4
+LA r1,@ncc_tn_uchar
+JMP @tibn_shift
+tibn_4:
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @tibn_5
+LA r1,@ncc_tn_short
+JMP @tibn_shift
+tibn_5:
+MOVI r2,5
+CMP r1,r2
+JMP[NE] @tibn_6
+LA r1,@ncc_tn_ushort
+JMP @tibn_shift
+tibn_6:
+MOVI r2,6
+CMP r1,r2
+JMP[NE] @tibn_7
+LA r1,@ncc_tn_int
+JMP @tibn_shift
+tibn_7:
+MOVI r2,7
+CMP r1,r2
+JMP[NE] @tibn_8
+LA r1,@ncc_tn_uint
+JMP @tibn_shift
+tibn_8:
+MOVI r2,8
+CMP r1,r2
+JMP[NE] @tibn_9
+LA r1,@ncc_tn_long
+JMP @tibn_shift
+tibn_9:
+MOVI r2,9
+CMP r1,r2
+JMP[NE] @tibn_10
+LA r1,@ncc_tn_ulong
+JMP @tibn_shift
+tibn_10:
+MOVI r2,10
+CMP r1,r2
+JMP[NE] @tibn_11
+LA r1,@ncc_tn_float
+JMP @tibn_shift
+tibn_11:
+MOVI r2,11
+CMP r1,r2
+JMP[NE] @tibn_12
+LA r1,@ncc_tn_double
+JMP @tibn_shift
+tibn_12:
+MOVI r2,12
+CMP r1,r2
+JMP[NE] @tibn_13
+LA r1,@ncc_tn_bool
+JMP @tibn_shift
+tibn_13:
+MOVI r2,13
+CMP r1,r2
+JMP[NE] @tibn_14
+LA r1,@ncc_tn_ll
+JMP @tibn_shift
+tibn_14:
+MOVI r2,14
+CMP r1,r2
+JMP[NE] @tibn_15
+LA r1,@ncc_tn_ull
+JMP @tibn_shift
+tibn_15:
+MOVI r2,15
+CMP r1,r2
+JMP[NE] @tibn_none
+LA r1,@ncc_tn_tinfo
+JMP @tibn_shift
+tibn_none:
+MOVI r1,0
+RET
+tibn_shift:
+SHL r1,r1,2
+RET
+
+; tinfo_store_entry: r1=type id, r2=32-bit string byte address
+tinfo_store_entry:
+SHL r1,r1,2
+LA r3,#C_TINFO
+ADD r1,r3,r1
+MOVI r3,255
+BOOL.8 r4,r2,r3
+STB r4,r1,0
+SHR r2,r2,8
+ADDI r1,r1,1
+BOOL.8 r4,r2,r3
+STB r4,r1,0
+SHR r2,r2,8
+ADDI r1,r1,1
+BOOL.8 r4,r2,r3
+STB r4,r1,0
+SHR r2,r2,8
+ADDI r1,r1,1
+BOOL.8 r4,r2,r3
+STB r4,r1,0
+RET
+
+; tinfo_build_table: populate C_TINFO with name string pointers for all types
+tinfo_build_table:
+ST r15,r14,0
+ADD r14,r14,r13
+; empty slot 0 uses <unnamed>
+LA r1,@ncc_tn_unnamed
+SHL r1,r1,2
+CALL @tinfo_add_cstr
+ST r1,r0,#W_TI_DST
+MOVI r1,0
+LD r2,r0,#W_TI_DST
+CALL @tinfo_store_entry
+MOVI r1,1
+ST r1,r0,#W_TI_TIDX
+tibt_l:
+LD r1,r0,#W_TI_TIDX
+LD r2,r0,#W_TYPEN
+CMP r1,r2
+JMP[GE] @tibt_done
+LD r2,r0,#C_TINFO_MAX
+CMP r1,r2
+JMP[GE] @tibt_done
+; builtin name first
+LD r1,r0,#W_TI_TIDX
+MOVI r2,16
+CMP r1,r2
+JMP[GE] @tibt_class
+LD r1,r0,#W_TI_TIDX
+CALL @tinfo_builtin_name
+CMP r1,r0
+JMP[EQ] @tibt_unnamed
+CALL @tinfo_add_cstr
+ST r1,r0,#W_TI_DST
+JMP @tibt_store
+tibt_class:
+; scan SK_TYPE symbols for a name tagging this type id
+MOVI r1,0
+ST r1,r0,#W_TI_SRC
+tibt_scan:
+LD r1,r0,#W_TI_SRC
+LD r2,r0,#W_SYMUSED
+CMP r1,r2
+JMP[GE] @tibt_unnamed
+SHL r3,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r4,r3
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_TYPE
+CMP r4,r5
+JMP[NE] @tibt_scan_next
+LD r4,r3,#SY_TYPE
+LD r5,r0,#W_TI_TIDX
+CMP r4,r5
+JMP[NE] @tibt_scan_next
+; byte ptr = (NCC_NAME + SY_NAME) << 2, len = SY_LEN
+LD r1,r3,#SY_NAME
+LA r2,#NCC_NAME
+ADD r1,r2,r1
+SHL r1,r1,2
+LD r2,r3,#SY_LEN
+CALL @tinfo_add_bytes
+ST r1,r0,#W_TI_DST
+JMP @tibt_store
+tibt_scan_next:
+LD r1,r0,#W_TI_SRC
+ADD r1,r1,r13
+ST r1,r0,#W_TI_SRC
+JMP @tibt_scan
+tibt_unnamed:
+LA r1,@ncc_tn_unnamed
+SHL r1,r1,2
+CALL @tinfo_add_cstr
+ST r1,r0,#W_TI_DST
+tibt_store:
+LD r1,r0,#W_TI_TIDX
+LD r2,r0,#W_TI_DST
+CALL @tinfo_store_entry
+LD r1,r0,#W_TI_TIDX
+ADD r1,r1,r13
+ST r1,r0,#W_TI_TIDX
+JMP @tibt_l
+tibt_done:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -14778,6 +15252,42 @@ ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
 JMP @pp_done
 
+; ptid_finish: token on top of eval stack -> materialize it in a frame temp
+; and expose an lvalue address (inside functions) so type_info values behave
+; like const type_info lvalues; sets W_ETYPE/W_LTYPE=T_TYPEINFO and W_LVAL.
+ptid_finish:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[EQ] @ptf_rvalue
+CALL @arr_temp
+ST r1,r0,#W_TI_TMP
+CALL @px_addr_l
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+LD r1,r0,#W_TI_TMP
+CALL @px_addr_l
+MOVI r1,#T_TYPEINFO
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+MOVI r1,1
+ST r1,r0,#W_LVAL
+JMP @ptf_val
+ptf_rvalue:
+MOVI r1,#T_TYPEINFO
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ST r0,r0,#W_LVAL
+ptf_val:
+ST r0,r0,#W_RVAL
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; pp_typeid: contextual typeid(Type) / typeid(expr) operator.  Produces an
 ; internal comparable type-token integer; polymorphic class lvalues load the
 ; dynamic class type id from the object vtable id via I_TYPEID.
@@ -14808,9 +15318,7 @@ CALL @p_expect_p
 LA r1,#I_PUSH
 LD r2,r0,#W_TI_TYPE
 CALL @ir_emit
-MOVI r1,#T_INT
-ST r1,r0,#W_ETYPE
-ST r0,r0,#W_LVAL
+CALL @ptid_finish
 JMP @pp_done
 ptid_try_expr:
 LA r1,#NCC_TIDSAVE
@@ -14851,9 +15359,7 @@ ST r2,r0,#W_TI_VOFF
 LA r1,#I_TYPEID
 LD r2,r0,#W_TI_VOFF
 CALL @ir_emit
-MOVI r1,#T_INT
-ST r1,r0,#W_ETYPE
-ST r0,r0,#W_LVAL
+CALL @ptid_finish
 JMP @ptid_close
 ptid_static:
 ; Non-polymorphic operand: rewind the emitted IR, discarding evaluation.
@@ -14865,9 +15371,7 @@ ST r1,r0,#W_IRPC
 LA r1,#I_PUSH
 LD r2,r0,#W_TI_TYPE
 CALL @ir_emit
-MOVI r1,#T_INT
-ST r1,r0,#W_ETYPE
-ST r0,r0,#W_LVAL
+CALL @ptid_finish
 ptid_close:
 MOVI r1,#P_RPAREN
 MOVI r2,10
@@ -15070,7 +15574,11 @@ CALL @p_peek
 LA r1,#W_TKB
 CALL @p_tok_is_type
 CMP r1,r0
+JMP[NE] @pp_paren_is_type
+CALL @peek_std_type_info
+CMP r1,r0
 JMP[EQ] @pp_paren_expr
+pp_paren_is_type:
 CALL @p_adv
 CALL @p_cast_type
 ST r1,r0,#W_CASTTYPE
@@ -15448,6 +15956,11 @@ pxf_dot:
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pxf_dot_ok
+; type_info rvalue results support member calls (.name/before/hash_code)
+LD r1,r0,#W_LTYPE
+MOVI r2,#T_TYPEINFO
+CMP r1,r2
+JMP[EQ] @pxf_dot_ok
 MOVI r1,34
 CALL @p_err
 pxf_dot_ok:
@@ -15556,7 +16069,104 @@ JMP @pxf_loop
 pxf_memptr_bad:
 MOVI r1,68
 CALL @p_err
+pxf_ti_meth:
+; materialize type_info token value if the receiver is an lvalue
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[EQ] @ptm_val_ready
+LD r1,r0,#W_LTYPE
+CALL @px_emit_load
+MOVI r1,#T_TYPEINFO
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+ptm_val_ready:
+LA r2,@ncc_s_name
+CALL @tok_is_str
+CMP r1,r0
+JMP[NE] @ptm_name
+LA r2,@ncc_s_before
+CALL @tok_is_str
+CMP r1,r0
+JMP[NE] @ptm_before
+LA r2,@ncc_s_hash_code
+CALL @tok_is_str
+CMP r1,r0
+JMP[NE] @ptm_hash
+MOVI r1,72
+CALL @p_err
+ptm_name:
+CALL @p_adv
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+; pointer = ((typeinfo_token * 4) + C_TINFO) loaded as 32-bit, high zero
+LA r1,#I_PUSH
+MOVI r2,4
+CALL @ir_emit
+LA r1,#I_MUL
+CALL @ir_op
+LA r1,#I_PUSH
+LA r2,#C_TINFO
+CALL @ir_emit
+LA r1,#I_ADD
+CALL @ir_op
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+MOVI r1,#T_CHAR
+CALL @ty_ptr
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ST r0,r0,#W_LVAL
+MOVI r1,1
+ST r1,r0,#W_RVAL
+JMP @pxf_loop
+ptm_before:
+CALL @p_adv
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+CALL @p_assign
+CALL @p_emit_rv
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LA r1,#I_LT
+CALL @ir_op
+MOVI r1,#T_INT
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ST r0,r0,#W_LVAL
+MOVI r1,1
+ST r1,r0,#W_RVAL
+JMP @pxf_loop
+ptm_hash:
+CALL @p_adv
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+MOVI r1,#T_UINT
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ST r0,r0,#W_LVAL
+MOVI r1,1
+ST r1,r0,#W_RVAL
+JMP @pxf_loop
+
 pxf_dot_meth:
+LD r1,r0,#W_LTYPE
+MOVI r2,#T_TYPEINFO
+CMP r1,r2
+JMP[EQ] @pxf_ti_meth
 CALL @expr_is_rvalue
 ST r1,r0,#W_RV_SAVE
 CALL @pxf_meth_dot
@@ -25213,7 +25823,11 @@ CALL @p_peek
 LA r1,#W_TKB
 CALL @p_tok_is_type
 CMP r1,r0
+JMP[NE] @pu_sz_paren_type
+CALL @peek_std_type_info
+CMP r1,r0
 JMP[EQ] @pu_sz_paren_name
+pu_sz_paren_type:
 CALL @p_adv
 CALL @p_typespec
 CALL @p_ptr_suffix
@@ -29027,7 +29641,12 @@ CMP r1,r2
 JMP[EQ] @pst_label
 MOVI r2,#P_COLONCOLON
 CMP r1,r2
-JMP[EQ] @pst_expr
+JMP[NE] @pst_typeck
+; allow std::type_info local declarations, otherwise expression (std::move)
+CALL @std_type_info_ahead
+CMP r1,r0
+JMP[NE] @pst_decl
+JMP @pst_expr
 pst_typeck:
 CALL @p_is_type
 CMP r1,r0
