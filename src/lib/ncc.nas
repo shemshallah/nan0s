@@ -17708,8 +17708,9 @@ RET
 
 ; ---- typed constructor overload resolution --------------------------
 ; ty_match_score: r1=arg type, r2=param type -> r1=score (higher is
-; better: 100 exact, 50 same-ABI family conversion, 40 scalar standard
-; conversion, -1 incompatible).  No conversion IR is emitted here.
+; better: 100 exact, 50 same-ABI family conversion, 45 scalar promotion,
+; 40 scalar standard conversion, 35 scalar narrowing conversion, -1
+; incompatible).  No conversion IR is emitted here.
 ty_match_score:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -17814,7 +17815,7 @@ ST r1,r0,#W_CTL_AK
 LD r1,r0,#W_CTL_PAR
 CALL @ty_kind
 ST r1,r0,#W_CTL_PK
-; one-word integer family conversions
+; one-word integer family conversions (same/narrowing rank)
 LD r1,r0,#W_CTL_PK
 MOVI r2,#TY_INT
 CMP r1,r2
@@ -17825,14 +17826,18 @@ CMP r1,r2
 JMP[NE] @tms_pk_notint
 LD r1,r0,#W_CTL_ARG
 CALL @ty_size
+ST r1,r0,#W_CTL_TMP
 MOVI r2,4
-CMP r1,r2
+CMPS r1,r2
 JMP[GT] @tms_pk_notint
 LD r1,r0,#W_CTL_PAR
 CALL @ty_size
 MOVI r2,4
-CMP r1,r2
+CMPS r1,r2
 JMP[GT] @tms_pk_notint
+LD r2,r0,#W_CTL_TMP
+CMPS r1,r2
+JMP[LT] @tms_conv35
 JMP @tms_conv50
 tms_pk_notint:
 ; pointer to pointer (same 64-bit pair ABI)
@@ -17872,7 +17877,8 @@ CALL @class_derives_from
 CMP r1,r0
 JMP[NE] @tms_conv50
 tms_scalar_arith:
-; scalar arithmetic standard conversions (integer/floating/bool/enum)
+; scalar arithmetic conversions: promotions outrank standard conversions,
+; narrowing falls below them
 LD r1,r0,#W_CTL_PK
 CALL @kind_is_arith
 CMP r1,r0
@@ -17881,6 +17887,61 @@ LD r1,r0,#W_CTL_AK
 CALL @kind_is_arith
 CMP r1,r0
 JMP[EQ] @tms_try_user
+; floating-point promotion float -> double
+LD r1,r0,#W_CTL_PK
+MOVI r2,#TY_DOUBLE
+CMP r1,r2
+JMP[NE] @tms_prom_int
+LD r1,r0,#W_CTL_AK
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[EQ] @tms_conv45
+tms_prom_int:
+; integral promotions bool/enum -> int
+LD r1,r0,#W_CTL_PK
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[NE] @tms_narrow_chk
+LD r1,r0,#W_CTL_AK
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @tms_conv45
+MOVI r2,#TY_ENUM
+CMP r1,r2
+JMP[EQ] @tms_conv45
+tms_narrow_chk:
+; floating -> integer is narrowing
+LD r1,r0,#W_CTL_AK
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[EQ] @tms_narrow_fi
+MOVI r2,#TY_DOUBLE
+CMP r1,r2
+JMP[NE] @tms_narrow_size
+tms_narrow_fi:
+LD r1,r0,#W_CTL_PK
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @tms_conv35
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @tms_conv35
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @tms_conv35
+MOVI r2,#TY_ENUM
+CMP r1,r2
+JMP[EQ] @tms_conv35
+tms_narrow_size:
+; wider source object to smaller target object is narrowing
+LD r1,r0,#W_CTL_ARG
+CALL @ty_size
+ST r1,r0,#W_CTL_TMP
+LD r1,r0,#W_CTL_PAR
+CALL @ty_size
+LD r2,r0,#W_CTL_TMP
+CMPS r1,r2
+JMP[LT] @tms_conv35
 JMP @tms_conv40
 tms_try_user:
 ; only one user-defined conversion per implicit conversion sequence
@@ -17914,8 +17975,14 @@ JMP @tms_d
 tms_conv50:
 MOVI r1,50
 JMP @tms_d
+tms_conv45:
+MOVI r1,45
+JMP @tms_d
 tms_conv40:
 MOVI r1,40
+JMP @tms_d
+tms_conv35:
+MOVI r1,35
 JMP @tms_d
 tms_one:
 MOVI r1,40
@@ -18105,13 +18172,25 @@ JMP[EQ] @tcqm_30
 MOVI r2,50
 CMP r1,r2
 JMP[EQ] @tcqm_20
-MOVI r1,10
+MOVI r2,45
+CMP r1,r2
+JMP[EQ] @tcqm_15
+MOVI r2,40
+CMP r1,r2
+JMP[EQ] @tcqm_10
+MOVI r1,5
 RET
 tcqm_30:
 MOVI r1,30
 RET
 tcqm_20:
 MOVI r1,20
+RET
+tcqm_15:
+MOVI r1,15
+RET
+tcqm_10:
+MOVI r1,10
 RET
 
 ; ty_convctor_score: r1=argument type, r2=target class type -> 20 when the

@@ -2357,6 +2357,15 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       global guards independently across recursive invocations; limits: 32
       frame temporary sites per function; gated by `ncc_cpp_temprec_gate`
       (native x86-64).
+- [x] C++ scalar promotion/narrowing conversion sub-ranks: `ty_match_score`
+      adds scalar promotion rank 45 (`bool`/enum -> `int`, `float` ->
+      `double`), keeps standard scalar conversions at 40, and ranks
+      narrowing conversions at 35 (floating -> integer, wider source to
+      smaller target, narrow integer targets in the one-word integer family;
+      same-width family stays 50); `tcqs_map` maps promotion results to 15
+      and narrowing results to 5 alongside 30/20/10; `ncc_cpp_optwoword_n1`
+      updated to a double -> int/long long narrowing tie; gated by
+      `ncc_cpp_convpromo_gate` (native x86-64 positive + !C0061 negative).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2591,7 +2600,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (additive scoring, inherited base ambiguity),
-      conversion-ranking edge cases (scalar promotion/narrowing sub-ranks),
+      remaining conversion-ranking edge cases,
       full built-in-vs-overloaded candidate ranking, operator
       conversion-operator ranking/combinations, conversion-ranking edge cases,
       temporary-cleanup edge cases, templates, STL subset and the conformance

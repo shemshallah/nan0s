@@ -766,6 +766,22 @@ order for the rest of the P1 C++17 track.
   distinct temporary sites per function use frame guards (pool exhaustion
   reports `!C0047`); the positive case also runs on native x86-64.
 
+- **Scalar promotion and narrowing sub-ranks**
+  (`tools/ncc_cpp_convpromo_gate.sh`): `ty_match_score` now distinguishes
+  scalar promotions (45: `bool`/enum -> `int`, `float` -> `double`), scalar
+  standard conversions (40), and narrowing conversions (35: floating ->
+  integer, wider source to smaller target, and narrow integer targets in the
+  one-word integer family while same-width family conversions remain 50).
+  `tcqs_map` maps promotion conversion-operator results to 15 and narrowing
+  results to 5 between the existing 30/20/10 user ranks.  Covers bool
+  promotion over scalar conversions, `float` arguments selecting a `double`
+  overload over `int`/`long long` (and narrowing `long long` -> `double`
+  over `long long` -> `int`), conversion-operator `float` results preferring
+  a `double` parameter over `long long`, and `double` -> `int`/`long long`
+  narrowing ties reporting `!C0061`.  Limits: user-defined conversion
+  combinations and built-in-vs-overloaded ranking remain; the existing
+  ambiguous-operator gate uses a double -> int/long long narrowing tie.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank
