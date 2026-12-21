@@ -2323,3 +2323,57 @@ Proof.
 Qed.
 
 Print Assumptions ScanG_search_row_runN.
+
+(** ** Scan-step post-state *)
+
+Definition BodyPostN (tn : nat) (L X : LPState) : Prop :=
+  lp_pc X = 32 /\
+  lp_halted X = false /\
+  List.length (lp_reg X) = 16 /\
+  CodeOKmN tn (lp_mem X) /\
+  lget_regN (lp_reg X) 11 = lget_regN (lp_reg L) 11 /\
+  lget_regN (lp_reg X) 13 = N.of_nat 1 /\
+  lget_regN (lp_reg X) 0 = 0%N /\
+  lget_regN (lp_reg X) 15 = N.of_nat 32.
+
+Lemma W7_body_postN :
+  forall tn L X j nh,
+    WriteInvN tn X j nh ->
+    lget_regN (lp_reg X) 11 = lget_regN (lp_reg L) 11 ->
+    lget_regN (lp_reg X) 13 = N.of_nat 1 ->
+    BodyPostN tn L (W7N tn X).
+Proof.
+  intros tn L X j nh HW H11 H13. unfold BodyPostN.
+  split; [apply (W7_pcN tn X j nh HW)|].
+  split; [apply (W7_haltedN tn X j nh HW)|].
+  split; [apply (W7_lenN tn X j nh HW)|].
+  split; [apply (W7_codeN tn X j nh HW)|].
+  split.
+  - rewrite (W7_regN11N tn X). exact H11.
+  - split.
+    + rewrite (W7_regN13N tn X). exact H13.
+    + split.
+      * apply (W7_reg0N tn X j nh HW).
+      * apply (W7_reg15N tn X j nh HW).
+Qed.
+
+Lemma WH3_body_postN :
+  forall tn L X j nh,
+    WriteInvN tn X j nh ->
+    lget_regN (lp_reg X) 11 = lget_regN (lp_reg L) 11 ->
+    lget_regN (lp_reg X) 13 = N.of_nat 1 ->
+    BodyPostN tn L (WH3N tn X).
+Proof.
+  intros tn L X j nh HW H11 H13. unfold BodyPostN.
+  split; [apply (WH3_pcN tn X j nh HW)|].
+  split; [apply (WH3_haltedN tn X j nh HW)|].
+  split; [apply (WH3_lenN tn X j nh HW)|].
+  split; [apply (WH3_codeN tn X j nh HW)|].
+  split.
+  - rewrite (WH3_regN11N tn X). exact H11.
+  - split.
+    + rewrite (WH3_regN13N tn X). exact H13.
+    + split.
+      * apply (WH3_regN0N tn X j nh HW).
+      * apply (WH3_regN15N tn X j nh HW).
+Qed.

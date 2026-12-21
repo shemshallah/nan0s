@@ -446,3 +446,7 @@ Proof. reflexivity. Qed.
 Lemma lp_execN_ret_mem :
   forall tn L, lp_mem (lp_execN tn L pRET) = lp_mem L.
 Proof. reflexivity. Qed.
+
+Lemma lp_execN_ret_regN :
+  forall tn L i, lget_regN (lp_reg (lp_execN tn L pRET)) i = lget_regN (lp_reg L) i.
+Proof. reflexivity. Qed.
