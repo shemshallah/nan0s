@@ -1882,3 +1882,179 @@ Proof.
 Qed.
 
 Print Assumptions SG3_ActionInvN.
+
+(** ** Action prelude and move composition at N *)
+
+Lemma ScanG_action_prelude_runN :
+  forall tn L st s j r7 r9 head,
+    ScanGInvN tn L j -> PreludeFrameInvN tn L head ->
+    j / 8 = st -> j mod 8 = s ->
+    lp_runN tn 16 (ScanG L st s j r7 r9) = A6N tn (SG3N tn L st s j r7 r9).
+Proof.
+  intros tn L st s j r7 r9 head H HF Hmatch Hsym.
+  change (lp_runN tn (10 + 6) (ScanG L st s j r7 r9) =
+    A6N tn (SG3N tn L st s j r7 r9)).
+  rewrite (lp_run_addN tn 10 6 (ScanG L st s j r7 r9)).
+  2: { rewrite (SG_run_tenN tn L st s j r7 r9 H Hmatch).
+       exact (SG3_haltedN tn L st s j r7 r9). }
+  rewrite (SG_run_tenN tn L st s j r7 r9 H Hmatch).
+  apply (action_prelude_runN tn (SG3N tn L st s j r7 r9) j head
+    (SG3_ActionInvN tn L st s j r7 r9 head H HF Hmatch Hsym)).
+Qed.
+
+Lemma SG3_linkN :
+  forall tn L st s j r7 r9 head,
+    ScanGInvN tn L j -> PreludeFrameInvN tn L head ->
+    lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 15 = N.of_nat 32.
+Proof.
+  intros. rewrite (SG3_regN_of_LN tn L st s j r7 r9 15 H
+    ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+  apply (proj1 (proj2 (proj2 (proj2 HF)))).
+Qed.
+
+Lemma SG_WriteInv_move0N :
+  forall tn L st s j r7 r9 head,
+    ScanGInvN tn L j -> PreludeFrameInvN tn L head -> tn < 2 ^ 32 ->
+    j / 8 = st -> j mod 8 = s ->
+    0 < head -> nth 3 (nth j fixture_table []) 0 = 0 ->
+    WriteInvN tn (DL2N tn (SG3N tn L st s j r7 r9)) j (head - 1).
+Proof.
+  intros tn L st s j r7 r9 head H HF Htn Hmatch Hsym Hpos Hmove.
+  assert (HA : ActionInvN tn (SG3N tn L st s j r7 r9) j head)
+    by (apply (SG3_ActionInvN tn L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hlink : lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 15 = N.of_nat 32)
+    by (apply (SG3_linkN tn L st s j r7 r9 head H HF)).
+  destruct (action_move0_runN tn (SG3N tn L st s j r7 r9) j head HA Htn Hpos Hmove)
+    as [Hrun [Hpc [Hhalt [Hr2 Hr7]]]].
+  refine {| win_pc := Hpc; win_halted := Hhalt;
+    win_len := DL2_lenN tn (SG3N tn L st s j r7 r9) j head HA;
+    win_wf := _; win_code := DL2_codeN tn (SG3N tn L st s j r7 r9) j head HA;
+    win_table := DL2_tableN tn (SG3N tn L st s j r7 r9) j head HA;
+    win_reg2 := Hr2; win_reg7 := Hr7; win_reg15 := _; win_reg0 := _;
+    win_j := SGIN_j tn L j H |}.
+  - rewrite (DL2_memN tn (SG3N tn L st s j r7 r9)).
+    apply (A6_wfN tn (SG3N tn L st s j r7 r9) j head HA).
+  - rewrite (DL2_regN15_genN tn (SG3N tn L st s j r7 r9)). exact Hlink.
+  - rewrite (DL2_regN0_genN tn (SG3N tn L st s j r7 r9)).
+    apply (AIN_reg0 tn (SG3N tn L st s j r7 r9) j head HA).
+Qed.
+
+Lemma SG_WriteInv_move1N :
+  forall tn L st s j r7 r9 head,
+    ScanGInvN tn L j -> PreludeFrameInvN tn L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    WriteInvN tn (DMN tn (SG3N tn L st s j r7 r9)) j head.
+Proof.
+  intros tn L st s j r7 r9 head H HF Hmatch Hsym Hmove.
+  assert (HA : ActionInvN tn (SG3N tn L st s j r7 r9) j head)
+    by (apply (SG3_ActionInvN tn L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hlink : lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 15 = N.of_nat 32)
+    by (apply (SG3_linkN tn L st s j r7 r9 head H HF)).
+  destruct (action_move1_runN tn (SG3N tn L st s j r7 r9) j head HA Hmove)
+    as [Hrun [Hpc [Hhalt [Hr2 Hr7]]]].
+  refine {| win_pc := Hpc; win_halted := Hhalt;
+    win_len := DM_lenN tn (SG3N tn L st s j r7 r9) j head HA;
+    win_wf := _; win_code := DM_codeN tn (SG3N tn L st s j r7 r9) j head HA;
+    win_table := DM_tableN tn (SG3N tn L st s j r7 r9) j head HA;
+    win_reg2 := Hr2; win_reg7 := Hr7; win_reg15 := _; win_reg0 := _;
+    win_j := SGIN_j tn L j H |}.
+  - rewrite (DM_memN tn (SG3N tn L st s j r7 r9)).
+    apply (A6_wfN tn (SG3N tn L st s j r7 r9) j head HA).
+  - rewrite (DM_regN15_genN tn (SG3N tn L st s j r7 r9)). exact Hlink.
+  - rewrite (DM_regN0_genN tn (SG3N tn L st s j r7 r9)).
+    apply (AIN_reg0 tn (SG3N tn L st s j r7 r9) j head HA).
+Qed.
+
+Lemma SG_WriteInv_move2N :
+  forall tn L st s j r7 r9 head,
+    ScanGInvN tn L j -> PreludeFrameInvN tn L head -> tn < 2 ^ 32 ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    WriteInvN tn (DR4N tn (SG3N tn L st s j r7 r9)) j (head + 1).
+Proof.
+  intros tn L st s j r7 r9 head H HF Htn Hmatch Hsym Hmove.
+  assert (HA : ActionInvN tn (SG3N tn L st s j r7 r9) j head)
+    by (apply (SG3_ActionInvN tn L st s j r7 r9 head H HF Hmatch Hsym)).
+  assert (Hlink : lget_regN (lp_reg (SG3N tn L st s j r7 r9)) 15 = N.of_nat 32)
+    by (apply (SG3_linkN tn L st s j r7 r9 head H HF)).
+  destruct (action_move2_runN tn (SG3N tn L st s j r7 r9) j head HA Htn Hmove)
+    as [Hrun [Hpc [Hhalt [Hr2 Hr7]]]].
+  refine {| win_pc := Hpc; win_halted := Hhalt;
+    win_len := DR4_lenN tn (SG3N tn L st s j r7 r9) j head HA;
+    win_wf := _; win_code := DR4_codeN tn (SG3N tn L st s j r7 r9) j head HA;
+    win_table := DR4_tableN tn (SG3N tn L st s j r7 r9) j head HA;
+    win_reg2 := Hr2; win_reg7 := Hr7; win_reg15 := _; win_reg0 := _;
+    win_j := SGIN_j tn L j H |}.
+  - rewrite (DR4_memN tn (SG3N tn L st s j r7 r9)).
+    apply (A6_wfN tn (SG3N tn L st s j r7 r9) j head HA).
+  - rewrite (DR4_regN15_genN tn (SG3N tn L st s j r7 r9)). exact Hlink.
+  - rewrite (DR4_regN0_genN tn (SG3N tn L st s j r7 r9)).
+    apply (AIN_reg0 tn (SG3N tn L st s j r7 r9) j head HA).
+Qed.
+
+Lemma ScanG_move0_runN :
+  forall tn L st s j r7 r9 head,
+    ScanGInvN tn L j -> PreludeFrameInvN tn L head -> tn < 2 ^ 32 ->
+    j / 8 = st -> j mod 8 = s ->
+    0 < head -> nth 3 (nth j fixture_table []) 0 = 0 ->
+    lp_runN tn 18 (ScanG L st s j r7 r9) = DL2N tn (SG3N tn L st s j r7 r9).
+Proof.
+  intros tn L st s j r7 r9 head H HF Htn Hmatch Hsym Hpos Hmove.
+  assert (HA : ActionInvN tn (SG3N tn L st s j r7 r9) j head)
+    by (apply (SG3_ActionInvN tn L st s j r7 r9 head H HF Hmatch Hsym)).
+  destruct (action_move0_runN tn (SG3N tn L st s j r7 r9) j head HA Htn Hpos Hmove)
+    as [Hrun [Hpc [Hhalt [Hr2 Hr7]]]].
+  change (lp_runN tn (16 + 2) (ScanG L st s j r7 r9) =
+    DL2N tn (SG3N tn L st s j r7 r9)).
+  rewrite (lp_run_addN tn 16 2 (ScanG L st s j r7 r9)).
+  2: { rewrite (ScanG_action_prelude_runN tn L st s j r7 r9 head H HF Hmatch Hsym).
+       exact (SG3_haltedN tn L st s j r7 r9). }
+  rewrite (ScanG_action_prelude_runN tn L st s j r7 r9 head H HF Hmatch Hsym).
+  exact Hrun.
+Qed.
+
+Lemma ScanG_move1_runN :
+  forall tn L st s j r7 r9 head,
+    ScanGInvN tn L j -> PreludeFrameInvN tn L head ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 1 ->
+    lp_runN tn 20 (ScanG L st s j r7 r9) = DMN tn (SG3N tn L st s j r7 r9).
+Proof.
+  intros tn L st s j r7 r9 head H HF Hmatch Hsym Hmove.
+  assert (HA : ActionInvN tn (SG3N tn L st s j r7 r9) j head)
+    by (apply (SG3_ActionInvN tn L st s j r7 r9 head H HF Hmatch Hsym)).
+  destruct (action_move1_runN tn (SG3N tn L st s j r7 r9) j head HA Hmove)
+    as [Hrun [Hpc [Hhalt [Hr2 Hr7]]]].
+  change (lp_runN tn (16 + 4) (ScanG L st s j r7 r9) =
+    DMN tn (SG3N tn L st s j r7 r9)).
+  rewrite (lp_run_addN tn 16 4 (ScanG L st s j r7 r9)).
+  2: { rewrite (ScanG_action_prelude_runN tn L st s j r7 r9 head H HF Hmatch Hsym).
+       exact (SG3_haltedN tn L st s j r7 r9). }
+  rewrite (ScanG_action_prelude_runN tn L st s j r7 r9 head H HF Hmatch Hsym).
+  exact Hrun.
+Qed.
+
+Lemma ScanG_move2_runN :
+  forall tn L st s j r7 r9 head,
+    ScanGInvN tn L j -> PreludeFrameInvN tn L head -> tn < 2 ^ 32 ->
+    j / 8 = st -> j mod 8 = s ->
+    nth 3 (nth j fixture_table []) 0 = 2 ->
+    lp_runN tn 20 (ScanG L st s j r7 r9) = DR4N tn (SG3N tn L st s j r7 r9).
+Proof.
+  intros tn L st s j r7 r9 head H HF Htn Hmatch Hsym Hmove.
+  assert (HA : ActionInvN tn (SG3N tn L st s j r7 r9) j head)
+    by (apply (SG3_ActionInvN tn L st s j r7 r9 head H HF Hmatch Hsym)).
+  destruct (action_move2_runN tn (SG3N tn L st s j r7 r9) j head HA Htn Hmove)
+    as [Hrun [Hpc [Hhalt [Hr2 Hr7]]]].
+  change (lp_runN tn (16 + 4) (ScanG L st s j r7 r9) =
+    DR4N tn (SG3N tn L st s j r7 r9)).
+  rewrite (lp_run_addN tn 16 4 (ScanG L st s j r7 r9)).
+  2: { rewrite (ScanG_action_prelude_runN tn L st s j r7 r9 head H HF Hmatch Hsym).
+       exact (SG3_haltedN tn L st s j r7 r9). }
+  rewrite (ScanG_action_prelude_runN tn L st s j r7 r9 head H HF Hmatch Hsym).
+  exact Hrun.
+Qed.
+
+Print Assumptions ScanG_move0_runN.
+Print Assumptions ScanG_move2_runN.
