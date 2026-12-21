@@ -1618,6 +1618,14 @@
 .equ W_OPC_SCN_S    0xF0A28  ; saved W_MT_SCAN around operator argument cast
 .equ W_OPC_LKP_S    0xF0A29  ; saved W_MT_LOOKUP around operator argument cast
 .equ W_OPC_RET_S    0xF0A2A  ; saved W_MT_RET around operator argument cast
+.equ W_PB_LLVAL     0xF0A2B  ; binary fallback saved left operand lvalue state
+.equ W_PB_RLVAL     0xF0A2C  ; binary fallback saved right operand lvalue state
+.equ W_PB_RTMP      0xF0A2D  ; binary fallback right stash temp offset
+.equ W_PB_NOOVL     0xF0A2E  ; built-in scalar compound skips overload lookup
+.equ W_OVL_CTX      0xF0A2F  ; operator overload lookup: apply builtin preference
+.equ W_OFE_ANCH     0xF0A30  ; free-operator candidate has exact class anchor
+.equ W_OFE_P0       0xF0A31  ; free-operator candidate parameter 0 type
+.equ W_OFE_P1       0xF0A32  ; free-operator candidate parameter 1 type
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -2610,6 +2618,8 @@ ST r0,r0,#W_ASG_DEPTH
 ST r0,r0,#W_MT_RVCUR
 ST r0,r0,#W_RVAL
 ST r0,r0,#W_CCQ_DEPTH
+ST r0,r0,#W_PB_NOOVL
+ST r0,r0,#W_OVL_CTX
 ST r0,r0,#W_TMPN
 ST r0,r0,#W_GDST_N
 ST r0,r0,#W_GUARD_N
@@ -15950,6 +15960,7 @@ CALL @p_expect_p
 MOVI r1,#BIN_ADD
 LD r2,r0,#W_IDXPTR
 LD r3,r0,#W_ETYPE
+MOVI r4,0
 CALL @p_binop
 LD r1,r0,#W_IDXTYPE
 ST r1,r0,#W_LTYPE
@@ -17644,6 +17655,10 @@ JMP @tms_fail
 ; class-reference parameter accepting a converted temporary (conversion
 ; operator for class arguments or conversion constructor for scalar args)
 tms_ref_conv:
+; only one user-defined conversion per implicit conversion sequence
+LD r1,r0,#W_CCQ_DEPTH
+CMP r1,r0
+JMP[NE] @tms_fail
 LD r1,r0,#W_CTL_TMP
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
@@ -17732,6 +17747,10 @@ CMP r1,r0
 JMP[EQ] @tms_try_user
 JMP @tms_conv40
 tms_try_user:
+; only one user-defined conversion per implicit conversion sequence
+LD r1,r0,#W_CCQ_DEPTH
+CMP r1,r0
+JMP[NE] @tms_fail
 ; class source argument: rank implicit conversion-operator sequences
 LD r1,r0,#W_CTL_AK
 MOVI r2,#TY_STRUCT
@@ -17807,8 +17826,14 @@ RET
 ty_convop_score:
 ST r15,r14,0
 ADD r14,r14,r13
+; conversion-operator scoring must not nest inside another user conversion
+LD r3,r0,#W_CCQ_DEPTH
+CMP r3,r0
+JMP[NE] @tcqs_none
 ST r1,r0,#W_CVQ_SRC
 ST r2,r0,#W_CVQ_TGT
+MOVI r3,1
+ST r3,r0,#W_CCQ_DEPTH
 MOVI r1,0xFFFF
 SHL r1,r1,16
 ADDI r1,r1,-1
@@ -17912,6 +17937,7 @@ LA r1,#W_TKA
 LA r2,#NCC_CVQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+ST r0,r0,#W_CCQ_DEPTH
 LD r1,r0,#W_CVQ_SYM
 MOVI r2,0xFFFF
 SHL r2,r2,16
@@ -17922,6 +17948,11 @@ LD r1,r0,#W_CVQ_BEST
 JMP @tcqs_d
 tcqs_found:
 LD r1,r0,#W_CVQ_BEST
+JMP @tcqs_d
+tcqs_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
 tcqs_d:
 SUB r14,r14,r13
 LD r15,r14,0
@@ -18617,10 +18648,55 @@ LD r4,r3,#SY_NP
 LD r5,r0,#W_FNC_ARGC
 CMP r4,r5
 JMP[NE] @snc_next
-ST r0,r0,#W_FNC_SCORE
-ST r0,r0,#W_FNC_I
+LD r3,r0,#W_FNC_ENT
 LD r3,r3,#SY_ARG
 ST r3,r0,#W_FNC_PARS
+; operator lookup: if an applicable built-in binary operator exists, reject
+; free candidates without an exact/derived class anchor (avoids mixing two
+; user-defined conversions and hijacking built-in operators)
+LD r1,r0,#W_OVL_CTX
+CMP r1,r0
+JMP[EQ] @snc_score_start
+LD r1,r0,#W_FNC_ARGC
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @snc_score_start
+LD r3,r0,#W_FNC_PARS
+LD r1,r3,1
+ST r1,r0,#W_OFE_P0
+LD r3,r0,#W_FNC_PARS
+LD r1,r3,3
+ST r1,r0,#W_OFE_P1
+LD r1,r0,#W_OFE_P0
+LD r3,r0,#W_FNC_ARGS
+LD r2,r3,0
+CALL @param_arg_class_anchor
+ST r1,r0,#W_OFE_ANCH
+LD r1,r0,#W_OFE_P1
+LD r3,r0,#W_FNC_ARGS
+LD r2,r3,1
+CALL @param_arg_class_anchor
+CMP r1,r0
+JMP[EQ] @snc_gate_bi
+MOVI r1,1
+ST r1,r0,#W_OFE_ANCH
+snc_gate_bi:
+LD r3,r0,#W_FNC_ARGS
+LD r1,r3,0
+CALL @ty_builtin_scalar_ok
+CMP r1,r0
+JMP[EQ] @snc_score_start
+LD r3,r0,#W_FNC_ARGS
+LD r1,r3,1
+CALL @ty_builtin_scalar_ok
+CMP r1,r0
+JMP[EQ] @snc_score_start
+LD r1,r0,#W_OFE_ANCH
+CMP r1,r0
+JMP[EQ] @snc_next
+snc_score_start:
+ST r0,r0,#W_FNC_SCORE
+ST r0,r0,#W_FNC_I
 snc_pl:
 LD r1,r0,#W_FNC_I
 LD r2,r0,#W_FNC_ARGC
@@ -26719,6 +26795,46 @@ JMP[NE] @ofe2_next
 LD r2,r5,#SY_ARG
 CMP r2,r0
 JMP[EQ] @ofe2_next
+; rank against an applicable built-in operator: require an exact/derived
+; class anchor on at least one parameter/argument pair
+LD r1,r2,1
+ST r1,r0,#W_OFE_P0
+LD r1,r2,3
+ST r1,r0,#W_OFE_P1
+LD r1,r0,#W_OFE_P0
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @param_arg_class_anchor
+ST r1,r0,#W_OFE_ANCH
+LD r1,r0,#W_OFE_P1
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @param_arg_class_anchor
+CMP r1,r0
+JMP[EQ] @ofe2_anchor_done
+MOVI r1,1
+ST r1,r0,#W_OFE_ANCH
+ofe2_anchor_done:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_builtin_scalar_ok
+CMP r1,r0
+JMP[EQ] @ofe2_vals_ok
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_builtin_scalar_ok
+CMP r1,r0
+JMP[EQ] @ofe2_vals_ok
+LD r1,r0,#W_OFE_ANCH
+CMP r1,r0
+JMP[EQ] @ofe2_next
+ofe2_vals_ok:
+ADDI r3,r14,-1
+LD r2,r3,0
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r5,r3,r4
+LD r2,r5,#SY_ARG
 LD r1,r2,1
 ADDI r3,r14,-3
 LD r2,r3,0
@@ -27260,6 +27376,109 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ty_builtin_scalar_ok: r1=type -> r1=1 when the type can participate in a
+; built-in arithmetic/logical binary operator (scalar arithmetic kind or class
+; with an implicit conversion operator to an arithmetic type).
+ty_builtin_scalar_ok:
+ST r15,r14,0
+ADD r14,r14,r13
+ADD r2,r1,r0
+MOVI r1,#T_INT
+CALL @op_free_arg_conv
+CMP r1,r0
+MOVI r1,0
+JMP[EQ] @tbso_d
+MOVI r1,1
+tbso_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; param_arg_class_anchor: r1=parameter type, r2=argument type -> r1=1 when
+; the argument is an exact/derived class match for the parameter itself or
+; its reference base class (used to avoid mixing two user-defined conversions
+; in a free-operator candidate when a built-in operator is also viable).
+param_arg_class_anchor:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -3 param, -2 arg, -1 ref base
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @paca_notref
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-1
+ST r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @paca_ref_class
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @paca_no
+paca_ref_class:
+; exact class/union object matches the reference base
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r1,r2
+JMP[EQ] @paca_yes
+; derived class object to base class reference
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @paca_no
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @paca_yes
+JMP @paca_no
+paca_notref:
+; by-value class/union parameter matches only the same class type
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @paca_bv
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @paca_no
+paca_bv:
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CMP r1,r2
+JMP[EQ] @paca_yes
+JMP @paca_no
+paca_yes:
+MOVI r1,1
+JMP @paca_d
+paca_no:
+MOVI r1,0
+paca_d:
+ADDI r14,r14,-3
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; op_lookup_method: r1=class type, r2=argc, r3=arg-types ptr; current token is
 ; a synthetic operator method name.  Performs typed method lookup over the
 ; class and its base graph (mangled name + argument types, arity and
@@ -27589,6 +27808,8 @@ ST r0,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
+MOVI r1,1
+ST r1,r0,#W_OVL_CTX
 ; slots: kind -6, left -5, right -4, temp -3, ret -2, sym -1
 ; ---- member operator attempt: class LHS + one-word scalar RHS ----
 ADDI r3,r14,-5
@@ -28078,6 +28299,7 @@ JMP @tob_d
 tob_no:
 MOVI r1,0
 tob_d:
+ST r0,r0,#W_OVL_CTX
 ADDI r14,r14,-6
 SUB r14,r14,r13
 LD r15,r14,0
@@ -28094,6 +28316,12 @@ ST r2,r14,0
 ADD r14,r14,r13
 ST r3,r14,0
 ADD r14,r14,r13
+ST r4,r0,#W_PB_LLVAL
+LD r1,r0,#W_LVAL
+ST r1,r0,#W_PB_RLVAL
+LD r1,r0,#W_PB_NOOVL
+CMP r1,r0
+JMP[NE] @pb_skip_ovl
 ADDI r3,r14,-3
 LD r1,r3,0
 ADDI r3,r14,-2
@@ -28103,6 +28331,90 @@ LD r3,r3,0
 CALL @try_overload_binop
 CMP r1,r0
 JMP[NE] @pb_done
+pb_skip_ovl:
+; ---- deferred conversion-operator fallback for built-in operators ----
+; right operand class conversion (top of eval stack)
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pb_conv_right_done
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+LD r1,r0,#W_PB_RLVAL
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+CALL @px_op_convert_class
+LD r1,r0,#W_ETYPE
+ADDI r3,r14,-1
+ST r1,r3,0
+pb_conv_right_done:
+; left operand class conversion, stashing right operand if needed
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pb_conv_done
+; skip rare far-pair class right which cannot be stashed one-word
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pb_conv_left_go
+LD r1,r0,#W_PB_RLVAL
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pb_conv_done
+pb_conv_left_go:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @op_stash_value
+ST r1,r0,#W_PB_RTMP
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+LD r1,r0,#W_PB_LLVAL
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+CALL @px_op_convert_class
+LD r1,r0,#W_ETYPE
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-1
+LD r1,r3,0
+LD r2,r0,#W_PB_RTMP
+CALL @op_reload_value
+pb_conv_done:
+; class operands without a usable implicit conversion are invalid operands
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pb_bad_operand
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pb_bad_operand
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pb_bad_operand
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pb_bad_operand
+JMP @pb_conv_checked
+pb_bad_operand:
+MOVI r1,69
+CALL @ncc_err
+pb_conv_checked:
 ADDI r3,r14,-2
 LD r1,r3,0
 CALL @ty_kind
@@ -28845,21 +29157,24 @@ pml_go:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_emit_rv
-CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
-CALL @px_op_convert_class
 ADDI r3,r14,-1
+LD r4,r3,0
+ADDI r3,r3,-1
 LD r2,r3,0
 ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-2
+ADDI r14,r14,-3
 JMP @pmul_l
 pmul_d:
 SUB r14,r14,r13
@@ -28892,21 +29207,24 @@ pal_go:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_emit_rv
-CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_mul
 CALL @p_emit_rv
-CALL @px_op_convert_class
 ADDI r3,r14,-1
+LD r4,r3,0
+ADDI r3,r3,-1
 LD r2,r3,0
 ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-2
+ADDI r14,r14,-3
 JMP @pal_l
 pal_d:
 SUB r14,r14,r13
@@ -28939,21 +29257,24 @@ psl_go:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_emit_rv
-CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_add
 CALL @p_emit_rv
-CALL @px_op_convert_class
 ADDI r3,r14,-1
+LD r4,r3,0
+ADDI r3,r3,-1
 LD r2,r3,0
 ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-2
+ADDI r14,r14,-3
 JMP @psl_l
 psl_d:
 SUB r14,r14,r13
@@ -28998,21 +29319,24 @@ prl_go:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_emit_rv
-CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_shift
 CALL @p_emit_rv
-CALL @px_op_convert_class
 ADDI r3,r14,-1
+LD r4,r3,0
+ADDI r3,r3,-1
 LD r2,r3,0
 ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-2
+ADDI r14,r14,-3
 JMP @prl_l
 prl_d:
 SUB r14,r14,r13
@@ -29045,21 +29369,24 @@ pel_go:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_emit_rv
-CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_rel
 CALL @p_emit_rv
-CALL @px_op_convert_class
 ADDI r3,r14,-1
+LD r4,r3,0
+ADDI r3,r3,-1
 LD r2,r3,0
 ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-2
+ADDI r14,r14,-3
 JMP @pel_l
 pel_d:
 SUB r14,r14,r13
@@ -29076,24 +29403,27 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pbal_d
 CALL @p_emit_rv
-CALL @px_op_convert_class
 MOVI r1,#BIN_AND
 ST r1,r14,0
 ADD r14,r14,r13
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LVAL
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_adv
 CALL @p_eq
 CALL @p_emit_rv
-CALL @px_op_convert_class
 ADDI r3,r14,-1
+LD r4,r3,0
+ADDI r3,r3,-1
 LD r2,r3,0
 ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-2
+ADDI r14,r14,-3
 JMP @pbal_l
 pbal_d:
 SUB r14,r14,r13
@@ -29110,24 +29440,27 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pbxl_d
 CALL @p_emit_rv
-CALL @px_op_convert_class
 MOVI r1,#BIN_XOR
 ST r1,r14,0
 ADD r14,r14,r13
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LVAL
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_adv
 CALL @p_band
 CALL @p_emit_rv
-CALL @px_op_convert_class
 ADDI r3,r14,-1
+LD r4,r3,0
+ADDI r3,r3,-1
 LD r2,r3,0
 ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-2
+ADDI r14,r14,-3
 JMP @pbxl_l
 pbxl_d:
 SUB r14,r14,r13
@@ -29144,24 +29477,27 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pbol_d
 CALL @p_emit_rv
-CALL @px_op_convert_class
 MOVI r1,#BIN_OR
 ST r1,r14,0
 ADD r14,r14,r13
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LVAL
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_adv
 CALL @p_bxor
 CALL @p_emit_rv
-CALL @px_op_convert_class
 ADDI r3,r14,-1
+LD r4,r3,0
+ADDI r3,r3,-1
 LD r2,r3,0
 ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-2
+ADDI r14,r14,-3
 JMP @pbol_l
 pbol_d:
 SUB r14,r14,r13
@@ -29183,7 +29519,8 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @pll_try_rhs_class
-; class LHS: check for a member or free operator&& overload
+; class LHS: try a member operator&& first; free operator candidates are
+; checked after trial-parsing the RHS (to rank against built-in conversions)
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
 MOVI r3,#TKSZ
@@ -29195,15 +29532,10 @@ CALL @mt_lookup
 CMP r1,r0
 JMP[NE] @pll_have_op
 LA r1,#W_TKA
-LD r2,r0,#W_ETYPE
-CALL @op_free_exists
-CMP r1,r0
-JMP[NE] @pll_have_op
-LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-JMP @pll_builtin
+JMP @pll_free_trial
 pll_have_op:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
@@ -29232,6 +29564,7 @@ pll_try_rhs_class:
 CALL @kind_is_arith
 CMP r1,r0
 JMP[EQ] @pll_builtin
+pll_free_trial:
 ; save LHS type on frame while trial-parsing RHS
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
@@ -29293,14 +29626,21 @@ LD r1,r2,153
 ST r1,r0,#W_TMPN
 ADD r1,r2,r0
 CALL @snap_restore
-; RHS must be a class type
+; class LHS accepts any RHS; scalar LHS only diverts for class RHS
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pll_trial_rhs_ok
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @pll_rc_drop2_builtin
-; check for a free operator matching (scalar LHS, class RHS)
+pll_trial_rhs_ok:
+; check for a free operator matching (LHS type, RHS type)
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
 MOVI r3,#TKSZ
@@ -29343,6 +29683,18 @@ ADDI r3,r14,-1
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r4,0
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pll_drop1_cls
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @pll_drop1_lv
+pll_drop1_cls:
+MOVI r4,1
+pll_drop1_lv:
+ST r4,r0,#W_LVAL
 ADDI r14,r14,-1
 JMP @pll_builtin
 pll_rc_drop2_builtin:
@@ -29350,6 +29702,18 @@ ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r4,0
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pll_drop2_cls
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @pll_drop2_lv
+pll_drop2_cls:
+MOVI r4,1
+pll_drop2_lv:
+ST r4,r0,#W_LVAL
 ADDI r14,r14,-2
 JMP @pll_builtin
 pll_builtin:
@@ -29428,7 +29792,8 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @plol_try_rhs_class
-; class LHS: check for a member or free operator|| overload
+; class LHS: try a member operator|| first; free operator candidates are
+; checked after trial-parsing the RHS (to rank against built-in conversions)
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
 MOVI r3,#TKSZ
@@ -29440,15 +29805,10 @@ CALL @mt_lookup
 CMP r1,r0
 JMP[NE] @plol_have_op
 LA r1,#W_TKA
-LD r2,r0,#W_ETYPE
-CALL @op_free_exists
-CMP r1,r0
-JMP[NE] @plol_have_op
-LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-JMP @plol_builtin
+JMP @plol_free_trial
 plol_have_op:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
@@ -29477,6 +29837,7 @@ plol_try_rhs_class:
 CALL @kind_is_arith
 CMP r1,r0
 JMP[EQ] @plol_builtin
+plol_free_trial:
 ; save LHS type on frame while trial-parsing RHS
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
@@ -29538,14 +29899,21 @@ LD r1,r2,153
 ST r1,r0,#W_TMPN
 ADD r1,r2,r0
 CALL @snap_restore
-; RHS must be a class type
+; class LHS accepts any RHS; scalar LHS only diverts for class RHS
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @plol_trial_rhs_ok
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @plol_rc_drop2_builtin
-; check for a free operator matching (scalar LHS, class RHS)
+plol_trial_rhs_ok:
+; check for a free operator matching (LHS type, RHS type)
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
 MOVI r3,#TKSZ
@@ -29588,6 +29956,18 @@ ADDI r3,r14,-1
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r4,0
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @plol_drop1_cls
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @plol_drop1_lv
+plol_drop1_cls:
+MOVI r4,1
+plol_drop1_lv:
+ST r4,r0,#W_LVAL
 ADDI r14,r14,-1
 JMP @plol_builtin
 plol_rc_drop2_builtin:
@@ -29595,6 +29975,18 @@ ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r4,0
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @plol_drop2_cls
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @plol_drop2_lv
+plol_drop2_cls:
+MOVI r4,1
+plol_drop2_lv:
+ST r4,r0,#W_LVAL
 ADDI r14,r14,-2
 JMP @plol_builtin
 plol_builtin:
@@ -29860,13 +30252,17 @@ LD r1,r3,0
 CALL @px_emit_load
 CALL @p_assign
 CALL @p_emit_rv
+MOVI r1,1
+ST r1,r0,#W_PB_NOOVL
 ADDI r3,r14,-3
 LD r1,r3,0
 CALL @p_compop
 ADDI r3,r14,-4
 LD r2,r3,0
 LD r3,r0,#W_ETYPE
+MOVI r4,0
 CALL @p_binop
+ST r0,r0,#W_PB_NOOVL
 ADDI r3,r14,-4
 LD r1,r3,0
 CALL @px_cast_stack

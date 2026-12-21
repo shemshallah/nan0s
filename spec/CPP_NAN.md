@@ -626,9 +626,47 @@ order for the rest of the P1 C++17 track.
   direct derived-reference behavior is unchanged.  Supports conversion
   operators returning class types and implicit conversion constructors for
   member/free binary and compound-assignment operands, with explicit-only
-  conversions rejecting with `!C0045`.  Limits: binary overload ranking between
-  class-valued and converted candidates, conversion-operator combinations and
-  joint member/free overload ranking remain.
+  conversions rejecting with `!C0045`.  Limits: full ranking between built-in
+  and class-valued/converted overload candidates, conversion-operator
+  combinations and joint member/free overload ranking remain (deferred binary
+  class-conversion operand handling landed in the next item).
+
+- **Deferred class conversion operands in built-in binary operators**
+  (`tools/ncc_cpp_opbincv_gate.sh`): parser binary levels (`p_mul`, `p_add`,
+  `p_shift`, `p_rel`, `p_eq`, `p_band`, `p_bxor`, `p_bor`) no longer eagerly
+  convert class operands before overload resolution; they preserve the left
+  and right lvalue states (`W_PB_LLVAL`/`W_PB_RLVAL`) and pass the left state
+  to `p_binop` in r4.  `p_binop` tries `try_overload_binop` with the original
+  class operand types first, so class-valued member/free candidates win over
+  conversion-operator fallbacks in both operand positions.  If no overload
+  matches, the deferred fallback converts the right class operand, then the
+  left class operand, through `px_op_convert_class`; when converting the left
+  operand the right operand is stashed/reloaded with `op_stash_value`/
+  `op_reload_value` to preserve one/two-word eval-stack order, and operand
+  type slots are updated.  Class operands with no usable implicit conversion
+  are rejected with `!C0045`.  Nested user-defined conversions are prevented:
+  `W_CCQ_DEPTH` guards `tms_ref_conv`/`tms_try_user` and `ty_convop_score`
+  refuses nested conversion-operator scoring, so chains such as
+  `B::operator int()` plus `Q(int)` converting constructor cannot satisfy a
+  single user conversion and hijack a free `operator&&(Q,Q)`.  Built-in
+  preference for mixed user conversions is implemented with
+  `ty_builtin_scalar_ok` (scalar kind or class with an implicit conversion to
+  an arithmetic type) and `param_arg_class_anchor` (exact or derived class
+  match for a parameter/by-value class or reference base): when a built-in
+  binary operator is viable for both operands, `sym_call_lookup_typed` (while
+  `try_overload_binop` sets `W_OVL_CTX`) rejects free candidates without a
+  class anchor, and `op_free_exists2` uses the same check before the logical
+  operator free-operator path.  `p_land`/`p_lor` now also trial-parse the RHS
+  for class LHS (preserving built-in short-circuit evaluation when no ranked
+  free operator applies) while member operators remain preferred.  Built-in
+  scalar compound assignment sets `W_PB_NOOVL` so `p_binop` skips binary
+  overload lookup and only performs the RHS conversion (e.g. `int += class`).
+  Supports conversion operators producing `int`/`double`/`long long`, scalar
+  compound RHS conversions, and class-valued overload precedence over built-in
+  conversion.  Limits: full C++ conversion-sequence ranking between built-in
+  and user-defined candidates (beyond the class-anchor preference),
+  conversion-operator combinations and joint member/free overload ranking
+  remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -903,9 +941,9 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance,
    `std::bad_typeid`/exceptions, remaining operator-overload forms (joint
-   member/free overload ranking and operator conversion-operator ranking/
-   combinations), conversion-ranking edge cases, and temporary-cleanup edge
-   cases.
+   member/free overload ranking, full built-in-vs-overloaded candidate ranking
+   and operator conversion-operator combinations), conversion-ranking edge
+   cases, and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

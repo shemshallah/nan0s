@@ -2266,10 +2266,31 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       converted temporary bound to class ref; member/free binary/unary/
       compound emission converts kind3 to target class value address via
       op_cast_arg and kind4 to target base temp then high-zero pair widening;
-      explicit-only conversion rejects !C0045; limits: binary class-valued-vs-
-      converted overload ranking, conversion-operator combinations and joint
-      member/free ranking remain; gated by `ncc_cpp_opclscv_gate` (native
-      x86-64 positive + !C0045 negative).
+      explicit-only conversion rejects !C0045; limits: full ranking between
+      built-in and class-valued/converted overload candidates,
+      conversion-operator combinations and joint member/free ranking remain
+      (deferred binary class-conversion operands landed in the next item);
+      gated by `ncc_cpp_opclscv_gate` (native x86-64 positive + !C0045
+      negative).
+- [x] C++ deferred class-conversion operands in built-in binary operators:
+      parser binary levels preserve operand types/lvalue state
+      (W_PB_LLVAL/W_PB_RLVAL, left lvalue in p_binop r4) instead of eager
+      px_op_convert_class; p_binop tries overloads (class-valued member/free
+      candidates win over conversion fallback in both positions) then converts
+      right/left class operands with op_stash_value/op_reload_value for
+      left conversion; unusable class operands reject !C0045; W_CCQ_DEPTH
+      guards tms_ref_conv/tms_try_user and nested ty_convop_score so two user
+      conversions (e.g. B::operator int + Q(int) into operator&&(Q,Q)) are
+      rejected; ty_builtin_scalar_ok + param_arg_class_anchor give built-in
+      operators preference over free candidates lacking an exact/derived class
+      anchor when both operands are scalar-convertible (sym_call_lookup_typed
+      under W_OVL_CTX and op_free_exists2); p_land/p_lor trial-parse RHS for
+      class LHS too and use anchor-aware op_free_exists2 so built-in
+      short-circuit evaluation wins when applicable; W_PB_NOOVL skips overload
+      lookup for built-in scalar compound RHS conversion; limits: full
+      built-in-vs-overload conversion-sequence ranking, conversion-operator
+      combinations and joint member/free ranking remain; gated by
+      `ncc_cpp_opbincv_gate` (native x86-64 positive + !C0045 negative).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2503,6 +2524,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
-      ranking, operator conversion-operator ranking/combinations,
-      conversion-ranking edge cases, temporary-cleanup edge cases, templates,
-      STL subset and the conformance suite.
+      ranking, full built-in-vs-overloaded candidate ranking, operator
+      conversion-operator ranking/combinations, conversion-ranking edge cases,
+      temporary-cleanup edge cases, templates, STL subset and the conformance
+      suite.
