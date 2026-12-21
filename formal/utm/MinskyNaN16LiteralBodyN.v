@@ -95,7 +95,7 @@ Proof.
       Some (pCMP 8 6)).
   { rewrite (ScanG_mem (zero_k (SP11N tn L)) state sym 0 r7 r9).
     rewrite (zero_k_mem (SP11N tn L)), (SP11_memN tn L).
-    rewrite (SGIN_code tn L state head H 47 ltac:(lia)). reflexivity. }
+    rewrite (SIN_code tn L state head H 47 ltac:(lia)). reflexivity. }
   eapply zero_k_cmp_stepN.
   - apply (SP11_pcN tn L state head H Hf).
   - reflexivity.
