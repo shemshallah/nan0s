@@ -2065,3 +2065,23 @@ Proof.
   change (lget_regN (lp_reg (W6N tn X)) 15 = N.of_nat 32).
   apply (W6_reg15N tn X j nh H).
 Qed.
+
+Lemma WH3_reg0N :
+  forall tn X j nh, WriteInvN tn X j nh ->
+    lget_regN (lp_reg (WH3N tn X)) 0 = 0%N.
+Proof.
+  intros. unfold WH3N.
+  change (lget_regN (lp_reg (WH2N tn X)) 0 = 0%N).
+  unfold WH2N.
+  change (lget_regN (lp_reg (WH1N tn X)) 0 = 0%N).
+  apply (WH1_reg0N tn X j nh H).
+Qed.
+
+Lemma WH3_reg15N :
+  forall tn X j nh, WriteInvN tn X j nh ->
+    lget_regN (lp_reg (WH3N tn X)) 15 = N.of_nat 32.
+Proof.
+  intros. unfold WH3N.
+  change (lget_regN (lp_reg (WH2N tn X)) 15 = N.of_nat 32).
+  apply (WH2_reg15N tn X j nh H).
+Qed.
