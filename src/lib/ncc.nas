@@ -1637,6 +1637,7 @@
 .equ W_OPJ_MCLS     0xF0A48  ; joint operator candidate: member declaring class
 .equ W_OPJ_FSCORE   0xF0A49  ; joint operator candidate: free overload score
 .equ W_OPJ_FTIE     0xF0A4A  ; joint operator candidate: free lookup tie flag
+.equ W_CV_TIE       0xF0A4B  ; conversion-operator selection: tied best candidates
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -1676,6 +1677,7 @@
 .equ NCC_FARGS      2083000  ; 16 nested free-call arg-type arrays x 32 words
 .equ NCC_FARGC      2083600  ; 16 nested free-call arg counts
 .equ NCC_CFLAGS     2083700  ; 16 nested free-call resolved flags
+.equ NCC_CVFLAGS    2083720  ; 16 nested free-call conversion-ambiguity flags
 .equ NCC_METHTOK    2070000  ; 16 nested method mangled tokens x 128 words
 .equ NCC_MARGS      2073000  ; 16 nested method arg-type arrays x 32 words
 .equ NCC_MARGC      2073600  ; 16 nested method arg counts
@@ -14977,6 +14979,12 @@ ST r0,r2,0
 ADD r1,r1,r13
 ST r1,r0,#W_CALL_DEPTH
 pp_call_args_parse:
+; clear any deferred conversion-ambiguity flag for this call attempt
+LD r1,r0,#W_CALL_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CVFLAGS
+ADD r2,r2,r1
+ST r0,r2,0
 CALL @p_adv
 MOVI r1,#P_LPAREN
 MOVI r2,9
@@ -15161,6 +15169,19 @@ LD r4,r0,#W_CALLSYM
 ST r4,r3,0
 JMP @pp_call_args_parse
 pp_args_no_resolve:
+; deferred conversion-operator ambiguity from this call's argument parse
+LD r1,r0,#W_CALL_DEPTH
+CMP r1,r0
+JMP[EQ] @pp_args_no_amb
+SUB r1,r1,r13
+LA r2,#NCC_CVFLAGS
+ADD r2,r2,r1
+LD r3,r2,0
+CMP r3,r0
+JMP[EQ] @pp_args_no_amb
+MOVI r1,97
+CALL @p_err
+pp_args_no_amb:
 ADDI r3,r14,-2
 LD r1,r3,0
 CMP r1,r0
@@ -19826,6 +19847,7 @@ SHL r1,r1,16
 ADDI r1,r1,-1
 ST r1,r0,#W_CV_SYM
 ST r0,r0,#W_CV_OTY
+ST r0,r0,#W_CV_TIE
 LD r1,r0,#W_CV_TGT
 CALL @conv_tok_set
 LD r1,r0,#W_CV_SRC
@@ -19890,8 +19912,19 @@ CMPS r1,r0
 JMP[LT] @tuc_scan_next
 LD r2,r0,#W_CV_BEST
 CMPS r1,r2
-JMP[LE] @tuc_scan_next
+JMP[GT] @tuc_scan_take
+JMP[LT] @tuc_scan_next
+; equal best rank: a distinct implicit conversion operator is ambiguous
+LD r2,r0,#W_MT_SYM
+LD r3,r0,#W_CV_SYM
+CMP r2,r3
+JMP[EQ] @tuc_scan_next
+MOVI r1,1
+ST r1,r0,#W_CV_TIE
+JMP @tuc_scan_next
+tuc_scan_take:
 ST r1,r0,#W_CV_BEST
+ST r0,r0,#W_CV_TIE
 LD r1,r0,#W_MT_SYM
 ST r1,r0,#W_CV_SYM
 LD r1,r0,#W_CV_I
@@ -19943,8 +19976,19 @@ JMP[LT] @tuc_rscan_next
 SUB r1,r1,r13
 LD r2,r0,#W_CV_BEST
 CMPS r1,r2
-JMP[LE] @tuc_rscan_next
+JMP[GT] @tuc_rscan_take
+JMP[LT] @tuc_rscan_next
+; equal best rank: a distinct reference conversion operator is ambiguous
+LD r2,r0,#W_MT_SYM
+LD r3,r0,#W_CV_SYM
+CMP r2,r3
+JMP[EQ] @tuc_rscan_next
+MOVI r1,1
+ST r1,r0,#W_CV_TIE
+JMP @tuc_rscan_next
+tuc_rscan_take:
 ST r1,r0,#W_CV_BEST
+ST r0,r0,#W_CV_TIE
 LD r1,r0,#W_MT_SYM
 ST r1,r0,#W_CV_SYM
 LD r1,r0,#W_CV_RTY
@@ -19968,6 +20012,28 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @tuc_no
+; distinct conversion operators tied for the best implicit conversion rank
+LD r1,r0,#W_CV_TIE
+CMP r1,r0
+JMP[EQ] @tuc_no_tie
+; during direct free-call argument parsing the tentative overload may still
+; be replaced by overload resolution: defer the diagnostic to the call site
+LD r1,r0,#W_CALLFTYPE
+CMP r1,r0
+JMP[NE] @tuc_tie_report
+LD r1,r0,#W_CALL_DEPTH
+CMP r1,r0
+JMP[EQ] @tuc_tie_report
+SUB r1,r1,r13
+LA r2,#NCC_CVFLAGS
+ADD r2,r2,r1
+MOVI r3,1
+ST r3,r2,0
+JMP @tuc_no_tie
+tuc_tie_report:
+MOVI r1,97
+CALL @p_err
+tuc_no_tie:
 ; restore selected method lookup state for receiver adjust/emit
 LD r1,r0,#W_CV_SYM
 ST r1,r0,#W_MT_SYM

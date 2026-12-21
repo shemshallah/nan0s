@@ -698,6 +698,27 @@ order for the rest of the P1 C++17 track.
   operator conversion-operator combinations, and ambiguity across multiple
   inherited base member operators remain.
 
+- **Conversion-operator selection ambiguity diagnostics**
+  (`tools/ncc_cpp_convambig_gate.sh`): `try_user_conv_op` tracks tie state
+  (`W_CV_TIE`) across both the value-returning and reference-returning
+  conversion-operator scans.  A strictly better `ty_match_score` clears the
+  tie, exact `cv<target>` operators still resolve before scanning, explicit
+  operators remain skipped in implicit contexts, and reference-returning
+  candidates keep their -1 rank penalty so an equivalent value-returning
+  operator does not tie.  Distinct conversion operators tied for the best
+  requested target report `!C0061` for local copy-initialization,
+  assignment, return conversions and explicit casts.  During direct
+  free-function call argument parsing (`W_CALLFTYPE=0`, `W_CALL_DEPTH>0`),
+  the diagnostic is deferred in per-depth `NCC_CVFLAGS` because the
+  tentative overload may be replaced by overload resolution and its
+  arguments reparsed; flags clear at each argument-parse attempt and
+  `pp_args_no_resolve` reports `!C0061` if the selected call still depends
+  on the ambiguous conversion, while exact overloads that avoid the
+  conversion win cleanly.  Limits: ambiguous conversion-constructor
+  sequences remain governed by prior ranking/ambiguity diagnostics;
+  conversion-operator combinations across overloaded operator candidates
+  and finer scalar promotion/narrowing sub-ranks remain.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

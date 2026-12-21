@@ -2313,6 +2313,22 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       and ambiguous inherited member operators remain; gated by
       `ncc_cpp_opjoint_gate` (native x86-64 positive + four !C0061
       negatives).
+- [x] C++ conversion-operator selection ambiguity diagnostics:
+      `try_user_conv_op` records `W_CV_TIE` when distinct implicit
+      conversion operators tie for the best requested target across the
+      value- and reference-returning scans; a later higher rank clears the
+      tie, exact `cv<target>` operators still win before scanning, explicit
+      operators stay skipped in implicit contexts, and the reference-pass
+      -1 penalty keeps equivalent value operators preferred.  Tied
+      selection reports `!C0061` in local copy-initialization, assignment,
+      return conversions and explicit casts; direct free-call argument
+      parsing defers the diagnostic in per-depth `NCC_CVFLAGS` so tentative
+      overload reparsing can discard it, with `pp_args_no_resolve` reporting
+      `!C0061` when the selected call still needs the ambiguous conversion,
+      while exact overloads avoiding the conversion compile cleanly;
+      positive also covers unrelated conversion result types; gated by
+      `ncc_cpp_convambig_gate` (native x86-64 positive + six !C0061
+      negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2547,6 +2563,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (additive scoring, inherited base ambiguity),
+      conversion-ranking edge cases (scalar promotion/narrowing sub-ranks),
       full built-in-vs-overloaded candidate ranking, operator
       conversion-operator ranking/combinations, conversion-ranking edge cases,
       temporary-cleanup edge cases, templates, STL subset and the conformance
