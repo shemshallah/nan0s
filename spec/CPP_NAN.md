@@ -572,19 +572,40 @@ order for the rest of the P1 C++17 track.
   scalars, stashing the one-word class object address/stack word order with
   `op_stash_value` while the widened hidden-`this`/LHS pair remains on the
   eval stack.  The member path validates the selected parameter through
-  `op_scalar_conv_ok` for arithmetic parameters or `op_free_arg_conv` for
-  class parameters (by-value class one-word address, class reference widened
-  to a 2-word pointer pair with `base_conv_offset` + `emit_pair_add_offset`,
-  including derived-to-base and non-zero multiple-inheritance offsets);
-  call words come from `mt_words` and reference-returning results remain
-  lvalues for member access.  The free path records the selected second
-  parameter kind/offset in `NCC_FOPARG[14]`/`[15]`, accepts scalar, by-value
-  class and class-reference parameters, widens/adjusts reference class RHS
-  operands in the call ABI, and preserves scalar conversion/casting behavior.
-  Private inheritance rejects with `!C0058` in both member and free paths, and
-  class RHS with no matching overload still reports `!C0045`.  Limits:
-  class-conversion operands, conversion-operator combinations and joint
-  member/free overload ranking remain.
+  `op_free_arg_conv` (standard scalar conversions, by-value class one-word
+  address, class reference widened to a 2-word pointer pair with
+  `base_conv_offset` + `emit_pair_add_offset`, including derived-to-base and
+  non-zero multiple-inheritance offsets); call words come from `mt_words` and
+  reference-returning results remain lvalues for member access.  The free
+  path records the selected second parameter kind/offset in
+  `NCC_FOPARG[14]`/`[15]`, accepts scalar, by-value class and class-reference
+  parameters, widens/adjusts reference class RHS operands in the call ABI,
+  and preserves scalar conversion/casting behavior.  Private inheritance
+  rejects with `!C0058` in both member and free paths, and class RHS with no
+  matching overload still reports `!C0045`.  Limits: class-to-class conversion
+  operands, conversion-operator combinations in binary overload ranking and
+  joint member/free overload ranking remain (conversion-operator compound RHS
+  landed in the next item).
+
+- **Conversion-operator RHS operands in compound-assignment operators**
+  (`tools/ncc_cpp_opcvcomp_gate.sh`): `op_free_arg_conv`'s scalar branch now
+  accepts a class operand with an implicit conversion operator to an
+  arithmetic parameter target: it probes `ty_convop_score` (skipping explicit
+  conversion operators) and saves/restores `W_MT_SYM`/`W_MT_SCAN`/
+  `W_MT_LOOKUP`/`W_MT_RET` around the probe so the selected member/free
+  compound operator remains intact.  Member compound validation now routes
+  all parameters through `op_free_arg_conv`; member/free compound reload then
+  casts via the new `op_cast_arg` helper, which marks a class source's
+  one-word object address as an lvalue (`W_LTYPE`, `W_LVAL=1`, `W_LBIT=0`)
+  before `px_cast_stack`/`try_user_conv_op` emits the conversion-operator call
+  and preserves `W_MT_*` state across conversion lookup.  Supports exact
+  conversion-operator results (`operator int()`, `operator double()`) and
+  chained standard conversions to `int`/`long long`/`double` parameters,
+  reference-returning results stay lvalues, and explicit-only conversion
+  operators reject with `!C0045`.  Limits: binary overload ranking between
+  class-valued and converted candidates, class-to-class conversion operands,
+  conversion-operator combinations and joint member/free overload ranking
+  remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -859,7 +880,7 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance,
    `std::bad_typeid`/exceptions, remaining operator-overload forms (joint
-   member/free overload ranking and conversion-operator/class-conversion
+   member/free overload ranking and operator conversion-operator/class-to-class
    operands), conversion-ranking edge cases, and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU

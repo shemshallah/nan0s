@@ -2240,9 +2240,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       accepts scalar/by-value/class-ref params, widens/adjusts class ref RHS,
       call words via mt_words; reference returns remain lvalues; private
       inheritance !C0058 in member/free; non-matching class RHS !C0045; limits:
-      class-conversion operands, conversion-operator combinations and joint
-      member/free ranking remain; gated by `ncc_cpp_opcompclass_gate` (native
-      x86-64 positive + !C0058 negatives).
+      class-to-class conversion operands, conversion-operator combinations in
+      binary overload ranking and joint member/free ranking remain
+      (conversion-operator compound RHS landed in the next item); gated by
+      `ncc_cpp_opcompclass_gate` (native x86-64 positive + !C0058 negatives).
+- [x] C++ conversion-operator RHS operands in compound assignment:
+      op_free_arg_conv scalar branch accepts class operands with implicit
+      conversion operators to arithmetic targets via ty_convop_score probe
+      (explicit converted operators skipped; W_MT_SYM/SCAN/LOOKUP/RET saved and
+      restored); member compound validation unified through op_free_arg_conv;
+      new op_cast_arg marks class object-address sources as lvalues (W_LTYPE/
+      W_LVAL/W_LBIT) for try_user_conv_op and preserves W_MT_* state around
+      px_cast_stack, used by member/free compound and binary operator arg
+      casts; exact and chained int/double/long long conversions work;
+      reference results remain lvalues; explicit-only conversion RHS !C0045;
+      limits: binary class-valued-vs-converted overload ranking,
+      class-to-class conversion operands, conversion-operator combinations and
+      joint member/free ranking remain; gated by `ncc_cpp_opcvcomp_gate`
+      (native x86-64 positive + !C0045 negative).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2476,6 +2491,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
-      ranking, conversion-operator/class-conversion operands, conversion-ranking
-      edge cases, temporary-cleanup edge cases, templates, STL subset and the
-      conformance suite.
+      ranking, operator conversion-operator ranking/combinations and
+      class-to-class operands, conversion-ranking edge cases, temporary-cleanup
+      edge cases, templates, STL subset and the conformance suite.

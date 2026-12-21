@@ -1609,6 +1609,15 @@
 .equ W_TI_TMP       0xF0A15  ; type_info materialized frame temp offset
 .equ W_LAND_DEPTH   0xF0A20  ; right-class logical trial-parse snapshot depth
 .equ W_LAND_FOUND   0xF0A21  ; right-class logical free operator probe result
+.equ W_OP_SYM_S     0xF0A22  ; saved W_MT_SYM around conversion-op probing
+.equ W_OP_SCN_S     0xF0A23  ; saved W_MT_SCAN around conversion-op probing
+.equ W_OP_LKP_S     0xF0A24  ; saved W_MT_LOOKUP around conversion-op probing
+.equ W_OP_RET_S     0xF0A25  ; saved W_MT_RET around conversion-op probing
+.equ W_OP_SCV_S     0xF0A26  ; saved conversion-op probe result
+.equ W_OPC_SYM_S    0xF0A27  ; saved W_MT_SYM around operator argument cast
+.equ W_OPC_SCN_S    0xF0A28  ; saved W_MT_SCAN around operator argument cast
+.equ W_OPC_LKP_S    0xF0A29  ; saved W_MT_LOOKUP around operator argument cast
+.equ W_OPC_RET_S    0xF0A2A  ; saved W_MT_RET around operator argument cast
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -26878,6 +26887,59 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; op_cast_arg: r1=target type, r2=source type; value on eval stack.  For a
+; class source, mark the one-word object address as an lvalue so
+; px_cast_stack/try_user_conv_op can emit the conversion operator call, then
+; preserve caller method-lookup state across the conversion lookup.
+op_cast_arg:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+; slots: target -2, source -1
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_OPC_SYM_S
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_OPC_SCN_S
+LD r1,r0,#W_MT_LOOKUP
+ST r1,r0,#W_OPC_LKP_S
+LD r1,r0,#W_MT_RET
+ST r1,r0,#W_OPC_RET_S
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @oca_notclass
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_LTYPE
+MOVI r1,1
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+oca_notclass:
+ADDI r3,r14,-1
+LD r2,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r2,r0,#W_ETYPE
+ST r1,r0,#W_TY_ID
+CALL @px_cast_stack
+LD r1,r0,#W_OPC_SYM_S
+ST r1,r0,#W_MT_SYM
+LD r1,r0,#W_OPC_SCN_S
+ST r1,r0,#W_MT_SCAN
+LD r1,r0,#W_OPC_LKP_S
+ST r1,r0,#W_MT_LOOKUP
+LD r1,r0,#W_OPC_RET_S
+ST r1,r0,#W_MT_RET
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; op_free_arg_conv: r1=parameter type, r2=operand type -> 0 reject,
 ; 1 by-value argument (possibly needing a scalar cast), 2 class reference
 ; (exact base or derived-to-base conversion with access checking).
@@ -26937,7 +26999,47 @@ ADDI r3,r14,-2
 LD r2,r3,0
 CALL @op_scalar_conv_ok
 CMP r1,r0
+JMP[NE] @ofac_yes
+; class operand with an implicit conversion operator to an arithmetic target
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @ofac_no
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+CALL @kind_is_arith
+CMP r1,r0
 JMP[EQ] @ofac_no
+; preserve method-lookup state while probing conversion operators
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_OP_SYM_S
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_OP_SCN_S
+LD r1,r0,#W_MT_LOOKUP
+ST r1,r0,#W_OP_LKP_S
+LD r1,r0,#W_MT_RET
+ST r1,r0,#W_OP_RET_S
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @ty_convop_score
+ST r1,r0,#W_OP_SCV_S
+LD r1,r0,#W_OP_SYM_S
+ST r1,r0,#W_MT_SYM
+LD r1,r0,#W_OP_SCN_S
+ST r1,r0,#W_MT_SCAN
+LD r1,r0,#W_OP_LKP_S
+ST r1,r0,#W_MT_LOOKUP
+LD r1,r0,#W_OP_RET_S
+ST r1,r0,#W_MT_RET
+LD r1,r0,#W_OP_SCV_S
+CMPS r1,r0
+JMP[LT] @ofac_no
+ofac_yes:
 MOVI r1,1
 JMP @ofac_d
 ofac_no:
@@ -27261,7 +27363,18 @@ CALL @emit_pair_add_offset
 MOVI r2,2
 JMP @tou_free_call
 tou_free_byval:
-MOVI r2,1
+; convert class/by-value operand to selected parameter if types differ
+LD r2,r0,#W_LTYPE
+LA r4,#NCC_FOPARG
+LD r1,r4,4
+CMP r2,r1
+JMP[EQ] @tou_free_nocast
+CALL @op_cast_arg
+tou_free_nocast:
+LA r4,#NCC_FOPARG
+LD r1,r4,4
+CALL @mt_words
+ADD r2,r1,r0
 tou_free_call:
 SHL r2,r2,16
 ADDI r3,r14,-2
@@ -27576,9 +27689,7 @@ LD r2,r4,0
 LD r1,r4,4
 CMP r2,r1
 JMP[EQ] @tob_free_lscalar_done
-ST r2,r0,#W_ETYPE
-ST r1,r0,#W_TY_ID
-CALL @px_cast_stack
+CALL @op_cast_arg
 tob_free_lscalar_done:
 LA r4,#NCC_FOPARG
 LD r1,r4,4
@@ -27626,9 +27737,7 @@ LD r2,r4,1
 LD r1,r4,5
 CMP r2,r1
 JMP[EQ] @tob_free_rscalar_done
-ST r2,r0,#W_ETYPE
-ST r1,r0,#W_TY_ID
-CALL @px_cast_stack
+CALL @op_cast_arg
 tob_free_rscalar_done:
 LA r4,#NCC_FOPARG
 LD r1,r4,5
@@ -27713,16 +27822,13 @@ JMP[EQ] @tob_member_argwords
 MOVI r2,#TY_UNION
 CMP r1,r2
 JMP[EQ] @tob_member_argwords
-; convert scalar right operand to selected parameter type if different
+; convert scalar/class right operand to selected parameter type if different
 ADDI r3,r14,-4
 LD r2,r3,0
-LD r3,r0,#W_OP_PTY
-CMP r2,r3
-JMP[EQ] @tob_member_argwords
-ST r2,r0,#W_ETYPE
 LD r1,r0,#W_OP_PTY
-ST r1,r0,#W_TY_ID
-CALL @px_cast_stack
+CMP r2,r1
+JMP[EQ] @tob_member_argwords
+CALL @op_cast_arg
 tob_member_argwords:
 LD r1,r0,#W_OP_PTY
 CALL @mt_words
@@ -29599,27 +29705,12 @@ LA r3,#W_ASG_ARG
 CALL @op_lookup_method
 CMP r1,r0
 JMP[EQ] @pcs_try_free
-; validate selected parameter for scalar conversion or class value/ref
+; validate selected parameter for scalar/class/conversion RHS
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
 LD r1,r1,#SY_ARG
 LD r2,r1,3
 ST r2,r0,#W_OP_PTY
-LD r1,r0,#W_OP_PTY
-CALL @ty_kind
-CALL @kind_is_arith
-CMP r1,r0
-JMP[EQ] @pcs_member_classval
-LD r1,r0,#W_OP_PTY
-LD r2,r0,#W_ASG_ARG
-CALL @op_scalar_conv_ok
-CMP r1,r0
-JMP[EQ] @pcs_try_free
-MOVI r1,1
-ST r1,r0,#W_OP_PKIND
-ST r0,r0,#W_OP_POFF
-JMP @pcs_member_valok
-pcs_member_classval:
 LD r1,r0,#W_OP_PTY
 LD r2,r0,#W_ASG_ARG
 CALL @op_free_arg_conv
@@ -29661,9 +29752,7 @@ LD r2,r0,#W_ASG_ARG
 LD r1,r0,#W_OP_PTY
 CMP r2,r1
 JMP[EQ] @pcs_member_argwords
-ST r2,r0,#W_ETYPE
-ST r1,r0,#W_TY_ID
-CALL @px_cast_stack
+CALL @op_cast_arg
 pcs_member_argwords:
 LD r1,r0,#W_OP_PTY
 CALL @mt_words
@@ -29779,9 +29868,7 @@ LD r2,r0,#W_ASG_ARG
 LD r1,r4,5
 CMP r2,r1
 JMP[EQ] @pcs_free_argwords
-ST r2,r0,#W_ETYPE
-ST r1,r0,#W_TY_ID
-CALL @px_cast_stack
+CALL @op_cast_arg
 pcs_free_argwords:
 LA r4,#NCC_FOPARG
 LD r1,r4,5
