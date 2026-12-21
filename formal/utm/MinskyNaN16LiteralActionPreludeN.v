@@ -1306,6 +1306,9 @@ Record WriteInvN (tn : nat) (X : LPState) (j nh : nat) : Prop := {
 Definition W1N (tn : nat) (X : LPState) : LPState := lp_execN tn X (pST 2 0 101).
 Definition W2N (tn : nat) (X : LPState) : LPState := lp_execN tn (W1N tn X) (pLD 9 7 4).
 Definition W3N (tn : nat) (X : LPState) : LPState := lp_execN tn (W2N tn X) (pST 9 0 100).
+Definition W4N (tn : nat) (X : LPState) : LPState := lp_execN tn (W3N tn X) (pLD 9 7 5).
+Definition W5N (tn : nat) (X : LPState) : LPState := lp_execN tn (W4N tn X) (pCMP 9 0).
+Definition W6N (tn : nat) (X : LPState) : LPState := lp_execN tn (W5N tn X) (pJMP pEQ 78).
 
 Lemma W1_pcN : forall tn X j nh, WriteInvN tn X j nh -> lp_pc (W1N tn X) = 71.
 Proof. intros. unfold W1N. rewrite lp_execN_st_pc, (win_pc tn X j nh H). reflexivity. Qed.
