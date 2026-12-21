@@ -1839,9 +1839,11 @@ parameterization (Track A).
   `ActionInvN` with its projections and `ActionInvN_256`
   (`MinskyNaN16LiteralActionPreludeN.v`) bridged by
   `PreludeFrameInvN`/`SG3_ActionInvN`, with the `A1N`..`A6N` prelude,
-  its step identities and `action_prelude_runN` - the scan head and
-  the action prelude at tape size `tn`, with the register-only stages
-  shared.
+  its step identities and `action_prelude_runN`, the `DL`/`DR`/`DM`
+  move stages, the `WriteInvN` writeback (`W1`..`W7`, `WH1`..`WH3`) with
+  their run lemmas, and the six search-move compositions with
+  `BodyPostN` - the scan head and the action prelude at tape size `tn`,
+  with the register-only stages shared.
 
 This is Track A (tickets A1/A2 and the start of the semantics
 migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
