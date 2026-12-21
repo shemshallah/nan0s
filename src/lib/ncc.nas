@@ -1638,6 +1638,12 @@
 .equ W_OPJ_FSCORE   0xF0A49  ; joint operator candidate: free overload score
 .equ W_OPJ_FTIE     0xF0A4A  ; joint operator candidate: free lookup tie flag
 .equ W_CV_TIE       0xF0A4B  ; conversion-operator selection: tied best candidates
+; conversion-operator class result handling
+.equ W_CV_RBASE     0xF0A4E  ; conversion target class base scratch
+.equ W_CV_SBASE     0xF0A4F  ; conversion source/offset scratch
+.equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
+.equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
+.equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -1720,7 +1726,9 @@
 .equ NCC_FOPARG  2123200    ; free operator arg types/flags (16 words)
 .equ NCC_LANDSAVE 2124000   ; right-class logical trial snapshots (16 x 160 words)
 .equ NCC_LANDMAX 16
-.equ NCC_TEMPS 2053000      ; pending temporary dtor entries (128 x 4 words)
+.equ NCC_TEMPS 2053000      ; pending temporary dtor entries (128 x 5 words)
+.equ NCC_CVRES      2053800  ; declared conversion-operator result base types
+.equ NCC_CVRESMAX   256
 .equ NCC_BASEPTR  2600000    ; per-type base record header pointer table
 .equ NCC_BTMP     2604300    ; temporary direct base list (16 x 4 words)
 .equ NCC_BASEARENA 2605000   ; persistent base records arena
@@ -2634,6 +2642,7 @@ ST r0,r0,#W_CCQ_DEPTH
 ST r0,r0,#W_PB_NOOVL
 ST r0,r0,#W_OVL_CTX
 ST r0,r0,#W_TMPN
+ST r0,r0,#W_CVRES_N
 ST r0,r0,#W_GDST_N
 ST r0,r0,#W_GUARD_N
 ST r0,r0,#W_TAILDTOR
@@ -17846,6 +17855,21 @@ CMP r1,r2
 JMP[NE] @tms_generic
 JMP @tms_conv50
 tms_generic:
+; derived class object to base class value conversion (slicing)
+LD r1,r0,#W_CTL_PK
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tms_scalar_arith
+LD r1,r0,#W_CTL_AK
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tms_scalar_arith
+LD r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_PAR
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @tms_conv50
+tms_scalar_arith:
 ; scalar arithmetic standard conversions (integer/floating/bool/enum)
 LD r1,r0,#W_CTL_PK
 CALL @kind_is_arith
@@ -17971,14 +17995,17 @@ MOVI r1,30
 ST r1,r0,#W_CVQ_BEST
 JMP @tcqs_restore
 tcqs_scan:
-MOVI r1,2
-ST r1,r0,#W_CVQ_I
+ST r0,r0,#W_CVQ_IDX
 tcqs_l:
-LD r1,r0,#W_CVQ_I
-MOVI r2,15
+LD r1,r0,#W_CVQ_IDX
+LD r2,r0,#W_CVRES_N
 CMPS r1,r2
 JMP[GE] @tcqs_rstart
-; value-returning builtin conversion operator
+LA r3,#NCC_CVRES
+ADD r3,r3,r1
+LD r1,r3,0
+ST r1,r0,#W_CVQ_I
+; value-returning conversion operator
 LD r1,r0,#W_CVQ_I
 CALL @conv_tok_set
 LD r1,r0,#W_CVQ_SRC
@@ -18005,7 +18032,7 @@ ST r1,r0,#W_CVQ_BEST
 LD r1,r0,#W_MT_SYM
 ST r1,r0,#W_CVQ_SYM
 tcqs_try_ref:
-; reference-returning builtin conversion operator
+; reference-returning conversion operator
 LD r1,r0,#W_CVQ_I
 CALL @ty_ref
 ST r1,r0,#W_CVQ_RTY
@@ -18036,9 +18063,9 @@ ST r1,r0,#W_CVQ_BEST
 LD r1,r0,#W_MT_SYM
 ST r1,r0,#W_CVQ_SYM
 tcqs_next:
-LD r1,r0,#W_CVQ_I
+LD r1,r0,#W_CVQ_IDX
 ADD r1,r1,r13
-ST r1,r0,#W_CVQ_I
+ST r1,r0,#W_CVQ_IDX
 JMP @tcqs_l
 tcqs_rstart:
 ; second pass skipped: reference candidates are considered per type above
@@ -19725,6 +19752,8 @@ MOVI r2,#P_LPAREN
 CMP r1,r2
 JMP[NE] @pcv_bad
 ; nested class: emit directly; top-level: defer body replay
+LD r1,r0,#W_STYPE
+CALL @conv_res_add
 LD r1,r0,#W_SSDEPTH
 MOVI r2,1
 CMP r1,r2
@@ -19815,6 +19844,47 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; conv_res_add: r1=result type -> record its base type id in NCC_CVRES
+; (deduplicated) so conversion-operator scans only probe declared results.
+conv_res_add:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CV_SBASE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @cra_have
+LD r1,r0,#W_CV_SBASE
+CALL @ty_base
+ST r1,r0,#W_CV_SBASE
+cra_have:
+LD r1,r0,#W_CV_SBASE
+LD r2,r0,#W_CVRES_N
+MOVI r3,0
+cra_l:
+CMP r3,r2
+JMP[GE] @cra_add
+LA r4,#NCC_CVRES
+ADD r4,r4,r3
+LD r5,r4,0
+CMP r5,r1
+JMP[EQ] @cra_d
+ADD r3,r3,r13
+JMP @cra_l
+cra_add:
+MOVI r4,#NCC_CVRESMAX
+CMP r2,r4
+JMP[GE] @cra_d
+LA r4,#NCC_CVRES
+ADD r4,r4,r2
+ST r1,r4,0
+ADD r2,r2,r13
+ST r2,r0,#W_CVRES_N
+cra_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; try_user_conv_op: r1=target type, r2=source type.  When source is a class
 ; with a conversion operator matching target, emit the conversion call on the
 ; source object lvalue on the eval stack and leave the converted value.
@@ -19854,18 +19924,23 @@ LD r1,r0,#W_CV_SRC
 CALL @mt_lookup
 CMP r1,r0
 JMP[NE] @tuc_exact_hit
-; aggregate/reference target conversions do not chain through builtin results
+; reference targets scan class/union referents; other targets scan so
+; class-valued conversion-operator results can chain to target classes
 LD r1,r0,#W_CV_TK
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[EQ] @tuc_restore
-MOVI r2,#TY_UNION
-CMP r1,r2
-JMP[EQ] @tuc_restore
 MOVI r2,#TY_REF
 CMP r1,r2
-JMP[EQ] @tuc_restore
-JMP @tuc_scan
+JMP[NE] @tuc_scan
+LD r1,r0,#W_CV_TGT
+CALL @ty_base
+ST r1,r0,#W_CV_RBASE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tuc_scan
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tuc_scan
+JMP @tuc_restore
 tuc_exact_hit:
 LD r1,r0,#W_MT_SYM
 ST r1,r0,#W_CV_SYM
@@ -19875,17 +19950,24 @@ LD r1,r0,#W_CV_TGT
 ST r1,r0,#W_CV_OTY
 JMP @tuc_restore
 tuc_scan:
-MOVI r1,2
-ST r1,r0,#W_CV_I
+; one user-defined conversion per sequence while ranking declared results
+MOVI r1,1
+ST r1,r0,#W_CCQ_DEPTH
+ST r0,r0,#W_CV_IDX
 MOVI r1,0xFFFF
 SHL r1,r1,16
 ADDI r1,r1,-1
 ST r1,r0,#W_CV_BEST
 tuc_scan_l:
-LD r1,r0,#W_CV_I
-MOVI r2,15
+LD r1,r0,#W_CV_IDX
+LD r2,r0,#W_CVRES_N
 CMPS r1,r2
 JMP[GE] @tuc_scan_done
+LA r3,#NCC_CVRES
+ADD r3,r3,r1
+LD r1,r3,0
+ST r1,r0,#W_CV_I
+; value-returning conversion operator
 LD r1,r0,#W_CV_I
 CALL @conv_tok_set
 LD r1,r0,#W_CV_SRC
@@ -19932,19 +20014,22 @@ ST r1,r0,#W_CV_OTY
 LD r1,r0,#W_MT_SCAN
 ST r1,r0,#W_CV_SCAN
 tuc_scan_next:
-LD r1,r0,#W_CV_I
+LD r1,r0,#W_CV_IDX
 ADD r1,r1,r13
-ST r1,r0,#W_CV_I
+ST r1,r0,#W_CV_IDX
 JMP @tuc_scan_l
 tuc_scan_done:
-; second pass: builtin reference conversion operators (operator T&/T&&)
-MOVI r1,2
-ST r1,r0,#W_CV_I
+; second pass: reference conversion operators (operator T&/T&&)
+ST r0,r0,#W_CV_IDX
 tuc_rscan_l:
-LD r1,r0,#W_CV_I
-MOVI r2,15
+LD r1,r0,#W_CV_IDX
+LD r2,r0,#W_CVRES_N
 CMPS r1,r2
 JMP[GE] @tuc_rscan_done
+LA r3,#NCC_CVRES
+ADD r3,r3,r1
+LD r1,r3,0
+ST r1,r0,#W_CV_I
 LD r1,r0,#W_CV_I
 CALL @ty_ref
 ST r1,r0,#W_CV_RTY
@@ -19996,9 +20081,9 @@ ST r1,r0,#W_CV_OTY
 LD r1,r0,#W_MT_SCAN
 ST r1,r0,#W_CV_SCAN
 tuc_rscan_next:
-LD r1,r0,#W_CV_I
+LD r1,r0,#W_CV_IDX
 ADD r1,r1,r13
-ST r1,r0,#W_CV_I
+ST r1,r0,#W_CV_IDX
 JMP @tuc_rscan_l
 tuc_rscan_done:
 tuc_restore:
@@ -20006,6 +20091,7 @@ LA r1,#W_TKA
 LA r2,#NCC_CVTOK
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+ST r0,r0,#W_CCQ_DEPTH
 LD r1,r0,#W_CV_SYM
 MOVI r2,0xFFFF
 SHL r2,r2,16
@@ -20106,16 +20192,16 @@ LD r1,r0,#W_CV_TGT
 CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
-JMP[EQ] @tuc_tgt_ref
-; class/union conversion result is already the target temporary address
+JMP[EQ] @tuc_tgt_ref_prep
+; class/union conversion result is target temporary address or converted base
 LD r1,r0,#W_CV_TGT
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[EQ] @tuc_tgt_agg
+JMP[EQ] @tuc_tgt_agg_prep
 MOVI r2,#TY_UNION
 CMP r1,r2
-JMP[EQ] @tuc_tgt_agg
+JMP[EQ] @tuc_tgt_agg_prep
 LD r1,r0,#W_CV_OTY
 CALL @ty_kind
 MOVI r2,#TY_REF
@@ -20147,6 +20233,119 @@ CALL @px_cast_stack
 LD r1,r0,#W_CV_TGT
 ST r1,r0,#W_ETYPE
 tuc_conv_done:
+MOVI r1,1
+JMP @tuc_d
+tuc_tgt_ref_prep:
+; target is a reference; chain operator result to the target base subobject
+LD r1,r0,#W_CV_TGT
+CALL @ty_base
+ST r1,r0,#W_CV_RBASE
+LD r1,r0,#W_CV_OTY
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @tuc_tref_refres
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tuc_tref_valres
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tuc_tref_valres
+JMP @tuc_tgt_ref
+tuc_tref_refres:
+LD r1,r0,#W_CV_OTY
+LD r2,r0,#W_CV_TGT
+CMP r1,r2
+JMP[EQ] @tuc_tgt_ref
+LD r1,r0,#W_CV_TGT
+LD r2,r0,#W_CV_OTY
+CALL @base_conv_check
+LD r1,r0,#W_CV_TGT
+LD r2,r0,#W_CV_OTY
+CALL @base_conv_offset
+CALL @emit_pair_add_offset
+JMP @tuc_tgt_ref
+tuc_tref_valres:
+; class value result: register temp, widen to pair, adjust base subobject
+LD r1,r0,#W_CV_OTY
+LD r2,r0,#W_CV_RBASE
+CMP r1,r2
+JMP[EQ] @tuc_tref_valok
+LD r1,r0,#W_CV_TGT
+LD r2,r0,#W_CV_OTY
+CALL @base_conv_check
+tuc_tref_valok:
+LD r1,r0,#W_CV_OTY
+CALL @temp_register_runtime
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LD r1,r0,#W_CV_OTY
+LD r2,r0,#W_CV_RBASE
+CMP r1,r2
+JMP[EQ] @tuc_tgt_ref
+LD r1,r0,#W_CV_TGT
+LD r2,r0,#W_CV_OTY
+CALL @base_conv_offset
+CALL @emit_pair_add_offset
+JMP @tuc_tgt_ref
+tuc_tgt_agg_prep:
+; class/union target: exact value result uses normal temp registration
+LD r1,r0,#W_CV_OTY
+LD r2,r0,#W_CV_TGT
+CMP r1,r2
+JMP[EQ] @tuc_tgt_agg
+LD r1,r0,#W_CV_TGT
+CALL @ty_ref
+ST r1,r0,#W_CV_RBASE
+LD r1,r0,#W_CV_OTY
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @tuc_tagg_refres
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tuc_tagg_valres
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tuc_tagg_valres
+JMP @tuc_tgt_agg
+tuc_tagg_refres:
+; reference result: adjust pair to target base and drop high word
+LD r1,r0,#W_CV_RBASE
+LD r2,r0,#W_CV_OTY
+CALL @base_conv_check
+LD r1,r0,#W_CV_RBASE
+LD r2,r0,#W_CV_OTY
+CALL @base_conv_offset
+CALL @emit_pair_add_offset
+LA r1,#I_POP
+CALL @ir_op
+JMP @tuc_tgt_agg_noreg
+tuc_tagg_valres:
+; derived class value result: temp cleanup for source, adjust to base
+LD r1,r0,#W_CV_RBASE
+LD r2,r0,#W_CV_OTY
+CALL @base_conv_check
+LD r1,r0,#W_CV_OTY
+CALL @temp_register_runtime
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LD r1,r0,#W_CV_RBASE
+LD r2,r0,#W_CV_OTY
+CALL @base_conv_offset
+CALL @emit_pair_add_offset
+LA r1,#I_POP
+CALL @ir_op
+JMP @tuc_tgt_agg_noreg
+tuc_tgt_agg_noreg:
+LD r1,r0,#W_CV_TGT
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+MOVI r1,1
+ST r1,r0,#W_LVAL
+ST r1,r0,#W_RVAL
 MOVI r1,1
 JMP @tuc_d
 tuc_tgt_agg:
@@ -27377,11 +27576,24 @@ CALL @base_conv_check
 MOVI r1,2
 JMP @ofac_d
 ofac_ref_conv:
-; class temporary via conversion operator or conversion constructor
+; class operands probe conversion operators against the reference target so
+; derived class results can chain to the base referent; scalar operands use
+; the base target for conversion-constructor lookup
 ADDI r3,r14,-2
 LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @ofac_ref_ctor_tgt
+ADDI r3,r14,-3
+LD r2,r3,0
+JMP @ofac_ref_probe
+ofac_ref_ctor_tgt:
 ADDI r3,r14,-1
 LD r2,r3,0
+ofac_ref_probe:
+ADDI r3,r14,-2
+LD r1,r3,0
 CALL @op_class_conv_to
 CMP r1,r0
 JMP[EQ] @ofac_no
@@ -38664,6 +38876,8 @@ JMP[NE] @pco_bad
 LA r1,#W_TKB
 LA r2,#W_TKA
 CALL @tok_copy
+LD r1,r0,#W_STYPE
+CALL @conv_res_add
 LD r1,r0,#W_STYPE
 CALL @conv_tok_set
 MOVI r1,1

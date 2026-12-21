@@ -719,6 +719,36 @@ order for the rest of the P1 C++17 track.
   conversion-operator combinations across overloaded operator candidates
   and finer scalar promotion/narrowing sub-ranks remain.
 
+- **Conversion-operator results chaining to base classes**
+  (`tools/ncc_cpp_convbase_gate.sh`): `ty_match_score` now ranks derived
+  class objects passed to base class value parameters (slicing score 50), so
+  class-valued conversion-operator results can satisfy base parameters.
+  `ty_convop_score` scans conversion operators over `NCC_CVRES`, the
+  deduplicated table of declared conversion-operator result base types
+  (`W_CVRES_N`, populated by `conv_res_add` from in-class and out-of-line
+  declarations), including class and union result types while reference
+  results are probed through `ty_ref`; exact target operators still take
+  priority.  `try_user_conv_op` scans the same declared result list under a
+  `W_CCQ_DEPTH` one-user-conversion guard and permits reference targets with
+  class/union referents plus class/union targets to chain operators returning
+  the target class, a derived class, or a derived class reference.  Emission
+  validates base access
+  (`base_conv_check`, rejecting private inheritance with `!C0058`), adjusts
+  pointer/reference pairs with `base_conv_offset`/`emit_pair_add_offset`,
+  registers derived value temporaries through `temp_register_runtime`,
+  widens value-class results into pairs for reference targets and reduces
+  pair results to one-word base addresses for class targets.
+  `op_free_arg_conv` probes class operands against the reference parameter
+  type so member/free/by-value operator arguments accept derived conversion
+  results through both value- and reference-returning conversion operators;
+  ties between multiple derived conversion operators report `!C0061`.
+  Covers local/const reference binding and mutation, free/member/by-value
+  operator arguments, and total/by-reference conversion results.  Limits:
+  by-value conversion-operator results still pass base-subobject addresses
+  without full copy-constructor slicing; temporary lifetime extension for
+  value conversion results bound to a local reference beyond the full
+  expression and nested class conversion chains remain.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

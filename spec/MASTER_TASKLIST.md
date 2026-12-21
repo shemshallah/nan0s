@@ -2329,6 +2329,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       positive also covers unrelated conversion result types; gated by
       `ncc_cpp_convambig_gate` (native x86-64 positive + six !C0061
       negatives).
+- [x] C++ conversion-operator results chaining to base classes:
+      `ty_match_score` accepts derived class arguments for base class value
+      parameters (score 50); `ty_convop_score` and `try_user_conv_op` scan
+      the deduplicated `NCC_CVRES` table of declared conversion-operator
+      result base types (populated by `conv_res_add`, including class/union
+      result types and probing reference results via `ty_ref`) under the
+      one-user-conversion depth guard, allowing reference and class/union
+      targets to chain value or reference conversion results to a target
+      base subobject; emission checks base access (`!C0058`),
+      applies `base_conv_offset`/`emit_pair_add_offset`, registers derived
+      value temporaries and converts pairs to one-word class addresses for
+      by-value targets; `op_free_arg_conv` probes class operands against
+      reference targets so member/free/by-value operator operands accept
+      derived conversion results, with ties reporting `!C0061`; limits:
+      by-value base results lack full copy-constructor slicing and local
+      reference temporary lifetime extension remains full-expression; gated
+      by `ncc_cpp_convbase_gate` (native x86-64 positive + !C0058/!C0061
+      negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
