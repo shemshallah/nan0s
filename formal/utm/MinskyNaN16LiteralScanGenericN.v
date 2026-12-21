@@ -2377,3 +2377,66 @@ Proof.
       * apply (WH3_reg0N tn X j nh HW).
       * apply (WH3_reg15N tn X j nh HW).
 Qed.
+
+Lemma DL2_SG3_regN11N :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lget_regN (lp_reg (DL2N tn (SG3N tn L st s j r7 r9))) 11 =
+    lget_regN (lp_reg L) 11.
+Proof.
+  intros tn L st s j r7 r9 H.
+  rewrite (DL2_regN11_genN tn (SG3N tn L st s j r7 r9)).
+  rewrite (SG3_regN_of_LN tn L st s j r7 r9 11 H
+    ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma DM_SG3_regN11N :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lget_regN (lp_reg (DMN tn (SG3N tn L st s j r7 r9))) 11 =
+    lget_regN (lp_reg L) 11.
+Proof.
+  intros tn L st s j r7 r9 H.
+  rewrite (DM_regN11_genN tn (SG3N tn L st s j r7 r9)).
+  rewrite (SG3_regN_of_LN tn L st s j r7 r9 11 H
+    ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma DR4_SG3_regN11N :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lget_regN (lp_reg (DR4N tn (SG3N tn L st s j r7 r9))) 11 =
+    lget_regN (lp_reg L) 11.
+Proof.
+  intros tn L st s j r7 r9 H.
+  rewrite (DR4_regN11_genN tn (SG3N tn L st s j r7 r9)).
+  rewrite (SG3_regN_of_LN tn L st s j r7 r9 11 H
+    ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma DL2_SG3_regN13N :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lget_regN (lp_reg (DL2N tn (SG3N tn L st s j r7 r9))) 13 = N.of_nat 1.
+Proof.
+  intros tn L st s j r7 r9 H.
+  rewrite (DL2_regN13_genN tn (SG3N tn L st s j r7 r9)).
+  apply (SG3_regN13N tn L st s j r7 r9 H).
+Qed.
+
+Lemma DM_SG3_regN13N :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lget_regN (lp_reg (DMN tn (SG3N tn L st s j r7 r9))) 13 = N.of_nat 1.
+Proof.
+  intros tn L st s j r7 r9 H.
+  rewrite (DM_regN13_genN tn (SG3N tn L st s j r7 r9)).
+  apply (SG3_regN13N tn L st s j r7 r9 H).
+Qed.
+
+Lemma DR4_SG3_regN13N :
+  forall tn L st s j r7 r9, ScanGInvN tn L j ->
+    lget_regN (lp_reg (DR4N tn (SG3N tn L st s j r7 r9))) 13 = N.of_nat 1.
+Proof.
+  intros tn L st s j r7 r9 H.
+  rewrite (DR4_regN13_genN tn (SG3N tn L st s j r7 r9)).
+  apply (SG3_regN13N tn L st s j r7 r9 H).
+Qed.
