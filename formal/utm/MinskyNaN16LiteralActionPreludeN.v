@@ -1631,6 +1631,27 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma W1_stepN : forall tn X j nh, WriteInvN tn X j nh -> lp_stepN tn X = W1N tn X.
+Proof.
+  intros tn X j nh H. unfold lp_stepN, W1N.
+  rewrite (win_pc tn X j nh H), (win_code tn X j nh H 70 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma W2_stepN : forall tn X j nh, WriteInvN tn X j nh -> lp_stepN tn (W1N tn X) = W2N tn X.
+Proof.
+  intros tn X j nh H. unfold lp_stepN, W2N.
+  rewrite (W1_pcN tn X j nh H), (W1_codeN tn X j nh H 71 ltac:(lia)).
+  reflexivity.
+Qed.
+
+Lemma W3_stepN : forall tn X j nh, WriteInvN tn X j nh -> lp_stepN tn (W2N tn X) = W3N tn X.
+Proof.
+  intros tn X j nh H. unfold lp_stepN, W3N.
+  rewrite (W2_pcN tn X j nh H), (W2_codeN tn X j nh H 72 ltac:(lia)).
+  reflexivity.
+Qed.
+
 Lemma writeback_common_runN :
   forall tn X j nh, WriteInvN tn X j nh -> lp_runN tn 6 X = W6N tn X.
 Proof.
