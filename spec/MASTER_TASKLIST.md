@@ -2187,9 +2187,23 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       defer !C0061 to scan end, clearing it on a later strictly higher score so
       exact candidates supersede lower conversion ties while true ties still
       fail; try_overload_binop preserves token line across synthetic operator
-      tokens; limits: compound/postfix two-word RHS, joint member/free ranking,
-      conversion-operator operands remain; gated by `ncc_cpp_optwoword_gate`
-      (native x86-64 positive + !C0061 negative).
+      tokens; limits: postfix/class RHS, joint member/free ranking and
+      conversion-operator operands remain (two-word compound RHS landed in the
+      next item); gated by `ncc_cpp_optwoword_gate` (native x86-64 positive +
+      !C0061 negative).
+- [x] C++ two-word scalar RHS in compound-assignment operators: class member
+      and free compound assignment accept one/two-word arithmetic scalars via
+      kind_is_arith; RHS stashed with op_stash_value while hidden-this pair
+      stays on stack and reloaded with op_reload_value preserving double/LL
+      order, cast via px_cast_stack and call words from mt_words (double/LL
+      params/sources and int/float/double/LL conversions both ways); free
+      compound overload lookup uses deferred ties; reference returns remain
+      lvalues for member access; synthetic compound token preserves token
+      line; class-valued RHS rejects !C0045; limits: class-valued compound RHS,
+      compound/postfix derived-to-base first-param refs, class-conversion
+      operands, conversion-operator combinations and joint member/free ranking
+      remain; gated by `ncc_cpp_opcompwide_gate` (native x86-64 positive +
+      !C0045 negative).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2423,7 +2437,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
-      ranking, compound-postfix derived-to-base refs and two-word operands,
+      ranking, compound-postfix derived-to-base refs and class-valued operands,
       right-class logical overloads, conversion-ranking edge cases,
       temporary-cleanup edge cases, templates, STL subset and the conformance
       suite.

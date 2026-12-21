@@ -29199,39 +29199,19 @@ CALL @ir_emit
 pcs_pair:
 CALL @p_assign
 CALL @p_emit_rv
-; RHS must be a one-word scalar (int/float/enum/bool)
-LD r1,r0,#W_ETYPE
-CALL @mt_words
-MOVI r2,1
-CMP r1,r2
-JMP[NE] @pcs_bad
+; RHS must be an arithmetic scalar operand (one or two words)
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
-MOVI r2,#TY_INT
-CMP r1,r2
-JMP[EQ] @pcs_rhs_ok
-MOVI r2,#TY_FLOAT
-CMP r1,r2
-JMP[EQ] @pcs_rhs_ok
-MOVI r2,#TY_ENUM
-CMP r1,r2
-JMP[EQ] @pcs_rhs_ok
-MOVI r2,#TY_BOOL
-CMP r1,r2
-JMP[EQ] @pcs_rhs_ok
-JMP @pcs_bad
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @pcs_bad
 pcs_rhs_ok:
 LD r1,r0,#W_ETYPE
 ST r1,r0,#W_ASG_ARG
 ; stash RHS value in a frame temp, leaving this pair on the eval stack
-CALL @arr_temp
+LD r1,r0,#W_ETYPE
+CALL @op_stash_value
 ST r1,r0,#W_CP_TMP
-CALL @px_addr_l
-LA r1,#I_SWAP
-CALL @ir_op
-LA r1,#I_STORE
-MOVI r2,#SZ_32
-CALL @ir_emit
 ; synthesize compound operator token and typed-lookup member operator
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
@@ -29242,6 +29222,10 @@ LD r1,r3,0
 CALL @p_compop
 ADDI r1,r1,18
 CALL @op_token_set
+LA r3,#NCC_OPQSAVE
+LD r2,r3,4
+LA r3,#W_TKA
+ST r2,r3,4
 ADDI r3,r14,-4
 LD r1,r3,0
 ST r1,r0,#W_MT_LOOKUP
@@ -29267,11 +29251,9 @@ MOVI r3,#TKSZ
 BCOPY r1,r2,r3
 ; adjust hidden-this pair, reload RHS value, cast and call
 CALL @emit_method_this_adjust
-LD r1,r0,#W_CP_TMP
-CALL @px_addr_l
-LA r1,#I_LOAD
-MOVI r2,#SZ_32
-CALL @ir_emit
+LD r1,r0,#W_ASG_ARG
+LD r2,r0,#W_CP_TMP
+CALL @op_reload_value
 LD r2,r0,#W_ASG_ARG
 LD r1,r0,#W_OP_PTY
 CMP r2,r1
@@ -29346,11 +29328,9 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-LD r1,r0,#W_CP_TMP
-CALL @px_addr_l
-LA r1,#I_LOAD
-MOVI r2,#SZ_32
-CALL @ir_emit
+LD r1,r0,#W_ASG_ARG
+LD r2,r0,#W_CP_TMP
+CALL @op_reload_value
 LA r4,#NCC_FOPARG
 LD r2,r0,#W_ASG_ARG
 LD r1,r4,5
