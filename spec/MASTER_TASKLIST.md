@@ -2199,11 +2199,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       params/sources and int/float/double/LL conversions both ways); free
       compound overload lookup uses deferred ties; reference returns remain
       lvalues for member access; synthetic compound token preserves token
-      line; class-valued RHS rejects !C0045; limits: class-valued compound RHS,
+      line; non-matching class-valued RHS rejects !C0045; limits:
       class-conversion operands, conversion-operator combinations and joint
       member/free ranking remain (compound/postfix derived-to-base first-param
-      refs landed in the next item); gated by `ncc_cpp_opcompwide_gate`
-      (native x86-64 positive + !C0045 negative).
+      refs and class-valued compound RHS landed in later items); gated by
+      `ncc_cpp_opcompwide_gate` (native x86-64 positive + !C0045 negative).
 - [x] C++ derived-to-base first-parameter references in compound/postfix:
       free compound assignment and free postfix ++/-- validate first class-ref
       params via op_free_arg_conv (derived-to-base score 50, base_conv_check
@@ -2213,10 +2213,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       far/global pairs; exact-base offset 0); free postfix keeps dummy int
       op_free_arg_kind validation and 3-word call; member compound/postfix on
       derived classes keep typed member lookup adjustment; synthetic postfix
-      token preserves token line; limits: class-valued compound/postfix
-      operands, class-conversion operands, conversion-operator combinations and
-      joint member/free ranking remain; gated by `ncc_cpp_opbasecp_gate`
-      (native x86-64 positive + !C0058 negatives).
+      token preserves token line; limits: class-conversion operands,
+      conversion-operator combinations and joint member/free ranking remain
+      (class-valued compound RHS landed in a later item); gated by
+      `ncc_cpp_opbasecp_gate` (native x86-64 positive + !C0058 negatives).
 - [x] C++ right-class logical operator overloads: scalar-LHS &&/|| with
       class RHS trial-parses RHS using bounded NCC_LANDSAVE snapshots
       (W_LAND_DEPTH; saves lexer/token/IRPC/LOCALB/GLOBP/STRP/TMPN), restores
@@ -2230,6 +2230,19 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       ranking, class-LHS conversion-operator combos and class-valued member-only
       logical candidates remain; gated by `ncc_cpp_oplogicrhs_gate` (native
       x86-64 positive + !C0058 negative).
+- [x] C++ class-valued RHS in compound-assignment operators: class member/free
+      compound assignment accept arithmetic scalars or class/struct RHS;
+      RHS stashed via op_stash_value preserving stack order while hidden-this/
+      LHS pair stays; member validates arithmetic params via op_scalar_conv_ok
+      or class params via op_free_arg_conv (by-value one word, reference pair
+      widened + base_conv_offset via emit_pair_add_offset, derived/multiple-
+      inheritance offsets); free records param1 kind/offset in FOPARG[14]/[15],
+      accepts scalar/by-value/class-ref params, widens/adjusts class ref RHS,
+      call words via mt_words; reference returns remain lvalues; private
+      inheritance !C0058 in member/free; non-matching class RHS !C0045; limits:
+      class-conversion operands, conversion-operator combinations and joint
+      member/free ranking remain; gated by `ncc_cpp_opcompclass_gate` (native
+      x86-64 positive + !C0058 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2463,6 +2476,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
-      ranking, compound-postfix class-valued operands, conversion-ranking edge
-      cases, temporary-cleanup edge cases, templates, STL subset and the
+      ranking, conversion-operator/class-conversion operands, conversion-ranking
+      edge cases, temporary-cleanup edge cases, templates, STL subset and the
       conformance suite.

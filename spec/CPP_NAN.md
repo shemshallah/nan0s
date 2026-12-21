@@ -541,11 +541,11 @@ order for the rest of the P1 C++17 track.
   reference-returning operator results as lvalues for member access, and use
   the deferred-tie typed free resolver so exact overloads win over lower
   conversion ties.  The synthetic compound token preserves the source line for
-  diagnostics, and class-valued compound RHS operands reject with `!C0045`.
-  Limits: class-valued compound RHS operands, class-conversion operands,
-  conversion-operator combinations and joint member/free overload ranking
-  remain (compound/postfix derived-to-base first-parameter references landed in
-  the next item).
+  diagnostics; class-valued compound RHS operands without a matching
+  class-valued overload reject with `!C0045`.  Limits: class-conversion
+  operands, conversion-operator combinations and joint member/free overload
+  ranking remain (compound/postfix derived-to-base first-parameter references
+  and class-valued compound RHS operands landed in later items).
 
 - **Derived-to-base first-parameter references in compound/postfix operators**
   (`tools/ncc_cpp_opbasecp_gate.sh`): free compound-assignment operators
@@ -562,9 +562,29 @@ order for the rest of the P1 C++17 track.
   `op_free_arg_kind` and emits the 3-word (reference pair + dummy int) call;
   member compound/postfix operators on derived classes continue to adjust
   through typed method lookup.  Synthetic postfix operator tokens preserve
-  source lines for diagnostics.  Limits: class-valued compound/postfix
-  operands, class-conversion operands, conversion-operator combinations and
-  joint member/free overload ranking remain.
+  source lines for diagnostics.  Limits: class-conversion operands,
+  conversion-operator combinations and joint member/free overload ranking
+  remain (class-valued compound RHS operands landed in the next item).
+
+- **Class-valued RHS operands in compound-assignment operators**
+  (`tools/ncc_cpp_opcompclass_gate.sh`): class member and free compound
+  assignments accept class/struct RHS operands in addition to arithmetic
+  scalars, stashing the one-word class object address/stack word order with
+  `op_stash_value` while the widened hidden-`this`/LHS pair remains on the
+  eval stack.  The member path validates the selected parameter through
+  `op_scalar_conv_ok` for arithmetic parameters or `op_free_arg_conv` for
+  class parameters (by-value class one-word address, class reference widened
+  to a 2-word pointer pair with `base_conv_offset` + `emit_pair_add_offset`,
+  including derived-to-base and non-zero multiple-inheritance offsets);
+  call words come from `mt_words` and reference-returning results remain
+  lvalues for member access.  The free path records the selected second
+  parameter kind/offset in `NCC_FOPARG[14]`/`[15]`, accepts scalar, by-value
+  class and class-reference parameters, widens/adjusts reference class RHS
+  operands in the call ABI, and preserves scalar conversion/casting behavior.
+  Private inheritance rejects with `!C0058` in both member and free paths, and
+  class RHS with no matching overload still reports `!C0045`.  Limits:
+  class-conversion operands, conversion-operator combinations and joint
+  member/free overload ranking remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -839,8 +859,8 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance,
    `std::bad_typeid`/exceptions, remaining operator-overload forms (joint
-   member/free overload ranking, compound/postfix class-valued operands),
-   conversion-ranking edge cases, and temporary-cleanup edge cases.
+   member/free overload ranking and conversion-operator/class-conversion
+   operands), conversion-ranking edge cases, and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

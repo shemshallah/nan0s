@@ -29561,9 +29561,12 @@ CALL @ir_emit
 pcs_pair:
 CALL @p_assign
 CALL @p_emit_rv
-; RHS must be an arithmetic scalar operand (one or two words)
+; RHS must be arithmetic scalar or class/struct operand
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pcs_rhs_ok
 CALL @kind_is_arith
 CMP r1,r0
 JMP[EQ] @pcs_bad
@@ -29596,34 +29599,72 @@ LA r3,#W_ASG_ARG
 CALL @op_lookup_method
 CMP r1,r0
 JMP[EQ] @pcs_try_free
-; selected operator parameter must accept the scalar RHS via standard conversion
+; validate selected parameter for scalar conversion or class value/ref
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
 LD r1,r1,#SY_ARG
 LD r2,r1,3
 ST r2,r0,#W_OP_PTY
 LD r1,r0,#W_OP_PTY
+CALL @ty_kind
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @pcs_member_classval
+LD r1,r0,#W_OP_PTY
 LD r2,r0,#W_ASG_ARG
 CALL @op_scalar_conv_ok
 CMP r1,r0
 JMP[EQ] @pcs_try_free
+MOVI r1,1
+ST r1,r0,#W_OP_PKIND
+ST r0,r0,#W_OP_POFF
+JMP @pcs_member_valok
+pcs_member_classval:
+LD r1,r0,#W_OP_PTY
+LD r2,r0,#W_ASG_ARG
+CALL @op_free_arg_conv
+CMP r1,r0
+JMP[EQ] @pcs_try_free
+ST r1,r0,#W_OP_PKIND
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @pcs_member_cls_off0
+LD r1,r0,#W_OP_PTY
+LD r2,r0,#W_ASG_ARG
+CALL @base_conv_offset
+ST r1,r0,#W_OP_POFF
+JMP @pcs_member_valok
+pcs_member_cls_off0:
+ST r0,r0,#W_OP_POFF
+pcs_member_valok:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-; adjust hidden-this pair, reload RHS value, cast and call
+; adjust hidden-this pair, reload RHS value, widen/cast and call
 CALL @emit_method_this_adjust
 LD r1,r0,#W_ASG_ARG
 LD r2,r0,#W_CP_TMP
 CALL @op_reload_value
+LD r1,r0,#W_OP_PKIND
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @pcs_member_byval_arg
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LD r1,r0,#W_OP_POFF
+CALL @emit_pair_add_offset
+JMP @pcs_member_argwords
+pcs_member_byval_arg:
 LD r2,r0,#W_ASG_ARG
 LD r1,r0,#W_OP_PTY
 CMP r2,r1
-JMP[EQ] @pcs_member_nocast
+JMP[EQ] @pcs_member_argwords
 ST r2,r0,#W_ETYPE
 ST r1,r0,#W_TY_ID
 CALL @px_cast_stack
-pcs_member_nocast:
+pcs_member_argwords:
 LD r1,r0,#W_OP_PTY
 CALL @mt_words
 MOVI r2,2
@@ -29685,9 +29726,24 @@ LA r3,#NCC_FOPARG
 ST r1,r3,5
 LD r2,r0,#W_ASG_ARG
 CALL @op_free_arg_conv
-MOVI r2,1
+CMP r1,r0
+JMP[EQ] @pcs_restore_bad
+LA r3,#NCC_FOPARG
+ST r1,r3,14
+MOVI r2,2
 CMP r1,r2
-JMP[NE] @pcs_restore_bad
+JMP[NE] @pcs_free_p1_off0
+LA r4,#NCC_FOPARG
+LD r1,r4,5
+LD r2,r0,#W_ASG_ARG
+CALL @base_conv_offset
+LA r4,#NCC_FOPARG
+ST r1,r4,15
+JMP @pcs_free_p1_done
+pcs_free_p1_off0:
+LA r4,#NCC_FOPARG
+ST r0,r4,15
+pcs_free_p1_done:
 LA r4,#NCC_FOPARG
 LD r1,r4,4
 ADDI r3,r14,-4
@@ -29706,14 +29762,27 @@ LD r1,r0,#W_ASG_ARG
 LD r2,r0,#W_CP_TMP
 CALL @op_reload_value
 LA r4,#NCC_FOPARG
+LD r1,r4,14
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @pcs_free_byval_arg
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r4,#NCC_FOPARG
+LD r1,r4,15
+CALL @emit_pair_add_offset
+JMP @pcs_free_argwords
+pcs_free_byval_arg:
+LA r4,#NCC_FOPARG
 LD r2,r0,#W_ASG_ARG
 LD r1,r4,5
 CMP r2,r1
-JMP[EQ] @pcs_free_nocast
+JMP[EQ] @pcs_free_argwords
 ST r2,r0,#W_ETYPE
 ST r1,r0,#W_TY_ID
 CALL @px_cast_stack
-pcs_free_nocast:
+pcs_free_argwords:
 LA r4,#NCC_FOPARG
 LD r1,r4,5
 CALL @mt_words
