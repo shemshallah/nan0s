@@ -2222,7 +2222,7 @@ Lemma ScanG_search_row_from_runN :
         (ScanG L st (k + d) (8 * st + k) r7 r9) =
       ScanG L st (k + d) (8 * st + k + d) r7' r9'.
 Proof.
-  induction d as [|d IH]; intros k tn L st r7 r9 Hst Hkd Hinv Hall.
+  induction d as [|d IH]; intros k L st r7 r9 Hst Hkd Hinv Hall.
   - exists r7, r9.
     replace (k + 0) with k by lia.
     replace (8 * st + k + 0) with (8 * st + k) by lia.
