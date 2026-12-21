@@ -2047,3 +2047,21 @@ Lemma WH3_codeN :
 Proof.
   intros. rewrite (WH3_memN tn X). exact (WH2_codeN tn X j nh H).
 Qed.
+
+Lemma W7_reg0N :
+  forall tn X j nh, WriteInvN tn X j nh ->
+    lget_regN (lp_reg (W7N tn X)) 0 = 0%N.
+Proof.
+  intros. unfold W7N.
+  change (lget_regN (lp_reg (W6N tn X)) 0 = 0%N).
+  apply (W6_reg0N tn X j nh H).
+Qed.
+
+Lemma W7_reg15N :
+  forall tn X j nh, WriteInvN tn X j nh ->
+    lget_regN (lp_reg (W7N tn X)) 15 = N.of_nat 32.
+Proof.
+  intros. unfold W7N.
+  change (lget_regN (lp_reg (W6N tn X)) 15 = N.of_nat 32).
+  apply (W6_reg15N tn X j nh H).
+Qed.
