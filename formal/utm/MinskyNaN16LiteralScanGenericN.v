@@ -2518,3 +2518,151 @@ Proof.
     + apply DL2_SG3_regN11N. exact Hinvj.
     + apply (DL2_SG3_regN13N tn L st s (8 * st + s) r7' r9'). exact Hinvj.
 Qed.
+
+Lemma ScanG_search_move1_halt0_runN :
+  forall tn L st s r7 r9 head,
+    st < 23 -> s < 8 -> 8 * st + s < 184 ->
+    ScanGInvN tn L 0 ->
+    (forall i, i < 184 -> TableRowInvN tn (lp_mem L) i) ->
+    PreludeFrameInvN tn L head ->
+    nth 3 (nth (8 * st + s) fixture_table []) 0 = 1 ->
+    nth 5 (nth (8 * st + s) fixture_table []) 0 = 0 ->
+    exists X,
+      lp_runN tn (9 * (8 * st) + 12 * s + 27) (ScanG L st s 0 r7 r9) = X /\
+      BodyPostN tn L X.
+Proof.
+  intros tn L st s r7 r9 head Hst Hs Hj Hinv Hall HF Hmove Hhalt.
+  destruct (ScanG_search_row_runN tn L st s r7 r9 Hst Hs Hj Hinv Hall)
+    as [r7' [r9' Hsearch]].
+  assert (Hinvj : ScanGInvN tn L (8 * st + s)).
+  { apply (ScanGInv_of_allN tn L 0 (8 * st + s));
+      [exact Hinv|exact Hall|lia]. }
+  assert (Hmatchj : (8 * st + s) / 8 = st) by (apply (div8_add st s); lia).
+  assert (Hsymj : (8 * st + s) mod 8 = s) by (apply (mod8_add st s); lia).
+  exists (W7N tn (DMN tn (SG3N tn L st s (8 * st + s) r7' r9'))).
+  split.
+  - rewrite (lp_run_addN tn (9 * (8 * st) + 12 * s) 27
+      (ScanG L st s 0 r7 r9)).
+    2: { rewrite Hsearch.
+         apply (ScanG_halted L st s (8 * st + s) r7' r9'). }
+    rewrite Hsearch.
+    apply (ScanG_move1_halt0_runN tn L st s (8 * st + s) r7' r9' head
+      Hinvj HF Hmatchj Hsymj Hmove Hhalt).
+  - apply (W7_body_postN tn L (DMN tn (SG3N tn L st s (8 * st + s) r7' r9'))
+      (8 * st + s) head).
+    + apply (SG_WriteInv_move1N tn L st s (8 * st + s) r7' r9' head
+        Hinvj HF Hmatchj Hsymj Hmove).
+    + apply DM_SG3_regN11N. exact Hinvj.
+    + apply (DM_SG3_regN13N tn L st s (8 * st + s) r7' r9'). exact Hinvj.
+Qed.
+
+Lemma ScanG_search_move1_halt1_runN :
+  forall tn L st s r7 r9 head,
+    st < 23 -> s < 8 -> 8 * st + s < 184 ->
+    ScanGInvN tn L 0 ->
+    (forall i, i < 184 -> TableRowInvN tn (lp_mem L) i) ->
+    PreludeFrameInvN tn L head ->
+    nth 3 (nth (8 * st + s) fixture_table []) 0 = 1 ->
+    nth 5 (nth (8 * st + s) fixture_table []) 0 <> 0 ->
+    exists X,
+      lp_runN tn (9 * (8 * st) + 12 * s + 29) (ScanG L st s 0 r7 r9) = X /\
+      BodyPostN tn L X.
+Proof.
+  intros tn L st s r7 r9 head Hst Hs Hj Hinv Hall HF Hmove Hhalt.
+  destruct (ScanG_search_row_runN tn L st s r7 r9 Hst Hs Hj Hinv Hall)
+    as [r7' [r9' Hsearch]].
+  assert (Hinvj : ScanGInvN tn L (8 * st + s)).
+  { apply (ScanGInv_of_allN tn L 0 (8 * st + s));
+      [exact Hinv|exact Hall|lia]. }
+  assert (Hmatchj : (8 * st + s) / 8 = st) by (apply (div8_add st s); lia).
+  assert (Hsymj : (8 * st + s) mod 8 = s) by (apply (mod8_add st s); lia).
+  exists (WH3N tn (DMN tn (SG3N tn L st s (8 * st + s) r7' r9'))).
+  split.
+  - rewrite (lp_run_addN tn (9 * (8 * st) + 12 * s) 29
+      (ScanG L st s 0 r7 r9)).
+    2: { rewrite Hsearch.
+         apply (ScanG_halted L st s (8 * st + s) r7' r9'). }
+    rewrite Hsearch.
+    apply (ScanG_move1_halt1_runN tn L st s (8 * st + s) r7' r9' head
+      Hinvj HF Hmatchj Hsymj Hmove Hhalt).
+  - apply (WH3_body_postN tn L (DMN tn (SG3N tn L st s (8 * st + s) r7' r9'))
+      (8 * st + s) head).
+    + apply (SG_WriteInv_move1N tn L st s (8 * st + s) r7' r9' head
+        Hinvj HF Hmatchj Hsymj Hmove).
+    + apply DM_SG3_regN11N. exact Hinvj.
+    + apply (DM_SG3_regN13N tn L st s (8 * st + s) r7' r9'). exact Hinvj.
+Qed.
+
+Lemma ScanG_search_move2_halt0_runN :
+  forall tn L st s r7 r9 head,
+    st < 23 -> s < 8 -> 8 * st + s < 184 ->
+    ScanGInvN tn L 0 ->
+    (forall i, i < 184 -> TableRowInvN tn (lp_mem L) i) ->
+    PreludeFrameInvN tn L head -> tn < 2 ^ 32 ->
+    nth 3 (nth (8 * st + s) fixture_table []) 0 = 2 ->
+    nth 5 (nth (8 * st + s) fixture_table []) 0 = 0 ->
+    exists X,
+      lp_runN tn (9 * (8 * st) + 12 * s + 27) (ScanG L st s 0 r7 r9) = X /\
+      BodyPostN tn L X.
+Proof.
+  intros tn L st s r7 r9 head Hst Hs Hj Hinv Hall HF Htn Hmove Hhalt.
+  destruct (ScanG_search_row_runN tn L st s r7 r9 Hst Hs Hj Hinv Hall)
+    as [r7' [r9' Hsearch]].
+  assert (Hinvj : ScanGInvN tn L (8 * st + s)).
+  { apply (ScanGInv_of_allN tn L 0 (8 * st + s));
+      [exact Hinv|exact Hall|lia]. }
+  assert (Hmatchj : (8 * st + s) / 8 = st) by (apply (div8_add st s); lia).
+  assert (Hsymj : (8 * st + s) mod 8 = s) by (apply (mod8_add st s); lia).
+  exists (W7N tn (DR4N tn (SG3N tn L st s (8 * st + s) r7' r9'))).
+  split.
+  - rewrite (lp_run_addN tn (9 * (8 * st) + 12 * s) 27
+      (ScanG L st s 0 r7 r9)).
+    2: { rewrite Hsearch.
+         apply (ScanG_halted L st s (8 * st + s) r7' r9'). }
+    rewrite Hsearch.
+    apply (ScanG_move2_halt0_runN tn L st s (8 * st + s) r7' r9' head
+      Hinvj HF Htn Hmatchj Hsymj Hmove Hhalt).
+  - apply (W7_body_postN tn L (DR4N tn (SG3N tn L st s (8 * st + s) r7' r9'))
+      (8 * st + s) (head + 1)).
+    + apply (SG_WriteInv_move2N tn L st s (8 * st + s) r7' r9' head
+        Hinvj HF Htn Hmatchj Hsymj Hmove).
+    + apply DR4_SG3_regN11N. exact Hinvj.
+    + apply (DR4_SG3_regN13N tn L st s (8 * st + s) r7' r9'). exact Hinvj.
+Qed.
+
+Lemma ScanG_search_move2_halt1_runN :
+  forall tn L st s r7 r9 head,
+    st < 23 -> s < 8 -> 8 * st + s < 184 ->
+    ScanGInvN tn L 0 ->
+    (forall i, i < 184 -> TableRowInvN tn (lp_mem L) i) ->
+    PreludeFrameInvN tn L head -> tn < 2 ^ 32 ->
+    nth 3 (nth (8 * st + s) fixture_table []) 0 = 2 ->
+    nth 5 (nth (8 * st + s) fixture_table []) 0 <> 0 ->
+    exists X,
+      lp_runN tn (9 * (8 * st) + 12 * s + 29) (ScanG L st s 0 r7 r9) = X /\
+      BodyPostN tn L X.
+Proof.
+  intros tn L st s r7 r9 head Hst Hs Hj Hinv Hall HF Htn Hmove Hhalt.
+  destruct (ScanG_search_row_runN tn L st s r7 r9 Hst Hs Hj Hinv Hall)
+    as [r7' [r9' Hsearch]].
+  assert (Hinvj : ScanGInvN tn L (8 * st + s)).
+  { apply (ScanGInv_of_allN tn L 0 (8 * st + s));
+      [exact Hinv|exact Hall|lia]. }
+  assert (Hmatchj : (8 * st + s) / 8 = st) by (apply (div8_add st s); lia).
+  assert (Hsymj : (8 * st + s) mod 8 = s) by (apply (mod8_add st s); lia).
+  exists (WH3N tn (DR4N tn (SG3N tn L st s (8 * st + s) r7' r9'))).
+  split.
+  - rewrite (lp_run_addN tn (9 * (8 * st) + 12 * s) 29
+      (ScanG L st s 0 r7 r9)).
+    2: { rewrite Hsearch.
+         apply (ScanG_halted L st s (8 * st + s) r7' r9'). }
+    rewrite Hsearch.
+    apply (ScanG_move2_halt1_runN tn L st s (8 * st + s) r7' r9' head
+      Hinvj HF Htn Hmatchj Hsymj Hmove Hhalt).
+  - apply (WH3_body_postN tn L (DR4N tn (SG3N tn L st s (8 * st + s) r7' r9'))
+      (8 * st + s) (head + 1)).
+    + apply (SG_WriteInv_move2N tn L st s (8 * st + s) r7' r9' head
+        Hinvj HF Htn Hmatchj Hsymj Hmove).
+    + apply DR4_SG3_regN11N. exact Hinvj.
+    + apply (DR4_SG3_regN13N tn L st s (8 * st + s) r7' r9'). exact Hinvj.
+Qed.
