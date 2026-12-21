@@ -16565,6 +16565,10 @@ pxf_post_dec:
 MOVI r1,#OP_DEC
 pxf_post_opgo:
 CALL @op_token_set
+LA r3,#NCC_OPQSAVE
+LD r2,r3,4
+LA r3,#W_TKA
+ST r2,r3,4
 LD r1,r0,#W_LTYPE
 ST r1,r0,#W_MT_LOOKUP
 MOVI r2,1
@@ -16614,14 +16618,16 @@ CALL @sym_entry
 LD r1,r1,#SY_TYPE
 LA r3,#NCC_FOPARG
 ST r1,r3,3
-; validate (Class&, int) parameters
+; validate (Class&, int) parameters, allowing derived-to-base first refs
 LA r3,#NCC_FOPARG
 LD r1,r3,2
 CALL @sym_entry
 LD r2,r1,#SY_ARG
 LD r1,r2,1
+LA r3,#NCC_FOPARG
+ST r1,r3,4
 LD r2,r0,#W_LTYPE
-CALL @op_free_arg_kind
+CALL @op_free_arg_conv
 MOVI r2,2
 CMP r1,r2
 JMP[NE] @pxf_post_restore_bad
@@ -16635,10 +16641,19 @@ CALL @op_free_arg_kind
 MOVI r2,1
 CMP r1,r2
 JMP[NE] @pxf_post_restore_bad
+LA r4,#NCC_FOPARG
+LD r1,r4,4
+LD r2,r0,#W_LTYPE
+CALL @base_conv_offset
+LA r4,#NCC_FOPARG
+ST r1,r4,12
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+LA r4,#NCC_FOPARG
+LD r1,r4,12
+CALL @emit_pair_add_offset
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
@@ -29300,15 +29315,17 @@ CALL @sym_entry
 LD r1,r1,#SY_TYPE
 LA r3,#NCC_FOPARG
 ST r1,r3,3
-; validate (Class&, RHS) parameters
+; validate (Class&, RHS) parameters, allowing derived-to-base first refs
 LA r3,#NCC_FOPARG
 LD r1,r3,2
 CALL @sym_entry
 LD r2,r1,#SY_ARG
 LD r1,r2,1
+LA r3,#NCC_FOPARG
+ST r1,r3,4
 ADDI r3,r14,-4
 LD r2,r3,0
-CALL @op_free_arg_kind
+CALL @op_free_arg_conv
 MOVI r2,2
 CMP r1,r2
 JMP[NE] @pcs_restore_bad
@@ -29324,10 +29341,20 @@ CALL @op_free_arg_conv
 MOVI r2,1
 CMP r1,r2
 JMP[NE] @pcs_restore_bad
+LA r4,#NCC_FOPARG
+LD r1,r4,4
+ADDI r3,r14,-4
+LD r2,r3,0
+CALL @base_conv_offset
+LA r4,#NCC_FOPARG
+ST r1,r4,12
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+LA r4,#NCC_FOPARG
+LD r1,r4,12
+CALL @emit_pair_add_offset
 LD r1,r0,#W_ASG_ARG
 LD r2,r0,#W_CP_TMP
 CALL @op_reload_value

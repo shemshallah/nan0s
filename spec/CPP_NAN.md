@@ -416,11 +416,11 @@ order for the rest of the P1 C++17 track.
   unrelated-class free logical operators do not divert them; scalar `&&`/`||`
   short-circuiting is unchanged and private operators reject with `!C0058`.
   Limits: right-class logical operator overloads with a scalar left operand,
-  joint member/free overload ranking, compound/postfix derived-to-base
-  references, multi-word/class operands and free operators combined with
-  conversion operators remain (binary/compound operator scalar argument
-  conversions, free binary/unary derived-to-base reference arguments and
-  member class-RHS operators landed in later items).
+  joint member/free overload ranking, class-valued operands and free operators
+  combined with conversion operators remain (binary/compound operator scalar
+  argument conversions, free binary/unary derived-to-base reference arguments,
+  compound/postfix first-parameter derived-to-base refs and member class-RHS
+  operators landed in later items).
 
 - **Scalar conversions for operator arguments**
   (`tools/ncc_cpp_opconvarg_gate.sh`): `op_scalar_conv_ok` accepts standard
@@ -455,10 +455,10 @@ order for the rest of the P1 C++17 track.
   subobject offset with `base_conv_offset` and applies it via
   `emit_pair_add_offset` to the reference pair low word, handling multiple
   inheritance with non-zero base offsets and derived operands on either side
-  or as unary operands.  Limits: derived-to-base references in compound/postfix
-  first parameters, class by-value derived-to-base slicing, conversion-operator
-  combinations and joint member/free overload ranking remain (member class-RHS
-  derived-to-base references landed in the next item).
+  or as unary operands.  Limits: class by-value derived-to-base slicing,
+  conversion-operator combinations and joint member/free overload ranking
+  remain (member class-RHS and compound/postfix first-parameter derived-to-base
+  references landed in later items).
 
 - **Member binary operators with class RHS**
   (`tools/ncc_cpp_opmemberclass_gate.sh`): `try_overload_binop`'s member path
@@ -522,9 +522,29 @@ order for the rest of the P1 C++17 track.
   the deferred-tie typed free resolver so exact overloads win over lower
   conversion ties.  The synthetic compound token preserves the source line for
   diagnostics, and class-valued compound RHS operands reject with `!C0045`.
-  Limits: class-valued compound RHS operands, compound/postfix derived-to-base
-  first-parameter references, class-conversion operands, conversion-operator
-  combinations and joint member/free overload ranking remain.
+  Limits: class-valued compound RHS operands, class-conversion operands,
+  conversion-operator combinations and joint member/free overload ranking
+  remain (compound/postfix derived-to-base first-parameter references landed in
+  the next item).
+
+- **Derived-to-base first-parameter references in compound/postfix operators**
+  (`tools/ncc_cpp_opbasecp_gate.sh`): free compound-assignment operators
+  `operator+=(Base&, scalar)` and free postfix `operator++(Base&, int)` /
+  `operator--(Base&, int)` validate their first class reference parameter
+  through `op_free_arg_conv`, accepting exact `Base&` and derived-to-base
+  bindings (with `base_conv_check` rejecting private inheritance with
+  `!C0058`).  Before the call the compiler computes the base subobject offset
+  with `base_conv_offset` and adjusts the widened receiver pair low word via
+  `emit_pair_add_offset`, handling non-zero multiple-inheritance base offsets,
+  reference variables and far/global object pairs; exact-base uses offset 0
+  and a derived-class LHS is left at offset 0 for exact derived references.
+  Free postfix still validates its dummy `int` second argument through
+  `op_free_arg_kind` and emits the 3-word (reference pair + dummy int) call;
+  member compound/postfix operators on derived classes continue to adjust
+  through typed method lookup.  Synthetic postfix operator tokens preserve
+  source lines for diagnostics.  Limits: class-valued compound/postfix
+  operands, class-conversion operands, conversion-operator combinations and
+  joint member/free overload ranking remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -800,8 +820,8 @@ order for the rest of the P1 C++17 track.
 1. **Class semantics**: polymorphic/virtual multiple inheritance,
    `std::bad_typeid`/exceptions, remaining operator-overload forms (joint
    member/free overload ranking, right-class logical overloads,
-   compound/postfix derived-to-base references and class-valued RHS operands),
-   conversion-ranking edge cases, and temporary-cleanup edge cases.
+   compound/postfix class-valued operands), conversion-ranking edge cases,
+   and temporary-cleanup edge cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).

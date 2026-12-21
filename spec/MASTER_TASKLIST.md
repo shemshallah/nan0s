@@ -2200,10 +2200,23 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       compound overload lookup uses deferred ties; reference returns remain
       lvalues for member access; synthetic compound token preserves token
       line; class-valued RHS rejects !C0045; limits: class-valued compound RHS,
-      compound/postfix derived-to-base first-param refs, class-conversion
-      operands, conversion-operator combinations and joint member/free ranking
-      remain; gated by `ncc_cpp_opcompwide_gate` (native x86-64 positive +
-      !C0045 negative).
+      class-conversion operands, conversion-operator combinations and joint
+      member/free ranking remain (compound/postfix derived-to-base first-param
+      refs landed in the next item); gated by `ncc_cpp_opcompwide_gate`
+      (native x86-64 positive + !C0045 negative).
+- [x] C++ derived-to-base first-parameter references in compound/postfix:
+      free compound assignment and free postfix ++/-- validate first class-ref
+      params via op_free_arg_conv (derived-to-base score 50, base_conv_check
+      rejects private inheritance !C0058), compute base_conv_offset and adjust
+      the widened receiver pair low word with emit_pair_add_offset before the
+      call/dummy int arg (multiple-inheritance non-zero offsets, references and
+      far/global pairs; exact-base offset 0); free postfix keeps dummy int
+      op_free_arg_kind validation and 3-word call; member compound/postfix on
+      derived classes keep typed member lookup adjustment; synthetic postfix
+      token preserves token line; limits: class-valued compound/postfix
+      operands, class-conversion operands, conversion-operator combinations and
+      joint member/free ranking remain; gated by `ncc_cpp_opbasecp_gate`
+      (native x86-64 positive + !C0058 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2437,7 +2450,6 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
-      ranking, compound-postfix derived-to-base refs and class-valued operands,
-      right-class logical overloads, conversion-ranking edge cases,
-      temporary-cleanup edge cases, templates, STL subset and the conformance
-      suite.
+      ranking, compound-postfix class-valued operands, right-class logical
+      overloads, conversion-ranking edge cases, temporary-cleanup edge cases,
+      templates, STL subset and the conformance suite.
