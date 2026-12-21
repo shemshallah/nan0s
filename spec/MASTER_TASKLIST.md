@@ -2291,6 +2291,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       built-in-vs-overload conversion-sequence ranking, conversion-operator
       combinations and joint member/free ranking remain; gated by
       `ncc_cpp_opbincv_gate` (native x86-64 positive + !C0045 negative).
+- [x] C++ joint member/free operator overload ranking: `W_OPJ_*` candidate
+      state plus `W_OVL_CTX` deferred-tie suppression in
+      `sym_method_lookup_typed`/`sym_call_lookup_typed` let binary, unary,
+      compound-assignment and postfix dispatch compare member and free
+      candidates instead of preferring any member.  `try_overload_binop`
+      scores the member as implicit object conversion (100 exact / 50
+      derived) plus explicit parameter `ty_match_score`, compares against the
+      free resolver's `W_FNC_BEST`, reports `!C0061` on equal scores, and
+      restores `W_MT_*`/`W_OP_*` member state before emission;
+      `try_overload_unop` scores the implicit object alone; class compound
+      assignment (`p_assign`) and class postfix `++`/`--` (`pxf_go`) capture
+      the member candidate while probing free operators, defer lower tied
+      lookups so a strictly better opposing candidate wins, and restore the
+      winning member/free metadata before emitting.  Covers exact/derived
+      member-vs-free operand selection, scalar standard conversions in both
+      directions, conversion-operator operands, and member/free ties rejected
+      with `!C0061` for all four forms; limits: additive `ty_match_score`
+      ranking rather than full C++ partial ordering, built-in-vs-overloaded
+      conversion-sequence ranking, operator conversion-operator combinations,
+      and ambiguous inherited member operators remain; gated by
+      `ncc_cpp_opjoint_gate` (native x86-64 positive + four !C0061
+      negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
@@ -2524,7 +2546,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_vmfunc_gate` (native x86-64).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
-      ranking, full built-in-vs-overloaded candidate ranking, operator
+      ranking edge cases (additive scoring, inherited base ambiguity),
+      full built-in-vs-overloaded candidate ranking, operator
       conversion-operator ranking/combinations, conversion-ranking edge cases,
       temporary-cleanup edge cases, templates, STL subset and the conformance
       suite.

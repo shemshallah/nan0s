@@ -668,6 +668,36 @@ order for the rest of the P1 C++17 track.
   conversion-operator combinations and joint member/free overload ranking
   remain.
 
+- **Joint member/free operator overload ranking**
+  (`tools/ncc_cpp_opjoint_gate.sh`): ambiguous member/free operator lookup
+  ties are deferred under `W_OVL_CTX` in `sym_method_lookup_typed` and
+  `sym_call_lookup_typed`, and operator dispatch now records both candidates
+  before emitting a call.  `try_overload_binop` captures the selected member
+  operator (`W_OPJ_SYM`/`W_OPJ_RET`/`W_OPJ_MCLS`/`W_OPJ_MTIE`, with its
+  parameter kind/offset and score in `W_OPJ_PTY`/`W_OPJ_PKIND`/`W_OPJ_POFF`/
+  `W_OPJ_MSCORE`) before probing free operators, scores the member as the
+  implicit object conversion (exact 100 or derived-to-base 50) plus the
+  `ty_match_score` of the selected explicit parameter, compares that total
+  with the free candidate's `W_FNC_BEST` score, reports `!C0061` on equal
+  scores, and restores member lookup state (`W_MT_*`) plus `W_OP_*` metadata
+  before emitting the winner.  `try_overload_unop` applies the same
+  comparison using the implicit object score alone.  Class compound
+  assignment (`p_assign`) and class postfix `++`/`--` (`pxf_go`) likewise
+  capture a viable member candidate, probe free operators while preserving
+  the widened receiver/RHS stack state, compare overload scores, defer lower
+  tied member/free candidates so a strictly better opposing candidate wins
+  without a spurious ambiguity, and restore the winning member/free state
+  before emitting the call.  Covers exact member beats free family/base
+  conversion, exact free derived/reference or scalar parameter beats
+  inherited/weaker member conversion, conversion-operator operands, and
+  member/free ties rejected with `!C0061` for binary, unary, compound and
+  postfix forms.  Limits: candidate comparison uses the additive
+  `ty_match_score` rank (100 exact, 50 same-ABI/derived, 40 scalar standard,
+  30/20/10 conversion-operator, 20 conversion-constructor) rather than full
+  C++ partial ordering; built-in-vs-overloaded conversion-sequence ranking,
+  operator conversion-operator combinations, and ambiguity across multiple
+  inherited base member operators remain.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

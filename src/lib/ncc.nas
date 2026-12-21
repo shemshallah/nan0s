@@ -1626,6 +1626,17 @@
 .equ W_OFE_ANCH     0xF0A30  ; free-operator candidate has exact class anchor
 .equ W_OFE_P0       0xF0A31  ; free-operator candidate parameter 0 type
 .equ W_OFE_P1       0xF0A32  ; free-operator candidate parameter 1 type
+.equ W_OPJ_MEM      0xF0A40  ; joint member/free operator: member candidate found
+.equ W_OPJ_SYM      0xF0A41  ; joint operator candidate: member symbol index
+.equ W_OPJ_RET      0xF0A42  ; joint operator candidate: member return type
+.equ W_OPJ_PTY      0xF0A43  ; joint operator candidate: member parameter type
+.equ W_OPJ_PKIND    0xF0A44  ; joint operator candidate: member argument kind
+.equ W_OPJ_POFF     0xF0A45  ; joint operator candidate: member reference offset
+.equ W_OPJ_MSCORE   0xF0A46  ; joint operator candidate: member overload score
+.equ W_OPJ_MTIE     0xF0A47  ; joint operator candidate: member lookup tie flag
+.equ W_OPJ_MCLS     0xF0A48  ; joint operator candidate: member declaring class
+.equ W_OPJ_FSCORE   0xF0A49  ; joint operator candidate: free overload score
+.equ W_OPJ_FTIE     0xF0A4A  ; joint operator candidate: free lookup tie flag
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -16575,6 +16586,10 @@ CALL @ir_emit
 pxf_post_pair:
 MOVI r1,#T_INT
 ST r1,r0,#W_ASG_ARG
+; jointly rank member and free postfix operators
+MOVI r1,1
+ST r1,r0,#W_OVL_CTX
+ST r0,r0,#W_OPJ_MEM
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
 MOVI r3,#TKSZ
@@ -16600,10 +16615,48 @@ LA r3,#W_ASG_ARG
 CALL @op_lookup_method
 CMP r1,r0
 JMP[EQ] @pxf_post_free
-LA r1,#W_TKA
-LA r2,#NCC_OPQSAVE
-MOVI r3,#TKSZ
-BCOPY r1,r2,r3
+; capture selected member operator before probing free candidates
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_OPJ_SYM
+LD r1,r0,#W_MT_RET
+ST r1,r0,#W_OPJ_RET
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_OPJ_MCLS
+LD r1,r0,#W_MLT_TIE
+ST r1,r0,#W_OPJ_MTIE
+; member score: implicit object conversion plus dummy int parameter
+LD r1,r0,#W_OPJ_MCLS
+LD r2,r0,#W_LTYPE
+CMP r1,r2
+MOVI r1,100
+MOVI[NE] r1,50
+ST r1,r0,#W_OPJ_MSCORE
+LD r1,r0,#W_OPJ_SYM
+CALL @sym_entry
+LD r1,r1,#SY_ARG
+LD r1,r1,3
+MOVI r2,#T_INT
+CALL @ty_match_score
+CMPS r1,r0
+JMP[GE] @pxf_post_mscore_ok
+MOVI r1,0
+pxf_post_mscore_ok:
+LD r2,r0,#W_OPJ_MSCORE
+ADD r2,r2,r1
+ST r2,r0,#W_OPJ_MSCORE
+MOVI r1,1
+ST r1,r0,#W_OPJ_MEM
+JMP @pxf_post_free
+pxf_post_member_emit:
+LD r1,r0,#W_OPJ_SYM
+ST r1,r0,#W_MT_SYM
+LD r1,r0,#W_OPJ_RET
+ST r1,r0,#W_MT_RET
+LD r1,r0,#W_LTYPE
+ST r1,r0,#W_MT_LOOKUP
+LD r1,r0,#W_OPJ_MCLS
+ST r1,r0,#W_MT_SCAN
+ST r0,r0,#W_OVL_CTX
 CALL @emit_method_this_adjust
 LA r1,#I_PUSH
 MOVI r2,0
@@ -16638,6 +16691,10 @@ CMP r1,r2
 JMP[EQ] @pxf_post_restore_bad
 LA r3,#NCC_FOPARG
 ST r1,r3,2
+LD r2,r0,#W_FNC_BEST
+ST r2,r0,#W_OPJ_FSCORE
+LD r2,r0,#W_FNC_TIE
+ST r2,r0,#W_OPJ_FTIE
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 LA r3,#NCC_FOPARG
@@ -16671,10 +16728,32 @@ LD r2,r0,#W_LTYPE
 CALL @base_conv_offset
 LA r4,#NCC_FOPARG
 ST r1,r4,12
+; restore token, then choose between member and free candidates by score
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+LD r1,r0,#W_OPJ_MEM
+CMP r1,r0
+JMP[EQ] @pxf_post_choose_free
+LD r1,r0,#W_OPJ_MSCORE
+LD r2,r0,#W_OPJ_FSCORE
+CMPS r1,r2
+JMP[GT] @pxf_post_choose_member
+JMP[LT] @pxf_post_choose_free
+; equal member/free scores are ambiguous
+MOVI r1,97
+CALL @p_err
+ST r0,r0,#W_OPJ_MTIE
+JMP @pxf_post_choose_member
+pxf_post_choose_free:
+LD r1,r0,#W_OPJ_FTIE
+CMP r1,r0
+JMP[EQ] @pxf_post_free_emit
+MOVI r1,97
+CALL @p_err
+pxf_post_free_emit:
+ST r0,r0,#W_OVL_CTX
 LA r4,#NCC_FOPARG
 LD r1,r4,12
 CALL @emit_pair_add_offset
@@ -16694,11 +16773,21 @@ ST r1,r0,#W_ETYPE
 CALL @p_set_call_result
 CALL @p_adv
 JMP @pxf_loop
+pxf_post_choose_member:
+LD r1,r0,#W_OPJ_MTIE
+CMP r1,r0
+JMP[EQ] @pxf_post_member_emit
+MOVI r1,97
+CALL @p_err
+JMP @pxf_post_member_emit
 pxf_post_restore_bad:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+LD r1,r0,#W_OPJ_MEM
+CMP r1,r0
+JMP[NE] @pxf_post_choose_member
 MOVI r1,69
 CALL @p_err
 pxf_scalar:
@@ -18564,6 +18653,10 @@ sml_done:
 LD r1,r0,#W_MLT_TIE
 CMP r1,r0
 JMP[EQ] @sml_noamb
+; joint operator ranking defers member ambiguity until member wins
+LD r2,r0,#W_OVL_CTX
+CMP r2,r0
+JMP[NE] @sml_noamb
 MOVI r1,97
 CALL @p_err
 sml_noamb:
@@ -18764,6 +18857,10 @@ snc_done:
 LD r1,r0,#W_FNC_TIE
 CMP r1,r0
 JMP[EQ] @snc_noamb
+; joint operator ranking defers free ambiguity until best candidate is chosen
+LD r2,r0,#W_OVL_CTX
+CMP r2,r0
+JMP[NE] @snc_noamb
 MOVI r1,97
 CALL @p_err
 snc_noamb:
@@ -27619,6 +27716,9 @@ ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
 ; slots: -3 op id, -2 sym, -1 ret
+MOVI r1,1
+ST r1,r0,#W_OVL_CTX
+ST r0,r0,#W_OPJ_MEM
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
 MOVI r3,#TKSZ
@@ -27639,17 +27739,24 @@ MOVI r3,0
 CALL @op_lookup_method
 CMP r1,r0
 JMP[EQ] @tou_try_free
+; capture selected member operator before probing free candidates
 LD r1,r0,#W_MT_SYM
-ADDI r3,r14,-2
-ST r1,r3,0
+ST r1,r0,#W_OPJ_SYM
 LD r1,r0,#W_MT_RET
-ADDI r3,r14,-1
-ST r1,r3,0
-LA r1,#W_TKA
-LA r2,#NCC_OPQSAVE
-MOVI r3,#TKSZ
-BCOPY r1,r2,r3
-JMP @tou_member_emit
+ST r1,r0,#W_OPJ_RET
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_OPJ_MCLS
+LD r1,r0,#W_MLT_TIE
+ST r1,r0,#W_OPJ_MTIE
+; unary member score: implicit object conversion only
+LD r1,r0,#W_OPJ_MCLS
+LD r2,r0,#W_LTYPE
+CMP r1,r2
+MOVI r1,100
+MOVI[NE] r1,50
+ST r1,r0,#W_OPJ_MSCORE
+MOVI r1,1
+ST r1,r0,#W_OPJ_MEM
 tou_try_free:
 ; non-member unary operator for class operands
 LD r1,r0,#W_LTYPE
@@ -27671,6 +27778,10 @@ CMP r1,r2
 JMP[EQ] @tou_restore_no
 ADDI r3,r14,-2
 ST r1,r3,0
+LD r2,r0,#W_FNC_BEST
+ST r2,r0,#W_OPJ_FSCORE
+LD r2,r0,#W_FNC_TIE
+ST r2,r0,#W_OPJ_FTIE
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ADDI r3,r14,-1
@@ -27706,6 +27817,50 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+; ---- choose between member and free unary candidates by overload score ----
+LD r1,r0,#W_OPJ_MEM
+CMP r1,r0
+JMP[EQ] @tou_choose_free
+LD r1,r0,#W_OPJ_MSCORE
+LD r2,r0,#W_OPJ_FSCORE
+CMPS r1,r2
+JMP[GT] @tou_choose_member
+JMP[LT] @tou_choose_free
+; equal member/free scores are ambiguous
+MOVI r1,97
+CALL @p_err
+ST r0,r0,#W_OPJ_MTIE
+JMP @tou_choose_member
+tou_choose_free:
+LD r1,r0,#W_OPJ_FTIE
+CMP r1,r0
+JMP[EQ] @tou_free_emit
+MOVI r1,97
+CALL @p_err
+JMP @tou_free_emit
+tou_choose_member:
+LD r1,r0,#W_OPJ_MTIE
+CMP r1,r0
+JMP[EQ] @tou_member_restore
+MOVI r1,97
+CALL @p_err
+tou_member_restore:
+LD r1,r0,#W_OPJ_SYM
+ADDI r3,r14,-2
+ST r1,r3,0
+LD r1,r0,#W_OPJ_RET
+ADDI r3,r14,-1
+ST r1,r3,0
+LD r1,r0,#W_LTYPE
+ST r1,r0,#W_MT_LOOKUP
+LD r2,r0,#W_OPJ_MCLS
+ST r2,r0,#W_MT_SCAN
+LD r2,r0,#W_OPJ_SYM
+ST r2,r0,#W_MT_SYM
+LD r2,r0,#W_OPJ_RET
+ST r2,r0,#W_MT_RET
+JMP @tou_member_emit
+tou_free_emit:
 LA r3,#NCC_FOPARG
 LD r1,r3,2
 MOVI r2,2
@@ -27786,8 +27941,12 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+LD r1,r0,#W_OPJ_MEM
+CMP r1,r0
+JMP[NE] @tou_choose_member
 MOVI r1,0
 tou_d:
+ST r0,r0,#W_OVL_CTX
 ADDI r14,r14,-3
 SUB r14,r14,r13
 LD r15,r14,0
@@ -27810,6 +27969,7 @@ ST r0,r14,0
 ADD r14,r14,r13
 MOVI r1,1
 ST r1,r0,#W_OVL_CTX
+ST r0,r0,#W_OPJ_MEM
 ; slots: kind -6, left -5, right -4, temp -3, ret -2, sym -1
 ; ---- member operator attempt: class LHS + one-word scalar RHS ----
 ADDI r3,r14,-5
@@ -27849,41 +28009,61 @@ ADDI r3,r14,-4
 CALL @op_lookup_method
 CMP r1,r0
 JMP[EQ] @tob_restore_try_free
+; capture selected member operator before probing free candidates
 LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_OPJ_SYM
+LD r1,r0,#W_MT_RET
+ST r1,r0,#W_OPJ_RET
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_OPJ_MCLS
+LD r1,r0,#W_MLT_TIE
+ST r1,r0,#W_OPJ_MTIE
+LD r1,r0,#W_OPJ_SYM
 CALL @sym_entry
 LD r1,r1,#SY_ARG
 LD r2,r1,3
-ST r2,r0,#W_OP_PTY
-LD r1,r0,#W_OP_PTY
+ST r2,r0,#W_OPJ_PTY
+LD r1,r0,#W_OPJ_PTY
 ADDI r3,r14,-4
 LD r2,r3,0
 CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @tob_restore_try_free
-ST r1,r0,#W_OP_PKIND
+ST r1,r0,#W_OPJ_PKIND
 MOVI r2,2
 CMP r1,r2
 JMP[NE] @tob_member_offzero
-LD r1,r0,#W_OP_PTY
+LD r1,r0,#W_OPJ_PTY
 ADDI r3,r14,-4
 LD r2,r3,0
 CALL @base_conv_offset
-ST r1,r0,#W_OP_POFF
+ST r1,r0,#W_OPJ_POFF
 JMP @tob_member_offdone
 tob_member_offzero:
-ST r0,r0,#W_OP_POFF
+ST r0,r0,#W_OPJ_POFF
 tob_member_offdone:
-LD r1,r0,#W_MT_SYM
-ADDI r3,r14,-1
-ST r1,r3,0
-LD r1,r0,#W_MT_RET
-ADDI r3,r14,-2
-ST r1,r3,0
-LA r1,#W_TKA
-LA r2,#NCC_OPQSAVE
-MOVI r3,#TKSZ
-BCOPY r1,r2,r3
-JMP @tob_member_found
+; member score: implicit object conversion plus explicit parameter conversion
+LD r1,r0,#W_OPJ_MCLS
+ADDI r3,r14,-5
+LD r2,r3,0
+CMP r1,r2
+MOVI r1,100
+MOVI[NE] r1,50
+ST r1,r0,#W_OPJ_MSCORE
+LD r1,r0,#W_OPJ_PTY
+ADDI r3,r14,-4
+LD r2,r3,0
+CALL @ty_match_score
+CMPS r1,r0
+JMP[GE] @tob_member_score_ok
+MOVI r1,0
+tob_member_score_ok:
+LD r2,r0,#W_OPJ_MSCORE
+ADD r2,r2,r1
+ST r2,r0,#W_OPJ_MSCORE
+MOVI r1,1
+ST r1,r0,#W_OPJ_MEM
+JMP @tob_restore_try_free
 tob_restore_try_free:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
@@ -27960,6 +28140,10 @@ CMP r1,r2
 JMP[EQ] @tob_free_restore_no
 ADDI r3,r14,-1
 ST r1,r3,0
+LD r2,r0,#W_FNC_BEST
+ST r2,r0,#W_OPJ_FSCORE
+LD r2,r0,#W_FNC_TIE
+ST r2,r0,#W_OPJ_FTIE
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ADDI r3,r14,-2
@@ -28029,6 +28213,57 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+; ---- choose between member and free operator candidates by overload score ----
+LD r1,r0,#W_OPJ_MEM
+CMP r1,r0
+JMP[EQ] @tob_choose_free
+LD r1,r0,#W_OPJ_MSCORE
+LD r2,r0,#W_OPJ_FSCORE
+CMPS r1,r2
+JMP[GT] @tob_choose_member
+JMP[LT] @tob_choose_free
+; equal member/free scores are ambiguous
+MOVI r1,97
+CALL @p_err
+ST r0,r0,#W_OPJ_MTIE
+JMP @tob_choose_member
+tob_choose_free:
+LD r1,r0,#W_OPJ_FTIE
+CMP r1,r0
+JMP[EQ] @tob_free_emit
+MOVI r1,97
+CALL @p_err
+JMP @tob_free_emit
+tob_choose_member:
+LD r1,r0,#W_OPJ_MTIE
+CMP r1,r0
+JMP[EQ] @tob_member_restore
+MOVI r1,97
+CALL @p_err
+tob_member_restore:
+LD r1,r0,#W_OPJ_SYM
+ADDI r3,r14,-1
+ST r1,r3,0
+LD r1,r0,#W_OPJ_RET
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-5
+LD r1,r3,0
+ST r1,r0,#W_MT_LOOKUP
+LD r2,r0,#W_OPJ_MCLS
+ST r2,r0,#W_MT_SCAN
+LD r2,r0,#W_OPJ_SYM
+ST r2,r0,#W_MT_SYM
+LD r2,r0,#W_OPJ_RET
+ST r2,r0,#W_MT_RET
+LD r1,r0,#W_OPJ_PTY
+ST r1,r0,#W_OP_PTY
+LD r1,r0,#W_OPJ_PKIND
+ST r1,r0,#W_OP_PKIND
+LD r1,r0,#W_OPJ_POFF
+ST r1,r0,#W_OP_POFF
+JMP @tob_member_found
+tob_free_emit:
 ; save right then left operand words into frame temps (1 or 2 words each)
 LA r4,#NCC_FOPARG
 LD r1,r4,1
@@ -28207,7 +28442,10 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-JMP @tob_no
+LD r1,r0,#W_OPJ_MEM
+CMP r1,r0
+JMP[EQ] @tob_no
+JMP @tob_choose_member
 tob_member_found:
 ; save right operand words into a frame temp: [left,right] -> [left]
 ADDI r3,r14,-4
@@ -30308,6 +30546,10 @@ ST r1,r0,#W_ASG_ARG
 LD r1,r0,#W_ETYPE
 CALL @op_stash_value
 ST r1,r0,#W_CP_TMP
+; jointly rank member and free compound-assignment operators
+MOVI r1,1
+ST r1,r0,#W_OVL_CTX
+ST r0,r0,#W_OPJ_MEM
 ; synthesize compound operator token and typed-lookup member operator
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
@@ -30330,33 +30572,80 @@ LA r3,#W_ASG_ARG
 CALL @op_lookup_method
 CMP r1,r0
 JMP[EQ] @pcs_try_free
+; capture selected member operator before probing free candidates
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_OPJ_SYM
+LD r1,r0,#W_MT_RET
+ST r1,r0,#W_OPJ_RET
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_OPJ_MCLS
+LD r1,r0,#W_MLT_TIE
+ST r1,r0,#W_OPJ_MTIE
 ; validate selected parameter for scalar/class/conversion RHS
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
 LD r1,r1,#SY_ARG
 LD r2,r1,3
-ST r2,r0,#W_OP_PTY
-LD r1,r0,#W_OP_PTY
+ST r2,r0,#W_OPJ_PTY
+LD r1,r0,#W_OPJ_PTY
 LD r2,r0,#W_ASG_ARG
 CALL @op_free_arg_conv
 CMP r1,r0
-JMP[EQ] @pcs_try_free
-ST r1,r0,#W_OP_PKIND
+JMP[EQ] @pcs_member_abandon
+ST r1,r0,#W_OPJ_PKIND
 MOVI r2,2
 CMP r1,r2
 JMP[NE] @pcs_member_cls_off0
-LD r1,r0,#W_OP_PTY
+LD r1,r0,#W_OPJ_PTY
 LD r2,r0,#W_ASG_ARG
 CALL @base_conv_offset
-ST r1,r0,#W_OP_POFF
-JMP @pcs_member_valok
+ST r1,r0,#W_OPJ_POFF
+JMP @pcs_member_scored
 pcs_member_cls_off0:
-ST r0,r0,#W_OP_POFF
+ST r0,r0,#W_OPJ_POFF
+pcs_member_scored:
+; member score: implicit object conversion plus explicit parameter conversion
+LD r1,r0,#W_OPJ_MCLS
+ADDI r3,r14,-4
+LD r2,r3,0
+CMP r1,r2
+MOVI r1,100
+MOVI[NE] r1,50
+ST r1,r0,#W_OPJ_MSCORE
+LD r1,r0,#W_OPJ_PTY
+LD r2,r0,#W_ASG_ARG
+CALL @ty_match_score
+CMPS r1,r0
+JMP[GE] @pcs_member_score_ok
+MOVI r1,0
+pcs_member_score_ok:
+LD r2,r0,#W_OPJ_MSCORE
+ADD r2,r2,r1
+ST r2,r0,#W_OPJ_MSCORE
+MOVI r1,1
+ST r1,r0,#W_OPJ_MEM
+JMP @pcs_try_free
+pcs_member_abandon:
+; token is still the synthetic operator token for the free probe
+JMP @pcs_try_free
 pcs_member_valok:
-LA r1,#W_TKA
-LA r2,#NCC_OPQSAVE
-MOVI r3,#TKSZ
-BCOPY r1,r2,r3
+; restore member candidate state and emit the selected member operator
+LD r1,r0,#W_OPJ_SYM
+ST r1,r0,#W_MT_SYM
+LD r1,r0,#W_OPJ_RET
+ST r1,r0,#W_MT_RET
+ADDI r3,r14,-4
+LD r1,r3,0
+ST r1,r0,#W_MT_LOOKUP
+LD r1,r0,#W_OPJ_MCLS
+ST r1,r0,#W_MT_SCAN
+LD r1,r0,#W_OPJ_PTY
+ST r1,r0,#W_OP_PTY
+LD r1,r0,#W_OPJ_PKIND
+ST r1,r0,#W_OP_PKIND
+LD r1,r0,#W_OPJ_POFF
+ST r1,r0,#W_OP_POFF
+ST r0,r0,#W_OVL_CTX
 ; adjust hidden-this pair, reload RHS value, widen/cast and call
 CALL @emit_method_this_adjust
 LD r1,r0,#W_ASG_ARG
@@ -30427,6 +30716,10 @@ CMP r1,r2
 JMP[EQ] @pcs_restore_bad
 LA r3,#NCC_FOPARG
 ST r1,r3,2
+LD r2,r0,#W_FNC_BEST
+ST r2,r0,#W_OPJ_FSCORE
+LD r2,r0,#W_FNC_TIE
+ST r2,r0,#W_OPJ_FTIE
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 LA r3,#NCC_FOPARG
@@ -30479,10 +30772,32 @@ LD r2,r3,0
 CALL @base_conv_offset
 LA r4,#NCC_FOPARG
 ST r1,r4,12
+; restore token, then choose between member and free candidates by score
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+LD r1,r0,#W_OPJ_MEM
+CMP r1,r0
+JMP[EQ] @pcs_choose_free
+LD r1,r0,#W_OPJ_MSCORE
+LD r2,r0,#W_OPJ_FSCORE
+CMPS r1,r2
+JMP[GT] @pcs_choose_member
+JMP[LT] @pcs_choose_free
+; equal member/free scores are ambiguous
+MOVI r1,97
+CALL @p_err
+ST r0,r0,#W_OPJ_MTIE
+JMP @pcs_choose_member
+pcs_choose_free:
+LD r1,r0,#W_OPJ_FTIE
+CMP r1,r0
+JMP[EQ] @pcs_free_emit_go
+MOVI r1,97
+CALL @p_err
+pcs_free_emit_go:
+ST r0,r0,#W_OVL_CTX
 LA r4,#NCC_FOPARG
 LD r1,r4,12
 CALL @emit_pair_add_offset
@@ -30541,11 +30856,21 @@ ST r1,r0,#W_ETYPE
 CALL @p_set_call_result
 ADDI r14,r14,-4
 JMP @pas_d
+pcs_choose_member:
+LD r1,r0,#W_OPJ_MTIE
+CMP r1,r0
+JMP[EQ] @pcs_member_valok
+MOVI r1,97
+CALL @p_err
+JMP @pcs_member_valok
 pcs_restore_bad:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+LD r1,r0,#W_OPJ_MEM
+CMP r1,r0
+JMP[NE] @pcs_choose_member
 pcs_bad:
 MOVI r1,69
 CALL @p_err
