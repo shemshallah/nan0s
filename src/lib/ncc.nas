@@ -17617,13 +17617,13 @@ LD r2,r0,#W_CTL_TMP
 CALL @class_derives_from
 CMP r1,r0
 JMP[NE] @tms_conv50
-JMP @tms_fail
+JMP @tms_ref_conv
 tms_ref_argref:
 LD r1,r0,#W_CTL_ARG
 CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
-JMP[NE] @tms_fail
+JMP[NE] @tms_ref_conv
 LD r1,r0,#W_CTL_ARG
 CALL @ty_is_rref
 CMP r1,r0
@@ -17640,6 +17640,36 @@ LD r2,r0,#W_CTL_TMP
 CALL @class_derives_from
 CMP r1,r0
 JMP[NE] @tms_conv50
+JMP @tms_fail
+; class-reference parameter accepting a converted temporary (conversion
+; operator for class arguments or conversion constructor for scalar args)
+tms_ref_conv:
+LD r1,r0,#W_CTL_TMP
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tms_ref_conv_cls
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @tms_fail
+tms_ref_conv_cls:
+LD r1,r0,#W_CTL_ARG
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tms_ref_conv_ctor
+LD r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_TMP
+CALL @ty_convop_score
+CMPS r1,r0
+JMP[GE] @tms_d
+JMP @tms_fail
+tms_ref_conv_ctor:
+LD r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_TMP
+CALL @ty_convctor_score
+CMPS r1,r0
+JMP[GE] @tms_d
 JMP @tms_fail
 tms_notref:
 LD r1,r0,#W_CTL_ARG
@@ -26940,6 +26970,71 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; op_class_conv_to: r1=operand type, r2=target class/union type -> r1=1 when
+; an implicit conversion operator returning the target class or an implicit
+; conversion constructor of the target class can convert the operand.  Saves
+; and restores W_MT_* lookup state around the conversion probes.
+op_class_conv_to:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+; slots: operand -2, target -1
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_OP_SYM_S
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_OP_SCN_S
+LD r1,r0,#W_MT_LOOKUP
+ST r1,r0,#W_OP_LKP_S
+LD r1,r0,#W_MT_RET
+ST r1,r0,#W_OP_RET_S
+; conversion operator only applies when operand is a class/struct
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @occt_tryctor
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_convop_score
+CMPS r1,r0
+JMP[GE] @occt_yes
+; class sources only convert through conversion operators here
+ST r0,r0,#W_OP_SCV_S
+JMP @occt_restore
+occt_tryctor:
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_convctor_score
+CMPS r1,r0
+JMP[GE] @occt_yes
+ST r0,r0,#W_OP_SCV_S
+JMP @occt_restore
+occt_yes:
+MOVI r1,1
+ST r1,r0,#W_OP_SCV_S
+occt_restore:
+LD r1,r0,#W_OP_SYM_S
+ST r1,r0,#W_MT_SYM
+LD r1,r0,#W_OP_SCN_S
+ST r1,r0,#W_MT_SCAN
+LD r1,r0,#W_OP_LKP_S
+ST r1,r0,#W_MT_LOOKUP
+LD r1,r0,#W_OP_RET_S
+ST r1,r0,#W_MT_RET
+LD r1,r0,#W_OP_SCV_S
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; op_free_arg_conv: r1=parameter type, r2=operand type -> 0 reject,
 ; 1 by-value argument (possibly needing a scalar cast), 2 class reference
 ; (exact base or derived-to-base conversion with access checking).
@@ -26952,7 +27047,7 @@ ST r2,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
-; slots: param -3, operand -2, base class -1
+; slots: param -3, operand -2, target class -1
 ADDI r3,r14,-3
 LD r1,r3,0
 ADDI r3,r14,-2
@@ -26960,37 +27055,80 @@ LD r2,r3,0
 CALL @op_free_arg_kind
 CMP r1,r0
 JMP[NE] @ofac_d
-; derived-to-base reference binding
+; parameter reference?
 ADDI r3,r14,-3
 LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
-JMP[NE] @ofac_scalar
-ADDI r3,r14,-2
-LD r1,r3,0
-CALL @ty_kind
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[NE] @ofac_scalar
+JMP[NE] @ofac_nonref
+; reference target class/union
 ADDI r3,r14,-3
 LD r1,r3,0
 CALL @ty_base
 ADDI r3,r14,-1
 ST r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @ofac_ref_class
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @ofac_no
+ofac_ref_class:
+; derived-to-base reference binding when operand is a class type
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @ofac_ref_conv
 ADDI r3,r14,-2
 LD r1,r3,0
 ADDI r3,r14,-1
 LD r2,r3,0
 CALL @class_derives_from
 CMP r1,r0
-JMP[EQ] @ofac_no
+JMP[EQ] @ofac_ref_conv
 ADDI r3,r14,-3
 LD r1,r3,0
 ADDI r3,r14,-2
 LD r2,r3,0
 CALL @base_conv_check
 MOVI r1,2
+JMP @ofac_d
+ofac_ref_conv:
+; class temporary via conversion operator or conversion constructor
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @op_class_conv_to
+CMP r1,r0
+JMP[EQ] @ofac_no
+MOVI r1,4
+JMP @ofac_d
+ofac_nonref:
+; by-value target class requiring conversion?
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @ofac_byval_class
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @ofac_byval_class
+JMP @ofac_scalar
+ofac_byval_class:
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @op_class_conv_to
+CMP r1,r0
+JMP[EQ] @ofac_no
+MOVI r1,3
 JMP @ofac_d
 ofac_scalar:
 ADDI r3,r14,-3
@@ -27353,13 +27491,29 @@ LA r3,#NCC_FOPARG
 LD r1,r3,2
 MOVI r2,2
 CMP r1,r2
-JMP[NE] @tou_free_byval
+JMP[EQ] @tou_free_ref
+MOVI r2,4
+CMP r1,r2
+JMP[EQ] @tou_free_refconv
+JMP @tou_free_byval
+tou_free_ref:
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 LA r4,#NCC_FOPARG
 LD r1,r4,12
 CALL @emit_pair_add_offset
+MOVI r2,2
+JMP @tou_free_call
+tou_free_refconv:
+LA r4,#NCC_FOPARG
+LD r1,r4,4
+CALL @ty_base
+LD r2,r0,#W_LTYPE
+CALL @op_cast_arg
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
 MOVI r2,2
 JMP @tou_free_call
 tou_free_byval:
@@ -27675,6 +27829,9 @@ LD r1,r4,2
 MOVI r2,2
 CMP r1,r2
 JMP[EQ] @tob_free_lref
+MOVI r2,4
+CMP r1,r2
+JMP[EQ] @tob_free_lrefconv
 LA r4,#NCC_FOPARG
 LD r1,r4,4
 CALL @ty_kind
@@ -27698,6 +27855,14 @@ LA r4,#NCC_FOPARG
 ST r1,r4,6
 JMP @tob_free_ldone
 tob_free_lstruct:
+; class by-value exact or converted temp address
+LA r4,#NCC_FOPARG
+LD r2,r4,0
+LD r1,r4,4
+CMP r2,r1
+JMP[EQ] @tob_free_lstruct_done
+CALL @op_cast_arg
+tob_free_lstruct_done:
 LA r4,#NCC_FOPARG
 MOVI r1,1
 ST r1,r4,6
@@ -27712,6 +27877,20 @@ CALL @emit_pair_add_offset
 LA r4,#NCC_FOPARG
 MOVI r1,2
 ST r1,r4,6
+JMP @tob_free_ldone
+tob_free_lrefconv:
+LA r4,#NCC_FOPARG
+LD r1,r4,4
+CALL @ty_base
+LA r4,#NCC_FOPARG
+LD r2,r4,0
+CALL @op_cast_arg
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r4,#NCC_FOPARG
+MOVI r1,2
+ST r1,r4,6
 tob_free_ldone:
 ; ---- rebuild right argument in parameter ABI form ----
 LA r4,#NCC_FOPARG
@@ -27723,6 +27902,9 @@ LD r1,r4,3
 MOVI r2,2
 CMP r1,r2
 JMP[EQ] @tob_free_rref
+MOVI r2,4
+CMP r1,r2
+JMP[EQ] @tob_free_rrefconv
 LA r4,#NCC_FOPARG
 LD r1,r4,5
 CALL @ty_kind
@@ -27746,6 +27928,14 @@ LA r4,#NCC_FOPARG
 ST r1,r4,7
 JMP @tob_free_rdone
 tob_free_rstruct:
+; class by-value exact or converted temp address
+LA r4,#NCC_FOPARG
+LD r2,r4,1
+LD r1,r4,5
+CMP r2,r1
+JMP[EQ] @tob_free_rstruct_done
+CALL @op_cast_arg
+tob_free_rstruct_done:
 LA r4,#NCC_FOPARG
 MOVI r1,1
 ST r1,r4,7
@@ -27757,6 +27947,20 @@ CALL @ir_emit
 LA r4,#NCC_FOPARG
 LD r1,r4,13
 CALL @emit_pair_add_offset
+LA r4,#NCC_FOPARG
+MOVI r1,2
+ST r1,r4,7
+JMP @tob_free_rdone
+tob_free_rrefconv:
+LA r4,#NCC_FOPARG
+LD r1,r4,5
+CALL @ty_base
+LA r4,#NCC_FOPARG
+LD r2,r4,1
+CALL @op_cast_arg
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
 LA r4,#NCC_FOPARG
 MOVI r1,2
 ST r1,r4,7
@@ -27801,27 +28005,52 @@ LD r1,r3,0
 ADDI r3,r14,-3
 LD r2,r3,0
 CALL @op_reload_value
-; reference class parameter: widen to a pointer pair and adjust base offset
+; reference class parameter: direct pair or converted temporary pair
 LD r1,r0,#W_OP_PKIND
 MOVI r2,2
 CMP r1,r2
-JMP[NE] @tob_member_byval
+JMP[EQ] @tob_member_ref_direct
+MOVI r2,4
+CMP r1,r2
+JMP[EQ] @tob_member_ref_conv
+JMP @tob_member_byval
+tob_member_ref_direct:
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 LD r1,r0,#W_OP_POFF
 CALL @emit_pair_add_offset
 JMP @tob_member_argwords
+tob_member_ref_conv:
+LD r1,r0,#W_OP_PTY
+CALL @ty_base
+ADDI r3,r14,-4
+LD r2,r3,0
+CALL @op_cast_arg
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+JMP @tob_member_argwords
 tob_member_byval:
-; class by-value argument stays a one-word object address
+; class by-value parameter: exact one-word address or converted temp
 LD r1,r0,#W_OP_PTY
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[EQ] @tob_member_argwords
+JMP[EQ] @tob_member_cls_byval
 MOVI r2,#TY_UNION
 CMP r1,r2
+JMP[EQ] @tob_member_cls_byval
+JMP @tob_member_scalar_byval
+tob_member_cls_byval:
+ADDI r3,r14,-4
+LD r2,r3,0
+LD r1,r0,#W_OP_PTY
+CMP r2,r1
 JMP[EQ] @tob_member_argwords
+CALL @op_cast_arg
+JMP @tob_member_argwords
+tob_member_scalar_byval:
 ; convert scalar/class right operand to selected parameter type if different
 ADDI r3,r14,-4
 LD r2,r3,0
@@ -29740,12 +29969,26 @@ CALL @op_reload_value
 LD r1,r0,#W_OP_PKIND
 MOVI r2,2
 CMP r1,r2
-JMP[NE] @pcs_member_byval_arg
+JMP[EQ] @pcs_member_ref_direct
+MOVI r2,4
+CMP r1,r2
+JMP[EQ] @pcs_member_ref_conv
+JMP @pcs_member_byval_arg
+pcs_member_ref_direct:
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 LD r1,r0,#W_OP_POFF
 CALL @emit_pair_add_offset
+JMP @pcs_member_argwords
+pcs_member_ref_conv:
+LD r1,r0,#W_OP_PTY
+CALL @ty_base
+LD r2,r0,#W_ASG_ARG
+CALL @op_cast_arg
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
 JMP @pcs_member_argwords
 pcs_member_byval_arg:
 LD r2,r0,#W_ASG_ARG
@@ -29854,13 +30097,28 @@ LA r4,#NCC_FOPARG
 LD r1,r4,14
 MOVI r2,2
 CMP r1,r2
-JMP[NE] @pcs_free_byval_arg
+JMP[EQ] @pcs_free_ref_direct
+MOVI r2,4
+CMP r1,r2
+JMP[EQ] @pcs_free_ref_conv
+JMP @pcs_free_byval_arg
+pcs_free_ref_direct:
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 LA r4,#NCC_FOPARG
 LD r1,r4,15
 CALL @emit_pair_add_offset
+JMP @pcs_free_argwords
+pcs_free_ref_conv:
+LA r4,#NCC_FOPARG
+LD r1,r4,5
+CALL @ty_base
+LD r2,r0,#W_ASG_ARG
+CALL @op_cast_arg
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
 JMP @pcs_free_argwords
 pcs_free_byval_arg:
 LA r4,#NCC_FOPARG

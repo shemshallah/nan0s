@@ -582,10 +582,10 @@ order for the rest of the P1 C++17 track.
   parameters, widens/adjusts reference class RHS operands in the call ABI,
   and preserves scalar conversion/casting behavior.  Private inheritance
   rejects with `!C0058` in both member and free paths, and class RHS with no
-  matching overload still reports `!C0045`.  Limits: class-to-class conversion
-  operands, conversion-operator combinations in binary overload ranking and
-  joint member/free overload ranking remain (conversion-operator compound RHS
-  landed in the next item).
+  matching overload still reports `!C0045`.  Limits: conversion-operator
+  combinations in binary overload ranking and joint member/free overload
+  ranking remain (conversion-operator compound RHS and class-to-class
+  conversion operands landed in later items).
 
 - **Conversion-operator RHS operands in compound-assignment operators**
   (`tools/ncc_cpp_opcvcomp_gate.sh`): `op_free_arg_conv`'s scalar branch now
@@ -603,9 +603,32 @@ order for the rest of the P1 C++17 track.
   chained standard conversions to `int`/`long long`/`double` parameters,
   reference-returning results stay lvalues, and explicit-only conversion
   operators reject with `!C0045`.  Limits: binary overload ranking between
-  class-valued and converted candidates, class-to-class conversion operands,
-  conversion-operator combinations and joint member/free overload ranking
-  remain.
+  class-valued and converted candidates, conversion-operator combinations and
+  joint member/free overload ranking remain (class-to-class conversion operands
+  landed in the next item).
+
+- **Class-to-class conversion operands in overloaded operators**
+  (`tools/ncc_cpp_opclscv_gate.sh`): `ty_match_score` reference-parameter
+  matching now falls back to converted temporaries: a class argument probes
+  `ty_convop_score` for a conversion operator returning the target class, and
+  a non-class argument probes `ty_convctor_score` for an implicit conversion
+  constructor to the target class (explicit conversions are skipped).
+  `op_class_conv_to` validates conversion of an operand to a target class/union
+  (conversion operator for class sources, conversion constructor for scalar
+  sources) while saving/restoring `W_MT_*` lookup state.  `op_free_arg_conv`
+  returns kind 3 for a by-value class argument requiring conversion and kind 4
+  for a converted temporary bound to a class reference parameter, alongside
+  existing kinds 1 (by-value) and 2 (direct class reference).  Member/free
+  binary, unary, and compound-assignment emission handles kinds 3/4: kind 3
+  converts through `op_cast_arg` to the target class value address (one word);
+  kind 4 converts to the target base-class temporary then widens with a high
+  zero word/adjusts direct reference offsets as appropriate; exact/by-value and
+  direct derived-reference behavior is unchanged.  Supports conversion
+  operators returning class types and implicit conversion constructors for
+  member/free binary and compound-assignment operands, with explicit-only
+  conversions rejecting with `!C0045`.  Limits: binary overload ranking between
+  class-valued and converted candidates, conversion-operator combinations and
+  joint member/free overload ranking remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
@@ -880,8 +903,9 @@ order for the rest of the P1 C++17 track.
 
 1. **Class semantics**: polymorphic/virtual multiple inheritance,
    `std::bad_typeid`/exceptions, remaining operator-overload forms (joint
-   member/free overload ranking and operator conversion-operator/class-to-class
-   operands), conversion-ranking edge cases, and temporary-cleanup edge cases.
+   member/free overload ranking and operator conversion-operator ranking/
+   combinations), conversion-ranking edge cases, and temporary-cleanup edge
+   cases.
 2. **Name mangling + overloads**: a deterministic Itanium-style subset for
    free functions and methods (current mangling is enough for intra-TU
    overloading; `extern "C"` stays unmangled).
