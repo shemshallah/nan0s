@@ -2034,3 +2034,16 @@ Proof.
   rewrite lp_execN_st_regN.
   reflexivity.
 Qed.
+
+Lemma W7_codeN :
+  forall tn X j nh, WriteInvN tn X j nh -> CodeOKmN tn (lp_mem (W7N tn X)).
+Proof.
+  intros. rewrite (W7_memN tn X), <- (W6_memN tn X).
+  exact (W6_codeN tn X j nh H).
+Qed.
+
+Lemma WH3_codeN :
+  forall tn X j nh, WriteInvN tn X j nh -> CodeOKmN tn (lp_mem (WH3N tn X)).
+Proof.
+  intros. rewrite (WH3_memN tn X). exact (WH2_codeN tn X j nh H).
+Qed.
