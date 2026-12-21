@@ -749,6 +749,23 @@ order for the rest of the P1 C++17 track.
   value conversion results bound to a local reference beyond the full
   expression and nested class conversion chains remain.
 
+- **Recursive temporary-destructor guards**
+  (`tools/ncc_cpp_temprec_gate.sh`): frame-scoped temporaries no longer
+  share a single global guard word across recursive invocations.  Each
+  function reserves 32 guard words at frame offsets 80..207 (locals and
+  parameters, including the hidden `this` parameter, now start at offset
+  208); the function entry prologue zeroes the guard area with `I_MEMSET`.
+  `temp_register` allocates frame-relative guard slots through `W_TG_N` for
+  mode-0 frame temporaries, and `temp_register_runtime` does the same for
+  mode-2 frame pointer-slot temporaries while mode-1/3 global temporaries
+  keep global guard words.  `NCC_TEMPS` entries carry a sixth guard-mode
+  word so `temp_flush` loads, checks and clears either a frame-offset guard
+  or a global guard word.  Recursive functions keep outer same-site
+  temporaries alive across recursive calls and destroy each frame's
+  temporaries independently in full-expression order.  Limits: at most 32
+  distinct temporary sites per function use frame guards (pool exhaustion
+  reports `!C0047`); the positive case also runs on native x86-64.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

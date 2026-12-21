@@ -2347,6 +2347,16 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       reference temporary lifetime extension remains full-expression; gated
       by `ncc_cpp_convbase_gate` (native x86-64 positive + !C0058/!C0061
       negatives).
+- [x] C++ recursive temporary-destructor guards: per-function frame guard
+      area (32 words at offsets 80..207, zeroed at function entry via
+      `I_MEMSET`) with locals/parameters/hidden this shifted to offset 208;
+      `temp_register` and `temp_register_runtime` allocate frame-relative
+      guards through `W_TG_N` for frame temporaries and pointer-slot entries
+      while global temporaries retain global guard words; `NCC_TEMPS` entries
+      are 6 words including guard mode so `temp_flush` checks/clears frame or
+      global guards independently across recursive invocations; limits: 32
+      frame temporary sites per function; gated by `ncc_cpp_temprec_gate`
+      (native x86-64).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

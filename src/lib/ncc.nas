@@ -1644,6 +1644,7 @@
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
+.equ W_TG_N         0xF0A53  ; current-function frame temporary guard slot count
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
@@ -2643,6 +2644,7 @@ ST r0,r0,#W_PB_NOOVL
 ST r0,r0,#W_OVL_CTX
 ST r0,r0,#W_TMPN
 ST r0,r0,#W_CVRES_N
+ST r0,r0,#W_TG_N
 ST r0,r0,#W_GDST_N
 ST r0,r0,#W_GUARD_N
 ST r0,r0,#W_TAILDTOR
@@ -20385,9 +20387,8 @@ LD r15,r14,0
 RET
 
 ; temp_register_runtime: r1=class type; a runtime object pointer is on top
-; of the eval stack.  For classes with an explicit user destructor, reserve a
-; pointer slot (frame or global), save the pointer without consuming it, and
-; register a mode-2/3 cleanup entry with a global guard.
+; of the eval stack.  Registers a mode-2/3 cleanup entry with a per-frame or
+; global guard word and preserves the object pointer on the eval stack.
 temp_register_runtime:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -20401,14 +20402,16 @@ ST r0,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
-; slots: type r14-5, mode -4, slot -3, dtor -2, guard -1
-ADDI r3,r14,-5
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: type -6, mode -5, slot -4, dtor -3, guard -2, guard-mode -1
+ADDI r3,r14,-6
 LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @trr_d
-ADDI r3,r14,-5
+ADDI r3,r14,-6
 LD r1,r3,0
 MOVI r2,1
 MOVI r3,0
@@ -20418,33 +20421,50 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[NE] @trr_have_dtor
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 ST r0,r3,0
 JMP @trr_after_dtor
 trr_have_dtor:
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 ST r1,r3,0
 trr_after_dtor:
 LD r2,r0,#W_TMPN
 MOVI r3,128
 CMP r2,r3
 JMP[GE] @trr_d
-; allocate runtime pointer slot
+; allocate runtime pointer slot and its per-invocation/global guard
 LD r4,r0,#W_FUNCSYM
 CMP r4,r0
 JMP[EQ] @trr_gslot
+; frame pointer slot + frame guard slot at offset 80 + 4*index
 CALL @arr_temp
-ADDI r3,r14,-3
-ST r1,r3,0
-MOVI r1,2
 ADDI r3,r14,-4
 ST r1,r3,0
+MOVI r1,2
+ADDI r3,r14,-5
+ST r1,r3,0
+LD r2,r0,#W_TG_N
+MOVI r3,32
+CMP r2,r3
+JMP[LT] @trr_tg_room
+MOVI r1,71
+CALL @p_err
+trr_tg_room:
+SHL r3,r2,2
+ADDI r3,r3,80
+ADDI r4,r14,-2
+ST r3,r4,0
+MOVI r1,1
+ADDI r4,r14,-1
+ST r1,r4,0
+ADD r2,r2,r13
+ST r2,r0,#W_TG_N
 JMP @trr_slot_done
 trr_gslot:
 LD r1,r0,#W_GLOBP
 MOVI r2,4
 CALL @px_align_up
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 ST r1,r3,0
 ADD r2,r1,r0
 ADDI r2,r2,4
@@ -20456,36 +20476,13 @@ CALL @p_err
 trr_groom:
 ST r2,r0,#W_GLOBP
 MOVI r1,3
-ADDI r3,r14,-4
+ADDI r3,r14,-5
 ST r1,r3,0
-trr_slot_done:
-; preserve top pointer while storing it into the slot
-LA r1,#I_DUP
-CALL @ir_op
-ADDI r3,r14,-4
-LD r2,r3,0
-MOVI r3,2
-CMP r2,r3
-JMP[NE] @trr_addr_g
-ADDI r3,r14,-3
-LD r1,r3,0
-CALL @px_addr_l
-JMP @trr_store
-trr_addr_g:
-ADDI r3,r14,-3
-LD r1,r3,0
-CALL @px_addr_g
-trr_store:
-LA r1,#I_SWAP
-CALL @ir_op
-LA r1,#I_STORE
-MOVI r2,#SZ_32
-CALL @ir_emit
-; allocate runtime guard word
+; allocate global guard word for the global pointer-slot entry
 LD r1,r0,#W_GLOBP
 MOVI r2,4
 CALL @px_align_up
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 ST r1,r3,0
 ADD r2,r1,r0
 ADDI r2,r2,4
@@ -20496,33 +20493,72 @@ MOVI r1,71
 CALL @p_err
 trr_guard_ok:
 ST r2,r0,#W_GLOBP
-; append 5-word entry [mode,slot,type,dtor,guard]
+ADDI r3,r14,-1
+ST r0,r3,0
+trr_slot_done:
+; preserve top pointer while storing it into the slot
+LA r1,#I_DUP
+CALL @ir_op
+ADDI r3,r14,-5
+LD r2,r3,0
+MOVI r3,2
+CMP r2,r3
+JMP[NE] @trr_addr_g
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @px_addr_l
+JMP @trr_store
+trr_addr_g:
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @px_addr_g
+trr_store:
+LA r1,#I_SWAP
+CALL @ir_op
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+; append 6-word entry [mode,slot,type,dtor,guard,gmode]
 LD r2,r0,#W_TMPN
 SHL r3,r2,2
 ADD r3,r3,r2
+ADD r3,r3,r2
 LA r4,#NCC_TEMPS
 ADD r4,r4,r3
-ADDI r3,r14,-4
-LD r5,r3,0
-ST r5,r4,0
-ADDI r3,r14,-3
-LD r5,r3,0
-ST r5,r4,1
 ADDI r3,r14,-5
 LD r5,r3,0
+ST r5,r4,0
+ADDI r3,r14,-4
+LD r5,r3,0
+ST r5,r4,1
+ADDI r3,r14,-6
+LD r5,r3,0
 ST r5,r4,2
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 LD r5,r3,0
 ST r5,r4,3
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r5,r3,0
 ST r5,r4,4
+ADDI r3,r14,-1
+LD r5,r3,0
+ST r5,r4,5
 ADD r2,r2,r13
 ST r2,r0,#W_TMPN
 ; set runtime guard = 1
 ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @trr_set_g
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @px_addr_l
+JMP @trr_set_go
+trr_set_g:
+ADDI r3,r14,-2
 LD r1,r3,0
 CALL @px_addr_g
+trr_set_go:
 LA r1,#I_PUSH
 MOVI r2,1
 CALL @ir_emit
@@ -20530,14 +20566,15 @@ LA r1,#I_STORE
 MOVI r2,#SZ_32
 CALL @ir_emit
 trr_d:
-ADDI r14,r14,-5
+ADDI r14,r14,-6
 SUB r14,r14,r13
 LD r15,r14,0
 RET
 
 ; temp_register: r1=mode(0 frame,1 global), r2=base offset/address, r3=type.
 ; Registers a constructed class temporary with a user destructor as a pending
-; full-expression cleanup.  No-op at file scope or without a user destructor.
+; full-expression cleanup using a frame-local guard for frame temporaries so
+; recursive invocations at the same site have independent guards.
 temp_register:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -20551,13 +20588,16 @@ ST r0,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
-ADDI r3,r14,-3
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: mode -6, base -5, type -4, dtor -3, guard -2, guard-mode -1
+ADDI r3,r14,-4
 LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @treg_d
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r1,r3,0
 MOVI r2,1
 MOVI r3,0
@@ -20567,22 +20607,44 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[NE] @treg_have_dtor
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 ST r0,r3,0
 JMP @treg_after_dtor
 treg_have_dtor:
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 ST r1,r3,0
 treg_after_dtor:
 LD r2,r0,#W_TMPN
 MOVI r3,128
 CMP r2,r3
 JMP[GE] @treg_d
-; allocate a zero-initialised global runtime guard word
+; allocate frame-local or global guard word according to temp mode
+ADDI r3,r14,-6
+LD r2,r3,0
+CMP r2,r0
+JMP[NE] @treg_gguard
+LD r2,r0,#W_TG_N
+MOVI r3,32
+CMP r2,r3
+JMP[LT] @treg_tg_room
+MOVI r1,71
+CALL @p_err
+treg_tg_room:
+SHL r3,r2,2
+ADDI r3,r3,80
+ADDI r4,r14,-2
+ST r3,r4,0
+MOVI r1,1
+ADDI r4,r14,-1
+ST r1,r4,0
+ADD r2,r2,r13
+ST r2,r0,#W_TG_N
+JMP @treg_guard_ready
+treg_gguard:
 LD r1,r0,#W_GLOBP
 MOVI r2,4
 CALL @px_align_up
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 ST r1,r3,0
 ADD r2,r1,r0
 ADDI r2,r2,4
@@ -20593,33 +20655,50 @@ MOVI r1,71
 CALL @p_err
 treg_room:
 ST r2,r0,#W_GLOBP
-; append 5-word entry [mode,base,type,dtor,guard]
+ADDI r3,r14,-1
+ST r0,r3,0
+treg_guard_ready:
+; append 6-word entry [mode,base,type,dtor,guard,gmode]
 LD r2,r0,#W_TMPN
 SHL r3,r2,2
 ADD r3,r3,r2
+ADD r3,r3,r2
 LA r4,#NCC_TEMPS
 ADD r4,r4,r3
-ADDI r3,r14,-5
+ADDI r3,r14,-6
 LD r5,r3,0
 ST r5,r4,0
-ADDI r3,r14,-4
+ADDI r3,r14,-5
 LD r5,r3,0
 ST r5,r4,1
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r5,r3,0
 ST r5,r4,2
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 LD r5,r3,0
 ST r5,r4,3
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r5,r3,0
 ST r5,r4,4
+ADDI r3,r14,-1
+LD r5,r3,0
+ST r5,r4,5
 ADD r2,r2,r13
 ST r2,r0,#W_TMPN
 ; set runtime guard = 1 at construction
 ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @treg_set_g
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @px_addr_l
+JMP @treg_set_go
+treg_set_g:
+ADDI r3,r14,-2
 LD r1,r3,0
 CALL @px_addr_g
+treg_set_go:
 LA r1,#I_PUSH
 MOVI r2,1
 CALL @ir_emit
@@ -20627,7 +20706,7 @@ LA r1,#I_STORE
 MOVI r2,#SZ_32
 CALL @ir_emit
 treg_d:
-ADDI r14,r14,-5
+ADDI r14,r14,-6
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -20653,16 +20732,25 @@ JMP[LE] @tfl_done
 SUB r1,r1,r13
 ADDI r3,r14,-3
 ST r1,r3,0
-; entry = NCC_TEMPS + i*5
+; entry = NCC_TEMPS + i*6
 SHL r2,r1,2
+ADD r2,r2,r1
 ADD r2,r2,r1
 LA r3,#NCC_TEMPS
 ADD r3,r3,r2
 ADDI r4,r14,-2
 ST r3,r4,0
-; check runtime guard (global word); skip cleanup if zero
+; check runtime guard (frame-local offset or global word); skip if zero
+LD r2,r3,5
+CMP r2,r0
+JMP[EQ] @tfl_gchk_g
+LD r1,r3,4
+CALL @px_addr_l
+JMP @tfl_gchk_ld
+tfl_gchk_g:
 LD r1,r3,4
 CALL @px_addr_g
+tfl_gchk_ld:
 LA r1,#I_LOAD
 MOVI r2,#SZ_32
 CALL @ir_emit
@@ -20764,8 +20852,16 @@ tfl_clr:
 ; clear guard back to zero for future loop iterations/calls
 ADDI r3,r14,-2
 LD r3,r3,0
+LD r2,r3,5
+CMP r2,r0
+JMP[EQ] @tfl_clr_g
+LD r1,r3,4
+CALL @px_addr_l
+JMP @tfl_clr_go
+tfl_clr_g:
 LD r1,r3,4
 CALL @px_addr_g
+tfl_clr_go:
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
@@ -33704,8 +33800,9 @@ ST r1,r0,#W_NEXTSCOPE
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
-MOVI r1,80
+MOVI r1,208
 ST r1,r0,#W_LOCALB
+ST r0,r0,#W_TG_N
 LD r1,r0,#W_PARAMP
 ST r1,r0,#W_FUNCARG
 ST r0,r0,#W_FPNP
@@ -37670,7 +37767,7 @@ CALL @ty_size
 ST r1,r0,#W_MT_LEN
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
-MOVI r2,80
+MOVI r2,208
 ST r2,r1,#SY_AUX
 LD r2,r0,#W_MT_RET
 ST r2,r1,#SY_TYPE
@@ -37685,7 +37782,7 @@ LD r2,r0,#W_FUNCARG
 LD r3,r0,#W_FUNCNP
 ADD r3,r3,r3
 ADD r2,r2,r3
-MOVI r3,80
+MOVI r3,208
 ST r3,r2,0
 LD r3,r0,#W_MT_RET
 ST r3,r2,1
@@ -37694,7 +37791,7 @@ ST r2,r0,#W_PARAMP
 LD r3,r0,#W_FUNCNP
 ADD r3,r3,r13
 ST r3,r0,#W_FUNCNP
-MOVI r2,80
+MOVI r2,208
 LD r3,r0,#W_MT_LEN
 ADD r2,r2,r3
 ST r2,r0,#W_LOCALB
@@ -40735,8 +40832,9 @@ CALL @p_adv
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
-MOVI r1,80
+MOVI r1,208
 ST r1,r0,#W_LOCALB
+ST r0,r0,#W_TG_N
 ST r0,r0,#W_FUNCNP
 LD r1,r0,#W_PARAMP
 ST r1,r0,#W_FUNCARG
@@ -41066,6 +41164,17 @@ CALL @sym_entry
 LD r2,r0,#W_FENTRY
 ST r2,r1,#SY_ENTRY
 ST r0,r0,#W_GOTO_N
+; zero per-invocation frame temporary guard slots (32 words at offset 80)
+MOVI r1,80
+CALL @px_addr_l
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,128
+CALL @ir_emit
+LA r1,#I_MEMSET
+CALL @ir_op
 ; bare member names resolve against this class only inside a method body
 LD r1,r0,#W_CURTHIS
 ST r1,r14,0
