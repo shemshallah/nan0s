@@ -152,7 +152,7 @@ Lemma SP11_regN3_tapeN :
     lget_regN (lp_reg (SP11N tn L)) 3 = N.of_nat (tape_lo + head).
 Proof.
   intros. rewrite (SP11_regN3N tn L state head H H0).
-  apply mod32N_add_nat. apply tape_addr_lt_two32N.
+  apply mod32N_add_nat. apply (tape_addr_lt_two32N tn).
   - apply (SIN_head_bound tn L state head H).
   - exact H1.
 Qed.
