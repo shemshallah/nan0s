@@ -926,3 +926,77 @@ Proof.
 Qed.
 
 Print Assumptions step_prelude_runN.
+
+Lemma SP11_regN11_genN :
+  forall tn L, lget_regN (lp_reg (SP11N tn L)) 11 = lget_regN (lp_reg L) 11.
+Proof.
+  intros. unfold SP11N, SP10N, SP9N, SP8N, SP7N, SP6N, SP5N, SP4N, SP3N, SP2N, SP1N.
+  rewrite (lp_execN_movi_regN_neq tn _ 8 0 11) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 6 184 11) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 5 104 11) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 4 3 0 11) by lia.
+  rewrite (lp_execN_add_regN_neq tn _ 3 3 2 11) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 3 0 99 11) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 2 0 101 11) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 1 0 100 11) by lia.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite (lp_execN_ld_regN_neq tn _ 1 0 102 11) by lia.
+  reflexivity.
+Qed.
+
+Lemma SP11_regN0_genN :
+  forall tn L, lget_regN (lp_reg (SP11N tn L)) 0 = lget_regN (lp_reg L) 0.
+Proof.
+  intros. unfold SP11N, SP10N, SP9N, SP8N, SP7N, SP6N, SP5N, SP4N, SP3N, SP2N, SP1N.
+  rewrite (lp_execN_movi_regN_neq tn _ 8 0 0) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 6 184 0) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 5 104 0) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 4 3 0 0) by lia.
+  rewrite (lp_execN_add_regN_neq tn _ 3 3 2 0) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 3 0 99 0) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 2 0 101 0) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 1 0 100 0) by lia.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite (lp_execN_ld_regN_neq tn _ 1 0 102 0) by lia.
+  reflexivity.
+Qed.
+
+Lemma SP11_regN15_genN :
+  forall tn L, lget_regN (lp_reg (SP11N tn L)) 15 = lget_regN (lp_reg L) 15.
+Proof.
+  intros. unfold SP11N, SP10N, SP9N, SP8N, SP7N, SP6N, SP5N, SP4N, SP3N, SP2N, SP1N.
+  rewrite (lp_execN_movi_regN_neq tn _ 8 0 15) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 6 184 15) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 5 104 15) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 4 3 0 15) by lia.
+  rewrite (lp_execN_add_regN_neq tn _ 3 3 2 15) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 3 0 99 15) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 2 0 101 15) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 1 0 100 15) by lia.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite (lp_execN_ld_regN_neq tn _ 1 0 102 15) by lia.
+  reflexivity.
+Qed.
+
+Lemma SP11_outN : forall tn L, lp_out (SP11N tn L) = lp_out L.
+Proof.
+  intros. unfold SP11N, SP10N, SP9N, SP8N, SP7N, SP6N, SP5N, SP4N, SP3N, SP2N, SP1N.
+  cbn. reflexivity.
+Qed.
+
+Lemma SP11_regN13_genN :
+  forall tn L, lget_regN (lp_reg (SP11N tn L)) 13 = lget_regN (lp_reg L) 13.
+Proof.
+  intros. unfold SP11N, SP10N, SP9N, SP8N, SP7N, SP6N, SP5N, SP4N, SP3N, SP2N, SP1N.
+  rewrite (lp_execN_movi_regN_neq tn _ 8 0 13) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 6 184 13) by lia.
+  rewrite (lp_execN_movi_regN_neq tn _ 5 104 13) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 4 3 0 13) by lia.
+  rewrite (lp_execN_add_regN_neq tn _ 3 3 2 13) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 3 0 99 13) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 2 0 101 13) by lia.
+  rewrite (lp_execN_ld_regN_neq tn _ 1 0 100 13) by lia.
+  rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
+  rewrite (lp_execN_ld_regN_neq tn _ 1 0 102 13) by lia.
+  reflexivity.
+Qed.
