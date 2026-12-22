@@ -29,7 +29,7 @@ Theorem fixture_bridge_and_finalN :
   lget_reg (lp_reg (lp_runN 256 21025 lp_reset)) 1 = 4357.
 Proof.
   assert (Hfinal : lp_runN 256 21025 lp_reset = literal_final).
-  { unfold literal_final. symmetry. apply lp_runN_256. }
+  { unfold literal_final. apply lp_runN_256. }
   rewrite Hfinal.
   exact fixture_bridge_and_final.
 Qed.
