@@ -125,6 +125,17 @@ Lemma ok_run_100_initialN :
   ok_runN 256 100 initial_address_config 128 = true.
 Proof. vm_compute. reflexivity. Qed.
 
+Lemma ok_runN_256 :
+  forall n c K, ok_runN 256 n c K = ok_run n c K.
+Proof.
+  induction n as [|n IH]; intros c K.
+  - reflexivity.
+  - cbn [ok_runN ok_run].
+    destruct (find_entry (a_state c) (a_tape c (a_head c))) as [e|].
+    + unfold head_okN, head_ok. rewrite IH. reflexivity.
+    + reflexivity.
+Qed.
+
 Theorem body_run100_initialN :
   forall L,
     LoopFrameN 256 L initial_address_config 128 101 166 ->
