@@ -126,8 +126,8 @@ Lemma mem_getN_mem_of_tape :
     nth a (image_of_tape tape) 0%N.
 Proof.
   intros tape a Ha.
-  unfold mem_getN, mem_of_tape, tape_lo, data_hi, code_hi, data_lo,
-    pad_lo, pad_hi, tape_hi_of, str_lo_of, image_len_of.
+  unfold mem_getN, mem_of_tape, str_lo_of, tape_hi_of, tape_lo,
+    data_hi, code_hi, data_lo, pad_lo, pad_hi.
   cbn [mp_low mp_data mp_pad mp_tape mp_str].
   destruct (a <? 4096) eqn:E1.
   - apply Nat.ltb_lt in E1.
