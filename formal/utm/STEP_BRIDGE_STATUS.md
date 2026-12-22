@@ -1909,9 +1909,12 @@ parameterization (Track A).
   `embed_head_bounds_of_numcondsN`/`lic_native_init_head_bounds_of_numcondsN`/
   `embed_both_vms_halted_of_numcondsN`/`embed_lic_eventually_both_vms_halted_numcondsN`,
   and the left-length discharge `embed_head_bounds_of_lenboundsN`/
-  `embed_both_vms_halted_of_lenboundsN`
-  (`MinskyNaN16LiteralWanderN.v`), together with the existence forms
-  `embed_lic_eventually_both_vms_halted_headboundsN` and
+  `embed_both_vms_halted_of_lenboundsN` (`MinskyNaN16LiteralWanderN.v`),
+  together with the unconditional left-length wander discharge
+  `embed_head_bounds_of_wanderN`,
+  `embed_both_vms_halted_of_wanderN` and
+  `embed_lic_eventually_both_vms_halted_wanderN`, and the existence
+  forms `embed_lic_eventually_both_vms_halted_headboundsN` and
   `embed_lic_eventually_both_vms_halted_lenboundsN`; the image-level
   capstone `image_loop_memN`, `literal_vm_of_imageN`,
   `literal_vm_of_imageN_eq`, `literal_vm_of_imageN_mem_read` and
