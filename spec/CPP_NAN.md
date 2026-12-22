@@ -1069,8 +1069,27 @@ order for the rest of the P1 C++17 track.
   cast lifetime extension and rvalue references (`C&&`).  Negatives check a
   missing conversion constructor (`!C0054`) and private conversion
   constructor (`!C0058`).  Limits: global/static class-reference lifetime
-  extension, function-reference-parameter conversion-constructor binding
-  (`take(7)`) and conversion-constructor source standard conversions remain.
+  extension and conversion-constructor source standard conversions remain
+  (function-reference-parameter binding landed in the next slice).
+
+- **Reference-parameter rvalue temporaries in calls**
+  (`tools/ncc_cpp_refarg_gate.sh`): new `ref_arg_materialize` materializes a
+  non-lvalue source on the eval stack for a reference parameter: scalar/
+  pointer/enum targets allocate hidden frame/global storage, stash/reload/
+  cast/store the value and leave the temp address as an lvalue; class targets
+  call `try_conv_ctor` for a conversion-constructor temporary registered for
+  full-expression cleanup.  Free-call, constructor-reference and method-
+  reparse reference argument paths invoke the helper before the `!C0055`
+  lvalue error.  Free-call reference argument type recording now uses
+  `W_ETYPE` instead of stale `W_LTYPE`, so exact overloads still beat
+  conversion-constructor reference overloads after earlier calls; new
+  persistent scratch fields were moved off the overlapping f64 runtime
+  scratch area.  Covers free functions, methods, function pointers,
+  constructor arguments, scalar reference parameters, mixed multi-argument
+  calls, overload selection after method calls and destructor full-expression
+  timing.  Negatives check missing/private conversion constructors
+  (`!C0055`/`!C0058`).  Limits: conversion-constructor source standard
+  conversions (for example `C(int)` called with `double`) remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

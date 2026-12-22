@@ -2594,10 +2594,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       block/loop/functional-cast lifetime extension and `C&&` rvalue refs;
       negatives missing conversion constructor !C0054 and private conversion
       constructor !C0058; limits: global/static class-reference lifetime
-      extension, function reference-parameter conversion binding and
-      conversion-constructor source standard conversions remain; gated by
-      `ncc_cpp_refrval_gate` (native x86-64 positive + !C0054/!C0058
-      negatives).
+      extension and conversion-constructor source standard conversions remain
+      (function reference-parameter conversion binding landed in the next
+      item); gated by `ncc_cpp_refrval_gate` (native x86-64 positive +
+      !C0054/!C0058 negatives).
+- [x] C++ reference-parameter rvalue temporaries in calls:
+      `ref_arg_materialize` materializes non-lvalue sources for reference
+      parameters (scalar/pointer/enum hidden frame/global storage with
+      stash/reload/cast/store; class targets call `try_conv_ctor` with
+      full-expression temp cleanup); free-call, constructor-ref and
+      method-reparse reference argument paths use the helper before the
+      !C0055 error; free-call ref argument recording now uses `W_ETYPE`
+      instead of stale `W_LTYPE` so exact overloads beat conversion-ctor
+      reference overloads after earlier calls; new persistent scratch fields
+      moved off overlapping f64 runtime scratch; coverage includes free
+      functions, methods, function pointers, constructor args, scalar ref
+      parameters, mixed multi-argument calls, overload selection after method
+      calls and destructor timing; negatives missing/private conversion
+      constructor !C0055/!C0058; limits: conversion-constructor source
+      standard conversions remain; gated by `ncc_cpp_refarg_gate` (native
+      x86-64 positive + !C0055/!C0058 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

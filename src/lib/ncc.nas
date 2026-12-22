@@ -1585,19 +1585,19 @@
 .equ W_OP_TY        0xF0FF5  ; operator class auto-conversion target type
 .equ W_OP_SRC       0xF0FF6  ; operator class auto-conversion source class
 .equ W_OP_I         0xF0FF7  ; operator class auto-conversion scan type id
-.equ W_OP_BTY       0xF0A65  ; sole builtin scalar conversion target type
-.equ W_OP_AMB       0xF0A66  ; multiple implicit scalar conversion operators
-.equ W_CB_CAT       0xF0A63  ; contextual bool conversion best category
-.equ W_CB_TGT       0xF0A64  ; contextual bool conversion target type
-.equ W_CB_EXP       0xF0A67  ; selected bool conversion is explicit
-.equ W_CB_AMB       0xF0A68  ; multiple candidates in best bool category
-.equ W_CB_IDX       0xF0A69  ; contextual bool conversion scan index
-.equ W_CB_SRC       0xF0A6A  ; contextual bool conversion source class
-.equ W_CB_BASE      0xF0A6B  ; contextual bool candidate base type
-.equ W_CB_CAND      0xF0A6C  ; contextual bool candidate category
-.equ W_CB_CTGT      0xF0A6D  ; contextual bool candidate target type
-.equ W_CB_CEXP      0xF0A6E  ; contextual bool candidate explicit flag
-.equ W_CB_OLDEXP    0xF0A6F  ; saved W_CONV_EXPLICIT around bool emission
+.equ W_OP_BTY       0xF0A97  ; sole builtin scalar conversion target type
+.equ W_OP_AMB       0xF0A98  ; multiple implicit scalar conversion operators
+.equ W_CB_CAT       0xF0A8C  ; contextual bool conversion best category
+.equ W_CB_TGT       0xF0A8D  ; contextual bool conversion target type
+.equ W_CB_EXP       0xF0A8E  ; selected bool conversion is explicit
+.equ W_CB_AMB       0xF0A8F  ; multiple candidates in best bool category
+.equ W_CB_IDX       0xF0A90  ; contextual bool conversion scan index
+.equ W_CB_SRC       0xF0A91  ; contextual bool conversion source class
+.equ W_CB_BASE      0xF0A92  ; contextual bool candidate base type
+.equ W_CB_CAND      0xF0A93  ; contextual bool candidate category
+.equ W_CB_CTGT      0xF0A94  ; contextual bool candidate target type
+.equ W_CB_CEXP      0xF0A95  ; contextual bool candidate explicit flag
+.equ W_CB_OLDEXP    0xF0A96  ; saved W_CONV_EXPLICIT around bool emission
 .equ W_CCQ_ARG      0xF0FBE  ; conversion-ctor ranking source argument type
 .equ W_CCQ_TGT      0xF0FC1  ; conversion-ctor ranking target class type
 .equ W_CCQ_BEST     0xF0F92  ; conversion-ctor ranking result score
@@ -1656,10 +1656,10 @@
 ; conversion-operator class result handling
 .equ W_CV_RBASE     0xF0A4E  ; conversion target class base scratch
 .equ W_CV_SBASE     0xF0A4F  ; conversion source/offset scratch
-.equ W_CV_FB        0xF0A70  ; explicit exact-conversion fallback present
-.equ W_CV_FSYM      0xF0A71  ; fallback explicit conversion symbol
-.equ W_CV_FSCAN     0xF0A72  ; fallback explicit conversion scan
-.equ W_CV_FOTY      0xF0A73  ; fallback explicit conversion result type
+.equ W_CV_FB        0xF0A99  ; explicit exact-conversion fallback present
+.equ W_CV_FSYM      0xF0A9A  ; fallback explicit conversion symbol
+.equ W_CV_FSCAN     0xF0A9B  ; fallback explicit conversion scan
+.equ W_CV_FOTY      0xF0A9C  ; fallback explicit conversion result type
 .equ W_SW_TGT       0xF0A74  ; switch condition conversion target type
 .equ W_SW_AMB       0xF0A75  ; multiple integral conversion operators
 .equ W_SW_SRC       0xF0A76  ; switch condition source class type
@@ -1675,9 +1675,9 @@
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
 .equ W_TG_N         0xF0A53  ; current-function frame temporary guard slot count
-.equ W_XT_N         0xF0A60  ; extended-temporary cleanup entry count
-.equ W_STMT_DIRECT  0xF0A61  ; next p_stmt is a direct block statement
-.equ W_DECL_DIRECT  0xF0A62  ; current declaration is direct in a block
+.equ W_XT_N         0xF0A89  ; extended-temporary cleanup entry count
+.equ W_STMT_DIRECT  0xF0A8A  ; next p_stmt is a direct block statement
+.equ W_DECL_DIRECT  0xF0A8B  ; current declaration is direct in a block
 .equ W_FNC_C0       0xF0A54  ; free resolver candidate arg 0 score
 .equ W_FNC_C1       0xF0A55  ; free resolver candidate arg 1 score
 .equ W_FNC_S0       0xF0A56  ; free resolver selected arg 0 score
@@ -15503,13 +15503,17 @@ CALL @px_arg_ref_param
 CMP r1,r0
 JMP[EQ] @pp_arg_normrv
 ; record the argument's declared type before reference rewriting
-LD r1,r0,#W_LTYPE
+LD r1,r0,#W_ETYPE
 CALL @call_arg_record
 ; class source with a conversion operator returning the parameter reference
 LD r1,r0,#W_TLL
 LD r2,r0,#W_LTYPE
 CALL @try_user_conv_op
 LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @pp_arg_ref_ok
+LD r1,r0,#W_TLL
+CALL @ref_arg_materialize
 CMP r1,r0
 JMP[NE] @pp_arg_ref_ok
 MOVI r1,85
@@ -35912,6 +35916,141 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ref_arg_materialize: r1=target reference type; a non-lvalue source value is
+; on top of the eval stack (W_ETYPE source, W_LVAL=0).  Materializes a
+; temporary for reference-parameter binding: scalar/pointer/enum targets
+; allocate frame/global hidden storage and store the converted value; class
+; targets invoke try_conv_ctor for a conversion-constructor temporary (whose
+; cleanup is registered with the full-expression temp list).  On success
+; returns 1 with the temporary address as a one-word lvalue (W_LTYPE/W_ETYPE
+; base type, W_LVAL=1); returns 0 if no temporary can be materialized.
+ref_arg_materialize:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @ty_base
+ST r1,r0,#W_RI_BASE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @ram_class
+CALL @kind_is_arith
+CMP r1,r0
+JMP[NE] @ram_src_chk
+LD r1,r0,#W_RI_BASE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @ram_no
+ram_src_chk:
+; class/union/array/reference source values are not materialized here
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @ram_no
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @ram_no
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @ram_no
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @ram_no
+LD r1,r0,#W_ETYPE
+ST r1,r0,#W_RI_SRC
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[EQ] @ram_ms_global
+ST r0,r0,#W_RI_GMODE
+LD r1,r0,#W_RI_BASE
+CALL @ty_align
+ST r1,r0,#W_RI_TMPOFF
+LD r1,r0,#W_LOCALB
+LD r2,r0,#W_RI_TMPOFF
+CALL @px_align_up
+ST r1,r0,#W_RI_TMPOFF
+LD r1,r0,#W_RI_BASE
+CALL @ty_size
+LD r2,r0,#W_RI_TMPOFF
+ADD r2,r1,r2
+ST r2,r0,#W_LOCALB
+JMP @ram_ms_alloc_done
+ram_ms_global:
+MOVI r1,1
+ST r1,r0,#W_RI_GMODE
+LD r1,r0,#W_RI_BASE
+CALL @ty_align
+ST r1,r0,#W_RI_TMPOFF
+LD r1,r0,#W_GLOBP
+LD r2,r0,#W_RI_TMPOFF
+CALL @px_align_up
+ST r1,r0,#W_RI_TMPOFF
+LD r1,r0,#W_RI_BASE
+CALL @ty_size
+LD r2,r0,#W_RI_TMPOFF
+ADD r2,r1,r2
+LA r3,#C_GLOBEND
+CMP r2,r3
+JMP[LT] @ram_ms_groom
+MOVI r1,71
+CALL @p_err
+ram_ms_groom:
+ST r2,r0,#W_GLOBP
+ram_ms_alloc_done:
+LD r1,r0,#W_RI_SRC
+CALL @op_stash_value
+ST r1,r0,#W_RI_STASH
+LD r1,r0,#W_RI_TMPOFF
+LD r2,r0,#W_RI_GMODE
+CMP r2,r0
+JMP[NE] @ram_ms_dst_g
+CALL @px_addr_l
+JMP @ram_ms_dst_done
+ram_ms_dst_g:
+CALL @px_addr_g
+ram_ms_dst_done:
+LD r1,r0,#W_RI_SRC
+LD r2,r0,#W_RI_STASH
+CALL @op_reload_value
+LD r1,r0,#W_RI_SRC
+ST r1,r0,#W_ETYPE
+LD r1,r0,#W_RI_BASE
+CALL @px_cast_stack
+LD r1,r0,#W_RI_BASE
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+LD r1,r0,#W_RI_TMPOFF
+LD r2,r0,#W_RI_GMODE
+CMP r2,r0
+JMP[NE] @ram_ms_src_g
+CALL @px_addr_l
+JMP @ram_ms_src_done
+ram_ms_src_g:
+CALL @px_addr_g
+ram_ms_src_done:
+LD r1,r0,#W_RI_BASE
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,1
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_RVAL
+MOVI r1,1
+JMP @ram_d
+ram_class:
+LD r1,r0,#W_RI_BASE
+LD r2,r0,#W_ETYPE
+CALL @try_conv_ctor
+CMP r1,r0
+JMP[NE] @ram_d
+ram_no:
+MOVI r1,0
+ram_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_ref_init_value: store the address of the initializer lvalue into a
 ; reference slot.  On entry the slot address is on the stack (from
 ; p_decl_store_addr) and W_TY_ID is the TY_REF type; the current token is
@@ -41036,6 +41175,17 @@ CALL @ctarg_record
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pca_ref_ok
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CTA_RTYP
+ADD r2,r2,r1
+LD r1,r2,0
+CMP r1,r0
+JMP[EQ] @pca_ref_err
+CALL @ref_arg_materialize
+CMP r1,r0
+JMP[NE] @pca_ref_ok
+pca_ref_err:
 MOVI r1,85
 CALL @p_err
 pca_ref_ok:
@@ -41722,6 +41872,10 @@ LD r1,r0,#W_MT_PTY
 LD r2,r0,#W_LTYPE
 CALL @try_user_conv_op
 LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @mcr_ref_ok
+LD r1,r0,#W_MT_PTY
+CALL @ref_arg_materialize
 CMP r1,r0
 JMP[NE] @mcr_ref_ok
 MOVI r1,85
