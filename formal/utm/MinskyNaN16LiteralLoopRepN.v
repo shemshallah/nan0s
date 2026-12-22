@@ -32,6 +32,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralLoopRep MinskyNaN16LiteralSetup MinskyNaN16Action
   MinskyNaN16Window.
 
+Open Scope nat_scope.
+
 Theorem loopframe_nstate_rep_boundedNN :
   forall (tn : nat) (L : LPState) (c : AddressConfig)
          (K m head W : nat),
