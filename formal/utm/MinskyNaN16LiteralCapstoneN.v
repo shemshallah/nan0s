@@ -31,7 +31,12 @@ Proof.
   destruct fixture_bridge_and_final as
     (HR & Hh & Hpc & Hs & Hhd & Hht & Hr1).
   rewrite lp_runN_256.
-  repeat split; assumption.
+  split; [exact HR|].
+  split; [exact Hh|].
+  split; [exact Hpc|].
+  split; [exact Hs|].
+  split; [exact Hhd|].
+  split; [exact Hht|exact Hr1].
 Qed.
 
 Print Assumptions fixture_bridge_and_finalN.
