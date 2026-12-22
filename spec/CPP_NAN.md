@@ -889,9 +889,11 @@ order for the rest of the P1 C++17 track.
   operator rejects `!C0058`.  Covers overloaded `()`, mutable `[]` lvalues,
   binary/unary/compound/postfix operator names, normal member coexistence,
   reference/pointer/dereference/temporary receivers, out-of-line definitions,
-  and virtual dispatch through base pointers/references.  Limits: explicit
-  conversion-function call syntax (`obj.operator int()`) and unqualified
-  explicit operator calls inside member functions remain.
+  and virtual dispatch through base pointers/references.  Limits: conversion
+  type spellings beyond what `p_typespec`/`p_ptr_suffix` parse and
+  unqualified explicit operator calls outside member functions remain
+  (explicit conversion-function calls and unqualified member operator calls
+  landed in the next slice).
 
 - **Local reference temporary lifetime extension**
   (`tools/ncc_cpp_tmplife_gate.sh`): `p_block` marks direct block statements
@@ -915,6 +917,30 @@ order for the rest of the P1 C++17 track.
   reference extension, conversion-constructor reference binding
   (pre-existing), and break/continue/goto or unbraced-scope exits (existing
   local-cleanup limitations) remain.
+
+- **Explicit conversion-function and unqualified operator calls**
+  (`tools/ncc_cpp_convcall_gate.sh`): new `p_convop_name` recognizes a
+  current `operator` token followed by a type token, consumes `operator`,
+  parses the conversion type through `p_typespec`/`p_ptr_suffix` (supporting
+  builtin, class, pointer and reference conversion results), copies the
+  following `(` into the lookahead, and synthesizes the `cv<type>` method
+  token with `W_HAVE=1`.  `pxf_dot`/`pxf_arrow` invoke it after `p_opname`,
+  so `obj.operator T()`, `ptr->operator T()`, reference/temporary receivers
+  and virtual, inherited or out-of-line conversion operators dispatch
+  through typed member lookup/`mt_args_emit` (including reference-returning
+  assignment and class/pointer results).  `pp_ident` also detects an
+  unqualified explicit operator name in expression context, runs
+  `p_opname`/`p_convop_name`, and dispatches the transformed name as a bare
+  method call on `this` inside member functions (`operator()(args)`,
+  `operator[](i)`, `operator+(x)`, ..., `operator T()`).  Missing
+  conversion operators reject `!C0048` and private ones reject `!C0058`.
+  Covers `.`/`->` explicit conversion calls on objects/references/pointers/
+  temporaries, out-of-line definitions, virtual dispatch through base
+  pointers/references, inherited conversion operators, value/pointer/class
+  conversion results, reference-returning assignment and unqualified
+  `()`/`[]`/binary/conversion calls inside members.  Limits: conversion
+  type spellings beyond `p_typespec`/`p_ptr_suffix` and unqualified explicit
+  operator calls outside member functions remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

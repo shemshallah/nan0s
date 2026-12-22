@@ -2442,10 +2442,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       private explicit operators !C0058; coverage includes overloaded `()`,
       mutable `[]` lvalues, binary/unary/compound/postfix names, normal
       member coexistence, reference/pointer/deref/temporary receivers,
-      out-of-line and virtual dispatch; limits: explicit conversion-function
-      call syntax and unqualified explicit operator calls inside member
-      functions remain; gated by `ncc_cpp_opexp_gate` (native x86-64 positive
-      + !C0048/!C0058 negatives).
+      out-of-line and virtual dispatch; limits: conversion type spellings
+      beyond p_typespec/p_ptr_suffix and unqualified explicit operator calls
+      outside member functions remain; gated by `ncc_cpp_opexp_gate` (native
+      x86-64 positive + !C0048/!C0058 negatives).
 - [x] C++ local reference temporary lifetime extension: `p_block` marks
       direct block statements (`W_STMT_DIRECT`) and `p_stmt` transfers that
       to `W_DECL_DIRECT` (cleared in `p_for`/`p_func`); `p_ref_init_value`
@@ -2467,6 +2467,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       binding (pre-existing), and break/continue/goto or unbraced-scope exits
       remain; gated by `ncc_cpp_tmplife_gate` (native x86-64 positive +
       !C0057 negative).
+- [x] C++ explicit conversion-function and unqualified operator calls:
+      `p_convop_name` parses `operator` followed by a type via
+      `p_typespec`/`p_ptr_suffix` (builtin/class/pointer/reference results),
+      copies the following `(` into the lookahead, synthesizes the cv<type>
+      method token with conv_tok_set and sets W_HAVE; `pxf_dot`/`pxf_arrow`
+      call it after p_opname so `obj.operator T()` / `ptr->operator T()` on
+      objects/references/pointers/temporaries plus out-of-line, inherited and
+      virtual conversion operators dispatch through typed member lookup and
+      mt_args_emit (including reference-returning assignment and class/
+      pointer results); `pp_ident` detects unqualified explicit operator names
+      in expression context and dispatches p_opname/p_convop_name results as
+      bare this-method calls inside members (`operator()(...)`,
+      `operator[](...)`, binary operator names, `operator T()`); missing
+      conversion operators report !C0048 and private ones !C0058; limits:
+      conversion type spellings beyond p_typespec/p_ptr_suffix and
+      unqualified explicit operator calls outside member functions remain;
+      gated by `ncc_cpp_convcall_gate` (native x86-64 positive + !C0048 and
+      !C0058 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

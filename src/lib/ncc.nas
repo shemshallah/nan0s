@@ -14414,6 +14414,32 @@ ST r0,r0,#W_LVAL
 CALL @p_adv
 JMP @pp_done
 pp_ident:
+; unqualified explicit operator call inside a member function:
+; operator()(args), operator[](i), operator+(x), ..., operator T()
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pp_ident_not_op
+LA r2,@ncc_s_operator
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pp_ident_not_op
+CALL @p_opname
+CMP r1,r0
+JMP[NE] @pp_ident_op
+CALL @p_convop_name
+CMP r1,r0
+JMP[NE] @pp_ident_op
+JMP @pp_ident_not_op
+pp_ident_op:
+LD r1,r0,#W_CURTHIS
+CMP r1,r0
+JMP[EQ] @pp_call_bad
+CALL @pp_bare_method
+CMP r1,r0
+JMP[NE] @pp_done
+JMP @pp_call_bad
+pp_ident_not_op:
 LA r2,@ncc_s_typeid
 CALL @tok_is_str
 CMP r1,r0
@@ -16452,6 +16478,7 @@ ST r1,r0,#W_TA
 CALL @p_adv
 ; explicit member operator call name: .operator[](...)/.operator()(...)/...
 CALL @p_opname
+CALL @p_convop_name
 ; member pointer operator .* ?
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -16762,6 +16789,7 @@ ST r1,r0,#W_MP_OBJTY
 CALL @p_adv
 ; explicit member operator call name: ->operator[](...)/->operator()(...)/...
 CALL @p_opname
+CALL @p_convop_name
 ; member pointer operator ->* ?
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -22221,6 +22249,57 @@ JMP @pon_d
 pon_no:
 MOVI r1,0
 pon_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_convop_name: current token "operator" followed by a type-id -> parse the
+; conversion type, copy the following '(' into the lookahead, synthesize the
+; cv<type> method name token, and set W_HAVE; r1=1 if found.
+p_convop_name:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pcn_no
+LA r2,@ncc_s_operator
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pcn_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[EQ] @pcn_no
+CALL @p_adv
+CALL @p_typespec
+CALL @p_ptr_suffix
+ADDI r3,r14,-1
+ST r1,r3,0
+MOVI r1,#P_LPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pcn_bad
+LA r1,#W_TKB
+LA r2,#W_TKA
+CALL @tok_copy
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @conv_tok_set
+MOVI r1,1
+ST r1,r0,#W_HAVE
+MOVI r1,1
+JMP @pcn_d
+pcn_bad:
+MOVI r1,23
+CALL @p_err
+pcn_no:
+MOVI r1,0
+pcn_d:
+ADDI r14,r14,-1
 SUB r14,r14,r13
 LD r15,r14,0
 RET
