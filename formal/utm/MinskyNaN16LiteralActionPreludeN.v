@@ -2085,3 +2085,63 @@ Proof.
   change (lget_regN (lp_reg (WH2N tn X)) 15 = N.of_nat 32).
   apply (WH2_reg15N tn X j nh H).
 Qed.
+
+(** ** Full memory projections *)
+
+Lemma DL2_mem_fullN :
+  forall tn L j head, ActionInvN tn L j head ->
+    lp_mem (DL2N tn L) =
+    mem_setN tn (lp_mem L) (tape_lo + head)
+      (nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
+Proof.
+  intros. rewrite DL2_memN, A6_memN, A5_memN, A4_memN, A3_memN,
+    (A2_memN tn L j head H).
+  rewrite (A1_regN9N tn L j head H). reflexivity.
+Qed.
+
+Lemma DM_mem_fullN :
+  forall tn L j head, ActionInvN tn L j head ->
+    lp_mem (DMN tn L) =
+    mem_setN tn (lp_mem L) (tape_lo + head)
+      (nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
+Proof.
+  intros. rewrite DM_memN, A6_memN, A5_memN, A4_memN, A3_memN,
+    (A2_memN tn L j head H).
+  rewrite (A1_regN9N tn L j head H). reflexivity.
+Qed.
+
+Lemma DR4_mem_fullN :
+  forall tn L j head, ActionInvN tn L j head ->
+    lp_mem (DR4N tn L) =
+    mem_setN tn (lp_mem L) (tape_lo + head)
+      (nan_mkwordN (N.of_nat (nth 2 (nth j fixture_table []) 0)) 10).
+Proof.
+  intros. rewrite DR4_memN, A6_memN, A5_memN, A4_memN, A3_memN,
+    (A2_memN tn L j head H).
+  rewrite (A1_regN9N tn L j head H). reflexivity.
+Qed.
+
+Lemma W7_mem_fullN :
+  forall tn X j nh, WriteInvN tn X j nh ->
+    lp_mem (W7N tn X) =
+    mem_setN tn
+      (mem_setN tn (lp_mem X) 101 (nan_mkwordN (N.of_nat nh) 10))
+      100 (nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10).
+Proof.
+  intros. rewrite (W7_memN tn X), (W3_memN tn X j nh H), (W1_memN tn X j nh H).
+  reflexivity.
+Qed.
+
+Lemma WH3_mem_fullN :
+  forall tn X j nh, WriteInvN tn X j nh ->
+    lp_mem (WH3N tn X) =
+    mem_setN tn
+      (mem_setN tn
+        (mem_setN tn (lp_mem X) 101 (nan_mkwordN (N.of_nat nh) 10))
+        100 (nan_mkwordN (N.of_nat (nth 4 (nth j fixture_table []) 0)) 10))
+      102 (nan_mkwordN 1%N 10).
+Proof.
+  intros. rewrite (WH3_memN tn X), (WH2_memN tn X j nh H),
+    (W3_memN tn X j nh H), (W1_memN tn X j nh H).
+  reflexivity.
+Qed.
