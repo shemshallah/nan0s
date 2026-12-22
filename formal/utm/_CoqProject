@@ -159,3 +159,7 @@ MinskyNaN16LiteralRunSafeN.v
 MinskyNaN16LiteralActionPreludeN.v
 MinskyNaN16LiteralBodyN.v
 MinskyNaN16LiteralBodyStepN.v
+MinskyNaN16LiteralActionSafeN.v
+MinskyNaN16LiteralScanSafeN.v
+MinskyNaN16LiteralStepSafeN.v
+MinskyNaN16LiteralBodySafeN.v
