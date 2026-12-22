@@ -90,17 +90,21 @@ Proof.
   intros tn c K head a Ha H100 H101 H102 H103.
   unfold lp_loop_init_memN.
   rewrite (mem_getN_mem_setN_neq_all tn (loop_mem3 tn c K head) 103
-    (nan_mkwordN 7%N 10) a (MemP_wfN_loop_mem3 tn c K head) Ha H103).
+    (nan_mkwordN 7%N 10) a (MemP_wfN_loop_mem3 tn c K head)
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia) H103).
   unfold loop_mem3.
   rewrite (mem_getN_mem_setN_neq_all tn (loop_mem2 tn c K head) 102
-    (nan_mkwordN 0%N 10) a (MemP_wfN_loop_mem2 tn c K head) Ha H102).
+    (nan_mkwordN 0%N 10) a (MemP_wfN_loop_mem2 tn c K head)
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia) H102).
   unfold loop_mem2.
   rewrite (mem_getN_mem_setN_neq_all tn (loop_mem1 tn c K) 101
-    (nan_mkwordN (N.of_nat head) 10) a (MemP_wfN_loop_mem1 tn c K) Ha H101).
+    (nan_mkwordN (N.of_nat head) 10) a (MemP_wfN_loop_mem1 tn c K)
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia) H101).
   unfold loop_mem1.
   rewrite (mem_getN_mem_setN_neq_all tn (loop_mem0 tn c K) 100
     (nan_mkwordN (N.of_nat (a_state c)) 10) a
-    (MemP_wfN_loop_mem0 tn c K) Ha H100).
+    (MemP_wfN_loop_mem0 tn c K)
+    ltac:(unfold image_len_of, str_lo_of, tape_hi_of, tape_lo; lia) H100).
   unfold loop_mem0.
   rewrite (lp_load_windowN_mem_get_image tn c K a Ha).
   reflexivity.
