@@ -1916,7 +1916,9 @@ parameterization (Track A).
   capstone `image_loop_memN`, `literal_vm_of_imageN`,
   `literal_vm_of_imageN_eq`, `literal_vm_of_imageN_mem_read` and
   `nan0s_unified_image_universality_head_boundsN`
-  (`MinskyNaN16LiteralUnifiedN.v`); and the N capstone theorems
+  (`MinskyNaN16LiteralUnifiedN.v`); the parameterized builder gate
+  in `check_nan16_literal_image.py` (concrete `N = 256` reproduction
+  and a synthetic `N = 512` image hash); and the N capstone theorems
   `fixture_bridge_and_finalN` and `fixture_lp_run_refinesN`
   (`MinskyNaN16LiteralCapstoneN.v`).
 
