@@ -13,9 +13,10 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
 Lemma LPInstrSideN_256_iff :
   forall L ins, LPInstrSideN 256 L ins <-> LPInstrSide L ins.
 Proof.
-  intros L ins. unfold LPInstrSideN, LPInstrSide.
-  unfold image_len_of, str_lo_of, tape_hi_of, tape_lo.
-  destruct ins; cbn; tauto.
+  intros L ins.
+  destruct ins; unfold LPInstrSideN, LPInstrSide;
+    unfold image_len_of, str_lo_of, tape_hi_of, tape_lo;
+    split; intro H; exact H.
 Qed.
 
 Lemma lp_run_safeN_256_iff :
