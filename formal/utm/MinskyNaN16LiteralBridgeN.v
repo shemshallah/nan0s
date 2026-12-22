@@ -46,12 +46,19 @@ Ltac split_conj_coreN :=
 Lemma RlpN_256_iff :
   forall L vm, RlpN 256 L vm <-> Rlp L vm.
 Proof.
-  intros L vm. unfold RlpN, Rlp, R, lp_to_LStateN, lp_to_LState.
-  split; intros
-    (Hpc & Hregs & Hreg15 & Hlink & Hmem & Hzf & Hlf & Hk & Hhalt & Hbound);
-    split_conj_coreN; try assumption; intros a;
-    [ rewrite <- (lp_mem_atN_256 L a); apply Hmem
-    | rewrite (lp_mem_atN_256 L a); apply Hmem ].
+  intros L vm. split.
+  - intros H. unfold RlpN in H. unfold R in H.
+    destruct H as
+      (Hpc & Hregs & Hreg15 & Hlink & Hmem & Hzf & Hlf & Hk & Hhalt & Hbound).
+    unfold Rlp, R, lp_to_LState.
+    split_conj_coreN; try assumption; intros a.
+    rewrite <- (lp_mem_atN_256 L a); apply Hmem.
+  - intros H. unfold Rlp in H. unfold R in H.
+    destruct H as
+      (Hpc & Hregs & Hreg15 & Hlink & Hmem & Hzf & Hlf & Hk & Hhalt & Hbound).
+    unfold RlpN, R, lp_to_LStateN.
+    split_conj_coreN; try assumption; intros a.
+    rewrite (lp_mem_atN_256 L a); apply Hmem.
 Qed.
 
 Lemma R_of_core_memN :
