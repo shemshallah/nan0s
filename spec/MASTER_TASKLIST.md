@@ -2497,12 +2497,30 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       side, explicit+implicit fallback, pointer-conversion coexistence and
       unaffected direct-init exact conversions; negatives two arithmetic
       operators and value+reference same-base operators `!C0061`; limits:
-      pointer conversion operators for built-in pointer operators,
-      contextual boolean conversion selection and class/union conversions
-      remain; gated by `ncc_cpp_opconvamb_gate` (native x86-64 positive +
-      two !C0061 negatives); `ncc_cpp_convctx_gate` updated to
-      single-operator mixed int/double positives with !C0061/!C0045
-      negatives.
+      pointer conversion operators for built-in pointer operators and
+      class/union conversions remain (contextual bool landed in the next
+      item); gated by `ncc_cpp_opconvamb_gate` (native x86-64 positive + two
+      !C0061 negatives); `ncc_cpp_convctx_gate` updated to single-operator
+      mixed int/double positives with !C0061/!C0045 negatives.
+- [x] C++ contextual boolean conversion for class operands:
+      `px_conv_bool_class` scans declared conversion operators in
+      `NCC_CVRES` (value and reference per base type), allows explicit
+      `operator bool` (and bool-reference forms) in contextual-bool
+      positions, ranks result categories `bool > arithmetic > pointer`,
+      selects the winning category and reports `!C0061` on multiple
+      candidates in that category; `px_cond_bool` invokes it so
+      `if`/`while`/`for`/`do`/ternary conditions and built-in `&&`/`||`
+      convert class objects (instead of testing address truthiness) and
+      `pu_lnot` uses it for `!`; `p_land`/`p_lor` builtin fallback no longer
+      calls generic scalar conversion before `px_cond_bool`; coverage
+      includes bool/int/double/long long/pointer/bool& conversions, explicit
+      bool, bool-over-int preference, explicit bool with implicit int, rvalue
+      temporaries and loops; negatives two arithmetic operators !C0061,
+      value+reference same-base !C0061, explicit operator int only !C0045;
+      limits: switch integral conditions, class-typed chained conversions and
+      other non-bool contextual conversions remain; gated by
+      `ncc_cpp_condbool_gate` (native x86-64 positive + two !C0061/one
+      !C0045 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

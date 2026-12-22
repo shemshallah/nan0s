@@ -960,8 +960,29 @@ order for the rest of the P1 C++17 track.
   base type (`!C0061`).  The earlier `ncc_cpp_convctx_gate` positive was
   narrowed to single-operator cases with the same `!C0061`/`!C0045`
   negatives.  Limits: pointer conversion operators as candidates for
-  built-in pointer operators, contextual boolean conversion selection and
-  class/union conversion operator combinations remain.
+  built-in pointer operators and class/union conversion operator
+  combinations remain (contextual boolean conversions landed in the next
+  slice).
+
+- **Contextual boolean conversion for class operands**
+  (`tools/ncc_cpp_condbool_gate.sh`): new `px_conv_bool_class` scans
+  declared conversion operators in `NCC_CVRES` (value and reference per base
+  type), allows explicit `operator bool` (including bool-reference forms) in
+  contextual-bool positions, classifies result types by category
+  `bool > arithmetic > pointer`, selects the winning category and reports
+  `!C0061` when multiple conversion operators tie in that category;
+  non-class operands are left unchanged.  `px_cond_bool` invokes it so
+  `if`/`while`/`for`/`do`/ternary conditions and built-in `&&`/`||` convert
+  class objects instead of testing address truthiness, and `pu_lnot` uses it
+  for `!`; `p_land`/`p_lor` builtin fallback now relies on `px_cond_bool`
+  instead of the generic scalar conversion.  Covers `operator bool`/`int`/
+  `double`/`long long`/pointer/`operator bool&`, explicit `operator bool`,
+  bool-over-int preference, explicit bool with implicit int, rvalue
+  temporaries and loops.  Negatives reject two arithmetic operators (`!C0061`),
+  value+reference same-base operators (`!C0061`) and explicit `operator int`
+  alone (`!C0045`).  Limits: `switch` integral conditions, class-typed
+  conversion results requiring chained user conversions and other non-bool
+  contextual conversions remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

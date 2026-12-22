@@ -1587,6 +1587,17 @@
 .equ W_OP_I         0xF0FF7  ; operator class auto-conversion scan type id
 .equ W_OP_BTY       0xF0A65  ; sole builtin scalar conversion target type
 .equ W_OP_AMB       0xF0A66  ; multiple implicit scalar conversion operators
+.equ W_CB_CAT       0xF0A63  ; contextual bool conversion best category
+.equ W_CB_TGT       0xF0A64  ; contextual bool conversion target type
+.equ W_CB_EXP       0xF0A67  ; selected bool conversion is explicit
+.equ W_CB_AMB       0xF0A68  ; multiple candidates in best bool category
+.equ W_CB_IDX       0xF0A69  ; contextual bool conversion scan index
+.equ W_CB_SRC       0xF0A6A  ; contextual bool conversion source class
+.equ W_CB_BASE      0xF0A6B  ; contextual bool candidate base type
+.equ W_CB_CAND      0xF0A6C  ; contextual bool candidate category
+.equ W_CB_CTGT      0xF0A6D  ; contextual bool candidate target type
+.equ W_CB_CEXP      0xF0A6E  ; contextual bool candidate explicit flag
+.equ W_CB_OLDEXP    0xF0A6F  ; saved W_CONV_EXPLICIT around bool emission
 .equ W_CCQ_ARG      0xF0FBE  ; conversion-ctor ranking source argument type
 .equ W_CCQ_TGT      0xF0FC1  ; conversion-ctor ranking target class type
 .equ W_CCQ_BEST     0xF0F92  ; conversion-ctor ranking result score
@@ -13587,6 +13598,193 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; px_conv_bool_class: contextually convert a class operand on the eval stack
+; to a scalar/pointer value for conditions, ! and built-in logical operators.
+; Scans declared conversion operators in NCC_CVRES (value then reference per
+; base type), allowing explicit operator bool in these contexts, ranking
+; result categories bool > arithmetic > pointer, skipping categories that
+; cannot contextually convert, and reporting !C0061 when multiple operators
+; tie in the winning category.  Non-class operands are left unchanged.
+px_conv_bool_class:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pcb_d
+LD r1,r0,#W_LTYPE
+ST r1,r0,#W_CB_SRC
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+ST r0,r0,#W_CB_CAT
+ST r0,r0,#W_CB_TGT
+ST r0,r0,#W_CB_EXP
+ST r0,r0,#W_CB_AMB
+ST r0,r0,#W_CB_IDX
+pcb_l:
+LD r1,r0,#W_CB_IDX
+LD r2,r0,#W_CVRES_N
+CMPS r1,r2
+JMP[GE] @pcb_scan_done
+LA r3,#NCC_CVRES
+ADD r3,r3,r1
+LD r1,r3,0
+ST r1,r0,#W_CB_BASE
+CALL @ty_kind
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @pcb_cat_bool
+CALL @kind_is_arith
+CMP r1,r0
+JMP[NE] @pcb_cat_arith
+LD r1,r0,#W_CB_BASE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pcb_cat_ptr
+JMP @pcb_next
+pcb_cat_bool:
+MOVI r1,3
+JMP @pcb_cat_set
+pcb_cat_arith:
+MOVI r1,2
+JMP @pcb_cat_set
+pcb_cat_ptr:
+MOVI r1,1
+pcb_cat_set:
+ST r1,r0,#W_CB_CAND
+; value-returning operator<T>
+LD r1,r0,#W_CB_BASE
+CALL @conv_tok_set
+LD r1,r0,#W_CB_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @pcb_try_ref
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+ST r2,r0,#W_CB_CEXP
+CMP r2,r0
+JMP[EQ] @pcb_val_ok
+LD r1,r0,#W_CB_CAND
+MOVI r2,3
+CMP r1,r2
+JMP[NE] @pcb_try_ref
+pcb_val_ok:
+LD r1,r0,#W_CB_BASE
+ST r1,r0,#W_CB_CTGT
+CALL @px_cb_take
+pcb_try_ref:
+; reference-returning operator<T&>
+LD r1,r0,#W_CB_BASE
+CALL @ty_ref
+ST r1,r0,#W_CB_CTGT
+LD r1,r0,#W_CB_CTGT
+CALL @conv_tok_set
+LD r1,r0,#W_CB_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @pcb_next
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+ST r2,r0,#W_CB_CEXP
+CMP r2,r0
+JMP[EQ] @pcb_ref_ok
+LD r1,r0,#W_CB_CAND
+MOVI r2,3
+CMP r1,r2
+JMP[NE] @pcb_next
+pcb_ref_ok:
+CALL @px_cb_take
+pcb_next:
+LD r1,r0,#W_CB_IDX
+ADD r1,r1,r13
+ST r1,r0,#W_CB_IDX
+JMP @pcb_l
+pcb_scan_done:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_CB_CAT
+CMP r1,r0
+JMP[EQ] @pcb_none
+LD r1,r0,#W_CB_AMB
+CMP r1,r0
+JMP[EQ] @pcb_emit
+MOVI r1,97
+CALL @p_err
+pcb_emit:
+LD r1,r0,#W_CONV_EXPLICIT
+ST r1,r0,#W_CB_OLDEXP
+LD r1,r0,#W_CB_EXP
+CMP r1,r0
+JMP[EQ] @pcb_emit_go
+MOVI r1,1
+ST r1,r0,#W_CONV_EXPLICIT
+pcb_emit_go:
+LD r1,r0,#W_CB_TGT
+LD r2,r0,#W_CB_SRC
+CALL @try_user_conv_op
+LD r2,r0,#W_CB_OLDEXP
+ST r2,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[NE] @pcb_emit_ok
+MOVI r1,69
+CALL @p_err
+pcb_emit_ok:
+CALL @p_emit_rv
+JMP @pcb_d
+pcb_none:
+MOVI r1,69
+CALL @p_err
+pcb_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; px_cb_take: update contextual bool best-category state from W_CB_CAND /
+; W_CB_CTGT / W_CB_CEXP, flagging ambiguity on an equal best category.
+px_cb_take:
+LD r1,r0,#W_CB_CAT
+CMP r1,r0
+JMP[NE] @pcbt_cmp
+LD r1,r0,#W_CB_CAND
+ST r1,r0,#W_CB_CAT
+LD r1,r0,#W_CB_CTGT
+ST r1,r0,#W_CB_TGT
+LD r1,r0,#W_CB_CEXP
+ST r1,r0,#W_CB_EXP
+ST r0,r0,#W_CB_AMB
+RET
+pcbt_cmp:
+LD r1,r0,#W_CB_CAND
+LD r2,r0,#W_CB_CAT
+CMPS r1,r2
+JMP[GT] @pcbt_take
+JMP[LT] @pcbt_done
+MOVI r1,1
+ST r1,r0,#W_CB_AMB
+RET
+pcbt_take:
+LD r1,r0,#W_CB_CAND
+ST r1,r0,#W_CB_CAT
+LD r1,r0,#W_CB_CTGT
+ST r1,r0,#W_CB_TGT
+LD r1,r0,#W_CB_CEXP
+ST r1,r0,#W_CB_EXP
+ST r0,r0,#W_CB_AMB
+pcbt_done:
+RET
+
 ; px_cond_bool: turn a double/LL condition value into one i32 word.
 px_cond_bool:
 ST r15,r14,0
@@ -13594,6 +13792,8 @@ ADD r14,r14,r13
 LD r1,r0,#W_ETYPE
 CMP r1,r0
 JMP[EQ] @pxcb_d
+CALL @px_conv_bool_class
+LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_DOUBLE
 CMP r1,r2
@@ -26840,7 +27040,7 @@ MOVI r1,#OP_UNOT
 CALL @try_overload_unop
 CMP r1,r0
 JMP[NE] @pu_done
-CALL @px_op_convert_class
+CALL @px_conv_bool_class
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_DOUBLE
@@ -31139,7 +31339,6 @@ ST r4,r0,#W_LVAL
 ADDI r14,r14,-2
 JMP @pll_builtin
 pll_builtin:
-CALL @px_op_convert_class
 CALL @px_cond_bool
 CALL @p_adv
 LA r1,#I_JZ
@@ -31150,7 +31349,6 @@ ST r2,r14,0
 ADD r14,r14,r13
 CALL @p_bor
 CALL @p_emit_rv
-CALL @px_op_convert_class
 CALL @px_cond_bool
 LA r1,#I_JZ
 CALL @ir_op
@@ -31412,7 +31610,6 @@ ST r4,r0,#W_LVAL
 ADDI r14,r14,-2
 JMP @plol_builtin
 plol_builtin:
-CALL @px_op_convert_class
 CALL @px_cond_bool
 CALL @p_adv
 LA r1,#I_JNZ
@@ -31423,7 +31620,6 @@ ST r2,r14,0
 ADD r14,r14,r13
 CALL @p_land
 CALL @p_emit_rv
-CALL @px_op_convert_class
 CALL @px_cond_bool
 LA r1,#I_JNZ
 CALL @ir_op
