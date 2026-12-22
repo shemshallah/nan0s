@@ -49,7 +49,7 @@ Qed.
 (** ** Head bounds along an [ok_runN] certificate *)
 
 Lemma ok_runN_run_bounds :
-  forall tn n c K head,
+  forall n tn c K head,
     a_state c < 23 ->
     (forall z, a_tape c z < 8) ->
     a_halted c = false ->
@@ -64,7 +64,6 @@ Lemma ok_runN_run_bounds :
         a_state (address_run i address_step_indexed c) < 23 /\
         (forall z, a_tape (address_run i address_step_indexed c) z < 8)).
 Proof.
-  intros tn n. revert tn.
   induction n as [|n IH];
     intros tn c K head Hst Hsym Hhalt Hhead Hpos Hsucc Hok i Hi.
   - assert (Hi0 : i = 0) by lia. subst i.
@@ -206,6 +205,7 @@ Theorem ok_runN_of_bisim_run :
       head_of (address_run i address_step_indexed c) Kw + 1 < tn) ->
     ok_runN tn n c Kw = true.
 Proof.
+  intros tn n. revert tn.
   induction n as [|n IH];
     intros tn cfg c Kw Hsim Hfinds Hbounds.
   - reflexivity.
