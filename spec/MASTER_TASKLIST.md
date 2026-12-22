@@ -2391,9 +2391,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       this and stashes/reloads the index, then applies `p_set_call_result`
       so references remain lvalues for assignment/chaining; missing operator
       rejects !C0045; limits: explicit `.operator[](...)` member-name syntax
-      remains (virtual dispatch landed in the next virtual operator slice);
-      gated by `ncc_cpp_opsubscr_gate` (native x86-64 positive + !C0045
-      negative).
+      and virtual dispatch are covered by following slices; gated by
+      `ncc_cpp_opsubscr_gate` (native x86-64 positive + !C0045 negative).
 - [x] C++ member call operator (`operator()`): `p_opname` consumes
       `operator(` `)` as OP_CALL=35 for inline/out-of-line definitions and
       `pss_method_try` avoids treating it as a named method; `pp_call_fp`/
@@ -2408,8 +2407,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       inheritance, global/reference/temporary/pointer-deref receivers,
       chaining, conversion args, ref returns/assignment, combined
       operator[]/operator(), static locals and out-of-line definitions;
-      limits: explicit `.operator()(...)` member-name syntax remain (virtual
-      dispatch is covered by the next virtual operator slice); gated by
+      limits: explicit `.operator()(...)` member-name syntax and virtual
+      dispatch are covered by following slices; gated by
       `ncc_cpp_opcall_gate` (native x86-64 positive + !C0045 and !C0058
       negatives).
 - [x] C++ virtual `operator[]` dispatch and far-lvalue subscript receivers:
@@ -2428,9 +2427,25 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       definitions, reference-returning virtual subscript assignment and
       virtual `operator()` dispatch via `mt_args_emit`; negatives missing
       operator[] !C0045 and private virtual operator[] !C0058; limits:
-      explicit `.operator[](...)`/`.operator()(...)` member-name syntax and
-      multiple polymorphic bases remain; gated by `ncc_cpp_opvirt_gate`
-      (native x86-64 positive + !C0045/!C0058 negatives).
+      multiple polymorphic bases remain and explicit member-name syntax is
+      covered by the next item; gated by `ncc_cpp_opvirt_gate` (native
+      x86-64 positive + !C0045/!C0058 negatives).
+- [x] C++ explicit member operator call syntax: `pxf_dot`/`pxf_arrow` call
+      `p_opname` on the token after `.`/`->` before `.*`/`->*` or method
+      dispatch so `obj.operator()(...)`, `obj.operator[](...)`,
+      `obj.operator+`, unary/compound/postfix operator names,
+      `p->operator()`, `this->operator()` are canonicalized to synthetic
+      operator method tokens and dispatched through typed member lookup and
+      `mt_args_emit` (overloads, out-of-line definitions, reference returns,
+      inheritance, virtual dispatch); member-pointer `.*`/`->*` syntax is
+      unaffected; free-only operator explicit member calls report !C0048 and
+      private explicit operators !C0058; coverage includes overloaded `()`,
+      mutable `[]` lvalues, binary/unary/compound/postfix names, normal
+      member coexistence, reference/pointer/deref/temporary receivers,
+      out-of-line and virtual dispatch; limits: explicit conversion-function
+      call syntax and unqualified explicit operator calls inside member
+      functions remain; gated by `ncc_cpp_opexp_gate` (native x86-64 positive
+      + !C0048/!C0058 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

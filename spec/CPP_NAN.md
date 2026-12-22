@@ -826,9 +826,8 @@ order for the rest of the P1 C++17 track.
   reference returns remain lvalues for assignment and nested subscripting.
   Missing operator rejects with `!C0045`.  Covers ref-return mutation,
   `long long` and class-conversion indexes, nested `x[x[1]-19]` indexing
-  and out-of-line definitions.  Limits: explicit `.operator[](...)`
-  member-name syntax remains (virtual `operator[]` dispatch is covered by
-  the virtual operator dispatch slice below).
+  and out-of-line definitions.  Limits: virtual `operator[]` dispatch and
+  explicit `.operator[](...)` syntax are covered by the following slices.
 
 - **Member call operator (`operator()`)**
   (`tools/ncc_cpp_opcall_gate.sh`): `p_opname` recognizes `operator()` by
@@ -851,7 +850,8 @@ order for the rest of the P1 C++17 track.
   `operator[]`, static local receivers and out-of-line definitions.  Limits:
   virtual `operator()` dispatch was already provided by `mt_args_emit`'s
   vtable path and is covered by the virtual operator dispatch slice below;
-  explicit `.operator()(...)` member-name syntax remains.
+  explicit `.operator()(...)` member-name syntax is covered by the explicit
+  member operator call slice below.
 
 - **Virtual subscript dispatch and far-lvalue receivers**
   (`tools/ncc_cpp_opvirt_gate.sh`): `pxf_index_class` saves the receiver
@@ -870,9 +870,28 @@ order for the rest of the P1 C++17 track.
   overrides, out-of-line virtual base definitions, reference-returning
   virtual subscript assignment, and virtual `operator()` dispatch through
   `mt_args_emit`'s vtable path.  Missing operator rejects `!C0045` and a
-  private virtual subscript rejects `!C0058`.  Limits: explicit
-  `.operator[](...)`/`.operator()(...)` member-name syntax and multiple
-  polymorphic bases remain.
+  private virtual subscript rejects `!C0058`.  Limits: multiple polymorphic
+  bases remain; explicit `.operator[](...)`/`.operator()(...)` member-name
+  syntax is covered by the explicit member operator call slice below.
+
+- **Explicit member operator call syntax**
+  (`tools/ncc_cpp_opexp_gate.sh`): `pxf_dot` and `pxf_arrow` call
+  `p_opname` on the token following `.`/`->` before `.*`/`->*` or method
+  dispatch, so explicit operator-function-ids (`obj.operator()(args)`,
+  `obj.operator[](i)`, `obj.operator+(x)`, unary and compound/postfix forms,
+  `p->operator()(...)`, `this->operator()(...)`) are canonicalized to
+  synthetic operator method tokens and dispatched through the normal typed
+  member lookup/`mt_args_emit` path.  Overload selection, out-of-line
+  definitions, reference-returning results, inheritance and virtual dispatch
+  all apply, while `.*`/`->*` member-pointer syntax is unaffected because
+  punctuator tokens return 0 from `p_opname`.  A free-only operator called
+  with explicit member syntax rejects `!C0048` and a private explicit member
+  operator rejects `!C0058`.  Covers overloaded `()`, mutable `[]` lvalues,
+  binary/unary/compound/postfix operator names, normal member coexistence,
+  reference/pointer/dereference/temporary receivers, out-of-line definitions,
+  and virtual dispatch through base pointers/references.  Limits: explicit
+  conversion-function call syntax (`obj.operator int()`) and unqualified
+  explicit operator calls inside member functions remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

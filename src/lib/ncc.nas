@@ -16442,6 +16442,8 @@ pxf_dot_ok:
 LD r1,r0,#W_LVAL
 ST r1,r0,#W_TA
 CALL @p_adv
+; explicit member operator call name: .operator[](...)/.operator()(...)/...
+CALL @p_opname
 ; member pointer operator .* ?
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -16750,6 +16752,8 @@ CALL @ty_base
 ST r1,r0,#W_TY_TMP
 ST r1,r0,#W_MP_OBJTY
 CALL @p_adv
+; explicit member operator call name: ->operator[](...)/->operator()(...)/...
+CALL @p_opname
 ; member pointer operator ->* ?
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
