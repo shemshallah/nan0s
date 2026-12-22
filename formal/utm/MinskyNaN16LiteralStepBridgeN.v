@@ -10,10 +10,10 @@ Import ListNotations.
 Open Scope nat_scope.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
-  MinskyNaN16LiteralDecode MinskyNaN16LiteralPuts MinskyNaN16LiteralExecN
-  MinskyNaN16LiteralBridge MinskyNaN16LiteralBridgeN
-  MinskyNaN16LiteralMemory MinskyNaN16LiteralStepBridge
-  MinskyNaN16LiteralRunSafeN.
+  MinskyNaN16LiteralDecode MinskyNaN16LiteralPuts MinskyNaN16LiteralExec
+  MinskyNaN16LiteralExecN MinskyNaN16LiteralBridge
+  MinskyNaN16LiteralBridgeN MinskyNaN16LiteralMemory
+  MinskyNaN16LiteralStepBridge MinskyNaN16LiteralRunSafeN.
 
 Section StepBridgeN.
 
