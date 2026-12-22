@@ -2485,24 +2485,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       unqualified explicit operator calls outside member functions remain;
       gated by `ncc_cpp_convcall_gate` (native x86-64 positive + !C0048 and
       !C0058 negatives).
-- [x] C++ binary conversion-operator context selection: `p_binop` sets
-      `W_OP_CTX` from the left operand type before converting a right class
-      operand and from the converted right type before converting a left
-      class operand; with an arithmetic context `px_op_convert_class` scans
-      declared scalar conversion operators (value then reference per base
-      type), skips explicit ones, scores each result base type against the
-      context with `ty_match_score`, selects the best and reports !C0061 on a
-      tie between distinct operators; the result is emitted through
-      `try_user_conv_op` + `p_emit_rv`; `W_OP_CTX=0` preserves the legacy
-      first-match scan for unary/logical built-ins; coverage includes
-      int/double selection on either side for arithmetic and comparisons,
-      int/long long, float/double, reference-returning conversion operators,
-      explicit conversion skipping with implicit fallback and single
-      conversion operators; negatives conversion tie !C0061 and explicit-only
-      !C0045; limits: pointer/class context types, class-class multi-operator
-      ambiguity and contextual-bool ranking remain; gated by
-      `ncc_cpp_convctx_gate` (native x86-64 positive + !C0061/!C0045
-      negatives).
+- [x] C++ built-in scalar conversion-operator selection and ambiguity:
+      `px_op_convert_class` scans all implicit value/reference scalar
+      conversion operators (builtin result types, explicit skipped); a sole
+      implicit operator is emitted through `try_user_conv_op` + `p_emit_rv`,
+      while two or more distinct implicit scalar conversion operators report
+      `!C0061` regardless of the other operand type, matching C++ built-in
+      operator ambiguity (replacing the earlier context-score selection);
+      coverage includes single int/double/long long/reference conversion
+      operators in mixed scalar binary and comparison expressions on either
+      side, explicit+implicit fallback, pointer-conversion coexistence and
+      unaffected direct-init exact conversions; negatives two arithmetic
+      operators and value+reference same-base operators `!C0061`; limits:
+      pointer conversion operators for built-in pointer operators,
+      contextual boolean conversion selection and class/union conversions
+      remain; gated by `ncc_cpp_opconvamb_gate` (native x86-64 positive +
+      two !C0061 negatives); `ncc_cpp_convctx_gate` updated to
+      single-operator mixed int/double positives with !C0061/!C0045
+      negatives.
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

@@ -1,22 +1,13 @@
 #!/bin/sh
-# ncc_cpp_convctx_gate.sh - context-ranked conversion operators in built-in
-# binary operators:
-#  - W_OP_CTX carries the other operand's arithmetic type into
-#    px_op_convert_class; p_binop sets it from the left operand before
-#    converting a right class operand and from the converted right operand
-#    type before converting a left class operand;
-#  - with an arithmetic context, px_op_convert_class scans declared builtin
-#    scalar conversion operators (value then reference per base type),
-#    skipping explicit operators, scores each candidate result base type
-#    against the context with ty_match_score, selects the best and ties
-#    across distinct operators report !C0061; selected conversion is emitted
-#    through try_user_conv_op + p_emit_rv; W_OP_CTX=0 keeps the legacy
-#    first-match scan for unary/logical builtins;
-#  - positive covers int/double selection both operand sides, arithmetic and
-#    comparisons, int/long long, float/double, reference-returning operators,
-#    explicit conversion skipped when an implicit one exists, single
-#    conversion fallback; negatives: promotion tie !C0061 and explicit-only
-#    conversion rejected !C0045; also runs on native x86-64.
+# ncc_cpp_convctx_gate.sh - built-in scalar conversion-operator selection:
+#  - px_op_convert_class scans value and reference conversion operators for
+#    builtin scalar result types (skipping explicit operators); exactly one
+#    implicit scalar conversion operator is emitted for built-in operators,
+#    while multiple distinct operators report !C0061;
+#  - positive covers mixed int/double operand expressions with single
+#    conversion operators on either side; negatives check the promotion tie
+#    !C0061 (two distinct conversion operators) and explicit-only !C0045;
+#    also runs on native x86-64.
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C
@@ -40,13 +31,13 @@ sed -e 's/^\[nan_cli\].*$//' -e '/^$/d' "$T/out" > "$T/got"
 cmp -s "$T/got" src/tests/ncc_cpp_convctx.expected || {
   echo "ncc_cpp_convctx: FAIL"; diff -u src/tests/ncc_cpp_convctx.expected "$T/got" | head -40
   tail -2 "$T/err"; exit 1; }
-echo "ncc_cpp_convctx: PASS positive (context-ranked conversion operators)"
+echo "ncc_cpp_convctx: PASS positive (single scalar conversion operators)"
 sh tools/nasm0_nan.sh -v CMD=emit src/tests/ncc_cpp_convctx_n1_test.nas > "$T/n1.nan" 2> "$T/e" || {
   cat "$T/e" >&2; fail "assemble n1"; }
 "$CLI" --img "$T/n1.nan" --mem 128 --steps 500000000 --serial > "$T/n1.out" 2> "$T/n1.err" || true
 grep -q '!C0061' "$T/n1.out" || {
   echo "ncc_cpp_convctx: FAIL negative conversion tie"; cat -v "$T/n1.out" | head -3; exit 1; }
-echo "ncc_cpp_convctx: PASS negative (context conversion tie !C0061)"
+echo "ncc_cpp_convctx: PASS negative (multi conversion operator ambiguity !C0061)"
 sh tools/nasm0_nan.sh -v CMD=emit src/tests/ncc_cpp_convctx_n2_test.nas > "$T/n2.nan" 2> "$T/e" || {
   cat "$T/e" >&2; fail "assemble n2"; }
 "$CLI" --img "$T/n2.nan" --mem 128 --steps 500000000 --serial > "$T/n2.out" 2> "$T/n2.err" || true
@@ -72,4 +63,4 @@ if command -v qemu-system-x86_64 >/dev/null 2>&1; then
     { echo "ncc_cpp_convctx: FAIL (native x64)"; cat -v "$T/x.ser" | head -5; exit 1; }
   echo "ncc_cpp_convctx: native x64 PASS"
 fi
-echo "ncc_cpp_convctx: PASS (context-ranked conversion operators)"
+echo "ncc_cpp_convctx: PASS (built-in scalar conversion operator selection)"

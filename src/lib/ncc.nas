@@ -1585,10 +1585,8 @@
 .equ W_OP_TY        0xF0FF5  ; operator class auto-conversion target type
 .equ W_OP_SRC       0xF0FF6  ; operator class auto-conversion source class
 .equ W_OP_I         0xF0FF7  ; operator class auto-conversion scan type id
-.equ W_OP_CTX       0xF0A63  ; built-in operator conversion context type (0 none)
-.equ W_OP_BEST      0xF0A64  ; context conversion best match score
-.equ W_OP_BTY       0xF0A65  ; context conversion selected target type
-.equ W_OP_AMB       0xF0A66  ; context conversion score tie flag
+.equ W_OP_BTY       0xF0A65  ; sole builtin scalar conversion target type
+.equ W_OP_AMB       0xF0A66  ; multiple implicit scalar conversion operators
 .equ W_CCQ_ARG      0xF0FBE  ; conversion-ctor ranking source argument type
 .equ W_CCQ_TGT      0xF0FC1  ; conversion-ctor ranking target class type
 .equ W_CCQ_BEST     0xF0F92  ; conversion-ctor ranking result score
@@ -2669,7 +2667,6 @@ ST r0,r0,#W_TMPN
 ST r0,r0,#W_XT_N
 ST r0,r0,#W_STMT_DIRECT
 ST r0,r0,#W_DECL_DIRECT
-ST r0,r0,#W_OP_CTX
 ST r0,r0,#W_CVRES_N
 ST r0,r0,#W_TG_N
 ST r0,r0,#W_GDST_N
@@ -27672,10 +27669,11 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; px_op_convert_class: after p_emit_rv, if the operand is a class lvalue with
-; an implicit conversion operator to a builtin scalar/pointer/ref type, emit
-; the conversion and leave the converted scalar value (so built-in unary and
-; binary operators accept class operands).  Parser token is saved/restored.
+; px_op_convert_class: after p_emit_rv, if the operand is a class lvalue
+; with implicit conversion operators to builtin scalar types, emit the
+; conversion when exactly one such operator exists; multiple distinct
+; implicit scalar conversion operators are ambiguous for C++ built-in
+; operators and report !C0061.  Parser token is saved/restored.
 px_op_convert_class:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -27691,140 +27689,33 @@ LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-; binary built-in context: rank conversion operators by how well their
-; result type matches the other arithmetic operand type
-LD r1,r0,#W_OP_CTX
-CMP r1,r0
-JMP[EQ] @pocc_legacy
-LD r1,r0,#W_OP_CTX
-CALL @ty_kind
-CALL @kind_is_arith
-CMP r1,r0
-JMP[NE] @pocc_ctx_start
-ST r0,r0,#W_OP_CTX
-pocc_legacy:
-; value-returning conversion operators
-MOVI r1,2
-ST r1,r0,#W_OP_I
-pocc_vl:
-LD r1,r0,#W_OP_I
-MOVI r2,15
-CMPS r1,r2
-JMP[GE] @pocc_rstart
-LD r1,r0,#W_OP_I
-CALL @conv_tok_set
-LD r1,r0,#W_OP_SRC
-CALL @mt_lookup
-CMP r1,r0
-JMP[EQ] @pocc_vnext
-LD r1,r0,#W_MT_SYM
-CALL @sym_entry
-LD r2,r1,#SY_USED
-LA r3,0x02000000
-BOOL.8 r2,r2,r3
-CMP r2,r0
-JMP[NE] @pocc_vnext
-LD r1,r0,#W_OP_I
-ST r1,r0,#W_OP_TY
-LA r1,#W_TKA
-LA r2,#NCC_OPQSAVE
-MOVI r3,#TKSZ
-BCOPY r1,r2,r3
-LD r1,r0,#W_OP_TY
-LD r2,r0,#W_OP_SRC
-CALL @try_user_conv_op
-CMP r1,r0
-JMP[NE] @pocc_d
-LA r1,#NCC_OPQSAVE
-LA r2,#W_TKA
-MOVI r3,#TKSZ
-BCOPY r1,r2,r3
-JMP @pocc_d
-pocc_vnext:
-LD r1,r0,#W_OP_I
-ADD r1,r1,r13
-ST r1,r0,#W_OP_I
-JMP @pocc_vl
-pocc_rstart:
-; reference-returning conversion operators
-MOVI r1,2
-ST r1,r0,#W_OP_I
-pocc_rl:
-LD r1,r0,#W_OP_I
-MOVI r2,15
-CMPS r1,r2
-JMP[GE] @pocc_none
-LD r1,r0,#W_OP_I
-CALL @ty_ref
-ST r1,r0,#W_OP_TY
-LD r1,r0,#W_OP_TY
-CALL @conv_tok_set
-LD r1,r0,#W_OP_SRC
-CALL @mt_lookup
-CMP r1,r0
-JMP[EQ] @pocc_rnext
-LD r1,r0,#W_MT_SYM
-CALL @sym_entry
-LD r2,r1,#SY_USED
-LA r3,0x02000000
-BOOL.8 r2,r2,r3
-CMP r2,r0
-JMP[NE] @pocc_rnext
-LA r1,#W_TKA
-LA r2,#NCC_OPQSAVE
-MOVI r3,#TKSZ
-BCOPY r1,r2,r3
-LD r1,r0,#W_OP_TY
-LD r2,r0,#W_OP_SRC
-CALL @try_user_conv_op
-CMP r1,r0
-JMP[EQ] @pocc_rnext
-CALL @p_emit_rv
-JMP @pocc_d
-pocc_rnext:
-LD r1,r0,#W_OP_I
-ADD r1,r1,r13
-ST r1,r0,#W_OP_I
-JMP @pocc_rl
-pocc_none:
-LA r1,#W_TKA
-LA r2,#NCC_OPQSAVE
-MOVI r3,#TKSZ
-BCOPY r1,r2,r3
-JMP @pocc_d
-
-; pocc_ctx_start: scan all declared builtin scalar conversion operators
-; (value first, then reference for each base type) and choose the implicit
-; candidate whose result converts best to the other operand's arithmetic type.
-pocc_ctx_start:
-ST r0,r0,#W_OP_BEST
 ST r0,r0,#W_OP_BTY
 ST r0,r0,#W_OP_AMB
 MOVI r1,2
 ST r1,r0,#W_OP_I
-pocc_ctx_l:
+pocc_l:
 LD r1,r0,#W_OP_I
 MOVI r2,15
 CMPS r1,r2
-JMP[GE] @pocc_ctx_done
+JMP[GE] @pocc_scan_done
 ; value-returning operator<T>
 LD r1,r0,#W_OP_I
 CALL @conv_tok_set
 LD r1,r0,#W_OP_SRC
 CALL @mt_lookup
 CMP r1,r0
-JMP[EQ] @pocc_ctx_try_ref
+JMP[EQ] @pocc_try_ref
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
 LD r2,r1,#SY_USED
 LA r3,0x02000000
 BOOL.8 r2,r2,r3
 CMP r2,r0
-JMP[NE] @pocc_ctx_try_ref
+JMP[NE] @pocc_try_ref
 LD r1,r0,#W_OP_I
 ST r1,r0,#W_OP_TY
-JMP @pocc_ctx_score
-pocc_ctx_try_ref:
+CALL @pocc_take_cand
+pocc_try_ref:
 ; reference-returning operator<T&>
 LD r1,r0,#W_OP_I
 CALL @ty_ref
@@ -27834,63 +27725,57 @@ CALL @conv_tok_set
 LD r1,r0,#W_OP_SRC
 CALL @mt_lookup
 CMP r1,r0
-JMP[EQ] @pocc_ctx_next
+JMP[EQ] @pocc_next
 LD r1,r0,#W_MT_SYM
 CALL @sym_entry
 LD r2,r1,#SY_USED
 LA r3,0x02000000
 BOOL.8 r2,r2,r3
 CMP r2,r0
-JMP[NE] @pocc_ctx_next
-pocc_ctx_score:
-; score candidate result type W_OP_I against context type W_OP_CTX
-LD r1,r0,#W_OP_I
-LD r2,r0,#W_OP_CTX
-CALL @ty_match_score
-CMPS r1,r0
-JMP[LT] @pocc_ctx_next
-LD r2,r0,#W_OP_BEST
-CMPS r1,r2
-JMP[GT] @pocc_ctx_take
-JMP[LT] @pocc_ctx_next
-MOVI r2,1
-ST r2,r0,#W_OP_AMB
-JMP @pocc_ctx_next
-pocc_ctx_take:
-ST r1,r0,#W_OP_BEST
-LD r1,r0,#W_OP_TY
-ST r1,r0,#W_OP_BTY
-ST r0,r0,#W_OP_AMB
-pocc_ctx_next:
+JMP[NE] @pocc_next
+CALL @pocc_take_cand
+pocc_next:
 LD r1,r0,#W_OP_I
 ADD r1,r1,r13
 ST r1,r0,#W_OP_I
-JMP @pocc_ctx_l
-pocc_ctx_done:
+JMP @pocc_l
+pocc_scan_done:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
-LD r1,r0,#W_OP_BEST
+LD r1,r0,#W_OP_BTY
 CMP r1,r0
 JMP[EQ] @pocc_d
 LD r1,r0,#W_OP_AMB
 CMP r1,r0
-JMP[EQ] @pocc_ctx_emit
+JMP[EQ] @pocc_emit
 MOVI r1,97
 CALL @p_err
-pocc_ctx_emit:
+pocc_emit:
 LD r1,r0,#W_OP_BTY
 LD r2,r0,#W_OP_SRC
 CALL @try_user_conv_op
 CMP r1,r0
 JMP[EQ] @pocc_d
 CALL @p_emit_rv
-JMP @pocc_d
 pocc_d:
-ST r0,r0,#W_OP_CTX
 SUB r14,r14,r13
 LD r15,r14,0
+RET
+
+; pocc_take_cand: record W_OP_TY as the sole scalar conversion target, or
+; flag ambiguity if a distinct implicit conversion operator was already seen.
+pocc_take_cand:
+LD r1,r0,#W_OP_BTY
+CMP r1,r0
+JMP[NE] @ptc_amb
+LD r1,r0,#W_OP_TY
+ST r1,r0,#W_OP_BTY
+RET
+ptc_amb:
+MOVI r1,1
+ST r1,r0,#W_OP_AMB
 RET
 
 ; op_free_exists: r1=token ptr, r2=class type -> r1=1 if any SK_FUNC with
@@ -29877,10 +29762,6 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @pb_conv_right_done
-; use the left operand type as conversion-selection context
-ADDI r3,r14,-2
-LD r1,r3,0
-ST r1,r0,#W_OP_CTX
 ADDI r3,r14,-1
 LD r1,r3,0
 ST r1,r0,#W_LTYPE
@@ -29916,10 +29797,6 @@ ADDI r3,r14,-1
 LD r1,r3,0
 CALL @op_stash_value
 ST r1,r0,#W_PB_RTMP
-; use the (already converted) right operand type as selection context
-ADDI r3,r14,-1
-LD r1,r3,0
-ST r1,r0,#W_OP_CTX
 ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_LTYPE

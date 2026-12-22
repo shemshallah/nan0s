@@ -266,9 +266,9 @@ order for the rest of the P1 C++17 track.
   `+ - * / % << >> & | ^`, comparisons and `&&`/`||`, including left- and
   right-hand class operands, reference-returning conversion operators and
   mixed `int`/`double` operands.  Limits: joint member/free operator overload
-  ranking and class/multi-word right-hand operands remain (binary arithmetic
-  conversion context selection and ambiguity diagnostics landed in later
-  slices).
+  ranking and class/multi-word right-hand operands remain (multiple
+  conversion-operator ambiguity diagnostics for built-in scalar operators
+  landed in a later slice).
 
 - **Member binary operator overloading** (`tools/ncc_cpp_opover_gate.sh`):
   `p_opname` maps the punctuator after `operator` to canonical binary ids
@@ -943,24 +943,25 @@ order for the rest of the P1 C++17 track.
   type spellings beyond `p_typespec`/`p_ptr_suffix` and unqualified explicit
   operator calls outside member functions remain.
 
-- **Binary conversion-operator context selection**
-  (`tools/ncc_cpp_convctx_gate.sh`): `p_binop` supplies the other operand's
-  type through `W_OP_CTX` before converting a class operand (left operand
-  type for a right class operand, converted right type for a left class
-  operand).  With an arithmetic context, `px_op_convert_class` scans declared
-  scalar conversion operators (value then reference per base type), skips
-  explicit operators, scores each candidate result base type against the
-  context with `ty_match_score`, selects the best candidate and reports
-  `!C0061` on equal best scores from distinct operators; the selected
-  conversion is emitted through `try_user_conv_op` and `p_emit_rv`.  With
-  `W_OP_CTX=0` (unary and logical built-ins) the legacy first-match scan is
-  unchanged.  Covers `int`/`double` selection on either operand side for
-  arithmetic and comparisons, `int`/`long long`, `float`/`double`,
-  reference-returning conversion operators, explicit conversion skipping with
-  implicit fallback and single conversion operators; negatives check the
-  promotion-tie `!C0061` and explicit-only `!C0045`.  Limits: pointer/class
-  context types, class-class multi-operator ambiguity beyond left-to-right
-  conversion, and contextual-bool conversion ranking remain.
+- **Built-in scalar conversion-operator selection and ambiguity**
+  (`tools/ncc_cpp_opconvamb_gate.sh`): `px_op_convert_class` scans all
+  implicit scalar conversion operators of a class operand (value
+  `operator T` then reference `operator T&` for builtin scalar result types),
+  skipping explicit conversion operators.  Exactly one implicit scalar
+  conversion operator is emitted through `try_user_conv_op` and `p_emit_rv`;
+  two or more distinct implicit scalar conversion operators are ambiguous for
+  C++ built-in operators and report `!C0061` regardless of the other
+  operand's type, matching C++ candidate ambiguity.  Covers single
+  `int`/`double`/`long long`/reference conversion operators in mixed scalar
+  binary and comparison expressions on either operand side, explicit+implicit
+  fallback, pointer-conversion coexistence, and direct copy-initialization
+  exact-target conversion remaining unaffected; negatives check two
+  arithmetic conversion operators and value+reference operators of the same
+  base type (`!C0061`).  The earlier `ncc_cpp_convctx_gate` positive was
+  narrowed to single-operator cases with the same `!C0061`/`!C0045`
+  negatives.  Limits: pointer conversion operators as candidates for
+  built-in pointer operators, contextual boolean conversion selection and
+  class/union conversion operator combinations remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
