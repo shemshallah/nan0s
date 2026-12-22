@@ -918,9 +918,9 @@ order for the rest of the P1 C++17 track.
   ordering with local objects, nested blocks, loop iterations, early returns,
   lvalue references and non-extended full-expression argument temporaries;
   uninitialized references still reject `!C0057`.  Limits: static/file-scope
-  reference extension, conversion-constructor reference binding
-  (pre-existing), and break/continue/goto or unbraced-scope exits (existing
-  local-cleanup limitations) remain.
+  reference extension and break/continue/goto or unbraced-scope exits
+  (existing local-cleanup limitations) remain (conversion-constructor
+  reference binding landed in a later slice).
 
 - **Explicit conversion-function and unqualified operator calls**
   (`tools/ncc_cpp_convcall_gate.sh`): new `p_convop_name` recognizes a
@@ -1051,6 +1051,26 @@ order for the rest of the P1 C++17 track.
   (`!C0058`) and missing const methods (`!C0048`).  Limits: const-correctness
   enforcement and distinct const/non-const overload mangling are not tracked
   yet.
+
+- **Reference binding to rvalue temporaries**
+  (`tools/ncc_cpp_refrval_gate.sh`): `p_ref_init_value` detects a non-lvalue
+  initializer (`W_LVAL==0`) after the class conversion-operator attempt and
+  materializes a temporary before the existing reference-pointer store.
+  Class target base types in local functions call `try_conv_ctor`, building a
+  conversion-constructor temporary whose destructor cleanup is extended by
+  the `NCC_XTEMPS` lifetime path.  Scalar/pointer/enum target base types
+  allocate hidden frame storage (or global-arena storage for file-scope and
+  static references), stash the source via `op_stash_value`, reload/cast it
+  to the base type with `px_cast_stack`, store it into the temporary, and
+  expose the temporary address as an lvalue for pointer-pair binding.  Covers
+  const scalar/long long/bool/char/pointer references, arithmetic rvalues and
+  cast-converted rvalues, lvalue references unchanged, local/global scalar
+  refs, conversion-constructor class references with block/loop/functional-
+  cast lifetime extension and rvalue references (`C&&`).  Negatives check a
+  missing conversion constructor (`!C0054`) and private conversion
+  constructor (`!C0058`).  Limits: global/static class-reference lifetime
+  extension, function-reference-parameter conversion-constructor binding
+  (`take(7)`) and conversion-constructor source standard conversions remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

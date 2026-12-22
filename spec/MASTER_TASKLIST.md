@@ -2465,10 +2465,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       refs/local ordering, nested blocks, loop iteration guard reuse, early
       returns, lvalue references and non-extended argument temporaries;
       negative uninitialized reference rejects !C0057; limits:
-      static/file-scope reference extension, conversion-constructor reference
-      binding (pre-existing), and break/continue/goto or unbraced-scope exits
-      remain; gated by `ncc_cpp_tmplife_gate` (native x86-64 positive +
-      !C0057 negative).
+      static/file-scope reference extension and break/continue/goto or
+      unbraced-scope exits remain (conversion-constructor reference binding
+      landed in a later item); gated by `ncc_cpp_tmplife_gate` (native
+      x86-64 positive + !C0057 negative).
 - [x] C++ explicit conversion-function and unqualified operator calls:
       `p_convop_name` parses `operator` followed by a type via
       `p_typespec`/`p_ptr_suffix` (builtin/class/pointer/reference results),
@@ -2580,6 +2580,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const-correctness enforcement and const/non-const overload mangling
       are not tracked yet; gated by `ncc_cpp_constfn_gate` (native x86-64
       positive + !C0058/!C0048 negatives).
+- [x] C++ reference binding to rvalue temporaries: `p_ref_init_value`
+      detects non-lvalue initializers (`W_LVAL==0`) after the class
+      conversion-operator attempt and materializes temporaries; class target
+      base types in local functions call `try_conv_ctor` (destructor cleanup
+      lifetime-extended via `NCC_XTEMPS`), while scalar/pointer/enum target
+      base types allocate hidden frame or global-arena storage, stash via
+      `op_stash_value`, reload/cast with `px_cast_stack`, store into the
+      temp, and expose its address as an lvalue for reference pointer-pair
+      binding; coverage includes const int/double/long long/bool/char/
+      pointer refs, arithmetic/cast rvalues, lvalue refs unchanged,
+      local/global scalar refs, class conversion-constructor refs with
+      block/loop/functional-cast lifetime extension and `C&&` rvalue refs;
+      negatives missing conversion constructor !C0054 and private conversion
+      constructor !C0058; limits: global/static class-reference lifetime
+      extension, function reference-parameter conversion binding and
+      conversion-constructor source standard conversions remain; gated by
+      `ncc_cpp_refrval_gate` (native x86-64 positive + !C0054/!C0058
+      negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

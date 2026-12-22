@@ -1666,6 +1666,11 @@
 .equ W_SW_IDX       0xF0A77  ; switch conversion scan result-list index
 .equ W_SW_BASE      0xF0A78  ; switch conversion candidate base type
 .equ W_SW_CTGT      0xF0A79  ; switch conversion candidate target type
+.equ W_RI_SRC       0xF0A7A  ; reference rvalue temp source type
+.equ W_RI_STASH     0xF0A7B  ; reference rvalue stash temp offset
+.equ W_RI_BASE      0xF0A7C  ; reference rvalue materialized base type
+.equ W_RI_TMPOFF    0xF0A7D  ; reference rvalue temp storage offset
+.equ W_RI_GMODE     0xF0A7E  ; reference rvalue temp storage mode (0 frame/1 glob)
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
@@ -35927,8 +35932,122 @@ ADDI r3,r14,-1
 LD r1,r3,0
 LD r2,r0,#W_LTYPE
 CALL @try_user_conv_op
+; rvalue reference initializer: materialize a temporary for scalar values
+; (frame/global storage) or for scalar-to-class conversion constructors
 ADDI r3,r14,-1
 LD r1,r3,0
+CALL @ty_base
+ST r1,r0,#W_RI_BASE
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @pri_mat_done
+LD r1,r0,#W_RI_BASE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pri_mat_scalar
+; class reference bound to scalar conversion-constructor temporary
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[EQ] @pri_mat_done
+LD r1,r0,#W_SCLASS
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @pri_mat_done
+LD r1,r0,#W_RI_BASE
+LD r2,r0,#W_ETYPE
+CALL @try_conv_ctor
+JMP @pri_mat_done
+pri_mat_scalar:
+; scalar/pointer/enum temporary: allocate hidden storage and store the
+; converted initializer value, leaving its address as a temporary lvalue
+LD r1,r0,#W_ETYPE
+ST r1,r0,#W_RI_SRC
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[EQ] @pri_ms_global
+LD r1,r0,#W_SCLASS
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @pri_ms_global
+ST r0,r0,#W_RI_GMODE
+LD r1,r0,#W_RI_BASE
+CALL @ty_align
+ST r1,r0,#W_RI_TMPOFF
+LD r1,r0,#W_LOCALB
+LD r2,r0,#W_RI_TMPOFF
+CALL @px_align_up
+ST r1,r0,#W_RI_TMPOFF
+LD r1,r0,#W_RI_BASE
+CALL @ty_size
+LD r2,r0,#W_RI_TMPOFF
+ADD r2,r1,r2
+ST r2,r0,#W_LOCALB
+JMP @pri_ms_alloc_done
+pri_ms_global:
+MOVI r1,1
+ST r1,r0,#W_RI_GMODE
+LD r1,r0,#W_RI_BASE
+CALL @ty_align
+ST r1,r0,#W_RI_TMPOFF
+LD r1,r0,#W_GLOBP
+LD r2,r0,#W_RI_TMPOFF
+CALL @px_align_up
+ST r1,r0,#W_RI_TMPOFF
+LD r1,r0,#W_RI_BASE
+CALL @ty_size
+LD r2,r0,#W_RI_TMPOFF
+ADD r2,r1,r2
+LA r3,#C_GLOBEND
+CMP r2,r3
+JMP[LT] @pri_ms_groom
+MOVI r1,71
+CALL @p_err
+pri_ms_groom:
+ST r2,r0,#W_GLOBP
+pri_ms_alloc_done:
+LD r1,r0,#W_RI_SRC
+CALL @op_stash_value
+ST r1,r0,#W_RI_STASH
+LD r1,r0,#W_RI_TMPOFF
+LD r2,r0,#W_RI_GMODE
+CMP r2,r0
+JMP[NE] @pri_ms_dst_g
+CALL @px_addr_l
+JMP @pri_ms_dst_done
+pri_ms_dst_g:
+CALL @px_addr_g
+pri_ms_dst_done:
+LD r1,r0,#W_RI_SRC
+LD r2,r0,#W_RI_STASH
+CALL @op_reload_value
+LD r1,r0,#W_RI_SRC
+ST r1,r0,#W_ETYPE
+LD r1,r0,#W_RI_BASE
+CALL @px_cast_stack
+LD r1,r0,#W_RI_BASE
+MOVI r2,0
+MOVI r3,1
+CALL @px_emit_store
+LD r1,r0,#W_RI_TMPOFF
+LD r2,r0,#W_RI_GMODE
+CMP r2,r0
+JMP[NE] @pri_ms_src_g
+CALL @px_addr_l
+JMP @pri_ms_src_done
+pri_ms_src_g:
+CALL @px_addr_g
+pri_ms_src_done:
+LD r1,r0,#W_RI_BASE
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,1
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_RVAL
+pri_mat_done:
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_TY_ID
 LD r2,r0,#W_LTYPE
 CALL @base_conv_check
 ADDI r3,r14,-1
