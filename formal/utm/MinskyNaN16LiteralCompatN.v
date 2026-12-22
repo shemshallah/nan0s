@@ -5,8 +5,9 @@ Import ListNotations.
 Open Scope nat_scope.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
-  MinskyNaN16LiteralDecode MinskyNaN16LiteralMemory
-  MinskyNaN16LiteralExecN MinskyNaN16LiteralRunSafeN.
+  MinskyNaN16LiteralDecode MinskyNaN16LiteralPuts
+  MinskyNaN16LiteralMemory MinskyNaN16LiteralExecN
+  MinskyNaN16LiteralRunSafeN.
 
 Lemma lp_execN_256 :
   forall L ins, lp_execN 256 L ins = lp_exec L ins.
