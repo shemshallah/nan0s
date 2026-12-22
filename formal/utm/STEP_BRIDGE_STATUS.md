@@ -1844,14 +1844,52 @@ parameterization (Track A).
   their run lemmas, and the six search-move compositions with
   `BodyPostN` - the scan head and the action prelude at tape size `tn`,
   with the register-only stages shared.
+- `BodyMemN`, `body_run_leftN`/`body_run_sameN`/`body_run_rightN`,
+  `body_run_genericN`, `MemP_wf_BodyMemN`, the `BodyMem` read/payload/
+  window/table projections (`BodyMem_payload_otherN`,
+  `BodyMem_read_otherN`, `BodyMem_padN`, `BodyMem_payload{99,100,101,
+  102,103}N`, `BodyMem_windowWN`, `BodyMem_tableN`), and
+  `body_step_memoryN` (`MinskyNaN16LiteralBodyStepN.v`) - the complete
+  N body step and its memory projections.
+- `LPInstrSideN` with its side-condition lemmas, `lp_run_safeN`,
+  `lp_run_one_step_eqN`, `lp_run_safe_appendN` and
+  `lp_run_safe_tailN` (`MinskyNaN16LiteralRunSafeN.v`); the
+  action/writeback safety tower (`action_prelude_safeN`,
+  `action_move{0,1,2}_safeN`, `writeback_halt{0,1}_safeN`,
+  `MinskyNaN16LiteralActionSafeN.v`), the scan search/move safety tower
+  (`ScanG_search_safeN`, `ScanG_move{0,1,2}_halt{0,1}_safeN`,
+  `MinskyNaN16LiteralScanSafeN.v`), the step-prelude safety tower
+  (`step_prelude_safeN`, `MinskyNaN16LiteralStepSafeN.v`), and
+  `body_move{0,1,2}_halt{0,1}_safeN`, `body_run_safe_genericN`,
+  `body_run_generic_fullN` (`MinskyNaN16LiteralBodySafeN.v`) - the full
+  body safety certificate at tape size `tn`.
+- `AtCounterN`, `SubStateN`, `TestStateN`, `CallStateN`, `AtCallTN`,
+  the `loop_sub_jmp_{zero,succ}N`/`loop_call_runN` control lemmas
+  (`MinskyNaN16LiteralLoopControlN.v`), `LoopFrameN` and
+  `body_iter_runN` (`MinskyNaN16LiteralLoopFrameN.v`),
+  `body_iter_run_zipN`/`body_iter_run_zip_indexedN`
+  (`MinskyNaN16LiteralLoopStepN.v`), `HaltedFrameN` and
+  `halted_iter_runN` (`MinskyNaN16LiteralLoopHaltN.v`), `head_okN`/
+  `ok_runN`, `body_iters_runN` and the `tn = 256` initial/exit
+  certificates (`MinskyNaN16LiteralLoopIterN.v`), and
+  `body_step_memory_fullN`, `body_iter_run_safeN`,
+  `body_iters_run_safeN`, `body_run100_safeN`
+  (`MinskyNaN16LiteralLoopSafeN.v`) - the complete N loop layer.
+- `loopframe_nstate_rep_boundedNN` and
+  `body_iters_run_bounded_repN` (`MinskyNaN16LiteralLoopRepN.v`) - the
+  N loop-frame bounded native representation bridge; the
+  `RlpN`/`lp_mem_atN`/`lp_to_LStateN`/`vm_of_lpN` executor relation
+  with `RlpN_256_iff` and `RlpN_lp_reset`
+  (`MinskyNaN16LiteralBridgeN.v`); and the `tn = 256` executor
+  compatibility `lp_execN_256`/`lp_stepN_256`/`lp_runN_256`
+  (`MinskyNaN16LiteralCompatExecN.v`) with the N capstone
+  `fixture_bridge_and_finalN` (`MinskyNaN16LiteralCapstoneN.v`).
 
 This is Track A (tickets A1/A2 and the start of the semantics
-migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
-semantics over `mem_get`/`mem_set`, the window lemmas and the loader
-migration remain.  The memory interface now has `N` projections for
-every block, and the invariant set is underway (`CodeOKmN`,
-`TableRowInvN`, `StepInvN`, `ScanGInvN` are in place); the rest of the
-scan/action macro tower over it remains.
+migration) of `formal/UNIVERSALITY_PLAN.md`; the N layer now covers the
+executor, prelude, scan/action macros, body, safety certificates and the
+pc-32 loop.  The remaining Track A items are the full N step bridge and
+the final image-builder/wander assembly.
 
 ## Remaining work
 
