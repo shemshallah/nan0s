@@ -1880,16 +1880,23 @@ parameterization (Track A).
   N loop-frame bounded native representation bridge; the
   `RlpN`/`lp_mem_atN`/`lp_to_LStateN`/`vm_of_lpN` executor relation
   with `RlpN_256_iff` and `RlpN_lp_reset`
-  (`MinskyNaN16LiteralBridgeN.v`); and the `tn = 256` executor
-  compatibility `lp_execN_256`/`lp_stepN_256`/`lp_runN_256`
-  (`MinskyNaN16LiteralCompatExecN.v`) with the N capstone
-  `fixture_bridge_and_finalN` (`MinskyNaN16LiteralCapstoneN.v`).
+  (`MinskyNaN16LiteralBridgeN.v`); the full N instruction refinement
+  tower `lp_execN_{MOVI,HALT,PUTC,RET,LD,CALL,CMP,JMP,RETP,SHR,ADD,
+  SUB,SHL,BOOL8_255,ST}_refines`, `lp_execN_instr_refines`,
+  `lp_execN_reg_length`, `lp_execN_mem_wf`, and `lp_run_refinesN`
+  (`MinskyNaN16LiteralStepBridgeN.v`); the `tn = 256` executor and
+  safety compatibility lemmas `lp_execN_256`/`lp_stepN_256`/
+  `lp_runN_256` (`MinskyNaN16LiteralCompatExecN.v`) and
+  `LPInstrSideN_256_iff`/`lp_run_safeN_256_iff`
+  (`MinskyNaN16LiteralCompatN.v`); and the N capstone theorems
+  `fixture_bridge_and_finalN` and `fixture_lp_run_refinesN`
+  (`MinskyNaN16LiteralCapstoneN.v`).
 
 This is Track A (tickets A1/A2 and the start of the semantics
 migration) of `formal/UNIVERSALITY_PLAN.md`; the N layer now covers the
-executor, prelude, scan/action macros, body, safety certificates and the
-pc-32 loop.  The remaining Track A items are the full N step bridge and
-the final image-builder/wander assembly.
+executor, prelude, scan/action macros, body, safety certificates, the
+pc-32 loop, the full step refinement bridge and the concrete capstone.
+The remaining Track A item is the final image-builder/wander assembly.
 
 ## Remaining work
 
