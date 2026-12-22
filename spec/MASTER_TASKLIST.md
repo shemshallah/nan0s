@@ -2005,9 +2005,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (+ - ! ~) and binary (+ - * / % << >> & | ^, comparisons, &&/||)
       built-in operators, covering left/right class operands,
       reference-returning conversion operators and mixed int/double
-      expressions; limits: joint member/free operator overload ranking and
-      ambiguous multiple conversion-operator candidates remain; gated by
-      `ncc_cpp_opconv_gate` (native x86-64).
+      expressions; limits: joint member/free operator overload ranking
+      remains (binary arithmetic context selection and ambiguity diagnostics
+      landed in a later item); gated by `ncc_cpp_opconv_gate` (native x86-64).
 - [x] C++ conversion-constructor acceptance and ambiguous overload
       diagnostics: ty_convctor_score accepts implicit one-argument
       conversion constructors with a constant user rank (20) below standard
@@ -2485,6 +2485,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       unqualified explicit operator calls outside member functions remain;
       gated by `ncc_cpp_convcall_gate` (native x86-64 positive + !C0048 and
       !C0058 negatives).
+- [x] C++ binary conversion-operator context selection: `p_binop` sets
+      `W_OP_CTX` from the left operand type before converting a right class
+      operand and from the converted right type before converting a left
+      class operand; with an arithmetic context `px_op_convert_class` scans
+      declared scalar conversion operators (value then reference per base
+      type), skips explicit ones, scores each result base type against the
+      context with `ty_match_score`, selects the best and reports !C0061 on a
+      tie between distinct operators; the result is emitted through
+      `try_user_conv_op` + `p_emit_rv`; `W_OP_CTX=0` preserves the legacy
+      first-match scan for unary/logical built-ins; coverage includes
+      int/double selection on either side for arithmetic and comparisons,
+      int/long long, float/double, reference-returning conversion operators,
+      explicit conversion skipping with implicit fallback and single
+      conversion operators; negatives conversion tie !C0061 and explicit-only
+      !C0045; limits: pointer/class context types, class-class multi-operator
+      ambiguity and contextual-bool ranking remain; gated by
+      `ncc_cpp_convctx_gate` (native x86-64 positive + !C0061/!C0045
+      negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
