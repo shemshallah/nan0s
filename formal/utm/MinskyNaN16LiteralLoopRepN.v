@@ -47,7 +47,6 @@ Proof.
   { unfold payload_word.
     change (N.to_nat (word_payload (mem_getN tn (lp_mem L) 100)) =
       a_state c).
-    rewrite mem_getN_below by (unfold tape_lo; lia).
     rewrite (lfn_p100 Hfr). rewrite Nat2N.id. reflexivity. }
   assert (Hnhead : head = Z.to_nat (a_head c + Z.of_nat K)).
   { rewrite HheadZ. symmetry. apply Nat2Z.id. }
@@ -59,7 +58,6 @@ Proof.
   { unfold payload_word.
     change (N.to_nat (word_payload (mem_getN tn (lp_mem L) 102)) =
       (if a_halted c then 1 else 0)).
-    rewrite mem_getN_below by (unfold tape_lo; lia).
     rewrite (lfn_p102 Hfr), (lfn_ahalted Hfr). reflexivity. }
   assert (Hwin : forall z : Z, (0 <= z + Z.of_nat K)%Z ->
       Z.to_nat (z + Z.of_nat K) < W ->
@@ -94,7 +92,6 @@ Proof.
     change (N.to_nat (word_payload
       (mem_getN tn (lp_mem L) (fixture_table_base + 8 * i + f))) =
       nth f (nth i nan16_rows []) 0).
-    rewrite mem_getN_below by (unfold fixture_table_base, tape_lo; lia).
     rewrite (lfn_table Hfr i Hi184 f Hf8).
     rewrite Nat2N.id.
     rewrite (fixture_table_eq_nan16_rows).
