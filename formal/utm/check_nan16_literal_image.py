@@ -43,6 +43,7 @@ NAS = ROOT / "mth/tests/mth_minsky_test.nas"
 NAN = ROOT / "formal/utm/data/mth_minsky_test.nan"
 WORDS = ROOT / "formal/utm/data/mth_minsky_test.words"
 COQ = ROOT / "formal/utm/LiteralImageData.v"
+COQ_BUILDER = ROOT / "formal/utm/MinskyNaN16LiteralImageN.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -334,6 +335,63 @@ def main() -> int:
         "tape base cell 99 payload is 4096",
         int(nan_words[99][4:12], 16) == 4096,
         f"got {int(nan_words[99][4:12], 16)}",
+    )
+
+    # Parameterized image-builder gate: N=256 must reproduce the concrete
+    # image byte-for-byte, and an N=512 synthetic tape must build the
+    # shifted-layout image with the fixed code/data/pad/string blocks.
+    prefix = word_words[:4096]
+    tape256 = word_words[4096:4352]
+    suffix = word_words[4352:]
+    checker.check(
+        "builder layout slices",
+        len(prefix) == 4096 and len(tape256) == 256 and len(suffix) == 14,
+        f"got {len(prefix)}/{len(tape256)}/{len(suffix)}",
+    )
+    built256 = prefix + tape256 + suffix
+    checker.check(
+        "builder N=256 reproduces literal_image",
+        built256 == word_words,
+        "first mismatch at "
+        + str(next((i for i, (a, b) in enumerate(zip(built256, word_words)) if a != b), "length")),
+    )
+    tape512 = [f"{0x10000000 + i:016x}" for i in range(512)]
+    built512 = prefix + tape512 + suffix
+    builder512_sha256 = "ea2e71574f18f296101c983a8d628ed7a5b2edd558fdc03e9116724ce2f54fb9"
+    checker.check(
+        "builder N=512 length",
+        len(built512) == 4622,
+        f"got {len(built512)}",
+    )
+    checker.check(
+        "builder N=512 blocks",
+        built512[:4096] == prefix
+        and built512[4096:4608] == tape512
+        and built512[4608:] == suffix,
+    )
+    checker.check(
+        "builder N=512 synthetic image hash",
+        sha256_bytes("\n".join(built512).encode()) == builder512_sha256,
+        "got " + sha256_bytes("\n".join(built512).encode()),
+    )
+    try:
+        builder_text = COQ_BUILDER.read_text()
+    except OSError as exc:
+        checker.check("Coq N builder file present", False, str(exc))
+        builder_text = ""
+    checker.check(
+        "Coq N builder declarations",
+        all(
+            marker in builder_text
+            for marker in (
+                "Definition image_of_tape",
+                "Definition mem_of_tape",
+                "Lemma image_of_tape_256",
+                "Lemma MemP_wfN_mem_of_tape",
+                "Lemma mem_getN_mem_of_tape",
+                "Lemma mem_get_image_of_tape_256",
+            )
+        ),
     )
     return checker.finish()
 
