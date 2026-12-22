@@ -1647,6 +1647,9 @@
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
 .equ W_TG_N         0xF0A53  ; current-function frame temporary guard slot count
+.equ W_XT_N         0xF0A60  ; extended-temporary cleanup entry count
+.equ W_STMT_DIRECT  0xF0A61  ; next p_stmt is a direct block statement
+.equ W_DECL_DIRECT  0xF0A62  ; current declaration is direct in a block
 .equ W_FNC_C0       0xF0A54  ; free resolver candidate arg 0 score
 .equ W_FNC_C1       0xF0A55  ; free resolver candidate arg 1 score
 .equ W_FNC_S0       0xF0A56  ; free resolver selected arg 0 score
@@ -1741,7 +1744,9 @@
 .equ NCC_FOPARG  2123200    ; free operator arg types/flags (16 words)
 .equ NCC_LANDSAVE 2124000   ; right-class logical trial snapshots (16 x 160 words)
 .equ NCC_LANDMAX 16
-.equ NCC_TEMPS 2053000      ; pending temporary dtor entries (128 x 5 words)
+.equ NCC_TEMPS 2053000      ; pending temporary dtor entries (128 x 6 words)
+.equ NCC_XTEMPS 2054200     ; extended reference-temporary records (128 x 6)
+.equ NCC_XTEMPSMAX 128
 .equ NCC_CVRES      2053800  ; declared conversion-operator result base types
 .equ NCC_CVRESMAX   256
 .equ NCC_BASEPTR  2600000    ; per-type base record header pointer table
@@ -2657,6 +2662,9 @@ ST r0,r0,#W_CCQ_DEPTH
 ST r0,r0,#W_PB_NOOVL
 ST r0,r0,#W_OVL_CTX
 ST r0,r0,#W_TMPN
+ST r0,r0,#W_XT_N
+ST r0,r0,#W_STMT_DIRECT
+ST r0,r0,#W_DECL_DIRECT
 ST r0,r0,#W_CVRES_N
 ST r0,r0,#W_TG_N
 ST r0,r0,#W_GDST_N
@@ -32308,10 +32316,13 @@ JMP[NE] @pb_s
 MOVI r1,21
 CALL @p_err
 pb_s:
+MOVI r1,1
+ST r1,r0,#W_STMT_DIRECT
 CALL @p_stmt
 JMP @pb_l
 pb_d:
 CALL @p_adv
+ST r0,r0,#W_DECL_DIRECT
 CALL @temp_flush
 ADDI r3,r14,-1
 LD r1,r3,0
@@ -32334,6 +32345,9 @@ RET
 p_stmt:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_STMT_DIRECT
+ST r1,r0,#W_DECL_DIRECT
+ST r0,r0,#W_STMT_DIRECT
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -35404,6 +35418,10 @@ RET
 p_ref_init_value:
 ST r15,r14,0
 ADD r14,r14,r13
+; frame slots: saved pending-temp count -2, target reference type -1
+LD r1,r0,#W_TMPN
+ST r1,r14,0
+ADD r14,r14,r13
 LD r1,r0,#W_TY_ID
 ST r1,r14,0
 ADD r14,r14,r13
@@ -35445,6 +35463,66 @@ ST r1,r0,#W_TY_ID
 MOVI r2,0
 MOVI r3,1
 CALL @px_emit_store
+; lifetime extension: a local direct-block reference bound to a temporary
+; moves the last pending temporary record into NCC_XTEMPS and appends a
+; scope cleanup sentinel [xtemp index, 0, 0] so it is destroyed at block
+; exit or function return instead of at statement end.
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[EQ] @pri_noext
+LD r1,r0,#W_SCLASS
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @pri_noext
+LD r1,r0,#W_DECL_DIRECT
+CMP r1,r0
+JMP[EQ] @pri_noext
+ADDI r3,r14,-1
+LD r1,r3,0
+LD r2,r0,#W_TMPN
+CMPS r2,r1
+JMP[LE] @pri_noext
+; pop last temporary record (index = W_TMPN - 1)
+SUB r2,r2,r13
+ST r2,r0,#W_TMPN
+; copy its 6-word record into NCC_XTEMPS[W_XT_N]
+LD r1,r0,#W_XT_N
+MOVI r3,#NCC_XTEMPSMAX
+CMP r1,r3
+JMP[LT] @pri_xt_room
+MOVI r1,71
+CALL @p_err
+pri_xt_room:
+SHL r3,r1,2
+ADD r3,r3,r1
+ADD r3,r3,r1
+LA r4,#NCC_XTEMPS
+ADD r4,r4,r3
+SHL r3,r2,2
+ADD r3,r3,r2
+ADD r3,r3,r2
+LA r5,#NCC_TEMPS
+ADD r5,r5,r3
+LD r6,r5,0
+ST r6,r4,0
+LD r6,r5,1
+ST r6,r4,1
+LD r6,r5,2
+ST r6,r4,2
+LD r6,r5,3
+ST r6,r4,3
+LD r6,r5,4
+ST r6,r4,4
+LD r6,r5,5
+ST r6,r4,5
+ADD r1,r1,r13
+ST r1,r0,#W_XT_N
+SUB r1,r1,r13
+MOVI r2,0
+MOVI r3,0
+CALL @clean_append
+pri_noext:
+SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -36841,6 +36919,7 @@ RET
 p_for:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r0,r0,#W_DECL_DIRECT
 CALL @p_adv
 MOVI r1,#P_LPAREN
 MOVI r2,9
@@ -39832,6 +39911,35 @@ ADD r2,r1,r1
 ADD r2,r2,r1
 LA r3,#NCC_CLEAN
 ADD r3,r3,r2
+; count 0 marks an extended-temporary cleanup sentinel: offset is the
+; NCC_XTEMPS record index and destruction reuses temp_flush's guarded path
+LD r2,r3,2
+CMP r2,r0
+JMP[NE] @ecl_normal
+LD r4,r3,0
+SHL r5,r4,2
+ADD r5,r5,r4
+ADD r5,r5,r4
+LA r6,#NCC_XTEMPS
+ADD r5,r6,r5
+LA r6,#NCC_TEMPS
+LD r1,r5,0
+ST r1,r6,0
+LD r1,r5,1
+ST r1,r6,1
+LD r1,r5,2
+ST r1,r6,2
+LD r1,r5,3
+ST r1,r6,3
+LD r1,r5,4
+ST r1,r6,4
+LD r1,r5,5
+ST r1,r6,5
+MOVI r1,1
+ST r1,r0,#W_TMPN
+CALL @temp_flush
+JMP @ecl_l
+ecl_normal:
 LD r2,r3,0
 ST r2,r0,#W_CLEAN_OFF
 LD r2,r3,1
@@ -41457,6 +41565,8 @@ RET
 p_func:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r0,r0,#W_DECL_DIRECT
+ST r0,r0,#W_STMT_DIRECT
 ST r0,r0,#W_MARK_CONST
 ST r0,r0,#W_M_OVERRIDE
 ST r0,r0,#W_M_FINAL

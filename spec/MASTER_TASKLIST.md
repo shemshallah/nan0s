@@ -2343,10 +2343,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       by-value targets; `op_free_arg_conv` probes class operands against
       reference targets so member/free/by-value operator operands accept
       derived conversion results, with ties reporting `!C0061`; limits:
-      by-value base results lack full copy-constructor slicing and local
-      reference temporary lifetime extension remains full-expression; gated
-      by `ncc_cpp_convbase_gate` (native x86-64 positive + !C0058/!C0061
-      negatives).
+      by-value base results lack full copy-constructor slicing (local
+      reference temporary lifetime extension landed in the later lifetime
+      extension item); gated by `ncc_cpp_convbase_gate` (native x86-64
+      positive + !C0058/!C0061 negatives).
 - [x] C++ recursive temporary-destructor guards: per-function frame guard
       area (32 words at offsets 80..207, zeroed at function entry via
       `I_MEMSET`) with locals/parameters/hidden this shifted to offset 208;
@@ -2446,6 +2446,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       call syntax and unqualified explicit operator calls inside member
       functions remain; gated by `ncc_cpp_opexp_gate` (native x86-64 positive
       + !C0048/!C0058 negatives).
+- [x] C++ local reference temporary lifetime extension: `p_block` marks
+      direct block statements (`W_STMT_DIRECT`) and `p_stmt` transfers that
+      to `W_DECL_DIRECT` (cleared in `p_for`/`p_func`); `p_ref_init_value`
+      saves `W_TMPN` before the initializer and, for auto local direct-block
+      reference declarations that created a temporary, pops the last
+      `NCC_TEMPS` record, copies its 6-word entry into `NCC_XTEMPS` (128
+      entries), and appends a count-0 cleanup sentinel `[xtemp index, 0, 0]`
+      to `NCC_CLEAN` preserving declaration order with local objects;
+      `emit_cleanups` recognizes sentinels, copies the XTEMPS record into
+      `NCC_TEMPS[0]`, sets `W_TMPN=1` and calls `temp_flush`, reusing guarded
+      explicit/implicit destructor and pointer-slot paths at block exit and
+      early return; coverage includes functional-cast temporaries,
+      class-returning calls, value conversion-operator class results,
+      implicit member destructor traversal, rvalue references, multiple
+      refs/local ordering, nested blocks, loop iteration guard reuse, early
+      returns, lvalue references and non-extended argument temporaries;
+      negative uninitialized reference rejects !C0057; limits:
+      static/file-scope reference extension, conversion-constructor reference
+      binding (pre-existing), and break/continue/goto or unbraced-scope exits
+      remain; gated by `ncc_cpp_tmplife_gate` (native x86-64 positive +
+      !C0057 negative).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

@@ -745,9 +745,9 @@ order for the rest of the P1 C++17 track.
   Covers local/const reference binding and mutation, free/member/by-value
   operator arguments, and total/by-reference conversion results.  Limits:
   by-value conversion-operator results still pass base-subobject addresses
-  without full copy-constructor slicing; temporary lifetime extension for
-  value conversion results bound to a local reference beyond the full
-  expression and nested class conversion chains remain.
+  without full copy-constructor slicing and nested class conversion chains
+  remain (temporary lifetime extension for value conversion results bound to
+  local references landed in the lifetime-extension slice below).
 
 - **Recursive temporary-destructor guards**
   (`tools/ncc_cpp_temprec_gate.sh`): frame-scoped temporaries no longer
@@ -892,6 +892,29 @@ order for the rest of the P1 C++17 track.
   and virtual dispatch through base pointers/references.  Limits: explicit
   conversion-function call syntax (`obj.operator int()`) and unqualified
   explicit operator calls inside member functions remain.
+
+- **Local reference temporary lifetime extension**
+  (`tools/ncc_cpp_tmplife_gate.sh`): `p_block` marks direct block statements
+  (`W_STMT_DIRECT`) and `p_stmt` transfers the marker to `W_DECL_DIRECT`
+  (cleared in `p_for` and `p_func`), so only auto locals declared directly in
+  a compound block qualify.  `p_ref_init_value` saves `W_TMPN` before the
+  initializer; after storing the referent, if the initializer registered a
+  temporary and the declaration is an auto local direct-block reference, it
+  pops the last pending `NCC_TEMPS` record, copies the 6-word record into
+  `NCC_XTEMPS` (128-entry pool), and appends a count-0 sentinel cleanup entry
+  `[xtemp index, 0, 0]` to `NCC_CLEAN`, preserving declaration order relative
+  to local objects.  `emit_cleanups` recognizes count-0 sentinels, copies the
+  referenced record into `NCC_TEMPS[0]`, sets `W_TMPN=1`, and calls
+  `temp_flush`, reusing its guarded explicit/implicit destructor paths and
+  pointer-slot modes at block exit and early return.  Covers functional-cast
+  temporaries, class-returning call results, value conversion-operator class
+  results, implicit member destructor traversal, rvalue-reference binding,
+  ordering with local objects, nested blocks, loop iterations, early returns,
+  lvalue references and non-extended full-expression argument temporaries;
+  uninitialized references still reject `!C0057`.  Limits: static/file-scope
+  reference extension, conversion-constructor reference binding
+  (pre-existing), and break/continue/goto or unbraced-scope exits (existing
+  local-cleanup limitations) remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
