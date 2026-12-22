@@ -1913,12 +1913,21 @@ parameterization (Track A).
   together with the unconditional left-length wander discharge
   `embed_head_bounds_of_wanderN`,
   `embed_both_vms_halted_of_wanderN` and
-  `embed_lic_eventually_both_vms_halted_wanderN`, and the existence
-  forms `embed_lic_eventually_both_vms_halted_headboundsN` and
+  `embed_lic_eventually_both_vms_halted_wanderN`; the split-bound
+  assembly `embed_new_head_bound2N_split`,
+  `embed_vm_halted_of_head_boundsN_split`,
+  `embed_both_vms_halted_of_head_boundsN_split`, the lower/upper
+  wander lemmas `embed_head_lower_of_wanderN`/`embed_head_upper_of_wanderN`,
+  the non-strict-window discharge
+  `embed_both_vms_halted_of_wander_uncondN` and its existence form
+  `embed_lic_eventually_both_vms_halted_wander_uncondN` (choosing
+  `tn = Kw + m + 2`); and the existence forms
+  `embed_lic_eventually_both_vms_halted_headboundsN` and
   `embed_lic_eventually_both_vms_halted_lenboundsN`; the image-level
   capstone `image_loop_memN`, `literal_vm_of_imageN`,
-  `literal_vm_of_imageN_eq`, `literal_vm_of_imageN_mem_read` and
-  `nan0s_unified_image_universality_head_boundsN`
+  `literal_vm_of_imageN_eq`, `literal_vm_of_imageN_mem_read`,
+  `nan0s_unified_image_universality_head_boundsN` and
+  `nan0s_unified_image_universality_wander_uncondN`
   (`MinskyNaN16LiteralUnifiedN.v`); the parameterized builder gate
   in `check_nan16_literal_image.py` (concrete `N = 256` reproduction
   and a synthetic `N = 512` image hash); and the N capstone theorems
