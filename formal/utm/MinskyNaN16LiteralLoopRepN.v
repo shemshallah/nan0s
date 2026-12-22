@@ -30,7 +30,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralLoopStepN MinskyNaN16LiteralLoopHaltN
   MinskyNaN16LiteralLoopIterN MinskyNaN16LiteralLoopSafeN
   MinskyNaN16LiteralLoopRep MinskyNaN16LiteralSetup MinskyNaN16Action
-  MinskyNaN16Window.
+  MinskyNaN16AddressStep MinskyNaN16Window.
 
 Open Scope nat_scope.
 
