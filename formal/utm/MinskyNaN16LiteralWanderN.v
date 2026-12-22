@@ -29,7 +29,6 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralLoopHalt MinskyNaN16LiteralLoopIter
   MinskyNaN16LiteralLoopIterN MinskyNaN16LiteralLoopRep
   MinskyNaN16LiteralLoopRepN MinskyNaN16LiteralLoopInitN
-  MinskyNaN16LiteralAction MinskyNaN16LiteralStepBridge
   MinskyNaN16Action MinskyNaN16Prelude MinskyNaN16StepSpec
   MinskyNaN16AddressStep MinskyLeftInfiniteEncode MinskyBookRawBuffer
   MinskyLeftInfinite MinskyWideSource.
