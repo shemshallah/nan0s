@@ -1038,6 +1038,20 @@ order for the rest of the P1 C++17 track.
   members reporting `!C0048`.  Restores the `ncc_iso_c17_gate` conformance
   checks.
 
+- **Const-qualified member function parsing**
+  (`tools/ncc_cpp_constfn_gate.sh`): `p_func`'s trailing-specifier loop now
+  accepts the `const` keyword after the parameter list (alongside `&`/`&&`,
+  `override`, `final` and pure-virtual `= 0`) and accepts the identifier
+  token `noexcept` by spelling.  Inline and out-of-line const methods, const
+  conversion operators, virtual const overrides and pure-virtual const
+  declarations parse and dispatch normally through objects, const references
+  and pointers.  Positive covers const getters/methods, `noexcept`, const
+  conversion operators, out-of-line definitions, virtual const dispatch and
+  pure-virtual const overrides; negatives reject private const members
+  (`!C0058`) and missing const methods (`!C0048`).  Limits: const-correctness
+  enforcement and distinct const/non-const overload mangling are not tracked
+  yet.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

@@ -2567,6 +2567,19 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       negatives missing union/struct-union members report !C0048; restores the
       `ncc_iso_c17_gate` conformance checks; gated by `ncc_cpp_unionmem_gate`
       (native x86-64 positive + two !C0048 negatives).
+- [x] C++ const-qualified member function parsing: `p_func`'s trailing
+      specifier loop accepts the `const` keyword after parameter lists
+      (alongside `&`/`&&`, `override`, `final`, pure `= 0`) and the
+      identifier token `noexcept` by string; inline/out-of-line const
+      methods, const conversion operators, virtual const overrides and
+      pure-virtual const declarations parse and dispatch normally through
+      objects, const references and pointers; positive covers const
+      getters/methods, noexcept, const conversion ops, out-of-line
+      definitions and virtual/pure const overrides; negatives private const
+      member !C0058 and missing const method !C0048; limits:
+      const-correctness enforcement and const/non-const overload mangling
+      are not tracked yet; gated by `ncc_cpp_constfn_gate` (native x86-64
+      positive + !C0058/!C0048 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

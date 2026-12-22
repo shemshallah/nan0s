@@ -12888,6 +12888,8 @@ ncc_s_override:
 .str "override"
 ncc_s_final:
 .str "final"
+ncc_s_noexcept:
+.str "noexcept"
 ncc_s_typeid:
 .str "typeid"
 ncc_s_explicit:
@@ -42341,8 +42343,21 @@ pfu_done_params:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
-; optional override/final trailing specifiers and pure-virtual = 0
+; optional override/final/noexcept trailing specifiers, const qualifier
+; and pure-virtual = 0
 pfu_spec_l:
+; trailing const qualifier (accepted; const-correctness is not tracked)
+LD r1,r0,#W_TKA
+MOVI r2,#K_KEYWORD
+CMP r1,r2
+JMP[NE] @pfu_spec_nocv
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_CONST
+CMP r1,r2
+JMP[NE] @pfu_spec_nocv
+CALL @p_adv
+JMP @pfu_spec_l
+pfu_spec_nocv:
 ; trailing ref-qualifiers '&' and '&&'
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -42371,12 +42386,19 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pfu_spec_assign
+LA r2,@ncc_s_noexcept
+CALL @tok_is_str
+CMP r1,r0
+JMP[NE] @pfu_spec_noexc
 LA r2,@ncc_s_override
 CALL @tok_is_str
 CMP r1,r0
 JMP[EQ] @pfu_spec_final_chk
 MOVI r1,1
 ST r1,r0,#W_M_OVERRIDE
+CALL @p_adv
+JMP @pfu_spec_l
+pfu_spec_noexc:
 CALL @p_adv
 JMP @pfu_spec_l
 pfu_spec_final_chk:
