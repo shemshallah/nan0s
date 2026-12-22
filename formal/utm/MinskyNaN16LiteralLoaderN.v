@@ -87,10 +87,10 @@ Lemma lp_load_windowN_mem_get_image :
     nth a (image_of_tape (window_tapeN tn c K)) 0%N.
 Proof.
   intros tn c K a Ha.
-  rewrite lp_mem_lp_load_windowN.
-  rewrite <- (window_tapeN_length tn c K).
-  apply mem_getN_mem_of_tape.
-  rewrite <- (window_tapeN_length tn c K) in Ha. exact Ha.
+  unfold lp_load_windowN.
+  apply (lp_load_tapeN_mem_get_image tn (window_tapeN tn c K) a).
+  - apply window_tapeN_length.
+  - exact Ha.
 Qed.
 
 (** ** [RlpN] for loaded windows *)
