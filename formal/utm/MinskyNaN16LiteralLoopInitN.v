@@ -564,12 +564,11 @@ Lemma vm_of_loop_init_entry_okN :
     a_halted c = false ->
     a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
     0 < head -> head + 1 < tn ->
-    tape_lo + tn <= 2 ^ 32 ->
+    head < 2 ^ 32 ->
     entry_ok (vm_of_lp_loop_initN tn c K n head)
       fixture_table fixture_table_base fixture_tape_base.
 Proof.
-  intros tn c K n head Hst Hhalt Hhead Hpos Hsucc Htn.
-  assert (Hhead32 : head < 2 ^ 32) by lia.
+  intros tn c K n head Hst Hhalt Hhead Hpos Hsucc Hhead32.
   assert (Hp101 := lp_loop_init_memN_payload101 tn c K head Hhead32).
   assert (Hp99 := lp_loop_init_memN_payload99 tn c K head).
   assert (Htable : forall i, i < 184 ->
@@ -611,12 +610,11 @@ Lemma lp_loop_init_repN :
     a_head c = (Z.of_nat head - Z.of_nat K)%Z ->
     (forall z, a_tape c z < 8) ->
     0 < head -> head + 1 < tn ->
-    tape_lo + tn <= 2 ^ 32 ->
+    head < 2 ^ 32 ->
     nstate_window_rep_boundedN tn fixture_table_base fixture_tape_base K tn c
       (lp_nstateN tn (lp_loop_initN tn c K n head) head).
 Proof.
-  intros tn c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc Htn.
-  assert (Hhead32 : head < 2 ^ 32) by lia.
+  intros tn c K n head Hst Hhalt Hhead Hlt8 Hpos Hsucc Hhead32.
   assert (HheadZ : (a_head c + Z.of_nat K)%Z = Z.of_nat head) by lia.
   assert (Hnstate : payload_word
       (mem_getN tn (lp_mem (lp_loop_initN tn c K n head))
