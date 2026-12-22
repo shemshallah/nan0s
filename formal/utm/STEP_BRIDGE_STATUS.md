@@ -1910,7 +1910,13 @@ parameterization (Track A).
   `embed_both_vms_halted_of_numcondsN`/`embed_lic_eventually_both_vms_halted_numcondsN`,
   and the left-length discharge `embed_head_bounds_of_lenboundsN`/
   `embed_both_vms_halted_of_lenboundsN`
-  (`MinskyNaN16LiteralWanderN.v`); and the N capstone theorems
+  (`MinskyNaN16LiteralWanderN.v`), together with the existence forms
+  `embed_lic_eventually_both_vms_halted_headboundsN` and
+  `embed_lic_eventually_both_vms_halted_lenboundsN`; the image-level
+  capstone `image_loop_memN`, `literal_vm_of_imageN`,
+  `literal_vm_of_imageN_eq`, `literal_vm_of_imageN_mem_read` and
+  `nan0s_unified_image_universality_head_boundsN`
+  (`MinskyNaN16LiteralUnifiedN.v`); and the N capstone theorems
   `fixture_bridge_and_finalN` and `fixture_lp_run_refinesN`
   (`MinskyNaN16LiteralCapstoneN.v`).
 
