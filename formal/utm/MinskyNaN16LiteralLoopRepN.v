@@ -33,7 +33,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16Window.
 
 Theorem loopframe_nstate_rep_boundedNN :
-  forall tn L c K m head W,
+  forall (tn : nat) (L : LPState) (c : AddressConfig)
+         (K m head W : nat),
     (W <= tn)%nat ->
     head < W ->
     LoopFrameN tn L c K m head ->
@@ -104,7 +105,8 @@ Qed.
 Print Assumptions loopframe_nstate_rep_boundedNN.
 
 Theorem body_iters_run_bounded_repN :
-  forall tn L c K n head,
+  forall (tn : nat) (L : LPState) (c : AddressConfig)
+         (K n head : nat),
     S n < 2 ^ 32 ->
     LoopFrameN tn L c K (S n) head ->
     ok_runN tn n c K = true ->
@@ -232,7 +234,7 @@ Proof.
 Qed.
 
 Theorem lp_loop_init_loopframeN :
-  forall tn c K n head,
+  forall (tn : nat) (c : AddressConfig) (K n head : nat),
     tape_lo + tn <= 2 ^ 32 ->
     a_state c < 23 ->
     a_halted c = false ->
@@ -522,7 +524,7 @@ Qed.
 Print Assumptions lp_loop_init_loopframeN.
 
 Theorem lp_loop_init_run_bounded_repN :
-  forall tn c K n head,
+  forall (tn : nat) (c : AddressConfig) (K n head : nat),
     tape_lo + tn <= 2 ^ 32 ->
     a_state c < 23 ->
     a_halted c = false ->
@@ -550,7 +552,7 @@ Qed.
 Print Assumptions lp_loop_init_run_bounded_repN.
 
 Lemma lp_loop_initN_256 :
-  forall c K n head,
+  forall (c : AddressConfig) (K n head : nat),
     lp_loop_initN 256 c K n head = lp_loop_init c K n head.
 Proof.
   intros. unfold lp_loop_initN, lp_loop_init, lp_loop_init_memN,
