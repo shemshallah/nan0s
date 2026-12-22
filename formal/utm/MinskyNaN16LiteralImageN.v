@@ -13,11 +13,12 @@
 
 From Coq Require Import List Arith Bool Lia NArith.
 Import ListNotations.
-Open Scope nat_scope.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralDecode MinskyNaN16LiteralImage
   MinskyNaN16LiteralMemory LiteralImageData.
+
+Open Scope nat_scope.
 
 (** ** The parameterized image *)
 

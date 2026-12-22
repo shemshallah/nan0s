@@ -11,7 +11,6 @@
 
 From Coq Require Import List Arith Bool Lia NArith.
 Import ListNotations.
-Open Scope nat_scope.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralDecode MinskyNaN16LiteralBridge
@@ -19,6 +18,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralBridgeN MinskyNaN16LiteralStepBridgeN
   MinskyNaN16LiteralRunSafeN MinskyNaN16LiteralLoader
   MinskyNaN16LiteralPuts MinskyNaN16LiteralImageN.
+
+Open Scope nat_scope.
 
 (** ** Loader and image-builder agreement *)
 
