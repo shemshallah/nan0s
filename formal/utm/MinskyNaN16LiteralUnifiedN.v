@@ -184,7 +184,45 @@ Proof.
   - split; [exact Hcan|exact Haddr].
 Qed.
 
+Theorem nan0s_unified_image_universality_wander_uncondN :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    left_infinite_eventually_halts rows c0 ->
+    (forall Kw m, (m <= Kw)%nat ->
+      c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+      (forall i, i < m ->
+        c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+      Kw < 2 ^ 32) ->
+    exists tn Kw m,
+      (m <= Kw)%nat /\
+      nan16_vm_halted
+        (vm_run m
+          (literal_vm_of_imageN tn
+            (embed_config (lic_native_init rows c0 Kw) 0) Kw m Kw)
+          fixture_table fixture_table_base) /\
+      nan16_vm_halted
+        (vm_run m
+          (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+          fixture_table fixture_table_base) /\
+      a_halted (address_run m address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0 Hsrc Hbound32.
+  destruct (embed_lic_eventually_both_vms_halted_wander_uncondN p rows c0
+    Hwf Hne Hlen Hok Hhalt0 Hsrc Hbound32) as
+    [tn [Kw [m [HmKw [Hlp [Hcan Haddr]]]]]].
+  exists tn, Kw, m. split; [exact HmKw|].
+  split.
+  - rewrite literal_vm_of_imageN_eq. exact Hlp.
+  - split; [exact Hcan|exact Haddr].
+Qed.
+
 Print Assumptions image_loop_memN_eq.
 Print Assumptions literal_vm_of_imageN_eq.
 Print Assumptions literal_vm_of_imageN_mem_read.
 Print Assumptions nan0s_unified_image_universality_head_boundsN.
+Print Assumptions nan0s_unified_image_universality_wander_uncondN.
