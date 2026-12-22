@@ -28,15 +28,10 @@ Theorem fixture_bridge_and_finalN :
     action_halt_addr) = 0 /\
   lget_reg (lp_reg (lp_runN 256 21025 lp_reset)) 1 = 4357.
 Proof.
-  destruct fixture_bridge_and_final as
-    (HR & Hh & Hpc & Hs & Hhd & Hht & Hr1).
-  rewrite lp_runN_256.
-  split; [exact HR|].
-  split; [exact Hh|].
-  split; [exact Hpc|].
-  split; [exact Hs|].
-  split; [exact Hhd|].
-  split; [exact Hht|exact Hr1].
+  assert (Hfinal : lp_runN 256 21025 lp_reset = literal_final).
+  { unfold literal_final. symmetry. apply lp_runN_256. }
+  rewrite Hfinal.
+  exact fixture_bridge_and_final.
 Qed.
 
 Print Assumptions fixture_bridge_and_finalN.
