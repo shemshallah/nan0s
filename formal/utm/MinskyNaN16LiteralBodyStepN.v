@@ -255,7 +255,7 @@ Proof.
       (nan_mkwordN 1%N 10) 103).
     + rewrite (body_mem0_payload_otherN L tn head j nh 103 Hwf Hhead).
       * reflexivity.
-      * lia.
+      * unfold image_len_of, str_lo_of, tape_hi_of, tape_lo. lia.
       * lia.
       * lia.
       * unfold tape_lo. lia.
@@ -264,7 +264,7 @@ Proof.
     + lia.
   - rewrite (body_mem0_payload_otherN L tn head j nh 103 Hwf Hhead).
     + reflexivity.
-    + lia.
+    + unfold image_len_of, str_lo_of, tape_hi_of, tape_lo. lia.
     + lia.
     + lia.
     + unfold tape_lo. lia.
