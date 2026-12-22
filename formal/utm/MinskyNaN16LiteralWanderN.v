@@ -862,7 +862,7 @@ Theorem embed_lic_eventually_both_vms_halted_lenboundsN :
          Z.of_nat (left_empty_count i (lic_native_init rows c0 Kw)) +
          Z.of_nat Kw <=
          Z.of_nat (tn - 2) + Z.of_nat (Datatypes.length
-            (t_left (c_tape (lic_native_init rows c0 Kw)))))%Z) ->
+            (t_left (c_tape (lic_native_init rows c0 Kw)))))%Z)) ->
     exists Kw m,
       (m <= Kw)%nat /\
       nan16_vm_halted
