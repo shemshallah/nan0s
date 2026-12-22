@@ -2519,10 +2519,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       bool, bool-over-int preference, explicit bool with implicit int, rvalue
       temporaries and loops; negatives two arithmetic operators !C0061,
       value+reference same-base !C0061, explicit operator int only !C0045;
-      limits: switch integral conditions, class-typed chained conversions and
-      other non-bool contextual conversions remain; gated by
-      `ncc_cpp_condbool_gate` (native x86-64 positive + two !C0061/one
-      !C0045 negatives).
+      limits: class-typed chained conversions and other non-bool contextual
+      conversions remain (switch integral conditions landed in the next
+      item); gated by `ncc_cpp_condbool_gate` (native x86-64 positive + two
+      !C0061/one !C0045 negatives).
 - [x] C++ implicit conversion fallback past explicit conversion operators:
       in implicit contexts `try_user_conv_op` remembers an exact explicit
       `cv<target>` operator as a fallback (`W_CV_FB`/`FSYM`/`FSCAN`/`FOTY`),
@@ -2538,6 +2538,23 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       !C005D; limits: nested/multi-step user conversions and class-valued
       conversion chains remain; gated by `ncc_cpp_expfb_gate` (native x86-64
       positive + two !C005D negatives).
+- [x] C++ switch condition integral conversion for class operands:
+      `p_switch` calls new `px_switch_cond_class` after `p_expr`/`p_emit_rv`
+      before `temp_flush`; the helper scans declared conversion operators in
+      `NCC_CVRES` (value and reference per base type), considers only
+      non-explicit integral/enum result kinds (TY_INT/TY_LL/TY_BOOL/TY_ENUM),
+      ignores floating/pointer/class conversion operators, requires exactly
+      one qualifying operator (multiple !C0061, none !C0045), emits through
+      `try_user_conv_op` + `p_emit_rv`, and truncates two-word long long
+      results to int via `px_cast_stack` for the 32-bit switch temporary;
+      coverage includes operator int/char/long long/bool, operator int&,
+      int+double and int+pointer coexistence, rvalue temporaries and default
+      fallthrough; negatives multiple integral conversions !C0061 and
+      explicit-only/double-only !C0045; limits: two-word switch values are
+      truncated to the 32-bit temporary and enum conversion-operator
+      declarations depend on existing enum type-name support; gated by
+      `ncc_cpp_switchcond_gate` (native x86-64 positive + two !C0061/two
+      !C0045 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

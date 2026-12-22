@@ -983,9 +983,9 @@ order for the rest of the P1 C++17 track.
   bool-over-int preference, explicit bool with implicit int, rvalue
   temporaries and loops.  Negatives reject two arithmetic operators (`!C0061`),
   value+reference same-base operators (`!C0061`) and explicit `operator int`
-  alone (`!C0045`).  Limits: `switch` integral conditions, class-typed
-  conversion results requiring chained user conversions and other non-bool
-  contextual conversions remain.
+  alone (`!C0045`).  Limits: class-typed conversion results requiring chained
+  user conversions and other non-bool contextual conversions remain (switch
+  integral conditions landed in a later slice).
 
 - **Implicit conversion fallback past explicit operators**
   (`tools/ncc_cpp_expfb_gate.sh`): in an implicit context `try_user_conv_op`
@@ -1004,6 +1004,25 @@ order for the rest of the P1 C++17 track.
   Negatives check explicit-only `int` and `bool` copy-initialization
   (`!C005D`).  Limits: nested/multi-step user conversions and class-valued
   conversion chains remain.
+
+- **Switch condition integral conversion for class operands**
+  (`tools/ncc_cpp_switchcond_gate.sh`): `p_switch` calls new
+  `px_switch_cond_class` after `p_expr`/`p_emit_rv` (before `temp_flush`) to
+  convert class condition operands to an integral/enum scalar.  The helper
+  scans declared conversion operators in `NCC_CVRES` (value and reference
+  per base type), considers only non-explicit integral/enum result kinds
+  (`TY_INT`, `TY_LL`, `TY_BOOL`, `TY_ENUM`), ignores floating/pointer/class
+  conversion operators, requires exactly one such conversion operator
+  (multiple report `!C0061`, none report `!C0045`), emits it through
+  `try_user_conv_op` + `p_emit_rv`, and truncates two-word `long long` results
+  to `int` via `px_cast_stack` for the 32-bit switch condition temporary.
+  Covers `operator int`/`char`/`long long`/`bool`, `operator int&`,
+  integral+double and integral+pointer coexistence, rvalue temporaries and
+  default fallthrough.  Negatives cover multiple integral conversion
+  operators (`!C0061`) and explicit-only/double-only (`!C0045`).  Limits:
+  two-word switch values are truncated to the 32-bit switch temporary and
+  enum conversion-operator declarations depend on existing enum type-name
+  support.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

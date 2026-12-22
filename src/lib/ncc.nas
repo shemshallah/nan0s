@@ -1660,6 +1660,12 @@
 .equ W_CV_FSYM      0xF0A71  ; fallback explicit conversion symbol
 .equ W_CV_FSCAN     0xF0A72  ; fallback explicit conversion scan
 .equ W_CV_FOTY      0xF0A73  ; fallback explicit conversion result type
+.equ W_SW_TGT       0xF0A74  ; switch condition conversion target type
+.equ W_SW_AMB       0xF0A75  ; multiple integral conversion operators
+.equ W_SW_SRC       0xF0A76  ; switch condition source class type
+.equ W_SW_IDX       0xF0A77  ; switch conversion scan result-list index
+.equ W_SW_BASE      0xF0A78  ; switch conversion candidate base type
+.equ W_SW_CTGT      0xF0A79  ; switch conversion candidate target type
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
@@ -13789,6 +13795,140 @@ ST r0,r0,#W_CB_AMB
 pcbt_done:
 RET
 
+; px_switch_cond_class: convert a class switch condition operand to an
+; integral/enum scalar using its implicit integral conversion operator.
+; Requires exactly one non-explicit integral/enum conversion operator (value
+; or reference), ignoring floating/pointer/class result operators; multiple
+; integral operators report !C0061 and none report !C0045.  Long long results
+; are truncated to int for the 32-bit switch condition temporary.  Non-class
+; operands are left unchanged.
+px_switch_cond_class:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @swc_d
+LD r1,r0,#W_LTYPE
+ST r1,r0,#W_SW_SRC
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+ST r0,r0,#W_SW_TGT
+ST r0,r0,#W_SW_AMB
+ST r0,r0,#W_SW_IDX
+swc_l:
+LD r1,r0,#W_SW_IDX
+LD r2,r0,#W_CVRES_N
+CMPS r1,r2
+JMP[GE] @swc_scan_done
+LA r3,#NCC_CVRES
+ADD r3,r3,r1
+LD r1,r3,0
+ST r1,r0,#W_SW_BASE
+CALL @ty_kind
+CALL @kind_is_integral
+CMP r1,r0
+JMP[EQ] @swc_next
+; value-returning operator<T>
+LD r1,r0,#W_SW_BASE
+CALL @conv_tok_set
+LD r1,r0,#W_SW_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @swc_try_ref
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @swc_try_ref
+LD r1,r0,#W_SW_TGT
+CMP r1,r0
+JMP[NE] @swc_val_amb
+LD r1,r0,#W_SW_BASE
+ST r1,r0,#W_SW_TGT
+JMP @swc_try_ref
+swc_val_amb:
+MOVI r1,1
+ST r1,r0,#W_SW_AMB
+swc_try_ref:
+; reference-returning operator<T&>
+LD r1,r0,#W_SW_BASE
+CALL @ty_ref
+ST r1,r0,#W_SW_CTGT
+LD r1,r0,#W_SW_CTGT
+CALL @conv_tok_set
+LD r1,r0,#W_SW_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @swc_next
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @swc_next
+LD r1,r0,#W_SW_TGT
+CMP r1,r0
+JMP[NE] @swc_ref_amb
+LD r1,r0,#W_SW_CTGT
+ST r1,r0,#W_SW_TGT
+JMP @swc_next
+swc_ref_amb:
+MOVI r1,1
+ST r1,r0,#W_SW_AMB
+swc_next:
+LD r1,r0,#W_SW_IDX
+ADD r1,r1,r13
+ST r1,r0,#W_SW_IDX
+JMP @swc_l
+swc_scan_done:
+LA r1,#W_TKA
+LA r2,#NCC_OPQSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_SW_TGT
+CMP r1,r0
+JMP[EQ] @swc_none
+LD r1,r0,#W_SW_AMB
+CMP r1,r0
+JMP[EQ] @swc_emit
+MOVI r1,97
+CALL @p_err
+swc_emit:
+LD r1,r0,#W_SW_TGT
+LD r2,r0,#W_SW_SRC
+CALL @try_user_conv_op
+CMP r1,r0
+JMP[NE] @swc_emit_ok
+MOVI r1,69
+CALL @p_err
+swc_emit_ok:
+CALL @p_emit_rv
+; truncate two-word integral conversion result to one word for switch storage
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[NE] @swc_d
+MOVI r1,#T_INT
+CALL @px_cast_stack
+MOVI r1,#T_INT
+ST r1,r0,#W_ETYPE
+JMP @swc_d
+swc_none:
+MOVI r1,69
+CALL @p_err
+swc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; px_cond_bool: turn a double/LL condition value into one i32 word.
 px_cond_bool:
 ST r15,r14,0
@@ -18665,6 +18805,26 @@ ADDI r1,r1,-1
 tms_d:
 SUB r14,r14,r13
 LD r15,r14,0
+RET
+
+; kind_is_integral: r1=type kind -> 1 for integer/bool/enum kinds
+kind_is_integral:
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @kii_y
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @kii_y
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @kii_y
+MOVI r2,#TY_ENUM
+CMP r1,r2
+JMP[EQ] @kii_y
+MOVI r1,0
+RET
+kii_y:
+MOVI r1,1
 RET
 
 ; kind_is_arith: r1=type kind -> 1 for arithmetic/bool/enum kind
@@ -36907,6 +37067,7 @@ MOVI r2,9
 CALL @p_expect_p
 CALL @p_expr
 CALL @p_emit_rv
+CALL @px_switch_cond_class
 CALL @temp_flush
 MOVI r1,#P_RPAREN
 MOVI r2,10
