@@ -64,6 +64,7 @@ Lemma ok_runN_run_bounds :
         a_state (address_run i address_step_indexed c) < 23 /\
         (forall z, a_tape (address_run i address_step_indexed c) z < 8)).
 Proof.
+  intros tn n. revert tn.
   induction n as [|n IH];
     intros tn c K head Hst Hsym Hhalt Hhead Hpos Hsucc Hok i Hi.
   - assert (Hi0 : i = 0) by lia. subst i.
