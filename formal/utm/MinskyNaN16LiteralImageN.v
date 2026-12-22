@@ -17,7 +17,7 @@ Open Scope nat_scope.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralDecode MinskyNaN16LiteralImage
-  MinskyNaN16LiteralMemory.
+  MinskyNaN16LiteralMemory LiteralImageData.
 
 (** ** The parameterized image *)
 

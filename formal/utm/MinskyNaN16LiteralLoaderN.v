@@ -18,7 +18,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralMemory MinskyNaN16LiteralExecN
   MinskyNaN16LiteralBridgeN MinskyNaN16LiteralStepBridgeN
   MinskyNaN16LiteralRunSafeN MinskyNaN16LiteralLoader
-  MinskyNaN16LiteralImageN.
+  MinskyNaN16LiteralPuts MinskyNaN16LiteralImageN.
 
 (** ** Loader and image-builder agreement *)
 
