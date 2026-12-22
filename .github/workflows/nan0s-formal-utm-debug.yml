@@ -72,9 +72,17 @@ jobs:
           set -euo pipefail
           ulimit -s unlimited 2>/dev/null || ulimit -s 65536
           cd formal/utm
-          coq_makefile -f _CoqProject -o Makefile.coq
-          find . -name '*.vo' -exec touch -d '2030-01-01 00:00:00' {} +
-          make -f Makefile.coq -j1 ${{ inputs.targets }}
+          if echo "${{ inputs.targets }}" | grep -q '\.v'; then
+            for f in ${{ inputs.targets }}; do
+              echo "=== coqc $f"
+              stdbuf -oL -eL coqc -time -Q . NaNLM \
+                -w -notation-overridden,-stdlib-vector "$f"
+            done
+          else
+            coq_makefile -f _CoqProject -o Makefile.coq
+            find . -name '*.vo' -exec touch -d '2030-01-01 00:00:00' {} +
+            make -f Makefile.coq -j1 ${{ inputs.targets }}
+          fi
           echo "NAN0S STEP BRIDGE COMPILE PASS"
 
       - name: Upload updated Coq object graph

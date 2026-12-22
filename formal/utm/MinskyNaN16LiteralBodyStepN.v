@@ -221,11 +221,11 @@ Proof.
   unfold BodyMemN. destruct halted.
   - rewrite (halt_mem_read_otherN tn (body_mem0N tn L head j nh)
       (nan_mkwordN 1%N 10) x).
-    + apply (body_mem0_read_otherN L tn head j nh x Hwf Hhead Hx H100 H101 Htape).
+    + apply (body_mem0_read_otherN tn L head j nh x Hwf Hhead Hx H100 H101 Htape).
     + apply MemP_wf_body_mem0N. exact Hwf.
     + exact Hx.
     + exact H102.
-  - apply (body_mem0_read_otherN L tn head j nh x Hwf Hhead Hx H100 H101 Htape).
+  - apply (body_mem0_read_otherN tn L head j nh x Hwf Hhead Hx H100 H101 Htape).
 Qed.
 
 Lemma BodyMem_padN :
