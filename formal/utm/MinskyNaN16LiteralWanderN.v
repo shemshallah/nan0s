@@ -35,6 +35,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
 
 Open Scope nat_scope.
 
+Unset Implicit Arguments.
+
 (** ** Base/N bounded representation conversion *)
 
 Lemma nstate_window_rep_boundedN_base :
@@ -129,7 +131,7 @@ Lemma ok_runN_head_slack :
            Z.of_nat K)%Z.
 Proof.
   intros tn n c K head Hst Hsym Hhalt Hhead Hpos Hsucc Hok i Hi.
-  destruct (ok_runN_run_bounds tn n c K head Hst Hsym Hhalt Hhead Hpos Hsucc
+  destruct (ok_runN_run_bounds n tn c K head Hst Hsym Hhalt Hhead Hpos Hsucc
     Hok i ltac:(lia)) as [B1 _].
   unfold head_of in B1. lia.
 Qed.
@@ -153,10 +155,10 @@ Lemma ok_runN_new_head_bound :
 Proof.
   intros tn n c K head Hst Hsym Hhalt Hhead Hpos Hsucc Hok i Hi e j Hscan.
   set (ci := address_run i address_step_indexed c).
-  destruct (ok_runN_run_bounds tn n c K head Hst Hsym Hhalt Hhead Hpos Hsucc
+  destruct (ok_runN_run_bounds n tn c K head Hst Hsym Hhalt Hhead Hpos Hsucc
     Hok i ltac:(lia)) as [Bi1 [Bi2 Bi3]].
   destruct (Bi3 Hi) as [Hhalt_i [Hstate_i Hsym_i]].
-  destruct (ok_runN_run_bounds tn n c K head Hst Hsym Hhalt Hhead Hpos Hsucc
+  destruct (ok_runN_run_bounds n tn c K head Hst Hsym Hhalt Hhead Hpos Hsucc
     Hok (S i) ltac:(lia)) as [Bs1 [Bs2 _]].
   destruct (scan_index_nan16_rows_some (a_state ci) (a_tape ci (a_head ci))
     j (nan16_row e) Hscan) as [e' [Hlu Hrow']].
@@ -195,7 +197,7 @@ Qed.
 (** ** [ok_runN] from a zipper bisimulation run *)
 
 Theorem ok_runN_of_bisim_run :
-  forall tn n cfg c Kw,
+  forall n tn cfg c Kw,
     config_bisim cfg c ->
     (forall i, i < n ->
       exists e, find_entry (c_state (run i cfg)) (read (c_tape (run i cfg))) =
@@ -205,7 +207,6 @@ Theorem ok_runN_of_bisim_run :
       head_of (address_run i address_step_indexed c) Kw + 1 < tn) ->
     ok_runN tn n c Kw = true.
 Proof.
-  intros tn n. revert tn.
   induction n as [|n IH];
     intros tn cfg c Kw Hsim Hfinds Hbounds.
   - reflexivity.
@@ -266,7 +267,7 @@ Corollary ok_runN_of_embed_run :
     ok_runN tn n (embed_config cfg 0) Kw = true.
 Proof.
   intros tn n cfg Kw Hfinds Hbounds.
-  exact (ok_runN_of_bisim_run tn n cfg (embed_config cfg 0) Kw
+  exact (ok_runN_of_bisim_run n tn cfg (embed_config cfg 0) Kw
     (embed_config_bisim cfg 0) Hfinds Hbounds).
 Qed.
 
