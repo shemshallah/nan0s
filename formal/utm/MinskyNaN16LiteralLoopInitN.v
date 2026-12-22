@@ -14,6 +14,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralDecode MinskyNaN16LiteralImage MinskyNaN16LiteralBridge
   MinskyNaN16LiteralMemory MinskyNaN16LiteralPuts MinskyNaN16LiteralLoader
   MinskyNaN16LiteralLoaderN MinskyNaN16LiteralImageN
+  MinskyNaN16LiteralStepBridge
   MinskyNaN16Action MinskyNaN16Prelude
   MinskyNaN16LiteralActionPrelude MinskyNaN16LiteralSetup
   MinskyNaN16LiteralTapeWindow MinskyNaN16LiteralTapeFrame
