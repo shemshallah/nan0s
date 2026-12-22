@@ -1888,15 +1888,41 @@ parameterization (Track A).
   safety compatibility lemmas `lp_execN_256`/`lp_stepN_256`/
   `lp_runN_256` (`MinskyNaN16LiteralCompatExecN.v`) and
   `LPInstrSideN_256_iff`/`lp_run_safeN_256_iff`
-  (`MinskyNaN16LiteralCompatN.v`); and the N capstone theorems
+  (`MinskyNaN16LiteralCompatN.v`); the parameterized image builder
+  `image_of_tape`/`literal_image_of`/`mem_of_tape` with
+  `image_of_tape_length`, `MemP_wfN_mem_of_tape`,
+  `mem_getN_mem_of_tape`, `image_of_tape_256` and
+  `mem_get_image_of_tape_256` (`MinskyNaN16LiteralImageN.v`); the
+  loader/image agreement and [N] bounded-window bridge
+  `lp_load_windowN_mem_get_image`, `RlpN_lp_load_windowN`,
+  `bounded_window_bridgeN`, `bounded_window_halted_bridgeN` and
+  `bounded_window_halts_iffN` (`MinskyNaN16LiteralLoaderN.v`); the
+  initial loop state `lp_loop_initN`, its control-cell/table/window
+  projections, `vm_of_lp_loop_initN`, `vm_of_loop_init_entry_okN`,
+  `lp_loop_init_repN` and `lp_loop_initN_256`
+  (`MinskyNaN16LiteralLoopInitN.v`); and the N head-bound/wander
+  assembly `ok_runN_run_bounds`, `ok_runN_head_slack`,
+  `ok_runN_new_head_bound`, `ok_runN_of_bisim_run`,
+  `vm_loop_init_halted_from_boundsN`,
+  `embed_new_head_bound2N`, `embed_vm_halted_of_head_boundsN`,
+  `embed_both_vms_halted_of_head_boundsN`, the numeric discharge
+  `embed_head_bounds_of_numcondsN`/`lic_native_init_head_bounds_of_numcondsN`/
+  `embed_both_vms_halted_of_numcondsN`/`embed_lic_eventually_both_vms_halted_numcondsN`,
+  and the left-length discharge `embed_head_bounds_of_lenboundsN`/
+  `embed_both_vms_halted_of_lenboundsN`
+  (`MinskyNaN16LiteralWanderN.v`); and the N capstone theorems
   `fixture_bridge_and_finalN` and `fixture_lp_run_refinesN`
   (`MinskyNaN16LiteralCapstoneN.v`).
 
-This is Track A (tickets A1/A2 and the start of the semantics
-migration) of `formal/UNIVERSALITY_PLAN.md`; the N layer now covers the
-executor, prelude, scan/action macros, body, safety certificates, the
-pc-32 loop, the full step refinement bridge and the concrete capstone.
-The remaining Track A item is the final image-builder/wander assembly.
+This is Track A (tickets A1/A2 and the semantics migration) of
+`formal/UNIVERSALITY_PLAN.md`; the N layer now covers the executor,
+prelude, scan/action macros, body, safety certificates, the pc-32 loop,
+the full step refinement bridge, the parameterized image builder, the
+bounded-window loader bridge, the initial loop state and the N
+head-bound/wander discharges.  The remaining universality work is the
+Track B excursion/wander choice of `N` for arbitrary halting sources,
+the Track C gate cases at a second tape size, and the Track D/E x86_64
+assembly.
 
 ## Remaining work
 
