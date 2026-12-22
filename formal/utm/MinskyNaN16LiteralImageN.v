@@ -37,15 +37,28 @@ Definition mem_of_tape (tape : list N) : MemP :=
      mp_tape := tape;
      mp_str := skipn 4352 literal_image |}.
 
+Lemma image_prefix_eq :
+  image_prefix = firstn 4096 literal_image.
+Proof. reflexivity. Qed.
+
+Lemma image_suffix_eq :
+  image_suffix = skipn 4352 literal_image.
+Proof. reflexivity. Qed.
+
+Lemma image_of_tape_unfold :
+  forall tape,
+    image_of_tape tape = image_prefix ++ tape ++ image_suffix.
+Proof. intro tape. reflexivity. Qed.
+
 Lemma image_prefix_length : length image_prefix = 4096.
 Proof.
-  unfold image_prefix. rewrite length_firstn, literal_image_4366.
+  rewrite image_prefix_eq. rewrite length_firstn, literal_image_4366.
   cbn. lia.
 Qed.
 
 Lemma image_suffix_length : length image_suffix = 14.
 Proof.
-  unfold image_suffix. rewrite length_skipn, literal_image_4366.
+  rewrite image_suffix_eq. rewrite length_skipn, literal_image_4366.
   cbn. lia.
 Qed.
 
@@ -53,11 +66,35 @@ Lemma image_of_tape_length :
   forall tape,
     length (image_of_tape tape) = image_len_of (length tape).
 Proof.
-  intros tape.
-  unfold image_of_tape, image_len_of, str_lo_of, tape_hi_of, tape_lo.
+  intro tape.
+  rewrite image_of_tape_unfold.
+  unfold image_len_of, str_lo_of, tape_hi_of, tape_lo.
   rewrite !length_app, image_prefix_length, image_suffix_length.
   lia.
 Qed.
+
+Lemma image_prefix_nth :
+  forall a,
+    a < 4096 ->
+    nth a image_prefix 0%N = nth a literal_image 0%N.
+Proof.
+  intros a Ha.
+  rewrite image_prefix_eq.
+  rewrite nth_firstn_lt by exact Ha.
+  reflexivity.
+Qed.
+
+Lemma image_suffix_nth :
+  forall k,
+    nth k image_suffix 0%N =
+    nth k (skipn 4352 literal_image) 0%N.
+Proof.
+  intro k. rewrite image_suffix_eq. reflexivity.
+Qed.
+
+(** Keep the concrete prefix/suffix opaque so later proofs do not
+    normalize [firstn 4096 literal_image] in the kernel. *)
+Opaque image_prefix image_suffix image_of_tape.
 
 (** ** Word lookup in the built image *)
 
@@ -67,11 +104,10 @@ Lemma nth_image_of_tape_below :
     nth a (image_of_tape tape) 0%N = nth a literal_image 0%N.
 Proof.
   intros tape a Ha.
-  unfold image_of_tape, image_prefix, image_suffix.
+  rewrite image_of_tape_unfold.
   rewrite app_nth1.
-  2: { rewrite length_firstn, literal_image_4366. cbn. lia. }
-  rewrite nth_firstn_lt by exact Ha.
-  reflexivity.
+  2: { rewrite image_prefix_length. exact Ha. }
+  apply image_prefix_nth. exact Ha.
 Qed.
 
 Lemma nth_image_of_tape_tape :
@@ -80,11 +116,11 @@ Lemma nth_image_of_tape_tape :
     nth (4096 + i) (image_of_tape tape) 0%N = nth i tape 0%N.
 Proof.
   intros tape i Hi.
-  unfold image_of_tape, image_prefix, image_suffix.
+  rewrite image_of_tape_unfold.
   rewrite app_nth2.
-  2: { rewrite length_firstn, literal_image_4366. cbn. lia. }
-  replace (4096 + i - length (firstn 4096 literal_image)) with i
-    by (rewrite length_firstn, literal_image_4366; cbn; lia).
+  2: { rewrite image_prefix_length. lia. }
+  replace (4096 + i - length image_prefix) with i
+    by (rewrite image_prefix_length; lia).
   rewrite app_nth1 by exact Hi.
   reflexivity.
 Qed.
@@ -95,15 +131,16 @@ Lemma nth_image_of_tape_suffix :
     nth k (skipn 4352 literal_image) 0%N.
 Proof.
   intros tape k.
-  unfold image_of_tape, image_prefix, image_suffix.
+  rewrite image_of_tape_unfold.
   rewrite app_nth2.
-  2: { rewrite length_firstn, literal_image_4366. cbn. lia. }
-  replace (4096 + length tape + k - length (firstn 4096 literal_image))
+  2: { rewrite image_prefix_length. lia. }
+  replace (4096 + length tape + k - length image_prefix)
     with (length tape + k)
-    by (rewrite length_firstn, literal_image_4366; cbn; lia).
+    by (rewrite image_prefix_length; lia).
   rewrite app_nth2.
   2: lia.
   replace (length tape + k - length tape) with k by lia.
+  rewrite image_suffix_nth.
   reflexivity.
 Qed.
 
@@ -180,11 +217,11 @@ Proof. reflexivity. Qed.
 Lemma image_of_tape_256 :
   image_of_tape (firstn 256 (skipn 4096 literal_image)) = literal_image.
 Proof.
-  unfold image_of_tape, image_prefix, image_suffix.
+  rewrite image_of_tape_unfold, image_prefix_eq, image_suffix_eq.
   transitivity (firstn 4096 literal_image ++ skipn 4096 literal_image).
-  - apply app_inv_head.
+  - apply (@app_inv_head N (firstn 4096 literal_image)).
     rewrite <- (firstn_skipn 256 (skipn 4096 literal_image)) at 2.
-    apply app_inv_head.
+    apply (@app_inv_head N (firstn 256 (skipn 4096 literal_image))).
     symmetry.
     rewrite skipn_skipn.
     replace (256 + 4096) with 4352 by lia.
