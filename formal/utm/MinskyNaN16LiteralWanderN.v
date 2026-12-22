@@ -794,6 +794,105 @@ Proof.
       (proj1 (Hlen i Hi)) (proj2 (Hlen i Hi)))).
 Qed.
 
+(** ** Unconditional left-length wander discharge *)
+
+Lemma embed_head_bounds_of_wanderN :
+  forall cfg Kw m tn i,
+    (i <= m)%nat ->
+    (m < Kw)%nat ->
+    (Kw + m + 1 < tn)%nat ->
+    0 < head_of (address_run i address_step_indexed
+        (embed_config cfg 0)) Kw /\
+    head_of (address_run i address_step_indexed
+        (embed_config cfg 0)) Kw + 1 < tn.
+Proof.
+  intros cfg Kw m tn i Hi HmKw Hsum.
+  destruct (left_len_sub_count_bounds i cfg) as [Hlo Hhi].
+  pose proof (embed_head_displacement_formula i cfg
+    (embed_config cfg 0) (embed_config_bisim cfg 0)) as Hf.
+  assert (HaHeadEmb : a_head (embed_config cfg 0) = 0%Z) by reflexivity.
+  rewrite HaHeadEmb in Hf.
+  assert (HheadZ : a_head (address_run i address_step_indexed
+      (embed_config cfg 0)) + Z.of_nat Kw =
+      Z.of_nat (Datatypes.length (t_left (c_tape (run i cfg)))) -
+      Z.of_nat (Datatypes.length (t_left (c_tape cfg))) -
+      Z.of_nat (left_empty_count i cfg) + Z.of_nat Kw) by lia.
+  assert (HiZ : (Z.of_nat i <= Z.of_nat m)%Z) by lia.
+  assert (HmKwZ : (Z.of_nat m < Z.of_nat Kw)%Z) by lia.
+  unfold head_of.
+  pose proof (Z2Nat.id
+    (a_head (address_run i address_step_indexed (embed_config cfg 0)) +
+     Z.of_nat Kw) ltac:(lia)) as Hid.
+  split; lia.
+Qed.
+
+Theorem embed_both_vms_halted_of_wanderN :
+  forall tn rows c0 Kw m,
+    tape_lo + tn <= 2 ^ 32 ->
+    lic_halted c0 = false ->
+    c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (1 <= m)%nat ->
+    (m < Kw)%nat ->
+    (Kw + m + 1 < tn)%nat ->
+    nan16_vm_halted
+      (vm_run m
+        (vm_of_lp_loop_initN tn
+          (embed_config (lic_native_init rows c0 Kw) 0) Kw m Kw)
+        fixture_table fixture_table_base) /\
+    nan16_vm_halted
+      (vm_run m
+        (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+        fixture_table fixture_table_base) /\
+    a_halted (address_run m address_step_indexed
+      (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros tn rows c0 Kw m Htn Hhalt0 Hhaltm Hbefore Hmpos HmKw Hsum.
+  exact (embed_both_vms_halted_of_head_boundsN tn rows c0 Kw m Htn Hhalt0
+    Hhaltm Hbefore Hmpos
+    (fun i Hi => embed_head_bounds_of_wanderN
+      (lic_native_init rows c0 Kw) Kw m tn i Hi HmKw Hsum)).
+Qed.
+
+Theorem embed_lic_eventually_both_vms_halted_wanderN :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig)
+         (tn : nat),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    left_infinite_eventually_halts rows c0 ->
+    tape_lo + tn <= 2 ^ 32 ->
+    (forall Kw m, (m <= Kw)%nat ->
+      c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+      (forall i, i < m ->
+        c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+      (m < Kw)%nat /\ (Kw + m + 1 < tn)%nat) ->
+    exists Kw m,
+      (m <= Kw)%nat /\
+      nan16_vm_halted
+        (vm_run m
+          (vm_of_lp_loop_initN tn
+            (embed_config (lic_native_init rows c0 Kw) 0) Kw m Kw)
+          fixture_table fixture_table_base) /\
+      nan16_vm_halted
+        (vm_run m
+          (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+          fixture_table fixture_table_base) /\
+      a_halted (address_run m address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros p rows c0 tn Hwf Hne Hlen Hok Hhalt0 Hsrc Htn Hnum.
+  destruct (embed_lic_exists_minimal_halted p rows c0 Hwf Hne Hlen Hok
+    Hhalt0 Hsrc) as [Kw [m [HmKw [Hmpos [Hhaltm [_ Hbefore]]]]]].
+  destruct (Hnum Kw m HmKw Hhaltm Hbefore) as [HmKw' Hsum].
+  exists Kw, m. split; [exact HmKw|].
+  exact (embed_both_vms_halted_of_wanderN tn rows c0 Kw m Htn Hhalt0
+    Hhaltm Hbefore Hmpos HmKw' Hsum).
+Qed.
+
 Theorem embed_lic_eventually_both_vms_halted_headboundsN :
   forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig)
          (tn : nat),
@@ -891,5 +990,8 @@ Print Assumptions vm_loop_init_halted_from_boundsN.
 Print Assumptions embed_both_vms_halted_of_head_boundsN.
 Print Assumptions embed_both_vms_halted_of_numcondsN.
 Print Assumptions embed_both_vms_halted_of_lenboundsN.
+Print Assumptions embed_head_bounds_of_wanderN.
+Print Assumptions embed_both_vms_halted_of_wanderN.
+Print Assumptions embed_lic_eventually_both_vms_halted_wanderN.
 Print Assumptions embed_lic_eventually_both_vms_halted_headboundsN.
 Print Assumptions embed_lic_eventually_both_vms_halted_lenboundsN.
