@@ -163,3 +163,9 @@ MinskyNaN16LiteralActionSafeN.v
 MinskyNaN16LiteralScanSafeN.v
 MinskyNaN16LiteralStepSafeN.v
 MinskyNaN16LiteralBodySafeN.v
+MinskyNaN16LiteralLoopControlN.v
+MinskyNaN16LiteralLoopFrameN.v
+MinskyNaN16LiteralLoopStepN.v
+MinskyNaN16LiteralLoopHaltN.v
+MinskyNaN16LiteralLoopIterN.v
+MinskyNaN16LiteralLoopSafeN.v

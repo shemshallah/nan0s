@@ -73,7 +73,7 @@ jobs:
           ulimit -s unlimited 2>/dev/null || ulimit -s 65536
           cd formal/utm
           coq_makefile -f _CoqProject -o Makefile.coq
-          find . -name '*.vo' -exec touch {} +
+          find . -name '*.vo' -exec touch -d '2030-01-01 00:00:00' {} +
           make -f Makefile.coq -j1 ${{ inputs.targets }}
           echo "NAN0S STEP BRIDGE COMPILE PASS"
 
