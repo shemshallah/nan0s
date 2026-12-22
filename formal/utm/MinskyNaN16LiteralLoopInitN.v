@@ -573,7 +573,7 @@ Proof.
   assert (Hp101 := lp_loop_init_memN_payload101 tn c K head Hhead32).
   assert (Hp99 := lp_loop_init_memN_payload99 tn c K head).
   assert (Htable : forall i, i < 184 ->
-      TableRowInvN tn (lp_mem (lp_loop_initN tn c K n head)) i).
+      TableRowInvN tn (lp_loop_init_memN tn c K head) i).
   { intros i Hi. exact (TableRowInvN_lp_loop_init_memN tn c K head i Hi). }
   unfold entry_ok, vm_of_lp_loop_initN.
   unfold lp_loop_initN.
