@@ -175,6 +175,7 @@ MinskyNaN16LiteralStepBridgeN.v
 MinskyNaN16LiteralImageN.v
 MinskyNaN16LiteralLoaderN.v
 MinskyNaN16LiteralLoopInitN.v
+MinskyNaN16LiteralWanderN.v
 MinskyNaN16LiteralCompatExecN.v
 MinskyNaN16LiteralCompatN.v
 MinskyNaN16LiteralCapstoneN.v
