@@ -40,19 +40,19 @@ Definition vm_of_lpN (tn : nat) (L : LPState) : VM :=
 Definition RlpN (tn : nat) (L : LPState) (vm : VM) : Prop :=
   R (lp_to_LStateN tn L) vm.
 
+Ltac split_conj_coreN :=
+  repeat match goal with |- _ /\ _ => split end.
+
 Lemma RlpN_256_iff :
   forall L vm, RlpN 256 L vm <-> Rlp L vm.
 Proof.
   intros L vm. unfold RlpN, Rlp, R, lp_to_LStateN, lp_to_LState.
   split; intros
     (Hpc & Hregs & Hreg15 & Hlink & Hmem & Hzf & Hlf & Hk & Hhalt & Hbound);
-    split; try assumption; intros a;
+    split_conj_coreN; try assumption; intros a;
     [ rewrite <- (lp_mem_atN_256 L a); apply Hmem
     | rewrite (lp_mem_atN_256 L a); apply Hmem ].
 Qed.
-
-Ltac split_conj_coreN :=
-  repeat match goal with |- _ /\ _ => split end.
 
 Lemma R_of_core_memN :
   forall tn L vm,
