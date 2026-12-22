@@ -22,6 +22,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16Run MinskyNaN16RunConcrete MinskyNaN16Universality
   MinskyNaN16LiteralLoopRep MinskyNaN16LiteralLoopRepN
   MinskyNaN16LiteralTapeWindow MinskyNaN16LiteralTapeFrame
+  MinskyAddressRefinement
   MinskyNaN16LiteralStepBridge
   MinskyNaN16Action MinskyNaN16Prelude MinskyNaN16StepSpec
   MinskyWideSource MinskyLeftInfinite.
