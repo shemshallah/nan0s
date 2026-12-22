@@ -2611,9 +2611,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       functions, methods, function pointers, constructor args, scalar ref
       parameters, mixed multi-argument calls, overload selection after method
       calls and destructor timing; negatives missing/private conversion
-      constructor !C0055/!C0058; limits: conversion-constructor source
-      standard conversions remain; gated by `ncc_cpp_refarg_gate` (native
-      x86-64 positive + !C0055/!C0058 negatives).
+      constructor !C0055/!C0058; limits: class-valued and reference
+      constructor parameters requiring source standard conversions remain
+      (by-value scalar conversions landed in the next item); gated by
+      `ncc_cpp_refarg_gate` (native x86-64 positive + !C0055/!C0058
+      negatives).
+- [x] C++ scalar standard conversions for conversion-constructor arguments:
+      `try_conv_ctor` records the selected constructor's first parameter type
+      in `W_CC_PTY` and for by-value scalar/pointer parameters whose type
+      differs from the source applies the standard conversion via
+      `px_cast_stack` before saving/reloading the argument; `W_CC_TGT` is
+      saved/restored across the nested cast so temporary destructor
+      registration still sees the target class; coverage includes double ->
+      int/long long, int -> long long/double, char narrowing, pointer
+      matching, overloaded conversion constructors, reference-local binding,
+      const class-reference call temporaries and destructor timing;
+      negatives incompatible source !C0054 and explicit constructor copy-init
+      !C005D; limits: class-valued and reference constructor parameters
+      requiring source standard conversions remain; gated by
+      `ncc_cpp_convstdarg_gate` (native x86-64 positive + !C0054/!C005D
+      negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

@@ -1671,6 +1671,8 @@
 .equ W_RI_BASE      0xF0A7C  ; reference rvalue materialized base type
 .equ W_RI_TMPOFF    0xF0A7D  ; reference rvalue temp storage offset
 .equ W_RI_GMODE     0xF0A7E  ; reference rvalue temp storage mode (0 frame/1 glob)
+.equ W_CC_PTY       0xF0A9D  ; conversion-constructor selected parameter type
+.equ W_CC_STGT      0xF0A9E  ; saved conversion target across arg cast
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
@@ -22167,6 +22169,7 @@ CALL @sym_entry
 LD r2,r1,#SY_ARG
 LD r2,r2,3
 ADD r1,r2,r0
+ST r1,r0,#W_CC_PTY
 CALL @ty_kind
 MOVI r3,#TY_REF
 CMP r1,r3
@@ -22177,6 +22180,38 @@ JMP @tcc_ref_done
 tcc_not_ref:
 ST r0,r0,#W_CC_PARREF
 tcc_ref_done:
+; by-value scalar/pointer parameter: apply the required standard conversion
+; to the source value before saving and passing it to the constructor
+LD r1,r0,#W_CC_PARREF
+CMP r1,r0
+JMP[NE] @tcc_conv_done
+LD r1,r0,#W_CC_SRC
+LD r2,r0,#W_CC_PTY
+CMP r1,r2
+JMP[EQ] @tcc_conv_done
+LD r1,r0,#W_CC_PTY
+CALL @ty_kind
+CALL @kind_is_arith
+CMP r1,r0
+JMP[NE] @tcc_conv_do
+LD r1,r0,#W_CC_PTY
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @tcc_conv_done
+tcc_conv_do:
+LD r1,r0,#W_CC_TGT
+ST r1,r0,#W_CC_STGT
+LD r1,r0,#W_CC_SRC
+ST r1,r0,#W_ETYPE
+LD r1,r0,#W_CC_PTY
+CALL @px_cast_stack
+LD r1,r0,#W_CC_STGT
+ST r1,r0,#W_CC_TGT
+LD r1,r0,#W_CC_PTY
+ST r1,r0,#W_CC_SRC
+ST r1,r0,#W_ETYPE
+tcc_conv_done:
 LD r1,r0,#W_CC_TGT
 CALL @check_not_abstract
 ; allocate temp object plus a 2-word source save area

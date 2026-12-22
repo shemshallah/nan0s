@@ -1088,8 +1088,26 @@ order for the rest of the P1 C++17 track.
   constructor arguments, scalar reference parameters, mixed multi-argument
   calls, overload selection after method calls and destructor full-expression
   timing.  Negatives check missing/private conversion constructors
-  (`!C0055`/`!C0058`).  Limits: conversion-constructor source standard
-  conversions (for example `C(int)` called with `double`) remain.
+  (`!C0055`/`!C0058`).  Limits: class-valued conversion-constructor
+  parameters and reference constructor parameters requiring source standard
+  conversions remain (by-value scalar/pointer argument conversions landed in
+  the next slice).
+
+- **Scalar standard conversions for conversion-constructor arguments**
+  (`tools/ncc_cpp_convstdarg_gate.sh`): `try_conv_ctor` records the selected
+  constructor's first parameter type in `W_CC_PTY` and, for by-value scalar/
+  pointer parameters whose type differs from the source, applies the required
+  standard conversion with `px_cast_stack` before saving/reloading the source
+  value for the constructor call; `W_CC_TGT` is preserved across the nested
+  cast lookup so temporary destructor registration still sees the target
+  class.  Covers `double` -> `int`/`long long`, `int` -> `long long`/`double`,
+  `char` narrowing, pointer matching, overloaded conversion constructors
+  selecting exact/standard-converted arguments, reference-local binding,
+  const class-reference call argument temporaries and destructor timing.
+  Negatives check incompatible source (`!C0054`) and explicit constructor
+  copy-initialization (`!C005D`).  Limits: class-valued constructor arguments
+  and reference constructor parameters requiring source standard conversions
+  remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
