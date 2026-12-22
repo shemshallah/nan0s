@@ -2390,9 +2390,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       with parameter validation/casting (`op_free_arg_conv`), widens hidden
       this and stashes/reloads the index, then applies `p_set_call_result`
       so references remain lvalues for assignment/chaining; missing operator
-      rejects !C0045; limits: virtual operator[] dispatch and explicit
-      `.operator[](...)` member-name syntax remain; gated by
-      `ncc_cpp_opsubscr_gate` (native x86-64 positive + !C0045 negative).
+      rejects !C0045; limits: explicit `.operator[](...)` member-name syntax
+      remains (virtual dispatch landed in the next virtual operator slice);
+      gated by `ncc_cpp_opsubscr_gate` (native x86-64 positive + !C0045
+      negative).
 - [x] C++ member call operator (`operator()`): `p_opname` consumes
       `operator(` `)` as OP_CALL=35 for inline/out-of-line definitions and
       `pss_method_try` avoids treating it as a named method; `pp_call_fp`/
@@ -2407,9 +2408,29 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       inheritance, global/reference/temporary/pointer-deref receivers,
       chaining, conversion args, ref returns/assignment, combined
       operator[]/operator(), static locals and out-of-line definitions;
-      limits: virtual operator() dispatch and explicit `.operator()(...)`
-      member-name syntax remain; gated by `ncc_cpp_opcall_gate` (native
-      x86-64 positive + !C0045 and !C0058 negatives).
+      limits: explicit `.operator()(...)` member-name syntax remain (virtual
+      dispatch is covered by the next virtual operator slice); gated by
+      `ncc_cpp_opcall_gate` (native x86-64 positive + !C0045 and !C0058
+      negatives).
+- [x] C++ virtual `operator[]` dispatch and far-lvalue subscript receivers:
+      `pxf_index_class` saves the receiver lvalue kind before parsing the
+      index and skips hidden-this high-word widening when the receiver
+      already left a far address pair (reference variables, dereferenced
+      pointers, `(*this)`), while local/temporary receivers still widen,
+      fixing `(*p)[i]`, `ref[i]` and `(*this)[i]`; virtual `operator[]`
+      selection checks the selected symbol's virtual marker and receiver
+      static class vclass entry, packs `(vptr_off<<16)|(argwords<<8)|slot`
+      and emits `I_VCALL` (direct `I_CALL` fallback for non-virtual,
+      non-polymorphic or >255-word calls), preserving `p_set_call_result`
+      reference lvalues; coverage includes non-virtual far receivers,
+      temporaries, virtual dispatch through base objects/pointers/
+      references, multi-level overrides, out-of-line virtual base
+      definitions, reference-returning virtual subscript assignment and
+      virtual `operator()` dispatch via `mt_args_emit`; negatives missing
+      operator[] !C0045 and private virtual operator[] !C0058; limits:
+      explicit `.operator[](...)`/`.operator()(...)` member-name syntax and
+      multiple polymorphic bases remain; gated by `ncc_cpp_opvirt_gate`
+      (native x86-64 positive + !C0045/!C0058 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

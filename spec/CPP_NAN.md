@@ -826,8 +826,9 @@ order for the rest of the P1 C++17 track.
   reference returns remain lvalues for assignment and nested subscripting.
   Missing operator rejects with `!C0045`.  Covers ref-return mutation,
   `long long` and class-conversion indexes, nested `x[x[1]-19]` indexing
-  and out-of-line definitions.  Limits: virtual `operator[]` dispatch and
-  explicit `.operator[](...)` member-name syntax remain.
+  and out-of-line definitions.  Limits: explicit `.operator[](...)`
+  member-name syntax remains (virtual `operator[]` dispatch is covered by
+  the virtual operator dispatch slice below).
 
 - **Member call operator (`operator()`)**
   (`tools/ncc_cpp_opcall_gate.sh`): `p_opname` recognizes `operator()` by
@@ -848,8 +849,30 @@ order for the rest of the P1 C++17 track.
   dereference, functor chaining, conversion-constructor and conversion-
   operator arguments, reference returns/assignment, coexistence with
   `operator[]`, static local receivers and out-of-line definitions.  Limits:
-  virtual `operator()` dispatch and explicit `.operator()(...)` member-name
-  syntax remain.
+  virtual `operator()` dispatch was already provided by `mt_args_emit`'s
+  vtable path and is covered by the virtual operator dispatch slice below;
+  explicit `.operator()(...)` member-name syntax remains.
+
+- **Virtual subscript dispatch and far-lvalue receivers**
+  (`tools/ncc_cpp_opvirt_gate.sh`): `pxf_index_class` saves the receiver
+  lvalue kind before parsing the index and skips hidden-`this` high-word
+  widening when the receiver already left a far (low,high) address pair on
+  the eval stack (reference variables, dereferenced pointers and `(*this)`),
+  while local and temporary receivers still widen; this fixes `(*p)[i]`,
+  `ref[i]` and `(*this)[i]` subscript calls.  After computing total call
+  words, a virtual `operator[]` selection checks the selected method's
+  virtual marker and the receiver static class's vclass entry, packs
+  `(vptr_off << 16) | (argwords << 8) | slot` and emits `I_VCALL` (falling
+  back to direct `I_CALL` for non-virtual, non-polymorphic or oversized
+  calls), preserving `p_set_call_result` reference lvalues.  Covers
+  non-virtual far receivers, temporaries and `(*this)`, virtual
+  `operator[]` through base objects/pointers/references, multi-level
+  overrides, out-of-line virtual base definitions, reference-returning
+  virtual subscript assignment, and virtual `operator()` dispatch through
+  `mt_args_emit`'s vtable path.  Missing operator rejects `!C0045` and a
+  private virtual subscript rejects `!C0058`.  Limits: explicit
+  `.operator[](...)`/`.operator()(...)` member-name syntax and multiple
+  polymorphic bases remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

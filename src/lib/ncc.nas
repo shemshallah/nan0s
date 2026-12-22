@@ -16121,6 +16121,10 @@ ADD r14,r14,r13
 LD r1,r0,#W_LTYPE
 ADDI r3,r14,-8
 ST r1,r3,0
+; save receiver lvalue kind (-6 until replaced by the stashed index temp)
+LD r1,r0,#W_LVAL
+ADDI r3,r14,-6
+ST r1,r3,0
 CALL @p_emit_rv
 CALL @p_adv
 CALL @p_expr
@@ -16196,15 +16200,22 @@ LD r1,r3,0
 ST r1,r0,#W_MT_LOOKUP
 LD r1,r0,#W_OPJ_MCLS
 ST r1,r0,#W_MT_SCAN
-; stash index value, widen hidden this, reload index, convert and call
+; stash index value, widen hidden this unless the receiver already left a
+; far (low,high) address pair (reference or dereferenced pointer), reload
+; index, convert and call
 ADDI r3,r14,-7
 LD r1,r3,0
 CALL @op_stash_value
 ADDI r3,r14,-6
+LD r2,r3,0
 ST r1,r3,0
+MOVI r1,2
+CMP r2,r1
+JMP[EQ] @pxf_ic_pair_ok
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
+pxf_ic_pair_ok:
 CALL @emit_method_this_adjust
 ADDI r3,r14,-7
 LD r1,r3,0
@@ -16274,12 +16285,54 @@ ADDI r3,r14,-6
 LD r1,r3,0
 MOVI r2,2
 ADD r2,r2,r1
+ST r2,r3,0
+; virtual dispatch through the receiver vtable when the selected operator
+; is virtual and the receiver static class is polymorphic
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x20000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pxf_ic_direct
+ADDI r3,r14,-8
+LD r1,r3,0
+CALL @virt_entry_find
+CMP r1,r0
+JMP[EQ] @pxf_ic_direct
+LD r2,r1,1
+ST r2,r0,#W_VP_VPTR
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @sym_entry
+LD r1,r1,#SY_AUX
+ST r1,r0,#W_VP_SLOT
+ADDI r3,r14,-6
+LD r2,r3,0
+MOVI r3,255
+CMP r2,r3
+JMP[GT] @pxf_ic_direct
+SHL r2,r2,8
+BOOL.14 r1,r1,r2
+LD r2,r0,#W_VP_VPTR
+SHL r2,r2,16
+BOOL.14 r1,r1,r2
+ST r1,r0,#W_VP_PACK
+LA r1,#I_VCALL
+LD r2,r0,#W_VP_PACK
+CALL @ir_emit
+JMP @pxf_ic_emit_done
+pxf_ic_direct:
+ADDI r3,r14,-6
+LD r2,r3,0
 SHL r2,r2,16
 ADDI r3,r14,-5
 LD r3,r3,0
 BOOL.14 r2,r2,r3
 LA r1,#I_CALL
 CALL @ir_emit
+pxf_ic_emit_done:
 ADDI r3,r14,-4
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
