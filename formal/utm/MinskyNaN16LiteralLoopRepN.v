@@ -29,7 +29,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralLoopControlN MinskyNaN16LiteralLoopFrameN
   MinskyNaN16LiteralLoopStepN MinskyNaN16LiteralLoopHaltN
   MinskyNaN16LiteralLoopIterN MinskyNaN16LiteralLoopSafeN
-  MinskyNaN16LiteralLoopRep MinskyNaN16LiteralSetup MinskyNaN16Action.
+  MinskyNaN16LiteralLoopRep MinskyNaN16LiteralSetup MinskyNaN16Action
+  MinskyNaN16Window.
 
 Theorem loopframe_nstate_rep_boundedNN :
   forall tn L c K m head W,
