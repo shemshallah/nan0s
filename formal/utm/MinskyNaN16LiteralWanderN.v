@@ -534,10 +534,13 @@ Proof.
       HKwpos HheadBounds). }
   assert (HKw32 : Kw < 2 ^ 32).
   { destruct (HheadBounds 0 ltac:(lia)) as [_ Hup].
-    assert (Hhead0 : head_of (address_run 0 address_step_indexed emb) Kw = Kw).
+    assert (Hhead0 : head_of (address_run 0 address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) Kw = Kw).
     { unfold head_of. cbn [address_run].
-      change (Z.to_nat (a_head emb + Z.of_nat Kw) = Kw).
-      assert (HaHeadEmb : a_head emb = 0%Z) by reflexivity.
+      change (Z.to_nat (a_head (embed_config
+        (lic_native_init rows c0 Kw) 0) + Z.of_nat Kw) = Kw).
+      assert (HaHeadEmb : a_head (embed_config
+        (lic_native_init rows c0 Kw) 0) = 0%Z) by reflexivity.
       rewrite HaHeadEmb.
       replace (0 + Z.of_nat Kw)%Z with (Z.of_nat Kw) by lia.
       apply Nat2Z.id. }
