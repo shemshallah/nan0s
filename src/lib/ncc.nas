@@ -411,6 +411,7 @@
 .equ OP_LAND    32
 .equ OP_LOR     33
 .equ OP_SUBSCR  34
+.equ OP_CALL    35
 
 ; builtin ids
 .equ B_PUTCHAR  1
@@ -14782,7 +14783,25 @@ LD r1,r1,#SY_TYPE
 ST r1,r0,#W_FPTR_TYPE
 CALL @ty_is_funcptr
 CMP r1,r0
-JMP[EQ] @pp_call_bad
+JMP[NE] @pp_call_fp_is
+; class object call: dispatch member operator()
+LD r1,r0,#W_FPTR_TYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pp_call_obj
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pp_call_bad
+; reference to class object: callable when the referee is a class
+LD r1,r0,#W_FPTR_TYPE
+CALL @ty_base
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pp_call_obj
+JMP @pp_call_bad
+pp_call_fp_is:
 ST r0,r0,#W_CALLSYM
 LD r1,r0,#W_FPTR_TYPE
 CALL @ty_base
@@ -14791,6 +14810,58 @@ MOVI r1,1
 ST r1,r14,0
 ADD r14,r14,r13
 JMP @pp_call_args
+pp_call_obj:
+; load receiver lvalue address for local/global class variable
+LD r1,r0,#W_FPSYM
+CALL @sym_entry
+LD r2,r1,#SY_KIND
+LD r3,r1,#SY_AUX
+LD r4,r1,#SY_TYPE
+LD r5,r1,#SY_CLS
+ST r4,r0,#W_LTYPE
+ST r4,r0,#W_ETYPE
+MOVI r6,#SK_GLOBAL
+CMP r2,r6
+JMP[EQ] @pp_call_obj_g
+MOVI r6,1
+CMP r5,r6
+JMP[EQ] @pp_call_obj_g
+ADD r1,r3,r0
+CALL @px_addr_l
+JMP @pp_call_obj_addr
+pp_call_obj_g:
+ADD r1,r3,r0
+CALL @px_addr_g
+pp_call_obj_addr:
+ST r0,r0,#W_LBIT
+ST r0,r0,#W_LCONST
+ST r0,r0,#W_RVAL
+MOVI r1,1
+ST r1,r0,#W_LVAL
+; reference receiver: load the pointee pair from the reference slot
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pp_call_obj_ready
+LD r1,r0,#W_LTYPE
+CALL @ty_base
+CALL @ty_ptr
+CALL @px_emit_load
+LD r1,r0,#W_LTYPE
+CALL @ty_base
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,2
+ST r1,r0,#W_LVAL
+pp_call_obj_ready:
+CALL @p_adv
+MOVI r1,#P_LPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pp_call_bad
+CALL @pxf_call_class
+JMP @pp_done
 pp_call_normal:
 ST r1,r0,#W_CALLSYM
 ST r0,r0,#W_CALLFTYPE
@@ -15969,6 +16040,61 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; pxf_call_class: current token is '(' with a class receiver expression;
+; dispatch member operator() through the normal method argument/overload
+; machinery by synthesizing an OP_CALL method token and lookahead '('.
+pxf_call_class:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LTYPE
+ADDI r3,r14,-1
+ST r1,r3,0
+CALL @expr_is_rvalue
+ST r1,r0,#W_MT_RVCUR
+CALL @p_emit_rv
+; complete the receiver pair unless the receiver expression already left a
+; far (low,high) address pair on the eval stack (e.g. (*p) or *this)
+LD r1,r0,#W_LVAL
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pxf_cc_pair_ok
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+pxf_cc_pair_ok:
+; move current '(' token into lookahead and synthesize OP_CALL name token
+LA r1,#W_TKB
+LA r2,#W_TKA
+CALL @tok_copy
+MOVI r1,#OP_CALL
+CALL @op_token_set
+LD r1,r0,#W_TKB+4
+ST r1,r0,#W_TKA+4
+MOVI r1,1
+ST r1,r0,#W_HAVE
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_MT_LOOKUP
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @pxf_cc_bad
+CALL @emit_method_this_adjust
+MOVI r1,2
+ST r1,r0,#W_MT_WORDS
+CALL @mt_args_emit
+MOVI r1,1
+JMP @pxf_cc_d
+pxf_cc_bad:
+MOVI r1,69
+CALL @p_err
+pxf_cc_d:
+ADDI r14,r14,-1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; pxf_index_class: current token is '[' with a class receiver on the eval
 ; stack; dispatch member operator[] with one index argument.
 pxf_index_class:
@@ -16688,6 +16814,15 @@ MOVI r1,#P_LPAREN
 CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pxf_inc_orig
+; class operand: member operator() call
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pxf_inc_ptr
+CALL @pxf_call_class
+JMP @pxf_loop
+pxf_inc_ptr:
 ; call through a function-pointer expression
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
@@ -21858,6 +21993,9 @@ JMP[EQ] @pon_33
 MOVI r2,#P_LBRACK
 CMP r1,r2
 JMP[EQ] @pon_sub
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @pon_call
 JMP @pon_no
 pon_1:
 LA r1,1
@@ -21979,6 +22117,24 @@ JMP @pon_d
 pon_sub_bad:
 MOVI r1,23
 CALL @p_err
+pon_call:
+; current "operator", lookahead '(' -> consume "()" and synthesize OP_CALL
+CALL @p_adv
+CALL @p_adv
+MOVI r1,#P_RPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pon_sub_bad
+CALL @p_adv
+LA r1,#W_TKB
+LA r2,#W_TKA
+CALL @tok_copy
+MOVI r1,#OP_CALL
+CALL @op_token_set
+MOVI r1,1
+ST r1,r0,#W_HAVE
+MOVI r1,1
+JMP @pon_d
 pon_go:
 ST r1,r14,0
 ADD r14,r14,r13
@@ -40266,6 +40422,11 @@ ADD r14,r14,r13
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
+JMP[NE] @pssmt_no
+; "operator()" is an operator name, not a method called "operator"
+LA r2,@ncc_s_operator
+CALL @tok_is_str
+CMP r1,r0
 JMP[NE] @pssmt_no
 CALL @p_peek
 LD r1,r0,#W_TKB

@@ -2390,9 +2390,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       with parameter validation/casting (`op_free_arg_conv`), widens hidden
       this and stashes/reloads the index, then applies `p_set_call_result`
       so references remain lvalues for assignment/chaining; missing operator
-      rejects !C0045; limits: virtual operator[] dispatch and member
-      operator() call syntax remain; gated by `ncc_cpp_opsubscr_gate`
-      (native x86-64 positive + !C0045 negative).
+      rejects !C0045; limits: virtual operator[] dispatch and explicit
+      `.operator[](...)` member-name syntax remain; gated by
+      `ncc_cpp_opsubscr_gate` (native x86-64 positive + !C0045 negative).
+- [x] C++ member call operator (`operator()`): `p_opname` consumes
+      `operator(` `)` as OP_CALL=35 for inline/out-of-line definitions and
+      `pss_method_try` avoids treating it as a named method; `pp_call_fp`/
+      `pp_call_obj` dispatch class variables and references to class objects
+      (loading reference pointee pairs as far lvalues), while `p_postfix`
+      routes class receivers followed by `(` to `pxf_call_class`; that helper
+      preserves receiver value category, completes one-word receiver
+      addresses to pairs (skipping far pairs from `*p`/`*this`), synthesizes
+      an OP_CALL method token with `(` lookahead, runs typed member overload
+      lookup/argument emission and `p_set_call_result`; missing operator
+      reports !C0045 and private operator !C0058; coverage includes overloads,
+      inheritance, global/reference/temporary/pointer-deref receivers,
+      chaining, conversion args, ref returns/assignment, combined
+      operator[]/operator(), static locals and out-of-line definitions;
+      limits: virtual operator() dispatch and explicit `.operator()(...)`
+      member-name syntax remain; gated by `ncc_cpp_opcall_gate` (native
+      x86-64 positive + !C0045 and !C0058 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

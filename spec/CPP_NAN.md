@@ -827,7 +827,29 @@ order for the rest of the P1 C++17 track.
   Missing operator rejects with `!C0045`.  Covers ref-return mutation,
   `long long` and class-conversion indexes, nested `x[x[1]-19]` indexing
   and out-of-line definitions.  Limits: virtual `operator[]` dispatch and
-  member `operator()` call syntax remain.
+  explicit `.operator[](...)` member-name syntax remain.
+
+- **Member call operator (`operator()`)**
+  (`tools/ncc_cpp_opcall_gate.sh`): `p_opname` recognizes `operator()` by
+  consuming the `(` `)` pair and synthesizing canonical operator id 35
+  (`OP_CALL`), supporting inline and out-of-line member definitions;
+  `pss_method_try` excludes `operator()` from the named-method declaration
+  path.  `pp_call_fp`/`pp_call_obj` dispatch calls on class variables and on
+  references to class objects (unwrapping `TY_REF` by loading the pointee
+  pair and exposing a far lvalue), and `p_postfix` dispatches any remaining
+  class-typed receiver followed by `(` through `pxf_call_class`.  That helper
+  preserves receiver value category, completes one-word receiver addresses
+  to a low/high pair while skipping already-far pairs (such as `(*p)` or
+  `(*this)`), synthesizes an `OP_CALL` method token with a `(` lookahead, and
+  runs the ordinary typed member lookup/argument emission/overload machinery
+  and `p_set_call_result`.  Missing `operator()` rejects with `!C0045` and a
+  private operator rejects with `!C0058`.  Covers overloaded and inherited
+  operators, global and reference receivers, temporaries, pointer
+  dereference, functor chaining, conversion-constructor and conversion-
+  operator arguments, reference returns/assignment, coexistence with
+  `operator[]`, static local receivers and out-of-line definitions.  Limits:
+  virtual `operator()` dispatch and explicit `.operator()(...)` member-name
+  syntax remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
