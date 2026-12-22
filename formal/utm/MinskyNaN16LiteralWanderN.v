@@ -812,11 +812,11 @@ Proof.
     (embed_config cfg 0) (embed_config_bisim cfg 0)) as Hf.
   assert (HaHeadEmb : a_head (embed_config cfg 0) = 0%Z) by reflexivity.
   rewrite HaHeadEmb in Hf.
-  assert (HheadZ : a_head (address_run i address_step_indexed
+  assert (HheadZ : (a_head (address_run i address_step_indexed
       (embed_config cfg 0)) + Z.of_nat Kw =
       Z.of_nat (Datatypes.length (t_left (c_tape (run i cfg)))) -
       Z.of_nat (Datatypes.length (t_left (c_tape cfg))) -
-      Z.of_nat (left_empty_count i cfg) + Z.of_nat Kw) by lia.
+      Z.of_nat (left_empty_count i cfg) + Z.of_nat Kw)%Z) by lia.
   assert (HiZ : (Z.of_nat i <= Z.of_nat m)%Z) by lia.
   assert (HmKwZ : (Z.of_nat m < Z.of_nat Kw)%Z) by lia.
   unfold head_of.
