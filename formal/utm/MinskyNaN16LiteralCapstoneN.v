@@ -13,7 +13,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralStepBridge MinskyNaN16LiteralRun
   MinskyNaN16LiteralPuts MinskyNaN16Action MinskyNaN16LiteralMemory
   MinskyNaN16LiteralExecN MinskyNaN16LiteralRunSafeN
-  MinskyNaN16LiteralCompatN MinskyNaN16LiteralCapstone.
+  MinskyNaN16LiteralCompatExecN MinskyNaN16LiteralCapstone.
 
 Theorem fixture_bridge_and_finalN :
   Rlp (lp_runN 256 21025 lp_reset)
