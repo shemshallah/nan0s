@@ -11,7 +11,7 @@
     [image_of_tape (firstn 256 (skipn 4096 literal_image)) =
     literal_image] and [mem_of_tape] specializes to [reset_mem]. *)
 
-From Coq Require Import List Arith Bool Lia NArith String.
+From Coq Require Import List Arith Bool Lia NArith.
 Import ListNotations.
 Open Scope nat_scope.
 

@@ -9,7 +9,7 @@
     the parameterized image builder [mem_of_tape]/[image_of_tape] from
     [MinskyNaN16LiteralImageN]. *)
 
-From Coq Require Import List Arith Bool Lia NArith String.
+From Coq Require Import List Arith Bool Lia NArith.
 Import ListNotations.
 Open Scope nat_scope.
 
