@@ -69,7 +69,9 @@ Proof.
     + destruct (decode_word_p (mem_get (lp_mem L) (lp_pc L))) as [ins|].
       * rewrite lp_execN_256.
         split.
-        -- intros (Hn & Hs & Ht). split.
+        -- intros (Hn & Hs & Ht).
+           rewrite lp_execN_256 in Ht.
+           split.
            ++ exact Hn.
            ++ split.
               ** exact (proj1 (LPInstrSideN_256_iff L ins) Hs).
