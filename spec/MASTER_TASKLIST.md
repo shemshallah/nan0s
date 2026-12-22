@@ -1956,9 +1956,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `Class::operator T(){}` definitions link to synthetic conversion method
       symbols (including virtual conversion dispatch inheriting prototype
       flags), `explicit operator T()` is marked through deferred class replay
-      and rejected in implicit contexts with `!C005D` while allowed in C-style
-      and C++ explicit casts, and `explicit` is accepted on constructors;
-      gated by `ncc_cpp_convop2_gate` (native x86-64).
+      and rejected in implicit contexts with `!C005D` when the explicit
+      operator would be required (implicit-alternative fallback landed in a
+      later item) while allowed in C-style and C++ explicit casts, and
+      `explicit` is accepted on constructors; gated by
+      `ncc_cpp_convop2_gate` (native x86-64).
 - [x] C++ conversion-operator result chaining: `try_user_conv_op` tries the
       exact conversion-operator target first, then scans builtin result types
       across the class/base hierarchy, ranks standard-convertible candidates
@@ -2521,6 +2523,21 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       other non-bool contextual conversions remain; gated by
       `ncc_cpp_condbool_gate` (native x86-64 positive + two !C0061/one
       !C0045 negatives).
+- [x] C++ implicit conversion fallback past explicit conversion operators:
+      in implicit contexts `try_user_conv_op` remembers an exact explicit
+      `cv<target>` operator as a fallback (`W_CV_FB`/`FSYM`/`FSCAN`/`FOTY`),
+      continues scanning `NCC_CVRES` for implicit operators, and selects the
+      best implicit candidate with any standard conversion via
+      `px_cast_stack` (int targets via double/long long, bool target via int,
+      etc.); explicit casts still select the exact explicit operator
+      immediately; if no implicit candidate exists the saved explicit
+      operator is restored before the existing !C005D diagnostic; coverage
+      includes copy-init, assignment, function arguments, returns, explicit
+      bool+implicit int, explicit int&+implicit double and explicit casts
+      still succeeding; negatives explicit-only int/bool implicit copies
+      !C005D; limits: nested/multi-step user conversions and class-valued
+      conversion chains remain; gated by `ncc_cpp_expfb_gate` (native x86-64
+      positive + two !C005D negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

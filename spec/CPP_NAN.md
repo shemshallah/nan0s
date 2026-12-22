@@ -175,9 +175,12 @@ order for the rest of the P1 C++17 track.
   (`!C0058`).  Out-of-line `Class::operator T(){}` definitions link to the
   synthetic class method symbol, including virtual conversion operators that
   inherit the prototype's virtual marker and slot, and `explicit operator T()`
-  members are marked through deferred class replay: implicit contexts fail
-  with `!C005D` while C-style casts and `static_cast`/`reinterpret_cast`/
-  `const_cast` allow the explicit conversion.  `explicit` is also accepted on
+  members are marked through deferred class replay: in implicit contexts an
+  exact explicit candidate is skipped in favour of a viable implicit
+  conversion operator (falling back to `!C005D` when the explicit operator
+  would be required), while C-style casts and `static_cast`/
+  `reinterpret_cast`/`const_cast` allow the explicit conversion.  `explicit`
+  is also accepted on
   constructors (enforcement is covered by the conversion-constructor gate
   below).  When no exact conversion operator matches the target type, a
   chained conversion scans builtin conversion-operator result types in the
@@ -983,6 +986,24 @@ order for the rest of the P1 C++17 track.
   alone (`!C0045`).  Limits: `switch` integral conditions, class-typed
   conversion results requiring chained user conversions and other non-bool
   contextual conversions remain.
+
+- **Implicit conversion fallback past explicit operators**
+  (`tools/ncc_cpp_expfb_gate.sh`): in an implicit context `try_user_conv_op`
+  now records an exact explicit `cv<target>` conversion operator as a
+  fallback (`W_CV_FB`/`FSYM`/`FSCAN`/`FOTY`) and continues scanning
+  `NCC_CVRES` for implicit conversion operators, so an implicit operator
+  needing a standard conversion (for example `operator double()` for an
+  `int` target, `operator long long()` for `int`, or `operator int()` for a
+  `bool` target) wins and is chained through `px_cast_stack`; explicit cast
+  contexts still select the exact explicit operator immediately.  If no
+  implicit candidate exists, the saved explicit candidate is restored before
+  the existing `!C005D` implicit-use diagnostic.  Covers copy-initialization,
+  assignment, function arguments, return conversions, explicit
+  `operator bool` with implicit `operator int`, explicit `operator int&`
+  with implicit `operator double`, and explicit casts still succeeding.
+  Negatives check explicit-only `int` and `bool` copy-initialization
+  (`!C005D`).  Limits: nested/multi-step user conversions and class-valued
+  conversion chains remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

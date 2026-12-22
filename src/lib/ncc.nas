@@ -1656,6 +1656,10 @@
 ; conversion-operator class result handling
 .equ W_CV_RBASE     0xF0A4E  ; conversion target class base scratch
 .equ W_CV_SBASE     0xF0A4F  ; conversion source/offset scratch
+.equ W_CV_FB        0xF0A70  ; explicit exact-conversion fallback present
+.equ W_CV_FSYM      0xF0A71  ; fallback explicit conversion symbol
+.equ W_CV_FSCAN     0xF0A72  ; fallback explicit conversion scan
+.equ W_CV_FOTY      0xF0A73  ; fallback explicit conversion result type
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
@@ -20686,12 +20690,36 @@ ADDI r1,r1,-1
 ST r1,r0,#W_CV_SYM
 ST r0,r0,#W_CV_OTY
 ST r0,r0,#W_CV_TIE
+ST r0,r0,#W_CV_FB
 LD r1,r0,#W_CV_TGT
 CALL @conv_tok_set
 LD r1,r0,#W_CV_SRC
 CALL @mt_lookup
 CMP r1,r0
+JMP[EQ] @tuc_scan_check
+; exact cv<target> found: in an implicit context skip an explicit candidate
+; (saving it as fallback) so an implicit conversion operator can win; an
+; explicit cast context accepts the exact explicit operator directly
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
 JMP[NE] @tuc_exact_hit
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @tuc_exact_hit
+MOVI r1,1
+ST r1,r0,#W_CV_FB
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_CV_FSYM
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_CV_FSCAN
+LD r1,r0,#W_CV_TGT
+ST r1,r0,#W_CV_FOTY
+JMP @tuc_scan_check
+tuc_scan_check:
 ; reference targets scan class/union referents; other targets scan so
 ; class-valued conversion-operator results can chain to target classes
 LD r1,r0,#W_CV_TK
@@ -20860,6 +20888,24 @@ LA r2,#NCC_CVTOK
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
 ST r0,r0,#W_CCQ_DEPTH
+; if no implicit conversion was found, fall back to the remembered explicit
+; exact operator so the existing !C005D diagnostic reports the implicit use
+LD r1,r0,#W_CV_FB
+CMP r1,r0
+JMP[EQ] @tuc_fb_done
+LD r1,r0,#W_CV_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @tuc_fb_done
+LD r1,r0,#W_CV_FSYM
+ST r1,r0,#W_CV_SYM
+LD r1,r0,#W_CV_FSCAN
+ST r1,r0,#W_CV_SCAN
+LD r1,r0,#W_CV_FOTY
+ST r1,r0,#W_CV_OTY
+tuc_fb_done:
 LD r1,r0,#W_CV_SYM
 MOVI r2,0xFFFF
 SHL r2,r2,16
