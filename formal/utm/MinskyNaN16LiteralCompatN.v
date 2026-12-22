@@ -12,7 +12,10 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
 Lemma lp_execN_256 :
   forall L ins, lp_execN 256 L ins = lp_exec L ins.
 Proof.
-  intros L ins. destruct ins; reflexivity.
+  intros L ins. destruct ins; cbn [lp_execN lp_exec];
+    try (rewrite mem_getN_256; reflexivity);
+    try (rewrite mem_setN_256; reflexivity);
+    reflexivity.
 Qed.
 
 Lemma lp_stepN_256 :
