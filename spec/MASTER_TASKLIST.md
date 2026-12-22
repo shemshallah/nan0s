@@ -2555,6 +2555,18 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       declarations depend on existing enum type-name support; gated by
       `ncc_cpp_switchcond_gate` (native x86-64 positive + two !C0061/two
       !C0045 negatives).
+- [x] C++ union member access and nested tag state preservation:
+      `member_search` accepts `TY_UNION` alongside `TY_STRUCT` so union
+      fields/arrays resolve; `p_struct_spec` saves the caller's `W_STRUCTID`
+      at entry and restores it on return while returning the resolved/defined
+      type id in `r1`, preventing tag references in member declarations from
+      clobbering the enclosing class's `W_STRUCTID` and corrupting the
+      referenced type's size/member count via `pme_after`; coverage includes
+      struct member tag references, union scalar/array members, union arrays,
+      structs containing unions, nested composition and `sizeof` preservation;
+      negatives missing union/struct-union members report !C0048; restores the
+      `ncc_iso_c17_gate` conformance checks; gated by `ncc_cpp_unionmem_gate`
+      (native x86-64 positive + two !C0048 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

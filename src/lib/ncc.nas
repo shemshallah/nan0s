@@ -7913,6 +7913,11 @@ p_struct_spec:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_STRUCTKIND
+; save the caller's W_STRUCTID so tag references/nested definitions do not
+; clobber an enclosing class's member table while it is being parsed
+LD r1,r0,#W_STRUCTID
+ST r1,r14,0
+ADD r14,r14,r13
 ST r0,r0,#W_STRUCTID
 ST r0,r0,#W_STAG
 ST r0,r0,#W_BASE_TYPE
@@ -9002,6 +9007,11 @@ LD r2,r0,#W_STRUCTID
 ST r2,r1,#SY_TYPE
 LD r1,r0,#W_STRUCTID
 pss_d:
+; restore caller W_STRUCTID while returning this type id in r1
+ADDI r3,r14,-1
+LD r2,r3,0
+ST r2,r0,#W_STRUCTID
+SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -9125,7 +9135,11 @@ LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
+JMP[EQ] @ms_kind_ok
+MOVI r2,#TY_UNION
+CMP r1,r2
 JMP[NE] @ms_d
+ms_kind_ok:
 ADDI r3,r14,-5
 LD r1,r3,0
 CALL @ty_addr

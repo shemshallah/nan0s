@@ -1024,6 +1024,20 @@ order for the rest of the P1 C++17 track.
   enum conversion-operator declarations depend on existing enum type-name
   support.
 
+- **Union member access and nested tag state preservation**
+  (`tools/ncc_cpp_unionmem_gate.sh`): `member_search` now accepts `TY_UNION`
+  in addition to `TY_STRUCT`, so union fields and array members resolve
+  instead of reporting `!C0048`.  `p_struct_spec` saves the caller's
+  `W_STRUCTID` at entry and restores it on return while still returning the
+  resolved/defined type id in `r1`; this prevents a struct/union tag
+  reference in a member declaration from clobbering the enclosing class's
+  `W_STRUCTID` and corrupting the referenced type's size/member count through
+  `pme_after`.  Covers struct members referencing tag types, union scalar and
+  array members, union arrays, structs containing unions, nested composition
+  and `sizeof` preservation; negatives check missing union/struct-union
+  members reporting `!C0048`.  Restores the `ncc_iso_c17_gate` conformance
+  checks.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank
