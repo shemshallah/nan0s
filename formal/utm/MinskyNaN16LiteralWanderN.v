@@ -848,9 +848,9 @@ Theorem embed_lic_eventually_both_vms_halted_lenboundsN :
     (2 <= tn)%nat ->
     (forall Kw m, (m <= Kw)%nat ->
       c_halted (run m (lic_native_init rows c0 Kw)) = true ->
-      (forall i, i < m ->
+      (forall i : nat, i < m ->
         c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
-      (forall i, i <= m ->
+      (forall i : nat, i <= m ->
         (Z.of_nat (Datatypes.length
             (t_left (c_tape (lic_native_init rows c0 Kw)))) <
          Z.of_nat (Datatypes.length
