@@ -267,6 +267,7 @@ Proof.
   set (B := zero_k (SP11N tn L)).
   set (r7 := lget_regN (lp_reg (zero_k (SP11N tn L))) 7).
   set (r9 := lget_regN (lp_reg (zero_k (SP11N tn L))) 9).
+  assert (Htn32 : tn < 2 ^ 32) by (unfold tape_lo in Htn; lia).
   destruct (body_setupN tn L state head sym H Hf H13 Hst Hsym Hload Hall Htn)
     as [HBinv [HBframe HBHall]].
   assert (Hj : 8 * state + sym < 184) by lia.
@@ -283,7 +284,7 @@ Proof.
       (DL2N tn (SG3N tn B state sym (8 * state + sym) r7' r9'))
       (8 * state + sym) (head - 1)).
   { apply (SG_WriteInv_move0N tn B state sym (8 * state + sym) r7' r9' head
-        Hinvj HBframe Htn Hmatchj Hsymj Hpos Hmove). }
+        Hinvj HBframe Htn32 Hmatchj Hsymj Hpos Hmove). }
   assert (HA : ActionInvN tn
       (SG3N tn B state sym (8 * state + sym) r7' r9') (8 * state + sym) head).
   { apply (SG3_ActionInvN tn B state sym (8 * state + sym) r7' r9' head
@@ -291,7 +292,7 @@ Proof.
   assert (Hmacro : lp_runN tn 25 (ScanG B state sym (8 * state + sym) r7' r9') =
       W7N tn (DL2N tn (SG3N tn B state sym (8 * state + sym) r7' r9'))).
   { apply (ScanG_move0_halt0_runN tn B state sym (8 * state + sym) r7' r9' head
-      Hinvj HBframe Htn Hmatchj Hsymj Hpos Hmove Hhalt). }
+      Hinvj HBframe Htn32 Hmatchj Hsymj Hpos Hmove Hhalt). }
   exists (W7N tn (DL2N tn (SG3N tn B state sym (8 * state + sym) r7' r9'))).
   split; [|split].
   - assert (Hrun11 : lp_runN tn 11 L = SP11N tn L)
