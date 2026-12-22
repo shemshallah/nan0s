@@ -172,4 +172,5 @@ MinskyNaN16LiteralLoopSafeN.v
 MinskyNaN16LiteralLoopRepN.v
 MinskyNaN16LiteralLoopInitN.v
 MinskyNaN16LiteralBridgeN.v
+MinskyNaN16LiteralCompatN.v
 MinskyNaN16LiteralCapstoneN.v
