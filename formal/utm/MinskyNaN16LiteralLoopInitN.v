@@ -579,13 +579,13 @@ Proof.
   cbn [vm_reg vm_mem vm_halted lp_mem].
   split; [reflexivity|]. split.
   - change (head = payload_word
-      (mem_getN tn (lp_loop_init_memN tn c K head) action_head_addr)).
-    rewrite Hp101. rewrite Nat2N.id. reflexivity.
+      (mem_getN tn (lp_loop_init_memN tn c K head) 101)).
+    unfold payload_word. rewrite Hp101. rewrite Nat2N.id. reflexivity.
   - split; [reflexivity|]. split; [reflexivity|]. split.
     + change (payload_word
-        (mem_getN tn (lp_loop_init_memN tn c K head) tape_base_addr) =
+        (mem_getN tn (lp_loop_init_memN tn c K head) 99) =
         fixture_tape_base).
-      rewrite Hp99. rewrite Nat2N.id.
+      unfold payload_word. rewrite Hp99. rewrite Nat2N.id.
       unfold fixture_tape_base, tape_lo. reflexivity.
     + intros i f Hi Hf.
       assert (Hi184 : i < 184).
