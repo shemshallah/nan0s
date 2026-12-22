@@ -18,6 +18,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyTableData MinskyTable MinskyNaN16Lookup MinskyNaN16Words
   MinskyChartEncoding MinskyNaN16Universality MinskyNaN16LiteralScan
   MinskyNaN16LiteralLoopControl MinskyNaN16LiteralActionPrelude
+  MinskyNaN16LiteralActionPreludeN
   MinskyNaN16LiteralStepPrelude MinskyNaN16LiteralScanGeneric
   MinskyNaN16LiteralExecN MinskyNaN16LiteralStepPreludeN
   MinskyNaN16LiteralScanGenericN MinskyNaN16LiteralBody.
