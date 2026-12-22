@@ -453,7 +453,9 @@ Proof.
     ltac:(unfold code_hi; lia) ltac:(unfold data_hi; lia)).
   apply nan_mkwordN_payload_small.
   change (0 < 2 ^ 32)%N.
-  apply N_lt_two32_of_nat. cbn. lia.
+  apply N_lt_two32_of_nat.
+  change (0 < 2 ^ 32).
+  apply Nat.lt_trans with 256; [lia|exact two32_gt_256].
 Qed.
 
 Lemma loop_mem3_payload99 :
