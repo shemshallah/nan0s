@@ -49,7 +49,10 @@ Proof.
   - apply (proj2 (MemP_wfN_256 (lp_mem lp_reset))).
     apply MemP_wf_reset.
   - apply (proj2 (lp_run_safeN_256_iff 21025 lp_reset fixture_prog_full)).
-    apply lp_run_check_sound. exact fixture_run_check_true.
+    apply lp_run_check_sound.
+    assert (Hcheck : fixture_run_check = true) by exact fixture_run_check_true.
+    unfold fixture_run_check in Hcheck.
+    exact Hcheck.
 Qed.
 
 Print Assumptions fixture_bridge_and_finalN.
