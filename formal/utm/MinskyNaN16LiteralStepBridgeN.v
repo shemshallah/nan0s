@@ -19,6 +19,10 @@ Section StepBridgeN.
 
 Variable tn : nat.
 
+Lemma l_k_lp_to_LStateN :
+  forall L, l_k (lp_to_LStateN tn L) = lp_k L.
+Proof. intros L. reflexivity. Qed.
+
 (** ** Memory preservation at N *)
 
 Lemma lp_mem_atN_lp_execN_MOVI :
@@ -611,9 +615,9 @@ Proof.
        (if pred_passes (pred_nat p) (lp_k L)
         then target else S (lp_pc L))).
     rewrite Hpc, Hzf, Hlf.
-    repeat rewrite l_k_lp_to_LState.
+    repeat rewrite l_k_lp_to_LStateN.
     assert (Hk' : lp_k L < 4)
-      by (rewrite <- l_k_lp_to_LState; exact Hk).
+      by (rewrite <- l_k_lp_to_LStateN; exact Hk).
     rewrite (pred_agrees p (lp_k L) Hk' Hk3).
     reflexivity.
   - intros i Hi.
@@ -661,12 +665,12 @@ Proof.
        (if pred_passes (pred_nat p) (lp_k L)
         then lget_reg (lp_reg L) 15 else S (lp_pc L))).
     rewrite Hpc, Hzf, Hlf.
-    repeat rewrite l_k_lp_to_LState.
+    repeat rewrite l_k_lp_to_LStateN.
     assert (Hk' : lp_k L < 4)
-      by (rewrite <- l_k_lp_to_LState; exact Hk).
+      by (rewrite <- l_k_lp_to_LStateN; exact Hk).
     rewrite (pred_agrees p (lp_k L) Hk' Hk3).
     rewrite Hlink.
-    unfold lget_reg, l_reg, lp_to_LStateN tn. reflexivity.
+    unfold lget_reg, l_reg, lp_to_LStateN. reflexivity.
   - intros i Hi.
     change (vm_reg vm i = N.to_nat (lget_regN (lp_reg L) i) mod 2 ^ 32).
     exact (Hregs i Hi).
