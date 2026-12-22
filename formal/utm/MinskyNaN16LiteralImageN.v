@@ -226,7 +226,7 @@ Proof.
     rewrite skipn_skipn.
     replace (256 + 4096) with 4352 by lia.
     reflexivity.
-  - symmetry. apply firstn_skipn.
+  - apply firstn_skipn.
 Qed.
 
 Lemma mem_get_image_of_tape_256 :
