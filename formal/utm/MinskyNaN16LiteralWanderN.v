@@ -16,7 +16,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralStepBridge MinskyNaN16LiteralMemory
   MinskyNaN16LiteralPuts MinskyNaN16LiteralLoader
   MinskyNaN16LiteralLoaderN MinskyNaN16LiteralImageN
-  MinskyNaN16LiteralStaticSafety MinskyNaN16RunConcrete
+  MinskyNaN16LiteralStaticSafety MinskyNaN16Run MinskyNaN16RunConcrete
   MinskyAddressRefinement MinskyNaN16LiteralValue
   MinskyTableData MinskyTable MinskyNaN16Lookup MinskyNaN16Words
   MinskyChartEncoding MinskyChartScan MinskyNaN16Universality
