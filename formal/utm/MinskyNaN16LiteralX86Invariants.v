@@ -480,7 +480,8 @@ Proof.
   - apply x86_run_block_refines_weak.
     + exact Hrep.
     + exact Hwords.
-    + apply lp_run_safeN_to_x86_run_side_weak; assumption.
+    + apply lp_run_safeN_to_x86_run_side_weak with (prog := prog);
+        assumption.
   - apply LPReadyN_lp_run_safeN; assumption.
 Qed.
 
