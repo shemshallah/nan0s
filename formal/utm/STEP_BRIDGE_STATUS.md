@@ -1934,7 +1934,8 @@ parameterization (Track A).
   `embed_lic_eventually_both_vms_halted_headboundsN` and
   `embed_lic_eventually_both_vms_halted_lenboundsN`; the image-level
   capstone `image_loop_memN`, `literal_vm_of_imageN`,
-  `literal_vm_of_imageN_eq`, `literal_vm_of_imageN_mem_read`,
+  `literal_vm_of_imageN_eq`, `lp_loop_initN_mem_read_image`,
+  `literal_vm_of_imageN_mem_read`,
   `nan0s_unified_image_universality_head_boundsN`,
   `nan0s_unified_image_universality_wander_uncondN`, and the concrete
   `N = 512` image/literal-executor certificates
