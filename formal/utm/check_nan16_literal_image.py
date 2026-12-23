@@ -64,6 +64,7 @@ COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
+COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -807,6 +808,7 @@ def main() -> int:
                 "Definition x64_encode_program",
                 "Fixpoint x64_decode_program_fuel",
                 "Lemma x64_decode_program_fuel_encode",
+                "Definition x64_dbase",
                 "Definition x64_block",
                 "Definition fixture_x64",
                 "Example example_x64_bytes",
@@ -869,6 +871,25 @@ def main() -> int:
                 "Theorem x64_exec_SHL",
                 "Theorem x64_exec_SHR",
                 "Theorem x64_exec_BOOL8",
+            )
+        ),
+    )
+    try:
+        x64_mem_text = COQ_X86_EXEC_MEM.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 memory-execution file present", False, str(exc))
+        x64_mem_text = ""
+    checker.check(
+        "Coq x86 memory-execution declarations",
+        all(
+            marker in x64_mem_text
+            for marker in (
+                "Definition x64_data_addr",
+                "Lemma x64_data_addr_formula",
+                "Record Z64MemRep",
+                "Lemma word_payload_nan_mkword_small",
+                "Theorem x64_exec_LD",
+                "Theorem x64_exec_ST",
             )
         ),
     )

@@ -429,6 +429,7 @@ Qed.
 
 Definition x64_regfile : N := 0x50000.
 Definition x64_xpc : N := 0x50800.
+Definition x64_dbase : N := 0x60000.
 
 Definition x64_slot (r : nat) : N := N.of_nat (0x50000 + 4 * r).
 
@@ -472,10 +473,10 @@ Definition x64_block (ins : InstrP) : list X64Instr :=
        xi_sub_eax_ecx; xi_mov_m_eax (x64_slot d)]
   | pLD d a imm =>
       [xi_mov_ecx_m (x64_slot a); xi_add_ecx_imm (N.of_nat imm);
-       xi_mov_eax_idx x64_regfile; xi_mov_m_eax (x64_slot d)]
+       xi_mov_eax_idx x64_dbase; xi_mov_m_eax (x64_slot d)]
   | pST d a imm =>
       [xi_mov_ecx_m (x64_slot a); xi_add_ecx_imm (N.of_nat imm);
-       xi_mov_eax_m (x64_slot d); xi_mov_idx_eax x64_regfile]
+       xi_mov_eax_m (x64_slot d); xi_mov_idx_eax x64_dbase]
   | pBOOL tbl d a b =>
       [xi_mov_eax_m (x64_slot a); xi_mov_ecx_m (x64_slot b);
        xi_and_eax_ecx; xi_mov_m_eax (x64_slot d)]

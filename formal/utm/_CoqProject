@@ -140,6 +140,7 @@ MinskyLeftInfiniteClasses.v
 MinskyNaN16LiteralUnifiedP1R.v
 MinskyNaN16LiteralX86Asm.v
 MinskyNaN16LiteralX86Exec.v
+MinskyNaN16LiteralX86ExecMem.v
 MinskyNaN16LiteralExecN.v
 
 MinskyNaN16LiteralLoopControl.v
