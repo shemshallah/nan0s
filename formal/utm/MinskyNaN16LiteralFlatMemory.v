@@ -379,8 +379,8 @@ Proof.
   assert (H : forall n x, In b (pack_word_le_aux n x) -> (b < 256)%N).
   { induction n as [|n IH]; intros x Hx; simpl in Hx.
     - contradiction.
-    - destruct Hx as [-> | Hrest].
-      + eapply N.le_lt_trans.
+    - destruct Hx as [Heq | Hrest].
+      + subst b. eapply N.le_lt_trans.
         * apply N.land_le_r.
         * vm_compute. reflexivity.
       + apply IH. exact Hrest. }
