@@ -120,13 +120,17 @@ Proof.
         by (rewrite ?app_length; lia).
       rewrite (flat_nth_app_ge ((mp_low m ++ mp_data m) ++ mp_pad m)
         (mp_tape m) a) by (rewrite ?app_length; lia).
-      rewrite !app_length, H1, H2, H3. try reflexivity.
+      rewrite !app_length, H1, H2, H3.
+      replace (a - (99 + 1477 + 2520)) with (a - 4096) by lia.
+      reflexivity.
     + apply Nat.ltb_ge in E4.
       apply Nat.ltb_ge in E1.
       rewrite (flat_nth_app_ge (((mp_low m ++ mp_data m) ++ mp_pad m)
         ++ mp_tape m) (mp_str m) a)
         by (rewrite ?app_length; lia).
-      rewrite !app_length, H1, H2, H3, H4. try reflexivity.
+      rewrite !app_length, H1, H2, H3, H4.
+      replace (a - ((99 + 1477 + 2520) + tn)) with (a - (4096 + tn)) by lia.
+      reflexivity.
 Qed.
 
 (** ** Flat updates *)
@@ -197,7 +201,9 @@ Proof.
         try (rewrite ?app_length; lia).
       rewrite (lset_word_app_ge ((mp_low m ++ mp_data m) ++ mp_pad m)
         (mp_tape m) a v) by (rewrite ?app_length; lia).
-      rewrite !app_length, H1, H2, H3. try reflexivity.
+      rewrite !app_length, H1, H2, H3.
+      replace (a - (99 + 1477 + 2520)) with (a - 4096) by lia.
+      reflexivity.
     + apply Nat.ltb_ge in E4.
       apply Nat.ltb_ge in E1.
       cbn [mp_low mp_data mp_pad mp_tape mp_str].
@@ -206,7 +212,9 @@ Proof.
       rewrite (lset_word_app_ge (((mp_low m ++ mp_data m) ++ mp_pad m)
         ++ mp_tape m) (mp_str m) a v)
         by (rewrite ?app_length; lia).
-      rewrite !app_length, H1, H2, H3, H4. try reflexivity.
+      rewrite !app_length, H1, H2, H3, H4.
+      replace (a - ((99 + 1477 + 2520) + tn)) with (a - (4096 + tn)) by lia.
+      reflexivity.
 Qed.
 
 (** ** Host word memory *)
