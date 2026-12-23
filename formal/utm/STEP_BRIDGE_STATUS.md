@@ -2069,16 +2069,20 @@ memory-word/register invariant tower (`MemP_words_lt64N`,
 `LPRegsBoundedN`, `LPReadyN`), and an address-free load refinement
 (`x86_repN_LD_any`, `read64_le_flat_mem_getN_all`,
 `x86_step_side_weak`, `x86_run_side_weak`,
-`x86_run_block_refines_weak`) are proved in
-`MinskyNaN16LiteralX86Invariants.v`; safe runs from `LPReadyN` states
+`x86_run_block_refines_weak`, `x86_run_trace_refines_weak`) are proved
+in `MinskyNaN16LiteralX86Invariants.v`; safe runs from `LPReadyN` states
 therefore refine without any extra fetch or load-address hypothesis
-(`x86_run_block_refines_of_ready_safeN` and its halting corollaries).
+(`x86_run_block_refines_of_ready_safeN`,
+`x86_run_trace_refines_of_ready_safeN`, and the halting corollaries).
 `MinskyNaN16LiteralX86Concrete.v` discharges `LPReadyN` for the actual
 loop-entry state `lp_loop_initN` (including `LPReadyN_lp_loop_initN`),
 and packages the resulting x86 block refinement and the bounded-loop
 corollary `lp_loop_init_run_bounded_x86_repN`;
 `MinskyNaN16LiteralX86AlwaysRight.v` specializes this to the concrete
-526-iteration `N = 512` always-right body run.  The little-endian
+526-iteration `N = 512` always-right body run, including the projected
+final x86 state (`always_right_x86_body_run_state`) and the exact
+output trace `always_right_x86_body_run_trace` (the literal output
+equals the sequenced x86 `PUTC` trace).  The little-endian
 64-bit image is also pinned as a 34928-byte binary artifact
 (`formal/utm/data/mth_minsky_test.le64.bin`) and checked for length,
 hash, byte equality and word round-trip in
