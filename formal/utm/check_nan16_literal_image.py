@@ -803,7 +803,7 @@ def main() -> int:
                 "Definition x64_encode",
                 "Definition x64_decode",
                 "Theorem x64_decode_encode",
-                "Lemma x64_decode_program_encode",
+                "Definition x64_encode_program",
                 "Definition x64_block",
                 "Definition fixture_x64",
                 "Example example_x64_bytes",

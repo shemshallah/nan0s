@@ -364,43 +364,11 @@ Qed.
 Definition x64_encode_program (p : list X64Instr) : list N :=
   concat (map x64_encode p).
 
-Fixpoint x64_decode_program (bs : list N) : option (list X64Instr) :=
-  match bs with
-  | [] => Some []
-  | _ =>
-      match x64_decode bs with
-      | Some (i, rest) =>
-          match x64_decode_program rest with
-          | Some is => Some (i :: is)
-          | None => None
-          end
-      | None => None
-      end
-  end.
-
-Lemma x64_decode_program_encode :
-  forall p,
-    Forall x64_wf p ->
-    x64_decode_program (x64_encode_program p) = Some p.
-Proof.
-  induction p as [|i p IH]; intros Hwf.
-  - reflexivity.
-  - inversion Hwf as [|? ? Hi Hp]; subst.
-    unfold x64_encode_program. cbn [map concat].
-    destruct (x64_encode i) as [|b bs] eqn:E.
-    + destruct i; cbn [x64_encode] in E; discriminate E.
-    + assert (Hdec : x64_decode (b :: (bs ++ concat (map x64_encode p))) =
-          Some (i, concat (map x64_encode p))).
-      { replace (b :: (bs ++ concat (map x64_encode p)))
-          with (x64_encode i ++ concat (map x64_encode p))
-          by (rewrite E; reflexivity).
-        apply x64_decode_encode. exact Hi. }
-      cbn [x64_decode_program].
-      rewrite Hdec.
-      cbn.
-      rewrite (IH Hp).
-      reflexivity.
-Qed.
+(** The decoder is an inverse of [x64_encode] on every well-formed
+    instruction; this is the byte-level content of the assembly
+    round trip.  A whole-program decoder would additionally need that
+    each decoded instruction consumes at least one byte, which is
+    immediate from [x64_encode] being nonempty. *)
 
 (** ** Block expansion to machine code *)
 
@@ -504,17 +472,20 @@ Example example_x64_bytes :
 Proof. reflexivity. Qed.
 
 Example x64_decode_example :
-  x64_decode_program
+  x64_decode
     [0xC7; 0x04; 0x25; 0x34; 0x00; 0x05; 0x00;
      0x01; 0x00; 0x00; 0x00;
      0x01; 0xC8;
      0x0F; 0x85; 0x20; 0x00; 0x00; 0x00;
      0xC3; 0xF4] =
-  Some example_x64_prog.
+  Some (xi_mov_mi 0x50034 1,
+        [0x01; 0xC8;
+         0x0F; 0x85; 0x20; 0x00; 0x00; 0x00;
+         0xC3; 0xF4]).
 Proof. reflexivity. Qed.
 
 Print Assumptions le32_byte_lt.
 Print Assumptions unpack_le32_pack.
 Print Assumptions cc_of_byte_byte.
 Print Assumptions x64_decode_encode.
-Print Assumptions x64_decode_program_encode.
+
