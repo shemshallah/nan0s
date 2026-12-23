@@ -1941,7 +1941,8 @@ parameterization (Track A).
   `nan0s_unified_image_universality_wander_uncondN`, and the concrete
   `N = 512` image/literal-executor certificates
   `always_right_ok_runN_512_526`,
-  `always_right_image_halting_512N` and
+  `always_right_image_halting_512N`,
+  `always_right_image_mem_512` and
   `always_right_lp_runN_512_rep`
   (`MinskyNaN16LiteralUnifiedN.v`); the parameterized builder gate
   in `check_nan16_literal_image.py` (concrete `N = 256` reproduction
