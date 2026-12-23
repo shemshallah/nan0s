@@ -145,11 +145,8 @@ Proof.
   unfold always_right_loop_cfg in *.
   rewrite Hrun in Htrace.
   exists k, X. split; [exact Hrun|].
-  assert (Hempty : lp_out_chars
-      (lp_out (lp_loop_initN 512 always_right_loop_cfg 128 527 128)) = []).
-  { reflexivity. }
-  rewrite Hempty in Htrace. rewrite app_nil_l in Htrace.
-  exact Htrace.
+  rewrite Htrace.
+  reflexivity.
 Qed.
 
 Print Assumptions always_right_x86_body_run_trace.
