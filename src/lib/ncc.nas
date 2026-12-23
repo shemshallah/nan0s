@@ -1698,6 +1698,20 @@
 .equ W_TUC_RVAL     0xF0AC9  ; try_user_conv_op saved W_ARG_RVAL
 .equ W_TUC_SCORE    0xF0ACA  ; try_user_conv_op saved match score
 .equ W_CVP_EXP      0xF0ACB  ; guard saved W_CONV_EXPLICIT
+.equ W_REF_SIGN     0xF0ACC  ; ty_ref_q temporary reference sign flags
+.equ W_REF_TMP      0xF0ACD  ; reference binding helper saved target type
+.equ W_RAM_TGT      0xF0ACE  ; ref_arg_materialize saved target type
+.equ W_CTL_ARGCAT   0xF0AD0  ; ty_match_score decoded argument category
+.equ W_CTA_DIFF     0xF0AD1  ; constructor ref params differ across overloads
+.equ W_OP_OLDRV    0xF0AD2  ; saved W_ARG_RVAL around operator-overload probe
+.equ W_TMS_REFQ    0xF0AD3  ; ty_match_score reference cv-preference result
+.equ W_FNC_CREFQ   0xF0AD4  ; free-call candidate ref-preference sum
+.equ W_FNC_BREFQ   0xF0AD5  ; free-call best ref-preference sum
+.equ W_MLT_CREFQ   0xF0AD6  ; method candidate ref-preference sum
+.equ W_MLT_BREFQ   0xF0AD7  ; method best ref-preference sum
+.equ W_CTL_CREFQ   0xF0AD8  ; ctor candidate ref-preference sum
+.equ W_CTL_BREFQ   0xF0AD9  ; ctor best ref-preference sum
+.equ W_TMS_CONST   0xF0ADA  ; ty_match_score decoded const-lvalue arg marker
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
@@ -1757,6 +1771,7 @@
 .equ NCC_FARGC      2083600  ; 16 nested free-call arg counts
 .equ NCC_CFLAGS     2083700  ; 16 nested free-call resolved flags
 .equ NCC_CVFLAGS    2083720  ; 16 nested free-call conversion-ambiguity flags
+.equ NCC_REFERR     2083740  ; 16 nested free-call tentative ref-binding flags
 .equ NCC_METHTOK    2070000  ; 16 nested method mangled tokens x 128 words
 .equ NCC_MARGS      2073000  ; 16 nested method arg-type arrays x 32 words
 .equ NCC_MARGC      2073600  ; 16 nested method arg counts
@@ -3396,85 +3411,50 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; ty_ref: r1=base -> reference type id (storage is a pointer pair:
-; size/align 8 like TY_PTR, TY_BASE is the referenced type)
+; ty_ref: r1=base -> non-const lvalue reference type id
+; TY_SIGN bits on TY_REF: 1 = rvalue reference, 2 = const referent
 ty_ref:
-ST r15,r14,0
-ADD r14,r14,r13
-ST r1,r0,#W_TY_TMP
-MOVI r2,16
-tyr_l:
-LD r3,r0,#W_TYPEN
-CMP r2,r3
-JMP[GE] @tyr_new
-SHL r3,r2,3
-LA r4,#NCC_TYPEB
-ADD r3,r3,r4
-LD r4,r3,#TY_KIND
-MOVI r5,#TY_REF
-CMP r4,r5
-JMP[NE] @tyr_next
-LD r4,r3,#TY_SIGN
-CMP r4,r0
-JMP[NE] @tyr_next
-LD r4,r3,#TY_BASE
-LD r5,r0,#W_TY_TMP
-CMP r4,r5
-JMP[NE] @tyr_next
-ADD r1,r2,r0
-JMP @tyr_d
-tyr_next:
-ADD r2,r2,r13
-JMP @tyr_l
-tyr_new:
-MOVI r1,#TY_REF
-ST r1,r0,#W_TY_KIND
-MOVI r1,8
-ST r1,r0,#W_TY_SIZE
-ST r1,r0,#W_TY_ALIGN
-LD r1,r0,#W_TY_TMP
-ST r1,r0,#W_TY_BASE
-ST r0,r0,#W_TY_COUNT
-ST r0,r0,#W_TY_MEM
-ST r0,r0,#W_TY_NMEM
-ST r0,r0,#W_TY_SIGN
-CALL @ty_new
-tyr_d:
-SUB r14,r14,r13
-LD r15,r14,0
-RET
-
-; ty_rref: r1=base -> rvalue-reference type id (TY_REF kind with sign flag)
+MOVI r2,0
+JMP @ty_ref_q
 ty_rref:
+MOVI r2,1
+JMP @ty_ref_q
+ty_cref:
+MOVI r2,2
+JMP @ty_ref_q
+ty_crref:
+MOVI r2,3
+ty_ref_q:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_TMP
+ST r2,r0,#W_REF_SIGN
 MOVI r2,16
-tyrr_l:
+tyrq_l:
 LD r3,r0,#W_TYPEN
 CMP r2,r3
-JMP[GE] @tyrr_new
+JMP[GE] @tyrq_new
 SHL r3,r2,3
 LA r4,#NCC_TYPEB
 ADD r3,r3,r4
 LD r4,r3,#TY_KIND
 MOVI r5,#TY_REF
 CMP r4,r5
-JMP[NE] @tyrr_next
+JMP[NE] @tyrq_next
 LD r4,r3,#TY_SIGN
-MOVI r5,1
+LD r5,r0,#W_REF_SIGN
 CMP r4,r5
-JMP[NE] @tyrr_next
+JMP[NE] @tyrq_next
 LD r4,r3,#TY_BASE
 LD r5,r0,#W_TY_TMP
 CMP r4,r5
-JMP[NE] @tyrr_next
+JMP[NE] @tyrq_next
 ADD r1,r2,r0
-JMP @tyrr_d
-tyrr_next:
+JMP @tyrq_d
+tyrq_next:
 ADD r2,r2,r13
-JMP @tyrr_l
-tyrr_new:
+JMP @tyrq_l
+tyrq_new:
 MOVI r1,#TY_REF
 ST r1,r0,#W_TY_KIND
 MOVI r1,8
@@ -3485,10 +3465,10 @@ ST r1,r0,#W_TY_BASE
 ST r0,r0,#W_TY_COUNT
 ST r0,r0,#W_TY_MEM
 ST r0,r0,#W_TY_NMEM
-MOVI r1,1
+LD r1,r0,#W_REF_SIGN
 ST r1,r0,#W_TY_SIGN
 CALL @ty_new
-tyrr_d:
+tyrq_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -3504,6 +3484,8 @@ CMP r1,r2
 JMP[NE] @tir_no
 LD r1,r0,#W_TY_TMP
 CALL @ty_sign
+MOVI r2,1
+BOOL.8 r1,r1,r2
 CMP r1,r0
 JMP[EQ] @tir_no
 MOVI r1,1
@@ -3529,6 +3511,164 @@ JMP @eir_d
 eir_yes:
 MOVI r1,1
 eir_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_is_cref: r1=type -> 1 when TY_REF is a const-qualified reference
+ty_is_cref:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_TY_TMP
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @tic_no
+LD r1,r0,#W_TY_TMP
+CALL @ty_sign
+MOVI r2,2
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[EQ] @tic_no
+MOVI r1,1
+JMP @tic_d
+tic_no:
+MOVI r1,0
+tic_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_is_nonconst_lref: r1=type -> 1 for a plain non-const T& reference
+ty_is_nonconst_lref:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_TY_TMP
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @tinl_no
+LD r1,r0,#W_TY_TMP
+CALL @ty_sign
+CMP r1,r0
+JMP[NE] @tinl_no
+MOVI r1,1
+JMP @tinl_d
+tinl_no:
+MOVI r1,0
+tinl_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_ref_temp_ok: r1=type -> 1 when the reference type may bind a temporary
+; (const lvalue references and rvalue references; plain non-const T& cannot)
+ty_ref_temp_ok:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_TY_TMP
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @trt_no
+LD r1,r0,#W_TY_TMP
+CALL @ty_sign
+CMP r1,r0
+JMP[EQ] @trt_no
+MOVI r1,1
+JMP @trt_d
+trt_no:
+MOVI r1,0
+trt_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_arg_encode: r1=arg type -> type with bit 30 category-present and bit 31
+; set for rvalue-ranked arguments (decoded by ty_match_score and typed lookup)
+ty_arg_encode:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+LA r3,0x40000000
+BOOL.14 r1,r1,r3
+LD r2,r0,#W_ARG_RVAL
+CMP r2,r0
+JMP[EQ] @tae_lval
+LA r3,0x80000000
+BOOL.14 r1,r1,r3
+JMP @tae_d
+tae_lval:
+LD r2,r0,#W_LCONST
+CMP r2,r0
+JMP[EQ] @tae_d
+LA r3,0x20000000
+BOOL.14 r1,r1,r3
+tae_d:
+ADDI r3,r14,-1
+LD r3,r3,0
+ADDI r2,r14,-2
+LD r2,r2,0
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ref_lvalue_bind_ok: r1=target reference type -> 1 when the current lvalue
+; expression may bind without conversion (rvalue-reference targets require an
+; xvalue/rvalue expression; non-const lvalue references reject xvalues and
+; const-reference expressions)
+ref_lvalue_bind_ok:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_REF_TMP
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @rlb_yes
+LD r1,r0,#W_REF_TMP
+CALL @ty_is_rref
+CMP r1,r0
+JMP[EQ] @rlb_lref
+CALL @expr_is_rvalue
+CMP r1,r0
+JMP[NE] @rlb_yes
+JMP @rlb_no
+rlb_lref:
+LD r1,r0,#W_REF_TMP
+CALL @ty_is_cref
+CMP r1,r0
+JMP[NE] @rlb_yes
+CALL @expr_is_rvalue
+CMP r1,r0
+JMP[NE] @rlb_no
+LD r1,r0,#W_LCONST
+CMP r1,r0
+JMP[NE] @rlb_no
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @rlb_yes
+LD r1,r0,#W_ETYPE
+CALL @ty_is_rref
+CMP r1,r0
+JMP[NE] @rlb_no
+LD r1,r0,#W_ETYPE
+CALL @ty_is_cref
+CMP r1,r0
+JMP[NE] @rlb_no
+JMP @rlb_yes
+rlb_yes:
+MOVI r1,1
+JMP @rlb_d
+rlb_no:
+MOVI r1,0
+rlb_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -7786,11 +7926,18 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pps_refchk
 CALL @p_adv
+; a pointer declarator drops any const qualifier on the pointee from the
+; top-level declaration qualifier tracked for a later reference wrapper
+ST r0,r0,#W_TCONST
 pps_q:
 MOVI r1,#KW_CONST
 CALL @p_at_k
 CMP r1,r0
-JMP[NE] @pps_qadv
+JMP[EQ] @pps_q_notconst
+MOVI r1,1
+ST r1,r0,#W_TCONST
+JMP @pps_qadv
+pps_q_notconst:
 MOVI r1,#KW_VOLATILE
 CALL @p_at_k
 CMP r1,r0
@@ -7808,16 +7955,22 @@ CALL @ty_ptr
 ST r1,r0,#R_T0
 JMP @pps_l
 pps_refchk:
-; C++ rvalue reference declarator: '&&' wraps the type in TY_REF flagged rref
+; C++ rvalue reference declarator: '&&' wraps the type in a TY_REF rref
+; type, preserving referent const qualification in the sign flag
 MOVI r1,#P_LAND
 CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pps_ref_lval
 CALL @p_adv
 LD r1,r0,#R_T0
+LD r2,r0,#W_TCONST
+CMP r2,r0
+JMP[NE] @pps_rref_const
 CALL @ty_rref
-ST r1,r0,#R_T0
-JMP @pps_l
+JMP @pps_ref_set
+pps_rref_const:
+CALL @ty_crref
+JMP @pps_ref_set
 pps_ref_lval:
 ; C++ reference declarator: '&' wraps the type built so far in TY_REF
 ; (so "T &name" is a reference and "T *&name" a reference to a pointer)
@@ -7827,7 +7980,14 @@ CMP r1,r0
 JMP[EQ] @pps_memptr
 CALL @p_adv
 LD r1,r0,#R_T0
+LD r2,r0,#W_TCONST
+CMP r2,r0
+JMP[NE] @pps_ref_const
 CALL @ty_ref
+JMP @pps_ref_set
+pps_ref_const:
+CALL @ty_cref
+pps_ref_set:
 ST r1,r0,#R_T0
 JMP @pps_l
 pps_memptr:
@@ -15085,6 +15245,7 @@ pp_var_err:
 MOVI r1,6
 CALL @p_err
 pp_var_ok:
+ST r0,r0,#W_RVAL
 CALL @sym_entry
 LD r2,r1,#SY_USED
 LA r3,0x80000000
@@ -15556,10 +15717,13 @@ ST r0,r2,0
 ADD r1,r1,r13
 ST r1,r0,#W_CALL_DEPTH
 pp_call_args_parse:
-; clear any deferred conversion-ambiguity flag for this call attempt
+; clear any deferred conversion-ambiguity or ref-binding flag for this attempt
 LD r1,r0,#W_CALL_DEPTH
 SUB r1,r1,r13
 LA r2,#NCC_CVFLAGS
+ADD r2,r2,r1
+ST r0,r2,0
+LA r2,#NCC_REFERR
 ADD r2,r2,r1
 ST r0,r2,0
 CALL @p_adv
@@ -15606,12 +15770,38 @@ JMP[GT] @pp_arg_ref_ok
 JMP[LT] @pp_arg_ref_err
 LD r1,r0,#W_LVAL
 CMP r1,r0
+JMP[EQ] @pp_arg_ref_need_temp
+LD r1,r0,#W_TLL
+CALL @ref_lvalue_bind_ok
+CMP r1,r0
 JMP[NE] @pp_arg_ref_ok
+JMP @pp_arg_ref_err
+pp_arg_ref_need_temp:
 LD r1,r0,#W_TLL
 CALL @ref_arg_materialize
 CMP r1,r0
 JMP[NE] @pp_arg_ref_ok
 pp_arg_ref_err:
+; indirect calls have a fixed signature: report immediately.  A direct
+; named call may still select a different overload after argument typing, so
+; defer the binding failure until the selected overload is known.
+LD r1,r0,#W_CALLFTYPE
+CMP r1,r0
+JMP[NE] @pp_arg_ref_err_emit
+LD r1,r0,#W_CALL_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_REFERR
+ADD r2,r2,r1
+MOVI r3,1
+ST r3,r2,0
+LD r1,r0,#W_ARGIDX
+ADD r1,r1,r13
+ST r1,r0,#W_ARGIDX
+LD r1,r0,#W_TLL
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+JMP @pp_arg_words
+pp_arg_ref_err_emit:
 MOVI r1,85
 CALL @p_err
 pp_arg_ref_ok:
@@ -15673,6 +15863,7 @@ ST r1,r0,#W_ETYPE
 pp_arg_no_bcast:
 CALL @px_arg_cast
 CALL @px_builtin_ptr_arg
+pp_arg_words:
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_LL
@@ -15765,6 +15956,19 @@ LD r4,r0,#W_CALLSYM
 ST r4,r3,0
 JMP @pp_call_args_parse
 pp_args_no_resolve:
+; deferred reference-parameter binding failure from tentative overload parse
+LD r1,r0,#W_CALL_DEPTH
+CMP r1,r0
+JMP[EQ] @pp_args_no_referr
+SUB r1,r1,r13
+LA r2,#NCC_REFERR
+ADD r2,r2,r1
+LD r3,r2,0
+CMP r3,r0
+JMP[EQ] @pp_args_no_referr
+MOVI r1,85
+CALL @p_err
+pp_args_no_referr:
 ; deferred conversion-operator ambiguity from this call's argument parse
 LD r1,r0,#W_CALL_DEPTH
 CMP r1,r0
@@ -17639,6 +17843,7 @@ JMP @pxf_loop
 pxf_post_free:
 ; W_TKA is already the synthetic OP_INC/OP_DEC token and the LHS value is
 ; already a widened reference pair on the eval stack.
+ST r0,r0,#W_ARG_RVAL
 LA r3,#NCC_FOPARG
 LD r1,r0,#W_LTYPE
 ST r1,r3,0
@@ -18655,9 +18860,41 @@ RET
 ty_match_score:
 ST r15,r14,0
 ADD r14,r14,r13
+; recorded-argument arrays carry bits: 30 present, 31 rvalue, 29 const-lvalue
+LA r3,0x40000000
+BOOL.8 r4,r1,r3
+CMP r4,r0
+JMP[EQ] @tms_plain_arg
+LA r3,0x20000000
+BOOL.8 r4,r1,r3
+CMP r4,r0
+JMP[EQ] @tms_enc_noconst
+MOVI r4,1
+JMP @tms_const_set
+tms_enc_noconst:
+MOVI r4,0
+tms_const_set:
+ST r4,r0,#W_TMS_CONST
+LA r3,0x80000000
+BOOL.8 r4,r1,r3
+CMP r4,r0
+JMP[EQ] @tms_enc_lval
+MOVI r4,1
+JMP @tms_cat_set
+tms_enc_lval:
+MOVI r4,0
+JMP @tms_cat_set
+tms_plain_arg:
+ST r0,r0,#W_TMS_CONST
+LD r4,r0,#W_ARG_RVAL
+tms_cat_set:
+ST r4,r0,#W_CTL_ARGCAT
+LA r3,0x1FFFFFFF
+BOOL.8 r1,r1,r3
 ST r1,r0,#W_CTL_ARG
 ST r2,r0,#W_CTL_PAR
 ST r0,r0,#W_CTL_RBON
+ST r0,r0,#W_TMS_REFQ
 CMP r1,r2
 JMP[EQ] @tms_exact
 tms_notexact:
@@ -18666,13 +18903,59 @@ CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[NE] @tms_notref
-; rvalue reference parameters additionally require an rvalue operand unless
-; the argument is already an exact rvalue-reference type (handled above)
+; classify reference parameter: rvalue ref vs const/non-const lvalue ref
 LD r1,r0,#W_CTL_PAR
 CALL @ty_is_rref
 ST r1,r0,#W_CTL_PRR
 CMP r1,r0
-JMP[EQ] @tms_ref_lval
+JMP[NE] @tms_ref_rref
+LD r1,r0,#W_CTL_PAR
+CALL @ty_is_cref
+CMP r1,r0
+JMP[NE] @tms_ref_lval
+; non-const lvalue reference requires a non-const lvalue with no temporary
+LD r1,r0,#W_CTL_ARGCAT
+CMP r1,r0
+JMP[NE] @tms_fail
+LD r1,r0,#W_TMS_CONST
+CMP r1,r0
+JMP[NE] @tms_fail
+LD r1,r0,#W_CTL_ARG
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @tms_lref_valarg
+LD r1,r0,#W_CTL_ARG
+CALL @ty_is_rref
+CMP r1,r0
+JMP[NE] @tms_fail
+LD r1,r0,#W_CTL_ARG
+CALL @ty_is_cref
+CMP r1,r0
+JMP[NE] @tms_fail
+JMP @tms_ref_lval
+tms_lref_valarg:
+; lvalue value argument: same base or derived-to-base only
+LD r1,r0,#W_CTL_PAR
+CALL @ty_base
+ST r1,r0,#W_CTL_TMP
+LD r2,r0,#W_CTL_ARG
+CMP r1,r2
+JMP[EQ] @tms_exact
+LD r1,r0,#W_CTL_ARG
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @tms_fail
+LD r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_TMP
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @tms_conv50
+JMP @tms_fail
+tms_ref_rref:
+; rvalue reference parameters require an rvalue operand unless the argument
+; is already an exact rvalue-reference type (handled above)
 MOVI r2,1
 ST r2,r0,#W_CTL_RBON
 LD r1,r0,#W_CTL_ARG
@@ -18680,7 +18963,7 @@ CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[EQ] @tms_fail
-LD r1,r0,#W_ARG_RVAL
+LD r1,r0,#W_CTL_ARGCAT
 CMP r1,r0
 JMP[NE] @tms_ref_lval
 ; an lvalue still binds an rvalue reference after a scalar/pointer standard
@@ -18766,6 +19049,11 @@ JMP @tms_notref
 ; class-reference parameter accepting a converted temporary (conversion
 ; operator for class arguments or conversion constructor for scalar args)
 tms_ref_conv:
+; non-const lvalue references cannot bind converted temporaries
+LD r1,r0,#W_CTL_PAR
+CALL @ty_ref_temp_ok
+CMP r1,r0
+JMP[EQ] @tms_fail
 ; only one user-defined conversion per implicit conversion sequence
 LD r1,r0,#W_CCQ_DEPTH
 CMP r1,r0
@@ -18959,6 +19247,53 @@ LD r2,r0,#W_CTL_PAR
 CALL @ty_convctor_score
 JMP @tms_d
 tms_exact:
+; exact reference matches choose non-const T& over const T& for non-const
+; lvalues via a secondary preference score; primary scores stay equal so
+; operator partial-order comparisons against implicit object scores hold.
+ST r0,r0,#W_TMS_REFQ
+LD r1,r0,#W_CTL_ARGCAT
+CMP r1,r0
+JMP[NE] @tms_exact_score
+LD r1,r0,#W_TMS_CONST
+CMP r1,r0
+JMP[NE] @tms_exact_score
+LD r1,r0,#W_CTL_PAR
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @tms_exact_score
+LD r1,r0,#W_CTL_PAR
+CALL @ty_sign
+MOVI r2,1
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[NE] @tms_exact_score
+; const reference argument does not trigger the cv preference
+LD r1,r0,#W_CTL_ARG
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @tms_exact_arg_nonconst
+LD r1,r0,#W_CTL_ARG
+CALL @ty_sign
+MOVI r2,2
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[NE] @tms_exact_score
+tms_exact_arg_nonconst:
+LD r1,r0,#W_CTL_PAR
+CALL @ty_sign
+MOVI r2,2
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[NE] @tms_exact_constlref
+MOVI r1,1
+ST r1,r0,#W_TMS_REFQ
+JMP @tms_exact_score
+tms_exact_constlref:
+LA r1,0xFFFFFFFF
+ST r1,r0,#W_TMS_REFQ
+tms_exact_score:
 MOVI r1,100
 JMP @tms_d
 tms_conv50:
@@ -18981,8 +19316,9 @@ MOVI r1,0xFFFF
 SHL r1,r1,16
 ADDI r1,r1,-1
 tms_d:
-; rvalue-reference binding wins ties against an lvalue reference for an
-; rvalue argument (one-point preference, never applied to invalid matches)
+; rvalue-ref binding wins ties for rvalue arguments via a one-point bonus,
+; never applied to invalid matches; const/non-const lvalue tie-breaks use
+; the separate W_TMS_REFQ secondary score
 CMPS r1,r0
 JMP[LT] @tms_d_reset
 LD r2,r0,#W_CTL_RBON
@@ -19421,6 +19757,7 @@ ADDI r1,r1,-1
 ST r1,r0,#W_CTL_BEST
 ST r1,r0,#W_CTL_SYM
 ST r0,r0,#W_CTL_TIE
+ST r0,r0,#W_CTL_BREFQ
 LD r1,r0,#W_SYMUSED
 SUB r1,r1,r13
 ST r1,r0,#W_CTL_IDX
@@ -19465,6 +19802,7 @@ JMP[NE] @sclt_next
 sclt_exp_ok:
 ST r0,r0,#W_CTL_SCORE
 ST r0,r0,#W_CTL_I
+ST r0,r0,#W_CTL_CREFQ
 LD r3,r0,#W_CTL_ENT
 LD r3,r3,#SY_ARG
 ST r3,r0,#W_CTL_PARS
@@ -19485,6 +19823,10 @@ LD r1,r3,0
 CALL @ty_match_score
 CMPS r1,r0
 JMP[LT] @sclt_next
+LD r2,r0,#W_TMS_REFQ
+LD r3,r0,#W_CTL_CREFQ
+ADD r3,r3,r2
+ST r3,r0,#W_CTL_CREFQ
 LD r2,r0,#W_CTL_SCORE
 ADD r2,r2,r1
 ST r2,r0,#W_CTL_SCORE
@@ -19495,6 +19837,11 @@ JMP @sclt_pl
 sclt_cand:
 LD r1,r0,#W_CTL_SCORE
 LD r2,r0,#W_CTL_BEST
+CMPS r1,r2
+JMP[GT] @sclt_take_clear
+JMP[LT] @sclt_next
+LD r1,r0,#W_CTL_CREFQ
+LD r2,r0,#W_CTL_BREFQ
 CMPS r1,r2
 JMP[GT] @sclt_take_clear
 JMP[LT] @sclt_next
@@ -19526,6 +19873,8 @@ ST r0,r0,#W_CTL_TIE
 sclt_take:
 LD r1,r0,#W_CTL_SCORE
 ST r1,r0,#W_CTL_BEST
+LD r1,r0,#W_CTL_CREFQ
+ST r1,r0,#W_CTL_BREFQ
 LD r1,r0,#W_CTL_IDX
 ST r1,r0,#W_CTL_SYM
 sclt_next:
@@ -19599,9 +19948,10 @@ ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_CC_TGT
 ST r2,r0,#W_CC_SRC
+LD r1,r0,#W_CC_SRC
+CALL @ty_arg_encode
 LA r3,#NCC_CCARG
-LD r4,r0,#W_CC_SRC
-ST r4,r3,0
+ST r1,r3,0
 ; implicit conversions skip explicit constructors; direct/explicit
 ; conversions (W_CONV_EXPLICIT=1) rank all constructors
 LD r1,r0,#W_CONV_EXPLICIT
@@ -19668,6 +20018,7 @@ ST r1,r0,#W_MLT_BEST
 ST r1,r0,#W_MLT_SYM
 ST r0,r0,#W_MLT_RQMIS
 ST r0,r0,#W_MLT_TIE
+ST r0,r0,#W_MLT_BREFQ
 LD r1,r0,#W_SYMUSED
 SUB r1,r1,r13
 ST r1,r0,#W_MLT_IDX
@@ -19742,6 +20093,7 @@ JMP @sml_next
 sml_rq_ok:
 ST r0,r0,#W_MLT_SCORE
 ST r0,r0,#W_MLT_I
+ST r0,r0,#W_MLT_CREFQ
 LD r3,r3,#SY_ARG
 ST r3,r0,#W_MLT_PARS
 sml_pl:
@@ -19767,6 +20119,10 @@ LD r1,r4,0
 CALL @ty_match_score
 CMPS r1,r0
 JMP[LT] @sml_next
+LD r2,r0,#W_TMS_REFQ
+LD r3,r0,#W_MLT_CREFQ
+ADD r3,r3,r2
+ST r3,r0,#W_MLT_CREFQ
 LD r2,r0,#W_MLT_SCORE
 ADD r2,r2,r1
 ST r2,r0,#W_MLT_SCORE
@@ -19777,6 +20133,11 @@ JMP @sml_pl
 sml_cand:
 LD r1,r0,#W_MLT_SCORE
 LD r2,r0,#W_MLT_BEST
+CMPS r1,r2
+JMP[GT] @sml_take_clear
+JMP[LT] @sml_next
+LD r1,r0,#W_MLT_CREFQ
+LD r2,r0,#W_MLT_BREFQ
 CMPS r1,r2
 JMP[GT] @sml_take_clear
 JMP[LT] @sml_next
@@ -19807,6 +20168,8 @@ ST r0,r0,#W_MLT_TIE
 sml_take:
 LD r1,r0,#W_MLT_SCORE
 ST r1,r0,#W_MLT_BEST
+LD r1,r0,#W_MLT_CREFQ
+ST r1,r0,#W_MLT_BREFQ
 LD r1,r0,#W_MLT_IDX
 ST r1,r0,#W_MLT_SYM
 sml_next:
@@ -19834,6 +20197,7 @@ RET
 call_arg_record:
 ST r15,r14,0
 ADD r14,r14,r13
+CALL @ty_arg_encode
 LD r2,r0,#W_CALL_DEPTH
 SUB r2,r2,r13
 LA r3,#NCC_FARGC
@@ -19870,6 +20234,7 @@ ST r1,r0,#W_FNC_SYM
 ST r0,r0,#W_FNC_TIE
 ST r0,r0,#W_FNC_S0
 ST r0,r0,#W_FNC_S1
+ST r0,r0,#W_FNC_BREFQ
 LD r1,r0,#W_SYMUSED
 SUB r1,r1,r13
 ST r1,r0,#W_FNC_IDX
@@ -19959,6 +20324,7 @@ ST r0,r0,#W_FNC_SCORE
 ST r0,r0,#W_FNC_I
 ST r0,r0,#W_FNC_C0
 ST r0,r0,#W_FNC_C1
+ST r0,r0,#W_FNC_CREFQ
 snc_pl:
 LD r1,r0,#W_FNC_I
 LD r2,r0,#W_FNC_ARGC
@@ -19975,6 +20341,10 @@ LD r1,r3,0
 CALL @ty_match_score
 CMPS r1,r0
 JMP[LT] @snc_next
+LD r2,r0,#W_TMS_REFQ
+LD r3,r0,#W_FNC_CREFQ
+ADD r3,r3,r2
+ST r3,r0,#W_FNC_CREFQ
 ; save per-argument component score for joint partial-order ranking
 LD r2,r0,#W_FNC_I
 CMP r2,r0
@@ -19997,6 +20367,11 @@ JMP @snc_pl
 snc_cand:
 LD r1,r0,#W_FNC_SCORE
 LD r2,r0,#W_FNC_BEST
+CMPS r1,r2
+JMP[GT] @snc_take_clear
+JMP[LT] @snc_next
+LD r1,r0,#W_FNC_CREFQ
+LD r2,r0,#W_FNC_BREFQ
 CMPS r1,r2
 JMP[GT] @snc_take_clear
 JMP[LT] @snc_next
@@ -20027,6 +20402,8 @@ ST r0,r0,#W_FNC_TIE
 snc_take:
 LD r1,r0,#W_FNC_SCORE
 ST r1,r0,#W_FNC_BEST
+LD r1,r0,#W_FNC_CREFQ
+ST r1,r0,#W_FNC_BREFQ
 LD r1,r0,#W_FNC_IDX
 ST r1,r0,#W_FNC_SYM
 LD r1,r0,#W_FNC_C0
@@ -21129,6 +21506,11 @@ MOVI r1,0xFFFF
 SHL r1,r1,16
 ADDI r1,r1,-1
 ST r1,r0,#W_CV_BEST
+; a prvalue conversion-operator result cannot bind to a non-const lvalue ref
+LD r1,r0,#W_CV_TGT
+CALL @ty_is_nonconst_lref
+CMP r1,r0
+JMP[NE] @tuc_rstart
 tuc_scan_l:
 LD r1,r0,#W_CV_IDX
 LD r2,r0,#W_CVRES_N
@@ -21225,6 +21607,7 @@ ST r1,r0,#W_CV_IDX
 JMP @tuc_scan_l
 tuc_scan_done:
 ; second pass: reference conversion operators (operator T&/T&&)
+tuc_rstart:
 ST r0,r0,#W_CV_IDX
 tuc_rscan_l:
 LD r1,r0,#W_CV_IDX
@@ -21731,6 +22114,11 @@ LD r2,r0,#W_CVP_SRC
 CALL @try_user_conv_op
 ST r1,r0,#W_CVP_OP
 ST r0,r0,#W_CV_PROBE
+; converting constructors yield prvalues and cannot bind a non-const T&
+LD r1,r0,#W_CVP_TGT
+CALL @ty_is_nonconst_lref
+CMP r1,r0
+JMP[NE] @cpg_ct_zero
 ; probe implicit converting constructors for the target class
 LA r3,#NCC_CCARG
 LD r4,r0,#W_CVP_SRC
@@ -29840,6 +30228,9 @@ ST r0,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_ARG_RVAL
+ST r1,r0,#W_OP_OLDRV
+ST r0,r0,#W_ARG_RVAL
 ; slots: -3 op id, -2 sym, -1 ret
 MOVI r1,1
 ST r1,r0,#W_OVL_CTX
@@ -30071,6 +30462,8 @@ CMP r1,r0
 JMP[NE] @tou_choose_member
 MOVI r1,0
 tou_d:
+LD r2,r0,#W_OP_OLDRV
+ST r2,r0,#W_ARG_RVAL
 ST r0,r0,#W_OVL_CTX
 ADDI r14,r14,-3
 SUB r14,r14,r13
@@ -30138,6 +30531,9 @@ ST r2,r14,0
 ADD r14,r14,r13
 ST r3,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_ARG_RVAL
+ST r1,r0,#W_OP_OLDRV
+ST r0,r0,#W_ARG_RVAL
 ST r0,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
@@ -30725,6 +31121,8 @@ JMP @tob_d
 tob_no:
 MOVI r1,0
 tob_d:
+LD r2,r0,#W_OP_OLDRV
+ST r2,r0,#W_ARG_RVAL
 ST r0,r0,#W_OVL_CTX
 ADDI r14,r14,-6
 SUB r14,r14,r13
@@ -32543,6 +32941,7 @@ ADDI r14,r14,-3
 ST r0,r0,#W_LVAL
 JMP @pc_d
 pc_d:
+CALL @expr_update_argcat
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -32726,6 +33125,8 @@ JMP[EQ] @pcs_bad
 pcs_rhs_ok:
 LD r1,r0,#W_ETYPE
 ST r1,r0,#W_ASG_ARG
+; operator-overload probes rank both explicit operands with lvalue category
+ST r0,r0,#W_ARG_RVAL
 ; stash RHS value in a frame temp, leaving this pair on the eval stack
 LD r1,r0,#W_ETYPE
 CALL @op_stash_value
@@ -33342,34 +33743,44 @@ ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
 JMP @pas_d
 pas_d:
-; record the value category of the completed expression for rvalue-ref
-; conversion-constructor parameter matching
+; record the value category of the completed expression for reference matching
+CALL @expr_update_argcat
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; expr_update_argcat: compute W_ARG_RVAL from current expression result state
+expr_update_argcat:
+ST r15,r14,0
+ADD r14,r14,r13
 LD r1,r0,#W_LVAL
 CMP r1,r0
-JMP[NE] @pas_cat_lv
+JMP[NE] @eua_lv
 MOVI r1,1
 ST r1,r0,#W_ARG_RVAL
-JMP @pas_cat_done
-pas_cat_lv:
+JMP @eua_done
+eua_lv:
 LD r1,r0,#W_RVAL
 CMP r1,r0
-JMP[NE] @pas_cat_rv
+JMP[NE] @eua_rv
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
-JMP[NE] @pas_cat_zero
+JMP[NE] @eua_zero
 LD r1,r0,#W_ETYPE
 CALL @ty_sign
+MOVI r2,1
+BOOL.8 r1,r1,r2
 CMP r1,r0
-JMP[EQ] @pas_cat_zero
-pas_cat_rv:
+JMP[EQ] @eua_zero
+eua_rv:
 MOVI r1,1
 ST r1,r0,#W_ARG_RVAL
-JMP @pas_cat_done
-pas_cat_zero:
+JMP @eua_done
+eua_zero:
 ST r0,r0,#W_ARG_RVAL
-pas_cat_done:
+eua_done:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -35886,6 +36297,7 @@ RET
 p_set_call_result:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r0,r0,#W_LCONST
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
@@ -35906,6 +36318,16 @@ LD r1,r0,#W_ETYPE
 ST r1,r0,#W_PSCR_REF
 CALL @ty_base
 ST r1,r0,#W_LTYPE
+; propagate referent constness from the reference return type
+LD r1,r0,#W_PSCR_REF
+CALL @ty_sign
+MOVI r2,2
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[EQ] @pscr_ref_nc
+MOVI r1,1
+ST r1,r0,#W_LCONST
+pscr_ref_nc:
 ; rvalue-reference returns expose an xvalue-ref type; lvalue refs expose base
 LD r1,r0,#W_PSCR_REF
 CALL @ty_is_rref
@@ -36546,6 +36968,11 @@ RET
 ref_arg_materialize:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r1,r0,#W_RAM_TGT
+CALL @ty_is_nonconst_lref
+CMP r1,r0
+JMP[NE] @ram_no
+LD r1,r0,#W_RAM_TGT
 CALL @ty_base
 ST r1,r0,#W_RI_BASE
 CALL @ty_kind
@@ -36727,6 +37154,10 @@ MOVI r2,#TY_UNION
 CMP r1,r2
 JMP[NE] @ralc_no
 ralc_cls_ctor:
+LD r1,r0,#W_RLV_TGT
+CALL @ty_is_nonconst_lref
+CMP r1,r0
+JMP[NE] @ralc_fail
 LD r1,r0,#W_RLV_KBASE
 LD r2,r0,#W_LTYPE
 CALL @try_conv_ctor
@@ -36769,6 +37200,10 @@ CMP r1,r2
 JMP[EQ] @ralc_do
 JMP @ralc_fail
 ralc_do:
+LD r1,r0,#W_RLV_TGT
+CALL @ty_is_nonconst_lref
+CMP r1,r0
+JMP[NE] @ralc_fail
 CALL @p_emit_rv
 LD r1,r0,#W_RLV_TGT
 CALL @ref_arg_materialize
@@ -36824,6 +37259,23 @@ CALL @ref_arg_lvalue_convert
 CMPS r1,r0
 JMP[GT] @pri_mat_done
 JMP[LT] @pri_conv_err
+; existing lvalue initializers must satisfy lvalue-reference binding rules
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[EQ] @pri_need_temp
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ref_lvalue_bind_ok
+CMP r1,r0
+JMP[NE] @pri_mat_done
+JMP @pri_conv_err
+pri_need_temp:
+; materializing a temporary requires a const-lvalue or rvalue reference
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_ref_temp_ok
+CMP r1,r0
+JMP[EQ] @pri_conv_err
 ; rvalue reference initializer: materialize a temporary for scalar values
 ; (frame/global storage) or for scalar-to-class conversion constructors
 ADDI r3,r14,-1
@@ -41778,6 +42230,7 @@ ST r1,r0,#W_CTA_CLS
 ST r2,r0,#W_CTA_N
 ST r3,r0,#W_CTA_K
 ST r0,r0,#W_CTA_TYPE
+ST r0,r0,#W_CTA_DIFF
 LA r4,#NCC_TSAVE+#TK_TEXT
 LA r1,0x726F7463
 ST r1,r4,0
@@ -41837,7 +42290,12 @@ MOVI r2,#TY_REF
 CMP r1,r2
 JMP[NE] @caur_nonref
 ; all matching constructors take references; remember a common parameter
-; type when they agree so base-conversion access can be checked later
+; type when they agree so base-conversion access can be checked later.
+; Once two matching constructors differ, keep the common type unset so a
+; later constructor cannot re-establish a spurious uniform parameter type.
+LD r1,r0,#W_CTA_DIFF
+CMP r1,r0
+JMP[NE] @caur_next
 LD r1,r0,#W_CTA_TYPE
 CMP r1,r0
 JMP[NE] @caur_have_type
@@ -41850,6 +42308,8 @@ LD r2,r0,#W_CTA_CUR
 CMP r1,r2
 JMP[EQ] @caur_next
 ST r0,r0,#W_CTA_TYPE
+MOVI r1,1
+ST r1,r0,#W_CTA_DIFF
 JMP @caur_next
 caur_nonref:
 ST r0,r0,#W_CTA_REF
@@ -41876,6 +42336,7 @@ RET
 ctarg_record:
 ST r15,r14,0
 ADD r14,r14,r13
+CALL @ty_arg_encode
 LD r2,r0,#W_CTOR_DEPTH
 SUB r2,r2,r13
 LA r3,#NCC_CTARGC
@@ -42057,7 +42518,13 @@ JMP[GT] @pca_ref_conv_temp
 JMP[LT] @pca_ref_err
 LD r1,r0,#W_LVAL
 CMP r1,r0
+JMP[EQ] @pca_ref_need_temp
+LD r1,r0,#W_PCA_RTYP
+CALL @ref_lvalue_bind_ok
+CMP r1,r0
 JMP[NE] @pca_ref_ok
+JMP @pca_ref_err
+pca_ref_need_temp:
 ; non-lvalue argument: materialize an addressable temporary of the selected
 ; reference base (or the argument's own type when unresolved)
 LD r1,r0,#W_PCA_RTYP
@@ -42106,8 +42573,10 @@ SHL r2,r1,5
 ADD r2,r2,r4
 LA r3,#NCC_CTARGS
 ADD r3,r3,r2
+ADD r7,r3,r0
 LD r1,r0,#W_ETYPE
-ST r1,r3,0
+CALL @ty_arg_encode
+ST r1,r7,0
 pca_ref_rec_done:
 LD r1,r0,#W_PCA_RTYP
 CMP r1,r0
@@ -42620,8 +43089,9 @@ SHL r4,r1,5
 ADD r4,r4,r3
 LA r5,#NCC_MARGS
 ADD r5,r5,r4
-LD r6,r0,#W_ETYPE
-ST r6,r5,0
+LD r1,r0,#W_ETYPE
+CALL @ty_arg_encode
+ST r1,r5,0
 ADD r3,r3,r13
 ST r3,r2,0
 mta_rec_done:
@@ -42815,7 +43285,13 @@ JMP[GT] @mcr_ref_ok
 JMP[LT] @mcr_ref_err
 LD r1,r0,#W_LVAL
 CMP r1,r0
+JMP[EQ] @mcr_ref_need_temp
+LD r1,r0,#W_MT_PTY
+CALL @ref_lvalue_bind_ok
+CMP r1,r0
 JMP[NE] @mcr_ref_ok
+JMP @mcr_ref_err
+mcr_ref_need_temp:
 LD r1,r0,#W_MT_PTY
 CALL @ref_arg_materialize
 CMP r1,r0

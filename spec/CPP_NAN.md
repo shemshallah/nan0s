@@ -1253,6 +1253,61 @@ order for the rest of the P1 C++17 track.
   non-const lvalue-reference temporary binding, further conversion-ranking
   and multi-argument constructor conversion edges remain.
 
+- **Const-aware reference binding and temporary restrictions**
+  (`tools/ncc_cpp_refbind_gate.sh`): `TY_REF` sign flags now encode rvalue
+  reference (bit 0) and const referent (bit 1).  `ty_ref`/`ty_rref`/
+  `ty_cref`/`ty_crref` share a cached maker (`W_REF_SIGN`), `ty_is_rref`
+  tests bit 0, and new helpers `ty_is_cref`, `ty_is_nonconst_lref`,
+  `ty_ref_temp_ok` and `ref_lvalue_bind_ok` enforce binding rules:
+  `p_ptr_suffix` propagates top-level `const` through `&`/`&&`, clears base
+  const at pointer declarators and tracks post-star `const` for
+  `T* const&`; `pp_var_ok` clears stale `W_RVAL` on variable loads and
+  `p_set_call_result` propagates constness from const reference return
+  types.  Non-const `T&` rejects rvalue temporaries, converted temporaries,
+  const lvalues and xvalues; `const T&` accepts lvalues/rvalues/converted
+  temporaries; `T&&`/`const T&&` accept rvalues/xvalues and converted lvalue
+  temporaries but reject same-type lvalues; derived-to-base lvalues bind
+  directly.  `expr_update_argcat` refreshes `W_ARG_RVAL` at expression ends
+  using bit-tested rref types.  Recorded argument arrays encode bit 30
+  (present), bit 31 (rvalue) and bit 29 (const lvalue) through
+  `ty_arg_encode`; `ty_match_score` decodes them, rejects non-const
+  lvalue-ref parameters for rvalue/converted/const-lvalue arguments, rejects
+  conversion temporaries for non-const lrefs, and computes secondary
+  `W_TMS_REFQ` cv-reference preference accumulated by free-function, method
+  and constructor typed lookups so non-const `T&` wins lvalue overload ties
+  over `const T&` without changing primary scores or operator partial-order
+  ranking.  `try_user_conv_op` skips value-returning conversion operators
+  for non-const `T&` targets, `conv_path_guard` excludes converting
+  constructors there, `conv_ctor_lookup` encodes source arguments, and
+  `ref_arg_materialize`/`ref_arg_lvalue_convert` reject non-const `T&`
+  temporaries.  Free-call tentative overload ref-binding failures defer via
+  per-depth `NCC_REFERR`, allow const/non-const/rref overload selection and
+  reparse, and report `!C0055` if the selected overload still fails;
+  `ctor_arg_uniform_ref` keeps `W_CTA_DIFF` sticky after the first mismatch
+  so a third mixed-reference constructor cannot re-establish a spurious
+  uniform parameter type.  Operator overload probes save/restore
+  `W_ARG_RVAL` around selection.  New scratch fields `W_REF_SIGN`,
+  `W_REF_TMP`, `W_RAM_TGT`, `W_CTL_ARGCAT`, `W_CTA_DIFF`, `W_OP_OLDRV`,
+  `W_TMS_REFQ`, `W_FNC_CREFQ/BREFQ`, `W_MLT_CREFQ/BREFQ`,
+  `W_CTL_CREFQ/BREFQ` and `W_TMS_CONST` use verified-free words
+  `0xF0ACC-0xF0ADA`; `NCC_REFERR` occupies 16 words at 2083740.  Positive
+  coverage includes const refs to rvalues/conversions, lvalue mutation via
+  non-const refs, rvalue and const-rvalue refs, converted lvalue to rvalue
+  ref, free/method/constructor overload selection across `T&`/`const T&`/
+  `T&&`, const lvalue arguments, class reference overloads, constructor
+  reference arguments and native x86-64.  Negatives check `!C0055` for
+  free/method/constructor reference parameters receiving rvalues, converted
+  lvalues, class temporaries, conversion-operator temporaries, const
+  parameters or lvalues bound to `T&&`, plus `!C0054` for non-const
+  reference local initialization from rvalues, temporaries, const variables
+  and const-rvalue-reference lvalue binding.  Limits: const provenance is
+  tracked for variables, const reference parameters and const reference
+  return types, while general const object/member/pointer-derived
+  const-correctness propagation and exact standard diagnostic wording remain;
+  operator-overload explicit operand probes still rank operands as lvalues
+  for legacy partial-order compatibility; multi-argument constructor
+  by-value conversions remain.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

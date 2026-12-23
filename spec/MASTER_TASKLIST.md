@@ -2740,6 +2740,40 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       temporary binding, further conversion-ranking and multi-argument
       constructor conversion edges remain; gated by
       `ncc_cpp_convctorambig_gate` (native x86-64 positive + 11 negatives).
+- [x] C++ const-aware reference binding and temporary restrictions:
+      `TY_REF` sign flags encode rvalue ref (bit0) and const referent
+      (bit1) with shared cached `ty_ref`/`ty_rref`/`ty_cref`/`ty_crref`;
+      `p_ptr_suffix` propagates top-level const through `&`/`&&`, clears
+      base const at `*` and tracks post-star const; `pp_var_ok` clears stale
+      `W_RVAL`; `p_set_call_result` propagates const ref-return constness;
+      `expr_update_argcat` refreshes expression category using bit-tested
+      rref; helpers `ty_is_cref`/`ty_is_nonconst_lref`/`ty_ref_temp_ok`/
+      `ref_lvalue_bind_ok` reject non-const `T&` binding of rvalues,
+      converted temps, xvalues and const lvalues, accept const `T&`/`T&&`
+      rules correctly, and derived lvalues bind directly; recorded argument
+      arrays carry present/rvalue/const-lvalue bits via `ty_arg_encode` and
+      `ty_match_score` decodes them, rejects invalid non-const `T&` matches
+      and computes secondary `W_TMS_REFQ` cv preference accumulated by
+      free/method/constructor lookups so `T&` wins lvalue ties over
+      `const T&` without distorting primary scores or operator partial
+      order; `try_user_conv_op` skips value ops for non-const `T&`,
+      `conv_path_guard` excludes converting ctors there, `conv_ctor_lookup`
+      encodes args, and materialization/lvalue-conversion helpers reject
+      non-const `T&` temps; free-call tentative overload ref-binding errors
+      defer via per-depth `NCC_REFERR` (reparse/select overloads, report
+      `!C0055` if still failing); sticky `W_CTA_DIFF` fixes third-constructor
+      mixed-ref uniform-type bug; operator probes save/restore `W_ARG_RVAL`.
+      New scratch words `0xF0ACC-0xF0ADA` and `NCC_REFERR` at 2083740;
+      coverage includes const refs to rvalues/conversions, non-const lvalue
+      mutation, rvalue/const-rvalue refs, converted lvalues to rvalue refs,
+      free/method/constructor overload selection across `T&`/`const T&`/
+      `T&&`, const lvalue arguments, class refs, constructor ref args and
+      native x86-64; 15 negatives cover `!C0055`/`!C0054`; limits: general
+      const object/member/pointer-derived const-correctness propagation,
+      exact diagnostic wording, legacy lvalue ranking for explicit operator
+      probes, and multi-argument constructor by-value conversions remain;
+      gated by `ncc_cpp_refbind_gate` (native x86-64 positive + 15
+      negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
