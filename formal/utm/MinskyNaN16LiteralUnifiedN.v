@@ -26,7 +26,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyAddressRefinement MinskyTable
   MinskyNaN16LiteralStepBridge
   MinskyNaN16Action MinskyNaN16Prelude MinskyNaN16StepSpec
-  MinskyWideSource MinskyLeftInfinite.
+  MinskyWideSource MinskyLeftInfinite MinskyLeftInfiniteEncode
+  MinskyBookRawBuffer.
 
 Open Scope nat_scope.
 
@@ -221,8 +222,100 @@ Proof.
   - split; [exact Hcan|exact Haddr].
 Qed.
 
+Lemma always_right_ok_runN_512_526 :
+  ok_runN 512 526
+    (embed_config (lic_native_init always_right_rows
+      lic_always_right_start 128) 0) 128 = true.
+Proof.
+  set (cfg := lic_native_init always_right_rows lic_always_right_start 128).
+  assert (Hcfgstate : c_state cfg = 5).
+  { unfold cfg, lic_native_init. cbn [lic_halted].
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_state. }
+  assert (Hcfghalt : c_halted cfg = false).
+  { unfold cfg, lic_native_init. cbn [lic_halted].
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
+  apply (ok_runN_of_embed_run 512 526 cfg 128).
+  - intros i Hi.
+    exact (config_find_of_address_bounds 526 cfg
+      ltac:(rewrite Hcfgstate; lia)
+      (lic_native_init_tape_lt8 always_right_rows lic_always_right_start
+        128 eq_refl)
+      ltac:(intros j Hj; unfold cfg;
+        apply always_right_cfg_not_halted_before; lia)
+      i Hi).
+  - intros i Hi. exact (always_right_head_bounds_512 i ltac:(lia)).
+Qed.
+
+Theorem always_right_image_halting_512N :
+  nan16_vm_halted
+    (vm_run 527
+      (literal_vm_of_imageN 512
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128 527 128)
+      fixture_table fixture_table_base) /\
+  nan16_vm_halted
+    (vm_run 527
+      (nan16_vm_of_addr 128
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0))
+      fixture_table fixture_table_base) /\
+  a_halted (address_run 527 address_step_indexed
+    (embed_config (lic_native_init always_right_rows
+      lic_always_right_start 128) 0)) = true.
+Proof.
+  destruct always_right_both_vms_halted_512N as [Hlp [Hcan Haddr]].
+  split; [|split].
+  - rewrite literal_vm_of_imageN_eq. exact Hlp.
+  - exact Hcan.
+  - exact Haddr.
+Qed.
+
+Theorem always_right_lp_runN_512_rep :
+  exists k X c' head',
+    lp_runN 512 k
+      (lp_loop_initN 512
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128 527 128) = X /\
+    LoopFrameN 512 X c' 128 1 head' /\
+    c' = address_run 526 address_step_indexed
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0) /\
+    nstate_window_rep_boundedN 512 fixture_table_base fixture_tape_base 128 512
+      c' (lp_nstateN 512 X head') /\
+    lp_run_safeN 512 k
+      (lp_loop_initN 512
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128 527 128) fixture_prog_full.
+Proof.
+  apply (lp_loop_init_run_bounded_repN 512
+    (embed_config (lic_native_init always_right_rows
+      lic_always_right_start 128) 0) 128 526 128).
+  - unfold tape_lo. apply Nat.lt_le_incl.
+    apply Nat.lt_le_trans with (m := 2 ^ 13);
+      [apply Nat.ltb_lt; vm_compute; reflexivity |
+       apply Nat.pow_le_mono_r; lia].
+  - unfold embed_config. cbn [a_state].
+    unfold lic_native_init. cbn [lic_halted].
+    unfold lic_q5_encode, book_q5_raw. rewrite cfg_ml_state. lia.
+  - unfold embed_config. cbn [a_halted].
+    unfold lic_native_init. cbn [lic_halted].
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted.
+  - unfold embed_config. cbn [a_head]. lia.
+  - exact (lic_native_init_tape_lt8 always_right_rows lic_always_right_start
+      128 eq_refl).
+  - lia.
+  - lia.
+  - apply Nat.lt_le_trans with (m := 2 ^ 10);
+      [apply Nat.ltb_lt; vm_compute; reflexivity |
+       apply Nat.pow_le_mono_r; lia].
+  - exact always_right_ok_runN_512_526.
+Qed.
+
 Print Assumptions image_loop_memN_eq.
 Print Assumptions literal_vm_of_imageN_eq.
 Print Assumptions literal_vm_of_imageN_mem_read.
 Print Assumptions nan0s_unified_image_universality_head_boundsN.
 Print Assumptions nan0s_unified_image_universality_wander_uncondN.
+Print Assumptions always_right_ok_runN_512_526.
+Print Assumptions always_right_image_halting_512N.
+Print Assumptions always_right_lp_runN_512_rep.
