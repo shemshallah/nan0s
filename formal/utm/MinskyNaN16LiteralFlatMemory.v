@@ -450,11 +450,14 @@ Proof.
   set (r := w mod 256).
   assert (Hq : w = 256 * q + r).
   { subst q r. apply Nat.div_mod. lia. }
-  rewrite Hq.
   set (Q := q / M).
   assert (Hq2 : q = M * Q + q mod M).
   { subst Q. apply Nat.div_mod. lia. }
-  rewrite Hq2.
+  change (r + (q mod M) * 256 = w mod (256 * M)).
+  rewrite Hq.
+  replace (256 * q + r)
+    with (256 * (M * Q + q mod M) + r)
+    by (rewrite Hq2; reflexivity).
   replace (256 * (M * Q + q mod M) + r)
     with ((r + (q mod M) * 256) + Q * (256 * M)) by nia.
   rewrite (Nat.mod_add (r + (q mod M) * 256) Q (256 * M)) by lia.
