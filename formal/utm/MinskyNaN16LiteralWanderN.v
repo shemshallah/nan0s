@@ -1452,6 +1452,83 @@ Proof.
     ltac:(lia) always_right_head_bounds_512).
 Qed.
 
+Theorem embed_canonical_halted_of_wander_uncondN :
+  forall rows c0 Kw m,
+    lic_halted c0 = false ->
+    c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+    (1 <= m)%nat ->
+    (m <= Kw)%nat ->
+    nan16_vm_halted
+      (vm_run m
+        (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+        fixture_table fixture_table_base) /\
+    a_halted (address_run m address_step_indexed
+      (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros rows c0 Kw m Hhalt0 Hhaltm Hbefore Hmpos HmKw.
+  set (cfg := lic_native_init rows c0 Kw).
+  set (emb := embed_config cfg 0).
+  assert (Hrunhalt : a_halted (address_run m address_step_indexed emb) =
+      true).
+  { pose proof (every_zipper_run_has_address_refinement m cfg 0) as Hbis.
+    destruct Hbis as [_ [Hh_m _]].
+    unfold emb. rewrite <- Hh_m. exact Hhaltm. }
+  assert (HrepFull0 : nstate_window_rep fixture_table_base fixture_tape_base
+      Kw emb (vm_to_nstate (nan16_vm_of_addr Kw emb))).
+  { apply (nan16_vm_of_addr_window_rep Kw emb).
+    unfold emb, embed_config. cbn [a_head]. lia. }
+  assert (Hslack : forall i, i < m ->
+      (0 < a_head (address_run i address_step_indexed emb) +
+           Z.of_nat Kw)%Z).
+  { intros i Hi.
+    pose proof (embed_head_lower_of_wanderN cfg Kw m i Hi HmKw) as B1.
+    unfold head_of in B1. unfold emb, cfg. lia. }
+  assert (HrepFull : nstate_window_rep fixture_table_base fixture_tape_base
+      Kw (address_run m address_step_indexed emb)
+      (nrun m fixture_table fixture_table_base fixture_tape_base
+        (vm_to_nstate (nan16_vm_of_addr Kw emb)))).
+  { apply (nan16_addr_run_rep m Kw emb
+      (vm_to_nstate (nan16_vm_of_addr Kw emb)) Hslack HrepFull0). }
+  destruct HrepFull as [_ [_ [_ [HnhF _]]]].
+  rewrite Hrunhalt in HnhF.
+  assert (Hentry : entry_ok (nan16_vm_of_addr Kw emb)
+      fixture_table fixture_table_base fixture_tape_base)
+    by (apply nan16_vm_of_addr_entry_ok).
+  pose proof (nan16_vm_run_halt_cell m _ Hentry) as Hcell.
+  split.
+  - unfold nan16_vm_halted. rewrite Hcell, HnhF. discriminate.
+  - exact Hrunhalt.
+Qed.
+
+Theorem embed_lic_eventually_canonical_halted_wander_uncondN :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    left_infinite_eventually_halts rows c0 ->
+    exists Kw m,
+      (m <= Kw)%nat /\
+      nan16_vm_halted
+        (vm_run m
+          (nan16_vm_of_addr Kw (embed_config (lic_native_init rows c0 Kw) 0))
+          fixture_table fixture_table_base) /\
+      a_halted (address_run m address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0 Hsrc.
+  destruct (embed_lic_exists_minimal_halted p rows c0 Hwf Hne Hlen Hok
+    Hhalt0 Hsrc) as [Kw [m [HmKw [Hmpos [Hhaltm [_ Hbefore]]]]]].
+  exists Kw, m. split; [exact HmKw|].
+  exact (embed_canonical_halted_of_wander_uncondN rows c0 Kw m
+    Hhalt0 Hhaltm Hbefore Hmpos HmKw).
+Qed.
+
+Print Assumptions embed_canonical_halted_of_wander_uncondN.
+Print Assumptions embed_lic_eventually_canonical_halted_wander_uncondN.
 Print Assumptions always_right_head_bounds_512.
 Print Assumptions always_right_both_vms_halted_512N.
 Print Assumptions ok_runN_run_bounds.
