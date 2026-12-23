@@ -81,7 +81,7 @@ Proof.
   intros tn m a Hwf Ha.
   destruct Hwf as (H1 & H2 & H3 & H4 & H5).
   unfold flat_getN, mem_getN, flat_wordsN.
-  unfold tape_hi_of, str_lo_of, image_len_of,
+  unfold image_len_of, str_lo_of, tape_hi_of,
     code_hi, data_lo, data_hi, pad_lo, pad_hi, tape_lo in *.
   destruct (a <? 4096) eqn:E1.
   - destruct (a <? 1576) eqn:E2.
@@ -245,7 +245,7 @@ Proof.
   intros tn m a v Hwf Ha.
   destruct Hwf as (H1 & H2 & H3 & H4 & H5).
   unfold flat_wordsN, mem_setN.
-  unfold tape_hi_of, str_lo_of, image_len_of,
+  unfold image_len_of, str_lo_of, tape_hi_of,
     code_hi, data_lo, data_hi, pad_lo, pad_hi, tape_lo in *.
   destruct (a <? 4096) eqn:E1.
   - destruct (a <? 1576) eqn:E2.
