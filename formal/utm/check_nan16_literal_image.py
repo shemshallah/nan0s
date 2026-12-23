@@ -52,6 +52,7 @@ COQ_X86_REFINE = ROOT / "formal/utm/MinskyNaN16LiteralX86Refine.v"
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
 WORDS_SHA256 = "43fbe83226221463b91d99862eba53cdb61a2fb7ba59d397abc755af4522a7d7"
+LITERAL_IMAGE_LE_SHA256 = "ab6088d26bb8bef5acce811c15c87f19200374d181ad9cd39b2a2f385a63ef76"
 NAN_NMK_SHA256 = "587116bdffc7715d0dffd6846767dbda76a9d14b55085e9ed8ed08cbdfe1009b"
 WORD_COUNT = 4366
 
@@ -315,6 +316,19 @@ def main() -> int:
         coq_words == word_words,
         "first mismatch at "
         + str(next((i for i, (a, b) in enumerate(zip(coq_words, word_words)) if a != b), "length")),
+    )
+    little_endian_image = b"".join(
+        int(w, 16).to_bytes(8, "little") for w in word_words
+    )
+    checker.check(
+        "little-endian byte image length",
+        len(little_endian_image) == 8 * WORD_COUNT,
+        f"got {len(little_endian_image)}",
+    )
+    checker.check(
+        "little-endian byte image hash",
+        sha256_bytes(little_endian_image) == LITERAL_IMAGE_LE_SHA256,
+        "got " + sha256_bytes(little_endian_image),
     )
     if args.regenerate_coq:
         expected = coq_source(word_words)
