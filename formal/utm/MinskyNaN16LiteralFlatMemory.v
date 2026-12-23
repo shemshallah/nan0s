@@ -788,7 +788,7 @@ Proof.
   change (word64 (read64_le (flat_bytes (flat_wordsN m)) (8 * a)) =
     word64 (mem_getN tn m a)).
   rewrite (read64_le_flat_mem_getN tn m a Hwf Ha).
-  reflexivity.
+  apply word64_idem.
 Qed.
 
 Lemma x86_store64_mem_flat_words :
