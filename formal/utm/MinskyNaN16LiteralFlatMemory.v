@@ -20,7 +20,7 @@
     compiler build on this file; no byte packing convention is left
     implicit. *)
 
-From Coq Require Import List Arith Bool Lia NArith ZArith String.
+From Coq Require Import List Arith Bool Lia NArith ZArith.
 Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16LiteralMachine
