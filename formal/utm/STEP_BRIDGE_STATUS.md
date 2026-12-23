@@ -2144,8 +2144,9 @@ already unconditional.
   `lic_head_window_halting_p1`, `p1_image_halting`), and the byte-level
   x86-64 encoder `MinskyNaN16LiteralX86Asm.v` renders the block subset
   as real opcode bytes (`X64Instr`, `x64_encode`, `x64_decode`) with the
-  verified round trip `x64_decode_encode` plus computed example byte
-  streams.  Remaining Track D/E work is the semantic connection from
+  verified round trip `x64_decode_encode`, the fuel-indexed whole-program
+  decoder theorem `x64_decode_program_fuel_encode`, and computed
+  example byte streams.  Remaining Track D/E work is the semantic connection from
   those bytes to the block model (an embedded x86-64 semantics), a full
   halted concrete x86 block run through loop exit/puts, and further
   concrete source classes with a head-window or small-window halting
