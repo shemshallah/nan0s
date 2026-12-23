@@ -449,11 +449,11 @@ Proof.
   set (q := w / 256).
   set (r := w mod 256).
   assert (Hq : w = 256 * q + r).
-  { subst q r. symmetry. apply Nat.div_mod. lia. }
+  { subst q r. rewrite Nat.mul_comm. apply Nat.div_mod. lia. }
   rewrite Hq.
   set (Q := q / M).
   assert (Hq2 : q = M * Q + q mod M).
-  { subst Q. symmetry. apply Nat.div_mod. lia. }
+  { subst Q. rewrite Nat.mul_comm. apply Nat.div_mod. lia. }
   rewrite Hq2.
   replace (256 * (M * Q + q mod M) + r)
     with ((r + (q mod M) * 256) + Q * (256 * M)) by nia.
