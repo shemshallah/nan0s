@@ -57,7 +57,7 @@ Proof.
         * apply N.land_le_r.
         * vm_compute. reflexivity.
       + apply (IH (N.shiftr x 8)). exact Hrest. }
-  apply H with 4 w. exact Hin.
+  apply H with (n := 4%nat) (x := w). exact Hin.
 Qed.
 
 Definition join4 (b0 b1 b2 b3 : N) : N :=
