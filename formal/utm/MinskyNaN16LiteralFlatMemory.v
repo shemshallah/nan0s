@@ -383,7 +383,7 @@ Proof.
       + subst b. eapply N.le_lt_trans.
         * apply N.land_le_r.
         * vm_compute. reflexivity.
-      + apply IH. exact Hrest. }
+      + apply (IH (N.shiftr x 8)). exact Hrest. }
   apply H with 8 w. exact Hin.
 Qed.
 
