@@ -1055,14 +1055,14 @@ Proof.
   - pose proof Hrep as HrepKeep.
     destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
     destruct (lp_halted L) eqn:Eh.
-    + assert (Exh : x_halted st = true) by (rewrite Hhalt; exact Eh).
+    + assert (Exh : x_halted st = true) by exact Hhalt.
       cbn [lp_runN]. rewrite Eh.
       cbn [x86_run_block]. rewrite Exh.
       exact HrepKeep.
     + cbn [x86_run_side] in Hside.
       rewrite Eh in Hside.
       destruct Hside as [HpcLen [Hword [ins [Hdec [HsideIns HsideRest]]]]].
-      assert (Exh : x_halted st = false) by (rewrite Hhalt; exact Eh).
+      assert (Exh : x_halted st = false) by exact Hhalt.
       cbn [lp_runN]. rewrite Eh.
       cbn [x86_run_block]. rewrite Exh.
       assert (HstepL : lp_stepN tn L = lp_execN tn L ins).
