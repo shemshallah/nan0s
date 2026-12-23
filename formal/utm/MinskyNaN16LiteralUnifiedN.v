@@ -138,6 +138,29 @@ Proof.
   apply (lp_loop_init_memN_read_image tn c K head a Ha H100 H101 H102 H103).
 Qed.
 
+Definition tape_cells_of (rows : list WideSourceRow) (c0 : LeftInfiniteConfig)
+    (Kw tn : nat) : list N :=
+  window_tapeN tn
+    (embed_config (lic_native_init rows c0 Kw) 0) Kw.
+
+Definition image_of_source (rows : list WideSourceRow) (c0 : LeftInfiniteConfig)
+    (Kw tn : nat) : list N :=
+  image_of_tape (tape_cells_of rows c0 Kw tn).
+
+Lemma literal_vm_of_imageN_mem_read_source :
+  forall rows c0 Kw tn n head a,
+    a < image_len_of tn ->
+    a <> 100 -> a <> 101 -> a <> 102 -> a <> 103 ->
+    vm_mem
+      (literal_vm_of_imageN tn
+        (embed_config (lic_native_init rows c0 Kw) 0) Kw n head) a =
+    payload_word (nth a (image_of_source rows c0 Kw tn) 0%N).
+Proof.
+  intros rows c0 Kw tn n head a Ha H100 H101 H102 H103.
+  unfold image_of_source, tape_cells_of.
+  apply literal_vm_of_imageN_mem_read; assumption.
+Qed.
+
 Lemma literal_vm_of_imageN_mem_read :
   forall tn c K n head a,
     a < image_len_of tn ->
@@ -259,6 +282,43 @@ Proof.
   split.
   - rewrite literal_vm_of_imageN_eq. exact Hlp.
   - split; [exact Hcan|exact Haddr].
+Qed.
+
+Theorem nan0s_unified_image_canonical_universalityN :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    (left_infinite_eventually_halts rows c0 <->
+     exists Kw m,
+       (m <= Kw)%nat /\
+       nan16_vm_halted
+         (vm_run m
+           (nan16_vm_of_addr Kw
+             (embed_config (lic_native_init rows c0 Kw) 0))
+           fixture_table fixture_table_base) /\
+       a_halted (address_run m address_step_indexed
+         (embed_config (lic_native_init rows c0 Kw) 0)) = true).
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0. split.
+  - intros Hsrc.
+    exact (embed_lic_eventually_canonical_halted_wander_uncondN p rows c0
+      Hwf Hne Hlen Hok Hhalt0 Hsrc).
+  - intros [Kw [m [HmKw [Hvm Hhaltaddr]]]].
+    eapply nan16_vm_halt_to_source with (p:=p) (K:=Kw) (t:=m)
+      (vm:=nan16_vm_of_addr Kw
+        (embed_config (lic_native_init rows c0 Kw) 0)).
+    + exact Hwf.
+    + exact Hne.
+    + exact Hlen.
+    + exact Hok.
+    + exact HmKw.
+    + apply nan16_vm_of_addr_entry_ok.
+    + apply nan16_vm_of_addr_window_rep.
+      unfold embed_config. cbn [a_head]. lia.
+    + exact Hvm.
 Qed.
 
 Theorem nan0s_unified_image_universality_wander_uncondN :
