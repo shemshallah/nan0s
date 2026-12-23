@@ -48,6 +48,7 @@ COQ_UNIFIED = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedN.v"
 COQ_FLAT = ROOT / "formal/utm/MinskyNaN16LiteralFlatMemory.v"
 COQ_X86 = ROOT / "formal/utm/MinskyNaN16LiteralX86.v"
 COQ_X86_REFINE = ROOT / "formal/utm/MinskyNaN16LiteralX86Refine.v"
+COQ_X86_OUTPUT = ROOT / "formal/utm/MinskyNaN16LiteralX86Output.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -534,6 +535,26 @@ def main() -> int:
                 "Theorem x86_run_block_refines",
                 "Theorem x86_run_block_halted",
                 "Theorem x86_run_block_halted_iff",
+            )
+        ),
+    )
+    try:
+        x86_output_text = COQ_X86_OUTPUT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 output file present", False, str(exc))
+        x86_output_text = ""
+    checker.check(
+        "Coq x86 output declarations",
+        all(
+            marker in x86_output_text
+            for marker in (
+                "Fixpoint lp_out_chars",
+                "Definition x86_out_char",
+                "Definition x86_ins_trace",
+                "Fixpoint x86_run_trace",
+                "Lemma lp_out_execN_chars",
+                "Theorem x86_run_trace_refines",
+                "Corollary x86_run_trace_from_empty",
             )
         ),
     )

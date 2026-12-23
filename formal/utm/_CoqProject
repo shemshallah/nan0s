@@ -128,6 +128,7 @@ MinskyNaN16LiteralMemory.v
 MinskyNaN16LiteralFlatMemory.v
 MinskyNaN16LiteralX86.v
 MinskyNaN16LiteralX86Refine.v
+MinskyNaN16LiteralX86Output.v
 MinskyNaN16LiteralExecN.v
 
 MinskyNaN16LiteralLoopControl.v
