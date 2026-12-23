@@ -472,6 +472,70 @@ Definition x86_exec_core (ins : InstrP) (st : X86State) : X86State :=
   | pHALT => x86_halt st
   end.
 
+
+(** ** Side conditions for the x86 step blocks *)
+
+Inductive x86_step_side (tn : nat) (L : LPState) : InstrP -> Prop :=
+| XSS_MOVI : forall d imm,
+    d < 16 ->
+    imm < 2 ^ 32 ->
+    x86_step_side tn L (pMOVI d imm)
+| XSS_CMP : forall a b,
+    a < 16 ->
+    b < 16 ->
+    x86_step_side tn L (pCMP a b)
+| XSS_JMP : forall p target,
+    lp_k L <> 3 ->
+    x86_step_side tn L (pJMP p target)
+| XSS_SHL : forall d a imm,
+    d < 16 ->
+    a < 16 ->
+    x86_step_side tn L (pSHL d a imm)
+| XSS_SHR : forall d a imm,
+    d < 16 ->
+    a < 16 ->
+    x86_step_side tn L (pSHR d a imm)
+| XSS_ADD : forall d a b,
+    d < 16 ->
+    a < 16 ->
+    b < 16 ->
+    x86_step_side tn L (pADD d a b)
+| XSS_SUB : forall d a b,
+    d < 16 ->
+    a < 16 ->
+    b < 16 ->
+    x86_step_side tn L (pSUB d a b)
+| XSS_LD : forall d a imm,
+    d < 16 ->
+    a < 16 ->
+    (N.to_nat (lget_regN (lp_reg L) a) + imm) < image_len_of tn ->
+    (mem_getN tn (lp_mem L)
+       (N.to_nat (lget_regN (lp_reg L) a) + imm) < 2 ^ 64)%N ->
+    x86_step_side tn L (pLD d a imm)
+| XSS_ST : forall d a imm,
+    d < 16 ->
+    a < 16 ->
+    (N.to_nat (lget_regN (lp_reg L) a) + imm) < image_len_of tn ->
+    (nan_mkwordN (lget_regN (lp_reg L) d) 10 < 2 ^ 64)%N ->
+    x86_step_side tn L (pST d a imm)
+| XSS_BOOL8 : forall d a b,
+    d < 16 ->
+    a < 16 ->
+    b < 16 ->
+    x86_step_side tn L (pBOOL 8 d a b)
+| XSS_PUTC : forall d,
+    x86_step_side tn L (pPUTC d)
+| XSS_CALL : forall target,
+    S (lp_pc L) < 2 ^ 32 ->
+    x86_step_side tn L (pCALL target)
+| XSS_RET :
+    x86_step_side tn L pRET
+| XSS_RETP : forall p,
+    lp_k L <> 3 ->
+    x86_step_side tn L (pRETP p)
+| XSS_HALT :
+    x86_step_side tn L pHALT.
+
 (** ** Literal-instruction refinement theorems *)
 
 Theorem x86_repN_MOVI :
@@ -923,6 +987,31 @@ Proof.
   - simpl. exact Hwf.
 Qed.
 
+Theorem x86_exec_core_refines :
+  forall tn L st ins,
+    x86_repN tn L st ->
+    x86_step_side tn L ins ->
+    x86_repN tn (lp_execN tn L ins) (x86_exec_core ins st).
+Proof.
+  intros tn L st ins Hrep Hside.
+  destruct Hside.
+  - eapply x86_repN_MOVI; eauto.
+  - eapply x86_repN_CMP; eauto.
+  - eapply x86_repN_JMP; eauto.
+  - eapply x86_repN_SHL; eauto.
+  - eapply x86_repN_SHR; eauto.
+  - eapply x86_repN_ADD; eauto.
+  - eapply x86_repN_SUB; eauto.
+  - eapply x86_repN_LD; eauto.
+  - eapply x86_repN_ST; eauto.
+  - eapply x86_repN_BOOL8; eauto.
+  - eapply x86_repN_PUTC; eauto.
+  - eapply x86_repN_CALL; eauto.
+  - eapply x86_repN_RET; eauto.
+  - eapply x86_repN_RETP; eauto.
+  - eapply x86_repN_HALT; eauto.
+Qed.
+
 Print Assumptions x86_repN_alu_step.
 Print Assumptions x86_repN_cmp_step.
 Print Assumptions x86_repN_jcc_step.
@@ -944,3 +1033,4 @@ Print Assumptions x86_repN_LD.
 Print Assumptions x86_repN_ST.
 Print Assumptions x86_repN_BOOL8.
 Print Assumptions x86_repN_PUTC.
+Print Assumptions x86_exec_core_refines.

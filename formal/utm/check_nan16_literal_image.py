@@ -504,6 +504,8 @@ def main() -> int:
                 "Theorem x86_repN_ST",
                 "Theorem x86_repN_BOOL8",
                 "Theorem x86_repN_PUTC",
+                "Inductive x86_step_side",
+                "Theorem x86_exec_core_refines",
             )
         ),
     )
