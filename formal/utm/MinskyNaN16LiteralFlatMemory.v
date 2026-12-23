@@ -15,8 +15,11 @@
     - [pack_word_le] / [unpack_word_le] fix the little-endian 64-bit
       byte packing and prove [unpack_word_le (pack_word_le w) =
       N.land w (N.ones 64)].
+    - [read64_le] / [write64_le] operate on a flat byte list, and
+      [X86State], [x86_load64] and [x86_store64] refine
+      [mem_getN]/[mem_setN] under the aligned word-address convention.
 
-    Byte-addressed x86 instruction semantics and the step-refinement
+    Arithmetic/branch x86 instruction semantics and the step-refinement
     compiler build on this file; no byte packing convention is left
     implicit. *)
 

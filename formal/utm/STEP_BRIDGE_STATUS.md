@@ -1958,10 +1958,14 @@ parameterization (Track A).
   `host_flat`, `host_flat_mem_getN`, `host_flat_mem_setN`,
   `pack_word_le`, `unpack_word_le`, `unpack_pack_word_le`,
   `flat_bytes`, `flat_bytes_length`, `ByteMem`, `byte_at`,
-  `read64_le`, `write64_le`, `read64_le_flat_bytes` and
-  `read64_le_write64_le` (`MinskyNaN16LiteralFlatMemory.v`), which fix
-  the flat word-memory layout, little-endian 64-bit byte packing, and
-  aligned byte-addressed 64-bit load/store round trips.
+  `read64_le`, `write64_le`, `read64_le_flat_bytes`,
+  `read64_le_write64_le`, `write64_le_flat_bytes_lset`,
+  `X86State`, `x86_load64`, `x86_store64`,
+  `read64_le_flat_mem_getN`, `x86_load64_mem_getN` and
+  `x86_store64_mem_flat_words` (`MinskyNaN16LiteralFlatMemory.v`),
+  which fix the flat word-memory layout, little-endian 64-bit byte
+  packing, aligned byte-addressed 64-bit load/store round trips, and
+  word-level x86-64 load/store refinement over `MemP`.
 
 This is Track A (tickets A1/A2 and the semantics migration) of
 `formal/UNIVERSALITY_PLAN.md`; the N layer now covers the executor,
@@ -1973,13 +1977,15 @@ Track C builder gate now checks both the concrete `N = 256` image and
 a synthetic `N = 512` image.  Track D has started with the flat
 word-memory and byte-packing bridge: five-block `MemP` reads/writes
 agree pointwise with word-addressed host memory, little-endian 64-bit
-packing round-trips modulo `2^64`, and aligned byte-addressed
-`read64_le`/`write64_le` operations reconstruct and update flat words.
-The remaining universality work is the Track D/E x86_64 instruction
-semantics/step refinement and assembled-binary gate, plus recording a
-source-side bound ensuring the minimal window fits the 32-bit head
-payload (`Kw < 2^32`) for the literal image VM; the canonical
-VM/address halting form is already unconditional.
+packing round-trips modulo `2^64`, aligned byte-addressed
+`read64_le`/`write64_le` operations reconstruct and update flat words,
+and the `X86State` load/store instructions refine
+`mem_getN`/`mem_setN`.  The remaining universality work is the Track
+D/E x86_64 arithmetic/branch instruction semantics, literal-step
+refinement and assembled-binary gate, plus recording a source-side
+bound ensuring the minimal window fits the 32-bit head payload
+(`Kw < 2^32`) for the literal image VM; the canonical VM/address
+halting form is already unconditional.
 
 ## Remaining work
 
@@ -2009,10 +2015,11 @@ VM/address halting form is already unconditional.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
-- Track D: flat word memory and little-endian 64-bit byte packing are
-  closed (`MinskyNaN16LiteralFlatMemory.v`); next are byte-addressed
-  x86-64 instruction semantics, literal-step refinement, halting
-  observation, and the assembled-binary byte gate.
+- Track D: flat word memory, little-endian 64-bit byte packing, and
+  `X86State` load/store refinement over `MemP` are closed
+  (`MinskyNaN16LiteralFlatMemory.v`); next are arithmetic/branch
+  instruction semantics, literal-step refinement, halting observation,
+  and the assembled-binary byte gate.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is

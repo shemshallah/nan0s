@@ -437,6 +437,12 @@ def main() -> int:
                 "Lemma read64_le_flat_bytes",
                 "Definition write64_le",
                 "Lemma read64_le_write64_le",
+                "Lemma write64_le_flat_bytes_lset",
+                "Record X86State",
+                "Definition x86_load64",
+                "Definition x86_store64",
+                "Lemma x86_load64_mem_getN",
+                "Lemma x86_store64_mem_flat_words",
             )
         ),
     )
