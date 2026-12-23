@@ -455,9 +455,9 @@ Proof.
   { subst Q. apply Nat.div_mod. lia. }
   change (r + (q mod M) * 256 = w mod (256 * M)).
   rewrite Hq.
-  replace (256 * q + r)
-    with (256 * (M * Q + q mod M) + r)
-    by (rewrite Hq2; reflexivity).
+  replace (256 * q)
+    with (256 * (M * Q + q mod M))
+    by (rewrite Hq2 at 1; reflexivity).
   replace (256 * (M * Q + q mod M) + r)
     with ((r + (q mod M) * 256) + Q * (256 * M)) by nia.
   rewrite (Nat.mod_add (r + (q mod M) * 256) Q (256 * M)) by lia.
