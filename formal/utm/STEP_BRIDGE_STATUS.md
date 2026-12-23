@@ -1951,9 +1951,15 @@ parameterization (Track A).
   (`MinskyNaN16LiteralUnifiedN.v`); the parameterized builder gate
   in `check_nan16_literal_image.py` (concrete `N = 256` reproduction,
   a synthetic `N = 512` image hash, and unified N capstone declaration
-  checks); and the N capstone theorems
+  checks); the N capstone theorems
   `fixture_bridge_and_finalN` and `fixture_lp_run_refinesN`
-  (`MinskyNaN16LiteralCapstoneN.v`).
+  (`MinskyNaN16LiteralCapstoneN.v`); and the Track D foundation
+  `flat_wordsN`, `flat_getN_mem_getN`, `flat_wordsN_mem_setN`,
+  `host_flat`, `host_flat_mem_getN`, `host_flat_mem_setN`,
+  `pack_word_le`, `unpack_word_le`, `unpack_pack_word_le`,
+  `flat_bytes` and `flat_bytes_length`
+  (`MinskyNaN16LiteralFlatMemory.v`), which fixes the flat word-memory
+  layout and little-endian 64-bit byte packing.
 
 This is Track A (tickets A1/A2 and the semantics migration) of
 `formal/UNIVERSALITY_PLAN.md`; the N layer now covers the executor,
@@ -1962,9 +1968,13 @@ the full step refinement bridge, the parameterized image builder, the
 bounded-window loader bridge, the initial loop state, the N
 head-bound/wander discharges and the concrete `N = 512` witness.  The
 Track C builder gate now checks both the concrete `N = 256` image and
-a synthetic `N = 512` image.  The remaining universality work is the
-Track D/E x86_64 assembly, plus recording a source-side bound ensuring
-the minimal window fits the 32-bit head payload (`Kw < 2^32`) for the
+a synthetic `N = 512` image.  Track D has started with the flat
+word-memory and byte-packing bridge: five-block `MemP` reads/writes
+agree pointwise with word-addressed host memory, and little-endian
+64-bit packing round-trips modulo `2^64`.  The remaining universality
+work is the Track D/E x86_64 instruction semantics/step refinement and
+assembled-binary gate, plus recording a source-side bound ensuring the
+minimal window fits the 32-bit head payload (`Kw < 2^32`) for the
 literal image VM; the canonical VM/address halting form is already
 unconditional.
 
@@ -1996,6 +2006,10 @@ unconditional.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
+- Track D: flat word memory and little-endian 64-bit byte packing are
+  closed (`MinskyNaN16LiteralFlatMemory.v`); next are byte-addressed
+  x86-64 instruction semantics, literal-step refinement, halting
+  observation, and the assembled-binary byte gate.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
