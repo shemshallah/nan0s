@@ -688,7 +688,7 @@ Proof.
         ((8 + 8 * a) + 8)) by (rewrite pack_word_le_length; lia).
       replace ((8 + 8 * a) + 8 - length (pack_word_le w))
         with (8 * a + 8) by (rewrite pack_word_le_length; lia).
-      rewrite <- (IH a (word64 v) Ha').
+      rewrite <- (IH a v Ha').
       unfold write64_le.
       rewrite <- app_assoc. reflexivity.
 Qed.
