@@ -300,12 +300,11 @@ Definition host_store (mem : HostMem) (a : nat) (v : N) : HostMem :=
   fun x => if Nat.eqb x a then v else mem x.
 
 Lemma host_flat_lset :
-  forall ws a v,
+  forall ws a v x,
     a < length ws ->
-    host_flat (lset_word ws a v) = host_store (host_flat ws) a v.
+    host_flat (lset_word ws a v) x = host_store (host_flat ws) a v x.
 Proof.
-  intros ws a v Ha.
-  apply functional_extensionality. intro x.
+  intros ws a v x Ha.
   unfold host_flat, host_store.
   destruct (Nat.eqb x a) eqn:E.
   - apply Nat.eqb_eq in E. subst x.
@@ -326,13 +325,13 @@ Proof.
 Qed.
 
 Lemma host_flat_mem_setN :
-  forall tn m a v,
+  forall tn m a v x,
     MemP_wfN tn m ->
     a < image_len_of tn ->
-    host_flat (flat_wordsN (mem_setN tn m a v)) =
-    host_store (host_flat (flat_wordsN m)) a v.
+    host_flat (flat_wordsN (mem_setN tn m a v)) x =
+    host_store (host_flat (flat_wordsN m)) a v x.
 Proof.
-  intros tn m a v Hwf Ha.
+  intros tn m a v x Hwf Ha.
   rewrite flat_wordsN_mem_setN by assumption.
   apply host_flat_lset.
   rewrite flat_wordsN_length by exact Hwf.
