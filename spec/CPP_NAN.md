@@ -1168,8 +1168,41 @@ order for the rest of the P1 C++17 track.
   timing.  Negatives check explicit (`!C005D`), private (`!C0058`), missing
   reference conversion constructor (`!C0054`) and a rejected two-user
   conversion chain (`!C0055`).  Limits: rvalue-reference conversion-
-  constructor parameters requiring conversions and conversion-operator/
-  constructor ambiguity resolution remain.
+  constructor parameters require conversions (landed in the next slice) and
+  conversion-operator/constructor ambiguity resolution remains.
+
+- **Rvalue-reference conversion-constructor parameters**
+  (`tools/ncc_cpp_rrefctor_gate.sh`): `p_assign` records the completed
+  expression's value category in `W_ARG_RVAL` (rvalue for lvalue address
+  pairs, class rvalues and rvalue references; lvalue for scalar loads and
+  class lvalues).  `ty_match_score` accepts rvalue-reference parameters for
+  rvalue operands, exact scalar/class base matches, derived conversions and
+  scalar/pointer standard conversions from rvalues or differing-type lvalues
+  (where the conversion yields a prvalue), rejects same-type lvalues and class
+  lvalues, and adds a one-point rvalue-ref preference (`W_CTL_RBON`) over
+  lvalue-reference bindings while preserving by-value/lvalue ambiguity
+  behavior.  `try_conv_ctor` accepts rvalue-reference class sources (for
+  example `std::move(a)` or `static_cast<A&&>(a)`), normalizing them to the
+  referent class type for the class-source address-pair path; overloaded
+  assignment results clear `W_RVAL` so nested assignment trials keep their
+  lvalue category.  Scalar reference casts (`static_cast<int&&>(x)`, `(int&&)x`) retain the operand
+  lvalue address instead of emitting a load as an rvalue.  Direct
+  constructor-call argument handling resolves mixed reference-parameter
+  overloads using the selected parameter type (`W_PCA_RTYP`) and materializes
+  a temporary of the selected reference base; `p_decl_init` rejects a class
+  target left with a scalar or unrelated class source after conversion
+  (`!C0054`).  New scratch fields `W_ARG_RVAL`/`W_CTL_PRR`/`W_CTL_RBON`/
+  `W_PCA_RTYP` use verified-free words `0xF0AB8-0xF0ABB`.  Covers scalar
+  double/int/long long conversions to rvalue-ref constructors, direct and
+  implicit mixed rvalue-vs-lvalue-ref overload selection, xvalue casts and
+  `std::move`, class `A&&` from temporaries, `std::move` lvalues and derived
+  sources, reference lifetime extension, call arguments and destructor
+  timing.  Negatives check lvalue scalar and lvalue class rejection
+  (`!C0054`), explicit rvalue-ref constructor (`!C005D`), ambiguous
+  rvalue-ref constructors (`!C0061`) and private rvalue-ref constructor
+  (`!C0058`).  Limits: conversion-operator/constructor ambiguity resolution,
+  further rvalue-reference function/method conversion subtleties and
+  multi-argument mixed-reference conversion materialization remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

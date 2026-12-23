@@ -1,0 +1,31 @@
+i 7 6 8 6 9 9
+ds 7 7
+oi 17
+oi 17
+o 17 17
+A 7
+A 5
+~A 5
+A 6
+ar 16
+~A 6
+ac 27
+c 15 17 oa 16 27 a 7
+A 9
+C 19
+~A 9
+tc 19
+~C 19
+A 4
+C 14
+t 14
+~C 14
+~A 4
+rc 7
+rr 7
+rd 7
+rc 6
+tr 6
+rd 6
+end
+~A 7

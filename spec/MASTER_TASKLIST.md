@@ -2680,9 +2680,37 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       lifetime extension and destructor timing; negatives explicit !C005D,
       private !C0058, missing reference conversion ctor !C0054 and rejected
       two-user conversion chain !C0055; limits: rvalue-reference conversion
-      ctor params requiring conversions and conversion-operator/constructor
-      ambiguity resolution remain; gated by `ncc_cpp_convclsarg_gate` (native
-      x86-64 positive + !C005D/!C0058/!C0054/!C0055 negatives).
+      ctor params requiring conversions landed in the next item and
+      conversion-operator/constructor ambiguity resolution remain; gated by
+      `ncc_cpp_convclsarg_gate` (native x86-64 positive +
+      !C005D/!C0058/!C0054/!C0055 negatives).
+- [x] C++ rvalue-reference conversion-constructor parameters: p_assign records
+      completed expression value category in W_ARG_RVAL (rvalue address
+      pairs/class rvalues/rvalue refs vs scalar loads/class lvalues);
+      ty_match_score accepts rvalue-ref params for rvalue operands, exact
+      scalar/class base matches, derived conversions and scalar/pointer
+      standard conversions from rvalues or differing-type lvalues, rejects
+      same-type and class lvalues, and adds one-point rvalue-ref preference
+      over lvalue-ref bindings without changing by-value/lvalue ambiguity;
+      try_conv_ctor accepts rvalue-ref class sources (std::move /
+      static_cast<A&&>) normalized to the referent class type; overloaded
+      assignment results clear W_RVAL so nested assignment trials keep their
+      lvalue category; scalar reference casts static_cast<int&&>(x) and
+      (int&&)x keep the operand lvalue address; direct constructor-call argument handling resolves mixed
+      reference overloads via selected param type W_PCA_RTYP and materializes
+      the selected reference base; p_decl_init rejects class targets left
+      with scalar/unrelated class source after conversion !C0054; new scratch
+      fields W_ARG_RVAL/W_CTL_PRR/W_CTL_RBON/W_PCA_RTYP use free words
+      0xF0AB8-0xF0ABB; coverage includes scalar double/int/long long
+      conversions, direct/implicit mixed ref overload selection, xvalue casts
+      and std::move, class A&& from temps/std::move/derived sources,
+      reference lifetime extension, call arguments and destructor timing;
+      negatives lvalue scalar/class !C0054, explicit !C005D, ambiguous !C0061
+      and private !C0058; limits: conversion-operator/constructor ambiguity,
+      further rvalue-ref function/method conversion subtleties and
+      multi-argument mixed-reference conversion materialization remain; gated
+      by `ncc_cpp_rrefctor_gate` (native x86-64 positive +
+      !C0054/!C005D/!C0061/!C0058 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

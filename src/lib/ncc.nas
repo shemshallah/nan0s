@@ -1678,6 +1678,10 @@
 .equ W_CC_SDEP      0xF0AB5  ; saved conversion depth around ctor lookup
 .equ W_CC_CTGT      0xF0AB6  ; pointer-wrapped target class for base offset
 .equ W_RLV_KBASE    0xF0AB7  ; reference lvalue conversion target base type
+.equ W_ARG_RVAL     0xF0AB8  ; last completed expression is an rvalue
+.equ W_CTL_PRR      0xF0AB9  ; ty_match_score current reference param is rref
+.equ W_CTL_RBON     0xF0ABA  ; rvalue-ref matching preference bonus flag
+.equ W_PCA_RTYP     0xF0ABB  ; constructor ref argument effective target type
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
@@ -2693,6 +2697,7 @@ ST r0,r0,#W_CTOR_NOEXP
 ST r0,r0,#W_ASG_DEPTH
 ST r0,r0,#W_MT_RVCUR
 ST r0,r0,#W_RVAL
+ST r0,r0,#W_ARG_RVAL
 ST r0,r0,#W_CCQ_DEPTH
 ST r0,r0,#W_PB_NOOVL
 ST r0,r0,#W_OVL_CTX
@@ -16175,7 +16180,16 @@ LD r1,r0,#W_CASTTYPE
 CALL @expect_set
 CALL @p_unary
 CALL @expect_leave
+; reference casts need the operand lvalue address (class or scalar); only
+; load an rvalue for value casts
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @pp_cast_keep_lv
 CALL @p_emit_rv
+pp_cast_keep_lv:
 ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_CASTTYPE
@@ -18566,6 +18580,7 @@ ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_CTL_ARG
 ST r2,r0,#W_CTL_PAR
+ST r0,r0,#W_CTL_RBON
 CMP r1,r2
 JMP[EQ] @tms_exact
 tms_notexact:
@@ -18574,12 +18589,42 @@ CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[NE] @tms_notref
-; rvalue reference parameters accept only exact rvalue-ref argument types
+; rvalue reference parameters additionally require an rvalue operand unless
+; the argument is already an exact rvalue-reference type (handled above)
 LD r1,r0,#W_CTL_PAR
 CALL @ty_is_rref
+ST r1,r0,#W_CTL_PRR
 CMP r1,r0
 JMP[EQ] @tms_ref_lval
-JMP @tms_fail
+MOVI r2,1
+ST r2,r0,#W_CTL_RBON
+LD r1,r0,#W_CTL_ARG
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @tms_fail
+LD r1,r0,#W_ARG_RVAL
+CMP r1,r0
+JMP[NE] @tms_ref_lval
+; an lvalue still binds an rvalue reference after a scalar/pointer standard
+; conversion produces a converted prvalue; same-type lvalues and class
+; lvalues cannot bind directly
+LD r1,r0,#W_CTL_ARG
+CALL @ty_kind
+CALL @kind_is_arith
+CMP r1,r0
+JMP[NE] @tms_rlv_cvt
+LD r1,r0,#W_CTL_ARG
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @tms_fail
+tms_rlv_cvt:
+LD r1,r0,#W_CTL_PAR
+CALL @ty_base
+LD r2,r0,#W_CTL_ARG
+CMP r1,r2
+JMP[EQ] @tms_fail
 tms_ref_lval:
 ; reference parameter: require the argument to be the same object type
 LD r1,r0,#W_CTL_PAR
@@ -18859,6 +18904,16 @@ MOVI r1,0xFFFF
 SHL r1,r1,16
 ADDI r1,r1,-1
 tms_d:
+; rvalue-reference binding wins ties against an lvalue reference for an
+; rvalue argument (one-point preference, never applied to invalid matches)
+CMPS r1,r0
+JMP[LT] @tms_d_reset
+LD r2,r0,#W_CTL_RBON
+CMP r2,r0
+JMP[EQ] @tms_d_reset
+ADDI r1,r1,1
+tms_d_reset:
+ST r0,r0,#W_CTL_RBON
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -22214,8 +22269,23 @@ CMP r1,r2
 JMP[EQ] @tcc_no
 MOVI r2,#TY_REF
 CMP r1,r2
+JMP[NE] @tcc_src_ok
+; source reference type: allow rvalue reference to class value (xvalue)
+LD r1,r0,#W_CC_SRC
+CALL @ty_is_rref
+CMP r1,r0
 JMP[EQ] @tcc_no
-JMP @tcc_src_ok
+LD r1,r0,#W_CC_SRC
+CALL @ty_base
+ST r1,r0,#W_CC_SRC
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @tcc_src_class
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @tcc_src_class
+JMP @tcc_no
 tcc_src_class:
 MOVI r1,1
 ST r1,r0,#W_CC_CLASS
@@ -27315,7 +27385,13 @@ LD r1,r0,#W_CASTTYPE
 CALL @expect_set
 CALL @p_assign
 CALL @expect_leave
+LD r1,r0,#W_CASTTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @puc_cast_keep_lv
 CALL @p_emit_rv
+puc_cast_keep_lv:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
@@ -32856,6 +32932,7 @@ ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
 MOVI r1,2
 ST r1,r0,#W_LVAL
+ST r0,r0,#W_RVAL
 ST r0,r0,#W_LBIT
 JMP @pas_d
 pas_struct:
@@ -32933,6 +33010,34 @@ ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
 JMP @pas_d
 pas_d:
+; record the value category of the completed expression for rvalue-ref
+; conversion-constructor parameter matching
+LD r1,r0,#W_LVAL
+CMP r1,r0
+JMP[NE] @pas_cat_lv
+MOVI r1,1
+ST r1,r0,#W_ARG_RVAL
+JMP @pas_cat_done
+pas_cat_lv:
+LD r1,r0,#W_RVAL
+CMP r1,r0
+JMP[NE] @pas_cat_rv
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pas_cat_zero
+LD r1,r0,#W_ETYPE
+CALL @ty_sign
+CMP r1,r0
+JMP[EQ] @pas_cat_zero
+pas_cat_rv:
+MOVI r1,1
+ST r1,r0,#W_ARG_RVAL
+JMP @pas_cat_done
+pas_cat_zero:
+ST r0,r0,#W_ARG_RVAL
+pas_cat_done:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -37047,6 +37152,44 @@ CALL @p_emit_rv
 LD r1,r0,#W_DECLTYPE
 CALL @px_cast_stack
 pd_si_norm_done:
+; a class target must yield the target class or a derived class; a scalar
+; or unrelated-class source with no conversion constructor is an error
+LD r1,r0,#W_DECLTYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pd_si_store
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pd_si_srcraw
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+JMP @pd_si_srcset
+pd_si_srcraw:
+LD r1,r0,#W_ETYPE
+pd_si_srcset:
+ST r1,r0,#W_RLV_KBASE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pd_si_chksrc
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @pd_si_badconv
+pd_si_chksrc:
+LD r1,r0,#W_RLV_KBASE
+LD r2,r0,#W_DECLTYPE
+CMP r1,r2
+JMP[EQ] @pd_si_store
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @pd_si_store
+pd_si_badconv:
+MOVI r1,84
+CALL @p_err
+pd_si_store:
 LD r1,r0,#W_DECLTYPE
 MOVI r2,0
 MOVI r3,1
@@ -41483,12 +41626,59 @@ pca_ref_arg:
 CALL @p_assign
 LD r1,r0,#W_ETYPE
 CALL @ctarg_record
-; lvalue scalar/pointer requiring standard conversion to the reference base
+; effective target reference type: common uniform parameter type, or the
+; selected constructor's reference parameter when overloaded constructors
+; have differing reference parameter types
 LD r1,r0,#W_CTOR_DEPTH
 SUB r1,r1,r13
 LA r2,#NCC_CTA_RTYP
 ADD r2,r2,r1
 LD r1,r2,0
+ST r1,r0,#W_PCA_RTYP
+CMP r1,r0
+JMP[NE] @pca_ref_have_ty
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CTARGC
+ADD r2,r2,r1
+LD r3,r2,0
+LA r2,#NCC_CTA_ARITY
+ADD r2,r2,r1
+LD r4,r2,0
+CMP r3,r4
+JMP[NE] @pca_ref_have_ty
+SHL r6,r1,5
+LA r4,#NCC_CTARGS
+ADD r4,r4,r6
+ADDI r6,r14,-3
+LD r1,r6,0
+MOVI r2,0
+CALL @sym_ctor_lookup_typed
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pca_ref_have_ty
+CALL @sym_entry
+LD r2,r1,#SY_ARG
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r3,#NCC_CTA_ARGI
+ADD r3,r3,r1
+LD r3,r3,0
+SHL r3,r3,1
+ADDI r3,r3,3
+ADD r2,r2,r3
+LD r1,r2,0
+ST r1,r0,#W_PCA_RTYP
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @pca_ref_have_ty
+ST r0,r0,#W_PCA_RTYP
+pca_ref_have_ty:
+; lvalue scalar/pointer/class needing conversion to the target reference base
+LD r1,r0,#W_PCA_RTYP
 CALL @ref_arg_lvalue_convert
 CMPS r1,r0
 JMP[GT] @pca_ref_ok
@@ -41496,13 +41686,14 @@ JMP[LT] @pca_ref_err
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pca_ref_ok
-LD r1,r0,#W_CTOR_DEPTH
-SUB r1,r1,r13
-LA r2,#NCC_CTA_RTYP
-ADD r2,r2,r1
-LD r1,r2,0
+; non-lvalue argument: materialize an addressable temporary of the selected
+; reference base (or the argument's own type when unresolved)
+LD r1,r0,#W_PCA_RTYP
 CMP r1,r0
-JMP[EQ] @pca_ref_err
+JMP[NE] @pca_ref_mat_typed
+LD r1,r0,#W_ETYPE
+CALL @ty_ref
+pca_ref_mat_typed:
 CALL @ref_arg_materialize
 CMP r1,r0
 JMP[NE] @pca_ref_ok
@@ -41510,11 +41701,7 @@ pca_ref_err:
 MOVI r1,85
 CALL @p_err
 pca_ref_ok:
-LD r1,r0,#W_CTOR_DEPTH
-SUB r1,r1,r13
-LA r2,#NCC_CTA_RTYP
-ADD r2,r2,r1
-LD r1,r2,0
+LD r1,r0,#W_PCA_RTYP
 CMP r1,r0
 JMP[EQ] @pca_ref_chk_done
 LD r2,r0,#W_LTYPE
@@ -41528,11 +41715,7 @@ LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 pca_ref_pair:
-LD r1,r0,#W_CTOR_DEPTH
-SUB r1,r1,r13
-LA r2,#NCC_CTA_RTYP
-ADD r2,r2,r1
-LD r1,r2,0
+LD r1,r0,#W_PCA_RTYP
 CMP r1,r0
 JMP[EQ] @pca_ref_nooff
 LD r2,r0,#W_LTYPE
