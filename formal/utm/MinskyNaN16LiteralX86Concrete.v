@@ -108,15 +108,27 @@ Proof.
     cbn. vm_compute. reflexivity.
 Qed.
 
+Lemma MemP_words_lt64N_mem_of_tape_tn :
+  forall tn tape,
+    List.length tape = tn ->
+    (forall i, i < List.length tape ->
+      (nth i tape 0%N < 2 ^ 64)%N) ->
+    MemP_words_lt64N tn (mem_of_tape tape).
+Proof.
+  intros tn tape Hlen Htape.
+  rewrite <- Hlen.
+  apply MemP_words_lt64N_mem_of_tape. exact Htape.
+Qed.
+
 Lemma MemP_words_lt64N_lp_load_windowN :
   forall tn c K,
     MemP_words_lt64N tn (lp_mem (lp_load_windowN tn c K)).
 Proof.
   intros tn c K.
   rewrite (lp_mem_lp_load_windowN tn c K).
-  rewrite <- (window_tapeN_length tn c K).
-  apply MemP_words_lt64N_mem_of_tape.
-  intros i Hi. apply window_tapeN_nth_lt64.
+  apply (MemP_words_lt64N_mem_of_tape_tn tn (window_tapeN tn c K)).
+  - apply window_tapeN_length.
+  - intros i Hi. apply window_tapeN_nth_lt64.
 Qed.
 
 (** ** Word bounds through the four layered loop-init stores *)
