@@ -13,7 +13,9 @@ Import ListNotations.
 From NaNLM Require Import MinskyNaN16LiteralUnifiedN
   MinskyNaN16LiteralX86Invariants MinskyNaN16LiteralX86Concrete
   MinskyNaN16LiteralX86Initial MinskyNaN16LiteralX86Refine
-  MinskyNaN16LiteralLoopFrameN MinskyAddressRefinement.
+  MinskyNaN16LiteralLoopFrameN MinskyAddressRefinement
+  MinskyNaN16LiteralLoopRep MinskyNaN16RunConcrete MinskyNaN16LiteralPuts
+  MinskyNaN16LiteralRunSafeN.
 
 Open Scope nat_scope.
 
