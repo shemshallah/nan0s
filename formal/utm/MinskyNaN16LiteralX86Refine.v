@@ -384,6 +384,73 @@ Proof.
   - exact Hwf.
 Qed.
 
+
+Lemma word64_of_lt64 :
+  forall x,
+    (x < 2 ^ 64)%N ->
+    word64 x = x.
+Proof.
+  intros x Hx.
+  unfold word64.
+  rewrite N.land_ones.
+  apply N.mod_small. exact Hx.
+Qed.
+
+Lemma word_payload_lt32N :
+  forall w, (word_payload w < 2 ^ 32)%N.
+Proof.
+  intro w. unfold word_payload. apply N_land_mask32_lt_two32.
+Qed.
+
+Definition x86_ld32
+    (st : X86State) (d a imm : nat) : X86State :=
+  let addr := N.to_nat (x86_reg64 st a) + imm in
+  let v := word_payload (read64_le (x_mem st) (8 * addr)) in
+  {| x_pc := S (x_pc st);
+     x_reg := fun i => if Nat.eqb i d then word64 v else x_reg st i;
+     x_mem := x_mem st;
+     x_zf := x_zf st;
+     x_cf := x_cf st;
+     x_sf := x_sf st;
+     x_halted := x_halted st |}.
+
+Definition x86_st32
+    (st : X86State) (a imm d : nat) : X86State :=
+  let addr := N.to_nat (x86_reg64 st a) + imm in
+  let v := nan_mkwordN (x86_reg64 st d) 10 in
+  {| x_pc := S (x_pc st);
+     x_reg := x_reg st;
+     x_mem := write64_le (x_mem st) (8 * addr) (word64 v);
+     x_zf := x_zf st;
+     x_cf := x_cf st;
+     x_sf := x_sf st;
+     x_halted := x_halted st |}.
+
+Definition x86_bool32
+    (st : X86State) (tbl d a b : nat) : X86State :=
+  let A := x86_reg32 st a in
+  let B := x86_reg32 st b in
+  x86_alu32 st d (bool_resN tbl A B) false.
+
+Definition x86_putc (st : X86State) (d : nat) : X86State :=
+  {| x_pc := S (x_pc st);
+     x_reg := x_reg st;
+     x_mem := x_mem st;
+     x_zf := x_zf st;
+     x_cf := x_cf st;
+     x_sf := x_sf st;
+     x_halted := x_halted st |}.
+
+Lemma bool_resN_8 :
+  forall a b,
+    bool_resN 8 a b = N.land a b.
+Proof.
+  intros a b.
+  unfold bool_resN.
+  cbn.
+  reflexivity.
+Qed.
+
 (** ** Core block dispatcher *)
 
 Definition x86_exec_core (ins : InstrP) (st : X86State) : X86State :=
@@ -395,11 +462,14 @@ Definition x86_exec_core (ins : InstrP) (st : X86State) : X86State :=
   | pSHR d a imm => x86_shr32 st d a imm
   | pADD d a b => x86_add32 st d a b
   | pSUB d a b => x86_sub32 st d a b
+  | pLD d a imm => x86_ld32 st d a imm
+  | pST d a imm => x86_st32 st a imm d
+  | pBOOL tbl d a b => x86_bool32 st tbl d a b
+  | pPUTC d => x86_putc st d
   | pCALL target => x86_call st target
   | pRET => x86_ret st
   | pRETP p => x86_retp st p
   | pHALT => x86_halt st
-  | _ => st
   end.
 
 (** ** Literal-instruction refinement theorems *)
@@ -681,6 +751,178 @@ Proof.
   apply x86_repN_halt_step; exact Hrep.
 Qed.
 
+
+Theorem x86_repN_LD :
+  forall tn L st d a imm,
+    x86_repN tn L st ->
+    d < 16 ->
+    a < 16 ->
+    let addr := N.to_nat (lget_regN (lp_reg L) a) + imm in
+    addr < image_len_of tn ->
+    (mem_getN tn (lp_mem L) addr < 2 ^ 64)%N ->
+    x86_repN tn (lp_execN tn L (pLD d a imm))
+      (x86_exec_core (pLD d a imm) st).
+Proof.
+  intros tn L st d a imm Hrep Hd Ha addr Haddrlen Hword64.
+  pose proof Hrep as HrepKeep.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
+  assert (Hra : x86_reg64 st a = lget_regN (lp_reg L) a).
+  { unfold x86_reg64. rewrite (Hreg a Ha).
+    apply word64_of_lt32. apply (Hbound a Ha). }
+  assert (Hread : read64_le (x_mem st) (8 * addr) =
+      mem_getN tn (lp_mem L) addr).
+  { rewrite Hmem.
+    rewrite (read64_le_flat_mem_getN tn (lp_mem L) addr Hwf Haddrlen).
+    apply word64_of_lt64. exact Hword64. }
+  replace (x86_exec_core (pLD d a imm) st)
+    with (x86_set_reg st d
+      (word_payload (mem_getN tn (lp_mem L) addr)))
+    by (unfold x86_exec_core, x86_ld32, x86_set_reg; cbn zeta;
+        replace (N.to_nat (x86_reg64 st a) + imm) with addr
+          by (unfold addr; rewrite Hra; reflexivity);
+        rewrite Hread; reflexivity).
+  change (x86_repN tn
+    {| lp_pc := S (lp_pc L);
+       lp_reg := lset_word (lp_reg L) d
+         (word_payload (mem_getN tn (lp_mem L) addr));
+       lp_mem := lp_mem L;
+       lp_k := lp_k L;
+       lp_halted := lp_halted L;
+       lp_out := lp_out L |}
+    (x86_set_reg st d (word_payload (mem_getN tn (lp_mem L) addr)))).
+  apply x86_repN_set_reg_step.
+  - exact HrepKeep.
+  - exact Hd.
+  - apply word_payload_lt32N.
+Qed.
+
+Theorem x86_repN_ST :
+  forall tn L st d a imm,
+    x86_repN tn L st ->
+    d < 16 ->
+    a < 16 ->
+    let addr := N.to_nat (lget_regN (lp_reg L) a) + imm in
+    let v := nan_mkwordN (lget_regN (lp_reg L) d) 10 in
+    addr < image_len_of tn ->
+    (v < 2 ^ 64)%N ->
+    x86_repN tn (lp_execN tn L (pST d a imm))
+      (x86_exec_core (pST d a imm) st).
+Proof.
+  intros tn L st d a imm Hrep Hd Ha addr v Haddrlen Hv64.
+  pose proof Hrep as HrepKeep.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
+  assert (Hra : x86_reg64 st a = lget_regN (lp_reg L) a).
+  { unfold x86_reg64. rewrite (Hreg a Ha).
+    apply word64_of_lt32. apply (Hbound a Ha). }
+  assert (Hrd : x86_reg64 st d = lget_regN (lp_reg L) d).
+  { unfold x86_reg64. rewrite (Hreg d Hd).
+    apply word64_of_lt32. apply (Hbound d Hd). }
+  assert (Hmem' : write64_le (x_mem st) (8 * addr) (word64 v) =
+      flat_bytes (flat_wordsN (mem_setN tn (lp_mem L) addr v))).
+  { rewrite Hmem.
+    rewrite (write64_le_flat_bytes_lset (flat_wordsN (lp_mem L)) addr v).
+    2: { rewrite (flat_wordsN_length tn (lp_mem L) Hwf). exact Haddrlen. }
+    rewrite word64_of_lt64 by exact Hv64.
+    rewrite <- (flat_wordsN_mem_setN tn (lp_mem L) addr v Hwf Haddrlen).
+    reflexivity. }
+  replace (x86_exec_core (pST d a imm) st)
+    with {| x_pc := S (x_pc st);
+            x_reg := x_reg st;
+            x_mem := write64_le (x_mem st) (8 * addr) (word64 v);
+            x_zf := x_zf st;
+            x_cf := x_cf st;
+            x_sf := x_sf st;
+            x_halted := x_halted st |}
+    by (unfold x86_exec_core, x86_st32; cbn zeta;
+        rewrite Hra, Hrd; reflexivity).
+  change (x86_repN tn
+    {| lp_pc := S (lp_pc L);
+       lp_reg := lp_reg L;
+       lp_mem := mem_setN tn (lp_mem L) addr v;
+       lp_k := lp_k L;
+       lp_halted := lp_halted L;
+       lp_out := lp_out L |}
+    {| x_pc := S (x_pc st);
+       x_reg := x_reg st;
+       x_mem := write64_le (x_mem st) (8 * addr) (word64 v);
+       x_zf := x_zf st;
+       x_cf := x_cf st;
+       x_sf := x_sf st;
+       x_halted := x_halted st |}).
+  constructor.
+  - simpl. rewrite Hpc. reflexivity.
+  - simpl. exact Hlen.
+  - intros i Hi. simpl. exact (Hreg i Hi).
+  - intros i Hi. simpl. exact (Hbound i Hi).
+  - simpl. exact Hmem'.
+  - simpl. exact Hk.
+  - simpl. exact Hhalt.
+  - simpl. apply MemP_wfN_mem_setN. exact Hwf.
+Qed.
+
+Theorem x86_repN_BOOL8 :
+  forall tn L st d a b,
+    x86_repN tn L st ->
+    d < 16 ->
+    a < 16 ->
+    b < 16 ->
+    x86_repN tn (lp_execN tn L (pBOOL 8 d a b))
+      (x86_exec_core (pBOOL 8 d a b) st).
+Proof.
+  intros tn L st d a b Hrep Hd Ha Hb.
+  pose proof Hrep as HrepKeep.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
+  set (A := lget_regN (lp_reg L) a).
+  set (B := lget_regN (lp_reg L) b).
+  assert (Hra : x86_reg32 st a = A).
+  { unfold A. apply x86_reg32_eq_of_small with (st:=st).
+    - apply (Hreg a Ha).
+    - apply (Hbound a Ha). }
+  assert (Hrb : x86_reg32 st b = B).
+  { unfold B. apply x86_reg32_eq_of_small with (st:=st).
+    - apply (Hreg b Hb).
+    - apply (Hbound b Hb). }
+  assert (Hvlt : (bool_resN 8 A B < 2 ^ 32)%N).
+  { rewrite bool_resN_8.
+    eapply N.le_lt_trans.
+    - apply N.land_le_r.
+    - apply (Hbound b Hb). }
+  replace (x86_exec_core (pBOOL 8 d a b) st)
+    with (x86_alu32 st d (bool_resN 8 A B) false)
+    by (unfold x86_exec_core, x86_bool32; cbn zeta;
+        rewrite Hra, Hrb; reflexivity).
+  change (x86_repN tn
+    {| lp_pc := S (lp_pc L);
+       lp_reg := lset_word (lp_reg L) d (bool_resN 8 A B);
+       lp_mem := lp_mem L;
+       lp_k := pack_k (N.eqb (bool_resN 8 A B) 0%N) false;
+       lp_halted := lp_halted L;
+       lp_out := lp_out L |}
+    (x86_alu32 st d (bool_resN 8 A B) false)).
+  apply x86_repN_alu_step; [exact HrepKeep|exact Hd|exact Hvlt].
+Qed.
+
+Theorem x86_repN_PUTC :
+  forall tn L st d,
+    x86_repN tn L st ->
+    x86_repN tn (lp_execN tn L (pPUTC d))
+      (x86_exec_core (pPUTC d) st).
+Proof.
+  intros tn L st d Hrep.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
+  change (x86_repN tn (lp_execN tn L (pPUTC d)) (x86_putc st d)).
+  unfold lp_execN, x86_putc.
+  constructor.
+  - simpl. rewrite Hpc. reflexivity.
+  - simpl. exact Hlen.
+  - intros i Hi. simpl. exact (Hreg i Hi).
+  - intros i Hi. simpl. exact (Hbound i Hi).
+  - simpl. exact Hmem.
+  - simpl. exact Hk.
+  - simpl. exact Hhalt.
+  - simpl. exact Hwf.
+Qed.
+
 Print Assumptions x86_repN_alu_step.
 Print Assumptions x86_repN_cmp_step.
 Print Assumptions x86_repN_jcc_step.
@@ -698,3 +940,7 @@ Print Assumptions x86_repN_CALL.
 Print Assumptions x86_repN_RET.
 Print Assumptions x86_repN_RETP.
 Print Assumptions x86_repN_HALT.
+Print Assumptions x86_repN_LD.
+Print Assumptions x86_repN_ST.
+Print Assumptions x86_repN_BOOL8.
+Print Assumptions x86_repN_PUTC.

@@ -496,6 +496,14 @@ def main() -> int:
                 "Theorem x86_repN_RET",
                 "Theorem x86_repN_RETP",
                 "Theorem x86_repN_HALT",
+                "Definition x86_ld32",
+                "Definition x86_st32",
+                "Definition x86_bool32",
+                "Definition x86_putc",
+                "Theorem x86_repN_LD",
+                "Theorem x86_repN_ST",
+                "Theorem x86_repN_BOOL8",
+                "Theorem x86_repN_PUTC",
             )
         ),
     )
