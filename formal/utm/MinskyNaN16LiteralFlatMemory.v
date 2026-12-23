@@ -89,7 +89,6 @@ Proof.
       * apply Nat.ltb_lt in E3.
         repeat rewrite flat_nth_app_lt;
           try (rewrite ?app_length; lia).
-        try reflexivity.
       * apply Nat.ltb_ge in E3.
         apply Nat.ltb_lt in E2.
         rewrite (flat_nth_app_lt (((mp_low m ++ mp_data m) ++ mp_pad m)
@@ -175,7 +174,6 @@ Proof.
         cbn [mp_low mp_data mp_pad mp_tape mp_str].
         repeat rewrite lset_word_app_lt;
           try (rewrite ?app_length; lia).
-        try reflexivity.
       * apply Nat.ltb_ge in E3.
         apply Nat.ltb_lt in E2.
         cbn [mp_low mp_data mp_pad mp_tape mp_str].
