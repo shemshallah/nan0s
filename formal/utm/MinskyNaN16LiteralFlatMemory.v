@@ -524,7 +524,9 @@ Proof.
   intro ws. unfold flat_bytes.
   induction ws as [|w rest IH].
   - reflexivity.
-  - simpl. rewrite app_length, pack_word_le_length, IH.
+  - change (length (pack_word_le w ++ concat (map pack_word_le rest)) =
+      8 * S (length rest)).
+    rewrite app_length, pack_word_le_length, IH.
     simpl. lia.
 Qed.
 
