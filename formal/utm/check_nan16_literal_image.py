@@ -506,6 +506,10 @@ def main() -> int:
                 "Theorem x86_repN_PUTC",
                 "Inductive x86_step_side",
                 "Theorem x86_exec_core_refines",
+                "Definition x86_step_block",
+                "Fixpoint x86_run_block",
+                "Fixpoint x86_run_side",
+                "Theorem x86_run_block_refines",
             )
         ),
     )

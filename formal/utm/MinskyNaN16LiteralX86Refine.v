@@ -1012,6 +1012,81 @@ Proof.
   - eapply x86_repN_HALT; eauto.
 Qed.
 
+
+(** ** Fetch and finite-run refinement *)
+
+Definition x86_step_block (st : X86State) : X86State :=
+  match decode_word_p (read64_le (x_mem st) (8 * x_pc st)) with
+  | Some ins => x86_exec_core ins st
+  | None => st
+  end.
+
+Fixpoint x86_run_block (fuel : nat) (st : X86State) : X86State :=
+  match fuel with
+  | 0 => st
+  | S f =>
+      if x_halted st then st
+      else x86_run_block f (x86_step_block st)
+  end.
+
+Fixpoint x86_run_side (tn : nat) (fuel : nat) (L : LPState) : Prop :=
+  match fuel with
+  | 0 => True
+  | S f =>
+      if lp_halted L then True
+      else
+        (lp_pc L < image_len_of tn) /\
+        (mem_getN tn (lp_mem L) (lp_pc L) < 2 ^ 64)%N /\
+        exists ins,
+          decode_word_p (mem_getN tn (lp_mem L) (lp_pc L)) = Some ins /\
+          x86_step_side tn L ins /\
+          x86_run_side tn f (lp_execN tn L ins)
+  end.
+
+Theorem x86_run_block_refines :
+  forall tn fuel L st,
+    x86_repN tn L st ->
+    x86_run_side tn fuel L ->
+    x86_repN tn (lp_runN tn fuel L) (x86_run_block fuel st).
+Proof.
+  intros tn fuel.
+  induction fuel as [|f IH]; intros L st Hrep Hside.
+  - cbn. exact Hrep.
+  - destruct (lp_halted L) eqn:Eh.
+    + pose proof (xr_halted Hrep) as Hhalt.
+      cbn [lp_runN].
+      rewrite Eh.
+      cbn [x86_run_block].
+      rewrite Hhalt, Eh.
+      exact Hrep.
+    + cbn [x86_run_side] in Hside.
+      rewrite Eh in Hside.
+      destruct Hside as [HpcLen [Hword [ins [Hdec [HsideIns HsideRest]]]]].
+      pose proof (xr_pc Hrep) as Hpc.
+      pose proof (xr_mem Hrep) as Hmem.
+      pose proof (xr_halted Hrep) as Hhalt.
+      pose proof (xr_wf Hrep) as Hwf.
+      cbn [lp_runN].
+      rewrite Eh.
+      cbn [x86_run_block].
+      rewrite Hhalt, Eh.
+      assert (HstepL : lp_stepN tn L = lp_execN tn L ins).
+      { unfold lp_stepN. rewrite Hdec. reflexivity. }
+      assert (HstepX : x86_step_block st = x86_exec_core ins st).
+      { unfold x86_step_block.
+        assert (Hread : read64_le (x_mem st) (8 * x_pc st) =
+            mem_getN tn (lp_mem L) (lp_pc L)).
+        { rewrite Hmem, Hpc.
+          rewrite (read64_le_flat_mem_getN tn (lp_mem L)
+            (lp_pc L) Hwf HpcLen).
+          apply word64_of_lt64. exact Hword. }
+        rewrite Hread, Hdec. reflexivity. }
+      rewrite HstepL, HstepX.
+      apply IH.
+      * apply x86_exec_core_refines; assumption.
+      * exact HsideRest.
+Qed.
+
 Print Assumptions x86_repN_alu_step.
 Print Assumptions x86_repN_cmp_step.
 Print Assumptions x86_repN_jcc_step.
@@ -1034,3 +1109,4 @@ Print Assumptions x86_repN_ST.
 Print Assumptions x86_repN_BOOL8.
 Print Assumptions x86_repN_PUTC.
 Print Assumptions x86_exec_core_refines.
+Print Assumptions x86_run_block_refines.
