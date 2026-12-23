@@ -126,6 +126,18 @@ Proof.
   apply (lp_loop_init_memN_read_image tn c K head a Ha H100 H101 H102 H103).
 Qed.
 
+Lemma lp_loop_initN_mem_read_image :
+  forall tn c K n head a,
+    a < image_len_of tn ->
+    a <> 100 -> a <> 101 -> a <> 102 -> a <> 103 ->
+    mem_getN tn (lp_mem (lp_loop_initN tn c K n head)) a =
+    nth a (image_of_tape (window_tapeN tn c K)) 0%N.
+Proof.
+  intros tn c K n head a Ha H100 H101 H102 H103.
+  unfold lp_loop_initN. cbn [lp_mem].
+  apply (lp_loop_init_memN_read_image tn c K head a Ha H100 H101 H102 H103).
+Qed.
+
 Lemma literal_vm_of_imageN_mem_read :
   forall tn c K n head a,
     a < image_len_of tn ->
@@ -327,6 +339,7 @@ Qed.
 
 Print Assumptions image_loop_memN_eq.
 Print Assumptions literal_vm_of_imageN_eq.
+Print Assumptions lp_loop_initN_mem_read_image.
 Print Assumptions literal_vm_of_imageN_mem_read.
 Print Assumptions nan0s_unified_image_universality_head_boundsN.
 Print Assumptions nan0s_unified_image_universality_wander_uncondN.
