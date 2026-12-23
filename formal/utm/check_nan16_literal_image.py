@@ -52,6 +52,7 @@ COQ_X86_OUTPUT = ROOT / "formal/utm/MinskyNaN16LiteralX86Output.v"
 COQ_X86_SAFE = ROOT / "formal/utm/MinskyNaN16LiteralX86SafeBridge.v"
 COQ_WORD_BOUNDS = ROOT / "formal/utm/MinskyNaN16LiteralWordBounds.v"
 COQ_X86_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX86Initial.v"
+COQ_X86_INVARIANTS = ROOT / "formal/utm/MinskyNaN16LiteralX86Invariants.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -610,6 +611,36 @@ def main() -> int:
                 "Definition x86_state_of_lp",
                 "Lemma pack_k_bits_of_lt4",
                 "Lemma x86_repN_state_of_lp",
+            )
+        ),
+    )
+    try:
+        x86_inv_text = COQ_X86_INVARIANTS.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 invariants file present", False, str(exc))
+        x86_inv_text = ""
+    checker.check(
+        "Coq x86 invariants declarations",
+        all(
+            marker in x86_inv_text
+            for marker in (
+                "Definition MemP_words_lt64N",
+                "Definition LPRegsBoundedN",
+                "Record LPReadyN",
+                "Lemma MemP_words_lt64N_mem_setN",
+                "Lemma MemP_words_lt64N_lp_execN",
+                "Lemma LPRegsBoundedN_lp_execN",
+                "Lemma LPReadyN_lp_run_safeN",
+                "Definition x86_step_side_weak",
+                "Fixpoint x86_run_side_weak",
+                "Lemma read64_le_flat_mem_getN_all",
+                "Theorem x86_repN_LD_any",
+                "Theorem x86_exec_core_refines_weak",
+                "Theorem x86_run_block_refines_weak",
+                "Lemma lp_run_safeN_to_x86_run_side_weak",
+                "Theorem x86_run_block_refines_of_ready_safeN",
+                "Theorem x86_run_block_halted_of_ready_safeN",
+                "Theorem x86_run_block_refines_of_lp_ready_safeN",
             )
         ),
     )
