@@ -508,6 +508,153 @@ Proof.
     rewrite Hh_m. exact Haddr.
 Qed.
 
+Definition lic_head_window_halting (rows : list WideSourceRow)
+    (c0 : LeftInfiniteConfig) : Prop :=
+  exists tn Kw m,
+    (1 <= m)%nat /\
+    (Kw < 2 ^ 32)%nat /\
+    c_halted (run m (lic_native_init rows c0 Kw)) = true /\
+    (forall i, i < m ->
+      c_halted (run i (lic_native_init rows c0 Kw)) = false) /\
+    (forall i, i < m ->
+      0 < head_of (address_run i address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) Kw) /\
+    (forall i, i <= m ->
+      head_of (address_run i address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) Kw + 1 < tn).
+
+Lemma lic_small_window_halting_head_window :
+  forall rows c0,
+    lic_halted c0 = false ->
+    lic_small_window_halting rows c0 ->
+    lic_head_window_halting rows c0.
+Proof.
+  intros rows c0 Hhalt0 [Kw [m [Hmpos [HmKw [HKw32 Hhaltm]]]]].
+  set (cfg := lic_native_init rows c0 Kw).
+  assert (HcfgNotHalt : c_halted cfg = false).
+  { unfold cfg, lic_native_init. rewrite Hhalt0.
+    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
+  assert (Hdec : forall i,
+    {c_halted (run i cfg) = true} +
+    {~ c_halted (run i cfg) = true}).
+  { intro i. destruct (c_halted (run i cfg)) eqn:E.
+    - left. reflexivity.
+    - right. intro H. discriminate. }
+  destruct (minimal_witness (fun i => c_halted (run i cfg) = true)
+    Hdec m Hhaltm) as [m0 [Hm0lem [Hhaltm0 Hmin0]]].
+  assert (Hm0pos : (1 <= m0)%nat).
+  { destruct m0 as [|m0']; [|lia].
+    cbn [run] in Hhaltm0. rewrite HcfgNotHalt in Hhaltm0.
+    discriminate. }
+  assert (Hbefore : forall i, i < m0 ->
+    c_halted (run i cfg) = false).
+  { intros i Hi.
+    destruct (c_halted (run i cfg)) eqn:E; [|reflexivity].
+    exfalso. exact (Hmin0 i Hi E). }
+  assert (Hm0Kw : (m0 <= Kw)%nat) by lia.
+  unfold cfg in Hhaltm0, Hbefore.
+  exists (Kw + m0 + 2), Kw, m0.
+  split; [exact Hm0pos|].
+  split; [exact HKw32|].
+  split; [exact Hhaltm0|].
+  split; [exact Hbefore|].
+  split.
+  - intros i Hi.
+    exact (embed_head_lower_of_wanderN
+      (lic_native_init rows c0 Kw) Kw m0 i Hi Hm0Kw).
+  - intros i Hi.
+    exact (embed_head_upper_of_wanderN
+      (lic_native_init rows c0 Kw) Kw m0 (Kw + m0 + 2) i
+      Hm0Kw Hi ltac:(lia)).
+Qed.
+
+Theorem nan0s_unified_image_universality_head_windowN :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    lic_head_window_halting rows c0 ->
+    exists tn Kw m,
+      (1 <= m)%nat /\
+      (Kw < 2 ^ 32)%nat /\
+      nan16_vm_halted
+        (vm_run m
+          (literal_vm_of_imageN tn
+            (embed_config (lic_native_init rows c0 Kw) 0) Kw m Kw)
+          fixture_table fixture_table_base) /\
+      nan16_vm_halted
+        (vm_run m
+          (nan16_vm_of_addr Kw
+            (embed_config (lic_native_init rows c0 Kw) 0))
+          fixture_table fixture_table_base) /\
+      a_halted (address_run m address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) = true.
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0
+    [tn [Kw [m [Hmpos [HKw32 [Hhaltm [Hbefore [Hlower Hupper]]]]]]]].
+  destruct (embed_both_vms_halted_of_head_boundsN_split tn rows c0 Kw m
+    HKw32 Hhalt0 Hhaltm Hbefore Hmpos Hlower Hupper)
+    as [Hlp [Hcan Haddr]].
+  exists tn, Kw, m. split; [exact Hmpos|].
+  split; [exact HKw32|].
+  split; [|split].
+  - rewrite literal_vm_of_imageN_eq. exact Hlp.
+  - exact Hcan.
+  - exact Haddr.
+Qed.
+
+Lemma always_right_infinite_ok :
+  left_infinite_ok lic_always_right_start.
+Proof.
+  unfold left_infinite_ok, lic_always_right_start. split; [lia|].
+  intros z Hz. reflexivity.
+Qed.
+
+Lemma always_right_head_window_halting :
+  lic_head_window_halting always_right_rows lic_always_right_start.
+Proof.
+  exists 512, 128, 527.
+  split; [lia|].
+  split.
+  { apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
+  split; [exact always_right_cfg_halted_527|].
+  split; [exact always_right_cfg_not_halted_before|].
+  split.
+  - intros i Hi. exact (proj1 (always_right_head_bounds_512 i ltac:(lia))).
+  - intros i Hi. exact (proj2 (always_right_head_bounds_512 i Hi)).
+Qed.
+
+Corollary always_right_image_halting_from_head_window :
+  exists tn Kw m,
+    (1 <= m)%nat /\
+    (Kw < 2 ^ 32)%nat /\
+    nan16_vm_halted
+      (vm_run m
+        (literal_vm_of_imageN tn
+          (embed_config (lic_native_init always_right_rows
+            lic_always_right_start Kw) 0) Kw m Kw)
+        fixture_table fixture_table_base) /\
+    nan16_vm_halted
+      (vm_run m
+        (nan16_vm_of_addr Kw
+          (embed_config (lic_native_init always_right_rows
+            lic_always_right_start Kw) 0))
+        fixture_table fixture_table_base) /\
+    a_halted (address_run m address_step_indexed
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start Kw) 0)) = true.
+Proof.
+  apply nan0s_unified_image_universality_head_windowN with (p := 0).
+  - exact always_right_wellformed.
+  - discriminate.
+  - reflexivity.
+  - exact always_right_infinite_ok.
+  - reflexivity.
+  - exact always_right_head_window_halting.
+Qed.
+
 Lemma always_right_native_init_state :
   c_state (lic_native_init always_right_rows lic_always_right_start 128) = 5.
 Proof.
@@ -666,6 +813,10 @@ Print Assumptions nan0s_unified_image_universality_wander_uncondN.
 Print Assumptions nan0s_unified_image_universality_wander_iffN.
 Print Assumptions lic_small_window_halting_source.
 Print Assumptions nan0s_unified_image_small_window_iffN.
+Print Assumptions lic_small_window_halting_head_window.
+Print Assumptions nan0s_unified_image_universality_head_windowN.
+Print Assumptions always_right_head_window_halting.
+Print Assumptions always_right_image_halting_from_head_window.
 Print Assumptions always_right_ok_runN_512_526.
 Print Assumptions always_right_image_halting_512N.
 Print Assumptions always_right_image_mem_512.
