@@ -416,9 +416,13 @@ Proof.
         (b :: (bs' ++ concat (map x64_encode p))) = Some (i :: p)).
       cbn [x64_decode_program_fuel].
       rewrite Hdec. cbn.
-      change (x64_decode_program_fuel (List.length p)
-        (x64_encode_program p) = Some p).
-      apply IH. exact Hp.
+      change (match x64_decode_program_fuel (List.length p)
+        (x64_encode_program p) with
+        | Some is => Some (i :: is)
+        | None => None
+        end = Some (i :: p)).
+      rewrite (IH Hp).
+      reflexivity.
 Qed.
 
 (** ** Block expansion to machine code *)
