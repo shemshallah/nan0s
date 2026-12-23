@@ -1944,7 +1944,11 @@ parameterization (Track A).
   `nan0s_unified_image_universality_wander_uncondN`,
   `nan0s_unified_image_universality_wander_iffN`,
   `lic_small_window_halting`, `lic_small_window_halting_source`,
-  `nan0s_unified_image_small_window_iffN`, and the concrete
+  `nan0s_unified_image_small_window_iffN`,
+  `lic_head_window_halting`, `lic_small_window_halting_head_window`,
+  `nan0s_unified_image_universality_head_windowN`,
+  `always_right_infinite_ok`, `always_right_head_window_halting`,
+  `always_right_image_halting_from_head_window`, and the concrete
   `N = 512` image/literal-executor certificates
   `always_right_ok_runN_512_526`,
   `always_right_image_halting_512N`,
@@ -2021,11 +2025,16 @@ finite-run fetch refinement `x86_run_block_refines` with its halting
 equivalence `x86_run_block_halted_iff`.  Literal-image universality is
 also stated with the explicit source-side small-window predicate
 `lic_small_window_halting` (via
-`nan0s_unified_image_small_window_iffN`) instead of a global 32-bit
-window hypothesis.  The remaining universality work is the Track D/E
-assembled-binary byte gate and output-level check, plus proving a
-concrete source class always admits a small-window halting witness;
-the canonical VM/address halting form is already unconditional.
+`nan0s_unified_image_small_window_iffN`) and the wider head-window
+predicate `lic_head_window_halting` (via
+`nan0s_unified_image_universality_head_windowN`) instead of a global
+32-bit window hypothesis; every small-window witness yields a
+head-window witness, and `always_right` is certified directly by
+`always_right_image_halting_from_head_window`.  The remaining
+universality work is the Track D/E assembled-binary byte gate and
+output-level check, plus proving further concrete source classes admit
+a head-window or small-window halting witness; the canonical
+VM/address halting form is already unconditional.
 
 ## Remaining work
 
