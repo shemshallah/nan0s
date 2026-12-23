@@ -358,6 +358,60 @@ Proof.
   - split; [exact Hcan|exact Haddr].
 Qed.
 
+Theorem nan0s_unified_image_universality_wander_iffN :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    (forall Kw m, (m <= Kw)%nat ->
+      c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+      (forall i, i < m ->
+        c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+      Kw < 2 ^ 32) ->
+    (left_infinite_eventually_halts rows c0 <->
+     exists tn Kw m,
+       (1 <= m)%nat /\
+       (m <= Kw)%nat /\
+       (Kw < 2 ^ 32)%nat /\
+       (Kw + m + 1 < tn)%nat /\
+       nan16_vm_halted
+         (vm_run m
+           (literal_vm_of_imageN tn
+             (embed_config (lic_native_init rows c0 Kw) 0) Kw m Kw)
+           fixture_table fixture_table_base) /\
+       a_halted (address_run m address_step_indexed
+         (embed_config (lic_native_init rows c0 Kw) 0)) = true).
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0 Hbound32. split.
+  - intros Hsrc.
+    destruct (embed_lic_exists_minimal_halted p rows c0 Hwf Hne Hlen Hok
+      Hhalt0 Hsrc) as [Kw [m [HmKw [Hmpos [Hhaltm [HnotHaltm Hbefore]]]]]].
+    assert (HKw32 : Kw < 2 ^ 32) := Hbound32 Kw m HmKw Hhaltm Hbefore.
+    exists (Kw + m + 2), Kw, m.
+    split; [exact Hmpos|].
+    split; [exact HmKw|].
+    split; [exact HKw32|].
+    split; [lia|].
+    destruct (embed_both_vms_halted_of_wander_uncondN (Kw + m + 2)
+      rows c0 Kw m HKw32 Hhalt0 Hhaltm Hbefore Hmpos HmKw ltac:(lia))
+      as [Hlp [Hcan Haddr]].
+    split.
+    + rewrite literal_vm_of_imageN_eq. exact Hlp.
+    + exact Haddr.
+  - intros [tn [Kw [m [Hmpos [HmKw [HKw32 [Hlt [Hvm Haddr]]]]]]]].
+    assert (HcfgRun : c_halted (run m
+        (lic_native_init rows c0 Kw)) = true).
+    { destruct (every_zipper_run_has_address_refinement m
+        (lic_native_init rows c0 Kw) 0) as [_ [Hh_m _]].
+      rewrite Hh_m. exact Haddr. }
+    apply (proj2 (lic_lifted_halting_equivalence p rows c0
+      Hwf Hne Hlen Hok)).
+    exists Kw, m. split; [exact HmKw|].
+    unfold lic_native_init in HcfgRun. exact HcfgRun.
+Qed.
+
 Lemma always_right_native_init_state :
   c_state (lic_native_init always_right_rows lic_always_right_start 128) = 5.
 Proof.
@@ -513,6 +567,7 @@ Print Assumptions literal_vm_of_imageN_mem_103.
 Print Assumptions nan0s_unified_image_canonical_universalityN.
 Print Assumptions nan0s_unified_image_universality_head_boundsN.
 Print Assumptions nan0s_unified_image_universality_wander_uncondN.
+Print Assumptions nan0s_unified_image_universality_wander_iffN.
 Print Assumptions always_right_ok_runN_512_526.
 Print Assumptions always_right_image_halting_512N.
 Print Assumptions always_right_image_mem_512.
