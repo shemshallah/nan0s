@@ -33,7 +33,7 @@ Fixpoint lp_out_chars (s : string) : list Ascii.ascii :=
 Lemma lp_out_chars_snoc :
   forall s c,
     lp_out_chars (append s (String c EmptyString)) =
-    lp_out_chars s ++ [c].
+    app (lp_out_chars s) [c].
 Proof.
   intros s c. induction s as [|a rest IH].
   - reflexivity.
@@ -95,8 +95,8 @@ Fixpoint x86_run_trace (fuel : nat) (st : X86State) : list Ascii.ascii :=
       else
         match decode_word_p (read64_le (x_mem st) (8 * x_pc st)) with
         | Some ins =>
-            x86_ins_trace ins st ++
-            x86_run_trace f (x86_exec_core ins st)
+            app (x86_ins_trace ins st)
+              (x86_run_trace f (x86_exec_core ins st))
         | None => []
         end
   end.
@@ -108,7 +108,7 @@ Lemma lp_out_execN_chars :
     x86_repN tn L st ->
     (forall d, ins = pPUTC d -> d < 16) ->
     lp_out_chars (lp_out (lp_execN tn L ins)) =
-    lp_out_chars (lp_out L) ++ x86_ins_trace ins st.
+    app (lp_out_chars (lp_out L)) (x86_ins_trace ins st).
 Proof.
   intros tn L ins st Hrep Hguard.
   destruct ins;
@@ -133,7 +133,7 @@ Theorem x86_run_trace_refines :
     x86_repN tn L st ->
     x86_run_side tn fuel L ->
     lp_out_chars (lp_out (lp_runN tn fuel L)) =
-    lp_out_chars (lp_out L) ++ x86_run_trace fuel st.
+    app (lp_out_chars (lp_out L)) (x86_run_trace fuel st).
 Proof.
   intros tn fuel.
   induction fuel as [|f IH]; intros L st Hrep Hside.
