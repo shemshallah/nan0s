@@ -125,7 +125,7 @@ Proof.
     p1r_native_m p1r_native_m
     p1r_rows_wellformed p1r_rows_nonempty p1r_state_length
     p1r_left_infinite_ok eq_refl).
-  - lia.
+  - pose proof p1r_native_m_ge5. lia.
   - apply Nat.le_refl.
   - exact p1r_native_m_lt.
   - exact p1r_native_halted.
@@ -153,7 +153,7 @@ Proof.
     p1r_native_m p1r_native_m
     p1r_rows_wellformed p1r_rows_nonempty p1r_state_length
     p1r_left_infinite_ok eq_refl).
-  - lia.
+  - pose proof p1r_native_m_ge5. lia.
   - apply Nat.le_refl.
   - exact p1r_native_m_lt.
   - exact p1r_native_halted.
