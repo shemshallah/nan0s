@@ -1999,7 +1999,10 @@ parameterization (Track A).
   the finite-run model `x86_run_block`, the run side predicate
   `x86_run_side`, `x86_run_block_refines`,
   `x86_run_block_halted` and `x86_run_block_halted_iff`
-  (`MinskyNaN16LiteralX86Refine.v`).
+  (`MinskyNaN16LiteralX86Refine.v`); and the output correspondence
+  `lp_out_chars`, `x86_out_char`, `x86_ins_trace`, `x86_run_trace`,
+  `lp_out_execN_chars`, `x86_run_trace_refines` and
+  `x86_run_trace_from_empty` (`MinskyNaN16LiteralX86Output.v`).
 
 This is Track A (tickets A1/A2 and the semantics migration) of
 `formal/UNIVERSALITY_PLAN.md`; the N layer now covers the executor,
@@ -2030,11 +2033,12 @@ predicate `lic_head_window_halting` (via
 `nan0s_unified_image_universality_head_windowN`) instead of a global
 32-bit window hypothesis; every small-window witness yields a
 head-window witness, and `always_right` is certified directly by
-`always_right_image_halting_from_head_window`.  The remaining
-universality work is the Track D/E assembled-binary byte gate and
-output-level check, plus proving further concrete source classes admit
-a head-window or small-window halting witness; the canonical
-VM/address halting form is already unconditional.
+`always_right_image_halting_from_head_window`.  The x86 output trace
+refinement `x86_run_trace_refines` records the exact `PUTC` characters
+appended to `lp_out`.  The remaining universality work is the Track
+D/E assembled-binary byte gate, plus proving further concrete source
+classes admit a head-window or small-window halting witness; the
+canonical VM/address halting form is already unconditional.
 
 ## Remaining work
 
@@ -2069,9 +2073,11 @@ VM/address halting form is already unconditional.
   predicate and control-flow fragment (`MinskyNaN16LiteralX86.v`), and
   the full 15-instruction literal-step refinement tower plus
   finite-run fetch and halting refinement
-  (`MinskyNaN16LiteralX86Refine.v`) are closed; the little-endian
-  byte-image hash is pinned in `check_nan16_literal_image.py`; next are
-  the assembled-binary encoding gate and output-level check.
+  (`MinskyNaN16LiteralX86Refine.v`), and the `PUTC` output-trace
+  refinement (`MinskyNaN16LiteralX86Output.v`) are closed; the
+  little-endian byte-image hash is pinned in
+  `check_nan16_literal_image.py`; next is the assembled-binary encoding
+  gate.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
