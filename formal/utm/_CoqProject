@@ -130,6 +130,8 @@ MinskyNaN16LiteralX86.v
 MinskyNaN16LiteralX86Refine.v
 MinskyNaN16LiteralX86Output.v
 MinskyNaN16LiteralX86SafeBridge.v
+MinskyNaN16LiteralWordBounds.v
+MinskyNaN16LiteralX86Initial.v
 MinskyNaN16LiteralExecN.v
 
 MinskyNaN16LiteralLoopControl.v

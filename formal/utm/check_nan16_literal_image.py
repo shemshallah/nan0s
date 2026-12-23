@@ -50,6 +50,8 @@ COQ_X86 = ROOT / "formal/utm/MinskyNaN16LiteralX86.v"
 COQ_X86_REFINE = ROOT / "formal/utm/MinskyNaN16LiteralX86Refine.v"
 COQ_X86_OUTPUT = ROOT / "formal/utm/MinskyNaN16LiteralX86Output.v"
 COQ_X86_SAFE = ROOT / "formal/utm/MinskyNaN16LiteralX86SafeBridge.v"
+COQ_WORD_BOUNDS = ROOT / "formal/utm/MinskyNaN16LiteralWordBounds.v"
+COQ_X86_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX86Initial.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -576,6 +578,38 @@ def main() -> int:
                 "Theorem x86_run_block_refines_of_safeN",
                 "Theorem x86_run_trace_refines_of_safeN",
                 "Theorem x86_run_block_halted_iff_of_safeN",
+            )
+        ),
+    )
+    try:
+        word_bounds_text = COQ_WORD_BOUNDS.read_text()
+    except OSError as exc:
+        checker.check("Coq word-bounds file present", False, str(exc))
+        word_bounds_text = ""
+    checker.check(
+        "Coq NaN16 word-bounds declarations",
+        all(
+            marker in word_bounds_text
+            for marker in (
+                "Lemma nan_head_le_fff8",
+                "Lemma nan_mkwordN_lt_two64",
+                "Lemma nan_mkwordN_word64",
+            )
+        ),
+    )
+    try:
+        x86_initial_text = COQ_X86_INITIAL.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 initial-state file present", False, str(exc))
+        x86_initial_text = ""
+    checker.check(
+        "Coq x86 initial-state declarations",
+        all(
+            marker in x86_initial_text
+            for marker in (
+                "Definition x86_state_of_lp",
+                "Lemma pack_k_bits_of_lt4",
+                "Lemma x86_repN_state_of_lp",
             )
         ),
     )
