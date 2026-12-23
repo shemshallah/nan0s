@@ -241,8 +241,7 @@ Proof.
     apply MemP_words_lt64N_lp_loop_init_memN.
   - unfold lp_loop_initN. cbn [lp_reg].
     apply lp_loop_init_regsN_length.
-  - unfold lp_loop_initN. cbn [lp_reg].
-    unfold LPRegsBoundedN.
+  - unfold LPRegsBoundedN, lp_loop_initN. cbn [lp_reg].
     intros i Hi. apply loop_init_regsN_bounded; assumption.
 Qed.
 
@@ -263,8 +262,11 @@ Proof.
   destruct Hready as [Hwf Hwords Hlen Hregs].
   assert (Hrep : x86_repN tn (lp_loop_initN tn c K n head)
       (x86_state_of_lp (lp_loop_initN tn c K n head))).
-  { apply x86_repN_state_of_lp; [exact Hlen | exact Hregs | | exact Hwf].
-    unfold lp_loop_initN. cbn [lp_k]. lia. }
+  { apply x86_repN_state_of_lp.
+    - exact Hlen.
+    - exact Hregs.
+    - unfold lp_loop_initN. cbn [lp_k]. lia.
+    - exact Hwf. }
   exact (x86_run_block_refines_of_ready_safeN tn fuel
     (lp_loop_initN tn c K n head)
     (x86_state_of_lp (lp_loop_initN tn c K n head))
