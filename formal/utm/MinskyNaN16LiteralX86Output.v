@@ -120,8 +120,14 @@ Proof.
   assert (Hx86d : x86_reg64 st d = lget_regN (lp_reg L) d).
   { unfold x86_reg64. rewrite (Hreg d Hd).
     apply word64_of_lt32. apply (Hbound d Hd). }
-  simpl [lp_execN x86_ins_trace x86_out_char].
+  change (lp_out_chars
+      (append (lp_out L)
+        (String (Ascii.ascii_of_nat
+          (N.to_nat (N.land (lget_regN (lp_reg L) d) 255%N)))
+          EmptyString)) =
+    app (lp_out_chars (lp_out L)) [x86_out_char st d]).
   rewrite lp_out_chars_snoc.
+  unfold x86_out_char.
   f_equal.
   f_equal.
   f_equal.
