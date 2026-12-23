@@ -62,6 +62,7 @@ COQ_X86_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX86AlwaysRight.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
+COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -783,6 +784,66 @@ def main() -> int:
                 "Theorem p1r_head_window_image_halting",
             )
         ),
+    )
+    try:
+        asm_text = COQ_X86_ASM.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 byte-encoder file present", False, str(exc))
+        asm_text = ""
+    checker.check(
+        "Coq x86 byte-encoder declarations",
+        all(
+            marker in asm_text
+            for marker in (
+                "Definition le32",
+                "Definition join4",
+                "Lemma join4_le32_id",
+                "Inductive X64Instr",
+                "Definition x64_wf",
+                "Definition x64_encode",
+                "Definition x64_decode",
+                "Theorem x64_decode_encode",
+                "Lemma x64_decode_program_encode",
+                "Definition x64_block",
+                "Definition fixture_x64",
+                "Example example_x64_bytes",
+            )
+        ),
+    )
+    # Independent mirror of the encoder for the pinned example program
+    # [xi_mov_mi 0x50034 1; xi_add_eax_ecx; xi_jcc cc_ne 0x20; xi_ret; xi_halt].
+    def le32(w: int) -> list[int]:
+        return [(w >> (8 * i)) & 0xFF for i in range(4)]
+
+    expected_example = (
+        [0xC7, 0x04, 0x25] + le32(0x50034) + le32(1)
+        + [0x01, 0xC8]
+        + [0x0F, 0x85] + le32(0x20)
+        + [0xC3, 0xF4]
+    )
+    example_block = asm_text.split("Example example_x64_bytes :", 1)
+    parsed_example: list[int] | None = None
+    if len(example_block) == 2:
+        body = example_block[1].split("Proof.", 1)[0]
+        parsed_example = [
+            int(tok, 16)
+            for tok in re.findall(r"0x([0-9A-Fa-f]{2})", body)
+        ]
+    checker.check(
+        "Coq example byte list parses",
+        parsed_example is not None,
+        "missing example_x64_bytes",
+    )
+    checker.check(
+        "Coq example bytes equal the independent encoder mirror",
+        parsed_example == expected_example,
+        f"got {parsed_example}",
+    )
+    checker.check(
+        "example byte stream hash",
+        sha256_bytes(bytes(expected_example))
+        == "4f02ad92ab3e87ee5d1111d0a7e014cecf0408fd1c0ada3d6059edc5b573e0e1",
+        "got " + sha256_bytes(bytes(expected_example)),
     )
     return checker.finish()
 
