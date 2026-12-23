@@ -224,6 +224,20 @@ Proof.
   - split; [exact Hcan|exact Haddr].
 Qed.
 
+Lemma always_right_native_init_state :
+  c_state (lic_native_init always_right_rows lic_always_right_start 128) = 5.
+Proof.
+  unfold lic_native_init. cbn [lic_halted].
+  unfold lic_q5_encode, book_q5_raw. apply cfg_ml_state.
+Qed.
+
+Lemma always_right_native_init_halted :
+  c_halted (lic_native_init always_right_rows lic_always_right_start 128) = false.
+Proof.
+  unfold lic_native_init. cbn [lic_halted].
+  unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted.
+Qed.
+
 Lemma always_right_ok_runN_512_526 :
   ok_runN 512 526
     (embed_config (lic_native_init always_right_rows
