@@ -133,7 +133,7 @@ Proof.
   intros tn fuel L st prog Hrep Hsafe Hextra.
   apply x86_run_block_refines.
   - exact Hrep.
-  - apply lp_run_safeN_to_x86_run_side; assumption.
+  - apply lp_run_safeN_to_x86_run_side with (prog := prog); assumption.
 Qed.
 
 Theorem x86_run_trace_refines_of_safeN :
@@ -147,7 +147,7 @@ Proof.
   intros tn fuel L st prog Hrep Hsafe Hextra.
   apply x86_run_trace_refines.
   - exact Hrep.
-  - apply lp_run_safeN_to_x86_run_side; assumption.
+  - apply lp_run_safeN_to_x86_run_side with (prog := prog); assumption.
 Qed.
 
 Theorem x86_run_block_halted_iff_of_safeN :
@@ -161,7 +161,7 @@ Proof.
   intros tn fuel L st prog Hrep Hsafe Hextra.
   apply x86_run_block_halted_iff.
   - exact Hrep.
-  - apply lp_run_safeN_to_x86_run_side; assumption.
+  - apply lp_run_safeN_to_x86_run_side with (prog := prog); assumption.
 Qed.
 
 Print Assumptions x86_step_side_of_LPInstrSideN.
