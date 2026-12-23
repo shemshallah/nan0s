@@ -388,7 +388,7 @@ Proof.
   - intros Hsrc.
     destruct (embed_lic_exists_minimal_halted p rows c0 Hwf Hne Hlen Hok
       Hhalt0 Hsrc) as [Kw [m [HmKw [Hmpos [Hhaltm [HnotHaltm Hbefore]]]]]].
-    assert (HKw32 : Kw < 2 ^ 32) := Hbound32 Kw m HmKw Hhaltm Hbefore.
+    pose proof (Hbound32 Kw m HmKw Hhaltm Hbefore) as HKw32.
     exists (Kw + m + 2), Kw, m.
     split; [exact Hmpos|].
     split; [exact HmKw|].
