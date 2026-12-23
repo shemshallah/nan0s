@@ -1990,7 +1990,8 @@ parameterization (Track A).
   the side-condition predicate `x86_step_side`, the combined dispatcher
   theorem `x86_exec_core_refines`, the fetch block `x86_step_block`,
   the finite-run model `x86_run_block`, the run side predicate
-  `x86_run_side` and `x86_run_block_refines`
+  `x86_run_side`, `x86_run_block_refines`,
+  `x86_run_block_halted` and `x86_run_block_halted_iff`
   (`MinskyNaN16LiteralX86Refine.v`).
 
 This is Track A (tickets A1/A2 and the semantics migration) of
@@ -2013,12 +2014,12 @@ now defined and proved to agree with the literal helpers on bounded
 representation-preserving x86 refinement theorems under `x86_repN`
 (including `LD`, `ST`, `BOOL.8` and output-ignored `PUTC`), together
 with the combined dispatcher theorem `x86_exec_core_refines` and the
-finite-run fetch refinement `x86_run_block_refines`.  The remaining
-universality work is the Track D/E assembled-binary byte gate and
-output-level check, plus recording a source-side bound ensuring the
-minimal window fits the 32-bit head payload (`Kw < 2^32`) for the
-literal image VM; the canonical VM/address halting form is already
-unconditional.
+finite-run fetch refinement `x86_run_block_refines` with its halting
+equivalence `x86_run_block_halted_iff`.  The remaining universality
+work is the Track D/E assembled-binary byte gate and output-level
+check, plus recording a source-side bound ensuring the minimal window
+fits the 32-bit head payload (`Kw < 2^32`) for the literal image VM;
+the canonical VM/address halting form is already unconditional.
 
 ## Remaining work
 
@@ -2052,9 +2053,9 @@ unconditional.
   `X86State` load/store refinement over `MemP`, the arithmetic,
   predicate and control-flow fragment (`MinskyNaN16LiteralX86.v`), and
   the full 15-instruction literal-step refinement tower plus
-  finite-run fetch refinement (`MinskyNaN16LiteralX86Refine.v`) are
-  closed; next are halting/output projection and the assembled-binary
-  byte gate.
+  finite-run fetch and halting refinement
+  (`MinskyNaN16LiteralX86Refine.v`) are closed; next are the
+  assembled-binary byte gate and output-level check.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
