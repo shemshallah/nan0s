@@ -1942,7 +1942,9 @@ parameterization (Track A).
   `nan0s_unified_image_canonical_universalityN`,
   `nan0s_unified_image_universality_head_boundsN`,
   `nan0s_unified_image_universality_wander_uncondN`,
-  `nan0s_unified_image_universality_wander_iffN`, and the concrete
+  `nan0s_unified_image_universality_wander_iffN`,
+  `lic_small_window_halting`, `lic_small_window_halting_source`,
+  `nan0s_unified_image_small_window_iffN`, and the concrete
   `N = 512` image/literal-executor certificates
   `always_right_ok_runN_512_526`,
   `always_right_image_halting_512N`,
@@ -1950,8 +1952,9 @@ parameterization (Track A).
   `always_right_lp_runN_512_rep`
   (`MinskyNaN16LiteralUnifiedN.v`); the parameterized builder gate
   in `check_nan16_literal_image.py` (concrete `N = 256` reproduction,
-  a synthetic `N = 512` image hash, and unified N capstone declaration
-  checks); the N capstone theorems
+  a synthetic `N = 512` image hash, unified N capstone declaration
+  checks, and pinned little-endian byte-image length/hash); the N
+  capstone theorems
   `fixture_bridge_and_finalN` and `fixture_lp_run_refinesN`
   (`MinskyNaN16LiteralCapstoneN.v`); and the Track D foundation
   `flat_wordsN`, `flat_getN_mem_getN`, `flat_wordsN_mem_setN`,
@@ -2015,10 +2018,13 @@ representation-preserving x86 refinement theorems under `x86_repN`
 (including `LD`, `ST`, `BOOL.8` and output-ignored `PUTC`), together
 with the combined dispatcher theorem `x86_exec_core_refines` and the
 finite-run fetch refinement `x86_run_block_refines` with its halting
-equivalence `x86_run_block_halted_iff`.  The remaining universality
-work is the Track D/E assembled-binary byte gate and output-level
-check, plus recording a source-side bound ensuring the minimal window
-fits the 32-bit head payload (`Kw < 2^32`) for the literal image VM;
+equivalence `x86_run_block_halted_iff`.  Literal-image universality is
+also stated with the explicit source-side small-window predicate
+`lic_small_window_halting` (via
+`nan0s_unified_image_small_window_iffN`) instead of a global 32-bit
+window hypothesis.  The remaining universality work is the Track D/E
+assembled-binary byte gate and output-level check, plus proving a
+concrete source class always admits a small-window halting witness;
 the canonical VM/address halting form is already unconditional.
 
 ## Remaining work
@@ -2054,8 +2060,9 @@ the canonical VM/address halting form is already unconditional.
   predicate and control-flow fragment (`MinskyNaN16LiteralX86.v`), and
   the full 15-instruction literal-step refinement tower plus
   finite-run fetch and halting refinement
-  (`MinskyNaN16LiteralX86Refine.v`) are closed; next are the
-  assembled-binary byte gate and output-level check.
+  (`MinskyNaN16LiteralX86Refine.v`) are closed; the little-endian
+  byte-image hash is pinned in `check_nan16_literal_image.py`; next are
+  the assembled-binary encoding gate and output-level check.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
