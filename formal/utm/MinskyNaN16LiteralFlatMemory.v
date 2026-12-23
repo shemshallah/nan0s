@@ -334,7 +334,7 @@ Proof.
   intros tn m a v x Hwf Ha.
   rewrite flat_wordsN_mem_setN by assumption.
   apply host_flat_lset.
-  rewrite flat_wordsN_length by exact Hwf.
+  rewrite (flat_wordsN_length tn m Hwf).
   exact Ha.
 Qed.
 
