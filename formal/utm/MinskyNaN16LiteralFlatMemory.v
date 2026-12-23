@@ -530,9 +530,121 @@ Proof.
     simpl. lia.
 Qed.
 
+(** ** Byte-addressed host memory *)
+
+Definition ByteMem := list N.
+
+Definition byte_at (bs : ByteMem) (addr : nat) : N :=
+  N.land (nth addr bs 0%N) 255%N.
+
+Lemma skipn_app_ge :
+  forall (l1 l2 : list N) n,
+    length l1 <= n ->
+    skipn n (l1 ++ l2) = skipn (n - length l1) l2.
+Proof.
+  intros l1. induction l1 as [|x xs IH]; intros l2 n Hn.
+  - simpl. replace (n - 0) with n by lia. reflexivity.
+  - destruct n as [|n]; simpl in *.
+    + lia.
+    + apply IH. lia.
+Qed.
+
+Lemma firstn_app_length :
+  forall (l1 l2 : list N),
+    firstn (length l1) (l1 ++ l2) = l1.
+Proof.
+  intros l1 l2. induction l1 as [|x xs IH]; simpl.
+  - reflexivity.
+  - rewrite IH. reflexivity.
+Qed.
+
+Lemma firstn_pack_word_le_app :
+  forall w rest,
+    firstn 8 (pack_word_le w ++ rest) = pack_word_le w.
+Proof.
+  intros w rest.
+  rewrite <- (pack_word_le_length w) at 1.
+  apply firstn_app_length.
+Qed.
+
+Lemma firstn_length_le_local :
+  forall (l : list N) n,
+    n <= length l ->
+    length (firstn n l) = n.
+Proof.
+  induction l as [|x xs IH]; intros n Hn.
+  - simpl in Hn. assert (n = 0) by lia. subst n. reflexivity.
+  - destruct n as [|n]; simpl in *.
+    + reflexivity.
+    + rewrite IH; lia.
+Qed.
+
+Lemma firstn_skipn_flat_bytes :
+  forall ws a,
+    a < length ws ->
+    firstn 8 (skipn (8 * a) (flat_bytes ws)) =
+    pack_word_le (nth a ws 0%N).
+Proof.
+  intros ws. induction ws as [|w rest IH]; intros a Ha.
+  - simpl in Ha; lia.
+  - destruct a as [|a].
+    + change (firstn 8 (pack_word_le w ++ flat_bytes rest) =
+        pack_word_le w).
+      apply firstn_pack_word_le_app.
+    + replace (8 * S a) with (8 + 8 * a) by lia.
+      change (firstn 8 (skipn (8 + 8 * a)
+        (pack_word_le w ++ flat_bytes rest)) =
+        pack_word_le (nth a rest 0%N)).
+      rewrite (skipn_app_ge (pack_word_le w) (flat_bytes rest)
+        (8 + 8 * a)) by (rewrite pack_word_le_length; lia).
+      replace (8 + 8 * a - length (pack_word_le w)) with (8 * a)
+        by (rewrite pack_word_le_length; lia).
+      apply IH. simpl in Ha; lia.
+Qed.
+
+Definition read64_le (bs : ByteMem) (addr : nat) : N :=
+  unpack_word_le (firstn 8 (skipn addr bs)).
+
+Definition write64_le (bs : ByteMem) (addr : nat) (w : N) : ByteMem :=
+  firstn addr bs ++ pack_word_le w ++ skipn (addr + 8) bs.
+
+Lemma read64_le_flat_bytes :
+  forall ws a,
+    a < length ws ->
+    read64_le (flat_bytes ws) (8 * a) =
+    N.land (nth a ws 0%N) (N.ones 64).
+Proof.
+  intros ws a Ha.
+  unfold read64_le.
+  rewrite firstn_skipn_flat_bytes by exact Ha.
+  apply unpack_pack_word_le.
+Qed.
+
+Lemma read64_le_write64_le :
+  forall bs addr w,
+    addr + 8 <= length bs ->
+    read64_le (write64_le bs addr w) addr =
+    N.land w (N.ones 64).
+Proof.
+  intros bs addr w Hle.
+  unfold read64_le, write64_le.
+  rewrite (skipn_app_ge (firstn addr bs)
+    (pack_word_le w ++ skipn (addr + 8) bs) addr)
+    by (rewrite firstn_length_le_local; lia).
+  replace (addr - length (firstn addr bs)) with 0
+    by (rewrite firstn_length_le_local; lia).
+  change (unpack_word_le
+    (firstn 8 (pack_word_le w ++ skipn (addr + 8) bs)) =
+    N.land w (N.ones 64)).
+  rewrite firstn_pack_word_le_app.
+  apply unpack_pack_word_le.
+Qed.
+
 Print Assumptions flat_getN_mem_getN.
 Print Assumptions flat_wordsN_mem_setN.
 Print Assumptions host_flat_mem_getN.
 Print Assumptions host_flat_mem_setN.
 Print Assumptions unpack_pack_word_le.
 Print Assumptions flat_bytes_length.
+Print Assumptions read64_le_flat_bytes.
+Print Assumptions read64_le_write64_le.
