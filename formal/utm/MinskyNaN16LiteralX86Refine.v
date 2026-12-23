@@ -83,7 +83,7 @@ Record x86_repN (tn : nat) (L : LPState) (st : X86State) : Prop := {
   xr_pc : x_pc st = lp_pc L;
   xr_len : List.length (lp_reg L) = 16;
   xr_reg : forall i, i < 16 -> x_reg st i = lget_regN (lp_reg L) i;
-  xr_bound : forall i, i < 16 -> (x_reg st i < 2 ^ 32)%N;
+  xr_bound : forall i, i < 16 -> (lget_regN (lp_reg L) i < 2 ^ 32)%N;
   xr_mem : x_mem st = flat_bytes (flat_wordsN (lp_mem L));
   xr_k : pack_k (x_zf st) (x_cf st) = lp_k L;
   xr_halted : x_halted st = lp_halted L;
@@ -96,12 +96,12 @@ Lemma x86_rep_regs_update :
     d < 16 ->
     (v < 2 ^ 32)%N ->
     (forall i, i < 16 -> x_reg st i = lget_regN (lp_reg L) i) ->
-    (forall i, i < 16 -> (x_reg st i < 2 ^ 32)%N) ->
+    (forall i, i < 16 -> (lget_regN (lp_reg L) i < 2 ^ 32)%N) ->
     (forall i, i < 16 ->
       (if Nat.eqb i d then word64 v else x_reg st i) =
       lget_regN (lset_word (lp_reg L) d v) i) /\
     (forall i, i < 16 ->
-      ((if Nat.eqb i d then word64 v else x_reg st i) < 2 ^ 32)%N).
+      (lget_regN (lset_word (lp_reg L) d v) i < 2 ^ 32)%N).
 Proof.
   intros L st d v Hlen Hd Hv Hreg Hbound.
   split.
@@ -117,9 +117,11 @@ Proof.
   - intros i Hi.
     destruct (Nat.eqb i d) eqn:E.
     + apply Nat.eqb_eq in E. subst i.
-      rewrite word64_of_lt32 by exact Hv.
+      rewrite lget_regN_lset_word_eq.
+      2: { rewrite Hlen. exact Hi. }
       exact Hv.
     + apply Nat.eqb_neq in E.
+      rewrite (lget_regN_lset_word_neq (lp_reg L) d v i E).
       exact (Hbound i Hi).
 Qed.
 
