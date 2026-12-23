@@ -488,22 +488,6 @@ Proof.
       rewrite app_assoc. reflexivity.
 Qed.
 
-Theorem x86_run_trace_refines_of_ready_safeN :
-  forall tn fuel L st prog,
-    x86_repN tn L st ->
-    LPReadyN tn L ->
-    lp_run_safeN tn fuel L prog ->
-    lp_out_chars (lp_out (lp_runN tn fuel L)) =
-    app (lp_out_chars (lp_out L)) (x86_run_trace fuel st).
-Proof.
-  intros tn fuel L st prog Hrep Hready Hsafe.
-  apply x86_run_trace_refines_weak.
-  - exact Hrep.
-  - exact (lpr_words tn L Hready).
-  - apply lp_run_safeN_to_x86_run_side_weak with (prog := prog);
-      assumption.
-Qed.
-
 Lemma lp_run_safeN_to_x86_run_side_weak :
   forall tn fuel L prog,
     LPReadyN tn L ->
@@ -528,6 +512,22 @@ Proof.
       * apply IH with (prog := prog).
         -- apply LPReadyN_lp_execN; assumption.
         -- exact Htail.
+Qed.
+
+Theorem x86_run_trace_refines_of_ready_safeN :
+  forall tn fuel L st prog,
+    x86_repN tn L st ->
+    LPReadyN tn L ->
+    lp_run_safeN tn fuel L prog ->
+    lp_out_chars (lp_out (lp_runN tn fuel L)) =
+    app (lp_out_chars (lp_out L)) (x86_run_trace fuel st).
+Proof.
+  intros tn fuel L st prog Hrep Hready Hsafe.
+  apply x86_run_trace_refines_weak.
+  - exact Hrep.
+  - exact (lpr_words tn L Hready).
+  - apply lp_run_safeN_to_x86_run_side_weak with (prog := prog);
+      assumption.
 Qed.
 
 Theorem x86_run_block_refines_of_ready_safeN :
