@@ -31,7 +31,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralDecode MinskyNaN16LiteralFlatMemory
   MinskyNaN16LiteralPuts.
 
-Open Scope nat_scope.
+Open Scope N_scope.
 
 (** ** 32-bit little-endian fields *)
 
@@ -192,25 +192,25 @@ Definition x64_wf (i : X64Instr) : Prop :=
 
 Definition x64_encode (i : X64Instr) : list N :=
   match i with
-  | xi_mov_mi a v => ([0xC7; 0x04; 0x25] : list N) ++ le32 a ++ le32 v
-  | xi_mov_m_eax a => ([0x89; 0x04; 0x25] : list N) ++ le32 a
-  | xi_mov_m_ecx a => ([0x89; 0x0C; 0x25] : list N) ++ le32 a
-  | xi_mov_eax_m a => ([0x8B; 0x04; 0x25] : list N) ++ le32 a
-  | xi_mov_ecx_m a => ([0x8B; 0x0C; 0x25] : list N) ++ le32 a
-  | xi_mov_eax_idx b => ([0x8B; 0x04; 0x8D] : list N) ++ le32 b
-  | xi_mov_idx_eax b => ([0x89; 0x04; 0x8D] : list N) ++ le32 b
+  | xi_mov_mi a v => [0xC7; 0x04; 0x25 ] ++ le32 a ++ le32 v
+  | xi_mov_m_eax a => [0x89; 0x04; 0x25 ] ++ le32 a
+  | xi_mov_m_ecx a => [0x89; 0x0C; 0x25 ] ++ le32 a
+  | xi_mov_eax_m a => [0x8B; 0x04; 0x25 ] ++ le32 a
+  | xi_mov_ecx_m a => [0x8B; 0x0C; 0x25 ] ++ le32 a
+  | xi_mov_eax_idx b => [0x8B; 0x04; 0x8D ] ++ le32 b
+  | xi_mov_idx_eax b => [0x89; 0x04; 0x8D ] ++ le32 b
   | xi_add_eax_ecx => [0x01; 0xC8]
   | xi_sub_eax_ecx => [0x29; 0xC8]
   | xi_cmp_eax_ecx => [0x39; 0xC8]
   | xi_and_eax_ecx => [0x21; 0xC8]
-  | xi_add_ecx_imm v => ([0x81; 0xC1] : list N) ++ le32 v
+  | xi_add_ecx_imm v => [0x81; 0xC1 ] ++ le32 v
   | xi_shl_eax v => [0xC1; 0xE0; v]
   | xi_shr_eax v => [0xC1; 0xE8; v]
-  | xi_mov_eax_imm v => ([0xB8] : list N) ++ le32 v
-  | xi_mov_ecx_imm v => ([0xB9] : list N) ++ le32 v
-  | xi_jmp r => ([0xE9] : list N) ++ le32 r
-  | xi_jcc cc r => ([0x0F; cc_byte cc] : list N) ++ le32 r
-  | xi_call r => ([0xE8] : list N) ++ le32 r
+  | xi_mov_eax_imm v => [0xB8 ] ++ le32 v
+  | xi_mov_ecx_imm v => [0xB9 ] ++ le32 v
+  | xi_jmp r => [0xE9 ] ++ le32 r
+  | xi_jcc cc r => [0x0F; cc_byte cc ] ++ le32 r
+  | xi_call r => [0xE8 ] ++ le32 r
   | xi_ret => [0xC3]
   | xi_halt => [0xF4]
   | xi_nop => [0x90]
