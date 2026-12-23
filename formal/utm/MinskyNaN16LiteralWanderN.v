@@ -1484,7 +1484,7 @@ Proof.
            Z.of_nat Kw)%Z).
   { intros i Hi.
     pose proof (embed_head_lower_of_wanderN cfg Kw m i Hi HmKw) as B1.
-    unfold head_of in B1. unfold emb, cfg. lia. }
+    unfold head_of in B1. unfold cfg in B1. unfold emb, cfg. lia. }
   assert (HrepFull : nstate_window_rep fixture_table_base fixture_tape_base
       Kw (address_run m address_step_indexed emb)
       (nrun m fixture_table fixture_table_base fixture_tape_base
