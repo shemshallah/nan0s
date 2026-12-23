@@ -2628,10 +2628,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       matching, overloaded conversion constructors, reference-local binding,
       const class-reference call temporaries and destructor timing;
       negatives incompatible source !C0054 and explicit constructor copy-init
-      !C005D; limits: class-valued constructor parameters remain (reference
-      constructor parameter conversions landed in the next item); gated by
-      `ncc_cpp_convstdarg_gate` (native x86-64 positive + !C0054/!C005D
-      negatives).
+      !C005D; limits: reference constructor parameter conversions landed in
+      the next item and class-valued constructor arguments landed two items
+      later; gated by `ncc_cpp_convstdarg_gate` (native x86-64 positive +
+      !C0054/!C005D negatives).
 - [x] C++ reference-constructor parameter standard conversions and lvalue
       reference argument temporaries: `ty_match_score` ranks scalar/pointer
       standard conversions against a reference parameter base with the
@@ -2654,10 +2654,35 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       non-const reference mutation, overload selection and destructor timing;
       negatives missing conversion constructor !C0054, explicit reference
       constructor !C005D and ambiguous reference constructors !C0061; limits:
-      class-valued constructor parameters, scalar rvalue-reference ctor params
-      requiring conversions and class-valued conversion-ctor source arguments
-      remain; gated by `ncc_cpp_refctorconv_gate` (native x86-64 positive +
-      !C0054/!C005D/!C0061 negatives).
+      rvalue-reference ctor params requiring conversions remain
+      (class-valued constructor arguments and class-source conversion
+      constructors landed in the next item); gated by
+      `ncc_cpp_refctorconv_gate` (native x86-64 positive + !C0054/!C005D/
+      !C0061 negatives).
+- [x] C++ class-valued conversion-constructor arguments: `try_conv_ctor`
+      accepts struct/union class source expressions under a conversion-depth
+      guard (`W_CC_SDEP`) so constructor lookup allows only one user-defined
+      conversion (`try_conv_ctor_ref_lvalue` uses the same guard); class
+      source addresses are normalized to a pair, adjusted for derived-to-base
+      subobject offsets (`base_conv_check`/`base_conv_offset`, `W_CC_CTGT`)
+      when source and target classes differ, saved to scratch and reloaded
+      for both by-value and reference class parameters; `ref_arg_lvalue_convert`
+      handles class sources to class reference targets (same/derived binds
+      directly, unrelated classes construct a conversion-constructor
+      temporary via `try_conv_ctor` after `try_user_conv_op`), failed
+      reference initialization reports !C0054; assignment conversion paths
+      recompute target copy size and preserve W_TY_TMP across p_emit_rv so
+      neighboring locals are not corrupted; new scratch fields
+      W_CC_CLASS/SDEP/CTGT and W_RLV_KBASE use free words 0xF0AB4-0xF0AB7;
+      coverage includes const A&, by-value A, derived D -> B, lvalue/rvalue
+      sources, copy/brace/direct init, arrays, return/global init, implicit
+      and user operator=, free/method/by-value call arguments, reference
+      lifetime extension and destructor timing; negatives explicit !C005D,
+      private !C0058, missing reference conversion ctor !C0054 and rejected
+      two-user conversion chain !C0055; limits: rvalue-reference conversion
+      ctor params requiring conversions and conversion-operator/constructor
+      ambiguity resolution remain; gated by `ncc_cpp_convclsarg_gate` (native
+      x86-64 positive + !C005D/!C0058/!C0054/!C0055 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

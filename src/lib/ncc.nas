@@ -1674,6 +1674,10 @@
 .equ W_CC_PTY       0xF0A9D  ; conversion-constructor selected parameter type
 .equ W_CC_STGT      0xF0A9E  ; saved conversion target across arg cast
 .equ W_RLV_TGT      0xF0A9F  ; reference-argument lvalue conversion target type
+.equ W_CC_CLASS     0xF0AB4  ; conversion-constructor source is a class object
+.equ W_CC_SDEP      0xF0AB5  ; saved conversion depth around ctor lookup
+.equ W_CC_CTGT      0xF0AB6  ; pointer-wrapped target class for base offset
+.equ W_RLV_KBASE    0xF0AB7  ; reference lvalue conversion target base type
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
@@ -15508,16 +15512,16 @@ JMP[EQ] @pp_arg_normrv
 ; record the argument's declared type before reference rewriting
 LD r1,r0,#W_ETYPE
 CALL @call_arg_record
-; lvalue scalar/pointer requiring standard conversion to the reference base
+; class source with a conversion operator returning the parameter reference
+LD r1,r0,#W_TLL
+LD r2,r0,#W_LTYPE
+CALL @try_user_conv_op
+; lvalue scalar/pointer/class requiring conversion to the reference base
 LD r1,r0,#W_TLL
 CALL @ref_arg_lvalue_convert
 CMPS r1,r0
 JMP[GT] @pp_arg_ref_ok
 JMP[LT] @pp_arg_ref_err
-; class source with a conversion operator returning the parameter reference
-LD r1,r0,#W_TLL
-LD r2,r0,#W_LTYPE
-CALL @try_user_conv_op
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pp_arg_ref_ok
@@ -21940,9 +21944,16 @@ JMP[EQ] @tcr_no
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[EQ] @tcr_no
+; single user-defined conversion in conversion-constructor lookup
+LD r1,r0,#W_CCQ_DEPTH
+ST r1,r0,#W_CC_SDEP
+MOVI r1,1
+ST r1,r0,#W_CCQ_DEPTH
 LD r1,r0,#W_CC_TGT
 LD r2,r0,#W_CC_SRC
 CALL @conv_ctor_lookup
+LD r2,r0,#W_CC_SDEP
+ST r2,r0,#W_CCQ_DEPTH
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -22189,23 +22200,38 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @tcc_no
+ST r0,r0,#W_CC_CLASS
 LD r1,r0,#W_CC_SRC
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
-JMP[EQ] @tcc_no
+JMP[EQ] @tcc_src_class
 MOVI r2,#TY_UNION
 CMP r1,r2
-JMP[EQ] @tcc_no
+JMP[EQ] @tcc_src_class
 MOVI r2,#TY_ARRAY
 CMP r1,r2
 JMP[EQ] @tcc_no
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[EQ] @tcc_no
+JMP @tcc_src_ok
+tcc_src_class:
+MOVI r1,1
+ST r1,r0,#W_CC_CLASS
+tcc_src_ok:
+; the lookup below is itself the single user-defined conversion in an
+; implicit conversion sequence; nested user-defined conversions are not
+; allowed, so block conversion-constructor/conversion-operator scoring
+LD r1,r0,#W_CCQ_DEPTH
+ST r1,r0,#W_CC_SDEP
+MOVI r1,1
+ST r1,r0,#W_CCQ_DEPTH
 LD r1,r0,#W_CC_TGT
 LD r2,r0,#W_CC_SRC
 CALL @conv_ctor_lookup
+LD r2,r0,#W_CC_SDEP
+ST r2,r0,#W_CCQ_DEPTH
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -22310,6 +22336,40 @@ CALL @p_err
 tcc_groom:
 ST r1,r0,#W_GLOBP
 tcc_alloc_done:
+; class source: normalize the object address to a pair, adjust it to the
+; target parameter base subobject, and save the two-word address as the
+; constructor argument (used by both by-value and reference class params)
+LD r1,r0,#W_CC_CLASS
+CMP r1,r0
+JMP[EQ] @tcc_prep_scalar
+LD r1,r0,#W_LVAL
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @tcc_cls_pair
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+tcc_cls_pair:
+; exact class match needs no base-subobject adjustment
+LD r1,r0,#W_CC_PTY
+LD r2,r0,#W_CC_SRC
+CMP r1,r2
+JMP[EQ] @tcc_cls_noadj
+LD r1,r0,#W_CC_PTY
+CALL @ty_ptr
+ST r1,r0,#W_CC_CTGT
+LD r1,r0,#W_CC_CTGT
+LD r2,r0,#W_CC_SRC
+CALL @base_conv_check
+LD r1,r0,#W_CC_CTGT
+LD r2,r0,#W_CC_SRC
+CALL @base_conv_offset
+CALL @emit_pair_add_offset
+tcc_cls_noadj:
+MOVI r1,2
+ST r1,r0,#W_CC_WORDS
+JMP @tcc_save_begin
+tcc_prep_scalar:
 ; a double source on the eval stack is high-word then low-word, while a
 ; reference argument needs little-endian memory (low at offset 0, high at
 ; offset 4); swap once so the generic save loop below writes memory order
@@ -22328,6 +22388,8 @@ tcc_no_dswap:
 LD r1,r0,#W_CC_SRC
 CALL @mt_words
 ST r1,r0,#W_CC_WORDS
+tcc_save_begin:
+LD r1,r0,#W_CC_WORDS
 SUB r1,r1,r13
 ST r1,r0,#W_CC_I
 tcc_save_l:
@@ -22369,10 +22431,15 @@ LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
 ; reload source argument words in order, or pass the scratch address pair
-; when the selected constructor parameter is a reference
+; when the selected constructor parameter is a reference; class source
+; arguments always reload their saved object-address pair
+LD r1,r0,#W_CC_CLASS
+CMP r1,r0
+JMP[NE] @tcc_load_words
 LD r1,r0,#W_CC_PARREF
 CMP r1,r0
 JMP[NE] @tcc_load_ref
+tcc_load_words:
 ST r0,r0,#W_CC_I
 tcc_load_l:
 LD r1,r0,#W_CC_I
@@ -32807,13 +32874,17 @@ LD r2,r0,#W_LTYPE
 CALL @try_conv_ctor_ref_lvalue
 CMP r1,r0
 JMP[NE] @pas_struct_no_refconv
-; loading the scalar lvalue overwrites W_TY_ID with the source type; keep the
-; assignment target class across p_emit_rv
+; loading the scalar/class lvalue overwrites W_TY_ID and W_TY_TMP; keep the
+; assignment target class and copy size across p_emit_rv
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_CC_TGT
+LD r1,r0,#W_TY_TMP
+ST r1,r0,#W_CC_STGT
 CALL @p_emit_rv
 LD r1,r0,#W_CC_TGT
 ST r1,r0,#W_TY_ID
+LD r1,r0,#W_CC_STGT
+ST r1,r0,#W_TY_TMP
 pas_struct_no_refconv:
 ; implicit conversion constructor when RHS type differs from the class
 LD r1,r0,#W_ETYPE
@@ -32834,6 +32905,10 @@ pas_struct_do_conv:
 LD r1,r0,#W_TY_ID
 CALL @px_cast_stack
 pas_struct_conv_ok:
+; conversion paths reuse W_TY_TMP as scratch; recompute the target copy size
+LD r1,r0,#W_TY_ID
+CALL @ty_size
+ST r1,r0,#W_TY_TMP
 ; far RHS pair: drop high word so MEMCPY consumes one-word source address
 LD r1,r0,#W_LVAL
 MOVI r2,2
@@ -36174,8 +36249,8 @@ JMP[EQ] @ralc_no
 LD r1,r0,#W_RLV_TGT
 CMP r1,r0
 JMP[EQ] @ralc_no
-; only scalar/pointer lvalue sources need conversion here; class sources keep
-; conversion-operator and derived-reference binding paths
+; only scalar/pointer/class lvalue sources need conversion here; derived
+; class references and conversion-operator matches keep existing paths
 LD r1,r0,#W_LTYPE
 CALL @ty_kind
 CALL @kind_is_arith
@@ -36185,7 +36260,43 @@ LD r1,r0,#W_LTYPE
 CALL @ty_kind
 MOVI r2,#TY_PTR
 CMP r1,r2
+JMP[EQ] @ralc_srcok
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @ralc_src_class
+MOVI r2,#TY_UNION
+CMP r1,r2
 JMP[NE] @ralc_no
+ralc_src_class:
+; class source to class reference target: same/derived binds directly;
+; otherwise try a conversion constructor to build a class temporary
+LD r1,r0,#W_RLV_TGT
+CALL @ty_base
+ST r1,r0,#W_RLV_KBASE
+LD r2,r0,#W_LTYPE
+CMP r1,r2
+JMP[EQ] @ralc_no
+LD r1,r0,#W_LTYPE
+LD r2,r0,#W_RLV_KBASE
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @ralc_no
+LD r1,r0,#W_RLV_KBASE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @ralc_cls_ctor
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @ralc_no
+ralc_cls_ctor:
+LD r1,r0,#W_RLV_KBASE
+LD r2,r0,#W_LTYPE
+CALL @try_conv_ctor
+CMP r1,r0
+JMP[EQ] @ralc_fail
+MOVI r1,1
+JMP @ralc_d
 ralc_srcok:
 LD r1,r0,#W_RLV_TGT
 CALL @ty_base
@@ -36255,18 +36366,18 @@ LD r1,r0,#W_TY_ID
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_assign
-; lvalue scalar/pointer requiring standard conversion for the reference base
-ADDI r3,r14,-1
-LD r1,r3,0
-CALL @ref_arg_lvalue_convert
-CMPS r1,r0
-JMP[GT] @pri_mat_done
-JMP[LT] @pri_lval_chk
 ; class source with a conversion operator returning the target reference
 ADDI r3,r14,-1
 LD r1,r3,0
 LD r2,r0,#W_LTYPE
 CALL @try_user_conv_op
+; lvalue scalar/pointer/class requiring conversion for the reference base
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ref_arg_lvalue_convert
+CMPS r1,r0
+JMP[GT] @pri_mat_done
+JMP[LT] @pri_conv_err
 ; rvalue reference initializer: materialize a temporary for scalar values
 ; (frame/global storage) or for scalar-to-class conversion constructors
 ADDI r3,r14,-1
@@ -36477,6 +36588,9 @@ SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
 RET
+pri_conv_err:
+MOVI r1,84
+CALL @p_err
 ; pd_brace_ctor_common: list-initialize a class object by calling a
 ; constructor with the arguments inside the current '{...}'.
 ; uses W_BR_TY, W_BR_AUX, W_BR_STATIC; current token is '{'.
@@ -42074,16 +42188,16 @@ LD r1,r0,#W_MT_PTY
 ST r1,r0,#W_ETYPE
 JMP @mcr_cast_skip
 mcr_arg_ref:
-; lvalue scalar/pointer requiring standard conversion to the reference base
+; class source with a conversion operator returning the parameter reference
+LD r1,r0,#W_MT_PTY
+LD r2,r0,#W_LTYPE
+CALL @try_user_conv_op
+; lvalue scalar/pointer/class requiring conversion to the reference base
 LD r1,r0,#W_MT_PTY
 CALL @ref_arg_lvalue_convert
 CMPS r1,r0
 JMP[GT] @mcr_ref_ok
 JMP[LT] @mcr_ref_err
-; class source with a conversion operator returning the parameter reference
-LD r1,r0,#W_MT_PTY
-LD r2,r0,#W_LTYPE
-CALL @try_user_conv_op
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @mcr_ref_ok

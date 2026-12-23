@@ -1106,9 +1106,9 @@ order for the rest of the P1 C++17 track.
   selecting exact/standard-converted arguments, reference-local binding,
   const class-reference call argument temporaries and destructor timing.
   Negatives check incompatible source (`!C0054`) and explicit constructor
-  copy-initialization (`!C005D`).  Limits: class-valued constructor arguments
-  remain (reference constructor parameter conversions landed in the next
-  slice).
+  copy-initialization (`!C005D`).  Limits: reference constructor parameter
+  conversions landed in the next slice and class-valued constructor arguments
+  landed two slices later.
 
 - **Reference-constructor parameter standard conversions and lvalue reference
   argument temporaries** (`tools/ncc_cpp_refctorconv_gate.sh`):
@@ -1136,9 +1136,40 @@ order for the rest of the P1 C++17 track.
   exact-vs-converted selection and destructor timing.  Negatives check
   missing conversion constructor (`!C0054`), explicit reference constructor
   (`!C005D`) and ambiguous reference constructors (`!C0061`).  Limits:
-  class-valued constructor arguments, scalar rvalue-reference constructor
-  parameters requiring conversions, and class-valued conversion-constructor
-  source arguments remain.
+  rvalue-reference conversion-constructor parameters requiring conversions
+  remain (class-valued conversion-constructor arguments and class-source
+  conversion constructors landed in the next slice).
+
+- **Class-valued conversion-constructor arguments**
+  (`tools/ncc_cpp_convclsarg_gate.sh`): `try_conv_ctor` accepts `struct`/
+  `union` class source expressions.  Constructor lookup runs under a
+  conversion-depth guard (`W_CC_SDEP`) so conversion-constructor selection
+  allows only one user-defined conversion; nested conversion-constructor or
+  conversion-operator chains are rejected (`try_conv_ctor_ref_lvalue` uses
+  the same guard).  For class sources `try_conv_ctor` normalizes the source
+  object address to a pair, applies derived-to-base subobject adjustment
+  (`base_conv_check`/`base_conv_offset`, `W_CC_CTGT`) when source and target
+  class types differ, saves the address pair in the scratch area and reloads
+  it as the constructor argument for both by-value and reference class
+  parameters (the class-source path bypasses the scalar-reference
+  scratch-address pass).  `ref_arg_lvalue_convert` also handles class sources
+  to class reference targets: same/derived classes keep existing binding,
+  unrelated classes materialize a conversion-constructor temporary via
+  `try_conv_ctor` (after `try_user_conv_op` in call/reparse/reference-init
+  paths); failed reference initialization reports `!C0054`.  Assignment
+  conversion paths recompute the target copy size and preserve `W_TY_TMP`
+  across `p_emit_rv`, preventing converted class-source assignments from
+  corrupting neighboring locals.  New scratch fields
+  `W_CC_CLASS/SDEP/CTGT` and `W_RLV_KBASE` use verified-free words
+  `0xF0AB4-0xF0AB7`.  Covers `C(const A&)`, `C(A)`, derived `D` -> `B`
+  parameter, lvalue/rvalue sources, copy/brace/direct initialization, arrays,
+  return/global initialization, implicit and user `operator=`, free/method/
+  by-value call arguments, reference lifetime extension and destructor
+  timing.  Negatives check explicit (`!C005D`), private (`!C0058`), missing
+  reference conversion constructor (`!C0054`) and a rejected two-user
+  conversion chain (`!C0055`).  Limits: rvalue-reference conversion-
+  constructor parameters requiring conversions and conversion-operator/
+  constructor ambiguity resolution remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
