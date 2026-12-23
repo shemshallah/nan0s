@@ -1405,7 +1405,8 @@ Lemma always_right_head_bounds_512 :
 Proof.
   intros i Hi.
   destruct (Nat.eq_dec i 527) as [Hi527 | HiNot].
-  - subst i. split; [exact (proj1 always_right_head_bound_527)|lia].
+  - subst i. destruct always_right_head_bound_527 as [B1 B2].
+    split; [exact B1|lia].
   - assert (Hilt : i < 527) by lia.
     destruct (ok_run_run_bounds 526
       (embed_config (lic_native_init always_right_rows
