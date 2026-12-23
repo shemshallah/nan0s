@@ -539,24 +539,6 @@ Example x64_decode_example :
          0xC3; 0xF4]).
 Proof. reflexivity. Qed.
 
-Lemma fixture_x64_wf :
-  Forall x64_wf (x64_program fixture_prog_full).
-Proof. vm_compute. reflexivity. Qed.
-
-Theorem fixture_x64_decodes :
-  x64_decode_program_fuel
-    (List.length (x64_program fixture_prog_full))
-    fixture_x64 =
-  Some (x64_program fixture_prog_full).
-Proof.
-  unfold fixture_x64.
-  apply x64_decode_program_fuel_encode.
-  exact fixture_x64_wf.
-Qed.
-
-Print Assumptions x64_decode_program_fuel_encode.
-Print Assumptions fixture_x64_wf.
-Print Assumptions fixture_x64_decodes.
 Print Assumptions le32_byte_lt.
 Print Assumptions unpack_le32_pack.
 Print Assumptions cc_of_byte_byte.

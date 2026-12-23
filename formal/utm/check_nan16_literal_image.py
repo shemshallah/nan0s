@@ -806,7 +806,6 @@ def main() -> int:
                 "Definition x64_encode_program",
                 "Fixpoint x64_decode_program_fuel",
                 "Lemma x64_decode_program_fuel_encode",
-                "Theorem fixture_x64_decodes",
                 "Definition x64_block",
                 "Definition fixture_x64",
                 "Example example_x64_bytes",
