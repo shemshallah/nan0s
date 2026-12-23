@@ -18,7 +18,7 @@ Lemma nan_head_le_fff8 :
     (nan_head i <= 0xFFF8)%N.
 Proof.
   intro i.
-  destruct i as [|[|[|i]]]; vm_compute; reflexivity.
+  destruct i as [|[|[|i]]]; apply N.leb_le; vm_compute; reflexivity.
 Qed.
 
 Lemma nan_mkwordN_lt_two64 :
