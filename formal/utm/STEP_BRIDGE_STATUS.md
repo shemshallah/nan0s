@@ -2038,7 +2038,13 @@ predicate `lic_head_window_halting` (via
 `nan0s_unified_image_universality_head_windowN`) instead of a global
 32-bit window hypothesis; every small-window witness yields a
 head-window witness, and `always_right` is certified directly by
-`always_right_image_halting_from_head_window`.  The x86 output trace
+`always_right_image_halting_from_head_window`.  A second concrete source
+class, the immediate right-boundary start `p1_start` with row
+`p1_row`, is certified in `MinskyNaN16LiteralUnifiedP1.v`: the forward
+clock computes a native halt (`p1_native_halted`), yielding
+`lic_small_window_halting_p1`, `lic_head_window_halting_p1`, the literal
+image halting witness `p1_image_halting`, and the three-way VM/address
+witness `p1_head_window_image_halting`.  The x86 output trace
 refinement `x86_run_trace_refines` records the exact `PUTC` characters
 appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
 explicit fetch/address/64-bit-extra predicate `x86_run_extra` into
@@ -2066,8 +2072,9 @@ corollary `lp_loop_init_run_bounded_x86_repN`;
 hash, byte equality and word round-trip in
 `check_nan16_literal_image.py`.  The remaining universality work is
 proving further concrete source classes admit a head-window or
-small-window halting witness, and extending the block-level x86 model
-to an actual assembled x86-64 machine-code encoding; the canonical
+small-window halting witness, extending the block-level x86 model to an
+actual assembled x86-64 machine-code encoding, and joining the concrete
+loop-exit/puts tail to a full halted x86 block run; the canonical
 VM/address halting form is already unconditional.
 
 ## Remaining work
@@ -2114,10 +2121,14 @@ VM/address halting form is already unconditional.
   (`MinskyNaN16LiteralX86Concrete.v`,
   `MinskyNaN16LiteralX86AlwaysRight.v`) are closed.  The little-endian
   64-bit image bytes are pinned and checked as
-  `formal/utm/data/mth_minsky_test.le64.bin`; remaining Track D/E work
-  is an actual assembled x86-64 machine-code encoding (the Coq x86
-  layer is still block-level) and further concrete source classes with
-  a head-window or small-window halting witness.
+  `formal/utm/data/mth_minsky_test.le64.bin`; the secondary
+  immediate-boundary source class is certified in
+  `MinskyNaN16LiteralUnifiedP1.v` (`lic_small_window_halting_p1`,
+  `lic_head_window_halting_p1`, `p1_image_halting`).  Remaining Track
+  D/E work is an actual assembled x86-64 machine-code encoding (the Coq
+  x86 layer is still block-level), a full halted concrete x86 block run
+  through loop exit/puts, and further concrete source classes with a
+  head-window or small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
