@@ -2044,7 +2044,19 @@ class, the immediate right-boundary start `p1_start` with row
 clock computes a native halt (`p1_native_halted`), yielding
 `lic_small_window_halting_p1`, `lic_head_window_halting_p1`, the literal
 image halting witness `p1_image_halting`, and the three-way VM/address
-witness `p1_head_window_image_halting`.  The x86 output trace
+witness `p1_head_window_image_halting`.  The generic packaging lemmas
+`lic_small_window_halting_of_native_halt`,
+`lic_head_window_halting_of_native_halt`,
+`image_halting_of_native_halt` and
+`head_window_image_halting_of_native_halt` reduce any further instance
+to a concrete native halt equation plus a clock bound, and the
+elementary source-halting closure rules live in
+`MinskyLeftInfiniteClasses.v`.  A third source class, the two-row
+program `p1r_rows` started at `p1r_start` (two running right hits then a
+blocked boundary), is certified in
+`MinskyNaN16LiteralUnifiedP1R.v` with clock bound `2^20`:
+`lic_small_window_halting_p1r`, `lic_head_window_halting_p1r`,
+`p1r_image_halting` and `p1r_head_window_image_halting`.  The x86 output trace
 refinement `x86_run_trace_refines` records the exact `PUTC` characters
 appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
 explicit fetch/address/64-bit-extra predicate `x86_run_extra` into
