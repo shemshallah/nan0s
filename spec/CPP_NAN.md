@@ -1200,9 +1200,58 @@ order for the rest of the P1 C++17 track.
   timing.  Negatives check lvalue scalar and lvalue class rejection
   (`!C0054`), explicit rvalue-ref constructor (`!C005D`), ambiguous
   rvalue-ref constructors (`!C0061`) and private rvalue-ref constructor
-  (`!C0058`).  Limits: conversion-operator/constructor ambiguity resolution,
-  further rvalue-reference function/method conversion subtleties and
-  multi-argument mixed-reference conversion materialization remain.
+  (`!C0058`).  Limits: further rvalue-reference function/method conversion
+  subtleties and multi-argument mixed-reference conversion materialization
+  remain.
+
+- **Conversion-operator vs converting-constructor ambiguity**
+  (`tools/ncc_cpp_convctorambig_gate.sh`): `conv_path_guard` probes both
+  implicit conversion paths for a class source and a class (or
+  reference-to-class) target.  `try_user_conv_op` probe mode (`W_CV_PROBE`)
+  reports whether an implicit conversion operator is viable without emitting
+  IR or the explicit-fallback diagnostic, skips explicit operators in
+  implicit contexts, records viable explicit candidates in the existing
+  `W_CV_FB` fallback fields (including scan/reference paths so both-explicit
+  implicit uses report `!C005D`), ranks value-returning operator results as
+  prvalues for rvalue-reference targets, and normalizes reference source
+  types to their class.  `sym_ctor_lookup_typed` probe mode (`W_CTL_PROBE`,
+  `W_CTOR_IMPLICIT=1`, conversion depth 1) reports whether an implicit
+  converting constructor is viable while deferring tie/access diagnostics.
+  Both implicit paths report `!C0061` before accessibility is checked, so
+  private conversion operators/constructors still participate in ambiguity;
+  explicit operator + implicit constructor selects the constructor, implicit
+  operator + explicit constructor selects the operator, both explicit report
+  `!C005D`, and identity/derived-to-base conversions bypass the guard so
+  copy/move constructors and reference forwarding keep their existing path.
+  Probes restore parser/method-lookup scratch (`W_MT_*`, `W_CONV_EXPLICIT`,
+  `W_CCQ_DEPTH`, `W_CTOR_IMPLICIT`, `W_ARG_RVAL`) and temporarily suppress
+  member/constructor access and lookup-ambiguity diagnostics.  The guard
+  runs in `px_cast_stack`, call-argument reference conversion
+  (`pp_call_args_parse`, method reparse `mcr_arg_ref`), reference
+  initialization (`p_ref_init_value`), converting-constructor reference
+  arguments (`p_ctor_args_emit`/`pca_ref_arg`, updating the recorded argument
+  type after conversion) and reference returns (`p_return`).
+  Direct-initialization casts to class type (`C`-style/`static_cast<C>`)
+  prefer viable converting constructors, including explicit ones
+  (`conv_ctor_lookup` honors `W_CONV_EXPLICIT`); copy-initialization/list
+  contexts keep ambiguity.  Completing a forward-declared tag reuses its type
+  id (`pss_reuse_type`) so declarations/references to the incomplete type
+  keep the completed class, and out-of-line function/operator definitions
+  inherit the prototype's explicit marker.  New scratch fields `W_CTL_PROBE`,
+  `W_CV_PROBE`, `W_CVP_OP`, `W_CVP_CT`, `W_CVP_MTSP/MSCN/MLKP/MRET`,
+  `W_CVP_IMP/DEP/TGT/SRC/BASE/EXP`, `W_TUC_RVAL/SCORE` use verified-free
+  words `0xF0ABC-0xF0ACB`.  Positive coverage includes implicit operator +
+  explicit constructor across copy/ref/rvalue-ref initialization,
+  assignment, reference/by-value call arguments, constructor reference
+  arguments, return conversion and direct/static casts; forward-declared
+  target class and out-of-line explicit marker; scalar conversion-operator
+  sanity; native x86-64.  Negatives check `!C0061` for both-implicit
+  copy/ref/assignment/call/constructor-reference/rvalue-ref conversions and
+  for private-operator/private-constructor ambiguity, `!C005D` for
+  both-explicit copy/reference initialization, and `!C0058` for a lone
+  private conversion operator.  Limits: mixed-reference overload resolution,
+  non-const lvalue-reference temporary binding, further conversion-ranking
+  and multi-argument constructor conversion edges remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

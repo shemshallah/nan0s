@@ -2706,11 +2706,40 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       and std::move, class A&& from temps/std::move/derived sources,
       reference lifetime extension, call arguments and destructor timing;
       negatives lvalue scalar/class !C0054, explicit !C005D, ambiguous !C0061
-      and private !C0058; limits: conversion-operator/constructor ambiguity,
-      further rvalue-ref function/method conversion subtleties and
-      multi-argument mixed-reference conversion materialization remain; gated
-      by `ncc_cpp_rrefctor_gate` (native x86-64 positive +
-      !C0054/!C005D/!C0061/!C0058 negatives).
+      and private !C0058; limits: further rvalue-ref function/method
+      conversion subtleties and multi-argument mixed-reference conversion
+      materialization remain; gated by `ncc_cpp_rrefctor_gate` (native
+      x86-64 positive + !C0054/!C005D/!C0061/!C0058 negatives).
+- [x] C++ conversion-operator vs converting-constructor ambiguity:
+      `conv_path_guard` probes implicit conversion operators through
+      `try_user_conv_op` probe mode (`W_CV_PROBE`; skips explicit operators,
+      records explicit scan/reference fallbacks for !C005D, ranks value
+      results as prvalues for rvalue-reference targets, normalizes reference
+      sources) and implicit converting constructors through
+      `sym_ctor_lookup_typed` probe mode (`W_CTL_PROBE`, single conversion
+      depth, skips explicit constructors); both implicit paths report
+      !C0061 before access checks so private operators/constructors still
+      participate, explicit operator + implicit ctor selects ctor, implicit
+      operator + explicit ctor selects operator, both explicit report
+      !C005D, identity/derived-to-base bypasses the guard; probes restore
+      parser/method-lookup scratch and suppress probe access/ambiguity
+      diagnostics. Guard runs for copy/reference/rvalue-reference init,
+      assignment, call arguments, constructor reference arguments (updating
+      recorded arg type after conversion) and reference returns;
+      direct-initialization casts to class type prefer converting
+      constructors including explicit ones; forward-declared tag completion
+      reuses its type id and out-of-line definitions inherit the explicit
+      marker; new scratch W_CTL_PROBE/W_CV_PROBE/W_CVP_* and W_TUC_* use
+      words 0xF0ABC-0xF0ACB; coverage includes all implicit/explicit
+      combinations across copy/ref/rvalue-ref init, assignment, call,
+      constructor-reference, return and direct/static casts plus
+      scalar-operator sanity and native x86-64; negatives !C0061
+      both-implicit contexts and private-operator/constructor ambiguity,
+      !C005D both-explicit copy/ref init, !C0058 lone private operator;
+      limits: mixed-reference overload resolution, non-const lvalue-reference
+      temporary binding, further conversion-ranking and multi-argument
+      constructor conversion edges remain; gated by
+      `ncc_cpp_convctorambig_gate` (native x86-64 positive + 11 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

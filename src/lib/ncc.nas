@@ -1682,6 +1682,22 @@
 .equ W_CTL_PRR      0xF0AB9  ; ty_match_score current reference param is rref
 .equ W_CTL_RBON     0xF0ABA  ; rvalue-ref matching preference bonus flag
 .equ W_PCA_RTYP     0xF0ABB  ; constructor ref argument effective target type
+.equ W_CTL_PROBE    0xF0ABC  ; sym_ctor_lookup_typed read-only probe flag
+.equ W_CV_PROBE     0xF0ABD  ; try_user_conv_op read-only probe flag
+.equ W_CVP_OP       0xF0ABE  ; conversion-path operator probe result
+.equ W_CVP_CT       0xF0ABF  ; conversion-path constructor probe result
+.equ W_CVP_MTSP     0xF0AC0  ; guard saved W_MT_SYM
+.equ W_CVP_MSCN     0xF0AC1  ; guard saved W_MT_SCAN
+.equ W_CVP_MLKP     0xF0AC2  ; guard saved W_MT_LOOKUP
+.equ W_CVP_MRET     0xF0AC3  ; guard saved W_MT_RET
+.equ W_CVP_IMP      0xF0AC4  ; guard saved W_CTOR_IMPLICIT
+.equ W_CVP_DEP      0xF0AC5  ; guard saved W_CCQ_DEPTH
+.equ W_CVP_TGT      0xF0AC6  ; guard probe target type
+.equ W_CVP_SRC      0xF0AC7  ; guard normalized source type
+.equ W_CVP_BASE     0xF0AC8  ; guard normalized target class type
+.equ W_TUC_RVAL     0xF0AC9  ; try_user_conv_op saved W_ARG_RVAL
+.equ W_TUC_SCORE    0xF0ACA  ; try_user_conv_op saved match score
+.equ W_CVP_EXP      0xF0ACB  ; guard saved W_CONV_EXPLICIT
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
@@ -2698,6 +2714,8 @@ ST r0,r0,#W_ASG_DEPTH
 ST r0,r0,#W_MT_RVCUR
 ST r0,r0,#W_RVAL
 ST r0,r0,#W_ARG_RVAL
+ST r0,r0,#W_CTL_PROBE
+ST r0,r0,#W_CV_PROBE
 ST r0,r0,#W_CCQ_DEPTH
 ST r0,r0,#W_PB_NOOVL
 ST r0,r0,#W_OVL_CTX
@@ -8045,8 +8063,13 @@ MOVI r1,#P_LBRACE
 CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pss_no_body
-; a definition body always gets a fresh complete type; update the tag
+; a definition body reuses a forward-declared tag's type id so earlier
+; pointers/references/parameter and conversion-operator declarations refer
+; to the same completed class type; anonymous definitions get a fresh type
 pss_have_type:
+LD r1,r0,#W_STRUCTID
+CMP r1,r0
+JMP[NE] @pss_reuse_type
 LD r1,r0,#W_STRUCTKIND
 CALL @ty_struct
 ST r1,r0,#W_STRUCTID
@@ -8057,6 +8080,16 @@ ADD r1,r2,r0
 CALL @sym_entry
 LD r2,r0,#W_STRUCTID
 ST r2,r1,#SY_TYPE
+JMP @pss_type_ok
+pss_reuse_type:
+LD r2,r0,#W_STRUCTID
+SHL r2,r2,3
+LA r3,#NCC_TYPEB
+ADD r2,r2,r3
+LD r1,r0,#W_STRUCTKIND
+ST r1,r2,#TY_KIND
+ST r0,r2,#TY_BASE
+ST r0,r2,#TY_SIGN
 pss_type_ok:
 ; save the parent table state, then this definition's type/kind/class.
 ; Parent state is pushed first so pss_final can pop type/kind/class first.
@@ -14341,13 +14374,49 @@ ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
 LD r2,r0,#W_ETYPE
 CALL @base_conv_check
-; class-to-scalar conversion operators
+; direct-initialization casts to class type (C-style/static_cast) rank
+; converting constructors ahead of conversion operators, and allow explicit
+; constructors
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[EQ] @pxc_not_direct
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pxc_not_direct
+LD r1,r0,#W_TY_ID
+LD r2,r0,#W_ETYPE
+CALL @try_conv_ctor
+CMP r1,r0
+JMP[NE] @pxc_done
+pxc_not_direct:
+; resolve conversion-operator vs converting-constructor ambiguity only for
+; class or reference-to-class targets
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pxc_guard_run
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pxc_guard_skip
+pxc_guard_run:
+LD r1,r0,#W_TY_ID
+LD r2,r0,#W_ETYPE
+CALL @conv_path_guard
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pxc_try_ctor
+pxc_guard_skip:
+; class-to-scalar/class conversion operators
 LD r1,r0,#W_TY_ID
 LD r2,r0,#W_ETYPE
 CALL @try_user_conv_op
 CMP r1,r0
 JMP[NE] @pxc_done
-; scalar-to-class conversion constructors
+pxc_try_ctor:
+; scalar/class-to-class conversion constructors
 LD r1,r0,#W_TY_ID
 LD r2,r0,#W_ETYPE
 CALL @try_conv_ctor
@@ -15517,10 +15586,18 @@ JMP[EQ] @pp_arg_normrv
 ; record the argument's declared type before reference rewriting
 LD r1,r0,#W_ETYPE
 CALL @call_arg_record
+; resolve conversion-operator vs converting-constructor ambiguity
+LD r1,r0,#W_TLL
+LD r2,r0,#W_LTYPE
+CALL @conv_path_guard
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pp_arg_ref_noop
 ; class source with a conversion operator returning the parameter reference
 LD r1,r0,#W_TLL
 LD r2,r0,#W_LTYPE
 CALL @try_user_conv_op
+pp_arg_ref_noop:
 ; lvalue scalar/pointer/class requiring conversion to the reference base
 LD r1,r0,#W_TLL
 CALL @ref_arg_lvalue_convert
@@ -19457,6 +19534,14 @@ SUB r1,r1,r13
 ST r1,r0,#W_CTL_IDX
 JMP @sclt_scan
 sclt_done:
+; probe mode: return the best implicit candidate (or -1) without ambiguity or
+; access diagnostics so conversion-path ambiguity checks can run read-only
+LD r1,r0,#W_CTL_PROBE
+CMP r1,r0
+JMP[EQ] @sclt_normal_done
+LD r1,r0,#W_CTL_SYM
+JMP @sclt_d
+sclt_normal_done:
 LD r1,r0,#W_CTL_TIE
 CMP r1,r0
 JMP[EQ] @sclt_noamb
@@ -19517,7 +19602,16 @@ ST r2,r0,#W_CC_SRC
 LA r3,#NCC_CCARG
 LD r4,r0,#W_CC_SRC
 ST r4,r3,0
+; implicit conversions skip explicit constructors; direct/explicit
+; conversions (W_CONV_EXPLICIT=1) rank all constructors
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[NE] @ccl_filter_clear
 MOVI r1,1
+JMP @ccl_filter_set
+ccl_filter_clear:
+MOVI r1,0
+ccl_filter_set:
 ST r1,r0,#W_CTOR_IMPLICIT
 LD r1,r0,#W_CC_TGT
 MOVI r2,0
@@ -20936,6 +21030,16 @@ ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_CV_TGT
 ST r2,r0,#W_CV_SRC
+; reference-typed source expressions refer to their class object
+LD r1,r0,#W_CV_SRC
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @tuc_src_norm_done
+LD r1,r0,#W_CV_SRC
+CALL @ty_base
+ST r1,r0,#W_CV_SRC
+tuc_src_norm_done:
 ; source must be struct/class
 LD r1,r0,#W_CV_SRC
 CALL @ty_kind
@@ -21052,11 +21156,45 @@ JMP[EQ] @tuc_scan_exp_ok
 LD r1,r0,#W_CONV_EXPLICIT
 CMP r1,r0
 JMP[NE] @tuc_scan_exp_ok
-JMP @tuc_scan_next
-tuc_scan_exp_ok:
+; remember a viable explicit candidate as fallback for !C005D
+LD r1,r0,#W_CV_FB
+CMP r1,r0
+JMP[NE] @tuc_scan_next
+LD r1,r0,#W_ARG_RVAL
+ST r1,r0,#W_TUC_RVAL
+MOVI r1,1
+ST r1,r0,#W_ARG_RVAL
 LD r1,r0,#W_CV_I
 LD r2,r0,#W_CV_TGT
 CALL @ty_match_score
+ST r1,r0,#W_TUC_SCORE
+LD r1,r0,#W_TUC_RVAL
+ST r1,r0,#W_ARG_RVAL
+LD r1,r0,#W_TUC_SCORE
+CMPS r1,r0
+JMP[LT] @tuc_scan_next
+MOVI r1,1
+ST r1,r0,#W_CV_FB
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_CV_FSYM
+LD r1,r0,#W_CV_I
+ST r1,r0,#W_CV_FOTY
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_CV_FSCAN
+JMP @tuc_scan_next
+tuc_scan_exp_ok:
+; a conversion operator value result is a prvalue; rank it as an rvalue
+LD r1,r0,#W_ARG_RVAL
+ST r1,r0,#W_TUC_RVAL
+MOVI r1,1
+ST r1,r0,#W_ARG_RVAL
+LD r1,r0,#W_CV_I
+LD r2,r0,#W_CV_TGT
+CALL @ty_match_score
+ST r1,r0,#W_TUC_SCORE
+LD r1,r0,#W_TUC_RVAL
+ST r1,r0,#W_ARG_RVAL
+LD r1,r0,#W_TUC_SCORE
 CMPS r1,r0
 JMP[LT] @tuc_scan_next
 LD r2,r0,#W_CV_BEST
@@ -21117,6 +21255,23 @@ JMP[EQ] @tuc_rscan_exp_ok
 LD r1,r0,#W_CONV_EXPLICIT
 CMP r1,r0
 JMP[NE] @tuc_rscan_exp_ok
+; remember a viable explicit reference candidate as fallback for !C005D
+LD r1,r0,#W_CV_FB
+CMP r1,r0
+JMP[NE] @tuc_rscan_next
+LD r1,r0,#W_CV_I
+LD r2,r0,#W_CV_TGT
+CALL @ty_match_score
+CMPS r1,r0
+JMP[LT] @tuc_rscan_next
+MOVI r1,1
+ST r1,r0,#W_CV_FB
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_CV_FSYM
+LD r1,r0,#W_CV_RTY
+ST r1,r0,#W_CV_FOTY
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_CV_FSCAN
 JMP @tuc_rscan_next
 tuc_rscan_exp_ok:
 LD r1,r0,#W_CV_I
@@ -21159,6 +21314,24 @@ LA r2,#NCC_CVTOK
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
 ST r0,r0,#W_CCQ_DEPTH
+; probe mode: report whether an implicit conversion-operator candidate exists
+; without restoring an explicit fallback or emitting diagnostics/IR
+LD r1,r0,#W_CV_PROBE
+CMP r1,r0
+JMP[EQ] @tuc_not_probe
+ST r0,r0,#W_CV_PROBE
+LD r1,r0,#W_CV_SYM
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @tuc_probe_no
+MOVI r1,1
+JMP @tuc_d
+tuc_probe_no:
+MOVI r1,0
+JMP @tuc_d
+tuc_not_probe:
 ; if no implicit conversion was found, fall back to the remembered explicit
 ; exact operator so the existing !C005D diagnostic reports the implicit use
 LD r1,r0,#W_CV_FB
@@ -21465,6 +21638,165 @@ JMP @tuc_d
 tuc_no:
 MOVI r1,0
 tuc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; conv_path_guard: r1=target type, r2=source type.  For a class source and a
+; class (or reference-to-class) target, probe implicit conversion-operator and
+; converting-constructor candidates without emitting IR or diagnostics.
+; Returns 1 when only the conversion-operator path is implicit-viable, 2 when
+; only the converting-constructor path is implicit-viable, 0 when neither (or
+; both explicit-only) applies, and reports !C0061 when both implicit paths are
+; viable.  Parser/overload/lookup scratch and probe flags are restored.
+conv_path_guard:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CVP_TGT
+ST r2,r0,#W_CVP_SRC
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_CVP_MTSP
+LD r1,r0,#W_MT_SCAN
+ST r1,r0,#W_CVP_MSCN
+LD r1,r0,#W_MT_LOOKUP
+ST r1,r0,#W_CVP_MLKP
+LD r1,r0,#W_MT_RET
+ST r1,r0,#W_CVP_MRET
+LD r1,r0,#W_CTOR_IMPLICIT
+ST r1,r0,#W_CVP_IMP
+LD r1,r0,#W_CCQ_DEPTH
+ST r1,r0,#W_CVP_DEP
+LD r1,r0,#W_CONV_EXPLICIT
+ST r1,r0,#W_CVP_EXP
+ST r0,r0,#W_CONV_EXPLICIT
+; normalize a reference source type to its referent class type
+LD r1,r0,#W_CVP_SRC
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @cpg_src_norm_done
+LD r1,r0,#W_CVP_SRC
+CALL @ty_base
+ST r1,r0,#W_CVP_SRC
+cpg_src_norm_done:
+LD r1,r0,#W_CVP_SRC
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @cpg_none
+; target must be a struct or reference to a struct
+LD r1,r0,#W_CVP_TGT
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @cpg_tgt_ok
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @cpg_none
+LD r1,r0,#W_CVP_TGT
+CALL @ty_base
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @cpg_none
+cpg_tgt_ok:
+; normalize the target to its class type; identity and derived-to-base
+; conversions use copy/move constructors, not conversion-operator vs
+; converting-constructor ambiguity
+LD r1,r0,#W_CVP_TGT
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @cpg_tbase_raw
+LD r1,r0,#W_CVP_TGT
+CALL @ty_base
+JMP @cpg_tbase_ready
+cpg_tbase_raw:
+LD r1,r0,#W_CVP_TGT
+cpg_tbase_ready:
+ST r1,r0,#W_CVP_BASE
+LD r2,r0,#W_CVP_SRC
+CMP r1,r2
+JMP[EQ] @cpg_none
+LD r1,r0,#W_CVP_SRC
+LD r2,r0,#W_CVP_BASE
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @cpg_none
+; probe implicit conversion operators (read-only probe mode)
+MOVI r1,1
+ST r1,r0,#W_CV_PROBE
+LD r1,r0,#W_CVP_TGT
+LD r2,r0,#W_CVP_SRC
+CALL @try_user_conv_op
+ST r1,r0,#W_CVP_OP
+ST r0,r0,#W_CV_PROBE
+; probe implicit converting constructors for the target class
+LA r3,#NCC_CCARG
+LD r4,r0,#W_CVP_SRC
+ST r4,r3,0
+LD r1,r0,#W_CVP_BASE
+MOVI r2,0
+MOVI r3,1
+LA r4,#NCC_CCARG
+MOVI r5,1
+ST r5,r0,#W_CTOR_IMPLICIT
+ST r5,r0,#W_CCQ_DEPTH
+ST r5,r0,#W_CTL_PROBE
+CALL @sym_ctor_lookup_typed
+ST r0,r0,#W_CTL_PROBE
+LD r2,r0,#W_CVP_DEP
+ST r2,r0,#W_CCQ_DEPTH
+LD r2,r0,#W_CVP_IMP
+ST r2,r0,#W_CTOR_IMPLICIT
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cpg_ct_zero
+MOVI r1,1
+ST r1,r0,#W_CVP_CT
+JMP @cpg_eval
+cpg_ct_zero:
+ST r0,r0,#W_CVP_CT
+cpg_eval:
+LD r1,r0,#W_CVP_OP
+LD r2,r0,#W_CVP_CT
+CMP r1,r0
+JMP[EQ] @cpg_op_zero
+CMP r2,r0
+JMP[EQ] @cpg_set_op
+; both implicit conversion paths are viable
+MOVI r1,97
+CALL @p_err
+cpg_set_op:
+MOVI r3,1
+JMP @cpg_restore
+cpg_op_zero:
+CMP r2,r0
+JMP[EQ] @cpg_none
+MOVI r3,2
+JMP @cpg_restore
+cpg_none:
+MOVI r3,0
+cpg_restore:
+ST r0,r0,#W_CTL_PROBE
+ST r0,r0,#W_CV_PROBE
+LD r1,r0,#W_CVP_MTSP
+ST r1,r0,#W_MT_SYM
+LD r1,r0,#W_CVP_MSCN
+ST r1,r0,#W_MT_SCAN
+LD r1,r0,#W_CVP_MLKP
+ST r1,r0,#W_MT_LOOKUP
+LD r1,r0,#W_CVP_MRET
+ST r1,r0,#W_MT_RET
+LD r1,r0,#W_CVP_IMP
+ST r1,r0,#W_CTOR_IMPLICIT
+LD r1,r0,#W_CVP_DEP
+ST r1,r0,#W_CCQ_DEPTH
+LD r1,r0,#W_CVP_EXP
+ST r1,r0,#W_CONV_EXPLICIT
+ADD r1,r3,r0
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -36471,11 +36803,20 @@ LD r1,r0,#W_TY_ID
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_assign
+; resolve conversion-operator vs converting-constructor ambiguity
+ADDI r3,r14,-1
+LD r1,r3,0
+LD r2,r0,#W_LTYPE
+CALL @conv_path_guard
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pri_skip_op
 ; class source with a conversion operator returning the target reference
 ADDI r3,r14,-1
 LD r1,r3,0
 LD r2,r0,#W_LTYPE
 CALL @try_user_conv_op
+pri_skip_op:
 ; lvalue scalar/pointer/class requiring conversion for the reference base
 ADDI r3,r14,-1
 LD r1,r3,0
@@ -38427,10 +38768,28 @@ CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[NE] @pret_val_norm
-; reference return: preserve/obtain the lvalue address pair
+; reference return: resolve conversion-operator vs constructor ambiguity,
+; then preserve/obtain the lvalue address pair
+LD r1,r0,#W_FUNCRET
+LD r2,r0,#W_LTYPE
+CALL @conv_path_guard
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pret_ref_ctor
 LD r1,r0,#W_FUNCRET
 LD r2,r0,#W_LTYPE
 CALL @try_user_conv_op
+JMP @pret_ref_after
+pret_ref_ctor:
+LD r1,r0,#W_FUNCRET
+CALL @ty_base
+LD r2,r0,#W_LTYPE
+CALL @try_conv_ctor
+CMP r1,r0
+JMP[NE] @pret_ref_after
+MOVI r1,84
+CALL @p_err
+pret_ref_after:
 LD r1,r0,#W_FUNCRET
 LD r2,r0,#W_LTYPE
 CALL @base_conv_check
@@ -41677,11 +42036,24 @@ CMP r1,r2
 JMP[EQ] @pca_ref_have_ty
 ST r0,r0,#W_PCA_RTYP
 pca_ref_have_ty:
+; resolve conversion-operator vs converting-constructor ambiguity
+LD r1,r0,#W_PCA_RTYP
+CMP r1,r0
+JMP[EQ] @pca_ref_noop
+LD r2,r0,#W_LTYPE
+CALL @conv_path_guard
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pca_ref_noop
+LD r1,r0,#W_PCA_RTYP
+LD r2,r0,#W_LTYPE
+CALL @try_user_conv_op
+pca_ref_noop:
 ; lvalue scalar/pointer/class needing conversion to the target reference base
 LD r1,r0,#W_PCA_RTYP
 CALL @ref_arg_lvalue_convert
 CMPS r1,r0
-JMP[GT] @pca_ref_ok
+JMP[GT] @pca_ref_conv_temp
 JMP[LT] @pca_ref_err
 LD r1,r0,#W_LVAL
 CMP r1,r0
@@ -41696,11 +42068,47 @@ CALL @ty_ref
 pca_ref_mat_typed:
 CALL @ref_arg_materialize
 CMP r1,r0
-JMP[NE] @pca_ref_ok
+JMP[NE] @pca_ref_conv_temp
 pca_ref_err:
 MOVI r1,85
 CALL @p_err
+pca_ref_conv_temp:
+; a materialized temporary is a prvalue for rvalue-reference matching
+MOVI r1,1
+ST r1,r0,#W_ARG_RVAL
 pca_ref_ok:
+; class-reference conversions may change the argument type (conversion
+; operator or converting constructor); update the recorded type.  Scalar
+; targets keep their original argument type so standard conversion scoring
+; still sees the source type.
+LD r1,r0,#W_PCA_RTYP
+CMP r1,r0
+JMP[EQ] @pca_ref_rec_done
+LD r1,r0,#W_PCA_RTYP
+CALL @ty_base
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pca_ref_rec_do
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @pca_ref_rec_done
+pca_ref_rec_do:
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r3,#NCC_CTARGC
+ADD r3,r3,r1
+LD r4,r3,0
+CMP r4,r0
+JMP[EQ] @pca_ref_rec_done
+SUB r4,r4,r13
+SHL r2,r1,5
+ADD r2,r2,r4
+LA r3,#NCC_CTARGS
+ADD r3,r3,r2
+LD r1,r0,#W_ETYPE
+ST r1,r3,0
+pca_ref_rec_done:
 LD r1,r0,#W_PCA_RTYP
 CMP r1,r0
 JMP[EQ] @pca_ref_chk_done
@@ -42034,6 +42442,12 @@ CALL @class_derives_from
 CMP r1,r0
 JMP[NE] @mts_acc_ok
 mts_acc_bad:
+LD r2,r0,#W_CV_PROBE
+CMP r2,r0
+JMP[NE] @mts_acc_ok
+LD r2,r0,#W_CTL_PROBE
+CMP r2,r0
+JMP[NE] @mts_acc_ok
 MOVI r1,88
 CALL @p_err
 mts_acc_ok:
@@ -42106,8 +42520,18 @@ JMP[GT] @mtl_ambig
 MOVI r1,1
 JMP @mtl_d
 mtl_ambig:
+LD r1,r0,#W_CV_PROBE
+CMP r1,r0
+JMP[NE] @mtl_probe_yes
+LD r1,r0,#W_CTL_PROBE
+CMP r1,r0
+JMP[NE] @mtl_probe_yes
 MOVI r1,91
 CALL @p_err
+JMP @mtl_no
+mtl_probe_yes:
+MOVI r1,1
+JMP @mtl_d
 mtl_no:
 MOVI r1,0
 mtl_d:
@@ -42371,10 +42795,18 @@ LD r1,r0,#W_MT_PTY
 ST r1,r0,#W_ETYPE
 JMP @mcr_cast_skip
 mcr_arg_ref:
+; resolve conversion-operator vs converting-constructor ambiguity
+LD r1,r0,#W_MT_PTY
+LD r2,r0,#W_LTYPE
+CALL @conv_path_guard
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @mcr_ref_noop
 ; class source with a conversion operator returning the parameter reference
 LD r1,r0,#W_MT_PTY
 LD r2,r0,#W_LTYPE
 CALL @try_user_conv_op
+mcr_ref_noop:
 ; lvalue scalar/pointer/class requiring conversion to the reference base
 LD r1,r0,#W_MT_PTY
 CALL @ref_arg_lvalue_convert
@@ -42930,7 +43362,7 @@ MOVI r3,0xFFFF
 SHL r3,r3,16
 ADDI r3,r3,-1
 CMP r2,r3
-JMP[EQ] @pfu_no_acc_copy
+JMP[EQ] @pfu_no_exp_copy
 LD r1,r0,#W_EXISTFUNC
 CALL @sym_entry
 LD r1,r1,#SY_CLS
@@ -42946,7 +43378,7 @@ LD r2,r1,#SY_USED
 LA r3,0x3E000000
 BOOL.8 r2,r2,r3
 CMP r2,r0
-JMP[EQ] @pfu_no_acc_copy
+JMP[EQ] @pfu_try_exp_copy
 ST r2,r0,#W_VF_FLAGS
 LD r2,r1,#SY_AUX
 ST r2,r0,#W_VF_AUX
@@ -42958,7 +43390,22 @@ BOOL.14 r2,r2,r3
 ST r2,r1,#SY_USED
 LD r2,r0,#W_VF_AUX
 ST r2,r1,#SY_AUX
-pfu_no_acc_copy:
+pfu_try_exp_copy:
+; out-of-line definitions inherit the prototype's explicit marker
+LD r1,r0,#W_EXISTFUNC
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pfu_no_exp_copy
+LD r1,r0,#W_FUNCSYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+pfu_no_exp_copy:
 CALL @p_adv
 MOVI r1,#P_LPAREN
 MOVI r2,9
