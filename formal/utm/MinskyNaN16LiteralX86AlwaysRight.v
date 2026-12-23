@@ -49,6 +49,7 @@ Proof.
     - apply Nat.pow_le_mono_r; lia. }
   destruct (lp_loop_initN_x86_run_refines 512 always_right_loop_cfg
     128 527 128 k Hn Hsafe) as [Hx86 _].
+  unfold always_right_loop_cfg in *.
   rewrite Hrun in Hx86.
   exists k, X, c', head'.
   split; [exact Hrun|].
