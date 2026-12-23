@@ -755,6 +755,22 @@ Proof.
   apply word64_idem.
 Qed.
 
+Lemma read64_le_flat_mem_getN :
+  forall tn m a,
+    MemP_wfN tn m ->
+    a < image_len_of tn ->
+    read64_le (flat_bytes (flat_wordsN m)) (8 * a) =
+    N.land (mem_getN tn m a) (N.ones 64).
+Proof.
+  intros tn m a Hwf Ha.
+  rewrite read64_le_flat_bytes.
+  2: { rewrite (flat_wordsN_length tn m Hwf). exact Ha. }
+  change (N.land (flat_getN m a) (N.ones 64) =
+    N.land (mem_getN tn m a) (N.ones 64)).
+  rewrite (flat_getN_mem_getN tn m a Hwf Ha).
+  reflexivity.
+Qed.
+
 Lemma x86_load64_mem_getN :
   forall tn m st d base a,
     MemP_wfN tn m ->
@@ -808,4 +824,5 @@ Print Assumptions read64_le_flat_bytes.
 Print Assumptions read64_le_write64_le.
 Print Assumptions write64_le_flat_bytes_lset.
 Print Assumptions x86_load64_mem_getN.
+Print Assumptions read64_le_flat_mem_getN.
 Print Assumptions x86_store64_mem_flat_words.
