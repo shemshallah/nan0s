@@ -407,6 +407,7 @@ def main() -> int:
                 "Definition literal_vm_of_imageN",
                 "Theorem nan0s_unified_image_universality_head_boundsN",
                 "Theorem nan0s_unified_image_universality_wander_uncondN",
+                "Theorem nan0s_unified_image_universality_wander_iffN",
                 "Theorem always_right_image_halting_512N",
                 "Theorem always_right_image_mem_512",
                 "Theorem always_right_lp_runN_512_rep",

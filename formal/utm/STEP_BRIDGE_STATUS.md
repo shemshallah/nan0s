@@ -1941,7 +1941,8 @@ parameterization (Track A).
   characterization lemmas `literal_vm_of_imageN_mem_{100,101,102,103}`,
   `nan0s_unified_image_canonical_universalityN`,
   `nan0s_unified_image_universality_head_boundsN`,
-  `nan0s_unified_image_universality_wander_uncondN`, and the concrete
+  `nan0s_unified_image_universality_wander_uncondN`,
+  `nan0s_unified_image_universality_wander_iffN`, and the concrete
   `N = 512` image/literal-executor certificates
   `always_right_ok_runN_512_526`,
   `always_right_image_halting_512N`,
