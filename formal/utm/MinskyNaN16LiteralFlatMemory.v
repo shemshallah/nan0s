@@ -460,7 +460,7 @@ Proof.
   replace (256 * (M * Q + rem) + r)
     with ((r + rem * 256) + Q * (256 * M)) by nia.
   rewrite (Nat.mod_add (r + rem * 256) Q (256 * M)) by lia.
-  apply Nat.mod_small.
+  symmetry. apply Nat.mod_small.
   assert (Hr : r < 256) by (subst r; apply Nat.mod_upper_bound; lia).
   assert (Hqm : rem < M) by (subst rem; apply Nat.mod_upper_bound; lia).
   nia.
