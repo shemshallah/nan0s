@@ -482,7 +482,7 @@ Lemma to_nat_unpack_pack_aux :
     N.to_nat w mod 256 ^ n.
 Proof.
   induction n as [|n IH]; intro w.
-  - cbn. symmetry. apply Nat.mod_1_r.
+  - cbn. symmetry. exact (@Nat.mod_1_r (N.to_nat w)).
   - cbn [pack_word_le_aux unpack_word_le].
     rewrite N_land_255_land_255.
     rewrite N2Nat.inj_add.
