@@ -822,7 +822,7 @@ Proof.
 Qed.
 
 Lemma lp_loop_init_regsN_length :
-  forall n, length (lp_loop_init_regsN n) = 16.
+  forall n, List.length (lp_loop_init_regsN n) = 16.
 Proof.
   intro n. unfold lp_loop_init_regsN.
   repeat rewrite lset_word_length. reflexivity.
