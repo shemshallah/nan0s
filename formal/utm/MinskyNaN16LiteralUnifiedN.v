@@ -437,6 +437,7 @@ Proof.
   exists Kw, m. split; [exact HmKw|].
   unfold lic_native_init in Hhalt.
   rewrite Hhalt0 in Hhalt.
+  rewrite Hhalt0.
   exact Hhalt.
 Qed.
 
