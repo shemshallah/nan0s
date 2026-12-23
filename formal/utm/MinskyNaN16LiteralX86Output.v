@@ -24,7 +24,7 @@ Open Scope nat_scope.
 
 (** ** Literal output as a character list *)
 
-Fixpoint lp_out_chars (s : string) : list ascii :=
+Fixpoint lp_out_chars (s : string) : list Ascii.ascii :=
   match s with
   | EmptyString => []
   | String c rest => c :: lp_out_chars rest
@@ -77,17 +77,17 @@ Qed.
 
 (** ** x86 output trace *)
 
-Definition x86_out_char (st : X86State) (d : nat) : ascii :=
+Definition x86_out_char (st : X86State) (d : nat) : Ascii.ascii :=
   Ascii.ascii_of_nat
     (N.to_nat (N.land (x86_reg64 st d) 255%N)).
 
-Definition x86_ins_trace (ins : InstrP) (st : X86State) : list ascii :=
+Definition x86_ins_trace (ins : InstrP) (st : X86State) : list Ascii.ascii :=
   match ins with
   | pPUTC d => [x86_out_char st d]
   | _ => []
   end.
 
-Fixpoint x86_run_trace (fuel : nat) (st : X86State) : list ascii :=
+Fixpoint x86_run_trace (fuel : nat) (st : X86State) : list Ascii.ascii :=
   match fuel with
   | 0 => []
   | S f =>
