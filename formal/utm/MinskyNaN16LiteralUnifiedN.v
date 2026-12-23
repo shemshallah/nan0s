@@ -399,6 +399,48 @@ Proof.
   - exact always_right_ok_runN_512_526.
 Qed.
 
+Theorem always_right_image_mem_512 :
+  vm_mem
+    (literal_vm_of_imageN 512
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0) 128 527 128) 100 = 5 /\
+  vm_mem
+    (literal_vm_of_imageN 512
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0) 128 527 128) 101 = 128 /\
+  vm_mem
+    (literal_vm_of_imageN 512
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0) 128 527 128) 102 = 0 /\
+  vm_mem
+    (literal_vm_of_imageN 512
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0) 128 527 128) 103 = 7 /\
+  (forall a, a < image_len_of 512 ->
+    a <> 100 -> a <> 101 -> a <> 102 -> a <> 103 ->
+    vm_mem
+      (literal_vm_of_imageN 512
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128 527 128) a =
+    payload_word (nth a
+      (image_of_tape (window_tapeN 512
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128)) 0%N)).
+Proof.
+  assert (Hst : a_state (embed_config (lic_native_init always_right_rows
+      lic_always_right_start 128) 0) < 23).
+  { unfold embed_config. cbn [a_state].
+    rewrite always_right_native_init_state. lia. }
+  assert (Hhead32 : 128 < 2 ^ 32).
+  { apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
+  split; [apply literal_vm_of_imageN_mem_100; exact Hst|].
+  split; [apply literal_vm_of_imageN_mem_101; exact Hhead32|].
+  split; [apply literal_vm_of_imageN_mem_102|].
+  split; [apply literal_vm_of_imageN_mem_103|].
+  intros a Ha H100 H101 H102 H103.
+  apply literal_vm_of_imageN_mem_read; assumption.
+Qed.
+
 Print Assumptions image_loop_memN_eq.
 Print Assumptions literal_vm_of_imageN_eq.
 Print Assumptions lp_loop_initN_mem_read_image.
@@ -411,4 +453,5 @@ Print Assumptions nan0s_unified_image_universality_head_boundsN.
 Print Assumptions nan0s_unified_image_universality_wander_uncondN.
 Print Assumptions always_right_ok_runN_512_526.
 Print Assumptions always_right_image_halting_512N.
+Print Assumptions always_right_image_mem_512.
 Print Assumptions always_right_lp_runN_512_rep.
