@@ -1945,8 +1945,9 @@ parameterization (Track A).
   `always_right_image_mem_512` and
   `always_right_lp_runN_512_rep`
   (`MinskyNaN16LiteralUnifiedN.v`); the parameterized builder gate
-  in `check_nan16_literal_image.py` (concrete `N = 256` reproduction
-  and a synthetic `N = 512` image hash); and the N capstone theorems
+  in `check_nan16_literal_image.py` (concrete `N = 256` reproduction,
+  a synthetic `N = 512` image hash, and unified N capstone declaration
+  checks); and the N capstone theorems
   `fixture_bridge_and_finalN` and `fixture_lp_run_refinesN`
   (`MinskyNaN16LiteralCapstoneN.v`).
 
