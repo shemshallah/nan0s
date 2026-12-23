@@ -75,8 +75,10 @@ Qed.
 
 Lemma p1_native_m_lt : (p1_native_m < 2 ^ 32)%nat.
 Proof.
-  unfold p1_native_m.
-  apply Nat.ltb_lt. vm_compute. reflexivity.
+  eapply Nat.lt_le_trans with (m := 2 ^ 16).
+  - unfold p1_native_m.
+    apply Nat.ltb_lt. vm_compute. reflexivity.
+  - apply Nat.pow_le_mono_r; lia.
 Qed.
 
 Lemma p1_native_halted :
