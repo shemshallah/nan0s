@@ -210,7 +210,8 @@ Lemma lic_head_window_halting_of_native_halt :
 Proof.
   intros rows c Kw m Hhalt0 Hmpos HmKw HKw Hhalt.
   apply lic_small_window_halting_head_window; [exact Hhalt0|].
-  apply lic_small_window_halting_of_native_halt; assumption.
+  apply lic_small_window_halting_of_native_halt with (Kw := Kw) (m := m);
+    assumption.
 Qed.
 
 Lemma image_halting_of_native_halt :
