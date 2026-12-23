@@ -44,6 +44,7 @@ NAN = ROOT / "formal/utm/data/mth_minsky_test.nan"
 WORDS = ROOT / "formal/utm/data/mth_minsky_test.words"
 COQ = ROOT / "formal/utm/LiteralImageData.v"
 COQ_BUILDER = ROOT / "formal/utm/MinskyNaN16LiteralImageN.v"
+COQ_UNIFIED = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedN.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -390,6 +391,25 @@ def main() -> int:
                 "Lemma MemP_wfN_mem_of_tape",
                 "Lemma mem_getN_mem_of_tape",
                 "Lemma mem_get_image_of_tape_256",
+            )
+        ),
+    )
+    try:
+        unified_text = COQ_UNIFIED.read_text()
+    except OSError as exc:
+        checker.check("Coq unified N capstone file present", False, str(exc))
+        unified_text = ""
+    checker.check(
+        "Coq unified N capstone declarations",
+        all(
+            marker in unified_text
+            for marker in (
+                "Definition literal_vm_of_imageN",
+                "Theorem nan0s_unified_image_universality_head_boundsN",
+                "Theorem nan0s_unified_image_universality_wander_uncondN",
+                "Theorem always_right_image_halting_512N",
+                "Theorem always_right_image_mem_512",
+                "Theorem always_right_lp_runN_512_rep",
             )
         ),
     )
