@@ -1394,6 +1394,62 @@ Proof.
     ltac:(lia)).
 Qed.
 
+Lemma always_right_head_bounds_512 :
+  forall i, (i <= 527)%nat ->
+    0 < head_of (address_run i address_step_indexed
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0)) 128 /\
+    head_of (address_run i address_step_indexed
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0)) 128 + 1 < 512.
+Proof.
+  intros i Hi.
+  destruct (Nat.eq_dec i 527) as [Hi527 | HiNot].
+  - subst i. split; [exact (proj1 always_right_head_bound_527)|lia].
+  - assert (Hilt : i < 527) by lia.
+    destruct (ok_run_run_bounds 526
+      (embed_config (lic_native_init always_right_rows
+        lic_always_right_start 128) 0) 128 128
+      ltac:(unfold embed_config; cbn [a_state];
+        unfold lic_native_init; cbn [lic_halted];
+        unfold lic_q5_encode, book_q5_raw; vm_compute; lia)
+      (lic_native_init_tape_lt8 always_right_rows lic_always_right_start
+        128 eq_refl)
+      ltac:(unfold embed_config; cbn [a_halted];
+        unfold lic_native_init; cbn [lic_halted];
+        unfold lic_q5_encode, book_q5_raw; apply cfg_ml_halted)
+      ltac:(unfold embed_config; cbn [a_head]; lia)
+      ltac:(lia) ltac:(lia) always_right_ok_run_526 i ltac:(lia))
+      as [B1 [B2 _]].
+    split; [exact B1|lia].
+Qed.
+
+Theorem always_right_both_vms_halted_512N :
+  nan16_vm_halted
+    (vm_run 527
+      (vm_of_lp_loop_initN 512
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0) 128 527 128)
+      fixture_table fixture_table_base) /\
+  nan16_vm_halted
+    (vm_run 527
+      (nan16_vm_of_addr 128
+        (embed_config (lic_native_init always_right_rows
+          lic_always_right_start 128) 0))
+      fixture_table fixture_table_base) /\
+  a_halted (address_run 527 address_step_indexed
+    (embed_config (lic_native_init always_right_rows
+      lic_always_right_start 128) 0)) = true.
+Proof.
+  apply (embed_both_vms_halted_of_head_boundsN 512 always_right_rows
+    lic_always_right_start 128 527
+    ltac:(unfold tape_lo; pose proof two32_gt_256; lia)
+    eq_refl always_right_cfg_halted_527 always_right_cfg_not_halted_before
+    ltac:(lia) always_right_head_bounds_512).
+Qed.
+
+Print Assumptions always_right_head_bounds_512.
+Print Assumptions always_right_both_vms_halted_512N.
 Print Assumptions ok_runN_run_bounds.
 Print Assumptions ok_runN_new_head_bound.
 Print Assumptions vm_loop_init_halted_from_boundsN.
