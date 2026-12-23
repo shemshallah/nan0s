@@ -319,43 +319,44 @@ Proof.
   intros i rest Hwf.
   destruct i; cbn [x64_wf] in Hwf.
   - (* xi_mov_mi *) destruct Hwf as [Ha Hv].
-    cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id a Ha), (join4_le32_id v Hv).
+    cbn -[join4].
+    rewrite join4_le32_id by exact Ha.
+    rewrite join4_le32_id by exact Hv.
     reflexivity.
-  - (* xi_mov_m_eax *) cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id a Hwf). reflexivity.
-  - (* xi_mov_m_ecx *) cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id a Hwf). reflexivity.
-  - (* xi_mov_eax_m *) cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id a Hwf). reflexivity.
-  - (* xi_mov_ecx_m *) cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id a Hwf). reflexivity.
-  - (* xi_mov_eax_idx *) cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id base Hwf). reflexivity.
-  - (* xi_mov_idx_eax *) cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id base Hwf). reflexivity.
-  - (* xi_add_eax_ecx *) cbn [x64_encode x64_decode]. reflexivity.
-  - (* xi_sub_eax_ecx *) cbn [x64_encode x64_decode]. reflexivity.
-  - (* xi_cmp_eax_ecx *) cbn [x64_encode x64_decode]. reflexivity.
-  - (* xi_and_eax_ecx *) cbn [x64_encode x64_decode]. reflexivity.
-  - (* xi_add_ecx_imm *) cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id imm Hwf). reflexivity.
-  - (* xi_shl_eax *) cbn [x64_encode x64_decode]. reflexivity.
-  - (* xi_shr_eax *) cbn [x64_encode x64_decode]. reflexivity.
-  - (* xi_mov_eax_imm *) cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id imm Hwf). reflexivity.
-  - (* xi_mov_ecx_imm *) cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id imm Hwf). reflexivity.
-  - (* xi_jmp *) cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id rel Hwf). reflexivity.
-  - (* xi_jcc *) cbn [x64_encode x64_decode].
+  - (* xi_mov_m_eax *) cbn -[join4].
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_mov_m_ecx *) cbn -[join4].
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_mov_eax_m *) cbn -[join4].
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_mov_ecx_m *) cbn -[join4].
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_mov_eax_idx *) cbn -[join4].
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_mov_idx_eax *) cbn -[join4].
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_add_eax_ecx *) cbn -[join4]. reflexivity.
+  - (* xi_sub_eax_ecx *) cbn -[join4]. reflexivity.
+  - (* xi_cmp_eax_ecx *) cbn -[join4]. reflexivity.
+  - (* xi_and_eax_ecx *) cbn -[join4]. reflexivity.
+  - (* xi_add_ecx_imm *) cbn -[join4].
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_shl_eax *) cbn -[join4]. reflexivity.
+  - (* xi_shr_eax *) cbn -[join4]. reflexivity.
+  - (* xi_mov_eax_imm *) cbn -[join4].
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_mov_ecx_imm *) cbn -[join4].
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_jmp *) cbn -[join4].
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_jcc *) cbn -[join4].
     rewrite cc_of_byte_byte.
-    rewrite (join4_le32_id rel Hwf). reflexivity.
-  - (* xi_call *) cbn [x64_encode x64_decode].
-    rewrite (join4_le32_id rel Hwf). reflexivity.
-  - (* xi_ret *) cbn [x64_encode x64_decode]. reflexivity.
-  - (* xi_halt *) cbn [x64_encode x64_decode]. reflexivity.
-  - (* xi_nop *) cbn [x64_encode x64_decode]. reflexivity.
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_call *) cbn -[join4].
+    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_ret *) cbn -[join4]. reflexivity.
+  - (* xi_halt *) cbn -[join4]. reflexivity.
+  - (* xi_nop *) cbn -[join4]. reflexivity.
 Qed.
 
 (** ** Program-level assembly *)
