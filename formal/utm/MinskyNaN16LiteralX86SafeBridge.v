@@ -120,7 +120,7 @@ Proof.
       exists ins. split; [exact Hdec|].
       split.
       * apply x86_step_side_of_LPInstrSideN; assumption.
-      * apply IH; assumption.
+      * apply IH with (prog := prog); assumption.
 Qed.
 
 Theorem x86_run_block_refines_of_safeN :
