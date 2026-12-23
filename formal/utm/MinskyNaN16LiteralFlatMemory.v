@@ -693,6 +693,111 @@ Proof.
       rewrite <- app_assoc. reflexivity.
 Qed.
 
+Lemma word64_idem :
+  forall v, word64 (word64 v) = word64 v.
+Proof.
+  intro v. unfold word64.
+  rewrite !N.land_ones.
+  rewrite N.mod_mod by (vm_compute; discriminate).
+  reflexivity.
+Qed.
+
+(** ** Word-level x86 memory state *)
+
+Record X86State := {
+  x_pc : nat;
+  x_reg : nat -> N;
+  x_mem : ByteMem;
+  x_zf : bool;
+  x_cf : bool;
+  x_sf : bool;
+  x_halted : bool
+}.
+
+Definition x86_reg64 (st : X86State) (r : nat) : N :=
+  word64 (x_reg st r).
+
+Definition x86_addr (st : X86State) (base disp : nat) : nat :=
+  N.to_nat (x86_reg64 st base) + disp.
+
+Definition x86_load64
+    (st : X86State) (d base disp : nat) : X86State :=
+  let addr := x86_addr st base disp in
+  {| x_pc := S (x_pc st);
+     x_reg := fun i => if Nat.eqb i d
+                       then word64 (read64_le (x_mem st) addr)
+                       else x_reg st i;
+     x_mem := x_mem st;
+     x_zf := x_zf st;
+     x_cf := x_cf st;
+     x_sf := x_sf st;
+     x_halted := x_halted st |}.
+
+Definition x86_store64
+    (st : X86State) (base disp s : nat) : X86State :=
+  let addr := x86_addr st base disp in
+  {| x_pc := S (x_pc st);
+     x_reg := x_reg st;
+     x_mem := write64_le (x_mem st) addr (x86_reg64 st s);
+     x_zf := x_zf st;
+     x_cf := x_cf st;
+     x_sf := x_sf st;
+     x_halted := x_halted st |}.
+
+Lemma x86_reg64_load64_eq :
+  forall st d base disp,
+    x86_reg64 (x86_load64 st d base disp) d =
+    word64 (read64_le (x_mem st) (x86_addr st base disp)).
+Proof.
+  intros st d base disp.
+  unfold x86_reg64, x86_load64. cbn [x_reg x_mem].
+  rewrite Nat.eqb_refl.
+  apply word64_idem.
+Qed.
+
+Lemma x86_load64_mem_getN :
+  forall tn m st d base a,
+    MemP_wfN tn m ->
+    a < image_len_of tn ->
+    x_mem st = flat_bytes (flat_wordsN m) ->
+    x86_reg64 st base = N.of_nat (8 * a) ->
+    x86_reg64 (x86_load64 st d base 0) d =
+    N.land (mem_getN tn m a) (N.ones 64).
+Proof.
+  intros tn m st d base a Hwf Ha Hmem Hbase.
+  rewrite x86_reg64_load64_eq.
+  unfold x86_addr.
+  rewrite Hbase, Nat2N.id, Nat.add_0_r.
+  rewrite Hmem.
+  change (word64 (read64_le (flat_bytes (flat_wordsN m)) (8 * a)) =
+    word64 (mem_getN tn m a)).
+  rewrite (read64_le_flat_mem_getN tn m a Hwf Ha).
+  reflexivity.
+Qed.
+
+Lemma x86_store64_mem_flat_words :
+  forall tn m st base s a,
+    MemP_wfN tn m ->
+    a < image_len_of tn ->
+    x_mem st = flat_bytes (flat_wordsN m) ->
+    x86_reg64 st base = N.of_nat (8 * a) ->
+    x_mem (x86_store64 st base 0 s) =
+    flat_bytes (flat_wordsN (mem_setN tn m a (x86_reg64 st s))).
+Proof.
+  intros tn m st base s a Hwf Ha Hmem Hbase.
+  unfold x86_store64. cbn [x_mem].
+  unfold x86_addr.
+  rewrite Hbase, Nat2N.id, Nat.add_0_r.
+  rewrite Hmem.
+  change (write64_le (flat_bytes (flat_wordsN m)) (8 * a)
+      (word64 (x_reg st s)) =
+    flat_bytes (flat_wordsN (mem_setN tn m a (word64 (x_reg st s))))).
+  rewrite (write64_le_flat_bytes_lset (flat_wordsN m) a (x_reg st s)).
+  2: { rewrite (flat_wordsN_length tn m Hwf). exact Ha. }
+  rewrite <- (flat_wordsN_mem_setN tn m a (word64 (x_reg st s)) Hwf Ha).
+  reflexivity.
+Qed.
+
 Print Assumptions flat_getN_mem_getN.
 Print Assumptions flat_wordsN_mem_setN.
 Print Assumptions host_flat_mem_getN.
@@ -702,3 +807,5 @@ Print Assumptions flat_bytes_length.
 Print Assumptions read64_le_flat_bytes.
 Print Assumptions read64_le_write64_le.
 Print Assumptions write64_le_flat_bytes_lset.
+Print Assumptions x86_load64_mem_getN.
+Print Assumptions x86_store64_mem_flat_words.
