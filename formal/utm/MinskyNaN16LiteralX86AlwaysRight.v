@@ -142,6 +142,7 @@ Proof.
     (x86_state_of_lp
       (lp_loop_initN 512 always_right_loop_cfg 128 527 128))
     fixture_prog_full Hrep ltac:(constructor; assumption) Hsafe) as Htrace.
+  unfold always_right_loop_cfg in *.
   rewrite Hrun in Htrace.
   exists k, X. split; [exact Hrun|].
   assert (Hempty : lp_out_chars
