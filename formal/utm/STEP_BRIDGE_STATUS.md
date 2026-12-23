@@ -1985,7 +1985,12 @@ parameterization (Track A).
   dispatcher `x86_exec_core`, and the instruction theorems
   `x86_repN_MOVI`, `x86_repN_CMP`, `x86_repN_JMP`, `x86_repN_ADD`,
   `x86_repN_SUB`, `x86_repN_SHL`, `x86_repN_SHR`, `x86_repN_CALL`,
-  `x86_repN_RET`, `x86_repN_RETP`, `x86_repN_HALT`
+  `x86_repN_RET`, `x86_repN_RETP`, `x86_repN_HALT`,
+  `x86_repN_LD`, `x86_repN_ST`, `x86_repN_BOOL8`, `x86_repN_PUTC`,
+  the side-condition predicate `x86_step_side`, the combined dispatcher
+  theorem `x86_exec_core_refines`, the fetch block `x86_step_block`,
+  the finite-run model `x86_run_block`, the run side predicate
+  `x86_run_side` and `x86_run_block_refines`
   (`MinskyNaN16LiteralX86Refine.v`).
 
 This is Track A (tickets A1/A2 and the semantics migration) of
@@ -2004,15 +2009,16 @@ and the `X86State` load/store instructions refine
 `mem_getN`/`mem_setN`.  The x86 arithmetic, predicate and control-flow
 fragment (`MOVI/MOV/ADD/SUB/CMP/SHL/SHR/JMP/JCC/CALL/RET/RETP/HALT`) is
 now defined and proved to agree with the literal helpers on bounded
-32-bit operands, and the 11-instruction non-memory core
-(`MOVI/CMP/JMP/ADD/SUB/SHL/SHR/CALL/RET/RETP/HALT`) has a
-representation-preserving x86 refinement theorem under `x86_repN`.
-The remaining universality work is the Track D/E memory and
-`BOOL`/`PUTC` literal-instruction blocks, the full dispatcher step
-refinement, the byte-addressed assembled-binary gate, plus recording a
-source-side bound ensuring the minimal window fits the 32-bit head
-payload (`Kw < 2^32`) for the literal image VM; the canonical
-VM/address halting form is already unconditional.
+32-bit operands, and all 15 literal instruction forms have
+representation-preserving x86 refinement theorems under `x86_repN`
+(including `LD`, `ST`, `BOOL.8` and output-ignored `PUTC`), together
+with the combined dispatcher theorem `x86_exec_core_refines` and the
+finite-run fetch refinement `x86_run_block_refines`.  The remaining
+universality work is the Track D/E assembled-binary byte gate and
+output-level check, plus recording a source-side bound ensuring the
+minimal window fits the 32-bit head payload (`Kw < 2^32`) for the
+literal image VM; the canonical VM/address halting form is already
+unconditional.
 
 ## Remaining work
 
@@ -2045,10 +2051,10 @@ VM/address halting form is already unconditional.
 - Track D: flat word memory, little-endian 64-bit byte packing,
   `X86State` load/store refinement over `MemP`, the arithmetic,
   predicate and control-flow fragment (`MinskyNaN16LiteralX86.v`), and
-  the 11-instruction non-memory literal-step refinement tower
-  (`MinskyNaN16LiteralX86Refine.v`) are closed; next are memory
-  (`LD`/`ST`) and `BOOL`/`PUTC` blocks, the full dispatcher step
-  theorem, halting observation, and the assembled-binary byte gate.
+  the full 15-instruction literal-step refinement tower plus
+  finite-run fetch refinement (`MinskyNaN16LiteralX86Refine.v`) are
+  closed; next are halting/output projection and the assembled-binary
+  byte gate.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
