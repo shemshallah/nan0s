@@ -443,7 +443,9 @@ Proof.
   intros w n.
   set (M := 256 ^ n).
   assert (HMpos : 0 < M).
-  { subst M. apply Nat.pow_nonzero. lia. }
+  { subst M.
+    assert (Hnz : 256 ^ n <> 0) by (apply Nat.pow_nonzero; lia).
+    lia. }
   set (q := w / 256).
   set (r := w mod 256).
   assert (Hq : w = 256 * q + r).
