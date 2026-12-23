@@ -16,7 +16,8 @@ From NaNLM Require Import MinskyTable MinskyWideSource MinskyLeftInfinite
   MinskyLeftInfiniteEncode MinskyLeftInfiniteLift
   MinskyLeftInfiniteLeftDepth MinskyLeftInfiniteUniversality
   MinskyLeftInfiniteClockRun MinskyLeftInfiniteSentinel
-  MinskyNaN16Universality MinskyNaN16LiteralUnifiedN.
+  MinskyNaN16Universality MinskyNaN16LiteralUnifiedN
+  MinskyNaN16Run MinskyNaN16RunConcrete MinskyAddressRefinement.
 
 Open Scope nat_scope.
 
