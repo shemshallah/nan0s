@@ -24,7 +24,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86Invariants MinskyNaN16LiteralX86SafeBridge
   MinskyNaN16LiteralBridge MinskyNaN16LiteralLoopFrameN
   MinskyNaN16LiteralLoopRepN MinskyNaN16LiteralLoopIterN
-  MinskyAddressRefinement LiteralImageData.
+  MinskyAddressRefinement LiteralImageData
+  MinskyNaN16LiteralPuts MinskyNaN16LiteralRunSafeN.
 
 Open Scope nat_scope.
 
