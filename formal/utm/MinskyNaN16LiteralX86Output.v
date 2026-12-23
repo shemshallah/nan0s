@@ -175,7 +175,7 @@ Proof.
       rewrite (lp_out_execN_chars tn L ins st HrepKeep Hguard).
       cbn [x86_run_trace].
       rewrite Hhalt.
-      rewrite Hread, Hdec, HstepX.
+      rewrite Hread, Hdec.
       rewrite app_assoc. reflexivity.
 Qed.
 
