@@ -220,7 +220,7 @@ Proof.
   - rewrite Hpc'. rewrite Hpc. reflexivity.
   - simpl. exact Hlen.
   - intros i Hi. rewrite Hreg'. exact (Hreg i Hi).
-  - intros i Hi. rewrite Hreg'. exact (Hbound i Hi).
+  - intros i Hi. simpl. exact (Hbound i Hi).
   - rewrite Hmem'. exact Hmem.
   - exact Hcmpk.
   - simpl. exact Hhalt.
@@ -251,7 +251,7 @@ Proof.
   - rewrite Hpc', Hk, Hpc. reflexivity.
   - simpl. exact Hlen.
   - intros i Hi. rewrite Hreg'. exact (Hreg i Hi).
-  - intros i Hi. rewrite Hreg'. exact (Hbound i Hi).
+  - intros i Hi. simpl. exact (Hbound i Hi).
   - rewrite Hmem'. exact Hmem.
   - simpl. exact Hk.
   - simpl. exact Hhalt.
@@ -351,7 +351,7 @@ Proof.
   - rewrite Hpc', Hret15, Hk, Hpc. reflexivity.
   - simpl. exact Hlen.
   - intros i Hi. rewrite Hreg'. exact (Hreg i Hi).
-  - intros i Hi. rewrite Hreg'. exact (Hbound i Hi).
+  - intros i Hi. simpl. exact (Hbound i Hi).
   - rewrite Hmem'. exact Hmem.
   - simpl. exact Hk.
   - simpl. exact Hhalt.
