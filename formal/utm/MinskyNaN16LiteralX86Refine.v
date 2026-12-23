@@ -145,7 +145,7 @@ Proof.
     as [Hreg' Hbound'].
   unfold x86_set_reg.
   constructor.
-  - reflexivity.
+  - simpl. rewrite Hpc. reflexivity.
   - simpl. rewrite lset_word_length. exact Hlen.
   - simpl. apply Hreg'.
   - simpl. apply Hbound'.
@@ -175,7 +175,7 @@ Proof.
     as [Hreg' Hbound'].
   unfold x86_alu32.
   constructor.
-  - reflexivity.
+  - simpl. rewrite Hpc. reflexivity.
   - simpl. rewrite lset_word_length. exact Hlen.
   - simpl. apply Hreg'.
   - simpl. apply Hbound'.
