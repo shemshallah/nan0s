@@ -49,6 +49,7 @@ COQ_FLAT = ROOT / "formal/utm/MinskyNaN16LiteralFlatMemory.v"
 COQ_X86 = ROOT / "formal/utm/MinskyNaN16LiteralX86.v"
 COQ_X86_REFINE = ROOT / "formal/utm/MinskyNaN16LiteralX86Refine.v"
 COQ_X86_OUTPUT = ROOT / "formal/utm/MinskyNaN16LiteralX86Output.v"
+COQ_X86_SAFE = ROOT / "formal/utm/MinskyNaN16LiteralX86SafeBridge.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -555,6 +556,26 @@ def main() -> int:
                 "Lemma lp_out_execN_chars",
                 "Theorem x86_run_trace_refines",
                 "Corollary x86_run_trace_from_empty",
+            )
+        ),
+    )
+    try:
+        x86_safe_text = COQ_X86_SAFE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 safe-bridge file present", False, str(exc))
+        x86_safe_text = ""
+    checker.check(
+        "Coq x86 safe-bridge declarations",
+        all(
+            marker in x86_safe_text
+            for marker in (
+                "Definition x86_step_extra",
+                "Fixpoint x86_run_extra",
+                "Lemma x86_step_side_of_LPInstrSideN",
+                "Theorem lp_run_safeN_to_x86_run_side",
+                "Theorem x86_run_block_refines_of_safeN",
+                "Theorem x86_run_trace_refines_of_safeN",
+                "Theorem x86_run_block_halted_iff_of_safeN",
             )
         ),
     )
