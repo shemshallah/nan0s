@@ -126,6 +126,7 @@ MinskyNaN16LiteralCapstone.v
 MinskyNaN16LiteralExec.v
 MinskyNaN16LiteralMemory.v
 MinskyNaN16LiteralFlatMemory.v
+MinskyNaN16LiteralX86.v
 MinskyNaN16LiteralExecN.v
 
 MinskyNaN16LiteralLoopControl.v

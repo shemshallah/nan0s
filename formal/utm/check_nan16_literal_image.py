@@ -46,6 +46,7 @@ COQ = ROOT / "formal/utm/LiteralImageData.v"
 COQ_BUILDER = ROOT / "formal/utm/MinskyNaN16LiteralImageN.v"
 COQ_UNIFIED = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedN.v"
 COQ_FLAT = ROOT / "formal/utm/MinskyNaN16LiteralFlatMemory.v"
+COQ_X86 = ROOT / "formal/utm/MinskyNaN16LiteralX86.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -443,6 +444,31 @@ def main() -> int:
                 "Definition x86_store64",
                 "Lemma x86_load64_mem_getN",
                 "Lemma x86_store64_mem_flat_words",
+            )
+        ),
+    )
+    try:
+        x86_text = COQ_X86.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 semantics file present", False, str(exc))
+        x86_text = ""
+    checker.check(
+        "Coq x86 semantics declarations",
+        all(
+            marker in x86_text
+            for marker in (
+                "Definition x86_add32",
+                "Definition x86_sub32",
+                "Definition x86_cmp32",
+                "Definition x86_shl32",
+                "Definition x86_shr32",
+                "Definition x86_jcc",
+                "Definition x86_call",
+                "Definition x86_retp",
+                "Theorem x86_add32_matches_lp_add",
+                "Theorem x86_sub32_matches_lp_sub",
+                "Theorem x86_cmp32_matches_lp_cmp",
+                "Theorem x86_jcc_matches_lp_jmp",
             )
         ),
     )
