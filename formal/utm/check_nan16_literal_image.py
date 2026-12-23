@@ -63,6 +63,7 @@ COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
+COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -846,6 +847,30 @@ def main() -> int:
         sha256_bytes(bytes(expected_example))
         == "4f02ad92ab3e87ee5d1111d0a7e014cecf0408fd1c0ada3d6059edc5b573e0e1",
         "got " + sha256_bytes(bytes(expected_example)),
+    )
+    try:
+        x64_exec_text = COQ_X86_EXEC.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 execution-semantics file present", False, str(exc))
+        x64_exec_text = ""
+    checker.check(
+        "Coq x86 execution-semantics declarations",
+        all(
+            marker in x64_exec_text
+            for marker in (
+                "Record X64ExecState",
+                "Definition x64_exec_instr",
+                "Fixpoint x64_exec_list",
+                "Record Z64Rep",
+                "Theorem x64_exec_MOVI",
+                "Theorem x64_exec_CMP",
+                "Theorem x64_exec_ADD",
+                "Theorem x64_exec_SUB",
+                "Theorem x64_exec_SHL",
+                "Theorem x64_exec_SHR",
+                "Theorem x64_exec_BOOL8",
+            )
+        ),
     )
     return checker.finish()
 
