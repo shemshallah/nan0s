@@ -481,16 +481,18 @@ Theorem x86_repN_ADD :
       (x86_exec_core (pADD d a b) st).
 Proof.
   intros tn L st d a b Hrep Hd Ha Hb.
+  pose proof Hrep as HrepKeep.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
   set (A := lget_regN (lp_reg L) a).
   set (B := lget_regN (lp_reg L) b).
   assert (Hra : x86_reg32 st a = A).
   { unfold A. apply x86_reg32_eq_of_small with (st:=st).
-    - apply (xr_reg Hrep a Ha).
-    - apply (xr_bound Hrep a Ha). }
+    - apply (Hreg a Ha).
+    - apply (Hbound a Ha). }
   assert (Hrb : x86_reg32 st b = B).
   { unfold B. apply x86_reg32_eq_of_small with (st:=st).
-    - apply (xr_reg Hrep b Hb).
-    - apply (xr_bound Hrep b Hb). }
+    - apply (Hreg b Hb).
+    - apply (Hbound b Hb). }
   replace (x86_exec_core (pADD d a b) st)
     with (x86_alu32 st d (mod32N (N.add A B)) (N.leb two32 (N.add A B)))
     by (unfold x86_exec_core, x86_add32; cbn zeta;
@@ -504,7 +506,7 @@ Proof.
        lp_halted := lp_halted L;
        lp_out := lp_out L |}
     (x86_alu32 st d (mod32N (N.add A B)) (N.leb two32 (N.add A B)))).
-  apply x86_repN_alu_step; [exact Hrep|exact Hd|apply mod32N_lt_two32].
+  apply x86_repN_alu_step; [exact HrepKeep|exact Hd|apply mod32N_lt_two32].
 Qed.
 
 Theorem x86_repN_SUB :
@@ -517,16 +519,18 @@ Theorem x86_repN_SUB :
       (x86_exec_core (pSUB d a b) st).
 Proof.
   intros tn L st d a b Hrep Hd Ha Hb.
+  pose proof Hrep as HrepKeep.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
   set (A := lget_regN (lp_reg L) a).
   set (B := lget_regN (lp_reg L) b).
   assert (Hra : x86_reg32 st a = A).
   { unfold A. apply x86_reg32_eq_of_small with (st:=st).
-    - apply (xr_reg Hrep a Ha).
-    - apply (xr_bound Hrep a Ha). }
+    - apply (Hreg a Ha).
+    - apply (Hbound a Ha). }
   assert (Hrb : x86_reg32 st b = B).
   { unfold B. apply x86_reg32_eq_of_small with (st:=st).
-    - apply (xr_reg Hrep b Hb).
-    - apply (xr_bound Hrep b Hb). }
+    - apply (Hreg b Hb).
+    - apply (Hbound b Hb). }
   replace (x86_exec_core (pSUB d a b) st)
     with (x86_alu32 st d (sub32N A B) (N.ltb A B))
     by (unfold x86_exec_core, x86_sub32; cbn zeta;
@@ -539,7 +543,7 @@ Proof.
        lp_halted := lp_halted L;
        lp_out := lp_out L |}
     (x86_alu32 st d (sub32N A B) (N.ltb A B))).
-  apply x86_repN_alu_step; [exact Hrep|exact Hd|apply sub32N_lt_two32].
+  apply x86_repN_alu_step; [exact HrepKeep|exact Hd|apply sub32N_lt_two32].
 Qed.
 
 Theorem x86_repN_SHL :
@@ -551,11 +555,13 @@ Theorem x86_repN_SHL :
       (x86_exec_core (pSHL d a imm) st).
 Proof.
   intros tn L st d a imm Hrep Hd Ha.
+  pose proof Hrep as HrepKeep.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
   set (A := lget_regN (lp_reg L) a).
   assert (Hra : x86_reg32 st a = A).
   { unfold A. apply x86_reg32_eq_of_small with (st:=st).
-    - apply (xr_reg Hrep a Ha).
-    - apply (xr_bound Hrep a Ha). }
+    - apply (Hreg a Ha).
+    - apply (Hbound a Ha). }
   replace (x86_exec_core (pSHL d a imm) st)
     with (x86_alu32 st d (shl32N A (imm mod 32)) false)
     by (unfold x86_exec_core, x86_shl32; cbn zeta;
@@ -568,7 +574,7 @@ Proof.
        lp_halted := lp_halted L;
        lp_out := lp_out L |}
     (x86_alu32 st d (shl32N A (imm mod 32)) false)).
-  apply x86_repN_alu_step; [exact Hrep|exact Hd|apply shl32N_lt_two32].
+  apply x86_repN_alu_step; [exact HrepKeep|exact Hd|apply shl32N_lt_two32].
 Qed.
 
 Theorem x86_repN_SHR :
@@ -580,11 +586,13 @@ Theorem x86_repN_SHR :
       (x86_exec_core (pSHR d a imm) st).
 Proof.
   intros tn L st d a imm Hrep Hd Ha.
+  pose proof Hrep as HrepKeep.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
   set (A := lget_regN (lp_reg L) a).
   assert (Hra : x86_reg32 st a = A).
   { unfold A. apply x86_reg32_eq_of_small with (st:=st).
-    - apply (xr_reg Hrep a Ha).
-    - apply (xr_bound Hrep a Ha). }
+    - apply (Hreg a Ha).
+    - apply (Hbound a Ha). }
   replace (x86_exec_core (pSHR d a imm) st)
     with (x86_alu32 st d (shr32N A (imm mod 32)) false)
     by (unfold x86_exec_core, x86_shr32; cbn zeta;
@@ -597,7 +605,7 @@ Proof.
        lp_halted := lp_halted L;
        lp_out := lp_out L |}
     (x86_alu32 st d (shr32N A (imm mod 32)) false)).
-  apply x86_repN_alu_step; [exact Hrep|exact Hd|apply shr32N_lt_two32].
+  apply x86_repN_alu_step; [exact HrepKeep|exact Hd|apply shr32N_lt_two32].
 Qed.
 
 Theorem x86_repN_CALL :
