@@ -2043,11 +2043,32 @@ refinement `x86_run_trace_refines` records the exact `PUTC` characters
 appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
 explicit fetch/address/64-bit-extra predicate `x86_run_extra` into
 `x86_run_side`, yielding x86 block, output and halting refinements
-directly from existing literal safety certificates.  The remaining
-universality work is the Track D/E assembled-binary byte gate, plus
+directly from existing literal safety certificates.  The 64-bit word
+bound `nan_mkwordN_lt_two64` (`MinskyNaN16LiteralWordBounds.v`), the
+initial state embedding `x86_state_of_lp` with
+`x86_repN_state_of_lp` (`MinskyNaN16LiteralX86Initial.v`), the
+memory-word/register invariant tower (`MemP_words_lt64N`,
+`LPRegsBoundedN`, `LPReadyN`), and an address-free load refinement
+(`x86_repN_LD_any`, `read64_le_flat_mem_getN_all`,
+`x86_step_side_weak`, `x86_run_side_weak`,
+`x86_run_block_refines_weak`) are proved in
+`MinskyNaN16LiteralX86Invariants.v`; safe runs from `LPReadyN` states
+therefore refine without any extra fetch or load-address hypothesis
+(`x86_run_block_refines_of_ready_safeN` and its halting corollaries).
+`MinskyNaN16LiteralX86Concrete.v` discharges `LPReadyN` for the actual
+loop-entry state `lp_loop_initN` (including `LPReadyN_lp_loop_initN`),
+and packages the resulting x86 block refinement and the bounded-loop
+corollary `lp_loop_init_run_bounded_x86_repN`;
+`MinskyNaN16LiteralX86AlwaysRight.v` specializes this to the concrete
+526-iteration `N = 512` always-right body run.  The little-endian
+64-bit image is also pinned as a 34928-byte binary artifact
+(`formal/utm/data/mth_minsky_test.le64.bin`) and checked for length,
+hash, byte equality and word round-trip in
+`check_nan16_literal_image.py`.  The remaining universality work is
 proving further concrete source classes admit a head-window or
-small-window halting witness; the canonical VM/address halting form is
-already unconditional.
+small-window halting witness, and extending the block-level x86 model
+to an actual assembled x86-64 machine-code encoding; the canonical
+VM/address halting form is already unconditional.
 
 ## Remaining work
 
@@ -2084,10 +2105,19 @@ already unconditional.
   finite-run fetch and halting refinement
   (`MinskyNaN16LiteralX86Refine.v`), the `PUTC` output-trace
   refinement (`MinskyNaN16LiteralX86Output.v`), and the safe-run bridge
-  (`MinskyNaN16LiteralX86SafeBridge.v`) are closed; the little-endian
-  byte-image hash is pinned in `check_nan16_literal_image.py`; next is
-  the assembled-binary encoding gate and discharging `x86_run_extra`
-  for concrete safe runs.
+  (`MinskyNaN16LiteralX86SafeBridge.v`), the word-bound/initial-state
+  and invariant tower
+  (`MinskyNaN16LiteralWordBounds.v`,
+  `MinskyNaN16LiteralX86Initial.v`,
+  `MinskyNaN16LiteralX86Invariants.v`), and the concrete loop-init and
+  always-right `N = 512` x86 block refinements
+  (`MinskyNaN16LiteralX86Concrete.v`,
+  `MinskyNaN16LiteralX86AlwaysRight.v`) are closed.  The little-endian
+  64-bit image bytes are pinned and checked as
+  `formal/utm/data/mth_minsky_test.le64.bin`; remaining Track D/E work
+  is an actual assembled x86-64 machine-code encoding (the Coq x86
+  layer is still block-level) and further concrete source classes with
+  a head-window or small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
