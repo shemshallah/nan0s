@@ -1,0 +1,8 @@
+scalar 7 3.0 7 2.5 7 3.0 4
+brace 7 7 3.0 4
+class 127 22 17 27 7.5
+derived 7 10 pair 22
+refs 5 7 6 10
+side 10 1 7 3 1
+init 7 7 7 8 8
+new 7

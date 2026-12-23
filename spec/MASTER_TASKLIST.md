@@ -2774,6 +2774,33 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       probes, and multi-argument constructor by-value conversions remain;
       gated by `ncc_cpp_refbind_gate` (native x86-64 positive + 15
       negatives).
+- [x] C++ direct constructor argument conversions via selected-parameter
+      reparse: `p_ctor_args_emit` snapshots parser/IR/frame/temp state per
+      nesting depth in `NCC_CTORSNAP` (16 x 160 words; W_IRPC, W_LOCALB,
+      W_GLOBP, W_TMPN, W_XT_N, W_TG_N, W_GUARD_N, W_CLEAN_N, W_STRP) with
+      per-depth `NCC_CTA_FLAGS` (bit 0 reparse, bit 1 brace) and
+      `NCC_CTA_SYM`; after first-pass parse/selection, scan selected
+      constructor params skipping references and comparing masked recorded
+      arg types (0x1FFFFFFF), restore snapshot/frame/IR/temp counters and
+      reparse arguments with selected parameter types via `pcr_l`
+      (`try_refconv_lvalue_cast`, `p_emit_rv`, `ctor_arg_class_slice` for
+      accessible derived-to-base class slicing with base-offset adjustment,
+      `px_cast_stack`, class-conversion target validation -> `!C0029`);
+      brace delimiter/selected symbol survive nested constructor calls and
+      side effects run once; class by-value arguments use one-word object
+      addresses (far pairs drop high word), fixing mixed class/scalar word
+      counts and callee copy strides while reference arguments remain pointer
+      pairs. New scratch words 0xF0ADB-0xF0ADE and memory at 2150000/
+      2083760/2083776; positive covers scalar/double/long long/float
+      conversions, multi-parameter and two-word calls, brace/functional/
+      global/member/base/new contexts, class conversion ctors/operators,
+      multiple-inheritance base slicing, reference mixes, nested side
+      effects and native x86-64; 7 negatives cover `!C0029` (missing,
+      explicit-only, two-user) and `!C0058` (private converting ctor/op and
+      private base slicing); limits: first-pass selection, no braced
+      narrowing diagnostics, no functional-brace casts, bitwise base slicing
+      (no copy-ctor run), conversion-sequence ranking unchanged; gated by
+      `ncc_cpp_ctorargs_gate` (native x86-64 positive + 7 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

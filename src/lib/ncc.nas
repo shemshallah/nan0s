@@ -1712,6 +1712,10 @@
 .equ W_CTL_CREFQ   0xF0AD8  ; ctor candidate ref-preference sum
 .equ W_CTL_BREFQ   0xF0AD9  ; ctor best ref-preference sum
 .equ W_TMS_CONST   0xF0ADA  ; ty_match_score decoded const-lvalue arg marker
+.equ W_CR_NEED     0xF0ADB  ; ctor argument conversion reparse needed
+.equ W_CR_I        0xF0ADC  ; ctor argument reparse scan index
+.equ W_CR_PTY      0xF0ADD  ; ctor argument scan parameter type
+.equ W_CR_PARS     0xF0ADE  ; ctor argument scan parameter table
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
@@ -1744,6 +1748,7 @@
 .equ NCC_DEFINIT    2100000  ; 128 default-init expression snapshots x 160 words
 .equ NCC_DEFINITMAX 128
 .equ NCC_DI_SAVE    2121000  ; outer parser snapshot across default-init replay
+.equ NCC_CTORSNAP   2150000  ; 16 nested constructor-call snapshots x 160 words
 .equ W_LP_NEWSYM   0xF0BE0  ; prototype linker new symbol index
 .equ W_LP_NEWENT   0xF0BE1  ; prototype linker new symbol entry address
 .equ W_LP_IDX      0xF0BE2  ; prototype linker scan index
@@ -1772,6 +1777,8 @@
 .equ NCC_CFLAGS     2083700  ; 16 nested free-call resolved flags
 .equ NCC_CVFLAGS    2083720  ; 16 nested free-call conversion-ambiguity flags
 .equ NCC_REFERR     2083740  ; 16 nested free-call tentative ref-binding flags
+.equ NCC_CTA_FLAGS  2083760  ; 16 nested constructor-call reparse/brace flags
+.equ NCC_CTA_SYM    2083776  ; 16 nested selected constructor symbols
 .equ NCC_METHTOK    2070000  ; 16 nested method mangled tokens x 128 words
 .equ NCC_MARGS      2073000  ; 16 nested method arg-type arrays x 32 words
 .equ NCC_MARGC      2073600  ; 16 nested method arg counts
@@ -42357,6 +42364,142 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ctor_snap_ptr: r1=depth index -> r1=NCC_CTORSNAP base for that depth
+ctor_snap_ptr:
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_CTORSNAP
+ADD r1,r3,r2
+RET
+
+; cta_rtyp_set/get: per-depth selected constructor parameter type scratch
+cta_rtyp_set:
+LD r2,r0,#W_CTOR_DEPTH
+SUB r2,r2,r13
+LA r3,#NCC_CTA_RTYP
+ADD r3,r3,r2
+ST r1,r3,0
+RET
+cta_rtyp_get:
+LD r2,r0,#W_CTOR_DEPTH
+SUB r2,r2,r13
+LA r3,#NCC_CTA_RTYP
+ADD r3,r3,r2
+LD r1,r3,0
+RET
+
+; cta_sym_set/get: per-depth selected constructor symbol scratch
+cta_sym_set:
+LD r2,r0,#W_CTOR_DEPTH
+SUB r2,r2,r13
+LA r3,#NCC_CTA_SYM
+ADD r3,r3,r2
+ST r1,r3,0
+RET
+cta_sym_get:
+LD r2,r0,#W_CTOR_DEPTH
+SUB r2,r2,r13
+LA r3,#NCC_CTA_SYM
+ADD r3,r3,r2
+LD r1,r3,0
+RET
+
+; ctor_arg_class_slice: r1=target class, r2=source type -> 1 after adjusting
+; the class-value address on the eval stack to the accessible base subobject
+; when source derives from target (by-value constructor argument slicing).
+ctor_arg_class_slice:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -5 r15, -4 target, -3 source, -2 target-ptr, -1 source-ptr
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CMP r1,r2
+JMP[EQ] @cacs_no
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @cacs_tgt_ok
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @cacs_no
+cacs_tgt_ok:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @cacs_no
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-4
+LD r2,r3,0
+CALL @class_derives_from
+CMP r1,r0
+JMP[EQ] @cacs_no
+; pointer types carry the same base-specifier accessibility rule
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_ptr
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_ptr
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @base_conv_check
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @base_conv_offset
+CMP r1,r0
+JMP[EQ] @cacs_yes
+LD r2,r0,#W_LVAL
+MOVI r3,2
+CMP r2,r3
+JMP[EQ] @cacs_pair
+; one-word object address (near lvalue or class value): add offset directly
+ADD r2,r1,r0
+LA r1,#I_PUSH
+CALL @ir_emit
+LA r1,#I_ADD
+CALL @ir_op
+JMP @cacs_yes
+cacs_pair:
+; far lvalue address pair: adjust low word, high word stays for pca pop
+CALL @emit_pair_add_offset
+cacs_yes:
+MOVI r1,1
+JMP @cacs_d
+cacs_no:
+MOVI r1,0
+cacs_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_ctor_args_emit: current token is "("; this pair already on the stack.
 ; Parses arguments, resolves the constructor by arity and emits the call.
 p_ctor_args_emit:
@@ -42372,9 +42515,49 @@ ADD r14,r14,r13
 LD r1,r0,#W_CTOR_DEPTH
 ST r1,r14,0
 ADD r14,r14,r13
+; snapshot parser/IR/frame/temp state for optional selected-parameter reparse
+LD r1,r0,#W_CTOR_DEPTH
+CALL @ctor_snap_ptr
+CALL @snap_save
+LD r1,r0,#W_CTOR_DEPTH
+CALL @ctor_snap_ptr
+LD r2,r0,#W_IRPC
+ST r2,r1,149
+LD r2,r0,#W_LOCALB
+ST r2,r1,150
+LD r2,r0,#W_GLOBP
+ST r2,r1,151
+LD r2,r0,#W_TMPN
+ST r2,r1,152
+LD r2,r0,#W_XT_N
+ST r2,r1,153
+LD r2,r0,#W_TG_N
+ST r2,r1,154
+LD r2,r0,#W_GUARD_N
+ST r2,r1,155
+LD r2,r0,#W_CLEAN_N
+ST r2,r1,156
+LD r2,r0,#W_STRP
+ST r2,r1,157
+; per-depth flags: bit0 reparse, bit1 brace delimiter
+LD r2,r0,#W_CTOR_DEPTH
+LA r3,#NCC_CTA_FLAGS
+ADD r3,r3,r2
+LD r4,r0,#W_CTOR_BRACE
+CMP r4,r0
+JMP[EQ] @pca_flags_nobrace
+MOVI r4,2
+ST r4,r3,0
+JMP @pca_flags_done
+pca_flags_nobrace:
+ST r0,r3,0
+pca_flags_done:
+LA r3,#NCC_CTA_SYM
+ADD r3,r3,r2
+ST r0,r3,0
 ; clear arg count for this depth
 LA r3,#NCC_CTARGC
-ADD r3,r3,r1
+ADD r3,r3,r2
 ST r0,r3,0
 ; count arguments by lookahead and remember arity/arg index for this depth
 CALL @lookahead_arg_count
@@ -42413,6 +42596,16 @@ CALL @p_at_p
 CMP r1,r0
 JMP[NE] @pca_done
 pca_l:
+; selected-parameter reparse pass?
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CTA_FLAGS
+ADD r2,r2,r1
+LD r3,r2,0
+MOVI r4,1
+BOOL.8 r3,r3,r4
+CMP r3,r0
+JMP[NE] @pcr_l
 ; if every matching constructor of this arity takes a reference at this
 ; argument index, bind and pass the argument address pair directly
 LD r1,r0,#W_CTOR_DEPTH
@@ -42604,7 +42797,99 @@ CALL @ty_base
 CALL @ty_ptr
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
+JMP @pca_arg_after_rec
+; second pass: parse argument and convert to selected constructor parameter
+pcr_l:
+CALL @cta_sym_get
+ST r1,r0,#W_CTOR_SYM
+LD r1,r0,#W_CTOR_SYM
+CALL @sym_entry
+LD r1,r1,#SY_ARG
+ST r1,r0,#W_CR_PARS
+LD r2,r0,#W_CTOR_DEPTH
+SUB r2,r2,r13
+LA r3,#NCC_CTA_ARGI
+ADD r3,r3,r2
+LD r3,r3,0
+SHL r4,r3,1
+ADDI r4,r4,3
+ADD r1,r1,r4
+LD r1,r1,0
+CALL @cta_rtyp_set
+CALL @p_assign
+CALL @cta_rtyp_get
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @pcr_ref
+; by-value class/scalar conversion to the selected parameter type
+CALL @cta_rtyp_get
+CALL @try_refconv_lvalue_cast
+CMP r1,r0
+JMP[NE] @pcr_words
+CALL @p_emit_rv
+CALL @cta_rtyp_get
+LD r2,r0,#W_ETYPE
+CMP r1,r2
+JMP[EQ] @pcr_setty
+CALL @ctor_arg_class_slice
+CMP r1,r0
+JMP[NE] @pcr_setty
+CALL @cta_rtyp_get
+CALL @px_cast_stack
+; a class-involved conversion must actually have produced the target type
+CALL @cta_rtyp_get
+LD r2,r0,#W_ETYPE
+CMP r1,r2
+JMP[EQ] @pcr_setty
+CALL @cta_rtyp_get
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pcr_badconv
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pcr_badconv
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pcr_badconv
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pcr_badconv
+JMP @pcr_setty
+pcr_badconv:
+MOVI r1,41
+CALL @p_err
+pcr_setty:
+CALL @cta_rtyp_get
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+pcr_words:
+JMP @pca_arg_after_rec
+pcr_ref:
+CALL @cta_rtyp_get
+ST r1,r0,#W_PCA_RTYP
+JMP @pca_ref_have_ty
+
 pca_arg_after_rec:
+; restore brace delimiter flag for current depth after nested constructor calls
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CTA_FLAGS
+ADD r2,r2,r1
+LD r2,r2,0
+MOVI r3,2
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pca_arg_brace0
+MOVI r2,1
+ST r2,r0,#W_CTOR_BRACE
+JMP @pca_arg_brace_done
+pca_arg_brace0:
+ST r0,r0,#W_CTOR_BRACE
+pca_arg_brace_done:
 ; class-typed arguments are passed as address pairs for reference params
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
@@ -42618,15 +42903,16 @@ LD r1,r0,#W_ETYPE
 CALL @mt_words
 JMP @pca_words_ok
 pca_struct_arg:
+; class by-value parameters use a one-word object address; a far lvalue
+; arrives as a low-first pair, so drop its high word
 LD r1,r0,#W_LVAL
-MOVI r2,1
+MOVI r2,2
 CMP r1,r2
 JMP[NE] @pca_struct_pair
-LA r1,#I_PUSH
-MOVI r2,0
-CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
 pca_struct_pair:
-MOVI r1,2
+MOVI r1,1
 pca_words_ok:
 ADDI r3,r14,-2
 LD r2,r3,0
@@ -42667,6 +42953,22 @@ MOVI r1,#P_RBRACE
 MOVI r2,35
 CALL @p_expect_p
 pca_close_done:
+; reparsed selected-parameter pass already chose and checked the constructor
+ADDI r3,r14,-1
+LD r1,r3,0
+LA r2,#NCC_CTA_FLAGS
+ADD r2,r2,r1
+LD r2,r2,0
+MOVI r3,1
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pca_resolve
+LA r2,#NCC_CTA_SYM
+ADD r2,r2,r1
+LD r1,r2,0
+ST r1,r0,#W_CTOR_SYM
+JMP @pca_emit_call
+pca_resolve:
 ; resolve overload by explicit argument types
 ADDI r3,r14,-3
 LD r1,r3,0
@@ -42690,6 +42992,7 @@ MOVI r1,41
 CALL @p_err
 pca_have:
 ST r1,r0,#W_CTOR_SYM
+CALL @cta_sym_set
 ; copy-list initialization contexts reject explicit constructors
 LD r2,r0,#W_CTOR_NOEXP
 CMP r2,r0
@@ -42707,6 +43010,128 @@ pca_exp_ok:
 ADDI r3,r14,-3
 LD r1,r3,0
 CALL @check_not_abstract
+; determine whether any by-value parameter differs from the recorded argument
+ST r0,r0,#W_CR_NEED
+ST r0,r0,#W_CR_I
+LD r1,r0,#W_CTOR_SYM
+CALL @sym_entry
+LD r1,r1,#SY_ARG
+ST r1,r0,#W_CR_PARS
+pca_chk_l:
+LD r1,r0,#W_CR_I
+ADDI r3,r14,-1
+LD r2,r3,0
+LA r3,#NCC_CTA_ARITY
+ADD r3,r3,r2
+LD r2,r3,0
+CMP r1,r2
+JMP[GE] @pca_chk_done
+LD r2,r0,#W_CR_PARS
+SHL r3,r1,1
+ADDI r3,r3,3
+ADD r2,r2,r3
+LD r2,r2,0
+ST r2,r0,#W_CR_PTY
+LD r1,r2
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @pca_chk_next
+LD r1,r0,#W_CR_I
+ADDI r3,r14,-1
+LD r4,r3,0
+SHL r4,r4,5
+LA r5,#NCC_CTARGS
+ADD r5,r5,r4
+ADD r5,r5,r1
+LD r4,r5,0
+LA r5,0x1FFFFFFF
+BOOL.8 r4,r4,r5
+LD r2,r0,#W_CR_PTY
+CMP r4,r2
+JMP[EQ] @pca_chk_next
+MOVI r1,1
+ST r1,r0,#W_CR_NEED
+JMP @pca_chk_done
+pca_chk_next:
+LD r1,r0,#W_CR_I
+ADD r1,r1,r13
+ST r1,r0,#W_CR_I
+JMP @pca_chk_l
+pca_chk_done:
+LD r1,r0,#W_CR_NEED
+CMP r1,r0
+JMP[EQ] @pca_emit_call
+; restore parser/IR/frame/temp state and reparse with selected parameters
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+CALL @ctor_snap_ptr
+CALL @snap_restore
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+CALL @ctor_snap_ptr
+LD r2,r1,149
+ST r2,r0,#W_IRPC
+LD r2,r1,150
+ST r2,r0,#W_LOCALB
+LD r2,r1,151
+ST r2,r0,#W_GLOBP
+LD r2,r1,152
+ST r2,r0,#W_TMPN
+LD r2,r1,153
+ST r2,r0,#W_XT_N
+LD r2,r1,154
+ST r2,r0,#W_TG_N
+LD r2,r1,155
+ST r2,r0,#W_GUARD_N
+LD r2,r1,156
+ST r2,r0,#W_CLEAN_N
+LD r2,r1,157
+ST r2,r0,#W_STRP
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CTA_FLAGS
+ADD r2,r2,r1
+LD r3,r2,0
+MOVI r4,2
+BOOL.8 r5,r3,r4
+CMP r5,r0
+JMP[EQ] @pca_rb0
+MOVI r5,1
+ST r5,r0,#W_CTOR_BRACE
+JMP @pca_rb1
+pca_rb0:
+ST r0,r0,#W_CTOR_BRACE
+pca_rb1:
+MOVI r4,1
+BOOL.14 r3,r3,r4
+ST r3,r2,0
+LA r2,#NCC_CTA_ARGI
+ADD r2,r2,r1
+ST r0,r2,0
+LA r2,#NCC_CTARGC
+ADD r2,r2,r1
+ST r0,r2,0
+LA r2,#NCC_CTA_RTYP
+ADD r2,r2,r1
+ST r0,r2,0
+MOVI r2,2
+ADDI r3,r14,-2
+ST r2,r3,0
+LD r1,r0,#W_CTOR_BRACE
+CMP r1,r0
+JMP[NE] @pca_ropen_brace
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+JMP @pca_ropen_done
+pca_ropen_brace:
+MOVI r1,#P_LBRACE
+MOVI r2,20
+CALL @p_expect_p
+pca_ropen_done:
+JMP @pcr_l
+pca_emit_call:
 ADDI r3,r14,-2
 LD r2,r3,0
 LD r3,r0,#W_CTOR_SYM

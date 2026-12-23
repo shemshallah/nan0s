@@ -1308,6 +1308,50 @@ order for the rest of the P1 C++17 track.
   for legacy partial-order compatibility; multi-argument constructor
   by-value conversions remain.
 
+- **Direct constructor argument conversions**
+  (`tools/ncc_cpp_ctorargs_gate.sh`): `p_ctor_args_emit` snapshots parser,
+  IR, frame-allocation and temporary-cleanup state per nesting depth in
+  `NCC_CTORSNAP` (16 x 160 words, saving `W_IRPC`, `W_LOCALB`, `W_GLOBP`,
+  `W_TMPN`, `W_XT_N`, `W_TG_N`, `W_GUARD_N`, `W_CLEAN_N` and `W_STRP` at
+  slots 149-157), with per-depth `NCC_CTA_FLAGS` (bit 0 reparse, bit 1 brace
+  delimiter) and `NCC_CTA_SYM` selected-symbol storage.  After the first
+  pass parses arguments, resolves overloads and checks explicit/list-init
+  access, the selected constructor's parameters are scanned: `TY_REF`
+  parameters are skipped (reference binding is already handled), while
+  by-value parameters are compared against the masked recorded argument types
+  (`0x1FFFFFFF`).  On a mismatch the snapshot and frame/IR/temp counters are
+  restored, per-depth argument state and the call word count are reset, the
+  brace/paren delimiter is reopened, and `pcr_l` reparses each argument with
+  the selected parameter type: reference parameters enter the existing
+  reference pipeline (`pca_ref_have_ty`), while by-value arguments run
+  `try_refconv_lvalue_cast` or `p_emit_rv`, derived-to-base class slicing via
+  `ctor_arg_class_slice` (pointer-type accessibility check plus base-offset
+  adjustment for one-word or far-pair object addresses), and
+  `px_cast_stack`; class-involved conversions must actually produce the
+  target type, otherwise `!C0029` is reported.  Nested constructor calls
+  restore the enclosing brace flag and saved selected symbol, so brace calls,
+  nested reparses and side-effecting arguments evaluate once.  Class by-value
+  constructor arguments use a one-word object address (far lvalue pairs drop
+  their high word), fixing mixed scalar/class parameter word counts and callee
+  copy strides, while reference arguments remain two-word pointer pairs.
+  New scratch words `W_CR_NEED`, `W_CR_I`, `W_CR_PTY` and `W_CR_PARS` use
+  `0xF0ADB-0xF0ADE`; `NCC_CTORSNAP` is at 2150000, `NCC_CTA_FLAGS` at
+  2083760 and `NCC_CTA_SYM` at 2083776.  Positive coverage includes
+  scalar/double/long long/float conversions, multi-argument and two-word
+  parameters, brace and functional calls, class-valued converting
+  constructors and conversion operators, multiple-inheritance derived-to-base
+  slicing, reference/conversion mixes, nested side effects,
+  global/member/base initializers and `new`, plus native x86-64.  Negatives
+  check `!C0029` for missing conversions, explicit-only converting
+  constructors/operators and two-user conversion chains, and `!C0058` for
+  private converting constructors/operators and private base slicing.
+  Limits: overload selection still uses first-pass argument types, braced
+  initialization does not yet diagnose C++ narrowing, direct function-style
+  brace casts (`T{...}` functional casts) remain unsupported, by-value class
+  slicing copies the base subobject bitwise rather than invoking a copy
+  constructor, and conversion-sequence ranking beyond the selected-parameter
+  cast remains.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank
