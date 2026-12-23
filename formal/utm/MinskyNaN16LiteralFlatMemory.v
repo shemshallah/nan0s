@@ -160,6 +160,82 @@ Proof.
     + f_equal. apply IH. lia.
 Qed.
 
+Lemma lset_word_nested_code :
+  forall A B C D E i v,
+    i < length A ->
+    lset_word ((((A ++ B) ++ C) ++ D) ++ E) i v =
+    ((((lset_word A i v ++ B) ++ C) ++ D) ++ E).
+Proof.
+  intros A B C D E i v Hi.
+  rewrite (lset_word_app_lt (((A ++ B) ++ C) ++ D) E i v)
+    by (rewrite ?app_length; lia).
+  rewrite (lset_word_app_lt ((A ++ B) ++ C) D i v)
+    by (rewrite ?app_length; lia).
+  rewrite (lset_word_app_lt (A ++ B) C i v)
+    by (rewrite ?app_length; lia).
+  rewrite (lset_word_app_lt A B i v) by exact Hi.
+  reflexivity.
+Qed.
+
+Lemma lset_word_nested_data :
+  forall A B C D E i v,
+    length A <= i ->
+    i < length (A ++ B) ->
+    lset_word ((((A ++ B) ++ C) ++ D) ++ E) i v =
+    ((((A ++ lset_word B (i - length A) v) ++ C) ++ D) ++ E).
+Proof.
+  intros A B C D E i v Hlo Hhi.
+  rewrite (lset_word_app_lt (((A ++ B) ++ C) ++ D) E i v)
+    by (rewrite ?app_length; lia).
+  rewrite (lset_word_app_lt ((A ++ B) ++ C) D i v)
+    by (rewrite ?app_length; lia).
+  rewrite (lset_word_app_lt (A ++ B) C i v)
+    by (rewrite ?app_length; lia).
+  rewrite (lset_word_app_ge A B i v) by exact Hlo.
+  reflexivity.
+Qed.
+
+Lemma lset_word_nested_pad :
+  forall A B C D E i v,
+    length (A ++ B) <= i ->
+    i < length ((A ++ B) ++ C) ->
+    lset_word ((((A ++ B) ++ C) ++ D) ++ E) i v =
+    ((((A ++ B) ++ lset_word C (i - length (A ++ B)) v) ++ D) ++ E).
+Proof.
+  intros A B C D E i v Hlo Hhi.
+  rewrite (lset_word_app_lt (((A ++ B) ++ C) ++ D) E i v)
+    by (rewrite ?app_length; lia).
+  rewrite (lset_word_app_lt ((A ++ B) ++ C) D i v)
+    by (rewrite ?app_length; lia).
+  rewrite (lset_word_app_ge (A ++ B) C i v) by exact Hlo.
+  reflexivity.
+Qed.
+
+Lemma lset_word_nested_tape :
+  forall A B C D E i v,
+    length ((A ++ B) ++ C) <= i ->
+    i < length (((A ++ B) ++ C) ++ D) ->
+    lset_word ((((A ++ B) ++ C) ++ D) ++ E) i v =
+    ((((A ++ B) ++ C) ++ lset_word D (i - length ((A ++ B) ++ C)) v) ++ E).
+Proof.
+  intros A B C D E i v Hlo Hhi.
+  rewrite (lset_word_app_lt (((A ++ B) ++ C) ++ D) E i v)
+    by (rewrite ?app_length; lia).
+  rewrite (lset_word_app_ge ((A ++ B) ++ C) D i v) by exact Hlo.
+  reflexivity.
+Qed.
+
+Lemma lset_word_nested_str :
+  forall A B C D E i v,
+    length (((A ++ B) ++ C) ++ D) <= i ->
+    lset_word ((((A ++ B) ++ C) ++ D) ++ E) i v =
+    ((((A ++ B) ++ C) ++ D) ++
+     lset_word E (i - length (((A ++ B) ++ C) ++ D)) v).
+Proof.
+  intros A B C D E i v Hlo.
+  apply lset_word_app_ge. exact Hlo.
+Qed.
+
 Lemma flat_wordsN_mem_setN :
   forall tn m a v,
     MemP_wfN tn m ->
@@ -176,45 +252,39 @@ Proof.
     + destruct (a <? 99) eqn:E3.
       * apply Nat.ltb_lt in E3.
         cbn [mp_low mp_data mp_pad mp_tape mp_str].
-        repeat rewrite lset_word_app_lt;
-          try (rewrite ?app_length; lia).
+        symmetry. apply lset_word_nested_code. lia.
       * apply Nat.ltb_ge in E3.
         apply Nat.ltb_lt in E2.
         cbn [mp_low mp_data mp_pad mp_tape mp_str].
-        repeat rewrite lset_word_app_lt;
-          try (rewrite ?app_length; lia).
-        rewrite (lset_word_app_ge (mp_low m) (mp_data m) a v) by lia.
-        rewrite H1. try reflexivity.
+        rewrite <- H1.
+        symmetry. apply lset_word_nested_data.
+        -- lia.
+        -- rewrite !app_length, H1, H2. lia.
     + apply Nat.ltb_ge in E2.
       apply Nat.ltb_lt in E1.
       cbn [mp_low mp_data mp_pad mp_tape mp_str].
-      repeat rewrite lset_word_app_lt;
-        try (rewrite ?app_length; lia).
-      rewrite (lset_word_app_ge (mp_low m ++ mp_data m) (mp_pad m) a v)
-        by (rewrite app_length; lia).
-      rewrite !app_length, H1, H2. try reflexivity.
+      replace (a - 1576) with (a - length (mp_low m ++ mp_data m))
+        by (rewrite app_length, H1, H2; reflexivity).
+      symmetry. apply lset_word_nested_pad.
+      -- rewrite !app_length, H1, H2. lia.
+      -- rewrite !app_length, H1, H2, H3. lia.
   - destruct (a <? 4096 + tn) eqn:E4.
     + apply Nat.ltb_lt in E4.
       apply Nat.ltb_ge in E1.
       cbn [mp_low mp_data mp_pad mp_tape mp_str].
-      repeat rewrite lset_word_app_lt;
-        try (rewrite ?app_length; lia).
-      rewrite (lset_word_app_ge ((mp_low m ++ mp_data m) ++ mp_pad m)
-        (mp_tape m) a v) by (rewrite ?app_length; lia).
-      rewrite !app_length, H1, H2, H3.
-      replace (a - (99 + 1477 + 2520)) with (a - 4096) by lia.
-      reflexivity.
+      replace (a - 4096) with (a - length ((mp_low m ++ mp_data m) ++ mp_pad m))
+        by (rewrite !app_length, H1, H2, H3; reflexivity).
+      symmetry. apply lset_word_nested_tape.
+      -- rewrite !app_length, H1, H2, H3. lia.
+      -- rewrite !app_length, H1, H2, H3, H4. lia.
     + apply Nat.ltb_ge in E4.
       apply Nat.ltb_ge in E1.
       cbn [mp_low mp_data mp_pad mp_tape mp_str].
-      repeat rewrite lset_word_app_lt;
-        try (rewrite ?app_length; lia).
-      rewrite (lset_word_app_ge (((mp_low m ++ mp_data m) ++ mp_pad m)
-        ++ mp_tape m) (mp_str m) a v)
-        by (rewrite ?app_length; lia).
-      rewrite !app_length, H1, H2, H3, H4.
-      replace (a - ((99 + 1477 + 2520) + tn)) with (a - (4096 + tn)) by lia.
-      reflexivity.
+      replace (a - (4096 + tn)) with
+        (a - length (((mp_low m ++ mp_data m) ++ mp_pad m) ++ mp_tape m))
+        by (rewrite !app_length, H1, H2, H3, H4; reflexivity).
+      symmetry. apply lset_word_nested_str.
+      rewrite !app_length, H1, H2, H3, H4. lia.
 Qed.
 
 (** ** Host word memory *)
