@@ -412,6 +412,101 @@ Proof.
     unfold lic_native_init in HcfgRun. exact HcfgRun.
 Qed.
 
+Definition lic_small_window_halting (rows : list WideSourceRow)
+    (c0 : LeftInfiniteConfig) : Prop :=
+  exists Kw m,
+    (1 <= m)%nat /\
+    (m <= Kw)%nat /\
+    (Kw < 2 ^ 32)%nat /\
+    c_halted (run m (lic_native_init rows c0 Kw)) = true.
+
+Lemma lic_small_window_halting_source :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    lic_small_window_halting rows c0 ->
+    left_infinite_eventually_halts rows c0.
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0
+    [Kw [m [Hmpos [HmKw [HKw32 Hhalt]]]]].
+  apply (proj2 (lic_lifted_halting_equivalence p rows c0
+    Hwf Hne Hlen Hok)).
+  exists Kw, m. split; [exact HmKw|].
+  unfold lic_native_init in Hhalt.
+  rewrite Hhalt0 in Hhalt.
+  exact Hhalt.
+Qed.
+
+Theorem nan0s_unified_image_small_window_iffN :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    (lic_small_window_halting rows c0 <->
+     exists tn Kw m,
+       (1 <= m)%nat /\
+       (m <= Kw)%nat /\
+       (Kw < 2 ^ 32)%nat /\
+       (Kw + m + 1 < tn)%nat /\
+       nan16_vm_halted
+         (vm_run m
+           (literal_vm_of_imageN tn
+             (embed_config (lic_native_init rows c0 Kw) 0) Kw m Kw)
+           fixture_table fixture_table_base) /\
+       a_halted (address_run m address_step_indexed
+         (embed_config (lic_native_init rows c0 Kw) 0)) = true).
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0. split.
+  - intros [Kw [m [Hmpos [HmKw [HKw32 Hhaltm]]]]].
+    set (cfg := lic_native_init rows c0 Kw).
+    assert (HcfgNotHalt : c_halted cfg = false).
+    { unfold cfg, lic_native_init. rewrite Hhalt0.
+      unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
+    assert (Hdec : forall i,
+      {c_halted (run i cfg) = true} +
+      {~ c_halted (run i cfg) = true}).
+    { intro i. destruct (c_halted (run i cfg)) eqn:E.
+      - left. reflexivity.
+      - right. intro H. discriminate. }
+    destruct (minimal_witness
+      (fun i => c_halted (run i cfg) = true) Hdec m Hhaltm)
+      as [m0 [Hm0lem [Hhaltm0 Hmin0]]].
+    assert (Hm0pos : (1 <= m0)%nat).
+    { destruct m0 as [|m0']; [|lia].
+      cbn [run] in Hhaltm0. rewrite HcfgNotHalt in Hhaltm0.
+      discriminate. }
+    assert (Hbefore : forall i, i < m0 ->
+      c_halted (run i cfg) = false).
+    { intros i Hi.
+      destruct (c_halted (run i cfg)) eqn:E; [|reflexivity].
+      exfalso. exact (Hmin0 i Hi E). }
+    assert (Hm0Kw : (m0 <= Kw)%nat) by lia.
+    unfold cfg in Hhaltm0, Hbefore.
+    destruct (embed_both_vms_halted_of_wander_uncondN (Kw + m0 + 2)
+      rows c0 Kw m0 HKw32 Hhalt0 Hhaltm0 Hbefore Hm0pos Hm0Kw
+      ltac:(lia)) as [Hlp [Hcan Haddr]].
+    exists (Kw + m0 + 2), Kw, m0.
+    split; [exact Hm0pos|].
+    split; [exact Hm0Kw|].
+    split; [exact HKw32|].
+    split; [lia|].
+    split.
+    + rewrite literal_vm_of_imageN_eq. exact Hlp.
+    + exact Haddr.
+  - intros [tn [Kw [m [Hmpos [HmKw [HKw32 [Hlt [Hvm Haddr]]]]]]]].
+    exists Kw, m. split; [exact Hmpos|].
+    split; [exact HmKw|].
+    split; [exact HKw32|].
+    destruct (every_zipper_run_has_address_refinement m
+      (lic_native_init rows c0 Kw) 0) as [_ [Hh_m _]].
+    rewrite Hh_m. exact Haddr.
+Qed.
+
 Lemma always_right_native_init_state :
   c_state (lic_native_init always_right_rows lic_always_right_start 128) = 5.
 Proof.
@@ -568,6 +663,8 @@ Print Assumptions nan0s_unified_image_canonical_universalityN.
 Print Assumptions nan0s_unified_image_universality_head_boundsN.
 Print Assumptions nan0s_unified_image_universality_wander_uncondN.
 Print Assumptions nan0s_unified_image_universality_wander_iffN.
+Print Assumptions lic_small_window_halting_source.
+Print Assumptions nan0s_unified_image_small_window_iffN.
 Print Assumptions always_right_ok_runN_512_526.
 Print Assumptions always_right_image_halting_512N.
 Print Assumptions always_right_image_mem_512.
