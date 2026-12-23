@@ -448,22 +448,21 @@ Proof.
     lia. }
   set (q := w / 256).
   set (r := w mod 256).
+  set (rem := q mod M).
   assert (Hq : w = 256 * q + r).
   { subst q r. apply Nat.div_mod. lia. }
   set (Q := q / M).
-  assert (Hq2 : q = M * Q + q mod M).
-  { subst Q. apply Nat.div_mod. lia. }
-  change (r + (q mod M) * 256 = w mod (256 * M)).
+  assert (Hq2 : q = M * Q + rem).
+  { subst Q rem. apply Nat.div_mod. lia. }
+  change (r + rem * 256 = w mod (256 * M)).
   rewrite Hq.
-  replace (256 * q)
-    with (256 * (M * Q + q mod M))
-    by (rewrite Hq2 at 1; reflexivity).
-  replace (256 * (M * Q + q mod M) + r)
-    with ((r + (q mod M) * 256) + Q * (256 * M)) by nia.
-  rewrite (Nat.mod_add (r + (q mod M) * 256) Q (256 * M)) by lia.
+  rewrite Hq2.
+  replace (256 * (M * Q + rem) + r)
+    with ((r + rem * 256) + Q * (256 * M)) by nia.
+  rewrite (Nat.mod_add (r + rem * 256) Q (256 * M)) by lia.
   apply Nat.mod_small.
   assert (Hr : r < 256) by (subst r; apply Nat.mod_upper_bound; lia).
-  assert (Hqm : q mod M < M) by (apply Nat.mod_upper_bound; lia).
+  assert (Hqm : rem < M) by (subst rem; apply Nat.mod_upper_bound; lia).
   nia.
 Qed.
 
