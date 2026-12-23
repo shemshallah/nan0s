@@ -25,7 +25,9 @@ Open Scope nat_scope.
 Lemma p1_rows_wellformed :
   Forall (wide_row_wellformed 1) [p1_row].
 Proof.
-  unfold p1_row, wide_row_wellformed. cbn. split; reflexivity.
+  constructor.
+  - unfold p1_row, wide_row_wellformed. cbn. split; reflexivity.
+  - constructor.
 Qed.
 
 Lemma p1_rows_nonempty : [p1_row] <> [].
