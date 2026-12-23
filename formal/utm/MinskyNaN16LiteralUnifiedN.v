@@ -608,8 +608,8 @@ Qed.
 Lemma always_right_infinite_ok :
   left_infinite_ok lic_always_right_start.
 Proof.
-  unfold left_infinite_ok, lic_always_right_start. split; [lia|].
-  intros z Hz. reflexivity.
+  unfold left_infinite_ok, lic_always_right_start. cbn.
+  split; [lia|]. intros z Hz. reflexivity.
 Qed.
 
 Lemma always_right_head_window_halting :
