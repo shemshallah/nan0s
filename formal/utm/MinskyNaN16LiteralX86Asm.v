@@ -394,30 +394,31 @@ Fixpoint x64_decode_program_fuel (fuel : nat) (bs : list N)
   end.
 
 Lemma x64_decode_program_fuel_encode :
-  forall p bs,
+  forall p,
     Forall x64_wf p ->
-    x64_decode_program_fuel (List.length p) (x64_encode_program p ++ bs) =
+    x64_decode_program_fuel (List.length p) (x64_encode_program p) =
     Some p.
 Proof.
-  induction p as [|i p IH]; intros bs Hwf.
+  induction p as [|i p IH]; intros Hwf.
   - reflexivity.
   - inversion Hwf as [|? ? Hi Hp]; subst.
     unfold x64_encode_program. cbn [map concat].
     destruct (x64_encode i) as [|b bs'] eqn:E.
     + destruct i; cbn [x64_encode] in E; discriminate E.
     + assert (Hdec :
-          x64_decode (b :: (bs' ++ (concat (map x64_encode p) ++ bs))) =
-          Some (i, concat (map x64_encode p) ++ bs)).
-      { replace (b :: (bs' ++ (concat (map x64_encode p) ++ bs)))
-          with (x64_encode i ++ (concat (map x64_encode p) ++ bs))
+          x64_decode (b :: (bs' ++ concat (map x64_encode p))) =
+          Some (i, concat (map x64_encode p))).
+      { replace (b :: (bs' ++ concat (map x64_encode p)))
+          with (x64_encode i ++ concat (map x64_encode p))
           by (rewrite E; reflexivity).
         apply x64_decode_encode. exact Hi. }
       change (x64_decode_program_fuel (S (List.length p))
-        (b :: (bs' ++ (concat (map x64_encode p) ++ bs))) = Some (i :: p)).
+        (b :: (bs' ++ concat (map x64_encode p))) = Some (i :: p)).
       cbn [x64_decode_program_fuel].
       rewrite Hdec. cbn.
-      rewrite (IH bs Hp).
-      reflexivity.
+      change (x64_decode_program_fuel (List.length p)
+        (x64_encode_program p) = Some p).
+      apply IH. exact Hp.
 Qed.
 
 (** ** Block expansion to machine code *)
