@@ -311,11 +311,9 @@ Proof.
       [apply Nat.ltb_lt; vm_compute; reflexivity |
        apply Nat.pow_le_mono_r; lia].
   - unfold embed_config. cbn [a_state].
-    unfold lic_native_init. cbn [lic_halted].
-    unfold lic_q5_encode, book_q5_raw. rewrite cfg_ml_state. lia.
+    rewrite always_right_native_init_state. lia.
   - unfold embed_config. cbn [a_halted].
-    unfold lic_native_init. cbn [lic_halted].
-    unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted.
+    exact always_right_native_init_halted.
   - unfold embed_config. cbn [a_head]. lia.
   - exact (lic_native_init_tape_lt8 always_right_rows lic_always_right_start
       128 eq_refl).
