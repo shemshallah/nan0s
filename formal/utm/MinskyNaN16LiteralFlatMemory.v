@@ -93,33 +93,33 @@ Proof.
         apply Nat.ltb_lt in E2.
         rewrite (flat_nth_app_lt (((mp_low m ++ mp_data m) ++ mp_pad m)
           ++ mp_tape m) (mp_str m) a)
-          by (rewrite ?app_length; lia).
+          by (rewrite ?app_length in *; lia).
         rewrite (flat_nth_app_lt ((mp_low m ++ mp_data m) ++ mp_pad m)
           (mp_tape m) a)
-          by (rewrite ?app_length; lia).
+          by (rewrite ?app_length in *; lia).
         rewrite (flat_nth_app_lt (mp_low m ++ mp_data m) (mp_pad m) a)
-          by (rewrite ?app_length; lia).
+          by (rewrite ?app_length in *; lia).
         rewrite (flat_nth_app_ge (mp_low m) (mp_data m) a) by lia.
         rewrite H1. try reflexivity.
     + apply Nat.ltb_ge in E2.
       apply Nat.ltb_lt in E1.
       rewrite (flat_nth_app_lt (((mp_low m ++ mp_data m) ++ mp_pad m)
         ++ mp_tape m) (mp_str m) a)
-        by (rewrite ?app_length; lia).
+        by (rewrite ?app_length in *; lia).
       rewrite (flat_nth_app_lt ((mp_low m ++ mp_data m) ++ mp_pad m)
         (mp_tape m) a)
-        by (rewrite ?app_length; lia).
+        by (rewrite ?app_length in *; lia).
       rewrite (flat_nth_app_ge (mp_low m ++ mp_data m) (mp_pad m) a)
-        by (rewrite app_length; lia).
+        by (rewrite app_length in *; lia).
       rewrite !app_length, H1, H2. try reflexivity.
   - destruct (a <? 4096 + tn) eqn:E4.
     + apply Nat.ltb_lt in E4.
       apply Nat.ltb_ge in E1.
       rewrite (flat_nth_app_lt (((mp_low m ++ mp_data m) ++ mp_pad m)
         ++ mp_tape m) (mp_str m) a)
-        by (rewrite ?app_length; lia).
+        by (rewrite ?app_length in *; lia).
       rewrite (flat_nth_app_ge ((mp_low m ++ mp_data m) ++ mp_pad m)
-        (mp_tape m) a) by (rewrite ?app_length; lia).
+        (mp_tape m) a) by (rewrite ?app_length in *; lia).
       rewrite !app_length, H1, H2, H3.
       replace (a - (99 + 1477 + 2520)) with (a - 4096) by lia.
       reflexivity.
@@ -127,7 +127,7 @@ Proof.
       apply Nat.ltb_ge in E1.
       rewrite (flat_nth_app_ge (((mp_low m ++ mp_data m) ++ mp_pad m)
         ++ mp_tape m) (mp_str m) a)
-        by (rewrite ?app_length; lia).
+        by (rewrite ?app_length in *; lia).
       rewrite !app_length, H1, H2, H3, H4.
       replace (a - ((99 + 1477 + 2520) + tn)) with (a - (4096 + tn)) by lia.
       reflexivity.
@@ -168,11 +168,11 @@ Lemma lset_word_nested_code :
 Proof.
   intros A B C D E i v Hi.
   rewrite (lset_word_app_lt (((A ++ B) ++ C) ++ D) E i v)
-    by (rewrite ?app_length; lia).
+    by (rewrite ?app_length in *; lia).
   rewrite (lset_word_app_lt ((A ++ B) ++ C) D i v)
-    by (rewrite ?app_length; lia).
+    by (rewrite ?app_length in *; lia).
   rewrite (lset_word_app_lt (A ++ B) C i v)
-    by (rewrite ?app_length; lia).
+    by (rewrite ?app_length in *; lia).
   rewrite (lset_word_app_lt A B i v) by exact Hi.
   reflexivity.
 Qed.
@@ -186,11 +186,11 @@ Lemma lset_word_nested_data :
 Proof.
   intros A B C D E i v Hlo Hhi.
   rewrite (lset_word_app_lt (((A ++ B) ++ C) ++ D) E i v)
-    by (rewrite ?app_length; lia).
+    by (rewrite ?app_length in *; lia).
   rewrite (lset_word_app_lt ((A ++ B) ++ C) D i v)
-    by (rewrite ?app_length; lia).
+    by (rewrite ?app_length in *; lia).
   rewrite (lset_word_app_lt (A ++ B) C i v)
-    by (rewrite ?app_length; lia).
+    by (rewrite ?app_length in *; lia).
   rewrite (lset_word_app_ge A B i v) by exact Hlo.
   reflexivity.
 Qed.
@@ -204,9 +204,9 @@ Lemma lset_word_nested_pad :
 Proof.
   intros A B C D E i v Hlo Hhi.
   rewrite (lset_word_app_lt (((A ++ B) ++ C) ++ D) E i v)
-    by (rewrite ?app_length; lia).
+    by (rewrite ?app_length in *; lia).
   rewrite (lset_word_app_lt ((A ++ B) ++ C) D i v)
-    by (rewrite ?app_length; lia).
+    by (rewrite ?app_length in *; lia).
   rewrite (lset_word_app_ge (A ++ B) C i v) by exact Hlo.
   reflexivity.
 Qed.
@@ -220,7 +220,7 @@ Lemma lset_word_nested_tape :
 Proof.
   intros A B C D E i v Hlo Hhi.
   rewrite (lset_word_app_lt (((A ++ B) ++ C) ++ D) E i v)
-    by (rewrite ?app_length; lia).
+    by (rewrite ?app_length in *; lia).
   rewrite (lset_word_app_ge ((A ++ B) ++ C) D i v) by exact Hlo.
   reflexivity.
 Qed.
