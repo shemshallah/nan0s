@@ -1925,7 +1925,10 @@ parameterization (Track A).
   the non-strict-window discharge
   `embed_both_vms_halted_of_wander_uncondN` and its existence form
   `embed_lic_eventually_both_vms_halted_wander_uncondN` (choosing
-  `tn = Kw + m + 2`), plus the concrete `N = 512` always-right
+  `tn = Kw + m + 2`), the unconditional canonical-VM/address halting
+  theorems `embed_canonical_halted_of_wander_uncondN` and
+  `embed_lic_eventually_canonical_halted_wander_uncondN`, plus the
+  concrete `N = 512` always-right
   both-VM halting witness `always_right_both_vms_halted_512N`; and the
   existence forms
   `embed_lic_eventually_both_vms_halted_headboundsN` and
