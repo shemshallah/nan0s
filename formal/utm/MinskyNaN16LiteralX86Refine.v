@@ -1052,20 +1052,17 @@ Proof.
   intros tn fuel.
   induction fuel as [|f IH]; intros L st Hrep Hside.
   - cbn. exact Hrep.
-  - destruct (lp_halted L) eqn:Eh.
-    + pose proof (xr_halted Hrep) as Hhalt.
-      cbn [lp_runN].
+  - pose proof Hrep as HrepKeep.
+    destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
+    destruct (lp_halted L) eqn:Eh.
+    + cbn [lp_runN].
       rewrite Eh.
       cbn [x86_run_block].
       rewrite Hhalt, Eh.
-      exact Hrep.
+      exact HrepKeep.
     + cbn [x86_run_side] in Hside.
       rewrite Eh in Hside.
       destruct Hside as [HpcLen [Hword [ins [Hdec [HsideIns HsideRest]]]]].
-      pose proof (xr_pc Hrep) as Hpc.
-      pose proof (xr_mem Hrep) as Hmem.
-      pose proof (xr_halted Hrep) as Hhalt.
-      pose proof (xr_wf Hrep) as Hwf.
       cbn [lp_runN].
       rewrite Eh.
       cbn [x86_run_block].
