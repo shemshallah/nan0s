@@ -29,7 +29,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralStepBridge
   MinskyNaN16Action MinskyNaN16Prelude MinskyNaN16StepSpec
   MinskyWideSource MinskyLeftInfinite MinskyLeftInfiniteEncode
-  MinskyBookRawBuffer.
+  MinskyBookRawBuffer MinskyLeftInfiniteClockRun.
 
 Open Scope nat_scope.
 
