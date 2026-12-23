@@ -377,13 +377,13 @@ Lemma pack_word_le_byte_lt :
 Proof.
   intros w b Hin.
   assert (H : forall n x, In b (pack_word_le_aux n x) -> (b < 256)%N).
-  { induction n as [|n IH]; intros x Hin; simpl in Hin.
+  { induction n as [|n IH]; intros x Hx; simpl in Hx.
     - contradiction.
-    - destruct Hin as [-> | Hin].
+    - destruct Hx as [-> | Hrest].
       + eapply N.le_lt_trans.
         * apply N.land_le_r.
         * vm_compute. reflexivity.
-      + apply IH. exact Hin. }
+      + apply IH. exact Hrest. }
   apply H with 8 w. exact Hin.
 Qed.
 
