@@ -2146,11 +2146,17 @@ already unconditional.
   as real opcode bytes (`X64Instr`, `x64_encode`, `x64_decode`) with the
   verified round trip `x64_decode_encode`, the fuel-indexed whole-program
   decoder theorem `x64_decode_program_fuel_encode`, and computed
-  example byte streams.  Remaining Track D/E work is the semantic connection from
-  those bytes to the block model (an embedded x86-64 semantics), a full
-  halted concrete x86 block run through loop exit/puts, and further
-  concrete source classes with a head-window or small-window halting
-  witness.
+  example byte streams.  `MinskyNaN16LiteralX86Exec.v` starts the
+  byte-to-block semantic bridge: `X64ExecState`, `x64_exec_instr`,
+  `x64_exec_list` and the relation `Z64Rep` (guest register slots and
+  packed flags) support proved block-execution refinements for the
+  register-only literal instructions `MOVI`, `CMP`, `ADD`, `SUB`,
+  `SHL`, `SHR` and `BOOL.8` (`x64_exec_MOVI`, ..., `x64_exec_BOOL8`).
+  Remaining Track D/E work is the load/store/control-flow semantic
+  fragment, the driver/fetch model tying encoded bytes to consecutive
+  block execution, a full halted concrete x86 block run through loop
+  exit/puts, and further concrete source classes with a head-window or
+  small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
