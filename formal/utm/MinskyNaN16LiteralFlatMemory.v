@@ -640,6 +640,59 @@ Proof.
   apply unpack_pack_word_le.
 Qed.
 
+Definition word64 (v : N) : N := N.land v (N.ones 64).
+
+Lemma firstn_app_ge :
+  forall (l1 l2 : list N) n,
+    length l1 <= n ->
+    firstn n (l1 ++ l2) = l1 ++ firstn (n - length l1) l2.
+Proof.
+  intros l1. induction l1 as [|x xs IH]; intros l2 n Hn.
+  - simpl. replace (n - 0) with n by lia. reflexivity.
+  - destruct n as [|n]; simpl in *.
+    + lia.
+    + f_equal. apply IH. lia.
+Qed.
+
+Lemma write64_le_flat_bytes_lset :
+  forall ws a v,
+    a < length ws ->
+    write64_le (flat_bytes ws) (8 * a) (word64 v) =
+    flat_bytes (lset_word ws a (word64 v)).
+Proof.
+  intros ws. induction ws as [|w rest IH]; intros a v Ha.
+  - simpl in Ha; lia.
+  - destruct a as [|a].
+    + change (write64_le (pack_word_le w ++ flat_bytes rest) (8 * 0)
+        (word64 v) = pack_word_le (word64 v) ++ flat_bytes rest).
+      unfold write64_le.
+      change ([] ++ pack_word_le (word64 v) ++
+        skipn 8 (pack_word_le w ++ flat_bytes rest) =
+        pack_word_le (word64 v) ++ flat_bytes rest).
+      rewrite (skipn_app_ge (pack_word_le w) (flat_bytes rest) 8)
+        by (rewrite pack_word_le_length; lia).
+      replace (8 - length (pack_word_le w)) with 0
+        by (rewrite pack_word_le_length; reflexivity).
+      reflexivity.
+    + assert (Ha' : a < length rest) by (simpl in Ha; lia).
+      replace (8 * S a) with (8 + 8 * a) by lia.
+      change (write64_le (pack_word_le w ++ flat_bytes rest)
+        (8 + 8 * a) (word64 v) =
+        pack_word_le w ++ flat_bytes (lset_word rest a (word64 v))).
+      unfold write64_le.
+      rewrite (firstn_app_ge (pack_word_le w) (flat_bytes rest)
+        (8 + 8 * a)) by (rewrite pack_word_le_length; lia).
+      replace (8 + 8 * a - length (pack_word_le w)) with (8 * a)
+        by (rewrite pack_word_le_length; lia).
+      rewrite (skipn_app_ge (pack_word_le w) (flat_bytes rest)
+        ((8 + 8 * a) + 8)) by (rewrite pack_word_le_length; lia).
+      replace ((8 + 8 * a) + 8 - length (pack_word_le w))
+        with (8 * a + 8) by (rewrite pack_word_le_length; lia).
+      rewrite <- (IH a (word64 v) Ha').
+      unfold write64_le.
+      rewrite <- app_assoc. reflexivity.
+Qed.
+
 Print Assumptions flat_getN_mem_getN.
 Print Assumptions flat_wordsN_mem_setN.
 Print Assumptions host_flat_mem_getN.
@@ -648,3 +701,4 @@ Print Assumptions unpack_pack_word_le.
 Print Assumptions flat_bytes_length.
 Print Assumptions read64_le_flat_bytes.
 Print Assumptions read64_le_write64_le.
+Print Assumptions write64_le_flat_bytes_lset.
