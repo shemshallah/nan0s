@@ -1921,7 +1921,9 @@ parameterization (Track A).
   the non-strict-window discharge
   `embed_both_vms_halted_of_wander_uncondN` and its existence form
   `embed_lic_eventually_both_vms_halted_wander_uncondN` (choosing
-  `tn = Kw + m + 2`); and the existence forms
+  `tn = Kw + m + 2`), plus the concrete `N = 512` always-right
+  both-VM halting witness `always_right_both_vms_halted_512N`; and the
+  existence forms
   `embed_lic_eventually_both_vms_halted_headboundsN` and
   `embed_lic_eventually_both_vms_halted_lenboundsN`; the image-level
   capstone `image_loop_memN`, `literal_vm_of_imageN`,
