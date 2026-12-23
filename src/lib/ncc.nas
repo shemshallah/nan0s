@@ -1673,6 +1673,7 @@
 .equ W_RI_GMODE     0xF0A7E  ; reference rvalue temp storage mode (0 frame/1 glob)
 .equ W_CC_PTY       0xF0A9D  ; conversion-constructor selected parameter type
 .equ W_CC_STGT      0xF0A9E  ; saved conversion target across arg cast
+.equ W_RLV_TGT      0xF0A9F  ; reference-argument lvalue conversion target type
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
@@ -15507,6 +15508,12 @@ JMP[EQ] @pp_arg_normrv
 ; record the argument's declared type before reference rewriting
 LD r1,r0,#W_ETYPE
 CALL @call_arg_record
+; lvalue scalar/pointer requiring standard conversion to the reference base
+LD r1,r0,#W_TLL
+CALL @ref_arg_lvalue_convert
+CMPS r1,r0
+JMP[GT] @pp_arg_ref_ok
+JMP[LT] @pp_arg_ref_err
 ; class source with a conversion operator returning the parameter reference
 LD r1,r0,#W_TLL
 LD r2,r0,#W_LTYPE
@@ -15518,6 +15525,7 @@ LD r1,r0,#W_TLL
 CALL @ref_arg_materialize
 CMP r1,r0
 JMP[NE] @pp_arg_ref_ok
+pp_arg_ref_err:
 MOVI r1,85
 CALL @p_err
 pp_arg_ref_ok:
@@ -18594,7 +18602,7 @@ LD r1,r0,#W_CTL_ARG
 CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
-JMP[NE] @tms_ref_conv
+JMP[NE] @tms_ref_scalar
 LD r1,r0,#W_CTL_ARG
 CALL @ty_is_rref
 CMP r1,r0
@@ -18612,6 +18620,23 @@ CALL @class_derives_from
 CMP r1,r0
 JMP[NE] @tms_conv50
 JMP @tms_fail
+; scalar/pointer reference parameter: rank the same standard conversion as a
+; by-value parameter against the referenced base type
+tms_ref_scalar:
+LD r1,r0,#W_CTL_TMP
+CALL @ty_kind
+CALL @kind_is_arith
+CMP r1,r0
+JMP[NE] @tms_ref_scalar_go
+LD r1,r0,#W_CTL_TMP
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @tms_ref_conv
+tms_ref_scalar_go:
+LD r1,r0,#W_CTL_TMP
+ST r1,r0,#W_CTL_PAR
+JMP @tms_notref
 ; class-reference parameter accepting a converted temporary (conversion
 ; operator for class arguments or conversion constructor for scalar args)
 tms_ref_conv:
@@ -21933,6 +21958,29 @@ CALL @ty_kind
 MOVI r3,#TY_REF
 CMP r1,r3
 JMP[NE] @tcr_no
+; bind the original lvalue only when the referenced base matches the source;
+; a scalar/pointer base requiring a standard conversion falls back to the
+; value conversion path (materializing a temporary)
+LD r1,r0,#W_CC_SYM
+CALL @sym_entry
+LD r2,r1,#SY_ARG
+LD r2,r2,3
+ADD r1,r2,r0
+CALL @ty_base
+LD r2,r0,#W_CC_SRC
+CMP r1,r2
+JMP[EQ] @tcr_bind_ok
+ST r1,r0,#W_CC_PTY
+CALL @ty_kind
+CALL @kind_is_arith
+CMP r1,r0
+JMP[NE] @tcr_no
+LD r1,r0,#W_CC_PTY
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @tcr_no
+tcr_bind_ok:
 LD r1,r0,#W_CC_TGT
 CALL @check_not_abstract
 ; allocate temp object plus a 2-word scratch save area
@@ -22165,6 +22213,7 @@ CMP r1,r2
 JMP[EQ] @tcc_no
 ST r1,r0,#W_CC_SYM
 ; record whether the selected parameter is a reference (bind to scratch)
+; and normalize reference parameters to their referenced base type
 CALL @sym_entry
 LD r2,r1,#SY_ARG
 LD r2,r2,3
@@ -22176,15 +22225,15 @@ CMP r1,r3
 JMP[NE] @tcc_not_ref
 MOVI r1,1
 ST r1,r0,#W_CC_PARREF
+LD r1,r0,#W_CC_PTY
+CALL @ty_base
+ST r1,r0,#W_CC_PTY
 JMP @tcc_ref_done
 tcc_not_ref:
 ST r0,r0,#W_CC_PARREF
 tcc_ref_done:
-; by-value scalar/pointer parameter: apply the required standard conversion
-; to the source value before saving and passing it to the constructor
-LD r1,r0,#W_CC_PARREF
-CMP r1,r0
-JMP[NE] @tcc_conv_done
+; scalar/pointer parameter (by value or reference base): apply the required
+; standard conversion to the source value before saving and passing it
 LD r1,r0,#W_CC_SRC
 LD r2,r0,#W_CC_PTY
 CMP r1,r2
@@ -22261,6 +22310,20 @@ CALL @p_err
 tcc_groom:
 ST r1,r0,#W_GLOBP
 tcc_alloc_done:
+; a double source on the eval stack is high-word then low-word, while a
+; reference argument needs little-endian memory (low at offset 0, high at
+; offset 4); swap once so the generic save loop below writes memory order
+LD r1,r0,#W_CC_PARREF
+CMP r1,r0
+JMP[EQ] @tcc_no_dswap
+LD r1,r0,#W_CC_SRC
+CALL @ty_kind
+MOVI r2,#TY_DOUBLE
+CMP r1,r2
+JMP[NE] @tcc_no_dswap
+LA r1,#I_SWAP
+CALL @ir_op
+tcc_no_dswap:
 ; save source value words into the scratch area (top word first)
 LD r1,r0,#W_CC_SRC
 CALL @mt_words
@@ -32742,6 +32805,15 @@ JMP[EQ] @pas_struct_no_refconv
 LD r1,r0,#W_TY_ID
 LD r2,r0,#W_LTYPE
 CALL @try_conv_ctor_ref_lvalue
+CMP r1,r0
+JMP[NE] @pas_struct_no_refconv
+; loading the scalar lvalue overwrites W_TY_ID with the source type; keep the
+; assignment target class across p_emit_rv
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_CC_TGT
+CALL @p_emit_rv
+LD r1,r0,#W_CC_TGT
+ST r1,r0,#W_TY_ID
 pas_struct_no_refconv:
 ; implicit conversion constructor when RHS type differs from the class
 LD r1,r0,#W_ETYPE
@@ -36086,6 +36158,88 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ref_arg_lvalue_convert: r1=target reference type.  When an lvalue argument
+; (W_LVAL!=0) of scalar/pointer kind is bound to a reference parameter whose
+; base differs from the source type, load the lvalue value and materialize a
+; converted temporary through ref_arg_materialize.  Returns 1 when a temporary
+; was produced (address lvalue on the stack), 0 when no conversion is
+; needed/applicable, -1 when conversion was required but failed.
+ref_arg_lvalue_convert:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_RLV_TGT
+LD r2,r0,#W_LVAL
+CMP r2,r0
+JMP[EQ] @ralc_no
+LD r1,r0,#W_RLV_TGT
+CMP r1,r0
+JMP[EQ] @ralc_no
+; only scalar/pointer lvalue sources need conversion here; class sources keep
+; conversion-operator and derived-reference binding paths
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+CALL @kind_is_arith
+CMP r1,r0
+JMP[NE] @ralc_srcok
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @ralc_no
+ralc_srcok:
+LD r1,r0,#W_RLV_TGT
+CALL @ty_base
+LD r2,r0,#W_LTYPE
+CMP r1,r2
+JMP[EQ] @ralc_no
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @ralc_do
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @ralc_chk_tptr
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @ralc_do
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @ralc_no
+; arithmetic target: source must be arithmetic for a standard conversion
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+CALL @kind_is_arith
+CMP r1,r0
+JMP[NE] @ralc_do
+JMP @ralc_fail
+ralc_chk_tptr:
+; pointer target: source must also be a pointer
+LD r1,r0,#W_LTYPE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @ralc_do
+JMP @ralc_fail
+ralc_do:
+CALL @p_emit_rv
+LD r1,r0,#W_RLV_TGT
+CALL @ref_arg_materialize
+CMP r1,r0
+JMP[EQ] @ralc_fail
+MOVI r1,1
+JMP @ralc_d
+ralc_fail:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+JMP @ralc_d
+ralc_no:
+MOVI r1,0
+ralc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_ref_init_value: store the address of the initializer lvalue into a
 ; reference slot.  On entry the slot address is on the stack (from
 ; p_decl_store_addr) and W_TY_ID is the TY_REF type; the current token is
@@ -36101,6 +36255,13 @@ LD r1,r0,#W_TY_ID
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_assign
+; lvalue scalar/pointer requiring standard conversion for the reference base
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ref_arg_lvalue_convert
+CMPS r1,r0
+JMP[GT] @pri_mat_done
+JMP[LT] @pri_lval_chk
 ; class source with a conversion operator returning the target reference
 ADDI r3,r14,-1
 LD r1,r3,0
@@ -36229,6 +36390,7 @@ LD r1,r3,0
 LD r2,r0,#W_LTYPE
 CALL @base_conv_offset
 ST r1,r0,#W_RI_OFF
+pri_lval_chk:
 ADDI r14,r14,-1
 LD r1,r0,#W_LVAL
 CMP r1,r0
@@ -41207,6 +41369,16 @@ pca_ref_arg:
 CALL @p_assign
 LD r1,r0,#W_ETYPE
 CALL @ctarg_record
+; lvalue scalar/pointer requiring standard conversion to the reference base
+LD r1,r0,#W_CTOR_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_CTA_RTYP
+ADD r2,r2,r1
+LD r1,r2,0
+CALL @ref_arg_lvalue_convert
+CMPS r1,r0
+JMP[GT] @pca_ref_ok
+JMP[LT] @pca_ref_err
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[NE] @pca_ref_ok
@@ -41902,6 +42074,12 @@ LD r1,r0,#W_MT_PTY
 ST r1,r0,#W_ETYPE
 JMP @mcr_cast_skip
 mcr_arg_ref:
+; lvalue scalar/pointer requiring standard conversion to the reference base
+LD r1,r0,#W_MT_PTY
+CALL @ref_arg_lvalue_convert
+CMPS r1,r0
+JMP[GT] @mcr_ref_ok
+JMP[LT] @mcr_ref_err
 ; class source with a conversion operator returning the parameter reference
 LD r1,r0,#W_MT_PTY
 LD r2,r0,#W_LTYPE
@@ -41913,6 +42091,7 @@ LD r1,r0,#W_MT_PTY
 CALL @ref_arg_materialize
 CMP r1,r0
 JMP[NE] @mcr_ref_ok
+mcr_ref_err:
 MOVI r1,85
 CALL @p_err
 mcr_ref_ok:

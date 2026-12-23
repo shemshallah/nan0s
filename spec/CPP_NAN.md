@@ -1091,7 +1091,8 @@ order for the rest of the P1 C++17 track.
   (`!C0055`/`!C0058`).  Limits: class-valued conversion-constructor
   parameters and reference constructor parameters requiring source standard
   conversions remain (by-value scalar/pointer argument conversions landed in
-  the next slice).
+  the next slice; reference constructor parameter conversions landed two
+  slices later).
 
 - **Scalar standard conversions for conversion-constructor arguments**
   (`tools/ncc_cpp_convstdarg_gate.sh`): `try_conv_ctor` records the selected
@@ -1106,8 +1107,38 @@ order for the rest of the P1 C++17 track.
   const class-reference call argument temporaries and destructor timing.
   Negatives check incompatible source (`!C0054`) and explicit constructor
   copy-initialization (`!C005D`).  Limits: class-valued constructor arguments
-  and reference constructor parameters requiring source standard conversions
-  remain.
+  remain (reference constructor parameter conversions landed in the next
+  slice).
+
+- **Reference-constructor parameter standard conversions and lvalue reference
+  argument temporaries** (`tools/ncc_cpp_refctorconv_gate.sh`):
+  `ty_match_score` ranks scalar/pointer standard conversions against a
+  reference parameter's base type using the same conversion ladder as
+  by-value parameters (exact base matches still score 100; class-reference
+  conversion-operator/constructor paths are unchanged).  `try_conv_ctor`
+  normalizes a selected reference parameter to its referenced base type,
+  applies `px_cast_stack` for differing arithmetic/pointer bases before saving
+  argument words into the scratch area, and swaps a double source pair once so
+  the scratch temporary is stored low-word-first for address binding while
+  by-value argument reloading keeps eval-stack order.
+  `try_conv_ctor_ref_lvalue` binds the original lvalue only when the
+  referenced base matches the source type; converted bases fall through to
+  value conversion and temporary binding.  New `ref_arg_lvalue_convert`
+  (`W_RLV_TGT`) materializes converted temporaries for scalar/pointer lvalue
+  arguments bound to mismatched reference parameters via `p_emit_rv` +
+  `ref_arg_materialize` across free calls, constructor calls, method
+  reparses, class assignment and reference initialization (including class
+  reference temporaries from scalar lvalues with lifetime extension).  Covers
+  `double` -> `const int&`, `int` -> `const double&`, `double` -> `const long
+  long&`, `char` narrowing, direct constructor calls, lvalue/rvalue
+  copy-initialization, reference-local binding/lifetime extension, call
+  arguments, member initializers, non-const reference mutation, overload
+  exact-vs-converted selection and destructor timing.  Negatives check
+  missing conversion constructor (`!C0054`), explicit reference constructor
+  (`!C005D`) and ambiguous reference constructors (`!C0061`).  Limits:
+  class-valued constructor arguments, scalar rvalue-reference constructor
+  parameters requiring conversions, and class-valued conversion-constructor
+  source arguments remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
