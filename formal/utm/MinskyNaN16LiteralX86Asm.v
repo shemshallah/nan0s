@@ -373,7 +373,7 @@ Definition x64_encode_program (p : list X64Instr) : list N :=
 Fixpoint x64_decode_program_fuel (fuel : nat) (bs : list N)
     : option (list X64Instr) :=
   match fuel with
-  | 0 =>
+  | O =>
       match bs with
       | [] => Some []
       | _ => None
