@@ -178,6 +178,111 @@ Proof.
 Qed.
 
 Print Assumptions p1_source_halting.
+
+(** ** Generic packaging of a concrete native halt
+
+    Any config with a native halt at [m <= Kw], [Kw < 2^32] and a
+    positive step count yields the small-window and head-window source
+    predicates, and hence the literal-image witnesses.  The concrete
+    instances below (and in [MinskyNaN16LiteralUnifiedP1R]) only have to
+    supply the halt equation and the clock bound. *)
+
+Lemma lic_small_window_halting_of_native_halt :
+  forall rows c Kw m,
+    (1 <= m)%nat ->
+    (m <= Kw)%nat ->
+    (Kw < 2 ^ 32)%nat ->
+    c_halted (run m (lic_native_init rows c Kw)) = true ->
+    lic_small_window_halting rows c.
+Proof.
+  intros rows c Kw m Hmpos HmKw HKw Hhalt.
+  exists Kw, m. repeat split; assumption.
+Qed.
+
+Lemma lic_head_window_halting_of_native_halt :
+  forall rows c Kw m,
+    lic_halted c = false ->
+    (1 <= m)%nat ->
+    (m <= Kw)%nat ->
+    (Kw < 2 ^ 32)%nat ->
+    c_halted (run m (lic_native_init rows c Kw)) = true ->
+    lic_head_window_halting rows c.
+Proof.
+  intros rows c Kw m Hhalt0 Hmpos HmKw HKw Hhalt.
+  apply lic_small_window_halting_head_window; [exact Hhalt0|].
+  apply lic_small_window_halting_of_native_halt; assumption.
+Qed.
+
+Lemma image_halting_of_native_halt :
+  forall (p : nat) (rows : list WideSourceRow) (c : LeftInfiniteConfig)
+         Kw m,
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c) = p ->
+    left_infinite_ok c ->
+    lic_halted c = false ->
+    (1 <= m)%nat ->
+    (m <= Kw)%nat ->
+    (Kw < 2 ^ 32)%nat ->
+    c_halted (run m (lic_native_init rows c Kw)) = true ->
+    exists tn Kw' m',
+      (1 <= m')%nat /\
+      (m' <= Kw')%nat /\
+      (Kw' < 2 ^ 32)%nat /\
+      (Kw' + m' + 1 < tn)%nat /\
+      nan16_vm_halted
+        (vm_run m'
+          (literal_vm_of_imageN tn
+            (embed_config (lic_native_init rows c Kw') 0) Kw' m' Kw')
+          fixture_table fixture_table_base) /\
+      a_halted (address_run m' address_step_indexed
+        (embed_config (lic_native_init rows c Kw') 0)) = true.
+Proof.
+  intros p rows c Kw m Hwf Hne Hlen Hok Hhalt0 Hmpos HmKw HKw Hhalt.
+  apply (proj1 (nan0s_unified_image_small_window_iffN p rows c
+    Hwf Hne Hlen Hok Hhalt0)).
+  apply lic_small_window_halting_of_native_halt; assumption.
+Qed.
+
+Lemma head_window_image_halting_of_native_halt :
+  forall (p : nat) (rows : list WideSourceRow) (c : LeftInfiniteConfig)
+         Kw m,
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c) = p ->
+    left_infinite_ok c ->
+    lic_halted c = false ->
+    (1 <= m)%nat ->
+    (m <= Kw)%nat ->
+    (Kw < 2 ^ 32)%nat ->
+    c_halted (run m (lic_native_init rows c Kw)) = true ->
+    exists tn Kw' m',
+      (1 <= m')%nat /\
+      (Kw' < 2 ^ 32)%nat /\
+      nan16_vm_halted
+        (vm_run m'
+          (literal_vm_of_imageN tn
+            (embed_config (lic_native_init rows c Kw') 0) Kw' m' Kw')
+          fixture_table fixture_table_base) /\
+      nan16_vm_halted
+        (vm_run m'
+          (nan16_vm_of_addr Kw'
+            (embed_config (lic_native_init rows c Kw') 0))
+          fixture_table fixture_table_base) /\
+      a_halted (address_run m' address_step_indexed
+        (embed_config (lic_native_init rows c Kw') 0)) = true.
+Proof.
+  intros p rows c Kw m Hwf Hne Hlen Hok Hhalt0 Hmpos HmKw HKw Hhalt.
+  apply (nan0s_unified_image_universality_head_windowN p rows c
+    Hwf Hne Hlen Hok Hhalt0).
+  apply lic_head_window_halting_of_native_halt; assumption.
+Qed.
+
+Print Assumptions lic_small_window_halting_of_native_halt.
+Print Assumptions lic_head_window_halting_of_native_halt.
+Print Assumptions image_halting_of_native_halt.
+Print Assumptions head_window_image_halting_of_native_halt.
+
 Print Assumptions p1_native_m_pos.
 Print Assumptions p1_native_m_lt.
 Print Assumptions p1_native_halted.

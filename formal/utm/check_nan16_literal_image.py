@@ -61,6 +61,7 @@ COQ_X86_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86Concrete.v"
 COQ_X86_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX86AlwaysRight.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
+COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -756,6 +757,26 @@ def main() -> int:
                 "left_infinite_eventually_halts_lookup_none",
                 "left_infinite_eventually_halts_boundary",
                 "left_infinite_eventually_halts_running",
+            )
+        ),
+    )
+    try:
+        p1r_text = COQ_UNIFIED_P1R.read_text()
+    except OSError as exc:
+        checker.check("Coq unified p1r running-hit file present", False, str(exc))
+        p1r_text = ""
+    checker.check(
+        "Coq unified p1r running-hit declarations",
+        all(
+            marker in p1r_text
+            for marker in (
+                "Definition p1r_native_m",
+                "Lemma p1r_step_halted",
+                "Lemma p1r_native_halted",
+                "Theorem lic_small_window_halting_p1r",
+                "Theorem lic_head_window_halting_p1r",
+                "Theorem p1r_image_halting",
+                "Theorem p1r_head_window_image_halting",
             )
         ),
     )
