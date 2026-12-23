@@ -18,7 +18,7 @@
 From Coq Require Import List Arith Bool Lia NArith ZArith.
 Import ListNotations.
 
-From NaNLM Require Import MinskyNaN16LiteralMachine
+From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralMemory MinskyNaN16LiteralDecode
   MinskyNaN16LiteralFlatMemory.
 
