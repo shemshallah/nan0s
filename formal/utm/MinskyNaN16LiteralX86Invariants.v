@@ -482,7 +482,7 @@ Proof.
     + exact Hwords.
     + apply lp_run_safeN_to_x86_run_side_weak with (prog := prog);
         assumption.
-  - apply LPReadyN_lp_run_safeN; assumption.
+  - apply LPReadyN_lp_run_safeN with (prog := prog); assumption.
 Qed.
 
 Theorem x86_run_block_halted_of_ready_safeN :
