@@ -242,7 +242,8 @@ Proof.
   intros p rows c Kw m Hwf Hne Hlen Hok Hhalt0 Hmpos HmKw HKw Hhalt.
   apply (proj1 (nan0s_unified_image_small_window_iffN p rows c
     Hwf Hne Hlen Hok Hhalt0)).
-  apply lic_small_window_halting_of_native_halt; assumption.
+  apply lic_small_window_halting_of_native_halt with (Kw := Kw) (m := m);
+    assumption.
 Qed.
 
 Lemma head_window_image_halting_of_native_halt :
@@ -276,7 +277,8 @@ Proof.
   intros p rows c Kw m Hwf Hne Hlen Hok Hhalt0 Hmpos HmKw HKw Hhalt.
   apply (nan0s_unified_image_universality_head_windowN p rows c
     Hwf Hne Hlen Hok Hhalt0).
-  apply lic_head_window_halting_of_native_halt; assumption.
+  apply lic_head_window_halting_of_native_halt with (Kw := Kw) (m := m);
+    assumption.
 Qed.
 
 Print Assumptions lic_small_window_halting_of_native_halt.
