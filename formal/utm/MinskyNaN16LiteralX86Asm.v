@@ -370,6 +370,56 @@ Definition x64_encode_program (p : list X64Instr) : list N :=
     each decoded instruction consumes at least one byte, which is
     immediate from [x64_encode] being nonempty. *)
 
+Fixpoint x64_decode_program_fuel (fuel : nat) (bs : list N)
+    : option (list X64Instr) :=
+  match fuel with
+  | 0 =>
+      match bs with
+      | [] => Some []
+      | _ => None
+      end
+  | S k =>
+      match bs with
+      | [] => Some []
+      | _ =>
+          match x64_decode bs with
+          | Some (i, rest) =>
+              match x64_decode_program_fuel k rest with
+              | Some is => Some (i :: is)
+              | None => None
+              end
+          | None => None
+          end
+      end
+  end.
+
+Lemma x64_decode_program_fuel_encode :
+  forall p bs,
+    Forall x64_wf p ->
+    x64_decode_program_fuel (List.length p) (x64_encode_program p ++ bs) =
+    Some p.
+Proof.
+  induction p as [|i p IH]; intros bs Hwf.
+  - reflexivity.
+  - inversion Hwf as [|? ? Hi Hp]; subst.
+    unfold x64_encode_program. cbn [map concat].
+    destruct (x64_encode i) as [|b bs'] eqn:E.
+    + destruct i; cbn [x64_encode] in E; discriminate E.
+    + assert (Hdec :
+          x64_decode (b :: (bs' ++ (concat (map x64_encode p) ++ bs))) =
+          Some (i, concat (map x64_encode p) ++ bs)).
+      { replace (b :: (bs' ++ (concat (map x64_encode p) ++ bs)))
+          with (x64_encode i ++ (concat (map x64_encode p) ++ bs))
+          by (rewrite E; reflexivity).
+        apply x64_decode_encode. exact Hi. }
+      change (x64_decode_program_fuel (S (List.length p))
+        (b :: (bs' ++ (concat (map x64_encode p) ++ bs))) = Some (i :: p)).
+      cbn [x64_decode_program_fuel].
+      rewrite Hdec. cbn.
+      rewrite (IH bs Hp).
+      reflexivity.
+Qed.
+
 (** ** Block expansion to machine code *)
 
 Definition x64_regfile : N := 0x50000.
@@ -484,6 +534,24 @@ Example x64_decode_example :
          0xC3; 0xF4]).
 Proof. reflexivity. Qed.
 
+Lemma fixture_x64_wf :
+  Forall x64_wf (x64_program fixture_prog_full).
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem fixture_x64_decodes :
+  x64_decode_program_fuel
+    (List.length (x64_program fixture_prog_full))
+    fixture_x64 =
+  Some (x64_program fixture_prog_full).
+Proof.
+  unfold fixture_x64.
+  apply x64_decode_program_fuel_encode.
+  exact fixture_x64_wf.
+Qed.
+
+Print Assumptions x64_decode_program_fuel_encode.
+Print Assumptions fixture_x64_wf.
+Print Assumptions fixture_x64_decodes.
 Print Assumptions le32_byte_lt.
 Print Assumptions unpack_le32_pack.
 Print Assumptions cc_of_byte_byte.
