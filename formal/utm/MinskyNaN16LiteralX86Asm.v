@@ -38,7 +38,7 @@ Open Scope N_scope.
 Definition le32 (w : N) : list N := pack_word_le_aux 4 w.
 
 Lemma le32_length :
-  forall w, length (le32 w) = 4.
+  forall w, length (le32 w) = 4%nat.
 Proof.
   intro w. apply pack_word_le_aux_length.
 Qed.
