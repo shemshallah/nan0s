@@ -2088,10 +2088,11 @@ equals the sequenced x86 `PUTC` trace).  The little-endian
 hash, byte equality and word round-trip in
 `check_nan16_literal_image.py`.  The remaining universality work is
 proving further concrete source classes admit a head-window or
-small-window halting witness, extending the block-level x86 model to an
-actual assembled x86-64 machine-code encoding, and joining the concrete
-loop-exit/puts tail to a full halted x86 block run; the canonical
-VM/address halting form is already unconditional.
+small-window halting witness, connecting the byte-level x86-64 encoding
+(`MinskyNaN16LiteralX86Asm.v`) to the block model through an embedded
+x86-64 semantics, and joining the concrete loop-exit/puts tail to a
+full halted x86 block run; the canonical VM/address halting form is
+already unconditional.
 
 ## Remaining work
 
@@ -2140,11 +2141,15 @@ VM/address halting form is already unconditional.
   `formal/utm/data/mth_minsky_test.le64.bin`; the secondary
   immediate-boundary source class is certified in
   `MinskyNaN16LiteralUnifiedP1.v` (`lic_small_window_halting_p1`,
-  `lic_head_window_halting_p1`, `p1_image_halting`).  Remaining Track
-  D/E work is an actual assembled x86-64 machine-code encoding (the Coq
-  x86 layer is still block-level), a full halted concrete x86 block run
-  through loop exit/puts, and further concrete source classes with a
-  head-window or small-window halting witness.
+  `lic_head_window_halting_p1`, `p1_image_halting`), and the byte-level
+  x86-64 encoder `MinskyNaN16LiteralX86Asm.v` renders the block subset
+  as real opcode bytes (`X64Instr`, `x64_encode`, `x64_decode`) with the
+  verified round trip `x64_decode_encode` plus computed example byte
+  streams.  Remaining Track D/E work is the semantic connection from
+  those bytes to the block model (an embedded x86-64 semantics), a full
+  halted concrete x86 block run through loop exit/puts, and further
+  concrete source classes with a head-window or small-window halting
+  witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
