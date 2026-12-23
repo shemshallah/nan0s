@@ -1444,7 +1444,8 @@ Theorem always_right_both_vms_halted_512N :
 Proof.
   apply (embed_both_vms_halted_of_head_boundsN 512 always_right_rows
     lic_always_right_start 128 527
-    ltac:(unfold tape_lo; pose proof two32_gt_256; lia)
+    ltac:(unfold tape_lo; apply Nat.le_trans with (2 ^ 16);
+      [change (4096 + 512 <= 65536); lia | apply le_2_16_2_32])
     eq_refl always_right_cfg_halted_527 always_right_cfg_not_halted_before
     ltac:(lia) always_right_head_bounds_512).
 Qed.
