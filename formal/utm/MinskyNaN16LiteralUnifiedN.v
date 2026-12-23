@@ -154,6 +154,68 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma literal_vm_of_imageN_mem_100 :
+  forall tn c K n head,
+    a_state c < 23 ->
+    vm_mem (literal_vm_of_imageN tn c K n head) 100 = a_state c.
+Proof.
+  intros tn c K n head Hst.
+  unfold literal_vm_of_imageN. cbn [vm_mem].
+  change (payload_word
+    (mem_getN tn (image_loop_memN tn c K head) 100) = a_state c).
+  rewrite image_loop_memN_eq.
+  change (N.to_nat (word_payload
+    (mem_getN tn (lp_loop_init_memN tn c K head) 100)) = a_state c).
+  rewrite (lp_loop_init_memN_payload100 tn c K head Hst).
+  rewrite Nat2N.id. reflexivity.
+Qed.
+
+Lemma literal_vm_of_imageN_mem_101 :
+  forall tn c K n head,
+    head < 2 ^ 32 ->
+    vm_mem (literal_vm_of_imageN tn c K n head) 101 = head.
+Proof.
+  intros tn c K n head Hhead32.
+  unfold literal_vm_of_imageN. cbn [vm_mem].
+  change (payload_word
+    (mem_getN tn (image_loop_memN tn c K head) 101) = head).
+  rewrite image_loop_memN_eq.
+  change (N.to_nat (word_payload
+    (mem_getN tn (lp_loop_init_memN tn c K head) 101)) = head).
+  rewrite (lp_loop_init_memN_payload101 tn c K head Hhead32).
+  rewrite Nat2N.id. reflexivity.
+Qed.
+
+Lemma literal_vm_of_imageN_mem_102 :
+  forall tn c K n head,
+    vm_mem (literal_vm_of_imageN tn c K n head) 102 = 0.
+Proof.
+  intros tn c K n head.
+  unfold literal_vm_of_imageN. cbn [vm_mem].
+  change (payload_word
+    (mem_getN tn (image_loop_memN tn c K head) 102) = 0).
+  rewrite image_loop_memN_eq.
+  change (N.to_nat (word_payload
+    (mem_getN tn (lp_loop_init_memN tn c K head) 102)) = 0).
+  rewrite (lp_loop_init_memN_payload102 tn c K head).
+  reflexivity.
+Qed.
+
+Lemma literal_vm_of_imageN_mem_103 :
+  forall tn c K n head,
+    vm_mem (literal_vm_of_imageN tn c K n head) 103 = 7.
+Proof.
+  intros tn c K n head.
+  unfold literal_vm_of_imageN. cbn [vm_mem].
+  change (payload_word
+    (mem_getN tn (image_loop_memN tn c K head) 103) = 7).
+  rewrite image_loop_memN_eq.
+  change (N.to_nat (word_payload
+    (mem_getN tn (lp_loop_init_memN tn c K head) 103)) = 7).
+  rewrite (lp_loop_init_memN_payload103 tn c K head).
+  rewrite Nat2N.id. reflexivity.
+Qed.
+
 (** ** Image-level universality under [N] head bounds *)
 
 Theorem nan0s_unified_image_universality_head_boundsN :
@@ -341,6 +403,10 @@ Print Assumptions image_loop_memN_eq.
 Print Assumptions literal_vm_of_imageN_eq.
 Print Assumptions lp_loop_initN_mem_read_image.
 Print Assumptions literal_vm_of_imageN_mem_read.
+Print Assumptions literal_vm_of_imageN_mem_100.
+Print Assumptions literal_vm_of_imageN_mem_101.
+Print Assumptions literal_vm_of_imageN_mem_102.
+Print Assumptions literal_vm_of_imageN_mem_103.
 Print Assumptions nan0s_unified_image_universality_head_boundsN.
 Print Assumptions nan0s_unified_image_universality_wander_uncondN.
 Print Assumptions always_right_ok_runN_512_526.
