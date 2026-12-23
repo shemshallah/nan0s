@@ -618,7 +618,9 @@ Proof.
   exists 512, 128, 527.
   split; [lia|].
   split.
-  { apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
+  { apply Nat.lt_le_trans with (m := 2 ^ 8).
+    - apply Nat.ltb_lt. vm_compute. reflexivity.
+    - apply Nat.pow_le_mono_r; lia. }
   split; [exact always_right_cfg_halted_527|].
   split; [exact always_right_cfg_not_halted_before|].
   split.
