@@ -136,6 +136,7 @@ MinskyNaN16LiteralX86Invariants.v
 MinskyNaN16LiteralX86Concrete.v
 MinskyNaN16LiteralX86AlwaysRight.v
 MinskyNaN16LiteralUnifiedP1.v
+MinskyLeftInfiniteClasses.v
 MinskyNaN16LiteralExecN.v
 
 MinskyNaN16LiteralLoopControl.v

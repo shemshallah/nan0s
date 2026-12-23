@@ -60,6 +60,7 @@ COQ_X86_INVARIANTS = ROOT / "formal/utm/MinskyNaN16LiteralX86Invariants.v"
 COQ_X86_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86Concrete.v"
 COQ_X86_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX86AlwaysRight.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
+COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -738,6 +739,23 @@ def main() -> int:
                 "Theorem lic_head_window_halting_p1",
                 "Theorem p1_image_halting",
                 "Theorem p1_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        classes_text = COQ_LEFT_CLASSES.read_text()
+    except OSError as exc:
+        checker.check("Coq left-infinite classes file present", False, str(exc))
+        classes_text = ""
+    checker.check(
+        "Coq left-infinite classes declarations",
+        all(
+            marker in classes_text
+            for marker in (
+                "left_infinite_eventually_halts_now",
+                "left_infinite_eventually_halts_lookup_none",
+                "left_infinite_eventually_halts_boundary",
+                "left_infinite_eventually_halts_running",
             )
         ),
     )

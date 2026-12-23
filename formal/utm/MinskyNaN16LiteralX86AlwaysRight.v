@@ -60,3 +60,43 @@ Proof.
 Qed.
 
 Print Assumptions always_right_lp_runN_512_x86_rep.
+
+(** ** Projected x86 facts after the 526 body iterations
+
+    The x86 block run inherits the literal loop-frame projections: it is
+    at pc 32, the loop counter [r11] is 1, [r13] is 1, and the x86 halted
+    flag is false. *)
+
+Theorem always_right_x86_body_run_state :
+  exists k X,
+    lp_runN 512 k
+      (lp_loop_initN 512 always_right_loop_cfg 128 527 128) = X /\
+    x_pc (x86_run_block k
+      (x86_state_of_lp
+        (lp_loop_initN 512 always_right_loop_cfg 128 527 128))) = 32 /\
+    x_reg (x86_run_block k
+      (x86_state_of_lp
+        (lp_loop_initN 512 always_right_loop_cfg 128 527 128))) 11 =
+      N.of_nat 1 /\
+    x_reg (x86_run_block k
+      (x86_state_of_lp
+        (lp_loop_initN 512 always_right_loop_cfg 128 527 128))) 13 =
+      1%N /\
+    x_halted (x86_run_block k
+      (x86_state_of_lp
+        (lp_loop_initN 512 always_right_loop_cfg 128 527 128))) = false.
+Proof.
+  destruct always_right_lp_runN_512_x86_rep as
+    [k [X [c' [head' [Hrun [Hfr [Hc [Hwin [Hsafe Hx86]]]]]]]]].
+  exists k, X. split; [exact Hrun|].
+  destruct Hx86 as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
+  split.
+  - rewrite Hpc. exact (lfn_pc Hfr).
+  - split.
+    + rewrite (Hreg 11 ltac:(lia)). exact (lfn_r11 Hfr).
+    + split.
+      * rewrite (Hreg 13 ltac:(lia)). exact (lfn_r13 Hfr).
+      * rewrite Hhalt. exact (lfn_halted Hfr).
+Qed.
+
+Print Assumptions always_right_x86_body_run_state.
