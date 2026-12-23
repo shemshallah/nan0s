@@ -17,6 +17,9 @@ Artifacts (all paths relative to the repository root):
   formal/utm/data/mth_minsky_test.words
       one lowercase 16-hex-digit word per line, 4366 lines, sha256
       43fbe83226221463b91d99862eba53cdb61a2fb7ba59d397abc755af4522a7d7
+  formal/utm/data/mth_minsky_test.le64.bin
+      assembled image as 4366 little-endian 64-bit words, 34928 bytes, sha256
+      ab6088d26bb8bef5acce811c15c87f19200374d181ad9cd39b2a2f385a63ef76
   formal/utm/LiteralImageData.v
       generated Coq [N] list; must equal the .words file.
 
@@ -42,6 +45,7 @@ ROOT = Path(__file__).resolve().parents[2]
 NAS = ROOT / "mth/tests/mth_minsky_test.nas"
 NAN = ROOT / "formal/utm/data/mth_minsky_test.nan"
 WORDS = ROOT / "formal/utm/data/mth_minsky_test.words"
+LE64_BIN = ROOT / "formal/utm/data/mth_minsky_test.le64.bin"
 COQ = ROOT / "formal/utm/LiteralImageData.v"
 COQ_BUILDER = ROOT / "formal/utm/MinskyNaN16LiteralImageN.v"
 COQ_UNIFIED = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedN.v"
@@ -335,6 +339,38 @@ def main() -> int:
         "little-endian byte image hash",
         sha256_bytes(little_endian_image) == LITERAL_IMAGE_LE_SHA256,
         "got " + sha256_bytes(little_endian_image),
+    )
+    try:
+        le64_image = LE64_BIN.read_bytes()
+    except OSError as exc:
+        checker.check("assembled little-endian binary present", False, str(exc))
+        le64_image = b""
+    checker.check(
+        "assembled little-endian binary length",
+        len(le64_image) == 8 * WORD_COUNT,
+        f"got {len(le64_image)}",
+    )
+    checker.check(
+        "assembled little-endian binary hash",
+        sha256_bytes(le64_image) == LITERAL_IMAGE_LE_SHA256,
+        "got " + sha256_bytes(le64_image),
+    )
+    checker.check(
+        "assembled little-endian binary equals word stream",
+        le64_image == little_endian_image,
+        "first mismatch at "
+        + str(next(
+            (i for i, (a, b) in enumerate(zip(le64_image, little_endian_image)) if a != b),
+            "length",
+        )),
+    )
+    checker.check(
+        "assembled binary round-trips to word dump",
+        len(le64_image) == 8 * WORD_COUNT
+        and [
+            int.from_bytes(le64_image[8 * i:8 * i + 8], "little")
+            for i in range(WORD_COUNT)
+        ] == [int(w, 16) for w in word_words],
     )
     if args.regenerate_coq:
         expected = coq_source(word_words)
