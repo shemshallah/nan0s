@@ -1947,11 +1947,14 @@ This is Track A (tickets A1/A2 and the semantics migration) of
 `formal/UNIVERSALITY_PLAN.md`; the N layer now covers the executor,
 prelude, scan/action macros, body, safety certificates, the pc-32 loop,
 the full step refinement bridge, the parameterized image builder, the
-bounded-window loader bridge, the initial loop state and the N
-head-bound/wander discharges.  The remaining universality work is the
-Track B excursion/wander choice of `N` for arbitrary halting sources,
-the Track C gate cases at a second tape size, and the Track D/E x86_64
-assembly.
+bounded-window loader bridge, the initial loop state, the N
+head-bound/wander discharges and the concrete `N = 512` witness.  The
+Track C builder gate now checks both the concrete `N = 256` image and
+a synthetic `N = 512` image.  The remaining universality work is the
+Track D/E x86_64 assembly, plus recording a source-side bound ensuring
+the minimal window fits the 32-bit head payload (`Kw < 2^32`) for the
+literal image VM; the canonical VM/address halting form is already
+unconditional.
 
 ## Remaining work
 
