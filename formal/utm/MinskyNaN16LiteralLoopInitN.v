@@ -21,7 +21,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralTapeWindow MinskyNaN16LiteralTapeFrame
   MinskyNaN16Run MinskyNaN16RunConcrete MinskyAddressRefinement
   MinskyNaN16Window MinskyNaN16Universality MinskyNaN16LiteralLoopRep
-  MinskyNaN16LiteralLoopRepN MinskyNaN16LiteralLoopFrameN.
+  MinskyNaN16LiteralLoopRepN MinskyNaN16LiteralLoopFrameN
+  MinskyNaN16LiteralLoopIterN.
 
 Open Scope nat_scope.
 
