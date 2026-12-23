@@ -55,6 +55,10 @@ Proof.
   rewrite !Nat2N.id in Hn. lia.
 Qed.
 
+Lemma x64_slot_data_gap :
+  0x50000 + 4 * 15 < 0x60000.
+Proof. vm_compute. reflexivity. Qed.
+
 Lemma x64_slot_neq_data :
   forall d a,
     d < 16 -> x64_slot d <> x64_data_addr a.
@@ -62,7 +66,18 @@ Proof.
   intros d a Hd H.
   unfold x64_slot, x64_data_addr in H.
   assert (Hn := f_equal N.to_nat H).
-  rewrite !Nat2N.id in Hn. lia.
+  rewrite !Nat2N.id in Hn.
+  assert (Hd4 : 4 * d < 60) by lia.
+  assert (Hlt : 0x50000 + 4 * d < 0x50000 + 60).
+  { apply Nat.add_lt_mono_l. exact Hd4. }
+  assert (Hlt2 : 0x50000 + 4 * d < 0x60000).
+  { eapply Nat.lt_trans; [exact Hlt | exact x64_slot_data_gap]. }
+  rewrite Hn in Hlt2.
+  assert (Hle : 0x60000 <= 0x60000 + 4 * a).
+  { replace (0x60000 + 4 * a) with (4 * a + 0x60000)
+      by apply Nat.add_comm.
+    apply Nat.le_add_r. }
+  exact (Nat.lt_irrefl 0x60000 (Nat.lt_of_le_of_lt Hle Hlt2)).
 Qed.
 
 (** ** 32-bit address arithmetic *)
