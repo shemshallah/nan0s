@@ -263,12 +263,12 @@ Proof.
     by (apply mod32N_of_lt32; exact Hv).
   assert (Hmem : z_mem (x64_block_exec (pMOVI d imm) s) =
       x64_put (z_mem s) (x64_slot d) (N.of_nat imm)).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite Hv32. reflexivity. }
   assert (Hzf : z_zf (x64_block_exec (pMOVI d imm) s) = z_zf s)
-    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr]; reflexivity).
+    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf]; reflexivity).
   assert (Hcf : z_cf (x64_block_exec (pMOVI d imm) s) = z_cf s)
-    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr]; reflexivity).
+    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf]; reflexivity).
   pose proof (Z64Rep_lset (lp_reg L) (lp_k L) s
     (x64_block_exec (pMOVI d imm) s) d (N.of_nat imm)
     (z_zf s) (z_cf s) HrepKeep Hd Hv Hmem Hzf Hcf) as Hres.
@@ -295,14 +295,14 @@ Proof.
       lget_regN (lp_reg L) b).
   { rewrite (Hslot b Hb). apply mod32N_of_lt32. apply Hbound. exact Hb. }
   assert (Hmem : z_mem (x64_block_exec (pCMP a b) s) = z_mem s)
-    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr]; reflexivity).
+    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf]; reflexivity).
   assert (Hzf : z_zf (x64_block_exec (pCMP a b) s) =
       N.eqb (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b)).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, HB. reflexivity. }
   assert (Hcf : z_cf (x64_block_exec (pCMP a b) s) =
       N.ltb (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b)).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, HB. reflexivity. }
   change (Z64Rep (lp_reg L)
     (pack_k (N.eqb (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b))
@@ -339,17 +339,17 @@ Proof.
       x64_put (z_mem s) (x64_slot d)
         (mod32N (N.add (lget_regN (lp_reg L) a)
                        (lget_regN (lp_reg L) b)))).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, HB. reflexivity. }
   assert (Hzf : z_zf (x64_block_exec (pADD d a b) s) =
       N.eqb (mod32N (N.add (lget_regN (lp_reg L) a)
                             (lget_regN (lp_reg L) b))) 0%N).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, HB. reflexivity. }
   assert (Hcf : z_cf (x64_block_exec (pADD d a b) s) =
       N.leb two32 (N.add (lget_regN (lp_reg L) a)
                          (lget_regN (lp_reg L) b))).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, HB. reflexivity. }
   change (Z64Rep
     (lset_word (lp_reg L) d
@@ -396,16 +396,16 @@ Proof.
       x64_put (z_mem s) (x64_slot d)
         (sub32N (lget_regN (lp_reg L) a)
                 (lget_regN (lp_reg L) b))).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, HB. reflexivity. }
   assert (Hzf : z_zf (x64_block_exec (pSUB d a b) s) =
       N.eqb (sub32N (lget_regN (lp_reg L) a)
                     (lget_regN (lp_reg L) b)) 0%N).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, HB. reflexivity. }
   assert (Hcf : z_cf (x64_block_exec (pSUB d a b) s) =
       N.ltb (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b)).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, HB. reflexivity. }
   change (Z64Rep
     (lset_word (lp_reg L) d
@@ -445,14 +445,14 @@ Proof.
   assert (Hmem : z_mem (x64_block_exec (pSHL d a imm) s) =
       x64_put (z_mem s) (x64_slot d)
         (shl32N (lget_regN (lp_reg L) a) (imm mod 32))).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, Hini. reflexivity. }
   assert (Hzf : z_zf (x64_block_exec (pSHL d a imm) s) =
       N.eqb (shl32N (lget_regN (lp_reg L) a) (imm mod 32)) 0%N).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, Hini. reflexivity. }
   assert (Hcf : z_cf (x64_block_exec (pSHL d a imm) s) = false)
-    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr]; reflexivity).
+    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf]; reflexivity).
   change (Z64Rep
     (lset_word (lp_reg L) d
       (shl32N (lget_regN (lp_reg L) a) (imm mod 32)))
@@ -486,14 +486,14 @@ Proof.
   assert (Hmem : z_mem (x64_block_exec (pSHR d a imm) s) =
       x64_put (z_mem s) (x64_slot d)
         (shr32N (lget_regN (lp_reg L) a) (imm mod 32))).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, Hini. reflexivity. }
   assert (Hzf : z_zf (x64_block_exec (pSHR d a imm) s) =
       N.eqb (shr32N (lget_regN (lp_reg L) a) (imm mod 32)) 0%N).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, Hini. reflexivity. }
   assert (Hcf : z_cf (x64_block_exec (pSHR d a imm) s) = false)
-    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr]; reflexivity).
+    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf]; reflexivity).
   change (Z64Rep
     (lset_word (lp_reg L) d
       (shr32N (lget_regN (lp_reg L) a) (imm mod 32)))
@@ -532,15 +532,15 @@ Proof.
   assert (Hmem : z_mem (x64_block_exec (pBOOL 8 d a b) s) =
       x64_put (z_mem s) (x64_slot d)
         (N.land (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b))).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, HB. reflexivity. }
   assert (Hzf : z_zf (x64_block_exec (pBOOL 8 d a b) s) =
       N.eqb (N.land (lget_regN (lp_reg L) a)
                     (lget_regN (lp_reg L) b)) 0%N).
-  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr].
+  { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf].
     rewrite HA, HB. reflexivity. }
   assert (Hcf : z_cf (x64_block_exec (pBOOL 8 d a b) s) = false)
-    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr]; reflexivity).
+    by (cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr z_mem z_eax z_ecx z_zf z_cf]; reflexivity).
   change (Z64Rep
     (lset_word (lp_reg L) d (bool_resN 8
       (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b)))
