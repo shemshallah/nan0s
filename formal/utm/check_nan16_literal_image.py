@@ -433,6 +433,10 @@ def main() -> int:
                 "Definition pack_word_le",
                 "Lemma unpack_pack_word_le",
                 "Definition flat_bytes",
+                "Definition read64_le",
+                "Lemma read64_le_flat_bytes",
+                "Definition write64_le",
+                "Lemma read64_le_write64_le",
             )
         ),
     )

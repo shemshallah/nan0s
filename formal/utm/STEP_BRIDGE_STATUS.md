@@ -1957,9 +1957,11 @@ parameterization (Track A).
   `flat_wordsN`, `flat_getN_mem_getN`, `flat_wordsN_mem_setN`,
   `host_flat`, `host_flat_mem_getN`, `host_flat_mem_setN`,
   `pack_word_le`, `unpack_word_le`, `unpack_pack_word_le`,
-  `flat_bytes` and `flat_bytes_length`
-  (`MinskyNaN16LiteralFlatMemory.v`), which fixes the flat word-memory
-  layout and little-endian 64-bit byte packing.
+  `flat_bytes`, `flat_bytes_length`, `ByteMem`, `byte_at`,
+  `read64_le`, `write64_le`, `read64_le_flat_bytes` and
+  `read64_le_write64_le` (`MinskyNaN16LiteralFlatMemory.v`), which fix
+  the flat word-memory layout, little-endian 64-bit byte packing, and
+  aligned byte-addressed 64-bit load/store round trips.
 
 This is Track A (tickets A1/A2 and the semantics migration) of
 `formal/UNIVERSALITY_PLAN.md`; the N layer now covers the executor,
@@ -1970,13 +1972,14 @@ head-bound/wander discharges and the concrete `N = 512` witness.  The
 Track C builder gate now checks both the concrete `N = 256` image and
 a synthetic `N = 512` image.  Track D has started with the flat
 word-memory and byte-packing bridge: five-block `MemP` reads/writes
-agree pointwise with word-addressed host memory, and little-endian
-64-bit packing round-trips modulo `2^64`.  The remaining universality
-work is the Track D/E x86_64 instruction semantics/step refinement and
-assembled-binary gate, plus recording a source-side bound ensuring the
-minimal window fits the 32-bit head payload (`Kw < 2^32`) for the
-literal image VM; the canonical VM/address halting form is already
-unconditional.
+agree pointwise with word-addressed host memory, little-endian 64-bit
+packing round-trips modulo `2^64`, and aligned byte-addressed
+`read64_le`/`write64_le` operations reconstruct and update flat words.
+The remaining universality work is the Track D/E x86_64 instruction
+semantics/step refinement and assembled-binary gate, plus recording a
+source-side bound ensuring the minimal window fits the 32-bit head
+payload (`Kw < 2^32`) for the literal image VM; the canonical
+VM/address halting form is already unconditional.
 
 ## Remaining work
 
