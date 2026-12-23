@@ -159,28 +159,30 @@ Proof.
   - (* MOVI *) cbn [lp_execN lp_reg].
     unfold LPInstrSideN in Hside.
     destruct Hside as [Hd [Hd15 Himm]].
-    apply (lset_word_regs_bounded (lp_reg L) d (N.of_nat imm)
-      Hlen Hd _ Hregs).
-    apply N_of_nat_lt_two32. exact Himm.
+    eapply (lset_word_regs_bounded (lp_reg L) d (N.of_nat imm)
+      Hlen Hd).
+    { apply N_of_nat_lt_two32. exact Himm. }
+    exact Hregs.
   - (* BOOL *) cbn [lp_execN lp_reg].
     unfold LPInstrSideN in Hside.
     destruct Hside as [Htbl [Hd [Hd15 [Ha [Hb Hvb]]]]].
-    apply (lset_word_regs_bounded (lp_reg L) d
+    assert (Hres : (bool_resN tbl (lget_regN (lp_reg L) a)
+                               (lget_regN (lp_reg L) b) < 2 ^ 32)%N).
+    { rewrite Htbl, bool_resN_8.
+      eapply N.le_lt_trans.
+      - apply N.land_le_r.
+      - apply Hregs. exact Hb. }
+    eapply (lset_word_regs_bounded (lp_reg L) d
       (bool_resN tbl (lget_regN (lp_reg L) a)
                      (lget_regN (lp_reg L) b))
-      Hlen Hd _ Hregs).
-    rewrite Htbl, bool_resN_8.
-    eapply N.le_lt_trans.
-    + apply N.land_le_r.
-    + apply Hregs. exact Hb.
+      Hlen Hd Hres Hregs).
   - (* PUTC *) cbn [lp_execN lp_reg]. exact Hregs.
   - (* CALL *) cbn [lp_execN lp_reg].
     unfold LPInstrSideN in Hside.
-    apply (lset_word_regs_bounded (lp_reg L) 15
-      (N.of_nat (S (lp_pc L))) Hlen ltac:(lia) _ Hregs).
-    apply N_of_nat_lt_two32.
-    pose proof lt_100_two32.
-    lia.
+    assert (Hpc32 : (N.of_nat (S (lp_pc L)) < 2 ^ 32)%N).
+    { apply N_of_nat_lt_two32. pose proof lt_100_two32. lia. }
+    eapply (lset_word_regs_bounded (lp_reg L) 15
+      (N.of_nat (S (lp_pc L))) Hlen ltac:(lia) Hpc32 Hregs).
   - (* RET *) cbn [lp_execN lp_reg]. exact Hregs.
   - (* RETP *) cbn [lp_execN lp_reg]. exact Hregs.
   - (* HALT *) cbn [lp_execN lp_reg]. exact Hregs.
