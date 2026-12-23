@@ -1899,8 +1899,12 @@ parameterization (Track A).
   `bounded_window_halts_iffN` (`MinskyNaN16LiteralLoaderN.v`); the
   initial loop state `lp_loop_initN`, its control-cell/table/window
   projections, `vm_of_lp_loop_initN`, `vm_of_loop_init_entry_okN`,
-  `lp_loop_init_repN` and `lp_loop_initN_256`
-  (`MinskyNaN16LiteralLoopInitN.v`); and the N head-bound/wander
+  `lp_loop_init_repN`, `lp_loop_init_loopframeN`,
+  `lp_loop_init_run_bounded_repN`, the code/pad/register lemmas
+  (`CodeOKmN_lp_loop_init_memN`, `lp_loop_init_memN_payload103`,
+  `lp_loop_init_memN_pad`, `lp_loop_init_regsN_*`) and
+  `lp_loop_initN_256` (`MinskyNaN16LiteralLoopInitN.v`); and the N
+  head-bound/wander
   assembly `ok_runN_run_bounds`, `ok_runN_head_slack`,
   `ok_runN_new_head_bound`, `ok_runN_of_bisim_run`,
   `vm_loop_init_halted_from_boundsN`,
