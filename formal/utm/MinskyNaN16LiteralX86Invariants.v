@@ -24,7 +24,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralPuts MinskyNaN16LiteralExecN
   MinskyNaN16LiteralRunSafeN MinskyNaN16LiteralX86Refine
   MinskyNaN16LiteralX86SafeBridge MinskyNaN16LiteralWordBounds
-  MinskyNaN16LiteralX86Initial.
+  MinskyNaN16LiteralX86Initial MinskyNaN16LiteralX86Output.
 
 Open Scope nat_scope.
 
@@ -439,6 +439,71 @@ Proof.
       * exact HsideRest.
 Qed.
 
+(** ** Output-trace refinement under the weak side condition *)
+
+Theorem x86_run_trace_refines_weak :
+  forall tn fuel L st,
+    x86_repN tn L st ->
+    MemP_words_lt64N tn (lp_mem L) ->
+    x86_run_side_weak tn fuel L ->
+    lp_out_chars (lp_out (lp_runN tn fuel L)) =
+    app (lp_out_chars (lp_out L)) (x86_run_trace fuel st).
+Proof.
+  intros tn fuel.
+  induction fuel as [|f IH]; intros L st Hrep Hwords Hside.
+  - cbn. rewrite app_nil_r. reflexivity.
+  - pose proof Hrep as HrepKeep.
+    destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
+    destruct (lp_halted L) eqn:Eh.
+    + cbn [lp_runN x86_run_trace]. rewrite Eh, Hhalt.
+      cbn. rewrite app_nil_r. reflexivity.
+    + cbn [x86_run_side_weak] in Hside.
+      rewrite Eh in Hside.
+      destruct Hside as [ins [Hdec [HsideIns HsideRest]]].
+      cbn [lp_runN]. rewrite Eh.
+      assert (Hread : read64_le (x_mem st) (8 * x_pc st) =
+          mem_getN tn (lp_mem L) (lp_pc L)).
+      { rewrite Hmem, Hpc.
+        rewrite (read64_le_flat_mem_getN_all tn (lp_mem L)
+          (lp_pc L) Hwf).
+        apply word64_of_lt64.
+        apply Hwords. }
+      assert (HstepL : lp_stepN tn L = lp_execN tn L ins).
+      { unfold lp_stepN. rewrite Hdec. reflexivity. }
+      rewrite HstepL.
+      assert (HrepNew : x86_repN tn (lp_execN tn L ins)
+          (x86_exec_core ins st)).
+      { apply x86_exec_core_refines_weak; assumption. }
+      assert (Hguard : forall d, ins = pPUTC d -> d < 16).
+      { intros d Hins. subst ins.
+        apply decode_word_p_pPUTC_d_lt16 in Hdec. exact Hdec. }
+      rewrite (IH (lp_execN tn L ins) (x86_exec_core ins st) HrepNew
+        (MemP_words_lt64N_preserved_by_raw_exec tn L ins HsideIns
+          Hwf Hwords)
+        HsideRest).
+      rewrite (lp_out_execN_chars tn L ins st HrepKeep Hguard).
+      cbn [x86_run_trace].
+      rewrite Hhalt.
+      rewrite Hread, Hdec.
+      rewrite app_assoc. reflexivity.
+Qed.
+
+Theorem x86_run_trace_refines_of_ready_safeN :
+  forall tn fuel L st prog,
+    x86_repN tn L st ->
+    LPReadyN tn L ->
+    lp_run_safeN tn fuel L prog ->
+    lp_out_chars (lp_out (lp_runN tn fuel L)) =
+    app (lp_out_chars (lp_out L)) (x86_run_trace fuel st).
+Proof.
+  intros tn fuel L st prog Hrep Hready Hsafe.
+  apply x86_run_trace_refines_weak.
+  - exact Hrep.
+  - exact (lpr_words tn L Hready).
+  - apply lp_run_safeN_to_x86_run_side_weak with (prog := prog);
+      assumption.
+Qed.
+
 Lemma lp_run_safeN_to_x86_run_side_weak :
   forall tn fuel L prog,
     LPReadyN tn L ->
@@ -535,6 +600,8 @@ Proof.
 Qed.
 
 Print Assumptions x86_run_block_refines_weak.
+Print Assumptions x86_run_trace_refines_weak.
+Print Assumptions x86_run_trace_refines_of_ready_safeN.
 Print Assumptions lp_run_safeN_to_x86_run_side_weak.
 Print Assumptions x86_run_block_refines_of_ready_safeN.
 Print Assumptions x86_run_block_halted_of_ready_safeN.

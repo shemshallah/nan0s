@@ -101,3 +101,53 @@ Proof.
 Qed.
 
 Print Assumptions always_right_x86_body_run_state.
+
+(** ** Output trace of the x86 body run
+
+    The weak-side trace refinement needs no load-address hypothesis, so
+    the 526-iteration body run also records exactly the characters the
+    x86 blocks emit.  The loop-entry state has empty output; the trace
+    below is therefore the complete literal output of the body run. *)
+
+Theorem always_right_x86_body_run_trace :
+  exists k X,
+    lp_runN 512 k
+      (lp_loop_initN 512 always_right_loop_cfg 128 527 128) = X /\
+    lp_out_chars (lp_out X) =
+    x86_run_trace k
+      (x86_state_of_lp
+        (lp_loop_initN 512 always_right_loop_cfg 128 527 128)).
+Proof.
+  destruct always_right_lp_runN_512_rep as
+    [k [X [c' [head' [Hrun [Hfr [Hc [Hwin Hsafe]]]]]]]].
+  assert (Hn : 527 < 2 ^ 32).
+  { apply Nat.lt_le_trans with (m := 2 ^ 10).
+    - apply Nat.ltb_lt. vm_compute. reflexivity.
+    - apply Nat.pow_le_mono_r; lia. }
+  pose proof (LPReadyN_lp_loop_initN 512 always_right_loop_cfg
+    128 527 128 Hn) as Hready.
+  destruct Hready as [Hwf Hwords Hlen Hregs].
+  assert (Hrep : x86_repN 512
+      (lp_loop_initN 512 always_right_loop_cfg 128 527 128)
+      (x86_state_of_lp
+        (lp_loop_initN 512 always_right_loop_cfg 128 527 128))).
+  { apply x86_repN_state_of_lp.
+    - exact Hlen.
+    - exact Hregs.
+    - unfold lp_loop_initN. cbn [lp_k]. lia.
+    - exact Hwf. }
+  pose proof (x86_run_trace_refines_of_ready_safeN 512 k
+    (lp_loop_initN 512 always_right_loop_cfg 128 527 128)
+    (x86_state_of_lp
+      (lp_loop_initN 512 always_right_loop_cfg 128 527 128))
+    fixture_prog_full Hrep ltac:(constructor; assumption) Hsafe) as Htrace.
+  rewrite Hrun in Htrace.
+  exists k, X. split; [exact Hrun|].
+  assert (Hempty : lp_out_chars
+      (lp_out (lp_loop_initN 512 always_right_loop_cfg 128 527 128)) = []).
+  { reflexivity. }
+  rewrite Hempty in Htrace. rewrite app_nil_l in Htrace.
+  exact Htrace.
+Qed.
+
+Print Assumptions always_right_x86_body_run_trace.

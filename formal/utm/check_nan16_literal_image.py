@@ -678,6 +678,8 @@ def main() -> int:
                 "Theorem x86_repN_LD_any",
                 "Theorem x86_exec_core_refines_weak",
                 "Theorem x86_run_block_refines_weak",
+                "Theorem x86_run_trace_refines_weak",
+                "Theorem x86_run_trace_refines_of_ready_safeN",
                 "Lemma lp_run_safeN_to_x86_run_side_weak",
                 "Theorem x86_run_block_refines_of_ready_safeN",
                 "Theorem x86_run_block_halted_of_ready_safeN",
@@ -720,6 +722,8 @@ def main() -> int:
             for marker in (
                 "Definition always_right_loop_cfg",
                 "Theorem always_right_lp_runN_512_x86_rep",
+                "Theorem always_right_x86_body_run_state",
+                "Theorem always_right_x86_body_run_trace",
             )
         ),
     )
