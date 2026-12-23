@@ -87,7 +87,7 @@ Theorem lic_small_window_halting_p1r :
 Proof.
   apply lic_small_window_halting_of_native_halt with
     (Kw := p1r_native_m) (m := p1r_native_m).
-  - lia.
+  - pose proof p1r_native_m_ge5. lia.
   - apply Nat.le_refl.
   - exact p1r_native_m_lt.
   - exact p1r_native_halted.
