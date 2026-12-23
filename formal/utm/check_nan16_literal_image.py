@@ -53,6 +53,7 @@ COQ_X86_SAFE = ROOT / "formal/utm/MinskyNaN16LiteralX86SafeBridge.v"
 COQ_WORD_BOUNDS = ROOT / "formal/utm/MinskyNaN16LiteralWordBounds.v"
 COQ_X86_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX86Initial.v"
 COQ_X86_INVARIANTS = ROOT / "formal/utm/MinskyNaN16LiteralX86Invariants.v"
+COQ_X86_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86Concrete.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -641,6 +642,29 @@ def main() -> int:
                 "Theorem x86_run_block_refines_of_ready_safeN",
                 "Theorem x86_run_block_halted_of_ready_safeN",
                 "Theorem x86_run_block_refines_of_lp_ready_safeN",
+            )
+        ),
+    )
+    try:
+        x86_conc_text = COQ_X86_CONCRETE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 concrete-readiness file present", False, str(exc))
+        x86_conc_text = ""
+    checker.check(
+        "Coq x86 concrete-readiness declarations",
+        all(
+            marker in x86_conc_text
+            for marker in (
+                "Lemma literal_image_nth_lt64",
+                "Lemma image_of_tape_nth_lt64",
+                "Lemma window_tapeN_nth_lt64",
+                "Lemma MemP_words_lt64N_lp_load_windowN",
+                "Lemma MemP_words_lt64N_lp_loop_init_memN",
+                "Lemma loop_init_regsN_bounded",
+                "Lemma LPReadyN_lp_loop_initN",
+                "Theorem lp_loop_initN_x86_run_refines",
+                "Theorem lp_loop_initN_x86_run_halted",
+                "Corollary lp_loop_init_run_bounded_x86_repN",
             )
         ),
     )
