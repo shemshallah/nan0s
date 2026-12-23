@@ -510,6 +510,8 @@ def main() -> int:
                 "Fixpoint x86_run_block",
                 "Fixpoint x86_run_side",
                 "Theorem x86_run_block_refines",
+                "Theorem x86_run_block_halted",
+                "Theorem x86_run_block_halted_iff",
             )
         ),
     )

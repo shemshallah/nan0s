@@ -1082,6 +1082,30 @@ Proof.
       * exact HsideRest.
 Qed.
 
+Theorem x86_run_block_halted :
+  forall tn fuel L st,
+    x86_repN tn L st ->
+    x86_run_side tn fuel L ->
+    x_halted (x86_run_block fuel st) = lp_halted (lp_runN tn fuel L).
+Proof.
+  intros tn fuel L st Hrep Hside.
+  destruct (x86_run_block_refines tn fuel L st Hrep Hside)
+    as [_ _ _ _ _ _ Hhalt _].
+  exact Hhalt.
+Qed.
+
+Theorem x86_run_block_halted_iff :
+  forall tn fuel L st,
+    x86_repN tn L st ->
+    x86_run_side tn fuel L ->
+    (x_halted (x86_run_block fuel st) = true <->
+     lp_halted (lp_runN tn fuel L) = true).
+Proof.
+  intros tn fuel L st Hrep Hside.
+  rewrite (x86_run_block_halted tn fuel L st Hrep Hside).
+  split; intro H; exact H.
+Qed.
+
 Print Assumptions x86_repN_alu_step.
 Print Assumptions x86_repN_cmp_step.
 Print Assumptions x86_repN_jcc_step.
@@ -1105,3 +1129,5 @@ Print Assumptions x86_repN_BOOL8.
 Print Assumptions x86_repN_PUTC.
 Print Assumptions x86_exec_core_refines.
 Print Assumptions x86_run_block_refines.
+Print Assumptions x86_run_block_halted.
+Print Assumptions x86_run_block_halted_iff.
