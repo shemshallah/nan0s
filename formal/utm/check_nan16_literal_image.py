@@ -45,6 +45,7 @@ WORDS = ROOT / "formal/utm/data/mth_minsky_test.words"
 COQ = ROOT / "formal/utm/LiteralImageData.v"
 COQ_BUILDER = ROOT / "formal/utm/MinskyNaN16LiteralImageN.v"
 COQ_UNIFIED = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedN.v"
+COQ_FLAT = ROOT / "formal/utm/MinskyNaN16LiteralFlatMemory.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -411,6 +412,27 @@ def main() -> int:
                 "Theorem always_right_image_halting_512N",
                 "Theorem always_right_image_mem_512",
                 "Theorem always_right_lp_runN_512_rep",
+            )
+        ),
+    )
+    try:
+        flat_text = COQ_FLAT.read_text()
+    except OSError as exc:
+        checker.check("Coq flat-memory file present", False, str(exc))
+        flat_text = ""
+    checker.check(
+        "Coq flat-memory declarations",
+        all(
+            marker in flat_text
+            for marker in (
+                "Definition flat_wordsN",
+                "Lemma flat_getN_mem_getN",
+                "Lemma flat_wordsN_mem_setN",
+                "Definition host_flat",
+                "Lemma host_flat_mem_setN",
+                "Definition pack_word_le",
+                "Lemma unpack_pack_word_le",
+                "Definition flat_bytes",
             )
         ),
     )

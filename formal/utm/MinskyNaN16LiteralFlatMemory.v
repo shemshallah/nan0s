@@ -1,0 +1,457 @@
+(** * Track D foundation: flat word memory and byte packing
+
+    The literal executor stores memory as five contiguous blocks
+    ([mp_low], [mp_data], [mp_pad], [mp_tape], [mp_str]).  An x86-64
+    host sees one flat address space.  This module establishes the
+    first Track D bridge:
+
+    - [flat_wordsN] concatenates the five blocks in address order;
+    - [flat_getN_mem_getN] proves that a flat lookup agrees with
+      [mem_getN] at every in-image address;
+    - [flat_wordsN_mem_setN] proves that [mem_setN] is exactly an
+      in-place update of the flat word list;
+    - [host_flat] packages a flat list as word-addressed host memory,
+      with load/store agreement for [mem_getN]/[mem_setN];
+    - [pack_word_le] / [unpack_word_le] fix the little-endian 64-bit
+      byte packing and prove [unpack_word_le (pack_word_le w) =
+      N.land w (N.ones 64)].
+
+    Byte-addressed x86 instruction semantics and the step-refinement
+    compiler build on this file; no byte packing convention is left
+    implicit. *)
+
+From Coq Require Import List Arith Bool Lia NArith ZArith String.
+Import ListNotations.
+
+From NaNLM Require Import MinskyNaN16LiteralMachine
+  MinskyNaN16LiteralMemory MinskyNaN16LiteralDecode.
+
+Open Scope nat_scope.
+
+(** ** Flattening the five-block literal memory *)
+
+Definition flat_wordsN (m : MemP) : list N :=
+  ((((mp_low m ++ mp_data m) ++ mp_pad m) ++ mp_tape m) ++ mp_str m).
+
+Definition flat_getN (m : MemP) (a : nat) : N :=
+  nth a (flat_wordsN m) 0%N.
+
+Lemma flat_nth_app_lt :
+  forall (l1 l2 : list N) n,
+    n < length l1 ->
+    nth n (l1 ++ l2) 0%N = nth n l1 0%N.
+Proof.
+  intros l1. induction l1 as [|x xs IH]; intros l2 n Hn.
+  - simpl in Hn. lia.
+  - destruct n as [|n]; simpl in *.
+    + reflexivity.
+    + apply IH. lia.
+Qed.
+
+Lemma flat_nth_app_ge :
+  forall (l1 l2 : list N) n,
+    length l1 <= n ->
+    nth n (l1 ++ l2) 0%N = nth (n - length l1) l2 0%N.
+Proof.
+  intros l1. induction l1 as [|x xs IH]; intros l2 n Hn.
+  - simpl. replace (n - 0) with n by lia. reflexivity.
+  - destruct n as [|n]; simpl in *.
+    + lia.
+    + apply IH. lia.
+Qed.
+
+Lemma flat_wordsN_length :
+  forall tn m,
+    MemP_wfN tn m ->
+    length (flat_wordsN m) = image_len_of tn.
+Proof.
+  intros tn m (H1 & H2 & H3 & H4 & H5).
+  unfold flat_wordsN, image_len_of, str_lo_of, tape_hi_of, tape_lo.
+  repeat rewrite app_length.
+  rewrite H1, H2, H3, H4, H5.
+  lia.
+Qed.
+
+Lemma flat_getN_mem_getN :
+  forall tn m a,
+    MemP_wfN tn m ->
+    a < image_len_of tn ->
+    flat_getN m a = mem_getN tn m a.
+Proof.
+  intros tn m a Hwf Ha.
+  destruct Hwf as (H1 & H2 & H3 & H4 & H5).
+  unfold flat_getN, mem_getN, flat_wordsN.
+  unfold code_hi, data_lo, data_hi, pad_lo, pad_hi, tape_lo,
+    tape_hi_of, str_lo_of, image_len_of in *.
+  destruct (a <? 4096) eqn:E1.
+  - destruct (a <? 1576) eqn:E2.
+    + destruct (a <? 99) eqn:E3.
+      * apply Nat.ltb_lt in E3.
+        repeat rewrite flat_nth_app_lt;
+          try (rewrite ?app_length; lia).
+        reflexivity.
+      * apply Nat.ltb_ge in E3.
+        apply Nat.ltb_lt in E2.
+        rewrite (flat_nth_app_lt (((mp_low m ++ mp_data m) ++ mp_pad m)
+          ++ mp_tape m) (mp_str m) a)
+          by (rewrite ?app_length; lia).
+        rewrite (flat_nth_app_lt ((mp_low m ++ mp_data m) ++ mp_pad m)
+          (mp_tape m) a)
+          by (rewrite ?app_length; lia).
+        rewrite (flat_nth_app_lt (mp_low m ++ mp_data m) (mp_pad m) a)
+          by (rewrite ?app_length; lia).
+        rewrite (flat_nth_app_ge (mp_low m) (mp_data m) a) by lia.
+        rewrite H1. reflexivity.
+    + apply Nat.ltb_ge in E2.
+      apply Nat.ltb_lt in E1.
+      rewrite (flat_nth_app_lt (((mp_low m ++ mp_data m) ++ mp_pad m)
+        ++ mp_tape m) (mp_str m) a)
+        by (rewrite ?app_length; lia).
+      rewrite (flat_nth_app_lt ((mp_low m ++ mp_data m) ++ mp_pad m)
+        (mp_tape m) a)
+        by (rewrite ?app_length; lia).
+      rewrite (flat_nth_app_ge (mp_low m ++ mp_data m) (mp_pad m) a)
+        by (rewrite app_length; lia).
+      rewrite app_length, H1, H2. reflexivity.
+  - destruct (a <? 4096 + tn) eqn:E4.
+    + apply Nat.ltb_lt in E4.
+      apply Nat.ltb_ge in E1.
+      rewrite (flat_nth_app_lt (((mp_low m ++ mp_data m) ++ mp_pad m)
+        ++ mp_tape m) (mp_str m) a)
+        by (rewrite ?app_length; lia).
+      rewrite (flat_nth_app_ge ((mp_low m ++ mp_data m) ++ mp_pad m)
+        (mp_tape m) a) by (rewrite ?app_length; lia).
+      rewrite app_length, H1, H2, H3. reflexivity.
+    + apply Nat.ltb_ge in E4.
+      apply Nat.ltb_ge in E1.
+      rewrite (flat_nth_app_ge (((mp_low m ++ mp_data m) ++ mp_pad m)
+        ++ mp_tape m) (mp_str m) a)
+        by (rewrite ?app_length; lia).
+      rewrite app_length, H1, H2, H3, H4. reflexivity.
+Qed.
+
+(** ** Flat updates *)
+
+Lemma lset_word_app_lt :
+  forall (l1 l2 : list N) i v,
+    i < length l1 ->
+    lset_word (l1 ++ l2) i v = lset_word l1 i v ++ l2.
+Proof.
+  intros l1. induction l1 as [|x xs IH]; intros l2 i v Hi.
+  - simpl in Hi. lia.
+  - destruct i as [|i]; simpl in *.
+    + reflexivity.
+    + f_equal. apply IH. lia.
+Qed.
+
+Lemma lset_word_app_ge :
+  forall (l1 l2 : list N) i v,
+    length l1 <= i ->
+    lset_word (l1 ++ l2) i v =
+    l1 ++ lset_word l2 (i - length l1) v.
+Proof.
+  intros l1. induction l1 as [|x xs IH]; intros l2 i v Hi.
+  - simpl. replace (i - 0) with i by lia. reflexivity.
+  - destruct i as [|i]; simpl in *.
+    + lia.
+    + f_equal. apply IH. lia.
+Qed.
+
+Lemma flat_wordsN_mem_setN :
+  forall tn m a v,
+    MemP_wfN tn m ->
+    a < image_len_of tn ->
+    flat_wordsN (mem_setN tn m a v) = lset_word (flat_wordsN m) a v.
+Proof.
+  intros tn m a v Hwf Ha.
+  destruct Hwf as (H1 & H2 & H3 & H4 & H5).
+  unfold flat_wordsN, mem_setN.
+  unfold code_hi, data_lo, data_hi, pad_lo, pad_hi, tape_lo,
+    tape_hi_of, str_lo_of, image_len_of in *.
+  destruct (a <? 4096) eqn:E1.
+  - destruct (a <? 1576) eqn:E2.
+    + destruct (a <? 99) eqn:E3.
+      * apply Nat.ltb_lt in E3.
+        cbn [mp_low mp_data mp_pad mp_tape mp_str].
+        repeat rewrite lset_word_app_lt;
+          try (rewrite ?app_length; lia).
+        reflexivity.
+      * apply Nat.ltb_ge in E3.
+        apply Nat.ltb_lt in E2.
+        cbn [mp_low mp_data mp_pad mp_tape mp_str].
+        repeat rewrite lset_word_app_lt;
+          try (rewrite ?app_length; lia).
+        rewrite (lset_word_app_ge (mp_low m) (mp_data m) a v) by lia.
+        rewrite H1. reflexivity.
+    + apply Nat.ltb_ge in E2.
+      apply Nat.ltb_lt in E1.
+      cbn [mp_low mp_data mp_pad mp_tape mp_str].
+      repeat rewrite lset_word_app_lt;
+        try (rewrite ?app_length; lia).
+      rewrite (lset_word_app_ge (mp_low m ++ mp_data m) (mp_pad m) a v)
+        by (rewrite app_length; lia).
+      rewrite app_length, H1, H2. reflexivity.
+  - destruct (a <? 4096 + tn) eqn:E4.
+    + apply Nat.ltb_lt in E4.
+      apply Nat.ltb_ge in E1.
+      cbn [mp_low mp_data mp_pad mp_tape mp_str].
+      repeat rewrite lset_word_app_lt;
+        try (rewrite ?app_length; lia).
+      rewrite (lset_word_app_ge ((mp_low m ++ mp_data m) ++ mp_pad m)
+        (mp_tape m) a v) by (rewrite ?app_length; lia).
+      rewrite app_length, H1, H2, H3. reflexivity.
+    + apply Nat.ltb_ge in E4.
+      apply Nat.ltb_ge in E1.
+      cbn [mp_low mp_data mp_pad mp_tape mp_str].
+      repeat rewrite lset_word_app_lt;
+        try (rewrite ?app_length; lia).
+      rewrite (lset_word_app_ge (((mp_low m ++ mp_data m) ++ mp_pad m)
+        ++ mp_tape m) (mp_str m) a v)
+        by (rewrite ?app_length; lia).
+      rewrite app_length, H1, H2, H3, H4. reflexivity.
+Qed.
+
+(** ** Host word memory *)
+
+Definition HostMem := nat -> N.
+
+Definition host_flat (ws : list N) : HostMem :=
+  fun a => nth a ws 0%N.
+
+Definition host_load (mem : HostMem) (a : nat) : N := mem a.
+
+Definition host_store (mem : HostMem) (a : nat) (v : N) : HostMem :=
+  fun x => if Nat.eqb x a then v else mem x.
+
+Lemma host_flat_lset :
+  forall ws a v,
+    a < length ws ->
+    host_flat (lset_word ws a v) = host_store (host_flat ws) a v.
+Proof.
+  intros ws a v Ha.
+  apply functional_extensionality. intro x.
+  unfold host_flat, host_store.
+  destruct (Nat.eqb x a) eqn:E.
+  - apply Nat.eqb_eq in E. subst x.
+    apply nth_lset_word_eq. exact Ha.
+  - apply Nat.eqb_neq in E.
+    symmetry. apply nth_lset_word_neq. exact E.
+Qed.
+
+Lemma host_flat_mem_getN :
+  forall tn m a,
+    MemP_wfN tn m ->
+    a < image_len_of tn ->
+    host_load (host_flat (flat_wordsN m)) a = mem_getN tn m a.
+Proof.
+  intros tn m a Hwf Ha.
+  unfold host_load, host_flat.
+  apply flat_getN_mem_getN; assumption.
+Qed.
+
+Lemma host_flat_mem_setN :
+  forall tn m a v,
+    MemP_wfN tn m ->
+    a < image_len_of tn ->
+    host_flat (flat_wordsN (mem_setN tn m a v)) =
+    host_store (host_flat (flat_wordsN m)) a v.
+Proof.
+  intros tn m a v Hwf Ha.
+  rewrite flat_wordsN_mem_setN by assumption.
+  apply host_flat_lset.
+  rewrite flat_wordsN_length by exact Hwf.
+  exact Ha.
+Qed.
+
+(** ** Little-endian 64-bit word packing *)
+
+Fixpoint pack_word_le_aux (n : nat) (w : N) : list N :=
+  match n with
+  | 0 => []
+  | S k => N.land w 255%N :: pack_word_le_aux k (N.shiftr w 8)
+  end.
+
+Definition pack_word_le (w : N) : list N := pack_word_le_aux 8 w.
+
+Fixpoint unpack_word_le (bs : list N) : N :=
+  match bs with
+  | [] => 0%N
+  | b :: rest =>
+      N.add (N.land b 255%N) (N.shiftl (unpack_word_le rest) 8)
+  end.
+
+Lemma pack_word_le_aux_length :
+  forall n w,
+    length (pack_word_le_aux n w) = n.
+Proof.
+  induction n as [|n IH]; intro w; simpl.
+  - reflexivity.
+  - rewrite IH. reflexivity.
+Qed.
+
+Lemma pack_word_le_length :
+  forall w, length (pack_word_le w) = 8.
+Proof.
+  intro w. unfold pack_word_le. apply pack_word_le_aux_length.
+Qed.
+
+Lemma pack_word_le_byte_lt :
+  forall w b,
+    In b (pack_word_le w) ->
+    (b < 256)%N.
+Proof.
+  intros w b Hin.
+  assert (H : forall n x, In b (pack_word_le_aux n x) -> (b < 256)%N).
+  { induction n as [|n IH]; intros x Hin; simpl in Hin.
+    - contradiction.
+    - destruct Hin as [-> | Hin].
+      + eapply N.le_lt_trans.
+        * apply N.land_le_r.
+        * vm_compute. reflexivity.
+      + apply IH. exact Hin. }
+  apply H with 8 w. exact Hin.
+Qed.
+
+Lemma N_land_255_to_nat :
+  forall x,
+    N.to_nat (N.land x 255%N) = N.to_nat x mod 256.
+Proof.
+  intro x.
+  change (N.to_nat (N.land x (N.ones 8)) = N.to_nat x mod 2 ^ 8).
+  rewrite N.land_ones.
+  rewrite N2Nat.inj_mod.
+  rewrite N2Nat.inj_pow.
+  reflexivity.
+Qed.
+
+Lemma N_land_255_land_255 :
+  forall w,
+    N.land (N.land w 255%N) 255%N = N.land w 255%N.
+Proof.
+  intro w.
+  change (N.land (N.land w (N.ones 8)) (N.ones 8) =
+    N.land w (N.ones 8)).
+  rewrite !N.land_ones.
+  rewrite N.mod_mod by (vm_compute; discriminate).
+  reflexivity.
+Qed.
+
+Lemma to_nat_shiftl_8 :
+  forall x,
+    N.to_nat (N.shiftl x 8) = N.to_nat x * 256.
+Proof.
+  intro x.
+  rewrite N.shiftl_mul_pow2.
+  rewrite N2Nat.inj_mul.
+  rewrite N2Nat.inj_pow.
+  change (N.to_nat x * 2 ^ 8 = N.to_nat x * 256).
+  reflexivity.
+Qed.
+
+Lemma to_nat_shiftr_8 :
+  forall x,
+    N.to_nat (N.shiftr x 8) = N.to_nat x / 256.
+Proof.
+  intro x.
+  rewrite N.shiftr_div_pow2.
+  rewrite N2Nat.inj_div.
+  rewrite N2Nat.inj_pow.
+  change (N.to_nat x / 2 ^ 8 = N.to_nat x / 256).
+  reflexivity.
+Qed.
+
+Lemma nat_mod_base256_decomp :
+  forall w n,
+    w mod 256 + (w / 256 mod 256 ^ n) * 256 =
+    w mod (256 * 256 ^ n).
+Proof.
+  intros w n.
+  set (M := 256 ^ n).
+  assert (HMpos : 0 < M).
+  { subst M. apply Nat.pow_nonzero. lia. }
+  set (q := w / 256).
+  set (r := w mod 256).
+  assert (Hq : w = 256 * q + r).
+  { subst q r. symmetry. apply Nat.div_mod. lia. }
+  rewrite Hq.
+  set (Q := q / M).
+  assert (Hq2 : q = M * Q + q mod M).
+  { subst Q. symmetry. apply Nat.div_mod. lia. }
+  rewrite Hq2.
+  replace (256 * (M * Q + q mod M) + r)
+    with ((r + (q mod M) * 256) + Q * (256 * M)) by nia.
+  rewrite (Nat.mod_add (r + (q mod M) * 256) Q (256 * M)) by lia.
+  apply Nat.mod_small.
+  assert (Hr : r < 256) by (subst r; apply Nat.mod_upper_bound; lia).
+  assert (Hqm : q mod M < M) by (apply Nat.mod_upper_bound; lia).
+  nia.
+Qed.
+
+Lemma pow2_8_mul :
+  forall n,
+    2 ^ (8 * n) = 256 ^ n.
+Proof.
+  intro n.
+  change (2 ^ (8 * n) = (2 ^ 8) ^ n).
+  first [rewrite Nat.pow_mul_r | rewrite <- Nat.pow_mul_r].
+  reflexivity.
+Qed.
+
+Lemma to_nat_unpack_pack_aux :
+  forall n w,
+    N.to_nat (unpack_word_le (pack_word_le_aux n w)) =
+    N.to_nat w mod 256 ^ n.
+Proof.
+  induction n as [|n IH]; intro w.
+  - cbn. symmetry. apply Nat.mod_1_r.
+  - cbn [pack_word_le_aux unpack_word_le].
+    rewrite N_land_255_land_255.
+    rewrite N2Nat.inj_add.
+    rewrite N_land_255_to_nat.
+    rewrite to_nat_shiftl_8.
+    rewrite IH.
+    rewrite to_nat_shiftr_8.
+    assert (Hpow : 256 ^ S n = 256 * 256 ^ n).
+    { cbn [Nat.pow]. first [reflexivity | rewrite Nat.mul_comm; reflexivity]. }
+    rewrite Hpow.
+    apply nat_mod_base256_decomp.
+Qed.
+
+Lemma unpack_pack_word_le :
+  forall w,
+    unpack_word_le (pack_word_le w) = N.land w (N.ones 64).
+Proof.
+  intro w.
+  apply N2Nat.inj.
+  unfold pack_word_le.
+  rewrite to_nat_unpack_pack_aux.
+  rewrite N.land_ones.
+  rewrite N2Nat.inj_mod.
+  rewrite N2Nat.inj_pow.
+  rewrite <- pow2_8_mul.
+  cbn [N.to_nat].
+  reflexivity.
+Qed.
+
+(** ** Flattened byte image *)
+
+Definition flat_bytes (ws : list N) : list N :=
+  concat (map pack_word_le ws).
+
+Lemma flat_bytes_length :
+  forall ws,
+    length (flat_bytes ws) = 8 * length ws.
+Proof.
+  intro ws. unfold flat_bytes.
+  induction ws as [|w rest IH].
+  - reflexivity.
+  - simpl. rewrite app_length, pack_word_le_length, IH.
+    simpl. lia.
+Qed.
+
+Print Assumptions flat_getN_mem_getN.
+Print Assumptions flat_wordsN_mem_setN.
+Print Assumptions host_flat_mem_getN.
+Print Assumptions host_flat_mem_setN.
+Print Assumptions unpack_pack_word_le.
+Print Assumptions flat_bytes_length.
