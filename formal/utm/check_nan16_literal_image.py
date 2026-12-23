@@ -47,6 +47,7 @@ COQ_BUILDER = ROOT / "formal/utm/MinskyNaN16LiteralImageN.v"
 COQ_UNIFIED = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedN.v"
 COQ_FLAT = ROOT / "formal/utm/MinskyNaN16LiteralFlatMemory.v"
 COQ_X86 = ROOT / "formal/utm/MinskyNaN16LiteralX86.v"
+COQ_X86_REFINE = ROOT / "formal/utm/MinskyNaN16LiteralX86Refine.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -469,6 +470,32 @@ def main() -> int:
                 "Theorem x86_sub32_matches_lp_sub",
                 "Theorem x86_cmp32_matches_lp_cmp",
                 "Theorem x86_jcc_matches_lp_jmp",
+            )
+        ),
+    )
+    try:
+        x86_refine_text = COQ_X86_REFINE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 refinement file present", False, str(exc))
+        x86_refine_text = ""
+    checker.check(
+        "Coq x86 refinement declarations",
+        all(
+            marker in x86_refine_text
+            for marker in (
+                "Record x86_repN",
+                "Definition x86_exec_core",
+                "Theorem x86_repN_MOVI",
+                "Theorem x86_repN_CMP",
+                "Theorem x86_repN_JMP",
+                "Theorem x86_repN_ADD",
+                "Theorem x86_repN_SUB",
+                "Theorem x86_repN_SHL",
+                "Theorem x86_repN_SHR",
+                "Theorem x86_repN_CALL",
+                "Theorem x86_repN_RET",
+                "Theorem x86_repN_RETP",
+                "Theorem x86_repN_HALT",
             )
         ),
     )
