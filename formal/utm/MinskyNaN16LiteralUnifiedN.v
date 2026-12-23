@@ -432,7 +432,7 @@ Proof.
   { unfold embed_config. cbn [a_state].
     rewrite always_right_native_init_state. lia. }
   assert (Hhead32 : 128 < 2 ^ 32).
-  { apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
+  { apply Nat.lt_le_trans with 256; [lia|exact le_256_two32]. }
   split; [apply literal_vm_of_imageN_mem_100; exact Hst|].
   split; [apply literal_vm_of_imageN_mem_101; exact Hhead32|].
   split; [apply literal_vm_of_imageN_mem_102|].
