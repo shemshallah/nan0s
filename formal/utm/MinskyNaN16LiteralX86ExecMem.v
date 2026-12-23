@@ -41,7 +41,9 @@ Proof.
     (N.to_nat (N.of_nat a) * 2 ^ N.to_nat 2) =
     N.to_nat (N.of_nat (0x60000 + 4 * a))).
   rewrite !Nat2N.id.
-  cbn [Nat.pow]. nia.
+  cbn [Nat.pow].
+  rewrite Nat.mul_comm.
+  reflexivity.
 Qed.
 
 Lemma x64_data_addr_inj :
