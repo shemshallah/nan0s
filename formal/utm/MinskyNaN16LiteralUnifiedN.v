@@ -147,20 +147,6 @@ Definition image_of_source (rows : list WideSourceRow) (c0 : LeftInfiniteConfig)
     (Kw tn : nat) : list N :=
   image_of_tape (tape_cells_of rows c0 Kw tn).
 
-Lemma literal_vm_of_imageN_mem_read_source :
-  forall rows c0 Kw tn n head a,
-    a < image_len_of tn ->
-    a <> 100 -> a <> 101 -> a <> 102 -> a <> 103 ->
-    vm_mem
-      (literal_vm_of_imageN tn
-        (embed_config (lic_native_init rows c0 Kw) 0) Kw n head) a =
-    payload_word (nth a (image_of_source rows c0 Kw tn) 0%N).
-Proof.
-  intros rows c0 Kw tn n head a Ha H100 H101 H102 H103.
-  unfold image_of_source, tape_cells_of.
-  apply literal_vm_of_imageN_mem_read; assumption.
-Qed.
-
 Lemma literal_vm_of_imageN_mem_read :
   forall tn c K n head a,
     a < image_len_of tn ->
@@ -175,6 +161,20 @@ Proof.
     payload_word (nth a (image_of_tape (window_tapeN tn c K)) 0%N)).
   rewrite (image_loop_memN_read_image tn c K head a Ha H100 H101 H102 H103).
   reflexivity.
+Qed.
+
+Lemma literal_vm_of_imageN_mem_read_source :
+  forall rows c0 Kw tn n head a,
+    a < image_len_of tn ->
+    a <> 100 -> a <> 101 -> a <> 102 -> a <> 103 ->
+    vm_mem
+      (literal_vm_of_imageN tn
+        (embed_config (lic_native_init rows c0 Kw) 0) Kw n head) a =
+    payload_word (nth a (image_of_source rows c0 Kw tn) 0%N).
+Proof.
+  intros rows c0 Kw tn n head a Ha H100 H101 H102 H103.
+  unfold image_of_source, tape_cells_of.
+  apply literal_vm_of_imageN_mem_read; assumption.
 Qed.
 
 Lemma literal_vm_of_imageN_mem_100 :
@@ -503,12 +503,14 @@ Qed.
 
 Print Assumptions image_loop_memN_eq.
 Print Assumptions literal_vm_of_imageN_eq.
+Print Assumptions literal_vm_of_imageN_mem_read_source.
 Print Assumptions lp_loop_initN_mem_read_image.
 Print Assumptions literal_vm_of_imageN_mem_read.
 Print Assumptions literal_vm_of_imageN_mem_100.
 Print Assumptions literal_vm_of_imageN_mem_101.
 Print Assumptions literal_vm_of_imageN_mem_102.
 Print Assumptions literal_vm_of_imageN_mem_103.
+Print Assumptions nan0s_unified_image_canonical_universalityN.
 Print Assumptions nan0s_unified_image_universality_head_boundsN.
 Print Assumptions nan0s_unified_image_universality_wander_uncondN.
 Print Assumptions always_right_ok_runN_512_526.
