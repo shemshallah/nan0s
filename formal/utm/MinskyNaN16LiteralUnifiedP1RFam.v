@@ -109,7 +109,7 @@ Proof.
   induction d as [|d IH]; intros h R c Heq Hrel.
   - assert (h = R) by lia. subst R.
     cbn [left_infinite_run].
-    apply p1r_rel_step_end. exact Hrel.
+    apply (p1r_rel_step_end h c). exact Hrel.
   - assert (Hlt : h < R) by lia.
     cbn [left_infinite_run].
     eapply IH with (h := S h) (R := R).
