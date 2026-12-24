@@ -43,11 +43,11 @@ Lemma x64_data_addr_inj :
     x64_data_addr a = x64_data_addr b -> a = b.
 Proof.
   intros a b H. unfold x64_data_addr in H.
-  apply f_equal N.to_nat in H.
-  rewrite N2Nat.inj_add, N2Nat.inj_mul in H.
-  rewrite Nat2N.id in H.
+  assert (Hn := f_equal N.to_nat H).
+  rewrite N2Nat.inj_add, N2Nat.inj_mul in Hn.
+  rewrite Nat2N.id in Hn.
   change (N.to_nat 0x60000 + 4 * a =
-          N.to_nat 0x60000 + 4 * b) in H.
+          N.to_nat 0x60000 + 4 * b) in Hn.
   lia.
 Qed.
 
@@ -71,18 +71,18 @@ Lemma x64_slot_neq_data :
 Proof.
   intros d a Hd H.
   unfold x64_slot, x64_data_addr in H.
-  apply f_equal N.to_nat in H.
-  rewrite N2Nat.inj_add, N2Nat.inj_mul in H.
-  rewrite Nat2N.id in H.
+  assert (Hn := f_equal N.to_nat H).
+  rewrite N2Nat.inj_add, N2Nat.inj_mul in Hn.
+  rewrite Nat2N.id in Hn.
   change (N.to_nat 0x50000 + 4 * d =
-          N.to_nat 0x60000 + 4 * a) in H.
+          N.to_nat 0x60000 + 4 * a) in Hn.
   assert (Hd4 : 4 * d < 64) by lia.
   assert (Hlt : N.to_nat 0x50000 + 4 * d <
                 N.to_nat 0x50000 + 64).
   { apply Nat.add_lt_mono_l. exact Hd4. }
   assert (Hlt2 : N.to_nat 0x50000 + 4 * d < N.to_nat 0x60000)
     by (eapply Nat.lt_trans; [exact Hlt|exact x64_base_gap_nat]).
-  rewrite H in Hlt2.
+  rewrite Hn in Hlt2.
   assert (Hle : N.to_nat 0x60000 <= N.to_nat 0x60000 + 4 * a).
   { replace (N.to_nat 0x60000 + 4 * a)
       with (4 * a + N.to_nat 0x60000) by apply Nat.add_comm.

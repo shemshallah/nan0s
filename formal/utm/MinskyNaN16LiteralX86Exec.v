@@ -60,11 +60,11 @@ Lemma x64_slot_inj :
     x64_slot i = x64_slot j -> i = j.
 Proof.
   intros i j H. unfold x64_slot in H.
-  apply f_equal N.to_nat in H.
-  rewrite N2Nat.inj_add, N2Nat.inj_mul in H.
-  rewrite Nat2N.id in H.
+  assert (Hn := f_equal N.to_nat H).
+  rewrite N2Nat.inj_add, N2Nat.inj_mul in Hn.
+  rewrite Nat2N.id in Hn.
   change (N.to_nat 0x50000 + 4 * i =
-          N.to_nat 0x50000 + 4 * j) in H.
+          N.to_nat 0x50000 + 4 * j) in Hn.
   lia.
 Qed.
 
