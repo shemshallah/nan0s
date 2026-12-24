@@ -716,27 +716,27 @@ Proof.
   destruct ins as [a b | p t | d a imm | d a imm | d a b | d a b
                  | d a imm | d a imm | d imm | tbl d a b | d | t | | p |].
   - apply (x64_hwr_step_rel_nonctl prog bytes st (pCMP a b)).
-    all: try assumption. cbn [x64_nonctlP]. exact I.
+    all: assumption.
   - apply (x64_hwr_step_rel_pjmp prog bytes st p t).
     all: assumption.
   - apply (x64_hwr_step_rel_nonctl prog bytes st (pSHL d a imm)).
-    all: try assumption. cbn [x64_nonctlP]. exact I.
+    all: assumption.
   - apply (x64_hwr_step_rel_nonctl prog bytes st (pSHR d a imm)).
-    all: try assumption. cbn [x64_nonctlP]. exact I.
+    all: assumption.
   - apply (x64_hwr_step_rel_nonctl prog bytes st (pADD d a b)).
-    all: try assumption. cbn [x64_nonctlP]. exact I.
+    all: assumption.
   - apply (x64_hwr_step_rel_nonctl prog bytes st (pSUB d a b)).
-    all: try assumption. cbn [x64_nonctlP]. exact I.
+    all: assumption.
   - apply (x64_hwr_step_rel_nonctl prog bytes st (pLD d a imm)).
-    all: try assumption. cbn [x64_nonctlP]. exact I.
+    all: assumption.
   - apply (x64_hwr_step_rel_nonctl prog bytes st (pST d a imm)).
-    all: try assumption. cbn [x64_nonctlP]. exact I.
+    all: assumption.
   - apply (x64_hwr_step_rel_nonctl prog bytes st (pMOVI d imm)).
-    all: try assumption. cbn [x64_nonctlP]. exact I.
+    all: assumption.
   - apply (x64_hwr_step_rel_nonctl prog bytes st (pBOOL tbl d a b)).
-    all: try assumption. cbn [x64_nonctlP]. exact I.
+    all: assumption.
   - apply (x64_hwr_step_rel_nonctl prog bytes st (pPUTC d)).
-    all: try assumption. cbn [x64_nonctlP]. exact I.
+    all: assumption.
   - apply (x64_hwr_step_rel_pcall prog bytes st t).
     all: assumption.
   - apply x64_hwr_step_rel_pret.
