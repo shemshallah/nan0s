@@ -144,7 +144,7 @@ Proof.
   split; [reflexivity|].
   split; [reflexivity|].
   split; [reflexivity|].
-  intros z Hz. pose proof (Nat2Z.is_nonneg z); reflexivity.
+  intros z Hz. reflexivity.
 Qed.
 
 Lemma p1w_R_run_halted :
