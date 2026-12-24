@@ -67,6 +67,8 @@ COQ_UNIFIED_P1R3 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R3.v"
 COQ_UNIFIED_P1RFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1RFam.v"
 COQ_UNIFIED_P1FFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1FFam.v"
 COQ_UNIFIED_P1L = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1L.v"
+COQ_UNIFIED_P1RF = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1RF.v"
+COQ_UNIFIED_P1W = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1W.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -1260,6 +1262,26 @@ def main() -> int:
                 "Lemma hw_jcc_fallthrough_spec",
                 "Lemma hw_loop_final_spec",
                 "Lemma hw_mem_final_spec",
+            )
+        ),
+    )
+    try:
+        p1rf_text = COQ_UNIFIED_P1RF.read_text()
+    except OSError as exc:
+        checker.check("Coq p1rf right-move lookup-failure file present", False, str(exc))
+        p1rf_text = ""
+    checker.check(
+        "Coq p1rf right-move lookup-failure declarations",
+        all(
+            marker in p1rf_text
+            for marker in (
+                "Definition p1rf_start_R",
+                "Lemma p1rf_R_step_halted",
+                "Theorem p1rf_R_eventually_halts",
+                "Theorem lic_small_window_halting_p1rf",
+                "Theorem lic_head_window_halting_p1rf",
+                "Theorem p1rf_image_halting",
+                "Theorem p1rf_head_window_image_halting",
             )
         ),
     )
