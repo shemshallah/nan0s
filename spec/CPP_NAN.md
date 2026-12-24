@@ -1352,6 +1352,40 @@ order for the rest of the P1 C++17 track.
   constructor, and conversion-sequence ranking beyond the selected-parameter
   cast remains.
 
+- **Pointer conversion operators in built-in operators**
+  (`tools/ncc_cpp_ptrconv_gate.sh`): `px_op_convert_class` now scans declared
+  conversion-operator result types in `NCC_CVRES` after the built-in scalar
+  operator probe, accepting pointer results (value `operator T*()` and
+  reference `operator T*&()`).  Scalar conversion results keep precedence
+  when both categories are declared (so existing scalar operator behavior
+  such as `p + 1` remains), explicit operators are skipped in implicit
+  contexts, and distinct implicit pointer results report `!C0061`.
+  `px_op_convert_class_ptr` provides a pointer-only probe for contexts that
+  require a built-in pointer operand: unary `*` falls back from member
+  `operator*()` to pointer conversion; class subscripting with no viable
+  member `operator[]` restores the token, saves the index category and
+  stashes the index, converts the receiver to a pointer, reloads the index
+  preserving its category, and reuses the pair-aware `BIN_ADD` binary path to
+  produce a far lvalue of the pointee type.  `p_binop` requests the
+  pointer-only conversion when the other operand is already a pointer and
+  falls back to generic conversion when no pointer operator applies,
+  preserving scalar index conversions and supporting pointer arithmetic on
+  either side, difference, comparisons, dereference and subscript read/write.
+  Covers reference-returning pointer conversions, inherited and
+  multiple-inheritance conversion operators, temporaries, globals, class
+  index conversion and double/void/base pointers; native x86-64 too.  No new
+  scratch fields are added (existing `W_OP_*`, `W_IDXPTR`/`W_IDXTYPE` and
+  frame slots are reused).  Negatives check `!C0045` for explicit-only,
+  missing or scalar-only pointer operands, `!C0058` for private pointer
+  operators, `!C0061` for ambiguous pointer result operators and `!C0044` for
+  explicit-only dereference.  Limits: pointer conversion operators do not
+  enable `->` member access (C++ requires a member `operator->`); built-in
+  compound pointer assignment/`++`/`--` on converted prvalue pointers are not
+  provided; and `nullptr_t` remains an integer-like enum constant, so a class
+  declaring both scalar and pointer conversion operators keeps the existing
+  scalar-conversion preference in integer/null comparisons unless the other
+  operand is a pointer.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

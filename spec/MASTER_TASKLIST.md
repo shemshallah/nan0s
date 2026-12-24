@@ -2801,6 +2801,31 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       narrowing diagnostics, no functional-brace casts, bitwise base slicing
       (no copy-ctor run), conversion-sequence ranking unchanged; gated by
       `ncc_cpp_ctorargs_gate` (native x86-64 positive + 7 negatives).
+- [x] C++ pointer conversion operators in built-in operators:
+      `px_op_convert_class` probes declared pointer results from `NCC_CVRES`
+      (value `operator T*()` and reference `operator T*&()`) after scalar
+      candidates; scalar results keep precedence when both categories exist,
+      explicit operators are skipped, distinct implicit pointer results
+      report `!C0061`; `px_op_convert_class_ptr` drives pointer-required
+      contexts: unary `*` falls back from member `operator*()` to pointer
+      conversion, and class subscripting with no viable member `operator[]`
+      restores the token, saves index category/temp, converts receiver to
+      pointer, reloads index and reuses pair-aware `BIN_ADD` for far lvalue
+      subscripting. `p_binop` requests pointer-only conversion when the other
+      operand is already a pointer and falls back to generic conversion if
+      none exists, preserving scalar index conversions and supporting pointer
+      arithmetic on either side, dereference, subscript read/write,
+      difference, comparisons, reference-returning/inherited/multiple-base
+      conversion operators, temporaries/globals and class indices; no new
+      scratch words; 8 negatives cover `!C0045` explicit-only/missing/
+      scalar-only pointer operands, `!C0058` private pointer operators,
+      `!C0061` ambiguous pointer results and `!C0044` explicit-only
+      dereference; limits: no `->` via pointer conversion, no built-in
+      compound pointer assignment/`++`/`--` on prvalue pointers, and
+      `nullptr_t` remains an integer-like enum so mixed scalar+pointer classes
+      keep scalar preference in integer/null comparisons unless the other
+      operand is a pointer; gated by `ncc_cpp_ptrconv_gate` (native x86-64
+      positive + 8 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

@@ -1,0 +1,11 @@
+.org 0
+JMP @main
+.include "../lib/ncc.nas"
+main:
+MOVI r13,1
+LA r1,@c_src
+CALL @ncc_compile
+CALL @ncc_run
+HALT
+c_src:
+.str "extern \"C\" int printf(const char*,...);\n\nstruct Ptr {\n  int *p;\n  Ptr(int *q):p(q){}\n  operator int*(){ return p; }\n};\nstruct RefPtr {\n  int *p;\n  RefPtr(int *q):p(q){}\n  operator int*&(){ return p; }\n};\nstruct Both {\n  int *p;\n  Both(int *q):p(q){}\n  operator int*(){ return p; }\n  operator int(){ return 5; }\n};\nstruct BothZero {\n  int *p;\n  BothZero(int *q):p(q){}\n  operator int*(){ return p; }\n  operator int(){ return 0; }\n};\nstruct InhB {\n  int *p;\n  InhB(int *q):p(q){}\n  operator int*(){ return p; }\n};\nstruct InhD : InhB { InhD(int *q):InhB(q){} };\nstruct VoidP {\n  void *p;\n  VoidP(void *q):p(q){}\n  operator void*(){ return p; }\n};\nstruct Idx {\n  int i;\n  Idx(int x):i(x){}\n  operator int(){ return i; }\n};\nstruct PD {\n  double *p;\n  PD(double *q):p(q){}\n  operator double*(){ return p; }\n};\nstruct X { int a; X():a(1){} };\nstruct B { int b; B():b(2){} };\nstruct D : X, B { D():X(),B(){} operator B*(){ return (B*)this; } };\n\nint garr[2] = {7,8};\nPtr gp(garr);\n\nint main(){\n  int a[3] = {10,20,30};\n  Ptr p(a);\n  int *q = p + 1;\n  printf(\"arith %d %d %d %d\\n\", *q, *(p+1), *(1+p), p[2]);\n  printf(\"cmp %d %d %d %d %d %d\\n\", p == a, a == p, p != a + 2, p < a + 2, a < p + 1, p == 0);\n  printf(\"diff %d %d\\n\", (int)(p - (a + 2)), (int)((a + 2) - p));\n  *p = 11; *(p + 2) = 33; p[1] = 22;\n  printf(\"mut %d %d %d %d\\n\", a[0], a[1], a[2], *p);\n  p[0] = 12; *(p + 1) = 23;\n  printf(\"mut2 %d %d\\n\", a[0], a[1]);\n  RefPtr r(a);\n  printf(\"ref %d %d %d\\n\", *(r + 1), r[2], *r);\n  Both b(a);\n  printf(\"both %d %d %d %d %d\\n\", b + 1, b == a, a == b, *b, b[1]);\n  BothZero z(a);\n  printf(\"zero %d %d\\n\", z == 0, z == a);\n  InhD d(a);\n  printf(\"inh %d %d %d\\n\", *(d + 1), d[2], a == d);\n  VoidP vp((void*)a);\n  printf(\"void %d %d\\n\", vp == (void*)a, vp != (void*)0);\n  int *tp = Ptr(a) + 1;\n  printf(\"temp %d %d %d\\n\", *tp, Ptr(a)[2], *Ptr(a));\n  printf(\"glob %d %d\\n\", *(gp + 1), gp[0]);\n  printf(\"idx %d\\n\", p[Idx(2)]);\n  double da[2] = {1.5,2.5}; PD pd(da);\n  printf(\"dbl %.1f\\n\", *(pd + 1));\n  D obj; B *bp = obj;\n  printf(\"base %d %d\\n\", bp->b, obj == bp);\n  return 0;\n}\n"

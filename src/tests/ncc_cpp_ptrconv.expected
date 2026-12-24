@@ -1,0 +1,15 @@
+arith 20 20 20 30
+cmp 1 1 1 1 1 0
+diff -2 2
+mut 11 22 33 11
+mut2 12 23
+ref 23 33 12
+both 6 1 1 12 23
+zero 1 1
+inh 23 33 1
+void 1 1
+temp 23 33 12
+glob 8 7
+idx 33
+dbl 2.5
+base 2 1

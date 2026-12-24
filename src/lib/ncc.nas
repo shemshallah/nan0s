@@ -17061,10 +17061,72 @@ CALL @p_set_call_result
 MOVI r1,1
 JMP @pxf_ic_d
 pxf_ic_bad:
+; restore token after ']' before trying the pointer-conversion subscript path
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+; no viable member operator[]: fall back to a pointer conversion operator
+; (built-in pointer subscripting); save index category and stash the parsed
+; index value
+LD r1,r0,#W_LVAL
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-7
+LD r1,r3,0
+CALL @op_stash_value
+ADDI r3,r14,-5
+ST r1,r3,0
+; restore receiver class value state and convert it to a pointer
+ADDI r3,r14,-8
+LD r1,r3,0
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+ADDI r3,r14,-6
+LD r1,r3,0
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+CALL @px_op_convert_class_ptr
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pxf_ic_fail
+LD r1,r0,#W_ETYPE
+ADDI r3,r14,-2
+ST r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-4
+ST r1,r3,0
+; reload index, then emit pointer + index via the pair-aware binary path
+ADDI r3,r14,-7
+LD r1,r3,0
+ADDI r3,r14,-5
+LD r2,r3,0
+CALL @op_reload_value
+ADDI r3,r14,-7
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+MOVI r1,#BIN_ADD
+ADDI r3,r14,-2
+LD r2,r3,0
+ADDI r3,r14,-7
+LD r3,r3,0
+MOVI r4,0
+CALL @p_binop
+ADDI r3,r14,-4
+LD r1,r3,0
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,2
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_RVAL
+JMP @pxf_ic_d
+pxf_ic_fail:
 MOVI r1,69
 CALL @p_err
 pxf_ic_d:
@@ -28462,6 +28524,14 @@ MOVI r1,#BIN_MUL
 CALL @try_overload_unop
 CMP r1,r0
 JMP[NE] @pu_done
+; class operand without member operator*(): try a pointer conversion operator
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pu_deref_no_cls_conv
+CALL @px_op_convert_class_ptr
+pu_deref_no_cls_conv:
 LD r1,r0,#W_ETYPE
 CALL @ty_is_funcptr
 CMP r1,r0
@@ -29069,10 +29139,11 @@ LD r15,r14,0
 RET
 
 ; px_op_convert_class: after p_emit_rv, if the operand is a class lvalue
-; with implicit conversion operators to builtin scalar types, emit the
-; conversion when exactly one such operator exists; multiple distinct
-; implicit scalar conversion operators are ambiguous for C++ built-in
-; operators and report !C0061.  Parser token is saved/restored.
+; with implicit conversion operators to builtin scalar or pointer types,
+; emit the conversion when exactly one such operator exists; scalar
+; conversion operators take precedence when both categories are declared.
+; Multiple distinct implicit conversion operators are ambiguous for C++
+; built-in operators and report !C0061.  Parser token is saved/restored.
 px_op_convert_class:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -29096,7 +29167,7 @@ pocc_l:
 LD r1,r0,#W_OP_I
 MOVI r2,15
 CMPS r1,r2
-JMP[GE] @pocc_scan_done
+JMP[GE] @pocc_scalar_done
 ; value-returning operator<T>
 LD r1,r0,#W_OP_I
 CALL @conv_tok_set
@@ -29138,6 +29209,69 @@ LD r1,r0,#W_OP_I
 ADD r1,r1,r13
 ST r1,r0,#W_OP_I
 JMP @pocc_l
+pocc_scalar_done:
+; only fall back to declared pointer conversion operators when no scalar
+; conversion candidate (or scalar ambiguity) was found
+LD r1,r0,#W_OP_BTY
+CMP r1,r0
+JMP[NE] @pocc_scan_done
+LD r1,r0,#W_OP_AMB
+CMP r1,r0
+JMP[NE] @pocc_scan_done
+pocc_ptr_scan:
+ST r0,r0,#W_OP_I
+pocc_ptr_l:
+LD r1,r0,#W_OP_I
+LD r2,r0,#W_CVRES_N
+CMPS r1,r2
+JMP[GE] @pocc_scan_done
+LA r3,#NCC_CVRES
+ADD r3,r3,r1
+LD r1,r3,0
+ST r1,r0,#W_OP_TY
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pocc_ptr_next
+; value-returning pointer operator<T*>
+LD r1,r0,#W_OP_TY
+CALL @conv_tok_set
+LD r1,r0,#W_OP_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @pocc_ptr_ref
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @pocc_ptr_ref
+CALL @pocc_take_cand
+pocc_ptr_ref:
+; reference-returning operator<T*&>
+LD r1,r0,#W_OP_TY
+CALL @ty_ref
+ST r1,r0,#W_OP_TY
+LD r1,r0,#W_OP_TY
+CALL @conv_tok_set
+LD r1,r0,#W_OP_SRC
+CALL @mt_lookup
+CMP r1,r0
+JMP[EQ] @pocc_ptr_next
+LD r1,r0,#W_MT_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x02000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @pocc_ptr_next
+CALL @pocc_take_cand
+pocc_ptr_next:
+LD r1,r0,#W_OP_I
+ADD r1,r1,r13
+ST r1,r0,#W_OP_I
+JMP @pocc_ptr_l
 pocc_scan_done:
 LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
@@ -29162,6 +29296,27 @@ pocc_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
+
+; px_op_convert_class_ptr: pointer-only variant for contexts that require a
+; built-in pointer operand (unary *, subscripting, or a binary operator with
+; a pointer on the other side) even when scalar conversion operators coexist.
+px_op_convert_class_ptr:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pocc_d
+LD r1,r0,#W_LTYPE
+ST r1,r0,#W_OP_SRC
+LA r1,#NCC_OPQSAVE
+LA r2,#W_TKA
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+ST r0,r0,#W_OP_BTY
+ST r0,r0,#W_OP_AMB
+JMP @pocc_ptr_scan
 
 ; pocc_take_cand: record W_OP_TY as the sole scalar conversion target, or
 ; flag ambiguity if a distinct implicit conversion operator was already seen.
@@ -31178,7 +31333,22 @@ ST r1,r0,#W_ETYPE
 LD r1,r0,#W_PB_RLVAL
 ST r1,r0,#W_LVAL
 ST r0,r0,#W_LBIT
+; pointer conversion target when the other operand is already a pointer
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pb_conv_right_generic
+CALL @px_op_convert_class_ptr
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pb_conv_right_after
+pb_conv_right_generic:
 CALL @px_op_convert_class
+pb_conv_right_after:
 LD r1,r0,#W_ETYPE
 ADDI r3,r14,-1
 ST r1,r3,0
@@ -31213,7 +31383,22 @@ ST r1,r0,#W_ETYPE
 LD r1,r0,#W_PB_LLVAL
 ST r1,r0,#W_LVAL
 ST r0,r0,#W_LBIT
+; pointer conversion target when the (already converted) right type is ptr
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pb_conv_left_generic
+CALL @px_op_convert_class_ptr
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pb_conv_left_after
+pb_conv_left_generic:
 CALL @px_op_convert_class
+pb_conv_left_after:
 LD r1,r0,#W_ETYPE
 ADDI r3,r14,-2
 ST r1,r3,0
