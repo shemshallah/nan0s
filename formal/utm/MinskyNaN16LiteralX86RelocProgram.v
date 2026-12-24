@@ -79,8 +79,9 @@ Proof.
     cbn [x64_reloc_block x64_block x64_jmp_block x64_encode_program
          map concat x64_encode List.length];
     try (destruct p;
-         cbn [x64_jmp_block x64_encode x64_cc_of_preg
-              x64_cc_not_of_preg List.length];
+         cbn [x64_reloc_block x64_block x64_jmp_block x64_encode_program
+              map concat x64_encode x64_cc_of_preg x64_cc_not_of_preg
+              List.length];
          rewrite !le32_length; reflexivity);
     try (rewrite !le32_length; reflexivity).
 Qed.
