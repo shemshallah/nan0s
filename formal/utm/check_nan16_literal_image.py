@@ -63,6 +63,7 @@ COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
 COQ_UNIFIED_P1F = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1F.v"
+COQ_UNIFIED_P1R3 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R3.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -1053,6 +1054,25 @@ def main() -> int:
                 "Fixpoint x64_byte_run_trace",
                 "Theorem x64_byte_run_trace_of_prog",
                 "Theorem fixture_x64_driver_run_with_byte_fetch",
+            )
+        ),
+    )
+    try:
+        p1r3_text = COQ_UNIFIED_P1R3.read_text()
+    except OSError as exc:
+        checker.check("Coq p1r3 boundary-distance class file present", False, str(exc))
+        p1r3_text = ""
+    checker.check(
+        "Coq p1r3 boundary-distance class declarations",
+        all(
+            marker in p1r3_text
+            for marker in (
+                "Definition p1r3_start",
+                "Lemma p1r3_native_halted",
+                "Theorem lic_small_window_halting_p1r3",
+                "Theorem lic_head_window_halting_p1r3",
+                "Theorem p1r3_image_halting",
+                "Theorem p1r3_head_window_image_halting",
             )
         ),
     )
