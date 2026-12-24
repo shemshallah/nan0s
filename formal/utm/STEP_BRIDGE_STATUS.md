@@ -2070,7 +2070,12 @@ boundary start `p1r3_start` on `p1r_rows`, is certified in
 boundary `R`: `p1r_fam_start R` on `p1r_rows` satisfies
 `p1r_R_eventually_halts` (for all `R`), with clock-bound family
 theorems `lic_small_window_halting_p1r_family` and
-`lic_head_window_halting_p1r_family`.  The x86 output trace
+`lic_head_window_halting_p1r_family`.  `MinskyNaN16LiteralUnifiedP1FFam.v`
+similarly proves the lookup-failure family `p1f_shift_start R` on
+`p1r_rows`: `p1f_R_eventually_halts` for every `R`, with
+`lic_small_window_halting_p1f_family` and
+`lic_head_window_halting_p1f_family` under the 32-bit clock condition.
+The x86 output trace
 refinement `x86_run_trace_refines` records the exact `PUTC` characters
 appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
 explicit fetch/address/64-bit-extra predicate `x86_run_extra` into
@@ -2260,8 +2265,13 @@ frame; the canonical VM/address halting form is already unconditional.
   `p1r_R_eventually_halts` for every boundary `R`, and
   `lic_small_window_halting_p1r_family` /
   `lic_head_window_halting_p1r_family` package the small/head-window
-  witnesses under the 32-bit clock condition.  Remaining Track D/E work
-  is wiring dynamic guest control flow (including the [pCALL]
+  witnesses under the 32-bit clock condition.
+  `MinskyNaN16LiteralUnifiedP1FFam.v` proves the parameterized
+  lookup-failure family `p1f_shift_start R`: `p1f_R_eventually_halts`
+  for every boundary `R`, and the small/head-window family theorems
+  `lic_small_window_halting_p1f_family` /
+  `lic_head_window_halting_p1f_family`.  Remaining Track D/E work is
+  wiring dynamic guest control flow (including the [pCALL]
   return-address write) into the instruction-pointer loop and further
   concrete source classes with a head-window or small-window halting
   witness.
