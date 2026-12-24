@@ -102,8 +102,8 @@ Proof.
         apply x64_reloc_block_bytes_length. }
       rewrite Hlen. reflexivity.
   - split; [| split; [| exact Hss]].
-    + rewrite Hse. reflexivity.
-    + rewrite Hsh. exact Hhalt.
+    + exact Hse.
+    + exact Hsh.
 Qed.
 
 Lemma x64_reloc_pjmp_step :
