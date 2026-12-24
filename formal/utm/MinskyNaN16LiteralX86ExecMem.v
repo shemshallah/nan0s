@@ -38,6 +38,9 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma N_to_nat_64 : N.to_nat 64%N = 64%nat.
+Proof. vm_compute. reflexivity. Qed.
+
 Lemma x64_data_addr_inj :
   forall a b,
     x64_data_addr a = x64_data_addr b -> a = b.
@@ -45,7 +48,7 @@ Proof.
   intros a b H. unfold x64_data_addr in H.
   assert (Hn := f_equal N.to_nat H).
   rewrite N2Nat.inj_add, N2Nat.inj_mul in Hn.
-  rewrite Nat2N.id in Hn.
+  rewrite Nat2N.id, N_to_nat_4 in Hn.
   change (N.to_nat 0x60000 + 4 * a =
           N.to_nat 0x60000 + 4 * b) in Hn.
   lia.
@@ -60,7 +63,7 @@ Lemma x64_base_gap_nat :
 Proof.
   pose proof (proj1 (N2Nat.inj_lt
     (N.add 0x50000 64) 0x60000) x64_base_gapN) as H.
-  rewrite N2Nat.inj_add in H.
+  rewrite N2Nat.inj_add, N_to_nat_64 in H.
   change (N.to_nat 0x50000 + 64 < N.to_nat 0x60000) in H.
   exact H.
 Qed.
@@ -73,7 +76,7 @@ Proof.
   unfold x64_slot, x64_data_addr in H.
   assert (Hn := f_equal N.to_nat H).
   rewrite N2Nat.inj_add, N2Nat.inj_mul in Hn.
-  rewrite Nat2N.id in Hn.
+  rewrite Nat2N.id, N_to_nat_4 in Hn.
   change (N.to_nat 0x50000 + 4 * d =
           N.to_nat 0x60000 + 4 * a) in Hn.
   assert (Hd4 : 4 * d < 64) by lia.

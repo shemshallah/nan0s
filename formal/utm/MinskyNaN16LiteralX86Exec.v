@@ -55,6 +55,9 @@ Proof.
   - reflexivity.
 Qed.
 
+Lemma N_to_nat_4 : N.to_nat 4%N = 4%nat.
+Proof. vm_compute. reflexivity. Qed.
+
 Lemma x64_slot_inj :
   forall i j,
     x64_slot i = x64_slot j -> i = j.
@@ -62,7 +65,7 @@ Proof.
   intros i j H. unfold x64_slot in H.
   assert (Hn := f_equal N.to_nat H).
   rewrite N2Nat.inj_add, N2Nat.inj_mul in Hn.
-  rewrite Nat2N.id in Hn.
+  rewrite Nat2N.id, N_to_nat_4 in Hn.
   change (N.to_nat 0x50000 + 4 * i =
           N.to_nat 0x50000 + 4 * j) in Hn.
   lia.
