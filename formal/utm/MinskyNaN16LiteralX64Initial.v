@@ -41,6 +41,12 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma N_to_nat_50000 : N.to_nat 0x50000 = 0x50000.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma N_to_nat_60000 : N.to_nat 0x60000 = 0x60000.
+Proof. vm_compute. reflexivity. Qed.
+
 Lemma div4_mul :
   forall k, (4 * k) / 4 = k.
 Proof.
@@ -69,7 +75,9 @@ Proof.
   intros tn L r Hr.
   unfold x64_mem_lookup.
   rewrite N_to_nat_x64_slot.
-  assert (Hsub : 0x50000 + 4 * r - 0x50000 = 4 * r) by lia.
+  rewrite <- N_to_nat_50000.
+  assert (Hsub : N.to_nat 0x50000 + 4 * r - N.to_nat 0x50000 = 4 * r)
+    by apply Nat.add_sub.
   rewrite Hsub.
   assert (Hlt : Nat.ltb (4 * r) 64 = true).
   { apply Nat.ltb_lt. lia. }
@@ -86,15 +94,17 @@ Proof.
   intros tn L a.
   unfold x64_mem_lookup.
   rewrite N_to_nat_x64_data_addr.
-  destruct (Nat.ltb (0x60000 + 4 * a - 0x50000) 64) eqn:E.
-  { exfalso. apply Nat.ltb_lt in E. lia. }
-  assert (Hleb : Nat.leb 0x60000 (0x60000 + 4 * a) = true).
+  rewrite <- N_to_nat_50000, <- N_to_nat_60000.
+  destruct (Nat.ltb (N.to_nat 0x60000 + 4 * a - N.to_nat 0x50000) 64)
+    eqn:E.
+  { exfalso. apply Nat.ltb_lt in E.
+    pose proof x64_base_gap_nat as Hg. lia. }
+  assert (Hleb : Nat.leb (N.to_nat 0x60000)
+      (N.to_nat 0x60000 + 4 * a) = true).
   { apply Nat.leb_le. lia. }
   rewrite Hleb.
-  change (word_payload (mem_getN tn (lp_mem L)
-    ((0x60000 + 4 * a - 0x60000) / 4)) =
-    word_payload (mem_getN tn (lp_mem L) a)).
-  assert (Hsub : 0x60000 + 4 * a - 0x60000 = 4 * a) by lia.
+  assert (Hsub : N.to_nat 0x60000 + 4 * a - N.to_nat 0x60000 = 4 * a)
+    by apply Nat.add_sub.
   rewrite Hsub, div4_mul.
   reflexivity.
 Qed.
