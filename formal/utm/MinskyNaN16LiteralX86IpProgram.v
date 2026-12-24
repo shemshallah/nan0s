@@ -232,11 +232,9 @@ Proof.
   - subst bytes.
     cbn [x64_ip_dynamic_run x64_driver_run].
     destruct (f_halted s) eqn:Eh.
-    + rewrite Eh. cbn. reflexivity.
-    + rewrite Eh.
-      destruct (nth_error prog (f_pc s)) as [ins|] eqn:Hnth.
-      2: { rewrite Hnth. cbn. reflexivity. }
-      rewrite Hnth.
+    + cbn. reflexivity.
+    + destruct (nth_error prog (f_pc s)) as [ins|] eqn:Hnth.
+      2: { cbn. reflexivity. }
       rewrite (x64_flat_block_exec prog (f_pc s) ins
         (x64_block_offset prog (f_pc s)) s Hwf Hnth).
       change (ips_full (x64_ip_dynamic_run f prog (x64_program_bytes prog)
