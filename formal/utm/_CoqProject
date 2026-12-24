@@ -165,6 +165,7 @@ MinskyNaN16LiteralX86ByteControl.v
 MinskyNaN16LiteralX86HwBlock.v
 MinskyNaN16LiteralX86RelocLayout.v
 MinskyNaN16LiteralX86RelocProgram.v
+MinskyNaN16LiteralX86RelocStep.v
 MinskyNaN16LiteralX86RelocProgramDemo.v
 MinskyNaN16LiteralX86RelocDemo.v
 MinskyNaN16LiteralX86OutputDemo.v

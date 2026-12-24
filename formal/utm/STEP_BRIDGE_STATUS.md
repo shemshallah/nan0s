@@ -2369,6 +2369,18 @@ frame; the canonical VM/address halting form is already unconditional.
   lengths (`x64_reloc_block_bytes_length`,
   `x64_reloc_program_bytes_length`), with traversal retaining the full
   program context for absolute block offsets.
+  `MinskyNaN16LiteralX86RelocProgram.v` also keeps the full program
+  context during relocation traversal (`x64_reloc_instrs_from`).
+  `MinskyNaN16LiteralX86RelocStep.v` lifts the relocated encoding to
+  single-step hardware refinement: relocated jumps
+  (`x64_reloc_pjmp_step`), straight-line non-control blocks
+  (`x64_reloc_nonctl_step`), halt (`x64_reloc_phalt_step`), call
+  (`x64_reloc_pcall_step`), return (`x64_reloc_pret_step`), two-step
+  conditional-return fall-through
+  (`x64_hw_run_jcc_ret_fallthrough`), and both directions of relocated
+  `pRETP` (`x64_reloc_pretp_ft_step`, `x64_reloc_pretp_tk_step`) all
+  match the guest driver PC, execution state where applicable, halt
+  flag and hardware return stack.
   `MinskyNaN16LiteralX86RelocProgramDemo.v` converts a concrete
   countdown guest program through `x64_reloc_program_bytes` and proves
   `hw_reloc_agreement` between the 12-step guest driver and 27-step pure
@@ -2451,7 +2463,10 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86RelocLayout.v` adds byte-offset successor
   arithmetic and single-instruction hardware control steps, and
   `MinskyNaN16LiteralX86RelocProgram.v` adds the length-preserving
-  relocated control program encoding (`x64_reloc_program_bytes`), and
+  relocated control program encoding (`x64_reloc_program_bytes`),
+  `MinskyNaN16LiteralX86RelocStep.v` supplies the per-instruction
+  relocated block refinement including both conditional-return
+  directions, and
   `MinskyNaN16LiteralX86RelocProgramDemo.v` verifies it end-to-end on a
   concrete countdown program (`hw_reloc_agreement`).  Remaining Track
   D/E work is connecting the full fixture guest control flow and output

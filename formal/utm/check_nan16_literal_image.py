@@ -90,6 +90,7 @@ COQ_X86_BYTECTL = ROOT / "formal/utm/MinskyNaN16LiteralX86ByteControl.v"
 COQ_X86_HWBLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX86HwBlock.v"
 COQ_X86_RELOCLAYOUT = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocLayout.v"
 COQ_X86_RELOCPROG = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocProgram.v"
+COQ_X86_RELOCSTEP = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocStep.v"
 COQ_X86_RELOCPROGDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocProgramDemo.v"
 COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
 COQ_X86_OUTPUTDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86OutputDemo.v"
@@ -1508,6 +1509,28 @@ def main() -> int:
                 "Lemma x64_reloc_block_bytes_length",
                 "Definition x64_reloc_program_bytes",
                 "Theorem x64_reloc_program_bytes_length",
+            )
+        ),
+    )
+    try:
+        x86_relocstep_text = COQ_X86_RELOCSTEP.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 relocation-step file present", False, str(exc))
+        x86_relocstep_text = ""
+    checker.check(
+        "Coq x86 relocation-step declarations",
+        all(
+            marker in x86_relocstep_text
+            for marker in (
+                "Lemma x64_reloc_pjmp_cond",
+                "Lemma x64_reloc_pjmp_step",
+                "Lemma x64_reloc_nonctl_step",
+                "Lemma x64_reloc_phalt_step",
+                "Lemma x64_reloc_pcall_step",
+                "Lemma x64_reloc_pret_step",
+                "Lemma x64_hw_run_jcc_ret_fallthrough",
+                "Lemma x64_reloc_pretp_ft_step",
+                "Lemma x64_reloc_pretp_tk_step",
             )
         ),
     )
