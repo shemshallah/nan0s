@@ -86,7 +86,7 @@ Proof.
       rewrite Nat2Z.inj_succ in Hz.
       rewrite Ht'.
       cbn [wr_write p1w_row].
-      rewrite (source_write_at_above (lic_tape c) (lic_head c) true z).
+      rewrite (source_write_at_above (lic_tape c) (lic_head c) z true).
       * apply Hblank. rewrite Hh in *. lia.
       * rewrite Hh. lia.
 Qed.
