@@ -76,8 +76,8 @@ Proof.
   unfold x64_mem_lookup.
   rewrite N_to_nat_x64_slot.
   rewrite <- N_to_nat_50000.
-  assert (Hsub : N.to_nat 0x50000 + 4 * r - N.to_nat 0x50000 = 4 * r)
-    by apply Nat.add_sub.
+  assert (Hsub : N.to_nat 0x50000 + 4 * r - N.to_nat 0x50000 = 4 * r).
+  { rewrite Nat.add_comm. apply Nat.add_sub. }
   rewrite Hsub.
   assert (Hlt : Nat.ltb (4 * r) 64 = true).
   { apply Nat.ltb_lt. lia. }
@@ -103,8 +103,8 @@ Proof.
       (N.to_nat 0x60000 + 4 * a) = true).
   { apply Nat.leb_le. lia. }
   rewrite Hleb.
-  assert (Hsub : N.to_nat 0x60000 + 4 * a - N.to_nat 0x60000 = 4 * a)
-    by apply Nat.add_sub.
+  assert (Hsub : N.to_nat 0x60000 + 4 * a - N.to_nat 0x60000 = 4 * a).
+  { rewrite Nat.add_comm. apply Nat.add_sub. }
   rewrite Hsub, div4_mul.
   reflexivity.
 Qed.
