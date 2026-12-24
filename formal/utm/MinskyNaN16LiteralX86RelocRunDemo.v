@@ -103,6 +103,7 @@ Theorem hwr_demo_agreement :
   hw_ip (hwr_hw hwr_demo_final) =
     x64_block_offset hwr_demo_prog 3.
 Proof.
+  unfold hwr_demo_final, hwr_demo_driver_final.
   pose proof (x64_hwr_run_agreement_bool 25 hwr_demo_prog
     hwr_demo_bytes hwr_demo_init eq_refl hwr_demo_prog_wf
     hwr_demo_init_rel hwr_demo_ok_bool) as Hag.
