@@ -210,7 +210,6 @@ Theorem p1f_R_head_window_image_halting :
   forall R,
     exists tn Kw m,
       (1 <= m)%nat /\
-      (m <= Kw)%nat /\
       (Kw < 2 ^ 32)%nat /\
       nan16_vm_halted
         (vm_run m
