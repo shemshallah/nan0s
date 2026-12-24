@@ -2847,6 +2847,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       ambiguity, existing `p_init_value` class-rvalue member limits and
       nested-brace aggregate-array elements; gated by `ncc_cpp_bracecast_gate`
       (native x86-64 positive + 7 negatives).
+- [x] C++ derived-to-base by-value class slicing: generalized
+      `class_value_slice`/`ctor_arg_class_slice` validates derived target
+      relation and base accessibility via pointer `base_conv_check`, computes
+      `base_conv_offset`, adjusts one-word addresses or far pairs (then drops
+      high word), normalizes `W_LVAL=1` and sets target `W_ETYPE`/`W_LTYPE`;
+      `px_cast_stack` calls it after user conversions fail, fixing free/
+      funcptr/method calls, method arg reparse, class assignment, return
+      conversions and subscript indices; `op_class_conv_to` accepts
+      derived-to-base class operand/target pairs for by-value operator
+      parameters (kind 3 through `op_cast_arg`/`px_cast_stack`) covering
+      free/member binary/unary/compound operators and subscript indices;
+      positive covers non-zero multiple-inheritance offsets, multi-field base
+      copies, declaration/assignment/return/mixed args, function-pointer/far/
+      ref/rvalue/global calls, free/member/unary/compound ops, subscript
+      indices, protected-base conversion inside derived method, host clang++
+      parity and native x86-64; 7 negatives cover `!C0058` inaccessible
+      private/protected slicing across free/method/operator/assignment/return
+      contexts; limits: bitwise base copy (no copy/move ctor), no virtual-base
+      offset chaining, and existing member-operator typed lookup limit for
+      overloads mixing class-valued params with other overloads; gated by
+      `ncc_cpp_valslice_gate` (native x86-64 positive + 7 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

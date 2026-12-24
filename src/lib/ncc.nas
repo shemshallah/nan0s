@@ -14590,6 +14590,12 @@ LD r2,r0,#W_ETYPE
 CALL @try_conv_ctor
 CMP r1,r0
 JMP[NE] @pxc_done
+; derived-to-base by-value class slicing (accessible base subobject address)
+LD r1,r0,#W_TY_ID
+LD r2,r0,#W_ETYPE
+CALL @class_value_slice
+CMP r1,r0
+JMP[NE] @pxc_done
 LD r1,r0,#W_TY_ID
 LD r2,r0,#W_ETYPE
 CALL @base_conv_offset
@@ -29925,6 +29931,14 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @occt_tryctor
+; derived-to-base by-value/reference class conversion
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @occt_yes
 ADDI r3,r14,-2
 LD r1,r3,0
 ADDI r3,r14,-1
@@ -42762,9 +42776,12 @@ ADD r3,r3,r2
 LD r1,r3,0
 RET
 
-; ctor_arg_class_slice: r1=target class, r2=source type -> 1 after adjusting
-; the class-value address on the eval stack to the accessible base subobject
-; when source derives from target (by-value constructor argument slicing).
+; class_value_slice / ctor_arg_class_slice: r1=target class, r2=source type
+; -> 1 after adjusting the class-value address on the eval stack to the
+; accessible base subobject when source derives from target.  Far lvalue
+; address pairs are adjusted then reduced to a one-word object address;
+; result type/depth state is updated to the target class.
+class_value_slice:
 ctor_arg_class_slice:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -42827,23 +42844,38 @@ LD r1,r3,0
 ADDI r3,r14,-1
 LD r2,r3,0
 CALL @base_conv_offset
-CMP r1,r0
-JMP[EQ] @cacs_yes
 LD r2,r0,#W_LVAL
 MOVI r3,2
 CMP r2,r3
 JMP[EQ] @cacs_pair
 ; one-word object address (near lvalue or class value): add offset directly
+CMP r1,r0
+JMP[EQ] @cacs_one_norm
 ADD r2,r1,r0
 LA r1,#I_PUSH
 CALL @ir_emit
 LA r1,#I_ADD
 CALL @ir_op
+cacs_one_norm:
+MOVI r1,1
+ST r1,r0,#W_LVAL
 JMP @cacs_yes
 cacs_pair:
-; far lvalue address pair: adjust low word, high word stays for pca pop
+; far lvalue address pair: adjust low word, then drop high word so the
+; by-value class value is a one-word object address
+CMP r1,r0
+JMP[EQ] @cacs_pair_pop
 CALL @emit_pair_add_offset
+cacs_pair_pop:
+LA r1,#I_POP
+CALL @ir_op
+MOVI r1,1
+ST r1,r0,#W_LVAL
 cacs_yes:
+ADDI r3,r14,-4
+LD r1,r3,0
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
 MOVI r1,1
 JMP @cacs_d
 cacs_no:

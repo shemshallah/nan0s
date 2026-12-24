@@ -1,0 +1,17 @@
+free 80
+decl 7 10
+assign 7 10
+ret 7 10
+mix 1253
+method 480
+fp 80 36
+far 80 80
+rval 47
+global 80
+fop 81 710
+fcomp 81
+mop 82
+mcomp 82
+sub 30
+prot 69
+multi 9 9 39 49 9

@@ -1418,6 +1418,36 @@ order for the rest of the P1 C++17 track.
   initializers containing functional-cast elements remain limited to
   nested-brace form.
 
+- **Derived-to-base by-value class slicing**
+  (`tools/ncc_cpp_valslice_gate.sh`): the class subobject slicing helper is
+  generalized as `class_value_slice` (also used by constructor-argument
+  emission): for a source class deriving from the target class it verifies
+  the conversion with pointer-type `base_conv_check`, computes the base
+  subobject offset via `base_conv_offset`, adjusts one-word class object
+  addresses with `I_PUSH`/`I_ADD` and far lvalue pairs with
+  `emit_pair_add_offset` followed by dropping the high word, normalizes
+  `W_LVAL=1` and records the target type in `W_ETYPE`/`W_LTYPE`.
+  `px_cast_stack` invokes this after conversion operators/constructors fail,
+  so ordinary free/funcptr/method calls, method argument reparse, class
+  assignment, return conversions and subscript index parameters all slice
+  by-value derived arguments to the correct base subobject (including
+  non-zero multiple-inheritance offsets).  `op_class_conv_to` accepts
+  derived-to-base class operand/target pairs for by-value operator
+  parameters and returns kind 3 so existing operator emission passes them
+  through `op_cast_arg`/`px_cast_stack`; free/member binary and unary
+  operators, compound assignment and subscript indices accept derived
+  arguments and enforce base accessibility.  Positive covers multiple-base
+  offsets, multi-field base copies, declaration/assignment/return/mixed
+  arguments, function-pointer/far-lvalue/reference/rvalue/global calls,
+  free/member/unary/compound operators, subscript indices, protected base
+  conversion inside a derived method, host clang++ parity and native x86-64.
+  Negatives check `!C0058` for private/protected base slicing in
+  free/method/operator/assignment/return contexts.  Limits: slicing copies
+  the base subobject bitwise without running copy/move constructors, no
+  virtual/base-offset chaining beyond `base_conv_offset`, and member
+  operator overload sets mixing class-valued parameters with other
+  overloads remain subject to the existing typed member-lookup limitation.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank
