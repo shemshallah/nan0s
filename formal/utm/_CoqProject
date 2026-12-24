@@ -143,6 +143,7 @@ MinskyNaN16LiteralX86Exec.v
 MinskyNaN16LiteralX86ExecMem.v
 MinskyNaN16LiteralX86ExecFull.v
 MinskyNaN16LiteralX86ExecControl.v
+MinskyNaN16LiteralX86Driver.v
 MinskyNaN16LiteralExecN.v
 
 MinskyNaN16LiteralLoopControl.v

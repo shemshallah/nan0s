@@ -67,6 +67,7 @@ COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
 COQ_X86_EXEC_FULL = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecFull.v"
 COQ_X86_EXEC_CONTROL = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecControl.v"
+COQ_X86_DRIVER = ROOT / "formal/utm/MinskyNaN16LiteralX86Driver.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -928,6 +929,24 @@ def main() -> int:
                 "Definition x64_full_step_all",
                 "Definition x64_full_side_all",
                 "Theorem x64_full_step_all_refines",
+            )
+        ),
+    )
+    try:
+        x64_drv_text = COQ_X86_DRIVER.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 driver file present", False, str(exc))
+        x64_drv_text = ""
+    checker.check(
+        "Coq x86 driver declarations",
+        all(
+            marker in x64_drv_text
+            for marker in (
+                "Definition x64_step_extra",
+                "Fixpoint x64_run_extra",
+                "Lemma x64_full_side_of_LPInstrSideN",
+                "Fixpoint x64_driver_run",
+                "Theorem x64_driver_run_refines",
             )
         ),
     )
