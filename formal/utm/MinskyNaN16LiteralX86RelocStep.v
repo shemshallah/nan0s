@@ -381,7 +381,8 @@ Proof.
   assert (Hexec' : hw_exec (x64_hw_step
       (prefix ++ (x64_encode xi_ret ++ rest)) st) = hw_exec st).
   { rewrite (x64_hw_step_cons xi_ret rest prefix st Hip Hhalt I).
-    reflexivity. }
+    cbn [x64_hw_step_instr].
+    rewrite Hstack. reflexivity. }
   split.
   { rewrite Hip'. cbn [x64_full_step_all f_pc]. reflexivity. }
   split.
@@ -496,7 +497,8 @@ Proof.
       (x64_hw_step
         ((prefix ++ x64_encode (xi_jcc cc r)) ++
          (x64_encode xi_ret ++ tail)) st) Hip2 Hhalt2 I).
-    cbn [x64_hw_step_instr]. reflexivity. }
+    cbn [x64_hw_step_instr].
+    rewrite Hstack2. reflexivity. }
   destruct (x64_hw_step
       ((prefix ++ x64_encode (xi_jcc cc r)) ++
        (x64_encode xi_ret ++ tail))
