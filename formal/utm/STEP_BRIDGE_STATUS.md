@@ -2367,7 +2367,12 @@ frame; the canonical VM/address halting form is already unconditional.
   `x64_cc_not_holds_of_preg`), and proves every relocated block and
   flattened relocated program preserves the original encoded byte
   lengths (`x64_reloc_block_bytes_length`,
-  `x64_reloc_program_bytes_length`).  The fifth concrete source class
+  `x64_reloc_program_bytes_length`), with traversal retaining the full
+  program context for absolute block offsets.
+  `MinskyNaN16LiteralX86RelocProgramDemo.v` converts a concrete
+  countdown guest program through `x64_reloc_program_bytes` and proves
+  `hw_reloc_agreement` between the 12-step guest driver and 27-step pure
+  hardware run.  The fifth concrete source class
   `p1r3_start` (three running right hits before the boundary) is
   certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
   `2^20`, yielding `lic_small_window_halting_p1r3`,
@@ -2446,11 +2451,12 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86RelocLayout.v` adds byte-offset successor
   arithmetic and single-instruction hardware control steps, and
   `MinskyNaN16LiteralX86RelocProgram.v` adds the length-preserving
-  relocated control program encoding (`x64_reloc_program_bytes`).  Remaining
-  Track D/E work is connecting the full fixture guest control flow and
-  output blocks to this pure byte-linear control machine and further
-  concrete source classes with a head-window or small-window halting
-  witness.
+  relocated control program encoding (`x64_reloc_program_bytes`), and
+  `MinskyNaN16LiteralX86RelocProgramDemo.v` verifies it end-to-end on a
+  concrete countdown program (`hw_reloc_agreement`).  Remaining Track
+  D/E work is connecting the full fixture guest control flow and output
+  blocks to this pure byte-linear control machine and further concrete
+  source classes with a head-window or small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
