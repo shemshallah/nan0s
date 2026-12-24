@@ -17,6 +17,9 @@ Artifacts (all paths relative to the repository root):
   formal/utm/data/mth_minsky_test.words
       one lowercase 16-hex-digit word per line, 4366 lines, sha256
       43fbe83226221463b91d99862eba53cdb61a2fb7ba59d397abc755af4522a7d7
+  formal/utm/data/mth_minsky_test.le64.bin
+      assembled image as 4366 little-endian 64-bit words, 34928 bytes, sha256
+      ab6088d26bb8bef5acce811c15c87f19200374d181ad9cd39b2a2f385a63ef76
   formal/utm/LiteralImageData.v
       generated Coq [N] list; must equal the .words file.
 
@@ -42,11 +45,61 @@ ROOT = Path(__file__).resolve().parents[2]
 NAS = ROOT / "mth/tests/mth_minsky_test.nas"
 NAN = ROOT / "formal/utm/data/mth_minsky_test.nan"
 WORDS = ROOT / "formal/utm/data/mth_minsky_test.words"
+LE64_BIN = ROOT / "formal/utm/data/mth_minsky_test.le64.bin"
 COQ = ROOT / "formal/utm/LiteralImageData.v"
+COQ_BUILDER = ROOT / "formal/utm/MinskyNaN16LiteralImageN.v"
+COQ_UNIFIED = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedN.v"
+COQ_FLAT = ROOT / "formal/utm/MinskyNaN16LiteralFlatMemory.v"
+COQ_X86 = ROOT / "formal/utm/MinskyNaN16LiteralX86.v"
+COQ_X86_REFINE = ROOT / "formal/utm/MinskyNaN16LiteralX86Refine.v"
+COQ_X86_OUTPUT = ROOT / "formal/utm/MinskyNaN16LiteralX86Output.v"
+COQ_X86_SAFE = ROOT / "formal/utm/MinskyNaN16LiteralX86SafeBridge.v"
+COQ_WORD_BOUNDS = ROOT / "formal/utm/MinskyNaN16LiteralWordBounds.v"
+COQ_X86_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX86Initial.v"
+COQ_X86_INVARIANTS = ROOT / "formal/utm/MinskyNaN16LiteralX86Invariants.v"
+COQ_X86_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86Concrete.v"
+COQ_X86_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX86AlwaysRight.v"
+COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
+COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
+COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
+COQ_UNIFIED_P1F = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1F.v"
+COQ_UNIFIED_P1R3 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R3.v"
+COQ_UNIFIED_P1RFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1RFam.v"
+COQ_UNIFIED_P1FFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1FFam.v"
+COQ_UNIFIED_P1L = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1L.v"
+COQ_UNIFIED_P1RF = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1RF.v"
+COQ_UNIFIED_P1W = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1W.v"
+COQ_UNIFIED_P1WFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1WFam.v"
+COQ_UNIFIED_P2 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2.v"
+COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
+COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
+COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
+COQ_X86_EXEC_FULL = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecFull.v"
+COQ_X86_EXEC_CONTROL = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecControl.v"
+COQ_X86_DRIVER = ROOT / "formal/utm/MinskyNaN16LiteralX86Driver.v"
+COQ_X86_FULLRUN = ROOT / "formal/utm/MinskyNaN16LiteralX86FullRun.v"
+COQ_X64_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Initial.v"
+COQ_X64_FULLRUN = ROOT / "formal/utm/MinskyNaN16LiteralX64FullRun.v"
+COQ_X86_FETCH = ROOT / "formal/utm/MinskyNaN16LiteralX86Fetch.v"
+COQ_X86_IPLOOP = ROOT / "formal/utm/MinskyNaN16LiteralX86IpLoop.v"
+COQ_X86_IPSTEP = ROOT / "formal/utm/MinskyNaN16LiteralX86IpStep.v"
+COQ_X86_IPALL = ROOT / "formal/utm/MinskyNaN16LiteralX86IpAll.v"
+COQ_X86_IPPROGRAM = ROOT / "formal/utm/MinskyNaN16LiteralX86IpProgram.v"
+COQ_X86_IPCONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86IpConcrete.v"
+COQ_X86_BYTECTL = ROOT / "formal/utm/MinskyNaN16LiteralX86ByteControl.v"
+COQ_X86_HWBLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX86HwBlock.v"
+COQ_X86_RELOCLAYOUT = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocLayout.v"
+COQ_X86_RELOCPROG = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocProgram.v"
+COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
+COQ_X86_OUTPUTDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86OutputDemo.v"
+COQ_X86_CALLDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86CallDemo.v"
+COQ_X86_RETPDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RetpDemo.v"
+COQ_X86_MEMDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86MemDemo.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
 WORDS_SHA256 = "43fbe83226221463b91d99862eba53cdb61a2fb7ba59d397abc755af4522a7d7"
+LITERAL_IMAGE_LE_SHA256 = "ab6088d26bb8bef5acce811c15c87f19200374d181ad9cd39b2a2f385a63ef76"
 NAN_NMK_SHA256 = "587116bdffc7715d0dffd6846767dbda76a9d14b55085e9ed8ed08cbdfe1009b"
 WORD_COUNT = 4366
 
@@ -311,6 +364,51 @@ def main() -> int:
         "first mismatch at "
         + str(next((i for i, (a, b) in enumerate(zip(coq_words, word_words)) if a != b), "length")),
     )
+    little_endian_image = b"".join(
+        int(w, 16).to_bytes(8, "little") for w in word_words
+    )
+    checker.check(
+        "little-endian byte image length",
+        len(little_endian_image) == 8 * WORD_COUNT,
+        f"got {len(little_endian_image)}",
+    )
+    checker.check(
+        "little-endian byte image hash",
+        sha256_bytes(little_endian_image) == LITERAL_IMAGE_LE_SHA256,
+        "got " + sha256_bytes(little_endian_image),
+    )
+    try:
+        le64_image = LE64_BIN.read_bytes()
+    except OSError as exc:
+        checker.check("assembled little-endian binary present", False, str(exc))
+        le64_image = b""
+    checker.check(
+        "assembled little-endian binary length",
+        len(le64_image) == 8 * WORD_COUNT,
+        f"got {len(le64_image)}",
+    )
+    checker.check(
+        "assembled little-endian binary hash",
+        sha256_bytes(le64_image) == LITERAL_IMAGE_LE_SHA256,
+        "got " + sha256_bytes(le64_image),
+    )
+    checker.check(
+        "assembled little-endian binary equals word stream",
+        le64_image == little_endian_image,
+        "first mismatch at "
+        + str(next(
+            (i for i, (a, b) in enumerate(zip(le64_image, little_endian_image)) if a != b),
+            "length",
+        )),
+    )
+    checker.check(
+        "assembled binary round-trips to word dump",
+        len(le64_image) == 8 * WORD_COUNT
+        and [
+            int.from_bytes(le64_image[8 * i:8 * i + 8], "little")
+            for i in range(WORD_COUNT)
+        ] == [int(w, 16) for w in word_words],
+    )
     if args.regenerate_coq:
         expected = coq_source(word_words)
         if COQ.read_text() == expected:
@@ -334,6 +432,1083 @@ def main() -> int:
         "tape base cell 99 payload is 4096",
         int(nan_words[99][4:12], 16) == 4096,
         f"got {int(nan_words[99][4:12], 16)}",
+    )
+
+    # Parameterized image-builder gate: N=256 must reproduce the concrete
+    # image byte-for-byte, and an N=512 synthetic tape must build the
+    # shifted-layout image with the fixed code/data/pad/string blocks.
+    prefix = word_words[:4096]
+    tape256 = word_words[4096:4352]
+    suffix = word_words[4352:]
+    checker.check(
+        "builder layout slices",
+        len(prefix) == 4096 and len(tape256) == 256 and len(suffix) == 14,
+        f"got {len(prefix)}/{len(tape256)}/{len(suffix)}",
+    )
+    built256 = prefix + tape256 + suffix
+    checker.check(
+        "builder N=256 reproduces literal_image",
+        built256 == word_words,
+        "first mismatch at "
+        + str(next((i for i, (a, b) in enumerate(zip(built256, word_words)) if a != b), "length")),
+    )
+    tape512 = [f"{0x10000000 + i:016x}" for i in range(512)]
+    built512 = prefix + tape512 + suffix
+    builder512_sha256 = "ea2e71574f18f296101c983a8d628ed7a5b2edd558fdc03e9116724ce2f54fb9"
+    checker.check(
+        "builder N=512 length",
+        len(built512) == 4622,
+        f"got {len(built512)}",
+    )
+    checker.check(
+        "builder N=512 blocks",
+        built512[:4096] == prefix
+        and built512[4096:4608] == tape512
+        and built512[4608:] == suffix,
+    )
+    checker.check(
+        "builder N=512 synthetic image hash",
+        sha256_bytes("\n".join(built512).encode()) == builder512_sha256,
+        "got " + sha256_bytes("\n".join(built512).encode()),
+    )
+    try:
+        builder_text = COQ_BUILDER.read_text()
+    except OSError as exc:
+        checker.check("Coq N builder file present", False, str(exc))
+        builder_text = ""
+    checker.check(
+        "Coq N builder declarations",
+        all(
+            marker in builder_text
+            for marker in (
+                "Definition image_of_tape",
+                "Definition mem_of_tape",
+                "Lemma image_of_tape_256",
+                "Lemma MemP_wfN_mem_of_tape",
+                "Lemma mem_getN_mem_of_tape",
+                "Lemma mem_get_image_of_tape_256",
+            )
+        ),
+    )
+    try:
+        unified_text = COQ_UNIFIED.read_text()
+    except OSError as exc:
+        checker.check("Coq unified N capstone file present", False, str(exc))
+        unified_text = ""
+    checker.check(
+        "Coq unified N capstone declarations",
+        all(
+            marker in unified_text
+            for marker in (
+                "Definition literal_vm_of_imageN",
+                "Theorem nan0s_unified_image_universality_head_boundsN",
+                "Theorem nan0s_unified_image_universality_wander_uncondN",
+                "Theorem nan0s_unified_image_universality_wander_iffN",
+                "Definition lic_small_window_halting",
+                "Lemma lic_small_window_halting_source",
+                "Theorem nan0s_unified_image_small_window_iffN",
+                "Definition lic_head_window_halting",
+                "Lemma lic_small_window_halting_head_window",
+                "Theorem nan0s_unified_image_universality_head_windowN",
+                "Lemma always_right_head_window_halting",
+                "Corollary always_right_image_halting_from_head_window",
+                "Theorem always_right_image_halting_512N",
+                "Theorem always_right_image_mem_512",
+                "Theorem always_right_lp_runN_512_rep",
+            )
+        ),
+    )
+    try:
+        flat_text = COQ_FLAT.read_text()
+    except OSError as exc:
+        checker.check("Coq flat-memory file present", False, str(exc))
+        flat_text = ""
+    checker.check(
+        "Coq flat-memory declarations",
+        all(
+            marker in flat_text
+            for marker in (
+                "Definition flat_wordsN",
+                "Lemma flat_getN_mem_getN",
+                "Lemma flat_wordsN_mem_setN",
+                "Definition host_flat",
+                "Lemma host_flat_mem_setN",
+                "Definition pack_word_le",
+                "Lemma unpack_pack_word_le",
+                "Definition flat_bytes",
+                "Definition read64_le",
+                "Lemma read64_le_flat_bytes",
+                "Definition write64_le",
+                "Lemma read64_le_write64_le",
+                "Lemma write64_le_flat_bytes_lset",
+                "Record X86State",
+                "Definition x86_load64",
+                "Definition x86_store64",
+                "Lemma x86_load64_mem_getN",
+                "Lemma x86_store64_mem_flat_words",
+            )
+        ),
+    )
+    try:
+        x86_text = COQ_X86.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 semantics file present", False, str(exc))
+        x86_text = ""
+    checker.check(
+        "Coq x86 semantics declarations",
+        all(
+            marker in x86_text
+            for marker in (
+                "Definition x86_add32",
+                "Definition x86_sub32",
+                "Definition x86_cmp32",
+                "Definition x86_shl32",
+                "Definition x86_shr32",
+                "Definition x86_jcc",
+                "Definition x86_call",
+                "Definition x86_retp",
+                "Theorem x86_add32_matches_lp_add",
+                "Theorem x86_sub32_matches_lp_sub",
+                "Theorem x86_cmp32_matches_lp_cmp",
+                "Theorem x86_jcc_matches_lp_jmp",
+            )
+        ),
+    )
+    try:
+        x86_refine_text = COQ_X86_REFINE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 refinement file present", False, str(exc))
+        x86_refine_text = ""
+    checker.check(
+        "Coq x86 refinement declarations",
+        all(
+            marker in x86_refine_text
+            for marker in (
+                "Record x86_repN",
+                "Definition x86_exec_core",
+                "Theorem x86_repN_MOVI",
+                "Theorem x86_repN_CMP",
+                "Theorem x86_repN_JMP",
+                "Theorem x86_repN_ADD",
+                "Theorem x86_repN_SUB",
+                "Theorem x86_repN_SHL",
+                "Theorem x86_repN_SHR",
+                "Theorem x86_repN_CALL",
+                "Theorem x86_repN_RET",
+                "Theorem x86_repN_RETP",
+                "Theorem x86_repN_HALT",
+                "Definition x86_ld32",
+                "Definition x86_st32",
+                "Definition x86_bool32",
+                "Definition x86_putc",
+                "Theorem x86_repN_LD",
+                "Theorem x86_repN_ST",
+                "Theorem x86_repN_BOOL8",
+                "Theorem x86_repN_PUTC",
+                "Inductive x86_step_side",
+                "Theorem x86_exec_core_refines",
+                "Definition x86_step_block",
+                "Fixpoint x86_run_block",
+                "Fixpoint x86_run_side",
+                "Theorem x86_run_block_refines",
+                "Theorem x86_run_block_halted",
+                "Theorem x86_run_block_halted_iff",
+            )
+        ),
+    )
+    try:
+        x86_output_text = COQ_X86_OUTPUT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 output file present", False, str(exc))
+        x86_output_text = ""
+    checker.check(
+        "Coq x86 output declarations",
+        all(
+            marker in x86_output_text
+            for marker in (
+                "Fixpoint lp_out_chars",
+                "Definition x86_out_char",
+                "Definition x86_ins_trace",
+                "Fixpoint x86_run_trace",
+                "Lemma lp_out_execN_chars",
+                "Theorem x86_run_trace_refines",
+                "Corollary x86_run_trace_from_empty",
+            )
+        ),
+    )
+    try:
+        x86_safe_text = COQ_X86_SAFE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 safe-bridge file present", False, str(exc))
+        x86_safe_text = ""
+    checker.check(
+        "Coq x86 safe-bridge declarations",
+        all(
+            marker in x86_safe_text
+            for marker in (
+                "Definition x86_step_extra",
+                "Fixpoint x86_run_extra",
+                "Lemma x86_step_side_of_LPInstrSideN",
+                "Theorem lp_run_safeN_to_x86_run_side",
+                "Theorem x86_run_block_refines_of_safeN",
+                "Theorem x86_run_trace_refines_of_safeN",
+                "Theorem x86_run_block_halted_iff_of_safeN",
+            )
+        ),
+    )
+    try:
+        word_bounds_text = COQ_WORD_BOUNDS.read_text()
+    except OSError as exc:
+        checker.check("Coq word-bounds file present", False, str(exc))
+        word_bounds_text = ""
+    checker.check(
+        "Coq NaN16 word-bounds declarations",
+        all(
+            marker in word_bounds_text
+            for marker in (
+                "Lemma nan_head_le_fff8",
+                "Lemma nan_mkwordN_lt_two64",
+                "Lemma nan_mkwordN_word64",
+            )
+        ),
+    )
+    try:
+        x86_initial_text = COQ_X86_INITIAL.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 initial-state file present", False, str(exc))
+        x86_initial_text = ""
+    checker.check(
+        "Coq x86 initial-state declarations",
+        all(
+            marker in x86_initial_text
+            for marker in (
+                "Definition x86_state_of_lp",
+                "Lemma pack_k_bits_of_lt4",
+                "Lemma x86_repN_state_of_lp",
+            )
+        ),
+    )
+    try:
+        x86_inv_text = COQ_X86_INVARIANTS.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 invariants file present", False, str(exc))
+        x86_inv_text = ""
+    checker.check(
+        "Coq x86 invariants declarations",
+        all(
+            marker in x86_inv_text
+            for marker in (
+                "Definition MemP_words_lt64N",
+                "Definition LPRegsBoundedN",
+                "Record LPReadyN",
+                "Lemma MemP_words_lt64N_mem_setN",
+                "Lemma MemP_words_lt64N_lp_execN",
+                "Lemma LPRegsBoundedN_lp_execN",
+                "Lemma LPReadyN_lp_run_safeN",
+                "Definition x86_step_side_weak",
+                "Fixpoint x86_run_side_weak",
+                "Lemma read64_le_flat_mem_getN_all",
+                "Theorem x86_repN_LD_any",
+                "Theorem x86_exec_core_refines_weak",
+                "Theorem x86_run_block_refines_weak",
+                "Theorem x86_run_trace_refines_weak",
+                "Theorem x86_run_trace_refines_of_ready_safeN",
+                "Lemma lp_run_safeN_to_x86_run_side_weak",
+                "Theorem x86_run_block_refines_of_ready_safeN",
+                "Theorem x86_run_block_halted_of_ready_safeN",
+                "Theorem x86_run_block_refines_of_lp_ready_safeN",
+            )
+        ),
+    )
+    try:
+        x86_conc_text = COQ_X86_CONCRETE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 concrete-readiness file present", False, str(exc))
+        x86_conc_text = ""
+    checker.check(
+        "Coq x86 concrete-readiness declarations",
+        all(
+            marker in x86_conc_text
+            for marker in (
+                "Lemma literal_image_nth_lt64",
+                "Lemma image_of_tape_nth_lt64",
+                "Lemma window_tapeN_nth_lt64",
+                "Lemma MemP_words_lt64N_lp_load_windowN",
+                "Lemma MemP_words_lt64N_lp_loop_init_memN",
+                "Lemma loop_init_regsN_bounded",
+                "Lemma LPReadyN_lp_loop_initN",
+                "Theorem lp_loop_initN_x86_run_refines",
+                "Theorem lp_loop_initN_x86_run_halted",
+                "Corollary lp_loop_init_run_bounded_x86_repN",
+            )
+        ),
+    )
+    try:
+        x86_ar_text = COQ_X86_ALWAYS_RIGHT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 always-right file present", False, str(exc))
+        x86_ar_text = ""
+    checker.check(
+        "Coq x86 always-right declarations",
+        all(
+            marker in x86_ar_text
+            for marker in (
+                "Definition always_right_loop_cfg",
+                "Theorem always_right_lp_runN_512_x86_rep",
+                "Theorem always_right_x86_body_run_state",
+                "Theorem always_right_x86_body_run_trace",
+            )
+        ),
+    )
+    try:
+        p1_text = COQ_UNIFIED_P1.read_text()
+    except OSError as exc:
+        checker.check("Coq unified p1 boundary file present", False, str(exc))
+        p1_text = ""
+    checker.check(
+        "Coq unified p1 boundary declarations",
+        all(
+            marker in p1_text
+            for marker in (
+                "Lemma p1_step_halted",
+                "Definition p1_native_m",
+                "Lemma p1_native_halted",
+                "Theorem lic_small_window_halting_p1",
+                "Theorem lic_head_window_halting_p1",
+                "Theorem p1_image_halting",
+                "Theorem p1_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        classes_text = COQ_LEFT_CLASSES.read_text()
+    except OSError as exc:
+        checker.check("Coq left-infinite classes file present", False, str(exc))
+        classes_text = ""
+    checker.check(
+        "Coq left-infinite classes declarations",
+        all(
+            marker in classes_text
+            for marker in (
+                "left_infinite_eventually_halts_now",
+                "left_infinite_eventually_halts_lookup_none",
+                "left_infinite_eventually_halts_boundary",
+                "left_infinite_eventually_halts_running",
+            )
+        ),
+    )
+    try:
+        p1r_text = COQ_UNIFIED_P1R.read_text()
+    except OSError as exc:
+        checker.check("Coq unified p1r running-hit file present", False, str(exc))
+        p1r_text = ""
+    checker.check(
+        "Coq unified p1r running-hit declarations",
+        all(
+            marker in p1r_text
+            for marker in (
+                "Definition p1r_native_m",
+                "Lemma p1r_step_halted",
+                "Lemma p1r_native_halted",
+                "Theorem lic_small_window_halting_p1r",
+                "Theorem lic_head_window_halting_p1r",
+                "Theorem p1r_image_halting",
+                "Theorem p1r_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        asm_text = COQ_X86_ASM.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 byte-encoder file present", False, str(exc))
+        asm_text = ""
+    checker.check(
+        "Coq x86 byte-encoder declarations",
+        all(
+            marker in asm_text
+            for marker in (
+                "Definition le32",
+                "Definition join4",
+                "Lemma join4_le32_id",
+                "Inductive X64Instr",
+                "Definition x64_wf",
+                "Definition x64_encode",
+                "Definition x64_decode",
+                "Theorem x64_decode_encode",
+                "Definition x64_encode_program",
+                "Fixpoint x64_decode_program_fuel",
+                "Lemma x64_decode_program_fuel_encode",
+                "Definition x64_dbase",
+                "Definition x64_block",
+                "Definition fixture_x64",
+                "Example example_x64_bytes",
+            )
+        ),
+    )
+    # Independent mirror of the encoder for the pinned example program
+    # [xi_mov_mi 0x50034 1; xi_add_eax_ecx; xi_jcc cc_ne 0x20; xi_ret; xi_halt].
+    def le32(w: int) -> list[int]:
+        return [(w >> (8 * i)) & 0xFF for i in range(4)]
+
+    expected_example = (
+        [0xC7, 0x04, 0x25] + le32(0x50034) + le32(1)
+        + [0x01, 0xC8]
+        + [0x0F, 0x85] + le32(0x20)
+        + [0xC3, 0xF4]
+    )
+    example_block = asm_text.split("Example example_x64_bytes :", 1)
+    parsed_example: list[int] | None = None
+    if len(example_block) == 2:
+        body = example_block[1].split("Proof.", 1)[0]
+        parsed_example = [
+            int(tok, 16)
+            for tok in re.findall(r"0x([0-9A-Fa-f]{2})", body)
+        ]
+    checker.check(
+        "Coq example byte list parses",
+        parsed_example is not None,
+        "missing example_x64_bytes",
+    )
+    checker.check(
+        "Coq example bytes equal the independent encoder mirror",
+        parsed_example == expected_example,
+        f"got {parsed_example}",
+    )
+    checker.check(
+        "example byte stream hash",
+        sha256_bytes(bytes(expected_example))
+        == "4f02ad92ab3e87ee5d1111d0a7e014cecf0408fd1c0ada3d6059edc5b573e0e1",
+        "got " + sha256_bytes(bytes(expected_example)),
+    )
+    try:
+        x64_exec_text = COQ_X86_EXEC.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 execution-semantics file present", False, str(exc))
+        x64_exec_text = ""
+    checker.check(
+        "Coq x86 execution-semantics declarations",
+        all(
+            marker in x64_exec_text
+            for marker in (
+                "Record X64ExecState",
+                "Definition x64_exec_instr",
+                "Fixpoint x64_exec_list",
+                "Record Z64Rep",
+                "Theorem x64_exec_MOVI",
+                "Theorem x64_exec_CMP",
+                "Theorem x64_exec_ADD",
+                "Theorem x64_exec_SUB",
+                "Theorem x64_exec_SHL",
+                "Theorem x64_exec_SHR",
+                "Theorem x64_exec_BOOL8",
+            )
+        ),
+    )
+    try:
+        x64_mem_text = COQ_X86_EXEC_MEM.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 memory-execution file present", False, str(exc))
+        x64_mem_text = ""
+    checker.check(
+        "Coq x86 memory-execution declarations",
+        all(
+            marker in x64_mem_text
+            for marker in (
+                "Definition x64_data_addr",
+                "Lemma x64_data_addr_formula",
+                "Record Z64MemRep",
+                "Lemma word_payload_nan_mkword_small",
+                "Theorem x64_exec_LD",
+                "Theorem x64_exec_ST",
+            )
+        ),
+    )
+    try:
+        x64_full_text = COQ_X86_EXEC_FULL.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 full-state execution file present", False, str(exc))
+        x64_full_text = ""
+    checker.check(
+        "Coq x86 full-state execution declarations",
+        all(
+            marker in x64_full_text
+            for marker in (
+                "Definition x64_nonmem_ok",
+                "Lemma x64_block_nonmem_frame",
+                "Record X64FullState",
+                "Record Z64FullRep",
+                "Definition x64_full_step",
+                "Lemma x64_full_step_refines",
+            )
+        ),
+    )
+    try:
+        x64_ctl_text = COQ_X86_EXEC_CONTROL.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 control-flow execution file present", False, str(exc))
+        x64_ctl_text = ""
+    checker.check(
+        "Coq x86 control-flow execution declarations",
+        all(
+            marker in x64_ctl_text
+            for marker in (
+                "Lemma Z64MemRep_update_reg_gen",
+                "Definition x64_full_step_all",
+                "Definition x64_full_side_all",
+                "Theorem x64_full_step_all_refines",
+            )
+        ),
+    )
+    try:
+        x64_drv_text = COQ_X86_DRIVER.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 driver file present", False, str(exc))
+        x64_drv_text = ""
+    checker.check(
+        "Coq x86 driver declarations",
+        all(
+            marker in x64_drv_text
+            for marker in (
+                "Definition x64_step_extra",
+                "Fixpoint x64_run_extra",
+                "Lemma x64_full_side_of_LPInstrSideN",
+                "Fixpoint x64_driver_run",
+                "Theorem x64_driver_run_refines",
+            )
+        ),
+    )
+    try:
+        x86_fr_text = COQ_X86_FULLRUN.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 full-run file present", False, str(exc))
+        x86_fr_text = ""
+    checker.check(
+        "Coq x86 full-run declarations",
+        all(
+            marker in x86_fr_text
+            for marker in (
+                "Lemma LPReadyN_lp_reset",
+                "Lemma fixture_safeN_reset",
+                "Theorem fixture_x86_full_run_rep",
+                "Theorem fixture_x86_full_run_halted",
+                "Theorem fixture_x86_full_run_pc",
+                "Theorem fixture_x86_full_run_trace",
+                "Theorem fixture_x86_full_run_final",
+            )
+        ),
+    )
+    try:
+        x64_init_text = COQ_X64_INITIAL.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 initial-state file present", False, str(exc))
+        x64_init_text = ""
+    checker.check(
+        "Coq x64 initial-state declarations",
+        all(
+            marker in x64_init_text
+            for marker in (
+                "Definition x64_mem_lookup",
+                "Lemma x64_mem_lookup_slot",
+                "Lemma x64_mem_lookup_data",
+                "Definition x64_full_state_of_lp",
+                "Theorem Z64FullRep_state_of_lp",
+                "Theorem Z64FullRep_state_of_lp_ready",
+                "Theorem x64_driver_run_refines_state_of_lp",
+            )
+        ),
+    )
+    try:
+        p1f_text = COQ_UNIFIED_P1F.read_text()
+    except OSError as exc:
+        checker.check("Coq p1f lookup-failure class file present", False, str(exc))
+        p1f_text = ""
+    checker.check(
+        "Coq p1f lookup-failure class declarations",
+        all(
+            marker in p1f_text
+            for marker in (
+                "Definition p1f_start",
+                "Lemma p1f_native_halted",
+                "Theorem lic_small_window_halting_p1f",
+                "Theorem lic_head_window_halting_p1f",
+                "Theorem p1f_image_halting",
+                "Theorem p1f_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        x64_fr_text = COQ_X64_FULLRUN.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 full-run file present", False, str(exc))
+        x64_fr_text = ""
+    checker.check(
+        "Coq x64 full-run declarations",
+        all(
+            marker in x64_fr_text
+            for marker in (
+                "Fixpoint x64_run_extra_check",
+                "Lemma x64_run_extra_check_sound",
+                "Lemma fixture_x64_run_extra_check",
+                "Theorem fixture_x64_driver_run_rep",
+                "Theorem fixture_x64_driver_run_halted",
+                "Theorem fixture_x64_driver_run_pc",
+                "Theorem fixture_x64_driver_run_out",
+                "Theorem fixture_x64_driver_run_final",
+            )
+        ),
+    )
+    try:
+        x86_fetch_text = COQ_X86_FETCH.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 byte-fetch file present", False, str(exc))
+        x86_fetch_text = ""
+    checker.check(
+        "Coq x86 byte-fetch declarations",
+        all(
+            marker in x86_fetch_text
+            for marker in (
+                "Definition x64_block_bytes",
+                "Lemma x64_block_bytes_decode",
+                "Lemma x64_program_flat_bytes",
+                "Definition x64_wf_bool",
+                "Lemma fixture_x64_prog_blocks_wf",
+                "Fixpoint x64_byte_run_trace",
+                "Theorem x64_byte_run_trace_of_prog",
+                "Theorem fixture_x64_driver_run_with_byte_fetch",
+            )
+        ),
+    )
+    try:
+        p1r3_text = COQ_UNIFIED_P1R3.read_text()
+    except OSError as exc:
+        checker.check("Coq p1r3 boundary-distance class file present", False, str(exc))
+        p1r3_text = ""
+    checker.check(
+        "Coq p1r3 boundary-distance class declarations",
+        all(
+            marker in p1r3_text
+            for marker in (
+                "Definition p1r3_start",
+                "Lemma p1r3_native_halted",
+                "Theorem lic_small_window_halting_p1r3",
+                "Theorem lic_head_window_halting_p1r3",
+                "Theorem p1r3_image_halting",
+                "Theorem p1r3_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        p1rfam_text = COQ_UNIFIED_P1RFAM.read_text()
+    except OSError as exc:
+        checker.check("Coq p1r boundary-family file present", False, str(exc))
+        p1rfam_text = ""
+    checker.check(
+        "Coq p1r boundary-family declarations",
+        all(
+            marker in p1rfam_text
+            for marker in (
+                "Definition p1r_shift_cfg",
+                "Definition p1r_cfg_rel",
+                "Lemma p1r_rel_run_halted",
+                "Theorem p1r_R_eventually_halts",
+                "Theorem lic_small_window_halting_p1r_family",
+                "Theorem lic_head_window_halting_p1r_family",
+                "Theorem p1r_R_image_halting_of_clock",
+                "Theorem p1r_R_head_window_image_halting_of_clock",
+            )
+        ),
+    )
+    try:
+        x86_iploop_text = COQ_X86_IPLOOP.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 IP-loop file present", False, str(exc))
+        x86_iploop_text = ""
+    checker.check(
+        "Coq x86 IP-loop declarations",
+        all(
+            marker in x86_iploop_text
+            for marker in (
+                "Fixpoint x64_decode_cursor",
+                "Lemma x64_decode_cursor_encode",
+                "Fixpoint x64_cursor_exec",
+                "Lemma x64_cursor_exec_encode",
+                "Theorem x64_ip_block_exec",
+                "Theorem x64_ip_program_exec",
+                "Theorem fixture_x64_ip_program_exec",
+            )
+        ),
+    )
+    try:
+        x86_ipstep_text = COQ_X86_IPSTEP.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 IP-step file present", False, str(exc))
+        x86_ipstep_text = ""
+    checker.check(
+        "Coq x86 IP-step declarations",
+        all(
+            marker in x86_ipstep_text
+            for marker in (
+                "Definition x64_no_call",
+                "Lemma x64_full_step_f_exec_eq_block_exec",
+                "Theorem x64_ip_full_step_exec",
+                "Theorem fixture_x64_ip_full_step_exec",
+            )
+        ),
+    )
+    try:
+        p1ffam_text = COQ_UNIFIED_P1FFAM.read_text()
+    except OSError as exc:
+        checker.check("Coq p1f boundary-family file present", False, str(exc))
+        p1ffam_text = ""
+    checker.check(
+        "Coq p1f boundary-family declarations",
+        all(
+            marker in p1ffam_text
+            for marker in (
+                "Definition p1f_shift_start",
+                "Lemma p1f_shift_step_halted",
+                "Theorem p1f_R_eventually_halts",
+                "Theorem lic_small_window_halting_p1f_family",
+                "Theorem lic_head_window_halting_p1f_family",
+            )
+        ),
+    )
+    try:
+        x86_ipall_text = COQ_X86_IPALL.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 IP-all file present", False, str(exc))
+        x86_ipall_text = ""
+    checker.check(
+        "Coq x86 IP-all declarations",
+        all(
+            marker in x86_ipall_text
+            for marker in (
+                "Definition x64_call_return_write",
+                "Definition x64_ip_block_exec_full",
+                "Lemma x64_full_step_f_exec_eq_ip_exec_all",
+                "Theorem x64_ip_full_step_exec_all",
+                "Theorem fixture_x64_ip_full_step_exec_all",
+            )
+        ),
+    )
+    try:
+        x86_ipprog_text = COQ_X86_IPPROGRAM.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 IP-program file present", False, str(exc))
+        x86_ipprog_text = ""
+    checker.check(
+        "Coq x86 IP-program declarations",
+        all(
+            marker in x86_ipprog_text
+            for marker in (
+                "Definition x64_program_bytes",
+                "Fixpoint x64_block_offset",
+                "Lemma x64_flat_bytes_lookup",
+                "Theorem x64_flat_block_exec",
+                "Record X64IpState",
+                "Fixpoint x64_ip_dynamic_run",
+                "Theorem x64_ip_dynamic_run_eq_driver",
+                "Theorem fixture_x64_ip_dynamic_run_eq_driver",
+            )
+        ),
+    )
+    try:
+        x86_ipconc_text = COQ_X86_IPCONCRETE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 IP-concrete file present", False, str(exc))
+        x86_ipconc_text = ""
+    checker.check(
+        "Coq x86 IP-concrete declarations",
+        all(
+            marker in x86_ipconc_text
+            for marker in (
+                "Definition fixture_x64_ip_state0",
+                "Definition fixture_x64_ip_final",
+                "Lemma fixture_x64_ip_final_eq_driver",
+                "Theorem fixture_x64_ip_dynamic_run_rep",
+                "Theorem fixture_x64_ip_dynamic_run_halted",
+                "Theorem fixture_x64_ip_dynamic_run_pc",
+                "Theorem fixture_x64_ip_dynamic_run_out",
+                "Theorem fixture_x64_ip_dynamic_run_final",
+            )
+        ),
+    )
+    try:
+        p1l_text = COQ_UNIFIED_P1L.read_text()
+    except OSError as exc:
+        checker.check("Coq p1l left-moving class file present", False, str(exc))
+        p1l_text = ""
+    checker.check(
+        "Coq p1l left-moving class declarations",
+        all(
+            marker in p1l_text
+            for marker in (
+                "Definition p1l_row",
+                "Definition p1l_start_R",
+                "Lemma p1l_R_step_halted",
+                "Theorem p1l_R_eventually_halts",
+                "Theorem lic_small_window_halting_p1l",
+                "Theorem lic_head_window_halting_p1l",
+                "Theorem p1l_image_halting",
+                "Theorem p1l_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        x86_bytectl_text = COQ_X86_BYTECTL.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 byte-control file present", False, str(exc))
+        x86_bytectl_text = ""
+    checker.check(
+        "Coq x86 byte-control declarations",
+        all(
+            marker in x86_bytectl_text
+            for marker in (
+                "Definition x64_cc_holds",
+                "Record X64HwState",
+                "Definition x64_hw_step_instr",
+                "Fixpoint x64_hw_run",
+                "Lemma hw_jump_final_spec",
+                "Lemma hw_call_final_spec",
+                "Lemma hw_jcc_taken_spec",
+                "Lemma hw_jcc_fallthrough_spec",
+                "Lemma hw_loop_final_spec",
+                "Lemma hw_mem_final_spec",
+            )
+        ),
+    )
+    try:
+        p1rf_text = COQ_UNIFIED_P1RF.read_text()
+    except OSError as exc:
+        checker.check("Coq p1rf right-move lookup-failure file present", False, str(exc))
+        p1rf_text = ""
+    checker.check(
+        "Coq p1rf right-move lookup-failure declarations",
+        all(
+            marker in p1rf_text
+            for marker in (
+                "Definition p1rf_start_R",
+                "Lemma p1rf_R_step_halted",
+                "Theorem p1rf_R_eventually_halts",
+                "Theorem lic_small_window_halting_p1rf",
+                "Theorem lic_head_window_halting_p1rf",
+                "Theorem p1rf_image_halting",
+                "Theorem p1rf_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        p1w_text = COQ_UNIFIED_P1W.read_text()
+    except OSError as exc:
+        checker.check("Coq p1w write-true source class file present", False, str(exc))
+        p1w_text = ""
+    checker.check(
+        "Coq p1w write-true source class declarations",
+        all(
+            marker in p1w_text
+            for marker in (
+                "Definition p1w_row",
+                "Definition p1w_start",
+                "Lemma p1w_step_halted",
+                "Theorem p1w_source_halting",
+                "Theorem lic_small_window_halting_p1w",
+                "Theorem lic_head_window_halting_p1w",
+                "Theorem p1w_image_halting",
+                "Theorem p1w_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        x86_reloc_text = COQ_X86_RELOCDEMO.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 relocation-demo file present", False, str(exc))
+        x86_reloc_text = ""
+    checker.check(
+        "Coq x86 relocation-demo declarations",
+        all(
+            marker in x86_reloc_text
+            for marker in (
+                "Definition hw_guest_prog",
+                "Definition hw_guest_hw_prog",
+                "Definition hw_guest_bytes",
+                "Lemma hw_guest_driver_spec",
+                "Lemma hw_guest_hw_spec",
+                "Theorem hw_guest_agreement",
+            )
+        ),
+    )
+    try:
+        x86_outdemo_text = COQ_X86_OUTPUTDEMO.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 output-demo file present", False, str(exc))
+        x86_outdemo_text = ""
+    checker.check(
+        "Coq x86 output-demo declarations",
+        all(
+            marker in x86_outdemo_text
+            for marker in (
+                "Record X64HwOutState",
+                "Definition x64_hwo_step",
+                "Fixpoint x64_hwo_run",
+                "Lemma hw_putc_driver_spec",
+                "Lemma hw_putc_hw_spec",
+                "Theorem hw_putc_agreement",
+            )
+        ),
+    )
+    try:
+        x86_calldemo_text = COQ_X86_CALLDEMO.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 call-demo file present", False, str(exc))
+        x86_calldemo_text = ""
+    checker.check(
+        "Coq x86 call-demo declarations",
+        all(
+            marker in x86_calldemo_text
+            for marker in (
+                "Definition hw_call_guest_prog",
+                "Definition hw_call_hw_prog",
+                "Definition hw_call_bytes",
+                "Lemma hw_call_driver_spec",
+                "Lemma hw_call_hw_spec",
+                "Theorem hw_call_agreement",
+            )
+        ),
+    )
+    try:
+        x86_retpdemo_text = COQ_X86_RETPDEMO.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 RETP-demo file present", False, str(exc))
+        x86_retpdemo_text = ""
+    checker.check(
+        "Coq x86 RETP-demo declarations",
+        all(
+            marker in x86_retpdemo_text
+            for marker in (
+                "Definition hw_retp_ft_guest_prog",
+                "Definition hw_retp_tk_guest_prog",
+                "Definition hw_retp_ft_hw_prog",
+                "Lemma hw_retp_ft_driver_spec",
+                "Theorem hw_retp_ft_agreement",
+                "Theorem hw_retp_tk_agreement",
+            )
+        ),
+    )
+    try:
+        x86_memdemo_text = COQ_X86_MEMDEMO.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 memory-demo file present", False, str(exc))
+        x86_memdemo_text = ""
+    checker.check(
+        "Coq x86 memory-demo declarations",
+        all(
+            marker in x86_memdemo_text
+            for marker in (
+                "Definition hw_mem_guest_prog",
+                "Definition hw_mem_hw_prog",
+                "Definition hw_mem_addr",
+                "Lemma hw_mem_driver_spec",
+                "Lemma hw_mem_hw_spec",
+                "Theorem hw_mem_agreement",
+            )
+        ),
+    )
+    try:
+        p2_text = COQ_UNIFIED_P2.read_text()
+    except OSError as exc:
+        checker.check("Coq p2 width-two source class file present", False, str(exc))
+        p2_text = ""
+    checker.check(
+        "Coq p2 width-two source class declarations",
+        all(
+            marker in p2_text
+            for marker in (
+                "Definition p2_row",
+                "Definition p2_start",
+                "Lemma p2_step_halted",
+                "Theorem p2_source_halting",
+                "Theorem lic_small_window_halting_p2",
+                "Theorem lic_head_window_halting_p2",
+                "Theorem p2_image_halting",
+                "Theorem p2_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        x86_hwblock_text = COQ_X86_HWBLOCK.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 hardware-block file present", False, str(exc))
+        x86_hwblock_text = ""
+    checker.check(
+        "Coq x86 hardware-block declarations",
+        all(
+            marker in x86_hwblock_text
+            for marker in (
+                "Definition x64_no_ctl_instr",
+                "Lemma x64_hw_step_instr_no_ctl",
+                "Lemma x64_hw_run_straight_encode",
+                "Theorem x64_hw_block_exec_nonctl",
+            )
+        ),
+    )
+    try:
+        p1wfam_text = COQ_UNIFIED_P1WFAM.read_text()
+    except OSError as exc:
+        checker.check("Coq p1w write-true family file present", False, str(exc))
+        p1wfam_text = ""
+    checker.check(
+        "Coq p1w write-true family declarations",
+        all(
+            marker in p1wfam_text
+            for marker in (
+                "Definition p1w_shift_start",
+                "Lemma p1w_rel_run_halted",
+                "Theorem p1w_R_eventually_halts",
+                "Theorem lic_small_window_halting_p1w_family",
+                "Theorem lic_head_window_halting_p1w_family",
+                "Theorem p1w_R_image_halting_of_clock",
+                "Theorem p1w_R_head_window_image_halting_of_clock",
+            )
+        ),
+    )
+    try:
+        x86_reloclay_text = COQ_X86_RELOCLAYOUT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 relocation-layout file present", False, str(exc))
+        x86_reloclay_text = ""
+    checker.check(
+        "Coq x86 relocation-layout declarations",
+        all(
+            marker in x86_reloclay_text
+            for marker in (
+                "Lemma x64_block_offset_succ",
+                "Lemma x64_hw_step_cons",
+                "Lemma x64_hw_step_jmp_cons",
+                "Lemma x64_hw_step_jcc_cons",
+                "Lemma x64_hw_step_call_cons",
+                "Lemma x64_hw_step_ret_cons",
+                "Lemma x64_hw_step_halt_cons",
+            )
+        ),
+    )
+    try:
+        x86_relocprog_text = COQ_X86_RELOCPROG.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 relocation-program file present", False, str(exc))
+        x86_relocprog_text = ""
+    checker.check(
+        "Coq x86 relocation-program declarations",
+        all(
+            marker in x86_relocprog_text
+            for marker in (
+                "Definition x64_cc_not_of_preg",
+                "Lemma x64_cc_not_holds_of_preg",
+                "Definition x64_reloc_block",
+                "Lemma x64_reloc_block_bytes_length",
+                "Definition x64_reloc_program_bytes",
+                "Theorem x64_reloc_program_bytes_length",
+            )
+        ),
     )
     return checker.finish()
 

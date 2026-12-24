@@ -248,6 +248,21 @@ unchanged.
   the lemma layer over `lp_exec`/`lp_run` (`MinskyNaN16LiteralValue`,
   `MinskyNaN16LiteralStepBridge`, the body/loop safety files), not
   the executor itself.
+- Memory interface N-complete: `mem_getN_mem_setN_{eq,neq}`,
+  `mem_getN_mem_setN_neq_all`, `mem_getN_high`,
+  `mem_getN_below` (`MinskyNaN16LiteralMemory.v`) and the
+  `body_mem0` N read/payload lemmas
+  (`MinskyNaN16LiteralTapeWindow.v`). The next layer is the
+  invariant set (`CodeOKmN`, `TableRowInvN`, `StepInvN`,
+  `ScanGInvN`, ...) and then the scan/action macro tower over it;
+  every macro proof must be replayed at `N` because the tape branch
+  and the string offsets change with `tn`.
+- Executor N layer landed: `lp_execN`/`lp_stepN`/`lp_runN` with the
+  register and memory projections (`MinskyNaN16LiteralExecN.v`), and
+  `StepInvN` with the full `SP1N`..`SP11N` prelude tower plus
+  `step_prelude_runN` (`MinskyNaN16LiteralStepPreludeN.v`). The `N`
+  mirror files are appended to `_CoqProject` and import the concrete
+  cone, so each migration step stays additive; both files are green.
 
 Risk: blast radius. Mitigation: compat-lemma strategy (keep old
 names as specialized corollaries), module-by-module migration in
@@ -305,6 +320,14 @@ only there (changes Track A bridge hypotheses — more invasive).
   of the strict condition `m < Kw`. Closing it needs either a
   strict-window witness or the `E`-based wander bound
   `i <= clock <= m*E` (which would also let `N = 2*m*E + 2`).
+- Probed the strict-window witness: dead end as-is. The halting
+  equivalence only produces `K >= t`, not `K > t`, and changing `Kw`
+  changes the encoded configuration, so a strict witness cannot be
+  obtained without window-agreement machinery. The lower-bound
+  strictness issue therefore remains tied to the `E`-based wander
+  bound: prove `clock_total(m) <= m * E` (summing the closed per-step
+  hit-cost bounds), then `head_i >= head_0 - m*E` and the `N` choice
+  `N = 2*m*E + 2` discharges the head bounds.
 
 ### Track C — Unified image builder and gates
 

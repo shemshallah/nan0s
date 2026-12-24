@@ -1789,7 +1789,9 @@ parameterization (Track A).
   `MemP_wfN_mem_setN`, `mem_getN_tape`, `mem_getN_mem_setN_tape`
   (`MinskyNaN16LiteralMemory.v`).
 - `lset_word_neq`, `mem_getN_mem_setN_tape_neq`,
-  `mem_getN_mem_setN_below_window` (`MinskyNaN16LiteralMemory.v`)
+  `mem_getN_mem_setN_below_window`, `mem_getN_mem_setN_{eq,neq}`,
+  `mem_getN_mem_setN_neq_all`, `mem_getN_high`
+  (`MinskyNaN16LiteralMemory.v`)
   and `WindowTapeWN`, `WindowTapeWN_mem_set_below`,
   `WindowTapeWN_write` (`MinskyNaN16LiteralTapeFrame.v`) — the
   window lemmas at any width `W <= tn`;
@@ -1814,11 +1816,367 @@ parameterization (Track A).
   `WindowTape_of_WindowTapeWN` (`MinskyNaN16LiteralTapeFrame.v`) —
   the concrete and `N` window predicates agree on the first 256
   cells, so existing 256-width proofs feed the `N` machinery.
+- `body_mem0_read{100,101,tape,other}N`, `halt_mem_read{102,other}N`,
+  `body_mem0_payload{100,101,tape,other}N`, `halt_mem_payload102N`,
+  `body_mem0_payload{tape,100}_autoN`,
+  `body_mem0_payload101_{head,pred,succ}N`
+  (`MinskyNaN16LiteralTapeWindow.v`) — the block reads of the
+  `N` body update, with the tape/string offsets and the
+  `image_len_of tn` bound.
+- `lp_execN`, `lp_stepN`, `lp_runN`, `lp_run_succN` with the register
+  and memory projections (`MinskyNaN16LiteralExecN.v`) — the executor
+  semantics at tape size `tn`.
+- `StepInvN`, `SIN_*`, `StepInvN_256`, the `SP1N`..`SP11N` tower and
+  `step_prelude_runN` (`MinskyNaN16LiteralStepPrelude.v`,
+  `MinskyNaN16LiteralStepPreludeN.v`) — the pc 36..47 prelude
+  replayed over `lp_execN`.
+- `ScanGInvN`, `SGIN_*`, `ScanGInvN_256`, the `ScanG1`..`ScanG9`
+  invariant-dependent lemmas with their step and run identities,
+  the `SG1`..`SG5` hit branch, `ScanG_search_from_runN`, and the
+  `SG3` register facts
+  (`MinskyNaN16LiteralScanGenericN.v`), `lp_run_safeN` with the
+  `ScanG*_safeN` certificates (`MinskyNaN16LiteralRunSafeN.v`), and
+  `ActionInvN` with its projections and `ActionInvN_256`
+  (`MinskyNaN16LiteralActionPreludeN.v`) bridged by
+  `PreludeFrameInvN`/`SG3_ActionInvN`, with the `A1N`..`A6N` prelude,
+  its step identities and `action_prelude_runN`, the `DL`/`DR`/`DM`
+  move stages, the `WriteInvN` writeback (`W1`..`W7`, `WH1`..`WH3`) with
+  their run lemmas, and the six search-move compositions with
+  `BodyPostN` - the scan head and the action prelude at tape size `tn`,
+  with the register-only stages shared.
+- `BodyMemN`, `body_run_leftN`/`body_run_sameN`/`body_run_rightN`,
+  `body_run_genericN`, `MemP_wf_BodyMemN`, the `BodyMem` read/payload/
+  window/table projections (`BodyMem_payload_otherN`,
+  `BodyMem_read_otherN`, `BodyMem_padN`, `BodyMem_payload{99,100,101,
+  102,103}N`, `BodyMem_windowWN`, `BodyMem_tableN`), and
+  `body_step_memoryN` (`MinskyNaN16LiteralBodyStepN.v`) - the complete
+  N body step and its memory projections.
+- `LPInstrSideN` with its side-condition lemmas, `lp_run_safeN`,
+  `lp_run_one_step_eqN`, `lp_run_safe_appendN` and
+  `lp_run_safe_tailN` (`MinskyNaN16LiteralRunSafeN.v`); the
+  action/writeback safety tower (`action_prelude_safeN`,
+  `action_move{0,1,2}_safeN`, `writeback_halt{0,1}_safeN`,
+  `MinskyNaN16LiteralActionSafeN.v`), the scan search/move safety tower
+  (`ScanG_search_safeN`, `ScanG_move{0,1,2}_halt{0,1}_safeN`,
+  `MinskyNaN16LiteralScanSafeN.v`), the step-prelude safety tower
+  (`step_prelude_safeN`, `MinskyNaN16LiteralStepSafeN.v`), and
+  `body_move{0,1,2}_halt{0,1}_safeN`, `body_run_safe_genericN`,
+  `body_run_generic_fullN` (`MinskyNaN16LiteralBodySafeN.v`) - the full
+  body safety certificate at tape size `tn`.
+- `AtCounterN`, `SubStateN`, `TestStateN`, `CallStateN`, `AtCallTN`,
+  the `loop_sub_jmp_{zero,succ}N`/`loop_call_runN` control lemmas
+  (`MinskyNaN16LiteralLoopControlN.v`), `LoopFrameN` and
+  `body_iter_runN` (`MinskyNaN16LiteralLoopFrameN.v`),
+  `body_iter_run_zipN`/`body_iter_run_zip_indexedN`
+  (`MinskyNaN16LiteralLoopStepN.v`), `HaltedFrameN` and
+  `halted_iter_runN` (`MinskyNaN16LiteralLoopHaltN.v`), `head_okN`/
+  `ok_runN`, `body_iters_runN` and the `tn = 256` initial/exit
+  certificates (`MinskyNaN16LiteralLoopIterN.v`), and
+  `body_step_memory_fullN`, `body_iter_run_safeN`,
+  `body_iters_run_safeN`, `body_run100_safeN`
+  (`MinskyNaN16LiteralLoopSafeN.v`) - the complete N loop layer.
+- `loopframe_nstate_rep_boundedNN` and
+  `body_iters_run_bounded_repN` (`MinskyNaN16LiteralLoopRepN.v`) - the
+  N loop-frame bounded native representation bridge; the
+  `RlpN`/`lp_mem_atN`/`lp_to_LStateN`/`vm_of_lpN` executor relation
+  with `RlpN_256_iff` and `RlpN_lp_reset`
+  (`MinskyNaN16LiteralBridgeN.v`); the full N instruction refinement
+  tower `lp_execN_{MOVI,HALT,PUTC,RET,LD,CALL,CMP,JMP,RETP,SHR,ADD,
+  SUB,SHL,BOOL8_255,ST}_refines`, `lp_execN_instr_refines`,
+  `lp_execN_reg_length`, `lp_execN_mem_wf`, and `lp_run_refinesN`
+  (`MinskyNaN16LiteralStepBridgeN.v`); the `tn = 256` executor and
+  safety compatibility lemmas `lp_execN_256`/`lp_stepN_256`/
+  `lp_runN_256` (`MinskyNaN16LiteralCompatExecN.v`) and
+  `LPInstrSideN_256_iff`/`lp_run_safeN_256_iff`
+  (`MinskyNaN16LiteralCompatN.v`); the parameterized image builder
+  `image_of_tape`/`literal_image_of`/`mem_of_tape` with
+  `image_of_tape_length`, `MemP_wfN_mem_of_tape`,
+  `mem_getN_mem_of_tape`, `image_of_tape_256` and
+  `mem_get_image_of_tape_256` (`MinskyNaN16LiteralImageN.v`); the
+  loader/image agreement and [N] bounded-window bridge
+  `lp_load_windowN_mem_get_image`, `RlpN_lp_load_windowN`,
+  `bounded_window_bridgeN`, `bounded_window_halted_bridgeN` and
+  `bounded_window_halts_iffN` (`MinskyNaN16LiteralLoaderN.v`); the
+  initial loop state `lp_loop_initN`, its control-cell/table/window
+  projections, `vm_of_lp_loop_initN`, `vm_of_loop_init_entry_okN`,
+  `lp_loop_init_repN`, `lp_loop_init_loopframeN`,
+  `lp_loop_init_run_bounded_repN`, the code/pad/register lemmas
+  (`CodeOKmN_lp_loop_init_memN`, `lp_loop_init_memN_payload103`,
+  `lp_loop_init_memN_pad`, `lp_loop_init_regsN_*`) and
+  `lp_loop_initN_256` (`MinskyNaN16LiteralLoopInitN.v`); and the N
+  head-bound/wander
+  assembly `ok_runN_run_bounds`, `ok_runN_head_slack`,
+  `ok_runN_new_head_bound`, `ok_runN_of_bisim_run`,
+  `vm_loop_init_halted_from_boundsN`,
+  `embed_new_head_bound2N`, `embed_vm_halted_of_head_boundsN`,
+  `embed_both_vms_halted_of_head_boundsN`, the numeric discharge
+  `embed_head_bounds_of_numcondsN`/`lic_native_init_head_bounds_of_numcondsN`/
+  `embed_both_vms_halted_of_numcondsN`/`embed_lic_eventually_both_vms_halted_numcondsN`,
+  and the left-length discharge `embed_head_bounds_of_lenboundsN`/
+  `embed_both_vms_halted_of_lenboundsN` (`MinskyNaN16LiteralWanderN.v`),
+  together with the unconditional left-length wander discharge
+  `embed_head_bounds_of_wanderN`,
+  `embed_both_vms_halted_of_wanderN` and
+  `embed_lic_eventually_both_vms_halted_wanderN`; the split-bound
+  assembly `embed_new_head_bound2N_split`,
+  `embed_vm_halted_of_head_boundsN_split`,
+  `embed_both_vms_halted_of_head_boundsN_split`, the lower/upper
+  wander lemmas `embed_head_lower_of_wanderN`/`embed_head_upper_of_wanderN`,
+  the non-strict-window discharge
+  `embed_both_vms_halted_of_wander_uncondN` and its existence form
+  `embed_lic_eventually_both_vms_halted_wander_uncondN` (choosing
+  `tn = Kw + m + 2`), the unconditional canonical-VM/address halting
+  theorems `embed_canonical_halted_of_wander_uncondN` and
+  `embed_lic_eventually_canonical_halted_wander_uncondN`, plus the
+  concrete `N = 512` always-right
+  both-VM halting witness `always_right_both_vms_halted_512N`; and the
+  existence forms
+  `embed_lic_eventually_both_vms_halted_headboundsN` and
+  `embed_lic_eventually_both_vms_halted_lenboundsN`; the image-level
+  capstone `image_loop_memN`, `literal_vm_of_imageN`,
+  `literal_vm_of_imageN_eq`, `lp_loop_initN_mem_read_image`,
+  `tape_cells_of`/`image_of_source`,
+  `literal_vm_of_imageN_mem_read_source`,
+  `literal_vm_of_imageN_mem_read` and the control-cell
+  characterization lemmas `literal_vm_of_imageN_mem_{100,101,102,103}`,
+  `nan0s_unified_image_canonical_universalityN`,
+  `nan0s_unified_image_universality_head_boundsN`,
+  `nan0s_unified_image_universality_wander_uncondN`,
+  `nan0s_unified_image_universality_wander_iffN`,
+  `lic_small_window_halting`, `lic_small_window_halting_source`,
+  `nan0s_unified_image_small_window_iffN`,
+  `lic_head_window_halting`, `lic_small_window_halting_head_window`,
+  `nan0s_unified_image_universality_head_windowN`,
+  `always_right_infinite_ok`, `always_right_head_window_halting`,
+  `always_right_image_halting_from_head_window`, and the concrete
+  `N = 512` image/literal-executor certificates
+  `always_right_ok_runN_512_526`,
+  `always_right_image_halting_512N`,
+  `always_right_image_mem_512` and
+  `always_right_lp_runN_512_rep`
+  (`MinskyNaN16LiteralUnifiedN.v`); the parameterized builder gate
+  in `check_nan16_literal_image.py` (concrete `N = 256` reproduction,
+  a synthetic `N = 512` image hash, unified N capstone declaration
+  checks, and pinned little-endian byte-image length/hash); the N
+  capstone theorems
+  `fixture_bridge_and_finalN` and `fixture_lp_run_refinesN`
+  (`MinskyNaN16LiteralCapstoneN.v`); and the Track D foundation
+  `flat_wordsN`, `flat_getN_mem_getN`, `flat_wordsN_mem_setN`,
+  `host_flat`, `host_flat_mem_getN`, `host_flat_mem_setN`,
+  `pack_word_le`, `unpack_word_le`, `unpack_pack_word_le`,
+  `flat_bytes`, `flat_bytes_length`, `ByteMem`, `byte_at`,
+  `read64_le`, `write64_le`, `read64_le_flat_bytes`,
+  `read64_le_write64_le`, `write64_le_flat_bytes_lset`,
+  `X86State`, `x86_load64`, `x86_store64`,
+  `read64_le_flat_mem_getN`, `x86_load64_mem_getN` and
+  `x86_store64_mem_flat_words`
+  (`MinskyNaN16LiteralFlatMemory.v`), which fix the flat word-memory
+  layout, little-endian 64-bit byte packing, aligned byte-addressed
+  64-bit load/store round trips, and word-level x86-64 load/store
+  refinement over `MemP`; and the Track D arithmetic/branch fragment
+  `x86_reg32`, `x86_pred_holds`, `x86_movi`, `x86_mov`, `x86_add32`,
+  `x86_sub32`, `x86_cmp32`, `x86_shl32`, `x86_shr32`, `x86_jmp`,
+  `x86_jcc`, `x86_call`, `x86_ret`, `x86_retp`, `x86_halt` with
+  agreement lemmas `x86_add32_matches_lp_add`, `x86_add32_pack_k`,
+  `x86_sub32_matches_lp_sub`, `x86_sub32_pack_k`,
+  `x86_cmp32_matches_lp_cmp`, `x86_cmp32_pack_k`,
+  `x86_shl32_matches_lp_shl`, `x86_shr32_matches_lp_shr`,
+  `x86_pred_holds_matches_pack_k`, `x86_jcc_matches_lp_jmp`,
+  `x86_call_matches_lp_call`, `x86_ret_matches_lp_ret`,
+  `x86_retp_matches_lp_retp`, `x86_halt_matches_lp_halt` and
+  `to_nat_x86_word_byte_addr` (`MinskyNaN16LiteralX86.v`); and the
+  core literal-step refinement relation `x86_repN`, the generic update
+  lemmas `x86_repN_set_reg_step`, `x86_repN_alu_step`,
+  `x86_repN_cmp_step`, `x86_repN_jcc_step`, `x86_repN_call_step`,
+  `x86_repN_ret_step`, `x86_repN_retp_step`, `x86_repN_halt_step`, the
+  dispatcher `x86_exec_core`, and the instruction theorems
+  `x86_repN_MOVI`, `x86_repN_CMP`, `x86_repN_JMP`, `x86_repN_ADD`,
+  `x86_repN_SUB`, `x86_repN_SHL`, `x86_repN_SHR`, `x86_repN_CALL`,
+  `x86_repN_RET`, `x86_repN_RETP`, `x86_repN_HALT`,
+  `x86_repN_LD`, `x86_repN_ST`, `x86_repN_BOOL8`, `x86_repN_PUTC`,
+  the side-condition predicate `x86_step_side`, the combined dispatcher
+  theorem `x86_exec_core_refines`, the fetch block `x86_step_block`,
+  the finite-run model `x86_run_block`, the run side predicate
+  `x86_run_side`, `x86_run_block_refines`,
+  `x86_run_block_halted` and `x86_run_block_halted_iff`
+  (`MinskyNaN16LiteralX86Refine.v`); and the output correspondence
+  `lp_out_chars`, `x86_out_char`, `x86_ins_trace`, `x86_run_trace`,
+  `lp_out_execN_chars`, `x86_run_trace_refines` and
+  `x86_run_trace_from_empty` (`MinskyNaN16LiteralX86Output.v`); and the
+  safety-to-x86 bridge `x86_step_extra`, `x86_run_extra`,
+  `x86_step_side_of_LPInstrSideN`, `lp_run_safeN_to_x86_run_side`,
+  `x86_run_block_refines_of_safeN`, `x86_run_trace_refines_of_safeN`
+  and `x86_run_block_halted_iff_of_safeN`
+  (`MinskyNaN16LiteralX86SafeBridge.v`).
 
-This is Track A (tickets A1/A2 and the start of the semantics
-migration) of `formal/UNIVERSALITY_PLAN.md`; the rest of the executor
-semantics over `mem_get`/`mem_set`, the window lemmas and the loader
-migration remain.
+This is Track A (tickets A1/A2 and the semantics migration) of
+`formal/UNIVERSALITY_PLAN.md`; the N layer now covers the executor,
+prelude, scan/action macros, body, safety certificates, the pc-32 loop,
+the full step refinement bridge, the parameterized image builder, the
+bounded-window loader bridge, the initial loop state, the N
+head-bound/wander discharges and the concrete `N = 512` witness.  The
+Track C builder gate now checks both the concrete `N = 256` image and
+a synthetic `N = 512` image.  Track D has started with the flat
+word-memory and byte-packing bridge: five-block `MemP` reads/writes
+agree pointwise with word-addressed host memory, little-endian 64-bit
+packing round-trips modulo `2^64`, aligned byte-addressed
+`read64_le`/`write64_le` operations reconstruct and update flat words,
+and the `X86State` load/store instructions refine
+`mem_getN`/`mem_setN`.  The x86 arithmetic, predicate and control-flow
+fragment (`MOVI/MOV/ADD/SUB/CMP/SHL/SHR/JMP/JCC/CALL/RET/RETP/HALT`) is
+now defined and proved to agree with the literal helpers on bounded
+32-bit operands, and all 15 literal instruction forms have
+representation-preserving x86 refinement theorems under `x86_repN`
+(including `LD`, `ST`, `BOOL.8` and output-ignored `PUTC`), together
+with the combined dispatcher theorem `x86_exec_core_refines` and the
+finite-run fetch refinement `x86_run_block_refines` with its halting
+equivalence `x86_run_block_halted_iff`.  Literal-image universality is
+also stated with the explicit source-side small-window predicate
+`lic_small_window_halting` (via
+`nan0s_unified_image_small_window_iffN`) and the wider head-window
+predicate `lic_head_window_halting` (via
+`nan0s_unified_image_universality_head_windowN`) instead of a global
+32-bit window hypothesis; every small-window witness yields a
+head-window witness, and `always_right` is certified directly by
+`always_right_image_halting_from_head_window`.  A second concrete source
+class, the immediate right-boundary start `p1_start` with row
+`p1_row`, is certified in `MinskyNaN16LiteralUnifiedP1.v`: the forward
+clock computes a native halt (`p1_native_halted`), yielding
+`lic_small_window_halting_p1`, `lic_head_window_halting_p1`, the literal
+image halting witness `p1_image_halting`, and the three-way VM/address
+witness `p1_head_window_image_halting`.  The generic packaging lemmas
+`lic_small_window_halting_of_native_halt`,
+`lic_head_window_halting_of_native_halt`,
+`image_halting_of_native_halt` and
+`head_window_image_halting_of_native_halt` reduce any further instance
+to a concrete native halt equation plus a clock bound, and the
+elementary source-halting closure rules live in
+`MinskyLeftInfiniteClasses.v`.  A third source class, the two-row
+program `p1r_rows` started at `p1r_start` (two running right hits then a
+blocked boundary), is certified in
+`MinskyNaN16LiteralUnifiedP1R.v` with clock bound `2^20`:
+`lic_small_window_halting_p1r`, `lic_head_window_halting_p1r`,
+`p1r_image_halting` and `p1r_head_window_image_halting`.  A fourth
+source class, the immediate lookup-failure start `p1f_start` on
+`p1r_rows`, is certified in `MinskyNaN16LiteralUnifiedP1F.v` with clock
+bound `2^20`: `lic_small_window_halting_p1f`,
+`lic_head_window_halting_p1f`, `p1f_image_halting` and
+`p1f_head_window_image_halting`.  A fifth source class, the three-right
+boundary start `p1r3_start` on `p1r_rows`, is certified in
+`MinskyNaN16LiteralUnifiedP1R3.v` with clock bound `2^20`:
+`lic_small_window_halting_p1r3`, `lic_head_window_halting_p1r3`,
+`p1r3_image_halting` and `p1r3_head_window_image_halting`.
+`MinskyNaN16LiteralUnifiedP1RFam.v` generalizes this to every right
+boundary `R`: `p1r_fam_start R` on `p1r_rows` satisfies
+`p1r_R_eventually_halts` (for all `R`), with clock-bound family
+theorems `lic_small_window_halting_p1r_family` and
+`lic_head_window_halting_p1r_family`, plus conditional image witnesses
+`p1r_R_image_halting_of_clock` and
+`p1r_R_head_window_image_halting_of_clock`.
+`MinskyNaN16LiteralUnifiedP1FFam.v`
+similarly proves the lookup-failure family `p1f_shift_start R` on
+`p1r_rows`: `p1f_R_eventually_halts` for every `R`, with
+`lic_small_window_halting_p1f_family` and
+`lic_head_window_halting_p1f_family` under the 32-bit clock condition;
+since the lookup-failure clock is independent of `R`, the module also
+proves unconditional `lic_small_window_halting_p1f_all`,
+`lic_head_window_halting_p1f_all`, `p1f_R_image_halting` and
+`p1f_R_head_window_image_halting` for every boundary `R`.
+A sixth concrete source class, the left-moving row `p1l_row` with
+state transition to an unmatched [true] state, is certified in
+`MinskyNaN16LiteralUnifiedP1L.v`: `p1l_R_eventually_halts` for every
+right boundary `R`, conditional window and image families
+(`p1l_R_image_halting_of_clock`,
+`p1l_R_head_window_image_halting_of_clock`), and the concrete
+`p1l_start` (`R = 0`) witnesses `lic_small_window_halting_p1l`,
+`lic_head_window_halting_p1l`, `p1l_image_halting` and
+`p1l_head_window_image_halting`.  A seventh source class, the
+right-moving lookup-failure family `p1rf_start_R` on `[p1_row]`, is
+certified in `MinskyNaN16LiteralUnifiedP1RF.v`:
+`p1rf_R_eventually_halts` for every boundary `R`, conditional window
+families, and the concrete `R = 1` instance
+(`lic_small_window_halting_p1rf`, `lic_head_window_halting_p1rf`,
+`p1rf_image_halting` and `p1rf_head_window_image_halting`).
+An eighth concrete source class, the write-true row `p1w_row` on
+`p1w_rows` with two running right moves before the blocked boundary at
+`R = 2`, is certified in `MinskyNaN16LiteralUnifiedP1W.v`:
+`p1w_step_halted`, `p1w_source_halting`,
+`lic_small_window_halting_p1w`, `lic_head_window_halting_p1w`,
+`p1w_image_halting` and `p1w_head_window_image_halting`.  Its tape
+writes are non-blank (`wr_write = true`).  `MinskyNaN16LiteralUnifiedP1WFam.v`
+generalizes write-true right runs to arbitrary right boundary `R`:
+`p1w_cfg_rel` records the blankity of cells at/right of the head,
+`p1w_rel_run_halted` and `p1w_R_eventually_halts` prove halting for
+every `R`, and `lic_small_window_halting_p1w_family` /
+`lic_head_window_halting_p1w_family` package the window witnesses
+under the 32-bit clock condition, with
+`p1w_R_image_halting_of_clock` and
+`p1w_R_head_window_image_halting_of_clock` giving the conditional
+literal-image/head-window witnesses.  A ninth concrete source
+class at state width two, the immediate-boundary row `p2_row` on
+`p2_rows` started at `p2_start`, is certified in
+`MinskyNaN16LiteralUnifiedP2.v`: `p2_step_halted`,
+`p2_source_halting`, `lic_small_window_halting_p2`,
+`lic_head_window_halting_p2`, `p2_image_halting` and
+`p2_head_window_image_halting`.
+The x86 output trace
+refinement `x86_run_trace_refines` records the exact `PUTC` characters
+appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
+explicit fetch/address/64-bit-extra predicate `x86_run_extra` into
+`x86_run_side`, yielding x86 block, output and halting refinements
+directly from existing literal safety certificates.  The 64-bit word
+bound `nan_mkwordN_lt_two64` (`MinskyNaN16LiteralWordBounds.v`), the
+initial state embedding `x86_state_of_lp` with
+`x86_repN_state_of_lp` (`MinskyNaN16LiteralX86Initial.v`), the
+memory-word/register invariant tower (`MemP_words_lt64N`,
+`LPRegsBoundedN`, `LPReadyN`), and an address-free load refinement
+(`x86_repN_LD_any`, `read64_le_flat_mem_getN_all`,
+`x86_step_side_weak`, `x86_run_side_weak`,
+`x86_run_block_refines_weak`, `x86_run_trace_refines_weak`) are proved
+in `MinskyNaN16LiteralX86Invariants.v`; safe runs from `LPReadyN` states
+therefore refine without any extra fetch or load-address hypothesis
+(`x86_run_block_refines_of_ready_safeN`,
+`x86_run_trace_refines_of_ready_safeN`, and the halting corollaries).
+`MinskyNaN16LiteralX86Concrete.v` discharges `LPReadyN` for the actual
+loop-entry state `lp_loop_initN` (including `LPReadyN_lp_loop_initN`),
+and packages the resulting x86 block refinement and the bounded-loop
+corollary `lp_loop_init_run_bounded_x86_repN`;
+`MinskyNaN16LiteralX86AlwaysRight.v` specializes this to the concrete
+526-iteration `N = 512` always-right body run, including the projected
+final x86 state (`always_right_x86_body_run_state`) and the exact
+output trace `always_right_x86_body_run_trace` (the literal output
+equals the sequenced x86 `PUTC` trace).  The little-endian
+64-bit image is also pinned as a 34928-byte binary artifact
+(`formal/utm/data/mth_minsky_test.le64.bin`) and checked for length,
+hash, byte equality and word round-trip in
+`check_nan16_literal_image.py`.  `MinskyNaN16LiteralX86FullRun.v`
+closes the concrete loop-exit/puts tail in the word-level x86 block
+model: from `lp_reset`, `x86_run_block 21025` reaches the halted state
+at pc 28 (`fixture_x86_full_run_halted`, `fixture_x86_full_run_pc`),
+leaves `r1 = 4357` (`fixture_x86_full_run_r1`) and emits exactly the
+PASS output characters (`fixture_x86_full_run_trace`), packaged as
+`fixture_x86_full_run_final`.  `MinskyNaN16LiteralX64FullRun.v` also
+discharges the byte-level extra bounds for this run with the boolean
+checker `x64_run_extra_check` (`fixture_x64_run_extra_check`,
+`fixture_x64_run_extra`), yielding a concrete full halted byte-state
+run: `fixture_x64_driver_run_rep`, `fixture_x64_driver_run_halted`,
+`fixture_x64_driver_run_pc`, `fixture_x64_driver_run_out` and
+`fixture_x64_driver_run_final` show that running the encoded-block
+driver from the constructed initial full state for 21,025 steps remains
+`Z64FullRep`-related to the literal final state, halts at pc 28 and
+carries exactly the PASS output string.  `MinskyNaN16LiteralX86Fetch.v`
+adds the encoded-block byte fetch/decode certificate:
+`x64_block_bytes_decode`, `x64_program_flat_bytes` with the fixture
+instance `fixture_x64_prog_flat_bytes`, the well-formedness checker
+`x64_wf_bool` and `fixture_x64_prog_blocks_wf`, the per-step fetch fact
+`x64_fetch_block_decode`, the trace predicate `x64_byte_run_trace`,
+`x64_byte_run_trace_of_prog`,
+`x64_driver_run_refines_with_byte_fetch` and
+`fixture_x64_driver_run_with_byte_fetch`.  The remaining universality
+work is proving further concrete source classes admit a head-window or
+small-window halting witness and connecting the block-level byte model
+to a dynamic linear x86 hardware loop carrying the guest control-flow
+frame; the canonical VM/address halting form is already unconditional.
 
 ## Remaining work
 
@@ -1848,6 +2206,251 @@ migration remain.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
+- Track D: flat word memory, little-endian 64-bit byte packing,
+  `X86State` load/store refinement over `MemP`, the arithmetic,
+  predicate and control-flow fragment (`MinskyNaN16LiteralX86.v`), and
+  the full 15-instruction literal-step refinement tower plus
+  finite-run fetch and halting refinement
+  (`MinskyNaN16LiteralX86Refine.v`), the `PUTC` output-trace
+  refinement (`MinskyNaN16LiteralX86Output.v`), and the safe-run bridge
+  (`MinskyNaN16LiteralX86SafeBridge.v`), the word-bound/initial-state
+  and invariant tower
+  (`MinskyNaN16LiteralWordBounds.v`,
+  `MinskyNaN16LiteralX86Initial.v`,
+  `MinskyNaN16LiteralX86Invariants.v`), and the concrete loop-init and
+  always-right `N = 512` x86 block refinements
+  (`MinskyNaN16LiteralX86Concrete.v`,
+  `MinskyNaN16LiteralX86AlwaysRight.v`) are closed.  The little-endian
+  64-bit image bytes are pinned and checked as
+  `formal/utm/data/mth_minsky_test.le64.bin`; the secondary
+  immediate-boundary source class is certified in
+  `MinskyNaN16LiteralUnifiedP1.v` (`lic_small_window_halting_p1`,
+  `lic_head_window_halting_p1`, `p1_image_halting`), and the byte-level
+  x86-64 encoder `MinskyNaN16LiteralX86Asm.v` renders the block subset
+  as real opcode bytes (`X64Instr`, `x64_encode`, `x64_decode`) with the
+  verified round trip `x64_decode_encode`, the fuel-indexed whole-program
+  decoder theorem `x64_decode_program_fuel_encode`, and computed
+  example byte streams.  `MinskyNaN16LiteralX86Exec.v` starts the
+  byte-to-block semantic bridge: `X64ExecState`, `x64_exec_instr`,
+  `x64_exec_list` and the relation `Z64Rep` (guest register slots and
+  packed flags) support proved block-execution refinements for the
+  register-only literal instructions `MOVI`, `CMP`, `ADD`, `SUB`,
+  `SHL`, `SHR` and `BOOL.8` (`x64_exec_MOVI`, ..., `x64_exec_BOOL8`).
+  `MinskyNaN16LiteralX86ExecMem.v` extends the byte-level execution to
+  the payload-memory view: [Z64MemRep] adds the data cells at
+  [x64_data_addr a] holding [word_payload (mem_getN tn m a)], the
+  load/store blocks use the separate data base [x64_dbase], and
+  `x64_exec_LD` / `x64_exec_ST` prove exact [lp_execN] refinement of
+  the encoded load/store sequences (including the NaN16 constructor
+  store payload).  `MinskyNaN16LiteralX86ExecFull.v` adds the full
+  guest state (`f_exec`, PC, halted bit, output string), the relation
+  `Z64FullRep`, and executes the byte-level blocks through non-control
+  instructions including `PUTC`: `x64_full_step_refines` proves that the
+  encoded block updates the guest PC, halted flag and output string
+  exactly as `lp_execN` for all register, memory, and output
+  instructions.  `MinskyNaN16LiteralX86ExecControl.v` completes the
+  instruction set with the control-flow semantics: conditional and
+  unconditional jumps via `x86_pred_holds`, call/return through guest
+  register 15, conditional return, and halt
+  (`x64_full_step_all_refines` covers all 15 literal instructions).
+  `MinskyNaN16LiteralX86Driver.v` packages the per-instruction byte
+  semantics into a program-list driver: `x64_driver_run` fetches
+  instructions by guest PC from the program list and applies
+  `x64_full_step_all`, and `x64_driver_run_refines` proves it refines
+  `lp_runN` along any safe literal run with the explicit address/output
+  bounds `x64_run_extra`.  `MinskyNaN16LiteralX64Initial.v` provides the
+  concrete initial full byte state `x64_full_state_of_lp`, the sparse
+  memory `x64_mem_lookup` matching register slots and payload cells,
+  and `Z64FullRep_state_of_lp` / `Z64FullRep_state_of_lp_ready`;
+  `x64_driver_run_refines_state_of_lp` instantiates the driver from any
+  `LPReadyN` literal state with a two-bit flag word.
+  `MinskyNaN16LiteralX86FullRun.v` closes the concrete 21,025-step
+  N = 256 reset run through loop exit and puts: `LPReadyN_lp_reset`,
+  `fixture_safeN_reset`, `fixture_x86_full_run_rep`,
+  `fixture_x86_full_run_halted`, `fixture_x86_full_run_pc`,
+  `fixture_x86_full_run_r1`, `fixture_x86_full_run_trace` and
+  `fixture_x86_full_run_final`.  The fourth concrete source class
+  `p1f_start` (lookup failure on `p1r_rows`) is certified in
+  `MinskyNaN16LiteralUnifiedP1F.v` with clock bound `2^20`, yielding
+  `lic_small_window_halting_p1f`, `lic_head_window_halting_p1f`,
+  `p1f_image_halting` and `p1f_head_window_image_halting`.
+  `MinskyNaN16LiteralX64FullRun.v` discharges `x64_run_extra` for the
+  21,025-step reset run via `x64_extra_bound`, the fast boolean checker
+  `x64_run_extra_check` and its soundness proof, and packages the
+  concrete byte-level full run through `fixture_x64_driver_run_rep`,
+  `fixture_x64_driver_run_halted`, `fixture_x64_driver_run_pc`,
+  `fixture_x64_driver_run_out` and `fixture_x64_driver_run_final`
+  (halted at pc 28 with the exact PASS output string).
+  `MinskyNaN16LiteralX86Fetch.v` adds the byte-level fetch/decode
+  certificate for encoded blocks and the concrete fixture run:
+  `x64_block_bytes_decode`, `x64_program_flat_bytes`,
+  `fixture_x64_prog_flat_bytes`, `x64_wf_bool`,
+  `fixture_x64_prog_blocks_wf`, `x64_fetch_block_decode`,
+  `x64_byte_run_trace`, `x64_byte_run_trace_of_prog`,
+  `x64_driver_run_refines_with_byte_fetch` and
+  `fixture_x64_driver_run_with_byte_fetch`.  `MinskyNaN16LiteralX86IpLoop.v`
+  adds a genuine linear instruction-pointer decode/execute loop:
+  `x64_decode_cursor` and `x64_cursor_exec` consume encoded bytes one
+  x86 instruction at a time, advance `ip` by each encoded instruction's
+  length, and `x64_ip_block_exec`, `x64_ip_program_exec`,
+  `fixture_x64_ip_program_decode` and `fixture_x64_ip_program_exec`
+  prove exact block/program recovery on well-formed and assembled
+  fixture bytes.  `MinskyNaN16LiteralX86IpStep.v` proves
+  `x64_full_step_f_exec_eq_block_exec` for every non-CALL literal
+  instruction and lifts it through the cursor loop as
+  `x64_ip_full_step_exec` / `fixture_x64_ip_full_step_exec`.
+  `MinskyNaN16LiteralX86IpAll.v` closes the remaining [pCALL] case of
+  the IP-loop agreement by isolating the guest-PC-dependent return-
+  address write in `x64_call_return_write` / `x64_ip_block_exec_full`:
+  `x64_full_step_f_exec_eq_ip_exec_all`, `x64_ip_full_step_exec_all`
+  and `fixture_x64_ip_full_step_exec_all` cover all fifteen literal
+  instructions.  `MinskyNaN16LiteralX86IpProgram.v` turns this into a
+  dynamic byte-IP loop over the flat encoded program: `x64_program_bytes`
+  is the flat assembly, `x64_block_offset prog pc` locates each block by
+  guest PC, `x64_flat_block_decode` / `x64_flat_block_exec` prove the
+  byte-offset fetch, and `x64_ip_dynamic_run` carries an `X64FullState`
+  with a byte instruction pointer through control transfers;
+  `x64_ip_dynamic_run_eq_driver` proves its full-state projection is
+  exactly `x64_driver_run`.  `MinskyNaN16LiteralX86IpConcrete.v`
+  specializes this to the assembled fixture:
+  `fixture_x64_ip_dynamic_run_rep`, `_halted`, `_pc`, `_out` and
+  `_final` show the dynamic byte-IP run from the constructed initial
+  full state halts at pc 28, carries the PASS output string, and remains
+  `Z64FullRep`-related to the literal 21,025-step result.
+  `MinskyNaN16LiteralX86ByteControl.v` adds a pure byte-linear control
+  machine `X64HwState` with explicit byte `hw_ip` and return stack:
+  `x64_hw_step` fetches/executes instructions at the IP, branch/call
+  targets are byte-offset immediates, and concrete assembled programs
+  are verified for unconditional jump (`hw_jump_final_spec`), call/ret
+  (`hw_call_final_spec`) and conditional taken/fall-through
+  (`hw_jcc_taken_spec`, `hw_jcc_fallthrough_spec`), plus a byte-linear
+  countdown loop (`hw_loop_final_spec`) and immediate store/load through
+  the hardware memory view (`hw_mem_final_spec`).
+  `MinskyNaN16LiteralX86RelocDemo.v` connects a concrete guest program
+  to a relocated byte program with a byte-offset back-edge:
+  `hw_guest_driver_spec`, `hw_guest_hw_spec` and `hw_guest_agreement`
+  show the 12-step guest driver and 27-instruction pure hardware run
+  reach the same halted state, PC/IP and visible registers/flags.
+  `MinskyNaN16LiteralX86OutputDemo.v` extends the byte-linear machine
+  with an output-aware wrapper `X64HwOutState` / `x64_hwo_run` using an
+  `xi_nop` marker before `xi_mov_eax_m` for relocated `PUTC` blocks;
+  `hw_putc_driver_spec`, `hw_putc_hw_spec` and `hw_putc_agreement`
+  verify that a two-character guest print program and its 7-step pure
+  hardware byte run agree on halt, PC/IP, output string and `eax`.
+  `MinskyNaN16LiteralX86CallDemo.v` adds a relocated call/return guest
+  program whose hardware encoding uses a byte-offset call target and the
+  hardware return stack: `hw_call_driver_spec`, `hw_call_hw_spec` and
+  `hw_call_agreement` show both runs agree on halt, return PC/IP,
+  subroutine register memory and visible flags.
+  `MinskyNaN16LiteralX86RetpDemo.v` checks relocated `pRETP` in both
+  directions using a byte-offset skip target around `xi_ret`:
+  `hw_retp_ft_agreement` (comparison fails, skip the return and take
+  the fall-through register write) and `hw_retp_tk_agreement`
+  (comparison holds, fall through to `xi_ret` and return immediately).
+  `MinskyNaN16LiteralX86MemDemo.v` adds a relocated guest store/load
+  program through the hardware data memory view: `hw_mem_driver_spec`,
+  `hw_mem_hw_spec` and `hw_mem_agreement` verify agreement on slot 3
+  and data cell 200 value `42`.  `MinskyNaN16LiteralX86HwBlock.v`
+  proves that for any block with no control-flow instruction, the pure
+  byte-linear hardware loop executes the encoded block straight-line
+  from its byte IP and agrees exactly with `x64_block_exec`, advancing
+  the IP by the encoded byte length (`x64_hw_run_straight_encode`,
+  `x64_hw_block_exec_nonctl`).  `MinskyNaN16LiteralX86RelocLayout.v`
+  proves offset successor arithmetic (`x64_block_offset_succ`) and
+  isolates single-instruction byte-prefixed hardware control steps for
+  jump, conditional jump, call, return and halt
+  (`x64_hw_step_cons`, `x64_hw_step_jmp_cons`, `x64_hw_step_jcc_cons`,
+  `x64_hw_step_call_cons`, `x64_hw_step_ret_cons`,
+  `x64_hw_step_halt_cons`).  `MinskyNaN16LiteralX86RelocProgram.v`
+  defines the relocated control program with byte-offset targets,
+  complemented conditional-return predicates (`x64_cc_not_of_preg` and
+  `x64_cc_not_holds_of_preg`), and proves every relocated block and
+  flattened relocated program preserves the original encoded byte
+  lengths (`x64_reloc_block_bytes_length`,
+  `x64_reloc_program_bytes_length`).  The fifth concrete source class
+  `p1r3_start` (three running right hits before the boundary) is
+  certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
+  `2^20`, yielding `lic_small_window_halting_p1r3`,
+  `lic_head_window_halting_p1r3`, `p1r3_image_halting` and
+  `p1r3_head_window_image_halting`.  `MinskyNaN16LiteralUnifiedP1RFam.v`
+  proves the parameterized right-boundary family on `p1r_rows`:
+  `p1r_cfg_rel` and `p1r_rel_run_halted` establish
+  `p1r_R_eventually_halts` for every boundary `R`, and
+  `lic_small_window_halting_p1r_family` /
+  `lic_head_window_halting_p1r_family` package the small/head-window
+  witnesses, and `p1r_R_image_halting_of_clock` /
+  `p1r_R_head_window_image_halting_of_clock` the image witnesses under
+  the 32-bit clock condition.
+  `MinskyNaN16LiteralUnifiedP1FFam.v` proves the parameterized
+  lookup-failure family `p1f_shift_start R`: `p1f_R_eventually_halts`
+  for every boundary `R`, and the small/head-window family theorems
+  `lic_small_window_halting_p1f_family` /
+  `lic_head_window_halting_p1f_family`, plus the unconditional
+  all-boundary corpus (`p1f_R_clock_pos`, `p1f_R_clock_lt20`,
+  `lic_small_window_halting_p1f_all`,
+  `lic_head_window_halting_p1f_all`, `p1f_R_image_halting`,
+  `p1f_R_head_window_image_halting`).  `MinskyNaN16LiteralUnifiedP1L.v`
+  adds the left-moving-then-lookup-failure class: `p1l_R_eventually_halts`,
+  `lic_small_window_halting_p1l_family`,
+  `lic_head_window_halting_p1l_family`,
+  `p1l_R_image_halting_of_clock`,
+  `p1l_R_head_window_image_halting_of_clock`, and the concrete [R = 0]
+  instances `p1l_native_halted`, `lic_small_window_halting_p1l`,
+  `lic_head_window_halting_p1l`, `p1l_image_halting` and
+  `p1l_head_window_image_halting`.  `MinskyNaN16LiteralUnifiedP1RF.v`
+  adds the right-move-then-lookup-failure family
+  `p1rf_R_eventually_halts`, conditional window families, and concrete
+  `R = 1` witnesses `lic_small_window_halting_p1rf`,
+  `lic_head_window_halting_p1rf`, `p1rf_image_halting` and
+  `p1rf_head_window_image_halting`.  `MinskyNaN16LiteralUnifiedP1W.v`
+  adds the write-true running-right class (`p1w_step_halted`,
+  `p1w_native_halted`, `lic_small_window_halting_p1w`,
+  `lic_head_window_halting_p1w`, `p1w_image_halting`,
+  `p1w_head_window_image_halting`), and
+  `MinskyNaN16LiteralUnifiedP1WFam.v` proves the all-boundary source
+  halting and conditional window/image families for the same writer.
+  `MinskyNaN16LiteralUnifiedP2.v`
+  adds the ninth width-two immediate-boundary class (`p2_step_halted`,
+  `p2_native_halted`, `lic_small_window_halting_p2`,
+  `lic_head_window_halting_p2`, `p2_image_halting`,
+  `p2_head_window_image_halting`).  `MinskyNaN16LiteralX86IpAll.v`
+  adds the uniform all-instruction IP-loop statement including the
+  isolated [pCALL] return-address hook (`x64_call_return_write`,
+  `x64_ip_block_exec_full`, `x64_ip_full_step_exec_all`,
+  `fixture_x64_ip_full_step_exec_all`).  `MinskyNaN16LiteralX86IpProgram.v`
+  adds the flat-byte offset fetch (`x64_flat_bytes_lookup`,
+  `x64_flat_block_decode`, `x64_flat_block_exec`) and the dynamic
+  byte-IP loop `x64_ip_dynamic_run`, with
+  `x64_ip_dynamic_run_eq_driver` and
+  `fixture_x64_ip_dynamic_run_eq_driver`.
+  `MinskyNaN16LiteralX86IpConcrete.v` runs the assembled fixture bytes
+  dynamically from `fixture_x64_ip_state0` to a halted state at pc 28
+  with the PASS output and `Z64FullRep` relation
+  (`fixture_x64_ip_dynamic_run_final`).  `MinskyNaN16LiteralX86ByteControl.v`
+  adds the pure byte-linear control prototype (`X64HwState`,
+  `x64_hw_step`, `x64_hw_run`) and concrete byte jump/call/ret/jcc,
+  countdown-loop and load/store checks;
+  `MinskyNaN16LiteralX86RelocDemo.v` adds a concrete relocated
+  guest-to-hardware countdown agreement (`hw_guest_agreement`), and
+  `MinskyNaN16LiteralX86OutputDemo.v` adds an output-aware pure hardware
+  wrapper with a verified two-character `PUTC` program
+  (`hw_putc_agreement`), and `MinskyNaN16LiteralX86CallDemo.v` adds a
+  relocated guest CALL/RET agreement with the hardware byte-return stack
+  (`hw_call_agreement`), and `MinskyNaN16LiteralX86RetpDemo.v` adds
+  relocated conditional-return fall-through/taken agreements
+  (`hw_retp_ft_agreement`, `hw_retp_tk_agreement`), and
+  `MinskyNaN16LiteralX86MemDemo.v` adds relocated guest store/load data
+  memory agreement (`hw_mem_agreement`), and
+  `MinskyNaN16LiteralX86HwBlock.v` adds generic straight-line hardware
+  block execution refinement (`x64_hw_block_exec_nonctl`), and
+  `MinskyNaN16LiteralX86RelocLayout.v` adds byte-offset successor
+  arithmetic and single-instruction hardware control steps, and
+  `MinskyNaN16LiteralX86RelocProgram.v` adds the length-preserving
+  relocated control program encoding (`x64_reloc_program_bytes`).  Remaining
+  Track D/E work is connecting the full fixture guest control flow and
+  output blocks to this pure byte-linear control machine and further
+  concrete source classes with a head-window or small-window halting
+  witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
