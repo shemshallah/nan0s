@@ -2092,6 +2092,13 @@ certified in `MinskyNaN16LiteralUnifiedP1RF.v`:
 families, and the concrete `R = 1` instance
 (`lic_small_window_halting_p1rf`, `lic_head_window_halting_p1rf`,
 `p1rf_image_halting` and `p1rf_head_window_image_halting`).
+An eighth concrete source class, the write-true row `p1w_row` on
+`p1w_rows` with two running right moves before the blocked boundary at
+`R = 2`, is certified in `MinskyNaN16LiteralUnifiedP1W.v`:
+`p1w_step_halted`, `p1w_source_halting`,
+`lic_small_window_halting_p1w`, `lic_head_window_halting_p1w`,
+`p1w_image_halting` and `p1w_head_window_image_halting`.  Its tape
+writes are non-blank (`wr_write = true`).
 The x86 output trace
 refinement `x86_run_trace_refines` records the exact `PUTC` characters
 appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
@@ -2329,7 +2336,11 @@ frame; the canonical VM/address halting form is already unconditional.
   `p1rf_R_eventually_halts`, conditional window families, and concrete
   `R = 1` witnesses `lic_small_window_halting_p1rf`,
   `lic_head_window_halting_p1rf`, `p1rf_image_halting` and
-  `p1rf_head_window_image_halting`.  `MinskyNaN16LiteralX86IpAll.v`
+  `p1rf_head_window_image_halting`.  `MinskyNaN16LiteralUnifiedP1W.v`
+  adds the write-true running-right class (`p1w_step_halted`,
+  `p1w_native_halted`, `lic_small_window_halting_p1w`,
+  `lic_head_window_halting_p1w`, `p1w_image_halting`,
+  `p1w_head_window_image_halting`).  `MinskyNaN16LiteralX86IpAll.v`
   adds the uniform all-instruction IP-loop statement including the
   isolated [pCALL] return-address hook (`x64_call_return_write`,
   `x64_ip_block_exec_full`, `x64_ip_full_step_exec_all`,
