@@ -1048,9 +1048,10 @@ order for the rest of the P1 C++17 track.
   and pointers.  Positive covers const getters/methods, `noexcept`, const
   conversion operators, out-of-line definitions, virtual const dispatch and
   pure-virtual const overrides; negatives reject private const members
-  (`!C0058`) and missing const methods (`!C0048`).  Limits: const-correctness
-  enforcement and distinct const/non-const overload mangling are not tracked
-  yet.
+  (`!C0058`) and missing const methods (`!C0048`).  Limits: pointer-to-const
+  receiver tracking, member-access const enforcement and implicit operator
+  receiver constness remain; const/non-const overload selection and virtual
+  override const matching landed in the const-member overload slice below.
 
 - **Reference binding to rvalue temporaries**
   (`tools/ncc_cpp_refrval_gate.sh`): `p_ref_init_value` detects a non-lvalue
@@ -1543,6 +1544,40 @@ order for the rest of the P1 C++17 track.
   Limits: heap-backed `I_RETSTRUCT` objects are still not freed after
   destruction (matching existing temporary-cleanup behavior), and local
   block-reference lifetime extension remains unchanged.
+
+- **Const-qualified member overload selection and virtual matching**
+  (`tools/ncc_cpp_constsel_gate.sh`): `p_func` records trailing `const` in
+  `W_M_CONST` and stamps `SY_USED` bit `0x01000000` on the method symbol;
+  deferred replay preserves its Phase-1 symbol and virtual slot
+  (`W_PF_PRESET` skips prototype-copy blocks), and out-of-line virtual
+  definitions inherit virtual markers/slots in `link_proto_entry` after
+  matching the full signature including const.  `sym_method_lookup_typed`
+  filters non-const candidates on const receivers (`W_MT_RCCONST`,
+  `W_MLT_CONSTMIS`) and prefers non-const overloads for non-const receivers
+  on score ties (`W_MLT_CVQ`/`W_MLT_BCVQ`); `mt_args_emit` saves and
+  restores receiver constness per nesting depth (`NCC_METHRC`) and reports
+  `!C0048` when only non-const overloads exist for a const receiver.  Named
+  method calls capture receiver constness from `W_LCONST`, functor calls
+  preserve the object/reference symbol const bit (`pp_call_obj`), bare calls
+  inside methods use the current method's `W_M_CONST`, and static methods
+  bypass receiver const filtering.  `sym_same_sig`
+  and `method_sig_match_sym` include const qualification so overloads remain
+  distinct and virtual overrides require matching constness.  New scratch
+  words `W_M_CONST`/`W_MT_RCCONST`/`W_MLT_CVQ`/`W_MLT_BCVQ`/
+  `W_MLT_CONSTMIS`/`W_PF_PRESET` use `0xF0AEE-0xF0AF3`, and `NCC_METHRC`
+  occupies 16 words at 2073720.  Positive coverage includes const/non-const
+  overloads with and without arguments, const references, direct const
+  objects and non-const references, bare calls inside const/non-const
+  methods, explicit member `operator+` and call-operator overloads,
+  out-of-line methods, virtual const/non-const overloads and overrides,
+  out-of-line virtual overloads, and static methods called through const
+  objects/references, matching clang++ and native x86-64.
+  Negatives cover `!C0048` for non-const methods on const receivers
+  (named/bare/functor) and missing methods, `!C0059` for const-mismatched
+  virtual overrides in both directions, and `!C0058` for private const
+  methods.  Limits: pointer-to-const receiver tracking (`const T*`), member
+  access/mutation const enforcement, implicit operator-expression receiver
+  constness and member-function-pointer const qualification remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

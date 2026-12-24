@@ -2577,9 +2577,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       getters/methods, noexcept, const conversion ops, out-of-line
       definitions and virtual/pure const overrides; negatives private const
       member !C0058 and missing const method !C0048; limits:
-      const-correctness enforcement and const/non-const overload mangling
-      are not tracked yet; gated by `ncc_cpp_constfn_gate` (native x86-64
-      positive + !C0058/!C0048 negatives).
+      pointer-to-const receiver tracking, member-access const enforcement and
+      implicit operator receiver constness remain; const/non-const overload
+      selection landed in the const-member overload slice below; gated by
+      `ncc_cpp_constfn_gate` (native x86-64 positive + !C0058/!C0048
+      negatives).
 - [x] C++ reference binding to rvalue temporaries: `p_ref_init_value`
       detects non-lvalue initializers (`W_LVAL==0`) after the class
       conversion-operator attempt and materializes temporaries; class target
@@ -2930,6 +2932,32 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       operators; limits: `I_RETSTRUCT` heap objects are not freed and local
       block-reference extension is unchanged; gated by
       `ncc_cpp_refslot_gate` (native x86-64 positive + 8 negatives).
+- [x] C++ const-qualified member overload selection and virtual matching:
+      `p_func` records trailing const in `W_M_CONST` and stamps `SY_USED`
+      bit `0x01000000`; deferred replay keeps Phase-1 symbols/slots via
+      `W_PF_PRESET`; out-of-line virtual definitions inherit markers/slots
+      in `link_proto_entry` after const-aware signature matching;
+      `sym_method_lookup_typed` filters non-const methods on const receivers
+      (`W_MT_RCCONST`/`W_MLT_CONSTMIS`) and prefers non-const overloads on
+      score ties (`W_MLT_CVQ`/`W_MLT_BCVQ`); `mt_args_emit` saves/restores
+      receiver constness per depth (`NCC_METHRC`) and reports `!C0048` when
+      only non-const overloads exist; named method/functor/bare call paths
+      propagate receiver constness and static methods bypass the filter;
+      `sym_same_sig`/`method_sig_match_sym` include const qualification for
+      overload distinction and virtual override matching; new scratch `W_M_CONST/MT_RCCONST/MLT_CVQ/
+      MLT_BCVQ/MLT_CONSTMIS/PF_PRESET` at `0xF0AEE-0xF0AF3` and
+      `NCC_METHRC` at 2073720; positive covers const/non-const overloads
+      with/without args, refs/direct objects, bare calls, explicit member
+      operator+ and call-operator overloads, out-of-line methods, virtual
+      const/non-const overloads/overrides, out-of-line virtual overloads and
+      static methods through const objects/refs (host clang++ match + native
+      x86-64); 7 negatives cover `!C0048` non-const-on-const named/bare/
+      functor and missing method, `!C0059`
+      const-mismatched overrides both ways, `!C0058` private const method;
+      limits: pointer-to-const tracking, member-access/mutation const
+      enforcement, implicit operator-expression receiver constness and
+      member-function-pointer const qualification; gated by
+      `ncc_cpp_constsel_gate` (native x86-64 positive + 7 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

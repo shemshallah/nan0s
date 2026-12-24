@@ -1733,6 +1733,12 @@
 .equ W_GDST_DIA     0xF0AEB  ; saved W_DI_ACTIVE across slot teardown
 .equ W_GDST_DIM     0xF0AEC  ; saved W_DI_MODE across slot teardown
 .equ W_GDST_DID     0xF0AED  ; saved W_DI_ADDR across slot teardown
+.equ W_M_CONST      0xF0AEE  ; current method declaration/definition is const
+.equ W_MT_RCCONST   0xF0AEF  ; method call receiver is const
+.equ W_MLT_CVQ      0xF0AF0  ; method candidate const preference
+.equ W_MLT_BCVQ     0xF0AF1  ; best method candidate const preference
+.equ W_MLT_CONSTMIS 0xF0AF2  ; typed method lookup skipped non-const on const receiver
+.equ W_PF_PRESET    0xF0AF3  ; p_func is replaying a deferred method body
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
 .equ W_TG_N         0xF0A53  ; current-function frame temporary guard slot count
 .equ W_XT_N         0xF0A89  ; extended-temporary cleanup entry count
@@ -1809,6 +1815,7 @@
 .equ NCC_VDISP    2132000  ; vtable method symbol rows: 128 x 128 words
 .equ NCC_METHV    2074000  ; 16 nested method-call receiver class types
 .equ NCC_METHRV   2073700  ; 16 nested method-call receiver value categories
+.equ NCC_METHRC   2073720  ; 16 nested method-call receiver const flags
 .equ W_GARR_DBASE  0xF0B96  ; default-store loop type scratch
 .equ NCC_CLEAN   2009000    ; local destructor entries (offset,type)
 .equ NCC_GDST    2020000    ; global dtor entries: 256 x 7 words
@@ -2750,6 +2757,7 @@ ST r0,r0,#W_CTOR_BRACE
 ST r0,r0,#W_CTOR_NOEXP
 ST r0,r0,#W_ASG_DEPTH
 ST r0,r0,#W_MT_RVCUR
+ST r0,r0,#W_MT_RCCONST
 ST r0,r0,#W_RVAL
 ST r0,r0,#W_ARG_RVAL
 ST r0,r0,#W_CTL_PROBE
@@ -4546,6 +4554,21 @@ ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_MSA_A
 ST r2,r0,#W_MSA_B
+; const qualification must match for an override
+LD r1,r0,#W_MSA_A
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x01000000
+BOOL.8 r2,r2,r3
+ST r2,r0,#W_MSA_R
+LD r1,r0,#W_MSA_B
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x01000000
+BOOL.8 r2,r2,r3
+LD r4,r0,#W_MSA_R
+CMP r2,r4
+JMP[NE] @msa_no
 LD r1,r0,#W_MSA_B
 CALL @ty_func_from_method
 ST r1,r0,#W_MSA_FT
@@ -15355,6 +15378,7 @@ CMP r1,r2
 JMP[NE] @ppq_data
 ; qualified static method call: Class::method(...)
 ST r0,r0,#W_MT_RVCUR
+ST r0,r0,#W_MT_RCCONST
 LD r1,r0,#W_STAT_CLS
 CALL @mt_lookup
 CMP r1,r0
@@ -15501,6 +15525,11 @@ LD r4,r1,#SY_TYPE
 LD r5,r1,#SY_CLS
 ST r4,r0,#W_LTYPE
 ST r4,r0,#W_ETYPE
+; receiver constness comes from the object/reference symbol
+LD r6,r1,#SY_USED
+LA r7,0x80000000
+BOOL.8 r6,r6,r7
+ST r6,r0,#W_LCONST
 MOVI r6,#SK_GLOBAL
 CMP r2,r6
 JMP[EQ] @pp_call_obj_g
@@ -15515,7 +15544,6 @@ ADD r1,r3,r0
 CALL @px_addr_g
 pp_call_obj_addr:
 ST r0,r0,#W_LBIT
-ST r0,r0,#W_LCONST
 ST r0,r0,#W_RVAL
 MOVI r1,1
 ST r1,r0,#W_LVAL
@@ -16923,6 +16951,8 @@ ADDI r3,r14,-1
 ST r1,r3,0
 CALL @expr_is_rvalue
 ST r1,r0,#W_MT_RVCUR
+LD r1,r0,#W_LCONST
+ST r1,r0,#W_MT_RCCONST
 CALL @p_emit_rv
 ; complete the receiver pair unless the receiver expression already left a
 ; far (low,high) address pair on the eval stack (e.g. (*p) or *this)
@@ -19982,6 +20012,14 @@ LD r3,r1,#SY_RQ
 LD r4,r2,#SY_RQ
 CMP r3,r4
 JMP[NE] @smsg_no
+LD r3,r1,#SY_USED
+LA r4,0x01000000
+BOOL.8 r3,r3,r4
+LD r4,r2,#SY_USED
+LA r5,0x01000000
+BOOL.8 r4,r4,r5
+CMP r3,r4
+JMP[NE] @smsg_no
 LD r1,r1,#SY_ARG
 LD r2,r2,#SY_ARG
 MOVI r3,0
@@ -20332,6 +20370,9 @@ ADDI r1,r1,-1
 ST r1,r0,#W_MLT_BEST
 ST r1,r0,#W_MLT_SYM
 ST r0,r0,#W_MLT_RQMIS
+ST r0,r0,#W_MLT_CONSTMIS
+ST r0,r0,#W_MLT_CVQ
+ST r0,r0,#W_MLT_BCVQ
 ST r0,r0,#W_MLT_TIE
 ST r0,r0,#W_MLT_BREFQ
 LD r1,r0,#W_SYMUSED
@@ -20406,6 +20447,38 @@ MOVI r5,1
 ST r5,r0,#W_MLT_RQMIS
 JMP @sml_next
 sml_rq_ok:
+; const-qualified method filter: static methods ignore receiver constness;
+; const receivers only see const methods; non-const receivers prefer
+; non-const overloads on a score tie
+LD r3,r0,#W_MLT_ENT
+LD r4,r3,#SY_USED
+LA r5,0x40000000
+BOOL.8 r5,r4,r5
+CMP r5,r0
+JMP[NE] @sml_const_static
+LA r5,0x01000000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+JMP[EQ] @sml_const_nonconst
+LD r5,r0,#W_MT_RCCONST
+CMP r5,r0
+JMP[NE] @sml_const_ok
+ST r0,r0,#W_MLT_CVQ
+JMP @sml_const_ok
+sml_const_nonconst:
+LD r5,r0,#W_MT_RCCONST
+CMP r5,r0
+JMP[NE] @sml_const_skip
+MOVI r5,1
+ST r5,r0,#W_MLT_CVQ
+JMP @sml_const_ok
+sml_const_skip:
+MOVI r5,1
+ST r5,r0,#W_MLT_CONSTMIS
+JMP @sml_next
+sml_const_static:
+ST r0,r0,#W_MLT_CVQ
+sml_const_ok:
 ST r0,r0,#W_MLT_SCORE
 ST r0,r0,#W_MLT_I
 ST r0,r0,#W_MLT_CREFQ
@@ -20456,6 +20529,11 @@ LD r2,r0,#W_MLT_BREFQ
 CMPS r1,r2
 JMP[GT] @sml_take_clear
 JMP[LT] @sml_next
+LD r1,r0,#W_MLT_CVQ
+LD r2,r0,#W_MLT_BCVQ
+CMPS r1,r2
+JMP[GT] @sml_take_clear
+JMP[LT] @sml_next
 LD r1,r0,#W_MLT_ENT
 LD r2,r0,#W_MLT_SYM
 CALL @lookup_tie_check
@@ -20485,6 +20563,8 @@ LD r1,r0,#W_MLT_SCORE
 ST r1,r0,#W_MLT_BEST
 LD r1,r0,#W_MLT_CREFQ
 ST r1,r0,#W_MLT_BREFQ
+LD r1,r0,#W_MLT_CVQ
+ST r1,r0,#W_MLT_BCVQ
 LD r1,r0,#W_MLT_IDX
 ST r1,r0,#W_MLT_SYM
 sml_next:
@@ -20804,6 +20884,17 @@ LD r3,r0,#W_LP_LEN
 CALL @sym_name_eq
 CMP r1,r0
 JMP[EQ] @lp_next
+; const qualification must match the prototype
+LD r3,r0,#W_LP_ENT
+LD r4,r3,#SY_USED
+LA r5,0x01000000
+BOOL.8 r4,r4,r5
+LD r3,r0,#W_LP_NEWENT
+LD r6,r3,#SY_USED
+LA r7,0x01000000
+BOOL.8 r6,r6,r7
+CMP r4,r6
+JMP[NE] @lp_next
 LD r3,r0,#W_LP_ENT
 LD r4,r3,#SY_NP
 LD r5,r0,#W_LP_NP
@@ -20845,6 +20936,23 @@ LD r4,r2,#SY_NP
 ST r4,r3,#SY_NP
 LD r4,r2,#SY_ARG
 ST r4,r3,#SY_ARG
+; inherit virtual marker/slot from the matching prototype
+LD r3,r0,#W_LP_ENT
+LD r4,r3,#SY_USED
+LA r5,0x3E000000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+JMP[EQ] @lp_next
+ST r4,r0,#W_VF_FLAGS
+LD r4,r3,#SY_AUX
+ST r4,r0,#W_VF_AUX
+LD r2,r0,#W_LP_NEWENT
+LD r3,r2,#SY_USED
+LD r4,r0,#W_VF_FLAGS
+BOOL.14 r3,r3,r4
+ST r3,r2,#SY_USED
+LD r4,r0,#W_VF_AUX
+ST r4,r2,#SY_AUX
 JMP @lp_next
 lp_next:
 LD r1,r0,#W_LP_IDX
@@ -30465,6 +30573,7 @@ ADD r14,r14,r13
 ;        saved-sym -5, ret -4, scan -3, score -2, tie -1
 ; operator dispatch treats the receiver as an lvalue for ref-qualification
 ST r0,r0,#W_MT_RVCUR
+ST r0,r0,#W_MT_RCCONST
 LD r3,r0,#W_TKA+#TK_LEN
 LA r2,#W_TKA+#TK_TEXT
 CALL @mangle_to_buf
@@ -44115,6 +44224,12 @@ LA r2,#NCC_METHRV
 ADD r2,r2,r1
 LD r3,r0,#W_MT_RVCUR
 ST r3,r2,0
+LD r1,r0,#W_MT_DEPTH
+LA r2,#NCC_METHRC
+ADD r2,r2,r1
+LD r3,r0,#W_MT_RCCONST
+ST r3,r2,0
+LD r1,r0,#W_MT_DEPTH
 SHL r2,r1,7
 LA r3,#NCC_METHTOK
 ADD r2,r3,r2
@@ -44179,6 +44294,12 @@ LA r2,#NCC_METHRV
 ADD r2,r2,r1
 LD r3,r2,0
 ST r3,r0,#W_MT_RVCUR
+LD r1,r0,#W_MT_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_METHRC
+ADD r2,r2,r1
+LD r3,r2,0
+ST r3,r0,#W_MT_RCCONST
 ; resolve overloaded method by recorded argument types
 LD r1,r0,#W_MT_DEPTH
 SUB r1,r1,r13
@@ -44202,8 +44323,15 @@ CMP r1,r2
 JMP[NE] @mta_have_res
 LD r1,r0,#W_MLT_RQMIS
 CMP r1,r0
-JMP[EQ] @mta_no_res
+JMP[EQ] @mta_chk_const
 MOVI r1,94
+CALL @p_err
+JMP @mta_no_res
+mta_chk_const:
+LD r1,r0,#W_MLT_CONSTMIS
+CMP r1,r0
+JMP[EQ] @mta_no_res
+MOVI r1,72
 CALL @p_err
 JMP @mta_no_res
 mta_have_res:
@@ -44521,6 +44649,8 @@ CMP r1,r2
 JMP[NE] @pmd_no
 CALL @expr_is_rvalue
 ST r1,r0,#W_MT_RVCUR
+LD r1,r0,#W_LCONST
+ST r1,r0,#W_MT_RCCONST
 LD r1,r0,#W_LTYPE
 CALL @mt_lookup
 CMP r1,r0
@@ -44591,6 +44721,7 @@ MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @pmp_no
 ST r0,r0,#W_MT_RVCUR
+ST r0,r0,#W_MT_RCCONST
 LD r1,r0,#W_TY_TMP
 CALL @mt_lookup
 CMP r1,r0
@@ -44787,6 +44918,8 @@ pp_bare_method:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r0,r0,#W_MT_RVCUR
+LD r1,r0,#W_M_CONST
+ST r1,r0,#W_MT_RCCONST
 LD r1,r0,#W_CURTHIS
 CALL @mt_lookup
 CMP r1,r0
@@ -44824,6 +44957,14 @@ ST r0,r0,#W_M_OVERRIDE
 ST r0,r0,#W_M_FINAL
 ST r0,r0,#W_M_PURE
 ST r0,r0,#W_M_RQ
+ST r0,r0,#W_M_CONST
+ST r0,r0,#W_PF_PRESET
+LD r2,r0,#W_PRESET_SYM
+CMP r2,r0
+JMP[EQ] @pfu_preset_flag_done
+MOVI r3,1
+ST r3,r0,#W_PF_PRESET
+pfu_preset_flag_done:
 ST r0,r0,#W_SCOPEID
 MOVI r2,1
 ST r2,r0,#W_NEXTSCOPE
@@ -44910,27 +45051,13 @@ LD r1,r0,#W_FUNCSYM
 CALL @sym_entry
 LD r2,r0,#W_ACC_TMP
 ST r2,r1,#SY_CLS
-; out-of-line virtual method definition inherits virtual marker and slot
-LD r1,r0,#W_EXISTFUNC
-CALL @sym_entry
-LD r2,r1,#SY_USED
-LA r3,0x3E000000
-BOOL.8 r2,r2,r3
-CMP r2,r0
-JMP[EQ] @pfu_try_exp_copy
-ST r2,r0,#W_VF_FLAGS
-LD r2,r1,#SY_AUX
-ST r2,r0,#W_VF_AUX
-LD r1,r0,#W_FUNCSYM
-CALL @sym_entry
-LD r2,r1,#SY_USED
-LD r3,r0,#W_VF_FLAGS
-BOOL.14 r2,r2,r3
-ST r2,r1,#SY_USED
-LD r2,r0,#W_VF_AUX
-ST r2,r1,#SY_AUX
+; out-of-line virtual method definitions inherit virtual markers/slots in
+; link_proto_entry after the full signature (including const) is known
 pfu_try_exp_copy:
 ; out-of-line definitions inherit the prototype's explicit marker
+LD r1,r0,#W_PF_PRESET
+CMP r1,r0
+JMP[NE] @pfu_no_exp_copy
 LD r1,r0,#W_EXISTFUNC
 CALL @sym_entry
 LD r2,r1,#SY_USED
@@ -45125,6 +45252,8 @@ LD r1,r0,#W_TKA+1
 MOVI r2,#KW_CONST
 CMP r1,r2
 JMP[NE] @pfu_spec_nocv
+MOVI r1,1
+ST r1,r0,#W_M_CONST
 CALL @p_adv
 JMP @pfu_spec_l
 pfu_spec_nocv:
@@ -45219,6 +45348,12 @@ JMP[EQ] @pfu_spec_no_pure
 LA r3,0x10000000
 BOOL.14 r2,r2,r3
 pfu_spec_no_pure:
+LD r3,r0,#W_M_CONST
+CMP r3,r0
+JMP[EQ] @pfu_spec_no_const
+LA r3,0x01000000
+BOOL.14 r2,r2,r3
+pfu_spec_no_const:
 LD r1,r0,#W_M_ENT
 ST r2,r1,#SY_USED
 LD r2,r0,#W_M_RQ
