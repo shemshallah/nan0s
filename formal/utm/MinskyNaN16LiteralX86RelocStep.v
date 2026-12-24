@@ -55,7 +55,7 @@ Lemma x64_reloc_pjmp_cond :
     hw_ip st = List.length prefix ->
     hw_halted st = false ->
     hw_exec st = f_exec s ->
-    (x64_block_offset prog target < 2 ^ 32)%N ->
+    (N.of_nat (x64_block_offset prog target) < 2 ^ 32)%N ->
     let bytes :=
       prefix ++ (x64_encode_program
         (x64_reloc_block prog pc (pJMP p target)) ++ rest) in
@@ -114,8 +114,8 @@ Lemma x64_reloc_pjmp_step :
     hw_ip st = List.length prefix ->
     hw_halted st = false ->
     hw_exec st = f_exec s ->
-    (x64_block_offset prog target < 2 ^ 32)%N ->
-    (x64_block_offset prog (S pc) < 2 ^ 32)%N ->
+    (N.of_nat (x64_block_offset prog target) < 2 ^ 32)%N ->
+    (N.of_nat (x64_block_offset prog (S pc)) < 2 ^ 32)%N ->
     let bytes :=
       prefix ++ (x64_encode_program
         (x64_reloc_block prog pc (pJMP p target)) ++ rest) in
