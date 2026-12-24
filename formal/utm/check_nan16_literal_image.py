@@ -85,6 +85,7 @@ COQ_X86_IPALL = ROOT / "formal/utm/MinskyNaN16LiteralX86IpAll.v"
 COQ_X86_IPPROGRAM = ROOT / "formal/utm/MinskyNaN16LiteralX86IpProgram.v"
 COQ_X86_IPCONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86IpConcrete.v"
 COQ_X86_BYTECTL = ROOT / "formal/utm/MinskyNaN16LiteralX86ByteControl.v"
+COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -1303,6 +1304,25 @@ def main() -> int:
                 "Theorem lic_head_window_halting_p1w",
                 "Theorem p1w_image_halting",
                 "Theorem p1w_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        x86_reloc_text = COQ_X86_RELOCDEMO.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 relocation-demo file present", False, str(exc))
+        x86_reloc_text = ""
+    checker.check(
+        "Coq x86 relocation-demo declarations",
+        all(
+            marker in x86_reloc_text
+            for marker in (
+                "Definition hw_guest_prog",
+                "Definition hw_guest_hw_prog",
+                "Definition hw_guest_bytes",
+                "Lemma hw_guest_driver_spec",
+                "Lemma hw_guest_hw_spec",
+                "Theorem hw_guest_agreement",
             )
         ),
     )
