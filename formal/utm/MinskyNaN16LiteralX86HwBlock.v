@@ -82,13 +82,13 @@ Proof.
       {| hw_exec := x64_exec_instr i (hw_exec st);
          hw_ip := List.length prefix + List.length (x64_encode i);
          hw_stack := hw_stack st;
-         hw_halted := hw_halted st |}).
+         hw_halted := false |}).
     { unfold x64_hw_step. rewrite Hhalt. cbn iota.
       rewrite Hprem.
       rewrite skipn_prefix_bytes.
       rewrite <- app_assoc.
       rewrite (x64_decode_encode i (x64_encode_program is ++ rest) Hwfi).
-      cbn.
+      cbn. rewrite <- Hhalt.
       apply x64_hw_step_instr_no_ctl. exact Hnci. }
     rewrite Hstep.
     assert (Hbytes :
@@ -100,14 +100,14 @@ Proof.
       {| hw_exec := x64_exec_instr i (hw_exec st);
          hw_ip := List.length prefix + List.length (x64_encode i);
          hw_stack := hw_stack st;
-         hw_halted := hw_halted st |}).
+         hw_halted := false |}).
     + cbn [hw_exec hw_ip hw_stack hw_halted].
       rewrite List.length_app, List.length_app.
       rewrite <- Nat.add_assoc. reflexivity.
     + cbn [hw_ip]. rewrite List.length_app. reflexivity.
     + exact Hncis.
     + exact Hwfis.
-    + cbn [hw_halted]. exact Hhalt.
+    + cbn [hw_halted]. reflexivity.
 Qed.
 
 Theorem x64_hw_block_exec_nonctl :
