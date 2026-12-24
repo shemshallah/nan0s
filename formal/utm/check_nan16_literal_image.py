@@ -72,6 +72,7 @@ COQ_X86_DRIVER = ROOT / "formal/utm/MinskyNaN16LiteralX86Driver.v"
 COQ_X86_FULLRUN = ROOT / "formal/utm/MinskyNaN16LiteralX86FullRun.v"
 COQ_X64_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Initial.v"
 COQ_X64_FULLRUN = ROOT / "formal/utm/MinskyNaN16LiteralX64FullRun.v"
+COQ_X86_FETCH = ROOT / "formal/utm/MinskyNaN16LiteralX86Fetch.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -1031,6 +1032,27 @@ def main() -> int:
                 "Theorem fixture_x64_driver_run_pc",
                 "Theorem fixture_x64_driver_run_out",
                 "Theorem fixture_x64_driver_run_final",
+            )
+        ),
+    )
+    try:
+        x86_fetch_text = COQ_X86_FETCH.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 byte-fetch file present", False, str(exc))
+        x86_fetch_text = ""
+    checker.check(
+        "Coq x86 byte-fetch declarations",
+        all(
+            marker in x86_fetch_text
+            for marker in (
+                "Definition x64_block_bytes",
+                "Lemma x64_block_bytes_decode",
+                "Lemma x64_program_flat_bytes",
+                "Definition x64_wf_bool",
+                "Lemma fixture_x64_prog_blocks_wf",
+                "Fixpoint x64_byte_run_trace",
+                "Theorem x64_byte_run_trace_of_prog",
+                "Theorem fixture_x64_driver_run_with_byte_fetch",
             )
         ),
     )
