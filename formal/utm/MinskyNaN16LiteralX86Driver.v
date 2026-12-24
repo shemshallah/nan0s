@@ -81,7 +81,10 @@ Proof.
   - (* LD *) destruct Hside as [Hd Ha].
     repeat split; assumption.
   - (* ST *) destruct Hside as [Hd [Ha Haddr]].
-    repeat split; try assumption; exact Hwf.
+    split; [exact Hd|].
+    split; [exact Ha|].
+    split; [exact Haddr|].
+    split; [exact Hextra|exact Hwf].
   - (* MOVI *) destruct Hside as [Hd [Hd15 Himm]].
     split; [exact Hd|]. rewrite x64_lim32_eq. exact Himm.
   - (* BOOL *) destruct Hside as [Htbl [Hd [Hd15 [Ha [Hb Hvb]]]]].
