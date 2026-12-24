@@ -431,7 +431,7 @@ Definition x64_regfile : N := 0x50000.
 Definition x64_xpc : N := 0x50800.
 Definition x64_dbase : N := 0x60000.
 
-Definition x64_slot (r : nat) : N := N.of_nat (0x50000 + 4 * r).
+Definition x64_slot (r : nat) : N := (0x50000 + 4 * N.of_nat r)%N.
 
 Definition x64_cc_of_preg (p : preg) : X64CC :=
   match p with

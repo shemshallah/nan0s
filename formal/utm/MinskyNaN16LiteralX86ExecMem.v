@@ -25,7 +25,7 @@ Open Scope nat_scope.
 (** ** Payload-memory addresses *)
 
 Definition x64_data_addr (a : nat) : N :=
-  N.of_nat (0x60000 + 4 * a).
+  (0x60000 + 4 * N.of_nat a)%N.
 
 Lemma x64_data_addr_formula :
   forall a,
@@ -33,16 +33,8 @@ Lemma x64_data_addr_formula :
 Proof.
   intro a. unfold x64_dbase, x64_data_addr.
   rewrite N.shiftl_mul_pow2.
-  apply N2Nat.inj.
-  rewrite N2Nat.inj_add.
-  rewrite N2Nat.inj_mul.
-  rewrite N2Nat.inj_pow.
-  change (N.to_nat (N.of_nat 0x60000) +
-    (N.to_nat (N.of_nat a) * 2 ^ N.to_nat 2) =
-    N.to_nat (N.of_nat (0x60000 + 4 * a))).
-  rewrite !Nat2N.id.
-  cbn [Nat.pow].
-  rewrite Nat.mul_comm.
+  cbn [N.pow].
+  rewrite N.mul_comm.
   reflexivity.
 Qed.
 
@@ -51,13 +43,27 @@ Lemma x64_data_addr_inj :
     x64_data_addr a = x64_data_addr b -> a = b.
 Proof.
   intros a b H. unfold x64_data_addr in H.
-  assert (Hn := f_equal N.to_nat H).
-  rewrite !Nat2N.id in Hn. lia.
+  apply f_equal N.to_nat in H.
+  rewrite N2Nat.inj_add, N2Nat.inj_mul in H.
+  rewrite Nat2N.id in H.
+  change (N.to_nat 0x60000 + 4 * a =
+          N.to_nat 0x60000 + 4 * b) in H.
+  lia.
 Qed.
 
-Lemma x64_slot_data_gap :
-  0x50000 + 4 * 15 < 0x60000.
+Lemma x64_base_gapN :
+  (0x50000 + 64 < 0x60000)%N.
 Proof. vm_compute. reflexivity. Qed.
+
+Lemma x64_base_gap_nat :
+  N.to_nat 0x50000 + 64 < N.to_nat 0x60000.
+Proof.
+  pose proof (proj1 (N2Nat.inj_lt
+    (N.add 0x50000 64) 0x60000) x64_base_gapN) as H.
+  rewrite N2Nat.inj_add in H.
+  change (N.to_nat 0x50000 + 64 < N.to_nat 0x60000) in H.
+  exact H.
+Qed.
 
 Lemma x64_slot_neq_data :
   forall d a,
@@ -65,19 +71,24 @@ Lemma x64_slot_neq_data :
 Proof.
   intros d a Hd H.
   unfold x64_slot, x64_data_addr in H.
-  assert (Hn := f_equal N.to_nat H).
-  rewrite !Nat2N.id in Hn.
-  assert (Hd4 : 4 * d < 60) by lia.
-  assert (Hlt : 0x50000 + 4 * d < 0x50000 + 60).
+  apply f_equal N.to_nat in H.
+  rewrite N2Nat.inj_add, N2Nat.inj_mul in H.
+  rewrite Nat2N.id in H.
+  change (N.to_nat 0x50000 + 4 * d =
+          N.to_nat 0x60000 + 4 * a) in H.
+  assert (Hd4 : 4 * d < 64) by lia.
+  assert (Hlt : N.to_nat 0x50000 + 4 * d <
+                N.to_nat 0x50000 + 64).
   { apply Nat.add_lt_mono_l. exact Hd4. }
-  assert (Hlt2 : 0x50000 + 4 * d < 0x60000).
-  { eapply Nat.lt_trans; [exact Hlt | exact x64_slot_data_gap]. }
-  rewrite Hn in Hlt2.
-  assert (Hle : 0x60000 <= 0x60000 + 4 * a).
-  { replace (0x60000 + 4 * a) with (4 * a + 0x60000)
-      by apply Nat.add_comm.
+  assert (Hlt2 : N.to_nat 0x50000 + 4 * d < N.to_nat 0x60000)
+    by (eapply Nat.lt_trans; [exact Hlt|exact x64_base_gap_nat]).
+  rewrite H in Hlt2.
+  assert (Hle : N.to_nat 0x60000 <= N.to_nat 0x60000 + 4 * a).
+  { replace (N.to_nat 0x60000 + 4 * a)
+      with (4 * a + N.to_nat 0x60000) by apply Nat.add_comm.
     apply Nat.le_add_r. }
-  exact (Nat.lt_irrefl 0x60000 (Nat.lt_of_le_of_lt Hle Hlt2)).
+  exact (Nat.lt_irrefl (N.to_nat 0x60000)
+    (Nat.lt_of_le_of_lt Hle Hlt2)).
 Qed.
 
 (** ** 32-bit address arithmetic *)
