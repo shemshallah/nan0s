@@ -2864,10 +2864,33 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       indices, protected-base conversion inside derived method, host clang++
       parity and native x86-64; 7 negatives cover `!C0058` inaccessible
       private/protected slicing across free/method/operator/assignment/return
-      contexts; limits: bitwise base copy (no copy/move ctor), no virtual-base
-      offset chaining, and existing member-operator typed lookup limit for
-      overloads mixing class-valued params with other overloads; gated by
-      `ncc_cpp_valslice_gate` (native x86-64 positive + 7 negatives).
+      contexts; limits: bitwise base copy (no copy/move ctor) and no
+      virtual-base offset chaining; member-operator overload sets mixing
+      class-valued params with other overloads landed in the next item;
+      gated by `ncc_cpp_valslice_gate` (native x86-64 positive + 7
+      negatives).
+- [x] C++ typed lookup scratch preservation across conversion-operator
+      scoring: `ty_convop_score` now saves/restores `NCC_TSAVE` via
+      `NCC_CVQTSAVE` (2099900, 72 words) and `L_HASH` via `W_CVQ_HASH`
+      (`0xF0AE0`) alongside the existing `W_TKA` save, because `mt_lookup`/
+      `mangle_to_buf` probes rewrite the shared token scratch and token hash;
+      fixes `op_lookup_method` (token in `NCC_TSAVE`) and
+      `sym_ctor_lookup_typed` (token/hash used while scanning candidates)
+      skipping later exact candidates after non-matching class/scalar
+      candidates invoke conversion-operator scoring. Positive covers
+      class-valued member operator overload sets with scalar/other-class/ref
+      overloads declared after the selected overload in both orders,
+      derived-to-base and conversion-operator arguments, scalar RHS ranking,
+      and constructor overload sets mixing class/scalar/other-class params
+      with exact/derived/converted arguments (host clang++ match + native
+      x86-64); 9 negatives cover unmatched member operator `!C0045`,
+      unmatched constructor `!C0029`, ambiguous multiple-base operator and
+      constructor candidates `!C0061`, explicit-only copy-init `!C005D`,
+      private-base operator/constructor slicing `!C0058`, and ambiguous
+      conversion-operator operator/constructor candidates `!C0061`; limits:
+      existing additive `ty_match_score` ranking and no broad token-arena
+      refactor; gated by `ncc_cpp_lookstate_gate` (native x86-64 positive +
+      9 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

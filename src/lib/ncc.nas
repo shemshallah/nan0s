@@ -1719,6 +1719,7 @@
 .equ W_FCT_BRACE   0xF0ADF  ; functional-cast delimiter is '{' (1) not '(' (0)
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
+.equ W_CVQ_HASH     0xF0AE0  ; saved current token hash across conversion-operator ranking
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
 .equ W_TG_N         0xF0A53  ; current-function frame temporary guard slot count
 .equ W_XT_N         0xF0A89  ; extended-temporary cleanup entry count
@@ -1817,6 +1818,7 @@
 .equ NCC_CDSNAP  2096400    ; ctor base-initializer snapshots (16 x 200 words)
 .equ NCC_BSEEN   2099700    ; ctor explicit-base-index seen flags (16 words)
 .equ NCC_CVQSAVE 2099800    ; saved token around conversion-operator ranking
+.equ NCC_CVQTSAVE 2099900   ; saved token scratch around conversion-operator ranking
 .equ NCC_OPQSAVE 2123000    ; saved token around operator class conversion scan
 .equ NCC_CTQSAVE 2123100    ; saved token around conversion-constructor ranking
 .equ NCC_FOPARG  2123200    ; free operator arg types/flags (16 words)
@@ -19617,6 +19619,14 @@ LA r1,#NCC_CVQSAVE
 LA r2,#W_TKA
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+; conversion-operator probes synthesize tokens in NCC_TSAVE and mangle probes
+; update L_HASH; preserve both for callers scanning method/ctor candidates
+LA r1,#NCC_CVQTSAVE
+LA r2,#NCC_TSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#L_HASH
+ST r1,r0,#W_CVQ_HASH
 ; exact conversion operator returning the target type
 LD r1,r0,#W_CVQ_TGT
 CALL @conv_tok_set
@@ -19714,6 +19724,12 @@ LA r1,#W_TKA
 LA r2,#NCC_CVQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+LA r1,#NCC_TSAVE
+LA r2,#NCC_CVQTSAVE
+MOVI r3,#TKSZ
+BCOPY r1,r2,r3
+LD r1,r0,#W_CVQ_HASH
+ST r1,r0,#L_HASH
 ST r0,r0,#W_CCQ_DEPTH
 LD r1,r0,#W_CVQ_SYM
 MOVI r2,0xFFFF

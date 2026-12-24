@@ -1443,10 +1443,39 @@ order for the rest of the P1 C++17 track.
   conversion inside a derived method, host clang++ parity and native x86-64.
   Negatives check `!C0058` for private/protected base slicing in
   free/method/operator/assignment/return contexts.  Limits: slicing copies
-  the base subobject bitwise without running copy/move constructors, no
-  virtual/base-offset chaining beyond `base_conv_offset`, and member
-  operator overload sets mixing class-valued parameters with other
-  overloads remain subject to the existing typed member-lookup limitation.
+  the base subobject bitwise without running copy/move constructors and no
+  virtual/base-offset chaining beyond `base_conv_offset`.
+
+- **Typed lookup scratch preservation across conversion-operator scoring**
+  (`tools/ncc_cpp_lookstate_gate.sh`): `ty_convop_score` already saved and
+  restored the current parser token (`W_TKA`) around its synthesized
+  `cv<type>` conversion-operator probes, but those probes use `mt_lookup`/
+  `mangle_to_buf`, which also rewrite the shared token scratch `NCC_TSAVE`
+  and the current token hash `L_HASH`.  Typed method lookup invoked from
+  operator dispatch (`op_lookup_method`) stores its mangled lookup token in
+  `NCC_TSAVE`, and typed constructor lookup (`sym_ctor_lookup_typed`) scans
+  candidates against `NCC_TSAVE` and `L_HASH`, so scoring a class-valued
+  argument against a non-matching class/scalar candidate (via `ty_match_score`
+  -> `ty_convop_score`) corrupted the token/hash state and caused subsequent
+  exact overload candidates to be skipped.  `ty_convop_score` now copies
+  `NCC_TSAVE` to `NCC_CVQTSAVE` (2099900, 72 words) and `L_HASH` to
+  `W_CVQ_HASH` (`0xF0AE0`) before probing, restoring both alongside `W_TKA`
+  at `tcqs_restore` (mirroring the existing `ty_convctor_score` guards).
+  Positive coverage includes class-valued member operator overload sets
+  with scalar/other-class/ref overloads declared after the selected overload
+  (both declaration orders), derived-to-base and conversion-operator
+  arguments, scalar RHS ranking, and constructor overload sets mixing class,
+  scalar and other-class parameters with exact, derived and converted
+  arguments, matching clang++ and native x86-64.  Negatives cover unmatched
+  member operators (`!C0045`) and constructors (`!C0029`), ambiguous
+  multiple-base class-argument candidates for operators and constructors
+  (`!C0061`), explicit-only copy-initialization (`!C005D`), private base
+  slicing in operator/constructor calls (`!C0058`), and ambiguous
+  conversion-operator candidates (`!C0061`).  Limits: ranking still uses the
+  existing additive `ty_match_score` ranks (full conversion-sequence partial
+  ordering and built-in-vs-overloaded candidate ranking remain), and no
+  broader token-arena refactor was attempted beyond preserving `NCC_TSAVE`/
+  `L_HASH` across conversion-operator scoring.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
