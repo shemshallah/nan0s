@@ -1263,6 +1263,27 @@ def main() -> int:
             )
         ),
     )
+    try:
+        p1w_text = COQ_UNIFIED_P1W.read_text()
+    except OSError as exc:
+        checker.check("Coq p1w write-true source class file present", False, str(exc))
+        p1w_text = ""
+    checker.check(
+        "Coq p1w write-true source class declarations",
+        all(
+            marker in p1w_text
+            for marker in (
+                "Definition p1w_row",
+                "Definition p1w_start",
+                "Lemma p1w_step_halted",
+                "Theorem p1w_source_halting",
+                "Theorem lic_small_window_halting_p1w",
+                "Theorem lic_head_window_halting_p1w",
+                "Theorem p1w_image_halting",
+                "Theorem p1w_head_window_image_halting",
+            )
+        ),
+    )
     return checker.finish()
 
 
