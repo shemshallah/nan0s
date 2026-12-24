@@ -44,15 +44,24 @@ Proof.
   apply x64_decode_program_fuel_encode. exact Hwf.
 Qed.
 
+Lemma list_concat_app :
+  forall (A : Type) (l1 l2 : list (list A)),
+    concat (l1 ++ l2) = concat l1 ++ concat l2.
+Proof.
+  intros A l1 l2. induction l1 as [|x xs IH].
+  - reflexivity.
+  - cbn [concat app]. rewrite IH, app_assoc. reflexivity.
+Qed.
+
 Lemma x64_encode_program_app :
   forall p q : list X64Instr,
     x64_encode_program (p ++ q) =
     x64_encode_program p ++ x64_encode_program q.
 Proof.
-  intros p q. induction p as [|i p IH].
-  - reflexivity.
-  - cbn [x64_encode_program map concat app].
-    rewrite IH, app_assoc. reflexivity.
+  intros p q.
+  unfold x64_encode_program.
+  rewrite map_app, list_concat_app.
+  reflexivity.
 Qed.
 
 Lemma x64_encode_program_concat :
