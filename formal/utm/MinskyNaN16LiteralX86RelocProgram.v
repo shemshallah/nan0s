@@ -82,9 +82,10 @@ Proof.
          cbn [x64_reloc_block x64_block x64_jmp_block x64_encode_program
               map concat app x64_encode x64_cc_of_preg x64_cc_not_of_preg
               List.length];
-         repeat rewrite List.length_app; rewrite !le32_length; reflexivity);
-    try (repeat rewrite List.length_app; rewrite !le32_length; reflexivity).
-  Show.
+         repeat rewrite List.length_app; try rewrite !le32_length;
+         reflexivity);
+    try (repeat rewrite List.length_app; try rewrite !le32_length;
+         reflexivity).
 Qed.
 
 Fixpoint x64_reloc_instrs (prog : list InstrP) (pc : nat)
