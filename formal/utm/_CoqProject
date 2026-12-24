@@ -135,6 +135,7 @@ MinskyNaN16LiteralX86Initial.v
 MinskyNaN16LiteralX86Invariants.v
 MinskyNaN16LiteralX86Concrete.v
 MinskyNaN16LiteralX86AlwaysRight.v
+MinskyNaN16LiteralX86FullRun.v
 MinskyNaN16LiteralUnifiedP1.v
 MinskyLeftInfiniteClasses.v
 MinskyNaN16LiteralUnifiedP1R.v

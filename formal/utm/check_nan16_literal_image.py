@@ -68,6 +68,7 @@ COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
 COQ_X86_EXEC_FULL = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecFull.v"
 COQ_X86_EXEC_CONTROL = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecControl.v"
 COQ_X86_DRIVER = ROOT / "formal/utm/MinskyNaN16LiteralX86Driver.v"
+COQ_X86_FULLRUN = ROOT / "formal/utm/MinskyNaN16LiteralX86FullRun.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -947,6 +948,26 @@ def main() -> int:
                 "Lemma x64_full_side_of_LPInstrSideN",
                 "Fixpoint x64_driver_run",
                 "Theorem x64_driver_run_refines",
+            )
+        ),
+    )
+    try:
+        x86_fr_text = COQ_X86_FULLRUN.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 full-run file present", False, str(exc))
+        x86_fr_text = ""
+    checker.check(
+        "Coq x86 full-run declarations",
+        all(
+            marker in x86_fr_text
+            for marker in (
+                "Lemma LPReadyN_lp_reset",
+                "Lemma fixture_safeN_reset",
+                "Theorem fixture_x86_full_run_rep",
+                "Theorem fixture_x86_full_run_halted",
+                "Theorem fixture_x86_full_run_pc",
+                "Theorem fixture_x86_full_run_trace",
+                "Theorem fixture_x86_full_run_final",
             )
         ),
     )
