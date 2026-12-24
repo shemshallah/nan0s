@@ -69,6 +69,7 @@ COQ_UNIFIED_P1FFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1FFam.v"
 COQ_UNIFIED_P1L = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1L.v"
 COQ_UNIFIED_P1RF = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1RF.v"
 COQ_UNIFIED_P1W = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1W.v"
+COQ_UNIFIED_P2 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -1403,6 +1404,27 @@ def main() -> int:
                 "Lemma hw_mem_driver_spec",
                 "Lemma hw_mem_hw_spec",
                 "Theorem hw_mem_agreement",
+            )
+        ),
+    )
+    try:
+        p2_text = COQ_UNIFIED_P2.read_text()
+    except OSError as exc:
+        checker.check("Coq p2 width-two source class file present", False, str(exc))
+        p2_text = ""
+    checker.check(
+        "Coq p2 width-two source class declarations",
+        all(
+            marker in p2_text
+            for marker in (
+                "Definition p2_row",
+                "Definition p2_start",
+                "Lemma p2_step_halted",
+                "Theorem p2_source_halting",
+                "Theorem lic_small_window_halting_p2",
+                "Theorem lic_head_window_halting_p2",
+                "Theorem p2_image_halting",
+                "Theorem p2_head_window_image_halting",
             )
         ),
     )
