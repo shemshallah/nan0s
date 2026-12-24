@@ -59,8 +59,8 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma x64_base_gap_nat :
   N.to_nat 0x50000 + 64 < N.to_nat 0x60000.
 Proof.
-  pose proof (proj1 (N2Nat.inj_lt
-    (N.add 0x50000 64) 0x60000) x64_base_gapN) as H.
+  pose proof (N_lt_to_nat_lt (N.add 0x50000 64) 0x60000
+    x64_base_gapN) as H.
   rewrite N2Nat.inj_add, N_to_nat_64 in H.
   exact H.
 Qed.
