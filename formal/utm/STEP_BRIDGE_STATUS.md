@@ -2164,11 +2164,15 @@ already unconditional.
   instructions including `PUTC`: `x64_full_step_refines` proves that the
   encoded block updates the guest PC, halted flag and output string
   exactly as `lp_execN` for all register, memory, and output
-  instructions.  Remaining Track D/E work is the control-flow semantic
-  fragment (`CALL`/`RET`/`RETP`/`HALT`/branches), the driver/fetch model
-  tying encoded bytes to consecutive block execution, a full halted
-  concrete x86 block run through loop exit/puts, and further concrete
-  source classes with a head-window or small-window halting witness.
+  instructions.  `MinskyNaN16LiteralX86ExecControl.v` completes the
+  instruction set with the control-flow semantics: conditional and
+  unconditional jumps via `x86_pred_holds`, call/return through guest
+  register 15, conditional return, and halt
+  (`x64_full_step_all_refines` covers all 15 literal instructions).
+  Remaining Track D/E work is the driver/fetch model tying encoded bytes
+  to consecutive block execution, a full halted concrete x86 block run
+  through loop exit/puts, and further concrete source classes with a
+  head-window or small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
