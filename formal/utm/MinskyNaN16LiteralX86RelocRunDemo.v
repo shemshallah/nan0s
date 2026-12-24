@@ -112,18 +112,18 @@ Proof.
   pose proof hwr_demo_driver_spec as Hspec.
   destruct Hspec as [Hdh [Hdpc Hdout]].
   split.
-  - exact HrelFKeep.
+  { exact HrelFKeep. }
   split.
-  - exact HfullF.
+  { exact HfullF. }
   split.
-  - rewrite HfullF. exact Hdh.
+  { rewrite HfullF. exact Hdh. }
   split.
-  - rewrite HfullF. exact Hdpc.
+  { rewrite HfullF. exact Hdpc. }
   split.
-  - rewrite HoutF, HfullF. exact Hdout.
+  { rewrite HoutF, HfullF. exact Hdout. }
   split.
-  - rewrite HhaltF, HfullF. exact Hdh.
-  - rewrite HipF, HfullF, Hdpc. reflexivity.
+  { rewrite HhaltF, HfullF. exact Hdh. }
+  { rewrite HipF, HfullF, Hdpc. reflexivity. }
 Qed.
 
 Print Assumptions hwr_demo_prog_wf.
