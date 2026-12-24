@@ -183,11 +183,11 @@ Proof.
     + rewrite <- Hzf, <- Hcf. exact HflagL.
     + rewrite <- Hzf, <- Hcf.
       destruct (x86_pred_holds p (x64_lp_zf L) (x64_lp_cf L)) eqn:Ep.
-      * rewrite Ep in HcondL. cbn iota in HcondL. cbn iota.
+      * try rewrite Ep in HcondL. cbn iota in HcondL. cbn iota.
         apply x64_hwr_stack_top_of_lp_ok
           with (tn := tn) (L := L) (stack := stack);
           [exact HrepKeep | exact Hstack | exact HcondL].
-      * rewrite Ep in HcondL. cbn iota in HcondL. cbn iota.
+      * try rewrite Ep in HcondL. cbn iota in HcondL. cbn iota.
         reflexivity.
 Qed.
 
