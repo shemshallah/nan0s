@@ -79,6 +79,7 @@ COQ_X86_FETCH = ROOT / "formal/utm/MinskyNaN16LiteralX86Fetch.v"
 COQ_X86_IPLOOP = ROOT / "formal/utm/MinskyNaN16LiteralX86IpLoop.v"
 COQ_X86_IPSTEP = ROOT / "formal/utm/MinskyNaN16LiteralX86IpStep.v"
 COQ_X86_IPALL = ROOT / "formal/utm/MinskyNaN16LiteralX86IpAll.v"
+COQ_X86_IPPROGRAM = ROOT / "formal/utm/MinskyNaN16LiteralX86IpProgram.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -1170,6 +1171,27 @@ def main() -> int:
                 "Lemma x64_full_step_f_exec_eq_ip_exec_all",
                 "Theorem x64_ip_full_step_exec_all",
                 "Theorem fixture_x64_ip_full_step_exec_all",
+            )
+        ),
+    )
+    try:
+        x86_ipprog_text = COQ_X86_IPPROGRAM.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 IP-program file present", False, str(exc))
+        x86_ipprog_text = ""
+    checker.check(
+        "Coq x86 IP-program declarations",
+        all(
+            marker in x86_ipprog_text
+            for marker in (
+                "Definition x64_program_bytes",
+                "Fixpoint x64_block_offset",
+                "Lemma x64_flat_bytes_lookup",
+                "Theorem x64_flat_block_exec",
+                "Record X64IpState",
+                "Fixpoint x64_ip_dynamic_run",
+                "Theorem x64_ip_dynamic_run_eq_driver",
+                "Theorem fixture_x64_ip_dynamic_run_eq_driver",
             )
         ),
     )
