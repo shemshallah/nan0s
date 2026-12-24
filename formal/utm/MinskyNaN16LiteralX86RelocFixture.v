@@ -172,7 +172,8 @@ Proof.
   - (* pCALL *)
     exact H.
   - (* pRET *)
-    apply x64_hwr_stack_top_of_lp_ok with (L := L); assumption.
+    apply x64_hwr_stack_top_of_lp_ok
+      with (tn := tn) (L := L) (stack := stack); assumption.
   - (* pRETP *)
     assert (HboundL := andb3_true_1 _ _ _ H).
     assert (HflagL := andb3_true_2 _ _ _ H).
@@ -184,7 +185,7 @@ Proof.
       destruct (x86_pred_holds p (x64_lp_zf L) (x64_lp_cf L)) eqn:Ep.
       * rewrite Ep in HcondL. cbn iota in HcondL. cbn iota.
         apply x64_hwr_stack_top_of_lp_ok
-          with (L := L) (stack := stack);
+          with (tn := tn) (L := L) (stack := stack);
           [exact HrepKeep | exact Hstack | exact HcondL].
       * rewrite Ep in HcondL. cbn iota in HcondL. cbn iota.
         reflexivity.
