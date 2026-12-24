@@ -217,6 +217,40 @@ Fixpoint x64_ip_dynamic_run
         end
   end.
 
+Lemma x64_ip_dynamic_run_halted :
+  forall f prog bytes st,
+    f_halted (ips_full st) = true ->
+    x64_ip_dynamic_run (S f) prog bytes st = st.
+Proof.
+  intros f prog bytes st Hh.
+  cbn [x64_ip_dynamic_run]. rewrite Hh. reflexivity.
+Qed.
+
+Lemma x64_ip_dynamic_run_none :
+  forall f prog bytes st,
+    f_halted (ips_full st) = false ->
+    nth_error prog (f_pc (ips_full st)) = None ->
+    x64_ip_dynamic_run (S f) prog bytes st = st.
+Proof.
+  intros f prog bytes st Hh Hnone.
+  cbn [x64_ip_dynamic_run]. rewrite Hh, Hnone. reflexivity.
+Qed.
+
+Lemma x64_ip_dynamic_run_step :
+  forall f prog bytes st ins ip' e,
+    f_halted (ips_full st) = false ->
+    nth_error prog (f_pc (ips_full st)) = Some ins ->
+    x64_cursor_exec (List.length (x64_block ins))
+      (skipn (ips_ip st) bytes) (ips_ip st) (f_exec (ips_full st)) =
+    Some (ip', e) ->
+    x64_ip_dynamic_run (S f) prog bytes st =
+    x64_ip_dynamic_run f prog bytes
+      (x64_ip_advance prog ins (ips_full st) e).
+Proof.
+  intros f prog bytes st ins ip' e Hh Hnth Hcur.
+  cbn [x64_ip_dynamic_run]. rewrite Hh, Hnth, Hcur. reflexivity.
+Qed.
+
 Theorem x64_ip_dynamic_run_eq_driver :
   forall fuel prog bytes s,
     bytes = x64_program_bytes prog ->
@@ -230,23 +264,33 @@ Proof.
   induction fuel as [|f IH]; intros prog bytes s Hbytes Hwf.
   - cbn [x64_ip_dynamic_run x64_driver_run]. reflexivity.
   - subst bytes.
-    cbn [x64_ip_dynamic_run x64_driver_run].
-    remember (f_halted s) as hf eqn:Ehf.
-    destruct hf.
-    + cbn. reflexivity.
-    + remember (nth_error prog (f_pc s)) as no eqn:Ehno.
-      destruct no as [ins|].
-      2: { cbn. reflexivity. }
-      rewrite (x64_flat_block_exec prog (f_pc s) ins
-        (x64_block_offset prog (f_pc s)) s Hwf Ehno).
-      change (ips_full (x64_ip_dynamic_run f prog (x64_program_bytes prog)
-          (x64_ip_advance prog ins s
-            (x64_block_exec ins (f_exec s))))
-        = x64_driver_run f prog (x64_full_step_all ins s)).
-      rewrite x64_ip_advance_at_block.
-      apply IH.
-      * reflexivity.
-      * exact Hwf.
+    destruct (f_halted s) eqn:Ehf.
+    + rewrite (x64_ip_dynamic_run_halted f prog (x64_program_bytes prog)
+        {| ips_full := s;
+           ips_ip := x64_block_offset prog (f_pc s) |}).
+      2: { cbn. exact Ehf. }
+      cbn [x64_driver_run]. rewrite Ehf. reflexivity.
+    + destruct (nth_error prog (f_pc s)) as [ins|] eqn:Hnth.
+      * rewrite (x64_ip_dynamic_run_step f prog (x64_program_bytes prog)
+          {| ips_full := s;
+             ips_ip := x64_block_offset prog (f_pc s) |}
+          ins
+          (x64_block_offset prog (f_pc s) +
+             List.length (x64_block_bytes ins))
+          (x64_block_exec ins (f_exec s))).
+        2: { cbn. exact Ehf. }
+        2: { cbn. exact Hnth. }
+        2: { cbn. apply x64_flat_block_exec with (prog := prog)
+               (pc := f_pc s) (ins := ins); assumption. }
+        rewrite x64_ip_advance_at_block.
+        cbn [x64_driver_run]. rewrite Ehf, Hnth.
+        apply IH; [reflexivity|exact Hwf].
+      * rewrite (x64_ip_dynamic_run_none f prog (x64_program_bytes prog)
+          {| ips_full := s;
+             ips_ip := x64_block_offset prog (f_pc s) |}).
+        2: { cbn. exact Ehf. }
+        2: { cbn. exact Hnth. }
+        cbn [x64_driver_run]. rewrite Ehf, Hnth. reflexivity.
 Qed.
 
 (** ** Concrete assembled fixture *)
