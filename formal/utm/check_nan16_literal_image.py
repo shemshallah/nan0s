@@ -69,6 +69,7 @@ COQ_UNIFIED_P1FFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1FFam.v"
 COQ_UNIFIED_P1L = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1L.v"
 COQ_UNIFIED_P1RF = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1RF.v"
 COQ_UNIFIED_P1W = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1W.v"
+COQ_UNIFIED_P1WFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1WFam.v"
 COQ_UNIFIED_P2 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
@@ -1443,6 +1444,24 @@ def main() -> int:
                 "Lemma x64_hw_step_instr_no_ctl",
                 "Lemma x64_hw_run_straight_encode",
                 "Theorem x64_hw_block_exec_nonctl",
+            )
+        ),
+    )
+    try:
+        p1wfam_text = COQ_UNIFIED_P1WFAM.read_text()
+    except OSError as exc:
+        checker.check("Coq p1w write-true family file present", False, str(exc))
+        p1wfam_text = ""
+    checker.check(
+        "Coq p1w write-true family declarations",
+        all(
+            marker in p1wfam_text
+            for marker in (
+                "Definition p1w_shift_start",
+                "Lemma p1w_rel_run_halted",
+                "Theorem p1w_R_eventually_halts",
+                "Theorem lic_small_window_halting_p1w_family",
+                "Theorem lic_head_window_halting_p1w_family",
             )
         ),
     )
