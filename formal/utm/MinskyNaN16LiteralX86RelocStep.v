@@ -397,8 +397,9 @@ Lemma x64_list_mid_assoc :
     a ++ ((b ++ c) ++ d) = (a ++ b) ++ (c ++ d).
 Proof.
   intros A a b c d.
-  rewrite (app_assoc b c d).
-  symmetry. apply app_assoc.
+  rewrite <- (app_assoc a b (c ++ d)).
+  rewrite <- (app_assoc b c d).
+  reflexivity.
 Qed.
 
 Lemma x64_encode_pair :
@@ -441,7 +442,7 @@ Proof.
   intros cc r tail prefix st ret_addr restk Hip Hhalt Hbound Hcond Hstack.
   pose proof (x64_hw_step_jcc_cons (x64_encode xi_ret ++ tail)
     prefix cc r st Hip Hhalt Hbound) as Hj.
-  rewrite <- app_assoc in Hj.
+  rewrite app_assoc in Hj.
   destruct Hj as [Hjh [Hje [Hjs Hji]]].
   rewrite Hcond in Hji. cbn iota in Hji.
   assert (Hstep1 : x64_hw_step
@@ -545,7 +546,7 @@ Proof.
        xi_ret]) by reflexivity.
   rewrite Hrel, x64_encode_pair.
   rewrite x64_list_mid_assoc.
-  rewrite app_assoc.
+  rewrite <- app_assoc.
   rewrite (x64_hw_run_one _ st Hhalt).
   assert (HpredH : x86_pred_holds p
       (z_zf (hw_exec st)) (z_cf (hw_exec st)) = false).
