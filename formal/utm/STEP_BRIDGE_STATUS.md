@@ -2296,7 +2296,9 @@ frame; the canonical VM/address halting form is already unconditional.
   targets are byte-offset immediates, and concrete assembled programs
   are verified for unconditional jump (`hw_jump_final_spec`), call/ret
   (`hw_call_final_spec`) and conditional taken/fall-through
-  (`hw_jcc_taken_spec`, `hw_jcc_fallthrough_spec`).  The fifth
+  (`hw_jcc_taken_spec`, `hw_jcc_fallthrough_spec`), plus a byte-linear
+  countdown loop (`hw_loop_final_spec`) and immediate store/load through
+  the hardware memory view (`hw_mem_final_spec`).  The fifth
   concrete source class `p1r3_start` (three running right hits before the boundary) is
   certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
   `2^20`, yielding `lic_small_window_halting_p1r3`,
@@ -2342,8 +2344,9 @@ frame; the canonical VM/address halting form is already unconditional.
   with the PASS output and `Z64FullRep` relation
   (`fixture_x64_ip_dynamic_run_final`).  `MinskyNaN16LiteralX86ByteControl.v`
   adds the pure byte-linear control prototype (`X64HwState`,
-  `x64_hw_step`, `x64_hw_run`) and concrete byte jump/call/ret/jcc
-  checks.  Remaining Track D/E work is connecting the fixture's guest
+  `x64_hw_step`, `x64_hw_run`) and concrete byte jump/call/ret/jcc,
+  countdown-loop and load/store checks.  Remaining Track D/E work is
+  connecting the fixture's guest
   control flow and output blocks to this pure byte-linear control
   machine and further concrete source classes with a head-window or
   small-window halting witness.
