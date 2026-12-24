@@ -28,7 +28,10 @@ Proof.
   - destruct pc; cbn [nth_error] in Hnth; discriminate Hnth.
   - destruct pc as [|pc].
     + cbn [nth_error] in Hnth. inversion Hnth; subst ins.
-      cbn [x64_block_offset]. lia.
+      change (List.length (x64_block_bytes a) + x64_block_offset rest 0 =
+              0 + List.length (x64_block_bytes a)).
+      replace (x64_block_offset rest 0) with 0 by reflexivity.
+      rewrite Nat.add_0_r. reflexivity.
     + cbn [nth_error] in Hnth.
       pose proof (IH pc ins Hnth) as Hoff.
       cbn [x64_block_offset]. rewrite Hoff. lia.
