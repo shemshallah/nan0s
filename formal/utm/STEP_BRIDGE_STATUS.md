@@ -2169,9 +2169,14 @@ already unconditional.
   unconditional jumps via `x86_pred_holds`, call/return through guest
   register 15, conditional return, and halt
   (`x64_full_step_all_refines` covers all 15 literal instructions).
-  Remaining Track D/E work is the driver/fetch model tying encoded bytes
-  to consecutive block execution, a full halted concrete x86 block run
-  through loop exit/puts, and further concrete source classes with a
+  `MinskyNaN16LiteralX86Driver.v` packages the per-instruction byte
+  semantics into a program-list driver: `x64_driver_run` fetches
+  instructions by guest PC from the program list and applies
+  `x64_full_step_all`, and `x64_driver_run_refines` proves it refines
+  `lp_runN` along any safe literal run with the explicit address/output
+  bounds `x64_run_extra`.  Remaining Track D/E work is the concrete
+  initial `X64FullState` construction, a full halted concrete x86 block
+  run through loop exit/puts, and further concrete source classes with a
   head-window or small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
