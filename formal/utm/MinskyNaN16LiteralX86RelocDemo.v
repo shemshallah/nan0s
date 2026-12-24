@@ -37,7 +37,7 @@ Definition hw_guest_hw_prog : list X64Instr :=
    xi_sub_eax_ecx;
    xi_mov_m_eax (x64_slot 1);
    xi_mov_eax_m (x64_slot 1);
-   xi_mov_ecx_m (x64_slot 2);
+   xi_mov_ecx_m (x64_slot 0);
    xi_cmp_eax_ecx;
    xi_jcc cc_ne 22%N;
    xi_halt].
@@ -61,7 +61,7 @@ Lemma hw_guest_driver_spec :
   f_halted hw_guest_driver_final = true /\
   f_pc hw_guest_driver_final = 5 /\
   z_eax (f_exec hw_guest_driver_final) = 0%N /\
-  z_ecx (f_exec hw_guest_driver_final) = 1%N /\
+  z_ecx (f_exec hw_guest_driver_final) = 0%N /\
   z_zf (f_exec hw_guest_driver_final) = true.
 Proof.
   vm_compute. repeat split; reflexivity.
@@ -71,7 +71,7 @@ Lemma hw_guest_hw_spec :
   hw_halted hw_guest_hw_final = true /\
   hw_ip hw_guest_hw_final = 67 /\
   z_eax (hw_exec hw_guest_hw_final) = 0%N /\
-  z_ecx (hw_exec hw_guest_hw_final) = 1%N /\
+  z_ecx (hw_exec hw_guest_hw_final) = 0%N /\
   z_zf (hw_exec hw_guest_hw_final) = true.
 Proof.
   vm_compute. repeat split; reflexivity.
