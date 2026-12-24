@@ -1716,6 +1716,7 @@
 .equ W_CR_I        0xF0ADC  ; ctor argument reparse scan index
 .equ W_CR_PTY      0xF0ADD  ; ctor argument scan parameter type
 .equ W_CR_PARS     0xF0ADE  ; ctor argument scan parameter table
+.equ W_FCT_BRACE   0xF0ADF  ; functional-cast delimiter is '{' (1) not '(' (0)
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
@@ -15152,7 +15153,10 @@ JMP[NE] @pp_ident_var
 LD r1,r0,#W_TKB+1
 MOVI r2,#P_LPAREN
 CMP r1,r2
-JMP[EQ] @pp_call
+JMP[EQ] @pp_call_paren
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @pp_call_brace
 MOVI r2,#P_COLONCOLON
 CMP r1,r2
 JMP[EQ] @pp_qualified
@@ -15361,6 +15365,12 @@ JMP @pp_done
 ppq_bad:
 MOVI r1,72
 CALL @p_err
+pp_call_paren:
+ST r0,r0,#W_FCT_BRACE
+JMP @pp_call
+pp_call_brace:
+MOVI r1,1
+ST r1,r0,#W_FCT_BRACE
 pp_call:
 LD r1,r0,#W_TKA+2
 LA r2,0xBF979A06
@@ -15570,6 +15580,24 @@ CALL @p_err
 ppf_groom:
 ST r1,r0,#W_GLOBP
 ppf_alloc_done:
+CALL @p_adv
+LD r1,r0,#W_FCT_BRACE
+CMP r1,r0
+JMP[EQ] @ppf_ctor_path
+; brace class cast: with no constructors use aggregate initialization
+LD r1,r0,#W_FCT_TY
+MOVI r2,0
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @ppf_ctor_path
+JMP @ppf_agg_path
+ppf_ctor_path:
 ; push hidden this pair for the temporary object
 LD r1,r0,#W_FCT_BASE
 LD r2,r0,#W_FCT_MODE
@@ -15583,10 +15611,11 @@ ppf_this_hi:
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
-CALL @p_adv
 LD r1,r0,#W_FCT_TY
 ST r1,r0,#W_CTOR_TY
-ST r0,r0,#W_CTOR_BRACE
+LD r2,r0,#W_FCT_BRACE
+ST r2,r0,#W_CTOR_BRACE
+ST r0,r0,#W_FCT_BRACE
 ST r0,r0,#W_CTOR_NOEXP
 ; save outer temporary bookkeeping across nested functional casts in args
 LD r1,r0,#W_FCT_BASE
@@ -15608,6 +15637,68 @@ ST r1,r0,#W_FCT_MODE
 SUB r14,r14,r13
 LD r1,r14,0
 ST r1,r0,#W_FCT_BASE
+JMP @ppf_after_init
+ppf_agg_path:
+ST r0,r0,#W_FCT_BRACE
+; aggregate brace cast: keep current temporary bookkeeping, parser type
+; scratch and eval-sp across p_init_braced
+LD r1,r0,#W_FCT_BASE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FCT_MODE
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FCT_TY
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#R_SP
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TY_ID
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TY_TMP
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ITYPE
+ST r1,r14,0
+ADD r14,r14,r13
+; destination object address (one word) for p_init_braced
+LD r1,r0,#W_FCT_BASE
+LD r2,r0,#W_FCT_MODE
+CMP r2,r0
+JMP[NE] @ppf_agg_g
+CALL @px_addr_l
+JMP @ppf_agg_addr
+ppf_agg_g:
+CALL @px_addr_g
+ppf_agg_addr:
+LD r1,r0,#W_FCT_TY
+CALL @p_init_braced
+; restore eval stack pointer then pop saved scratch
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_ITYPE
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_TY_TMP
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_TY_ID
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#R_SP
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_FCT_TY
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_FCT_MODE
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_FCT_BASE
+ST r0,r0,#W_FCT_BRACE
+ppf_after_init:
 ; register temporary destructor if the class has a user dtor
 LD r1,r0,#W_FCT_MODE
 LD r2,r0,#W_FCT_BASE
@@ -15636,6 +15727,9 @@ JMP @pp_done
 p_scalar_fcast_body:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_FCT_BRACE
+CMP r1,r0
+JMP[NE] @psfb_brace
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
@@ -15692,6 +15786,37 @@ psfb_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
+psfb_brace:
+ST r0,r0,#W_FCT_BRACE
+MOVI r1,#P_LBRACE
+MOVI r2,20
+CALL @p_expect_p
+MOVI r1,#P_RBRACE
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @psfb_empty
+; save target type across operand parsing (nested casts clobber W_FCT_TY)
+LD r1,r0,#W_FCT_TY
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_assign
+CALL @p_emit_rv
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_FCT_TY
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+LD r1,r0,#W_FCT_TY
+CALL @px_cast_stack
+LD r1,r0,#W_FCT_TY
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ST r0,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+MOVI r1,1
+ST r1,r0,#W_RVAL
+JMP @psfb_d
 pp_call_args:
 ; save parser/IR state per call depth so a wrong overload can be reparsed
 LD r1,r0,#W_CALL_DEPTH
@@ -18235,6 +18360,22 @@ CMP r1,r0
 JMP[EQ] @pu_post
 CALL @p_typespec
 ST r1,r0,#W_FCT_TY
+; brace delimiter for scalar functional casts: int{...}, double{...}
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pu_scalar_fparen
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @pu_scalar_fbrace
+pu_scalar_fparen:
+ST r0,r0,#W_FCT_BRACE
+JMP @pu_scalar_fgo
+pu_scalar_fbrace:
+MOVI r1,1
+ST r1,r0,#W_FCT_BRACE
+pu_scalar_fgo:
 CALL @p_scalar_fcast_body
 CALL @p_postfix_loop
 JMP @pu_done
@@ -35105,6 +35246,37 @@ ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_ELT_TYPE
 ST r0,r0,#W_ELT_TMP
+; functional brace cast T{...} of the same aggregate type counts as a
+; whole-object initializer expression
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pam_d
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pam_try_var
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @pam_try_var
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pam_d
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+LD r2,r0,#W_ELT_TYPE
+CMP r1,r2
+JMP[NE] @pam_d
+MOVI r1,1
+ST r1,r0,#W_ELT_TMP
+JMP @pam_d
+pam_try_var:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2

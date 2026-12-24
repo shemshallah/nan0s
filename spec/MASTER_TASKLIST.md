@@ -2826,6 +2826,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       keep scalar preference in integer/null comparisons unless the other
       operand is a pointer; gated by `ncc_cpp_ptrconv_gate` (native x86-64
       positive + 8 negatives).
+- [x] C++ function-style brace casts: `pp_ident` recognizes type names
+      followed by `{` (setting `W_FCT_BRACE` at 0xF0ADF) and keyword scalar
+      types set the flag after `p_typespec`; `pp_fcast` emits direct-list
+      class brace casts through existing constructor-argument reparse with
+      `W_CTOR_BRACE=1`/`W_CTOR_NOEXP=0` (explicit ctors allowed) and
+      constructor-less aggregates through `p_init_braced`, preserving temp
+      bookkeeping/eval stack/`W_TY_ID`/`W_TY_TMP`/`W_ITYPE` across nested
+      initializers; `p_scalar_fcast_body` handles single-expression and empty
+      brace value-init scalar casts; `p_tok_agg_match` recognizes matching
+      `T{...}` aggregate expressions so nested brace casts copy whole objects
+      with correct size/state. Positive covers class/scalar/aggregate casts,
+      multi-arg non-narrowing conversions, explicit/default/empty
+      constructors, nested braces/casts, member assignment, globals,
+      temporary destructors, typedef scalar targets, calls/member access,
+      host clang++ parity and native x86-64; 7 negatives cover `!C0023`
+      malformed/extra braces, `!C0029` bad arity, `!C0058` private ctor,
+      `!C0009` non-type identifier brace and `!C005A` abstract class; limits:
+      no braced narrowing diagnostics, standalone type-brace statement
+      ambiguity, existing `p_init_value` class-rvalue member limits and
+      nested-brace aggregate-array elements; gated by `ncc_cpp_bracecast_gate`
+      (native x86-64 positive + 7 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

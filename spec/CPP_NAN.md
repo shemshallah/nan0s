@@ -1386,6 +1386,38 @@ order for the rest of the P1 C++17 track.
   scalar-conversion preference in integer/null comparisons unless the other
   operand is a pointer.
 
+- **Function-style brace casts**
+  (`tools/ncc_cpp_bracecast_gate.sh`): `pp_ident` recognizes a type name
+  followed by `{` and sets `W_FCT_BRACE` (`0xF0ADF`) before `pp_call`;
+  `p_unary` sets the same flag for keyword scalar types after `p_typespec`.
+  `pp_fcast` consumes the type name, then uses direct-list constructor
+  arguments with `W_CTOR_BRACE=1`/`W_CTOR_NOEXP=0` for classes with
+  constructors (allowing explicit constructors and reusing constructor
+  argument conversion reparse), or `p_init_braced` for constructor-less
+  aggregates; aggregate initialization saves/restores temporary bookkeeping,
+  eval stack pointer and parser type scratch (`W_TY_ID`, `W_TY_TMP`,
+  `W_ITYPE`) so nested brace casts do not corrupt enclosing assignments or
+  initializers.  `p_scalar_fcast_body` accepts a brace operand (single
+  expression cast or empty-brace value initialization to zero words), and
+  `p_tok_agg_match` recognizes a matching `T{...}` expression as a
+  whole-object aggregate initializer so nested `T{S{...}, x}` expressions
+  and member assignments copy with the correct size/state.  Covers
+  class/scalar/aggregate brace casts, multi-argument non-narrowing
+  conversions, explicit/default constructors, empty braces, nested
+  casts/braces, member assignment, global initializers, temporary destructor
+  timing, typedef scalar targets, calls and member access; host semantics
+  match clang++ and native x86-64.  Negatives check `!C0023` for missing
+  closing braces/extra scalar elements, `!C0029` for bad constructor arity,
+  `!C0058` for private constructors, `!C0009` for a non-type identifier
+  followed by `{`, and `!C005A` for abstract class construction.  Limits:
+  braced casts do not diagnose C++ narrowing (same as existing direct-list
+  declarations), standalone type-brace expression statements at statement
+  start (`I{7};`) still parse as ambiguous declarations, class-valued
+  aggregate members initialized directly from class rvalues/parameters
+  follow existing `p_init_value` limitations, and aggregate-array brace
+  initializers containing functional-cast elements remain limited to
+  nested-brace form.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank
