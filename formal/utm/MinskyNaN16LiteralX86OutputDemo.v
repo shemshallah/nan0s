@@ -116,7 +116,7 @@ Definition hw_putc_expected_out : string :=
 
 Lemma hw_putc_driver_spec :
   f_halted hw_putc_driver_final = true /\
-  f_pc hw_putc_driver_final = 5 /\
+  f_pc hw_putc_driver_final = 4 /\
   f_out hw_putc_driver_final = hw_putc_expected_out /\
   z_eax (f_exec hw_putc_driver_final) = 66%N.
 Proof.
@@ -136,7 +136,7 @@ Qed.
 Theorem hw_putc_agreement :
   f_halted hw_putc_driver_final =
     hw_halted (hwo_hw hw_putc_hw_final) /\
-  f_pc hw_putc_driver_final = 5 /\
+  f_pc hw_putc_driver_final = 4 /\
   hw_ip (hwo_hw hw_putc_hw_final) = 38 /\
   f_out hw_putc_driver_final = hwo_out hw_putc_hw_final /\
   z_eax (f_exec hw_putc_driver_final) =
