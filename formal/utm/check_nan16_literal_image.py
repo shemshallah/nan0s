@@ -89,6 +89,7 @@ COQ_X86_IPCONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86IpConcrete.v"
 COQ_X86_BYTECTL = ROOT / "formal/utm/MinskyNaN16LiteralX86ByteControl.v"
 COQ_X86_HWBLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX86HwBlock.v"
 COQ_X86_RELOCLAYOUT = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocLayout.v"
+COQ_X86_RELOCPROG = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocProgram.v"
 COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
 COQ_X86_OUTPUTDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86OutputDemo.v"
 COQ_X86_CALLDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86CallDemo.v"
@@ -1487,6 +1488,25 @@ def main() -> int:
                 "Lemma x64_hw_step_call_cons",
                 "Lemma x64_hw_step_ret_cons",
                 "Lemma x64_hw_step_halt_cons",
+            )
+        ),
+    )
+    try:
+        x86_relocprog_text = COQ_X86_RELOCPROG.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 relocation-program file present", False, str(exc))
+        x86_relocprog_text = ""
+    checker.check(
+        "Coq x86 relocation-program declarations",
+        all(
+            marker in x86_relocprog_text
+            for marker in (
+                "Definition x64_cc_not_of_preg",
+                "Lemma x64_cc_not_holds_of_preg",
+                "Definition x64_reloc_block",
+                "Lemma x64_reloc_block_bytes_length",
+                "Definition x64_reloc_program_bytes",
+                "Theorem x64_reloc_program_bytes_length",
             )
         ),
     )
