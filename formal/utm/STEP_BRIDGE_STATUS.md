@@ -2097,13 +2097,20 @@ model: from `lp_reset`, `x86_run_block 21025` reaches the halted state
 at pc 28 (`fixture_x86_full_run_halted`, `fixture_x86_full_run_pc`),
 leaves `r1 = 4357` (`fixture_x86_full_run_r1`) and emits exactly the
 PASS output characters (`fixture_x86_full_run_trace`), packaged as
-`fixture_x86_full_run_final`.  The remaining universality work is
-proving further concrete source classes admit a head-window or
-small-window halting witness and connecting the byte-level x86-64
-encoding (`MinskyNaN16LiteralX86Asm.v`) to a full hardware fetch model
-(the per-instruction byte semantics, driver loop, and initial full
-state construction are now in place); the canonical VM/address halting
-form is already unconditional.
+`fixture_x86_full_run_final`.  `MinskyNaN16LiteralX64FullRun.v` also
+discharges the byte-level extra bounds for this run with the boolean
+checker `x64_run_extra_check` (`fixture_x64_run_extra_check`,
+`fixture_x64_run_extra`), yielding a concrete full halted byte-state
+run: `fixture_x64_driver_run_rep`, `fixture_x64_driver_run_halted`,
+`fixture_x64_driver_run_pc`, `fixture_x64_driver_run_out` and
+`fixture_x64_driver_run_final` show that running the encoded-block
+driver from the constructed initial full state for 21,025 steps remains
+`Z64FullRep`-related to the literal final state, halts at pc 28 and
+carries exactly the PASS output string.  The remaining universality work
+is proving further concrete source classes admit a head-window or
+small-window halting witness and connecting the block-level byte model
+to a genuine linear fetch/decode x86 hardware loop; the canonical
+VM/address halting form is already unconditional.
 
 ## Remaining work
 
@@ -2200,11 +2207,17 @@ form is already unconditional.
   `p1f_start` (lookup failure on `p1r_rows`) is certified in
   `MinskyNaN16LiteralUnifiedP1F.v` with clock bound `2^20`, yielding
   `lic_small_window_halting_p1f`, `lic_head_window_halting_p1f`,
-  `p1f_image_halting` and `p1f_head_window_image_halting`.  Remaining
-  Track D/E work is discharging `x64_run_extra` for concrete byte-level
-  full runs, a genuine fetch/decode loop over encoded bytes, and further
-  concrete source classes with a head-window or small-window halting
-  witness.
+  `p1f_image_halting` and `p1f_head_window_image_halting`.
+  `MinskyNaN16LiteralX64FullRun.v` discharges `x64_run_extra` for the
+  21,025-step reset run via `x64_extra_bound`, the fast boolean checker
+  `x64_run_extra_check` and its soundness proof, and packages the
+  concrete byte-level full run through `fixture_x64_driver_run_rep`,
+  `fixture_x64_driver_run_halted`, `fixture_x64_driver_run_pc`,
+  `fixture_x64_driver_run_out` and `fixture_x64_driver_run_final`
+  (halted at pc 28 with the exact PASS output string).  Remaining Track
+  D/E work is a genuine fetch/decode loop over encoded bytes at the x86
+  instruction-pointer level and further concrete source classes with a
+  head-window or small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
