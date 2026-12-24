@@ -2056,7 +2056,12 @@ program `p1r_rows` started at `p1r_start` (two running right hits then a
 blocked boundary), is certified in
 `MinskyNaN16LiteralUnifiedP1R.v` with clock bound `2^20`:
 `lic_small_window_halting_p1r`, `lic_head_window_halting_p1r`,
-`p1r_image_halting` and `p1r_head_window_image_halting`.  The x86 output trace
+`p1r_image_halting` and `p1r_head_window_image_halting`.  A fourth
+source class, the immediate lookup-failure start `p1f_start` on
+`p1r_rows`, is certified in `MinskyNaN16LiteralUnifiedP1F.v` with clock
+bound `2^20`: `lic_small_window_halting_p1f`,
+`lic_head_window_halting_p1f`, `p1f_image_halting` and
+`p1f_head_window_image_halting`.  The x86 output trace
 refinement `x86_run_trace_refines` records the exact `PUTC` characters
 appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
 explicit fetch/address/64-bit-extra predicate `x86_run_extra` into
@@ -2086,13 +2091,19 @@ equals the sequenced x86 `PUTC` trace).  The little-endian
 64-bit image is also pinned as a 34928-byte binary artifact
 (`formal/utm/data/mth_minsky_test.le64.bin`) and checked for length,
 hash, byte equality and word round-trip in
-`check_nan16_literal_image.py`.  The remaining universality work is
+`check_nan16_literal_image.py`.  `MinskyNaN16LiteralX86FullRun.v`
+closes the concrete loop-exit/puts tail in the word-level x86 block
+model: from `lp_reset`, `x86_run_block 21025` reaches the halted state
+at pc 28 (`fixture_x86_full_run_halted`, `fixture_x86_full_run_pc`),
+leaves `r1 = 4357` (`fixture_x86_full_run_r1`) and emits exactly the
+PASS output characters (`fixture_x86_full_run_trace`), packaged as
+`fixture_x86_full_run_final`.  The remaining universality work is
 proving further concrete source classes admit a head-window or
-small-window halting witness, connecting the byte-level x86-64 encoding
-(`MinskyNaN16LiteralX86Asm.v`) to the block model through an embedded
-x86-64 semantics, and joining the concrete loop-exit/puts tail to a
-full halted x86 block run; the canonical VM/address halting form is
-already unconditional.
+small-window halting witness and connecting the byte-level x86-64
+encoding (`MinskyNaN16LiteralX86Asm.v`) to a full hardware fetch model
+(the per-instruction byte semantics, driver loop, and initial full
+state construction are now in place); the canonical VM/address halting
+form is already unconditional.
 
 ## Remaining work
 
@@ -2174,10 +2185,26 @@ already unconditional.
   instructions by guest PC from the program list and applies
   `x64_full_step_all`, and `x64_driver_run_refines` proves it refines
   `lp_runN` along any safe literal run with the explicit address/output
-  bounds `x64_run_extra`.  Remaining Track D/E work is the concrete
-  initial `X64FullState` construction, a full halted concrete x86 block
-  run through loop exit/puts, and further concrete source classes with a
-  head-window or small-window halting witness.
+  bounds `x64_run_extra`.  `MinskyNaN16LiteralX64Initial.v` provides the
+  concrete initial full byte state `x64_full_state_of_lp`, the sparse
+  memory `x64_mem_lookup` matching register slots and payload cells,
+  and `Z64FullRep_state_of_lp` / `Z64FullRep_state_of_lp_ready`;
+  `x64_driver_run_refines_state_of_lp` instantiates the driver from any
+  `LPReadyN` literal state with a two-bit flag word.
+  `MinskyNaN16LiteralX86FullRun.v` closes the concrete 21,025-step
+  N = 256 reset run through loop exit and puts: `LPReadyN_lp_reset`,
+  `fixture_safeN_reset`, `fixture_x86_full_run_rep`,
+  `fixture_x86_full_run_halted`, `fixture_x86_full_run_pc`,
+  `fixture_x86_full_run_r1`, `fixture_x86_full_run_trace` and
+  `fixture_x86_full_run_final`.  The fourth concrete source class
+  `p1f_start` (lookup failure on `p1r_rows`) is certified in
+  `MinskyNaN16LiteralUnifiedP1F.v` with clock bound `2^20`, yielding
+  `lic_small_window_halting_p1f`, `lic_head_window_halting_p1f`,
+  `p1f_image_halting` and `p1f_head_window_image_halting`.  Remaining
+  Track D/E work is discharging `x64_run_extra` for concrete byte-level
+  full runs, a genuine fetch/decode loop over encoded bytes, and further
+  concrete source classes with a head-window or small-window halting
+  witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
