@@ -76,9 +76,10 @@ Proof.
   split.
   - rewrite Hh', Hh. cbn [wr_right p1r_r1].
     rewrite Nat2Z.inj_succ. reflexivity.
-  - split; [exact HR'|].
-    split; [exact Hhalt'|].
-    intros z. rewrite Ht'. cbn [wr_write p1r_r1].
+  - split.
+    + rewrite HR'. exact HR.
+    + split; [exact Hhalt'|].
+      intros z. rewrite Ht'. cbn [wr_write p1r_r1].
     unfold source_write_at. rewrite (Ht z).
     destruct (Z.eqb z (lic_head c)); reflexivity.
 Qed.
