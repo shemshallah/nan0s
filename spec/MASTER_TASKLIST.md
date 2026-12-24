@@ -2910,9 +2910,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       match and native x86-64; 9 negatives cover `!C0054` non-const/
       unrelated temporary binding, `!C0057` uninitialized static refs,
       `!C005D` explicit constructors and `!C0058` private constructors;
-      limits: runtime pointer-slot temporaries (returned class values/class
-      conversion operators) are not lifetime-extended yet; gated by
-      `ncc_cpp_reflife_gate` (native x86-64 positive + 9 negatives).
+      limits: runtime pointer-slot temporaries landed in the next item;
+      gated by `ncc_cpp_reflife_gate` (native x86-64 positive + 9 negatives).
+- [x] C++ runtime pointer-slot temporary lifetime extension:
+      `temp_register_runtime` selects the global slot (mode 3) under
+      `W_REF_STATIC` as well as file-scope; `ref_ext_global_temp` handles
+      mode-3 records by popping the temp and registering a 7-word `NCC_GDST`
+      entry via extended `gdst_register(r6=mode,r7=type)` (mode 1 explicit
+      destructor from slot, mode 2 implicit destructor through DI mode 5 +
+      `emit_dtors_at_this`); `gdst_emit_teardown` dispatches fixed-base,
+      explicit-slot and implicit-slot entries with static/file guards; new
+      scratch `W_GDST_MODE/TYPE/R6/R7/DIA/DIM/DID` at `0xF0AE7-0xF0AED`;
+      positive covers global/static references to returned/conversion-operator
+      class values with explicit and implicit destructors, lvalue/rvalue
+      references, mixed mode-1/mode-3 ordering, multiple pointer slots,
+      conditional static init, host clang++ parity and native x86-64; 8
+      negatives cover `!C0054` non-const returned/converted refs, `!C005D`
+      explicit conversion operators and `!C0058` private conversion
+      operators; limits: `I_RETSTRUCT` heap objects are not freed and local
+      block-reference extension is unchanged; gated by
+      `ncc_cpp_refslot_gate` (native x86-64 positive + 8 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

@@ -1509,9 +1509,39 @@ order for the rest of the P1 C++17 track.
   check `!C0054` for non-const temporary binding and unrelated class
   sources, `!C0057` for uninitialized static references, `!C005D` for
   explicit conversion constructors, and `!C0058` for private conversion
-  constructors in global/static contexts.  Limits: class temporaries created
-  through runtime pointer slots (struct-returning calls and class-valued
-  conversion operators, modes 2/3) are not lifetime-extended yet; local
+  constructors in global/static contexts.  Limits: runtime pointer-slot
+  temporaries (struct-returning calls and class-valued conversion operators,
+  modes 2/3) landed in the runtime pointer-slot lifetime slice below; local
+  block-reference lifetime extension remains unchanged.
+
+- **Runtime pointer-slot temporary lifetime extension**
+  (`tools/ncc_cpp_refslot_gate.sh`): `temp_register_runtime` now selects the
+  global pointer-slot path (mode 3) during static-local reference
+  initialization (`W_REF_STATIC`) as well as for file-scope references, so
+  struct-returning call results and class-valued conversion-operator results
+  survive function return.  `ref_ext_global_temp` handles both mode-1 global
+  object records and mode-3 pointer-slot records: it pops the pending temp
+  and registers a global teardown entry via `gdst_register`, using mode 1
+  for explicit destructors (global slot address + dtor symbol) or mode 2 for
+  implicit member/base destruction (slot + class type), with guard 0 for
+  file-scope references and the static guard for static-local references.
+  `NCC_GDST` entries grow from 5 to 7 words (mode and class type appended)
+  and `gdst_register` accepts `r6=mode`/`r7=type`; `gdst_emit_teardown`
+  dispatches mode 0 fixed-base arrays as before, mode 1 by loading the
+  object pointer from the global slot before calling the explicit
+  destructor, and mode 2 by setting DI mode 5 and calling
+  `emit_dtors_at_this` so member/base destructors load the pointer from the
+  slot.  New scratch words `W_GDST_MODE`/`TYPE`/`R6`/`R7`/`DIA`/`DIM`/`DID`
+  use `0xF0AE7-0xF0AED`.  Positive coverage includes global/static
+  references to struct-returning calls and conversion-operator class results
+  (explicit and implicit destructors, lvalue and rvalue references), mixed
+  direct and pointer-slot destructor ordering, multiple pointer-slot
+  references, conditional static initialization, clang++ parity and native
+  x86-64.  Negatives cover `!C0054` non-const lvalue references to
+  returned/converted temporaries, `!C005D` explicit conversion operators,
+  and `!C0058` private conversion operators in global/static contexts.
+  Limits: heap-backed `I_RETSTRUCT` objects are still not freed after
+  destruction (matching existing temporary-cleanup behavior), and local
   block-reference lifetime extension remains unchanged.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**

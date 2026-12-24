@@ -1,0 +1,44 @@
+C1
+C2
+C3
+C4
+C15
+M31
+N30
+C11
+|glob 2 3 4 15 31 11
+C6
+sf 6
+sf2 6
+C17
+sg 17
+sg2 17
+M41
+N40
+sk 41
+sk2 41
+M9
+N8
+sh 9
+sh2 9
+cond 0
+C10
+cond1 10
+cond2 10
+C12
+sr 12
+sr2 12
+end
+D12
+D10
+m9
+m41
+D17
+D6
+D11
+m31
+D15
+D4
+D3
+D2
+D1

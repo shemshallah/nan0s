@@ -1726,6 +1726,13 @@
 .equ W_REF_L2       0xF0AE4  ; static-local reference normal-path JMP instruction
 .equ W_REF_SKIP     0xF0AE5  ; static-local reference skip POP address
 .equ W_REF_DONE     0xF0AE6  ; static-local reference join address
+.equ W_GDST_MODE    0xF0AE7  ; global dtor entry mode (0 base,1 slot,2 implicit slot)
+.equ W_GDST_TYPE    0xF0AE8  ; global dtor entry class type
+.equ W_GDST_R6      0xF0AE9  ; gdst_register argument 6 (mode)
+.equ W_GDST_R7      0xF0AEA  ; gdst_register argument 7 (type)
+.equ W_GDST_DIA     0xF0AEB  ; saved W_DI_ACTIVE across slot teardown
+.equ W_GDST_DIM     0xF0AEC  ; saved W_DI_MODE across slot teardown
+.equ W_GDST_DID     0xF0AED  ; saved W_DI_ADDR across slot teardown
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
 .equ W_TG_N         0xF0A53  ; current-function frame temporary guard slot count
 .equ W_XT_N         0xF0A89  ; extended-temporary cleanup entry count
@@ -1804,7 +1811,7 @@
 .equ NCC_METHRV   2073700  ; 16 nested method-call receiver value categories
 .equ W_GARR_DBASE  0xF0B96  ; default-store loop type scratch
 .equ NCC_CLEAN   2009000    ; local destructor entries (offset,type)
-.equ NCC_GDST    2020000    ; global dtor entries: 256 x 5 words
+.equ NCC_GDST    2020000    ; global dtor entries: 256 x 7 words
 .equ NCC_GDSTMAX 256
 .equ NCC_GUARDS  2030000    ; local-static guard addresses: 256 words
 .equ NCC_GUARDMAX 256
@@ -18638,8 +18645,10 @@ LD r15,r14,0
 RET
 
 ; ---- global/static object construction and destruction IR helpers ----
-; gdst_register: r1=object base, r2=dtor symbol, r3=guard address (0 none),
-;                r4=element count, r5=element size
+; gdst_register: r1=object base/slot, r2=dtor symbol (0 implicit),
+;                r3=guard address (0 none), r4=element count,
+;                r5=element size, r6=mode (0 fixed base,1 slot explicit,
+;                2 slot implicit), r7=class type
 gdst_register:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -18648,11 +18657,15 @@ ST r2,r0,#W_GDST_R2
 ST r3,r0,#W_GDST_R3
 ST r4,r0,#W_GDST_R4
 ST r5,r0,#W_GDST_R5
+ST r6,r0,#W_GDST_R6
+ST r7,r0,#W_GDST_R7
 LD r1,r0,#W_GDST_N
 MOVI r2,#NCC_GDSTMAX
 CMP r1,r2
 JMP[GE] @gdr_d
 SHL r2,r1,2
+SHL r3,r1,1
+ADD r2,r2,r3
 ADD r2,r2,r1
 LA r3,#NCC_GDST
 ADD r3,r3,r2
@@ -18666,6 +18679,10 @@ LD r1,r0,#W_GDST_R4
 ST r1,r3,3
 LD r1,r0,#W_GDST_R5
 ST r1,r3,4
+LD r1,r0,#W_GDST_R6
+ST r1,r3,5
+LD r1,r0,#W_GDST_R7
+ST r1,r3,6
 LD r1,r0,#W_GDST_N
 ADD r1,r1,r13
 ST r1,r0,#W_GDST_N
@@ -18773,6 +18790,8 @@ LD r2,r0,#W_GARR_SYM
 LD r3,r0,#W_GCTOR_GUARD
 LD r4,r0,#W_GARR_N
 LD r5,r0,#W_GARR_ESZ
+MOVI r6,0
+MOVI r7,0
 CALL @gdst_register
 JMP @grf_d
 grf_implicit:
@@ -18990,6 +19009,8 @@ JMP[EQ] @gdt_d
 SUB r1,r1,r13
 ST r1,r0,#W_GDST_I
 SHL r2,r1,2
+SHL r4,r1,1
+ADD r2,r2,r4
 ADD r2,r2,r1
 LA r3,#NCC_GDST
 ADD r3,r3,r2
@@ -19003,6 +19024,10 @@ LD r2,r3,3
 ST r2,r0,#W_GDST_COUNT
 LD r2,r3,4
 ST r2,r0,#W_GDST_ESZ
+LD r2,r3,5
+ST r2,r0,#W_GDST_MODE
+LD r2,r3,6
+ST r2,r0,#W_GDST_TYPE
 LD r1,r0,#W_GDST_GUARD
 CMP r1,r0
 JMP[EQ] @gdt_noguard
@@ -19020,6 +19045,9 @@ gdt_noguard:
 MOVI r2,0
 ST r2,r0,#W_GDST_L1
 gdt_guard_ok:
+LD r1,r0,#W_GDST_MODE
+CMP r1,r0
+JMP[NE] @gdt_slot
 LD r1,r0,#W_GDST_COUNT
 ST r1,r0,#W_GDST_J
 gdt_elem:
@@ -19037,6 +19065,52 @@ ADD r1,r2,r0
 LD r2,r0,#W_GDST_SYM
 CALL @gctor_emit_call
 JMP @gdt_elem
+gdt_slot:
+LD r1,r0,#W_GDST_MODE
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @gdt_slot_explicit
+; mode 2: implicit destructor through global pointer slot (DI mode 5)
+LD r1,r0,#W_DI_ACTIVE
+ST r1,r0,#W_GDST_DIA
+LD r1,r0,#W_DI_MODE
+ST r1,r0,#W_GDST_DIM
+LD r1,r0,#W_DI_ADDR
+ST r1,r0,#W_GDST_DID
+MOVI r1,1
+ST r1,r0,#W_DI_ACTIVE
+MOVI r1,5
+ST r1,r0,#W_DI_MODE
+LD r1,r0,#W_GDST_ADDR
+ST r1,r0,#W_DI_ADDR
+MOVI r1,0
+LD r2,r0,#W_GDST_TYPE
+CALL @emit_dtors_at_this
+LD r1,r0,#W_GDST_DIA
+ST r1,r0,#W_DI_ACTIVE
+LD r1,r0,#W_GDST_DIM
+ST r1,r0,#W_DI_MODE
+LD r1,r0,#W_GDST_DID
+ST r1,r0,#W_DI_ADDR
+JMP @gdt_elems_done
+gdt_slot_explicit:
+; mode 1: load object pointer from global slot, call explicit destructor
+LD r1,r0,#W_GDST_ADDR
+CALL @px_addr_g
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_PUSH
+MOVI r2,0
+CALL @ir_emit
+LA r1,#I_CALL
+LD r2,r0,#W_GDST_SYM
+MOVI r3,2
+SHL r3,r3,16
+BOOL.14 r2,r2,r3
+CALL @ir_emit
+LA r1,#I_POP
+CALL @ir_op
 gdt_elems_done:
 LD r1,r0,#W_GDST_L1
 CMP r1,r0
@@ -22480,6 +22554,9 @@ JMP[GE] @trr_d
 LD r4,r0,#W_FUNCSYM
 CMP r4,r0
 JMP[EQ] @trr_gslot
+LD r4,r0,#W_REF_STATIC
+CMP r4,r0
+JMP[NE] @trr_gslot
 ; frame pointer slot + frame guard slot at offset 80 + 4*index
 CALL @arr_temp
 ADDI r3,r14,-4
@@ -25120,6 +25197,8 @@ ADDI r3,r14,-3
 LD r3,r3,0
 MOVI r4,1
 LD r5,r0,#W_GD_SZ
+MOVI r6,0
+MOVI r7,0
 CALL @gdst_register
 JMP @gab_next
 gab_rec:
@@ -25234,6 +25313,8 @@ LD r2,r0,#W_GD_SYM
 LD r3,r0,#W_GD_GUARD
 MOVI r4,1
 LD r5,r0,#W_GD_SZ
+MOVI r6,0
+MOVI r7,0
 CALL @gdst_register
 JMP @gad_next
 gad_struct_rec:
@@ -25295,6 +25376,8 @@ LD r2,r0,#W_GD_SYM
 LD r3,r0,#W_GD_GUARD
 LD r4,r0,#W_GD_CNT
 LD r5,r0,#W_GD_ESZ
+MOVI r6,0
+MOVI r7,0
 CALL @gdst_register
 JMP @gad_next
 gad_array_rec:
@@ -37633,12 +37716,20 @@ LD r15,r14,0
 RET
 
 ; ref_ext_global_temp: r1=guard address (0 for unconditional global temp).
-; If the newest pending temporary is a mode-1 global object, remove it from
-; NCC_TEMPS and register its destructor in the global teardown list.
+; If the newest pending temporary is a mode-1 global object or a mode-3
+; runtime pointer slot, remove it from NCC_TEMPS and register its destructor
+; in the global teardown list.
+; frame slots: guard -4, slot -3, type -2, dtor -1
 ref_ext_global_temp:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
 ADD r14,r14,r13
 LD r2,r0,#W_TMPN
 CMP r2,r0
@@ -37652,14 +37743,51 @@ ADD r4,r4,r3
 LD r5,r4,0
 MOVI r6,1
 CMP r5,r6
+JMP[EQ] @regt_mode1
+MOVI r6,3
+CMP r5,r6
 JMP[NE] @regt_done
+; mode-3 global pointer slot: record slot/type/dtor, register slot teardown
+ST r2,r0,#W_TMPN
+LD r1,r4,1
+ADDI r3,r14,-3
+ST r1,r3,0
+LD r1,r4,2
+ADDI r3,r14,-2
+ST r1,r3,0
+LD r1,r4,3
+ADDI r3,r14,-1
+ST r1,r3,0
+; element size for the entry
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_size
+ADD r5,r1,r0
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r0
+MOVI r6,1
+MOVI[EQ] r6,2
+ADDI r3,r14,-4
+LD r3,r3,0
+MOVI r4,1
+ADDI r7,r14,-2
+LD r7,r7,0
+CALL @gdst_register
+JMP @regt_done
+regt_mode1:
 ST r2,r0,#W_TMPN
 LD r1,r4,1
 LD r2,r4,2
-ADDI r3,r14,-1
+ADDI r3,r14,-4
 LD r3,r3,0
 CALL @gobj_reg_for_type
 regt_done:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
 SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
