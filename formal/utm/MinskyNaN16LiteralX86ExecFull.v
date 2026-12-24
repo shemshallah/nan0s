@@ -276,32 +276,33 @@ Proof.
     + exact HmemNew.
     + constructor; assumption.
   - (* pLD *) destruct Hside as [Hd [Ha Haddr]].
-    rewrite x64_lim32_eq in Haddr.
+    assert (Haddr32 := Haddr). rewrite x64_lim32_eq in Haddr32.
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pLD d a imm))
         (x64_block_exec (pLD d a imm) (f_exec s))).
     { apply (x64_exec_LD tn L (f_exec s) d a imm);
-        [constructor; assumption | assumption | assumption | assumption]. }
+        [constructor; assumption | assumption | assumption | exact Haddr32]. }
     apply (Z64FullRep_of_advance_step tn L s (pLD d a imm)).
     + simpl; exact I.
     + exact HmemNew.
     + constructor; assumption.
-  - (* pST *) destruct Hside as [Hd [Ha [Hlen [Haddr32 Hwf]]]].
-    rewrite x64_lim32_eq in Haddr32.
+  - (* pST *) destruct Hside as [Hd [Ha [Hlen [Haddr Hwf]]]].
+    assert (Haddr32 := Haddr). rewrite x64_lim32_eq in Haddr32.
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pST d a imm))
         (x64_block_exec (pST d a imm) (f_exec s))).
     { apply (x64_exec_ST tn L (f_exec s) d a imm);
-        [constructor; assumption | assumption | assumption | assumption
-        | assumption | assumption]. }
+        [constructor; assumption | exact Hwf | exact Hd | exact Ha
+        | exact Hlen | exact Haddr32]. }
     apply (Z64FullRep_of_advance_step tn L s (pST d a imm)).
     + simpl; exact I.
     + exact HmemNew.
     + constructor; assumption.
   - (* pMOVI *) destruct Hside as [Hd Himm].
-    rewrite x64_lim32_eq in Himm.
+    assert (Himm32 := Himm). rewrite x64_lim32_eq in Himm32.
     assert (HregNew : Z64Rep (lp_reg (lp_execN tn L (pMOVI d imm)))
         (lp_k (lp_execN tn L (pMOVI d imm)))
         (x64_block_exec (pMOVI d imm) (f_exec s)))
-      by (apply (x64_exec_MOVI tn L (f_exec s) d imm); assumption).
+      by (apply (x64_exec_MOVI tn L (f_exec s) d imm);
+          [exact Hzreg | exact Hd | exact Himm32]).
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pMOVI d imm))
         (x64_block_exec (pMOVI d imm) (f_exec s))).
     { apply (Z64MemRep_after_nonmem tn L (f_exec s) (pMOVI d imm));
