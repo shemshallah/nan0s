@@ -2061,7 +2061,11 @@ source class, the immediate lookup-failure start `p1f_start` on
 `p1r_rows`, is certified in `MinskyNaN16LiteralUnifiedP1F.v` with clock
 bound `2^20`: `lic_small_window_halting_p1f`,
 `lic_head_window_halting_p1f`, `p1f_image_halting` and
-`p1f_head_window_image_halting`.  The x86 output trace
+`p1f_head_window_image_halting`.  A fifth source class, the three-right
+boundary start `p1r3_start` on `p1r_rows`, is certified in
+`MinskyNaN16LiteralUnifiedP1R3.v` with clock bound `2^20`:
+`lic_small_window_halting_p1r3`, `lic_head_window_halting_p1r3`,
+`p1r3_image_halting` and `p1r3_head_window_image_halting`.  The x86 output trace
 refinement `x86_run_trace_refines` records the exact `PUTC` characters
 appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
 explicit fetch/address/64-bit-extra predicate `x86_run_extra` into
@@ -2230,8 +2234,13 @@ VM/address halting form is already unconditional.
   `fixture_x64_prog_blocks_wf`, `x64_fetch_block_decode`,
   `x64_byte_run_trace`, `x64_byte_run_trace_of_prog`,
   `x64_driver_run_refines_with_byte_fetch` and
-  `fixture_x64_driver_run_with_byte_fetch`.  Remaining Track D/E work is
-  a genuine linear fetch/decode loop over encoded bytes at the x86
+  `fixture_x64_driver_run_with_byte_fetch`.  The fifth concrete source
+  class `p1r3_start` (three running right hits before the boundary) is
+  certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
+  `2^20`, yielding `lic_small_window_halting_p1r3`,
+  `lic_head_window_halting_p1r3`, `p1r3_image_halting` and
+  `p1r3_head_window_image_halting`.  Remaining Track D/E work is a
+  genuine linear fetch/decode loop over encoded bytes at the x86
   instruction-pointer level (the current certificate checks decoded
   blocks at each guest step) and further concrete source classes with a
   head-window or small-window halting witness.
