@@ -86,6 +86,7 @@ COQ_X86_IPALL = ROOT / "formal/utm/MinskyNaN16LiteralX86IpAll.v"
 COQ_X86_IPPROGRAM = ROOT / "formal/utm/MinskyNaN16LiteralX86IpProgram.v"
 COQ_X86_IPCONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86IpConcrete.v"
 COQ_X86_BYTECTL = ROOT / "formal/utm/MinskyNaN16LiteralX86ByteControl.v"
+COQ_X86_HWBLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX86HwBlock.v"
 COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
 COQ_X86_OUTPUTDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86OutputDemo.v"
 COQ_X86_CALLDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86CallDemo.v"
@@ -1425,6 +1426,23 @@ def main() -> int:
                 "Theorem lic_head_window_halting_p2",
                 "Theorem p2_image_halting",
                 "Theorem p2_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        x86_hwblock_text = COQ_X86_HWBLOCK.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 hardware-block file present", False, str(exc))
+        x86_hwblock_text = ""
+    checker.check(
+        "Coq x86 hardware-block declarations",
+        all(
+            marker in x86_hwblock_text
+            for marker in (
+                "Definition x64_no_ctl_instr",
+                "Lemma x64_hw_step_instr_no_ctl",
+                "Lemma x64_hw_run_straight_encode",
+                "Theorem x64_hw_block_exec_nonctl",
             )
         ),
     )
