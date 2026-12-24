@@ -2305,8 +2305,13 @@ frame; the canonical VM/address halting form is already unconditional.
   (`hw_call_final_spec`) and conditional taken/fall-through
   (`hw_jcc_taken_spec`, `hw_jcc_fallthrough_spec`), plus a byte-linear
   countdown loop (`hw_loop_final_spec`) and immediate store/load through
-  the hardware memory view (`hw_mem_final_spec`).  The fifth
-  concrete source class `p1r3_start` (three running right hits before the boundary) is
+  the hardware memory view (`hw_mem_final_spec`).
+  `MinskyNaN16LiteralX86RelocDemo.v` connects a concrete guest program
+  to a relocated byte program with a byte-offset back-edge:
+  `hw_guest_driver_spec`, `hw_guest_hw_spec` and `hw_guest_agreement`
+  show the 12-step guest driver and 27-instruction pure hardware run
+  reach the same halted state, PC/IP and visible registers/flags.  The
+  fifth concrete source class `p1r3_start` (three running right hits before the boundary) is
   certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
   `2^20`, yielding `lic_small_window_halting_p1r3`,
   `lic_head_window_halting_p1r3`, `p1r3_image_halting` and
@@ -2356,11 +2361,13 @@ frame; the canonical VM/address halting form is already unconditional.
   (`fixture_x64_ip_dynamic_run_final`).  `MinskyNaN16LiteralX86ByteControl.v`
   adds the pure byte-linear control prototype (`X64HwState`,
   `x64_hw_step`, `x64_hw_run`) and concrete byte jump/call/ret/jcc,
-  countdown-loop and load/store checks.  Remaining Track D/E work is
-  connecting the fixture's guest
-  control flow and output blocks to this pure byte-linear control
-  machine and further concrete source classes with a head-window or
-  small-window halting witness.
+  countdown-loop and load/store checks;
+  `MinskyNaN16LiteralX86RelocDemo.v` adds a concrete relocated
+  guest-to-hardware countdown agreement (`hw_guest_agreement`).
+  Remaining Track D/E work is connecting the fixture's guest control
+  flow and output blocks to this pure byte-linear control machine and
+  further concrete source classes with a head-window or small-window
+  halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
