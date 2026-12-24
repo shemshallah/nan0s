@@ -50,6 +50,23 @@ Proof.
     apply Hzdata.
 Qed.
 
+Lemma Z64MemRep_retarget :
+  forall tn L L' s s',
+    Z64MemRep tn L s ->
+    s' = s ->
+    lp_reg L' = lp_reg L ->
+    lp_mem L' = lp_mem L ->
+    lp_k L' = lp_k L ->
+    Z64MemRep tn L' s'.
+Proof.
+  intros tn L L' s s' Hmem Hs HregL HmemL HkL.
+  subst s'.
+  destruct Hmem as [Hzreg Hzdata].
+  constructor.
+  - rewrite HregL, HkL. exact Hzreg.
+  - intros a. rewrite HmemL. apply Hzdata.
+Qed.
+
 (** ** Full control-flow step semantics *)
 
 Definition x64_full_step_all
@@ -120,7 +137,12 @@ Proof.
     destruct Hmem as [Hzreg Hzdata].
     destruct Hzreg as [Hlen Hbound Hslot Hk].
     constructor.
-    + change (Z64MemRep tn L (f_exec s)); exact HmemOld.
+    + eapply (Z64MemRep_retarget tn L (lp_execN tn L (pJMP p t))
+        (f_exec s) (f_exec (x64_full_step_all (pJMP p t) s)) HmemOld).
+      * reflexivity.
+      * cbn [lp_execN lp_reg]; reflexivity.
+      * cbn [lp_execN lp_mem]; reflexivity.
+      * cbn [lp_execN lp_k]; reflexivity.
     + cbn [x64_full_step_all lp_execN f_pc lp_pc f_exec z_zf z_cf].
       rewrite Hpc.
       assert (Hpk : pack_k (z_zf (f_exec s)) (z_cf (f_exec s)) <> 3).
@@ -166,7 +188,12 @@ Proof.
     destruct Hmem as [Hzreg Hzdata].
     destruct Hzreg as [Hlen Hbound Hslot Hk].
     constructor.
-    + change (Z64MemRep tn L (f_exec s)); exact HmemOld.
+    + eapply (Z64MemRep_retarget tn L (lp_execN tn L pRET)
+        (f_exec s) (f_exec (x64_full_step_all pRET s)) HmemOld).
+      * reflexivity.
+      * cbn [lp_execN lp_reg]; reflexivity.
+      * cbn [lp_execN lp_mem]; reflexivity.
+      * cbn [lp_execN lp_k]; reflexivity.
     + cbn [x64_full_step_all lp_execN f_pc lp_pc].
       unfold lget_reg.
       rewrite (Hslot 15 ltac:(lia)).
@@ -180,7 +207,12 @@ Proof.
     destruct Hmem as [Hzreg Hzdata].
     destruct Hzreg as [Hlen Hbound Hslot Hk].
     constructor.
-    + change (Z64MemRep tn L (f_exec s)); exact HmemOld.
+    + eapply (Z64MemRep_retarget tn L (lp_execN tn L (pRETP p))
+        (f_exec s) (f_exec (x64_full_step_all (pRETP p) s)) HmemOld).
+      * reflexivity.
+      * cbn [lp_execN lp_reg]; reflexivity.
+      * cbn [lp_execN lp_mem]; reflexivity.
+      * cbn [lp_execN lp_k]; reflexivity.
     + cbn [x64_full_step_all lp_execN f_pc lp_pc].
       unfold lget_reg.
       rewrite (Hslot 15 ltac:(lia)).
@@ -197,7 +229,12 @@ Proof.
   - (* pHALT *) destruct Hrep as [Hmem Hpc Hhalt Hout].
     pose proof Hmem as HmemOld.
     constructor.
-    + change (Z64MemRep tn L (f_exec s)); exact HmemOld.
+    + eapply (Z64MemRep_retarget tn L (lp_execN tn L pHALT)
+        (f_exec s) (f_exec (x64_full_step_all pHALT s)) HmemOld).
+      * reflexivity.
+      * cbn [lp_execN lp_reg]; reflexivity.
+      * cbn [lp_execN lp_mem]; reflexivity.
+      * cbn [lp_execN lp_k]; reflexivity.
     + cbn [x64_full_step_all lp_execN f_pc lp_pc].
       rewrite Hpc. reflexivity.
     + cbn [x64_full_step_all lp_execN f_halted lp_halted]. reflexivity.
