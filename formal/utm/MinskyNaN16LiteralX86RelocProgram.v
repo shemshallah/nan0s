@@ -77,10 +77,10 @@ Proof.
                  | d a imm | d a imm | d imm | tbl d a b | d | t | | p |];
     unfold x64_block_bytes;
     cbn [x64_reloc_block x64_block x64_jmp_block x64_encode_program
-         map concat x64_encode List.length];
+         map concat app x64_encode List.length];
     try (destruct p;
          cbn [x64_reloc_block x64_block x64_jmp_block x64_encode_program
-              map concat x64_encode x64_cc_of_preg x64_cc_not_of_preg
+              map concat app x64_encode x64_cc_of_preg x64_cc_not_of_preg
               List.length];
          rewrite !le32_length; reflexivity);
     try (rewrite !le32_length; reflexivity).
