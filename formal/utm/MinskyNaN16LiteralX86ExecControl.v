@@ -63,9 +63,13 @@ Definition x64_full_step_all
          f_halted := f_halted s;
          f_out := f_out s |}
   | pCALL target =>
-      {| f_exec := {| f_exec s with
+      {| f_exec := {|
             z_mem := x64_put (z_mem (f_exec s)) (x64_slot 15)
-              (N.of_nat (S (f_pc s))) |};
+              (N.of_nat (S (f_pc s)));
+            z_eax := z_eax (f_exec s);
+            z_ecx := z_ecx (f_exec s);
+            z_zf := z_zf (f_exec s);
+            z_cf := z_cf (f_exec s) |};
          f_pc := target;
          f_halted := f_halted s;
          f_out := f_out s |}
