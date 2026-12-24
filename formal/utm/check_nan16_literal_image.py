@@ -1548,7 +1548,7 @@ def main() -> int:
                 "Lemma x64_reloc_program_bytes_lookup",
                 "Definition x64_hwr_step",
                 "Fixpoint x64_hwr_run",
-                "Definition x64_hwr_ok",
+                "Fixpoint x64_hwr_ok",
                 "Lemma x64_hwr_step_rel",
                 "Lemma x64_hwr_run_full_eq_driver",
                 "Lemma x64_hwr_run_rel",
