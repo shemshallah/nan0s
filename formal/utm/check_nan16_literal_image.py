@@ -88,6 +88,7 @@ COQ_X86_IPPROGRAM = ROOT / "formal/utm/MinskyNaN16LiteralX86IpProgram.v"
 COQ_X86_IPCONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86IpConcrete.v"
 COQ_X86_BYTECTL = ROOT / "formal/utm/MinskyNaN16LiteralX86ByteControl.v"
 COQ_X86_HWBLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX86HwBlock.v"
+COQ_X86_RELOCLAYOUT = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocLayout.v"
 COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
 COQ_X86_OUTPUTDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86OutputDemo.v"
 COQ_X86_CALLDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86CallDemo.v"
@@ -1466,6 +1467,26 @@ def main() -> int:
                 "Theorem lic_head_window_halting_p1w_family",
                 "Theorem p1w_R_image_halting_of_clock",
                 "Theorem p1w_R_head_window_image_halting_of_clock",
+            )
+        ),
+    )
+    try:
+        x86_reloclay_text = COQ_X86_RELOCLAYOUT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 relocation-layout file present", False, str(exc))
+        x86_reloclay_text = ""
+    checker.check(
+        "Coq x86 relocation-layout declarations",
+        all(
+            marker in x86_reloclay_text
+            for marker in (
+                "Lemma x64_block_offset_succ",
+                "Lemma x64_hw_step_cons",
+                "Lemma x64_hw_step_jmp_cons",
+                "Lemma x64_hw_step_jcc_cons",
+                "Lemma x64_hw_step_call_cons",
+                "Lemma x64_hw_step_ret_cons",
+                "Lemma x64_hw_step_halt_cons",
             )
         ),
     )
