@@ -145,6 +145,7 @@ Lemma x64_block_wf_bool_sound :
     x64_block_wf ins.
 Proof.
   intros ins H.
+  unfold x64_block_wf.
   rewrite Forall_forall.
   intros i Hi.
   apply x64_wf_bool_sound.
@@ -158,7 +159,7 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma fixture_x64_prog_blocks_wf :
   Forall x64_block_wf fixture_prog_full.
 Proof.
-  apply Forall_forall.
+  rewrite Forall_forall.
   intros ins Hin.
   apply x64_block_wf_bool_sound.
   exact (forallb_forall_in InstrP x64_block_wf_bool fixture_prog_full
