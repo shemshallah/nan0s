@@ -325,7 +325,7 @@ Proof.
     + simpl; exact I.
     + exact HmemNew.
     + constructor; assumption.
-  - (* pPUTC *) destruct Hside as [Hd].
+  - (* pPUTC *) rename Hside into Hd.
     assert (Hload : z_eax (x64_block_exec (pPUTC d) (f_exec s)) =
         lget_regN (lp_reg L) d).
     { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr
@@ -361,9 +361,9 @@ Proof.
     { unfold x64_full_step. fold (x64_block_exec (pPUTC d) (f_exec s)).
       constructor.
       - exact HmemNew.
-      - cbn [lp_execN lp_pc]. rewrite Hpc. reflexivity.
-      - cbn [lp_execN lp_halted]. rewrite Hhalt. reflexivity.
-      - cbn [lp_execN lp_out]. rewrite Hout, Hload. reflexivity. }
+      - cbn [f_pc lp_execN lp_pc]. rewrite Hpc. reflexivity.
+      - cbn [f_halted lp_execN lp_halted]. rewrite Hhalt. reflexivity.
+      - cbn [f_out lp_execN lp_out]. rewrite Hout, Hload. reflexivity. }
     exact Hfull.
 Qed.
 
