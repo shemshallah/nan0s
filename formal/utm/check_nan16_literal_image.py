@@ -66,6 +66,7 @@ COQ_UNIFIED_P1F = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1F.v"
 COQ_UNIFIED_P1R3 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R3.v"
 COQ_UNIFIED_P1RFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1RFam.v"
 COQ_UNIFIED_P1FFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1FFam.v"
+COQ_UNIFIED_P1L = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1L.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -1214,6 +1215,27 @@ def main() -> int:
                 "Theorem fixture_x64_ip_dynamic_run_pc",
                 "Theorem fixture_x64_ip_dynamic_run_out",
                 "Theorem fixture_x64_ip_dynamic_run_final",
+            )
+        ),
+    )
+    try:
+        p1l_text = COQ_UNIFIED_P1L.read_text()
+    except OSError as exc:
+        checker.check("Coq p1l left-moving class file present", False, str(exc))
+        p1l_text = ""
+    checker.check(
+        "Coq p1l left-moving class declarations",
+        all(
+            marker in p1l_text
+            for marker in (
+                "Definition p1l_row",
+                "Definition p1l_start_R",
+                "Lemma p1l_R_step_halted",
+                "Theorem p1l_R_eventually_halts",
+                "Theorem lic_small_window_halting_p1l",
+                "Theorem lic_head_window_halting_p1l",
+                "Theorem p1l_image_halting",
+                "Theorem p1l_head_window_image_halting",
             )
         ),
     )
