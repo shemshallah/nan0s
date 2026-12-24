@@ -1111,6 +1111,8 @@ def main() -> int:
                 "Theorem p1r_R_eventually_halts",
                 "Theorem lic_small_window_halting_p1r_family",
                 "Theorem lic_head_window_halting_p1r_family",
+                "Theorem p1r_R_image_halting_of_clock",
+                "Theorem p1r_R_head_window_image_halting_of_clock",
             )
         ),
     )
