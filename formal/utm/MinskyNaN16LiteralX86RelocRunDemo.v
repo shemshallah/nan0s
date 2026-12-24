@@ -119,6 +119,8 @@ Proof.
   destruct HrelF as [HipF [HexecF [HhaltF HoutF]]].
   pose proof hwr_demo_driver_spec as Hspec.
   destruct Hspec as [Hdh [Hdpc Hdout]].
+  assert (HdpcH : f_pc (x64_driver_run 25 hwr_demo_prog
+      (hwr_full hwr_demo_init)) = 3) by exact Hdpc.
   split.
   { exact HrelFKeep. }
   split.
@@ -131,7 +133,7 @@ Proof.
   { rewrite HoutF, HfullF. exact Hdout. }
   split.
   { rewrite HhaltF, HfullF. exact Hdh. }
-  { rewrite HipF, HfullF, Hdpc. reflexivity. }
+  { rewrite HipF, HfullF, HdpcH. reflexivity. }
 Qed.
 
 Print Assumptions hwr_demo_prog_wf.
