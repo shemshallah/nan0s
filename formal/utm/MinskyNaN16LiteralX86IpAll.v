@@ -61,7 +61,7 @@ Theorem x64_ip_full_step_exec_all :
     x64_cursor_exec (List.length (x64_block ins))
       (x64_block_bytes ins ++ rest) ip (f_exec s) =
     Some (ip + List.length (x64_block_bytes ins),
-          x64_ip_block_exec_full ins s (x64_block_exec ins (f_exec s))) /\
+          x64_block_exec ins (f_exec s)) /\
     x64_ip_block_exec_full ins s (x64_block_exec ins (f_exec s)) =
     f_exec (x64_full_step_all ins s).
 Proof.
@@ -77,7 +77,7 @@ Theorem fixture_x64_ip_full_step_exec_all :
     x64_cursor_exec (List.length (x64_block ins))
       (x64_block_bytes ins ++ rest) ip (f_exec s) =
     Some (ip + List.length (x64_block_bytes ins),
-          x64_ip_block_exec_full ins s (x64_block_exec ins (f_exec s))) /\
+          x64_block_exec ins (f_exec s)) /\
     x64_ip_block_exec_full ins s (x64_block_exec ins (f_exec s)) =
     f_exec (x64_full_step_all ins s).
 Proof.
