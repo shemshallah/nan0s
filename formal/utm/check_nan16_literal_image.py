@@ -1258,6 +1258,8 @@ def main() -> int:
                 "Lemma hw_call_final_spec",
                 "Lemma hw_jcc_taken_spec",
                 "Lemma hw_jcc_fallthrough_spec",
+                "Lemma hw_loop_final_spec",
+                "Lemma hw_mem_final_spec",
             )
         ),
     )

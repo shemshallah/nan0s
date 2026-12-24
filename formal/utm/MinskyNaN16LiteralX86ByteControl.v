@@ -206,8 +206,54 @@ Proof.
   vm_compute. repeat split; reflexivity.
 Qed.
 
+(** ** A byte-linear countdown loop *)
+
+Definition hw_loop_prog : list X64Instr :=
+  [xi_mov_eax_imm 3;
+   xi_mov_ecx_imm 1;
+   xi_sub_eax_ecx;
+   xi_jcc cc_ne 10;
+   xi_halt].
+
+Definition hw_loop_bytes : list N := x64_encode_program hw_loop_prog.
+
+Definition hw_loop_final : X64HwState :=
+  x64_hw_run 9 hw_loop_bytes x64_hw_init.
+
+Lemma hw_loop_final_spec :
+  hw_halted hw_loop_final = true /\
+  z_eax (hw_exec hw_loop_final) = 0%N /\
+  z_ecx (hw_exec hw_loop_final) = 1%N /\
+  z_zf (hw_exec hw_loop_final) = true /\
+  hw_ip hw_loop_final = 18.
+Proof.
+  vm_compute. repeat split; reflexivity.
+Qed.
+
+(** ** Immediate store/load through the hardware memory view *)
+
+Definition hw_mem_prog : list X64Instr :=
+  [xi_mov_mi (x64_slot 1) 7;
+   xi_mov_eax_m (x64_slot 1);
+   xi_halt].
+
+Definition hw_mem_bytes : list N := x64_encode_program hw_mem_prog.
+
+Definition hw_mem_final : X64HwState :=
+  x64_hw_run 3 hw_mem_bytes x64_hw_init.
+
+Lemma hw_mem_final_spec :
+  hw_halted hw_mem_final = true /\
+  z_eax (hw_exec hw_mem_final) = 7%N /\
+  hw_ip hw_mem_final = 19.
+Proof.
+  vm_compute. repeat split; reflexivity.
+Qed.
+
 Print Assumptions x64_cc_holds_of_preg.
 Print Assumptions hw_jump_final_spec.
 Print Assumptions hw_call_final_spec.
 Print Assumptions hw_jcc_taken_spec.
 Print Assumptions hw_jcc_fallthrough_spec.
+Print Assumptions hw_loop_final_spec.
+Print Assumptions hw_mem_final_spec.
