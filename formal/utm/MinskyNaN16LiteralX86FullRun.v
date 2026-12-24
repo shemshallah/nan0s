@@ -113,7 +113,8 @@ Theorem fixture_x86_full_run_halted :
   x_halted (x86_run_block 21025 (x86_state_of_lp lp_reset)) = true.
 Proof.
   destruct fixture_x86_full_run_rep as [Hrep _].
-  rewrite (xr_halted Hrep), lp_runN_256_reset_eq.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
+  rewrite Hhalt, lp_runN_256_reset_eq.
   destruct literal_full_run_pass as (Hh & _).
   exact Hh.
 Qed.
@@ -122,16 +123,18 @@ Theorem fixture_x86_full_run_pc :
   x_pc (x86_run_block 21025 (x86_state_of_lp lp_reset)) = 28.
 Proof.
   destruct fixture_x86_full_run_rep as [Hrep _].
-  rewrite (xr_pc Hrep), lp_runN_256_reset_eq.
-  destruct literal_full_run_pass as (_ & Hpc & _).
-  exact Hpc.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
+  rewrite Hpc, lp_runN_256_reset_eq.
+  destruct literal_full_run_pass as (_ & HpcL & _).
+  exact HpcL.
 Qed.
 
 Theorem fixture_x86_full_run_r1 :
   x_reg (x86_run_block 21025 (x86_state_of_lp lp_reset)) 1 = N.of_nat 4357.
 Proof.
   destruct fixture_x86_full_run_rep as [Hrep _].
-  rewrite (xr_reg Hrep 1 ltac:(lia)), lp_runN_256_reset_eq.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
+  rewrite (Hreg 1 ltac:(lia)), lp_runN_256_reset_eq.
   destruct literal_full_run_pass as
     (_ & _ & _ & _ & _ & _ & Hr1 & _).
   apply N2Nat.inj. rewrite Nat2N.id. exact Hr1.
