@@ -498,7 +498,6 @@ Lemma x64_hwr_step_rel_pcall :
 Proof.
   intros prog bytes st target Hbytes Hwf Hrel Hh Hnth Hside.
   destruct Hrel as [Hip [Hexec [Hhalt Hout]]].
-  destruct Hside as [HboundT].
   destruct (x64_reloc_program_bytes_lookup prog
     (f_pc (hwr_full st)) (pCALL target) Hnth)
     as [prefix [rest [HbytesEq Hpref]]].
@@ -512,7 +511,7 @@ Proof.
   { rewrite Hhalt. exact Hh. }
   pose proof (x64_reloc_pcall_step prog (f_pc (hwr_full st)) target
     prefix rest (hwr_hw st) (hwr_full st) Hnth eq_refl Hpref
-    HipPrefix HhwHalt Hexec HboundT) as Hrun.
+    HipPrefix HhwHalt Hexec Hside) as Hrun.
   cbn zeta in Hrun.
   rewrite <- Hbytes' in Hrun.
   destruct Hrun as [Hri [Hre [Hrh Hrs]]].
