@@ -2074,7 +2074,11 @@ theorems `lic_small_window_halting_p1r_family` and
 similarly proves the lookup-failure family `p1f_shift_start R` on
 `p1r_rows`: `p1f_R_eventually_halts` for every `R`, with
 `lic_small_window_halting_p1f_family` and
-`lic_head_window_halting_p1f_family` under the 32-bit clock condition.
+`lic_head_window_halting_p1f_family` under the 32-bit clock condition;
+since the lookup-failure clock is independent of `R`, the module also
+proves unconditional `lic_small_window_halting_p1f_all`,
+`lic_head_window_halting_p1f_all`, `p1f_R_image_halting` and
+`p1f_R_head_window_image_halting` for every boundary `R`.
 The x86 output trace
 refinement `x86_run_trace_refines` records the exact `PUTC` characters
 appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
@@ -2288,7 +2292,11 @@ frame; the canonical VM/address halting form is already unconditional.
   lookup-failure family `p1f_shift_start R`: `p1f_R_eventually_halts`
   for every boundary `R`, and the small/head-window family theorems
   `lic_small_window_halting_p1f_family` /
-  `lic_head_window_halting_p1f_family`.  `MinskyNaN16LiteralX86IpAll.v`
+  `lic_head_window_halting_p1f_family`, plus the unconditional
+  all-boundary corpus (`p1f_R_clock_pos`, `p1f_R_clock_lt20`,
+  `lic_small_window_halting_p1f_all`,
+  `lic_head_window_halting_p1f_all`, `p1f_R_image_halting`,
+  `p1f_R_head_window_image_halting`).  `MinskyNaN16LiteralX86IpAll.v`
   adds the uniform all-instruction IP-loop statement including the
   isolated [pCALL] return-address hook (`x64_call_return_write`,
   `x64_ip_block_exec_full`, `x64_ip_full_step_exec_all`,
