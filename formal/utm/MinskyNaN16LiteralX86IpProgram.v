@@ -231,12 +231,14 @@ Proof.
   - cbn [x64_ip_dynamic_run x64_driver_run]. reflexivity.
   - subst bytes.
     cbn [x64_ip_dynamic_run x64_driver_run].
-    destruct (f_halted s) eqn:Eh.
+    remember (f_halted s) as hf eqn:Ehf.
+    destruct hf.
     + cbn. reflexivity.
-    + destruct (nth_error prog (f_pc s)) as [ins|] eqn:Hnth.
+    + remember (nth_error prog (f_pc s)) as no eqn:Ehno.
+      destruct no as [ins|].
       2: { cbn. reflexivity. }
       rewrite (x64_flat_block_exec prog (f_pc s) ins
-        (x64_block_offset prog (f_pc s)) s Hwf Hnth).
+        (x64_block_offset prog (f_pc s)) s Hwf Ehno).
       change (ips_full (x64_ip_dynamic_run f prog (x64_program_bytes prog)
           (x64_ip_advance prog ins s
             (x64_block_exec ins (f_exec s))))
