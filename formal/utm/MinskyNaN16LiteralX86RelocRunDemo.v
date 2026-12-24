@@ -86,24 +86,31 @@ Lemma hwr_demo_ok_bool :
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma hwr_demo_driver_spec :
-  f_halted hwr_demo_driver_final = true /\
-  f_pc hwr_demo_driver_final = 3 /\
-  f_out hwr_demo_driver_final = hwr_demo_expected_out.
+  f_halted (x64_driver_run 25 hwr_demo_prog hwr_demo_init_full) = true /\
+  f_pc (x64_driver_run 25 hwr_demo_prog hwr_demo_init_full) = 3 /\
+  f_out (x64_driver_run 25 hwr_demo_prog hwr_demo_init_full) =
+    hwr_demo_expected_out.
 Proof.
   vm_compute. repeat split; reflexivity.
 Qed.
 
 Theorem hwr_demo_agreement :
-  x64_hwr_rel hwr_demo_prog hwr_demo_final /\
-  hwr_full hwr_demo_final = hwr_demo_driver_final /\
-  f_halted (hwr_full hwr_demo_final) = true /\
-  f_pc (hwr_full hwr_demo_final) = 3 /\
-  hwr_out hwr_demo_final = hwr_demo_expected_out /\
-  hw_halted (hwr_hw hwr_demo_final) = true /\
-  hw_ip (hwr_hw hwr_demo_final) =
+  x64_hwr_rel hwr_demo_prog
+    (x64_hwr_run 25 hwr_demo_prog hwr_demo_bytes hwr_demo_init) /\
+  hwr_full (x64_hwr_run 25 hwr_demo_prog hwr_demo_bytes hwr_demo_init) =
+    x64_driver_run 25 hwr_demo_prog hwr_demo_init_full /\
+  f_halted (hwr_full
+    (x64_hwr_run 25 hwr_demo_prog hwr_demo_bytes hwr_demo_init)) = true /\
+  f_pc (hwr_full
+    (x64_hwr_run 25 hwr_demo_prog hwr_demo_bytes hwr_demo_init)) = 3 /\
+  hwr_out (x64_hwr_run 25 hwr_demo_prog hwr_demo_bytes hwr_demo_init) =
+    hwr_demo_expected_out /\
+  hw_halted (hwr_hw
+    (x64_hwr_run 25 hwr_demo_prog hwr_demo_bytes hwr_demo_init)) = true /\
+  hw_ip (hwr_hw
+    (x64_hwr_run 25 hwr_demo_prog hwr_demo_bytes hwr_demo_init)) =
     x64_block_offset hwr_demo_prog 3.
 Proof.
-  unfold hwr_demo_final, hwr_demo_driver_final.
   pose proof (x64_hwr_run_agreement_bool 25 hwr_demo_prog
     hwr_demo_bytes hwr_demo_init eq_refl hwr_demo_prog_wf
     hwr_demo_init_rel hwr_demo_ok_bool) as Hag.
