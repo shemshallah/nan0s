@@ -2289,7 +2289,14 @@ frame; the canonical VM/address halting form is already unconditional.
   `fixture_x64_ip_dynamic_run_rep`, `_halted`, `_pc`, `_out` and
   `_final` show the dynamic byte-IP run from the constructed initial
   full state halts at pc 28, carries the PASS output string, and remains
-  `Z64FullRep`-related to the literal 21,025-step result.  The fifth
+  `Z64FullRep`-related to the literal 21,025-step result.
+  `MinskyNaN16LiteralX86ByteControl.v` adds a pure byte-linear control
+  machine `X64HwState` with explicit byte `hw_ip` and return stack:
+  `x64_hw_step` fetches/executes instructions at the IP, branch/call
+  targets are byte-offset immediates, and concrete assembled programs
+  are verified for unconditional jump (`hw_jump_final_spec`), call/ret
+  (`hw_call_final_spec`) and conditional taken/fall-through
+  (`hw_jcc_taken_spec`, `hw_jcc_fallthrough_spec`).  The fifth
   concrete source class `p1r3_start` (three running right hits before the boundary) is
   certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
   `2^20`, yielding `lic_small_window_halting_p1r3`,
@@ -2333,10 +2340,12 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86IpConcrete.v` runs the assembled fixture bytes
   dynamically from `fixture_x64_ip_state0` to a halted state at pc 28
   with the PASS output and `Z64FullRep` relation
-  (`fixture_x64_ip_dynamic_run_final`).  Remaining Track D/E work is a
-  pure byte-linear control encoding (branch targets and call return
-  addresses within the instruction stream rather than the block-offset
-  table) and further concrete source classes with a head-window or
+  (`fixture_x64_ip_dynamic_run_final`).  `MinskyNaN16LiteralX86ByteControl.v`
+  adds the pure byte-linear control prototype (`X64HwState`,
+  `x64_hw_step`, `x64_hw_run`) and concrete byte jump/call/ret/jcc
+  checks.  Remaining Track D/E work is connecting the fixture's guest
+  control flow and output blocks to this pure byte-linear control
+  machine and further concrete source classes with a head-window or
   small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
