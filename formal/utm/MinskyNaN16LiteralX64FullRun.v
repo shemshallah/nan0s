@@ -18,7 +18,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86Refine MinskyNaN16LiteralX86Exec
   MinskyNaN16LiteralX86ExecMem MinskyNaN16LiteralX86ExecFull
   MinskyNaN16LiteralX86ExecControl MinskyNaN16LiteralX86Driver
-  MinskyNaN16LiteralX64Initial MinskyNaN16LiteralX86FullRun.
+  MinskyNaN16LiteralX64Initial MinskyNaN16LiteralX86FullRun
+  MinskyNaN16LiteralRun.
 
 Open Scope nat_scope.
 
