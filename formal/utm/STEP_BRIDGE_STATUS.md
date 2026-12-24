@@ -2098,7 +2098,13 @@ An eighth concrete source class, the write-true row `p1w_row` on
 `p1w_step_halted`, `p1w_source_halting`,
 `lic_small_window_halting_p1w`, `lic_head_window_halting_p1w`,
 `p1w_image_halting` and `p1w_head_window_image_halting`.  Its tape
-writes are non-blank (`wr_write = true`).
+writes are non-blank (`wr_write = true`).  A ninth concrete source
+class at state width two, the immediate-boundary row `p2_row` on
+`p2_rows` started at `p2_start`, is certified in
+`MinskyNaN16LiteralUnifiedP2.v`: `p2_step_halted`,
+`p2_source_halting`, `lic_small_window_halting_p2`,
+`lic_head_window_halting_p2`, `p2_image_halting` and
+`p2_head_window_image_halting`.
 The x86 output trace
 refinement `x86_run_trace_refines` records the exact `PUTC` characters
 appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
@@ -2365,7 +2371,11 @@ frame; the canonical VM/address halting form is already unconditional.
   adds the write-true running-right class (`p1w_step_halted`,
   `p1w_native_halted`, `lic_small_window_halting_p1w`,
   `lic_head_window_halting_p1w`, `p1w_image_halting`,
-  `p1w_head_window_image_halting`).  `MinskyNaN16LiteralX86IpAll.v`
+  `p1w_head_window_image_halting`).  `MinskyNaN16LiteralUnifiedP2.v`
+  adds the ninth width-two immediate-boundary class (`p2_step_halted`,
+  `p2_native_halted`, `lic_small_window_halting_p2`,
+  `lic_head_window_halting_p2`, `p2_image_halting`,
+  `p2_head_window_image_halting`).  `MinskyNaN16LiteralX86IpAll.v`
   adds the uniform all-instruction IP-loop statement including the
   isolated [pCALL] return-address hook (`x64_call_return_write`,
   `x64_ip_block_exec_full`, `x64_ip_full_step_exec_all`,
