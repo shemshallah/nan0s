@@ -18,6 +18,10 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
 
 Open Scope nat_scope.
 
+Lemma x64_block_offset_zero :
+  forall prog, x64_block_offset prog 0 = 0.
+Proof. intro prog. destruct prog as [|a rest]; reflexivity. Qed.
+
 Lemma x64_block_offset_succ :
   forall prog pc ins,
     nth_error prog pc = Some ins ->
@@ -30,7 +34,7 @@ Proof.
     + cbn [nth_error] in Hnth. inversion Hnth; subst ins.
       change (List.length (x64_block_bytes a) + x64_block_offset rest 0 =
               0 + List.length (x64_block_bytes a)).
-      replace (x64_block_offset rest 0) with 0 by reflexivity.
+      rewrite (x64_block_offset_zero rest).
       rewrite Nat.add_0_r. reflexivity.
     + cbn [nth_error] in Hnth.
       pose proof (IH pc ins Hnth) as Hoff.
