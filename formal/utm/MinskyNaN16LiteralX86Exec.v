@@ -66,8 +66,6 @@ Proof.
   assert (Hn := f_equal N.to_nat H).
   rewrite N2Nat.inj_add, N2Nat.inj_mul in Hn.
   rewrite Nat2N.id, N_to_nat_4 in Hn.
-  change (N.to_nat 0x50000 + 4 * i =
-          N.to_nat 0x50000 + 4 * j) in Hn.
   lia.
 Qed.
 
