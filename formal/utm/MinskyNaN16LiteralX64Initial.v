@@ -45,7 +45,7 @@ Lemma div4_mul :
   forall k, (4 * k) / 4 = k.
 Proof.
   intro k.
-  change ((0 + 4 * k) / 4 = k).
+  change ((0 + k * 4) / 4 = k).
   rewrite Nat.div_add by lia.
   reflexivity.
 Qed.

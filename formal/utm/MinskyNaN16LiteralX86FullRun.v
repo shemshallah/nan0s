@@ -109,6 +109,8 @@ Proof.
   unfold literal_final. apply lp_runN_256.
 Qed.
 
+Opaque lp_runN x86_run_block x86_run_trace literal_final.
+
 Theorem fixture_x86_full_run_halted :
   x_halted (x86_run_block 21025 (x86_state_of_lp lp_reset)) = true.
 Proof.
@@ -137,7 +139,9 @@ Proof.
   rewrite (Hreg 1 ltac:(lia)), lp_runN_256_reset_eq.
   destruct literal_full_run_pass as
     (_ & _ & _ & _ & _ & _ & Hr1 & _).
-  apply N2Nat.inj. rewrite Nat2N.id. exact Hr1.
+  apply N2Nat.inj.
+  change (N.to_nat (lget_regN (lp_reg literal_final) 1) = 4357).
+  exact Hr1.
 Qed.
 
 Theorem fixture_x86_full_run_trace :
