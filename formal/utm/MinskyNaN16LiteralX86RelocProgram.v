@@ -84,6 +84,7 @@ Proof.
               List.length];
          rewrite !le32_length; reflexivity);
     try (rewrite !le32_length; reflexivity).
+  Show.
 Qed.
 
 Fixpoint x64_reloc_instrs (prog : list InstrP) (pc : nat)
