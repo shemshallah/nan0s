@@ -1575,8 +1575,34 @@ order for the rest of the P1 C++17 track.
   Negatives cover `!C0048` for non-const methods on const receivers
   (named/bare/functor) and missing methods, `!C0059` for const-mismatched
   virtual overrides in both directions, and `!C0058` for private const
-  methods.  Limits: pointer-to-const receiver tracking (`const T*`), member
-  access/mutation const enforcement, implicit operator-expression receiver
+  methods.  Limits: member access/mutation const enforcement, implicit
+  operator-expression receiver constness, pointer-conversion const
+  enforcement and member-function-pointer const qualification remain;
+  pointer-to-const receiver tracking landed in the next slice.
+
+- **Pointer-to-const receiver tracking**
+  (`tools/ncc_cpp_ptrconst_gate.sh`): `ty_ptr` is refactored through
+  `ty_ptr_q` with a cached sign bit (2 marks a pointer whose pointed-to type
+  is const); `ty_ptr_const` creates/caches pointer-to-const types and
+  `ty_ptr_is_const` tests the sign bit.  `p_ptr_suffix` captures `W_TCONST`
+  before consuming each `*` into `W_PTR_CONST` and wraps the current base
+  type with `ty_ptr_const`, preserving const across multiple pointer layers
+  (`const A**`, `const A* const*`, ...).  Address-of wraps const lvalues as
+  pointer-to-const, unary dereference propagates pointer pointee constness
+  into `W_LCONST`, and arrow dispatch sets `W_MT_RCCONST` from the pointer
+  type so `pxf_meth_ptr`/typed method lookup select const overloads and
+  reject non-const methods through `const T*`.  New scratch words
+  `W_PTR_CONST`/`W_PTR_SIGN` use `0xF0AF4-0xF0AF5`.  Positive coverage
+  includes const-pointer arrow and dereference calls, const/non-const
+  pointer variables, `A* const`, const pointer-to-pointer, const objects,
+  pointer arrays, function parameters, overloaded pointer functions, casts,
+  pointer-returning functions and virtual const/non-const overloads through
+  `const B*`, matching clang++ and native x86-64.  Negatives cover `!C0048`
+  non-const methods reached through const pointer arrow/dereference/
+  parameter/pointer-to-pointer/explicit member operator calls, and `!C0058`
+  private const methods through a const pointer.  Limits: pointer
+  assignment/conversion const enforcement (`const T*` to `T*`), member
+  mutation const enforcement, implicit operator-expression receiver
   constness and member-function-pointer const qualification remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**

@@ -2954,10 +2954,30 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       x86-64); 7 negatives cover `!C0048` non-const-on-const named/bare/
       functor and missing method, `!C0059`
       const-mismatched overrides both ways, `!C0058` private const method;
-      limits: pointer-to-const tracking, member-access/mutation const
-      enforcement, implicit operator-expression receiver constness and
-      member-function-pointer const qualification; gated by
+      limits: member-access/mutation const enforcement, implicit
+      operator-expression receiver constness, pointer-conversion const
+      enforcement and member-function-pointer const qualification;
+      pointer-to-const receiver tracking landed in the next item; gated by
       `ncc_cpp_constsel_gate` (native x86-64 positive + 7 negatives).
+- [x] C++ pointer-to-const receiver tracking: `ty_ptr_q` caches TY_PTR
+      sign bit 2 for pointed-to const; `ty_ptr_const`/`ty_ptr_is_const`
+      helpers; `p_ptr_suffix` captures const before each `*` into
+      `W_PTR_CONST` and wraps with `ty_ptr_const` across pointer layers;
+      address-of wraps const lvalues as pointer-to-const; unary dereference
+      propagates pointee constness to `W_LCONST`; arrow dispatch sets
+      `W_MT_RCCONST` from the pointer type and `pxf_meth_ptr` preserves it;
+      new scratch `W_PTR_CONST/W_PTR_SIGN` at `0xF0AF4-0xF0AF5`; positive
+      covers const-pointer arrow/dereference, const/non-const pointers,
+      `A* const`, const pointer-to-pointer, const objects, arrays, params,
+      overloaded pointer functions, casts, pointer-returning functions and
+      virtual const/non-const overloads through `const B*` (host clang++
+      match + native x86-64); 6 negatives cover `!C0048` non-const methods
+      through const pointer arrow/deref/param/ptrptr/explicit operator and
+      `!C0058` private const method via const pointer; limits: pointer
+      conversion const enforcement, member mutation const enforcement,
+      implicit operator receiver constness and member-function-pointer const
+      qualification; gated by `ncc_cpp_ptrconst_gate` (native x86-64 positive
+      + 6 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

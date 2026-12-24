@@ -1739,6 +1739,8 @@
 .equ W_MLT_BCVQ     0xF0AF1  ; best method candidate const preference
 .equ W_MLT_CONSTMIS 0xF0AF2  ; typed method lookup skipped non-const on const receiver
 .equ W_PF_PRESET    0xF0AF3  ; p_func is replaying a deferred method body
+.equ W_PTR_CONST    0xF0AF4  ; current pointer declarator points to const
+.equ W_PTR_SIGN     0xF0AF5  ; ty_ptr_q pointer sign scratch
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
 .equ W_TG_N         0xF0A53  ; current-function frame temporary guard slot count
 .equ W_XT_N         0xF0A89  ; extended-temporary cleanup entry count
@@ -3400,9 +3402,15 @@ RET
 
 ; ty_ptr: r1=base -> pointer type id
 ty_ptr:
+MOVI r2,0
+JMP @ty_ptr_q
+ty_ptr_const:
+MOVI r2,2
+ty_ptr_q:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_TMP
+ST r2,r0,#W_PTR_SIGN
 MOVI r2,16
 pty_l:
 LD r3,r0,#W_TYPEN
@@ -3417,6 +3425,10 @@ CMP r4,r5
 JMP[NE] @pty_next
 LD r4,r3,#TY_BASE
 LD r5,r0,#W_TY_TMP
+CMP r4,r5
+JMP[NE] @pty_next
+LD r4,r3,#TY_SIGN
+LD r5,r0,#W_PTR_SIGN
 CMP r4,r5
 JMP[NE] @pty_next
 ADD r1,r2,r0
@@ -3435,9 +3447,34 @@ ST r1,r0,#W_TY_BASE
 ST r0,r0,#W_TY_COUNT
 ST r0,r0,#W_TY_MEM
 ST r0,r0,#W_TY_NMEM
-ST r0,r0,#W_TY_SIGN
+LD r1,r0,#W_PTR_SIGN
+ST r1,r0,#W_TY_SIGN
 CALL @ty_new
 pty_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_ptr_is_const: r1=type -> 1 when pointer points to a const-qualified type
+ty_ptr_is_const:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_TY_TMP
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @tpic_no
+LD r1,r0,#W_TY_TMP
+CALL @ty_sign
+MOVI r2,2
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[EQ] @tpic_no
+MOVI r1,1
+JMP @tpic_d
+tpic_no:
+MOVI r1,0
+tpic_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -7972,8 +8009,10 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pps_refchk
 CALL @p_adv
-; a pointer declarator drops any const qualifier on the pointee from the
-; top-level declaration qualifier tracked for a later reference wrapper
+; capture const on the pointed-to type for this pointer layer, then drop
+; the top-level declaration qualifier tracked for a later reference wrapper
+LD r2,r0,#W_TCONST
+ST r2,r0,#W_PTR_CONST
 ST r0,r0,#W_TCONST
 pps_q:
 MOVI r1,#KW_CONST
@@ -7997,7 +8036,14 @@ CALL @p_adv
 JMP @pps_q
 pps_go:
 LD r1,r0,#R_T0
+LD r2,r0,#W_PTR_CONST
+CMP r2,r0
+JMP[NE] @pps_go_const
 CALL @ty_ptr
+JMP @pps_go_set
+pps_go_const:
+CALL @ty_ptr_const
+pps_go_set:
 ST r1,r0,#R_T0
 JMP @pps_l
 pps_refchk:
@@ -17710,6 +17756,9 @@ pxf_arrow_bad:
 MOVI r1,68
 CALL @p_err
 pxf_arrow_ok:
+LD r1,r0,#W_ETYPE
+CALL @ty_ptr_is_const
+ST r1,r0,#W_MT_RCCONST
 LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_TY_TMP
@@ -28872,7 +28921,14 @@ ST r0,r0,#W_LVAL
 JMP @pu_done
 pu_addr_ok:
 LD r1,r0,#W_LTYPE
+LD r2,r0,#W_LCONST
+CMP r2,r0
+JMP[NE] @pu_addr_const
 CALL @ty_ptr
+JMP @pu_addr_ty_done
+pu_addr_const:
+CALL @ty_ptr_const
+pu_addr_ty_done:
 ST r1,r0,#W_ETYPE
 LD r2,r0,#W_LVAL
 MOVI r3,2
@@ -28913,6 +28969,9 @@ JMP[EQ] @pu_deref_ok
 MOVI r1,68
 CALL @p_err
 pu_deref_ok:
+LD r1,r0,#W_ETYPE
+CALL @ty_ptr_is_const
+ST r1,r0,#W_LCONST
 LD r1,r0,#W_ETYPE
 CALL @ty_base
 ST r1,r0,#W_LTYPE
@@ -44721,7 +44780,6 @@ MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @pmp_no
 ST r0,r0,#W_MT_RVCUR
-ST r0,r0,#W_MT_RCCONST
 LD r1,r0,#W_TY_TMP
 CALL @mt_lookup
 CMP r1,r0
