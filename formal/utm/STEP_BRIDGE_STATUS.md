@@ -2065,7 +2065,12 @@ bound `2^20`: `lic_small_window_halting_p1f`,
 boundary start `p1r3_start` on `p1r_rows`, is certified in
 `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound `2^20`:
 `lic_small_window_halting_p1r3`, `lic_head_window_halting_p1r3`,
-`p1r3_image_halting` and `p1r3_head_window_image_halting`.  The x86 output trace
+`p1r3_image_halting` and `p1r3_head_window_image_halting`.
+`MinskyNaN16LiteralUnifiedP1RFam.v` generalizes this to every right
+boundary `R`: `p1r_fam_start R` on `p1r_rows` satisfies
+`p1r_R_eventually_halts` (for all `R`), with clock-bound family
+theorems `lic_small_window_halting_p1r_family` and
+`lic_head_window_halting_p1r_family`.  The x86 output trace
 refinement `x86_run_trace_refines` records the exact `PUTC` characters
 appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
 explicit fetch/address/64-bit-extra predicate `x86_run_extra` into
@@ -2239,8 +2244,14 @@ VM/address halting form is already unconditional.
   certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
   `2^20`, yielding `lic_small_window_halting_p1r3`,
   `lic_head_window_halting_p1r3`, `p1r3_image_halting` and
-  `p1r3_head_window_image_halting`.  Remaining Track D/E work is a
-  genuine linear fetch/decode loop over encoded bytes at the x86
+  `p1r3_head_window_image_halting`.  `MinskyNaN16LiteralUnifiedP1RFam.v`
+  proves the parameterized right-boundary family on `p1r_rows`:
+  `p1r_cfg_rel` and `p1r_rel_run_halted` establish
+  `p1r_R_eventually_halts` for every boundary `R`, and
+  `lic_small_window_halting_p1r_family` /
+  `lic_head_window_halting_p1r_family` package the small/head-window
+  witnesses under the 32-bit clock condition.  Remaining Track D/E work
+  is a genuine linear fetch/decode loop over encoded bytes at the x86
   instruction-pointer level (the current certificate checks decoded
   blocks at each guest step) and further concrete source classes with a
   head-window or small-window halting witness.
