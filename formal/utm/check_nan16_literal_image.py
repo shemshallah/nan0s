@@ -909,7 +909,7 @@ def main() -> int:
                 "Record X64FullState",
                 "Record Z64FullRep",
                 "Definition x64_full_step",
-                "Theorem x64_full_step_refines",
+                "Lemma x64_full_step_refines",
             )
         ),
     )

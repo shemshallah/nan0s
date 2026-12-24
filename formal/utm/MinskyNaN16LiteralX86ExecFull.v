@@ -27,9 +27,14 @@ Open Scope nat_scope.
 
 (** ** Non-memory instruction side conditions and data framing *)
 
+Definition x64_lim32 : nat := 2 ^ 32.
+Lemma x64_lim32_eq : x64_lim32 = 2 ^ 32.
+Proof. unfold x64_lim32. reflexivity. Qed.
+Opaque x64_lim32.
+
 Definition x64_nonmem_ok (ins : InstrP) : Prop :=
   match ins with
-  | pMOVI d imm => d < 16 /\ imm < 2 ^ 32
+  | pMOVI d imm => d < 16 /\ imm < x64_lim32
   | pCMP a b => a < 16 /\ b < 16
   | pSHL d a imm => d < 16 /\ a < 16
   | pSHR d a imm => d < 16 /\ a < 16
@@ -131,7 +136,7 @@ Record Z64FullRep (tn : nat) (L : LPState) (s : X64FullState) : Prop := {
 
 Definition x64_full_side (tn : nat) (L : LPState) (ins : InstrP) : Prop :=
   match ins with
-  | pMOVI d imm => d < 16 /\ imm < 2 ^ 32
+  | pMOVI d imm => d < 16 /\ imm < x64_lim32
   | pCMP a b => a < 16 /\ b < 16
   | pSHL d a imm => d < 16 /\ a < 16
   | pSHR d a imm => d < 16 /\ a < 16
@@ -139,11 +144,11 @@ Definition x64_full_side (tn : nat) (L : LPState) (ins : InstrP) : Prop :=
   | pSUB d a b => d < 16 /\ a < 16 /\ b < 16
   | pLD d a imm =>
       d < 16 /\ a < 16 /\
-      N.to_nat (lget_regN (lp_reg L) a) + imm < 2 ^ 32
+      N.to_nat (lget_regN (lp_reg L) a) + imm < x64_lim32
   | pST d a imm =>
       d < 16 /\ a < 16 /\
       N.to_nat (lget_regN (lp_reg L) a) + imm < image_len_of tn /\
-      N.to_nat (lget_regN (lp_reg L) a) + imm < 2 ^ 32 /\
+      N.to_nat (lget_regN (lp_reg L) a) + imm < x64_lim32 /\
       MemP_wfN tn (lp_mem L)
   | pBOOL tbl d a b =>
       tbl = 8 /\ d < 16 /\ a < 16 /\ b < 16
@@ -271,6 +276,7 @@ Proof.
     + exact HmemNew.
     + constructor; assumption.
   - (* pLD *) destruct Hside as [Hd [Ha Haddr]].
+    rewrite x64_lim32_eq in Haddr.
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pLD d a imm))
         (x64_block_exec (pLD d a imm) (f_exec s))).
     { apply (x64_exec_LD tn L (f_exec s) d a imm);
@@ -280,6 +286,7 @@ Proof.
     + exact HmemNew.
     + constructor; assumption.
   - (* pST *) destruct Hside as [Hd [Ha [Hlen [Haddr32 Hwf]]]].
+    rewrite x64_lim32_eq in Haddr32.
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pST d a imm))
         (x64_block_exec (pST d a imm) (f_exec s))).
     { apply (x64_exec_ST tn L (f_exec s) d a imm);
@@ -290,6 +297,7 @@ Proof.
     + exact HmemNew.
     + constructor; assumption.
   - (* pMOVI *) destruct Hside as [Hd Himm].
+    rewrite x64_lim32_eq in Himm.
     assert (HregNew : Z64Rep (lp_reg (lp_execN tn L (pMOVI d imm)))
         (lp_k (lp_execN tn L (pMOVI d imm)))
         (x64_block_exec (pMOVI d imm) (f_exec s)))
