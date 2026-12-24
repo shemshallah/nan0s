@@ -87,6 +87,7 @@ COQ_X86_IPCONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86IpConcrete.v"
 COQ_X86_BYTECTL = ROOT / "formal/utm/MinskyNaN16LiteralX86ByteControl.v"
 COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
 COQ_X86_OUTPUTDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86OutputDemo.v"
+COQ_X86_CALLDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86CallDemo.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -1343,6 +1344,25 @@ def main() -> int:
                 "Lemma hw_putc_driver_spec",
                 "Lemma hw_putc_hw_spec",
                 "Theorem hw_putc_agreement",
+            )
+        ),
+    )
+    try:
+        x86_calldemo_text = COQ_X86_CALLDEMO.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 call-demo file present", False, str(exc))
+        x86_calldemo_text = ""
+    checker.check(
+        "Coq x86 call-demo declarations",
+        all(
+            marker in x86_calldemo_text
+            for marker in (
+                "Definition hw_call_guest_prog",
+                "Definition hw_call_hw_prog",
+                "Definition hw_call_bytes",
+                "Lemma hw_call_driver_spec",
+                "Lemma hw_call_hw_spec",
+                "Theorem hw_call_agreement",
             )
         ),
     )
