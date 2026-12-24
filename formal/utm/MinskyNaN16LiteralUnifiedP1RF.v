@@ -14,6 +14,7 @@ Import ListNotations.
 
 From NaNLM Require Import MinskyTable MinskyWideSource MinskySourceEncoding
   MinskyLeftInfinite MinskyLeftInfiniteEncode MinskyLeftInfiniteLift
+  MinskyLeftInfiniteSentinel
   MinskyLeftInfiniteLeftDepth MinskyLeftInfiniteUniversality
   MinskyLeftInfiniteClockRun MinskyNaN16Universality
   MinskyNaN16LiteralUnifiedN MinskyNaN16LiteralUnifiedP1
