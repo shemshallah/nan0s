@@ -218,7 +218,7 @@ Proof.
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pCMP a b))
         (x64_block_exec (pCMP a b) (f_exec s))).
     { apply (Z64MemRep_after_nonmem tn L (f_exec s) (pCMP a b));
-        [constructor; assumption | simpl; tauto | exact HregNew]. }
+        [constructor; assumption | change (a < 16 /\ b < 16); split; assumption | exact HregNew]. }
     apply (Z64FullRep_of_advance_step tn L s (pCMP a b)).
     + simpl; exact I.
     + exact HmemNew.
@@ -231,7 +231,7 @@ Proof.
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pSHL d a imm))
         (x64_block_exec (pSHL d a imm) (f_exec s))).
     { apply (Z64MemRep_after_nonmem tn L (f_exec s) (pSHL d a imm));
-        [constructor; assumption | simpl; tauto | exact HregNew]. }
+        [constructor; assumption | change (d < 16 /\ a < 16); split; assumption | exact HregNew]. }
     apply (Z64FullRep_of_advance_step tn L s (pSHL d a imm)).
     + simpl; exact I.
     + exact HmemNew.
@@ -244,7 +244,7 @@ Proof.
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pSHR d a imm))
         (x64_block_exec (pSHR d a imm) (f_exec s))).
     { apply (Z64MemRep_after_nonmem tn L (f_exec s) (pSHR d a imm));
-        [constructor; assumption | simpl; tauto | exact HregNew]. }
+        [constructor; assumption | change (d < 16 /\ a < 16); split; assumption | exact HregNew]. }
     apply (Z64FullRep_of_advance_step tn L s (pSHR d a imm)).
     + simpl; exact I.
     + exact HmemNew.
@@ -257,7 +257,7 @@ Proof.
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pADD d a b))
         (x64_block_exec (pADD d a b) (f_exec s))).
     { apply (Z64MemRep_after_nonmem tn L (f_exec s) (pADD d a b));
-        [constructor; assumption | simpl; tauto | exact HregNew]. }
+        [constructor; assumption | change (d < 16 /\ a < 16 /\ b < 16); repeat split; assumption | exact HregNew]. }
     apply (Z64FullRep_of_advance_step tn L s (pADD d a b)).
     + simpl; exact I.
     + exact HmemNew.
@@ -270,7 +270,7 @@ Proof.
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pSUB d a b))
         (x64_block_exec (pSUB d a b) (f_exec s))).
     { apply (Z64MemRep_after_nonmem tn L (f_exec s) (pSUB d a b));
-        [constructor; assumption | simpl; tauto | exact HregNew]. }
+        [constructor; assumption | change (d < 16 /\ a < 16 /\ b < 16); repeat split; assumption | exact HregNew]. }
     apply (Z64FullRep_of_advance_step tn L s (pSUB d a b)).
     + simpl; exact I.
     + exact HmemNew.
@@ -305,7 +305,7 @@ Proof.
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pMOVI d imm))
         (x64_block_exec (pMOVI d imm) (f_exec s))).
     { apply (Z64MemRep_after_nonmem tn L (f_exec s) (pMOVI d imm));
-        [constructor; assumption | simpl; tauto | exact HregNew]. }
+        [constructor; assumption | change (d < 16 /\ imm < x64_lim32); split; assumption | exact HregNew]. }
     apply (Z64FullRep_of_advance_step tn L s (pMOVI d imm)).
     + simpl; exact I.
     + exact HmemNew.
@@ -319,7 +319,7 @@ Proof.
     assert (HmemNew : Z64MemRep tn (lp_execN tn L (pBOOL 8 d a b))
         (x64_block_exec (pBOOL 8 d a b) (f_exec s))).
     { apply (Z64MemRep_after_nonmem tn L (f_exec s) (pBOOL 8 d a b));
-        [constructor; assumption | simpl; tauto | exact HregNew]. }
+        [constructor; assumption | change (8 = 8 /\ d < 16 /\ a < 16 /\ b < 16); repeat split; try reflexivity; assumption | exact HregNew]. }
     apply (Z64FullRep_of_advance_step tn L s (pBOOL 8 d a b)).
     + simpl; exact I.
     + exact HmemNew.
