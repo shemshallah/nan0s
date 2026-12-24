@@ -2104,7 +2104,10 @@ generalizes write-true right runs to arbitrary right boundary `R`:
 `p1w_rel_run_halted` and `p1w_R_eventually_halts` prove halting for
 every `R`, and `lic_small_window_halting_p1w_family` /
 `lic_head_window_halting_p1w_family` package the window witnesses
-under the 32-bit clock condition.  A ninth concrete source
+under the 32-bit clock condition, with
+`p1w_R_image_halting_of_clock` and
+`p1w_R_head_window_image_halting_of_clock` giving the conditional
+literal-image/head-window witnesses.  A ninth concrete source
 class at state width two, the immediate-boundary row `p2_row` on
 `p2_rows` started at `p2_start`, is certified in
 `MinskyNaN16LiteralUnifiedP2.v`: `p2_step_halted`,
@@ -2384,7 +2387,7 @@ frame; the canonical VM/address halting form is already unconditional.
   `lic_head_window_halting_p1w`, `p1w_image_halting`,
   `p1w_head_window_image_halting`), and
   `MinskyNaN16LiteralUnifiedP1WFam.v` proves the all-boundary source
-  halting and conditional window families for the same writer.
+  halting and conditional window/image families for the same writer.
   `MinskyNaN16LiteralUnifiedP2.v`
   adds the ninth width-two immediate-boundary class (`p2_step_halted`,
   `p2_native_halted`, `lic_small_window_halting_p2`,
