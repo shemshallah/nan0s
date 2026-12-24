@@ -139,6 +139,7 @@ MinskyNaN16LiteralX86FullRun.v
 MinskyNaN16LiteralUnifiedP1.v
 MinskyLeftInfiniteClasses.v
 MinskyNaN16LiteralUnifiedP1R.v
+MinskyNaN16LiteralUnifiedP1F.v
 MinskyNaN16LiteralX86Asm.v
 MinskyNaN16LiteralX86Exec.v
 MinskyNaN16LiteralX86ExecMem.v

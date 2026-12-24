@@ -62,6 +62,7 @@ COQ_X86_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX86AlwaysRight.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
+COQ_UNIFIED_P1F = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1F.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -989,6 +990,25 @@ def main() -> int:
                 "Theorem Z64FullRep_state_of_lp",
                 "Theorem Z64FullRep_state_of_lp_ready",
                 "Theorem x64_driver_run_refines_state_of_lp",
+            )
+        ),
+    )
+    try:
+        p1f_text = COQ_UNIFIED_P1F.read_text()
+    except OSError as exc:
+        checker.check("Coq p1f lookup-failure class file present", False, str(exc))
+        p1f_text = ""
+    checker.check(
+        "Coq p1f lookup-failure class declarations",
+        all(
+            marker in p1f_text
+            for marker in (
+                "Definition p1f_start",
+                "Lemma p1f_native_halted",
+                "Theorem lic_small_window_halting_p1f",
+                "Theorem lic_head_window_halting_p1f",
+                "Theorem p1f_image_halting",
+                "Theorem p1f_head_window_image_halting",
             )
         ),
     )
