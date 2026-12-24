@@ -144,7 +144,7 @@ Proof.
     apply Nat.eqb_eq in Hok.
     unfold x64_hwr_stack_top_matches.
     rewrite Hstack.
-    cbn beta iota zeta [map].
+    cbn [map].
     rewrite Hok.
     rewrite (x64_memrep_slot15 tn L
       (f_exec (hwr_full st)) Hmem).
