@@ -1720,6 +1720,12 @@
 .equ W_CVRES_N      0xF0A50  ; declared conversion-operator result type count
 .equ W_CVQ_IDX      0xF0A51  ; conversion-operator ranking result-list index
 .equ W_CVQ_HASH     0xF0AE0  ; saved current token hash across conversion-operator ranking
+.equ W_REF_STATIC   0xF0AE1  ; parsing a static-local reference initializer
+.equ W_REF_GUARD    0xF0AE2  ; static-local reference initialization guard address
+.equ W_REF_L1       0xF0AE3  ; static-local reference guard JNZ instruction
+.equ W_REF_L2       0xF0AE4  ; static-local reference normal-path JMP instruction
+.equ W_REF_SKIP     0xF0AE5  ; static-local reference skip POP address
+.equ W_REF_DONE     0xF0AE6  ; static-local reference join address
 .equ W_CV_IDX       0xF0A52  ; conversion-operator selection result-list index
 .equ W_TG_N         0xF0A53  ; current-function frame temporary guard slot count
 .equ W_XT_N         0xF0A89  ; extended-temporary cleanup entry count
@@ -15561,6 +15567,9 @@ ST r1,r0,#W_FCT_SIZE
 LD r1,r0,#W_FUNCSYM
 CMP r1,r0
 JMP[EQ] @ppf_global
+LD r1,r0,#W_REF_STATIC
+CMP r1,r0
+JMP[NE] @ppf_global
 MOVI r1,0
 ST r1,r0,#W_FCT_MODE
 LD r1,r0,#W_LOCALB
@@ -23011,6 +23020,9 @@ ST r1,r0,#W_TY_COUNT
 LD r1,r0,#W_FUNCSYM
 CMP r1,r0
 JMP[EQ] @tcr_global
+LD r1,r0,#W_REF_STATIC
+CMP r1,r0
+JMP[NE] @tcr_global
 MOVI r1,0
 ST r1,r0,#W_CC_MODE
 LD r1,r0,#W_LOCALB
@@ -23321,6 +23333,9 @@ ST r1,r0,#W_TY_COUNT
 LD r1,r0,#W_FUNCSYM
 CMP r1,r0
 JMP[EQ] @tcc_global
+LD r1,r0,#W_REF_STATIC
+CMP r1,r0
+JMP[NE] @tcc_global
 MOVI r1,0
 ST r1,r0,#W_CC_MODE
 LD r1,r0,#W_LOCALB
@@ -37617,6 +37632,39 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ref_ext_global_temp: r1=guard address (0 for unconditional global temp).
+; If the newest pending temporary is a mode-1 global object, remove it from
+; NCC_TEMPS and register its destructor in the global teardown list.
+ref_ext_global_temp:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_TMPN
+CMP r2,r0
+JMP[EQ] @regt_done
+SUB r2,r2,r13
+SHL r3,r2,2
+ADD r3,r3,r2
+ADD r3,r3,r2
+LA r4,#NCC_TEMPS
+ADD r4,r4,r3
+LD r5,r4,0
+MOVI r6,1
+CMP r5,r6
+JMP[NE] @regt_done
+ST r2,r0,#W_TMPN
+LD r1,r4,1
+LD r2,r4,2
+ADDI r3,r14,-1
+LD r3,r3,0
+CALL @gobj_reg_for_type
+regt_done:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_ref_init_value: store the address of the initializer lvalue into a
 ; reference slot.  On entry the slot address is on the stack (from
 ; p_decl_store_addr) and W_TY_ID is the TY_REF type; the current token is
@@ -37631,6 +37679,31 @@ ADD r14,r14,r13
 LD r1,r0,#W_TY_ID
 ST r1,r14,0
 ADD r14,r14,r13
+; static-local references initialize once under a guard and allocate class
+; temporaries in global storage so their lifetime can extend to exit
+ST r0,r0,#W_REF_STATIC
+ST r0,r0,#W_REF_GUARD
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[EQ] @pri_static_ctx_done
+LD r1,r0,#W_SCLASS
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pri_static_ctx_done
+MOVI r1,1
+ST r1,r0,#W_REF_STATIC
+CALL @guard_alloc
+ST r1,r0,#W_REF_GUARD
+CALL @px_addr_g
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_JNZ
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ST r2,r0,#W_REF_L1
+pri_static_ctx_done:
 CALL @p_assign
 ; resolve conversion-operator vs converting-constructor ambiguity
 ADDI r3,r14,-1
@@ -37685,13 +37758,7 @@ MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @pri_mat_scalar
 ; class reference bound to scalar conversion-constructor temporary
-LD r1,r0,#W_FUNCSYM
-CMP r1,r0
-JMP[EQ] @pri_mat_done
-LD r1,r0,#W_SCLASS
-MOVI r2,1
-CMP r1,r2
-JMP[EQ] @pri_mat_done
+; (frame-local or static/global storage chosen by try_conv_ctor)
 LD r1,r0,#W_RI_BASE
 LD r2,r0,#W_ETYPE
 CALL @try_conv_ctor
@@ -37704,6 +37771,9 @@ ST r1,r0,#W_RI_SRC
 LD r1,r0,#W_FUNCSYM
 CMP r1,r0
 JMP[EQ] @pri_ms_global
+LD r1,r0,#W_REF_STATIC
+CMP r1,r0
+JMP[NE] @pri_ms_global
 LD r1,r0,#W_SCLASS
 MOVI r2,1
 CMP r1,r2
@@ -37817,25 +37887,57 @@ ST r1,r0,#W_TY_ID
 MOVI r2,0
 MOVI r3,1
 CALL @px_emit_store
-; lifetime extension: a local direct-block reference bound to a temporary
-; moves the last pending temporary record into NCC_XTEMPS and appends a
-; scope cleanup sentinel [xtemp index, 0, 0] so it is destroyed at block
-; exit or function return instead of at statement end.
+; lifetime extension: static/file-scope class temporaries register global
+; destructors; local direct-block references move the last pending temp into
+; NCC_XTEMPS with a scope cleanup sentinel.
+LD r1,r0,#W_REF_STATIC
+CMP r1,r0
+JMP[EQ] @pri_ext_chk_global
+LD r1,r0,#W_REF_GUARD
+CALL @ref_ext_global_temp
+; mark static initialization complete
+LD r1,r0,#W_REF_GUARD
+CALL @px_addr_g
+MOVI r1,1
+CALL @art_push_imm
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+; normal path skips the slot-address POP used by later calls
+LA r1,#I_JMP
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ST r2,r0,#W_REF_L2
+CALL @ir_here
+ST r1,r0,#W_REF_SKIP
+LD r1,r0,#W_REF_L1
+LD r2,r0,#W_REF_SKIP
+CALL @ir_patch
+LA r1,#I_POP
+CALL @ir_op
+CALL @ir_here
+ST r1,r0,#W_REF_DONE
+LD r1,r0,#W_REF_L2
+LD r2,r0,#W_REF_DONE
+CALL @ir_patch
+JMP @pri_ext_done
+pri_ext_chk_global:
 LD r1,r0,#W_FUNCSYM
 CMP r1,r0
-JMP[EQ] @pri_noext
-LD r1,r0,#W_SCLASS
-MOVI r2,1
-CMP r1,r2
-JMP[EQ] @pri_noext
+JMP[NE] @pri_ext_local
+MOVI r1,0
+CALL @ref_ext_global_temp
+JMP @pri_ext_done
+pri_ext_local:
 LD r1,r0,#W_DECL_DIRECT
 CMP r1,r0
-JMP[EQ] @pri_noext
+JMP[EQ] @pri_ext_done
 ADDI r3,r14,-1
 LD r1,r3,0
 LD r2,r0,#W_TMPN
 CMPS r2,r1
-JMP[LE] @pri_noext
+JMP[LE] @pri_ext_done
 ; pop last temporary record (index = W_TMPN - 1)
 SUB r2,r2,r13
 ST r2,r0,#W_TMPN
@@ -37875,6 +37977,9 @@ SUB r1,r1,r13
 MOVI r2,0
 MOVI r3,0
 CALL @clean_append
+pri_ext_done:
+ST r0,r0,#W_REF_STATIC
+ST r0,r0,#W_REF_GUARD
 pri_noext:
 SUB r14,r14,r13
 SUB r14,r14,r13

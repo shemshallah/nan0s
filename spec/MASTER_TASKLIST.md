@@ -2593,11 +2593,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       local/global scalar refs, class conversion-constructor refs with
       block/loop/functional-cast lifetime extension and `C&&` rvalue refs;
       negatives missing conversion constructor !C0054 and private conversion
-      constructor !C0058; limits: global/static class-reference lifetime
-      extension and conversion-constructor source standard conversions remain
-      (function reference-parameter conversion binding landed in the next
-      item); gated by `ncc_cpp_refrval_gate` (native x86-64 positive +
-      !C0054/!C0058 negatives).
+      constructor !C0058; limits: conversion-constructor source standard
+      conversions remain; global/static class-reference lifetime extension
+      landed in the reference-lifetime slice below (function reference-
+      parameter conversion binding landed in the next item); gated by
+      `ncc_cpp_refrval_gate` (native x86-64 positive + !C0054/!C0058
+      negatives).
 - [x] C++ reference-parameter rvalue temporaries in calls:
       `ref_arg_materialize` materializes non-lvalue sources for reference
       parameters (scalar/pointer/enum hidden frame/global storage with
@@ -2891,6 +2892,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       existing additive `ty_match_score` ranking and no broad token-arena
       refactor; gated by `ncc_cpp_lookstate_gate` (native x86-64 positive +
       9 negatives).
+- [x] C++ global/static reference temporary lifetime extension:
+      `p_ref_init_value` wraps static-local reference initialization in a
+      `guard_alloc` check (first call initializes/stores/sets guard, later
+      calls skip and pop the slot address) and removes the newest mode-1
+      global class temporary from `NCC_TEMPS` via `ref_ext_global_temp`,
+      registering its destructor through `gobj_reg_for_type` (guard 0 for
+      file-scope refs, static guard for static-local refs); `W_REF_STATIC`
+      forces `pp_fcast`/`try_conv_ctor`/`try_conv_ctor_ref_lvalue` into
+      global storage during static-local reference initializers, and scalar
+      conversion-constructor refs no longer skip global/static targets; new
+      scratch words `W_REF_STATIC/GUARD/L1/L2/SKIP/DONE` at
+      `0xF0AE1-0xF0AE6`; positive covers global functional/brace/conversion-
+      constructor/existing-object refs, destructor ordering, static-local
+      refs with once-init side effects, scalar static lvalue refs, implicit
+      member destructors, conditional static initialization, host clang++
+      match and native x86-64; 9 negatives cover `!C0054` non-const/
+      unrelated temporary binding, `!C0057` uninitialized static refs,
+      `!C005D` explicit constructors and `!C0058` private constructors;
+      limits: runtime pointer-slot temporaries (returned class values/class
+      conversion operators) are not lifetime-extended yet; gated by
+      `ncc_cpp_reflife_gate` (native x86-64 positive + 9 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

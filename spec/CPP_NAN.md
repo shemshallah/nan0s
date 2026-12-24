@@ -1068,9 +1068,10 @@ order for the rest of the P1 C++17 track.
   refs, conversion-constructor class references with block/loop/functional-
   cast lifetime extension and rvalue references (`C&&`).  Negatives check a
   missing conversion constructor (`!C0054`) and private conversion
-  constructor (`!C0058`).  Limits: global/static class-reference lifetime
-  extension and conversion-constructor source standard conversions remain
-  (function-reference-parameter binding landed in the next slice).
+  constructor (`!C0058`).  Limits: conversion-constructor source standard
+  conversions remain; global/static class-reference lifetime extension
+  landed in the reference-lifetime slice below (function-reference-parameter
+  binding landed in the next slice).
 
 - **Reference-parameter rvalue temporaries in calls**
   (`tools/ncc_cpp_refarg_gate.sh`): new `ref_arg_materialize` materializes a
@@ -1476,6 +1477,42 @@ order for the rest of the P1 C++17 track.
   ordering and built-in-vs-overloaded candidate ranking remain), and no
   broader token-arena refactor was attempted beyond preserving `NCC_TSAVE`/
   `L_HASH` across conversion-operator scoring.
+
+- **Global/static reference temporary lifetime extension**
+  (`tools/ncc_cpp_reflife_gate.sh`): `p_ref_init_value` now detects
+  file-scope references (`W_FUNCSYM==0`) and static-local references
+  (`W_FUNCSYM!=0 && W_SCLASS==1`).  For class temporaries allocated in
+  global storage (mode-1 `NCC_TEMPS` entries from functional/brace casts and
+  `try_conv_ctor`), the newest pending temporary is removed from the
+  statement cleanup list and registered in the global teardown list through
+  `gobj_reg_for_type` (new helper `ref_ext_global_temp`): file-scope
+  temporaries register with guard 0 and run at program exit in reverse
+  declaration order, while static-local temporaries register with the
+  static guard so destructors run only if initialization occurred.
+  Static-local reference initializers are wrapped in a `guard_alloc` check:
+  the first call initializes, stores the referent pointer, sets the guard
+  and jumps over a slot-address `POP`; later calls skip the initializer and
+  pop the already-pushed slot address, giving once-only initialization for
+  scalar, class, existing-lvalue and conversion-constructor references.
+  During a static-local reference initializer `W_REF_STATIC` forces
+  `pp_fcast`, `try_conv_ctor` and `try_conv_ctor_ref_lvalue` to allocate
+  temporary objects in global storage; `p_ref_init_value`'s scalar
+  conversion-constructor path no longer skips global/static targets, so
+  `const C& r = 5;` works at file scope and as a static local.  New scratch
+  words `W_REF_STATIC`/`W_REF_GUARD`/`W_REF_L1`/`W_REF_L2`/`W_REF_SKIP`/
+  `W_REF_DONE` use `0xF0AE1-0xF0AE6`.  Positive coverage includes global
+  functional/brace/conversion-constructor/existing-object references,
+  destructor ordering with global objects, static-local functional/brace/
+  conversion-constructor references, once-only side effects, scalar static
+  lvalue references, implicit member destructors and conditionally skipped
+  static initialization, matching clang++ and native x86-64.  Negatives
+  check `!C0054` for non-const temporary binding and unrelated class
+  sources, `!C0057` for uninitialized static references, `!C005D` for
+  explicit conversion constructors, and `!C0058` for private conversion
+  constructors in global/static contexts.  Limits: class temporaries created
+  through runtime pointer slots (struct-returning calls and class-valued
+  conversion operators, modes 2/3) are not lifetime-extended yet; local
+  block-reference lifetime extension remains unchanged.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

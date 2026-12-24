@@ -1,0 +1,25 @@
+C1 C2 C3 C4 |glob 2 3 4 1 1
+C5 sf 5
+sf2 5
+C21 sc 21
+sc2 21
+C6 sb 6
+sb2 6
+sl 2
+sl2 3
+M8 N7 so 8
+so2 8
+cond 0
+C8 cond1 8
+cond2 8
+calls 3
+end
+D8
+m8
+D6
+D21
+D5
+D4
+D3
+D2
+D1
