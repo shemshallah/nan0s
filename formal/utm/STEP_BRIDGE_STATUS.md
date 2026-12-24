@@ -2254,8 +2254,14 @@ frame; the canonical VM/address halting form is already unconditional.
   fixture bytes.  `MinskyNaN16LiteralX86IpStep.v` proves
   `x64_full_step_f_exec_eq_block_exec` for every non-CALL literal
   instruction and lifts it through the cursor loop as
-  `x64_ip_full_step_exec` / `fixture_x64_ip_full_step_exec`.  The fifth
-  concrete source class `p1r3_start` (three running right hits before the boundary) is
+  `x64_ip_full_step_exec` / `fixture_x64_ip_full_step_exec`.
+  `MinskyNaN16LiteralX86IpAll.v` closes the remaining [pCALL] case of
+  the IP-loop agreement by isolating the guest-PC-dependent return-
+  address write in `x64_call_return_write` / `x64_ip_block_exec_full`:
+  `x64_full_step_f_exec_eq_ip_exec_all`, `x64_ip_full_step_exec_all`
+  and `fixture_x64_ip_full_step_exec_all` cover all fifteen literal
+  instructions.  The fifth concrete source class `p1r3_start` (three
+  running right hits before the boundary) is
   certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
   `2^20`, yielding `lic_small_window_halting_p1r3`,
   `lic_head_window_halting_p1r3`, `p1r3_image_halting` and
@@ -2270,11 +2276,14 @@ frame; the canonical VM/address halting form is already unconditional.
   lookup-failure family `p1f_shift_start R`: `p1f_R_eventually_halts`
   for every boundary `R`, and the small/head-window family theorems
   `lic_small_window_halting_p1f_family` /
-  `lic_head_window_halting_p1f_family`.  Remaining Track D/E work is
-  wiring dynamic guest control flow (including the [pCALL]
-  return-address write) into the instruction-pointer loop and further
-  concrete source classes with a head-window or small-window halting
-  witness.
+  `lic_head_window_halting_p1f_family`.  `MinskyNaN16LiteralX86IpAll.v`
+  adds the uniform all-instruction IP-loop statement including the
+  isolated [pCALL] return-address hook (`x64_call_return_write`,
+  `x64_ip_block_exec_full`, `x64_ip_full_step_exec_all`,
+  `fixture_x64_ip_full_step_exec_all`).  Remaining Track D/E work is a
+  full dynamic hardware loop that carries guest branch/call control
+  across block boundaries and further concrete source classes with a
+  head-window or small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
