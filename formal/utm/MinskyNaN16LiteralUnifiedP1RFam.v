@@ -12,7 +12,8 @@
 From Coq Require Import List Arith Bool Lia NArith ZArith.
 Import ListNotations.
 
-From NaNLM Require Import MinskyTable MinskyWideSource MinskyLeftInfinite
+From NaNLM Require Import MinskyTable MinskyWideSource MinskySourceEncoding
+  MinskyLeftInfinite
   MinskyLeftInfiniteEncode MinskyLeftInfiniteLift
   MinskyLeftInfiniteLeftDepth MinskyLeftInfiniteUniversality
   MinskyLeftInfiniteClockRun MinskyNaN16Universality
