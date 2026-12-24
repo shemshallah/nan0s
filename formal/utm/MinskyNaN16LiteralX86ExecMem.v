@@ -84,7 +84,7 @@ Proof.
   assert (Hle : N.to_nat 0x60000 <= N.to_nat 0x60000 + 4 * a).
   { induction (4 * a) as [|k IH]; lia. }
   exact (Nat.lt_irrefl (N.to_nat 0x60000)
-    (Nat.lt_of_le_of_lt Hle Hlt2)).
+    (Nat.le_lt_trans Hle Hlt2)).
 Qed.
 
 (** ** 32-bit address arithmetic *)
