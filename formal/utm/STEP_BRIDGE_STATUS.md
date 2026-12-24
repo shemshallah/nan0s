@@ -2389,6 +2389,14 @@ frame; the canonical VM/address halting form is already unconditional.
   guest/hardware relation (`x64_hwr_step_rel`, `x64_hwr_run_rel`) and
   that the whole coupled run agrees with the guest driver
   (`x64_hwr_run_full_eq_driver`, `x64_hwr_run_agreement`).
+  It also supplies a boolean side-condition checker
+  (`x64_hwr_ok_bool`, sound by `x64_hwr_ok_bool_sound`) and the
+  boolean-checked agreement corollary (`x64_hwr_run_agreement_bool`).
+  `MinskyNaN16LiteralX86RelocRunDemo.v` runs a concrete guest program
+  with CALL/RET, a countdown loop, RETP fall-through, PUTC output and
+  HALT through this coupled driver, verifies its side-condition checker,
+  and proves `hwr_demo_agreement` with the guest driver on halt, PC and
+  the two-character output `AA`.
   `MinskyNaN16LiteralX86RelocProgramDemo.v` converts a concrete
   countdown guest program through `x64_reloc_program_bytes` and proves
   `hw_reloc_agreement` between the 12-step guest driver and 27-step pure
@@ -2477,7 +2485,8 @@ frame; the canonical VM/address halting form is already unconditional.
   directions, `MinskyNaN16LiteralX86RelocRun.v` couples the relocated
   stream lookup, CALL/PUTC hooks and hardware steps into a driver that
   provably agrees with the guest driver under explicit side conditions,
-  and
+  `MinskyNaN16LiteralX86RelocRunDemo.v` exercises the coupled driver on
+  a concrete call/loop/RETP/PUTC program with `hwr_demo_agreement`, and
   `MinskyNaN16LiteralX86RelocProgramDemo.v` verifies it end-to-end on a
   concrete countdown program (`hw_reloc_agreement`).  Remaining Track
   D/E work is connecting the full fixture guest control flow and output

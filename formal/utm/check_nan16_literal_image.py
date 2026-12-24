@@ -92,6 +92,7 @@ COQ_X86_RELOCLAYOUT = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocLayout.v"
 COQ_X86_RELOCPROG = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocProgram.v"
 COQ_X86_RELOCSTEP = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocStep.v"
 COQ_X86_RELOCRUN = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocRun.v"
+COQ_X86_RELOCRUNDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocRunDemo.v"
 COQ_X86_RELOCPROGDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocProgramDemo.v"
 COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
 COQ_X86_OUTPUTDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86OutputDemo.v"
@@ -1553,6 +1554,26 @@ def main() -> int:
                 "Lemma x64_hwr_run_full_eq_driver",
                 "Lemma x64_hwr_run_rel",
                 "Theorem x64_hwr_run_agreement",
+                "Fixpoint x64_hwr_ok_bool",
+                "Lemma x64_hwr_ok_bool_sound",
+                "Theorem x64_hwr_run_agreement_bool",
+            )
+        ),
+    )
+    try:
+        x86_relocrundemo_text = COQ_X86_RELOCRUNDEMO.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 relocation-run demo file present", False, str(exc))
+        x86_relocrundemo_text = ""
+    checker.check(
+        "Coq x86 relocation-run demo declarations",
+        all(
+            marker in x86_relocrundemo_text
+            for marker in (
+                "Definition hwr_demo_prog",
+                "Lemma hwr_demo_ok_bool",
+                "Lemma hwr_demo_driver_spec",
+                "Theorem hwr_demo_agreement",
             )
         ),
     )
