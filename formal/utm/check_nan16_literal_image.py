@@ -71,6 +71,7 @@ COQ_X86_EXEC_CONTROL = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecControl.v"
 COQ_X86_DRIVER = ROOT / "formal/utm/MinskyNaN16LiteralX86Driver.v"
 COQ_X86_FULLRUN = ROOT / "formal/utm/MinskyNaN16LiteralX86FullRun.v"
 COQ_X64_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Initial.v"
+COQ_X64_FULLRUN = ROOT / "formal/utm/MinskyNaN16LiteralX64FullRun.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -1009,6 +1010,27 @@ def main() -> int:
                 "Theorem lic_head_window_halting_p1f",
                 "Theorem p1f_image_halting",
                 "Theorem p1f_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        x64_fr_text = COQ_X64_FULLRUN.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 full-run file present", False, str(exc))
+        x64_fr_text = ""
+    checker.check(
+        "Coq x64 full-run declarations",
+        all(
+            marker in x64_fr_text
+            for marker in (
+                "Fixpoint x64_run_extra_check",
+                "Lemma x64_run_extra_check_sound",
+                "Lemma fixture_x64_run_extra_check",
+                "Theorem fixture_x64_driver_run_rep",
+                "Theorem fixture_x64_driver_run_halted",
+                "Theorem fixture_x64_driver_run_pc",
+                "Theorem fixture_x64_driver_run_out",
+                "Theorem fixture_x64_driver_run_final",
             )
         ),
     )
