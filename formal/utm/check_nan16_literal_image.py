@@ -65,6 +65,7 @@ COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
 COQ_UNIFIED_P1F = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1F.v"
 COQ_UNIFIED_P1R3 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R3.v"
 COQ_UNIFIED_P1RFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1RFam.v"
+COQ_UNIFIED_P1FFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1FFam.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -1132,6 +1133,24 @@ def main() -> int:
                 "Lemma x64_full_step_f_exec_eq_block_exec",
                 "Theorem x64_ip_full_step_exec",
                 "Theorem fixture_x64_ip_full_step_exec",
+            )
+        ),
+    )
+    try:
+        p1ffam_text = COQ_UNIFIED_P1FFAM.read_text()
+    except OSError as exc:
+        checker.check("Coq p1f boundary-family file present", False, str(exc))
+        p1ffam_text = ""
+    checker.check(
+        "Coq p1f boundary-family declarations",
+        all(
+            marker in p1ffam_text
+            for marker in (
+                "Definition p1f_shift_start",
+                "Lemma p1f_shift_step_halted",
+                "Theorem p1f_R_eventually_halts",
+                "Theorem lic_small_window_halting_p1f_family",
+                "Theorem lic_head_window_halting_p1f_family",
             )
         ),
     )
