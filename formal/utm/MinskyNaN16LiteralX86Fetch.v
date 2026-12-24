@@ -12,7 +12,6 @@
     concatenation of the per-instruction block bytes. *)
 
 From Coq Require Import List Arith Bool Lia NArith ZArith.
-From Coq Require Import Strings.String.
 Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
