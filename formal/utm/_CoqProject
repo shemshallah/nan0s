@@ -163,6 +163,7 @@ MinskyNaN16LiteralX86ByteControl.v
 MinskyNaN16LiteralX86RelocDemo.v
 MinskyNaN16LiteralX86OutputDemo.v
 MinskyNaN16LiteralX86CallDemo.v
+MinskyNaN16LiteralX86RetpDemo.v
 MinskyNaN16LiteralX86IpConcrete.v
 MinskyNaN16LiteralExecN.v
 
