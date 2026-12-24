@@ -2126,8 +2126,8 @@ instance `fixture_x64_prog_flat_bytes`, the well-formedness checker
 `fixture_x64_driver_run_with_byte_fetch`.  The remaining universality
 work is proving further concrete source classes admit a head-window or
 small-window halting witness and connecting the block-level byte model
-to a genuine linear fetch/decode x86 hardware loop; the canonical
-VM/address halting form is already unconditional.
+to a dynamic linear x86 hardware loop carrying the guest control-flow
+frame; the canonical VM/address halting form is already unconditional.
 
 ## Remaining work
 
@@ -2239,8 +2239,18 @@ VM/address halting form is already unconditional.
   `fixture_x64_prog_blocks_wf`, `x64_fetch_block_decode`,
   `x64_byte_run_trace`, `x64_byte_run_trace_of_prog`,
   `x64_driver_run_refines_with_byte_fetch` and
-  `fixture_x64_driver_run_with_byte_fetch`.  The fifth concrete source
-  class `p1r3_start` (three running right hits before the boundary) is
+  `fixture_x64_driver_run_with_byte_fetch`.  `MinskyNaN16LiteralX86IpLoop.v`
+  adds a genuine linear instruction-pointer decode/execute loop:
+  `x64_decode_cursor` and `x64_cursor_exec` consume encoded bytes one
+  x86 instruction at a time, advance `ip` by each encoded instruction's
+  length, and `x64_ip_block_exec`, `x64_ip_program_exec`,
+  `fixture_x64_ip_program_decode` and `fixture_x64_ip_program_exec`
+  prove exact block/program recovery on well-formed and assembled
+  fixture bytes.  `MinskyNaN16LiteralX86IpStep.v` proves
+  `x64_full_step_f_exec_eq_block_exec` for every non-CALL literal
+  instruction and lifts it through the cursor loop as
+  `x64_ip_full_step_exec` / `fixture_x64_ip_full_step_exec`.  The fifth
+  concrete source class `p1r3_start` (three running right hits before the boundary) is
   certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
   `2^20`, yielding `lic_small_window_halting_p1r3`,
   `lic_head_window_halting_p1r3`, `p1r3_image_halting` and
@@ -2251,10 +2261,10 @@ VM/address halting form is already unconditional.
   `lic_small_window_halting_p1r_family` /
   `lic_head_window_halting_p1r_family` package the small/head-window
   witnesses under the 32-bit clock condition.  Remaining Track D/E work
-  is a genuine linear fetch/decode loop over encoded bytes at the x86
-  instruction-pointer level (the current certificate checks decoded
-  blocks at each guest step) and further concrete source classes with a
-  head-window or small-window halting witness.
+  is wiring dynamic guest control flow (including the [pCALL]
+  return-address write) into the instruction-pointer loop and further
+  concrete source classes with a head-window or small-window halting
+  witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
