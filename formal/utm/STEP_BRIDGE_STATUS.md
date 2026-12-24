@@ -2355,7 +2355,13 @@ frame; the canonical VM/address halting form is already unconditional.
   byte-linear hardware loop executes the encoded block straight-line
   from its byte IP and agrees exactly with `x64_block_exec`, advancing
   the IP by the encoded byte length (`x64_hw_run_straight_encode`,
-  `x64_hw_block_exec_nonctl`).  The fifth concrete source class
+  `x64_hw_block_exec_nonctl`).  `MinskyNaN16LiteralX86RelocLayout.v`
+  proves offset successor arithmetic (`x64_block_offset_succ`) and
+  isolates single-instruction byte-prefixed hardware control steps for
+  jump, conditional jump, call, return and halt
+  (`x64_hw_step_cons`, `x64_hw_step_jmp_cons`, `x64_hw_step_jcc_cons`,
+  `x64_hw_step_call_cons`, `x64_hw_step_ret_cons`,
+  `x64_hw_step_halt_cons`).  The fifth concrete source class
   `p1r3_start` (three running right hits before the boundary) is
   certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
   `2^20`, yielding `lic_small_window_halting_p1r3`,
@@ -2430,7 +2436,9 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86MemDemo.v` adds relocated guest store/load data
   memory agreement (`hw_mem_agreement`), and
   `MinskyNaN16LiteralX86HwBlock.v` adds generic straight-line hardware
-  block execution refinement (`x64_hw_block_exec_nonctl`).  Remaining
+  block execution refinement (`x64_hw_block_exec_nonctl`), and
+  `MinskyNaN16LiteralX86RelocLayout.v` adds byte-offset successor
+  arithmetic and single-instruction hardware control steps.  Remaining
   Track D/E work is connecting the full fixture guest control flow and
   output blocks to this pure byte-linear control machine and further
   concrete source classes with a head-window or small-window halting
