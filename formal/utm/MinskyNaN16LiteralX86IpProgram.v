@@ -103,7 +103,7 @@ Proof.
     as [pre [suffix [Hbytes Hoff]]].
   rewrite Hbytes, Hoff.
   rewrite (skipn_app_length_exact N pre (x64_block_bytes ins ++ suffix)).
-  rewrite <- app_assoc.
+  rewrite app_assoc.
   assert (Hlen : List.length pre + List.length (x64_block_bytes ins) =
                  List.length (pre ++ x64_block_bytes ins)).
   { rewrite List.length_app. reflexivity. }
