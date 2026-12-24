@@ -2260,8 +2260,20 @@ frame; the canonical VM/address halting form is already unconditional.
   address write in `x64_call_return_write` / `x64_ip_block_exec_full`:
   `x64_full_step_f_exec_eq_ip_exec_all`, `x64_ip_full_step_exec_all`
   and `fixture_x64_ip_full_step_exec_all` cover all fifteen literal
-  instructions.  The fifth concrete source class `p1r3_start` (three
-  running right hits before the boundary) is
+  instructions.  `MinskyNaN16LiteralX86IpProgram.v` turns this into a
+  dynamic byte-IP loop over the flat encoded program: `x64_program_bytes`
+  is the flat assembly, `x64_block_offset prog pc` locates each block by
+  guest PC, `x64_flat_block_decode` / `x64_flat_block_exec` prove the
+  byte-offset fetch, and `x64_ip_dynamic_run` carries an `X64FullState`
+  with a byte instruction pointer through control transfers;
+  `x64_ip_dynamic_run_eq_driver` proves its full-state projection is
+  exactly `x64_driver_run`.  `MinskyNaN16LiteralX86IpConcrete.v`
+  specializes this to the assembled fixture:
+  `fixture_x64_ip_dynamic_run_rep`, `_halted`, `_pc`, `_out` and
+  `_final` show the dynamic byte-IP run from the constructed initial
+  full state halts at pc 28, carries the PASS output string, and remains
+  `Z64FullRep`-related to the literal 21,025-step result.  The fifth
+  concrete source class `p1r3_start` (three running right hits before the boundary) is
   certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
   `2^20`, yielding `lic_small_window_halting_p1r3`,
   `lic_head_window_halting_p1r3`, `p1r3_image_halting` and
@@ -2280,10 +2292,20 @@ frame; the canonical VM/address halting form is already unconditional.
   adds the uniform all-instruction IP-loop statement including the
   isolated [pCALL] return-address hook (`x64_call_return_write`,
   `x64_ip_block_exec_full`, `x64_ip_full_step_exec_all`,
-  `fixture_x64_ip_full_step_exec_all`).  Remaining Track D/E work is a
-  full dynamic hardware loop that carries guest branch/call control
-  across block boundaries and further concrete source classes with a
-  head-window or small-window halting witness.
+  `fixture_x64_ip_full_step_exec_all`).  `MinskyNaN16LiteralX86IpProgram.v`
+  adds the flat-byte offset fetch (`x64_flat_bytes_lookup`,
+  `x64_flat_block_decode`, `x64_flat_block_exec`) and the dynamic
+  byte-IP loop `x64_ip_dynamic_run`, with
+  `x64_ip_dynamic_run_eq_driver` and
+  `fixture_x64_ip_dynamic_run_eq_driver`.
+  `MinskyNaN16LiteralX86IpConcrete.v` runs the assembled fixture bytes
+  dynamically from `fixture_x64_ip_state0` to a halted state at pc 28
+  with the PASS output and `Z64FullRep` relation
+  (`fixture_x64_ip_dynamic_run_final`).  Remaining Track D/E work is a
+  pure byte-linear control encoding (branch targets and call return
+  addresses within the instruction stream rather than the block-offset
+  table) and further concrete source classes with a head-window or
+  small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
