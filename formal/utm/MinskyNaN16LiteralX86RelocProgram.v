@@ -88,35 +88,50 @@ Proof.
          reflexivity).
 Qed.
 
-Fixpoint x64_reloc_instrs (prog : list InstrP) (pc : nat)
-    : list X64Instr :=
+Fixpoint x64_reloc_instrs_from
+    (full prog : list InstrP) (pc : nat) : list X64Instr :=
   match prog with
   | [] => []
   | ins :: rest =>
-      x64_reloc_block prog pc ins ++ x64_reloc_instrs rest (S pc)
+      x64_reloc_block full pc ins ++
+      x64_reloc_instrs_from full rest (S pc)
   end.
 
+Definition x64_reloc_instrs (prog : list InstrP) : list X64Instr :=
+  x64_reloc_instrs_from prog prog 0.
+
 Definition x64_reloc_program (prog : list InstrP) : list X64Instr :=
-  x64_reloc_instrs prog 0.
+  x64_reloc_instrs prog.
 
 Definition x64_reloc_program_bytes (prog : list InstrP) : list N :=
   x64_encode_program (x64_reloc_program prog).
 
-Lemma x64_reloc_flat_length :
-  forall prog pc,
-    List.length (x64_encode_program (x64_reloc_instrs prog pc)) =
+Lemma x64_reloc_flat_length_from :
+  forall full prog pc,
+    List.length
+      (x64_encode_program (x64_reloc_instrs_from full prog pc)) =
     List.length (x64_encode_program (x64_program prog)).
 Proof.
+  intros full prog.
   induction prog as [|ins rest IH]; intros pc.
   - reflexivity.
   - change (List.length (x64_encode_program
-        (x64_reloc_block (ins :: rest) pc ins ++
-         x64_reloc_instrs rest (S pc))) =
+        (x64_reloc_block full pc ins ++
+         x64_reloc_instrs_from full rest (S pc))) =
       List.length (x64_encode_program
         (x64_block ins ++ x64_program rest))).
     rewrite !x64_encode_program_app, !List.length_app.
-    rewrite x64_reloc_block_bytes_length, IH.
+    rewrite (x64_reloc_block_bytes_length full pc ins), IH.
     reflexivity.
+Qed.
+
+Lemma x64_reloc_flat_length :
+  forall prog pc,
+    List.length (x64_encode_program (x64_reloc_instrs_from prog prog pc)) =
+    List.length (x64_encode_program (x64_program prog)).
+Proof.
+  intros prog pc.
+  apply x64_reloc_flat_length_from.
 Qed.
 
 Theorem x64_reloc_program_bytes_length :
@@ -125,7 +140,9 @@ Theorem x64_reloc_program_bytes_length :
     List.length (x64_program_bytes prog).
 Proof.
   intro prog.
-  apply x64_reloc_flat_length with (pc := 0).
+  unfold x64_reloc_program_bytes, x64_reloc_program,
+    x64_reloc_instrs, x64_program_bytes.
+  apply x64_reloc_flat_length_from with (full := prog) (prog := prog).
 Qed.
 
 Print Assumptions x64_cc_not_holds_of_preg.
