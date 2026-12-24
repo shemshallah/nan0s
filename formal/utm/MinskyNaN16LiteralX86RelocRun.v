@@ -813,3 +813,151 @@ Print Assumptions x64_hwr_step_rel.
 Print Assumptions x64_hwr_run_full_eq_driver.
 Print Assumptions x64_hwr_run_rel.
 Print Assumptions x64_hwr_run_agreement.
+
+(** ** Boolean checker for the run side condition *)
+
+Definition x64_nat_lt_two32 (n : nat) : bool :=
+  N.ltb (N.of_nat n) (2 ^ 32)%N.
+
+Definition x64_hwr_stack_top_matches
+    (prog : list InstrP) (s : X64FullState) (h : X64HwState) : bool :=
+  match hw_stack h with
+  | [] => false
+  | top :: _ =>
+      Nat.eqb top
+        (x64_block_offset prog
+          (N.to_nat (z_mem (f_exec s) (x64_slot 15))))
+  end.
+
+Definition x64_hwr_ins_side_bool
+    (prog : list InstrP) (st : X64HwRunState) (ins : InstrP) : bool :=
+  let s := hwr_full st in
+  let h := hwr_hw st in
+  match ins with
+  | pJMP _ target =>
+      x64_nat_lt_two32 (x64_block_offset prog target) &&
+      x64_nat_lt_two32 (x64_block_offset prog (S (f_pc s)))
+  | pCALL target =>
+      x64_nat_lt_two32 (x64_block_offset prog target)
+  | pRET =>
+      x64_hwr_stack_top_matches prog s h
+  | pRETP p =>
+      x64_nat_lt_two32 (x64_block_offset prog (S (f_pc s))) &&
+      negb (andb (z_zf (f_exec s)) (z_cf (f_exec s))) &&
+      (if x86_pred_holds p (z_zf (f_exec s)) (z_cf (f_exec s))
+       then x64_hwr_stack_top_matches prog s h
+       else true)
+  | _ => true
+  end.
+
+Fixpoint x64_hwr_ok_bool
+    (fuel : nat) (prog : list InstrP) (bytes : list N)
+    (st : X64HwRunState) : bool :=
+  match fuel with
+  | O => true
+  | S f =>
+      if f_halted (hwr_full st) then true
+      else
+        match nth_error prog (f_pc (hwr_full st)) with
+        | None => true
+        | Some ins =>
+            x64_hwr_ins_side_bool prog st ins &&
+            x64_hwr_ok_bool f prog bytes (x64_hwr_step prog bytes st)
+        end
+  end.
+
+Lemma andb3_true_1 :
+  forall a b c : bool, (a && b && c) = true -> a = true.
+Proof. intros [] [] [] H; cbn in *; try discriminate; reflexivity. Qed.
+
+Lemma andb3_true_2 :
+  forall a b c : bool, (a && b && c) = true -> b = true.
+Proof. intros [] [] [] H; cbn in *; try discriminate; reflexivity. Qed.
+
+Lemma andb3_true_3 :
+  forall a b c : bool, (a && b && c) = true -> c = true.
+Proof. intros [] [] [] H; cbn in *; try discriminate; reflexivity. Qed.
+
+Lemma x64_hwr_stack_top_sound :
+  forall prog s h,
+    x64_hwr_stack_top_matches prog s h = true ->
+    exists restk,
+      hw_stack h =
+        x64_block_offset prog
+          (N.to_nat (z_mem (f_exec s) (x64_slot 15))) :: restk.
+Proof.
+  intros prog s h H.
+  unfold x64_hwr_stack_top_matches in H.
+  destruct (hw_stack h) as [|top restk].
+  - discriminate H.
+  - apply Nat.eqb_eq in H.
+    exists restk. rewrite <- H. reflexivity.
+Qed.
+
+Lemma x64_hwr_ins_side_bool_sound :
+  forall prog st ins,
+    x64_hwr_ins_side_bool prog st ins = true ->
+    x64_hwr_ins_side prog st ins.
+Proof.
+  intros prog st ins H.
+  destruct ins as [a b | p target | d a imm | d a imm | d a b | d a b
+                 | d a imm | d a imm | d imm | tbl d a b | d | t | | p |];
+    cbn [x64_hwr_ins_side_bool x64_hwr_ins_side] in *; try exact I.
+  - (* pJMP *)
+    apply andb_true_iff in H. destruct H as [Ht Hs].
+    split; apply N.ltb_lt; assumption.
+  - (* pCALL *)
+    apply N.ltb_lt. exact H.
+  - (* pRET *)
+    apply x64_hwr_stack_top_sound. exact H.
+  - (* pRETP *)
+    assert (Hbound := andb3_true_1 _ _ _ H).
+    assert (Hflag := andb3_true_2 _ _ _ H).
+    assert (Hstack := andb3_true_3 _ _ _ H).
+    split.
+    + apply N.ltb_lt. exact Hbound.
+    + split.
+      * exact Hflag.
+      * destruct (x86_pred_holds p
+          (z_zf (f_exec (hwr_full st)))
+          (z_cf (f_exec (hwr_full st)))) eqn:Ep;
+          cbn iota in Hstack; [apply x64_hwr_stack_top_sound; exact Hstack | exact I].
+Qed.
+
+Lemma x64_hwr_ok_bool_sound :
+  forall fuel prog bytes st,
+    x64_hwr_ok_bool fuel prog bytes st = true ->
+    x64_hwr_ok fuel prog bytes st.
+Proof.
+  induction fuel as [|f IH]; intros prog bytes st H.
+  - cbn [x64_hwr_ok_bool x64_hwr_ok]. exact I.
+  - cbn [x64_hwr_ok_bool x64_hwr_ok] in *.
+    destruct (f_halted (hwr_full st)) eqn:Eh.
+    + exact I.
+    + destruct (nth_error prog (f_pc (hwr_full st))) as [ins|] eqn:Hnth.
+      * apply andb_true_iff in H. destruct H as [Hside Hrec].
+        split.
+        -- apply x64_hwr_ins_side_bool_sound. exact Hside.
+        -- apply IH. exact Hrec.
+      * exact I.
+Qed.
+
+Theorem x64_hwr_run_agreement_bool :
+  forall fuel prog bytes st,
+    bytes = x64_reloc_program_bytes prog ->
+    Forall x64_block_wf prog ->
+    x64_hwr_rel prog st ->
+    x64_hwr_ok_bool fuel prog bytes st = true ->
+    x64_hwr_rel prog (x64_hwr_run fuel prog bytes st) /\
+    hwr_full (x64_hwr_run fuel prog bytes st) =
+      x64_driver_run fuel prog (hwr_full st).
+Proof.
+  intros fuel prog bytes st Hbytes Hwf Hrel Hok.
+  apply x64_hwr_run_agreement; try assumption.
+  apply x64_hwr_ok_bool_sound. exact Hok.
+Qed.
+
+Print Assumptions x64_hwr_stack_top_sound.
+Print Assumptions x64_hwr_ins_side_bool_sound.
+Print Assumptions x64_hwr_ok_bool_sound.
+Print Assumptions x64_hwr_run_agreement_bool.
