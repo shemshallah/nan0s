@@ -83,8 +83,7 @@ Proof.
   rewrite Hn in Hlt2.
   assert (Hle : N.to_nat 0x60000 <= N.to_nat 0x60000 + 4 * a).
   { induction (4 * a) as [|k IH]; lia. }
-  exact (Nat.lt_irrefl (N.to_nat 0x60000)
-    (Nat.le_lt_trans Hle Hlt2)).
+  exfalso. lia.
 Qed.
 
 (** ** 32-bit address arithmetic *)
