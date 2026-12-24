@@ -19,7 +19,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86Invariants MinskyNaN16LiteralX86Initial
   MinskyNaN16LiteralX86Output MinskyNaN16LiteralX86Concrete
   MinskyNaN16LiteralWordBounds MinskyNaN16LiteralImage
-  MinskyNaN16LiteralImageN LiteralImageData
+  MinskyNaN16LiteralImageN LiteralImageData MinskyNaN16LiteralBridge
   MinskyNaN16LiteralRun MinskyNaN16LiteralCompatN
   MinskyNaN16LiteralCompatExecN MinskyNaN16LiteralStepBridge
   MinskyNaN16LiteralCapstoneN.
