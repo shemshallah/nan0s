@@ -2106,8 +2106,16 @@ run: `fixture_x64_driver_run_rep`, `fixture_x64_driver_run_halted`,
 `fixture_x64_driver_run_final` show that running the encoded-block
 driver from the constructed initial full state for 21,025 steps remains
 `Z64FullRep`-related to the literal final state, halts at pc 28 and
-carries exactly the PASS output string.  The remaining universality work
-is proving further concrete source classes admit a head-window or
+carries exactly the PASS output string.  `MinskyNaN16LiteralX86Fetch.v`
+adds the encoded-block byte fetch/decode certificate:
+`x64_block_bytes_decode`, `x64_program_flat_bytes` with the fixture
+instance `fixture_x64_prog_flat_bytes`, the well-formedness checker
+`x64_wf_bool` and `fixture_x64_prog_blocks_wf`, the per-step fetch fact
+`x64_fetch_block_decode`, the trace predicate `x64_byte_run_trace`,
+`x64_byte_run_trace_of_prog`,
+`x64_driver_run_refines_with_byte_fetch` and
+`fixture_x64_driver_run_with_byte_fetch`.  The remaining universality
+work is proving further concrete source classes admit a head-window or
 small-window halting witness and connecting the block-level byte model
 to a genuine linear fetch/decode x86 hardware loop; the canonical
 VM/address halting form is already unconditional.
@@ -2214,9 +2222,18 @@ VM/address halting form is already unconditional.
   concrete byte-level full run through `fixture_x64_driver_run_rep`,
   `fixture_x64_driver_run_halted`, `fixture_x64_driver_run_pc`,
   `fixture_x64_driver_run_out` and `fixture_x64_driver_run_final`
-  (halted at pc 28 with the exact PASS output string).  Remaining Track
-  D/E work is a genuine fetch/decode loop over encoded bytes at the x86
-  instruction-pointer level and further concrete source classes with a
+  (halted at pc 28 with the exact PASS output string).
+  `MinskyNaN16LiteralX86Fetch.v` adds the byte-level fetch/decode
+  certificate for encoded blocks and the concrete fixture run:
+  `x64_block_bytes_decode`, `x64_program_flat_bytes`,
+  `fixture_x64_prog_flat_bytes`, `x64_wf_bool`,
+  `fixture_x64_prog_blocks_wf`, `x64_fetch_block_decode`,
+  `x64_byte_run_trace`, `x64_byte_run_trace_of_prog`,
+  `x64_driver_run_refines_with_byte_fetch` and
+  `fixture_x64_driver_run_with_byte_fetch`.  Remaining Track D/E work is
+  a genuine linear fetch/decode loop over encoded bytes at the x86
+  instruction-pointer level (the current certificate checks decoded
+  blocks at each guest step) and further concrete source classes with a
   head-window or small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
