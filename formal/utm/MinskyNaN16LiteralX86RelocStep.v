@@ -407,7 +407,7 @@ Lemma x64_encode_pair :
     x64_encode_program [i; j] = x64_encode i ++ x64_encode j.
 Proof.
   intros i j.
-  change (x64_encode_program ([i] ++ [j])).
+  change (x64_encode_program ([i] ++ [j]) = x64_encode i ++ x64_encode j).
   rewrite x64_encode_program_app, !x64_encode_single.
   reflexivity.
 Qed.
