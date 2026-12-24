@@ -1462,6 +1462,8 @@ def main() -> int:
                 "Theorem p1w_R_eventually_halts",
                 "Theorem lic_small_window_halting_p1w_family",
                 "Theorem lic_head_window_halting_p1w_family",
+                "Theorem p1w_R_image_halting_of_clock",
+                "Theorem p1w_R_head_window_image_halting_of_clock",
             )
         ),
     )

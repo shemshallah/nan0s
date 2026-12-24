@@ -225,8 +225,76 @@ Proof.
   - apply p1w_R_native_halted_of_clock; assumption.
 Qed.
 
+Theorem p1w_R_image_halting_of_clock :
+  forall R Kw,
+    Kw = p1w_R_clock R ->
+    S R <= Kw ->
+    Kw < 2 ^ 32 ->
+    exists tn Kw' m',
+      (1 <= m')%nat /\
+      (m' <= Kw')%nat /\
+      (Kw' < 2 ^ 32)%nat /\
+      (Kw' + m' + 1 < tn)%nat /\
+      nan16_vm_halted
+        (vm_run m'
+          (literal_vm_of_imageN tn
+            (embed_config (lic_native_init [p1w_row]
+              (p1w_start_R R) Kw') 0)
+            Kw' m' Kw')
+          fixture_table fixture_table_base) /\
+      a_halted (address_run m' address_step_indexed
+        (embed_config (lic_native_init [p1w_row]
+          (p1w_start_R R) Kw') 0)) = true.
+Proof.
+  intros R Kw HKw Hge Hlt.
+  apply (image_halting_of_native_halt 1 [p1w_row] (p1w_start_R R)
+    Kw Kw p1w_rows_wellformed p1w_rows_nonempty
+    (p1w_R_state_length R) (p1w_R_left_infinite_ok R) eq_refl).
+  - pose proof Hge. lia.
+  - apply Nat.le_refl.
+  - exact Hlt.
+  - apply p1w_R_native_halted_of_clock; assumption.
+Qed.
+
+Theorem p1w_R_head_window_image_halting_of_clock :
+  forall R Kw,
+    Kw = p1w_R_clock R ->
+    S R <= Kw ->
+    Kw < 2 ^ 32 ->
+    exists tn Kw' m',
+      (1 <= m')%nat /\
+      (Kw' < 2 ^ 32)%nat /\
+      nan16_vm_halted
+        (vm_run m'
+          (literal_vm_of_imageN tn
+            (embed_config (lic_native_init [p1w_row]
+              (p1w_start_R R) Kw') 0)
+            Kw' m' Kw')
+          fixture_table fixture_table_base) /\
+      nan16_vm_halted
+        (vm_run m'
+          (nan16_vm_of_addr Kw'
+            (embed_config (lic_native_init [p1w_row]
+              (p1w_start_R R) Kw') 0))
+          fixture_table fixture_table_base) /\
+      a_halted (address_run m' address_step_indexed
+        (embed_config (lic_native_init [p1w_row]
+          (p1w_start_R R) Kw') 0)) = true.
+Proof.
+  intros R Kw HKw Hge Hlt.
+  apply (head_window_image_halting_of_native_halt 1 [p1w_row]
+    (p1w_start_R R) Kw Kw p1w_rows_wellformed p1w_rows_nonempty
+    (p1w_R_state_length R) (p1w_R_left_infinite_ok R) eq_refl).
+  - pose proof Hge. lia.
+  - apply Nat.le_refl.
+  - exact Hlt.
+  - apply p1w_R_native_halted_of_clock; assumption.
+Qed.
+
 Print Assumptions p1w_rel_run_halted.
 Print Assumptions p1w_R_eventually_halts.
 Print Assumptions p1w_R_native_halted_of_clock.
 Print Assumptions lic_small_window_halting_p1w_family.
 Print Assumptions lic_head_window_halting_p1w_family.
+Print Assumptions p1w_R_image_halting_of_clock.
+Print Assumptions p1w_R_head_window_image_halting_of_clock.
