@@ -47,8 +47,8 @@ Lemma x64_data_addr_inj :
 Proof.
   intros a b H. unfold x64_data_addr in H.
   assert (Hn := f_equal N.to_nat H).
-  rewrite N2Nat.inj_add, N2Nat.inj_mul in Hn.
-  rewrite Nat2N.id, N_to_nat_4 in Hn.
+  rewrite !N2Nat.inj_add, !N2Nat.inj_mul in Hn.
+  rewrite !Nat2N.id, !N_to_nat_4 in Hn.
   lia.
 Qed.
 
@@ -61,7 +61,7 @@ Lemma x64_base_gap_nat :
 Proof.
   pose proof (N_lt_to_nat_lt (N.add 0x50000 64) 0x60000
     x64_base_gapN) as H.
-  rewrite N2Nat.inj_add, N_to_nat_64 in H.
+  rewrite !N2Nat.inj_add, !N_to_nat_64 in H.
   exact H.
 Qed.
 
@@ -72,8 +72,8 @@ Proof.
   intros d a Hd H.
   unfold x64_slot, x64_data_addr in H.
   assert (Hn := f_equal N.to_nat H).
-  rewrite N2Nat.inj_add, N2Nat.inj_mul in Hn.
-  rewrite Nat2N.id, N_to_nat_4 in Hn.
+  rewrite !N2Nat.inj_add, !N2Nat.inj_mul in Hn.
+  rewrite !Nat2N.id, !N_to_nat_4 in Hn.
   assert (Hd4 : 4 * d < 64) by lia.
   assert (Hlt : N.to_nat 0x50000 + 4 * d <
                 N.to_nat 0x50000 + 64).
