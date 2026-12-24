@@ -35,6 +35,8 @@ Lemma x64_reloc_instrs_from_lookup :
                   (x64_reloc_block full (start + pc) ins) ++ suffix) /\
       List.length pre = x64_block_offset prog pc.
 Proof.
+  intros full start prog pc ins Hnth.
+  revert full start prog ins Hnth.
   induction pc as [|k IH]; intros full start prog ins Hnth.
   - destruct prog as [|a rest].
     + cbn [nth_error] in Hnth; discriminate Hnth.
