@@ -55,7 +55,7 @@ Definition hw_guest_driver_final : X64FullState :=
   x64_driver_run 12 hw_guest_prog hw_guest_init_full.
 
 Definition hw_guest_hw_final : X64HwState :=
-  x64_hw_run 12 hw_guest_bytes x64_hw_init.
+  x64_hw_run 27 hw_guest_bytes x64_hw_init.
 
 Lemma hw_guest_driver_spec :
   f_halted hw_guest_driver_final = true /\
