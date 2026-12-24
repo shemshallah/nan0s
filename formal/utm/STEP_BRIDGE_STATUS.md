@@ -2316,8 +2316,13 @@ frame; the canonical VM/address halting form is already unconditional.
   `xi_nop` marker before `xi_mov_eax_m` for relocated `PUTC` blocks;
   `hw_putc_driver_spec`, `hw_putc_hw_spec` and `hw_putc_agreement`
   verify that a two-character guest print program and its 7-step pure
-  hardware byte run agree on halt, PC/IP, output string and `eax`.  The
-  fifth concrete source class `p1r3_start` (three running right hits before the boundary) is
+  hardware byte run agree on halt, PC/IP, output string and `eax`.
+  `MinskyNaN16LiteralX86CallDemo.v` adds a relocated call/return guest
+  program whose hardware encoding uses a byte-offset call target and the
+  hardware return stack: `hw_call_driver_spec`, `hw_call_hw_spec` and
+  `hw_call_agreement` show both runs agree on halt, return PC/IP,
+  subroutine register memory and visible flags.  The fifth concrete
+  source class `p1r3_start` (three running right hits before the boundary) is
   certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
   `2^20`, yielding `lic_small_window_halting_p1r3`,
   `lic_head_window_halting_p1r3`, `p1r3_image_halting` and
@@ -2372,7 +2377,9 @@ frame; the canonical VM/address halting form is already unconditional.
   guest-to-hardware countdown agreement (`hw_guest_agreement`), and
   `MinskyNaN16LiteralX86OutputDemo.v` adds an output-aware pure hardware
   wrapper with a verified two-character `PUTC` program
-  (`hw_putc_agreement`).  Remaining Track D/E work is connecting the
+  (`hw_putc_agreement`), and `MinskyNaN16LiteralX86CallDemo.v` adds a
+  relocated guest CALL/RET agreement with the hardware byte-return stack
+  (`hw_call_agreement`).  Remaining Track D/E work is connecting the
   full fixture guest control flow and output blocks to this pure
   byte-linear control machine and further concrete source classes with
   a head-window or small-window halting witness.
