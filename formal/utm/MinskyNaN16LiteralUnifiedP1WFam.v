@@ -113,9 +113,10 @@ Lemma p1w_rel_run_halted :
     lic_halted (left_infinite_run (S d) [p1w_row] c) = true.
 Proof.
   induction d as [|d IH]; intros h R c Heq Hrel.
-  - assert (h = R) by lia. subst R.
+  - assert (HhR : R = h) by lia.
+    rewrite HhR in Hrel.
     cbn [left_infinite_run].
-    apply p1w_rel_step_end. exact Hrel.
+    apply (p1w_rel_step_end h c). exact Hrel.
   - assert (Hlt : h < R) by lia.
     cbn [left_infinite_run].
     eapply IH with (h := S h) (R := R).
