@@ -22,6 +22,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86RelocStep MinskyNaN16LiteralX86IpAll.
 
 Open Scope nat_scope.
+Open Scope list_scope.
 
 (** ** Decomposing the relocated flat byte stream *)
 
