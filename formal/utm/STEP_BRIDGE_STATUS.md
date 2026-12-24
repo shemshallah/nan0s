@@ -2070,7 +2070,10 @@ boundary start `p1r3_start` on `p1r_rows`, is certified in
 boundary `R`: `p1r_fam_start R` on `p1r_rows` satisfies
 `p1r_R_eventually_halts` (for all `R`), with clock-bound family
 theorems `lic_small_window_halting_p1r_family` and
-`lic_head_window_halting_p1r_family`.  `MinskyNaN16LiteralUnifiedP1FFam.v`
+`lic_head_window_halting_p1r_family`, plus conditional image witnesses
+`p1r_R_image_halting_of_clock` and
+`p1r_R_head_window_image_halting_of_clock`.
+`MinskyNaN16LiteralUnifiedP1FFam.v`
 similarly proves the lookup-failure family `p1f_shift_start R` on
 `p1r_rows`: `p1f_R_eventually_halts` for every `R`, with
 `lic_small_window_halting_p1f_family` and
@@ -2082,7 +2085,9 @@ proves unconditional `lic_small_window_halting_p1f_all`,
 A sixth concrete source class, the left-moving row `p1l_row` with
 state transition to an unmatched [true] state, is certified in
 `MinskyNaN16LiteralUnifiedP1L.v`: `p1l_R_eventually_halts` for every
-right boundary `R`, conditional window families, and the concrete
+right boundary `R`, conditional window and image families
+(`p1l_R_image_halting_of_clock`,
+`p1l_R_head_window_image_halting_of_clock`), and the concrete
 `p1l_start` (`R = 0`) witnesses `lic_small_window_halting_p1l`,
 `lic_head_window_halting_p1l`, `p1l_image_halting` and
 `p1l_head_window_image_halting`.  A seventh source class, the
@@ -2361,7 +2366,9 @@ frame; the canonical VM/address halting form is already unconditional.
   `p1r_R_eventually_halts` for every boundary `R`, and
   `lic_small_window_halting_p1r_family` /
   `lic_head_window_halting_p1r_family` package the small/head-window
-  witnesses under the 32-bit clock condition.
+  witnesses, and `p1r_R_image_halting_of_clock` /
+  `p1r_R_head_window_image_halting_of_clock` the image witnesses under
+  the 32-bit clock condition.
   `MinskyNaN16LiteralUnifiedP1FFam.v` proves the parameterized
   lookup-failure family `p1f_shift_start R`: `p1f_R_eventually_halts`
   for every boundary `R`, and the small/head-window family theorems
@@ -2373,7 +2380,9 @@ frame; the canonical VM/address halting form is already unconditional.
   `p1f_R_head_window_image_halting`).  `MinskyNaN16LiteralUnifiedP1L.v`
   adds the left-moving-then-lookup-failure class: `p1l_R_eventually_halts`,
   `lic_small_window_halting_p1l_family`,
-  `lic_head_window_halting_p1l_family`, and the concrete [R = 0]
+  `lic_head_window_halting_p1l_family`,
+  `p1l_R_image_halting_of_clock`,
+  `p1l_R_head_window_image_halting_of_clock`, and the concrete [R = 0]
   instances `p1l_native_halted`, `lic_small_window_halting_p1l`,
   `lic_head_window_halting_p1l`, `p1l_image_halting` and
   `p1l_head_window_image_halting`.  `MinskyNaN16LiteralUnifiedP1RF.v`
