@@ -424,6 +424,19 @@ Proof.
   cbn [x64_hw_run]. rewrite H2. reflexivity.
 Qed.
 
+Lemma X64HwState_eq :
+  forall a b : X64HwState,
+    hw_exec a = hw_exec b ->
+    hw_ip a = hw_ip b ->
+    hw_stack a = hw_stack b ->
+    hw_halted a = hw_halted b ->
+    a = b.
+Proof.
+  intros [ea ia sa ha] [eb ib sb hb] He Hi Hs Hh.
+  cbn [hw_exec hw_ip hw_stack hw_halted] in *.
+  subst. reflexivity.
+Qed.
+
 Lemma x64_hw_run_jcc_ret_fallthrough :
   forall cc r tail prefix st ret_addr restk,
     hw_ip st = List.length prefix ->
@@ -452,13 +465,11 @@ Proof.
          hw_ip := hw_ip st + List.length (x64_encode (xi_jcc cc r));
          hw_stack := hw_stack st;
          hw_halted := hw_halted st |}).
-  { destruct (x64_hw_step
-      ((prefix ++ x64_encode (xi_jcc cc r)) ++
-       (x64_encode xi_ret ++ tail)) st) as [ex ip stk hlt] eqn:E.
-    rewrite E in Hjh, Hje, Hjs, Hji.
-    cbn [hw_exec hw_ip hw_stack hw_halted] in Hjh, Hje, Hjs, Hji.
-    subst ex. subst ip. subst stk. subst hlt.
-    exact E. }
+  { apply X64HwState_eq.
+    - exact Hje.
+    - exact Hji.
+    - exact Hjs.
+    - exact Hjh. }
   assert (Hip2 : hw_ip (x64_hw_step
       ((prefix ++ x64_encode (xi_jcc cc r)) ++
        (x64_encode xi_ret ++ tail)) st) =
@@ -500,20 +511,11 @@ Proof.
          (x64_encode xi_ret ++ tail)) st) Hip2 Hhalt2 I).
     cbn [x64_hw_step_instr].
     rewrite Hstack2. reflexivity. }
-  destruct (x64_hw_step
-      ((prefix ++ x64_encode (xi_jcc cc r)) ++
-       (x64_encode xi_ret ++ tail))
-      (x64_hw_step
-        ((prefix ++ x64_encode (xi_jcc cc r)) ++
-         (x64_encode xi_ret ++ tail)) st)) as [ex ip stk hlt] eqn:Eout.
-  rewrite Eout in HexecOuter, Hrh, Hri, Hrs.
-  cbn [hw_exec hw_ip hw_stack hw_halted] in HexecOuter, Hrh, Hri, Hrs.
-  assert (Hex : ex = hw_exec st).
-  { rewrite HexecOuter. exact Hje. }
-  assert (Hhl : hlt = hw_halted st).
-  { rewrite Hrh. exact Hjh. }
-  subst ex. subst ip. subst stk. subst hlt.
-  exact Eout.
+  apply X64HwState_eq.
+  - rewrite HexecOuter. exact Hje.
+  - exact Hri.
+  - exact Hrs.
+  - rewrite Hrh. exact Hjh.
 Qed.
 
 Lemma x64_reloc_pretp_ft_step :
