@@ -151,6 +151,7 @@ MinskyNaN16LiteralX86Driver.v
 MinskyNaN16LiteralX64Initial.v
 MinskyNaN16LiteralX64FullRun.v
 MinskyNaN16LiteralX86Fetch.v
+MinskyNaN16LiteralX86IpLoop.v
 MinskyNaN16LiteralExecN.v
 
 MinskyNaN16LiteralLoopControl.v

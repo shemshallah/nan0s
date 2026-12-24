@@ -75,6 +75,7 @@ COQ_X86_FULLRUN = ROOT / "formal/utm/MinskyNaN16LiteralX86FullRun.v"
 COQ_X64_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Initial.v"
 COQ_X64_FULLRUN = ROOT / "formal/utm/MinskyNaN16LiteralX64FullRun.v"
 COQ_X86_FETCH = ROOT / "formal/utm/MinskyNaN16LiteralX86Fetch.v"
+COQ_X86_IPLOOP = ROOT / "formal/utm/MinskyNaN16LiteralX86IpLoop.v"
 
 NAS_SHA256 = "173666f7635ffa3c942a6a251eb9c4874e686a45df0ca68c97ad50e9195d112e"
 NAN_SHA256 = "f78ccb99eb0843b849a2560e0d27a09606c787a94366562a6a90b2c606c0bf77"
@@ -1093,6 +1094,26 @@ def main() -> int:
                 "Theorem p1r_R_eventually_halts",
                 "Theorem lic_small_window_halting_p1r_family",
                 "Theorem lic_head_window_halting_p1r_family",
+            )
+        ),
+    )
+    try:
+        x86_iploop_text = COQ_X86_IPLOOP.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 IP-loop file present", False, str(exc))
+        x86_iploop_text = ""
+    checker.check(
+        "Coq x86 IP-loop declarations",
+        all(
+            marker in x86_iploop_text
+            for marker in (
+                "Fixpoint x64_decode_cursor",
+                "Lemma x64_decode_cursor_encode",
+                "Fixpoint x64_cursor_exec",
+                "Lemma x64_cursor_exec_encode",
+                "Theorem x64_ip_block_exec",
+                "Theorem x64_ip_program_exec",
+                "Theorem fixture_x64_ip_program_exec",
             )
         ),
     )
