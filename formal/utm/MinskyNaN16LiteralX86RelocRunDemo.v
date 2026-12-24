@@ -17,6 +17,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86ExecControl MinskyNaN16LiteralX86Driver
   MinskyNaN16LiteralImage MinskyNaN16LiteralX86Fetch
   MinskyNaN16LiteralX86ByteControl
+  MinskyNaN16LiteralX86IpProgram
   MinskyNaN16LiteralX86RelocProgram MinskyNaN16LiteralX86RelocStep
   MinskyNaN16LiteralX86RelocRun.
 
