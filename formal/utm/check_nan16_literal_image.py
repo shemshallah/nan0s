@@ -64,6 +64,7 @@ COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
 COQ_UNIFIED_P1F = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1F.v"
 COQ_UNIFIED_P1R3 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R3.v"
+COQ_UNIFIED_P1RFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1RFam.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -1073,6 +1074,25 @@ def main() -> int:
                 "Theorem lic_head_window_halting_p1r3",
                 "Theorem p1r3_image_halting",
                 "Theorem p1r3_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        p1rfam_text = COQ_UNIFIED_P1RFAM.read_text()
+    except OSError as exc:
+        checker.check("Coq p1r boundary-family file present", False, str(exc))
+        p1rfam_text = ""
+    checker.check(
+        "Coq p1r boundary-family declarations",
+        all(
+            marker in p1rfam_text
+            for marker in (
+                "Definition p1r_shift_cfg",
+                "Definition p1r_cfg_rel",
+                "Lemma p1r_rel_run_halted",
+                "Theorem p1r_R_eventually_halts",
+                "Theorem lic_small_window_halting_p1r_family",
+                "Theorem lic_head_window_halting_p1r_family",
             )
         ),
     )

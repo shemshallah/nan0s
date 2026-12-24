@@ -1,0 +1,225 @@
+(** * Parameterized boundary family for the two-row source program
+
+    Varying the right boundary [R] in [p1r_fam_start R] gives a family
+    of source configurations on the same two-row program [p1r_rows]:
+    after [R] running right steps the head reaches [R] and the next
+    matching row is right-blocked, halting the source machine.  The
+    proof carries the state/head/tape invariant through the run without
+    functional extensionality, and the generic packaging yields
+    small-window and head-window halting witnesses whenever the forward
+    clock fits in 32 bits. *)
+
+From Coq Require Import List Arith Bool Lia NArith ZArith.
+Import ListNotations.
+
+From NaNLM Require Import MinskyTable MinskyWideSource MinskyLeftInfinite
+  MinskyLeftInfiniteEncode MinskyLeftInfiniteLift
+  MinskyLeftInfiniteLeftDepth MinskyLeftInfiniteUniversality
+  MinskyLeftInfiniteClockRun MinskyNaN16Universality
+  MinskyNaN16LiteralUnifiedN MinskyNaN16LiteralUnifiedP1
+  MinskyNaN16LiteralUnifiedP1R
+  MinskyNaN16Run MinskyNaN16RunConcrete MinskyAddressRefinement.
+
+Open Scope nat_scope.
+
+Definition p1r_shift_cfg (h R : nat) : LeftInfiniteConfig :=
+  {| lic_state := [false];
+     lic_head := Z.of_nat h;
+     lic_tape := fun _ : Z => false;
+     lic_R := Z.of_nat R;
+     lic_halted := false |}.
+
+Definition p1r_fam_start (R : nat) : LeftInfiniteConfig :=
+  p1r_shift_cfg 0 R.
+
+Definition p1r_cfg_rel (h R : nat) (c : LeftInfiniteConfig) : Prop :=
+  lic_state c = [false] /\
+  lic_head c = Z.of_nat h /\
+  lic_R c = Z.of_nat R /\
+  lic_halted c = false /\
+  forall z, lic_tape c z = false.
+
+Lemma p1r_lookup_false :
+  wide_source_lookup p1r_rows [false] false = Some p1r_r1.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p1r_rel_lookup :
+  forall h R c,
+    p1r_cfg_rel h R c ->
+    wide_source_lookup p1r_rows (lic_state c) (lic_tape c (lic_head c)) =
+    Some p1r_r1.
+Proof.
+  intros h R c [Hs [Hh [HR [Hhalt Ht]]]].
+  rewrite Hs, (Ht (lic_head c)). apply p1r_lookup_false.
+Qed.
+
+Lemma p1r_rel_step_lt :
+  forall h R c,
+    h < R ->
+    p1r_cfg_rel h R c ->
+    p1r_cfg_rel (S h) R (left_infinite_step p1r_rows c).
+Proof.
+  intros h R c Hlt Hrel.
+  pose proof Hrel as HrelKeep.
+  destruct Hrel as [Hs [Hh [HR [Hhalt Ht]]]].
+  pose proof (p1r_rel_lookup h R c HrelKeep) as Hlook.
+  assert (Hblocked : left_infinite_right_blocked c p1r_r1 = false).
+  { unfold left_infinite_right_blocked. cbn [wr_right p1r_r1].
+    rewrite Hh, HR.
+    assert (HZ : (Z.of_nat h < Z.of_nat R)%Z) by
+      (apply Nat2Z.inj_lt; exact Hlt).
+    assert (Hneq : (Z.of_nat h <> Z.of_nat R)%Z) by lia.
+    apply Z.eqb_neq in Hneq. rewrite Hneq. reflexivity. }
+  destruct (left_infinite_step_running_fields p1r_rows c p1r_r1
+    Hhalt Hlook Hblocked) as [Hs' [Hh' [Ht' [HR' Hhalt']]]].
+  split; [exact Hs'|].
+  split.
+  - rewrite Hh', Hh. cbn [wr_right p1r_r1].
+    rewrite Nat2Z.inj_succ. reflexivity.
+  - split; [exact HR'|].
+    split; [exact Hhalt'|].
+    intros z. rewrite Ht'. cbn [wr_write p1r_r1].
+    unfold source_write_at. rewrite (Ht z).
+    destruct (Z.eqb z (lic_head c)); reflexivity.
+Qed.
+
+Lemma p1r_rel_step_end :
+  forall h c,
+    p1r_cfg_rel h h c ->
+    lic_halted (left_infinite_step p1r_rows c) = true.
+Proof.
+  intros h c Hrel.
+  pose proof Hrel as HrelKeep.
+  destruct Hrel as [Hs [Hh [HR [Hhalt Ht]]]].
+  pose proof (p1r_rel_lookup h h c HrelKeep) as Hlook.
+  apply (left_infinite_step_right_blocked_halts p1r_rows c p1r_r1
+    Hhalt Hlook).
+  - reflexivity.
+  - rewrite Hh, HR. reflexivity.
+Qed.
+
+Lemma p1r_rel_run_halted :
+  forall d h R c,
+    h + d = R ->
+    p1r_cfg_rel h R c ->
+    lic_halted (left_infinite_run (S d) p1r_rows c) = true.
+Proof.
+  induction d as [|d IH]; intros h R c Heq Hrel.
+  - assert (h = R) by lia. subst R.
+    cbn [left_infinite_run].
+    apply p1r_rel_step_end. exact Hrel.
+  - assert (Hlt : h < R) by lia.
+    cbn [left_infinite_run].
+    eapply IH with (h := S h) (R := R).
+    + lia.
+    + apply p1r_rel_step_lt; assumption.
+Qed.
+
+Lemma p1r_fam_state_length :
+  forall R, List.length (lic_state (p1r_fam_start R)) = 1.
+Proof. reflexivity. Qed.
+
+Lemma p1r_fam_left_infinite_ok :
+  forall R, left_infinite_ok (p1r_fam_start R).
+Proof.
+  intro R. unfold left_infinite_ok, p1r_fam_start, p1r_shift_cfg. cbn.
+  split.
+  - pose proof (Nat2Z.is_nonneg R); lia.
+  - intros z Hz. reflexivity.
+Qed.
+
+Lemma p1r_fam_start_rel :
+  forall R, p1r_cfg_rel 0 R (p1r_fam_start R).
+Proof.
+  intros R. unfold p1r_cfg_rel, p1r_fam_start, p1r_shift_cfg.
+  split; [reflexivity|].
+  split; [reflexivity|].
+  split; [reflexivity|].
+  split; [reflexivity|].
+  intros z; reflexivity.
+Qed.
+
+Lemma p1r_R_run_halted :
+  forall R,
+    lic_halted (left_infinite_run (S R) p1r_rows (p1r_fam_start R)) = true.
+Proof.
+  intro R.
+  apply (p1r_rel_run_halted R 0 R (p1r_fam_start R)).
+  - lia.
+  - apply p1r_fam_start_rel.
+Qed.
+
+Theorem p1r_R_eventually_halts :
+  forall R,
+    left_infinite_eventually_halts p1r_rows (p1r_fam_start R).
+Proof.
+  intro R. exists (S R). apply p1r_R_run_halted.
+Qed.
+
+Definition p1r_fam_clock (R : nat) : nat :=
+  lic_forward_clock p1r_rows (S R) (-7)%Z (p1r_fam_start R).
+
+Lemma p1r_fam_native_halted_of_clock :
+  forall R Kw,
+    Kw = p1r_fam_clock R ->
+    S R <= Kw ->
+    c_halted (run Kw
+      (lic_native_init p1r_rows (p1r_fam_start R) Kw)) = true.
+Proof.
+  intros R Kw HKw Hge.
+  pose proof (lic_forward_clock_run (S R) 1
+    (lic_head (p1r_fam_start R) - Z.of_nat Kw - 2)%Z
+    (p1r_fam_start R) p1r_rows
+    p1r_rows_wellformed p1r_rows_nonempty
+    (p1r_fam_state_length R)
+    (p1r_fam_left_infinite_ok R)
+    (lic_left_ok_window Kw (S R) (p1r_fam_start R) Hge
+      (p1r_fam_left_infinite_ok R))
+    (p1r_R_run_halted R)) as Hrun.
+  assert (Hclock : lic_forward_clock p1r_rows (S R)
+      (lic_head (p1r_fam_start R) - Z.of_nat Kw - 2)%Z
+      (p1r_fam_start R) = Kw).
+  { rewrite (lic_forward_clock_lo_ind p1r_rows (S R)
+      (lic_head (p1r_fam_start R) - Z.of_nat Kw - 2)%Z (-7)%Z
+      (p1r_fam_start R)).
+    symmetry. exact HKw. }
+  rewrite Hclock in Hrun.
+  unfold lic_native_init. exact Hrun.
+Qed.
+
+Theorem lic_small_window_halting_p1r_family :
+  forall R Kw,
+    Kw = p1r_fam_clock R ->
+    S R <= Kw ->
+    Kw < 2 ^ 32 ->
+    lic_small_window_halting p1r_rows (p1r_fam_start R).
+Proof.
+  intros R Kw HKw Hge Hlt.
+  apply lic_small_window_halting_of_native_halt with (Kw := Kw) (m := Kw).
+  - pose proof Hge. lia.
+  - apply Nat.le_refl.
+  - exact Hlt.
+  - apply p1r_fam_native_halted_of_clock; assumption.
+Qed.
+
+Theorem lic_head_window_halting_p1r_family :
+  forall R Kw,
+    Kw = p1r_fam_clock R ->
+    S R <= Kw ->
+    Kw < 2 ^ 32 ->
+    lic_head_window_halting p1r_rows (p1r_fam_start R).
+Proof.
+  intros R Kw HKw Hge Hlt.
+  apply lic_head_window_halting_of_native_halt with (Kw := Kw) (m := Kw).
+  - reflexivity.
+  - pose proof Hge. lia.
+  - apply Nat.le_refl.
+  - exact Hlt.
+  - apply p1r_fam_native_halted_of_clock; assumption.
+Qed.
+
+Print Assumptions p1r_rel_run_halted.
+Print Assumptions p1r_R_eventually_halts.
+Print Assumptions p1r_fam_native_halted_of_clock.
+Print Assumptions lic_small_window_halting_p1r_family.
+Print Assumptions lic_head_window_halting_p1r_family.
