@@ -2152,11 +2152,18 @@ already unconditional.
   packed flags) support proved block-execution refinements for the
   register-only literal instructions `MOVI`, `CMP`, `ADD`, `SUB`,
   `SHL`, `SHR` and `BOOL.8` (`x64_exec_MOVI`, ..., `x64_exec_BOOL8`).
-  Remaining Track D/E work is the load/store/control-flow semantic
-  fragment, the driver/fetch model tying encoded bytes to consecutive
-  block execution, a full halted concrete x86 block run through loop
-  exit/puts, and further concrete source classes with a head-window or
-  small-window halting witness.
+  `MinskyNaN16LiteralX86ExecMem.v` extends the byte-level execution to
+  the payload-memory view: [Z64MemRep] adds the data cells at
+  [x64_data_addr a] holding [word_payload (mem_getN tn m a)], the
+  load/store blocks use the separate data base [x64_dbase], and
+  `x64_exec_LD` / `x64_exec_ST` prove exact [lp_execN] refinement of
+  the encoded load/store sequences (including the NaN16 constructor
+  store payload).  Remaining Track D/E work is the control-flow/output
+  semantic fragment (`PUTC`/`CALL`/`RET`/`RETP`/`HALT`), the
+  driver/fetch model tying encoded bytes to consecutive block execution,
+  a full halted concrete x86 block run through loop exit/puts, and
+  further concrete source classes with a head-window or small-window
+  halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
