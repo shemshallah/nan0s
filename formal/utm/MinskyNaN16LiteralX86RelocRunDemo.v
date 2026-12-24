@@ -107,11 +107,12 @@ Proof.
     hwr_demo_bytes hwr_demo_init eq_refl hwr_demo_prog_wf
     hwr_demo_init_rel hwr_demo_ok_bool) as Hag.
   destruct Hag as [HrelF HfullF].
+  pose proof HrelF as HrelFKeep.
   destruct HrelF as [HipF [HexecF [HhaltF HoutF]]].
   pose proof hwr_demo_driver_spec as Hspec.
   destruct Hspec as [Hdh [Hdpc Hdout]].
   split.
-  - exact HrelF.
+  - exact HrelFKeep.
   split.
   - exact HfullF.
   split.
