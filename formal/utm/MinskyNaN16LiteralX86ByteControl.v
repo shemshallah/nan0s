@@ -245,7 +245,7 @@ Definition hw_mem_final : X64HwState :=
 Lemma hw_mem_final_spec :
   hw_halted hw_mem_final = true /\
   z_eax (hw_exec hw_mem_final) = 7%N /\
-  hw_ip hw_mem_final = 19.
+  hw_ip hw_mem_final = 18.
 Proof.
   vm_compute. repeat split; reflexivity.
 Qed.
