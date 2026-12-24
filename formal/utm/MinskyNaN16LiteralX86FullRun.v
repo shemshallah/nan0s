@@ -174,11 +174,9 @@ Theorem fixture_x86_full_run_final :
   x86_run_trace 21025 (x86_state_of_lp lp_reset) =
     lp_out_chars pass_string.
 Proof.
-  repeat split.
-  - exact fixture_x86_full_run_halted.
-  - exact fixture_x86_full_run_pc.
-  - exact fixture_x86_full_run_r1.
-  - exact fixture_x86_full_run_trace.
+  exact (conj fixture_x86_full_run_halted
+    (conj fixture_x86_full_run_pc
+      (conj fixture_x86_full_run_r1 fixture_x86_full_run_trace))).
 Qed.
 
 Print Assumptions LPReadyN_lp_reset.
