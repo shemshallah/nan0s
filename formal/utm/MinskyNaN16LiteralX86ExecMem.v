@@ -286,7 +286,6 @@ Proof.
         (lget_regN (lp_reg L) d)).
   { cbn [x64_block_exec x64_block x64_exec_list x64_exec_instr
          z_mem z_eax z_ecx z_zf z_cf].
-    rewrite HA.
     rewrite Hidx.
     rewrite (Hslot d Hd).
     rewrite (mod32N_of_lt32 (lget_regN (lp_reg L) d) (Hbound d Hd)).
