@@ -2158,12 +2158,17 @@ already unconditional.
   load/store blocks use the separate data base [x64_dbase], and
   `x64_exec_LD` / `x64_exec_ST` prove exact [lp_execN] refinement of
   the encoded load/store sequences (including the NaN16 constructor
-  store payload).  Remaining Track D/E work is the control-flow/output
-  semantic fragment (`PUTC`/`CALL`/`RET`/`RETP`/`HALT`), the
-  driver/fetch model tying encoded bytes to consecutive block execution,
-  a full halted concrete x86 block run through loop exit/puts, and
-  further concrete source classes with a head-window or small-window
-  halting witness.
+  store payload).  `MinskyNaN16LiteralX86ExecFull.v` adds the full
+  guest state (`f_exec`, PC, halted bit, output string), the relation
+  `Z64FullRep`, and executes the byte-level blocks through non-control
+  instructions including `PUTC`: `x64_full_step_refines` proves that the
+  encoded block updates the guest PC, halted flag and output string
+  exactly as `lp_execN` for all register, memory, and output
+  instructions.  Remaining Track D/E work is the control-flow semantic
+  fragment (`CALL`/`RET`/`RETP`/`HALT`/branches), the driver/fetch model
+  tying encoded bytes to consecutive block execution, a full halted
+  concrete x86 block run through loop exit/puts, and further concrete
+  source classes with a head-window or small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
