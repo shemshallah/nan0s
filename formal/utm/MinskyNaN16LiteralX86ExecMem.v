@@ -82,9 +82,7 @@ Proof.
     by (eapply Nat.lt_trans; [exact Hlt|exact x64_base_gap_nat]).
   rewrite Hn in Hlt2.
   assert (Hle : N.to_nat 0x60000 <= N.to_nat 0x60000 + 4 * a).
-  { replace (N.to_nat 0x60000 + 4 * a)
-      with (4 * a + N.to_nat 0x60000) by apply Nat.add_comm.
-    apply Nat.le_add_r. }
+  { induction (4 * a) as [|k IH]; lia. }
   exact (Nat.lt_irrefl (N.to_nat 0x60000)
     (Nat.lt_of_le_of_lt Hle Hlt2)).
 Qed.
