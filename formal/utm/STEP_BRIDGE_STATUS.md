@@ -2327,7 +2327,11 @@ frame; the canonical VM/address halting form is already unconditional.
   `hw_retp_ft_agreement` (comparison fails, skip the return and take
   the fall-through register write) and `hw_retp_tk_agreement`
   (comparison holds, fall through to `xi_ret` and return immediately).
-  The fifth concrete source class `p1r3_start` (three running right hits before the boundary) is
+  `MinskyNaN16LiteralX86MemDemo.v` adds a relocated guest store/load
+  program through the hardware data memory view: `hw_mem_driver_spec`,
+  `hw_mem_hw_spec` and `hw_mem_agreement` verify agreement on slot 3
+  and data cell 200 value `42`.  The fifth concrete source class
+  `p1r3_start` (three running right hits before the boundary) is
   certified in `MinskyNaN16LiteralUnifiedP1R3.v` with clock bound
   `2^20`, yielding `lic_small_window_halting_p1r3`,
   `lic_head_window_halting_p1r3`, `p1r3_image_halting` and
@@ -2386,10 +2390,12 @@ frame; the canonical VM/address halting form is already unconditional.
   relocated guest CALL/RET agreement with the hardware byte-return stack
   (`hw_call_agreement`), and `MinskyNaN16LiteralX86RetpDemo.v` adds
   relocated conditional-return fall-through/taken agreements
-  (`hw_retp_ft_agreement`, `hw_retp_tk_agreement`).  Remaining Track
-  D/E work is connecting the full fixture guest control flow and output
-  blocks to this pure byte-linear control machine and further concrete
-  source classes with a head-window or small-window halting witness.
+  (`hw_retp_ft_agreement`, `hw_retp_tk_agreement`), and
+  `MinskyNaN16LiteralX86MemDemo.v` adds relocated guest store/load data
+  memory agreement (`hw_mem_agreement`).  Remaining Track D/E work is
+  connecting the full fixture guest control flow and output blocks to
+  this pure byte-linear control machine and further concrete source
+  classes with a head-window or small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
