@@ -1,10 +1,10 @@
-(** * Parameterized source family at the x86-64 byte level
+(** * Parameterized lookup-failure family at the x86-64 byte level
 
-    The lookup-failure family [p1f_shift_start R] differs from
-    [p1f_start] only in the boundary field [lic_R], which does not affect
-    the native encoding or the literal-machine run.  Hence the concrete
-    [p1f] x86-64 checker and binary-HALT witness lift to every right
-    boundary [R]. *)
+    The source family [p1f_shift_start R] halts at the R-independent
+    native clock [p1f_native_m].  The byte-level construction is packaged
+    generically over [R] from explicit non-halting-prefix and checker
+    premises, and a concrete shifted-boundary instance [R = 1] is
+    discharged by computation. *)
 
 From Coq Require Import List Arith Bool Lia NArith ZArith String.
 Import ListNotations.
@@ -34,9 +34,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86IpAll MinskyNaN16LiteralX86IpProgram
   MinskyNaN16LiteralX64RunProjection MinskyNaN16LiteralX64BinaryHalt
   MinskyNaN16LiteralX64FullRun
-  MinskyNaN16LiteralUnifiedN MinskyNaN16LiteralUnifiedP1
-  MinskyNaN16LiteralUnifiedP1F MinskyNaN16LiteralUnifiedP1FFam
-  MinskyNaN16LiteralUnifiedP1R
+  MinskyNaN16LiteralUnifiedN MinskyNaN16LiteralUnifiedP1F
+  MinskyNaN16LiteralUnifiedP1FFam MinskyNaN16LiteralUnifiedP1R
   MinskyNaN16Action MinskyNaN16RunConcrete MinskyNaN16Universality
   MinskyLeftInfinite MinskyLeftInfiniteEncode MinskyLeftInfiniteLift
   MinskyLeftInfiniteSentinel MinskyLeftInfiniteClockRun
@@ -55,45 +54,20 @@ Proof.
   vm_compute. reflexivity.
 Qed.
 
-Lemma p1f_native_init_shift_eq :
-  forall R Kw,
-    lic_native_init p1r_rows (p1f_shift_start R) Kw =
-    lic_native_init p1r_rows p1f_start Kw.
-Proof.
-  intros R Kw.
-  unfold lic_native_init, lic_q5_encode, lic_lift_cfg, p1f_shift_start, p1f_start.
-  cbn. reflexivity.
-Qed.
-
-Lemma p1f_R_x64_loop_shift :
-  forall R,
-    x64_embedded_loop_init p1f_x64_tn p1r_rows (p1f_shift_start R)
-      p1f_native_m p1f_native_m = p1f_x64_loop0.
-Proof.
-  intro R.
-  unfold x64_embedded_loop_init, p1f_x64_loop0.
-  rewrite p1f_native_init_shift_eq.
-  reflexivity.
-Qed.
-
-Lemma p1f_R_x64_check :
-  forall R,
-    x64_run_extra_halted_check p1f_x64_tn x64_check_bound
+Theorem p1f_R_x64_binary_halt_of_check :
+  forall R bound,
+    (forall i, i < p1f_native_m ->
+      c_halted (run i (lic_native_init p1r_rows
+        (p1f_shift_start R) p1f_native_m)) = false) ->
+    x64_run_extra_halted_check p1f_x64_tn bound
       (x64_embedded_loop_init p1f_x64_tn p1r_rows
-        (p1f_shift_start R) p1f_native_m p1f_native_m) = true.
+        (p1f_shift_start R) p1f_native_m p1f_native_m) = true ->
+    X64BinaryHaltRunN 1 p1r_rows (p1f_shift_start R).
 Proof.
-  intro R.
-  rewrite p1f_R_x64_loop_shift.
-  exact p1f_x64_check.
-Qed.
-
-Theorem p1f_R_x64_binary_halt :
-  forall R, X64BinaryHaltRunN 1 p1r_rows (p1f_shift_start R).
-Proof.
-  intro R.
+  intros R bound Hbefore Hchk.
   apply (x64_binary_halt_of_native_check 1 p1r_rows
     (p1f_shift_start R)
-    p1f_native_m p1f_native_m p1f_x64_tn x64_check_bound
+    p1f_native_m p1f_native_m p1f_x64_tn bound
     p1r_rows_wellformed p1r_rows_nonempty
     (p1f_shift_state_length R) (p1f_shift_left_infinite_ok R) eq_refl
     ltac:(pose proof p1f_native_m_ge1; lia)
@@ -104,18 +78,41 @@ Proof.
     (x64_tn_ge264_of_ge131 p1f_native_m p1f_x64_m_ge131)
     (p1f_R_native_halted_of_clock R p1f_native_m
       (p1f_native_m_eq_clock R) p1f_native_m_ge1)
-    ltac:(intros i Hi; rewrite p1f_native_init_shift_eq;
-      exact (no_halt_before_cfg_sound p1f_native_m
-        (lic_native_init p1r_rows p1f_start p1f_native_m)
-        p1f_x64_no_halt_check i Hi))).
-  change (x64_run_extra_halted_check p1f_x64_tn x64_check_bound
-    (x64_embedded_loop_init p1f_x64_tn p1r_rows (p1f_shift_start R)
-      p1f_native_m p1f_native_m) = true).
-  exact (p1f_R_x64_check R).
+    Hbefore Hchk).
+Qed.
+
+(** ** Concrete shifted boundary [R = 1] *)
+
+Definition p1f_r1_x64_loop0 : LPState :=
+  x64_embedded_loop_init p1f_x64_tn p1r_rows (p1f_shift_start 1)
+    p1f_native_m p1f_native_m.
+
+Definition p1f_r1_x64_bound : nat := 1000000.
+
+Lemma p1f_r1_x64_no_halt_check :
+  no_halt_before_cfg p1f_native_m
+    (lic_native_init p1r_rows (p1f_shift_start 1) p1f_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p1f_r1_x64_check :
+  x64_run_extra_halted_check p1f_x64_tn p1f_r1_x64_bound
+    p1f_r1_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p1f_r1_x64_binary_halt :
+  X64BinaryHaltRunN 1 p1r_rows (p1f_shift_start 1).
+Proof.
+  apply (p1f_R_x64_binary_halt_of_check 1 p1f_r1_x64_bound).
+  - intros i Hi. exact (no_halt_before_cfg_sound p1f_native_m
+      (lic_native_init p1r_rows (p1f_shift_start 1) p1f_native_m)
+      p1f_r1_x64_no_halt_check i Hi).
+  - change (x64_run_extra_halted_check p1f_x64_tn p1f_r1_x64_bound
+      p1f_r1_x64_loop0 = true).
+    exact p1f_r1_x64_check.
 Qed.
 
 Print Assumptions p1f_native_m_eq_clock.
-Print Assumptions p1f_native_init_shift_eq.
-Print Assumptions p1f_R_x64_loop_shift.
-Print Assumptions p1f_R_x64_check.
-Print Assumptions p1f_R_x64_binary_halt.
+Print Assumptions p1f_R_x64_binary_halt_of_check.
+Print Assumptions p1f_r1_x64_no_halt_check.
+Print Assumptions p1f_r1_x64_check.
+Print Assumptions p1f_r1_x64_binary_halt.
