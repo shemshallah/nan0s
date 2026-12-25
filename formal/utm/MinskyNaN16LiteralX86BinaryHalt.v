@@ -255,7 +255,7 @@ Proof.
     as [k1 [X1 [Hrun1 [Hfr [Hsafe1 [Hwin [Hsym [Hp103 [Hrep1 Hcell1]]]]]]]]].
   destruct (lp_loop_init_binary_haltN tn rows c0 Kw m k1 X1
     (address_run m address_step_indexed
-      (embed_config (lic_native_init rows c0 Kw) 0)) Kw
+      (embed_config (lic_native_init rows c0 Kw) 0))
     (head_of (address_run m address_step_indexed
       (embed_config (lic_native_init rows c0 Kw) 0)) Kw)
     Hmlt Hrun1 Hsafe1 Hfr Hp103 Hwin Hsym Hltn)
@@ -313,7 +313,7 @@ Proof.
   { unfold tape_lo in Htn. lia. }
   destruct (lp_loop_init_binary_haltN tn rows c0 Kw m k1 X1
     (address_run m address_step_indexed
-      (embed_config (lic_native_init rows c0 Kw) 0)) Kw
+      (embed_config (lic_native_init rows c0 Kw) 0))
     (head_of (address_run m address_step_indexed
       (embed_config (lic_native_init rows c0 Kw) 0)) Kw)
     Hmlt Hrun1 Hsafe1 Hfr Hp103 Hwin Hsym Hltn)
