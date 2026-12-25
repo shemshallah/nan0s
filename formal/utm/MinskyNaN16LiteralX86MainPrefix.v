@@ -304,7 +304,7 @@ Proof.
   assert (Hpc1 : lp_pc (P1N tn L) = 8).
   { unfold P1N. rewrite lp_execN_ld_pc, Hpc. reflexivity. }
   assert (Hr0_L : lget_reg (lp_reg L) 0 = 0).
-  { unfold lget_reg. rewrite (minv_r0 Hinv). apply Nat2N.id. }
+  { unfold lget_reg. rewrite (minv_r0 Hinv). reflexivity. }
   assert (Hr1_1 : lget_regN (lp_reg (P1N tn L)) 1 =
       main_payload tn L 100).
   { unfold P1N, main_payload.
@@ -417,7 +417,7 @@ Proof.
   assert (Hpc1 : lp_pc (U1N tn L) = 12).
   { unfold U1N. rewrite lp_execN_ld_pc, Hpc. reflexivity. }
   assert (Hr0_L : lget_reg (lp_reg L) 0 = 0).
-  { unfold lget_reg. rewrite (minv_r0 Hinv). apply Nat2N.id. }
+  { unfold lget_reg. rewrite (minv_r0 Hinv). reflexivity. }
   assert (Hr1_1 : lget_regN (lp_reg (U1N tn L)) 1 =
       main_payload tn L 101).
   { unfold U1N, main_payload.
