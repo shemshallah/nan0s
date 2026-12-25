@@ -2665,9 +2665,15 @@ frame; the canonical VM/address halting form is already unconditional.
   `embed_x86_binary_halt_of_wanderN`,
   `nan0s_unified_image_x86_binary_halt_iffN`) together with the
   concrete always-right witness `always_right_x86_binary_halt_512N`.
+  `MinskyNaN16LiteralX86ConcreteBinaryHalt.v` specializes this to all
+  fixed concrete source classes (`p1`, `p1f`, `p1l`, `p1r`, `p1r3`,
+  `p1rf`, `p1w`, `p2`, `p2r`, `p2s`, `p3r`) via
+  `x86_binary_halt_of_native_halt_20N`, producing actual x86 block runs
+  with `x_halted = true`, `x86_halt_cell_nonzero`, and address-machine
+  halting witnesses (`p1_x86_binary_halt`, ..., `p3r_x86_binary_halt`).
   Remaining
-  Track D/E work is further concrete source classes with a head-window
-  or small-window halting witness, and further projections of the halted
+  Track D/E work is further parameterized source families with head-window
+  or small-window halting witnesses, and further projections of the halted
   x86 output/state.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with

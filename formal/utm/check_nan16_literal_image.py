@@ -69,6 +69,7 @@ COQ_X86_MAIN_COMPARE = ROOT / "formal/utm/MinskyNaN16LiteralX86MainCompare.v"
 COQ_X86_MAIN_ARITH = ROOT / "formal/utm/MinskyNaN16LiteralX86MainArith.v"
 COQ_X86_MAIN_TEST = ROOT / "formal/utm/MinskyNaN16LiteralX86MainTest.v"
 COQ_X86_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86BinaryHalt.v"
+COQ_X86_CONCRETE_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86ConcreteBinaryHalt.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2076,6 +2077,32 @@ def main() -> int:
                 "Theorem nan0s_unified_image_x86_binary_halt_iffN",
                 "Theorem always_right_x86_binary_halt_512N",
                 "x_halted",
+            )
+        ),
+    )
+    try:
+        x86_concrete_binary_halt_text = COQ_X86_CONCRETE_BINARY_HALT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 concrete binary-halt file present", False, str(exc))
+        x86_concrete_binary_halt_text = ""
+    checker.check(
+        "Coq x86 concrete binary-halt declarations",
+        all(
+            marker in x86_concrete_binary_halt_text
+            for marker in (
+                "Definition X86BinaryHaltRunN",
+                "Theorem x86_binary_halt_of_native_halt_20N",
+                "Theorem p1_x86_binary_halt",
+                "Theorem p1f_x86_binary_halt",
+                "Theorem p1l_x86_binary_halt",
+                "Theorem p1r_x86_binary_halt",
+                "Theorem p1r3_x86_binary_halt",
+                "Theorem p1rf_x86_binary_halt",
+                "Theorem p1w_x86_binary_halt",
+                "Theorem p2_x86_binary_halt",
+                "Theorem p2r_x86_binary_halt",
+                "Theorem p2s_x86_binary_halt",
+                "Theorem p3r_x86_binary_halt",
             )
         ),
     )

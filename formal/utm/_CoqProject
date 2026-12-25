@@ -258,3 +258,4 @@ MinskyNaN16LiteralX86MainCompare.v
 MinskyNaN16LiteralX86MainArith.v
 MinskyNaN16LiteralX86MainTest.v
 MinskyNaN16LiteralX86BinaryHalt.v
+MinskyNaN16LiteralX86ConcreteBinaryHalt.v
