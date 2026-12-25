@@ -255,7 +255,7 @@ Proof.
   - reflexivity.
   - reflexivity.
   - intros sx Hsp.
-    destruct (x64_ret_empty_choice_fields sx Hsp) as [_ [_ [Hsp' [Hmem _]]]].
+    destruct (x64_ret_empty_choice_fields sx Hsp) as [Hh [Hip [Hsp' [Hmem _]]]].
     repeat split; assumption.
   - intros sx Hne.
     destruct (x64_ret_nonempty_choice_fields sx Hne) as [_ [Hip [Hsp' _]]].
