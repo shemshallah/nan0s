@@ -167,7 +167,7 @@ Proof.
     rewrite (lp_execN_ld_regN_eq tn (C1N tn L) 2 4 0)
       by (unfold C1N; rewrite lp_execN_reg_length; rewrite Hlen; lia).
     rewrite Hr4_1. replace (1576 + k + 0) with (1576 + k) by lia.
-    rewrite Hmem1, <- (cinv_mem Hinv). reflexivity. }
+    unfold C1N. rewrite Hmem1, <- (cinv_mem Hinv). reflexivity. }
   assert (Hr1_2 : lget_regN (lp_reg (C2N tn L)) 1 = cell_p1 tn Y k).
   { unfold C2N.
     rewrite (lp_execN_ld_regN_neq tn (C1N tn L) 2 4 0 1) by lia.

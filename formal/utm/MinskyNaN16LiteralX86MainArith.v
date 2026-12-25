@@ -312,7 +312,8 @@ Proof.
   assert (Hlen3 : List.length (lp_reg (A3N tn L)) = 16)
     by exact (minv_len Hminv3).
   assert (Hmem3Y : lp_mem (A3N tn L) = lp_mem Y).
-  { rewrite Hmem3, Hmem2, Hmem1, HmemC4. reflexivity. }
+  { unfold A3N. rewrite Hmem3. unfold A2N. rewrite Hmem2.
+    unfold A1N. rewrite Hmem1. rewrite HmemC4. reflexivity. }
   assert (Hcode3 : CodeOKmN tn (lp_mem (A3N tn L))).
   { intros pc Hlt. rewrite Hmem3Y, <- (cinv_mem Hinv).
     exact (cinv_code Hinv pc Hlt). }
