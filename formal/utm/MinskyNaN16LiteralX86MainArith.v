@@ -319,7 +319,7 @@ Proof.
   assert (Hwf3 : MemP_wfN tn (lp_mem (A3N tn L))).
   { rewrite Hmem3Y, <- (cinv_mem Hinv). exact (cinv_wf Hinv). }
   assert (Hhalt3 : lp_halted (A3N tn L) = false).
-  { rewrite (minv_halted Hminv3). reflexivity. }
+  { exact (minv_halted Hminv3). }
   assert (Hrun12 : lp_runN tn 2 (C4N tn L) = A2N tn L).
   { change (lp_runN tn (1 + 1) (C4N tn L) = A2N tn L).
     exact (lp_runN_append_eq tn 1 1 (C4N tn L) (A1N tn L) (A2N tn L)

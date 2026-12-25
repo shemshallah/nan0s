@@ -663,7 +663,8 @@ Proof.
     - rewrite Hpc2. vm_compute. reflexivity.
     - change (lp_k B2 <> 3). rewrite Hk2. discriminate. }
   assert (Hpc3 : lp_pc Y = lget_reg (lp_reg L) 15).
-  { unfold Y. rewrite lp_execN_retp_pc, Hpred2. cbn.
+  { unfold Y. rewrite lp_execN_retp_pc, Hpred2.
+    change (lget_reg (lp_reg B2) 15 = lget_reg (lp_reg L) 15).
     unfold lget_reg. rewrite Hr15_2. reflexivity. }
   assert (Hhalt3 : lp_halted Y = false).
   { unfold Y. rewrite lp_execN_retp_halted. exact Hhalt2. }
@@ -894,7 +895,8 @@ Proof.
     - rewrite Hpc2. vm_compute. reflexivity.
     - change (lp_k S2 <> 3). rewrite Hk2. discriminate. }
   assert (Hpc3 : lp_pc S3 = 90).
-  { unfold S3. rewrite lp_execN_retp_pc, Hpred3. cbn.
+  { unfold S3. rewrite lp_execN_retp_pc, Hpred3.
+    change (S (lp_pc S2) = 90).
     rewrite Hpc2. reflexivity. }
   assert (Hhalt3 : lp_halted S3 = false).
   { unfold S3. rewrite lp_execN_retp_halted. exact Hhalt2. }
@@ -1079,7 +1081,7 @@ Proof.
     - rewrite Hpc6. vm_compute. reflexivity.
     - apply LPInstrSideN_jmp. rewrite Hk6. discriminate. }
   assert (Hpc7 : lp_pc S7 = 87).
-  { unfold S7. rewrite lp_execN_jmp_pc, Hpred7. cbn. reflexivity. }
+  { unfold S7. rewrite lp_execN_jmp_pc, Hpred7. reflexivity. }
   assert (Hhalt7 : lp_halted S7 = false).
   { unfold S7. rewrite lp_execN_jmp_halted. exact Hhalt6. }
   assert (Hmem7 : lp_mem S7 = lp_mem L).
@@ -1275,7 +1277,7 @@ Proof.
     assert (HretY2 : lget_reg (lp_reg Y2) 15 = lget_reg (lp_reg Y1) 15).
     { unfold lget_reg. rewrite Hr15_02. reflexivity. }
     assert (Hpc02' : lp_pc Y2 = lget_reg (lp_reg L) 15).
-    { rewrite Hpc02, HretY2, HretY1, HretP. reflexivity. }
+    { rewrite Hpc02, HretY1, HretP. reflexivity. }
     assert (Hmem02' : lp_mem Y2 = lp_mem L).
     { rewrite Hmem02, Hmem7, Hmem3. reflexivity. }
     assert (Hr15Y : lget_regN (lp_reg Y2) 15 =
