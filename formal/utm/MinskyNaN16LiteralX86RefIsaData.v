@@ -189,11 +189,14 @@ Definition ref_eff_shift
      ef_zf_known := true;
      ef_cf_known := false |}.
 
+Definition ref_bit_set (a : N) (k : nat) : bool :=
+  N.eqb (N.land (N.shiftr a (N.of_nat k)) 1%N) 1%N.
+
 Definition x64_ref_shl_cf (a : N) (cnt : nat) : bool :=
-  N.odd (N.shiftr a (N.of_nat (32 - cnt))).
+  ref_bit_set a (32 - cnt).
 
 Definition x64_ref_shr_cf (a : N) (cnt : nat) : bool :=
-  N.odd (N.shiftr a (N.of_nat (cnt - 1))).
+  ref_bit_set a (cnt - 1).
 
 Definition x64_ref_data_effect
     (i : X64Instr) (r : X64RefState) : X64RefEffect :=
@@ -347,7 +350,7 @@ Proof.
   - (* sub_eax_ecx *)
     constructor; cbn; try assumption; try reflexivity; try (intro _; reflexivity).
     + rewrite Hip; reflexivity.
-    + rewrite <- Heax, <- Hecx. symmetry.
+    + rewrite <- Heax, <- Hecx.
       apply ref_mod32N_id_of_lt. apply sub32N_lt_two32.
     + intro _. rewrite Heax, Hecx; reflexivity.
     + intro _. rewrite Heax, Hecx; reflexivity.
@@ -359,7 +362,7 @@ Proof.
   - (* and_eax_ecx *)
     constructor; cbn; try assumption; try reflexivity; try (intro _; reflexivity).
     + rewrite Hip; reflexivity.
-    + rewrite <- Heax, <- Hecx. symmetry.
+    + rewrite <- Heax, <- Hecx.
       apply ref_mod32N_id_of_lt. apply ref_land_mod32_lt.
     + intro _. rewrite <- Heax, <- Hecx; reflexivity.
   - (* add_ecx_imm *)
@@ -372,14 +375,14 @@ Proof.
   - (* shl_eax *)
     constructor; cbn; try assumption; try reflexivity; try (intro _; reflexivity).
     + rewrite Hip; reflexivity.
-    + rewrite <- Heax. symmetry.
+    + rewrite <- Heax.
       apply ref_mod32N_id_of_lt. apply shl32N_lt_two32.
     + intro _. rewrite <- Heax; reflexivity.
     + intro Hbad; discriminate Hbad.
   - (* shr_eax *)
     constructor; cbn; try assumption; try reflexivity; try (intro _; reflexivity).
     + rewrite Hip; reflexivity.
-    + rewrite <- Heax. symmetry.
+    + rewrite <- Heax.
       apply ref_mod32N_id_of_lt. apply shr32N_lt_two32.
     + intro _. rewrite <- Heax; reflexivity.
     + intro Hbad; discriminate Hbad.
