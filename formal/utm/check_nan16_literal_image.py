@@ -1505,7 +1505,7 @@ def main() -> int:
             marker in p2rfam_text
             for marker in (
                 "Definition p2r_start_R",
-                "Lemma p2r_R_eventually_halts",
+                "Theorem p2r_R_eventually_halts",
                 "Lemma p2r_R_native_halted_of_clock",
                 "Theorem lic_small_window_halting_p2r_family",
                 "Theorem lic_head_window_halting_p2r_family",
