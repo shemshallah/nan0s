@@ -272,20 +272,25 @@ Theorem x64_stack_semantic_choices :
      x64_stack_bounds_choice i (List.length (x64_encode i)) sx ->
      x64_stack_region_ok (x64_sx_step_instr i sx)).
 Proof.
-  repeat split.
-  - reflexivity.
-  - reflexivity.
-  - intros sx Hsp.
+  split.
+  { reflexivity. }
+  split.
+  { reflexivity. }
+  split.
+  { intros sx Hsp.
     destruct (x64_ret_empty_choice_fields sx Hsp) as [Hh [Hip [Hsp' [Hmem _]]]].
-    repeat split; assumption.
-  - intros sx Hne.
+    repeat split; assumption. }
+  split.
+  { intros sx Hne.
     destruct (x64_ret_nonempty_choice_fields sx Hne) as [_ [Hip [Hsp' _]]].
-    split; assumption.
-  - intros bytes sx i rest Hb Hdec.
-    apply x64_stack_bounds_choice_of_call_bound with (bytes := bytes); assumption.
-  - intros r sx Hlt. apply x64_call_underflow_outside_contract. exact Hlt.
-  - intros i st sx Hrel Hchoice.
-    exact (x64_sx_step_region_preserved i st sx Hrel Hchoice).
+    split; assumption. }
+  split.
+  { intros bytes sx i rest Hb Hdec.
+    apply x64_stack_bounds_choice_of_call_bound with (bytes := bytes); assumption. }
+  split.
+  { intros r sx Hlt. apply x64_call_underflow_outside_contract. exact Hlt. }
+  { intros i st sx Hrel Hchoice.
+    exact (x64_sx_step_region_preserved i st sx Hrel Hchoice). }
 Qed.
 
 Print Assumptions x64_region_from_rel.
