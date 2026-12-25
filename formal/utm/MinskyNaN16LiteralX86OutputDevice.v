@@ -152,10 +152,10 @@ Proof.
   intros prog bytes st dev Hout.
   unfold x64_device_step.
   destruct (f_halted (hwr_full st)) eqn:Eh.
-  - exact Hout.
+  - unfold x64_hwr_step. rewrite Eh. exact Hout.
   - destruct (nth_error prog (f_pc (hwr_full st))) as [ins|] eqn:Hnth.
     + apply x64_device_apply_matches_hwr_step; assumption.
-    + exact Hout.
+    + unfold x64_hwr_step. rewrite Eh, Hnth. exact Hout.
 Qed.
 
 Fixpoint x64_device_run
