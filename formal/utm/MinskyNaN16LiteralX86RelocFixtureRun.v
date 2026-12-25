@@ -105,6 +105,10 @@ Proof.
   assert (HhaltF' : hw_halted (hwr_hw fixture_hwr_final) =
       f_halted (hwr_full fixture_hwr_final)).
   { unfold fixture_hwr_final. exact HhaltF. }
+  assert (HipF' : hw_ip (hwr_hw fixture_hwr_final) =
+      x64_block_offset fixture_prog_full
+        (f_pc (hwr_full fixture_hwr_final))).
+  { unfold fixture_hwr_final. exact HipF. }
   assert (HfullF' : hwr_full fixture_hwr_final =
       x64_driver_run 21025 fixture_prog_full
         (x64_full_state_of_lp 256 lp_reset)).
@@ -125,13 +129,7 @@ Proof.
   { rewrite HoutF', HfullF'. exact Hdout. }
   split.
   { rewrite HhaltF', HfullF'. exact Hdh. }
-  { unfold fixture_hwr_final.
-    rewrite HipF.
-    change (x64_block_offset fixture_prog_full
-      (f_pc (x64_driver_run 21025 fixture_prog_full
-        (x64_full_state_of_lp 256 lp_reset))) =
-      x64_block_offset fixture_prog_full 28).
-    rewrite Hdpc_keep. reflexivity. }
+  { rewrite HipF', HfullF', Hdpc_keep. reflexivity. }
 Qed.
 
 Print Assumptions fixture_hwr_lp_ok_check_true.
