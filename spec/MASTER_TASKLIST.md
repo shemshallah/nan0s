@@ -3064,9 +3064,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       typedefs, reinterpret/C-style retyping, null init and reinterpret to
       integer, host clang++ parity and native x86-64; 12 negatives cover
       !C0048 init/assignment/call/return/static_cast/return-type/arity/param/
-      variable/void-arity mismatches; limits: nested/multi-level function-
-      pointer parameter signatures and variadic/noexcept distinction remain,
-      and `const_cast` target/source validation landed in a later slice;
+      variable/void-arity mismatches; limits: variadic/noexcept distinction
+      remains, nested/multi-level function-pointer declarations/parameters
+      landed in a later slice, and `const_cast` target/source validation
+      landed in a later slice;
       gated by
       `ncc_cpp_fpsig_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ conversion-operator receiver constness: `mt_lookup_conv` and
@@ -3119,8 +3120,33 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       source to void*, scalar target, unrelated class pointer and void*/int*
       mismatch; legacy operator/cast-spelling self-test updated to valid
       `const_cast<int&>`; limits: nested/multi-level function-pointer
-      reference declarators remain parser-limited; gated by
-      `ncc_cpp_constcast_gate` (native x86-64 positive + 8 negatives).
+      declarations/parameters landed in the next slice (direct reference-call
+      syntax/top-level const declarators/inline function-address indirect-call
+      arguments remain limited); gated by `ncc_cpp_constcast_gate` (native
+      x86-64 positive + 8 negatives).
+- [x] C++ multi-level and nested function-pointer declarators:
+      `p_funcptr_type`/`p_funcptr_param_list` parse multi-star/reference
+      function/member-function-pointer declarators and nested function-pointer
+      parameter types, collecting outer parameter types on the parser stack
+      and copying contiguous arrays to `NCC_FPTYPES` after nested arrays;
+      `p_cast_type` reuses the abstract parser, `p_funcptr_decl` wraps pointer
+      layers/reference modes for local/global/typedef declarations, and
+      `p_funcptr_init` initializes reference-to-function-pointer declarations
+      via `p_ref_init_value`; `ty_fp_chain_depth`/`ty_fp_chain_func`/
+      `ty_fp_chain_cmp` compare chains by depth and terminal signature,
+      `funcptr_conv_check`/`ty_match_score`/reference binding/
+      `ref_arg_lvalue_convert` accept structurally matching nested chains, and
+      `ty_func_same` compares function-pointer return/parameter types
+      recursively; positive covers multi-level declarations/calls, nested
+      function-pointer parameters/params/casts/typedefs, overload selection,
+      reference init/mutation/argument binding, `const_cast` function-pointer
+      reference, host clang++/g++ parity and native x86-64; 8 negatives cover
+      `!C0048` nested init/assignment/param/arg/static_cast/depth/return
+      mismatches and `!C0054` non-const reference to a function-pointer
+      temporary; limits: direct reference call syntax requires explicit
+      dereference, top-level const declarators/variadic-noexcept and inline
+      function-address indirect-call arguments remain limited; gated by
+      `ncc_cpp_fpnested_gate` (native x86-64 positive + 8 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

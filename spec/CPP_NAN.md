@@ -1734,10 +1734,9 @@ order for the rest of the P1 C++17 track.
   initialization, `reinterpret_cast` to integer, clang++ parity and native
   x86-64.  Negatives cover `!C0048` mismatched function-pointer init,
   assignment, call argument, return, `static_cast`, return type, arity,
-  parameter type, variable argument, and void-arity mismatches.  Limits:
-  nested/multi-level function-pointer parameter signatures and variadic/
-  noexcept distinction remain; `const_cast` target/source validation landed
-  in a later slice.
+  parameter type, variable argument, and void-arity mismatches.  Limits: variadic/noexcept distinction remains; nested/multi-level
+  function-pointer declarations/parameters landed in a later slice;
+  `const_cast` target/source validation landed in a later slice.
 
 - **Conversion-operator receiver constness**
   (`tools/ncc_cpp_convconst_gate.sh`): `mt_lookup_conv` resolves conversion
@@ -1810,7 +1809,42 @@ order for the rest of the P1 C++17 track.
   target, unrelated class pointer cast and `void*`/`int*` mismatch.  The legacy
   operator/cast-spelling self-test now uses a valid `const_cast<int&>`
   reference instead of an ill-formed scalar target.  Limits: nested/multi-
-  level function-pointer reference declarators remain parser-limited.
+  level function-pointer declarations/parameters landed in the next slice;
+  top-level const function-pointer declarators, direct call syntax through
+  reference bindings, and inline function-address arguments to indirect calls
+  remain parser-limited.
+
+- **Multi-level and nested function-pointer declarators**
+  (`tools/ncc_cpp_fpnested_gate.sh`): `p_funcptr_type` and
+  `p_funcptr_param_list` parse parenthesized function/member-function-pointer
+  declarators with multiple pointer layers, optional lvalue/rvalue reference
+  wrapping and nested function-pointer parameter types; each parameter list
+  collects its types on the parser stack and copies them contiguously to the
+  `NCC_FPTYPES` arena after any nested parameter arrays, preserving outer
+  signature parameter pointers.  `p_cast_type` reuses the abstract parser and
+  `p_funcptr_decl` counts pointer layers/reference modes for local/global/
+  typedef declarations while `p_funcptr_init` initializes
+  reference-to-function-pointer declarations through `p_ref_init_value`.
+  `ty_fp_chain_depth`, `ty_fp_chain_func` and `ty_fp_chain_cmp` compare
+  function-pointer chains by pointer depth and terminal signature;
+  `funcptr_conv_check` and `ty_match_score` use structural matching across
+  nested levels, and `ty_func_same` compares structurally equal
+  function-pointer return/parameter types recursively.  Reference binding and
+  `ref_arg_lvalue_convert` accept structurally matching function-pointer
+  chains as the same type without materializing temporaries.  Positive
+  coverage includes multi-level pointer declarations/calls, nested
+  function-pointer parameters in declarations/parameters/casts/typedefs,
+  overload selection between nested pointer signatures, reference-to-
+  function-pointer initialization/mutation/argument binding, `const_cast` to a
+  function-pointer reference, clang++/g++ parity and native x86-64.  Negatives
+  cover `!C0048` mismatched nested pointer init/assignment/parameter/argument/
+  `static_cast`/depth/return types and `!C0054` non-const reference binding to
+  a function-pointer temporary.  Limits: direct call syntax through
+  reference-to-function-pointer bindings requires explicit dereference
+  (`(*r)(...)`); top-level const function-pointer declarators (`int (*const
+  p)(int)`), variadic/noexcept distinction and the pre-existing limitation on
+  passing an inline function address directly to an indirect function-pointer
+  call remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

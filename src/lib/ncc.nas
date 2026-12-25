@@ -1447,6 +1447,9 @@
 .equ W_MSA_R         0xF0F58  ; signature compare params-only result
 .equ W_MF_CONST      0xF0F59  ; ty_func_from_method saved method const flag
 .equ W_FP_CONST      0xF0F5A  ; function-pointer declarator trailing const flag
+.equ W_FP_STARS      0xF0A33  ; function-pointer declarator pointer-layer count
+.equ W_FP_REF        0xF0A34  ; function-pointer declarator reference mode 0/1/2
+.equ W_FP_TMP        0xF0A35  ; abstract function-pointer type construction temp
 .equ W_CT_CONST      0xF0F5B  ; cast type-id trailing const flag
 .equ W_MP_OBJCONST   0xF0F5C  ; member-pointer operator receiver const flag
 .equ W_FS_A          0xF0F5D  ; function signature compare A
@@ -5380,61 +5383,116 @@ LD r15,r14,0
 RET
 
 ; ty_func_same: r1=funcA r2=funcB -> 1 when structurally identical
-; (return, parameter count/types and const qualification).
+; (return, parameter count/types and const qualification).  Structurally
+; equal function-pointer chain return/parameter types are compared
+; recursively through ty_fp_chain_cmp.
 ty_func_same:
 ST r15,r14,0
 ADD r14,r14,r13
-ST r1,r0,#W_FS_A
-ST r2,r0,#W_FS_B
-LD r1,r0,#W_FS_A
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+MOVI r1,0
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+; locals: a -8, b -7, tmp -6, tmp2 -5, count -4, pa -3, pb -2, i -1
+ADDI r3,r14,-8
+LD r1,r3,0
 CALL @ty_func_is_const
-ST r1,r0,#W_FS_CA
-LD r1,r0,#W_FS_B
+ADDI r3,r14,-6
+ST r1,r3,0
+ADDI r3,r14,-7
+LD r1,r3,0
 CALL @ty_func_is_const
-LD r2,r0,#W_FS_CA
+ADDI r3,r14,-6
+LD r2,r3,0
 CMP r1,r2
 JMP[NE] @tfs_no
-LD r1,r0,#W_FS_A
+ADDI r3,r14,-8
+LD r1,r3,0
 CALL @ty_base
-ST r1,r0,#W_FS_CA
-LD r1,r0,#W_FS_B
+ADDI r3,r14,-6
+ST r1,r3,0
+ADDI r3,r14,-7
+LD r1,r3,0
 CALL @ty_base
-LD r2,r0,#W_FS_CA
+ADDI r3,r14,-6
+LD r2,r3,0
+CMP r1,r2
+JMP[EQ] @tfs_ret_ok
+CALL @ty_fp_chain_cmp
+MOVI r2,1
 CMP r1,r2
 JMP[NE] @tfs_no
-LD r1,r0,#W_FS_A
+tfs_ret_ok:
+ADDI r3,r14,-8
+LD r1,r3,0
 CALL @ty_count
-ST r1,r0,#W_FS_N
-LD r1,r0,#W_FS_B
+ADDI r3,r14,-4
+ST r1,r3,0
+ADDI r3,r14,-7
+LD r1,r3,0
 CALL @ty_count
-LD r2,r0,#W_FS_N
+ADDI r3,r14,-4
+LD r2,r3,0
 CMP r1,r2
 JMP[NE] @tfs_no
-LD r1,r0,#W_FS_A
+ADDI r3,r14,-8
+LD r1,r3,0
 CALL @ty_addr
 LD r2,r1,#TY_MEM
-ST r2,r0,#W_FS_PA
-LD r1,r0,#W_FS_B
+ADDI r3,r14,-3
+ST r2,r3,0
+ADDI r3,r14,-7
+LD r1,r3,0
 CALL @ty_addr
 LD r2,r1,#TY_MEM
-ST r2,r0,#W_FS_PB
-ST r0,r0,#W_FS_I
+ADDI r3,r14,-2
+ST r2,r3,0
+MOVI r1,0
+ADDI r3,r14,-1
+ST r1,r3,0
 tfs_l:
-LD r1,r0,#W_FS_I
-LD r2,r0,#W_FS_N
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r3,r14,-4
+LD r2,r3,0
 CMP r1,r2
 JMP[GE] @tfs_yes
-LD r2,r0,#W_FS_PA
-ADD r2,r2,r1
-LD r3,r2,0
-LD r2,r0,#W_FS_PB
-ADD r2,r2,r1
-LD r4,r2,0
-CMP r3,r4
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+ADD r1,r1,r2
+LD r1,r1,0
+ADDI r3,r14,-2
+LD r2,r3,0
+ADDI r3,r14,-1
+LD r3,r3,0
+ADD r2,r2,r3
+LD r2,r2,0
+CMP r1,r2
+JMP[EQ] @tfs_next
+CALL @ty_fp_chain_cmp
+MOVI r2,1
+CMP r1,r2
 JMP[NE] @tfs_no
-LD r1,r0,#W_FS_I
-ADD r1,r1,r13
-ST r1,r0,#W_FS_I
+tfs_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r1,r1,1
+ST r1,r3,0
 JMP @tfs_l
 tfs_yes:
 MOVI r1,1
@@ -5442,6 +5500,7 @@ JMP @tfs_d
 tfs_no:
 MOVI r1,0
 tfs_d:
+ADDI r14,r14,-8
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -5477,45 +5536,164 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; funcptr_conv_check: r1=target type, r2=source type -> 0 when both are
-; pointer-to-function types whose function signatures differ, else 1.
-funcptr_conv_check:
+; ty_fp_chain_depth: r1=type -> r1=pointer-layer depth (>=1) when the
+; type is a pointer chain ending in TY_FUNC, else 0.
+ty_fp_chain_depth:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,0
+ST r1,r14,0
+ADD r14,r14,r13
+tfcd_l:
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @tfcd_end
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r1,r1,1
+ST r1,r3,0
+JMP @tfcd_l
+tfcd_end:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @tfcd_zero
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_FUNC
+CMP r1,r2
+JMP[NE] @tfcd_zero
+ADDI r3,r14,-1
+LD r1,r3,0
+JMP @tfcd_d
+tfcd_zero:
+MOVI r1,0
+tfcd_d:
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_fp_chain_func: r1=type, r2=depth -> r1=type after descending depth ptrs
+ty_fp_chain_func:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r14,0
 ADD r14,r14,r13
 ST r2,r14,0
 ADD r14,r14,r13
-ADDI r3,r14,-2
-LD r1,r3,0
-CALL @ty_is_funcptr
-CMP r1,r0
-JMP[EQ] @fpc_ok
+tfcf_l:
 ADDI r3,r14,-1
 LD r1,r3,0
-CALL @ty_is_funcptr
 CMP r1,r0
-JMP[EQ] @fpc_ok
+JMP[EQ] @tfcf_done
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r1,r1,-1
+ST r1,r3,0
 ADDI r3,r14,-2
 LD r1,r3,0
 CALL @ty_base
 ADDI r3,r14,-2
 ST r1,r3,0
-ADDI r3,r14,-1
+JMP @tfcf_l
+tfcf_done:
+ADDI r3,r14,-2
 LD r1,r3,0
-CALL @ty_base
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_fp_chain_cmp: r1=type A, r2=type B -> 0 when both are pointer chains
+; ending in function types with differing function signatures or depth, 1
+; when both chains match, 2 when not both are function-pointer chains.
+ty_fp_chain_cmp:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+MOVI r1,0
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+; locals: a -4, b -3, da -2, db -1
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_fp_chain_depth
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_fp_chain_depth
 ADDI r3,r14,-1
 ST r1,r3,0
 ADDI r3,r14,-2
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @tfcc_ret2
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @tfcc_ret2
+CMP r1,r2
+JMP[NE] @tfcc_ret0
+; same chain depth: compare terminal function signatures
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @ty_fp_chain_func
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-3
 LD r1,r3,0
 ADDI r3,r14,-1
 LD r2,r3,0
+CALL @ty_fp_chain_func
+ADDI r3,r14,-2
+LD r2,r3,0
 CALL @ty_func_same
-JMP @fpc_d
-fpc_ok:
+JMP @tfcc_d
+tfcc_ret0:
+MOVI r1,0
+JMP @tfcc_d
+tfcc_ret2:
+MOVI r1,2
+tfcc_d:
+ADDI r14,r14,-4
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; funcptr_conv_check: r1=target type, r2=source type -> 0 when both are
+; pointer chains ending in function types whose depth or function signatures
+; differ, else 1.  Non-chain pointer conversions remain allowed.
+funcptr_conv_check:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @ty_fp_chain_cmp
+CMP r1,r0
+JMP[EQ] @fpc_fail
 MOVI r1,1
+JMP @fpc_d
+fpc_fail:
+MOVI r1,0
 fpc_d:
-ADDI r14,r14,-2
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -20247,18 +20425,14 @@ JMP @tms_exact_score
 tms_mf_fail:
 JMP @tms_fail
 tms_mf_done:
-; regular function pointers: exact signature match ranks exact, mismatch fails
-LD r1,r0,#W_CTL_ARG
-CALL @ty_is_funcptr
-CMP r1,r0
-JMP[EQ] @tms_fp_done
-LD r1,r0,#W_CTL_PAR
-CALL @ty_is_funcptr
-CMP r1,r0
-JMP[EQ] @tms_fp_done
+; regular/nested function pointers: exact signature and depth match ranks
+; exact, mismatch fails; non-chain pointer conversions use the normal path
 LD r1,r0,#W_CTL_ARG
 LD r2,r0,#W_CTL_PAR
-CALL @funcptr_conv_check
+CALL @ty_fp_chain_cmp
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @tms_fp_done
 CMP r1,r0
 JMP[EQ] @tms_fp_fail
 JMP @tms_exact_score
@@ -20307,6 +20481,13 @@ LD r1,r0,#W_CTL_PAR
 CALL @ty_base
 ST r1,r0,#W_CTL_TMP
 LD r2,r0,#W_CTL_ARG
+CMP r1,r2
+JMP[EQ] @tms_exact
+; structurally matching function-pointer chains bind directly
+LD r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_TMP
+CALL @ty_fp_chain_cmp
+MOVI r2,1
 CMP r1,r2
 JMP[EQ] @tms_exact
 LD r1,r0,#W_CTL_ARG
@@ -20359,6 +20540,10 @@ CALL @ty_base
 ST r1,r0,#W_CTL_TMP
 LD r1,r0,#W_CTL_ARG
 LD r2,r0,#W_CTL_TMP
+CMP r1,r2
+JMP[EQ] @tms_exact
+CALL @ty_fp_chain_cmp
+MOVI r2,1
 CMP r1,r2
 JMP[EQ] @tms_exact
 ; derived class object to base reference conversion
@@ -37686,9 +37871,284 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; p_cast_type: parse a type-id for casts, including abstract function
-; pointer `Ret (*)(args)` and member-function pointer `Ret (C::*)(args)`
-; declarators.  Returns r1 = type id.
+; p_funcptr_param_list: current token '('; parses a parameter type list,
+; appending parameter type ids contiguously to the W_FPTYPEP arena and
+; returning r1=count.  Supports nested function-pointer parameter types.
+p_funcptr_param_list:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+LA r1,0xFFFFFFFF
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,#P_RPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pfpl_params_done
+MOVI r1,#KW_VOID
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfpl_param_l
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pfpl_param_l
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[NE] @pfpl_param_l
+CALL @p_adv
+JMP @pfpl_params_done
+pfpl_param_l:
+CALL @p_typespec
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_at_funcptr_decl
+CMP r1,r0
+JMP[EQ] @pfpl_plain
+ADDI r14,r14,-1
+LD r1,r14,0
+CALL @p_funcptr_type
+JMP @pfpl_got
+pfpl_plain:
+ADDI r14,r14,-1
+LD r1,r14,0
+CALL @p_ptr_suffix
+pfpl_got:
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pfpl_noid
+CALL @p_adv
+pfpl_noid:
+MOVI r1,#P_COMMA
+CALL @p_take_p
+CMP r1,r0
+JMP[NE] @pfpl_param_l
+pfpl_params_done:
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+; stack contains sentinel followed by param types in order; copy them to the
+; arena contiguously after any nested parameter arrays already appended
+LA r8,0xFFFFFFFF
+ADDI r5,r14,0
+pfpl_scan:
+ADDI r5,r5,-1
+LD r7,r5,0
+CMP r7,r8
+JMP[NE] @pfpl_scan
+ADDI r6,r5,1
+LD r2,r0,#W_FPTYPEP
+ADDI r1,r2,0
+pfpl_copy:
+CMP r6,r14
+JMP[EQ] @pfpl_copy_done
+LD r3,r6,0
+ST r3,r1,0
+ADDI r6,r6,1
+ADDI r1,r1,1
+JMP @pfpl_copy
+pfpl_copy_done:
+ST r1,r0,#W_FPTYPEP
+SUB r1,r1,r2
+ADDI r14,r5,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_funcptr_type: r1=return/base type, current token '(' starts an abstract
+; or named function/member-function pointer declarator.  Parses pointer
+; layers, optional reference, name and parameter list, and returns the full
+; nested type id.
+p_funcptr_type:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,0
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+CALL @p_memptr_pending
+CMP r1,r0
+JMP[EQ] @pfat_plain
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pfat_cls_ok
+MOVI r1,23
+CALL @p_err
+pfat_cls_ok:
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ADDI r5,r14,-5
+ST r1,r5,0
+MOVI r1,1
+ADDI r5,r14,-6
+ST r1,r5,0
+CALL @p_adv
+MOVI r1,#P_COLONCOLON
+MOVI r2,24
+CALL @p_expect_p
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+JMP @pfat_stars
+pfat_plain:
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+MOVI r1,1
+ADDI r5,r14,-4
+ST r1,r5,0
+pfat_stars:
+MOVI r1,#P_STAR
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_after_stars
+CALL @p_adv
+ADDI r5,r14,-4
+LD r1,r5,0
+ADDI r1,r1,1
+ADDI r5,r14,-4
+ST r1,r5,0
+JMP @pfat_stars
+pfat_after_stars:
+MOVI r1,#P_LAND
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_chk_amp
+MOVI r1,2
+ADDI r5,r14,-3
+ST r1,r5,0
+CALL @p_adv
+JMP @pfat_after_ref
+pfat_chk_amp:
+MOVI r1,#P_AMP
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_after_ref
+MOVI r1,1
+ADDI r5,r14,-3
+ST r1,r5,0
+CALL @p_adv
+pfat_after_ref:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pfat_no_name
+CALL @p_adv
+pfat_no_name:
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+CALL @p_funcptr_param_list
+ADDI r5,r14,-2
+ST r1,r5,0
+ADDI r5,r14,-6
+LD r1,r5,0
+CMP r1,r0
+JMP[EQ] @pfat_no_const
+MOVI r1,#KW_CONST
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfat_no_const
+MOVI r1,1
+ADDI r5,r14,-1
+ST r1,r5,0
+CALL @p_adv
+pfat_no_const:
+ADDI r5,r14,-7
+LD r1,r5,0
+ADDI r5,r14,-2
+LD r2,r5,0
+CALL @ty_func
+ST r1,r0,#W_FP_TMP
+LD r1,r0,#W_FP_TMP
+LD r2,r0,#W_FPTYPEP
+ADDI r5,r14,-2
+LD r3,r5,0
+SUB r2,r2,r3
+CALL @ty_func_set_params
+ADDI r5,r14,-1
+LD r2,r5,0
+CMP r2,r0
+JMP[EQ] @pfat_no_cflag
+LD r1,r0,#W_FP_TMP
+MOVI r2,1
+CALL @ty_func_set_const
+ST r1,r0,#W_FP_TMP
+pfat_no_cflag:
+ADDI r5,r14,-6
+LD r1,r5,0
+CMP r1,r0
+JMP[EQ] @pfat_plain_base
+ADDI r5,r14,-5
+LD r1,r5,0
+LD r2,r0,#W_FP_TMP
+CALL @ty_mfunc
+ST r1,r0,#W_FP_TMP
+JMP @pfat_wrap
+pfat_plain_base:
+LD r1,r0,#W_FP_TMP
+ST r1,r0,#W_FP_TMP
+pfat_wrap:
+ADDI r5,r14,-4
+LD r2,r5,0
+CMP r2,r0
+JMP[EQ] @pfat_wrap_done
+ADDI r2,r2,-1
+ADDI r5,r14,-4
+ST r2,r5,0
+LD r1,r0,#W_FP_TMP
+CALL @ty_ptr
+ST r1,r0,#W_FP_TMP
+JMP @pfat_wrap
+pfat_wrap_done:
+ADDI r5,r14,-3
+LD r2,r5,0
+CMP r2,r0
+JMP[EQ] @pfat_ref_done
+LD r1,r0,#W_FP_TMP
+MOVI r3,2
+CMP r2,r3
+JMP[EQ] @pfat_rref
+CALL @ty_ref
+JMP @pfat_ref_store
+pfat_rref:
+CALL @ty_rref
+pfat_ref_store:
+ST r1,r0,#W_FP_TMP
+pfat_ref_done:
+LD r1,r0,#W_FP_TMP
+ADDI r14,r14,-7
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_cast_type: parse a type-id for casts, including nested function-pointer
+; and member-function-pointer declarators.  Returns r1 = type id.
 p_cast_type:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -37697,133 +38157,8 @@ ST r1,r0,#W_CT_RET
 CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @pct_plain
-ST r0,r0,#W_CT_MF
-MOVI r1,#P_LPAREN
-MOVI r2,9
-CALL @p_expect_p
-CALL @p_memptr_pending
-CMP r1,r0
-JMP[EQ] @pct_plain_star
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[NE] @pct_cls_ok
-MOVI r1,23
-CALL @p_err
-pct_cls_ok:
-CALL @sym_entry
-LD r1,r1,#SY_TYPE
-ST r1,r0,#W_CT_CLS
-MOVI r1,1
-ST r1,r0,#W_CT_MF
-CALL @p_adv
-MOVI r1,#P_COLONCOLON
-MOVI r2,24
-CALL @p_expect_p
-MOVI r1,#P_STAR
-MOVI r2,36
-CALL @p_expect_p
-JMP @pct_after_star
-pct_plain_star:
-MOVI r1,#P_STAR
-MOVI r2,36
-CALL @p_expect_p
-pct_after_star:
-MOVI r1,#P_RPAREN
-MOVI r2,10
-CALL @p_expect_p
-MOVI r1,#P_LPAREN
-MOVI r2,9
-CALL @p_expect_p
-ST r0,r0,#W_CT_NP
-LD r1,r0,#W_FPTYPEP
-ST r1,r0,#W_CT_START
-MOVI r1,#P_RPAREN
-CALL @p_at_p
-CMP r1,r0
-JMP[NE] @pct_params_done
-MOVI r1,#KW_VOID
-CALL @p_at_k
-CMP r1,r0
-JMP[EQ] @pct_param_l
-CALL @p_peek
-LD r1,r0,#W_TKB
-MOVI r2,#K_PUNCT
-CMP r1,r2
-JMP[NE] @pct_param_l
-LD r1,r0,#W_TKB+1
-MOVI r2,#P_RPAREN
-CMP r1,r2
-JMP[NE] @pct_param_l
-CALL @p_adv
-JMP @pct_params_done
-pct_param_l:
-CALL @p_typespec
-CALL @p_ptr_suffix
-ST r1,r0,#W_CT_TMP
-LD r1,r0,#W_TKA
-MOVI r2,#K_IDENT
-CMP r1,r2
-JMP[NE] @pct_param_noid
-CALL @p_adv
-pct_param_noid:
-LD r2,r0,#W_FPTYPEP
-LD r1,r0,#W_CT_TMP
-ST r1,r2,0
-ADD r2,r2,r13
-ST r2,r0,#W_FPTYPEP
-LD r1,r0,#W_CT_NP
-ADD r1,r1,r13
-ST r1,r0,#W_CT_NP
-MOVI r1,#P_COMMA
-CALL @p_take_p
-CMP r1,r0
-JMP[NE] @pct_param_l
-pct_params_done:
-MOVI r1,#P_RPAREN
-MOVI r2,10
-CALL @p_expect_p
-ST r0,r0,#W_CT_CONST
-LD r1,r0,#W_CT_MF
-CMP r1,r0
-JMP[EQ] @pct_after_const
-MOVI r1,#KW_CONST
-CALL @p_at_k
-CMP r1,r0
-JMP[EQ] @pct_after_const
-MOVI r1,1
-ST r1,r0,#W_CT_CONST
-CALL @p_adv
-pct_after_const:
 LD r1,r0,#W_CT_RET
-LD r2,r0,#W_CT_NP
-CALL @ty_func
-ST r1,r0,#W_CT_FT
-LD r1,r0,#W_CT_FT
-LD r2,r0,#W_CT_START
-LD r3,r0,#W_CT_NP
-CALL @ty_func_set_params
-LD r1,r0,#W_CT_CONST
-CMP r1,r0
-JMP[EQ] @pct_no_const
-LD r1,r0,#W_CT_FT
-MOVI r2,1
-CALL @ty_func_set_const
-ST r1,r0,#W_CT_FT
-pct_no_const:
-LD r1,r0,#W_CT_MF
-CMP r1,r0
-JMP[NE] @pct_member
-LD r1,r0,#W_CT_FT
-CALL @ty_ptr
-JMP @pct_done
-pct_member:
-LD r1,r0,#W_CT_CLS
-LD r2,r0,#W_CT_FT
-CALL @ty_mfunc
+CALL @p_funcptr_type
 JMP @pct_done
 pct_plain:
 LD r1,r0,#W_CT_RET
@@ -37845,6 +38180,8 @@ ST r1,r0,#W_FPRET
 ST r2,r0,#W_FPGLOBAL
 ST r0,r0,#W_MF_FLAG
 ST r0,r0,#W_MF_CLS
+ST r0,r0,#W_FP_STARS
+ST r0,r0,#W_FP_REF
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
@@ -37874,18 +38211,40 @@ CALL @p_expect_p
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
-JMP @pfpd_name
+JMP @pfpd_stars
 pfpd_plain_ptr:
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
+MOVI r1,1
+ST r1,r0,#W_FP_STARS
 pfpd_stars:
 MOVI r1,#P_STAR
 CALL @p_at_p
 CMP r1,r0
-JMP[EQ] @pfpd_name
+JMP[EQ] @pfpd_chk_ref
 CALL @p_adv
+LD r1,r0,#W_FP_STARS
+ADDI r1,r1,1
+ST r1,r0,#W_FP_STARS
 JMP @pfpd_stars
+pfpd_chk_ref:
+MOVI r1,#P_LAND
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfpd_chk_amp
+MOVI r1,2
+ST r1,r0,#W_FP_REF
+CALL @p_adv
+JMP @pfpd_name
+pfpd_chk_amp:
+MOVI r1,#P_AMP
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfpd_name
+MOVI r1,1
+ST r1,r0,#W_FP_REF
+CALL @p_adv
 pfpd_name:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -37921,58 +38280,12 @@ MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
 pfpd_second:
-MOVI r1,#P_LPAREN
-MOVI r2,9
-CALL @p_expect_p
-ST r0,r0,#W_FPNP
-LD r1,r0,#W_FPTYPEP
-ST r1,r0,#W_FPSTART
-MOVI r1,#P_RPAREN
-CALL @p_at_p
-CMP r1,r0
-JMP[NE] @pfpd_params_done
-MOVI r1,#KW_VOID
-CALL @p_at_k
-CMP r1,r0
-JMP[EQ] @pfpd_param_l
-CALL @p_peek
-LD r1,r0,#W_TKB
-MOVI r2,#K_PUNCT
-CMP r1,r2
-JMP[NE] @pfpd_param_l
-LD r1,r0,#W_TKB+1
-MOVI r2,#P_RPAREN
-CMP r1,r2
-JMP[NE] @pfpd_param_l
-CALL @p_adv
-JMP @pfpd_params_done
-pfpd_param_l:
-CALL @p_typespec
-CALL @p_ptr_suffix
-ST r1,r0,#W_FPTMP
-LD r1,r0,#W_TKA
-MOVI r2,#K_IDENT
-CMP r1,r2
-JMP[NE] @pfpd_noid
-CALL @p_adv
-pfpd_noid:
-LD r2,r0,#W_FPTYPEP
-ADD r3,r2,r0
-LD r1,r0,#W_FPTMP
-ST r1,r3,0
-ADD r2,r2,r13
-ST r2,r0,#W_FPTYPEP
-LD r1,r0,#W_FPNP
-ADD r1,r1,r13
+CALL @p_funcptr_param_list
 ST r1,r0,#W_FPNP
-MOVI r1,#P_COMMA
-CALL @p_take_p
-CMP r1,r0
-JMP[NE] @pfpd_param_l
-pfpd_params_done:
-MOVI r1,#P_RPAREN
-MOVI r2,10
-CALL @p_expect_p
+LD r3,r0,#W_FPNP
+LD r2,r0,#W_FPTYPEP
+SUB r2,r2,r3
+ST r2,r0,#W_FPSTART
 ST r0,r0,#W_FP_CONST
 LD r1,r0,#W_MF_FLAG
 CMP r1,r0
@@ -38007,10 +38320,33 @@ LD r1,r0,#W_MF_CLS
 LD r2,r0,#W_TY_TMP
 CALL @ty_mfunc
 ST r1,r0,#W_FPTR_TYPE
-JMP @pfpd_type_done
+JMP @pfpd_wrap
 pfpd_make_ptr:
 LD r1,r0,#W_TY_TMP
+ST r1,r0,#W_FPTR_TYPE
+pfpd_wrap:
+LD r2,r0,#W_FP_STARS
+CMP r2,r0
+JMP[EQ] @pfpd_wrap_done
+ADDI r2,r2,-1
+ST r2,r0,#W_FP_STARS
+LD r1,r0,#W_FPTR_TYPE
 CALL @ty_ptr
+ST r1,r0,#W_FPTR_TYPE
+JMP @pfpd_wrap
+pfpd_wrap_done:
+LD r2,r0,#W_FP_REF
+CMP r2,r0
+JMP[EQ] @pfpd_type_done
+LD r1,r0,#W_FPTR_TYPE
+MOVI r3,2
+CMP r2,r3
+JMP[EQ] @pfpd_ref_rref
+CALL @ty_ref
+JMP @pfpd_ref_store
+pfpd_ref_rref:
+CALL @ty_rref
+pfpd_ref_store:
 ST r1,r0,#W_FPTR_TYPE
 pfpd_type_done:
 LD r1,r0,#W_OUTER
@@ -38258,6 +38594,29 @@ LD r1,r0,#W_FPGLOBAL
 MOVI r2,2
 CMP r1,r2
 JMP[EQ] @pfpi_d
+LD r1,r0,#W_FPTR_TYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @pfpi_norm
+LD r1,r0,#W_FPSYM
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+LD r1,r0,#W_FPGLOBAL
+CMP r1,r0
+JMP[NE] @pfpi_ref_g
+MOVI r1,0
+JMP @pfpi_ref_addr
+pfpi_ref_g:
+MOVI r1,1
+pfpi_ref_addr:
+LD r3,r0,#W_FPTR_TYPE
+CALL @p_decl_store_addr
+LD r1,r0,#W_FPTR_TYPE
+ST r1,r0,#W_TY_ID
+CALL @p_ref_init_value
+JMP @pfpi_d
+pfpi_norm:
 LD r1,r0,#W_FPSYM
 CALL @sym_entry
 LD r1,r1,#SY_AUX
@@ -39164,6 +39523,13 @@ CALL @ty_base
 LD r2,r0,#W_LTYPE
 CMP r1,r2
 JMP[EQ] @ralc_no
+; structurally matching function-pointer chain types need no conversion
+CALL @ty_fp_chain_cmp
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @ralc_no
+LD r1,r0,#W_RLV_TGT
+CALL @ty_base
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
