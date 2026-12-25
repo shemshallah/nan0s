@@ -205,8 +205,7 @@ Proof.
         -- exact Hfit.
       * pose proof HspEq as HK. rewrite Hstk in HK.
         cbn [List.length Nat.mul Nat.add] in HK.
-        assert (Heq : sx_sp sx = sx_limit sx) by lia.
-        exfalso. exact (E Heq).
+        rewrite E in HK. lia.
     + assert (Hne : sx_sp sx <> sx_limit sx).
       { intro Heq. rewrite Heq, Nat.eqb_refl in E. discriminate E. }
       destruct (hw_stack st) as [|r rest] eqn:Hstk.
