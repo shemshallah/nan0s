@@ -167,6 +167,8 @@ MinskyNaN16LiteralX86RelocLayout.v
 MinskyNaN16LiteralX86RelocProgram.v
 MinskyNaN16LiteralX86RelocStep.v
 MinskyNaN16LiteralX86RelocRun.v
+MinskyNaN16LiteralX86RelocFixture.v
+MinskyNaN16LiteralX86RelocFixtureRun.v
 MinskyNaN16LiteralX86RelocRunDemo.v
 MinskyNaN16LiteralX86RelocProgramDemo.v
 MinskyNaN16LiteralX86RelocDemo.v

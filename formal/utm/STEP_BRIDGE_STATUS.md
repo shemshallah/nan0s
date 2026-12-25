@@ -2392,11 +2392,22 @@ frame; the canonical VM/address halting form is already unconditional.
   It also supplies a boolean side-condition checker
   (`x64_hwr_ok_bool`, sound by `x64_hwr_ok_bool_sound`) and the
   boolean-checked agreement corollary (`x64_hwr_run_agreement_bool`).
-  `MinskyNaN16LiteralX86RelocRunDemo.v` runs a concrete guest program
-  with CALL/RET, a countdown loop, RETP fall-through, PUTC output and
-  HALT through this coupled driver, verifies its side-condition checker,
-  and proves `hwr_demo_agreement` with the guest driver on halt, PC and
-  the two-character output `AA`.
+  `MinskyNaN16LiteralX86RelocFixture.v` supplies the LP-level boolean
+  side checker (`x64_hwr_lp_ok_check`), converts it to the coupled
+  hardware side condition under `Z64FullRep` and an offset-mapped ghost
+  stack (`x64_hwr_lp_ins_bool_sound`, `x64_hwr_step_stack`), and proves
+  `x64_hwr_ok_bool_of_lp_check`.
+  `MinskyNaN16LiteralX86RelocFixtureRun.v` checks that LP checker by
+  computation for the concrete 21,025-step `N = 256` fixture
+  (`fixture_hwr_lp_ok_check_true`, 12.6s VM reduction), derives
+  `fixture_hwr_ok_bool`, and proves `fixture_hwr_run_final`: the coupled
+  relocated hardware run agrees with the guest driver, halts at pc 28,
+  emits the `PASS` output and has hardware IP equal to block offset 28.
+  `MinskyNaN16LiteralX86RelocRunDemo.v` runs a smaller concrete guest
+  program with CALL/RET, a countdown loop, RETP fall-through, PUTC
+  output and HALT through this coupled driver, verifies its
+  side-condition checker, and proves `hwr_demo_agreement` with the guest
+  driver on halt, PC and the two-character output `AA`.
   `MinskyNaN16LiteralX86RelocProgramDemo.v` converts a concrete
   countdown guest program through `x64_reloc_program_bytes` and proves
   `hw_reloc_agreement` between the 12-step guest driver and 27-step pure
@@ -2485,13 +2496,19 @@ frame; the canonical VM/address halting form is already unconditional.
   directions, `MinskyNaN16LiteralX86RelocRun.v` couples the relocated
   stream lookup, CALL/PUTC hooks and hardware steps into a driver that
   provably agrees with the guest driver under explicit side conditions,
+  `MinskyNaN16LiteralX86RelocFixture.v` proves the LP-level side
+  checker implies the coupled hardware checker, and
+  `MinskyNaN16LiteralX86RelocFixtureRun.v` verifies the checker and the
+  full 21,025-step `N = 256` fixture run (`fixture_hwr_run_final`:
+  pc 28, halted, `PASS` output, hardware IP at block offset 28).
   `MinskyNaN16LiteralX86RelocRunDemo.v` exercises the coupled driver on
   a concrete call/loop/RETP/PUTC program with `hwr_demo_agreement`, and
   `MinskyNaN16LiteralX86RelocProgramDemo.v` verifies it end-to-end on a
-  concrete countdown program (`hw_reloc_agreement`).  Remaining Track
-  D/E work is connecting the full fixture guest control flow and output
-  blocks to this pure byte-linear control machine and further concrete
-  source classes with a head-window or small-window halting witness.
+  concrete countdown program (`hw_reloc_agreement`).  The full fixture
+  control flow and output blocks are now connected through the coupled
+  relocated hardware run (`fixture_hwr_run_final`).  Remaining Track
+  D/E work is further concrete source classes with a head-window or
+  small-window halting witness.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is

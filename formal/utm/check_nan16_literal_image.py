@@ -92,6 +92,8 @@ COQ_X86_RELOCLAYOUT = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocLayout.v"
 COQ_X86_RELOCPROG = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocProgram.v"
 COQ_X86_RELOCSTEP = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocStep.v"
 COQ_X86_RELOCRUN = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocRun.v"
+COQ_X86_RELOCFIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocFixture.v"
+COQ_X86_RELOCFIXTURERUN = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocFixtureRun.v"
 COQ_X86_RELOCRUNDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocRunDemo.v"
 COQ_X86_RELOCPROGDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocProgramDemo.v"
 COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
@@ -1557,6 +1559,41 @@ def main() -> int:
                 "Fixpoint x64_hwr_ok_bool",
                 "Lemma x64_hwr_ok_bool_sound",
                 "Theorem x64_hwr_run_agreement_bool",
+            )
+        ),
+    )
+    try:
+        x86_relocfixture_text = COQ_X86_RELOCFIXTURE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 relocation-fixture file present", False, str(exc))
+        x86_relocfixture_text = ""
+    checker.check(
+        "Coq x86 relocation-fixture declarations",
+        all(
+            marker in x86_relocfixture_text
+            for marker in (
+                "Definition x64_hwr_lp_ins_bool",
+                "Fixpoint x64_hwr_lp_ok_check",
+                "Lemma x64_hwr_lp_ins_bool_sound",
+                "Lemma x64_hwr_step_stack",
+                "Lemma x64_hwr_ok_bool_of_lp_check",
+            )
+        ),
+    )
+    try:
+        x86_relocfixturerun_text = COQ_X86_RELOCFIXTURERUN.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 relocation-fixture-run file present", False, str(exc))
+        x86_relocfixturerun_text = ""
+    checker.check(
+        "Coq x86 relocation-fixture-run declarations",
+        all(
+            marker in x86_relocfixturerun_text
+            for marker in (
+                "Definition fixture_hwr_init",
+                "Lemma fixture_hwr_lp_ok_check_true",
+                "Lemma fixture_hwr_ok_bool",
+                "Theorem fixture_hwr_run_final",
             )
         ),
     )
