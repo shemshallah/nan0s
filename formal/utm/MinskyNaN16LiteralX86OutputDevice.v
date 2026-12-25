@@ -128,7 +128,7 @@ Proof.
   unfold x64_device_apply, x64_device_write.
   cbn [dev_out].
   rewrite Hout. symmetry.
-  apply x64_hwr_step_out_putc; assumption.
+  apply (x64_hwr_step_out_putc prog bytes st d); assumption.
 Qed.
 
 Definition x64_device_step
