@@ -2995,9 +2995,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       x86-64; 12 negatives cover `!C000B` field mutation (arrow/deref/nested/
       postfix), const-dropping init/assign/arg/return/ptrptr, illegal deeper
       const addition and method/constructor argument const drops; limits:
-      explicit `static_cast`/`reinterpret_cast` share the explicit-cast
-      bypass, implicit operator receiver constness remains and
-      member-function-pointer const qualification landed in the next item;
+      explicit cast const enforcement and member-function-pointer const
+      qualification followed; implicit operator receiver constness remains;
       gated by `ncc_cpp_constenforce_gate` (native x86-64 positive + 12
       negatives).
 - [x] C++ member-function-pointer const qualification: trailing `const` on
@@ -3015,10 +3014,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       deref receivers, overloaded mfp params, virtual const/nonconst mfp
       dispatch, host clang++ parity and native x86-64; 12 negatives cover
       `!C0048` receiver/overload constness and `!C000B` mfp const conversion
-      mismatches; limits: explicit static_cast/C-style casts on existing mfp
-      values share the explicit-cast bypass and implicit operator receiver
-      constness remains; gated by `ncc_cpp_mfpconst_gate` (native x86-64
-      positive + 12 negatives).
+      mismatches; limits: `const_cast` on an mfp value remains accepted and
+      implicit operator receiver constness remains; gated by
+      `ncc_cpp_mfpconst_gate` (native x86-64 positive + 12 negatives).
+- [x] C++ explicit cast const-qualification enforcement: `W_CAST_KIND` tracks
+      C-style/static/reinterpret/const/dynamic casts and nested casts
+      save/restore target type and kind; `px_cast_stack` enforces
+      `ptr_const_check` for implicit/static/reinterpret/dynamic casts while
+      C-style/const_cast may add/remove const (`reinterpret_cast` may change
+      mfp constness, `static_cast` rejects both mfp const directions);
+      `ref_cast_const_check` rejects non-const reference binding to const
+      lvalues for strict casts, `emit_ref_cast_result`/dynamic reference paths
+      update `W_LCONST` from the target referent, and dynamic pointer casts
+      enforce `ptr_const_check`; positive covers const addition/removal across
+      pointers, references, mfp and dynamic casts plus nested casts, host
+      clang++ parity and native x86-64; 13 negatives cover `!C000B` const drops,
+      illegal deeper addition, reference const drops, static mfp mismatches,
+      const reference cast mutation and nested static drops; limits:
+      `const_cast` on an mfp value remains accepted and implicit operator
+      receiver constness remains; gated by `ncc_cpp_castconst_gate` (native
+      x86-64 positive + 13 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

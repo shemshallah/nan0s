@@ -1631,11 +1631,9 @@ order for the rest of the P1 C++17 track.
   `!C000B` const field mutation via arrow/deref/nested/postfix increment,
   const-dropping pointer initialization/assignment/argument/return/
   pointer-to-pointer, illegal deeper const addition on pointer-to-pointer,
-  and method/constructor argument const drops.  Limits: explicit
-  `static_cast`/`reinterpret_cast` share the same explicit-cast flag as
-  `const_cast` and are not yet rejected for dropping const; implicit
-  operator-expression receiver constness remains; member-function-pointer
-  const qualification landed in the next slice.
+  and method/constructor argument const drops.  Limits: implicit
+  operator-expression receiver constness remains; explicit cast const
+  enforcement and member-function-pointer const qualification followed.
 
 - **Member-function-pointer const qualification**
   (`tools/ncc_cpp_mfpconst_gate.sh`): trailing `const` on
@@ -1660,10 +1658,36 @@ order for the rest of the P1 C++17 track.
   clang++ parity and native x86-64.  Negatives cover `!C0048` non-const mfp
   on const receivers and mismatched const overload addresses, plus `!C000B`
   implicit mfp const mismatches (drop/add const in init/assignment/argument/
-  return and const target from a non-const cast result).  Limits: explicit
-  `static_cast`/C-style casts on existing mfp values share the explicit-cast
-  bypass for const mismatches; implicit operator-expression receiver
-  constness remains.
+  return and const target from a non-const cast result).  Limits: `const_cast`
+  on a member-function-pointer value remains accepted (host rejects it);
+  implicit operator-expression receiver constness remains.
+
+- **Explicit cast const-qualification enforcement**
+  (`tools/ncc_cpp_castconst_gate.sh`): `W_CAST_KIND` records the explicit cast
+  form (1 C-style, 2 `static_cast`, 3 `reinterpret_cast`, 4 `const_cast`,
+  5 `dynamic_cast`) and `pu_cpp_cast`/`pu_dynamic_cast` save/restore the
+  target type and cast kind across nested operand casts.  `px_cast_stack`
+  enforces `ptr_const_check` for implicit conversions and
+  `static_cast`/`reinterpret_cast`/`dynamic_cast` while C-style casts and
+  `const_cast` may add or remove const; `reinterpret_cast` may change
+  member-function-pointer constness like the host compiler while
+  `static_cast` rejects both mfp const directions.  `ref_cast_const_check`
+  rejects `static_cast`/`reinterpret_cast`/`dynamic_cast` binding a non-const
+  reference to a const lvalue; `emit_ref_cast_result` and the dynamic
+  reference path update `W_LCONST` from the target referent so `const_cast`/
+  C-style reference results regain mutation while const reference results
+  stay read-only.  `dynamic_cast` pointer paths enforce `ptr_const_check`
+  before the runtime hierarchy check.  Positive coverage includes
+  `static_cast`/`reinterpret_cast` const addition, `const_cast`/C-style
+  pointer and reference const removal with mutation, `static_cast` const
+  reference, `reinterpret_cast`/C-style mfp const changes, `dynamic_cast`
+  const pointer/reference, nested casts, clang++ parity and native x86-64.
+  Negatives cover `!C000B` `static_cast`/`reinterpret_cast`/`dynamic_cast`
+  const drops and illegal deeper const addition, reference const drops,
+  `static_cast` mfp const mismatches, const reference cast mutation, and
+  nested `static_cast` const drops.  Limits: `const_cast` on a
+  member-function-pointer value remains accepted; implicit operator-expression
+  receiver constness remains.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

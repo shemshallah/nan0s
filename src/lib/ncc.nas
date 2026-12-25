@@ -1458,6 +1458,7 @@
 .equ W_FS_CA         0xF0F7B  ; function signature compare const A
 .equ W_FS_CB         0xF0F7C  ; function signature compare const B
 .equ W_MSG_FC        0xF0F7D  ; method signature matcher expected const flag
+.equ W_CAST_KIND     0xF0F7E  ; explicit cast kind: 0 implicit,1 C-style,2 static,3 reinterpret,4 const_cast,5 dynamic
 .equ W_SD_CLS        0xF0F60  ; synthetic dtor class type
 .equ W_SD_LEN        0xF0F61  ; synthetic dtor mangled length
 .equ W_SD_SYM        0xF0F62  ; synthetic dtor symbol
@@ -2794,6 +2795,7 @@ ST r0,r0,#W_VCLS_N
 ST r0,r0,#W_VIRT_DECL
 ST r0,r0,#W_DECL_EXPLICIT
 ST r0,r0,#W_CONV_EXPLICIT
+ST r0,r0,#W_CAST_KIND
 ST r0,r0,#W_CTOR_IMPLICIT
 ST r0,r0,#W_ALLOW_ABSTRACT
 ST r0,r0,#W_MSG_SKIPRET
@@ -14941,9 +14943,34 @@ LD r2,r0,#W_ETYPE
 CALL @ptr_const_check
 CMP r1,r0
 JMP[NE] @pxc_const_ok
+; implicit conversions and static/reinterpret/dynamic casts enforce const
+; rules; C-style casts and const_cast may add or remove const.  reinterpret_cast
+; may change member-function-pointer constness like the host C++ compiler.
 LD r1,r0,#W_CONV_EXPLICIT
 CMP r1,r0
+JMP[EQ] @pxc_const_strict
+LD r1,r0,#W_CAST_KIND
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pxc_const_strict
+MOVI r2,5
+CMP r1,r2
+JMP[EQ] @pxc_const_strict
+MOVI r2,3
+CMP r1,r2
 JMP[NE] @pxc_const_ok
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[NE] @pxc_const_strict
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[NE] @pxc_const_strict
+JMP @pxc_const_ok
+pxc_const_strict:
 ; during a tentative free-call parse the selected overload may change after
 ; argument typing; defer the diagnostic until no overload switch occurs
 LD r1,r0,#W_CALL_DEPTH
@@ -16966,6 +16993,42 @@ LD r2,r3,2
 ST r2,r0,#W_CPLX_LOCAL
 RET
 
+; ref_cast_const_check: strict explicit casts (static_cast/reinterpret_cast/
+; dynamic_cast) cannot bind a non-const reference to a const lvalue.
+ref_cast_const_check:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_CASTTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @rccc_ok
+LD r1,r0,#W_CASTTYPE
+CALL @ty_is_cref
+CMP r1,r0
+JMP[NE] @rccc_ok
+LD r1,r0,#W_LCONST
+CMP r1,r0
+JMP[EQ] @rccc_ok
+LD r1,r0,#W_CAST_KIND
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @rccc_bad
+MOVI r2,3
+CMP r1,r2
+JMP[EQ] @rccc_bad
+MOVI r2,5
+CMP r1,r2
+JMP[EQ] @rccc_bad
+JMP @rccc_ok
+rccc_bad:
+MOVI r1,11
+CALL @p_err
+rccc_ok:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; emit_ref_cast_result: W_CASTTYPE is a TY_REF target and an lvalue operand
 ; address is on the eval stack.  Normalizes to an address pair, checks base
 ; conversion access/offset, and exposes the result as an lvalue/reference
@@ -17002,6 +17065,14 @@ ST r1,r0,#W_ETYPE
 MOVI r1,2
 ST r1,r0,#W_LVAL
 ST r0,r0,#W_LBIT
+; explicit reference casts update lvalue constness from the target referent
+LD r1,r0,#W_CAST_KIND
+CMP r1,r0
+JMP[EQ] @erc_const_done
+LD r1,r0,#W_CASTTYPE
+CALL @ty_is_cref
+ST r1,r0,#W_LCONST
+erc_const_done:
 LD r1,r0,#W_CASTTYPE
 CALL @ty_is_rref
 ST r1,r0,#W_RVAL
@@ -17068,13 +17139,19 @@ ST r1,r0,#W_CONV_EXPLICIT
 SUB r14,r14,r13
 LD r1,r14,0
 ST r1,r0,#W_CASTTYPE
+MOVI r1,1
+ST r1,r0,#W_CAST_KIND
 CALL @emit_ref_cast_result
+ST r0,r0,#W_CAST_KIND
 JMP @pp_done
 pp_cast_norm:
 MOVI r1,1
 ST r1,r0,#W_CONV_EXPLICIT
+MOVI r1,1
+ST r1,r0,#W_CAST_KIND
 LD r1,r0,#W_CASTTYPE
 CALL @px_cast_stack
+ST r0,r0,#W_CAST_KIND
 SUB r14,r14,r13
 LD r1,r14,0
 ST r1,r0,#W_CONV_EXPLICIT
@@ -28838,12 +28915,23 @@ JMP @p_err
 ; static_cast<T>(e) / reinterpret_cast / const_cast: lower to the existing
 ; C cast machinery.  dynamic_cast<T*>(e) has its own runtime hierarchy check.
 pu_dynamic_cast:
+; save outer cast kind and mark this cast as dynamic_cast (5)
+LD r1,r0,#W_CAST_KIND
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,5
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CAST_KIND
 CALL @p_adv
 MOVI r1,#P_LT
 MOVI r2,9
 CALL @p_expect_p
 CALL @p_cast_type
 ST r1,r0,#W_CASTTYPE
+LD r1,r0,#W_CASTTYPE
+ST r1,r14,0
+ADD r14,r14,r13
 MOVI r1,#P_GT
 MOVI r2,10
 CALL @p_expect_p
@@ -28858,6 +28946,13 @@ CALL @p_emit_rv
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+; restore target type and current cast kind after nested operand casts
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_CASTTYPE
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_CAST_KIND
 ; reference-to-polymorphic-class runtime cast
 LD r1,r0,#W_CASTTYPE
 CALL @ty_kind
@@ -28893,10 +28988,18 @@ CMP r1,r0
 JMP[EQ] @pdc_fallback
 LD r2,r1,1
 ST r2,r0,#W_DYN_VOFF
-; check base conversion access for static upcast forms
+; check base conversion access and pointer const rules for static upcasts
 LD r1,r0,#W_CASTTYPE
 LD r2,r0,#W_ETYPE
 CALL @base_conv_check
+LD r1,r0,#W_CASTTYPE
+LD r2,r0,#W_ETYPE
+CALL @ptr_const_check
+CMP r1,r0
+JMP[NE] @pdc_ptr_const_ok
+MOVI r1,11
+CALL @p_err
+pdc_ptr_const_ok:
 LA r1,#I_DYNCAST
 LD r2,r0,#W_DYN_TID
 LD r3,r0,#W_DYN_VOFF
@@ -28929,6 +29032,7 @@ CMP r1,r0
 JMP[EQ] @pdc_fallback
 LD r2,r1,1
 ST r2,r0,#W_DYN_VOFF
+CALL @ref_cast_const_check
 LD r1,r0,#W_CASTTYPE
 LD r2,r0,#W_ETYPE
 CALL @base_conv_check
@@ -28955,12 +29059,24 @@ ST r1,r0,#W_ETYPE
 MOVI r1,2
 ST r1,r0,#W_LVAL
 ST r0,r0,#W_LBIT
+; explicit reference cast result constness comes from the target referent
+LD r1,r0,#W_CASTTYPE
+CALL @ty_is_cref
+ST r1,r0,#W_LCONST
+; restore outer cast kind before continuing postfix parsing
+ADDI r14,r14,-3
+LD r1,r14,0
+ST r1,r0,#W_CAST_KIND
 CALL @p_postfix_loop
 JMP @pu_done
 pdc_fallback:
 LD r1,r0,#W_CASTTYPE
 CALL @px_cast_stack
 pdc_done:
+; restore outer cast kind
+ADDI r14,r14,-3
+LD r1,r14,0
+ST r1,r0,#W_CAST_KIND
 LD r1,r0,#W_CASTTYPE
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
@@ -28969,12 +29085,38 @@ JMP @pu_done
 ; static_cast<T>(e) / reinterpret_cast / const_cast: type is parsed inside
 ; angle brackets.
 pu_cpp_cast:
+; select cast kind before consuming the keyword, saving the outer kind and
+; this cast's kind on the parser stack across nested casts in the operand
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_STATIC_CAST
+CMP r1,r2
+JMP[EQ] @puc_kind_static
+MOVI r2,#KW_REINTERPRET_CAST
+CMP r1,r2
+JMP[EQ] @puc_kind_reinterp
+MOVI r1,4
+JMP @puc_kind_set
+puc_kind_static:
+MOVI r1,2
+JMP @puc_kind_set
+puc_kind_reinterp:
+MOVI r1,3
+puc_kind_set:
+LD r2,r0,#W_CAST_KIND
+ST r2,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_CAST_KIND
 CALL @p_adv
 MOVI r1,#P_LT
 MOVI r2,9
 CALL @p_expect_p
 CALL @p_cast_type
 ST r1,r0,#W_CASTTYPE
+LD r1,r0,#W_CASTTYPE
+ST r1,r14,0
+ADD r14,r14,r13
 MOVI r1,#P_GT
 MOVI r2,10
 CALL @p_expect_p
@@ -28995,12 +29137,23 @@ puc_cast_keep_lv:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+; restore target type and this cast's kind after nested operand casts
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_CASTTYPE
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_CAST_KIND
 LD r1,r0,#W_CASTTYPE
 CALL @ty_kind
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[NE] @puc_cast_norm
+CALL @ref_cast_const_check
 CALL @emit_ref_cast_result
+ADDI r14,r14,-3
+LD r1,r14,0
+ST r1,r0,#W_CAST_KIND
 CALL @p_postfix_loop
 JMP @pu_done
 puc_cast_norm:
@@ -29014,6 +29167,9 @@ CALL @px_cast_stack
 SUB r14,r14,r13
 LD r1,r14,0
 ST r1,r0,#W_CONV_EXPLICIT
+ADDI r14,r14,-3
+LD r1,r14,0
+ST r1,r0,#W_CAST_KIND
 LD r1,r0,#W_CASTTYPE
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
