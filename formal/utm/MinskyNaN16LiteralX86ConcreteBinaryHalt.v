@@ -109,7 +109,7 @@ Proof.
   assert (Hsum22 : tape_lo + 2 ^ 20 + 2 ^ 20 + 2 <= 2 ^ 22) by lia.
   assert (H2232 : 2 ^ 22 <= 2 ^ 32).
   { apply Nat.pow_le_mono_r; lia. }
-  exact (Nat.le_trans Hsum22 H2232).
+  eapply Nat.le_trans; [exact Hsum22 | exact H2232].
 Qed.
 
 Theorem x86_binary_halt_of_native_halt_20N :
@@ -134,7 +134,7 @@ Proof.
   assert (Hsum32 : tape_lo + Kw + m + 2 <= 2 ^ 32).
   { assert (Hle : tape_lo + Kw + m + 2 <=
         tape_lo + 2 ^ 20 + 2 ^ 20 + 2) by lia.
-    exact (Nat.le_trans Hle tape_twice20_bound). }
+    exact (Nat.le_trans _ _ _ Hle tape_twice20_bound). }
   assert (HcfgNotHalt :
       c_halted (lic_native_init rows c Kw) = false).
   { unfold lic_native_init. rewrite Hhalt0.
