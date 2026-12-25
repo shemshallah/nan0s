@@ -308,9 +308,9 @@ Theorem x64_ref_data_step_rel :
 Proof.
   intros i h r Hok Hrel.
   destruct Hrel as [Hip Hhalt Heax Hecx Hrcw Hmem Hzf Hcf Hstk].
-  cbn [x64_ref_eax x64_ref_ecx] in Heax.
-  cbn [x64_ref_eax x64_ref_ecx] in Hecx.
-  cbn [x64_ref_eax x64_ref_ecx] in Hrcw.
+  unfold x64_ref_eax in Heax.
+  unfold x64_ref_ecx in Hecx.
+  unfold x64_ref_ecx in Hrcw.
   destruct i; cbn [x64_ref_data_instr_ok] in Hok; try contradiction;
     cbn [x64_hw_step_instr x64_ref_nonctl_step x64_ref_data_effect
          ref_eff_mem ref_eff_rax ref_eff_rcx ref_eff_alu ref_eff_flags
