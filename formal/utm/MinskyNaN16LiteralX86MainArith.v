@@ -121,7 +121,7 @@ Proof.
   apply Nat.lt_le_trans with (m := 2 ^ 13).
   - assert (Hk' : k + 1 <= 73) by lia.
     assert (Hle : 4224 + k + 1 <= 4224 + 73).
-    { rewrite Nat.add_assoc. apply Nat.add_le_mono.
+    { rewrite <- Nat.add_assoc. apply Nat.add_le_mono.
       - apply Nat.le_refl.
       - exact Hk'. }
     assert (Hground : 4224 + 73 < 2 ^ 13).
@@ -137,7 +137,7 @@ Proof.
   apply Nat.lt_le_trans with (m := 2 ^ 13).
   - assert (Hk' : k + 1 <= 73) by lia.
     assert (Hle : 1576 + k + 1 <= 1576 + 73).
-    { rewrite Nat.add_assoc. apply Nat.add_le_mono.
+    { rewrite <- Nat.add_assoc. apply Nat.add_le_mono.
       - apply Nat.le_refl.
       - exact Hk'. }
     assert (Hground : 1576 + 73 < 2 ^ 13).
