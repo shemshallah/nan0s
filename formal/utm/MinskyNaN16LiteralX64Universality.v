@@ -50,7 +50,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
 
 Open Scope nat_scope.
 
-Opaque lp_run lp_runN x64_driver_run x64_full_state_of_lp.
+Opaque lp_run lp_runN x64_driver_run x64_full_state_of_lp x64_lim32.
 
 (** ** Exact extra-bound checker *)
 
