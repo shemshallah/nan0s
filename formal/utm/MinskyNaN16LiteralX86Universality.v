@@ -137,7 +137,9 @@ Proof.
       [apply Nat.ltb_lt; vm_compute; reflexivity |
        apply Nat.pow_le_mono_r; lia]. }
   assert (Hmlt : S 527 < 2 ^ 32).
-  { apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
+  { apply Nat.lt_le_trans with (m := 2 ^ 10);
+      [apply Nat.ltb_lt; vm_compute; reflexivity |
+       apply Nat.pow_le_mono_r; lia]. }
   destruct (embed_x86_halt_cell_of_head_boundsN 512 always_right_rows
     lic_always_right_start 128 527
     Htn eq_refl always_right_cfg_halted_527
