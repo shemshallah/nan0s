@@ -1445,6 +1445,19 @@
 .equ W_MSA_CA        0xF0F56  ; signature compare A return referent class
 .equ W_MSA_CB        0xF0F57  ; signature compare B return referent class
 .equ W_MSA_R         0xF0F58  ; signature compare params-only result
+.equ W_MF_CONST      0xF0F59  ; ty_func_from_method saved method const flag
+.equ W_FP_CONST      0xF0F5A  ; function-pointer declarator trailing const flag
+.equ W_CT_CONST      0xF0F5B  ; cast type-id trailing const flag
+.equ W_MP_OBJCONST   0xF0F5C  ; member-pointer operator receiver const flag
+.equ W_FS_A          0xF0F5D  ; function signature compare A
+.equ W_FS_B          0xF0F5E  ; function signature compare B
+.equ W_FS_I          0xF0F5F  ; function signature compare param index
+.equ W_FS_N          0xF0F78  ; function signature compare param count
+.equ W_FS_PA         0xF0F79  ; function signature compare temp A
+.equ W_FS_PB         0xF0F7A  ; function signature compare temp B
+.equ W_FS_CA         0xF0F7B  ; function signature compare const A
+.equ W_FS_CB         0xF0F7C  ; function signature compare const B
+.equ W_MSG_FC        0xF0F7D  ; method signature matcher expected const flag
 .equ W_SD_CLS        0xF0F60  ; synthetic dtor class type
 .equ W_SD_LEN        0xF0F61  ; synthetic dtor mangled length
 .equ W_SD_SYM        0xF0F62  ; synthetic dtor symbol
@@ -3495,6 +3508,33 @@ ADD r14,r14,r13
 MOVI r3,1
 ST r3,r14,0
 ADD r14,r14,r13
+; member-function-pointer conversions require matching const qualification
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[NE] @pcl_ptr_start
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[NE] @pcl_ptr_start
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_count
+CALL @ty_func_is_const
+ST r1,r0,#W_TY_TMP
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_count
+CALL @ty_func_is_const
+LD r2,r0,#W_TY_TMP
+CMP r1,r2
+JMP[NE] @pcl_no
+JMP @pcl_yes
+pcl_ptr_start:
 pcl_l:
 ADDI r3,r14,-4
 LD r1,r3,0
@@ -3953,6 +3993,11 @@ ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_MF_SYM
 CALL @sym_entry
+; remember const qualification before checking staticness
+LD r2,r1,#SY_USED
+LA r3,0x01000000
+BOOL.8 r2,r2,r3
+ST r2,r0,#W_MF_CONST
 LD r2,r1,#SY_USED
 LA r3,0x40000000
 BOOL.8 r2,r2,r3
@@ -3965,6 +4010,7 @@ MOVI r2,1
 ST r2,r0,#W_MFT_BASE
 JMP @tffm_ready
 tffm_static:
+ST r0,r0,#W_MF_CONST
 LD r2,r1,#SY_NP
 ST r2,r0,#W_MF_N
 ST r0,r0,#W_MFT_BASE
@@ -4001,6 +4047,14 @@ ST r1,r0,#W_MF_FTYPE
 LA r2,#NCC_MFARGS
 LD r3,r0,#W_MF_N
 CALL @ty_func_set_params
+LD r1,r0,#W_MF_CONST
+CMP r1,r0
+JMP[EQ] @tffm_noconst
+LD r1,r0,#W_MF_FTYPE
+MOVI r2,1
+CALL @ty_func_set_const
+ST r1,r0,#W_MF_FTYPE
+tffm_noconst:
 LD r1,r0,#W_MF_FTYPE
 SUB r14,r14,r13
 LD r15,r14,0
@@ -4110,6 +4164,20 @@ ADD r14,r14,r13
 ST r2,r0,#W_MSG_FT
 CALL @sym_entry
 ST r1,r0,#W_MSG_ENT
+; const qualification must match expected function type
+LD r1,r0,#W_MSG_FT
+CALL @ty_func_is_const
+ST r1,r0,#W_MSG_FC
+LD r2,r0,#W_MSG_ENT
+LD r2,r2,#SY_USED
+LA r3,0x01000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+MOVI r3,0
+MOVI[NE] r3,1
+LD r4,r0,#W_MSG_FC
+CMP r3,r4
+JMP[NE] @msg_fail
 ; return type match (unless caller is checking covariant returns separately)
 LD r2,r0,#W_MSG_SKIPRET
 CMP r2,r0
@@ -5214,6 +5282,148 @@ LA r4,#NCC_TYPEB
 ADD r1,r1,r4
 ST r2,r1,#TY_MEM
 ST r3,r1,#TY_NMEM
+RET
+
+; ty_func_is_const: r1=function type -> r1=1 when const-qualified
+; TY_SIGN bit 1 on TY_FUNC marks a const member-function type.
+ty_func_is_const:
+SHL r1,r1,3
+LA r2,#NCC_TYPEB
+ADD r1,r1,r2
+LD r1,r1,#TY_SIGN
+MOVI r2,1
+BOOL.8 r1,r1,r2
+RET
+
+; ty_func_set_const: r1=function type, r2=flag -> r1=function type
+ty_func_set_const:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+SHL r1,r1,3
+LA r4,#NCC_TYPEB
+ADD r1,r1,r4
+LD r4,r1,#TY_SIGN
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @tfsc_clr
+LA r5,1
+BOOL.14 r4,r4,r5
+JMP @tfsc_st
+tfsc_clr:
+LA r5,0xFFFFFFFE
+BOOL.8 r4,r4,r5
+tfsc_st:
+ST r4,r1,#TY_SIGN
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_func_same: r1=funcA r2=funcB -> 1 when structurally identical
+; (return, parameter count/types and const qualification).
+ty_func_same:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_FS_A
+ST r2,r0,#W_FS_B
+LD r1,r0,#W_FS_A
+CALL @ty_func_is_const
+ST r1,r0,#W_FS_CA
+LD r1,r0,#W_FS_B
+CALL @ty_func_is_const
+LD r2,r0,#W_FS_CA
+CMP r1,r2
+JMP[NE] @tfs_no
+LD r1,r0,#W_FS_A
+CALL @ty_base
+ST r1,r0,#W_FS_CA
+LD r1,r0,#W_FS_B
+CALL @ty_base
+LD r2,r0,#W_FS_CA
+CMP r1,r2
+JMP[NE] @tfs_no
+LD r1,r0,#W_FS_A
+CALL @ty_count
+ST r1,r0,#W_FS_N
+LD r1,r0,#W_FS_B
+CALL @ty_count
+LD r2,r0,#W_FS_N
+CMP r1,r2
+JMP[NE] @tfs_no
+LD r1,r0,#W_FS_A
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_FS_PA
+LD r1,r0,#W_FS_B
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ST r2,r0,#W_FS_PB
+ST r0,r0,#W_FS_I
+tfs_l:
+LD r1,r0,#W_FS_I
+LD r2,r0,#W_FS_N
+CMP r1,r2
+JMP[GE] @tfs_yes
+LD r2,r0,#W_FS_PA
+ADD r2,r2,r1
+LD r3,r2,0
+LD r2,r0,#W_FS_PB
+ADD r2,r2,r1
+LD r4,r2,0
+CMP r3,r4
+JMP[NE] @tfs_no
+LD r1,r0,#W_FS_I
+ADD r1,r1,r13
+ST r1,r0,#W_FS_I
+JMP @tfs_l
+tfs_yes:
+MOVI r1,1
+JMP @tfs_d
+tfs_no:
+MOVI r1,0
+tfs_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_mfunc_same: r1=mfuncA r2=mfuncB -> 1 when class and function type match
+ty_mfunc_same:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_FS_A
+ST r2,r0,#W_FS_B
+LD r1,r0,#W_FS_A
+CALL @ty_base
+ST r1,r0,#W_FS_PA
+LD r1,r0,#W_FS_B
+CALL @ty_base
+LD r2,r0,#W_FS_PA
+CMP r1,r2
+JMP[NE] @tmsf_no
+LD r1,r0,#W_FS_A
+CALL @ty_count
+ST r1,r0,#W_FS_PA
+LD r1,r0,#W_FS_B
+CALL @ty_count
+ST r1,r0,#W_FS_PB
+LD r1,r0,#W_FS_PA
+LD r2,r0,#W_FS_PB
+CALL @ty_func_same
+JMP @tmsf_d
+tmsf_no:
+MOVI r1,0
+tmsf_d:
+SUB r14,r14,r13
+LD r15,r14,0
 RET
 
 ; ty_struct: r1=5 struct / 6 union -> new type id
@@ -17609,6 +17819,8 @@ LD r1,r0,#W_TA
 ST r1,r0,#W_MP_AW
 LD r1,r0,#W_LTYPE
 ST r1,r0,#W_MP_OBJTY
+LD r1,r0,#W_LCONST
+ST r1,r0,#W_MP_OBJCONST
 CALL @p_unary
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
@@ -17672,6 +17884,9 @@ JMP @pxf_loop
 pxf_dot_mfunc:
 LD r1,r0,#W_ETYPE
 ST r1,r0,#W_MF_MTYPE
+LD r1,r0,#W_ETYPE
+LD r2,r0,#W_MP_OBJCONST
+CALL @mfunc_receiver_check
 LD r1,r0,#W_MP_AW
 MOVI r2,1
 CMP r1,r2
@@ -17920,6 +18135,8 @@ MOVI r2,#P_STAR
 CMP r1,r2
 JMP[NE] @pxf_arrow_meth
 CALL @p_adv
+LD r1,r0,#W_MT_RCCONST
+ST r1,r0,#W_MP_OBJCONST
 CALL @p_unary
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
@@ -17966,6 +18183,9 @@ JMP @pxf_loop
 pxf_arrow_mfunc:
 LD r1,r0,#W_ETYPE
 ST r1,r0,#W_MF_MTYPE
+LD r1,r0,#W_ETYPE
+LD r2,r0,#W_MP_OBJCONST
+CALL @mfunc_receiver_check
 CALL @emit_mfunc_reorder_far
 CALL @emit_mfunc_obj_adjust
 LD r1,r0,#W_MF_MTYPE
@@ -19430,6 +19650,27 @@ ST r0,r0,#W_TMS_REFQ
 CMP r1,r2
 JMP[EQ] @tms_exact
 tms_notexact:
+; member-function-pointer signatures: exact structural match ranks exact,
+; mismatched constness or signature is not viable
+LD r1,r0,#W_CTL_ARG
+CALL @ty_kind
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[NE] @tms_mf_done
+LD r1,r0,#W_CTL_PAR
+CALL @ty_kind
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[NE] @tms_mf_done
+LD r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_PAR
+CALL @ty_mfunc_same
+CMP r1,r0
+JMP[EQ] @tms_mf_fail
+JMP @tms_exact_score
+tms_mf_fail:
+JMP @tms_fail
+tms_mf_done:
 LD r1,r0,#W_CTL_PAR
 CALL @ty_kind
 MOVI r2,#TY_REF
@@ -36651,6 +36892,18 @@ pct_params_done:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+ST r0,r0,#W_CT_CONST
+LD r1,r0,#W_CT_MF
+CMP r1,r0
+JMP[EQ] @pct_after_const
+MOVI r1,#KW_CONST
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pct_after_const
+MOVI r1,1
+ST r1,r0,#W_CT_CONST
+CALL @p_adv
+pct_after_const:
 LD r1,r0,#W_CT_RET
 LD r2,r0,#W_CT_NP
 CALL @ty_func
@@ -36659,6 +36912,14 @@ LD r1,r0,#W_CT_FT
 LD r2,r0,#W_CT_START
 LD r3,r0,#W_CT_NP
 CALL @ty_func_set_params
+LD r1,r0,#W_CT_CONST
+CMP r1,r0
+JMP[EQ] @pct_no_const
+LD r1,r0,#W_CT_FT
+MOVI r2,1
+CALL @ty_func_set_const
+ST r1,r0,#W_CT_FT
+pct_no_const:
 LD r1,r0,#W_CT_MF
 CMP r1,r0
 JMP[NE] @pct_member
@@ -36818,6 +37079,18 @@ pfpd_params_done:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+ST r0,r0,#W_FP_CONST
+LD r1,r0,#W_MF_FLAG
+CMP r1,r0
+JMP[EQ] @pfpd_after_const
+MOVI r1,#KW_CONST
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfpd_after_const
+MOVI r1,1
+ST r1,r0,#W_FP_CONST
+CALL @p_adv
+pfpd_after_const:
 LD r1,r0,#W_FPRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
@@ -36825,6 +37098,14 @@ ST r1,r0,#W_TY_TMP
 LD r2,r0,#W_FPSTART
 LD r3,r0,#W_FPNP
 CALL @ty_func_set_params
+LD r1,r0,#W_FP_CONST
+CMP r1,r0
+JMP[EQ] @pfpd_no_const
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_const
+ST r1,r0,#W_TY_TMP
+pfpd_no_const:
 LD r1,r0,#W_MF_FLAG
 CMP r1,r0
 JMP[EQ] @pfpd_make_ptr
@@ -44818,6 +45099,24 @@ CMPS r1,r0
 JMP[LT] @emta_d
 CALL @emit_pair_add_offset
 emta_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mfunc_receiver_check: r1=mfunc type, r2=receiver const flag -> reports
+; !C0048 when a non-const member-function pointer is bound to a const receiver.
+mfunc_receiver_check:
+ST r15,r14,0
+ADD r14,r14,r13
+CMP r2,r0
+JMP[EQ] @mrc_ok
+CALL @ty_count
+CALL @ty_func_is_const
+CMP r1,r0
+JMP[NE] @mrc_ok
+MOVI r1,72
+CALL @p_err
+mrc_ok:
 SUB r14,r14,r13
 LD r15,r14,0
 RET

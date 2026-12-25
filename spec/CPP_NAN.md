@@ -1601,9 +1601,9 @@ order for the rest of the P1 C++17 track.
   non-const methods reached through const pointer arrow/dereference/
   parameter/pointer-to-pointer/explicit member operator calls, and `!C0058`
   private const methods through a const pointer.  Limits: implicit
-  operator-expression receiver constness and member-function-pointer const
-  qualification remain; pointer conversion and member mutation const
-  enforcement landed in the next slice.
+  operator-expression receiver constness remains; pointer conversion and
+  member mutation const enforcement landed in the next slice, and
+  member-function-pointer const qualification followed.
 
 - **Const pointer conversions and member mutation enforcement**
   (`tools/ncc_cpp_constenforce_gate.sh`): `ptr_const_check` walks target/
@@ -1634,8 +1634,36 @@ order for the rest of the P1 C++17 track.
   and method/constructor argument const drops.  Limits: explicit
   `static_cast`/`reinterpret_cast` share the same explicit-cast flag as
   `const_cast` and are not yet rejected for dropping const; implicit
-  operator-expression receiver constness and member-function-pointer const
-  qualification remain.
+  operator-expression receiver constness remains; member-function-pointer
+  const qualification landed in the next slice.
+
+- **Member-function-pointer const qualification**
+  (`tools/ncc_cpp_mfpconst_gate.sh`): trailing `const` on
+  member-function-pointer declarators and abstract type-ids
+  (`int (C::*p)() const`, `static_cast<int (C::*)() const>(...)`, C-style
+  casts and typedefs) is parsed by `p_funcptr_decl`/`p_cast_type` and
+  recorded as TY_FUNC TY_SIGN bit 1 (`ty_func_is_const`/
+  `ty_func_set_const`).  `ty_func_from_method` preserves a method's
+  `SY_USED` const bit on its function type, `method_sig_match` requires the
+  expected function type's constness to match the candidate method, and
+  `ty_func_same`/`ty_mfunc_same` provide structural exact matching for
+  member-function-pointer arguments in `ty_match_score`, so overloaded
+  methods and mfp parameters select the matching const overload.  Implicit
+  mfp conversions require matching constness in either direction (`!C000B`),
+  with tentative free-call deferral via `NCC_PTRERR`; `mfunc_receiver_check`
+  rejects binding a non-const mfp to a const receiver through `.*`/`->*`
+  with `!C0048` while const mfps bind to const and non-const receivers.
+  Positive coverage includes const/nonconst overload selection,
+  local/global/typedef/parameter/return declarations, `static_cast` and
+  C-style type-ids, const receivers via object/reference/pointer/dereference,
+  overloaded mfp parameter selection, virtual const/nonconst mfp dispatch,
+  clang++ parity and native x86-64.  Negatives cover `!C0048` non-const mfp
+  on const receivers and mismatched const overload addresses, plus `!C000B`
+  implicit mfp const mismatches (drop/add const in init/assignment/argument/
+  return and const target from a non-const cast result).  Limits: explicit
+  `static_cast`/C-style casts on existing mfp values share the explicit-cast
+  bypass for const mismatches; implicit operator-expression receiver
+  constness remains.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

@@ -1,0 +1,11 @@
+.org 0
+JMP @main
+.include "../lib/ncc.nas"
+main:
+MOVI r13,1
+LA r1,@c_src
+CALL @ncc_compile
+CALL @ncc_run
+HALT
+c_src:
+.str "extern \"C\" int printf(const char*,...);\nclass C {\npublic:\n  int x;\n  C(int v):x(v){}\n  int get() const { return x + 10; }\n  int get(){ return x + 20; }\n  int add(int a) const { return x + 100 + a; }\n  int add(int a){ return x + 200 + a; }\n};\ntypedef int (C::*CGetConst)() const;\ntypedef int (C::*CAddConst)(int) const;\nint (C::*gp_c)() const = &C::get;\nint (C::*gp_m)() = &C::get;\nint callc(const C& c, int (C::*pm)() const){ return (c.*pm)(); }\nint callm(C& c, int (C::*pm)()){ return (c.*pm)(); }\nint callac(const C& c, int (C::*pm)(int) const, int k){ return (c.*pm)(k); }\nint callam(C& c, int (C::*pm)(int), int k){ return (c.*pm)(k); }\nint (C::*pickc() )() const { return &C::get; }\nint (C::*pickm() )() { return &C::get; }\nint pickmfp(int (C::*p)() const){ return 1; }\nint pickmfp(int (C::*p)()){ return 2; }\nclass B {\npublic:\n  int b;\n  B():b(1){}\n  virtual int f() const { return b + 10; }\n  virtual int f(){ return b + 20; }\n};\nclass D : public B {\npublic:\n  D(){ b = 5; }\n  int f() const override { return b + 100; }\n  int f() override { return b + 200; }\n};\nint main(){\n  C c(3);\n  const C cc(4);\n  const C& cr = c;\n  const C* cp = &c;\n  int (C::*pc)() const = &C::get;\n  int (C::*pm)() = &C::get;\n  CGetConst tc = &C::get;\n  int (C::*ac)(int) const = &C::add;\n  int (C::*am)(int) = &C::add;\n  CAddConst tac = &C::add;\n  int (C::*sc)() const = static_cast<int (C::*)() const>(&C::get);\n  int (C::*cs)() const = (int (C::*)() const)&C::get;\n  int (C::*rtc)() const = pickc();\n  int (C::*rtm)() = pickm();\n  printf(\"a %d %d %d %d %d\\n\", (c.*pc)(), (cc.*pc)(), (cr.*pc)(), (cp->*pc)(), (c.*pm)());\n  printf(\"b %d %d %d %d %d\\n\", (c.*tc)(), (c.*sc)(), (c.*cs)(), (c.*rtc)(), (c.*rtm)());\n  printf(\"c %d %d %d %d\\n\", (c.*gp_c)(), (c.*gp_m)(), callc(cc,pc), callm(c,pm));\n  printf(\"d %d %d %d %d\\n\", (c.*ac)(2), (c.*am)(2), (c.*tac)(3), callac(cr,ac,4));\n  printf(\"e %d %d\\n\", callam(c,am,5), callc(c, tc));\n  D d;\n  const B* bp = &d;\n  int (B::*vpc)() const = &B::f;\n  int (B::*vpm)() = &B::f;\n  printf(\"f %d %d\\n\", (bp->*vpc)(), (d.*vpm)());\n  printf(\"g %d %d\\n\", pickmfp(pc), pickmfp(pm));\n  return 0;\n}\n"

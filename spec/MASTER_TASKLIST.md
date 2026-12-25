@@ -2996,9 +2996,29 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       postfix), const-dropping init/assign/arg/return/ptrptr, illegal deeper
       const addition and method/constructor argument const drops; limits:
       explicit `static_cast`/`reinterpret_cast` share the explicit-cast
-      bypass, implicit operator receiver constness and member-function-pointer
-      const qualification remain; gated by
-      `ncc_cpp_constenforce_gate` (native x86-64 positive + 12 negatives).
+      bypass, implicit operator receiver constness remains and
+      member-function-pointer const qualification landed in the next item;
+      gated by `ncc_cpp_constenforce_gate` (native x86-64 positive + 12
+      negatives).
+- [x] C++ member-function-pointer const qualification: trailing `const` on
+      mfp declarators/type-ids is parsed by `p_funcptr_decl`/`p_cast_type`
+      and stored in TY_FUNC TY_SIGN bit 1 (`ty_func_is_const`/
+      `ty_func_set_const`); `ty_func_from_method` preserves method constness,
+      `method_sig_match` compares it against expected function types, and
+      `ty_func_same`/`ty_mfunc_same` add structural mfp matching in
+      `ty_match_score`; `ptr_const_check` rejects implicit mfp const
+      mismatches in either direction (`!C000B`, tentative call deferral via
+      `NCC_PTRERR`) and `mfunc_receiver_check` rejects non-const mfp binding
+      to const receivers through `.*`/`->*` (`!C0048`); positive covers
+      const/nonconst overload selection, local/global/typedef/param/return
+      declarations, static_cast/C-style type-ids, const object/ref/pointer/
+      deref receivers, overloaded mfp params, virtual const/nonconst mfp
+      dispatch, host clang++ parity and native x86-64; 12 negatives cover
+      `!C0048` receiver/overload constness and `!C000B` mfp const conversion
+      mismatches; limits: explicit static_cast/C-style casts on existing mfp
+      values share the explicit-cast bypass and implicit operator receiver
+      constness remains; gated by `ncc_cpp_mfpconst_gate` (native x86-64
+      positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
