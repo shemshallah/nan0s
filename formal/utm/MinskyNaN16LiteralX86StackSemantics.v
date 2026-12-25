@@ -185,7 +185,9 @@ Proof.
   destruct Hrel as [He Hi Hh Hrep].
   destruct Hrep as [HspEq Hfit Hload].
   destruct i; cbn [x64_sx_step_instr x64_stack_bounds_choice] in *;
-    try (unfold x64_stack_region_ok; split; [lia | exact Hfit]).
+    try (unfold x64_stack_region_ok;
+         cbn [x64_sx_step_instr sx_sp sx_limit sx_mem];
+         split; [lia | exact Hfit]).
   - (* xi_call *)
     destruct (x64_call_choice_fields _ sx Hchoice)
       as [Hh' [Hip [Hsp [Hmem Hlim]]]].
