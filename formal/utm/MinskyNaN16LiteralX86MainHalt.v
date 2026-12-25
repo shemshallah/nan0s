@@ -192,7 +192,7 @@ Proof.
   assert (HhaltF3 : lp_halted F3 = true).
   { unfold F3. apply lp_execN_halt_halted. }
   assert (HmemF3 : lp_mem F3 = lp_mem L).
-  { unfold F3. rewrite lp_execN_halt_mem, HmemY1, HmemF2, HmemF1.
+  { unfold F3. rewrite lp_execN_halt_mem, HmemY1, HmemF2.
     reflexivity. }
   assert (HcellF3 : payload_at tn F3 action_halt_addr <> 0%N).
   { unfold payload_at in *.

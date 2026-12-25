@@ -79,7 +79,7 @@ Proof.
       * exact (lp_run_safeN_append_eq tn k1 k2 L Y fixture_prog_full
           Hrun1 Hsafe1 Hsafe2).
       * split; [exact HpcZ|].
-        split; [rewrite HmemZ; exact Hmem1|].
+        split; [exact HmemZ|].
         split; [exact HinvZ|].
         rewrite HmemZ. exact Hcell.
 Qed.
