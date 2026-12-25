@@ -173,6 +173,17 @@ Proof.
   destruct Hc as [_ Hlt]. exact (Hwrap Hlt).
 Qed.
 
+Lemma x64_sx_jcc_frame :
+  forall cc rel sx,
+    sx_sp (x64_sx_step_instr (xi_jcc cc rel) sx) = sx_sp sx /\
+    sx_limit (x64_sx_step_instr (xi_jcc cc rel) sx) = sx_limit sx /\
+    sx_mem (x64_sx_step_instr (xi_jcc cc rel) sx) = sx_mem sx.
+Proof.
+  intros cc rel sx.
+  destruct (x64_cc_holds cc (z_zf (sx_exec sx)) (z_cf (sx_exec sx)));
+    repeat split; reflexivity.
+Qed.
+
 (** ** The region is preserved by in-contract steps *)
 
 Lemma x64_sx_step_region_preserved :
@@ -189,15 +200,19 @@ Proof.
          cbn [x64_sx_step_instr sx_sp sx_limit sx_mem];
          split; [lia | exact Hfit]).
   - (* xi_jcc *)
-    destruct (x64_cc_holds cc (z_zf (sx_exec sx)) (z_cf (sx_exec sx))) eqn:E;
-      cbn [sx_sp sx_limit sx_mem];
-      unfold x64_stack_region_ok; split; [lia | exact Hfit].
+    destruct (x64_sx_jcc_frame cc rel sx) as [Hsp [Hlim Hmem]].
+    rewrite Hsp, Hlim, Hmem.
+    unfold x64_stack_region_ok. split.
+    + rewrite <- HspEq. apply Nat.le_add_r.
+    + exact Hfit.
   - (* xi_call *)
     destruct (x64_call_choice_fields _ sx Hchoice)
       as [Hh' [Hip [Hsp [Hmem Hlim]]]].
     rewrite Hsp, Hlim, Hmem.
     unfold x64_stack_region_ok. split.
-    + lia.
+    + assert (Hle : sx_sp sx <= sx_limit sx)
+        by (rewrite <- HspEq; apply Nat.le_add_r).
+      lia.
     + erewrite write64_le_length; [exact Hfit | lia].
   - (* xi_ret *)
     destruct (Nat.eqb (sx_sp sx) (sx_limit sx)) eqn:E.
@@ -279,5 +294,6 @@ Print Assumptions x64_call_choice_fields.
 Print Assumptions x64_call_memory_bounds.
 Print Assumptions x64_call_underflow_outside_contract.
 Print Assumptions x64_call_return_wrap_outside_contract.
+Print Assumptions x64_sx_jcc_frame.
 Print Assumptions x64_sx_step_region_preserved.
 Print Assumptions x64_stack_semantic_choices.
