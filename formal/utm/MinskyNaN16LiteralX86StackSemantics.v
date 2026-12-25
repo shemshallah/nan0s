@@ -286,7 +286,8 @@ Proof.
     split; assumption. }
   split.
   { intros bytes sx i rest Hb Hdec.
-    apply x64_stack_bounds_choice_of_call_bound with (bytes := bytes); assumption. }
+    apply x64_stack_bounds_choice_of_call_bound with (bytes := bytes) (rest := rest);
+      [exact Hb | exact Hdec]. }
   split.
   { intros r sx Hlt. apply x64_call_underflow_outside_contract. exact Hlt. }
   { intros i st sx Hrel Hchoice.
