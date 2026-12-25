@@ -267,7 +267,10 @@ Proof.
         (f_pc (ips_full fixture_x64_ip_state0))).
   { reflexivity. }
   specialize (Hoff Hinit).
-  rewrite fixture_x64_ip_dynamic_run_pc in Hoff.
+  assert (Hpc : f_pc (ips_full (x64_ip_dynamic_run 21025
+      fixture_prog_full fixture_x64 fixture_x64_ip_state0)) = 28).
+  { exact fixture_x64_ip_dynamic_run_pc. }
+  rewrite Hpc in Hoff.
   exact Hoff.
 Qed.
 
