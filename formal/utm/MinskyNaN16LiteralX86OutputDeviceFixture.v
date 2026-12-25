@@ -38,4 +38,15 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma fixture_hwr_run_out_explicit :
+  hwr_out (x64_hwr_run 21025 fixture_prog_full fixture_hwr_bytes
+    fixture_hwr_init) = pass_string.
+Proof.
+  pose proof fixture_hwr_run_final as Hfinal.
+  destruct Hfinal as [_ [_ [_ [_ [Hout [_ _]]]]]].
+  unfold fixture_hwr_final in Hout.
+  exact Hout.
+Qed.
+
 Print Assumptions fixture_output_device_run_relation.
+Print Assumptions fixture_hwr_run_out_explicit.
