@@ -91,6 +91,21 @@ Proof.
   rewrite <- Hh. exact Hhalt.
 Qed.
 
+Lemma tape_twice20_bound :
+  tape_lo + 2 ^ 20 + 2 ^ 20 + 2 <= 2 ^ 32.
+Proof.
+  assert (H20 : 2 ^ 20 + 2 ^ 20 = 2 ^ 21) by ring.
+  assert (Htape : tape_lo + 2 <= 2 ^ 13).
+  { unfold tape_lo. apply Nat.ltb_lt. vm_compute. reflexivity. }
+  assert (Hpow : 2 ^ 13 <= 2 ^ 21).
+  { apply Nat.pow_le_mono_r; lia. }
+  assert (H21 : 2 ^ 21 + 2 ^ 21 = 2 ^ 22) by ring.
+  assert (Hsum22 : tape_lo + 2 ^ 20 + 2 ^ 20 + 2 <= 2 ^ 22) by lia.
+  assert (H2232 : 2 ^ 22 <= 2 ^ 32).
+  { apply Nat.pow_le_mono_r; lia. }
+  exact (Nat.le_trans Hsum22 H2232).
+Qed.
+
 Theorem x86_binary_halt_of_native_halt_20N :
   forall (p : nat) (rows : list WideSourceRow) (c : LeftInfiniteConfig)
          Kw m,
@@ -113,9 +128,7 @@ Proof.
   assert (Hsum32 : tape_lo + Kw + m + 2 <= 2 ^ 32).
   { assert (Hle : tape_lo + Kw + m + 2 <=
         tape_lo + 2 ^ 20 + 2 ^ 20 + 2) by lia.
-    eapply Nat.le_trans; [exact Hle|].
-    apply Nat.lt_le_incl.
-    apply Nat.ltb_lt. vm_compute. reflexivity. }
+    exact (Nat.le_trans Hle tape_twice20_bound). }
   assert (HcfgNotHalt :
       c_halted (lic_native_init rows c Kw) = false).
   { unfold lic_native_init. rewrite Hhalt0.
@@ -365,6 +378,7 @@ Proof.
   - exact p3r_native_halted.
 Qed.
 
+Print Assumptions tape_twice20_bound.
 Print Assumptions address_halted_of_native_halt.
 Print Assumptions x86_binary_halt_of_native_halt_20N.
 Print Assumptions p1_native_m_lt20.
