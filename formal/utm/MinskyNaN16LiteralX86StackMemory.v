@@ -275,12 +275,18 @@ Proof.
     | exact Hs ] ].
   - (* xi_jcc *)
     constructor.
-    + cbn; try rewrite He; reflexivity.
+    + cbn [sx_exec hw_exec].
+      rewrite He.
+      destruct (x64_cc_holds cc (z_zf (hw_exec st)) (z_cf (hw_exec st)));
+        reflexivity.
     + cbn [sx_ip hw_ip].
       rewrite He.
       destruct (x64_cc_holds cc (z_zf (hw_exec st)) (z_cf (hw_exec st)));
         [reflexivity | rewrite Hi; reflexivity].
-    + cbn; try rewrite Hh; reflexivity.
+    + cbn [sx_halted hw_halted].
+      rewrite He, Hh.
+      destruct (x64_cc_holds cc (z_zf (hw_exec st)) (z_cf (hw_exec st)));
+        reflexivity.
     + exact Hs.
   - (* xi_call *)
     destruct Hside as [Hsp Hret].
