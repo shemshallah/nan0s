@@ -2995,10 +2995,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       x86-64; 12 negatives cover `!C000B` field mutation (arrow/deref/nested/
       postfix), const-dropping init/assign/arg/return/ptrptr, illegal deeper
       const addition and method/constructor argument const drops; limits:
-      explicit cast const enforcement and member-function-pointer const
-      qualification followed; implicit operator receiver constness remains;
-      gated by `ncc_cpp_constenforce_gate` (native x86-64 positive + 12
-      negatives).
+      explicit cast const enforcement, member-function-pointer const
+      qualification and implicit operator receiver constness followed; gated
+      by `ncc_cpp_constenforce_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ member-function-pointer const qualification: trailing `const` on
       mfp declarators/type-ids is parsed by `p_funcptr_decl`/`p_cast_type`
       and stored in TY_FUNC TY_SIGN bit 1 (`ty_func_is_const`/
@@ -3015,7 +3014,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       dispatch, host clang++ parity and native x86-64; 12 negatives cover
       `!C0048` receiver/overload constness and `!C000B` mfp const conversion
       mismatches; limits: `const_cast` on an mfp value remains accepted and
-      implicit operator receiver constness remains; gated by
+      implicit operator receiver constness landed in the next slice; gated by
       `ncc_cpp_mfpconst_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ explicit cast const-qualification enforcement: `W_CAST_KIND` tracks
       C-style/static/reinterpret/const/dynamic casts and nested casts
@@ -3034,6 +3033,23 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `const_cast` on an mfp value remains accepted and implicit operator
       receiver constness remains; gated by `ncc_cpp_castconst_gate` (native
       x86-64 positive + 13 negatives).
+- [x] C++ implicit operator-expression receiver constness: operator dispatch
+      propagates receiver constness into `W_MT_RCCONST` and lvalue state into
+      `W_OPJ_LLVAL` instead of resetting them in `op_lookup_method`; binary
+      operators save left constness/lvalue across RHS parsing via
+      `W_PB_LCONST`/`W_PB_LLVAL`; unary/subscript/postfix/logical/operator->
+      paths preserve receiver constness, assignment operators force non-const,
+      far receiver pairs are handled by unary/binary member emission, and
+      unary +/-/~ report `!C0045` when no operator/conversion is available;
+      new scratch `W_OPJ_LLVAL/W_OPJ_LCONST/W_PB_LCONST` at `0xF0F0C-0xF0F0E`;
+      positive covers const/nonconst binary/unary/subscript/call/logical/
+      postfix selection on objects/references/pointers, explicit operator
+      calls, prefix increment, operator-> const selection, host clang++ parity
+      and native x86-64; 16 negatives cover `!C0045`/`!C0048` non-const
+      operators on const receivers and `!C000B` mutation through const
+      operator->; limits: `const_cast` on mfp remains accepted and non-member
+      operator ranking edge cases remain; gated by `ncc_cpp_opconst_gate`
+      (native x86-64 positive + 16 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

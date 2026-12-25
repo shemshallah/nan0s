@@ -1600,10 +1600,10 @@ order for the rest of the P1 C++17 track.
   `const B*`, matching clang++ and native x86-64.  Negatives cover `!C0048`
   non-const methods reached through const pointer arrow/dereference/
   parameter/pointer-to-pointer/explicit member operator calls, and `!C0058`
-  private const methods through a const pointer.  Limits: implicit
-  operator-expression receiver constness remains; pointer conversion and
-  member mutation const enforcement landed in the next slice, and
-  member-function-pointer const qualification followed.
+  private const methods through a const pointer.  Limits: pointer conversion
+  and member mutation const enforcement landed in the next slice,
+  member-function-pointer const qualification followed, and implicit
+  operator-expression receiver constness followed after that.
 
 - **Const pointer conversions and member mutation enforcement**
   (`tools/ncc_cpp_constenforce_gate.sh`): `ptr_const_check` walks target/
@@ -1631,9 +1631,9 @@ order for the rest of the P1 C++17 track.
   `!C000B` const field mutation via arrow/deref/nested/postfix increment,
   const-dropping pointer initialization/assignment/argument/return/
   pointer-to-pointer, illegal deeper const addition on pointer-to-pointer,
-  and method/constructor argument const drops.  Limits: implicit
-  operator-expression receiver constness remains; explicit cast const
-  enforcement and member-function-pointer const qualification followed.
+  and method/constructor argument const drops.  Limits: explicit cast const
+  enforcement and member-function-pointer const qualification followed, and
+  implicit operator-expression receiver constness followed after that.
 
 - **Member-function-pointer const qualification**
   (`tools/ncc_cpp_mfpconst_gate.sh`): trailing `const` on
@@ -1660,7 +1660,7 @@ order for the rest of the P1 C++17 track.
   implicit mfp const mismatches (drop/add const in init/assignment/argument/
   return and const target from a non-const cast result).  Limits: `const_cast`
   on a member-function-pointer value remains accepted (host rejects it);
-  implicit operator-expression receiver constness remains.
+  implicit operator-expression receiver constness landed in the next slice.
 
 - **Explicit cast const-qualification enforcement**
   (`tools/ncc_cpp_castconst_gate.sh`): `W_CAST_KIND` records the explicit cast
@@ -1686,8 +1686,33 @@ order for the rest of the P1 C++17 track.
   const drops and illegal deeper const addition, reference const drops,
   `static_cast` mfp const mismatches, const reference cast mutation, and
   nested `static_cast` const drops.  Limits: `const_cast` on a
-  member-function-pointer value remains accepted; implicit operator-expression
-  receiver constness remains.
+  member-function-pointer value remains accepted.
+
+- **Implicit operator-expression receiver constness**
+  (`tools/ncc_cpp_opconst_gate.sh`): operator dispatch propagates receiver
+  constness into `W_MT_RCCONST` (and receiver lvalue state into
+  `W_OPJ_LLVAL`) instead of resetting it in `op_lookup_method`; binary
+  operators save left-operand constness across RHS parsing via
+  `W_PB_LCONST`/`W_PB_LLVAL`; unary, subscript, postfix, logical and
+  `operator->` paths save/restore receiver constness and lvalue state; simple
+  and compound assignment force a non-const receiver.  Typed method lookup
+  then filters non-const operator overloads on const receivers and prefers
+  non-const overloads on non-const receivers, so binary, unary, subscript,
+  call, logical and postfix operators select the const/non-const overload
+  matching the receiver across objects, references and dereferenced const
+  pointers.  Unary and binary member operator emission also handles far
+  `(low,high)` receiver pairs, and unary `+`/`-`/`~` report `!C0045` when no
+  operator or conversion is available after a const-receiver lookup.  New
+  scratch words `W_OPJ_LLVAL`/`W_OPJ_LCONST`/`W_PB_LCONST` use
+  `0xF0F0C-0xF0F0E`.  Positive coverage includes const/non-const binary,
+  unary, subscript, call, logical and postfix selection on
+  objects/references/pointers, explicit member operator calls, prefix
+  increment, `operator->` const selection, clang++ parity and native x86-64.
+  Negatives cover `!C0045`/`!C0048` non-const operator rejection on const
+  objects/references/pointers and `!C000B` mutation through a const
+  `operator->` result.  Limits: `const_cast` on a member-function-pointer
+  value remains accepted; non-member operator overload ranking edge cases
+  remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

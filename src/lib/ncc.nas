@@ -1459,6 +1459,9 @@
 .equ W_FS_CB         0xF0F7C  ; function signature compare const B
 .equ W_MSG_FC        0xF0F7D  ; method signature matcher expected const flag
 .equ W_CAST_KIND     0xF0F7E  ; explicit cast kind: 0 implicit,1 C-style,2 static,3 reinterpret,4 const_cast,5 dynamic
+.equ W_OPJ_LLVAL     0xF0F0C  ; operator receiver lvalue state (1 direct, 2 far pair)
+.equ W_OPJ_LCONST    0xF0F0D  ; operator receiver constness
+.equ W_PB_LCONST     0xF0F0E  ; binary left operand constness saved across RHS parse
 .equ W_SD_CLS        0xF0F60  ; synthetic dtor class type
 .equ W_SD_LEN        0xF0F61  ; synthetic dtor mangled length
 .equ W_SD_SYM        0xF0F62  ; synthetic dtor symbol
@@ -17497,8 +17500,12 @@ LD r1,r0,#W_LTYPE
 ADDI r3,r14,-8
 ST r1,r3,0
 ; save receiver lvalue kind (-6 until replaced by the stashed index temp)
+; and receiver constness (-5 until replaced by the selected symbol)
 LD r1,r0,#W_LVAL
 ADDI r3,r14,-6
+ST r1,r3,0
+LD r1,r0,#W_LCONST
+ADDI r3,r14,-5
 ST r1,r3,0
 CALL @p_emit_rv
 CALL @p_adv
@@ -17521,6 +17528,9 @@ LA r3,#NCC_OPQSAVE
 LD r2,r3,4
 LA r3,#W_TKA
 ST r2,r3,4
+ADDI r3,r14,-5
+LD r4,r3,0
+ST r4,r0,#W_MT_RCCONST
 ADDI r3,r14,-8
 LD r1,r3,0
 ST r1,r0,#W_MT_LOOKUP
@@ -17771,6 +17781,7 @@ LD r2,r3,0
 ADDI r3,r14,-7
 LD r3,r3,0
 MOVI r4,0
+MOVI r5,0
 CALL @p_binop
 ADDI r3,r14,-4
 LD r1,r3,0
@@ -17843,6 +17854,7 @@ MOVI r1,#BIN_ADD
 LD r2,r0,#W_IDXPTR
 LD r3,r0,#W_ETYPE
 MOVI r4,0
+MOVI r5,0
 CALL @p_binop
 LD r1,r0,#W_IDXTYPE
 ST r1,r0,#W_LTYPE
@@ -18514,6 +18526,8 @@ LA r3,#NCC_OPQSAVE
 LD r2,r3,4
 LA r3,#W_TKA
 ST r2,r3,4
+LD r4,r0,#W_LCONST
+ST r4,r0,#W_MT_RCCONST
 LD r1,r0,#W_LTYPE
 ST r1,r0,#W_MT_LOOKUP
 MOVI r2,1
@@ -29216,6 +29230,14 @@ CMP r1,r0
 JMP[NE] @pu_done
 CALL @px_op_convert_class
 LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pu_plus_cls_ok
+MOVI r1,69
+CALL @p_err
+pu_plus_cls_ok:
+LD r1,r0,#W_ETYPE
 CALL @px_promote
 ST r1,r0,#W_ETYPE
 JMP @pu_done
@@ -29228,6 +29250,14 @@ CALL @try_overload_unop
 CMP r1,r0
 JMP[NE] @pu_done
 CALL @px_op_convert_class
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pu_minus_cls_ok
+MOVI r1,69
+CALL @p_err
+pu_minus_cls_ok:
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_DOUBLE
@@ -29304,6 +29334,14 @@ CALL @try_overload_unop
 CMP r1,r0
 JMP[NE] @pu_done
 CALL @px_op_convert_class
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pu_not_cls_ok
+MOVI r1,69
+CALL @p_err
+pu_not_cls_ok:
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_LL
@@ -31185,9 +31223,9 @@ ST r0,r14,0
 ADD r14,r14,r13
 ; slots: class -10, argc -9, args -8, base-index -7, found -6,
 ;        saved-sym -5, ret -4, scan -3, score -2, tie -1
-; operator dispatch treats the receiver as an lvalue for ref-qualification
+; operator dispatch treats the receiver as an lvalue for ref-qualification;
+; the caller supplies receiver constness in W_MT_RCCONST
 ST r0,r0,#W_MT_RVCUR
-ST r0,r0,#W_MT_RCCONST
 LD r3,r0,#W_TKA+#TK_LEN
 LA r2,#W_TKA+#TK_TEXT
 CALL @mangle_to_buf
@@ -31389,6 +31427,11 @@ ST r0,r0,#W_ARG_RVAL
 MOVI r1,1
 ST r1,r0,#W_OVL_CTX
 ST r0,r0,#W_OPJ_MEM
+; save receiver lvalue state and constness across operator lookup/emission
+LD r1,r0,#W_LVAL
+ST r1,r0,#W_OPJ_LLVAL
+LD r1,r0,#W_LCONST
+ST r1,r0,#W_OPJ_LCONST
 LA r1,#NCC_OPQSAVE
 LA r2,#W_TKA
 MOVI r3,#TKSZ
@@ -31402,6 +31445,8 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @tou_try_free
+LD r4,r0,#W_OPJ_LCONST
+ST r4,r0,#W_MT_RCCONST
 LD r1,r0,#W_LTYPE
 ST r1,r0,#W_MT_LOOKUP
 MOVI r2,0
@@ -31587,10 +31632,15 @@ CALL @p_set_call_result
 MOVI r1,1
 JMP @tou_d
 tou_member_emit:
-; hidden this pair: high word then receiver adjustment
+; hidden this pair: push high word unless receiver already left a far pair
+LD r1,r0,#W_OPJ_LLVAL
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @tou_member_pair_ok
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
+tou_member_pair_ok:
 CALL @emit_method_this_adjust
 ; call selected member operator with 2 argument words (this pair)
 MOVI r2,2
@@ -31697,6 +31747,10 @@ ADD r14,r14,r13
 MOVI r1,1
 ST r1,r0,#W_OVL_CTX
 ST r0,r0,#W_OPJ_MEM
+LD r1,r0,#W_PB_LLVAL
+ST r1,r0,#W_OPJ_LLVAL
+LD r1,r0,#W_PB_LCONST
+ST r1,r0,#W_OPJ_LCONST
 ; slots: kind -6, left -5, right -4, temp -3, ret -2, sym -1
 ; ---- member operator attempt: class LHS + one-word scalar RHS ----
 ADDI r3,r14,-5
@@ -31728,6 +31782,8 @@ LA r3,#NCC_OPQSAVE
 LD r2,r3,4
 LA r3,#W_TKA
 ST r2,r3,4
+LD r4,r0,#W_OPJ_LCONST
+ST r4,r0,#W_MT_RCCONST
 ADDI r3,r14,-5
 LD r1,r3,0
 ST r1,r0,#W_MT_LOOKUP
@@ -32191,10 +32247,15 @@ LD r1,r3,0
 CALL @op_stash_value
 ADDI r3,r14,-3
 ST r1,r3,0
-; hidden this pair high word, then receiver adjustment
+; hidden this pair high word unless receiver already left a far pair
+LD r1,r0,#W_OPJ_LLVAL
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @tob_member_pair_ok
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
+tob_member_pair_ok:
 CALL @emit_method_this_adjust
 ; reload right operand value in source word order
 ADDI r3,r14,-4
@@ -32295,6 +32356,7 @@ ADD r14,r14,r13
 ST r3,r14,0
 ADD r14,r14,r13
 ST r4,r0,#W_PB_LLVAL
+ST r5,r0,#W_PB_LCONST
 LD r1,r0,#W_LVAL
 ST r1,r0,#W_PB_RLVAL
 LD r1,r0,#W_PB_NOOVL
@@ -33171,10 +33233,15 @@ ADD r14,r14,r13
 LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_adv
 CALL @p_unary
 CALL @p_emit_rv
 ADDI r3,r14,-1
+LD r5,r3,0
+ADDI r3,r3,-1
 LD r4,r3,0
 ADDI r3,r3,-1
 LD r2,r3,0
@@ -33182,7 +33249,7 @@ ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-3
+ADDI r14,r14,-4
 JMP @pmul_l
 pmul_d:
 SUB r14,r14,r13
@@ -33221,10 +33288,15 @@ ADD r14,r14,r13
 LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_adv
 CALL @p_mul
 CALL @p_emit_rv
 ADDI r3,r14,-1
+LD r5,r3,0
+ADDI r3,r3,-1
 LD r4,r3,0
 ADDI r3,r3,-1
 LD r2,r3,0
@@ -33232,7 +33304,7 @@ ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-3
+ADDI r14,r14,-4
 JMP @pal_l
 pal_d:
 SUB r14,r14,r13
@@ -33271,10 +33343,15 @@ ADD r14,r14,r13
 LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_adv
 CALL @p_add
 CALL @p_emit_rv
 ADDI r3,r14,-1
+LD r5,r3,0
+ADDI r3,r3,-1
 LD r4,r3,0
 ADDI r3,r3,-1
 LD r2,r3,0
@@ -33282,7 +33359,7 @@ ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-3
+ADDI r14,r14,-4
 JMP @psl_l
 psl_d:
 SUB r14,r14,r13
@@ -33333,10 +33410,15 @@ ADD r14,r14,r13
 LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_adv
 CALL @p_shift
 CALL @p_emit_rv
 ADDI r3,r14,-1
+LD r5,r3,0
+ADDI r3,r3,-1
 LD r4,r3,0
 ADDI r3,r3,-1
 LD r2,r3,0
@@ -33344,7 +33426,7 @@ ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-3
+ADDI r14,r14,-4
 JMP @prl_l
 prl_d:
 SUB r14,r14,r13
@@ -33383,10 +33465,15 @@ ADD r14,r14,r13
 LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_adv
 CALL @p_rel
 CALL @p_emit_rv
 ADDI r3,r14,-1
+LD r5,r3,0
+ADDI r3,r3,-1
 LD r4,r3,0
 ADDI r3,r3,-1
 LD r2,r3,0
@@ -33394,7 +33481,7 @@ ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-3
+ADDI r14,r14,-4
 JMP @pel_l
 pel_d:
 SUB r14,r14,r13
@@ -33420,10 +33507,15 @@ ADD r14,r14,r13
 LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_adv
 CALL @p_eq
 CALL @p_emit_rv
 ADDI r3,r14,-1
+LD r5,r3,0
+ADDI r3,r3,-1
 LD r4,r3,0
 ADDI r3,r3,-1
 LD r2,r3,0
@@ -33431,7 +33523,7 @@ ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-3
+ADDI r14,r14,-4
 JMP @pbal_l
 pbal_d:
 SUB r14,r14,r13
@@ -33457,10 +33549,15 @@ ADD r14,r14,r13
 LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_adv
 CALL @p_band
 CALL @p_emit_rv
 ADDI r3,r14,-1
+LD r5,r3,0
+ADDI r3,r3,-1
 LD r4,r3,0
 ADDI r3,r3,-1
 LD r2,r3,0
@@ -33468,7 +33565,7 @@ ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-3
+ADDI r14,r14,-4
 JMP @pbxl_l
 pbxl_d:
 SUB r14,r14,r13
@@ -33494,10 +33591,15 @@ ADD r14,r14,r13
 LD r1,r0,#W_LVAL
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_adv
 CALL @p_bxor
 CALL @p_emit_rv
 ADDI r3,r14,-1
+LD r5,r3,0
+ADDI r3,r3,-1
 LD r4,r3,0
 ADDI r3,r3,-1
 LD r2,r3,0
@@ -33505,7 +33607,7 @@ ADDI r3,r3,-1
 LD r1,r3,0
 LD r3,r0,#W_ETYPE
 CALL @p_binop
-ADDI r14,r14,-3
+ADDI r14,r14,-4
 JMP @pbol_l
 pbol_d:
 SUB r14,r14,r13
@@ -33535,6 +33637,9 @@ MOVI r3,#TKSZ
 BCOPY r1,r2,r3
 MOVI r1,#OP_LAND
 CALL @op_token_set
+ST r0,r0,#W_MT_RVCUR
+LD r4,r0,#W_LCONST
+ST r4,r0,#W_MT_RCCONST
 LD r1,r0,#W_ETYPE
 CALL @mt_lookup
 CMP r1,r0
@@ -33549,15 +33654,27 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+LD r1,r0,#W_LVAL
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_bor
 CALL @p_emit_rv
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_PB_LCONST
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_PB_LLVAL
 ADDI r3,r14,-1
 LD r2,r3,0
-SUB r14,r14,r13
+ADDI r14,r14,-3
 LD r3,r0,#W_ETYPE
 MOVI r1,#OP_LAND
 CALL @try_overload_binop
@@ -33573,7 +33690,13 @@ CALL @kind_is_arith
 CMP r1,r0
 JMP[EQ] @pll_builtin
 pll_free_trial:
-; save LHS type on frame while trial-parsing RHS
+; save LHS lvalue/constness/type on frame while trial-parsing RHS
+LD r1,r0,#W_LVAL
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
@@ -33677,9 +33800,15 @@ JMP[EQ] @pll_rc_drop2_builtin
 CALL @p_adv
 CALL @p_bor
 CALL @p_emit_rv
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_PB_LCONST
+ADDI r3,r14,-4
+LD r1,r3,0
+ST r1,r0,#W_PB_LLVAL
 ADDI r3,r14,-2
 LD r2,r3,0
-ADDI r14,r14,-2
+ADDI r14,r14,-4
 LD r3,r0,#W_ETYPE
 MOVI r1,#OP_LAND
 CALL @try_overload_binop
@@ -33691,38 +33820,26 @@ ADDI r3,r14,-1
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
-CALL @ty_kind
-MOVI r4,0
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[EQ] @pll_drop1_cls
-MOVI r2,#TY_UNION
-CMP r1,r2
-JMP[NE] @pll_drop1_lv
-pll_drop1_cls:
-MOVI r4,1
-pll_drop1_lv:
-ST r4,r0,#W_LVAL
-ADDI r14,r14,-1
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_LCONST
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_LVAL
+ADDI r14,r14,-3
 JMP @pll_builtin
 pll_rc_drop2_builtin:
 ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
-CALL @ty_kind
-MOVI r4,0
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[EQ] @pll_drop2_cls
-MOVI r2,#TY_UNION
-CMP r1,r2
-JMP[NE] @pll_drop2_lv
-pll_drop2_cls:
-MOVI r4,1
-pll_drop2_lv:
-ST r4,r0,#W_LVAL
-ADDI r14,r14,-2
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_LCONST
+ADDI r3,r14,-4
+LD r1,r3,0
+ST r1,r0,#W_LVAL
+ADDI r14,r14,-4
 JMP @pll_builtin
 pll_builtin:
 CALL @px_cond_bool
@@ -33806,6 +33923,9 @@ MOVI r3,#TKSZ
 BCOPY r1,r2,r3
 MOVI r1,#OP_LOR
 CALL @op_token_set
+ST r0,r0,#W_MT_RVCUR
+LD r4,r0,#W_LCONST
+ST r4,r0,#W_MT_RCCONST
 LD r1,r0,#W_ETYPE
 CALL @mt_lookup
 CMP r1,r0
@@ -33820,15 +33940,27 @@ LA r1,#W_TKA
 LA r2,#NCC_OPQSAVE
 MOVI r3,#TKSZ
 BCOPY r1,r2,r3
+LD r1,r0,#W_LVAL
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_land
 CALL @p_emit_rv
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_PB_LCONST
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_PB_LLVAL
 ADDI r3,r14,-1
 LD r2,r3,0
-SUB r14,r14,r13
+ADDI r14,r14,-3
 LD r3,r0,#W_ETYPE
 MOVI r1,#OP_LOR
 CALL @try_overload_binop
@@ -33844,7 +33976,13 @@ CALL @kind_is_arith
 CMP r1,r0
 JMP[EQ] @plol_builtin
 plol_free_trial:
-; save LHS type on frame while trial-parsing RHS
+; save LHS lvalue/constness/type on frame while trial-parsing RHS
+LD r1,r0,#W_LVAL
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
 LD r1,r0,#W_ETYPE
 ST r1,r14,0
 ADD r14,r14,r13
@@ -33948,9 +34086,15 @@ JMP[EQ] @plol_rc_drop2_builtin
 CALL @p_adv
 CALL @p_land
 CALL @p_emit_rv
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_PB_LCONST
+ADDI r3,r14,-4
+LD r1,r3,0
+ST r1,r0,#W_PB_LLVAL
 ADDI r3,r14,-2
 LD r2,r3,0
-ADDI r14,r14,-2
+ADDI r14,r14,-4
 LD r3,r0,#W_ETYPE
 MOVI r1,#OP_LOR
 CALL @try_overload_binop
@@ -33962,38 +34106,26 @@ ADDI r3,r14,-1
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
-CALL @ty_kind
-MOVI r4,0
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[EQ] @plol_drop1_cls
-MOVI r2,#TY_UNION
-CMP r1,r2
-JMP[NE] @plol_drop1_lv
-plol_drop1_cls:
-MOVI r4,1
-plol_drop1_lv:
-ST r4,r0,#W_LVAL
-ADDI r14,r14,-1
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_LCONST
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_LVAL
+ADDI r14,r14,-3
 JMP @plol_builtin
 plol_rc_drop2_builtin:
 ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_ETYPE
 ST r1,r0,#W_LTYPE
-CALL @ty_kind
-MOVI r4,0
-MOVI r2,#TY_STRUCT
-CMP r1,r2
-JMP[EQ] @plol_drop2_cls
-MOVI r2,#TY_UNION
-CMP r1,r2
-JMP[NE] @plol_drop2_lv
-plol_drop2_cls:
-MOVI r4,1
-plol_drop2_lv:
-ST r4,r0,#W_LVAL
-ADDI r14,r14,-2
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_LCONST
+ADDI r3,r14,-4
+LD r1,r3,0
+ST r1,r0,#W_LVAL
+ADDI r14,r14,-4
 JMP @plol_builtin
 plol_builtin:
 CALL @px_cond_bool
@@ -34266,6 +34398,7 @@ ADDI r3,r14,-4
 LD r2,r3,0
 LD r3,r0,#W_ETYPE
 MOVI r4,0
+MOVI r5,0
 CALL @p_binop
 ST r0,r0,#W_PB_NOOVL
 ADDI r3,r14,-4
@@ -34333,6 +34466,7 @@ LA r3,#NCC_OPQSAVE
 LD r2,r3,4
 LA r3,#W_TKA
 ST r2,r3,4
+ST r0,r0,#W_MT_RCCONST
 ADDI r3,r14,-4
 LD r1,r3,0
 ST r1,r0,#W_MT_LOOKUP
@@ -34655,6 +34789,7 @@ pcs_bad:
 MOVI r1,69
 CALL @p_err
 pas_simple:
+ST r0,r0,#W_MT_RCCONST
 LD r1,r0,#W_LTYPE
 ST r1,r0,#W_TY_ID
 CALL @ty_kind
