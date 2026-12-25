@@ -287,7 +287,10 @@ Proof.
       rewrite He, Hh.
       destruct (x64_cc_holds cc (z_zf (hw_exec st)) (z_cf (hw_exec st)));
         reflexivity.
-    + exact Hs.
+    + cbn [hw_stack sx_mem sx_sp sx_limit hw_exec sx_exec].
+      rewrite He.
+      destruct (x64_cc_holds cc (z_zf (hw_exec st)) (z_cf (hw_exec st)));
+        exact Hs.
   - (* xi_call *)
     destruct Hside as [Hsp Hret].
     constructor.
