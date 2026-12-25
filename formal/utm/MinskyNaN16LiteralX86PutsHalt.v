@@ -386,7 +386,7 @@ Proof.
     reflexivity. }
 
   assert (Hstep2 : lp_stepN tn P1 = P2).
-  { unfold P2, puts_after_ld2N.
+  { unfold P2, puts_after_ld2N. fold P1.
     exact (lp_step_decodeN tn P1 85 (pLD 2 1 0)
       Hpc1 ltac:(lia) Hcode1 ltac:(vm_compute; reflexivity)). }
   assert (Hrun2 : lp_runN tn 1 P1 = P2).
@@ -399,29 +399,29 @@ Proof.
     - rewrite Hpc1. vm_compute. reflexivity.
     - apply LPInstrSideN_ld; lia. }
   assert (Hpc2 : lp_pc P2 = 86).
-  { unfold P2, puts_after_ld2N. rewrite lp_execN_ld_pc, Hpc1. reflexivity. }
+  { unfold P2, puts_after_ld2N. fold P1. rewrite lp_execN_ld_pc, Hpc1. reflexivity. }
   assert (Hhalt2 : lp_halted P2 = false).
-  { unfold P2, puts_after_ld2N. rewrite lp_execN_ld_halted. exact Hhalt1. }
+  { unfold P2, puts_after_ld2N. fold P1. rewrite lp_execN_ld_halted. exact Hhalt1. }
   assert (Hmem2 : lp_mem P2 = lp_mem L).
-  { unfold P2, puts_after_ld2N. rewrite literal_lp_memN_pLD.
+  { unfold P2, puts_after_ld2N. fold P1. rewrite literal_lp_memN_pLD.
     exact Hmem1. }
   assert (Hlen2 : List.length (lp_reg P2) = 16).
-  { unfold P2, puts_after_ld2N. rewrite lp_execN_reg_length.
+  { unfold P2, puts_after_ld2N. fold P1. rewrite lp_execN_reg_length.
     exact Hlen1. }
   assert (Hcode2 : CodeOKmN tn (lp_mem P2)).
   { intros pc Hlt. rewrite Hmem2. exact (Hcode pc Hlt). }
   assert (Hwf2 : MemP_wfN tn (lp_mem P2)).
   { rewrite Hmem2. exact Hwf. }
   assert (Hr0_2 : lget_regN (lp_reg P2) 0 = 0%N).
-  { unfold P2, puts_after_ld2N.
+  { unfold P2, puts_after_ld2N. fold P1.
     rewrite (lp_execN_ld_regN_neq tn P1 2 1 0 0) by lia.
     exact Hr0_1. }
   assert (Hr13_2 : lget_regN (lp_reg P2) 13 = 1%N).
-  { unfold P2, puts_after_ld2N.
+  { unfold P2, puts_after_ld2N. fold P1.
     rewrite (lp_execN_ld_regN_neq tn P1 2 1 0 13) by lia.
     exact Hr13_1. }
   assert (Hr4_2 : lget_regN (lp_reg P2) 4 = 255%N).
-  { unfold P2, puts_after_ld2N.
+  { unfold P2, puts_after_ld2N. fold P1.
     rewrite (lp_execN_ld_regN_neq tn P1 2 1 0 4) by lia.
     exact Hr4_1. }
   assert (Hr1_1 : lget_reg (lp_reg P1) 1 = lget_reg (lp_reg L) 1).
@@ -430,19 +430,19 @@ Proof.
     reflexivity. }
   assert (Hr2_2 : lget_regN (lp_reg P2) 2 =
       word_payload (mem_getN tn (lp_mem L) (lget_reg (lp_reg L) 1))).
-  { unfold P2, puts_after_ld2N.
+  { unfold P2, puts_after_ld2N. fold P1.
     rewrite (lp_execN_ld_regN_eq tn P1 2 1 0) by (rewrite Hlen1; lia).
     rewrite Hr1_1, Hmem1.
     replace (lget_reg (lp_reg L) 1 + 0) with (lget_reg (lp_reg L) 1)
       by lia.
     reflexivity. }
   assert (Hr15_2 : lget_regN (lp_reg P2) 15 = lget_regN (lp_reg L) 15).
-  { unfold P2, puts_after_ld2N.
+  { unfold P2, puts_after_ld2N. fold P1.
     rewrite (lp_execN_ld_regN_neq tn P1 2 1 0 15) by lia.
     exact Hr15_1. }
 
   assert (Hstep3 : lp_stepN tn P2 = P3).
-  { unfold P3, puts_after_movi3N.
+  { unfold P3, puts_after_movi3N. fold P2.
     exact (lp_step_decodeN tn P2 86 (pMOVI 3 4)
       Hpc2 ltac:(lia) Hcode2 ltac:(vm_compute; reflexivity)). }
   assert (Hrun3 : lp_runN tn 1 P2 = P3).
@@ -456,42 +456,42 @@ Proof.
     - apply LPInstrSideN_movi; [lia|lia|].
       apply Nat.lt_trans with 256; [lia|exact two32_gt_256]. }
   assert (Hpc3 : lp_pc P3 = 87).
-  { unfold P3, puts_after_movi3N. rewrite lp_execN_movi_pc, Hpc2. reflexivity. }
+  { unfold P3, puts_after_movi3N. fold P2. rewrite lp_execN_movi_pc, Hpc2. reflexivity. }
   assert (Hhalt3 : lp_halted P3 = false).
-  { unfold P3, puts_after_movi3N. rewrite lp_execN_movi_halted. exact Hhalt2. }
+  { unfold P3, puts_after_movi3N. fold P2. rewrite lp_execN_movi_halted. exact Hhalt2. }
   assert (Hmem3 : lp_mem P3 = lp_mem L).
-  { unfold P3, puts_after_movi3N. rewrite literal_lp_memN_pMOVI.
+  { unfold P3, puts_after_movi3N. fold P2. rewrite literal_lp_memN_pMOVI.
     exact Hmem2. }
   assert (Hlen3 : List.length (lp_reg P3) = 16).
-  { unfold P3, puts_after_movi3N. rewrite lp_execN_reg_length.
+  { unfold P3, puts_after_movi3N. fold P2. rewrite lp_execN_reg_length.
     exact Hlen2. }
   assert (Hcode3 : CodeOKmN tn (lp_mem P3)).
   { intros pc Hlt. rewrite Hmem3. exact (Hcode pc Hlt). }
   assert (Hwf3 : MemP_wfN tn (lp_mem P3)).
   { rewrite Hmem3. exact Hwf. }
   assert (Hr0_3 : lget_regN (lp_reg P3) 0 = 0%N).
-  { unfold P3, puts_after_movi3N.
+  { unfold P3, puts_after_movi3N. fold P2.
     rewrite (lp_execN_movi_regN_neq tn P2 3 4 0) by lia.
     exact Hr0_2. }
   assert (Hr13_3 : lget_regN (lp_reg P3) 13 = 1%N).
-  { unfold P3, puts_after_movi3N.
+  { unfold P3, puts_after_movi3N. fold P2.
     rewrite (lp_execN_movi_regN_neq tn P2 3 4 13) by lia.
     exact Hr13_2. }
   assert (Hr4_3 : lget_regN (lp_reg P3) 4 = 255%N).
-  { unfold P3, puts_after_movi3N.
+  { unfold P3, puts_after_movi3N. fold P2.
     rewrite (lp_execN_movi_regN_neq tn P2 3 4 4) by lia.
     exact Hr4_2. }
   assert (Hr3_3 : lget_regN (lp_reg P3) 3 = N.of_nat 4).
-  { unfold P3, puts_after_movi3N.
+  { unfold P3, puts_after_movi3N. fold P2.
     apply (lp_execN_movi_regN_eq tn P2 3 4).
     rewrite Hlen2. lia. }
   assert (Hr2_3 : lget_regN (lp_reg P3) 2 =
       word_payload (mem_getN tn (lp_mem L) (lget_reg (lp_reg L) 1))).
-  { unfold P3, puts_after_movi3N.
+  { unfold P3, puts_after_movi3N. fold P2.
     rewrite (lp_execN_movi_regN_neq tn P2 3 4 2) by lia.
     exact Hr2_2. }
   assert (Hr15_3 : lget_regN (lp_reg P3) 15 = lget_regN (lp_reg L) 15).
-  { unfold P3, puts_after_movi3N.
+  { unfold P3, puts_after_movi3N. fold P2.
     rewrite (lp_execN_movi_regN_neq tn P2 3 4 15) by lia.
     exact Hr15_2. }
   assert (Hrun12 : lp_runN tn (1 + 1) L = P2).
