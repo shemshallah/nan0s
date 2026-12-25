@@ -174,6 +174,12 @@ Definition x64_ref_step_instr
   | _ => x64_ref_nonctl_step i r
   end.
 
+Ltac ref_ctl_simpl :=
+  cbn [ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
+       ri_rip ri_rsp ri_limit ri_stack ri_halted
+       z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted
+       x64_ref_eax x64_ref_ecx x64_ref_ctl x64_hw_step_instr].
+
 (** ** Per-instruction equivalence *)
 
 Theorem x64_ref_step_instr_rel :
@@ -189,13 +195,13 @@ Proof.
             [cbn [x64_ref_data_instr_ok]; exact I | exact Hrel]).
   - (* xi_jmp *)
     cbn [x64_hw_step_instr x64_ref_ctl].
-    constructor; cbn; try assumption; try reflexivity.
+    constructor; ref_ctl_simpl; try assumption; try reflexivity.
   - (* xi_jcc *)
     cbn [x64_ref_step_pre] in Hpre.
     destruct Hpre as [_ Hready].
     pose proof (x64_ref_cc_holds_agree cc r h Hrel Hready) as Hcc.
     cbn [x64_hw_step_instr x64_ref_ctl].
-    constructor; cbn; try assumption; try reflexivity.
+    constructor; ref_ctl_simpl; try assumption; try reflexivity.
     + (* ip *)
       rewrite Hcc.
       destruct (x64_cc_holds cc (z_zf (hw_exec h)) (z_cf (hw_exec h)));
@@ -212,7 +218,7 @@ Proof.
       (ri_rsp r) (ri_limit r) (hw_ip h + List.length (x64_encode (xi_call rel)))
       Hstk Hsp Hret') as Hpush.
     cbn [x64_hw_step_instr x64_ref_ctl].
-    constructor; cbn; try assumption; try reflexivity.
+    constructor; ref_ctl_simpl; try assumption; try reflexivity.
     + (* stack *)
       rewrite Hip. exact Hpush.
   - (* xi_ret *)
@@ -223,7 +229,7 @@ Proof.
     + apply Nat.eqb_eq in E.
       destruct (hw_stack h) as [|ret rest] eqn:Hlst.
       * rewrite Hlst in Hstk.
-        constructor; cbn; try assumption; try reflexivity.
+        constructor; ref_ctl_simpl; try assumption; try reflexivity.
       * pose proof Hstk as HK. rewrite Hlst in HK.
         destruct HK as [HspEq Hfit Hload].
         cbn [List.length] in HspEq. lia.
@@ -236,11 +242,11 @@ Proof.
       * rewrite Hlst in Hstk.
         destruct (x64_stack_mem_rep_pop ret rest
           (ri_stack r) (ri_rsp r) (ri_limit r) Hstk) as [Hrest Htop].
-        constructor; cbn; try assumption; try reflexivity.
+        constructor; ref_ctl_simpl; try assumption; try reflexivity.
         -- rewrite Htop, Nat2N.id. reflexivity.
   - (* xi_halt *)
     cbn [x64_hw_step_instr x64_ref_ctl].
-    constructor; cbn; try assumption; try reflexivity.
+    constructor; ref_ctl_simpl; try assumption; try reflexivity.
 Qed.
 
 (** ** Byte-fetched reference step and run equivalence *)
