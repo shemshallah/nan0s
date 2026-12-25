@@ -289,13 +289,15 @@ Definition x64_ref_data_instr_ok (i : X64Instr) : Prop :=
   end.
 
 Ltac ref_data_simpl :=
-  unfold x64_ref_eax, x64_ref_ecx, x64_ref_ctl, x64_ref_apply_effect,
-         x64_ref_nonctl_step, x64_ref_data_effect,
-         ref_eff_mem, ref_eff_rax, ref_eff_rcx, ref_eff_alu, ref_eff_flags,
-         ref_eff_ecx_flags_dead, ref_eff_shift, ref_eff_base,
-         x64_hw_step_instr, x64_exec_instr,
-         ri_mem, ri_rax, ri_rcx, ri_zf, ri_cf, ri_zf_known, ri_cf_known,
+  unfold x64_ref_eax, x64_ref_ecx, x64_ref_nonctl_step,
+         x64_hw_step_instr;
+  unfold x64_ref_ctl, x64_ref_apply_effect, x64_ref_data_effect,
+         x64_exec_instr;
+  unfold ref_eff_mem, ref_eff_rax, ref_eff_rcx, ref_eff_alu, ref_eff_flags,
+         ref_eff_ecx_flags_dead, ref_eff_shift, ref_eff_base;
+  unfold ri_mem, ri_rax, ri_rcx, ri_zf, ri_cf, ri_zf_known, ri_cf_known,
          ri_rip, ri_rsp, ri_limit, ri_stack, ri_halted,
+         ef_mem, ef_rax, ef_rcx, ef_zf, ef_cf, ef_zf_known, ef_cf_known,
          z_mem, z_eax, z_ecx, z_zf, z_cf,
          hw_exec, hw_ip, hw_stack, hw_halted;
   cbn beta iota zeta.
@@ -342,7 +344,7 @@ Proof.
   - (* mov_eax_m *)
     constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
-    + Show. rewrite Hmem, ref_mod32N_idem; reflexivity.
+    + rewrite Hmem, ref_mod32N_idem; reflexivity.
   - (* mov_ecx_m *)
     constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
