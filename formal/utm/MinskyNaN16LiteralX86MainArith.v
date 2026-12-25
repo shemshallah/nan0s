@@ -119,7 +119,7 @@ Lemma sum4224_succ_lt_two32 :
 Proof.
   intros k Hk.
   apply Nat.lt_le_trans with (m := 2 ^ 13).
-  - lia.
+  - change (4224 + k + 1 <= 8192). lia.
   - apply Nat.pow_le_mono_r; lia.
 Qed.
 
@@ -128,7 +128,7 @@ Lemma sum1576_succ_lt_two32 :
 Proof.
   intros k Hk.
   apply Nat.lt_le_trans with (m := 2 ^ 13).
-  - lia.
+  - change (1576 + k + 1 <= 8192). lia.
   - apply Nat.pow_le_mono_r; lia.
 Qed.
 
