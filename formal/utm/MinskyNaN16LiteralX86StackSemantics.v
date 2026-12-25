@@ -205,10 +205,13 @@ Proof.
     + split; [lia | exact Hfit].
     + split; [lia | exact Hfit].
   - (* xi_call *)
-    destruct (x64_call_choice_fields rel sx)
-      as [Hh' [Hip [Hsp [Hmem Hlim]]]].
     destruct Hchoice as [Hcall_sp _].
-    unfold x64_stack_region_ok. rewrite Hsp, Hlim, Hmem.
+    unfold x64_stack_region_ok.
+    change (sx_sp sx - 8 <= sx_limit sx /\
+        sx_limit sx <= List.length
+          (write64_le (sx_mem sx) (sx_sp sx - 8)
+            (N.of_nat (sx_ip sx +
+              List.length (x64_encode (xi_call rel)))))).
     assert (Hle : sx_sp sx <= sx_limit sx)
       by (rewrite <- HspEq; apply Nat.le_add_r).
     assert (Hfit' : sx_sp sx - 8 + 8 <= List.length (sx_mem sx)) by lia.
@@ -219,11 +222,10 @@ Proof.
     destruct (Nat.eqb (sx_sp sx) (sx_limit sx)) eqn:E.
     + apply Nat.eqb_eq in E.
       destruct (hw_stack st) as [|r rest] eqn:Hstk.
-      * destruct (x64_ret_empty_choice_fields sx E)
-          as [_ [_ [Hsp [Hmem Hlim]]]].
-        unfold x64_stack_region_ok. rewrite Hsp, Hlim, Hmem. split.
-        -- rewrite E; apply le_n.
-        -- exact Hfit.
+      * unfold x64_stack_region_ok.
+        change (sx_sp sx <= sx_limit sx /\
+                sx_limit sx <= List.length (sx_mem sx)).
+        split; [rewrite E; apply le_n | exact Hfit].
       * pose proof HspEq as HK. rewrite Hstk in HK.
         cbn [List.length Nat.mul Nat.add] in HK.
         rewrite E in HK. lia.
@@ -235,9 +237,9 @@ Proof.
         assert (Heq : sx_sp sx = sx_limit sx) by lia.
         exfalso. exact (Hne Heq).
       * rewrite Hstk in HspEq. cbn [List.length] in HspEq.
-        destruct (x64_ret_nonempty_choice_fields sx Hne)
-          as [_ [_ [Hsp [Hmem Hlim]]]].
-        unfold x64_stack_region_ok. rewrite Hsp, Hlim, Hmem.
+        unfold x64_stack_region_ok.
+        change (sx_sp sx + 8 <= sx_limit sx /\
+                sx_limit sx <= List.length (sx_mem sx)).
         split; [lia | exact Hfit].
 Qed.
 
