@@ -213,9 +213,12 @@ Proof.
     rewrite (Hslot d Hd).
     apply mod32N_of_lt32. apply Hbound. exact Hd. }
   rewrite Hload.
-  unfold x86_out_char, x86_reg64, x86_state_of_lp.
-  cbn [x_reg].
-  rewrite (word64_of_lt32 (lget_regN (lp_reg L) d) (Hbound d Hd)).
+  assert (Hreg : x86_reg64 (x86_state_of_lp L) d =
+      lget_regN (lp_reg L) d).
+  { unfold x86_reg64, x86_state_of_lp. cbn [x_reg].
+    apply word64_of_lt32. apply Hbound. exact Hd. }
+  unfold x86_out_char.
+  rewrite Hreg.
   reflexivity.
 Qed.
 
