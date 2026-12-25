@@ -85,22 +85,21 @@ Proof.
     pose proof (Hbound Kw m HmKw Hhaltm Hbefore) as Hsum32.
     assert (HKw32 : Kw < 2 ^ 32) by (unfold tape_lo in Hsum32; lia).
     assert (Hsum32' : tape_lo + (Kw + m + 2) <= 2 ^ 32) by lia.
-    exists (Kw + m + 2), Kw, m.
+    destruct (embed_x86_halt_cell_of_wanderN (Kw + m + 2) rows c0 Kw m
+      Hsum32' HKw32 Hhalt0 Hhaltm Hbefore Hmpos HmKw ltac:(lia))
+      as [k [X [Hrun [Hfr [Hsafe [Hrep Hcell]]]]]].
+    exists (Kw + m + 2), Kw, m, k.
     split; [exact Hmpos|].
     split; [exact HmKw|].
     split; [exact HKw32|].
     split; [lia|].
     split; [exact Hsum32'|].
-    destruct (embed_x86_halt_cell_of_wanderN (Kw + m + 2) rows c0 Kw m
-      Hsum32' HKw32 Hhalt0 Hhaltm Hbefore Hmpos HmKw ltac:(lia))
-      as [k [X [Hrun [Hfr [Hsafe [Hrep Hcell]]]]]].
-    split.
-    + rewrite <- Hrun. exact Hrep.
-    + split; [exact Hcell|].
-      pose proof (every_zipper_run_has_address_refinement m
-        (lic_native_init rows c0 Kw) 0) as Hbis.
-      destruct Hbis as [_ [Hh _]].
-      rewrite <- Hh. exact Hhaltm.
+    split; [rewrite <- Hrun; exact Hrep|].
+    split; [exact Hcell|].
+    pose proof (every_zipper_run_has_address_refinement m
+      (lic_native_init rows c0 Kw) 0) as Hbis.
+    destruct Hbis as [_ [Hh _]].
+    rewrite <- Hh. exact Hhaltm.
   - intros [tn [Kw [m [k Hrest]]]].
     destruct Hrest as (_ & HmKw & _ & _ & _ & _ & _ & Haddr).
     assert (HcfgRun : c_halted (run m
