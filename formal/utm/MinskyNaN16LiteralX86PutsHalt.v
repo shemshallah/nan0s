@@ -494,8 +494,9 @@ Proof.
   { unfold P3, puts_after_movi3N. fold P2.
     rewrite (lp_execN_movi_regN_neq tn P2 3 4 15) by lia.
     exact Hr15_2. }
-  assert (Hrun12 : lp_runN tn (1 + 1) L = P2).
-  { apply (lp_runN_append_eq tn 1 1 L P1 P2 Hrun1 Hhalt1 Hrun2). }
+  assert (Hrun12 : lp_runN tn 2 L = P2).
+  { change (lp_runN tn (1 + 1) L = P2).
+    apply (lp_runN_append_eq tn 1 1 L P1 P2 Hrun1 Hhalt1 Hrun2). }
   assert (HrunAll : lp_runN tn 3 L = P3).
   { change (lp_runN tn (2 + 1) L = P3).
     apply (lp_runN_append_eq tn 2 1 L P2 P3).
@@ -680,8 +681,9 @@ Proof.
   { unfold Y. rewrite lp_execN_retp_regN. exact Hr13_2. }
   assert (Hr15_3 : lget_regN (lp_reg Y) 15 = lget_regN (lp_reg L) 15).
   { unfold Y. rewrite lp_execN_retp_regN. exact Hr15_2. }
-  assert (Hrun12 : lp_runN tn (1 + 1) L = B2).
-  { apply (lp_runN_append_eq tn 1 1 L B1 B2 Hrun1 Hhalt1 Hrun2). }
+  assert (Hrun12 : lp_runN tn 2 L = B2).
+  { change (lp_runN tn (1 + 1) L = B2).
+    apply (lp_runN_append_eq tn 1 1 L B1 B2 Hrun1 Hhalt1 Hrun2). }
   assert (HrunAll : lp_runN tn 3 L = Y).
   { change (lp_runN tn (2 + 1) L = Y).
     apply (lp_runN_append_eq tn 2 1 L B2 Y).
