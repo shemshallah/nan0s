@@ -364,14 +364,17 @@ Proof.
   - cbn [x64_ref_run_ok_bool x64_ref_run_pre] in *.
     destruct (ri_halted r) eqn:Eh.
     + exact I.
-    + destruct (x64_decode (skipn (ri_rip r) bytes))
+    + rewrite Eh in H. cbn iota in H.
+      destruct (x64_decode (skipn (ri_rip r) bytes))
         as [[i rest]|] eqn:Ed.
-      * apply andb_true_iff in H. destruct H as [Hpre Hrec].
+      * rewrite Ed in H. cbn iota in H.
+        apply andb_true_iff in H. destruct H as [Hpre Hrec].
         split.
         -- unfold x64_ref_decode_pre. rewrite Ed.
            apply x64_ref_step_pre_bool_sound. exact Hpre.
         -- apply IH. exact Hrec.
-      * split.
+      * rewrite Ed in H. cbn iota in H.
+        split.
         -- unfold x64_ref_decode_pre. rewrite Ed. exact I.
         -- assert (Hstep : x64_ref_step bytes r = r).
            { unfold x64_ref_step. rewrite Eh. cbn iota. rewrite Ed. reflexivity. }
