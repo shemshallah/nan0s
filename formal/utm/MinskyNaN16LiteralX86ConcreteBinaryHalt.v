@@ -42,7 +42,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralUnifiedP2R MinskyNaN16LiteralUnifiedP2S
   MinskyNaN16LiteralUnifiedP3R
   MinskyNaN16Action MinskyNaN16RunConcrete MinskyNaN16Universality
-  MinskyLeftInfinite MinskyLeftInfiniteEncode MinskyBookRawBuffer
+  MinskyLeftInfinite MinskyLeftInfiniteEncode MinskyLeftInfiniteSentinel
+  MinskyBookRawBuffer
   MinskyLeftInfiniteClockRun MinskyWideSource
   MinskyAddressRefinement MinskyTable MinskyTableData.
 
