@@ -64,9 +64,10 @@ Proof.
   unfold shr32N.
   assert (Hsh : N.shiftr v (N.of_nat 8) = 0%N).
   { rewrite N.shiftr_div_pow2.
-    apply N.div_small.
-    assert (Hpow : (2 ^ N.of_nat 8)%N = 256%N) by vm_compute.
-    rewrite Hpow. exact Hv. }
+    assert (Hpow : (2 ^ N.of_nat 8)%N = 256%N).
+    { vm_compute. reflexivity. }
+    rewrite Hpow.
+    apply N.div_small. exact Hv. }
   rewrite Hsh.
   vm_compute. reflexivity.
 Qed.
@@ -524,6 +525,192 @@ Proof.
   split; [exact Hr2_3|exact Hr15_3].
 Qed.
 
+Ltac split_and := repeat match goal with |- _ /\ _ => split end.
+
+Lemma N_eqb_zero_false_of_neq :
+  forall v : N, v <> 0%N -> N.eqb v 0%N = false.
+Proof.
+  intros v Hv. apply N.eqb_neq. exact Hv.
+Qed.
+
+Theorem puts_zero_returnN :
+  forall tn L,
+    lp_pc L = 87 ->
+    lp_halted L = false ->
+    List.length (lp_reg L) = 16 ->
+    CodeOKmN tn (lp_mem L) ->
+    MemP_wfN tn (lp_mem L) ->
+    lget_regN (lp_reg L) 0 = 0%N ->
+    lget_regN (lp_reg L) 13 = 1%N ->
+    lget_regN (lp_reg L) 2 = 0%N ->
+    lget_regN (lp_reg L) 4 = 255%N ->
+    exists Y,
+      lp_runN tn 3 L = Y /\
+      lp_run_safeN tn 3 L fixture_prog_full /\
+      lp_pc Y = lget_reg (lp_reg L) 15 /\
+      lp_halted Y = false /\
+      lp_mem Y = lp_mem L /\
+      List.length (lp_reg Y) = 16 /\
+      CodeOKmN tn (lp_mem Y) /\
+      MemP_wfN tn (lp_mem Y) /\
+      lget_regN (lp_reg Y) 0 = 0%N /\
+      lget_regN (lp_reg Y) 13 = 1%N /\
+      lget_regN (lp_reg Y) 15 = lget_regN (lp_reg L) 15.
+Proof.
+  intros tn L Hpc Hhalt Hlen Hcode Hwf Hr0 Hr13 Hr2 Hr4.
+  set (B1 := lp_execN tn L (pBOOL 8 5 2 4)).
+  set (B2 := lp_execN tn B1 (pCMP 5 0)).
+  set (Y := lp_execN tn B2 (pRETP pEQ)).
+  assert (Hstep1 : lp_stepN tn L = B1).
+  { unfold B1.
+    exact (lp_step_decodeN tn L 87 (pBOOL 8 5 2 4)
+      Hpc ltac:(lia) Hcode ltac:(vm_compute; reflexivity)). }
+  assert (Hrun1 : lp_runN tn 1 L = B1).
+  { rewrite (lp_runN_one tn L Hhalt). exact Hstep1. }
+  assert (Hsafe1 : lp_run_safeN tn 1 L fixture_prog_full).
+  { eapply lp_run_safe_one_stepN.
+    - exact Hhalt.
+    - rewrite Hpc. rewrite (Hcode 87 ltac:(lia)).
+      vm_compute. reflexivity.
+    - rewrite Hpc. vm_compute. reflexivity.
+    - unfold LPInstrSideN. split_and; try lia; try reflexivity; exact Hr4. }
+  assert (Hpc1 : lp_pc B1 = 88).
+  { unfold B1. rewrite lp_execN_bool_pc, Hpc. reflexivity. }
+  assert (Hhalt1 : lp_halted B1 = false).
+  { unfold B1. rewrite lp_execN_bool_halted. exact Hhalt. }
+  assert (Hmem1 : lp_mem B1 = lp_mem L).
+  { unfold B1. apply lp_execN_bool_mem. }
+  assert (Hlen1 : List.length (lp_reg B1) = 16).
+  { unfold B1. rewrite lp_execN_reg_length. exact Hlen. }
+  assert (Hcode1 : CodeOKmN tn (lp_mem B1)).
+  { intros pc Hlt. rewrite Hmem1. exact (Hcode pc Hlt). }
+  assert (Hwf1 : MemP_wfN tn (lp_mem B1)).
+  { rewrite Hmem1. exact Hwf. }
+  assert (Hr0_1 : lget_regN (lp_reg B1) 0 = 0%N).
+  { unfold B1.
+    rewrite (lp_execN_bool_regN_neq tn L 8 5 2 4 0) by lia.
+    exact Hr0. }
+  assert (Hr13_1 : lget_regN (lp_reg B1) 13 = 1%N).
+  { unfold B1.
+    rewrite (lp_execN_bool_regN_neq tn L 8 5 2 4 13) by lia.
+    exact Hr13. }
+  assert (Hr5_1 : lget_regN (lp_reg B1) 5 = 0%N).
+  { unfold B1.
+    rewrite (lp_execN_bool_regN_eq tn L 8 5 2 4)
+      by (rewrite Hlen; lia).
+    rewrite Hr2, Hr4, bool_resN_8_local.
+    vm_compute. reflexivity. }
+  assert (Hk1 : lp_k B1 = 2).
+  { unfold B1. rewrite lp_execN_bool_k.
+    rewrite Hr2, Hr4, bool_resN_8_local.
+    vm_compute. reflexivity. }
+  assert (Hr15_1 : lget_regN (lp_reg B1) 15 = lget_regN (lp_reg L) 15).
+  { unfold B1.
+    rewrite (lp_execN_bool_regN_neq tn L 8 5 2 4 15) by lia.
+    reflexivity. }
+
+  assert (Hstep2 : lp_stepN tn B1 = B2).
+  { unfold B2.
+    exact (lp_step_decodeN tn B1 88 (pCMP 5 0)
+      Hpc1 ltac:(lia) Hcode1 ltac:(vm_compute; reflexivity)). }
+  assert (Hrun2 : lp_runN tn 1 B1 = B2).
+  { rewrite (lp_runN_one tn B1 Hhalt1). exact Hstep2. }
+  assert (Hsafe2 : lp_run_safeN tn 1 B1 fixture_prog_full).
+  { eapply lp_run_safe_one_stepN.
+    - exact Hhalt1.
+    - rewrite Hpc1. rewrite (Hcode1 88 ltac:(lia)).
+      vm_compute. reflexivity.
+    - rewrite Hpc1. vm_compute. reflexivity.
+    - apply LPInstrSideN_cmp; lia. }
+  assert (Hpc2 : lp_pc B2 = 89).
+  { unfold B2. rewrite lp_execN_cmp_pc, Hpc1. reflexivity. }
+  assert (Hhalt2 : lp_halted B2 = false).
+  { unfold B2. rewrite lp_execN_cmp_halted. exact Hhalt1. }
+  assert (Hmem2 : lp_mem B2 = lp_mem L).
+  { unfold B2. rewrite literal_lp_memN_pCMP. exact Hmem1. }
+  assert (Hlen2 : List.length (lp_reg B2) = 16).
+  { unfold B2. rewrite lp_execN_reg_length. exact Hlen1. }
+  assert (Hcode2 : CodeOKmN tn (lp_mem B2)).
+  { intros pc Hlt. rewrite Hmem2. exact (Hcode pc Hlt). }
+  assert (Hwf2 : MemP_wfN tn (lp_mem B2)).
+  { rewrite Hmem2. exact Hwf. }
+  assert (Hr0_2 : lget_regN (lp_reg B2) 0 = 0%N).
+  { unfold B2. rewrite lp_execN_cmp_regN. exact Hr0_1. }
+  assert (Hr13_2 : lget_regN (lp_reg B2) 13 = 1%N).
+  { unfold B2. rewrite lp_execN_cmp_regN. exact Hr13_1. }
+  assert (Hr15_2 : lget_regN (lp_reg B2) 15 = lget_regN (lp_reg L) 15).
+  { unfold B2. rewrite lp_execN_cmp_regN. exact Hr15_1. }
+  assert (Hk2 : lp_k B2 = 2).
+  { unfold B2. rewrite lp_execN_cmp_k.
+    rewrite Hr5_1, Hr0_1.
+    vm_compute. reflexivity. }
+
+  assert (Hpred2 : pred_passes (pred_nat pEQ) (lp_k B2) = true).
+  { rewrite Hk2. vm_compute. reflexivity. }
+  assert (Hstep3 : lp_stepN tn B2 = Y).
+  { unfold Y.
+    exact (lp_step_decodeN tn B2 89 (pRETP pEQ)
+      Hpc2 ltac:(lia) Hcode2 ltac:(vm_compute; reflexivity)). }
+  assert (Hrun3 : lp_runN tn 1 B2 = Y).
+  { rewrite (lp_runN_one tn B2 Hhalt2). exact Hstep3. }
+  assert (Hsafe3 : lp_run_safeN tn 1 B2 fixture_prog_full).
+  { eapply lp_run_safe_one_stepN.
+    - exact Hhalt2.
+    - rewrite Hpc2. rewrite (Hcode2 89 ltac:(lia)).
+      vm_compute. reflexivity.
+    - rewrite Hpc2. vm_compute. reflexivity.
+    - change (lp_k B2 <> 3). rewrite Hk2. discriminate. }
+  assert (Hpc3 : lp_pc Y = lget_reg (lp_reg L) 15).
+  { unfold Y. rewrite lp_execN_retp_pc, Hpred2. cbn.
+    unfold lget_reg. rewrite Hr15_2. reflexivity. }
+  assert (Hhalt3 : lp_halted Y = false).
+  { unfold Y. rewrite lp_execN_retp_halted. exact Hhalt2. }
+  assert (Hmem3 : lp_mem Y = lp_mem L).
+  { unfold Y. rewrite lp_execN_retp_mem. exact Hmem2. }
+  assert (Hlen3 : List.length (lp_reg Y) = 16).
+  { unfold Y. rewrite lp_execN_reg_length. exact Hlen2. }
+  assert (Hcode3 : CodeOKmN tn (lp_mem Y)).
+  { intros pc Hlt. rewrite Hmem3. exact (Hcode pc Hlt). }
+  assert (Hwf3 : MemP_wfN tn (lp_mem Y)).
+  { rewrite Hmem3. exact Hwf. }
+  assert (Hr0_3 : lget_regN (lp_reg Y) 0 = 0%N).
+  { unfold Y. rewrite lp_execN_retp_regN. exact Hr0_2. }
+  assert (Hr13_3 : lget_regN (lp_reg Y) 13 = 1%N).
+  { unfold Y. rewrite lp_execN_retp_regN. exact Hr13_2. }
+  assert (Hr15_3 : lget_regN (lp_reg Y) 15 = lget_regN (lp_reg L) 15).
+  { unfold Y. rewrite lp_execN_retp_regN. exact Hr15_2. }
+  assert (Hrun12 : lp_runN tn (1 + 1) L = B2).
+  { apply (lp_runN_append_eq tn 1 1 L B1 B2 Hrun1 Hhalt1 Hrun2). }
+  assert (HrunAll : lp_runN tn 3 L = Y).
+  { change (lp_runN tn (2 + 1) L = Y).
+    apply (lp_runN_append_eq tn 2 1 L B2 Y).
+    - exact Hrun12.
+    - rewrite Hrun12. exact Hhalt2.
+    - exact Hrun3. }
+  assert (Hsafe12 : lp_run_safeN tn (1 + 1) L fixture_prog_full).
+  { eapply lp_run_safe_appendN with (a := 1) (b := 1).
+    - exact Hsafe1.
+    - rewrite Hrun1. exact Hsafe2. }
+  assert (HsafeAll : lp_run_safeN tn 3 L fixture_prog_full).
+  { change (lp_run_safeN tn (2 + 1) L fixture_prog_full).
+    eapply lp_run_safe_appendN with (a := 2) (b := 1).
+    - exact Hsafe12.
+    - rewrite Hrun12. exact Hsafe3. }
+  exists Y.
+  split; [exact HrunAll|].
+  split; [exact HsafeAll|].
+  split; [exact Hpc3|].
+  split; [exact Hhalt3|].
+  split; [exact Hmem3|].
+  split; [exact Hlen3|].
+  split; [exact Hcode3|].
+  split; [exact Hwf3|].
+  split; [exact Hr0_3|].
+  split; [exact Hr13_3|exact Hr15_3].
+Qed.
+
+Print Assumptions N_eqb_zero_false_of_neq.
+Print Assumptions puts_zero_returnN.
 Print Assumptions lp_runN_append_eq.
 Print Assumptions bool_resN_8_local.
 Print Assumptions land_255_eq_of_lt256.
