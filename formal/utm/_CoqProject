@@ -260,3 +260,4 @@ MinskyNaN16LiteralX86MainTest.v
 MinskyNaN16LiteralX86BinaryHalt.v
 MinskyNaN16LiteralX86ConcreteBinaryHalt.v
 MinskyNaN16LiteralX86FamilyBinaryHalt.v
+MinskyNaN16LiteralX86BinaryHaltPC.v

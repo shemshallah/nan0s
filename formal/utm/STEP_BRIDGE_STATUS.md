@@ -2677,7 +2677,11 @@ frame; the canonical VM/address halting form is already unconditional.
   `x86_binary_halt_of_native_halt_32N` and clock-parameterized wrappers
   for `p1r_R`, `p1w_R`, `p2r_R`, `p3r_R`, `pwr_R`, and `pwl` under the
   explicit non-wrapping tape-window bound
-  `tape_lo + Kw + Kw + 2 <= 2^32`.  Remaining
+  `tape_lo + Kw + Kw + 2 <= 2^32`.
+  `MinskyNaN16LiteralX86BinaryHaltPC.v` projects the final halted
+  program counter: `nan0s_unified_image_x86_binary_halt_pc_iffN` and
+  `always_right_x86_binary_halt_pc_512N` include both the literal and
+  x86 state PC disjunctions `pc = 98 \/ pc = 28`.  Remaining
   Track D/E work is further projections of the halted x86 output/state.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with

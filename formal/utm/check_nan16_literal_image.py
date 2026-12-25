@@ -71,6 +71,7 @@ COQ_X86_MAIN_TEST = ROOT / "formal/utm/MinskyNaN16LiteralX86MainTest.v"
 COQ_X86_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86BinaryHalt.v"
 COQ_X86_CONCRETE_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86ConcreteBinaryHalt.v"
 COQ_X86_FAMILY_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86FamilyBinaryHalt.v"
+COQ_X86_BINARY_HALT_PC = ROOT / "formal/utm/MinskyNaN16LiteralX86BinaryHaltPC.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2125,6 +2126,26 @@ def main() -> int:
                 "Theorem p3r_R_x86_binary_halt",
                 "Theorem pwr_R_x86_binary_halt",
                 "Theorem pwl_x86_binary_halt",
+            )
+        ),
+    )
+    try:
+        x86_binary_halt_pc_text = COQ_X86_BINARY_HALT_PC.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 binary-halt PC file present", False, str(exc))
+        x86_binary_halt_pc_text = ""
+    checker.check(
+        "Coq x86 binary-halt PC declarations",
+        all(
+            marker in x86_binary_halt_pc_text
+            for marker in (
+                "Lemma main_exit_paths_haltsN_pc",
+                "Theorem main_from_halted_frameN_pc",
+                "Theorem lp_loop_init_binary_haltN_pc",
+                "Theorem embed_x86_binary_halt_pc_of_head_boundsN",
+                "Theorem embed_x86_binary_halt_pc_of_wanderN",
+                "Theorem nan0s_unified_image_x86_binary_halt_pc_iffN",
+                "Theorem always_right_x86_binary_halt_pc_512N",
             )
         ),
     )
