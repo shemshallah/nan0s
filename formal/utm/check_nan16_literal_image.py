@@ -74,6 +74,7 @@ COQ_UNIFIED_P2 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2.v"
 COQ_UNIFIED_P2S = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2S.v"
 COQ_UNIFIED_P2R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2R.v"
 COQ_UNIFIED_P2RFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2RFam.v"
+COQ_UNIFIED_P3R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP3R.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -1511,6 +1512,28 @@ def main() -> int:
                 "Theorem lic_head_window_halting_p2r_family",
                 "Theorem p2r_R_image_halting_of_clock",
                 "Theorem p2r_R_head_window_image_halting_of_clock",
+            )
+        ),
+    )
+    try:
+        p3r_text = COQ_UNIFIED_P3R.read_text()
+    except OSError as exc:
+        checker.check("Coq p3r width-three repeated-right source class file present", False, str(exc))
+        p3r_text = ""
+    checker.check(
+        "Coq p3r width-three repeated-right source class declarations",
+        all(
+            marker in p3r_text
+            for marker in (
+                "Definition p3r_row",
+                "Definition p3r_start",
+                "Lemma p3r_step_halted",
+                "Theorem p3r_source_halting",
+                "Lemma p3r_native_halted",
+                "Theorem lic_small_window_halting_p3r",
+                "Theorem lic_head_window_halting_p3r",
+                "Theorem p3r_image_halting",
+                "Theorem p3r_head_window_image_halting",
             )
         ),
     )
