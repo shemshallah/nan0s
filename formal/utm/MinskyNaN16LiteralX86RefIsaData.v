@@ -342,7 +342,7 @@ Proof.
   - (* mov_eax_m *)
     constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
-    + rewrite Hmem, ref_mod32N_idem; reflexivity.
+    + Show. rewrite Hmem, ref_mod32N_idem; reflexivity.
   - (* mov_ecx_m *)
     constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
