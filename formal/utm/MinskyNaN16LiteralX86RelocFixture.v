@@ -649,6 +649,10 @@ Lemma x64_hwr_ok_bool_of_lp_check :
     x64_hwr_lp_ok_check tn prog fuel L stack = true ->
     x64_hwr_ok_bool fuel prog bytes st = true.
 Proof.
+  intros tn fuel prog bytes st L stack
+    Hbytes Hwf Hready Hrep Hrel Hstack Hsafe Hextra Hcheck.
+  revert tn prog bytes st L stack Hbytes Hwf Hready Hrep Hrel Hstack
+    Hsafe Hextra Hcheck.
   induction fuel as [|f IH]; intros tn prog bytes st L stack
     Hbytes Hwf Hready Hrep Hrel Hstack Hsafe Hextra Hcheck.
   - cbn [x64_hwr_ok_bool]. reflexivity.
