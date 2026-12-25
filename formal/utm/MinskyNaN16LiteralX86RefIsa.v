@@ -181,10 +181,17 @@ Definition x64_ref_step_instr
   end.
 
 Ltac ref_ctl_simpl :=
-  cbn [ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
-       ri_rip ri_rsp ri_limit ri_stack ri_halted
-       z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted
-       x64_ref_eax x64_ref_ecx x64_ref_ctl x64_hw_step_instr].
+  unfold x64_ref_eax, x64_ref_ecx, x64_ref_step_instr, x64_hw_step_instr;
+  unfold x64_ref_ctl, x64_ref_nonctl_step, x64_exec_instr;
+  unfold x64_ref_apply_effect, x64_ref_data_effect,
+         ref_eff_mem, ref_eff_rax, ref_eff_rcx, ref_eff_alu, ref_eff_flags,
+         ref_eff_ecx_flags_dead, ref_eff_shift, ref_eff_base;
+  unfold ri_mem, ri_rax, ri_rcx, ri_zf, ri_cf, ri_zf_known, ri_cf_known,
+         ri_rip, ri_rsp, ri_limit, ri_stack, ri_halted,
+         ef_mem, ef_rax, ef_rcx, ef_zf, ef_cf, ef_zf_known, ef_cf_known,
+         z_mem, z_eax, z_ecx, z_zf, z_cf,
+         hw_exec, hw_ip, hw_stack, hw_halted;
+  cbn beta iota zeta.
 
 (** ** Per-instruction equivalence *)
 
@@ -205,15 +212,16 @@ Proof.
        ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
        ri_rip ri_rsp ri_limit ri_stack ri_halted
        z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted] in *.
-  destruct i; cbn [x64_ref_step_instr].
+  destruct i.
   all: try (apply x64_ref_data_step_rel;
             [cbn [x64_ref_data_instr_ok]; exact I | exact HrelKeep]).
   - (* xi_jmp *)
-    cbn [x64_hw_step_instr x64_ref_ctl].
     constructor; ref_ctl_simpl; try assumption; try reflexivity.
   - (* xi_jcc *)
-    cbn [x64_ref_step_pre ri_zf ri_cf ri_zf_known ri_cf_known
-         x64_ref_cc_ready] in Hpre.
+    unfold x64_ref_step_pre in Hpre.
+    unfold x64_ref_cc_ready in Hpre.
+    unfold ri_zf_known, ri_cf_known in Hpre.
+    cbn beta iota zeta in Hpre.
     destruct Hpre as [_ Hready].
     assert (Hcc : x64_ref_cc_holds cc rzf rcf =
                   x64_cc_holds cc hzf hcf).
@@ -227,14 +235,15 @@ Proof.
       - rewrite (Hzf Hready). reflexivity.
       - destruct Hready as [Hz Hc]. rewrite (Hzf Hz), (Hcf Hc). reflexivity.
       - destruct Hready as [Hz Hc]. rewrite (Hzf Hz), (Hcf Hc). reflexivity. }
-    cbn [x64_hw_step_instr x64_ref_ctl].
     constructor; ref_ctl_simpl; try assumption; try reflexivity.
     + rewrite Hcc.
       destruct (x64_cc_holds cc hzf hcf).
       * reflexivity.
       * rewrite Hip; reflexivity.
   - (* xi_call *)
-    cbn [x64_ref_step_pre ri_rsp ri_limit ri_rip] in Hpre.
+    unfold x64_ref_step_pre in Hpre.
+    unfold ri_rsp, ri_limit, ri_rip in Hpre.
+    cbn beta iota zeta in Hpre.
     destruct Hpre as [_ [Hsp Hret]].
     assert (Hret' : (N.of_nat (hip +
         List.length (x64_encode (xi_call rel))) < 2 ^ 64)%N).
@@ -242,11 +251,10 @@ Proof.
     pose proof (x64_stack_mem_rep_push hstk rstk
       rrsp rlim (hip + List.length (x64_encode (xi_call rel)))
       Hstk Hsp Hret') as Hpush.
-    cbn [x64_hw_step_instr x64_ref_ctl].
     constructor; ref_ctl_simpl; try assumption; try reflexivity.
     + rewrite Hip. exact Hpush.
   - (* xi_ret *)
-    cbn [x64_hw_step_instr x64_ref_ctl].
+    ref_ctl_simpl.
     destruct (Nat.eqb rrsp rlim) eqn:E.
     + apply Nat.eqb_eq in E.
       destruct hstk as [|ret rest] eqn:Hlst.
@@ -263,7 +271,6 @@ Proof.
         constructor; ref_ctl_simpl; try assumption; try reflexivity.
         -- rewrite Htop, Nat2N.id. reflexivity.
   - (* xi_halt *)
-    cbn [x64_hw_step_instr x64_ref_ctl].
     constructor; ref_ctl_simpl; try assumption; try reflexivity.
 Qed.
 
