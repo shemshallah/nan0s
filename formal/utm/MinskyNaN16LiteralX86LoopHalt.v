@@ -469,14 +469,14 @@ Proof.
   destruct (x86_run_block_refines_of_ready_safeN tn (k1 + k2)
     initL (x86_state_of_lp initL) fixture_prog_full Hrep0 Hready HsafeAll)
     as [HrepX HreadyX].
+  rewrite HrunAll in HrepX.
+  rewrite HrunAll in HreadyX.
   assert (Hcell : x86_halt_cell_nonzero
       (x86_run_block (k1 + k2) (x86_state_of_lp initL))).
   { unfold x86_halt_cell_nonzero.
-    rewrite (x86_repN_word_at tn (lp_runN tn (k1 + k2) initL)
+    rewrite (x86_repN_word_at tn X2
       (x86_run_block (k1 + k2) (x86_state_of_lp initL))
-      action_halt_addr HrepX
-      (lpr_words tn (lp_runN tn (k1 + k2) initL) HreadyX)).
-    rewrite HrunAll.
+      action_halt_addr HrepX (lpr_words tn X2 HreadyX)).
     change (word_payload (mem_getN tn (lp_mem X2) 102) <> 0%N).
     exact (hfn_p102 HfrH). }
   exists (k1 + k2), X2. split; [exact HrunAll|]. split; [exact HfrH|].
