@@ -347,19 +347,21 @@ Proof.
   assert (Hcfghalt : c_halted cfg = false).
   { unfold cfg, lic_native_init. rewrite Hhalt0.
     unfold lic_q5_encode, book_q5_raw. apply cfg_ml_halted. }
-  assert (Hlower0 : 0 < head_of (address_run 0 address_step_indexed emb) Kw).
+  assert (Hlower0 : 0 < head_of (address_run 0 address_step_indexed
+      (embed_config (lic_native_init rows c0 Kw) 0)) Kw).
   { exact (Hlower 0 ltac:(lia)). }
   assert (HKwpos : 0 < Kw).
-  { unfold emb in Hlower0. unfold head_of in Hlower0.
-    cbn [address_run] in Hlower0.
-    assert (HaHeadEmb : a_head (embed_config cfg 0) = 0%Z) by reflexivity.
+  { unfold head_of in Hlower0. cbn [address_run] in Hlower0.
+    assert (HaHeadEmb : a_head (embed_config
+      (lic_native_init rows c0 Kw) 0) = 0%Z) by reflexivity.
     rewrite HaHeadEmb in Hlower0.
     replace (0 + Z.of_nat Kw)%Z with (Z.of_nat Kw) in Hlower0 by lia.
     rewrite Nat2Z.id in Hlower0. exact Hlower0. }
   assert (HKwbound : Kw + 1 < tn).
   { pose proof (Hupper 0 ltac:(lia)) as B2.
-    unfold emb, head_of in B2. cbn [address_run] in B2.
-    assert (HaHeadEmb : a_head (embed_config cfg 0) = 0%Z) by reflexivity.
+    unfold head_of in B2. cbn [address_run] in B2.
+    assert (HaHeadEmb : a_head (embed_config
+      (lic_native_init rows c0 Kw) 0) = 0%Z) by reflexivity.
     rewrite HaHeadEmb in B2.
     replace (0 + Z.of_nat Kw)%Z with (Z.of_nat Kw) in B2 by lia.
     rewrite Nat2Z.id in B2. exact B2. }
@@ -376,7 +378,7 @@ Proof.
   { apply (ok_runN_of_embed_run tn (m - 1) cfg Kw).
     - exact (config_find_of_address_bounds (m - 1) cfg
         ltac:(rewrite Hcfgstate; lia)
-        ltac:(unfold emb, cfg; exact (lic_native_init_tape_lt8 rows c0 Kw Hhalt0))
+        ltac:(unfold cfg; exact (lic_native_init_tape_lt8 rows c0 Kw Hhalt0))
         ltac:(intros i Hi; apply Hbefore; lia)).
     - intros i Hi.
       split.
