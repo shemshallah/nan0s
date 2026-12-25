@@ -2475,7 +2475,16 @@ frame; the canonical VM/address halting form is already unconditional.
   the right boundary (`p2r_step_halted`, `p2r_source_halting`,
   `p2r_native_halted`, `lic_small_window_halting_p2r`,
   `lic_head_window_halting_p2r`, `p2r_image_halting` and
-  `p2r_head_window_image_halting`).  `MinskyNaN16LiteralX86IpAll.v`
+  `p2r_head_window_image_halting`).
+  `MinskyNaN16LiteralUnifiedP2RFam.v` generalizes this to every right
+  boundary `R` on the same self-loop row (`p2r_start_R`):
+  `p2r_R_eventually_halts`, conditional family witnesses
+  `lic_small_window_halting_p2r_family` /
+  `lic_head_window_halting_p2r_family`, clocked native halt
+  `p2r_R_native_halted_of_clock`, and image witnesses
+  `p2r_R_image_halting_of_clock` /
+  `p2r_R_head_window_image_halting_of_clock`; `p2r_start` is the
+  `R = 3` instance (`p2r_start_R_3_eq`).  `MinskyNaN16LiteralX86IpAll.v`
   adds the uniform all-instruction IP-loop statement including the
   isolated [pCALL] return-address hook (`x64_call_return_write`,
   `x64_ip_block_exec_full`, `x64_ip_full_step_exec_all`,
@@ -2538,7 +2547,9 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralUnifiedP2S.v` adds the tenth concrete source class
   `p2s_start` (width-two one-step run then lookup halt).
   `MinskyNaN16LiteralUnifiedP2R.v` adds the eleventh concrete source
-  class `p2r_start` (width-two repeated right moves then boundary halt).
+  class `p2r_start` (width-two repeated right moves then boundary halt),
+  and `MinskyNaN16LiteralUnifiedP2RFam.v` generalizes it to every right
+  boundary `R` with conditional small/head-window witnesses.
   `MinskyNaN16LiteralX86StackMemory.v`, `MinskyNaN16LiteralX86OutputDevice.v`,
   `MinskyNaN16LiteralX86OutputDeviceFixture.v` and
   `MinskyNaN16LiteralX86HookGrounding.v` ground the CALL return-slot

@@ -73,6 +73,7 @@ COQ_UNIFIED_P1WFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1WFam.v"
 COQ_UNIFIED_P2 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2.v"
 COQ_UNIFIED_P2S = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2S.v"
 COQ_UNIFIED_P2R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2R.v"
+COQ_UNIFIED_P2RFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2RFam.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -1490,6 +1491,26 @@ def main() -> int:
                 "Theorem lic_head_window_halting_p2r",
                 "Theorem p2r_image_halting",
                 "Theorem p2r_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        p2rfam_text = COQ_UNIFIED_P2RFAM.read_text()
+    except OSError as exc:
+        checker.check("Coq p2r boundary-family file present", False, str(exc))
+        p2rfam_text = ""
+    checker.check(
+        "Coq p2r boundary-family declarations",
+        all(
+            marker in p2rfam_text
+            for marker in (
+                "Definition p2r_start_R",
+                "Lemma p2r_R_eventually_halts",
+                "Lemma p2r_R_native_halted_of_clock",
+                "Theorem lic_small_window_halting_p2r_family",
+                "Theorem lic_head_window_halting_p2r_family",
+                "Theorem p2r_R_image_halting_of_clock",
+                "Theorem p2r_R_head_window_image_halting_of_clock",
             )
         ),
     )

@@ -150,6 +150,7 @@ MinskyNaN16LiteralUnifiedP1WFam.v
 MinskyNaN16LiteralUnifiedP2.v
 MinskyNaN16LiteralUnifiedP2S.v
 MinskyNaN16LiteralUnifiedP2R.v
+MinskyNaN16LiteralUnifiedP2RFam.v
 MinskyNaN16LiteralX86Asm.v
 MinskyNaN16LiteralX86Exec.v
 MinskyNaN16LiteralX86ExecMem.v
