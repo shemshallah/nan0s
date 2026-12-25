@@ -708,7 +708,7 @@ Proof.
           (stack := x64_hwr_next_stack (hwr_full st) ins stack).
         -- exact Hbytes.
         -- exact Hwf.
-        -- apply LPReadyN_lp_execN. exact Hready.
+        -- apply LPReadyN_lp_execN; assumption.
         -- exact HnewRep.
         -- exact HnewRel.
         -- exact HnewStack.
