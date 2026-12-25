@@ -64,7 +64,7 @@ Lemma x64_check_addr_bound_lt_lim32 :
   x64_check_addr_bound < x64_lim32.
 Proof.
   unfold x64_check_addr_bound. rewrite x64_lim32_eq.
-  eapply Nat.lt_le_trans with (m := 2 ^ 14).
+  eapply Nat.lt_le_trans with (m := 2 ^ 15).
   - apply Nat.ltb_lt. vm_compute. reflexivity.
   - apply Nat.pow_le_mono_r; lia.
 Qed.
