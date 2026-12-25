@@ -215,7 +215,7 @@ Proof.
   rewrite Hload.
   assert (Hreg : x86_reg64 (x86_state_of_lp L) d =
       lget_regN (lp_reg L) d).
-  { unfold x86_reg64, x86_state_of_lp. cbn [x_reg].
+  { change (word64 (lget_regN (lp_reg L) d) = lget_regN (lp_reg L) d).
     apply word64_of_lt32. apply Hbound. exact Hd. }
   unfold x86_out_char.
   rewrite Hreg.
