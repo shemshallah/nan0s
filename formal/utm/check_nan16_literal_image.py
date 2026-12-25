@@ -77,6 +77,7 @@ COQ_UNIFIED_P2RFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2RFam.v"
 COQ_UNIFIED_P3R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP3R.v"
 COQ_UNIFIED_P3RFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP3RFam.v"
 COQ_UNIFIED_PWRIGHT = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedPWRight.v"
+COQ_UNIFIED_PWLOOKUP = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedPWLookup.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -1580,6 +1581,30 @@ def main() -> int:
                 "Theorem lic_head_window_halting_pwr_family",
                 "Theorem pwr_R_image_halting_of_clock",
                 "Theorem pwr_R_head_window_image_halting_of_clock",
+            )
+        ),
+    )
+    try:
+        pwlookup_text = COQ_UNIFIED_PWLOOKUP.read_text()
+    except OSError as exc:
+        checker.check("Coq arbitrary-width lookup-halt family file present", False, str(exc))
+        pwlookup_text = ""
+    checker.check(
+        "Coq arbitrary-width lookup-halt family declarations",
+        all(
+            marker in pwlookup_text
+            for marker in (
+                "Definition pwl_row",
+                "Definition pwl_start",
+                "Lemma pwl_step_halted",
+                "Theorem pwl_source_halting",
+                "Lemma pwl_rows_2_eq",
+                "Lemma pwl_start_2_eq",
+                "Lemma pwl_native_halted_of_clock",
+                "Theorem lic_small_window_halting_pwl_family",
+                "Theorem lic_head_window_halting_pwl_family",
+                "Theorem pwl_image_halting_of_clock",
+                "Theorem pwl_head_window_image_halting_of_clock",
             )
         ),
     )
