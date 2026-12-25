@@ -248,3 +248,5 @@ MinskyNaN16LiteralUnifiedN.v
 MinskyNaN16LiteralCompatExecN.v
 MinskyNaN16LiteralCompatN.v
 MinskyNaN16LiteralCapstoneN.v
+MinskyNaN16LiteralX86LoopHalt.v
+MinskyNaN16LiteralX86Universality.v

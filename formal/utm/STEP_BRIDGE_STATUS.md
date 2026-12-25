@@ -2632,9 +2632,22 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86RelocProgramDemo.v` verifies it end-to-end on a
   concrete countdown program (`hw_reloc_agreement`).  The full fixture
   control flow and output blocks are now connected through the coupled
-  relocated hardware run (`fixture_hwr_run_final`).  Remaining Track
-  D/E work is further concrete source classes with a head-window or
-  small-window halting witness.
+  relocated hardware run (`fixture_hwr_run_final`).  `MinskyNaN16LiteralX86LoopHalt.v`
+  lifts source halting to an x86 block run through the loop entry state:
+  `body_halt_step_run_safeN` and `body_iters_run_safeN_to2` produce the
+  safe literal prefix and final halted frame, `x86_repN_word_at` and
+  `x86_repN_halt_cell` connect the literal memory to the flat-byte x86
+  halt cell, and `embed_x86_halt_cell_of_head_boundsN` /
+  `embed_x86_halt_cell_of_wanderN` package the refined halt-cell run.
+  `MinskyNaN16LiteralX86Universality.v` replays the source halting
+  equivalence at the x86 block level
+  (`nan0s_unified_image_x86_halt_cell_iffN`, with the explicit
+  non-wrapping tape-window side condition
+  `tape_lo + Kw + m + 2 <= 2^32`) and records the concrete always-right
+  x86 halt-cell witness (`always_right_x86_halt_cell_512N`).  Remaining
+  Track D/E work is further concrete source classes with a head-window
+  or small-window halting witness, and closing the x86 HALT epilogue
+  after the halt-cell result.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is

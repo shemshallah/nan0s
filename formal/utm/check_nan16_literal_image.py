@@ -59,6 +59,8 @@ COQ_X86_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX86Initial.v"
 COQ_X86_INVARIANTS = ROOT / "formal/utm/MinskyNaN16LiteralX86Invariants.v"
 COQ_X86_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86Concrete.v"
 COQ_X86_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX86AlwaysRight.v"
+COQ_X86_LOOP_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86LoopHalt.v"
+COQ_X86_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX86Universality.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -1938,6 +1940,42 @@ def main() -> int:
                 "Lemma hwr_demo_ok_bool",
                 "Lemma hwr_demo_driver_spec",
                 "Theorem hwr_demo_agreement",
+            )
+        ),
+    )
+    try:
+        x86_loophalt_text = COQ_X86_LOOP_HALT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 loop-halt file present", False, str(exc))
+        x86_loophalt_text = ""
+    checker.check(
+        "Coq x86 loop-halt declarations",
+        all(
+            marker in x86_loophalt_text
+            for marker in (
+                "Definition x86_word_at",
+                "Definition x86_halt_cell_nonzero",
+                "Lemma x86_repN_word_at",
+                "Lemma x86_repN_halt_cell",
+                "Theorem body_halt_step_run_safeN",
+                "Theorem body_iters_run_safeN_to2",
+                "Theorem embed_x86_halt_cell_of_head_boundsN",
+                "Theorem embed_x86_halt_cell_of_wanderN",
+            )
+        ),
+    )
+    try:
+        x86_universality_text = COQ_X86_UNIVERSALITY.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 universality file present", False, str(exc))
+        x86_universality_text = ""
+    checker.check(
+        "Coq x86 universality declarations",
+        all(
+            marker in x86_universality_text
+            for marker in (
+                "Theorem nan0s_unified_image_x86_halt_cell_iffN",
+                "Theorem always_right_x86_halt_cell_512N",
             )
         ),
     )
