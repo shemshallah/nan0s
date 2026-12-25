@@ -25,6 +25,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86 MinskyNaN16LiteralX86Refine
   MinskyNaN16LiteralX86Invariants MinskyNaN16LiteralX86Initial
   MinskyNaN16LiteralX86Concrete MinskyNaN16RunConcrete
+  MinskyNaN16LiteralActionPrelude MinskyNaN16Action
   MinskyNaN16Universality MinskyAddressRefinement
   MinskyWideSource MinskyLeftInfinite MinskyTable MinskyTableData.
 
@@ -287,7 +288,7 @@ Theorem embed_x86_halt_cell_of_head_boundsN :
     (forall i, i < m ->
       c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
     (1 <= m)%nat ->
-    (m <= Kw)%nat ->
+    (S m < 2 ^ 32)%nat ->
     (forall i, i < m ->
       0 < head_of (address_run i address_step_indexed
           (embed_config (lic_native_init rows c0 Kw) 0)) Kw) ->
@@ -318,7 +319,7 @@ Theorem embed_x86_halt_cell_of_head_boundsN :
             (lp_loop_initN tn
               (embed_config (lic_native_init rows c0 Kw) 0) Kw (S m) Kw))).
 Proof.
-  intros tn rows c0 Kw m Htn Hhalt0 Hhaltm Hbefore Hmpos HmKw Hlower Hupper.
+  intros tn rows c0 Kw m Htn Hhalt0 Hhaltm Hbefore Hmpos Hmlt Hlower Hupper.
   set (cfg := lic_native_init rows c0 Kw).
   set (emb := embed_config cfg 0).
   set (initL := lp_loop_initN tn emb Kw (S m) Kw).
@@ -344,9 +345,6 @@ Proof.
     rewrite HaHeadEmb in B2.
     replace (0 + Z.of_nat Kw)%Z with (Z.of_nat Kw) in B2 by lia.
     rewrite Nat2Z.id in B2. exact B2. }
-  assert (Hmlt : S m < 2 ^ 32).
-  { apply Nat.lt_le_trans with tn; [lia|].
-    unfold tape_lo in Htn. lia. }
   assert (Hstate5 : a_state emb < 23).
   { unfold emb, embed_config. cbn [a_state]. rewrite Hcfgstate. lia. }
   assert (HhaltF : a_halted emb = false).
@@ -390,7 +388,8 @@ Proof.
     apply Hbefore. lia. }
   destruct (address_run_head_displacement (m - 1) emb Hstate5 Htape8)
     as [_ [_ [Hdisj | HstSym]]].
-  { unfold cpre in Hdisj. rewrite Hhaltpre in Hdisj. discriminate. }
+  { change (a_halted cpre = true) in Hdisj.
+    rewrite Hhaltpre in Hdisj. discriminate. }
   destruct HstSym as [Hstpre Hsympre].
   destruct (fixture_row_fields (a_state cpre) (a_tape cpre (a_head cpre))
     Hstpre (Hsympre (a_head cpre))) as [e [Hfind _]].
@@ -447,13 +446,14 @@ Proof.
   destruct (x86_run_block_refines_of_ready_safeN tn (k1 + k2)
     initL (x86_state_of_lp initL) fixture_prog_full Hrep0 Hready HsafeAll)
     as [HrepX HreadyX].
-  rewrite HrunAll in HrepX, HreadyX.
   assert (Hcell : x86_halt_cell_nonzero
       (x86_run_block (k1 + k2) (x86_state_of_lp initL))).
   { unfold x86_halt_cell_nonzero.
-    rewrite (x86_repN_word_at tn X2
+    rewrite (x86_repN_word_at tn (lp_runN tn (k1 + k2) initL)
       (x86_run_block (k1 + k2) (x86_state_of_lp initL))
-      action_halt_addr HrepX (lpr_words tn X2 HreadyX)).
+      action_halt_addr HrepX
+      (lpr_words tn (lp_runN tn (k1 + k2) initL) HreadyX)).
+    rewrite HrunAll.
     change (word_payload (mem_getN tn (lp_mem X2) 102) <> 0%N).
     exact (hfn_p102 HfrH). }
   exists (k1 + k2), X2. split; [exact HrunAll|]. split; [exact HfrH|].
@@ -500,8 +500,10 @@ Theorem embed_x86_halt_cell_of_wanderN :
               (embed_config (lic_native_init rows c0 Kw) 0) Kw (S m) Kw))).
 Proof.
   intros tn rows c0 Kw m Htn HKw32 Hhalt0 Hhaltm Hbefore Hmpos HmKw Hsum.
+  assert (Hmlt : S m < 2 ^ 32).
+  { unfold tape_lo in Htn. lia. }
   apply (embed_x86_halt_cell_of_head_boundsN tn rows c0 Kw m
-    Htn Hhalt0 Hhaltm Hbefore Hmpos HmKw).
+    Htn Hhalt0 Hhaltm Hbefore Hmpos Hmlt).
   - intros i Hi.
     exact (embed_head_lower_of_wanderN (lic_native_init rows c0 Kw)
       Kw m i Hi HmKw).
