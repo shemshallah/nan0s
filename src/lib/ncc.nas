@@ -1450,6 +1450,7 @@
 .equ W_FP_STARS      0xF0A33  ; function-pointer declarator pointer-layer count
 .equ W_FP_REF        0xF0A34  ; function-pointer declarator reference mode 0/1/2
 .equ W_FP_TMP        0xF0A35  ; abstract function-pointer type construction temp
+.equ W_FP_CALLSYM    0xF0A36  ; indirect-call callee symbol across args
 .equ W_CT_CONST      0xF0F5B  ; cast type-id trailing const flag
 .equ W_MP_OBJCONST   0xF0F5C  ; member-pointer operator receiver const flag
 .equ W_FS_A          0xF0F5D  ; function signature compare A
@@ -16339,6 +16340,7 @@ JMP[NE] @pp_call_fp
 JMP @pp_call_bad
 pp_call_fp:
 ST r1,r0,#W_FPSYM
+ST r1,r0,#W_FP_CALLSYM
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_FPTR_TYPE
@@ -16354,14 +16356,64 @@ JMP[EQ] @pp_call_obj
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[NE] @pp_call_bad
-; reference to class object: callable when the referee is a class
+; reference to function pointer: call through the referent pointer
 LD r1,r0,#W_FPTR_TYPE
 CALL @ty_base
+ST r1,r0,#W_TY_TMP
+CALL @ty_is_funcptr
+CMP r1,r0
+JMP[NE] @pp_call_fpref
+; reference to class object: callable when the referee is a class
+LD r1,r0,#W_TY_TMP
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[EQ] @pp_call_obj
 JMP @pp_call_bad
+pp_call_fpref:
+; expose the reference variable as a far lvalue of pointer-to-function type
+; then let the generic postfix call path invoke it
+ST r0,r0,#W_RVAL
+LD r1,r0,#W_FPSYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.8 r2,r2,r3
+ST r2,r0,#W_LCONST
+LD r2,r1,#SY_KIND
+LD r3,r1,#SY_AUX
+LD r4,r1,#SY_TYPE
+LD r5,r1,#SY_CLS
+ST r4,r0,#W_LTYPE
+ST r4,r0,#W_ETYPE
+MOVI r6,#SK_GLOBAL
+CMP r2,r6
+JMP[EQ] @pp_call_fpref_g
+MOVI r6,1
+CMP r5,r6
+JMP[EQ] @pp_call_fpref_g
+ADD r1,r3,r0
+CALL @px_addr_l
+JMP @pp_call_fpref_load
+pp_call_fpref_g:
+ADD r1,r3,r0
+CALL @px_addr_g
+pp_call_fpref_load:
+MOVI r1,1
+ST r1,r0,#W_LVAL
+LD r1,r0,#W_LTYPE
+CALL @ty_base
+CALL @ty_ptr
+CALL @px_emit_load
+LD r1,r0,#W_LTYPE
+CALL @ty_base
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,2
+ST r1,r0,#W_LVAL
+CALL @p_adv
+CALL @p_postfix_loop
+JMP @pp_done
 pp_call_fp_is:
 ST r0,r0,#W_CALLSYM
 LD r1,r0,#W_FPTR_TYPE
@@ -17067,7 +17119,7 @@ ADDI r3,r14,-1
 LD r2,r3,0
 ST r2,r0,#W_FPNP
 ADDI r14,r14,-2
-LD r1,r0,#W_FPSYM
+LD r1,r0,#W_FP_CALLSYM
 CALL @sym_entry
 LD r2,r1,#SY_AUX
 LD r3,r1,#SY_CLS

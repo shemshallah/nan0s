@@ -1840,11 +1840,31 @@ order for the rest of the P1 C++17 track.
   cover `!C0048` mismatched nested pointer init/assignment/parameter/argument/
   `static_cast`/depth/return types and `!C0054` non-const reference binding to
   a function-pointer temporary.  Limits: direct call syntax through
-  reference-to-function-pointer bindings requires explicit dereference
-  (`(*r)(...)`); top-level const function-pointer declarators (`int (*const
-  p)(int)`), variadic/noexcept distinction and the pre-existing limitation on
-  passing an inline function address directly to an indirect function-pointer
-  call remain.
+  reference-to-function-pointer bindings and inline function-address arguments
+  to indirect calls landed in the next slice; top-level const function-pointer
+  declarators (`int (*const p)(int)`) and variadic/noexcept distinction
+  remain.
+
+- **Indirect calls through function-pointer references and preserved callee
+  symbols** (`tools/ncc_cpp_fpindirect_gate.sh`): `pp_call_fp` detects
+  references to function-pointer symbols (including reference parameters and
+  aliases), materializes the reference slot as a far lvalue of the
+  pointer-to-function type (slot address, pointee load via `px_emit_load`,
+  `W_LVAL=2`) and delegates postfix parsing to `p_postfix_loop` so direct
+  `r(...)` calls use the generic indirect-call path.  `W_FP_CALLSYM`
+  (`0xF0A36`) saves the indirect callee symbol before argument parsing and
+  `pp_callv_emit` uses it instead of `W_FPSYM`, so evaluating an inline
+  function address argument (`&g`) through the function-designator value path
+  no longer redirects the call to the argument's symbol.  Positive coverage
+  includes direct calls through local and parameter function-pointer
+  references, mutation through a reference updating the callee, inline
+  function-address arguments to indirect calls including nested function-
+  pointer parameters, clang++/g++ parity and native x86-64.  Negatives cover
+  `!C0008` direct calls through references to non-function pointers,
+  pointer-to-pointer-to-function values and `int` references, plus `!C0048`
+  wrong-signature inline function address passed to an indirect call.  Limits:
+  top-level const function-pointer declarators (`int (*const p)(int)`) and
+  variadic/noexcept distinction remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

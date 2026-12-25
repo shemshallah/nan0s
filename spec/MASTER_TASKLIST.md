@@ -3143,10 +3143,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       reference, host clang++/g++ parity and native x86-64; 8 negatives cover
       `!C0048` nested init/assignment/param/arg/static_cast/depth/return
       mismatches and `!C0054` non-const reference to a function-pointer
-      temporary; limits: direct reference call syntax requires explicit
-      dereference, top-level const declarators/variadic-noexcept and inline
-      function-address indirect-call arguments remain limited; gated by
+      temporary; limits: direct reference call syntax and inline
+      function-address indirect-call arguments landed in the next slice;
+      top-level const declarators/variadic-noexcept remain limited; gated by
       `ncc_cpp_fpnested_gate` (native x86-64 positive + 8 negatives).
+- [x] C++ indirect calls through function-pointer references and preserved
+      callee symbols: `pp_call_fp` detects TY_REF symbols whose referent is a
+      function pointer, exposes the reference slot as a far lvalue of the
+      pointer-to-function type and delegates postfix parsing to
+      `p_postfix_loop` so direct `r(...)` calls use the generic indirect call
+      path; new scratch `W_FP_CALLSYM` (0xF0A36) preserves the indirect callee
+      symbol across argument parsing so inline function-address arguments
+      (`&g`) no longer overwrite `W_FPSYM` before `pp_callv_emit`; positive
+      covers direct calls through local/parameter function-pointer references,
+      reference mutation updating the callee, inline function-address
+      arguments including nested function-pointer parameters, host clang++/g++
+      parity and native x86-64; 4 negatives cover !C0008 direct calls through
+      non-callable references (int*, int**, int) and !C0048 wrong-signature
+      inline function address passed to an indirect call; limits: top-level
+      const fp declarators and variadic/noexcept distinction remain; gated by
+      `ncc_cpp_fpindirect_gate` (native x86-64 positive + 4 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
