@@ -2681,8 +2681,20 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86BinaryHaltPC.v` projects the final halted
   program counter: `nan0s_unified_image_x86_binary_halt_pc_iffN` and
   `always_right_x86_binary_halt_pc_512N` include both the literal and
-  x86 state PC disjunctions `pc = 98 \/ pc = 28`.  Remaining
-  Track D/E work is further projections of the halted x86 output/state.
+  x86 state PC disjunctions `pc = 98 \/ pc = 28`.
+  `MinskyNaN16LiteralX64RunProjection.v` lifts the x86-64 bridge to
+  arbitrary safe literal runs: `x64_ip_dynamic_run_ip_offset` keeps the
+  dynamic byte IP equal to the current block offset,
+  `x64_driver_run_refines_with_projection` and
+  `x64_ip_dynamic_run_refines_with_projection` project halted flag, PC
+  and output string alongside `Z64FullRep`, and
+  `x64_run_extra_of_check_halted` makes the extra address bounds
+  checkable on any concrete halted run.  For the full `N = 256` fixture,
+  `fixture_x64_ip_dynamic_run_ip` pins the final byte IP to block offset
+  28 and `fixture_x64_ip_dynamic_run_final_state` projects the final
+  `Z64FullRep` state, register slot 1 (`4357`), and the state/head/halt
+  data cells (`2`, `166`, `0`).  Remaining Track D/E work is further
+  concrete source-class witnesses at this x86-64 byte level.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is

@@ -261,3 +261,4 @@ MinskyNaN16LiteralX86BinaryHalt.v
 MinskyNaN16LiteralX86ConcreteBinaryHalt.v
 MinskyNaN16LiteralX86FamilyBinaryHalt.v
 MinskyNaN16LiteralX86BinaryHaltPC.v
+MinskyNaN16LiteralX64RunProjection.v

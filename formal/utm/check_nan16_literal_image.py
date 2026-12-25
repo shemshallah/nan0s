@@ -72,6 +72,7 @@ COQ_X86_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86BinaryHalt.v"
 COQ_X86_CONCRETE_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86ConcreteBinaryHalt.v"
 COQ_X86_FAMILY_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86FamilyBinaryHalt.v"
 COQ_X86_BINARY_HALT_PC = ROOT / "formal/utm/MinskyNaN16LiteralX86BinaryHaltPC.v"
+COQ_X64_RUN_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64RunProjection.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2146,6 +2147,29 @@ def main() -> int:
                 "Theorem embed_x86_binary_halt_pc_of_wanderN",
                 "Theorem nan0s_unified_image_x86_binary_halt_pc_iffN",
                 "Theorem always_right_x86_binary_halt_pc_512N",
+            )
+        ),
+    )
+    try:
+        x64_run_projection_text = COQ_X64_RUN_PROJECTION.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 run-projection file present", False, str(exc))
+        x64_run_projection_text = ""
+    checker.check(
+        "Coq x64 run-projection declarations",
+        all(
+            marker in x64_run_projection_text
+            for marker in (
+                "Definition x64_ip_state_of_full",
+                "Lemma x64_ip_dynamic_run_ip_offset",
+                "Theorem x64_driver_run_refines_with_projection",
+                "Theorem x64_driver_run_state_of_lp_projection",
+                "Theorem x64_ip_dynamic_run_refines_with_projection",
+                "Theorem x64_ip_dynamic_run_state_of_lp_projection",
+                "Lemma x64_run_extra_halted_eq",
+                "Lemma x64_run_extra_of_check_halted",
+                "Theorem fixture_x64_ip_dynamic_run_ip",
+                "Theorem fixture_x64_ip_dynamic_run_final_state",
             )
         ),
     )
