@@ -106,6 +106,7 @@ COQ_X86_STACKMEMRUN = ROOT / "formal/utm/MinskyNaN16LiteralX86StackMemoryRun.v"
 COQ_X86_STACKSEM = ROOT / "formal/utm/MinskyNaN16LiteralX86StackSemantics.v"
 COQ_X86_REFISADATA = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaData.v"
 COQ_X86_REFISA = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsa.v"
+COQ_X86_REFISADEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDemo.v"
 COQ_X86_RELOCRUNDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocRunDemo.v"
 COQ_X86_RELOCPROGDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocProgramDemo.v"
 COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
@@ -1831,6 +1832,25 @@ def main() -> int:
                 "Lemma x64_ref_init_rel",
                 "Lemma x64_ref_hw_call_ok_bool",
                 "Theorem x64_ref_hw_call_run_rel",
+            )
+        ),
+    )
+    try:
+        x86_refisademo_text = COQ_X86_REFISADEMO.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA demo file present", False, str(exc))
+        x86_refisademo_text = ""
+    checker.check(
+        "Coq x86 reference-ISA demo declarations",
+        all(
+            marker in x86_refisademo_text
+            for marker in (
+                "Theorem x64_ref_jump_run_spec",
+                "Theorem x64_ref_jcc_ne_run_spec",
+                "Theorem x64_ref_jcc_eq_run_spec",
+                "Theorem x64_ref_loop_run_spec",
+                "Theorem x64_ref_mem_run_spec",
+                "Theorem x64_ref_ret_empty_run_spec",
             )
         ),
     )

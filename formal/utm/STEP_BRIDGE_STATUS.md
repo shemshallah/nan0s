@@ -2585,6 +2585,14 @@ frame; the canonical VM/address halting form is already unconditional.
   reference model (`x64_ref_hw_call_run_rel`): it halts at RIP 10,
   restores RSP 64, leaves RAX low word 7 and RCX low word 3, and
   retains the pushed return word 10 at stack byte address 56.
+  `MinskyNaN16LiteralX86RefIsaDemo.v` runs the other used-subset
+  concrete programs through the reference ISA: unconditional jump
+  (`x64_ref_jump_run_spec`), conditional branch taken and fall-through
+  (`x64_ref_jcc_ne_run_spec`, `x64_ref_jcc_eq_run_spec`), the
+  byte-linear countdown loop (`x64_ref_loop_run_spec`), immediate
+  store/load through data memory (`x64_ref_mem_run_spec`), and RET on
+  an empty stack (`x64_ref_ret_empty_run_spec`), the last exercising
+  the explicit halt-on-empty stack choice.
   `MinskyNaN16LiteralX86RelocRunDemo.v` exercises the coupled driver on
   a concrete call/loop/RETP/PUTC program with `hwr_demo_agreement`, and
   `MinskyNaN16LiteralX86RelocProgramDemo.v` verifies it end-to-end on a
