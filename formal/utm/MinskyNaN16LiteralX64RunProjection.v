@@ -247,8 +247,9 @@ Lemma x64_run_extra_of_check_halted :
     x64_run_extra tn k L.
 Proof.
   intros tn bound L k Hcheck Hbound Hk.
-  apply (x64_run_extra_halted_eq tn bound k L Hbound _ Hk).
-  apply x64_run_extra_check_sound. exact Hcheck.
+  apply (x64_run_extra_halted_eq tn bound k L Hbound).
+  - apply x64_run_extra_check_sound. exact Hcheck.
+  - exact Hk.
 Qed.
 
 (** ** Concrete fixture projections *)
