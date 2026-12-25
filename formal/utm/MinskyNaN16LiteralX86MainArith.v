@@ -119,7 +119,14 @@ Lemma sum4224_succ_lt_two32 :
 Proof.
   intros k Hk.
   apply Nat.lt_le_trans with (m := 2 ^ 13).
-  - change (4224 + k + 1 < 8192). lia.
+  - assert (Hk' : k + 1 <= 73) by lia.
+    assert (Hle : 4224 + k + 1 <= 4224 + 73).
+    { rewrite Nat.add_assoc. apply Nat.add_le_mono.
+      - apply Nat.le_refl.
+      - exact Hk'. }
+    assert (Hground : 4224 + 73 < 2 ^ 13).
+    { apply Nat.ltb_lt. vm_compute. reflexivity. }
+    exact (Nat.le_lt_trans _ _ _ Hle Hground).
   - apply Nat.pow_le_mono_r; lia.
 Qed.
 
@@ -128,7 +135,14 @@ Lemma sum1576_succ_lt_two32 :
 Proof.
   intros k Hk.
   apply Nat.lt_le_trans with (m := 2 ^ 13).
-  - change (1576 + k + 1 < 8192). lia.
+  - assert (Hk' : k + 1 <= 73) by lia.
+    assert (Hle : 1576 + k + 1 <= 1576 + 73).
+    { rewrite Nat.add_assoc. apply Nat.add_le_mono.
+      - apply Nat.le_refl.
+      - exact Hk'. }
+    assert (Hground : 1576 + 73 < 2 ^ 13).
+    { apply Nat.ltb_lt. vm_compute. reflexivity. }
+    exact (Nat.le_lt_trans _ _ _ Hle Hground).
   - apply Nat.pow_le_mono_r; lia.
 Qed.
 
