@@ -298,8 +298,8 @@ Proof.
     + cbn; reflexivity.
     + cbn; try rewrite Hh; reflexivity.
     + cbn [sx_mem sx_sp sx_limit hw_stack].
-      replace (hw_ip st + List.length (x64_encode (xi_call r)))
-        with (sx_ip sx + List.length (x64_encode (xi_call r)))
+      replace (hw_ip st + List.length (x64_encode (xi_call rel)))
+        with (sx_ip sx + List.length (x64_encode (xi_call rel)))
         by lia.
       apply x64_stack_mem_rep_push; assumption.
   - (* xi_ret *)

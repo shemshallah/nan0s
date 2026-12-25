@@ -105,11 +105,14 @@ Proof.
   intros prog bytes st dev ins Eh Hnth Hout.
   destruct ins as [a b | p t | d a imm | d a imm | d a b | d a b
                  | d a imm | d a imm | d imm | tbl d a b | d | t | | p |].
-  all: try solve [
-    cbn [x64_device_apply];
-    rewrite Hout; symmetry;
-    apply x64_hwr_step_out_non_putc;
-    [ cbn [x64_not_putc]; exact I | exact Eh | exact Hnth ] ].
+  all: try (
+    match goal with
+    | Hn : nth_error prog (f_pc (hwr_full st)) = Some ?t |- _ =>
+        cbn [x64_device_apply];
+        rewrite Hout; symmetry;
+        apply (x64_hwr_step_out_non_putc prog bytes st t);
+        [ cbn [x64_not_putc]; exact I | exact Eh | exact Hn ]
+    end).
   (* pPUTC *)
   cbn [x64_device_apply x64_device_write].
   rewrite Hout. symmetry.
