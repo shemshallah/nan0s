@@ -500,7 +500,7 @@ Proof.
   { change (lp_runN tn (2 + 1) L = P3).
     apply (lp_runN_append_eq tn 2 1 L P2 P3).
     - exact Hrun12.
-    - rewrite Hrun12. exact Hhalt2.
+    - exact Hhalt2.
     - exact Hrun3. }
   assert (Hsafe12 : lp_run_safeN tn (1 + 1) L fixture_prog_full).
   { eapply lp_run_safe_appendN with (a := 1) (b := 1).
@@ -686,7 +686,7 @@ Proof.
   { change (lp_runN tn (2 + 1) L = Y).
     apply (lp_runN_append_eq tn 2 1 L B2 Y).
     - exact Hrun12.
-    - rewrite Hrun12. exact Hhalt2.
+    - exact Hhalt2.
     - exact Hrun3. }
   assert (Hsafe12 : lp_run_safeN tn (1 + 1) L fixture_prog_full).
   { eapply lp_run_safe_appendN with (a := 1) (b := 1).
@@ -1105,23 +1105,23 @@ Proof.
   assert (Hrun123 : lp_runN tn 3 L = S3).
   { change (lp_runN tn (2 + 1) L = S3).
     apply (lp_runN_append_eq tn 2 1 L S2 S3).
-    - exact Hrun12. - rewrite Hrun12. exact Hhalt2. - exact Hrun3. }
+    - exact Hrun12. - exact Hhalt2. - exact Hrun3. }
   assert (Hrun1234 : lp_runN tn 4 L = S4).
   { change (lp_runN tn (3 + 1) L = S4).
     apply (lp_runN_append_eq tn 3 1 L S3 S4).
-    - exact Hrun123. - rewrite Hrun123. exact Hhalt3. - exact Hrun4. }
+    - exact Hrun123. - exact Hhalt3. - exact Hrun4. }
   assert (Hrun12345 : lp_runN tn 5 L = S5).
   { change (lp_runN tn (4 + 1) L = S5).
     apply (lp_runN_append_eq tn 4 1 L S4 S5).
-    - exact Hrun1234. - rewrite Hrun1234. exact Hhalt4. - exact Hrun5. }
+    - exact Hrun1234. - exact Hhalt4. - exact Hrun5. }
   assert (Hrun123456 : lp_runN tn 6 L = S6).
   { change (lp_runN tn (5 + 1) L = S6).
     apply (lp_runN_append_eq tn 5 1 L S5 S6).
-    - exact Hrun12345. - rewrite Hrun12345. exact Hhalt5. - exact Hrun6. }
+    - exact Hrun12345. - exact Hhalt5. - exact Hrun6. }
   assert (HrunAll : lp_runN tn 7 L = S7).
   { change (lp_runN tn (6 + 1) L = S7).
     apply (lp_runN_append_eq tn 6 1 L S6 S7).
-    - exact Hrun123456. - rewrite Hrun123456. exact Hhalt6. - exact Hrun7. }
+    - exact Hrun123456. - exact Hhalt6. - exact Hrun7. }
   assert (Hsafe12 : lp_run_safeN tn 2 L fixture_prog_full).
   { exact (lp_run_safeN_append_eq tn 1 1 L S1 fixture_prog_full
       Hrun1 Hsafe1 Hsafe2). }
