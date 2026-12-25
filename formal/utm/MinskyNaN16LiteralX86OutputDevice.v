@@ -116,7 +116,11 @@ Proof.
         [ cbn [x64_not_putc]; exact I | exact Hf | exact Hn ]
     end).
   (* pPUTC *)
-  unfold x64_device_write. cbn [dev_out].
+  change (append (dev_out dev)
+    (String (Ascii.ascii_of_nat
+      (N.to_nat (N.land
+        (z_eax (hw_exec (hwr_hw (x64_hwr_step prog bytes st)))) 255%N)))
+      EmptyString) = hwr_out (x64_hwr_step prog bytes st)).
   rewrite Hout. symmetry.
   apply x64_hwr_step_out_putc; assumption.
 Qed.
