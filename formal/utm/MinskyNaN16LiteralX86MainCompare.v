@@ -91,9 +91,9 @@ Proof.
   intros tn L i H1 H2.
   unfold C4N, C3N, C2N.
   rewrite lp_execN_jmp_regN, lp_execN_cmp_regN.
-  rewrite (lp_execN_ld_regN_neq tn (C1N tn L) 2 4 0 i) by lia.
+  rewrite (lp_execN_ld_regN_neq tn (C1N tn L) 2 4 0 i) by exact H2.
   unfold C1N.
-  rewrite (lp_execN_ld_regN_neq tn L 1 3 0 i) by lia.
+  rewrite (lp_execN_ld_regN_neq tn L 1 3 0 i) by exact H1.
   reflexivity.
 Qed.
 

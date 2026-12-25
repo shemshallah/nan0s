@@ -54,11 +54,11 @@ Lemma A3N_regN_other_from_C4 :
 Proof.
   intros tn L i H3 H4 H5.
   unfold A3N.
-  rewrite (lp_execN_sub_regN_neq tn (A2N tn L) 5 5 13 i) by lia.
+  rewrite (lp_execN_sub_regN_neq tn (A2N tn L) 5 5 13 i) by exact H5.
   unfold A2N.
-  rewrite (lp_execN_add_regN_neq tn (A1N tn L) 4 4 13 i) by lia.
+  rewrite (lp_execN_add_regN_neq tn (A1N tn L) 4 4 13 i) by exact H4.
   unfold A1N.
-  rewrite (lp_execN_add_regN_neq tn (C4N tn L) 3 3 13 i) by lia.
+  rewrite (lp_execN_add_regN_neq tn (C4N tn L) 3 3 13 i) by exact H3.
   reflexivity.
 Qed.
 

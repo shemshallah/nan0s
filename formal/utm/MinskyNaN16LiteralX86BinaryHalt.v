@@ -331,7 +331,7 @@ Proof.
   unfold tape_lo.
   apply Nat.lt_le_incl.
   apply Nat.lt_trans with (m := 2 ^ 13).
-  - vm_compute. reflexivity.
+  - apply Nat.ltb_lt. vm_compute. reflexivity.
   - apply Nat.pow_lt_mono_r; lia.
 Qed.
 

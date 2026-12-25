@@ -32,13 +32,13 @@ Definition payload_at (tn : nat) (L : LPState) (a : nat) : N :=
 Lemma lt_4352_two32 : 4352 < 2 ^ 32.
 Proof.
   apply Nat.lt_le_trans with (m := 2 ^ 13);
-    [vm_compute; reflexivity | apply Nat.pow_le_mono_r; lia].
+    [apply Nat.ltb_lt; vm_compute; reflexivity | apply Nat.pow_le_mono_r; lia].
 Qed.
 
 Lemma lt_4359_two32 : 4359 < 2 ^ 32.
 Proof.
   apply Nat.lt_le_trans with (m := 2 ^ 13);
-    [vm_compute; reflexivity | apply Nat.pow_le_mono_r; lia].
+    [apply Nat.ltb_lt; vm_compute; reflexivity | apply Nat.pow_le_mono_r; lia].
 Qed.
 
 Lemma mov1_call84_haltsN :
@@ -69,6 +69,10 @@ Proof.
   { destruct Hqa as [[_ Ha]|[_ Ha]]; rewrite Ha;
       [exact lt_4359_two32 | exact lt_4352_two32]. }
   assert (Hqlt : q < 99).
+  { destruct Hqa as [[Hq _]|[Hq _]]; rewrite Hq; lia. }
+  assert (HqSlt : S q < 99).
+  { destruct Hqa as [[Hq _]|[Hq _]]; rewrite Hq; lia. }
+  assert (HqSSlt : S (S q) < 99).
   { destruct Hqa as [[Hq _]|[Hq _]]; rewrite Hq; lia. }
   set (F1 := lp_execN tn L (pMOVI 1 a)).
   assert (Hstep1 : lp_stepN tn L = F1).
@@ -120,13 +124,13 @@ Proof.
   assert (Hstep2 : lp_stepN tn F1 = F2).
   { unfold F2.
     exact (lp_step_decodeN tn F1 (S q) (pCALL 84)
-      HpcF1 ltac:(lia) HcodeF1 HnthCall). }
+      HpcF1 HqSlt HcodeF1 HnthCall). }
   assert (Hrun2 : lp_runN tn 1 F1 = F2).
   { rewrite (lp_runN_one tn F1 HhaltF1). exact Hstep2. }
   assert (Hsafe2 : lp_run_safeN tn 1 F1 fixture_prog_full).
   { eapply lp_run_safe_one_stepN.
     - exact HhaltF1.
-    - rewrite HpcF1. rewrite (HcodeF1 (S q) ltac:(lia)).
+    - rewrite HpcF1. rewrite (HcodeF1 (S q) HqSlt).
       rewrite HnthCall. reflexivity.
     - rewrite HpcF1. rewrite HnthCall. reflexivity.
     - apply LPInstrSideN_call. exact HpcF1lt. }
@@ -177,13 +181,13 @@ Proof.
   assert (Hstep3 : lp_stepN tn Y1 = F3).
   { unfold F3.
     exact (lp_step_decodeN tn Y1 (S (S q)) pHALT
-      HpcY1' ltac:(lia) HcodeY1 HnthHalt). }
+      HpcY1' HqSSlt HcodeY1 HnthHalt). }
   assert (Hrun3 : lp_runN tn 1 Y1 = F3).
   { rewrite (lp_runN_one tn Y1 HhaltY1). exact Hstep3. }
   assert (Hsafe3 : lp_run_safeN tn 1 Y1 fixture_prog_full).
   { eapply lp_run_safe_one_stepN.
     - exact HhaltY1.
-    - rewrite HpcY1'. rewrite (HcodeY1 (S (S q)) ltac:(lia)).
+    - rewrite HpcY1'. rewrite (HcodeY1 (S (S q)) HqSSlt).
       rewrite HnthHalt. reflexivity.
     - rewrite HpcY1'. rewrite HnthHalt. reflexivity.
     - unfold LPInstrSideN. exact I. }

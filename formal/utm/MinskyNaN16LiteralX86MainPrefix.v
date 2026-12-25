@@ -61,9 +61,9 @@ Proof.
     + rewrite lp_execN_reg_length. exact Hl.
     + intros pc Hpc. rewrite literal_lp_memN_pLD. exact (Hc pc Hpc).
     + rewrite literal_lp_memN_pLD. exact Hw.
-    + rewrite (lp_execN_ld_regN_neq tn L d a imm 0) by lia.
+    + rewrite (lp_execN_ld_regN_neq tn L d a imm 0) by (intro H; apply Hd0; symmetry; exact H).
       exact H0.
-    + rewrite (lp_execN_ld_regN_neq tn L d a imm 13) by lia.
+    + rewrite (lp_execN_ld_regN_neq tn L d a imm 13) by (intro H; apply Hd13; symmetry; exact H).
       exact H13.
 Qed.
 
@@ -83,9 +83,9 @@ Proof.
     + rewrite lp_execN_reg_length. exact Hl.
     + intros pc Hpc. rewrite literal_lp_memN_pMOVI. exact (Hc pc Hpc).
     + rewrite literal_lp_memN_pMOVI. exact Hw.
-    + rewrite (lp_execN_movi_regN_neq tn L d imm 0) by lia.
+    + rewrite (lp_execN_movi_regN_neq tn L d imm 0) by (intro H; apply Hd0; symmetry; exact H).
       exact H0.
-    + rewrite (lp_execN_movi_regN_neq tn L d imm 13) by lia.
+    + rewrite (lp_execN_movi_regN_neq tn L d imm 13) by (intro H; apply Hd13; symmetry; exact H).
       exact H13.
 Qed.
 
@@ -143,9 +143,9 @@ Proof.
     + rewrite lp_execN_reg_length. exact Hl.
     + intros pc Hpc. rewrite lp_execN_add_mem. exact (Hc pc Hpc).
     + rewrite lp_execN_add_mem. exact Hw.
-    + rewrite (lp_execN_add_regN_neq tn L d a b 0) by lia.
+    + rewrite (lp_execN_add_regN_neq tn L d a b 0) by (intro H; apply Hd0; symmetry; exact H).
       exact H0.
-    + rewrite (lp_execN_add_regN_neq tn L d a b 13) by lia.
+    + rewrite (lp_execN_add_regN_neq tn L d a b 13) by (intro H; apply Hd13; symmetry; exact H).
       exact H13.
 Qed.
 
@@ -165,9 +165,9 @@ Proof.
     + rewrite lp_execN_reg_length. exact Hl.
     + intros pc Hpc. rewrite lp_execN_sub_mem. exact (Hc pc Hpc).
     + rewrite lp_execN_sub_mem. exact Hw.
-    + rewrite (lp_execN_sub_regN_neq tn L d a b 0) by lia.
+    + rewrite (lp_execN_sub_regN_neq tn L d a b 0) by (intro H; apply Hd0; symmetry; exact H).
       exact H0.
-    + rewrite (lp_execN_sub_regN_neq tn L d a b 13) by lia.
+    + rewrite (lp_execN_sub_regN_neq tn L d a b 13) by (intro H; apply Hd13; symmetry; exact H).
       exact H13.
 Qed.
 
@@ -214,28 +214,28 @@ Proof.
   intros n Hn.
   assert (H16 : 16 < 2 ^ 32).
   { apply Nat.lt_le_trans with (m := 2 ^ 4);
-      [vm_compute; reflexivity | apply Nat.pow_le_mono_r; lia]. }
+      [apply Nat.ltb_lt; vm_compute; reflexivity | apply Nat.pow_le_mono_r; lia]. }
   lia.
 Qed.
 
 Lemma imm_4224_lt_two32 : 4224 < 2 ^ 32.
 Proof.
   apply Nat.lt_le_trans with (m := 2 ^ 13).
-  - vm_compute. reflexivity.
+  - apply Nat.ltb_lt. vm_compute. reflexivity.
   - apply Nat.pow_le_mono_r; lia.
 Qed.
 
 Lemma imm_166_lt_two32 : 166 < 2 ^ 32.
 Proof.
   apply Nat.lt_le_trans with (m := 2 ^ 8).
-  - vm_compute. reflexivity.
+  - apply Nat.ltb_lt. vm_compute. reflexivity.
   - apply Nat.pow_le_mono_r; lia.
 Qed.
 
 Lemma imm_1576_lt_two32 : 1576 < 2 ^ 32.
 Proof.
   apply Nat.lt_le_trans with (m := 2 ^ 11).
-  - vm_compute. reflexivity.
+  - apply Nat.ltb_lt. vm_compute. reflexivity.
   - apply Nat.pow_le_mono_r; lia.
 Qed.
 
