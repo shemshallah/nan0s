@@ -2671,10 +2671,14 @@ frame; the canonical VM/address halting form is already unconditional.
   `x86_binary_halt_of_native_halt_20N`, producing actual x86 block runs
   with `x_halted = true`, `x86_halt_cell_nonzero`, and address-machine
   halting witnesses (`p1_x86_binary_halt`, ..., `p3r_x86_binary_halt`).
-  Remaining
-  Track D/E work is further parameterized source families with head-window
-  or small-window halting witnesses, and further projections of the halted
-  x86 output/state.
+  `MinskyNaN16LiteralX86FamilyBinaryHalt.v` extends this to the
+  parameterized source families: unconditional `p1f_R_x86_binary_halt`
+  for every shift `R` (clock below `2^20`), plus
+  `x86_binary_halt_of_native_halt_32N` and clock-parameterized wrappers
+  for `p1r_R`, `p1w_R`, `p2r_R`, `p3r_R`, `pwr_R`, and `pwl` under the
+  explicit non-wrapping tape-window bound
+  `tape_lo + Kw + Kw + 2 <= 2^32`.  Remaining
+  Track D/E work is further projections of the halted x86 output/state.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
