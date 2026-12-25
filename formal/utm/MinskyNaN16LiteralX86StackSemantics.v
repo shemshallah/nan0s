@@ -200,19 +200,18 @@ Proof.
          split; [lia | exact Hfit]).
   - (* xi_jcc *)
     destruct (x64_sx_jcc_frame cc rel sx) as [Hsp [Hlim Hmem]].
-    rewrite Hsp, Hlim, Hmem.
-    unfold x64_stack_region_ok. split.
+    unfold x64_stack_region_ok. rewrite Hsp, Hlim, Hmem. split.
     + rewrite <- HspEq. apply Nat.le_add_r.
     + exact Hfit.
   - (* xi_call *)
     destruct (x64_call_choice_fields rel sx)
       as [Hh' [Hip [Hsp [Hmem Hlim]]]].
     destruct Hchoice as [Hcall_sp _].
-    rewrite Hsp, Hlim, Hmem.
+    unfold x64_stack_region_ok. rewrite Hsp, Hlim, Hmem.
     assert (Hle : sx_sp sx <= sx_limit sx)
       by (rewrite <- HspEq; apply Nat.le_add_r).
     assert (Hfit' : sx_sp sx - 8 + 8 <= List.length (sx_mem sx)) by lia.
-    unfold x64_stack_region_ok. split.
+    split.
     + lia.
     + erewrite write64_le_length; [exact Hfit | exact Hfit'].
   - (* xi_ret *)
@@ -238,8 +237,8 @@ Proof.
       * rewrite Hstk in HspEq. cbn [List.length] in HspEq.
         destruct (x64_ret_nonempty_choice_fields sx Hne)
           as [_ [_ [Hsp [Hmem Hlim]]]].
-        rewrite Hsp, Hlim, Hmem.
-        unfold x64_stack_region_ok. split; [lia | exact Hfit].
+        unfold x64_stack_region_ok. rewrite Hsp, Hlim, Hmem.
+        split; [lia | exact Hfit].
 Qed.
 
 (** ** Bundled certificate of the explicit choices *)
