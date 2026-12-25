@@ -504,8 +504,8 @@ Proof.
       assert (Hk2 : lp_k (C4N tn L) = 2).
       { rewrite HkC, E. rewrite <- Heq. rewrite N_ltb_self_false.
         reflexivity. }
-      destruct (main_arith_iterN tn Y k L Hk72 Hinv Hpc22 Hk2 HminvC)
-        as [A [HrunA HsafeA HinvA]].
+      destruct (main_arith_iterN tn Y k L Hk72 Hinv Hpc22 Hk2 HminvC) as [A HrestA].
+      destruct HrestA as (HrunA & HsafeA & HinvA).
       assert (Hrun8 : lp_runN tn 8 L = A).
       { change (lp_runN tn (4 + 4) L = A).
         exact (lp_runN_append_eq tn 4 4 L (C4N tn L) A

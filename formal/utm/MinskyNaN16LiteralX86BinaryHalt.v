@@ -44,8 +44,13 @@ Lemma N_of_nat_lt256_of_lt8 :
   forall s, s < 8 -> (N.of_nat s < 256)%N.
 Proof.
   intros s Hs.
-  destruct s as [|[|[|[|[|[|[|[|s]]]]]]]];
-    try (vm_compute; reflexivity); exfalso; lia.
+  destruct (N.lt_trichotomy (N.of_nat s) 256%N) as [Hlt | [Heq | Hgt]].
+  - exact Hlt.
+  - exfalso. apply (f_equal N.to_nat) in Heq.
+    rewrite Nat2N.id in Heq. change (s = 256) in Heq. lia.
+  - exfalso.
+    pose proof (N_lt_to_nat_lt 256%N (N.of_nat s) Hgt) as Hcontra.
+    rewrite Nat2N.id in Hcontra. change (256 < s) in Hcontra. lia.
 Qed.
 
 Theorem main_from_halted_frameN :
