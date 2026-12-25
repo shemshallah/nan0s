@@ -132,7 +132,7 @@ Proof.
 Qed.
 
 Lemma x64_call_memory_bounds :
-  forall stk m sp limit r ip len,
+  forall stk m sp limit ip len,
     X64StackMemRep stk m sp limit ->
     8 <= sp ->
     sp - 8 + 8 <= List.length m /\
@@ -141,7 +141,7 @@ Lemma x64_call_memory_bounds :
       List.length m /\
     limit <= List.length (write64_le m (sp - 8) (N.of_nat (ip + len))).
 Proof.
-  intros stk m sp limit r ip len Hrep Hsp.
+  intros stk m sp limit ip len Hrep Hsp.
   destruct Hrep as [HspEq Hfit Hload].
   assert (Hle : sp <= limit) by lia.
   assert (Hfit' : sp - 8 + 8 <= List.length m) by lia.
