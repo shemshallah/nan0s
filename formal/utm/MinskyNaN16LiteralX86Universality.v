@@ -94,7 +94,7 @@ Proof.
     split; [exact HKw32|].
     split; [lia|].
     split; [exact Hsum32'|].
-    split; [rewrite <- Hrun; exact Hrep|].
+    split; [rewrite Hrun; exact Hrep|].
     split; [exact Hcell|].
     pose proof (every_zipper_run_has_address_refinement m
       (lic_native_init rows c0 Kw) 0) as Hbis.
@@ -146,7 +146,7 @@ Proof.
     ltac:(intros i Hi; destruct (always_right_head_bounds_512 i Hi) as [_ B2]; exact B2))
     as [k [X [Hrun [Hfr [Hsafe [Hrep Hcell]]]]]].
   exists k.
-  split; [rewrite <- Hrun; exact Hrep| exact Hcell].
+  split; [rewrite Hrun; exact Hrep| exact Hcell].
 Qed.
 
 Print Assumptions always_right_x86_halt_cell_512N.
