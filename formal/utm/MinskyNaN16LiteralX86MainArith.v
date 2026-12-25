@@ -515,7 +515,7 @@ Proof.
       { exact (lp_run_safeN_append_eq tn 4 4 L (C4N tn L)
           fixture_prog_full HrunC HsafeC HsafeA). }
       assert (Hkn' : k + 1 + n = 72) by lia.
-      destruct (IH (k + 1) A Hkn' HinvA) as [kf Z [Hrun2 [Hsafe2 Hout]]].
+      destruct (IH (k + 1) A Hkn' HinvA) as [kf [Z [Hrun2 [Hsafe2 Hout]]]].
       exists (8 + kf), Z.
       split.
       * exact (lp_runN_append_eq tn 8 kf L A Z
@@ -545,7 +545,7 @@ Theorem main_cell_loop_pc7N :
 Proof.
   intros tn Y L Hinv0.
   destruct (cell_loop_until72N tn Y 72 0 L ltac:(lia) Hinv0)
-    as [k1 Y1 [Hrun1 [Hsafe1 Hout]]].
+    as [k1 [Y1 [Hrun1 [Hsafe1 Hout]]]].
   destruct Hout as [Hleft | Hinv72].
   - destruct Hleft as (Hpc96 & HmemY1 & Hminv1).
     exists k1, Y1.

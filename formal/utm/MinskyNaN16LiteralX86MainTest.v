@@ -43,7 +43,7 @@ Theorem main_pc7_to_exitN :
 Proof.
   intros tn L Hpc Hinv Hcell.
   destruct (main_prefix_pc7N tn L Hpc Hinv)
-    as [k1 Y [Hrun1 [Hsafe1 [Hmem1 [Hinv1 Hout]]]]].
+    as [k1 [Y [Hrun1 [Hsafe1 [Hmem1 [Hinv1 Hout]]]]]].
   destruct Hout as [Hpc96 | Hloop].
   - exists k1, Y.
     split; [exact Hrun1|].
@@ -70,7 +70,7 @@ Proof.
       - exact (minv_wf Hinv1).
       - exact (minv_len Hinv1). }
     destruct (main_cell_loop_pc7N tn L Y HinvCell)
-      as [k2 Z [Hrun2 [Hsafe2 [HmemZ [HinvZ HpcZ]]]]].
+      as [k2 [Z [Hrun2 [Hsafe2 [HmemZ [HinvZ HpcZ]]]]]].
     exists (k1 + k2), Z.
     split.
     + exact (lp_runN_append_eq tn k1 k2 L Y Z Hrun1

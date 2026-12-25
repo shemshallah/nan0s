@@ -82,7 +82,7 @@ Proof.
       word_payload (mem_getN tn (lp_mem Y) action_halt_addr) <> 0%N).
   { rewrite Hmem1. exact (hfn_p102 Hfr). }
   destruct (main_pc7_to_exitN tn Y HpcY HmainY HcellY)
-    as [k2 Z [Hrun2 [Hsafe2 [HpcZ [Hmem2 [HmainZ HcellZ]]]]]].
+    as [k2 [Z [Hrun2 [Hsafe2 [HpcZ [Hmem2 [HmainZ HcellZ]]]]]]].
   assert (HmemZX : lp_mem Z = lp_mem X).
   { rewrite Hmem2, Hmem1. reflexivity. }
   assert (Hpay4359 : (payload_at tn Z 4359 < 256)%N).
@@ -101,7 +101,7 @@ Proof.
     (minv_halted HmainZ) (minv_len HmainZ) (minv_code HmainZ)
     (minv_wf HmainZ) (minv_r0 HmainZ) (minv_r13 HmainZ)
     Hpay4359 Hpay4352 HcellZat)
-    as [k3 W [Hrun3 [Hsafe3 [HhaltW [Hmem3 HcellW]]]]].
+    as [k3 [W [Hrun3 [Hsafe3 [HhaltW [Hmem3 HcellW]]]]]].
   assert (Hrun12 : lp_runN tn (4 + k2) X = Z).
   { exact (lp_runN_append_eq tn 4 k2 X Y Z Hrun1 (minv_halted HmainY) Hrun2). }
   assert (HrunAll : lp_runN tn (4 + k2 + k3) X = W).
@@ -167,7 +167,7 @@ Theorem lp_loop_init_binary_haltN :
 Proof.
   intros tn rows c0 Kw m k1 X1 c head Hmlt Hrun1 Hsafe1 Hfr Hp103 Hwin Hsym Hltn.
   destruct (main_from_halted_frameN tn X1 c Kw head Hfr Hp103 Hwin Hsym Hltn)
-    as [k2 Z [Hrun2 [Hsafe2 [HhaltZ [HmemZ HcellZ]]]]].
+    as [k2 [Z [Hrun2 [Hsafe2 [HhaltZ [HmemZ HcellZ]]]]]].
   set (L0 := lp_loop_initN tn
     (embed_config (lic_native_init rows c0 Kw) 0) Kw (S m) Kw).
   assert (HrunAll : lp_runN tn (k1 + k2) L0 = Z).
@@ -259,7 +259,7 @@ Proof.
     (head_of (address_run m address_step_indexed
       (embed_config (lic_native_init rows c0 Kw) 0)) Kw)
     Hmlt Hrun1 Hsafe1 Hfr Hp103 Hwin Hsym Hltn)
-    as [k X [Hrun [Hsafe [Hhalt [Hrep [HhaltX HcellX]]]]]].
+    as [k [X [Hrun [Hsafe [Hhalt [Hrep [HhaltX HcellX]]]]]]].
   exists k, X.
   split; [exact Hrun|].
   split; [exact Hsafe|].
@@ -317,7 +317,7 @@ Proof.
     (head_of (address_run m address_step_indexed
       (embed_config (lic_native_init rows c0 Kw) 0)) Kw)
     Hmlt Hrun1 Hsafe1 Hfr Hp103 Hwin Hsym Hltn)
-    as [k X [Hrun [Hsafe [Hhalt [Hrep [HhaltX HcellX]]]]]].
+    as [k [X [Hrun [Hsafe [Hhalt [Hrep [HhaltX HcellX]]]]]]].
   exists k, X.
   split; [exact Hrun|].
   split; [exact Hsafe|].
@@ -399,7 +399,7 @@ Proof.
       lia. }
     destruct (embed_x86_binary_halt_of_wanderN tn rows c0 Kw m
       Htape_le HKw32 Hhalt0 Hhaltm Hbefore Hmpos HmKw Hmun Hltn)
-      as [k X [Hrun [Hsafe [HhaltL [Hrep [HhaltX HcellX]]]]]].
+      as [k [X [Hrun [Hsafe [HhaltL [Hrep [HhaltX HcellX]]]]]]].
     exists tn, Kw, m, k.
     split; [exact Hmpos|].
     split; [exact HmKw|].
