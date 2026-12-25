@@ -2644,7 +2644,8 @@ frame; the canonical VM/address halting form is already unconditional.
   (`nan0s_unified_image_x86_halt_cell_iffN`, with the explicit
   non-wrapping tape-window side condition
   `tape_lo + Kw + m + 2 <= 2^32`) and records the concrete always-right
-  The x86 HALT epilogue is now closed at the literal and x86-block
+  x86 halt-cell witness (`always_right_x86_halt_cell_512N`).  The x86
+  HALT epilogue is now closed at the literal and x86-block
   levels.  `MinskyNaN16LiteralX86MainExit.v` proves the generic safe
   four-step exit from a counter-one halted frame to pc 7
   (`haltedframe_exit_runN`).  `MinskyNaN16LiteralX86PutsHalt.v` proves
