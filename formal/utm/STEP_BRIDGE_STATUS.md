@@ -2707,8 +2707,13 @@ frame; the canonical VM/address halting form is already unconditional.
   always-right wide witness at the same byte level:
   `always_right_x64_binary_halt_512` exposes its halted x86-64 state,
   PC/output projections, byte-IP offset, byte-fetch trace and
-  address-machine halting.  Remaining Track D/E work is parameterized
-  source-family x86-64 witnesses and further output/state projections.
+  address-machine halting.  `MinskyNaN16LiteralX64FamilyBinaryHalt.v`
+  packages the lookup-failure family at this level:
+  `p1f_R_x64_binary_halt_of_check` lifts any explicitly checked
+  boundary shift [R] to `X64BinaryHaltRunN`, and the concrete shifted
+  boundary [R = 1] is discharged as `p1f_r1_x64_binary_halt`.
+  Remaining Track D/E work is further parameterized source-family
+  x86-64 witnesses and output/state projections.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is

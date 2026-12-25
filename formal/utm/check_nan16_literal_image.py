@@ -75,6 +75,7 @@ COQ_X86_BINARY_HALT_PC = ROOT / "formal/utm/MinskyNaN16LiteralX86BinaryHaltPC.v"
 COQ_X64_RUN_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64RunProjection.v"
 COQ_X64_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX64BinaryHalt.v"
 COQ_X64_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX64AlwaysRight.v"
+COQ_X64_FAMILY_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyBinaryHalt.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2223,6 +2224,26 @@ def main() -> int:
                 "Lemma always_right_x64_ready",
                 "Theorem always_right_x64_binary_halt_512",
                 "x64_ip_fixture_run",
+            )
+        ),
+    )
+    try:
+        x64_family_binary_halt_text = COQ_X64_FAMILY_BINARY_HALT.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 family binary-halt file present", False, str(exc))
+        x64_family_binary_halt_text = ""
+    checker.check(
+        "Coq x64 family binary-halt declarations",
+        all(
+            marker in x64_family_binary_halt_text
+            for marker in (
+                "Lemma p1f_native_m_eq_clock",
+                "Theorem p1f_R_x64_binary_halt_of_check",
+                "Definition p1f_r1_x64_loop0",
+                "Lemma p1f_r1_x64_no_halt_check",
+                "Lemma p1f_r1_x64_check",
+                "Theorem p1f_r1_x64_binary_halt",
+                "x64_run_extra_halted_check",
             )
         ),
     )
