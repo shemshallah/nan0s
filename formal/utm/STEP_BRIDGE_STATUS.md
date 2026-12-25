@@ -2703,8 +2703,12 @@ frame; the canonical VM/address halting form is already unconditional.
   disjunction `98 \/ 28`, output equality, byte-IP block offset, byte
   fetch trace and address-machine halting, and the fixed classes are
   discharged by `p1_x64_binary_halt`, ..., `p3r_x64_binary_halt`.
-  Remaining Track D/E work is parameterized source-family x86-64
-  witnesses and further output/state projections.
+  `MinskyNaN16LiteralX64AlwaysRight.v` adds the unconditional
+  always-right wide witness at the same byte level:
+  `always_right_x64_binary_halt_512` exposes its halted x86-64 state,
+  PC/output projections, byte-IP offset, byte-fetch trace and
+  address-machine halting.  Remaining Track D/E work is parameterized
+  source-family x86-64 witnesses and further output/state projections.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is

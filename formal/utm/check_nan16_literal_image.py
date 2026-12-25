@@ -74,6 +74,7 @@ COQ_X86_FAMILY_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86FamilyBinar
 COQ_X86_BINARY_HALT_PC = ROOT / "formal/utm/MinskyNaN16LiteralX86BinaryHaltPC.v"
 COQ_X64_RUN_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64RunProjection.v"
 COQ_X64_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX64BinaryHalt.v"
+COQ_X64_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX64AlwaysRight.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2203,6 +2204,25 @@ def main() -> int:
                 "Theorem p2r_x64_binary_halt",
                 "Theorem p2s_x64_binary_halt",
                 "Theorem p3r_x64_binary_halt",
+            )
+        ),
+    )
+    try:
+        x64_always_right_text = COQ_X64_ALWAYS_RIGHT.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 always-right file present", False, str(exc))
+        x64_always_right_text = ""
+    checker.check(
+        "Coq x64 always-right declarations",
+        all(
+            marker in x64_always_right_text
+            for marker in (
+                "Definition always_right_x64_loop0",
+                "Definition always_right_x64_bound",
+                "Lemma always_right_x64_check",
+                "Lemma always_right_x64_ready",
+                "Theorem always_right_x64_binary_halt_512",
+                "x64_ip_fixture_run",
             )
         ),
     )
