@@ -1762,11 +1762,32 @@ order for the rest of the P1 C++17 track.
   on const receivers in copy-init/cast/argument/return/ref/pointer/explicit
   contexts, `!C0058` private const operator, `!C0045` built-in/logical/
   switch conversion rejection, `!C005D` implicit explicit operator, and
-  `!C0048` private non-const-only operator.  Limits: conversion-operator
-  candidate scoring during overload ranking (`ty_convop_score` and operator
-  argument ranking probes) still uses the latest declared symbol lookup
-  rather than receiver-constness filtering; conversion operators returning
-  class types requiring chained user conversions remain limited.
+  `!C0048` private non-const-only operator.  Limits: conversion operators
+  returning class types requiring chained user conversions remain limited;
+  conversion-operator scoring during overload ranking landed in the next
+  slice.
+
+- **Conversion-operator receiver constness in overload ranking**
+  (`tools/ncc_cpp_convscore_gate.sh`): `ty_convop_score` accepts receiver
+  constness in r3, normalizes it into `W_CV_RCCONST`, saves/restores the
+  previous value, and uses `mt_lookup_conv` for its synthesized
+  conversion-operator probes.  `ty_match_score` passes decoded
+  `W_TMS_CONST`, so call-overload ranking only considers conversion
+  operators const-compatible with the argument; operator-argument scoring
+  call sites pass unknown context (2) and leave `W_TMS_REFQ` untouched.
+  Valid conversion sequences on non-const receivers using non-const
+  conversion operators set a +1 cv preference in `W_TMS_REFQ` for overload
+  tie-breaking, while const receivers/const operators stay at zero.
+  Positive coverage includes const/non-const conversion operators in both
+  declaration orders and swapped result types across overloaded functions,
+  const/non-const references and pointer dereferences, same-const
+  conversion-result targets, clang++ parity and native x86-64.  Negatives
+  cover `!C0048` non-const conversion operators on const receivers in
+  overloaded and single-candidate calls, `!C0058` private const conversion
+  operator, and `!C005D` explicit const operator used implicitly in call
+  overload conversion.  Limits: conversion operators returning class types
+  requiring chained user conversions remain limited; operator-argument
+  ranking callers pass unknown receiver constness.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

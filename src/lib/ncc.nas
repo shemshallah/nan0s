@@ -20222,6 +20222,7 @@ CMP r1,r2
 JMP[NE] @tms_ref_conv_ctor
 LD r1,r0,#W_CTL_ARG
 LD r2,r0,#W_CTL_TMP
+LD r3,r0,#W_TMS_CONST
 CALL @ty_convop_score
 CMPS r1,r0
 JMP[GE] @tms_d
@@ -20380,6 +20381,7 @@ CMP r1,r2
 JMP[NE] @tms_try_ctor
 LD r1,r0,#W_CTL_ARG
 LD r2,r0,#W_CTL_PAR
+LD r3,r0,#W_TMS_CONST
 CALL @ty_convop_score
 CMPS r1,r0
 JMP[GE] @tms_d
@@ -20532,6 +20534,21 @@ RET
 ty_convop_score:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+LD r4,r0,#W_CV_RCCONST
+ST r4,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_TMS_REFQ
+; receiver constness input at -2 becomes the conversion lookup context
+; (only value 1 is const; 0 non-const; 2 unknown caller context)
+ADDI r3,r14,-2
+LD r4,r3,0
+MOVI r5,1
+CMP r4,r5
+MOVI r4,0
+MOVI[EQ] r4,1
+ST r4,r0,#W_CV_RCCONST
 ; conversion-operator scoring must not nest inside another user conversion
 LD r3,r0,#W_CCQ_DEPTH
 CMP r3,r0
@@ -20561,7 +20578,7 @@ ST r1,r0,#W_CVQ_HASH
 LD r1,r0,#W_CVQ_TGT
 CALL @conv_tok_set
 LD r1,r0,#W_CVQ_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @tcqs_scan
 LD r1,r0,#W_MT_SYM
@@ -20571,6 +20588,8 @@ LA r3,0x02000000
 BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[NE] @tcqs_scan
+LD r1,r0,#W_MT_SYM
+ST r1,r0,#W_CVQ_SYM
 MOVI r1,30
 ST r1,r0,#W_CVQ_BEST
 JMP @tcqs_restore
@@ -20589,7 +20608,7 @@ ST r1,r0,#W_CVQ_I
 LD r1,r0,#W_CVQ_I
 CALL @conv_tok_set
 LD r1,r0,#W_CVQ_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @tcqs_try_ref
 LD r1,r0,#W_MT_SYM
@@ -20619,7 +20638,7 @@ ST r1,r0,#W_CVQ_RTY
 LD r1,r0,#W_CVQ_RTY
 CALL @conv_tok_set
 LD r1,r0,#W_CVQ_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @tcqs_next
 LD r1,r0,#W_MT_SYM
@@ -20661,15 +20680,42 @@ BCOPY r1,r2,r3
 LD r1,r0,#W_CVQ_HASH
 ST r1,r0,#L_HASH
 ST r0,r0,#W_CCQ_DEPTH
-LD r1,r0,#W_CVQ_SYM
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[NE] @tcqs_found
+; valid conversion-operator result on a non-const receiver using a
+; non-const operator gets cv preference for overload tie-breaking; unknown
+; caller context (2) leaves W_TMS_REFQ untouched
+ADDI r3,r14,-2
+LD r6,r3,0
+MOVI r5,2
+CMP r6,r5
+JMP[EQ] @tcqs_unknown_ctx
+ST r0,r0,#W_TMS_REFQ
 LD r1,r0,#W_CVQ_BEST
+ADD r4,r1,r0
+CMPS r1,r0
+JMP[LT] @tcqs_result_done
+LD r2,r0,#W_CVQ_SYM
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CMP r2,r3
+JMP[EQ] @tcqs_result_done
+ADDI r3,r14,-2
+LD r6,r3,0
+CMP r6,r0
+JMP[NE] @tcqs_result_done
+LD r1,r0,#W_CVQ_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x01000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @tcqs_result_done
+MOVI r2,1
+ST r2,r0,#W_TMS_REFQ
+tcqs_result_done:
+ADD r1,r4,r0
 JMP @tcqs_d
-tcqs_found:
+tcqs_unknown_ctx:
 LD r1,r0,#W_CVQ_BEST
 JMP @tcqs_d
 tcqs_none:
@@ -20677,6 +20723,10 @@ MOVI r1,0xFFFF
 SHL r1,r1,16
 ADDI r1,r1,-1
 tcqs_d:
+ADDI r3,r14,-1
+LD r2,r3,0
+ST r2,r0,#W_CV_RCCONST
+ADDI r14,r14,-2
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -31142,6 +31192,7 @@ ADDI r3,r14,-2
 LD r1,r3,0
 ADDI r3,r14,-1
 LD r2,r3,0
+MOVI r3,2
 CALL @ty_convop_score
 CMPS r1,r0
 JMP[GE] @occt_yes
@@ -31318,6 +31369,7 @@ ADDI r3,r14,-2
 LD r1,r3,0
 ADDI r3,r14,-3
 LD r2,r3,0
+MOVI r3,2
 CALL @ty_convop_score
 ST r1,r0,#W_OP_SCV_S
 LD r1,r0,#W_OP_SYM_S

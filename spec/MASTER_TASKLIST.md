@@ -3087,6 +3087,21 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       conversion candidate scoring remains unfiltered and chained class
       conversion results remain limited; gated by `ncc_cpp_convconst_gate`
       (native x86-64 positive + 13 negatives).
+- [x] C++ conversion-operator receiver constness in overload ranking:
+      `ty_convop_score` takes receiver constness in r3, normalizes it into
+      `W_CV_RCCONST`, saves/restores it, and probes conversion operators via
+      `mt_lookup_conv`; `ty_match_score` passes decoded `W_TMS_CONST` while
+      operator-argument scoring passes unknown context (2); valid non-const
+      conversion sequences on non-const receivers set +1 `W_TMS_REFQ`
+      preference for overload tie-breaks; positive covers both declaration
+      orders and swapped result types across overloaded functions,
+      const/non-const refs/pointers and same-const result targets, host
+      clang++ parity and native x86-64; 4 negatives cover `!C0048` non-const
+      conversion rejection in overloaded/single calls, `!C0058` private const
+      operator and `!C005D` explicit const operator used implicitly; limits:
+      class-typed chained conversion results and operator-argument ranking
+      constness remain; gated by `ncc_cpp_convscore_gate` (native x86-64
+      positive + 4 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
