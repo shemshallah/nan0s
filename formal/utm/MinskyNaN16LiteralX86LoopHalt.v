@@ -86,6 +86,9 @@ Proof.
   tauto.
 Qed.
 
+Print Assumptions x86_repN_word_at.
+Print Assumptions x86_repN_halt_cell.
+
 (** ** Final halted body step *)
 
 Theorem body_halt_step_run_safeN :
