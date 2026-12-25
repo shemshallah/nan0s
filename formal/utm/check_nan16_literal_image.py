@@ -73,6 +73,7 @@ COQ_X86_CONCRETE_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86ConcreteB
 COQ_X86_FAMILY_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86FamilyBinaryHalt.v"
 COQ_X86_BINARY_HALT_PC = ROOT / "formal/utm/MinskyNaN16LiteralX86BinaryHaltPC.v"
 COQ_X64_RUN_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64RunProjection.v"
+COQ_X64_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX64BinaryHalt.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2170,6 +2171,38 @@ def main() -> int:
                 "Lemma x64_run_extra_of_check_halted",
                 "Theorem fixture_x64_ip_dynamic_run_ip",
                 "Theorem fixture_x64_ip_dynamic_run_final_state",
+            )
+        ),
+    )
+    try:
+        x64_binary_halt_text = COQ_X64_BINARY_HALT.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 binary-halt file present", False, str(exc))
+        x64_binary_halt_text = ""
+    checker.check(
+        "Coq x64 binary-halt declarations",
+        all(
+            marker in x64_binary_halt_text
+            for marker in (
+                "Definition x64_check_addr_bound",
+                "Lemma x64_step_extra_check_sound",
+                "Lemma x64_run_extra_halted_check_sound",
+                "Lemma no_halt_before_cfg_sound",
+                "Definition x64_embedded_loop_init",
+                "Definition x64_ip_fixture_run",
+                "Definition X64BinaryHaltRunN",
+                "Theorem x64_binary_halt_of_native_check",
+                "Theorem p1_x64_binary_halt",
+                "Theorem p1f_x64_binary_halt",
+                "Theorem p1l_x64_binary_halt",
+                "Theorem p1r_x64_binary_halt",
+                "Theorem p1r3_x64_binary_halt",
+                "Theorem p1rf_x64_binary_halt",
+                "Theorem p1w_x64_binary_halt",
+                "Theorem p2_x64_binary_halt",
+                "Theorem p2r_x64_binary_halt",
+                "Theorem p2s_x64_binary_halt",
+                "Theorem p3r_x64_binary_halt",
             )
         ),
     )
