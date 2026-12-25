@@ -2513,8 +2513,28 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86RelocFixtureRun.v` verifies the checker and the
   full 21,025-step `N = 256` fixture run (`fixture_hwr_run_final`:
   pc 28, halted, `PASS` output, hardware IP at block offset 28).
+  `MinskyNaN16LiteralX86StackMemory.v` grounds the abstract hardware
+  return stack in byte-addressed stack memory (`X64StackMemRep`,
+  eight-byte little-endian push/pop at `sp-8`/`sp`, and
+  `x64_sx_step_instr_rel` preserving the relation for every instruction),
+  with concrete call/return example `x64_sx_example_spec`.
+  `MinskyNaN16LiteralX86OutputDevice.v` grounds the PUTC hook in an
+  explicit output-device state (`X64OutputDevice`, `x64_device_write`,
+  `x64_device_run_out_eq`) and against the x86 output trace
+  (`x64_putc_hook_char_matches_x86`).
+  `MinskyNaN16LiteralX86OutputDeviceFixture.v` proves the fixture
+  device run emits `pass_string` and has the same character list as
+  `x86_run_trace 21025 (x86_state_of_lp lp_reset)`
+  (`fixture_output_device_final`).
+  `MinskyNaN16LiteralX86HookGrounding.v` links the CALL return-slot
+  hook to the concrete stack push word
+  (`x64_call_hook_matches_stack_memory`).
   `MinskyNaN16LiteralUnifiedP2S.v` adds the tenth concrete source class
   `p2s_start` (width-two one-step run then lookup halt).
+  `MinskyNaN16LiteralX86StackMemory.v`, `MinskyNaN16LiteralX86OutputDevice.v`,
+  `MinskyNaN16LiteralX86OutputDeviceFixture.v` and
+  `MinskyNaN16LiteralX86HookGrounding.v` ground the CALL return-slot
+  and PUTC hooks in concrete stack-memory and output-device semantics.
   `MinskyNaN16LiteralX86RelocRunDemo.v` exercises the coupled driver on
   a concrete call/loop/RETP/PUTC program with `hwr_demo_agreement`, and
   `MinskyNaN16LiteralX86RelocProgramDemo.v` verifies it end-to-end on a

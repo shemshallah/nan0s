@@ -95,6 +95,10 @@ COQ_X86_RELOCSTEP = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocStep.v"
 COQ_X86_RELOCRUN = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocRun.v"
 COQ_X86_RELOCFIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocFixture.v"
 COQ_X86_RELOCFIXTURERUN = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocFixtureRun.v"
+COQ_X86_STACKMEM = ROOT / "formal/utm/MinskyNaN16LiteralX86StackMemory.v"
+COQ_X86_OUTPUTDEV = ROOT / "formal/utm/MinskyNaN16LiteralX86OutputDevice.v"
+COQ_X86_OUTPUTDEVFIX = ROOT / "formal/utm/MinskyNaN16LiteralX86OutputDeviceFixture.v"
+COQ_X86_HOOKGROUND = ROOT / "formal/utm/MinskyNaN16LiteralX86HookGrounding.v"
 COQ_X86_RELOCRUNDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocRunDemo.v"
 COQ_X86_RELOCPROGDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocProgramDemo.v"
 COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
@@ -1616,6 +1620,71 @@ def main() -> int:
                 "Lemma fixture_hwr_lp_ok_check_true",
                 "Lemma fixture_hwr_ok_bool",
                 "Theorem fixture_hwr_run_final",
+            )
+        ),
+    )
+    try:
+        x86_stackmem_text = COQ_X86_STACKMEM.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 stack-memory grounding file present", False, str(exc))
+        x86_stackmem_text = ""
+    checker.check(
+        "Coq x86 stack-memory grounding declarations",
+        all(
+            marker in x86_stackmem_text
+            for marker in (
+                "Definition x64_sx_step_instr",
+                "Lemma x64_stack_mem_rep_push",
+                "Lemma x64_stack_mem_rep_pop",
+                "Lemma x64_sx_step_instr_rel",
+                "Lemma x64_sx_example_spec",
+            )
+        ),
+    )
+    try:
+        x86_outputdev_text = COQ_X86_OUTPUTDEV.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 output-device grounding file present", False, str(exc))
+        x86_outputdev_text = ""
+    checker.check(
+        "Coq x86 output-device grounding declarations",
+        all(
+            marker in x86_outputdev_text
+            for marker in (
+                "Record X64OutputDevice",
+                "Definition x64_device_write",
+                "Lemma x64_device_run_out_eq",
+                "Lemma x64_putc_hook_char_matches_x86",
+            )
+        ),
+    )
+    try:
+        x86_outputdevfix_text = COQ_X86_OUTPUTDEVFIX.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 output-device fixture file present", False, str(exc))
+        x86_outputdevfix_text = ""
+    checker.check(
+        "Coq x86 output-device fixture declarations",
+        all(
+            marker in x86_outputdevfix_text
+            for marker in (
+                "Definition fixture_out_dev_final",
+                "Theorem fixture_output_device_final",
+            )
+        ),
+    )
+    try:
+        x86_hookground_text = COQ_X86_HOOKGROUND.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 hook-grounding file present", False, str(exc))
+        x86_hookground_text = ""
+    checker.check(
+        "Coq x86 hook-grounding declarations",
+        all(
+            marker in x86_hookground_text
+            for marker in (
+                "Lemma x64_hwr_call_fix_slot15",
+                "Theorem x64_call_hook_matches_stack_memory",
             )
         ),
     )
