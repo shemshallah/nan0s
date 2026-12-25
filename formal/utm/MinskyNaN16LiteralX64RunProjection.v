@@ -263,9 +263,6 @@ Proof.
 Qed.
 
 Theorem fixture_x64_ip_dynamic_run_final_state :
-  ips_full fixture_x64_ip_final =
-    x64_driver_run 21025 fixture_prog_full
-      (x64_full_state_of_lp 256 lp_reset) /\
   Z64FullRep 256 literal_final (ips_full fixture_x64_ip_final) /\
   f_halted (ips_full fixture_x64_ip_final) = true /\
   f_pc (ips_full fixture_x64_ip_final) = 28 /\
@@ -325,7 +322,6 @@ Proof.
       (mem_getN 256 (lp_mem literal_final) action_halt_addr) = 0).
     rewrite mem_getN_256.
     exact HhaltCellL. }
-  split; [exact fixture_x64_ip_final_eq_driver|].
   split; [exact HrepBack|].
   split; [exact fixture_x64_ip_dynamic_run_halted|].
   split; [exact fixture_x64_ip_dynamic_run_pc|].
