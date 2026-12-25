@@ -71,6 +71,7 @@ COQ_UNIFIED_P1RF = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1RF.v"
 COQ_UNIFIED_P1W = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1W.v"
 COQ_UNIFIED_P1WFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1WFam.v"
 COQ_UNIFIED_P2 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2.v"
+COQ_UNIFIED_P2S = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2S.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -1437,6 +1438,27 @@ def main() -> int:
                 "Theorem lic_head_window_halting_p2",
                 "Theorem p2_image_halting",
                 "Theorem p2_head_window_image_halting",
+            )
+        ),
+    )
+    try:
+        p2s_text = COQ_UNIFIED_P2S.read_text()
+    except OSError as exc:
+        checker.check("Coq p2s width-two running-step source class file present", False, str(exc))
+        p2s_text = ""
+    checker.check(
+        "Coq p2s width-two running-step source class declarations",
+        all(
+            marker in p2s_text
+            for marker in (
+                "Definition p2s_start",
+                "Lemma p2s_step_halted",
+                "Theorem p2s_source_halting",
+                "Lemma p2s_native_halted",
+                "Theorem lic_small_window_halting_p2s",
+                "Theorem lic_head_window_halting_p2s",
+                "Theorem p2s_image_halting",
+                "Theorem p2s_head_window_image_halting",
             )
         ),
     )
