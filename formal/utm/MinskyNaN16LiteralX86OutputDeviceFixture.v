@@ -27,18 +27,34 @@ Definition fixture_out_dev_final : X64OutputDevice :=
   x64_device_run 21025 fixture_prog_full fixture_hwr_bytes
     fixture_hwr_init fixture_out_dev_init.
 
-Lemma fixture_output_device_out :
-  dev_out fixture_out_dev_final = pass_string.
+Lemma fixture_output_device_run_relation :
+  dev_out fixture_out_dev_final =
+    hwr_out (x64_hwr_run 21025 fixture_prog_full fixture_hwr_bytes
+      fixture_hwr_init).
 Proof.
   unfold fixture_out_dev_final, fixture_out_dev_init,
     x64_output_device_init.
-  rewrite (x64_device_run_out_eq 21025 fixture_prog_full
-    fixture_hwr_bytes fixture_hwr_init
-    {| dev_out := EmptyString; dev_writes := 0 |} eq_refl).
+  apply x64_device_run_out_eq.
+  reflexivity.
+Qed.
+
+Lemma fixture_hwr_run_out_explicit :
+  hwr_out (x64_hwr_run 21025 fixture_prog_full fixture_hwr_bytes
+    fixture_hwr_init) = pass_string.
+Proof.
   pose proof fixture_hwr_run_final as Hfinal.
-  destruct Hfinal as
-    [_ [_ [_ [_ [Hout [_ _]]]]]].
+  destruct Hfinal as [_ [_ [_ [_ [Hout [_ _]]]]]].
+  unfold fixture_hwr_final in Hout.
   exact Hout.
+Qed.
+
+Lemma fixture_output_device_out :
+  dev_out fixture_out_dev_final = pass_string.
+Proof.
+  transitivity (hwr_out (x64_hwr_run 21025 fixture_prog_full
+    fixture_hwr_bytes fixture_hwr_init)).
+  - apply fixture_output_device_run_relation.
+  - apply fixture_hwr_run_out_explicit.
 Qed.
 
 Theorem fixture_output_device_final :
