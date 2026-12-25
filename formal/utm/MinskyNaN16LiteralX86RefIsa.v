@@ -14,7 +14,13 @@
       [x64_ref_run_rel] prove byte-decoded hardware execution agrees
       with this reference semantics for the whole used x64 subset;
     - [x64_ref_run_ok_bool] and its soundness theorem provide a fast
-      boolean checker for the per-step contract. *)
+      boolean checker for the per-step contract.
+
+    Only ZF/CF are tracked in the reference flags; OF is fixed clear,
+    so the [cc_o]/[cc_no] encodings used for the NEVER/ALWAYS predicates
+    evaluate to false/true as in the hardware subset.  Flag results not
+    represented by the compact hardware state are marked unknown by the
+    reference data semantics and must be overwritten before a branch. *)
 
 From Coq Require Import List Arith Bool Lia NArith ZArith.
 Import ListNotations.
