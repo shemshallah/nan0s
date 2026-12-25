@@ -102,7 +102,10 @@ Theorem body_halt_step_run_safeN :
       lp_runN tn k L = X /\
       HaltedFrameN tn X (address_step_with find_entry c) K n
         (BodyNewHead (e_move e) head) /\
-      lp_run_safeN tn k L fixture_prog_full.
+      lp_run_safeN tn k L fixture_prog_full /\
+      WindowTapeWN tn (lp_mem X) (address_step_with find_entry c) K tn /\
+      (forall z, a_tape (address_step_with find_entry c) z < 8) /\
+      word_payload (mem_getN tn (lp_mem X) 103) = N.of_nat 7.
 Proof.
   intros tn L c K n head e Hnpos Hnlt Hfr Hfind Ehalt Hnhbound.
   pose proof (lfn_ahalted Hfr) as Hah.
@@ -207,6 +210,22 @@ Proof.
   { eapply lp_run_safe_appendN with (a := 3) (b := k).
     - apply (loop_control_safeN tn L n Hnpos Hnlt Hcounter).
     - rewrite Hrun3. exact Hsafe. }
+  assert (HsymNew : forall z,
+      a_tape (address_step_with find_entry c) z < 8).
+  { intro z. rewrite (address_step_tape c e Hah Hfind).
+    apply write_at_lt8.
+    - apply minsky_entry_write_lt8. exact Hin.
+    - exact (lfn_sym Hfr). }
+  assert (Hp103 : word_payload (mem_getN tn (lp_mem X) 103) =
+      N.of_nat 7).
+  { rewrite Hmem.
+    transitivity (word_payload (mem_getN tn
+      (lp_mem (CallStateN tn (TestStateN tn L))) 103)).
+    - apply (BodyMem_payload103N tn (CallStateN tn (TestStateN tn L))
+        head (8 * a_state c + a_tape c (a_head c))
+        (BodyNewHead (e_move e) head) (e_halt e) Hwf' Hhead).
+    - rewrite CallStateN_mem, (TestStateN_mem tn L).
+      exact (lfn_p103 Hfr). }
   exists (3 + k), X. split; [exact HrunAll|]. split.
   - refine {| hfn_pc := HpcX;
               hfn_halted := HhaltX;
@@ -239,7 +258,9 @@ Proof.
     + rewrite H102.
       rewrite (address_step_halted c e Hah Hfind).
       rewrite Ehalt. cbn. discriminate.
-  - exact Hsafe3.
+  - split; [exact Hsafe3|].
+    split; [exact HwinX'|].
+    split; [exact HsymNew|exact Hp103].
 Qed.
 
 Print Assumptions body_halt_step_run_safeN.
@@ -329,6 +350,12 @@ Theorem embed_x86_halt_cell_of_head_boundsN :
         (lp_loop_initN tn
           (embed_config (lic_native_init rows c0 Kw) 0) Kw (S m) Kw)
         fixture_prog_full /\
+      WindowTapeWN tn (lp_mem X)
+        (address_run m address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)) Kw tn /\
+      (forall z, a_tape (address_run m address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)) z < 8) /\
+      word_payload (mem_getN tn (lp_mem X) 103) = N.of_nat 7 /\
       x86_repN tn X
         (x86_run_block k
           (x86_state_of_lp
@@ -450,7 +477,7 @@ Proof.
     ltac:(lia)
     ltac:(apply Nat.lt_trans with 256; [lia|exact two32_gt_256])
     Hfr1 Hfind Ehalt Hnhbound)
-    as [k2 [X2 [Hrun2 [HfrH Hsafe2]]]].
+    as [k2 [X2 [Hrun2 [HfrH [Hsafe2 [Hwin2 [Hsym2 Hp103]]]]]]].
   assert (HrunAll : lp_runN tn (k1 + k2) initL = X2).
   { rewrite (lp_run_addN tn k1 k2 initL).
     2: { rewrite Hrun1. exact (lfn_halted Hfr1). }
@@ -461,6 +488,8 @@ Proof.
     - rewrite Hrun1. exact Hsafe2. }
   rewrite <- Hstepm in HfrH.
   rewrite <- Hheadm in HfrH.
+  rewrite <- Hstepm in Hwin2.
+  rewrite <- Hstepm in Hsym2.
   assert (Hready : LPReadyN tn initL).
   { unfold initL. apply (LPReadyN_lp_loop_initN tn emb Kw (S m) Kw Hmlt). }
   assert (Hrep0 : x86_repN tn initL (x86_state_of_lp initL)).
@@ -482,8 +511,14 @@ Proof.
       action_halt_addr HrepX (lpr_words tn X2 HreadyX)).
     change (word_payload (mem_getN tn (lp_mem X2) 102) <> 0%N).
     exact (hfn_p102 HfrH). }
-  exists (k1 + k2), X2. split; [exact HrunAll|]. split; [exact HfrH|].
-  split; [exact HsafeAll|]. split; [exact HrepX|exact Hcell].
+  exists (k1 + k2), X2.
+  split; [exact HrunAll|].
+  split; [exact HfrH|].
+  split; [exact HsafeAll|].
+  split; [exact Hwin2|].
+  split; [exact Hsym2|].
+  split; [exact Hp103|].
+  split; [exact HrepX|exact Hcell].
 Qed.
 
 Print Assumptions embed_x86_halt_cell_of_head_boundsN.
@@ -514,6 +549,12 @@ Theorem embed_x86_halt_cell_of_wanderN :
         (lp_loop_initN tn
           (embed_config (lic_native_init rows c0 Kw) 0) Kw (S m) Kw)
         fixture_prog_full /\
+      WindowTapeWN tn (lp_mem X)
+        (address_run m address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)) Kw tn /\
+      (forall z, a_tape (address_run m address_step_indexed
+          (embed_config (lic_native_init rows c0 Kw) 0)) z < 8) /\
+      word_payload (mem_getN tn (lp_mem X) 103) = N.of_nat 7 /\
       x86_repN tn X
         (x86_run_block k
           (x86_state_of_lp

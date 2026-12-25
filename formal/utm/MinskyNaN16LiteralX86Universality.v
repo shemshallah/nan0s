@@ -87,7 +87,7 @@ Proof.
     assert (Hsum32' : tape_lo + (Kw + m + 2) <= 2 ^ 32) by lia.
     destruct (embed_x86_halt_cell_of_wanderN (Kw + m + 2) rows c0 Kw m
       Hsum32' HKw32 Hhalt0 Hhaltm Hbefore Hmpos HmKw ltac:(lia))
-      as [k [X [Hrun [Hfr [Hsafe [Hrep Hcell]]]]]].
+      as [k [X [Hrun [Hfr [Hsafe [Hwin [Hsym [Hp103 [Hrep Hcell]]]]]]]]].
     exists (Kw + m + 2), Kw, m, k.
     split; [exact Hmpos|].
     split; [exact HmKw|].
@@ -147,7 +147,7 @@ Proof.
     always_right_cfg_not_halted_before ltac:(lia) Hmlt
     ltac:(intros i Hi; destruct (always_right_head_bounds_512 i ltac:(lia)) as [B1 _]; exact B1)
     ltac:(intros i Hi; destruct (always_right_head_bounds_512 i Hi) as [_ B2]; exact B2))
-    as [k [X [Hrun [Hfr [Hsafe [Hrep Hcell]]]]]].
+    as [k [X [Hrun [Hfr [Hsafe [Hwin [Hsym [Hp103 [Hrep Hcell]]]]]]]]].
   exists k.
   split; [rewrite Hrun; exact Hrep| exact Hcell].
 Qed.
