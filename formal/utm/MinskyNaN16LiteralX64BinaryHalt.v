@@ -26,6 +26,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralTapeFrame MinskyNaN16LiteralExecN
   MinskyNaN16LiteralRunSafeN MinskyNaN16LiteralActionPrelude
   MinskyNaN16LiteralStaticSafety MinskyNaN16LiteralX86
+  MinskyNaN16LiteralX86Exec MinskyNaN16LiteralX86ExecMem
+  MinskyNaN16LiteralX86ExecFull MinskyNaN16LiteralX86ExecControl
   MinskyNaN16LiteralX86Refine MinskyNaN16LiteralX86Invariants
   MinskyNaN16LiteralX86Initial MinskyNaN16LiteralX86Concrete
   MinskyNaN16LiteralX86LoopHalt MinskyNaN16LiteralX86MainExit
