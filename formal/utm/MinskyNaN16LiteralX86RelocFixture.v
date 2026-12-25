@@ -85,6 +85,32 @@ Definition x64_hwr_lp_ins_bool
   | _ => true
   end.
 
+Definition x64_hwr_next_stack
+    (f : X64FullState) (ins : InstrP) (stack : list nat) : list nat :=
+  match ins with
+  | pCALL _ => S (f_pc f) :: stack
+  | pRET =>
+      match stack with [] => [] | _ :: rest => rest end
+  | pRETP p =>
+      if x86_pred_holds p (z_zf (f_exec f)) (z_cf (f_exec f))
+      then match stack with [] => [] | _ :: rest => rest end
+      else stack
+  | _ => stack
+  end.
+
+Definition x64_hwr_lp_next_stack
+    (L : LPState) (ins : InstrP) (stack : list nat) : list nat :=
+  match ins with
+  | pCALL _ => S (lp_pc L) :: stack
+  | pRET =>
+      match stack with [] => [] | _ :: rest => rest end
+  | pRETP p =>
+      if x86_pred_holds p (x64_lp_zf L) (x64_lp_cf L)
+      then match stack with [] => [] | _ :: rest => rest end
+      else stack
+  | _ => stack
+  end.
+
 Fixpoint x64_hwr_lp_ok_check
     (tn : nat) (prog : list InstrP) (fuel : nat)
     (L : LPState) (stack : list nat) : bool :=
@@ -97,30 +123,8 @@ Fixpoint x64_hwr_lp_ok_check
         | None => false
         | Some ins =>
             x64_hwr_lp_ins_bool prog L stack ins &&
-            match ins with
-            | pCALL _ =>
-                x64_hwr_lp_ok_check tn prog f
-                  (lp_execN tn L ins) (S (lp_pc L) :: stack)
-            | pRET =>
-                match stack with
-                | p :: rest =>
-                    x64_hwr_lp_ok_check tn prog f
-                      (lp_execN tn L ins) rest
-                | [] => false
-                end
-            | pRETP p =>
-                if x86_pred_holds p (x64_lp_zf L) (x64_lp_cf L)
-                then match stack with
-                     | q :: rest =>
-                         x64_hwr_lp_ok_check tn prog f
-                           (lp_execN tn L ins) rest
-                     | [] => false
-                     end
-                else x64_hwr_lp_ok_check tn prog f
-                       (lp_execN tn L ins) stack
-            | _ => x64_hwr_lp_ok_check tn prog f
-                     (lp_execN tn L ins) stack
-            end
+            x64_hwr_lp_ok_check tn prog f (lp_execN tn L ins)
+              (x64_hwr_lp_next_stack L ins stack)
         end
   end.
 
@@ -195,32 +199,6 @@ Print Assumptions x64_memrep_flags.
 Print Assumptions x64_memrep_slot15.
 Print Assumptions x64_hwr_stack_top_of_lp_ok.
 Print Assumptions x64_hwr_lp_ins_bool_sound.
-
-Definition x64_hwr_next_stack
-    (f : X64FullState) (ins : InstrP) (stack : list nat) : list nat :=
-  match ins with
-  | pCALL _ => S (f_pc f) :: stack
-  | pRET =>
-      match stack with [] => [] | _ :: rest => rest end
-  | pRETP p =>
-      if x86_pred_holds p (z_zf (f_exec f)) (z_cf (f_exec f))
-      then match stack with [] => [] | _ :: rest => rest end
-      else stack
-  | _ => stack
-  end.
-
-Definition x64_hwr_lp_next_stack
-    (L : LPState) (ins : InstrP) (stack : list nat) : list nat :=
-  match ins with
-  | pCALL _ => S (lp_pc L) :: stack
-  | pRET =>
-      match stack with [] => [] | _ :: rest => rest end
-  | pRETP p =>
-      if x86_pred_holds p (x64_lp_zf L) (x64_lp_cf L)
-      then match stack with [] => [] | _ :: rest => rest end
-      else stack
-  | _ => stack
-  end.
 
 Lemma x64_hwr_next_stack_eq_lp :
   forall tn L s ins stack,
@@ -657,3 +635,84 @@ Proof.
     cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
     rewrite Hrs, Hstack. reflexivity.
 Qed.
+
+Lemma x64_hwr_ok_bool_of_lp_check :
+  forall tn fuel prog bytes st L stack,
+    bytes = x64_reloc_program_bytes prog ->
+    Forall x64_block_wf prog ->
+    LPReadyN tn L ->
+    Z64FullRep tn L (hwr_full st) ->
+    x64_hwr_rel prog st ->
+    hw_stack (hwr_hw st) = map (x64_block_offset prog) stack ->
+    lp_run_safeN tn fuel L prog ->
+    x64_run_extra tn fuel L ->
+    x64_hwr_lp_ok_check tn prog fuel L stack = true ->
+    x64_hwr_ok_bool fuel prog bytes st = true.
+Proof.
+  induction fuel as [|f IH]; intros tn prog bytes st L stack
+    Hbytes Hwf Hready Hrep Hrel Hstack Hsafe Hextra Hcheck.
+  - cbn [x64_hwr_ok_bool]. reflexivity.
+  - destruct (lp_halted L) eqn:EhL.
+    + assert (Ehf : f_halted (hwr_full st) = true).
+      { destruct Hrep as [_ _ Hhalt _]. rewrite Hhalt. exact EhL. }
+      cbn [x64_hwr_ok_bool]. rewrite Ehf. reflexivity.
+    + pose proof Hrep as HrepKeep.
+      cbn [lp_run_safeN] in Hsafe. rewrite EhL in Hsafe.
+      destruct (decode_word_p (mem_getN tn (lp_mem L) (lp_pc L)))
+        as [ins|] eqn:Hdec.
+      2: { cbn in Hsafe. contradiction. }
+      cbn in Hsafe. destruct Hsafe as [Hnth [Hside HsafeTail]].
+      cbn [x64_run_extra] in Hextra. rewrite EhL in Hextra.
+      rewrite Hdec in Hextra. cbn in Hextra.
+      destruct Hextra as [HextraIns HextraTail].
+      destruct Hrep as [Hmem Hpc Hhalt Hout].
+      assert (Ehf : f_halted (hwr_full st) = false).
+      { rewrite Hhalt. exact EhL. }
+      assert (Hfetch : nth_error prog (f_pc (hwr_full st)) = Some ins)
+        by (rewrite Hpc; exact Hnth).
+      cbn [x64_hwr_ok_bool]. rewrite Ehf, Hfetch. cbn iota.
+      cbn [x64_hwr_lp_ok_check] in Hcheck.
+      rewrite EhL in Hcheck. rewrite Hdec in Hcheck. cbn iota in Hcheck.
+      apply andb_true_iff in Hcheck.
+      destruct Hcheck as [HsideBool HcheckTail].
+      apply andb_true_iff. split.
+      * apply x64_hwr_lp_ins_bool_sound with (tn := tn) (L := L)
+          (stack := stack); assumption.
+      * assert (HsideProp : x64_hwr_ins_side prog st ins).
+        { apply x64_hwr_ins_side_bool_sound.
+          apply x64_hwr_lp_ins_bool_sound with (tn := tn) (L := L)
+            (stack := stack); assumption. }
+        assert (HnextEq : x64_hwr_next_stack (hwr_full st) ins stack =
+            x64_hwr_lp_next_stack L ins stack).
+        { apply x64_hwr_next_stack_eq_lp. exact HrepKeep. }
+        rewrite <- HnextEq in HcheckTail.
+        assert (HnewRep : Z64FullRep tn (lp_execN tn L ins)
+            (hwr_full (x64_hwr_step prog bytes st))).
+        { rewrite (x64_hwr_step_full prog bytes st ins Ehf Hfetch).
+          apply (x64_full_step_all_refines tn L (hwr_full st) ins HrepKeep).
+          apply x64_full_side_of_LPInstrSideN; assumption. }
+        assert (HnewRel : x64_hwr_rel prog (x64_hwr_step prog bytes st)).
+        { apply x64_hwr_step_rel with (ins := ins); assumption. }
+        assert (HnewStack :
+            hw_stack (hwr_hw (x64_hwr_step prog bytes st)) =
+            map (x64_block_offset prog)
+              (x64_hwr_next_stack (hwr_full st) ins stack)).
+        { apply x64_hwr_step_stack with (ins := ins); assumption. }
+        eapply IH with (tn := tn) (prog := prog) (bytes := bytes)
+          (st := x64_hwr_step prog bytes st)
+          (L := lp_execN tn L ins)
+          (stack := x64_hwr_next_stack (hwr_full st) ins stack).
+        -- exact Hbytes.
+        -- exact Hwf.
+        -- apply LPReadyN_lp_execN. exact Hready.
+        -- exact HnewRep.
+        -- exact HnewRel.
+        -- exact HnewStack.
+        -- exact HsafeTail.
+        -- exact HextraTail.
+        -- exact HcheckTail.
+Qed.
+
+Print Assumptions x64_hwr_next_stack_eq_lp.
+Print Assumptions x64_hwr_step_stack.
+Print Assumptions x64_hwr_ok_bool_of_lp_check.
