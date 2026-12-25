@@ -242,6 +242,7 @@ Proof.
       destruct (x64_cc_holds cc hzf hcf).
       * reflexivity.
       * rewrite Hip; reflexivity.
+    + Show. try assumption; try reflexivity.
   - (* xi_call *)
     unfold x64_ref_step_pre in Hpre.
     unfold ri_rsp, ri_limit, ri_rip in Hpre.
