@@ -150,7 +150,7 @@ Proof.
       assert (Hge' : (sp - 8) + 8 <= sp + 8 * j) by lia.
       rewrite (read64_le_write64_le_ge m (sp - 8) (N.of_nat ret)
         (sp + 8 * j) Hfit' Hge').
-      apply Hload. exact Hi.
+      apply Hload. lia.
 Qed.
 
 Lemma x64_stack_mem_rep_pop :
