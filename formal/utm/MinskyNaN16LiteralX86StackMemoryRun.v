@@ -186,7 +186,7 @@ Proof.
   - cbn [x64_sx_hw_init x64_hw_init sx_halted hw_halted]. reflexivity.
   - apply x64_stack_mem_rep_empty.
     + cbn [x64_sx_hw_init sx_sp sx_limit]. reflexivity.
-    + cbn [x64_sx_hw_init sx_mem]. rewrite repeat_length. lia.
+    + cbn [x64_sx_hw_init sx_mem]. vm_compute. exact (le_n 64).
 Qed.
 
 Lemma x64_sx_hw_call_ok_bool :
