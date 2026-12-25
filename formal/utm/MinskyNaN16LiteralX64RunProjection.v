@@ -27,11 +27,6 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
 
 Open Scope nat_scope.
 
-(** The [Opaque] declarations in [MinskyNaN16LiteralX86FullRun.v] are
-    module-scoped, but restore transparency locally for the run
-    induction below. *)
-Transparent lp_runN.
-
 (** ** Generic x86-64 initial byte-IP state *)
 
 Definition x64_ip_state_of_full
@@ -203,6 +198,8 @@ Qed.
 
 (** ** Extra-bound checker under a halted run *)
 
+Transparent lp_runN.
+
 Lemma x64_run_extra_halted_eq :
   forall tn a b L,
     lp_halted (lp_runN tn a L) = true ->
@@ -238,6 +235,8 @@ Proof.
         cbn [x64_run_extra] in Hxa.
         rewrite Eh, Hdec in Hxa. exact Hxa.
 Qed.
+
+Opaque lp_runN.
 
 Lemma x64_run_extra_of_check_halted :
   forall tn bound L k,
