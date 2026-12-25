@@ -220,8 +220,7 @@ Proof.
       destruct (hw_stack st) as [|r rest] eqn:Hstk.
       * destruct (x64_ret_empty_choice_fields sx E)
           as [_ [_ [Hsp [Hmem Hlim]]]].
-        rewrite Hsp, Hlim, Hmem.
-        unfold x64_stack_region_ok. split.
+        unfold x64_stack_region_ok. rewrite Hsp, Hlim, Hmem. split.
         -- rewrite E; apply le_n.
         -- exact Hfit.
       * pose proof HspEq as HK. rewrite Hstk in HK.
