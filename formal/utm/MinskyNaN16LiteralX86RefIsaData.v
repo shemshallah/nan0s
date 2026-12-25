@@ -311,8 +311,10 @@ Proof.
   destruct he as [hm heax hecx hzf hcf].
   destruct r as [rmem rrax rrcx rzf rcf rzk rck rrip rrsp rlim rstk rha].
   destruct Hrel as [Hip Hhalt Heax Hecx Hrcw Hmem Hzf Hcf Hstk].
-  cbn [x64_ref_eax x64_ref_ecx
-       ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
+  unfold x64_ref_eax in Heax.
+  unfold x64_ref_ecx in Hecx.
+  unfold x64_ref_ecx in Hrcw.
+  cbn [ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
        ri_rip ri_rsp ri_limit ri_stack ri_halted
        z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted] in *.
   destruct i; cbn [x64_ref_data_instr_ok] in Hok; try contradiction;
