@@ -27,6 +27,10 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
 
 Open Scope nat_scope.
 
+(** Keep the large concrete fixture run opaque so conversion checks do not
+    unfold the 21,025-step trace. *)
+Opaque lp_run literal_final lp_runN x64_driver_run x64_full_state_of_lp.
+
 (** ** Generic x86-64 initial byte-IP state *)
 
 Definition x64_ip_state_of_full
