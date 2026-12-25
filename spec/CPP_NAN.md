@@ -1659,7 +1659,7 @@ order for the rest of the P1 C++17 track.
   on const receivers and mismatched const overload addresses, plus `!C000B`
   implicit mfp const mismatches (drop/add const in init/assignment/argument/
   return and const target from a non-const cast result).  Limits: `const_cast`
-  on a member-function-pointer value remains accepted (host rejects it);
+  target/source validation landed in a later slice;
   implicit operator-expression receiver constness landed in the next slice.
 
 - **Explicit cast const-qualification enforcement**
@@ -1685,8 +1685,8 @@ order for the rest of the P1 C++17 track.
   Negatives cover `!C000B` `static_cast`/`reinterpret_cast`/`dynamic_cast`
   const drops and illegal deeper const addition, reference const drops,
   `static_cast` mfp const mismatches, const reference cast mutation, and
-  nested `static_cast` const drops.  Limits: `const_cast` on a
-  member-function-pointer value remains accepted.
+  nested `static_cast` const drops.  Limits: `const_cast` target/source
+  validation landed in a later slice.
 
 - **Implicit operator-expression receiver constness**
   (`tools/ncc_cpp_opconst_gate.sh`): operator dispatch propagates receiver
@@ -1710,8 +1710,8 @@ order for the rest of the P1 C++17 track.
   increment, `operator->` const selection, clang++ parity and native x86-64.
   Negatives cover `!C0045`/`!C0048` non-const operator rejection on const
   objects/references/pointers and `!C000B` mutation through a const
-  `operator->` result.  Limits: `const_cast` on a member-function-pointer
-  value remains accepted; non-member operator overload ranking edge cases
+  `operator->` result.  Limits: `const_cast` target/source validation landed
+  in a later slice; non-member operator overload ranking edge cases
   remain; function-pointer signature compatibility landed in the next slice.
 
 - **Function-pointer signature compatibility and overload matching**
@@ -1736,8 +1736,8 @@ order for the rest of the P1 C++17 track.
   assignment, call argument, return, `static_cast`, return type, arity,
   parameter type, variable argument, and void-arity mismatches.  Limits:
   nested/multi-level function-pointer parameter signatures and variadic/
-  noexcept distinction remain; `const_cast` on a member-function-pointer
-  value remains accepted.
+  noexcept distinction remain; `const_cast` target/source validation landed
+  in a later slice.
 
 - **Conversion-operator receiver constness**
   (`tools/ncc_cpp_convconst_gate.sh`): `mt_lookup_conv` resolves conversion
@@ -1788,6 +1788,29 @@ order for the rest of the P1 C++17 track.
   overload conversion.  Limits: conversion operators returning class types
   requiring chained user conversions remain limited; operator-argument
   ranking callers pass unknown receiver constness.
+
+- **`const_cast` target and source validation**
+  (`tools/ncc_cpp_constcast_gate.sh`): `constcast_validate` runs for
+  `W_CAST_KIND == 4` after parsing the cast operand and enforces the C++17
+  target category: pointer or reference to an object type (pointer to `void`
+  accepted; pointer/reference to function rejected) or pointer to data member.
+  Function pointers, references to functions, member-function-pointer values
+  and scalar/class targets are rejected with `!C000B`.  `ty_constcast_same`
+  recursively compares source and target structure ignoring cv-qualification
+  and reference kind through pointer/reference/array layers and compares
+  function/member-function-pointer signatures, rejecting mismatched pointee,
+  class or function types and function/member-function-pointer sources with
+  `!C000B` while preserving valid same-type pointer/reference/data-member-
+  pointer const casts.  Positive coverage includes pointer/reference const
+  removal with mutation, pointer/reference const addition, `void*` const
+  removal, data-member-pointer cast, clang++ parity and native x86-64.
+  Negatives cover `!C000B` member-function-pointer targets (changing and
+  preserving method constness), function-pointer target, function-pointer
+  source to object pointer, member-function-pointer source to `void*`, scalar
+  target, unrelated class pointer cast and `void*`/`int*` mismatch.  The legacy
+  operator/cast-spelling self-test now uses a valid `const_cast<int&>`
+  reference instead of an ill-formed scalar target.  Limits: nested/multi-
+  level function-pointer reference declarators remain parser-limited.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

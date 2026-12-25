@@ -3013,8 +3013,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       deref receivers, overloaded mfp params, virtual const/nonconst mfp
       dispatch, host clang++ parity and native x86-64; 12 negatives cover
       `!C0048` receiver/overload constness and `!C000B` mfp const conversion
-      mismatches; limits: `const_cast` on an mfp value remains accepted and
-      implicit operator receiver constness landed in the next slice; gated by
+      mismatches; limits: `const_cast` target/source validation landed in a
+      later slice and implicit operator receiver constness landed in the next slice; gated by
       `ncc_cpp_mfpconst_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ explicit cast const-qualification enforcement: `W_CAST_KIND` tracks
       C-style/static/reinterpret/const/dynamic casts and nested casts
@@ -3030,8 +3030,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       clang++ parity and native x86-64; 13 negatives cover `!C000B` const drops,
       illegal deeper addition, reference const drops, static mfp mismatches,
       const reference cast mutation and nested static drops; limits:
-      `const_cast` on an mfp value remains accepted and implicit operator
-      receiver constness remains; gated by `ncc_cpp_castconst_gate` (native
+      `const_cast` target/source validation landed in a later slice and
+      implicit operator receiver constness remains; gated by `ncc_cpp_castconst_gate` (native
       x86-64 positive + 13 negatives).
 - [x] C++ implicit operator-expression receiver constness: operator dispatch
       propagates receiver constness into `W_MT_RCCONST` and lvalue state into
@@ -3047,8 +3047,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       calls, prefix increment, operator-> const selection, host clang++ parity
       and native x86-64; 16 negatives cover `!C0045`/`!C0048` non-const
       operators on const receivers and `!C000B` mutation through const
-      operator->; limits: `const_cast` on mfp remains accepted and non-member
-      operator ranking edge cases remain; gated by `ncc_cpp_opconst_gate`
+      operator->; limits: `const_cast` target/source validation landed in a
+      later slice and non-member operator ranking edge cases remain; gated by `ncc_cpp_opconst_gate`
       (native x86-64 positive + 16 negatives).
 - [x] C++ function-pointer signature compatibility and overload matching:
       `ty_func_from_sym` populates return/parameter types for free/builtin
@@ -3066,7 +3066,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       !C0048 init/assignment/call/return/static_cast/return-type/arity/param/
       variable/void-arity mismatches; limits: nested/multi-level function-
       pointer parameter signatures and variadic/noexcept distinction remain,
-      and `const_cast` on mfp remains accepted; gated by
+      and `const_cast` target/source validation landed in a later slice;
+      gated by
       `ncc_cpp_fpsig_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ conversion-operator receiver constness: `mt_lookup_conv` and
       `sym_find_tok_cv` filter conversion-operator symbols by receiver
@@ -3102,6 +3103,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       class-typed chained conversion results and operator-argument ranking
       constness remain; gated by `ncc_cpp_convscore_gate` (native x86-64
       positive + 4 negatives).
+- [x] C++ const_cast target/source validation: `constcast_validate` runs for
+      `W_CAST_KIND==4` after parsing the operand, accepts pointer/reference to
+      object/void or pointer-to-data-member targets and rejects function
+      pointers, function references, member-function pointers and scalar/
+      class targets with `!C000B`; `ty_constcast_same` recursively compares
+      source/target structure ignoring cv and reference kind across pointer/
+      reference/array layers plus function/mfp signatures, rejecting
+      mismatched pointee/class/function types and function/mfp sources with
+      `!C000B`; positive covers pointer/reference const removal with
+      mutation, pointer/reference const addition, void-pointer const removal,
+      data-member-pointer cast, host clang++ parity and native x86-64; 8
+      negatives cover `!C000B` mfp targets (const-changing and preserving),
+      function-pointer target, function-pointer source to object pointer, mfp
+      source to void*, scalar target, unrelated class pointer and void*/int*
+      mismatch; legacy operator/cast-spelling self-test updated to valid
+      `const_cast<int&>`; limits: nested/multi-level function-pointer
+      reference declarators remain parser-limited; gated by
+      `ncc_cpp_constcast_gate` (native x86-64 positive + 8 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

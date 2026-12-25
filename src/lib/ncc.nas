@@ -17262,6 +17262,225 @@ LD r2,r3,2
 ST r2,r0,#W_CPLX_LOCAL
 RET
 
+; ty_constcast_same: r1=type A, r2=type B -> 1 when both types are
+; similar for const_cast purposes (same structure ignoring cv-qualification
+; and reference kind).  Recurses through pointer/reference/array layers;
+; function and member-function-pointer types must match signatures.
+ty_constcast_same:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+CMP r1,r2
+JMP[EQ] @ccsame_yes
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+ST r1,r0,#W_TY_KIND
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+LD r2,r0,#W_TY_KIND
+CMP r1,r2
+JMP[NE] @ccsame_no
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @ccsame_ptr
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @ccsame_ptr
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @ccsame_array
+MOVI r2,#TY_MEMPTR
+CMP r1,r2
+JMP[EQ] @ccsame_memptr
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @ccsame_mfunc
+MOVI r2,#TY_FUNC
+CMP r1,r2
+JMP[EQ] @ccsame_func
+JMP @ccsame_no
+ccsame_ptr:
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_constcast_same
+JMP @ccsame_d
+ccsame_array:
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_count
+ST r1,r0,#W_TY_TMP
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_count
+LD r2,r0,#W_TY_TMP
+CMP r1,r2
+JMP[NE] @ccsame_no
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_constcast_same
+JMP @ccsame_d
+ccsame_memptr:
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_count
+ST r1,r0,#W_TY_TMP
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_count
+LD r2,r0,#W_TY_TMP
+CMP r1,r2
+JMP[NE] @ccsame_no
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_constcast_same
+JMP @ccsame_d
+ccsame_mfunc:
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_mfunc_same
+JMP @ccsame_d
+ccsame_func:
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_func_same
+JMP @ccsame_d
+ccsame_yes:
+MOVI r1,1
+JMP @ccsame_d
+ccsame_no:
+MOVI r1,0
+ccsame_d:
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; constcast_validate: C++ const_cast target must be a pointer/reference to
+; an object or void type, or a pointer to data member (not function pointer,
+; reference to function, member-function pointer or scalar/class target).
+; The source must be similar to the target ignoring cv-qualification.
+; Violations report !C000B.
+constcast_validate:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_CASTTYPE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @ccv_ptr_ref
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @ccv_ptr_ref
+MOVI r2,#TY_MEMPTR
+CMP r1,r2
+JMP[NE] @ccv_bad0
+JMP @ccv_cat_ok
+ccv_ptr_ref:
+LD r1,r0,#W_CASTTYPE
+CALL @ty_base
+CALL @ty_kind
+MOVI r2,#TY_FUNC
+CMP r1,r2
+JMP[EQ] @ccv_bad0
+ccv_cat_ok:
+; expected source type: referent for reference target, target otherwise
+LD r1,r0,#W_CASTTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @ccv_plain
+LD r1,r0,#W_CASTTYPE
+CALL @ty_base
+JMP @ccv_expect
+ccv_plain:
+LD r1,r0,#W_CASTTYPE
+ccv_expect:
+ST r1,r14,0
+ADD r14,r14,r13
+; source expression type: unwrap a TY_REF to its referent for comparison
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[NE] @ccv_src_ready
+LD r1,r0,#W_ETYPE
+CALL @ty_base
+JMP @ccv_src_store
+ccv_src_ready:
+LD r1,r0,#W_ETYPE
+ccv_src_store:
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_constcast_same
+CMP r1,r0
+JMP[EQ] @ccv_bad2
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+ccv_bad2:
+MOVI r1,11
+CALL @p_err
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+ccv_bad0:
+MOVI r1,11
+CALL @p_err
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ref_cast_const_check: strict explicit casts (static_cast/reinterpret_cast/
 ; dynamic_cast) cannot bind a non-const reference to a const lvalue.
 ref_cast_const_check:
@@ -29520,6 +29739,13 @@ ST r1,r0,#W_CASTTYPE
 ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_CAST_KIND
+; validate const_cast target/source categories
+LD r1,r0,#W_CAST_KIND
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @puc_cast_kind_ok
+CALL @constcast_validate
+puc_cast_kind_ok:
 LD r1,r0,#W_CASTTYPE
 CALL @ty_kind
 MOVI r2,#TY_REF
