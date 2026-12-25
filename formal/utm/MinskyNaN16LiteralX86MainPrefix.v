@@ -225,6 +225,14 @@ Proof.
   lia.
 Qed.
 
+
+Lemma imm_73_lt_two32 : 73 < 2 ^ 32.
+Proof.
+  apply Nat.lt_le_trans with (m := 2 ^ 7).
+  - apply Nat.ltb_lt. vm_compute. reflexivity.
+  - apply Nat.pow_le_mono_r; lia.
+Qed.
+
 Lemma imm_4224_lt_two32 : 4224 < 2 ^ 32.
 Proof.
   apply Nat.lt_le_trans with (m := 2 ^ 13).
@@ -540,7 +548,7 @@ Proof.
   destruct (main_safe_stepN tn (V2N tn L) 17 (pMOVI 5 73) Hpc2 ltac:(lia)
     Hinv2 dec17N
     (LPInstrSideN_movi tn (V2N tn L) 5 73 ltac:(lia) ltac:(lia)
-      (imm16_lt_two32 73 ltac:(lia))))
+      imm_73_lt_two32))
     as [Hrun3 Hsafe3].
   destruct (main_inv_MOVI tn (V2N tn L) 5 73 ltac:(lia) ltac:(lia) Hinv2)
     as [Hmem3 Hinv3].
@@ -684,6 +692,7 @@ Print Assumptions pack_k_ft_neq3.
 Print Assumptions pack_k_ff_neq3.
 Print Assumptions pack_k_eqb_ltb_neq3.
 Print Assumptions imm16_lt_two32.
+Print Assumptions imm_73_lt_two32.
 Print Assumptions imm_4224_lt_two32.
 Print Assumptions imm_166_lt_two32.
 Print Assumptions imm_1576_lt_two32.
