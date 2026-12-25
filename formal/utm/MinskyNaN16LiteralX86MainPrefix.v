@@ -193,19 +193,26 @@ Proof.
     + exact Hside.
 Qed.
 
+Lemma pack_k_tf_neq3 : pack_k true false <> 3.
+Proof. intro H. vm_compute in H. discriminate H. Qed.
+Lemma pack_k_ft_neq3 : pack_k false true <> 3.
+Proof. intro H. vm_compute in H. discriminate H. Qed.
+Lemma pack_k_ff_neq3 : pack_k false false <> 3.
+Proof. intro H. vm_compute in H. discriminate H. Qed.
+
 Lemma pack_k_eqb_ltb_neq3 :
   forall a b : N,
     pack_k (N.eqb a b) (N.ltb a b) <> 3.
 Proof.
-  intros a b Hc.
+  intros a b.
   destruct (N.eqb a b) eqn:E.
   - destruct (N.ltb a b) eqn:F.
-    + apply N.eqb_eq in E. apply N.ltb_lt in F.
+    + exfalso. apply N.eqb_eq in E. apply N.ltb_lt in F.
       rewrite E in F. exact (N.lt_irrefl _ F).
-    + rewrite E, F in Hc. vm_compute in Hc. discriminate Hc.
+    + exact pack_k_tf_neq3.
   - destruct (N.ltb a b) eqn:F.
-    + rewrite E, F in Hc. vm_compute in Hc. discriminate Hc.
-    + rewrite E, F in Hc. vm_compute in Hc. discriminate Hc.
+    + exact pack_k_ft_neq3.
+    + exact pack_k_ff_neq3.
 Qed.
 
 Lemma imm16_lt_two32 :
@@ -672,6 +679,9 @@ Print Assumptions main_inv_JMP.
 Print Assumptions main_inv_ADD.
 Print Assumptions main_inv_SUB.
 Print Assumptions main_safe_stepN.
+Print Assumptions pack_k_tf_neq3.
+Print Assumptions pack_k_ft_neq3.
+Print Assumptions pack_k_ff_neq3.
 Print Assumptions pack_k_eqb_ltb_neq3.
 Print Assumptions imm16_lt_two32.
 Print Assumptions imm_4224_lt_two32.
