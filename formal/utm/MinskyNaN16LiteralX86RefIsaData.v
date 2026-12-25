@@ -319,94 +319,94 @@ Proof.
          x64_exec_instr x64_ref_eax x64_ref_ecx
          z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted].
   - (* mov_mi *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite Hmem; reflexivity.
   - (* mov_m_eax *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite Hmem, Heax; reflexivity.
   - (* mov_m_ecx *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite Hmem, Hecx; reflexivity.
   - (* mov_eax_m *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite Hmem, ref_mod32N_idem; reflexivity.
   - (* mov_ecx_m *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite Hmem, ref_mod32N_idem; reflexivity.
     + rewrite Hmem; symmetry; apply ref_mod32N_idem.
   - (* mov_eax_idx *)
     assert (Hrcx : ri_rcx r = z_ecx (hw_exec h)).
     { transitivity (mod32N (ri_rcx r)); [exact Hrcw | exact Hecx]. }
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite Hmem, Hrcx, ref_mod32N_idem; reflexivity.
   - (* mov_idx_eax *)
     assert (Hrcx : ri_rcx r = z_ecx (hw_exec h)).
     { transitivity (mod32N (ri_rcx r)); [exact Hrcw | exact Hecx]. }
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite Hmem, Hrcx, Heax; reflexivity.
   - (* add_eax_ecx *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite Heax, Hecx, ref_mod32N_idem; reflexivity.
-    + intro _. rewrite Heax, Hecx; reflexivity.
-    + intro _. rewrite Heax, Hecx; reflexivity.
+    + intros _. rewrite Heax, Hecx; reflexivity.
+    + intros _. rewrite Heax, Hecx; reflexivity.
   - (* sub_eax_ecx *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite <- Heax, <- Hecx.
       apply ref_mod32N_id_of_lt. apply sub32N_lt_two32.
-    + intro _. rewrite Heax, Hecx; reflexivity.
-    + intro _. rewrite Heax, Hecx; reflexivity.
+    + intros _. rewrite Heax, Hecx; reflexivity.
+    + intros _. rewrite Heax, Hecx; reflexivity.
   - (* cmp_eax_ecx *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
-    + intro _. rewrite Heax, Hecx; reflexivity.
-    + intro _. rewrite Heax, Hecx; reflexivity.
+    + intros _. rewrite Heax, Hecx; reflexivity.
+    + intros _. rewrite Heax, Hecx; reflexivity.
   - (* and_eax_ecx *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite <- Heax, <- Hecx.
       apply ref_mod32N_id_of_lt. apply ref_land_mod32_lt.
-    + intro _. rewrite <- Heax, <- Hecx; reflexivity.
+    + intros _. rewrite <- Heax, <- Hecx; reflexivity.
   - (* add_ecx_imm *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite ref_mod32N_idem, <- Hecx; reflexivity.
     + symmetry; apply ref_mod32N_idem.
     + intro Hbad; discriminate Hbad.
     + intro Hbad; discriminate Hbad.
   - (* shl_eax *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite <- Heax.
       apply ref_mod32N_id_of_lt. apply shl32N_lt_two32.
-    + intro _. rewrite <- Heax; reflexivity.
+    + intros _. rewrite <- Heax; reflexivity.
     + intro Hbad; discriminate Hbad.
   - (* shr_eax *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite <- Heax.
       apply ref_mod32N_id_of_lt. apply shr32N_lt_two32.
-    + intro _. rewrite <- Heax; reflexivity.
+    + intros _. rewrite <- Heax; reflexivity.
     + intro Hbad; discriminate Hbad.
   - (* mov_eax_imm *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + apply ref_mod32N_idem.
   - (* mov_ecx_imm *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + apply ref_mod32N_idem.
     + symmetry; apply ref_mod32N_idem.
   - (* nop *)
-    constructor; ref_data_simpl; try assumption; try reflexivity; try (intro _; reflexivity).
+    constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
 Qed.
 
