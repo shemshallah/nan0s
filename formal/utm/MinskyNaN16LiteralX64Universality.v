@@ -153,7 +153,7 @@ Proof.
     + cbn [x64_run_extra] in Hextra. rewrite Eh in Hextra.
       destruct (decode_word_p (mem_getN tn (lp_mem L) (lp_pc L)))
         as [ins|] eqn:Hdec.
-      2: { exact Hextra. }
+      2: { destruct Hextra. }
       cbn in Hextra. destruct Hextra as [Hstep Htail].
       cbn [x64_run_extra_halted_check_exact]. rewrite Eh, Hdec. cbn.
       apply andb_true_iff. split.
