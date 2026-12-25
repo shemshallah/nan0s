@@ -443,6 +443,33 @@ Proof.
     + vm_compute. exact (le_n 64).
 Qed.
 
+(** ** Concrete reference run: call and return *)
+
+Definition x64_ref_hw_call_final : X64RefState :=
+  x64_ref_run 5 hw_call_bytes x64_ref_init.
+
+Lemma x64_ref_hw_call_ok_bool :
+  x64_ref_run_ok_bool 5 hw_call_bytes x64_ref_init = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem x64_ref_hw_call_run_rel :
+  X64RefRel hw_call_final x64_ref_hw_call_final /\
+  ri_rip x64_ref_hw_call_final = 10 /\
+  ri_rsp x64_ref_hw_call_final = 64 /\
+  ri_halted x64_ref_hw_call_final = true /\
+  N.land (ri_rax x64_ref_hw_call_final) word_mask32 = 7%N /\
+  N.land (ri_rcx x64_ref_hw_call_final) word_mask32 = 3%N /\
+  read64_le (ri_stack x64_ref_hw_call_final) 56 = 10%N.
+Proof.
+  split.
+  { unfold x64_ref_hw_call_final.
+    apply x64_ref_run_rel.
+    - exact x64_ref_init_rel.
+    - apply x64_ref_run_ok_bool_sound.
+      exact x64_ref_hw_call_ok_bool. }
+  vm_compute. repeat split; reflexivity.
+Qed.
+
 Print Assumptions x64_ref_cc_holds_eq.
 Print Assumptions x64_ref_cc_ready_bool_sound.
 Print Assumptions x64_ref_cc_holds_agree.
@@ -452,3 +479,5 @@ Print Assumptions x64_ref_step_rel.
 Print Assumptions x64_ref_run_rel.
 Print Assumptions x64_ref_run_ok_bool_sound.
 Print Assumptions x64_ref_init_rel.
+Print Assumptions x64_ref_hw_call_ok_bool.
+Print Assumptions x64_ref_hw_call_run_rel.
