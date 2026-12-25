@@ -3050,6 +3050,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       operator->; limits: `const_cast` on mfp remains accepted and non-member
       operator ranking edge cases remain; gated by `ncc_cpp_opconst_gate`
       (native x86-64 positive + 16 negatives).
+- [x] C++ function-pointer signature compatibility and overload matching:
+      `ty_func_from_sym` populates return/parameter types for free/builtin
+      function designators from `SY_ARG`; `funcptr_conv_check`/`ty_func_same`
+      structurally compare function-pointer signatures; `ty_match_score`
+      ranks matching function-pointer parameters exact and rejects
+      mismatches, selecting overloaded functions by signature in either order;
+      `px_cast_stack` enforces matching signatures for implicit/static casts
+      (`!C0048`, deferred code in `NCC_PTRERR` emitted by
+      `pp_args_no_resolve`) while C-style/reinterpret casts may retype
+      function pointers; positive covers overload selection both orders,
+      multi-argument overloads, local/global copies, call arguments, returns,
+      typedefs, reinterpret/C-style retyping, null init and reinterpret to
+      integer, host clang++ parity and native x86-64; 12 negatives cover
+      !C0048 init/assignment/call/return/static_cast/return-type/arity/param/
+      variable/void-arity mismatches; limits: nested/multi-level function-
+      pointer parameter signatures and variadic/noexcept distinction remain,
+      and `const_cast` on mfp remains accepted; gated by
+      `ncc_cpp_fpsig_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

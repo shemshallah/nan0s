@@ -3990,6 +3990,50 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ty_func_from_sym: r1=non-member function symbol index -> r1=TY_FUNC type
+; carrying its return type and explicit parameter types from SY_ARG.
+ty_func_from_sym:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MF_SYM
+CALL @sym_entry
+LD r2,r1,#SY_NP
+ST r2,r0,#W_MF_N
+LD r2,r1,#SY_ARG
+ST r2,r0,#W_MF_ARG
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_MF_RET
+ST r0,r0,#W_MF_I
+tffs_l:
+LD r1,r0,#W_MF_I
+LD r2,r0,#W_MF_N
+CMP r1,r2
+JMP[GE] @tffs_done
+SHL r2,r1,1
+ADDI r2,r2,1
+LD r3,r0,#W_MF_ARG
+ADD r3,r3,r2
+LD r3,r3,0
+LA r4,#NCC_MFARGS
+ADD r4,r4,r1
+ST r3,r4,0
+LD r1,r0,#W_MF_I
+ADD r1,r1,r13
+ST r1,r0,#W_MF_I
+JMP @tffs_l
+tffs_done:
+LD r1,r0,#W_MF_RET
+LD r2,r0,#W_MF_N
+CALL @ty_func
+ST r1,r0,#W_MF_FTYPE
+LA r2,#NCC_MFARGS
+LD r3,r0,#W_MF_N
+CALL @ty_func_set_params
+LD r1,r0,#W_MF_FTYPE
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ty_func_from_method: r1=method symbol index -> r1=TY_FUNC type for its
 ; explicit parameters (skipping the hidden this parameter for non-static
 ; methods; static methods have no hidden this slot)
@@ -5427,6 +5471,49 @@ JMP @tmsf_d
 tmsf_no:
 MOVI r1,0
 tmsf_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; funcptr_conv_check: r1=target type, r2=source type -> 0 when both are
+; pointer-to-function types whose function signatures differ, else 1.
+funcptr_conv_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_is_funcptr
+CMP r1,r0
+JMP[EQ] @fpc_ok
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_is_funcptr
+CMP r1,r0
+JMP[EQ] @fpc_ok
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_func_same
+JMP @fpc_d
+fpc_ok:
+MOVI r1,1
+fpc_d:
+ADDI r14,r14,-2
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -14940,6 +15027,28 @@ px_cast_stack:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
+; implicit/static conversions require identical function-pointer signatures;
+; C-style and reinterpret casts may retype function pointers
+LD r1,r0,#W_TY_ID
+LD r2,r0,#W_ETYPE
+CALL @funcptr_conv_check
+CMP r1,r0
+JMP[NE] @pxc_fp_ok
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[EQ] @pxc_fp_strict
+LD r1,r0,#W_CAST_KIND
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pxc_fp_strict
+MOVI r2,5
+CMP r1,r2
+JMP[EQ] @pxc_fp_strict
+JMP @pxc_fp_ok
+pxc_fp_strict:
+MOVI r4,72
+JMP @pxc_const_defer
+pxc_fp_ok:
 ; implicit conversions may add but not drop pointer-level const
 LD r1,r0,#W_TY_ID
 LD r2,r0,#W_ETYPE
@@ -14974,6 +15083,8 @@ CMP r1,r2
 JMP[NE] @pxc_const_strict
 JMP @pxc_const_ok
 pxc_const_strict:
+MOVI r4,11
+pxc_const_defer:
 ; during a tentative free-call parse the selected overload may change after
 ; argument typing; defer the diagnostic until no overload switch occurs
 LD r1,r0,#W_CALL_DEPTH
@@ -14982,11 +15093,10 @@ JMP[EQ] @pxc_const_err
 SUB r1,r1,r13
 LA r2,#NCC_PTRERR
 ADD r2,r2,r1
-MOVI r3,1
-ST r3,r2,0
+ST r4,r2,0
 JMP @pxc_const_ok
 pxc_const_err:
-MOVI r1,11
+ADD r1,r4,r0
 CALL @p_err
 pxc_const_ok:
 LD r1,r0,#W_TY_ID
@@ -15668,10 +15778,8 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pp_var_bad
 ST r1,r0,#W_FPSYM
-CALL @sym_entry
-LD r1,r1,#SY_TYPE
-LD r2,r1,#SY_NP
-CALL @ty_func
+LD r1,r0,#W_FPSYM
+CALL @ty_func_from_sym
 CALL @ty_ptr
 ST r1,r0,#W_ETYPE
 LD r2,r0,#W_FPSYM
@@ -15693,10 +15801,8 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pp_var_err
 ST r1,r0,#W_FPSYM
-CALL @sym_entry
-LD r1,r1,#SY_TYPE
-MOVI r2,0
-CALL @ty_func
+LD r1,r0,#W_FPSYM
+CALL @ty_func_from_sym
 CALL @ty_ptr
 ST r1,r0,#W_ETYPE
 LD r2,r0,#W_FPSYM
@@ -16591,7 +16697,7 @@ ADD r2,r2,r1
 LD r3,r2,0
 CMP r3,r0
 JMP[EQ] @pp_args_no_ptrerr
-MOVI r1,11
+LD r1,r2,0
 CALL @p_err
 pp_args_no_ptrerr:
 ADDI r3,r14,-2
@@ -19762,6 +19868,24 @@ JMP @tms_exact_score
 tms_mf_fail:
 JMP @tms_fail
 tms_mf_done:
+; regular function pointers: exact signature match ranks exact, mismatch fails
+LD r1,r0,#W_CTL_ARG
+CALL @ty_is_funcptr
+CMP r1,r0
+JMP[EQ] @tms_fp_done
+LD r1,r0,#W_CTL_PAR
+CALL @ty_is_funcptr
+CMP r1,r0
+JMP[EQ] @tms_fp_done
+LD r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_PAR
+CALL @funcptr_conv_check
+CMP r1,r0
+JMP[EQ] @tms_fp_fail
+JMP @tms_exact_score
+tms_fp_fail:
+JMP @tms_fail
+tms_fp_done:
 LD r1,r0,#W_CTL_PAR
 CALL @ty_kind
 MOVI r2,#TY_REF

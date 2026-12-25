@@ -1712,7 +1712,32 @@ order for the rest of the P1 C++17 track.
   objects/references/pointers and `!C000B` mutation through a const
   `operator->` result.  Limits: `const_cast` on a member-function-pointer
   value remains accepted; non-member operator overload ranking edge cases
-  remain.
+  remain; function-pointer signature compatibility landed in the next slice.
+
+- **Function-pointer signature compatibility and overload matching**
+  (`tools/ncc_cpp_fpsig_gate.sh`): `ty_func_from_sym` builds a `TY_FUNC`
+  carrying return type and explicit `SY_ARG` parameter types for free and
+  builtin function designators (previously function-designator pointer types
+  carried an empty parameter table).  `funcptr_conv_check` compares
+  pointer-to-function signatures through `ty_func_same` (return type,
+  parameter count/types, const flag); `ty_match_score` ranks matching
+  function-pointer parameters exact and rejects mismatched signatures, so
+  overloaded functions taking distinct function-pointer signatures select the
+  matching overload in either declaration order.  `px_cast_stack` enforces
+  matching signatures for implicit conversions and `static_cast` (`!C0048`)
+  with the deferred tentative-call diagnostic code stored in `NCC_PTRERR` and
+  emitted by `pp_args_no_resolve`; C-style and `reinterpret_cast` may retype
+  function pointers and null pointer initialization remains allowed.  Positive
+  coverage includes overloaded function-pointer selection both orders,
+  multi-argument overloads, local/global pointer copying, call arguments,
+  return values, typedef parameters, reinterpret/C-style retyping, null
+  initialization, `reinterpret_cast` to integer, clang++ parity and native
+  x86-64.  Negatives cover `!C0048` mismatched function-pointer init,
+  assignment, call argument, return, `static_cast`, return type, arity,
+  parameter type, variable argument, and void-arity mismatches.  Limits:
+  nested/multi-level function-pointer parameter signatures and variadic/
+  noexcept distinction remain; `const_cast` on a member-function-pointer
+  value remains accepted.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
