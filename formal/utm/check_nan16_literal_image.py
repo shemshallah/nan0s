@@ -76,6 +76,7 @@ COQ_UNIFIED_P2R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2R.v"
 COQ_UNIFIED_P2RFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP2RFam.v"
 COQ_UNIFIED_P3R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP3R.v"
 COQ_UNIFIED_P3RFAM = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP3RFam.v"
+COQ_UNIFIED_PWRIGHT = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedPWRight.v"
 COQ_X86_ASM = ROOT / "formal/utm/MinskyNaN16LiteralX86Asm.v"
 COQ_X86_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralX86Exec.v"
 COQ_X86_EXEC_MEM = ROOT / "formal/utm/MinskyNaN16LiteralX86ExecMem.v"
@@ -1556,6 +1557,29 @@ def main() -> int:
                 "Theorem lic_head_window_halting_p3r_family",
                 "Theorem p3r_R_image_halting_of_clock",
                 "Theorem p3r_R_head_window_image_halting_of_clock",
+            )
+        ),
+    )
+    try:
+        pwright_text = COQ_UNIFIED_PWRIGHT.read_text()
+    except OSError as exc:
+        checker.check("Coq arbitrary-width repeated-right family file present", False, str(exc))
+        pwright_text = ""
+    checker.check(
+        "Coq arbitrary-width repeated-right family declarations",
+        all(
+            marker in pwright_text
+            for marker in (
+                "Definition pwr_row",
+                "Definition pwr_start_R",
+                "Lemma pwr_lookup_false",
+                "Lemma pwr_rel_run_halted",
+                "Theorem pwr_R_eventually_halts",
+                "Lemma pwr_R_native_halted_of_clock",
+                "Theorem lic_small_window_halting_pwr_family",
+                "Theorem lic_head_window_halting_pwr_family",
+                "Theorem pwr_R_image_halting_of_clock",
+                "Theorem pwr_R_head_window_image_halting_of_clock",
             )
         ),
     )

@@ -2498,7 +2498,18 @@ frame; the canonical VM/address halting form is already unconditional.
   `p3r_R_native_halted_of_clock`, and image witnesses
   `p3r_R_image_halting_of_clock` /
   `p3r_R_head_window_image_halting_of_clock`; `p3r_start` is the
-  `R = 2` instance (`p3r_start_R_2_eq`).  `MinskyNaN16LiteralX86IpAll.v`
+  `R = 2` instance (`p3r_start_R_2_eq`).
+  `MinskyNaN16LiteralUnifiedPWRight.v` unifies and generalizes the
+  self-loop repeated-right class to every state width `p` and right
+  boundary `R`: `pwr_row p` uses all-false state words of length `p`,
+  `pwr_R_eventually_halts` proves halting after `R` right moves and a
+  boundary step, and the clocked packaging yields
+  `lic_small_window_halting_pwr_family`,
+  `lic_head_window_halting_pwr_family`,
+  `pwr_R_image_halting_of_clock` and
+  `pwr_R_head_window_image_halting_of_clock`.  The width-two and
+  width-three concrete starts are recovered by `pwr_start_R_2_3_eq` and
+  `pwr_start_R_3_2_eq`.  `MinskyNaN16LiteralX86IpAll.v`
   adds the uniform all-instruction IP-loop statement including the
   isolated [pCALL] return-address hook (`x64_call_return_write`,
   `x64_ip_block_exec_full`, `x64_ip_full_step_exec_all`,
@@ -2567,7 +2578,9 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralUnifiedP3R.v` adds the twelfth concrete source
   class `p3r_start` (state-width-three repeated right moves then
   boundary halt), and `MinskyNaN16LiteralUnifiedP3RFam.v` generalizes
-  it to every right boundary `R`.
+  it to every right boundary `R`.  `MinskyNaN16LiteralUnifiedPWRight.v`
+  proves the arbitrary-width/all-boundary version (`pwr_rows`,
+  `pwr_start_R`).
   `MinskyNaN16LiteralX86StackMemory.v`, `MinskyNaN16LiteralX86OutputDevice.v`,
   `MinskyNaN16LiteralX86OutputDeviceFixture.v` and
   `MinskyNaN16LiteralX86HookGrounding.v` ground the CALL return-slot
