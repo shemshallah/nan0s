@@ -237,12 +237,13 @@ Proof.
       - rewrite (Hzf Hready). reflexivity.
       - destruct Hready as [Hz Hc]. rewrite (Hzf Hz), (Hcf Hc). reflexivity.
       - destruct Hready as [Hz Hc]. rewrite (Hzf Hz), (Hcf Hc). reflexivity. }
-    constructor; ref_ctl_simpl; try assumption; try reflexivity.
-    + rewrite Hcc.
-      destruct (x64_cc_holds cc hzf hcf).
-      * reflexivity.
-      * rewrite Hip; reflexivity.
-    + destruct (x64_cc_holds cc hzf hcf); assumption.
+    constructor; ref_ctl_simpl;
+      try assumption; try reflexivity;
+      try (rewrite Hcc;
+           destruct (x64_cc_holds cc hzf hcf);
+           [reflexivity | rewrite Hip; reflexivity]);
+      try (destruct (x64_cc_holds cc hzf hcf);
+           cbn beta iota zeta; assumption).
   - (* xi_call *)
     unfold x64_ref_step_pre in Hpre.
     unfold ri_rsp, ri_limit, ri_rip in Hpre.
