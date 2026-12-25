@@ -220,7 +220,7 @@ Lemma imm16_lt_two32 :
 Proof.
   intros n Hn.
   assert (H16 : 16 < 2 ^ 32).
-  { apply Nat.lt_le_trans with (m := 2 ^ 4);
+  { apply Nat.lt_le_trans with (m := 2 ^ 5);
       [apply Nat.ltb_lt; vm_compute; reflexivity | apply Nat.pow_le_mono_r; lia]. }
   lia.
 Qed.
