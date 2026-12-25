@@ -186,18 +186,23 @@ Proof.
     try (unfold x64_stack_region_ok; split; [lia | exact Hfit]).
   - (* xi_call *)
     destruct Hchoice as [Hsp Hret].
-    unfold x64_stack_region_ok. split.
+    unfold x64_stack_region_ok.
+    cbn [x64_sx_step_instr sx_sp sx_limit sx_mem]. split.
     + lia.
     + erewrite write64_le_length; [exact Hfit | lia].
   - (* xi_ret *)
     destruct (Nat.eqb (sx_sp sx) (sx_limit sx)) eqn:E.
-    + unfold x64_stack_region_ok. split; [lia | exact Hfit].
+    + unfold x64_stack_region_ok.
+      cbn [x64_sx_step_instr sx_sp sx_limit sx_mem].
+      split; [lia | exact Hfit].
     + assert (Hne : sx_sp sx <> sx_limit sx).
       { intro Heq. rewrite Heq, Nat.eqb_refl in E. discriminate E. }
       destruct (hw_stack st) as [|r rest] eqn:Hstk.
       * rewrite Hstk in HspEq. cbn [List.length] in HspEq. lia.
       * rewrite Hstk in HspEq. cbn [List.length] in HspEq.
-        unfold x64_stack_region_ok. split; [lia | exact Hfit].
+        unfold x64_stack_region_ok.
+        cbn [x64_sx_step_instr sx_sp sx_limit sx_mem].
+        split; [lia | exact Hfit].
 Qed.
 
 (** ** Bundled certificate of the explicit choices *)
