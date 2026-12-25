@@ -18,18 +18,23 @@ Import ListNotations.
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralDecode MinskyNaN16LiteralMemory
   MinskyNaN16LiteralFlatMemory MinskyNaN16LiteralBridge
-  MinskyNaN16LiteralExecN MinskyNaN16LiteralRunSafeN
-  MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralLoopFrameN
-  MinskyNaN16LiteralLoopHaltN MinskyNaN16LiteralLoopSafeN
-  MinskyNaN16LiteralLoopRep MinskyNaN16LiteralX86
-  MinskyNaN16LiteralX86Refine MinskyNaN16LiteralX86Invariants
-  MinskyNaN16LiteralX86Initial MinskyNaN16LiteralX86Concrete
-  MinskyNaN16LiteralX86LoopHalt MinskyNaN16LiteralUnifiedN
-  MinskyNaN16LiteralWanderN MinskyNaN16LiteralX86AlwaysRight
-  MinskyNaN16LiteralActionPrelude MinskyNaN16Action
+  MinskyNaN16LiteralStepBridge MinskyNaN16LiteralExecN
+  MinskyNaN16LiteralRunSafeN MinskyNaN16LiteralActionPrelude
+  MinskyNaN16LiteralLoopControl MinskyNaN16LiteralLoopInitN
+  MinskyNaN16LiteralLoopFrame MinskyNaN16LiteralLoopFrameN
+  MinskyNaN16LiteralLoopHalt MinskyNaN16LiteralLoopHaltN
+  MinskyNaN16LiteralLoopIter MinskyNaN16LiteralLoopIterN
+  MinskyNaN16LiteralLoopSafe MinskyNaN16LiteralLoopSafeN
+  MinskyNaN16LiteralLoopRep MinskyNaN16LiteralLoopRepN
+  MinskyNaN16LiteralX86 MinskyNaN16LiteralX86Refine
+  MinskyNaN16LiteralX86Invariants MinskyNaN16LiteralX86Initial
+  MinskyNaN16LiteralX86Concrete MinskyNaN16LiteralX86LoopHalt
+  MinskyNaN16LiteralUnifiedN MinskyNaN16LiteralWanderN
+  MinskyNaN16LiteralX86AlwaysRight MinskyNaN16Action
   MinskyNaN16RunConcrete MinskyNaN16Universality
   MinskyLeftInfinite MinskyLeftInfiniteClockRun MinskyWideSource
-  MinskyAddressRefinement MinskyTable MinskyTableData.
+  MinskyAddressRefinement MinskyTable MinskyTableData
+  MinskyNaN16LiteralPuts MinskyNaN16LiteralMemory.
 
 Open Scope nat_scope.
 
@@ -78,14 +83,15 @@ Proof.
       Hhalt0 Hsrc) as [Kw [m [HmKw [Hmpos [Hhaltm [HnotHaltm Hbefore]]]]]].
     pose proof (Hbound Kw m HmKw Hhaltm Hbefore) as Hsum32.
     assert (HKw32 : Kw < 2 ^ 32) by (unfold tape_lo in Hsum32; lia).
+    assert (Hsum32' : tape_lo + (Kw + m + 2) <= 2 ^ 32) by lia.
     exists (Kw + m + 2), Kw, m.
     split; [exact Hmpos|].
     split; [exact HmKw|].
     split; [exact HKw32|].
     split; [lia|].
-    split; [exact Hsum32|].
+    split; [exact Hsum32'|].
     destruct (embed_x86_halt_cell_of_wanderN (Kw + m + 2) rows c0 Kw m
-      Hsum32 HKw32 Hhalt0 Hhaltm Hbefore Hmpos HmKw ltac:(lia))
+      Hsum32' HKw32 Hhalt0 Hhaltm Hbefore Hmpos HmKw ltac:(lia))
       as [k [X [Hrun [Hfr [Hsafe [Hrep Hcell]]]]]].
     split.
     + rewrite <- Hrun. exact Hrep.

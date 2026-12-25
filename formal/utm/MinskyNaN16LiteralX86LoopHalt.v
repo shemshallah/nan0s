@@ -14,20 +14,37 @@ Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralDecode MinskyNaN16LiteralImage
-  MinskyNaN16LiteralBridge MinskyNaN16LiteralMemory
-  MinskyNaN16LiteralFlatMemory MinskyNaN16LiteralPuts
-  MinskyNaN16LiteralLoader MinskyNaN16LiteralLoaderN
-  MinskyNaN16LiteralImageN MinskyNaN16LiteralLoopInitN
-  MinskyNaN16LiteralLoopFrameN MinskyNaN16LiteralLoopHaltN
-  MinskyNaN16LiteralLoopIterN MinskyNaN16LiteralLoopSafeN
-  MinskyNaN16LiteralLoopRep MinskyNaN16LiteralBridgeN
+  MinskyNaN16LiteralBridge MinskyNaN16LiteralStepBridge
+  MinskyNaN16LiteralMemory MinskyNaN16LiteralFlatMemory
+  MinskyNaN16LiteralPuts MinskyNaN16LiteralLoader
+  MinskyNaN16LiteralLoaderN MinskyNaN16LiteralImageN
+  MinskyNaN16LiteralStaticSafety MinskyNaN16LiteralValue
+  MinskyNaN16LiteralScan MinskyNaN16LiteralLoopControl
+  MinskyNaN16LiteralActionPrelude MinskyNaN16LiteralStepPrelude
+  MinskyNaN16LiteralStepPreludeN MinskyNaN16LiteralScanGeneric
+  MinskyNaN16LiteralScanGenericN MinskyNaN16LiteralBody
+  MinskyNaN16LiteralBodyN MinskyNaN16LiteralTableLink
+  MinskyNaN16LiteralTapeWindow MinskyNaN16LiteralTapeFrame
+  MinskyNaN16LiteralBodyStep MinskyNaN16LiteralBodyStepN
+  MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralLoopFrame
+  MinskyNaN16LiteralLoopFrameN MinskyNaN16LiteralLoopHalt
+  MinskyNaN16LiteralLoopHaltN MinskyNaN16LiteralLoopIter
+  MinskyNaN16LiteralLoopIterN MinskyNaN16LiteralLoopStep
+  MinskyNaN16LiteralLoopStepN MinskyNaN16LiteralLoopSafe
+  MinskyNaN16LiteralLoopSafeN MinskyNaN16LiteralLoopControlN
+  MinskyNaN16LiteralLoopRep MinskyNaN16LiteralLoopRepN
+  MinskyNaN16LiteralBridgeN MinskyNaN16LiteralWanderN
   MinskyNaN16LiteralExecN MinskyNaN16LiteralRunSafeN
+  MinskyNaN16LiteralStepSafeN MinskyNaN16LiteralActionSafeN
+  MinskyNaN16LiteralScanSafeN MinskyNaN16LiteralBodySafe
+  MinskyNaN16LiteralBodySafeN
   MinskyNaN16LiteralX86 MinskyNaN16LiteralX86Refine
   MinskyNaN16LiteralX86Invariants MinskyNaN16LiteralX86Initial
   MinskyNaN16LiteralX86Concrete MinskyNaN16RunConcrete
-  MinskyNaN16LiteralActionPrelude MinskyNaN16Action
-  MinskyNaN16Universality MinskyAddressRefinement
-  MinskyWideSource MinskyLeftInfinite MinskyTable MinskyTableData.
+  MinskyNaN16Action MinskyNaN16Universality
+  MinskyNaN16Lookup MinskyNaN16Words MinskyChartEncoding
+  MinskyChartScan MinskyAddressRefinement MinskyWideSource
+  MinskyLeftInfinite MinskyTable MinskyTableData.
 
 Open Scope nat_scope.
 
@@ -210,8 +227,8 @@ Proof.
     + rewrite Hmem.
       transitivity (word_payload (mem_getN tn
         (lp_mem (CallStateN tn (TestStateN tn L))) 99)).
-      * apply (BodyMem_payload99N tn (lp_mem (CallStateN tn (TestStateN tn L))) head
-          (8 * a_state c + a_tape c (a_head c))
+      * apply (BodyMem_payload99N tn (CallStateN tn (TestStateN tn L))
+          head (8 * a_state c + a_tape c (a_head c))
           (BodyNewHead (e_move e) head) (e_halt e) Hwf' Hhead).
       * rewrite CallStateN_mem, (TestStateN_mem tn L).
         exact (lfn_p99 Hfr).
