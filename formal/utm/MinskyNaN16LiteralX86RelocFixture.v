@@ -195,3 +195,465 @@ Print Assumptions x64_memrep_flags.
 Print Assumptions x64_memrep_slot15.
 Print Assumptions x64_hwr_stack_top_of_lp_ok.
 Print Assumptions x64_hwr_lp_ins_bool_sound.
+
+Definition x64_hwr_next_stack
+    (f : X64FullState) (ins : InstrP) (stack : list nat) : list nat :=
+  match ins with
+  | pCALL _ => S (f_pc f) :: stack
+  | pRET =>
+      match stack with [] => [] | _ :: rest => rest end
+  | pRETP p =>
+      if x86_pred_holds p (z_zf (f_exec f)) (z_cf (f_exec f))
+      then match stack with [] => [] | _ :: rest => rest end
+      else stack
+  | _ => stack
+  end.
+
+Definition x64_hwr_lp_next_stack
+    (L : LPState) (ins : InstrP) (stack : list nat) : list nat :=
+  match ins with
+  | pCALL _ => S (lp_pc L) :: stack
+  | pRET =>
+      match stack with [] => [] | _ :: rest => rest end
+  | pRETP p =>
+      if x86_pred_holds p (x64_lp_zf L) (x64_lp_cf L)
+      then match stack with [] => [] | _ :: rest => rest end
+      else stack
+  | _ => stack
+  end.
+
+Lemma x64_hwr_next_stack_eq_lp :
+  forall tn L s ins stack,
+    Z64FullRep tn L s ->
+    x64_hwr_next_stack s ins stack =
+    x64_hwr_lp_next_stack L ins stack.
+Proof.
+  intros tn L s ins stack Hrep.
+  destruct Hrep as [Hmem Hpc Hhalt Hout].
+  destruct (x64_memrep_flags tn L (f_exec s) Hmem) as [Hzf Hcf].
+  destruct ins as [a b | p target | d a imm | d a imm | d a b | d a b
+                 | d a imm | d a imm | d imm | tbl d a b | d | t | | p |];
+    cbn [x64_hwr_next_stack x64_hwr_lp_next_stack]; try reflexivity.
+  - (* pCALL *)
+    rewrite Hpc. reflexivity.
+  - (* pRETP *)
+    rewrite <- Hzf, <- Hcf. reflexivity.
+Qed.
+
+Lemma x64_hwr_step_stack :
+  forall prog bytes st ins stack,
+    bytes = x64_reloc_program_bytes prog ->
+    Forall x64_block_wf prog ->
+    x64_hwr_rel prog st ->
+    f_halted (hwr_full st) = false ->
+    nth_error prog (f_pc (hwr_full st)) = Some ins ->
+    x64_hwr_ins_side prog st ins ->
+    hw_stack (hwr_hw st) = map (x64_block_offset prog) stack ->
+    hw_stack (hwr_hw (x64_hwr_step prog bytes st)) =
+      map (x64_block_offset prog)
+        (x64_hwr_next_stack (hwr_full st) ins stack).
+Proof.
+  intros prog bytes st ins stack Hbytes Hwf Hrel Hh Hnth Hside Hstack.
+  destruct Hrel as [Hip [Hexec [Hhalt Hout]]].
+  destruct ins as [a b | p target | d a imm | d a imm | d a b | d a b
+                 | d a imm | d a imm | d imm | tbl d a b | d | t | | p |].
+  - (* pCMP nonctl *)
+    assert (Hwfins : x64_block_wf (pCMP a b)).
+    { rewrite Forall_forall in Hwf. apply Hwf.
+      eapply nth_error_In. exact Hnth. }
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pCMP a b) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pCMP a b)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_nonctl_step prog (f_pc (hwr_full st)) (pCMP a b)
+      prefix rest (hwr_hw st) (hwr_full st) I Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec Hwfins) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_nonctl prog bytes st (pCMP a b)
+      I Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pJMP *)
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pJMP p target) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pJMP p target)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_pjmp_step prog (f_pc (hwr_full st)) p target
+      prefix rest (hwr_hw st) (hwr_full st) Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec (proj1 Hside) (proj2 Hside)) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_pjmp prog bytes st p target Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pSHL nonctl *)
+    assert (Hwfins : x64_block_wf (pSHL d a imm)).
+    { rewrite Forall_forall in Hwf. apply Hwf.
+      eapply nth_error_In. exact Hnth. }
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pSHL d a imm) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pSHL d a imm)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_nonctl_step prog (f_pc (hwr_full st)) (pSHL d a imm)
+      prefix rest (hwr_hw st) (hwr_full st) I Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec Hwfins) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_nonctl prog bytes st (pSHL d a imm)
+      I Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pSHR nonctl *)
+    assert (Hwfins : x64_block_wf (pSHR d a imm)).
+    { rewrite Forall_forall in Hwf. apply Hwf.
+      eapply nth_error_In. exact Hnth. }
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pSHR d a imm) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pSHR d a imm)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_nonctl_step prog (f_pc (hwr_full st)) (pSHR d a imm)
+      prefix rest (hwr_hw st) (hwr_full st) I Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec Hwfins) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_nonctl prog bytes st (pSHR d a imm)
+      I Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pADD nonctl *)
+    assert (Hwfins : x64_block_wf (pADD d a b)).
+    { rewrite Forall_forall in Hwf. apply Hwf.
+      eapply nth_error_In. exact Hnth. }
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pADD d a b) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pADD d a b)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_nonctl_step prog (f_pc (hwr_full st)) (pADD d a b)
+      prefix rest (hwr_hw st) (hwr_full st) I Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec Hwfins) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_nonctl prog bytes st (pADD d a b)
+      I Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pSUB nonctl *)
+    assert (Hwfins : x64_block_wf (pSUB d a b)).
+    { rewrite Forall_forall in Hwf. apply Hwf.
+      eapply nth_error_In. exact Hnth. }
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pSUB d a b) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pSUB d a b)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_nonctl_step prog (f_pc (hwr_full st)) (pSUB d a b)
+      prefix rest (hwr_hw st) (hwr_full st) I Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec Hwfins) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_nonctl prog bytes st (pSUB d a b)
+      I Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pLD nonctl *)
+    assert (Hwfins : x64_block_wf (pLD d a imm)).
+    { rewrite Forall_forall in Hwf. apply Hwf.
+      eapply nth_error_In. exact Hnth. }
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pLD d a imm) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pLD d a imm)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_nonctl_step prog (f_pc (hwr_full st)) (pLD d a imm)
+      prefix rest (hwr_hw st) (hwr_full st) I Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec Hwfins) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_nonctl prog bytes st (pLD d a imm)
+      I Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pST nonctl *)
+    assert (Hwfins : x64_block_wf (pST d a imm)).
+    { rewrite Forall_forall in Hwf. apply Hwf.
+      eapply nth_error_In. exact Hnth. }
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pST d a imm) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pST d a imm)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_nonctl_step prog (f_pc (hwr_full st)) (pST d a imm)
+      prefix rest (hwr_hw st) (hwr_full st) I Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec Hwfins) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_nonctl prog bytes st (pST d a imm)
+      I Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pMOVI nonctl *)
+    assert (Hwfins : x64_block_wf (pMOVI d imm)).
+    { rewrite Forall_forall in Hwf. apply Hwf.
+      eapply nth_error_In. exact Hnth. }
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pMOVI d imm) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pMOVI d imm)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_nonctl_step prog (f_pc (hwr_full st)) (pMOVI d imm)
+      prefix rest (hwr_hw st) (hwr_full st) I Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec Hwfins) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_nonctl prog bytes st (pMOVI d imm)
+      I Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pBOOL nonctl *)
+    assert (Hwfins : x64_block_wf (pBOOL tbl d a b)).
+    { rewrite Forall_forall in Hwf. apply Hwf.
+      eapply nth_error_In. exact Hnth. }
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pBOOL tbl d a b) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pBOOL tbl d a b)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_nonctl_step prog (f_pc (hwr_full st)) (pBOOL tbl d a b)
+      prefix rest (hwr_hw st) (hwr_full st) I Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec Hwfins) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_nonctl prog bytes st (pBOOL tbl d a b)
+      I Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pPUTC nonctl *)
+    assert (Hwfins : x64_block_wf (pPUTC d)).
+    { rewrite Forall_forall in Hwf. apply Hwf.
+      eapply nth_error_In. exact Hnth. }
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pPUTC d) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pPUTC d)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_nonctl_step prog (f_pc (hwr_full st)) (pPUTC d)
+      prefix rest (hwr_hw st) (hwr_full st) I Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec Hwfins) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_nonctl prog bytes st (pPUTC d)
+      I Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pCALL *)
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pCALL t) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pCALL t)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_pcall_step prog (f_pc (hwr_full st)) t
+      prefix rest (hwr_hw st) (hwr_full st) Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec Hside) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_pcall prog bytes st t Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack x64_hwr_call_fix].
+    rewrite Hrs, Hstack. reflexivity.
+  - (* pRET *)
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) pRET Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) pRET) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    destruct Hside as [restk HsideStack].
+    pose proof (x64_reloc_pret_step prog (f_pc (hwr_full st))
+      prefix rest (hwr_hw st) (hwr_full st) restk Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec HsideStack) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_pret prog bytes st Hh Hnth) as Hstep.
+    destruct stack as [|phead prest].
+    + cbn [map] in Hstack. rewrite Hstack in HsideStack. discriminate HsideStack.
+    + assert (Hcomb : map (x64_block_offset prog) (phead :: prest) =
+          x64_block_offset prog
+            (N.to_nat (z_mem (f_exec (hwr_full st)) (x64_slot 15))) :: restk).
+      { rewrite <- Hstack. exact HsideStack. }
+      cbn [map] in Hcomb. injection Hcomb as Htop Htail.
+      rewrite Hstep.
+      cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+      rewrite Hrs.
+      exact (eq_sym Htail).
+  - (* pRETP *)
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) (pRETP p) Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) (pRETP p)) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    destruct Hside as [HboundS [HflagG HstackCond]].
+    assert (HflagH : negb (andb
+        (z_zf (hw_exec (hwr_hw st)))
+        (z_cf (hw_exec (hwr_hw st)))) = true).
+    { rewrite Hexec. exact HflagG. }
+    destruct (x86_pred_holds p
+      (z_zf (f_exec (hwr_full st)))
+      (z_cf (f_exec (hwr_full st)))) eqn:Hpred.
+    + cbn iota in HstackCond.
+      destruct HstackCond as [restk HsideStack].
+      pose proof (x64_reloc_pretp_tk_step prog (f_pc (hwr_full st)) p
+        prefix rest (hwr_hw st) (hwr_full st) restk Hnth eq_refl
+        Hpref HipPrefix HhwHalt Hexec HflagH Hpred HsideStack HboundS)
+        as Hrun.
+      cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+      destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+      pose proof (x64_hwr_step_eq_pretp_tk prog bytes st p
+        Hh Hnth Hpred) as Hstep.
+      destruct stack as [|phead prest].
+      * cbn [map] in Hstack. rewrite Hstack in HsideStack. discriminate HsideStack.
+      * assert (Hcomb : map (x64_block_offset prog) (phead :: prest) =
+            x64_block_offset prog
+              (N.to_nat (z_mem (f_exec (hwr_full st)) (x64_slot 15))) :: restk).
+        { rewrite <- Hstack. exact HsideStack. }
+        cbn [map] in Hcomb. injection Hcomb as Htop Htail.
+        rewrite Hstep.
+        cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+        rewrite Hpred.
+        cbn iota.
+        rewrite Hrs.
+        exact (eq_sym Htail).
+    + pose proof (x64_reloc_pretp_ft_step prog (f_pc (hwr_full st)) p
+        prefix rest (hwr_hw st) (hwr_full st) Hnth eq_refl
+        Hpref HipPrefix HhwHalt Hexec HflagH Hpred HboundS)
+        as Hrun.
+      cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+      destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+      pose proof (x64_hwr_step_eq_pretp_ft prog bytes st p
+        Hh Hnth Hpred) as Hstep.
+      rewrite Hstep.
+      cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+      rewrite Hpred.
+      cbn iota.
+      rewrite Hrs, Hstack. reflexivity.
+  - (* pHALT *)
+    destruct (x64_reloc_program_bytes_lookup prog
+      (f_pc (hwr_full st)) pHALT Hnth)
+      as [prefix [rest [HbytesEq Hpref]]].
+    assert (Hbytes' : bytes =
+        prefix ++ (x64_encode_program
+          (x64_reloc_block prog (f_pc (hwr_full st)) pHALT) ++ rest)).
+    { rewrite Hbytes, HbytesEq. reflexivity. }
+    assert (HipPrefix : hw_ip (hwr_hw st) = List.length prefix).
+    { rewrite Hip. symmetry. exact Hpref. }
+    assert (HhwHalt : hw_halted (hwr_hw st) = false).
+    { rewrite Hhalt. exact Hh. }
+    pose proof (x64_reloc_phalt_step prog (f_pc (hwr_full st))
+      prefix rest (hwr_hw st) (hwr_full st) Hnth eq_refl Hpref
+      HipPrefix HhwHalt Hexec) as Hrun.
+    cbn zeta in Hrun. rewrite <- Hbytes' in Hrun.
+    destruct Hrun as [Hri [Hre [Hrh Hrs]]].
+    pose proof (x64_hwr_step_eq_phalt prog bytes st Hh Hnth) as Hstep.
+    rewrite Hstep.
+    cbn [hwr_hw hwr_full hw_stack x64_hwr_next_stack].
+    rewrite Hrs, Hstack. reflexivity.
+Qed.
