@@ -188,6 +188,10 @@ Proof.
     try (unfold x64_stack_region_ok;
          cbn [x64_sx_step_instr sx_sp sx_limit sx_mem];
          split; [lia | exact Hfit]).
+  - (* xi_jcc *)
+    destruct (x64_cc_holds cc (z_zf (sx_exec sx)) (z_cf (sx_exec sx))) eqn:E;
+      cbn [sx_sp sx_limit sx_mem];
+      unfold x64_stack_region_ok; split; [lia | exact Hfit].
   - (* xi_call *)
     destruct (x64_call_choice_fields _ sx Hchoice)
       as [Hh' [Hip [Hsp [Hmem Hlim]]]].
