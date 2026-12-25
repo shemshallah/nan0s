@@ -27,7 +27,8 @@ Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16LiteralMachine
   MinskyNaN16LiteralFlatMemory MinskyNaN16LiteralX86Asm
-  MinskyNaN16LiteralX86Exec MinskyNaN16LiteralX86Refine
+  MinskyNaN16LiteralX86 MinskyNaN16LiteralX86Exec
+  MinskyNaN16LiteralX86Refine
   MinskyNaN16LiteralX86ByteControl MinskyNaN16LiteralX86StackMemory.
 
 Open Scope nat_scope.
