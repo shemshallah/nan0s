@@ -87,7 +87,8 @@ Lemma x64_ret_empty_choice_fields :
     sx_halted (x64_sx_step_instr xi_ret sx) = true /\
     sx_ip (x64_sx_step_instr xi_ret sx) = sx_ip sx /\
     sx_sp (x64_sx_step_instr xi_ret sx) = sx_sp sx /\
-    sx_mem (x64_sx_step_instr xi_ret sx) = sx_mem sx.
+    sx_mem (x64_sx_step_instr xi_ret sx) = sx_mem sx /\
+    sx_limit (x64_sx_step_instr xi_ret sx) = sx_limit sx.
 Proof.
   intros sx Hsp.
   cbn [x64_sx_step_instr].
@@ -102,7 +103,8 @@ Lemma x64_ret_nonempty_choice_fields :
     sx_ip (x64_sx_step_instr xi_ret sx) =
       N.to_nat (read64_le (sx_mem sx) (sx_sp sx)) /\
     sx_sp (x64_sx_step_instr xi_ret sx) = sx_sp sx + 8 /\
-    sx_mem (x64_sx_step_instr xi_ret sx) = sx_mem sx.
+    sx_mem (x64_sx_step_instr xi_ret sx) = sx_mem sx /\
+    sx_limit (x64_sx_step_instr xi_ret sx) = sx_limit sx.
 Proof.
   intros sx Hne.
   cbn [x64_sx_step_instr].
@@ -185,24 +187,38 @@ Proof.
   destruct i; cbn [x64_sx_step_instr x64_stack_bounds_choice] in *;
     try (unfold x64_stack_region_ok; split; [lia | exact Hfit]).
   - (* xi_call *)
-    destruct Hchoice as [Hsp Hret].
-    unfold x64_stack_region_ok.
-    cbn [x64_sx_step_instr sx_sp sx_limit sx_mem]. split.
+    destruct (x64_call_choice_fields _ sx Hchoice)
+      as [Hh' [Hip [Hsp [Hmem Hlim]]]].
+    rewrite Hsp, Hlim, Hmem.
+    unfold x64_stack_region_ok. split.
     + lia.
     + erewrite write64_le_length; [exact Hfit | lia].
   - (* xi_ret *)
     destruct (Nat.eqb (sx_sp sx) (sx_limit sx)) eqn:E.
-    + unfold x64_stack_region_ok.
-      cbn [x64_sx_step_instr sx_sp sx_limit sx_mem].
-      split; [lia | exact Hfit].
+    + apply Nat.eqb_eq in E.
+      destruct (hw_stack st) as [|r rest] eqn:Hstk.
+      * destruct (x64_ret_empty_choice_fields sx E)
+          as [_ [_ [Hsp [Hmem Hlim]]]].
+        rewrite Hsp, Hlim, Hmem.
+        unfold x64_stack_region_ok. split.
+        -- rewrite E; apply le_n.
+        -- exact Hfit.
+      * pose proof HspEq as HK. rewrite Hstk in HK.
+        cbn [List.length Nat.mul Nat.add] in HK.
+        assert (Heq : sx_sp sx = sx_limit sx) by lia.
+        exfalso. exact (E Heq).
     + assert (Hne : sx_sp sx <> sx_limit sx).
       { intro Heq. rewrite Heq, Nat.eqb_refl in E. discriminate E. }
       destruct (hw_stack st) as [|r rest] eqn:Hstk.
-      * rewrite Hstk in HspEq. cbn [List.length] in HspEq. lia.
+      * pose proof HspEq as HK. rewrite Hstk in HK.
+        cbn [List.length Nat.mul Nat.add] in HK.
+        assert (Heq : sx_sp sx = sx_limit sx) by lia.
+        exfalso. exact (Hne Heq).
       * rewrite Hstk in HspEq. cbn [List.length] in HspEq.
-        unfold x64_stack_region_ok.
-        cbn [x64_sx_step_instr sx_sp sx_limit sx_mem].
-        split; [lia | exact Hfit].
+        destruct (x64_ret_nonempty_choice_fields sx Hne)
+          as [_ [_ [Hsp [Hmem Hlim]]]].
+        rewrite Hsp, Hlim, Hmem.
+        unfold x64_stack_region_ok. split; [lia | exact Hfit].
 Qed.
 
 (** ** Bundled certificate of the explicit choices *)
@@ -238,7 +254,7 @@ Proof.
   - reflexivity.
   - reflexivity.
   - intros sx Hsp.
-    destruct (x64_ret_empty_choice_fields sx Hsp) as [Hh [Hip [Hsp' Hmem]]].
+    destruct (x64_ret_empty_choice_fields sx Hsp) as [_ [_ [Hsp' [Hmem _]]]].
     repeat split; assumption.
   - intros sx Hne.
     destruct (x64_ret_nonempty_choice_fields sx Hne) as [_ [Hip [Hsp' _]]].
