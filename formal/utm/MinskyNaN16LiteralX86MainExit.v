@@ -87,7 +87,7 @@ Proof.
     - rewrite (hfn_pc Hfr).
       rewrite (hfn_code Hfr 32 ltac:(lia)).
       vm_compute. reflexivity.
-    - vm_compute. reflexivity.
+    - rewrite (hfn_pc Hfr). vm_compute. reflexivity.
     - apply LPInstrSideN_sub_local; [lia|lia|lia|lia|].
       rewrite (hfn_r13 Hfr), (hfn_r11 Hfr).
       cbn. lia. }
