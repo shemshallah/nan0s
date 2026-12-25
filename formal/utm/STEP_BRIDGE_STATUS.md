@@ -2561,6 +2561,10 @@ frame; the canonical VM/address halting form is already unconditional.
   (`x64_ref_data_step_rel`, `x64_ref_step_instr_rel`,
   `x64_ref_step_rel`, `x64_ref_run_rel`, `x64_ref_init_rel`) with a
   sound boolean per-step contract checker (`x64_ref_run_ok_bool_sound`).
+  The concrete five-step call/return program is run through the
+  reference model (`x64_ref_hw_call_run_rel`): it halts at RIP 10,
+  restores RSP 64, leaves RAX low word 7 and RCX low word 3, and
+  retains the pushed return word 10 at stack byte address 56.
   `MinskyNaN16LiteralX86RelocRunDemo.v` exercises the coupled driver on
   a concrete call/loop/RETP/PUTC program with `hwr_demo_agreement`, and
   `MinskyNaN16LiteralX86RelocProgramDemo.v` verifies it end-to-end on a

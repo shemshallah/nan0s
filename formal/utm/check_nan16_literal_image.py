@@ -1785,6 +1785,8 @@ def main() -> int:
                 "Theorem x64_ref_run_rel",
                 "Lemma x64_ref_run_ok_bool_sound",
                 "Lemma x64_ref_init_rel",
+                "Lemma x64_ref_hw_call_ok_bool",
+                "Theorem x64_ref_hw_call_run_rel",
             )
         ),
     )
