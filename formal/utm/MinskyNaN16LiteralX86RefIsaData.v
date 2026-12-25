@@ -289,10 +289,7 @@ Definition x64_ref_data_instr_ok (i : X64Instr) : Prop :=
   end.
 
 Ltac ref_data_simpl :=
-  cbn [ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
-       ri_rip ri_rsp ri_limit ri_stack ri_halted
-       z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted
-       x64_ref_eax x64_ref_ecx x64_ref_ctl x64_ref_apply_effect
+  cbn [x64_ref_eax x64_ref_ecx x64_ref_ctl x64_ref_apply_effect
        x64_ref_nonctl_step x64_ref_data_effect
        ref_eff_mem ref_eff_rax ref_eff_rcx ref_eff_alu ref_eff_flags
        ref_eff_ecx_flags_dead ref_eff_shift ref_eff_base].

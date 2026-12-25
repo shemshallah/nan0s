@@ -181,10 +181,7 @@ Definition x64_ref_step_instr
   end.
 
 Ltac ref_ctl_simpl :=
-  cbn [ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
-       ri_rip ri_rsp ri_limit ri_stack ri_halted
-       z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted
-       x64_ref_eax x64_ref_ecx x64_ref_ctl x64_hw_step_instr].
+  cbn [x64_ref_eax x64_ref_ecx x64_ref_ctl x64_hw_step_instr].
 
 (** ** Per-instruction equivalence *)
 
