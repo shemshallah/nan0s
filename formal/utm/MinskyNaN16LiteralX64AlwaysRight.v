@@ -49,8 +49,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
 
 Open Scope nat_scope.
 
-(** Keep the large concrete fixture run opaque during conversion. *)
-Opaque lp_run literal_final lp_runN x64_driver_run x64_full_state_of_lp.
+(** Keep the large concrete run opaque during conversion. *)
+Opaque lp_run lp_runN x64_driver_run x64_full_state_of_lp.
 
 Definition always_right_x64_loop0 : LPState :=
   x64_embedded_loop_init 512 always_right_rows lic_always_right_start 128 527.
