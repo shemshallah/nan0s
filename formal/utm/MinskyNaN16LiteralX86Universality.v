@@ -32,9 +32,10 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralUnifiedN MinskyNaN16LiteralWanderN
   MinskyNaN16LiteralX86AlwaysRight MinskyNaN16Action
   MinskyNaN16RunConcrete MinskyNaN16Universality
-  MinskyLeftInfinite MinskyLeftInfiniteClockRun MinskyWideSource
+  MinskyLeftInfinite MinskyLeftInfiniteEncode MinskyBookRawBuffer
+  MinskyLeftInfiniteClockRun MinskyWideSource
   MinskyAddressRefinement MinskyTable MinskyTableData
-  MinskyNaN16LiteralPuts MinskyNaN16LiteralMemory.
+  MinskyNaN16LiteralPuts.
 
 Open Scope nat_scope.
 
