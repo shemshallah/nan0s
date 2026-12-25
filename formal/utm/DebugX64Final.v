@@ -262,9 +262,9 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma debug_slot1 :
-  z_mem (f_exec (ips_full fixture_x64_ip_final)) (x64_slot 1) =
-  N.of_nat 4357.
+Lemma debug_data_state :
+  z_mem (f_exec (ips_full fixture_x64_ip_final))
+    (x64_data_addr action_state_addr) = 2%N.
 Proof.
   destruct literal_full_run_pass as
     (HhaltL & HpcL & HstateL & HheadL & HhaltCellL & HoutL & Hr1L & HcodeL).
@@ -272,10 +272,10 @@ Proof.
   rewrite lp_runN_256_reset_eq in Hrep.
   destruct Hrep as [Hmem HpcR HhaltR HoutR].
   destruct Hmem as [Hregs Hdata].
-  destruct Hregs as [Hlen Hbound Hslot Hflags].
-  assert (H1lt : 1 < 16) by lia.
-  rewrite (Hslot 1 H1lt).
+  rewrite (Hdata action_state_addr).
   apply N2Nat.inj.
-  change (N.to_nat (lget_regN (lp_reg literal_final) 1) = 4357).
-  exact Hr1L.
+  change (payload_word
+    (mem_getN 256 (lp_mem literal_final) action_state_addr) = 2).
+  rewrite mem_getN_256.
+  exact HstateL.
 Qed.
