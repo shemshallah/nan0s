@@ -1600,10 +1600,42 @@ order for the rest of the P1 C++17 track.
   `const B*`, matching clang++ and native x86-64.  Negatives cover `!C0048`
   non-const methods reached through const pointer arrow/dereference/
   parameter/pointer-to-pointer/explicit member operator calls, and `!C0058`
-  private const methods through a const pointer.  Limits: pointer
-  assignment/conversion const enforcement (`const T*` to `T*`), member
-  mutation const enforcement, implicit operator-expression receiver
-  constness and member-function-pointer const qualification remain.
+  private const methods through a const pointer.  Limits: implicit
+  operator-expression receiver constness and member-function-pointer const
+  qualification remain; pointer conversion and member mutation const
+  enforcement landed in the next slice.
+
+- **Const pointer conversions and member mutation enforcement**
+  (`tools/ncc_cpp_constenforce_gate.sh`): `ptr_const_check` walks target/
+  source pointer layers and rejects dropping const at any layer; adding const
+  is allowed at the outermost pointer layer and at deeper layers only when
+  every outer target pointer layer is itself const (`A**` to `const A**` and
+  `const A**` to `A**` are rejected, while `A*` to `const A*`, `A**` to
+  `const A* const*` and `A**` to `A* const*` work).  `px_cast_stack` runs
+  this check for implicit conversions (`W_CONV_EXPLICIT==0`) and reports
+  `!C000B` on a const-dropping conversion; explicit casts
+  (C-style/`static_cast`/`reinterpret_cast`/`const_cast`) set
+  `W_CONV_EXPLICIT=1` and remain allowed.  A const-drop seen during a
+  tentative free-call argument parse is recorded per call depth in
+  `NCC_PTRERR` and deferred so overload resolution can reparse with a
+  const-qualified overload; `pp_args_no_resolve` reports `!C000B` if no
+  overload switch resolves it.  Arrow data-member access propagates
+  `W_MT_RCCONST` into `W_LCONST` (static members clear it), dot access keeps
+  receiver constness, and scalar prefix/postfix `++`/`--` reject `W_LCONST`
+  lvalues; assignment and compound assignment already enforce `W_LCONST` via
+  `!C000B`.  Positive coverage includes const-pointer arrow/deref/nested
+  member reads, non-const pointer writes, implicit adding of const (`A*` to
+  `const A*`, `A**` to `const A* const*`/`A* const*`), const pointer-to-pointer
+  reads, static member writes through a const pointer, C-style/`const_cast`
+  const-removal writes, clang++ parity and native x86-64.  Negatives cover
+  `!C000B` const field mutation via arrow/deref/nested/postfix increment,
+  const-dropping pointer initialization/assignment/argument/return/
+  pointer-to-pointer, illegal deeper const addition on pointer-to-pointer,
+  and method/constructor argument const drops.  Limits: explicit
+  `static_cast`/`reinterpret_cast` share the same explicit-cast flag as
+  `const_cast` and are not yet rejected for dropping const; implicit
+  operator-expression receiver constness and member-function-pointer const
+  qualification remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

@@ -1800,6 +1800,7 @@
 .equ NCC_CFLAGS     2083700  ; 16 nested free-call resolved flags
 .equ NCC_CVFLAGS    2083720  ; 16 nested free-call conversion-ambiguity flags
 .equ NCC_REFERR     2083740  ; 16 nested free-call tentative ref-binding flags
+.equ NCC_PTRERR     2083760  ; 16 nested free-call tentative const-conversion flags
 .equ NCC_CTA_FLAGS  2083760  ; 16 nested constructor-call reparse/brace flags
 .equ NCC_CTA_SYM    2083776  ; 16 nested selected constructor symbols
 .equ NCC_METHTOK    2070000  ; 16 nested method mangled tokens x 128 words
@@ -3475,6 +3476,106 @@ JMP @tpic_d
 tpic_no:
 MOVI r1,0
 tpic_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ptr_const_check: r1=target type, r2=source type -> 0 when an implicit
+; conversion would drop const or illegally add const at a deeper pointer
+; layer (deeper const addition requires const at every outer pointer layer).
+ptr_const_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+MOVI r3,1
+ST r3,r14,0
+ADD r14,r14,r13
+pcl_l:
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pcl_yes
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pcl_yes
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_sign
+MOVI r2,2
+BOOL.8 r1,r1,r2
+ST r1,r0,#W_TY_TMP
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_sign
+MOVI r2,2
+BOOL.8 r1,r1,r2
+ST r1,r0,#W_TY_COUNT
+LD r1,r0,#W_TY_TMP
+CMP r1,r0
+JMP[NE] @pcl_tconst
+; target layer non-const: reject const source
+LD r1,r0,#W_TY_COUNT
+CMP r1,r0
+JMP[NE] @pcl_no
+JMP @pcl_next
+pcl_tconst:
+; target layer const: source non-const adds const
+LD r1,r0,#W_TY_COUNT
+CMP r1,r0
+JMP[NE] @pcl_next
+; adding const at depth 0 is always allowed; at deeper layers require all
+; outer target pointer layers to be const
+ADDI r3,r14,-2
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pcl_next
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pcl_no
+pcl_next:
+; outer_all &= target_const
+LD r1,r0,#W_TY_TMP
+CMP r1,r0
+JMP[NE] @pcl_outer_ok
+ADDI r3,r14,-1
+ST r0,r3,0
+pcl_outer_ok:
+ADDI r3,r14,-2
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-4
+ST r1,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-3
+ST r1,r3,0
+JMP @pcl_l
+pcl_yes:
+MOVI r1,1
+JMP @pcl_d
+pcl_no:
+MOVI r1,0
+pcl_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -14624,6 +14725,31 @@ px_cast_stack:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
+; implicit conversions may add but not drop pointer-level const
+LD r1,r0,#W_TY_ID
+LD r2,r0,#W_ETYPE
+CALL @ptr_const_check
+CMP r1,r0
+JMP[NE] @pxc_const_ok
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[NE] @pxc_const_ok
+; during a tentative free-call parse the selected overload may change after
+; argument typing; defer the diagnostic until no overload switch occurs
+LD r1,r0,#W_CALL_DEPTH
+CMP r1,r0
+JMP[EQ] @pxc_const_err
+SUB r1,r1,r13
+LA r2,#NCC_PTRERR
+ADD r2,r2,r1
+MOVI r3,1
+ST r3,r2,0
+JMP @pxc_const_ok
+pxc_const_err:
+MOVI r1,11
+CALL @p_err
+pxc_const_ok:
+LD r1,r0,#W_TY_ID
 LD r2,r0,#W_ETYPE
 CALL @base_conv_check
 ; direct-initialization casts to class type (C-style/static_cast) rank
@@ -15956,6 +16082,9 @@ ST r0,r2,0
 LA r2,#NCC_REFERR
 ADD r2,r2,r1
 ST r0,r2,0
+LA r2,#NCC_PTRERR
+ADD r2,r2,r1
+ST r0,r2,0
 CALL @p_adv
 MOVI r1,#P_LPAREN
 MOVI r2,9
@@ -16212,6 +16341,19 @@ JMP[EQ] @pp_args_no_amb
 MOVI r1,97
 CALL @p_err
 pp_args_no_amb:
+; deferred const-dropping pointer conversion from this call's argument parse
+LD r1,r0,#W_CALL_DEPTH
+CMP r1,r0
+JMP[EQ] @pp_args_no_ptrerr
+SUB r1,r1,r13
+LA r2,#NCC_PTRERR
+ADD r2,r2,r1
+LD r3,r2,0
+CMP r3,r0
+JMP[EQ] @pp_args_no_ptrerr
+MOVI r1,11
+CALL @p_err
+pp_args_no_ptrerr:
 ADDI r3,r14,-2
 LD r1,r3,0
 CMP r1,r0
@@ -17710,6 +17852,7 @@ CALL @deref_ref_lvalue
 JMP @pxf_loop
 pxf_dot_static:
 ST r1,r0,#W_TB
+ST r0,r0,#W_LCONST
 LD r1,r0,#W_TA
 MOVI r2,2
 CMP r1,r2
@@ -17856,6 +17999,8 @@ MOVI r2,#BIN_ADD
 CALL @ir_emit
 LD r1,r0,#W_MEMBIT
 ST r1,r0,#W_LBIT
+LD r1,r0,#W_MT_RCCONST
+ST r1,r0,#W_LCONST
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
@@ -17872,6 +18017,7 @@ CALL @ir_op
 LD r1,r0,#W_TB
 CALL @px_addr_g
 ST r0,r0,#W_LBIT
+ST r0,r0,#W_LCONST
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
@@ -18266,6 +18412,12 @@ JMP[NE] @pxf_post_choose_member
 MOVI r1,69
 CALL @p_err
 pxf_scalar:
+LD r1,r0,#W_LCONST
+CMP r1,r0
+JMP[EQ] @pxf_scalar_ok
+MOVI r1,11
+CALL @p_err
+pxf_scalar_ok:
 LD r1,r0,#W_LTYPE
 ST r1,r0,#W_TY_ID
 CALL @px_inc_step
@@ -29452,7 +29604,13 @@ CALL @p_err
 pu_inc_scalar:
 LD r1,r0,#W_LVAL
 CMP r1,r0
-JMP[NE] @pu_inc_ok
+JMP[NE] @pu_inc_lval_ok
+MOVI r1,11
+CALL @p_err
+pu_inc_lval_ok:
+LD r1,r0,#W_LCONST
+CMP r1,r0
+JMP[EQ] @pu_inc_ok
 MOVI r1,11
 CALL @p_err
 pu_inc_ok:

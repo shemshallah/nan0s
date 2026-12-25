@@ -2973,11 +2973,32 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       virtual const/non-const overloads through `const B*` (host clang++
       match + native x86-64); 6 negatives cover `!C0048` non-const methods
       through const pointer arrow/deref/param/ptrptr/explicit operator and
-      `!C0058` private const method via const pointer; limits: pointer
-      conversion const enforcement, member mutation const enforcement,
-      implicit operator receiver constness and member-function-pointer const
-      qualification; gated by `ncc_cpp_ptrconst_gate` (native x86-64 positive
-      + 6 negatives).
+      `!C0058` private const method via const pointer; limits: implicit
+      operator receiver constness and member-function-pointer const
+      qualification; pointer conversion and member mutation const enforcement
+      landed in the next item; gated by `ncc_cpp_ptrconst_gate` (native x86-64
+      positive + 6 negatives).
+- [x] C++ const pointer conversions and member mutation enforcement:
+      `ptr_const_check` walks pointer layers rejecting const drops and
+      allowing const addition only at the outermost layer or with const on
+      every outer target pointer layer (`A**`->`const A**` rejected,
+      `A**`->`const A* const*` allowed); `px_cast_stack` enforces this for
+      implicit conversions (`W_CONV_EXPLICIT==0`) with `!C000B` while explicit
+      casts remain allowed (tentative free-call parses defer the diagnostic in
+      `NCC_PTRERR` so overload resolution can reparse a const-qualified
+      overload); arrow data-member access propagates receiver
+      constness into `W_LCONST` (static members clear it); scalar prefix/
+      postfix `++`/`--` reject `W_LCONST` lvalues; positive covers const
+      pointer arrow/deref/nested reads, non-const writes, implicit const
+      addition, const pointer-to-pointer, static member writes through const
+      pointers, C-style/`const_cast` writes, host clang++ parity and native
+      x86-64; 12 negatives cover `!C000B` field mutation (arrow/deref/nested/
+      postfix), const-dropping init/assign/arg/return/ptrptr, illegal deeper
+      const addition and method/constructor argument const drops; limits:
+      explicit `static_cast`/`reinterpret_cast` share the explicit-cast
+      bypass, implicit operator receiver constness and member-function-pointer
+      const qualification remain; gated by
+      `ncc_cpp_constenforce_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
