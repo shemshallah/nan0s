@@ -58,6 +58,46 @@ Open Scope nat_scope.
 
 (** ** Combined extra-bound and halting checker *)
 
+Definition x64_check_addr_bound : nat := 16384.
+
+Lemma x64_check_addr_bound_lt_lim32 :
+  x64_check_addr_bound < x64_lim32.
+Proof.
+  unfold x64_check_addr_bound. rewrite x64_lim32_eq.
+  eapply Nat.lt_le_trans with (m := 2 ^ 14).
+  - apply Nat.ltb_lt. vm_compute. reflexivity.
+  - apply Nat.pow_le_mono_r; lia.
+Qed.
+
+Definition x64_step_extra_check
+    (L : LPState) (ins : InstrP) : bool :=
+  match ins with
+  | pLD _ a imm =>
+      Nat.ltb (N.to_nat (lget_regN (lp_reg L) a) + imm)
+        x64_check_addr_bound
+  | pST _ a imm =>
+      Nat.ltb (N.to_nat (lget_regN (lp_reg L) a) + imm)
+        x64_check_addr_bound
+  | pPUTC d => Nat.ltb d 16
+  | _ => true
+  end.
+
+Lemma x64_step_extra_check_sound :
+  forall tn L ins,
+    x64_step_extra_check L ins = true ->
+    x64_step_extra tn L ins.
+Proof.
+  intros tn L ins H.
+  destruct ins as [a b | p t | d a imm | d a imm | d a b | d a b
+                 | d a imm | d a imm | d imm | tbl d a b | d | t | | p |];
+    cbn [x64_step_extra_check x64_step_extra] in *; try exact I.
+  - apply Nat.ltb_lt in H.
+    eapply Nat.lt_trans; [exact H | exact x64_check_addr_bound_lt_lim32].
+  - apply Nat.ltb_lt in H.
+    eapply Nat.lt_trans; [exact H | exact x64_check_addr_bound_lt_lim32].
+  - apply Nat.ltb_lt in H. exact H.
+Qed.
+
 Fixpoint x64_run_extra_halted_check
     (tn : nat) (fuel : nat) (L : LPState) : bool :=
   match fuel with
@@ -67,7 +107,7 @@ Fixpoint x64_run_extra_halted_check
       else
         match decode_word_p (mem_getN tn (lp_mem L) (lp_pc L)) with
         | Some ins =>
-            x64_step_extra_bool tn L ins &&
+            x64_step_extra_check L ins &&
             x64_run_extra_halted_check tn f (lp_execN tn L ins)
         | None => false
         end
@@ -98,7 +138,7 @@ Proof.
       * rewrite (lp_run_succN tn f L Eh).
         unfold lp_stepN. rewrite Hdec. exact HhaltTail.
       * cbn [x64_run_extra]. rewrite Eh, Hdec. cbn.
-        split; [apply x64_step_extra_bool_sound; exact Hstep |
+        split; [apply x64_step_extra_check_sound; exact Hstep |
                 exact HextraTail].
 Qed.
 
@@ -816,6 +856,8 @@ Proof.
     p3r_x64_loop0 = true).
   exact p3r_x64_check.
 Qed.
+Print Assumptions x64_check_addr_bound_lt_lim32.
+Print Assumptions x64_step_extra_check_sound.
 Print Assumptions x64_run_extra_halted_check_sound.
 Print Assumptions no_halt_before_cfg_sound.
 Print Assumptions x64_lt32_of_lt20.
