@@ -364,8 +364,8 @@ Lemma main_arith_iterN :
 Proof.
   intros tn Y k L Hk72 Hinv Hpc4 Hk4 Hminv4.
   destruct (cell_arith_baseN tn Y k L ltac:(lia) Hinv Hpc4 Hk4 Hminv4)
-    as [Hrun3 Hsafe3 Hpc3 Hhalt3 Hmem3 Hcode3 Hwf3 Hlen3
-        Hr3 Hr4 Hr5 Hr0 Hr13 HkA3 Hminv3].
+    as (Hrun3 & Hsafe3 & Hpc3 & Hhalt3 & Hmem3 & Hcode3 & Hwf3 & Hlen3 &
+        Hr3 & Hr4 & Hr5 & Hr0 & Hr13 & HkA3 & Hminv3).
   assert (Hltbf : N.ltb (N.of_nat (73 - k)) 1%N = false).
   { apply N_ltb_nat_one_false_local. lia. }
   assert (Heqbf : N.eqb (N.of_nat (73 - (k + 1))) 0%N = false).
@@ -443,8 +443,8 @@ Lemma main_arith_lastN :
 Proof.
   intros tn Y L Hinv Hpc4 Hk4 Hminv4.
   destruct (cell_arith_baseN tn Y 72 L ltac:(lia) Hinv Hpc4 Hk4 Hminv4)
-    as [Hrun3 Hsafe3 Hpc3 Hhalt3 Hmem3 Hcode3 Hwf3 Hlen3
-        Hr3 Hr4 Hr5 Hr0 Hr13 HkA3 Hminv3].
+    as (Hrun3 & Hsafe3 & Hpc3 & Hhalt3 & Hmem3 & Hcode3 & Hwf3 & Hlen3 &
+        Hr3 & Hr4 & Hr5 & Hr0 & Hr13 & HkA3 & Hminv3).
   assert (Hflag2 : lp_k (A3N tn L) = 2).
   { rewrite HkA3.
     replace (73 - (72 + 1)) with 0 by lia.
@@ -494,7 +494,8 @@ Proof.
     right. exact Hinv.
   - assert (Hk72 : k < 72) by lia.
     destruct (main_compare_stepN tn Y k L ltac:(lia) Hinv)
-      as [HrunC HsafeC HpcC HkC HmemC HminvC Hr1C Hr2C Hr3C Hr4C Hr5C].
+      as (HrunC & HsafeC & HpcC & HkC & HmemC & HminvC &
+          Hr1C & Hr2C & Hr3C & Hr4C & Hr5C).
     destruct (N.eqb (cell_p1 tn Y k) (cell_p2 tn Y k)) eqn:E.
     + assert (Heq : cell_p1 tn Y k = cell_p2 tn Y k).
       { apply N.eqb_eq. exact E. }
@@ -544,15 +545,17 @@ Proof.
   intros tn Y L Hinv0.
   destruct (cell_loop_until72N tn Y 72 0 L ltac:(lia) Hinv0)
     as [k1 Y1 [Hrun1 [Hsafe1 Hout]]].
-  destruct Hout as [[Hpc96 HmemY1 Hminv1] | Hinv72].
-  - exists k1, Y1.
+  destruct Hout as [Hleft | Hinv72].
+  - destruct Hleft as (Hpc96 & HmemY1 & Hminv1).
+    exists k1, Y1.
     split; [exact Hrun1|].
     split; [exact Hsafe1|].
     split; [exact HmemY1|].
     split; [exact Hminv1|].
     left. exact Hpc96.
   - destruct (main_compare_stepN tn Y 72 Y1 ltac:(lia) Hinv72)
-      as [HrunC HsafeC HpcC HkC HmemC HminvC Hr1C Hr2C Hr3C Hr4C Hr5C].
+      as (HrunC & HsafeC & HpcC & HkC & HmemC & HminvC &
+          Hr1C & Hr2C & Hr3C & Hr4C & Hr5C).
     destruct (N.eqb (cell_p1 tn Y 72) (cell_p2 tn Y 72)) eqn:E.
     + assert (Heq : cell_p1 tn Y 72 = cell_p2 tn Y 72).
       { apply N.eqb_eq. exact E. }
@@ -561,8 +564,8 @@ Proof.
       assert (Hk2 : lp_k (C4N tn Y1) = 2).
       { rewrite HkC, E. rewrite <- Heq. rewrite N_ltb_self_false.
         reflexivity. }
-      destruct (main_arith_lastN tn Y Y1 Hinv72 Hpc22 Hk2 HminvC)
-        as [Z [HrunA HsafeA HpcZ HmemZ HminvZ]].
+      destruct (main_arith_lastN tn Y Y1 Hinv72 Hpc22 Hk2 HminvC) as [Z HrestA].
+      destruct HrestA as (HrunA & HsafeA & HpcZ & HmemZ & HminvZ).
       assert (Hrun8 : lp_runN tn 8 Y1 = Z).
       { change (lp_runN tn (4 + 4) Y1 = Z).
         exact (lp_runN_append_eq tn 4 4 Y1 (C4N tn Y1) Z

@@ -44,7 +44,7 @@ Proof.
   intros tn L Hpc Hinv Hcell.
   destruct (main_prefix_pc7N tn L Hpc Hinv)
     as [k1 Y [Hrun1 [Hsafe1 [Hmem1 [Hinv1 Hout]]]]].
-  destruct Hout as [Hpc96 | [Hpc18 [Hr3 [Hr4 Hr5]]]].
+  destruct Hout as [Hpc96 | Hloop].
   - exists k1, Y.
     split; [exact Hrun1|].
     split; [exact Hsafe1|].
@@ -52,7 +52,8 @@ Proof.
     split; [exact Hmem1|].
     split; [exact Hinv1|].
     rewrite Hmem1. exact Hcell.
-  - assert (HinvCell : CellInvN tn L 0 Y).
+  - destruct Hloop as (Hpc18 & Hr3 & Hr4 & Hr5).
+    assert (HinvCell : CellInvN tn L 0 Y).
     { constructor.
       - exact Hpc18.
       - exact (minv_halted Hinv1).

@@ -165,8 +165,8 @@ Proof.
     rewrite HmemF2, Hr1F2.
     exact Hpay. }
   destruct (puts_pc84_haltsN tn F2 HpcF2 HhaltF2 HlenF2 HcodeF2 HwfF2
-    Hr0F2 Hr13F2 HpayF2)
-    as (kp & Y1 & HrunP & HsafeP & HpcY1 & HhaltY1 & HmemY1 & HlenY1 &
+    Hr0F2 Hr13F2 HpayF2) as [kp [Y1 HrestP]].
+  destruct HrestP as (HrunP & HsafeP & HpcY1 & HhaltY1 & HmemY1 & HlenY1 &
         HcodeY1 & HwfY1 & Hr0Y1 & Hr13Y1 & Hr15Y1).
   assert (HpcY1' : lp_pc Y1 = S (S q)).
   { rewrite HpcY1, HretF2. reflexivity. }
@@ -244,16 +244,16 @@ Proof.
   destruct HpcCase as [Hpc96 | Hpc26].
   - destruct (mov1_call84_haltsN tn L 96 4359 Hpc96
       ltac:(left; split; reflexivity) Hhalt Hlen Hcode Hwf Hr0 Hr13
-      Hpay9 Hcell)
-      as (k & Y & Hrun & Hsafe & HhaltY & HpcY & HmemY & HcellY).
+      Hpay9 Hcell) as [k [Y Hrest]].
+    destruct Hrest as (Hrun & Hsafe & HhaltY & HpcY & HmemY & HcellY).
     exists k, Y. split; [exact Hrun|].
     split; [exact Hsafe|].
     split; [exact HhaltY|].
     split; [exact HmemY|exact HcellY].
   - destruct (mov1_call84_haltsN tn L 26 4352 Hpc26
       ltac:(right; split; reflexivity) Hhalt Hlen Hcode Hwf Hr0 Hr13
-      Hpay2 Hcell)
-      as (k & Y & Hrun & Hsafe & HhaltY & HpcY & HmemY & HcellY).
+      Hpay2 Hcell) as [k [Y Hrest]].
+    destruct Hrest as (Hrun & Hsafe & HhaltY & HpcY & HmemY & HcellY).
     exists k, Y. split; [exact Hrun|].
     split; [exact Hsafe|].
     split; [exact HhaltY|].

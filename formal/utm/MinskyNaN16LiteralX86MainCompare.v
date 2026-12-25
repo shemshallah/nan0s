@@ -195,7 +195,7 @@ Proof.
   assert (Hpc4 : lp_pc (C4N tn L) =
       (if N.eqb (cell_p1 tn Y k) (cell_p2 tn Y k) then 22 else 96)).
   { unfold C4N. rewrite lp_execN_jmp_pc, Hk3, pred_passes_ne_cmp.
-    destruct (N.eqb (cell_p1 tn Y k) (cell_p2 tn Y k)); cbn;
+    destruct (N.eqb (cell_p1 tn Y k) (cell_p2 tn Y k));
       rewrite Hpc3; reflexivity. }
   assert (Hk4 : lp_k (C4N tn L) =
       pack_k (N.eqb (cell_p1 tn Y k) (cell_p2 tn Y k))

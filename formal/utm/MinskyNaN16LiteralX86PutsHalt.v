@@ -728,7 +728,7 @@ Proof.
   intros tn a b L M prog Hrun HsafeA HsafeB.
   eapply lp_run_safe_appendN with (a := a) (b := b).
   - exact HsafeA.
-  - rewrite <- Hrun. exact HsafeB.
+  - rewrite Hrun. exact HsafeB.
 Qed.
 
 Lemma CodeOKmN_mem_eq :
@@ -1217,8 +1217,8 @@ Proof.
     apply N.eqb_eq in Ev.
     rewrite Ev in Hr2_3.
     destruct (puts_zero_returnN tn P Hpc3 Hhalt3 Hlen3 Hcode3 Hwf3
-      Hr0_3 Hr13_3 Hr2_3 Hr4_3)
-      as (Y0 & Hrun0 & Hsafe0 & Hpc0 & Hhalt0 & Hmem0 & Hlen0 &
+      Hr0_3 Hr13_3 Hr2_3 Hr4_3) as [Y0 Hrest0].
+    destruct Hrest0 as (Hrun0 & Hsafe0 & Hpc0 & Hhalt0 & Hmem0 & Hlen0 &
           Hcode0 & Hwf0 & Hr0_0 & Hr13_0 & Hr15_0).
     assert (Hrun6 : lp_runN tn 6 L = Y0).
     { change (lp_runN tn (3 + 3) L = Y0).
@@ -1251,12 +1251,12 @@ Proof.
     { intro E. rewrite E in Ev. vm_compute in Ev. discriminate Ev. }
     destruct (puts_nonzero_to_zeroN tn P (puts_payload tn L)
       Hpc3 Hhalt3 Hlen3 Hcode3 Hwf3 Hr0_3 Hr13_3 Hr2_3
-      Hvneq Hsmall Hr3_3 Hr4_3)
-      as (Y1 & Hrun7 & Hsafe7 & Hpc7 & Hhalt7 & Hmem7 & Hlen7 &
+      Hvneq Hsmall Hr3_3 Hr4_3) as [Y1 Hrest1].
+    destruct Hrest1 as (Hrun7 & Hsafe7 & Hpc7 & Hhalt7 & Hmem7 & Hlen7 &
           Hcode7 & Hwf7 & Hr0_7 & Hr13_7 & Hr2_7 & Hr4_7 & Hr15_7).
     destruct (puts_zero_returnN tn Y1 Hpc7 Hhalt7 Hlen7 Hcode7 Hwf7
-      Hr0_7 Hr13_7 Hr2_7 Hr4_7)
-      as (Y2 & Hrun02 & Hsafe02 & Hpc02 & Hhalt02 & Hmem02 & Hlen02 &
+      Hr0_7 Hr13_7 Hr2_7 Hr4_7) as [Y2 Hrest2].
+    destruct Hrest2 as (Hrun02 & Hsafe02 & Hpc02 & Hhalt02 & Hmem02 & Hlen02 &
           Hcode02 & Hwf02 & Hr0_02 & Hr13_02 & Hr15_02).
     assert (HrunPY2 : lp_runN tn 10 P = Y2).
     { change (lp_runN tn (7 + 3) P = Y2).

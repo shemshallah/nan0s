@@ -345,7 +345,7 @@ Proof.
   assert (Hpc4 : lp_pc (P4N tn L) =
       (if N.eqb (main_payload tn L 100) 2%N then 11 else 96)).
   { unfold P4N. rewrite lp_execN_jmp_pc, Hk3, pred_passes_ne_cmp.
-    destruct (N.eqb (main_payload tn L 100) 2%N); cbn;
+    destruct (N.eqb (main_payload tn L 100) 2%N);
       rewrite Hpc3; reflexivity. }
   assert (HmemAll : lp_mem (P4N tn L) = lp_mem L).
   { unfold P4N, P3N, P2N, P1N.
@@ -455,7 +455,7 @@ Proof.
   assert (Hpc4 : lp_pc (U4N tn L) =
       (if N.eqb (main_payload tn L 101) 166%N then 15 else 96)).
   { unfold U4N. rewrite lp_execN_jmp_pc, Hk3, pred_passes_ne_cmp.
-    destruct (N.eqb (main_payload tn L 101) 166%N); cbn;
+    destruct (N.eqb (main_payload tn L 101) 166%N);
       rewrite Hpc3; reflexivity. }
   assert (HmemAll : lp_mem (U4N tn L) = lp_mem L).
   { unfold U4N, U3N, U2N, U1N.
@@ -603,17 +603,17 @@ Theorem main_prefix_pc7N :
 Proof.
   intros tn L Hpc Hinv.
   destruct (selftest_state_checkN tn L Hpc Hinv)
-    as [HrunP HsafeP HpcP HmemP HinvP].
+    as (HrunP & HsafeP & HpcP & HmemP & HinvP).
   destruct (N.eqb (main_payload tn L 100) 2%N) eqn:E100.
   - assert (HpcP11 : lp_pc (P4N tn L) = 11).
     { rewrite HpcP, E100. reflexivity. }
     destruct (selftest_head_checkN tn (P4N tn L) HpcP11 HinvP)
-      as [HrunU HsafeU HpcU HmemU HinvU].
+      as (HrunU & HsafeU & HpcU & HmemU & HinvU).
     destruct (N.eqb (main_payload tn (P4N tn L) 101) 166%N) eqn:E101.
     + assert (HpcU15 : lp_pc (U4N tn (P4N tn L)) = 15).
       { rewrite HpcU, E101. reflexivity. }
       destruct (selftest_loop_entryN tn (U4N tn (P4N tn L)) HpcU15 HinvU)
-        as [HrunV HsafeV HpcV Hr3 Hr4 Hr5 HmemV HinvV].
+        as (HrunV & HsafeV & HpcV & Hr3 & Hr4 & Hr5 & HmemV & HinvV).
       set (Y := V3N tn (U4N tn (P4N tn L))).
       assert (Hrun4 : lp_runN tn 4 L = P4N tn L) by exact HrunP.
       assert (Hrun8 : lp_runN tn 8 L = U4N tn (P4N tn L)).
