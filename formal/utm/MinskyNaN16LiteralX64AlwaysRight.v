@@ -130,20 +130,25 @@ Proof.
     ltac:(lia))
     as [k [X (Hrun & Hsafe & Hhalt & Hrep & HhaltX &
               HcellX & HpcL & HpcX)]].
+  assert (HrunL : lp_runN 512 k always_right_x64_loop0 = X).
+  { unfold always_right_x64_loop0, x64_embedded_loop_init. exact Hrun. }
+  assert (HsafeL : lp_run_safeN 512 k always_right_x64_loop0
+      fixture_prog_full).
+  { unfold always_right_x64_loop0, x64_embedded_loop_init. exact Hsafe. }
   destruct (x64_run_extra_halted_check_sound 512
     always_right_x64_bound always_right_x64_loop0
     always_right_x64_check) as [HhaltBound HextraBound].
   assert (Hhaltk : lp_halted (lp_runN 512 k always_right_x64_loop0) = true).
-  { rewrite Hrun. exact Hhalt. }
+  { rewrite HrunL. exact Hhalt. }
   assert (Hextrak : x64_run_extra 512 k always_right_x64_loop0).
   { exact (x64_run_extra_halted_eq 512 always_right_x64_bound k
       always_right_x64_loop0 HhaltBound HextraBound Hhaltk). }
   destruct (x64_ip_dynamic_run_state_of_lp_projection 512 k
     always_right_x64_loop0 fixture_prog_full
     fixture_x64_prog_blocks_wf always_right_x64_ready
-    always_right_x64_klt Hsafe Hextrak)
+    always_right_x64_klt HsafeL Hextrak)
     as (_ & HrepDyn & HhaltDyn & HpcDyn & HoutDyn & HipDyn & Htrace).
-  rewrite Hrun in HrepDyn, HhaltDyn, HpcDyn, HoutDyn.
+  rewrite HrunL in HrepDyn, HhaltDyn, HpcDyn, HoutDyn.
   change (Z64FullRep 512 X
     (ips_full (x64_ip_fixture_run 512 k always_right_x64_loop0)))
     in HrepDyn.
@@ -177,8 +182,8 @@ Proof.
   { exact (address_halted_of_native_halt 527 always_right_rows
       lic_always_right_start 128 always_right_cfg_halted_527). }
   exists k, X.
-  split; [exact Hrun|].
-  split; [exact Hsafe|].
+  split; [exact HrunL|].
+  split; [exact HsafeL|].
   split; [exact Hhalt|].
   split; [exact HpcL|].
   split; [exact Hrep|].
