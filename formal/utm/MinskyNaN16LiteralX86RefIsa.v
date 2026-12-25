@@ -217,6 +217,7 @@ Proof.
             [cbn [x64_ref_data_instr_ok]; exact I | exact HrelKeep]).
   - (* xi_jmp *)
     constructor; ref_ctl_simpl; try assumption; try reflexivity.
+    all: Show.
   - (* xi_jcc *)
     unfold x64_ref_step_pre in Hpre.
     unfold x64_ref_cc_ready in Hpre.
