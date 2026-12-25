@@ -61,6 +61,14 @@ COQ_X86_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86Concrete.v"
 COQ_X86_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX86AlwaysRight.v"
 COQ_X86_LOOP_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86LoopHalt.v"
 COQ_X86_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX86Universality.v"
+COQ_X86_MAIN_EXIT = ROOT / "formal/utm/MinskyNaN16LiteralX86MainExit.v"
+COQ_X86_PUTS_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86PutsHalt.v"
+COQ_X86_MAIN_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86MainHalt.v"
+COQ_X86_MAIN_PREFIX = ROOT / "formal/utm/MinskyNaN16LiteralX86MainPrefix.v"
+COQ_X86_MAIN_COMPARE = ROOT / "formal/utm/MinskyNaN16LiteralX86MainCompare.v"
+COQ_X86_MAIN_ARITH = ROOT / "formal/utm/MinskyNaN16LiteralX86MainArith.v"
+COQ_X86_MAIN_TEST = ROOT / "formal/utm/MinskyNaN16LiteralX86MainTest.v"
+COQ_X86_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX86BinaryHalt.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -1976,6 +1984,98 @@ def main() -> int:
             for marker in (
                 "Theorem nan0s_unified_image_x86_halt_cell_iffN",
                 "Theorem always_right_x86_halt_cell_512N",
+            )
+        ),
+    )
+    try:
+        x86_main_exit_text = COQ_X86_MAIN_EXIT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 main-exit file present", False, str(exc))
+        x86_main_exit_text = ""
+    checker.check(
+        "Coq x86 main-exit declarations",
+        "Lemma haltedframe_exit_runN" in x86_main_exit_text
+        and "Lemma lp_step_decodeN" in x86_main_exit_text,
+    )
+    try:
+        x86_puts_halt_text = COQ_X86_PUTS_HALT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 puts-halt file present", False, str(exc))
+        x86_puts_halt_text = ""
+    checker.check(
+        "Coq x86 puts-halt declarations",
+        all(
+            marker in x86_puts_halt_text
+            for marker in (
+                "Theorem puts_prefixN",
+                "Theorem puts_zero_returnN",
+                "Theorem puts_nonzero_to_zeroN",
+                "Theorem puts_pc84_haltsN",
+            )
+        ),
+    )
+    try:
+        x86_main_halt_text = COQ_X86_MAIN_HALT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 main-halt file present", False, str(exc))
+        x86_main_halt_text = ""
+    checker.check(
+        "Coq x86 main-halt declarations",
+        all(
+            marker in x86_main_halt_text
+            for marker in (
+                "Lemma mov1_call84_haltsN",
+                "Lemma main_exit_paths_haltsN",
+            )
+        ),
+    )
+    try:
+        x86_main_prefix_text = COQ_X86_MAIN_PREFIX.read_text()
+        x86_main_compare_text = COQ_X86_MAIN_COMPARE.read_text()
+        x86_main_arith_text = COQ_X86_MAIN_ARITH.read_text()
+        x86_main_test_text = COQ_X86_MAIN_TEST.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 main self-test files present", False, str(exc))
+        x86_main_prefix_text = x86_main_compare_text = ""
+        x86_main_arith_text = x86_main_test_text = ""
+    checker.check(
+        "Coq x86 main self-test declarations",
+        all(
+            marker in x86_main_prefix_text + x86_main_compare_text
+            for marker in (
+                "Theorem selftest_state_checkN",
+                "Theorem selftest_head_checkN",
+                "Theorem selftest_loop_entryN",
+                "Theorem main_prefix_pc7N",
+                "Theorem main_compare_stepN",
+            )
+        )
+        and all(
+            marker in x86_main_arith_text + x86_main_test_text
+            for marker in (
+                "Lemma main_arith_iterN",
+                "Lemma main_arith_lastN",
+                "Theorem main_cell_loop_pc7N",
+                "Theorem main_pc7_to_exitN",
+            )
+        ),
+    )
+    try:
+        x86_binary_halt_text = COQ_X86_BINARY_HALT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 binary-halt file present", False, str(exc))
+        x86_binary_halt_text = ""
+    checker.check(
+        "Coq x86 binary-halt declarations",
+        all(
+            marker in x86_binary_halt_text
+            for marker in (
+                "Theorem main_from_halted_frameN",
+                "Theorem embed_x86_binary_halt_of_head_boundsN",
+                "Theorem embed_x86_binary_halt_of_wanderN",
+                "Theorem nan0s_unified_image_x86_binary_halt_iffN",
+                "Theorem always_right_x86_binary_halt_512N",
+                "x_halted",
             )
         ),
     )

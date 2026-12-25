@@ -2644,10 +2644,30 @@ frame; the canonical VM/address halting form is already unconditional.
   (`nan0s_unified_image_x86_halt_cell_iffN`, with the explicit
   non-wrapping tape-window side condition
   `tape_lo + Kw + m + 2 <= 2^32`) and records the concrete always-right
-  x86 halt-cell witness (`always_right_x86_halt_cell_512N`).  Remaining
+  The x86 HALT epilogue is now closed at the literal and x86-block
+  levels.  `MinskyNaN16LiteralX86MainExit.v` proves the generic safe
+  four-step exit from a counter-one halted frame to pc 7
+  (`haltedframe_exit_runN`).  `MinskyNaN16LiteralX86PutsHalt.v` proves
+  the <=255-byte writes-subroutine paths and packages them as
+  `puts_pc84_haltsN`; `MinskyNaN16LiteralX86MainHalt.v` runs the
+  MOVI/CALL/HALT epilogues through pc 84 and actual `pHALT`
+  (`mov1_call84_haltsN`, `main_exit_paths_haltsN`).
+  `MinskyNaN16LiteralX86MainPrefix.v`, `MinskyNaN16LiteralX86MainCompare.v`,
+  `MinskyNaN16LiteralX86MainArith.v`, and
+  `MinskyNaN16LiteralX86MainTest.v` execute the generic pc 7 self-test
+  and 73-cell loop to pc 96 or pc 26 while preserving memory and cell
+  102 (`main_pc7_to_exitN`).  Finally,
+  `MinskyNaN16LiteralX86BinaryHalt.v` composes these runs, selects tape
+  size `max (Kw + m + 2) 512` so the PASS/FAIL string pointers lie in the
+  window, and proves genuine binary halting `x_halted = true` at the x86
+  block level (`embed_x86_binary_halt_of_head_boundsN`,
+  `embed_x86_binary_halt_of_wanderN`,
+  `nan0s_unified_image_x86_binary_halt_iffN`) together with the
+  concrete always-right witness `always_right_x86_binary_halt_512N`.
+  Remaining
   Track D/E work is further concrete source classes with a head-window
-  or small-window halting witness, and closing the x86 HALT epilogue
-  after the halt-cell result.
+  or small-window halting witness, and further projections of the halted
+  x86 output/state.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is

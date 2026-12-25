@@ -250,3 +250,11 @@ MinskyNaN16LiteralCompatN.v
 MinskyNaN16LiteralCapstoneN.v
 MinskyNaN16LiteralX86LoopHalt.v
 MinskyNaN16LiteralX86Universality.v
+MinskyNaN16LiteralX86MainExit.v
+MinskyNaN16LiteralX86PutsHalt.v
+MinskyNaN16LiteralX86MainHalt.v
+MinskyNaN16LiteralX86MainPrefix.v
+MinskyNaN16LiteralX86MainCompare.v
+MinskyNaN16LiteralX86MainArith.v
+MinskyNaN16LiteralX86MainTest.v
+MinskyNaN16LiteralX86BinaryHalt.v
