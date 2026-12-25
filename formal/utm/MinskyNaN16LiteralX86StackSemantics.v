@@ -178,8 +178,7 @@ Lemma x64_sx_jcc_frame :
     sx_mem (x64_sx_step_instr (xi_jcc cc rel) sx) = sx_mem sx.
 Proof.
   intros cc rel sx.
-  unfold x64_sx_step_instr.
-  cbn zeta iota.
+  cbn [x64_sx_step_instr].
   destruct (x64_cc_holds cc (z_zf (sx_exec sx)) (z_cf (sx_exec sx)));
     repeat split; reflexivity.
 Qed.
