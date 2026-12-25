@@ -2118,7 +2118,13 @@ class at state width two, the immediate-boundary row `p2_row` on
 `MinskyNaN16LiteralUnifiedP2.v`: `p2_step_halted`,
 `p2_source_halting`, `lic_small_window_halting_p2`,
 `lic_head_window_halting_p2`, `p2_image_halting` and
-`p2_head_window_image_halting`.
+`p2_head_window_image_halting`.  A tenth concrete source class at width
+two, `p2s_start`, starts at head 0 with boundary `R = 1`, takes one
+legal running right step into `[true; false]`, and then halts by lookup
+failure on step two in `MinskyNaN16LiteralUnifiedP2S.v`:
+`p2s_step_halted`, `p2s_source_halting`, `p2s_native_halted`,
+`lic_small_window_halting_p2s`, `lic_head_window_halting_p2s`,
+`p2s_image_halting` and `p2s_head_window_image_halting`.
 The x86 output trace
 refinement `x86_run_trace_refines` records the exact `PUTC` characters
 appended to `lp_out`.  The safety bridge turns `lp_run_safeN` plus the
@@ -2457,7 +2463,13 @@ frame; the canonical VM/address halting form is already unconditional.
   adds the ninth width-two immediate-boundary class (`p2_step_halted`,
   `p2_native_halted`, `lic_small_window_halting_p2`,
   `lic_head_window_halting_p2`, `p2_image_halting`,
-  `p2_head_window_image_halting`).  `MinskyNaN16LiteralX86IpAll.v`
+  `p2_head_window_image_halting`), and
+  `MinskyNaN16LiteralUnifiedP2S.v` adds the tenth concrete width-two
+  class `p2s_start` (one legal running right step followed by a lookup-
+  failure halt, with `p2s_step_halted`, `p2s_native_halted`,
+  `lic_small_window_halting_p2s`,
+  `lic_head_window_halting_p2s`, `p2s_image_halting` and
+  `p2s_head_window_image_halting`).  `MinskyNaN16LiteralX86IpAll.v`
   adds the uniform all-instruction IP-loop statement including the
   isolated [pCALL] return-address hook (`x64_call_return_write`,
   `x64_ip_block_exec_full`, `x64_ip_full_step_exec_all`,
@@ -2501,6 +2513,8 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86RelocFixtureRun.v` verifies the checker and the
   full 21,025-step `N = 256` fixture run (`fixture_hwr_run_final`:
   pc 28, halted, `PASS` output, hardware IP at block offset 28).
+  `MinskyNaN16LiteralUnifiedP2S.v` adds the tenth concrete source class
+  `p2s_start` (width-two one-step run then lookup halt).
   `MinskyNaN16LiteralX86RelocRunDemo.v` exercises the coupled driver on
   a concrete call/loop/RETP/PUTC program with `hwr_demo_agreement`, and
   `MinskyNaN16LiteralX86RelocProgramDemo.v` verifies it end-to-end on a
