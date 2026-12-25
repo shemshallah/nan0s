@@ -117,8 +117,6 @@ Qed.
 
 Lemma x64_call_choice_fields :
   forall r sx,
-    x64_stack_bounds_choice (xi_call r)
-      (List.length (x64_encode (xi_call r))) sx ->
     sx_halted (x64_sx_step_instr (xi_call r) sx) = sx_halted sx /\
     sx_ip (x64_sx_step_instr (xi_call r) sx) = N.to_nat r /\
     sx_sp (x64_sx_step_instr (xi_call r) sx) = sx_sp sx - 8 /\
@@ -128,7 +126,7 @@ Lemma x64_call_choice_fields :
           List.length (x64_encode (xi_call r)))) /\
     sx_limit (x64_sx_step_instr (xi_call r) sx) = sx_limit sx.
 Proof.
-  intros r sx _.
+  intros r sx.
   cbn [x64_sx_step_instr].
   repeat split; reflexivity.
 Qed.
@@ -206,7 +204,7 @@ Proof.
     + rewrite <- HspEq. apply Nat.le_add_r.
     + exact Hfit.
   - (* xi_call *)
-    destruct (x64_call_choice_fields _ sx Hchoice)
+    destruct (x64_call_choice_fields rel sx)
       as [Hh' [Hip [Hsp [Hmem Hlim]]]].
     destruct Hchoice as [Hcall_sp _].
     rewrite Hsp, Hlim, Hmem.
