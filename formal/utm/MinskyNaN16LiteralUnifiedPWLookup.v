@@ -169,7 +169,7 @@ Proof.
   assert (Hlookup1 : wide_source_lookup (pwl_rows p)
       (lic_state (left_infinite_step (pwl_rows p) (pwl_start p)))
       (lic_tape (left_infinite_step (pwl_rows p) (pwl_start p))
-        (lic_head (left_infinite_step (pwl_rows p) (pwl_start p))))) = None).
+        (lic_head (left_infinite_step (pwl_rows p) (pwl_start p)))) = None).
   { rewrite Hstate1, pwl_after_first_tape_false.
     apply pwl_lookup_marked_none. exact Hp. }
   destruct (left_infinite_step_lookup_none_fields (pwl_rows p)
