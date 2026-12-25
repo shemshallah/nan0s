@@ -162,7 +162,7 @@ Proof.
   { unfold lget_reg. rewrite Hr15F2_N. apply Nat2N.id. }
   assert (HpayF2 : (puts_payload tn F2 < 256)%N).
   { unfold puts_payload, payload_at in *.
-    rewrite HmemF2, HmemF1, Hr1F2.
+    rewrite HmemF2, Hr1F2.
     exact Hpay. }
   destruct (puts_pc84_haltsN tn F2 HpcF2 HhaltF2 HlenF2 HcodeF2 HwfF2
     Hr0F2 Hr13F2 HpayF2)
