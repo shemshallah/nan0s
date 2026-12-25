@@ -224,7 +224,6 @@ Proof.
       destruct (hw_stack h) as [|ret rest] eqn:Hlst.
       * rewrite Hlst in Hstk.
         constructor; cbn; try assumption; try reflexivity.
-        -- exact Hstk.
       * pose proof Hstk as HK. rewrite Hlst in HK.
         destruct HK as [HspEq Hfit Hload].
         cbn [List.length] in HspEq. lia.
@@ -239,7 +238,6 @@ Proof.
           (ri_stack r) (ri_rsp r) (ri_limit r) Hstk) as [Hrest Htop].
         constructor; cbn; try assumption; try reflexivity.
         -- rewrite Htop, Nat2N.id. reflexivity.
-        -- exact Hrest.
   - (* xi_halt *)
     cbn [x64_hw_step_instr x64_ref_ctl].
     constructor; cbn; try assumption; try reflexivity.
