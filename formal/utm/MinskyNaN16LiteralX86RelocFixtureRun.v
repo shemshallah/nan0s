@@ -99,6 +99,12 @@ Proof.
   destruct Hag as [HrelF HfullF].
   pose proof HrelF as HrelFKeep.
   destruct HrelF as [HipF [HexecF [HhaltF HoutF]]].
+  assert (HoutF' : hwr_out fixture_hwr_final =
+      f_out (hwr_full fixture_hwr_final)).
+  { unfold fixture_hwr_final. exact HoutF. }
+  assert (HhaltF' : hw_halted (hwr_hw fixture_hwr_final) =
+      f_halted (hwr_full fixture_hwr_final)).
+  { unfold fixture_hwr_final. exact HhaltF. }
   assert (HfullF' : hwr_full fixture_hwr_final =
       x64_driver_run 21025 fixture_prog_full
         (x64_full_state_of_lp 256 lp_reset)).
@@ -116,9 +122,9 @@ Proof.
   split.
   { rewrite HfullF'. exact Hdpc. }
   split.
-  { rewrite HoutF, HfullF'. exact Hdout. }
+  { rewrite HoutF', HfullF'. exact Hdout. }
   split.
-  { rewrite HhaltF, HfullF'. exact Hdh. }
+  { rewrite HhaltF', HfullF'. exact Hdh. }
   { unfold fixture_hwr_final.
     rewrite HipF.
     change (x64_block_offset fixture_prog_full
