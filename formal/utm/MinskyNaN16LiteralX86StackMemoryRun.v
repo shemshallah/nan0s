@@ -90,14 +90,14 @@ Proof.
   - destruct (x64_decode (skipn (sx_ip sx) bytes))
       as [[i rest]|] eqn:Ed.
     + assert (Hdec : x64_decode (skipn (hw_ip h) bytes) = Some (i, rest)).
-      { rewrite Hi. exact Ed. }
+      { rewrite <- Hi. exact Ed. }
       rewrite Hdec. cbn iota.
       apply x64_sx_step_instr_rel.
       * exact HrelKeep.
       * unfold x64_sx_call_bound in Hbound. rewrite Ed in Hbound.
         destruct i; cbn in Hbound |- *; try exact I; exact Hbound.
     + assert (Hnone : x64_decode (skipn (hw_ip h) bytes) = None).
-      { rewrite Hi. exact Ed. }
+      { rewrite <- Hi. exact Ed. }
       rewrite Hnone. exact HrelKeep.
 Qed.
 
