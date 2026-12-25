@@ -199,10 +199,9 @@ Proof.
          cbn [x64_sx_step_instr sx_sp sx_limit sx_mem];
          split; [lia | exact Hfit]).
   - (* xi_jcc *)
-    destruct (x64_sx_jcc_frame cc rel sx) as [Hsp [Hlim Hmem]].
-    unfold x64_stack_region_ok. rewrite Hsp, Hlim, Hmem. split.
-    + rewrite <- HspEq. apply Nat.le_add_r.
-    + exact Hfit.
+    unfold x64_stack_region_ok.
+    destruct (x64_cc_holds cc (z_zf (sx_exec sx)) (z_cf (sx_exec sx))) eqn:E;
+      cbn [sx_sp sx_limit sx_mem]; split; [lia | exact Hfit].
   - (* xi_call *)
     destruct (x64_call_choice_fields rel sx)
       as [Hh' [Hip [Hsp [Hmem Hlim]]]].
