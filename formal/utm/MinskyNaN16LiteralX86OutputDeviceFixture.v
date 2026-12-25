@@ -11,7 +11,8 @@ Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralPuts MinskyNaN16LiteralX86
-  MinskyNaN16LiteralX86Output MinskyNaN16LiteralX86FullRun
+  MinskyNaN16LiteralX86Output MinskyNaN16LiteralX86Initial
+  MinskyNaN16LiteralX86FullRun
   MinskyNaN16LiteralX86RelocRun MinskyNaN16LiteralX86RelocFixtureRun
   MinskyNaN16LiteralX86OutputDevice.
 
