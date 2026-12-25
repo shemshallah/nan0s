@@ -135,7 +135,6 @@ Lemma p2r_start_R_rel :
 Proof.
   intro R. unfold p2r_cfg_rel, p2r_start_R, p2r_shift_cfg.
   repeat split; try reflexivity.
-  intros z. reflexivity.
 Qed.
 
 Lemma p2r_start_R_run_halted :
