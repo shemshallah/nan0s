@@ -304,8 +304,7 @@ Proof.
       apply x64_stack_mem_rep_push; assumption.
   - (* xi_ret *)
     destruct (hw_stack st) as [|ret rest] eqn:Hstk.
-    + rewrite Hstk in Hs.
-      assert (HspEq : sx_sp sx = sx_limit sx).
+    + assert (HspEq : sx_sp sx = sx_limit sx).
       { pose proof Hs as Hs'.
         destruct Hs' as [HspEq' Hfit' Hload'].
         cbn [List.length Nat.mul Nat.add] in HspEq'. lia. }
@@ -317,8 +316,7 @@ Proof.
       * cbn; try rewrite Hi; reflexivity.
       * cbn; reflexivity.
       * exact Hs.
-    + rewrite Hstk in Hs.
-      destruct (x64_stack_mem_rep_pop ret rest (sx_mem sx)
+    + destruct (x64_stack_mem_rep_pop ret rest (sx_mem sx)
         (sx_sp sx) (sx_limit sx) Hs) as [HsRest Htop].
       assert (Hneq : Nat.eqb (sx_sp sx) (sx_limit sx) = false).
       { apply Nat.eqb_neq. pose proof Hs as Hs'.
