@@ -40,7 +40,7 @@ Lemma skipn_skipn_local :
 Proof.
   intros A l.
   induction l as [|x xs IH]; intros m n.
-  - destruct m; reflexivity.
+  - destruct n; destruct m; reflexivity.
   - destruct m as [|m].
     + cbn [skipn]. replace (0 + n) with n by lia. reflexivity.
     + cbn [skipn]. apply IH.
@@ -52,11 +52,11 @@ Lemma write64_le_length :
     List.length (write64_le bs addr w) = List.length bs.
 Proof.
   intros bs addr w Hle.
+  assert (Hfirst : List.length (firstn addr bs) = addr).
+  { apply firstn_length_le_local. lia. }
   unfold write64_le.
   repeat rewrite List.length_app.
-  rewrite firstn_length_le_local with (l := bs) (n := addr) by lia.
-  rewrite pack_word_le_length.
-  rewrite length_skipn.
+  rewrite Hfirst, pack_word_le_length, length_skipn.
   lia.
 Qed.
 
@@ -67,18 +67,19 @@ Lemma read64_le_write64_le_ge :
     read64_le (write64_le bs addr w) b = read64_le bs b.
 Proof.
   intros bs addr w b Hfit Hge.
+  assert (Hfirst : List.length (firstn addr bs) = addr).
+  { apply firstn_length_le_local. lia. }
+  assert (Hcond1 : List.length (firstn addr bs) <= b) by lia.
   unfold read64_le, write64_le.
   rewrite (skipn_app_ge (firstn addr bs)
-    (pack_word_le w ++ skipn (addr + 8) bs) b).
-  2: { rewrite firstn_length_le_local; lia. }
-  replace (b - List.length (firstn addr bs)) with (b - addr).
-  2: { rewrite firstn_length_le_local; [reflexivity | lia]. }
+    (pack_word_le w ++ skipn (addr + 8) bs) b Hcond1).
+  replace (b - List.length (firstn addr bs)) with (b - addr) by lia.
+  assert (Hcond2 : List.length (pack_word_le w) <= b - addr).
+  { rewrite pack_word_le_length. lia. }
   rewrite (skipn_app_ge (pack_word_le w)
-    (skipn (addr + 8) bs) (b - addr)).
-  2: { rewrite pack_word_le_length. lia. }
+    (skipn (addr + 8) bs) (b - addr) Hcond2).
   replace (b - addr - List.length (pack_word_le w))
-    with (b - (addr + 8)).
-  2: { rewrite pack_word_le_length. lia. }
+    with (b - (addr + 8)) by (rewrite pack_word_le_length; lia).
   rewrite skipn_skipn_local.
   replace (addr + 8 + (b - (addr + 8))) with b by lia.
   reflexivity.
@@ -133,22 +134,22 @@ Proof.
     replace (8 * S (List.length stk))
       with (8 + 8 * List.length stk) by lia.
     lia.
-  - rewrite (write64_le_length m (sp - 8) (N.of_nat ret)).
-    + exact Hfit.
-    + lia.
+  - assert (Hcond : (sp - 8) + 8 <= List.length m) by lia.
+    rewrite (write64_le_length m (sp - 8) (N.of_nat ret) Hcond).
+    exact Hfit.
   - intros i Hi.
     destruct i as [|j].
     + cbn [nth].
       replace (sp - 8 + 8 * 0) with (sp - 8) by lia.
-      rewrite read64_le_write64_le.
-      2: { lia. }
+      assert (Htop : (sp - 8) + 8 <= List.length m) by lia.
+      rewrite (read64_le_write64_le m (sp - 8) (N.of_nat ret) Htop).
       rewrite land_ones64_id; [reflexivity | exact Hret].
     + cbn [nth List.length] in Hi.
       replace (sp - 8 + 8 * S j) with (sp + 8 * j) by lia.
-      rewrite (read64_le_write64_le_ge m (sp - 8) (N.of_nat ret) (sp + 8 * j)).
-      2: { lia. }
-      2: { lia. }
-      2: { lia. }
+      assert (Hfit' : (sp - 8) + 8 <= List.length m) by lia.
+      assert (Hge' : (sp - 8) + 8 <= sp + 8 * j) by lia.
+      rewrite (read64_le_write64_le_ge m (sp - 8) (N.of_nat ret)
+        (sp + 8 * j) Hfit' Hge').
       apply Hload. exact Hi.
 Qed.
 
