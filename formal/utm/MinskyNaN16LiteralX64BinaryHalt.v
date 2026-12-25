@@ -129,6 +129,26 @@ Proof.
         apply IH with (c := step c); [exact H | lia].
 Qed.
 
+Lemma x64_lt32_of_lt20 :
+  forall n, n < 2 ^ 20 -> n < 2 ^ 32.
+Proof.
+  intros n H. eapply Nat.lt_le_trans; [exact H|].
+  apply Nat.pow_le_mono_r; lia.
+Qed.
+
+Lemma x64_tn_bound_of_lt20 :
+  forall m, m < 2 ^ 20 -> tape_lo + (2 * m + 2) <= 2 ^ 32.
+Proof.
+  intros m Hm.
+  assert (Hle : 2 * m + 2 <= 2 ^ 20 + 2 ^ 20 + 2) by lia.
+  pose proof tape_twice20_bound as Hbase.
+  lia.
+Qed.
+
+Lemma x64_tn_ge264_of_ge131 :
+  forall m, (131 <= m)%nat -> (264 <= 2 * m + 2)%nat.
+Proof. intros m H. lia. Qed.
+
 (** ** Loop-init state and byte-level binary-HALT predicate *)
 
 Definition x64_embedded_loop_init
@@ -364,9 +384,489 @@ Proof.
   exact p1_x64_check.
 Qed.
 
+
+Definition x64_check_bound : nat := 1000000.
+
+Definition p1f_x64_tn : nat := 2 * p1f_native_m + 2.
+
+Definition p1f_x64_loop0 : LPState :=
+  x64_embedded_loop_init p1f_x64_tn p1r_rows p1f_start
+    p1f_native_m p1f_native_m.
+
+Lemma p1f_x64_m_ge131 : (131 <= p1f_native_m)%nat.
+Proof.
+  unfold p1f_native_m.
+  apply Nat.leb_le. vm_compute. reflexivity.
+Qed.
+
+Lemma p1f_x64_no_halt_check :
+  no_halt_before_cfg p1f_native_m
+    (lic_native_init p1r_rows p1f_start p1f_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p1f_x64_check :
+  x64_run_extra_halted_check p1f_x64_tn x64_check_bound
+    p1f_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p1f_x64_binary_halt :
+  X64BinaryHaltRunN 1 p1r_rows p1f_start.
+Proof.
+  apply (x64_binary_halt_of_native_check 1 p1r_rows p1f_start
+    p1f_native_m p1f_native_m p1f_x64_tn x64_check_bound
+    p1r_rows_wellformed p1r_rows_nonempty p1f_state_length
+    p1f_left_infinite_ok eq_refl ltac:(pose proof p1f_native_m_ge1; lia)
+    (Nat.le_refl p1f_native_m)
+    (x64_lt32_of_lt20 p1f_native_m p1f_native_m_lt)
+    (x64_tn_bound_of_lt20 p1f_native_m p1f_native_m_lt)
+    ltac:(unfold p1f_x64_tn; lia)
+    (x64_tn_ge264_of_ge131 p1f_native_m p1f_x64_m_ge131)
+    p1f_native_halted
+    (fun i Hi => no_halt_before_cfg_sound p1f_native_m
+      (lic_native_init p1r_rows p1f_start p1f_native_m)
+      p1f_x64_no_halt_check i Hi)).
+  change (x64_run_extra_halted_check p1f_x64_tn x64_check_bound
+    p1f_x64_loop0 = true).
+  exact p1f_x64_check.
+Qed.
+
+Definition p1l_x64_tn : nat := 2 * p1l_native_m + 2.
+
+Definition p1l_x64_loop0 : LPState :=
+  x64_embedded_loop_init p1l_x64_tn p1l_rows p1l_start
+    p1l_native_m p1l_native_m.
+
+Lemma p1l_x64_m_ge131 : (131 <= p1l_native_m)%nat.
+Proof.
+  unfold p1l_native_m, p1l_R_clock, p1l_start_R.
+  apply Nat.leb_le. vm_compute. reflexivity.
+Qed.
+
+Lemma p1l_x64_no_halt_check :
+  no_halt_before_cfg p1l_native_m
+    (lic_native_init p1l_rows p1l_start p1l_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p1l_x64_check :
+  x64_run_extra_halted_check p1l_x64_tn x64_check_bound
+    p1l_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p1l_x64_binary_halt :
+  X64BinaryHaltRunN 1 p1l_rows p1l_start.
+Proof.
+  apply (x64_binary_halt_of_native_check 1 p1l_rows p1l_start
+    p1l_native_m p1l_native_m p1l_x64_tn x64_check_bound
+    p1l_rows_wellformed p1l_rows_nonempty (p1l_R_state_length 0)
+    (p1l_R_left_infinite_ok 0) eq_refl ltac:(pose proof p1l_native_m_ge2; lia)
+    (Nat.le_refl p1l_native_m)
+    (x64_lt32_of_lt20 p1l_native_m p1l_native_m_lt20)
+    (x64_tn_bound_of_lt20 p1l_native_m p1l_native_m_lt20)
+    ltac:(unfold p1l_x64_tn; lia)
+    (x64_tn_ge264_of_ge131 p1l_native_m p1l_x64_m_ge131)
+    p1l_native_halted
+    (fun i Hi => no_halt_before_cfg_sound p1l_native_m
+      (lic_native_init p1l_rows p1l_start p1l_native_m)
+      p1l_x64_no_halt_check i Hi)).
+  change (x64_run_extra_halted_check p1l_x64_tn x64_check_bound
+    p1l_x64_loop0 = true).
+  exact p1l_x64_check.
+Qed.
+
+Definition p1r_x64_tn : nat := 2 * p1r_native_m + 2.
+
+Definition p1r_x64_loop0 : LPState :=
+  x64_embedded_loop_init p1r_x64_tn p1r_rows p1r_start
+    p1r_native_m p1r_native_m.
+
+Lemma p1r_x64_m_ge131 : (131 <= p1r_native_m)%nat.
+Proof.
+  unfold p1r_native_m.
+  apply Nat.leb_le. vm_compute. reflexivity.
+Qed.
+
+Lemma p1r_x64_no_halt_check :
+  no_halt_before_cfg p1r_native_m
+    (lic_native_init p1r_rows p1r_start p1r_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p1r_x64_check :
+  x64_run_extra_halted_check p1r_x64_tn x64_check_bound
+    p1r_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p1r_x64_binary_halt :
+  X64BinaryHaltRunN 1 p1r_rows p1r_start.
+Proof.
+  apply (x64_binary_halt_of_native_check 1 p1r_rows p1r_start
+    p1r_native_m p1r_native_m p1r_x64_tn x64_check_bound
+    p1r_rows_wellformed p1r_rows_nonempty p1r_state_length
+    p1r_left_infinite_ok eq_refl ltac:(pose proof p1r_native_m_ge5; lia)
+    (Nat.le_refl p1r_native_m)
+    (x64_lt32_of_lt20 p1r_native_m p1r_native_m_lt20)
+    (x64_tn_bound_of_lt20 p1r_native_m p1r_native_m_lt20)
+    ltac:(unfold p1r_x64_tn; lia)
+    (x64_tn_ge264_of_ge131 p1r_native_m p1r_x64_m_ge131)
+    p1r_native_halted
+    (fun i Hi => no_halt_before_cfg_sound p1r_native_m
+      (lic_native_init p1r_rows p1r_start p1r_native_m)
+      p1r_x64_no_halt_check i Hi)).
+  change (x64_run_extra_halted_check p1r_x64_tn x64_check_bound
+    p1r_x64_loop0 = true).
+  exact p1r_x64_check.
+Qed.
+
+Definition p1r3_x64_tn : nat := 2 * p1r3_native_m + 2.
+
+Definition p1r3_x64_loop0 : LPState :=
+  x64_embedded_loop_init p1r3_x64_tn p1r_rows p1r3_start
+    p1r3_native_m p1r3_native_m.
+
+Lemma p1r3_x64_m_ge131 : (131 <= p1r3_native_m)%nat.
+Proof.
+  unfold p1r3_native_m.
+  apply Nat.leb_le. vm_compute. reflexivity.
+Qed.
+
+Lemma p1r3_x64_no_halt_check :
+  no_halt_before_cfg p1r3_native_m
+    (lic_native_init p1r_rows p1r3_start p1r3_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p1r3_x64_check :
+  x64_run_extra_halted_check p1r3_x64_tn x64_check_bound
+    p1r3_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p1r3_x64_binary_halt :
+  X64BinaryHaltRunN 1 p1r_rows p1r3_start.
+Proof.
+  apply (x64_binary_halt_of_native_check 1 p1r_rows p1r3_start
+    p1r3_native_m p1r3_native_m p1r3_x64_tn x64_check_bound
+    p1r_rows_wellformed p1r_rows_nonempty p1r3_state_length
+    p1r3_left_infinite_ok eq_refl ltac:(pose proof p1r3_native_m_ge5; lia)
+    (Nat.le_refl p1r3_native_m)
+    (x64_lt32_of_lt20 p1r3_native_m p1r3_native_m_lt20)
+    (x64_tn_bound_of_lt20 p1r3_native_m p1r3_native_m_lt20)
+    ltac:(unfold p1r3_x64_tn; lia)
+    (x64_tn_ge264_of_ge131 p1r3_native_m p1r3_x64_m_ge131)
+    p1r3_native_halted
+    (fun i Hi => no_halt_before_cfg_sound p1r3_native_m
+      (lic_native_init p1r_rows p1r3_start p1r3_native_m)
+      p1r3_x64_no_halt_check i Hi)).
+  change (x64_run_extra_halted_check p1r3_x64_tn x64_check_bound
+    p1r3_x64_loop0 = true).
+  exact p1r3_x64_check.
+Qed.
+
+Definition p1rf_x64_tn : nat := 2 * p1rf_native_m + 2.
+
+Definition p1rf_x64_loop0 : LPState :=
+  x64_embedded_loop_init p1rf_x64_tn [p1_row] p1rf_start
+    p1rf_native_m p1rf_native_m.
+
+Lemma p1rf_x64_m_ge131 : (131 <= p1rf_native_m)%nat.
+Proof.
+  unfold p1rf_native_m, p1rf_R_clock, p1rf_start_R.
+  apply Nat.leb_le. vm_compute. reflexivity.
+Qed.
+
+Lemma p1rf_x64_no_halt_check :
+  no_halt_before_cfg p1rf_native_m
+    (lic_native_init [p1_row] p1rf_start p1rf_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p1rf_x64_check :
+  x64_run_extra_halted_check p1rf_x64_tn x64_check_bound
+    p1rf_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p1rf_x64_binary_halt :
+  X64BinaryHaltRunN 1 [p1_row] p1rf_start.
+Proof.
+  apply (x64_binary_halt_of_native_check 1 [p1_row] p1rf_start
+    p1rf_native_m p1rf_native_m p1rf_x64_tn x64_check_bound
+    p1_rows_wellformed p1_rows_nonempty (p1rf_R_state_length 1)
+    (p1rf_R_left_infinite_ok 1) eq_refl ltac:(pose proof p1rf_native_m_ge2; lia)
+    (Nat.le_refl p1rf_native_m)
+    (x64_lt32_of_lt20 p1rf_native_m p1rf_native_m_lt20)
+    (x64_tn_bound_of_lt20 p1rf_native_m p1rf_native_m_lt20)
+    ltac:(unfold p1rf_x64_tn; lia)
+    (x64_tn_ge264_of_ge131 p1rf_native_m p1rf_x64_m_ge131)
+    p1rf_native_halted
+    (fun i Hi => no_halt_before_cfg_sound p1rf_native_m
+      (lic_native_init [p1_row] p1rf_start p1rf_native_m)
+      p1rf_x64_no_halt_check i Hi)).
+  change (x64_run_extra_halted_check p1rf_x64_tn x64_check_bound
+    p1rf_x64_loop0 = true).
+  exact p1rf_x64_check.
+Qed.
+
+Definition p1w_x64_tn : nat := 2 * p1w_native_m + 2.
+
+Definition p1w_x64_loop0 : LPState :=
+  x64_embedded_loop_init p1w_x64_tn p1w_rows p1w_start
+    p1w_native_m p1w_native_m.
+
+Lemma p1w_x64_m_ge131 : (131 <= p1w_native_m)%nat.
+Proof.
+  unfold p1w_native_m, p1w_start.
+  apply Nat.leb_le. vm_compute. reflexivity.
+Qed.
+
+Lemma p1w_x64_no_halt_check :
+  no_halt_before_cfg p1w_native_m
+    (lic_native_init p1w_rows p1w_start p1w_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p1w_x64_check :
+  x64_run_extra_halted_check p1w_x64_tn x64_check_bound
+    p1w_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p1w_x64_binary_halt :
+  X64BinaryHaltRunN 1 p1w_rows p1w_start.
+Proof.
+  apply (x64_binary_halt_of_native_check 1 p1w_rows p1w_start
+    p1w_native_m p1w_native_m p1w_x64_tn x64_check_bound
+    p1w_rows_wellformed p1w_rows_nonempty p1w_state_length
+    p1w_left_infinite_ok eq_refl ltac:(pose proof p1w_native_m_ge3; lia)
+    (Nat.le_refl p1w_native_m)
+    (x64_lt32_of_lt20 p1w_native_m p1w_native_m_lt20)
+    (x64_tn_bound_of_lt20 p1w_native_m p1w_native_m_lt20)
+    ltac:(unfold p1w_x64_tn; lia)
+    (x64_tn_ge264_of_ge131 p1w_native_m p1w_x64_m_ge131)
+    p1w_native_halted
+    (fun i Hi => no_halt_before_cfg_sound p1w_native_m
+      (lic_native_init p1w_rows p1w_start p1w_native_m)
+      p1w_x64_no_halt_check i Hi)).
+  change (x64_run_extra_halted_check p1w_x64_tn x64_check_bound
+    p1w_x64_loop0 = true).
+  exact p1w_x64_check.
+Qed.
+
+Definition p2_x64_tn : nat := 2 * p2_native_m + 2.
+
+Definition p2_x64_loop0 : LPState :=
+  x64_embedded_loop_init p2_x64_tn p2_rows p2_start
+    p2_native_m p2_native_m.
+
+Lemma p2_x64_m_ge131 : (131 <= p2_native_m)%nat.
+Proof.
+  unfold p2_native_m, p2_start.
+  apply Nat.leb_le. vm_compute. reflexivity.
+Qed.
+
+Lemma p2_x64_no_halt_check :
+  no_halt_before_cfg p2_native_m
+    (lic_native_init p2_rows p2_start p2_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p2_x64_check :
+  x64_run_extra_halted_check p2_x64_tn x64_check_bound
+    p2_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p2_x64_binary_halt :
+  X64BinaryHaltRunN 2 p2_rows p2_start.
+Proof.
+  apply (x64_binary_halt_of_native_check 2 p2_rows p2_start
+    p2_native_m p2_native_m p2_x64_tn x64_check_bound
+    p2_rows_wellformed p2_rows_nonempty p2_state_length
+    p2_left_infinite_ok eq_refl ltac:(pose proof p2_native_m_pos; lia)
+    (Nat.le_refl p2_native_m)
+    (x64_lt32_of_lt20 p2_native_m p2_native_m_lt20)
+    (x64_tn_bound_of_lt20 p2_native_m p2_native_m_lt20)
+    ltac:(unfold p2_x64_tn; lia)
+    (x64_tn_ge264_of_ge131 p2_native_m p2_x64_m_ge131)
+    p2_native_halted
+    (fun i Hi => no_halt_before_cfg_sound p2_native_m
+      (lic_native_init p2_rows p2_start p2_native_m)
+      p2_x64_no_halt_check i Hi)).
+  change (x64_run_extra_halted_check p2_x64_tn x64_check_bound
+    p2_x64_loop0 = true).
+  exact p2_x64_check.
+Qed.
+
+Definition p2r_x64_tn : nat := 2 * p2r_native_m + 2.
+
+Definition p2r_x64_loop0 : LPState :=
+  x64_embedded_loop_init p2r_x64_tn p2r_rows p2r_start
+    p2r_native_m p2r_native_m.
+
+Lemma p2r_x64_m_ge131 : (131 <= p2r_native_m)%nat.
+Proof.
+  unfold p2r_native_m, p2r_start.
+  apply Nat.leb_le. vm_compute. reflexivity.
+Qed.
+
+Lemma p2r_x64_no_halt_check :
+  no_halt_before_cfg p2r_native_m
+    (lic_native_init p2r_rows p2r_start p2r_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p2r_x64_check :
+  x64_run_extra_halted_check p2r_x64_tn x64_check_bound
+    p2r_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p2r_x64_binary_halt :
+  X64BinaryHaltRunN 2 p2r_rows p2r_start.
+Proof.
+  apply (x64_binary_halt_of_native_check 2 p2r_rows p2r_start
+    p2r_native_m p2r_native_m p2r_x64_tn x64_check_bound
+    p2r_rows_wellformed p2r_rows_nonempty p2r_state_length
+    p2r_left_infinite_ok eq_refl ltac:(pose proof p2r_native_m_ge4; lia)
+    (Nat.le_refl p2r_native_m)
+    (x64_lt32_of_lt20 p2r_native_m p2r_native_m_lt20)
+    (x64_tn_bound_of_lt20 p2r_native_m p2r_native_m_lt20)
+    ltac:(unfold p2r_x64_tn; lia)
+    (x64_tn_ge264_of_ge131 p2r_native_m p2r_x64_m_ge131)
+    p2r_native_halted
+    (fun i Hi => no_halt_before_cfg_sound p2r_native_m
+      (lic_native_init p2r_rows p2r_start p2r_native_m)
+      p2r_x64_no_halt_check i Hi)).
+  change (x64_run_extra_halted_check p2r_x64_tn x64_check_bound
+    p2r_x64_loop0 = true).
+  exact p2r_x64_check.
+Qed.
+
+Definition p2s_x64_tn : nat := 2 * p2s_native_m + 2.
+
+Definition p2s_x64_loop0 : LPState :=
+  x64_embedded_loop_init p2s_x64_tn p2_rows p2s_start
+    p2s_native_m p2s_native_m.
+
+Lemma p2s_x64_m_ge131 : (131 <= p2s_native_m)%nat.
+Proof.
+  unfold p2s_native_m, p2s_start.
+  apply Nat.leb_le. vm_compute. reflexivity.
+Qed.
+
+Lemma p2s_x64_no_halt_check :
+  no_halt_before_cfg p2s_native_m
+    (lic_native_init p2_rows p2s_start p2s_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p2s_x64_check :
+  x64_run_extra_halted_check p2s_x64_tn x64_check_bound
+    p2s_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p2s_x64_binary_halt :
+  X64BinaryHaltRunN 2 p2_rows p2s_start.
+Proof.
+  apply (x64_binary_halt_of_native_check 2 p2_rows p2s_start
+    p2s_native_m p2s_native_m p2s_x64_tn x64_check_bound
+    p2_rows_wellformed p2_rows_nonempty p2s_state_length
+    p2s_left_infinite_ok eq_refl ltac:(pose proof p2s_native_m_ge2; lia)
+    (Nat.le_refl p2s_native_m)
+    (x64_lt32_of_lt20 p2s_native_m p2s_native_m_lt20)
+    (x64_tn_bound_of_lt20 p2s_native_m p2s_native_m_lt20)
+    ltac:(unfold p2s_x64_tn; lia)
+    (x64_tn_ge264_of_ge131 p2s_native_m p2s_x64_m_ge131)
+    p2s_native_halted
+    (fun i Hi => no_halt_before_cfg_sound p2s_native_m
+      (lic_native_init p2_rows p2s_start p2s_native_m)
+      p2s_x64_no_halt_check i Hi)).
+  change (x64_run_extra_halted_check p2s_x64_tn x64_check_bound
+    p2s_x64_loop0 = true).
+  exact p2s_x64_check.
+Qed.
+
+Definition p3r_x64_tn : nat := 2 * p3r_native_m + 2.
+
+Definition p3r_x64_loop0 : LPState :=
+  x64_embedded_loop_init p3r_x64_tn p3r_rows p3r_start
+    p3r_native_m p3r_native_m.
+
+Lemma p3r_x64_m_ge131 : (131 <= p3r_native_m)%nat.
+Proof.
+  unfold p3r_native_m, p3r_start.
+  apply Nat.leb_le. vm_compute. reflexivity.
+Qed.
+
+Lemma p3r_x64_no_halt_check :
+  no_halt_before_cfg p3r_native_m
+    (lic_native_init p3r_rows p3r_start p3r_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p3r_x64_check :
+  x64_run_extra_halted_check p3r_x64_tn x64_check_bound
+    p3r_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p3r_x64_binary_halt :
+  X64BinaryHaltRunN 3 p3r_rows p3r_start.
+Proof.
+  apply (x64_binary_halt_of_native_check 3 p3r_rows p3r_start
+    p3r_native_m p3r_native_m p3r_x64_tn x64_check_bound
+    p3r_rows_wellformed p3r_rows_nonempty p3r_state_length
+    p3r_left_infinite_ok eq_refl ltac:(pose proof p3r_native_m_ge3; lia)
+    (Nat.le_refl p3r_native_m)
+    (x64_lt32_of_lt20 p3r_native_m p3r_native_m_lt20)
+    (x64_tn_bound_of_lt20 p3r_native_m p3r_native_m_lt20)
+    ltac:(unfold p3r_x64_tn; lia)
+    (x64_tn_ge264_of_ge131 p3r_native_m p3r_x64_m_ge131)
+    p3r_native_halted
+    (fun i Hi => no_halt_before_cfg_sound p3r_native_m
+      (lic_native_init p3r_rows p3r_start p3r_native_m)
+      p3r_x64_no_halt_check i Hi)).
+  change (x64_run_extra_halted_check p3r_x64_tn x64_check_bound
+    p3r_x64_loop0 = true).
+  exact p3r_x64_check.
+Qed.
 Print Assumptions x64_run_extra_halted_check_sound.
 Print Assumptions no_halt_before_cfg_sound.
+Print Assumptions x64_lt32_of_lt20.
+Print Assumptions x64_tn_bound_of_lt20.
+Print Assumptions x64_tn_ge264_of_ge131.
 Print Assumptions x64_binary_halt_of_native_check.
+Print Assumptions p1_x64_m_ge131.
+Print Assumptions p1_x64_tn_bound.
+Print Assumptions p1_x64_tn_ge264.
+Print Assumptions p1_x64_sum.
+Print Assumptions p1_x64_no_halt_check.
 Print Assumptions p1_x64_no_halt_before.
 Print Assumptions p1_x64_check.
 Print Assumptions p1_x64_binary_halt.
+Print Assumptions p1f_x64_m_ge131.
+Print Assumptions p1f_x64_no_halt_check.
+Print Assumptions p1f_x64_check.
+Print Assumptions p1f_x64_binary_halt.
+Print Assumptions p1l_x64_m_ge131.
+Print Assumptions p1l_x64_no_halt_check.
+Print Assumptions p1l_x64_check.
+Print Assumptions p1l_x64_binary_halt.
+Print Assumptions p1r_x64_m_ge131.
+Print Assumptions p1r_x64_no_halt_check.
+Print Assumptions p1r_x64_check.
+Print Assumptions p1r_x64_binary_halt.
+Print Assumptions p1r3_x64_m_ge131.
+Print Assumptions p1r3_x64_no_halt_check.
+Print Assumptions p1r3_x64_check.
+Print Assumptions p1r3_x64_binary_halt.
+Print Assumptions p1rf_x64_m_ge131.
+Print Assumptions p1rf_x64_no_halt_check.
+Print Assumptions p1rf_x64_check.
+Print Assumptions p1rf_x64_binary_halt.
+Print Assumptions p1w_x64_m_ge131.
+Print Assumptions p1w_x64_no_halt_check.
+Print Assumptions p1w_x64_check.
+Print Assumptions p1w_x64_binary_halt.
+Print Assumptions p2_x64_m_ge131.
+Print Assumptions p2_x64_no_halt_check.
+Print Assumptions p2_x64_check.
+Print Assumptions p2_x64_binary_halt.
+Print Assumptions p2r_x64_m_ge131.
+Print Assumptions p2r_x64_no_halt_check.
+Print Assumptions p2r_x64_check.
+Print Assumptions p2r_x64_binary_halt.
+Print Assumptions p2s_x64_m_ge131.
+Print Assumptions p2s_x64_no_halt_check.
+Print Assumptions p2s_x64_check.
+Print Assumptions p2s_x64_binary_halt.
+Print Assumptions p3r_x64_m_ge131.
+Print Assumptions p3r_x64_no_halt_check.
+Print Assumptions p3r_x64_check.
+Print Assumptions p3r_x64_binary_halt.
