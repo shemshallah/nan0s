@@ -443,6 +443,7 @@ Proof.
     + vm_compute. exact (le_n 64).
 Qed.
 
+Print Assumptions x64_ref_cc_holds_eq.
 Print Assumptions x64_ref_cc_ready_bool_sound.
 Print Assumptions x64_ref_cc_holds_agree.
 Print Assumptions x64_ref_step_pre_bool_sound.

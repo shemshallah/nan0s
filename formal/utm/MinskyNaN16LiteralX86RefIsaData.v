@@ -421,4 +421,8 @@ Proof.
     + rewrite Hip; reflexivity.
 Qed.
 
+Print Assumptions ref_land_mask32_id.
+Print Assumptions ref_mod32N_id_of_lt.
+Print Assumptions ref_mod32N_idem.
+Print Assumptions ref_land_mod32_lt.
 Print Assumptions x64_ref_data_step_rel.
