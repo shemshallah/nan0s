@@ -181,7 +181,10 @@ Definition x64_ref_step_instr
   end.
 
 Ltac ref_ctl_simpl :=
-  cbn [x64_ref_eax x64_ref_ecx x64_ref_ctl x64_hw_step_instr].
+  cbn [ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
+       ri_rip ri_rsp ri_limit ri_stack ri_halted
+       z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted
+       x64_ref_eax x64_ref_ecx x64_ref_ctl x64_hw_step_instr].
 
 (** ** Per-instruction equivalence *)
 
@@ -193,58 +196,70 @@ Theorem x64_ref_step_instr_rel :
               (x64_ref_step_instr i r).
 Proof.
   intros i h r Hrel Hpre.
+  pose proof Hrel as HrelKeep.
+  destruct h as [he hip hstk hhalt].
+  destruct he as [hm heax hecx hzf hcf].
+  destruct r as [rmem rrax rrcx rzf rcf rzk rck rrip rrsp rlim rstk rha].
+  destruct Hrel as [Hip Hhalt Heax Hecx Hrcw Hmem Hzf Hcf Hstk].
+  cbn [x64_ref_eax x64_ref_ecx
+       ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
+       ri_rip ri_rsp ri_limit ri_stack ri_halted
+       z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted] in *.
   destruct i; cbn [x64_ref_step_instr].
   all: try (apply x64_ref_data_step_rel;
-            [cbn [x64_ref_data_instr_ok]; exact I | exact Hrel]).
+            [cbn [x64_ref_data_instr_ok]; exact I | exact HrelKeep]).
   - (* xi_jmp *)
     cbn [x64_hw_step_instr x64_ref_ctl].
     constructor; ref_ctl_simpl; try assumption; try reflexivity.
   - (* xi_jcc *)
-    cbn [x64_ref_step_pre] in Hpre.
+    cbn [x64_ref_step_pre ri_zf ri_cf ri_zf_known ri_cf_known
+         x64_ref_cc_ready] in Hpre.
     destruct Hpre as [_ Hready].
-    pose proof (x64_ref_cc_holds_agree cc r h Hrel Hready) as Hcc.
+    assert (Hcc : x64_ref_cc_holds cc rzf rcf =
+                  x64_cc_holds cc hzf hcf).
+    { rewrite x64_ref_cc_holds_eq.
+      destruct cc; cbn [x64_ref_cc_holds x64_cc_holds].
+      - reflexivity.
+      - reflexivity.
+      - exact (Hcf Hready).
+      - destruct Hready as [Hz Hc]. rewrite (Hzf Hz), (Hcf Hc). reflexivity.
+      - exact (Hzf Hready).
+      - rewrite (Hzf Hready). reflexivity.
+      - destruct Hready as [Hz Hc]. rewrite (Hzf Hz), (Hcf Hc). reflexivity.
+      - destruct Hready as [Hz Hc]. rewrite (Hzf Hz), (Hcf Hc). reflexivity. }
     cbn [x64_hw_step_instr x64_ref_ctl].
     constructor; ref_ctl_simpl; try assumption; try reflexivity.
-    + (* ip *)
-      rewrite Hcc.
-      destruct (x64_cc_holds cc (z_zf (hw_exec h)) (z_cf (hw_exec h)));
-        reflexivity.
+    + rewrite Hcc.
+      destruct (x64_cc_holds cc hzf hcf).
+      * reflexivity.
+      * rewrite Hip; reflexivity.
   - (* xi_call *)
-    cbn [x64_ref_step_pre] in Hpre.
+    cbn [x64_ref_step_pre ri_rsp ri_limit ri_rip] in Hpre.
     destruct Hpre as [_ [Hsp Hret]].
-    pose proof Hrel as HrelKeep.
-    destruct Hrel as [Hip Hhalt Heax Hecx Hrcw Hmem Hzf Hcf Hstk].
-    assert (Hret' : (N.of_nat (hw_ip h +
+    assert (Hret' : (N.of_nat (hip +
         List.length (x64_encode (xi_call rel))) < 2 ^ 64)%N).
     { rewrite <- Hip. exact Hret. }
-    pose proof (x64_stack_mem_rep_push (hw_stack h) (ri_stack r)
-      (ri_rsp r) (ri_limit r) (hw_ip h + List.length (x64_encode (xi_call rel)))
+    pose proof (x64_stack_mem_rep_push hstk rstk
+      rrsp rlim (hip + List.length (x64_encode (xi_call rel)))
       Hstk Hsp Hret') as Hpush.
     cbn [x64_hw_step_instr x64_ref_ctl].
     constructor; ref_ctl_simpl; try assumption; try reflexivity.
-    + (* stack *)
-      rewrite Hip. exact Hpush.
+    + rewrite Hip. exact Hpush.
   - (* xi_ret *)
-    pose proof Hrel as HrelKeep.
-    destruct Hrel as [Hip Hhalt Heax Hecx Hrcw Hmem Hzf Hcf Hstk].
     cbn [x64_hw_step_instr x64_ref_ctl].
-    destruct (Nat.eqb (ri_rsp r) (ri_limit r)) eqn:E.
+    destruct (Nat.eqb rrsp rlim) eqn:E.
     + apply Nat.eqb_eq in E.
-      destruct (hw_stack h) as [|ret rest] eqn:Hlst.
-      * rewrite Hlst in Hstk.
-        constructor; ref_ctl_simpl; try assumption; try reflexivity.
-      * pose proof Hstk as HK. rewrite Hlst in HK.
-        destruct HK as [HspEq Hfit Hload].
+      destruct hstk as [|ret rest] eqn:Hlst.
+      * constructor; ref_ctl_simpl; try assumption; try reflexivity.
+      * destruct Hstk as [HspEq Hfit Hload].
         cbn [List.length] in HspEq. lia.
-    + destruct (hw_stack h) as [|ret rest] eqn:Hlst.
-      * pose proof Hstk as HK. rewrite Hlst in HK.
-        destruct HK as [HspEq Hfit Hload].
+    + destruct hstk as [|ret rest] eqn:Hlst.
+      * destruct Hstk as [HspEq Hfit Hload].
         cbn [List.length] in HspEq.
-        assert (Heq : ri_rsp r = ri_limit r) by lia.
+        assert (Heq : rrsp = rlim) by lia.
         rewrite Heq, Nat.eqb_refl in E. discriminate E.
-      * rewrite Hlst in Hstk.
-        destruct (x64_stack_mem_rep_pop ret rest
-          (ri_stack r) (ri_rsp r) (ri_limit r) Hstk) as [Hrest Htop].
+      * destruct (x64_stack_mem_rep_pop ret rest rstk rrsp rlim Hstk)
+          as [Hrest Htop].
         constructor; ref_ctl_simpl; try assumption; try reflexivity.
         -- rewrite Htop, Nat2N.id. reflexivity.
   - (* xi_halt *)

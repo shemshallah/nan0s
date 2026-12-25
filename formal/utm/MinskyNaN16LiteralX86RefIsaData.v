@@ -289,7 +289,10 @@ Definition x64_ref_data_instr_ok (i : X64Instr) : Prop :=
   end.
 
 Ltac ref_data_simpl :=
-  cbn [x64_ref_eax x64_ref_ecx x64_ref_ctl x64_ref_apply_effect
+  cbn [ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
+       ri_rip ri_rsp ri_limit ri_stack ri_halted
+       z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted
+       x64_ref_eax x64_ref_ecx x64_ref_ctl x64_ref_apply_effect
        x64_ref_nonctl_step x64_ref_data_effect
        ref_eff_mem ref_eff_rax ref_eff_rcx ref_eff_alu ref_eff_flags
        ref_eff_ecx_flags_dead ref_eff_shift ref_eff_base].
@@ -304,10 +307,14 @@ Theorem x64_ref_data_step_rel :
               (x64_ref_nonctl_step i r).
 Proof.
   intros i h r Hok Hrel.
+  destruct h as [he hip hstk hhalt].
+  destruct he as [hm heax hecx hzf hcf].
+  destruct r as [rmem rrax rrcx rzf rcf rzk rck rrip rrsp rlim rstk rha].
   destruct Hrel as [Hip Hhalt Heax Hecx Hrcw Hmem Hzf Hcf Hstk].
-  unfold x64_ref_eax in Heax.
-  unfold x64_ref_ecx in Hecx.
-  unfold x64_ref_ecx in Hrcw.
+  cbn [x64_ref_eax x64_ref_ecx
+       ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
+       ri_rip ri_rsp ri_limit ri_stack ri_halted
+       z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted] in *.
   destruct i; cbn [x64_ref_data_instr_ok] in Hok; try contradiction;
     cbn [x64_hw_step_instr x64_ref_nonctl_step x64_ref_data_effect
          ref_eff_mem ref_eff_rax ref_eff_rcx ref_eff_alu ref_eff_flags
@@ -337,14 +344,14 @@ Proof.
     + rewrite Hmem, ref_mod32N_idem; reflexivity.
     + rewrite Hmem; symmetry; apply ref_mod32N_idem.
   - (* mov_eax_idx *)
-    assert (Hrcx : ri_rcx r = z_ecx (hw_exec h)).
-    { transitivity (mod32N (ri_rcx r)); [exact Hrcw | exact Hecx]. }
+    assert (Hrcx : rrcx = hecx).
+    { transitivity (mod32N rrcx); [exact Hrcw | exact Hecx]. }
     constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite Hmem, Hrcx, ref_mod32N_idem; reflexivity.
   - (* mov_idx_eax *)
-    assert (Hrcx : ri_rcx r = z_ecx (hw_exec h)).
-    { transitivity (mod32N (ri_rcx r)); [exact Hrcw | exact Hecx]. }
+    assert (Hrcx : rrcx = hecx).
+    { transitivity (mod32N rrcx); [exact Hrcw | exact Hecx]. }
     constructor; ref_data_simpl; try assumption; try reflexivity; try (intros _; reflexivity).
     + rewrite Hip; reflexivity.
     + rewrite Hmem, Hrcx, Heax; reflexivity.
