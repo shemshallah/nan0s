@@ -62,7 +62,7 @@ Lemma p1f_native_init_shift_eq :
 Proof.
   intros R Kw.
   unfold lic_native_init, lic_q5_encode, lic_lift_cfg, p1f_shift_start, p1f_start.
-  reflexivity.
+  cbn. reflexivity.
 Qed.
 
 Lemma p1f_R_x64_loop_shift :
