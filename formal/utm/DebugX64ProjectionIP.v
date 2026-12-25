@@ -257,20 +257,9 @@ Theorem fixture_x64_ip_dynamic_run_ip :
   ips_ip fixture_x64_ip_final =
   x64_block_offset fixture_prog_full 28.
 Proof.
-  change (ips_ip (x64_ip_dynamic_run 21025 fixture_prog_full fixture_x64
-    fixture_x64_ip_state0) = x64_block_offset fixture_prog_full 28).
-  pose proof (x64_ip_dynamic_run_ip_offset 21025 fixture_prog_full
-    fixture_x64 fixture_x64_ip_state0) as Hoff.
-  assert (Hinit : ips_ip fixture_x64_ip_state0 =
-      x64_block_offset fixture_prog_full
-        (f_pc (ips_full fixture_x64_ip_state0))).
-  { reflexivity. }
-  specialize (Hoff Hinit).
-  assert (Hpc : f_pc (ips_full (x64_ip_dynamic_run 21025
-      fixture_prog_full fixture_x64 fixture_x64_ip_state0)) = 28).
-  { exact fixture_x64_ip_dynamic_run_pc. }
-  rewrite Hpc in Hoff.
-  exact Hoff.
+  rewrite <- fixture_x64_ip_dynamic_run_pc.
+  apply x64_ip_dynamic_run_ip_offset.
+  reflexivity.
 Qed.
 
 
