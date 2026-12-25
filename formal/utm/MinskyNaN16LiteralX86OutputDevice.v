@@ -93,6 +93,22 @@ Definition x64_device_apply
   | _ => dev
   end.
 
+Lemma x64_device_apply_nonputc :
+  forall prog bytes st dev ins,
+    x64_not_putc ins ->
+    f_halted (hwr_full st) = false ->
+    nth_error prog (f_pc (hwr_full st)) = Some ins ->
+    dev_out dev = hwr_out st ->
+    dev_out (x64_device_apply dev ins
+      (hwr_hw (x64_hwr_step prog bytes st))) =
+    hwr_out (x64_hwr_step prog bytes st).
+Proof.
+  intros prog bytes st dev ins Hnp Eh Hnth Hout.
+  destruct ins;
+    cbn [x64_not_putc x64_device_apply] in *; try contradiction;
+    unfold x64_hwr_step; rewrite Eh, Hnth; cbn beta zeta; exact Hout.
+Qed.
+
 Lemma x64_device_apply_matches_hwr_step :
   forall prog bytes st dev ins,
     f_halted (hwr_full st) = false ->
@@ -105,23 +121,12 @@ Proof.
   intros prog bytes st dev ins Eh Hnth Hout.
   destruct ins as [a b | p t | d a imm | d a imm | d a b | d a b
                  | d a imm | d a imm | d imm | tbl d a b | d | t | | p |].
-  all: cbn [x64_device_apply]; try rewrite Hout.
-  all: try (
-    symmetry;
-    match goal with
-    | Hn : nth_error ?p (f_pc (hwr_full ?s)) = Some ?t,
-      Hf : f_halted (hwr_full ?s) = false
-      |- hwr_out (x64_hwr_step ?p ?b ?s) = hwr_out ?s =>
-        apply (x64_hwr_step_out_non_putc ?p ?b ?s t);
-        [ cbn [x64_not_putc]; exact I | exact Hf | exact Hn ]
-    end).
+  all: try solve [
+    eapply x64_device_apply_nonputc;
+    [ cbn [x64_not_putc]; exact I | exact Eh | exact Hnth | exact Hout ] ].
   (* pPUTC *)
-  Show.
-  change (append (dev_out dev)
-    (String (Ascii.ascii_of_nat
-      (N.to_nat (N.land
-        (z_eax (hw_exec (hwr_hw (x64_hwr_step prog bytes st)))) 255%N)))
-      EmptyString) = hwr_out (x64_hwr_step prog bytes st)).
+  unfold x64_device_apply, x64_device_write.
+  cbn [dev_out].
   rewrite Hout. symmetry.
   apply x64_hwr_step_out_putc; assumption.
 Qed.
