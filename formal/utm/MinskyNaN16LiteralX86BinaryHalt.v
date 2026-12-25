@@ -117,7 +117,7 @@ Proof.
   { rewrite Hmem3, HmemZX. reflexivity. }
   assert (HcellWX :
       word_payload (mem_getN tn (lp_mem W) action_halt_addr) <> 0%N).
-  { unfold payload_at in HcellW. rewrite HmemWX in HcellW. exact HcellW. }
+  { unfold payload_at in *. exact HcellW. }
   exists (4 + k2 + k3), W.
   split; [exact HrunAll|].
   split; [exact HsafeAll|].
