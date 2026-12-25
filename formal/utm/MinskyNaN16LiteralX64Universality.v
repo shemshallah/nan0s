@@ -157,7 +157,7 @@ Proof.
       cbn in Hextra. destruct Hextra as [Hstep Htail].
       cbn [x64_run_extra_halted_check_exact]. rewrite Eh, Hdec. cbn.
       apply andb_true_iff. split.
-      * apply x64_step_extra_check_exact_complete. exact Hstep.
+      * exact (x64_step_extra_check_exact_complete tn L ins Hstep).
       * apply IH with (L := lp_execN tn L ins).
         -- rewrite (lp_run_succN tn f L Eh) in Hhalt.
            unfold lp_stepN in Hhalt. rewrite Hdec in Hhalt. exact Hhalt.
