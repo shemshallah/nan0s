@@ -1,0 +1,11 @@
+.org 0
+JMP @main
+.include "../lib/ncc.nas"
+main:
+MOVI r13,1
+LA r1,@c_src
+CALL @ncc_compile
+CALL @ncc_run
+HALT
+c_src:
+.str "extern \"C\" int printf(const char*,...);\nstruct C {\n  int x;\n  C(int a):x(a){}\n  operator int() const { return 200 + x; }\n  operator int(){ return 100 + x; }\n};\nstruct D {\n  int x;\n  D(int a):x(a){}\n  operator int(){ return 300 + x; }\n  operator int() const { return 400 + x; }\n};\nstruct B {\n  operator int() const { return 0; }\n  operator int(){ return 1; }\n};\nstruct S {\n  int x;\n  S(int a):x(a){}\n  operator int() const { return 2 + x; }\n  operator int(){ return 1 + x; }\n};\nstruct EX {\n  int x;\n  EX(int a):x(a){}\n  explicit operator int() const { return 500 + x; }\n  explicit operator int(){ return 600 + x; }\n};\nint gv = 5;\nstruct R {\n  operator const int&() const { return gv; }\n  operator int&(){ return gv; }\n};\nint f(int a){ return a + 1; }\nint fret_c(){ const C c(3); return c; }\nint fret_n(){ C c(3); return c; }\nint main(){\n  const C cc(3);\n  C cn(3);\n  const D dc(3);\n  D dn(3);\n  const C& cr = cn;\n  C& nr = cn;\n  const C* cp = &cn;\n  C* np = &cn;\n  int a = cc;\n  int b = cn;\n  int c = static_cast<int>(cc);\n  int d = static_cast<int>(cn);\n  int e = f(cc);\n  int g = f(cn);\n  int h = fret_c();\n  int i = fret_n();\n  int j = 0;\n  j = cc;\n  printf(\"a %d %d %d %d %d %d %d %d %d\\n\", a, b, c, d, e, g, h, i, j);\n  int b1 = dc;\n  int b2 = dn;\n  int b3 = (int)dc;\n  int b4 = (int)dn;\n  printf(\"b %d %d %d %d\\n\", b1, b2, b3, b4);\n  printf(\"c %d %d %d %d\\n\", cc + 1, cn + 1, cc - 1, cn - 1);\n  int d1 = cr;\n  int d2 = nr;\n  int d3 = *cp;\n  int d4 = *np;\n  printf(\"d %d %d %d %d\\n\", d1, d2, d3, d4);\n  const B cb;\n  B nb;\n  printf(\"e %d %d %d %d\\n\", cb && 1, nb && 1, !cb, !nb);\n  const S cs(1);\n  S ns(1);\n  int swc = 0;\n  switch(cs){ case 3: swc = 30; break; default: swc = 39; }\n  int swn = 0;\n  switch(ns){ case 2: swn = 20; break; default: swn = 29; }\n  printf(\"f %d %d\\n\", swc, swn);\n  const EX ec(3);\n  EX en(3);\n  printf(\"g %d %d\\n\", static_cast<int>(ec), static_cast<int>(en));\n  const R rr;\n  R rn;\n  const int& rg1 = rr;\n  int& rg2 = rn;\n  rg2 = 9;\n  printf(\"h %d %d\\n\", rg1, gv);\n  return 0;\n}\n"

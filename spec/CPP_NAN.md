@@ -1739,6 +1739,35 @@ order for the rest of the P1 C++17 track.
   noexcept distinction remain; `const_cast` on a member-function-pointer
   value remains accepted.
 
+- **Conversion-operator receiver constness**
+  (`tools/ncc_cpp_convconst_gate.sh`): `mt_lookup_conv` resolves conversion
+  operator names while preserving `W_MT_RCCONST` and applying the receiver
+  constness captured in `W_CV_RCCONST`; `sym_find_tok_cv` filters matching
+  method symbols when `W_MT_RCCONST` is 2 (non-const receiver prefers
+  non-const/static candidates and falls back to const-only candidates) or 3
+  (const receiver accepts only const or static methods), leaving normal
+  method lookup unchanged.  `try_user_conv_op` saves/sets `W_CV_RCCONST`
+  from the source lvalue constness and reports `!C0048` when a const
+  receiver only matched non-const conversion operators;
+  `px_conv_bool_class`, switch-condition conversion and built-in operator
+  conversion scans save/set/restore receiver constness and use
+  `mt_lookup_conv`.  New scratch words `W_CV_RCCONST` (0xF0F0F) and
+  `W_CV_CONSTMIS` (0xF0F7F) track lookup context and skipped candidates.
+  Positive coverage includes const/non-const conversion operators in both
+  declaration orders across copy-initialization, casts, function arguments,
+  returns, assignment, built-in operators, references/pointers, logical and
+  switch conversion, explicit conversion operators, reference conversion
+  operators, const-only operators on non-const objects, clang++ parity and
+  native x86-64.  Negatives cover `!C0048` non-const conversion operators
+  on const receivers in copy-init/cast/argument/return/ref/pointer/explicit
+  contexts, `!C0058` private const operator, `!C0045` built-in/logical/
+  switch conversion rejection, `!C005D` implicit explicit operator, and
+  `!C0048` private non-const-only operator.  Limits: conversion-operator
+  candidate scoring during overload ranking (`ty_convop_score` and operator
+  argument ranking probes) still uses the latest declared symbol lookup
+  rather than receiver-constness filtering; conversion operators returning
+  class types requiring chained user conversions remain limited.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

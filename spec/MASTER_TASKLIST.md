@@ -3068,6 +3068,25 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       pointer parameter signatures and variadic/noexcept distinction remain,
       and `const_cast` on mfp remains accepted; gated by
       `ncc_cpp_fpsig_gate` (native x86-64 positive + 12 negatives).
+- [x] C++ conversion-operator receiver constness: `mt_lookup_conv` and
+      `sym_find_tok_cv` filter conversion-operator symbols by receiver
+      constness (const receiver accepts const/static only; non-const
+      receiver prefers non-const/static and falls back to const), normal
+      method lookup unchanged; `try_user_conv_op`, contextual bool,
+      switch-condition and built-in operator conversion scans save/set/
+      restore `W_CV_RCCONST`; `try_user_conv_op` reports `!C0048` for
+      const receivers with only non-const conversion operators; scratch
+      `W_CV_RCCONST`/`W_CV_CONSTMIS` at `0xF0F0F`/`0xF0F7F`; positive covers
+      both declaration orders, copy-init/cast/arg/return/assignment/built-in
+      operators/refs/pointers/logical/switch/explicit/reference conversion
+      operators and const-only operators on non-const objects, host clang++
+      parity and native x86-64; 13 negatives cover `!C0048` non-const
+      conversion rejection across contexts, `!C0058` private const operator,
+      `!C0045` built-in/logical/switch rejection, `!C005D` explicit implicit
+      use and private non-const-only operator; limits: overload-ranking
+      conversion candidate scoring remains unfiltered and chained class
+      conversion results remain limited; gated by `ncc_cpp_convconst_gate`
+      (native x86-64 positive + 13 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

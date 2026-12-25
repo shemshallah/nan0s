@@ -1462,6 +1462,8 @@
 .equ W_OPJ_LLVAL     0xF0F0C  ; operator receiver lvalue state (1 direct, 2 far pair)
 .equ W_OPJ_LCONST    0xF0F0D  ; operator receiver constness
 .equ W_PB_LCONST     0xF0F0E  ; binary left operand constness saved across RHS parse
+.equ W_CV_RCCONST    0xF0F0F  ; conversion-operator receiver constness
+.equ W_CV_CONSTMIS   0xF0F7F  ; conversion lookup skipped non-const-only candidate
 .equ W_SD_CLS        0xF0F60  ; synthetic dtor class type
 .equ W_SD_LEN        0xF0F61  ; synthetic dtor mangled length
 .equ W_SD_SYM        0xF0F62  ; synthetic dtor symbol
@@ -10168,6 +10170,148 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; sym_find_tok_cv: like sym_find_tok but filters method symbols by
+; receiver constness when W_MT_RCCONST is 2 (non-const) or 3 (const).
+sym_find_tok_cv:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_SKIND
+ST r2,r0,#W_TKPTR
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r0,#W_SIDX
+sfcv_l:
+LD r2,r0,#W_SIDX
+CMPS r2,r0
+JMP[LT] @sfcv_none
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_KIND
+LD r5,r0,#W_SKIND
+CMP r4,r5
+JMP[NE] @sfcv_next
+MOVI r5,2
+CMP r4,r5
+JMP[NE] @sfcv_noscope
+LD r5,r3,#SY_SCOPE
+LD r6,r0,#W_SCOPEID
+sfcv_walk:
+CMP r5,r6
+JMP[EQ] @sfcv_noscope
+CMP r6,r0
+JMP[EQ] @sfcv_next
+LA r7,#W_SCOPEPAR
+ADD r7,r7,r6
+LD r6,r7,0
+JMP @sfcv_walk
+sfcv_noscope:
+MOVI r5,2
+CMP r4,r5
+JMP[EQ] @sfcv_owner
+MOVI r5,6
+CMP r4,r5
+JMP[NE] @sfcv_hash
+sfcv_owner:
+LD r4,r3,#SY_NP
+LD r5,r0,#W_FUNCSYM
+CMP r4,r5
+JMP[NE] @sfcv_next
+sfcv_hash:
+LD r5,r0,#W_TKPTR
+LD r4,r3,#SY_HASH
+LD r6,r5,#TK_HASH
+CMP r4,r6
+JMP[NE] @sfcv_next
+ADD r1,r3,r0
+ADDI r2,r5,#TK_TEXT
+LD r3,r5,#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @sfcv_next
+LD r2,r0,#W_SIDX
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_USED
+LA r5,0x01000000
+BOOL.8 r5,r4,r5
+LD r6,r0,#W_MT_RCCONST
+MOVI r1,3
+CMP r6,r1
+JMP[NE] @sfcv_nonconst_recv
+; const receiver: accept const or static methods
+CMP r5,r0
+JMP[NE] @sfcv_take
+LA r5,0x40000000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+JMP[NE] @sfcv_take
+; non-const instance conversion operator on const receiver
+MOVI r1,1
+ST r1,r0,#W_CV_CONSTMIS
+JMP @sfcv_next
+sfcv_nonconst_recv:
+; non-const receiver: prefer non-const/static candidates
+CMP r5,r0
+JMP[EQ] @sfcv_take
+JMP @sfcv_next
+sfcv_take:
+LD r1,r0,#W_SIDX
+JMP @sfcv_d
+sfcv_next:
+LD r2,r0,#W_SIDX
+SUB r2,r2,r13
+ST r2,r0,#W_SIDX
+JMP @sfcv_l
+sfcv_none:
+; non-const receiver falls back to the original latest-symbol lookup so
+; const-only conversion operators remain usable on non-const objects; const
+; receivers reject non-const-only candidates.
+LD r3,r0,#W_MT_RCCONST
+MOVI r4,3
+CMP r3,r4
+JMP[EQ] @sfcv_no
+LD r1,r0,#W_SKIND
+LD r2,r0,#W_TKPTR
+CALL @sym_find_tok
+JMP @sfcv_d
+sfcv_no:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+sfcv_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mt_lookup_conv: r1=class type -> r1=1 if a conversion-operator method
+; matching the receiver constness in W_CV_RCCONST was found; preserves
+; W_MT_RCCONST and other method lookup results.
+mt_lookup_conv:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_MT_RCCONST
+ST r2,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_CV_RCCONST
+CMP r2,r0
+MOVI r2,2
+MOVI[NE] r2,3
+ST r2,r0,#W_MT_RCCONST
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @mt_lookup
+ADDI r3,r14,-1
+LD r2,r3,0
+ST r2,r0,#W_MT_RCCONST
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 sym_find_cur:
 LA r2,#W_TKA
 JMP @sym_find_tok
@@ -14339,6 +14483,11 @@ RET
 px_conv_bool_class:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r3,r0,#W_CV_RCCONST
+ST r3,r14,0
+ADD r14,r14,r13
+LD r3,r0,#W_LCONST
+ST r3,r0,#W_CV_RCCONST
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
@@ -14391,7 +14540,7 @@ ST r1,r0,#W_CB_CAND
 LD r1,r0,#W_CB_BASE
 CALL @conv_tok_set
 LD r1,r0,#W_CB_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @pcb_try_ref
 LD r1,r0,#W_MT_SYM
@@ -14418,7 +14567,7 @@ ST r1,r0,#W_CB_CTGT
 LD r1,r0,#W_CB_CTGT
 CALL @conv_tok_set
 LD r1,r0,#W_CB_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @pcb_next
 LD r1,r0,#W_MT_SYM
@@ -14478,6 +14627,9 @@ pcb_none:
 MOVI r1,69
 CALL @p_err
 pcb_d:
+ADDI r14,r14,-1
+LD r3,r14,0
+ST r3,r0,#W_CV_RCCONST
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -14526,6 +14678,11 @@ RET
 px_switch_cond_class:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r3,r0,#W_CV_RCCONST
+ST r3,r14,0
+ADD r14,r14,r13
+LD r3,r0,#W_LCONST
+ST r3,r0,#W_CV_RCCONST
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
@@ -14557,7 +14714,7 @@ JMP[EQ] @swc_next
 LD r1,r0,#W_SW_BASE
 CALL @conv_tok_set
 LD r1,r0,#W_SW_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @swc_try_ref
 LD r1,r0,#W_MT_SYM
@@ -14584,7 +14741,7 @@ ST r1,r0,#W_SW_CTGT
 LD r1,r0,#W_SW_CTGT
 CALL @conv_tok_set
 LD r1,r0,#W_SW_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @swc_next
 LD r1,r0,#W_MT_SYM
@@ -14646,6 +14803,9 @@ swc_none:
 MOVI r1,69
 CALL @p_err
 swc_d:
+ADDI r14,r14,-1
+LD r3,r14,0
+ST r3,r0,#W_CV_RCCONST
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -22485,6 +22645,15 @@ RET
 try_user_conv_op:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r3,r0,#W_CV_RCCONST
+ST r3,r14,0
+ADD r14,r14,r13
+LD r3,r0,#W_CV_CONSTMIS
+ST r3,r14,0
+ADD r14,r14,r13
+LD r3,r0,#W_LCONST
+ST r3,r0,#W_CV_RCCONST
+ST r0,r0,#W_CV_CONSTMIS
 ST r1,r0,#W_CV_TGT
 ST r2,r0,#W_CV_SRC
 ; reference-typed source expressions refer to their class object
@@ -22526,7 +22695,7 @@ ST r0,r0,#W_CV_FB
 LD r1,r0,#W_CV_TGT
 CALL @conv_tok_set
 LD r1,r0,#W_CV_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @tuc_scan_check
 ; exact cv<target> found: in an implicit context skip an explicit candidate
@@ -22604,7 +22773,7 @@ ST r1,r0,#W_CV_I
 LD r1,r0,#W_CV_I
 CALL @conv_tok_set
 LD r1,r0,#W_CV_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @tuc_scan_next
 ; implicit conversion contexts skip explicit conversion operators
@@ -22704,7 +22873,7 @@ ST r1,r0,#W_CV_RTY
 LD r1,r0,#W_CV_RTY
 CALL @conv_tok_set
 LD r1,r0,#W_CV_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @tuc_rscan_next
 ; implicit conversion contexts skip explicit conversion operators
@@ -23101,6 +23270,25 @@ JMP @tuc_d
 tuc_no:
 MOVI r1,0
 tuc_d:
+; a const receiver that only matched non-const conversion operators fails
+CMP r1,r0
+JMP[NE] @tuc_d_restore
+LD r2,r0,#W_CV_CONSTMIS
+CMP r2,r0
+JMP[EQ] @tuc_d_restore
+LD r2,r0,#W_CV_PROBE
+CMP r2,r0
+JMP[NE] @tuc_d_restore
+MOVI r1,72
+CALL @p_err
+MOVI r1,0
+tuc_d_restore:
+ADDI r14,r14,-1
+LD r3,r14,0
+ST r3,r0,#W_CV_CONSTMIS
+ADDI r14,r14,-1
+LD r3,r14,0
+ST r3,r0,#W_CV_RCCONST
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -30292,6 +30480,11 @@ RET
 px_op_convert_class:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r3,r0,#W_CV_RCCONST
+ST r3,r14,0
+ADD r14,r14,r13
+LD r3,r0,#W_LCONST
+ST r3,r0,#W_CV_RCCONST
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
@@ -30317,7 +30510,7 @@ JMP[GE] @pocc_scalar_done
 LD r1,r0,#W_OP_I
 CALL @conv_tok_set
 LD r1,r0,#W_OP_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @pocc_try_ref
 LD r1,r0,#W_MT_SYM
@@ -30338,7 +30531,7 @@ ST r1,r0,#W_OP_TY
 LD r1,r0,#W_OP_TY
 CALL @conv_tok_set
 LD r1,r0,#W_OP_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @pocc_next
 LD r1,r0,#W_MT_SYM
@@ -30382,7 +30575,7 @@ JMP[NE] @pocc_ptr_next
 LD r1,r0,#W_OP_TY
 CALL @conv_tok_set
 LD r1,r0,#W_OP_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @pocc_ptr_ref
 LD r1,r0,#W_MT_SYM
@@ -30401,7 +30594,7 @@ ST r1,r0,#W_OP_TY
 LD r1,r0,#W_OP_TY
 CALL @conv_tok_set
 LD r1,r0,#W_OP_SRC
-CALL @mt_lookup
+CALL @mt_lookup_conv
 CMP r1,r0
 JMP[EQ] @pocc_ptr_next
 LD r1,r0,#W_MT_SYM
@@ -30438,6 +30631,9 @@ CMP r1,r0
 JMP[EQ] @pocc_d
 CALL @p_emit_rv
 pocc_d:
+ADDI r14,r14,-1
+LD r3,r14,0
+ST r3,r0,#W_CV_RCCONST
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -30448,6 +30644,11 @@ RET
 px_op_convert_class_ptr:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r3,r0,#W_CV_RCCONST
+ST r3,r14,0
+ADD r14,r14,r13
+LD r3,r0,#W_LCONST
+ST r3,r0,#W_CV_RCCONST
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
@@ -44939,7 +45140,18 @@ CALL @mangle_to_buf
 CALL @mtok_from_buf
 MOVI r1,#SK_FUNC
 LA r2,#NCC_TSAVE
+LD r3,r0,#W_MT_RCCONST
+MOVI r4,2
+CMP r3,r4
+JMP[EQ] @mts_find_cv
+MOVI r4,3
+CMP r3,r4
+JMP[EQ] @mts_find_cv
 CALL @sym_find_tok
+JMP @mts_find_done
+mts_find_cv:
+CALL @sym_find_tok_cv
+mts_find_done:
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
