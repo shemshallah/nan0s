@@ -688,7 +688,7 @@ Proof.
             (stack := stack); assumption. }
         assert (HnextEq : x64_hwr_next_stack (hwr_full st) ins stack =
             x64_hwr_lp_next_stack L ins stack).
-        { apply x64_hwr_next_stack_eq_lp. exact HrepKeep. }
+        { apply x64_hwr_next_stack_eq_lp with (tn := tn). exact HrepKeep. }
         rewrite <- HnextEq in HcheckTail.
         assert (HnewRep : Z64FullRep tn (lp_execN tn L ins)
             (hwr_full (x64_hwr_step prog bytes st))).
