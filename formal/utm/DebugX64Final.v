@@ -251,31 +251,73 @@ Proof.
   - exact Hk.
 Qed.
 
-(** ** Concrete fixture projections *)
-
-Theorem fixture_x64_ip_dynamic_run_ip :
+Theorem fixture_x64_ip_dynamic_run_final_state :
+  Z64FullRep 256 literal_final (ips_full fixture_x64_ip_final) /\
+  f_halted (ips_full fixture_x64_ip_final) = true /\
+  f_pc (ips_full fixture_x64_ip_final) = 28 /\
+  f_out (ips_full fixture_x64_ip_final) = pass_string /\
   ips_ip fixture_x64_ip_final =
-  x64_block_offset fixture_prog_full 28.
-Proof.
-  rewrite <- fixture_x64_ip_dynamic_run_pc.
-  apply x64_ip_dynamic_run_ip_offset.
-  reflexivity.
-Qed.
-
-Lemma debug_data_state :
+    x64_block_offset fixture_prog_full 28 /\
+  z_mem (f_exec (ips_full fixture_x64_ip_final)) (x64_slot 1) =
+    N.of_nat 4357 /\
   z_mem (f_exec (ips_full fixture_x64_ip_final))
-    (x64_data_addr action_state_addr) = 2%N.
+    (x64_data_addr action_state_addr) = 2%N /\
+  z_mem (f_exec (ips_full fixture_x64_ip_final))
+    (x64_data_addr action_head_addr) = 166%N /\
+  z_mem (f_exec (ips_full fixture_x64_ip_final))
+    (x64_data_addr action_halt_addr) = 0%N.
 Proof.
   destruct literal_full_run_pass as
     (HhaltL & HpcL & HstateL & HheadL & HhaltCellL & HoutL & Hr1L & HcodeL).
   pose proof fixture_x64_ip_dynamic_run_rep as Hrep.
   rewrite lp_runN_256_reset_eq in Hrep.
+  assert (HrepBack : Z64FullRep 256 literal_final
+      (ips_full fixture_x64_ip_final)) by exact Hrep.
   destruct Hrep as [Hmem HpcR HhaltR HoutR].
   destruct Hmem as [Hregs Hdata].
-  rewrite (Hdata action_state_addr).
-  apply N2Nat.inj.
-  change (payload_word
-    (mem_getN 256 (lp_mem literal_final) action_state_addr) = 2).
-  rewrite mem_getN_256.
-  exact HstateL.
+  destruct Hregs as [Hlen Hbound Hslot Hflags].
+  assert (Hslot1 :
+      z_mem (f_exec (ips_full fixture_x64_ip_final)) (x64_slot 1) =
+      N.of_nat 4357).
+  { assert (H1lt : 1 < 16) by lia.
+    rewrite (Hslot 1 H1lt).
+    apply N2Nat.inj.
+    change (N.to_nat (lget_regN (lp_reg literal_final) 1) = 4357).
+    exact Hr1L. }
+  assert (HdataState :
+      z_mem (f_exec (ips_full fixture_x64_ip_final))
+        (x64_data_addr action_state_addr) = 2%N).
+  { rewrite (Hdata action_state_addr).
+    apply N2Nat.inj.
+    change (payload_word
+      (mem_getN 256 (lp_mem literal_final) action_state_addr) = 2).
+    rewrite mem_getN_256.
+    exact HstateL. }
+  assert (HdataHead :
+      z_mem (f_exec (ips_full fixture_x64_ip_final))
+        (x64_data_addr action_head_addr) = 166%N).
+  { rewrite (Hdata action_head_addr).
+    apply N2Nat.inj.
+    change (payload_word
+      (mem_getN 256 (lp_mem literal_final) action_head_addr) = 166).
+    rewrite mem_getN_256.
+    exact HheadL. }
+  assert (HdataHalt :
+      z_mem (f_exec (ips_full fixture_x64_ip_final))
+        (x64_data_addr action_halt_addr) = 0%N).
+  { rewrite (Hdata action_halt_addr).
+    apply N2Nat.inj.
+    change (payload_word
+      (mem_getN 256 (lp_mem literal_final) action_halt_addr) = 0).
+    rewrite mem_getN_256.
+    exact HhaltCellL. }
+  split; [exact HrepBack|].
+  split; [exact fixture_x64_ip_dynamic_run_halted|].
+  split; [exact fixture_x64_ip_dynamic_run_pc|].
+  split; [exact fixture_x64_ip_dynamic_run_out|].
+  split; [exact fixture_x64_ip_dynamic_run_ip|].
+  split; [exact Hslot1|].
+  split; [exact HdataState|].
+  split; [exact HdataHead|exact HdataHalt].
 Qed.
+
