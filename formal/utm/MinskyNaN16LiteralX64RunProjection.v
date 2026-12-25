@@ -233,7 +233,7 @@ Proof.
            unfold lp_stepN in Hhb. rewrite Hdec in Hhb.
            cbn [x64_run_extra]. rewrite Eh, Hdec. cbn.
            split; [exact Hstep|].
-           exact (IH b' (lp_execN tn L ins) Hha Htail Hhb).
+           exact (IH tn b' (lp_execN tn L ins) Hha Htail Hhb).
       * exfalso.
         cbn [x64_run_extra] in Hxa.
         rewrite Eh, Hdec in Hxa. exact Hxa.
