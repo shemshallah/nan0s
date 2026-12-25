@@ -226,17 +226,17 @@ Proof.
         change (sx_sp sx <= sx_limit sx /\
                 sx_limit sx <= List.length (sx_mem sx)).
         split; [rewrite E; apply le_n | exact Hfit].
-      * pose proof HspEq as HK. rewrite Hstk in HK.
+      * pose proof HspEq as HK.
         cbn [List.length Nat.mul Nat.add] in HK.
         rewrite E in HK. lia.
     + assert (Hne : sx_sp sx <> sx_limit sx).
       { intro Heq. rewrite Heq, Nat.eqb_refl in E. discriminate E. }
       destruct (hw_stack st) as [|r rest] eqn:Hstk.
-      * pose proof HspEq as HK. rewrite Hstk in HK.
+      * pose proof HspEq as HK.
         cbn [List.length Nat.mul Nat.add] in HK.
         assert (Heq : sx_sp sx = sx_limit sx) by lia.
         exfalso. exact (Hne Heq).
-      * rewrite Hstk in HspEq. cbn [List.length] in HspEq.
+      * cbn [List.length] in HspEq.
         unfold x64_stack_region_ok.
         change (sx_sp sx + 8 <= sx_limit sx /\
                 sx_limit sx <= List.length (sx_mem sx)).
