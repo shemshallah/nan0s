@@ -58,10 +58,6 @@ Proof.
        x64_full_state_of_lp hw_ip hw_exec hw_halted hw_stack
        lp_reset lp_pc lp_halted lp_out].
   repeat split.
-  - symmetry. apply x64_block_offset_zero.
-  - reflexivity.
-  - reflexivity.
-  - reflexivity.
 Qed.
 
 Lemma fixture_hwr_ok_bool :
