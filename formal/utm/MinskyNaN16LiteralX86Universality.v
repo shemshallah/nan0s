@@ -131,6 +131,7 @@ Theorem always_right_x86_halt_cell_512N :
         (x86_state_of_lp
           (lp_loop_initN 512 always_right_loop_cfg 128 528 128))).
 Proof.
+  unfold always_right_loop_cfg.
   assert (Htn : tape_lo + 512 <= 2 ^ 32).
   { unfold tape_lo. apply Nat.lt_le_incl.
     apply Nat.lt_le_trans with (m := 2 ^ 13);
