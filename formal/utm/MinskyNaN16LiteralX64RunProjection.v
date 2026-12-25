@@ -80,8 +80,12 @@ Proof.
   intros tn fuel L prog s Hrep Hready Hsafe Hextra.
   pose proof (x64_driver_run_refines tn fuel L s prog
     Hrep Hready Hsafe Hextra) as Href.
+  assert (Hkeep : Z64FullRep tn (lp_runN tn fuel L)
+      (x64_driver_run fuel prog s)) by exact Href.
   destruct Href as [Hmem Hpc Hhalt Hout].
-  repeat split; assumption.
+  split; [exact Hkeep|].
+  split; [exact Hhalt|].
+  split; [exact Hpc|exact Hout].
 Qed.
 
 Theorem x64_driver_run_state_of_lp_projection :
