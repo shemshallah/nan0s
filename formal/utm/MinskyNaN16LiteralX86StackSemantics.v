@@ -208,12 +208,14 @@ Proof.
   - (* xi_call *)
     destruct (x64_call_choice_fields _ sx Hchoice)
       as [Hh' [Hip [Hsp [Hmem Hlim]]]].
+    destruct Hchoice as [Hcall_sp _].
     rewrite Hsp, Hlim, Hmem.
+    assert (Hle : sx_sp sx <= sx_limit sx)
+      by (rewrite <- HspEq; apply Nat.le_add_r).
+    assert (Hfit' : sx_sp sx - 8 + 8 <= List.length (sx_mem sx)) by lia.
     unfold x64_stack_region_ok. split.
-    + assert (Hle : sx_sp sx <= sx_limit sx)
-        by (rewrite <- HspEq; apply Nat.le_add_r).
-      lia.
-    + erewrite write64_le_length; [exact Hfit | lia].
+    + lia.
+    + erewrite write64_le_length; [exact Hfit | exact Hfit'].
   - (* xi_ret *)
     destruct (Nat.eqb (sx_sp sx) (sx_limit sx)) eqn:E.
     + apply Nat.eqb_eq in E.
