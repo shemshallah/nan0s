@@ -431,15 +431,18 @@ Proof.
     replace (Z.of_nat head1 - Z.of_nat Kw + Z.of_nat Kw)%Z
       with (Z.of_nat head1) by lia.
     apply Nat2Z.id. }
+  assert (Hhead1pos : 0 < head1).
+  { rewrite <- Hhead1. apply (Hlower (m - 1) ltac:(lia)). }
   assert (Hheadm : head_of (address_run m address_step_indexed emb) Kw =
       BodyNewHead (e_move e) head1).
   { rewrite Hstepm.
     apply (head_of_step cpre Kw head1 e Hhaltpre Hfind
-      (lfn_head_eq Hfr1) Hin HKwpos). }
+      (lfn_head_eq Hfr1) Hin Hhead1pos). }
   assert (Hnhbound : BodyNewHead (e_move e) head1 < tn).
-  { rewrite <- Hheadm.
-    pose proof (Hupper m (le_n m)) as Hup.
-    lia. }
+  { pose proof (Hupper m (le_n m)) as Hup.
+    change (head_of (address_run m address_step_indexed emb) Kw + 1 < tn)
+      in Hup.
+    rewrite <- Hheadm. lia. }
   destruct (body_halt_step_run_safeN tn X1 cpre Kw 1 head1 e
     ltac:(lia)
     ltac:(apply Nat.lt_trans with 256; [lia|exact two32_gt_256])
