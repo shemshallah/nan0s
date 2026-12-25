@@ -116,6 +116,7 @@ Proof.
         [ cbn [x64_not_putc]; exact I | exact Hf | exact Hn ]
     end).
   (* pPUTC *)
+  Show.
   change (append (dev_out dev)
     (String (Ascii.ascii_of_nat
       (N.to_nat (N.land
