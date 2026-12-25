@@ -208,8 +208,10 @@ Proof.
   destruct he as [hm heax hecx hzf hcf].
   destruct r as [rmem rrax rrcx rzf rcf rzk rck rrip rrsp rlim rstk rha].
   destruct Hrel as [Hip Hhalt Heax Hecx Hrcw Hmem Hzf Hcf Hstk].
-  cbn [x64_ref_eax x64_ref_ecx
-       ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
+  unfold x64_ref_eax in Heax.
+  unfold x64_ref_ecx in Hecx.
+  unfold x64_ref_ecx in Hrcw.
+  cbn [ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
        ri_rip ri_rsp ri_limit ri_stack ri_halted
        z_mem z_eax z_ecx z_zf z_cf hw_exec hw_ip hw_stack hw_halted] in *.
   destruct i.
@@ -217,7 +219,6 @@ Proof.
             [cbn [x64_ref_data_instr_ok]; exact I | exact HrelKeep]).
   - (* xi_jmp *)
     constructor; ref_ctl_simpl; try assumption; try reflexivity.
-    Show.
   - (* xi_jcc *)
     unfold x64_ref_step_pre in Hpre.
     unfold x64_ref_cc_ready in Hpre.
