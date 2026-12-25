@@ -621,12 +621,12 @@ Proof.
     as (HrunP & HsafeP & HpcP & HmemP & HinvP).
   destruct (N.eqb (main_payload tn L 100) 2%N) eqn:E100.
   - assert (HpcP11 : lp_pc (P4N tn L) = 11).
-    { rewrite HpcP, E100. reflexivity. }
+    { rewrite HpcP. reflexivity. }
     destruct (selftest_head_checkN tn (P4N tn L) HpcP11 HinvP)
       as (HrunU & HsafeU & HpcU & HmemU & HinvU).
     destruct (N.eqb (main_payload tn (P4N tn L) 101) 166%N) eqn:E101.
     + assert (HpcU15 : lp_pc (U4N tn (P4N tn L)) = 15).
-      { rewrite HpcU, E101. reflexivity. }
+      { rewrite HpcU. reflexivity. }
       destruct (selftest_loop_entryN tn (U4N tn (P4N tn L)) HpcU15 HinvU)
         as (HrunV & HsafeV & HpcV & Hr3 & Hr4 & Hr5 & HmemV & HinvV).
       set (Y := V3N tn (U4N tn (P4N tn L))).
@@ -655,7 +655,7 @@ Proof.
       split; [exact Hr3|].
       split; [exact Hr4|exact Hr5].
     + assert (HpcU96 : lp_pc (U4N tn (P4N tn L)) = 96).
-      { rewrite HpcU, E101. reflexivity. }
+      { rewrite HpcU. reflexivity. }
       set (Y := U4N tn (P4N tn L)).
       assert (Hrun8 : lp_runN tn 8 L = Y).
       { change (lp_runN tn (4 + 4) L = Y).
@@ -672,7 +672,7 @@ Proof.
       split; [exact HinvU|].
       left. exact HpcU96.
   - assert (HpcP96 : lp_pc (P4N tn L) = 96).
-    { rewrite HpcP, E100. reflexivity. }
+    { rewrite HpcP. reflexivity. }
     exists 4, (P4N tn L). split; [exact HrunP|].
     split; [exact HsafeP|].
     split; [exact HmemP|].

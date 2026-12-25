@@ -500,9 +500,9 @@ Proof.
     + assert (Heq : cell_p1 tn Y k = cell_p2 tn Y k).
       { apply N.eqb_eq. exact E. }
       assert (Hpc22 : lp_pc (C4N tn L) = 22).
-      { rewrite HpcC, E. reflexivity. }
+      { rewrite HpcC. reflexivity. }
       assert (Hk2 : lp_k (C4N tn L) = 2).
-      { rewrite HkC, E. rewrite <- Heq. rewrite N_ltb_self_false.
+      { rewrite HkC. rewrite <- Heq. rewrite N_ltb_self_false.
         reflexivity. }
       destruct (main_arith_iterN tn Y k L Hk72 Hinv Hpc22 Hk2 HminvC) as [A HrestA].
       destruct HrestA as (HrunA & HsafeA & HinvA).
@@ -524,7 +524,7 @@ Proof.
              Hrun8 Hsafe8 Hsafe2).
         -- exact Hout.
     + assert (Hpc96 : lp_pc (C4N tn L) = 96).
-      { rewrite HpcC, E. reflexivity. }
+      { rewrite HpcC. reflexivity. }
       exists 4, (C4N tn L).
       split; [exact HrunC|].
       split; [exact HsafeC|].
@@ -560,9 +560,9 @@ Proof.
     + assert (Heq : cell_p1 tn Y 72 = cell_p2 tn Y 72).
       { apply N.eqb_eq. exact E. }
       assert (Hpc22 : lp_pc (C4N tn Y1) = 22).
-      { rewrite HpcC, E. reflexivity. }
+      { rewrite HpcC. reflexivity. }
       assert (Hk2 : lp_k (C4N tn Y1) = 2).
-      { rewrite HkC, E. rewrite <- Heq. rewrite N_ltb_self_false.
+      { rewrite HkC. rewrite <- Heq. rewrite N_ltb_self_false.
         reflexivity. }
       destruct (main_arith_lastN tn Y Y1 Hinv72 Hpc22 Hk2 HminvC) as [Z HrestA].
       destruct HrestA as (HrunA & HsafeA & HpcZ & HmemZ & HminvZ).
@@ -584,7 +584,7 @@ Proof.
            split; [exact HminvZ|].
            right. exact HpcZ.
     + assert (Hpc96 : lp_pc (C4N tn Y1) = 96).
-      { rewrite HpcC, E. reflexivity. }
+      { rewrite HpcC. reflexivity. }
       exists (k1 + 4), (C4N tn Y1).
       split.
       * exact (lp_runN_append_eq tn k1 4 L Y1 (C4N tn Y1)
