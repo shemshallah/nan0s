@@ -94,12 +94,18 @@ Qed.
 Lemma tape_twice20_bound :
   tape_lo + 2 ^ 20 + 2 ^ 20 + 2 <= 2 ^ 32.
 Proof.
-  assert (H20 : 2 ^ 20 + 2 ^ 20 = 2 ^ 21) by ring.
+  assert (H20eq : 2 ^ 21 = 2 * 2 ^ 20)
+    by (apply Nat.pow_succ_r; lia).
+  assert (H20 : 2 ^ 20 + 2 ^ 20 = 2 ^ 21)
+    by (rewrite H20eq; lia).
   assert (Htape : tape_lo + 2 <= 2 ^ 13).
   { unfold tape_lo. apply Nat.ltb_lt. vm_compute. reflexivity. }
   assert (Hpow : 2 ^ 13 <= 2 ^ 21).
   { apply Nat.pow_le_mono_r; lia. }
-  assert (H21 : 2 ^ 21 + 2 ^ 21 = 2 ^ 22) by ring.
+  assert (H21eq : 2 ^ 22 = 2 * 2 ^ 21)
+    by (apply Nat.pow_succ_r; lia).
+  assert (H21 : 2 ^ 21 + 2 ^ 21 = 2 ^ 22)
+    by (rewrite H21eq; lia).
   assert (Hsum22 : tape_lo + 2 ^ 20 + 2 ^ 20 + 2 <= 2 ^ 22) by lia.
   assert (H2232 : 2 ^ 22 <= 2 ^ 32).
   { apply Nat.pow_le_mono_r; lia. }
