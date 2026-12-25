@@ -388,16 +388,13 @@ Proof.
       Hhalt0 Hsrc) as [Kw [m [HmKw [Hmpos [Hhaltm [HnotHaltm Hbefore]]]]]].
     pose proof (Hbound Kw m HmKw Hhaltm Hbefore) as Hsum32.
     assert (HKw32 : Kw < 2 ^ 32) by (unfold tape_lo in Hsum32; lia).
-    set (tn := Nat.max (Kw + m + 2) 512).
-    assert (Hltn : 264 <= tn).
-    { unfold tn. eapply Nat.le_trans; [|apply Nat.le_max_r]. lia. }
-    assert (Hmun : Kw + m + 1 < tn).
-    { unfold tn. eapply Nat.lt_le_trans; [|apply Nat.le_max_l]. lia. }
-    assert (Htape_le : tape_lo + tn <= 2 ^ 32).
-    { assert (Hmaxub : tn <= 2 ^ 32 - tape_lo).
-      { unfold tn. apply Nat.max_le_iff. split; [lia|].
-        pose proof tape_lo_512_bound as H512. lia. }
-      lia. }
+    assert (Hexist : exists tn, (Kw + m + 1 < tn)%nat /\
+        (264 <= tn)%nat /\ tape_lo + tn <= 2 ^ 32).
+    { destruct (le_lt_dec (Kw + m + 2) 512) as [Hsmall | Hbig].
+      - exists 512. split; [lia|]. split;
+          [apply Nat.ltb_lt; vm_compute; reflexivity | exact tape_lo_512_bound].
+      - exists (Kw + m + 2). split; [lia|]. split; [lia| lia]. }
+    destruct Hexist as [tn [Hmun [Hltn Htape_le]]].
     destruct (embed_x86_binary_halt_of_wanderN tn rows c0 Kw m
       Htape_le HKw32 Hhalt0 Hhaltm Hbefore Hmpos HmKw Hmun Hltn)
       as [k [X [Hrun [Hsafe [HhaltL [Hrep [HhaltX HcellX]]]]]]].
