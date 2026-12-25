@@ -22,6 +22,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralLoopHalt MinskyNaN16LiteralLoopHaltN
   MinskyNaN16LiteralLoopIter MinskyNaN16LiteralLoopIterN
   MinskyNaN16LiteralLoopSafe MinskyNaN16LiteralLoopSafeN
+  MinskyNaN16LiteralLoopRep MinskyNaN16LiteralLoopRepN
   MinskyNaN16LiteralTapeWindow MinskyNaN16LiteralTapeFrame
   MinskyNaN16LiteralExecN MinskyNaN16LiteralRunSafeN
   MinskyNaN16LiteralActionPrelude MinskyNaN16LiteralStaticSafety
