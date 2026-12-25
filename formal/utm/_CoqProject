@@ -171,6 +171,10 @@ MinskyNaN16LiteralX86RelocRun.v
 MinskyNaN16LiteralX86RelocFixture.v
 MinskyNaN16LiteralX86RelocFixtureRun.v
 MinskyNaN16LiteralX86StackMemory.v
+MinskyNaN16LiteralX86StackMemoryRun.v
+MinskyNaN16LiteralX86StackSemantics.v
+MinskyNaN16LiteralX86RefIsaData.v
+MinskyNaN16LiteralX86RefIsa.v
 MinskyNaN16LiteralX86OutputDevice.v
 MinskyNaN16LiteralX86OutputDeviceFixture.v
 MinskyNaN16LiteralX86HookGrounding.v

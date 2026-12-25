@@ -2535,6 +2535,24 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86OutputDeviceFixture.v` and
   `MinskyNaN16LiteralX86HookGrounding.v` ground the CALL return-slot
   and PUTC hooks in concrete stack-memory and output-device semantics.
+  `MinskyNaN16LiteralX86StackMemoryRun.v` lifts them to byte-fetched
+  concrete stack runs (`x64_sx_hw_step`, `x64_sx_run_ok_bool`,
+  `x64_sx_hw_run_rel`, `x64_sx_hw_call_run_rel`).
+  `MinskyNaN16LiteralX86StackSemantics.v` records the explicit stack
+  choices: empty-stack RET halts (`x64_empty_return_choice`), CALL is
+  in contract only under `8 <= sp` and a 64-bit return address
+  (`x64_stack_bounds_choice`), and in-contract steps preserve
+  `sp <= limit <= length stack_memory`
+  (`x64_stack_semantic_choices`, `x64_sx_step_region_preserved`).
+  `MinskyNaN16LiteralX86RefIsaData.v` and
+  `MinskyNaN16LiteralX86RefIsa.v` define an independent architectural
+  reference x86-64 subset semantics with full 64-bit RAX/RCX, byte RIP
+  and RSP over the stack image, dword memory, explicit flag-liveness
+  tracking, and the chosen empty-RET/bounds rules.  They prove
+  per-instruction, decoded-byte and run equivalence
+  (`x64_ref_data_step_rel`, `x64_ref_step_instr_rel`,
+  `x64_ref_step_rel`, `x64_ref_run_rel`, `x64_ref_init_rel`) with a
+  sound boolean per-step contract checker (`x64_ref_run_ok_bool_sound`).
   `MinskyNaN16LiteralX86RelocRunDemo.v` exercises the coupled driver on
   a concrete call/loop/RETP/PUTC program with `hwr_demo_agreement`, and
   `MinskyNaN16LiteralX86RelocProgramDemo.v` verifies it end-to-end on a

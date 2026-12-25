@@ -99,6 +99,10 @@ COQ_X86_STACKMEM = ROOT / "formal/utm/MinskyNaN16LiteralX86StackMemory.v"
 COQ_X86_OUTPUTDEV = ROOT / "formal/utm/MinskyNaN16LiteralX86OutputDevice.v"
 COQ_X86_OUTPUTDEVFIX = ROOT / "formal/utm/MinskyNaN16LiteralX86OutputDeviceFixture.v"
 COQ_X86_HOOKGROUND = ROOT / "formal/utm/MinskyNaN16LiteralX86HookGrounding.v"
+COQ_X86_STACKMEMRUN = ROOT / "formal/utm/MinskyNaN16LiteralX86StackMemoryRun.v"
+COQ_X86_STACKSEM = ROOT / "formal/utm/MinskyNaN16LiteralX86StackSemantics.v"
+COQ_X86_REFISADATA = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaData.v"
+COQ_X86_REFISA = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsa.v"
 COQ_X86_RELOCRUNDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocRunDemo.v"
 COQ_X86_RELOCPROGDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocProgramDemo.v"
 COQ_X86_RELOCDEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RelocDemo.v"
@@ -1685,6 +1689,79 @@ def main() -> int:
             for marker in (
                 "Lemma x64_hwr_call_fix_slot15",
                 "Theorem x64_call_hook_matches_stack_memory",
+            )
+        ),
+    )
+    try:
+        x86_stackmemrun_text = COQ_X86_STACKMEMRUN.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 stack-memory run file present", False, str(exc))
+        x86_stackmemrun_text = ""
+    checker.check(
+        "Coq x86 stack-memory run declarations",
+        all(
+            marker in x86_stackmemrun_text
+            for marker in (
+                "Definition x64_sx_hw_step",
+                "Lemma x64_sx_call_bound_bool_sound",
+                "Lemma x64_sx_hw_run_rel",
+                "Theorem x64_sx_hw_call_run_rel",
+            )
+        ),
+    )
+    try:
+        x86_stacksem_text = COQ_X86_STACKSEM.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 stack-semantics file present", False, str(exc))
+        x86_stacksem_text = ""
+    checker.check(
+        "Coq x86 explicit stack semantic choices",
+        all(
+            marker in x86_stacksem_text
+            for marker in (
+                "Inductive X64EmptyReturnBehavior",
+                "Definition x64_empty_return_choice",
+                "Definition x64_stack_bounds_choice",
+                "Lemma x64_ret_empty_choice_fields",
+                "Lemma x64_sx_step_region_preserved",
+                "Theorem x64_stack_semantic_choices",
+            )
+        ),
+    )
+    try:
+        x86_refisadata_text = COQ_X86_REFISADATA.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA data file present", False, str(exc))
+        x86_refisadata_text = ""
+    checker.check(
+        "Coq x86 reference-ISA data declarations",
+        all(
+            marker in x86_refisadata_text
+            for marker in (
+                "Record X64RefState",
+                "Record X64RefRel",
+                "Definition x64_ref_data_effect",
+                "Theorem x64_ref_data_step_rel",
+            )
+        ),
+    )
+    try:
+        x86_refisa_text = COQ_X86_REFISA.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA file present", False, str(exc))
+        x86_refisa_text = ""
+    checker.check(
+        "Coq x86 reference-ISA control and run declarations",
+        all(
+            marker in x86_refisa_text
+            for marker in (
+                "Definition x64_ref_step_pre",
+                "Definition x64_ref_step_instr",
+                "Theorem x64_ref_step_instr_rel",
+                "Theorem x64_ref_step_rel",
+                "Theorem x64_ref_run_rel",
+                "Lemma x64_ref_run_ok_bool_sound",
+                "Lemma x64_ref_init_rel",
             )
         ),
     )
