@@ -109,4 +109,95 @@ Proof.
   exact Hres.
 Qed.
 
+
+Theorem x64_ref_hwr_run_loop_halted_certificate :
+  forall tn rows c Kw m k X,
+    (S m < 2 ^ 32)%nat ->
+    lp_runN tn k (x64_embedded_loop_init tn rows c Kw m) = X ->
+    lp_run_safeN tn k (x64_embedded_loop_init tn rows c Kw m)
+      fixture_prog_full ->
+    lp_halted X = true ->
+    x64_run_extra tn k (x64_embedded_loop_init tn rows c Kw m) ->
+    x64_hwr_lp_ok_check tn fixture_prog_full k
+      (x64_embedded_loop_init tn rows c Kw m) [] = true ->
+    x64_ref_lp_shadow_check tn fixture_prog_full k
+      (x64_embedded_loop_init tn rows c Kw m) [] true true = true ->
+    X64RefRel
+      (hwr_hw (x64_hwr_run k fixture_prog_full
+        (x64_reloc_program_bytes fixture_prog_full)
+        (x64_hwr_init_of_lp fixture_prog_full tn
+          (x64_embedded_loop_init tn rows c Kw m))))
+      (x64_ref_hwr_run k fixture_prog_full
+        (x64_reloc_program_bytes fixture_prog_full)
+        (x64_hwr_init_of_lp fixture_prog_full tn
+          (x64_embedded_loop_init tn rows c Kw m))
+        (x64_ref_init_of_lp fixture_prog_full tn
+          (x64_embedded_loop_init tn rows c Kw m))) /\
+    hwr_full (x64_hwr_run k fixture_prog_full
+      (x64_reloc_program_bytes fixture_prog_full)
+      (x64_hwr_init_of_lp fixture_prog_full tn
+        (x64_embedded_loop_init tn rows c Kw m))) =
+      x64_driver_run k fixture_prog_full
+        (x64_full_state_of_lp tn
+          (x64_embedded_loop_init tn rows c Kw m)) /\
+    ri_rip (x64_ref_hwr_run k fixture_prog_full
+      (x64_reloc_program_bytes fixture_prog_full)
+      (x64_hwr_init_of_lp fixture_prog_full tn
+        (x64_embedded_loop_init tn rows c Kw m))
+      (x64_ref_init_of_lp fixture_prog_full tn
+        (x64_embedded_loop_init tn rows c Kw m))) =
+      x64_block_offset fixture_prog_full (lp_pc X) /\
+    ri_halted (x64_ref_hwr_run k fixture_prog_full
+      (x64_reloc_program_bytes fixture_prog_full)
+      (x64_hwr_init_of_lp fixture_prog_full tn
+        (x64_embedded_loop_init tn rows c Kw m))
+      (x64_ref_init_of_lp fixture_prog_full tn
+        (x64_embedded_loop_init tn rows c Kw m))) = true /\
+    f_halted (x64_driver_run k fixture_prog_full
+      (x64_full_state_of_lp tn
+        (x64_embedded_loop_init tn rows c Kw m))) = true /\
+    hwr_out (x64_hwr_run k fixture_prog_full
+      (x64_reloc_program_bytes fixture_prog_full)
+      (x64_hwr_init_of_lp fixture_prog_full tn
+        (x64_embedded_loop_init tn rows c Kw m))) = lp_out X.
+Proof.
+  intros tn rows c Kw m k X HSm Hrun Hsafe HhaltX Hextra Hcheck Hshadow.
+  set (L0 := x64_embedded_loop_init tn rows c Kw m).
+  change (lp_runN tn k L0 = X) in Hrun.
+  change (lp_run_safeN tn k L0 fixture_prog_full) in Hsafe.
+  change (x64_run_extra tn k L0) in Hextra.
+  change (x64_hwr_lp_ok_check tn fixture_prog_full k L0 [] = true)
+    in Hcheck.
+  change (x64_ref_lp_shadow_check tn fixture_prog_full k L0
+    [] true true = true) in Hshadow.
+  assert (Hready : LPReadyN tn L0).
+  { unfold L0, x64_embedded_loop_init.
+    apply LPReadyN_lp_loop_initN. exact HSm. }
+  pose proof Hready as HreadyKeep.
+  destruct Hready as [Hwfmem Hwords Hlen Hregs].
+  assert (Hk : lp_k L0 < 4).
+  { unfold L0, x64_embedded_loop_init, lp_loop_initN. cbn [lp_k]. lia. }
+  assert (HrepL : Z64FullRep tn L0 (x64_full_state_of_lp tn L0)).
+  { apply Z64FullRep_state_of_lp; assumption. }
+  pose proof
+    (x64_driver_run_refines tn k L0 (x64_full_state_of_lp tn L0)
+      fixture_prog_full HrepL HreadyKeep Hsafe Hextra) as Hdriver.
+  rewrite Hrun in Hdriver.
+  destruct Hdriver as [Hmem Hpc Hhalt DriverOut].
+  pose proof
+    (x64_ref_hwr_run_loop_init_agreement tn rows c Kw m k
+      HSm Hsafe Hextra Hcheck Hshadow) as Hag.
+  destruct Hag as [Hrel [Hfull [Hrip [Hrhalt HoutAg]]]].
+  split; [exact Hrel|].
+  split; [exact Hfull|].
+  split.
+  { rewrite Hrip, Hpc. reflexivity. }
+  split.
+  { rewrite Hrhalt, Hhalt, HhaltX. reflexivity. }
+  split.
+  { rewrite Hhalt, HhaltX. reflexivity. }
+  rewrite HoutAg, DriverOut. reflexivity.
+Qed.
+
 Print Assumptions x64_ref_hwr_run_loop_init_agreement.
+Print Assumptions x64_ref_hwr_run_loop_halted_certificate.
