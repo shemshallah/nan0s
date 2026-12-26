@@ -12,8 +12,8 @@ From Coq Require Import Strings.String.
 Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
-  LiteralImageData MinskyNaN16LiteralImage MinskyNaN16LiteralPuts
-  MinskyNaN16LiteralRun MinskyNaN16LiteralX86Asm
+  MinskyNaN16LiteralDecode LiteralImageData MinskyNaN16LiteralImage
+  MinskyNaN16LiteralPuts MinskyNaN16LiteralRun MinskyNaN16LiteralX86Asm
   MinskyNaN16LiteralX86IpProgram MinskyNaN16LiteralX86Output
   MinskyNaN16Action.
 
