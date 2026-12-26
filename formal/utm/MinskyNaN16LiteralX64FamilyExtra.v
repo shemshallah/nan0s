@@ -84,7 +84,6 @@ Proof.
   - pose proof p1w_r1_kw_ge131; lia.
   - exact (x64_lt32_of_lt20 p1w_r1_kw p1w_r1_kw_lt20).
   - exact (x64_tn_bound_of_lt20 p1w_r1_kw p1w_r1_kw_lt20).
-  - unfold p1w_r1_tn. pose proof p1w_r1_kw_ge131. lia.
   - exact (x64_tn_ge264_of_ge131 p1w_r1_kw p1w_r1_kw_ge131).
   - intros i Hi. exact (no_halt_before_cfg_sound p1w_r1_kw
       (lic_native_init p1w_rows (p1w_start_R 1) p1w_r1_kw)
@@ -138,7 +137,6 @@ Proof.
   - pose proof p2r_r1_kw_ge131; lia.
   - exact (x64_lt32_of_lt20 p2r_r1_kw p2r_r1_kw_lt20).
   - exact (x64_tn_bound_of_lt20 p2r_r1_kw p2r_r1_kw_lt20).
-  - unfold p2r_r1_tn. pose proof p2r_r1_kw_ge131. lia.
   - exact (x64_tn_ge264_of_ge131 p2r_r1_kw p2r_r1_kw_ge131).
   - intros i Hi. exact (no_halt_before_cfg_sound p2r_r1_kw
       (lic_native_init p2r_rows (p2r_start_R 1) p2r_r1_kw)
@@ -192,7 +190,6 @@ Proof.
   - pose proof p3r_r0_kw_ge1; lia.
   - exact (x64_lt32_of_lt20 p3r_r0_kw p3r_r0_kw_lt20).
   - exact (x64_tn_bound_of_lt20 p3r_r0_kw p3r_r0_kw_lt20).
-  - unfold p3r_r0_tn. pose proof p3r_r0_kw_ge131. lia.
   - exact (x64_tn_ge264_of_ge131 p3r_r0_kw p3r_r0_kw_ge131).
   - intros i Hi. exact (no_halt_before_cfg_sound p3r_r0_kw
       (lic_native_init p3r_rows (p3r_start_R 0) p3r_r0_kw)
@@ -247,7 +244,6 @@ Proof.
   - pose proof pwl2_kw_ge131; lia.
   - exact (x64_lt32_of_lt20 pwl2_kw pwl2_kw_lt20).
   - exact (x64_tn_bound_of_lt20 pwl2_kw pwl2_kw_lt20).
-  - unfold pwl2_tn. pose proof pwl2_kw_ge131. lia.
   - exact (x64_tn_ge264_of_ge131 pwl2_kw pwl2_kw_ge131).
   - intros i Hi. exact (no_halt_before_cfg_sound pwl2_kw
       (lic_native_init (pwl_rows 2) (pwl_start 2) pwl2_kw)
@@ -300,7 +296,6 @@ Proof.
   - pose proof pwr2r0_kw_ge1; lia.
   - exact (x64_lt32_of_lt20 pwr2r0_kw pwr2r0_kw_lt20).
   - exact (x64_tn_bound_of_lt20 pwr2r0_kw pwr2r0_kw_lt20).
-  - unfold pwr2r0_tn. pose proof pwr2r0_kw_ge131. lia.
   - exact (x64_tn_ge264_of_ge131 pwr2r0_kw pwr2r0_kw_ge131).
   - intros i Hi. exact (no_halt_before_cfg_sound pwr2r0_kw
       (lic_native_init (pwr_rows 2) (pwr_start_R 2 0) pwr2r0_kw)
