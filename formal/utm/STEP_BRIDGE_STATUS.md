@@ -2864,6 +2864,14 @@ frame; the canonical VM/address halting form is already unconditional.
   coupled hardware full state, driver state and independent reference
   run for arbitrary checked programs, and
   `fixture_dynamic_reference_agreement` instantiates this to the fixture.
+  `MinskyNaN16LiteralX86RefIsaFullCheckFixture.v` derives the combined
+  full-checker bit for the complete 21,025-step fixture from its
+  component checkers by
+  `x64_embedded_full_check_of_components` /
+  `fixture_embedded_full_check_true`, recovers both component checkers
+  by prefix restriction, and pairs the full-checker bit with the
+  fixture reference/hardware halted certificate in
+  `fixture_embedded_full_check_reference_certificate`.
 
 ## Fast debug
 

@@ -288,3 +288,4 @@ MinskyNaN16LiteralX64FullReferenceCheck.v
 MinskyNaN16LiteralX64ReferenceUniversality.v
 MinskyNaN16LiteralX86RefIsaDynamic.v
 MinskyNaN16LiteralX86RefIsaExternalVectors.v
+MinskyNaN16LiteralX86RefIsaFullCheckFixture.v
