@@ -2771,6 +2771,10 @@ frame; the canonical VM/address halting form is already unconditional.
   `p3r_R_x64_binary_halt_of_check`,
   `pwr_R_x64_binary_halt_of_check` and
   `pwl_x64_binary_halt_of_check`.
+  `MinskyNaN16LiteralX64FamilyWidth.v` discharges concrete width-family
+  instances: `pwl1_x64_binary_halt` (width 1),
+  `pwl3_x64_binary_halt` (width 3), and
+  `pwr3r0_x64_binary_halt` (width 3, boundary 0).
 
 ## Fast debug
 

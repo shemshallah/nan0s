@@ -84,6 +84,7 @@ COQ_X86_REFISA_BRIDGE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaBridge.v"
 COQ_LITERAL_VM_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralVMProjection.v"
 COQ_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralArchitectureCapstone.v"
 COQ_X64_FAMILY_WRAPPERS = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyWrappers.v"
+COQ_X64_FAMILY_WIDTH = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyWidth.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2417,6 +2418,24 @@ def main() -> int:
                 "Theorem p3r_R_x64_binary_halt_of_check",
                 "Theorem pwr_R_x64_binary_halt_of_check",
                 "Theorem pwl_x64_binary_halt_of_check",
+            )
+        ),
+    )
+    try:
+        x64_family_width_text = COQ_X64_FAMILY_WIDTH.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 family-width file present", False, str(exc))
+        x64_family_width_text = ""
+    checker.check(
+        "Coq x64 width-family instance declarations",
+        all(
+            marker in x64_family_width_text
+            for marker in (
+                "Theorem pwl1_x64_binary_halt",
+                "Theorem pwl3_x64_binary_halt",
+                "Theorem pwr3r0_x64_binary_halt",
+                "pwl_x64_binary_halt_of_check",
+                "pwr_R_x64_binary_halt_of_check",
             )
         ),
     )

@@ -273,3 +273,4 @@ MinskyNaN16LiteralX86RefIsaBridge.v
 MinskyNaN16LiteralVMProjection.v
 MinskyNaN16LiteralArchitectureCapstone.v
 MinskyNaN16LiteralX64FamilyWrappers.v
+MinskyNaN16LiteralX64FamilyWidth.v
