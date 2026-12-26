@@ -14,7 +14,7 @@ Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16LiteralX86Asm
   MinskyNaN16LiteralX86ByteControl MinskyNaN16LiteralX86RefIsaData
-  MinskyNaN16LiteralX86RefIsa.
+  MinskyNaN16LiteralX86RefIsa MinskyNaN16LiteralX86RelocProgram.
 
 Open Scope nat_scope.
 
@@ -48,5 +48,34 @@ Proof.
   exact x64_ref_cc_holds_std_of_admissible.
 Qed.
 
+Theorem x64_std_cc_holds_pjmp_of_preg :
+  forall p zf cf,
+    p <> pALWAYS -> p <> pNEVER ->
+    negb (andb zf cf) = true ->
+    x64_std_x86_cc (x64_cc_of_preg p) zf cf =
+    MinskyNaN16LiteralX86.x86_pred_holds p zf cf.
+Proof.
+  intros p zf cf H1 H2 Hok.
+  rewrite <- (x64_ref_cc_holds_std_of_admissible
+    (x64_cc_of_preg p) zf cf Hok).
+  rewrite <- x64_ref_cc_holds_eq.
+  apply x64_cc_holds_of_preg; assumption.
+Qed.
+
+Theorem x64_std_cc_holds_pretp_of_preg :
+  forall p zf cf,
+    negb (andb zf cf) = true ->
+    x64_std_x86_cc (x64_cc_not_of_preg p) zf cf =
+    negb (MinskyNaN16LiteralX86.x86_pred_holds p zf cf).
+Proof.
+  intros p zf cf Hok.
+  rewrite <- (x64_ref_cc_holds_std_of_admissible
+    (x64_cc_not_of_preg p) zf cf Hok).
+  rewrite <- x64_ref_cc_holds_eq.
+  apply x64_cc_not_holds_of_preg; exact Hok.
+Qed.
+
 Print Assumptions x64_ref_cc_holds_std_of_admissible.
 Print Assumptions x64_ref_cc_holds_matches_independent_x86.
+Print Assumptions x64_std_cc_holds_pjmp_of_preg.
+Print Assumptions x64_std_cc_holds_pretp_of_preg.
