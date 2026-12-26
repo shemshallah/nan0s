@@ -267,3 +267,5 @@ MinskyNaN16LiteralX64AlwaysRight.v
 MinskyNaN16LiteralX64FamilyBinaryHalt.v
 MinskyNaN16LiteralX64Universality.v
 MinskyNaN16LiteralX64ArchitectureCapstone.v
+MinskyNaN16LiteralX64FamilyMore.v
+MinskyNaN16LiteralX64OutputCapstone.v

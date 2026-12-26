@@ -2731,6 +2731,13 @@ frame; the canonical VM/address halting form is already unconditional.
   capstone across the dynamic loop, relocated hardware and literal
   final state (including `Z64FullRep`, halted state, pc 28, PASS output
   and block-offset IPs).
+  `MinskyNaN16LiteralX64FamilyMore.v` certifies the two-row
+  right-boundary family at the new concrete boundary [R = 0]
+  (`p1r_fam0_x64_binary_halt`).  `MinskyNaN16LiteralX64OutputCapstone.v`
+  proves `fixture_output_layers_agree`: literal, dynamic byte-IP
+  x86-64, relocated hardware, output-device and x86-trace outputs all
+  equal `pass_string`/its character list, together with the flattened
+  encoded fixture bytes and byte-fetch trace.
   Remaining Track D/E work is discharging the extra-bound premise for
   arbitrary sources, further parameterized family witnesses, and
   output/state projections.

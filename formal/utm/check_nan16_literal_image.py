@@ -78,6 +78,8 @@ COQ_X64_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX64AlwaysRight.v"
 COQ_X64_FAMILY_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyBinaryHalt.v"
 COQ_X64_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64Universality.v"
 COQ_X64_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64ArchitectureCapstone.v"
+COQ_X64_FAMILY_MORE = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyMore.v"
+COQ_X64_OUTPUT_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64OutputCapstone.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2291,6 +2293,43 @@ def main() -> int:
                 "x64_hwr_run_full_eq_driver",
                 "x64_hwr_run_rel",
                 "fixture_hwr_run_final",
+            )
+        ),
+    )
+    try:
+        x64_family_more_text = COQ_X64_FAMILY_MORE.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 family-more file present", False, str(exc))
+        x64_family_more_text = ""
+    checker.check(
+        "Coq x64 p1r family boundary R=0 declarations",
+        all(
+            marker in x64_family_more_text
+            for marker in (
+                "Definition p1r_fam0_kw",
+                "Definition p1r_fam0_loop0",
+                "Lemma p1r_fam0_kw_lt20",
+                "Lemma p1r_fam0_no_halt_check",
+                "Lemma p1r_fam0_check",
+                "Theorem p1r_fam0_x64_binary_halt",
+            )
+        ),
+    )
+    try:
+        x64_output_capstone_text = COQ_X64_OUTPUT_CAPSTONE.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 output-capstone file present", False, str(exc))
+        x64_output_capstone_text = ""
+    checker.check(
+        "Coq x64 output-layer capstone declarations",
+        all(
+            marker in x64_output_capstone_text
+            for marker in (
+                "Theorem fixture_output_layers_agree",
+                "f_out (hwr_full fixture_hwr_final) = pass_string",
+                "dev_out fixture_out_dev_final = pass_string",
+                "x64_byte_run_trace 21025 fixture_prog_full",
+                "fixture_x64_prog_flat_bytes",
             )
         ),
     )
