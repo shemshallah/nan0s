@@ -111,19 +111,19 @@ Proof.
   - cbn [x64_embedded_ref_init x64_embedded_hwr_init hwr_hw hw_exec
          x64_full_state_of_lp f_exec z_eax x64_ref_eax].
     apply ref_mod32N_id_of_lt.
-    change (0%N < 2 ^ 32)%N.
+    change (N.of_nat 0 < 2 ^ 32)%N.
     apply N_of_nat_lt_two32.
     pose proof one_lt_two32. lia.
   - cbn [x64_embedded_ref_init x64_embedded_hwr_init hwr_hw hw_exec
          x64_full_state_of_lp f_exec z_ecx x64_ref_ecx].
     apply ref_mod32N_id_of_lt.
-    change (0%N < 2 ^ 32)%N.
+    change (N.of_nat 0 < 2 ^ 32)%N.
     apply N_of_nat_lt_two32.
     pose proof one_lt_two32. lia.
   - cbn [x64_embedded_ref_init x64_embedded_hwr_init hwr_hw hw_exec
          x64_full_state_of_lp f_exec z_ecx x64_ref_ecx].
     symmetry. apply ref_mod32N_id_of_lt.
-    change (0%N < 2 ^ 32)%N.
+    change (N.of_nat 0 < 2 ^ 32)%N.
     apply N_of_nat_lt_two32.
     pose proof one_lt_two32. lia.
   - reflexivity.
