@@ -2862,6 +2862,11 @@ frame; the canonical VM/address halting form is already unconditional.
   the p1 safe run, coupled hardware side conditions, shadow flags and
   combined full checker, and the synchronized reference/hardware
   halted certificate.
+  `MinskyNaN16LiteralX64ReferenceConcreteLookup.v` adds the analogous
+  concrete reference-augmented certificate for the shifted
+  lookup-failure source:
+  `p1f_r1_x64_reference_halted_run :
+  X64ReferenceHaltedRunN 1 p1r_rows (p1f_shift_start 1)`.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
