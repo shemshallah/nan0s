@@ -110,7 +110,7 @@ Proof.
       apply andb_true_iff in Hfull. destruct Hfull as [_ Hrest].
       apply andb_true_iff in Hrest. destruct Hrest as [Hhwr Hrest].
       apply andb_true_iff in Hrest. destruct Hrest as [Hshadow Htail].
-      assert (HstepEq : lp_stepN L = lp_execN tn L ins).
+      assert (HstepEq : lp_stepN tn L = lp_execN tn L ins).
       { unfold lp_stepN. rewrite Hdec. reflexivity. }
       rewrite (lp_run_succN tn k' L Eh), HstepEq in Hhalt.
       destruct (IH b (lp_execN tn L ins)
