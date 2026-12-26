@@ -9222,6 +9222,156 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; using_decl_ahead: contextual C++ type-alias declaration lookahead.
+; Current token must be IDENT "using" followed by IDENT "="; non-consuming.
+using_decl_ahead:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @uda_done
+LA r2,@ncc_s_using
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @uda_done
+CALL @p_lex_save
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @uda_restore
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @uda_restore
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_ASSIGN
+CMP r1,r2
+JMP[NE] @uda_restore
+ADDI r3,r14,-1
+MOVI r1,1
+ST r1,r3,0
+uda_restore:
+CALL @p_lex_restore
+uda_done:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_using_alias_parse: r1=mode (0 block/global SK_TYPE alias, 1 class-scoped
+; SK_MEMBER alias).  Current token is "using" in a verified `using Name = type`.
+; Parses the alias type via p_cast_type (scalar, pointer, reference, array,
+; function-pointer/member-pointer abstract types), installs the alias symbol
+; with top-level const propagation, and consumes the trailing semicolon.
+p_using_alias_parse:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_ACCESS
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_STRUCTID
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[EQ] @upa_name_ok
+MOVI r1,23
+CALL @p_err
+upa_name_ok:
+ADDI r3,r14,-3
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @upa_make_type
+MOVI r1,#SK_MEMBER
+JMP @upa_make_sym
+upa_make_type:
+MOVI r1,#SK_TYPE
+upa_make_sym:
+CALL @sym_new_cur
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+ADDI r3,r14,-4
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @upa_meta_plain
+ADDI r3,r14,-3
+LD r2,r3,0
+ST r2,r1,#SY_CLS
+ADDI r3,r14,-2
+LD r2,r3,0
+ST r2,r1,#SY_NP
+JMP @upa_meta_done
+upa_meta_plain:
+ST r0,r1,#SY_CLS
+ST r0,r1,#SY_NP
+upa_meta_done:
+CALL @p_adv
+MOVI r1,#P_ASSIGN
+MOVI r2,24
+CALL @p_expect_p
+CALL @p_cast_type
+ST r1,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_TCONST
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_size
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @sym_entry
+ADDI r3,r14,-3
+LD r2,r3,0
+ST r2,r1,#SY_TYPE
+ADDI r3,r14,-1
+LD r2,r3,0
+ST r2,r1,#SY_SIZE
+MOVI r2,0
+ADDI r3,r14,-2
+LD r4,r3,0
+CMP r4,r0
+JMP[EQ] @upa_used_noconst
+LA r2,0x80000000
+upa_used_noconst:
+ADDI r3,r14,-7
+LD r4,r3,0
+CMP r4,r0
+JMP[EQ] @upa_used_nomark
+LA r4,0x00400000
+BOOL.14 r2,r2,r4
+upa_used_nomark:
+ST r2,r1,#SY_USED
+MOVI r1,#P_SEMI
+MOVI r2,24
+CALL @p_expect_p
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_typespec: parse declaration specifiers -> r1 = type id, W_SCLASS set
 p_typespec:
 ST r15,r14,0
@@ -10301,6 +10451,13 @@ MOVI r1,#P_RBRACE
 CALL @p_at_p
 CMP r1,r0
 JMP[NE] @pss_final
+CALL @using_decl_ahead
+CMP r1,r0
+JMP[EQ] @pss_not_using
+MOVI r1,1
+CALL @p_using_alias_parse
+JMP @pss_mem_l
+pss_not_using:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -11543,7 +11700,11 @@ CMP r4,r5
 JMP[NE] @sft_next
 MOVI r5,2
 CMP r4,r5
+JMP[EQ] @sft_scope_chk
+MOVI r5,7
+CMP r4,r5
 JMP[NE] @sft_noscope
+sft_scope_chk:
 LD r5,r3,#SY_SCOPE
 LD r6,r0,#W_SCOPEID
 sft_walk:
@@ -15168,6 +15329,8 @@ ncc_s_typeid:
 .str "typeid"
 ncc_s_explicit:
 .str "explicit"
+ncc_s_using:
+.str "using"
 ncc_s_std:
 .str "std"
 ncc_s_type_info:
@@ -37756,6 +37919,13 @@ ADD r14,r14,r13
 LD r1,r0,#W_STMT_DIRECT
 ST r1,r0,#W_DECL_DIRECT
 ST r0,r0,#W_STMT_DIRECT
+CALL @using_decl_ahead
+CMP r1,r0
+JMP[EQ] @pst_not_using
+MOVI r1,0
+CALL @p_using_alias_parse
+JMP @pst_d
+pst_not_using:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -49562,6 +49732,13 @@ JMP[NE] @ptu_type
 CALL @p_static_assert
 JMP @ptu_l
 ptu_type:
+CALL @using_decl_ahead
+CMP r1,r0
+JMP[EQ] @ptu_not_using
+MOVI r1,0
+CALL @p_using_alias_parse
+JMP @ptu_l
+ptu_not_using:
 CALL @p_is_type
 CMP r1,r0
 JMP[NE] @ptu_go

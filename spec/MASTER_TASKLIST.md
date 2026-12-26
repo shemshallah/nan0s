@@ -3384,10 +3384,36 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       clang++/g++ parity and native x86-64; 12 negatives cover !C0058 access
       failures (outside, derived/unrelated, private inheritance), !C0048
       missing aliases, !C005B ambiguous aliases and !C000B const alias/
-      pointer/pointee/member/qualified-const mutation; limits: using aliases,
-      class-scoped function-pointer/function typedefs, nested-class enclosing
-      lookup and aliases in base-specifier lists remain unsupported; gated by
+      pointer/pointee/member/qualified-const mutation; limits: class-scoped
+      function-pointer/function typedefs, nested-class enclosing lookup and
+      aliases in base-specifier lists remain unsupported (using type-alias
+      declarations landed in the next item); gated by
       `ncc_cpp_clstype_gate` (native x86-64 positive + 12 negatives).
+- [x] C++ using type-alias declarations: contextual using_decl_ahead
+      recognizes `using Name = type-id;` at file/block/class scope without
+      consuming input (`using` stays an identifier token matched by text);
+      p_using_alias_parse parses the alias type-id through p_cast_type
+      (scalar/pointer/reference/array/function-pointer/member-pointer/class
+      targets), creates a fresh SK_TYPE symbol at block/global scope or a
+      fresh SK_MEMBER alias (SY_USED_CTYPE 0x00400000, owner SY_NP, access
+      SY_CLS, top-level const bit, type/size) at class scope, and consumes
+      the trailing semicolon; sym_find_tok enforces lexical scope for
+      SK_TYPE so block-local aliases shadow outer/global/class aliases
+      without leaking after their block; p_typespec, functional-cast/cast/
+      sizeof probes, qualified Class::Alias lookup, inheritance/hiding and
+      access/friend checks reuse the typedef/class-alias paths; positive
+      covers global/block/class aliases, scalar/pointer/reference/array/
+      function-pointer/member-pointer/class targets, out-of-line methods/
+      constructors/static data/conversion operators, methods declared before
+      aliases, casts/functional casts/sizeof, inheritance/hiding/shadowing,
+      private/protected/friend access, const propagation, host clang++/g++
+      parity and native x86-64; 12 negatives cover !C0058 access failures,
+      !C0048 missing aliases, !C005B ambiguous aliases and !C000B const
+      alias/pointer/pointee/member/qualified-const mutation; limits:
+      using-declarations/directives/namespaces, alias templates, local-class
+      definitions and class-scoped function typedef declarators remain
+      unsupported; gated by `ncc_cpp_using_gate` (native x86-64 positive +
+      12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

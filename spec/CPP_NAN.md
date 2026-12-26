@@ -2157,9 +2157,37 @@ order for the rest of the P1 C++17 track.
   their class and in derived/unrelated/private-inheritance contexts,
   `!C0048` missing aliases, `!C005B` ambiguous inherited aliases and
   `!C000B` const alias/pointer/pointee/member/qualified-const mutation.
-  Limits: `using` alias declarations, class-scoped function-pointer/function
-  typedef declarators, nested-class enclosing-scope lookup and aliases in
-  base-specifier lists remain unsupported.
+  Limits: `using` type-alias declarations landed in the next slice;
+  class-scoped function-pointer/function typedef declarators, nested-class
+  enclosing-scope lookup and aliases in base-specifier lists remain
+  unsupported.
+
+- **`using` type-alias declarations** (`tools/ncc_cpp_using_gate.sh`):
+  contextual `using Name = type-id;` declarations are recognized at file,
+  block and class scope by `using_decl_ahead` (`using` remains an identifier
+  token matched by text) and parsed by `p_using_alias_parse`.  The alias
+  type-id is parsed through `p_cast_type`, covering scalar, pointer,
+  reference, array, function-pointer, member-function-pointer and class-type
+  aliases; a fresh `SK_TYPE` symbol is created at block/global scope or a
+  fresh `SK_MEMBER` alias symbol (`SY_USED_CTYPE`, owner `SY_NP`, access
+  `SY_CLS`) at class scope, with alias type/size and top-level const
+  propagation through the `SY_USED` const bit.  `sym_find_tok` now enforces
+  block-scope visibility for `SK_TYPE` symbols so nested/local aliases shadow
+  outer/global/class aliases without leaking after their scope exits, and
+  `p_typespec`/functional-cast/cast/`sizeof` resolution automatically uses
+  `using` aliases like typedef aliases (including qualified `Class::Alias`,
+  inheritance/hiding/shadowing and access/friend rules).  Positive coverage
+  includes global/block/class using aliases, scalar/pointer/reference/array/
+  function-pointer/member-pointer/class-type targets, out-of-line methods/
+  constructors/static data/conversion operators, class methods declared
+  before aliases, functional casts/C-style/`static_cast`/`sizeof`,
+  inheritance/alias hiding/global/local shadowing, private/protected/friend
+  access, const propagation, clang++/g++ parity and native x86-64.  Negatives
+  cover `!C0058` access failures, `!C0048` missing aliases, `!C005B` ambiguous
+  inherited aliases and `!C000B` const alias/pointer/pointee/member/qualified-
+  const mutation.  Limits: using-declarations (`using Base::member;`),
+  using-directives/namespaces, alias templates, local-class definitions and
+  class-scoped function typedef declarators remain unsupported.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
