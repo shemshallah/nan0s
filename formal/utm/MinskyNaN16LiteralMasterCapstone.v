@@ -12,8 +12,10 @@ Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralPuts MinskyNaN16LiteralDecode
-  MinskyNaN16LiteralMemory MinskyNaN16LiteralExecN
-  MinskyNaN16LiteralRunSafeN MinskyNaN16LiteralFlatMemory
+  MinskyNaN16LiteralImage MinskyNaN16LiteralMemory
+  MinskyNaN16LiteralExecN MinskyNaN16LiteralRunSafeN
+  MinskyNaN16LiteralFlatMemory MinskyNaN16LiteralBridge
+  MinskyNaN16LiteralStepBridge
   MinskyNaN16LiteralX86Asm MinskyNaN16LiteralX86
   MinskyNaN16LiteralX86Exec MinskyNaN16LiteralX86ExecMem
   MinskyNaN16LiteralX86ExecFull MinskyNaN16LiteralX86ExecControl
