@@ -209,7 +209,7 @@ Proof.
         snd (x64_ref_next_known ins (zk, ck))).
       { rewrite Hzk, Hck in HblockKnown.
         exact (f_equal snd HblockKnown). }
-      eapply IH with (tn := tn) (prog := prog) (bytes := bytes)
+      eapply IH with (prog := prog) (bytes := bytes)
         (st := x64_hwr_step prog bytes st)
         (r := x64_ref_hwr_after bytes st ins r)
         (L := lp_execN tn L ins)
