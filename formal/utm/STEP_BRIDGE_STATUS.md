@@ -2853,6 +2853,12 @@ frame; the canonical VM/address halting form is already unconditional.
   oracle therefore normalizes those fields to real x86-64 bytes.  It
   also records the halted-PC convention, low-memory stack comparison and
   ZF/CF condition-code scope.
+  `MinskyNaN16LiteralX86RefIsaDynamic.v` composes the LP-initialized
+  reference agreement with `x64_ip_dynamic_run_eq_driver`:
+  `x64_ref_hwr_dynamic_agreement` relates the dynamic byte-IP loop,
+  coupled hardware full state, driver state and independent reference
+  run for arbitrary checked programs, and
+  `fixture_dynamic_reference_agreement` instantiates this to the fixture.
 
 ## Fast debug
 

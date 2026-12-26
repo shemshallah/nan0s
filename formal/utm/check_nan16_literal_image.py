@@ -90,6 +90,7 @@ COQ_X86_REFISA_CONTROL = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaControl.v
 COQ_X86_REFISA_HWRLP = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwrLp.v"
 COQ_X86_REFISA_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFixture.v"
 COQ_X86_REFISA_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaCapstone.v"
+COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
 COQ_X86_REFISA_EXTERNAL_VECTORS = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaExternalVectors.v"
 X86_REFISA_EXTERNAL_CHECK = ROOT / "formal/utm/check_x64_ref_isa_external.py"
 X86_REFISA_EXTERNAL_AUDIT = ROOT / "formal/utm/data/x64_ref_isa_external_audit.json"
@@ -2713,6 +2714,21 @@ def main() -> int:
             and len(external_audit.get("raw_encoding_differing_vectors", [])) == 9
             and "raw_encoding_witness" in external_audit
             and "raw_control_encoding_delta" in external_audit
+        ),
+    )
+    try:
+        x86_refisa_dynamic_text = COQ_X86_REFISA_DYNAMIC.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA dynamic-loop file present", False, str(exc))
+        x86_refisa_dynamic_text = ""
+    checker.check(
+        "Coq x86 reference-ISA dynamic-loop declarations",
+        all(
+            marker in x86_refisa_dynamic_text
+            for marker in (
+                "Theorem x64_ref_hwr_dynamic_agreement",
+                "Theorem fixture_dynamic_reference_agreement",
+            )
         ),
     )
     try:
