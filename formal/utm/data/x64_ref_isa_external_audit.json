@@ -1,6 +1,22 @@
 {
-  "code_base": 4194304,
-  "condition_code_scope": "ZF/CF-only predicates cc_e/cc_ne/cc_b/cc_ae/cc_be/cc_a",
+  "code_base": 0,
+  "condition_code_scope": "all eight X64CC values; CF/ZF subset directly and o/no by fixed sequences",
+  "control_encoding": {
+    "call": [
+      "41 BB imm32",
+      "41 FF D3"
+    ],
+    "flags_preserved": true,
+    "jcc_cf_zf": "inverted short branch over the 9-byte absolute jmp body",
+    "jcc_no": "EB 00 short jump to absolute jmp body",
+    "jcc_o": "EB 09 short skip over dead body",
+    "jmp": [
+      "41 BB imm32",
+      "41 FF E3"
+    ],
+    "scratch_register": "r11 (zero-extended r11d; outside modeled guest state)",
+    "strategy": "position-independent absolute target via scratch R11"
+  },
   "halted_pc_convention": "halted snapshot reports the HLT byte offset",
   "instructions_covered": [
     "xi_add_eax_ecx",
@@ -28,18 +44,15 @@
   ],
   "oracle": "independent-python-x86-64-subset",
   "oracle_language": "Python",
-  "raw_control_encoding_delta": {
-    "opcodes": [
-      "E9",
-      "0F 82..87",
-      "E8"
-    ],
-    "project_encoding": "absolute target offset in rel32 field (x64_reloc_block)",
-    "validation_handling": "independent oracle uses correctly normalized RIP-relative bytes; project semantics is validated on the same abstract instruction sequence",
-    "x86_64_encoding": "signed RIP-relative displacement from next instruction"
-  },
-  "raw_control_fields_conformant": false,
-  "raw_encoding_differing_vectors": [
+  "raw_control_fields_conformant": true,
+  "raw_encoding_differing_vectors": [],
+  "raw_encoding_equal_vectors": [
+    "ext_alu_flags",
+    "ext_sub_flags",
+    "ext_shift_flags",
+    "ext_shr_flags",
+    "ext_memory_ops",
+    "ext_add_ecx_imm",
     "ext_jmp",
     "ext_jcc_e_taken",
     "ext_jcc_e_fallthrough",
@@ -51,66 +64,7 @@
     "ext_call_ret",
     "ext_backward_loop"
   ],
-  "raw_encoding_equal_vectors": [
-    "ext_alu_flags",
-    "ext_sub_flags",
-    "ext_shift_flags",
-    "ext_shr_flags",
-    "ext_memory_ops",
-    "ext_add_ecx_imm"
-  ],
-  "raw_encoding_witness": {
-    "normalized_x86_bytes_hex": "b80100000090e905000000b802000000b903000000f4",
-    "project_bytes_hex": "b80100000090e910000000b802000000b903000000f4",
-    "vector": "ext_jmp"
-  },
-  "raw_execution_failure_details": [
-    {
-      "detail": "unsupported/invalid x86 stream at 27: RIP outside code image",
-      "outcome": "fault",
-      "vector": "ext_jmp"
-    },
-    {
-      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
-      "outcome": "fault",
-      "vector": "ext_jcc_e_taken"
-    },
-    {
-      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
-      "outcome": "fault",
-      "vector": "ext_jcc_ne_taken"
-    },
-    {
-      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
-      "outcome": "fault",
-      "vector": "ext_jcc_b_taken"
-    },
-    {
-      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
-      "outcome": "fault",
-      "vector": "ext_jcc_ae_taken"
-    },
-    {
-      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
-      "outcome": "fault",
-      "vector": "ext_jcc_be_taken"
-    },
-    {
-      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
-      "outcome": "fault",
-      "vector": "ext_jcc_a_taken"
-    },
-    {
-      "detail": "unsupported/invalid x86 stream at 21: RIP outside code image",
-      "outcome": "fault",
-      "vector": "ext_call_ret"
-    },
-    {
-      "detail": "unsupported/invalid x86 stream at 30: RIP outside code image",
-      "outcome": "fault",
-      "vector": "ext_backward_loop"
-    }
-  ],
+  "raw_execution_failure_details": [],
   "raw_execution_matching_vectors": [
     "ext_alu_flags",
     "ext_sub_flags",
@@ -118,11 +72,9 @@
     "ext_shr_flags",
     "ext_memory_ops",
     "ext_add_ecx_imm",
-    "ext_jcc_e_fallthrough"
-  ],
-  "raw_execution_nonmatching_vectors": [
     "ext_jmp",
     "ext_jcc_e_taken",
+    "ext_jcc_e_fallthrough",
     "ext_jcc_ne_taken",
     "ext_jcc_b_taken",
     "ext_jcc_ae_taken",
@@ -131,6 +83,7 @@
     "ext_call_ret",
     "ext_backward_loop"
   ],
+  "raw_execution_nonmatching_vectors": [],
   "semantic_result": "pass",
   "stack_model": "reference byte stack compared with the independent low-memory stack at RSP=64, return-slot address 56",
   "vector_count": 16,

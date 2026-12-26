@@ -34,7 +34,8 @@ Lemma x64_encode_call_length :
 Proof.
   intro rel.
   unfold x64_encode.
-  cbn [List.length app].
+  repeat rewrite app_length.
+  cbn [List.length].
   rewrite le32_length.
   reflexivity.
 Qed.
