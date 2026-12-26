@@ -129,7 +129,7 @@ Theorem pwl3_x64_binary_halt :
   X64BinaryHaltRunN 3 (pwl_rows 3) (pwl_start 3).
 Proof.
   apply (pwl_x64_binary_halt_of_check 3 pwl3_kw pwl3_bound).
-  - exact (le_n 1).
+  - lia.
   - reflexivity.
   - ltac:(pose proof pwl3_kw_ge131; lia).
   - exact (x64_lt32_of_lt20 pwl3_kw pwl3_kw_lt20).
