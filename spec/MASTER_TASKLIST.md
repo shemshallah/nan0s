@@ -3179,9 +3179,29 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       pointer, host clang++/g++ parity and native x86-64; 6 negatives cover
       !C000B assignment to const local/global/parameter/member function
       pointers, null assignment and assignment through a const reference;
-      limits: inner pointer-layer cv qualifiers, const typedef aliases and
-      general object-pointer top-level const remain; variadic/noexcept remain;
-      gated by `ncc_cpp_fpconst_gate` (native x86-64 positive + 6 negatives).
+      limits: inner pointer-layer cv qualifiers and const typedef aliases
+      remain; general object-pointer top-level const enforcement landed in a
+      later slice; variadic/noexcept remain; gated by `ncc_cpp_fpconst_gate`
+      (native x86-64 positive + 6 negatives).
+- [x] C++ top-level const object-pointer declaration enforcement:
+      `px_decl_mark` now uses `W_TCONST` left after `p_ptr_suffix` as the
+      declared top-level const for identifiers instead of only leading
+      declaration const/type exclusion, so local/global/parameter pointer
+      objects (`int* const p`, `const int* const p`), const references to
+      pointers (`int* const& r`) and scalar/const-reference declarations get
+      the same `px_const_sym`/`SY_USED` const mark while pointer-to-const
+      objects remain retargetable and inner const pointer layers keep using
+      pointer type sign/deref constness; positive covers local/global/
+      parameter const pointer calls and pointee writes, const pointer
+      references, pointer-to-const retargeting, const pointer-to-const reads,
+      pointer-to-const-pointer deref reads, host clang++/g++ parity and native
+      x86-64; 6 negatives cover !C000B assignment to const local/global/
+      parameter pointers, assignment through a const reference to a pointer,
+      const pointer-to-const reassignment and writing through a const inner
+      pointer layer; limits: struct/class const pointer data members, const
+      pointer typedef aliases and inner cv layers in function-pointer
+      declarators remain; variadic/noexcept remain; gated by
+      `ncc_cpp_ptrconstobj_gate` (native x86-64 positive + 6 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

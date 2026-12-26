@@ -1880,9 +1880,34 @@ order for the rest of the P1 C++17 track.
   to a function pointer, clang++/g++ parity and native x86-64.  Negatives cover
   `!C000B` assignment to const local/global/parameter/member function pointers,
   null assignment and assignment through a const reference.  Limits: inner
-  pointer-layer cv qualifiers (`int (*const *pp)(int)`), preserved top-level
-  const typedef aliases and general object-pointer top-level const
-  (`int* const p`) remain outside this slice; variadic/noexcept distinction
+  pointer-layer cv qualifiers (`int (*const *pp)(int)`) and preserved
+  top-level const typedef aliases remain outside this slice; general
+  object-pointer top-level const enforcement landed in the next slice;
+  variadic/noexcept distinction remains.
+
+- **Top-level const object-pointer declaration enforcement**
+  (`tools/ncc_cpp_ptrconstobj_gate.sh`): `px_decl_mark` now treats the
+  `W_TCONST` qualifier left after `p_ptr_suffix` as the declared top-level
+  const value for identifiers instead of using only leading declaration const
+  and excluding pointer kinds.  Because `p_ptr_suffix` already captures
+  pointee constness per pointer layer and resets `W_TCONST` at each star,
+  local, global and parameter pointer declarations (`int* const p`,
+  `const int* const p`), const references to pointers (`int* const& r`) and
+  scalar/const-reference declarations get the same `px_const_sym`/`SY_USED`
+  const mark, while pointer-to-const objects (`const int* p`) remain
+  retargetable and const pointee assignments still behave as before.  Inner
+  const pointer layers (`int* const* pp`) continue to be represented through
+  the pointer type sign and dereference constness.  Positive coverage includes
+  local/global/parameter const pointer calls and pointee writes, const pointer
+  references, pointer-to-const retargeting, const pointer-to-const reads,
+  pointer-to-const-pointer dereference reads, clang++/g++ parity and native
+  x86-64.  Negatives cover `!C000B` assignment to const local/global/parameter
+  pointers, assignment through a const reference to a pointer, const pointer-
+  to-const reassignment and writing through a const inner pointer layer.
+  Limits: top-level const pointer data members in structs/classes
+  (`struct S { int* const p; }`), const pointer typedef aliases and inner
+  pointer-layer cv qualifiers in function-pointer declarators (`int (*const
+  *pp)(int)`) remain outside this slice; variadic/noexcept distinction
   remains.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**

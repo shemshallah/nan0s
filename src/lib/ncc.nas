@@ -36413,19 +36413,13 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; px_decl_mark: if declaration was const and not pointer, record current identifier
+; px_decl_mark: mark current identifier const when W_TCONST after pointer/
+; reference suffix holds top-level object/referent constness
 px_decl_mark:
 ST r15,r14,0
 ADD r14,r14,r13
-LD r2,r0,#W_DECL_CONST
+LD r2,r0,#W_TCONST
 CMP r2,r0
-JMP[EQ] @pxdm_d
-LD r2,r0,#W_TY_ID
-ST r2,r0,#W_DECL_HASH
-LD r1,r0,#W_DECL_HASH
-CALL @ty_kind
-MOVI r2,#TY_PTR
-CMP r1,r2
 JMP[EQ] @pxdm_d
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
