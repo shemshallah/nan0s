@@ -1819,6 +1819,7 @@
 .equ W_CTQ_SYM      0xF1007  ; qualified typedef symbol scratch
 .equ W_CTQ_CLS      0xF1008  ; class context across out-of-line convop type
 .equ W_CTQ_OLDTHIS  0xF1009  ; saved W_CURTHIS across out-of-line convop type
+.equ W_BASETY_TMP   0xF100A  ; base-specifier alias type preserved across p_adv
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -10123,6 +10124,14 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pss_base_bad
+; qualified class-scoped typedef / using alias Class::Base
+CALL @pts_qual_alias_try
+CMP r1,r0
+JMP[EQ] @pss_base_plain
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_BASETY_TMP
+JMP @pss_base_have_type
+pss_base_plain:
 MOVI r1,#SK_TYPE
 CALL @sym_find_cur
 MOVI r2,0xFFFF
@@ -10132,6 +10141,10 @@ CMP r1,r2
 JMP[EQ] @pss_base_bad
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
+ST r1,r0,#W_BASETY_TMP
+CALL @p_adv
+pss_base_have_type:
+LD r1,r0,#W_BASETY_TMP
 ; append temporary base record [type, access, offset, 0]
 LD r2,r0,#W_BTMP_N
 SHL r3,r2,2
@@ -10150,7 +10163,6 @@ ST r3,r0,#W_BASE_FIRSTACC
 pss_base_notfirst:
 ADD r2,r2,r13
 ST r2,r0,#W_BTMP_N
-CALL @p_adv
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -10562,6 +10574,18 @@ LD r1,r0,#W_SCLASS
 MOVI r2,3
 CMP r1,r2
 JMP[NE] @pss_mem_one
+; class-scoped function-pointer / member-function-pointer typedef
+CALL @p_at_funcptr_decl
+CMP r1,r0
+JMP[EQ] @pss_typedef_plain
+LD r1,r0,#W_STYPE
+MOVI r2,3
+CALL @p_funcptr_decl
+MOVI r1,#P_SEMI
+MOVI r2,24
+CALL @p_expect_p
+JMP @pss_mem_l
+pss_typedef_plain:
 LD r1,r0,#W_TCONST
 ST r1,r0,#W_CTD_CONST
 pss_typedef_one:
@@ -30362,7 +30386,8 @@ LD r15,r14,0
 RET
 
 ; ctor_item_base_index: current token is a mem-initializer name ->
-; r1=direct base index when it names a direct base type followed by
+; r1=direct base index when it names a direct base type (including a
+; qualified class-scoped typedef/using alias Class::Base) followed by
 ; '(' or '{', otherwise -1.
 ctor_item_base_index:
 ST r15,r14,0
@@ -30383,6 +30408,9 @@ MOVI r2,#K_PUNCT
 CMP r1,r2
 JMP[NE] @cib_done
 LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[EQ] @cib_qual
 MOVI r2,#P_LPAREN
 CMP r1,r2
 JMP[EQ] @cib_delim_ok
@@ -30400,6 +30428,34 @@ JMP[EQ] @cib_done
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_CB_BASE
+JMP @cib_resolve
+cib_qual:
+; qualified alias spelling Class::Base(args): resolve non-consuming via
+; pts_qual_alias_try under p_lex_save, then restore token state
+CALL @p_lex_save
+CALL @pts_qual_alias_try
+CMP r1,r0
+JMP[EQ] @cib_q_fail
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cib_q_fail
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @cib_q_ok
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @cib_q_fail
+cib_q_ok:
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_CB_BASE
+CALL @p_lex_restore
+JMP @cib_resolve
+cib_q_fail:
+CALL @p_lex_restore
+JMP @cib_done
+cib_resolve:
 ST r0,r0,#W_CBI_IDX
 cib_loop:
 LD r1,r0,#W_METHODTYPE
@@ -30429,6 +30485,32 @@ LD r1,r0,#W_CBI_RES
 SUB r14,r14,r13
 LD r15,r14,0
 RET
+; ctor_base_name_skip: current token is a base-name identifier in a
+; mem-initializer (or a qualified Class::Base alias); advance to the opening
+; '(' or '{' delimiter, leaving it as the current token.
+ctor_base_name_skip:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cbsn_one
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @cbsn_one
+CALL @p_adv
+CALL @p_adv
+CALL @p_adv
+JMP @cbsn_d
+cbsn_one:
+CALL @p_adv
+cbsn_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ctor_skip_group: current token is '(' '{' or '['; skip through the
 ; matching closing delimiter and advance to the following token.
 ctor_skip_group:
@@ -30538,8 +30620,8 @@ MOVI r3,1
 ST r3,r2,0
 MOVI r1,1
 ST r1,r0,#W_CBI_FOUND
-; skip the base item
-CALL @p_adv
+; skip the base item (simple or qualified alias name)
+CALL @ctor_base_name_skip
 CALL @ctor_skip_group
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -30659,7 +30741,7 @@ ADD r1,r4,r0
 CALL @snap_restore
 LD r1,r0,#W_CBI_BT
 ST r1,r0,#W_CB_BASE
-CALL @p_adv
+CALL @ctor_base_name_skip
 ST r0,r0,#W_CTOR_BRACE
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -30750,7 +30832,7 @@ pcie_l:
 CALL @ctor_item_base_index
 CMPS r1,r0
 JMP[LT] @pcie_member
-CALL @p_adv
+CALL @ctor_base_name_skip
 CALL @ctor_skip_group
 JMP @pcie_next
 pcie_member:
@@ -40376,6 +40458,9 @@ MOVI r1,23
 CALL @p_err
 pfpd_nm:
 LD r1,r0,#W_FPGLOBAL
+MOVI r2,3
+CMP r1,r2
+JMP[EQ] @pfpd_clstypedef
 MOVI r2,2
 CMP r1,r2
 JMP[EQ] @pfpd_typedef
@@ -40391,6 +40476,10 @@ JMP @pfpd_sym
 pfpd_typedef:
 MOVI r1,#SK_TYPE
 CALL @sym_get_cur
+JMP @pfpd_sym
+pfpd_clstypedef:
+MOVI r1,#SK_MEMBER
+CALL @sym_new_cur
 pfpd_sym:
 ST r1,r0,#W_FPSYM
 CALL @p_adv
@@ -40531,9 +40620,23 @@ LD r2,r0,#W_FPTR_TYPE
 ST r2,r1,#SY_TYPE
 LD r2,r0,#W_FPSZ
 ST r2,r1,#SY_SIZE
+LD r2,r0,#W_FPGLOBAL
+MOVI r3,3
+CMP r2,r3
+JMP[NE] @pfpd_not_clsmeta
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
+LD r2,r0,#W_STRUCTID
+ST r2,r1,#SY_NP
+JMP @pfpd_clsmeta_done
+pfpd_not_clsmeta:
 ST r0,r1,#SY_CLS
+pfpd_clsmeta_done:
 LD r1,r0,#W_FPGLOBAL
 MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pfpd_setaux
+MOVI r2,3
 CMP r1,r2
 JMP[EQ] @pfpd_setaux
 CMP r1,r0
@@ -40559,6 +40662,9 @@ LD r1,r0,#W_FPGLOBAL
 MOVI r2,2
 CMP r1,r2
 JMP[EQ] @pfpd_td_mark
+MOVI r2,3
+CMP r1,r2
+JMP[EQ] @pfpd_td_mark
 LD r1,r0,#W_FPSYM
 CALL @sym_entry
 LD r2,r0,#W_TY_BASE
@@ -40572,14 +40678,22 @@ BOOL.14 r2,r2,r3
 ST r2,r1,#SY_USED
 JMP @pfpd_ret
 pfpd_td_mark:
-LD r2,r0,#W_FP_OBJ_CONST
-CMP r2,r0
-JMP[EQ] @pfpd_ret
 LD r1,r0,#W_FPSYM
 CALL @sym_entry
 LD r2,r1,#SY_USED
+LD r3,r0,#W_FPGLOBAL
+MOVI r4,3
+CMP r3,r4
+JMP[NE] @pfpd_td_nomark
+LA r3,0x00400000
+BOOL.14 r2,r2,r3
+pfpd_td_nomark:
+LD r3,r0,#W_FP_OBJ_CONST
+CMP r3,r0
+JMP[EQ] @pfpd_td_store
 LA r3,0x80000000
 BOOL.14 r2,r2,r3
+pfpd_td_store:
 ST r2,r1,#SY_USED
 pfpd_ret:
 LD r1,r0,#W_FPTR_TYPE

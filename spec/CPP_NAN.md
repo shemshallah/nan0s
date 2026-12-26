@@ -2157,10 +2157,10 @@ order for the rest of the P1 C++17 track.
   their class and in derived/unrelated/private-inheritance contexts,
   `!C0048` missing aliases, `!C005B` ambiguous inherited aliases and
   `!C000B` const alias/pointer/pointee/member/qualified-const mutation.
-  Limits: `using` type-alias declarations landed in the next slice;
-  class-scoped function-pointer/function typedef declarators, nested-class
-  enclosing-scope lookup and aliases in base-specifier lists remain
-  unsupported.
+  Limits: `using` type-alias declarations and class-scoped function-pointer/
+  member-pointer typedef declarators plus base-clause aliases landed in later
+  slices; class-scoped non-pointer function typedef declarators and
+  nested-class enclosing-scope lookup remain unsupported.
 
 - **`using` type-alias declarations** (`tools/ncc_cpp_using_gate.sh`):
   contextual `using Name = type-id;` declarations are recognized at file,
@@ -2187,7 +2187,34 @@ order for the rest of the P1 C++17 track.
   inherited aliases and `!C000B` const alias/pointer/pointee/member/qualified-
   const mutation.  Limits: using-declarations (`using Base::member;`),
   using-directives/namespaces, alias templates, local-class definitions and
-  class-scoped function typedef declarators remain unsupported.
+  class-scoped non-pointer function typedef declarators remain unsupported.
+
+- **Class function-pointer typedefs and base-clause aliases**
+  (`tools/ncc_cpp_clsfuncbase_gate.sh`): class bodies route `typedef Ret
+  (*name)(args)` and `typedef Ret (Class::*name)(args)` declarations through
+  `p_funcptr_decl` class-alias mode 3 (`W_FPGLOBAL=3`), creating fresh
+  `SK_MEMBER` alias symbols marked `SY_USED_CTYPE` with owner `SY_NP`, access
+  `SY_CLS`, top-level const and alias type/size while skipping storage
+  allocation; inherited/qualified aliases resolve through
+  `class_type_lookup`.  `pss_base_ty` accepts qualified class-scoped
+  typedef/using aliases (`Class::Base`) via `pts_qual_alias_try`, preserving
+  the base type across token advancement for single/multiple base lists, and
+  constructor mem-initializer scanning/emission (`ctor_item_base_index`,
+  `ctor_base_name_skip`, `ctor_base_init_scan`, `ctor_base_init_emit_all`)
+  recognize simple and qualified alias base spellings with `(`/`{` arguments.
+  Positive coverage includes class-scoped function-pointer and
+  member-function-pointer typedef aliases, inheritance and qualified use,
+  out-of-line methods with function-pointer alias parameters, base clauses
+  via typedef/using/class-scoped aliases, single/multiple bases, constructor
+  initializer lists using alias spellings, base-reference conversions,
+  clang++/g++ parity and native x86-64.  Negatives cover `!C0058` private
+  function-/member-pointer class aliases outside or in derived declarations
+  and private base alias clauses, `!C000B` const function-pointer alias
+  reassignment, `!C0048` missing base aliases and mismatched function-pointer
+  typedef initialization, and `!C005B` ambiguous inherited base aliases.
+  Limits: class-scoped non-pointer function typedef declarators,
+  nested-class enclosing-scope lookup, using-declarations/directives, alias
+  templates and local classes remain unsupported.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

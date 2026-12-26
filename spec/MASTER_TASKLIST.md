@@ -3385,9 +3385,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       failures (outside, derived/unrelated, private inheritance), !C0048
       missing aliases, !C005B ambiguous aliases and !C000B const alias/
       pointer/pointee/member/qualified-const mutation; limits: class-scoped
-      function-pointer/function typedefs, nested-class enclosing lookup and
-      aliases in base-specifier lists remain unsupported (using type-alias
-      declarations landed in the next item); gated by
+      non-pointer function typedef declarators and nested-class enclosing
+      lookup remain unsupported (using type-alias declarations and
+      class-scoped function-pointer/member-pointer typedefs plus base-clause
+      aliases landed in later items); gated by
       `ncc_cpp_clstype_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ using type-alias declarations: contextual using_decl_ahead
       recognizes `using Name = type-id;` at file/block/class scope without
@@ -3411,9 +3412,33 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       !C0048 missing aliases, !C005B ambiguous aliases and !C000B const
       alias/pointer/pointee/member/qualified-const mutation; limits:
       using-declarations/directives/namespaces, alias templates, local-class
-      definitions and class-scoped function typedef declarators remain
-      unsupported; gated by `ncc_cpp_using_gate` (native x86-64 positive +
-      12 negatives).
+      definitions and class-scoped non-pointer function typedef declarators
+      remain unsupported; gated by `ncc_cpp_using_gate` (native x86-64
+      positive + 12 negatives).
+- [x] C++ class function-pointer typedefs and base-clause aliases: class
+      bodies route typedef Ret (*name)(args) and typedef Ret (Class::*name)
+      (args) declarations through p_funcptr_decl mode 3 (W_FPGLOBAL=3),
+      creating fresh SK_MEMBER aliases (SY_USED_CTYPE 0x00400000, owner SY_NP,
+      access SY_CLS, const bit, type/size) without storage; inherited and
+      qualified aliases resolve via class_type_lookup; pss_base_ty accepts
+      qualified class-scoped typedef/using aliases (Class::Base) through
+      pts_qual_alias_try and preserves base type across token advancement for
+      single/multiple base lists; ctor_item_base_index, ctor_base_name_skip,
+      ctor_base_init_scan and ctor_base_init_emit_all recognize simple and
+      qualified alias base spellings with ( or { arguments; positive covers
+      class function-pointer/member-function-pointer typedef aliases,
+      inheritance/qualified use, out-of-line method with function-pointer
+      alias parameter, typedef/using/class aliases in base clauses,
+      single/multiple bases, constructor alias mem-initializers and
+      base-reference conversions, host clang++/g++ parity and native x86-64;
+      9 negatives cover !C0058 private function-/member-pointer aliases
+      outside/in derived declarations and private base alias clauses, !C000B
+      const function-pointer alias reassignment, !C0048 missing base aliases
+      and mismatched function-pointer typedef initialization and !C005B
+      ambiguous inherited base aliases; limits: non-pointer function typedef
+      declarators, nested-class enclosing lookup, using-declarations/
+      directives, alias templates and local classes remain unsupported; gated
+      by `ncc_cpp_clsfuncbase_gate` (native x86-64 positive + 9 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
