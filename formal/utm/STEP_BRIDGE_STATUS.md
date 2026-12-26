@@ -2755,6 +2755,13 @@ frame; the canonical VM/address halting form is already unconditional.
   `fixture_vm_final_state` expose the final VM PC `28`, halted flag,
   register `r1 = 4357`, link register, and state/head/halt control
   cells `2`, `166`, `0`.
+  `MinskyNaN16LiteralArchitectureCapstone.v` adds the
+  checker-parametric universality corollary
+  `nan0s_unified_image_x64_binary_halt_iffN_of_checker` and the single
+  fixture capstone `fixture_architecture_capstone` tying together the
+  canonical VM, literal final state, dynamic byte-IP x86-64 loop,
+  relocated hardware driver, output device, and reference-ISA initial
+  state.
 
 ## Fast debug
 
