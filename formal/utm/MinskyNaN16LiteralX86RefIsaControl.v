@@ -292,11 +292,8 @@ Proof.
   destruct p.
   - (* pEQ *)
     assert (Hready : x64_ref_cc_ready (x64_cc_of_preg pEQ) r).
-    { apply x64_ref_ready_pair_sound with (zk := zk) (ck := ck);
-        try assumption.
-      cbn [x64_cc_of_preg x64_ref_ready_pair
-           x64_ref_lp_shadow_ins_bool] in Hshadow.
-      exact Hshadow. }
+    { exact (x64_ref_ready_pair_sound (x64_cc_of_preg pEQ) r zk ck
+        Hzk Hck Hshadow). }
     assert (Hpre : x64_ref_step_pre
       (xi_jcc (x64_cc_of_preg pEQ)
         (N.of_nat (x64_block_offset prog target))) r).
@@ -311,11 +308,8 @@ Proof.
       eq_refl eq_refl Hpre I eq_refl I).
   - (* pNE *)
     assert (Hready : x64_ref_cc_ready (x64_cc_of_preg pNE) r).
-    { apply x64_ref_ready_pair_sound with (zk := zk) (ck := ck);
-        try assumption.
-      cbn [x64_cc_of_preg x64_ref_ready_pair
-           x64_ref_lp_shadow_ins_bool] in Hshadow.
-      exact Hshadow. }
+    { exact (x64_ref_ready_pair_sound (x64_cc_of_preg pNE) r zk ck
+        Hzk Hck Hshadow). }
     assert (Hpre : x64_ref_step_pre
       (xi_jcc (x64_cc_of_preg pNE)
         (N.of_nat (x64_block_offset prog target))) r).
@@ -330,11 +324,8 @@ Proof.
       eq_refl eq_refl Hpre I eq_refl I).
   - (* pLT *)
     assert (Hready : x64_ref_cc_ready (x64_cc_of_preg pLT) r).
-    { apply x64_ref_ready_pair_sound with (zk := zk) (ck := ck);
-        try assumption.
-      cbn [x64_cc_of_preg x64_ref_ready_pair
-           x64_ref_lp_shadow_ins_bool] in Hshadow.
-      exact Hshadow. }
+    { exact (x64_ref_ready_pair_sound (x64_cc_of_preg pLT) r zk ck
+        Hzk Hck Hshadow). }
     assert (Hpre : x64_ref_step_pre
       (xi_jcc (x64_cc_of_preg pLT)
         (N.of_nat (x64_block_offset prog target))) r).
@@ -349,11 +340,8 @@ Proof.
       eq_refl eq_refl Hpre I eq_refl I).
   - (* pGE *)
     assert (Hready : x64_ref_cc_ready (x64_cc_of_preg pGE) r).
-    { apply x64_ref_ready_pair_sound with (zk := zk) (ck := ck);
-        try assumption.
-      cbn [x64_cc_of_preg x64_ref_ready_pair
-           x64_ref_lp_shadow_ins_bool] in Hshadow.
-      exact Hshadow. }
+    { exact (x64_ref_ready_pair_sound (x64_cc_of_preg pGE) r zk ck
+        Hzk Hck Hshadow). }
     assert (Hpre : x64_ref_step_pre
       (xi_jcc (x64_cc_of_preg pGE)
         (N.of_nat (x64_block_offset prog target))) r).
@@ -368,11 +356,8 @@ Proof.
       eq_refl eq_refl Hpre I eq_refl I).
   - (* pGT *)
     assert (Hready : x64_ref_cc_ready (x64_cc_of_preg pGT) r).
-    { apply x64_ref_ready_pair_sound with (zk := zk) (ck := ck);
-        try assumption.
-      cbn [x64_cc_of_preg x64_ref_ready_pair
-           x64_ref_lp_shadow_ins_bool] in Hshadow.
-      exact Hshadow. }
+    { exact (x64_ref_ready_pair_sound (x64_cc_of_preg pGT) r zk ck
+        Hzk Hck Hshadow). }
     assert (Hpre : x64_ref_step_pre
       (xi_jcc (x64_cc_of_preg pGT)
         (N.of_nat (x64_block_offset prog target))) r).
@@ -387,11 +372,8 @@ Proof.
       eq_refl eq_refl Hpre I eq_refl I).
   - (* pLE *)
     assert (Hready : x64_ref_cc_ready (x64_cc_of_preg pLE) r).
-    { apply x64_ref_ready_pair_sound with (zk := zk) (ck := ck);
-        try assumption.
-      cbn [x64_cc_of_preg x64_ref_ready_pair
-           x64_ref_lp_shadow_ins_bool] in Hshadow.
-      exact Hshadow. }
+    { exact (x64_ref_ready_pair_sound (x64_cc_of_preg pLE) r zk ck
+        Hzk Hck Hshadow). }
     assert (Hpre : x64_ref_step_pre
       (xi_jcc (x64_cc_of_preg pLE)
         (N.of_nat (x64_block_offset prog target))) r).
