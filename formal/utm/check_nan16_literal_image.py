@@ -89,6 +89,8 @@ COQ_X86_REFISA_CONTROL = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaControl.v
 COQ_X86_REFISA_HWRLP = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwrLp.v"
 COQ_X86_REFISA_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFixture.v"
 COQ_X86_REFISA_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaCapstone.v"
+COQ_X86_REFISA_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaInitial.v"
+COQ_X86_REFISA_EMBEDDED = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaEmbedded.v"
 COQ_LITERAL_VM_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralVMProjection.v"
 COQ_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralArchitectureCapstone.v"
 COQ_X64_FAMILY_WRAPPERS = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyWrappers.v"
@@ -2580,6 +2582,39 @@ def main() -> int:
                 "Theorem x64_ref_hwr_run_lp_agreement",
                 "Theorem fixture_ref_hwr_driver_agreement",
                 "Theorem fixture_reference_capstone",
+            )
+        ),
+    )
+    try:
+        x86_refisa_initial_text = COQ_X86_REFISA_INITIAL.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA initial-state file present", False, str(exc))
+        x86_refisa_initial_text = ""
+    checker.check(
+        "Coq x86 reference-ISA initial-state declarations",
+        all(
+            marker in x86_refisa_initial_text
+            for marker in (
+                "Definition x64_hwr_init_of_lp",
+                "Definition x64_ref_init_of_lp",
+                "Lemma x64_hwr_init_of_lp_rel",
+                "Lemma x64_hwr_init_of_lp_ref_rel",
+                "Theorem x64_ref_hwr_run_lp_init_agreement",
+            )
+        ),
+    )
+    try:
+        x86_refisa_embedded_text = COQ_X86_REFISA_EMBEDDED.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA embedded-run file present", False, str(exc))
+        x86_refisa_embedded_text = ""
+    checker.check(
+        "Coq x86 reference-ISA embedded-run declarations",
+        all(
+            marker in x86_refisa_embedded_text
+            for marker in (
+                "Theorem x64_ref_hwr_run_loop_init_agreement",
+                "Theorem x64_ref_hwr_run_loop_halted_certificate",
             )
         ),
     )

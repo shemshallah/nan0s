@@ -2815,6 +2815,17 @@ frame; the canonical VM/address halting form is already unconditional.
   `fixture_reference_capstone`, which combines the reference-ISA layer
   with the dynamic, hardware, output-device and canonical-literal
   layers of the fixture.
+  `MinskyNaN16LiteralX86RefIsaInitial.v` defines the canonical
+  LP-initialized coupled hardware/reference states
+  `x64_hwr_init_of_lp` / `x64_ref_init_of_lp`, proves the initial
+  driver and reference relations, and the generic LP-initialized
+  agreement theorem `x64_ref_hwr_run_lp_init_agreement`.
+  `MinskyNaN16LiteralX86RefIsaEmbedded.v` instantiates this for the
+  arbitrary embedded left-infinite-loop initial state of the
+  universality construction (`x64_ref_hwr_run_loop_init_agreement`) and
+  adds the halted-run certificate
+  `x64_ref_hwr_run_loop_halted_certificate`, exposing final reference
+  RIP/halting, driver equality, output and hardware/reference relation.
 
 ## Fast debug
 
