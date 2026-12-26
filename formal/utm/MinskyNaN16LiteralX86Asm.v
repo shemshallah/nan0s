@@ -9,7 +9,11 @@
     [mov [disp32], eax/ecx], [mov eax, [ecx*4+disp32]],
     [mov [ecx*4+disp32], eax], [add/sub/cmp/and eax, ecx],
     [add ecx, imm32], [shl/shr eax, imm8], [mov eax/ecx, imm32],
-    [jmp/jcc/call rel32], [ret], [hlt] and [nop].
+    position-independent absolute control transfers using scratch R11:
+      [jmp]  = mov r11d, target32 ; jmp r11
+      [call] = mov r11d, target32 ; call r11
+      [jcc]  = inverted short branch over (mov r11d, target32 ; jmp r11)
+    [ret], [hlt] and [nop].
 
     [x64_encode] emits the real opcode bytes and
     [x64_decode_encode] proves that the decoder recovers every
@@ -138,6 +142,36 @@ Lemma cc_of_byte_byte :
   forall cc, cc_of_byte (cc_byte cc) = Some cc.
 Proof. destruct cc; reflexivity. Qed.
 
+(** Short-branch opcode for the complement of a CF/ZF condition code.
+    The six used short-branch codes encode the inverse condition; the
+    overflow-free [cc_o]/[cc_no] cases use dedicated fixed sequences. *)
+Definition cc_inv_short_byte (cc : X64CC) : N :=
+  match cc with
+  | cc_b => 0x73
+  | cc_ae => 0x72
+  | cc_e => 0x75
+  | cc_ne => 0x74
+  | cc_be => 0x77
+  | cc_a => 0x76
+  | cc_o => 0xEB
+  | cc_no => 0xEB
+  end.
+
+Definition cc_of_inv_short_byte (b : N) : option X64CC :=
+  if N.eqb b 0x73 then Some cc_b else
+  if N.eqb b 0x72 then Some cc_ae else
+  if N.eqb b 0x75 then Some cc_e else
+  if N.eqb b 0x74 then Some cc_ne else
+  if N.eqb b 0x77 then Some cc_be else
+  if N.eqb b 0x76 then Some cc_a else
+  None.
+
+Lemma cc_of_inv_short_byte_inv :
+  forall cc,
+    cc <> cc_o -> cc <> cc_no ->
+    cc_of_inv_short_byte (cc_inv_short_byte cc) = Some cc.
+Proof. destruct cc; try reflexivity; contradiction. Qed.
+
 (** ** The instruction subset *)
 
 Inductive X64Instr :=
@@ -208,9 +242,17 @@ Definition x64_encode (i : X64Instr) : list N :=
   | xi_shr_eax v => [0xC1; 0xE8; v]
   | xi_mov_eax_imm v => [0xB8 ] ++ le32 v
   | xi_mov_ecx_imm v => [0xB9 ] ++ le32 v
-  | xi_jmp r => [0xE9 ] ++ le32 r
-  | xi_jcc cc r => [0x0F; cc_byte cc ] ++ le32 r
-  | xi_call r => [0xE8 ] ++ le32 r
+  | xi_jmp r =>
+      [0x41; 0xBB] ++ le32 r ++ [0x41; 0xFF; 0xE3]
+  | xi_jcc cc r =>
+      match cc with
+      | cc_o => [0xEB; 0x09; 0x41; 0xBB] ++ le32 r ++ [0x90; 0x90; 0x90]
+      | cc_no => [0xEB; 0x00; 0x41; 0xBB] ++ le32 r ++ [0x41; 0xFF; 0xE3]
+      | _ => [cc_inv_short_byte cc; 0x09; 0x41; 0xBB] ++ le32 r ++
+             [0x41; 0xFF; 0xE3]
+      end
+  | xi_call r =>
+      [0x41; 0xBB] ++ le32 r ++ [0x41; 0xFF; 0xD3]
   | xi_ret => [0xC3]
   | xi_halt => [0xF4]
   | xi_nop => [0x90]
@@ -284,25 +326,33 @@ Definition x64_decode (bs : list N) : option (X64Instr * list N) :=
           Some (xi_mov_ecx_imm (join4 i0 i1 i2 i3), tl)
       | _ => None
       end
-  | 0xE9 :: rest =>
+  | 0x41 :: 0xBB :: rest =>
       match rest with
-      | r0 :: r1 :: r2 :: r3 :: tl =>
+      | r0 :: r1 :: r2 :: r3 :: 0x41 :: 0xFF :: 0xE3 :: tl =>
           Some (xi_jmp (join4 r0 r1 r2 r3), tl)
+      | r0 :: r1 :: r2 :: r3 :: 0x41 :: 0xFF :: 0xD3 :: tl =>
+          Some (xi_call (join4 r0 r1 r2 r3), tl)
       | _ => None
       end
-  | 0x0F :: b :: rest =>
+  | 0xEB :: 0x09 :: 0x41 :: 0xBB :: rest =>
       match rest with
-      | r0 :: r1 :: r2 :: r3 :: tl =>
-          match cc_of_byte b with
+      | r0 :: r1 :: r2 :: r3 :: 0x90 :: 0x90 :: 0x90 :: tl =>
+          Some (xi_jcc cc_o (join4 r0 r1 r2 r3), tl)
+      | _ => None
+      end
+  | 0xEB :: 0x00 :: 0x41 :: 0xBB :: rest =>
+      match rest with
+      | r0 :: r1 :: r2 :: r3 :: 0x41 :: 0xFF :: 0xE3 :: tl =>
+          Some (xi_jcc cc_no (join4 r0 r1 r2 r3), tl)
+      | _ => None
+      end
+  | b :: 0x09 :: 0x41 :: 0xBB :: rest =>
+      match rest with
+      | r0 :: r1 :: r2 :: r3 :: 0x41 :: 0xFF :: 0xE3 :: tl =>
+          match cc_of_inv_short_byte b with
           | Some cc => Some (xi_jcc cc (join4 r0 r1 r2 r3), tl)
           | None => None
           end
-      | _ => None
-      end
-  | 0xE8 :: rest =>
-      match rest with
-      | r0 :: r1 :: r2 :: r3 :: tl =>
-          Some (xi_call (join4 r0 r1 r2 r3), tl)
       | _ => None
       end
   | 0xC3 :: tl => Some (xi_ret, tl)
@@ -349,9 +399,10 @@ Proof.
     rewrite join4_le32_id by exact Hwf. reflexivity.
   - (* xi_jmp *) cbn -[join4].
     rewrite join4_le32_id by exact Hwf. reflexivity.
-  - (* xi_jcc *) cbn -[join4].
-    rewrite cc_of_byte_byte.
-    rewrite join4_le32_id by exact Hwf. reflexivity.
+  - (* xi_jcc *)
+    destruct cc; cbn -[join4 cc_inv_short_byte cc_of_inv_short_byte];
+      try rewrite join4_le32_id by exact Hwf;
+      try reflexivity.
   - (* xi_call *) cbn -[join4].
     rewrite join4_le32_id by exact Hwf. reflexivity.
   - (* xi_ret *) cbn -[join4]. reflexivity.
@@ -523,7 +574,8 @@ Example example_x64_bytes :
   [0xC7; 0x04; 0x25; 0x34; 0x00; 0x05; 0x00;
    0x01; 0x00; 0x00; 0x00;
    0x01; 0xC8;
-   0x0F; 0x85; 0x20; 0x00; 0x00; 0x00;
+   0x74; 0x09; 0x41; 0xBB; 0x20; 0x00; 0x00; 0x00;
+   0x41; 0xFF; 0xE3;
    0xC3; 0xF4].
 Proof. reflexivity. Qed.
 
@@ -532,16 +584,19 @@ Example x64_decode_example :
     [0xC7; 0x04; 0x25; 0x34; 0x00; 0x05; 0x00;
      0x01; 0x00; 0x00; 0x00;
      0x01; 0xC8;
-     0x0F; 0x85; 0x20; 0x00; 0x00; 0x00;
+     0x74; 0x09; 0x41; 0xBB; 0x20; 0x00; 0x00; 0x00;
+     0x41; 0xFF; 0xE3;
      0xC3; 0xF4] =
   Some (xi_mov_mi 0x50034 1,
         [0x01; 0xC8;
-         0x0F; 0x85; 0x20; 0x00; 0x00; 0x00;
+         0x74; 0x09; 0x41; 0xBB; 0x20; 0x00; 0x00; 0x00;
+         0x41; 0xFF; 0xE3;
          0xC3; 0xF4]).
 Proof. reflexivity. Qed.
 
 Print Assumptions le32_byte_lt.
 Print Assumptions unpack_le32_pack.
 Print Assumptions cc_of_byte_byte.
+Print Assumptions cc_of_inv_short_byte_inv.
 Print Assumptions x64_decode_encode.
 

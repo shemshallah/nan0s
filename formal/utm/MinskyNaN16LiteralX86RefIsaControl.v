@@ -30,7 +30,7 @@ Lemma two32_lt_two64 : (2 ^ 32 < 2 ^ 64)%N.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma x64_encode_call_length :
-  forall rel, List.length (x64_encode (xi_call rel)) = 5.
+  forall rel, List.length (x64_encode (xi_call rel)) = 9.
 Proof.
   intro rel.
   unfold x64_encode.
@@ -495,7 +495,7 @@ Proof.
     destruct Hsr as [Hbounds _ _].
     rewrite Hstack, map_length, Hlimit in Hbounds.
     lia. }
-  assert (HcallLen : List.length (x64_encode (xi_call rel)) = 5).
+  assert (HcallLen : List.length (x64_encode (xi_call rel)) = 9).
   { apply x64_encode_call_length. }
   assert (Hbb : x64_block_bytes (pCALL target) =
     x64_encode (xi_call (N.of_nat target))).
