@@ -2261,7 +2261,7 @@ def main() -> int:
                 "Definition x64_step_extra_check_exact",
                 "Lemma x64_step_extra_check_exact_sound",
                 "Lemma x64_step_extra_check_exact_complete",
-                "Definition x64_run_extra_halted_check_exact",
+                "Fixpoint x64_run_extra_halted_check_exact",
                 "Lemma x64_run_extra_halted_check_exact_sound",
                 "Lemma x64_run_extra_halted_check_exact_complete",
                 "Theorem x64_binary_halt_of_exact_check",
