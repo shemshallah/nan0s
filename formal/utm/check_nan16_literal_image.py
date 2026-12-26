@@ -96,6 +96,7 @@ COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
 COQ_X86_REFISA_EXTERNAL_VECTORS = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaExternalVectors.v"
+COQ_X86_REFISA_CONDITION_AUDIT = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaConditionAudit.v"
 X86_REFISA_EXTERNAL_CHECK = ROOT / "formal/utm/check_x64_ref_isa_external.py"
 X86_REFISA_EXTERNAL_AUDIT = ROOT / "formal/utm/data/x64_ref_isa_external_audit.json"
 COQ_X86_REFISA_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaInitial.v"
@@ -2829,6 +2830,22 @@ def main() -> int:
                 "List.length fixture_x64 = 1647%nat",
                 "x64_block_offset fixture_prog_full 28 = 467",
                 "List.length (lp_out_chars pass_string) = 22%nat",
+            )
+        ),
+    )
+    try:
+        x86_refisa_condition_audit_text = COQ_X86_REFISA_CONDITION_AUDIT.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA condition audit file present", False, str(exc))
+        x86_refisa_condition_audit_text = ""
+    checker.check(
+        "Coq x86 reference-ISA condition audit declarations",
+        all(
+            marker in x86_refisa_condition_audit_text
+            for marker in (
+                "Definition x64_std_x86_cc",
+                "Lemma x64_ref_cc_holds_std_of_admissible",
+                "Theorem x64_ref_cc_holds_matches_independent_x86",
             )
         ),
     )
