@@ -12,7 +12,7 @@
 From Coq Require Import List Arith Bool Lia NArith ZArith.
 Import ListNotations.
 
-From NaNLM Require Import MinskyNaN16LiteralX86Asm
+From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralX86Asm
   MinskyNaN16LiteralX86ByteControl MinskyNaN16LiteralX86RefIsaData
   MinskyNaN16LiteralX86RefIsa MinskyNaN16LiteralX86RelocProgram.
 
