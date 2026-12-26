@@ -58,7 +58,7 @@ Proof.
   intros p zf cf H1 H2 Hok.
   rewrite <- (x64_ref_cc_holds_std_of_admissible
     (x64_cc_of_preg p) zf cf Hok).
-  rewrite <- x64_ref_cc_holds_eq.
+  rewrite x64_ref_cc_holds_eq.
   apply x64_cc_holds_of_preg; assumption.
 Qed.
 
@@ -71,7 +71,7 @@ Proof.
   intros p zf cf Hok.
   rewrite <- (x64_ref_cc_holds_std_of_admissible
     (x64_cc_not_of_preg p) zf cf Hok).
-  rewrite <- x64_ref_cc_holds_eq.
+  rewrite x64_ref_cc_holds_eq.
   apply x64_cc_not_holds_of_preg; exact Hok.
 Qed.
 
