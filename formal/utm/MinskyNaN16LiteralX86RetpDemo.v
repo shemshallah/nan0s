@@ -21,14 +21,14 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
 Open Scope nat_scope.
 
 Definition hw_retp_hw_tail : list X64Instr :=
-  [xi_call 18%N;
+  [xi_call 22%N;
    xi_halt;
    xi_halt;
    xi_mov_mi (x64_slot 2) 0%N;
    xi_mov_eax_m (x64_slot 1);
    xi_mov_ecx_m (x64_slot 0);
    xi_cmp_eax_ecx;
-   xi_jcc cc_ne 52%N;
+   xi_jcc cc_ne 61%N;
    xi_ret;
    xi_mov_mi (x64_slot 2) 1%N;
    xi_ret].
@@ -96,7 +96,7 @@ Proof. vm_compute. repeat split; reflexivity. Qed.
 
 Lemma hw_retp_ft_hw_spec :
   hw_halted hw_retp_ft_hw_final = true /\
-  hw_ip hw_retp_ft_hw_final = 16 /\
+  hw_ip hw_retp_ft_hw_final = 20 /\
   hw_stack hw_retp_ft_hw_final = [] /\
   z_mem (hw_exec hw_retp_ft_hw_final) (x64_slot 2) = 1%N /\
   z_eax (hw_exec hw_retp_ft_hw_final) = 5%N /\
@@ -107,7 +107,7 @@ Proof. vm_compute. repeat split; reflexivity. Qed.
 Theorem hw_retp_ft_agreement :
   f_halted hw_retp_ft_driver_final = hw_halted hw_retp_ft_hw_final /\
   f_pc hw_retp_ft_driver_final = 2 /\
-  hw_ip hw_retp_ft_hw_final = 16 /\
+  hw_ip hw_retp_ft_hw_final = 20 /\
   hw_stack hw_retp_ft_hw_final = [] /\
   z_mem (f_exec hw_retp_ft_driver_final) (x64_slot 2) =
     z_mem (hw_exec hw_retp_ft_hw_final) (x64_slot 2) /\
@@ -130,7 +130,7 @@ Proof. vm_compute. repeat split; reflexivity. Qed.
 
 Lemma hw_retp_tk_hw_spec :
   hw_halted hw_retp_tk_hw_final = true /\
-  hw_ip hw_retp_tk_hw_final = 16 /\
+  hw_ip hw_retp_tk_hw_final = 20 /\
   hw_stack hw_retp_tk_hw_final = [] /\
   z_mem (hw_exec hw_retp_tk_hw_final) (x64_slot 2) = 0%N /\
   z_eax (hw_exec hw_retp_tk_hw_final) = 0%N /\
@@ -141,7 +141,7 @@ Proof. vm_compute. repeat split; reflexivity. Qed.
 Theorem hw_retp_tk_agreement :
   f_halted hw_retp_tk_driver_final = hw_halted hw_retp_tk_hw_final /\
   f_pc hw_retp_tk_driver_final = 2 /\
-  hw_ip hw_retp_tk_hw_final = 16 /\
+  hw_ip hw_retp_tk_hw_final = 20 /\
   hw_stack hw_retp_tk_hw_final = [] /\
   z_mem (f_exec hw_retp_tk_driver_final) (x64_slot 2) =
     z_mem (hw_exec hw_retp_tk_hw_final) (x64_slot 2) /\

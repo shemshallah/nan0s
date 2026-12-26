@@ -44,7 +44,7 @@ Definition hw_reloc_hw_final : X64HwState :=
 Theorem hw_reloc_agreement :
   f_halted hw_reloc_driver_final = hw_halted hw_reloc_hw_final /\
   f_pc hw_reloc_driver_final = 5 /\
-  hw_ip hw_reloc_hw_final = 67 /\
+  hw_ip hw_reloc_hw_final = 72 /\
   z_eax (f_exec hw_reloc_driver_final) =
     z_eax (hw_exec hw_reloc_hw_final) /\
   z_ecx (f_exec hw_reloc_driver_final) =

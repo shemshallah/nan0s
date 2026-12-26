@@ -29,7 +29,7 @@ Definition hw_call_guest_prog : list InstrP :=
 
 Definition hw_call_hw_prog : list X64Instr :=
   [xi_mov_mi (x64_slot 1) 5%N;
-   xi_call 18%N;
+   xi_call 22%N;
    xi_halt;
    xi_halt;
    xi_mov_mi (x64_slot 2) 7%N;
@@ -63,7 +63,7 @@ Qed.
 
 Lemma hw_call_hw_spec :
   hw_halted hw_call_hw_final = true /\
-  hw_ip hw_call_hw_final = 16 /\
+  hw_ip hw_call_hw_final = 20 /\
   hw_stack hw_call_hw_final = [] /\
   z_mem (hw_exec hw_call_hw_final) (x64_slot 2) = 7%N /\
   z_eax (hw_exec hw_call_hw_final) = 0%N /\
@@ -76,7 +76,7 @@ Qed.
 Theorem hw_call_agreement :
   f_halted hw_call_driver_final = hw_halted hw_call_hw_final /\
   f_pc hw_call_driver_final = 2 /\
-  hw_ip hw_call_hw_final = 16 /\
+  hw_ip hw_call_hw_final = 20 /\
   hw_stack hw_call_hw_final = [] /\
   z_mem (f_exec hw_call_driver_final) (x64_slot 2) =
     z_mem (hw_exec hw_call_hw_final) (x64_slot 2) /\
