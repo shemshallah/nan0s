@@ -2128,6 +2128,39 @@ order for the rest of the P1 C++17 track.
   handling in `operator->`, postfix operators and member-function-pointer
   calls with by-value class operands remains limited.
 
+- **Class-scoped typedef aliases** (`tools/ncc_cpp_clstype_gate.sh`):
+  `struct`/`class`/`union` bodies accept `typedef` declarations (scalar,
+  pointer, const-qualified, array, comma-list and class-type aliases) and
+  create fresh `SK_MEMBER` alias symbols marked with `SY_USED_CTYPE`
+  (`0x00400000`) in `SY_USED`, owner class type in `SY_NP`, access in
+  `SY_CLS`, top-level const in the `SY_USED` const bit, and alias
+  type/size in `SY_TYPE`/`SY_SIZE`.  `class_type_lookup`/`ctype_search_rec`
+  search direct aliases then the base graph; direct aliases hide base
+  aliases, ambiguous inherited aliases report `!C005B` (`91`), and
+  `effective_member_access` plus friend/derived rules report inaccessible
+  aliases as `!C0058` (`88`).  `p_typespec` resolves block-scope typedefs,
+  then class-scoped aliases (`W_CURTHIS` in methods or `W_STRUCTID` in class
+  bodies), then file-scope types; `p_is_type`/`p_type_start_probe` and
+  `p_qual_type_ahead` recognize qualified `Class::Type` and class-scope
+  aliases without consuming input.  `p_method_define` exposes the method
+  class while parsing parameter types, out-of-line conversion operators
+  parse their return type in class scope, and qualified/unqualified
+  functional casts (`Class::Type(...)`, `Type(...)`), C-style/`static_cast`
+  casts, `sizeof` and `typeid` probes resolve alias types.  Positive
+  coverage includes class-body data/return/parameter/array/pointer aliases,
+  inline and out-of-line methods, constructors, static data members,
+  conversion operators, class-type aliases and functional casts, qualified
+  and unqualified aliases in locals/globals/typedefs, casts/`sizeof`,
+  inherited/derived aliases, alias hiding, global/local shadowing,
+  private/protected/friend access, const propagation, clang++/g++ parity and
+  native x86-64.  Negatives cover `!C0058` private/protected aliases outside
+  their class and in derived/unrelated/private-inheritance contexts,
+  `!C0048` missing aliases, `!C005B` ambiguous inherited aliases and
+  `!C000B` const alias/pointer/pointee/member/qualified-const mutation.
+  Limits: `using` alias declarations, class-scoped function-pointer/function
+  typedef declarators, nested-class enclosing-scope lookup and aliases in
+  base-specifier lists remain unsupported.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

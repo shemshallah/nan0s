@@ -1807,6 +1807,18 @@
 .equ W_TF_ODIA      0xF0FFD  ; saved W_DI_ACTIVE across temp implicit dtors
 .equ W_TF_ODIM      0xF0FFE  ; saved W_DI_MODE across temp implicit dtors
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
+; class-scoped typedefs (SK_MEMBER entries marked in SY_USED, owner in SY_NP)
+.equ SY_USED_CTYPE  0x00400000 ; SK_MEMBER symbol is a class-scoped typedef
+.equ W_CTX_CLS      0xF1000  ; current class context for class-scoped types
+.equ W_CTX_OLD      0xF1001  ; saved W_CURTHIS across friend check
+.equ W_CTX_TMP      0xF1002  ; class scope probe scratch result
+.equ W_CTS_COUNT    0xF1003  ; class typedef recursive search match count
+.equ W_CTS_SYM      0xF1004  ; class typedef recursive search matched symbol
+.equ W_CTD_CONST    0xF1005  ; saved base const for class typedef declarators
+.equ W_CTQ_TY       0xF1006  ; qualifier class type during class-scoped lookup
+.equ W_CTQ_SYM      0xF1007  ; qualified typedef symbol scratch
+.equ W_CTQ_CLS      0xF1008  ; class context across out-of-line convop type
+.equ W_CTQ_OLDTHIS  0xF1009  ; saved W_CURTHIS across out-of-line convop type
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -1818,6 +1830,8 @@
 .equ NCC_DEFINITMAX 128
 .equ NCC_DI_SAVE    2121000  ; outer parser snapshot across default-init replay
 .equ NCC_CTORSNAP   2150000  ; 16 nested constructor-call snapshots x 160 words
+.equ NCC_QC_SAVE    2200000  ; parser snapshot for qualified class-type lookahead
+.equ NCC_PP_SAVE    2200200  ; parser snapshot for cast/sizeof type probes
 .equ W_LP_NEWSYM   0xF0BE0  ; prototype linker new symbol index
 .equ W_LP_NEWENT   0xF0BE1  ; prototype linker new symbol entry address
 .equ W_LP_IDX      0xF0BE2  ; prototype linker scan index
@@ -8425,14 +8439,97 @@ JMP[NE] @pit_norm
 LA r2,@ncc_s_std
 CALL @tok_is_str
 CMP r1,r0
-JMP[EQ] @pit_norm
+JMP[EQ] @pit_ident_check
 CALL @std_type_info_ahead
 CMP r1,r0
-JMP[NE] @pit_d
+JMP[NE] @pit_yes
+pit_ident_check:
+; qualified class-scoped typedef Class::Type
+CALL @class_qual_type_probe
+CMP r1,r0
+JMP[NE] @pit_yes
 pit_norm:
 LA r1,#W_TKA
 CALL @p_tok_is_type
+CMP r1,r0
+JMP[NE] @pit_yes
+; unqualified class-scoped typedef in a class body or method body
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pit_no
+CALL @ctx_class_get
+CMP r1,r0
+JMP[EQ] @pit_no
+CALL @class_type_find_raw
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pit_yes
+pit_no:
+MOVI r1,0
+JMP @pit_d
+pit_yes:
+MOVI r1,1
 pit_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_qual_type_ahead: current token IDENT; r1=1 when it starts `std::type_info`
+; or a class-qualified typedef Class::Type.  Non-consuming.
+p_qual_type_ahead:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pqta_no
+LA r2,@ncc_s_std
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pqta_notstd
+CALL @std_type_info_ahead
+CMP r1,r0
+JMP[NE] @pqta_yes
+pqta_notstd:
+CALL @class_qual_type_probe
+JMP @pqta_d
+pqta_no:
+MOVI r1,0
+JMP @pqta_d
+pqta_yes:
+MOVI r1,1
+pqta_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_type_start_probe: non-consuming test whether the current token starts a
+; type-id, treating an IDENT followed by '::' as a type only when it is a
+; qualified typedef alias (so C::member expressions stay expressions).
+p_type_start_probe:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @ptsp_full
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ptsp_full
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @ptsp_full
+CALL @p_qual_type_ahead
+JMP @ptsp_d
+ptsp_full:
+CALL @p_is_type
+ptsp_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -8560,6 +8657,569 @@ MOVI r1,0
 RET
 kit_y:
 MOVI r1,1
+RET
+
+; ---- class-scoped typedef lookup helpers --------------------------------
+; ctx_class_get: r1 = current class context for class-scoped type lookup:
+; W_CURTHIS in method bodies, W_STRUCTID while parsing a class body, else 0.
+ctx_class_get:
+LD r1,r0,#W_CURTHIS
+CMP r1,r0
+JMP[NE] @ctxcg_d
+LD r1,r0,#W_STRUCTID
+ctxcg_d:
+RET
+
+; sym_find_type_nonglobal: current token IDENT -> r1 = nearest SK_TYPE symbol
+; in the current block-scope chain excluding file scope (0), or -1.
+sym_find_type_nonglobal:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r14,0
+ADD r14,r14,r13
+sftn_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMPS r1,r0
+JMP[LT] @sftn_none
+SHL r2,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r2,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_TYPE
+CMP r4,r5
+JMP[NE] @sftn_next
+LD r5,r3,#SY_SCOPE
+CMP r5,r0
+JMP[EQ] @sftn_next
+LD r6,r0,#W_SCOPEID
+sftn_walk:
+CMP r5,r6
+JMP[EQ] @sftn_scopeok
+CMP r6,r0
+JMP[EQ] @sftn_next
+LA r7,#W_SCOPEPAR
+ADD r7,r7,r6
+LD r6,r7,0
+JMP @sftn_walk
+sftn_scopeok:
+LD r5,r0,#W_TKA+2
+LD r4,r3,#SY_HASH
+CMP r4,r5
+JMP[NE] @sftn_next
+LD r5,r0,#W_TKA+3
+LD r4,r3,#SY_LEN
+CMP r4,r5
+JMP[NE] @sftn_next
+ADD r1,r3,r0
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+3
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @sftn_next
+ADDI r3,r14,-1
+LD r1,r3,0
+JMP @sftn_d
+sftn_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r1,r1,r13
+ST r1,r3,0
+JMP @sftn_l
+sftn_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+sftn_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ctype_find_direct: r1=class type -> r1=newest class-scoped typedef symbol
+; directly owned by that class matching the current token name, or -1.
+ctype_find_direct:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ctfd_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMPS r1,r0
+JMP[LT] @ctfd_none
+SHL r2,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r2,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_MEMBER
+CMP r4,r5
+JMP[NE] @ctfd_next
+LD r4,r3,#SY_USED
+LA r5,0x00400000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+JMP[EQ] @ctfd_next
+ADDI r2,r14,-2
+LD r4,r2,0
+LD r5,r3,#SY_NP
+CMP r5,r4
+JMP[NE] @ctfd_next
+LD r5,r0,#W_TKA+2
+LD r4,r3,#SY_HASH
+CMP r4,r5
+JMP[NE] @ctfd_next
+LD r5,r0,#W_TKA+3
+LD r4,r3,#SY_LEN
+CMP r4,r5
+JMP[NE] @ctfd_next
+ADD r1,r3,r0
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+3
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @ctfd_next
+ADDI r3,r14,-1
+LD r1,r3,0
+JMP @ctfd_d
+ctfd_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r1,r1,r13
+ST r1,r3,0
+JMP @ctfd_l
+ctfd_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ctfd_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ctype_search_rec: r1=class type.  Recursively searches direct typedef
+; aliases over the base graph; direct aliases hide base aliases.  Accumulates
+; matches in W_CTS_COUNT and keeps the first symbol in W_CTS_SYM.
+ctype_search_rec:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ctype_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @ctsr_bases
+LD r2,r0,#W_CTS_COUNT
+CMP r2,r0
+JMP[NE] @ctsr_inc
+ST r1,r0,#W_CTS_SYM
+ctsr_inc:
+ADD r2,r2,r13
+ST r2,r0,#W_CTS_COUNT
+JMP @ctsr_d
+ctsr_bases:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @base_count
+ADDI r3,r14,-2
+ST r1,r3,0
+ctsr_base_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CMP r1,r2
+JMP[GE] @ctsr_d
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @ctsr_d
+LD r1,r1,0
+CALL @ctype_search_rec
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @ctsr_base_l
+ctsr_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_type_find_raw: r1=class type -> r1=matched alias symbol or -1.
+; No access or ambiguity diagnostics (used by non-consuming probes).
+class_type_find_raw:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @ctfr_kind_ok
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @ctfr_kind_ok
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+JMP @ctfr_d
+ctfr_kind_ok:
+ST r0,r0,#W_CTS_COUNT
+ST r0,r0,#W_CTS_SYM
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ctype_search_rec
+LD r1,r0,#W_CTS_COUNT
+CMP r1,r0
+JMP[EQ] @ctfr_none
+LD r1,r0,#W_CTS_SYM
+JMP @ctfr_d
+ctfr_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ctfr_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ctype_access_check: r1=symbol index, r2=search class type.
+; Applies effective base access and rejects inaccessible aliases (!C0058).
+ctype_access_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @sym_entry
+LD r3,r1,#SY_CLS
+LD r2,r1,#SY_NP
+ADDI r4,r14,-1
+LD r1,r4,0
+CALL @effective_member_access
+ST r1,r0,#W_EA_PACK
+SHR r2,r1,24
+CMP r2,r0
+JMP[EQ] @ctac_ok
+ST r2,r0,#W_EA_LVL
+LA r3,0xFFFFFF
+BOOL.8 r1,r1,r3
+ST r1,r0,#W_EA_OWN
+CALL @ctx_class_get
+ST r1,r0,#W_CTX_CLS
+LD r2,r0,#W_EA_OWN
+CMP r1,r2
+JMP[EQ] @ctac_ok
+LD r1,r0,#W_CURTHIS
+ST r1,r0,#W_CTX_OLD
+LD r1,r0,#W_CTX_CLS
+ST r1,r0,#W_CURTHIS
+LD r1,r0,#W_EA_OWN
+CALL @friend_allowed
+ST r1,r0,#W_CTX_TMP
+LD r1,r0,#W_CTX_OLD
+ST r1,r0,#W_CURTHIS
+LD r1,r0,#W_CTX_TMP
+CMP r1,r0
+JMP[NE] @ctac_ok
+LD r1,r0,#W_EA_LVL
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @ctac_bad
+LD r1,r0,#W_CTX_CLS
+LD r2,r0,#W_EA_OWN
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @ctac_ok
+ctac_bad:
+MOVI r1,88
+CALL @p_err
+ctac_ok:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_type_lookup: r1=class type -> r1=alias symbol, or -1 when missing;
+; reports ambiguous inherited aliases (!C005B) and access errors (!C0058).
+class_type_lookup:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @ctlk_kind_ok
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @ctlk_kind_ok
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+JMP @ctlk_d
+ctlk_kind_ok:
+ST r0,r0,#W_CTS_COUNT
+ST r0,r0,#W_CTS_SYM
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ctype_search_rec
+LD r1,r0,#W_CTS_COUNT
+CMP r1,r0
+JMP[NE] @ctlk_have
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+JMP @ctlk_d
+ctlk_have:
+MOVI r2,1
+CMP r1,r2
+JMP[LE] @ctlk_one
+MOVI r1,91
+CALL @p_err
+ctlk_one:
+LD r1,r0,#W_CTS_SYM
+ST r1,r0,#W_CTQ_SYM
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ctype_access_check
+LD r1,r0,#W_CTQ_SYM
+ctlk_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_tag_match_rhs: r1=class type; current token = IDENT -> r1=1 when
+; the token matches the tag-name SK_TYPE symbol for that class type.
+class_tag_match_rhs:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r14,0
+ADD r14,r14,r13
+; frame: r15 at -3, class type at -2, index at -1
+ctmr_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMPS r1,r0
+JMP[LT] @ctmr_no
+SHL r2,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r2,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_TYPE
+CMP r4,r5
+JMP[NE] @ctmr_next
+LD r4,r3,#SY_TYPE
+ADDI r2,r14,-2
+LD r5,r2,0
+CMP r4,r5
+JMP[NE] @ctmr_next
+LD r5,r0,#W_TKA+2
+LD r4,r3,#SY_HASH
+CMP r4,r5
+JMP[NE] @ctmr_next
+LD r5,r0,#W_TKA+3
+LD r4,r3,#SY_LEN
+CMP r4,r5
+JMP[NE] @ctmr_next
+ADD r1,r3,r0
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+3
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @ctmr_next
+ADDI r3,r14,-1
+MOVI r1,1
+ST r1,r3,0
+JMP @ctmr_d
+ctmr_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r1,r1,r13
+ST r1,r3,0
+JMP @ctmr_l
+ctmr_no:
+ADDI r3,r14,-1
+ST r0,r3,0
+ctmr_d:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_qual_type_probe: current token must be IDENT; tests Class :: Type
+; where Type is a class-scoped typedef.  Non-consuming; r1=1 on match.
+class_qual_type_probe:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @cqtp_done
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cqtp_done
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_CTQ_TY
+LA r1,#NCC_QC_SAVE
+CALL @snap_save
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cqtp_restore
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @cqtp_restore
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @cqtp_restore
+LD r1,r0,#W_CTQ_TY
+CALL @class_type_find_raw
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cqtp_restore
+ADDI r3,r14,-1
+MOVI r1,1
+ST r1,r3,0
+cqtp_restore:
+LA r1,#NCC_QC_SAVE
+CALL @snap_restore
+cqtp_done:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r14,r14,-1
+ADDI r14,r14,-1
+LD r15,r14,0
+RET
+
+; pts_qual_alias_try: current token IDENT; parse Class :: Type where Type is
+; a class-scoped typedef alias.  On success consumes all three tokens, sets
+; W_TY_ID/W_TCONST and returns r1=1; returns r1=0 without consuming on a
+; non-qualified/non-type pattern.  Missing member aliases report !C0048.
+pts_qual_alias_try:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @ptsq_no
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @ptsq_no
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_CTQ_TY
+LA r1,#NCC_QC_SAVE
+CALL @snap_save
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ptsq_fail
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @ptsq_fail
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @ptsq_fail
+LD r1,r0,#W_CTQ_TY
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @ptsq_found
+; not a member typedef: permit out-of-line constructor/conversion-operator
+; declarations `C::C(...)` and `C::operator...` to fall back to bare C
+LA r2,@ncc_s_operator
+CALL @tok_is_str
+CMP r1,r0
+JMP[NE] @ptsq_fail
+LD r1,r0,#W_CTQ_TY
+CALL @class_tag_match_rhs
+CMP r1,r0
+JMP[NE] @ptsq_fail
+MOVI r1,72
+CALL @p_err
+ptsq_found:
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @ptsq_noconst
+MOVI r2,1
+ST r2,r0,#W_TCONST
+ptsq_noconst:
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_TY_ID
+CALL @p_adv
+MOVI r1,1
+JMP @ptsq_d
+ptsq_fail:
+LA r1,#NCC_QC_SAVE
+CALL @snap_restore
+ptsq_no:
+MOVI r1,0
+ptsq_d:
+SUB r14,r14,r13
+LD r15,r14,0
 RET
 
 ; p_typespec: parse declaration specifiers -> r1 = type id, W_SCLASS set
@@ -8864,10 +9524,36 @@ pts_ident_norm:
 LD r1,r0,#W_TSEEN
 CMP r1,r0
 JMP[NE] @pts_choose
+; qualified class-scoped typedef alias Class::Type
+CALL @pts_qual_alias_try
+CMP r1,r0
+JMP[EQ] @pts_ident_unqual
+LD r1,r0,#W_TY_ID
+JMP @pts_ret
+pts_ident_unqual:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pts_choose
+; block-scope typedefs/local type aliases shadow class and file scope
+MOVI r1,#SK_TYPE
+CALL @sym_find_type_nonglobal
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pts_found_sym
+; class-scoped typedefs (including inherited aliases) shadow file scope
+CALL @ctx_class_get
+CMP r1,r0
+JMP[EQ] @pts_global_sym
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pts_found_sym
+pts_global_sym:
 MOVI r1,#SK_TYPE
 CALL @sym_find_cur
 MOVI r2,0xFFFF
@@ -8875,6 +9561,7 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pts_choose
+pts_found_sym:
 CALL @sym_entry
 LD r2,r1,#SY_USED
 LA r3,0x80000000
@@ -9712,6 +10399,74 @@ pss_mem_go:
 CALL @p_typespec
 ST r1,r0,#W_STYPE
 ST r1,r0,#W_SBASE
+; class-scoped typedef declaration: construct fresh SK_MEMBER alias symbols
+; owned by this class (marker bit in SY_USED, owner type in SY_NP)
+LD r1,r0,#W_SCLASS
+MOVI r2,3
+CMP r1,r2
+JMP[NE] @pss_mem_one
+LD r1,r0,#W_TCONST
+ST r1,r0,#W_CTD_CONST
+pss_typedef_one:
+LD r1,r0,#W_CTD_CONST
+ST r1,r0,#W_TCONST
+LD r1,r0,#W_SBASE
+ST r1,r0,#W_STYPE
+LD r1,r0,#W_STYPE
+CALL @p_ptr_suffix
+ST r1,r0,#W_STYPE
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[EQ] @pss_td_name
+MOVI r1,23
+CALL @p_err
+pss_td_name:
+MOVI r1,#SK_MEMBER
+CALL @sym_new_cur
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @sym_entry
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
+LD r2,r0,#W_STRUCTID
+ST r2,r1,#SY_NP
+LD r2,r0,#W_TCONST
+CMP r2,r0
+JMP[EQ] @pss_td_nc
+LA r2,0x80400000
+ST r2,r1,#SY_USED
+JMP @pss_td_mark_done
+pss_td_nc:
+LA r2,0x00400000
+ST r2,r1,#SY_USED
+pss_td_mark_done:
+CALL @p_adv
+LD r1,r0,#W_STYPE
+CALL @p_array_suffix
+ST r1,r0,#W_STYPE
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r0,#W_STYPE
+ST r2,r1,#SY_TYPE
+LD r1,r0,#W_STYPE
+CALL @ty_size
+ST r1,r0,#W_TMP
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r0,#W_TMP
+ST r2,r1,#SY_SIZE
+SUB r14,r14,r13
+MOVI r1,#P_COMMA
+CALL @p_take_p
+CMP r1,r0
+JMP[NE] @pss_typedef_one
+MOVI r1,#P_SEMI
+MOVI r2,24
+CALL @p_expect_p
+JMP @pss_mem_l
 pss_mem_one:
 LD r1,r0,#W_SBASE
 ST r1,r0,#W_STYPE
@@ -16715,6 +17470,46 @@ LD r1,r1,#SY_TYPE
 ST r1,r0,#W_STAT_CLS
 CALL @p_adv
 CALL @p_adv
+; qualified class-scoped typedef functional cast Class::Type(...) / {...}
+LD r1,r0,#W_STAT_CLS
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @ppq_not_ctype
+ST r1,r0,#W_CTQ_SYM
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_FCT_TY
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ppq_ct_bad
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @ppq_ct_brace
+ST r0,r0,#W_FCT_BRACE
+JMP @ppq_ct_go
+ppq_ct_brace:
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @ppq_ct_bad
+MOVI r1,1
+ST r1,r0,#W_FCT_BRACE
+ppq_ct_go:
+LD r1,r0,#W_FCT_TY
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pp_fcast
+JMP @pp_scalar_fcast_ident
+ppq_ct_bad:
+MOVI r1,8
+CALL @p_err
+ppq_not_ctype:
 CALL @p_peek
 LD r1,r0,#W_TKB
 MOVI r2,#K_PUNCT
@@ -16781,7 +17576,25 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[NE] @pp_call_fp
-; 1b. class type functional cast / temporary: C(args)
+; 1b. class/typedef functional cast / temporary: T(args)
+; block-scope typedefs shadow class-scoped aliases, which shadow file scope
+MOVI r1,#SK_TYPE
+CALL @sym_find_type_nonglobal
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pp_call_have_type
+CALL @ctx_class_get
+CMP r1,r0
+JMP[EQ] @pp_call_global_type
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pp_call_have_type
+pp_call_global_type:
 MOVI r1,#SK_TYPE
 CALL @sym_find_cur
 MOVI r2,0xFFFF
@@ -16789,6 +17602,7 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pp_call_chk_method
+pp_call_have_type:
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_FCT_TY
@@ -18298,14 +19112,19 @@ LD r15,r14,0
 RET
 
 pp_paren:
-CALL @p_peek
-LA r1,#W_TKB
-CALL @p_tok_is_type
+; probe whether the lookahead tokens begin a type-id (builtin, typedef,
+; class-scoped alias or std::type_info) without consuming any tokens
+LA r1,#NCC_PP_SAVE
+CALL @snap_save
+CALL @p_adv
+CALL @p_type_start_probe
+ST r1,r0,#W_CTX_TMP
+LA r1,#NCC_PP_SAVE
+CALL @snap_restore
+LD r1,r0,#W_CTX_TMP
 CMP r1,r0
 JMP[NE] @pp_paren_is_type
-CALL @peek_std_type_info
-CMP r1,r0
-JMP[EQ] @pp_paren_expr
+JMP @pp_paren_expr
 pp_paren_is_type:
 CALL @p_adv
 CALL @p_cast_type
@@ -31011,13 +31830,17 @@ MOVI r2,#P_LPAREN
 CMP r1,r2
 JMP[NE] @pu_sz_simple
 CALL @p_peek
-LA r1,#W_TKB
-CALL @p_tok_is_type
+LA r1,#NCC_PP_SAVE
+CALL @snap_save
+CALL @p_adv
+CALL @p_type_start_probe
+ST r1,r0,#W_CTX_TMP
+LA r1,#NCC_PP_SAVE
+CALL @snap_restore
+LD r1,r0,#W_CTX_TMP
 CMP r1,r0
 JMP[NE] @pu_sz_paren_type
-CALL @peek_std_type_info
-CMP r1,r0
-JMP[EQ] @pu_sz_paren_name
+JMP @pu_sz_paren_name
 pu_sz_paren_type:
 CALL @p_adv
 CALL @p_typespec
@@ -36949,8 +37772,9 @@ JMP[EQ] @pst_label
 MOVI r2,#P_COLONCOLON
 CMP r1,r2
 JMP[NE] @pst_typeck
-; allow std::type_info local declarations, otherwise expression (std::move)
-CALL @std_type_info_ahead
+; allow std::type_info / class-qualified typedef local declarations,
+; otherwise treat the qualified name as an expression (std::move, C::f())
+CALL @p_qual_type_ahead
 CMP r1,r0
 JMP[NE] @pst_decl
 JMP @pst_expr
@@ -44364,6 +45188,11 @@ p_method_define:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_METHODTYPE
+; preserve the caller's class context, then expose this method's class to
+; signature parsing as well as the body (W_CURTHIS is set by p_func too)
+LD r3,r0,#W_CURTHIS
+ST r3,r14,0
+ADD r14,r14,r13
 ST r2,r14,0
 ADD r14,r14,r13
 ; W_METHODTYPE is the type id; rebuild the mangled token from it
@@ -44377,10 +45206,17 @@ JMP[EQ] @pmd_noforce
 MOVI r1,1
 ST r1,r0,#W_FORCENEW
 pmd_noforce:
-SUB r14,r14,r13
-LD r1,r14,0
+LD r1,r0,#W_METHODTYPE
+ST r1,r0,#W_CURTHIS
+ADDI r3,r14,-1
+LD r1,r3,0
 CALL @p_func
 ST r0,r0,#W_METHODTYPE
+ADDI r3,r14,-2
+LD r2,r3,0
+ST r2,r0,#W_CURTHIS
+SUB r14,r14,r13
+SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -45514,8 +46350,16 @@ ST r0,r0,#W_DEFKIND
 JMP @pco_d
 pco_convop:
 CALL @p_adv
+; expose the class scope while parsing the conversion type name
+LD r1,r0,#W_CURTHIS
+ST r1,r0,#W_CTQ_OLDTHIS
+LD r1,r0,#W_DECLBASE
+ST r1,r0,#W_CURTHIS
 CALL @p_typespec
 ST r1,r0,#W_STYPE
+LD r1,r0,#W_CTQ_OLDTHIS
+ST r1,r0,#W_CURTHIS
+LD r1,r0,#W_STYPE
 CALL @p_ptr_suffix
 ST r1,r0,#W_STYPE
 LD r1,r0,#W_TKA

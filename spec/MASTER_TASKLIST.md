@@ -3364,6 +3364,30 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       limits: operator->, postfix operators and member-function-pointer calls
       with by-value class operands remain limited; gated by
       `ncc_cpp_farlval_gate` (native x86-64 positive + 9 negatives).
+- [x] C++ class-scoped typedef aliases: class/struct/union bodies accept
+      typedef declarations and create fresh SK_MEMBER symbols marked
+      SY_USED_CTYPE (0x00400000) with owner in SY_NP, access in SY_CLS,
+      top-level const bit and alias type/size; class_type_lookup recursively
+      searches direct aliases over the base graph (direct hides base,
+      ambiguous inherited aliases !C005B, effective member access/friend/
+      derived checks !C0058); p_typespec orders block-scope typedefs, class
+      aliases (W_CURTHIS/W_STRUCTID) then file-scope types; p_is_type/
+      p_type_start_probe/p_qual_type_ahead recognize qualified Class::Type
+      and class aliases without consuming input; p_method_define exposes the
+      class while parsing parameter types, out-of-line conversion operators
+      parse return types in class scope, and qualified/unqualified functional
+      casts, C-style/static casts, sizeof/typeid probes resolve alias types;
+      positive covers class body data/return/parameter/array/pointer aliases,
+      inline/out-of-line methods, constructors, static data members,
+      conversion operators, class-type aliases, locals/globals/typedefs,
+      inherited/derived/hiding/shadowing, access, const propagation, host
+      clang++/g++ parity and native x86-64; 12 negatives cover !C0058 access
+      failures (outside, derived/unrelated, private inheritance), !C0048
+      missing aliases, !C005B ambiguous aliases and !C000B const alias/
+      pointer/pointee/member/qualified-const mutation; limits: using aliases,
+      class-scoped function-pointer/function typedefs, nested-class enclosing
+      lookup and aliases in base-specifier lists remain unsupported; gated by
+      `ncc_cpp_clstype_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
