@@ -258,6 +258,13 @@ Definition x64_encode (i : X64Instr) : list N :=
   | xi_nop => [0x90]
   end.
 
+Definition x64_decode_jcc_body (cc : X64CC) (rest : list N) : option (X64Instr * list N) :=
+  match rest with
+  | r0 :: r1 :: r2 :: r3 :: 0x41 :: 0xFF :: 0xE3 :: tl =>
+      Some (xi_jcc cc (join4 r0 r1 r2 r3), tl)
+  | _ => None
+  end.
+
 Definition x64_decode (bs : list N) : option (X64Instr * list N) :=
   match bs with
   | 0xC7 :: 0x04 :: 0x25 :: rest =>
@@ -346,15 +353,18 @@ Definition x64_decode (bs : list N) : option (X64Instr * list N) :=
           Some (xi_jcc cc_no (join4 r0 r1 r2 r3), tl)
       | _ => None
       end
-  | b :: 0x09 :: 0x41 :: 0xBB :: rest =>
-      match rest with
-      | r0 :: r1 :: r2 :: r3 :: 0x41 :: 0xFF :: 0xE3 :: tl =>
-          match cc_of_inv_short_byte b with
-          | Some cc => Some (xi_jcc cc (join4 r0 r1 r2 r3), tl)
-          | None => None
-          end
-      | _ => None
-      end
+  | 0x72 :: 0x09 :: 0x41 :: 0xBB :: rest =>
+      x64_decode_jcc_body cc_ae rest
+  | 0x73 :: 0x09 :: 0x41 :: 0xBB :: rest =>
+      x64_decode_jcc_body cc_b rest
+  | 0x74 :: 0x09 :: 0x41 :: 0xBB :: rest =>
+      x64_decode_jcc_body cc_ne rest
+  | 0x75 :: 0x09 :: 0x41 :: 0xBB :: rest =>
+      x64_decode_jcc_body cc_e rest
+  | 0x76 :: 0x09 :: 0x41 :: 0xBB :: rest =>
+      x64_decode_jcc_body cc_a rest
+  | 0x77 :: 0x09 :: 0x41 :: 0xBB :: rest =>
+      x64_decode_jcc_body cc_be rest
   | 0xC3 :: tl => Some (xi_ret, tl)
   | 0xF4 :: tl => Some (xi_halt, tl)
   | 0x90 :: tl => Some (xi_nop, tl)
@@ -400,7 +410,8 @@ Proof.
   - (* xi_jmp *) cbn -[join4].
     rewrite join4_le32_id by exact Hwf. reflexivity.
   - (* xi_jcc *)
-    destruct cc; cbn -[join4 cc_inv_short_byte cc_of_inv_short_byte];
+    destruct cc;
+      cbn -[join4 cc_inv_short_byte x64_decode_jcc_body];
       try rewrite join4_le32_id by exact Hwf;
       try reflexivity.
   - (* xi_call *) cbn -[join4].
