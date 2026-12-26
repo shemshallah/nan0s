@@ -1734,7 +1734,7 @@ order for the rest of the P1 C++17 track.
   initialization, `reinterpret_cast` to integer, clang++ parity and native
   x86-64.  Negatives cover `!C0048` mismatched function-pointer init,
   assignment, call argument, return, `static_cast`, return type, arity,
-  parameter type, variable argument, and void-arity mismatches.  Limits: variadic/noexcept distinction remains; nested/multi-level
+  parameter type, variable argument, and void-arity mismatches.  Limits: variadic and noexcept function-pointer distinctions landed in later slices; nested/multi-level
   function-pointer declarations/parameters landed in a later slice;
   `const_cast` target/source validation landed in a later slice.
 
@@ -1843,7 +1843,7 @@ order for the rest of the P1 C++17 track.
   a function-pointer temporary.  Limits: direct call syntax through
   reference-to-function-pointer bindings and inline function-address arguments
   to indirect calls landed in the next slice; const function-pointer
-  declarators landed in a later slice; variadic/noexcept distinction remains.
+  declarators and variadic/noexcept distinctions landed in later slices.
 
 - **Indirect calls through function-pointer references and preserved callee
   symbols** (`tools/ncc_cpp_fpindirect_gate.sh`): `pp_call_fp` detects
@@ -1863,8 +1863,8 @@ order for the rest of the P1 C++17 track.
   `!C0008` direct calls through references to non-function pointers,
   pointer-to-pointer-to-function values and `int` references, plus `!C0048`
   wrong-signature inline function address passed to an indirect call.  Limits:
-  const function-pointer declarators landed in a later slice; variadic/noexcept
-  distinction remains.
+  const function-pointer declarators and variadic/noexcept distinctions landed
+  in later slices.
 
 - **Const-qualified function and member-function pointer declarators**
   (`tools/ncc_cpp_fpconst_gate.sh`): `p_funcptr_decl` consumes pointer-object
@@ -1884,7 +1884,7 @@ order for the rest of the P1 C++17 track.
   pointer-layer cv qualifiers (`int (*const *pp)(int)`) and preserved
   top-level const typedef aliases landed in later slices; general
   object-pointer top-level const enforcement landed in the next slice;
-  variadic/noexcept distinction remains.
+  variadic/noexcept distinctions landed in later slices.
 
 - **Top-level const object-pointer declaration enforcement**
   (`tools/ncc_cpp_ptrconstobj_gate.sh`): `px_decl_mark` now treats the
@@ -1908,7 +1908,7 @@ order for the rest of the P1 C++17 track.
   Limits: top-level const data members in structs/classes landed in the next
   slice; inner pointer-layer cv qualifiers in function-pointer declarators and
   const pointer typedef aliases landed in later slices; variadic/noexcept
-  distinction remains.
+  distinctions landed in later slices.
 
 - **Const-qualified data members and member-access constness**
   (`tools/ncc_cpp_memberconst_gate.sh`): `pss_mem_name` and `pss_static_go`
@@ -1929,8 +1929,8 @@ order for the rest of the P1 C++17 track.
   const pointer member, non-const method writing a const member and const
   method writing a non-const member.  Limits: inner pointer-layer cv
   qualifiers in function-pointer declarators landed in the next slice; const
-  pointer typedef aliases landed in a later slice; variadic/noexcept
-  distinction remains.
+  pointer typedef aliases and variadic/noexcept distinctions landed in later
+  slices.
 
 - **Inner pointer-layer cv qualifiers in function-pointer declarators**
   (`tools/ncc_cpp_fpcv_gate.sh`): `p_fp_ptr_quals` consumes optional
@@ -1956,8 +1956,8 @@ order for the rest of the P1 C++17 track.
   pointers, top-level const double pointer, deeper inner const, typedef inner
   const, implicit inner-const drop and parameter inner-const mutation.
   Limits: typedef aliases whose alias itself carries top-level const landed
-  in the next slice; noexcept-qualified function pointer types landed in a
-  later slice; variadic and parameterized-noexcept distinction remains.
+  in the next slice; noexcept-qualified and variadic function-pointer types
+  landed in later slices; parameterized-noexcept distinction remains.
 
 - **Top-level const propagation through typedef aliases**
   (`tools/ncc_cpp_typedefconst_gate.sh`): local typedefs (`pd_typedef`),
@@ -1979,8 +1979,8 @@ order for the rest of the P1 C++17 track.
   and native x86-64.  Negatives cover `!C000B` assignment to const typedef
   scalars, local/global const pointer typedef variables, pointers to const
   typedef pointers, function-pointer typedef reassignment and member-function-
-  pointer typedef reassignment.  Limits: bare noexcept-qualified function
-  pointer types landed in the next slice; variadic and parameterized-noexcept
+  pointer typedef reassignment.  Limits: noexcept-qualified and variadic
+  function-pointer types landed in later slices; parameterized-noexcept
   distinction remains.
 
 - **Noexcept-qualified function and member-function pointer types**
@@ -2007,8 +2007,8 @@ order for the rest of the P1 C++17 track.
   native x86-64.  Negatives cover `!C0048` adding noexcept in function-pointer
   init/assignment/`static_cast`/call argument/typedef and `!C000B` adding
   noexcept to member-function pointers in init and assignment.  Limits:
-  variadic (`...`) function-pointer distinction and parameterized
-  `noexcept(expr)`/`noexcept(false)` specifications remain.
+  variadic (`...`) function-pointer distinction landed in a later slice;
+  parameterized `noexcept(expr)`/`noexcept(false)` specifications remain.
 
 - **Operator-argument conversion constness**
   (`tools/ncc_cpp_opargconst_gate.sh`): `p_binop` saves the right operand
@@ -2040,6 +2040,36 @@ order for the rest of the P1 C++17 track.
   receivers.  Limits: value-category ranking (rvalues binding non-const
   lvalue references), far-pair reference-variable by-value operator operands
   and chained user conversions remain limited.
+
+- **Variadic function and member-function pointer types**
+  (`tools/ncc_cpp_fpvariadic_gate.sh`): `TY_FUNC` `TY_SIGN` bit 4 marks a
+  variadic parameter list; `ty_func_is_variadic`/`ty_func_set_variadic`
+  access it and `ty_func_same` compares it, so function-pointer signature
+  compatibility and overload matching reject variadic/non-variadic
+  mismatches.  `p_funcptr_param_list` accepts `...` (three `P_DOT` tokens),
+  records an ellipsis marker in its parameter stack, skips the marker while
+  copying parameter types into `W_FPTYPEP`, and returns the variadic flag in
+  r2; `p_funcptr_type`/`p_funcptr_decl` save it in `W_FP_VAR` (`0xF0A09`)
+  and set the function type flag.  The struct member function-pointer parser
+  accepts ellipses via `W_FP_MEMVAR` (`0xF0A0A`).
+  `ty_func_from_sym`/`ty_func_from_method` propagate the `SY_OFF` variadic
+  flag from function and method symbols; `method_sig_match` requires the
+  expected function type's variadic flag to match the method symbol;
+  `ptr_const_check` compares variadic flags on member-function-pointer
+  conversions.  `px_arg_cast` promotes extra `float` arguments to `double`
+  for indirect variadic function-pointer calls.  Positive coverage includes
+  variadic function pointers in local/global/typedef/parameter/cast forms,
+  variadic/non-variadic pointer overload selection, `static_cast` type-ids,
+  static and non-static member-function pointers, inline and out-of-line
+  methods, `va_arg` double extraction after an indirect float argument,
+  C-style pointer retyping, clang++/g++ parity and native x86-64.  Negatives
+  cover `!C0048` variadic/non-variadic pointer mismatches in
+  init/assignment/`static_cast`/call argument/return/typedef/static-method
+  contexts and `!C000B` mismatched member-function-pointer variable
+  assignments in both directions.  Limits: parameterized
+  `noexcept(expr)`/`noexcept(false)` specifications, function-pointer field
+  member assignment beyond the existing field path, and variadic templates
+  remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

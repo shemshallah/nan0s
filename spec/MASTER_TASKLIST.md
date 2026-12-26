@@ -3064,8 +3064,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       typedefs, reinterpret/C-style retyping, null init and reinterpret to
       integer, host clang++ parity and native x86-64; 12 negatives cover
       !C0048 init/assignment/call/return/static_cast/return-type/arity/param/
-      variable/void-arity mismatches; limits: variadic/noexcept distinction
-      remains, nested/multi-level function-pointer declarations/parameters
+      variable/void-arity mismatches; limits: variadic and noexcept
+      function-pointer distinctions landed in later slices, nested/multi-level
+      function-pointer declarations/parameters
       landed in a later slice, and `const_cast` target/source validation
       landed in a later slice;
       gated by
@@ -3147,7 +3148,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       temporary; limits: direct reference call syntax and inline
       function-address indirect-call arguments landed in the next slice;
       const function-pointer declarators landed in a later slice;
-      variadic-noexcept remains limited; gated by
+      variadic and noexcept function-pointer distinctions landed in later
+      slices; gated by
       `ncc_cpp_fpnested_gate` (native x86-64 positive + 8 negatives).
 - [x] C++ indirect calls through function-pointer references and preserved
       callee symbols: `pp_call_fp` detects TY_REF symbols whose referent is a
@@ -3163,8 +3165,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parity and native x86-64; 4 negatives cover !C0008 direct calls through
       non-callable references (int*, int**, int) and !C0048 wrong-signature
       inline function address passed to an indirect call; limits: const fp
-      declarators landed in a later slice and variadic/noexcept distinction
-      remains; gated by `ncc_cpp_fpindirect_gate` (native x86-64 positive + 4
+      declarators and variadic/noexcept distinctions landed in later slices;
+      gated by `ncc_cpp_fpindirect_gate` (native x86-64 positive + 4
       negatives).
 - [x] C++ const-qualified function and member-function pointer declarators:
       `p_funcptr_decl` consumes pointer-object cv qualifiers after pointer
@@ -3182,8 +3184,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       pointers, null assignment and assignment through a const reference;
       limits: inner pointer-layer cv qualifiers and const typedef aliases
       landed in later slices; general object-pointer top-level const
-      enforcement landed in a later slice; variadic/noexcept remain; gated by
-      `ncc_cpp_fpconst_gate` (native x86-64 positive + 6 negatives).
+      enforcement landed in later slices; variadic and noexcept distinctions
+      landed in later slices; gated by `ncc_cpp_fpconst_gate` (native x86-64
+      positive + 6 negatives).
 - [x] C++ top-level const object-pointer declaration enforcement:
       `px_decl_mark` now uses `W_TCONST` left after `p_ptr_suffix` as the
       declared top-level const for identifiers instead of only leading
@@ -3201,8 +3204,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const pointer-to-const reassignment and writing through a const inner
       pointer layer; limits: struct/class const data members landed in a
       later slice; inner cv layers in function-pointer declarators and const
-      pointer typedef aliases landed in later slices; variadic/noexcept
-      remain; gated by `ncc_cpp_ptrconstobj_gate` (native x86-64 positive +
+      pointer typedef aliases landed in later slices; variadic and noexcept
+      distinctions landed in later slices; gated by
+      `ncc_cpp_ptrconstobj_gate` (native x86-64 positive +
       6 negatives).
 - [x] C++ const-qualified data members and member-access constness:
       `pss_mem_name`/`pss_static_go` mark member symbols const from W_TCONST
@@ -3220,8 +3224,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       member assignment, inherited const pointer assignment, nonconst method
       writing const member and const method writing nonconst member; limits:
       inner cv function-pointer declarator layers and const pointer typedef
-      aliases landed in later slices; variadic/noexcept remain; gated by
-      `ncc_cpp_memberconst_gate` (native x86-64 positive + 6 negatives).
+      aliases landed in later slices; variadic and noexcept distinctions
+      landed in later slices; gated by `ncc_cpp_memberconst_gate` (native
+      x86-64 positive + 6 negatives).
 - [x] C++ inner pointer-layer cv qualifiers in function-pointer
       declarators: `p_fp_ptr_quals` parses optional const/volatile/restrict
       after each star; `p_funcptr_decl` records per-layer bits in
@@ -3239,8 +3244,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       *pp mutation, top const double pointer, deeper inner const, typedef
       inner const, implicit inner-const drop and parameter inner-const
       mutation; limits: typedef aliases carrying top-level const themselves
-      landed in a later slice and variadic/noexcept remain; gated by
-      `ncc_cpp_fpcv_gate` (native x86-64 positive + 6 negatives).
+      landed in later slices; variadic and noexcept distinctions landed in
+      later slices; gated by `ncc_cpp_fpcv_gate` (native x86-64 positive + 6
+      negatives).
 - [x] C++ top-level const propagation through typedef aliases: local,
       file-scope and function/member-function-pointer typedef paths mark
       SK_TYPE symbols with SY_USED const bit when the alias has top-level
@@ -3253,9 +3259,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       typedef reads, typedef function/member fp calls, host clang++/g++ parity
       and native x86-64; 6 negatives cover !C000B typedef scalar/local/global
       pointer/pointer-to-const-typedef assignment and function/member function
-      pointer typedef reassignment; limits: bare noexcept-qualified function
-      pointer types landed in a later slice; variadic and parameterized-
-      noexcept distinction remains; gated by `ncc_cpp_typedefconst_gate`
+      pointer typedef reassignment; limits: noexcept-qualified and variadic
+      function-pointer types landed in later slices; parameterized-noexcept
+      distinction remains; gated by `ncc_cpp_typedefconst_gate`
       (native x86-64 positive + 6 negatives).
 - [x] C++ noexcept-qualified function and member-function pointer types:
       TY_FUNC TY_SIGN bit2 stores noexcept via ty_func_is_noexcept/
@@ -3272,9 +3278,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       assignment/static_cast, overload selection, host clang++/g++ parity and
       native x86-64; 7 negatives cover !C0048 noexcept addition in function
       pointer init/assignment/static_cast/call-arg/typedef and !C000B member
-      pointer init/assignment; limits: variadic (...) distinction and
-      parameterized noexcept(expr)/noexcept(false) specs remain; gated by
-      `ncc_cpp_noexcept_gate` (native x86-64 positive + 7 negatives).
+      pointer init/assignment; limits: variadic (...) distinction landed in a
+      later slice; parameterized noexcept(expr)/noexcept(false) specs remain;
+      gated by `ncc_cpp_noexcept_gate` (native x86-64 positive + 7 negatives).
 - [x] C++ operator-argument conversion constness: p_binop saves right
       operand constness in W_PB_RCONST (0xF0A3F); p_assign saves compound
       RHS constness in W_PCS_RCONST (0xF0A07); unary/postfix saves LHS in
@@ -3297,6 +3303,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       far-pair reference-variable by-value operands and chained user
       conversions remain; gated by `ncc_cpp_opargconst_gate` (native x86-64
       positive + 8 negatives).
+- [x] C++ variadic function and member-function pointer types: TY_FUNC
+      TY_SIGN bit4 marks variadic via ty_func_is_variadic/
+      ty_func_set_variadic and ty_func_same compares it; p_funcptr_param_list
+      accepts `...` three-dot tokens (ellipsis marker skipped on arena copy,
+      returns r2 variadic flag); p_funcptr_type/p_funcptr_decl save W_FP_VAR
+      (0xF0A09) and set the function type flag; struct member function-pointer
+      parser tracks ellipsis in W_FP_MEMVAR (0xF0A0A); ty_func_from_sym/
+      ty_func_from_method propagate SY_OFF variadic symbols; method_sig_match
+      and ptr_const_check compare variadic flags; px_arg_cast promotes extra
+      float args to double for indirect variadic calls; positive covers
+      local/global/typedef/parameter/cast variadic pointers, overload
+      selection, static/non-static member pointers, inline/out-of-line
+      methods, va_arg double extraction via indirect float call, C-style
+      retyping, host clang++/g++ parity and native x86-64; 12 negatives cover
+      !C0048 variadic/nonvariadic mismatches in init/assignment/static_cast/
+      call/return/typedef/static-method contexts and !C000B member-pointer
+      variable assignments both directions; limits: parameterized noexcept,
+      function-pointer field member assignment beyond existing field path and
+      variadic templates remain; gated by `ncc_cpp_fpvariadic_gate` (native
+      x86-64 positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

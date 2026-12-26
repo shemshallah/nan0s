@@ -1464,6 +1464,8 @@
 .equ W_OCA_CONST     0xF0A4D  ; operator arg cast source constness input
 .equ W_PCS_RCONST    0xF0A07  ; compound-assignment RHS constness saved
 .equ W_OPJ_ICONST    0xF0A08  ; operator[] index argument constness saved
+.equ W_FP_VAR        0xF0A09  ; function-pointer declarator variadic flag
+.equ W_FP_MEMVAR     0xF0A0A  ; struct member function-pointer variadic flag
 .equ W_CT_CONST      0xF0F5B  ; cast type-id trailing const flag
 .equ W_MP_OBJCONST   0xF0F5C  ; member-pointer operator receiver const flag
 .equ W_FS_A          0xF0F5D  ; function signature compare A
@@ -3558,6 +3560,19 @@ CALL @ty_func_is_const
 LD r2,r0,#W_TY_TMP
 CMP r1,r2
 JMP[NE] @pcl_no
+; member-function-pointer variadic flags must match
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_count
+CALL @ty_func_is_variadic
+ST r1,r0,#W_TY_TMP
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_count
+CALL @ty_func_is_variadic
+LD r2,r0,#W_TY_TMP
+CMP r1,r2
+JMP[NE] @pcl_no
 ; member-function-pointer noexcept: adding noexcept is rejected, removing allowed
 ADDI r3,r14,-4
 LD r1,r3,0
@@ -4142,6 +4157,16 @@ MOVI r2,1
 CALL @ty_func_set_noexcept
 ST r1,r0,#W_MF_FTYPE
 tffs_nonoe:
+LD r1,r0,#W_MF_SYM
+CALL @sym_entry
+LD r2,r1,#SY_OFF
+CMP r2,r0
+JMP[EQ] @tffs_novar
+LD r1,r0,#W_MF_FTYPE
+MOVI r2,1
+CALL @ty_func_set_variadic
+ST r1,r0,#W_MF_FTYPE
+tffs_novar:
 LD r1,r0,#W_MF_FTYPE
 SUB r14,r14,r13
 LD r15,r14,0
@@ -4229,6 +4254,16 @@ MOVI r2,1
 CALL @ty_func_set_noexcept
 ST r1,r0,#W_MF_FTYPE
 tffm_nonoe:
+LD r1,r0,#W_MF_SYM
+CALL @sym_entry
+LD r2,r1,#SY_OFF
+CMP r2,r0
+JMP[EQ] @tffm_novar
+LD r1,r0,#W_MF_FTYPE
+MOVI r2,1
+CALL @ty_func_set_variadic
+ST r1,r0,#W_MF_FTYPE
+tffm_novar:
 LD r1,r0,#W_MF_FTYPE
 SUB r14,r14,r13
 LD r15,r14,0
@@ -4346,6 +4381,21 @@ LD r2,r0,#W_MSG_ENT
 LD r2,r2,#SY_USED
 LA r3,0x01000000
 BOOL.8 r2,r2,r3
+CMP r2,r0
+MOVI r3,0
+MOVI[NE] r3,1
+LD r4,r0,#W_MSG_FC
+CMP r3,r4
+JMP[NE] @msg_fail
+; variadic flag must match expected function type
+LD r1,r0,#W_MSG_FT
+CALL @ty_func_is_variadic
+CMP r1,r0
+MOVI r3,0
+MOVI[NE] r3,1
+ST r3,r0,#W_MSG_FC
+LD r2,r0,#W_MSG_ENT
+LD r2,r2,#SY_OFF
 CMP r2,r0
 MOVI r3,0
 MOVI[NE] r3,1
@@ -5546,6 +5596,50 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ty_func_is_variadic: r1=function type -> 1 when variadic
+; TY_SIGN bit 4 on TY_FUNC marks a variadic parameter list.
+ty_func_is_variadic:
+SHL r1,r1,3
+LA r2,#NCC_TYPEB
+ADD r1,r1,r2
+LD r1,r1,#TY_SIGN
+MOVI r2,4
+BOOL.8 r1,r1,r2
+RET
+
+; ty_func_set_variadic: r1=function type, r2=flag -> r1=function type
+ty_func_set_variadic:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+SHL r1,r1,3
+LA r4,#NCC_TYPEB
+ADD r1,r1,r4
+LD r4,r1,#TY_SIGN
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @tfsv_clr
+LA r5,4
+BOOL.14 r4,r4,r5
+JMP @tfsv_st
+tfsv_clr:
+LA r5,0xFFFFFFFB
+BOOL.8 r4,r4,r5
+tfsv_st:
+ST r4,r1,#TY_SIGN
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ty_func_same: r1=funcA r2=funcB -> 1 when structurally identical
 ; (return, parameter count/types and const qualification).  Structurally
 ; equal function-pointer chain return/parameter types are compared
@@ -5591,6 +5685,18 @@ ST r1,r3,0
 ADDI r3,r14,-7
 LD r1,r3,0
 CALL @ty_func_is_noexcept
+ADDI r3,r14,-6
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @tfs_no
+ADDI r3,r14,-8
+LD r1,r3,0
+CALL @ty_func_is_variadic
+ADDI r3,r14,-6
+ST r1,r3,0
+ADDI r3,r14,-7
+LD r1,r3,0
+CALL @ty_func_is_variadic
 ADDI r3,r14,-6
 LD r2,r3,0
 CMP r1,r2
@@ -9752,6 +9858,7 @@ CALL @p_expect_p
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
+ST r0,r0,#W_FP_MEMVAR
 pssfp_param_start:
 MOVI r1,#P_RPAREN
 CALL @p_at_p
@@ -9773,6 +9880,32 @@ JMP[NE] @pssfp_param_l
 CALL @p_adv
 JMP @pssfp_params_done
 pssfp_param_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pssfp_type
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_DOT
+CMP r1,r2
+JMP[NE] @pssfp_type
+CALL @p_adv
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_DOT
+CMP r1,r2
+JMP[NE] @pssfp_bad_dots
+CALL @p_adv
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_DOT
+CMP r1,r2
+JMP[NE] @pssfp_bad_dots
+CALL @p_adv
+MOVI r1,1
+ST r1,r0,#W_FP_MEMVAR
+JMP @pssfp_params_done
+pssfp_bad_dots:
+MOVI r1,23
+CALL @p_err
+pssfp_type:
 CALL @p_typespec
 CALL @p_ptr_suffix
 ST r1,r0,#W_FPTMP
@@ -9806,6 +9939,14 @@ ST r1,r0,#W_TY_TMP
 LD r1,r0,#W_FPSTART
 LD r2,r0,#W_FPNP
 CALL @ty_func_set_params
+LD r1,r0,#W_FP_MEMVAR
+CMP r1,r0
+JMP[EQ] @pssfp_no_var
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_variadic
+ST r1,r0,#W_TY_TMP
+pssfp_no_var:
 LD r1,r0,#W_TY_TMP
 CALL @ty_ptr
 ST r1,r0,#W_STYPE
@@ -38476,6 +38617,33 @@ JMP[NE] @pfpl_param_l
 CALL @p_adv
 JMP @pfpl_params_done
 pfpl_param_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pfpl_type
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_DOT
+CMP r1,r2
+JMP[NE] @pfpl_type
+CALL @p_adv
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_DOT
+CMP r1,r2
+JMP[NE] @pfpl_bad_dots
+CALL @p_adv
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_DOT
+CMP r1,r2
+JMP[NE] @pfpl_bad_dots
+CALL @p_adv
+LA r1,0xFFFFFFFE
+ST r1,r14,0
+ADD r14,r14,r13
+JMP @pfpl_params_done
+pfpl_bad_dots:
+MOVI r1,23
+CALL @p_err
+pfpl_type:
 CALL @p_typespec
 ST r1,r14,0
 ADD r14,r14,r13
@@ -38507,9 +38675,10 @@ pfpl_params_done:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
-; stack contains sentinel followed by param types in order; copy them to the
-; arena contiguously after any nested parameter arrays already appended
+; stack contains sentinel followed by param types and an optional ellipsis
+; marker; copy types to the arena, skip the marker, and return r2=variadic flag
 LA r8,0xFFFFFFFF
+LA r9,0xFFFFFFFE
 ADDI r5,r14,0
 pfpl_scan:
 ADDI r5,r5,-1
@@ -38519,17 +38688,25 @@ JMP[NE] @pfpl_scan
 ADDI r6,r5,1
 LD r2,r0,#W_FPTYPEP
 ADDI r1,r2,0
+MOVI r4,0
 pfpl_copy:
 CMP r6,r14
 JMP[EQ] @pfpl_copy_done
 LD r3,r6,0
+CMP r3,r9
+JMP[EQ] @pfpl_marker
 ST r3,r1,0
-ADDI r6,r6,1
 ADDI r1,r1,1
+JMP @pfpl_next
+pfpl_marker:
+MOVI r4,1
+pfpl_next:
+ADDI r6,r6,1
 JMP @pfpl_copy
 pfpl_copy_done:
 ST r1,r0,#W_FPTYPEP
 SUB r1,r1,r2
+ADDI r2,r4,0
 ADDI r14,r5,0
 SUB r14,r14,r13
 LD r15,r14,0
@@ -38669,6 +38846,7 @@ LD r1,r0,#W_FP_TCBIT
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_funcptr_param_list
+ST r2,r0,#W_FP_VAR
 ADDI r3,r14,-2
 LD r2,r3,0
 ST r2,r0,#W_FP_TCMASK
@@ -38733,6 +38911,14 @@ MOVI r2,1
 CALL @ty_func_set_const
 ST r1,r0,#W_FP_TMP
 pfat_no_cflag:
+LD r1,r0,#W_FP_VAR
+CMP r1,r0
+JMP[EQ] @pfat_no_var
+LD r1,r0,#W_FP_TMP
+MOVI r2,1
+CALL @ty_func_set_variadic
+ST r1,r0,#W_FP_TMP
+pfat_no_var:
 ADDI r5,r14,-6
 LD r1,r5,0
 CMP r1,r0
@@ -38959,6 +39145,7 @@ MOVI r2,10
 CALL @p_expect_p
 pfpd_second:
 CALL @p_funcptr_param_list
+ST r2,r0,#W_FP_VAR
 ST r1,r0,#W_FPNP
 LD r3,r0,#W_FPNP
 LD r2,r0,#W_FPTYPEP
@@ -39012,6 +39199,14 @@ MOVI r2,1
 CALL @ty_func_set_const
 ST r1,r0,#W_TY_TMP
 pfpd_no_const:
+LD r1,r0,#W_FP_VAR
+CMP r1,r0
+JMP[EQ] @pfpd_no_var
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_variadic
+ST r1,r0,#W_TY_TMP
+pfpd_no_var:
 LD r1,r0,#W_MF_FLAG
 CMP r1,r0
 JMP[EQ] @pfpd_make_ptr
@@ -42755,6 +42950,35 @@ RET
 px_arg_cast:
 ST r15,r14,0
 ADD r14,r14,r13
+; indirect variadic function-pointer calls promote extra float args to double
+LD r1,r0,#W_CALLSYM
+CMP r1,r0
+JMP[NE] @pxac_ind_done
+LD r1,r0,#W_CALLFTYPE
+CMP r1,r0
+JMP[EQ] @pxac_ind_done
+LD r1,r0,#W_CALLFTYPE
+CALL @ty_func_is_variadic
+CMP r1,r0
+JMP[EQ] @pxac_ind_done
+LD r2,r0,#W_CALLFTYPE
+SHL r2,r2,3
+LA r3,#NCC_TYPEB
+ADD r2,r2,r3
+LD r3,r2,#TY_NMEM
+LD r4,r0,#W_ARGIDX
+CMP r4,r3
+JMP[LT] @pxac_ind_done
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[NE] @pxac_ind_done
+MOVI r1,#T_DOUBLE
+CALL @px_cast_stack
+MOVI r1,#T_DOUBLE
+ST r1,r0,#W_ETYPE
+pxac_ind_done:
 LD r1,r0,#W_CALLSYM
 CMP r1,r0
 JMP[EQ] @pxac_prom_done
