@@ -142,7 +142,7 @@ Theorem x64_ref_hwr_run_lp_init_agreement :
 Proof.
   intros prog tn fuel L Hwf Hready Hhalt Hout Hk
     Hsafe Hextra Hcheck Hshadow.
-  destruct Hready as [Hwfmem [Hwords [Hlen Hregs]]].
+  destruct Hready as [Hwfmem Hwords Hlen Hregs].
   destruct (x64_ref_init_of_lp_basic prog tn L)
     as [Hlimit [Hzk [Hck Hstack]]].
   assert (HstackMap :
