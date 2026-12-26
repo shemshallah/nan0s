@@ -265,3 +265,4 @@ MinskyNaN16LiteralX64RunProjection.v
 MinskyNaN16LiteralX64BinaryHalt.v
 MinskyNaN16LiteralX64AlwaysRight.v
 MinskyNaN16LiteralX64FamilyBinaryHalt.v
+MinskyNaN16LiteralX64Universality.v

@@ -2712,8 +2712,18 @@ frame; the canonical VM/address halting form is already unconditional.
   `p1f_R_x64_binary_halt_of_check` lifts any explicitly checked
   boundary shift [R] to `X64BinaryHaltRunN`, and the concrete shifted
   boundary [R = 1] is discharged as `p1f_r1_x64_binary_halt`.
-  Remaining Track D/E work is further parameterized source-family
-  x86-64 witnesses and output/state projections.
+  `MinskyNaN16LiteralX64Universality.v` isolates the remaining
+  semantic byte-level side condition: the exact checker
+  `x64_run_extra_halted_check_exact` is sound and complete for
+  `x64_run_extra` plus halting, `x64_binary_halt_of_exact_check`
+  constructs `X64BinaryHaltRunN` from it, and
+  `nan0s_unified_image_x64_binary_halt_iffN` proves the generic
+  source-halting equivalence with the dynamic byte-IP x86-64 loop
+  modulo the explicit premise that the minimal halted run satisfies
+  `x64_run_extra` (together with the 32-bit tape-window bound).
+  Remaining Track D/E work is discharging that extra-bound premise for
+  arbitrary sources, further parameterized family witnesses, and
+  output/state projections.
 - Optional: project the final VM PC, `r1` and control cells from
   `fixture_lp_run_refines` together with
   `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is

@@ -76,6 +76,7 @@ COQ_X64_RUN_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64RunProjection.v
 COQ_X64_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX64BinaryHalt.v"
 COQ_X64_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX64AlwaysRight.v"
 COQ_X64_FAMILY_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyBinaryHalt.v"
+COQ_X64_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64Universality.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2244,6 +2245,28 @@ def main() -> int:
                 "Lemma p1f_r1_x64_check",
                 "Theorem p1f_r1_x64_binary_halt",
                 "x64_run_extra_halted_check",
+            )
+        ),
+    )
+    try:
+        x64_universality_text = COQ_X64_UNIVERSALITY.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 universality file present", False, str(exc))
+        x64_universality_text = ""
+    checker.check(
+        "Coq x64 universality declarations",
+        all(
+            marker in x64_universality_text
+            for marker in (
+                "Definition x64_step_extra_check_exact",
+                "Lemma x64_step_extra_check_exact_sound",
+                "Lemma x64_step_extra_check_exact_complete",
+                "Definition x64_run_extra_halted_check_exact",
+                "Lemma x64_run_extra_halted_check_exact_sound",
+                "Lemma x64_run_extra_halted_check_exact_complete",
+                "Theorem x64_binary_halt_of_exact_check",
+                "Lemma X64BinaryHaltRunN_addr",
+                "Theorem nan0s_unified_image_x64_binary_halt_iffN",
             )
         ),
     )
