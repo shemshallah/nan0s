@@ -574,8 +574,8 @@ Proof.
   destruct Hside as [HboundN [HflagH HstackCond]].
   cbn [x64_ref_lp_shadow_ins_bool] in Hshadow.
   assert (Hready : x64_ref_cc_ready (x64_cc_not_of_preg p) r).
-  { apply x64_ref_ready_pair_sound with (zk := zk) (ck := ck);
-      try assumption. exact Hshadow. }
+  { exact (x64_ref_ready_pair_sound (x64_cc_not_of_preg p) r zk ck
+      Hzk Hck Hshadow). }
   assert (HwfJcc : x64_wf (xi_jcc (x64_cc_not_of_preg p)
       (N.of_nat (x64_block_offset prog
         (S (f_pc (hwr_full st))))))).
