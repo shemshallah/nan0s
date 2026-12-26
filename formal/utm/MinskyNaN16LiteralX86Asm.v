@@ -410,8 +410,7 @@ Proof.
   - (* xi_jmp *) cbn -[join4].
     rewrite join4_le32_id by exact Hwf. reflexivity.
   - (* xi_jcc *)
-    destruct cc;
-      cbn -[join4 cc_inv_short_byte x64_decode_jcc_body];
+    destruct cc; cbn -[join4];
       try rewrite join4_le32_id by exact Hwf;
       try reflexivity.
   - (* xi_call *) cbn -[join4].
