@@ -2826,10 +2826,18 @@ frame; the canonical VM/address halting form is already unconditional.
   `x64_hwr_init_of_lp` / `x64_ref_init_of_lp`, proves the initial
   driver and reference relations, and the generic LP-initialized
   agreement theorem `x64_ref_hwr_run_lp_init_agreement`.
-  `MinskyNaN16LiteralX86RefIsaEmbedded.v` instantiates this for the
-  arbitrary embedded left-infinite-loop initial state of the
-  universality construction (`x64_ref_hwr_run_loop_init_agreement`) and
-  adds the halted-run certificate
+  `MinskyNaN16LiteralX86RefIsaEmbeddedInitial.v` supplies the correct
+  embedded initial hardware/reference states: the synthetic loop entry
+  at PC 32 is inside the main call frame, so the pending return stack is
+  `[7]` (mapped to the block offset of PC 7) with hardware stack pointer
+  56 and reference slot 56 holding the same return address.  It proves
+  the initial hardware/reference relations and stack-memory
+  representation.
+  `MinskyNaN16LiteralX86RefIsaEmbedded.v` instantiates the generic
+  agreement theorem for the arbitrary embedded left-infinite-loop
+  initial state of the universality construction with that pending
+  return frame (`x64_ref_hwr_run_loop_init_agreement`, checker stack
+  `[7]`) and adds the halted-run certificate
   `x64_ref_hwr_run_loop_halted_certificate`, exposing final reference
   RIP/halting, driver equality, output and hardware/reference relation.
   `MinskyNaN16LiteralX64FullReferenceCheck.v` adds the combined
@@ -2843,7 +2851,14 @@ frame; the canonical VM/address halting form is already unconditional.
   with the same family's reference/hardware halted certificate, and
   `nan0s_unified_image_x64_reference_halt_iffN` proves source halting
   is equivalent to this reference-augmented certificate under the
-  universal full-checker contract.
+  universal full-checker contract (with the embedded initial stack
+  `[7]`).
+  `MinskyNaN16LiteralX64ReferenceConcrete.v` yields the concrete
+  reference-augmented witness `p1_x64_reference_halted_run :
+  X64ReferenceHaltedRunN 1 [p1_row] p1_start`, with computed checks for
+  the p1 safe run, coupled hardware side conditions, shadow flags and
+  combined full checker, and the synchronized reference/hardware
+  halted certificate.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and

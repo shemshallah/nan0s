@@ -93,6 +93,7 @@ COQ_X86_REFISA_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFixture.v
 COQ_X86_REFISA_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaCapstone.v"
 COQ_X86_REFISA_FULL_CHECK_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFullCheckFixture.v"
 COQ_X64_REFERENCE_UNIVERSALITY_SPLIT = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceUniversalitySplit.v"
+COQ_X64_REFERENCE_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcrete.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -102,6 +103,7 @@ X86_REFISA_EXTERNAL_CHECK = ROOT / "formal/utm/check_x64_ref_isa_external.py"
 X86_REFISA_EXTERNAL_AUDIT = ROOT / "formal/utm/data/x64_ref_isa_external_audit.json"
 COQ_X86_REFISA_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaInitial.v"
 COQ_X86_REFISA_EMBEDDED = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaEmbedded.v"
+COQ_X86_REFISA_EMBEDDED_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaEmbeddedInitial.v"
 COQ_X64_FULL_REFERENCE_CHECK = ROOT / "formal/utm/MinskyNaN16LiteralX64FullReferenceCheck.v"
 COQ_X64_REFERENCE_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceUniversality.v"
 COQ_LITERAL_VM_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralVMProjection.v"
@@ -2878,6 +2880,39 @@ def main() -> int:
                 "Theorem p3r_r0_x64_binary_halt",
                 "Theorem pwl2_x64_binary_halt",
                 "Theorem pwr2r0_x64_binary_halt",
+            )
+        ),
+    )
+    try:
+        x86_refisa_embedded_initial_text = COQ_X86_REFISA_EMBEDDED_INITIAL.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 embedded initial-state file present", False, str(exc))
+        x86_refisa_embedded_initial_text = ""
+    checker.check(
+        "Coq x86 embedded initial-state declarations",
+        all(
+            marker in x86_refisa_embedded_initial_text
+            for marker in (
+                "Definition x64_embedded_hwr_init",
+                "Definition x64_embedded_ref_init",
+                "Lemma x64_embedded_stack_rep",
+                "Lemma x64_embedded_ref_init_rel",
+            )
+        ),
+    )
+    try:
+        x64_reference_concrete_text = COQ_X64_REFERENCE_CONCRETE.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 concrete reference-run file present", False, str(exc))
+        x64_reference_concrete_text = ""
+    checker.check(
+        "Coq x64 concrete reference-run declarations",
+        all(
+            marker in x64_reference_concrete_text
+            for marker in (
+                "Lemma p1_hwr_lp_ok_check_bound",
+                "Lemma p1_ref_lp_shadow_check_bound",
+                "Theorem p1_x64_reference_halted_run",
             )
         ),
     )
