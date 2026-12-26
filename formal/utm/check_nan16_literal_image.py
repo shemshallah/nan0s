@@ -81,6 +81,7 @@ COQ_X64_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64Universality.v"
 COQ_X64_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64ArchitectureCapstone.v"
 COQ_X64_FAMILY_MORE = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyMore.v"
 COQ_X64_FAMILY_EXTRA = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyExtra.v"
+COQ_X64_FAMILY_BOUNDARIES = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyBoundaries.v"
 COQ_X64_OUTPUT_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64OutputCapstone.v"
 COQ_X86_REFISA_BRIDGE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaBridge.v"
 COQ_X86_REFISA_HWR = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwr.v"
@@ -2913,6 +2914,22 @@ def main() -> int:
                 "Lemma p1_hwr_lp_ok_check_bound",
                 "Lemma p1_ref_lp_shadow_check_bound",
                 "Theorem p1_x64_reference_halted_run",
+            )
+        ),
+    )
+    try:
+        x64_family_boundaries_text = COQ_X64_FAMILY_BOUNDARIES.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 boundary-family instances file present", False, str(exc))
+        x64_family_boundaries_text = ""
+    checker.check(
+        "Coq x64 boundary-family instances declarations",
+        all(
+            marker in x64_family_boundaries_text
+            for marker in (
+                "Theorem p1r_r2_x64_binary_halt",
+                "Theorem p1r_r3_x64_binary_halt",
+                "Theorem p1w_r2_x64_binary_halt",
             )
         ),
     )

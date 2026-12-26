@@ -296,3 +296,4 @@ MinskyNaN16LiteralX86RefIsaConditionAudit.v
 MinskyNaN16LiteralX64FamilyExtra.v
 MinskyNaN16LiteralX86RefIsaEmbeddedInitial.v
 MinskyNaN16LiteralX64ReferenceConcrete.v
+MinskyNaN16LiteralX64FamilyBoundaries.v
