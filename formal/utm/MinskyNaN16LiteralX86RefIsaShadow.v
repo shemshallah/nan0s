@@ -249,7 +249,6 @@ Proof.
       Some (i, x64_encode_program is ++ rest)).
     { rewrite Hrip, skipn_prefix_bytes.
       cbn [x64_encode_program map concat].
-      rewrite app_assoc.
       apply x64_decode_encode. exact Hwfi. }
     assert (Hstep : x64_ref_step
       (prefix ++ (x64_encode_program (i :: is) ++ rest)) r =
