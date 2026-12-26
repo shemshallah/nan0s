@@ -38,6 +38,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64RunProjection MinskyNaN16LiteralX64BinaryHalt
   MinskyNaN16LiteralX64Universality MinskyNaN16LiteralX64FullReferenceCheck
   MinskyNaN16LiteralX64ReferenceUniversality
+  MinskyNaN16LiteralX86BinaryHaltPC
   MinskyNaN16LiteralX86RelocFixture
   MinskyNaN16LiteralUnifiedP1
   MinskyNaN16Action MinskyNaN16RunConcrete MinskyNaN16Universality
