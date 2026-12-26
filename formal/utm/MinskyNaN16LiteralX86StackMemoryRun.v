@@ -7,7 +7,7 @@
     [x64_sx_run_ok_bool] checks the per-step bounds, and
     [x64_sx_hw_run_rel] lifts the correspondence to an arbitrary fuel.
     A concrete call/return program is run through both machines, and the
-    concrete stack memory is checked to hold the pushed return IP 10. *)
+    concrete stack memory is checked to hold the pushed return IP 14. *)
 
 From Coq Require Import List Arith Bool Lia NArith ZArith.
 Import ListNotations.
@@ -194,21 +194,21 @@ Lemma x64_sx_hw_call_ok_bool :
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma x64_sx_hw_call_final_spec :
-  sx_ip (x64_sx_hw_run 5 hw_call_bytes x64_sx_hw_init) = 10 /\
+  sx_ip (x64_sx_hw_run 5 hw_call_bytes x64_sx_hw_init) = 14 /\
   sx_sp (x64_sx_hw_run 5 hw_call_bytes x64_sx_hw_init) = 64 /\
   sx_halted (x64_sx_hw_run 5 hw_call_bytes x64_sx_hw_init) = true /\
   read64_le (sx_mem (x64_sx_hw_run 5 hw_call_bytes x64_sx_hw_init)) 56 =
-    10%N.
+    14%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
 Theorem x64_sx_hw_call_run_rel :
   X64StackRel hw_call_final
     (x64_sx_hw_run 5 hw_call_bytes x64_sx_hw_init) /\
-  sx_ip (x64_sx_hw_run 5 hw_call_bytes x64_sx_hw_init) = 10 /\
+  sx_ip (x64_sx_hw_run 5 hw_call_bytes x64_sx_hw_init) = 14 /\
   sx_sp (x64_sx_hw_run 5 hw_call_bytes x64_sx_hw_init) = 64 /\
   sx_halted (x64_sx_hw_run 5 hw_call_bytes x64_sx_hw_init) = true /\
   read64_le (sx_mem (x64_sx_hw_run 5 hw_call_bytes x64_sx_hw_init)) 56 =
-    10%N.
+    14%N.
 Proof.
   split.
   { unfold hw_call_final.

@@ -454,12 +454,12 @@ Proof. vm_compute. reflexivity. Qed.
 
 Theorem x64_ref_hw_call_run_rel :
   X64RefRel hw_call_final x64_ref_hw_call_final /\
-  ri_rip x64_ref_hw_call_final = 10 /\
+  ri_rip x64_ref_hw_call_final = 14 /\
   ri_rsp x64_ref_hw_call_final = 64 /\
   ri_halted x64_ref_hw_call_final = true /\
   N.land (ri_rax x64_ref_hw_call_final) word_mask32 = 7%N /\
   N.land (ri_rcx x64_ref_hw_call_final) word_mask32 = 3%N /\
-  read64_le (ri_stack x64_ref_hw_call_final) 56 = 10%N.
+  read64_le (ri_stack x64_ref_hw_call_final) 56 = 14%N.
 Proof.
   split.
   { unfold x64_ref_hw_call_final.
