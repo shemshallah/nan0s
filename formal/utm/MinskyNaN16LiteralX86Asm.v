@@ -465,7 +465,9 @@ Proof.
   - inversion Hwf as [|? ? Hi Hp]; subst.
     unfold x64_encode_program. cbn [map concat].
     destruct (x64_encode i) as [|b bs'] eqn:E.
-    + destruct i; cbn [x64_encode] in E; discriminate E.
+    + exfalso.
+      destruct i; cbn [x64_encode] in E; try discriminate E.
+      destruct cc; cbn [x64_encode] in E; discriminate E.
     + assert (Hdec :
           x64_decode (b :: (bs' ++ concat (map x64_encode p))) =
           Some (i, concat (map x64_encode p))).
