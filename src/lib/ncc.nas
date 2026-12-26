@@ -9325,6 +9325,18 @@ MOVI r1,#P_ASSIGN
 MOVI r2,24
 CALL @p_expect_p
 CALL @p_cast_type
+; using Fn = Ret(params) function-type alias
+LD r2,r0,#W_TKA
+MOVI r3,#K_PUNCT
+CMP r2,r3
+JMP[NE] @upa_cast_done
+LD r2,r0,#W_TKA+1
+MOVI r3,#P_LPAREN
+CMP r2,r3
+JMP[NE] @upa_cast_done
+CALL @p_func_type_from_params
+ST r0,r0,#W_TCONST
+upa_cast_done:
 ST r1,r14,0
 ADD r14,r14,r13
 LD r2,r0,#W_TCONST
@@ -10623,9 +10635,23 @@ LA r2,0x00400000
 ST r2,r1,#SY_USED
 pss_td_mark_done:
 CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pss_td_notfunc
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pss_td_notfunc
+LD r1,r0,#W_STYPE
+CALL @p_func_type_from_params
+ST r1,r0,#W_STYPE
+JMP @pss_td_type_done
+pss_td_notfunc:
 LD r1,r0,#W_STYPE
 CALL @p_array_suffix
 ST r1,r0,#W_STYPE
+pss_td_type_done:
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @sym_entry
@@ -40321,6 +40347,54 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; p_func_type_from_params: r1=return type; current token '(' starts a
+; function parameter list.  Builds a TY_FUNC type (params copied into the
+; parameter-type arena, optional ellipsis marker preserved) and returns it.
+p_func_type_from_params:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_funcptr_param_list
+ST r2,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_func
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-1
+LD r1,r3,0
+LD r2,r0,#W_FPTYPEP
+ADDI r3,r14,-2
+LD r3,r3,0
+SUB r2,r2,r3
+CALL @ty_func_set_params
+ADDI r3,r14,-3
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pftfp_novar
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,1
+CALL @ty_func_set_variadic
+ADDI r3,r14,-1
+ST r1,r3,0
+pftfp_novar:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_cast_type: parse a type-id for casts, including nested function-pointer
 ; and member-function-pointer declarators.  Returns r1 = type id.
 p_cast_type:
@@ -41085,6 +41159,13 @@ JMP[EQ] @pd_ident
 MOVI r1,23
 CALL @p_err
 pd_ident:
+; typedef names always route to the typedef declarator (including function
+; typedefs `typedef Ret Fn(args);`, which would otherwise look like a
+; block-scope function prototype)
+LD r1,r0,#W_SCLASS
+MOVI r2,3
+CMP r1,r2
+JMP[EQ] @pd_typedef
 ; block-scope function prototype: name followed by '('
 CALL @p_peek
 LD r1,r0,#W_TKB
@@ -43135,9 +43216,23 @@ CALL @px_const_sym
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pd_td_notfunc
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pd_td_notfunc
+LD r1,r0,#W_TY_ID
+CALL @p_func_type_from_params
+ST r1,r0,#W_TY_ID
+JMP @pd_td_type_done
+pd_td_notfunc:
 LD r1,r0,#W_TY_ID
 CALL @p_array_suffix
 ST r1,r0,#W_TY_ID
+pd_td_type_done:
 CALL @ty_size
 ST r1,r0,#W_TY_TMP
 ADDI r3,r14,-1
@@ -45192,9 +45287,23 @@ CALL @px_const_sym
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pde_td_notfunc
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pde_td_notfunc
+LD r1,r0,#W_TY_ID
+CALL @p_func_type_from_params
+ST r1,r0,#W_TY_ID
+JMP @pde_td_type_done
+pde_td_notfunc:
 LD r1,r0,#W_TY_ID
 CALL @p_array_suffix
 ST r1,r0,#W_TY_ID
+pde_td_type_done:
 CALL @ty_size
 ST r1,r0,#W_TY_TMP
 ADDI r3,r14,-1

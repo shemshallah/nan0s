@@ -2158,9 +2158,9 @@ order for the rest of the P1 C++17 track.
   `!C0048` missing aliases, `!C005B` ambiguous inherited aliases and
   `!C000B` const alias/pointer/pointee/member/qualified-const mutation.
   Limits: `using` type-alias declarations and class-scoped function-pointer/
-  member-pointer typedef declarators plus base-clause aliases landed in later
-  slices; class-scoped non-pointer function typedef declarators and
-  nested-class enclosing-scope lookup remain unsupported.
+  member-pointer typedef declarators, base-clause aliases and non-pointer
+  function typedef declarators landed in later slices; nested-class
+  enclosing-scope lookup remains unsupported.
 
 - **`using` type-alias declarations** (`tools/ncc_cpp_using_gate.sh`):
   contextual `using Name = type-id;` declarations are recognized at file,
@@ -2186,8 +2186,8 @@ order for the rest of the P1 C++17 track.
   cover `!C0058` access failures, `!C0048` missing aliases, `!C005B` ambiguous
   inherited aliases and `!C000B` const alias/pointer/pointee/member/qualified-
   const mutation.  Limits: using-declarations (`using Base::member;`),
-  using-directives/namespaces, alias templates, local-class definitions and
-  class-scoped non-pointer function typedef declarators remain unsupported.
+  using-directives/namespaces, alias templates and local-class definitions
+  remain unsupported.
 
 - **Class function-pointer typedefs and base-clause aliases**
   (`tools/ncc_cpp_clsfuncbase_gate.sh`): class bodies route `typedef Ret
@@ -2212,9 +2212,35 @@ order for the rest of the P1 C++17 track.
   and private base alias clauses, `!C000B` const function-pointer alias
   reassignment, `!C0048` missing base aliases and mismatched function-pointer
   typedef initialization, and `!C005B` ambiguous inherited base aliases.
-  Limits: class-scoped non-pointer function typedef declarators,
+  Limits: non-pointer function typedef declarators landed in the next slice;
   nested-class enclosing-scope lookup, using-declarations/directives, alias
   templates and local classes remain unsupported.
+
+- **Non-pointer function type typedef and using aliases**
+  (`tools/ncc_cpp_fntype_gate.sh`): `p_func_type_from_params` builds a
+  `TY_FUNC` type from a parameter list parsed by `p_funcptr_param_list`
+  through `ty_func`/`ty_func_set_params` (preserving variadic markers) using
+  the parameter-type arena.  Local (`pd_typedef`), global (`pde_typedef`),
+  class (`pss_typedef_one`) and `using` (`p_using_alias_parse`) alias paths
+  detect a following `(` after the alias name/type and create a function type
+  alias instead of suffixing an array; `pd_ident` routes typedef declarations
+  before block-scope function-prototype detection so local function typedefs
+  are created as aliases.  Function type aliases compose with pointer
+  declarators (`Fn*`, `Fn**`), qualified and inherited class aliases, method
+  parameters/return types, variadic parameter lists and existing
+  function-pointer signature/access diagnostics.  Positive coverage includes
+  global/local/class/using function typedefs, named parameters, variadic
+  function typedefs, function pointers to function aliases, pointer-to-pointer
+  indirect calls, functions returning function pointers, out-of-line methods
+  with qualified alias parameters, inherited aliases, nested function typedef
+  parameter lists (`ApplyFn(Fn*, int)`), clang++/g++ parity and native
+  x86-64.  Negatives cover `!C0058` private function typedef aliases outside/
+  derived/unrelated, `!C005B` ambiguous inherited function typedefs and
+  `!C0048` missing, parameter-/return-/variadic-mismatched and using-alias-
+  mismatched function pointer initializations.  Limits: `noexcept`/
+  ref-qualified non-pointer function types, nested-class enclosing-scope
+  lookup, using-declarations/directives, alias templates and local classes
+  remain unsupported.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
