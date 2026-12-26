@@ -625,11 +625,12 @@ Proof.
       HbytesIns Hrip HhaltR HpreJcc HcondFalse)
       as [Hpre2 Hknown2].
     split; [exact Hpre2|].
+    assert (Hstep2 : x64_hwr_step_len st (pRETP p) = 2).
+    { cbn [x64_hwr_step_len]. rewrite Hpred. reflexivity. }
     assert (Hafter :
       x64_ref_hwr_after bytes st (pRETP p) r =
       x64_ref_run 2 bytes r).
-    { unfold x64_ref_hwr_after. rewrite HstepLen. rewrite Hpred.
-      reflexivity. }
+    { unfold x64_ref_hwr_after. rewrite Hstep2. reflexivity. }
     rewrite Hafter, Hknown2.
     cbn [x64_ref_next_known]. reflexivity.
   - (* predicate fails: only the complemented jump executes *)
@@ -649,11 +650,12 @@ Proof.
           (N.of_nat (x64_block_offset prog
             (S (f_pc (hwr_full st))))));
         assumption.
-    + assert (Hafter :
+    + assert (Hstep1 : x64_hwr_step_len st (pRETP p) = 1).
+      { cbn [x64_hwr_step_len]. rewrite Hpred. reflexivity. }
+      assert (Hafter :
         x64_ref_hwr_after bytes st (pRETP p) r =
         x64_ref_run 1 bytes r).
-      { unfold x64_ref_hwr_after. rewrite HstepLen. rewrite Hpred.
-        reflexivity. }
+      { unfold x64_ref_hwr_after. rewrite Hstep1. reflexivity. }
       rewrite Hafter.
       rewrite (x64_ref_run_one_ctl_known bytes r
         (xi_jcc (x64_cc_not_of_preg p)
