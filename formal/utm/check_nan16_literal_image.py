@@ -80,6 +80,7 @@ COQ_X64_FAMILY_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyBinar
 COQ_X64_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64Universality.v"
 COQ_X64_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64ArchitectureCapstone.v"
 COQ_X64_FAMILY_MORE = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyMore.v"
+COQ_X64_FAMILY_EXTRA = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyExtra.v"
 COQ_X64_OUTPUT_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64OutputCapstone.v"
 COQ_X86_REFISA_BRIDGE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaBridge.v"
 COQ_X86_REFISA_HWR = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwr.v"
@@ -2853,6 +2854,24 @@ def main() -> int:
                 "Definition x64_std_x86_cc",
                 "Lemma x64_ref_cc_holds_std_of_admissible",
                 "Theorem x64_ref_cc_holds_matches_independent_x86",
+            )
+        ),
+    )
+    try:
+        x64_family_extra_text = COQ_X64_FAMILY_EXTRA.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 extra family instances file present", False, str(exc))
+        x64_family_extra_text = ""
+    checker.check(
+        "Coq x64 extra family instances declarations",
+        all(
+            marker in x64_family_extra_text
+            for marker in (
+                "Theorem p1w_r1_x64_binary_halt",
+                "Theorem p2r_r1_x64_binary_halt",
+                "Theorem p3r_r0_x64_binary_halt",
+                "Theorem pwl2_x64_binary_halt",
+                "Theorem pwr2r0_x64_binary_halt",
             )
         ),
     )

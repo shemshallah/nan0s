@@ -2775,6 +2775,12 @@ frame; the canonical VM/address halting form is already unconditional.
   instances: `pwl1_x64_binary_halt` (width 1),
   `pwl3_x64_binary_halt` (width 3), and
   `pwr3r0_x64_binary_halt` (width 3, boundary 0).
+  `MinskyNaN16LiteralX64FamilyExtra.v` adds further concrete instances:
+  `p1w_r1_x64_binary_halt` (write-right boundary 1),
+  `p2r_r1_x64_binary_halt` (two-row right boundary 1),
+  `p3r_r0_x64_binary_halt` (three-row right boundary 0),
+  `pwl2_x64_binary_halt` (width 2), and
+  `pwr2r0_x64_binary_halt` (width 2, boundary 0).
   `MinskyNaN16LiteralX86RefIsaHwr.v` connects the coupled relocated
   hardware driver to the independent reference ISA: it defines the
   reference CALL return-slot mirror `x64_ref_call_fix`, proves
