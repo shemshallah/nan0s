@@ -39,7 +39,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64Universality
   MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralLoopRep
   MinskyNaN16LiteralX86BinaryHalt MinskyNaN16LiteralX86BinaryHaltPC
-  MinskyNaN16LiteralWanderN.
+  MinskyNaN16LiteralWanderN MinskyNaN16Universality MinskyTable
+  MinskyLeftInfinite MinskyWideSource.
 
 Open Scope nat_scope.
 
