@@ -93,6 +93,7 @@ COQ_X86_REFISA_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaCapstone
 COQ_X86_REFISA_FULL_CHECK_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFullCheckFixture.v"
 COQ_X64_REFERENCE_UNIVERSALITY_SPLIT = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceUniversalitySplit.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
+COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
 COQ_X86_REFISA_EXTERNAL_VECTORS = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaExternalVectors.v"
 X86_REFISA_EXTERNAL_CHECK = ROOT / "formal/utm/check_x64_ref_isa_external.py"
@@ -2801,6 +2802,23 @@ def main() -> int:
         "Theorem fixture_master_capstone" in master_capstone_text
         and "fixture_embedded_full_check_checks" in master_capstone_text
         and "x64_ref_hwr_run 21025" in master_capstone_text,
+    )
+    try:
+        external_fixture_anchors_text = COQ_EXTERNAL_FIXTURE_ANCHORS.read_text()
+    except OSError as exc:
+        checker.check("Coq external fixture numeric anchors file present", False, str(exc))
+        external_fixture_anchors_text = ""
+    checker.check(
+        "Coq external fixture numeric anchors declarations",
+        all(
+            marker in external_fixture_anchors_text
+            for marker in (
+                "Theorem fixture_external_audit_anchors",
+                "List.length fixture_x64 = 1647%nat",
+                "x64_block_offset fixture_prog_full 28 = 467",
+                "List.length (lp_out_chars pass_string) = 22%nat",
+            )
+        ),
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()

@@ -291,3 +291,4 @@ MinskyNaN16LiteralX86RefIsaExternalVectors.v
 MinskyNaN16LiteralX86RefIsaFullCheckFixture.v
 MinskyNaN16LiteralX64ReferenceUniversalitySplit.v
 MinskyNaN16LiteralMasterCapstone.v
+MinskyNaN16LiteralExternalFixtureAnchors.v
