@@ -1955,7 +1955,8 @@ order for the rest of the P1 C++17 track.
   pointers, top-level const double pointer, deeper inner const, typedef inner
   const, implicit inner-const drop and parameter inner-const mutation.
   Limits: typedef aliases whose alias itself carries top-level const landed
-  in the next slice; variadic/noexcept distinction remains.
+  in the next slice; noexcept-qualified function pointer types landed in a
+  later slice; variadic and parameterized-noexcept distinction remains.
 
 - **Top-level const propagation through typedef aliases**
   (`tools/ncc_cpp_typedefconst_gate.sh`): local typedefs (`pd_typedef`),
@@ -1977,8 +1978,36 @@ order for the rest of the P1 C++17 track.
   and native x86-64.  Negatives cover `!C000B` assignment to const typedef
   scalars, local/global const pointer typedef variables, pointers to const
   typedef pointers, function-pointer typedef reassignment and member-function-
-  pointer typedef reassignment.  Limits: variadic/noexcept distinction
-  remains.
+  pointer typedef reassignment.  Limits: bare noexcept-qualified function
+  pointer types landed in the next slice; variadic and parameterized-noexcept
+  distinction remains.
+
+- **Noexcept-qualified function and member-function pointer types**
+  (`tools/ncc_cpp_noexcept_gate.sh`): `TY_FUNC` `TY_SIGN` bit 2 records
+  noexcept; `ty_func_is_noexcept`/`ty_func_set_noexcept` access it and
+  `ty_func_same` compares it.  `p_func` initializes `W_M_NOEXC` (`0xF0A3E`),
+  `pfu_spec_noexc` sets the flag for trailing `noexcept`, and the
+  `pfu_spec_done` stamp propagation sets `SY_USED` bit `0x00800000` on
+  function/method symbols; `ty_func_from_sym`/`ty_func_from_method` copy that
+  bit into constructed function types.  `p_funcptr_decl`/`p_funcptr_type`
+  parse optional trailing `noexcept` (recorded in `W_FP_NOEXC`, `0xF0A3D`) on
+  function-pointer/member-pointer declarators, typedefs, parameters and cast
+  type-ids.  `ty_func_noexc_rel`, `ty_fp_chain_conv` and `ty_mfunc_conv`
+  implement directional noexcept conversion: removing noexcept (source
+  noexcept to non-noexcept target) is allowed and ranked below an exact match
+  (score 50 vs 100) in overload selection, while adding noexcept is rejected;
+  `ptr_const_check` applies the same directional noexcept rule to
+  member-function-pointer implicit/static conversions, while reinterpret and
+  C-style casts may still retype.  Positive coverage includes noexcept free
+  function prototypes/definitions, inline and out-of-line noexcept methods,
+  function/member-function pointer declarations, typedefs and parameters,
+  noexcept-removal assignment and `static_cast`, overload selection between
+  throwing and noexcept function/member pointers, clang++/g++ parity and
+  native x86-64.  Negatives cover `!C0048` adding noexcept in function-pointer
+  init/assignment/`static_cast`/call argument/typedef and `!C000B` adding
+  noexcept to member-function pointers in init and assignment.  Limits:
+  variadic (`...`) function-pointer distinction and parameterized
+  `noexcept(expr)`/`noexcept(false)` specifications remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

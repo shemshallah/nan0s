@@ -1457,6 +1457,8 @@
 .equ W_FP_DECBIT     0xF0A3A  ; function-pointer declarator next layer bit
 .equ W_FP_TCMASK     0xF0A3B  ; abstract function-pointer per-layer cv mask
 .equ W_FP_TCBIT      0xF0A3C  ; abstract function-pointer next layer bit
+.equ W_FP_NOEXC      0xF0A3D  ; function-pointer declarator noexcept flag
+.equ W_M_NOEXC       0xF0A3E  ; function/method declaration noexcept flag
 .equ W_CT_CONST      0xF0F5B  ; cast type-id trailing const flag
 .equ W_MP_OBJCONST   0xF0F5C  ; member-pointer operator receiver const flag
 .equ W_FS_A          0xF0F5D  ; function signature compare A
@@ -3550,6 +3552,23 @@ CALL @ty_func_is_const
 LD r2,r0,#W_TY_TMP
 CMP r1,r2
 JMP[NE] @pcl_no
+; member-function-pointer noexcept: adding noexcept is rejected, removing allowed
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_count
+CALL @ty_func_is_noexcept
+ST r1,r0,#W_TY_TMP
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_count
+CALL @ty_func_is_noexcept
+ST r1,r0,#W_TY_COUNT
+LD r1,r0,#W_TY_TMP
+CMP r1,r0
+JMP[EQ] @pcl_yes
+LD r2,r0,#W_TY_COUNT
+CMP r2,r0
+JMP[EQ] @pcl_no
 JMP @pcl_yes
 pcl_ptr_start:
 pcl_l:
@@ -4002,6 +4021,70 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ty_mfunc_conv: r1=target mfunc, r2=source mfunc -> 0 mismatch,1 exact,
+; 3 same except noexcept removal allowed (target potentially throwing, source
+; noexcept).
+ty_mfunc_conv:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+MOVI r1,0
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-2
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @tmc_ret0
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_func_same
+CMP r1,r0
+JMP[NE] @tmc_ret1
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_func_noexc_rel
+CMP r1,r0
+JMP[EQ] @tmc_ret0
+MOVI r1,3
+JMP @tmc_d
+tmc_ret1:
+MOVI r1,1
+JMP @tmc_d
+tmc_ret0:
+MOVI r1,0
+tmc_d:
+ADDI r14,r14,-4
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ty_func_from_sym: r1=non-member function symbol index -> r1=TY_FUNC type
 ; carrying its return type and explicit parameter types from SY_ARG.
 ty_func_from_sym:
@@ -4041,6 +4124,18 @@ ST r1,r0,#W_MF_FTYPE
 LA r2,#NCC_MFARGS
 LD r3,r0,#W_MF_N
 CALL @ty_func_set_params
+LD r1,r0,#W_MF_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00800000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @tffs_nonoe
+LD r1,r0,#W_MF_FTYPE
+MOVI r2,1
+CALL @ty_func_set_noexcept
+ST r1,r0,#W_MF_FTYPE
+tffs_nonoe:
 LD r1,r0,#W_MF_FTYPE
 SUB r14,r14,r13
 LD r15,r14,0
@@ -4116,6 +4211,18 @@ MOVI r2,1
 CALL @ty_func_set_const
 ST r1,r0,#W_MF_FTYPE
 tffm_noconst:
+LD r1,r0,#W_MF_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00800000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @tffm_nonoe
+LD r1,r0,#W_MF_FTYPE
+MOVI r2,1
+CALL @ty_func_set_noexcept
+ST r1,r0,#W_MF_FTYPE
+tffm_nonoe:
 LD r1,r0,#W_MF_FTYPE
 SUB r14,r14,r13
 LD r15,r14,0
@@ -5389,6 +5496,50 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ty_func_is_noexcept: r1=function type -> 1 when noexcept-qualified
+; TY_SIGN bit 2 on TY_FUNC marks noexcept.
+ty_func_is_noexcept:
+SHL r1,r1,3
+LA r2,#NCC_TYPEB
+ADD r1,r1,r2
+LD r1,r1,#TY_SIGN
+MOVI r2,2
+BOOL.8 r1,r1,r2
+RET
+
+; ty_func_set_noexcept: r1=function type, r2=flag -> r1=function type
+ty_func_set_noexcept:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+SHL r1,r1,3
+LA r4,#NCC_TYPEB
+ADD r1,r1,r4
+LD r4,r1,#TY_SIGN
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @tfsn_clr
+LA r5,2
+BOOL.14 r4,r4,r5
+JMP @tfsn_st
+tfsn_clr:
+LA r5,0xFFFFFFFD
+BOOL.8 r4,r4,r5
+tfsn_st:
+ST r4,r1,#TY_SIGN
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ty_func_same: r1=funcA r2=funcB -> 1 when structurally identical
 ; (return, parameter count/types and const qualification).  Structurally
 ; equal function-pointer chain return/parameter types are compared
@@ -5422,6 +5573,18 @@ ST r1,r3,0
 ADDI r3,r14,-7
 LD r1,r3,0
 CALL @ty_func_is_const
+ADDI r3,r14,-6
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @tfs_no
+ADDI r3,r14,-8
+LD r1,r3,0
+CALL @ty_func_is_noexcept
+ADDI r3,r14,-6
+ST r1,r3,0
+ADDI r3,r14,-7
+LD r1,r3,0
+CALL @ty_func_is_noexcept
 ADDI r3,r14,-6
 LD r2,r3,0
 CMP r1,r2
@@ -5687,13 +5850,148 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ty_func_noexc_rel: r1=target func type, r2=source func type -> 1 when
+; signatures match after allowing removal of noexcept (target non-noexcept,
+; source noexcept), else 0.
+ty_func_noexc_rel:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+MOVI r1,0
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_func_is_noexcept
+CMP r1,r0
+JMP[NE] @tfnr_no
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_func_is_noexcept
+CMP r1,r0
+JMP[EQ] @tfnr_no
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_addr
+LD r2,r1,#TY_SIGN
+ADDI r3,r14,-1
+ST r2,r3,0
+LA r5,0xFFFFFFFD
+BOOL.8 r2,r2,r5
+ST r2,r1,#TY_SIGN
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @ty_func_same
+ADDI r3,r14,-3
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_addr
+ADDI r3,r14,-1
+LD r2,r3,0
+ST r2,r1,#TY_SIGN
+ADDI r3,r14,-3
+LD r1,r3,0
+JMP @tfnr_d
+tfnr_no:
+MOVI r1,0
+tfnr_d:
+ADDI r14,r14,-3
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_fp_chain_conv: r1=target type, r2=source type -> 0 mismatch, 1 exact,
+; 2 not both function-pointer chains, 3 same signature with noexcept removal
+; (target noexcept-less, source noexcept).
+ty_fp_chain_conv:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+MOVI r1,0
+ST r1,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_fp_chain_depth
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_fp_chain_depth
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @tfcconv_ret2
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @tfcconv_ret2
+CMP r1,r2
+JMP[NE] @tfcconv_ret0
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @ty_fp_chain_func
+ADDI r3,r14,-4
+ST r1,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_fp_chain_func
+ADDI r3,r14,-3
+ST r1,r3,0
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @ty_func_same
+CMP r1,r0
+JMP[NE] @tfcconv_ret1
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @ty_func_noexc_rel
+CMP r1,r0
+JMP[EQ] @tfcconv_ret0
+MOVI r1,3
+JMP @tfcconv_d
+tfcconv_ret1:
+MOVI r1,1
+JMP @tfcconv_d
+tfcconv_ret0:
+MOVI r1,0
+JMP @tfcconv_d
+tfcconv_ret2:
+MOVI r1,2
+tfcconv_d:
+ADDI r14,r14,-4
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; funcptr_conv_check: r1=target type, r2=source type -> 0 when both are
 ; pointer chains ending in function types whose depth or function signatures
 ; differ, else 1.  Non-chain pointer conversions remain allowed.
 funcptr_conv_check:
 ST r15,r14,0
 ADD r14,r14,r13
-CALL @ty_fp_chain_cmp
+CALL @ty_fp_chain_conv
 CMP r1,r0
 JMP[EQ] @fpc_fail
 MOVI r1,1
@@ -20510,7 +20808,7 @@ CMP r1,r2
 JMP[EQ] @tms_exact
 tms_notexact:
 ; member-function-pointer signatures: exact structural match ranks exact,
-; mismatched constness or signature is not viable
+; noexcept removal ranks below exact; mismatched constness/signature fails
 LD r1,r0,#W_CTL_ARG
 CALL @ty_kind
 MOVI r2,#TY_MFUNC
@@ -20521,26 +20819,35 @@ CALL @ty_kind
 MOVI r2,#TY_MFUNC
 CMP r1,r2
 JMP[NE] @tms_mf_done
-LD r1,r0,#W_CTL_ARG
-LD r2,r0,#W_CTL_PAR
-CALL @ty_mfunc_same
-CMP r1,r0
-JMP[EQ] @tms_mf_fail
-JMP @tms_exact_score
+LD r1,r0,#W_CTL_PAR
+LD r2,r0,#W_CTL_ARG
+CALL @ty_mfunc_conv
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @tms_exact_score
+MOVI r2,3
+CMP r1,r2
+JMP[EQ] @tms_conv50
+JMP @tms_fail
 tms_mf_fail:
 JMP @tms_fail
 tms_mf_done:
 ; regular/nested function pointers: exact signature and depth match ranks
-; exact, mismatch fails; non-chain pointer conversions use the normal path
-LD r1,r0,#W_CTL_ARG
-LD r2,r0,#W_CTL_PAR
-CALL @ty_fp_chain_cmp
+; exact; noexcept removal is a lower-ranked function-pointer conversion;
+; mismatch fails; non-chain pointer conversions use the normal path
+LD r1,r0,#W_CTL_PAR
+LD r2,r0,#W_CTL_ARG
+CALL @ty_fp_chain_conv
 MOVI r2,2
 CMP r1,r2
 JMP[EQ] @tms_fp_done
-CMP r1,r0
-JMP[EQ] @tms_fp_fail
-JMP @tms_exact_score
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @tms_exact_score
+MOVI r2,3
+CMP r1,r2
+JMP[EQ] @tms_conv50
+JMP @tms_fp_fail
 tms_fp_fail:
 JMP @tms_fail
 tms_fp_done:
@@ -38258,6 +38565,19 @@ ADDI r5,r14,-1
 ST r1,r5,0
 CALL @p_adv
 pfat_no_const:
+ST r0,r0,#W_FP_NOEXC
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pfat_noexc_done
+LA r2,@ncc_s_noexcept
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pfat_noexc_done
+MOVI r1,1
+ST r1,r0,#W_FP_NOEXC
+CALL @p_adv
+pfat_noexc_done:
 ADDI r5,r14,-7
 LD r1,r5,0
 ADDI r5,r14,-2
@@ -38270,6 +38590,14 @@ ADDI r5,r14,-2
 LD r3,r5,0
 SUB r2,r2,r3
 CALL @ty_func_set_params
+LD r1,r0,#W_FP_NOEXC
+CMP r1,r0
+JMP[EQ] @pfat_noexc_type_done
+LD r1,r0,#W_FP_TMP
+MOVI r2,1
+CALL @ty_func_set_noexcept
+ST r1,r0,#W_FP_TMP
+pfat_noexc_type_done:
 ADDI r5,r14,-1
 LD r2,r5,0
 CMP r2,r0
@@ -38377,6 +38705,7 @@ ST r0,r0,#W_MF_CLS
 ST r0,r0,#W_FP_STARS
 ST r0,r0,#W_FP_REF
 ST r0,r0,#W_FP_OBJ_CONST
+ST r0,r0,#W_FP_NOEXC
 ST r0,r0,#W_FP_DECMASK
 MOVI r1,1
 ST r1,r0,#W_FP_DECBIT
@@ -38521,6 +38850,19 @@ MOVI r1,1
 ST r1,r0,#W_FP_CONST
 CALL @p_adv
 pfpd_after_const:
+; optional trailing noexcept (after member function const)
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pfpd_noexc_done
+LA r2,@ncc_s_noexcept
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pfpd_noexc_done
+MOVI r1,1
+ST r1,r0,#W_FP_NOEXC
+CALL @p_adv
+pfpd_noexc_done:
 LD r1,r0,#W_FPRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
@@ -38528,6 +38870,14 @@ ST r1,r0,#W_TY_TMP
 LD r2,r0,#W_FPSTART
 LD r3,r0,#W_FPNP
 CALL @ty_func_set_params
+LD r1,r0,#W_FP_NOEXC
+CMP r1,r0
+JMP[EQ] @pfpd_noexc_type_done
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_noexcept
+ST r1,r0,#W_TY_TMP
+pfpd_noexc_type_done:
 LD r1,r0,#W_FP_CONST
 CMP r1,r0
 JMP[EQ] @pfpd_no_const
@@ -47022,6 +47372,7 @@ ST r0,r0,#W_M_FINAL
 ST r0,r0,#W_M_PURE
 ST r0,r0,#W_M_RQ
 ST r0,r0,#W_M_CONST
+ST r0,r0,#W_M_NOEXC
 ST r0,r0,#W_PF_PRESET
 LD r2,r0,#W_PRESET_SYM
 CMP r2,r0
@@ -47362,6 +47713,8 @@ ST r1,r0,#W_M_OVERRIDE
 CALL @p_adv
 JMP @pfu_spec_l
 pfu_spec_noexc:
+MOVI r1,1
+ST r1,r0,#W_M_NOEXC
 CALL @p_adv
 JMP @pfu_spec_l
 pfu_spec_final_chk:
@@ -47418,6 +47771,12 @@ JMP[EQ] @pfu_spec_no_const
 LA r3,0x01000000
 BOOL.14 r2,r2,r3
 pfu_spec_no_const:
+LD r3,r0,#W_M_NOEXC
+CMP r3,r0
+JMP[EQ] @pfu_spec_no_noexc
+LA r3,0x00800000
+BOOL.14 r2,r2,r3
+pfu_spec_no_noexc:
 LD r1,r0,#W_M_ENT
 ST r2,r1,#SY_USED
 LD r2,r0,#W_M_RQ

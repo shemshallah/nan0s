@@ -3252,8 +3252,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       typedef reads, typedef function/member fp calls, host clang++/g++ parity
       and native x86-64; 6 negatives cover !C000B typedef scalar/local/global
       pointer/pointer-to-const-typedef assignment and function/member function
-      pointer typedef reassignment; limits: variadic/noexcept remain; gated by
-      `ncc_cpp_typedefconst_gate` (native x86-64 positive + 6 negatives).
+      pointer typedef reassignment; limits: bare noexcept-qualified function
+      pointer types landed in a later slice; variadic and parameterized-
+      noexcept distinction remains; gated by `ncc_cpp_typedefconst_gate`
+      (native x86-64 positive + 6 negatives).
+- [x] C++ noexcept-qualified function and member-function pointer types:
+      TY_FUNC TY_SIGN bit2 stores noexcept via ty_func_is_noexcept/
+      ty_func_set_noexcept and ty_func_same compares it; p_func W_M_NOEXC
+      (0xF0A3E) stamps SY_USED 0x00800000 on function/method symbols for
+      trailing noexcept; ty_func_from_sym/ty_func_from_method propagate into
+      function types; p_funcptr_decl/p_funcptr_type parse trailing noexcept
+      (W_FP_NOEXC 0xF0A3D) in declarators/typedefs/params/casts;
+      ty_func_noexc_rel/ty_fp_chain_conv/ty_mfunc_conv allow directional
+      noexcept removal (lower rank 50) and reject noexcept addition while
+      ptr_const_check applies the rule to member-function pointers; positive
+      covers noexcept prototypes/definitions, inline/out-of-line methods,
+      function/member pointer declarations, typedefs, params, removal
+      assignment/static_cast, overload selection, host clang++/g++ parity and
+      native x86-64; 7 negatives cover !C0048 noexcept addition in function
+      pointer init/assignment/static_cast/call-arg/typedef and !C000B member
+      pointer init/assignment; limits: variadic (...) distinction and
+      parameterized noexcept(expr)/noexcept(false) specs remain; gated by
+      `ncc_cpp_noexcept_gate` (native x86-64 positive + 7 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
