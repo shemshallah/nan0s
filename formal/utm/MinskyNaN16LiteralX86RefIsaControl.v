@@ -59,6 +59,13 @@ Proof.
     reflexivity.
 Qed.
 
+Lemma x64_ref_run_succ :
+  forall fuel bytes r,
+    x64_ref_run (S fuel) bytes r =
+    if ri_halted r then r
+    else x64_ref_run fuel bytes (x64_ref_step bytes r).
+Proof. reflexivity. Qed.
+
 Lemma x64_ref_run_one_eq_step :
   forall bytes r,
     ri_halted r = false ->
@@ -190,9 +197,9 @@ Proof.
         (x64_encode xi_ret ++ rest))) r =
     x64_ref_step_instr xi_ret
       (x64_ref_step_instr (xi_jcc cc rel) r)).
-  { cbn [x64_ref_run]. rewrite Hhalt. cbn iota.
+  { rewrite x64_ref_run_succ, Hhalt. cbn iota.
     rewrite Hstep.
-    cbn [x64_ref_run]. rewrite Hhalt1. cbn iota.
+    rewrite x64_ref_run_succ, Hhalt1. cbn iota.
     unfold x64_ref_step. rewrite Hhalt1. cbn iota. rewrite HdecRet.
     reflexivity. }
   rewrite Hrun2.
@@ -750,6 +757,7 @@ Qed.
 Print Assumptions two32_lt_two64.
 Print Assumptions x64_encode_call_length.
 Print Assumptions x64_ref_step_instr_ctl_known.
+Print Assumptions x64_ref_run_succ.
 Print Assumptions x64_ref_run_one_eq_step.
 Print Assumptions x64_ref_step_decode_eq.
 Print Assumptions x64_ref_run_one_ctl_known.
