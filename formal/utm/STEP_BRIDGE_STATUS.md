@@ -2863,7 +2863,10 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86RefIsaConditionAudit.v` separately proves that
   on every admissible flag state (not both ZF and CF set), the
   reference condition codes equal the standard x86-64 definitions for
-  all eight `X64CC` values.  Audit metadata
+  all eight `X64CC` values.  Its `x64_std_cc_holds_pjmp_of_preg` and
+  `x64_std_cc_holds_pretp_of_preg` theorems additionally connect the
+  encoded relocated conditional-jump and predicated-return condition
+  bytes to the standard x86 predicate semantics.  Audit metadata
   `formal/utm/data/x64_ref_isa_external_audit.json` records the pass:
   the raw project encoding is now conformant x86-64.  Control transfers
   use position-independent real x86-64 sequences through scratch `R11`:

@@ -2858,6 +2858,8 @@ def main() -> int:
                 "Definition x64_std_x86_cc",
                 "Lemma x64_ref_cc_holds_std_of_admissible",
                 "Theorem x64_ref_cc_holds_matches_independent_x86",
+                "Theorem x64_std_cc_holds_pjmp_of_preg",
+                "Theorem x64_std_cc_holds_pretp_of_preg",
             )
         ),
     )
