@@ -2381,6 +2381,26 @@ def main() -> int:
         ),
     )
     try:
+        architecture_capstone_text = COQ_ARCHITECTURE_CAPSTONE.read_text()
+    except OSError as exc:
+        checker.check("Coq architecture capstone file present", False, str(exc))
+        architecture_capstone_text = ""
+    checker.check(
+        "Coq architecture capstone declarations",
+        all(
+            marker in architecture_capstone_text
+            for marker in (
+                "Theorem nan0s_unified_image_x64_binary_halt_iffN_of_checker",
+                "Theorem fixture_architecture_capstone",
+                "x64_run_extra_halted_check",
+                "x64_run_extra_halted_eq",
+                "fixture_dynamic_hwr_agreement",
+                "fixture_hwr_init_ref_rel",
+                "dev_out fixture_out_dev_final = pass_string",
+            )
+        ),
+    )
+    try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()
     except OSError as exc:
         checker.check("Coq x86 relocation-program demo file present", False, str(exc))
