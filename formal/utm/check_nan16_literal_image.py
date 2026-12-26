@@ -77,6 +77,7 @@ COQ_X64_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX64BinaryHalt.v"
 COQ_X64_ALWAYS_RIGHT = ROOT / "formal/utm/MinskyNaN16LiteralX64AlwaysRight.v"
 COQ_X64_FAMILY_BINARY_HALT = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyBinaryHalt.v"
 COQ_X64_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64Universality.v"
+COQ_X64_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64ArchitectureCapstone.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2271,6 +2272,25 @@ def main() -> int:
                 "Theorem x64_binary_halt_of_exact_check",
                 "Lemma X64BinaryHaltRunN_addr",
                 "Theorem nan0s_unified_image_x64_binary_halt_iffN",
+            )
+        ),
+    )
+    try:
+        x64_architecture_capstone_text = COQ_X64_ARCHITECTURE_CAPSTONE.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 architecture capstone file present", False, str(exc))
+        x64_architecture_capstone_text = ""
+    checker.check(
+        "Coq x64 architecture capstone declarations",
+        all(
+            marker in x64_architecture_capstone_text
+            for marker in (
+                "Theorem x64_dynamic_hwr_agreement",
+                "Theorem fixture_dynamic_hwr_agreement",
+                "x64_ip_dynamic_run_eq_driver",
+                "x64_hwr_run_full_eq_driver",
+                "x64_hwr_run_rel",
+                "fixture_hwr_run_final",
             )
         ),
     )

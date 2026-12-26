@@ -2723,7 +2723,15 @@ frame; the canonical VM/address halting form is already unconditional.
   source-halting equivalence with the dynamic byte-IP x86-64 loop
   modulo the explicit premise that the minimal halted run satisfies
   `x64_run_extra` (together with the 32-bit tape-window bound).
-  Remaining Track D/E work is discharging that extra-bound premise for
+  `MinskyNaN16LiteralX64ArchitectureCapstone.v` connects the dynamic
+  byte-IP loop with the relocated coupled hardware driver:
+  `x64_dynamic_hwr_agreement` proves agreement of full states, byte IP,
+  hardware execution, halted flags and output for any valid relocated
+  run, and `fixture_dynamic_hwr_agreement` packages the concrete fixture
+  capstone across the dynamic loop, relocated hardware and literal
+  final state (including `Z64FullRep`, halted state, pc 28, PASS output
+  and block-offset IPs).
+  Remaining Track D/E work is discharging the extra-bound premise for
   arbitrary sources, further parameterized family witnesses, and
   output/state projections.
 - Optional: project the final VM PC, `r1` and control cells from
