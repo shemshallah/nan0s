@@ -41,7 +41,7 @@ Definition pwl1_kw : nat := pwl_clock 1.
 Definition pwl1_tn : nat := 2 * pwl1_kw + 2.
 
 Definition pwl1_loop0 : LPState :=
-  x64_embedded_loop_init pwl1_tn pwl_rows 1 (pwl_start 1)
+  x64_embedded_loop_init pwl1_tn (pwl_rows 1) (pwl_start 1)
     pwl1_kw pwl1_kw.
 
 Definition pwl1_bound : nat := 1000000.
@@ -66,7 +66,7 @@ Qed.
 
 Lemma pwl1_no_halt_check :
   no_halt_before_cfg pwl1_kw
-    (lic_native_init pwl_rows 1 (pwl_start 1) pwl1_kw) = true.
+    (lic_native_init (pwl_rows 1) (pwl_start 1) pwl1_kw) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma pwl1_check :
@@ -74,7 +74,7 @@ Lemma pwl1_check :
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem pwl1_x64_binary_halt :
-  X64BinaryHaltRunN 1 pwl_rows 1 (pwl_start 1).
+  X64BinaryHaltRunN 1 (pwl_rows 1) (pwl_start 1).
 Proof.
   apply (pwl_x64_binary_halt_of_check 1 pwl1_kw pwl1_bound).
   - exact (le_n 1).
@@ -84,7 +84,7 @@ Proof.
   - exact (x64_tn_bound_of_lt20 pwl1_kw pwl1_kw_lt20).
   - exact (x64_tn_ge264_of_ge131 pwl1_kw pwl1_kw_ge131).
   - intros i Hi. exact (no_halt_before_cfg_sound pwl1_kw
-      (lic_native_init pwl_rows 1 (pwl_start 1) pwl1_kw)
+      (lic_native_init (pwl_rows 1) (pwl_start 1) pwl1_kw)
       pwl1_no_halt_check i Hi).
   - change (x64_run_extra_halted_check pwl1_tn pwl1_bound pwl1_loop0 = true).
     exact pwl1_check.
@@ -93,7 +93,7 @@ Definition pwl3_kw : nat := pwl_clock 3.
 Definition pwl3_tn : nat := 2 * pwl3_kw + 2.
 
 Definition pwl3_loop0 : LPState :=
-  x64_embedded_loop_init pwl3_tn pwl_rows 3 (pwl_start 3)
+  x64_embedded_loop_init pwl3_tn (pwl_rows 3) (pwl_start 3)
     pwl3_kw pwl3_kw.
 
 Definition pwl3_bound : nat := 1000000.
@@ -118,7 +118,7 @@ Qed.
 
 Lemma pwl3_no_halt_check :
   no_halt_before_cfg pwl3_kw
-    (lic_native_init pwl_rows 3 (pwl_start 3) pwl3_kw) = true.
+    (lic_native_init (pwl_rows 3) (pwl_start 3) pwl3_kw) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma pwl3_check :
@@ -126,7 +126,7 @@ Lemma pwl3_check :
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem pwl3_x64_binary_halt :
-  X64BinaryHaltRunN 3 pwl_rows 3 (pwl_start 3).
+  X64BinaryHaltRunN 3 (pwl_rows 3) (pwl_start 3).
 Proof.
   apply (pwl_x64_binary_halt_of_check 3 pwl3_kw pwl3_bound).
   - exact (le_n 1).
@@ -136,7 +136,7 @@ Proof.
   - exact (x64_tn_bound_of_lt20 pwl3_kw pwl3_kw_lt20).
   - exact (x64_tn_ge264_of_ge131 pwl3_kw pwl3_kw_ge131).
   - intros i Hi. exact (no_halt_before_cfg_sound pwl3_kw
-      (lic_native_init pwl_rows 3 (pwl_start 3) pwl3_kw)
+      (lic_native_init (pwl_rows 3) (pwl_start 3) pwl3_kw)
       pwl3_no_halt_check i Hi).
   - change (x64_run_extra_halted_check pwl3_tn pwl3_bound pwl3_loop0 = true).
     exact pwl3_check.
@@ -145,7 +145,7 @@ Definition pwr3r0_kw : nat := pwr_R_clock 3 0.
 Definition pwr3r0_tn : nat := 2 * pwr3r0_kw + 2.
 
 Definition pwr3r0_loop0 : LPState :=
-  x64_embedded_loop_init pwr3r0_tn pwr_rows 3 (pwr_start_R 3 0)
+  x64_embedded_loop_init pwr3r0_tn (pwr_rows 3) (pwr_start_R 3 0)
     pwr3r0_kw pwr3r0_kw.
 
 Definition pwr3r0_bound : nat := 1000000.
@@ -170,7 +170,7 @@ Qed.
 
 Lemma pwr3r0_no_halt_check :
   no_halt_before_cfg pwr3r0_kw
-    (lic_native_init pwr_rows 3 (pwr_start_R 3 0) pwr3r0_kw) = true.
+    (lic_native_init (pwr_rows 3) (pwr_start_R 3 0) pwr3r0_kw) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma pwr3r0_check :
@@ -178,7 +178,7 @@ Lemma pwr3r0_check :
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem pwr3r0_x64_binary_halt :
-  X64BinaryHaltRunN 3 pwr_rows 3 (pwr_start_R 3 0).
+  X64BinaryHaltRunN 3 (pwr_rows 3) (pwr_start_R 3 0).
 Proof.
   apply (pwr_R_x64_binary_halt_of_check 3 0 pwr3r0_kw pwr3r0_bound).
   - reflexivity.
@@ -187,7 +187,7 @@ Proof.
   - exact (x64_tn_bound_of_lt20 pwr3r0_kw pwr3r0_kw_lt20).
   - exact (x64_tn_ge264_of_ge131 pwr3r0_kw pwr3r0_kw_ge131).
   - intros i Hi. exact (no_halt_before_cfg_sound pwr3r0_kw
-      (lic_native_init pwr_rows 3 (pwr_start_R 3 0) pwr3r0_kw)
+      (lic_native_init (pwr_rows 3) (pwr_start_R 3 0) pwr3r0_kw)
       pwr3r0_no_halt_check i Hi).
   - change (x64_run_extra_halted_check pwr3r0_tn pwr3r0_bound pwr3r0_loop0 = true).
     exact pwr3r0_check.
