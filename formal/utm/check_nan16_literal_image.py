@@ -91,6 +91,7 @@ COQ_X86_REFISA_HWRLP = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwrLp.v"
 COQ_X86_REFISA_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFixture.v"
 COQ_X86_REFISA_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaCapstone.v"
 COQ_X86_REFISA_FULL_CHECK_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFullCheckFixture.v"
+COQ_X64_REFERENCE_UNIVERSALITY_SPLIT = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceUniversalitySplit.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
 COQ_X86_REFISA_EXTERNAL_VECTORS = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaExternalVectors.v"
 X86_REFISA_EXTERNAL_CHECK = ROOT / "formal/utm/check_x64_ref_isa_external.py"
@@ -2746,6 +2747,21 @@ def main() -> int:
                 "Lemma x64_embedded_full_check_of_components",
                 "Lemma fixture_embedded_full_check_true",
                 "Theorem fixture_embedded_full_check_reference_certificate",
+            )
+        ),
+    )
+    try:
+        x64_ref_univ_split_text = COQ_X64_REFERENCE_UNIVERSALITY_SPLIT.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 split reference-universality file present", False, str(exc))
+        x64_ref_univ_split_text = ""
+    checker.check(
+        "Coq x64 split reference-universality declarations",
+        all(
+            marker in x64_ref_univ_split_text
+            for marker in (
+                "Theorem x64_embedded_full_check_iff_components",
+                "Theorem nan0s_unified_image_x64_reference_halt_iffN_split",
             )
         ),
     )

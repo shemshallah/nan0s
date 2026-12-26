@@ -2872,6 +2872,12 @@ frame; the canonical VM/address halting form is already unconditional.
   by prefix restriction, and pairs the full-checker bit with the
   fixture reference/hardware halted certificate in
   `fixture_embedded_full_check_reference_certificate`.
+  `MinskyNaN16LiteralX64ReferenceUniversalitySplit.v` proves
+  `x64_embedded_full_check_iff_components` (equivalence of the combined
+  checker with the exact extra, hardware LP and shadow component
+  checkers) and restates the reference-augmented universality theorem
+  with separate component-checker contracts as
+  `nan0s_unified_image_x64_reference_halt_iffN_split`.
 
 ## Fast debug
 
