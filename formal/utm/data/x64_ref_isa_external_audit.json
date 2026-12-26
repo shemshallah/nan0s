@@ -1,0 +1,62 @@
+{
+  "code_base": 4194304,
+  "condition_code_scope": "ZF/CF-only predicates cc_e/cc_ne/cc_b/cc_ae/cc_be/cc_a",
+  "halted_pc_convention": "halted snapshot reports the HLT byte offset",
+  "instructions_covered": [
+    "xi_add_eax_ecx",
+    "xi_add_ecx_imm",
+    "xi_and_eax_ecx",
+    "xi_call",
+    "xi_cmp_eax_ecx",
+    "xi_halt",
+    "xi_jcc",
+    "xi_jmp",
+    "xi_mov_eax_idx",
+    "xi_mov_eax_imm",
+    "xi_mov_eax_m",
+    "xi_mov_ecx_imm",
+    "xi_mov_ecx_m",
+    "xi_mov_idx_eax",
+    "xi_mov_m_eax",
+    "xi_mov_m_ecx",
+    "xi_mov_mi",
+    "xi_nop",
+    "xi_ret",
+    "xi_shl_eax",
+    "xi_shr_eax",
+    "xi_sub_eax_ecx"
+  ],
+  "oracle": "independent-python-x86-64-subset",
+  "oracle_language": "Python",
+  "raw_control_encoding_delta": {
+    "opcodes": [
+      "E9",
+      "0F 82..87",
+      "E8"
+    ],
+    "project_encoding": "absolute target offset in rel32 field (x64_reloc_block)",
+    "validation_handling": "independent oracle uses correctly normalized RIP-relative bytes; project semantics is validated on the same abstract instruction sequence",
+    "x86_64_encoding": "signed RIP-relative displacement from next instruction"
+  },
+  "raw_control_fields_conformant": false,
+  "semantic_result": "pass",
+  "stack_model": "reference byte stack compared with the independent low-memory stack at RSP=64, return-slot address 56",
+  "vector_count": 15,
+  "vectors": [
+    "ext_alu_flags",
+    "ext_sub_flags",
+    "ext_shift_flags",
+    "ext_shr_flags",
+    "ext_memory_ops",
+    "ext_add_ecx_imm",
+    "ext_jmp",
+    "ext_jcc_e_taken",
+    "ext_jcc_e_fallthrough",
+    "ext_jcc_ne_taken",
+    "ext_jcc_b_taken",
+    "ext_jcc_ae_taken",
+    "ext_jcc_be_taken",
+    "ext_jcc_a_taken",
+    "ext_call_ret"
+  ]
+}
