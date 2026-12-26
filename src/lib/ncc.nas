@@ -1452,6 +1452,7 @@
 .equ W_FP_TMP        0xF0A35  ; abstract function-pointer type construction temp
 .equ W_FP_CALLSYM    0xF0A36  ; indirect-call callee symbol across args
 .equ W_FP_OBJ_CONST  0xF0A37  ; function-pointer declarator object const flag
+.equ W_MS_MCONST     0xF0A38  ; matched data-member declared const flag
 .equ W_CT_CONST      0xF0F5B  ; cast type-id trailing const flag
 .equ W_MP_OBJCONST   0xF0F5C  ; member-pointer operator receiver const flag
 .equ W_FS_A          0xF0F5D  ; function signature compare A
@@ -9314,6 +9315,14 @@ LD r1,r3,0
 CALL @sym_entry
 LD r2,r0,#W_ACCESS
 ST r2,r1,#SY_CLS
+LD r2,r0,#W_TCONST
+CMP r2,r0
+JMP[EQ] @pss_static_nc
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+pss_static_nc:
 CALL @p_adv
 LD r1,r0,#W_STYPE
 CALL @p_array_suffix
@@ -9556,6 +9565,14 @@ LD r1,r3,0
 CALL @sym_entry
 LD r2,r0,#W_ACCESS
 ST r2,r1,#SY_CLS
+LD r2,r0,#W_TCONST
+CMP r2,r0
+JMP[EQ] @pss_mem_name_nc
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+pss_mem_name_nc:
 CALL @p_adv
 ; bit-field width?
 LD r1,r0,#W_TKA
@@ -10139,6 +10156,12 @@ ST r1,r0,#W_MS_BITS
 ADDI r3,r14,-1
 LD r1,r3,0
 ST r1,r0,#W_MS_MIDX
+LD r1,r0,#W_MST_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.8 r2,r2,r3
+ST r2,r0,#W_MS_MCONST
 ms_count:
 LD r1,r0,#W_MS_COUNT
 ADD r1,r1,r13
@@ -10204,6 +10227,7 @@ ST r0,r0,#W_MS_OFF
 ST r0,r0,#W_MS_TY
 ST r0,r0,#W_MS_BITS
 ST r0,r0,#W_MS_MIDX
+ST r0,r0,#W_MS_MCONST
 MOVI r2,0
 CALL @member_search
 LD r1,r0,#W_MS_COUNT
@@ -16260,7 +16284,8 @@ CALL @px_addr_g
 LD r1,r0,#W_STAT_TYPE
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
-ST r0,r0,#W_LCONST
+LD r1,r0,#W_MS_MCONST
+ST r1,r0,#W_LCONST
 ST r0,r0,#W_LBIT
 MOVI r1,1
 ST r1,r0,#W_LVAL
@@ -18855,6 +18880,13 @@ ST r1,r0,#W_LBIT
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
+; member declared const keeps lvalue const even through a mutable object
+LD r1,r0,#W_MS_MCONST
+CMP r1,r0
+JMP[EQ] @pxf_dot_mc_done
+MOVI r1,1
+ST r1,r0,#W_LCONST
+pxf_dot_mc_done:
 ; member of an rvalue object is an xvalue: propagate receiver category,
 ; except reference members which are always lvalues
 LD r1,r0,#W_RV_SAVE
@@ -18872,7 +18904,8 @@ CALL @deref_ref_lvalue
 JMP @pxf_loop
 pxf_dot_static:
 ST r1,r0,#W_TB
-ST r0,r0,#W_LCONST
+LD r1,r0,#W_MS_MCONST
+ST r1,r0,#W_LCONST
 LD r1,r0,#W_TA
 MOVI r2,2
 CMP r1,r2
@@ -19026,6 +19059,12 @@ LD r1,r0,#W_MEMBIT
 ST r1,r0,#W_LBIT
 LD r1,r0,#W_MT_RCCONST
 ST r1,r0,#W_LCONST
+LD r1,r0,#W_MS_MCONST
+CMP r1,r0
+JMP[EQ] @pxf_arrow_mc_done
+MOVI r1,1
+ST r1,r0,#W_LCONST
+pxf_arrow_mc_done:
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
@@ -19042,7 +19081,8 @@ CALL @ir_op
 LD r1,r0,#W_TB
 CALL @px_addr_g
 ST r0,r0,#W_LBIT
-ST r0,r0,#W_LCONST
+LD r1,r0,#W_MS_MCONST
+ST r1,r0,#W_LCONST
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
@@ -46774,7 +46814,20 @@ ST r1,r0,#W_LBIT
 LD r1,r0,#W_MT_RET
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
+; const member or const method receiver marks bare lvalue const
+LD r1,r0,#W_MS_MCONST
+CMP r1,r0
+JMP[NE] @pbm_mc_yes
+LD r1,r0,#W_M_CONST
+CMP r1,r0
+JMP[EQ] @pbm_mc_done
+pbm_mc_yes:
+MOVI r1,1
+ST r1,r0,#W_LCONST
+JMP @pbm_mc_done2
+pbm_mc_done:
 ST r0,r0,#W_LCONST
+pbm_mc_done2:
 MOVI r1,2
 ST r1,r0,#W_LVAL
 CALL @deref_ref_lvalue
@@ -46786,7 +46839,8 @@ CALL @px_addr_g
 LD r1,r0,#W_MT_RET
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
-ST r0,r0,#W_LCONST
+LD r1,r0,#W_MS_MCONST
+ST r1,r0,#W_LCONST
 ST r0,r0,#W_LBIT
 MOVI r1,1
 ST r1,r0,#W_LVAL

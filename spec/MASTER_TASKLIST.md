@@ -3198,10 +3198,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       x86-64; 6 negatives cover !C000B assignment to const local/global/
       parameter pointers, assignment through a const reference to a pointer,
       const pointer-to-const reassignment and writing through a const inner
-      pointer layer; limits: struct/class const pointer data members, const
-      pointer typedef aliases and inner cv layers in function-pointer
-      declarators remain; variadic/noexcept remain; gated by
+      pointer layer; limits: struct/class const data members landed in a
+      later slice; const pointer typedef aliases and inner cv layers in
+      function-pointer declarators remain; variadic/noexcept remain; gated by
       `ncc_cpp_ptrconstobj_gate` (native x86-64 positive + 6 negatives).
+- [x] C++ const-qualified data members and member-access constness:
+      `pss_mem_name`/`pss_static_go` mark member symbols const from W_TCONST
+      after `p_ptr_suffix`; `member_search` records matched member constness
+      in new scratch `W_MS_MCONST` (0xF0A38) and `p_member_lookup` resets it;
+      `pxf_dot`/`pxf_arrow` data-member/static paths and `pp_bare_member`
+      combine member constness with receiver and method (`W_M_CONST`)
+      constness so const member assignment via dot/arrow/reference/inherited
+      member/body rejects with !C000B while reads, pointee writes and
+      constructor init remain valid, and const methods mutating non-const
+      bare members reject too; positive covers const scalar/pointer member
+      reads and pointee writes via dot/arrow, inherited const members, const
+      method reads, static const pointer member reads, host clang++/g++
+      parity and native x86-64; 6 negatives cover !C000B dot/arrow const
+      member assignment, inherited const pointer assignment, nonconst method
+      writing const member and const method writing nonconst member; limits:
+      const pointer typedef aliases and inner cv function-pointer declarator
+      layers remain; variadic/noexcept remain; gated by
+      `ncc_cpp_memberconst_gate` (native x86-64 positive + 6 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

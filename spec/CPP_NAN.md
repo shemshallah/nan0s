@@ -1904,11 +1904,31 @@ order for the rest of the P1 C++17 track.
   x86-64.  Negatives cover `!C000B` assignment to const local/global/parameter
   pointers, assignment through a const reference to a pointer, const pointer-
   to-const reassignment and writing through a const inner pointer layer.
-  Limits: top-level const pointer data members in structs/classes
-  (`struct S { int* const p; }`), const pointer typedef aliases and inner
-  pointer-layer cv qualifiers in function-pointer declarators (`int (*const
-  *pp)(int)`) remain outside this slice; variadic/noexcept distinction
-  remains.
+  Limits: top-level const data members in structs/classes landed in the next
+  slice; const pointer typedef aliases and inner pointer-layer cv qualifiers
+  in function-pointer declarators (`int (*const *pp)(int)`) remain outside
+  this slice; variadic/noexcept distinction remains.
+
+- **Const-qualified data members and member-access constness**
+  (`tools/ncc_cpp_memberconst_gate.sh`): `pss_mem_name` and `pss_static_go`
+  mark data-member symbols with the `SY_USED` const bit when `W_TCONST` after
+  `p_ptr_suffix` is set; `member_search` records the matched member's const
+  flag in `W_MS_MCONST` (`0xF0A38`) and `p_member_lookup` resets it.
+  `pxf_dot`/`pxf_arrow` data-member paths, static member paths and
+  `pp_bare_member` combine member constness with receiver/method constness
+  (`W_M_CONST`), so assigning a const scalar/pointer member through `.`,
+  `->`, references, inherited members or method bodies reports `!C000B`,
+  while reads, writes through a const pointer member to a non-const pointee
+  and constructor initialization remain valid.  A `const` method mutating a
+  non-const member through bare member syntax is also rejected.  Positive
+  coverage includes const scalar/pointer member reads and pointee writes via
+  dot/arrow, inherited const members, const method reads, static const
+  pointer member reads, clang++/g++ parity and native x86-64.  Negatives cover
+  `!C000B` assignment to const scalar/pointer members via dot/arrow, inherited
+  const pointer member, non-const method writing a const member and const
+  method writing a non-const member.  Limits: const pointer typedef aliases
+  and inner pointer-layer cv qualifiers in function-pointer declarators
+  (`int (*const *pp)(int)`) remain; variadic/noexcept distinction remains.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
