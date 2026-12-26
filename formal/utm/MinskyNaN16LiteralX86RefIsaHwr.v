@@ -54,32 +54,28 @@ Lemma x64_hwr_call_fix_hw_rel :
     X64RefRel (x64_hwr_call_fix_hw pc h) (x64_ref_call_fix pc r).
 Proof.
   intros pc h r Hrel.
-  pose proof Hrel as HrelKeep.
   destruct Hrel as [Hip Hhalt Heax Hecx Hrcw Hmem Hzf Hcf Hstk].
   constructor.
   - exact Hip.
   - exact Hhalt.
+  - cbn [x64_hwr_call_fix_hw x64_ref_call_fix x64_ref_eax
+         x64_call_return_write hw_exec z_eax].
+    exact Heax.
+  - cbn [x64_hwr_call_fix_hw x64_ref_call_fix x64_ref_ecx
+         x64_call_return_write hw_exec z_ecx].
+    exact Hecx.
+  - cbn [x64_hwr_call_fix_hw x64_ref_call_fix x64_ref_ecx
+         x64_call_return_write hw_exec z_ecx].
+    exact Hrcw.
   - cbn [x64_hwr_call_fix_hw x64_ref_call_fix
-         x64_call_return_write z_eax z_mem].
-    destruct (hw_exec h) as [m eax ecx zf cf].
-    cbn [x64_call_return_write z_eax]. exact Heax.
-  - cbn [x64_hwr_call_fix_hw x64_ref_call_fix x64_call_return_write z_ecx].
-    destruct (hw_exec h) as [m eax ecx zf cf].
-    cbn [x64_call_return_write z_ecx]. exact Hecx.
-  - cbn [x64_hwr_call_fix_hw x64_ref_call_fix x64_call_return_write z_ecx].
-    destruct (hw_exec h) as [m eax ecx zf cf].
-    cbn [x64_call_return_write z_ecx]. exact Hrcw.
-  - cbn [x64_hwr_call_fix_hw x64_ref_call_fix x64_call_return_write z_mem].
-    destruct (hw_exec h) as [m eax ecx zf cf].
-    cbn [x64_call_return_write z_mem]. rewrite Hmem. reflexivity.
+         x64_call_return_write hw_exec z_mem].
+    rewrite Hmem. reflexivity.
   - intros Hk. cbn [x64_hwr_call_fix_hw x64_ref_call_fix
-      x64_call_return_write z_zf].
-    destruct (hw_exec h) as [m eax ecx zf cf].
-    cbn [x64_call_return_write z_zf]. exact (Hzf Hk).
+      x64_call_return_write hw_exec z_zf].
+    exact (Hzf Hk).
   - intros Hk. cbn [x64_hwr_call_fix_hw x64_ref_call_fix
-      x64_call_return_write z_cf].
-    destruct (hw_exec h) as [m eax ecx zf cf].
-    cbn [x64_call_return_write z_cf]. exact (Hcf Hk).
+      x64_call_return_write hw_exec z_cf].
+    exact (Hcf Hk).
   - cbn [x64_hwr_call_fix_hw x64_ref_call_fix x64_call_return_write
       hw_stack hw_halted].
     exact Hstk.
