@@ -81,6 +81,7 @@ COQ_X64_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64Architec
 COQ_X64_FAMILY_MORE = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyMore.v"
 COQ_X64_OUTPUT_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64OutputCapstone.v"
 COQ_X86_REFISA_BRIDGE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaBridge.v"
+COQ_LITERAL_VM_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralVMProjection.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2355,6 +2356,26 @@ def main() -> int:
                 "Theorem x64_ref_run_refines_hw_of_rel",
                 "Definition fixture_hwr_init_ref",
                 "Theorem fixture_hwr_init_ref_rel",
+            )
+        ),
+    )
+    try:
+        literal_vm_projection_text = COQ_LITERAL_VM_PROJECTION.read_text()
+    except OSError as exc:
+        checker.check("Coq literal VM projection file present", False, str(exc))
+        literal_vm_projection_text = ""
+    checker.check(
+        "Coq literal VM final projection declarations",
+        all(
+            marker in literal_vm_projection_text
+            for marker in (
+                "Lemma Rlp_literal_final_projections",
+                "Theorem fixture_vm_final_state",
+                "vm_pc vm = 28",
+                "vm_reg vm 1 = 4357",
+                "vm_mem vm action_state_addr = 2",
+                "vm_mem vm action_head_addr = 166",
+                "vm_mem vm action_halt_addr = 0",
             )
         ),
     )

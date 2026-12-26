@@ -2750,10 +2750,11 @@ frame; the canonical VM/address halting form is already unconditional.
   Remaining Track D/E work is discharging the extra-bound premise for
   arbitrary sources, further parameterized family witnesses, and
   output/state projections.
-- Optional: project the final VM PC, `r1` and control cells from
-  `fixture_lp_run_refines` together with
-  `MinskyNaN16LiteralRun.literal_full_run_pass`.  The `Rlp` theorem is
-  already the concrete bridge; this projection is a corollary.
+  `MinskyNaN16LiteralVMProjection.v` closes the final canonical-VM
+  projection: `Rlp_literal_final_projections` and
+  `fixture_vm_final_state` expose the final VM PC `28`, halted flag,
+  register `r1 = 4357`, link register, and state/head/halt control
+  cells `2`, `166`, `0`.
 
 ## Fast debug
 
