@@ -3145,7 +3145,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       mismatches and `!C0054` non-const reference to a function-pointer
       temporary; limits: direct reference call syntax and inline
       function-address indirect-call arguments landed in the next slice;
-      top-level const declarators/variadic-noexcept remain limited; gated by
+      const function-pointer declarators landed in a later slice;
+      variadic-noexcept remains limited; gated by
       `ncc_cpp_fpnested_gate` (native x86-64 positive + 8 negatives).
 - [x] C++ indirect calls through function-pointer references and preserved
       callee symbols: `pp_call_fp` detects TY_REF symbols whose referent is a
@@ -3160,9 +3161,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       arguments including nested function-pointer parameters, host clang++/g++
       parity and native x86-64; 4 negatives cover !C0008 direct calls through
       non-callable references (int*, int**, int) and !C0048 wrong-signature
-      inline function address passed to an indirect call; limits: top-level
-      const fp declarators and variadic/noexcept distinction remain; gated by
-      `ncc_cpp_fpindirect_gate` (native x86-64 positive + 4 negatives).
+      inline function address passed to an indirect call; limits: const fp
+      declarators landed in a later slice and variadic/noexcept distinction
+      remains; gated by `ncc_cpp_fpindirect_gate` (native x86-64 positive + 4
+      negatives).
+- [x] C++ const-qualified function and member-function pointer declarators:
+      `p_funcptr_decl` consumes pointer-object cv qualifiers after pointer
+      layers before reference/name, records constness in `W_FP_OBJ_CONST`
+      (0xF0A37), and marks non-typedef function/member-function pointer
+      symbols with the `SY_USED` const bit; `p_funcptr_type` consumes the same
+      qualifiers in abstract cast/nested-parameter declarators; existing
+      const-lvalue assignment checks reject mutation of const local/global/
+      parameter/member function pointers and const references to function
+      pointers with !C000B while calls/reads work; positive covers const
+      local/global/parameter/member pointer calls, pointer comparison,
+      static_cast to const function-pointer type, const reference to function
+      pointer, host clang++/g++ parity and native x86-64; 6 negatives cover
+      !C000B assignment to const local/global/parameter/member function
+      pointers, null assignment and assignment through a const reference;
+      limits: inner pointer-layer cv qualifiers, const typedef aliases and
+      general object-pointer top-level const remain; variadic/noexcept remain;
+      gated by `ncc_cpp_fpconst_gate` (native x86-64 positive + 6 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

@@ -1451,6 +1451,7 @@
 .equ W_FP_REF        0xF0A34  ; function-pointer declarator reference mode 0/1/2
 .equ W_FP_TMP        0xF0A35  ; abstract function-pointer type construction temp
 .equ W_FP_CALLSYM    0xF0A36  ; indirect-call callee symbol across args
+.equ W_FP_OBJ_CONST  0xF0A37  ; function-pointer declarator object const flag
 .equ W_CT_CONST      0xF0F5B  ; cast type-id trailing const flag
 .equ W_MP_OBJCONST   0xF0F5C  ; member-pointer operator receiver const flag
 .equ W_FS_A          0xF0F5D  ; function signature compare A
@@ -38087,6 +38088,28 @@ ADDI r5,r14,-4
 ST r1,r5,0
 JMP @pfat_stars
 pfat_after_stars:
+pfat_q:
+MOVI r1,#KW_CONST
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfat_q_vol
+CALL @p_adv
+JMP @pfat_q
+pfat_q_vol:
+MOVI r1,#KW_VOLATILE
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfat_q_restrict
+CALL @p_adv
+JMP @pfat_q
+pfat_q_restrict:
+MOVI r1,#KW_RESTRICT
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfat_chk_land
+CALL @p_adv
+JMP @pfat_q
+pfat_chk_land:
 MOVI r1,#P_LAND
 CALL @p_at_p
 CMP r1,r0
@@ -38234,6 +38257,7 @@ ST r0,r0,#W_MF_FLAG
 ST r0,r0,#W_MF_CLS
 ST r0,r0,#W_FP_STARS
 ST r0,r0,#W_FP_REF
+ST r0,r0,#W_FP_OBJ_CONST
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
@@ -38274,12 +38298,35 @@ pfpd_stars:
 MOVI r1,#P_STAR
 CALL @p_at_p
 CMP r1,r0
-JMP[EQ] @pfpd_chk_ref
+JMP[EQ] @pfpd_q
 CALL @p_adv
 LD r1,r0,#W_FP_STARS
 ADDI r1,r1,1
 ST r1,r0,#W_FP_STARS
 JMP @pfpd_stars
+pfpd_q:
+MOVI r1,#KW_CONST
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfpd_q_vol
+MOVI r1,1
+ST r1,r0,#W_FP_OBJ_CONST
+CALL @p_adv
+JMP @pfpd_q
+pfpd_q_vol:
+MOVI r1,#KW_VOLATILE
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfpd_q_restrict
+CALL @p_adv
+JMP @pfpd_q
+pfpd_q_restrict:
+MOVI r1,#KW_RESTRICT
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfpd_chk_ref
+CALL @p_adv
+JMP @pfpd_q
 pfpd_chk_ref:
 MOVI r1,#P_LAND
 CALL @p_at_p
@@ -38448,6 +38495,13 @@ LD r1,r0,#W_FPSYM
 CALL @sym_entry
 LD r2,r0,#W_TY_BASE
 ST r2,r1,#SY_AUX
+LD r2,r0,#W_FP_OBJ_CONST
+CMP r2,r0
+JMP[EQ] @pfpd_ret
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
 pfpd_ret:
 LD r1,r0,#W_FPTR_TYPE
 SUB r14,r14,r13

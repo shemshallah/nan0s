@@ -1841,9 +1841,8 @@ order for the rest of the P1 C++17 track.
   `static_cast`/depth/return types and `!C0054` non-const reference binding to
   a function-pointer temporary.  Limits: direct call syntax through
   reference-to-function-pointer bindings and inline function-address arguments
-  to indirect calls landed in the next slice; top-level const function-pointer
-  declarators (`int (*const p)(int)`) and variadic/noexcept distinction
-  remain.
+  to indirect calls landed in the next slice; const function-pointer
+  declarators landed in a later slice; variadic/noexcept distinction remains.
 
 - **Indirect calls through function-pointer references and preserved callee
   symbols** (`tools/ncc_cpp_fpindirect_gate.sh`): `pp_call_fp` detects
@@ -1863,8 +1862,28 @@ order for the rest of the P1 C++17 track.
   `!C0008` direct calls through references to non-function pointers,
   pointer-to-pointer-to-function values and `int` references, plus `!C0048`
   wrong-signature inline function address passed to an indirect call.  Limits:
-  top-level const function-pointer declarators (`int (*const p)(int)`) and
-  variadic/noexcept distinction remain.
+  const function-pointer declarators landed in a later slice; variadic/noexcept
+  distinction remains.
+
+- **Const-qualified function and member-function pointer declarators**
+  (`tools/ncc_cpp_fpconst_gate.sh`): `p_funcptr_decl` consumes pointer-object
+  cv qualifiers (`const`/`volatile`/`restrict`) after the pointer layers and
+  before optional reference/name, records object constness in `W_FP_OBJ_CONST`
+  (`0xF0A37`) and marks non-typedef function/member-function pointer symbols
+  with the `SY_USED` const bit; `p_funcptr_type` consumes the same qualifiers
+  in abstract cast/nested-parameter declarators.  Existing const-lvalue
+  assignment enforcement rejects mutation of const local, global, parameter
+  and member function-pointer objects and const references to function
+  pointers with `!C000B`, while calls and reads remain valid.  Positive
+  coverage includes const local/global/parameter/member pointer calls, pointer
+  comparison, `static_cast` to a const function-pointer type, const reference
+  to a function pointer, clang++/g++ parity and native x86-64.  Negatives cover
+  `!C000B` assignment to const local/global/parameter/member function pointers,
+  null assignment and assignment through a const reference.  Limits: inner
+  pointer-layer cv qualifiers (`int (*const *pp)(int)`), preserved top-level
+  const typedef aliases and general object-pointer top-level const
+  (`int* const p`) remain outside this slice; variadic/noexcept distinction
+  remains.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
