@@ -199,8 +199,11 @@ Proof.
       (x64_ref_step_instr (xi_jcc cc rel) r)).
   { rewrite x64_ref_run_succ, Hhalt. cbn iota.
     rewrite Hstep.
-    rewrite x64_ref_run_succ, Hhalt1. cbn iota.
-    unfold x64_ref_step. rewrite Hhalt1. cbn iota. rewrite HdecRet.
+    rewrite (x64_ref_run_one_eq_step bytes
+      (x64_ref_step_instr (xi_jcc cc rel) r) Hhalt1).
+    rewrite (x64_ref_step_decode_eq bytes
+      (x64_ref_step_instr (xi_jcc cc rel) r) xi_ret rest
+      Hhalt1 HdecRet).
     reflexivity. }
   rewrite Hrun2.
   rewrite (x64_ref_step_instr_ctl_known xi_ret
