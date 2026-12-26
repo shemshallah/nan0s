@@ -39,6 +39,30 @@
     "x86_64_encoding": "signed RIP-relative displacement from next instruction"
   },
   "raw_control_fields_conformant": false,
+  "raw_encoding_differing_vectors": [
+    "ext_jmp",
+    "ext_jcc_e_taken",
+    "ext_jcc_e_fallthrough",
+    "ext_jcc_ne_taken",
+    "ext_jcc_b_taken",
+    "ext_jcc_ae_taken",
+    "ext_jcc_be_taken",
+    "ext_jcc_a_taken",
+    "ext_call_ret"
+  ],
+  "raw_encoding_equal_vectors": [
+    "ext_alu_flags",
+    "ext_sub_flags",
+    "ext_shift_flags",
+    "ext_shr_flags",
+    "ext_memory_ops",
+    "ext_add_ecx_imm"
+  ],
+  "raw_encoding_witness": {
+    "normalized_x86_bytes_hex": "b80100000090e905000000b802000000b903000000f4",
+    "project_bytes_hex": "b80100000090e910000000b802000000b903000000f4",
+    "vector": "ext_jmp"
+  },
   "semantic_result": "pass",
   "stack_model": "reference byte stack compared with the independent low-memory stack at RSP=64, return-slot address 56",
   "vector_count": 15,

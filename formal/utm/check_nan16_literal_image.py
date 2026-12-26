@@ -2709,6 +2709,9 @@ def main() -> int:
             and external_audit.get("vector_count") == 15
             and external_audit.get("semantic_result") == "pass"
             and external_audit.get("raw_control_fields_conformant") is False
+            and len(external_audit.get("raw_encoding_equal_vectors", [])) == 6
+            and len(external_audit.get("raw_encoding_differing_vectors", [])) == 9
+            and "raw_encoding_witness" in external_audit
             and "raw_control_encoding_delta" in external_audit
         ),
     )

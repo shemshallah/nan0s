@@ -341,7 +341,7 @@ def resolve_labels(instrs: list[tuple]) -> dict[str, int]:
     return labels
 
 
-def assemble_x86(instrs: list[tuple]) -> tuple[bytes, int]:
+def assemble_x86(instrs: list[tuple], relative_control: bool = True) -> tuple[bytes, int]:
     labels = resolve_labels(instrs)
     out = bytearray()
     count = 0
@@ -385,19 +385,31 @@ def assemble_x86(instrs: list[tuple]) -> tuple[bytes, int]:
         elif kind == "jmp":
             off = len(out)
             target = labels[ins[1]]
-            disp = target - (off + 5)
-            out += b"\xE9" + struct.pack("<i", disp)
+            if relative_control:
+                disp = target - (off + 5)
+                field = struct.pack("<i", disp)
+            else:
+                field = le32_bytes(target)
+            out += b"\xE9" + field
         elif kind == "jcc":
             cc, target_label = ins[1], ins[2]
             off = len(out)
             target = labels[target_label]
-            disp = target - (off + 6)
-            out += bytes([0x0F, CC_OPCODE[cc]]) + struct.pack("<i", disp)
+            if relative_control:
+                disp = target - (off + 6)
+                field = struct.pack("<i", disp)
+            else:
+                field = le32_bytes(target)
+            out += bytes([0x0F, CC_OPCODE[cc]]) + field
         elif kind == "call":
             off = len(out)
             target = labels[ins[1]]
-            disp = target - (off + 5)
-            out += b"\xE8" + struct.pack("<i", disp)
+            if relative_control:
+                disp = target - (off + 5)
+                field = struct.pack("<i", disp)
+            else:
+                field = le32_bytes(target)
+            out += b"\xE8" + field
         elif kind == "ret":
             out += b"\xC3"
         elif kind == "halt":
@@ -699,16 +711,33 @@ def generate_coq(vectors: list[tuple[VectorSpec, dict]]) -> str:
 
 
 def build_audit(vectors: list[tuple[VectorSpec, dict]]) -> dict:
-    # Raw project control encodings use absolute targets in the rel32 fields.
-    # This is recorded explicitly rather than silently treated as x86-relative.
-    raw_control_delta = False
+    # Compare the project raw relocation-byte encoding (absolute targets in
+    # E9/0F8x/E8 fields) with normalized real x86-64 bytes (RIP-relative).
+    equal_vectors: list[str] = []
+    differing_vectors: list[str] = []
+    witness = None
     for spec, _expected in vectors:
-        labels = resolve_labels(spec.instrs)
-        for ins in spec.instrs:
-            if ins[0] in {"jmp", "jcc", "call"}:
-                target = labels[ins[-1]]
-                if target != 0:
-                    raw_control_delta = True
+        x86_bytes, _ = assemble_x86(spec.instrs, relative_control=True)
+        project_bytes, _ = assemble_x86(spec.instrs, relative_control=False)
+        assert len(x86_bytes) == len(project_bytes)
+        if x86_bytes == project_bytes:
+            equal_vectors.append(spec.name)
+        else:
+            differing_vectors.append(spec.name)
+            if witness is None:
+                witness = {
+                    "vector": spec.name,
+                    "project_bytes_hex": project_bytes.hex(),
+                    "normalized_x86_bytes_hex": x86_bytes.hex(),
+                }
+    # Only control-transfer vectors may differ; every data instruction byte
+    # must agree between the project encoding and real x86-64 encoding.
+    for spec in vector_specs():
+        has_control_disp = any(ins[0] in {"jmp", "jcc", "call"} for ins in spec.instrs)
+        if spec.name in differing_vectors:
+            assert has_control_disp, spec.name
+    assert witness is not None
+    raw_control_delta = bool(differing_vectors)
     return {
         "oracle": "independent-python-x86-64-subset",
         "oracle_language": "Python",
@@ -718,6 +747,9 @@ def build_audit(vectors: list[tuple[VectorSpec, dict]]) -> dict:
         "instructions_covered": sorted(REQUIRED_COQ_CONSTRUCTORS),
         "semantic_result": "pass",
         "raw_control_fields_conformant": not raw_control_delta,
+        "raw_encoding_equal_vectors": equal_vectors,
+        "raw_encoding_differing_vectors": differing_vectors,
+        "raw_encoding_witness": witness,
         "raw_control_encoding_delta": {
             "opcodes": ["E9", "0F 82..87", "E8"],
             "project_encoding": "absolute target offset in rel32 field (x64_reloc_block)",
