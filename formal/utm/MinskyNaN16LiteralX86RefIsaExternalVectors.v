@@ -11,8 +11,8 @@ From Coq Require Import List Arith Bool NArith ZArith.
 Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
-  MinskyNaN16LiteralX86Asm MinskyNaN16LiteralX86Exec
-  MinskyNaN16LiteralX86StackMemory
+  MinskyNaN16LiteralFlatMemory MinskyNaN16LiteralX86Asm
+  MinskyNaN16LiteralX86Exec MinskyNaN16LiteralX86StackMemory
   MinskyNaN16LiteralX86RefIsaData MinskyNaN16LiteralX86RefIsa.
 
 Open Scope nat_scope.
