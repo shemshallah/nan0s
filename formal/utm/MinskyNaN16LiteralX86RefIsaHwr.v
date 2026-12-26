@@ -55,30 +55,21 @@ Lemma x64_hwr_call_fix_hw_rel :
 Proof.
   intros pc h r Hrel.
   destruct Hrel as [Hip Hhalt Heax Hecx Hrcw Hmem Hzf Hcf Hstk].
+  unfold x64_hwr_call_fix_hw, x64_ref_call_fix,
+    x64_ref_eax, x64_ref_ecx, x64_call_return_write.
+  cbn [hw_exec hw_ip hw_stack hw_halted z_mem z_eax z_ecx z_zf z_cf
+       ri_mem ri_rax ri_rcx ri_zf ri_cf ri_zf_known ri_cf_known
+       ri_rip ri_rsp ri_limit ri_stack ri_halted].
   constructor.
   - exact Hip.
   - exact Hhalt.
-  - cbn [x64_hwr_call_fix_hw x64_ref_call_fix x64_ref_eax
-         x64_call_return_write hw_exec z_eax].
-    exact Heax.
-  - cbn [x64_hwr_call_fix_hw x64_ref_call_fix x64_ref_ecx
-         x64_call_return_write hw_exec z_ecx].
-    exact Hecx.
-  - cbn [x64_hwr_call_fix_hw x64_ref_call_fix x64_ref_ecx
-         x64_call_return_write hw_exec z_ecx].
-    exact Hrcw.
-  - cbn [x64_hwr_call_fix_hw x64_ref_call_fix
-         x64_call_return_write hw_exec z_mem].
-    rewrite Hmem. reflexivity.
-  - intros Hk. cbn [x64_hwr_call_fix_hw x64_ref_call_fix
-      x64_call_return_write hw_exec z_zf].
-    exact (Hzf Hk).
-  - intros Hk. cbn [x64_hwr_call_fix_hw x64_ref_call_fix
-      x64_call_return_write hw_exec z_cf].
-    exact (Hcf Hk).
-  - cbn [x64_hwr_call_fix_hw x64_ref_call_fix x64_call_return_write
-      hw_stack hw_halted].
-    exact Hstk.
+  - exact Heax.
+  - exact Hecx.
+  - exact Hrcw.
+  - rewrite Hmem. reflexivity.
+  - intros Hk. exact (Hzf Hk).
+  - intros Hk. exact (Hcf Hk).
+  - exact Hstk.
 Qed.
 
 Lemma x64_hwr_call_fix_rel :
