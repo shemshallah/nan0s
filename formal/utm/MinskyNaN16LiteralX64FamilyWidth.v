@@ -79,7 +79,7 @@ Proof.
   apply (pwl_x64_binary_halt_of_check 1 pwl1_kw pwl1_bound).
   - exact (le_n 1).
   - reflexivity.
-  - ltac:(pose proof pwl1_kw_ge1; lia).
+  - ltac:(pose proof pwl1_kw_ge131; lia).
   - exact (x64_lt32_of_lt20 pwl1_kw pwl1_kw_lt20).
   - exact (x64_tn_bound_of_lt20 pwl1_kw pwl1_kw_lt20).
   - exact (x64_tn_ge264_of_ge131 pwl1_kw pwl1_kw_ge131).
@@ -131,7 +131,7 @@ Proof.
   apply (pwl_x64_binary_halt_of_check 3 pwl3_kw pwl3_bound).
   - exact (le_n 1).
   - reflexivity.
-  - ltac:(pose proof pwl3_kw_ge1; lia).
+  - ltac:(pose proof pwl3_kw_ge131; lia).
   - exact (x64_lt32_of_lt20 pwl3_kw pwl3_kw_lt20).
   - exact (x64_tn_bound_of_lt20 pwl3_kw pwl3_kw_lt20).
   - exact (x64_tn_ge264_of_ge131 pwl3_kw pwl3_kw_ge131).
@@ -182,7 +182,7 @@ Theorem pwr3r0_x64_binary_halt :
 Proof.
   apply (pwr_R_x64_binary_halt_of_check 3 0 pwr3r0_kw pwr3r0_bound).
   - reflexivity.
-  - ltac:(pose proof pwr3r0_kw_ge1; lia).
+  - ltac:(pose proof pwr3r0_kw_ge131; lia).
   - exact (x64_lt32_of_lt20 pwr3r0_kw pwr3r0_kw_lt20).
   - exact (x64_tn_bound_of_lt20 pwr3r0_kw pwr3r0_kw_lt20).
   - exact (x64_tn_ge264_of_ge131 pwr3r0_kw pwr3r0_kw_ge131).
