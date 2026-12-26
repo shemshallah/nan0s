@@ -97,6 +97,10 @@ Proof.
   pose proof
     (x64_ip_dynamic_run_eq_driver fuel prog (x64_program_bytes prog)
       (x64_full_state_of_lp tn L) eq_refl Hwf) as Hdyn.
+  assert (Hdyn' :
+    ips_full (x64_dynamic_run_of_lp prog tn fuel L) =
+    x64_driver_run fuel prog (x64_full_state_of_lp tn L)).
+  { exact Hdyn. }
   assert (HrepL : Z64FullRep tn L (x64_full_state_of_lp tn L)).
   { apply Z64FullRep_state_of_lp; assumption. }
   pose proof
@@ -105,13 +109,13 @@ Proof.
   destruct Hdriver as [Hmem Hpc HhaltD HoutD].
   split; [exact Hrel|].
   split.
-  { rewrite Hdyn. symmetry. exact Hfull. }
-  split; [exact Hdyn|].
+  { rewrite Hdyn'. symmetry. exact Hfull. }
+  split; [exact Hdyn'|].
   split.
-  { rewrite Hdyn. exact Hrip. }
+  { rewrite Hdyn'. exact Hrip. }
   split.
-  { rewrite Hdyn. exact Hrhalt. }
-  rewrite Hdyn. exact HoutD.
+  { rewrite Hdyn'. exact Hrhalt. }
+  rewrite Hdyn'. exact HoutD.
 Qed.
 
 Theorem fixture_dynamic_reference_agreement :
