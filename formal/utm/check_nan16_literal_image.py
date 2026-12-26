@@ -83,6 +83,11 @@ COQ_X64_OUTPUT_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64OutputCapstone
 COQ_X86_REFISA_BRIDGE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaBridge.v"
 COQ_X86_REFISA_HWR = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwr.v"
 COQ_X86_REFISA_HWR_DEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwrDemo.v"
+COQ_X86_REFISA_SHADOW = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaShadow.v"
+COQ_X86_REFISA_BLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaBlock.v"
+COQ_X86_REFISA_CONTROL = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaControl.v"
+COQ_X86_REFISA_HWRLP = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwrLp.v"
+COQ_X86_REFISA_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFixture.v"
 COQ_LITERAL_VM_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralVMProjection.v"
 COQ_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralArchitectureCapstone.v"
 COQ_X64_FAMILY_WRAPPERS = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyWrappers.v"
@@ -2475,6 +2480,89 @@ def main() -> int:
                 "Lemma hwr_demo_ref_ok_bool",
                 "Theorem hwr_demo_ref_run_rel",
                 "Theorem hwr_demo_ref_final_properties",
+            )
+        ),
+    )
+    try:
+        x86_refisa_shadow_text = COQ_X86_REFISA_SHADOW.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA shadow file present", False, str(exc))
+        x86_refisa_shadow_text = ""
+    checker.check(
+        "Coq x86 reference-ISA shadow declarations",
+        all(
+            marker in x86_refisa_shadow_text
+            for marker in (
+                "Definition x64_ref_known_next",
+                "Definition x64_ref_lp_shadow_ins_bool",
+                "Fixpoint x64_ref_lp_shadow_check",
+                "Lemma x64_ref_run_straight_encode",
+            )
+        ),
+    )
+    try:
+        x86_refisa_block_text = COQ_X86_REFISA_BLOCK.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA block file present", False, str(exc))
+        x86_refisa_block_text = ""
+    checker.check(
+        "Coq x86 reference-ISA block declarations",
+        all(
+            marker in x86_refisa_block_text
+            for marker in (
+                "Definition x64_ref_ins_shift_ok",
+                "Lemma x64_hwr_step_len_nonctl",
+                "Lemma x64_ref_nonctl_block_prop",
+            )
+        ),
+    )
+    try:
+        x86_refisa_control_text = COQ_X86_REFISA_CONTROL.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA control file present", False, str(exc))
+        x86_refisa_control_text = ""
+    checker.check(
+        "Coq x86 reference-ISA control declarations",
+        all(
+            marker in x86_refisa_control_text
+            for marker in (
+                "Lemma x64_ref_pjmp_block_prop",
+                "Lemma x64_ref_pcall_block_prop",
+                "Lemma x64_ref_pretp_block_prop",
+                "Theorem x64_ref_hwr_block_prop",
+            )
+        ),
+    )
+    try:
+        x86_refisa_hwrlp_text = COQ_X86_REFISA_HWRLP.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA LP-soundness file present", False, str(exc))
+        x86_refisa_hwrlp_text = ""
+    checker.check(
+        "Coq x86 reference-ISA LP-soundness declarations",
+        all(
+            marker in x86_refisa_hwrlp_text
+            for marker in (
+                "Lemma x64_ref_run_limit",
+                "Lemma x64_ref_hwr_after_limit",
+                "Theorem x64_ref_hwr_ok_of_lp_check",
+            )
+        ),
+    )
+    try:
+        x86_refisa_fixture_text = COQ_X86_REFISA_FIXTURE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA fixture file present", False, str(exc))
+        x86_refisa_fixture_text = ""
+    checker.check(
+        "Coq x86 reference-ISA fixture declarations",
+        all(
+            marker in x86_refisa_fixture_text
+            for marker in (
+                "Lemma fixture_ref_lp_shadow_check_true",
+                "Lemma fixture_ref_hwr_ok",
+                "Theorem fixture_hwr_ref_run_rel",
+                "Theorem fixture_ref_hwr_final_properties",
             )
         ),
     )

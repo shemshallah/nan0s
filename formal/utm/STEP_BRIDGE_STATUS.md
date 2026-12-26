@@ -2787,6 +2787,26 @@ frame; the canonical VM/address halting form is already unconditional.
   CALL/RETP/PUTC countdown demo (`hwr_demo_ref_ok_bool`), and proves the
   reference-run end state relation and final RIP/halt/output properties
   (`hwr_demo_ref_run_rel`, `hwr_demo_ref_final_properties`).
+  `MinskyNaN16LiteralX86RefIsaShadow.v` introduces the tiny known-flag
+  shadow checker `x64_ref_lp_shadow_check` and proves straight-line
+  reference blocks satisfy `x64_ref_run_pre` together with the shadow
+  update `x64_ref_run_straight_encode`.
+  `MinskyNaN16LiteralX86RefIsaBlock.v` and
+  `MinskyNaN16LiteralX86RefIsaControl.v` turn this into the uniform
+  per-block theorem `x64_ref_hwr_block_prop` for every relocated guest
+  instruction, covering conditional jumps, calls, returns, predicated
+  returns, HALT and shift-count side conditions.
+  `MinskyNaN16LiteralX86RefIsaHwrLp.v` proves the generic soundness
+  theorem `x64_ref_hwr_ok_of_lp_check`: the existing LP side checker
+  plus the shadow checker imply the full synchronized reference
+  contract `x64_ref_hwr_ok`, preserving relation, stack limit and
+  shadow state along the induction.
+  `MinskyNaN16LiteralX86RefIsaFixture.v` discharges the shadow checker
+  for the full 21,025-step fixture by computation
+  (`fixture_ref_lp_shadow_check_true`), derives `fixture_ref_hwr_ok`,
+  and therefore the final reference relation, RIP, halt flag, hardware
+  IP and output (`fixture_hwr_ref_run_rel`,
+  `fixture_ref_hwr_final_properties`).
 
 ## Fast debug
 
