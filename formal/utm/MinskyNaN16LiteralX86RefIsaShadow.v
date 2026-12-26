@@ -304,7 +304,9 @@ Proof.
     { cbn [x64_ref_run]. rewrite Hhalt. cbn iota.
       rewrite (Hstep). rewrite (HbytesTail). reflexivity. }
     split.
-    + rewrite x64_ref_run_pre_succ, Hhalt. cbn iota. split.
+    + change (x64_ref_run_pre (S (List.length is))
+        (prefix ++ (x64_encode_program (i :: is) ++ rest)) r).
+      rewrite x64_ref_run_pre_succ, Hhalt. cbn iota. split.
       * unfold x64_ref_decode_pre. rewrite Hdecode. exact Hpre.
       * rewrite Hstep, HbytesTail. exact IHpre.
     + split.
