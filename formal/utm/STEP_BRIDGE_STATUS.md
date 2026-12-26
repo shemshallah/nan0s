@@ -2782,6 +2782,11 @@ frame; the canonical VM/address halting form is already unconditional.
   the synchronized reference run `x64_ref_hwr_run` with the invariant
   theorem `x64_hwr_run_ref_rel` under an explicit per-step reference
   contract `x64_ref_hwr_ok`.
+  `MinskyNaN16LiteralX86RefIsaHwrDemo.v` adds the sound boolean checker
+  `x64_ref_hwr_ok_bool`, checks it by computation on the concrete
+  CALL/RETP/PUTC countdown demo (`hwr_demo_ref_ok_bool`), and proves the
+  reference-run end state relation and final RIP/halt/output properties
+  (`hwr_demo_ref_run_rel`, `hwr_demo_ref_final_properties`).
 
 ## Fast debug
 

@@ -82,6 +82,7 @@ COQ_X64_FAMILY_MORE = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyMore.v"
 COQ_X64_OUTPUT_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64OutputCapstone.v"
 COQ_X86_REFISA_BRIDGE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaBridge.v"
 COQ_X86_REFISA_HWR = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwr.v"
+COQ_X86_REFISA_HWR_DEMO = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwrDemo.v"
 COQ_LITERAL_VM_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralVMProjection.v"
 COQ_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralArchitectureCapstone.v"
 COQ_X64_FAMILY_WRAPPERS = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyWrappers.v"
@@ -2456,6 +2457,24 @@ def main() -> int:
                 "Theorem x64_hwr_step_ref_rel",
                 "Fixpoint x64_ref_hwr_run",
                 "Theorem x64_hwr_run_ref_rel",
+            )
+        ),
+    )
+    try:
+        x86_refisa_hwr_demo_text = COQ_X86_REFISA_HWR_DEMO.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA hardware-driver demo file present", False, str(exc))
+        x86_refisa_hwr_demo_text = ""
+    checker.check(
+        "Coq x86 reference-ISA hardware-driver demo declarations",
+        all(
+            marker in x86_refisa_hwr_demo_text
+            for marker in (
+                "Fixpoint x64_ref_hwr_ok_bool",
+                "Lemma x64_ref_hwr_ok_bool_sound",
+                "Lemma hwr_demo_ref_ok_bool",
+                "Theorem hwr_demo_ref_run_rel",
+                "Theorem hwr_demo_ref_final_properties",
             )
         ),
     )

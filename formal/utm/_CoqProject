@@ -275,3 +275,4 @@ MinskyNaN16LiteralArchitectureCapstone.v
 MinskyNaN16LiteralX64FamilyWrappers.v
 MinskyNaN16LiteralX64FamilyWidth.v
 MinskyNaN16LiteralX86RefIsaHwr.v
+MinskyNaN16LiteralX86RefIsaHwrDemo.v
