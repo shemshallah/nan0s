@@ -115,8 +115,9 @@ Proof.
       | exact p1f_r1_ref_lp_shadow_check_bound
       | exact HchkExact]. }
   assert (HSm : S p1f_native_m < 2 ^ 32).
-  { pose proof p1f_native_m_lt as Hlt.
-    lia. }
+  { eapply Nat.le_lt_trans with (m := 2 ^ 20).
+    - pose proof p1f_native_m_lt as Hlt. lia.
+    - apply Nat.pow_lt_mono_r; lia. }
   assert (Hcert :
       X64RefHaltedCertificate p1f_x64_tn p1r_rows (p1f_shift_start 1)
         p1f_native_m p1f_native_m p1f_r1_x64_bound
