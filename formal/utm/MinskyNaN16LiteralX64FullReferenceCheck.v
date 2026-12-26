@@ -31,7 +31,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86IpProgram MinskyNaN16LiteralX86RelocProgram
   MinskyNaN16LiteralX86RelocRun MinskyNaN16LiteralX86RelocFixture
   MinskyNaN16LiteralX64Initial MinskyNaN16LiteralX64FullRun
-  MinskyNaN16LiteralX64BinaryHalt MinskyNaN16LiteralX64Universality
+  MinskyNaN16LiteralX64RunProjection MinskyNaN16LiteralX64BinaryHalt
+  MinskyNaN16LiteralX64Universality
   MinskyNaN16LiteralLoopInitN.
 
 Open Scope nat_scope.
