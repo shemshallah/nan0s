@@ -1786,8 +1786,8 @@ order for the rest of the P1 C++17 track.
   operator, and `!C005D` explicit const operator used implicitly in call
   overload conversion.  Limits: conversion operators returning class types
   requiring chained user conversions remain limited; operator-argument
-  constness and value-category ranking landed in later slices (far-pair
-  reference-variable by-value operands remain limited).
+  constness, value-category ranking and far-lvalue class arguments landed in
+  later slices.
 
 - **`const_cast` target and source validation**
   (`tools/ncc_cpp_constcast_gate.sh`): `constcast_validate` runs for
@@ -2037,8 +2037,7 @@ order for the rest of the P1 C++17 track.
   non-const conversion operators in free binary, right-class, member,
   subscript, member-compound and free-compound contexts, non-const reference
   overloads on const operands, and non-const member operators on const
-  receivers.  Limits: value-category ranking landed in a later slice;
-  far-pair reference-variable by-value operator operands, logical-operator
+  receivers.  Limits: value-category ranking landed in a later slice; logical-operator
   value-category ranking, postfix receiver ref-qualification and chained user
   conversions remain limited.
 
@@ -2099,8 +2098,35 @@ order for the rest of the P1 C++17 track.
   lvalue-to-`T&&` bindings in free binary/unary, member RHS, member receiver
   ref-qualified binary/unary/subscript and compound-assignment paths.  Limits:
   logical `&&`/`||` operand value-category ranking, postfix receiver
-  ref-qualification, far-pair reference-variable by-value operands and
-  chained user conversions remain.
+  ref-qualification and chained user conversions remain.
+
+- **Far-lvalue class arguments and operands**
+  (`tools/ncc_cpp_farlval_gate.sh`): `op_drop_far_value` reduces a far
+  lvalue class/union address pair on the eval stack to a one-word object
+  address by emitting `I_POP` for its high word.  `pp_arg_normrv` collapses
+  far pairs after `px_arg_cast` for by-value class/union parameters (free and
+  indirect function calls); `mt_args_emit` records far-class first-pass
+  arguments in `NCC_MARGFAR` (`2073740`) per call depth, forces argument
+  reparse in `mcr_chk`, and collapses far pairs in `mcr_cast_skip` before
+  `mt_words` while preserving reference parameters.  Free binary/unary
+  operator emission (`tob_free_emit`/`tou_free_emit`), member operator RHS
+  emission (`tob_member_found`), compound-assignment RHS stashing
+  (`p_assign`) and `operator[]` index stashing (`pxf_index_class`, saving
+  index lvalue state in `W_OPJ_ILVAL` `0xF0A18`, including its pointer
+  fallback path) collapse far class operands while preserving far receiver
+  hidden-this pairs for member calls.  Positive coverage includes
+  reference-variable, dereferenced-pointer and array-element far lvalues
+  passed to free/member by-value and reference class parameters, overload
+  ranking, constructor and indirect function-pointer calls, free
+  binary/unary operators with by-value/reference/conversion overloads,
+  member operator RHS and subscript arguments, member/free compound
+  assignment, clang++/g++ parity and native x86-64.  Negatives cover
+  `!C0055` const far-lvalue to non-const reference binding in
+  free/member/function-pointer calls and rvalue temporary arguments, plus
+  `!C0045` const far-lvalue rejection for free unary/binary and member
+  RHS/subscript non-const reference operator overloads.  Limits: far-lvalue
+  handling in `operator->`, postfix operators and member-function-pointer
+  calls with by-value class operands remains limited.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

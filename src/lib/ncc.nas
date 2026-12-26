@@ -1473,6 +1473,7 @@
 .equ W_OPJ_IRVAL     0xF0A0F  ; operator[] index rvalue category
 .equ W_OFA_RVAL      0xF0A16  ; operator free-arg operand rvalue category
 .equ W_OPJ_RVCAT     0xF0A17  ; operator member receiver rvalue category
+.equ W_OPJ_ILVAL     0xF0A18  ; operator[] index lvalue state (2 far pair)
 .equ W_CT_CONST      0xF0F5B  ; cast type-id trailing const flag
 .equ W_MP_OBJCONST   0xF0F5C  ; member-pointer operator receiver const flag
 .equ W_FS_A          0xF0F5D  ; function signature compare A
@@ -1864,6 +1865,7 @@
 .equ NCC_METHV    2074000  ; 16 nested method-call receiver class types
 .equ NCC_METHRV   2073700  ; 16 nested method-call receiver value categories
 .equ NCC_METHRC   2073720  ; 16 nested method-call receiver const flags
+.equ NCC_MARGFAR  2073740  ; 16 nested method-call far-class arg flags
 .equ W_GARR_DBASE  0xF0B96  ; default-store loop type scratch
 .equ NCC_CLEAN   2009000    ; local destructor entries (offset,type)
 .equ NCC_GDST    2020000    ; global dtor entries: 256 x 7 words
@@ -17447,6 +17449,13 @@ MOVI r1,#T_FLOAT
 ST r1,r0,#W_ETYPE
 pp_arg_no_bcast:
 CALL @px_arg_cast
+LD r1,r0,#W_TLL
+CMP r1,r0
+JMP[EQ] @pp_arg_no_farcls
+LD r1,r0,#W_TLL
+LD r2,r0,#W_LVAL
+CALL @op_drop_far_value
+pp_arg_no_farcls:
 CALL @px_builtin_ptr_arg
 pp_arg_words:
 LD r1,r0,#W_ETYPE
@@ -18723,6 +18732,8 @@ CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
 ADDI r3,r14,-7
 ST r1,r3,0
+LD r1,r0,#W_LVAL
+ST r1,r0,#W_OPJ_ILVAL
 LD r1,r0,#W_ARG_RVAL
 ST r1,r0,#W_OPJ_IRVAL
 LD r2,r0,#W_LCONST
@@ -18816,9 +18827,13 @@ LD r1,r3,0
 ST r1,r0,#W_MT_LOOKUP
 LD r1,r0,#W_OPJ_MCLS
 ST r1,r0,#W_MT_SCAN
-; stash index value, widen hidden this unless the receiver already left a
-; far (low,high) address pair (reference or dereferenced pointer), reload
+; collapse far index class pairs, stash index value, widen hidden this
+; unless the receiver already left a far (low,high) address pair, reload
 ; index, convert and call
+ADDI r3,r14,-7
+LD r1,r3,0
+LD r2,r0,#W_OPJ_ILVAL
+CALL @op_drop_far_value
 ADDI r3,r14,-7
 LD r1,r3,0
 CALL @op_stash_value
@@ -18969,6 +18984,10 @@ BCOPY r1,r2,r3
 LD r1,r0,#W_LVAL
 ADDI r3,r14,-1
 ST r1,r3,0
+ADDI r3,r14,-7
+LD r1,r3,0
+LD r2,r0,#W_OPJ_ILVAL
+CALL @op_drop_far_value
 ADDI r3,r14,-7
 LD r1,r3,0
 CALL @op_stash_value
@@ -32082,6 +32101,39 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; op_drop_far_value: r1=source type, r2=lvalue state.  Far lvalue class/union
+; object pairs on the eval stack are reduced to a one-word object address by
+; dropping the high address word, matching by-value class argument ABI.
+op_drop_far_value:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @odfv_d
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @odfv_pop
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @odfv_d
+odfv_pop:
+LA r1,#I_POP
+CALL @ir_op
+odfv_d:
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; op_reload_value: r1=value type, r2=temp base offset; push the saved value
 ; back on the eval stack in its original one- or two-word order.
 op_reload_value:
@@ -33079,6 +33131,9 @@ JMP @tou_member_emit
 tou_free_emit:
 LD r1,r0,#W_OPJ_LCONST
 ST r1,r0,#W_OCA_CONST
+LD r1,r0,#W_LTYPE
+LD r2,r0,#W_OPJ_LLVAL
+CALL @op_drop_far_value
 LA r3,#NCC_FOPARG
 LD r1,r3,2
 MOVI r2,2
@@ -33586,12 +33641,20 @@ JMP @tob_member_found
 tob_free_emit:
 LD r1,r0,#W_OPJ_LCONST
 ST r1,r0,#W_OCA_CONST
-; save right then left operand words into frame temps (1 or 2 words each)
+; collapse far lvalue class operand pairs, then save right then left words
+LA r4,#NCC_FOPARG
+LD r1,r4,1
+LD r2,r0,#W_PB_RLVAL
+CALL @op_drop_far_value
 LA r4,#NCC_FOPARG
 LD r1,r4,1
 CALL @op_stash_value
 LA r4,#NCC_FOPARG
 ST r1,r4,9
+LA r4,#NCC_FOPARG
+LD r1,r4,0
+LD r2,r0,#W_OPJ_LLVAL
+CALL @op_drop_far_value
 LA r4,#NCC_FOPARG
 LD r1,r4,0
 CALL @op_stash_value
@@ -33774,6 +33837,10 @@ tob_member_found:
 LD r1,r0,#W_PB_RCONST
 ST r1,r0,#W_OCA_CONST
 ; save right operand words into a frame temp: [left,right] -> [left]
+ADDI r3,r14,-4
+LD r1,r3,0
+LD r2,r0,#W_PB_RLVAL
+CALL @op_drop_far_value
 ADDI r3,r14,-4
 LD r1,r3,0
 CALL @op_stash_value
@@ -36090,6 +36157,9 @@ ST r1,r4,1
 ; operator-overload probes rank both explicit operands with lvalue category
 ST r0,r0,#W_ARG_RVAL
 ; stash RHS value in a frame temp, leaving this pair on the eval stack
+LD r1,r0,#W_ETYPE
+LD r2,r0,#W_LVAL
+CALL @op_drop_far_value
 LD r1,r0,#W_ETYPE
 CALL @op_stash_value
 ST r1,r0,#W_CP_TMP
@@ -47170,6 +47240,11 @@ ADD r2,r2,r1
 ST r0,r2,0
 ADD r1,r1,r13
 ST r1,r0,#W_MT_DEPTH
+LD r1,r0,#W_MT_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_MARGFAR
+ADD r2,r2,r1
+ST r0,r2,0
 CALL @p_adv
 MOVI r1,#P_LPAREN
 MOVI r2,9
@@ -47181,6 +47256,27 @@ JMP[NE] @mta_done
 mta_l:
 CALL @p_assign
 CALL @p_emit_rv
+; remember if this argument is a far-lvalue class/union needing collapse
+LD r1,r0,#W_LVAL
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @mta_far_done
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @mta_far_set
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @mta_far_done
+mta_far_set:
+LD r1,r0,#W_MT_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_MARGFAR
+ADD r2,r2,r1
+MOVI r3,1
+ST r3,r2,0
+mta_far_done:
 ; record argument type for overload resolution
 LD r1,r0,#W_MT_DEPTH
 SUB r1,r1,r13
@@ -47273,6 +47369,16 @@ mta_no_res:
 ; if so, rewind and reparse the argument list with casts to selected params.
 ST r0,r0,#W_MT_NEED
 ST r0,r0,#W_MT_ARGI
+LD r1,r0,#W_MT_DEPTH
+SUB r1,r1,r13
+LA r2,#NCC_MARGFAR
+ADD r2,r2,r1
+LD r3,r2,0
+CMP r3,r0
+JMP[EQ] @mcr_chk_l
+MOVI r1,1
+ST r1,r0,#W_MT_NEED
+JMP @mcr_chk_done
 mcr_chk_l:
 LD r1,r0,#W_MT_DEPTH
 SUB r1,r1,r13
@@ -47436,6 +47542,10 @@ CALL @emit_pair_add_offset
 LD r1,r0,#W_MT_PTY
 ST r1,r0,#W_ETYPE
 mcr_cast_skip:
+LD r1,r0,#W_MT_PTY
+LD r2,r0,#W_LVAL
+CALL @op_drop_far_value
+LD r1,r0,#W_MT_PTY
 CALL @mt_words
 ADDI r3,r14,-1
 LD r2,r3,0
