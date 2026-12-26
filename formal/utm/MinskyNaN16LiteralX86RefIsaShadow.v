@@ -243,13 +243,19 @@ Proof.
     inversion Hsh as [|? ? Hshi Hshis]; subst.
     assert (Hpre : x64_ref_step_pre i r).
     { apply x64_ref_step_pre_of_data; assumption. }
+    assert (Hprog :
+      x64_encode_program (i :: is) =
+      x64_encode i ++ x64_encode_program is).
+    { change (x64_encode_program ([i] ++ is) =
+        x64_encode i ++ x64_encode_program is).
+      rewrite x64_encode_program_app, x64_encode_single.
+      reflexivity. }
     assert (Hdecode :
       x64_decode (skipn (ri_rip r)
         (prefix ++ (x64_encode_program (i :: is) ++ rest))) =
       Some (i, x64_encode_program is ++ rest)).
     { rewrite Hrip, skipn_prefix_bytes.
-      unfold x64_encode_program.
-      cbn [map concat].
+      rewrite Hprog.
       rewrite <- app_assoc.
       apply x64_decode_encode. exact Hwfi. }
     assert (Hstep : x64_ref_step
@@ -264,8 +270,7 @@ Proof.
       prefix ++ (x64_encode_program (i :: is) ++ rest) =
       (prefix ++ x64_encode i) ++
         (x64_encode_program is ++ rest)).
-    { unfold x64_encode_program.
-      cbn [map concat].
+    { rewrite Hprog.
       rewrite <- app_assoc.
       rewrite app_assoc. reflexivity. }
     assert (Hrip1 :
@@ -296,9 +301,7 @@ Proof.
           List.length (x64_encode_program (i :: is)) =
           List.length (x64_encode i) +
           List.length (x64_encode_program is)).
-        { unfold x64_encode_program.
-          cbn [map concat].
-          rewrite List.length_app. reflexivity. }
+        { rewrite Hprog, List.length_app. reflexivity. }
         rewrite Henclen, List.length_app.
         rewrite <- Nat.add_assoc. reflexivity.
       * split.
