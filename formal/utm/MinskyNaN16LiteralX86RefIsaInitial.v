@@ -161,7 +161,9 @@ Proof.
       (x64_hwr_init_of_lp_rel prog tn L Hhalt Hout)
       (x64_hwr_init_of_lp_ref_rel prog tn L)
       Hlimit HstackMap Hzk Hck Hsafe Hextra Hcheck Hshadow) as Hres.
-  simpa [x64_hwr_init_of_lp] using Hres.
+  unfold x64_hwr_init_of_lp in *.
+  cbn [hwr_full hwr_hw hw_exec hwr_out] in *.
+  exact Hres.
 Qed.
 
 Print Assumptions x64_hwr_init_of_lp_rel.
