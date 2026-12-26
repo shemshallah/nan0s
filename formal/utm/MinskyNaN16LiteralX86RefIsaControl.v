@@ -175,11 +175,13 @@ Proof.
       List.length (prefix ++ x64_encode (xi_jcc cc rel))).
     { rewrite Hrip1, Hrip, List.length_app. reflexivity. }
     rewrite HripEq.
-    replace (prefix ++ (x64_encode (xi_jcc cc rel) ++
-        (x64_encode xi_ret ++ rest)))
-      with ((prefix ++ x64_encode (xi_jcc cc rel)) ++
-        (x64_encode xi_ret ++ rest))
-      by (rewrite app_assoc; reflexivity).
+    assert (Hassoc :
+      prefix ++ (x64_encode (xi_jcc cc rel) ++
+        (x64_encode xi_ret ++ rest)) =
+      (prefix ++ x64_encode (xi_jcc cc rel)) ++
+        (x64_encode xi_ret ++ rest)).
+    { rewrite app_assoc. reflexivity. }
+    rewrite Hassoc.
     rewrite skipn_prefix_bytes.
     apply x64_decode_encode. cbn [x64_wf]. exact I. }
   assert (Hrun2 :
