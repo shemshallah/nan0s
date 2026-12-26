@@ -2847,7 +2847,7 @@ frame; the canonical VM/address halting form is already unconditional.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
-  checks 36 generated vectors covering every `X64Instr` constructor,
+  checks 39 generated vectors covering every `X64Instr` constructor,
   all eight X64CC condition codes, backward conditional loop
   displacement and the dedicated `cc_o`/`cc_no` encodings.  The six
   CF/ZF conditions are checked exhaustively over all three admissible
@@ -2873,8 +2873,9 @@ frame; the canonical VM/address halting form is already unconditional.
   `EB 09`/`EB 00` fixed sequences).  The scratch register is outside the
   modeled guest state and flags are preserved.  The metadata records
   `raw_control_fields_conformant: true`, scratch encoding details, all
-  36 raw-encoding and raw-execution matches, the halted-PC convention,
-  stack comparison at RSP=64, memory-state comparison and condition-code
+  39 raw-encoding and raw-execution matches, the halted-PC convention,
+  stack comparison at RSP=64 (including nested call return slots),
+  memory-state comparison, shift-count boundaries and condition-code
   scope.  The same
   independent emulator also decodes all 99 guest words from the pinned
   little-endian fixture image, assembles the 1647-byte relocated x86-64

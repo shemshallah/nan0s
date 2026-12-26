@@ -2694,16 +2694,19 @@ def main() -> int:
                 r"^Definition ext_[A-Za-z0-9_]+ : list X64Instr",
                 x86_refisa_external_text,
                 re.MULTILINE,
-            )) == 36
+            )) == 39
             and len(re.findall(
                 r"^Lemma ext_[A-Za-z0-9_]+_spec :",
                 x86_refisa_external_text,
                 re.MULTILINE,
-            )) == 36
+            )) == 39
             and "Lemma ext_call_ret_spec :" in x86_refisa_external_text
             and "Lemma ext_memory_ops_spec :" in x86_refisa_external_text
             and "Lemma ext_jcc_matrix_ae_00_spec :" in x86_refisa_external_text
             and "Lemma ext_jcc_matrix_a_10_spec :" in x86_refisa_external_text
+            and "Lemma ext_nested_call_ret_spec :" in x86_refisa_external_text
+            and "Lemma ext_memory_edges_spec :" in x86_refisa_external_text
+            and "Lemma ext_shift_count_31_spec :" in x86_refisa_external_text
         ),
     )
     try:
@@ -2715,12 +2718,12 @@ def main() -> int:
         "x86 reference-ISA external audit metadata content",
         (
             external_audit.get("oracle") == "independent-python-x86-64-subset"
-            and external_audit.get("vector_count") == 36
+            and external_audit.get("vector_count") == 39
             and external_audit.get("semantic_result") == "pass"
             and external_audit.get("raw_control_fields_conformant") is True
-            and len(external_audit.get("raw_encoding_equal_vectors", [])) == 36
+            and len(external_audit.get("raw_encoding_equal_vectors", [])) == 39
             and external_audit.get("raw_encoding_differing_vectors") == []
-            and len(external_audit.get("raw_execution_matching_vectors", [])) == 36
+            and len(external_audit.get("raw_execution_matching_vectors", [])) == 39
             and external_audit.get("raw_execution_nonmatching_vectors") == []
             and "control_encoding" in external_audit
         ),
@@ -2728,8 +2731,9 @@ def main() -> int:
     checker.check(
         "x86 reference-ISA external memory and flag-matrix coverage",
         (
-            external_audit.get("memory_checked_vectors") == ["ext_memory_ops"]
-            and external_audit.get("memory_word_observations") == 4
+            external_audit.get("memory_checked_vectors")
+            == ["ext_memory_edges", "ext_memory_ops"]
+            and external_audit.get("memory_word_observations") == 9
             and external_audit.get("condition_code_flag_combinations")
             == ["00", "01", "10"]
             and "ZF=1,CF=1" in external_audit.get("condition_code_flag_exclusion", "")

@@ -291,6 +291,57 @@ Lemma ext_jcc_no_taken_spec :
   read64_le (ri_stack r) 56 = 0%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
+Definition ext_nested_call_ret : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_call 15%N; xi_halt; xi_mov_ecx_imm 2%N; xi_call 32%N; xi_add_eax_ecx; xi_ret; xi_mov_ecx_imm 3%N; xi_add_eax_ecx; xi_ret ].
+
+Lemma ext_nested_call_ret_spec :
+  let r := x64_ref_run 10 (x64_encode_program ext_nested_call_ret) x64_ref_init in
+  ri_rip r = 14 /\
+  ri_halted r = true /\
+  ri_rax r = 7%N /\
+  ri_rcx r = 3%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 48 = 29%N /\
+  read64_le (ri_stack r) 56 = 14%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_memory_edges : list X64Instr :=
+  [ xi_mov_mi 327744%N 0%N; xi_mov_mi 327748%N 4294967295%N; xi_mov_eax_m 327748%N; xi_mov_ecx_imm 2%N; xi_mov_idx_eax 327728%N; xi_mov_m_eax 327752%N; xi_mov_eax_idx 327728%N; xi_mov_m_ecx 327756%N; xi_mov_eax_m 327744%N; xi_mov_ecx_m 327752%N; xi_and_eax_ecx; xi_mov_mi 327748%N 305419896%N; xi_mov_mi 327748%N 0%N; xi_mov_eax_m 327748%N; xi_halt ].
+
+Lemma ext_memory_edges_spec :
+  let r := x64_ref_run 15 (x64_encode_program ext_memory_edges) x64_ref_init in
+  ri_rip r = 107 /\
+  ri_halted r = true /\
+  ri_rax r = 0%N /\
+  ri_rcx r = 4294967295%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = true /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N /\
+  ri_mem r 327736%N = 4294967295%N /\
+  ri_mem r 327744%N = 0%N /\
+  ri_mem r 327748%N = 0%N /\
+  ri_mem r 327752%N = 4294967295%N /\
+  ri_mem r 327756%N = 2%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_shift_count_31 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_shl_eax 31%N; xi_shr_eax 31%N; xi_halt ].
+
+Lemma ext_shift_count_31_spec :
+  let r := x64_ref_run 4 (x64_encode_program ext_shift_count_31) x64_ref_init in
+  ri_rip r = 11 /\
+  ri_halted r = true /\
+  ri_rax r = 1%N /\
+  ri_rcx r = 0%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 Definition ext_jcc_matrix_b_00 : list X64Instr :=
   [ xi_mov_eax_imm 2%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_b 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
 
@@ -580,6 +631,9 @@ Print Assumptions ext_call_ret_spec.
 Print Assumptions ext_backward_loop_spec.
 Print Assumptions ext_jcc_o_fallthrough_spec.
 Print Assumptions ext_jcc_no_taken_spec.
+Print Assumptions ext_nested_call_ret_spec.
+Print Assumptions ext_memory_edges_spec.
+Print Assumptions ext_shift_count_31_spec.
 Print Assumptions ext_jcc_matrix_b_00_spec.
 Print Assumptions ext_jcc_matrix_b_01_spec.
 Print Assumptions ext_jcc_matrix_b_10_spec.

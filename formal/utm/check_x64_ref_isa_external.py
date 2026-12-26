@@ -126,6 +126,7 @@ class HookState:
     halted: bool = False
     mem: dict[int, int] = field(default_factory=dict)
     touched_words: set[int] = field(default_factory=set)
+    touched_stack_words: set[int] = field(default_factory=set)
 
     def read_u32(self, addr: int) -> int:
         return sum(self.mem.get(addr + i, 0) << (8 * i) for i in range(4))
@@ -139,6 +140,7 @@ class HookState:
             self.mem[addr + i] = (value >> (8 * i)) & 0xFF
 
     def write_u64(self, addr: int, value: int) -> None:
+        self.touched_stack_words.add(addr)
         for i in range(8):
             self.mem[addr + i] = (value >> (8 * i)) & 0xFF
 
@@ -1004,6 +1006,52 @@ def vector_specs() -> list[VectorSpec]:
                 ("halt",),
             ],
         ),
+        VectorSpec(
+            "ext_nested_call_ret",
+            [
+                ("mov_eax_imm", 1),
+                ("call", "outer"),
+                ("halt",),
+                ("label", "outer"),
+                ("mov_ecx_imm", 2),
+                ("call", "inner"),
+                ("add_eax_ecx",),
+                ("ret",),
+                ("label", "inner"),
+                ("mov_ecx_imm", 3),
+                ("add_eax_ecx",),
+                ("ret",),
+            ],
+        ),
+        VectorSpec(
+            "ext_memory_edges",
+            [
+                ("mov_mi", 0x50040, 0),
+                ("mov_mi", 0x50044, 0xFFFFFFFF),
+                ("mov_eax_m", 0x50044),
+                ("mov_ecx_imm", 2),
+                ("mov_idx_eax", 0x50030),
+                ("mov_m_eax", 0x50048),
+                ("mov_eax_idx", 0x50030),
+                ("mov_m_ecx", 0x5004C),
+                ("mov_eax_m", 0x50040),
+                ("mov_ecx_m", 0x50048),
+                ("and_eax_ecx",),
+                ("mov_mi", 0x50044, 0x12345678),
+                ("mov_mi", 0x50044, 0),
+                ("mov_eax_m", 0x50044),
+                ("halt",),
+            ],
+        ),
+        VectorSpec(
+            "ext_shift_count_31",
+            [
+                ("mov_eax_imm", 1),
+                ("shl_eax", 31),
+                ("shr_eax", 31),
+                ("halt",),
+            ],
+        ),
     ] + build_jcc_flag_matrix_specs()
 
 
@@ -1051,6 +1099,14 @@ def compute_expected(instrs: list[tuple]) -> dict:
     stack_qword = s.read_u64(56)
     if stack_qword >= CODE_BASE:
         stack_qword = stack_qword - CODE_BASE
+    stack_slots = {56: stack_qword}
+    for addr in sorted(s.touched_stack_words):
+        if addr == 56:
+            continue
+        value = s.read_u64(addr)
+        if value >= CODE_BASE:
+            value = value - CODE_BASE
+        stack_slots[addr] = value
     return {
         "rip": s.rip - CODE_BASE,
         "rsp": s.rsp,
@@ -1060,6 +1116,7 @@ def compute_expected(instrs: list[tuple]) -> dict:
         "cf": s.cf,
         "halted": s.halted,
         "stack56": stack_qword,
+        "stack_slots": stack_slots,
         "memory": {
             addr: s.read_u32(addr) for addr in sorted(s.touched_words)
         },
@@ -1116,10 +1173,16 @@ def generate_coq(vectors: list[tuple[VectorSpec, dict]]) -> str:
         lines.append(f"  ri_zf r = {coq_bool(expected['zf'])} /\\")
         lines.append(f"  ri_cf r = {coq_bool(expected['cf'])} /\\")
         memory_items = sorted(expected["memory"].items())
-        stack_suffix = " /\\" if memory_items else "."
+        stack_items = sorted(expected["stack_slots"].items())
+        stack_suffix = " /\\" if (memory_items or len(stack_items) > 1) else "."
+        first_stack_addr, first_stack_value = stack_items[0]
         lines.append(
-            f"  read64_le (ri_stack r) 56 = {le32_n(expected['stack56'])}{stack_suffix}"
+            f"  read64_le (ri_stack r) {first_stack_addr} = "
+            f"{le32_n(first_stack_value)}{stack_suffix}"
         )
+        for index, (addr, value) in enumerate(stack_items[1:]):
+            suffix = " /\\" if (memory_items or index + 2 < len(stack_items)) else "."
+            lines.append(f"  read64_le (ri_stack r) {addr} = {le32_n(value)}{suffix}")
         for index, (addr, value) in enumerate(memory_items):
             suffix = "." if index + 1 == len(memory_items) else " /\\"
             lines.append(f"  ri_mem r {le32_n(addr)} = {le32_n(value)}{suffix}")
@@ -1194,11 +1257,11 @@ def build_audit(
         "halted_pc_convention": "halted snapshot reports the HLT byte offset",
         "stack_model": "reference byte stack compared with the independent low-memory stack at RSP=64, return-slot address 56",
         "memory_model": "reference ri_mem compared with the independent dword memory at every written dword address",
-        "memory_checked_vectors": [
+        "memory_checked_vectors": sorted(
             spec.name
             for spec, expected in vectors
             if expected["memory"]
-        ],
+        ),
         "memory_word_observations": sum(
             len(expected["memory"]) for _, expected in vectors
         ),
