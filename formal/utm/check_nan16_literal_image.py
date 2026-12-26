@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -89,6 +90,9 @@ COQ_X86_REFISA_CONTROL = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaControl.v
 COQ_X86_REFISA_HWRLP = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwrLp.v"
 COQ_X86_REFISA_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFixture.v"
 COQ_X86_REFISA_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaCapstone.v"
+COQ_X86_REFISA_EXTERNAL_VECTORS = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaExternalVectors.v"
+X86_REFISA_EXTERNAL_CHECK = ROOT / "formal/utm/check_x64_ref_isa_external.py"
+X86_REFISA_EXTERNAL_AUDIT = ROOT / "formal/utm/data/x64_ref_isa_external_audit.json"
 COQ_X86_REFISA_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaInitial.v"
 COQ_X86_REFISA_EMBEDDED = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaEmbedded.v"
 COQ_X64_FULL_REFERENCE_CHECK = ROOT / "formal/utm/MinskyNaN16LiteralX64FullReferenceCheck.v"
@@ -2651,6 +2655,61 @@ def main() -> int:
                 "Definition X64ReferenceHaltedRunN",
                 "Theorem nan0s_unified_image_x64_reference_halt_iffN",
             )
+        ),
+    )
+    external_oracle_ok = False
+    external_oracle_detail = ""
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(X86_REFISA_EXTERNAL_CHECK)],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+        )
+        external_oracle_ok = proc.returncode == 0
+        external_oracle_detail = (proc.stdout + proc.stderr).strip()
+    except OSError as exc:
+        external_oracle_detail = str(exc)
+    checker.check(
+        "Independent x86-64 reference-ISA oracle validates generated vectors",
+        external_oracle_ok,
+        external_oracle_detail,
+    )
+    try:
+        x86_refisa_external_text = COQ_X86_REFISA_EXTERNAL_VECTORS.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA external-vector file present", False, str(exc))
+        x86_refisa_external_text = ""
+    checker.check(
+        "Coq x86 reference-ISA external-vector declarations",
+        (
+            len(re.findall(
+                r"^Definition ext_[A-Za-z0-9_]+ : list X64Instr",
+                x86_refisa_external_text,
+                re.MULTILINE,
+            )) == 15
+            and len(re.findall(
+                r"^Lemma ext_[A-Za-z0-9_]+_spec :",
+                x86_refisa_external_text,
+                re.MULTILINE,
+            )) == 15
+            and "Lemma ext_call_ret_spec :" in x86_refisa_external_text
+            and "Lemma ext_memory_ops_spec :" in x86_refisa_external_text
+        ),
+    )
+    try:
+        external_audit = json.loads(X86_REFISA_EXTERNAL_AUDIT.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        checker.check("x86 reference-ISA external audit metadata present", False, str(exc))
+        external_audit = {}
+    checker.check(
+        "x86 reference-ISA external audit metadata content",
+        (
+            external_audit.get("oracle") == "independent-python-x86-64-subset"
+            and external_audit.get("vector_count") == 15
+            and external_audit.get("semantic_result") == "pass"
+            and external_audit.get("raw_control_fields_conformant") is False
+            and "raw_control_encoding_delta" in external_audit
         ),
     )
     try:

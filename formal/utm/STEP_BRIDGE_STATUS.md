@@ -2838,6 +2838,21 @@ frame; the canonical VM/address halting form is already unconditional.
   `nan0s_unified_image_x64_reference_halt_iffN` proves source halting
   is equivalent to this reference-augmented certificate under the
   universal full-checker contract.
+  External reference-ISA validation is provided by
+  `formal/utm/check_x64_ref_isa_external.py`, which implements an
+  independent Python byte-level x86-64 emulator for the used subset and
+  checks 15 generated vectors covering every `X64Instr` constructor.
+  `MinskyNaN16LiteralX86RefIsaExternalVectors.v` is generated from that
+  oracle and proves by computation that the project reference ISA
+  reaches the same final RIP, RIP-halt status, RAX/RCX, RSP, ZF/CF and
+  return-stack word on every vector.  Audit metadata
+  `formal/utm/data/x64_ref_isa_external_audit.json` records the pass and
+  explicitly flags the remaining raw-byte delta: the project's
+  relocation encoder stores absolute targets in `E9`/`0F 8x`/`E8`
+  fields, while x86-64 requires RIP-relative displacements; the external
+  oracle therefore normalizes those fields to real x86-64 bytes.  It
+  also records the halted-PC convention, low-memory stack comparison and
+  ZF/CF condition-code scope.
 
 ## Fast debug
 

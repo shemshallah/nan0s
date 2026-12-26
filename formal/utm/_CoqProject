@@ -286,3 +286,4 @@ MinskyNaN16LiteralX86RefIsaInitial.v
 MinskyNaN16LiteralX86RefIsaEmbedded.v
 MinskyNaN16LiteralX64FullReferenceCheck.v
 MinskyNaN16LiteralX64ReferenceUniversality.v
+MinskyNaN16LiteralX86RefIsaExternalVectors.v
