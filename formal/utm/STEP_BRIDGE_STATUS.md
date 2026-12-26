@@ -2879,6 +2879,12 @@ frame; the canonical VM/address halting form is already unconditional.
   checkers) and restates the reference-augmented universality theorem
   with separate component-checker contracts as
   `nan0s_unified_image_x64_reference_halt_iffN_split`.
+  `MinskyNaN16LiteralMasterCapstone.v` collects the complete fixture
+  certificate in `fixture_master_capstone`: canonical VM state and
+  control cells, final literal representation, dynamic byte-IP loop,
+  coupled hardware, full/component checker bits, independent
+  reference-ISA final relation/RIP/halting, driver equality, output
+  device, and byte-fetch trace.
 
 ## Fast debug
 

@@ -290,3 +290,4 @@ MinskyNaN16LiteralX86RefIsaDynamic.v
 MinskyNaN16LiteralX86RefIsaExternalVectors.v
 MinskyNaN16LiteralX86RefIsaFullCheckFixture.v
 MinskyNaN16LiteralX64ReferenceUniversalitySplit.v
+MinskyNaN16LiteralMasterCapstone.v

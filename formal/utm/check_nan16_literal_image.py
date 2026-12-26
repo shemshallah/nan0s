@@ -92,6 +92,7 @@ COQ_X86_REFISA_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFixture.v
 COQ_X86_REFISA_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaCapstone.v"
 COQ_X86_REFISA_FULL_CHECK_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFullCheckFixture.v"
 COQ_X64_REFERENCE_UNIVERSALITY_SPLIT = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceUniversalitySplit.v"
+COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
 COQ_X86_REFISA_EXTERNAL_VECTORS = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaExternalVectors.v"
 X86_REFISA_EXTERNAL_CHECK = ROOT / "formal/utm/check_x64_ref_isa_external.py"
@@ -2764,6 +2765,17 @@ def main() -> int:
                 "Theorem nan0s_unified_image_x64_reference_halt_iffN_split",
             )
         ),
+    )
+    try:
+        master_capstone_text = COQ_MASTER_CAPSTONE.read_text()
+    except OSError as exc:
+        checker.check("Coq master fixture capstone file present", False, str(exc))
+        master_capstone_text = ""
+    checker.check(
+        "Coq master fixture capstone declarations",
+        "Theorem fixture_master_capstone" in master_capstone_text
+        and "fixture_embedded_full_check_checks" in master_capstone_text
+        and "x64_ref_hwr_run 21025" in master_capstone_text,
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()
