@@ -170,7 +170,11 @@ Proof.
       (prefix ++ (x64_encode (xi_jcc cc rel) ++
         (x64_encode xi_ret ++ rest)))) =
       Some (xi_ret, rest)).
-  { rewrite Hrip1, Hrip, List.length_app.
+  { assert (HripEq :
+      ri_rip (x64_ref_step_instr (xi_jcc cc rel) r) =
+      List.length (prefix ++ x64_encode (xi_jcc cc rel))).
+    { rewrite Hrip1, Hrip, List.length_app. reflexivity. }
+    rewrite HripEq.
     replace (prefix ++ (x64_encode (xi_jcc cc rel) ++
         (x64_encode xi_ret ++ rest)))
       with ((prefix ++ x64_encode (xi_jcc cc rel)) ++
