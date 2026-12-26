@@ -298,3 +298,4 @@ MinskyNaN16LiteralX86RefIsaEmbeddedInitial.v
 MinskyNaN16LiteralX64ReferenceConcrete.v
 MinskyNaN16LiteralX64FamilyBoundaries.v
 MinskyNaN16LiteralX64ReferenceConcreteLookup.v
+MinskyNaN16LiteralX64ReferenceConcreteLeft.v

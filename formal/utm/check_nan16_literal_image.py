@@ -96,6 +96,7 @@ COQ_X86_REFISA_FULL_CHECK_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefI
 COQ_X64_REFERENCE_UNIVERSALITY_SPLIT = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceUniversalitySplit.v"
 COQ_X64_REFERENCE_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcrete.v"
 COQ_X64_REFERENCE_CONCRETE_LOOKUP = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteLookup.v"
+COQ_X64_REFERENCE_CONCRETE_LEFT = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteLeft.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -2953,6 +2954,22 @@ def main() -> int:
                 "Lemma p1f_r1_hwr_lp_ok_check_bound",
                 "Lemma p1f_r1_ref_lp_shadow_check_bound",
                 "Theorem p1f_r1_x64_reference_halted_run",
+            )
+        ),
+    )
+    try:
+        x64_reference_concrete_left_text = COQ_X64_REFERENCE_CONCRETE_LEFT.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 concrete left-move reference-run file present", False, str(exc))
+        x64_reference_concrete_left_text = ""
+    checker.check(
+        "Coq x64 concrete left-move reference-run declarations",
+        all(
+            marker in x64_reference_concrete_left_text
+            for marker in (
+                "Lemma p1l_hwr_lp_ok_check_bound",
+                "Lemma p1l_ref_lp_shadow_check_bound",
+                "Theorem p1l_x64_reference_halted_run",
             )
         ),
     )

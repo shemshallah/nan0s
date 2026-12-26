@@ -2867,6 +2867,10 @@ frame; the canonical VM/address halting form is already unconditional.
   lookup-failure source:
   `p1f_r1_x64_reference_halted_run :
   X64ReferenceHaltedRunN 1 p1r_rows (p1f_shift_start 1)`.
+  `MinskyNaN16LiteralX64ReferenceConcreteLeft.v` further certifies the
+  one-row left-move source:
+  `p1l_x64_reference_halted_run :
+  X64ReferenceHaltedRunN 1 p1l_rows p1l_start`.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
