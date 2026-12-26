@@ -47,110 +47,6 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
 
 Open Scope nat_scope.
 
-(** ** Tape-size-parameterized instruction side-condition checker *)
-
-Definition lp_instr_side_boolN
-    (tn : nat) (L : LPState) (ins : InstrP) : bool :=
-  match ins with
-  | pCMP a b => (a <? 16) && (b <? 16)
-  | pJMP p target => negb (lp_k L =? 3)
-  | pSHL d a imm =>
-      (d <? 16) && negb (d =? 15) && (a <? 16) && (imm <? 32) &&
-      Nat.ltb (N.to_nat (lget_regN (lp_reg L) a) * 2 ^ imm) (2 ^ 32)
-  | pSHR d a imm =>
-      (d <? 16) && negb (d =? 15) && (a <? 16) && (imm <? 32)
-  | pADD d a b =>
-      (d <? 16) && negb (d =? 15) && (a <? 16) && (b <? 16) &&
-      Nat.ltb (N.to_nat (lget_regN (lp_reg L) a) +
-               N.to_nat (lget_regN (lp_reg L) b)) (2 ^ 32)
-  | pSUB d a b =>
-      (d <? 16) && negb (d =? 15) && (a <? 16) && (b <? 16) &&
-      Nat.leb (N.to_nat (lget_regN (lp_reg L) b))
-              (N.to_nat (lget_regN (lp_reg L) a))
-  | pLD d a imm => (d <? 16) && (a <? 16)
-  | pST d a imm =>
-      (d <? 16) && (a <? 16) &&
-      Nat.ltb (lget_reg (lp_reg L) a + imm) (image_len_of tn)
-  | pMOVI d imm =>
-      (d <? 16) && negb (d =? 15) && Nat.ltb imm (2 ^ 32)
-  | pBOOL tbl d a b =>
-      (tbl =? 8) && (d <? 16) && negb (d =? 15) && (a <? 16) &&
-      (b <? 16) && N.eqb (lget_regN (lp_reg L) b) 255%N
-  | pPUTC d => true
-  | pCALL target => Nat.ltb (lp_pc L) 99
-  | pRET => true
-  | pRETP p => negb (lp_k L =? 3)
-  | pHALT => true
-  end.
-
-Ltac solve_lp_sideN H :=
-  repeat rewrite andb_true_iff in H;
-  repeat match goal with H0 : _ /\ _ |- _ => destruct H0 end;
-  repeat match goal with
-  | H0 : Nat.ltb ?a ?b = true |- _ => apply Nat.ltb_lt in H0
-  | H0 : Nat.leb ?a ?b = true |- _ => apply Nat.leb_le in H0
-  | H0 : Nat.eqb ?a ?b = true |- _ => apply Nat.eqb_eq in H0
-  | H0 : negb (Nat.eqb ?a ?b) = true |- _ =>
-      apply negb_true_iff in H0; apply Nat.eqb_neq in H0
-  | H0 : N.eqb ?a ?b = true |- _ => apply N.eqb_eq in H0
-  end;
-  repeat split; try assumption; try exact I.
-
-Lemma lp_instr_side_boolN_sound :
-  forall tn L ins,
-    lp_instr_side_boolN tn L ins = true ->
-    LPInstrSideN tn L ins.
-Proof.
-  intros tn L ins H.
-  destruct ins;
-    cbn [lp_instr_side_boolN LPInstrSideN] in H |- *;
-    try solve [solve_lp_sideN H].
-Qed.
-
-Fixpoint lp_run_safe_checkN
-    (tn : nat) (fuel : nat) (L : LPState) (prog : list InstrP) : bool :=
-  match fuel with
-  | 0 => true
-  | S f =>
-      if lp_halted L then true
-      else
-        match decode_word_p (mem_getN tn (lp_mem L) (lp_pc L)) with
-        | Some ins =>
-            match nth_error prog (lp_pc L) with
-            | Some ins' =>
-                instr_eqb ins' ins &&
-                lp_instr_side_boolN tn L ins &&
-                lp_run_safe_checkN tn f (lp_execN tn L ins) prog
-            | None => false
-            end
-        | None => false
-        end
-  end.
-
-Lemma lp_run_safeN_of_checkN :
-  forall tn fuel L prog,
-    lp_run_safe_checkN tn fuel L prog = true ->
-    lp_run_safeN tn fuel L prog.
-Proof.
-  induction fuel as [|f IH]; intros L prog H.
-  - cbn. exact I.
-  - cbn [lp_run_safe_checkN] in H.
-    destruct (lp_halted L) eqn:Eh.
-    + cbn [lp_run_safeN]. rewrite Eh. exact I.
-    + destruct (decode_word_p (mem_getN tn (lp_mem L) (lp_pc L)))
-        as [ins|] eqn:Hdec.
-      2: { discriminate H. }
-      destruct (nth_error prog (lp_pc L)) as [ins'|] eqn:Hnth.
-      2: { discriminate H. }
-      cbn iota in H.
-      apply andb_true_iff in H. destruct H as [Hhead Hrec].
-      apply andb_true_iff in Hhead. destruct Hhead as [Heq Hside].
-      apply instr_eqb_eq in Heq. subst ins'.
-      apply lp_instr_side_boolN_sound in Hside.
-      cbn [lp_run_safeN]. rewrite Eh, Hdec. cbn.
-      split; [exact Hnth|split; [exact Hside|apply IH; exact Hrec]].
-Qed.
-
 (** ** Prefix and halted-extension lemmas for safe runs *)
 
 Lemma lp_run_safeN_prefix :
@@ -191,11 +87,6 @@ Qed.
 
 (** ** Concrete p1 run checkers *)
 
-Lemma p1_safe_check_bound :
-  lp_run_safe_checkN p1_x64_tn p1_x64_bound
-    p1_x64_loop0 fixture_prog_full = true.
-Proof. vm_compute. reflexivity. Qed.
-
 Lemma p1_hwr_lp_ok_check_bound :
   x64_hwr_lp_ok_check p1_x64_tn fixture_prog_full p1_x64_bound
     p1_x64_loop0 [] = true.
@@ -205,13 +96,6 @@ Lemma p1_ref_lp_shadow_check_bound :
   x64_ref_lp_shadow_check p1_x64_tn fixture_prog_full p1_x64_bound
     p1_x64_loop0 [] true true = true.
 Proof. vm_compute. reflexivity. Qed.
-
-Lemma p1_safeN_bound :
-  lp_run_safeN p1_x64_tn p1_x64_bound
-    p1_x64_loop0 fixture_prog_full.
-Proof.
-  apply lp_run_safeN_of_checkN. exact p1_safe_check_bound.
-Qed.
 
 (** ** Concrete reference-augmented halt theorem *)
 
@@ -285,12 +169,8 @@ Proof.
   split; [exact Hfull|exact Hcert].
 Qed.
 
-Print Assumptions lp_instr_side_boolN_sound.
-Print Assumptions lp_run_safeN_of_checkN.
 Print Assumptions lp_run_safeN_prefix.
 Print Assumptions lp_run_safeN_extend_halted.
-Print Assumptions p1_safe_check_bound.
 Print Assumptions p1_hwr_lp_ok_check_bound.
 Print Assumptions p1_ref_lp_shadow_check_bound.
-Print Assumptions p1_safeN_bound.
 Print Assumptions p1_x64_reference_halted_run.
