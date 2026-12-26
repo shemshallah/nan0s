@@ -143,6 +143,9 @@ Proof.
   assert (Hwf : x64_wf (xi_jcc cc rel)) by exact (proj1 Hpre).
   assert (Hshape := x64_ref_step_instr_jcc_not_taken_shape cc rel r Hcond).
   destruct Hshape as [Hrip1 [Hhalt1 Hlimit1]].
+  assert (Hhalt1F :
+    ri_halted (x64_ref_step_instr (xi_jcc cc rel) r) = false).
+  { rewrite Hhalt1. exact Hhalt. }
   assert (Hdec : x64_decode (skipn (ri_rip r)
       (prefix ++ (x64_encode (xi_jcc cc rel) ++
         (x64_encode xi_ret ++ rest)))) =
@@ -202,12 +205,12 @@ Proof.
     rewrite (x64_ref_run_one_eq_step
       (prefix ++ (x64_encode (xi_jcc cc rel) ++
         (x64_encode xi_ret ++ rest)))
-      (x64_ref_step_instr (xi_jcc cc rel) r) Hhalt1).
+      (x64_ref_step_instr (xi_jcc cc rel) r) Hhalt1F).
     rewrite (x64_ref_step_decode_eq
       (prefix ++ (x64_encode (xi_jcc cc rel) ++
         (x64_encode xi_ret ++ rest)))
       (x64_ref_step_instr (xi_jcc cc rel) r) xi_ret rest
-      Hhalt1 HdecRet).
+      Hhalt1F HdecRet).
     reflexivity. }
   rewrite Hrun2.
   rewrite (x64_ref_step_instr_ctl_known xi_ret
