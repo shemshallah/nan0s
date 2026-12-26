@@ -18,7 +18,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86IpProgram MinskyNaN16LiteralX86IpConcrete
   MinskyNaN16LiteralX86OutputDevice
   MinskyNaN16LiteralX86OutputDeviceFixture
-  MinskyNaN16LiteralX86RelocFixtureRun
+  MinskyNaN16LiteralX86RelocRun MinskyNaN16LiteralX86RelocFixtureRun
   MinskyNaN16LiteralX86FullRun MinskyNaN16LiteralX64FullRun
   MinskyNaN16LiteralX64RunProjection MinskyNaN16LiteralRun
   MinskyNaN16Action.
