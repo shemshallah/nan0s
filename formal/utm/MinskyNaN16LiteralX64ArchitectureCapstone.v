@@ -100,37 +100,27 @@ Theorem fixture_dynamic_hwr_agreement :
   hwr_out fixture_hwr_final = pass_string /\
   Z64FullRep 256 literal_final (ips_full fixture_x64_ip_final).
 Proof.
-  assert (Hok : x64_hwr_ok 21025 fixture_prog_full fixture_hwr_bytes
-      fixture_hwr_init).
-  { apply x64_hwr_ok_bool_sound. exact fixture_hwr_ok_bool. }
-  pose proof (x64_dynamic_hwr_agreement 21025 fixture_prog_full
-    fixture_hwr_bytes 256 lp_reset fixture_hwr_init
-    eq_refl fixture_x64_prog_blocks_wf eq_refl
-    fixture_hwr_init_rel Hok) as Hag.
-  cbn zeta in Hag.
-  destruct Hag as (Hfull & Hrel & Hip & Hex & Hhalt & Hout).
   pose proof fixture_hwr_run_final as Hfin.
-  destruct Hfin as (_ & HhwrFull & _ & _ & HhwrOut & _ & HhwrIp).
+  destruct Hfin as (Hrel & HhwrFull & _ & _ & HhwrOut & HhwrHwHalt &
+    HhwrHwIp).
   pose proof fixture_x64_ip_dynamic_run_final_state as Hdyn.
   destruct Hdyn as (HrepDyn & HdynHalt & HdynPc & HdynOut &
     HdynIp & _ & _ & _ & _).
-  split.
-  { transitivity (hwr_full fixture_hwr_final); [exact Hfull|].
-    symmetry. exact HhwrFull. }
+  assert (Hfull : ips_full fixture_x64_ip_final =
+      hwr_full fixture_hwr_final).
+  { transitivity (x64_driver_run 21025 fixture_prog_full
+      (x64_full_state_of_lp 256 lp_reset)).
+    - exact fixture_x64_ip_final_eq_driver.
+    - symmetry. exact HhwrFull. }
+  split; [exact Hfull|].
   split; [exact Hrel|].
   split; [exact HdynIp|].
-  split.
-  { transitivity (x64_block_offset fixture_prog_full
-      (f_pc (hwr_full fixture_hwr_final))).
-    - exact HhwrIp.
-    - rewrite <- Hfull. rewrite HdynPc. reflexivity. }
+  split; [exact HhwrHwIp|].
   split; [exact HdynHalt|].
-  split; [rewrite Hhalt; exact HdynHalt|].
+  split; [exact HhwrHwHalt|].
   split; [exact HdynPc|].
   split; [exact HdynOut|].
-  split.
-  { rewrite Hout, HdynOut. reflexivity. }
-  exact HrepDyn.
+  split; [exact HhwrOut|exact HrepDyn].
 Qed.
 
 Print Assumptions x64_dynamic_hwr_agreement.
