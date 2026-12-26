@@ -248,7 +248,9 @@ Proof.
         (prefix ++ (x64_encode_program (i :: is) ++ rest))) =
       Some (i, x64_encode_program is ++ rest)).
     { rewrite Hrip, skipn_prefix_bytes.
-      cbn [x64_encode_program map concat].
+      unfold x64_encode_program.
+      cbn [map concat].
+      rewrite app_assoc.
       apply x64_decode_encode. exact Hwfi. }
     assert (Hstep : x64_ref_step
       (prefix ++ (x64_encode_program (i :: is) ++ rest)) r =
@@ -262,7 +264,8 @@ Proof.
       prefix ++ (x64_encode_program (i :: is) ++ rest) =
       (prefix ++ x64_encode i) ++
         (x64_encode_program is ++ rest)).
-    { cbn [x64_encode_program map concat].
+    { unfold x64_encode_program.
+      cbn [map concat].
       repeat rewrite app_assoc. reflexivity. }
     assert (Hrip1 :
       ri_rip (x64_ref_step_instr i r) =
@@ -289,7 +292,8 @@ Proof.
     + split.
       * rewrite HrunS, IHrip.
         rewrite List.length_app.
-        cbn [x64_encode_program map concat List.length].
+        unfold x64_encode_program.
+        cbn [map concat List.length].
         rewrite Nat.add_assoc. reflexivity.
       * split.
         -- rewrite HrunS, IHhalt. reflexivity.
