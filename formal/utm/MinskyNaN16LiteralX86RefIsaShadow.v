@@ -250,7 +250,7 @@ Proof.
     { rewrite Hrip, skipn_prefix_bytes.
       unfold x64_encode_program.
       cbn [map concat].
-      rewrite app_assoc.
+      rewrite <- app_assoc.
       apply x64_decode_encode. exact Hwfi. }
     assert (Hstep : x64_ref_step
       (prefix ++ (x64_encode_program (i :: is) ++ rest)) r =
@@ -266,7 +266,8 @@ Proof.
         (x64_encode_program is ++ rest)).
     { unfold x64_encode_program.
       cbn [map concat].
-      repeat rewrite app_assoc. reflexivity. }
+      rewrite <- app_assoc.
+      rewrite app_assoc. reflexivity. }
     assert (Hrip1 :
       ri_rip (x64_ref_step_instr i r) =
       List.length (prefix ++ x64_encode i)).
@@ -291,10 +292,15 @@ Proof.
       * rewrite Hstep, HbytesTail. exact IHpre.
     + split.
       * rewrite HrunS, IHrip.
-        rewrite List.length_app.
-        unfold x64_encode_program.
-        cbn [map concat List.length].
-        rewrite Nat.add_assoc. reflexivity.
+        assert (Henclen :
+          List.length (x64_encode_program (i :: is)) =
+          List.length (x64_encode i) +
+          List.length (x64_encode_program is)).
+        { unfold x64_encode_program.
+          cbn [map concat].
+          rewrite List.length_app. reflexivity. }
+        rewrite Henclen, List.length_app.
+        rewrite <- Nat.add_assoc. reflexivity.
       * split.
         -- rewrite HrunS, IHhalt. reflexivity.
         -- rewrite HrunS, IHknown, Hknown.
