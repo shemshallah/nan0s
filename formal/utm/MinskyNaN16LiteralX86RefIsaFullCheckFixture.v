@@ -38,9 +38,63 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
 
 Open Scope nat_scope.
 
+Lemma x64_embedded_full_check_of_components :
+  forall tn fuel L stack zk ck,
+    x64_hwr_lp_ok_check tn fixture_prog_full fuel L stack = true ->
+    x64_ref_lp_shadow_check tn fixture_prog_full fuel L stack zk ck = true ->
+    x64_run_extra_halted_check_exact tn fuel L = true ->
+    x64_embedded_full_check tn fuel L stack zk ck = true.
+Proof.
+  intros tn fuel.
+  induction fuel as [|f IH]; intros L stack zk ck Hhwr Hshadow Hextra.
+  - cbn [x64_embedded_full_check x64_run_extra_halted_check_exact] in *.
+    exact Hextra.
+  - destruct (lp_halted L) eqn:Eh.
+    + cbn [x64_embedded_full_check]. rewrite Eh. reflexivity.
+    + cbn [x64_hwr_lp_ok_check] in Hhwr. rewrite Eh in Hhwr.
+      cbn iota in Hhwr.
+      cbn [x64_ref_lp_shadow_check] in Hshadow. rewrite Eh in Hshadow.
+      cbn zeta iota in Hshadow.
+      cbn [x64_run_extra_halted_check_exact] in Hextra. rewrite Eh in Hextra.
+      cbn iota in Hextra.
+      destruct (decode_word_p (mem_getN tn (lp_mem L) (lp_pc L)))
+        as [ins|] eqn:Hdec.
+      2: { cbn in Hhwr. discriminate Hhwr. }
+      cbn iota in Hhwr, Hshadow, Hextra.
+      apply andb_true_iff in Hhwr. destruct Hhwr as [HhwrIns HhwrTail].
+      apply andb_true_iff in Hshadow.
+      destruct Hshadow as [HshadowIns HshadowTail].
+      apply andb_true_iff in Hextra.
+      destruct Hextra as [HextraStep HextraTail].
+      cbn [x64_embedded_full_check]. rewrite Eh, Hdec. cbn iota.
+      apply andb_true_iff; split; [exact HextraStep|].
+      apply andb_true_iff; split; [exact HhwrIns|].
+      apply andb_true_iff; split; [exact HshadowIns|].
+      apply IH with (L := lp_execN tn L ins)
+        (stack := x64_hwr_lp_next_stack L ins stack)
+        (zk := fst (x64_ref_next_known ins (zk, ck)))
+        (ck := snd (x64_ref_next_known ins (zk, ck)));
+        assumption.
+Qed.
+
+Lemma fixture_extra_exact_bool :
+  x64_run_extra_halted_check_exact 256 21025 lp_reset = true.
+Proof.
+  apply x64_run_extra_halted_check_exact_complete.
+  - rewrite lp_runN_256_reset_eq.
+    exact (proj1 literal_full_run_pass).
+  - exact fixture_x64_run_extra.
+Qed.
+
 Lemma fixture_embedded_full_check_true :
   x64_embedded_full_check 256 21025 lp_reset [] true true = true.
-Proof. vm_compute. reflexivity. Qed.
+Proof.
+  apply (x64_embedded_full_check_of_components
+    256 21025 lp_reset [] true true).
+  - exact fixture_hwr_lp_ok_check_true.
+  - exact fixture_ref_lp_shadow_check_true.
+  - exact fixture_extra_exact_bool.
+Qed.
 
 Theorem fixture_embedded_full_check_checks :
   x64_embedded_full_check 256 21025 lp_reset [] true true = true /\
@@ -87,6 +141,8 @@ Proof.
   split; [exact HhwIp|exact Hout].
 Qed.
 
+Print Assumptions x64_embedded_full_check_of_components.
+Print Assumptions fixture_extra_exact_bool.
 Print Assumptions fixture_embedded_full_check_true.
 Print Assumptions fixture_embedded_full_check_checks.
 Print Assumptions fixture_embedded_full_check_reference_certificate.
