@@ -2688,12 +2688,12 @@ def main() -> int:
                 r"^Definition ext_[A-Za-z0-9_]+ : list X64Instr",
                 x86_refisa_external_text,
                 re.MULTILINE,
-            )) == 15
+            )) == 16
             and len(re.findall(
                 r"^Lemma ext_[A-Za-z0-9_]+_spec :",
                 x86_refisa_external_text,
                 re.MULTILINE,
-            )) == 15
+            )) == 16
             and "Lemma ext_call_ret_spec :" in x86_refisa_external_text
             and "Lemma ext_memory_ops_spec :" in x86_refisa_external_text
         ),
@@ -2707,12 +2707,13 @@ def main() -> int:
         "x86 reference-ISA external audit metadata content",
         (
             external_audit.get("oracle") == "independent-python-x86-64-subset"
-            and external_audit.get("vector_count") == 15
+            and external_audit.get("vector_count") == 16
             and external_audit.get("semantic_result") == "pass"
             and external_audit.get("raw_control_fields_conformant") is False
             and len(external_audit.get("raw_encoding_equal_vectors", [])) == 6
-            and len(external_audit.get("raw_encoding_differing_vectors", [])) == 9
+            and len(external_audit.get("raw_encoding_differing_vectors", [])) == 10
             and "raw_encoding_witness" in external_audit
+            and len(external_audit.get("raw_execution_nonmatching_vectors", [])) >= 8
             and "raw_control_encoding_delta" in external_audit
         ),
     )

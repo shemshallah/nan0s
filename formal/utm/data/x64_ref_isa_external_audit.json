@@ -48,7 +48,8 @@
     "ext_jcc_ae_taken",
     "ext_jcc_be_taken",
     "ext_jcc_a_taken",
-    "ext_call_ret"
+    "ext_call_ret",
+    "ext_backward_loop"
   ],
   "raw_encoding_equal_vectors": [
     "ext_alu_flags",
@@ -63,9 +64,76 @@
     "project_bytes_hex": "b80100000090e910000000b802000000b903000000f4",
     "vector": "ext_jmp"
   },
+  "raw_execution_failure_details": [
+    {
+      "detail": "unsupported/invalid x86 stream at 27: RIP outside code image",
+      "outcome": "fault",
+      "vector": "ext_jmp"
+    },
+    {
+      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
+      "outcome": "fault",
+      "vector": "ext_jcc_e_taken"
+    },
+    {
+      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
+      "outcome": "fault",
+      "vector": "ext_jcc_ne_taken"
+    },
+    {
+      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
+      "outcome": "fault",
+      "vector": "ext_jcc_b_taken"
+    },
+    {
+      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
+      "outcome": "fault",
+      "vector": "ext_jcc_ae_taken"
+    },
+    {
+      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
+      "outcome": "fault",
+      "vector": "ext_jcc_be_taken"
+    },
+    {
+      "detail": "unsupported/invalid x86 stream at 41: RIP outside code image",
+      "outcome": "fault",
+      "vector": "ext_jcc_a_taken"
+    },
+    {
+      "detail": "unsupported/invalid x86 stream at 21: RIP outside code image",
+      "outcome": "fault",
+      "vector": "ext_call_ret"
+    },
+    {
+      "detail": "unsupported/invalid x86 stream at 30: RIP outside code image",
+      "outcome": "fault",
+      "vector": "ext_backward_loop"
+    }
+  ],
+  "raw_execution_matching_vectors": [
+    "ext_alu_flags",
+    "ext_sub_flags",
+    "ext_shift_flags",
+    "ext_shr_flags",
+    "ext_memory_ops",
+    "ext_add_ecx_imm",
+    "ext_jcc_e_fallthrough"
+  ],
+  "raw_execution_nonmatching_vectors": [
+    "ext_jmp",
+    "ext_jcc_e_taken",
+    "ext_jcc_ne_taken",
+    "ext_jcc_b_taken",
+    "ext_jcc_ae_taken",
+    "ext_jcc_be_taken",
+    "ext_jcc_a_taken",
+    "ext_call_ret",
+    "ext_backward_loop"
+  ],
   "semantic_result": "pass",
   "stack_model": "reference byte stack compared with the independent low-memory stack at RSP=64, return-slot address 56",
-  "vector_count": 15,
+  "vector_count": 16,
   "vectors": [
     "ext_alu_flags",
     "ext_sub_flags",
@@ -81,6 +149,7 @@
     "ext_jcc_ae_taken",
     "ext_jcc_be_taken",
     "ext_jcc_a_taken",
-    "ext_call_ret"
+    "ext_call_ret",
+    "ext_backward_loop"
   ]
 }

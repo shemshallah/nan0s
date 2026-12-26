@@ -242,6 +242,21 @@ Lemma ext_call_ret_spec :
   read64_le (ri_stack r) 56 = 10%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
+Definition ext_backward_loop : list X64Instr :=
+  [ xi_mov_eax_imm 4%N; xi_mov_ecx_imm 1%N; xi_sub_eax_ecx; xi_cmp_eax_ecx; xi_jcc cc_ne 10%N; xi_halt ].
+
+Lemma ext_backward_loop_spec :
+  let r := x64_ref_run 12 (x64_encode_program ext_backward_loop) x64_ref_init in
+  ri_rip r = 20 /\
+  ri_halted r = true /\
+  ri_rax r = 1%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = true /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 
 Print Assumptions ext_alu_flags_spec.
 Print Assumptions ext_sub_flags_spec.
@@ -258,3 +273,4 @@ Print Assumptions ext_jcc_ae_taken_spec.
 Print Assumptions ext_jcc_be_taken_spec.
 Print Assumptions ext_jcc_a_taken_spec.
 Print Assumptions ext_call_ret_spec.
+Print Assumptions ext_backward_loop_spec.

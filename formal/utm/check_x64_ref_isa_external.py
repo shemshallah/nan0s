@@ -95,6 +95,7 @@ def le32_n(value: int) -> str:
 class VectorSpec:
     name: str
     instrs: list[tuple]
+    fuel: int | None = None
 
 
 @dataclass
@@ -627,6 +628,19 @@ def vector_specs() -> list[VectorSpec]:
                 ("ret",),
             ],
         ),
+        VectorSpec(
+            "ext_backward_loop",
+            [
+                ("mov_eax_imm", 4),
+                ("mov_ecx_imm", 1),
+                ("label", "loop"),
+                ("sub_eax_ecx",),
+                ("cmp_eax_ecx",),
+                ("jcc", "ne", "loop"),
+                ("halt",),
+            ],
+            fuel=12,
+        ),
     ]
 
 
@@ -684,7 +698,7 @@ def generate_coq(vectors: list[tuple[VectorSpec, dict]]) -> str:
             for ins in spec.instrs
             if (txt := coq_instr_text(ins, labels)) is not None
         ]
-        count = len(instr_texts)
+        count = len(instr_texts) if spec.fuel is None else spec.fuel
         lines.append(f"Definition {spec.name} : list X64Instr :=")
         lines.append("  [ " + "; ".join(instr_texts) + " ].")
         lines.append("")
@@ -738,6 +752,48 @@ def build_audit(vectors: list[tuple[VectorSpec, dict]]) -> dict:
             assert has_control_disp, spec.name
     assert witness is not None
     raw_control_delta = bool(differing_vectors)
+    raw_match_vectors: list[str] = []
+    raw_nonmatch_vectors: list[str] = []
+    raw_failure_details: list[dict] = []
+    for spec, expected in vectors:
+        raw_bytes, _ = assemble_x86(spec.instrs, relative_control=False)
+        try:
+            raw_machine = IndependentX86Subset(raw_bytes)
+            raw_machine.run()
+            rs = raw_machine.state
+            matches = (
+                rs.halted
+                and (rs.rip - CODE_BASE) == expected["rip"]
+                and rs.rsp == expected["rsp"]
+                and rs.rax == expected["rax"]
+                and rs.rcx == expected["rcx"]
+                and rs.zf == expected["zf"]
+                and rs.cf == expected["cf"]
+            )
+            if matches:
+                raw_match_vectors.append(spec.name)
+            else:
+                raw_nonmatch_vectors.append(spec.name)
+                raw_failure_details.append({
+                    "vector": spec.name,
+                    "outcome": "wrong final state",
+                    "observed": {
+                        "rip": rs.rip - CODE_BASE,
+                        "rsp": rs.rsp,
+                        "rax": rs.rax,
+                        "rcx": rs.rcx,
+                        "zf": rs.zf,
+                        "cf": rs.cf,
+                        "halted": rs.halted,
+                    },
+                })
+        except Exception as exc:  # noqa: BLE001 - audit records arbitrary x86 faults
+            raw_nonmatch_vectors.append(spec.name)
+            raw_failure_details.append({
+                "vector": spec.name,
+                "outcome": "fault",
+                "detail": str(exc),
+            })
     return {
         "oracle": "independent-python-x86-64-subset",
         "oracle_language": "Python",
@@ -750,6 +806,9 @@ def build_audit(vectors: list[tuple[VectorSpec, dict]]) -> dict:
         "raw_encoding_equal_vectors": equal_vectors,
         "raw_encoding_differing_vectors": differing_vectors,
         "raw_encoding_witness": witness,
+        "raw_execution_matching_vectors": raw_match_vectors,
+        "raw_execution_nonmatching_vectors": raw_nonmatch_vectors,
+        "raw_execution_failure_details": raw_failure_details,
         "raw_control_encoding_delta": {
             "opcodes": ["E9", "0F 82..87", "E8"],
             "project_encoding": "absolute target offset in rel32 field (x64_reloc_block)",
