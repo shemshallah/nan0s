@@ -222,5 +222,6 @@ Proof.
 Qed.
 
 Print Assumptions x64_hwr_call_fix_hw_rel.
+Print Assumptions x64_hwr_call_fix_rel.
 Print Assumptions x64_hwr_step_ref_rel.
 Print Assumptions x64_hwr_run_ref_rel.
