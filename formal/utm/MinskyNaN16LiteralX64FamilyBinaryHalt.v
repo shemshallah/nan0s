@@ -111,8 +111,72 @@ Proof.
     exact p1f_r1_x64_check.
 Qed.
 
+(** ** Further concrete shifted boundaries *)
+
+Definition p1f_r2_x64_loop0 : LPState :=
+  x64_embedded_loop_init p1f_x64_tn p1r_rows (p1f_shift_start 2)
+    p1f_native_m p1f_native_m.
+
+Definition p1f_r2_x64_bound : nat := 1000000.
+
+Lemma p1f_r2_x64_no_halt_check :
+  no_halt_before_cfg p1f_native_m
+    (lic_native_init p1r_rows (p1f_shift_start 2) p1f_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p1f_r2_x64_check :
+  x64_run_extra_halted_check p1f_x64_tn p1f_r2_x64_bound
+    p1f_r2_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p1f_r2_x64_binary_halt :
+  X64BinaryHaltRunN 1 p1r_rows (p1f_shift_start 2).
+Proof.
+  apply (p1f_R_x64_binary_halt_of_check 2 p1f_r2_x64_bound).
+  - intros i Hi. exact (no_halt_before_cfg_sound p1f_native_m
+      (lic_native_init p1r_rows (p1f_shift_start 2) p1f_native_m)
+      p1f_r2_x64_no_halt_check i Hi).
+  - change (x64_run_extra_halted_check p1f_x64_tn p1f_r2_x64_bound
+      p1f_r2_x64_loop0 = true).
+    exact p1f_r2_x64_check.
+Qed.
+
+Definition p1f_r3_x64_loop0 : LPState :=
+  x64_embedded_loop_init p1f_x64_tn p1r_rows (p1f_shift_start 3)
+    p1f_native_m p1f_native_m.
+
+Definition p1f_r3_x64_bound : nat := 1000000.
+
+Lemma p1f_r3_x64_no_halt_check :
+  no_halt_before_cfg p1f_native_m
+    (lic_native_init p1r_rows (p1f_shift_start 3) p1f_native_m) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma p1f_r3_x64_check :
+  x64_run_extra_halted_check p1f_x64_tn p1f_r3_x64_bound
+    p1f_r3_x64_loop0 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem p1f_r3_x64_binary_halt :
+  X64BinaryHaltRunN 1 p1r_rows (p1f_shift_start 3).
+Proof.
+  apply (p1f_R_x64_binary_halt_of_check 3 p1f_r3_x64_bound).
+  - intros i Hi. exact (no_halt_before_cfg_sound p1f_native_m
+      (lic_native_init p1r_rows (p1f_shift_start 3) p1f_native_m)
+      p1f_r3_x64_no_halt_check i Hi).
+  - change (x64_run_extra_halted_check p1f_x64_tn p1f_r3_x64_bound
+      p1f_r3_x64_loop0 = true).
+    exact p1f_r3_x64_check.
+Qed.
+
 Print Assumptions p1f_native_m_eq_clock.
 Print Assumptions p1f_R_x64_binary_halt_of_check.
 Print Assumptions p1f_r1_x64_no_halt_check.
 Print Assumptions p1f_r1_x64_check.
 Print Assumptions p1f_r1_x64_binary_halt.
+Print Assumptions p1f_r2_x64_no_halt_check.
+Print Assumptions p1f_r2_x64_check.
+Print Assumptions p1f_r2_x64_binary_halt.
+Print Assumptions p1f_r3_x64_no_halt_check.
+Print Assumptions p1f_r3_x64_check.
+Print Assumptions p1f_r3_x64_binary_halt.
