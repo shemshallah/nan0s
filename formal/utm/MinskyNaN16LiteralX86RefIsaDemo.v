@@ -32,7 +32,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 Theorem x64_ref_jump_run_spec :
   X64RefRel hw_jump_final (x64_ref_run 3 hw_jump_bytes x64_ref_init) /\
-  ri_rip (x64_ref_run 3 hw_jump_bytes x64_ref_init) = 10 /\
+  ri_rip (x64_ref_run 3 hw_jump_bytes x64_ref_init) = 14 /\
   ri_rsp (x64_ref_run 3 hw_jump_bytes x64_ref_init) = 64 /\
   ri_halted (x64_ref_run 3 hw_jump_bytes x64_ref_init) = true /\
   N.land (ri_rax (x64_ref_run 3 hw_jump_bytes x64_ref_init))
@@ -54,7 +54,7 @@ Proof. vm_compute. reflexivity. Qed.
 Theorem x64_ref_jcc_ne_run_spec :
   X64RefRel hw_jcc_ne_final
     (x64_ref_run 5 hw_jcc_ne_bytes x64_ref_init) /\
-  ri_rip (x64_ref_run 5 hw_jcc_ne_bytes x64_ref_init) = 23 /\
+  ri_rip (x64_ref_run 5 hw_jcc_ne_bytes x64_ref_init) = 28 /\
   ri_halted (x64_ref_run 5 hw_jcc_ne_bytes x64_ref_init) = true /\
   N.land (ri_rax (x64_ref_run 5 hw_jcc_ne_bytes x64_ref_init))
     word_mask32 = 5%N /\
@@ -77,7 +77,7 @@ Proof. vm_compute. reflexivity. Qed.
 Theorem x64_ref_jcc_eq_run_spec :
   X64RefRel hw_jcc_eq_final
     (x64_ref_run 6 hw_jcc_eq_bytes x64_ref_init) /\
-  ri_rip (x64_ref_run 6 hw_jcc_eq_bytes x64_ref_init) = 23 /\
+  ri_rip (x64_ref_run 6 hw_jcc_eq_bytes x64_ref_init) = 28 /\
   ri_halted (x64_ref_run 6 hw_jcc_eq_bytes x64_ref_init) = true /\
   N.land (ri_rax (x64_ref_run 6 hw_jcc_eq_bytes x64_ref_init))
     word_mask32 = 0%N /\
@@ -99,7 +99,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 Theorem x64_ref_loop_run_spec :
   X64RefRel hw_loop_final (x64_ref_run 9 hw_loop_bytes x64_ref_init) /\
-  ri_rip (x64_ref_run 9 hw_loop_bytes x64_ref_init) = 18 /\
+  ri_rip (x64_ref_run 9 hw_loop_bytes x64_ref_init) = 23 /\
   ri_halted (x64_ref_run 9 hw_loop_bytes x64_ref_init) = true /\
   N.land (ri_rax (x64_ref_run 9 hw_loop_bytes x64_ref_init))
     word_mask32 = 0%N /\

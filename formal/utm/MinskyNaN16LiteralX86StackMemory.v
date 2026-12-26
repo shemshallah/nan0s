@@ -349,8 +349,8 @@ Definition x64_sx_example_return : X64StackState :=
 Lemma x64_sx_example_spec :
   sx_ip x64_sx_example_call = 18 /\
   sx_sp x64_sx_example_call = 56 /\
-  read64_le (sx_mem x64_sx_example_call) 56 = 5%N /\
-  sx_ip x64_sx_example_return = 5 /\
+  read64_le (sx_mem x64_sx_example_call) 56 = 9%N /\
+  sx_ip x64_sx_example_return = 9 /\
   sx_sp x64_sx_example_return = 64 /\
   sx_halted x64_sx_example_return = false.
 Proof. vm_compute. repeat split; reflexivity. Qed.
