@@ -281,3 +281,4 @@ MinskyNaN16LiteralX86RefIsaBlock.v
 MinskyNaN16LiteralX86RefIsaControl.v
 MinskyNaN16LiteralX86RefIsaHwrLp.v
 MinskyNaN16LiteralX86RefIsaFixture.v
+MinskyNaN16LiteralX86RefIsaCapstone.v

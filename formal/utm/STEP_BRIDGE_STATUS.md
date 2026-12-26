@@ -2807,6 +2807,14 @@ frame; the canonical VM/address halting form is already unconditional.
   and therefore the final reference relation, RIP, halt flag, hardware
   IP and output (`fixture_hwr_ref_run_rel`,
   `fixture_ref_hwr_final_properties`).
+  `MinskyNaN16LiteralX86RefIsaCapstone.v` packages the generic
+  LP-checked agreement theorem `x64_ref_hwr_run_lp_agreement` (final
+  reference/hardware relation, driver equality, reference RIP and
+  halting flag, hardware output equality), its fixture instance
+  `fixture_ref_hwr_driver_agreement`, and
+  `fixture_reference_capstone`, which combines the reference-ISA layer
+  with the dynamic, hardware, output-device and canonical-literal
+  layers of the fixture.
 
 ## Fast debug
 

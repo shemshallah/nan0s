@@ -88,6 +88,7 @@ COQ_X86_REFISA_BLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaBlock.v"
 COQ_X86_REFISA_CONTROL = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaControl.v"
 COQ_X86_REFISA_HWRLP = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaHwrLp.v"
 COQ_X86_REFISA_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFixture.v"
+COQ_X86_REFISA_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaCapstone.v"
 COQ_LITERAL_VM_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralVMProjection.v"
 COQ_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralArchitectureCapstone.v"
 COQ_X64_FAMILY_WRAPPERS = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyWrappers.v"
@@ -2563,6 +2564,22 @@ def main() -> int:
                 "Lemma fixture_ref_hwr_ok",
                 "Theorem fixture_hwr_ref_run_rel",
                 "Theorem fixture_ref_hwr_final_properties",
+            )
+        ),
+    )
+    try:
+        x86_refisa_capstone_text = COQ_X86_REFISA_CAPSTONE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA capstone file present", False, str(exc))
+        x86_refisa_capstone_text = ""
+    checker.check(
+        "Coq x86 reference-ISA capstone declarations",
+        all(
+            marker in x86_refisa_capstone_text
+            for marker in (
+                "Theorem x64_ref_hwr_run_lp_agreement",
+                "Theorem fixture_ref_hwr_driver_agreement",
+                "Theorem fixture_reference_capstone",
             )
         ),
     )
