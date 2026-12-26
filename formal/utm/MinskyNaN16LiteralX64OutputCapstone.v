@@ -38,7 +38,7 @@ Theorem fixture_output_layers_agree :
   x64_byte_run_trace 21025 fixture_prog_full
     (map x64_block_bytes fixture_prog_full)
     (x64_full_state_of_lp 256 lp_reset) /\
-  fixture_x64 = concat (map x64_block_bytes fixture_prog_full).
+  fixture_x64 = List.concat (map x64_block_bytes fixture_prog_full).
 Proof.
   pose proof fixture_output_device_final as Hdev.
   destruct Hdev as [HdevOut HdevTrace].
