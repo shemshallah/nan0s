@@ -918,7 +918,7 @@ def main() -> int:
     expected_example = (
         [0xC7, 0x04, 0x25] + le32(0x50034) + le32(1)
         + [0x01, 0xC8]
-        + [0x0F, 0x85] + le32(0x20)
+        + [0x74, 0x09, 0x41, 0xBB] + le32(0x20) + [0x41, 0xFF, 0xE3]
         + [0xC3, 0xF4]
     )
     example_block = asm_text.split("Example example_x64_bytes :", 1)
@@ -942,7 +942,7 @@ def main() -> int:
     checker.check(
         "example byte stream hash",
         sha256_bytes(bytes(expected_example))
-        == "4f02ad92ab3e87ee5d1111d0a7e014cecf0408fd1c0ada3d6059edc5b573e0e1",
+        == "4698a1c25917ed5323ef5e07375a3496df225abda7eb6da573d4c3ed6fa05fe2",
         "got " + sha256_bytes(bytes(expected_example)),
     )
     try:

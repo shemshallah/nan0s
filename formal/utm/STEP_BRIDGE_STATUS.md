@@ -2847,17 +2847,17 @@ frame; the canonical VM/address halting form is already unconditional.
   oracle and proves by computation that the project reference ISA
   reaches the same final RIP, RIP-halt status, RAX/RCX, RSP, ZF/CF and
   return-stack word on every vector.  Audit metadata
-  `formal/utm/data/x64_ref_isa_external_audit.json` records the pass and
-  explicitly flags the remaining raw-byte delta: the project's
-  relocation encoder stores absolute targets in `E9`/`0F 8x`/`E8`
-  fields, while x86-64 requires RIP-relative displacements; the external
-  oracle therefore normalizes those fields to real x86-64 bytes.  The
-  metadata also records raw-byte execution results: 6 data vectors and
-  the untaken conditional vector behave identically, while 9 control
-  vectors fault/execute away from the intended code when the raw
-  absolute-field bytes are interpreted as x86-64.  It also records the
-  halted-PC convention, low-memory stack comparison and ZF/CF
-  condition-code scope.
+  `formal/utm/data/x64_ref_isa_external_audit.json` records the pass:
+  the raw project encoding is now conformant x86-64.  Control transfers
+  use position-independent real x86-64 sequences through scratch `R11`:
+  `jmp` is `mov r11d, target32; jmp r11`, `call` is
+  `mov r11d, target32; call r11`, and `jcc` is an inverted short branch
+  over the 9-byte absolute jump body (`cc_o`/`cc_no` use dedicated
+  `EB 09`/`EB 00` fixed sequences).  The scratch register is outside the
+  modeled guest state and flags are preserved.  The metadata records
+  `raw_control_fields_conformant: true`, scratch encoding details, all
+  16 raw-encoding and raw-execution matches, the halted-PC convention,
+  stack comparison at RSP=64 and condition-code scope.
   `MinskyNaN16LiteralX86RefIsaDynamic.v` composes the LP-initialized
   reference agreement with `x64_ip_dynamic_run_eq_driver`:
   `x64_ref_hwr_dynamic_agreement` relates the dynamic byte-IP loop,
