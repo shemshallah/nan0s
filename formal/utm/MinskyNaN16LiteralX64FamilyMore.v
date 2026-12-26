@@ -247,9 +247,9 @@ Lemma p2r_r0_check :
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem p2r_r0_x64_binary_halt :
-  X64BinaryHaltRunN 1 p2r_rows (p2r_start_R 0).
+  X64BinaryHaltRunN 2 p2r_rows (p2r_start_R 0).
 Proof.
-  apply (x64_binary_halt_of_native_check 1 p2r_rows (p2r_start_R 0)
+  apply (x64_binary_halt_of_native_check 2 p2r_rows (p2r_start_R 0)
     p2r_r0_kw p2r_r0_kw p2r_r0_tn p2r_r0_bound
     p2r_rows_wellformed p2r_rows_nonempty (p2r_start_R_state_length 0) (p2r_start_R_left_infinite_ok 0) eq_refl
     ltac:(pose proof p2r_r0_kw_ge1; lia) (Nat.le_refl p2r_r0_kw)
