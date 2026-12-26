@@ -26,7 +26,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86RefIsaCapstone
   MinskyNaN16LiteralX86RefIsaInitial
   MinskyNaN16LiteralX86Concrete MinskyNaN16LiteralX86Fetch
-  MinskyNaN16LiteralX86IpProgram MinskyNaN16LiteralX86RelocProgram
+  MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralX86IpProgram
+  MinskyNaN16LiteralX86RelocProgram
   MinskyNaN16LiteralX86RelocRun MinskyNaN16LiteralX86RelocFixture
   MinskyNaN16LiteralX64Initial MinskyNaN16LiteralX64FullRun
   MinskyNaN16LiteralX64BinaryHalt MinskyNaN16LiteralRunSafeN.
