@@ -303,6 +303,7 @@ Proof.
         (x64_ref_step_instr i r)).
     { cbn [x64_ref_run]. rewrite Hhalt. cbn iota.
       rewrite (Hstep). rewrite (HbytesTail). reflexivity. }
+    cbn [List.length].
     split.
     + change (x64_ref_run_pre (S (List.length is))
         (prefix ++ (x64_encode_program (i :: is) ++ rest)) r).
