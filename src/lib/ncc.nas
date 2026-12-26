@@ -1459,6 +1459,11 @@
 .equ W_FP_TCBIT      0xF0A3C  ; abstract function-pointer next layer bit
 .equ W_FP_NOEXC      0xF0A3D  ; function-pointer declarator noexcept flag
 .equ W_M_NOEXC       0xF0A3E  ; function/method declaration noexcept flag
+.equ W_PB_RCONST     0xF0A3F  ; binary right operand constness saved across parse
+.equ W_OFA_CONST     0xF0A4C  ; operator free-arg conversion source constness
+.equ W_OCA_CONST     0xF0A4D  ; operator arg cast source constness input
+.equ W_PCS_RCONST    0xF0A07  ; compound-assignment RHS constness saved
+.equ W_OPJ_ICONST    0xF0A08  ; operator[] index argument constness saved
 .equ W_CT_CONST      0xF0F5B  ; cast type-id trailing const flag
 .equ W_MP_OBJCONST   0xF0F5C  ; member-pointer operator receiver const flag
 .equ W_FS_A          0xF0F5D  ; function signature compare A
@@ -1876,6 +1881,7 @@
 .equ NCC_OPQSAVE 2123000    ; saved token around operator class conversion scan
 .equ NCC_CTQSAVE 2123100    ; saved token around conversion-constructor ranking
 .equ NCC_FOPARG  2123200    ; free operator arg types/flags (16 words)
+.equ NCC_OPARGQ  2123240    ; encoded operator lookup arg types (8 words)
 .equ NCC_LANDSAVE 2124000   ; right-class logical trial snapshots (16 x 160 words)
 .equ NCC_LANDMAX 16
 .equ NCC_TEMPS 2053000      ; pending temporary dtor entries (128 x 6 words)
@@ -18565,6 +18571,8 @@ CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
 ADDI r3,r14,-7
 ST r1,r3,0
+LD r1,r0,#W_LCONST
+ST r1,r0,#W_OPJ_ICONST
 MOVI r1,#P_RBRACK
 MOVI r2,33
 CALL @p_expect_p
@@ -18585,8 +18593,16 @@ ST r4,r0,#W_MT_RCCONST
 ADDI r3,r14,-8
 LD r1,r3,0
 ST r1,r0,#W_MT_LOOKUP
-MOVI r2,1
 ADDI r3,r14,-7
+LD r1,r3,0
+LD r2,r0,#W_OPJ_ICONST
+CALL @op_arg_enc
+LA r3,#NCC_OPARGQ
+ST r1,r3,0
+MOVI r2,1
+ADDI r3,r14,-8
+LD r1,r3,0
+LA r3,#NCC_OPARGQ
 CALL @op_lookup_method
 CMP r1,r0
 JMP[EQ] @pxf_ic_bad
@@ -18607,6 +18623,7 @@ ADDI r3,r14,-3
 ST r1,r3,0
 ADDI r3,r14,-7
 LD r2,r3,0
+LD r3,r0,#W_OPJ_ICONST
 CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @pxf_ic_bad
@@ -18658,6 +18675,8 @@ LD r1,r3,0
 ADDI r3,r14,-6
 LD r2,r3,0
 CALL @op_reload_value
+LD r1,r0,#W_OPJ_ICONST
+ST r1,r0,#W_OCA_CONST
 ADDI r3,r14,-2
 LD r1,r3,0
 MOVI r2,2
@@ -19552,6 +19571,8 @@ MOVI r2,#P_DEC
 CMP r1,r2
 JMP[NE] @pxf_done
 pxf_go:
+LD r1,r0,#W_LCONST
+ST r1,r0,#W_OPJ_LCONST
 LD r1,r0,#W_TKA+1
 ST r1,r0,#W_TY_RET
 ; class lvalue: overloaded postfix operator++(int) / operator--(int)
@@ -19669,9 +19690,16 @@ LD r1,r0,#W_LTYPE
 ST r1,r3,0
 MOVI r1,#T_INT
 ST r1,r3,1
+LD r1,r0,#W_LTYPE
+LD r2,r0,#W_OPJ_LCONST
+CALL @op_arg_enc
+LA r3,#NCC_OPARGQ
+ST r1,r3,0
+MOVI r1,#T_INT
+ST r1,r3,1
 LA r1,#W_TKA
 MOVI r2,2
-LA r3,#NCC_FOPARG
+LA r3,#NCC_OPARGQ
 CALL @sym_call_lookup_typed
 MOVI r2,0xFFFF
 SHL r2,r2,16
@@ -19701,6 +19729,7 @@ LD r1,r2,1
 LA r3,#NCC_FOPARG
 ST r1,r3,4
 LD r2,r0,#W_LTYPE
+LD r3,r0,#W_OPJ_LCONST
 CALL @op_free_arg_conv
 MOVI r2,2
 CMP r1,r2
@@ -31607,6 +31636,7 @@ JMP[EQ] @ofe_next
 LD r1,r2,1
 ADDI r3,r14,-2
 LD r2,r3,0
+MOVI r3,2
 CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @ofe_next
@@ -31728,6 +31758,7 @@ LD r2,r5,#SY_ARG
 LD r1,r2,1
 ADDI r3,r14,-3
 LD r2,r3,0
+MOVI r3,2
 CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @ofe2_next
@@ -31740,6 +31771,7 @@ LD r2,r5,#SY_ARG
 LD r1,r2,3
 ADDI r3,r14,-2
 LD r2,r3,0
+MOVI r3,2
 CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @ofe2_next
@@ -31923,10 +31955,23 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; op_arg_enc: r1=raw argument type, r2=nonzero when the operand is a const
+; lvalue -> r1=encoded type for operator candidate lookup (bit30 present,
+; bit29 const lvalue); plain types already mean non-const lvalue operands.
+op_arg_enc:
+CMP r2,r0
+JMP[EQ] @oae_d
+LA r3,0x60000000
+BOOL.14 r1,r1,r3
+oae_d:
+RET
+
 ; op_cast_arg: r1=target type, r2=source type; value on eval stack.  For a
 ; class source, mark the one-word object address as an lvalue so
 ; px_cast_stack/try_user_conv_op can emit the conversion operator call, then
-; preserve caller method-lookup state across the conversion lookup.
+; preserve caller method-lookup state across the conversion lookup.  The
+; source constness comes from W_OCA_CONST so conversion operators select the
+; same const/non-const overload as operator candidate lookup.
 op_cast_arg:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -31934,7 +31979,12 @@ ST r1,r14,0
 ADD r14,r14,r13
 ST r2,r14,0
 ADD r14,r14,r13
-; slots: target -2, source -1
+LD r1,r0,#W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_OCA_CONST
+ST r1,r0,#W_LCONST
+; slots: target -3, source -2, saved const -1
 LD r1,r0,#W_MT_SYM
 ST r1,r0,#W_OPC_SYM_S
 LD r1,r0,#W_MT_SCAN
@@ -31943,22 +31993,22 @@ LD r1,r0,#W_MT_LOOKUP
 ST r1,r0,#W_OPC_LKP_S
 LD r1,r0,#W_MT_RET
 ST r1,r0,#W_OPC_RET_S
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @oca_notclass
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_LTYPE
 MOVI r1,1
 ST r1,r0,#W_LVAL
 ST r0,r0,#W_LBIT
 oca_notclass:
-ADDI r3,r14,-1
-LD r2,r3,0
 ADDI r3,r14,-2
+LD r2,r3,0
+ADDI r3,r14,-3
 LD r1,r3,0
 ST r2,r0,#W_ETYPE
 ST r1,r0,#W_TY_ID
@@ -31971,7 +32021,10 @@ LD r1,r0,#W_OPC_LKP_S
 ST r1,r0,#W_MT_LOOKUP
 LD r1,r0,#W_OPC_RET_S
 ST r1,r0,#W_MT_RET
-ADDI r14,r14,-2
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_LCONST
+ADDI r14,r14,-3
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -32015,7 +32068,7 @@ ADDI r3,r14,-2
 LD r1,r3,0
 ADDI r3,r14,-1
 LD r2,r3,0
-MOVI r3,2
+LD r3,r0,#W_OFA_CONST
 CALL @ty_convop_score
 CMPS r1,r0
 JMP[GE] @occt_yes
@@ -32062,6 +32115,7 @@ ST r2,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
+ST r3,r0,#W_OFA_CONST
 ; slots: param -3, operand -2, target class -1
 ADDI r3,r14,-3
 LD r1,r3,0
@@ -32192,7 +32246,7 @@ ADDI r3,r14,-2
 LD r1,r3,0
 ADDI r3,r14,-3
 LD r2,r3,0
-MOVI r3,2
+LD r3,r0,#W_OFA_CONST
 CALL @ty_convop_score
 ST r1,r0,#W_OP_SCV_S
 LD r1,r0,#W_OP_SYM_S
@@ -32263,6 +32317,22 @@ CMP r1,r2
 JMP[EQ] @ofak_one
 JMP @ofak_no
 ofak_ref:
+; a const lvalue operand cannot bind a non-const/rvalue reference parameter
+LD r1,r0,#W_OFA_CONST
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @ofak_ref_cok
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_is_nonconst_lref
+CMP r1,r0
+JMP[NE] @ofak_no
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_is_rref
+CMP r1,r0
+JMP[NE] @ofak_no
+ofak_ref_cok:
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @ty_kind
@@ -32297,6 +32367,7 @@ ST r15,r14,0
 ADD r14,r14,r13
 ADD r2,r1,r0
 MOVI r1,#T_INT
+MOVI r3,2
 CALL @op_free_arg_conv
 CMP r1,r0
 MOVI r1,0
@@ -32682,9 +32753,14 @@ JMP[NE] @tou_restore_no
 LA r3,#NCC_FOPARG
 LD r1,r0,#W_LTYPE
 ST r1,r3,0
+LD r1,r0,#W_LTYPE
+LD r2,r0,#W_OPJ_LCONST
+CALL @op_arg_enc
+LA r3,#NCC_OPARGQ
+ST r1,r3,0
 LA r1,#W_TKA
 MOVI r2,1
-LA r3,#NCC_FOPARG
+LA r3,#NCC_OPARGQ
 CALL @sym_call_lookup_typed
 MOVI r2,0xFFFF
 SHL r2,r2,16
@@ -32709,6 +32785,7 @@ LD r1,r2,1
 LA r3,#NCC_FOPARG
 ST r1,r3,4
 LD r2,r0,#W_LTYPE
+LD r3,r0,#W_OPJ_LCONST
 CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @tou_restore_no
@@ -32776,6 +32853,8 @@ LD r2,r0,#W_OPJ_RET
 ST r2,r0,#W_MT_RET
 JMP @tou_member_emit
 tou_free_emit:
+LD r1,r0,#W_OPJ_LCONST
+ST r1,r0,#W_OCA_CONST
 LA r3,#NCC_FOPARG
 LD r1,r3,2
 MOVI r2,2
@@ -32951,6 +33030,18 @@ LD r1,r0,#W_PB_LLVAL
 ST r1,r0,#W_OPJ_LLVAL
 LD r1,r0,#W_PB_LCONST
 ST r1,r0,#W_OPJ_LCONST
+ADDI r3,r14,-5
+LD r1,r3,0
+LD r2,r0,#W_OPJ_LCONST
+CALL @op_arg_enc
+LA r3,#NCC_OPARGQ
+ST r1,r3,0
+ADDI r3,r14,-4
+LD r1,r3,0
+LD r2,r0,#W_PB_RCONST
+CALL @op_arg_enc
+LA r3,#NCC_OPARGQ
+ST r1,r3,1
 ; slots: kind -6, left -5, right -4, temp -3, ret -2, sym -1
 ; ---- member operator attempt: class LHS + one-word scalar RHS ----
 ADDI r3,r14,-5
@@ -32988,7 +33079,8 @@ ADDI r3,r14,-5
 LD r1,r3,0
 ST r1,r0,#W_MT_LOOKUP
 MOVI r2,1
-ADDI r3,r14,-4
+LA r3,#NCC_OPARGQ
+ADDI r3,r3,1
 CALL @op_lookup_method
 CMP r1,r0
 JMP[EQ] @tob_restore_try_free
@@ -33009,6 +33101,7 @@ ST r2,r0,#W_OPJ_PTY
 LD r1,r0,#W_OPJ_PTY
 ADDI r3,r14,-4
 LD r2,r3,0
+LD r3,r0,#W_PB_RCONST
 CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @tob_restore_try_free
@@ -33116,7 +33209,7 @@ LD r1,r2,0
 ST r1,r3,1
 LA r1,#W_TKA
 MOVI r2,2
-LA r3,#NCC_FOPARG
+LA r3,#NCC_OPARGQ
 CALL @sym_call_lookup_typed
 MOVI r2,0xFFFF
 SHL r2,r2,16
@@ -33147,6 +33240,7 @@ LA r3,#NCC_FOPARG
 ST r1,r3,4
 ADDI r3,r14,-5
 LD r2,r3,0
+LD r3,r0,#W_OPJ_LCONST
 CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @tob_free_restore_no
@@ -33178,6 +33272,7 @@ LA r3,#NCC_FOPARG
 ST r1,r3,5
 ADDI r3,r14,-4
 LD r2,r3,0
+LD r3,r0,#W_PB_RCONST
 CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @tob_free_restore_no
@@ -33258,6 +33353,8 @@ LD r1,r0,#W_OPJ_POFF
 ST r1,r0,#W_OP_POFF
 JMP @tob_member_found
 tob_free_emit:
+LD r1,r0,#W_OPJ_LCONST
+ST r1,r0,#W_OCA_CONST
 ; save right then left operand words into frame temps (1 or 2 words each)
 LA r4,#NCC_FOPARG
 LD r1,r4,1
@@ -33342,6 +33439,8 @@ LA r4,#NCC_FOPARG
 MOVI r1,2
 ST r1,r4,6
 tob_free_ldone:
+LD r1,r0,#W_PB_RCONST
+ST r1,r0,#W_OCA_CONST
 ; ---- rebuild right argument in parameter ABI form ----
 LA r4,#NCC_FOPARG
 LD r2,r4,9
@@ -33441,6 +33540,8 @@ CMP r1,r0
 JMP[EQ] @tob_no
 JMP @tob_choose_member
 tob_member_found:
+LD r1,r0,#W_PB_RCONST
+ST r1,r0,#W_OCA_CONST
 ; save right operand words into a frame temp: [left,right] -> [left]
 ADDI r3,r14,-4
 LD r1,r3,0
@@ -33557,6 +33658,8 @@ ST r3,r14,0
 ADD r14,r14,r13
 ST r4,r0,#W_PB_LLVAL
 ST r5,r0,#W_PB_LCONST
+LD r1,r0,#W_LCONST
+ST r1,r0,#W_PB_RCONST
 LD r1,r0,#W_LVAL
 ST r1,r0,#W_PB_RLVAL
 LD r1,r0,#W_PB_NOOVL
@@ -33587,6 +33690,8 @@ ST r1,r0,#W_ETYPE
 LD r1,r0,#W_PB_RLVAL
 ST r1,r0,#W_LVAL
 ST r0,r0,#W_LBIT
+LD r1,r0,#W_PB_RCONST
+ST r1,r0,#W_LCONST
 ; pointer conversion target when the other operand is already a pointer
 ADDI r3,r14,-2
 LD r1,r3,0
@@ -33637,6 +33742,8 @@ ST r1,r0,#W_ETYPE
 LD r1,r0,#W_PB_LLVAL
 ST r1,r0,#W_LVAL
 ST r0,r0,#W_LBIT
+LD r1,r0,#W_PB_LCONST
+ST r1,r0,#W_LCONST
 ; pointer conversion target when the (already converted) right type is ptr
 ADDI r3,r14,-1
 LD r1,r3,0
@@ -35640,8 +35747,15 @@ CALL @kind_is_arith
 CMP r1,r0
 JMP[EQ] @pcs_bad
 pcs_rhs_ok:
+LD r1,r0,#W_LCONST
+ST r1,r0,#W_PCS_RCONST
 LD r1,r0,#W_ETYPE
 ST r1,r0,#W_ASG_ARG
+LD r1,r0,#W_ASG_ARG
+LD r2,r0,#W_PCS_RCONST
+CALL @op_arg_enc
+LA r4,#NCC_OPARGQ
+ST r1,r4,1
 ; operator-overload probes rank both explicit operands with lvalue category
 ST r0,r0,#W_ARG_RVAL
 ; stash RHS value in a frame temp, leaving this pair on the eval stack
@@ -35671,7 +35785,8 @@ ADDI r3,r14,-4
 LD r1,r3,0
 ST r1,r0,#W_MT_LOOKUP
 MOVI r2,1
-LA r3,#W_ASG_ARG
+LA r3,#NCC_OPARGQ
+ADDI r3,r3,1
 CALL @op_lookup_method
 CMP r1,r0
 JMP[EQ] @pcs_try_free
@@ -35692,6 +35807,7 @@ LD r2,r1,3
 ST r2,r0,#W_OPJ_PTY
 LD r1,r0,#W_OPJ_PTY
 LD r2,r0,#W_ASG_ARG
+LD r3,r0,#W_PCS_RCONST
 CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @pcs_member_abandon
@@ -35734,6 +35850,8 @@ pcs_member_abandon:
 ; token is still the synthetic operator token for the free probe
 JMP @pcs_try_free
 pcs_member_valok:
+LD r1,r0,#W_PCS_RCONST
+ST r1,r0,#W_OCA_CONST
 ; restore member candidate state and emit the selected member operator
 LD r1,r0,#W_OPJ_SYM
 ST r1,r0,#W_MT_SYM
@@ -35810,9 +35928,13 @@ LD r1,r2,0
 ST r1,r3,0
 LD r1,r0,#W_ASG_ARG
 ST r1,r3,1
+ADDI r2,r14,-4
+LD r1,r2,0
+LA r4,#NCC_OPARGQ
+ST r1,r4,0
 LA r1,#W_TKA
 MOVI r2,2
-LA r3,#NCC_FOPARG
+LA r3,#NCC_OPARGQ
 CALL @sym_call_lookup_typed
 MOVI r2,0xFFFF
 SHL r2,r2,16
@@ -35843,6 +35965,7 @@ LA r3,#NCC_FOPARG
 ST r1,r3,4
 ADDI r3,r14,-4
 LD r2,r3,0
+MOVI r3,0
 CALL @op_free_arg_conv
 MOVI r2,2
 CMP r1,r2
@@ -35855,6 +35978,7 @@ LD r1,r2,3
 LA r3,#NCC_FOPARG
 ST r1,r3,5
 LD r2,r0,#W_ASG_ARG
+LD r3,r0,#W_PCS_RCONST
 CALL @op_free_arg_conv
 CMP r1,r0
 JMP[EQ] @pcs_restore_bad
@@ -35912,6 +36036,8 @@ MOVI r1,97
 CALL @p_err
 pcs_free_emit_go:
 ST r0,r0,#W_OVL_CTX
+LD r1,r0,#W_PCS_RCONST
+ST r1,r0,#W_OCA_CONST
 LA r4,#NCC_FOPARG
 LD r1,r4,12
 CALL @emit_pair_add_offset

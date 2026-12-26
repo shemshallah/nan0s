@@ -1786,7 +1786,8 @@ order for the rest of the P1 C++17 track.
   operator, and `!C005D` explicit const operator used implicitly in call
   overload conversion.  Limits: conversion operators returning class types
   requiring chained user conversions remain limited; operator-argument
-  ranking callers pass unknown receiver constness.
+  constness landed in a later slice (value-category/rvalue operands and
+  far-pair reference-variable by-value operands remain limited).
 
 - **`const_cast` target and source validation**
   (`tools/ncc_cpp_constcast_gate.sh`): `constcast_validate` runs for
@@ -2008,6 +2009,37 @@ order for the rest of the P1 C++17 track.
   noexcept to member-function pointers in init and assignment.  Limits:
   variadic (`...`) function-pointer distinction and parameterized
   `noexcept(expr)`/`noexcept(false)` specifications remain.
+
+- **Operator-argument conversion constness**
+  (`tools/ncc_cpp_opargconst_gate.sh`): `p_binop` saves the right operand
+  constness in `W_PB_RCONST` (`0xF0A3F`) and separates it from the left
+  constness saved during expression parsing; `p_assign` saves compound-
+  assignment RHS constness in `W_PCS_RCONST` (`0xF0A07`), unary/postfix
+  lookup saves LHS constness in `W_OPJ_LCONST`, and `operator[]` saves index
+  constness in `W_OPJ_ICONST` (`0xF0A08`).  `op_arg_enc` encodes operand
+  types for operator candidate lookup into `NCC_OPARGQ` using the
+  `ty_match_score` present/const-lvalue bits so const/non-const reference
+  parameters and conversion-operator sequences rank correctly in both free
+  and member operator overloads.  `op_free_arg_conv` receives the operand
+  constness in r3/`W_OFA_CONST` (`0xF0A4C`), forwards it to
+  `op_class_conv_to`/`ty_convop_score`, rejects const lvalues binding
+  non-const/rvalue references in `op_free_arg_kind`, while existence probes
+  pass unknown context (2).  `op_cast_arg` saves/sets `W_LCONST` from
+  `W_OCA_CONST` (`0xF0A4D`) around `px_cast_stack` so conversion-operator
+  emission picks the same const/non-const overload, and `p_binop` restores
+  saved operand constness before its built-in `px_op_convert_class` fallback.
+  Positive coverage includes free binary/unary operator arguments and
+  conversion-operator selection with intervening scalar variables, member
+  operator RHS conversions, built-in conversion operators and unary minus,
+  free/member reference-overload ranking, `operator[]` index conversions,
+  member/free compound-assignment RHS conversions, clang++/g++ parity and
+  native x86-64.  Negatives cover `!C0045` rejecting const objects with only
+  non-const conversion operators in free binary, right-class, member,
+  subscript, member-compound and free-compound contexts, non-const reference
+  overloads on const operands, and non-const member operators on const
+  receivers.  Limits: value-category ranking (rvalues binding non-const
+  lvalue references), far-pair reference-variable by-value operator operands
+  and chained user conversions remain limited.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

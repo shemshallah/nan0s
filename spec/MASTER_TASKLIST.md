@@ -3101,9 +3101,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       clang++ parity and native x86-64; 4 negatives cover `!C0048` non-const
       conversion rejection in overloaded/single calls, `!C0058` private const
       operator and `!C005D` explicit const operator used implicitly; limits:
-      class-typed chained conversion results and operator-argument ranking
-      constness remain; gated by `ncc_cpp_convscore_gate` (native x86-64
-      positive + 4 negatives).
+      class-typed chained conversion results remained, operator-argument
+      constness landed in a later slice (value-category/rvalue operands and
+      far-pair reference-variable by-value operands remain); gated by
+      `ncc_cpp_convscore_gate` (native x86-64 positive + 4 negatives).
 - [x] C++ const_cast target/source validation: `constcast_validate` runs for
       `W_CAST_KIND==4` after parsing the operand, accepts pointer/reference to
       object/void or pointer-to-data-member targets and rejects function
@@ -3274,6 +3275,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       pointer init/assignment; limits: variadic (...) distinction and
       parameterized noexcept(expr)/noexcept(false) specs remain; gated by
       `ncc_cpp_noexcept_gate` (native x86-64 positive + 7 negatives).
+- [x] C++ operator-argument conversion constness: p_binop saves right
+      operand constness in W_PB_RCONST (0xF0A3F); p_assign saves compound
+      RHS constness in W_PCS_RCONST (0xF0A07); unary/postfix saves LHS in
+      W_OPJ_LCONST and operator[] saves index constness in W_OPJ_ICONST
+      (0xF0A08); op_arg_enc writes encoded arg types (present/const-lvalue
+      bits) into NCC_OPARGQ for free/member typed operator lookup;
+      op_free_arg_conv passes r3/W_OFA_CONST to op_class_conv_to and
+      ty_convop_score, op_free_arg_kind rejects const lvalues binding
+      non-const/rvalue refs, probes use unknown 2; op_cast_arg sets
+      W_LCONST from W_OCA_CONST around px_cast_stack so conversion-operator
+      emission matches lookup; p_binop fallback restores W_PB_LCONST/
+      W_PB_RCONST before px_op_convert_class; positive covers free binary/
+      unary conversion constness with intervening scalar variables, member
+      RHS, built-in conversions/unary minus, reference overload ranking,
+      operator[] index, member/free compound RHS, host clang++/g++ parity and
+      native x86-64; 8 negatives cover !C0045 const receivers with only
+      non-const conversion operators in free/right/member/subscript/compound
+      contexts, non-const ref overloads on const operands and non-const
+      member operators on const receivers; limits: rvalue-category ranking,
+      far-pair reference-variable by-value operands and chained user
+      conversions remain; gated by `ncc_cpp_opargconst_gate` (native x86-64
+      positive + 8 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
