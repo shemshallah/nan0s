@@ -220,7 +220,7 @@ Proof.
 Qed.
 
 Lemma x64_ref_single_noncall_block_prop :
-  forall prog bytes st r ins i stack zk ck,
+  forall prog bytes st r ins i (stack : list nat) (zk ck : bool),
     bytes = x64_reloc_program_bytes prog ->
     nth_error prog (f_pc (hwr_full st)) = Some ins ->
     x64_hwr_rel prog st ->
@@ -431,7 +431,7 @@ Proof.
 Qed.
 
 Lemma x64_ref_pret_block_prop :
-  forall prog bytes st r stack zk ck,
+  forall prog bytes st r (stack : list nat) (zk ck : bool),
     bytes = x64_reloc_program_bytes prog ->
     nth_error prog (f_pc (hwr_full st)) = Some pRET ->
     x64_hwr_rel prog st ->
@@ -451,7 +451,7 @@ Proof.
 Qed.
 
 Lemma x64_ref_phalt_block_prop :
-  forall prog bytes st r stack zk ck,
+  forall prog bytes st r (stack : list nat) (zk ck : bool),
     bytes = x64_reloc_program_bytes prog ->
     nth_error prog (f_pc (hwr_full st)) = Some pHALT ->
     x64_hwr_rel prog st ->
