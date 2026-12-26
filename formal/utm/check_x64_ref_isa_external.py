@@ -125,6 +125,7 @@ class HookState:
     cf: bool = False
     halted: bool = False
     mem: dict[int, int] = field(default_factory=dict)
+    touched_words: set[int] = field(default_factory=set)
 
     def read_u32(self, addr: int) -> int:
         return sum(self.mem.get(addr + i, 0) << (8 * i) for i in range(4))
@@ -133,6 +134,7 @@ class HookState:
         return sum(self.mem.get(addr + i, 0) << (8 * i) for i in range(8))
 
     def write_u32(self, addr: int, value: int) -> None:
+        self.touched_words.add(addr)
         for i in range(4):
             self.mem[addr + i] = (value >> (8 * i)) & 0xFF
 
@@ -993,7 +995,43 @@ def vector_specs() -> list[VectorSpec]:
                 ("halt",),
             ],
         ),
-    ]
+    ] + build_jcc_flag_matrix_specs()
+
+
+def build_jcc_flag_matrix_specs() -> list[VectorSpec]:
+    """Exhaust all admissible (ZF, CF) combinations for CF/ZF conditions.
+
+    The literal JMP/RETP side condition excludes the packed flag value 3
+    (ZF and CF both set), so the three admissible combinations are 00, 01
+    and 10.  These vectors set the flags with CMP and exercise both taken
+    and fallthrough behaviour for every X64CC condition that reads them.
+    """
+    specs: list[VectorSpec] = []
+    flag_setups = {
+        "00": (2, 1),
+        "01": (1, 2),
+        "10": (1, 1),
+    }
+    for cc in ("b", "ae", "e", "ne", "be", "a"):
+        for combo, (lhs, rhs) in flag_setups.items():
+            specs.append(
+                VectorSpec(
+                    f"ext_jcc_matrix_{cc}_{combo}",
+                    [
+                        ("mov_eax_imm", lhs),
+                        ("mov_ecx_imm", rhs),
+                        ("cmp_eax_ecx",),
+                        ("jcc", cc, "taken"),
+                        ("mov_eax_imm", 17),
+                        ("jmp", "done"),
+                        ("label", "taken"),
+                        ("mov_eax_imm", 23),
+                        ("label", "done"),
+                        ("halt",),
+                    ],
+                )
+            )
+    return specs
 
 
 def compute_expected(instrs: list[tuple]) -> dict:
@@ -1013,6 +1051,9 @@ def compute_expected(instrs: list[tuple]) -> dict:
         "cf": s.cf,
         "halted": s.halted,
         "stack56": stack_qword,
+        "memory": {
+            addr: s.read_u32(addr) for addr in sorted(s.touched_words)
+        },
         "code": code,
     }
 
@@ -1065,7 +1106,14 @@ def generate_coq(vectors: list[tuple[VectorSpec, dict]]) -> str:
         lines.append(f"  ri_rsp r = {expected['rsp']} /\\")
         lines.append(f"  ri_zf r = {coq_bool(expected['zf'])} /\\")
         lines.append(f"  ri_cf r = {coq_bool(expected['cf'])} /\\")
-        lines.append(f"  read64_le (ri_stack r) 56 = {le32_n(expected['stack56'])}.")
+        memory_items = sorted(expected["memory"].items())
+        stack_suffix = " /\\" if memory_items else "."
+        lines.append(
+            f"  read64_le (ri_stack r) 56 = {le32_n(expected['stack56'])}{stack_suffix}"
+        )
+        for index, (addr, value) in enumerate(memory_items):
+            suffix = "." if index + 1 == len(memory_items) else " /\\"
+            lines.append(f"  ri_mem r {le32_n(addr)} = {le32_n(value)}{suffix}")
         lines.append("Proof. vm_compute. repeat split; reflexivity. Qed.")
         lines.append("")
     lines.append("Print Assumptions " + ".".join([]) if False else "")
@@ -1099,6 +1147,10 @@ def build_audit(
                 and rs.rcx == expected["rcx"]
                 and rs.zf == expected["zf"]
                 and rs.cf == expected["cf"]
+                and all(
+                    rs.read_u32(addr) == value
+                    for addr, value in expected["memory"].items()
+                )
             )
             if matches:
                 raw_match_vectors.append(spec.name)
@@ -1132,7 +1184,18 @@ def build_audit(
         },
         "halted_pc_convention": "halted snapshot reports the HLT byte offset",
         "stack_model": "reference byte stack compared with the independent low-memory stack at RSP=64, return-slot address 56",
-        "condition_code_scope": "all eight X64CC values exercised; CF/ZF subset directly and o/no by fixed sequences",
+        "memory_model": "reference ri_mem compared with the independent dword memory at every written dword address",
+        "memory_checked_vectors": [
+            spec.name
+            for spec, expected in vectors
+            if expected["memory"]
+        ],
+        "memory_word_observations": sum(
+            len(expected["memory"]) for _, expected in vectors
+        ),
+        "condition_code_scope": "all eight X64CC values exercised; the six CF/ZF conditions are exhaustively tested over the three admissible (ZF,CF) combinations and o/no by fixed sequences",
+        "condition_code_flag_combinations": ["00", "01", "10"],
+        "condition_code_flag_exclusion": "ZF=1,CF=1 (packed flag value 3) is excluded by the literal JMP/RETP side condition",
         "fixture_scale_validation": fixture_scale,
     }
 

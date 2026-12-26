@@ -89,7 +89,11 @@ Lemma ext_memory_ops_spec :
   ri_rsp r = 64 /\
   ri_zf r = false /\
   ri_cf r = false /\
-  read64_le (ri_stack r) 56 = 0%N.
+  read64_le (ri_stack r) 56 = 0%N /\
+  ri_mem r 327680%N = 287454020%N /\
+  ri_mem r 327684%N = 16909060%N /\
+  ri_mem r 327688%N = 16909060%N /\
+  ri_mem r 327696%N = 1%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
 Definition ext_add_ecx_imm : list X64Instr :=
@@ -287,6 +291,276 @@ Lemma ext_jcc_no_taken_spec :
   read64_le (ri_stack r) 56 = 0%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
+Definition ext_jcc_matrix_b_00 : list X64Instr :=
+  [ xi_mov_eax_imm 2%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_b 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_b_00_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_b_00) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 17%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_b_01 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 2%N; xi_cmp_eax_ecx; xi_jcc cc_b 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_b_01_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_b_01) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 23%N /\
+  ri_rcx r = 2%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = true /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_b_10 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_b 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_b_10_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_b_10) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 17%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = true /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_ae_00 : list X64Instr :=
+  [ xi_mov_eax_imm 2%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_ae 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_ae_00_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_ae_00) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 23%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_ae_01 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 2%N; xi_cmp_eax_ecx; xi_jcc cc_ae 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_ae_01_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_ae_01) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 17%N /\
+  ri_rcx r = 2%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = true /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_ae_10 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_ae 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_ae_10_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_ae_10) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 23%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = true /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_e_00 : list X64Instr :=
+  [ xi_mov_eax_imm 2%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_e 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_e_00_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_e_00) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 17%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_e_01 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 2%N; xi_cmp_eax_ecx; xi_jcc cc_e 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_e_01_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_e_01) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 17%N /\
+  ri_rcx r = 2%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = true /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_e_10 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_e 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_e_10_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_e_10) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 23%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = true /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_ne_00 : list X64Instr :=
+  [ xi_mov_eax_imm 2%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_ne 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_ne_00_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_ne_00) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 23%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_ne_01 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 2%N; xi_cmp_eax_ecx; xi_jcc cc_ne 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_ne_01_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_ne_01) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 23%N /\
+  ri_rcx r = 2%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = true /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_ne_10 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_ne 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_ne_10_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_ne_10) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 17%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = true /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_be_00 : list X64Instr :=
+  [ xi_mov_eax_imm 2%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_be 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_be_00_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_be_00) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 17%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_be_01 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 2%N; xi_cmp_eax_ecx; xi_jcc cc_be 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_be_01_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_be_01) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 23%N /\
+  ri_rcx r = 2%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = true /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_be_10 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_be 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_be_10_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_be_10) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 23%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = true /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_a_00 : list X64Instr :=
+  [ xi_mov_eax_imm 2%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_a 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_a_00_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_a_00) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 23%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_a_01 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 2%N; xi_cmp_eax_ecx; xi_jcc cc_a 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_a_01_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_a_01) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 17%N /\
+  ri_rcx r = 2%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = false /\
+  ri_cf r = true /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_matrix_a_10 : list X64Instr :=
+  [ xi_mov_eax_imm 1%N; xi_mov_ecx_imm 1%N; xi_cmp_eax_ecx; xi_jcc cc_a 37%N; xi_mov_eax_imm 17%N; xi_jmp 42%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_matrix_a_10_spec :
+  let r := x64_ref_run 8 (x64_encode_program ext_jcc_matrix_a_10) x64_ref_init in
+  ri_rip r = 42 /\
+  ri_halted r = true /\
+  ri_rax r = 17%N /\
+  ri_rcx r = 1%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = true /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 
 Print Assumptions ext_alu_flags_spec.
 Print Assumptions ext_sub_flags_spec.
@@ -306,3 +580,21 @@ Print Assumptions ext_call_ret_spec.
 Print Assumptions ext_backward_loop_spec.
 Print Assumptions ext_jcc_o_fallthrough_spec.
 Print Assumptions ext_jcc_no_taken_spec.
+Print Assumptions ext_jcc_matrix_b_00_spec.
+Print Assumptions ext_jcc_matrix_b_01_spec.
+Print Assumptions ext_jcc_matrix_b_10_spec.
+Print Assumptions ext_jcc_matrix_ae_00_spec.
+Print Assumptions ext_jcc_matrix_ae_01_spec.
+Print Assumptions ext_jcc_matrix_ae_10_spec.
+Print Assumptions ext_jcc_matrix_e_00_spec.
+Print Assumptions ext_jcc_matrix_e_01_spec.
+Print Assumptions ext_jcc_matrix_e_10_spec.
+Print Assumptions ext_jcc_matrix_ne_00_spec.
+Print Assumptions ext_jcc_matrix_ne_01_spec.
+Print Assumptions ext_jcc_matrix_ne_10_spec.
+Print Assumptions ext_jcc_matrix_be_00_spec.
+Print Assumptions ext_jcc_matrix_be_01_spec.
+Print Assumptions ext_jcc_matrix_be_10_spec.
+Print Assumptions ext_jcc_matrix_a_00_spec.
+Print Assumptions ext_jcc_matrix_a_01_spec.
+Print Assumptions ext_jcc_matrix_a_10_spec.

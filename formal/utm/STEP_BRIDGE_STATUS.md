@@ -2841,13 +2841,19 @@ frame; the canonical VM/address halting form is already unconditional.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
-  checks 18 generated vectors covering every `X64Instr` constructor and
-  all eight X64CC condition codes, including backward conditional loop
-  displacement and the dedicated `cc_o`/`cc_no` encodings.
+  checks 36 generated vectors covering every `X64Instr` constructor,
+  all eight X64CC condition codes, backward conditional loop
+  displacement and the dedicated `cc_o`/`cc_no` encodings.  The six
+  CF/ZF conditions are checked exhaustively over all three admissible
+  `(ZF,CF)` combinations (`00`, `01`, `10`), exercising both branch
+  outcomes; the packed flag value 3 (`ZF=1,CF=1`) is excluded by the
+  literal JMP/RETP side condition.  Vector specs also compare the final
+  reference memory `ri_mem` at every written dword address, not only the
+  register file, flags and stack.
   `MinskyNaN16LiteralX86RefIsaExternalVectors.v` is generated from that
   oracle and proves by computation that the project reference ISA
-  reaches the same final RIP, RIP-halt status, RAX/RCX, RSP, ZF/CF and
-  return-stack word on every vector.  Audit metadata
+  reaches the same final RIP, RIP-halt status, RAX/RCX, RSP, ZF/CF,
+  every written dword memory cell, and return-stack word on every vector.  Audit metadata
   `formal/utm/data/x64_ref_isa_external_audit.json` records the pass:
   the raw project encoding is now conformant x86-64.  Control transfers
   use position-independent real x86-64 sequences through scratch `R11`:
@@ -2857,8 +2863,9 @@ frame; the canonical VM/address halting form is already unconditional.
   `EB 09`/`EB 00` fixed sequences).  The scratch register is outside the
   modeled guest state and flags are preserved.  The metadata records
   `raw_control_fields_conformant: true`, scratch encoding details, all
-  18 raw-encoding and raw-execution matches, the halted-PC convention,
-  stack comparison at RSP=64 and condition-code scope.  The same
+  36 raw-encoding and raw-execution matches, the halted-PC convention,
+  stack comparison at RSP=64, memory-state comparison and condition-code
+  scope.  The same
   independent emulator also decodes all 99 guest words from the pinned
   little-endian fixture image, assembles the 1647-byte relocated x86-64
   program, initializes the 4366-word guest memory image, and executes

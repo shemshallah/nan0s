@@ -1,6 +1,12 @@
 {
   "code_base": 0,
-  "condition_code_scope": "all eight X64CC values exercised; CF/ZF subset directly and o/no by fixed sequences",
+  "condition_code_flag_combinations": [
+    "00",
+    "01",
+    "10"
+  ],
+  "condition_code_flag_exclusion": "ZF=1,CF=1 (packed flag value 3) is excluded by the literal JMP/RETP side condition",
+  "condition_code_scope": "all eight X64CC values exercised; the six CF/ZF conditions are exhaustively tested over the three admissible (ZF,CF) combinations and o/no by fixed sequences",
   "control_encoding": {
     "call": [
       "41 BB imm32",
@@ -63,6 +69,11 @@
     "xi_shr_eax",
     "xi_sub_eax_ecx"
   ],
+  "memory_checked_vectors": [
+    "ext_memory_ops"
+  ],
+  "memory_model": "reference ri_mem compared with the independent dword memory at every written dword address",
+  "memory_word_observations": 4,
   "oracle": "independent-python-x86-64-subset",
   "oracle_language": "Python",
   "raw_control_fields_conformant": true,
@@ -85,7 +96,25 @@
     "ext_call_ret",
     "ext_backward_loop",
     "ext_jcc_o_fallthrough",
-    "ext_jcc_no_taken"
+    "ext_jcc_no_taken",
+    "ext_jcc_matrix_b_00",
+    "ext_jcc_matrix_b_01",
+    "ext_jcc_matrix_b_10",
+    "ext_jcc_matrix_ae_00",
+    "ext_jcc_matrix_ae_01",
+    "ext_jcc_matrix_ae_10",
+    "ext_jcc_matrix_e_00",
+    "ext_jcc_matrix_e_01",
+    "ext_jcc_matrix_e_10",
+    "ext_jcc_matrix_ne_00",
+    "ext_jcc_matrix_ne_01",
+    "ext_jcc_matrix_ne_10",
+    "ext_jcc_matrix_be_00",
+    "ext_jcc_matrix_be_01",
+    "ext_jcc_matrix_be_10",
+    "ext_jcc_matrix_a_00",
+    "ext_jcc_matrix_a_01",
+    "ext_jcc_matrix_a_10"
   ],
   "raw_execution_failure_details": [],
   "raw_execution_matching_vectors": [
@@ -106,12 +135,30 @@
     "ext_call_ret",
     "ext_backward_loop",
     "ext_jcc_o_fallthrough",
-    "ext_jcc_no_taken"
+    "ext_jcc_no_taken",
+    "ext_jcc_matrix_b_00",
+    "ext_jcc_matrix_b_01",
+    "ext_jcc_matrix_b_10",
+    "ext_jcc_matrix_ae_00",
+    "ext_jcc_matrix_ae_01",
+    "ext_jcc_matrix_ae_10",
+    "ext_jcc_matrix_e_00",
+    "ext_jcc_matrix_e_01",
+    "ext_jcc_matrix_e_10",
+    "ext_jcc_matrix_ne_00",
+    "ext_jcc_matrix_ne_01",
+    "ext_jcc_matrix_ne_10",
+    "ext_jcc_matrix_be_00",
+    "ext_jcc_matrix_be_01",
+    "ext_jcc_matrix_be_10",
+    "ext_jcc_matrix_a_00",
+    "ext_jcc_matrix_a_01",
+    "ext_jcc_matrix_a_10"
   ],
   "raw_execution_nonmatching_vectors": [],
   "semantic_result": "pass",
   "stack_model": "reference byte stack compared with the independent low-memory stack at RSP=64, return-slot address 56",
-  "vector_count": 18,
+  "vector_count": 36,
   "vectors": [
     "ext_alu_flags",
     "ext_sub_flags",
@@ -130,6 +177,24 @@
     "ext_call_ret",
     "ext_backward_loop",
     "ext_jcc_o_fallthrough",
-    "ext_jcc_no_taken"
+    "ext_jcc_no_taken",
+    "ext_jcc_matrix_b_00",
+    "ext_jcc_matrix_b_01",
+    "ext_jcc_matrix_b_10",
+    "ext_jcc_matrix_ae_00",
+    "ext_jcc_matrix_ae_01",
+    "ext_jcc_matrix_ae_10",
+    "ext_jcc_matrix_e_00",
+    "ext_jcc_matrix_e_01",
+    "ext_jcc_matrix_e_10",
+    "ext_jcc_matrix_ne_00",
+    "ext_jcc_matrix_ne_01",
+    "ext_jcc_matrix_ne_10",
+    "ext_jcc_matrix_be_00",
+    "ext_jcc_matrix_be_01",
+    "ext_jcc_matrix_be_10",
+    "ext_jcc_matrix_a_00",
+    "ext_jcc_matrix_a_01",
+    "ext_jcc_matrix_a_10"
   ]
 }
