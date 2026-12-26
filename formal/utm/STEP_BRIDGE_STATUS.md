@@ -2826,6 +2826,18 @@ frame; the canonical VM/address halting form is already unconditional.
   adds the halted-run certificate
   `x64_ref_hwr_run_loop_halted_certificate`, exposing final reference
   RIP/halting, driver equality, output and hardware/reference relation.
+  `MinskyNaN16LiteralX64FullReferenceCheck.v` adds the combined
+  boolean checker `x64_embedded_full_check` (extra address bounds,
+  coupled hardware side conditions and known-flag shadow conditions),
+  proves its prefix restriction and derives the halted synchronized
+  reference certificate from any explicit halting run.
+  `MinskyNaN16LiteralX64ReferenceUniversality.v` composes that
+  certificate with `nan0s_unified_image_x64_binary_halt_iffN`:
+  `X64ReferenceHaltedRunN` packages the binary-HALT witness together
+  with the same family's reference/hardware halted certificate, and
+  `nan0s_unified_image_x64_reference_halt_iffN` proves source halting
+  is equivalent to this reference-augmented certificate under the
+  universal full-checker contract.
 
 ## Fast debug
 

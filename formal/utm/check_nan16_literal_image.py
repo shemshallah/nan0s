@@ -91,6 +91,8 @@ COQ_X86_REFISA_FIXTURE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaFixture.v
 COQ_X86_REFISA_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaCapstone.v"
 COQ_X86_REFISA_INITIAL = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaInitial.v"
 COQ_X86_REFISA_EMBEDDED = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaEmbedded.v"
+COQ_X64_FULL_REFERENCE_CHECK = ROOT / "formal/utm/MinskyNaN16LiteralX64FullReferenceCheck.v"
+COQ_X64_REFERENCE_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceUniversality.v"
 COQ_LITERAL_VM_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralVMProjection.v"
 COQ_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralArchitectureCapstone.v"
 COQ_X64_FAMILY_WRAPPERS = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyWrappers.v"
@@ -2615,6 +2617,39 @@ def main() -> int:
             for marker in (
                 "Theorem x64_ref_hwr_run_loop_init_agreement",
                 "Theorem x64_ref_hwr_run_loop_halted_certificate",
+            )
+        ),
+    )
+    try:
+        x64_full_reference_check_text = COQ_X64_FULL_REFERENCE_CHECK.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 full reference checker file present", False, str(exc))
+        x64_full_reference_check_text = ""
+    checker.check(
+        "Coq x64 full reference checker declarations",
+        all(
+            marker in x64_full_reference_check_text
+            for marker in (
+                "Fixpoint x64_embedded_full_check",
+                "Lemma x64_embedded_full_check_old",
+                "Lemma x64_embedded_full_check_prefix",
+                "Theorem x64_embedded_full_check_reference_certificate",
+            )
+        ),
+    )
+    try:
+        x64_reference_universality_text = COQ_X64_REFERENCE_UNIVERSALITY.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 reference-ISA universality file present", False, str(exc))
+        x64_reference_universality_text = ""
+    checker.check(
+        "Coq x64 reference-ISA universality declarations",
+        all(
+            marker in x64_reference_universality_text
+            for marker in (
+                "Definition X64RefHaltedCertificate",
+                "Definition X64ReferenceHaltedRunN",
+                "Theorem nan0s_unified_image_x64_reference_halt_iffN",
             )
         ),
     )
