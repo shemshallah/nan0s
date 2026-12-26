@@ -90,7 +90,7 @@ Proof.
   intros prog tn fuel L Hwf Hready Hhalt Hout Hk
     Hsafe Hextra Hcheck Hshadow.
   pose proof Hready as HreadyKeep.
-  destruct Hready as [Hwfmem Hwords [Hlen Hregs]].
+  destruct Hready as [Hwfmem Hwords Hlen Hregs].
   destruct (x64_ref_hwr_run_lp_init_agreement prog tn fuel L
     Hwf HreadyKeep Hhalt Hout Hk Hsafe Hextra Hcheck Hshadow)
     as [Hrel [Hfull [Hrip [Hrhalt _HoutAg]]]].
@@ -102,7 +102,7 @@ Proof.
   pose proof
     (x64_driver_run_refines tn fuel L (x64_full_state_of_lp tn L)
       prog HrepL HreadyKeep Hsafe Hextra) as Hdriver.
-  destruct Hdriver as [Hmem [Hpc [HhaltD HoutD]]].
+  destruct Hdriver as [Hmem Hpc HhaltD HoutD].
   split; [exact Hrel|].
   split.
   { rewrite Hdyn. symmetry. exact Hfull. }
