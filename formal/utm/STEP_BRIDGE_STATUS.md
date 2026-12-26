@@ -2711,7 +2711,9 @@ frame; the canonical VM/address halting form is already unconditional.
   packages the lookup-failure family at this level:
   `p1f_R_x64_binary_halt_of_check` lifts any explicitly checked
   boundary shift [R] to `X64BinaryHaltRunN`, and the concrete shifted
-  boundary [R = 1] is discharged as `p1f_r1_x64_binary_halt`.
+  boundaries [R = 1], [R = 2] and [R = 3] are discharged as
+  `p1f_r1_x64_binary_halt`, `p1f_r2_x64_binary_halt` and
+  `p1f_r3_x64_binary_halt`.
   `MinskyNaN16LiteralX64Universality.v` isolates the remaining
   semantic byte-level side condition: the exact checker
   `x64_run_extra_halted_check_exact` is sound and complete for

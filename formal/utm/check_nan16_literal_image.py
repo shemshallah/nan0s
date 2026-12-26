@@ -2244,6 +2244,10 @@ def main() -> int:
                 "Lemma p1f_r1_x64_no_halt_check",
                 "Lemma p1f_r1_x64_check",
                 "Theorem p1f_r1_x64_binary_halt",
+                "Lemma p1f_r2_x64_check",
+                "Theorem p1f_r2_x64_binary_halt",
+                "Lemma p1f_r3_x64_check",
+                "Theorem p1f_r3_x64_binary_halt",
                 "x64_run_extra_halted_check",
             )
         ),
