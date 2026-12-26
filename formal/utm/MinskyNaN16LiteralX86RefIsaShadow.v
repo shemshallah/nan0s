@@ -185,10 +185,10 @@ Lemma x64_ref_step_pre_of_data :
     x64_ref_step_pre i r.
 Proof.
   intros i r Hnc Hwf Hsh.
-  destruct i; cbn [x64_no_ctl_instr] in Hnc; try contradiction;
-    cbn [x64_ref_step_pre];
-    try solve [split; [exact Hwf | exact I]];
-    split; [exact Hwf | exact Hsh].
+  destruct i; cbn [x64_no_ctl_instr] in Hnc; try contradiction.
+  all: cbn [x64_ref_step_pre].
+  all: try solve [split; [exact Hwf | exact I]].
+  all: split; [exact Hwf | exact Hsh].
 Qed.
 
 Lemma x64_ref_run_pre_one_decode :
