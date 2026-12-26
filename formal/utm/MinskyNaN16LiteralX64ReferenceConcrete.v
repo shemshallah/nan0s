@@ -105,7 +105,7 @@ Theorem p1_x64_reference_halted_run :
 Proof.
   split; [exact p1_x64_binary_halt|].
   assert (Hhalt0 : lic_halted p1_start = false).
-  { unfold p1_start, p1_shift_start. reflexivity. }
+  { unfold p1_start. reflexivity. }
   destruct (embed_x86_binary_halt_pc_of_wanderN
     p1_x64_tn [p1_row] p1_start p1_native_m p1_native_m
     p1_x64_tn_bound p1_native_m_lt Hhalt0 p1_native_halted
