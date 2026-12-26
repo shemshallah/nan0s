@@ -142,6 +142,7 @@ Theorem x64_ref_hwr_run_lp_init_agreement :
 Proof.
   intros prog tn fuel L Hwf Hready Hhalt Hout Hk
     Hsafe Hextra Hcheck Hshadow.
+  pose proof Hready as HreadyKeep.
   destruct Hready as [Hwfmem Hwords Hlen Hregs].
   destruct (x64_ref_init_of_lp_basic prog tn L)
     as [Hlimit [Hzk [Hck Hstack]]].
@@ -155,7 +156,7 @@ Proof.
       (x64_hwr_init_of_lp prog tn L)
       (x64_ref_init_of_lp prog tn L)
       L [] true true
-      eq_refl Hwf Hready
+      eq_refl Hwf HreadyKeep
       (x64_hwr_init_of_lp_Z64FullRep prog tn L Hlen Hregs Hk)
       (x64_hwr_init_of_lp_rel prog tn L Hhalt Hout)
       (x64_hwr_init_of_lp_ref_rel prog tn L)
