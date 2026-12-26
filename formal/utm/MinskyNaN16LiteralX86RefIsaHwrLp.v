@@ -120,7 +120,7 @@ Theorem x64_ref_hwr_ok_of_lp_check :
     x64_ref_lp_shadow_check tn prog fuel L stack zk ck = true ->
     x64_ref_hwr_ok fuel prog bytes st r.
 Proof.
-  induction fuel as [|f IH]; intros tn prog bytes st r L stack zk ck
+  induction fuel as [|f IH]; intros prog bytes st r L stack zk ck
     Hbytes Hwf Hready Hrep Hwrel Hrel Hlimit Hstack Hzk Hck
     Hsafe Hextra Hcheck Hshadow.
   - cbn [x64_ref_hwr_ok]. exact I.
