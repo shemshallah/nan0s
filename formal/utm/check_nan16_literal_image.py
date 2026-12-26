@@ -2312,6 +2312,12 @@ def main() -> int:
                 "Lemma p1r_fam0_no_halt_check",
                 "Lemma p1r_fam0_check",
                 "Theorem p1r_fam0_x64_binary_halt",
+                "Definition p1r_r1_kw",
+                "Theorem p1r_r1_x64_binary_halt",
+                "Definition p1w_r0_kw",
+                "Theorem p1w_r0_x64_binary_halt",
+                "Definition p2r_r0_kw",
+                "Theorem p2r_r0_x64_binary_halt",
             )
         ),
     )
