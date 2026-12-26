@@ -2841,7 +2841,8 @@ frame; the canonical VM/address halting form is already unconditional.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
-  checks 15 generated vectors covering every `X64Instr` constructor.
+  checks 16 generated vectors covering every `X64Instr` constructor,
+  including backward conditional loop displacement.
   `MinskyNaN16LiteralX86RefIsaExternalVectors.v` is generated from that
   oracle and proves by computation that the project reference ISA
   reaches the same final RIP, RIP-halt status, RAX/RCX, RSP, ZF/CF and
@@ -2850,9 +2851,13 @@ frame; the canonical VM/address halting form is already unconditional.
   explicitly flags the remaining raw-byte delta: the project's
   relocation encoder stores absolute targets in `E9`/`0F 8x`/`E8`
   fields, while x86-64 requires RIP-relative displacements; the external
-  oracle therefore normalizes those fields to real x86-64 bytes.  It
-  also records the halted-PC convention, low-memory stack comparison and
-  ZF/CF condition-code scope.
+  oracle therefore normalizes those fields to real x86-64 bytes.  The
+  metadata also records raw-byte execution results: 6 data vectors and
+  the untaken conditional vector behave identically, while 9 control
+  vectors fault/execute away from the intended code when the raw
+  absolute-field bytes are interpreted as x86-64.  It also records the
+  halted-PC convention, low-memory stack comparison and ZF/CF
+  condition-code scope.
   `MinskyNaN16LiteralX86RefIsaDynamic.v` composes the LP-initialized
   reference agreement with `x64_ip_dynamic_run_eq_driver`:
   `x64_ref_hwr_dynamic_agreement` relates the dynamic byte-IP loop,
