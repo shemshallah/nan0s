@@ -269,3 +269,4 @@ MinskyNaN16LiteralX64Universality.v
 MinskyNaN16LiteralX64ArchitectureCapstone.v
 MinskyNaN16LiteralX64FamilyMore.v
 MinskyNaN16LiteralX64OutputCapstone.v
+MinskyNaN16LiteralX86RefIsaBridge.v

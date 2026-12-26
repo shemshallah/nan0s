@@ -2741,6 +2741,12 @@ frame; the canonical VM/address halting form is already unconditional.
   x86-64, relocated hardware, output-device and x86-trace outputs all
   equal `pass_string`/its character list, together with the flattened
   encoded fixture bytes and byte-fetch trace.
+  `MinskyNaN16LiteralX86RefIsaBridge.v` lifts the reference-ISA starting
+  relation from `x64_hw_init` to arbitrary hardware states with an empty
+  stack and bounded 32-bit accumulators
+  (`x64_ref_state_of_hw_rel`, `x64_ref_run_refines_hw_of_rel`), and
+  instantiates it at the concrete fixture initial hardware state
+  (`fixture_hwr_init_ref`, `fixture_hwr_init_ref_rel`).
   Remaining Track D/E work is discharging the extra-bound premise for
   arbitrary sources, further parameterized family witnesses, and
   output/state projections.

@@ -80,6 +80,7 @@ COQ_X64_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64Universality.v"
 COQ_X64_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64ArchitectureCapstone.v"
 COQ_X64_FAMILY_MORE = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyMore.v"
 COQ_X64_OUTPUT_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64OutputCapstone.v"
+COQ_X86_REFISA_BRIDGE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaBridge.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2336,6 +2337,24 @@ def main() -> int:
                 "dev_out fixture_out_dev_final = pass_string",
                 "x64_byte_run_trace 21025 fixture_prog_full",
                 "fixture_x64_prog_flat_bytes",
+            )
+        ),
+    )
+    try:
+        x86_refisa_bridge_text = COQ_X86_REFISA_BRIDGE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 reference-ISA bridge file present", False, str(exc))
+        x86_refisa_bridge_text = ""
+    checker.check(
+        "Coq x86 reference-ISA bridge declarations",
+        all(
+            marker in x86_refisa_bridge_text
+            for marker in (
+                "Definition x64_ref_state_of_hw",
+                "Lemma x64_ref_state_of_hw_rel",
+                "Theorem x64_ref_run_refines_hw_of_rel",
+                "Definition fixture_hwr_init_ref",
+                "Theorem fixture_hwr_init_ref_rel",
             )
         ),
     )
