@@ -134,7 +134,7 @@ Definition x64_hw_init : X64HwState :=
 (** ** Unconditional byte jump *)
 
 Definition hw_jump_prog : list X64Instr :=
-  [xi_mov_eax_imm 5; xi_jmp 10; xi_halt].
+  [xi_mov_eax_imm 5; xi_jmp 14; xi_halt].
 
 Definition hw_jump_bytes : list N := x64_encode_program hw_jump_prog.
 
@@ -144,7 +144,7 @@ Definition hw_jump_final : X64HwState :=
 Lemma hw_jump_final_spec :
   hw_halted hw_jump_final = true /\
   z_eax (hw_exec hw_jump_final) = 5%N /\
-  hw_ip hw_jump_final = 10.
+  hw_ip hw_jump_final = 14.
 Proof.
   vm_compute. repeat split; reflexivity.
 Qed.
@@ -152,7 +152,7 @@ Qed.
 (** ** Call and return through the byte-return stack *)
 
 Definition hw_call_prog : list X64Instr :=
-  [xi_mov_eax_imm 7; xi_call 11; xi_halt;
+  [xi_mov_eax_imm 7; xi_call 15; xi_halt;
    xi_mov_ecx_imm 3; xi_ret].
 
 Definition hw_call_bytes : list N := x64_encode_program hw_call_prog.
@@ -165,7 +165,7 @@ Lemma hw_call_final_spec :
   z_eax (hw_exec hw_call_final) = 7%N /\
   z_ecx (hw_exec hw_call_final) = 3%N /\
   hw_stack hw_call_final = [] /\
-  hw_ip hw_call_final = 10.
+  hw_ip hw_call_final = 14.
 Proof.
   vm_compute. repeat split; reflexivity.
 Qed.
@@ -174,7 +174,7 @@ Qed.
 
 Definition hw_jcc_prog (cc : X64CC) : list X64Instr :=
   [xi_mov_eax_imm 5; xi_mov_ecx_imm 3; xi_cmp_eax_ecx;
-   xi_jcc cc 23; xi_mov_eax_imm 0; xi_halt].
+   xi_jcc cc 28; xi_mov_eax_imm 0; xi_halt].
 
 Definition hw_jcc_ne_bytes : list N :=
   x64_encode_program (hw_jcc_prog cc_ne).
@@ -186,7 +186,7 @@ Lemma hw_jcc_taken_spec :
   hw_halted hw_jcc_ne_final = true /\
   z_eax (hw_exec hw_jcc_ne_final) = 5%N /\
   z_ecx (hw_exec hw_jcc_ne_final) = 3%N /\
-  hw_ip hw_jcc_ne_final = 23.
+  hw_ip hw_jcc_ne_final = 28.
 Proof.
   vm_compute. repeat split; reflexivity.
 Qed.
@@ -201,7 +201,7 @@ Lemma hw_jcc_fallthrough_spec :
   hw_halted hw_jcc_eq_final = true /\
   z_eax (hw_exec hw_jcc_eq_final) = 0%N /\
   z_ecx (hw_exec hw_jcc_eq_final) = 3%N /\
-  hw_ip hw_jcc_eq_final = 23.
+  hw_ip hw_jcc_eq_final = 28.
 Proof.
   vm_compute. repeat split; reflexivity.
 Qed.
@@ -225,7 +225,7 @@ Lemma hw_loop_final_spec :
   z_eax (hw_exec hw_loop_final) = 0%N /\
   z_ecx (hw_exec hw_loop_final) = 1%N /\
   z_zf (hw_exec hw_loop_final) = true /\
-  hw_ip hw_loop_final = 18.
+  hw_ip hw_loop_final = 23.
 Proof.
   vm_compute. repeat split; reflexivity.
 Qed.
