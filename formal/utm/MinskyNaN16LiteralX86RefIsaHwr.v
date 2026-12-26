@@ -213,10 +213,9 @@ Proof.
     cbn [x64_ref_hwr_ok] in Hok.
     destruct (f_halted (hwr_full st)) eqn:Eh.
     + exact Hrel.
-    + rewrite Eh in Hok.
-      destruct (nth_error prog (f_pc (hwr_full st))) as [ins|] eqn:Hnth.
+    + destruct (nth_error prog (f_pc (hwr_full st))) as [ins|] eqn:Hnth.
       2: exact Hrel.
-      rewrite Hnth in Hok. cbn in Hok.
+      cbn [x64_ref_hwr_ok] in Hok.
       destruct Hok as [Hpre HokTail].
       apply IH; try assumption.
       apply x64_hwr_step_ref_rel with (ins := ins); try assumption.
