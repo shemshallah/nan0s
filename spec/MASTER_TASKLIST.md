@@ -3103,8 +3103,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       conversion rejection in overloaded/single calls, `!C0058` private const
       operator and `!C005D` explicit const operator used implicitly; limits:
       class-typed chained conversion results remained, operator-argument
-      constness landed in a later slice (value-category/rvalue operands and
-      far-pair reference-variable by-value operands remain); gated by
+      constness and value-category ranking landed in later slices (far-pair
+      reference-variable by-value operands remain); gated by
       `ncc_cpp_convscore_gate` (native x86-64 positive + 4 negatives).
 - [x] C++ const_cast target/source validation: `constcast_validate` runs for
       `W_CAST_KIND==4` after parsing the operand, accepts pointer/reference to
@@ -3299,10 +3299,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       native x86-64; 8 negatives cover !C0045 const receivers with only
       non-const conversion operators in free/right/member/subscript/compound
       contexts, non-const ref overloads on const operands and non-const
-      member operators on const receivers; limits: rvalue-category ranking,
-      far-pair reference-variable by-value operands and chained user
-      conversions remain; gated by `ncc_cpp_opargconst_gate` (native x86-64
-      positive + 8 negatives).
+      member operators on const receivers; limits: value-category ranking
+      landed in a later slice; far-pair reference-variable by-value operands,
+      logical-operator value-category ranking, postfix receiver
+      ref-qualification and chained user conversions remain; gated by
+      `ncc_cpp_opargconst_gate` (native x86-64 positive + 8 negatives).
 - [x] C++ variadic function and member-function pointer types: TY_FUNC
       TY_SIGN bit4 marks variadic via ty_func_is_variadic/
       ty_func_set_variadic and ty_func_same compares it; p_funcptr_param_list
@@ -3323,6 +3324,29 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       function-pointer field member assignment beyond existing field path and
       variadic templates remain; gated by `ncc_cpp_fpvariadic_gate` (native
       x86-64 positive + 12 negatives).
+- [x] C++ operator-argument rvalue-category ranking: binary parser levels
+      recompute W_ARG_RVAL before operand conversions, save left category on
+      the parser stack, pass r6 to p_binop and refresh W_ARG_RVAL after each
+      p_binop; p_binop saves W_PB_LCAT/W_PB_RCAT (0xF0A0B/C) and ignores
+      stale lvalue constness on rvalue temporaries; unary saves W_OPJ_LRV
+      (0xF0A0D), compound assignment W_PCS_RVAL (0xF0A0E), operator[] saves
+      receiver category in a frame slot and index W_OPJ_IRVAL (0xF0A0F);
+      op_arg_enc marks rvalues with bit31+30 and const lvalues with bit29+30
+      for ty_match_score reference ranking; op_free_arg_conv receives r4/
+      W_OFA_RVAL (0xF0A16), op_free_arg_kind rejects rvalue->T& and
+      lvalue->T&& bindings; op_lookup_method copies W_OPJ_RVCAT (0xF0A17)
+      into W_MT_RVCUR for member operator ref-qualifier filtering; positive
+      covers free binary/unary T&/const T&/T&& overloads, RHS class refs
+      with lvalues/temporaries/function returns/nested binary results,
+      member receiver &/&& binary/unary/subscript operators, conversion-op
+      const versus rvalue selection, compound member/free RHS refs, host
+      clang++/g++ parity and native x86-64; 12 negatives cover !C0045
+      rvalue->T& and lvalue->T&& rejection in free binary/unary, member RHS,
+      receiver ref-qualified binary/unary/subscript and compound paths;
+      limits: logical &&/|| value-category ranking, postfix receiver
+      ref-qualification, far-pair reference-variable by-value operands and
+      chained user conversions remain; gated by `ncc_cpp_oprvalue_gate`
+      (native x86-64 positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

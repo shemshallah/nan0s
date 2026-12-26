@@ -1786,8 +1786,8 @@ order for the rest of the P1 C++17 track.
   operator, and `!C005D` explicit const operator used implicitly in call
   overload conversion.  Limits: conversion operators returning class types
   requiring chained user conversions remain limited; operator-argument
-  constness landed in a later slice (value-category/rvalue operands and
-  far-pair reference-variable by-value operands remain limited).
+  constness and value-category ranking landed in later slices (far-pair
+  reference-variable by-value operands remain limited).
 
 - **`const_cast` target and source validation**
   (`tools/ncc_cpp_constcast_gate.sh`): `constcast_validate` runs for
@@ -2037,9 +2037,10 @@ order for the rest of the P1 C++17 track.
   non-const conversion operators in free binary, right-class, member,
   subscript, member-compound and free-compound contexts, non-const reference
   overloads on const operands, and non-const member operators on const
-  receivers.  Limits: value-category ranking (rvalues binding non-const
-  lvalue references), far-pair reference-variable by-value operator operands
-  and chained user conversions remain limited.
+  receivers.  Limits: value-category ranking landed in a later slice;
+  far-pair reference-variable by-value operator operands, logical-operator
+  value-category ranking, postfix receiver ref-qualification and chained user
+  conversions remain limited.
 
 - **Variadic function and member-function pointer types**
   (`tools/ncc_cpp_fpvariadic_gate.sh`): `TY_FUNC` `TY_SIGN` bit 4 marks a
@@ -2070,6 +2071,36 @@ order for the rest of the P1 C++17 track.
   `noexcept(expr)`/`noexcept(false)` specifications, function-pointer field
   member assignment beyond the existing field path, and variadic templates
   remain.
+
+- **Operator-argument rvalue-category ranking**
+  (`tools/ncc_cpp_oprvalue_gate.sh`): parser binary levels recompute
+  `W_ARG_RVAL` before operand conversions, save the left category on the
+  parser stack, pass it to `p_binop` in r6, and refresh `W_ARG_RVAL` after
+  each `p_binop`; `p_binop` records left/right categories in `W_PB_LCAT`/
+  `W_PB_RCAT` (`0xF0A0B`/`0xF0A0C`) and ignores stale lvalue constness on
+  rvalue class temporaries.  Unary lookup recomputes the operand category
+  into `W_OPJ_LRV` (`0xF0A0D`), compound assignment saves the RHS category
+  in `W_PCS_RVAL` (`0xF0A0E`), and `operator[]` saves the receiver category
+  in a frame slot and the index category in `W_OPJ_IRVAL` (`0xF0A0F`).
+  `op_arg_enc` marks rvalue arguments with bit31+bit30 and const lvalues
+  with bit29+bit30, so `ty_match_score` rejects rvalues binding non-const
+  lvalue references, accepts rvalue references, and ranks `T&`/`const T&`/
+  `T&&` overloads by value category.  `op_free_arg_conv` receives category in
+  r4/`W_OFA_RVAL` (`0xF0A16`); `op_free_arg_kind` rejects rvalue-to-non-const
+  lvalue-reference and lvalue-to-rvalue-reference bindings while unknown
+  probes use 2.  `op_lookup_method` reads `W_OPJ_RVCAT` (`0xF0A17`) into
+  `W_MT_RVCUR` so member operators use ref-qualifier filtering.  Positive
+  coverage includes free binary/unary operators with `T&`, `const T&` and
+  `T&&` overloads, RHS class references with lvalues/temporaries/function
+  returns/nested binary results, member receiver `&`/`&&` binary/unary/
+  subscript operators, conversion-operator const versus rvalue selection,
+  member/free compound-assignment RHS references, clang++/g++ parity and
+  native x86-64.  Negatives cover `!C0045` rejecting rvalue-to-`T&` and
+  lvalue-to-`T&&` bindings in free binary/unary, member RHS, member receiver
+  ref-qualified binary/unary/subscript and compound-assignment paths.  Limits:
+  logical `&&`/`||` operand value-category ranking, postfix receiver
+  ref-qualification, far-pair reference-variable by-value operands and
+  chained user conversions remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
