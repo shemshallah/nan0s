@@ -652,6 +652,30 @@ def vector_specs() -> list[VectorSpec]:
             ],
             fuel=12,
         ),
+        VectorSpec(
+            "ext_jcc_o_fallthrough",
+            [
+                ("mov_eax_imm", 5),
+                ("mov_ecx_imm", 5),
+                ("cmp_eax_ecx",),
+                ("jcc", "o", "target"),
+                ("mov_eax_imm", 11),
+                ("label", "target"),
+                ("halt",),
+            ],
+        ),
+        VectorSpec(
+            "ext_jcc_no_taken",
+            [
+                ("mov_eax_imm", 5),
+                ("mov_ecx_imm", 5),
+                ("cmp_eax_ecx",),
+                ("jcc", "no", "target"),
+                ("mov_eax_imm", 23),
+                ("label", "target"),
+                ("halt",),
+            ],
+        ),
     ]
 
 
@@ -789,7 +813,7 @@ def build_audit(vectors: list[tuple[VectorSpec, dict]]) -> dict:
         },
         "halted_pc_convention": "halted snapshot reports the HLT byte offset",
         "stack_model": "reference byte stack compared with the independent low-memory stack at RSP=64, return-slot address 56",
-        "condition_code_scope": "all eight X64CC values; CF/ZF subset directly and o/no by fixed sequences",
+        "condition_code_scope": "all eight X64CC values exercised; CF/ZF subset directly and o/no by fixed sequences",
     }
 
 def main() -> int:

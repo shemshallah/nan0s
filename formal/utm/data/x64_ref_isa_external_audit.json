@@ -1,6 +1,6 @@
 {
   "code_base": 0,
-  "condition_code_scope": "all eight X64CC values; CF/ZF subset directly and o/no by fixed sequences",
+  "condition_code_scope": "all eight X64CC values exercised; CF/ZF subset directly and o/no by fixed sequences",
   "control_encoding": {
     "call": [
       "41 BB imm32",
@@ -62,7 +62,9 @@
     "ext_jcc_be_taken",
     "ext_jcc_a_taken",
     "ext_call_ret",
-    "ext_backward_loop"
+    "ext_backward_loop",
+    "ext_jcc_o_fallthrough",
+    "ext_jcc_no_taken"
   ],
   "raw_execution_failure_details": [],
   "raw_execution_matching_vectors": [
@@ -81,12 +83,14 @@
     "ext_jcc_be_taken",
     "ext_jcc_a_taken",
     "ext_call_ret",
-    "ext_backward_loop"
+    "ext_backward_loop",
+    "ext_jcc_o_fallthrough",
+    "ext_jcc_no_taken"
   ],
   "raw_execution_nonmatching_vectors": [],
   "semantic_result": "pass",
   "stack_model": "reference byte stack compared with the independent low-memory stack at RSP=64, return-slot address 56",
-  "vector_count": 16,
+  "vector_count": 18,
   "vectors": [
     "ext_alu_flags",
     "ext_sub_flags",
@@ -103,6 +107,8 @@
     "ext_jcc_be_taken",
     "ext_jcc_a_taken",
     "ext_call_ret",
-    "ext_backward_loop"
+    "ext_backward_loop",
+    "ext_jcc_o_fallthrough",
+    "ext_jcc_no_taken"
   ]
 }

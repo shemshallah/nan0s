@@ -257,6 +257,36 @@ Lemma ext_backward_loop_spec :
   read64_le (ri_stack r) 56 = 0%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
+Definition ext_jcc_o_fallthrough : list X64Instr :=
+  [ xi_mov_eax_imm 5%N; xi_mov_ecx_imm 5%N; xi_cmp_eax_ecx; xi_jcc cc_o 28%N; xi_mov_eax_imm 11%N; xi_halt ].
+
+Lemma ext_jcc_o_fallthrough_spec :
+  let r := x64_ref_run 6 (x64_encode_program ext_jcc_o_fallthrough) x64_ref_init in
+  ri_rip r = 28 /\
+  ri_halted r = true /\
+  ri_rax r = 11%N /\
+  ri_rcx r = 5%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = true /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition ext_jcc_no_taken : list X64Instr :=
+  [ xi_mov_eax_imm 5%N; xi_mov_ecx_imm 5%N; xi_cmp_eax_ecx; xi_jcc cc_no 28%N; xi_mov_eax_imm 23%N; xi_halt ].
+
+Lemma ext_jcc_no_taken_spec :
+  let r := x64_ref_run 6 (x64_encode_program ext_jcc_no_taken) x64_ref_init in
+  ri_rip r = 28 /\
+  ri_halted r = true /\
+  ri_rax r = 5%N /\
+  ri_rcx r = 5%N /\
+  ri_rsp r = 64 /\
+  ri_zf r = true /\
+  ri_cf r = false /\
+  read64_le (ri_stack r) 56 = 0%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 
 Print Assumptions ext_alu_flags_spec.
 Print Assumptions ext_sub_flags_spec.
@@ -274,3 +304,5 @@ Print Assumptions ext_jcc_be_taken_spec.
 Print Assumptions ext_jcc_a_taken_spec.
 Print Assumptions ext_call_ret_spec.
 Print Assumptions ext_backward_loop_spec.
+Print Assumptions ext_jcc_o_fallthrough_spec.
+Print Assumptions ext_jcc_no_taken_spec.
