@@ -1881,7 +1881,7 @@ order for the rest of the P1 C++17 track.
   `!C000B` assignment to const local/global/parameter/member function pointers,
   null assignment and assignment through a const reference.  Limits: inner
   pointer-layer cv qualifiers (`int (*const *pp)(int)`) and preserved
-  top-level const typedef aliases remain outside this slice; general
+  top-level const typedef aliases landed in later slices; general
   object-pointer top-level const enforcement landed in the next slice;
   variadic/noexcept distinction remains.
 
@@ -1905,9 +1905,9 @@ order for the rest of the P1 C++17 track.
   pointers, assignment through a const reference to a pointer, const pointer-
   to-const reassignment and writing through a const inner pointer layer.
   Limits: top-level const data members in structs/classes landed in the next
-  slice; inner pointer-layer cv qualifiers in function-pointer declarators
-  landed in a later slice; const pointer typedef aliases remain outside this
-  slice; variadic/noexcept distinction remains.
+  slice; inner pointer-layer cv qualifiers in function-pointer declarators and
+  const pointer typedef aliases landed in later slices; variadic/noexcept
+  distinction remains.
 
 - **Const-qualified data members and member-access constness**
   (`tools/ncc_cpp_memberconst_gate.sh`): `pss_mem_name` and `pss_static_go`
@@ -1928,7 +1928,8 @@ order for the rest of the P1 C++17 track.
   const pointer member, non-const method writing a const member and const
   method writing a non-const member.  Limits: inner pointer-layer cv
   qualifiers in function-pointer declarators landed in the next slice; const
-  pointer typedef aliases remain; variadic/noexcept distinction remains.
+  pointer typedef aliases landed in a later slice; variadic/noexcept
+  distinction remains.
 
 - **Inner pointer-layer cv qualifiers in function-pointer declarators**
   (`tools/ncc_cpp_fpcv_gate.sh`): `p_fp_ptr_quals` consumes optional
@@ -1953,8 +1954,31 @@ order for the rest of the P1 C++17 track.
   parity and native x86-64.  Negatives cover `!C000B` mutation of inner const
   pointers, top-level const double pointer, deeper inner const, typedef inner
   const, implicit inner-const drop and parameter inner-const mutation.
-  Limits: typedef aliases whose alias itself carries top-level const and
-  variadic/noexcept distinction remain.
+  Limits: typedef aliases whose alias itself carries top-level const landed
+  in the next slice; variadic/noexcept distinction remains.
+
+- **Top-level const propagation through typedef aliases**
+  (`tools/ncc_cpp_typedefconst_gate.sh`): local typedefs (`pd_typedef`),
+  file-scope typedefs (`pde_typedef`) and function/member-function-pointer
+  typedefs (`p_funcptr_decl` typedef branch) mark their `SK_TYPE` symbols with
+  the `SY_USED` const bit when the declared alias has top-level const;
+  file-scope `pde_typedef` sets `W_MARK_CONST` from trailing `W_TCONST` before
+  `px_const_sym` because global typedefs bypass `px_decl_mark`.  `p_typespec`
+  typedef lookup propagates a typedef symbol's const bit into `W_TCONST`, so
+  existing `p_ptr_suffix`/`px_decl_mark` marking makes variables, parameters
+  and members declared through const aliases const, and pointer stars over a
+  const typedef pointer build an inner const pointer layer via
+  `ty_ptr_const`.  Pointer-to-const typedef aliases (`typedef const int* CP`)
+  remain mutable pointers, and non-const typedef aliases remain mutable.
+  Positive coverage includes const scalar/pointer/function/member-function-
+  pointer typedefs declared locally and globally, pointee writes through
+  const typedef pointers, pointer-to-const-pointer typedef reads, calls
+  through typedef function and member-function pointers, clang++/g++ parity
+  and native x86-64.  Negatives cover `!C000B` assignment to const typedef
+  scalars, local/global const pointer typedef variables, pointers to const
+  typedef pointers, function-pointer typedef reassignment and member-function-
+  pointer typedef reassignment.  Limits: variadic/noexcept distinction
+  remains.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

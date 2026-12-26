@@ -8457,6 +8457,14 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pts_choose
 CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pts_td_nc
+MOVI r2,1
+ST r2,r0,#W_TCONST
+pts_td_nc:
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_TY_ID
 CALL @p_adv
@@ -38621,7 +38629,7 @@ pfpd_setaux:
 LD r1,r0,#W_FPGLOBAL
 MOVI r2,2
 CMP r1,r2
-JMP[EQ] @pfpd_ret
+JMP[EQ] @pfpd_td_mark
 LD r1,r0,#W_FPSYM
 CALL @sym_entry
 LD r2,r0,#W_TY_BASE
@@ -38629,6 +38637,17 @@ ST r2,r1,#SY_AUX
 LD r2,r0,#W_FP_OBJ_CONST
 CMP r2,r0
 JMP[EQ] @pfpd_ret
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+JMP @pfpd_ret
+pfpd_td_mark:
+LD r2,r0,#W_FP_OBJ_CONST
+CMP r2,r0
+JMP[EQ] @pfpd_ret
+LD r1,r0,#W_FPSYM
+CALL @sym_entry
 LD r2,r1,#SY_USED
 LA r3,0x80000000
 BOOL.14 r2,r2,r3
@@ -41069,6 +41088,7 @@ JMP @pd_after_suffix
 pd_typedef:
 MOVI r1,#SK_TYPE
 CALL @sym_get_cur
+CALL @px_const_sym
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
@@ -43088,8 +43108,15 @@ JMP[EQ] @pdt_name
 MOVI r1,23
 CALL @p_err
 pdt_name:
+LD r2,r0,#W_TCONST
+CMP r2,r0
+JMP[EQ] @pdt_nc
+MOVI r2,1
+ST r2,r0,#W_MARK_CONST
+pdt_nc:
 MOVI r1,#SK_TYPE
 CALL @sym_get_cur
+CALL @px_const_sym
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
