@@ -49,8 +49,8 @@ Proof.
   exists prefix, suffix.
   split; [|split].
   - rewrite Hbytes, HbytesEq. reflexivity.
-  - rewrite (rr_ip Hrel), Hwip. symmetry. exact Hpref.
-  - rewrite (rr_halted Hrel), Hwhalt. exact Hhalt.
+  - rewrite (@rr_ip (hwr_hw st) r Hrel), Hwip. symmetry. exact Hpref.
+  - rewrite (@rr_halted (hwr_hw st) r Hrel), Hwhalt. exact Hhalt.
 Qed.
 
 (** ** Guest-level shift side condition *)
