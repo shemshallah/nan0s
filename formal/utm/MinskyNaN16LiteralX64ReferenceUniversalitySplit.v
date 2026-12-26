@@ -107,7 +107,7 @@ Theorem nan0s_unified_image_x64_reference_halt_iffN_split :
         fixture_prog_full ->
       lp_halted X = true ->
       x64_hwr_lp_ok_check tn fixture_prog_full k
-        (x64_embedded_loop_init tn rows c0 Kw m) [] = true) ->
+        (x64_embedded_loop_init tn rows c0 Kw m) [7] = true) ->
     (forall tn Kw m k X,
       (1 <= m)%nat ->
       (m <= Kw)%nat ->
@@ -123,7 +123,7 @@ Theorem nan0s_unified_image_x64_reference_halt_iffN_split :
         fixture_prog_full ->
       lp_halted X = true ->
       x64_ref_lp_shadow_check tn fixture_prog_full k
-        (x64_embedded_loop_init tn rows c0 Kw m) [] true true = true) ->
+        (x64_embedded_loop_init tn rows c0 Kw m) [7] true true = true) ->
     (left_infinite_eventually_halts rows c0 <->
      X64ReferenceHaltedRunN p rows c0).
 Proof.
@@ -134,7 +134,7 @@ Proof.
   intros tn Kw m k X Hmpos HmKw HKw32 Hsum Hge Htn
     Hhaltm Hbefore Hrun Hsafe HhaltX.
   apply (proj2 (x64_embedded_full_check_iff_components tn k
-    (x64_embedded_loop_init tn rows c0 Kw m) [] true true)).
+    (x64_embedded_loop_init tn rows c0 Kw m) [7] true true)).
   split; [|split].
   - apply x64_run_extra_halted_check_exact_complete.
     + rewrite Hrun. exact HhaltX.

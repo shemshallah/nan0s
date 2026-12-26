@@ -31,6 +31,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86RefIsaCapstone
   MinskyNaN16LiteralX86RefIsaInitial
   MinskyNaN16LiteralX86RefIsaEmbedded
+  MinskyNaN16LiteralX86RefIsaEmbeddedInitial
   MinskyNaN16LiteralX86Concrete MinskyNaN16LiteralX86Fetch
   MinskyNaN16LiteralX86IpProgram MinskyNaN16LiteralX86RelocProgram
   MinskyNaN16LiteralX86RelocRun MinskyNaN16LiteralX86RelocFixture
@@ -51,40 +52,40 @@ Definition X64RefHaltedCertificate
   X64RefRel
     (hwr_hw (x64_hwr_run k fixture_prog_full
       (x64_reloc_program_bytes fixture_prog_full)
-      (x64_hwr_init_of_lp fixture_prog_full tn
+      (x64_embedded_hwr_init tn
         (x64_embedded_loop_init tn rows c Kw m))))
     (x64_ref_hwr_run k fixture_prog_full
       (x64_reloc_program_bytes fixture_prog_full)
-      (x64_hwr_init_of_lp fixture_prog_full tn
+      (x64_embedded_hwr_init tn
         (x64_embedded_loop_init tn rows c Kw m))
-      (x64_ref_init_of_lp fixture_prog_full tn
+      (x64_embedded_ref_init tn
         (x64_embedded_loop_init tn rows c Kw m))) /\
   hwr_full (x64_hwr_run k fixture_prog_full
     (x64_reloc_program_bytes fixture_prog_full)
-    (x64_hwr_init_of_lp fixture_prog_full tn
+    (x64_embedded_hwr_init tn
       (x64_embedded_loop_init tn rows c Kw m))) =
     x64_driver_run k fixture_prog_full
       (x64_full_state_of_lp tn
         (x64_embedded_loop_init tn rows c Kw m)) /\
   ri_rip (x64_ref_hwr_run k fixture_prog_full
     (x64_reloc_program_bytes fixture_prog_full)
-    (x64_hwr_init_of_lp fixture_prog_full tn
+    (x64_embedded_hwr_init tn
       (x64_embedded_loop_init tn rows c Kw m))
-    (x64_ref_init_of_lp fixture_prog_full tn
+    (x64_embedded_ref_init tn
       (x64_embedded_loop_init tn rows c Kw m))) =
     x64_block_offset fixture_prog_full (lp_pc X) /\
   ri_halted (x64_ref_hwr_run k fixture_prog_full
     (x64_reloc_program_bytes fixture_prog_full)
-    (x64_hwr_init_of_lp fixture_prog_full tn
+    (x64_embedded_hwr_init tn
       (x64_embedded_loop_init tn rows c Kw m))
-    (x64_ref_init_of_lp fixture_prog_full tn
+    (x64_embedded_ref_init tn
       (x64_embedded_loop_init tn rows c Kw m))) = true /\
   f_halted (x64_driver_run k fixture_prog_full
     (x64_full_state_of_lp tn
       (x64_embedded_loop_init tn rows c Kw m))) = true /\
   hwr_out (x64_hwr_run k fixture_prog_full
     (x64_reloc_program_bytes fixture_prog_full)
-    (x64_hwr_init_of_lp fixture_prog_full tn
+    (x64_embedded_hwr_init tn
       (x64_embedded_loop_init tn rows c Kw m))) = lp_out X.
 
 Definition X64ReferenceHaltedRunN
@@ -102,7 +103,7 @@ Definition X64ReferenceHaltedRunN
       fixture_prog_full /\
     lp_halted X = true /\
     x64_embedded_full_check tn k
-      (x64_embedded_loop_init tn rows c Kw m) [] true true = true /\
+      (x64_embedded_loop_init tn rows c Kw m) [7] true true = true /\
     X64RefHaltedCertificate tn rows c Kw m k X.
 
 Theorem nan0s_unified_image_x64_reference_halt_iffN :
@@ -132,7 +133,7 @@ Theorem nan0s_unified_image_x64_reference_halt_iffN :
         fixture_prog_full ->
       lp_halted X = true ->
       x64_embedded_full_check tn k
-        (x64_embedded_loop_init tn rows c0 Kw m) [] true true = true) ->
+        (x64_embedded_loop_init tn rows c0 Kw m) [7] true true = true) ->
     (left_infinite_eventually_halts rows c0 <->
      X64ReferenceHaltedRunN p rows c0).
 Proof.
@@ -158,7 +159,7 @@ Proof.
     pose proof (Hfull tn Kw m k X Hmpos HmKw HKw32 Hsum Hge Htn
       Hhaltm Hbefore Hrun Hsafe Hhalt) as Hchk.
     pose proof (x64_embedded_full_check_old tn k
-      (x64_embedded_loop_init tn rows c0 Kw m) [] true true Hchk)
+      (x64_embedded_loop_init tn rows c0 Kw m) [7] true true Hchk)
       as Hold.
     destruct (x64_run_extra_halted_check_exact_sound tn k
       (x64_embedded_loop_init tn rows c0 Kw m) Hold)

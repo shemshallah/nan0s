@@ -29,6 +29,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86RefIsaCapstone
   MinskyNaN16LiteralX86RefIsaInitial
   MinskyNaN16LiteralX86RefIsaEmbedded
+  MinskyNaN16LiteralX86RefIsaEmbeddedInitial
   MinskyNaN16LiteralX86RefIsaFullCheckFixture
   MinskyNaN16LiteralX86Concrete MinskyNaN16LiteralX86Fetch
   MinskyNaN16LiteralX86IpProgram MinskyNaN16LiteralX86RelocProgram
@@ -89,12 +90,12 @@ Qed.
 
 Lemma p1_hwr_lp_ok_check_bound :
   x64_hwr_lp_ok_check p1_x64_tn fixture_prog_full p1_x64_bound
-    p1_x64_loop0 [] = true.
+    p1_x64_loop0 [7] = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma p1_ref_lp_shadow_check_bound :
   x64_ref_lp_shadow_check p1_x64_tn fixture_prog_full p1_x64_bound
-    p1_x64_loop0 [] true true = true.
+    p1_x64_loop0 [7] true true = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** Concrete reference-augmented halt theorem *)
@@ -135,9 +136,9 @@ Proof.
       [exact HhaltBound|exact HextraBound]. }
   assert (Hfull :
       x64_embedded_full_check p1_x64_tn p1_x64_bound p1_x64_loop0
-        [] true true = true).
+        [7] true true = true).
   { apply (x64_embedded_full_check_of_components p1_x64_tn p1_x64_bound
-      p1_x64_loop0 [] true true);
+      p1_x64_loop0 [7] true true);
       [exact p1_hwr_lp_ok_check_bound
       | exact p1_ref_lp_shadow_check_bound
       | exact HchkExact]. }
