@@ -211,6 +211,18 @@ Proof.
   - cbn [x64_ref_run_pre]. exact I.
 Qed.
 
+Lemma x64_ref_run_pre_succ :
+  forall fuel bytes r,
+    x64_ref_run_pre (S fuel) bytes r =
+    if ri_halted r then True
+    else x64_ref_decode_pre bytes r /\
+         x64_ref_run_pre fuel bytes (x64_ref_step bytes r).
+Proof.
+  intros fuel bytes r.
+  cbn [x64_ref_run_pre].
+  destruct (ri_halted r); reflexivity.
+Qed.
+
 Lemma x64_ref_run_straight_encode :
   forall is prefix rest r,
     ri_rip r = List.length prefix ->
@@ -292,7 +304,7 @@ Proof.
     { cbn [x64_ref_run]. rewrite Hhalt. cbn iota.
       rewrite (Hstep). rewrite (HbytesTail). reflexivity. }
     split.
-    + cbn [x64_ref_run_pre]. rewrite Hhalt. cbn iota. split.
+    + rewrite x64_ref_run_pre_succ, Hhalt. cbn iota. split.
       * unfold x64_ref_decode_pre. rewrite Hdecode. exact Hpre.
       * rewrite Hstep, HbytesTail. exact IHpre.
     + split.
@@ -317,4 +329,5 @@ Print Assumptions x64_ref_step_instr_no_ctl_shape.
 Print Assumptions x64_ref_step_instr_no_ctl_known.
 Print Assumptions x64_ref_step_pre_of_data.
 Print Assumptions x64_ref_run_pre_one_decode.
+Print Assumptions x64_ref_run_pre_succ.
 Print Assumptions x64_ref_run_straight_encode.
