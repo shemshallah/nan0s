@@ -19,6 +19,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86Asm MinskyNaN16LiteralX86
   MinskyNaN16LiteralX86Exec MinskyNaN16LiteralX86ExecMem
   MinskyNaN16LiteralX86ExecFull MinskyNaN16LiteralX86ExecControl
+  MinskyNaN16LiteralX86ByteControl
   MinskyNaN16LiteralX86Invariants MinskyNaN16LiteralX86Driver
   MinskyNaN16LiteralX86RefIsaData MinskyNaN16LiteralX86RefIsa
   MinskyNaN16LiteralX86RefIsaBridge MinskyNaN16LiteralX86RefIsaHwr
