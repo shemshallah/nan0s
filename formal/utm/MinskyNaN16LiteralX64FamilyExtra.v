@@ -81,7 +81,7 @@ Theorem p1w_r1_x64_binary_halt :
 Proof.
   apply (p1w_R_x64_binary_halt_of_check 1 p1w_r1_kw p1w_r1_bound).
   - reflexivity.
-  - pose proof p1w_r1_kw_ge1; lia.
+  - pose proof p1w_r1_kw_ge131; lia.
   - exact (x64_lt32_of_lt20 p1w_r1_kw p1w_r1_kw_lt20).
   - exact (x64_tn_bound_of_lt20 p1w_r1_kw p1w_r1_kw_lt20).
   - unfold p1w_r1_tn. pose proof p1w_r1_kw_ge131. lia.
@@ -135,7 +135,7 @@ Theorem p2r_r1_x64_binary_halt :
 Proof.
   apply (p2r_R_x64_binary_halt_of_check 1 p2r_r1_kw p2r_r1_bound).
   - reflexivity.
-  - pose proof p2r_r1_kw_ge1; lia.
+  - pose proof p2r_r1_kw_ge131; lia.
   - exact (x64_lt32_of_lt20 p2r_r1_kw p2r_r1_kw_lt20).
   - exact (x64_tn_bound_of_lt20 p2r_r1_kw p2r_r1_kw_lt20).
   - unfold p2r_r1_tn. pose proof p2r_r1_kw_ge131. lia.
@@ -244,7 +244,7 @@ Proof.
   apply (pwl_x64_binary_halt_of_check 2 pwl2_kw pwl2_bound).
   - lia.
   - reflexivity.
-  - pose proof pwl2_kw_ge1; lia.
+  - pose proof pwl2_kw_ge131; lia.
   - exact (x64_lt32_of_lt20 pwl2_kw pwl2_kw_lt20).
   - exact (x64_tn_bound_of_lt20 pwl2_kw pwl2_kw_lt20).
   - unfold pwl2_tn. pose proof pwl2_kw_ge131. lia.
