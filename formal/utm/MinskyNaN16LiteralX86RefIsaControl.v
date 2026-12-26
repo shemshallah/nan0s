@@ -496,12 +496,13 @@ Proof.
     lia. }
   assert (HcallLen : List.length (x64_encode (xi_call rel)) = 5).
   { apply x64_encode_call_length. }
+  assert (Hbb : x64_block_bytes (pCALL target) =
+    x64_encode (xi_call (N.of_nat target))).
+  { unfold x64_block_bytes, x64_block. apply x64_encode_single. }
   assert (HblockLen :
     List.length (x64_block_bytes (pCALL target)) =
     List.length (x64_encode (xi_call rel))).
-  { cbn [x64_block_bytes x64_block].
-    rewrite x64_encode_single.
-    rewrite !x64_encode_call_length. reflexivity. }
+  { rewrite Hbb, !x64_encode_call_length. reflexivity. }
   assert (HretNat :
     ri_rip r + List.length (x64_encode (xi_call rel)) =
     x64_block_offset prog (S (f_pc (hwr_full st)))).
@@ -518,10 +519,12 @@ Proof.
   assert (Hpre : x64_ref_step_pre (xi_call rel) r).
   { split; [exact HwfCall|].
     split; [exact Hrsp|exact Hret]. }
+  assert (HrelocCall :
+    x64_reloc_block prog (f_pc (hwr_full st)) (pCALL target) =
+    [xi_call rel]) by reflexivity.
   assert (HbytesIns :
     bytes = prefix ++ (x64_encode (xi_call rel) ++ suffix)).
-  { rewrite HbytesEq. cbn [x64_reloc_block].
-    rewrite x64_encode_single. reflexivity. }
+  { rewrite HbytesEq, HrelocCall, x64_encode_single. reflexivity. }
   assert (Hdec : x64_decode (skipn (ri_rip r) bytes) =
       Some (xi_call rel, suffix)).
   { rewrite HbytesIns, Hrip, skipn_prefix_bytes.
