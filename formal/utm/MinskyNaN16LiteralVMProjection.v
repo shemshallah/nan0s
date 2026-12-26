@@ -34,6 +34,7 @@ Theorem fixture_vm_final_state :
   vm_mem fixture_vm_final action_halt_addr = 0 /\
   Rlp literal_final fixture_vm_final.
 Proof.
+  unfold fixture_vm_final.
   destruct fixture_lp_run_refines as (HRlp & _ & _).
   pose proof HRlp as HRlpKeep.
   destruct literal_full_run_pass as
