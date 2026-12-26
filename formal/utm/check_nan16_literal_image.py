@@ -83,6 +83,7 @@ COQ_X64_OUTPUT_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64OutputCapstone
 COQ_X86_REFISA_BRIDGE = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaBridge.v"
 COQ_LITERAL_VM_PROJECTION = ROOT / "formal/utm/MinskyNaN16LiteralVMProjection.v"
 COQ_ARCHITECTURE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralArchitectureCapstone.v"
+COQ_X64_FAMILY_WRAPPERS = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyWrappers.v"
 COQ_UNIFIED_P1 = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1.v"
 COQ_LEFT_CLASSES = ROOT / "formal/utm/MinskyLeftInfiniteClasses.v"
 COQ_UNIFIED_P1R = ROOT / "formal/utm/MinskyNaN16LiteralUnifiedP1R.v"
@@ -2397,6 +2398,25 @@ def main() -> int:
                 "fixture_dynamic_hwr_agreement",
                 "fixture_hwr_init_ref_rel",
                 "dev_out fixture_out_dev_final = pass_string",
+            )
+        ),
+    )
+    try:
+        x64_family_wrappers_text = COQ_X64_FAMILY_WRAPPERS.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 family-wrapper file present", False, str(exc))
+        x64_family_wrappers_text = ""
+    checker.check(
+        "Coq x64 family-wrapper declarations",
+        all(
+            marker in x64_family_wrappers_text
+            for marker in (
+                "Theorem p1r_R_x64_binary_halt_of_check",
+                "Theorem p1w_R_x64_binary_halt_of_check",
+                "Theorem p2r_R_x64_binary_halt_of_check",
+                "Theorem p3r_R_x64_binary_halt_of_check",
+                "Theorem pwr_R_x64_binary_halt_of_check",
+                "Theorem pwl_x64_binary_halt_of_check",
             )
         ),
     )

@@ -2762,6 +2762,15 @@ frame; the canonical VM/address halting form is already unconditional.
   canonical VM, literal final state, dynamic byte-IP x86-64 loop,
   relocated hardware driver, output device, and reference-ISA initial
   state.
+  `MinskyNaN16LiteralX64FamilyWrappers.v` packages all parameterized
+  source families at the x86-64 byte level under explicit clock,
+  non-halting-prefix and checker premises:
+  `p1r_R_x64_binary_halt_of_check`,
+  `p1w_R_x64_binary_halt_of_check`,
+  `p2r_R_x64_binary_halt_of_check`,
+  `p3r_R_x64_binary_halt_of_check`,
+  `pwr_R_x64_binary_halt_of_check` and
+  `pwl_x64_binary_halt_of_check`.
 
 ## Fast debug
 
