@@ -58,7 +58,8 @@ Proof.
   { unfold dyn, x64_ip_state_of_full.
     apply x64_ip_dynamic_run_eq_driver; [reflexivity | exact Hwf]. }
   assert (Hhwr : hwr_full hwr = x64_driver_run fuel prog s0).
-  { unfold hwr. rewrite <- Hinit. apply x64_hwr_run_full_eq_driver. }
+  { unfold hwr. rewrite x64_hwr_run_full_eq_driver.
+    rewrite Hinit. reflexivity. }
   assert (Hfull : ips_full dyn = hwr_full hwr).
   { transitivity (x64_driver_run fuel prog s0);
       [exact Hdyn | symmetry; exact Hhwr]. }
