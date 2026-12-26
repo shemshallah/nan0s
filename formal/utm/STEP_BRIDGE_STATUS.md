@@ -2853,7 +2853,11 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86RefIsaExternalVectors.v` is generated from that
   oracle and proves by computation that the project reference ISA
   reaches the same final RIP, RIP-halt status, RAX/RCX, RSP, ZF/CF,
-  every written dword memory cell, and return-stack word on every vector.  Audit metadata
+  every written dword memory cell, and return-stack word on every vector.
+  `MinskyNaN16LiteralX86RefIsaConditionAudit.v` separately proves that
+  on every admissible flag state (not both ZF and CF set), the
+  reference condition codes equal the standard x86-64 definitions for
+  all eight `X64CC` values.  Audit metadata
   `formal/utm/data/x64_ref_isa_external_audit.json` records the pass:
   the raw project encoding is now conformant x86-64.  Control transfers
   use position-independent real x86-64 sequences through scratch `R11`:
