@@ -2720,6 +2720,31 @@ def main() -> int:
             and "control_encoding" in external_audit
         ),
     )
+    fixture_scale_audit = external_audit.get("fixture_scale_validation", {})
+    checker.check(
+        "x86 reference-ISA external full-fixture validation",
+        (
+            fixture_scale_audit.get("result") == "pass"
+            and fixture_scale_audit.get("source_image")
+            == "formal/utm/data/mth_minsky_test.le64.bin"
+            and fixture_scale_audit.get("memory_image_words") == 4366
+            and fixture_scale_audit.get("decoded_code_words") == 99
+            and fixture_scale_audit.get("raw_x86_program_bytes") == 1647
+            and fixture_scale_audit.get("guest_block_steps") == 21025
+            and fixture_scale_audit.get("raw_x86_instruction_steps") == 62692
+            and fixture_scale_audit.get("halted") is True
+            and fixture_scale_audit.get("final_rip_byte_offset") == 467
+            and fixture_scale_audit.get("final_guest_pc") == 28
+            and fixture_scale_audit.get("final_rsp") == 64
+            and fixture_scale_audit.get("final_reg1") == 4357
+            and fixture_scale_audit.get("final_control_cells")
+            == {"state": 2, "head": 166, "halt": 0}
+            and fixture_scale_audit.get("output_ascii")
+            == "MTH MINSKY NATIVE PASS"
+            and fixture_scale_audit.get("output_hex")
+            == "4d5448204d494e534b59204e41544956452050415353"
+        ),
+    )
     try:
         x86_refisa_dynamic_text = COQ_X86_REFISA_DYNAMIC.read_text()
     except OSError as exc:

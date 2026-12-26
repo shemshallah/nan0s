@@ -17,6 +17,27 @@
     "scratch_register": "r11 (zero-extended r11d; outside modeled guest state)",
     "strategy": "position-independent absolute target via scratch R11"
   },
+  "fixture_scale_validation": {
+    "decoded_code_words": 99,
+    "final_control_cells": {
+      "halt": 0,
+      "head": 166,
+      "state": 2
+    },
+    "final_guest_pc": 28,
+    "final_reg1": 4357,
+    "final_rip_byte_offset": 467,
+    "final_rsp": 64,
+    "guest_block_steps": 21025,
+    "halted": true,
+    "memory_image_words": 4366,
+    "output_ascii": "MTH MINSKY NATIVE PASS",
+    "output_hex": "4d5448204d494e534b59204e41544956452050415353",
+    "raw_x86_instruction_steps": 62692,
+    "raw_x86_program_bytes": 1647,
+    "result": "pass",
+    "source_image": "formal/utm/data/mth_minsky_test.le64.bin"
+  },
   "halted_pc_convention": "halted snapshot reports the HLT byte offset",
   "instructions_covered": [
     "xi_add_eax_ecx",

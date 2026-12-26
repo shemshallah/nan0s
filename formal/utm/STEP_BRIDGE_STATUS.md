@@ -2858,7 +2858,17 @@ frame; the canonical VM/address halting form is already unconditional.
   modeled guest state and flags are preserved.  The metadata records
   `raw_control_fields_conformant: true`, scratch encoding details, all
   18 raw-encoding and raw-execution matches, the halted-PC convention,
-  stack comparison at RSP=64 and condition-code scope.
+  stack comparison at RSP=64 and condition-code scope.  The same
+  independent emulator also decodes all 99 guest words from the pinned
+  little-endian fixture image, assembles the 1647-byte relocated x86-64
+  program, initializes the 4366-word guest memory image, and executes
+  the raw software end to end without Coq normalization: it runs
+  62,692 x86 instructions across exactly the 21,025 guest blocks, halts
+  at byte offset 467 (guest pc 28), ends with RSP=64, guest `r1=4357`,
+  control cells `(state, head, halt) = (2, 166, 0)`, and emits the
+  22-byte PASS string `MTH MINSKY NATIVE PASS`.  These fixture-scale
+  results are recorded under `fixture_scale_validation` in the audit
+  metadata and checked by the gate.
   `MinskyNaN16LiteralX86RefIsaDynamic.v` composes the LP-initialized
   reference agreement with `x64_ip_dynamic_run_eq_driver`:
   `x64_ref_hwr_dynamic_agreement` relates the dynamic byte-IP loop,

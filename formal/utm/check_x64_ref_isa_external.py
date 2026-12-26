@@ -25,6 +25,12 @@ emits (or verifies) a Coq module in which the project reference ISA is run on
 the same abstract instruction sequence and proved by computation to reach
 exactly that state.  All raw project bytes now execute directly under the
 independent x86-64 interpreter with no control-field normalization.
+
+The script also performs a fixture-scale test: it decodes the 99 guest words
+from the pinned little-endian image, assembles the 1647-byte relocated
+x86-64 block program, initializes all 4366 guest memory words, executes the
+raw code end to end, and checks the exact 21,025-block run, final state,
+control cells and PASS output string.
 """
 
 from __future__ import annotations
@@ -40,10 +46,20 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 COQ_OUT = HERE / "MinskyNaN16LiteralX86RefIsaExternalVectors.v"
 AUDIT_OUT = HERE / "data" / "x64_ref_isa_external_audit.json"
+FIXTURE_WORDS_BIN = HERE / "data" / "mth_minsky_test.le64.bin"
 
 MASK32 = 0xFFFFFFFF
 MASK64 = 0xFFFFFFFFFFFFFFFF
 CODE_BASE = 0
+
+FIXTURE_TOTAL_WORDS = 4366
+FIXTURE_CODE_WORDS = 99
+FIXTURE_GUEST_STEPS = 21025
+FIXTURE_FINAL_GUEST_PC = 28
+FIXTURE_FINAL_REG1 = 4357
+FIXTURE_PASS_OUTPUT = b"MTH MINSKY NATIVE PASS"
+FIXTURE_GUEST_REGS_BASE = 0x50000
+FIXTURE_GUEST_DATA_BASE = 0x60000
 
 CC_OPCODE = {
     "o": 0x80,
@@ -433,6 +449,307 @@ def assemble_x86(instrs: list[tuple], relative_control: bool = True) -> tuple[by
     return bytes(out), count
 
 
+def swap16_n(value: int) -> int:
+    return ((value >> 8) & 0xFF) | ((value & 0xFF) << 8)
+
+
+def nan_hvalid(h: int) -> bool:
+    return (h & 0x7FF0) == 0x7FF0 and (h & 0xF) in (1, 8)
+
+
+def nan_hcls(h: int) -> int:
+    return 2 * ((h >> 3) & 1) + ((h >> 15) & 1)
+
+
+def decode_nan16_guest_word(w: int) -> tuple:
+    near = (w >> 48) & 0xFFFF
+    far = swap16_n(w & 0xFFFF)
+    if not (nan_hvalid(near) and nan_hvalid(far)):
+        raise ValueError(f"invalid NaN16 heads in fixture word {w:#018x}")
+    selector = nan_hcls(near) * 4 + nan_hcls(far)
+    payload = (w >> 16) & MASK32
+    op = (payload >> 24) & 0xFF
+    d = (payload >> 20) & 0xF
+    a = (payload >> 16) & 0xF
+    imm = payload & 0xFFFF
+    pred = {
+        0: "never",
+        1: "gt",
+        2: "lt",
+        3: "ne",
+        4: "eq",
+        5: "ge",
+        6: "le",
+        15: "always",
+    }
+    if op == 0:
+        return ("BOOL", selector, d, a, imm % 16)
+    if op == 1:
+        return ("MOVI", d, imm)
+    if op == 3:
+        return ("ADD", d, a, imm % 16)
+    if op == 4:
+        return ("SUB", d, a, imm % 16)
+    if op == 5:
+        return ("SHL", d, a, imm)
+    if op == 6:
+        return ("SHR", d, a, imm)
+    if op == 7:
+        return ("CMP", a, imm % 16)
+    if op == 8:
+        return ("LD", d, a, imm)
+    if op == 9:
+        return ("ST", d, a, imm)
+    if op == 10:
+        return ("JMP", pred[selector], imm)
+    if op == 11:
+        return ("CALL", imm)
+    if op == 12:
+        return ("RET",) if selector == 15 else ("RETP", pred[selector])
+    if op == 21:
+        return ("PUTC", d)
+    if op == 255:
+        if selector != 15:
+            raise ValueError(f"invalid HALT selector {selector}")
+        return ("HALT",)
+    raise ValueError(f"unsupported fixture opcode {op} in word {w:#018x}")
+
+
+def decode_fixture_program(words: list[int]) -> list[tuple]:
+    return [decode_nan16_guest_word(w) for w in words[:FIXTURE_CODE_WORDS]]
+
+
+def fixture_guest_to_x86(program: list[tuple]) -> list[tuple]:
+    cc_of = {
+        "eq": "e",
+        "ne": "ne",
+        "lt": "b",
+        "ge": "ae",
+        "gt": "a",
+        "le": "be",
+        "always": "a",
+        "never": "o",
+    }
+    cc_not = {
+        "eq": "ne",
+        "ne": "e",
+        "lt": "ae",
+        "ge": "b",
+        "gt": "be",
+        "le": "a",
+        "always": "o",
+        "never": "no",
+    }
+
+    def slot(r: int) -> int:
+        return FIXTURE_GUEST_REGS_BASE + 4 * r
+
+    flat: list[tuple] = []
+    for pc, ins in enumerate(program):
+        flat.append(("label", f"pc{pc}"))
+        kind = ins[0]
+        if kind == "MOVI":
+            _, d, imm = ins
+            flat.append(("mov_mi", slot(d), imm))
+        elif kind == "CMP":
+            _, a, b = ins
+            flat.extend(
+                [
+                    ("mov_eax_m", slot(a)),
+                    ("mov_ecx_m", slot(b)),
+                    ("cmp_eax_ecx",),
+                ]
+            )
+        elif kind == "JMP":
+            _, predicate, target = ins
+            if predicate == "always":
+                flat.append(("jmp", f"pc{target}"))
+            elif predicate == "never":
+                flat.append(("jmp", f"pc{pc + 1}"))
+            else:
+                flat.append(("jcc", cc_of[predicate], f"pc{target}"))
+        elif kind == "SHL":
+            _, d, a, imm = ins
+            flat.extend(
+                [
+                    ("mov_eax_m", slot(a)),
+                    ("shl_eax", imm),
+                    ("mov_m_eax", slot(d)),
+                ]
+            )
+        elif kind == "SHR":
+            _, d, a, imm = ins
+            flat.extend(
+                [
+                    ("mov_eax_m", slot(a)),
+                    ("shr_eax", imm),
+                    ("mov_m_eax", slot(d)),
+                ]
+            )
+        elif kind in ("ADD", "SUB"):
+            _, d, a, b = ins
+            alu = "add_eax_ecx" if kind == "ADD" else "sub_eax_ecx"
+            flat.extend(
+                [
+                    ("mov_eax_m", slot(a)),
+                    ("mov_ecx_m", slot(b)),
+                    (alu,),
+                    ("mov_m_eax", slot(d)),
+                ]
+            )
+        elif kind == "LD":
+            _, d, a, imm = ins
+            flat.extend(
+                [
+                    ("mov_ecx_m", slot(a)),
+                    ("add_ecx_imm", imm),
+                    ("mov_eax_idx", FIXTURE_GUEST_DATA_BASE),
+                    ("mov_m_eax", slot(d)),
+                ]
+            )
+        elif kind == "ST":
+            _, d, a, imm = ins
+            flat.extend(
+                [
+                    ("mov_ecx_m", slot(a)),
+                    ("add_ecx_imm", imm),
+                    ("mov_eax_m", slot(d)),
+                    ("mov_idx_eax", FIXTURE_GUEST_DATA_BASE),
+                ]
+            )
+        elif kind == "BOOL":
+            _, table, d, a, b = ins
+            if table != 8:
+                raise ValueError(f"unsupported BOOL table {table}")
+            flat.extend(
+                [
+                    ("mov_eax_m", slot(a)),
+                    ("mov_ecx_m", slot(b)),
+                    ("and_eax_ecx",),
+                    ("mov_m_eax", slot(d)),
+                ]
+            )
+        elif kind == "PUTC":
+            _, d = ins
+            flat.append(("mov_eax_m", slot(d)))
+        elif kind == "CALL":
+            _, target = ins
+            flat.append(("call", f"pc{target}"))
+        elif kind == "RET":
+            flat.append(("ret",))
+        elif kind == "RETP":
+            _, predicate = ins
+            flat.extend(
+                [
+                    ("jcc", cc_not[predicate], f"pc{pc + 1}"),
+                    ("ret",),
+                ]
+            )
+        elif kind == "HALT":
+            flat.append(("halt",))
+        else:
+            raise ValueError(f"unknown decoded guest instruction {ins}")
+    return flat
+
+
+def run_fixture_scale_validation() -> dict:
+    raw = FIXTURE_WORDS_BIN.read_bytes()
+    if len(raw) != FIXTURE_TOTAL_WORDS * 8:
+        raise ValueError(
+            f"fixture word image has {len(raw)} bytes, expected {FIXTURE_TOTAL_WORDS * 8}"
+        )
+    words = list(struct.unpack(f"<{FIXTURE_TOTAL_WORDS}Q", raw))
+    program = decode_fixture_program(words)
+    if len(program) != FIXTURE_CODE_WORDS:
+        raise ValueError(f"decoded {len(program)} fixture instructions")
+    flat = fixture_guest_to_x86(program)
+    labels = resolve_labels(flat)
+    code, _ = assemble_x86(flat)
+    block_offsets = [labels[f"pc{pc}"] for pc in range(len(program))]
+    block_starts = set(block_offsets)
+    putc_starts = {
+        block_offsets[pc]
+        for pc, ins in enumerate(program)
+        if ins[0] == "PUTC"
+    }
+
+    machine = IndependentX86Subset(code)
+    machine.state.mem = {}
+    for a, w in enumerate(words):
+        machine.state.write_u32(
+            FIXTURE_GUEST_DATA_BASE + 4 * a, (w >> 16) & MASK32
+        )
+
+    output = bytearray()
+    guest_steps = 0
+    x86_steps = 0
+    while not machine.state.halted and x86_steps < 200000:
+        at = machine.state.rip
+        if at in block_starts:
+            guest_steps += 1
+        machine.step()
+        x86_steps += 1
+        if at in putc_starts:
+            output.append(machine.state.rax & 0xFF)
+
+    state = machine.state
+    final_halt_offset = block_offsets[FIXTURE_FINAL_GUEST_PC]
+    final_reg1 = state.read_u32(FIXTURE_GUEST_REGS_BASE + 4 * 1)
+    final_state_cell = state.read_u32(FIXTURE_GUEST_DATA_BASE + 4 * 100)
+    final_head_cell = state.read_u32(FIXTURE_GUEST_DATA_BASE + 4 * 101)
+    final_halt_cell = state.read_u32(FIXTURE_GUEST_DATA_BASE + 4 * 102)
+    failures = []
+    if not state.halted:
+        failures.append("fixture raw x86 run did not halt within the step limit")
+    if guest_steps != FIXTURE_GUEST_STEPS:
+        failures.append(
+            f"fixture guest block count {guest_steps}, expected {FIXTURE_GUEST_STEPS}"
+        )
+    if state.rip != final_halt_offset:
+        failures.append(
+            f"fixture final RIP {state.rip}, expected HALT block offset {final_halt_offset}"
+        )
+    if state.rsp != 64:
+        failures.append(f"fixture final RSP {state.rsp}, expected 64")
+    if final_reg1 != FIXTURE_FINAL_REG1:
+        failures.append(
+            f"fixture final r1 {final_reg1}, expected {FIXTURE_FINAL_REG1}"
+        )
+    if (final_state_cell, final_head_cell, final_halt_cell) != (2, 166, 0):
+        failures.append(
+            "fixture final control cells = "
+            f"({final_state_cell}, {final_head_cell}, {final_halt_cell}), expected (2, 166, 0)"
+        )
+    if bytes(output) != FIXTURE_PASS_OUTPUT:
+        failures.append(
+            f"fixture output {bytes(output)!r}, expected {FIXTURE_PASS_OUTPUT!r}"
+        )
+    if failures:
+        raise ValueError("; ".join(failures))
+
+    return {
+        "decoded_code_words": len(program),
+        "final_control_cells": {
+            "head": final_head_cell,
+            "halt": final_halt_cell,
+            "state": final_state_cell,
+        },
+        "final_guest_pc": FIXTURE_FINAL_GUEST_PC,
+        "final_reg1": final_reg1,
+        "final_rip_byte_offset": state.rip,
+        "final_rsp": state.rsp,
+        "guest_block_steps": guest_steps,
+        "halted": True,
+        "memory_image_words": FIXTURE_TOTAL_WORDS,
+        "output_ascii": bytes(output).decode("ascii"),
+        "output_hex": bytes(output).hex(),
+        "raw_x86_instruction_steps": x86_steps,
+        "raw_x86_program_bytes": len(code),
+        "result": "pass",
+        "source_image": "formal/utm/data/mth_minsky_test.le64.bin",
+    }
+
+
 def coq_instr_text(ins: tuple, labels: dict[str, int]) -> str | None:
     kind = ins[0]
     if kind == "label":
@@ -759,7 +1076,9 @@ def generate_coq(vectors: list[tuple[VectorSpec, dict]]) -> str:
     return "\n".join(line for line in lines if line is not None)
 
 
-def build_audit(vectors: list[tuple[VectorSpec, dict]]) -> dict:
+def build_audit(
+    vectors: list[tuple[VectorSpec, dict]], fixture_scale: dict
+) -> dict:
     equal_vectors: list[str] = []
     raw_match_vectors: list[str] = []
     raw_nonmatch_vectors: list[str] = []
@@ -814,6 +1133,7 @@ def build_audit(vectors: list[tuple[VectorSpec, dict]]) -> dict:
         "halted_pc_convention": "halted snapshot reports the HLT byte offset",
         "stack_model": "reference byte stack compared with the independent low-memory stack at RSP=64, return-slot address 56",
         "condition_code_scope": "all eight X64CC values exercised; CF/ZF subset directly and o/no by fixed sequences",
+        "fixture_scale_validation": fixture_scale,
     }
 
 def main() -> int:
@@ -839,9 +1159,12 @@ def main() -> int:
     missing = sorted(REQUIRED_COQ_CONSTRUCTORS - seen_constructors)
     if missing:
         raise ValueError(f"vector suite does not cover constructors: {missing}")
+    fixture_scale = run_fixture_scale_validation()
 
     coq_text = generate_coq(vectors)
-    audit_text = json.dumps(build_audit(vectors), indent=2, sort_keys=True) + "\n"
+    audit_text = json.dumps(
+        build_audit(vectors, fixture_scale), indent=2, sort_keys=True
+    ) + "\n"
 
     if write:
         COQ_OUT.write_text(coq_text, encoding="utf-8")
@@ -869,9 +1192,15 @@ def main() -> int:
         for failure in failures:
             print("FAIL", failure)
         return 1
+    fs = fixture_scale
     print(f"ok   independent x86-64 oracle executed {len(vectors)} vectors")
     print(f"ok   project reference-ISA Coq vector file matches oracle ({len(vectors)} lemmas)")
     print("ok   audit metadata records conformant raw x86-64 control encoding")
+    print(
+        "ok   independent x86-64 oracle executed full fixture "
+        f"({fs['raw_x86_program_bytes']} bytes, {fs['guest_block_steps']} blocks, "
+        f"{fs['raw_x86_instruction_steps']} raw x86 steps)"
+    )
     return 0
 
 
