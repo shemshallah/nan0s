@@ -2877,14 +2877,17 @@ frame; the canonical VM/address halting form is already unconditional.
   62,692 x86 instructions across exactly the 21,025 guest blocks, halts
   at byte offset 467 (guest pc 28), ends with RSP=64, guest `r1=4357`,
   control cells `(state, head, halt) = (2, 166, 0)`, and emits the
-  22-byte PASS string `MTH MINSKY NATIVE PASS`.  These fixture-scale
-  results are recorded under `fixture_scale_validation` in the audit
-  metadata and checked by the gate.
+  22-byte PASS string `MTH MINSKY NATIVE PASS`.  The exact relocated
+  byte stream has 64-bit polynomial checksum
+  `0x437F97D6A6588409` (`acc = (acc*131 + byte) mod 2^64`).  These
+  fixture-scale results are recorded under `fixture_scale_validation`
+  in the audit metadata and checked by the gate.
   `MinskyNaN16LiteralExternalFixtureAnchors.v` proves the corresponding
   Coq-side numeric anchors in `fixture_external_audit_anchors`:
   4366 literal words, 99 guest instruction words, 1647 encoded x86-64
-  bytes, HALT block byte offset 467, 22 output characters, and the
-  final halted PC/output/register/control-cell values.
+  bytes, HALT block byte offset 467, the relocated fixture byte-stream
+  checksum `0x437F97D6A6588409`, 22 output characters, and the final
+  halted PC/output/register/control-cell values.
   `MinskyNaN16LiteralX86RefIsaDynamic.v` composes the LP-initialized
   reference agreement with `x64_ip_dynamic_run_eq_driver`:
   `x64_ref_hwr_dynamic_agreement` relates the dynamic byte-IP loop,

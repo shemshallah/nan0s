@@ -41,6 +41,8 @@
     "output_hex": "4d5448204d494e534b59204e41544956452050415353",
     "raw_x86_instruction_steps": 62692,
     "raw_x86_program_bytes": 1647,
+    "raw_x86_program_checksum": "0x437f97d6a6588409",
+    "raw_x86_program_checksum_scheme": "poly64_131: acc = (acc*131 + byte) mod 2^64, starting from 0",
     "result": "pass",
     "source_image": "formal/utm/data/mth_minsky_test.le64.bin"
   },

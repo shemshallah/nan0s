@@ -654,6 +654,13 @@ def fixture_guest_to_x86(program: list[tuple]) -> list[tuple]:
     return flat
 
 
+def x86_byte_checksum(code: bytes) -> int:
+    acc = 0
+    for byte in code:
+        acc = (acc * 131 + byte) & MASK64
+    return acc
+
+
 def run_fixture_scale_validation() -> dict:
     raw = FIXTURE_WORDS_BIN.read_bytes()
     if len(raw) != FIXTURE_TOTAL_WORDS * 8:
@@ -747,6 +754,8 @@ def run_fixture_scale_validation() -> dict:
         "output_hex": bytes(output).hex(),
         "raw_x86_instruction_steps": x86_steps,
         "raw_x86_program_bytes": len(code),
+        "raw_x86_program_checksum": f"0x{x86_byte_checksum(code):016x}",
+        "raw_x86_program_checksum_scheme": "poly64_131: acc = (acc*131 + byte) mod 2^64, starting from 0",
         "result": "pass",
         "source_image": "formal/utm/data/mth_minsky_test.le64.bin",
     }

@@ -2744,6 +2744,10 @@ def main() -> int:
             and fixture_scale_audit.get("memory_image_words") == 4366
             and fixture_scale_audit.get("decoded_code_words") == 99
             and fixture_scale_audit.get("raw_x86_program_bytes") == 1647
+            and fixture_scale_audit.get("raw_x86_program_checksum")
+            == "0x437f97d6a6588409"
+            and "poly64_131"
+            in fixture_scale_audit.get("raw_x86_program_checksum_scheme", "")
             and fixture_scale_audit.get("guest_block_steps") == 21025
             and fixture_scale_audit.get("raw_x86_instruction_steps") == 62692
             and fixture_scale_audit.get("halted") is True
@@ -2829,6 +2833,9 @@ def main() -> int:
                 "Theorem fixture_external_audit_anchors",
                 "List.length fixture_x64 = 1647%nat",
                 "x64_block_offset fixture_prog_full 28 = 467",
+                "external_anchor_fixture_x64_checksum",
+                "0x437F97D6A6588409%N",
+                "x64_reloc_program_bytes fixture_prog_full",
                 "List.length (lp_out_chars pass_string) = 22%nat",
             )
         ),
