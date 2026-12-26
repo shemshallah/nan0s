@@ -1453,6 +1453,10 @@
 .equ W_FP_CALLSYM    0xF0A36  ; indirect-call callee symbol across args
 .equ W_FP_OBJ_CONST  0xF0A37  ; function-pointer declarator object const flag
 .equ W_MS_MCONST     0xF0A38  ; matched data-member declared const flag
+.equ W_FP_DECMASK    0xF0A39  ; function-pointer declarator per-layer cv mask
+.equ W_FP_DECBIT     0xF0A3A  ; function-pointer declarator next layer bit
+.equ W_FP_TCMASK     0xF0A3B  ; abstract function-pointer per-layer cv mask
+.equ W_FP_TCBIT      0xF0A3C  ; abstract function-pointer next layer bit
 .equ W_CT_CONST      0xF0F5B  ; cast type-id trailing const flag
 .equ W_MP_OBJCONST   0xF0F5C  ; member-pointer operator receiver const flag
 .equ W_FS_A          0xF0F5D  ; function signature compare A
@@ -37958,6 +37962,47 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; p_fp_ptr_quals: current token follows a pointer star in a function-pointer
+; declarator; consumes optional const/volatile/restrict qualifiers and
+; returns r1=1 when const was present, else 0.
+p_fp_ptr_quals:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r1,0
+ST r1,r14,0
+ADD r14,r14,r13
+pfpq_l:
+MOVI r1,#KW_CONST
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfpq_vol
+ADDI r3,r14,-1
+MOVI r2,1
+ST r2,r3,0
+CALL @p_adv
+JMP @pfpq_l
+pfpq_vol:
+MOVI r1,#KW_VOLATILE
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfpq_res
+CALL @p_adv
+JMP @pfpq_l
+pfpq_res:
+MOVI r1,#KW_RESTRICT
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfpq_done
+CALL @p_adv
+JMP @pfpq_l
+pfpq_done:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r14,r14,-1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_funcptr_param_list: current token '('; parses a parameter type list,
 ; appending parameter type ids contiguously to the W_FPTYPEP arena and
 ; returning r1=count.  Supports nested function-pointer parameter types.
@@ -38071,6 +38116,9 @@ ST r1,r14,0
 ADD r14,r14,r13
 ST r1,r14,0
 ADD r14,r14,r13
+ST r0,r0,#W_FP_TCMASK
+MOVI r1,1
+ST r1,r0,#W_FP_TCBIT
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
@@ -38101,48 +38149,49 @@ CALL @p_expect_p
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
-JMP @pfat_stars
+JMP @pfat_first_star
 pfat_plain:
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
+pfat_first_star:
 MOVI r1,1
 ADDI r5,r14,-4
 ST r1,r5,0
+CALL @p_fp_ptr_quals
+CMP r1,r0
+JMP[EQ] @pfat_fs_nobit
+LD r2,r0,#W_FP_TCMASK
+LD r3,r0,#W_FP_TCBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_TCMASK
+pfat_fs_nobit:
+LD r2,r0,#W_FP_TCBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_TCBIT
 pfat_stars:
 MOVI r1,#P_STAR
 CALL @p_at_p
 CMP r1,r0
-JMP[EQ] @pfat_after_stars
+JMP[EQ] @pfat_chk_land
 CALL @p_adv
 ADDI r5,r14,-4
 LD r1,r5,0
 ADDI r1,r1,1
 ADDI r5,r14,-4
 ST r1,r5,0
+CALL @p_fp_ptr_quals
+CMP r1,r0
+JMP[EQ] @pfat_star_nobit
+LD r2,r0,#W_FP_TCMASK
+LD r3,r0,#W_FP_TCBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_TCMASK
+pfat_star_nobit:
+LD r2,r0,#W_FP_TCBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_TCBIT
 JMP @pfat_stars
-pfat_after_stars:
-pfat_q:
-MOVI r1,#KW_CONST
-CALL @p_at_k
-CMP r1,r0
-JMP[EQ] @pfat_q_vol
-CALL @p_adv
-JMP @pfat_q
-pfat_q_vol:
-MOVI r1,#KW_VOLATILE
-CALL @p_at_k
-CMP r1,r0
-JMP[EQ] @pfat_q_restrict
-CALL @p_adv
-JMP @pfat_q
-pfat_q_restrict:
-MOVI r1,#KW_RESTRICT
-CALL @p_at_k
-CMP r1,r0
-JMP[EQ] @pfat_chk_land
-CALL @p_adv
-JMP @pfat_q
 pfat_chk_land:
 MOVI r1,#P_LAND
 CALL @p_at_p
@@ -38172,7 +38221,20 @@ pfat_no_name:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+LD r1,r0,#W_FP_TCMASK
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FP_TCBIT
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_funcptr_param_list
+ADDI r3,r14,-2
+LD r2,r3,0
+ST r2,r0,#W_FP_TCMASK
+ADDI r3,r14,-1
+LD r2,r3,0
+ST r2,r0,#W_FP_TCBIT
+ADDI r14,r14,-2
 ADDI r5,r14,-2
 ST r1,r5,0
 ADDI r5,r14,-6
@@ -38221,17 +38283,32 @@ ST r1,r0,#W_FP_TMP
 JMP @pfat_wrap
 pfat_plain_base:
 LD r1,r0,#W_FP_TMP
+CALL @ty_ptr
 ST r1,r0,#W_FP_TMP
 pfat_wrap:
 ADDI r5,r14,-4
 LD r2,r5,0
-CMP r2,r0
-JMP[EQ] @pfat_wrap_done
+MOVI r3,1
+CMP r2,r3
+JMP[LE] @pfat_wrap_done
 ADDI r2,r2,-1
 ADDI r5,r14,-4
 ST r2,r5,0
+LD r1,r0,#W_FP_TCMASK
+MOVI r2,1
+BOOL.8 r1,r1,r2
+LD r3,r0,#W_FP_TCMASK
+SHR r3,r3,1
+ST r3,r0,#W_FP_TCMASK
+CMP r1,r0
+JMP[NE] @pfat_wrap_const
 LD r1,r0,#W_FP_TMP
 CALL @ty_ptr
+JMP @pfat_wrap_store
+pfat_wrap_const:
+LD r1,r0,#W_FP_TMP
+CALL @ty_ptr_const
+pfat_wrap_store:
 ST r1,r0,#W_FP_TMP
 JMP @pfat_wrap
 pfat_wrap_done:
@@ -38292,6 +38369,9 @@ ST r0,r0,#W_MF_CLS
 ST r0,r0,#W_FP_STARS
 ST r0,r0,#W_FP_REF
 ST r0,r0,#W_FP_OBJ_CONST
+ST r0,r0,#W_FP_DECMASK
+MOVI r1,1
+ST r1,r0,#W_FP_DECBIT
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
@@ -38321,46 +38401,48 @@ CALL @p_expect_p
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
-JMP @pfpd_stars
+JMP @pfpd_first_star
 pfpd_plain_ptr:
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
+pfpd_first_star:
 MOVI r1,1
 ST r1,r0,#W_FP_STARS
+CALL @p_fp_ptr_quals
+ST r1,r0,#W_FP_OBJ_CONST
+CMP r1,r0
+JMP[EQ] @pfpd_fs_nobit
+LD r2,r0,#W_FP_DECMASK
+LD r3,r0,#W_FP_DECBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_DECMASK
+pfpd_fs_nobit:
+LD r2,r0,#W_FP_DECBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_DECBIT
 pfpd_stars:
 MOVI r1,#P_STAR
 CALL @p_at_p
 CMP r1,r0
-JMP[EQ] @pfpd_q
+JMP[EQ] @pfpd_chk_ref
 CALL @p_adv
 LD r1,r0,#W_FP_STARS
 ADDI r1,r1,1
 ST r1,r0,#W_FP_STARS
-JMP @pfpd_stars
-pfpd_q:
-MOVI r1,#KW_CONST
-CALL @p_at_k
-CMP r1,r0
-JMP[EQ] @pfpd_q_vol
-MOVI r1,1
+CALL @p_fp_ptr_quals
 ST r1,r0,#W_FP_OBJ_CONST
-CALL @p_adv
-JMP @pfpd_q
-pfpd_q_vol:
-MOVI r1,#KW_VOLATILE
-CALL @p_at_k
 CMP r1,r0
-JMP[EQ] @pfpd_q_restrict
-CALL @p_adv
-JMP @pfpd_q
-pfpd_q_restrict:
-MOVI r1,#KW_RESTRICT
-CALL @p_at_k
-CMP r1,r0
-JMP[EQ] @pfpd_chk_ref
-CALL @p_adv
-JMP @pfpd_q
+JMP[EQ] @pfpd_star_nobit
+LD r2,r0,#W_FP_DECMASK
+LD r3,r0,#W_FP_DECBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_DECMASK
+pfpd_star_nobit:
+LD r2,r0,#W_FP_DECBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_DECBIT
+JMP @pfpd_stars
 pfpd_chk_ref:
 MOVI r1,#P_LAND
 CALL @p_at_p
@@ -38456,15 +38538,30 @@ ST r1,r0,#W_FPTR_TYPE
 JMP @pfpd_wrap
 pfpd_make_ptr:
 LD r1,r0,#W_TY_TMP
+CALL @ty_ptr
 ST r1,r0,#W_FPTR_TYPE
 pfpd_wrap:
 LD r2,r0,#W_FP_STARS
-CMP r2,r0
-JMP[EQ] @pfpd_wrap_done
+MOVI r3,1
+CMP r2,r3
+JMP[LE] @pfpd_wrap_done
 ADDI r2,r2,-1
 ST r2,r0,#W_FP_STARS
+LD r1,r0,#W_FP_DECMASK
+MOVI r2,1
+BOOL.8 r1,r1,r2
+LD r3,r0,#W_FP_DECMASK
+SHR r3,r3,1
+ST r3,r0,#W_FP_DECMASK
+CMP r1,r0
+JMP[NE] @pfpd_wrap_const
 LD r1,r0,#W_FPTR_TYPE
 CALL @ty_ptr
+JMP @pfpd_wrap_store
+pfpd_wrap_const:
+LD r1,r0,#W_FPTR_TYPE
+CALL @ty_ptr_const
+pfpd_wrap_store:
 ST r1,r0,#W_FPTR_TYPE
 JMP @pfpd_wrap
 pfpd_wrap_done:

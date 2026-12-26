@@ -1905,9 +1905,9 @@ order for the rest of the P1 C++17 track.
   pointers, assignment through a const reference to a pointer, const pointer-
   to-const reassignment and writing through a const inner pointer layer.
   Limits: top-level const data members in structs/classes landed in the next
-  slice; const pointer typedef aliases and inner pointer-layer cv qualifiers
-  in function-pointer declarators (`int (*const *pp)(int)`) remain outside
-  this slice; variadic/noexcept distinction remains.
+  slice; inner pointer-layer cv qualifiers in function-pointer declarators
+  landed in a later slice; const pointer typedef aliases remain outside this
+  slice; variadic/noexcept distinction remains.
 
 - **Const-qualified data members and member-access constness**
   (`tools/ncc_cpp_memberconst_gate.sh`): `pss_mem_name` and `pss_static_go`
@@ -1926,9 +1926,35 @@ order for the rest of the P1 C++17 track.
   pointer member reads, clang++/g++ parity and native x86-64.  Negatives cover
   `!C000B` assignment to const scalar/pointer members via dot/arrow, inherited
   const pointer member, non-const method writing a const member and const
-  method writing a non-const member.  Limits: const pointer typedef aliases
-  and inner pointer-layer cv qualifiers in function-pointer declarators
-  (`int (*const *pp)(int)`) remain; variadic/noexcept distinction remains.
+  method writing a non-const member.  Limits: inner pointer-layer cv
+  qualifiers in function-pointer declarators landed in the next slice; const
+  pointer typedef aliases remain; variadic/noexcept distinction remains.
+
+- **Inner pointer-layer cv qualifiers in function-pointer declarators**
+  (`tools/ncc_cpp_fpcv_gate.sh`): `p_fp_ptr_quals` consumes optional
+  `const`/`volatile`/`restrict` qualifiers after each pointer star and reports
+  whether const appeared.  `p_funcptr_decl` records per-layer const bits in
+  `W_FP_DECMASK`/`W_FP_DECBIT` (`0xF0A39`/`0xF0A3A`), keeps the total pointer
+  layer count in `W_FP_STARS`, wraps the base function/member-function-pointer
+  layer then builds each outer pointer layer with `ty_ptr_const` when the
+  previous inner pointer layer is const (otherwise `ty_ptr`), and keeps only
+  the outermost layer's qualifier in `W_FP_OBJ_CONST` for top-level symbol
+  const marking.  `p_funcptr_type` performs the same per-layer build with
+  `W_FP_TCMASK`/`W_FP_TCBIT` (`0xF0A3B`/`0xF0A3C`), saving/restoring both
+  globals around recursive `p_funcptr_param_list` calls so nested parameter
+  declarators do not clobber outer cv layers.  Inner const pointer layers
+  integrate with existing pointer-const conversion checking, so mutating
+  `*pp`, dropping inner constness or reassigning a top-level const double
+  pointer reports `!C000B`, while `(**pp)` calls and mutations through a
+  non-const inner pointer remain valid.  Positive coverage includes
+  pointer-to-const-pointer function pointer reads/calls, top-level const
+  double pointers, multi-layer const, typedef/cast/parameter forms,
+  non-const inner pointer retargeting with updated call results, clang++/g++
+  parity and native x86-64.  Negatives cover `!C000B` mutation of inner const
+  pointers, top-level const double pointer, deeper inner const, typedef inner
+  const, implicit inner-const drop and parameter inner-const mutation.
+  Limits: typedef aliases whose alias itself carries top-level const and
+  variadic/noexcept distinction remain.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

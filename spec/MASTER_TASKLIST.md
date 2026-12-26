@@ -3199,9 +3199,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parameter pointers, assignment through a const reference to a pointer,
       const pointer-to-const reassignment and writing through a const inner
       pointer layer; limits: struct/class const data members landed in a
-      later slice; const pointer typedef aliases and inner cv layers in
-      function-pointer declarators remain; variadic/noexcept remain; gated by
-      `ncc_cpp_ptrconstobj_gate` (native x86-64 positive + 6 negatives).
+      later slice; inner cv layers in function-pointer declarators landed in
+      a later slice; const pointer typedef aliases remain; variadic/noexcept
+      remain; gated by `ncc_cpp_ptrconstobj_gate` (native x86-64 positive +
+      6 negatives).
 - [x] C++ const-qualified data members and member-access constness:
       `pss_mem_name`/`pss_static_go` mark member symbols const from W_TCONST
       after `p_ptr_suffix`; `member_search` records matched member constness
@@ -3217,9 +3218,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parity and native x86-64; 6 negatives cover !C000B dot/arrow const
       member assignment, inherited const pointer assignment, nonconst method
       writing const member and const method writing nonconst member; limits:
-      const pointer typedef aliases and inner cv function-pointer declarator
-      layers remain; variadic/noexcept remain; gated by
+      inner cv function-pointer declarator layers landed in a later slice;
+      const pointer typedef aliases remain; variadic/noexcept remain; gated by
       `ncc_cpp_memberconst_gate` (native x86-64 positive + 6 negatives).
+- [x] C++ inner pointer-layer cv qualifiers in function-pointer
+      declarators: `p_fp_ptr_quals` parses optional const/volatile/restrict
+      after each star; `p_funcptr_decl` records per-layer bits in
+      `W_FP_DECMASK`/`W_FP_DECBIT` (0xF0A39/3A), builds base function/member
+      pointer then outer layers with `ty_ptr_const` based on inner layer
+      constness, and keeps only outermost qualifier in `W_FP_OBJ_CONST`;
+      `p_funcptr_type` mirrors via `W_FP_TCMASK`/`W_FP_TCBIT` (0xF0A3B/3C)
+      saving/restoring around recursive param-list parsing; inner const layers
+      integrate with pointer-const checks so mutating *pp/inner-const
+      drop/top const double pointer reassignment report !C000B while calls
+      and nonconst inner retargeting work; positive covers pointer-to-const-
+      pointer reads/calls, top const double pointers, multi-layer const,
+      typedef/cast/parameter forms, nonconst inner updates with call results,
+      host clang++/g++ parity and native x86-64; 6 negatives cover !C000B
+      *pp mutation, top const double pointer, deeper inner const, typedef
+      inner const, implicit inner-const drop and parameter inner-const
+      mutation; limits: typedef aliases carrying top-level const themselves
+      and variadic/noexcept remain; gated by `ncc_cpp_fpcv_gate` (native
+      x86-64 positive + 6 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
