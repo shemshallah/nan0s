@@ -2758,6 +2758,12 @@ def main() -> int:
             and "poly64_131"
             in fixture_scale_audit.get("raw_x86_program_checksum_scheme", "")
             and fixture_scale_audit.get("guest_block_steps") == 21025
+            and fixture_scale_audit.get("guest_instruction_kinds_total") == 15
+            and fixture_scale_audit.get("guest_instruction_kinds_covered")
+            == [
+                "ADD", "BOOL", "CALL", "CMP", "HALT", "JMP", "LD",
+                "MOVI", "PUTC", "RET", "RETP", "SHL", "SHR", "ST", "SUB",
+            ]
             and fixture_scale_audit.get("raw_x86_instruction_steps") == 62692
             and fixture_scale_audit.get("halted") is True
             and fixture_scale_audit.get("final_rip_byte_offset") == 467

@@ -683,6 +683,9 @@ def run_fixture_scale_validation() -> dict:
         for pc, ins in enumerate(program)
         if ins[0] == "PUTC"
     }
+    block_kind_at = {
+        block_offsets[pc]: ins[0] for pc, ins in enumerate(program)
+    }
 
     machine = IndependentX86Subset(code)
     machine.state.mem = {}
@@ -694,10 +697,12 @@ def run_fixture_scale_validation() -> dict:
     output = bytearray()
     guest_steps = 0
     x86_steps = 0
+    executed_kinds: set[str] = set()
     while not machine.state.halted and x86_steps < 200000:
         at = machine.state.rip
         if at in block_starts:
             guest_steps += 1
+            executed_kinds.add(block_kind_at[at])
         machine.step()
         x86_steps += 1
         if at in putc_starts:
@@ -715,6 +720,15 @@ def run_fixture_scale_validation() -> dict:
     if guest_steps != FIXTURE_GUEST_STEPS:
         failures.append(
             f"fixture guest block count {guest_steps}, expected {FIXTURE_GUEST_STEPS}"
+        )
+    expected_kinds = {
+        "MOVI", "CMP", "JMP", "SHL", "SHR", "ADD", "SUB", "LD", "ST",
+        "BOOL", "PUTC", "CALL", "RET", "RETP", "HALT",
+    }
+    if executed_kinds != expected_kinds:
+        failures.append(
+            f"fixture executed guest opcode kinds {sorted(executed_kinds)}, "
+            f"expected {sorted(expected_kinds)}"
         )
     if state.rip != final_halt_offset:
         failures.append(
@@ -750,6 +764,8 @@ def run_fixture_scale_validation() -> dict:
         "final_rip_byte_offset": state.rip,
         "final_rsp": state.rsp,
         "guest_block_steps": guest_steps,
+        "guest_instruction_kinds_covered": sorted(executed_kinds),
+        "guest_instruction_kinds_total": len(executed_kinds),
         "halted": True,
         "memory_image_words": FIXTURE_TOTAL_WORDS,
         "output_ascii": bytes(output).decode("ascii"),

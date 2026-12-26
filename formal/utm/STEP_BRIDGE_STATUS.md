@@ -2906,8 +2906,9 @@ frame; the canonical VM/address halting form is already unconditional.
   independent emulator also decodes all 99 guest words from the pinned
   little-endian fixture image, assembles the 1647-byte relocated x86-64
   program, initializes the 4366-word guest memory image, and executes
-  the raw software end to end without Coq normalization: it runs
-  62,692 x86 instructions across exactly the 21,025 guest blocks, halts
+  the raw software end to end without Coq normalization: the executed
+  path covers all 15 guest `InstrP` opcode kinds, runs 62,692 x86
+  instructions across exactly the 21,025 guest blocks, halts
   at byte offset 467 (guest pc 28), ends with RSP=64, guest `r1=4357`,
   control cells `(state, head, halt) = (2, 166, 0)`, and emits the
   22-byte PASS string `MTH MINSKY NATIVE PASS`.  The exact relocated
