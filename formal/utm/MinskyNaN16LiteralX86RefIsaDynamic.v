@@ -139,7 +139,7 @@ Proof.
   destruct fixture_ref_hwr_final_properties as
     (Hrel & Hrip & HrefHalt & _HhwHalt & _HhwIp & _Hout).
   destruct fixture_dynamic_hwr_agreement as
-    (HfullEq & _HrelHwr & _HdynIp & _HhwIp & HdynHalt & _HhwHalt &
+    (HfullEq & _HrelHwr & _HdynIp & _HhwIp2 & HdynHalt & _HhwHalt2 &
      HdynPc & HdynOut & _HhwrOut & _HrepDyn).
   destruct fixture_hwr_run_final as
     (_ & HfullDriver & _ & _ & _ & _ & _).
