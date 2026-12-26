@@ -188,6 +188,7 @@ Proof.
     (x64_ref_hwr_run_loop_init_agreement tn rows c Kw m k
       HSm Hsafe Hextra Hcheck Hshadow) as Hag.
   destruct Hag as [Hrel [Hfull [Hrip [Hrhalt HoutAg]]]].
+  unfold L0 in *.
   split; [exact Hrel|].
   split; [exact Hfull|].
   split.
