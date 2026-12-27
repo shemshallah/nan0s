@@ -61,7 +61,7 @@ Qed.
 
 Definition x64_fixture_writes_reg0 (ins : InstrP) : bool :=
   match ins with
-  | pLD d _ _ | pST d _ _ | pMOVI d _ | pSHL d _ _ | pSHR d _ _ =>
+  | pLD d _ _ | pMOVI d _ | pSHL d _ _ | pSHR d _ _ =>
       Nat.eqb d 0
   | pADD d _ _ | pSUB d _ _ | pBOOL _ d _ _ => Nat.eqb d 0
   | _ => false
