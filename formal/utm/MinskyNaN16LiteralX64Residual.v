@@ -187,7 +187,7 @@ Lemma N_to_nat_lt_two32_of_N :
 Proof.
   intros x H.
   rewrite x64_lim32_eq.
-  change (N.to_nat x < N.to_nat (2 ^ 32)%N).
+  rewrite <- N_to_nat_two32.
   apply N_lt_to_nat_lt. exact H.
 Qed.
 
