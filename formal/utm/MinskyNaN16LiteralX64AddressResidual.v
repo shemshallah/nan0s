@@ -457,11 +457,10 @@ Proof.
     destruct (x64_fixture_writes_reg7 ins) eqn:Hw7.
     + destruct (fixture_in_r7_write_cases ins HinIns Hw7)
         as [Hins | Hins].
-      * subst ins.
-        Show.
+      * rewrite Hins in Hside.
+        rewrite Hins.
         unfold LPInstrSideN in Hside.
         cbn beta iota zeta in Hside.
-        Show.
         destruct Hside as [_ [_ [_ [Himm Hov]]]].
         cbn [lp_execN lp_reg].
         rewrite (lget_regN_lset_word_eq (lp_reg L) 7
@@ -473,7 +472,8 @@ Proof.
           (Hregs 8 ltac:(lia)) Hov).
         rewrite Nat.shiftl_mul_pow2.
         apply nat_mul8_mod8.
-      * subst ins.
+      * rewrite Hins in Hside, HnthNth.
+        rewrite Hins.
         unfold LPInstrSideN in Hside.
         cbn beta iota zeta in Hside.
         destruct Hside as [_ [_ [_ [_ Hsum]]]].
