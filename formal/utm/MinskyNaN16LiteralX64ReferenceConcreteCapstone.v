@@ -41,9 +41,79 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralUnifiedP1R
   MinskyLeftInfinite MinskyWideSource MinskyBookRawBuffer
   MinskyLeftInfiniteEncode
-  MinskyLeftInfiniteSentinel MinskyLeftInfiniteClockRun.
+  MinskyLeftInfiniteSentinel MinskyLeftInfiniteClockRun
+  MinskyAddressRefinement.
 
 Open Scope nat_scope.
+
+(** ** Reverse projection and unconditional concrete equivalences *)
+
+Theorem X64ReferenceHaltedRunN_source_halt :
+  forall (p : nat) (rows : list WideSourceRow) (c : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c) = p ->
+    left_infinite_ok c ->
+    X64ReferenceHaltedRunN p rows c ->
+    left_infinite_eventually_halts rows c.
+Proof.
+  intros p rows c Hwf Hne Hlen Hok [Hbinary _].
+  destruct (X64BinaryHaltRunN_addr p rows c Hbinary)
+    as [Kw [m [HmKw Haddr]]].
+  assert (HcfgRun : c_halted (run m
+      (lic_native_init rows c Kw)) = true).
+  { destruct (every_zipper_run_has_address_refinement m
+      (lic_native_init rows c Kw) 0) as [_ [Hh _]].
+    rewrite Hh. exact Haddr. }
+  apply (proj2 (lic_lifted_halting_equivalence p rows c
+    Hwf Hne Hlen Hok)).
+  exists Kw, m. split; [exact HmKw|].
+  unfold lic_native_init in HcfgRun. exact HcfgRun.
+Qed.
+
+Theorem X64ReferenceHaltedRunN_iff_of_witness :
+  forall (p : nat) (rows : list WideSourceRow) (c : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c) = p ->
+    left_infinite_ok c ->
+    X64ReferenceHaltedRunN p rows c ->
+    (left_infinite_eventually_halts rows c <->
+     X64ReferenceHaltedRunN p rows c).
+Proof.
+  intros p rows c Hwf Hne Hlen Hok Hwit.
+  split; [intro; exact Hwit|].
+  exact (X64ReferenceHaltedRunN_source_halt p rows c
+    Hwf Hne Hlen Hok).
+Qed.
+
+Theorem p1_x64_reference_halt_iff :
+  left_infinite_eventually_halts [p1_row] p1_start <->
+  X64ReferenceHaltedRunN 1 [p1_row] p1_start.
+Proof.
+  exact (X64ReferenceHaltedRunN_iff_of_witness 1 [p1_row] p1_start
+    p1_rows_wellformed p1_rows_nonempty p1_state_length
+    p1_left_infinite_ok p1_x64_reference_halted_run).
+Qed.
+
+Theorem p1f_r1_x64_reference_halt_iff :
+  left_infinite_eventually_halts p1r_rows (p1f_shift_start 1) <->
+  X64ReferenceHaltedRunN 1 p1r_rows (p1f_shift_start 1).
+Proof.
+  exact (X64ReferenceHaltedRunN_iff_of_witness 1 p1r_rows
+    (p1f_shift_start 1) p1r_rows_wellformed p1r_rows_nonempty
+    (p1f_shift_state_length 1) (p1f_shift_left_infinite_ok 1)
+    p1f_r1_x64_reference_halted_run).
+Qed.
+
+Theorem p1l_x64_reference_halt_iff :
+  left_infinite_eventually_halts p1l_rows p1l_start <->
+  X64ReferenceHaltedRunN 1 p1l_rows p1l_start.
+Proof.
+  exact (X64ReferenceHaltedRunN_iff_of_witness 1 p1l_rows p1l_start
+    p1l_rows_wellformed p1l_rows_nonempty (p1l_R_state_length 0)
+    (p1l_R_left_infinite_ok 0) p1l_x64_reference_halted_run).
+Qed.
 
 Theorem concrete_reference_augmented_capstone :
   left_infinite_eventually_halts [p1_row] p1_start /\
@@ -61,4 +131,9 @@ Proof.
             p1l_x64_reference_halted_run))))).
 Qed.
 
+Print Assumptions X64ReferenceHaltedRunN_source_halt.
+Print Assumptions X64ReferenceHaltedRunN_iff_of_witness.
+Print Assumptions p1_x64_reference_halt_iff.
+Print Assumptions p1f_r1_x64_reference_halt_iff.
+Print Assumptions p1l_x64_reference_halt_iff.
 Print Assumptions concrete_reference_augmented_capstone.
