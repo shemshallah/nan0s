@@ -66,23 +66,23 @@ Proof.
   - (* pJMP *)
     split; [exact I|].
     destruct p; cbn in *; try exact I.
-    + rewrite <- (ci_zk tn L stack zk ck s Hinv),
-        <- (ci_ck tn L stack zk ck s Hinv).
+    + rewrite (ci_zk tn L stack zk ck s Hinv),
+        (ci_ck tn L stack zk ck s Hinv).
       exact Hsh.
-    + rewrite <- (ci_zk tn L stack zk ck s Hinv),
-        <- (ci_ck tn L stack zk ck s Hinv).
+    + rewrite (ci_zk tn L stack zk ck s Hinv),
+        (ci_ck tn L stack zk ck s Hinv).
       exact Hsh.
-    + rewrite <- (ci_zk tn L stack zk ck s Hinv),
-        <- (ci_ck tn L stack zk ck s Hinv).
+    + rewrite (ci_zk tn L stack zk ck s Hinv),
+        (ci_ck tn L stack zk ck s Hinv).
       exact Hsh.
-    + rewrite <- (ci_zk tn L stack zk ck s Hinv),
-        <- (ci_ck tn L stack zk ck s Hinv).
+    + rewrite (ci_zk tn L stack zk ck s Hinv),
+        (ci_ck tn L stack zk ck s Hinv).
       exact Hsh.
-    + rewrite <- (ci_zk tn L stack zk ck s Hinv),
-        <- (ci_ck tn L stack zk ck s Hinv).
+    + rewrite (ci_zk tn L stack zk ck s Hinv),
+        (ci_ck tn L stack zk ck s Hinv).
       exact Hsh.
-    + rewrite <- (ci_zk tn L stack zk ck s Hinv),
-        <- (ci_ck tn L stack zk ck s Hinv).
+    + rewrite (ci_zk tn L stack zk ck s Hinv),
+        (ci_ck tn L stack zk ck s Hinv).
       exact Hsh.
   - (* pCALL *)
     split; [exact I|].
@@ -96,8 +96,8 @@ Proof.
     + destruct (x86_pred_holds p (x64_lp_zf L) (x64_lp_cf L));
         [|exact I].
       exact (stack_ok_of_abs tn L stack zk ck s Hinv Hhwr).
-    + rewrite <- (ci_zk tn L stack zk ck s Hinv),
-        <- (ci_ck tn L stack zk ck s Hinv).
+    + rewrite (ci_zk tn L stack zk ck s Hinv),
+        (ci_ck tn L stack zk ck s Hinv).
       exact Hsh.
 Qed.
 
