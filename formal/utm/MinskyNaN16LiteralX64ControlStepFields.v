@@ -98,7 +98,7 @@ Proof.
   assert (Hcells := special_cells_step_shape tn L ins
     (ci_ready tn L stack zk ck s Hinv) Hside HshStore
     (ci_r0 tn L stack zk ck s Hinv) Hno29 H58hi).
-  repeat split.
+  refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _))))))).
   - apply LPReadyN_lp_execN; [exact Hside|exact (ci_ready tn L stack zk ck s Hinv)].
   - apply lp_execN_k_lt4. exact (ci_klt tn L stack zk ck s Hinv).
   - rewrite lp_execN_reg0_preserved; [exact (ci_r0 tn L stack zk ck s Hinv)|exact HnoWrite0].
