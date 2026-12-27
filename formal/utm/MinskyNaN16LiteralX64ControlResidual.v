@@ -200,10 +200,11 @@ Lemma x64_lp_flags_not_both_of_k :
     negb (andb (x64_lp_zf L) (x64_lp_cf L)) = true.
 Proof.
   intros L Hlt Hne.
+  unfold x64_lp_zf, x64_lp_cf.
   destruct (lp_k L) as [|[|[|[|k]]]] eqn:Ek.
-  - rewrite Ek. cbn [x64_lp_zf x64_lp_cf]. reflexivity.
-  - rewrite Ek. cbn [x64_lp_zf x64_lp_cf]. reflexivity.
-  - rewrite Ek. cbn [x64_lp_zf x64_lp_cf]. reflexivity.
+  - reflexivity.
+  - reflexivity.
+  - reflexivity.
   - exfalso. apply Hne. exact Ek.
   - lia.
 Qed.
