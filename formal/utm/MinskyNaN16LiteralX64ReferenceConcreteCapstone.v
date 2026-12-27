@@ -40,6 +40,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralUnifiedP1FFam MinskyNaN16LiteralUnifiedP1L
   MinskyNaN16LiteralUnifiedP1R
   MinskyLeftInfinite MinskyWideSource MinskyBookRawBuffer
+  MinskyLeftInfiniteEncode
   MinskyLeftInfiniteSentinel MinskyLeftInfiniteClockRun.
 
 Open Scope nat_scope.
