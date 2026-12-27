@@ -63,10 +63,13 @@ Lemma nth_error_lt_length :
   forall (A : Type) (l : list A) (i : nat) (x : A),
     nth_error l i = Some x -> i < List.length l.
 Proof.
-  intros A l. induction l as [|a rest IH]; intros [|i] x H;
-    cbn [nth_error] in H; try discriminate.
-  - lia.
-  - apply IH in H. cbn [List.length]. lia.
+  intros A l. induction l as [|a rest IH]; intros i x H.
+  - destruct i; cbn [nth_error] in H; discriminate.
+  - destruct i as [|i].
+    + cbn [nth_error] in H. inversion H; subst.
+      cbn [List.length]. lia.
+    + cbn [nth_error] in H.
+      apply IH in H. cbn [List.length]. lia.
 Qed.
 
 Lemma nth_error_fixture_lt99 :
