@@ -565,6 +565,17 @@ Proof.
   rewrite Hh. reflexivity.
 Qed.
 
+Lemma x64_run_extra_residual_halted :
+  forall tn fuel L,
+    lp_halted L = true ->
+    x64_run_extra_residual tn fuel L.
+Proof.
+  intros tn fuel L Hh.
+  destruct fuel as [|f]; cbn [x64_run_extra_residual].
+  - exact I.
+  - rewrite Hh. exact I.
+Qed.
+
 Theorem x64_run_extra_residual_of_invariants :
   forall tn fuel L stack zk ck s,
     CtrlInv tn L stack zk ck s ->
@@ -588,8 +599,8 @@ Proof.
         as [HhaltNext | [s' [Hin HinvNext]]].
       * cbn [x64_run_extra_residual]. rewrite Eh, Hdec.
         split; [exact HstepRes|].
-        change (x64_run_extra_residual tn f (lp_execN tn L ins)).
-        cbn [x64_run_extra_residual]. rewrite HhaltNext. exact I.
+        exact (x64_run_extra_residual_halted tn f
+          (lp_execN tn L ins) HhaltNext).
       * pose proof (ci_pc tn (lp_execN tn L ins)
           (x64_hwr_lp_next_stack L ins stack)
           (fst (x64_ref_next_known ins (zk, ck)))
