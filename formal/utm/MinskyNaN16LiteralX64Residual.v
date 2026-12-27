@@ -81,8 +81,9 @@ Proof.
   pose proof (forallb_forall_in InstrP
     (fun i => negb (x64_fixture_writes_reg0 i))
     fixture_prog_full fixture_prog_full_no_write_reg0 ins Hin) as H.
+  change (negb (x64_fixture_writes_reg0 ins) = true) in H.
   destruct (x64_fixture_writes_reg0 ins) eqn:E.
-  - cbn [negb] in H. discriminate H.
+  - cbn in H. discriminate H.
   - reflexivity.
 Qed.
 
