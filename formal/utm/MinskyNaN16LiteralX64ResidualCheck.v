@@ -23,6 +23,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86RefIsaData MinskyNaN16LiteralX86RefIsa
   MinskyNaN16LiteralX86RefIsaShadow
   MinskyNaN16LiteralX64BinaryHalt MinskyNaN16LiteralX64Initial
+  MinskyNaN16LiteralX64Universality
   MinskyNaN16LiteralX64FullReferenceCheck
   MinskyNaN16LiteralX86RefIsaFullCheckFixture
   MinskyNaN16LiteralX86RefIsaEmbeddedInitial
