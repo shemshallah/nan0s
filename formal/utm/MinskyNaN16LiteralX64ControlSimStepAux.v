@@ -381,6 +381,7 @@ Proof.
       * apply andb_true_iff in H103. destruct H103 as [Himm Hpc].
         apply Nat.eqb_eq in Hpc.
         apply Nat.eqb_eq in Himm. subst imm.
+        exfalso.
         assert (Hneq : Nat.eqb (lp_pc L) 29 <> true).
         { intro H. rewrite H in Hne29. discriminate Hne29. }
         apply Hneq. exact Hpc.
