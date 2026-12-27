@@ -38,6 +38,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64ReferenceConcreteLeft
   MinskyNaN16LiteralUnifiedP1 MinskyNaN16LiteralUnifiedP1F
   MinskyNaN16LiteralUnifiedP1FFam MinskyNaN16LiteralUnifiedP1L
+  MinskyNaN16LiteralUnifiedP1R
   MinskyLeftInfinite MinskyWideSource MinskyBookRawBuffer
   MinskyLeftInfiniteSentinel MinskyLeftInfiniteClockRun.
 
