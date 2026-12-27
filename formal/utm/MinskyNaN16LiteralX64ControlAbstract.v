@@ -91,7 +91,10 @@ Proof.
   intros s t H.
   destruct s as [p1 st1 r1 z1 c1 h1].
   destruct t as [p2 st2 r2 z2 c2 h2].
-  cbn [ctrl_eqb] in H.
+  unfold ctrl_eqb in H.
+  change (Nat.eqb p1 p2 && list_nat_eqb st1 st2 &&
+    Nat.eqb r1 r2 && bool_eqb z1 z2 && bool_eqb c1 c2 &&
+    bool_eqb h1 h2 = true) in H.
   apply andb_true_iff in H. destruct H as [H5 Hr3].
   apply andb_true_iff in H5. destruct H5 as [H4 Hck].
   apply andb_true_iff in H4. destruct H4 as [H3 Hzk].
