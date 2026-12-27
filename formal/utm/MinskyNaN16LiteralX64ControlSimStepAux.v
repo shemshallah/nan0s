@@ -264,6 +264,8 @@ Proof.
         rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _)
           by (rewrite Hlen; lia).
         rewrite Hr0. cbn [N.to_nat].
+        change (4096 <= N.to_nat
+          (word_payload (mem_getN tn (lp_mem L) 99))).
         rewrite Hmem99, Nat2N.id. unfold tape_lo. lia.
       * intros H; discriminate H.
     + apply Nat.eqb_neq in Ed.
