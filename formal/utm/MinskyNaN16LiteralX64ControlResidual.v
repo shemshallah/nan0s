@@ -91,10 +91,10 @@ Proof.
   intros ins rest.
   unfold x64_program_bytes.
   rewrite x64_program_flat_bytes.
-  change (concat (x64_block_bytes ins :: map x64_block_bytes rest) =
+  change (List.concat (x64_block_bytes ins :: map x64_block_bytes rest) =
     x64_block_bytes ins ++
       x64_encode_program (x64_program rest)).
-  cbn [concat].
+  cbn [List.concat].
   rewrite <- x64_program_flat_bytes.
   reflexivity.
 Qed.
