@@ -112,6 +112,7 @@ COQ_X64_CONTROL_SHAPE = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlShape.v"
 COQ_X64_CONTROL_SIM_AUX = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlSimAux.v"
 COQ_X64_CONTROL_RESIDUAL_SOUND = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlResidualSound.v"
 COQ_X64_CONTROL_SIM_STEP_AUX = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlSimStepAux.v"
+COQ_X64_CONTROL_STEP_FIELDS = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlStepFields.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3236,6 +3237,15 @@ def main() -> int:
                 "Lemma special_cells_step_shape",
             )
         ),
+    )
+    try:
+        x64_control_step_fields_text = COQ_X64_CONTROL_STEP_FIELDS.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 control step-fields file present", False, str(exc))
+        x64_control_step_fields_text = ""
+    checker.check(
+        "Coq x64 control step-fields declarations",
+        "Lemma ctrl_step_state_fields" in x64_control_step_fields_text,
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()

@@ -2958,6 +2958,11 @@ frame; the canonical VM/address halting form is already unconditional.
   follows instruction-based `r3_after`) and `special_cells_step_shape`
   (stores preserve special cells 99 and 103), from the static
   instruction-shape audit and special cell-99/103 invariants.
+  `MinskyNaN16LiteralX64ControlStepFields.v` packages all non-control
+  state-field updates of one fixture step in `ctrl_step_state_fields`:
+  LP readiness, `lp_k < 4`, register zero, special cells 99/103, link
+  register 15 and the register-3 class.  Only the pc/stack/knownness
+  abstract transition remains for the one-step simulation theorem.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
