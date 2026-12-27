@@ -3497,12 +3497,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       ambiguous inherited nested types, !C0048 missing nested type/
       out-of-line nested class/static member, !C001E/!C0006 leaked
       unqualified nested names and !C0017 nested tag/non-class alias
-      conflict; limits: class-scoped enums, qualified elaborated-type-
-      specifiers, using-declarations/directives/namespaces, alias templates,
-      local classes and nesting beyond eight active defer frames remain
-      unsupported (out-of-line nested ctor/dtor/conversion-operator
-      definitions landed in the next item); gated by `ncc_cpp_nestedtype_gate`
-      (native x86-64 positive + 12 negatives).
+      conflict; limits: qualified elaborated-type-specifiers,
+      using-declarations/directives/namespaces, alias templates, local
+      classes and nesting beyond eight active defer frames remain unsupported
+      (out-of-line nested ctor/dtor/conversion-operator definitions and
+      class-scoped enums landed in later items); gated by
+      `ncc_cpp_nestedtype_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ out-of-line nested constructors, destructors and conversion
       operators: class_tag_match_rhs takes (class type, token word address)
       and matches global/lexical SK_TYPE tags plus nested-class SK_MEMBER
@@ -3522,11 +3522,45 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       !C0017 wrong dtor tag name, !C001E unqualified nested ctor definition
       and !C0029 ctor argument-count mismatch; limits: out-of-line definitions
       whose class prefix itself names a private/protected nested type remain
-      access-checked from namespace context, class-scoped enums, qualified
-      elaborated-type-specifiers, using-declarations/directives/namespaces,
-      alias templates, local classes and nesting beyond eight active defer
-      frames remain unsupported; gated by `ncc_cpp_nestool_gate` (native
-      x86-64 positive + 9 negatives).
+      access-checked from namespace context, qualified elaborated-type-
+      specifiers, using-declarations/directives/namespaces, alias templates,
+      local classes and nesting beyond eight active defer frames remain
+      unsupported (class-scoped enums landed in the next item); gated by
+      `ncc_cpp_nestool_gate` (native x86-64 positive + 9 negatives).
+- [x] C++ class-scoped unscoped enumerations: p_enum_spec detects direct
+      class member context (W_CLS_MEMB + W_STRUCTID), registers enum tags as
+      class-scoped SK_MEMBER type aliases (SY_USED_CTYPE, SY_NP owner,
+      SY_CLS access, T_INT size 4, reusing direct existing alias) and creates
+      fresh class-owned SK_ENUM enumerators (SY_NP owner, SY_CLS access,
+      SY_AUX value, T_INT size 4); anonymous enums register constants only;
+      pss_mem_go skips the member semicolon via W_STRUCT_DECL; sym_find_tok
+      skips class-owned SK_ENUM (SY_NP != 0) for lexical/global lookup;
+      cenum_find_direct/cenum_search_rec/class_enum_lookup/
+      class_enum_lookup_chain mirror class type lookup over bases and
+      enclosing TY_COUNT links with !C005B ambiguity and !C0058 effective
+      access/friend/nested/derived checks through ctype_access_check;
+      pp_ident_var resolves locals then class/enclosing enum constants before
+      namespace enums/class members, pp_qualified resolves
+      Class[::Nested]::Enumerator before static method/data and emits an
+      immediate int rvalue, p_cunary falls back to unqualified class enum
+      constants and new p_cenum_qualified_const resolves qualified chains in
+      integral constant expressions (array bounds, switch cases, global array
+      bounds); new scratch W_CES_COUNT/W_CES_SYM live in the kdata window
+      (0xF0931/0xF0932); positive covers named/anonymous class enums, enum
+      tags as member/param/return types, dependent enum values, member/global
+      array bounds, static_assert, derived/protected/private/friend access,
+      three-level nested qualification, switch cases, member default
+      initializers, class constants shadowing globals, global enum
+      regression, host clang++/g++ parity and native x86-64; 12 negatives
+      cover !C0058 private/protected constants/types outside/derived/private-
+      inherited, !C005B ambiguous inherited constants/types, !C0048 missing
+      constants/types, !C0006 leaked unqualified constant and !C0016
+      assignment to enumerator; limits: scoped enum class/enum struct,
+      underlying-type/forward `: type`, enum-name qualification
+      (Outer::E::A / EnumName::A), distinct enum type identity (modeled int),
+      local block enum definitions and unqualified class enum names in
+      out-of-line static data initializers remain unsupported; gated by
+      `ncc_cpp_clsenum_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

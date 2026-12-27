@@ -2288,11 +2288,11 @@ order for the rest of the P1 C++17 track.
   inherited nested types, `!C0048` missing nested type/out-of-line nested
   class/static member, `!C001E`/`!C0006` leaked unqualified nested type names
   and `!C0017` nested tag conflicting with a non-class alias.  Limits:
-  class-scoped enums, qualified elaborated-type-specifiers, using-
-  declarations/directives/namespaces, alias templates, local classes and
-  class nesting beyond eight active defer frames remain unsupported;
-  out-of-line nested constructor/destructor/conversion-operator definitions
-  landed in the next nested-class slice.
+  qualified elaborated-type-specifiers, using-declarations/directives/
+  namespaces, alias templates, local classes and class nesting beyond eight
+  active defer frames remain unsupported; out-of-line nested constructor/
+  destructor/conversion-operator definitions and class-scoped enums landed
+  in later slices.
 
 - **Out-of-line nested constructors, destructors and conversion operators**
   (`tools/ncc_cpp_nestool_gate.sh`): `class_tag_match_rhs` now takes
@@ -2321,9 +2321,50 @@ order for the rest of the P1 C++17 track.
   constructor definition and `!C0029` constructor argument-count mismatch.
   Limits: out-of-line definitions whose qualified class prefix itself names a
   private/protected nested type remain access-checked from namespace context;
-  class-scoped enums, qualified elaborated-type-specifiers, using-
-  declarations/directives/namespaces, alias templates, local classes and
-  class nesting beyond eight active defer frames remain unsupported.
+  qualified elaborated-type-specifiers, using-declarations/directives/
+  namespaces, alias templates, local classes and class nesting beyond eight
+  active defer frames remain unsupported; class-scoped enums landed in the
+  next class-enum slice.
+
+- **Class-scoped unscoped enumerations** (`tools/ncc_cpp_clsenum_gate.sh`):
+  `p_enum_spec` detects direct class member context (`W_CLS_MEMB` and
+  `W_STRUCTID`), registers an enum tag as a class-scoped `SK_MEMBER` type
+  alias (`SY_USED_CTYPE`, owner `SY_NP`, access `SY_CLS`, `T_INT` type and
+  size 4, reusing an existing direct class alias) and creates fresh
+  class-owned `SK_ENUM` enumerator symbols (`SY_NP` owner, `SY_CLS` access,
+  `SY_AUX` value, `T_INT` type and size 4); anonymous enums register
+  enumerators only, and `pss_mem_go` skips the member semicolon when
+  `W_STRUCT_DECL` marks a type-only enum declaration.  `sym_find_tok`
+  excludes class-owned `SK_ENUM` symbols (`SY_NP != 0`) from lexical/global
+  enum lookup so constants do not leak.  `cenum_find_direct`,
+  `cenum_search_rec`, `class_enum_lookup` and `class_enum_lookup_chain`
+  mirror the class type alias lookup over the base graph (direct hides base,
+  ambiguity `!C005B`, effective access/friend/nested/derived checks through
+  `ctype_access_check`) and walk enclosing classes via `TY_COUNT`.
+  `pp_ident_var` in class context resolves locals first, then class/enclosing
+  enum constants before namespace/global enums/class members, and
+  `pp_qualified` resolves `Class[::Nested]::Enumerator` before static
+  method/data lookup and emits an immediate int rvalue.  `p_cunary` resolves
+  unqualified class enum constants in integral constant expressions and
+  `p_cenum_qualified_const` parses qualified `Class[::Nested]::Enumerator`
+  chains for array bounds, switch cases and global array bounds.  Positive
+  coverage includes named/anonymous class enums, enum tags as member/
+  parameter/return types, dependent enumerator values, member array bounds,
+  `static_assert`, derived/protected/private/friend access, three-level
+  nested qualification, qualified switch cases, global arrays bounded by
+  class enum constants, class member default initializers, class constants
+  shadowing global enum constants, global enum regression, clang++/g++
+  parity and native x86-64.  Negatives cover `!C0058` private/protected class
+  enum constants/types outside/derived/private-inherited, `!C005B` ambiguous
+  inherited class enum constants/types, `!C0048` missing class enum
+  constants/types, `!C0006` leaked unqualified class enum constant and
+  `!C0016` assignment to an enumerator.  Limits: scoped enums (`enum class`/
+  `enum struct`), enum underlying-type/forward declarations with `: type`,
+  qualification by the enum name (`Outer::E::A` or `EnumName::A`), distinct
+  enum type identity (enum types remain modeled as `int`), local enum
+  definitions in function blocks and unqualified class enum names in
+  out-of-line static data member initializers (use `Class::Name`) remain
+  unsupported.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

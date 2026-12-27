@@ -1827,6 +1827,8 @@
 .equ W_CLS_RET      0xF092E  ; current class type id preserved across pss_d
 .equ W_DEFER_BASEP  0xF092F  ; base address of current class's deferred-method buffer
 .equ W_DEFER_STK    0xF0930  ; active class deferred-buffer frame count
+.equ W_CES_COUNT    0xF0931  ; class-scoped enumerator recursive search count
+.equ W_CES_SYM      0xF0932  ; class-scoped enumerator matched symbol
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -9268,6 +9270,224 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; cenum_find_direct: r1=class type -> newest class-owned SK_ENUM constant
+; directly owned by that class matching the current token, or -1.
+cenum_find_direct:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r14,0
+ADD r14,r14,r13
+cefd_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMPS r1,r0
+JMP[LT] @cefd_none
+SHL r2,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r2,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_ENUM
+CMP r4,r5
+JMP[NE] @cefd_next
+ADDI r2,r14,-2
+LD r4,r2,0
+LD r5,r3,#SY_NP
+CMP r5,r4
+JMP[NE] @cefd_next
+LD r5,r0,#W_TKA+2
+LD r4,r3,#SY_HASH
+CMP r4,r5
+JMP[NE] @cefd_next
+LD r5,r0,#W_TKA+3
+LD r4,r3,#SY_LEN
+CMP r4,r5
+JMP[NE] @cefd_next
+ADD r1,r3,r0
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+3
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @cefd_next
+ADDI r3,r14,-1
+LD r1,r3,0
+JMP @cefd_d
+cefd_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r1,r1,r13
+ST r1,r3,0
+JMP @cefd_l
+cefd_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+cefd_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; cenum_search_rec: r1=class type.  Recursively searches direct class-owned
+; enumerators over the base graph; direct enumerators hide base enumerators.
+; Accumulates matches in W_CES_COUNT and keeps the first in W_CES_SYM.
+cenum_search_rec:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @cenum_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cesr_bases
+LD r2,r0,#W_CES_COUNT
+CMP r2,r0
+JMP[NE] @cesr_inc
+ST r1,r0,#W_CES_SYM
+cesr_inc:
+ADD r2,r2,r13
+ST r2,r0,#W_CES_COUNT
+JMP @cesr_d
+cesr_bases:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @base_count
+ADDI r3,r14,-2
+ST r1,r3,0
+cesr_base_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CMP r1,r2
+JMP[GE] @cesr_d
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @base_rec
+CMP r1,r0
+JMP[EQ] @cesr_d
+LD r1,r1,0
+CALL @cenum_search_rec
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @cesr_base_l
+cesr_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_enum_lookup: r1=class type -> r1=class-scoped enumerator symbol or
+; -1 when missing; ambiguity reports !C005B, access reports !C0058.
+class_enum_lookup:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @celk_kind_ok
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @celk_kind_ok
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+JMP @celk_d
+celk_kind_ok:
+ST r0,r0,#W_CES_COUNT
+ST r0,r0,#W_CES_SYM
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @cenum_search_rec
+LD r1,r0,#W_CES_COUNT
+CMP r1,r0
+JMP[NE] @celk_have
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+JMP @celk_d
+celk_have:
+MOVI r2,1
+CMP r1,r2
+JMP[LE] @celk_one
+MOVI r1,91
+CALL @p_err
+celk_one:
+LD r1,r0,#W_CES_SYM
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ctype_access_check
+LD r1,r0,#W_CES_SYM
+celk_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_enum_lookup_chain: r1=starting class type -> r1=class-scoped
+; enumerator symbol in that class or an enclosing class, or -1.
+class_enum_lookup_chain:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+celc_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @celc_none
+CALL @class_enum_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @celc_d
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @celc_parent
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @celc_none
+celc_parent:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @celc_l
+celc_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+celc_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; tokptr_is_str: r1=token word address, r2=NUL-terminated string word
 ; address -> r1=1 when the token spelling matches the string.  Leaf helper.
 tokptr_is_str:
@@ -10337,17 +10557,69 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; p_enum_spec
+; p_enum_spec: unscoped enum specifier.  In a direct class member context
+; the enum tag is registered as a class-scoped type alias and enumerators as
+; fresh class-owned SK_ENUM constants (SY_NP=owner, SY_CLS=access); otherwise
+; lexical/global enum constants keep their existing representation.
 p_enum_spec:
 ST r15,r14,0
+ADD r14,r14,r13
+; owner slot = W_STRUCTID when parsing a direct class member declaration
+LD r1,r0,#W_CLS_MEMB
+CMP r1,r0
+JMP[EQ] @pes_owner0
+LD r1,r0,#W_STRUCTID
+CMP r1,r0
+JMP[NE] @pes_owner_set
+pes_owner0:
+MOVI r1,0
+pes_owner_set:
+ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pes_body
+; optional enum tag name: register a class-scoped type alias in class context
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pes_tag_adv
+; reuse an existing direct class member type alias of the same name
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ctype_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pes_tag_adv
+MOVI r1,#SK_MEMBER
+CALL @sym_new_cur
+CALL @sym_entry
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
+ADDI r3,r14,-1
+LD r2,r3,0
+ST r2,r1,#SY_NP
+MOVI r2,#T_INT
+ST r2,r1,#SY_TYPE
+MOVI r2,4
+ST r2,r1,#SY_SIZE
+LA r2,0x00400000
+ST r2,r1,#SY_USED
+pes_tag_adv:
 CALL @p_adv
 pes_body:
+; a class-keyed enum declaration with no declarator is type-only (skip ';')
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pes_body_chk
+MOVI r1,1
+ST r1,r0,#W_STRUCT_DECL
+pes_body_chk:
 MOVI r1,#P_LBRACE
 CALL @p_at_p
 CMP r1,r0
@@ -10367,8 +10639,17 @@ JMP[NE] @pes_rbrace
 MOVI r1,63
 CALL @p_err
 pes_name:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pes_sym_global
+MOVI r1,#SK_ENUM
+CALL @sym_new_cur
+JMP @pes_sym_have
+pes_sym_global:
 MOVI r1,#SK_ENUM
 CALL @sym_get_cur
+pes_sym_have:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
@@ -10398,6 +10679,18 @@ MOVI r2,#T_INT
 ST r2,r1,#SY_TYPE
 MOVI r2,4
 ST r2,r1,#SY_SIZE
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @pes_set_global
+ST r2,r1,#SY_NP
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
+JMP @pes_set_done
+pes_set_global:
+ST r0,r1,#SY_NP
+ST r0,r1,#SY_CLS
+pes_set_done:
 MOVI r1,#P_COMMA
 CALL @p_take_p
 CMP r1,r0
@@ -10408,6 +10701,7 @@ MOVI r2,64
 CALL @p_expect_p
 pes_done:
 MOVI r1,#T_INT
+SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -12349,11 +12643,19 @@ CMP r4,r5
 JMP[EQ] @sft_owner
 MOVI r5,6
 CMP r4,r5
-JMP[NE] @sft_hash
+JMP[NE] @sft_chk_enum
 sft_owner:
 LD r4,r3,#SY_NP
 LD r5,r0,#W_FUNCSYM
 CMP r4,r5
+JMP[NE] @sft_next
+sft_chk_enum:
+MOVI r5,#SK_ENUM
+CMP r4,r5
+JMP[NE] @sft_hash
+; class-scoped enumerators (SY_NP=owner class) are found through class lookup
+LD r4,r3,#SY_NP
+CMP r4,r0
 JMP[NE] @sft_next
 sft_hash:
 LD r5,r0,#W_TKPTR
@@ -16538,6 +16840,87 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; p_cenum_qualified_const: current token is IDENT followed by '::'; parse a
+; qualified Class[::Nested]::Enumerator constant expression, consume all
+; tokens and return its value in r1.  Diagnostics follow class enum lookup.
+p_cenum_qualified_const:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+CALL @qual_first_sym_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cenc_bad
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ADDI r3,r14,-1
+ST r2,r3,0
+CALL @p_adv
+cenc_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cenc_bad
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @cenc_bad
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @cenc_bad
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cenc_final
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @cenc_final
+; intermediate nested class type qualifier
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cenc_bad
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ADDI r3,r14,-1
+ST r2,r3,0
+CALL @p_adv
+JMP @cenc_l
+cenc_final:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_enum_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cenc_bad
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_TMP
+CALL @p_adv
+LD r1,r0,#W_TMP
+JMP @cenc_d
+cenc_bad:
+MOVI r1,31
+CALL @p_err
+cenc_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 p_cunary:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -16574,6 +16957,36 @@ CMP r1,r2
 JMP[NE] @pcu_bad
 MOVI r1,#SK_ENUM
 CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pcu_try_cenum
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_TMP
+CALL @p_adv
+LD r1,r0,#W_TMP
+JMP @pcu_d
+pcu_try_cenum:
+; qualified enum constant inside a constant expression (Class[::Nested]::Name)
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcu_try_unqual_cenum
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pcu_try_unqual_cenum
+CALL @p_cenum_qualified_const
+JMP @pcu_d
+pcu_try_unqual_cenum:
+; class-scoped enumerator constant in an integral constant expression
+CALL @ctx_class_get
+CMP r1,r0
+JMP[EQ] @pcu_bad
+CALL @class_enum_lookup_chain
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -18102,6 +18515,26 @@ MOVI r2,#P_COLONCOLON
 CMP r1,r2
 JMP[EQ] @pp_qualified
 pp_ident_var:
+; in class context, local names shadow class enums, and class enums shadow
+; namespace/global enum constants
+CALL @ctx_class_get
+CMP r1,r0
+JMP[EQ] @pp_ident_enum_lex
+MOVI r1,#SK_LOCAL
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pp_var_ok
+CALL @ctx_class_get
+CALL @class_enum_lookup_chain
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pp_cenum_found
+pp_ident_enum_lex:
 MOVI r1,#SK_ENUM
 CALL @sym_find_cur
 MOVI r2,0xFFFF
@@ -18128,6 +18561,17 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[NE] @pp_var_ok
+; class-scoped enumerator constant (current/enclosing class chain)
+CALL @ctx_class_get
+CMP r1,r0
+JMP[EQ] @pp_var_no_cenum
+CALL @class_enum_lookup_chain
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pp_cenum_found
+pp_var_no_cenum:
 ; class scope: bare class member (C++ method bodies), x means this->x
 LD r1,r0,#W_CURTHIS
 CMP r1,r0
@@ -18135,6 +18579,18 @@ JMP[EQ] @pp_var_noclass
 CALL @pp_bare_member
 CMP r1,r0
 JMP[NE] @pp_done
+JMP @pp_var_noclass
+pp_cenum_found:
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+ADD r2,r2,r0
+LA r1,#I_PUSH
+CALL @ir_emit
+MOVI r1,#T_INT
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+CALL @p_adv
+JMP @pp_done
 pp_var_noclass:
 ; file scope variables
 MOVI r1,#SK_GLOBAL
@@ -18312,6 +18768,25 @@ ppq_ct_bad:
 MOVI r1,8
 CALL @p_err
 ppq_not_ctype:
+; class-scoped enumerator constant Class::Name
+LD r1,r0,#W_STAT_CLS
+CALL @class_enum_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @ppq_not_enum
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+ADD r2,r2,r0
+LA r1,#I_PUSH
+CALL @ir_emit
+MOVI r1,#T_INT
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+CALL @p_adv
+JMP @pp_done
+ppq_not_enum:
 CALL @p_peek
 LD r1,r0,#W_TKB
 MOVI r2,#K_PUNCT
