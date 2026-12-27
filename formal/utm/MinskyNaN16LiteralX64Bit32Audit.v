@@ -104,7 +104,7 @@ Proof.
     split. { exact HmKw. }
     split. { lia. }
     split. { lia. }
-    unfold tape_lo in Hsum; lia.
+    unfold tape_lo in *; lia.
   - exists 264.
     split. { lia. }
     split. { exact HmKw. }
