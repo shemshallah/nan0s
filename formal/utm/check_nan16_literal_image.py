@@ -101,6 +101,8 @@ COQ_X64_REFERENCE_CONCRETE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64Re
 COQ_X64_REFERENCE_CONCRETE_WIDE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteWide.v"
 COQ_X64_REFERENCE_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceWindow.v"
 COQ_X64_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Residual.v"
+COQ_X64_CONTROL_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlResidual.v"
+COQ_X64_SHADOW_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64ShadowResidual.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3049,6 +3051,42 @@ def main() -> int:
                 "Lemma x64_step_extra_of_fixture_shape",
                 "Theorem x64_run_extra_of_residual",
                 "Theorem x64_run_extra_of_residual_embedded",
+            )
+        ),
+    )
+    try:
+        x64_control_residual_text = COQ_X64_CONTROL_RESIDUAL.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 control residual checker file present", False, str(exc))
+        x64_control_residual_text = ""
+    checker.check(
+        "Coq x64 control residual checker declarations",
+        all(
+            marker in x64_control_residual_text
+            for marker in (
+                "Definition x64_hwr_lp_stack_residual",
+                "Lemma x64_hwr_lp_ins_bool_of_fixture",
+                "Definition x64_hwr_lp_ok_check_residual",
+                "Theorem x64_hwr_lp_ok_check_of_residual",
+                "Theorem x64_hwr_lp_ok_check_embedded_of_residual",
+            )
+        ),
+    )
+    try:
+        x64_shadow_residual_text = COQ_X64_SHADOW_RESIDUAL.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 shadow residual checker file present", False, str(exc))
+        x64_shadow_residual_text = ""
+    checker.check(
+        "Coq x64 shadow residual checker declarations",
+        all(
+            marker in x64_shadow_residual_text
+            for marker in (
+                "Definition x64_ref_lp_shadow_residual",
+                "Lemma x64_ref_lp_shadow_ins_bool_of_fixture",
+                "Definition x64_ref_lp_shadow_check_residual",
+                "Theorem x64_ref_lp_shadow_check_of_residual",
+                "Theorem x64_ref_lp_shadow_check_embedded_of_residual",
             )
         ),
     )

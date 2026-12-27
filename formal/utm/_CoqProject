@@ -303,3 +303,5 @@ MinskyNaN16LiteralX64ReferenceConcreteCapstone.v
 MinskyNaN16LiteralX64ReferenceConcreteWide.v
 MinskyNaN16LiteralX64ReferenceWindow.v
 MinskyNaN16LiteralX64Residual.v
+MinskyNaN16LiteralX64ControlResidual.v
+MinskyNaN16LiteralX64ShadowResidual.v
