@@ -1809,17 +1809,27 @@
 .equ W_TF_ODID      0xF0FFF  ; saved W_DI_ADDR across temp implicit dtors
 ; class-scoped typedefs (SK_MEMBER entries marked in SY_USED, owner in SY_NP)
 .equ SY_USED_CTYPE  0x00400000 ; SK_MEMBER symbol is a class-scoped typedef
-.equ W_CTX_CLS      0xF1000  ; current class context for class-scoped types
-.equ W_CTX_OLD      0xF1001  ; saved W_CURTHIS across friend check
-.equ W_CTX_TMP      0xF1002  ; class scope probe scratch result
-.equ W_CTS_COUNT    0xF1003  ; class typedef recursive search match count
-.equ W_CTS_SYM      0xF1004  ; class typedef recursive search matched symbol
-.equ W_CTD_CONST    0xF1005  ; saved base const for class typedef declarators
-.equ W_CTQ_TY       0xF1006  ; qualifier class type during class-scoped lookup
-.equ W_CTQ_SYM      0xF1007  ; qualified typedef symbol scratch
-.equ W_CTQ_CLS      0xF1008  ; class context across out-of-line convop type
-.equ W_CTQ_OLDTHIS  0xF1009  ; saved W_CURTHIS across out-of-line convop type
-.equ W_BASETY_TMP   0xF100A  ; base-specifier alias type preserved across p_adv
+.equ SY_USED_CLSTAG 0x00800000 ; class-scoped typedef symbol names a nested class tag
+.equ W_CTX_CLS      0xF0920  ; current class context for class-scoped types
+.equ W_CTX_OLD      0xF0921  ; saved W_CURTHIS across friend check
+.equ W_CTX_TMP      0xF0922  ; class scope probe scratch result
+.equ W_CTS_COUNT    0xF0923  ; class typedef recursive search match count
+.equ W_CTS_SYM      0xF0924  ; class typedef recursive search matched symbol
+.equ W_CTD_CONST    0xF0925  ; saved base const for class typedef declarators
+.equ W_CTQ_TY       0xF0926  ; qualifier class type during class-scoped lookup
+.equ W_CTQ_SYM      0xF0927  ; qualified typedef symbol scratch
+.equ W_CTQ_CLS      0xF0928  ; class context across out-of-line convop type
+.equ W_CTQ_OLDTHIS  0xF0929  ; saved W_CURTHIS across out-of-line convop type
+.equ W_BASETY_TMP   0xF092A  ; base-specifier alias type preserved across p_adv
+.equ W_CLS_MEMB     0xF092B  ; 1 while parsing a class member-specification
+.equ W_CLS_PARENT   0xF092C  ; enclosing class type id during p_struct_spec
+.equ W_STRUCT_DECL  0xF092D  ; current type spec declared a nested class tag
+.equ W_CLS_RET      0xF092E  ; current class type id preserved across pss_d
+.equ W_DEFER_BASEP  0xF092F  ; base address of current class's deferred-method buffer
+.equ W_DEFER_STK    0xF0930  ; active class deferred-buffer frame count
+.equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
+.equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
+.equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
 .equ NCC_FRIENDS    2090000  ; 256 friend records x 4 words
 .equ NCC_FRIENDMAX  256
 .equ NCC_FRDEF      2046000  ; 16 deferred inline friend definitions x 160 words
@@ -2867,6 +2877,14 @@ ADD r1,r1,r2
 ST r1,r0,#W_MEMTOP
 ST r0,r0,#W_SSDEPTH
 ST r0,r0,#W_SDOWN
+ST r0,r0,#W_CLS_MEMB
+ST r0,r0,#W_CLS_PARENT
+ST r0,r0,#W_STRUCT_DECL
+ST r0,r0,#W_CLS_RET
+LA r1,#NCC_DEFER
+ST r1,r0,#W_DEFER_BASEP
+ST r0,r0,#W_DEFER_N
+ST r0,r0,#W_DEFER_STK
 MOVI r1,16
 ST r1,r0,#W_LOCALB
 ST r1,r0,#W_FRAMEB
@@ -5120,7 +5138,7 @@ JMP[GE] @vfin_d
 SHL r2,r1,7
 SHL r3,r1,5
 ADD r2,r2,r3
-LA r3,#NCC_DEFER
+LD r3,r0,#W_DEFER_BASEP
 ADD r2,r3,r2
 ST r2,r0,#W_VFIN_REC
 LD r3,r2,152
@@ -5270,7 +5288,7 @@ JMP[GE] @vfin_rec_done
 SHL r2,r1,7
 SHL r3,r1,5
 ADD r2,r2,r3
-LA r3,#NCC_DEFER
+LD r3,r0,#W_DEFER_BASEP
 ADD r2,r3,r2
 ST r2,r0,#W_VFIN_REC
 LD r3,r2,152
@@ -8455,6 +8473,7 @@ CALL @p_tok_is_type
 CMP r1,r0
 JMP[NE] @pit_yes
 ; unqualified class-scoped typedef in a class body or method body
+; (including enclosing-class scope for nested classes)
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -8462,7 +8481,7 @@ JMP[NE] @pit_no
 CALL @ctx_class_get
 CMP r1,r0
 JMP[EQ] @pit_no
-CALL @class_type_find_raw
+CALL @class_type_find_raw_chain
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -8669,6 +8688,140 @@ CMP r1,r0
 JMP[NE] @ctxcg_d
 LD r1,r0,#W_STRUCTID
 ctxcg_d:
+RET
+
+; class_is_enclosed_by: r1=inner class type, r2=outer class type -> r1=1
+; when outer is an enclosing class of inner (walk TY_COUNT links).  Equal
+; types are not treated as enclosed; callers test equality separately.
+class_is_enclosed_by:
+cieb_l:
+CMP r1,r0
+JMP[EQ] @cieb_no
+SHL r3,r1,3
+LA r4,#NCC_TYPEB
+ADD r3,r3,r4
+LD r1,r3,#TY_COUNT
+CMP r1,r0
+JMP[EQ] @cieb_no
+CMP r1,r2
+JMP[EQ] @cieb_yes
+JMP @cieb_l
+cieb_no:
+MOVI r1,0
+RET
+cieb_yes:
+MOVI r1,1
+RET
+
+; class_current_tag_match: current token IDENT -> r1=1 when it names the
+; current class tag: a global/lexical SK_TYPE for top-level classes, or the
+; enclosing class's class-scoped tag alias for nested classes.
+class_current_tag_match:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_STRUCTID
+CMP r1,r0
+JMP[EQ] @cctm_no
+LD r1,r0,#W_STRUCTID
+CALL @ty_addr
+LD r1,r1,#TY_COUNT
+CMP r1,r0
+JMP[NE] @cctm_nested
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cctm_no
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+LD r2,r0,#W_STRUCTID
+CMP r1,r2
+JMP[NE] @cctm_no
+MOVI r1,1
+JMP @cctm_d
+cctm_nested:
+LD r1,r0,#W_STRUCTID
+CALL @ty_addr
+LD r1,r1,#TY_COUNT
+CALL @ctype_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cctm_no
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+LD r2,r0,#W_STRUCTID
+CMP r1,r2
+JMP[NE] @cctm_no
+MOVI r1,1
+JMP @cctm_d
+cctm_no:
+MOVI r1,0
+cctm_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; qual_first_sym_raw: current token IDENT; non-consuming first-name lookup
+; for a qualified type `Name::...` in block scope, class/enclosing scopes,
+; then file scope.  Returns symbol index or -1 without diagnostics.
+qual_first_sym_raw:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r1,#SK_TYPE
+CALL @sym_find_type_nonglobal
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @qfsr_d
+CALL @ctx_class_get
+CMP r1,r0
+JMP[EQ] @qfsr_global
+CALL @class_type_find_raw_chain
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @qfsr_d
+qfsr_global:
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+qfsr_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; qual_first_sym_lookup: like qual_first_sym_raw but applies class-scope
+; access/ambiguity diagnostics via class_type_lookup_chain.
+qual_first_sym_lookup:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r1,#SK_TYPE
+CALL @sym_find_type_nonglobal
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @qfsl_d
+CALL @ctx_class_get
+CMP r1,r0
+JMP[EQ] @qfsl_global
+CALL @class_type_lookup_chain
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @qfsl_d
+qfsl_global:
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+qfsl_d:
+SUB r14,r14,r13
+LD r15,r14,0
 RET
 
 ; sym_find_type_nonglobal: current token IDENT -> r1 = nearest SK_TYPE symbol
@@ -8908,6 +9061,50 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; class_type_find_raw_chain: r1=starting class type -> r1=matched class-scoped
+; type symbol in that class or an enclosing class, or -1; no diagnostics.
+class_type_find_raw_chain:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+cfrc_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @cfrc_none
+CALL @class_type_find_raw
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @cfrc_d
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @cfrc_parent
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @cfrc_none
+cfrc_parent:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @cfrc_l
+cfrc_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+cfrc_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ctype_access_check: r1=symbol index, r2=search class type.
 ; Applies effective base access and rejects inaccessible aliases (!C0058).
 ctype_access_check:
@@ -8948,6 +9145,13 @@ ST r1,r0,#W_CTX_TMP
 LD r1,r0,#W_CTX_OLD
 ST r1,r0,#W_CURTHIS
 LD r1,r0,#W_CTX_TMP
+CMP r1,r0
+JMP[NE] @ctac_ok
+; a nested class is a member of its enclosing class and has the enclosing
+; class's access rights to enclosing-class members/types
+LD r1,r0,#W_CTX_CLS
+LD r2,r0,#W_EA_OWN
+CALL @class_is_enclosed_by
 CMP r1,r0
 JMP[NE] @ctac_ok
 LD r1,r0,#W_EA_LVL
@@ -9019,6 +9223,51 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; class_type_lookup_chain: r1=starting class type -> r1=class-scoped type
+; symbol in that class or an enclosing class, or -1.  Access/ambiguity
+; diagnostics from class_type_lookup are preserved.
+class_type_lookup_chain:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ctlc_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @ctlc_none
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @ctlc_d
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @ctlc_parent
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @ctlc_none
+ctlc_parent:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @ctlc_l
+ctlc_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ctlc_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; class_tag_match_rhs: r1=class type; current token = IDENT -> r1=1 when
 ; the token matches the tag-name SK_TYPE symbol for that class type.
 class_tag_match_rhs:
@@ -9084,8 +9333,10 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; class_qual_type_probe: current token must be IDENT; tests Class :: Type
-; where Type is a class-scoped typedef.  Non-consuming; r1=1 on match.
+; class_qual_type_probe: current token must be IDENT; tests a (possibly
+; chained) qualified class type name Q::T[::U...] whose final component is
+; a class-scoped type alias/tag.  First qualifier lookup follows block scope,
+; class/enclosing scopes, then file scope.  Non-consuming; r1=1 on match.
 class_qual_type_probe:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -9095,8 +9346,7 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @cqtp_done
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
+CALL @qual_first_sym_raw
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -9108,6 +9358,7 @@ ST r1,r0,#W_CTQ_TY
 LA r1,#NCC_QC_SAVE
 CALL @snap_save
 CALL @p_adv
+cqtp_l:
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -9128,6 +9379,20 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @cqtp_restore
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_CTQ_TY
+CALL @p_adv
+; another '::' makes this member type an intermediate qualifier
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cqtp_match
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[EQ] @cqtp_l
+cqtp_match:
 ADDI r3,r14,-1
 MOVI r1,1
 ST r1,r3,0
@@ -9142,10 +9407,12 @@ ADDI r14,r14,-1
 LD r15,r14,0
 RET
 
-; pts_qual_alias_try: current token IDENT; parse Class :: Type where Type is
-; a class-scoped typedef alias.  On success consumes all three tokens, sets
-; W_TY_ID/W_TCONST and returns r1=1; returns r1=0 without consuming on a
-; non-qualified/non-type pattern.  Missing member aliases report !C0048.
+; pts_qual_alias_try: current token IDENT; parse a (possibly chained)
+; qualified class type name Q::T[::U...] whose final component is a
+; class-scoped typedef/using alias or nested class tag.  On success consumes
+; all tokens, sets W_TY_ID/W_TCONST and returns r1=1; returns r1=0 without
+; consuming on a non-qualified/non-type pattern.  Missing member aliases
+; report !C0048.
 pts_qual_alias_try:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -9153,8 +9420,7 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @ptsq_no
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
+CALL @qual_first_sym_lookup
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -9166,6 +9432,7 @@ ST r1,r0,#W_CTQ_TY
 LA r1,#NCC_QC_SAVE
 CALL @snap_save
 CALL @p_adv
+ptsq_l:
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -9185,7 +9452,7 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[NE] @ptsq_found
+JMP[NE] @ptsq_found_seg
 ; not a member typedef: permit out-of-line constructor/conversion-operator
 ; declarations `C::C(...)` and `C::operator...` to fall back to bare C
 LA r2,@ncc_s_operator
@@ -9198,7 +9465,27 @@ CMP r1,r0
 JMP[NE] @ptsq_fail
 MOVI r1,72
 CALL @p_err
-ptsq_found:
+ptsq_found_seg:
+ST r1,r0,#W_CTQ_SYM
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_TY_ID
+CALL @p_adv
+; another '::' continues the qualified class-type chain
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ptsq_final
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @ptsq_final
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_CTQ_TY
+JMP @ptsq_l
+ptsq_final:
+; constness comes from the final alias component
+LD r1,r0,#W_CTQ_SYM
 CALL @sym_entry
 LD r2,r1,#SY_USED
 LA r3,0x80000000
@@ -9208,9 +9495,6 @@ JMP[EQ] @ptsq_noconst
 MOVI r2,1
 ST r2,r0,#W_TCONST
 ptsq_noconst:
-LD r2,r1,#SY_TYPE
-ST r2,r0,#W_TY_ID
-CALL @p_adv
 MOVI r1,1
 JMP @ptsq_d
 ptsq_fail:
@@ -9706,11 +9990,11 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[NE] @pts_found_sym
-; class-scoped typedefs (including inherited aliases) shadow file scope
+; class-scoped typedefs (including inherited/enclosing aliases) shadow file scope
 CALL @ctx_class_get
 CMP r1,r0
 JMP[EQ] @pts_global_sym
-CALL @class_type_lookup
+CALL @class_type_lookup_chain
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -10060,6 +10344,61 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; pss_nested_tag_sym: register/lookup a class-keyed tag declaration in
+; the current class member context.  Current token is the tag IDENT;
+; W_CLS_PARENT is the owning class type, W_STRUCTKIND is TY_STRUCT/TY_UNION,
+; W_ACCESS is the member access specifier.  Sets W_STAG and W_STRUCTID;
+; consumes no tokens.
+pss_nested_tag_sym:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_CLS_PARENT
+CALL @ctype_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pnts_found
+; create an incomplete nested class type and its class-scoped tag symbol
+LD r1,r0,#W_STRUCTKIND
+CALL @ty_struct
+ST r1,r0,#W_STRUCTID
+LD r1,r0,#W_STRUCTID
+CALL @ty_addr
+LD r2,r0,#W_CLS_PARENT
+ST r2,r1,#TY_COUNT
+MOVI r1,#SK_MEMBER
+CALL @sym_new_cur
+ST r1,r0,#W_STAG
+CALL @sym_entry
+LD r2,r0,#W_ACCESS
+ST r2,r1,#SY_CLS
+LD r2,r0,#W_CLS_PARENT
+ST r2,r1,#SY_NP
+LD r2,r0,#W_STRUCTID
+ST r2,r1,#SY_TYPE
+ST r0,r1,#SY_SIZE
+LA r2,0x00C00000
+ST r2,r1,#SY_USED
+JMP @pnts_d
+pnts_found:
+ST r1,r0,#W_STAG
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00800000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @pnts_ok
+MOVI r1,23
+CALL @p_err
+pnts_ok:
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_STRUCTID
+pnts_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_struct_spec: r1=TY_STRUCT/TY_UNION -> type id (full parser below)
 ; p_struct_spec: r1=TY_STRUCT/TY_UNION -> type id
 ; p_struct_spec: r1=TY_STRUCT/TY_UNION -> type id
@@ -10067,12 +10406,28 @@ p_struct_spec:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_STRUCTKIND
-; save the caller's W_STRUCTID so tag references/nested definitions do not
-; clobber an enclosing class's member table while it is being parsed
+; direct class member declarations name nested class tags in the enclosing
+; class scope; local/namespace struct-specifiers keep lexical-scope tags
+LD r1,r0,#W_CLS_MEMB
+CMP r1,r0
+JMP[EQ] @pss_no_parent
+LD r2,r0,#W_STRUCTID
+ST r2,r0,#W_CLS_PARENT
+JMP @pss_parent_ok
+pss_no_parent:
+ST r0,r0,#W_CLS_PARENT
+pss_parent_ok:
+; save caller's W_STRUCTID, member-specification flag and a local tag slot
 LD r1,r0,#W_STRUCTID
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_CLS_MEMB
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
 ST r0,r0,#W_STRUCTID
+ST r0,r0,#W_CLS_MEMB
 ST r0,r0,#W_STAG
 ST r0,r0,#W_BASE_TYPE
 ST r0,r0,#W_BTMP_N
@@ -10083,7 +10438,14 @@ CALL @p_adv
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
-JMP[NE] @pss_tag_done
+JMP[NE] @pss_tag_done_store
+LD r1,r0,#W_CLS_PARENT
+CMP r1,r0
+JMP[EQ] @pss_tag_global
+CALL @pss_nested_tag_sym
+CALL @p_adv
+JMP @pss_tag_done_store
+pss_tag_global:
 MOVI r1,#SK_TYPE
 CALL @sym_get_cur
 ST r1,r0,#W_STAG
@@ -10091,6 +10453,11 @@ CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_STRUCTID
 CALL @p_adv
+JMP @pss_tag_done_store
+pss_tag_done_store:
+ADDI r3,r14,-1
+LD r1,r0,#W_STAG
+ST r1,r3,0
 pss_tag_done:
 ; optional base-clause: ": [access] Base [, [access] Base]*"
 LD r1,r0,#W_TKA
@@ -10150,7 +10517,18 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
+JMP[NE] @pss_base_sym_ok
+; unqualified base name from class/enclosing scope (nested/inherited type)
+LD r1,r0,#W_CLS_PARENT
+CMP r1,r0
 JMP[EQ] @pss_base_bad
+CALL @class_type_lookup_chain
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pss_base_bad
+pss_base_sym_ok:
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_BASETY_TMP
@@ -10221,6 +10599,48 @@ ST r1,r2,#TY_KIND
 ST r0,r2,#TY_BASE
 ST r0,r2,#TY_SIGN
 pss_type_ok:
+; record the enclosing class link for nested-class scope lookup
+LD r1,r0,#W_CLS_PARENT
+CMP r1,r0
+JMP[EQ] @pss_encl_done
+LD r1,r0,#W_STRUCTID
+CALL @ty_addr
+LD r2,r0,#W_CLS_PARENT
+ST r2,r1,#TY_COUNT
+pss_encl_done:
+; each class body gets its own deferred-method buffer so nested inline
+; methods replay when their own class closes, before outer class completion
+LD r1,r0,#W_DEFER_STK
+MOVI r2,8
+CMP r1,r2
+JMP[LT] @pss_defer_room
+MOVI r1,27
+CALL @p_err
+pss_defer_room:
+LD r1,r0,#W_DEFER_STK
+SHL r2,r1,1
+LA r3,#NCC_DEFSAVE
+ADD r3,r3,r2
+LD r2,r0,#W_DEFER_BASEP
+ST r2,r3,0
+LD r2,r0,#W_DEFER_N
+ST r2,r3,1
+CMP r1,r0
+JMP[EQ] @pss_defer_d0
+ADDI r1,r1,-1
+MOVI r2,#NCC_DEFERSTRIDE
+MUL r1,r1,r2
+LA r2,#NCC_DEFER1
+ADD r1,r1,r2
+JMP @pss_defer_set
+pss_defer_d0:
+LA r1,#NCC_DEFER
+pss_defer_set:
+ST r1,r0,#W_DEFER_BASEP
+ST r0,r0,#W_DEFER_N
+LD r1,r0,#W_DEFER_STK
+ADD r1,r1,r13
+ST r1,r0,#W_DEFER_STK
 ; save the parent table state, then this definition's type/kind/class.
 ; Parent state is pushed first so pss_final can pop type/kind/class first.
 LD r1,r0,#W_ACCESS
@@ -10471,6 +10891,8 @@ pss_mem_l:
 ST r0,r0,#W_SANON
 ST r0,r0,#W_VIRT_DECL
 ST r0,r0,#W_DECL_EXPLICIT
+MOVI r1,1
+ST r1,r0,#W_CLS_MEMB
 MOVI r1,#P_RBRACE
 CALL @p_at_p
 CMP r1,r0
@@ -10577,9 +10999,26 @@ MOVI r2,24
 CALL @p_expect_p
 JMP @pss_mem_l
 pss_mem_go:
+ST r0,r0,#W_STRUCT_DECL
 CALL @p_typespec
 ST r1,r0,#W_STYPE
 ST r1,r0,#W_SBASE
+; a class-keyed member declaration with a tag and no declarator names a
+; nested class definition/forward declaration, not an anonymous member
+LD r1,r0,#W_STRUCT_DECL
+CMP r1,r0
+JMP[EQ] @pss_mem_go_not_tagdecl
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pss_mem_go_not_tagdecl
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_SEMI
+CMP r1,r2
+JMP[NE] @pss_mem_go_not_tagdecl
+CALL @p_adv
+JMP @pss_mem_l
+pss_mem_go_not_tagdecl:
 ; class-scoped typedef declaration: construct fresh SK_MEMBER alias symbols
 ; owned by this class (marker bit in SY_USED, owner type in SY_NP)
 LD r1,r0,#W_SCLASS
@@ -11178,10 +11617,22 @@ ADD r1,r1,r13
 ST r1,r0,#W_SNMEM
 pme_after:
 ; method bodies are parsed while the class is still open: publish the
-; member count/size of the up-arena (outermost) type on every append
+; member table/count/size on every append so inline nested-class methods
+; can resolve members declared so far (nested entries are currently in
+; reverse order; pss_final reverses them in place)
 LD r3,r0,#W_SDOWN
 CMP r3,r0
-JMP[NE] @pme_after_final
+JMP[EQ] @pme_pub_up
+LD r1,r0,#W_STRUCTID
+CALL @ty_addr
+LD r2,r0,#W_MEMBP
+ST r2,r1,#TY_MEM
+LD r2,r0,#W_SNMEM
+ST r2,r1,#TY_NMEM
+LD r2,r0,#W_SSIZE
+ST r2,r1,#TY_SIZE
+JMP @pme_after_final
+pme_pub_up:
 LD r1,r0,#W_STRUCTID
 CALL @ty_addr
 LD r2,r0,#W_SNMEM
@@ -11218,6 +11669,21 @@ LD r2,r0,#W_SSIZE
 ST r2,r1,#TY_SIZE
 LD r2,r0,#W_SALIGN
 ST r2,r1,#TY_ALIGN
+; nested class tag alias publishes the completed type/size
+ADDI r3,r14,-12
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pssf_no_tagupd
+CALL @sym_entry
+LD r2,r1,#SY_KIND
+MOVI r3,#SK_MEMBER
+CMP r2,r3
+JMP[NE] @pssf_no_tagupd
+LD r2,r0,#W_STRUCTID
+ST r2,r1,#SY_TYPE
+LD r2,r0,#W_SSIZE
+ST r2,r1,#SY_SIZE
+pssf_no_tagupd:
 ; down-arena table: entries were written from high to low, so reverse them
 LD r3,r0,#W_SDOWN
 CMP r3,r0
@@ -11299,12 +11765,12 @@ SUB r14,r14,r13
 SUB r14,r14,r13
 ST r0,r0,#W_ACCESS
 pssf_done:
-; outermost class complete: replay deferred inline method definitions so
-; their bodies see every member and method declaration in the class, then
-; replay deferred inline friend definitions
-LD r1,r0,#W_SSDEPTH
-CMP r1,r0
-JMP[NE] @pssf_no_replay
+; method replay runs outside class member-specification parse context;
+; pss_d restores the caller's saved flag on return
+ST r0,r0,#W_CLS_MEMB
+; replay this class's deferred inline method definitions/prototypes now that
+; its member table is complete; nested classes use their own buffer and
+; replay here before the enclosing class buffer is restored
 LD r1,r0,#W_DEFER_N
 CMP r1,r0
 JMP[NE] @pssf_do_defer
@@ -11316,10 +11782,26 @@ pssf_do_defer:
 LD r1,r0,#W_STRUCTID
 CALL @defer_replay
 pssf_chk_frd:
+; inline friend definitions still replay at outermost class completion
+LD r1,r0,#W_SSDEPTH
+CMP r1,r0
+JMP[NE] @pssf_restore_defer
 LD r1,r0,#W_FRDEF_N
 CMP r1,r0
-JMP[EQ] @pssf_no_replay
+JMP[EQ] @pssf_restore_defer
 CALL @friend_replay
+pssf_restore_defer:
+; pop this class's defer buffer and restore the enclosing class state
+LD r1,r0,#W_DEFER_STK
+SUB r1,r1,r13
+ST r1,r0,#W_DEFER_STK
+SHL r2,r1,1
+LA r3,#NCC_DEFSAVE
+ADD r3,r3,r2
+LD r2,r3,0
+ST r2,r0,#W_DEFER_BASEP
+LD r2,r3,1
+ST r2,r0,#W_DEFER_N
 pssf_no_replay:
 LD r1,r0,#W_STRUCTID
 JMP @pss_d
@@ -11339,10 +11821,35 @@ LD r2,r0,#W_STRUCTID
 ST r2,r1,#SY_TYPE
 LD r1,r0,#W_STRUCTID
 pss_d:
-; restore caller W_STRUCTID while returning this type id in r1
-ADDI r3,r14,-1
+; preserve this type id for return, restore caller's W_STRUCTID and flag
+LD r1,r0,#W_STRUCTID
+ST r1,r0,#W_CLS_RET
+ADDI r3,r14,-3
 LD r2,r3,0
 ST r2,r0,#W_STRUCTID
+ADDI r3,r14,-2
+LD r2,r3,0
+ST r2,r0,#W_CLS_MEMB
+; a nested tagged declaration reports itself to the enclosing pss_mem_go
+ST r0,r0,#W_STRUCT_DECL
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pss_d_ret
+ADDI r3,r14,-2
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pss_d_ret
+ADDI r3,r14,-3
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pss_d_ret
+MOVI r1,1
+ST r1,r0,#W_STRUCT_DECL
+pss_d_ret:
+LD r1,r0,#W_CLS_RET
+SUB r14,r14,r13
+SUB r14,r14,r13
 SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
@@ -11413,6 +11920,8 @@ RET
 
 ; mem_rev: r1=base r2=count; reverse count 4-word member entries in place.
 mem_rev:
+CMP r2,r0
+JMP[EQ] @mr_d
 MOVI r3,0
 SUB r4,r2,r13
 mr_l:
@@ -17669,8 +18178,8 @@ CALL @p_adv
 JMP @pp_done
 ; qualified static data member expression: Class::member
 pp_qualified:
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
+; resolve the first qualifier through block/class/enclosing/global scope
+CALL @qual_first_sym_lookup
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -17682,8 +18191,11 @@ CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_STAT_CLS
 CALL @p_adv
+ppq_seg:
+; current token is '::'; parse the next qualified segment
 CALL @p_adv
 ; qualified class-scoped typedef functional cast Class::Type(...) / {...}
+; or an intermediate nested-class qualifier Class::Inner::member
 LD r1,r0,#W_STAT_CLS
 CALL @class_type_lookup
 MOVI r2,0xFFFF
@@ -17701,6 +18213,15 @@ MOVI r2,#K_PUNCT
 CMP r1,r2
 JMP[NE] @ppq_ct_bad
 LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @ppq_not_chain
+; intermediate class type: advance past segment name and consume next '::'
+LD r1,r0,#W_FCT_TY
+ST r1,r0,#W_STAT_CLS
+CALL @p_adv
+JMP @ppq_seg
+ppq_not_chain:
 MOVI r2,#P_LPAREN
 CMP r1,r2
 JMP[NE] @ppq_ct_brace
@@ -17801,7 +18322,7 @@ JMP[NE] @pp_call_have_type
 CALL @ctx_class_get
 CMP r1,r0
 JMP[EQ] @pp_call_global_type
-CALL @class_type_lookup
+CALL @class_type_lookup_chain
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -24619,13 +25140,9 @@ LD r1,r0,#W_TKA+1
 MOVI r2,#P_LPAREN
 CMP r1,r2
 JMP[NE] @pcv_bad
-; nested class: emit directly; top-level: defer body replay
+; defer inline conversion-operator definitions until the class completes
 LD r1,r0,#W_STYPE
 CALL @conv_res_add
-LD r1,r0,#W_SSDEPTH
-MOVI r2,1
-CMP r1,r2
-JMP[NE] @pcv_direct
 CALL @p_lex_save
 ; build modified snapshot state: current token name = synthetic cv token,
 ; lookahead token = '(' for p_func to consume after the method name
@@ -24648,7 +25165,7 @@ pcv_room:
 SHL r2,r1,7
 SHL r3,r1,5
 ADD r2,r2,r3
-LA r3,#NCC_DEFER
+LD r3,r0,#W_DEFER_BASEP
 ADD r2,r3,r2
 ST r2,r0,#W_DEFER_ENT
 ADD r1,r2,r0
@@ -27218,10 +27735,6 @@ ADD r14,r14,r13
 CALL @p_opname
 CMP r1,r0
 JMP[EQ] @pssot_no
-LD r1,r0,#W_SSDEPTH
-MOVI r2,1
-CMP r1,r2
-JMP[NE] @pssot_direct
 MOVI r1,0
 LD r2,r0,#W_STRUCTID
 LD r3,r0,#W_STYPE
@@ -30383,7 +30896,16 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
+JMP[NE] @cbih_have_sym
+; nested/inherited class-scoped base name
+LD r1,r0,#W_CB_DER
+CALL @class_type_lookup_chain
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
 JMP[EQ] @cbih_done
+cbih_have_sym:
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 LD r2,r0,#W_CB_BASE
@@ -30450,7 +30972,16 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
+JMP[NE] @cib_have_sym
+; nested/inherited class-scoped base name
+LD r1,r0,#W_METHODTYPE
+CALL @class_type_lookup_chain
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
 JMP[EQ] @cib_done
+cib_have_sym:
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_CB_BASE
@@ -30526,8 +31057,20 @@ LD r1,r0,#W_TKB+1
 MOVI r2,#P_COLONCOLON
 CMP r1,r2
 JMP[NE] @cbsn_one
+; qualified base name: consume Name[::Name...]* up to '(' or '{'
+cbsn_ql:
 CALL @p_adv
 CALL @p_adv
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cbsn_ql_final
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[EQ] @cbsn_ql
+cbsn_ql_final:
 CALL @p_adv
 JMP @cbsn_d
 cbsn_one:
@@ -44631,9 +45174,8 @@ LD r1,r0,#W_TKB+1
 MOVI r2,#P_COLONCOLON
 CMP r1,r2
 JMP[NE] @pde_name_norm
-; out-of-line method definition: Class::method(...)
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
+; out-of-line method/static-member definition: Class[::Nested]::member
+CALL @qual_first_sym_lookup
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -44644,7 +45186,41 @@ LD r3,r1,#SY_TYPE
 ST r3,r14,0
 ADD r14,r14,r13
 CALL @p_adv
+pde_qual_l:
+; current token is '::'; consume it and inspect the next segment
 CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pde_qual_final
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pde_qual_final
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pde_qual_final
+; intermediate nested class name: resolve class-scoped type alias
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pde_qual_missing
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ADDI r3,r14,-1
+ST r2,r3,0
+CALL @p_adv
+JMP @pde_qual_l
+pde_qual_missing:
+MOVI r1,72
+CALL @p_err
+pde_qual_final:
 CALL @p_opname
 CALL @p_peek
 LD r1,r0,#W_TKB
@@ -45964,7 +46540,7 @@ dmb_room:
 SHL r2,r1,7
 SHL r3,r1,5
 ADD r2,r2,r3
-LA r3,#NCC_DEFER
+LD r3,r0,#W_DEFER_BASEP
 ADD r2,r3,r2
 ST r2,r0,#W_DEFER_ENT
 ADD r1,r2,r0
@@ -46053,7 +46629,7 @@ JMP[GE] @pdr_p1_done
 SHL r2,r1,7
 SHL r3,r1,5
 ADD r2,r2,r3
-LA r3,#NCC_DEFER
+LD r3,r0,#W_DEFER_BASEP
 ADD r2,r3,r2
 ST r2,r0,#W_DEFER_ENT
 ADD r1,r2,r0
@@ -46131,7 +46707,7 @@ JMP[GE] @pdr_p2_done
 SHL r2,r1,7
 SHL r3,r1,5
 ADD r2,r2,r3
-LA r3,#NCC_DEFER
+LD r3,r0,#W_DEFER_BASEP
 ADD r2,r3,r2
 ST r2,r0,#W_DEFER_ENT
 LD r3,r2,153
@@ -46542,18 +47118,9 @@ LD r1,r0,#W_TKB+1
 MOVI r2,#P_LPAREN
 CMP r1,r2
 JMP[NE] @pctt_no
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
+CALL @class_current_tag_match
+CMP r1,r0
 JMP[EQ] @pctt_no
-CALL @sym_entry
-LD r1,r1,#SY_TYPE
-LD r2,r0,#W_STRUCTID
-CMP r1,r2
-JMP[NE] @pctt_no
 LA r1,0x726F7463
 ST r1,r0,#W_TKA+#TK_TEXT
 MOVI r1,4
@@ -46562,10 +47129,6 @@ MOVI r1,3
 ST r1,r0,#W_TKA+#TK_KIND
 ST r0,r0,#W_TKA+#TK_VAL
 ; defer inline definitions/prototypes until the class is complete
-LD r1,r0,#W_SSDEPTH
-MOVI r2,1
-CMP r1,r2
-JMP[NE] @pctt_ctor_direct
 MOVI r1,1
 LD r2,r0,#W_STRUCTID
 MOVI r3,#T_VOID
@@ -46595,18 +47158,9 @@ MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pctt_no
 CALL @p_adv
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
+CALL @class_current_tag_match
+CMP r1,r0
 JMP[EQ] @pctt_bad
-CALL @sym_entry
-LD r1,r1,#SY_TYPE
-LD r2,r0,#W_STRUCTID
-CMP r1,r2
-JMP[NE] @pctt_bad
 LA r1,0x726F7464
 ST r1,r0,#W_TKA+#TK_TEXT
 MOVI r1,4
@@ -46614,10 +47168,6 @@ ST r1,r0,#W_TKA+#TK_LEN
 MOVI r1,3
 ST r1,r0,#W_TKA+#TK_KIND
 ST r0,r0,#W_TKA+#TK_VAL
-LD r1,r0,#W_SSDEPTH
-MOVI r2,1
-CMP r1,r2
-JMP[NE] @pctt_dtor_direct
 MOVI r1,2
 LD r2,r0,#W_STRUCTID
 MOVI r3,#T_VOID
@@ -48151,10 +48701,8 @@ LD r3,r0,#W_TKA+#TK_LEN
 MOVI r2,48
 CMP r3,r2
 JMP[GT] @pssmt_no
-LD r1,r0,#W_SSDEPTH
-MOVI r2,1
-CMP r1,r2
-JMP[NE] @pssmt_direct
+; defer inline definitions/prototypes until the class is complete (each
+; class nesting depth has its own deferred-method buffer)
 ; static method definitions use deferred kind 3 (no hidden this)
 MOVI r1,0
 LD r2,r0,#W_SCLASS
@@ -49773,6 +50321,12 @@ ADD r14,r14,r13
 LD r1,r0,#W_CLEAN_N
 ST r1,r14,0
 ADD r14,r14,r13
+; method bodies are not class member-specification context: class-keyed
+; types declared inside a function are local (not nested-class) types
+LD r1,r0,#W_CLS_MEMB
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_CLS_MEMB
 LD r2,r0,#W_CLEAN_N
 ST r2,r0,#W_CLEAN_BASE
 LD r1,r0,#W_DEFKIND
@@ -49782,6 +50336,9 @@ JMP[NE] @pfu_no_cinit
 CALL @p_ctor_init_emits
 pfu_no_cinit:
 CALL @p_block
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_CLS_MEMB
 LD r1,r0,#W_CLEAN_BASE
 ST r1,r0,#W_CLEAN_STOP
 CALL @emit_cleanups

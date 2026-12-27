@@ -3384,12 +3384,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       clang++/g++ parity and native x86-64; 12 negatives cover !C0058 access
       failures (outside, derived/unrelated, private inheritance), !C0048
       missing aliases, !C005B ambiguous aliases and !C000B const alias/
-      pointer/pointee/member/qualified-const mutation; limits: nested-class
-      enclosing lookup remains unsupported (using type-alias declarations,
-      class-scoped function-pointer/member-pointer typedefs, base-clause
-      aliases and non-pointer function typedef declarators landed in later
-      items); gated by `ncc_cpp_clstype_gate` (native x86-64 positive + 12
-      negatives).
+      pointer/pointee/member/qualified-const mutation; limits: using
+      type-alias declarations, class-scoped function-pointer/member-pointer
+      typedefs, base-clause aliases, non-pointer function typedef declarators
+      and nested-class enclosing-scope lookup landed in later items; gated by
+      `ncc_cpp_clstype_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ using type-alias declarations: contextual using_decl_ahead
       recognizes `using Name = type-id;` at file/block/class scope without
       consuming input (`using` stays an identifier token matched by text);
@@ -3434,11 +3433,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       outside/in derived declarations and private base alias clauses, !C000B
       const function-pointer alias reassignment, !C0048 missing base aliases
       and mismatched function-pointer typedef initialization and !C005B
-      ambiguous inherited base aliases; limits: nested-class enclosing lookup,
-      using-declarations/directives, alias templates and local classes remain
-      unsupported (non-pointer function typedef declarators landed in the next
-      item); gated by `ncc_cpp_clsfuncbase_gate` (native x86-64 positive + 9
-      negatives).
+      ambiguous inherited base aliases; limits: using-declarations/directives,
+      alias templates and local classes remain unsupported (non-pointer
+      function typedef declarators and nested-class enclosing-scope lookup
+      landed in later items); gated by `ncc_cpp_clsfuncbase_gate` (native
+      x86-64 positive + 9 negatives).
 - [x] C++ non-pointer function type typedef/using aliases:
       p_func_type_from_params builds TY_FUNC types from p_funcptr_param_list
       through ty_func/ty_func_set_params (parameter arena, variadic marker);
@@ -3457,9 +3456,53 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       unrelated, !C005B ambiguous inherited function typedefs and !C0048
       missing/param-/return-/variadic-/using-alias-mismatched function pointer
       initializations; limits: noexcept/ref-qualified non-pointer function
-      types, nested-class enclosing lookup, using-declarations/directives,
-      alias templates and local classes remain unsupported; gated by
-      `ncc_cpp_fntype_gate` (native x86-64 positive + 9 negatives).
+      types, using-declarations/directives, alias templates and local classes
+      remain unsupported; nested-class enclosing-scope lookup landed in the
+      next item; gated by `ncc_cpp_fntype_gate` (native x86-64 positive + 9
+      negatives).
+- [x] C++ nested class declarations and enclosing-scope lookup: class-keyed
+      declarations inside class member-specifications register a nested type
+      plus fresh SK_MEMBER alias (SY_USED_CTYPE|SY_USED_CLSTAG 0x00C00000,
+      owner SY_NP, access SY_CLS, type/size, no storage) instead of global
+      SK_TYPE or anonymous-member storage; forward declarations/later
+      definitions share one type; pss_mem_go skips nested tag declaration
+      semicolons; struct/union TY_COUNT stores the enclosing class link and
+      class_type_lookup_chain/class_type_find_raw_chain/qual_first_sym_raw/
+      qual_first_sym_lookup walk class/enclosing scopes for unqualified type
+      lookup and first qualifier names; class_is_enclosed_by grants nested
+      classes enclosing-class access in ctype_access_check while preserving
+      private/protected diagnostics; class_qual_type_probe,
+      pts_qual_alias_try and pp_qualified follow chained A::B::C type,
+      expression, static member/method and functional-cast names; pde_name
+      resolves chained out-of-line nested method/static-data definitions;
+      nested base-clause lookup and ctor_base_init_head/
+      ctor_item_base_index/ctor_base_name_skip resolve nested/qualified/
+      inherited bases and explicit base mem-initializers; per-depth deferred
+      method buffers (W_DEFER_BASEP/W_DEFER_STK, NCC_DEFER/NCC_DEFER1..,
+      NCC_DEFSAVE) defer/replay nested inline methods, ctors, dtors,
+      operator= and conversion operators at their own class completion so
+      later members/methods are visible; nested down-arena member tables
+      publish incrementally; mem_rev handles zero-member nested classes; new
+      and recent class/nested/defer scratch globals were moved into the
+      kdata window (0xF0920..0xF0930) because direct #W_* above 0xF0FFF
+      assembles as low-address base-r0 access; positive covers nested
+      definitions/forward decls, outer private aliases, later members/cross
+      method calls, inline nested ctors/dtors/operator=/conversion, nested
+      bases/explicit base mem-initializers, nested member objects, chained
+      qualification/static calls, out-of-line nested methods/static data,
+      shadowing, same-name nested types in different outers, derived outer
+      unqualified lookup, sizeof/parameters, host clang++/g++ parity and
+      native x86-64; 12 negatives cover !C0058 private/protected nested
+      types outside/derived/unrelated/as-base/private-inherited, !C005B
+      ambiguous inherited nested types, !C0048 missing nested type/
+      out-of-line nested class/static member, !C001E/!C0006 leaked
+      unqualified nested names and !C0017 nested tag/non-class alias
+      conflict; limits: out-of-line nested ctor/dtor definitions (inline
+      nested ctors/dtors supported), class-scoped enums, qualified
+      elaborated-type-specifiers, using-declarations/directives/namespaces,
+      alias templates, local classes and nesting beyond eight active defer
+      frames remain unsupported; gated by `ncc_cpp_nestedtype_gate` (native
+      x86-64 positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

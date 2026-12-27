@@ -2160,7 +2160,7 @@ order for the rest of the P1 C++17 track.
   Limits: `using` type-alias declarations and class-scoped function-pointer/
   member-pointer typedef declarators, base-clause aliases and non-pointer
   function typedef declarators landed in later slices; nested-class
-  enclosing-scope lookup remains unsupported.
+  enclosing-scope lookup landed in the next nested-class slice.
 
 - **`using` type-alias declarations** (`tools/ncc_cpp_using_gate.sh`):
   contextual `using Name = type-id;` declarations are recognized at file,
@@ -2212,9 +2212,9 @@ order for the rest of the P1 C++17 track.
   and private base alias clauses, `!C000B` const function-pointer alias
   reassignment, `!C0048` missing base aliases and mismatched function-pointer
   typedef initialization, and `!C005B` ambiguous inherited base aliases.
-  Limits: non-pointer function typedef declarators landed in the next slice;
-  nested-class enclosing-scope lookup, using-declarations/directives, alias
-  templates and local classes remain unsupported.
+  Limits: non-pointer function typedef declarators and nested-class
+  enclosing-scope lookup landed in later slices; using-declarations/
+  directives, alias templates and local classes remain unsupported.
 
 - **Non-pointer function type typedef and using aliases**
   (`tools/ncc_cpp_fntype_gate.sh`): `p_func_type_from_params` builds a
@@ -2238,9 +2238,61 @@ order for the rest of the P1 C++17 track.
   derived/unrelated, `!C005B` ambiguous inherited function typedefs and
   `!C0048` missing, parameter-/return-/variadic-mismatched and using-alias-
   mismatched function pointer initializations.  Limits: `noexcept`/
-  ref-qualified non-pointer function types, nested-class enclosing-scope
-  lookup, using-declarations/directives, alias templates and local classes
-  remain unsupported.
+  ref-qualified non-pointer function types, using-declarations/directives,
+  alias templates and local classes remain unsupported; nested-class
+  enclosing-scope lookup landed in the next nested-class slice.
+
+- **Nested class declarations and enclosing-scope lookup**
+  (`tools/ncc_cpp_nestedtype_gate.sh`): class-keyed declarations inside a
+  class member-specification register the tag as a nested class rather than a
+  namespace/local `SK_TYPE` tag or an anonymous data member.
+  `pss_nested_tag_sym` creates/reuses an incomplete or defined nested type
+  and a fresh `SK_MEMBER` alias symbol marked `SY_USED_CTYPE|SY_USED_CLSTAG`
+  with owner in `SY_NP`, member access in `SY_CLS`, alias type/size and no
+  storage; forward declarations and later definitions share one nested type,
+  and `pss_mem_go` skips the declaration semicolon instead of adding a
+  member.  Struct/union type entries store the enclosing class link in
+  `TY_COUNT`; `class_type_lookup_chain`, `class_type_find_raw_chain`,
+  `qual_first_sym_raw` and `qual_first_sym_lookup` walk class/enclosing
+  scopes for unqualified type resolution (`p_typespec`, `p_is_type`,
+  functional casts) and first qualifier names; `class_is_enclosed_by`
+  extends `ctype_access_check` so nested classes have enclosing-class access
+  rights while private/protected nested types remain access-controlled
+  outside.  Qualified type probes/parsers (`class_qual_type_probe`,
+  `pts_qual_alias_try`) and expression qualification (`pp_qualified`) follow
+  chained `A::B::C` names including static data/member calls, functional
+  casts, nested type scopes and class-scoped first qualifiers; out-of-line
+  nested method and static-data definitions use the same chained qualifier
+  resolution in `pde_name`.  Unqualified/qualified nested base-clause lookup
+  (`pss_base_plain`, `pss_base_ty`) and constructor mem-initializer base
+  helpers (`ctor_base_init_head`, `ctor_item_base_index`,
+  `ctor_base_name_skip`) resolve nested/inherited base types and chained
+  spellings.  Each class body gets its own deferred-method buffer
+  (`W_DEFER_BASEP`/`W_DEFER_STK`, `NCC_DEFER`/`NCC_DEFER1..`, `NCC_DEFSAVE`)
+  so inline nested methods, constructors, destructors, `operator=` and
+  conversion operators defer and replay at their own class completion,
+  seeing members/methods declared later; nested down-arena member tables
+  publish incrementally while open and `mem_rev` handles zero-member nested
+  classes.  Recent class/nested/defer scratch words were consolidated into
+  the `0xF0000..0xF0FFF` kdata window (`0xF0920..0xF0930`) because direct
+  `#W_*` references above `0xF0FFF` assemble as low-address base-r0 accesses.
+  Positive coverage includes nested definitions/forward declarations, outer
+  private aliases used from nested classes, later-declared members and
+  cross-method calls, inline nested ctors/dtors/operator=/conversion, nested
+  base classes with explicit base mem-initializers, nested member objects,
+  chained qualified types/expressions/static calls, out-of-line nested
+  methods/static data, shadowing, two outer classes with same nested name,
+  derived outer unqualified lookup, `sizeof`/parameters, clang++/g++ parity
+  and native x86-64.  Negatives cover `!C0058` private/protected nested types
+  outside/derived/unrelated/as-base/private-inherited, `!C005B` ambiguous
+  inherited nested types, `!C0048` missing nested type/out-of-line nested
+  class/static member, `!C001E`/`!C0006` leaked unqualified nested type names
+  and `!C0017` nested tag conflicting with a non-class alias.  Limits:
+  out-of-line nested constructor/destructor definitions (inline nested
+  ctors/dtors are supported), class-scoped enums, qualified elaborated-type-
+  specifiers, using-declarations/directives/namespaces, alias templates,
+  local classes and class nesting beyond eight active defer frames remain
+  unsupported.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
