@@ -42,7 +42,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyLeftInfinite MinskyWideSource MinskyBookRawBuffer
   MinskyLeftInfiniteEncode
   MinskyLeftInfiniteSentinel MinskyLeftInfiniteClockRun
-  MinskyAddressRefinement.
+  MinskyAddressRefinement MinskyTable MinskyTableData.
 
 Open Scope nat_scope.
 
