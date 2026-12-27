@@ -3066,7 +3066,7 @@ def main() -> int:
             for marker in (
                 "Definition x64_hwr_lp_stack_residual",
                 "Lemma x64_hwr_lp_ins_bool_of_fixture",
-                "Definition x64_hwr_lp_ok_check_residual",
+                "Fixpoint x64_hwr_lp_ok_check_residual",
                 "Theorem x64_hwr_lp_ok_check_of_residual",
                 "Theorem x64_hwr_lp_ok_check_embedded_of_residual",
             )
@@ -3084,7 +3084,7 @@ def main() -> int:
             for marker in (
                 "Definition x64_ref_lp_shadow_residual",
                 "Lemma x64_ref_lp_shadow_ins_bool_of_fixture",
-                "Definition x64_ref_lp_shadow_check_residual",
+                "Fixpoint x64_ref_lp_shadow_check_residual",
                 "Theorem x64_ref_lp_shadow_check_of_residual",
                 "Theorem x64_ref_lp_shadow_check_embedded_of_residual",
             )

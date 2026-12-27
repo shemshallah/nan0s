@@ -2895,6 +2895,23 @@ frame; the canonical VM/address halting form is already unconditional.
   `x64_step_extra_of_fixture_shape`,
   `x64_run_extra_of_residual` and
   `x64_run_extra_of_residual_embedded`.
+  `MinskyNaN16LiteralX64ControlResidual.v` statically verifies all
+  fixture jump/call target byte offsets and shift-shape programs and
+  proves that [lp_k < 4] is preserved along safe runs; it therefore
+  reduces `x64_hwr_lp_ok_check` to the residual predicate
+  `x64_hwr_lp_stack_residual` (matching return-stack top with the link
+  register at `RET` and taken `RETP`, plus the predicate outcome), via
+  `x64_hwr_lp_ins_bool_of_fixture`,
+  `x64_hwr_lp_ok_check_of_residual` and
+  `x64_hwr_lp_ok_check_embedded_of_residual`.
+  `MinskyNaN16LiteralX64ShadowResidual.v` proves the shift and call
+  offset parts of `x64_ref_lp_shadow_ins_bool` automatically and reduces
+  `x64_ref_lp_shadow_check` to `x64_ref_lp_shadow_residual` (known-flag
+  readiness at conditional jumps/predicated returns plus return-stack
+  depth below eight at calls), packaged by
+  `x64_ref_lp_shadow_ins_bool_of_fixture`,
+  `x64_ref_lp_shadow_check_of_residual` and
+  `x64_ref_lp_shadow_check_embedded_of_residual`.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
@@ -2999,8 +3016,12 @@ contracts:
      bounds on registers 7 and 3 remain (`x64_step_extra_residual`),
   2. the coupled-hardware LP checker `x64_hwr_lp_ok_check` (target
      offsets, return-stack top versus link register, admissible flags),
+     whose target-offset and flag-admissibility parts are now discharged
+     structurally, leaving only the symbolic return-stack residual,
   3. the known-flag shadow checker `x64_ref_lp_shadow_check`
-     (ZF/CF knowledge at conditional jumps and predicated returns).
+     (ZF/CF knowledge at conditional jumps and predicated returns),
+     whose shift-count and call-offset parts are now static, leaving
+     only known-flag readiness and return-stack depth below eight.
   `nan0s_unified_image_x64_reference_window_iffN` and its `_split`
   version state the same equivalence directly on the explicit
   `lic_x64_window_halting` source class, with the physical window bound
