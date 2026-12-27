@@ -17,6 +17,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86RelocRun MinskyNaN16LiteralX86RelocFixture
   MinskyNaN16LiteralX86RefIsaShadow
   MinskyNaN16LiteralX64BinaryHalt
+  MinskyNaN16LiteralX64ControlAbstract
   MinskyNaN16LiteralX64ControlSimAux
   MinskyNaN16LiteralX64ControlShape
   MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralX86Concrete
