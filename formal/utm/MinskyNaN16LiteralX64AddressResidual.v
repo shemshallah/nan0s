@@ -503,7 +503,7 @@ Proof.
     + assert (HnoWrite : x64_fixture_writes_reg5 ins = false).
       { apply (ctrl_need_r5_no_write s ins Habs HneedCur HnthAbs). }
       rewrite (fixture_reg5_unchanged tn L ins HnoWrite).
-      apply (proj2 Haddr). rewrite <- Hpc. exact HneedCur.
+      apply (proj2 Haddr). rewrite Hpc. exact HneedCur.
     + rewrite HnthNth in Hset.
       exact (ins_sets_r5_104_sound tn L ins Hlen Hset).
 Qed.
