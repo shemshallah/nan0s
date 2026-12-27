@@ -176,9 +176,8 @@ Qed.
 Definition x64_step_extra_residual (L : LPState) (ins : InstrP) : Prop :=
   match ins with
   | pLD _ 7 imm =>
-      N.to_nat (lget_regN (lp_reg L) 7) + imm < x64_lim32
-  | pST _ 3 0 =>
-      N.to_nat (lget_regN (lp_reg L) 3) < x64_lim32
+      if Nat.eqb imm 0 then True
+      else N.to_nat (lget_regN (lp_reg L) 7) + imm < x64_lim32
   | _ => True
   end.
 
@@ -224,13 +223,20 @@ Proof.
       subst a. rewrite Hr0. cbn [N.to_nat].
       apply le_103_lt_x64_lim32. exact Himm.
     + apply Nat.eqb_eq in Ha7. subst a.
-      exact Hres.
+      cbn [x64_step_extra_residual] in Hres.
+      destruct (Nat.eqb imm 0) eqn:Eimm.
+      * apply Nat.eqb_eq in Eimm. subst imm.
+        rewrite Nat.add_0_r.
+        apply N_to_nat_lt_two32_of_N.
+        apply Hregs. lia.
+      * exact Hres.
     + apply Nat.eqb_eq in Himm0. subst imm.
       unfold LPInstrSideN in Hside. destruct Hside as [Hd Ha].
       rewrite Nat.add_0_r.
       apply N_to_nat_lt_two32_of_N.
       apply Hregs. exact Ha.
   - (* pST *)
+    unfold LPInstrSideN in Hside. destruct Hside as [Hd [Ha _]].
     apply orb_true_iff in Hshape.
     destruct Hshape as [Hshape | Hshape].
     + apply andb_true_iff in Hshape. destruct Hshape as [Ha0 Himm].
@@ -239,8 +245,10 @@ Proof.
       apply le_103_lt_x64_lim32. exact Himm.
     + apply andb_true_iff in Hshape. destruct Hshape as [Ha3 Himm0].
       apply Nat.eqb_eq in Ha3. apply Nat.eqb_eq in Himm0.
-      subst a. subst imm. cbn [x64_step_extra_residual] in Hres.
-      rewrite Nat.add_0_r. exact Hres.
+      subst a. subst imm.
+      rewrite Nat.add_0_r.
+      apply N_to_nat_lt_two32_of_N.
+      apply Hregs. exact Ha.
   - (* pPUTC *)
     apply Nat.ltb_lt in Hshape. exact Hshape.
 Qed.
