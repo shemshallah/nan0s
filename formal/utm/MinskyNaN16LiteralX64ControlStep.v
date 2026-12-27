@@ -390,11 +390,10 @@ Proof.
   - (* pRETP *)
     right. exists (ctrl_next_abs tn L stack zk ck s (pRETP p)).
     assert (Hin : In (ctrl_next_abs tn L stack zk ck s (pRETP p)) (abs_step s)).
-    { apply ctrl_next_abs_retp_in; try assumption.
-      * cbn [LPInstrSideN] in Hside. exact Hside.
-      * pose proof (abs_hwr_stack_head_of_ok s (pRETP p)
-          Hhwrok Hnth_abs) as Hhead.
-        cbn in Hhead. exact Hhead.
+    { pose proof (abs_hwr_stack_head_of_ok s (pRETP p)
+        Hhwrok Hnth_abs) as Hhead.
+      cbn in Hhead.
+      apply ctrl_next_abs_retp_in; auto.
     }
     split; [exact Hin|].
     apply ctrl_inv_next_of_member; auto.
