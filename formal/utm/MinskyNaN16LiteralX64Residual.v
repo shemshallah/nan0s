@@ -239,7 +239,7 @@ Proof.
       apply le_103_lt_x64_lim32. exact Himm.
     + apply andb_true_iff in Hshape. destruct Hshape as [Ha3 Himm0].
       apply Nat.eqb_eq in Ha3. apply Nat.eqb_eq in Himm0.
-      subst a, imm. cbn [x64_step_extra_residual] in Hres.
+      subst a. subst imm. cbn [x64_step_extra_residual] in Hres.
       exact Hres.
   - (* pPUTC *)
     apply Nat.ltb_lt in Hshape. exact Hshape.
