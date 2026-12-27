@@ -96,7 +96,8 @@ Proof.
       rewrite (lget_regN_lset_word_eq (lp_reg L) 15 _)
         by (rewrite Hlen; lia).
       unfold lget_reg. rewrite Hr0. cbn [N.to_nat].
-      rewrite Hmem103. reflexivity.
+      change (word_payload (mem_getN tn (lp_mem L) 103) = N.of_nat 7).
+      exact Hmem103.
     + apply Nat.eqb_neq in Ed.
       rewrite (lget_lset_neq (lp_reg L) d _ 15).
       2: { intro H; apply Ed; symmetry; exact H. }
