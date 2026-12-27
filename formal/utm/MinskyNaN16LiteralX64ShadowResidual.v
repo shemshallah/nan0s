@@ -64,6 +64,10 @@ Proof.
       cbn [x64_ref_lp_shadow_ins_bool x64_ref_lp_shadow_residual] in *;
       try reflexivity;
       exact Hres.
+  - (* pSHL *)
+    exact Hctrl.
+  - (* pSHR *)
+    exact Hctrl.
   - (* pCALL *)
     apply andb_true_iff. split.
     + exact Hres.
@@ -71,10 +75,6 @@ Proof.
       apply fixture_block_offset_lt_two32. lia.
   - (* pRETP *)
     exact Hres.
-  - (* pSHL *)
-    exact Hctrl.
-  - (* pSHR *)
-    exact Hctrl.
 Qed.
 
 Fixpoint x64_ref_lp_shadow_check_residual
