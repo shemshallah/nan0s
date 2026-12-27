@@ -126,3 +126,178 @@ Proof.
 Qed.
 
 Print Assumptions r15_step_shape.
+
+Definition r3_after (ins : InstrP) (old : bool) : bool :=
+  match ins with
+  | pMOVI d imm =>
+      if Nat.eqb d 3 then Nat.leb 4096 imm else old
+  | pLD d _ _ =>
+      if Nat.eqb d 3 then true else old
+  | _ => old
+  end.
+
+Lemma abs_r3_next_eq_r3_after :
+  forall s ins,
+    abs_r3_next s ins = r3_after ins (ca_r3hi s).
+Proof. intros s ins. destruct ins; reflexivity. Qed.
+
+Lemma r3_step_shape :
+  forall tn L ins old,
+    LPReadyN tn L ->
+    LPInstrSideN tn L ins ->
+    r3_shape (lp_pc L) ins = true ->
+    lget_regN (lp_reg L) 0 = 0%N ->
+    word_payload (mem_getN tn (lp_mem L) 99) = N.of_nat tape_lo ->
+    (old = true -> (4096 <= lget_reg (lp_reg L) 3)%nat) ->
+    (old = false -> (lget_reg (lp_reg L) 3 < 103)%nat) ->
+    (Nat.eqb (lp_pc L) 22 = true -> old = true) ->
+    (Nat.eqb (lp_pc L) 42 = true -> old = true) ->
+    (Nat.eqb (lp_pc L) 92 = true -> old = false) ->
+    (r3_after ins old = true ->
+      (4096 <= lget_reg (lp_reg (lp_execN tn L ins)) 3)%nat) /\
+    (r3_after ins old = false ->
+      (lget_reg (lp_reg (lp_execN tn L ins)) 3 < 103)%nat).
+Proof.
+  intros tn L ins old Hready Hside Hsh3 Hr0 Hmem99 Hhi Hlo H22 H42 H92.
+  destruct Hready as [Hwf Hwords Hlen Hregs].
+  destruct ins;
+    cbn [lp_execN lp_reg r3_after r3_shape] in *.
+  - (* pCMP *) exact (conj Hhi Hlo).
+  - (* pJMP *) exact (conj Hhi Hlo).
+  - (* pSHL *)
+    destruct (Nat.eqb d 3) eqn:Ed; [cbn in Hsh3; discriminate Hsh3|].
+    apply Nat.eqb_neq in Ed.
+    assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d (shl32N (lget_regN (lp_reg L) a) (imm mod 32)))) 3
+                   = lget_reg (lp_reg L) 3).
+    { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3).
+      - reflexivity.
+      - intro H; apply Ed; symmetry; exact H. }
+    split; intros H; [rewrite Hnew; exact (Hhi H)|rewrite Hnew; exact (Hlo H)].
+  - (* pSHR *)
+    destruct (Nat.eqb d 3) eqn:Ed; [cbn in Hsh3; discriminate Hsh3|].
+    apply Nat.eqb_neq in Ed.
+    assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d (shr32N (lget_regN (lp_reg L) a) (imm mod 32)))) 3
+                   = lget_reg (lp_reg L) 3).
+    { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3).
+      - reflexivity.
+      - intro H; apply Ed; symmetry; exact H. }
+    split; intros H; [rewrite Hnew; exact (Hhi H)|rewrite Hnew; exact (Hlo H)].
+  - (* pADD *)
+    destruct (Nat.eqb d 3) eqn:Ed.
+    + apply Nat.eqb_eq in Ed. subst d.
+      apply andb_true_iff in Hsh3. destruct Hsh3 as [Ha HpcB].
+      apply Nat.eqb_eq in Ha. subst a.
+      apply orb_true_iff in HpcB. destruct HpcB as [HpcB | HpcB];
+        apply andb_true_iff in HpcB; destruct HpcB as [Hpc Hb].
+      * apply Nat.eqb_eq in Hpc; apply Nat.eqb_eq in Hb.
+        assert (Holdtrue : old = true) by (apply H22; apply Nat.eqb_eq; exact Hpc).
+        rewrite Holdtrue in *.
+        split.
+        -- intros _. pose proof (Hhi eq_refl) as Hside3.
+           pose proof Hside as Hs. cbn [LPInstrSideN] in Hs.
+           destruct Hs as [_ [_ [_ [_ Hsumb]]]].
+           unfold lget_reg in *. rewrite (to_nat_mod32N_add_small _ _ Hsumb).
+           lia.
+        -- intros H; discriminate H.
+      * apply Nat.eqb_eq in Hpc; apply Nat.eqb_eq in Hb.
+        assert (Holdtrue : old = true) by (apply H42; apply Nat.eqb_eq; exact Hpc).
+        rewrite Holdtrue in *.
+        split.
+        -- intros _. pose proof (Hhi eq_refl) as Hside3.
+           pose proof Hside as Hs. cbn [LPInstrSideN] in Hs.
+           destruct Hs as [_ [_ [_ [_ Hsumb]]]].
+           unfold lget_reg in *. rewrite (to_nat_mod32N_add_small _ _ Hsumb).
+           lia.
+        -- intros H; discriminate H.
+    + apply Nat.eqb_neq in Ed.
+      assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d
+        (mod32N (N.add (lget_regN (lp_reg L) 3) (lget_regN (lp_reg L) b))))) 3
+          = lget_reg (lp_reg L) 3).
+      { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
+          [reflexivity|intro H; apply Ed; symmetry; exact H]. }
+      split; intros H; [rewrite Hnew; exact (Hhi H)|rewrite Hnew; exact (Hlo H)].
+  - (* pSUB *)
+    destruct (Nat.eqb d 3) eqn:Ed.
+    + apply Nat.eqb_eq in Ed. subst d.
+      apply andb_true_iff in Hsh3. destruct Hsh3 as [HpcB Hb].
+      apply andb_true_iff in HpcB. destruct HpcB as [Hpc Ha].
+      apply Nat.eqb_eq in Hpc. apply Nat.eqb_eq in Ha. apply Nat.eqb_eq in Hb.
+      subst a. subst b.
+      assert (Holdfalse : old = false) by (apply H92; apply Nat.eqb_eq; exact Hpc).
+      rewrite Holdfalse in *.
+      split.
+      * intros H; discriminate H.
+      * intros _. pose proof (Hlo eq_refl) as Holdlow.
+        pose proof Hside as Hs. cbn [LPInstrSideN] in Hs.
+        destruct Hs as [_ [_ [_ [_ Hle]]]].
+        unfold lget_reg in *.
+        rewrite (to_nat_sub32N _ _ (Hregs 3 ltac:(lia)) Hle).
+        lia.
+    + apply Nat.eqb_neq in Ed.
+      assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d
+        (sub32N (lget_regN (lp_reg L) 3) (lget_regN (lp_reg L) b)))) 3
+          = lget_reg (lp_reg L) 3).
+      { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
+          [reflexivity|intro H; apply Ed; symmetry; exact H]. }
+      split; intros H; [rewrite Hnew; exact (Hhi H)|rewrite Hnew; exact (Hlo H)].
+  - (* pLD *)
+    destruct (Nat.eqb d 3) eqn:Ed.
+    + apply Nat.eqb_eq in Ed. subst d.
+      apply andb_true_iff in Hsh3. destruct Hsh3 as [HpcB Himm].
+      apply andb_true_iff in HpcB. destruct HpcB as [Hpc Ha].
+      apply Nat.eqb_eq in Hpc. apply Nat.eqb_eq in Ha. apply Nat.eqb_eq in Himm.
+      subst a. subst imm.
+      split.
+      * intros _. rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _) by (rewrite Hlen; lia).
+        unfold lget_reg. unfold lget_reg in Hmem99.
+        rewrite Hr0. cbn [N.to_nat].
+        change (N.to_nat (word_payload (mem_getN tn (lp_mem L) 99)) = 4096 -> True) in *.
+        rewrite Hmem99. cbn [N.to_nat]. unfold tape_lo. lia.
+      * intros H; discriminate H.
+    + apply Nat.eqb_neq in Ed.
+      assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d
+        (word_payload (mem_getN tn (lp_mem L) (lget_reg (lp_reg L) a + imm))))) 3
+          = lget_reg (lp_reg L) 3).
+      { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
+          [reflexivity|intro H; apply Ed; symmetry; exact H]. }
+      split; intros H; [rewrite Hnew; exact (Hhi H)|rewrite Hnew; exact (Hlo H)].
+  - (* pST *) exact (conj Hhi Hlo).
+  - (* pMOVI *)
+    destruct (Nat.eqb d 3) eqn:Ed.
+    + apply Nat.eqb_eq in Ed. subst d.
+      apply orb_true_iff in Hsh3. destruct Hsh3 as [Hsh3 | Hsh3].
+      * apply andb_true_iff in Hsh3. destruct Hsh3 as [Hpc Himm].
+        apply Nat.eqb_eq in Hpc. apply Nat.eqb_eq in Himm. subst imm.
+        rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _) by (rewrite Hlen; lia).
+        split.
+        -- intros _. unfold lget_reg. cbn [N.to_nat]. lia.
+        -- intros H. cbn in H. discriminate H.
+      * apply andb_true_iff in Hsh3. destruct Hsh3 as [Hpc Himm].
+        apply Nat.eqb_eq in Hpc. apply Nat.eqb_eq in Himm. subst imm.
+        rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _) by (rewrite Hlen; lia).
+        split.
+        -- intros H. cbn in H. discriminate H.
+        -- intros _. unfold lget_reg. cbn [N.to_nat]. lia.
+    + apply Nat.eqb_neq in Ed.
+      assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d (N.of_nat imm))) 3
+                     = lget_reg (lp_reg L) 3).
+      { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
+          [reflexivity|intro H; apply Ed; symmetry; exact H]. }
+      split; intros H; [rewrite Hnew; exact (Hhi H)|rewrite Hnew; exact (Hlo H)].
+  - (* pBOOL *)
+    destruct (Nat.eqb d 3) eqn:Ed; [cbn in Hsh3; discriminate Hsh3|].
+    apply Nat.eqb_neq in Ed.
+    assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d
+      (bool_resN tbl (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b)))) 3
+        = lget_reg (lp_reg L) 3).
+    { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
+        [reflexivity|intro H; apply Ed; symmetry; exact H]. }
+    split; intros H; [rewrite Hnew; exact (Hhi H)|rewrite Hnew; exact (Hlo H)].
+  - (* pPUTC *) exact (conj Hhi Hlo).
+  - (* pCALL *) exact (conj Hhi Hlo).
+  - (* pRET *) exact (conj Hhi Hlo).
+  - (* pRETP *) exact (conj Hhi Hlo).
+  - (* pHALT *) exact (conj Hhi Hlo).
+Qed.
+
+Print Assumptions r3_step_shape.

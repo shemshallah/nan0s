@@ -138,10 +138,13 @@ Definition abs_r15_next (s : CtrlAbs) (ins : InstrP) : nat :=
   end.
 
 Definition abs_r3_next (s : CtrlAbs) (ins : InstrP) : bool :=
-  if Nat.eqb (ca_pc s) 15 then true
-  else if Nat.eqb (ca_pc s) 41 then true
-  else if Nat.eqb (ca_pc s) 86 then false
-  else ca_r3hi s.
+  match ins with
+  | pMOVI d imm =>
+      if Nat.eqb d 3 then Nat.leb 4096 imm else ca_r3hi s
+  | pLD d _ _ =>
+      if Nat.eqb d 3 then true else ca_r3hi s
+  | _ => ca_r3hi s
+  end.
 
 Definition abs_ins_step (s : CtrlAbs) (ins : InstrP) : list CtrlAbs :=
   let pc := ca_pc s in
