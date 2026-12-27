@@ -83,6 +83,22 @@ Qed.
 
 (** ** Byte-offset bound for every fixture program counter *)
 
+Lemma x64_program_bytes_cons :
+  forall ins rest,
+    x64_program_bytes (ins :: rest) =
+    x64_block_bytes ins ++ x64_program_bytes rest.
+Proof.
+  intros ins rest.
+  unfold x64_program_bytes.
+  rewrite x64_program_flat_bytes.
+  change (concat (x64_block_bytes ins :: map x64_block_bytes rest) =
+    x64_block_bytes ins ++
+      x64_encode_program (x64_program rest)).
+  cbn [concat].
+  rewrite <- x64_program_flat_bytes.
+  reflexivity.
+Qed.
+
 Lemma x64_block_offset_le_program_bytes :
   forall prog pc,
     pc <= List.length prog ->
@@ -96,9 +112,7 @@ Proof.
       assert (Hk : k <= List.length rest) by lia.
       specialize (IH k Hk).
       cbn [x64_block_offset].
-      unfold x64_program_bytes in *.
-      rewrite x64_program_flat_bytes in *.
-      cbn [map concat].
+      rewrite x64_program_bytes_cons.
       rewrite List.length_app.
       lia.
 Qed.
