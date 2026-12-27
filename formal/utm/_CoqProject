@@ -313,3 +313,4 @@ MinskyNaN16LiteralX64ControlAbstract.v
 MinskyNaN16LiteralX64ControlShape.v
 MinskyNaN16LiteralX64ControlSimAux.v
 MinskyNaN16LiteralX64ControlResidualSound.v
+MinskyNaN16LiteralX64ControlSimStepAux.v

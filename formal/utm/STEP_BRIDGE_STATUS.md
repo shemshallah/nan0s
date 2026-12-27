@@ -2952,6 +2952,10 @@ frame; the canonical VM/address halting form is already unconditional.
   `ctrl_residual_sound`: every concrete state satisfying `CtrlInv`
   satisfies both `x64_hwr_lp_stack_residual` and
   `x64_ref_lp_shadow_residual` for its current fixture instruction.
+  `MinskyNaN16LiteralX64ControlSimStepAux.v` starts the concrete field
+  update decomposition with `lget_lset_neq` and `r15_step_shape`, proving
+  the link-register update law `r15_after` directly from the static
+  instruction-shape audit and special cell-103 invariant.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
