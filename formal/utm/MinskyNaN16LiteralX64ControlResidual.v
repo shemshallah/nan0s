@@ -237,19 +237,20 @@ Proof.
 Qed.
 
 Lemma x64_hwr_lp_ins_bool_of_fixture :
-  forall tn L stack pc ins,
-    nth_error fixture_prog_full pc = Some ins ->
+  forall tn L stack ins,
+    nth_error fixture_prog_full (lp_pc L) = Some ins ->
     LPInstrSideN tn L ins ->
     lp_k L < 4 ->
     x64_hwr_lp_stack_residual L stack ins ->
     x64_hwr_lp_ins_bool fixture_prog_full L stack ins = true.
 Proof.
-  intros tn L stack pc ins Hnth Hside Hk Hres.
+  intros tn L stack ins Hnth Hside Hk Hres.
   assert (Hin : In ins fixture_prog_full).
   { eapply nth_error_In. exact Hnth. }
   assert (Hctrl : x64_fixture_control_shape ins = true).
   { apply fixture_in_control_shape. exact Hin. }
-  assert (Hpc : pc < 99) by (apply nth_error_fixture_lt99 with ins; exact Hnth).
+  assert (Hpc : lp_pc L < 99)
+    by (apply nth_error_fixture_lt99 with ins; exact Hnth).
   destruct ins;
     cbn [x64_hwr_lp_ins_bool x64_hwr_lp_stack_residual
           x64_fixture_control_shape] in *;
@@ -314,7 +315,7 @@ Proof.
       rewrite Eh, Hdec in Hres. destruct Hres as [Hstep HtailRes].
       cbn [x64_hwr_lp_ok_check]. rewrite Eh, Hdec.
       apply andb_true_iff. split.
-      * exact (x64_hwr_lp_ins_bool_of_fixture tn L stack (lp_pc L) ins
+      * exact (x64_hwr_lp_ins_bool_of_fixture tn L stack ins
           Hnth Hside Hk Hstep).
       * apply (IH (lp_execN tn L ins)
           (x64_hwr_lp_next_stack L ins stack)).
