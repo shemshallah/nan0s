@@ -104,6 +104,7 @@ COQ_X64_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Residual.v"
 COQ_X64_CONTROL_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlResidual.v"
 COQ_X64_SHADOW_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64ShadowResidual.v"
 COQ_X64_RESIDUAL_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64ResidualUniversality.v"
+COQ_X64_RESIDUAL_CHECK = ROOT / "formal/utm/MinskyNaN16LiteralX64ResidualCheck.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3105,6 +3106,15 @@ def main() -> int:
                 "Theorem nan0s_unified_image_x64_reference_residual_iffN",
             )
         ),
+    )
+    try:
+        x64_residual_check_text = COQ_X64_RESIDUAL_CHECK.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 residual full-check constructor file present", False, str(exc))
+        x64_residual_check_text = ""
+    checker.check(
+        "Coq x64 residual full-check constructor declarations",
+        "Theorem x64_embedded_full_check_of_residuals" in x64_residual_check_text,
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()

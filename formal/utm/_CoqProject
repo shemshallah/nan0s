@@ -306,3 +306,4 @@ MinskyNaN16LiteralX64Residual.v
 MinskyNaN16LiteralX64ControlResidual.v
 MinskyNaN16LiteralX64ShadowResidual.v
 MinskyNaN16LiteralX64ResidualUniversality.v
+MinskyNaN16LiteralX64ResidualCheck.v

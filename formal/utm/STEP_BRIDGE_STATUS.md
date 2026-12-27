@@ -2921,6 +2921,10 @@ frame; the canonical VM/address halting form is already unconditional.
   `x64_hwr_lp_ok_check_residual` and
   `x64_ref_lp_shadow_check_residual`, using
   `LPReadyN_x64_embedded_loop_init_of_bounds`.
+  `MinskyNaN16LiteralX64ResidualCheck.v` gives the direct construction
+  `x64_embedded_full_check_of_residuals`: from the three residuals
+  along a safe halted embedded run it builds the combined boolean
+  full-checker bit `x64_embedded_full_check ... = true`.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
