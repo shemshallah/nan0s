@@ -3,12 +3,11 @@
     Most [x64_step_extra] obligations for the fixed fixture program are
     structurally discharged: [PUTC] registers are below 16, loads/stores
     with immediate displacements use register zero, whose value is
-    preserved as zero along every safe fixture run, and loads through
-    other registers have zero displacement.  Only two dynamic residual
-    cases remain visible:
-
-    - loads based on register 7 ([pLD _ 7 imm]),
-    - the tape store [pST _ 3 0].
+    preserved as zero along every safe fixture run, loads through other
+    registers have zero displacement, and the tape store base register
+    is bounded by [LPReadyN].  Only one dynamic residual case remains
+    visible: positive-displacement loads based on register 7
+    ([pLD _ 7 imm] with [imm] nonzero).
 
     The module proves the static shape audit, register-zero preservation,
     and the reduction from [x64_run_extra] to the residual recursive
