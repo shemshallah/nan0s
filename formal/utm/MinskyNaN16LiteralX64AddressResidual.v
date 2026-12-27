@@ -17,6 +17,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86Asm MinskyNaN16LiteralX86Exec
   MinskyNaN16LiteralX86ExecMem MinskyNaN16LiteralX86ExecFull
   MinskyNaN16LiteralX86Invariants MinskyNaN16LiteralX86Fetch
+  MinskyNaN16LiteralX86RelocRun MinskyNaN16LiteralX86RelocFixture
+  MinskyNaN16LiteralX86RefIsaShadow
   MinskyNaN16LiteralX64BinaryHalt MinskyNaN16LiteralX64Residual
   MinskyNaN16LiteralX64ControlAbstract
   MinskyNaN16LiteralX64ControlSimAux
