@@ -37,9 +37,8 @@ Proof.
       replace (i + 0) with i by lia. exact Hpa.
     + cbn [nth_error] in Hnth.
       cbn [forallb_idx] in H. apply andb_true_iff in H. destruct H as [_ Hrest].
-      specialize (IH (S i) k x Hrest).
       replace (i + S k) with (S i + k) by lia.
-      exact IH.
+      eapply IH; [exact Hrest|exact Hnth].
 Qed.
 
 Definition r15_shape (pc : nat) (ins : InstrP) : bool :=
