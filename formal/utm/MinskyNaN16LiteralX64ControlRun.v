@@ -63,7 +63,7 @@ Proof.
     change (lget_regN (lp_loop_init_regsN (S m)) 15 = N.of_nat 32).
     apply lp_loop_init_regsN_r15.
   - cbn. intro H. discriminate H.
-  - cbn. intros _. unfold lget_reg.
+  - intros _. unfold lget_reg.
     rewrite x64_embedded_loop_init_regs3. cbn. lia.
   - exact Hready.
   - unfold x64_embedded_loop_init, lp_loop_initN. cbn [lp_k]. lia.
