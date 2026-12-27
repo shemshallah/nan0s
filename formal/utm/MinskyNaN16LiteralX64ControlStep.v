@@ -208,11 +208,13 @@ Proof.
   unfold abs_step, ctrl_next_abs.
   cbn [abs_step abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
        x64_ref_next_known abs_r15_next abs_r3_next].
+  Show.
   rewrite Hnth.
   try rewrite Hpc; try rewrite Hstk; try rewrite Est;
     try rewrite Hzk; try rewrite Hck; try rewrite Hreg15.
+  Show.
   try rewrite Nat.eqb_refl.
-  cbn; first [apply in_eq | left; reflexivity | reflexivity | auto].
+  cbn; Show; first [apply in_eq | left; reflexivity | reflexivity | auto].
 Qed.
 
 Lemma ctrl_next_abs_retp_in :
