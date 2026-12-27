@@ -310,3 +310,4 @@ MinskyNaN16LiteralX64ResidualCheck.v
 MinskyNaN16LiteralX64ReferenceConcreteThree.v
 MinskyNaN16LiteralX64ReferenceConcreteLookupTwo.v
 MinskyNaN16LiteralX64ControlAbstract.v
+MinskyNaN16LiteralX64ControlShape.v

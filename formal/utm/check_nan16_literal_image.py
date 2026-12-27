@@ -108,6 +108,7 @@ COQ_X64_SHADOW_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64ShadowResidual
 COQ_X64_RESIDUAL_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64ResidualUniversality.v"
 COQ_X64_RESIDUAL_CHECK = ROOT / "formal/utm/MinskyNaN16LiteralX64ResidualCheck.v"
 COQ_X64_CONTROL_ABSTRACT = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlAbstract.v"
+COQ_X64_CONTROL_SHAPE = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlShape.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3167,6 +3168,24 @@ def main() -> int:
                 "Lemma ctrl_abs_ok_local",
                 "Lemma ctrl_abs_ok_step",
                 "Lemma ctrl_abs_init_ok",
+            )
+        ),
+    )
+    try:
+        x64_control_shape_text = COQ_X64_CONTROL_SHAPE.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 control shape audit file present", False, str(exc))
+        x64_control_shape_text = ""
+    checker.check(
+        "Coq x64 control shape audit declarations",
+        all(
+            marker in x64_control_shape_text
+            for marker in (
+                "Lemma fixture_prog_full_ins_shape",
+                "Lemma fixture_ins_shape_of_nth",
+                "Lemma ins_shape_r15",
+                "Lemma ins_shape_r3",
+                "Lemma ins_shape_store",
             )
         ),
     )
