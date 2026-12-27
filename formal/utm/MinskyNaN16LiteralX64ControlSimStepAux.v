@@ -260,9 +260,10 @@ Proof.
       subst a. subst imm.
       split.
       * intros _.
+        unfold lget_reg.
         rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _)
           by (rewrite Hlen; lia).
-        unfold lget_reg. rewrite Hr0. cbn [N.to_nat].
+        rewrite Hr0. cbn [N.to_nat].
         rewrite Hmem99, Nat2N.id. unfold tape_lo. lia.
       * intros H; discriminate H.
     + apply Nat.eqb_neq in Ed.
@@ -279,16 +280,18 @@ Proof.
       apply orb_true_iff in Hsh3. destruct Hsh3 as [Hsh3 | Hsh3].
       * apply andb_true_iff in Hsh3. destruct Hsh3 as [Hpc Himm].
         apply Nat.eqb_eq in Hpc. apply Nat.eqb_eq in Himm. subst imm.
+        unfold lget_reg.
         rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _) by (rewrite Hlen; lia).
         split.
-        -- intros _. unfold lget_reg. cbn [N.to_nat]. lia.
+        -- intros _. cbn [N.to_nat]. lia.
         -- intros H. cbn in H. discriminate H.
       * apply andb_true_iff in Hsh3. destruct Hsh3 as [Hpc Himm].
         apply Nat.eqb_eq in Hpc. apply Nat.eqb_eq in Himm. subst imm.
+        unfold lget_reg.
         rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _) by (rewrite Hlen; lia).
         split.
         -- intros H. cbn in H. discriminate H.
-        -- intros _. unfold lget_reg. cbn [N.to_nat]. lia.
+        -- intros _. cbn [N.to_nat]. lia.
     + apply Nat.eqb_neq in Ed.
       assert (Hnew : lget_reg (lset_word (lp_reg L) d (N.of_nat imm))) 3
                      = lget_reg (lp_reg L) 3).
