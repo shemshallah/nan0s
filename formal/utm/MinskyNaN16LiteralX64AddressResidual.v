@@ -552,7 +552,7 @@ Proof.
         N.to_nat (lget_regN (lp_reg L) 7) + 5 < 2 ^ 32).
     { apply nat_mod8_lt_two32_add5;
         [exact Hlt32| exact (proj1 Haddr)]. }
-    rewrite <- x64_lim32_eq.
+    rewrite x64_lim32_eq.
     lia.
   - apply Nat.eqb_neq in Ea.
     apply x64_step_extra_residual_ld_not7. exact Ea.
