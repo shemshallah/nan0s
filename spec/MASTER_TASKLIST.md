@@ -3497,11 +3497,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       ambiguous inherited nested types, !C0048 missing nested type/
       out-of-line nested class/static member, !C001E/!C0006 leaked
       unqualified nested names and !C0017 nested tag/non-class alias
-      conflict; limits: qualified elaborated-type-specifiers,
-      using-declarations/directives/namespaces, alias templates and nesting
-      beyond eight active defer frames remain unsupported (out-of-line nested
-      ctor/dtor/conversion-operator definitions, class-scoped enums and local
-      block-scope types landed in later items); gated by
+      conflict; limits: using-declarations/directives/namespaces, alias
+      templates and nesting beyond eight active defer frames remain
+      unsupported (out-of-line nested ctor/dtor/conversion-operator
+      definitions, class-scoped enums, local block-scope types and qualified
+      elaborated-type-specifiers landed in later items); gated by
       `ncc_cpp_nestedtype_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ out-of-line nested constructors, destructors and conversion
       operators: class_tag_match_rhs takes (class type, token word address)
@@ -3522,11 +3522,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       !C0017 wrong dtor tag name, !C001E unqualified nested ctor definition
       and !C0029 ctor argument-count mismatch; limits: out-of-line definitions
       whose class prefix itself names a private/protected nested type remain
-      access-checked from namespace context, qualified elaborated-type-
-      specifiers, using-declarations/directives/namespaces, alias templates
-      and nesting beyond eight active defer frames remain unsupported
-      (class-scoped enums and local block-scope types landed in later items);
-      gated by `ncc_cpp_nestool_gate` (native x86-64 positive + 9 negatives).
+      access-checked from namespace context, using-declarations/directives/
+      namespaces, alias templates and nesting beyond eight active defer frames
+      remain unsupported (class-scoped enums, local block-scope types and
+      qualified elaborated-type-specifiers landed in later items); gated by
+      `ncc_cpp_nestool_gate` (native x86-64 positive + 9 negatives).
 - [x] C++ class-scoped unscoped enumerations: p_enum_spec detects direct
       class member context (W_CLS_MEMB + W_STRUCTID), registers enum tags as
       class-scoped SK_MEMBER type aliases (SY_USED_CTYPE, SY_NP owner,
@@ -3601,9 +3601,43 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       declarations without body and local-class static-data-member
       prohibitions are not diagnosed yet, plus scoped enums/underlying types/
       enum-name qualification, using-declarations/directives/namespaces, alias
-      templates, qualified elaborated-type-specifiers and nesting beyond eight
-      defer frames remain unsupported; gated by `ncc_cpp_localtype_gate`
-      (native x86-64 positive + 12 negatives).
+      templates and nesting beyond eight defer frames remain unsupported;
+      qualified elaborated-type-specifiers landed in the next item; gated by
+      `ncc_cpp_localtype_gate` (native x86-64 positive + 12 negatives).
+- [x] C++ qualified elaborated-type-specifiers and out-of-line nested
+      definitions: p_struct_spec recognizes struct/class/union + qualified
+      name Outer[::...]::Inner, resolves via pts_qual_alias_try (access
+      !C0058, ambiguity !C005B, missing !C0048) and requires final alias
+      SY_USED_CLSTAG plus matching TY_STRUCT/TY_UNION kind else !C0017;
+      non-definition references return existing type without W_STRUCT_DECL
+      and restore caller W_STRUCTID/W_CLS_MEMB; following ':' or '{' is an
+      out-of-line nested class/union definition: qual_name_def_ahead scan
+      uses dedicated NCC_QC_SAVE snapshot, W_CT_NOACC skips ctype_access_check
+      during definition header resolution (private/protected nested types
+      definable out of line, ordinary refs still checked), resolved type id,
+      nested alias symbol and owner SY_NP -> W_CLS_PARENT feed normal base/
+      member/defer parse completing the forward type and pss_final tag size
+      update; p_enum_spec recognizes enum Outer::E, requires new
+      SY_USED_CENUM bit (0x00200000 set with SY_USED_CTYPE on class enum tag
+      aliases) and returns T_INT; pss_friend_decl accepts qualified friend
+      class/struct/union Outer::X; validating CLSTAG and registering final
+      name; new scratch W_CT_NOACC lives at 0xF0936; positive covers
+      qualified elaborated struct/class/union/enum in vars/pointers/params/
+      returns/casts/sizeof/new/delete/arrays/typedef/const-ref, local
+      qualified nested types, private outer type in nested member decls,
+      inherited nested/enum qualification, public/private/class-key/union/
+      base-clause/two-level/out-of-line definitions, forward pointer before
+      definition, out-of-line methods, nested deferred methods/loops,
+      qualified friend decl parsing, host clang++/g++ parity and native
+      x86-64; 12 negatives cover !C0048 missing outer/final/enum qualifiers,
+      !C0058 private nested class/enum and private intermediate qualifier,
+      !C005B ambiguous inherited nested types, !C0017 class-key/union/enum/
+      typedef/out-of-line definition kind mismatches; limits: out-of-line
+      nested enum definitions, enum-name qualification (Outer::E::A /
+      EnumName::A), scoped enums/underlying-type/forward ': type', typedef
+      aliases in elaborated specifiers, friend access through nested class
+      records and existing using/alias-template/namespace/defer-depth limits;
+      gated by `ncc_cpp_elabtype_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

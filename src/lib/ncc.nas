@@ -1812,6 +1812,7 @@
 ; class-scoped typedefs (SK_MEMBER entries marked in SY_USED, owner in SY_NP)
 .equ SY_USED_CTYPE  0x00400000 ; SK_MEMBER symbol is a class-scoped typedef
 .equ SY_USED_CLSTAG 0x00800000 ; class-scoped typedef symbol names a nested class tag
+.equ SY_USED_CENUM  0x00200000 ; class-scoped alias names an unscoped enum tag
 .equ W_CTX_CLS      0xF0920  ; current class context for class-scoped types
 .equ W_CTX_OLD      0xF0921  ; saved W_CURTHIS across friend check
 .equ W_CTX_TMP      0xF0922  ; class scope probe scratch result
@@ -1834,6 +1835,7 @@
 .equ W_RSV_ENSCOPE  0xF0933  ; enclosing block scope for replayed method lookup
 .equ W_RSV_ENFUNC   0xF0934  ; enclosing function symbol for static-local access
 .equ W_SCOPEHI      0xF0935  ; next fresh high scope id for replayed methods
+.equ W_CT_NOACC     0xF0936  ; skip class type access checks for out-of-line def
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -9192,6 +9194,11 @@ ST r1,r14,0
 ADD r14,r14,r13
 ST r2,r14,0
 ADD r14,r14,r13
+LD r3,r0,#W_CT_NOACC
+CMP r3,r0
+JMP[EQ] @ctac_go
+JMP @ctac_ok
+ctac_go:
 ADDI r3,r14,-2
 LD r1,r3,0
 CALL @sym_entry
@@ -10668,6 +10675,38 @@ pes_owner_set:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
+; qualified elaborated enum type: enum Outer[::...]::E
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pes_not_qual
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pes_not_qual
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pes_not_qual
+CALL @pts_qual_alias_try
+CMP r1,r0
+JMP[NE] @pesq_ok
+MOVI r1,72
+CALL @p_err
+pesq_ok:
+; final qualified alias must be a class-scoped enum tag
+LD r1,r0,#W_CTQ_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @pes_done
+MOVI r1,23
+CALL @p_err
+JMP @pes_done
+pes_not_qual:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -10698,7 +10737,7 @@ MOVI r2,#T_INT
 ST r2,r1,#SY_TYPE
 MOVI r2,4
 ST r2,r1,#SY_SIZE
-LA r2,0x00400000
+LA r2,0x00600000
 ST r2,r1,#SY_USED
 JMP @pes_tag_adv
 pes_tag_local:
@@ -10880,6 +10919,58 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; qual_name_def_ahead: current token is the first IDENT of a qualified name;
+; non-consuming r1=1 when the token after the final qualified segment is
+; '{' or ':' (an out-of-line nested class definition header).
+qual_name_def_ahead:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+LA r1,#NCC_QC_SAVE
+CALL @snap_save
+qnd_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @qnd_done
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @qnd_done
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @qnd_done
+CALL @p_adv
+JMP @qnd_l
+qnd_done:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @qnd_restore
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @qnd_yes
+MOVI r2,#P_COLON
+CMP r1,r2
+JMP[NE] @qnd_restore
+qnd_yes:
+ADDI r3,r14,-1
+MOVI r1,1
+ST r1,r3,0
+qnd_restore:
+LA r1,#NCC_QC_SAVE
+CALL @snap_restore
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_struct_spec: r1=TY_STRUCT/TY_UNION -> type id (full parser below)
 ; p_struct_spec: r1=TY_STRUCT/TY_UNION -> type id
 ; p_struct_spec: r1=TY_STRUCT/TY_UNION -> type id
@@ -10916,10 +11007,96 @@ LD r1,r0,#W_TMPCLASS
 ST r1,r0,#W_BASE_ACCESS
 ST r1,r0,#W_BASE_FIRSTACC
 CALL @p_adv
+; qualified elaborated class/union type or out-of-line nested definition:
+; struct/class/union Outer[::...]::Inner
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pss_tag_done_store
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pss_tag_unqual
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pss_tag_unqual
+; out-of-line nested definitions bypass namespace access checks while
+; resolving the qualified class header (the class is its own member context)
+CALL @qual_name_def_ahead
+CMP r1,r0
+JMP[EQ] @pssq_no_defmode
+MOVI r1,1
+ST r1,r0,#W_CT_NOACC
+pssq_no_defmode:
+; restore enclosing class access context for qualified lookup
+LD r1,r0,#W_CLS_PARENT
+ST r1,r0,#W_STRUCTID
+CALL @pts_qual_alias_try
+ST r0,r0,#W_STRUCTID
+ST r0,r0,#W_CT_NOACC
+CMP r1,r0
+JMP[NE] @pssq_ok
+MOVI r1,72
+CALL @p_err
+pssq_ok:
+; final qualified alias must be a class/union tag of the matching kind
+LD r1,r0,#W_CTQ_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00800000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pssq_bad
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
+LD r2,r0,#W_STRUCTKIND
+MOVI r3,#TY_UNION
+CMP r2,r3
+JMP[EQ] @pssq_union_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[NE] @pssq_bad
+JMP @pssq_kind_ok
+pssq_union_kind:
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @pssq_bad
+pssq_kind_ok:
+; a following ':' or '{' begins an out-of-line nested definition; otherwise
+; this is a qualified elaborated-type-specifier naming the existing tag
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pssq_ref
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @pssq_def
+MOVI r2,#P_COLON
+CMP r1,r2
+JMP[EQ] @pssq_def
+pssq_ref:
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_STRUCTID
+JMP @pss_d
+pssq_def:
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_STRUCTID
+LD r1,r0,#W_CTQ_SYM
+ST r1,r0,#W_STAG
+CALL @sym_entry
+LD r2,r1,#SY_NP
+ST r2,r0,#W_CLS_PARENT
+JMP @pss_tag_done_store
+pssq_bad:
+MOVI r1,23
+CALL @p_err
+LD r1,r0,#W_TY_ID
+ST r1,r0,#W_STRUCTID
+JMP @pss_d
+pss_tag_unqual:
 LD r1,r0,#W_CLS_PARENT
 CMP r1,r0
 JMP[EQ] @pss_tag_global
@@ -47854,18 +48031,57 @@ JMP[EQ] @pfd_class
 JMP @pfd_func
 pfd_class:
 CALL @p_adv
+; qualified friend class/struct/union Outer[::...]::Inner
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
-JMP[EQ] @pfd_class_name
+JMP[NE] @pfd_class_bad
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pfd_class_plain
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pfd_class_plain
+CALL @pts_qual_alias_try
+CMP r1,r0
+JMP[NE] @pfd_q_ok
+MOVI r1,72
+CALL @p_err
+pfd_q_ok:
+LD r1,r0,#W_CTQ_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00800000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @pfd_q_taken
 MOVI r1,23
 CALL @p_err
-pfd_class_name:
+JMP @pfd_class_semi
+pfd_q_taken:
+LD r2,r1,#SY_HASH
+LD r3,r1,#SY_LEN
+MOVI r1,0
+CALL @friend_add
+JMP @pfd_class_semi
+pfd_class_plain:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pfd_class_bad
 MOVI r1,0
 LD r2,r0,#W_TKA+2
 LD r3,r0,#W_TKA+3
 CALL @friend_add
 CALL @p_adv
+JMP @pfd_class_semi
+pfd_class_bad:
+MOVI r1,23
+CALL @p_err
+pfd_class_semi:
 MOVI r1,#P_SEMI
 MOVI r2,24
 CALL @p_expect_p

@@ -2289,11 +2289,11 @@ order for the rest of the P1 C++17 track.
   inherited nested types, `!C0048` missing nested type/out-of-line nested
   class/static member, `!C001E`/`!C0006` leaked unqualified nested type names
   and `!C0017` nested tag conflicting with a non-class alias.  Limits:
-  qualified elaborated-type-specifiers, using-declarations/directives/
-  namespaces, alias templates and class nesting beyond eight active defer
-  frames remain unsupported; out-of-line nested constructor/destructor/
-  conversion-operator definitions, class-scoped enums and local block-scope
-  types landed in later slices.
+  using-declarations/directives/namespaces, alias templates and class nesting
+  beyond eight active defer frames remain unsupported; out-of-line nested
+  constructor/destructor/conversion-operator definitions, class-scoped enums,
+  local block-scope types and qualified elaborated-type-specifiers landed in
+  later slices.
 
 - **Out-of-line nested constructors, destructors and conversion operators**
   (`tools/ncc_cpp_nestool_gate.sh`): `class_tag_match_rhs` now takes
@@ -2322,10 +2322,10 @@ order for the rest of the P1 C++17 track.
   constructor definition and `!C0029` constructor argument-count mismatch.
   Limits: out-of-line definitions whose qualified class prefix itself names a
   private/protected nested type remain access-checked from namespace context;
-  qualified elaborated-type-specifiers, using-declarations/directives/
-  namespaces, alias templates and class nesting beyond eight active defer
-  frames remain unsupported; class-scoped enums and local block-scope types
-  landed in later slices.
+  using-declarations/directives/namespaces, alias templates and class nesting
+  beyond eight active defer frames remain unsupported; class-scoped enums,
+  local block-scope types and qualified elaborated-type-specifiers landed in
+  later slices.
 
 - **Class-scoped unscoped enumerations** (`tools/ncc_cpp_clsenum_gate.sh`):
   `p_enum_spec` detects direct class member context (`W_CLS_MEMB` and
@@ -2417,10 +2417,56 @@ order for the rest of the P1 C++17 track.
   types and enum-name qualification remain unsupported as in the class-enum
   slice; local enum forward declarations without a body and local-class
   static-data-member prohibitions are not diagnosed yet; using-declarations/
-  directives/namespaces, alias templates, qualified elaborated-type-
-  specifiers and class nesting beyond eight active defer frames remain
-  unsupported.  New scratch `W_RSV_ENSCOPE`/`W_RSV_ENFUNC`/`W_SCOPEHI` live
-  in the kdata window at `0xF0933`..`0xF0935`.
+  directives/namespaces, alias templates and class nesting beyond eight
+  active defer frames remain unsupported; qualified elaborated-type-
+  specifiers landed in the next slice.  New scratch `W_RSV_ENSCOPE`/
+  `W_RSV_ENFUNC`/`W_SCOPEHI` live in the kdata window at
+  `0xF0933`..`0xF0935`.
+
+- **Qualified elaborated-type-specifiers and out-of-line nested definitions**
+  (`tools/ncc_cpp_elabtype_gate.sh`): `p_struct_spec` recognizes
+  `struct`/`class`/`union` followed by a qualified name
+  `Outer[::...]::Inner`, resolves the chain through `pts_qual_alias_try`
+  (inherited lookup, ambiguity `!C005B`, access `!C0058`, missing `!C0048`)
+  and validates that the final alias carries `SY_USED_CLSTAG` and a
+  class/union type kind matching the class-key (otherwise `!C0017`).  A plain
+  elaborated reference returns the existing type id without marking
+  `W_STRUCT_DECL` and restores the caller's `W_STRUCTID`/`W_CLS_MEMB`.  A
+  following `:` or `{` is treated as an out-of-line nested class/union
+  definition: `qual_name_def_ahead` performs a non-consuming scan using its
+  own `NCC_QC_SAVE` snapshot, `W_CT_NOACC` suppresses class type access checks
+  during header resolution so private/protected nested types can be defined
+  out of line (while ordinary references keep the access check), and the
+  resolved type id, nested alias symbol and owning class (`SY_NP` ->
+  `W_CLS_PARENT`) enter the normal base/member/defer parse so the
+  forward-declared nested type is completed in place (tag alias size/type
+  updated by `pss_final`).  `p_enum_spec` recognizes `enum Outer::E`,
+  resolves the qualified class alias and requires the new `SY_USED_CENUM`
+  marker (`0x00200000`, set alongside `SY_USED_CTYPE` when a class-scoped
+  enum tag is registered); non-enum aliases or class tags are rejected with
+  `!C0017` and the elaborated expression yields `T_INT`.  `pss_friend_decl`
+  also accepts qualified `friend class/struct/union Outer::X;` declarations,
+  validating the qualified class tag and registering the final name for
+  friend lookup.  `ctype_access_check` honors `W_CT_NOACC` only during
+  out-of-line definition header lookup; new scratch `W_CT_NOACC` lives in the
+  kdata window at `0xF0936`.  Positive coverage includes qualified struct/
+  class/union/enum elaborated uses in variables, pointers, parameters,
+  returns, casts, `sizeof`, `new`/`delete`, arrays, typedefs and const
+  references; local qualified nested types; private outer nested types named
+  in nested-class member declarations; inherited nested/enum qualification;
+  public/private/`class`-key/union/base-clause/two-level/out-of-line nested
+  definitions; forward pointers before definition; out-of-line methods;
+  nested deferred inline methods and loops; qualified friend declaration
+  parsing; clang++/g++ parity and native x86-64.  Negatives cover `!C0048`
+  missing outer/final/enum qualifiers, `!C0058` private nested class/enum and
+  private intermediate qualifiers, `!C005B` ambiguous inherited nested types,
+  `!C0017` class-key/union/enum/typedef kind mismatches and `!C0017`
+  out-of-line definition kind mismatch.  Limits: out-of-line nested enum
+  definitions, enum-name qualification (`Outer::E::A` / `EnumName::A`),
+  scoped enums and underlying-type/forward `: type` declarations remain
+  unsupported; qualified elaborated specifiers must name an actual class/
+  union/enum tag (typedef aliases are rejected); friend access through
+  nested-class name records keeps the existing friend lookup behavior.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
