@@ -198,7 +198,10 @@ Proof.
         -- intros _. pose proof (Hhi eq_refl) as Hside3.
            pose proof Hside as Hs. cbn [LPInstrSideN] in Hs.
            destruct Hs as [_ [_ [_ [_ Hsumb]]]].
-           unfold lget_reg in *. rewrite (to_nat_mod32N_add_small _ _ Hsumb).
+           unfold lget_reg in *.
+           rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _)
+             by (rewrite Hlen; lia).
+           rewrite (to_nat_mod32N_add_small _ _ Hsumb).
            lia.
         -- intros H; discriminate H.
       * apply Nat.eqb_eq in Hpc; apply Nat.eqb_eq in Hb.
@@ -208,7 +211,10 @@ Proof.
         -- intros _. pose proof (Hhi eq_refl) as Hside3.
            pose proof Hside as Hs. cbn [LPInstrSideN] in Hs.
            destruct Hs as [_ [_ [_ [_ Hsumb]]]].
-           unfold lget_reg in *. rewrite (to_nat_mod32N_add_small _ _ Hsumb).
+           unfold lget_reg in *.
+           rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _)
+             by (rewrite Hlen; lia).
+           rewrite (to_nat_mod32N_add_small _ _ Hsumb).
            lia.
         -- intros H; discriminate H.
     + apply Nat.eqb_neq in Ed.
@@ -233,6 +239,8 @@ Proof.
         pose proof Hside as Hs. cbn [LPInstrSideN] in Hs.
         destruct Hs as [_ [_ [_ [_ Hle]]]].
         unfold lget_reg in *.
+        rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _)
+          by (rewrite Hlen; lia).
         rewrite (to_nat_sub32N _ _ (Hregs 3 ltac:(lia)) Hle).
         lia.
     + apply Nat.eqb_neq in Ed.
@@ -250,11 +258,11 @@ Proof.
       apply Nat.eqb_eq in Hpc. apply Nat.eqb_eq in Ha. apply Nat.eqb_eq in Himm.
       subst a. subst imm.
       split.
-      * intros _. rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _) by (rewrite Hlen; lia).
-        unfold lget_reg. unfold lget_reg in Hmem99.
-        rewrite Hr0. cbn [N.to_nat].
-        change (N.to_nat (word_payload (mem_getN tn (lp_mem L) 99)) = 4096 -> True) in *.
-        rewrite Hmem99. cbn [N.to_nat]. unfold tape_lo. lia.
+      * intros _.
+        rewrite (lget_regN_lset_word_eq (lp_reg L) 3 _)
+          by (rewrite Hlen; lia).
+        unfold lget_reg. rewrite Hr0. cbn [N.to_nat].
+        rewrite Hmem99, Nat2N.id. unfold tape_lo. lia.
       * intros H; discriminate H.
     + apply Nat.eqb_neq in Ed.
       assert (Hnew : lget_reg (lset_word (lp_reg L) d
