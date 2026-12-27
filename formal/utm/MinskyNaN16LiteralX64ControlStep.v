@@ -116,7 +116,8 @@ Proof.
   destruct ins; simpl in Hplain; try contradiction;
     cbn [abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
          x64_ref_next_known abs_r15_next abs_r3_next];
-    left; rewrite Hpc, Hstk, Hzk, Hck; reflexivity.
+    left; try rewrite Hpc; try rewrite Hstk;
+    try rewrite Hzk; try rewrite Hck; reflexivity.
 Qed.
 
 Lemma ctrl_next_abs_jmp_in :
@@ -195,13 +196,12 @@ Proof.
   { cbn [stack_head_eq_bool] in Hhead. discriminate Hhead. }
   cbn [stack_head_eq_bool] in Hhead.
   apply Nat.eqb_eq in Hhead. subst top.
-  unfold abs_step. rewrite Hnth.
-  unfold ctrl_next_abs.
+  unfold abs_step, ctrl_next_abs.
+  rewrite Hnth, Hpc, Hstk, Est, Hzk, Hck, Hreg15.
   cbn [abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
        x64_ref_next_known abs_r15_next abs_r3_next].
-  left.
-  rewrite Hpc, Hstk, Hzk, Hck, Est, Hreg15.
-  reflexivity.
+  rewrite Nat.eqb_refl.
+  cbn. left. reflexivity.
 Qed.
 
 Lemma ctrl_next_abs_retp_in :
@@ -223,18 +223,14 @@ Proof.
   { cbn [stack_head_eq_bool] in Hhead. discriminate Hhead. }
   cbn [stack_head_eq_bool] in Hhead.
   apply Nat.eqb_eq in Hhead. subst top.
-  unfold abs_step. rewrite Hnth.
-  unfold ctrl_next_abs.
+  unfold abs_step, ctrl_next_abs.
+  rewrite Hnth, Hpc, Hstk, Est, Hzk, Hck, Hreg15.
   cbn [abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
        x64_ref_next_known abs_r15_next abs_r3_next].
-  rewrite <- (x86_pred_holds_lp_eq L p Hklt Hkne).
-  destruct (pred_passes (pred_nat p) (lp_k L)) eqn:E.
-  - apply in_app_iff. left. left.
-    rewrite Hpc, Hstk, Hzk, Hck, Est, Hreg15.
-    reflexivity.
-  - apply in_app_iff. right. left.
-    rewrite Hpc, Hstk, Hzk, Hck, Est, Hreg15.
-    reflexivity.
+  rewrite Nat.eqb_refl.
+  rewrite (x86_pred_holds_lp_eq L p Hklt Hkne).
+  destruct (pred_passes (pred_nat p) (lp_k L)) eqn:E;
+    cbn; left; reflexivity.
 Qed.
 
 Lemma abs_hwr_stack_head_of_ok :
