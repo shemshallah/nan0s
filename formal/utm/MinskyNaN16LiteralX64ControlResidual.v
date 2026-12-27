@@ -205,7 +205,7 @@ Proof.
   - reflexivity.
   - reflexivity.
   - reflexivity.
-  - exfalso. apply Hne. exact Ek.
+  - exfalso. exact (Hne eq_refl).
   - lia.
 Qed.
 
