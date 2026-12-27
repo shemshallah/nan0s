@@ -35,7 +35,7 @@ Lemma lget_lset_neq :
 Proof.
   intros reg d v i Hne.
   apply lget_regN_lset_word_neq.
-  intro H. apply Hne. symmetry. exact H.
+  exact Hne.
 Qed.
 
 Definition r15_after (pc : nat) (ins : InstrP) (old : nat) : nat :=
