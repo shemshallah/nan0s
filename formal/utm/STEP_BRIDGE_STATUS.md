@@ -2220,8 +2220,27 @@ frame; the canonical VM/address halting form is already unconditional.
   exactly existence of a 32-bit window `tn, Kw, m`) and restates the
   reference-augmented universality theorem with `X64Window32` as the
   explicit per-run contract
-  (`nan0s_unified_image_x64_reference_window32_iffN`).  The remaining
-  dynamic 32-bit obligation is the register-7 load-address residual.
+  (`nan0s_unified_image_x64_reference_window32_iffN`).
+  `MinskyNaN16LiteralX64ControlStep.v` proves the one-step concrete
+  control simulation `ctrl_step_sim`: a `CtrlInv` state either halts
+  (`HALT`) or reaches an abstract `abs_step` successor with the matching
+  pc, return stack, link register, known flags and register-3 class.
+  `MinskyNaN16LiteralX64ControlRun.v` supplies the embedded initial
+  `CtrlInv` and inducts over `lp_run_safeN` to derive both the
+  coupled-hardware and known-flag shadow residuals for arbitrary safe
+  runs (`x64_embedded_loop_residuals`).  The only remaining dynamic
+  32-bit address obligation is now closed too:
+  `MinskyNaN16LiteralX64AddressResidual.v` proves that on the finite
+  control automaton register 7 is only written by `SHL 7 8 3` and
+  `ADD 7 7 5`, remains a multiple of eight, and at the single `ADD` site
+  register 5 is 104, giving
+  `x64_run_extra_residual_embedded` for every safe embedded run.
+  Finally `MinskyNaN16LiteralX64Unconditional.v` removes all residual
+  premises from the reference universality theorem:
+  `x64_embedded_full_check_unconditional` proves the full checker bit
+  from a safe halted embedded run, and
+  `nan0s_unified_image_x64_reference_full_iffN` states the
+  windowed source equivalence with no per-run checker contract.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
@@ -2974,8 +2993,17 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX64ControlStepFields.v` packages all non-control
   state-field updates of one fixture step in `ctrl_step_state_fields`:
   LP readiness, `lp_k < 4`, register zero, special cells 99/103, link
-  register 15 and the register-3 class.  Only the pc/stack/knownness
-  abstract transition remains for the one-step simulation theorem.
+  register 15 and the register-3 class.
+  `MinskyNaN16LiteralX64ControlStep.v` adds the abstract-successor
+  membership helpers and `ctrl_step_sim`; `MinskyNaN16LiteralX64ControlRun.v`
+  builds the initial invariant and proves `ctrl_run_residuals` by
+  induction, yielding `x64_embedded_loop_residuals`.
+  `MinskyNaN16LiteralX64AddressResidual.v` certifies the register-7
+  address invariant and proves `x64_run_extra_residual_embedded`.
+  `MinskyNaN16LiteralX64Unconditional.v` combines these with
+  `x64_embedded_full_check_of_residuals` and proves
+  `x64_embedded_full_check_unconditional` and
+  `nan0s_unified_image_x64_reference_full_iffN`.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
@@ -3095,16 +3123,21 @@ contracts:
   three full checker contracts by their dynamic residual predicates.
 
 The concrete fixture and the admitted concrete families discharge all
-of these by computation or explicit symbolic witnesses.  For arbitrary
-halting sources they are genuine remaining proof obligations, not
-hidden axioms.  A fully unbounded-tape theorem additionally needs the
-current 32-bit address-space restriction (`Kw < 2^32` and
-`tape_lo + tn <= 2^32`) to be lifted to 64-bit addressing or retained
-explicitly through `lic_small_window_halting`/`lic_head_window_halting`.
-The canonical VM/address universality theorems are already
-unconditional; the remaining distance is the generic invariant tower
-that discharges the three byte-level checker components for every
-source window and the address-width lift for unrestricted tapes.
+of these by computation or explicit symbolic witnesses.  The generic
+residual contractions are now themselves discharged for every safe
+embedded run: `x64_embedded_full_check_unconditional` constructs the
+combined full-checker bit, and
+`nan0s_unified_image_x64_reference_full_iffN` proves the equivalence on
+`lic_x64_window_halting` with no per-run dynamic contract left.
+`nan0s_unified_image_x64_reference_residual_iffN` and its `_split`
+variants remain as explicit decomposed interfaces, but their residual
+premises are redundant on the windowed source class.  The remaining
+gap for an unrestricted-tape theorem is only the retained 32-bit
+address-space/window restriction (`Kw < 2^32` and `tape_lo + tn <= 2^32`
+packaged as `lic_x64_window_halting`/`X64Window32`); the canonical
+VM/address universality theorems are already unconditional, and the
+generic invariant tower that discharged the byte-level checker
+components for every window is complete.
 
 ## Fast debug
 

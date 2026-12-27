@@ -115,6 +115,10 @@ COQ_X64_CONTROL_SIM_STEP_AUX = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlSi
 COQ_X64_CONTROL_STEP_FIELDS = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlStepFields.v"
 COQ_X64_BIT32_AUDIT = ROOT / "formal/utm/MinskyNaN16LiteralX64Bit32Audit.v"
 COQ_X64_BIT32_BRIDGE = ROOT / "formal/utm/MinskyNaN16LiteralX64Bit32Bridge.v"
+COQ_X64_CONTROL_STEP = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlStep.v"
+COQ_X64_CONTROL_RUN = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlRun.v"
+COQ_X64_ADDRESS_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64AddressResidual.v"
+COQ_X64_UNCONDITIONAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Unconditional.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3274,6 +3278,49 @@ def main() -> int:
     checker.check(
         "Coq x64 control step-fields declarations",
         "Lemma ctrl_step_state_fields" in x64_control_step_fields_text,
+    )
+    try:
+        x64_control_step_text = COQ_X64_CONTROL_STEP.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 control step-simulation file present", False, str(exc))
+        x64_control_step_text = ""
+    checker.check(
+        "Coq x64 control step-simulation declarations",
+        "Lemma ctrl_inv_next_of_member" in x64_control_step_text
+        and "Theorem ctrl_step_sim" in x64_control_step_text,
+    )
+    try:
+        x64_control_run_text = COQ_X64_CONTROL_RUN.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 control-run induction file present", False, str(exc))
+        x64_control_run_text = ""
+    checker.check(
+        "Coq x64 control-run induction declarations",
+        "Lemma x64_embedded_loop_init_ctrl_inv" in x64_control_run_text
+        and "Theorem x64_embedded_loop_residuals" in x64_control_run_text,
+    )
+    try:
+        x64_address_residual_text = COQ_X64_ADDRESS_RESIDUAL.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 address-residual file present", False, str(exc))
+        x64_address_residual_text = ""
+    checker.check(
+        "Coq x64 address-residual declarations",
+        "Lemma X64AddrInv_step" in x64_address_residual_text
+        and "Theorem x64_run_extra_residual_embedded"
+            in x64_address_residual_text,
+    )
+    try:
+        x64_unconditional_text = COQ_X64_UNCONDITIONAL.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 unconditional checker file present", False, str(exc))
+        x64_unconditional_text = ""
+    checker.check(
+        "Coq x64 unconditional reference universality declarations",
+        "Theorem x64_embedded_full_check_unconditional"
+            in x64_unconditional_text
+        and "Theorem nan0s_unified_image_x64_reference_full_iffN"
+            in x64_unconditional_text,
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()

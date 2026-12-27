@@ -317,3 +317,7 @@ MinskyNaN16LiteralX64ControlSimStepAux.v
 MinskyNaN16LiteralX64ControlStepFields.v
 MinskyNaN16LiteralX64Bit32Audit.v
 MinskyNaN16LiteralX64Bit32Bridge.v
+MinskyNaN16LiteralX64ControlStep.v
+MinskyNaN16LiteralX64ControlRun.v
+MinskyNaN16LiteralX64AddressResidual.v
+MinskyNaN16LiteralX64Unconditional.v
