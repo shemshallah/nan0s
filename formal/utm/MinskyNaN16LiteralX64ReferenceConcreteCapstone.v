@@ -161,7 +161,7 @@ Proof.
               (conj (p2r_R_eventually_halts 1)
                 (conj p2r_r1_x64_reference_halted_run
                   (conj (p3r_R_eventually_halts 0)
-                    p3r_r0_x64_reference_halted_run)))))))))).
+                    p3r_r0_x64_reference_halted_run))))))))).
 Qed.
 
 Print Assumptions X64ReferenceHaltedRunN_source_halt.
