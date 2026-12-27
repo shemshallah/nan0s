@@ -35,6 +35,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64RunProjection MinskyNaN16LiteralX64BinaryHalt
   MinskyNaN16LiteralX64Universality MinskyNaN16LiteralX64FullReferenceCheck
   MinskyNaN16LiteralX64ReferenceUniversality
+  MinskyNaN16LiteralX64ReferenceUniversalitySplit
   MinskyNaN16LiteralX86BinaryHalt MinskyNaN16LiteralX86BinaryHaltPC
   MinskyNaN16LiteralX86RelocFixture
   MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralLoopRep
@@ -204,7 +205,83 @@ Proof.
     exact (X64ReferenceHaltedRunN_x64_window p rows c0 Href).
 Qed.
 
+Theorem nan0s_unified_image_x64_reference_window_iffN_split :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    (forall tn Kw m k X,
+      (1 <= m)%nat ->
+      (m <= Kw)%nat ->
+      (Kw < 2 ^ 32)%nat ->
+      (Kw + m + 1 < tn)%nat ->
+      (264 <= tn)%nat ->
+      (tape_lo + tn <= 2 ^ 32)%nat ->
+      c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+      (forall i, i < m ->
+        c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+      lp_runN tn k (x64_embedded_loop_init tn rows c0 Kw m) = X ->
+      lp_run_safeN tn k (x64_embedded_loop_init tn rows c0 Kw m)
+        fixture_prog_full ->
+      lp_halted X = true ->
+      x64_run_extra tn k (x64_embedded_loop_init tn rows c0 Kw m)) ->
+    (forall tn Kw m k X,
+      (1 <= m)%nat ->
+      (m <= Kw)%nat ->
+      (Kw < 2 ^ 32)%nat ->
+      (Kw + m + 1 < tn)%nat ->
+      (264 <= tn)%nat ->
+      (tape_lo + tn <= 2 ^ 32)%nat ->
+      c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+      (forall i, i < m ->
+        c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+      lp_runN tn k (x64_embedded_loop_init tn rows c0 Kw m) = X ->
+      lp_run_safeN tn k (x64_embedded_loop_init tn rows c0 Kw m)
+        fixture_prog_full ->
+      lp_halted X = true ->
+      x64_hwr_lp_ok_check tn fixture_prog_full k
+        (x64_embedded_loop_init tn rows c0 Kw m) [7] = true) ->
+    (forall tn Kw m k X,
+      (1 <= m)%nat ->
+      (m <= Kw)%nat ->
+      (Kw < 2 ^ 32)%nat ->
+      (Kw + m + 1 < tn)%nat ->
+      (264 <= tn)%nat ->
+      (tape_lo + tn <= 2 ^ 32)%nat ->
+      c_halted (run m (lic_native_init rows c0 Kw)) = true ->
+      (forall i, i < m ->
+        c_halted (run i (lic_native_init rows c0 Kw)) = false) ->
+      lp_runN tn k (x64_embedded_loop_init tn rows c0 Kw m) = X ->
+      lp_run_safeN tn k (x64_embedded_loop_init tn rows c0 Kw m)
+        fixture_prog_full ->
+      lp_halted X = true ->
+      x64_ref_lp_shadow_check tn fixture_prog_full k
+        (x64_embedded_loop_init tn rows c0 Kw m) [7] true true = true) ->
+    (lic_x64_window_halting rows c0 <->
+     X64ReferenceHaltedRunN p rows c0).
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0 Hextra Hhwr Hshadow.
+  eapply nan0s_unified_image_x64_reference_window_iffN;
+    try assumption.
+  intros tn Kw m k X Hmpos HmKw HKw32 Hltn Hge Htn
+    Hhaltm Hbefore Hrun Hsafe HhaltX.
+  apply (proj2 (x64_embedded_full_check_iff_components tn k
+    (x64_embedded_loop_init tn rows c0 Kw m) [7] true true)).
+  split; [|split].
+  - apply x64_run_extra_halted_check_exact_complete.
+    + rewrite Hrun. exact HhaltX.
+    + apply (Hextra tn Kw m k X Hmpos HmKw HKw32 Hltn Hge Htn
+        Hhaltm Hbefore Hrun Hsafe HhaltX).
+  - apply (Hhwr tn Kw m k X Hmpos HmKw HKw32 Hltn Hge Htn
+      Hhaltm Hbefore Hrun Hsafe HhaltX).
+  - apply (Hshadow tn Kw m k X Hmpos HmKw HKw32 Hltn Hge Htn
+      Hhaltm Hbefore Hrun Hsafe HhaltX).
+Qed.
+
 Print Assumptions lic_x64_window_halting_small_window.
 Print Assumptions lic_x64_window_halting_source.
 Print Assumptions X64ReferenceHaltedRunN_x64_window.
 Print Assumptions nan0s_unified_image_x64_reference_window_iffN.
+Print Assumptions nan0s_unified_image_x64_reference_window_iffN_split.
