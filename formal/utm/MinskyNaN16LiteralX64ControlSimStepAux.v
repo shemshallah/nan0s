@@ -322,3 +322,82 @@ Proof.
 Qed.
 
 Print Assumptions r3_step_shape.
+
+Lemma special_cells_step_shape :
+  forall tn L ins,
+    LPReadyN tn L ->
+    LPInstrSideN tn L ins ->
+    store_shape (lp_pc L) ins = true ->
+    lget_regN (lp_reg L) 0 = 0%N ->
+    negb (Nat.eqb (lp_pc L) 29) = true ->
+    (Nat.eqb (lp_pc L) 58 = true ->
+      (4096 <= lget_reg (lp_reg L) 3)%nat) ->
+    word_payload (mem_getN tn (lp_mem (lp_execN tn L ins)) 99) =
+      word_payload (mem_getN tn (lp_mem L) 99) /\
+    word_payload (mem_getN tn (lp_mem (lp_execN tn L ins)) 103) =
+      word_payload (mem_getN tn (lp_mem L) 103).
+Proof.
+  intros tn L ins Hready Hside Hsh Hr0 Hne29 Hhi58.
+  destruct Hready as [Hwf _].
+  destruct ins; cbn [lp_execN lp_mem store_shape] in *;
+    try (split; reflexivity).
+  - (* pST *)
+    pose proof Hside as Hs. cbn [LPInstrSideN] in Hs.
+    destruct Hs as [_ [_ Haddrlen]].
+    destruct (Nat.eqb a 0) eqn:Ea.
+    + apply Nat.eqb_eq in Ea. subst a.
+      repeat rewrite orb_true_iff in Hsh.
+      destruct Hsh as [[[H100 | H101] | H102] | H103].
+      * apply Nat.eqb_eq in H100. subst imm.
+        split; apply f_equal.
+        -- apply (mem_getN_mem_setN_neq_all tn (lp_mem L)
+              (lget_reg (lp_reg L) 0 + 100) _ 99 Hwf Haddrlen).
+           intro H; subst. unfold lget_reg in H. rewrite Hr0 in H.
+           cbn [N.to_nat] in H. discriminate H.
+        -- apply (mem_getN_mem_setN_neq_all tn (lp_mem L)
+              (lget_reg (lp_reg L) 0 + 100) _ 103 Hwf Haddrlen).
+           intro H; subst. unfold lget_reg in H. rewrite Hr0 in H.
+           cbn [N.to_nat] in H. discriminate H.
+      * apply Nat.eqb_eq in H101. subst imm.
+        split; apply f_equal.
+        -- apply (mem_getN_mem_setN_neq_all tn (lp_mem L)
+              (lget_reg (lp_reg L) 0 + 101) _ 99 Hwf Haddrlen).
+           intro H; subst. unfold lget_reg in H. rewrite Hr0 in H.
+           cbn [N.to_nat] in H. discriminate H.
+        -- apply (mem_getN_mem_setN_neq_all tn (lp_mem L)
+              (lget_reg (lp_reg L) 0 + 101) _ 103 Hwf Haddrlen).
+           intro H; subst. unfold lget_reg in H. rewrite Hr0 in H.
+           cbn [N.to_nat] in H. discriminate H.
+      * apply Nat.eqb_eq in H102. subst imm.
+        split; apply f_equal.
+        -- apply (mem_getN_mem_setN_neq_all tn (lp_mem L)
+              (lget_reg (lp_reg L) 0 + 102) _ 99 Hwf Haddrlen).
+           intro H; subst. unfold lget_reg in H. rewrite Hr0 in H.
+           cbn [N.to_nat] in H. discriminate H.
+        -- apply (mem_getN_mem_setN_neq_all tn (lp_mem L)
+              (lget_reg (lp_reg L) 0 + 102) _ 103 Hwf Haddrlen).
+           intro H; subst. unfold lget_reg in H. rewrite Hr0 in H.
+           cbn [N.to_nat] in H. discriminate H.
+      * apply andb_true_iff in H103. destruct H103 as [Himm Hpc].
+        apply Nat.eqb_eq in Hpc.
+        apply Nat.eqb_eq in Himm. subst imm.
+        assert (Hneq : Nat.eqb (lp_pc L) 29 <> true).
+        { intro H. rewrite H in Hne29. discriminate Hne29. }
+        apply Hneq. exact Hpc.
+    + destruct (Nat.eqb a 3) eqn:E3.
+      * apply Nat.eqb_eq in E3. subst a.
+        apply andb_true_iff in Hsh. destruct Hsh as [Himm Hpc].
+        apply Nat.eqb_eq in Himm. subst imm.
+        apply Nat.eqb_eq in Hpc.
+        pose proof (Hhi58 Hpc) as Hreg3.
+        split; apply f_equal.
+        -- apply (mem_getN_mem_setN_neq_all tn (lp_mem L)
+              (lget_reg (lp_reg L) 3 + 0) _ 99 Hwf Haddrlen).
+           intro H; rewrite Nat.add_0_r in H; lia.
+        -- apply (mem_getN_mem_setN_neq_all tn (lp_mem L)
+              (lget_reg (lp_reg L) 3 + 0) _ 103 Hwf Haddrlen).
+           intro H; rewrite Nat.add_0_r in H; lia.
+      * discriminate Hsh.
+Qed.
+
+Print Assumptions special_cells_step_shape.
