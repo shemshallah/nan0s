@@ -2288,11 +2288,42 @@ order for the rest of the P1 C++17 track.
   inherited nested types, `!C0048` missing nested type/out-of-line nested
   class/static member, `!C001E`/`!C0006` leaked unqualified nested type names
   and `!C0017` nested tag conflicting with a non-class alias.  Limits:
-  out-of-line nested constructor/destructor definitions (inline nested
-  ctors/dtors are supported), class-scoped enums, qualified elaborated-type-
-  specifiers, using-declarations/directives/namespaces, alias templates,
-  local classes and class nesting beyond eight active defer frames remain
-  unsupported.
+  class-scoped enums, qualified elaborated-type-specifiers, using-
+  declarations/directives/namespaces, alias templates, local classes and
+  class nesting beyond eight active defer frames remain unsupported;
+  out-of-line nested constructor/destructor/conversion-operator definitions
+  landed in the next nested-class slice.
+
+- **Out-of-line nested constructors, destructors and conversion operators**
+  (`tools/ncc_cpp_nestool_gate.sh`): `class_tag_match_rhs` now takes
+  `(r1=class type, r2=token word address)` and matches both global/lexical
+  `SK_TYPE` tag symbols and nested-class `SK_MEMBER` aliases marked
+  `SY_USED_CLSTAG` whose `SY_TYPE` equals the class type; `tokptr_is_str`
+  compares an arbitrary token pointer's spelling with a string.  After
+  resolving a qualified class-scoped type segment and seeing another `::`,
+  `pts_qual_alias_try` peeks the following token (`p_peek`) and stops at the
+  qualified class-type prefix when the remaining suffix starts an out-of-line
+  nested destructor (`~`), conversion operator (`operator`) or constructor
+  (identifier matching the current class tag), leaving `::` for
+  `p_ctor_outofline`.  `p_ctor_outofline` constructor/destructor tag checks
+  use `class_tag_match_rhs` on `W_DECLBASE` instead of lexical/global
+  `SK_TYPE` lookup, so nested and top-level out-of-line constructors,
+  destructors, conversion operators and nested base constructor
+  initializers resolve the correct class type.  Positive coverage includes
+  two-level and three-level out-of-line nested constructors (overloads,
+  mem-initializer lists and bodies), destructors with side effects,
+  conversion operators (const and non-const), out-of-line nested
+  `operator=`, nested base/derived constructor initializers, out-of-line
+  top-level special members, clang++/g++ parity and native x86-64.  Negatives
+  cover `!C0058` private nested constructor call, `!C0048` missing outer/
+  intermediate/final nested tags for out-of-line constructors/destructors,
+  `!C0017` wrong nested destructor tag name, `!C001E` unqualified nested
+  constructor definition and `!C0029` constructor argument-count mismatch.
+  Limits: out-of-line definitions whose qualified class prefix itself names a
+  private/protected nested type remain access-checked from namespace context;
+  class-scoped enums, qualified elaborated-type-specifiers, using-
+  declarations/directives/namespaces, alias templates, local classes and
+  class nesting beyond eight active defer frames remain unsupported.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

@@ -3497,12 +3497,36 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       ambiguous inherited nested types, !C0048 missing nested type/
       out-of-line nested class/static member, !C001E/!C0006 leaked
       unqualified nested names and !C0017 nested tag/non-class alias
-      conflict; limits: out-of-line nested ctor/dtor definitions (inline
-      nested ctors/dtors supported), class-scoped enums, qualified
+      conflict; limits: class-scoped enums, qualified elaborated-type-
+      specifiers, using-declarations/directives/namespaces, alias templates,
+      local classes and nesting beyond eight active defer frames remain
+      unsupported (out-of-line nested ctor/dtor/conversion-operator
+      definitions landed in the next item); gated by `ncc_cpp_nestedtype_gate`
+      (native x86-64 positive + 12 negatives).
+- [x] C++ out-of-line nested constructors, destructors and conversion
+      operators: class_tag_match_rhs takes (class type, token word address)
+      and matches global/lexical SK_TYPE tags plus nested-class SK_MEMBER
+      aliases with SY_USED_CLSTAG and matching SY_TYPE; tokptr_is_str compares
+      arbitrary token pointers with strings; pts_qual_alias_try peeks after a
+      resolved segment on a following `::` and stops at the qualified class
+      type prefix when the remaining suffix begins `~`, `operator` or an
+      identifier matching the current class tag (leaving `::` for
+      p_ctor_outofline); p_ctor_outofline constructor/destructor checks use
+      class_tag_match_rhs on W_DECLBASE (conversion-operator path already uses
+      W_DECLBASE), supporting two/three-level out-of-line nested ctors
+      (overloads, mem-initializers, bodies), dtors, conversion operators,
+      nested base constructor initializers and top-level out-of-line special
+      members; positive covers clang++/g++ parity and native x86-64; 9
+      negatives cover !C0058 private nested ctor call, !C0048 missing
+      outer/intermediate/final nested tags in out-of-line ctors/dtors,
+      !C0017 wrong dtor tag name, !C001E unqualified nested ctor definition
+      and !C0029 ctor argument-count mismatch; limits: out-of-line definitions
+      whose class prefix itself names a private/protected nested type remain
+      access-checked from namespace context, class-scoped enums, qualified
       elaborated-type-specifiers, using-declarations/directives/namespaces,
       alias templates, local classes and nesting beyond eight active defer
-      frames remain unsupported; gated by `ncc_cpp_nestedtype_gate` (native
-      x86-64 positive + 12 negatives).
+      frames remain unsupported; gated by `ncc_cpp_nestool_gate` (native
+      x86-64 positive + 9 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

@@ -9268,18 +9268,44 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; class_tag_match_rhs: r1=class type; current token = IDENT -> r1=1 when
-; the token matches the tag-name SK_TYPE symbol for that class type.
+; tokptr_is_str: r1=token word address, r2=NUL-terminated string word
+; address -> r1=1 when the token spelling matches the string.  Leaf helper.
+tokptr_is_str:
+ADDI r1,r1,#TK_TEXT
+SHL r1,r1,2
+SHL r2,r2,2
+tpis_l:
+LDB r3,r1,0
+LDB r4,r2,0
+CMP r3,r4
+JMP[NE] @tpis_n
+CMP r3,r0
+JMP[EQ] @tpis_y
+ADD r1,r1,r13
+ADD r2,r2,r13
+JMP @tpis_l
+tpis_y:
+MOVI r1,1
+RET
+tpis_n:
+MOVI r1,0
+RET
+
+; class_tag_match_rhs: r1=class type, r2=token word address -> r1=1 when
+; the token matches the tag name for that class type (a global/lexical
+; SK_TYPE tag symbol or a nested-class CLSTAG member alias).
 class_tag_match_rhs:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r14,0
 ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
 LD r1,r0,#W_SYMUSED
 SUB r1,r1,r13
 ST r1,r14,0
 ADD r14,r14,r13
-; frame: r15 at -3, class type at -2, index at -1
+; frame: r15 at -4, class type at -3, token ptr at -2, index at -1
 ctmr_l:
 ADDI r3,r14,-1
 LD r1,r3,0
@@ -9291,23 +9317,34 @@ ADD r3,r2,r4
 LD r4,r3,#SY_KIND
 MOVI r5,#SK_TYPE
 CMP r4,r5
+JMP[EQ] @ctmr_kind_ok
+MOVI r5,#SK_MEMBER
+CMP r4,r5
 JMP[NE] @ctmr_next
+LD r5,r3,#SY_USED
+LA r6,0x00800000
+BOOL.8 r5,r5,r6
+CMP r5,r0
+JMP[EQ] @ctmr_next
+ctmr_kind_ok:
 LD r4,r3,#SY_TYPE
-ADDI r2,r14,-2
+ADDI r2,r14,-3
 LD r5,r2,0
 CMP r4,r5
 JMP[NE] @ctmr_next
-LD r5,r0,#W_TKA+2
+ADDI r2,r14,-2
+LD r6,r2,0
+LD r5,r6,#TK_HASH
 LD r4,r3,#SY_HASH
 CMP r4,r5
 JMP[NE] @ctmr_next
-LD r5,r0,#W_TKA+3
+LD r5,r6,#TK_LEN
 LD r4,r3,#SY_LEN
 CMP r4,r5
 JMP[NE] @ctmr_next
 ADD r1,r3,r0
-LA r2,#W_TKA+#TK_TEXT
-LD r3,r0,#W_TKA+3
+ADDI r2,r6,#TK_TEXT
+LD r3,r6,#TK_LEN
 CALL @sym_name_eq
 CMP r1,r0
 JMP[EQ] @ctmr_next
@@ -9327,6 +9364,7 @@ ST r0,r3,0
 ctmr_d:
 ADDI r3,r14,-1
 LD r1,r3,0
+SUB r14,r14,r13
 SUB r14,r14,r13
 SUB r14,r14,r13
 SUB r14,r14,r13
@@ -9460,6 +9498,7 @@ CALL @tok_is_str
 CMP r1,r0
 JMP[NE] @ptsq_fail
 LD r1,r0,#W_CTQ_TY
+LA r2,#W_TKA
 CALL @class_tag_match_rhs
 CMP r1,r0
 JMP[NE] @ptsq_fail
@@ -9471,7 +9510,10 @@ CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_TY_ID
 CALL @p_adv
-; another '::' continues the qualified class-type chain
+; another '::' continues the qualified class-type chain, unless the next
+; segment begins an out-of-line nested constructor/destructor/conversion
+; operator: then stop at the qualified class type prefix and leave '::' for
+; p_ctor_outofline
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -9480,6 +9522,32 @@ LD r1,r0,#W_TKA+1
 MOVI r2,#P_COLONCOLON
 CMP r1,r2
 JMP[NE] @ptsq_final
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ptsq_chk_look_ident
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_TILDE
+CMP r1,r2
+JMP[EQ] @ptsq_final
+JMP @ptsq_cont_chain
+ptsq_chk_look_ident:
+LD r1,r0,#W_TKB
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @ptsq_cont_chain
+LA r1,#W_TKB
+LA r2,@ncc_s_operator
+CALL @tokptr_is_str
+CMP r1,r0
+JMP[NE] @ptsq_final
+LD r1,r0,#W_TY_ID
+LA r2,#W_TKB
+CALL @class_tag_match_rhs
+CMP r1,r0
+JMP[NE] @ptsq_final
+ptsq_cont_chain:
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_CTQ_TY
 JMP @ptsq_l
@@ -47228,18 +47296,11 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
 JMP[EQ] @pco_tilde
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
+LD r1,r0,#W_DECLBASE
+LA r2,#W_TKA
+CALL @class_tag_match_rhs
+CMP r1,r0
 JMP[EQ] @pco_bad
-CALL @sym_entry
-LD r1,r1,#SY_TYPE
-LD r2,r0,#W_DECLBASE
-CMP r1,r2
-JMP[NE] @pco_bad
 LA r1,0x726F7463
 ST r1,r0,#W_TKA+#TK_TEXT
 MOVI r1,4
@@ -47262,18 +47323,11 @@ MOVI r2,#P_TILDE
 CMP r1,r2
 JMP[NE] @pco_bad
 CALL @p_adv
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
+LD r1,r0,#W_DECLBASE
+LA r2,#W_TKA
+CALL @class_tag_match_rhs
+CMP r1,r0
 JMP[EQ] @pco_bad
-CALL @sym_entry
-LD r1,r1,#SY_TYPE
-LD r2,r0,#W_DECLBASE
-CMP r1,r2
-JMP[NE] @pco_bad
 LA r1,0x726F7464
 ST r1,r0,#W_TKA+#TK_TEXT
 MOVI r1,4
