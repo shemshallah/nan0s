@@ -36,9 +36,11 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64ReferenceConcrete
   MinskyNaN16LiteralX64ReferenceConcreteLookup
   MinskyNaN16LiteralX64ReferenceConcreteLeft
+  MinskyNaN16LiteralX64ReferenceConcreteWide
   MinskyNaN16LiteralUnifiedP1 MinskyNaN16LiteralUnifiedP1F
   MinskyNaN16LiteralUnifiedP1FFam MinskyNaN16LiteralUnifiedP1L
   MinskyNaN16LiteralUnifiedP1R
+  MinskyNaN16LiteralUnifiedP2R MinskyNaN16LiteralUnifiedP2RFam
   MinskyLeftInfinite MinskyWideSource MinskyBookRawBuffer
   MinskyLeftInfiniteEncode
   MinskyLeftInfiniteSentinel MinskyLeftInfiniteClockRun
@@ -116,20 +118,34 @@ Proof.
     (p1l_R_left_infinite_ok 0) p1l_x64_reference_halted_run).
 Qed.
 
+Theorem p2r_r1_x64_reference_halt_iff :
+  left_infinite_eventually_halts p2r_rows (p2r_start_R 1) <->
+  X64ReferenceHaltedRunN 2 p2r_rows (p2r_start_R 1).
+Proof.
+  exact (X64ReferenceHaltedRunN_iff_of_witness 2 p2r_rows
+    (p2r_start_R 1) p2r_rows_wellformed p2r_rows_nonempty
+    (p2r_start_R_state_length 1) (p2r_start_R_left_infinite_ok 1)
+    p2r_r1_x64_reference_halted_run).
+Qed.
+
 Theorem concrete_reference_augmented_capstone :
   left_infinite_eventually_halts [p1_row] p1_start /\
   X64ReferenceHaltedRunN 1 [p1_row] p1_start /\
   left_infinite_eventually_halts p1r_rows (p1f_shift_start 1) /\
   X64ReferenceHaltedRunN 1 p1r_rows (p1f_shift_start 1) /\
   left_infinite_eventually_halts p1l_rows p1l_start /\
-  X64ReferenceHaltedRunN 1 p1l_rows p1l_start.
+  X64ReferenceHaltedRunN 1 p1l_rows p1l_start /\
+  left_infinite_eventually_halts p2r_rows (p2r_start_R 1) /\
+  X64ReferenceHaltedRunN 2 p2r_rows (p2r_start_R 1).
 Proof.
   refine (conj p1_source_halting
     (conj p1_x64_reference_halted_run
       (conj (p1f_R_eventually_halts 1)
         (conj p1f_r1_x64_reference_halted_run
           (conj (p1l_R_eventually_halts 0)
-            p1l_x64_reference_halted_run))))).
+            (conj p1l_x64_reference_halted_run
+              (conj (p2r_R_eventually_halts 1)
+                p2r_r1_x64_reference_halted_run))))))).
 Qed.
 
 Print Assumptions X64ReferenceHaltedRunN_source_halt.
@@ -137,4 +153,5 @@ Print Assumptions X64ReferenceHaltedRunN_iff_of_witness.
 Print Assumptions p1_x64_reference_halt_iff.
 Print Assumptions p1f_r1_x64_reference_halt_iff.
 Print Assumptions p1l_x64_reference_halt_iff.
+Print Assumptions p2r_r1_x64_reference_halt_iff.
 Print Assumptions concrete_reference_augmented_capstone.
