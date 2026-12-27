@@ -384,7 +384,7 @@ Proof.
         exfalso.
         assert (Hneq : Nat.eqb (lp_pc L) 29 <> true).
         { intro H. rewrite H in Hne29. discriminate Hne29. }
-        apply Hneq. exact Hpc.
+        apply Hneq. apply Nat.eqb_eq. exact Hpc.
     + destruct (Nat.eqb a 3) eqn:E3.
       * apply Nat.eqb_eq in E3. subst a.
         apply andb_true_iff in Hsh. destruct Hsh as [Himm Hpc].
