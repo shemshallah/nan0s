@@ -100,6 +100,7 @@ COQ_X64_REFERENCE_CONCRETE_LEFT = ROOT / "formal/utm/MinskyNaN16LiteralX64Refere
 COQ_X64_REFERENCE_CONCRETE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteCapstone.v"
 COQ_X64_REFERENCE_CONCRETE_WIDE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteWide.v"
 COQ_X64_REFERENCE_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceWindow.v"
+COQ_X64_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Residual.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3028,6 +3029,26 @@ def main() -> int:
                 "Lemma X64ReferenceHaltedRunN_x64_window",
                 "Theorem nan0s_unified_image_x64_reference_window_iffN",
                 "Theorem nan0s_unified_image_x64_reference_window_iffN_split",
+            )
+        ),
+    )
+    try:
+        x64_residual_text = COQ_X64_RESIDUAL.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 residual address checker file present", False, str(exc))
+        x64_residual_text = ""
+    checker.check(
+        "Coq x64 residual address checker declarations",
+        all(
+            marker in x64_residual_text
+            for marker in (
+                "Definition x64_fixture_mem_shape",
+                "Lemma lp_runN_reg0_preserved_safe",
+                "Lemma x64_embedded_loop_init_reg0",
+                "Definition x64_step_extra_residual",
+                "Lemma x64_step_extra_of_fixture_shape",
+                "Theorem x64_run_extra_of_residual",
+                "Theorem x64_run_extra_of_residual_embedded",
             )
         ),
     )

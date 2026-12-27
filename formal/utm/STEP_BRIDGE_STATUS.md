@@ -2885,6 +2885,16 @@ frame; the canonical VM/address halting form is already unconditional.
   window predicate with one combined full-checker contract;
   `nan0s_unified_image_x64_reference_window_iffN_split` exposes the
   three separate component-checker contracts.
+  `MinskyNaN16LiteralX64Residual.v` statically discharges the fixture
+  program's memory-shape and register-zero preservation obligations
+  (`x64_fixture_mem_shape`, `lp_runN_reg0_preserved_safe`,
+  `x64_embedded_loop_init_reg0`) and reduces `x64_run_extra` to the
+  recursive residual predicate `x64_run_extra_residual`, whose only
+  dynamic address obligations are `pLD _ 7 imm` (register 7 plus
+  displacement) and `pST _ 3 0` (register 3); this is packaged by
+  `x64_step_extra_of_fixture_shape`,
+  `x64_run_extra_of_residual` and
+  `x64_run_extra_of_residual_embedded`.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
@@ -2984,6 +2994,9 @@ contracts:
 - `nan0s_unified_image_x64_reference_halt_iffN_split` expands that
   contract into its three components:
   1. the exact extra-bound checker (`x64_run_extra`/PUTC register bound),
+     whose PUTC, zero-displacement load/store and register-zero parts are
+     now structurally discharged; only the two dynamic residual address
+     bounds on registers 7 and 3 remain (`x64_step_extra_residual`),
   2. the coupled-hardware LP checker `x64_hwr_lp_ok_check` (target
      offsets, return-stack top versus link register, admissible flags),
   3. the known-flag shadow checker `x64_ref_lp_shadow_check`
