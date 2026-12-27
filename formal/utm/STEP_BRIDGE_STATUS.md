@@ -2214,8 +2214,14 @@ frame; the canonical VM/address halting form is already unconditional.
   source-window bounds (`Kw < 2^32`, `Kw + m + 1 < tn`,
   `tape_lo + tn <= 2^32`) and derives `S m < 2^32`, `LPReadyN` of the
   embedded loop initial state, 32-bit register bounds, and the
-  small-window triple (`x64_window32_triple`).  The remaining dynamic
-  32-bit obligation is the register-7 load-address residual.
+  small-window triple (`x64_window32_triple`).
+  `MinskyNaN16LiteralX64Bit32Bridge.v` proves
+  `lic_x64_window_halting_window32_iff` (the source window predicate is
+  exactly existence of a 32-bit window `tn, Kw, m`) and restates the
+  reference-augmented universality theorem with `X64Window32` as the
+  explicit per-run contract
+  (`nan0s_unified_image_x64_reference_window32_iffN`).  The remaining
+  dynamic 32-bit obligation is the register-7 load-address residual.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
