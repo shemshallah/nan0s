@@ -47,7 +47,8 @@ Proof.
   assert (H2m : 2 * m + 1 < tn) by lia.
   assert (Htnle : tn <= 2 ^ 32) by (unfold tape_lo in Htn; lia).
   assert (Hmlt : S m < 2 ^ 32) by lia.
-  assert (Htlo : tape_lo < 2 ^ 32) by (unfold tape_lo in Htn; lia).
+  assert (Htlo : tape_lo < 2 ^ 32).
+  { pose proof tape_lo_512_bound as Hb. lia. }
   repeat split; assumption.
 Qed.
 
