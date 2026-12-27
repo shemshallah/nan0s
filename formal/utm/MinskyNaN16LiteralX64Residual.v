@@ -26,7 +26,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86ExecFull MinskyNaN16LiteralX86ExecControl
   MinskyNaN16LiteralX86Driver MinskyNaN16LiteralX86Invariants
   MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralX64BinaryHalt
-  MinskyNaN16LiteralX64Initial.
+  MinskyNaN16LiteralX64Initial MinskyAddressRefinement.
 
 Open Scope nat_scope.
 
