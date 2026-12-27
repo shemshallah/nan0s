@@ -123,8 +123,7 @@ Lemma x64_window32_of_lt20 :
 Proof.
   intros Kw m HmKw Hge Hlt.
   repeat split.
-  - exact (Nat.lt_le_trans _ _ _ Hlt
-      ltac:(apply Nat.pow_le_mono_r; lia)).
+  - eapply Nat.lt_le_trans; [exact Hlt|apply Nat.pow_le_mono_r; lia].
   - exact HmKw.
   - lia.
   - lia.
