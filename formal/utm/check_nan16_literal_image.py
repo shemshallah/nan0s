@@ -113,6 +113,7 @@ COQ_X64_CONTROL_SIM_AUX = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlSimAux.
 COQ_X64_CONTROL_RESIDUAL_SOUND = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlResidualSound.v"
 COQ_X64_CONTROL_SIM_STEP_AUX = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlSimStepAux.v"
 COQ_X64_CONTROL_STEP_FIELDS = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlStepFields.v"
+COQ_X64_BIT32_AUDIT = ROOT / "formal/utm/MinskyNaN16LiteralX64Bit32Audit.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3237,6 +3238,20 @@ def main() -> int:
                 "Lemma special_cells_step_shape",
             )
         ),
+    )
+    try:
+        x64_bit32_audit_text = COQ_X64_BIT32_AUDIT.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 32-bit audit file present", False, str(exc))
+        x64_bit32_audit_text = ""
+    checker.check(
+        "Coq x64 32-bit audit declarations",
+        "Definition X64Window32" in x64_bit32_audit_text,
+    )
+    checker.check(
+        "Coq x64 32-bit audit window lemmas",
+        "Lemma x64_window32_ready" in x64_bit32_audit_text
+        and "Lemma x64_window32_triple" in x64_bit32_audit_text,
     )
     try:
         x64_control_step_fields_text = COQ_X64_CONTROL_STEP_FIELDS.read_text()

@@ -2209,6 +2209,13 @@ frame; the canonical VM/address halting form is already unconditional.
 - The body-free halted path is now closed (`halted_iter_run`).
 - The bounded-window halting bridge and its unconditional 381/390-step
   corollaries are closed.
+- The explicit 32-bit x86 window audit is in
+  `MinskyNaN16LiteralX64Bit32Audit.v`: `X64Window32 tn Kw m` packages the
+  source-window bounds (`Kw < 2^32`, `Kw + m + 1 < tn`,
+  `tape_lo + tn <= 2^32`) and derives `S m < 2^32`, `LPReadyN` of the
+  embedded loop initial state, 32-bit register bounds, and the
+  small-window triple (`x64_window32_triple`).  The remaining dynamic
+  32-bit obligation is the register-7 load-address residual.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.

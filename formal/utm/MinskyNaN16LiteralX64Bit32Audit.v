@@ -52,6 +52,18 @@ Proof.
   repeat split; assumption.
 Qed.
 
+Lemma x64_window32_triple :
+  forall tn Kw m,
+    (1 <= m)%nat ->
+    X64Window32 tn Kw m ->
+    (1 <= m)%nat /\
+    (m <= Kw)%nat /\
+    tape_lo + Kw + m + 2 <= 2 ^ 32.
+Proof.
+  intros tn Kw m Hm (HKw & HmKw & Hlt & Hge & Htn).
+  split; [exact Hm|]. split; [exact HmKw|]. lia.
+Qed.
+
 Lemma x64_window32_ready :
   forall tn rows c Kw m,
     X64Window32 tn Kw m ->
@@ -131,6 +143,7 @@ Proof.
 Qed.
 
 Print Assumptions x64_window32_basic.
+Print Assumptions x64_window32_triple.
 Print Assumptions x64_window32_ready.
 Print Assumptions x64_window32_nat_regs_lt.
 Print Assumptions x64_window32_exists_of_witness.
