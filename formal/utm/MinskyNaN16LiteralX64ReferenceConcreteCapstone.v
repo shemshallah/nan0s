@@ -53,13 +53,12 @@ Theorem concrete_reference_augmented_capstone :
   left_infinite_eventually_halts p1l_rows p1l_start /\
   X64ReferenceHaltedRunN 1 p1l_rows p1l_start.
 Proof.
-  repeat split.
-  - exact p1_source_halting.
-  - exact p1_x64_reference_halted_run.
-  - exact (p1f_R_eventually_halts 1).
-  - exact p1f_r1_x64_reference_halted_run.
-  - exact (p1l_R_eventually_halts 0).
-  - exact p1l_x64_reference_halted_run.
+  refine (conj p1_source_halting
+    (conj p1_x64_reference_halted_run
+      (conj (p1f_R_eventually_halts 1)
+        (conj p1f_r1_x64_reference_halted_run
+          (conj (p1l_R_eventually_halts 0)
+            p1l_x64_reference_halted_run))))).
 Qed.
 
 Print Assumptions concrete_reference_augmented_capstone.
