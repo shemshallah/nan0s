@@ -100,6 +100,7 @@ COQ_X64_REFERENCE_CONCRETE_LEFT = ROOT / "formal/utm/MinskyNaN16LiteralX64Refere
 COQ_X64_REFERENCE_CONCRETE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteCapstone.v"
 COQ_X64_REFERENCE_CONCRETE_WIDE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteWide.v"
 COQ_X64_REFERENCE_CONCRETE_THREE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteThree.v"
+COQ_X64_REFERENCE_CONCRETE_LOOKUP_TWO = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteLookupTwo.v"
 COQ_X64_REFERENCE_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceWindow.v"
 COQ_X64_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Residual.v"
 COQ_X64_CONTROL_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlResidual.v"
@@ -3131,6 +3132,22 @@ def main() -> int:
                 "Lemma p3r_r0_hwr_lp_ok_check_bound",
                 "Lemma p3r_r0_ref_lp_shadow_check_bound",
                 "Theorem p3r_r0_x64_reference_halted_run",
+            )
+        ),
+    )
+    try:
+        x64_reference_concrete_lookup_two_text = COQ_X64_REFERENCE_CONCRETE_LOOKUP_TWO.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 concrete R=2 lookup reference-run file present", False, str(exc))
+        x64_reference_concrete_lookup_two_text = ""
+    checker.check(
+        "Coq x64 concrete R=2 lookup reference-run declarations",
+        all(
+            marker in x64_reference_concrete_lookup_two_text
+            for marker in (
+                "Lemma p1f_r2_hwr_lp_ok_check_bound",
+                "Lemma p1f_r2_ref_lp_shadow_check_bound",
+                "Theorem p1f_r2_x64_reference_halted_run",
             )
         ),
     )
