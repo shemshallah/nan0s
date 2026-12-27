@@ -98,19 +98,26 @@ Proof.
     cbn [lp_execN lp_reg x64_fixture_writes_reg0] in *;
     try reflexivity.
   - (* pSHL *) apply Nat.eqb_neq in H.
-    apply (lget_regN_lset_word_neq (lp_reg L)); exact H.
+    apply (lget_regN_lset_word_neq (lp_reg L)).
+    intro Hd. apply H. symmetry. exact Hd.
   - (* pSHR *) apply Nat.eqb_neq in H.
-    apply (lget_regN_lset_word_neq (lp_reg L)); exact H.
+    apply (lget_regN_lset_word_neq (lp_reg L)).
+    intro Hd. apply H. symmetry. exact Hd.
   - (* pADD *) apply Nat.eqb_neq in H.
-    apply (lget_regN_lset_word_neq (lp_reg L)); exact H.
+    apply (lget_regN_lset_word_neq (lp_reg L)).
+    intro Hd. apply H. symmetry. exact Hd.
   - (* pSUB *) apply Nat.eqb_neq in H.
-    apply (lget_regN_lset_word_neq (lp_reg L)); exact H.
+    apply (lget_regN_lset_word_neq (lp_reg L)).
+    intro Hd. apply H. symmetry. exact Hd.
   - (* pLD *) apply Nat.eqb_neq in H.
-    apply (lget_regN_lset_word_neq (lp_reg L)); exact H.
+    apply (lget_regN_lset_word_neq (lp_reg L)).
+    intro Hd. apply H. symmetry. exact Hd.
   - (* pMOVI *) apply Nat.eqb_neq in H.
-    apply (lget_regN_lset_word_neq (lp_reg L)); exact H.
+    apply (lget_regN_lset_word_neq (lp_reg L)).
+    intro Hd. apply H. symmetry. exact Hd.
   - (* pBOOL *) apply Nat.eqb_neq in H.
-    apply (lget_regN_lset_word_neq (lp_reg L)); exact H.
+    apply (lget_regN_lset_word_neq (lp_reg L)).
+    intro Hd. apply H. symmetry. exact Hd.
   - (* pCALL *)
     apply (lget_regN_lset_word_neq (lp_reg L) 15
       (N.of_nat (S (lp_pc L))) 0); lia.
