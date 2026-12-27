@@ -385,10 +385,11 @@ Proof.
     rewrite Hmod in Hdm.
     lia. }
   assert (Hpow : 2 ^ 32 = 8 * 2 ^ 29).
-  { vm_compute. reflexivity. }
+  { change (2 ^ (3 + 29) = 2 ^ 3 * 2 ^ 29).
+    rewrite Nat.pow_add_r. reflexivity. }
   assert (Hq : n / 8 < 2 ^ 29).
-  { apply (Nat.mul_lt_mono_pos_l 8); [lia|].
-    rewrite <- Hn. rewrite <- Hpow. exact Hlt. }
+  { apply (Nat.div_lt_upper_bound n 8 (2 ^ 29)); [lia|].
+    rewrite <- Hpow. exact Hlt. }
   lia.
 Qed.
 
