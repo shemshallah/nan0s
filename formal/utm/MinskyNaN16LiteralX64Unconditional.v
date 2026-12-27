@@ -22,6 +22,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64ControlStep
   MinskyNaN16LiteralX64ControlRun
   MinskyNaN16LiteralX64AddressResidual
+  MinskyNaN16LiteralX64FullReferenceCheck
   MinskyNaN16LiteralX64ResidualCheck
   MinskyNaN16LiteralX64Bit32Audit
   MinskyNaN16LiteralX64ReferenceUniversality
