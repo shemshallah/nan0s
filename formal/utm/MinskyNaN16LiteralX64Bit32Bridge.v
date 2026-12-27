@@ -60,7 +60,8 @@ Proof.
   - intros [Kw [m [Hmpos [HmKw [Hsum Hhalt]]]]].
     destruct (x64_window32_exists_of_witness Kw m Hmpos HmKw Hsum)
       as [tn Hw].
-    exists Kw, m, tn. repeat split; assumption.
+    exists Kw, m, tn.
+    split; [exact Hmpos|split; [exact Hw|exact Hhalt]].
   - intros [Kw [m [tn [Hmpos [Hw Hhalt]]]]].
     exists Kw, m.
     destruct (x64_window32_triple tn Kw m Hmpos Hw)
