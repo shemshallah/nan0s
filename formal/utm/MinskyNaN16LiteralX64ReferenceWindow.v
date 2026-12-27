@@ -38,6 +38,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86BinaryHalt MinskyNaN16LiteralX86BinaryHaltPC
   MinskyNaN16LiteralX86RelocFixture
   MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralLoopRep
+  MinskyNaN16LiteralUnifiedN
   MinskyNaN16LiteralWanderN
   MinskyNaN16Action MinskyNaN16RunConcrete MinskyNaN16Universality
   MinskyLeftInfinite MinskyLeftInfiniteEncode MinskyLeftInfiniteLift
@@ -56,6 +57,34 @@ Definition lic_x64_window_halting
     (m <= Kw)%nat /\
     tape_lo + Kw + m + 2 <= 2 ^ 32 /\
     c_halted (run m (lic_native_init rows c0 Kw)) = true.
+
+Lemma lic_x64_window_halting_small_window :
+  forall rows c0,
+    lic_x64_window_halting rows c0 ->
+    lic_small_window_halting rows c0.
+Proof.
+  intros rows c0 [Kw [m [Hmpos [HmKw [Hsum Hhalt]]]]].
+  exists Kw, m. split; [exact Hmpos|].
+  split; [exact HmKw|].
+  split; [|exact Hhalt].
+  unfold tape_lo in Hsum. lia.
+Qed.
+
+Lemma lic_x64_window_halting_source :
+  forall (p : nat) (rows : list WideSourceRow) (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    lic_x64_window_halting rows c0 ->
+    left_infinite_eventually_halts rows c0.
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0 Hx.
+  exact (lic_small_window_halting_source p rows c0
+    Hwf Hne Hlen Hok Hhalt0
+    (lic_x64_window_halting_small_window rows c0 Hx)).
+Qed.
 
 Lemma X64ReferenceHaltedRunN_x64_window :
   forall (p : nat) (rows : list WideSourceRow) (c : LeftInfiniteConfig),
@@ -175,5 +204,7 @@ Proof.
     exact (X64ReferenceHaltedRunN_x64_window p rows c0 Href).
 Qed.
 
+Print Assumptions lic_x64_window_halting_small_window.
+Print Assumptions lic_x64_window_halting_source.
 Print Assumptions X64ReferenceHaltedRunN_x64_window.
 Print Assumptions nan0s_unified_image_x64_reference_window_iffN.
