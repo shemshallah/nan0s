@@ -295,7 +295,7 @@ Proof.
         -- intros H. cbn in H. discriminate H.
         -- intros _. cbn [N.to_nat]. lia.
     + apply Nat.eqb_neq in Ed.
-      assert (Hnew : lget_reg (lset_word (lp_reg L) d (N.of_nat imm))) 3
+      assert (Hnew : lget_reg (lset_word (lp_reg L) d (N.of_nat imm)) 3
                      = lget_reg (lp_reg L) 3).
       { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
           [reflexivity|intro H; apply Ed; symmetry; exact H]. }
