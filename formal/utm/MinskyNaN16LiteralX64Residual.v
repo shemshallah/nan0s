@@ -27,7 +27,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86Driver MinskyNaN16LiteralX86Invariants
   MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralX64BinaryHalt
   MinskyNaN16LiteralX64Initial MinskyAddressRefinement
-  MinskyNaN16Universality.
+  MinskyNaN16LiteralActionPrelude MinskyNaN16Universality.
 
 Open Scope nat_scope.
 
@@ -197,7 +197,7 @@ Proof.
   intros n Hn.
   rewrite x64_lim32_eq.
   eapply Nat.le_lt_trans; [exact Hn|].
-  apply Nat.ltb_lt. vm_compute. reflexivity.
+  apply Nat.lt_trans with (m := 256); [lia|exact two32_gt_256].
 Qed.
 
 Lemma x64_step_extra_of_fixture_shape :
