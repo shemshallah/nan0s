@@ -2938,6 +2938,12 @@ frame; the canonical VM/address halting form is already unconditional.
   state set; `ctrl_abs_ok_local`, `ctrl_abs_ok_step` and
   `ctrl_abs_init_ok` expose closure and initial-state membership for
   the concrete simulation proof.
+  `MinskyNaN16LiteralX64ControlShape.v` provides the verified indexed
+  instruction-shape audit `fixture_prog_full_ins_shape` and
+  `fixture_ins_shape_of_nth`, with projections `ins_shape_r15`,
+  `ins_shape_r3` and `ins_shape_store` recording all register-15/3
+  write shapes and special cell-99/103 store shapes needed by the
+  concrete simulation proof.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
