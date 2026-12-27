@@ -92,8 +92,11 @@ Proof.
   destruct s as [p1 st1 r1 z1 c1 h1].
   destruct t as [p2 st2 r2 z2 c2 h2].
   cbn [ctrl_eqb] in H.
-  repeat rewrite andb_true_iff in H.
-  destruct H as [[[[[Hpc Hst] Hr] Hzk] Hck] Hr3].
+  apply andb_true_iff in H. destruct H as [Hpc Hrest].
+  apply andb_true_iff in Hrest. destruct Hrest as [Hst Hrest].
+  apply andb_true_iff in Hrest. destruct Hrest as [Hr Hrest].
+  apply andb_true_iff in Hrest. destruct Hrest as [Hzk Hrest].
+  apply andb_true_iff in Hrest. destruct Hrest as [Hck Hr3].
   apply Nat.eqb_eq in Hpc. apply list_nat_eqb_eq in Hst.
   apply Nat.eqb_eq in Hr. apply bool_eqb_eq in Hzk.
   apply bool_eqb_eq in Hck. apply bool_eqb_eq in Hr3.
