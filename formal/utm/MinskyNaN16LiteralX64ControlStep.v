@@ -139,27 +139,27 @@ Proof.
          x64_ref_next_known abs_r15_next abs_r3_next].
   - (* pEQ *)
     destruct (pred_passes (pred_nat pEQ) (lp_k L)) eqn:E;
-      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      [left|right; left]; try rewrite Hpc; try rewrite Hstk;
       try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pNE *)
     destruct (pred_passes (pred_nat pNE) (lp_k L)) eqn:E;
-      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      [left|right; left]; try rewrite Hpc; try rewrite Hstk;
       try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pLT *)
     destruct (pred_passes (pred_nat pLT) (lp_k L)) eqn:E;
-      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      [left|right; left]; try rewrite Hpc; try rewrite Hstk;
       try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pGE *)
     destruct (pred_passes (pred_nat pGE) (lp_k L)) eqn:E;
-      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      [left|right; left]; try rewrite Hpc; try rewrite Hstk;
       try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pGT *)
     destruct (pred_passes (pred_nat pGT) (lp_k L)) eqn:E;
-      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      [left|right; left]; try rewrite Hpc; try rewrite Hstk;
       try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pLE *)
     destruct (pred_passes (pred_nat pLE) (lp_k L)) eqn:E;
-      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      [left|right; left]; try rewrite Hpc; try rewrite Hstk;
       try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pALWAYS *)
     rewrite pred_passes_always4 by exact Hk. cbn.
