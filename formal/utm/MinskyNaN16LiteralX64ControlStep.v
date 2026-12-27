@@ -139,28 +139,36 @@ Proof.
          x64_ref_next_known abs_r15_next abs_r3_next].
   - (* pEQ *)
     destruct (pred_passes (pred_nat pEQ) (lp_k L)) eqn:E;
-      [left|right]; rewrite Hpc, Hstk, Hzk, Hck; reflexivity.
+      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pNE *)
     destruct (pred_passes (pred_nat pNE) (lp_k L)) eqn:E;
-      [left|right]; rewrite Hpc, Hstk, Hzk, Hck; reflexivity.
+      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pLT *)
     destruct (pred_passes (pred_nat pLT) (lp_k L)) eqn:E;
-      [left|right]; rewrite Hpc, Hstk, Hzk, Hck; reflexivity.
+      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pGE *)
     destruct (pred_passes (pred_nat pGE) (lp_k L)) eqn:E;
-      [left|right]; rewrite Hpc, Hstk, Hzk, Hck; reflexivity.
+      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pGT *)
     destruct (pred_passes (pred_nat pGT) (lp_k L)) eqn:E;
-      [left|right]; rewrite Hpc, Hstk, Hzk, Hck; reflexivity.
+      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pLE *)
     destruct (pred_passes (pred_nat pLE) (lp_k L)) eqn:E;
-      [left|right]; rewrite Hpc, Hstk, Hzk, Hck; reflexivity.
+      [left|right]; try rewrite Hpc; try rewrite Hstk;
+      try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pALWAYS *)
     rewrite pred_passes_always4 by exact Hk. cbn.
-    left. rewrite Hpc, Hstk, Hzk, Hck. reflexivity.
+    left. try rewrite Hpc; try rewrite Hstk;
+      try rewrite Hzk; try rewrite Hck; reflexivity.
   - (* pNEVER *)
     rewrite pred_passes_never4 by exact Hk. cbn.
-    left. rewrite Hpc, Hstk, Hzk, Hck. reflexivity.
+    left. try rewrite Hpc; try rewrite Hstk;
+      try rewrite Hzk; try rewrite Hck; reflexivity.
 Qed.
 
 Lemma ctrl_next_abs_call_in :
@@ -177,7 +185,8 @@ Proof.
   unfold ctrl_next_abs.
   cbn [abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
        x64_ref_next_known abs_r15_next abs_r3_next].
-  left. rewrite Hpc, Hstk, Hzk, Hck. reflexivity.
+  left. try rewrite Hpc; try rewrite Hstk;
+    try rewrite Hzk; try rewrite Hck; reflexivity.
 Qed.
 
 Lemma ctrl_next_abs_ret_in :
@@ -197,7 +206,8 @@ Proof.
   cbn [stack_head_eq_bool] in Hhead.
   apply Nat.eqb_eq in Hhead. subst top.
   unfold abs_step, ctrl_next_abs.
-  rewrite Hnth, Hpc, Hstk, Est, Hzk, Hck, Hreg15.
+  rewrite Hnth; try rewrite Hpc; try rewrite Hstk; try rewrite Est;
+    try rewrite Hzk; try rewrite Hck; try rewrite Hreg15.
   cbn [abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
        x64_ref_next_known abs_r15_next abs_r3_next].
   rewrite Nat.eqb_refl.
@@ -224,7 +234,8 @@ Proof.
   cbn [stack_head_eq_bool] in Hhead.
   apply Nat.eqb_eq in Hhead. subst top.
   unfold abs_step, ctrl_next_abs.
-  rewrite Hnth, Hpc, Hstk, Est, Hzk, Hck, Hreg15.
+  rewrite Hnth; try rewrite Hpc; try rewrite Hstk; try rewrite Est;
+    try rewrite Hzk; try rewrite Hck; try rewrite Hreg15.
   cbn [abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
        x64_ref_next_known abs_r15_next abs_r3_next].
   rewrite Nat.eqb_refl.
