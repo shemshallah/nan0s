@@ -99,12 +99,19 @@ Lemma x64_window32_exists_of_witness :
 Proof.
   intros Kw m Hm HmKw Hsum.
   destruct (le_lt_dec 264 (Kw + m + 2)) as [Hbig | Hsmall].
-  - exists (Kw + m + 2). repeat split; try lia.
-    + unfold tape_lo in Hsum; lia.
-    + exact Hsum.
-  - exists 264. repeat split; try lia.
-    + pose proof tape_lo_512_bound as Hb.
-      eapply Nat.le_trans; [|exact Hb]. lia.
+  - exists (Kw + m + 2).
+    split. { lia. }
+    split. { exact HmKw. }
+    split. { lia. }
+    split. { lia. }
+    unfold tape_lo in Hsum; lia.
+  - exists 264.
+    split. { lia. }
+    split. { exact HmKw. }
+    split. { lia. }
+    split. { lia. }
+    pose proof tape_lo_512_bound as Hb.
+    eapply Nat.le_trans; [|exact Hb]. lia.
 Qed.
 
 Lemma x64_window32_of_lt20 :
