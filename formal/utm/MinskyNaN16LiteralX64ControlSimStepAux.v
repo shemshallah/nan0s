@@ -310,7 +310,12 @@ Proof.
         [reflexivity|intro H; apply Ed; symmetry; exact H]. }
     split; intros H; [rewrite Hnew; exact (Hhi H)|rewrite Hnew; exact (Hlo H)].
   - (* pPUTC *) exact (conj Hhi Hlo).
-  - (* pCALL *) exact (conj Hhi Hlo).
+  - (* pCALL *)
+    assert (Hnew : lget_reg (lset_word (lp_reg L) 15
+      (N.of_nat (S (lp_pc L)))) 3 = lget_reg (lp_reg L) 3).
+    { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) 15 _ 3);
+        [reflexivity|lia]. }
+    split; intros H; [rewrite Hnew; exact (Hhi H)|rewrite Hnew; exact (Hlo H)].
   - (* pRET *) exact (conj Hhi Hlo).
   - (* pRETP *) exact (conj Hhi Hlo).
   - (* pHALT *) exact (conj Hhi Hlo).
