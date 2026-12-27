@@ -3433,11 +3433,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       outside/in derived declarations and private base alias clauses, !C000B
       const function-pointer alias reassignment, !C0048 missing base aliases
       and mismatched function-pointer typedef initialization and !C005B
-      ambiguous inherited base aliases; limits: using-declarations/directives,
-      alias templates and local classes remain unsupported (non-pointer
-      function typedef declarators and nested-class enclosing-scope lookup
-      landed in later items); gated by `ncc_cpp_clsfuncbase_gate` (native
-      x86-64 positive + 9 negatives).
+      ambiguous inherited base aliases; limits: using-declarations/directives
+      and alias templates remain unsupported (non-pointer function typedef
+      declarators, nested-class enclosing-scope lookup and local block-scope
+      types landed in later items); gated by `ncc_cpp_clsfuncbase_gate`
+      (native x86-64 positive + 9 negatives).
 - [x] C++ non-pointer function type typedef/using aliases:
       p_func_type_from_params builds TY_FUNC types from p_funcptr_param_list
       through ty_func/ty_func_set_params (parameter arena, variadic marker);
@@ -3456,10 +3456,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       unrelated, !C005B ambiguous inherited function typedefs and !C0048
       missing/param-/return-/variadic-/using-alias-mismatched function pointer
       initializations; limits: noexcept/ref-qualified non-pointer function
-      types, using-declarations/directives, alias templates and local classes
-      remain unsupported; nested-class enclosing-scope lookup landed in the
-      next item; gated by `ncc_cpp_fntype_gate` (native x86-64 positive + 9
-      negatives).
+      types, using-declarations/directives and alias templates remain
+      unsupported; nested-class enclosing-scope lookup and local block-scope
+      types landed in later items; gated by `ncc_cpp_fntype_gate` (native
+      x86-64 positive + 9 negatives).
 - [x] C++ nested class declarations and enclosing-scope lookup: class-keyed
       declarations inside class member-specifications register a nested type
       plus fresh SK_MEMBER alias (SY_USED_CTYPE|SY_USED_CLSTAG 0x00C00000,
@@ -3498,10 +3498,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       out-of-line nested class/static member, !C001E/!C0006 leaked
       unqualified nested names and !C0017 nested tag/non-class alias
       conflict; limits: qualified elaborated-type-specifiers,
-      using-declarations/directives/namespaces, alias templates, local
-      classes and nesting beyond eight active defer frames remain unsupported
-      (out-of-line nested ctor/dtor/conversion-operator definitions and
-      class-scoped enums landed in later items); gated by
+      using-declarations/directives/namespaces, alias templates and nesting
+      beyond eight active defer frames remain unsupported (out-of-line nested
+      ctor/dtor/conversion-operator definitions, class-scoped enums and local
+      block-scope types landed in later items); gated by
       `ncc_cpp_nestedtype_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ out-of-line nested constructors, destructors and conversion
       operators: class_tag_match_rhs takes (class type, token word address)
@@ -3523,10 +3523,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       and !C0029 ctor argument-count mismatch; limits: out-of-line definitions
       whose class prefix itself names a private/protected nested type remain
       access-checked from namespace context, qualified elaborated-type-
-      specifiers, using-declarations/directives/namespaces, alias templates,
-      local classes and nesting beyond eight active defer frames remain
-      unsupported (class-scoped enums landed in the next item); gated by
-      `ncc_cpp_nestool_gate` (native x86-64 positive + 9 negatives).
+      specifiers, using-declarations/directives/namespaces, alias templates
+      and nesting beyond eight active defer frames remain unsupported
+      (class-scoped enums and local block-scope types landed in later items);
+      gated by `ncc_cpp_nestool_gate` (native x86-64 positive + 9 negatives).
 - [x] C++ class-scoped unscoped enumerations: p_enum_spec detects direct
       class member context (W_CLS_MEMB + W_STRUCTID), registers enum tags as
       class-scoped SK_MEMBER type aliases (SY_USED_CTYPE, SY_NP owner,
@@ -3557,10 +3557,53 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       constants/types, !C0006 leaked unqualified constant and !C0016
       assignment to enumerator; limits: scoped enum class/enum struct,
       underlying-type/forward `: type`, enum-name qualification
-      (Outer::E::A / EnumName::A), distinct enum type identity (modeled int),
-      local block enum definitions and unqualified class enum names in
-      out-of-line static data initializers remain unsupported; gated by
-      `ncc_cpp_clsenum_gate` (native x86-64 positive + 12 negatives).
+      (Outer::E::A / EnumName::A), distinct enum type identity (modeled int)
+      and unqualified class enum names in out-of-line static data
+      initializers remain unsupported; local block enum definitions landed in
+      the next local-type item; gated by `ncc_cpp_clsenum_gate` (native x86-64
+      positive + 12 negatives).
+- [x] C++ block-scope local classes, unions and enums: p_decl accepts
+      type-only block declarations (`struct`/`class`/`union`/`enum` definition
+      or forward declaration followed by `;`); block-scope class/union tags
+      reuse only same-block forward declarations via sym_find_type_local_exact
+      else create fresh local SK_TYPE tags shadowing outer/global tags;
+      local enum tags register exact-scope SK_TYPE aliases (T_INT, size 4)
+      and local enumerators are fresh scoped SK_ENUM symbols (whilst file
+      enum enumerators keep reuse), so inner enumerators shadow without
+      overwriting outer values; sym_find_tok scope-checks SK_ENUM lookup;
+      defer_replay preserves enclosing function emission globals and isolates
+      per-depth parser/control state: reentrant per-depth snapshot/save
+      buffers (NCC_DSNAPOUT/NCC_DSAVE, moved clear of state frames), extra
+      scalar saves for break/continue/case/switch state, and active-prefix
+      saves of W_SCOPEPAR/W_LOOPS/W_BRK_TAB/W_CNT_TAB/NCC_GOTOB/NCC_CASEB in
+      NCC_RSAVE depth frames (NCC_RSVSTRIDE 24960); replayed methods allocate
+      fresh high scopes from W_SCOPEHI (init 2048) whose function parent links
+      to the class's enclosing block (W_RSV_ENSCOPE), keeping enclosing-block
+      types/enums/typedefs/static locals visible at any depth while hiding
+      method-local typedefs/enums from outer/sibling scopes; sym_find_tok and
+      sym_find_tok_cv allow static locals (SY_CLS=1) of the immediate
+      enclosing function (W_RSV_ENFUNC) but reject automatic locals/params;
+      injected class-name fallback in p_typespec/p_is_type resolves local
+      class self names in parameters/returns/bodies; new scratch
+      W_RSV_ENSCOPE/W_RSV_ENFUNC/W_SCOPEHI live in the kdata window
+      (0xF0933..0xF0935); positive covers local struct/class/union/enum
+      definitions, methods, ctors/dtors, copy construction, operator=,
+      conversion operators, static/nested classes, nested typedef/using/enums,
+      local inheritance, local class arrays, injected class-name parameters,
+      method-local isolation, enclosing enum/typedef/static-local lookup,
+      enum shadowing/scoping/casts/switches/array bounds, outer loop/switch/
+      goto preservation across method control flow, nested local class replay,
+      same local names in two functions, host clang++/g++ parity and native
+      x86-64; 12 negatives cover !C0006 leaked local class/enum tags/constants,
+      !C0006 automatic local/parameter capture, !C0058 private data/method/ctor
+      access, !C0048 missing local method and !C0006 method-local typedef/enum
+      leakage to outer or sibling scopes; limits: local enum forward
+      declarations without body and local-class static-data-member
+      prohibitions are not diagnosed yet, plus scoped enums/underlying types/
+      enum-name qualification, using-declarations/directives/namespaces, alias
+      templates, qualified elaborated-type-specifiers and nesting beyond eight
+      defer frames remain unsupported; gated by `ncc_cpp_localtype_gate`
+      (native x86-64 positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

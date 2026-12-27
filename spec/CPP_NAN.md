@@ -2214,7 +2214,8 @@ order for the rest of the P1 C++17 track.
   typedef initialization, and `!C005B` ambiguous inherited base aliases.
   Limits: non-pointer function typedef declarators and nested-class
   enclosing-scope lookup landed in later slices; using-declarations/
-  directives, alias templates and local classes remain unsupported.
+  directives and alias templates remain unsupported; local block-scope types
+  landed in the local-type slice below.
 
 - **Non-pointer function type typedef and using aliases**
   (`tools/ncc_cpp_fntype_gate.sh`): `p_func_type_from_params` builds a
@@ -2238,9 +2239,9 @@ order for the rest of the P1 C++17 track.
   derived/unrelated, `!C005B` ambiguous inherited function typedefs and
   `!C0048` missing, parameter-/return-/variadic-mismatched and using-alias-
   mismatched function pointer initializations.  Limits: `noexcept`/
-  ref-qualified non-pointer function types, using-declarations/directives,
-  alias templates and local classes remain unsupported; nested-class
-  enclosing-scope lookup landed in the next nested-class slice.
+  ref-qualified non-pointer function types, using-declarations/directives and
+  alias templates remain unsupported; nested-class enclosing-scope lookup and
+  local block-scope types landed in later slices.
 
 - **Nested class declarations and enclosing-scope lookup**
   (`tools/ncc_cpp_nestedtype_gate.sh`): class-keyed declarations inside a
@@ -2289,10 +2290,10 @@ order for the rest of the P1 C++17 track.
   class/static member, `!C001E`/`!C0006` leaked unqualified nested type names
   and `!C0017` nested tag conflicting with a non-class alias.  Limits:
   qualified elaborated-type-specifiers, using-declarations/directives/
-  namespaces, alias templates, local classes and class nesting beyond eight
-  active defer frames remain unsupported; out-of-line nested constructor/
-  destructor/conversion-operator definitions and class-scoped enums landed
-  in later slices.
+  namespaces, alias templates and class nesting beyond eight active defer
+  frames remain unsupported; out-of-line nested constructor/destructor/
+  conversion-operator definitions, class-scoped enums and local block-scope
+  types landed in later slices.
 
 - **Out-of-line nested constructors, destructors and conversion operators**
   (`tools/ncc_cpp_nestool_gate.sh`): `class_tag_match_rhs` now takes
@@ -2322,9 +2323,9 @@ order for the rest of the P1 C++17 track.
   Limits: out-of-line definitions whose qualified class prefix itself names a
   private/protected nested type remain access-checked from namespace context;
   qualified elaborated-type-specifiers, using-declarations/directives/
-  namespaces, alias templates, local classes and class nesting beyond eight
-  active defer frames remain unsupported; class-scoped enums landed in the
-  next class-enum slice.
+  namespaces, alias templates and class nesting beyond eight active defer
+  frames remain unsupported; class-scoped enums and local block-scope types
+  landed in later slices.
 
 - **Class-scoped unscoped enumerations** (`tools/ncc_cpp_clsenum_gate.sh`):
   `p_enum_spec` detects direct class member context (`W_CLS_MEMB` and
@@ -2361,10 +2362,65 @@ order for the rest of the P1 C++17 track.
   `!C0016` assignment to an enumerator.  Limits: scoped enums (`enum class`/
   `enum struct`), enum underlying-type/forward declarations with `: type`,
   qualification by the enum name (`Outer::E::A` or `EnumName::A`), distinct
-  enum type identity (enum types remain modeled as `int`), local enum
-  definitions in function blocks and unqualified class enum names in
-  out-of-line static data member initializers (use `Class::Name`) remain
-  unsupported.
+  enum type identity (enum types remain modeled as `int`) and unqualified
+  class enum names in out-of-line static data member initializers (use
+  `Class::Name`) remain unsupported; local enum definitions in function
+  blocks landed in the next local-type slice.
+
+- **Block-scope local classes, unions and enums**
+  (`tools/ncc_cpp_localtype_gate.sh`): `p_decl` accepts type-only block
+  declarations after `p_typespec` (`struct`/`class`/`union`/`enum` definition
+  or forward declaration followed by `;`).  Block-scope class/union tags are
+  resolved only in the exact current scope by `sym_find_type_local_exact`,
+  reuse a same-block forward declaration, otherwise create a fresh local
+  `SK_TYPE` tag that shadows outer/global tags; file-scope tag handling is
+  unchanged.  Block-scope enum tags register an exact-scope `SK_TYPE` alias
+  (`T_INT`, size 4), while local enumerators are created as fresh scoped
+  `SK_ENUM` symbols (`sym_new_cur`) so inner blocks shadow outer/global
+  enumerators without overwriting their values; `sym_find_tok` now
+  scope-checks `SK_ENUM` lexical lookup and file-scope enum enumerators keep
+  their existing symbol reuse.  Local class method replay preserves the
+  enclosing function emission context (`W_FUNCSYM`, `W_LASTFUNC`,
+  `W_FUNCRET`, `W_FUNCARG`, `W_FUNCNP`, `W_METHODTYPE`, `W_NO_THIS`,
+  `W_DEFKIND`, `W_CTORDEF`, `W_FSKIP`, `W_FENTRY`, `W_TG_N`, `W_THIS_SYM`,
+  declaration/member flags and `W_ALIGNAS`) across `defer_replay`, and
+  isolates parser/control state per active replay depth: replay snapshots
+  and saved parser globals use per-depth buffers, extra scalar saves cover
+  `W_BRK_N`/`W_CNT_N`/`W_CASE_N`/`W_CASEBASE`/`W_DEFTGT`/`W_DEFSET` and
+  switch scratch state, and active prefixes of `W_SCOPEPAR`, `W_LOOPS`,
+  `W_BRK_TAB`, `W_CNT_TAB`, `NCC_GOTOB` and `NCC_CASEB` are saved/restored
+  in depth frames (`NCC_RSAVE`/`NCC_RSVSTRIDE`), so method loops/switches/
+  gotos cannot corrupt outer break/continue targets, switch dispatch or
+  pending gotos, and local classes inside replayed methods nest reentrantly.
+  Replayed methods allocate fresh high scope ids from `W_SCOPEHI` with the
+  function scope parent linked to the class's enclosing block
+  (`W_RSV_ENSCOPE`), so enclosing-block types/enums/typedefs/static locals
+  resolve at any block nesting depth while method-local typedefs/enums stay
+  out of outer and sibling-method scopes; `sym_find_tok`/`sym_find_tok_cv`
+  additionally allow `SK_LOCAL` static locals (`SY_CLS=1`) owned by the
+  immediate enclosing function (`W_RSV_ENFUNC`) while still rejecting
+  automatic locals/parameters.  Injected class-name fallback in
+  `p_typespec`/`p_is_type` lets local class methods name their own class in
+  parameters, return types and bodies.  Positive coverage includes local
+  struct/class/union/enum definitions, methods, ctors/dtors, copy
+  construction, `operator=`, conversion operators, static/nested classes,
+  nested typedef/`using`/enums, local inheritance, local class arrays,
+  injected class-name parameters, method-local type/enum isolation,
+  enclosing enum/typedef/static-local lookup, enum shadowing/scoping/casts/
+  switches/array bounds, outer loop/switch/goto preservation across method
+  control flow, nested local class replay, same local names in two
+  functions, clang++/g++ parity and native x86-64.  Negatives cover
+  `!C0006` leaked local class/enum tags and enum constants, `!C0006`
+  automatic local/parameter capture, `!C0058` private data/method/ctor
+  access, `!C0048` missing local method and `!C0006` method-local typedef/
+  enum leakage to outer or sibling scopes.  Limits: scoped enums/underlying
+  types and enum-name qualification remain unsupported as in the class-enum
+  slice; local enum forward declarations without a body and local-class
+  static-data-member prohibitions are not diagnosed yet; using-declarations/
+  directives/namespaces, alias templates, qualified elaborated-type-
+  specifiers and class nesting beyond eight active defer frames remain
+  unsupported.  New scratch `W_RSV_ENSCOPE`/`W_RSV_ENFUNC`/`W_SCOPEHI` live
+  in the kdata window at `0xF0933`..`0xF0935`.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

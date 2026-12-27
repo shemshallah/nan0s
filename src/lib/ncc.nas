@@ -1107,8 +1107,10 @@
 .equ W_DEFER_MKIND  0xF0BC4  ; replay entry kind
 .equ NCC_DEFER      2040000  ; 32 deferred inline method snapshots x 160 words
 .equ NCC_DEFERMAX   32
-.equ NCC_DSNAPOUT   2050000  ; outer parser snapshot across replay
-.equ NCC_DSAVE      2051000  ; saved parser globals across replay
+.equ NCC_DSNAPOUT   2552000  ; outer parser snapshot per active replay depth (8 x 160)
+.equ NCC_DSAVE      2554000  ; saved parser globals per active replay depth (8 x 128)
+.equ NCC_RSAVE      2350000  ; active control-state arrays per replay depth
+.equ NCC_RSVSTRIDE  24960    ; 8 frames x 24960 words fits below NCC_BASEPTR
 .equ W_MLT_TOK      0xF0BC5  ; method typed resolver token address
 .equ W_MLT_ARGC     0xF0BC6  ; method typed resolver arg count
 .equ W_MLT_ARGS     0xF0BC7  ; method typed resolver arg-type pointer
@@ -1829,6 +1831,9 @@
 .equ W_DEFER_STK    0xF0930  ; active class deferred-buffer frame count
 .equ W_CES_COUNT    0xF0931  ; class-scoped enumerator recursive search count
 .equ W_CES_SYM      0xF0932  ; class-scoped enumerator matched symbol
+.equ W_RSV_ENSCOPE  0xF0933  ; enclosing block scope for replayed method lookup
+.equ W_RSV_ENFUNC   0xF0934  ; enclosing function symbol for static-local access
+.equ W_SCOPEHI      0xF0935  ; next fresh high scope id for replayed methods
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -2819,6 +2824,10 @@ ST r0,r0,#W_LOOPN
 ST r0,r0,#W_SCOPEID
 MOVI r1,1
 ST r1,r0,#W_NEXTSCOPE
+MOVI r1,2048
+ST r1,r0,#W_SCOPEHI
+ST r0,r0,#W_RSV_ENSCOPE
+ST r0,r0,#W_RSV_ENFUNC
 LA r1,#NCC_IRB
 ST r1,r0,#W_IRPC
 ST r0,r0,#W_CALLSP
@@ -8489,6 +8498,15 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[NE] @pit_yes
+; injected class name inside local class member bodies
+CALL @ctx_class_get
+CMP r1,r0
+JMP[EQ] @pit_no
+ST r1,r0,#W_CTX_CLS
+LA r2,#W_TKA
+CALL @class_tag_match_rhs
+CMP r1,r0
+JMP[NE] @pit_yes
 pit_no:
 MOVI r1,0
 JMP @pit_d
@@ -8889,6 +8907,64 @@ MOVI r1,0xFFFF
 SHL r1,r1,16
 ADDI r1,r1,-1
 sftn_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; sym_find_type_local_exact: current token IDENT -> nearest SK_TYPE symbol
+; in exactly the current lexical scope W_SCOPEID (no parent walk), or -1.
+sym_find_type_local_exact:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r14,0
+ADD r14,r14,r13
+sftle_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMPS r1,r0
+JMP[LT] @sftle_none
+SHL r2,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r2,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_TYPE
+CMP r4,r5
+JMP[NE] @sftle_next
+LD r4,r3,#SY_SCOPE
+LD r5,r0,#W_SCOPEID
+CMP r4,r5
+JMP[NE] @sftle_next
+LD r5,r0,#W_TKA+2
+LD r4,r3,#SY_HASH
+CMP r4,r5
+JMP[NE] @sftle_next
+LD r5,r0,#W_TKA+3
+LD r4,r3,#SY_LEN
+CMP r4,r5
+JMP[NE] @sftle_next
+ADD r1,r3,r0
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+3
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @sftle_next
+ADDI r3,r14,-1
+LD r1,r3,0
+JMP @sftle_d
+sftle_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r1,r1,r13
+ST r1,r3,0
+JMP @sftle_l
+sftle_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+sftle_d:
 SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
@@ -10288,6 +10364,21 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[NE] @pts_found_sym
+; injected class name: local class tags live in an enclosing block scope
+; not linked into method-body lexical scopes
+CALL @ctx_class_get
+CMP r1,r0
+JMP[EQ] @pts_global_sym
+ST r1,r0,#W_CTX_CLS
+LA r2,#W_TKA
+CALL @class_tag_match_rhs
+CMP r1,r0
+JMP[EQ] @pts_global_sym
+LD r1,r0,#W_CTX_CLS
+ST r1,r0,#W_TY_ID
+CALL @p_adv
+LD r1,r0,#W_TY_ID
+JMP @pts_ret
 pts_global_sym:
 MOVI r1,#SK_TYPE
 CALL @sym_find_cur
@@ -10585,7 +10676,7 @@ JMP[NE] @pes_body
 ADDI r3,r14,-1
 LD r1,r3,0
 CMP r1,r0
-JMP[EQ] @pes_tag_adv
+JMP[EQ] @pes_tag_local
 ; reuse an existing direct class member type alias of the same name
 ADDI r3,r14,-1
 LD r1,r3,0
@@ -10609,6 +10700,25 @@ MOVI r2,4
 ST r2,r1,#SY_SIZE
 LA r2,0x00400000
 ST r2,r1,#SY_USED
+JMP @pes_tag_adv
+pes_tag_local:
+; block-scope local enum tag alias; global enum tags remain untracked
+LD r1,r0,#W_SCOPEID
+CMP r1,r0
+JMP[EQ] @pes_tag_adv
+CALL @sym_find_type_local_exact
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pes_tag_adv
+MOVI r1,#SK_TYPE
+CALL @sym_new_cur
+CALL @sym_entry
+MOVI r2,#T_INT
+ST r2,r1,#SY_TYPE
+MOVI r2,4
+ST r2,r1,#SY_SIZE
 pes_tag_adv:
 CALL @p_adv
 pes_body:
@@ -10647,6 +10757,15 @@ MOVI r1,#SK_ENUM
 CALL @sym_new_cur
 JMP @pes_sym_have
 pes_sym_global:
+; block-scope enumerators are fresh lexical symbols so inner blocks shadow
+; outer/file enumerators without overwriting their values
+LD r1,r0,#W_SCOPEID
+CMP r1,r0
+JMP[EQ] @pes_sym_file
+MOVI r1,#SK_ENUM
+CALL @sym_new_cur
+JMP @pes_sym_have
+pes_sym_file:
 MOVI r1,#SK_ENUM
 CALL @sym_get_cur
 pes_sym_have:
@@ -10808,8 +10927,24 @@ CALL @pss_nested_tag_sym
 CALL @p_adv
 JMP @pss_tag_done_store
 pss_tag_global:
+; block-scope local class/union tags live in the exact current block and
+; shadow outer/global tags; reuse only a same-block forward declaration
+LD r1,r0,#W_SCOPEID
+CMP r1,r0
+JMP[EQ] @pss_tag_global_file
+CALL @sym_find_type_local_exact
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pss_tag_global_have
+MOVI r1,#SK_TYPE
+CALL @sym_new_cur
+JMP @pss_tag_global_have
+pss_tag_global_file:
 MOVI r1,#SK_TYPE
 CALL @sym_get_cur
+pss_tag_global_have:
 ST r1,r0,#W_STAG
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
@@ -12624,6 +12759,9 @@ CMP r4,r5
 JMP[EQ] @sft_scope_chk
 MOVI r5,7
 CMP r4,r5
+JMP[EQ] @sft_scope_chk
+MOVI r5,#SK_ENUM
+CMP r4,r5
 JMP[NE] @sft_noscope
 sft_scope_chk:
 LD r5,r3,#SY_SCOPE
@@ -12648,7 +12786,18 @@ sft_owner:
 LD r4,r3,#SY_NP
 LD r5,r0,#W_FUNCSYM
 CMP r4,r5
+JMP[EQ] @sft_hash
+; local class methods may reference static locals of the enclosing function
+LD r5,r0,#W_RSV_ENFUNC
+CMP r5,r0
+JMP[EQ] @sft_next
+CMP r4,r5
 JMP[NE] @sft_next
+LD r4,r3,#SY_CLS
+MOVI r5,1
+CMP r4,r5
+JMP[NE] @sft_next
+JMP @sft_hash
 sft_chk_enum:
 MOVI r5,#SK_ENUM
 CMP r4,r5
@@ -12730,6 +12879,15 @@ JMP[NE] @sfcv_hash
 sfcv_owner:
 LD r4,r3,#SY_NP
 LD r5,r0,#W_FUNCSYM
+CMP r4,r5
+JMP[EQ] @sfcv_hash
+LD r5,r0,#W_RSV_ENFUNC
+CMP r5,r0
+JMP[EQ] @sfcv_next
+CMP r4,r5
+JMP[NE] @sfcv_next
+LD r4,r3,#SY_CLS
+MOVI r5,1
 CMP r4,r5
 JMP[NE] @sfcv_next
 sfcv_hash:
@@ -42199,6 +42357,21 @@ ST r1,r0,#W_TY_RET
 ST r0,r0,#W_MARK_CONST
 LD r2,r0,#W_TCONST
 ST r2,r0,#W_DECL_CONST
+; type-only block declaration: local struct/class/union/enum definition
+; or forward declaration followed by ';'
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pd_not_type_only
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_SEMI
+CMP r1,r2
+JMP[NE] @pd_not_type_only
+CALL @p_adv
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+pd_not_type_only:
 CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @pd_one
@@ -47111,16 +47284,138 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ncc_copy_words: r1=src word addr, r2=dst word addr, r3=count
+ncc_copy_words:
+ST r15,r14,0
+ADD r14,r14,r13
+ncw_l:
+CMPS r3,r0
+JMP[LE] @ncw_d
+LD r4,r1,0
+ST r4,r2,0
+ADD r1,r1,r13
+ADD r2,r2,r13
+SUB r3,r3,r13
+JMP @ncw_l
+ncw_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; replay_save_arrays: r1=frame base; preserve active control-state arrays
+replay_save_arrays:
+ST r15,r14,0
+ADD r14,r14,r13
+ADD r6,r1,r0
+; scopes: prefix 0..W_NEXTSCOPE-1 from W_SCOPEPAR
+LA r1,#W_SCOPEPAR
+ADD r2,r6,r0
+LD r3,r0,#W_NEXTSCOPE
+CALL @ncc_copy_words
+; loop contexts: W_LOOPN*8 words
+LA r1,#W_LOOPS
+MOVI r4,8192
+ADD r2,r6,r4
+LD r3,r0,#W_LOOPN
+SHL r3,r3,3
+CALL @ncc_copy_words
+; pending breaks
+LA r1,#W_BRK_TAB
+MOVI r4,8448
+ADD r2,r6,r4
+LD r3,r0,#W_BRK_N
+CALL @ncc_copy_words
+; pending continues
+LA r1,#W_CNT_TAB
+MOVI r4,8512
+ADD r2,r6,r4
+LD r3,r0,#W_CNT_N
+CALL @ncc_copy_words
+; pending gotos (label sym, jmp index)
+LA r1,#NCC_GOTOB
+MOVI r4,8576
+ADD r2,r6,r4
+LD r3,r0,#W_GOTO_N
+SHL r3,r3,1
+CALL @ncc_copy_words
+; switch case table prefix
+LA r1,#NCC_CASEB
+MOVI r4,16768
+ADD r2,r6,r4
+LD r3,r0,#W_CASE_N
+SHL r3,r3,1
+CALL @ncc_copy_words
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; replay_restore_arrays: r1=frame base; restore prefixes using outer counts
+replay_restore_arrays:
+ST r15,r14,0
+ADD r14,r14,r13
+ADD r6,r1,r0
+; scopes
+LA r2,#W_SCOPEPAR
+ADD r1,r6,r0
+LD r3,r0,#W_NEXTSCOPE
+CALL @ncc_copy_words
+; loops
+LA r2,#W_LOOPS
+MOVI r4,8192
+ADD r1,r6,r4
+LD r3,r0,#W_LOOPN
+SHL r3,r3,3
+CALL @ncc_copy_words
+; break table
+LA r2,#W_BRK_TAB
+MOVI r4,8448
+ADD r1,r6,r4
+LD r3,r0,#W_BRK_N
+CALL @ncc_copy_words
+; continue table
+LA r2,#W_CNT_TAB
+MOVI r4,8512
+ADD r1,r6,r4
+LD r3,r0,#W_CNT_N
+CALL @ncc_copy_words
+; gotos
+LA r2,#NCC_GOTOB
+MOVI r4,8576
+ADD r1,r6,r4
+LD r3,r0,#W_GOTO_N
+SHL r3,r3,1
+CALL @ncc_copy_words
+; switch cases
+LA r2,#NCC_CASEB
+MOVI r4,16768
+ADD r1,r6,r4
+LD r3,r0,#W_CASE_N
+SHL r3,r3,1
+CALL @ncc_copy_words
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; defer_replay: r1=class type; two-pass replay of deferred inline methods
 defer_replay:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_DEFER_CLS
-; save outer parser token/lexer state
-LA r1,#NCC_DSNAPOUT
+; per-depth replay snapshots allow a local class defined inside a replayed
+; method body to replay without overwriting its enclosing replay state
+LD r1,r0,#W_DEFER_STK
+ADDI r1,r1,-1
+MOVI r2,160
+MUL r1,r1,r2
+LA r2,#NCC_DSNAPOUT
+ADD r1,r2,r1
 CALL @snap_save
-; save parser context globals to NCC_DSAVE
+LD r1,r0,#W_DEFER_STK
+ADDI r1,r1,-1
+MOVI r2,128
+MUL r1,r1,r2
 LA r3,#NCC_DSAVE
+ADD r3,r3,r1
 LD r2,r0,#W_STRUCTID
 ST r2,r3,0
 LD r2,r0,#W_ACCESS
@@ -47157,6 +47452,108 @@ LD r2,r0,#W_LOOPN
 ST r2,r3,16
 LD r2,r0,#W_GOTO_N
 ST r2,r3,17
+LD r2,r0,#W_FUNCSYM
+ST r2,r3,18
+LD r2,r0,#W_LASTFUNC
+ST r2,r3,19
+LD r2,r0,#W_FUNCRET
+ST r2,r3,20
+LD r2,r0,#W_FUNCARG
+ST r2,r3,21
+LD r2,r0,#W_FUNCNP
+ST r2,r3,22
+LD r2,r0,#W_METHODTYPE
+ST r2,r3,23
+LD r2,r0,#W_NO_THIS
+ST r2,r3,24
+LD r2,r0,#W_DEFKIND
+ST r2,r3,25
+LD r2,r0,#W_CTORDEF
+ST r2,r3,26
+LD r2,r0,#W_FSKIP
+ST r2,r3,27
+LD r2,r0,#W_FENTRY
+ST r2,r3,28
+LD r2,r0,#W_TG_N
+ST r2,r3,29
+LD r2,r0,#W_THIS_SYM
+ST r2,r3,30
+LD r2,r0,#W_DECL_DIRECT
+ST r2,r3,31
+LD r2,r0,#W_STMT_DIRECT
+ST r2,r3,32
+LD r2,r0,#W_MARK_CONST
+ST r2,r3,33
+LD r2,r0,#W_M_OVERRIDE
+ST r2,r3,34
+LD r2,r0,#W_M_FINAL
+ST r2,r3,35
+LD r2,r0,#W_M_PURE
+ST r2,r3,36
+LD r2,r0,#W_M_RQ
+ST r2,r3,37
+LD r2,r0,#W_M_CONST
+ST r2,r3,38
+LD r2,r0,#W_M_NOEXC
+ST r2,r3,39
+LD r2,r0,#W_ALIGNAS
+ST r2,r3,40
+LD r2,r0,#W_RSV_ENSCOPE
+ST r2,r3,41
+LD r2,r0,#W_RSV_ENFUNC
+ST r2,r3,42
+LD r2,r0,#W_BRK_N
+ST r2,r3,43
+LD r2,r0,#W_CNT_N
+ST r2,r3,44
+LD r2,r0,#W_CASE_N
+ST r2,r3,45
+LD r2,r0,#W_CASEBASE
+ST r2,r3,46
+LD r2,r0,#W_DEFTGT
+ST r2,r3,47
+LD r2,r0,#W_DEFSET
+ST r2,r3,48
+LD r2,r0,#W_SWDISP
+ST r2,r3,49
+LD r2,r0,#W_SWFALL
+ST r2,r3,50
+LD r2,r0,#W_SWTMP
+ST r2,r3,51
+LD r2,r0,#W_SWNO
+ST r2,r3,52
+LD r2,r0,#W_SWEND
+ST r2,r3,53
+LD r2,r0,#W_SWI
+ST r2,r3,54
+; local-class replay context: current W_SCOPEID/W_FUNCSYM are the class's
+; enclosing block/function; at file scope leave both clear
+LD r1,r0,#W_SCOPEID
+ST r1,r0,#W_RSV_ENSCOPE
+CMP r1,r0
+JMP[EQ] @pdr_no_enfunc
+LD r1,r0,#W_FUNCSYM
+ST r1,r0,#W_RSV_ENFUNC
+JMP @pdr_local_ctx_done
+pdr_no_enfunc:
+ST r0,r0,#W_RSV_ENFUNC
+pdr_local_ctx_done:
+; keep the high scope allocator above any active outer method scopes
+LD r1,r0,#W_NEXTSCOPE
+LD r2,r0,#W_SCOPEHI
+CMP r1,r2
+JMP[LE] @pdr_hiscope_ok
+ST r1,r0,#W_SCOPEHI
+pdr_hiscope_ok:
+; save active control-state arrays in this replay depth's frame
+LD r1,r0,#W_DEFER_STK
+ADDI r1,r1,-1
+MOVI r2,#NCC_RSVSTRIDE
+MUL r1,r1,r2
+LA r2,#NCC_RSAVE
+ADD r1,r2,r1
+ST r1,r3,55
+CALL @replay_save_arrays
 LD r1,r0,#W_DEFER_N
 ST r1,r0,#W_DEFER_TOTAL
 ; during replay the active class context is the replay class
@@ -47299,9 +47696,19 @@ ST r1,r0,#W_DEFER_I
 JMP @pdr_p2_l
 pdr_p2_done:
 ; restore outer parser token/lexer state and context globals
-LA r1,#NCC_DSNAPOUT
+LD r1,r0,#W_DEFER_STK
+ADDI r1,r1,-1
+MOVI r2,160
+MUL r1,r1,r2
+LA r2,#NCC_DSNAPOUT
+ADD r1,r2,r1
 CALL @snap_restore
+LD r1,r0,#W_DEFER_STK
+ADDI r1,r1,-1
+MOVI r2,128
+MUL r1,r1,r2
 LA r3,#NCC_DSAVE
+ADD r3,r3,r1
 LD r2,r3,0
 ST r2,r0,#W_STRUCTID
 LD r2,r3,1
@@ -47338,6 +47745,82 @@ LD r2,r3,16
 ST r2,r0,#W_LOOPN
 LD r2,r3,17
 ST r2,r0,#W_GOTO_N
+LD r2,r3,18
+ST r2,r0,#W_FUNCSYM
+LD r2,r3,19
+ST r2,r0,#W_LASTFUNC
+LD r2,r3,20
+ST r2,r0,#W_FUNCRET
+LD r2,r3,21
+ST r2,r0,#W_FUNCARG
+LD r2,r3,22
+ST r2,r0,#W_FUNCNP
+LD r2,r3,23
+ST r2,r0,#W_METHODTYPE
+LD r2,r3,24
+ST r2,r0,#W_NO_THIS
+LD r2,r3,25
+ST r2,r0,#W_DEFKIND
+LD r2,r3,26
+ST r2,r0,#W_CTORDEF
+LD r2,r3,27
+ST r2,r0,#W_FSKIP
+LD r2,r3,28
+ST r2,r0,#W_FENTRY
+LD r2,r3,29
+ST r2,r0,#W_TG_N
+LD r2,r3,30
+ST r2,r0,#W_THIS_SYM
+LD r2,r3,31
+ST r2,r0,#W_DECL_DIRECT
+LD r2,r3,32
+ST r2,r0,#W_STMT_DIRECT
+LD r2,r3,33
+ST r2,r0,#W_MARK_CONST
+LD r2,r3,34
+ST r2,r0,#W_M_OVERRIDE
+LD r2,r3,35
+ST r2,r0,#W_M_FINAL
+LD r2,r3,36
+ST r2,r0,#W_M_PURE
+LD r2,r3,37
+ST r2,r0,#W_M_RQ
+LD r2,r3,38
+ST r2,r0,#W_M_CONST
+LD r2,r3,39
+ST r2,r0,#W_M_NOEXC
+LD r2,r3,40
+ST r2,r0,#W_ALIGNAS
+LD r2,r3,41
+ST r2,r0,#W_RSV_ENSCOPE
+LD r2,r3,42
+ST r2,r0,#W_RSV_ENFUNC
+LD r2,r3,43
+ST r2,r0,#W_BRK_N
+LD r2,r3,44
+ST r2,r0,#W_CNT_N
+LD r2,r3,45
+ST r2,r0,#W_CASE_N
+LD r2,r3,46
+ST r2,r0,#W_CASEBASE
+LD r2,r3,47
+ST r2,r0,#W_DEFTGT
+LD r2,r3,48
+ST r2,r0,#W_DEFSET
+LD r2,r3,49
+ST r2,r0,#W_SWDISP
+LD r2,r3,50
+ST r2,r0,#W_SWFALL
+LD r2,r3,51
+ST r2,r0,#W_SWTMP
+LD r2,r3,52
+ST r2,r0,#W_SWNO
+LD r2,r3,53
+ST r2,r0,#W_SWEND
+LD r2,r3,54
+ST r2,r0,#W_SWI
+LD r1,r3,55
+CALL @replay_restore_arrays
 ST r0,r0,#W_DEFER_N
 ST r0,r0,#W_DEFER_SIG
 ST r0,r0,#W_DEFER_DEPTH
@@ -50348,9 +50831,26 @@ JMP[EQ] @pfu_preset_flag_done
 MOVI r3,1
 ST r3,r0,#W_PF_PRESET
 pfu_preset_flag_done:
+; local-class method replay: link the function scope to the class's
+; enclosing block so enclosing types/enums/statics remain visible while
+; fresh high scope ids keep method-local type/enum names out of outer scopes
+LD r2,r0,#W_RSV_ENSCOPE
+CMP r2,r0
+JMP[EQ] @pfu_scope_normal
+LD r3,r0,#W_SCOPEHI
+LA r4,#W_SCOPEPAR
+ADD r4,r4,r3
+ST r2,r4,0
+ST r3,r0,#W_SCOPEID
+ADDI r4,r3,1
+ST r4,r0,#W_NEXTSCOPE
+ST r4,r0,#W_SCOPEHI
+JMP @pfu_scope_done
+pfu_scope_normal:
 ST r0,r0,#W_SCOPEID
 MOVI r2,1
 ST r2,r0,#W_NEXTSCOPE
+pfu_scope_done:
 ST r1,r0,#W_FUNCRET
 CALL @ty_kind
 MOVI r2,#TY_REF
@@ -50906,6 +51406,16 @@ ST r2,r1,#SY_NL
 LD r1,r0,#W_FUNCSYM
 CALL @link_proto_entry
 pfu_d:
+; advance high scope allocator past every scope this method allocated
+LD r2,r0,#W_RSV_ENSCOPE
+CMP r2,r0
+JMP[EQ] @pfu_d_nohi
+LD r2,r0,#W_NEXTSCOPE
+LD r4,r0,#W_SCOPEHI
+CMP r2,r4
+JMP[LE] @pfu_d_nohi
+ST r2,r0,#W_SCOPEHI
+pfu_d_nohi:
 ADDI r3,r14,-1
 LD r1,r3,0
 ST r1,r0,#W_LASTFUNC
