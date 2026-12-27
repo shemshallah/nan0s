@@ -458,8 +458,8 @@ Proof.
     + destruct (fixture_in_r7_write_cases ins HinIns Hw7)
         as [Hins | Hins].
       * subst ins.
-        change ((7 < 16 /\ 7 <> 15 /\ 8 < 16 /\ 3 < 32 /\
-          N.to_nat (lget_regN (lp_reg L) 8) * 2 ^ 3 < 2 ^ 32)) in Hside.
+        unfold LPInstrSideN in Hside.
+        cbn beta iota zeta in Hside.
         destruct Hside as [_ [_ [_ [Himm Hov]]]].
         cbn [lp_execN lp_reg].
         rewrite (lget_regN_lset_word_eq (lp_reg L) 7
@@ -472,9 +472,8 @@ Proof.
         rewrite Nat.shiftl_mul_pow2.
         apply nat_mul8_mod8.
       * subst ins.
-        change ((7 < 16 /\ 7 <> 15 /\ 7 < 16 /\ 5 < 16 /\
-          N.to_nat (lget_regN (lp_reg L) 7) +
-            N.to_nat (lget_regN (lp_reg L) 5) < 2 ^ 32)) in Hside.
+        unfold LPInstrSideN in Hside.
+        cbn beta iota zeta in Hside.
         destruct Hside as [_ [_ [_ [_ Hsum]]]].
         assert (Hneed : x64_need_r5 (lp_pc L) = true).
         { rewrite Hpc.
