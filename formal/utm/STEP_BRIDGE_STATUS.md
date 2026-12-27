@@ -2912,6 +2912,13 @@ frame; the canonical VM/address halting form is already unconditional.
   `x64_ref_lp_shadow_ins_bool_of_fixture`,
   `x64_ref_lp_shadow_check_of_residual` and
   `x64_ref_lp_shadow_check_embedded_of_residual`.
+  `MinskyNaN16LiteralX64ResidualUniversality.v` composes the windowed
+  reference equivalence with all three static reductions:
+  `nan0s_unified_image_x64_reference_residual_iffN` exposes only the
+  dynamic residual contracts `x64_run_extra_residual`,
+  `x64_hwr_lp_ok_check_residual` and
+  `x64_ref_lp_shadow_check_residual`, using
+  `LPReadyN_x64_embedded_loop_init_of_bounds`.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
@@ -3025,7 +3032,9 @@ contracts:
   `nan0s_unified_image_x64_reference_window_iffN` and its `_split`
   version state the same equivalence directly on the explicit
   `lic_x64_window_halting` source class, with the physical window bound
-  carried there instead of in a separate minimal-run hypothesis.
+  carried there instead of in a separate minimal-run hypothesis;
+  `nan0s_unified_image_x64_reference_residual_iffN` further replaces the
+  three full checker contracts by their dynamic residual predicates.
 
 The concrete fixture and the admitted concrete families discharge all
 of these by computation or explicit symbolic witnesses.  For arbitrary

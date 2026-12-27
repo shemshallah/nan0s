@@ -103,6 +103,7 @@ COQ_X64_REFERENCE_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceWind
 COQ_X64_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Residual.v"
 COQ_X64_CONTROL_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlResidual.v"
 COQ_X64_SHADOW_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64ShadowResidual.v"
+COQ_X64_RESIDUAL_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64ResidualUniversality.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3087,6 +3088,21 @@ def main() -> int:
                 "Fixpoint x64_ref_lp_shadow_check_residual",
                 "Theorem x64_ref_lp_shadow_check_of_residual",
                 "Theorem x64_ref_lp_shadow_check_embedded_of_residual",
+            )
+        ),
+    )
+    try:
+        x64_residual_universality_text = COQ_X64_RESIDUAL_UNIVERSALITY.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 residual universality file present", False, str(exc))
+        x64_residual_universality_text = ""
+    checker.check(
+        "Coq x64 residual universality declarations",
+        all(
+            marker in x64_residual_universality_text
+            for marker in (
+                "Lemma LPReadyN_x64_embedded_loop_init_of_bounds",
+                "Theorem nan0s_unified_image_x64_reference_residual_iffN",
             )
         ),
     )
