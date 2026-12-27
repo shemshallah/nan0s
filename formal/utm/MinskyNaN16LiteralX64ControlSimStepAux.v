@@ -220,7 +220,7 @@ Proof.
         -- intros H; discriminate H.
     + apply Nat.eqb_neq in Ed.
       assert (Hnew : lget_reg (lset_word (lp_reg L) d
-        (mod32N (N.add (lget_regN (lp_reg L) 3) (lget_regN (lp_reg L) b)))) 3
+        (mod32N (N.add (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b)))) 3
           = lget_reg (lp_reg L) 3).
       { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
           [reflexivity|intro H; apply Ed; symmetry; exact H]. }
@@ -246,7 +246,7 @@ Proof.
         lia.
     + apply Nat.eqb_neq in Ed.
       assert (Hnew : lget_reg (lset_word (lp_reg L) d
-        (sub32N (lget_regN (lp_reg L) 3) (lget_regN (lp_reg L) b))) 3
+        (sub32N (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b))) 3
           = lget_reg (lp_reg L) 3).
       { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
           [reflexivity|intro H; apply Ed; symmetry; exact H]. }
