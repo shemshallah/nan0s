@@ -99,6 +99,7 @@ COQ_X64_REFERENCE_CONCRETE_LOOKUP = ROOT / "formal/utm/MinskyNaN16LiteralX64Refe
 COQ_X64_REFERENCE_CONCRETE_LEFT = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteLeft.v"
 COQ_X64_REFERENCE_CONCRETE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteCapstone.v"
 COQ_X64_REFERENCE_CONCRETE_WIDE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteWide.v"
+COQ_X64_REFERENCE_CONCRETE_THREE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteThree.v"
 COQ_X64_REFERENCE_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceWindow.v"
 COQ_X64_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Residual.v"
 COQ_X64_CONTROL_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlResidual.v"
@@ -2997,6 +2998,7 @@ def main() -> int:
                 "Theorem p1f_r1_x64_reference_halt_iff",
                 "Theorem p1l_x64_reference_halt_iff",
                 "Theorem p2r_r1_x64_reference_halt_iff",
+                "Theorem p3r_r0_x64_reference_halt_iff",
                 "Theorem concrete_reference_augmented_capstone",
             )
         ),
@@ -3115,6 +3117,22 @@ def main() -> int:
     checker.check(
         "Coq x64 residual full-check constructor declarations",
         "Theorem x64_embedded_full_check_of_residuals" in x64_residual_check_text,
+    )
+    try:
+        x64_reference_concrete_three_text = COQ_X64_REFERENCE_CONCRETE_THREE.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 width-three concrete reference file present", False, str(exc))
+        x64_reference_concrete_three_text = ""
+    checker.check(
+        "Coq x64 width-three concrete reference declarations",
+        all(
+            marker in x64_reference_concrete_three_text
+            for marker in (
+                "Lemma p3r_r0_hwr_lp_ok_check_bound",
+                "Lemma p3r_r0_ref_lp_shadow_check_bound",
+                "Theorem p3r_r0_x64_reference_halted_run",
+            )
+        ),
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()

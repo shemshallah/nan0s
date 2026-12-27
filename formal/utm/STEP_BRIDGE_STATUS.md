@@ -2875,9 +2875,11 @@ frame; the canonical VM/address halting form is already unconditional.
   three concrete instances and adds the reverse projection
   `X64ReferenceHaltedRunN_source_halt` together with the unconditional
   concrete equivalences `p1_x64_reference_halt_iff`,
-  `p1f_r1_x64_reference_halt_iff`, `p1l_x64_reference_halt_iff` and
+  `p1f_r1_x64_reference_halt_iff`, `p1l_x64_reference_halt_iff`,
   (via `MinskyNaN16LiteralX64ReferenceConcreteWide.v`) the width-two
-  instance `p2r_r1_x64_reference_halt_iff`.
+  instance `p2r_r1_x64_reference_halt_iff`, and (via
+  `MinskyNaN16LiteralX64ReferenceConcreteThree.v`) the width-three
+  instance `p3r_r0_x64_reference_halt_iff`.
   `MinskyNaN16LiteralX64ReferenceWindow.v` defines the explicit
   32-bit source-window predicate `lic_x64_window_halting`, links it to
   `lic_small_window_halting` and source halting, and proves
@@ -3012,7 +3014,8 @@ frame; the canonical VM/address halting form is already unconditional.
 For a fixed concrete source with a checked byte-level witness, source
 halting and the reference-augmented x86-64 certificate are now proved
 equivalent without side conditions (`p1_x64_reference_halt_iff`,
-`p1f_r1_x64_reference_halt_iff`, `p1l_x64_reference_halt_iff`).  The
+`p1f_r1_x64_reference_halt_iff`, `p1l_x64_reference_halt_iff`,
+`p2r_r1_x64_reference_halt_iff`, `p3r_r0_x64_reference_halt_iff`).  The
 generic theorems for arbitrary `rows` and `c0` still expose explicit
 contracts:
 
