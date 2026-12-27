@@ -1812,7 +1812,8 @@
 ; class-scoped typedefs (SK_MEMBER entries marked in SY_USED, owner in SY_NP)
 .equ SY_USED_CTYPE  0x00400000 ; SK_MEMBER symbol is a class-scoped typedef
 .equ SY_USED_CLSTAG 0x00800000 ; class-scoped typedef symbol names a nested class tag
-.equ SY_USED_CENUM  0x00200000 ; class-scoped alias names an unscoped enum tag
+.equ SY_USED_CENUM  0x00200000 ; class-scoped alias names an enum tag
+.equ SY_USED_ESCP   0x00100000 ; enum tag/enumerator is scoped (enum class/struct)
 .equ W_CTX_CLS      0xF0920  ; current class context for class-scoped types
 .equ W_CTX_OLD      0xF0921  ; saved W_CURTHIS across friend check
 .equ W_CTX_TMP      0xF0922  ; class scope probe scratch result
@@ -1836,6 +1837,8 @@
 .equ W_RSV_ENFUNC   0xF0934  ; enclosing function symbol for static-local access
 .equ W_SCOPEHI      0xF0935  ; next fresh high scope id for replayed methods
 .equ W_CT_NOACC     0xF0936  ; skip class type access checks for out-of-line def
+.equ W_ENUM_TAG     0xF0937  ; current enum tag symbol index+1 (0 anonymous)
+.equ W_ENUM_SCOPED  0xF0938  ; 1 while parsing enum class/struct
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -9376,6 +9379,11 @@ LD r4,r3,#SY_KIND
 MOVI r5,#SK_ENUM
 CMP r4,r5
 JMP[NE] @cefd_next
+LD r4,r3,#SY_USED
+LA r5,0x00100000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+JMP[NE] @cefd_next
 ADDI r2,r14,-2
 LD r4,r2,0
 LD r5,r3,#SY_NP
@@ -9409,6 +9417,69 @@ MOVI r1,0xFFFF
 SHL r1,r1,16
 ADDI r1,r1,-1
 cefd_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; enum_member_lookup: r1=enum tag symbol index; current token is member name
+; -> r1=SK_ENUM symbol belonging to that tag (SY_OFF=tag+1), or -1.
+enum_member_lookup:
+ST r15,r14,0
+ADD r14,r14,r13
+ADD r1,r1,r13
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r14,0
+ADD r14,r14,r13
+eml_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMPS r1,r0
+JMP[LT] @eml_none
+SHL r2,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r2,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_ENUM
+CMP r4,r5
+JMP[NE] @eml_next
+LD r4,r3,#SY_OFF
+ADDI r5,r14,-2
+LD r6,r5,0
+CMP r4,r6
+JMP[NE] @eml_next
+LD r5,r0,#W_TKA+2
+LD r4,r3,#SY_HASH
+CMP r4,r5
+JMP[NE] @eml_next
+LD r5,r0,#W_TKA+3
+LD r4,r3,#SY_LEN
+CMP r4,r5
+JMP[NE] @eml_next
+ADD r1,r3,r0
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+3
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @eml_next
+ADDI r3,r14,-1
+LD r1,r3,0
+JMP @eml_d
+eml_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r1,r1,r13
+ST r1,r3,0
+JMP @eml_l
+eml_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+eml_d:
 SUB r14,r14,r13
 SUB r14,r14,r13
 SUB r14,r14,r13
@@ -10662,6 +10733,8 @@ RET
 p_enum_spec:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r0,r0,#W_ENUM_TAG
+ST r0,r0,#W_ENUM_SCOPED
 ; owner slot = W_STRUCTID when parsing a direct class member declaration
 LD r1,r0,#W_CLS_MEMB
 CMP r1,r0
@@ -10675,6 +10748,33 @@ pes_owner_set:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
+; enum class / enum struct scoped enumeration
+LD r1,r0,#W_TKA
+MOVI r2,#K_KEYWORD
+CMP r1,r2
+JMP[NE] @pes_chk_qualified
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_CLASS
+CMP r1,r2
+JMP[EQ] @pes_scoped
+MOVI r2,#KW_STRUCT
+CMP r1,r2
+JMP[EQ] @pes_scoped
+JMP @pes_chk_qualified
+pes_scoped:
+MOVI r1,1
+ST r1,r0,#W_ENUM_SCOPED
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pes_scoped_bad
+JMP @pes_tag_start
+pes_scoped_bad:
+MOVI r1,23
+CALL @p_err
+JMP @pes_done
+pes_chk_qualified:
 ; qualified elaborated enum type: enum Outer[::...]::E
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -10711,12 +10811,13 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pes_body
+pes_tag_start:
 ; optional enum tag name: register a class-scoped type alias in class context
 ADDI r3,r14,-1
 LD r1,r3,0
 CMP r1,r0
 JMP[EQ] @pes_tag_local
-; reuse an existing direct class member type alias of the same name
+; reuse an existing direct class member type alias or create a fresh alias
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @ctype_find_direct
@@ -10724,9 +10825,13 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[NE] @pes_tag_adv
+JMP[NE] @pes_tag_class_have
 MOVI r1,#SK_MEMBER
 CALL @sym_new_cur
+pes_tag_class_have:
+; backlink (tag symbol index + 1) stored on every enumerator
+ADD r2,r1,r13
+ST r2,r0,#W_ENUM_TAG
 CALL @sym_entry
 LD r2,r0,#W_ACCESS
 ST r2,r1,#SY_CLS
@@ -10737,27 +10842,82 @@ MOVI r2,#T_INT
 ST r2,r1,#SY_TYPE
 MOVI r2,4
 ST r2,r1,#SY_SIZE
+LD r2,r0,#W_ENUM_SCOPED
+CMP r2,r0
+JMP[NE] @pes_tag_class_scoped
 LA r2,0x00600000
+JMP @pes_tag_class_mark
+pes_tag_class_scoped:
+LA r2,0x00700000
+pes_tag_class_mark:
 ST r2,r1,#SY_USED
 JMP @pes_tag_adv
 pes_tag_local:
-; block-scope local enum tag alias; global enum tags remain untracked
-LD r1,r0,#W_SCOPEID
-CMP r1,r0
-JMP[EQ] @pes_tag_adv
+; exact-scope tag reuse (block-local or file-scope definition/forward)
 CALL @sym_find_type_local_exact
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[NE] @pes_tag_adv
+JMP[NE] @pes_tag_local_use
+; no exact-scope tag: a following '{' creates a new tag; otherwise this is an
+; elaborated enum type reference resolved through enclosing/global scopes
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pes_tag_local_outer
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @pes_tag_local_outer
 MOVI r1,#SK_TYPE
 CALL @sym_new_cur
+JMP @pes_tag_local_init
+pes_tag_local_outer:
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pes_tag_local_create
+; preserve symbol index across sym_entry; verify CENUM marker
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+LD r1,r14,-1
+SUB r14,r14,r13
+JMP[NE] @pes_tag_local_use
+JMP @pes_tag_local_create
+pes_tag_local_create:
+MOVI r1,#SK_TYPE
+CALL @sym_new_cur
+pes_tag_local_init:
+ADD r2,r1,r13
+ST r2,r0,#W_ENUM_TAG
 CALL @sym_entry
 MOVI r2,#T_INT
 ST r2,r1,#SY_TYPE
 MOVI r2,4
 ST r2,r1,#SY_SIZE
+LD r2,r0,#W_ENUM_SCOPED
+CMP r2,r0
+JMP[NE] @pes_tag_local_scoped
+LA r2,0x00200000
+JMP @pes_tag_local_mark
+pes_tag_local_scoped:
+LA r2,0x00300000
+pes_tag_local_mark:
+ST r2,r1,#SY_USED
+JMP @pes_tag_adv
+pes_tag_local_use:
+ADD r2,r1,r13
+ST r2,r0,#W_ENUM_TAG
 pes_tag_adv:
 CALL @p_adv
 pes_body:
@@ -10796,11 +10956,16 @@ MOVI r1,#SK_ENUM
 CALL @sym_new_cur
 JMP @pes_sym_have
 pes_sym_global:
+; scoped enumerators are never lexically visible and must be fresh symbols
+LD r1,r0,#W_ENUM_SCOPED
+CMP r1,r0
+JMP[NE] @pes_sym_new
 ; block-scope enumerators are fresh lexical symbols so inner blocks shadow
 ; outer/file enumerators without overwriting their values
 LD r1,r0,#W_SCOPEID
 CMP r1,r0
 JMP[EQ] @pes_sym_file
+pes_sym_new:
 MOVI r1,#SK_ENUM
 CALL @sym_new_cur
 JMP @pes_sym_have
@@ -10837,6 +11002,19 @@ MOVI r2,#T_INT
 ST r2,r1,#SY_TYPE
 MOVI r2,4
 ST r2,r1,#SY_SIZE
+; enum tag backlink for Enum::Member qualification (0 for anonymous enums)
+LD r2,r0,#W_ENUM_TAG
+ST r2,r1,#SY_OFF
+; scoped enumerators carry the scoped marker so lexical/class lookup skips them
+LD r2,r0,#W_ENUM_SCOPED
+CMP r2,r0
+JMP[EQ] @pes_set_unscoped
+LA r2,0x00100000
+ST r2,r1,#SY_USED
+JMP @pes_set_scope
+pes_set_unscoped:
+ST r0,r1,#SY_USED
+pes_set_scope:
 ADDI r3,r14,-1
 LD r2,r3,0
 CMP r2,r0
@@ -10858,6 +11036,8 @@ MOVI r1,#P_RBRACE
 MOVI r2,64
 CALL @p_expect_p
 pes_done:
+ST r0,r0,#W_ENUM_TAG
+ST r0,r0,#W_ENUM_SCOPED
 MOVI r1,#T_INT
 SUB r14,r14,r13
 SUB r14,r14,r13
@@ -12979,6 +13159,12 @@ sft_chk_enum:
 MOVI r5,#SK_ENUM
 CMP r4,r5
 JMP[NE] @sft_hash
+; scoped enumerators are only found through enum-name qualification
+LD r4,r3,#SY_USED
+LA r5,0x00100000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+JMP[NE] @sft_next
 ; class-scoped enumerators (SY_NP=owner class) are found through class lookup
 LD r4,r3,#SY_NP
 CMP r4,r0
@@ -17176,22 +17362,36 @@ LD r15,r14,0
 RET
 
 ; p_cenum_qualified_const: current token is IDENT followed by '::'; parse a
-; qualified Class[::Nested]::Enumerator constant expression, consume all
-; tokens and return its value in r1.  Diagnostics follow class enum lookup.
+; qualified Class[::Nested]::Enumerator or Enum::Enumerator constant
+; expression, consume all tokens and return its value in r1.
 p_cenum_qualified_const:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; -2: current class type id or enum tag symbol index; -1: temp symbol index
 CALL @qual_first_sym_lookup
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @cenc_bad
+ADDI r3,r14,-1
+ST r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @cenc_first_enum
+; class qualifier: store class type id in slot -2
+ADDI r3,r14,-1
+LD r1,r3,0
 CALL @sym_entry
 LD r2,r1,#SY_TYPE
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 ST r2,r3,0
 CALL @p_adv
 cenc_l:
@@ -17217,8 +17417,8 @@ LD r1,r0,#W_TKB+1
 MOVI r2,#P_COLONCOLON
 CMP r1,r2
 JMP[NE] @cenc_final
-; intermediate nested class type qualifier
-ADDI r3,r14,-1
+; intermediate qualifier: nested class type or enum tag
+ADDI r3,r14,-2
 LD r1,r3,0
 CALL @class_type_lookup
 MOVI r2,0xFFFF
@@ -17226,14 +17426,68 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @cenc_bad
+ADDI r3,r14,-1
+ST r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @cenc_mid_enum
+; nested class type
+ADDI r3,r14,-1
+LD r1,r3,0
 CALL @sym_entry
 LD r2,r1,#SY_TYPE
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 ST r2,r3,0
 CALL @p_adv
 JMP @cenc_l
-cenc_final:
+cenc_first_enum:
+; first qualifier is enum tag; move tag index to slot -2 and consume it
 ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r3,r14,-2
+ST r1,r3,0
+JMP @cenc_enum_final
+cenc_mid_enum:
+; intermediate enum tag qualified name: move tag index to slot -2
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r3,r14,-2
+ST r1,r3,0
+cenc_enum_final:
+; current token is the enum tag name, next token is '::'
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @cenc_bad
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @cenc_bad
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @cenc_bad
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @enum_member_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cenc_bad
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_TMP
+CALL @p_adv
+LD r1,r0,#W_TMP
+JMP @cenc_d
+cenc_final:
+ADDI r3,r14,-2
 LD r1,r3,0
 CALL @class_enum_lookup
 MOVI r2,0xFFFF
@@ -17251,6 +17505,7 @@ cenc_bad:
 MOVI r1,31
 CALL @p_err
 cenc_d:
+SUB r14,r14,r13
 SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
@@ -17320,8 +17575,27 @@ pcu_try_unqual_cenum:
 ; class-scoped enumerator constant in an integral constant expression
 CALL @ctx_class_get
 CMP r1,r0
-JMP[EQ] @pcu_bad
+JMP[EQ] @pcu_try_cur_enum
 CALL @class_enum_lookup_chain
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pcu_try_cur_enum
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+ST r2,r0,#W_TMP
+CALL @p_adv
+LD r1,r0,#W_TMP
+JMP @pcu_d
+pcu_try_cur_enum:
+; within an enum definition, earlier enumerators of the same (scoped) enum
+; are visible unqualified for later enumerator initializers
+LD r1,r0,#W_ENUM_TAG
+CMP r1,r0
+JMP[EQ] @pcu_bad
+SUB r1,r1,r13
+CALL @enum_member_lookup
 MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
@@ -19046,7 +19320,14 @@ CMP r1,r2
 JMP[NE] @ppq_tyok
 JMP @pp_ident_var
 ppq_tyok:
+ST r1,r0,#W_CTQ_SYM
 CALL @sym_entry
+; an enum tag qualifier selects an enumerator by Enum::Member
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @ppq_enum_member
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_STAT_CLS
 CALL @p_adv
@@ -19063,6 +19344,24 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @ppq_not_ctype
 ST r1,r0,#W_CTQ_SYM
+CALL @sym_entry
+; enum tag qualifier with a following '::' selects Enum::Member
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @ppq_seg_class
+CALL @p_peek
+LD r2,r0,#W_TKB
+MOVI r3,#K_PUNCT
+CMP r2,r3
+JMP[NE] @ppq_seg_class
+LD r2,r0,#W_TKB+1
+MOVI r3,#P_COLONCOLON
+CMP r2,r3
+JMP[EQ] @ppq_enum_member
+ppq_seg_class:
+LD r1,r0,#W_CTQ_SYM
 CALL @sym_entry
 LD r1,r1,#SY_TYPE
 ST r1,r0,#W_FCT_TY
@@ -19163,6 +19462,42 @@ ST r0,r0,#W_LBIT
 MOVI r1,1
 ST r1,r0,#W_LVAL
 JMP @pp_done
+ppq_enum_member:
+; current token is the enum tag name, next token is '::'
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ppq_enum_bad
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @ppq_enum_bad
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @ppq_enum_bad
+LD r1,r0,#W_CTQ_SYM
+CALL @enum_member_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @ppq_enum_bad
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+ADD r2,r2,r0
+LA r1,#I_PUSH
+CALL @ir_emit
+MOVI r1,#T_INT
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+CALL @p_adv
+JMP @pp_done
+ppq_enum_bad:
+MOVI r1,72
+CALL @p_err
 ppq_bad:
 MOVI r1,72
 CALL @p_err
