@@ -88,8 +88,10 @@ Qed.
 Lemma ctrl_eqb_eq :
   forall s t, ctrl_eqb s t = true -> s = t.
 Proof.
-  intros s t H. destruct s, t.
-  unfold ctrl_eqb in H.
+  intros s t H.
+  destruct s as [p1 st1 r1 z1 c1 h1].
+  destruct t as [p2 st2 r2 z2 c2 h2].
+  cbn [ctrl_eqb] in H.
   repeat rewrite andb_true_iff in H.
   destruct H as [[[[[Hpc Hst] Hr] Hzk] Hck] Hr3].
   apply Nat.eqb_eq in Hpc. apply list_nat_eqb_eq in Hst.
