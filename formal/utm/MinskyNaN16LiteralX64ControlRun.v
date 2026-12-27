@@ -75,6 +75,28 @@ Proof.
   - exact ctrl_abs_init_ok.
 Qed.
 
+Lemma x64_hwr_lp_ok_check_residual_halted :
+  forall tn fuel L stack,
+    lp_halted L = true ->
+    x64_hwr_lp_ok_check_residual tn fuel L stack.
+Proof.
+  intros tn fuel L stack Hh.
+  destruct fuel as [|f]; cbn [x64_hwr_lp_ok_check_residual].
+  - exact I.
+  - rewrite Hh. exact I.
+Qed.
+
+Lemma x64_ref_lp_shadow_check_residual_halted :
+  forall tn fuel L stack zk ck,
+    lp_halted L = true ->
+    x64_ref_lp_shadow_check_residual tn fuel L stack zk ck.
+Proof.
+  intros tn fuel L stack zk ck Hh.
+  destruct fuel as [|f]; cbn [x64_ref_lp_shadow_check_residual].
+  - exact I.
+  - rewrite Hh. exact I.
+Qed.
+
 Theorem ctrl_run_residuals :
   forall tn fuel L stack zk ck s,
     CtrlInv tn L stack zk ck s ->
@@ -101,12 +123,18 @@ Proof.
         as [HhaltNext | [s' [Hin Hinv']]].
       * split.
         -- cbn [x64_hwr_lp_ok_check_residual]. rewrite Eh, Hdec.
-           cbn. split; [exact HhrStep|].
-           cbn [x64_hwr_lp_ok_check_residual]. rewrite HhaltNext. exact I.
+           split; [exact HhrStep|].
+           exact (x64_hwr_lp_ok_check_residual_halted tn f
+             (lp_execN tn L ins)
+             (x64_hwr_lp_next_stack L ins stack) HhaltNext).
         -- cbn [x64_ref_lp_shadow_check_residual]. rewrite Eh, Hdec.
            cbn zeta. split; [exact HshStep|].
-           cbn [x64_ref_lp_shadow_check_residual].
-           rewrite HhaltNext. exact I.
+           exact (x64_ref_lp_shadow_check_residual_halted tn f
+             (lp_execN tn L ins)
+             (x64_hwr_lp_next_stack L ins stack)
+             (fst (x64_ref_next_known ins (zk, ck)))
+             (snd (x64_ref_next_known ins (zk, ck)))
+             HhaltNext).
       * destruct (IH (lp_execN tn L ins)
             (x64_hwr_lp_next_stack L ins stack)
             (fst (x64_ref_next_known ins (zk, ck)))
