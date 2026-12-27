@@ -390,7 +390,9 @@ Proof.
         apply andb_true_iff in Hsh. destruct Hsh as [Himm Hpc].
         apply Nat.eqb_eq in Himm. subst imm.
         apply Nat.eqb_eq in Hpc.
-        pose proof (Hhi58 Hpc) as Hreg3.
+        assert (Hpcb : Nat.eqb (lp_pc L) 58 = true)
+          by (apply Nat.eqb_eq; exact Hpc).
+        pose proof (Hhi58 Hpcb) as Hreg3.
         split; apply f_equal.
         -- apply (mem_getN_mem_setN_neq_all tn (lp_mem L)
               (lget_reg (lp_reg L) 3 + 0) _ 99 Hwf Haddrlen).
