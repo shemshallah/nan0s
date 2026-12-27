@@ -555,7 +555,7 @@ Proof.
     rewrite x64_lim32_eq.
     lia.
   - apply Nat.eqb_neq in Ea.
-    apply x64_step_extra_residual_ld_not7. exact Ea.
+    exact (x64_step_extra_residual_ld_not7 L d a imm Ea).
 Qed.
 
 (** ** Residual proof by induction over safe runs *)
