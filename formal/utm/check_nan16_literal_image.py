@@ -3233,6 +3233,7 @@ def main() -> int:
                 "Lemma r15_step_shape",
                 "Definition r3_after",
                 "Lemma r3_step_shape",
+                "Lemma special_cells_step_shape",
             )
         ),
     )
