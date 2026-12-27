@@ -458,7 +458,7 @@ Proof.
     + destruct (fixture_in_r7_write_cases ins HinIns Hw7)
         as [Hins | Hins].
       * subst ins.
-        cbn [LPInstrSideN] in Hside.
+        unfold LPInstrSideN in Hside. cbn in Hside.
         destruct Hside as [_ [_ [_ [Himm Hov]]]].
         cbn [lp_execN lp_reg].
         rewrite (lget_regN_lset_word_eq (lp_reg L) 7
@@ -471,7 +471,7 @@ Proof.
         rewrite Nat.shiftl_mul_pow2.
         apply nat_mul8_mod8.
       * subst ins.
-        cbn [LPInstrSideN] in Hside.
+        unfold LPInstrSideN in Hside. cbn in Hside.
         destruct Hside as [_ [_ [_ [_ Hsum]]]].
         assert (Hneed : x64_need_r5 (lp_pc L) = true).
         { rewrite Hpc.
