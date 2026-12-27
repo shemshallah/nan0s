@@ -97,6 +97,7 @@ COQ_X64_REFERENCE_UNIVERSALITY_SPLIT = ROOT / "formal/utm/MinskyNaN16LiteralX64R
 COQ_X64_REFERENCE_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcrete.v"
 COQ_X64_REFERENCE_CONCRETE_LOOKUP = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteLookup.v"
 COQ_X64_REFERENCE_CONCRETE_LEFT = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteLeft.v"
+COQ_X64_REFERENCE_CONCRETE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteCapstone.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -2970,6 +2971,25 @@ def main() -> int:
                 "Lemma p1l_hwr_lp_ok_check_bound",
                 "Lemma p1l_ref_lp_shadow_check_bound",
                 "Theorem p1l_x64_reference_halted_run",
+            )
+        ),
+    )
+    try:
+        x64_reference_concrete_capstone_text = COQ_X64_REFERENCE_CONCRETE_CAPSTONE.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 concrete reference capstone file present", False, str(exc))
+        x64_reference_concrete_capstone_text = ""
+    checker.check(
+        "Coq x64 concrete reference capstone declarations",
+        all(
+            marker in x64_reference_concrete_capstone_text
+            for marker in (
+                "Theorem X64ReferenceHaltedRunN_source_halt",
+                "Theorem X64ReferenceHaltedRunN_iff_of_witness",
+                "Theorem p1_x64_reference_halt_iff",
+                "Theorem p1f_r1_x64_reference_halt_iff",
+                "Theorem p1l_x64_reference_halt_iff",
+                "Theorem concrete_reference_augmented_capstone",
             )
         ),
     )

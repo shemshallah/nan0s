@@ -2871,6 +2871,11 @@ frame; the canonical VM/address halting form is already unconditional.
   one-row left-move source:
   `p1l_x64_reference_halted_run :
   X64ReferenceHaltedRunN 1 p1l_rows p1l_start`.
+  `MinskyNaN16LiteralX64ReferenceConcreteCapstone.v` packages those
+  three concrete instances and adds the reverse projection
+  `X64ReferenceHaltedRunN_source_halt` together with the unconditional
+  concrete equivalences `p1_x64_reference_halt_iff`,
+  `p1f_r1_x64_reference_halt_iff` and `p1l_x64_reference_halt_iff`.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
@@ -2952,6 +2957,40 @@ frame; the canonical VM/address halting form is already unconditional.
   coupled hardware, full/component checker bits, independent
   reference-ISA final relation/RIP/halting, driver equality, output
   device, and byte-fetch trace.
+
+## Distance to the unconditional all-source theorem
+
+For a fixed concrete source with a checked byte-level witness, source
+halting and the reference-augmented x86-64 certificate are now proved
+equivalent without side conditions (`p1_x64_reference_halt_iff`,
+`p1f_r1_x64_reference_halt_iff`, `p1l_x64_reference_halt_iff`).  The
+generic theorems for arbitrary `rows` and `c0` still expose explicit
+contracts:
+
+- `nan0s_unified_image_x64_binary_halt_iffN` takes the 32-bit
+  physical-window bound `Hbound` and the exact per-run address/output
+  bound predicate `x64_run_extra`.
+- `nan0s_unified_image_x64_reference_halt_iffN` takes `Hbound` and the
+  single combined boolean checker contract `x64_embedded_full_check`.
+- `nan0s_unified_image_x64_reference_halt_iffN_split` expands that
+  contract into its three components:
+  1. the exact extra-bound checker (`x64_run_extra`/PUTC register bound),
+  2. the coupled-hardware LP checker `x64_hwr_lp_ok_check` (target
+     offsets, return-stack top versus link register, admissible flags),
+  3. the known-flag shadow checker `x64_ref_lp_shadow_check`
+     (ZF/CF knowledge at conditional jumps and predicated returns).
+
+The concrete fixture and the admitted concrete families discharge all
+of these by computation or explicit symbolic witnesses.  For arbitrary
+halting sources they are genuine remaining proof obligations, not
+hidden axioms.  A fully unbounded-tape theorem additionally needs the
+current 32-bit address-space restriction (`Kw < 2^32` and
+`tape_lo + tn <= 2^32`) to be lifted to 64-bit addressing or retained
+explicitly through `lic_small_window_halting`/`lic_head_window_halting`.
+The canonical VM/address universality theorems are already
+unconditional; the remaining distance is the generic invariant tower
+that discharges the three byte-level checker components for every
+source window and the address-width lift for unrestricted tapes.
 
 ## Fast debug
 
