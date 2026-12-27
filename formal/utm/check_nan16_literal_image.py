@@ -3231,6 +3231,8 @@ def main() -> int:
                 "Lemma lget_lset_neq",
                 "Definition r15_after",
                 "Lemma r15_step_shape",
+                "Definition r3_after",
+                "Lemma r3_step_shape",
             )
         ),
     )
