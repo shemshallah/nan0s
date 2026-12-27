@@ -2875,7 +2875,16 @@ frame; the canonical VM/address halting form is already unconditional.
   three concrete instances and adds the reverse projection
   `X64ReferenceHaltedRunN_source_halt` together with the unconditional
   concrete equivalences `p1_x64_reference_halt_iff`,
-  `p1f_r1_x64_reference_halt_iff` and `p1l_x64_reference_halt_iff`.
+  `p1f_r1_x64_reference_halt_iff`, `p1l_x64_reference_halt_iff` and
+  (via `MinskyNaN16LiteralX64ReferenceConcreteWide.v`) the width-two
+  instance `p2r_r1_x64_reference_halt_iff`.
+  `MinskyNaN16LiteralX64ReferenceWindow.v` defines the explicit
+  32-bit source-window predicate `lic_x64_window_halting`, links it to
+  `lic_small_window_halting` and source halting, and proves
+  `nan0s_unified_image_x64_reference_window_iffN` directly against the
+  window predicate with one combined full-checker contract;
+  `nan0s_unified_image_x64_reference_window_iffN_split` exposes the
+  three separate component-checker contracts.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
@@ -2979,6 +2988,10 @@ contracts:
      offsets, return-stack top versus link register, admissible flags),
   3. the known-flag shadow checker `x64_ref_lp_shadow_check`
      (ZF/CF knowledge at conditional jumps and predicated returns).
+  `nan0s_unified_image_x64_reference_window_iffN` and its `_split`
+  version state the same equivalence directly on the explicit
+  `lic_x64_window_halting` source class, with the physical window bound
+  carried there instead of in a separate minimal-run hypothesis.
 
 The concrete fixture and the admitted concrete families discharge all
 of these by computation or explicit symbolic witnesses.  For arbitrary

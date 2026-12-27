@@ -98,6 +98,8 @@ COQ_X64_REFERENCE_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceCo
 COQ_X64_REFERENCE_CONCRETE_LOOKUP = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteLookup.v"
 COQ_X64_REFERENCE_CONCRETE_LEFT = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteLeft.v"
 COQ_X64_REFERENCE_CONCRETE_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteCapstone.v"
+COQ_X64_REFERENCE_CONCRETE_WIDE = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceConcreteWide.v"
+COQ_X64_REFERENCE_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceWindow.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -2989,7 +2991,43 @@ def main() -> int:
                 "Theorem p1_x64_reference_halt_iff",
                 "Theorem p1f_r1_x64_reference_halt_iff",
                 "Theorem p1l_x64_reference_halt_iff",
+                "Theorem p2r_r1_x64_reference_halt_iff",
                 "Theorem concrete_reference_augmented_capstone",
+            )
+        ),
+    )
+    try:
+        x64_reference_concrete_wide_text = COQ_X64_REFERENCE_CONCRETE_WIDE.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 width-two concrete reference file present", False, str(exc))
+        x64_reference_concrete_wide_text = ""
+    checker.check(
+        "Coq x64 width-two concrete reference declarations",
+        all(
+            marker in x64_reference_concrete_wide_text
+            for marker in (
+                "Lemma p2r_r1_hwr_lp_ok_check_bound",
+                "Lemma p2r_r1_ref_lp_shadow_check_bound",
+                "Theorem p2r_r1_x64_reference_halted_run",
+            )
+        ),
+    )
+    try:
+        x64_reference_window_text = COQ_X64_REFERENCE_WINDOW.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 windowed reference-universality file present", False, str(exc))
+        x64_reference_window_text = ""
+    checker.check(
+        "Coq x64 windowed reference-universality declarations",
+        all(
+            marker in x64_reference_window_text
+            for marker in (
+                "Definition lic_x64_window_halting",
+                "Lemma lic_x64_window_halting_small_window",
+                "Lemma lic_x64_window_halting_source",
+                "Lemma X64ReferenceHaltedRunN_x64_window",
+                "Theorem nan0s_unified_image_x64_reference_window_iffN",
+                "Theorem nan0s_unified_image_x64_reference_window_iffN_split",
             )
         ),
     )
