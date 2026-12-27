@@ -163,7 +163,8 @@ Proof.
   intros tn L ins old Hready Hside Hsh3 Hr0 Hmem99 Hhi Hlo H22 H42 H92.
   destruct Hready as [Hwf Hwords Hlen Hregs].
   destruct ins;
-    cbn [lp_execN lp_reg r3_after r3_shape] in *.
+    cbn [lp_execN lp_reg r3_after r3_shape] in *;
+    cbn zeta in *.
   - (* pCMP *) exact (conj Hhi Hlo).
   - (* pJMP *) exact (conj Hhi Hlo).
   - (* pSHL *)
