@@ -107,6 +107,7 @@ COQ_X64_CONTROL_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlResidu
 COQ_X64_SHADOW_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64ShadowResidual.v"
 COQ_X64_RESIDUAL_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64ResidualUniversality.v"
 COQ_X64_RESIDUAL_CHECK = ROOT / "formal/utm/MinskyNaN16LiteralX64ResidualCheck.v"
+COQ_X64_CONTROL_ABSTRACT = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlAbstract.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3148,6 +3149,24 @@ def main() -> int:
                 "Lemma p1f_r2_hwr_lp_ok_check_bound",
                 "Lemma p1f_r2_ref_lp_shadow_check_bound",
                 "Theorem p1f_r2_x64_reference_halted_run",
+            )
+        ),
+    )
+    try:
+        x64_control_abstract_text = COQ_X64_CONTROL_ABSTRACT.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 control abstract automaton file present", False, str(exc))
+        x64_control_abstract_text = ""
+    checker.check(
+        "Coq x64 control abstract automaton declarations",
+        all(
+            marker in x64_control_abstract_text
+            for marker in (
+                "Definition ctrl_states",
+                "Lemma ctrl_table_ok_true",
+                "Lemma ctrl_abs_ok_local",
+                "Lemma ctrl_abs_ok_step",
+                "Lemma ctrl_abs_init_ok",
             )
         ),
     )

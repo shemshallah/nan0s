@@ -2930,6 +2930,14 @@ frame; the canonical VM/address halting form is already unconditional.
   `x64_embedded_full_check_of_residuals`: from the three residuals
   along a safe halted embedded run it builds the combined boolean
   full-checker bit `x64_embedded_full_check ... = true`.
+  `MinskyNaN16LiteralX64ControlAbstract.v` provides the verified
+  finite 135-state abstract control automaton for the fixture:
+  `ctrl_table_ok_true` certifies by computation that every abstract
+  state satisfies the residual hwr/shadow checks and local pc/r3-class
+  conditions and that all over-approximated transitions stay in the
+  state set; `ctrl_abs_ok_local`, `ctrl_abs_ok_step` and
+  `ctrl_abs_init_ok` expose closure and initial-state membership for
+  the concrete simulation proof.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
