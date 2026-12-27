@@ -211,7 +211,7 @@ Proof.
   cbn [abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
        x64_ref_next_known abs_r15_next abs_r3_next].
   try rewrite Nat.eqb_refl.
-  cbn; auto.
+  cbn; first [apply in_eq | left; reflexivity | reflexivity | auto].
 Qed.
 
 Lemma ctrl_next_abs_retp_in :
@@ -241,7 +241,7 @@ Proof.
   try rewrite Nat.eqb_refl.
   rewrite (x86_pred_holds_lp_eq L p Hklt Hkne).
   destruct (pred_passes (pred_nat p) (lp_k L)) eqn:E;
-    cbn; auto.
+    cbn; first [apply in_eq | left; reflexivity | reflexivity | auto].
 Qed.
 
 Lemma abs_hwr_stack_head_of_ok :
