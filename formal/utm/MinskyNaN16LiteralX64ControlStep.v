@@ -297,7 +297,7 @@ Proof.
   - (* pCMP *)
     right. exists (ctrl_next_abs tn L stack zk ck s (pCMP a b)).
     assert (Hin : In (ctrl_next_abs tn L stack zk ck s (pCMP a b)) (abs_step s)).
-    { apply ctrl_next_abs_plain_in; auto. exact I.
+    { apply ctrl_next_abs_plain_in; auto; try exact I.
     }
     split; [exact Hin|].
     apply ctrl_inv_next_of_member; auto.
@@ -311,63 +311,63 @@ Proof.
   - (* pSHL *)
     right. exists (ctrl_next_abs tn L stack zk ck s (pSHL d a imm)).
     assert (Hin : In (ctrl_next_abs tn L stack zk ck s (pSHL d a imm)) (abs_step s)).
-    { apply ctrl_next_abs_plain_in; auto. exact I.
+    { apply ctrl_next_abs_plain_in; auto; try exact I.
     }
     split; [exact Hin|].
     apply ctrl_inv_next_of_member; auto.
   - (* pSHR *)
     right. exists (ctrl_next_abs tn L stack zk ck s (pSHR d a imm)).
     assert (Hin : In (ctrl_next_abs tn L stack zk ck s (pSHR d a imm)) (abs_step s)).
-    { apply ctrl_next_abs_plain_in; auto. exact I.
+    { apply ctrl_next_abs_plain_in; auto; try exact I.
     }
     split; [exact Hin|].
     apply ctrl_inv_next_of_member; auto.
   - (* pADD *)
     right. exists (ctrl_next_abs tn L stack zk ck s (pADD d a b)).
     assert (Hin : In (ctrl_next_abs tn L stack zk ck s (pADD d a b)) (abs_step s)).
-    { apply ctrl_next_abs_plain_in; auto. exact I.
+    { apply ctrl_next_abs_plain_in; auto; try exact I.
     }
     split; [exact Hin|].
     apply ctrl_inv_next_of_member; auto.
   - (* pSUB *)
     right. exists (ctrl_next_abs tn L stack zk ck s (pSUB d a b)).
     assert (Hin : In (ctrl_next_abs tn L stack zk ck s (pSUB d a b)) (abs_step s)).
-    { apply ctrl_next_abs_plain_in; auto. exact I.
+    { apply ctrl_next_abs_plain_in; auto; try exact I.
     }
     split; [exact Hin|].
     apply ctrl_inv_next_of_member; auto.
   - (* pLD *)
     right. exists (ctrl_next_abs tn L stack zk ck s (pLD d a imm)).
     assert (Hin : In (ctrl_next_abs tn L stack zk ck s (pLD d a imm)) (abs_step s)).
-    { apply ctrl_next_abs_plain_in; auto. exact I.
+    { apply ctrl_next_abs_plain_in; auto; try exact I.
     }
     split; [exact Hin|].
     apply ctrl_inv_next_of_member; auto.
   - (* pST *)
     right. exists (ctrl_next_abs tn L stack zk ck s (pST d a imm)).
     assert (Hin : In (ctrl_next_abs tn L stack zk ck s (pST d a imm)) (abs_step s)).
-    { apply ctrl_next_abs_plain_in; auto. exact I.
+    { apply ctrl_next_abs_plain_in; auto; try exact I.
     }
     split; [exact Hin|].
     apply ctrl_inv_next_of_member; auto.
   - (* pMOVI *)
     right. exists (ctrl_next_abs tn L stack zk ck s (pMOVI d imm)).
     assert (Hin : In (ctrl_next_abs tn L stack zk ck s (pMOVI d imm)) (abs_step s)).
-    { apply ctrl_next_abs_plain_in; auto. exact I.
+    { apply ctrl_next_abs_plain_in; auto; try exact I.
     }
     split; [exact Hin|].
     apply ctrl_inv_next_of_member; auto.
   - (* pBOOL *)
     right. exists (ctrl_next_abs tn L stack zk ck s (pBOOL tbl d a b)).
     assert (Hin : In (ctrl_next_abs tn L stack zk ck s (pBOOL tbl d a b)) (abs_step s)).
-    { apply ctrl_next_abs_plain_in; auto. exact I.
+    { apply ctrl_next_abs_plain_in; auto; try exact I.
     }
     split; [exact Hin|].
     apply ctrl_inv_next_of_member; auto.
   - (* pPUTC *)
     right. exists (ctrl_next_abs tn L stack zk ck s (pPUTC d)).
     assert (Hin : In (ctrl_next_abs tn L stack zk ck s (pPUTC d)) (abs_step s)).
-    { apply ctrl_next_abs_plain_in; auto. exact I.
+    { apply ctrl_next_abs_plain_in; auto; try exact I.
     }
     split; [exact Hin|].
     apply ctrl_inv_next_of_member; auto.
