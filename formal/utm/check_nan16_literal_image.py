@@ -109,6 +109,8 @@ COQ_X64_RESIDUAL_UNIVERSALITY = ROOT / "formal/utm/MinskyNaN16LiteralX64Residual
 COQ_X64_RESIDUAL_CHECK = ROOT / "formal/utm/MinskyNaN16LiteralX64ResidualCheck.v"
 COQ_X64_CONTROL_ABSTRACT = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlAbstract.v"
 COQ_X64_CONTROL_SHAPE = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlShape.v"
+COQ_X64_CONTROL_SIM_AUX = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlSimAux.v"
+COQ_X64_CONTROL_RESIDUAL_SOUND = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlResidualSound.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3188,6 +3190,32 @@ def main() -> int:
                 "Lemma ins_shape_store",
             )
         ),
+    )
+    try:
+        x64_control_sim_aux_text = COQ_X64_CONTROL_SIM_AUX.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 control simulation auxiliary file present", False, str(exc))
+        x64_control_sim_aux_text = ""
+    checker.check(
+        "Coq x64 control simulation auxiliary declarations",
+        all(
+            marker in x64_control_sim_aux_text
+            for marker in (
+                "Record CtrlInv",
+                "Lemma abs_local_ok_parts",
+                "Lemma x64_lp_k_pack_eq",
+                "Lemma x86_pred_holds_lp_eq",
+            )
+        ),
+    )
+    try:
+        x64_control_residual_sound_text = COQ_X64_CONTROL_RESIDUAL_SOUND.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 control residual soundness file present", False, str(exc))
+        x64_control_residual_sound_text = ""
+    checker.check(
+        "Coq x64 control residual soundness declarations",
+        "Lemma ctrl_residual_sound" in x64_control_residual_sound_text,
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()

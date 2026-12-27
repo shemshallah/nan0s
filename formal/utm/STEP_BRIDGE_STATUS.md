@@ -2944,6 +2944,14 @@ frame; the canonical VM/address halting form is already unconditional.
   `ins_shape_r3` and `ins_shape_store` recording all register-15/3
   write shapes and special cell-99/103 store shapes needed by the
   concrete simulation proof.
+  `MinskyNaN16LiteralX64ControlSimAux.v` defines the concrete relation
+  `CtrlInv` linking an LP state/stack/shadow to an abstract automaton
+  state, and proves the predicate/knownness helpers `abs_local_ok_parts`,
+  `x64_lp_k_pack_eq` and `x86_pred_holds_lp_eq`.
+  `MinskyNaN16LiteralX64ControlResidualSound.v` proves
+  `ctrl_residual_sound`: every concrete state satisfying `CtrlInv`
+  satisfies both `x64_hwr_lp_stack_residual` and
+  `x64_ref_lp_shadow_residual` for its current fixture instruction.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
