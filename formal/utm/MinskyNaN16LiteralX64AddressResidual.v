@@ -458,8 +458,10 @@ Proof.
     + destruct (fixture_in_r7_write_cases ins HinIns Hw7)
         as [Hins | Hins].
       * subst ins.
+        Show.
         unfold LPInstrSideN in Hside.
         cbn beta iota zeta in Hside.
+        Show.
         destruct Hside as [_ [_ [_ [Himm Hov]]]].
         cbn [lp_execN lp_reg].
         rewrite (lget_regN_lset_word_eq (lp_reg L) 7
