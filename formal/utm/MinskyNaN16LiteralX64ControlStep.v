@@ -206,10 +206,11 @@ Proof.
   cbn [stack_head_eq_bool] in Hhead.
   apply Nat.eqb_eq in Hhead. subst top.
   unfold abs_step, ctrl_next_abs.
-  rewrite Hnth; try rewrite Hpc; try rewrite Hstk; try rewrite Est;
-    try rewrite Hzk; try rewrite Hck; try rewrite Hreg15.
-  cbn [abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
+  cbn [abs_step abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
        x64_ref_next_known abs_r15_next abs_r3_next].
+  rewrite Hnth.
+  try rewrite Hpc; try rewrite Hstk; try rewrite Est;
+    try rewrite Hzk; try rewrite Hck; try rewrite Hreg15.
   try rewrite Nat.eqb_refl.
   cbn; first [apply in_eq | left; reflexivity | reflexivity | auto].
 Qed.
@@ -234,10 +235,11 @@ Proof.
   cbn [stack_head_eq_bool] in Hhead.
   apply Nat.eqb_eq in Hhead. subst top.
   unfold abs_step, ctrl_next_abs.
-  rewrite Hnth; try rewrite Hpc; try rewrite Hstk; try rewrite Est;
-    try rewrite Hzk; try rewrite Hck; try rewrite Hreg15.
-  cbn [abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
+  cbn [abs_step abs_ins_step lp_execN lp_pc x64_hwr_lp_next_stack
        x64_ref_next_known abs_r15_next abs_r3_next].
+  rewrite Hnth.
+  try rewrite Hpc; try rewrite Hstk; try rewrite Est;
+    try rewrite Hzk; try rewrite Hck; try rewrite Hreg15.
   try rewrite Nat.eqb_refl.
   rewrite (x86_pred_holds_lp_eq L p Hklt Hkne).
   destruct (pred_passes (pred_nat p) (lp_k L)) eqn:E;
