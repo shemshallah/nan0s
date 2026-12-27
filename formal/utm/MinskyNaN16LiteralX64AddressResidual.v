@@ -381,7 +381,7 @@ Lemma nat_mod8_lt_two32_add5 :
 Proof.
   intros n Hlt Hmod.
   assert (Hn : n = 8 * (n / 8)).
-  { pose proof (Nat.div_add_mod n 8) as Hdm.
+  { pose proof (Nat.div_mod n 8) as Hdm.
     rewrite Hmod in Hdm.
     lia. }
   assert (Hpow : 2 ^ 32 = 8 * 2 ^ 29).
