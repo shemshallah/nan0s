@@ -168,7 +168,7 @@ Proof.
   - (* pSHL *)
     destruct (Nat.eqb d 3) eqn:Ed; [cbn in Hsh3; discriminate Hsh3|].
     apply Nat.eqb_neq in Ed.
-    assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d (shl32N (lget_regN (lp_reg L) a) (imm mod 32)))) 3
+    assert (Hnew : lget_reg (lset_word (lp_reg L) d (shl32N (lget_regN (lp_reg L) a) (imm mod 32)))) 3
                    = lget_reg (lp_reg L) 3).
     { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3).
       - reflexivity.
@@ -177,7 +177,7 @@ Proof.
   - (* pSHR *)
     destruct (Nat.eqb d 3) eqn:Ed; [cbn in Hsh3; discriminate Hsh3|].
     apply Nat.eqb_neq in Ed.
-    assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d (shr32N (lget_regN (lp_reg L) a) (imm mod 32)))) 3
+    assert (Hnew : lget_reg (lset_word (lp_reg L) d (shr32N (lget_regN (lp_reg L) a) (imm mod 32)))) 3
                    = lget_reg (lp_reg L) 3).
     { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3).
       - reflexivity.
@@ -211,7 +211,7 @@ Proof.
            lia.
         -- intros H; discriminate H.
     + apply Nat.eqb_neq in Ed.
-      assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d
+      assert (Hnew : lget_reg (lset_word (lp_reg L) d
         (mod32N (N.add (lget_regN (lp_reg L) 3) (lget_regN (lp_reg L) b))))) 3
           = lget_reg (lp_reg L) 3).
       { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
@@ -235,7 +235,7 @@ Proof.
         rewrite (to_nat_sub32N _ _ (Hregs 3 ltac:(lia)) Hle).
         lia.
     + apply Nat.eqb_neq in Ed.
-      assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d
+      assert (Hnew : lget_reg (lset_word (lp_reg L) d
         (sub32N (lget_regN (lp_reg L) 3) (lget_regN (lp_reg L) b)))) 3
           = lget_reg (lp_reg L) 3).
       { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
@@ -256,7 +256,7 @@ Proof.
         rewrite Hmem99. cbn [N.to_nat]. unfold tape_lo. lia.
       * intros H; discriminate H.
     + apply Nat.eqb_neq in Ed.
-      assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d
+      assert (Hnew : lget_reg (lset_word (lp_reg L) d
         (word_payload (mem_getN tn (lp_mem L) (lget_reg (lp_reg L) a + imm))))) 3
           = lget_reg (lp_reg L) 3).
       { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
@@ -280,7 +280,7 @@ Proof.
         -- intros H. cbn in H. discriminate H.
         -- intros _. unfold lget_reg. cbn [N.to_nat]. lia.
     + apply Nat.eqb_neq in Ed.
-      assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d (N.of_nat imm))) 3
+      assert (Hnew : lget_reg (lset_word (lp_reg L) d (N.of_nat imm))) 3
                      = lget_reg (lp_reg L) 3).
       { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
           [reflexivity|intro H; apply Ed; symmetry; exact H]. }
@@ -288,7 +288,7 @@ Proof.
   - (* pBOOL *)
     destruct (Nat.eqb d 3) eqn:Ed; [cbn in Hsh3; discriminate Hsh3|].
     apply Nat.eqb_neq in Ed.
-    assert (Hnew : lget_reg (lp_reg (lset_word (lp_reg L) d
+    assert (Hnew : lget_reg (lset_word (lp_reg L) d
       (bool_resN tbl (lget_regN (lp_reg L) a) (lget_regN (lp_reg L) b)))) 3
         = lget_reg (lp_reg L) 3).
     { unfold lget_reg. rewrite (lget_lset_neq (lp_reg L) d _ 3);
