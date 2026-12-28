@@ -67,7 +67,8 @@ Definition a64_insert_imm16 (old imm16 : N) (hw : nat) (mask : N) : N :=
   let sh := N.of_nat (16 * hw) in
   let part := N.shiftl (N.land imm16 0xFFFF%N) sh in
   let hole := N.shiftl 0xFFFF%N sh in
-  N.land (N.lor (N.land old (N.lnot hole)) part) mask.
+  let cleared := N.land old (N.lxor mask hole) in
+  N.land (N.lor cleared part) mask.
 
 Definition a64_add_w (a b : N) : N :=
   N.land (N.add a b) a64_mask32.
