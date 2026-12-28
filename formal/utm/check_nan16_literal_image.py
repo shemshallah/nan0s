@@ -3694,6 +3694,16 @@ def main() -> int:
             )
         ),
     )
+    forbidden = []
+    for coq_path in sorted((ROOT / "formal/utm").glob("*.v")):
+        for lineno, line in enumerate(coq_path.read_text().splitlines(), 1):
+            if re.match(r"^\s*(Admitted|Axiom|Parameter)(?:\s|\.|$)", line):
+                forbidden.append(f"{coq_path.name}:{lineno}")
+    checker.check(
+        "No Admitted/Axiom/Parameter declarations in formal/utm Coq files",
+        not forbidden,
+        f"found {len(forbidden)}: {', '.join(forbidden[:8])}",
+    )
     return checker.finish()
 
 
