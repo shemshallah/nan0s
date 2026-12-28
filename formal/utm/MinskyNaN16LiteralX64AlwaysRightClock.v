@@ -82,7 +82,7 @@ Proof.
   { pose proof (lic_lift_rows_wellformed 0 always_right_rows
       always_right_wellformed) as Hwf'.
     assert (Hne' : lic_lift_rows always_right_rows <> []).
-    { destruct always_right_rows as [|r rest]; [discriminate|].
+    { change (lic_lift_rows [always_right_row] <> []).
       simpl. discriminate. }
     assert (Hlen' : Datatypes.length
         (lic_state (lic_lift_cfg lic_always_right_start)) = 0 + 2).
