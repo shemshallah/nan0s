@@ -2316,6 +2316,13 @@ frame; the canonical VM/address halting form is already unconditional.
   immediate-lookup-failure clock-window certificate directly from the
   one-step source halt, using `tape_twice20_bound` instead of a large
   VM computation.
+  `MinskyNaN16LiteralX64SourceClockFamily.v` lifts this to the
+  parameterized family `p1f_shift_start R`: it proves source forward
+  clock equality, the physical bound, the uniform clock-window
+  reference certificate `p1f_R_source_x64_clock_reference`, and the
+  unconditional equivalence
+  `p1f_R_source_x64_clock_reference_halt_iff` between source halting
+  and the byte-level clock-window certificate for every boundary `R`.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
