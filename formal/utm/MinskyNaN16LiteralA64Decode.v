@@ -61,6 +61,14 @@ Definition a64_decode_word (w : N) : option A64Instr :=
     Some (a64_mov_x_reg (a64_dec_rd w) (a64_dec_rm w))
   else if N.eqb (N.land w 0x9F000000%N) 0x10000000%N then
     Some (a64_adr (a64_dec_rd w) (a64_dec_adr_imm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0xB8607800%N then
+    Some (a64_ldr_w_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0xB8207800%N then
+    Some (a64_str_w_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0xF8607800%N then
+    Some (a64_ldr_x_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0xF8207800%N then
+    Some (a64_str_x_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0x0A000000%N then
     Some (a64_logic_reg false a64_op_and (a64_dec_rd w)
       (a64_dec_rn w) (a64_dec_rm w))
@@ -220,6 +228,26 @@ Example a64_decode_ldrb_post_smoke :
   a64_decode_word 0x38401483%N = Some (a64_ldrb_w_post 3 4 1%N).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_ldr_w_idx_smoke :
+  a64_decode_word 0xB86A7AAD%N =
+  Some (a64_ldr_w_idx 13 21 10).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_str_w_idx_smoke :
+  a64_decode_word 0xB8297ABF%N =
+  Some (a64_str_w_idx 31 21 9).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_ldr_x_idx_smoke :
+  a64_decode_word 0xF8637A61%N =
+  Some (a64_ldr_x_idx 1 19 3).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_str_x_idx_smoke :
+  a64_decode_word 0xF8237A61%N =
+  Some (a64_str_x_idx 1 19 3).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_and_reg_smoke :
   a64_decode_word 0x0A170063%N =
   Some (a64_logic_reg false a64_op_and 3 3 23).
@@ -268,3 +296,7 @@ Print Assumptions a64_decode_orr_reg_smoke.
 Print Assumptions a64_decode_add_reg_smoke.
 Print Assumptions a64_decode_mul_x_reg_smoke.
 Print Assumptions a64_decode_neg_w_reg_smoke.
+Print Assumptions a64_decode_ldr_w_idx_smoke.
+Print Assumptions a64_decode_str_w_idx_smoke.
+Print Assumptions a64_decode_ldr_x_idx_smoke.
+Print Assumptions a64_decode_str_x_idx_smoke.

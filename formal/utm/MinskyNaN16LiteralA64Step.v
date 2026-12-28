@@ -219,6 +219,62 @@ Definition a64_add_lsl12_state : A64State :=
     (a64_load_bytes (a64_encode (a64_add_x_imm_lsl12 1 1 2%N)))
     1 0x1000%N 0%N.
 
+Definition a64_ldr_w_idx_state : A64State :=
+  a64_set_mem
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_ldr_w_idx 13 21 10)))
+        21 0x2000%N 0%N)
+      10 3%N)
+    0x200C%N 0xDEADBEEF%N.
+
+Definition a64_str_w_idx_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_str_w_idx 31 21 9)))
+        21 0x2000%N 0%N)
+      9 2%N)
+    31 0x123456789ABCDEF0%N.
+
+Definition a64_ldr_x_idx_state : A64State :=
+  a64_set_mem
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_ldr_x_idx 1 19 3)))
+        19 0x3000%N 0%N)
+      3 3%N)
+    0x300C%N 0x1122334455667788%N.
+
+Definition a64_str_x_idx_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_str_x_idx 1 19 3)))
+        19 0x3000%N 0%N)
+      3 2%N)
+    1 0xFEDCBA9876543210%N.
+
+Example a64_step_ldr_w_idx_smoke :
+  a64_reg (a64_step a64_ldr_w_idx_state) 13 = 0xDEADBEEF%N /\
+  a64_pc (a64_step a64_ldr_w_idx_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_str_w_idx_smoke :
+  a64_mem (a64_step a64_str_w_idx_state) 0x2008%N = 0x9ABCDEF0%N /\
+  a64_pc (a64_step a64_str_w_idx_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_ldr_x_idx_smoke :
+  a64_reg (a64_step a64_ldr_x_idx_state) 1 = 0x1122334455667788%N /\
+  a64_pc (a64_step a64_ldr_x_idx_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_str_x_idx_smoke :
+  a64_mem (a64_step a64_str_x_idx_state) 0x3008%N = 0xFEDCBA9876543210%N /\
+  a64_pc (a64_step a64_str_x_idx_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -337,3 +393,7 @@ Print Assumptions a64_draft_adr_smoke.
 Print Assumptions a64_draft_first_load_smoke.
 Print Assumptions a64_draft_run81_smoke.
 Print Assumptions a64_draft_run81_out_smoke.
+Print Assumptions a64_step_ldr_w_idx_smoke.
+Print Assumptions a64_step_str_w_idx_smoke.
+Print Assumptions a64_step_ldr_x_idx_smoke.
+Print Assumptions a64_step_str_x_idx_smoke.
