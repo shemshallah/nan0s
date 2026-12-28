@@ -61,6 +61,56 @@ Definition a64_decode_word (w : N) : option A64Instr :=
     Some (a64_mov_x_reg (a64_dec_rd w) (a64_dec_rm w))
   else if N.eqb (N.land w 0x9F000000%N) 0x10000000%N then
     Some (a64_adr (a64_dec_rd w) (a64_dec_adr_imm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x0A000000%N then
+    Some (a64_logic_reg false a64_op_and (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x2A000000%N then
+    Some (a64_logic_reg false a64_op_orr (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x4A000000%N then
+    Some (a64_logic_reg false a64_op_eor (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x6A000000%N then
+    Some (a64_logic_reg false a64_op_ands (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x8A000000%N then
+    Some (a64_logic_reg true a64_op_and (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0xAA000000%N then
+    Some (a64_logic_reg true a64_op_orr (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0xCA000000%N then
+    Some (a64_logic_reg true a64_op_eor (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0xEA000000%N then
+    Some (a64_logic_reg true a64_op_ands (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x0B000000%N then
+    Some (a64_add_reg false false (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x4B000000%N then
+    if N.eqb (N.land (N.shiftr w 5) 0x1F%N) 31%N
+    then Some (a64_neg_reg false (a64_dec_rd w) (a64_dec_rm w))
+    else Some (a64_add_reg false true (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x8B000000%N then
+    Some (a64_add_reg true false (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0xCB000000%N then
+    if N.eqb (N.land (N.shiftr w 5) 0x1F%N) 31%N
+    then Some (a64_neg_reg true (a64_dec_rd w) (a64_dec_rm w))
+    else Some (a64_add_reg true true (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE08000%N) 0x1B000000%N then
+    if N.eqb (N.land (N.shiftr w 10) 0x1F%N) 31%N
+    then Some (a64_mul_reg false (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+    else None
+  else if N.eqb (N.land w 0xFFE08000%N) 0x9B000000%N then
+    if N.eqb (N.land (N.shiftr w 10) 0x1F%N) 31%N
+    then Some (a64_mul_reg true (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_rm w))
+    else None
   else if N.eqb (N.land w 0xFFC00000%N) 0x11000000%N then
     Some (a64_add_w_imm (a64_dec_rd w) (a64_dec_rn w) (a64_dec_imm12 w))
   else if N.eqb (N.land w 0xFFC00000%N) 0x51000000%N then
@@ -170,6 +220,31 @@ Example a64_decode_ldrb_post_smoke :
   a64_decode_word 0x38401483%N = Some (a64_ldrb_w_post 3 4 1%N).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_and_reg_smoke :
+  a64_decode_word 0x0A170063%N =
+  Some (a64_logic_reg false a64_op_and 3 3 23).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_orr_reg_smoke :
+  a64_decode_word 0x2A030042%N =
+  Some (a64_logic_reg false a64_op_orr 2 2 3).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_add_reg_smoke :
+  a64_decode_word 0x0B0B01AD%N =
+  Some (a64_add_reg false false 13 13 11).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_mul_x_reg_smoke :
+  a64_decode_word 0x9B0E7DA2%N =
+  Some (a64_mul_reg true 2 13 14).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_neg_w_reg_smoke :
+  a64_decode_word 0x4B0003E0%N =
+  Some (a64_neg_reg false 0 0).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_nop_smoke :
   a64_decode_word 0xD503201F%N = Some a64_nop.
 Proof. vm_compute. reflexivity. Qed.
@@ -188,3 +263,8 @@ Print Assumptions a64_decode_mov_x_reg_smoke.
 Print Assumptions a64_decode_add_x_lsl12_smoke.
 Print Assumptions a64_decode_adr_smoke.
 Print Assumptions a64_decode_ldrb_post_smoke.
+Print Assumptions a64_decode_and_reg_smoke.
+Print Assumptions a64_decode_orr_reg_smoke.
+Print Assumptions a64_decode_add_reg_smoke.
+Print Assumptions a64_decode_mul_x_reg_smoke.
+Print Assumptions a64_decode_neg_w_reg_smoke.

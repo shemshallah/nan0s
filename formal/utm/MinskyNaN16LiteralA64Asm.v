@@ -41,6 +41,9 @@ Proof.
   apply H with (n := 4%nat) (x := w). exact Hin.
 Qed.
 
+Inductive A64LogicOp :=
+| a64_op_and | a64_op_orr | a64_op_eor | a64_op_ands.
+
 Inductive A64Instr :=
 | a64_movz_w (rd : nat) (imm16 : N) (hw : nat)
 | a64_movk_w (rd : nat) (imm16 : N) (hw : nat)
@@ -70,6 +73,10 @@ Inductive A64Instr :=
 | a64_b_cond (cond : N) (imm19 : N)
 | a64_adr (rd : nat) (imm21 : N)
 | a64_ldrb_w_post (rt rn : nat) (imm9 : N)
+| a64_logic_reg (is64 : bool) (op : A64LogicOp) (rd rn rm : nat)
+| a64_add_reg (is64 is_sub : bool) (rd rn rm : nat)
+| a64_mul_reg (is64 : bool) (rd rn rm : nat)
+| a64_neg_reg (is64 : bool) (rd rm : nat)
 | a64_nop
 | a64_ret.
 
@@ -138,6 +145,44 @@ Definition a64_ldrb_w_post_word
        (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
               (N.land (N.of_nat rt) 0x1F%N))).
 
+Definition a64_logic_base (is64 : bool) (op : A64LogicOp) : N :=
+  match op with
+  | a64_op_and => if is64 then 0x8A000000%N else 0x0A000000%N
+  | a64_op_orr => if is64 then 0xAA000000%N else 0x2A000000%N
+  | a64_op_eor => if is64 then 0xCA000000%N else 0x4A000000%N
+  | a64_op_ands => if is64 then 0xEA000000%N else 0x6A000000%N
+  end.
+
+Definition a64_reg4_word
+    (base : N) (rd rn rm : nat) : N :=
+  N.lor base
+    (N.lor (N.shiftl (N.land (N.of_nat rm) 0x1F%N) 16)
+       (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
+              (N.land (N.of_nat rd) 0x1F%N))).
+
+Definition a64_add_reg_word
+    (is64 is_sub : bool) (rd rn rm : nat) : N :=
+  let base :=
+    if is_sub
+    then (if is64 then 0xCB000000%N else 0x4B000000%N)
+    else (if is64 then 0x8B000000%N else 0x0B000000%N) in
+  a64_reg4_word base rd rn rm.
+
+Definition a64_mul_word
+    (is64 : bool) (rd rn rm : nat) : N :=
+  let base := if is64 then 0x9B000000%N else 0x1B000000%N in
+  N.lor base
+    (N.lor (N.shiftl (N.land (N.of_nat rm) 0x1F%N) 16)
+       (N.lor 0x7C00%N
+          (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
+                 (N.land (N.of_nat rd) 0x1F%N)))).
+
+Definition a64_neg_word (is64 : bool) (rd rm : nat) : N :=
+  let base := if is64 then 0xCB000000%N else 0x4B000000%N in
+  N.lor base
+    (N.lor (N.shiftl (N.land (N.of_nat rm) 0x1F%N) 16)
+       (N.lor 0x3E0%N (N.land (N.of_nat rd) 0x1F%N))).
+
 Definition a64_imm12_word
     (base : N) (rd rn : nat) (imm12 : N) : N :=
   N.lor base
@@ -186,6 +231,12 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_b_cond cond imm19 => a64_b_cond_word cond imm19
   | a64_adr rd imm21 => a64_adr_word rd imm21
   | a64_ldrb_w_post rt rn imm9 => a64_ldrb_w_post_word rt rn imm9
+  | a64_logic_reg is64 op rd rn rm =>
+      a64_reg4_word (a64_logic_base is64 op) rd rn rm
+  | a64_add_reg is64 is_sub rd rn rm =>
+      a64_add_reg_word is64 is_sub rd rn rm
+  | a64_mul_reg is64 rd rn rm => a64_mul_word is64 rd rn rm
+  | a64_neg_reg is64 rd rm => a64_neg_word is64 rd rm
   | a64_nop => 0xD503201F%N
   | a64_ret => 0xD65F03C0%N
   end.
@@ -244,6 +295,14 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_adr rd imm21 => (rd < 32)%nat /\ (imm21 < 2 ^ 21)%N
   | a64_ldrb_w_post rt rn imm9 =>
       (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_logic_reg _is64 _op rd rn rm =>
+      (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_add_reg _is64 _is_sub rd rn rm =>
+      (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_mul_reg _is64 rd rn rm =>
+      (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_neg_reg _is64 rd rm =>
+      (rd < 31)%nat /\ (rm < 31)%nat
   | a64_nop => True
   | a64_ret => True
   end.
@@ -328,6 +387,31 @@ Example a64_encode_ldrb_post_smoke :
   [0x83%N; 0x14%N; 0x40%N; 0x38%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_and_reg_smoke :
+  a64_encode (a64_logic_reg false a64_op_and 3 3 23) =
+  [0x63%N; 0x00%N; 0x17%N; 0x0A%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_orr_reg_smoke :
+  a64_encode (a64_logic_reg false a64_op_orr 2 2 3) =
+  [0x42%N; 0x00%N; 0x03%N; 0x2A%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_add_reg_smoke :
+  a64_encode (a64_add_reg false false 13 13 11) =
+  [0xAD%N; 0x01%N; 0x0B%N; 0x0B%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_mul_x_reg_smoke :
+  a64_encode (a64_mul_reg true 2 13 14) =
+  [0xA2%N; 0x7D%N; 0x0E%N; 0x9B%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_neg_w_reg_smoke :
+  a64_encode (a64_neg_reg false 0 0) =
+  [0xE0%N; 0x03%N; 0x00%N; 0x4B%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_nop_smoke :
   a64_encode a64_nop =
   [0x1F%N; 0x20%N; 0x03%N; 0xD5%N].
@@ -353,3 +437,8 @@ Print Assumptions a64_encode_mov_x_reg_smoke.
 Print Assumptions a64_encode_add_x_lsl12_smoke.
 Print Assumptions a64_encode_adr_smoke.
 Print Assumptions a64_encode_ldrb_post_smoke.
+Print Assumptions a64_encode_and_reg_smoke.
+Print Assumptions a64_encode_orr_reg_smoke.
+Print Assumptions a64_encode_add_reg_smoke.
+Print Assumptions a64_encode_mul_x_reg_smoke.
+Print Assumptions a64_encode_neg_w_reg_smoke.

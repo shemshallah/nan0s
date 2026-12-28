@@ -127,6 +127,23 @@ Definition a64_add_signed9 (base imm9 : N) : N :=
     (N.add (N.add base imm9)
        (N.sub a64_two64 0x200%N)) a64_mask64.
 
+Definition a64_width_mask (is64 : bool) : N :=
+  if is64 then a64_mask64 else a64_mask32.
+
+Definition a64_logic_eval (op : A64LogicOp) (a b : N) : N :=
+  match op with
+  | a64_op_and => N.land a b
+  | a64_op_ands => N.land a b
+  | a64_op_orr => N.lor a b
+  | a64_op_eor => N.lxor a b
+  end.
+
+Definition a64_add_or_sub_reg
+    (is64 is_sub : bool) (a b : N) : N :=
+  if is_sub
+  then (if is64 then a64_sub_x a b else a64_sub_w a b)
+  else (if is64 then a64_add_x a b else a64_add_w a b).
+
 Definition a64_cond_holds (cond : N) (s : A64State) : bool :=
   match N.to_nat cond with
   | 0%nat => a64_zf s
@@ -237,6 +254,31 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let v := N.land (a64_mem s addr) 0xFF%N in
       let s1 := a64_set_reg s rt v in
       a64_set_reg s1 rn (a64_add_signed9 addr imm9)
+  | a64_logic_reg is64 op rd rn rm =>
+      let mask := a64_width_mask is64 in
+      let a := N.land (a64_reg s rn) mask in
+      let b := N.land (a64_reg s rm) mask in
+      let v := a64_logic_eval op a b in
+      match op with
+      | a64_op_ands =>
+          a64_set_flags (a64_set_reg s rd v) (N.eqb v 0%N) false
+      | _ => a64_set_reg s rd v
+      end
+  | a64_add_reg is64 is_sub rd rn rm =>
+      let mask := a64_width_mask is64 in
+      let a := N.land (a64_reg s rn) mask in
+      let b := N.land (a64_reg s rm) mask in
+      a64_set_reg s rd (a64_add_or_sub_reg is64 is_sub a b)
+  | a64_mul_reg is64 rd rn rm =>
+      let mask := a64_width_mask is64 in
+      let a := N.land (a64_reg s rn) mask in
+      let b := N.land (a64_reg s rm) mask in
+      a64_set_reg s rd (N.land (N.mul a b) mask)
+  | a64_neg_reg is64 rd rm =>
+      let mask := a64_width_mask is64 in
+      let b := N.land (a64_reg s rm) mask in
+      a64_set_reg s rd
+        (if is64 then a64_sub_x 0%N b else a64_sub_w 0%N b)
   | a64_nop => s
   | a64_ret => a64_set_pc s (a64_reg s 30)
   end.
