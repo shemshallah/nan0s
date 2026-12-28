@@ -2359,13 +2359,13 @@ order for the rest of the P1 C++17 track.
   enum constants/types outside/derived/private-inherited, `!C005B` ambiguous
   inherited class enum constants/types, `!C0048` missing class enum
   constants/types, `!C0006` leaked unqualified class enum constant and
-  `!C0016` assignment to an enumerator.  Limits: enum underlying-type/forward
-  declarations with `: type`, distinct enum type identity (enum types remain
-  modeled as `int`) and unqualified class enum names in out-of-line static
-  data member initializers (use `Class::Name`) remain unsupported; local enum
-  definitions in function blocks landed in the next local-type slice, and
-  scoped enums (`enum class`/`enum struct`) plus enum-name qualification
-  (`Outer::E::A` / `EnumName::A`) landed in the next enum-name slice.
+  `!C0016` assignment to an enumerator.  Limits: distinct enum type identity
+  (enum types remain modeled as `int`) and unqualified class enum names in
+  out-of-line static data member initializers (use `Class::Name`) remain
+  unsupported; local enum definitions in function blocks landed in the next
+  local-type slice, scoped enums and enum-name qualification landed in the
+  enum-name slice, and fixed enum underlying types landed in the next
+  enum-underlying slice.
 
 - **Block-scope local classes, unions and enums**
   (`tools/ncc_cpp_localtype_gate.sh`): `p_decl` accepts type-only block
@@ -2413,15 +2413,15 @@ order for the rest of the P1 C++17 track.
   `!C0006` leaked local class/enum tags and enum constants, `!C0006`
   automatic local/parameter capture, `!C0058` private data/method/ctor
   access, `!C0048` missing local method and `!C0006` method-local typedef/
-  enum leakage to outer or sibling scopes.  Limits: enum underlying types,
-  local enum forward declarations without a body and local-class
-  static-data-member prohibitions are not diagnosed yet; using-declarations/
-  directives/namespaces, alias templates and class nesting beyond eight
-  active defer frames remain unsupported; qualified elaborated-type-
-  specifiers landed in the next slice, and scoped enums/enum-name
-  qualification landed in the enum-name slice.  New scratch
-  `W_RSV_ENSCOPE`/`W_RSV_ENFUNC`/`W_SCOPEHI` live in the kdata window at
-  `0xF0933`..`0xF0935`.
+  enum leakage to outer or sibling scopes.  Limits: local enum forward
+  declarations without a body and local-class static-data-member
+  prohibitions are not diagnosed yet; using-declarations/directives/
+  namespaces, alias templates and class nesting beyond eight active defer
+  frames remain unsupported; qualified elaborated-type-specifiers landed in
+  the next slice, scoped enums/enum-name qualification in the enum-name
+  slice, and fixed enum underlying types in the enum-underlying slice.  New
+  scratch `W_RSV_ENSCOPE`/`W_RSV_ENFUNC`/`W_SCOPEHI` live in the kdata window
+  at `0xF0933`..`0xF0935`.
 
 - **Qualified elaborated-type-specifiers and out-of-line nested definitions**
   (`tools/ncc_cpp_elabtype_gate.sh`): `p_struct_spec` recognizes
@@ -2462,12 +2462,12 @@ order for the rest of the P1 C++17 track.
   private intermediate qualifiers, `!C005B` ambiguous inherited nested types,
   `!C0017` class-key/union/enum/typedef kind mismatches and `!C0017`
   out-of-line definition kind mismatch.  Limits: out-of-line nested enum
-  definitions and underlying-type/forward `: type` declarations remain
-  unsupported; qualified elaborated specifiers must name an actual class/
-  union/enum tag (typedef aliases are rejected); friend access through
-  nested-class name records keeps the existing friend lookup behavior;
-  scoped enums and enum-name qualification (`Outer::E::A` / `EnumName::A`)
-  landed in the next enum-name slice.
+  definitions remain unsupported; qualified elaborated specifiers must name
+  an actual class/union/enum tag (typedef aliases are rejected); friend
+  access through nested-class name records keeps the existing friend lookup
+  behavior; scoped enums and enum-name qualification landed in the next
+  enum-name slice, and fixed enum underlying types in the enum-underlying
+  slice.
 
 - **Scoped enumerations and enum-name qualification**
   (`tools/ncc_cpp_enumqual_gate.sh`): `p_enum_spec` parses `enum class` /
@@ -2508,11 +2508,45 @@ order for the rest of the P1 C++17 track.
   expressions, `!C0017` anonymous scoped enums and `!C005B` ambiguous
   inherited scoped enums.  Limits: distinct enum type identity and implicit
   conversion checks remain modeled as `int` (scoped enum values still carry
-  `T_INT`), enum underlying-type and `: type` declarations remain
-  unsupported, enum-name qualification through a `typedef`/`using` alias is
-  not propagated, and out-of-line nested enum definitions remain unsupported;
-  new scratch `W_ENUM_TAG`/`W_ENUM_SCOPED` live in the kdata window at
-  `0xF0937`/`0xF0938` and tag marker `SY_USED_ESCP` is `0x00100000`.
+  `T_INT`), enum-name qualification through a `typedef`/`using` alias is not
+  propagated, and out-of-line nested enum definitions remain unsupported;
+  fixed enum underlying types and `: type` declarations landed in the next
+  enum-underlying slice.  New scratch `W_ENUM_TAG`/`W_ENUM_SCOPED` live in
+  the kdata window at `0xF0937`/`0xF0938` and tag marker `SY_USED_ESCP` is
+  `0x00100000`.
+
+- **Fixed enum underlying types and `: type` declarations**
+  (`tools/ncc_cpp_enumunder_gate.sh`): `p_enum_spec` parses an optional
+  `: type` after an enum tag (or on an anonymous enum) through `p_typespec`,
+  accepts only integral kinds (`TY_INT`, `TY_LL`, `TY_BOOL`; other kinds
+  report `!C0017`), stores the underlying type id and size on the enum tag
+  (`SY_TYPE`/`SY_SIZE`) and returns it through `W_ENUM_RET`.  New enum tags
+  default to `T_INT`; existing enum tags preserve their underlying type on
+  elaborated `enum E` references, while declarations/definitions/forwards
+  (explicit `: type` or implicit default int) must match the existing tag's
+  underlying type or report `!C0017`.  Exact-scope/global tag lookup and
+  outer-scope tag lookup both load the tag underlying type into `W_ENUM_RET`;
+  qualified elaborated `enum Outer::E` loads the class tag's underlying
+  type.  Enum variables, arrays, class members, local enums, anonymous
+  fixed-underlying enums and `sizeof` therefore use the specified integral
+  width/signedness while enumerator values stay modeled as `int`.  Positive
+  coverage includes scoped/unscoped `unsigned char`/`short`/`signed char`/
+  `unsigned short`/`int`/`unsigned int`/`long long`/`bool` underlying types,
+  negative and large values, scoped/unscoped fixed-underlying forward
+  declarations and definitions, anonymous fixed-underlying enums, class/local
+  enums and member layout, qualified elaborated references, typedef-named
+  underlying types, dependent enum initializers, global variables/arrays,
+  clang++/g++ parity and native x86-64.  Negatives cover `!C0017`
+  float/double/pointer/struct/void underlying types and mismatched scoped/
+  unscoped forward, redefinition, local and class-member enum redeclarations
+  with explicit or implicit default underlying type.  Limits: distinct enum
+  type identity and implicit conversion rules remain modeled via the
+  underlying integer type/enumerator `int` values (no separate enum type
+  checker), enumerator value range diagnostics are not enforced, out-of-line
+  nested enum definitions and enum-name qualification through typedef/using
+  aliases remain unsupported; new scratch `W_ENUM_RET`/`W_ENUM_UNDER`/
+  `W_ENUM_OLD`/`W_ENUM_HASUNDER` live in the kdata window at
+  `0xF0939`..`0xF093C`.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

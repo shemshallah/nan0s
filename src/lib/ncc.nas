@@ -1839,6 +1839,10 @@
 .equ W_CT_NOACC     0xF0936  ; skip class type access checks for out-of-line def
 .equ W_ENUM_TAG     0xF0937  ; current enum tag symbol index+1 (0 anonymous)
 .equ W_ENUM_SCOPED  0xF0938  ; 1 while parsing enum class/struct
+.equ W_ENUM_RET     0xF0939  ; enum type/underlying type id returned by p_enum_spec
+.equ W_ENUM_UNDER   0xF093A  ; parsed fixed underlying type id
+.equ W_ENUM_OLD     0xF093B  ; 1 when enum tag pre-existed this declaration
+.equ W_ENUM_HASUNDER 0xF093C ; 1 when explicit ': type' was parsed
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -10735,6 +10739,11 @@ ST r15,r14,0
 ADD r14,r14,r13
 ST r0,r0,#W_ENUM_TAG
 ST r0,r0,#W_ENUM_SCOPED
+ST r0,r0,#W_ENUM_OLD
+ST r0,r0,#W_ENUM_HASUNDER
+ST r0,r0,#W_ENUM_UNDER
+MOVI r1,#T_INT
+ST r1,r0,#W_ENUM_RET
 ; owner slot = W_STRUCTID when parsing a direct class member declaration
 LD r1,r0,#W_CLS_MEMB
 CMP r1,r0
@@ -10802,7 +10811,11 @@ LD r2,r1,#SY_USED
 LA r3,0x00200000
 BOOL.8 r2,r2,r3
 CMP r2,r0
-JMP[NE] @pes_done
+JMP[EQ] @pesq_bad
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_ENUM_RET
+JMP @pes_done
+pesq_bad:
 MOVI r1,23
 CALL @p_err
 JMP @pes_done
@@ -10833,15 +10846,29 @@ pes_tag_class_have:
 ADD r2,r1,r13
 ST r2,r0,#W_ENUM_TAG
 CALL @sym_entry
+; an existing enum tag keeps its underlying type; new aliases default to int
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pes_tag_class_new
+MOVI r2,1
+ST r2,r0,#W_ENUM_OLD
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_ENUM_RET
+JMP @pes_tag_class_fields
+pes_tag_class_new:
+MOVI r2,#T_INT
+ST r2,r0,#W_ENUM_RET
+ST r2,r1,#SY_TYPE
+MOVI r2,4
+ST r2,r1,#SY_SIZE
+pes_tag_class_fields:
 LD r2,r0,#W_ACCESS
 ST r2,r1,#SY_CLS
 ADDI r3,r14,-1
 LD r2,r3,0
 ST r2,r1,#SY_NP
-MOVI r2,#T_INT
-ST r2,r1,#SY_TYPE
-MOVI r2,4
-ST r2,r1,#SY_SIZE
 LD r2,r0,#W_ENUM_SCOPED
 CMP r2,r0
 JMP[NE] @pes_tag_class_scoped
@@ -10882,17 +10909,19 @@ SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pes_tag_local_create
-; preserve symbol index across sym_entry; verify CENUM marker
-ST r1,r14,0
-ADD r14,r14,r13
+ADD r2,r1,r13
+ST r2,r0,#W_ENUM_TAG
 CALL @sym_entry
 LD r2,r1,#SY_USED
 LA r3,0x00200000
 BOOL.8 r2,r2,r3
 CMP r2,r0
-LD r1,r14,-1
-SUB r14,r14,r13
-JMP[NE] @pes_tag_local_use
+JMP[EQ] @pes_tag_local_outer_bad
+LD r1,r0,#W_ENUM_TAG
+SUB r1,r1,r13
+JMP @pes_tag_local_use
+pes_tag_local_outer_bad:
+ST r0,r0,#W_ENUM_TAG
 JMP @pes_tag_local_create
 pes_tag_local_create:
 MOVI r1,#SK_TYPE
@@ -10902,6 +10931,7 @@ ADD r2,r1,r13
 ST r2,r0,#W_ENUM_TAG
 CALL @sym_entry
 MOVI r2,#T_INT
+ST r2,r0,#W_ENUM_RET
 ST r2,r1,#SY_TYPE
 MOVI r2,4
 ST r2,r1,#SY_SIZE
@@ -10918,9 +10948,94 @@ JMP @pes_tag_adv
 pes_tag_local_use:
 ADD r2,r1,r13
 ST r2,r0,#W_ENUM_TAG
+MOVI r2,1
+ST r2,r0,#W_ENUM_OLD
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_ENUM_RET
 pes_tag_adv:
 CALL @p_adv
 pes_body:
+; optional fixed underlying type ": type" before the enumerator list
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pes_under_done
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLON
+CMP r1,r2
+JMP[NE] @pes_under_done
+CALL @p_adv
+CALL @p_typespec
+ST r1,r0,#W_ENUM_UNDER
+MOVI r1,1
+ST r1,r0,#W_ENUM_HASUNDER
+LD r1,r0,#W_ENUM_UNDER
+CALL @ty_kind
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @pes_under_done
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @pes_under_done
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @pes_under_done
+MOVI r1,23
+CALL @p_err
+pes_under_done:
+; a redeclaration/definition after an existing tag must agree with its
+; underlying type; a plain elaborated type reference keeps that type
+LD r2,r0,#W_ENUM_HASUNDER
+CMP r2,r0
+JMP[NE] @pes_under_decl
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pes_under_ref
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @pes_under_default
+MOVI r2,#P_SEMI
+CMP r1,r2
+JMP[NE] @pes_under_ref
+pes_under_default:
+MOVI r2,#T_INT
+ST r2,r0,#W_ENUM_UNDER
+pes_under_decl:
+; W_ENUM_UNDER is the declared/desired underlying type
+LD r2,r0,#W_ENUM_OLD
+CMP r2,r0
+JMP[EQ] @pes_under_apply
+LD r1,r0,#W_ENUM_TAG
+CMP r1,r0
+JMP[EQ] @pes_under_apply
+SUB r1,r1,r13
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+LD r3,r0,#W_ENUM_UNDER
+CMP r2,r3
+JMP[EQ] @pes_under_apply
+MOVI r1,23
+CALL @p_err
+pes_under_apply:
+LD r2,r0,#W_ENUM_UNDER
+ST r2,r0,#W_ENUM_RET
+LD r1,r0,#W_ENUM_TAG
+CMP r1,r0
+JMP[EQ] @pes_under_ref
+LD r1,r0,#W_ENUM_UNDER
+CALL @ty_size
+ST r1,r0,#W_TMP
+LD r1,r0,#W_ENUM_TAG
+SUB r1,r1,r13
+CALL @sym_entry
+LD r2,r0,#W_ENUM_UNDER
+ST r2,r1,#SY_TYPE
+LD r2,r0,#W_TMP
+ST r2,r1,#SY_SIZE
+pes_under_ref:
 ; a class-keyed enum declaration with no declarator is type-only (skip ';')
 ADDI r3,r14,-1
 LD r1,r3,0
@@ -11038,7 +11153,7 @@ CALL @p_expect_p
 pes_done:
 ST r0,r0,#W_ENUM_TAG
 ST r0,r0,#W_ENUM_SCOPED
-MOVI r1,#T_INT
+LD r1,r0,#W_ENUM_RET
 SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0

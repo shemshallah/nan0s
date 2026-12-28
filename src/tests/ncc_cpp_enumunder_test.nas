@@ -1,0 +1,11 @@
+.org 0
+JMP @main
+.include "../lib/ncc.nas"
+main:
+MOVI r13,1
+LA r1,@c_src
+CALL @ncc_compile
+CALL @ncc_run
+HALT
+c_src:
+.str "extern \"C\" int printf(const char*,...);\n\ntypedef unsigned short US;\nenum GlobalU : unsigned char { GU_A = 1, GU_B = 200 };\nenum class GlobalS : short { GS_A = -4, GS_B = 7 };\nenum class ForwardS : unsigned short;\nenum class ForwardS : unsigned short { FS_A = 3, FS_B = 400 };\nenum ForwardU : int;\nenum ForwardU : int { FU_A = 5 };\nenum class LL : long long { LL_A = 7 };\nenum class BL : bool { BL_F = false, BL_T = true };\nenum class AliasU : US { AU_A = 6, AU_B = 65000 };\nenum : unsigned short { AN_A = 9, AN_B = 12 } anon_var;\nstruct Holder {\n  enum E : unsigned char { A = 2, B = 5 };\n  enum class SE : signed char { N = -3, P = 4 };\n  E e;\n  SE se;\n};\nstruct Outer { enum Inner : unsigned short { IA = 4, IB = 300 }; };\nenum class WithValues : unsigned int { V1 = 10, V2 = V1 + 5 };\nGlobalS gsv = GlobalS::GS_B;\nint garr[ForwardU::FU_A];\nGlobalU guv = GlobalU::GU_B;\n\nint main() {\n  GlobalU gu = GlobalU::GU_B;\n  GlobalS gs = GlobalS::GS_A;\n  ForwardS fs = ForwardS::FS_B;\n  enum ForwardU fu = FU_A;\n  LL ll = LL::LL_A;\n  BL bl = BL::BL_T;\n  AliasU au = AliasU::AU_B;\n  printf(\"a %d %d %d %d %d %d %d\\n\", (int)gu, (int)gs, (int)fs, (int)fu, (int)ll, (int)bl, (int)au);\n  printf(\"b %d %d %d %d %d %d\\n\", (int)sizeof(GlobalU), (int)sizeof(GlobalS), (int)sizeof(ForwardS), (int)sizeof(ForwardU), (int)sizeof(LL), (int)sizeof(BL));\n  printf(\"c %d %d %d %d %d\\n\", (int)sizeof(AliasU), (int)sizeof(anon_var), (int)anon_var, (int)sizeof(enum Outer::Inner), (int)garr[0]);\n  Holder h; h.e = Holder::B; h.se = Holder::SE::N;\n  printf(\"d %d %d %d %d\\n\", (int)h.e, (int)h.se, (int)sizeof(Holder), (int)sizeof(Holder::E));\n  enum Outer::Inner oi = Outer::IB;\n  printf(\"e %d %d %d %d\\n\", (int)oi, (int)sizeof(Outer::Inner), (int)gsv, (int)guv);\n  {\n    enum Local : unsigned char { LA = 7, LB = 240 };\n    enum class LocalS : short { LX = -8, LY = 9 };\n    Local lv = LB; LocalS ls = LocalS::LX;\n    printf(\"f %d %d %d %d %d\\n\", (int)lv, (int)ls, (int)sizeof(Local), (int)sizeof(LocalS), (int)sizeof(enum Local));\n  }\n  WithValues wv = WithValues::V2;\n  printf(\"g %d %d %d %d\\n\", (int)wv, (int)sizeof(WithValues), (int)sizeof(enum Outer::Inner), (int)sizeof(AliasU));\n  return 0;\n}\n"

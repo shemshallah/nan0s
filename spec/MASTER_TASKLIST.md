@@ -3555,12 +3555,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       cover !C0058 private/protected constants/types outside/derived/private-
       inherited, !C005B ambiguous inherited constants/types, !C0048 missing
       constants/types, !C0006 leaked unqualified constant and !C0016
-      assignment to enumerator; limits: underlying-type/forward `: type`,
-      distinct enum type identity (modeled int) and unqualified class enum
-      names in out-of-line static data initializers remain unsupported; local
-      block enum definitions landed in the next local-type item and scoped
-      enums/enum-name qualification landed in the next enum-name item; gated
-      by `ncc_cpp_clsenum_gate` (native x86-64 positive + 12 negatives).
+      assignment to enumerator; limits: distinct enum type identity (modeled
+      int) and unqualified class enum names in out-of-line static data
+      initializers remain unsupported; local block enum definitions, scoped
+      enums/enum-name qualification and fixed enum underlying types landed in
+      later items; gated by `ncc_cpp_clsenum_gate` (native x86-64 positive +
+      12 negatives).
 - [x] C++ block-scope local classes, unions and enums: p_decl accepts
       type-only block declarations (`struct`/`class`/`union`/`enum` definition
       or forward declaration followed by `;`); block-scope class/union tags
@@ -3597,13 +3597,13 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       !C0006 automatic local/parameter capture, !C0058 private data/method/ctor
       access, !C0048 missing local method and !C0006 method-local typedef/enum
       leakage to outer or sibling scopes; limits: local enum forward
-      declarations without body, local-class static-data-member prohibitions
-      and enum underlying types are not diagnosed yet, plus
-      using-declarations/directives/namespaces, alias templates and nesting
-      beyond eight defer frames remain unsupported; qualified elaborated-type-
-      specifiers landed in the next item and scoped enums/enum-name
-      qualification in the enum-name item; gated by `ncc_cpp_localtype_gate`
-      (native x86-64 positive + 12 negatives).
+      declarations without body and local-class static-data-member
+      prohibitions are not diagnosed yet, plus using-declarations/directives/
+      namespaces, alias templates and nesting beyond eight defer frames remain
+      unsupported; qualified elaborated-type-specifiers, scoped enums/enum-
+      name qualification and fixed enum underlying types landed in later
+      items; gated by `ncc_cpp_localtype_gate` (native x86-64 positive + 12
+      negatives).
 - [x] C++ qualified elaborated-type-specifiers and out-of-line nested
       definitions: p_struct_spec recognizes struct/class/union + qualified
       name Outer[::...]::Inner, resolves via pts_qual_alias_try (access
@@ -3633,12 +3633,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       !C0058 private nested class/enum and private intermediate qualifier,
       !C005B ambiguous inherited nested types, !C0017 class-key/union/enum/
       typedef/out-of-line definition kind mismatches; limits: out-of-line
-      nested enum definitions, underlying-type/forward ': type', typedef
-      aliases in elaborated specifiers, friend access through nested class
-      records and existing using/alias-template/namespace/defer-depth limits;
-      scoped enums and enum-name qualification landed in the next enum-name
-      item; gated by `ncc_cpp_elabtype_gate` (native x86-64 positive + 12
-      negatives).
+      nested enum definitions, typedef aliases in elaborated specifiers,
+      friend access through nested class records and existing using/alias-
+      template/namespace/defer-depth limits; scoped enums and enum-name
+      qualification landed in the next enum-name item and fixed enum
+      underlying types in the enum-underlying item; gated by
+      `ncc_cpp_elabtype_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ scoped enumerations and enum-name qualification: p_enum_spec parses
       enum class/enum struct (W_ENUM_SCOPED, tag identifier required); enum
       tags carry SY_USED_CENUM (0x00200000) plus SY_USED_ESCP (0x00100000);
@@ -3667,10 +3667,37 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       enums, !C001F missing/wrong constant-expression members, !C0017
       anonymous scoped enum and !C005B ambiguous inherited scoped enums;
       limits: distinct enum type identity/implicit conversion checks remain
-      modeled int, underlying-type/forward ': type' unsupported, qualification
-      through typedef/using alias not propagated, out-of-line nested enum
-      definitions unsupported; gated by `ncc_cpp_enumqual_gate` (native x86-64
-      positive + 12 negatives).
+      modeled int, qualification through typedef/using alias not propagated,
+      out-of-line nested enum definitions unsupported; fixed enum underlying
+      types landed in the next enum-underlying item; gated by
+      `ncc_cpp_enumqual_gate` (native x86-64 positive + 12 negatives).
+- [x] C++ fixed enum underlying types and `: type` declarations: p_enum_spec
+      parses optional `: type` after enum tags/anonymous enums via p_typespec,
+      accepts integral kinds TY_INT/TY_LL/TY_BOOL else !C0017, stores
+      underlying type id/size on the enum tag (SY_TYPE/SY_SIZE), and returns
+      it through W_ENUM_RET; new tags default to T_INT; existing tags preserve
+      underlying type on elaborated enum references while declarations/
+      definitions/forwards (explicit or implicit default int) must match or
+      report !C0017; exact/global and outer enum-tag lookup load the tag
+      underlying type into W_ENUM_RET; qualified `enum Outer::E` loads the
+      class tag underlying type; enum variables/arrays/class members/local/
+      anonymous fixed-underlying enums and sizeof use the integral width/
+      signedness while enumerator values stay int; new scratch W_ENUM_RET/
+      W_ENUM_UNDER/W_ENUM_OLD/W_ENUM_HASUNDER at 0xF0939..0xF093C; positive
+      covers scoped/unscoped uchar/short/schar/ushort/int/uint/ll/bool
+      underlying types, negative/large values, forward scoped/unscoped
+      declarations/definitions, anonymous fixed-underlying enums, class/local
+      enums and member layout, qualified elaborated refs, typedef-named
+      underlying types, dependent initializers, globals/arrays, host clang++/
+      g++ parity and native x86-64; 12 negatives cover !C0017 float/double/
+      pointer/struct/void underlying types and mismatched scoped/unscoped
+      forward/redefinition/local/class-member redeclarations with explicit or
+      implicit default underlying; limits: distinct enum type identity/
+      implicit conversions still modeled via underlying integer type and int
+      enumerators, enumerator range checks not enforced, out-of-line nested
+      enum definitions and qualification through typedef/using aliases
+      unsupported; gated by `ncc_cpp_enumunder_gate` (native x86-64 positive +
+      12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch
