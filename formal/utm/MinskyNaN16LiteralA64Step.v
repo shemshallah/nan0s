@@ -217,6 +217,13 @@ Definition a64_add_lsl12_state : A64State :=
     (a64_load_bytes (a64_encode (a64_add_x_imm_lsl12 1 1 2%N)))
     1 0x1000%N 0%N.
 
+Definition a64_loop_bytes : list N :=
+  [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
+   0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
+
+Definition a64_loop_state : A64State :=
+  a64_state_with_reg_pc (a64_load_bytes a64_loop_bytes) 5 3%N 0%N.
+
 Example a64_step_bcond_taken_smoke :
   a64_pc (a64_step a64_bcond_taken_state) = 8%N.
 Proof. vm_compute. reflexivity. Qed.
@@ -243,6 +250,18 @@ Example a64_step_add_lsl12_smoke :
   a64_pc (a64_step a64_add_lsl12_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Example a64_loop_two_steps_smoke :
+  a64_pc (a64_run 2%nat a64_loop_state) = 0%N /\
+  a64_reg (a64_run 2%nat a64_loop_state) 5 = 2%N /\
+  a64_zf (a64_run 2%nat a64_loop_state) = false.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_loop_six_steps_smoke :
+  a64_pc (a64_run 6%nat a64_loop_state) = 8%N /\
+  a64_reg (a64_run 6%nat a64_loop_state) 5 = 0%N /\
+  a64_zf (a64_run 6%nat a64_loop_state) = true.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 Print Assumptions a64_fetch_first_smoke.
 Print Assumptions a64_step1_smoke.
 Print Assumptions a64_step2_smoke.
@@ -262,3 +281,5 @@ Print Assumptions a64_step_cbz_zero_smoke.
 Print Assumptions a64_step_cbz_nonzero_smoke.
 Print Assumptions a64_step_mov_x_smoke.
 Print Assumptions a64_step_add_lsl12_smoke.
+Print Assumptions a64_loop_two_steps_smoke.
+Print Assumptions a64_loop_six_steps_smoke.
