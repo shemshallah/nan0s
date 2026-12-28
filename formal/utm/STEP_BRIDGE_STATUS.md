@@ -2360,6 +2360,11 @@ frame; the canonical VM/address halting form is already unconditional.
   `nan0s_unified_image_x64_source_halt_step_iff`, taking an explicit
   source halting step `k` and the horizon
   `Nat.max k (lic_source_forward_clock rows c0 k)`.
+  The existential-budget capstone
+  `nan0s_unified_image_x64_source_universality_under_budget` packages
+  `exists T, tape_lo + 2*T + 2 <= 2^32 /\ lic_source_bounded_halting ...`
+  and yields the unconditional source/byte-level equivalence under
+  that budget.
   `MinskyNaN16LiteralX64CounterNecessity.v` records why the remaining
   counter bound is unavoidable for the current block semantics:
   `LPReadyN_lp_loop_initN_counter_lt32` and
