@@ -53,6 +53,15 @@ Fixpoint a64_run (fuel : nat) (s : A64State) : A64State :=
 Definition a64_load_bytes (bs : list N) : N -> N :=
   fun a => nth (N.to_nat a) bs 0%N.
 
+Definition a64_state_with_reg_pc
+    (mem : N -> N) (r : nat) (v pc : N) : A64State :=
+  {| a64_reg := fun i => if Nat.eqb i r then v else 0%N;
+     a64_mem := mem;
+     a64_pc := pc;
+     a64_zf := false;
+     a64_cf := false;
+     a64_halted := false |}.
+
 Definition a64_state_of_mem (mem : N -> N) : A64State :=
   {| a64_reg := fun _ => 0%N;
      a64_mem := mem;
@@ -100,6 +109,20 @@ Definition a64_smoke8_bytes : list N :=
 Definition a64_smoke8_state : A64State :=
   a64_state_of_mem (a64_load_bytes a64_smoke8_bytes).
 
+Definition a64_nop_state : A64State :=
+  a64_state_with_reg_pc (a64_load_bytes (a64_encode a64_nop)) 0 0%N 0%N.
+
+Definition a64_ret_state : A64State :=
+  a64_state_with_reg_pc (a64_load_bytes (a64_encode a64_ret)) 30 0x100%N 0%N.
+
+Definition a64_br_state : A64State :=
+  a64_state_with_reg_pc
+    (a64_load_bytes (a64_encode (a64_br 5))) 5 0x40%N 0%N.
+
+Definition a64_b_state : A64State :=
+  a64_state_with_reg_pc
+    (a64_load_bytes (a64_encode (a64_b 2%N))) 0 0%N 0%N.
+
 Example a64_run8_pc_smoke :
   a64_pc (a64_run 8%nat a64_smoke8_state) = 32%N.
 Proof. vm_compute. reflexivity. Qed.
@@ -115,9 +138,60 @@ Example a64_run8_mem_smoke :
   a64_mem (a64_run 8%nat a64_smoke8_state) 0x09000044%N = 0x7FF%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Example a64_step_nop_smoke :
+  a64_pc (a64_step a64_nop_state) = 4%N /\
+  a64_reg (a64_step a64_nop_state) 0 = 0%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_ret_smoke :
+  a64_pc (a64_step a64_ret_state) = 0x100%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_step_br_smoke :
+  a64_pc (a64_step a64_br_state) = 0x40%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_step_b_smoke :
+  a64_pc (a64_step a64_b_state) = 8%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_step_nop_of_fetch :
+  forall s,
+    a64_fetch_instr s = Some a64_nop ->
+    a64_step s = a64_set_pc s (N.add (a64_pc s) 4%N).
+Proof.
+  intros s H. unfold a64_step. rewrite H.
+  cbn [a64_is_control a64_exec]. reflexivity.
+Qed.
+
+Lemma a64_step_ret_of_fetch :
+  forall s,
+    a64_fetch_instr s = Some a64_ret ->
+    a64_step s = a64_set_pc s (a64_reg s 30).
+Proof.
+  intros s H. unfold a64_step. rewrite H.
+  cbn [a64_is_control a64_exec]. reflexivity.
+Qed.
+
+Lemma a64_step_br_of_fetch :
+  forall s rn,
+    a64_fetch_instr s = Some (a64_br rn) ->
+    a64_step s = a64_set_pc s (a64_reg s rn).
+Proof.
+  intros s rn H. unfold a64_step. rewrite H.
+  cbn [a64_is_control a64_exec]. reflexivity.
+Qed.
+
 Print Assumptions a64_fetch_first_smoke.
 Print Assumptions a64_step1_smoke.
 Print Assumptions a64_step2_smoke.
 Print Assumptions a64_run8_pc_smoke.
 Print Assumptions a64_run8_regs_smoke.
 Print Assumptions a64_run8_mem_smoke.
+Print Assumptions a64_step_nop_smoke.
+Print Assumptions a64_step_ret_smoke.
+Print Assumptions a64_step_br_smoke.
+Print Assumptions a64_step_b_smoke.
+Print Assumptions a64_step_nop_of_fetch.
+Print Assumptions a64_step_ret_of_fetch.
+Print Assumptions a64_step_br_of_fetch.
