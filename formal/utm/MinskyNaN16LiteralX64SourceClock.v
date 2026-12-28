@@ -37,7 +37,6 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralLoopIter MinskyNaN16LiteralLoopRep
   MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralX86Concrete
   MinskyNaN16Action MinskyNaN16RunConcrete MinskyNaN16Universality
-  MinskyNaN16UniversalityInstance
   MinskyLeftInfinite MinskyLeftInfiniteEncode
   MinskyLeftInfiniteEncoding MinskyLeftInfiniteLift
   MinskyLeftInfiniteSentinel MinskyLeftInfiniteLeftDepth
@@ -151,24 +150,6 @@ Proof.
   lia.
 Qed.
 
-Lemma always_right_source_forward_clock_527 :
-  lic_source_forward_clock always_right_rows lic_always_right_start 3 = 527.
-Proof. vm_compute. reflexivity. Qed.
-
-Theorem always_right_x64_clock_reference_from_source :
-  X64ClockReferenceHaltedRunN 0 always_right_rows lic_always_right_start.
-Proof.
-  apply (nan0s_unified_image_x64_source_clock_window_bounded 0
-    always_right_rows lic_always_right_start 3 527
-    always_right_wellformed always_right_rows_nonempty
-    always_right_state_length always_right_ok eq_refl
-    left_infinite_always_right_halts_at_boundary
-    ltac:(lia) ltac:(rewrite always_right_source_forward_clock_527; lia)
-    ltac:(apply Nat.leb_le; vm_compute; reflexivity)).
-Qed.
-
 Print Assumptions nan0s_unified_image_x64_source_clock_reference.
 Print Assumptions nan0s_unified_image_x64_source_clock_window_complete.
 Print Assumptions nan0s_unified_image_x64_source_clock_window_bounded.
-Print Assumptions always_right_source_forward_clock_527.
-Print Assumptions always_right_x64_clock_reference_from_source.
