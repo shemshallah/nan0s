@@ -2355,6 +2355,11 @@ frame; the canonical VM/address halting form is already unconditional.
   generic equivalence
   `nan0s_unified_image_x64_source_bounded_halting_iff_of_witness`
   under the single resource bound `tape_lo + 2*T + 2 <= 2^32`.
+  `MinskyNaN16LiteralX64CounterNecessity.v` records why the remaining
+  counter bound is unavoidable for the current block semantics:
+  `LPReadyN_lp_loop_initN_counter_lt32` and
+  `LPReadyN_x64_embedded_loop_init_Sm_lt32` prove that readiness of an
+  initial loop state forces its counter `S m` to be below `2^32`.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.

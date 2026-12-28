@@ -135,6 +135,7 @@ COQ_X64_SOURCE_CLOCK_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceCl
 COQ_X64_SOURCE_CLOCK_CONCRETE_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockConcreteIff.v"
 COQ_X64_SOURCE_CLOCK_BASE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockBase.v"
 COQ_X64_SOURCE_BOUNDED = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBounded.v"
+COQ_X64_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX64CounterNecessity.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3620,6 +3621,21 @@ def main() -> int:
                 "Lemma lic_source_bounded_halting_clock_window",
                 "Theorem nan0s_unified_image_x64_source_bounded_halting_to_reference",
                 "Theorem nan0s_unified_image_x64_source_bounded_halting_iff_of_witness",
+            )
+        ),
+    )
+    try:
+        x64_counter_necessity_text = COQ_X64_COUNTER_NECESSITY.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 counter-necessity file present", False, str(exc))
+        x64_counter_necessity_text = ""
+    checker.check(
+        "Coq x64 counter-necessity declarations",
+        all(
+            marker in x64_counter_necessity_text
+            for marker in (
+                "Lemma LPReadyN_lp_loop_initN_counter_lt32",
+                "Theorem LPReadyN_x64_embedded_loop_init_Sm_lt32",
             )
         ),
     )
