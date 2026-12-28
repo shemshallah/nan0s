@@ -3847,6 +3847,9 @@ def main() -> int:
                 "Example a64_fetch_first_smoke",
                 "Example a64_step1_smoke",
                 "Example a64_step2_smoke",
+                "Example a64_run8_pc_smoke",
+                "Example a64_run8_regs_smoke",
+                "Example a64_run8_mem_smoke",
             )
         ),
     )
