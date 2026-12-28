@@ -2398,6 +2398,8 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86CounterNecessity.v` proves from [x86_repN]
   that the loop counter is necessarily below [2^32]:
   `x86_repN_lp_loop_initN_counter_lt32` and its [S m] corollary.
+  `MinskyNaN16LiteralX86SourceBounded2Pow20.v` specializes the x86
+  bounded-source equivalence to the concrete `2^20` horizon.
   `MinskyNaN16LiteralX86SourceClockConcrete.v` instantiates the x86
   source-clock theorem at the common `2^20` budget for the concrete base
   classes `p1`, `p1rf`, `p2`, `p2s`, `p2r`, `p3r`, `p1l`, `p1r3` and
@@ -3310,8 +3312,9 @@ adds little-endian 32-bit instruction fetch, a PC-indexed
 `fetch -> decode -> exec` step, and concrete two-instruction smoke
 runs against the AArch64 draft bytes, including an eight-instruction
 sequence that exercises MOVZ and STR and checks PC, registers and
-memory, plus NOP/RET/BR/B step smoke checks and fetch-to-step
-lemmas for NOP, RET and BR.  It does not yet have a general
+memory, plus NOP/RET/BR/B step smoke checks, conditional branch and
+register-move smoke checks, and fetch-to-step lemmas for NOP, RET and
+BR.  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 

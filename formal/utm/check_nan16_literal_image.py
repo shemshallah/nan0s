@@ -146,6 +146,7 @@ COQ_A64_DECODE = ROOT / "formal/utm/MinskyNaN16LiteralA64Decode.v"
 COQ_A64_STEP = ROOT / "formal/utm/MinskyNaN16LiteralA64Step.v"
 COQ_X86_SOURCE_CLOCK_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClockIff.v"
 COQ_X86_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX86CounterNecessity.v"
+COQ_X86_SOURCE_BOUNDED = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceBounded2Pow20.v"
 COQ_X64_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX64CounterNecessity.v"
 COQ_X64_CLOCK_BOUNDED_REFLECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockBoundedReflection.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
@@ -3863,6 +3864,10 @@ def main() -> int:
                 "Example a64_step_nop_smoke",
                 "Example a64_step_ret_smoke",
                 "Example a64_step_br_smoke",
+                "Example a64_step_bcond_taken_smoke",
+                "Example a64_step_cbz_zero_smoke",
+                "Example a64_step_mov_x_smoke",
+                "Example a64_step_add_lsl12_smoke",
                 "Lemma a64_step_nop_of_fetch",
                 "Lemma a64_step_ret_of_fetch",
                 "Lemma a64_step_br_of_fetch",
@@ -3883,6 +3888,16 @@ def main() -> int:
                 "Corollary x86_repN_lp_loop_initN_Sm_lt32",
             )
         ),
+    )
+    try:
+        x86_source_bounded_text = COQ_X86_SOURCE_BOUNDED.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 source-bounded 2^20 file present", False, str(exc))
+        x86_source_bounded_text = ""
+    checker.check(
+        "Coq x86 source-bounded 2^20 declarations",
+        "Theorem nan0s_unified_image_x86_source_halting_within_2pow20"
+        in x86_source_bounded_text,
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()
