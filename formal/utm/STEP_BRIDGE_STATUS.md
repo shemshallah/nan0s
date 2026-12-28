@@ -3300,7 +3300,7 @@ The x86-64 and 32-bit x86 block proofs now both have source-clock
 interfaces.  AArch64 formalization has started in
 `MinskyNaN16LiteralA64Asm.v` with a little-endian A64 instruction
 encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
-`ADD`/`SUB`/`SUBS`, register moves, unsigned-offset `LDR`/`STR`,
+`ADD`/`SUB`/`SUBS`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, and
 unconditional/conditional register and relative branches (`BR`/`BLR`/
 `B`/`BL`/`CBZ`/`CBNZ`/`B.cond`), `NOP` and `RET`, plus byte-smoke
 checks against the AArch64 draft stream.
@@ -3314,7 +3314,11 @@ runs against the AArch64 draft bytes, including an eight-instruction
 sequence that exercises MOVZ and STR and checks PC, registers and
 memory, plus NOP/RET/BR/B step smoke checks, conditional branch and
 register-move smoke checks, a signed SUBS/B.NE countdown loop smoke
-run, and fetch-to-step lemmas for NOP, RET and BR.  It does not yet have a general
+run, a full execution of the 14-word draft smoke program (81 steps,
+including `ADR`, post-index `LDRB`, the countdown loop and the final
+self-branch, ending with `x4 = 0x4A`, `w5 = 0`, `ZF = true` and the
+last byte written to `0x09000000`), and fetch-to-step lemmas for NOP,
+RET and BR.  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 

@@ -3783,6 +3783,8 @@ def main() -> int:
                 "Example a64_encode_b_cond_smoke",
                 "Example a64_encode_mov_x_reg_smoke",
                 "Example a64_encode_add_x_lsl12_smoke",
+                "Example a64_encode_adr_smoke",
+                "Example a64_encode_ldrb_post_smoke",
             )
         ),
     )
@@ -3802,6 +3804,8 @@ def main() -> int:
                 "Lemma a64_exec_movz_w_reg",
                 "Lemma a64_exec_add_w_reg",
                 "Definition a64_rel_target19",
+                "Definition a64_adr_target",
+                "Definition a64_add_signed9",
                 "Definition a64_cond_holds",
                 "Lemma a64_exec_ldr_w_reg",
                 "Lemma a64_exec_str_w_mem",
@@ -3828,6 +3832,8 @@ def main() -> int:
                 "Example a64_decode_b_cond_smoke",
                 "Example a64_decode_mov_x_reg_smoke",
                 "Example a64_decode_add_x_lsl12_smoke",
+                "Example a64_decode_adr_smoke",
+                "Example a64_decode_ldrb_post_smoke",
             )
         ),
     )
@@ -3870,6 +3876,9 @@ def main() -> int:
                 "Example a64_step_add_lsl12_smoke",
                 "Example a64_loop_two_steps_smoke",
                 "Example a64_loop_six_steps_smoke",
+                "Example a64_draft_adr_smoke",
+                "Example a64_draft_first_load_smoke",
+                "Example a64_draft_run81_smoke",
                 "Lemma a64_step_nop_of_fetch",
                 "Lemma a64_step_ret_of_fetch",
                 "Lemma a64_step_br_of_fetch",
