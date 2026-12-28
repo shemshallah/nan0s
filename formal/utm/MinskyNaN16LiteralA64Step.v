@@ -44,6 +44,12 @@ Definition a64_step (s : A64State) : A64State :=
   | None => s
   end.
 
+Fixpoint a64_run (fuel : nat) (s : A64State) : A64State :=
+  match fuel with
+  | 0%nat => s
+  | S k => a64_run k (a64_step s)
+  end.
+
 Definition a64_load_bytes (bs : list N) : N -> N :=
   fun a => nth (N.to_nat a) bs 0%N.
 
@@ -81,6 +87,37 @@ Example a64_step2_smoke :
   a64_reg a64_smoke_step2 2 = 0%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
+Definition a64_smoke8_bytes : list N :=
+  [0x01%N; 0x20%N; 0xA1%N; 0x52%N;
+   0x02%N; 0x00%N; 0x80%N; 0x52%N;
+   0x22%N; 0x30%N; 0x00%N; 0xB9%N;
+   0xE2%N; 0xFF%N; 0x80%N; 0x52%N;
+   0x22%N; 0x44%N; 0x00%N; 0xB9%N;
+   0x22%N; 0x60%N; 0x80%N; 0x52%N;
+   0x22%N; 0x30%N; 0x00%N; 0xB9%N;
+   0x45%N; 0x02%N; 0x80%N; 0x52%N].
+
+Definition a64_smoke8_state : A64State :=
+  a64_state_of_mem (a64_load_bytes a64_smoke8_bytes).
+
+Example a64_run8_pc_smoke :
+  a64_pc (a64_run 8%nat a64_smoke8_state) = 32%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_run8_regs_smoke :
+  a64_reg (a64_run 8%nat a64_smoke8_state) 1 = 0x09000000%N /\
+  a64_reg (a64_run 8%nat a64_smoke8_state) 2 = 0x301%N /\
+  a64_reg (a64_run 8%nat a64_smoke8_state) 5 = 0x12%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_run8_mem_smoke :
+  a64_mem (a64_run 8%nat a64_smoke8_state) 0x09000030%N = 0x301%N /\
+  a64_mem (a64_run 8%nat a64_smoke8_state) 0x09000044%N = 0x7FF%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Print Assumptions a64_fetch_first_smoke.
 Print Assumptions a64_step1_smoke.
 Print Assumptions a64_step2_smoke.
+Print Assumptions a64_run8_pc_smoke.
+Print Assumptions a64_run8_regs_smoke.
+Print Assumptions a64_run8_mem_smoke.
