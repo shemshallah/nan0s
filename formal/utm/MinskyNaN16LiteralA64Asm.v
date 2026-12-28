@@ -65,7 +65,7 @@ Definition a64_encode (i : A64Instr) : list N :=
 Definition a64_instr_wf (i : A64Instr) : Prop :=
   match i with
   | a64_movz_w rd imm16 hw =>
-      rd < 32 /\ (imm16 < 2 ^ 16)%N /\ hw < 4
+      (rd < 32)%nat /\ (imm16 < 2 ^ 16)%N /\ (hw < 4)%nat
   | a64_nop => True
   | a64_ret => True
   end.
