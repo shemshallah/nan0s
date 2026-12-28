@@ -3300,10 +3300,11 @@ The x86-64 and 32-bit x86 block proofs now both have source-clock
 interfaces.  AArch64 formalization has started in
 `MinskyNaN16LiteralA64Asm.v` with a little-endian A64 instruction
 encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
-`ADD`/`SUB`/`SUBS`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, and
-unconditional/conditional register and relative branches (`BR`/`BLR`/
-`B`/`BL`/`CBZ`/`CBNZ`/`B.cond`), `NOP` and `RET`, plus byte-smoke
-checks against the AArch64 draft stream.
+`ADD`/`SUB`/`SUBS`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
+register operations (`AND`/`ORR`/`EOR`/`ANDS`), register `ADD`/`SUB`,
+`MUL`/`NEG`, and unconditional/conditional register and relative
+branches (`BR`/`BLR`/`B`/`BL`/`CBZ`/`CBNZ`/`B.cond`), `NOP` and `RET`,
+plus byte-smoke checks against the AArch64 draft stream.
 `MinskyNaN16LiteralA64Exec.v` adds a first executable `A64State` and
 `a64_exec` semantics for that subset with basic register/memory update
 lemmas, and `MinskyNaN16LiteralA64Decode.v` adds a word-level decoder

@@ -3785,6 +3785,11 @@ def main() -> int:
                 "Example a64_encode_add_x_lsl12_smoke",
                 "Example a64_encode_adr_smoke",
                 "Example a64_encode_ldrb_post_smoke",
+                "Example a64_encode_and_reg_smoke",
+                "Example a64_encode_orr_reg_smoke",
+                "Example a64_encode_add_reg_smoke",
+                "Example a64_encode_mul_x_reg_smoke",
+                "Example a64_encode_neg_w_reg_smoke",
             )
         ),
     )
@@ -3807,6 +3812,8 @@ def main() -> int:
                 "Definition a64_rel_target19",
                 "Definition a64_adr_target",
                 "Definition a64_add_signed9",
+                "Definition a64_width_mask",
+                "Definition a64_logic_eval",
                 "Definition a64_cond_holds",
                 "Lemma a64_exec_ldr_w_reg",
                 "Lemma a64_exec_str_w_mem",
@@ -3835,6 +3842,11 @@ def main() -> int:
                 "Example a64_decode_add_x_lsl12_smoke",
                 "Example a64_decode_adr_smoke",
                 "Example a64_decode_ldrb_post_smoke",
+                "Example a64_decode_and_reg_smoke",
+                "Example a64_decode_orr_reg_smoke",
+                "Example a64_decode_add_reg_smoke",
+                "Example a64_decode_mul_x_reg_smoke",
+                "Example a64_decode_neg_w_reg_smoke",
             )
         ),
     )
