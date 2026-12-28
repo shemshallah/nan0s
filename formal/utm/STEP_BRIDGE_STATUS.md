@@ -2323,6 +2323,10 @@ frame; the canonical VM/address halting form is already unconditional.
   unconditional equivalence
   `p1f_R_source_x64_clock_reference_halt_iff` between source halting
   and the byte-level clock-window certificate for every boundary `R`.
+  `MinskyNaN16LiteralX64SourceClockLeft.v` supplies the analogous
+  concrete source-driven certificate for the left-moving lookup-failure
+  source `p1l_start`, including the unconditional equivalence
+  `p1l_source_x64_clock_reference_halt_iff`.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
