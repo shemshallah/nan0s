@@ -189,7 +189,36 @@ Proof.
     rows c0 T' Hwf Hne Hlen Hok Hhalt0 Hbound' Hsrc').
 Qed.
 
+Lemma tape_lo_2pow20_source_budget :
+  (tape_lo + 2 * 2 ^ 20 + 2 <= 2 ^ 32)%nat.
+Proof.
+  assert (Heq : 2 * 2 ^ 20 = 2 ^ 20 + 2 ^ 20) by lia.
+  rewrite Heq.
+  pose proof tape_twice20_bound as Hbase.
+  exact Hbase.
+Qed.
+
+Theorem nan0s_unified_image_x64_source_halting_within_2pow20 :
+  forall (p : nat) (rows : list WideSourceRow)
+    (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    lic_source_bounded_halting rows c0 (2 ^ 20) ->
+    (left_infinite_eventually_halts rows c0 <->
+     X64ClockReferenceHaltedRunN p rows c0).
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0 Hsrc.
+  exact (nan0s_unified_image_x64_source_bounded_halting_iff_of_witness p
+    rows c0 (2 ^ 20) Hwf Hne Hlen Hok Hhalt0
+    tape_lo_2pow20_source_budget Hsrc).
+Qed.
+
 Print Assumptions lic_source_bounded_halting_clock_window.
+Print Assumptions tape_lo_2pow20_source_budget.
+Print Assumptions nan0s_unified_image_x64_source_halting_within_2pow20.
 Print Assumptions lic_source_bounded_halting_mono.
 Print Assumptions nan0s_unified_image_x64_source_bounded_halting_iff_of_witness_mono.
 Print Assumptions nan0s_unified_image_x64_source_universality_under_budget.
