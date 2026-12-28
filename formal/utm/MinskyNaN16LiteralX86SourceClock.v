@@ -122,9 +122,9 @@ Proof.
   intros p rows c k Hwf Hne Hlen Hok Hhalt0 Hsw.
   pose proof (lic_x64_clock_window_of_source_clock_window p rows c k
     Hwf Hne Hlen Hok Hhalt0 Hsw) as Hclass.
-  destruct Hclass as
-    [tn [Kw [m [Hmpos [HSm [Hge [Htn [Hclk [Hhaltm [Hbefore
-      [Hlower Hupper]]]]]]]]]].
+  destruct Hclass as [tn [Kw [m H]]].
+  destruct H as
+    (Hmpos & HSm & Hge & Htn & Hclk & Hhaltm & Hbefore & Hlower & Hupper).
   destruct (embed_x86_binary_halt_pc_of_head_boundsN tn rows c Kw m
     Htn Hhalt0 Hhaltm Hbefore Hmpos HSm Hlower Hupper Hge)
     as [kx [X Hfields]].
