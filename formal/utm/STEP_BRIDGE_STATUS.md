@@ -2349,6 +2349,12 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX64AlwaysRightClockIff.v` supplies the same
   unconditional source/byte-level clock-window equivalence for the
   canonical always-right source.
+  `MinskyNaN16LiteralX64SourceBounded.v` packages the source-side
+  contract as `lic_source_bounded_halting` and proves both
+  `nan0s_unified_image_x64_source_bounded_halting_to_reference` and the
+  generic equivalence
+  `nan0s_unified_image_x64_source_bounded_halting_iff_of_witness`
+  under the single resource bound `tape_lo + 2*T + 2 <= 2^32`.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.

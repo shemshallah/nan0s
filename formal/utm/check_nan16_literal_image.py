@@ -134,6 +134,7 @@ COQ_X64_SOURCE_CLOCK_FAMILIES = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceCl
 COQ_X64_SOURCE_CLOCK_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockConcrete.v"
 COQ_X64_SOURCE_CLOCK_CONCRETE_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockConcreteIff.v"
 COQ_X64_SOURCE_CLOCK_BASE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockBase.v"
+COQ_X64_SOURCE_BOUNDED = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBounded.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3604,6 +3605,23 @@ def main() -> int:
         "Coq x64 always-right clock-iff declarations",
         "Theorem always_right_source_x64_clock_reference_iff"
         in x64_always_right_clock_iff_text,
+    )
+    try:
+        x64_source_bounded_text = COQ_X64_SOURCE_BOUNDED.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 source-bounded file present", False, str(exc))
+        x64_source_bounded_text = ""
+    checker.check(
+        "Coq x64 source-bounded declarations",
+        all(
+            marker in x64_source_bounded_text
+            for marker in (
+                "Definition lic_source_bounded_halting",
+                "Lemma lic_source_bounded_halting_clock_window",
+                "Theorem nan0s_unified_image_x64_source_bounded_halting_to_reference",
+                "Theorem nan0s_unified_image_x64_source_bounded_halting_iff_of_witness",
+            )
+        ),
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()
