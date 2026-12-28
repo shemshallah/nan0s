@@ -456,6 +456,9 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
   | a64_shift_reg is64 op rd rn rm =>
       a64_set_reg s rd
         (a64_shift_val is64 op (a64_reg s rn) (a64_reg s rm))
+  | a64_shift_imm is64 op rd rn sh =>
+      a64_set_reg s rd
+        (a64_shift_val is64 op (a64_reg s rn) sh)
   | a64_rev16 is64 rd rn =>
       a64_set_reg s rd
         (if is64 then a64_rev16_x_val (a64_reg s rn)
@@ -705,6 +708,14 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_shift_imm_reg :
+  forall s is64 op rd rn sh,
+    a64_reg (a64_exec (a64_shift_imm is64 op rd rn sh) s) rd =
+    a64_shift_val is64 op (a64_reg s rn) sh.
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
 Lemma a64_exec_rev16_reg :
   forall s is64 rd rn,
     a64_reg (a64_exec (a64_rev16 is64 rd rn) s) rd =
@@ -749,6 +760,7 @@ Print Assumptions a64_exec_adds_reg.
 Print Assumptions a64_exec_ubfx_reg.
 Print Assumptions a64_exec_shift_reg.
 Print Assumptions a64_exec_rev16_reg.
+Print Assumptions a64_exec_shift_imm_reg.
 Print Assumptions a64_exec_rev_reg.
 Print Assumptions a64_exec_madd_reg.
 Print Assumptions a64_exec_msub_reg.

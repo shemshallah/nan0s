@@ -3303,7 +3303,7 @@ encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
 `ADD`/`SUB`/`SUBS`, register `ADDS`/`SUBS`/`CMP`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
 register operations (`AND`/`ORR`/`EOR`/`ANDS`), register `ADD`/`SUB`,
 `MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
-shifts (`LSL`/`LSR`/`ASR`), `REV`/`REV16`, multiply-accumulate
+shifts (`LSL`/`LSR`/`ASR`, immediate and register), `REV`/`REV16`, multiply-accumulate
 `MADD`/`MSUB`, unsigned divide `UDIV`, byte/halfword `LDR`/`STR` forms,
 indexed-register `LDR`/`STR` (W, X, and halfword with the scaled index),
 and unconditional/conditional register and relative branches
@@ -3329,8 +3329,9 @@ indexed-register load/store forms, `UBFX`, variable register shifts and
 `REV`/`REV16`, `MADD`/`MSUB`, `UDIV` (including divide-by-zero),
 `SBFX` sign-extension, byte/halfword immediate and halfword indexed
 load/store smoke paths (with corrected W/X scaled-index semantics), and
-`ADDS`/`SUBS`/`CMP` register flag-setting smoke paths.  It does not yet
-have a general
+`ADDS`/`SUBS`/`CMP` register flag-setting smoke paths, and immediate
+`LSL`/`LSR`/`ASR` encode/decode/step smoke paths sharing the UBFM/SBFM
+bitfield encodings with `UBFX`/`SBFX`.  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 

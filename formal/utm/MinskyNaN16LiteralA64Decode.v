@@ -98,22 +98,40 @@ Definition a64_decode_word (w : N) : option A64Instr :=
   else if N.eqb (N.land w 0xFFFFFC00%N) 0xDAC00800%N then
     Some (a64_rev true (a64_dec_rd w) (a64_dec_rn w))
   else if N.eqb (N.land w 0xFFC00000%N) 0x13000000%N then
-    if N.leb (a64_dec_lsb w) (a64_dec_width_minus1 w)
+    if N.eqb (a64_dec_width_minus1 w) 31%N
+    then Some (a64_shift_imm false a64_shift_asr (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_lsb w))
+    else if N.leb (a64_dec_lsb w) (a64_dec_width_minus1 w)
     then Some (a64_sbfx false (a64_dec_rd w) (a64_dec_rn w)
       (a64_dec_lsb w)
       (N.add (N.sub (a64_dec_width_minus1 w) (a64_dec_lsb w)) 1%N))
     else None
   else if N.eqb (N.land w 0xFFC00000%N) 0x93400000%N then
-    if N.leb (a64_dec_lsb w) (a64_dec_width_minus1 w)
+    if N.eqb (a64_dec_width_minus1 w) 63%N
+    then Some (a64_shift_imm true a64_shift_asr (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_lsb w))
+    else if N.leb (a64_dec_lsb w) (a64_dec_width_minus1 w)
     then Some (a64_sbfx true (a64_dec_rd w) (a64_dec_rn w)
       (a64_dec_lsb w)
       (N.add (N.sub (a64_dec_width_minus1 w) (a64_dec_lsb w)) 1%N))
     else None
   else if N.eqb (N.land w 0xFFC00000%N) 0x53000000%N then
-    Some (a64_ubfx false (a64_dec_rd w) (a64_dec_rn w)
+    if N.eqb (a64_dec_width_minus1 w) 31%N
+    then Some (a64_shift_imm false a64_shift_lsr (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_lsb w))
+    else if N.eqb (N.add (a64_dec_width_minus1 w) 1%N) (a64_dec_lsb w)
+    then Some (a64_shift_imm false a64_shift_lsl (a64_dec_rd w)
+      (a64_dec_rn w) (N.sub 32%N (a64_dec_lsb w)))
+    else Some (a64_ubfx false (a64_dec_rd w) (a64_dec_rn w)
       (a64_dec_lsb w) (N.add (a64_dec_width_minus1 w) 1%N))
   else if N.eqb (N.land w 0xFFC00000%N) 0xD3400000%N then
-    Some (a64_ubfx true (a64_dec_rd w) (a64_dec_rn w)
+    if N.eqb (a64_dec_width_minus1 w) 63%N
+    then Some (a64_shift_imm true a64_shift_lsr (a64_dec_rd w)
+      (a64_dec_rn w) (a64_dec_lsb w))
+    else if N.eqb (N.add (a64_dec_width_minus1 w) 1%N) (a64_dec_lsb w)
+    then Some (a64_shift_imm true a64_shift_lsl (a64_dec_rd w)
+      (a64_dec_rn w) (N.sub 64%N (a64_dec_lsb w)))
+    else Some (a64_ubfx true (a64_dec_rd w) (a64_dec_rn w)
       (a64_dec_lsb w) (N.add (a64_dec_width_minus1 w) 1%N))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0x78607800%N then
     Some (a64_ldrh_w_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
@@ -369,6 +387,31 @@ Example a64_decode_ubfx_x_smoke :
   Some (a64_ubfx true 1 1 16%N 32%N).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_lsl_imm_w_smoke :
+  a64_decode_word 0x531D7084%N =
+  Some (a64_shift_imm false a64_shift_lsl 4 4 3%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_lsr_imm_w_smoke :
+  a64_decode_word 0x53017C63%N =
+  Some (a64_shift_imm false a64_shift_lsr 3 3 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_lsr_imm_x_smoke :
+  a64_decode_word 0xD360FC42%N =
+  Some (a64_shift_imm true a64_shift_lsr 2 2 32%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_asr_imm_x_smoke :
+  a64_decode_word 0x9360FC42%N =
+  Some (a64_shift_imm true a64_shift_asr 2 2 32%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_lsl_imm_x_48_smoke :
+  a64_decode_word 0xD3503C51%N =
+  Some (a64_shift_imm true a64_shift_lsl 17 2 48%N).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_adds_w_reg_smoke :
   a64_decode_word 0x2B0E01A2%N =
   Some (a64_adds_reg false false 2 13 14).
@@ -515,6 +558,11 @@ Print Assumptions a64_decode_udiv_w_smoke.
 Print Assumptions a64_decode_sbfx_w_smoke.
 Print Assumptions a64_decode_sbfx_x_smoke.
 Print Assumptions a64_decode_sbfx_lsb_smoke.
+Print Assumptions a64_decode_lsl_imm_w_smoke.
+Print Assumptions a64_decode_lsr_imm_w_smoke.
+Print Assumptions a64_decode_lsr_imm_x_smoke.
+Print Assumptions a64_decode_asr_imm_x_smoke.
+Print Assumptions a64_decode_lsl_imm_x_48_smoke.
 Print Assumptions a64_decode_ldrb_w_smoke.
 Print Assumptions a64_decode_strb_w_smoke.
 Print Assumptions a64_decode_strh_w_smoke.

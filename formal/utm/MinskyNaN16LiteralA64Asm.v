@@ -97,6 +97,7 @@ Inductive A64Instr :=
 | a64_ubfx (is64 : bool) (rd rn : nat) (lsb width : N)
 | a64_sbfx (is64 : bool) (rd rn : nat) (lsb width : N)
 | a64_shift_reg (is64 : bool) (op : A64ShiftOp) (rd rn rm : nat)
+| a64_shift_imm (is64 : bool) (op : A64ShiftOp) (rd rn : nat) (sh : N)
 | a64_rev16 (is64 : bool) (rd rn : nat)
 | a64_rev (is64 : bool) (rd rn : nat)
 | a64_nop
@@ -247,6 +248,32 @@ Definition a64_shift_word
     (is64 : bool) (op : A64ShiftOp) (rd rn rm : nat) : N :=
   a64_reg4_word (a64_shift_base is64 op) rd rn rm.
 
+Definition a64_shift_imm_word
+    (is64 : bool) (op : A64ShiftOp) (rd rn : nat) (sh : N) : N :=
+  let width := if is64 then 64%N else 32%N in
+  let base :=
+    match op with
+    | a64_shift_lsl => if is64 then 0xD3400000%N else 0x53000000%N
+    | a64_shift_lsr => if is64 then 0xD3400000%N else 0x53000000%N
+    | a64_shift_asr => if is64 then 0x93400000%N else 0x13000000%N
+    end in
+  let immr :=
+    match op with
+    | a64_shift_lsl =>
+        N.land (N.sub width sh) (N.sub width 1%N)
+    | _ => N.land sh (N.sub width 1%N)
+    end in
+  let imms :=
+    match op with
+    | a64_shift_lsl => N.sub (N.sub width 1%N) sh
+    | _ => N.sub width 1%N
+    end in
+  N.lor base
+    (N.lor (N.shiftl (N.land immr 0x3F%N) 16)
+      (N.lor (N.shiftl (N.land imms 0x3F%N) 10)
+        (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
+               (N.land (N.of_nat rd) 0x1F%N)))).
+
 Definition a64_rev_word (base : N) (rd rn : nat) : N :=
   N.lor base
     (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
@@ -356,6 +383,8 @@ Definition a64_word (i : A64Instr) : N :=
       a64_sbfx_word is64 rd rn lsb width
   | a64_shift_reg is64 op rd rn rm =>
       a64_shift_word is64 op rd rn rm
+  | a64_shift_imm is64 op rd rn sh =>
+      a64_shift_imm_word is64 op rd rn sh
   | a64_rev16 is64 rd rn =>
       a64_rev_word (if is64 then 0xDAC00400%N else 0x5AC00400%N) rd rn
   | a64_rev is64 rd rn =>
@@ -465,6 +494,9 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
       (N.add lsb width <= (if is64 then 64 else 32))%N
   | a64_shift_reg _is64 _op rd rn rm =>
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_shift_imm is64 _op rd rn sh =>
+      (rd < 31)%nat /\ (rn < 31)%nat /\
+      (sh < (if is64 then 64 else 32))%N
   | a64_rev16 _is64 rd rn => (rd < 31)%nat /\ (rn < 31)%nat
   | a64_rev _is64 rd rn => (rd < 31)%nat /\ (rn < 31)%nat
   | a64_nop => True
@@ -621,6 +653,31 @@ Example a64_encode_sbfx_lsb_smoke :
   [0x62%N; 0x2C%N; 0x04%N; 0x13%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_lsl_imm_w_smoke :
+  a64_encode (a64_shift_imm false a64_shift_lsl 4 4 3%N) =
+  [0x84%N; 0x70%N; 0x1D%N; 0x53%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_lsr_imm_w_smoke :
+  a64_encode (a64_shift_imm false a64_shift_lsr 3 3 1%N) =
+  [0x63%N; 0x7C%N; 0x01%N; 0x53%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_lsr_imm_x_smoke :
+  a64_encode (a64_shift_imm true a64_shift_lsr 2 2 32%N) =
+  [0x42%N; 0xFC%N; 0x60%N; 0xD3%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_asr_imm_x_smoke :
+  a64_encode (a64_shift_imm true a64_shift_asr 2 2 32%N) =
+  [0x42%N; 0xFC%N; 0x60%N; 0x93%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_lsl_imm_x_48_smoke :
+  a64_encode (a64_shift_imm true a64_shift_lsl 17 2 48%N) =
+  [0x51%N; 0x3C%N; 0x50%N; 0xD3%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_adds_w_reg_smoke :
   a64_encode (a64_adds_reg false false 2 13 14) =
   [0xA2%N; 0x01%N; 0x0E%N; 0x2B%N].
@@ -764,7 +821,13 @@ Print Assumptions a64_encode_strb_w_smoke.
 Print Assumptions a64_encode_strh_w_smoke.
 Print Assumptions a64_encode_ldrh_w_idx_smoke.
 Print Assumptions a64_encode_strh_w_idx_smoke.
-Print Assumptions a64_encode_adds_w_reg_smoke.
+Print Assumptions a64_encode_sbfx_lsb_smoke.
+Print Assumptions a64_encode_lsl_imm_w_smoke.
+Print Assumptions a64_encode_lsr_imm_w_smoke.
+Print Assumptions a64_encode_lsr_imm_x_smoke.
+Print Assumptions a64_encode_asr_imm_x_smoke.
+Print Assumptions a64_encode_lsl_imm_x_48_smoke.
+
 Print Assumptions a64_encode_subs_w_reg_smoke.
 Print Assumptions a64_encode_cmp_w_reg_smoke.
 Print Assumptions a64_encode_subs_x_smoke.

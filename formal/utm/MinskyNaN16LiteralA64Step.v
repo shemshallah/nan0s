@@ -591,6 +591,58 @@ Example a64_step_cmp_w_reg_smoke :
   a64_pc (a64_step a64_cmp_w_reg_state) = 4%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
+Definition a64_lsl_imm_w_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode
+        (a64_shift_imm false a64_shift_lsl 4 4 3%N)))
+      4 0x20000001%N 0%N)
+    4 0x20000001%N.
+
+Definition a64_lsr_imm_w_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode
+        (a64_shift_imm false a64_shift_lsr 3 3 1%N)))
+      3 0xFFFFFFFF%N 0%N)
+    3 0xFFFFFFFF%N.
+
+Definition a64_lsr_imm_x_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode
+        (a64_shift_imm true a64_shift_lsr 2 2 32%N)))
+      2 0x1122334455667788%N 0%N)
+    2 0x1122334455667788%N.
+
+Definition a64_asr_imm_x_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode
+        (a64_shift_imm true a64_shift_asr 2 2 32%N)))
+      2 0x8000000011223344%N 0%N)
+    2 0x8000000011223344%N.
+
+Example a64_step_lsl_imm_w_smoke :
+  a64_reg (a64_step a64_lsl_imm_w_state) 4 = 8%N /\
+  a64_pc (a64_step a64_lsl_imm_w_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_lsr_imm_w_smoke :
+  a64_reg (a64_step a64_lsr_imm_w_state) 3 = 0x7FFFFFFF%N /\
+  a64_pc (a64_step a64_lsr_imm_w_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_lsr_imm_x_smoke :
+  a64_reg (a64_step a64_lsr_imm_x_state) 2 = 0x11223344%N /\
+  a64_pc (a64_step a64_lsr_imm_x_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_asr_imm_x_smoke :
+  a64_reg (a64_step a64_asr_imm_x_state) 2 = 0xFFFFFFFF80000000%N /\
+  a64_pc (a64_step a64_asr_imm_x_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -736,3 +788,7 @@ Print Assumptions a64_step_strh_w_idx_smoke.
 Print Assumptions a64_step_adds_w_smoke.
 Print Assumptions a64_step_subs_w_smoke.
 Print Assumptions a64_step_cmp_w_reg_smoke.
+Print Assumptions a64_step_lsl_imm_w_smoke.
+Print Assumptions a64_step_lsr_imm_w_smoke.
+Print Assumptions a64_step_lsr_imm_x_smoke.
+Print Assumptions a64_step_asr_imm_x_smoke.
