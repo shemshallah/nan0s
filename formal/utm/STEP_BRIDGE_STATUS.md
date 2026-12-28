@@ -3232,61 +3232,44 @@ frame; the canonical VM/address halting form is already unconditional.
 
 ## Distance to the unconditional all-source theorem
 
-For a fixed concrete source with a checked byte-level witness, source
-halting and the reference-augmented x86-64 certificate are now proved
-equivalent without side conditions (`p1_x64_reference_halt_iff`,
-`p1f_r1_x64_reference_halt_iff`, `p1l_x64_reference_halt_iff`,
-`p2r_r1_x64_reference_halt_iff`, `p3r_r0_x64_reference_halt_iff`).  The
-generic theorems for arbitrary `rows` and `c0` still expose explicit
-contracts:
+The dynamic checker contracts are discharged for every safe embedded
+run (`x64_embedded_full_check_unconditional`,
+`x64_reference_halted_of_native_head_bounds`), and all the concrete
+source families now have direct clock-window certificates and
+source/byte-level equivalences: `p1`, `p1f` (uniformly in the shifted
+boundary), `p1l`, `p1r`, `p1w`, `p2`, `p2r`, `p2s`, `p3r`, `pwr`,
+`pwl`, and the canonical always-right source.  The small concrete
+instances are covered by `MinskyNaN16LiteralX64SourceClockConcrete.v`,
+`MinskyNaN16LiteralX64SourceClockConcreteIff.v`, and
+`MinskyNaN16LiteralX64SourceClockBase.v`; the parameterized families
+are covered by `MinskyNaN16LiteralX64SourceClockFamily.v` and
+`MinskyNaN16LiteralX64SourceClockFamilies.v`.
 
-- `nan0s_unified_image_x64_binary_halt_iffN` takes the 32-bit
-  physical-window bound `Hbound` and the exact per-run address/output
-  bound predicate `x64_run_extra`.
-- `nan0s_unified_image_x64_reference_halt_iffN` takes `Hbound` and the
-  single combined boolean checker contract `x64_embedded_full_check`.
-- `nan0s_unified_image_x64_reference_halt_iffN_split` expands that
-  contract into its three components:
-  1. the exact extra-bound checker (`x64_run_extra`/PUTC register bound),
-     whose PUTC, register-zero, register-3 store and zero-displacement
-     parts are now discharged; only positive-displacement loads based on
-     register 7 remain (`x64_step_extra_residual`),
-  2. the coupled-hardware LP checker `x64_hwr_lp_ok_check` (target
-     offsets, return-stack top versus link register, admissible flags),
-     whose target-offset and flag-admissibility parts are now discharged
-     structurally, leaving only the symbolic return-stack residual,
-  3. the known-flag shadow checker `x64_ref_lp_shadow_check`
-     (ZF/CF knowledge at conditional jumps and predicated returns),
-     whose shift-count and call-offset parts are now static, leaving
-     only known-flag readiness and return-stack depth below eight.
-  `nan0s_unified_image_x64_reference_window_iffN` and its `_split`
-  version state the same equivalence directly on the explicit
-  `lic_x64_window_halting` source class, with the physical window bound
-  carried there instead of in a separate minimal-run hypothesis;
-  `nan0s_unified_image_x64_reference_residual_iffN` further replaces the
-  three full checker contracts by their dynamic residual predicates.
+The generic source-side theorem is
+`nan0s_unified_image_x64_source_universality_under_budget`:
 
-The concrete fixture and the admitted concrete families discharge all
-of these by computation or explicit symbolic witnesses.  The generic
-residual contractions are now themselves discharged for every safe
-embedded run: `x64_embedded_full_check_unconditional` constructs the
-combined full-checker bit, and
-`nan0s_unified_image_x64_reference_full_iffN` proves the equivalence on
-`lic_x64_window_halting` with no per-run dynamic contract left.
-`MinskyNaN16LiteralX64ReferenceBinary.v` further proves
-`X64ReferenceHaltedRunN` and `X64BinaryHaltRunN` equivalent and lifts
-all existing concrete family binary witnesses to reference-augmented
-certificates without recomputing checkers.  The residual interfaces and
-`_split` variants remain as explicit decomposed interfaces, but their
-residual premises are redundant on the windowed source class.  The
-remaining gap for an unrestricted-tape theorem is only the retained
-32-bit physical restriction: `lic_x64_clock_window_halting` still
-assumes `S m < 2^32` and `tape_lo + tn <= 2^32` (with `Kw < 2^32`
-derived), while the older `lic_x64_window_halting`/`X64Window32` class
-packages the conservative `Kw < 2^32` and `tape_lo + tn <= 2^32`
-bounds.  The canonical VM/address universality theorems are already
-unconditional, and the generic invariant tower that discharged the
-byte-level checker components for every window is complete.
+  exists T, tape_lo + 2*T + 2 <= 2^32 /\
+            lic_source_bounded_halting rows c0 T
+
+implies `left_infinite_eventually_halts rows c0 <->
+X64ClockReferenceHaltedRunN p rows c0`.  The direct halt-step API
+(`nan0s_unified_image_x64_source_halt_step_to_reference`,
+`nan0s_unified_image_x64_source_halt_step_iff`) and the budget
+monotonicity lemmas are in `MinskyNaN16LiteralX64SourceBounded.v`.
+Bounded reflection
+(`X64ClockReferenceHaltedRunN_to_source_halt_bounded`) retains the
+source step bound `k <= Kw`.
+
+Thus the remaining gap to an unrestricted all-source theorem is the
+existence of such a finite physical budget for every halting source.
+For the current 32-bit literal block, the two bounds are genuine:
+`LPReadyN_x64_embedded_loop_init_Sm_iff` proves readiness of the
+embedded loop initializer is equivalent to `S m < 2^32`, while the
+tape/address envelope retains `tape_lo + tn <= 2^32` (and the fixed
+264-cell main-exit layout requirement).  Closing the unrestricted
+statement therefore requires extending the current 32-bit counter and
+addressed-block encoding rather than another residual-side checker
+proof.
 
 ## Fast debug
 
