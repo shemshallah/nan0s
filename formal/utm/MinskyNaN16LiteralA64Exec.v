@@ -92,6 +92,26 @@ Definition a64_rel_target (pc imm26 : N) : N :=
     (N.add (N.add pc (N.shiftl imm26 2))
        (N.sub a64_two64 0x10000000%N)) a64_mask64.
 
+Definition a64_rel_target19 (pc imm19 : N) : N :=
+  if N.ltb imm19 0x40000%N
+  then N.land (N.add pc (N.shiftl imm19 2)) a64_mask64
+  else N.land
+    (N.add (N.add pc (N.shiftl imm19 2))
+       (N.sub a64_two64 0x200000%N)) a64_mask64.
+
+Definition a64_cond_holds (cond : N) (s : A64State) : bool :=
+  match N.to_nat cond with
+  | 0%nat => a64_zf s
+  | 1%nat => negb (a64_zf s)
+  | 2%nat => a64_cf s
+  | 3%nat => negb (a64_cf s)
+  | 8%nat => andb (a64_cf s) (negb (a64_zf s))
+  | 9%nat => orb (negb (a64_cf s)) (a64_zf s)
+  | 14%nat => true
+  | 15%nat => true
+  | _ => false
+  end.
+
 Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
   match i with
   | a64_movz_w rd imm16 hw =>
@@ -141,6 +161,43 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
   | a64_bl imm26 =>
       a64_set_pc (a64_set_reg s 30 (N.add (a64_pc s) 4%N))
         (a64_rel_target (a64_pc s) imm26)
+  | a64_add_x_imm_lsl12 rd rn imm12 =>
+      a64_set_reg s rd
+        (a64_add_x (a64_reg s rn)
+           (N.shiftl (N.land imm12 0xFFF%N) 12))
+  | a64_sub_x_imm_lsl12 rd rn imm12 =>
+      a64_set_reg s rd
+        (a64_sub_x (a64_reg s rn)
+           (N.shiftl (N.land imm12 0xFFF%N) 12))
+  | a64_mov_w_reg rd rm =>
+      a64_set_reg s rd (N.land (a64_reg s rm) a64_mask32)
+  | a64_mov_x_reg rd rm =>
+      a64_set_reg s rd (N.land (a64_reg s rm) a64_mask64)
+  | a64_cbz_w rt imm19 =>
+      a64_set_pc s
+        (if N.eqb (N.land (a64_reg s rt) a64_mask32) 0%N
+         then a64_rel_target19 (a64_pc s) imm19
+         else N.add (a64_pc s) 4%N)
+  | a64_cbnz_w rt imm19 =>
+      a64_set_pc s
+        (if negb (N.eqb (N.land (a64_reg s rt) a64_mask32) 0%N)
+         then a64_rel_target19 (a64_pc s) imm19
+         else N.add (a64_pc s) 4%N)
+  | a64_cbz_x rt imm19 =>
+      a64_set_pc s
+        (if N.eqb (N.land (a64_reg s rt) a64_mask64) 0%N
+         then a64_rel_target19 (a64_pc s) imm19
+         else N.add (a64_pc s) 4%N)
+  | a64_cbnz_x rt imm19 =>
+      a64_set_pc s
+        (if negb (N.eqb (N.land (a64_reg s rt) a64_mask64) 0%N)
+         then a64_rel_target19 (a64_pc s) imm19
+         else N.add (a64_pc s) 4%N)
+  | a64_b_cond cond imm19 =>
+      a64_set_pc s
+        (if a64_cond_holds cond s
+         then a64_rel_target19 (a64_pc s) imm19
+         else N.add (a64_pc s) 4%N)
   | a64_nop => s
   | a64_ret => a64_set_pc s (a64_reg s 30)
   end.

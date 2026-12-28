@@ -59,6 +59,15 @@ Inductive A64Instr :=
 | a64_blr (rn : nat)
 | a64_b (imm26 : N)
 | a64_bl (imm26 : N)
+| a64_add_x_imm_lsl12 (rd rn : nat) (imm12 : N)
+| a64_sub_x_imm_lsl12 (rd rn : nat) (imm12 : N)
+| a64_mov_w_reg (rd rm : nat)
+| a64_mov_x_reg (rd rm : nat)
+| a64_cbz_w (rt : nat) (imm19 : N)
+| a64_cbnz_w (rt : nat) (imm19 : N)
+| a64_cbz_x (rt : nat) (imm19 : N)
+| a64_cbnz_x (rt : nat) (imm19 : N)
+| a64_b_cond (cond : N) (imm19 : N)
 | a64_nop
 | a64_ret.
 
@@ -99,6 +108,21 @@ Definition a64_b_word (imm26 : N) : N :=
 Definition a64_bl_word (imm26 : N) : N :=
   N.lor 0x94000000%N (N.land imm26 0x3FFFFFF%N).
 
+Definition a64_mov_reg_word (base : N) (rd rm : nat) : N :=
+  N.lor base
+    (N.lor (N.shiftl (N.land (N.of_nat rm) 0x1F%N) 16)
+           (N.land (N.of_nat rd) 0x1F%N)).
+
+Definition a64_cbz_word (base : N) (rt : nat) (imm19 : N) : N :=
+  N.lor base
+    (N.lor (N.shiftl (N.land imm19 0x7FFFF%N) 5)
+           (N.land (N.of_nat rt) 0x1F%N)).
+
+Definition a64_b_cond_word (cond imm19 : N) : N :=
+  N.lor 0x54000000%N
+    (N.lor (N.shiftl (N.land imm19 0x7FFFF%N) 5)
+           (N.land cond 0xF%N)).
+
 Definition a64_imm12_word
     (base : N) (rd rn : nat) (imm12 : N) : N :=
   N.lor base
@@ -134,6 +158,17 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_blr rn => a64_blr_word rn
   | a64_b imm26 => a64_b_word imm26
   | a64_bl imm26 => a64_bl_word imm26
+  | a64_add_x_imm_lsl12 rd rn imm12 =>
+      a64_imm12_word 0x91400000%N rd rn imm12
+  | a64_sub_x_imm_lsl12 rd rn imm12 =>
+      a64_imm12_word 0xD1400000%N rd rn imm12
+  | a64_mov_w_reg rd rm => a64_mov_reg_word 0x2A0003E0%N rd rm
+  | a64_mov_x_reg rd rm => a64_mov_reg_word 0xAA0003E0%N rd rm
+  | a64_cbz_w rt imm19 => a64_cbz_word 0x34000000%N rt imm19
+  | a64_cbnz_w rt imm19 => a64_cbz_word 0x35000000%N rt imm19
+  | a64_cbz_x rt imm19 => a64_cbz_word 0xB4000000%N rt imm19
+  | a64_cbnz_x rt imm19 => a64_cbz_word 0xB5000000%N rt imm19
+  | a64_b_cond cond imm19 => a64_b_cond_word cond imm19
   | a64_nop => 0xD503201F%N
   | a64_ret => 0xD65F03C0%N
   end.
@@ -173,6 +208,22 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_blr rn => (rn < 32)%nat
   | a64_b imm26 => (imm26 < 2 ^ 26)%N
   | a64_bl imm26 => (imm26 < 2 ^ 26)%N
+  | a64_add_x_imm_lsl12 rd rn imm12 =>
+      (rd < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
+  | a64_sub_x_imm_lsl12 rd rn imm12 =>
+      (rd < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
+  | a64_mov_w_reg rd rm => (rd < 32)%nat /\ (rm < 32)%nat
+  | a64_mov_x_reg rd rm => (rd < 32)%nat /\ (rm < 32)%nat
+  | a64_cbz_w rt imm19 =>
+      (rt < 32)%nat /\ (imm19 < 2 ^ 19)%N
+  | a64_cbnz_w rt imm19 =>
+      (rt < 32)%nat /\ (imm19 < 2 ^ 19)%N
+  | a64_cbz_x rt imm19 =>
+      (rt < 32)%nat /\ (imm19 < 2 ^ 19)%N
+  | a64_cbnz_x rt imm19 =>
+      (rt < 32)%nat /\ (imm19 < 2 ^ 19)%N
+  | a64_b_cond cond imm19 =>
+      (cond < 16)%N /\ (imm19 < 2 ^ 19)%N
   | a64_nop => True
   | a64_ret => True
   end.
@@ -232,6 +283,21 @@ Example a64_encode_b_smoke :
   [0x00%N; 0x00%N; 0x00%N; 0x14%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_b_cond_smoke :
+  a64_encode (a64_b_cond 1%N 0x7FFFD%N) =
+  [0xA1%N; 0xFF%N; 0xFF%N; 0x54%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_mov_x_reg_smoke :
+  a64_encode (a64_mov_x_reg 2 19) =
+  [0xE2%N; 0x03%N; 0x13%N; 0xAA%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_add_x_lsl12_smoke :
+  a64_encode (a64_add_x_imm_lsl12 1 1 2%N) =
+  [0x21%N; 0x08%N; 0x40%N; 0x91%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_nop_smoke :
   a64_encode a64_nop =
   [0x1F%N; 0x20%N; 0x03%N; 0xD5%N].
@@ -252,3 +318,6 @@ Print Assumptions a64_encode_subs_w_smoke.
 Print Assumptions a64_encode_movz_x_smoke.
 Print Assumptions a64_encode_br_smoke.
 Print Assumptions a64_encode_b_smoke.
+Print Assumptions a64_encode_b_cond_smoke.
+Print Assumptions a64_encode_mov_x_reg_smoke.
+Print Assumptions a64_encode_add_x_lsl12_smoke.

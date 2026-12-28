@@ -30,6 +30,11 @@ Definition a64_is_control (i : A64Instr) : bool :=
   | a64_blr _ => true
   | a64_b _ => true
   | a64_bl _ => true
+  | a64_cbz_w _ _ => true
+  | a64_cbnz_w _ _ => true
+  | a64_cbz_x _ _ => true
+  | a64_cbnz_x _ _ => true
+  | a64_b_cond _ _ => true
   | a64_ret => true
   | _ => false
   end.
