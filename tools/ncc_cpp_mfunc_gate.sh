@@ -49,10 +49,7 @@ if command -v qemu-system-x86_64 >/dev/null 2>&1; then
   sh tools/manifest_build.sh "$T/full.img" >/dev/null 2>&1
   truncate -s 1474560 "$T/floppy.img"
   dd if="$T/full.img" of="$T/floppy.img" conv=notrunc bs=512 count=2880 status=none
-  timeout 120 qemu-system-x86_64 -m 512 \
-    -drive format=raw,if=floppy,file="$T/floppy.img" \
-    -drive format=raw,if=ide,file="$T/full.img" \
-    -boot a -display none -serial file:"$T/x.ser" -no-reboot >/dev/null 2>&1 || true
+  sh tools/ncc_gate_qemu.sh "$T/floppy.img" "$T/full.img" "$T/x.ser" src/tests/ncc_cpp_mfunc.expected || true
   sed 's/^SPEL//' "$T/x.ser" | tr -d '\r' | sed '/^$/d' > "$T/x.got"
   cmp -s "$T/x.got" src/tests/ncc_cpp_mfunc.expected ||
     { echo "ncc_cpp_mfunc: FAIL (native x64)"; cat -v "$T/x.ser" | head -5; exit 1; }

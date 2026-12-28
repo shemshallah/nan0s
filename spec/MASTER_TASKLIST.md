@@ -932,7 +932,22 @@ for llama.cpp, not for tcc2.
 - [x] `tools/gate_targeted.sh`: changed-file -> affected-gate mapping,
       parallel execution, content-hash cache, `--full` battery.
 - [x] Compiler family measured at 239 s cold / 9 s cached (75 gates).
-- [ ] Combined multi-test VM harness to remove per-gate compiler startup.
+- [x] Shared cached ncc test driver and source-injection fast path: standard
+      `src/tests` outer carts are detected by `tools/ncc_gate_tool.py`
+      (`extract-standard` run/compile mode), a cached shared compiler image
+      (`src/tests/ncc_shared_driver.nas` and
+      `ncc_shared_driver_compile.nas`, content-keyed by recursive include
+      closure + assembler image + `nasm0_nan.sh` under `.gate-cache/ncc_driver`)
+      is combined with the test source injected as NaN data words at word
+      96000 / C byte 384000; all positives and negatives in every gate reuse
+      that one driver instead of reassembling raw-NaN16 ncc per cart; labeled,
+      nonstandard and `NAN0S_NASM_CACHE_OFF=1` carts fall back to the normal
+      full assembly path; `tools/ncc_gate_qemu.sh` polls native x86-64 serial
+      output and terminates QEMU on exact expected-transcript match with a
+      stability grace, replacing fixed 120 s waits across all C++ gates;
+      measured `ncc_cpp_mfpfield_gate` 14m17s -> ~19s, 8 C++ gates in parallel
+      ~40s; cold driver build remains one ~2 min assembly per compiler input
+      change and is shared by subsequent gates/tests.
 - [ ] CI matrix and coverage-guided gate selection.
 
 ## P2. System

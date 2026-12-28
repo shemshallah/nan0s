@@ -180,6 +180,8 @@ for f in $FILES; do
       add "$VEC" ;;
     tools/nmk.awk|tools/mkimg.awk|tools/xgold.sh|tools/mkall.sh)
       full=1 ;;
+    tools/ncc_gate_*.sh|tools/ncc_gate_tool.py|tools/nasm0_nan.sh|src/tests/ncc_shared_driver*.nas)
+      add "$COMPILER" ;;
     tools/ncc_m*.sh|tools/ncc_*.sh)
       g=${f#tools/}; g=${g%.sh}; [ -f "tools/$g.sh" ] && add "$g" ;;
     tools/nan_*.sh|tools/xlate_x86.sh)
@@ -212,7 +214,7 @@ trap 'rm -rf "$T"' EXIT INT TERM
 gate_files() {
   case "$1" in
     c_core_test|ncc_*)
-      echo "src/lib/*.nas src/prog/nasm0_tables.nas src/tools/disasm.nas src/tests/ncc_*.nas src/tests/ctests/* aarch64/android/core/*.c aarch64/android/core/*.h aarch64/android/tests/*.c aarch64/android/tools/nan_cli.c aarch64/android/Makefile tools/nmk.awk tools/ncc_*.sh"
+      echo "src/lib/*.nas src/prog/nasm0_tables.nas src/tools/disasm.nas src/tests/ncc_*.nas src/tests/ctests/* aarch64/android/core/*.c aarch64/android/core/*.h aarch64/android/tests/*.c aarch64/android/tools/nan_cli.c aarch64/android/Makefile tools/nmk.awk tools/ncc_*.sh tools/ncc_gate_tool.py tools/nasm0_nan.sh"
       ;;
     tcc_nan16_*)
       echo "third_party/tinycc/nan16-* third_party/tinycc/tcc.h third_party/tinycc/libtcc.c third_party/tinycc/libtcc.h third_party/tinycc/tccelf.c third_party/nan16-libc/src/* third_party/nan16-libc/include/* aarch64/android/tools/nan_cli.c aarch64/android/core/* tools/tcc_nan16_*.sh tools/nan16_embed_tree.py"

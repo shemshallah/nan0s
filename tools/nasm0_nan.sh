@@ -59,6 +59,31 @@ flat() # $1 = source path
   done < "$_f"
 }
 
+# Fast path for standard ncc test carts: reuse one shared, content-keyed
+# compiler driver and inject the test's c_src string at the fixed source word instead
+# of reassembling the full compiler for every source variant.
+if [ -z "$LABELS" ] && [ "${NAN0S_NASM_CACHE_OFF:-0}" != 1 ] && [ "$CMD" = emit ]; then
+  DCACHE=${NCC_GATE_DRIVER_CACHE:-$PWD/.gate-cache/ncc_driver}
+  if WORDS=$(python3 tools/ncc_gate_tool.py fast-assemble "$SRC" "$T/fast.nan" "$DCACHE" 2> "$T/fast.err"); then
+    cat "$T/fast.nan"
+    printf 'words %s\n' "$WORDS" >&2
+    exit 0
+  else
+    fastrc=$?
+    if [ "$fastrc" -eq 3 ] || [ "$fastrc" -eq 5 ]; then
+      if [ "$fastrc" -eq 5 ]; then DMODE=compile; else DMODE=run; fi
+      sh tools/ncc_gate_driver.sh "$DMODE" >/dev/null || fail "shared driver unavailable"
+      WORDS=$(python3 tools/ncc_gate_tool.py fast-assemble "$SRC" "$T/fast.nan" "$DCACHE") || fail "combined image"
+      cat "$T/fast.nan"
+      printf 'words %s\n' "$WORDS" >&2
+      exit 0
+    elif [ "$fastrc" -eq 4 ]; then
+      cat "$T/fast.err" >&2
+      fail "shared driver/source word address conflict"
+    fi
+  fi
+fi
+
 CACHE=${NAN0S_NASM_CACHE:-$PWD/build/nasm0_cache}
 CACHE_ON=1
 [ "${NAN0S_NASM_CACHE_OFF:-0}" = 1 ] && CACHE_ON=0

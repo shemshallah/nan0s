@@ -67,6 +67,49 @@ Measured on the compiler family (75 gates):
 - cold, parallel: **239 s**
 - cached: **9 s**
 
+## Shared ncc driver fast path
+
+Standard C/C++ tests in `src/tests` all have the same outer `.nas` template
+(include `ncc.nas`, call `ncc_compile` and optionally `ncc_run`, then embed
+the C source in a `.str`).  `tools/nasm0_nan.sh` now detects that layout and
+avoids reassembling the entire raw-NaN16 compiler for every test:
+
+- `src/tests/ncc_shared_driver.nas` (run) and
+  `src/tests/ncc_shared_driver_compile.nas` (compile-only) are assembled once
+  and cached under `.gate-cache/ncc_driver/<sha256>.nan`; the key covers the
+  driver source, its recursive `.include` closure, `src/nan/nasm0_text_run.nan`
+  and `tools/nasm0_nan.sh`.
+- `tools/ncc_gate_tool.py` extracts the embedded source, checks the cache and
+  injects the source bytes/NUL as NaN data words at word 96000 (C byte address
+  384000) after the cached driver word stream.  The resulting combined `.nan`
+  is a complete self-contained guest, so both host `nan_cli --img ...` runs
+  and native `mkimg_nan_compat.sh`/QEMU runs work unchanged; every negative
+  test in a gate reuses the same cached compiler instead of rebuilding it.
+- Compile-only test carts (`ncc_compile` + `HALT`, no `ncc_run`) use the
+  compile-only driver automatically.  Nonstandard tests (include/far/custom
+  multi-cart tests), explicit `-v LABELS=...`, and
+  `NAN0S_NASM_CACHE_OFF=1` fall back to the full flatten/assemble path.
+- `tools/ncc_gate_driver.sh [run|compile]` builds/returns the cached driver;
+  `NCC_GATE_DRIVER_FORCE=1` forces a rebuild and `NCC_GATE_DRIVER_CACHE`
+  overrides the cache directory.  Clearing `.gate-cache/ncc_driver` clears
+  just this cache.
+- All C++ gates use `tools/ncc_gate_qemu.sh` for the native x86-64 stage: it
+  boots QEMU, polls the serial file for an exact match with the expected
+  transcript (with a short stability grace), then terminates QEMU instead of
+  always waiting for the 120 s timeout.
+
+On this device a single full compiler assembly is ~2 minutes; after the
+cache driver exists, assembling a standard test cart takes ~0.3 s and host
+execution is ~0.2 s.  Example: `ncc_cpp_mfpfield_gate.sh` dropped from
+14m17s to about 19 s (including native x86-64), and eight C++ gates run in
+parallel in ~40 s.  The cold driver build still costs one full assembly per
+compiler input change, but that cost is shared by every gate and every
+positive/negative test until `ncc.nas` (or an included library/assembler
+input) changes.  If future compiler growth exceeds word 96000, the fast path
+reports an address conflict instead of silently falling back; move the
+source word constants in `ncc_shared_driver*.nas` and
+`tools/ncc_gate_tool.py` together.
+
 ## When the full battery is mandatory
 
 - ABI changes (pointers, `double`, varargs, struct layout)
