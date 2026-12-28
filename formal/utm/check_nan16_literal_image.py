@@ -3621,6 +3621,9 @@ def main() -> int:
                 "Lemma lic_source_bounded_halting_clock_window",
                 "Theorem nan0s_unified_image_x64_source_bounded_halting_to_reference",
                 "Theorem nan0s_unified_image_x64_source_bounded_halting_iff_of_witness",
+                "Lemma lic_source_bounded_halting_of_halt_step",
+                "Theorem nan0s_unified_image_x64_source_halt_step_to_reference",
+                "Theorem nan0s_unified_image_x64_source_halt_step_iff",
             )
         ),
     )

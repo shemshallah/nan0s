@@ -2355,6 +2355,11 @@ frame; the canonical VM/address halting form is already unconditional.
   generic equivalence
   `nan0s_unified_image_x64_source_bounded_halting_iff_of_witness`
   under the single resource bound `tape_lo + 2*T + 2 <= 2^32`.
+  It also provides the direct halt-step API
+  `nan0s_unified_image_x64_source_halt_step_to_reference` and
+  `nan0s_unified_image_x64_source_halt_step_iff`, taking an explicit
+  source halting step `k` and the horizon
+  `Nat.max k (lic_source_forward_clock rows c0 k)`.
   `MinskyNaN16LiteralX64CounterNecessity.v` records why the remaining
   counter bound is unavoidable for the current block semantics:
   `LPReadyN_lp_loop_initN_counter_lt32` and
