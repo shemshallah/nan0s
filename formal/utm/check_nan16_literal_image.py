@@ -123,6 +123,7 @@ COQ_X64_REFERENCE_BINARY = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceBina
 COQ_X64_HEAD_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64HeadWindow.v"
 COQ_X64_BINARY_DIRECT = ROOT / "formal/utm/MinskyNaN16LiteralX64BinaryDirect.v"
 COQ_X64_FAMILY_DIRECT = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyDirect.v"
+COQ_X64_CLOCK_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockWindow.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3391,6 +3392,24 @@ def main() -> int:
                 "Theorem pwl_x64_binary_halt_direct",
                 "Theorem p1f_R_x64_reference_halted_direct",
                 "Theorem p1f_r2_x64_reference_halted_direct",
+            )
+        ),
+    )
+    try:
+        x64_clock_window_text = COQ_X64_CLOCK_WINDOW.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 clock-window universality file present", False, str(exc))
+        x64_clock_window_text = ""
+    checker.check(
+        "Coq x64 clock-window universality declarations",
+        all(
+            marker in x64_clock_window_text
+            for marker in (
+                "Definition lic_x64_clock_window_halting",
+                "Definition X64ClockReferenceHaltedRunN",
+                "Lemma lic_x64_head_window_to_clock_window",
+                "Lemma X64ClockReferenceHaltedRunN_to_source_halt",
+                "Theorem nan0s_unified_image_x64_clock_window_reference_iffN",
             )
         ),
     )

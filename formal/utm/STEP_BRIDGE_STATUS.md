@@ -2271,6 +2271,16 @@ frame; the canonical VM/address halting form is already unconditional.
   reflects it to source halting, and
   `nan0s_unified_image_x64_head_window_reference_iffN` proves the
   reference-augmented equivalence on this broader physical-window class.
+  `MinskyNaN16LiteralX64ClockWindow.v` removes the remaining
+  [m <= Kw] guard by replacing it with the semantic bounded-clock
+  condition [m <= lic_bounded_clock ... Kw ...]:
+  `lic_x64_clock_window_halting` and `X64ClockReferenceHaltedRunN` keep
+  only the physical 32-bit bounds, head-position bounds and the clock
+  horizon; `lic_x64_head_window_to_clock_window` embeds the old class,
+  `X64ClockReferenceHaltedRunN_to_source_halt` reflects it using
+  `lic_lifted_native_halt_to_source`, and
+  `nan0s_unified_image_x64_clock_window_reference_iffN` proves the
+  reference-augmented equivalence on this still broader class.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
