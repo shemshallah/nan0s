@@ -26,6 +26,17 @@ Definition lic_source_bounded_halting
     lic_halted (left_infinite_run k rows c0) = true /\
     (lic_source_forward_clock rows c0 k <= T)%nat.
 
+Lemma lic_source_bounded_halting_mono :
+  forall rows c0 T T',
+    (T <= T')%nat ->
+    lic_source_bounded_halting rows c0 T ->
+    lic_source_bounded_halting rows c0 T'.
+Proof.
+  intros rows c0 T T' Hle [k [Hk [Hhalt Hclk]]].
+  exists k. split; [lia|].
+  split; [exact Hhalt|lia].
+Qed.
+
 Lemma lic_source_bounded_halting_clock_window :
   forall rows c0 T,
     (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
@@ -156,7 +167,31 @@ Proof.
     rows c0 T Hwf Hne Hlen Hok Hhalt0 Hbound Hsrc).
 Qed.
 
+Theorem nan0s_unified_image_x64_source_bounded_halting_iff_of_witness_mono :
+  forall (p : nat) (rows : list WideSourceRow)
+    (c0 : LeftInfiniteConfig) (T T' : nat),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    (T <= T')%nat ->
+    (tape_lo + 2 * T' + 2 <= 2 ^ 32)%nat ->
+    lic_source_bounded_halting rows c0 T ->
+    (left_infinite_eventually_halts rows c0 <->
+     X64ClockReferenceHaltedRunN p rows c0).
+Proof.
+  intros p rows c0 T T' Hwf Hne Hlen Hok Hhalt0 Hle Hbound' Hsrc.
+  assert (Hphys : (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat) by lia.
+  assert (Hsrc' : lic_source_bounded_halting rows c0 T')
+    by (apply (lic_source_bounded_halting_mono rows c0 T T'); assumption).
+  exact (nan0s_unified_image_x64_source_bounded_halting_iff_of_witness p
+    rows c0 T' Hwf Hne Hlen Hok Hhalt0 Hbound' Hsrc').
+Qed.
+
 Print Assumptions lic_source_bounded_halting_clock_window.
+Print Assumptions lic_source_bounded_halting_mono.
+Print Assumptions nan0s_unified_image_x64_source_bounded_halting_iff_of_witness_mono.
 Print Assumptions nan0s_unified_image_x64_source_universality_under_budget.
 Print Assumptions lic_source_bounded_halting_of_halt_step.
 Print Assumptions nan0s_unified_image_x64_source_halt_step_to_reference.
