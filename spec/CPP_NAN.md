@@ -2461,13 +2461,13 @@ order for the rest of the P1 C++17 track.
   missing outer/final/enum qualifiers, `!C0058` private nested class/enum and
   private intermediate qualifiers, `!C005B` ambiguous inherited nested types,
   `!C0017` class-key/union/enum/typedef kind mismatches and `!C0017`
-  out-of-line definition kind mismatch.  Limits: out-of-line nested enum
-  definitions remain unsupported; qualified elaborated specifiers must name
-  an actual class/union/enum tag (typedef aliases are rejected); friend
-  access through nested-class name records keeps the existing friend lookup
-  behavior; scoped enums and enum-name qualification landed in the next
-  enum-name slice, and fixed enum underlying types in the enum-underlying
-  slice.
+  out-of-line definition kind mismatch.  Limits: qualified elaborated
+  specifiers must name an actual class/union/enum tag (typedef aliases are
+  rejected); friend access through nested-class name records keeps the
+  existing friend lookup behavior; scoped enums and enum-name qualification
+  landed in the next enum-name slice, fixed enum underlying types in the
+  enum-underlying slice, and out-of-line nested enum definitions in the
+  out-of-line enum slice.
 
 - **Scoped enumerations and enum-name qualification**
   (`tools/ncc_cpp_enumqual_gate.sh`): `p_enum_spec` parses `enum class` /
@@ -2508,12 +2508,12 @@ order for the rest of the P1 C++17 track.
   expressions, `!C0017` anonymous scoped enums and `!C005B` ambiguous
   inherited scoped enums.  Limits: distinct enum type identity and implicit
   conversion checks remain modeled as `int` (scoped enum values still carry
-  `T_INT`), enum-name qualification through a `typedef`/`using` alias is not
-  propagated, and out-of-line nested enum definitions remain unsupported;
-  fixed enum underlying types and `: type` declarations landed in the next
-  enum-underlying slice.  New scratch `W_ENUM_TAG`/`W_ENUM_SCOPED` live in
-  the kdata window at `0xF0937`/`0xF0938` and tag marker `SY_USED_ESCP` is
-  `0x00100000`.
+  `T_INT`), and enum-name qualification through a `typedef`/`using` alias is
+  not propagated; fixed enum underlying types and `: type` declarations
+  landed in the next enum-underlying slice and out-of-line nested enum
+  definitions in the out-of-line enum slice.  New scratch `W_ENUM_TAG`/
+  `W_ENUM_SCOPED` live in the kdata window at `0xF0937`/`0xF0938` and tag
+  marker `SY_USED_ESCP` is `0x00100000`.
 
 - **Fixed enum underlying types and `: type` declarations**
   (`tools/ncc_cpp_enumunder_gate.sh`): `p_enum_spec` parses an optional
@@ -2542,11 +2542,44 @@ order for the rest of the P1 C++17 track.
   with explicit or implicit default underlying type.  Limits: distinct enum
   type identity and implicit conversion rules remain modeled via the
   underlying integer type/enumerator `int` values (no separate enum type
-  checker), enumerator value range diagnostics are not enforced, out-of-line
-  nested enum definitions and enum-name qualification through typedef/using
-  aliases remain unsupported; new scratch `W_ENUM_RET`/`W_ENUM_UNDER`/
-  `W_ENUM_OLD`/`W_ENUM_HASUNDER` live in the kdata window at
-  `0xF0939`..`0xF093C`.
+  checker), enumerator value range diagnostics are not enforced, and
+  enum-name qualification through typedef/using aliases remains unsupported;
+  out-of-line nested enum definitions landed in the next slice.  New scratch
+  `W_ENUM_RET`/`W_ENUM_UNDER`/`W_ENUM_OLD`/`W_ENUM_HASUNDER` live in the
+  kdata window at `0xF0939`..`0xF093C`.
+
+- **Out-of-line nested enum definitions**
+  (`tools/ncc_cpp_outenum_gate.sh`): `p_enum_spec` routes the scoped
+  `enum class`/`enum struct` path through `pes_chk_qualified`, which resolves
+  a qualified enum name with `pts_qual_alias_try` and distinguishes a type
+  reference from an out-of-line definition when followed by `:`/`{` (or
+  scoped syntax).  `qual_name_def_ahead` and `W_CT_NOACC` suppress namespace
+  access checks only during definition header resolution so private nested
+  enums can be defined out of line while ordinary references still report
+  `!C0058`.  The final alias must carry `SY_USED_CENUM` and its
+  `SY_USED_ESCP` scoped flag must match the `enum` versus `enum class/struct`
+  form (`!C0017` otherwise); unscoped qualified references return the tag's
+  underlying type.  Definitions adopt the tag owner (`SY_NP`) into the
+  `p_enum_spec` owner slot, the tag access (`SY_CLS`) into `W_ACCESS` (saved
+  and restored through `W_ENUM_SAVEACC`), the tag `SY_TYPE` into
+  `W_ENUM_RET`, the tag symbol index+1 into `W_ENUM_TAG` and set
+  `W_ENUM_OLD=1`, then re-enter the normal `: type`/enumerator body path.
+  Underlying-type matching, enumerator owner/access metadata, tag backlinks
+  and scoped markers are therefore shared with in-class enum definitions;
+  default-int forward declarations, two-level class prefixes, private/friend
+  access and class-owned constant lookup work for out-of-line definitions.
+  Positive coverage includes unscoped/scoped/enum-struct, private, friend,
+  two-level, default-int-forward and dependent-initializer out-of-line nested
+  enum definitions, class-owned unscoped and scoped constant lookup,
+  underlying widths/sizes, global arrays, clang++/g++ parity and native
+  x86-64.  Negatives cover `!C0048` missing/inaccessible/wrong-level tags,
+  `!C0017` scopedness and underlying-type mismatches, omitted repeated
+  underlying types, invalid out-of-line underlying types, and `!C0058`
+  private enum types/constants accessed outside.  Limits: distinct enum
+  type identity/implicit conversions remain modeled via the underlying
+  integer type and `int` enumerator values, enumerator range checks and
+  enum-name qualification through typedef/using aliases remain unsupported;
+  new scratch `W_ENUM_SAVEACC` lives in the kdata window at `0xF093D`.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

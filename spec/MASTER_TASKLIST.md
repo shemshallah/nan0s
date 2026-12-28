@@ -3632,12 +3632,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       x86-64; 12 negatives cover !C0048 missing outer/final/enum qualifiers,
       !C0058 private nested class/enum and private intermediate qualifier,
       !C005B ambiguous inherited nested types, !C0017 class-key/union/enum/
-      typedef/out-of-line definition kind mismatches; limits: out-of-line
-      nested enum definitions, typedef aliases in elaborated specifiers,
-      friend access through nested class records and existing using/alias-
-      template/namespace/defer-depth limits; scoped enums and enum-name
-      qualification landed in the next enum-name item and fixed enum
-      underlying types in the enum-underlying item; gated by
+      typedef/out-of-line definition kind mismatches; limits: typedef aliases
+      in elaborated specifiers, friend access through nested class records and
+      existing using/alias-template/namespace/defer-depth limits; scoped enums
+      and enum-name qualification landed in the next enum-name item, fixed
+      enum underlying types in enum-underlying, and out-of-line nested enum
+      definitions in the out-of-line enum item; gated by
       `ncc_cpp_elabtype_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ scoped enumerations and enum-name qualification: p_enum_spec parses
       enum class/enum struct (W_ENUM_SCOPED, tag identifier required); enum
@@ -3667,10 +3667,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       enums, !C001F missing/wrong constant-expression members, !C0017
       anonymous scoped enum and !C005B ambiguous inherited scoped enums;
       limits: distinct enum type identity/implicit conversion checks remain
-      modeled int, qualification through typedef/using alias not propagated,
-      out-of-line nested enum definitions unsupported; fixed enum underlying
-      types landed in the next enum-underlying item; gated by
-      `ncc_cpp_enumqual_gate` (native x86-64 positive + 12 negatives).
+      modeled int, qualification through typedef/using alias not propagated;
+      fixed enum underlying types landed in the next enum-underlying item and
+      out-of-line nested enum definitions in the out-of-line enum item; gated
+      by `ncc_cpp_enumqual_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ fixed enum underlying types and `: type` declarations: p_enum_spec
       parses optional `: type` after enum tags/anonymous enums via p_typespec,
       accepts integral kinds TY_INT/TY_LL/TY_BOOL else !C0017, stores
@@ -3694,10 +3694,34 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       forward/redefinition/local/class-member redeclarations with explicit or
       implicit default underlying; limits: distinct enum type identity/
       implicit conversions still modeled via underlying integer type and int
-      enumerators, enumerator range checks not enforced, out-of-line nested
-      enum definitions and qualification through typedef/using aliases
-      unsupported; gated by `ncc_cpp_enumunder_gate` (native x86-64 positive +
-      12 negatives).
+      enumerators, enumerator range checks not enforced, qualification through
+      typedef/using aliases unsupported; out-of-line nested enum definitions
+      landed in the next item; gated by `ncc_cpp_enumunder_gate` (native
+      x86-64 positive + 12 negatives).
+- [x] C++ out-of-line nested enum definitions: p_enum_spec routes scoped
+      enum class/struct through pes_chk_qualified; qualified enum names
+      resolve via pts_qual_alias_try and distinguish reference vs out-of-line
+      definition by following `:`/`{` (or scoped syntax); qual_name_def_ahead
+      + W_CT_NOACC bypass namespace access checks only during definition
+      header lookup (private nested enums definable, ordinary refs !C0058);
+      alias must carry SY_USED_CENUM and SY_USED_ESCP must match enum vs enum
+      class/struct form (!C0017); unscoped qualified refs return tag underlying
+      type; definitions adopt tag owner SY_NP into owner stack slot, tag
+      SY_CLS into W_ACCESS (saved/restored through W_ENUM_SAVEACC), tag
+      SY_TYPE into W_ENUM_RET, tag index+1 into W_ENUM_TAG and W_ENUM_OLD=1
+      then re-enter normal :type/enumerator body; enumerators created
+      class-owned with owner/access/tag backlink/scoped marker; positive
+      covers unscoped/scoped/enum-struct/private/friend/two-level/default-int-
+      forward/dependent-initializer out-of-line nested enums, class-owned
+      constant lookup, underlying widths/sizes, global arrays, host clang++/
+      g++ parity and native x86-64; 12 negatives cover !C0048 missing/
+      inaccessible/wrong-level tags, !C0017 scopedness/underlying mismatches/
+      omitted repeated underlying/invalid out-of-line underlying types and
+      !C0058 private enum types/constants outside; limits: distinct enum type
+      identity/implicit conversions modeled as underlying integer/int
+      enumerators, range checks and typedef/using enum qualification
+      unsupported; new scratch W_ENUM_SAVEACC at 0xF093D; gated by
+      `ncc_cpp_outenum_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

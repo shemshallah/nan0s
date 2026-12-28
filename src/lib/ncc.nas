@@ -1843,6 +1843,7 @@
 .equ W_ENUM_UNDER   0xF093A  ; parsed fixed underlying type id
 .equ W_ENUM_OLD     0xF093B  ; 1 when enum tag pre-existed this declaration
 .equ W_ENUM_HASUNDER 0xF093C ; 1 when explicit ': type' was parsed
+.equ W_ENUM_SAVEACC 0xF093D  ; saved W_ACCESS across p_enum_spec
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -10737,6 +10738,8 @@ RET
 p_enum_spec:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_ACCESS
+ST r1,r0,#W_ENUM_SAVEACC
 ST r0,r0,#W_ENUM_TAG
 ST r0,r0,#W_ENUM_SCOPED
 ST r0,r0,#W_ENUM_OLD
@@ -10778,13 +10781,14 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pes_scoped_bad
-JMP @pes_tag_start
+JMP @pes_chk_qualified
 pes_scoped_bad:
 MOVI r1,23
 CALL @p_err
 JMP @pes_done
 pes_chk_qualified:
-; qualified elaborated enum type: enum Outer[::...]::E
+; qualified elaborated enum type or out-of-line nested enum definition:
+; enum [class/struct] Outer[::...]::E
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -10798,7 +10802,20 @@ LD r1,r0,#W_TKB+1
 MOVI r2,#P_COLONCOLON
 CMP r1,r2
 JMP[NE] @pes_not_qual
+; out-of-line definitions bypass namespace access checks while resolving
+; their qualified enum header (the enum is its own member context)
+CALL @qual_name_def_ahead
+CMP r1,r0
+JMP[NE] @pes_qual_noacc
+LD r1,r0,#W_ENUM_SCOPED
+CMP r1,r0
+JMP[EQ] @pes_qual_noacc_done
+pes_qual_noacc:
+MOVI r1,1
+ST r1,r0,#W_CT_NOACC
+pes_qual_noacc_done:
 CALL @pts_qual_alias_try
+ST r0,r0,#W_CT_NOACC
 CMP r1,r0
 JMP[NE] @pesq_ok
 MOVI r1,72
@@ -10812,9 +10829,54 @@ LA r3,0x00200000
 BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[EQ] @pesq_bad
+; scopedness of the tag must match the class/struct keyword form
+LD r2,r1,#SY_USED
+LA r3,0x00100000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+MOVI r2,0
+MOVI[NE] r2,1
+LD r3,r0,#W_ENUM_SCOPED
+CMP r2,r3
+JMP[NE] @pesq_bad
+; unscoped qualified reference (`enum Outer::E e`) keeps tag type and returns
+LD r3,r0,#W_ENUM_SCOPED
+CMP r3,r0
+JMP[NE] @pesq_def
+LD r3,r0,#W_TKA
+MOVI r4,#K_PUNCT
+CMP r3,r4
+JMP[NE] @pesq_ref
+LD r3,r0,#W_TKA+1
+MOVI r4,#P_COLON
+CMP r3,r4
+JMP[EQ] @pesq_def
+MOVI r4,#P_LBRACE
+CMP r3,r4
+JMP[EQ] @pesq_def
+pesq_ref:
+LD r1,r0,#W_CTQ_SYM
+CALL @sym_entry
 LD r2,r1,#SY_TYPE
 ST r2,r0,#W_ENUM_RET
 JMP @pes_done
+pesq_def:
+; out-of-line nested enum definition: adopt tag owner/access and tag backlink
+LD r1,r0,#W_CTQ_SYM
+CALL @sym_entry
+LD r2,r1,#SY_NP
+ADDI r3,r14,-1
+ST r2,r3,0
+LD r2,r1,#SY_CLS
+ST r2,r0,#W_ACCESS
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_ENUM_RET
+LD r2,r0,#W_CTQ_SYM
+ADD r2,r2,r13
+ST r2,r0,#W_ENUM_TAG
+MOVI r2,1
+ST r2,r0,#W_ENUM_OLD
+JMP @pes_body
 pesq_bad:
 MOVI r1,23
 CALL @p_err
@@ -11151,6 +11213,8 @@ MOVI r1,#P_RBRACE
 MOVI r2,64
 CALL @p_expect_p
 pes_done:
+LD r1,r0,#W_ENUM_SAVEACC
+ST r1,r0,#W_ACCESS
 ST r0,r0,#W_ENUM_TAG
 ST r0,r0,#W_ENUM_SCOPED
 LD r1,r0,#W_ENUM_RET
