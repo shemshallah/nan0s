@@ -83,6 +83,9 @@ Inductive A64Instr :=
 | a64_logic_reg (is64 : bool) (op : A64LogicOp) (rd rn rm : nat)
 | a64_add_reg (is64 is_sub : bool) (rd rn rm : nat)
 | a64_mul_reg (is64 : bool) (rd rn rm : nat)
+| a64_madd (is64 : bool) (rd rn rm ra : nat)
+| a64_msub (is64 : bool) (rd rn rm ra : nat)
+| a64_udiv (is64 : bool) (rd rn rm : nat)
 | a64_neg_reg (is64 : bool) (rd rm : nat)
 | a64_ubfx (is64 : bool) (rd rn : nat) (lsb width : N)
 | a64_shift_reg (is64 : bool) (op : A64ShiftOp) (rd rn rm : nat)
@@ -223,6 +226,29 @@ Definition a64_rev_word (base : N) (rd rn : nat) : N :=
     (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
            (N.land (N.of_nat rd) 0x1F%N)).
 
+Definition a64_madd_word
+    (is64 : bool) (rd rn rm ra : nat) : N :=
+  let base := if is64 then 0x9B000000%N else 0x1B000000%N in
+  N.lor base
+    (N.lor (N.shiftl (N.land (N.of_nat rm) 0x1F%N) 16)
+       (N.lor (N.shiftl (N.land (N.of_nat ra) 0x1F%N) 10)
+          (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
+                 (N.land (N.of_nat rd) 0x1F%N)))).
+
+Definition a64_msub_word
+    (is64 : bool) (rd rn rm ra : nat) : N :=
+  let base := if is64 then 0x9B008000%N else 0x1B008000%N in
+  N.lor base
+    (N.lor (N.shiftl (N.land (N.of_nat rm) 0x1F%N) 16)
+       (N.lor (N.shiftl (N.land (N.of_nat ra) 0x1F%N) 10)
+          (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
+                 (N.land (N.of_nat rd) 0x1F%N)))).
+
+Definition a64_udiv_word
+    (is64 : bool) (rd rn rm : nat) : N :=
+  let base := if is64 then 0x9AC00800%N else 0x1AC00800%N in
+  a64_reg4_word base rd rn rm.
+
 Definition a64_neg_word (is64 : bool) (rd rm : nat) : N :=
   let base := if is64 then 0xCB000000%N else 0x4B000000%N in
   N.lor base
@@ -286,6 +312,9 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_add_reg is64 is_sub rd rn rm =>
       a64_add_reg_word is64 is_sub rd rn rm
   | a64_mul_reg is64 rd rn rm => a64_mul_word is64 rd rn rm
+  | a64_madd is64 rd rn rm ra => a64_madd_word is64 rd rn rm ra
+  | a64_msub is64 rd rn rm ra => a64_msub_word is64 rd rn rm ra
+  | a64_udiv is64 rd rn rm => a64_udiv_word is64 rd rn rm
   | a64_neg_reg is64 rd rm => a64_neg_word is64 rd rm
   | a64_ubfx is64 rd rn lsb width =>
       a64_ubfx_word is64 rd rn lsb width
@@ -366,6 +395,12 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_add_reg _is64 _is_sub rd rn rm =>
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_mul_reg _is64 rd rn rm =>
+      (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_madd _is64 rd rn rm ra =>
+      (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat /\ (ra < 31)%nat
+  | a64_msub _is64 rd rn rm ra =>
+      (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat /\ (ra < 31)%nat
+  | a64_udiv _is64 rd rn rm =>
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_neg_reg _is64 rd rm =>
       (rd < 31)%nat /\ (rm < 31)%nat
@@ -542,6 +577,26 @@ Example a64_encode_rev_x_smoke :
   [0x21%N; 0x08%N; 0xC0%N; 0xDA%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_madd_w_smoke :
+  a64_encode (a64_madd false 6 4 7 6) =
+  [0x86%N; 0x18%N; 0x07%N; 0x1B%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_msub_w_smoke :
+  a64_encode (a64_msub false 5 5 7 6) =
+  [0xA5%N; 0x98%N; 0x07%N; 0x1B%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_udiv_x_smoke :
+  a64_encode (a64_udiv true 13 13 14) =
+  [0xAD%N; 0x09%N; 0xCE%N; 0x9A%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_udiv_w_smoke :
+  a64_encode (a64_udiv false 3 13 14) =
+  [0xA3%N; 0x09%N; 0xCE%N; 0x1A%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_nop_smoke :
   a64_encode a64_nop =
   [0x1F%N; 0x20%N; 0x03%N; 0xD5%N].
@@ -583,3 +638,7 @@ Print Assumptions a64_encode_asr_reg_smoke.
 Print Assumptions a64_encode_lsl_x_reg_smoke.
 Print Assumptions a64_encode_rev16_w_smoke.
 Print Assumptions a64_encode_rev_x_smoke.
+Print Assumptions a64_encode_madd_w_smoke.
+Print Assumptions a64_encode_msub_w_smoke.
+Print Assumptions a64_encode_udiv_x_smoke.
+Print Assumptions a64_encode_udiv_w_smoke.

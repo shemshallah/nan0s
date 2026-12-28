@@ -203,6 +203,32 @@ Definition a64_rev_x_val (v : N) : N :=
               (N.lor (N.shiftl (a64_byte_at x 1) 48)
                      (N.shiftl (a64_byte_at x 0) 56))))))).
 
+Definition a64_madd_val
+    (is64 : bool) (a b c : N) : N :=
+  let mask := a64_width_mask is64 in
+  let aa := N.land a mask in
+  let bb := N.land b mask in
+  let cc := N.land c mask in
+  N.land (N.add (N.mul aa bb) cc) mask.
+
+Definition a64_msub_val
+    (is64 : bool) (a b c : N) : N :=
+  let mask := a64_width_mask is64 in
+  let aa := N.land a mask in
+  let bb := N.land b mask in
+  let cc := N.land c mask in
+  let prod := N.land (N.mul aa bb) mask in
+  if is64 then a64_sub_x cc prod else a64_sub_w cc prod.
+
+Definition a64_udiv_val
+    (is64 : bool) (a b : N) : N :=
+  let mask := a64_width_mask is64 in
+  let aa := N.land a mask in
+  let bb := N.land b mask in
+  if N.eqb bb 0%N
+  then 0%N
+  else N.land (N.div aa bb) mask.
+
 Definition a64_ubfx_val
     (is64 : bool) (v lsb width : N) : N :=
   let mask := a64_width_mask is64 in
@@ -357,6 +383,15 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let a := N.land (a64_reg s rn) mask in
       let b := N.land (a64_reg s rm) mask in
       a64_set_reg s rd (N.land (N.mul a b) mask)
+  | a64_madd is64 rd rn rm ra =>
+      a64_set_reg s rd
+        (a64_madd_val is64 (a64_reg s rn) (a64_reg s rm) (a64_reg s ra))
+  | a64_msub is64 rd rn rm ra =>
+      a64_set_reg s rd
+        (a64_msub_val is64 (a64_reg s rn) (a64_reg s rm) (a64_reg s ra))
+  | a64_udiv is64 rd rn rm =>
+      a64_set_reg s rd
+        (a64_udiv_val is64 (a64_reg s rn) (a64_reg s rm))
   | a64_neg_reg is64 rd rm =>
       let mask := a64_width_mask is64 in
       let b := N.land (a64_reg s rm) mask in
@@ -504,6 +539,30 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_madd_reg :
+  forall s is64 rd rn rm ra,
+    a64_reg (a64_exec (a64_madd is64 rd rn rm ra) s) rd =
+    a64_madd_val is64 (a64_reg s rn) (a64_reg s rm) (a64_reg s ra).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_msub_reg :
+  forall s is64 rd rn rm ra,
+    a64_reg (a64_exec (a64_msub is64 rd rn rm ra) s) rd =
+    a64_msub_val is64 (a64_reg s rn) (a64_reg s rm) (a64_reg s ra).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_udiv_reg :
+  forall s is64 rd rn rm,
+    a64_reg (a64_exec (a64_udiv is64 rd rn rm) s) rd =
+    a64_udiv_val is64 (a64_reg s rn) (a64_reg s rm).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
 Lemma a64_exec_shift_reg :
   forall s is64 op rd rn rm,
     a64_reg (a64_exec (a64_shift_reg is64 op rd rn rm) s) rd =
@@ -550,3 +609,6 @@ Print Assumptions a64_exec_ubfx_reg.
 Print Assumptions a64_exec_shift_reg.
 Print Assumptions a64_exec_rev16_reg.
 Print Assumptions a64_exec_rev_reg.
+Print Assumptions a64_exec_madd_reg.
+Print Assumptions a64_exec_msub_reg.
+Print Assumptions a64_exec_udiv_reg.

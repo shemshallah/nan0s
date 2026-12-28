@@ -368,6 +368,66 @@ Example a64_step_rev_x_smoke :
   a64_pc (a64_step a64_rev_x_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_madd_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_set_reg
+        (a64_state_with_reg_pc
+          (a64_load_bytes (a64_encode (a64_madd false 6 4 7 6)))
+          4 3%N 0%N)
+        7 5%N)
+      6 10%N)
+    6 10%N.
+
+Definition a64_msub_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_set_reg
+        (a64_state_with_reg_pc
+          (a64_load_bytes (a64_encode (a64_msub false 5 5 7 6)))
+          5 3%N 0%N)
+        7 5%N)
+      6 20%N)
+    5 3%N.
+
+Definition a64_udiv_w_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_udiv false 3 13 14)))
+        13 100%N 0%N)
+      14 7%N)
+    3 0%N.
+
+Definition a64_udiv_by_zero_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_udiv true 5 16 6)))
+        16 1000%N 0%N)
+      6 0%N)
+    5 0%N.
+
+Example a64_step_madd_smoke :
+  a64_reg (a64_step a64_madd_state) 6 = 25%N /\
+  a64_pc (a64_step a64_madd_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_msub_smoke :
+  a64_reg (a64_step a64_msub_state) 5 = 5%N /\
+  a64_pc (a64_step a64_msub_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_udiv_w_smoke :
+  a64_reg (a64_step a64_udiv_w_state) 3 = 14%N /\
+  a64_pc (a64_step a64_udiv_w_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_udiv_by_zero_smoke :
+  a64_reg (a64_step a64_udiv_by_zero_state) 5 = 0%N /\
+  a64_pc (a64_step a64_udiv_by_zero_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -497,3 +557,7 @@ Print Assumptions a64_step_lsr_reg_smoke.
 Print Assumptions a64_step_asr_x_reg_smoke.
 Print Assumptions a64_step_rev16_smoke.
 Print Assumptions a64_step_rev_x_smoke.
+Print Assumptions a64_step_madd_smoke.
+Print Assumptions a64_step_msub_smoke.
+Print Assumptions a64_step_udiv_w_smoke.
+Print Assumptions a64_step_udiv_by_zero_smoke.
