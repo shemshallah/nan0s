@@ -3794,6 +3794,8 @@ def main() -> int:
                 "Example a64_encode_str_w_idx_smoke",
                 "Example a64_encode_ldr_x_idx_smoke",
                 "Example a64_encode_str_x_idx_smoke",
+                "Example a64_encode_ubfx_w_smoke",
+                "Example a64_encode_ubfx_x_smoke",
             )
         ),
     )
@@ -3819,6 +3821,7 @@ def main() -> int:
                 "Definition a64_idx_addr",
                 "Definition a64_width_mask",
                 "Definition a64_logic_eval",
+                "Definition a64_ubfx_val",
                 "Definition a64_cond_holds",
                 "Lemma a64_exec_ldr_w_reg",
                 "Lemma a64_exec_str_w_mem",
@@ -3826,6 +3829,7 @@ def main() -> int:
                 "Lemma a64_exec_str_w_idx_mem",
                 "Lemma a64_exec_ldr_x_idx_reg",
                 "Lemma a64_exec_str_x_idx_mem",
+                "Lemma a64_exec_ubfx_reg",
             )
         ),
     )
@@ -3860,6 +3864,8 @@ def main() -> int:
                 "Example a64_decode_str_w_idx_smoke",
                 "Example a64_decode_ldr_x_idx_smoke",
                 "Example a64_decode_str_x_idx_smoke",
+                "Example a64_decode_ubfx_w_smoke",
+                "Example a64_decode_ubfx_x_smoke",
             )
         ),
     )
@@ -3910,6 +3916,8 @@ def main() -> int:
                 "Example a64_step_str_w_idx_smoke",
                 "Example a64_step_ldr_x_idx_smoke",
                 "Example a64_step_str_x_idx_smoke",
+                "Example a64_step_ubfx_w_smoke",
+                "Example a64_step_ubfx_x_smoke",
                 "Lemma a64_step_nop_of_fetch",
                 "Lemma a64_step_ret_of_fetch",
                 "Lemma a64_step_br_of_fetch",
