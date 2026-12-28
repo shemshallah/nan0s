@@ -2241,6 +2241,17 @@ frame; the canonical VM/address halting form is already unconditional.
   from a safe halted embedded run, and
   `nan0s_unified_image_x64_reference_full_iffN` states the
   windowed source equivalence with no per-run checker contract.
+  `MinskyNaN16LiteralX64ReferenceBinary.v` proves that every
+  `X64BinaryHaltRunN` witness automatically yields a
+  `X64ReferenceHaltedRunN` witness
+  (`X64ReferenceHaltedRunN_of_binary_halt`,
+  `X64ReferenceHaltedRunN_iff_binary_halt`), derives the unconditional
+  binary-halting window equivalence
+  `nan0s_unified_image_x64_binary_halt_full_iffN`, and lifts all 29
+  existing concrete family binary witnesses (`refbin_p1` through
+  `refbin_p3r`, including `refbin_p1f_r2`, `refbin_p1f_r3`,
+  `refbin_p1r_r2/r3`, `refbin_p1w_r0/r1/r2`, and the pwl/pwr width
+  instances) to reference-augmented certificates.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
@@ -3004,6 +3015,12 @@ frame; the canonical VM/address halting form is already unconditional.
   `x64_embedded_full_check_of_residuals` and proves
   `x64_embedded_full_check_unconditional` and
   `nan0s_unified_image_x64_reference_full_iffN`.
+  `MinskyNaN16LiteralX64ReferenceBinary.v` proves
+  `X64ReferenceHaltedRunN_of_binary_halt` and
+  `X64ReferenceHaltedRunN_iff_binary_halt`, derives
+  `nan0s_unified_image_x64_binary_halt_full_iffN`, and packages the
+  reference certificates for all existing concrete binary family
+  witnesses as `refbin_p1` ... `refbin_p3r`.
   External reference-ISA validation is provided by
   `formal/utm/check_x64_ref_isa_external.py`, which implements an
   independent Python byte-level x86-64 emulator for the used subset and
@@ -3129,15 +3146,18 @@ embedded run: `x64_embedded_full_check_unconditional` constructs the
 combined full-checker bit, and
 `nan0s_unified_image_x64_reference_full_iffN` proves the equivalence on
 `lic_x64_window_halting` with no per-run dynamic contract left.
-`nan0s_unified_image_x64_reference_residual_iffN` and its `_split`
-variants remain as explicit decomposed interfaces, but their residual
-premises are redundant on the windowed source class.  The remaining
-gap for an unrestricted-tape theorem is only the retained 32-bit
-address-space/window restriction (`Kw < 2^32` and `tape_lo + tn <= 2^32`
-packaged as `lic_x64_window_halting`/`X64Window32`); the canonical
-VM/address universality theorems are already unconditional, and the
-generic invariant tower that discharged the byte-level checker
-components for every window is complete.
+`MinskyNaN16LiteralX64ReferenceBinary.v` further proves
+`X64ReferenceHaltedRunN` and `X64BinaryHaltRunN` equivalent and lifts
+all existing concrete family binary witnesses to reference-augmented
+certificates without recomputing checkers.  The residual interfaces and
+`_split` variants remain as explicit decomposed interfaces, but their
+residual premises are redundant on the windowed source class.  The
+remaining gap for an unrestricted-tape theorem is only the retained
+32-bit address-space/window restriction (`Kw < 2^32` and
+`tape_lo + tn <= 2^32` packaged as `lic_x64_window_halting`/
+`X64Window32`); the canonical VM/address universality theorems are
+already unconditional, and the generic invariant tower that discharged
+the byte-level checker components for every window is complete.
 
 ## Fast debug
 

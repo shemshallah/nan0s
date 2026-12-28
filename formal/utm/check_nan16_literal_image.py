@@ -119,6 +119,7 @@ COQ_X64_CONTROL_STEP = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlStep.v"
 COQ_X64_CONTROL_RUN = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlRun.v"
 COQ_X64_ADDRESS_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64AddressResidual.v"
 COQ_X64_UNCONDITIONAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Unconditional.v"
+COQ_X64_REFERENCE_BINARY = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceBinary.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3321,6 +3322,23 @@ def main() -> int:
             in x64_unconditional_text
         and "Theorem nan0s_unified_image_x64_reference_full_iffN"
             in x64_unconditional_text,
+    )
+    try:
+        x64_reference_binary_text = COQ_X64_REFERENCE_BINARY.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 binary-to-reference lift file present", False, str(exc))
+        x64_reference_binary_text = ""
+    checker.check(
+        "Coq x64 binary-to-reference lift declarations",
+        all(
+            marker in x64_reference_binary_text
+            for marker in (
+                "Theorem X64ReferenceHaltedRunN_of_binary_halt",
+                "Theorem X64ReferenceHaltedRunN_iff_binary_halt",
+                "Theorem nan0s_unified_image_x64_binary_halt_full_iffN",
+                "Definition refbin_p1f_r2",
+            )
+        ),
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()
