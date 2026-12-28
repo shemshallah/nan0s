@@ -1338,7 +1338,10 @@ order for the rest of the P1 C++17 track.
   copy strides, while reference arguments remain two-word pointer pairs.
   New scratch words `W_CR_NEED`, `W_CR_I`, `W_CR_PTY` and `W_CR_PARS` use
   `0xF0ADB-0xF0ADE`; `NCC_CTORSNAP` is at 2150000, `NCC_CTA_FLAGS` at
-  2083760 and `NCC_CTA_SYM` at 2083776.  Positive coverage includes
+  2083792 (moved off the free-call `NCC_PTRERR` array at 2083760, which had
+  interpreted the bit-1 brace flag as deferred error code 2 when a brace
+  constructor call appeared inside a free-call argument) and `NCC_CTA_SYM`
+  at 2083776.  Positive coverage includes
   scalar/double/long long/float conversions, multi-argument and two-word
   parameters, brace and functional calls, class-valued converting
   constructors and conversion operators, multiple-inheritance derived-to-base

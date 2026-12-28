@@ -1913,7 +1913,7 @@
 .equ NCC_CVFLAGS    2083720  ; 16 nested free-call conversion-ambiguity flags
 .equ NCC_REFERR     2083740  ; 16 nested free-call tentative ref-binding flags
 .equ NCC_PTRERR     2083760  ; 16 nested free-call tentative const-conversion flags
-.equ NCC_CTA_FLAGS  2083760  ; 16 nested constructor-call reparse/brace flags
+.equ NCC_CTA_FLAGS  2083792  ; 16 nested constructor-call reparse/brace flags (not NCC_PTRERR)
 .equ NCC_CTA_SYM    2083776  ; 16 nested selected constructor symbols
 .equ NCC_METHTOK    2070000  ; 16 nested method mangled tokens x 128 words
 .equ NCC_MARGS      2073000  ; 16 nested method arg-type arrays x 32 words

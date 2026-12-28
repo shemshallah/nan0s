@@ -2781,7 +2781,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       reparse: `p_ctor_args_emit` snapshots parser/IR/frame/temp state per
       nesting depth in `NCC_CTORSNAP` (16 x 160 words; W_IRPC, W_LOCALB,
       W_GLOBP, W_TMPN, W_XT_N, W_TG_N, W_GUARD_N, W_CLEAN_N, W_STRP) with
-      per-depth `NCC_CTA_FLAGS` (bit 0 reparse, bit 1 brace) and
+      per-depth `NCC_CTA_FLAGS` (bit 0 reparse, bit 1 brace; moved to
+      2083792 so it no longer aliases free-call `NCC_PTRERR`) and
       `NCC_CTA_SYM`; after first-pass parse/selection, scan selected
       constructor params skipping references and comparing masked recorded
       arg types (0x1FFFFFFF), restore snapshot/frame/IR/temp counters and
