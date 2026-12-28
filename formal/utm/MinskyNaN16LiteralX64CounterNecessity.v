@@ -13,7 +13,8 @@ Import ListNotations.
 From NaNLM Require Import MinskyNaN16LiteralMachine
   MinskyNaN16LiteralDecode MinskyNaN16LiteralMemory
   MinskyNaN16LiteralExecN MinskyNaN16LiteralLoopInitN
-  MinskyNaN16LiteralX86Invariants MinskyNaN16LiteralX64BinaryHalt
+  MinskyNaN16LiteralX86Invariants MinskyNaN16LiteralX86Concrete
+  MinskyNaN16LiteralX64BinaryHalt
   MinskyAddressRefinement MinskyNaN16Universality.
 
 Open Scope nat_scope.
@@ -46,5 +47,27 @@ Proof.
     (embed_config (lic_native_init rows c Kw) 0) Kw (S m) Kw Hready).
 Qed.
 
+Theorem LPReadyN_lp_loop_initN_counter_iff :
+  forall tn c K n head,
+    LPReadyN tn (lp_loop_initN tn c K n head) <-> (n < 2 ^ 32)%nat.
+Proof.
+  intros tn c K n head. split.
+  - apply LPReadyN_lp_loop_initN_counter_lt32.
+  - apply LPReadyN_lp_loop_initN.
+Qed.
+
+Theorem LPReadyN_x64_embedded_loop_init_Sm_iff :
+  forall tn rows c Kw m,
+    LPReadyN tn (x64_embedded_loop_init tn rows c Kw m) <->
+    (S m < 2 ^ 32)%nat.
+Proof.
+  intros tn rows c Kw m.
+  unfold x64_embedded_loop_init. split.
+  - apply LPReadyN_x64_embedded_loop_init_Sm_lt32.
+  - intro H. apply LPReadyN_lp_loop_initN. exact H.
+Qed.
+
 Print Assumptions LPReadyN_lp_loop_initN_counter_lt32.
+Print Assumptions LPReadyN_lp_loop_initN_counter_iff.
+Print Assumptions LPReadyN_x64_embedded_loop_init_Sm_iff.
 Print Assumptions LPReadyN_x64_embedded_loop_init_Sm_lt32.
