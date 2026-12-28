@@ -90,7 +90,8 @@ Proof.
     destruct (c_halted (run i cfg)) eqn:E; [|reflexivity].
     exfalso. exact (Hm0min i Hi E). }
   assert (Hm0Kw : (m0 <= Kw)%nat) by lia.
-  assert (HSm0 : S m0 < 2 ^ 32) by lia.
+  assert (HSm0 : S m0 < 2 ^ 32).
+  { apply x64_lt32_of_lt20. lia. }
   assert (HclkK : (Kw <= lic_bounded_clock (lic_lift_rows always_right_rows)
       Kw (lic_head c0 - Z.of_nat Kw - 2) (lic_lift_cfg c0))%nat).
   { subst Kw c0.
