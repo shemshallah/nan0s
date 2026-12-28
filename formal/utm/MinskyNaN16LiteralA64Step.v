@@ -244,7 +244,7 @@ Definition a64_ldr_x_idx_state : A64State :=
         (a64_load_bytes (a64_encode (a64_ldr_x_idx 1 19 3)))
         19 0x3000%N 0%N)
       3 3%N)
-    0x300C%N 0x1122334455667788%N.
+    0x3018%N 0x1122334455667788%N.
 
 Definition a64_str_x_idx_state : A64State :=
   a64_set_reg
@@ -271,7 +271,7 @@ Example a64_step_ldr_x_idx_smoke :
 Proof. vm_compute. split; reflexivity. Qed.
 
 Example a64_step_str_x_idx_smoke :
-  a64_mem (a64_step a64_str_x_idx_state) 0x3008%N = 0xFEDCBA9876543210%N /\
+  a64_mem (a64_step a64_str_x_idx_state) 0x3010%N = 0xFEDCBA9876543210%N /\
   a64_pc (a64_step a64_str_x_idx_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
@@ -464,6 +464,82 @@ Example a64_step_sbfx_lsb_smoke :
   a64_pc (a64_step a64_sbfx_lsb_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_ldrb_w_state : A64State :=
+  a64_set_mem
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_ldrb_w 3 4 5%N)))
+      4 0x1000%N 0%N)
+    0x1005%N 0xAB%N.
+
+Definition a64_strb_w_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_strb_w 3 4 5%N)))
+      4 0x2000%N 0%N)
+    3 0x1234%N.
+
+Definition a64_ldrh_w_state : A64State :=
+  a64_set_mem
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_ldrh_w 2 4 3%N)))
+      4 0x3000%N 0%N)
+    0x3006%N 0xBEEF%N.
+
+Definition a64_strh_w_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_strh_w 14 24 3%N)))
+      24 0x6000%N 0%N)
+    14 0x12345678%N.
+
+Definition a64_ldrh_w_idx_state : A64State :=
+  a64_set_mem
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_ldrh_w_idx 2 27 13)))
+        27 0x5000%N 0%N)
+      13 7%N)
+    0x500E%N 0xCAFE%N.
+
+Definition a64_strh_w_idx_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_strh_w_idx 14 27 13)))
+        27 0x4000%N 0%N)
+      13 5%N)
+    14 0x12345678%N.
+
+Example a64_step_ldrb_w_smoke :
+  a64_reg (a64_step a64_ldrb_w_state) 3 = 0xAB%N /\
+  a64_pc (a64_step a64_ldrb_w_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_strb_w_smoke :
+  a64_mem (a64_step a64_strb_w_state) 0x2005%N = 0x34%N /\
+  a64_pc (a64_step a64_strb_w_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_ldrh_w_smoke :
+  a64_reg (a64_step a64_ldrh_w_state) 2 = 0xBEEF%N /\
+  a64_pc (a64_step a64_ldrh_w_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_strh_w_smoke :
+  a64_mem (a64_step a64_strh_w_state) 0x6006%N = 0x5678%N /\
+  a64_pc (a64_step a64_strh_w_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_ldrh_w_idx_smoke :
+  a64_reg (a64_step a64_ldrh_w_idx_state) 2 = 0xCAFE%N /\
+  a64_pc (a64_step a64_ldrh_w_idx_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_strh_w_idx_smoke :
+  a64_mem (a64_step a64_strh_w_idx_state) 0x400A%N = 0x5678%N /\
+  a64_pc (a64_step a64_strh_w_idx_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -600,3 +676,9 @@ Print Assumptions a64_step_udiv_by_zero_smoke.
 Print Assumptions a64_step_sbfx_w_smoke.
 Print Assumptions a64_step_sbfx_x_smoke.
 Print Assumptions a64_step_sbfx_lsb_smoke.
+Print Assumptions a64_step_ldrb_w_smoke.
+Print Assumptions a64_step_strb_w_smoke.
+Print Assumptions a64_step_ldrh_w_smoke.
+Print Assumptions a64_step_strh_w_smoke.
+Print Assumptions a64_step_ldrh_w_idx_smoke.
+Print Assumptions a64_step_strh_w_idx_smoke.
