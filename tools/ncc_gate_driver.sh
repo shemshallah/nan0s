@@ -5,15 +5,11 @@
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-MODE=${1:-run}
-case "$MODE" in
-  run) DRIVER_SRC=src/tests/ncc_shared_driver.nas ;;
-  compile) DRIVER_SRC=src/tests/ncc_shared_driver_compile.nas ;;
-  *) echo "usage: ncc_gate_driver.sh [run|compile]" >&2; exit 2 ;;
-esac
+[ $# -eq 0 ] || { echo "usage: ncc_gate_driver.sh" >&2; exit 2; }
+DRIVER_SRC=src/tests/ncc_shared_driver.nas
 CACHE=${NCC_GATE_DRIVER_CACHE:-$ROOT/.gate-cache/ncc_driver}
 mkdir -p "$CACHE"
-KEY=$(python3 tools/ncc_gate_tool.py driver-key "$MODE")
+KEY=$(python3 tools/ncc_gate_tool.py driver-key)
 OUT="$CACHE/$KEY.nan"
 if [ "${NCC_GATE_DRIVER_FORCE:-0}" != 1 ] && [ -s "$OUT" ]; then
   printf '%s\n' "$OUT"

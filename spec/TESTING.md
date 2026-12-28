@@ -74,22 +74,23 @@ Standard C/C++ tests in `src/tests` all have the same outer `.nas` template
 the C source in a `.str`).  `tools/nasm0_nan.sh` now detects that layout and
 avoids reassembling the entire raw-NaN16 compiler for every test:
 
-- `src/tests/ncc_shared_driver.nas` (run) and
-  `src/tests/ncc_shared_driver_compile.nas` (compile-only) are assembled once
-  and cached under `.gate-cache/ncc_driver/<sha256>.nan`; the key covers the
-  driver source, its recursive `.include` closure, `src/nan/nasm0_text_run.nan`
-  and `tools/nasm0_nan.sh`.
+- `src/tests/ncc_shared_driver.nas` is assembled once and cached under
+  `.gate-cache/ncc_driver/<sha256>.nan`; the key covers the driver source, its
+  recursive `.include` closure, `src/nan/nasm0_text_run.nan` and
+  `tools/nasm0_nan.sh`.  One driver serves both run and compile-only tests.
 - `tools/ncc_gate_tool.py` extracts the embedded source, checks the cache and
-  injects the source bytes/NUL as NaN data words at word 96000 (C byte address
-  384000) after the cached driver word stream.  The resulting combined `.nan`
-  is a complete self-contained guest, so both host `nan_cli --img ...` runs
-  and native `mkimg_nan_compat.sh`/QEMU runs work unchanged; every negative
-  test in a gate reuses the same cached compiler instead of rebuilding it.
-- Compile-only test carts (`ncc_compile` + `HALT`, no `ncc_run`) use the
-  compile-only driver automatically.  Nonstandard tests (include/far/custom
-  multi-cart tests), explicit `-v LABELS=...`, and
-  `NAN0S_NASM_CACHE_OFF=1` fall back to the full flatten/assemble path.
-- `tools/ncc_gate_driver.sh [run|compile]` builds/returns the cached driver;
+  injects a mode word at word 95999 (`0` compile+run, `1` compile-only) and the
+  source bytes/NUL as NaN data words at word 96000 (C byte address 384000)
+  after the cached driver word stream.  The driver branches past `ncc_run` on
+  mode 1, so compile-only carts (`ncc_compile` + `HALT`, no `ncc_run`) never
+  execute `main`.  The resulting combined `.nan` is a complete self-contained
+  guest, so both host `nan_cli --img ...` runs and native
+  `mkimg_nan_compat.sh`/QEMU runs work unchanged; every negative test in a
+  gate reuses the same cached compiler instead of rebuilding it.
+- Nonstandard tests (include/far/custom multi-cart tests), explicit
+  `-v LABELS=...`, and `NAN0S_NASM_CACHE_OFF=1` fall back to the full
+  flatten/assemble path.
+- `tools/ncc_gate_driver.sh` builds/returns the cached driver;
   `NCC_GATE_DRIVER_FORCE=1` forces a rebuild and `NCC_GATE_DRIVER_CACHE`
   overrides the cache directory.  Clearing `.gate-cache/ncc_driver` clears
   just this cache.
@@ -107,7 +108,7 @@ compiler input change, but that cost is shared by every gate and every
 positive/negative test until `ncc.nas` (or an included library/assembler
 input) changes.  If future compiler growth exceeds word 96000, the fast path
 reports an address conflict instead of silently falling back; move the
-source word constants in `ncc_shared_driver*.nas` and
+source/mode word constants in `ncc_shared_driver.nas` and
 `tools/ncc_gate_tool.py` together.
 
 ## When the full battery is mandatory

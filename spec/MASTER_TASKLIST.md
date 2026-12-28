@@ -935,12 +935,13 @@ for llama.cpp, not for tcc2.
 - [x] Shared cached ncc test driver and source-injection fast path: standard
       `src/tests` outer carts are detected by `tools/ncc_gate_tool.py`
       (`extract-standard` run/compile mode), a cached shared compiler image
-      (`src/tests/ncc_shared_driver.nas` and
-      `ncc_shared_driver_compile.nas`, content-keyed by recursive include
+      (`src/tests/ncc_shared_driver.nas`, content-keyed by recursive include
       closure + assembler image + `nasm0_nan.sh` under `.gate-cache/ncc_driver`)
-      is combined with the test source injected as NaN data words at word
-      96000 / C byte 384000; all positives and negatives in every gate reuse
-      that one driver instead of reassembling raw-NaN16 ncc per cart; labeled,
+      is combined with a mode word at word 95999 (0 run / 1 compile-only) and
+      the test source injected as NaN data words at word 96000 / C byte
+      384000 (one driver serves both run and compile-only tests); all
+      positives and negatives in every gate reuse that one driver instead of
+      reassembling raw-NaN16 ncc per cart; labeled,
       nonstandard and `NAN0S_NASM_CACHE_OFF=1` carts fall back to the normal
       full assembly path; `tools/ncc_gate_qemu.sh` polls native x86-64 serial
       output and terminates QEMU on exact expected-transcript match with a

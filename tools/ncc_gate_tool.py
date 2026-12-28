@@ -4,10 +4,11 @@
 Subcommands:
   extract-standard TEST.nas OUT.c   exit 0 and write source+NUL when TEST.nas
                                     has the standard ncc test outer layout
-  driver-key [run|compile]          SHA-256 of the selected shared driver closure
-  combine DRIVER.nan SRC.c OUT.nan  inject SRC bytes into a copy of DRIVER words
-                                    at word 96000 (C byte address 384000),
-                                    print combined word count
+  driver-key                        SHA-256 of the shared driver include closure
+  combine DRIVER.nan SRC.c OUT.nan [run|compile]
+                                    inject SRC bytes into a copy of DRIVER words
+                                    at word 96000 (C byte address 384000) with
+                                    mode word at word 95999; print word count
   fast-assemble TEST.nas OUT.nan CACHE_DIR
                                     extract source, compute driver key and
                                     combine cached driver in one process;
@@ -20,7 +21,6 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DRIVER_NAS = ROOT / "src/tests/ncc_shared_driver.nas"
-DRIVER_COMPILE_NAS = ROOT / "src/tests/ncc_shared_driver_compile.nas"
 SOURCE_WORD = 96000
 SOURCE_BYTE = SOURCE_WORD * 4
 DATA_ZERO_WORD = "7FF8_00000000_F87F"
@@ -137,9 +137,8 @@ def cmd_extract_standard(test: str, out: str) -> int:
     return 0
 
 
-def driver_key(mode: str = "run") -> str:
-    driver = DRIVER_COMPILE_NAS if mode == "compile" else DRIVER_NAS
-    files = include_closure(driver)
+def driver_key() -> str:
+    files = include_closure(DRIVER_NAS)
     for extra in (ROOT / "src/nan/nasm0_text_run.nan", ROOT / "tools/nasm0_nan.sh"):
         if extra.is_file():
             files[extra.resolve()] = extra.read_bytes()
@@ -154,12 +153,12 @@ def driver_key(mode: str = "run") -> str:
     return h.hexdigest()
 
 
-def cmd_driver_key(mode: str = "run") -> int:
-    print(driver_key(mode))
+def cmd_driver_key() -> int:
+    print(driver_key())
     return 0
 
 
-def combine_bytes(driver: pathlib.Path, data: bytes, out: str) -> int:
+def combine_bytes(driver: pathlib.Path, data: bytes, out: str, mode: str = "run") -> int:
     driver_words = []
     with open(driver, "r", encoding="utf-8") as f:
         for line in f:
@@ -167,15 +166,17 @@ def combine_bytes(driver: pathlib.Path, data: bytes, out: str) -> int:
             if not t or t.startswith(";"):
                 continue
             driver_words.append(t)
-    if len(driver_words) > SOURCE_WORD:
+    if len(driver_words) >= SOURCE_WORD:
         print(
-            f"shared driver is {len(driver_words)} words; source word address "
+            f"shared driver is {len(driver_words)} words; source/mode word address "
             f"{SOURCE_WORD} must move above it (update ncc_shared_driver.nas, "
             f"ncc_gate_tool.py and rebuild)",
             file=sys.stderr,
         )
         return -1
-    words = driver_words + [DATA_ZERO_WORD] * (SOURCE_WORD - len(driver_words))
+    words = driver_words + [DATA_ZERO_WORD] * (SOURCE_WORD - 1 - len(driver_words))
+    mode_word = 0 if mode == "run" else 1
+    words.append(f"7FF8_{mode_word:08X}_F87F")
     for i in range(0, len(data), 4):
         chunk = data[i:i + 4].ljust(4, b"\0")
         payload = int.from_bytes(chunk, "little")
@@ -188,8 +189,8 @@ def combine_bytes(driver: pathlib.Path, data: bytes, out: str) -> int:
     return total
 
 
-def cmd_combine(driver: str, src: str, out: str) -> int:
-    total = combine_bytes(pathlib.Path(driver), pathlib.Path(src).read_bytes(), out)
+def cmd_combine(driver: str, src: str, out: str, mode: str = "run") -> int:
+    total = combine_bytes(pathlib.Path(driver), pathlib.Path(src).read_bytes(), out, mode)
     if total < 0:
         return 1
     print(total)
@@ -201,10 +202,10 @@ def cmd_fast_assemble(test: str, out: str, cache_dir: str) -> int:
     if got is None:
         return 1
     src, mode = got
-    driver = pathlib.Path(cache_dir) / (driver_key(mode) + ".nan")
+    driver = pathlib.Path(cache_dir) / (driver_key() + ".nan")
     if not driver.is_file() or driver.stat().st_size == 0:
-        return 3 if mode == "run" else 5
-    total = combine_bytes(driver, src + b"\0", out)
+        return 3
+    total = combine_bytes(driver, src + b"\0", out, mode)
     if total < 0:
         return 4
     print(total)
@@ -218,10 +219,10 @@ def main(argv):
     cmd = argv[1]
     if cmd == "extract-standard" and len(argv) == 4:
         return cmd_extract_standard(argv[2], argv[3])
-    if cmd == "driver-key" and len(argv) in (2, 3):
-        return cmd_driver_key(argv[2] if len(argv) == 3 else "run")
-    if cmd == "combine" and len(argv) == 5:
-        return cmd_combine(argv[2], argv[3], argv[4])
+    if cmd == "driver-key" and len(argv) == 2:
+        return cmd_driver_key()
+    if cmd == "combine" and len(argv) in (5, 6):
+        return cmd_combine(argv[2], argv[3], argv[4], argv[5] if len(argv) == 6 else "run")
     if cmd == "fast-assemble" and len(argv) == 5:
         return cmd_fast_assemble(argv[2], argv[3], argv[4])
     print(__doc__, file=sys.stderr)

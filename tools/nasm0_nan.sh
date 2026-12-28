@@ -70,9 +70,8 @@ if [ -z "$LABELS" ] && [ "${NAN0S_NASM_CACHE_OFF:-0}" != 1 ] && [ "$CMD" = emit 
     exit 0
   else
     fastrc=$?
-    if [ "$fastrc" -eq 3 ] || [ "$fastrc" -eq 5 ]; then
-      if [ "$fastrc" -eq 5 ]; then DMODE=compile; else DMODE=run; fi
-      sh tools/ncc_gate_driver.sh "$DMODE" >/dev/null || fail "shared driver unavailable"
+    if [ "$fastrc" -eq 3 ]; then
+      sh tools/ncc_gate_driver.sh >/dev/null || fail "shared driver unavailable"
       WORDS=$(python3 tools/ncc_gate_tool.py fast-assemble "$SRC" "$T/fast.nan" "$DCACHE") || fail "combined image"
       cat "$T/fast.nan"
       printf 'words %s\n' "$WORDS" >&2
