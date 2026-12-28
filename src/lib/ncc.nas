@@ -1846,6 +1846,13 @@
 .equ W_ENUM_SAVEACC 0xF093D  ; saved W_ACCESS across p_enum_spec
 .equ W_ALIAS_ETAG  0xF093E  ; enum tag symbol index+1 for current simple type
 .equ W_ALIAS_FSAVE 0xF093F  ; saved W_ALIAS_ETAG across function-type params
+.equ W_FP_RQ       0xF0940  ; member-function-pointer declarator ref qualifier
+.equ W_FPT_RQ      0xF0941  ; function-pointer type-id declarator ref qualifier
+.equ W_FT_CONST    0xF0942  ; non-pointer function type const qualifier flag
+.equ W_FT_NOEXC    0xF0943  ; non-pointer function type noexcept flag
+.equ W_FT_RQ       0xF0944  ; non-pointer function type ref qualifier (0/1/2)
+.equ W_PTR_BASE    0xF0945  ; p_ptr_suffix base type (survives symbol lookups)
+.equ W_MP_OBJRVAL  0xF0946  ; member-pointer operator receiver rvalue flag
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -3651,10 +3658,24 @@ CALL @ty_func_is_noexcept
 ST r1,r0,#W_TY_COUNT
 LD r1,r0,#W_TY_TMP
 CMP r1,r0
-JMP[EQ] @pcl_yes
+JMP[EQ] @pcl_mf_noexc_ok
 LD r2,r0,#W_TY_COUNT
 CMP r2,r0
 JMP[EQ] @pcl_no
+pcl_mf_noexc_ok:
+; ref-qualifier must match exactly on member-function-pointer conversions
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_count
+CALL @ty_func_rq
+ST r1,r0,#W_TY_TMP
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_count
+CALL @ty_func_rq
+LD r2,r0,#W_TY_TMP
+CMP r1,r2
+JMP[NE] @pcl_no
 JMP @pcl_yes
 pcl_ptr_start:
 pcl_l:
@@ -4329,6 +4350,15 @@ MOVI r2,1
 CALL @ty_func_set_variadic
 ST r1,r0,#W_MF_FTYPE
 tffm_novar:
+LD r1,r0,#W_MF_SYM
+CALL @sym_entry
+LD r2,r1,#SY_RQ
+CMP r2,r0
+JMP[EQ] @tffm_norq
+LD r1,r0,#W_MF_FTYPE
+CALL @ty_func_set_rq
+ST r1,r0,#W_MF_FTYPE
+tffm_norq:
 LD r1,r0,#W_MF_FTYPE
 SUB r14,r14,r13
 LD r15,r14,0
@@ -4466,6 +4496,15 @@ MOVI r3,0
 MOVI[NE] r3,1
 LD r4,r0,#W_MSG_FC
 CMP r3,r4
+JMP[NE] @msg_fail
+; ref-qualifier must match expected function type
+LD r1,r0,#W_MSG_FT
+CALL @ty_func_rq
+ST r1,r0,#W_MSG_FC
+LD r2,r0,#W_MSG_ENT
+LD r2,r2,#SY_RQ
+LD r1,r0,#W_MSG_FC
+CMP r1,r2
 JMP[NE] @msg_fail
 ; return type match (unless caller is checking covariant returns separately)
 LD r2,r0,#W_MSG_SKIPRET
@@ -5705,6 +5744,68 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ty_func_rq: r1=function type -> r1=0 none, 1 lvalue-ref (&), 2 rvalue-ref (&&)
+; TY_SIGN bits 8 and 16 on TY_FUNC mark lvalue/rvalue ref-qualification.
+ty_func_rq:
+SHL r1,r1,3
+LA r2,#NCC_TYPEB
+ADD r1,r1,r2
+LD r1,r1,#TY_SIGN
+MOVI r2,8
+BOOL.8 r3,r1,r2
+MOVI r2,16
+BOOL.8 r4,r1,r2
+MOVI r1,0
+CMP r3,r0
+JMP[EQ] @tfrq_no_l
+MOVI r1,1
+tfrq_no_l:
+CMP r4,r0
+JMP[EQ] @tfrq_d
+MOVI r1,2
+tfrq_d:
+RET
+
+; ty_func_set_rq: r1=function type, r2=qualifier (0 none,1 lvalue,2 rvalue)
+; -> r1=function type
+ty_func_set_rq:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+SHL r1,r1,3
+LA r4,#NCC_TYPEB
+ADD r1,r1,r4
+LD r4,r1,#TY_SIGN
+LA r5,0xFFFFFFE7
+BOOL.8 r4,r4,r5
+ADDI r3,r14,-1
+LD r2,r3,0
+MOVI r5,1
+CMP r2,r5
+JMP[NE] @tfsrq_chk2
+LA r5,8
+BOOL.14 r4,r4,r5
+JMP @tfsrq_st
+tfsrq_chk2:
+MOVI r5,2
+CMP r2,r5
+JMP[NE] @tfsrq_st
+LA r5,16
+BOOL.14 r4,r4,r5
+tfsrq_st:
+ST r4,r1,#TY_SIGN
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ty_func_same: r1=funcA r2=funcB -> 1 when structurally identical
 ; (return, parameter count/types and const qualification).  Structurally
 ; equal function-pointer chain return/parameter types are compared
@@ -5762,6 +5863,18 @@ ST r1,r3,0
 ADDI r3,r14,-7
 LD r1,r3,0
 CALL @ty_func_is_variadic
+ADDI r3,r14,-6
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @tfs_no
+ADDI r3,r14,-8
+LD r1,r3,0
+CALL @ty_func_rq
+ADDI r3,r14,-6
+ST r1,r3,0
+ADDI r3,r14,-7
+LD r1,r3,0
+CALL @ty_func_rq
 ADDI r3,r14,-6
 LD r2,r3,0
 CMP r1,r2
@@ -10715,11 +10828,42 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; check_func_refq_wrap: r1=base type; reject pointer/reference wrapping of a
+; TY_FUNC carrying const or a ref-qualifier (ISO C++ forbids pointer/reference
+; to cv- or ref-qualified "abominable" function type).
+check_func_refq_wrap:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @ty_kind
+MOVI r2,#TY_FUNC
+CMP r1,r2
+JMP[NE] @cfrw_done
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_func_rq
+CMP r1,r0
+JMP[NE] @cfrw_bad
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_func_is_const
+CMP r1,r0
+JMP[EQ] @cfrw_done
+cfrw_bad:
+MOVI r1,23
+CALL @p_err
+cfrw_done:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_ptr_suffix: r1=base -> type with all leading '*' applied
 p_ptr_suffix:
 ST r15,r14,0
 ADD r14,r14,r13
-ST r1,r0,#R_T0
+ST r1,r0,#W_PTR_BASE
 pps_l:
 MOVI r1,#P_STAR
 CALL @p_at_p
@@ -10752,7 +10896,9 @@ pps_qadv:
 CALL @p_adv
 JMP @pps_q
 pps_go:
-LD r1,r0,#R_T0
+LD r1,r0,#W_PTR_BASE
+CALL @check_func_refq_wrap
+LD r1,r0,#W_PTR_BASE
 LD r2,r0,#W_PTR_CONST
 CMP r2,r0
 JMP[NE] @pps_go_const
@@ -10761,7 +10907,7 @@ JMP @pps_go_set
 pps_go_const:
 CALL @ty_ptr_const
 pps_go_set:
-ST r1,r0,#R_T0
+ST r1,r0,#W_PTR_BASE
 JMP @pps_l
 pps_refchk:
 ; C++ rvalue reference declarator: '&&' wraps the type in a TY_REF rref
@@ -10771,7 +10917,9 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pps_ref_lval
 CALL @p_adv
-LD r1,r0,#R_T0
+LD r1,r0,#W_PTR_BASE
+CALL @check_func_refq_wrap
+LD r1,r0,#W_PTR_BASE
 LD r2,r0,#W_TCONST
 CMP r2,r0
 JMP[NE] @pps_rref_const
@@ -10788,7 +10936,9 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pps_memptr
 CALL @p_adv
-LD r1,r0,#R_T0
+LD r1,r0,#W_PTR_BASE
+CALL @check_func_refq_wrap
+LD r1,r0,#W_PTR_BASE
 LD r2,r0,#W_TCONST
 CMP r2,r0
 JMP[NE] @pps_ref_const
@@ -10797,7 +10947,7 @@ JMP @pps_ref_set
 pps_ref_const:
 CALL @ty_cref
 pps_ref_set:
-ST r1,r0,#R_T0
+ST r1,r0,#W_PTR_BASE
 JMP @pps_l
 pps_memptr:
 ; data member pointer declarator: "T C::*name"
@@ -10824,13 +10974,24 @@ CALL @p_expect_p
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
-LD r1,r0,#R_T0
+LD r1,r0,#W_PTR_BASE
+CALL @ty_kind
+MOVI r2,#TY_FUNC
+CMP r1,r2
+JMP[EQ] @pps_mp_mfunc
+LD r1,r0,#W_PTR_BASE
 LD r2,r0,#W_MP_CLS
 CALL @ty_memptr
-ST r1,r0,#R_T0
+JMP @pps_mp_done
+pps_mp_mfunc:
+LD r1,r0,#W_MP_CLS
+LD r2,r0,#W_PTR_BASE
+CALL @ty_mfunc
+pps_mp_done:
+ST r1,r0,#W_PTR_BASE
 JMP @pps_l
 pps_d:
-LD r1,r0,#R_T0
+LD r1,r0,#W_PTR_BASE
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -22220,6 +22381,8 @@ LD r1,r0,#W_LTYPE
 ST r1,r0,#W_MP_OBJTY
 LD r1,r0,#W_LCONST
 ST r1,r0,#W_MP_OBJCONST
+LD r1,r0,#W_RVAL
+ST r1,r0,#W_MP_OBJRVAL
 CALL @p_unary
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
@@ -22285,6 +22448,7 @@ LD r1,r0,#W_ETYPE
 ST r1,r0,#W_MF_MTYPE
 LD r1,r0,#W_ETYPE
 LD r2,r0,#W_MP_OBJCONST
+LD r3,r0,#W_MP_OBJRVAL
 CALL @mfunc_receiver_check
 LD r1,r0,#W_MP_AW
 MOVI r2,1
@@ -22544,6 +22708,7 @@ JMP[NE] @pxf_arrow_meth
 CALL @p_adv
 LD r1,r0,#W_MT_RCCONST
 ST r1,r0,#W_MP_OBJCONST
+ST r0,r0,#W_MP_OBJRVAL
 CALL @p_unary
 CALL @p_emit_rv
 LD r1,r0,#W_ETYPE
@@ -22592,6 +22757,7 @@ LD r1,r0,#W_ETYPE
 ST r1,r0,#W_MF_MTYPE
 LD r1,r0,#W_ETYPE
 LD r2,r0,#W_MP_OBJCONST
+LD r3,r0,#W_MP_OBJRVAL
 CALL @mfunc_receiver_check
 CALL @emit_mfunc_reorder_far
 CALL @emit_mfunc_obj_adjust
@@ -42287,6 +42453,29 @@ ADDI r5,r14,-1
 ST r1,r5,0
 CALL @p_adv
 pfat_no_const:
+ST r0,r0,#W_FPT_RQ
+; trailing ref-qualifier on a member-function-pointer type
+ADDI r5,r14,-6
+LD r1,r5,0
+CMP r1,r0
+JMP[EQ] @pfat_no_rq_check
+MOVI r1,#P_LAND
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_rq_amp
+MOVI r1,2
+ST r1,r0,#W_FPT_RQ
+CALL @p_adv
+JMP @pfat_no_rq_check
+pfat_rq_amp:
+MOVI r1,#P_AMP
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_no_rq_check
+MOVI r1,1
+ST r1,r0,#W_FPT_RQ
+CALL @p_adv
+pfat_no_rq_check:
 ST r0,r0,#W_FP_NOEXC
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -42337,6 +42526,14 @@ MOVI r2,1
 CALL @ty_func_set_variadic
 ST r1,r0,#W_FP_TMP
 pfat_no_var:
+LD r1,r0,#W_FPT_RQ
+CMP r1,r0
+JMP[EQ] @pfat_no_rq_type
+LD r1,r0,#W_FP_TMP
+LD r2,r0,#W_FPT_RQ
+CALL @ty_func_set_rq
+ST r1,r0,#W_FP_TMP
+pfat_no_rq_type:
 ADDI r5,r14,-6
 LD r1,r5,0
 CMP r1,r0
@@ -42414,6 +42611,47 @@ ST r2,r14,0
 ADD r14,r14,r13
 ST r1,r14,0
 ADD r14,r14,r13
+; parse trailing const / &|&& / noexcept function-type qualifiers
+ST r0,r0,#W_FT_CONST
+ST r0,r0,#W_FT_NOEXC
+ST r0,r0,#W_FT_RQ
+MOVI r1,#KW_CONST
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pftfp_no_const
+MOVI r1,1
+ST r1,r0,#W_FT_CONST
+CALL @p_adv
+pftfp_no_const:
+MOVI r1,#P_LAND
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pftfp_rq_amp
+MOVI r1,2
+ST r1,r0,#W_FT_RQ
+CALL @p_adv
+JMP @pftfp_no_rq
+pftfp_rq_amp:
+MOVI r1,#P_AMP
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pftfp_no_rq
+MOVI r1,1
+ST r1,r0,#W_FT_RQ
+CALL @p_adv
+pftfp_no_rq:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pftfp_qdone
+LA r2,@ncc_s_noexcept
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pftfp_qdone
+MOVI r1,1
+ST r1,r0,#W_FT_NOEXC
+CALL @p_adv
+pftfp_qdone:
 ADDI r3,r14,-3
 LD r1,r3,0
 ADDI r3,r14,-1
@@ -42439,6 +42677,36 @@ CALL @ty_func_set_variadic
 ADDI r3,r14,-1
 ST r1,r3,0
 pftfp_novar:
+LD r1,r0,#W_FT_NOEXC
+CMP r1,r0
+JMP[EQ] @pftfp_after_noexc
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,1
+CALL @ty_func_set_noexcept
+ADDI r3,r14,-1
+ST r1,r3,0
+pftfp_after_noexc:
+LD r1,r0,#W_FT_CONST
+CMP r1,r0
+JMP[EQ] @pftfp_after_const
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,1
+CALL @ty_func_set_const
+ADDI r3,r14,-1
+ST r1,r3,0
+pftfp_after_const:
+LD r1,r0,#W_FT_RQ
+CMP r1,r0
+JMP[EQ] @pftfp_after_rq
+ADDI r3,r14,-1
+LD r1,r3,0
+LD r2,r0,#W_FT_RQ
+CALL @ty_func_set_rq
+ADDI r3,r14,-1
+ST r1,r3,0
+pftfp_after_rq:
 ADDI r3,r14,-1
 LD r1,r3,0
 LD r2,r0,#W_ALIAS_FSAVE
@@ -42640,6 +42908,28 @@ MOVI r1,1
 ST r1,r0,#W_FP_CONST
 CALL @p_adv
 pfpd_after_const:
+ST r0,r0,#W_FP_RQ
+; optional ref-qualifier after member function const
+LD r1,r0,#W_MF_FLAG
+CMP r1,r0
+JMP[EQ] @pfpd_no_rq_check
+MOVI r1,#P_LAND
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfpd_rq_amp
+MOVI r1,2
+ST r1,r0,#W_FP_RQ
+CALL @p_adv
+JMP @pfpd_no_rq_check
+pfpd_rq_amp:
+MOVI r1,#P_AMP
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfpd_no_rq_check
+MOVI r1,1
+ST r1,r0,#W_FP_RQ
+CALL @p_adv
+pfpd_no_rq_check:
 ; optional trailing noexcept (after member function const)
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -42684,6 +42974,14 @@ MOVI r2,1
 CALL @ty_func_set_variadic
 ST r1,r0,#W_TY_TMP
 pfpd_no_var:
+LD r1,r0,#W_FP_RQ
+CMP r1,r0
+JMP[EQ] @pfpd_no_rq_type
+LD r1,r0,#W_TY_TMP
+LD r2,r0,#W_FP_RQ
+CALL @ty_func_set_rq
+ST r1,r0,#W_TY_TMP
+pfpd_no_rq_type:
 LD r1,r0,#W_MF_FLAG
 CMP r1,r0
 JMP[EQ] @pfpd_make_ptr
@@ -51296,20 +51594,58 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; mfunc_receiver_check: r1=mfunc type, r2=receiver const flag -> reports
-; !C0048 when a non-const member-function pointer is bound to a const receiver.
+; mfunc_receiver_check: r1=mfunc type, r2=receiver const flag, r3=receiver
+; rvalue flag -> reports !C0048 when a non-const member-function pointer is
+; bound to a const receiver and !C005E when the function type's ref-qualifier
+; rejects the receiver value category.
 mfunc_receiver_check:
 ST r15,r14,0
 ADD r14,r14,r13
-CMP r2,r0
-JMP[EQ] @mrc_ok
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+; locals: -3 mfunc type, -2 receiver const, -1 receiver rval
+; const receiver check
+ADDI r3,r14,-2
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @mrc_const_ok
+ADDI r3,r14,-3
+LD r1,r3,0
 CALL @ty_count
 CALL @ty_func_is_const
 CMP r1,r0
-JMP[NE] @mrc_ok
+JMP[NE] @mrc_const_ok
 MOVI r1,72
 CALL @p_err
+mrc_const_ok:
+; ref-qualifier receiver category check
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_count
+CALL @ty_func_rq
+CMP r1,r0
+JMP[EQ] @mrc_ok
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r1,r13
+JMP[NE] @mrc_rq_rval
+; lvalue-qualified member function requires an lvalue receiver
+CMP r2,r0
+JMP[EQ] @mrc_ok
+JMP @mrc_rq_bad
+mrc_rq_rval:
+; rvalue-qualified member function requires an rvalue/xvalue receiver
+CMP r2,r0
+JMP[NE] @mrc_ok
+mrc_rq_bad:
+MOVI r1,94
+CALL @p_err
 mrc_ok:
+ADDI r14,r14,-3
 SUB r14,r14,r13
 LD r15,r14,0
 RET

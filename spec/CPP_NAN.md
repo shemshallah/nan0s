@@ -2616,6 +2616,48 @@ order for the rest of the P1 C++17 track.
   are not enum qualifiers); new scratch `W_ALIAS_ETAG`/`W_ALIAS_FSAVE` live
   in the kdata window at `0xF093E`/`0xF093F`.
 
+- **Qualified non-pointer function types and ref-qualified member pointers**
+  (`tools/ncc_cpp_fntypequal_gate.sh`): `p_func_type_from_params` parses
+  trailing `const` / `&` or `&&` / `noexcept` function-type qualifiers in
+  grammar order through `W_FT_CONST`/`W_FT_NOEXC`/`W_FT_RQ`, applying existing
+  `ty_func_set_const`/`ty_func_set_noexcept` and new `ty_func_set_rq`
+  (`TY_FUNC` `TY_SIGN` bits 8 and 16 mark lvalue/rvalue ref-qualification;
+  `ty_func_rq` decodes them).  `ty_func_same` compares ref-qualifiers;
+  `ty_func_from_method` propagates a method's `SY_RQ` onto its function type
+  and `method_sig_match` requires the expected function type's ref-qualifier
+  to match, so `&`/`&&`/const/noexcept overloads resolve by expected target
+  type.  `p_funcptr_decl` and `p_funcptr_type` parse optional trailing
+  member-function-pointer ref-qualifiers (`W_FP_RQ`/`W_FPT_RQ`) for locals,
+  globals, parameters, returns and cast type-ids.  `p_ptr_suffix`'s
+  `T C::*name` path now builds `TY_MFUNC` when `T` is a function type
+  (including non-pointer function typedef/using aliases) instead of a data
+  `TY_MEMPTR`, and uses new `W_PTR_BASE` scratch so symbol-table name lookup
+  cannot clobber the base type; function-type aliases therefore compose with
+  member-pointer declarations (`R C::*p`, including class-scoped aliases).
+  `check_func_refq_wrap` rejects pointer/reference wrapping of `TY_FUNC`
+  carrying const or a ref-qualifier (abominable function types, `!C0017`).
+  `ptr_const_check` requires exact member-pointer ref-qualifier matching
+  while retaining directional noexcept removal, and `mfunc_receiver_check`
+  (receiver rvalue flag saved in `W_MP_OBJRVAL`, arrow receivers always
+  lvalue) rejects calling `&&` member pointers on lvalues or `&` member
+  pointers on rvalues with `!C005E`.  Positive coverage includes noexcept
+  function typedef/using pointers, noexcept removal and overload selection,
+  variadic noexcept aliases, direct and alias member-function pointers with
+  const/&/&&/noexcept qualifiers, expected-type overload selection,
+  lvalue/xvalue receiver calls, const receivers, member-pointer parameters/
+  returns, class-scoped aliases, same-qualifier and noexcept-removal
+  `static_cast` type-ids, clang++/g++ parity and native x86-64.  Negatives
+  cover `!C0017` pointer/reference to const-/ref-qualified function aliases,
+  `!C0048` adding noexcept through alias pointers in init/`static_cast` and
+  mismatched member-pointer init, `!C000B` mismatched member-pointer
+  const/ref/noexcept assignments and `static_cast`, and `!C005E` lvalue/rvalue
+  receiver mismatches through direct and alias member pointers (`.*`/`->*`).
+  Limits: volatile-qualified function types, parameterized
+  `noexcept(expr)`/`noexcept(false)`, function-type parameter decay by value
+  and class-value ref-qualified function types remain unsupported; new
+  scratch `W_FP_RQ`..`W_MP_OBJRVAL` live in the kdata window at
+  `0xF0940`..`0xF0946`.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

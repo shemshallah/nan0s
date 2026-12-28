@@ -3980,6 +3980,36 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       overrides, runtime pointer reassignment and non-zero vptr offsets),
       while non-virtual methods call directly; gated by
       `ncc_cpp_vmfunc_gate` (native x86-64).
+- [x] C++ qualified non-pointer function types and ref-qualified member
+      pointers: p_func_type_from_params parses trailing const/&/&&/noexcept
+      in grammar order (W_FT_CONST/W_FT_NOEXC/W_FT_RQ) and applies
+      ty_func_set_const/noexcept/rq; ty_func_rq/ty_func_set_rq use TY_FUNC
+      TY_SIGN bits 8/16 and ty_func_same compares ref-qualifiers;
+      ty_func_from_method propagates SY_RQ and method_sig_match requires
+      expected ref-qualifier match so overloads select by expected type;
+      p_funcptr_decl/p_funcptr_type parse trailing member ref-qualifiers
+      (W_FP_RQ/W_FPT_RQ); p_ptr_suffix builds TY_MFUNC for "T C::*name" when
+      T is a function type (including function typedef/using aliases) and
+      saves base type in W_PTR_BASE across symbol lookups;
+      check_func_refq_wrap rejects pointers/references to const-/ref-qualified
+      function types (!C0017); ptr_const_check enforces exact member-pointer
+      ref-qualifier matching while keeping directional noexcept removal;
+      mfunc_receiver_check receives receiver rvalue flag (W_MP_OBJRVAL, arrow
+      receivers lvalue) and rejects lvalue->&& / rvalue->& calls with
+      !C005E; new scratch W_FP_RQ..W_MP_OBJRVAL at 0xF0940..0xF0946; positive
+      covers noexcept function pointers/aliases, removal and overload
+      selection, variadic noexcept alias, direct/alias const/&/&&/noexcept
+      member pointers, expected-type overload selection, lvalue/xvalue
+      receivers, const receivers, member-pointer params/returns, class-scoped
+      aliases and static_cast type-ids, host clang++/g++ parity and native
+      x86-64; 15 negatives cover !C0017 abominable pointer/reference,
+      !C0048 noexcept-add via alias init/static_cast and member-pointer init
+      mismatches, !C000B member-pointer const/ref/noexcept assignment and
+      static_cast mismatches, and !C005E receiver ref-qualifier call
+      mismatches via .* and ->*; limits: volatile function types,
+      parameterized noexcept, function-type parameter decay by value and
+      class-value ref-qualified function types remain unsupported; gated by
+      `ncc_cpp_fntypequal_gate` (native x86-64 positive + 15 negatives).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
