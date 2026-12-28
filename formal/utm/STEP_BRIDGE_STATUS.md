@@ -2312,6 +2312,10 @@ frame; the canonical VM/address halting form is already unconditional.
   corollary `nan0s_unified_image_x64_source_clock_window_bounded`
   discharges the window from step and clock caps `k <= T` and
   `clock <= T` whenever `tape_lo + 3*T + 2 <= 2^32`.
+  As a concrete instance, `p1f_source_x64_clock_reference` derives the
+  immediate-lookup-failure clock-window certificate directly from the
+  one-step source halt, using `tape_twice20_bound` instead of a large
+  VM computation.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.

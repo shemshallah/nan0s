@@ -3468,6 +3468,7 @@ def main() -> int:
                 "Theorem nan0s_unified_image_x64_source_clock_reference",
                 "Theorem nan0s_unified_image_x64_source_clock_window_complete",
                 "Corollary nan0s_unified_image_x64_source_clock_window_bounded",
+                "Theorem p1f_source_x64_clock_reference",
             )
         ),
     )
