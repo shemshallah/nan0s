@@ -326,3 +326,4 @@ MinskyNaN16LiteralX64HeadWindow.v
 MinskyNaN16LiteralX64BinaryDirect.v
 MinskyNaN16LiteralX64FamilyDirect.v
 MinskyNaN16LiteralX64ClockWindow.v
+MinskyNaN16LiteralX64AlwaysRightClock.v

@@ -2284,6 +2284,13 @@ frame; the canonical VM/address halting form is already unconditional.
   explicit `Kw < 2^32` field is no longer assumed by this class:
   `x64_clock_window_Kw_lt` derives it from the actual head-window upper
   bound at step 0 and `tape_lo + tn <= 2^32`.
+  `MinskyNaN16LiteralX64AlwaysRightClock.v` witnesses the broadened
+  class at the canonical always-right source beyond the old `m <= Kw`
+  regime: `always_right_x64_reference_certificate` packages its
+  concrete checked reference run, `always_right_clock_window_halting`
+  derives the semantic bounded-clock condition by evaluation, and
+  `always_right_x64_clock_reference_halted` instantiates the
+  reference-augmented clock-window equivalence at `p = 0`.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
