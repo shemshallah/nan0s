@@ -4092,6 +4092,30 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parameters, static/cv array bounds and member-function-pointer struct
       fields remain unsupported; gated by `ncc_cpp_paramdecay_gate` (native
       x86-64 positive + 15 negatives).
+- [x] C++ struct member-function-pointer and qualified/noexcept function-
+      pointer fields: pssfp recognizes `Ret (Class::*name)(params)` via
+      p_memptr_pending/class type lookup and builds TY_MFUNC with ty_mfunc,
+      while retaining plain `Ret (*name)(params)` pointer-to-function
+      fields; parses trailing member const, &/&& and noexcept/noexcept(expr)
+      (p_noexcept_spec) qualifiers and applies ty_func_set_const/rq/noexcept;
+      plain fields also parse trailing noexcept specs while invalid const/ref
+      qualifiers remain rejected; field parameter lists use p_param_suffix
+      and appended W_PARAMP entries including array/function decay, aliases,
+      variadic markers and multi-field retention; positive covers plain
+      noexcept fields (true/false/expression), member pointer fields with
+      const/&/&&/noexcept/noexcept(false)/noexcept(expr), method targets
+      (non-const/const/ref/noexcept/array/alias/multi-arg/variadic), local
+      member-pointer loads, .*/->* and helper calls, derived-object base
+      member-pointer fields, host clang++/g++ parity and native x86-64;
+      13 negatives cover !C0048 const/ref/noexcept/array/alias/return/plain-
+      noexcept mismatches, !C000B noexcept addition, !C0017 missing class,
+      !C0029 const-receiver call, !C005E receiver ref-qualifier call mismatch
+      and !C001F nonconstant noexcept field specs; limits: qualified class
+      names in Class::* field declarators, multi-star member-pointer fields,
+      volatile function types and pre-existing unrelated-class member-pointer
+      assignment checks remain unsupported; new scratch W_FPM_MF..
+      W_FPM_NOEXC at 0xF0950..0xF0954; gated by `ncc_cpp_mfpfield_gate`
+      (native x86-64 positive + 13 negatives).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

@@ -2786,6 +2786,33 @@ order for the rest of the P1 C++17 track.
   No new kdata scratch words were added; the obsolete `W_PARM_SAVE` word was
   removed.
 
+- **Struct member-function-pointer and qualified/noexcept function-pointer
+  fields** (`tools/ncc_cpp_mfpfield_gate.sh`): `pssfp` now accepts both
+  `Ret (*name)(params)` and `Ret (Class::*name)(params)` field declarators
+  (using `p_memptr_pending`, class type lookup and `ty_mfunc` instead of
+  `ty_ptr`), and parses trailing member `const`, `&`/`&&` and
+  `noexcept`/`noexcept(constant-expression)` qualifiers (the latter through
+  `p_noexcept_spec`), applying them with `ty_func_set_const`/`rq`/`noexcept`
+  before wrapping the field type.  Plain function-pointer fields parse
+  trailing noexcept specs while invalid const/ref qualifiers remain
+  rejected; field parameter lists continue through `p_param_suffix`/the
+  appended `W_PARAMP` arena so array/function decay, aliases, variadic
+  markers and multiple fields remain intact.  Positive coverage includes
+  plain noexcept fields (true/false/expression), member-pointer fields with
+  const/`&`/`&&`/noexcept/noexcept(false)/noexcept(expression), methods with
+  array/function-alias/regular/multi-arg/variadic parameters, field loads
+  into local member pointers, calls through `.*` and `->*` and helper
+  functions, derived-object base-class member-pointer fields, clang++/g++
+  parity and native x86-64.  Negatives cover `!C0048` const/ref/noexcept/
+  array/alias/return/plain-noexcept mismatches, `!C000B` noexcept addition,
+  `!C0017` missing class type, `!C0029` const-receiver call, `!C005E`
+  receiver ref-qualifier mismatch and `!C001F` nonconstant noexcept field
+  specs.  Limits: qualified class names in `Class::*` field declarators,
+  multi-star member-pointer fields, volatile-qualified function types and
+  pre-existing unrelated-class member-pointer assignment checks remain
+  unsupported.  New kdata scratch `W_FPM_MF`..`W_FPM_NOEXC` lives at
+  `0xF0950`..`0xF0954`.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

@@ -1863,6 +1863,11 @@
 .equ W_MFT_USE    0xF094D  ; mf_find_addr active using method symbol index
 .equ W_MFT_UACC   0xF094E  ; mf_find_addr active using method access level
 .equ W_MFT_UCLS   0xF094F  ; mf_find_addr active using owner class type
+.equ W_FPM_MF     0xF0950  ; struct field function-pointer member flag
+.equ W_FPM_CLS    0xF0951  ; struct field member-pointer class type
+.equ W_FPM_CONST  0xF0952  ; struct field member-pointer const flag
+.equ W_FPM_RQ     0xF0953  ; struct field member-pointer ref qualifier (0/1/2)
+.equ W_FPM_NOEXC  0xF0954  ; struct field function-pointer noexcept flag
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -12921,15 +12926,45 @@ JMP[NE] @pss_mem_l
 CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @pss_mem_normal_decl
-; function-pointer member: RET (*name)(params)
+; function-pointer or member-function-pointer member:
+; RET (*name)(params) or RET (Class::*name)(params)
 LD r1,r0,#W_STYPE
 ST r1,r0,#W_FPRET
 LD r1,r0,#W_PARAMP
 ST r1,r0,#W_FPSTART
 ST r0,r0,#W_FPNP
+ST r0,r0,#W_FPM_MF
+ST r0,r0,#W_FPM_CLS
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
+CALL @p_memptr_pending
+CMP r1,r0
+JMP[EQ] @pssfp_plain_ptr
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pssfp_cls_ok
+MOVI r1,23
+CALL @p_err
+pssfp_cls_ok:
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_FPM_CLS
+MOVI r1,1
+ST r1,r0,#W_FPM_MF
+CALL @p_adv
+MOVI r1,#P_COLONCOLON
+MOVI r2,24
+CALL @p_expect_p
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+JMP @pssfp_stars
+pssfp_plain_ptr:
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
@@ -13041,6 +13076,53 @@ pssfp_params_done:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+ST r0,r0,#W_FPM_CONST
+ST r0,r0,#W_FPM_RQ
+ST r0,r0,#W_FPM_NOEXC
+; trailing member-function qualifiers (const, &, &&)
+LD r1,r0,#W_FPM_MF
+CMP r1,r0
+JMP[EQ] @pssfp_after_const
+MOVI r1,#KW_CONST
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pssfp_after_const
+MOVI r1,1
+ST r1,r0,#W_FPM_CONST
+CALL @p_adv
+pssfp_after_const:
+LD r1,r0,#W_FPM_MF
+CMP r1,r0
+JMP[EQ] @pssfp_after_rq
+MOVI r1,#P_LAND
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pssfp_rq_amp
+MOVI r1,2
+ST r1,r0,#W_FPM_RQ
+CALL @p_adv
+JMP @pssfp_after_rq
+pssfp_rq_amp:
+MOVI r1,#P_AMP
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pssfp_after_rq
+MOVI r1,1
+ST r1,r0,#W_FPM_RQ
+CALL @p_adv
+pssfp_after_rq:
+; trailing noexcept on function-pointer/member-function-pointer fields
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pssfp_noexc_done
+LA r2,@ncc_s_noexcept
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pssfp_noexc_done
+CALL @p_noexcept_spec
+ST r1,r0,#W_FPM_NOEXC
+pssfp_noexc_done:
 LD r1,r0,#W_FPRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
@@ -13057,6 +13139,39 @@ MOVI r2,1
 CALL @ty_func_set_variadic
 ST r1,r0,#W_TY_TMP
 pssfp_no_var:
+LD r1,r0,#W_FPM_NOEXC
+CMP r1,r0
+JMP[EQ] @pssfp_no_noexc
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_noexcept
+ST r1,r0,#W_TY_TMP
+pssfp_no_noexc:
+LD r1,r0,#W_FPM_CONST
+CMP r1,r0
+JMP[EQ] @pssfp_no_const
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_const
+ST r1,r0,#W_TY_TMP
+pssfp_no_const:
+LD r1,r0,#W_FPM_RQ
+CMP r1,r0
+JMP[EQ] @pssfp_no_rq
+LD r1,r0,#W_TY_TMP
+LD r2,r0,#W_FPM_RQ
+CALL @ty_func_set_rq
+ST r1,r0,#W_TY_TMP
+pssfp_no_rq:
+LD r1,r0,#W_FPM_MF
+CMP r1,r0
+JMP[EQ] @pssfp_plain_wrap
+LD r1,r0,#W_FPM_CLS
+LD r2,r0,#W_TY_TMP
+CALL @ty_mfunc
+ST r1,r0,#W_STYPE
+JMP @pss_mem_sized
+pssfp_plain_wrap:
 LD r1,r0,#W_TY_TMP
 CALL @ty_ptr
 ST r1,r0,#W_STYPE
