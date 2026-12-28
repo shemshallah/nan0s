@@ -643,6 +643,59 @@ Example a64_step_asr_imm_x_smoke :
   a64_pc (a64_step a64_asr_imm_x_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_ldr_x_post_state : A64State :=
+  a64_set_mem
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_ldr_x_post 4 1 8%N)))
+      1 0x7000%N 0%N)
+    0x7000%N 0x1122334455667788%N.
+
+Definition a64_str_x_post_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_str_x_post 4 2 8%N)))
+      2 0x7100%N 0%N)
+    4 0xDEADBEEFCAFEBABE%N.
+
+Definition a64_ldr_w_post_state : A64State :=
+  a64_set_mem
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_ldr_w_post 3 4 4%N)))
+      4 0x7200%N 0%N)
+    0x7200%N 0x123456789ABCDEF0%N.
+
+Definition a64_str_w_post_neg_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_str_w_post 3 4 0x1FC%N)))
+      4 0x7300%N 0%N)
+    3 0x89ABCDEF%N.
+
+Example a64_step_ldr_x_post_smoke :
+  a64_reg (a64_step a64_ldr_x_post_state) 4 = 0x1122334455667788%N /\
+  a64_reg (a64_step a64_ldr_x_post_state) 1 = 0x7008%N /\
+  a64_pc (a64_step a64_ldr_x_post_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_str_x_post_smoke :
+  a64_mem (a64_step a64_str_x_post_state) 0x7100%N =
+    0xDEADBEEFCAFEBABE%N /\
+  a64_reg (a64_step a64_str_x_post_state) 2 = 0x7108%N /\
+  a64_pc (a64_step a64_str_x_post_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_ldr_w_post_smoke :
+  a64_reg (a64_step a64_ldr_w_post_state) 3 = 0x9ABCDEF0%N /\
+  a64_reg (a64_step a64_ldr_w_post_state) 4 = 0x7204%N /\
+  a64_pc (a64_step a64_ldr_w_post_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_str_w_post_neg_smoke :
+  a64_mem (a64_step a64_str_w_post_neg_state) 0x7300%N = 0x89ABCDEF%N /\
+  a64_reg (a64_step a64_str_w_post_neg_state) 4 = 0x72FC%N /\
+  a64_pc (a64_step a64_str_w_post_neg_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -792,3 +845,7 @@ Print Assumptions a64_step_lsl_imm_w_smoke.
 Print Assumptions a64_step_lsr_imm_w_smoke.
 Print Assumptions a64_step_lsr_imm_x_smoke.
 Print Assumptions a64_step_asr_imm_x_smoke.
+Print Assumptions a64_step_ldr_x_post_smoke.
+Print Assumptions a64_step_str_x_post_smoke.
+Print Assumptions a64_step_ldr_w_post_smoke.
+Print Assumptions a64_step_str_w_post_neg_smoke.

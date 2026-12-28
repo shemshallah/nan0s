@@ -76,6 +76,10 @@ Inductive A64Instr :=
 | a64_b_cond (cond : N) (imm19 : N)
 | a64_adr (rd : nat) (imm21 : N)
 | a64_ldrb_w_post (rt rn : nat) (imm9 : N)
+| a64_ldr_w_post (rt rn : nat) (imm9 : N)
+| a64_str_w_post (rt rn : nat) (imm9 : N)
+| a64_ldr_x_post (rt rn : nat) (imm9 : N)
+| a64_str_x_post (rt rn : nat) (imm9 : N)
 | a64_ldrb_w (rt rn : nat) (imm12 : N)
 | a64_strb_w (rt rn : nat) (imm12 : N)
 | a64_ldrh_w (rt rn : nat) (imm12 : N)
@@ -160,6 +164,13 @@ Definition a64_adr_word (rd : nat) (imm21 : N) : N :=
     (N.lor (N.shiftl (N.land (N.shiftr imm21 2) 0x7FFFF%N) 5)
        (N.lor (N.shiftl (N.land imm21 3%N) 29)
               (N.land (N.of_nat rd) 0x1F%N))).
+
+Definition a64_post_mem_word
+    (base : N) (rt rn : nat) (imm9 : N) : N :=
+  N.lor base
+    (N.lor (N.shiftl (N.land imm9 0x1FF%N) 12)
+       (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
+              (N.land (N.of_nat rt) 0x1F%N))).
 
 Definition a64_ldrb_w_post_word
     (rt rn : nat) (imm9 : N) : N :=
@@ -356,6 +367,14 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_b_cond cond imm19 => a64_b_cond_word cond imm19
   | a64_adr rd imm21 => a64_adr_word rd imm21
   | a64_ldrb_w_post rt rn imm9 => a64_ldrb_w_post_word rt rn imm9
+  | a64_ldr_w_post rt rn imm9 =>
+      a64_post_mem_word 0xB8400400%N rt rn imm9
+  | a64_str_w_post rt rn imm9 =>
+      a64_post_mem_word 0xB8000400%N rt rn imm9
+  | a64_ldr_x_post rt rn imm9 =>
+      a64_post_mem_word 0xF8400400%N rt rn imm9
+  | a64_str_x_post rt rn imm9 =>
+      a64_post_mem_word 0xF8000400%N rt rn imm9
   | a64_ldrb_w rt rn imm12 => a64_imm12_word 0x39400000%N rt rn imm12
   | a64_strb_w rt rn imm12 => a64_imm12_word 0x39000000%N rt rn imm12
   | a64_ldrh_w rt rn imm12 => a64_imm12_word 0x79400000%N rt rn imm12
@@ -446,6 +465,14 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
       (cond < 16)%N /\ (imm19 < 2 ^ 19)%N
   | a64_adr rd imm21 => (rd < 32)%nat /\ (imm21 < 2 ^ 21)%N
   | a64_ldrb_w_post rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_ldr_w_post rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_str_w_post rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_ldr_x_post rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_str_x_post rt rn imm9 =>
       (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
   | a64_ldrb_w rt rn imm12 =>
       (rt < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
@@ -698,6 +725,26 @@ Example a64_encode_subs_x_smoke :
   [0xA2%N; 0x01%N; 0x0E%N; 0xEB%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_ldr_x_post_smoke :
+  a64_encode (a64_ldr_x_post 4 1 8%N) =
+  [0x24%N; 0x84%N; 0x40%N; 0xF8%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_str_x_post_smoke :
+  a64_encode (a64_str_x_post 4 2 8%N) =
+  [0x44%N; 0x84%N; 0x00%N; 0xF8%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ldr_w_post_smoke :
+  a64_encode (a64_ldr_w_post 3 4 4%N) =
+  [0x83%N; 0x44%N; 0x40%N; 0xB8%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_str_w_post_neg_smoke :
+  a64_encode (a64_str_w_post 3 4 0x1FC%N) =
+  [0x83%N; 0xC4%N; 0x1F%N; 0xB8%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_ldrb_w_smoke :
   a64_encode (a64_ldrb_w 3 4 5%N) =
   [0x83%N; 0x14%N; 0x40%N; 0x39%N].
@@ -827,6 +874,10 @@ Print Assumptions a64_encode_lsr_imm_w_smoke.
 Print Assumptions a64_encode_lsr_imm_x_smoke.
 Print Assumptions a64_encode_asr_imm_x_smoke.
 Print Assumptions a64_encode_lsl_imm_x_48_smoke.
+Print Assumptions a64_encode_ldr_x_post_smoke.
+Print Assumptions a64_encode_str_x_post_smoke.
+Print Assumptions a64_encode_ldr_w_post_smoke.
+Print Assumptions a64_encode_str_w_post_neg_smoke.
 
 Print Assumptions a64_encode_subs_w_reg_smoke.
 Print Assumptions a64_encode_cmp_w_reg_smoke.
