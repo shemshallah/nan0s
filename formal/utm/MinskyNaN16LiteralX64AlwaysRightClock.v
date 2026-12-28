@@ -101,7 +101,7 @@ Proof.
   pose proof (nan0s_unified_image_x64_clock_window_reference_iffN 0
     always_right_rows lic_always_right_start
     always_right_wellformed always_right_rows_nonempty
-    always_right_state_length always_right_ok eq_refl) as Hiff.
+    always_right_state_length always_right_ok) as Hiff.
   exact (proj1 Hiff always_right_clock_window_halting).
 Qed.
 

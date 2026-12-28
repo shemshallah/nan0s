@@ -88,6 +88,44 @@ Definition X64ClockReferenceHaltedRunN
     a_halted (address_run m address_step_indexed
       (embed_config (lic_native_init rows c Kw) 0)) = true.
 
+Lemma lic_x64_clock_window_halting_not_halted :
+  forall rows c0,
+    lic_x64_clock_window_halting rows c0 ->
+    lic_halted c0 = false.
+Proof.
+  intros rows c0 H.
+  destruct H as [tn [Kw [m H]]].
+  destruct H as (Hmpos & _HSm & _Hge & _Htn & _Hclk & _Hhaltm &
+    Hbefore & _Hlower & _Hupper).
+  destruct (lic_halted c0) eqn:Eh; [|reflexivity].
+  exfalso.
+  specialize (Hbefore 0 ltac:(lia)).
+  cbn [run] in Hbefore.
+  unfold lic_native_init in Hbefore.
+  rewrite Eh in Hbefore.
+  cbn in Hbefore.
+  discriminate Hbefore.
+Qed.
+
+Lemma X64ClockReferenceHaltedRunN_not_halted :
+  forall p rows c,
+    X64ClockReferenceHaltedRunN p rows c ->
+    lic_halted c = false.
+Proof.
+  intros p rows c H.
+  destruct H as [tn [Kw [m [k [X H]]]]].
+  destruct H as
+    (_ & _ & _ & _ & _ & Hbefore & _ & _ & _ & _ & _ & _ & _ & _).
+  destruct (lic_halted c) eqn:Eh; [|reflexivity].
+  exfalso.
+  specialize (Hbefore 0 ltac:(lia)).
+  cbn [run] in Hbefore.
+  unfold lic_native_init in Hbefore.
+  rewrite Eh in Hbefore.
+  cbn in Hbefore.
+  discriminate Hbefore.
+Qed.
+
 Lemma head_of_embed_config_zero :
   forall cfg Kw,
     head_of (embed_config cfg 0) Kw = Kw.
@@ -180,12 +218,13 @@ Lemma X64ClockReferenceHaltedRunN_to_source_halt :
     rows <> [] ->
     Datatypes.length (lic_state c) = p ->
     left_infinite_ok c ->
-    lic_halted c = false ->
     X64ClockReferenceHaltedRunN p rows c ->
     left_infinite_eventually_halts rows c.
 Proof.
-  intros p rows c Hwf Hne Hlen Hok Hhalt0
-    [tn [Kw [m [k [X H]]]]].
+  intros p rows c Hwf Hne Hlen Hok Href.
+  assert (Hhalt0 : lic_halted c = false)
+    by (apply (X64ClockReferenceHaltedRunN_not_halted p rows c); exact Href).
+  destruct Href as [tn [Kw [m [k [X H]]]]].
   destruct H as
     (_Hmpos & _HSm & _Hge264 & _Htn & Hclk &
      _Hbefore & _Hlower & _Hupper & _Hrun & _Hsafe & _Hhalt &
@@ -225,13 +264,16 @@ Theorem nan0s_unified_image_x64_clock_window_reference_iffN :
     rows <> [] ->
     Datatypes.length (lic_state c0) = p ->
     left_infinite_ok c0 ->
-    lic_halted c0 = false ->
     (lic_x64_clock_window_halting rows c0 <->
      X64ClockReferenceHaltedRunN p rows c0).
 Proof.
-  intros p rows c0 Hwf Hne Hlen Hok Hhalt0.
+  intros p rows c0 Hwf Hne Hlen Hok.
   split.
-  - intros [tn [Kw [m [Hmpos [HSm [Hge264 [Htn [Hclk
+  - intros Hclkwin.
+    assert (Hhalt0 : lic_halted c0 = false)
+      by (apply (lic_x64_clock_window_halting_not_halted rows c0);
+        exact Hclkwin).
+    destruct Hclkwin as [tn [Kw [m [Hmpos [HSm [Hge264 [Htn [Hclk
       [Hhaltm [Hbefore [Hlower Hupper]]]]]]]]]]].
     destruct (embed_x86_binary_halt_pc_of_head_boundsN tn rows c0 Kw m
       Htn Hhalt0 Hhaltm Hbefore Hmpos HSm Hlower Hupper Hge264)
@@ -280,13 +322,15 @@ Theorem X64ClockReferenceHaltedRunN_of_reference :
 Proof.
   intros p rows c Hwf Hne Hlen Hok Hhalt0 Href.
   apply (proj1 (nan0s_unified_image_x64_clock_window_reference_iffN p rows c
-    Hwf Hne Hlen Hok Hhalt0)).
+    Hwf Hne Hlen Hok)).
   apply (lic_x64_head_window_to_clock_window p rows c Hwf Hne Hlen).
   apply (lic_x64_window_to_head_window rows c Hhalt0).
   exact (X64ReferenceHaltedRunN_x64_window p rows c Href).
 Qed.
 
 Print Assumptions x64_clock_window_Kw_lt.
+Print Assumptions lic_x64_clock_window_halting_not_halted.
+Print Assumptions X64ClockReferenceHaltedRunN_not_halted.
 Print Assumptions X64ClockReferenceHaltedRunN_of_reference.
 Print Assumptions lic_x64_head_window_to_clock_window.
 Print Assumptions X64ClockReferenceHaltedRunN_to_source_halt.
