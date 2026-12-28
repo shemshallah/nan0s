@@ -2,7 +2,8 @@
 
     This file starts the Coq side of the AArch64 backend.  It defines a
     minimal A64 instruction subset used by the native guest dispatcher
-    ([MOVZ] 32-bit, [NOP], [RET]), little-endian 32-bit instruction
+    ([MOVZ]/[MOVK], immediate [ADD]/[SUB]/[SUBS], unsigned-offset
+    [LDR]/[STR], [NOP], [RET]), little-endian 32-bit instruction
     encoding, well-formedness conditions, and concrete byte-smoke
     checks against the existing `aarch64/draft/a64_smoke.hex` stream. *)
 
@@ -42,19 +43,57 @@ Qed.
 
 Inductive A64Instr :=
 | a64_movz_w (rd : nat) (imm16 : N) (hw : nat)
+| a64_movk_w (rd : nat) (imm16 : N) (hw : nat)
+| a64_add_w_imm (rd rn : nat) (imm12 : N)
+| a64_sub_w_imm (rd rn : nat) (imm12 : N)
+| a64_subs_w_imm (rd rn : nat) (imm12 : N)
+| a64_add_x_imm (rd rn : nat) (imm12 : N)
+| a64_sub_x_imm (rd rn : nat) (imm12 : N)
+| a64_ldr_w (rt rn : nat) (imm12 : N)
+| a64_str_w (rt rn : nat) (imm12 : N)
 | a64_nop
 | a64_ret.
 
-Definition a64_movz_w_word
-    (rd : nat) (imm16 : N) (hw : nat) : N :=
-  N.lor 0x52800000%N
+Definition a64_imm16_word
+    (base : N) (rd : nat) (imm16 : N) (hw : nat) : N :=
+  N.lor base
     (N.lor (N.shiftl (N.land (N.of_nat hw) 3%N) 21)
        (N.lor (N.shiftl (N.land imm16 0xFFFF%N) 5)
+              (N.land (N.of_nat rd) 0x1F%N))).
+
+Definition a64_movz_w_word
+    (rd : nat) (imm16 : N) (hw : nat) : N :=
+  a64_imm16_word 0x52800000%N rd imm16 hw.
+
+Definition a64_movk_w_word
+    (rd : nat) (imm16 : N) (hw : nat) : N :=
+  a64_imm16_word 0x72800000%N rd imm16 hw.
+
+Definition a64_imm12_word
+    (base : N) (rd rn : nat) (imm12 : N) : N :=
+  N.lor base
+    (N.lor (N.shiftl (N.land imm12 0xFFF%N) 10)
+       (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
               (N.land (N.of_nat rd) 0x1F%N))).
 
 Definition a64_word (i : A64Instr) : N :=
   match i with
   | a64_movz_w rd imm16 hw => a64_movz_w_word rd imm16 hw
+  | a64_movk_w rd imm16 hw => a64_movk_w_word rd imm16 hw
+  | a64_add_w_imm rd rn imm12 =>
+      a64_imm12_word 0x11000000%N rd rn imm12
+  | a64_sub_w_imm rd rn imm12 =>
+      a64_imm12_word 0x51000000%N rd rn imm12
+  | a64_subs_w_imm rd rn imm12 =>
+      a64_imm12_word 0x71000000%N rd rn imm12
+  | a64_add_x_imm rd rn imm12 =>
+      a64_imm12_word 0x91000000%N rd rn imm12
+  | a64_sub_x_imm rd rn imm12 =>
+      a64_imm12_word 0xD1000000%N rd rn imm12
+  | a64_ldr_w rt rn imm12 =>
+      a64_imm12_word 0xB9400000%N rt rn imm12
+  | a64_str_w rt rn imm12 =>
+      a64_imm12_word 0xB9000000%N rt rn imm12
   | a64_nop => 0xD503201F%N
   | a64_ret => 0xD65F03C0%N
   end.
@@ -66,6 +105,22 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   match i with
   | a64_movz_w rd imm16 hw =>
       (rd < 32)%nat /\ (imm16 < 2 ^ 16)%N /\ (hw < 4)%nat
+  | a64_movk_w rd imm16 hw =>
+      (rd < 32)%nat /\ (imm16 < 2 ^ 16)%N /\ (hw < 4)%nat
+  | a64_add_w_imm rd rn imm12 =>
+      (rd < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
+  | a64_sub_w_imm rd rn imm12 =>
+      (rd < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
+  | a64_subs_w_imm rd rn imm12 =>
+      (rd < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
+  | a64_add_x_imm rd rn imm12 =>
+      (rd < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
+  | a64_sub_x_imm rd rn imm12 =>
+      (rd < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
+  | a64_ldr_w rt rn imm12 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
+  | a64_str_w rt rn imm12 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
   | a64_nop => True
   | a64_ret => True
   end.
@@ -90,6 +145,26 @@ Example a64_encode_movz_smoke :
   [0x01%N; 0x20%N; 0xA1%N; 0x52%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_movz_w2_smoke :
+  a64_encode (a64_movz_w 2 0%N 0) =
+  [0x02%N; 0x00%N; 0x80%N; 0x52%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_movz_7ff_smoke :
+  a64_encode (a64_movz_w 2 0x7FF%N 0) =
+  [0xE2%N; 0xFF%N; 0x80%N; 0x52%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_str_w_smoke :
+  a64_encode (a64_str_w 2 1 12%N) =
+  [0x22%N; 0x30%N; 0x00%N; 0xB9%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_subs_w_smoke :
+  a64_encode (a64_subs_w_imm 5 5 1%N) =
+  [0xA5%N; 0x04%N; 0x00%N; 0x71%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_nop_smoke :
   a64_encode a64_nop =
   [0x1F%N; 0x20%N; 0x03%N; 0xD5%N].
@@ -105,3 +180,5 @@ Print Assumptions a64_le32_byte_lt.
 Print Assumptions a64_encode_length.
 Print Assumptions a64_encode_byte_lt.
 Print Assumptions a64_encode_movz_smoke.
+Print Assumptions a64_encode_str_w_smoke.
+Print Assumptions a64_encode_subs_w_smoke.
