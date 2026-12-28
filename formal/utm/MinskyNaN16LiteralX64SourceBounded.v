@@ -146,7 +146,8 @@ Theorem nan0s_unified_image_x64_source_universality_under_budget :
     left_infinite_ok c0 ->
     lic_halted c0 = false ->
     (exists T,
-      (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat /      lic_source_bounded_halting rows c0 T) ->
+      (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat /\
+      lic_source_bounded_halting rows c0 T) ->
     (left_infinite_eventually_halts rows c0 <->
      X64ClockReferenceHaltedRunN p rows c0).
 Proof.
