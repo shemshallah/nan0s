@@ -11,6 +11,7 @@ From NaNLM Require Import MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64ClockWindow
   MinskyNaN16LiteralLoopRep
   MinskyLeftInfinite MinskyLeftInfiniteEncode
+  MinskyLeftInfiniteEncoding
   MinskyLeftInfiniteLift MinskyLeftInfiniteLeftDepth
   MinskyLeftInfiniteBounded MinskyLeftInfiniteLiftBackward
   MinskyLeftInfiniteUniversality
