@@ -63,7 +63,7 @@ Theorem p1f_R_source_x64_clock_reference_halt_iff :
     X64ClockReferenceHaltedRunN 1 p1r_rows (p1f_shift_start R).
 Proof.
   intro R. split.
-  - intro _. exact (p1f_R_source_x64_clock_reference R).
+  - intros _H. exact (p1f_R_source_x64_clock_reference R).
   - intro Href.
     exact (X64ClockReferenceHaltedRunN_to_source_halt 1 p1r_rows
       (p1f_shift_start R) p1r_rows_wellformed p1r_rows_nonempty
