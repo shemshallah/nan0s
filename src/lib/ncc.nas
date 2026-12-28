@@ -1978,7 +1978,6 @@
 .equ W_CALLSAVE  0xF07AC
 .equ W_EXITCODE  0xF0474      ; last main()/exit() status, returned by ncc_run
 .equ W_INCSTEP   0xF0475      ; ++/-- step preserved across px_emit_store
-.equ W_PARM_SAVE 0xF0476      ; saved W_PARAMP across member funcptr params
 .equ W_BUILTIN_IDX 0xF0477    ; builtin shadowed by a prototype, or -1
 .equ W_EXISTFUNC 0xF0478      ; existing function/prototype with same name, or -1
 .equ W_SWSAVE   0xF0479      ; switch break-count saved across break patching
@@ -4576,7 +4575,14 @@ LD r3,r0,#W_MSG_PARS
 ADD r3,r3,r1
 LD r5,r3,0
 CMP r4,r5
+JMP[EQ] @msg_next
+ADD r1,r4,r0
+ADD r2,r5,r0
+CALL @ty_fp_chain_cmp
+MOVI r2,1
+CMP r1,r2
 JMP[NE] @msg_fail
+msg_next:
 LD r1,r0,#W_MSG_I
 ADD r1,r1,r13
 ST r1,r0,#W_MSG_I
@@ -5610,6 +5616,32 @@ ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_TMP
 ST r2,r0,#W_TY_COUNT
+MOVI r2,16
+tay_l:
+LD r3,r0,#W_TYPEN
+CMP r2,r3
+JMP[GE] @tay_new
+SHL r3,r2,3
+LA r4,#NCC_TYPEB
+ADD r3,r3,r4
+LD r4,r3,#TY_KIND
+MOVI r5,#TY_ARRAY
+CMP r4,r5
+JMP[NE] @tay_next
+LD r4,r3,#TY_BASE
+LD r5,r0,#W_TY_TMP
+CMP r4,r5
+JMP[NE] @tay_next
+LD r4,r3,#TY_COUNT
+LD r5,r0,#W_TY_COUNT
+CMP r4,r5
+JMP[NE] @tay_next
+ADD r1,r2,r0
+JMP @tay_d
+tay_next:
+ADD r2,r2,r13
+JMP @tay_l
+tay_new:
 MOVI r1,#TY_ARRAY
 ST r1,r0,#W_TY_KIND
 LD r1,r0,#W_TY_TMP
@@ -5626,6 +5658,7 @@ ST r0,r0,#W_TY_MEM
 ST r0,r0,#W_TY_NMEM
 ST r0,r0,#W_TY_SIGN
 CALL @ty_new
+tay_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -12892,7 +12925,6 @@ JMP[EQ] @pss_mem_normal_decl
 LD r1,r0,#W_STYPE
 ST r1,r0,#W_FPRET
 LD r1,r0,#W_PARAMP
-ST r1,r0,#W_PARM_SAVE
 ST r1,r0,#W_FPSTART
 ST r0,r0,#W_FPNP
 MOVI r1,#P_LPAREN
@@ -12989,6 +13021,9 @@ CMP r1,r2
 JMP[NE] @pssfp_noid
 CALL @p_adv
 pssfp_noid:
+LD r1,r0,#W_FPTMP
+CALL @p_param_suffix
+ST r1,r0,#W_FPTMP
 LD r2,r0,#W_PARAMP
 ADD r3,r2,r0
 LD r1,r0,#W_FPTMP
@@ -13010,8 +13045,9 @@ LD r1,r0,#W_FPRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
 ST r1,r0,#W_TY_TMP
-LD r1,r0,#W_FPSTART
-LD r2,r0,#W_FPNP
+LD r1,r0,#W_TY_TMP
+LD r2,r0,#W_FPSTART
+LD r3,r0,#W_FPNP
 CALL @ty_func_set_params
 LD r1,r0,#W_FP_MEMVAR
 CMP r1,r0
@@ -13024,8 +13060,6 @@ pssfp_no_var:
 LD r1,r0,#W_TY_TMP
 CALL @ty_ptr
 ST r1,r0,#W_STYPE
-LD r1,r0,#W_PARM_SAVE
-ST r1,r0,#W_PARAMP
 JMP @pss_mem_sized
 pss_mem_normal_decl:
 LD r1,r0,#W_TKA
@@ -26605,7 +26639,14 @@ LD r3,r0,#W_LP_CANDPAR
 ADD r3,r3,r2
 LD r5,r3,0
 CMP r4,r5
+JMP[EQ] @lp_pl_ok
+ADD r1,r4,r0
+ADD r2,r5,r0
+CALL @ty_fp_chain_cmp
+MOVI r2,1
+CMP r1,r2
 JMP[NE] @lp_next
+lp_pl_ok:
 LD r1,r0,#W_LP_I
 ADD r1,r1,r13
 ST r1,r0,#W_LP_I
@@ -42801,22 +42842,29 @@ ADD r14,r14,r13
 CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @pfpl_plain
-ADDI r14,r14,-1
-LD r1,r14,0
+ADDI r3,r14,-1
+LD r1,r3,0
 CALL @p_funcptr_type
-JMP @pfpl_got
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @pfpl_noid
 pfpl_plain:
-ADDI r14,r14,-1
-LD r1,r14,0
+ADDI r3,r14,-1
+LD r1,r3,0
 CALL @p_ptr_suffix
-pfpl_got:
-ST r1,r14,0
-ADD r14,r14,r13
+ADDI r3,r14,-1
+ST r1,r3,0
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
-JMP[NE] @pfpl_noid
+JMP[NE] @pfpl_suf
 CALL @p_adv
+pfpl_suf:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @p_param_suffix
+ADDI r3,r14,-1
+ST r1,r3,0
 pfpl_noid:
 MOVI r1,#P_COMMA
 CALL @p_take_p
@@ -43158,6 +43206,89 @@ ST r1,r0,#W_FP_TMP
 pfat_ref_done:
 LD r1,r0,#W_FP_TMP
 ADDI r14,r14,-7
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_param_adj: r1=parameter type -> adjusted by-value parameter type.
+; C++ [dcl.fct]: an array parameter adjusts to pointer to its element type and
+; a function parameter adjusts to pointer to function.  Other types pass
+; through unchanged.
+ty_param_adj:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @tpadj_array
+MOVI r2,#TY_FUNC
+CMP r1,r2
+JMP[EQ] @tpadj_func
+ADDI r3,r14,-1
+LD r1,r3,0
+JMP @tpadj_ret
+tpadj_array:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_base
+LD r2,r0,#W_TCONST
+CMP r2,r0
+JMP[NE] @tpadj_array_const
+CALL @ty_ptr
+JMP @tpadj_ret
+tpadj_array_const:
+CALL @ty_ptr_const
+JMP @tpadj_ret
+tpadj_func:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @check_func_refq_wrap
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_ptr
+tpadj_ret:
+ADDI r14,r14,-1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_param_suffix: r1=base parameter type, current token follows an optional
+; parameter name.  Parses a direct function declarator suffix `(...)` or an
+; array suffix `[...]`, then applies ty_param_adj so array/function parameter
+; types become pointers by value in function declarations, function/member-
+; function pointer types and function typedef/using parameter lists.
+p_param_suffix:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ppsf_arr
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @ppsf_arr
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @p_func_type_from_params
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @ppsf_adj
+ppsf_arr:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @p_array_suffix
+ADDI r3,r14,-1
+ST r1,r3,0
+ppsf_adj:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_param_adj
+ADDI r14,r14,-1
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -52988,7 +53119,7 @@ ST r2,r0,#W_TY_BASE
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
-JMP[NE] @pfu_no_name
+JMP[NE] @pfu_unnamed_type
 MOVI r1,#SK_LOCAL
 CALL @sym_new_cur
 CALL @px_const_sym
@@ -52996,16 +53127,14 @@ ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 LD r1,r0,#W_TY_ID
-CALL @p_array_suffix
+CALL @p_param_suffix
 ST r1,r0,#W_TY_ID
-CALL @ty_kind
-MOVI r2,#TY_ARRAY
-CMP r1,r2
-JMP[NE] @pfu_alloc
+JMP @pfu_alloc
+pfu_unnamed_type:
 LD r1,r0,#W_TY_ID
-CALL @ty_base
-CALL @ty_ptr
+CALL @p_param_suffix
 ST r1,r0,#W_TY_ID
+JMP @pfu_store_desc
 pfu_alloc:
 LD r1,r0,#W_LOCALB
 LD r1,r0,#W_TY_ID
@@ -53032,7 +53161,7 @@ ST r2,r1,#SY_TYPE
 LD r2,r0,#W_TY_TMP
 ST r2,r1,#SY_SIZE
 ADDI r14,r14,-1
-pfu_no_name:
+pfu_store_desc:
 LD r2,r0,#W_FUNCARG
 LD r3,r0,#W_FUNCNP
 MUL r3,r3,r13

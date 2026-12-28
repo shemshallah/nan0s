@@ -2747,6 +2747,45 @@ order for the rest of the P1 C++17 track.
   trailing noexcept specifications on struct member function-pointer field
   declarations are still not parsed.
 
+- **Function parameter type adjustment by value**
+  (`tools/ncc_cpp_paramdecay_gate.sh`): `ty_param_adj`/`p_param_suffix`
+  implement C++ [dcl.fct] parameter adjustment for by-value parameters:
+  arrays adjust to pointers to their element type (outermost dimension
+  dropped, multi-dimensional arrays become pointer-to-inner-array, and
+  `const` element arrays become pointer-to-const), function types adjust to
+  pointers to function, and other types pass through unchanged.  Direct
+  function declarator parameter suffixes such as `int g(int)` parse through
+  `p_func_type_from_params`; abominable const/ref-qualified function types
+  are rejected via `check_func_refq_wrap` (`!C0017`).  All parameter-list
+  parsers apply the adjustment: `pfu` free/member/constructor parameter
+  lists (named and unnamed), `p_funcptr_param_list` for function/member-
+  function-pointer declarators, typedef/using function type aliases, cast
+  type-ids and nested function-pointer parameters, and `pssfp` struct
+  function-pointer field parameter lists.  `ty_array` now canonicalizes
+  structurally identical array types by base/count so decayed pointer-to-
+  array parameter types in multi-dimensional declarations compare
+  consistently; `link_proto_entry` and `method_sig_match` accept
+  structurally equal function-pointer parameter chains through
+  `ty_fp_chain_cmp`, so prototypes/definitions and member-pointer address
+  selection with function-type parameters link/select correctly.  `pssfp`
+  also passes `ty_func_set_params` the function type/param-start/count and
+  keeps appended `W_PARAMP` entries across fields, so multiple function-
+  pointer fields in one struct retain their parameter types.  Positive
+  coverage includes array parameters (named/unnamed/const/multi-dimensional),
+  typedef-array parameters, function-type and direct-function parameters
+  (including noexcept/variadic aliases), function/member-function pointers,
+  function-type aliases (`typedef`/`using`) and direct function typedefs,
+  constructors, struct function-pointer fields, prototypes/definitions,
+  `static_cast` and alias conversions, clang++/g++ parity and native
+  x86-64.  Negatives cover `!C0048` array/function/const/inner-dimension
+  function-pointer initialization, struct field and member-pointer mismatches
+  and `!C0017` abominable const/ref-qualified function parameter types.
+  Limits: pointer-to-array parameter declarators (`int (*a)[3]`),
+  array-of-function-pointer parameter declarators, `static`/cv-qualified
+  array bounds, and member-function-pointer struct fields remain unsupported.
+  No new kdata scratch words were added; the obsolete `W_PARM_SAVE` word was
+  removed.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

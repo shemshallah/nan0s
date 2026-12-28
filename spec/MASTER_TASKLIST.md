@@ -4065,6 +4065,33 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       operator unsupported and struct member function-pointer field trailing
       noexcept unparsed; gated by `ncc_cpp_noexceptspec_gate` (native x86-64
       positive + 13 negatives).
+- [x] C++ function parameter type adjustment by value: ty_param_adj and
+      p_param_suffix implement [dcl.fct] adjustment of array parameters to
+      pointers to element type (outermost dimension dropped, inner array
+      types canonicalized in ty_array, const element arrays to pointer-to-
+      const) and function parameters to pointers to function, parsing direct
+      function declarator suffixes via p_func_type_from_params and rejecting
+      abominable const/ref-qualified function parameter types through
+      check_func_refq_wrap (!C0017); applied in pfu named/unnamed parameter
+      lists, p_funcptr_param_list (function/member-pointer declarators,
+      typedef/using function aliases, cast type-ids, nested parameters), and
+      pssfp struct function-pointer fields; link_proto_entry and
+      method_sig_match accept structurally equal function-pointer parameter
+      chains via ty_fp_chain_cmp; pssfp now calls ty_func_set_params with
+      function type/param start/count and keeps appended W_PARAMP entries so
+      multiple function-pointer fields retain parameter types; obsolete
+      W_PARM_SAVE removed, no new scratch words; positive covers arrays
+      (named/unnamed/const/multi-dimensional/typedef-array), function types
+      and direct function parameters (noexcept/variadic), function/member-
+      function pointers, typedef/using aliases, constructors, struct
+      function-pointer fields, prototypes/definitions, casts and alias
+      conversions, host clang++/g++ parity and native x86-64; 15 negatives
+      cover !C0048 parameter/array/inner-dimension/const/field/member-pointer
+      mismatches and !C0017 abominable function parameters; limits:
+      pointer-to-array parameter declarators, array-of-function-pointer
+      parameters, static/cv array bounds and member-function-pointer struct
+      fields remain unsupported; gated by `ncc_cpp_paramdecay_gate` (native
+      x86-64 positive + 15 negatives).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
