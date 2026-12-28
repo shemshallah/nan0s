@@ -621,12 +621,12 @@ Example a64_encode_sbfx_lsb_smoke :
   [0x62%N; 0x2C%N; 0x04%N; 0x13%N].
 Proof. vm_compute. reflexivity. Qed.
 
-Example a64_encode_adds_w_smoke :
+Example a64_encode_adds_w_reg_smoke :
   a64_encode (a64_adds_reg false false 2 13 14) =
   [0xA2%N; 0x01%N; 0x0E%N; 0x2B%N].
 Proof. vm_compute. reflexivity. Qed.
 
-Example a64_encode_subs_w_smoke :
+Example a64_encode_subs_w_reg_smoke :
   a64_encode (a64_adds_reg false true 2 13 14) =
   [0xA2%N; 0x01%N; 0x0E%N; 0x6B%N].
 Proof. vm_compute. reflexivity. Qed.
@@ -764,7 +764,7 @@ Print Assumptions a64_encode_strb_w_smoke.
 Print Assumptions a64_encode_strh_w_smoke.
 Print Assumptions a64_encode_ldrh_w_idx_smoke.
 Print Assumptions a64_encode_strh_w_idx_smoke.
-Print Assumptions a64_encode_adds_w_smoke.
-Print Assumptions a64_encode_subs_w_smoke.
+Print Assumptions a64_encode_adds_w_reg_smoke.
+Print Assumptions a64_encode_subs_w_reg_smoke.
 Print Assumptions a64_encode_cmp_w_reg_smoke.
 Print Assumptions a64_encode_subs_x_smoke.

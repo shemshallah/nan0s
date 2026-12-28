@@ -3813,8 +3813,8 @@ def main() -> int:
                 "Example a64_encode_strh_w_smoke",
                 "Example a64_encode_ldrh_w_idx_smoke",
                 "Example a64_encode_strh_w_idx_smoke",
-                "Example a64_encode_adds_w_smoke",
-                "Example a64_encode_subs_w_smoke",
+                "Example a64_encode_adds_w_reg_smoke",
+                "Example a64_encode_subs_w_reg_smoke",
                 "Example a64_encode_cmp_w_reg_smoke",
                 "Example a64_encode_subs_x_smoke",
             )
@@ -3929,8 +3929,8 @@ def main() -> int:
                 "Example a64_decode_strh_w_smoke",
                 "Example a64_decode_ldrh_w_idx_smoke",
                 "Example a64_decode_strh_w_idx_smoke",
-                "Example a64_decode_adds_w_smoke",
-                "Example a64_decode_subs_w_smoke",
+                "Example a64_decode_adds_w_reg_smoke",
+                "Example a64_decode_subs_w_reg_smoke",
                 "Example a64_decode_cmp_w_reg_smoke",
                 "Example a64_decode_subs_x_smoke",
             )

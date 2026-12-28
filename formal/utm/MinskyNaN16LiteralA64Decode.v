@@ -369,12 +369,12 @@ Example a64_decode_ubfx_x_smoke :
   Some (a64_ubfx true 1 1 16%N 32%N).
 Proof. vm_compute. reflexivity. Qed.
 
-Example a64_decode_adds_w_smoke :
+Example a64_decode_adds_w_reg_smoke :
   a64_decode_word 0x2B0E01A2%N =
   Some (a64_adds_reg false false 2 13 14).
 Proof. vm_compute. reflexivity. Qed.
 
-Example a64_decode_subs_w_smoke :
+Example a64_decode_subs_w_reg_smoke :
   a64_decode_word 0x6B0E01A2%N =
   Some (a64_adds_reg false true 2 13 14).
 Proof. vm_compute. reflexivity. Qed.
@@ -520,7 +520,7 @@ Print Assumptions a64_decode_strb_w_smoke.
 Print Assumptions a64_decode_strh_w_smoke.
 Print Assumptions a64_decode_ldrh_w_idx_smoke.
 Print Assumptions a64_decode_strh_w_idx_smoke.
-Print Assumptions a64_decode_adds_w_smoke.
-Print Assumptions a64_decode_subs_w_smoke.
+Print Assumptions a64_decode_adds_w_reg_smoke.
+Print Assumptions a64_decode_subs_w_reg_smoke.
 Print Assumptions a64_decode_cmp_w_reg_smoke.
 Print Assumptions a64_decode_subs_x_smoke.
