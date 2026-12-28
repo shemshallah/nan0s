@@ -20,7 +20,8 @@ Lemma x86_repN_lp_loop_initN_counter_lt32 :
     (n < 2 ^ 32)%nat.
 Proof.
   intros tn c K n head st Hrep.
-  pose proof (xr_bound Hrep 11 ltac:(lia)) as Hbound.
+  destruct Hrep as [Hpc Hlen Hreg Hbound Hmem Hk Hhalt Hwf].
+  specialize (Hbound 11 ltac:(lia)).
   unfold lp_loop_initN in Hbound.
   cbn [lp_reg] in Hbound.
   rewrite lp_loop_init_regsN_r11 in Hbound.
