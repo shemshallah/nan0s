@@ -2395,6 +2395,9 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX86SourceClockIff.v` adds the direct source
   clock-window equivalence
   `nan0s_unified_image_x86_source_clock_reference_iff`.
+  `MinskyNaN16LiteralX86CounterNecessity.v` proves from [x86_repN]
+  that the loop counter is necessarily below [2^32]:
+  `x86_repN_lp_loop_initN_counter_lt32` and its [S m] corollary.
   `MinskyNaN16LiteralX86SourceClockConcrete.v` instantiates the x86
   source-clock theorem at the common `2^20` budget for the concrete base
   classes `p1`, `p1rf`, `p2`, `p2s`, `p2r`, `p3r`, `p1l`, `p1r3` and

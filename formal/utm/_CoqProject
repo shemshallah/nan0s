@@ -349,3 +349,4 @@ MinskyNaN16LiteralA64Exec.v
 MinskyNaN16LiteralA64Decode.v
 MinskyNaN16LiteralX86SourceClockIff.v
 MinskyNaN16LiteralA64Step.v
+MinskyNaN16LiteralX86CounterNecessity.v

@@ -145,6 +145,7 @@ COQ_A64_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralA64Exec.v"
 COQ_A64_DECODE = ROOT / "formal/utm/MinskyNaN16LiteralA64Decode.v"
 COQ_A64_STEP = ROOT / "formal/utm/MinskyNaN16LiteralA64Step.v"
 COQ_X86_SOURCE_CLOCK_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClockIff.v"
+COQ_X86_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX86CounterNecessity.v"
 COQ_X64_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX64CounterNecessity.v"
 COQ_X64_CLOCK_BOUNDED_REFLECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockBoundedReflection.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
@@ -3865,6 +3866,21 @@ def main() -> int:
                 "Lemma a64_step_nop_of_fetch",
                 "Lemma a64_step_ret_of_fetch",
                 "Lemma a64_step_br_of_fetch",
+            )
+        ),
+    )
+    try:
+        x86_counter_necessity_text = COQ_X86_COUNTER_NECESSITY.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 counter-necessity file present", False, str(exc))
+        x86_counter_necessity_text = ""
+    checker.check(
+        "Coq x86 counter-necessity declarations",
+        all(
+            marker in x86_counter_necessity_text
+            for marker in (
+                "Lemma x86_repN_lp_loop_initN_counter_lt32",
+                "Corollary x86_repN_lp_loop_initN_Sm_lt32",
             )
         ),
     )
