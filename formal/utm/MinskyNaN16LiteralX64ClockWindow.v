@@ -267,7 +267,27 @@ Proof.
       Hbefore Hlower Hupper).
 Qed.
 
+Theorem X64ClockReferenceHaltedRunN_of_reference :
+  forall (p : nat) (rows : list WideSourceRow)
+    (c : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c) = p ->
+    left_infinite_ok c ->
+    lic_halted c = false ->
+    X64ReferenceHaltedRunN p rows c ->
+    X64ClockReferenceHaltedRunN p rows c.
+Proof.
+  intros p rows c Hwf Hne Hlen Hok Hhalt0 Href.
+  apply (proj1 (nan0s_unified_image_x64_clock_window_reference_iffN p rows c
+    Hwf Hne Hlen Hok Hhalt0)).
+  apply (lic_x64_head_window_to_clock_window p rows c Hwf Hne Hlen).
+  apply (lic_x64_window_to_head_window rows c Hhalt0).
+  exact (X64ReferenceHaltedRunN_x64_window p rows c Href).
+Qed.
+
 Print Assumptions x64_clock_window_Kw_lt.
+Print Assumptions X64ClockReferenceHaltedRunN_of_reference.
 Print Assumptions lic_x64_head_window_to_clock_window.
 Print Assumptions X64ClockReferenceHaltedRunN_to_source_halt.
 Print Assumptions nan0s_unified_image_x64_clock_window_reference_iffN.
