@@ -20,7 +20,8 @@ Record A64State := {
   a64_pc : N;
   a64_zf : bool;
   a64_cf : bool;
-  a64_halted : bool
+  a64_halted : bool;
+  a64_out : list N
 }.
 
 Definition a64_mask32 : N := 0xFFFFFFFF%N.
@@ -34,7 +35,8 @@ Definition a64_set_reg (s : A64State) (r : nat) (v : N) : A64State :=
      a64_pc := a64_pc s;
      a64_zf := a64_zf s;
      a64_cf := a64_cf s;
-     a64_halted := a64_halted s |}.
+     a64_halted := a64_halted s;
+     a64_out := a64_out s |}.
 
 Definition a64_set_mem (s : A64State) (a v : N) : A64State :=
   {| a64_reg := a64_reg s;
@@ -42,7 +44,8 @@ Definition a64_set_mem (s : A64State) (a v : N) : A64State :=
      a64_pc := a64_pc s;
      a64_zf := a64_zf s;
      a64_cf := a64_cf s;
-     a64_halted := a64_halted s |}.
+     a64_halted := a64_halted s;
+     a64_out := a64_out s |}.
 
 Definition a64_set_pc (s : A64State) (pc : N) : A64State :=
   {| a64_reg := a64_reg s;
@@ -50,7 +53,8 @@ Definition a64_set_pc (s : A64State) (pc : N) : A64State :=
      a64_pc := pc;
      a64_zf := a64_zf s;
      a64_cf := a64_cf s;
-     a64_halted := a64_halted s |}.
+     a64_halted := a64_halted s;
+     a64_out := a64_out s |}.
 
 Definition a64_set_flags (s : A64State) (zf cf : bool) : A64State :=
   {| a64_reg := a64_reg s;
@@ -58,7 +62,17 @@ Definition a64_set_flags (s : A64State) (zf cf : bool) : A64State :=
      a64_pc := a64_pc s;
      a64_zf := zf;
      a64_cf := cf;
-     a64_halted := a64_halted s |}.
+     a64_halted := a64_halted s;
+     a64_out := a64_out s |}.
+
+Definition a64_append_out (s : A64State) (v : N) : A64State :=
+  {| a64_reg := a64_reg s;
+     a64_mem := a64_mem s;
+     a64_pc := a64_pc s;
+     a64_zf := a64_zf s;
+     a64_cf := a64_cf s;
+     a64_halted := a64_halted s;
+     a64_out := a64_out s ++ [v] |}.
 
 Definition a64_shift_imm16 (imm16 : N) (hw : nat) (mask : N) : N :=
   N.land (N.shiftl (N.land imm16 0xFFFF%N) (N.of_nat (16 * hw))) mask.
@@ -155,7 +169,11 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s rt (N.land (a64_mem s addr) a64_mask32)
   | a64_str_w rt rn imm12 =>
       let addr := a64_offset_addr (a64_reg s rn) imm12 in
-      a64_set_mem s addr (N.land (a64_reg s rt) a64_mask32)
+      let v := N.land (a64_reg s rt) a64_mask32 in
+      let s1 := a64_set_mem s addr v in
+      if N.eqb addr 0x09000000%N
+      then a64_append_out s1 (N.land (a64_reg s rt) 0xFF%N)
+      else s1
   | a64_movz_x rd imm16 hw =>
       a64_set_reg s rd (a64_shift_imm16 imm16 hw a64_mask64)
   | a64_movk_x rd imm16 hw =>
@@ -287,13 +305,21 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_append_out_mem :
+  forall s v, a64_mem (a64_append_out s v) = a64_mem s.
+Proof. intros. reflexivity. Qed.
+
 Lemma a64_exec_str_w_mem :
   forall s rt rn imm12,
     a64_mem (a64_exec (a64_str_w rt rn imm12) s)
         (a64_offset_addr (a64_reg s rn) imm12) =
     N.land (a64_reg s rt) a64_mask32.
 Proof.
-  intros. unfold a64_exec. apply a64_set_mem_same.
+  intros s rt rn imm12.
+  unfold a64_exec. cbn zeta.
+  destruct (N.eqb (a64_offset_addr (a64_reg s rn) imm12) 0x09000000%N).
+  - rewrite a64_append_out_mem. apply a64_set_mem_same.
+  - apply a64_set_mem_same.
 Qed.
 
 Lemma a64_exec_nop :
@@ -303,6 +329,7 @@ Proof. intro s. reflexivity. Qed.
 Print Assumptions a64_set_reg_same.
 Print Assumptions a64_set_reg_other.
 Print Assumptions a64_set_mem_same.
+Print Assumptions a64_append_out_mem.
 Print Assumptions a64_exec_movz_w_reg.
 Print Assumptions a64_exec_add_w_reg.
 Print Assumptions a64_exec_ldr_w_reg.

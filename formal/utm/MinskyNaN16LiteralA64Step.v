@@ -65,7 +65,8 @@ Definition a64_state_with_reg_pc
      a64_pc := pc;
      a64_zf := false;
      a64_cf := false;
-     a64_halted := false |}.
+     a64_halted := false;
+     a64_out := [] |}.
 
 Definition a64_state_of_mem (mem : N -> N) : A64State :=
   {| a64_reg := fun _ => 0%N;
@@ -73,7 +74,8 @@ Definition a64_state_of_mem (mem : N -> N) : A64State :=
      a64_pc := 0%N;
      a64_zf := false;
      a64_cf := false;
-     a64_halted := false |}.
+     a64_halted := false;
+     a64_out := [] |}.
 
 Definition a64_smoke_bytes : list N :=
   [0x01%N; 0x20%N; 0xA1%N; 0x52%N;
@@ -295,6 +297,13 @@ Example a64_draft_first_load_smoke :
   a64_pc (a64_run 10%nat a64_draft14_state) = 0x28%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
+Example a64_draft_run81_out_smoke :
+  a64_out (a64_run 81%nat a64_draft14_state) =
+  [0x4E%N; 0x61%N; 0x4E%N; 0x2F%N; 0x30%N; 0x53%N; 0x20%N;
+   0x41%N; 0x36%N; 0x34%N; 0x20%N; 0x52%N; 0x45%N; 0x41%N;
+   0x44%N; 0x59%N; 0x0D%N; 0x0A%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_draft_run81_smoke :
   a64_pc (a64_run 81%nat a64_draft14_state) = 0x34%N /\
   a64_reg (a64_run 81%nat a64_draft14_state) 4 = 0x4A%N /\
@@ -327,3 +336,4 @@ Print Assumptions a64_loop_six_steps_smoke.
 Print Assumptions a64_draft_adr_smoke.
 Print Assumptions a64_draft_first_load_smoke.
 Print Assumptions a64_draft_run81_smoke.
+Print Assumptions a64_draft_run81_out_smoke.
