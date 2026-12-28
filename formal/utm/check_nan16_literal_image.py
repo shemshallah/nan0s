@@ -3464,6 +3464,7 @@ def main() -> int:
             for marker in (
                 "Definition lic_source_forward_clock",
                 "Definition lic_source_clock_window",
+                "Theorem lic_x64_clock_window_of_source_clock_window",
                 "Theorem nan0s_unified_image_x64_source_clock_reference",
                 "Theorem nan0s_unified_image_x64_source_clock_window_complete",
                 "Corollary nan0s_unified_image_x64_source_clock_window_bounded",
