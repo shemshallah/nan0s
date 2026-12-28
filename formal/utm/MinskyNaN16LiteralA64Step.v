@@ -187,6 +187,62 @@ Proof.
   cbn [a64_is_control a64_exec]. reflexivity.
 Qed.
 
+Definition a64_bcond_taken_state : A64State :=
+  a64_set_flags
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_b_cond 0%N 2%N))) 0 0%N 0%N)
+    true false.
+
+Definition a64_bcond_not_taken_state : A64State :=
+  a64_set_flags
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_b_cond 0%N 2%N))) 0 0%N 0%N)
+    false false.
+
+Definition a64_cbz_zero_state : A64State :=
+  a64_state_with_reg_pc
+    (a64_load_bytes (a64_encode (a64_cbz_w 1 2%N))) 1 0%N 0%N.
+
+Definition a64_cbz_nonzero_state : A64State :=
+  a64_state_with_reg_pc
+    (a64_load_bytes (a64_encode (a64_cbz_w 1 2%N))) 1 5%N 0%N.
+
+Definition a64_mov_x_state : A64State :=
+  a64_state_with_reg_pc
+    (a64_load_bytes (a64_encode (a64_mov_x_reg 2 19)))
+    19 0xDEADBEEF%N 0%N.
+
+Definition a64_add_lsl12_state : A64State :=
+  a64_state_with_reg_pc
+    (a64_load_bytes (a64_encode (a64_add_x_imm_lsl12 1 1 2%N)))
+    1 0x1000%N 0%N.
+
+Example a64_step_bcond_taken_smoke :
+  a64_pc (a64_step a64_bcond_taken_state) = 8%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_step_bcond_not_taken_smoke :
+  a64_pc (a64_step a64_bcond_not_taken_state) = 4%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_step_cbz_zero_smoke :
+  a64_pc (a64_step a64_cbz_zero_state) = 8%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_step_cbz_nonzero_smoke :
+  a64_pc (a64_step a64_cbz_nonzero_state) = 4%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_step_mov_x_smoke :
+  a64_reg (a64_step a64_mov_x_state) 2 = 0xDEADBEEF%N /\
+  a64_pc (a64_step a64_mov_x_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_add_lsl12_smoke :
+  a64_reg (a64_step a64_add_lsl12_state) 1 = 0x3000%N /\
+  a64_pc (a64_step a64_add_lsl12_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Print Assumptions a64_fetch_first_smoke.
 Print Assumptions a64_step1_smoke.
 Print Assumptions a64_step2_smoke.
@@ -200,3 +256,9 @@ Print Assumptions a64_step_b_smoke.
 Print Assumptions a64_step_nop_of_fetch.
 Print Assumptions a64_step_ret_of_fetch.
 Print Assumptions a64_step_br_of_fetch.
+Print Assumptions a64_step_bcond_taken_smoke.
+Print Assumptions a64_step_bcond_not_taken_smoke.
+Print Assumptions a64_step_cbz_zero_smoke.
+Print Assumptions a64_step_cbz_nonzero_smoke.
+Print Assumptions a64_step_mov_x_smoke.
+Print Assumptions a64_step_add_lsl12_smoke.
