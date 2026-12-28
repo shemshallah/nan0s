@@ -99,8 +99,9 @@ Proof.
       (apply Nat.pow_le_mono_r; lia).
     assert (H528lt : 528 < 2 ^ 20) by
       (eapply Nat.lt_le_trans; [exact H528lt1024|exact Hpow]).
+    assert (Hle528 : S m0 <= 528) by lia.
     assert (HSm20 : S m0 < 2 ^ 20) by
-      (eapply Nat.le_lt_trans; [lia|exact H528lt]).
+      exact (Nat.le_lt_trans (S m0) 528 (2 ^ 20) Hle528 H528lt).
     exact (x64_lt32_of_lt20 _ HSm20). }
   assert (HclkK : (Kw <= lic_bounded_clock (lic_lift_rows always_right_rows)
       Kw (lic_head c0 - Z.of_nat Kw - 2) (lic_lift_cfg c0))%nat).
