@@ -324,3 +324,4 @@ MinskyNaN16LiteralX64Unconditional.v
 MinskyNaN16LiteralX64ReferenceBinary.v
 MinskyNaN16LiteralX64HeadWindow.v
 MinskyNaN16LiteralX64BinaryDirect.v
+MinskyNaN16LiteralX64FamilyDirect.v

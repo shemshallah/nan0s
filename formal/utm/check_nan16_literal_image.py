@@ -122,6 +122,7 @@ COQ_X64_UNCONDITIONAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Unconditional.v"
 COQ_X64_REFERENCE_BINARY = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceBinary.v"
 COQ_X64_HEAD_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64HeadWindow.v"
 COQ_X64_BINARY_DIRECT = ROOT / "formal/utm/MinskyNaN16LiteralX64BinaryDirect.v"
+COQ_X64_FAMILY_DIRECT = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyDirect.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3371,6 +3372,25 @@ def main() -> int:
             for marker in (
                 "Theorem x64_binary_halt_of_native_head_bounds",
                 "Theorem x64_reference_halted_of_native_head_bounds",
+            )
+        ),
+    )
+    try:
+        x64_family_direct_text = COQ_X64_FAMILY_DIRECT.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 direct family-wrapper file present", False, str(exc))
+        x64_family_direct_text = ""
+    checker.check(
+        "Coq x64 direct family-wrapper declarations",
+        all(
+            marker in x64_family_direct_text
+            for marker in (
+                "Theorem p1f_R_x64_binary_halt_direct",
+                "Theorem p1r_R_x64_binary_halt_direct",
+                "Theorem pwr_R_x64_binary_halt_direct",
+                "Theorem pwl_x64_binary_halt_direct",
+                "Theorem p1f_R_x64_reference_halted_direct",
+                "Theorem p1f_r2_x64_reference_halted_direct",
             )
         ),
     )
