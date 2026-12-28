@@ -23,7 +23,7 @@ From NaNLM Require Import MinskyNaN16LiteralMachine
   MinskyNaN16LiteralUnifiedP3RFam
   MinskyNaN16LiteralUnifiedPWRight
   MinskyNaN16LiteralUnifiedPWLookup
-  MinskyLeftInfinite MinskyLeftInfiniteEncode
+  MinskyLeftInfinite MinskyLeftInfiniteEncode MinskyWideSource
   MinskyLeftInfiniteUniversality MinskyLeftInfiniteClockRun.
 
 Open Scope nat_scope.
