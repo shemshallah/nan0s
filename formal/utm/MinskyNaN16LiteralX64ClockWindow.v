@@ -31,6 +31,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralLoopIter MinskyNaN16LiteralLoopRep
   MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralX86Concrete
   MinskyLeftInfinite MinskyLeftInfiniteEncode
+  MinskyLeftInfiniteEncoding
   MinskyLeftInfiniteLift MinskyLeftInfiniteSentinel
   MinskyLeftInfiniteLeftDepth
   MinskyLeftInfiniteBounded MinskyLeftInfiniteLiftBackward
