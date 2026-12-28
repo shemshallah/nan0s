@@ -88,6 +88,7 @@ Inductive A64Instr :=
 | a64_udiv (is64 : bool) (rd rn rm : nat)
 | a64_neg_reg (is64 : bool) (rd rm : nat)
 | a64_ubfx (is64 : bool) (rd rn : nat) (lsb width : N)
+| a64_sbfx (is64 : bool) (rd rn : nat) (lsb width : N)
 | a64_shift_reg (is64 : bool) (op : A64ShiftOp) (rd rn rm : nat)
 | a64_rev16 (is64 : bool) (rd rn : nat)
 | a64_rev (is64 : bool) (rd rn : nat)
@@ -207,6 +208,16 @@ Definition a64_ubfx_word
           (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
                  (N.land (N.of_nat rd) 0x1F%N)))).
 
+Definition a64_sbfx_word
+    (is64 : bool) (rd rn : nat) (lsb width : N) : N :=
+  let base := if is64 then 0x93400000%N else 0x13000000%N in
+  N.lor base
+    (N.lor (N.shiftl (N.land lsb 0x3F%N) 16)
+       (N.lor (N.shiftl
+                 (N.land (N.sub (N.add lsb width) 1%N) 0x3F%N) 10)
+          (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
+                 (N.land (N.of_nat rd) 0x1F%N)))).
+
 Definition a64_shift_base
     (is64 : bool) (op : A64ShiftOp) : N :=
   let base :=
@@ -318,6 +329,8 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_neg_reg is64 rd rm => a64_neg_word is64 rd rm
   | a64_ubfx is64 rd rn lsb width =>
       a64_ubfx_word is64 rd rn lsb width
+  | a64_sbfx is64 rd rn lsb width =>
+      a64_sbfx_word is64 rd rn lsb width
   | a64_shift_reg is64 op rd rn rm =>
       a64_shift_word is64 op rd rn rm
   | a64_rev16 is64 rd rn =>
@@ -409,6 +422,10 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
       (1 <= width)%N /\
       (if is64 then width <= 64 else width <= 32)%N /\
       (lsb < width)%N
+  | a64_sbfx is64 rd rn lsb width =>
+      (rd < 31)%nat /\ (rn < 31)%nat /\
+      (1 <= width)%N /\
+      (N.add lsb width <= (if is64 then 64 else 32))%N
   | a64_shift_reg _is64 _op rd rn rm =>
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_rev16 _is64 rd rn => (rd < 31)%nat /\ (rn < 31)%nat
@@ -552,6 +569,21 @@ Example a64_encode_ubfx_x_smoke :
   [0x21%N; 0x7C%N; 0x50%N; 0xD3%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_sbfx_w_smoke :
+  a64_encode (a64_sbfx false 14 11 0%N 16%N) =
+  [0x6E%N; 0x3D%N; 0x00%N; 0x13%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_sbfx_x_smoke :
+  a64_encode (a64_sbfx true 13 13 0%N 32%N) =
+  [0xAD%N; 0x7D%N; 0x40%N; 0x93%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_sbfx_lsb_smoke :
+  a64_encode (a64_sbfx false 2 3 4%N 8%N) =
+  [0x62%N; 0x2C%N; 0x04%N; 0x13%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_lsr_reg_smoke :
   a64_encode (a64_shift_reg false a64_shift_lsr 3 20 5) =
   [0x83%N; 0x26%N; 0xC5%N; 0x1A%N].
@@ -642,3 +674,6 @@ Print Assumptions a64_encode_madd_w_smoke.
 Print Assumptions a64_encode_msub_w_smoke.
 Print Assumptions a64_encode_udiv_x_smoke.
 Print Assumptions a64_encode_udiv_w_smoke.
+Print Assumptions a64_encode_sbfx_w_smoke.
+Print Assumptions a64_encode_sbfx_x_smoke.
+Print Assumptions a64_encode_sbfx_lsb_smoke.

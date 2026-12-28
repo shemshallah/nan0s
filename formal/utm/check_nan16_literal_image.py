@@ -3805,6 +3805,9 @@ def main() -> int:
                 "Example a64_encode_msub_w_smoke",
                 "Example a64_encode_udiv_x_smoke",
                 "Example a64_encode_udiv_w_smoke",
+                "Example a64_encode_sbfx_w_smoke",
+                "Example a64_encode_sbfx_x_smoke",
+                "Example a64_encode_sbfx_lsb_smoke",
             )
         ),
     )
@@ -3835,6 +3838,7 @@ def main() -> int:
                 "Definition a64_rev16_w_val",
                 "Definition a64_rev_x_val",
                 "Definition a64_ubfx_val",
+                "Definition a64_sbfx_val",
                 "Definition a64_madd_val",
                 "Definition a64_msub_val",
                 "Definition a64_udiv_val",
@@ -3846,6 +3850,7 @@ def main() -> int:
                 "Lemma a64_exec_ldr_x_idx_reg",
                 "Lemma a64_exec_str_x_idx_mem",
                 "Lemma a64_exec_ubfx_reg",
+                "Lemma a64_exec_sbfx_reg",
                 "Lemma a64_exec_madd_reg",
                 "Lemma a64_exec_msub_reg",
                 "Lemma a64_exec_udiv_reg",
@@ -3897,6 +3902,9 @@ def main() -> int:
                 "Example a64_decode_msub_w_smoke",
                 "Example a64_decode_udiv_x_smoke",
                 "Example a64_decode_udiv_w_smoke",
+                "Example a64_decode_sbfx_w_smoke",
+                "Example a64_decode_sbfx_x_smoke",
+                "Example a64_decode_sbfx_lsb_smoke",
             )
         ),
     )
@@ -3958,6 +3966,9 @@ def main() -> int:
                 "Example a64_step_msub_smoke",
                 "Example a64_step_udiv_w_smoke",
                 "Example a64_step_udiv_by_zero_smoke",
+                "Example a64_step_sbfx_w_smoke",
+                "Example a64_step_sbfx_x_smoke",
+                "Example a64_step_sbfx_lsb_smoke",
                 "Lemma a64_step_nop_of_fetch",
                 "Lemma a64_step_ret_of_fetch",
                 "Lemma a64_step_br_of_fetch",

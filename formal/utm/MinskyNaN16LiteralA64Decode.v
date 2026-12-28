@@ -97,6 +97,18 @@ Definition a64_decode_word (w : N) : option A64Instr :=
     Some (a64_rev false (a64_dec_rd w) (a64_dec_rn w))
   else if N.eqb (N.land w 0xFFFFFC00%N) 0xDAC00800%N then
     Some (a64_rev true (a64_dec_rd w) (a64_dec_rn w))
+  else if N.eqb (N.land w 0xFFC00000%N) 0x13000000%N then
+    if N.leb (a64_dec_lsb w) (a64_dec_width_minus1 w)
+    then Some (a64_sbfx false (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_lsb w)
+      (N.add (N.sub (a64_dec_width_minus1 w) (a64_dec_lsb w)) 1%N))
+    else None
+  else if N.eqb (N.land w 0xFFC00000%N) 0x93400000%N then
+    if N.leb (a64_dec_lsb w) (a64_dec_width_minus1 w)
+    then Some (a64_sbfx true (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_lsb w)
+      (N.add (N.sub (a64_dec_width_minus1 w) (a64_dec_lsb w)) 1%N))
+    else None
   else if N.eqb (N.land w 0xFFC00000%N) 0x53000000%N then
     Some (a64_ubfx false (a64_dec_rd w) (a64_dec_rn w)
       (a64_dec_lsb w) (N.add (a64_dec_width_minus1 w) 1%N))
@@ -333,6 +345,21 @@ Example a64_decode_ubfx_x_smoke :
   Some (a64_ubfx true 1 1 16%N 32%N).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_sbfx_w_smoke :
+  a64_decode_word 0x13003D6E%N =
+  Some (a64_sbfx false 14 11 0%N 16%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_sbfx_x_smoke :
+  a64_decode_word 0x93407DAD%N =
+  Some (a64_sbfx true 13 13 0%N 32%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_sbfx_lsb_smoke :
+  a64_decode_word 0x13042C62%N =
+  Some (a64_sbfx false 2 3 4%N 8%N).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_lsr_reg_smoke :
   a64_decode_word 0x1AC52683%N =
   Some (a64_shift_reg false a64_shift_lsr 3 20 5).
@@ -416,3 +443,6 @@ Print Assumptions a64_decode_madd_w_smoke.
 Print Assumptions a64_decode_msub_w_smoke.
 Print Assumptions a64_decode_udiv_x_smoke.
 Print Assumptions a64_decode_udiv_w_smoke.
+Print Assumptions a64_decode_sbfx_w_smoke.
+Print Assumptions a64_decode_sbfx_x_smoke.
+Print Assumptions a64_decode_sbfx_lsb_smoke.

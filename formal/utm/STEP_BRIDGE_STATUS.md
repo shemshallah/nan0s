@@ -3302,7 +3302,7 @@ interfaces.  AArch64 formalization has started in
 encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
 `ADD`/`SUB`/`SUBS`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
 register operations (`AND`/`ORR`/`EOR`/`ANDS`), register `ADD`/`SUB`,
-`MUL`/`NEG`, bitfield extract `UBFX` (W and X), variable register
+`MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
 shifts (`LSL`/`LSR`/`ASR`), `REV`/`REV16`, multiply-accumulate
 `MADD`/`MSUB`, unsigned divide `UDIV`, indexed-register `LDR`/`STR`
 (W and X, with the scaled index), and unconditional/conditional register
@@ -3326,8 +3326,8 @@ last byte written to `0x09000000`), verifies the recorded UART output
 list equals the full `"NaN/0S A64 READY\r\n"` byte sequence, and has
 fetch-to-step lemmas for NOP, RET and BR, and step smoke tests for the
 indexed-register load/store forms, `UBFX`, variable register shifts and
-`REV`/`REV16`, `MADD`/`MSUB` and `UDIV` (including divide-by-zero).
-It does not yet have a general
+`REV`/`REV16`, `MADD`/`MSUB`, `UDIV` (including divide-by-zero) and
+`SBFX` sign-extension.  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 

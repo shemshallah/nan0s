@@ -229,6 +229,18 @@ Definition a64_udiv_val
   then 0%N
   else N.land (N.div aa bb) mask.
 
+Definition a64_sbfx_val
+    (is64 : bool) (v lsb width : N) : N :=
+  let mask := a64_width_mask is64 in
+  let x := N.land v mask in
+  let fieldmask := N.sub (N.shiftl 1%N width) 1%N in
+  let extracted := N.land (N.shiftr x lsb) fieldmask in
+  let sign := N.land
+    (N.shiftr extracted (N.sub width 1%N)) 1%N in
+  if N.eqb sign 1%N
+  then N.land (N.lor extracted (N.sub mask fieldmask)) mask
+  else extracted.
+
 Definition a64_ubfx_val
     (is64 : bool) (v lsb width : N) : N :=
   let mask := a64_width_mask is64 in
@@ -399,6 +411,8 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
         (if is64 then a64_sub_x 0%N b else a64_sub_w 0%N b)
   | a64_ubfx is64 rd rn lsb width =>
       a64_set_reg s rd (a64_ubfx_val is64 (a64_reg s rn) lsb width)
+  | a64_sbfx is64 rd rn lsb width =>
+      a64_set_reg s rd (a64_sbfx_val is64 (a64_reg s rn) lsb width)
   | a64_shift_reg is64 op rd rn rm =>
       a64_set_reg s rd
         (a64_shift_val is64 op (a64_reg s rn) (a64_reg s rm))
@@ -563,6 +577,14 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_sbfx_reg :
+  forall s is64 rd rn lsb width,
+    a64_reg (a64_exec (a64_sbfx is64 rd rn lsb width) s) rd =
+    a64_sbfx_val is64 (a64_reg s rn) lsb width.
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
 Lemma a64_exec_shift_reg :
   forall s is64 op rd rn rm,
     a64_reg (a64_exec (a64_shift_reg is64 op rd rn rm) s) rd =
@@ -612,3 +634,4 @@ Print Assumptions a64_exec_rev_reg.
 Print Assumptions a64_exec_madd_reg.
 Print Assumptions a64_exec_msub_reg.
 Print Assumptions a64_exec_udiv_reg.
+Print Assumptions a64_exec_sbfx_reg.
