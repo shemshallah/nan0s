@@ -115,7 +115,7 @@ Proof.
   intros p rows c H.
   destruct H as [tn [Kw [m [k [X H]]]]].
   destruct H as
-    (_ & _ & _ & _ & _ & Hbefore & _ & _ & _ & _ & _ & _ & _ & _).
+    (Hmpos & _ & _ & _ & _ & Hbefore & _ & _ & _ & _ & _ & _ & _ & _).
   destruct (lic_halted c) eqn:Eh; [|reflexivity].
   exfalso.
   specialize (Hbefore 0 ltac:(lia)).
