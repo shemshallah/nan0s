@@ -4100,11 +4100,13 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       native x86-64; 13 negatives cover !C001F empty/nonconstant
       expressions, !C000A missing ')' and !C0048/!C000B noexcept mismatches
       in pointer/member-pointer init/static_cast/call/overload/evaluated
-      false cases; limits: p_cexpr subset only (no relational/logical/
-      conditional/sizeof/call/type-trait expressions), noexcept expression
-      operator unsupported and struct member function-pointer field trailing
-      noexcept unparsed; gated by `ncc_cpp_noexceptspec_gate` (native x86-64
-      positive + 13 negatives).
+      false cases; limits at that slice: p_cexpr subset only (no
+      relational/logical/conditional/sizeof/call/type-trait expressions),
+      noexcept expression operator unsupported (covered by the next
+      `ncc_cpp_noexceptop_gate` entry below) and struct member
+      function-pointer field trailing noexcept unparsed (covered by
+      `ncc_cpp_mfpfield_gate`); gated by `ncc_cpp_noexceptspec_gate` (native
+      x86-64 positive + 13 negatives).
 - [x] C++ function parameter type adjustment by value: ty_param_adj and
       p_param_suffix implement [dcl.fct] adjustment of array parameters to
       pointers to element type (outermost dimension dropped, inner array
@@ -4227,6 +4229,32 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       names and user declarations named `__func__` are not separately
       diagnosed; new scratch W_FN_DEPTH/W_FN_TMP/W_FN_LEN/W_FN_SRC at
       0xF0964..0xF0967; gated by `ncc_funcname_gate`.
+- [x] C++17 `noexcept(expression)` operator: pp_ident detects identifier
+      `noexcept` followed by `(` and calls p_noexcept_op, which parses the
+      unevaluated operand through p_expr, restores W_IRPC/W_LOCALB to discard
+      its IR, and pushes compile-time bool 0/1; during the operand parse
+      W_NX_TRACK/W_NX_THROW track potentially throwing operations: ir_emit
+      decodes direct I_CALL symbol indices and checks the SY_USED noexcept bit
+      (free functions, overload selection, methods, constructors, conversion
+      calls), pp_call_fp_is/pxf_call_after_setup call nx_note_callee_type for
+      function/member-function pointer callees (unwrapping pointer/ref layers
+      and TY_MFUNC to TY_FUNC), virtual method/operator/destructor I_VCALL
+      sites check their selected symbol via nx_note_sym, and
+      dynamic_cast<T&> marks throwing while dynamic_cast<T*> remains
+      non-throwing; nested noexcept(...) isolates and restores outer
+      tracking state; positive covers literals/arithmetic, free/overloaded/
+      member/static/out-of-line calls, parameterized noexcept callees,
+      function/member-function pointers and (*fp)(), conversion operators,
+      virtual dispatch, nested noexcept, sizeof/cast operands, dynamic_cast
+      pointer/reference, static_assert use, host clang++/g++ parity and
+      native x86-64; 12 negatives cover malformed/missing-paren operands,
+      undeclared names/members, wrong-operator syntax, pointer noexcept
+      mismatch and invalid lvalue/assignment uses with host clang++/g++
+      rejection of every negative; limits: new/delete failure exceptions,
+      implicit destructor exception specs, polymorphic typeid null throws and
+      throw expressions are not modelled, and the operand is only parsed for
+      call/type effects; new scratch W_NX_TRACK/W_NX_THROW at
+      0xF0C7A..0xF0C7B; gated by `ncc_cpp_noexceptop_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

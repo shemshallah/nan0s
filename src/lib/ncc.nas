@@ -1880,6 +1880,8 @@
 .equ W_FN_TMP     0xF0965  ; __func__ name length scratch
 .equ W_FN_LEN     0xF0966  ; __func__ sizeof/name length scratch
 .equ W_FN_SRC     0xF0967  ; __func__ class tag source word address
+.equ W_NX_TRACK   0xF0C7A  ; 1 while parsing a noexcept operator operand
+.equ W_NX_THROW   0xF0C7B  ; 1 when the noexcept operand may throw
 .equ NCC_FNSTK    2320000  ; nested __func__ name frames: 16 x 66 words
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
@@ -8635,6 +8637,28 @@ kw_tab:
 ir_emit:
 ST r15,r14,0
 ADD r14,r14,r13
+; noexcept(expr) throw tracking: direct calls carry their symbol index in the
+; low half of the I_CALL operand; check the callee's noexcept bit while an
+; operand is being parsed.
+LD r3,r0,#W_NX_TRACK
+CMP r3,r0
+JMP[EQ] @ie_notrack
+LD r3,r0,#W_NX_THROW
+CMP r3,r0
+JMP[NE] @ie_notrack
+MOVI r3,#I_CALL
+CMP r1,r3
+JMP[NE] @ie_notrack
+MOVI r4,0xFFFF
+BOOL.8 r4,r2,r4
+ST r2,r14,0
+ADD r14,r14,r13
+ADD r1,r4,r0
+CALL @nx_note_sym
+SUB r14,r14,r13
+LD r2,r14,0
+MOVI r1,#I_CALL
+ie_notrack:
 LD r3,r0,#W_IRPC
 LA r4,#NCC_IREND
 CMP r3,r4
@@ -20429,6 +20453,27 @@ ST r0,r0,#W_LVAL
 CALL @p_adv
 JMP @pp_done
 pp_ident:
+; C++17 noexcept operator: identifier `noexcept` followed by '('.
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pp_ident_not_noexc
+LA r2,@ncc_s_noexcept
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pp_ident_not_noexc
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pp_ident_not_noexc
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pp_ident_not_noexc
+CALL @p_noexcept_op
+JMP @pp_done
+pp_ident_not_noexc:
 ; C11/C++17 predefined function identifier __func__
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -21144,6 +21189,8 @@ ST r0,r0,#W_CALLSYM
 LD r1,r0,#W_FPTR_TYPE
 CALL @ty_base
 ST r1,r0,#W_CALLFTYPE
+LD r1,r0,#W_CALLFTYPE
+CALL @nx_note_callee_type
 MOVI r1,1
 ST r1,r14,0
 ADD r14,r14,r13
@@ -23190,6 +23237,9 @@ LD r2,r0,#W_VP_VPTR
 SHL r2,r2,16
 BOOL.14 r1,r1,r2
 ST r1,r0,#W_VP_PACK
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @nx_note_sym
 LA r1,#I_VCALL
 LD r2,r0,#W_VP_PACK
 CALL @ir_emit
@@ -23924,6 +23974,8 @@ MOVI r1,2
 ST r1,r14,0
 ADD r14,r14,r13
 pxf_call_after_setup:
+LD r1,r0,#W_CALLFTYPE
+CALL @nx_note_callee_type
 MOVI r1,#P_RPAREN
 CALL @p_at_p
 CMP r1,r0
@@ -24687,6 +24739,8 @@ BOOL.14 r1,r1,r2
 MOVI r2,512
 BOOL.14 r1,r1,r2
 ST r1,r0,#W_VP_PACK
+LD r1,r0,#W_ARR_SYM
+CALL @nx_note_sym
 LA r1,#I_VCALL
 LD r2,r0,#W_VP_PACK
 CALL @ir_emit
@@ -28419,6 +28473,8 @@ BOOL.14 r1,r1,r2
 MOVI r2,512
 BOOL.14 r1,r1,r2
 ST r1,r0,#W_VP_PACK
+LD r1,r0,#W_MT_SYM
+CALL @nx_note_sym
 LA r1,#I_VCALL
 LD r2,r0,#W_VP_PACK
 CALL @ir_emit
@@ -34773,6 +34829,7 @@ CALL @ir_emit
 JMP @pdc_done
 pdc_ref:
 ; reference dynamic_cast: operand must be a polymorphic class lvalue
+CALL @nx_mark_throw
 LD r1,r0,#W_ETYPE
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
@@ -41510,6 +41567,8 @@ BOOL.14 r1,r1,r2
 MOVI r2,512
 BOOL.14 r1,r1,r2
 ST r1,r0,#W_VP_PACK
+LD r1,r0,#W_CTOR_SYM
+CALL @nx_note_sym
 LA r1,#I_VCALL
 LD r2,r0,#W_VP_PACK
 CALL @ir_emit
@@ -43861,6 +43920,179 @@ ADDI r3,r14,-1
 LD r1,r3,0
 CALL @ty_param_adj
 ADDI r14,r14,-1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ---- C++17 noexcept expression operator --------------------------------
+; nx_mark_throw: note a potentially-throwing construct while parsing the
+; unevaluated operand of noexcept(expr).
+nx_mark_throw:
+LD r1,r0,#W_NX_TRACK
+CMP r1,r0
+JMP[EQ] @nmt_d
+MOVI r1,1
+ST r1,r0,#W_NX_THROW
+nmt_d:
+RET
+
+; nx_note_sym: r1=symbol index; while tracking a noexcept operand, mark the
+; expression potentially throwing unless the callee symbol carries the
+; noexcept bit in SY_USED (0x00800000).  Builtins carry no noexcept bit.
+nx_note_sym:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_NX_TRACK
+CMP r2,r0
+JMP[EQ] @nns_done
+LD r2,r0,#W_NX_THROW
+CMP r2,r0
+JMP[NE] @nns_done
+LD r2,r0,#W_SYMUSED
+CMP r1,r2
+JMP[GE] @nns_throw
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00800000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @nns_done
+nns_throw:
+MOVI r1,1
+ST r1,r0,#W_NX_THROW
+nns_done:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; nx_note_callee_type: r1=callable type; unwrap pointer/reference layers and
+; member-function pointer function type, then mark throwing when the target
+; TY_FUNC does not carry the noexcept bit.
+nx_note_callee_type:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_NX_TRACK
+CMP r2,r0
+JMP[EQ] @nct_done
+LD r2,r0,#W_NX_THROW
+CMP r2,r0
+JMP[NE] @nct_done
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r4,8
+nct_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @nct_unwrap
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @nct_unwrap
+MOVI r2,#TY_FUNC
+CMP r1,r2
+JMP[EQ] @nct_func
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @nct_mfunc
+JMP @nct_mark
+nct_unwrap:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-1
+ST r1,r3,0
+SUB r4,r4,r13
+CMP r4,r0
+JMP[GT] @nct_l
+JMP @nct_mark
+nct_mfunc:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @nct_l
+nct_func:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_func_is_noexcept
+CMP r1,r0
+JMP[NE] @nct_pop
+nct_mark:
+MOVI r1,1
+ST r1,r0,#W_NX_THROW
+nct_pop:
+SUB r14,r14,r13
+nct_done:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_noexcept_op: current token is IDENT "noexcept" followed by '('; parses
+; noexcept ( expression ) as an unevaluated operand, discards its IR, and
+; pushes the compile-time bool 0/1.  Nested noexcept operators keep their own
+; tracking state isolated and outer tracking is restored unchanged.
+p_noexcept_op:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+LD r1,r0,#W_NX_TRACK
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_NX_THROW
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_IRPC
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LOCALB
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,1
+ST r1,r0,#W_NX_TRACK
+ST r0,r0,#W_NX_THROW
+CALL @p_expr
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LD r1,r0,#W_NX_THROW
+CMP r1,r0
+JMP[NE] @pno_false
+MOVI r5,1
+JMP @pno_restore
+pno_false:
+MOVI r5,0
+pno_restore:
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_LOCALB
+ADDI r14,r14,-1
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_IRPC
+ADDI r14,r14,-1
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_NX_THROW
+ADDI r14,r14,-1
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_NX_TRACK
+ADDI r14,r14,-1
+LA r1,#I_PUSH
+ADD r2,r5,r0
+CALL @ir_emit
+MOVI r1,#T_INT
+ST r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
+ST r0,r0,#W_LVAL
+ST r0,r0,#W_LBIT
+ST r0,r0,#W_RVAL
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -53092,6 +53324,9 @@ LD r2,r0,#W_VP_VPTR
 SHL r2,r2,16
 BOOL.14 r1,r1,r2
 ST r1,r0,#W_VP_PACK
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @nx_note_sym
 LA r1,#I_VCALL
 LD r2,r0,#W_VP_PACK
 CALL @ir_emit

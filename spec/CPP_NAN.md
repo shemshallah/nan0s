@@ -2743,12 +2743,13 @@ order for the rest of the P1 C++17 track.
   destructors, `!C000A` missing `)`, `!C0048` adding noexcept(true) in pointer
   init/`static_cast`/call argument and expression-evaluated true/false
   mismatches, and `!C000B` member-function-pointer noexcept target mismatches
-  including evaluated `noexcept(false)`.  Limits: `noexcept(...)`
-  specifications accept only the `p_cexpr` constant-expression subset
+  including evaluated `noexcept(false)`.  Limits at that slice: `noexcept(...)`
+  specifications accepted only the `p_cexpr` constant-expression subset
   (relational/logical/conditional/`sizeof`/call/type-trait expressions remain
-  unsupported), the `noexcept` expression operator remains unsupported, and
-  trailing noexcept specifications on struct member function-pointer field
-  declarations are still not parsed.
+  unsupported), the `noexcept` expression operator was not yet supported
+  (covered below), and trailing noexcept specifications on struct
+  member-function-pointer field declarations were not yet parsed (covered by
+  the mfpfield slice above).
 
 - **Function parameter type adjustment by value**
   (`tools/ncc_cpp_paramdecay_gate.sh`): `ty_param_adj`/`p_param_suffix`
@@ -2913,6 +2914,38 @@ order for the rest of the P1 C++17 track.
   user declarations named `__func__` are not separately diagnosed.  New
   kdata scratch `W_FN_DEPTH`, `W_FN_TMP`, `W_FN_LEN`, `W_FN_SRC` lives at
   `0xF0964`..`0xF0967`; name frames live in `NCC_FNSTK` at `2320000`.
+
+- **C++17 `noexcept(expression)` operator**
+  (`tools/ncc_cpp_noexceptop_gate.sh`): `pp_ident` recognizes the identifier
+  `noexcept` followed by `(` and dispatches to `p_noexcept_op`, which parses
+  the unevaluated operand with `p_expr`, restores `W_IRPC`/`W_LOCALB` to
+  discard its emitted code, and pushes the compile-time boolean result (`1`
+  when the operand cannot throw, `0` otherwise).  During the operand parse,
+  `W_NX_TRACK`/`W_NX_THROW` (`0xF0C7A`..`0xF0C7B`) record potentially
+  throwing operations: `ir_emit` inspects direct `I_CALL` operands by symbol
+  index and checks the noexcept bit in `SY_USED` (covering free functions,
+  overload-selected functions, methods, constructors and conversion calls),
+  `pp_call_fp_is` and `pxf_call_after_setup` check the callee type through
+  `nx_note_callee_type` for function pointers and member-function pointers
+  (unwrapping pointer/reference layers and `TY_MFUNC` to `TY_FUNC`), virtual
+  method/operator/destructor `I_VCALL` sites check their selected symbol
+  through `nx_note_sym`, and `dynamic_cast<T&>` marks throwing while
+  `dynamic_cast<T*>` remains non-throwing.  Nested `noexcept(...)` operators
+  save and restore the outer tracking/throw state so the inner operator is
+  itself a non-throwing constant expression; builtins are treated as
+  potentially throwing unless their symbol carries the noexcept bit.  Positive
+  coverage includes literals and arithmetic, free/overloaded/member/static/
+  out-of-line calls, `noexcept(true/false/expr)` callees, function and
+  member-function pointers (including `(*fp)()`), conversion operators,
+  virtual dispatch, nested `noexcept`, `sizeof`/cast operands,
+  `dynamic_cast` pointer/reference, `static_assert` use and host clang++/g++
+  parity; 12 negatives cover malformed/missing-paren operands, undeclared
+  names/members, wrong-operator syntax, pointer noexcept mismatch and
+  invalid lvalue/assignment uses with host clang++/g++ rejection of every
+  negative, plus native x86-64.  Limits: `new`/`delete` allocation/failure
+  exceptions, implicit destructor exception specifications, `typeid`
+  polymorphic null throws and `throw` expressions are not modelled; the
+  operand is parsed for call/type effects only (no runtime evaluation).
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
