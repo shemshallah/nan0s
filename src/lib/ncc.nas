@@ -1876,6 +1876,11 @@
 .equ W_MPC_SC     0xF095A  ; member-pointer conversion source class
 .equ W_PAD_N      0xF095B  ; parenthesized declarator inner array dimension count
 .equ W_PAD_DIM    0xF095C  ; parenthesized declarator inner array dimensions (8)
+.equ W_FN_DEPTH   0xF0964  ; active function nesting depth for __func__
+.equ W_FN_TMP     0xF0965  ; __func__ name length scratch
+.equ W_FN_LEN     0xF0966  ; __func__ sizeof/name length scratch
+.equ W_FN_SRC     0xF0967  ; __func__ class tag source word address
+.equ NCC_FNSTK    2320000  ; nested __func__ name frames: 16 x 66 words
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -2859,6 +2864,7 @@ LA r1,0xFFFFFFFF
 ST r1,r0,#W_SNLIM
 ST r0,r0,#W_Q2DEPTH
 ST r0,r0,#W_FUNCSYM
+ST r0,r0,#W_FN_DEPTH
 ST r0,r0,#W_FRIEND_N
 ST r0,r0,#W_FRDEF_N
 ST r0,r0,#W_LOOPN
@@ -18176,6 +18182,8 @@ ncc_s_noexcept:
 .str "noexcept"
 ncc_s_typeid:
 .str "typeid"
+ncc_s___func__:
+.str "__func__"
 ncc_s_explicit:
 .str "explicit"
 ncc_s_using:
@@ -19071,7 +19079,14 @@ JMP @per_done
 per_array:
 LD r1,r0,#W_LTYPE
 CALL @ty_base
+LD r2,r0,#W_LCONST
+CMP r2,r0
+JMP[EQ] @per_array_nonconst
+CALL @ty_ptr_const
+JMP @per_array_ptr_ready
+per_array_nonconst:
 CALL @ty_ptr
+per_array_ptr_ready:
 ST r1,r0,#W_ETYPE
 LD r2,r0,#W_LVAL
 MOVI r3,2
@@ -20414,6 +20429,42 @@ ST r0,r0,#W_LVAL
 CALL @p_adv
 JMP @pp_done
 pp_ident:
+; C11/C++17 predefined function identifier __func__
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pp_ident_not_func
+LA r2,@ncc_s___func__
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pp_ident_not_func
+LD r1,r0,#W_FN_DEPTH
+CMP r1,r0
+JMP[NE] @pp_func_ok
+MOVI r1,6
+CALL @p_err
+pp_func_ok:
+CALL @funcname_str_addr
+ADD r2,r1,r0
+LA r1,#I_GADDR
+CALL @ir_emit
+CALL @funcname_cur_len
+ADD r1,r1,r13
+ST r1,r0,#W_FN_LEN
+MOVI r1,#T_CHAR
+LD r2,r0,#W_FN_LEN
+CALL @ty_array
+ST r1,r0,#W_LTYPE
+ST r1,r0,#W_ETYPE
+MOVI r1,1
+ST r1,r0,#W_LVAL
+ST r0,r0,#W_RVAL
+MOVI r1,1
+ST r1,r0,#W_LCONST
+ST r0,r0,#W_LBIT
+CALL @p_adv
+JMP @pp_done
+pp_ident_not_func:
 ; unqualified explicit operator call inside a member function:
 ; operator()(args), operator[](i), operator+(x), ..., operator T()
 LD r1,r0,#W_TKA
@@ -23275,15 +23326,19 @@ ST r1,r0,#W_IDXPTR
 CALL @ty_base
 ST r1,r0,#W_TY_ID
 ST r1,r0,#W_IDXTYPE
-; save the base type across the index expression: a nested subscript
-; (e.g. lp[j][ls[j]-1]) would otherwise clobber W_IDXTYPE
+; save the base element type and pointer-to-const constness across the
+; index expression: a nested subscript or variable index clobbers W_LCONST
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_IDXPTR
+CALL @ty_ptr_is_const
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
 CALL @p_expr
 CALL @p_emit_rv
-SUB r14,r14,r13
-LD r1,r14,0
+ADDI r3,r14,-2
+LD r1,r3,0
 ST r1,r0,#W_IDXTYPE
 MOVI r1,#P_RBRACK
 MOVI r2,33
@@ -23297,6 +23352,11 @@ MOVI r4,0
 MOVI r5,0
 MOVI r6,0
 CALL @p_binop
+SUB r14,r14,r13
+LD r1,r14,0
+ST r1,r0,#W_LCONST
+SUB r14,r14,r13
+LD r1,r14,0
 LD r1,r0,#W_IDXTYPE
 ST r1,r0,#W_LTYPE
 ST r1,r0,#W_ETYPE
@@ -35681,6 +35741,24 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @psn_one
+; __func__ has type const char[ N ], N = strlen(function name) + 1
+LA r2,@ncc_s___func__
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @psn_not_func
+LD r1,r0,#W_FN_DEPTH
+CMP r1,r0
+JMP[NE] @psn_func_ok
+MOVI r1,6
+CALL @p_err
+psn_func_ok:
+CALL @funcname_cur_len
+ADD r1,r1,r13
+ST r1,r0,#W_TY_ID
+CALL @p_adv
+LD r1,r0,#W_TY_ID
+JMP @psn_d
+psn_not_func:
 CALL @sym_lookup_var
 MOVI r2,0xFFFF
 SHL r2,r2,16
@@ -53466,10 +53544,382 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; C11/C++17 __func__ helpers ---------------------------------------------
+; Each active function definition owns a 66-word frame in NCC_FNSTK:
+;   +0 name byte length, +1 lazy C_RODATA string address, +2.. packed name.
+; Frames nest for local-class methods replayed inside enclosing functions.
+; fn_frame_base: current frame word address in r1 (0 outside a function).
+fn_frame_base:
+LD r1,r0,#W_FN_DEPTH
+CMP r1,r0
+JMP[NE] @ffb_have
+MOVI r1,0
+RET
+ffb_have:
+ADDI r1,r1,-1
+MOVI r2,66
+MUL r1,r1,r2
+LA r2,#NCC_FNSTK
+ADD r1,r1,r2
+RET
+
+; fn_copy_to_frame: r1=source word address, r2=source byte offset,
+; r3=byte length, r4=destination byte offset in the current frame buffer.
+; Copies bytes and writes a terminating NUL after the copied range.
+fn_copy_to_frame:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+ST r4,r14,0
+ADD r14,r14,r13
+CALL @fn_frame_base
+ADD r6,r1,r0
+ADDI r6,r6,2
+SHL r6,r6,2
+ADDI r3,r14,-1
+LD r2,r3,0
+ADD r6,r6,r2
+ADDI r3,r14,-4
+LD r1,r3,0
+SHL r1,r1,2
+ADDI r3,r14,-3
+LD r2,r3,0
+ADD r1,r1,r2
+ADDI r3,r14,-2
+LD r3,r3,0
+fctf_l:
+CMP r3,r0
+JMP[EQ] @fctf_done
+LDB r7,r1,0
+STB r7,r6,0
+ADD r1,r1,r13
+ADD r6,r6,r13
+SUB r3,r3,r13
+JMP @fctf_l
+fctf_done:
+STB r0,r6,0
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; fn_store_len: r1=name length -> store in current frame header.
+fn_store_len:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_FN_TMP
+CALL @fn_frame_base
+LD r2,r0,#W_FN_TMP
+ST r2,r1,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; fn_class_tag_name: r1=class type id -> r1=tag spelling word address,
+; r2=byte length; searches newest matching SK_TYPE or class-scoped tag alias.
+fn_class_tag_name:
+MOVI r6,0
+LD r3,r0,#W_SYMUSED
+SUB r3,r3,r13
+fctn_l:
+CMPS r3,r0
+JMP[LT] @fctn_none
+SHL r4,r3,4
+LA r5,#NCC_SYMB
+ADD r4,r4,r5
+LD r5,r4,#SY_TYPE
+CMP r5,r1
+JMP[NE] @fctn_next
+LD r5,r4,#SY_KIND
+MOVI r7,#SK_TYPE
+CMP r5,r7
+JMP[EQ] @fctn_found
+MOVI r7,#SK_MEMBER
+CMP r5,r7
+JMP[NE] @fctn_next
+LD r5,r4,#SY_USED
+LA r7,0x00800000
+BOOL.8 r5,r5,r7
+CMP r5,r0
+JMP[EQ] @fctn_next
+fctn_found:
+LD r1,r4,#SY_NAME
+LA r5,#NCC_NAME
+ADD r1,r5,r1
+LD r2,r4,#SY_LEN
+RET
+fctn_next:
+SUB r3,r3,r13
+JMP @fctn_l
+fctn_none:
+MOVI r6,6
+MOVI r1,0
+MOVI r2,0
+RET
+
+; funcname_enter: derive the current definition's display name from the
+; current token/method mangling and push a nesting frame.
+funcname_enter:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FN_DEPTH
+MOVI r2,16
+CMP r1,r2
+JMP[LT] @fne_room
+MOVI r1,27
+CALL @p_err
+fne_room:
+ADD r1,r1,r13
+ST r1,r0,#W_FN_DEPTH
+CALL @fn_frame_base
+ST r0,r1,0
+ST r0,r1,1
+; method/ctor/dtor tokens are mangled M<type>_<name> by p_method_define
+LD r2,r0,#W_METHODTYPE
+CMP r2,r0
+JMP[NE] @fne_method
+; free function: full current identifier token
+LD r3,r0,#W_TKA+3
+ST r3,r0,#W_FN_TMP
+LA r1,#W_TKA+#TK_TEXT
+MOVI r2,0
+MOVI r4,0
+CALL @fn_copy_to_frame
+JMP @fne_setlen
+fne_method:
+; constructor/destructor names come from the class tag (dtor adds '~')
+LD r2,r0,#W_DEFKIND
+CMP r2,r0
+JMP[EQ] @fne_named_method
+LD r3,r0,#W_TKA+3
+MOVI r4,10
+CMP r3,r4
+JMP[NE] @fne_named_method
+; verify mangled suffix spells ctor or dtor ("?tor")
+LA r5,#W_TKA+#TK_TEXT
+SHL r5,r5,2
+ADDI r5,r5,6
+LDB r1,r5,0
+MOVI r6,99
+CMP r1,r6
+JMP[EQ] @fne_cd_first_ok
+MOVI r6,100
+CMP r1,r6
+JMP[NE] @fne_named_method
+fne_cd_first_ok:
+ADDI r5,r5,1
+LDB r1,r5,0
+MOVI r6,116
+CMP r1,r6
+JMP[NE] @fne_named_method
+ADDI r5,r5,1
+LDB r1,r5,0
+MOVI r6,111
+CMP r1,r6
+JMP[NE] @fne_named_method
+ADDI r5,r5,1
+LDB r1,r5,0
+MOVI r6,114
+CMP r1,r6
+JMP[NE] @fne_named_method
+LD r1,r0,#W_METHODTYPE
+CALL @fn_class_tag_name
+CMP r2,r0
+JMP[EQ] @fne_tag_missing
+ST r1,r0,#W_FN_SRC
+ST r2,r0,#W_FN_LEN
+LD r3,r0,#W_DEFKIND
+MOVI r4,2
+CMP r3,r4
+JMP[NE] @fne_ctor_name
+; dtor: prefix '~' directly at frame byte 0, then copy tag name
+CALL @fn_frame_base
+ADDI r5,r1,2
+SHL r5,r5,2
+MOVI r6,126
+STB r6,r5,0
+LD r1,r0,#W_FN_SRC
+MOVI r2,0
+LD r3,r0,#W_FN_LEN
+MOVI r4,254
+CMPS r3,r4
+JMP[LE] @fne_dtor_cap_ok
+MOVI r3,254
+fne_dtor_cap_ok:
+MOVI r4,1
+CALL @fn_copy_to_frame
+LD r1,r0,#W_FN_LEN
+MOVI r2,254
+CMPS r1,r2
+JMP[LE] @fne_dtor_len_ok
+MOVI r1,254
+fne_dtor_len_ok:
+ADD r1,r1,r13
+CALL @fn_store_len
+JMP @fne_done
+fne_ctor_name:
+LD r1,r0,#W_FN_SRC
+MOVI r2,0
+LD r3,r0,#W_FN_LEN
+MOVI r4,255
+CMPS r3,r4
+JMP[LE] @fne_ctor_cap_ok
+MOVI r3,255
+fne_ctor_cap_ok:
+MOVI r4,0
+CALL @fn_copy_to_frame
+LD r1,r0,#W_FN_LEN
+MOVI r2,255
+CMPS r1,r2
+JMP[LE] @fne_ctor_len_ok
+MOVI r1,255
+fne_ctor_len_ok:
+CALL @fn_store_len
+JMP @fne_done
+fne_tag_missing:
+CALL @fn_frame_base
+ADDI r5,r1,2
+SHL r5,r5,2
+MOVI r6,63
+STB r6,r5,0
+MOVI r1,1
+CALL @fn_store_len
+JMP @fne_done
+fne_named_method:
+LD r3,r0,#W_TKA+3
+MOVI r4,6
+CMPS r3,r4
+JMP[GT] @fne_named_ok
+LA r1,#W_TKA+#TK_TEXT
+MOVI r2,0
+LD r3,r0,#W_TKA+3
+MOVI r4,0
+ST r3,r0,#W_FN_TMP
+CALL @fn_copy_to_frame
+JMP @fne_setlen
+fne_named_ok:
+ADDI r3,r3,-6
+ST r3,r0,#W_FN_TMP
+LA r1,#W_TKA+#TK_TEXT
+MOVI r2,6
+MOVI r4,0
+CALL @fn_copy_to_frame
+fne_setlen:
+LD r1,r0,#W_FN_TMP
+MOVI r2,255
+CMPS r1,r2
+JMP[LE] @fne_len_ok
+MOVI r1,27
+CALL @p_err
+fne_len_ok:
+CALL @fn_store_len
+fne_done:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; funcname_leave: pop the current function nesting frame.
+funcname_leave:
+LD r1,r0,#W_FN_DEPTH
+CMP r1,r0
+JMP[EQ] @fnl_done
+SUB r1,r1,r13
+ST r1,r0,#W_FN_DEPTH
+fnl_done:
+RET
+
+; funcname_cur_len: current function display-name byte length -> r1
+funcname_cur_len:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FN_DEPTH
+CMP r1,r0
+JMP[EQ] @fcl_none
+CALL @fn_frame_base
+LD r1,r1,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+fcl_none:
+MOVI r1,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; funcname_str_addr: lazily materialize the current function name as a
+; NUL-terminated byte string in C_RODATA and return its byte address in r1.
+funcname_str_addr:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FN_DEPTH
+CMP r1,r0
+JMP[NE] @fsa_have
+MOVI r1,6
+CALL @p_err
+fsa_have:
+ADDI r1,r1,-1
+MOVI r2,66
+MUL r1,r1,r2
+LA r2,#NCC_FNSTK
+ADD r1,r1,r2
+LD r2,r1,1
+CMP r2,r0
+JMP[NE] @fsa_ret
+LD r3,r1,0
+LD r4,r0,#W_STRP
+ADD r5,r4,r3
+ADD r5,r5,r13
+LA r6,#C_ROEND
+CMP r5,r6
+JMP[LT] @fsa_room
+MOVI r1,4
+CALL @p_err
+fsa_room:
+ADDI r7,r1,2
+SHL r7,r7,2
+MOVI r8,0
+fsa_l:
+CMP r8,r3
+JMP[GE] @fsa_done
+ADD r9,r7,r8
+LDB r10,r9,0
+ADD r9,r4,r8
+STB r10,r9,0
+ADD r8,r8,r13
+JMP @fsa_l
+fsa_done:
+ADD r9,r4,r3
+STB r0,r9,0
+ST r4,r1,1
+ADD r5,r4,r3
+ADD r5,r5,r13
+ST r5,r0,#W_STRP
+ADD r1,r4,r0
+JMP @fsa_done_ret
+fsa_ret:
+ADD r1,r2,r0
+fsa_done_ret:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; function definition/prototype; current token is the name, r1=return type
 p_func:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @funcname_enter
+SUB r14,r14,r13
+LD r1,r14,0
 ST r0,r0,#W_DECL_DIRECT
 ST r0,r0,#W_STMT_DIRECT
 ST r0,r0,#W_MARK_CONST
@@ -54058,6 +54508,7 @@ ST r2,r1,#SY_NL
 LD r1,r0,#W_FUNCSYM
 CALL @link_proto_entry
 pfu_d:
+CALL @funcname_leave
 ; advance high scope allocator past every scope this method allocated
 LD r2,r0,#W_RSV_ENSCOPE
 CMP r2,r0

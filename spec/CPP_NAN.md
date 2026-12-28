@@ -2887,6 +2887,33 @@ order for the rest of the P1 C++17 track.
   `0xF095B`..`0xF0963` (`p_funcptr_type` keeps inner dimensions in stack
   locals for recursive parameter-list safety).
 
+- **Predefined identifier `__func__`** (`tools/ncc_funcname_gate.sh`):
+  `p_func` derives the enclosing definition's display name into nested
+  frames in `NCC_FNSTK`: free functions use the identifier spelling, methods
+  strip the `M<type>_` mangling prefix, constructors use the class tag (e.g.
+  `C`), and destructors prepend `~` (e.g. `~C`); local-class method replay
+  stacks inner frames inside enclosing function frames.  `pp_ident` lowers
+  `__func__` to a static lvalue of type `const char[N]` (`N = strlen(name)+1`)
+  whose NUL-terminated bytes are materialized lazily in `C_RODATA` and shared
+  by all occurrences in one function, while `p_sizeof_name` returns `N` for
+  `sizeof(__func__)` and `sizeof __func__`.  `per_array` decay now produces
+  pointer-to-const for const array lvalues, and subscript lvalues preserve
+  pointer-to-const constness across arbitrary index expressions, so
+  `__func__` decays to `const char*`, works in pointer arithmetic/comparison
+  and argument passing, and rejects assignment, subscript/deref mutation,
+  increment and const-dropping initialization with `!C000B`; use outside a
+  function body reports `!C0006`.  Positive coverage includes free functions,
+  overloads, in-class/out-of-line/static/const methods, in-class and
+  out-of-line constructors/destructors, local-class methods, both `sizeof`
+  spellings, decay/subscript/pointer operations, host clang++/g++ parity and
+  native x86-64.  Negatives cover `!C0006` file-scope use (including
+  `sizeof`) and `!C000B` assignment/indexing/variable-index/method/deref/
+  increment/const-drop cases.  Limits: operator and conversion-operator
+  definitions use internal synthetic names rather than `operator...`, and
+  user declarations named `__func__` are not separately diagnosed.  New
+  kdata scratch `W_FN_DEPTH`, `W_FN_TMP`, `W_FN_LEN`, `W_FN_SRC` lives at
+  `0xF0964`..`0xF0967`; name frames live in `NCC_FNSTK` at `2320000`.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

@@ -1,0 +1,27 @@
+alpha 11758
+beta 5
+second 101
+block 98
+ptr 116
+name name_of_me 10 110
+call main 5 109
+over 7 12
+Lget get 4
+local 105
+ctor C 2
+m m 2
+m 5
+cm 99
+cmname cmname 7
+cmname 99
+out out 4
+out 6
+out2 out2 5
+out2 4
+sm sm 3
+sm 9
+dtor ~C 3
+Dctor D 2
+Dm m 2
+Dm 7
+Ddtor ~D 3

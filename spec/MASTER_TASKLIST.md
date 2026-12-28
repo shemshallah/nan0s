@@ -581,6 +581,22 @@ Agent rule:
 - [x] `strtol`/`strtoul`/`strtoll`/`strtoull` saturate on overflow and set
       `errno = ERANGE` (34), with 32-bit `long` saturation for the 32-bit
       variants; `ncc_iso_c17_gate` part A covers both directions.
+- [x] Predefined identifier `__func__` inside function bodies (C11 6.4.2.2,
+      C++17 [dcl.fct.def.general]): `p_func` pushes a nesting frame with the
+      enclosing definition's display name (free function spelling, mangled
+      method suffix, class tag for constructors, `~`+class tag for
+      destructors; stacked for local-class method replay); `pp_ident` /
+      `p_primary` lower `__func__` to a lazy static `const char[N]` string in
+      `C_RODATA` with `N = strlen(name)+1`, decaying to `const char*` and
+      supporting `sizeof(__func__)`, `sizeof __func__`, indexing, pointer
+      arithmetic/comparison and argument passing; const array lvalues decay
+      to pointer-to-const, subscript lvalues inherit pointer-to-const
+      constness, file-scope use reports `!C0006`, and assignment/index/
+      increment/const-dropping uses report `!C000B`; gated by
+      `ncc_funcname_gate` (host clang++/g++ positive parity, 8 negatives and
+      native x86-64).  Limits: operator and conversion-operator definitions
+      use internal synthetic names; user declarations named `__func__` are
+      not separately diagnosed.
 - [x] C17 conformance gate beyond C11: hex-float literals, adjacent string
       concatenation, bitfields, unions, nested designated initializers,
       compound literals, goto/switch/do/comma/ternary, function pointers,
@@ -588,8 +604,8 @@ Agent rule:
       localeconv, snprintf/sscanf, mem/str extras, abs/labs/llabs
       (`ncc_iso_c17_gate` parts A+B, oracle and native x86-64).
 - [ ] Full C11/C17 lexical and preprocessor corner cases remaining:
-      `__func__` (not implemented), report-style `#error`/`#line` edge
-      cases, trigraph policy, UCN escapes beyond the existing forms.
+      report-style `#error`/`#line` edge cases, trigraph policy, UCN escapes
+      beyond the existing forms.
 - [ ] `math.h` classification macros (`isnan/isinf/isfinite/signbit/
       fpclassify/isnormal`): absent; builtin arguments default to binary32,
       so a correct binary64 implementation needs a typed-argument builtin
@@ -1837,9 +1853,16 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       qsort/bsearch, varargs, div family, sizeof no-eval and string/array
       sizeof, strto* saturation + ERANGE, setjmp/longjmp, signal,
       localeconv, snprintf/sscanf and the mem/str extras on the oracle and
-      native x86-64.  Still open: `__func__`, `errno` TLS model,
+      native x86-64.  Still open: `errno` TLS model,
       `math.h` classification macros, byte/char signedness audit,
       trigraph/UCN corner cases, `inline`/`restrict` diagnostics.
+- [x] Predefined identifier `__func__` (C11/C++17): function/method/ctor/dtor
+      display names are tracked in nested frames, `__func__` lowers to a
+      static `const char[N]` in `C_RODATA` (decays to `const char*`, `sizeof`
+      equals `strlen(name)+1`), file-scope use and const/lvalue mutations are
+      rejected, and in-class/out-of-line methods, ctors/dtors, local-class
+      methods and overloads work; gated by `ncc_funcname_gate` (host
+      clang++/g++ parity, 8 negatives and native x86-64).
 - [x] C++17 ladder: alternative operator tokens (`and or not not_eq
       bitand bitor xor compl`) and `static_cast`/`reinterpret_cast`/
       `const_cast`/`dynamic_cast` cast spellings are landed and gated by
@@ -4184,6 +4207,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parenthesized pointer-to-array declarators and static/cv array bounds;
       gated by `ncc_cpp_ptrarray_gate` (native x86-64 positive + 12
       negatives).
+- [x] Predefined `__func__` identifier (C11/C++17): p_func pushes a nested
+      display-name frame from the current definition (free function token,
+      method mangling suffix after `M<type>_`, class tag for constructors and
+      `~`+class tag for destructors), funcname_enter pushes the nested name
+      frame and funcname_str_addr lazily materializes a static NUL-terminated
+      name string in C_RODATA, and pp_ident lowers `__func__` to a const
+      char[N] lvalue with N=strlen+1;
+      p_sizeof_name supports both sizeof spellings, per_array decays const
+      array lvalues to pointer-to-const, subscript lvalues inherit
+      pointer-to-const constness, file-scope use reports !C0006 and
+      assignment/subscript/++/deref/const-drop mutations report !C000B;
+      positive covers free functions, overloads, in-class/out-of-line methods,
+      static/const methods, constructors ("C"), destructors ("~C"), local-
+      class method replay, argument passing, decay, sizeof, indexing and
+      pointer arithmetic, host clang++/g++ parity and native x86-64; 8
+      negatives cover file-scope use/sizeof and const/lvalue mutations;
+      limits: operator/conversion-operator definitions use internal synthetic
+      names and user declarations named `__func__` are not separately
+      diagnosed; new scratch W_FN_DEPTH/W_FN_TMP/W_FN_LEN/W_FN_SRC at
+      0xF0964..0xF0967; gated by `ncc_funcname_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
