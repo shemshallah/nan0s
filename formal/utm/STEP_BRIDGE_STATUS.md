@@ -2303,7 +2303,7 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX64SourceClock.v` adds the source-level sufficient
   condition: `lic_source_forward_clock` is the canonical forward clock
   for a source halting step, `lic_source_clock_window` bounds its
-  additive window and gives source halting at that step, and
+  max-horizon window and gives source halting at that step, and
   `lic_x64_clock_window_of_source_clock_window` embeds a source clock
   window into the physical clock-window class, and
   `nan0s_unified_image_x64_source_clock_reference` /
@@ -2311,7 +2311,7 @@ frame; the canonical VM/address halting form is already unconditional.
   directly into an x86-64 reference certificate.  The
   corollary `nan0s_unified_image_x64_source_clock_window_bounded`
   discharges the window from step and clock caps `k <= T` and
-  `clock <= T` whenever `tape_lo + 3*T + 2 <= 2^32`.
+  `clock <= T` whenever `tape_lo + 2*T + 2 <= 2^32`.
   As a concrete instance, `p1f_source_x64_clock_reference` derives the
   immediate-lookup-failure clock-window certificate directly from the
   one-step source halt, using `tape_twice20_bound` instead of a large
