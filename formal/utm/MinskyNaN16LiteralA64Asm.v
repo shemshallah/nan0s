@@ -6,7 +6,7 @@
     encoding, well-formedness conditions, and concrete byte-smoke
     checks against the existing `aarch64/draft/a64_smoke.hex` stream. *)
 
-From Coq Require Import List Arith Bool Lia NArith ZArith String.
+From Coq Require Import List Arith Bool Lia NArith ZArith.
 Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16LiteralMachine
