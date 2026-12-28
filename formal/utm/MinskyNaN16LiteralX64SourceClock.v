@@ -54,7 +54,7 @@ Definition lic_source_forward_clock
 Definition lic_source_clock_window
     (rows : list WideSourceRow) (c0 : LeftInfiniteConfig) (k : nat) : Prop :=
   lic_halted (left_infinite_run k rows c0) = true /\
-  (tape_lo + Nat.max k (lic_source_forward_clock rows c0 k)
+  (tape_lo + (k + lic_source_forward_clock rows c0 k)
     + lic_source_forward_clock rows c0 k + 2 <= 2 ^ 32)%nat.
 
 Theorem nan0s_unified_image_x64_source_clock_reference :
@@ -70,11 +70,11 @@ Theorem nan0s_unified_image_x64_source_clock_reference :
 Proof.
   intros p rows c0 k Hwf Hne Hlen Hok Hhalt0 [Hhaltk Hbound].
   set (t := lic_source_forward_clock rows c0 k).
-  set (K := Nat.max k t).
-  assert (HKk : (K >= k)%nat) by (apply Nat.le_max_l).
-  assert (HKt : (K >= t)%nat) by (apply Nat.le_max_r).
+  set (K := k + t).
+  assert (HKk : (K >= k)%nat) by (unfold K; lia).
+  assert (HKt : (K >= t)%nat) by (unfold K; lia).
   assert (Hsum : (tape_lo + K + t + 2 <= 2 ^ 32)%nat).
-  { unfold K, t. exact Hbound. }
+  { unfold K, t. lia. }
   set (loK := (lic_head c0 - Z.of_nat K - 2)%Z).
   assert (Hleft : lic_left_ok loK k c0).
   { unfold loK. apply (lic_left_ok_window K k c0 HKk Hok). }
@@ -139,7 +139,7 @@ Corollary nan0s_unified_image_x64_source_clock_window_bounded :
     lic_halted (left_infinite_run k rows c0) = true ->
     (k <= T)%nat ->
     (lic_source_forward_clock rows c0 k <= T)%nat ->
-    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    (tape_lo + 3 * T + 2 <= 2 ^ 32)%nat ->
     X64ClockReferenceHaltedRunN p rows c0.
 Proof.
   intros p rows c0 k T Hwf Hne Hlen Hok Hhalt0 Hhaltk
@@ -147,12 +147,6 @@ Proof.
   apply (nan0s_unified_image_x64_source_clock_reference p rows c0 k
     Hwf Hne Hlen Hok Hhalt0).
   split; [exact Hhaltk|].
-  assert (Hmax : (Nat.max k (lic_source_forward_clock rows c0 k) <= T)%nat).
-  { apply Nat.max_le_iff. split; assumption. }
-  assert (HmaxT :
-    (Nat.max k (lic_source_forward_clock rows c0 k) <= T)%nat)
-    by exact Hmax.
-  pose proof (Nat.le_trans _ _ _ HmaxT HtT) as Hprod.
   lia.
 Qed.
 
