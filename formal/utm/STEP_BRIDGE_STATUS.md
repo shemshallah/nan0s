@@ -3300,7 +3300,10 @@ unsigned-offset `LDR`/`STR`, register/relative branches, `NOP` and
 `MinskyNaN16LiteralA64Exec.v` adds a first executable `A64State` and
 `a64_exec` semantics for that subset with basic register/memory update
 lemmas, and `MinskyNaN16LiteralA64Decode.v` adds a word-level decoder
-with concrete round-trip smoke checks.  It does not yet have a general
+with concrete round-trip smoke checks.  `MinskyNaN16LiteralA64Step.v`
+adds little-endian 32-bit instruction fetch, a PC-indexed
+`fetch -> decode -> exec` step, and concrete two-instruction smoke
+runs against the AArch64 draft bytes.  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 
