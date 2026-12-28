@@ -16,7 +16,7 @@ From NaNLM Require Import MinskyNaN16LiteralMachine
   MinskyNaN16LiteralUnifiedP1F
   MinskyNaN16LiteralUnifiedP1FFam
   MinskyNaN16LiteralUnifiedP1R
-  MinskyLeftInfinite
+  MinskyLeftInfinite MinskyLeftInfiniteEncode
   MinskyLeftInfiniteUniversality
   MinskyLeftInfiniteClockRun.
 
