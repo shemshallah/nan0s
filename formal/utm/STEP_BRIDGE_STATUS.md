@@ -2241,6 +2241,12 @@ frame; the canonical VM/address halting form is already unconditional.
   from a safe halted embedded run, and
   `nan0s_unified_image_x64_reference_full_iffN` states the
   windowed source equivalence with no per-run checker contract.
+  `MinskyNaN16LiteralX64BinaryDirect.v` now constructs
+  `X64BinaryHaltRunN` and `X64ReferenceHaltedRunN` directly from native
+  halting and head bounds, without any boolean
+  `x64_run_extra_halted_check` premise
+  (`x64_binary_halt_of_native_head_bounds`,
+  `x64_reference_halted_of_native_head_bounds`).
   `MinskyNaN16LiteralX64ReferenceBinary.v` proves that every
   `X64BinaryHaltRunN` witness automatically yields a
   `X64ReferenceHaltedRunN` witness

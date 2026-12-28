@@ -121,6 +121,7 @@ COQ_X64_ADDRESS_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64AddressResidu
 COQ_X64_UNCONDITIONAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Unconditional.v"
 COQ_X64_REFERENCE_BINARY = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceBinary.v"
 COQ_X64_HEAD_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64HeadWindow.v"
+COQ_X64_BINARY_DIRECT = ROOT / "formal/utm/MinskyNaN16LiteralX64BinaryDirect.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3355,6 +3356,21 @@ def main() -> int:
                 "Definition X64HeadReferenceHaltedRunN",
                 "Lemma lic_x64_window_to_head_window",
                 "Theorem nan0s_unified_image_x64_head_window_reference_iffN",
+            )
+        ),
+    )
+    try:
+        x64_binary_direct_text = COQ_X64_BINARY_DIRECT.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 direct binary-witness file present", False, str(exc))
+        x64_binary_direct_text = ""
+    checker.check(
+        "Coq x64 direct binary-witness declarations",
+        all(
+            marker in x64_binary_direct_text
+            for marker in (
+                "Theorem x64_binary_halt_of_native_head_bounds",
+                "Theorem x64_reference_halted_of_native_head_bounds",
             )
         ),
     )
