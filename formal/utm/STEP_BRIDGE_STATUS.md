@@ -2258,6 +2258,11 @@ frame; the canonical VM/address halting form is already unconditional.
   `refbin_p3r`, including `refbin_p1f_r2`, `refbin_p1f_r3`,
   `refbin_p1r_r2/r3`, `refbin_p1w_r0/r1/r2`, and the pwl/pwr width
   instances) to reference-augmented certificates.
+  `MinskyNaN16LiteralX64BinaryDirect.v` constructs
+  `X64BinaryHaltRunN` and `X64ReferenceHaltedRunN` directly from native
+  halting and head bounds without any `x64_run_extra_halted_check`
+  premise (`x64_binary_halt_of_native_head_bounds`,
+  `x64_reference_halted_of_native_head_bounds`).
   `MinskyNaN16LiteralX64HeadWindow.v` replaces the conservative
   small-window arithmetic bound by actual head-window bounds:
   `lic_x64_head_window_halting` and `X64HeadReferenceHaltedRunN` use
