@@ -64,11 +64,7 @@ Proof.
       tn rows c Kw m k k X HSm Hfull Hrun Hsafe Hhalt). }
   split.
   - exists tn, Kw, m, k, X.
-    refine (conj Hmpos (conj HmKw (conj HKw32 (conj Hltn
-      (conj Hge264 (conj Htn (conj Hrun (conj Hsafe (conj Hhalt
-      (conj Hpc (conj Hrep (conj Hhx (conj Hcell (conj HrepIP
-      (conj Hfhalt (conj Hfpc (conj Hout (conj Hip
-      (conj Htrace Haddr)))))))))))))))))).
+    refine (conj Hmpos (conj HmKw (conj HKw32 (conj Hltn (conj Hge264 (conj Htn (conj Hrun (conj Hsafe (conj Hhalt (conj Hpc (conj Hrep (conj Hhx (conj Hcell (conj HrepIP (conj Hfhalt (conj Hfpc (conj Hout (conj Hip (conj Htrace Haddr))))))))))))))))))).
   - exists tn, Kw, m, k, X.
     split; [exact Hmpos|].
     split; [exact HmKw|].
