@@ -43,6 +43,17 @@ Proof.
   lia.
 Qed.
 
+Lemma lic_source_bounded_halting_of_halt_step :
+  forall rows c0 k,
+    lic_halted (left_infinite_run k rows c0) = true ->
+    lic_source_bounded_halting rows c0
+      (Nat.max k (lic_source_forward_clock rows c0 k)).
+Proof.
+  intros rows c0 k Hhalt.
+  exists k. split; [apply Nat.le_max_l|].
+  split; [exact Hhalt|apply Nat.le_max_r].
+Qed.
+
 Theorem nan0s_unified_image_x64_source_bounded_halting_to_reference :
   forall (p : nat) (rows : list WideSourceRow)
     (c0 : LeftInfiniteConfig) (T : nat),
@@ -85,6 +96,50 @@ Proof.
       Hwf Hne Hlen Hok Hx64).
 Qed.
 
+Theorem nan0s_unified_image_x64_source_halt_step_to_reference :
+  forall (p : nat) (rows : list WideSourceRow)
+    (c0 : LeftInfiniteConfig) (k : nat),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    lic_halted (left_infinite_run k rows c0) = true ->
+    (tape_lo + 2 * Nat.max k (lic_source_forward_clock rows c0 k)
+      + 2 <= 2 ^ 32)%nat ->
+    X64ClockReferenceHaltedRunN p rows c0.
+Proof.
+  intros p rows c0 k Hwf Hne Hlen Hok Hhalt0 Hhaltk Hbound.
+  exact (nan0s_unified_image_x64_source_bounded_halting_to_reference p
+    rows c0 (Nat.max k (lic_source_forward_clock rows c0 k))
+    Hwf Hne Hlen Hok Hhalt0 Hbound
+    (lic_source_bounded_halting_of_halt_step rows c0 k Hhaltk)).
+Qed.
+
+Theorem nan0s_unified_image_x64_source_halt_step_iff :
+  forall (p : nat) (rows : list WideSourceRow)
+    (c0 : LeftInfiniteConfig) (k : nat),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    lic_halted (left_infinite_run k rows c0) = true ->
+    (tape_lo + 2 * Nat.max k (lic_source_forward_clock rows c0 k)
+      + 2 <= 2 ^ 32)%nat ->
+    (left_infinite_eventually_halts rows c0 <->
+     X64ClockReferenceHaltedRunN p rows c0).
+Proof.
+  intros p rows c0 k Hwf Hne Hlen Hok Hhalt0 Hhaltk Hbound.
+  exact (nan0s_unified_image_x64_source_bounded_halting_iff_of_witness p
+    rows c0 (Nat.max k (lic_source_forward_clock rows c0 k))
+    Hwf Hne Hlen Hok Hhalt0 Hbound
+    (lic_source_bounded_halting_of_halt_step rows c0 k Hhaltk)).
+Qed.
+
 Print Assumptions lic_source_bounded_halting_clock_window.
+Print Assumptions lic_source_bounded_halting_of_halt_step.
+Print Assumptions nan0s_unified_image_x64_source_halt_step_to_reference.
+Print Assumptions nan0s_unified_image_x64_source_halt_step_iff.
 Print Assumptions nan0s_unified_image_x64_source_bounded_halting_to_reference.
 Print Assumptions nan0s_unified_image_x64_source_bounded_halting_iff_of_witness.
