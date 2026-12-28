@@ -1,0 +1,230 @@
+(** * Initial executable AArch64 semantics for the seeded subset
+
+    Defines an A64 state and the partial execution semantics for the
+    encoding subset in [MinskyNaN16LiteralA64Asm.v]: 32/64-bit
+    MOVZ/MOVK, immediate ADD/SUB/SUBS, unsigned-offset LDR/STR,
+    register/relative branches, NOP and RET.  This is the first
+    semantic layer for the AArch64 backend; the block-refinement tower
+    against [lp_execN] comes later. *)
+
+From Coq Require Import List Arith Bool Lia NArith ZArith.
+Import ListNotations.
+
+From NaNLM Require Import MinskyNaN16LiteralA64Asm.
+
+Open Scope N_scope.
+
+Record A64State := {
+  a64_reg : nat -> N;
+  a64_mem : N -> N;
+  a64_pc : N;
+  a64_zf : bool;
+  a64_cf : bool;
+  a64_halted : bool
+}.
+
+Definition a64_mask32 : N := 0xFFFFFFFF%N.
+Definition a64_mask64 : N := 0xFFFFFFFFFFFFFFFF%N.
+Definition a64_two32 : N := 0x100000000%N.
+Definition a64_two64 : N := 0x10000000000000000%N.
+
+Definition a64_set_reg (s : A64State) (r : nat) (v : N) : A64State :=
+  {| a64_reg := fun i => if Nat.eqb i r then v else a64_reg s i;
+     a64_mem := a64_mem s;
+     a64_pc := a64_pc s;
+     a64_zf := a64_zf s;
+     a64_cf := a64_cf s;
+     a64_halted := a64_halted s |}.
+
+Definition a64_set_mem (s : A64State) (a v : N) : A64State :=
+  {| a64_reg := a64_reg s;
+     a64_mem := fun x => if N.eqb x a then v else a64_mem s x;
+     a64_pc := a64_pc s;
+     a64_zf := a64_zf s;
+     a64_cf := a64_cf s;
+     a64_halted := a64_halted s |}.
+
+Definition a64_set_pc (s : A64State) (pc : N) : A64State :=
+  {| a64_reg := a64_reg s;
+     a64_mem := a64_mem s;
+     a64_pc := pc;
+     a64_zf := a64_zf s;
+     a64_cf := a64_cf s;
+     a64_halted := a64_halted s |}.
+
+Definition a64_set_flags (s : A64State) (zf cf : bool) : A64State :=
+  {| a64_reg := a64_reg s;
+     a64_mem := a64_mem s;
+     a64_pc := a64_pc s;
+     a64_zf := zf;
+     a64_cf := cf;
+     a64_halted := a64_halted s |}.
+
+Definition a64_shift_imm16 (imm16 : N) (hw : nat) (mask : N) : N :=
+  N.land (N.shiftl (N.land imm16 0xFFFF%N) (N.of_nat (16 * hw))) mask.
+
+Definition a64_insert_imm16 (old imm16 : N) (hw : nat) (mask : N) : N :=
+  let sh := N.of_nat (16 * hw) in
+  let part := N.shiftl (N.land imm16 0xFFFF%N) sh in
+  let hole := N.shiftl 0xFFFF%N sh in
+  N.land (N.lor (N.land old (N.lnot hole)) part) mask.
+
+Definition a64_add_w (a b : N) : N :=
+  N.land (N.add a b) a64_mask32.
+
+Definition a64_sub_w (a b : N) : N :=
+  N.land (N.add a (N.sub a64_two32 b)) a64_mask32.
+
+Definition a64_add_x (a b : N) : N :=
+  N.land (N.add a b) a64_mask64.
+
+Definition a64_sub_x (a b : N) : N :=
+  N.land (N.add a (N.sub a64_two64 b)) a64_mask64.
+
+Definition a64_offset_addr (base imm12 : N) : N :=
+  N.add base (N.shiftl (N.land imm12 0xFFF%N) 2).
+
+Definition a64_rel_target (pc imm26 : N) : N :=
+  if N.ltb imm26 0x2000000%N
+  then N.land (N.add pc (N.shiftl imm26 2)) a64_mask64
+  else N.land
+    (N.add (N.add pc (N.shiftl imm26 2))
+       (N.sub a64_two64 0x10000000%N)) a64_mask64.
+
+Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
+  match i with
+  | a64_movz_w rd imm16 hw =>
+      a64_set_reg s rd (a64_shift_imm16 imm16 hw a64_mask32)
+  | a64_movk_w rd imm16 hw =>
+      a64_set_reg s rd
+        (a64_insert_imm16 (a64_reg s rd) imm16 hw a64_mask32)
+  | a64_add_w_imm rd rn imm12 =>
+      a64_set_reg s rd
+        (a64_add_w (a64_reg s rn) (N.land imm12 0xFFF%N))
+  | a64_sub_w_imm rd rn imm12 =>
+      a64_set_reg s rd
+        (a64_sub_w (a64_reg s rn) (N.land imm12 0xFFF%N))
+  | a64_subs_w_imm rd rn imm12 =>
+      let a := N.land (a64_reg s rn) a64_mask32 in
+      let b := N.land imm12 0xFFF%N in
+      let v := a64_sub_w a b in
+      a64_set_flags (a64_set_reg s rd v) (N.eqb v 0%N) (N.leb b a)
+  | a64_add_x_imm rd rn imm12 =>
+      a64_set_reg s rd
+        (a64_add_x (a64_reg s rn) (N.land imm12 0xFFF%N))
+  | a64_sub_x_imm rd rn imm12 =>
+      a64_set_reg s rd
+        (a64_sub_x (a64_reg s rn) (N.land imm12 0xFFF%N))
+  | a64_ldr_w rt rn imm12 =>
+      let addr := a64_offset_addr (a64_reg s rn) imm12 in
+      a64_set_reg s rt (N.land (a64_mem s addr) a64_mask32)
+  | a64_str_w rt rn imm12 =>
+      let addr := a64_offset_addr (a64_reg s rn) imm12 in
+      a64_set_mem s addr (N.land (a64_reg s rt) a64_mask32)
+  | a64_movz_x rd imm16 hw =>
+      a64_set_reg s rd (a64_shift_imm16 imm16 hw a64_mask64)
+  | a64_movk_x rd imm16 hw =>
+      a64_set_reg s rd
+        (a64_insert_imm16 (a64_reg s rd) imm16 hw a64_mask64)
+  | a64_ldr_x rt rn imm12 =>
+      let addr := a64_offset_addr (a64_reg s rn) imm12 in
+      a64_set_reg s rt (N.land (a64_mem s addr) a64_mask64)
+  | a64_str_x rt rn imm12 =>
+      let addr := a64_offset_addr (a64_reg s rn) imm12 in
+      a64_set_mem s addr (N.land (a64_reg s rt) a64_mask64)
+  | a64_br rn => a64_set_pc s (a64_reg s rn)
+  | a64_blr rn =>
+      a64_set_pc (a64_set_reg s 30 (N.add (a64_pc s) 4%N))
+        (a64_reg s rn)
+  | a64_b imm26 => a64_set_pc s (a64_rel_target (a64_pc s) imm26)
+  | a64_bl imm26 =>
+      a64_set_pc (a64_set_reg s 30 (N.add (a64_pc s) 4%N))
+        (a64_rel_target (a64_pc s) imm26)
+  | a64_nop => s
+  | a64_ret => a64_set_pc s (a64_reg s 30)
+  end.
+
+Lemma a64_set_reg_same :
+  forall s r v,
+    a64_reg (a64_set_reg s r v) r = v.
+Proof.
+  intros s r v. unfold a64_set_reg. cbn.
+  rewrite Nat.eqb_refl. reflexivity.
+Qed.
+
+Lemma a64_set_reg_other :
+  forall s r v i,
+    i <> r ->
+    a64_reg (a64_set_reg s r v) i = a64_reg s i.
+Proof.
+  intros s r v i Hne. unfold a64_set_reg. cbn.
+  destruct (Nat.eqb i r) eqn:E.
+  - exfalso. apply Hne. apply Nat.eqb_eq. exact E.
+  - reflexivity.
+Qed.
+
+Lemma a64_set_mem_same :
+  forall s a v,
+    a64_mem (a64_set_mem s a v) a = v.
+Proof.
+  intros s a v. unfold a64_set_mem. cbn.
+  assert (H : N.eqb a a = true) by (apply N.eqb_eq; reflexivity).
+  rewrite H. reflexivity.
+Qed.
+
+Lemma a64_set_mem_other :
+  forall s a v x,
+    x <> a ->
+    a64_mem (a64_set_mem s a v) x = a64_mem s x.
+Proof.
+  intros s a v x Hne. unfold a64_set_mem. cbn.
+  destruct (N.eqb x a) eqn:E.
+  - exfalso. apply Hne. apply N.eqb_eq. exact E.
+  - reflexivity.
+Qed.
+
+Lemma a64_exec_movz_w_reg :
+  forall s rd imm16 hw,
+    a64_reg (a64_exec (a64_movz_w rd imm16 hw) s) rd =
+    a64_shift_imm16 imm16 hw a64_mask32.
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_add_w_reg :
+  forall s rd rn imm12,
+    a64_reg (a64_exec (a64_add_w_imm rd rn imm12) s) rd =
+    a64_add_w (a64_reg s rn) (N.land imm12 0xFFF%N).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_ldr_w_reg :
+  forall s rt rn imm12,
+    a64_reg (a64_exec (a64_ldr_w rt rn imm12) s) rt =
+    N.land (a64_mem s (a64_offset_addr (a64_reg s rn) imm12))
+      a64_mask32.
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_str_w_mem :
+  forall s rt rn imm12,
+    a64_mem (a64_exec (a64_str_w rt rn imm12) s)
+        (a64_offset_addr (a64_reg s rn) imm12) =
+    N.land (a64_reg s rt) a64_mask32.
+Proof.
+  intros. unfold a64_exec. apply a64_set_mem_same.
+Qed.
+
+Lemma a64_exec_nop :
+  forall s, a64_exec a64_nop s = s.
+Proof. intro s. reflexivity. Qed.
+
+Print Assumptions a64_set_reg_same.
+Print Assumptions a64_set_reg_other.
+Print Assumptions a64_set_mem_same.
+Print Assumptions a64_exec_movz_w_reg.
+Print Assumptions a64_exec_add_w_reg.
+Print Assumptions a64_exec_ldr_w_reg.
+Print Assumptions a64_exec_str_w_mem.
