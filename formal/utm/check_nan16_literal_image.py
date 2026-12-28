@@ -139,6 +139,8 @@ COQ_X64_SOURCE_BOUNDED = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBounded.v
 COQ_X64_SOURCE_BOUNDED_P1F = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBoundedP1F.v"
 COQ_X64_SOURCE_BOUNDED_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBoundedConcrete.v"
 COQ_X86_SOURCE_CLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClock.v"
+COQ_X86_SOURCE_CLOCK_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClockConcrete.v"
+COQ_A64_ASM = ROOT / "formal/utm/MinskyNaN16LiteralA64Asm.v"
 COQ_X64_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX64CounterNecessity.v"
 COQ_X64_CLOCK_BOUNDED_REFLECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockBoundedReflection.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
@@ -3735,6 +3737,41 @@ def main() -> int:
                 "Theorem nan0s_unified_image_x86_source_clock_reference",
                 "Theorem nan0s_unified_image_x86_source_bounded_reference",
                 "Theorem nan0s_unified_image_x86_source_bounded_reference_iff",
+            )
+        ),
+    )
+    try:
+        x86_source_clock_concrete_text = COQ_X86_SOURCE_CLOCK_CONCRETE.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 source-clock concrete file present", False, str(exc))
+        x86_source_clock_concrete_text = ""
+    checker.check(
+        "Coq x86 source-clock concrete declarations",
+        all(
+            marker in x86_source_clock_concrete_text
+            for marker in (
+                "Lemma x86_clock_reference_of_bounded_2pow20",
+                "Theorem p1_x86_clock_reference_iff",
+                "Theorem p1l_x86_clock_reference_iff",
+                "Theorem p1f_R_x86_clock_reference_row_iff",
+            )
+        ),
+    )
+    try:
+        a64_asm_text = COQ_A64_ASM.read_text()
+    except OSError as exc:
+        checker.check("Coq A64 encoding file present", False, str(exc))
+        a64_asm_text = ""
+    checker.check(
+        "Coq A64 encoding declarations",
+        all(
+            marker in a64_asm_text
+            for marker in (
+                "Definition a64_le32",
+                "Inductive A64Instr",
+                "Definition a64_encode",
+                "Lemma a64_encode_length",
+                "Example a64_encode_movz_smoke",
             )
         ),
     )
