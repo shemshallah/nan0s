@@ -3407,6 +3407,7 @@ def main() -> int:
             for marker in (
                 "Definition lic_x64_clock_window_halting",
                 "Definition X64ClockReferenceHaltedRunN",
+                "Lemma x64_clock_window_Kw_lt",
                 "Lemma lic_x64_head_window_to_clock_window",
                 "Lemma X64ClockReferenceHaltedRunN_to_source_halt",
                 "Theorem nan0s_unified_image_x64_clock_window_reference_iffN",

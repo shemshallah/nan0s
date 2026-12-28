@@ -2280,7 +2280,10 @@ frame; the canonical VM/address halting form is already unconditional.
   `X64ClockReferenceHaltedRunN_to_source_halt` reflects it using
   `lic_lifted_native_halt_to_source`, and
   `nan0s_unified_image_x64_clock_window_reference_iffN` proves the
-  reference-augmented equivalence on this still broader class.
+  reference-augmented equivalence on this still broader class.  The
+  explicit `Kw < 2^32` field is no longer assumed by this class:
+  `x64_clock_window_Kw_lt` derives it from the actual head-window upper
+  bound at step 0 and `tape_lo + tn <= 2^32`.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
