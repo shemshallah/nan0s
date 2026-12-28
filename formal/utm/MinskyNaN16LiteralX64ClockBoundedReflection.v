@@ -54,7 +54,9 @@ Proof.
     rewrite Hhalt0 in HcfgRun. exact HcfgRun. }
   destruct (lic_lifted_native_halt_to_source Kw p lo c rows m
     Hwf Hne Hlen Hleft Hhalt0 Hclk Hnative') as [k' [Hle Hhalt]].
-  exists Kw, k'. split; [exact Hle|exact Hhalt].
+  exists Kw, k'. split; [exact Hle|].
+  apply (proj2 (left_infinite_halts_lift rows c)).
+  exists k'. exact Hhalt.
 Qed.
 
 Print Assumptions X64ClockReferenceHaltedRunN_to_source_halt_bounded.
