@@ -32,6 +32,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralX86Concrete
   MinskyLeftInfinite MinskyLeftInfiniteEncode
   MinskyLeftInfiniteLift MinskyLeftInfiniteSentinel
+  MinskyLeftInfiniteLeftDepth
   MinskyLeftInfiniteBounded MinskyLeftInfiniteLiftBackward
   MinskyLeftInfiniteClockRun
   MinskyNaN16Action MinskyNaN16RunConcrete MinskyNaN16Universality
