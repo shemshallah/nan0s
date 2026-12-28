@@ -228,10 +228,7 @@ Proof.
         (embed_config (lic_native_init rows c0 Kw) 0)) = true).
     { exact (address_halted_of_native_halt m rows c0 Kw Hhaltm). }
     exists tn, Kw, m, k, X.
-    refine (conj Hmpos (conj HKw32 (conj HSm (conj Hge264
-      (conj Htn (conj Hclk (conj Hbefore (conj Hlower
-      (conj Hupper (conj Hrun (conj Hsafe (conj Hhalt
-      (conj Hfull (conj Hcert Haddr))))))))))))))).
+    refine (conj Hmpos (conj HKw32 (conj HSm (conj Hge264 (conj Htn (conj Hclk (conj Hbefore (conj Hlower (conj Hupper (conj Hrun (conj Hsafe (conj Hhalt (conj Hfull (conj Hcert Haddr)))))))))))))).
   - intros [tn [Kw [m [k [X H]]]]].
     destruct H as
       (Hmpos & HKw32 & HSm & Hge264 & Htn & Hclk & Hbefore &
