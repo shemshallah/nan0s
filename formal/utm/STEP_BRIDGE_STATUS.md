@@ -2275,7 +2275,8 @@ frame; the canonical VM/address halting form is already unconditional.
   [m <= Kw] guard by replacing it with the semantic bounded-clock
   condition [m <= lic_bounded_clock ... Kw ...]:
   `lic_x64_clock_window_halting` and `X64ClockReferenceHaltedRunN` keep
-  only the physical 32-bit bounds, head-position bounds and the clock
+  only the explicit 32-bit counter bound `S m < 2^32`, the address-window
+  bound `tape_lo + tn <= 2^32`, the head-position bounds and the clock
   horizon; `lic_x64_head_window_to_clock_window` embeds the old class,
   `X64ClockReferenceHaltedRunN_to_source_halt` reflects it using
   `lic_lifted_native_halt_to_source`, and
@@ -3200,11 +3201,13 @@ certificates without recomputing checkers.  The residual interfaces and
 `_split` variants remain as explicit decomposed interfaces, but their
 residual premises are redundant on the windowed source class.  The
 remaining gap for an unrestricted-tape theorem is only the retained
-32-bit address-space/window restriction (`Kw < 2^32` and
-`tape_lo + tn <= 2^32` packaged as `lic_x64_window_halting`/
-`X64Window32`); the canonical VM/address universality theorems are
-already unconditional, and the generic invariant tower that discharged
-the byte-level checker components for every window is complete.
+32-bit physical restriction: `lic_x64_clock_window_halting` still
+assumes `S m < 2^32` and `tape_lo + tn <= 2^32` (with `Kw < 2^32`
+derived), while the older `lic_x64_window_halting`/`X64Window32` class
+packages the conservative `Kw < 2^32` and `tape_lo + tn <= 2^32`
+bounds.  The canonical VM/address universality theorems are already
+unconditional, and the generic invariant tower that discharged the
+byte-level checker components for every window is complete.
 
 ## Fast debug
 
