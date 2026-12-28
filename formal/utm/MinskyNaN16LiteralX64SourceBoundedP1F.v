@@ -35,7 +35,9 @@ Lemma p1f_R_source_bounded_2pow20 :
     lic_source_bounded_halting p1r_rows (p1f_shift_start R) (2 ^ 20).
 Proof.
   intro R.
-  exists 1%nat. split; [lia|].
+  exists 1%nat. split.
+  { change (2 ^ 0 <= 2 ^ 20)%nat.
+    apply Nat.pow_le_mono_r; lia. }
   split; [apply p1f_shift_step_halted|].
   rewrite p1f_R_source_forward_clock_eq.
   apply Nat.lt_le_incl.
