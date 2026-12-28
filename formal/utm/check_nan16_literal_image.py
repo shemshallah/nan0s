@@ -136,6 +136,7 @@ COQ_X64_SOURCE_CLOCK_CONCRETE_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX64Sour
 COQ_X64_SOURCE_CLOCK_ALIASES = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockAliases.v"
 COQ_X64_SOURCE_CLOCK_BASE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockBase.v"
 COQ_X64_SOURCE_BOUNDED = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBounded.v"
+COQ_X64_SOURCE_BOUNDED_P1F = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBoundedP1F.v"
 COQ_X64_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX64CounterNecessity.v"
 COQ_X64_CLOCK_BOUNDED_REFLECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockBoundedReflection.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
@@ -3675,6 +3676,22 @@ def main() -> int:
                 "Theorem p1r_start_source_x64_clock_reference_iff",
                 "Theorem p1w_start_source_x64_clock_reference_iff",
                 "Theorem p1r3_start_source_x64_clock_reference_iff",
+            )
+        ),
+    )
+    try:
+        x64_source_bounded_p1f_text = COQ_X64_SOURCE_BOUNDED_P1F.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 source-bounded p1f file present", False, str(exc))
+        x64_source_bounded_p1f_text = ""
+    checker.check(
+        "Coq x64 source-bounded p1f declarations",
+        all(
+            marker in x64_source_bounded_p1f_text
+            for marker in (
+                "Lemma lic_source_bounded_halting_of_clock_window",
+                "Lemma p1f_R_source_bounded_2pow20",
+                "Theorem p1f_R_source_x64_clock_reference_iff_2pow20",
             )
         ),
     )

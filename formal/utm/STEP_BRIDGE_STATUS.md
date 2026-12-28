@@ -2376,6 +2376,11 @@ frame; the canonical VM/address halting form is already unconditional.
   the equivalence to any source halting inside `2^20` steps with
   forward clock at most `2^20`, using
   `tape_lo_2pow20_source_budget`.
+  `MinskyNaN16LiteralX64SourceBoundedP1F.v` proves that the entire
+  shifted lookup-failure family fits this concrete window:
+  `p1f_R_source_bounded_2pow20` for every `R`, yielding the uniform
+  equivalence `p1f_R_source_x64_clock_reference_iff_2pow20` and the
+  relation `lic_source_bounded_halting_of_clock_window`.
   `MinskyNaN16LiteralX64ClockBoundedReflection.v` strengthens
   reflection by keeping the source horn bound: a clock-window witness
   with parameter `Kw` yields a source halt at some step `k <= Kw`.
