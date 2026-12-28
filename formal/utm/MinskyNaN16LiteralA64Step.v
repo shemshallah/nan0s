@@ -262,6 +262,47 @@ Example a64_loop_six_steps_smoke :
   a64_zf (a64_run 6%nat a64_loop_state) = true.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
+Definition a64_draft14_bytes : list N :=
+  [0x01%N; 0x20%N; 0xA1%N; 0x52%N;
+   0x02%N; 0x00%N; 0x80%N; 0x52%N;
+   0x22%N; 0x30%N; 0x00%N; 0xB9%N;
+   0xE2%N; 0xFF%N; 0x80%N; 0x52%N;
+   0x22%N; 0x44%N; 0x00%N; 0xB9%N;
+   0x22%N; 0x60%N; 0x80%N; 0x52%N;
+   0x22%N; 0x30%N; 0x00%N; 0xB9%N;
+   0x45%N; 0x02%N; 0x80%N; 0x52%N;
+   0xC4%N; 0x00%N; 0x00%N; 0x10%N;
+   0x83%N; 0x14%N; 0x40%N; 0x38%N;
+   0x23%N; 0x00%N; 0x00%N; 0xB9%N;
+   0xA5%N; 0x04%N; 0x00%N; 0x71%N;
+   0xA1%N; 0xFF%N; 0xFF%N; 0x54%N;
+   0x00%N; 0x00%N; 0x00%N; 0x14%N;
+   0x4E%N; 0x61%N; 0x4E%N; 0x2F%N; 0x30%N; 0x53%N; 0x20%N;
+   0x41%N; 0x36%N; 0x34%N; 0x20%N; 0x52%N; 0x45%N; 0x41%N;
+   0x44%N; 0x59%N; 0x0D%N; 0x0A%N].
+
+Definition a64_draft14_state : A64State :=
+  a64_state_of_mem (a64_load_bytes a64_draft14_bytes).
+
+Example a64_draft_adr_smoke :
+  a64_reg (a64_run 9%nat a64_draft14_state) 4 = 0x38%N /\
+  a64_pc (a64_run 9%nat a64_draft14_state) = 0x24%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_draft_first_load_smoke :
+  a64_reg (a64_run 10%nat a64_draft14_state) 3 = 0x4E%N /\
+  a64_reg (a64_run 10%nat a64_draft14_state) 4 = 0x39%N /\
+  a64_pc (a64_run 10%nat a64_draft14_state) = 0x28%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_draft_run81_smoke :
+  a64_pc (a64_run 81%nat a64_draft14_state) = 0x34%N /\
+  a64_reg (a64_run 81%nat a64_draft14_state) 4 = 0x4A%N /\
+  a64_reg (a64_run 81%nat a64_draft14_state) 5 = 0%N /\
+  a64_zf (a64_run 81%nat a64_draft14_state) = true /\
+  a64_mem (a64_run 81%nat a64_draft14_state) 0x09000000%N = 0x0A%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 Print Assumptions a64_fetch_first_smoke.
 Print Assumptions a64_step1_smoke.
 Print Assumptions a64_step2_smoke.
@@ -283,3 +324,6 @@ Print Assumptions a64_step_mov_x_smoke.
 Print Assumptions a64_step_add_lsl12_smoke.
 Print Assumptions a64_loop_two_steps_smoke.
 Print Assumptions a64_loop_six_steps_smoke.
+Print Assumptions a64_draft_adr_smoke.
+Print Assumptions a64_draft_first_load_smoke.
+Print Assumptions a64_draft_run81_smoke.

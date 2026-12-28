@@ -99,6 +99,20 @@ Definition a64_rel_target19 (pc imm19 : N) : N :=
     (N.add (N.add pc (N.shiftl imm19 2))
        (N.sub a64_two64 0x200000%N)) a64_mask64.
 
+Definition a64_adr_target (pc imm21 : N) : N :=
+  if N.ltb imm21 0x100000%N
+  then N.land (N.add pc imm21) a64_mask64
+  else N.land
+    (N.add (N.add pc imm21)
+       (N.sub a64_two64 0x200000%N)) a64_mask64.
+
+Definition a64_add_signed9 (base imm9 : N) : N :=
+  if N.ltb imm9 0x100%N
+  then N.land (N.add base imm9) a64_mask64
+  else N.land
+    (N.add (N.add base imm9)
+       (N.sub a64_two64 0x200%N)) a64_mask64.
+
 Definition a64_cond_holds (cond : N) (s : A64State) : bool :=
   match N.to_nat cond with
   | 0%nat => a64_zf s
@@ -198,6 +212,13 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
         (if a64_cond_holds cond s
          then a64_rel_target19 (a64_pc s) imm19
          else N.add (a64_pc s) 4%N)
+  | a64_adr rd imm21 =>
+      a64_set_reg s rd (a64_adr_target (a64_pc s) imm21)
+  | a64_ldrb_w_post rt rn imm9 =>
+      let addr := a64_reg s rn in
+      let v := N.land (a64_mem s addr) 0xFF%N in
+      let s1 := a64_set_reg s rt v in
+      a64_set_reg s1 rn (a64_add_signed9 addr imm9)
   | a64_nop => s
   | a64_ret => a64_set_pc s (a64_reg s 30)
   end.
