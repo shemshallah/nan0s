@@ -17,6 +17,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX86Invariants MinskyNaN16LiteralX86Driver
   MinskyNaN16LiteralX86Fetch MinskyNaN16LiteralX86IpProgram
   MinskyNaN16LiteralX86BinaryHalt MinskyNaN16LiteralX86BinaryHaltPC
+  MinskyNaN16LiteralX86ConcreteBinaryHalt
   MinskyNaN16LiteralX86RelocRun MinskyNaN16LiteralX86RelocFixture
   MinskyNaN16LiteralX86RefIsaShadow
   MinskyNaN16LiteralX64Initial
