@@ -13,6 +13,7 @@ Import ListNotations.
 From NaNLM Require Import MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64ClockWindow
   MinskyNaN16LiteralX64SourceClock
+  MinskyNaN16LiteralX86ConcreteBinaryHalt
   MinskyLeftInfinite MinskyLeftInfiniteEncode
   MinskyLeftInfiniteUniversality MinskyLeftInfiniteClockRun
   MinskyWideSource.
