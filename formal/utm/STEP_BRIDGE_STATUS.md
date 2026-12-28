@@ -2368,6 +2368,11 @@ frame; the canonical VM/address halting form is already unconditional.
   `nan0s_unified_image_x64_source_bounded_halting_iff_of_witness_mono`
   allow enlarging the source budget while preserving the equivalence
   under any still-admissible larger physical bound.
+  The concrete horizon
+  `nan0s_unified_image_x64_source_halting_within_2pow20` specializes
+  the equivalence to any source halting inside `2^20` steps with
+  forward clock at most `2^20`, using
+  `tape_lo_2pow20_source_budget`.
   `MinskyNaN16LiteralX64ClockBoundedReflection.v` strengthens
   reflection by keeping the source horn bound: a clock-window witness
   with parameter `Kw` yields a source halt at some step `k <= Kw`.

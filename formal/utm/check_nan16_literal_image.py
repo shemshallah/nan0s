@@ -3628,6 +3628,8 @@ def main() -> int:
                 "Theorem nan0s_unified_image_x64_source_universality_under_budget",
                 "Lemma lic_source_bounded_halting_mono",
                 "Theorem nan0s_unified_image_x64_source_bounded_halting_iff_of_witness_mono",
+                "Lemma tape_lo_2pow20_source_budget",
+                "Theorem nan0s_unified_image_x64_source_halting_within_2pow20",
             )
         ),
     )
