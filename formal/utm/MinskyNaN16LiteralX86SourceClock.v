@@ -134,7 +134,11 @@ Proof.
       (embed_config (lic_native_init rows c Kw) 0)) = true).
   { exact (address_halted_of_native_halt m rows c Kw Hhaltm). }
   exists tn, Kw, m, kx, X.
-  repeat split; assumption.
+  repeat (match goal with
+          | |- _ /\ _ => split
+          | _ => idtac
+          end);
+  assumption.
 Qed.
 
 Theorem nan0s_unified_image_x86_source_clock_reference :
