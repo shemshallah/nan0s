@@ -1,0 +1,11 @@
+.org 0
+JMP @main
+.include "../lib/ncc.nas"
+main:
+MOVI r13,1
+LA r1,@c_src
+CALL @ncc_compile
+CALL @ncc_run
+HALT
+c_src:
+.str "extern \"C\" int printf(const char*,...);\n\ntypedef int N(int) noexcept(true);\nusing T = int(int) noexcept(false);\ntypedef int Z(int) noexcept(0+0);\ntypedef int E(int) noexcept(2-1);\ntypedef int RQ() & noexcept(false);\n\nint gn(int x) noexcept { return x + 1; }\nint gn2(int x) noexcept(true) { return x + 2; }\nint gp(int x) { return x + 3; }\n\nint pick(N* p){ return p ? 1 : 0; }\nint pick(T* p){ return p ? 2 : 0; }\n\nstruct C {\n  int v;\n  C() noexcept(false) : v(3) {}\n  C(int x) noexcept(true) : v(x) {}\n  ~C() noexcept(false) {}\n  int f(int x) const noexcept(false) { return v + x + 10; }\n  int g(int x) const noexcept(true) { return v + x + 20; }\n  int h() noexcept(1 + (1 - 1)) { return v + 30; }\n  operator int() const noexcept(false) { return v + 40; }\n};\n\nstruct O {\n  int v;\n  O(int x) noexcept(false);\n  int m(int x) const noexcept(true);\n};\nO::O(int x) noexcept(false) : v(x + 1) {}\nint O::m(int x) const noexcept(true) { return v + x; }\n\nstruct D {\n  int v;\n  D():v(7){}\n  int rf() & noexcept { return v + 50; }\n  int cf() const & noexcept(false) { return v + 60; }\n};\n\ntypedef int (*PF)(int) noexcept(false);\ntypedef int (*PN)(int) noexcept(true);\n\nint apply_f(T* p, int x){ return p(x) + 1; }\n\nint main() {\n  N* pn = &gn;\n  T* pt = &gp;\n  T* ptg = &gn;\n  Z* pz = &gp;\n  E* pe = &gn2;\n  int (*plain)(int) = pn;\n  printf(\"a %d %d %d %d %d %d\\n\", pn(1), pt(2), ptg(3), pz(4), pe(5), plain(6));\n  printf(\"b %d %d %d\\n\", pick(&gn), pick(&gp), apply_f(&gp, 7));\n  PF pf = &gp;\n  PN pn2 = &gn;\n  T* pt2 = static_cast<T*>(pn2);\n  N* pn3 = static_cast<N*>(&gn);\n  T* pt3 = (T*)pn2;\n  printf(\"c %d %d %d %d\\n\", pf(8), pn2(9), pt2(10), pt3(11));\n  C c(5);\n  int (C::*pcf)(int) const noexcept(false) = &C::f;\n  int (C::*pcg)(int) const noexcept(true) = &C::g;\n  int (C::*pcq)(int) const = pcg;\n  int (C::*pcz)(int) const noexcept(0) = &C::f;\n  printf(\"d %d %d %d %d %d\\n\", c.f(1), c.g(2), c.h(), (int)c, (c.*pcf)(3));\n  printf(\"e %d %d %d\\n\", (c.*pcg)(4), (c.*pcq)(5), (c.*pcz)(6));\n  O o(7);\n  printf(\"f %d %d\\n\", o.v, o.m(2));\n  D d;\n  RQ D::*pr = &D::rf;\n  printf(\"g %d %d %d\\n\", d.rf(), (d.*pr)(), d.cf());\n  return 0;\n}\n"

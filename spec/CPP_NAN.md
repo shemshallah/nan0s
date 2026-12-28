@@ -2710,6 +2710,43 @@ order for the rest of the P1 C++17 track.
   `W_USE_OWNER`..`W_MFT_UCLS` live in the kdata window at
   `0xF0947`..`0xF094F`.
 
+- **Constant-expression noexcept specifications**
+  (`tools/ncc_cpp_noexceptspec_gate.sh`): `p_noexcept_spec` consumes a trailing
+  `noexcept` token and either leaves the plain noexcept flag true or parses
+  `noexcept ( constant-expression )` using the existing `p_cexpr` evaluator.
+  `p_cexpr` supports integer/char literals, global enum constants (including
+  `true`/`false`), unary `+`/`-` and `+ - * / %` arithmetic; a nonzero result
+  enables the noexcept flag and zero clears it, so `noexcept(false)`/`noexcept(0)`
+  denote potentially-throwing functions while `noexcept(true)`/`noexcept(1)`
+  are equivalent to plain `noexcept`.  The helper is used by
+  `pfu_spec_noexc` (free functions, methods, constructors, destructors and
+  conversion operators), `p_funcptr_decl`/`p_funcptr_type` (pointer and
+  member-function-pointer declarators and cast type-ids) and
+  `p_func_type_from_params` (typedef/using non-pointer function type aliases,
+  including const/ref-qualified aliases).  `defer_skip_ctor` skips an optional
+  constructor `noexcept` or balanced `noexcept(...)` specification before the
+  mem-initializer `:`, body `{` or `;` so inline constructors with
+  parameterized noexcept defer and replay.  Existing noexcept conversion and
+  overload-selection rules are unchanged: evaluated-true types behave like
+  noexcept and evaluated-false types like unqualified potentially-throwing
+  types for pointer/member-pointer init, assignment, casts, overloads and
+  function-type aliases.  Positive coverage includes `noexcept(true)`,
+  `noexcept(false)`, integer expressions, `true`/`false`, free functions and
+  function pointers, typedef/using/parameter/cast type-ids, overload
+  selection, local member pointers, ref-qualified function aliases, inline
+  and out-of-line constructors/destructors/methods/conversion operators,
+  clang++/g++ parity and native x86-64.  Negatives cover `!C001F`
+  empty/nonconstant expressions in functions, typedefs, constructors and
+  destructors, `!C000A` missing `)`, `!C0048` adding noexcept(true) in pointer
+  init/`static_cast`/call argument and expression-evaluated true/false
+  mismatches, and `!C000B` member-function-pointer noexcept target mismatches
+  including evaluated `noexcept(false)`.  Limits: `noexcept(...)`
+  specifications accept only the `p_cexpr` constant-expression subset
+  (relational/logical/conditional/`sizeof`/call/type-trait expressions remain
+  unsupported), the `noexcept` expression operator remains unsupported, and
+  trailing noexcept specifications on struct member function-pointer field
+  declarations are still not parsed.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank

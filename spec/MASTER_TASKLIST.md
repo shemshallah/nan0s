@@ -4042,6 +4042,29 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       same-name derived overload union and duplicate using records remain
       unsupported; gated by `ncc_cpp_usingdecl_gate` (native x86-64 positive
       + 16 negatives).
+- [x] C++ constant-expression noexcept specifications: p_noexcept_spec
+      parses plain noexcept or noexcept(constant-expression) using p_cexpr
+      (integer/char literals, true/false enum constants, unary signs, + - * /
+      %); nonzero sets noexcept, zero clears it; used by pfu_spec_noexc for
+      free/method/ctor/dtor/conversion-operator declarations,
+      p_funcptr_decl/p_funcptr_type for pointer/member-pointer declarators and
+      cast type-ids, and p_func_type_from_params for typedef/using function
+      type aliases with const/ref qualifiers; defer_skip_ctor skips optional
+      constructor noexcept/noexcept(...) balanced parens before :/{/; so
+      inline constructors defer correctly; existing noexcept conversion,
+      overload, member-pointer and function-type rules apply to evaluated
+      true/false types; positive covers true/false/integer expressions, free
+      functions/pointers, typedef/using/parameter/cast type-ids, overload
+      selection, member pointers, ref-qualified aliases, inline/out-of-line
+      ctors/dtors/methods/conversion operators, host clang++/g++ parity and
+      native x86-64; 13 negatives cover !C001F empty/nonconstant
+      expressions, !C000A missing ')' and !C0048/!C000B noexcept mismatches
+      in pointer/member-pointer init/static_cast/call/overload/evaluated
+      false cases; limits: p_cexpr subset only (no relational/logical/
+      conditional/sizeof/call/type-trait expressions), noexcept expression
+      operator unsupported and struct member function-pointer field trailing
+      noexcept unparsed; gated by `ncc_cpp_noexceptspec_gate` (native x86-64
+      positive + 13 negatives).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

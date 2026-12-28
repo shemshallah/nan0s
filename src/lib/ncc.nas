@@ -43052,9 +43052,8 @@ LA r2,@ncc_s_noexcept
 CALL @tok_is_str
 CMP r1,r0
 JMP[EQ] @pfat_noexc_done
-MOVI r1,1
+CALL @p_noexcept_spec
 ST r1,r0,#W_FP_NOEXC
-CALL @p_adv
 pfat_noexc_done:
 ADDI r5,r14,-7
 LD r1,r5,0
@@ -43163,6 +43162,49 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; p_noexcept_spec: current token is IDENT "noexcept"; parses either plain
+; noexcept or noexcept ( constant-expression ) and consumes it.  Returns r1=1
+; for a noexcept specification (plain or nonzero constant expression, true)
+; and r1=0 for noexcept(false)/noexcept(0); integer constant expressions use
+; the existing p_cexpr evaluator.
+p_noexcept_spec:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pns_default
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pns_default
+CALL @p_adv
+CALL @p_cexpr
+ADDI r3,r14,-1
+ST r1,r3,0
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[NE] @pns_true
+MOVI r1,0
+JMP @pns_d
+pns_true:
+MOVI r1,1
+JMP @pns_d
+pns_default:
+MOVI r1,1
+pns_d:
+ADDI r14,r14,-1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_func_type_from_params: r1=return type; current token '(' starts a
 ; function parameter list.  Builds a TY_FUNC type (params copied into the
 ; parameter-type arena, optional ellipsis marker preserved) and returns it.
@@ -43215,9 +43257,8 @@ LA r2,@ncc_s_noexcept
 CALL @tok_is_str
 CMP r1,r0
 JMP[EQ] @pftfp_qdone
-MOVI r1,1
+CALL @p_noexcept_spec
 ST r1,r0,#W_FT_NOEXC
-CALL @p_adv
 pftfp_qdone:
 ADDI r3,r14,-3
 LD r1,r3,0
@@ -43506,9 +43547,8 @@ LA r2,@ncc_s_noexcept
 CALL @tok_is_str
 CMP r1,r0
 JMP[EQ] @pfpd_noexc_done
-MOVI r1,1
+CALL @p_noexcept_spec
 ST r1,r0,#W_FP_NOEXC
-CALL @p_adv
 pfpd_noexc_done:
 LD r1,r0,#W_FPRET
 LD r2,r0,#W_FPNP
@@ -48688,6 +48728,57 @@ dsc_pnext:
 CALL @p_adv
 JMP @dsc_pl
 dsc_after_params:
+; optional constructor noexcept / noexcept(expr) before : / { / ;
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @dsc_after_spec
+LA r2,@ncc_s_noexcept
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @dsc_after_spec
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @dsc_after_spec
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @dsc_after_spec
+MOVI r1,1
+ST r1,r0,#W_DEFER_DEPTH
+CALL @p_adv
+dsc_nexpr_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_EOF
+CMP r1,r2
+JMP[EQ] @dsc_bad
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @dsc_nexpr_next
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[EQ] @dsc_nexpr_inc
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[NE] @dsc_nexpr_next
+LD r2,r0,#W_DEFER_DEPTH
+SUB r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+CMP r2,r0
+JMP[NE] @dsc_nexpr_next
+CALL @p_adv
+JMP @dsc_after_spec
+dsc_nexpr_inc:
+LD r2,r0,#W_DEFER_DEPTH
+ADD r2,r2,r13
+ST r2,r0,#W_DEFER_DEPTH
+dsc_nexpr_next:
+CALL @p_adv
+JMP @dsc_nexpr_l
+dsc_after_spec:
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -53028,9 +53119,8 @@ ST r1,r0,#W_M_OVERRIDE
 CALL @p_adv
 JMP @pfu_spec_l
 pfu_spec_noexc:
-MOVI r1,1
+CALL @p_noexcept_spec
 ST r1,r0,#W_M_NOEXC
-CALL @p_adv
 JMP @pfu_spec_l
 pfu_spec_final_chk:
 LA r2,@ncc_s_final
