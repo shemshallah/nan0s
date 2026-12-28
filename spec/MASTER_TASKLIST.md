@@ -4103,11 +4103,14 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       function-pointer fields, prototypes/definitions, casts and alias
       conversions, host clang++/g++ parity and native x86-64; 15 negatives
       cover !C0048 parameter/array/inner-dimension/const/field/member-pointer
-      mismatches and !C0017 abominable function parameters; limits:
-      pointer-to-array parameter declarators, array-of-function-pointer
+      mismatches and !C0017 abominable function parameters; limits at that
+      slice: pointer-to-array parameter declarators, array-of-function-pointer
       parameters, static/cv array bounds and member-function-pointer struct
-      fields remain unsupported; gated by `ncc_cpp_paramdecay_gate` (native
-      x86-64 positive + 15 negatives).
+      fields were not yet supported (pointer-to-array/array-of-function-
+      pointer parameters are covered by the `ncc_cpp_ptrarray_gate` entry
+      below; member-function-pointer fields by `ncc_cpp_mfpfield_gate`);
+      gated by `ncc_cpp_paramdecay_gate` (native x86-64 positive + 15
+      negatives).
 - [x] C++ struct member-function-pointer and qualified/noexcept function-
       pointer fields: pssfp recognizes `Ret (Class::*name)(params)` via
       p_memptr_pending/class type lookup and builds TY_MFUNC with ty_mfunc,
@@ -4153,6 +4156,33 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       runtime offset adjustment remains unsupported; new scratch W_MPC_TGT..
       W_MPC_SC at 0xF0955..0xF095A; gated by `ncc_cpp_mptrclass_gate` (native
       x86-64 positive + 12 negatives).
+- [x] C++ pointer-to-array and array-of-function-pointer parameter
+      declarators: p_funcptr_type/p_funcptr_decl parse `(*name)[N]` and
+      `(*)[N]` after the closing `)` and inner array suffixes
+      `(*name[N])(params)` / `(*[N])(params)` before `)`; parameter mode 4
+      in p_funcptr_decl allows unnamed abstract declarators and applies
+      ty_param_adj before symbol/storage setup (pfu/fpof parameters);
+      p_funcptr_param_list applies ty_param_adj and p_param_suffix dispatches
+      `(*` declarators to p_funcptr_type for nested function/member-function
+      pointer and struct field parameter lists; p_array_suffix rejects empty
+      inner bounds (!C0048); ptr_array_conv_check enforces structural
+      pointer-to-array compatibility in px_cast_stack and ty_match_score
+      (!C0048 inner-dimension mismatches, C-style/reinterpret casts allowed
+      to retype); local first declarators `int (*p)[N]` parse via
+      p_funcptr_decl; new scratch W_PAD_N/W_PAD_DIM at 0xF095B..0xF0963
+      (p_funcptr_type uses stack-local dimension slots); positive covers
+      free/member/out-of-line methods and constructors with named/abstract
+      pointer-to-array params, 2D array decay/body indexing, pointer-to-array
+      typedef/using declarations, function typedef/using aliases, function/
+      member-function pointer variables and struct fields with int (*)[3]
+      params, array-of-function-pointer parameters and local fp arrays, host
+      clang++/g++ parity and native x86-64; 12 negatives cover !C0048
+      inner-dimension mismatches, unsized inner bounds and !C000A missing ')'
+      with host clang++/g++ rejection of every negative; limits:
+      mixed `(*a[N])[M]` / `(*f())[M]` declarators, cv/const tracking on
+      parenthesized pointer-to-array declarators and static/cv array bounds;
+      gated by `ncc_cpp_ptrarray_gate` (native x86-64 positive + 12
+      negatives).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

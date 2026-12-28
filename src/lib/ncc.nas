@@ -1874,6 +1874,8 @@
 .equ W_MPC_SK     0xF0958  ; member-pointer conversion source kind
 .equ W_MPC_TC     0xF0959  ; member-pointer conversion target class
 .equ W_MPC_SC     0xF095A  ; member-pointer conversion source class
+.equ W_PAD_N      0xF095B  ; parenthesized declarator inner array dimension count
+.equ W_PAD_DIM    0xF095C  ; parenthesized declarator inner array dimensions (8)
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -6499,6 +6501,110 @@ JMP @mpchk_d
 mpchk_yes:
 MOVI r1,1
 mpchk_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ptr_array_conv_check: r1=target type, r2=source type -> 0 when both are
+; pointers and either pointer-to-array base differs (canonical array types
+; compare by element type/count) or an array base is mixed with a non-array
+; non-void base, else 1.  Recurses through pointer layers.
+ptr_array_conv_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; locals: target -4, source -3, target kind -2, source kind -1
+pac_l:
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pac_yes
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pac_yes
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-4
+ST r1,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-3
+ST r1,r3,0
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CMP r1,r2
+JMP[EQ] @pac_yes
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @ty_kind
+ADDI r3,r14,-2
+ST r1,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @pac_t_notarr
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @pac_no
+MOVI r2,#TY_VOID
+CMP r1,r2
+JMP[EQ] @pac_yes
+JMP @pac_no
+pac_t_notarr:
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @pac_notarr
+ADDI r3,r14,-2
+LD r1,r3,0
+MOVI r2,#TY_VOID
+CMP r1,r2
+JMP[EQ] @pac_yes
+JMP @pac_no
+pac_notarr:
+ADDI r3,r14,-2
+LD r1,r3,0
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pac_yes
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @pac_yes
+JMP @pac_l
+pac_yes:
+MOVI r1,1
+JMP @pac_d
+pac_no:
+MOVI r1,0
+pac_d:
+ADDI r14,r14,-4
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -19739,6 +19845,28 @@ pxc_fp_strict:
 MOVI r4,72
 JMP @pxc_const_defer
 pxc_fp_ok:
+; implicit/static pointer-to-array conversions require matching array base
+; types; C-style and reinterpret casts may retype them
+LD r1,r0,#W_TY_ID
+LD r2,r0,#W_ETYPE
+CALL @ptr_array_conv_check
+CMP r1,r0
+JMP[NE] @pxc_pa_ok
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[EQ] @pxc_pa_strict
+LD r1,r0,#W_CAST_KIND
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pxc_pa_strict
+MOVI r2,5
+CMP r1,r2
+JMP[EQ] @pxc_pa_strict
+JMP @pxc_pa_ok
+pxc_pa_strict:
+MOVI r4,72
+JMP @pxc_const_defer
+pxc_pa_ok:
 ; implicit conversions may add but not drop pointer-level const
 LD r1,r0,#W_TY_ID
 LD r2,r0,#W_ETYPE
@@ -25362,7 +25490,7 @@ CMPS r1,r2
 JMP[LT] @tms_conv35
 JMP @tms_conv50
 tms_pk_notint:
-; pointer to pointer (same 64-bit pair ABI)
+; pointer to pointer (same 64-bit pair ABI); pointer-to-array bases must match
 LD r1,r0,#W_CTL_PK
 MOVI r2,#TY_PTR
 CMP r1,r2
@@ -25371,6 +25499,11 @@ LD r1,r0,#W_CTL_AK
 MOVI r2,#TY_PTR
 CMP r1,r2
 JMP[NE] @tms_pk_notptr
+LD r1,r0,#W_CTL_PAR
+LD r2,r0,#W_CTL_ARG
+CALL @ptr_array_conv_check
+CMP r1,r0
+JMP[EQ] @tms_fail
 JMP @tms_conv50
 tms_pk_notptr:
 ; 64-bit long long signedness variants (exact was handled above)
@@ -41814,6 +41947,24 @@ MOVI r2,33
 CALL @p_expect_p
 JMP @pasu_l
 pasu_wrap:
+; reject unknown inner array bounds: only the outermost dimension (index 0)
+; may be empty/zero (e.g. int a[][3] is valid, int a[3][] is invalid).
+MOVI r2,1
+pasu_bnd_l:
+LD r3,r0,#W_ARRND
+CMP r2,r3
+JMP[GE] @pasu_bnd_done
+LA r4,#W_ARRDIM
+ADD r4,r4,r2
+LD r5,r4,0
+CMP r5,r0
+JMP[NE] @pasu_bnd_next
+MOVI r1,72
+CALL @p_err
+pasu_bnd_next:
+ADD r2,r2,r13
+JMP @pasu_bnd_l
+pasu_bnd_done:
 LD r3,r0,#W_ARRND
 SUB r3,r3,r13
 ST r3,r0,#W_ARRND
@@ -43098,6 +43249,7 @@ JMP[EQ] @pfpl_plain
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @p_funcptr_type
+CALL @ty_param_adj
 ADDI r3,r14,-1
 ST r1,r3,0
 JMP @pfpl_noid
@@ -43171,6 +43323,15 @@ RET
 p_funcptr_type:
 ST r15,r14,0
 ADD r14,r14,r13
+; reserve 9 inner array-dimension locals (-16..-8) before the 7 state slots
+MOVI r2,0
+MOVI r3,9
+pfat_init_l:
+ST r2,r14,0
+ADD r14,r14,r13
+SUB r3,r3,r13
+CMP r3,r0
+JMP[NE] @pfat_init_l
 ST r1,r14,0
 ADD r14,r14,r13
 MOVI r1,0
@@ -43288,9 +43449,63 @@ CMP r1,r2
 JMP[NE] @pfat_no_name
 CALL @p_adv
 pfat_no_name:
+; optional inner array suffix: array of function pointers
+MOVI r1,0
+ADDI r5,r14,-8
+ST r1,r5,0
+pfat_dim_l:
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_dim_done
+CALL @p_adv
+MOVI r1,#P_RBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pfat_dim_zero
+CALL @p_cexpr
+JMP @pfat_dim_got
+pfat_dim_zero:
+MOVI r1,0
+pfat_dim_got:
+ADDI r5,r14,-8
+LD r3,r5,0
+MOVI r4,8
+CMP r3,r4
+JMP[LT] @pfat_dim_room
+MOVI r1,70
+CALL @p_err
+pfat_dim_room:
+ADDI r5,r14,-9
+SUB r5,r5,r3
+ST r1,r5,0
+ADDI r3,r3,1
+ADDI r5,r14,-8
+ST r3,r5,0
+MOVI r1,#P_RBRACK
+MOVI r2,33
+CALL @p_expect_p
+JMP @pfat_dim_l
+pfat_dim_done:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+; pointer-to-array declarator: array suffix follows the closing ')'
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_func_decl
+ADDI r5,r14,-8
+LD r2,r5,0
+CMP r2,r0
+JMP[NE] @pfat_func_decl
+ADDI r5,r14,-7
+LD r1,r5,0
+CALL @p_array_suffix
+CALL @ty_ptr
+ST r1,r0,#W_FP_TMP
+JMP @pfat_wrap
+pfat_func_decl:
 LD r1,r0,#W_FP_TCMASK
 ST r1,r14,0
 ADD r14,r14,r13
@@ -43442,6 +43657,22 @@ pfat_wrap_store:
 ST r1,r0,#W_FP_TMP
 JMP @pfat_wrap
 pfat_wrap_done:
+; wrap inner array dimensions (array of function pointers)
+pfat_arr_chk:
+ADDI r5,r14,-8
+LD r2,r5,0
+CMP r2,r0
+JMP[EQ] @pfat_arr_done
+ADDI r2,r2,-1
+ST r2,r5,0
+ADDI r5,r14,-9
+SUB r5,r5,r2
+LD r2,r5,0
+LD r1,r0,#W_FP_TMP
+CALL @ty_array
+ST r1,r0,#W_FP_TMP
+JMP @pfat_arr_chk
+pfat_arr_done:
 ADDI r5,r14,-3
 LD r2,r5,0
 CMP r2,r0
@@ -43458,7 +43689,7 @@ pfat_ref_store:
 ST r1,r0,#W_FP_TMP
 pfat_ref_done:
 LD r1,r0,#W_FP_TMP
-ADDI r14,r14,-7
+ADDI r14,r14,-16
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -43520,18 +43751,28 @@ ADD r14,r14,r13
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
-JMP[NE] @ppsf_arr
+JMP[NE] @ppsf_arr_only
 LD r1,r0,#W_TKA+1
 MOVI r2,#P_LPAREN
 CMP r1,r2
-JMP[NE] @ppsf_arr
+JMP[NE] @ppsf_arr_only
+CALL @p_at_funcptr_decl
+CMP r1,r0
+JMP[EQ] @ppsf_direct_fn
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @p_funcptr_type
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @ppsf_adj
+ppsf_direct_fn:
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @p_func_type_from_params
 ADDI r3,r14,-1
 ST r1,r3,0
 JMP @ppsf_adj
-ppsf_arr:
+ppsf_arr_only:
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @p_array_suffix
@@ -43742,6 +43983,8 @@ ST r0,r0,#W_OUTER
 ST r0,r0,#W_FPDEF
 ST r1,r0,#W_FPRET
 ST r2,r0,#W_FPGLOBAL
+ST r0,r0,#W_FPSYM
+ST r0,r0,#W_PAD_N
 ST r0,r0,#W_MF_FLAG
 ST r0,r0,#W_MF_CLS
 ST r0,r0,#W_FP_STARS
@@ -43844,6 +44087,11 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[EQ] @pfpd_nm
+; an unnamed abstract parameter declarator (mode 4) is allowed
+LD r1,r0,#W_FPGLOBAL
+MOVI r2,4
+CMP r1,r2
+JMP[EQ] @pfpd_after_name
 MOVI r1,23
 CALL @p_err
 pfpd_nm:
@@ -43855,6 +44103,9 @@ MOVI r2,2
 CMP r1,r2
 JMP[EQ] @pfpd_typedef
 CMP r1,r0
+JMP[EQ] @pfpd_local
+MOVI r2,4
+CMP r1,r2
 JMP[EQ] @pfpd_local
 MOVI r1,#SK_GLOBAL
 CALL @sym_get_cur
@@ -43873,6 +44124,40 @@ CALL @sym_new_cur
 pfpd_sym:
 ST r1,r0,#W_FPSYM
 CALL @p_adv
+pfpd_after_name:
+; optional inner array suffix (array of function pointers)
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfpd_after_dims
+CALL @p_adv
+MOVI r1,#P_RBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pfpd_dim_zero
+CALL @p_cexpr
+JMP @pfpd_dim_got
+pfpd_dim_zero:
+MOVI r1,0
+pfpd_dim_got:
+LD r2,r0,#W_PAD_N
+MOVI r3,8
+CMP r2,r3
+JMP[LT] @pfpd_dim_room
+MOVI r1,70
+CALL @p_err
+pfpd_dim_room:
+LA r3,#W_PAD_DIM
+ADD r3,r3,r2
+ST r1,r3,0
+ADDI r2,r2,1
+ST r2,r0,#W_PAD_N
+MOVI r1,#P_RBRACK
+MOVI r2,33
+CALL @p_expect_p
+JMP @pfpd_after_name
+pfpd_after_dims:
+; function returning function pointer definition: name followed by '('
 MOVI r1,#P_LPAREN
 CALL @p_at_p
 CMP r1,r0
@@ -43880,6 +44165,19 @@ JMP[NE] @pfpd_outer
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+; pointer-to-array declarator: '[' follows the closing ')'
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfpd_second
+LD r2,r0,#W_PAD_N
+CMP r2,r0
+JMP[NE] @pfpd_second
+LD r1,r0,#W_FPRET
+CALL @p_array_suffix
+CALL @ty_ptr
+ST r1,r0,#W_FPTR_TYPE
+JMP @pfpd_wrap
 pfpd_second:
 CALL @p_funcptr_param_list
 ST r2,r0,#W_FP_VAR
@@ -44010,6 +44308,21 @@ pfpd_wrap_store:
 ST r1,r0,#W_FPTR_TYPE
 JMP @pfpd_wrap
 pfpd_wrap_done:
+; wrap inner array dimensions (array of function pointers)
+pfpd_arr_chk:
+LD r2,r0,#W_PAD_N
+CMP r2,r0
+JMP[EQ] @pfpd_arr_done
+ADDI r2,r2,-1
+ST r2,r0,#W_PAD_N
+LA r3,#W_PAD_DIM
+ADD r3,r3,r2
+LD r2,r3,0
+LD r1,r0,#W_FPTR_TYPE
+CALL @ty_array
+ST r1,r0,#W_FPTR_TYPE
+JMP @pfpd_arr_chk
+pfpd_arr_done:
 LD r2,r0,#W_FP_REF
 CMP r2,r0
 JMP[EQ] @pfpd_type_done
@@ -44024,9 +44337,25 @@ CALL @ty_rref
 pfpd_ref_store:
 ST r1,r0,#W_FPTR_TYPE
 pfpd_type_done:
+; parameter mode: apply [dcl.fct] adjustment (array-of-function-pointer decay)
+LD r1,r0,#W_FPGLOBAL
+MOVI r2,4
+CMP r1,r2
+JMP[NE] @pfpd_no_padj
+LD r1,r0,#W_FPTR_TYPE
+CALL @ty_param_adj
+ST r1,r0,#W_FPTR_TYPE
+pfpd_no_padj:
 LD r1,r0,#W_OUTER
 CMP r1,r0
 JMP[NE] @pfpd_outer_final
+; unnamed parameter declarator: return the type only (no symbol/storage)
+LD r1,r0,#W_FPSYM
+CMP r1,r0
+JMP[NE] @pfpd_finalize_sym
+ST r0,r0,#W_TY_BASE
+JMP @pfpd_ret
+pfpd_finalize_sym:
 LD r1,r0,#W_FPTR_TYPE
 CALL @ty_size
 ST r1,r0,#W_FPSZ
@@ -44059,6 +44388,9 @@ MOVI r2,3
 CMP r1,r2
 JMP[EQ] @pfpd_setaux
 CMP r1,r0
+JMP[EQ] @pfpd_alloc_l
+MOVI r2,4
+CMP r1,r2
 JMP[EQ] @pfpd_alloc_l
 LD r1,r0,#W_GLOBP
 LD r2,r0,#W_FPAL
@@ -44165,7 +44497,7 @@ CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @fpof_plain
 LD r1,r0,#W_TY_ID
-MOVI r2,0
+MOVI r2,4
 CALL @p_funcptr_decl
 LD r2,r0,#W_FUNCARG
 LD r3,r0,#W_FPNP
@@ -44265,6 +44597,7 @@ MOVI r2,10
 CALL @p_expect_p
 LD r1,r0,#W_FPNP
 ST r1,r0,#W_FPNP1
+ST r0,r0,#W_PAD_N
 JMP @pfpd_second
 
 pfpd_outer_final:
@@ -53344,7 +53677,7 @@ CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @pfu_plain_type
 LD r1,r0,#W_TY_ID
-MOVI r2,0
+MOVI r2,4
 CALL @p_funcptr_decl
 LD r2,r0,#W_FUNCARG
 LD r3,r0,#W_FUNCNP

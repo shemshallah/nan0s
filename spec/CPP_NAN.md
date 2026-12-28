@@ -2783,11 +2783,13 @@ order for the rest of the P1 C++17 track.
   x86-64.  Negatives cover `!C0048` array/function/const/inner-dimension
   function-pointer initialization, struct field and member-pointer mismatches
   and `!C0017` abominable const/ref-qualified function parameter types.
-  Limits: pointer-to-array parameter declarators (`int (*a)[3]`),
-  array-of-function-pointer parameter declarators, `static`/cv-qualified
-  array bounds, and member-function-pointer struct fields remain unsupported.
-  No new kdata scratch words were added; the obsolete `W_PARM_SAVE` word was
-  removed.
+  Limits at that slice: pointer-to-array parameter declarators
+  (`int (*a)[3]`), array-of-function-pointer parameter declarators,
+  `static`/cv-qualified array bounds, and member-function-pointer struct
+  fields were not yet supported (pointer-to-array and array-of-function-
+  pointer parameters are covered by the next slice; member-function-pointer
+  fields by the mfpfield slice below).  No new kdata scratch words were
+  added; the obsolete `W_PARM_SAVE` word was removed.
 
 - **Struct member-function-pointer and qualified/noexcept function-pointer
   fields** (`tools/ncc_cpp_mfpfield_gate.sh`): `pssfp` now accepts both
@@ -2840,6 +2842,50 @@ order for the rest of the P1 C++17 track.
   conversion runtime offset adjustment for non-primary bases in multiple
   inheritance remains unsupported (primary-base conversions work); new kdata
   scratch `W_MPC_TGT`..`W_MPC_SC` lives at `0xF0955`..`0xF095A`.
+
+- **Pointer-to-array and array-of-function-pointer parameter declarators**
+  (`tools/ncc_cpp_ptrarray_gate.sh`): `p_funcptr_type` and `p_funcptr_decl`
+  now parse parenthesized pointer declarators whose array suffix follows the
+  closing `)`: `int (*a)[3]` (named), `int (*)[3]` (abstract), multi-
+  dimensional `(*a)[2][3]`, and pointer-to-array typedef/using aliases.
+  `p_funcptr_type` also parses an inner array suffix before `)`
+  (`int (*a[3])(int)` / `int (*[3])(int)`), builds the array-of-function-
+  pointer type after the outer parameter list, and parameter adjustment
+  decays it to pointer-to-function-pointer; `p_funcptr_decl` accepts an
+  unnamed abstract parameter declarator in parameter mode 4 and applies
+  `ty_param_adj` before storage/symbol installation, so `pfu` and `fpof`
+  handle unnamed pointer-to-array parameters and array-of-fp parameters in
+  free functions, methods, constructors and out-of-line definitions.
+  `p_funcptr_param_list` applies `ty_param_adj` to parenthesized parameter
+  types and `p_param_suffix` dispatches `(*` declarators through
+  `p_funcptr_type`, so function/member-function-pointer declarators, function
+  typedef/using aliases, cast type-ids and struct field parameter lists all
+  accept `int (*)[3]` parameters.  Local first declarators `int (*p)[N]` now
+  parse through `p_funcptr_decl` as well.  `p_array_suffix` rejects empty
+  inner array bounds (`int (*a)[3][]`; only the outermost dimension may be
+  omitted) with `!C0048`.  New `ptr_array_conv_check` compares pointer-to-
+  array bases structurally and is enforced by `px_cast_stack`
+  (implicit/static conversions; C-style and reinterpret casts may retype) and
+  `ty_match_score` (call arguments/overload ranking), rejecting inner-
+  dimension mismatches with `!C0048`.  Positive coverage includes free/
+  member/out-of-line methods and constructors with named/abstract pointer-to-
+  array parameters, 2D array decay and body indexing, pointer-to-array
+  typedef/using declarations, function typedef/using aliases with pointer-to-
+  array and array-of-fp parameters, function/member-function pointer
+  variables and struct fields whose parameter is `int (*)[3]`, named/abstract
+  array-of-function-pointer parameters, local function-pointer arrays,
+  clang++/g++ parity and native x86-64.  Twelve negatives cover `!C0048`
+  inner-dimension mismatches in function pointers, direct calls, pointer-to-
+  array initialization/assignment, function aliases, member pointers, struct
+  fields and array-of-fp calls/elements, `!C0048` unsized inner bounds, and
+  `!C000A` missing `)` syntax; host clang++/g++ are also required to reject
+  every negative.  Limits: mixed declarators such as array-of-pointer-to-array
+  `int (*a[2])[3]` and function-returning-pointer-to-array `int (*f())[3]`,
+  pointer-level cv-qualification/const element tracking on parenthesized
+  pointer-to-array declarators, and `static`/cv-qualified array bounds remain
+  unsupported.  New kdata scratch `W_PAD_N` and `W_PAD_DIM` occupy
+  `0xF095B`..`0xF0963` (`p_funcptr_type` keeps inner dimensions in stack
+  locals for recursive parameter-list safety).
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
