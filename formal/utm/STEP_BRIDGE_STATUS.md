@@ -3292,10 +3292,12 @@ The x86-64 and 32-bit x86 block proofs now both have source-clock
 interfaces.  AArch64 formalization has started in
 `MinskyNaN16LiteralA64Asm.v` with a little-endian A64 instruction
 encoding model for `MOVZ`/`MOVK`, immediate `ADD`/`SUB`/`SUBS`,
-unsigned-offset `LDR`/`STR`, `NOP` and `RET`, plus byte-smoke checks
-against the AArch64 draft stream.  It does not yet have a semantic
-refinement layer or full dispatcher tower; those remain the next A64
-steps.
+unsigned-offset `LDR`/`STR`, register/relative branches, `NOP` and
+`RET`, plus byte-smoke checks against the AArch64 draft stream.
+`MinskyNaN16LiteralA64Exec.v` adds a first executable `A64State` and
+`a64_exec` semantics for that subset with basic register/memory update
+lemmas.  It does not yet have a refinement layer to `lp_execN` or a
+full dispatcher tower; those remain the next A64 steps.
 
 Thus the remaining gap to an unrestricted all-source theorem is the
 existence of such a finite physical budget for every halting source.

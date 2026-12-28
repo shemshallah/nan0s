@@ -141,6 +141,7 @@ COQ_X64_SOURCE_BOUNDED_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64Source
 COQ_X86_SOURCE_CLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClock.v"
 COQ_X86_SOURCE_CLOCK_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClockConcrete.v"
 COQ_A64_ASM = ROOT / "formal/utm/MinskyNaN16LiteralA64Asm.v"
+COQ_A64_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralA64Exec.v"
 COQ_X64_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX64CounterNecessity.v"
 COQ_X64_CLOCK_BOUNDED_REFLECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockBoundedReflection.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
@@ -3774,6 +3775,26 @@ def main() -> int:
                 "Example a64_encode_movz_smoke",
                 "Example a64_encode_str_w_smoke",
                 "Example a64_encode_subs_w_smoke",
+            )
+        ),
+    )
+    try:
+        a64_exec_text = COQ_A64_EXEC.read_text()
+    except OSError as exc:
+        checker.check("Coq A64 execution file present", False, str(exc))
+        a64_exec_text = ""
+    checker.check(
+        "Coq A64 execution declarations",
+        all(
+            marker in a64_exec_text
+            for marker in (
+                "Record A64State",
+                "Definition a64_exec",
+                "Lemma a64_set_reg_same",
+                "Lemma a64_exec_movz_w_reg",
+                "Lemma a64_exec_add_w_reg",
+                "Lemma a64_exec_ldr_w_reg",
+                "Lemma a64_exec_str_w_mem",
             )
         ),
     )
