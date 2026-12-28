@@ -181,8 +181,9 @@ Proof.
 Qed.
 
 Lemma p1f_source_clock_bound :
-  (tape_lo + (1 + p1f_native_m) + p1f_native_m + 2 <= 2 ^ 32)%nat.
+  (tape_lo + Nat.max 1 p1f_native_m + p1f_native_m + 2 <= 2 ^ 32)%nat.
 Proof.
+  rewrite (Nat.max_r 1 p1f_native_m p1f_native_m_ge1).
   pose proof p1f_native_m_lt as Hlt.
   pose proof tape_twice20_bound as Hbase.
   lia.
