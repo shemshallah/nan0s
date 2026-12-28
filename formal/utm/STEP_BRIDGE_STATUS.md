@@ -2369,7 +2369,10 @@ frame; the canonical VM/address halting form is already unconditional.
   counter bound is unavoidable for the current block semantics:
   `LPReadyN_lp_loop_initN_counter_lt32` and
   `LPReadyN_x64_embedded_loop_init_Sm_lt32` prove that readiness of an
-  initial loop state forces its counter `S m` to be below `2^32`.
+  initial loop state forces its counter `S m` to be below `2^32`;
+  `LPReadyN_lp_loop_initN_counter_iff` and
+  `LPReadyN_x64_embedded_loop_init_Sm_iff` make this an exact
+  equivalence, not merely a necessary condition.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.

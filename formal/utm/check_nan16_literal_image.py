@@ -3640,6 +3640,8 @@ def main() -> int:
             for marker in (
                 "Lemma LPReadyN_lp_loop_initN_counter_lt32",
                 "Theorem LPReadyN_x64_embedded_loop_init_Sm_lt32",
+                "Theorem LPReadyN_lp_loop_initN_counter_iff",
+                "Theorem LPReadyN_x64_embedded_loop_init_Sm_iff",
             )
         ),
     )
