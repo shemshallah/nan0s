@@ -2716,9 +2716,11 @@ order for the rest of the P1 C++17 track.
 - **Constant-expression noexcept specifications**
   (`tools/ncc_cpp_noexceptspec_gate.sh`): `p_noexcept_spec` consumes a trailing
   `noexcept` token and either leaves the plain noexcept flag true or parses
-  `noexcept ( constant-expression )` using the existing `p_cexpr` evaluator.
-  `p_cexpr` supports integer/char literals, global enum constants (including
-  `true`/`false`), unary `+`/`-` and `+ - * / %` arithmetic; a nonzero result
+  `noexcept ( constant-expression )` using the `p_cexpr` evaluator (extended
+  by the next item to the full integer operator ladder).
+  `p_cexpr` supports integer/char literals, enum constants (including
+  `true`/`false` and qualified/class enumerators), unary operators and the
+  supported C/C++ integer operator set; a nonzero result
   enables the noexcept flag and zero clears it, so `noexcept(false)`/`noexcept(0)`
   denote potentially-throwing functions while `noexcept(true)`/`noexcept(1)`
   are equivalent to plain `noexcept`.  The helper is used by
@@ -2745,11 +2747,49 @@ order for the rest of the P1 C++17 track.
   mismatches, and `!C000B` member-function-pointer noexcept target mismatches
   including evaluated `noexcept(false)`.  Limits at that slice: `noexcept(...)`
   specifications accepted only the `p_cexpr` constant-expression subset
-  (relational/logical/conditional/`sizeof`/call/type-trait expressions remain
-  unsupported), the `noexcept` expression operator was not yet supported
-  (covered below), and trailing noexcept specifications on struct
-  member-function-pointer field declarations were not yet parsed (covered by
-  the mfpfield slice above).
+  (assignment/comma/casts/`sizeof`/call/member-access/type-trait/floating
+  expressions remain unsupported; relational/logical/conditional and the rest
+  of the integer operator ladder are covered by the `ncc_cpp_cexpr_gate`
+  entry below), the `noexcept` expression operator was not yet supported
+  (covered by the `ncc_cpp_noexceptop_gate` entry above), and trailing
+  noexcept specifications on struct member-function-pointer field
+  declarations were not yet parsed (covered by the mfpfield slice above).
+
+- **Full integer operators in constant-expression evaluator `p_cexpr`**
+  (`tools/ncc_cpp_cexpr_gate.sh`): `p_cexpr` (used by array bounds, enum
+  initializers, bitfield widths, `alignas`, `noexcept` specifications,
+  designated-index bounds and switch `case` labels) now parses the standard
+  C/C++ integer operator precedence ladder: unary `+ - ! ~`, multiplicative
+  `* / %`, additive `+ -`, shifts `<< >>`, relational `< <= > >=`, equality
+  `== !=`, bitwise `&`, `^`, `|`, logical `&&`, `||`, and right-associative
+  conditional `?:`.  Unary `!` and comparisons produce 0/1; bitwise ops use
+  the 32-lane `BOOL.8`/`BOOL.6`/`BOOL.14` and `BOOL.3` complement; shifts use
+  the existing `ni_shl`/`ni_sar` helpers (arithmetic right shift) with
+  explicit `0..31` count validation; values remain signed 32-bit words with
+  existing 32-bit wrap semantics.  Logical `&&`/`||` and `?:` short-circuit by
+  raising the new kdata scratch counter `W_CEXPR_SKIP` while parsing
+  unevaluated operands: division/modulo by zero and shift-count diagnostics
+  are suppressed there, simple nonconstant identifiers parse as skipped
+  values, both conditional arms are still syntax/balance checked, and
+  evaluated division/modulo by zero or out-of-range shifts report `!C001F`.
+  Existing literal/char, global/enum, qualified/class enum, unary sign,
+  division/remainder and `noexcept(false)`/`noexcept(2-1)` behavior is
+  preserved.  Positive coverage includes global/local array bounds, enums,
+  scoped and qualified class enum constants, bitfields, `alignas`,
+  `static_assert`, `noexcept` specs, switch case labels, precedence and
+  associativity edges, short-circuit zero-division and skipped-variable
+  operands, host clang++/g++ parity and native x86-64.  Twelve negatives cover
+  `!C001F` division/modulo by zero, negative/overshift counts, nonconstant
+  array/enum operands, non-skipped variable logical RHS, malformed `&&&`,
+  missing ternary arm and missing `~` operand, `!C000C` missing `:`, and
+  `!C000A` missing `)`, with host clang++/g++ rejection of every negative.
+  Limits: no assignment, comma, casts, `sizeof`, function calls, member
+  access, type traits or floating-point constants; no full C integer
+  promotion/unsigned-type tracking beyond signed 32-bit word values; skipped
+  operands only accept simple nonconstant identifiers, not arbitrary
+  unsupported syntax; the preprocessor `#if` evaluator `ppexpr` is separate.
+  New kdata scratch `W_CEXPR_SKIP` lives at `0xF0968` and is zeroed at
+  `ncc_compile` start.
 
 - **Function parameter type adjustment by value**
   (`tools/ncc_cpp_paramdecay_gate.sh`): `ty_param_adj`/`p_param_suffix`

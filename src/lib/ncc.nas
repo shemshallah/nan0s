@@ -1880,6 +1880,7 @@
 .equ W_FN_TMP     0xF0965  ; __func__ name length scratch
 .equ W_FN_LEN     0xF0966  ; __func__ sizeof/name length scratch
 .equ W_FN_SRC     0xF0967  ; __func__ class tag source word address
+.equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
 .equ W_NX_TRACK   0xF0C7A  ; 1 while parsing a noexcept operator operand
 .equ W_NX_THROW   0xF0C7B  ; 1 when the noexcept operand may throw
 .equ NCC_FNSTK    2320000  ; nested __func__ name frames: 16 x 66 words
@@ -2867,6 +2868,7 @@ ST r1,r0,#W_SNLIM
 ST r0,r0,#W_Q2DEPTH
 ST r0,r0,#W_FUNCSYM
 ST r0,r0,#W_FN_DEPTH
+ST r0,r0,#W_CEXPR_SKIP
 ST r0,r0,#W_FRIEND_N
 ST r0,r0,#W_FRDEF_N
 ST r0,r0,#W_LOOPN
@@ -18682,11 +18684,79 @@ LD r15,r14,0
 RET
 
 ; ================================================================== CONSTANT EXPRESSIONS
-; Compile-time integer arithmetic for array sizes. No IR is emitted.
+; Compile-time integer arithmetic for array sizes, enums, bitfields, alignas
+; and noexcept specs. No IR is emitted. Precedence (high to low):
+; unary + - ! ~, * / %, + -, << >>, < <= > >=, == !=, &, ^, |, &&, ||, ?:.
+; Logical operators and ?: short-circuit by raising W_CEXPR_SKIP while parsing
+; unevaluated operands, so division/shift diagnostics are suppressed there and
+; nonconstant simple identifiers are accepted as skipped values. Limits: no
+; assignments, comma, casts, sizeof, calls, member access, or floating point.
+; Values are signed 32-bit words; >> is arithmetic.
+
+; p_ccmp_op: r1=lhs r2=rhs r3=comparison punctuator -> r1=0/1
+p_ccmp_op:
+MOVI r4,#P_LT
+CMP r3,r4
+JMP[EQ] @pco_lt
+MOVI r4,#P_GT
+CMP r3,r4
+JMP[EQ] @pco_gt
+MOVI r4,#P_LE
+CMP r3,r4
+JMP[EQ] @pco_le
+MOVI r4,#P_GE
+CMP r3,r4
+JMP[EQ] @pco_ge
+MOVI r4,#P_EQ
+CMP r3,r4
+JMP[EQ] @pco_eq
+MOVI r4,#P_NE
+CMP r3,r4
+JMP[EQ] @pco_ne
+MOVI r1,0
+RET
+pco_lt:
+CMPS r1,r2
+MOVI r4,0
+MOVI[LT] r4,1
+ADD r1,r4,r0
+RET
+pco_gt:
+CMPS r1,r2
+MOVI r4,0
+MOVI[GT] r4,1
+ADD r1,r4,r0
+RET
+pco_le:
+CMPS r1,r2
+MOVI r4,0
+MOVI[LE] r4,1
+ADD r1,r4,r0
+RET
+pco_ge:
+CMPS r1,r2
+MOVI r4,0
+MOVI[GE] r4,1
+ADD r1,r4,r0
+RET
+pco_eq:
+CMPS r1,r2
+MOVI r4,0
+MOVI[EQ] r4,1
+ADD r1,r4,r0
+RET
+pco_ne:
+CMPS r1,r2
+MOVI r4,0
+MOVI[NE] r4,1
+ADD r1,r4,r0
+RET
+
+; p_cexpr: conditional expression (right-associative ?:)
 p_cexpr:
 ST r15,r14,0
 ADD r14,r14,r13
-CALL @p_cterm
+CALL @p_clor
 ST r1,r14,0
 ADD r14,r14,r13
 pce_l:
@@ -18695,14 +18765,438 @@ MOVI r2,#K_PUNCT
 CMP r1,r2
 JMP[NE] @pce_d
 LD r1,r0,#W_TKA+1
+MOVI r2,#P_QUESTION
+CMP r1,r2
+JMP[NE] @pce_d
+CALL @p_adv
+LD r1,r0,#W_CEXPR_SKIP
+CMP r1,r0
+JMP[NE] @pce_skipboth
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pce_false
+; condition true: evaluate true arm, skip false arm
+CALL @p_cexpr
+ST r1,r14,0
+ADD r14,r14,r13
+MOVI r1,#P_COLON
+MOVI r2,12
+CALL @p_expect_p
+LD r1,r0,#W_CEXPR_SKIP
+ADD r1,r1,r13
+ST r1,r0,#W_CEXPR_SKIP
+CALL @p_cexpr
+LD r1,r0,#W_CEXPR_SKIP
+SUB r1,r1,r13
+ST r1,r0,#W_CEXPR_SKIP
+SUB r14,r14,r13
+LD r1,r14,0
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @pce_d
+pce_false:
+; condition false: skip true arm, evaluate false arm
+LD r1,r0,#W_CEXPR_SKIP
+ADD r1,r1,r13
+ST r1,r0,#W_CEXPR_SKIP
+CALL @p_cexpr
+LD r1,r0,#W_CEXPR_SKIP
+SUB r1,r1,r13
+ST r1,r0,#W_CEXPR_SKIP
+MOVI r1,#P_COLON
+MOVI r2,12
+CALL @p_expect_p
+CALL @p_cexpr
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @pce_d
+pce_skipboth:
+; already inside a skipped operand: parse both arms unevaluated
+CALL @p_cexpr
+MOVI r1,#P_COLON
+MOVI r2,12
+CALL @p_expect_p
+CALL @p_cexpr
+ADDI r3,r14,-1
+ST r0,r3,0
+pce_d:
+SUB r14,r14,r13
+LD r1,r14,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_clor: logical ||
+p_clor:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_cland
+ST r1,r14,0
+ADD r14,r14,r13
+pclo_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pclo_d
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LOR
+CMP r1,r2
+JMP[NE] @pclo_d
+CALL @p_adv
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[NE] @pclo_short
+CALL @p_cland
+CMP r1,r0
+MOVI r2,0
+MOVI[NE] r2,1
+ADD r1,r2,r0
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @pclo_l
+pclo_short:
+LD r1,r0,#W_CEXPR_SKIP
+ADD r1,r1,r13
+ST r1,r0,#W_CEXPR_SKIP
+CALL @p_cland
+LD r1,r0,#W_CEXPR_SKIP
+SUB r1,r1,r13
+ST r1,r0,#W_CEXPR_SKIP
+MOVI r1,1
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @pclo_l
+pclo_d:
+SUB r14,r14,r13
+LD r1,r14,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_cland: logical &&
+p_cland:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_cbor
+ST r1,r14,0
+ADD r14,r14,r13
+pcla_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcla_d
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LAND
+CMP r1,r2
+JMP[NE] @pcla_d
+CALL @p_adv
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pcla_zero
+CALL @p_cbor
+CMP r1,r0
+MOVI r2,0
+MOVI[NE] r2,1
+ADD r1,r2,r0
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @pcla_l
+pcla_zero:
+LD r1,r0,#W_CEXPR_SKIP
+ADD r1,r1,r13
+ST r1,r0,#W_CEXPR_SKIP
+CALL @p_cbor
+LD r1,r0,#W_CEXPR_SKIP
+SUB r1,r1,r13
+ST r1,r0,#W_CEXPR_SKIP
+ADDI r3,r14,-1
+ST r0,r3,0
+JMP @pcla_l
+pcla_d:
+SUB r14,r14,r13
+LD r1,r14,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_cbor: bitwise |
+p_cbor:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_cbxor
+ST r1,r14,0
+ADD r14,r14,r13
+pcbo_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcbo_d
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_BAR
+CMP r1,r2
+JMP[NE] @pcbo_d
+CALL @p_adv
+CALL @p_cbxor
+ADD r2,r1,r0
+ADDI r3,r14,-1
+LD r1,r3,0
+BOOL.14 r1,r1,r2
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @pcbo_l
+pcbo_d:
+SUB r14,r14,r13
+LD r1,r14,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_cbxor: bitwise ^
+p_cbxor:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_cband
+ST r1,r14,0
+ADD r14,r14,r13
+pcbx_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcbx_d
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_CARET
+CMP r1,r2
+JMP[NE] @pcbx_d
+CALL @p_adv
+CALL @p_cband
+ADD r2,r1,r0
+ADDI r3,r14,-1
+LD r1,r3,0
+BOOL.6 r1,r1,r2
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @pcbx_l
+pcbx_d:
+SUB r14,r14,r13
+LD r1,r14,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_cband: bitwise &
+p_cband:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_ceq
+ST r1,r14,0
+ADD r14,r14,r13
+pcba_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcba_d
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_AMP
+CMP r1,r2
+JMP[NE] @pcba_d
+CALL @p_adv
+CALL @p_ceq
+ADD r2,r1,r0
+ADDI r3,r14,-1
+LD r1,r3,0
+BOOL.8 r1,r1,r2
+ADDI r3,r14,-1
+ST r1,r3,0
+JMP @pcba_l
+pcba_d:
+SUB r14,r14,r13
+LD r1,r14,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_ceq: equality == !=
+p_ceq:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_crel
+ST r1,r14,0
+ADD r14,r14,r13
+pceq_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pceq_d
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_EQ
+CMP r1,r2
+JMP[EQ] @pceq_op
+MOVI r2,#P_NE
+CMP r1,r2
+JMP[EQ] @pceq_op
+JMP @pceq_d
+pceq_op:
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+CALL @p_crel
+ST r1,r14,0
+ADD r14,r14,r13
+SUB r14,r14,r13
+LD r2,r14,0
+SUB r14,r14,r13
+LD r3,r14,0
+SUB r14,r14,r13
+LD r1,r14,0
+CALL @p_ccmp_op
+ST r1,r14,0
+ADD r14,r14,r13
+JMP @pceq_l
+pceq_d:
+SUB r14,r14,r13
+LD r1,r14,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_crel: relational < <= > >=
+p_crel:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_cshift
+ST r1,r14,0
+ADD r14,r14,r13
+pcrl_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcrl_d
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LT
+CMP r1,r2
+JMP[EQ] @pcrl_op
+MOVI r2,#P_GT
+CMP r1,r2
+JMP[EQ] @pcrl_op
+MOVI r2,#P_LE
+CMP r1,r2
+JMP[EQ] @pcrl_op
+MOVI r2,#P_GE
+CMP r1,r2
+JMP[EQ] @pcrl_op
+JMP @pcrl_d
+pcrl_op:
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+CALL @p_cshift
+ST r1,r14,0
+ADD r14,r14,r13
+SUB r14,r14,r13
+LD r2,r14,0
+SUB r14,r14,r13
+LD r3,r14,0
+SUB r14,r14,r13
+LD r1,r14,0
+CALL @p_ccmp_op
+ST r1,r14,0
+ADD r14,r14,r13
+JMP @pcrl_l
+pcrl_d:
+SUB r14,r14,r13
+LD r1,r14,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_cshift: shifts << >>
+p_cshift:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_cadd
+ST r1,r14,0
+ADD r14,r14,r13
+pcsh_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcsh_d
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_SHL
+CMP r1,r2
+JMP[EQ] @pcsh_op
+MOVI r2,#P_SHR
+CMP r1,r2
+JMP[EQ] @pcsh_op
+JMP @pcsh_d
+pcsh_op:
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+CALL @p_cadd
+ST r1,r14,0
+ADD r14,r14,r13
+SUB r14,r14,r13
+LD r2,r14,0
+SUB r14,r14,r13
+LD r3,r14,0
+SUB r14,r14,r13
+LD r1,r14,0
+LD r4,r0,#W_CEXPR_SKIP
+CMP r4,r0
+JMP[NE] @pcsh_go
+CMPS r2,r0
+JMP[LT] @pcsh_bad
+MOVI r4,32
+CMPS r2,r4
+JMP[GE] @pcsh_bad
+pcsh_go:
+MOVI r4,#P_SHL
+CMP r3,r4
+JMP[EQ] @pcsh_shl
+CALL @ni_sar
+JMP @pcsh_store
+pcsh_shl:
+CALL @ni_shl
+JMP @pcsh_store
+pcsh_bad:
+MOVI r1,31
+CALL @p_err
+pcsh_store:
+ST r1,r14,0
+ADD r14,r14,r13
+JMP @pcsh_l
+pcsh_d:
+SUB r14,r14,r13
+LD r1,r14,0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_cadd: additive + -
+p_cadd:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_cterm
+ST r1,r14,0
+ADD r14,r14,r13
+pcad_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pcad_d
+LD r1,r0,#W_TKA+1
 MOVI r2,#P_PLUS
 CMP r1,r2
-JMP[EQ] @pce_op
+JMP[EQ] @pcad_op
 MOVI r2,#P_MINUS
 CMP r1,r2
-JMP[EQ] @pce_op
-JMP @pce_d
-pce_op:
+JMP[EQ] @pcad_op
+JMP @pcad_d
+pcad_op:
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_adv
@@ -18717,22 +19211,23 @@ SUB r14,r14,r13
 LD r1,r14,0
 MOVI r4,#P_PLUS
 CMP r3,r4
-JMP[EQ] @pce_add
+JMP[EQ] @pcad_add
 SUB r1,r1,r2
-JMP @pce_push
-pce_add:
+JMP @pcad_push
+pcad_add:
 ADD r1,r1,r2
-pce_push:
+pcad_push:
 ST r1,r14,0
 ADD r14,r14,r13
-JMP @pce_l
-pce_d:
+JMP @pcad_l
+pcad_d:
 SUB r14,r14,r13
 LD r1,r14,0
 SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; p_cterm: multiplicative * / %
 p_cterm:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -18771,6 +19266,17 @@ LD r1,r14,0
 MOVI r4,#P_STAR
 CMP r3,r4
 JMP[EQ] @pct_mul
+CMP r2,r0
+JMP[NE] @pct_divmod_ok
+LD r4,r0,#W_CEXPR_SKIP
+CMP r4,r0
+JMP[NE] @pct_skip_zero
+MOVI r1,31
+CALL @p_err
+pct_skip_zero:
+MOVI r1,0
+JMP @pct_push
+pct_divmod_ok:
 MOVI r4,#P_SLASH
 CMP r3,r4
 JMP[EQ] @pct_div
@@ -18956,6 +19462,12 @@ JMP[EQ] @pcu_pos
 MOVI r2,#P_MINUS
 CMP r1,r2
 JMP[EQ] @pcu_neg
+MOVI r2,#P_BANG
+CMP r1,r2
+JMP[EQ] @pcu_lnot
+MOVI r2,#P_TILDE
+CMP r1,r2
+JMP[EQ] @pcu_bitnot
 pcu_prim:
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -19039,6 +19551,19 @@ CALL @p_adv
 LD r1,r0,#W_TMP
 JMP @pcu_d
 pcu_bad:
+; inside a short-circuited operand, accept a simple nonconstant identifier
+; as an unevaluated value (host compilers permit 0 && x)
+LD r1,r0,#W_CEXPR_SKIP
+CMP r1,r0
+JMP[EQ] @pcu_bad_err
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pcu_bad_err
+CALL @p_adv
+MOVI r1,0
+JMP @pcu_d
+pcu_bad_err:
 MOVI r1,31
 CALL @p_err
 pcu_val:
@@ -19055,6 +19580,20 @@ pcu_neg:
 CALL @p_adv
 CALL @p_cunary
 SUB r1,r0,r1
+JMP @pcu_d
+pcu_lnot:
+CALL @p_adv
+CALL @p_cunary
+CMP r1,r0
+MOVI r2,0
+MOVI[EQ] r2,1
+ADD r1,r2,r0
+JMP @pcu_d
+pcu_bitnot:
+CALL @p_adv
+CALL @p_cunary
+MOVI r2,0
+BOOL.3 r1,r1,r2
 JMP @pcu_d
 pcu_par:
 CALL @p_adv

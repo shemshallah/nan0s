@@ -1863,6 +1863,18 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       rejected, and in-class/out-of-line methods, ctors/dtors, local-class
       methods and overloads work; gated by `ncc_funcname_gate` (host
       clang++/g++ parity, 8 negatives and native x86-64).
+- [x] Full integer constant-expression operators in `p_cexpr`: precedence
+      ladder for unary `+ - ! ~`, `* / %`, `+ -`, `<< >>`, `< <= > >=`,
+      `== !=`, `&`, `^`, `|`, `&&`, `||` and right-associative `?:` with
+      short-circuit skipping via `W_CEXPR_SKIP` (suppresses zero-divide/shift
+      diagnostics and accepts simple skipped identifiers), evaluated
+      divide/modulo by zero and bad shift counts reporting `!C001F`, 0/1
+      logical/comparison results and arithmetic right shift; positive covers
+      array bounds, enums, class/scoped enum constants, bitfields, `alignas`,
+      `noexcept`, switch cases, host clang++/g++ parity and native x86-64;
+      12 negatives cover arithmetic/shift/nonconstant/syntax diagnostics;
+      limits: no casts/`sizeof`/calls/member access/assignment/comma/float or
+      full integer promotion; gated by `ncc_cpp_cexpr_gate`.
 - [x] C++17 ladder: alternative operator tokens (`and or not not_eq
       bitand bitor xor compl`) and `static_cast`/`reinterpret_cast`/
       `const_cast`/`dynamic_cast` cast spellings are landed and gated by
@@ -4101,10 +4113,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       expressions, !C000A missing ')' and !C0048/!C000B noexcept mismatches
       in pointer/member-pointer init/static_cast/call/overload/evaluated
       false cases; limits at that slice: p_cexpr subset only (no
-      relational/logical/conditional/sizeof/call/type-trait expressions),
-      noexcept expression operator unsupported (covered by the next
-      `ncc_cpp_noexceptop_gate` entry below) and struct member
-      function-pointer field trailing noexcept unparsed (covered by
+      assignment/comma/casts/sizeof/call/member-access/type-trait/floating
+      expressions; relational/logical/conditional and the rest of the
+      integer operator ladder are now covered by the `ncc_cpp_cexpr_gate`
+      entry below), noexcept expression operator unsupported (covered by the
+      `ncc_cpp_noexceptop_gate` entry below) and struct member function-
+      pointer field trailing noexcept unparsed (covered by
       `ncc_cpp_mfpfield_gate`); gated by `ncc_cpp_noexceptspec_gate` (native
       x86-64 positive + 13 negatives).
 - [x] C++ function parameter type adjustment by value: ty_param_adj and
@@ -4256,6 +4270,33 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       throw expressions are not modelled, and the operand is only parsed for
       call/type effects; new scratch W_NX_TRACK/W_NX_THROW at
       0xF0C7A..0xF0C7B; gated by `ncc_cpp_noexceptop_gate`.
+- [x] Full C/C++ integer operators in constant-expression evaluator `p_cexpr`:
+      p_cexpr now parses unary `+ - ! ~`, multiplicative `* / %`, additive
+      `+ -`, shifts `<< >>`, relational `< <= > >=`, equality `== !=`, bitwise
+      `& ^ |`, logical `&& ||` and right-associative conditional `?:` with
+      proper precedence; unary `!` and comparisons yield 0/1, bitwise ops use
+      BOOL.8/6/14/3, shifts use ni_shl/ni_sar with count validation and signed
+      32-bit wrap semantics; logical `&&`/`||` and `?:` short-circuit via new
+      kdata scratch counter W_CEXPR_SKIP at 0xF0968 (zeroed in ncc_compile)
+      so unevaluated operands skip divide/modulo-by-zero and shift diagnostics
+      and accept simple nonconstant identifiers while still syntax-checking
+      both conditional arms; evaluated division/modulo by zero and
+      negative/overshift counts report !C001F; existing literal/char,
+      enum/qualified/class-enum constants, unary sign, division/remainder and
+      noexcept(false)/noexcept(2-1) semantics preserved; positive covers
+      array bounds, enums, class/scoped enum constants, bitfields, alignas,
+      static_assert, noexcept specs, switch case labels, precedence/
+      associativity edges, short-circuit zero-division and skipped-variable
+      operands, host clang++/g++ parity and native x86-64; 12 negatives cover
+      !C001F zero division/modulo, negative/overshift, nonconstant array/enum
+      and non-skipped logical RHS, malformed `&&&`, missing ternary arm and
+      missing `~` operand, !C000C missing `:`, and !C000A missing `)`, all
+      rejected by host clang++/g++ too; limits: no assignment/comma/casts/
+      sizeof/calls/member access/type traits/floating point, no full C
+      integer promotion/unsigned tracking beyond signed 32-bit words, skipped
+      operands accept only simple nonconstant identifiers, and preprocessor
+      #if uses the separate ppexpr evaluator; gated by `ncc_cpp_cexpr_gate`
+      (native x86-64 positive + 12 negatives + host clang++/g++ parity).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
