@@ -2349,6 +2349,9 @@ frame; the canonical VM/address halting form is already unconditional.
   `MinskyNaN16LiteralX64AlwaysRightClockIff.v` supplies the same
   unconditional source/byte-level clock-window equivalence for the
   canonical always-right source.
+  `MinskyNaN16LiteralX64SourceClockAliases.v` transfers the family
+  certificates and equivalences to the named base configurations
+  `p1f_start`, `p1r_start`, `p1w_start` and `p1r3_start`.
   `MinskyNaN16LiteralX64SourceBounded.v` packages the source-side
   contract as `lic_source_bounded_halting` and proves both
   `nan0s_unified_image_x64_source_bounded_halting_to_reference` and the

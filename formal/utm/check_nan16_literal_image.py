@@ -133,6 +133,7 @@ COQ_X64_SOURCE_CLOCK_LEFT = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockL
 COQ_X64_SOURCE_CLOCK_FAMILIES = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockFamilies.v"
 COQ_X64_SOURCE_CLOCK_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockConcrete.v"
 COQ_X64_SOURCE_CLOCK_CONCRETE_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockConcreteIff.v"
+COQ_X64_SOURCE_CLOCK_ALIASES = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockAliases.v"
 COQ_X64_SOURCE_CLOCK_BASE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockBase.v"
 COQ_X64_SOURCE_BOUNDED = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBounded.v"
 COQ_X64_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX64CounterNecessity.v"
@@ -3659,6 +3660,23 @@ def main() -> int:
         "Coq x64 bounded-reflection declarations",
         "Theorem X64ClockReferenceHaltedRunN_to_source_halt_bounded"
         in x64_clock_bounded_reflection_text,
+    )
+    try:
+        x64_source_clock_aliases_text = COQ_X64_SOURCE_CLOCK_ALIASES.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 source-clock aliases file present", False, str(exc))
+        x64_source_clock_aliases_text = ""
+    checker.check(
+        "Coq x64 source-clock aliases declarations",
+        all(
+            marker in x64_source_clock_aliases_text
+            for marker in (
+                "Theorem p1f_start_source_x64_clock_reference_iff",
+                "Theorem p1r_start_source_x64_clock_reference_iff",
+                "Theorem p1w_start_source_x64_clock_reference_iff",
+                "Theorem p1r3_start_source_x64_clock_reference_iff",
+            )
+        ),
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()
