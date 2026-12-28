@@ -2252,6 +2252,15 @@ frame; the canonical VM/address halting form is already unconditional.
   `refbin_p3r`, including `refbin_p1f_r2`, `refbin_p1f_r3`,
   `refbin_p1r_r2/r3`, `refbin_p1w_r0/r1/r2`, and the pwl/pwr width
   instances) to reference-augmented certificates.
+  `MinskyNaN16LiteralX64HeadWindow.v` replaces the conservative
+  small-window arithmetic bound by actual head-window bounds:
+  `lic_x64_head_window_halting` and `X64HeadReferenceHaltedRunN` use
+  the real tape window `tn` with `tape_lo + tn <= 2^32` and per-step
+  head-position bounds; `lic_x64_window_to_head_window` embeds the old
+  small-window class, `X64HeadReferenceHaltedRunN_to_source_halt`
+  reflects it to source halting, and
+  `nan0s_unified_image_x64_head_window_reference_iffN` proves the
+  reference-augmented equivalence on this broader physical-window class.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.

@@ -322,3 +322,4 @@ MinskyNaN16LiteralX64ControlRun.v
 MinskyNaN16LiteralX64AddressResidual.v
 MinskyNaN16LiteralX64Unconditional.v
 MinskyNaN16LiteralX64ReferenceBinary.v
+MinskyNaN16LiteralX64HeadWindow.v

@@ -120,6 +120,7 @@ COQ_X64_CONTROL_RUN = ROOT / "formal/utm/MinskyNaN16LiteralX64ControlRun.v"
 COQ_X64_ADDRESS_RESIDUAL = ROOT / "formal/utm/MinskyNaN16LiteralX64AddressResidual.v"
 COQ_X64_UNCONDITIONAL = ROOT / "formal/utm/MinskyNaN16LiteralX64Unconditional.v"
 COQ_X64_REFERENCE_BINARY = ROOT / "formal/utm/MinskyNaN16LiteralX64ReferenceBinary.v"
+COQ_X64_HEAD_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64HeadWindow.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3337,6 +3338,23 @@ def main() -> int:
                 "Theorem X64ReferenceHaltedRunN_iff_binary_halt",
                 "Theorem nan0s_unified_image_x64_binary_halt_full_iffN",
                 "Definition refbin_p1f_r2",
+            )
+        ),
+    )
+    try:
+        x64_head_window_text = COQ_X64_HEAD_WINDOW.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 head-window universality file present", False, str(exc))
+        x64_head_window_text = ""
+    checker.check(
+        "Coq x64 head-window universality declarations",
+        all(
+            marker in x64_head_window_text
+            for marker in (
+                "Definition lic_x64_head_window_halting",
+                "Definition X64HeadReferenceHaltedRunN",
+                "Lemma lic_x64_window_to_head_window",
+                "Theorem nan0s_unified_image_x64_head_window_reference_iffN",
             )
         ),
     )
