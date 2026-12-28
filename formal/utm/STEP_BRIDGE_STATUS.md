@@ -3305,7 +3305,8 @@ adds little-endian 32-bit instruction fetch, a PC-indexed
 `fetch -> decode -> exec` step, and concrete two-instruction smoke
 runs against the AArch64 draft bytes, including an eight-instruction
 sequence that exercises MOVZ and STR and checks PC, registers and
-memory.  It does not yet have a general
+memory, plus NOP/RET/BR/B step smoke checks and fetch-to-step
+lemmas for NOP, RET and BR.  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 

@@ -3850,6 +3850,12 @@ def main() -> int:
                 "Example a64_run8_pc_smoke",
                 "Example a64_run8_regs_smoke",
                 "Example a64_run8_mem_smoke",
+                "Example a64_step_nop_smoke",
+                "Example a64_step_ret_smoke",
+                "Example a64_step_br_smoke",
+                "Lemma a64_step_nop_of_fetch",
+                "Lemma a64_step_ret_of_fetch",
+                "Lemma a64_step_br_of_fetch",
             )
         ),
     )
