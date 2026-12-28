@@ -293,7 +293,8 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let a := N.land (a64_reg s rn) a64_mask32 in
       let b := N.land imm12 0xFFF%N in
       let v := a64_sub_w a b in
-      a64_set_flags (a64_set_reg s rd v) (N.eqb v 0%N) (N.leb b a)
+      let sres := if Nat.eqb rd 31 then s else a64_set_reg s rd v in
+      a64_set_flags sres (N.eqb v 0%N) (N.leb b a)
   | a64_add_x_imm rd rn imm12 =>
       a64_set_reg s rd
         (a64_add_x (a64_reg s rn) (N.land imm12 0xFFF%N))
@@ -418,6 +419,17 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let a := N.land (a64_reg s rn) mask in
       let b := N.land (a64_reg s rm) mask in
       a64_set_reg s rd (a64_add_or_sub_reg is64 is_sub a b)
+  | a64_adds_reg is64 is_sub rd rn rm =>
+      let mask := a64_width_mask is64 in
+      let a := N.land (a64_reg s rn) mask in
+      let b := N.land (a64_reg s rm) mask in
+      let raw := N.add a b in
+      let res := a64_add_or_sub_reg is64 is_sub a b in
+      let carry :=
+        if is_sub then N.leb b a
+        else N.leb (if is64 then a64_two64 else a64_two32) raw in
+      let sres := if Nat.eqb rd 31 then s else a64_set_reg s rd res in
+      a64_set_flags sres (N.eqb res 0%N) carry
   | a64_mul_reg is64 rd rn rm =>
       let mask := a64_width_mask is64 in
       let a := N.land (a64_reg s rn) mask in
@@ -636,6 +648,23 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_adds_reg :
+  forall s is64 is_sub rd rn rm,
+    (rd < 31)%nat ->
+    a64_reg (a64_exec (a64_adds_reg is64 is_sub rd rn rm) s) rd =
+    a64_add_or_sub_reg is64 is_sub
+      (N.land (a64_reg s rn) (a64_width_mask is64))
+      (N.land (a64_reg s rm) (a64_width_mask is64)).
+Proof.
+  intros s is64 is_sub rd rn rm Hlt.
+  unfold a64_exec.
+  assert (Hneq : Nat.eqb rd 31 = false).
+  { apply Nat.eqb_neq. lia. }
+  rewrite Hneq. cbn zeta.
+  unfold a64_set_reg, a64_set_flags. cbn.
+  rewrite Nat.eqb_refl. reflexivity.
+Qed.
+
 Lemma a64_exec_madd_reg :
   forall s is64 rd rn rm ra,
     a64_reg (a64_exec (a64_madd is64 rd rn rm ra) s) rd =
@@ -716,6 +745,7 @@ Print Assumptions a64_exec_ldrh_w_reg.
 Print Assumptions a64_exec_strh_w_mem.
 Print Assumptions a64_exec_ldrh_w_idx_reg.
 Print Assumptions a64_exec_strh_w_idx_mem.
+Print Assumptions a64_exec_adds_reg.
 Print Assumptions a64_exec_ubfx_reg.
 Print Assumptions a64_exec_shift_reg.
 Print Assumptions a64_exec_rev16_reg.

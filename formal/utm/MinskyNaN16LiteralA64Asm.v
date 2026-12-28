@@ -88,6 +88,7 @@ Inductive A64Instr :=
 | a64_str_x_idx (rt rn rm : nat)
 | a64_logic_reg (is64 : bool) (op : A64LogicOp) (rd rn rm : nat)
 | a64_add_reg (is64 is_sub : bool) (rd rn rm : nat)
+| a64_adds_reg (is64 is_sub : bool) (rd rn rm : nat)
 | a64_mul_reg (is64 : bool) (rd rn rm : nat)
 | a64_madd (is64 : bool) (rd rn rm ra : nat)
 | a64_msub (is64 : bool) (rd rn rm ra : nat)
@@ -194,6 +195,14 @@ Definition a64_add_reg_word
     if is_sub
     then (if is64 then 0xCB000000%N else 0x4B000000%N)
     else (if is64 then 0x8B000000%N else 0x0B000000%N) in
+  a64_reg4_word base rd rn rm.
+
+Definition a64_adds_reg_word
+    (is64 is_sub : bool) (rd rn rm : nat) : N :=
+  let base :=
+    if is_sub
+    then (if is64 then 0xEB000000%N else 0x6B000000%N)
+    else (if is64 then 0xAB000000%N else 0x2B000000%N) in
   a64_reg4_word base rd rn rm.
 
 Definition a64_mul_word
@@ -334,6 +343,8 @@ Definition a64_word (i : A64Instr) : N :=
       a64_reg4_word (a64_logic_base is64 op) rd rn rm
   | a64_add_reg is64 is_sub rd rn rm =>
       a64_add_reg_word is64 is_sub rd rn rm
+  | a64_adds_reg is64 is_sub rd rn rm =>
+      a64_adds_reg_word is64 is_sub rd rn rm
   | a64_mul_reg is64 rd rn rm => a64_mul_word is64 rd rn rm
   | a64_madd is64 rd rn rm ra => a64_madd_word is64 rd rn rm ra
   | a64_msub is64 rd rn rm ra => a64_msub_word is64 rd rn rm ra
@@ -431,6 +442,8 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_add_reg _is64 _is_sub rd rn rm =>
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_adds_reg _is64 _is_sub rd rn rm =>
+      (rd < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_mul_reg _is64 rd rn rm =>
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_madd _is64 rd rn rm ra =>
@@ -608,6 +621,26 @@ Example a64_encode_sbfx_lsb_smoke :
   [0x62%N; 0x2C%N; 0x04%N; 0x13%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_adds_w_smoke :
+  a64_encode (a64_adds_reg false false 2 13 14) =
+  [0xA2%N; 0x01%N; 0x0E%N; 0x2B%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_subs_w_smoke :
+  a64_encode (a64_adds_reg false true 2 13 14) =
+  [0xA2%N; 0x01%N; 0x0E%N; 0x6B%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_cmp_w_reg_smoke :
+  a64_encode (a64_adds_reg false true 31 2 14) =
+  [0x5F%N; 0x00%N; 0x0E%N; 0x6B%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_subs_x_smoke :
+  a64_encode (a64_adds_reg true true 2 13 14) =
+  [0xA2%N; 0x01%N; 0x0E%N; 0xEB%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_ldrb_w_smoke :
   a64_encode (a64_ldrb_w 3 4 5%N) =
   [0x83%N; 0x14%N; 0x40%N; 0x39%N].
@@ -731,3 +764,7 @@ Print Assumptions a64_encode_strb_w_smoke.
 Print Assumptions a64_encode_strh_w_smoke.
 Print Assumptions a64_encode_ldrh_w_idx_smoke.
 Print Assumptions a64_encode_strh_w_idx_smoke.
+Print Assumptions a64_encode_adds_w_smoke.
+Print Assumptions a64_encode_subs_w_smoke.
+Print Assumptions a64_encode_cmp_w_reg_smoke.
+Print Assumptions a64_encode_subs_x_smoke.

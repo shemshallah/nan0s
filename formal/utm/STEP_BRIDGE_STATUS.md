@@ -3300,7 +3300,7 @@ The x86-64 and 32-bit x86 block proofs now both have source-clock
 interfaces.  AArch64 formalization has started in
 `MinskyNaN16LiteralA64Asm.v` with a little-endian A64 instruction
 encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
-`ADD`/`SUB`/`SUBS`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
+`ADD`/`SUB`/`SUBS`, register `ADDS`/`SUBS`/`CMP`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
 register operations (`AND`/`ORR`/`EOR`/`ANDS`), register `ADD`/`SUB`,
 `MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
 shifts (`LSL`/`LSR`/`ASR`), `REV`/`REV16`, multiply-accumulate
@@ -3327,9 +3327,10 @@ list equals the full `"NaN/0S A64 READY\r\n"` byte sequence, and has
 fetch-to-step lemmas for NOP, RET and BR, and step smoke tests for the
 indexed-register load/store forms, `UBFX`, variable register shifts and
 `REV`/`REV16`, `MADD`/`MSUB`, `UDIV` (including divide-by-zero),
-`SBFX` sign-extension, and byte/halfword immediate and halfword indexed
-load/store smoke paths (with corrected W/X scaled-index semantics).  It
-does not yet have a general
+`SBFX` sign-extension, byte/halfword immediate and halfword indexed
+load/store smoke paths (with corrected W/X scaled-index semantics), and
+`ADDS`/`SUBS`/`CMP` register flag-setting smoke paths.  It does not yet
+have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 
