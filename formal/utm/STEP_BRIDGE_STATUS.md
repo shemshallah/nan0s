@@ -2342,6 +2342,10 @@ frame; the canonical VM/address halting form is already unconditional.
   certificates with the reflection theorem to obtain unconditional
   source-halting / byte-level clock-window equivalences for those 15
   concrete family instances.
+  `MinskyNaN16LiteralX64SourceClockBase.v` does the same for the
+  original base source classes `p1`, `p1rf`, `p2`, `p2s`, `p2r` and
+  `p3r`, discharging their clocks through the already proved
+  `*_native_m_lt20` bounds.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
