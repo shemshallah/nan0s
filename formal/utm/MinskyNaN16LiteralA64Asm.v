@@ -224,7 +224,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 Example a64_encode_br_smoke :
   a64_encode (a64_br 30) =
-  [0xC0%N; 0x03%N; 0x5F%N; 0xD6%N].
+  [0xC0%N; 0x03%N; 0x1F%N; 0xD6%N].
 Proof. vm_compute. reflexivity. Qed.
 
 Example a64_encode_b_smoke :
