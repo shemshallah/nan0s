@@ -8,7 +8,8 @@
 From Coq Require Import List Arith Bool Lia NArith ZArith String.
 Import ListNotations.
 
-From NaNLM Require Import MinskyNaN16LiteralX64ClockWindow
+From NaNLM Require Import MinskyNaN16LiteralMachine
+  MinskyNaN16LiteralX64ClockWindow
   MinskyNaN16LiteralX64FamilyDirect
   MinskyNaN16LiteralX64ReferenceUniversality
   MinskyNaN16LiteralX64ReferenceBinary
