@@ -2283,7 +2283,10 @@ frame; the canonical VM/address halting form is already unconditional.
   reference-augmented equivalence on this still broader class.  The
   explicit `Kw < 2^32` field is no longer assumed by this class:
   `x64_clock_window_Kw_lt` derives it from the actual head-window upper
-  bound at step 0 and `tape_lo + tn <= 2^32`.
+  bound at step 0 and `tape_lo + tn <= 2^32`; likewise the initial
+  source nonhalting premise is derived from the witness through
+  `lic_x64_clock_window_halting_not_halted` and
+  `X64ClockReferenceHaltedRunN_not_halted`.
   `MinskyNaN16LiteralX64AlwaysRightClock.v` witnesses the broadened
   class at the canonical always-right source beyond the old `m <= Kw`
   regime: `always_right_x64_reference_certificate` packages its
