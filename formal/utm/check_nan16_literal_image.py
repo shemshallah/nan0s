@@ -3772,6 +3772,8 @@ def main() -> int:
                 "Definition a64_encode",
                 "Lemma a64_encode_length",
                 "Example a64_encode_movz_smoke",
+                "Example a64_encode_str_w_smoke",
+                "Example a64_encode_subs_w_smoke",
             )
         ),
     )
