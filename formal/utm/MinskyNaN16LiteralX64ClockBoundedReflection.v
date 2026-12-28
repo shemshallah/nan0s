@@ -14,7 +14,8 @@ From NaNLM Require Import MinskyNaN16LiteralMachine
   MinskyLeftInfiniteLift MinskyLeftInfiniteLeftDepth
   MinskyLeftInfiniteBounded MinskyLeftInfiniteLiftBackward
   MinskyLeftInfiniteUniversality
-  MinskyWideSource MinskyTable MinskyNaN16Universality.
+  MinskyWideSource MinskyTable MinskyNaN16Universality
+  MinskyAddressRefinement.
 
 Open Scope nat_scope.
 
