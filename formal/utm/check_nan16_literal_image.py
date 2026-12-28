@@ -3790,6 +3790,10 @@ def main() -> int:
                 "Example a64_encode_add_reg_smoke",
                 "Example a64_encode_mul_x_reg_smoke",
                 "Example a64_encode_neg_w_reg_smoke",
+                "Example a64_encode_ldr_w_idx_smoke",
+                "Example a64_encode_str_w_idx_smoke",
+                "Example a64_encode_ldr_x_idx_smoke",
+                "Example a64_encode_str_x_idx_smoke",
             )
         ),
     )
@@ -3812,11 +3816,16 @@ def main() -> int:
                 "Definition a64_rel_target19",
                 "Definition a64_adr_target",
                 "Definition a64_add_signed9",
+                "Definition a64_idx_addr",
                 "Definition a64_width_mask",
                 "Definition a64_logic_eval",
                 "Definition a64_cond_holds",
                 "Lemma a64_exec_ldr_w_reg",
                 "Lemma a64_exec_str_w_mem",
+                "Lemma a64_exec_ldr_w_idx_reg",
+                "Lemma a64_exec_str_w_idx_mem",
+                "Lemma a64_exec_ldr_x_idx_reg",
+                "Lemma a64_exec_str_x_idx_mem",
             )
         ),
     )
@@ -3847,6 +3856,10 @@ def main() -> int:
                 "Example a64_decode_add_reg_smoke",
                 "Example a64_decode_mul_x_reg_smoke",
                 "Example a64_decode_neg_w_reg_smoke",
+                "Example a64_decode_ldr_w_idx_smoke",
+                "Example a64_decode_str_w_idx_smoke",
+                "Example a64_decode_ldr_x_idx_smoke",
+                "Example a64_decode_str_x_idx_smoke",
             )
         ),
     )
@@ -3893,6 +3906,10 @@ def main() -> int:
                 "Example a64_draft_first_load_smoke",
                 "Example a64_draft_run81_smoke",
                 "Example a64_draft_run81_out_smoke",
+                "Example a64_step_ldr_w_idx_smoke",
+                "Example a64_step_str_w_idx_smoke",
+                "Example a64_step_ldr_x_idx_smoke",
+                "Example a64_step_str_x_idx_smoke",
                 "Lemma a64_step_nop_of_fetch",
                 "Lemma a64_step_ret_of_fetch",
                 "Lemma a64_step_br_of_fetch",
