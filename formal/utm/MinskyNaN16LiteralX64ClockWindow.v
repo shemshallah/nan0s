@@ -46,7 +46,6 @@ Definition lic_x64_clock_window_halting
     (rows : list WideSourceRow) (c0 : LeftInfiniteConfig) : Prop :=
   exists tn Kw m,
     (1 <= m)%nat /\
-    (Kw < 2 ^ 32)%nat /\
     (S m < 2 ^ 32)%nat /\
     (264 <= tn)%nat /\
     (tape_lo + tn <= 2 ^ 32)%nat /\
@@ -66,7 +65,6 @@ Definition X64ClockReferenceHaltedRunN
     (p : nat) (rows : list WideSourceRow) (c : LeftInfiniteConfig) : Prop :=
   exists tn Kw m k X,
     (1 <= m)%nat /\
-    (Kw < 2 ^ 32)%nat /\
     (S m < 2 ^ 32)%nat /\
     (264 <= tn)%nat /\
     (tape_lo + tn <= 2 ^ 32)%nat /\
@@ -90,10 +88,35 @@ Definition X64ClockReferenceHaltedRunN
     a_halted (address_run m address_step_indexed
       (embed_config (lic_native_init rows c Kw) 0)) = true.
 
+Lemma head_of_embed_config_zero :
+  forall cfg Kw,
+    head_of (embed_config cfg 0) Kw = Kw.
+Proof.
+  intros cfg Kw.
+  unfold head_of, embed_config. cbn [a_head].
+  replace (0 + Z.of_nat Kw)%Z with (Z.of_nat Kw) by lia.
+  apply Nat2Z.id.
+Qed.
+
+Lemma x64_clock_window_Kw_lt :
+  forall rows c0 tn Kw m,
+    (1 <= m)%nat ->
+    (tape_lo + tn <= 2 ^ 32)%nat ->
+    (forall i, i <= m ->
+      head_of (address_run i address_step_indexed
+        (embed_config (lic_native_init rows c0 Kw) 0)) Kw + 1 < tn) ->
+    (Kw < 2 ^ 32)%nat.
+Proof.
+  intros rows c0 tn Kw m Hmpos Htn Hupper.
+  specialize (Hupper 0 ltac:(lia)).
+  cbn [address_run] in Hupper.
+  rewrite head_of_embed_config_zero in Hupper.
+  unfold tape_lo in Htn. lia.
+Qed.
+
 Lemma lic_x64_clock_window_intro :
   forall rows c0 tn Kw m,
     (1 <= m)%nat ->
-    (Kw < 2 ^ 32)%nat ->
     (S m < 2 ^ 32)%nat ->
     (264 <= tn)%nat ->
     (tape_lo + tn <= 2 ^ 32)%nat ->
@@ -111,12 +134,12 @@ Lemma lic_x64_clock_window_intro :
     lic_x64_clock_window_halting rows c0.
 Proof.
   intros rows c0 tn Kw m
-    Hmpos HKw32 HSm Hge264 Htn Hclk Hhaltm Hbefore Hlower Hupper.
+    Hmpos HSm Hge264 Htn Hclk Hhaltm Hbefore Hlower Hupper.
   unfold lic_x64_clock_window_halting.
   exists tn, Kw, m.
-  refine (conj Hmpos (conj HKw32 (conj HSm (conj Hge264
+  refine (conj Hmpos (conj HSm (conj Hge264
     (conj Htn (conj Hclk (conj Hhaltm (conj Hbefore
-    (conj Hlower Hupper))))))))).
+    (conj Hlower Hupper)))))))).
 Qed.
 
 Lemma lic_x64_head_window_to_clock_window :
@@ -128,7 +151,7 @@ Lemma lic_x64_head_window_to_clock_window :
     lic_x64_clock_window_halting rows c0.
 Proof.
   intros p rows c0 Hwf Hne Hlen
-    [tn [Kw [m [Hmpos [HmKw [HKw32 [HSm [Hge264 [Htn
+    [tn [Kw [m [Hmpos [HmKw [_HKw32 [HSm [Hge264 [Htn
       [Hhaltm [Hbefore [Hlower Hupper]]]]]]]]]]]].
   assert (Hwf' : Forall (wide_row_wellformed (p + 2))
       (lic_lift_rows rows)).
@@ -147,7 +170,7 @@ Proof.
   assert (Hclk : (m <= lic_bounded_clock (lic_lift_rows rows) Kw
       (lic_head c0 - Z.of_nat Kw - 2) (lic_lift_cfg c0))%nat) by lia.
   exact (lic_x64_clock_window_intro rows c0 tn Kw m
-    Hmpos HKw32 HSm Hge264 Htn Hclk Hhaltm Hbefore Hlower Hupper).
+    Hmpos HSm Hge264 Htn Hclk Hhaltm Hbefore Hlower Hupper).
 Qed.
 
 Lemma X64ClockReferenceHaltedRunN_to_source_halt :
@@ -164,7 +187,7 @@ Proof.
   intros p rows c Hwf Hne Hlen Hok Hhalt0
     [tn [Kw [m [k [X H]]]]].
   destruct H as
-    (_Hmpos & _HKw32 & _HSm & _Hge264 & _Htn & Hclk &
+    (_Hmpos & _HSm & _Hge264 & _Htn & Hclk &
      _Hbefore & _Hlower & _Hupper & _Hrun & _Hsafe & _Hhalt &
      _Hfull & _Hcert & Haddr).
   set (lo := (lic_head c - Z.of_nat Kw - 2)%Z).
@@ -208,8 +231,8 @@ Theorem nan0s_unified_image_x64_clock_window_reference_iffN :
 Proof.
   intros p rows c0 Hwf Hne Hlen Hok Hhalt0.
   split.
-  - intros [tn [Kw [m [Hmpos [HKw32 [HSm [Hge264 [Htn [Hclk
-      [Hhaltm [Hbefore [Hlower Hupper]]]]]]]]]]]].
+  - intros [tn [Kw [m [Hmpos [HSm [Hge264 [Htn [Hclk
+      [Hhaltm [Hbefore [Hlower Hupper]]]]]]]]]]].
     destruct (embed_x86_binary_halt_pc_of_head_boundsN tn rows c0 Kw m
       Htn Hhalt0 Hhaltm Hbefore Hmpos HSm Hlower Hupper Hge264)
       as [k [X (Hrun & Hsafe & Hhalt & _Hrest)]].
@@ -228,10 +251,10 @@ Proof.
         (embed_config (lic_native_init rows c0 Kw) 0)) = true).
     { exact (address_halted_of_native_halt m rows c0 Kw Hhaltm). }
     exists tn, Kw, m, k, X.
-    refine (conj Hmpos (conj HKw32 (conj HSm (conj Hge264 (conj Htn (conj Hclk (conj Hbefore (conj Hlower (conj Hupper (conj Hrun (conj Hsafe (conj Hhalt (conj Hfull (conj Hcert Haddr)))))))))))))).
+    refine (conj Hmpos (conj HSm (conj Hge264 (conj Htn (conj Hclk (conj Hbefore (conj Hlower (conj Hupper (conj Hrun (conj Hsafe (conj Hhalt (conj Hfull (conj Hcert Haddr))))))))))))).
   - intros [tn [Kw [m [k [X H]]]]].
     destruct H as
-      (Hmpos & HKw32 & HSm & Hge264 & Htn & Hclk & Hbefore &
+      (Hmpos & HSm & Hge264 & Htn & Hclk & Hbefore &
        Hlower & Hupper & _Hrun & _Hsafe & _Hhalt & _Hfull &
        _Hcert & Haddr).
     assert (HcfgRun : c_halted (run m
@@ -240,10 +263,11 @@ Proof.
         (lic_native_init rows c0 Kw) 0) as [_ [Hh _]].
       rewrite Hh. exact Haddr. }
     exact (lic_x64_clock_window_intro rows c0 tn Kw m
-      Hmpos HKw32 HSm Hge264 Htn Hclk HcfgRun
+      Hmpos HSm Hge264 Htn Hclk HcfgRun
       Hbefore Hlower Hupper).
 Qed.
 
+Print Assumptions x64_clock_window_Kw_lt.
 Print Assumptions lic_x64_head_window_to_clock_window.
 Print Assumptions X64ClockReferenceHaltedRunN_to_source_halt.
 Print Assumptions nan0s_unified_image_x64_clock_window_reference_iffN.
