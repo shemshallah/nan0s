@@ -137,7 +137,26 @@ Proof.
     (lic_source_bounded_halting_of_halt_step rows c0 k Hhaltk)).
 Qed.
 
+Theorem nan0s_unified_image_x64_source_universality_under_budget :
+  forall (p : nat) (rows : list WideSourceRow)
+    (c0 : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    (exists T,
+      (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat /      lic_source_bounded_halting rows c0 T) ->
+    (left_infinite_eventually_halts rows c0 <->
+     X64ClockReferenceHaltedRunN p rows c0).
+Proof.
+  intros p rows c0 Hwf Hne Hlen Hok Hhalt0 [T [Hbound Hsrc]].
+  exact (nan0s_unified_image_x64_source_bounded_halting_iff_of_witness p
+    rows c0 T Hwf Hne Hlen Hok Hhalt0 Hbound Hsrc).
+Qed.
+
 Print Assumptions lic_source_bounded_halting_clock_window.
+Print Assumptions nan0s_unified_image_x64_source_universality_under_budget.
 Print Assumptions lic_source_bounded_halting_of_halt_step.
 Print Assumptions nan0s_unified_image_x64_source_halt_step_to_reference.
 Print Assumptions nan0s_unified_image_x64_source_halt_step_iff.
