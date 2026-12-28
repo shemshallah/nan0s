@@ -57,7 +57,7 @@ Definition lic_source_clock_window
   (tape_lo + (k + lic_source_forward_clock rows c0 k)
     + lic_source_forward_clock rows c0 k + 2 <= 2 ^ 32)%nat.
 
-Theorem nan0s_unified_image_x64_source_clock_reference :
+Theorem lic_x64_clock_window_of_source_clock_window :
   forall (p : nat) (rows : list WideSourceRow)
     (c0 : LeftInfiniteConfig) (k : nat),
     Forall (wide_row_wellformed p) rows ->
@@ -66,7 +66,7 @@ Theorem nan0s_unified_image_x64_source_clock_reference :
     left_infinite_ok c0 ->
     lic_halted c0 = false ->
     lic_source_clock_window rows c0 k ->
-    X64ClockReferenceHaltedRunN p rows c0.
+    lic_x64_clock_window_halting rows c0.
 Proof.
   intros p rows c0 k Hwf Hne Hlen Hok Hhalt0 [Hhaltk Hbound].
   set (t := lic_source_forward_clock rows c0 k).
@@ -105,11 +105,27 @@ Proof.
     split; [exact Htpos|].
     split; [exact HKt|].
     split; [exact Hsum|exact Hnative]. }
-  apply (proj1 (nan0s_unified_image_x64_clock_window_reference_iffN p rows c0
-    Hwf Hne Hlen Hok)).
   apply (lic_x64_head_window_to_clock_window p rows c0 Hwf Hne Hlen).
   apply (lic_x64_window_to_head_window rows c0 Hhalt0).
   exact Hwin.
+Qed.
+
+Theorem nan0s_unified_image_x64_source_clock_reference :
+  forall (p : nat) (rows : list WideSourceRow)
+    (c0 : LeftInfiniteConfig) (k : nat),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c0) = p ->
+    left_infinite_ok c0 ->
+    lic_halted c0 = false ->
+    lic_source_clock_window rows c0 k ->
+    X64ClockReferenceHaltedRunN p rows c0.
+Proof.
+  intros p rows c0 k Hwf Hne Hlen Hok Hhalt0 Hsw.
+  apply (proj1 (nan0s_unified_image_x64_clock_window_reference_iffN p rows c0
+    Hwf Hne Hlen Hok)).
+  exact (lic_x64_clock_window_of_source_clock_window p rows c0 k
+    Hwf Hne Hlen Hok Hhalt0 Hsw).
 Qed.
 
 Theorem nan0s_unified_image_x64_source_clock_window_complete :
@@ -150,6 +166,7 @@ Proof.
   lia.
 Qed.
 
+Print Assumptions lic_x64_clock_window_of_source_clock_window.
 Print Assumptions nan0s_unified_image_x64_source_clock_reference.
 Print Assumptions nan0s_unified_image_x64_source_clock_window_complete.
 Print Assumptions nan0s_unified_image_x64_source_clock_window_bounded.
