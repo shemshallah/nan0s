@@ -27,7 +27,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyLeftInfiniteEncoding MinskyLeftInfiniteLift
   MinskyLeftInfiniteSentinel MinskyLeftInfiniteLeftDepth
   MinskyLeftInfiniteBounded MinskyLeftInfiniteLiftBackward
-  MinskyLeftInfiniteClockRun
+  MinskyLeftInfiniteClockRun MinskyLeftInfiniteUniversality
   MinskyBookRawBuffer MinskyWideSource MinskyAddressRefinement
   MinskyTable MinskyTableData.
 
