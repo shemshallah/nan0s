@@ -158,12 +158,10 @@ Proof.
   destruct (le_lt_dec 264 (Kw + m0 + 2)) as [Hbig | Hsmall].
   - apply (lic_x64_head_window_intro rows c0 (Kw + m0 + 2) Kw m0);
       try assumption.
-    + exact Hbig.
-    + unfold tape_lo in *. lia.
-    + intros i Hi.
-      exact (embed_head_upper_of_wanderN
-        (lic_native_init rows c0 Kw) Kw m0 (Kw + m0 + 2) i
-        Hm0Kw Hi ltac:(lia)).
+    intros i Hi.
+    exact (embed_head_upper_of_wanderN
+      (lic_native_init rows c0 Kw) Kw m0 (Kw + m0 + 2) i
+      Hm0Kw Hi ltac:(lia)).
   - apply (lic_x64_head_window_intro rows c0 264 Kw m0);
       try assumption.
     + lia.
