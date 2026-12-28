@@ -91,7 +91,15 @@ Proof.
     exfalso. exact (Hm0min i Hi E). }
   assert (Hm0Kw : (m0 <= Kw)%nat) by lia.
   assert (HSm0 : S m0 < 2 ^ 32).
-  { apply x64_lt32_of_lt20. lia. }
+  { assert (H528lt1024 : 528 < 2 ^ 10) by
+      (apply Nat.ltb_lt; vm_compute; reflexivity).
+    assert (Hpow : 2 ^ 10 <= 2 ^ 20) by
+      (apply Nat.pow_le_mono_r; lia).
+    assert (H528lt : 528 < 2 ^ 20) by
+      (eapply Nat.lt_le_trans; [exact H528lt1024|exact Hpow]).
+    assert (HSm20 : S m0 < 2 ^ 20) by
+      (eapply Nat.le_lt_trans; [lia|exact H528lt]).
+    exact (x64_lt32_of_lt20 _ HSm20). }
   assert (HclkK : (Kw <= lic_bounded_clock (lic_lift_rows always_right_rows)
       Kw (lic_head c0 - Z.of_nat Kw - 2) (lic_lift_cfg c0))%nat).
   { subst Kw c0.
