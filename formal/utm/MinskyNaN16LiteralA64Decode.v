@@ -46,6 +46,12 @@ Definition a64_dec_adr_imm (w : N) : N :=
 Definition a64_dec_imm9 (w : N) : N :=
   N.land (N.shiftr w 12) 0x1FF%N.
 
+Definition a64_dec_lsb (w : N) : N :=
+  N.land (N.shiftr w 16) 0x3F%N.
+
+Definition a64_dec_width_minus1 (w : N) : N :=
+  N.land (N.shiftr w 10) 0x3F%N.
+
 Definition a64_decode_word (w : N) : option A64Instr :=
   if N.eqb (N.land w 0xFF800000%N) 0x52800000%N then
     Some (a64_movz_w (a64_dec_rd w) (a64_dec_imm16 w) (a64_dec_hw w))
@@ -61,6 +67,12 @@ Definition a64_decode_word (w : N) : option A64Instr :=
     Some (a64_mov_x_reg (a64_dec_rd w) (a64_dec_rm w))
   else if N.eqb (N.land w 0x9F000000%N) 0x10000000%N then
     Some (a64_adr (a64_dec_rd w) (a64_dec_adr_imm w))
+  else if N.eqb (N.land w 0xFFC00000%N) 0x53000000%N then
+    Some (a64_ubfx false (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_lsb w) (N.add (a64_dec_width_minus1 w) 1%N))
+  else if N.eqb (N.land w 0xFFC00000%N) 0xD3400000%N then
+    Some (a64_ubfx true (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_lsb w) (N.add (a64_dec_width_minus1 w) 1%N))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0xB8607800%N then
     Some (a64_ldr_w_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0xB8207800%N then
@@ -273,6 +285,16 @@ Example a64_decode_neg_w_reg_smoke :
   Some (a64_neg_reg false 0 0).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_ubfx_w_smoke :
+  a64_decode_word 0x5300116E%N =
+  Some (a64_ubfx false 14 11 0%N 5%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_ubfx_x_smoke :
+  a64_decode_word 0xD3507C21%N =
+  Some (a64_ubfx true 1 1 16%N 32%N).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_nop_smoke :
   a64_decode_word 0xD503201F%N = Some a64_nop.
 Proof. vm_compute. reflexivity. Qed.
@@ -300,3 +322,5 @@ Print Assumptions a64_decode_ldr_w_idx_smoke.
 Print Assumptions a64_decode_str_w_idx_smoke.
 Print Assumptions a64_decode_ldr_x_idx_smoke.
 Print Assumptions a64_decode_str_x_idx_smoke.
+Print Assumptions a64_decode_ubfx_w_smoke.
+Print Assumptions a64_decode_ubfx_x_smoke.

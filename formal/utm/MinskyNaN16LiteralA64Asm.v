@@ -81,6 +81,7 @@ Inductive A64Instr :=
 | a64_add_reg (is64 is_sub : bool) (rd rn rm : nat)
 | a64_mul_reg (is64 : bool) (rd rn rm : nat)
 | a64_neg_reg (is64 : bool) (rd rm : nat)
+| a64_ubfx (is64 : bool) (rd rn : nat) (lsb width : N)
 | a64_nop
 | a64_ret.
 
@@ -188,6 +189,15 @@ Definition a64_mul_word
           (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
                  (N.land (N.of_nat rd) 0x1F%N)))).
 
+Definition a64_ubfx_word
+    (is64 : bool) (rd rn : nat) (lsb width : N) : N :=
+  let base := if is64 then 0xD3400000%N else 0x53000000%N in
+  N.lor base
+    (N.lor (N.shiftl (N.land lsb 0x3F%N) 16)
+       (N.lor (N.shiftl (N.land (N.sub width 1%N) 0x3F%N) 10)
+          (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
+                 (N.land (N.of_nat rd) 0x1F%N)))).
+
 Definition a64_neg_word (is64 : bool) (rd rm : nat) : N :=
   let base := if is64 then 0xCB000000%N else 0x4B000000%N in
   N.lor base
@@ -252,6 +262,8 @@ Definition a64_word (i : A64Instr) : N :=
       a64_add_reg_word is64 is_sub rd rn rm
   | a64_mul_reg is64 rd rn rm => a64_mul_word is64 rd rn rm
   | a64_neg_reg is64 rd rm => a64_neg_word is64 rd rm
+  | a64_ubfx is64 rd rn lsb width =>
+      a64_ubfx_word is64 rd rn lsb width
   | a64_nop => 0xD503201F%N
   | a64_ret => 0xD65F03C0%N
   end.
@@ -326,6 +338,11 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_neg_reg _is64 rd rm =>
       (rd < 31)%nat /\ (rm < 31)%nat
+  | a64_ubfx is64 rd rn lsb width =>
+      (rd < 31)%nat /\ (rn < 31)%nat /\
+      (1 <= width)%N /\
+      (if is64 then width <= 64 else width <= 32)%N /\
+      (lsb < width)%N
   | a64_nop => True
   | a64_ret => True
   end.
@@ -455,6 +472,16 @@ Example a64_encode_neg_w_reg_smoke :
   [0xE0%N; 0x03%N; 0x00%N; 0x4B%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_ubfx_w_smoke :
+  a64_encode (a64_ubfx false 14 11 0%N 5%N) =
+  [0x6E%N; 0x11%N; 0x00%N; 0x53%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ubfx_x_smoke :
+  a64_encode (a64_ubfx true 1 1 16%N 32%N) =
+  [0x21%N; 0x7C%N; 0x50%N; 0xD3%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_nop_smoke :
   a64_encode a64_nop =
   [0x1F%N; 0x20%N; 0x03%N; 0xD5%N].
@@ -489,3 +516,5 @@ Print Assumptions a64_encode_ldr_w_idx_smoke.
 Print Assumptions a64_encode_str_w_idx_smoke.
 Print Assumptions a64_encode_ldr_x_idx_smoke.
 Print Assumptions a64_encode_str_x_idx_smoke.
+Print Assumptions a64_encode_ubfx_w_smoke.
+Print Assumptions a64_encode_ubfx_x_smoke.

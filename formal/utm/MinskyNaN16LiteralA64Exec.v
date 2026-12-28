@@ -141,6 +141,12 @@ Definition a64_logic_eval (op : A64LogicOp) (a b : N) : N :=
   | a64_op_eor => N.lxor a b
   end.
 
+Definition a64_ubfx_val
+    (is64 : bool) (v lsb width : N) : N :=
+  let mask := a64_width_mask is64 in
+  let fieldmask := N.sub (N.shiftl 1%N width) 1%N in
+  N.land (N.shiftr (N.land v mask) lsb) (N.land fieldmask mask).
+
 Definition a64_add_or_sub_reg
     (is64 is_sub : bool) (a b : N) : N :=
   if is_sub
@@ -294,6 +300,8 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let b := N.land (a64_reg s rm) mask in
       a64_set_reg s rd
         (if is64 then a64_sub_x 0%N b else a64_sub_w 0%N b)
+  | a64_ubfx is64 rd rn lsb width =>
+      a64_set_reg s rd (a64_ubfx_val is64 (a64_reg s rn) lsb width)
   | a64_nop => s
   | a64_ret => a64_set_pc s (a64_reg s 30)
   end.
@@ -415,6 +423,14 @@ Proof.
   - apply a64_set_mem_same.
 Qed.
 
+Lemma a64_exec_ubfx_reg :
+  forall s is64 rd rn lsb width,
+    a64_reg (a64_exec (a64_ubfx is64 rd rn lsb width) s) rd =
+    a64_ubfx_val is64 (a64_reg s rn) lsb width.
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
 Lemma a64_exec_nop :
   forall s, a64_exec a64_nop s = s.
 Proof. intro s. reflexivity. Qed.
@@ -431,3 +447,4 @@ Print Assumptions a64_exec_ldr_w_idx_reg.
 Print Assumptions a64_exec_str_w_idx_mem.
 Print Assumptions a64_exec_ldr_x_idx_reg.
 Print Assumptions a64_exec_str_x_idx_mem.
+Print Assumptions a64_exec_ubfx_reg.
