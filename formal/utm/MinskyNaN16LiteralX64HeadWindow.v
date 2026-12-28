@@ -29,8 +29,8 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64Unconditional
   MinskyNaN16LiteralX64Bit32Audit
   MinskyNaN16LiteralWanderN MinskyNaN16LiteralUnifiedN
-  MinskyNaN16LiteralLoopIter MinskyNaN16LiteralLoopInitN
-  MinskyNaN16LiteralX86Concrete
+  MinskyNaN16LiteralLoopIter MinskyNaN16LiteralLoopRep
+  MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralX86Concrete
   MinskyNaN16Action MinskyNaN16RunConcrete MinskyNaN16Universality
   MinskyLeftInfinite MinskyLeftInfiniteEncode
   MinskyLeftInfiniteLift MinskyLeftInfiniteSentinel
