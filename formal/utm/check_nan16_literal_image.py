@@ -3778,6 +3778,9 @@ def main() -> int:
                 "Example a64_encode_movz_smoke",
                 "Example a64_encode_str_w_smoke",
                 "Example a64_encode_subs_w_smoke",
+                "Example a64_encode_b_cond_smoke",
+                "Example a64_encode_mov_x_reg_smoke",
+                "Example a64_encode_add_x_lsl12_smoke",
             )
         ),
     )
@@ -3796,6 +3799,8 @@ def main() -> int:
                 "Lemma a64_set_reg_same",
                 "Lemma a64_exec_movz_w_reg",
                 "Lemma a64_exec_add_w_reg",
+                "Definition a64_rel_target19",
+                "Definition a64_cond_holds",
                 "Lemma a64_exec_ldr_w_reg",
                 "Lemma a64_exec_str_w_mem",
             )
@@ -3818,6 +3823,9 @@ def main() -> int:
                 "Example a64_decode_subs_w_smoke",
                 "Example a64_decode_nop_smoke",
                 "Example a64_decode_ret_smoke",
+                "Example a64_decode_b_cond_smoke",
+                "Example a64_decode_mov_x_reg_smoke",
+                "Example a64_decode_add_x_lsl12_smoke",
             )
         ),
     )
@@ -3843,6 +3851,7 @@ def main() -> int:
             for marker in (
                 "Definition a64_fetch32",
                 "Definition a64_fetch_instr",
+                "Definition a64_is_control",
                 "Definition a64_step",
                 "Example a64_fetch_first_smoke",
                 "Example a64_step1_smoke",
