@@ -142,6 +142,8 @@ COQ_X86_SOURCE_CLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClock.v"
 COQ_X86_SOURCE_CLOCK_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClockConcrete.v"
 COQ_A64_ASM = ROOT / "formal/utm/MinskyNaN16LiteralA64Asm.v"
 COQ_A64_EXEC = ROOT / "formal/utm/MinskyNaN16LiteralA64Exec.v"
+COQ_A64_DECODE = ROOT / "formal/utm/MinskyNaN16LiteralA64Decode.v"
+COQ_X86_SOURCE_CLOCK_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClockIff.v"
 COQ_X64_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX64CounterNecessity.v"
 COQ_X64_CLOCK_BOUNDED_REFLECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockBoundedReflection.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
@@ -3797,6 +3799,36 @@ def main() -> int:
                 "Lemma a64_exec_str_w_mem",
             )
         ),
+    )
+    try:
+        a64_decode_text = COQ_A64_DECODE.read_text()
+    except OSError as exc:
+        checker.check("Coq A64 decoder file present", False, str(exc))
+        a64_decode_text = ""
+    checker.check(
+        "Coq A64 decoder declarations",
+        all(
+            marker in a64_decode_text
+            for marker in (
+                "Definition a64_decode_word",
+                "Example a64_decode_movz_smoke",
+                "Example a64_decode_movz_x_smoke",
+                "Example a64_decode_str_w_smoke",
+                "Example a64_decode_subs_w_smoke",
+                "Example a64_decode_nop_smoke",
+                "Example a64_decode_ret_smoke",
+            )
+        ),
+    )
+    try:
+        x86_source_clock_iff_text = COQ_X86_SOURCE_CLOCK_IFF.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 source-clock iff file present", False, str(exc))
+        x86_source_clock_iff_text = ""
+    checker.check(
+        "Coq x86 source-clock iff declarations",
+        "Theorem nan0s_unified_image_x86_source_clock_reference_iff"
+        in x86_source_clock_iff_text,
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()

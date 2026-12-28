@@ -2392,6 +2392,9 @@ frame; the canonical VM/address halting form is already unconditional.
   reference/equivalence theorems
   `nan0s_unified_image_x86_source_bounded_reference` and
   `nan0s_unified_image_x86_source_bounded_reference_iff`.
+  `MinskyNaN16LiteralX86SourceClockIff.v` adds the direct source
+  clock-window equivalence
+  `nan0s_unified_image_x86_source_clock_reference_iff`.
   `MinskyNaN16LiteralX86SourceClockConcrete.v` instantiates the x86
   source-clock theorem at the common `2^20` budget for the concrete base
   classes `p1`, `p1rf`, `p2`, `p2s`, `p2r`, `p3r`, `p1l`, `p1r3` and
@@ -3296,8 +3299,10 @@ unsigned-offset `LDR`/`STR`, register/relative branches, `NOP` and
 `RET`, plus byte-smoke checks against the AArch64 draft stream.
 `MinskyNaN16LiteralA64Exec.v` adds a first executable `A64State` and
 `a64_exec` semantics for that subset with basic register/memory update
-lemmas.  It does not yet have a refinement layer to `lp_execN` or a
-full dispatcher tower; those remain the next A64 steps.
+lemmas, and `MinskyNaN16LiteralA64Decode.v` adds a word-level decoder
+with concrete round-trip smoke checks.  It does not yet have a general
+decode/encode theorem, a refinement layer to `lp_execN`, or a full
+dispatcher tower; those remain the next A64 steps.
 
 Thus the remaining gap to an unrestricted all-source theorem is the
 existence of such a finite physical budget for every halting source.

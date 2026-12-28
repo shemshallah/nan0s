@@ -346,3 +346,5 @@ MinskyNaN16LiteralX86SourceClock.v
 MinskyNaN16LiteralX86SourceClockConcrete.v
 MinskyNaN16LiteralA64Asm.v
 MinskyNaN16LiteralA64Exec.v
+MinskyNaN16LiteralA64Decode.v
+MinskyNaN16LiteralX86SourceClockIff.v
