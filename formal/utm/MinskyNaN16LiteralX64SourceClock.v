@@ -34,6 +34,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64HeadWindow
   MinskyNaN16LiteralX64ClockWindow
   MinskyNaN16LiteralWanderN MinskyNaN16LiteralUnifiedN
+  MinskyNaN16LiteralUnifiedP1F MinskyNaN16LiteralUnifiedP1R
   MinskyNaN16LiteralLoopIter MinskyNaN16LiteralLoopRep
   MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralX86Concrete
   MinskyNaN16Action MinskyNaN16RunConcrete MinskyNaN16Universality
@@ -150,6 +151,37 @@ Proof.
   lia.
 Qed.
 
+Lemma p1f_source_forward_clock_eq :
+  lic_source_forward_clock p1r_rows p1f_start 1 = p1f_native_m.
+Proof.
+  unfold lic_source_forward_clock, p1f_native_m.
+  apply lic_forward_clock_lo_ind.
+Qed.
+
+Lemma p1f_source_clock_bound :
+  (tape_lo + (1 + p1f_native_m) + p1f_native_m + 2 <= 2 ^ 32)%nat.
+Proof.
+  pose proof p1f_native_m_lt as Hlt.
+  assert (Hbase :
+    (tape_lo + (1 + 2 ^ 20) + 2 ^ 20 + 2 <= 2 ^ 32)%nat).
+  { unfold tape_lo. apply Nat.leb_le. vm_compute. reflexivity. }
+  lia.
+Qed.
+
+Theorem p1f_source_x64_clock_reference :
+  X64ClockReferenceHaltedRunN 1 p1r_rows p1f_start.
+Proof.
+  apply (nan0s_unified_image_x64_source_clock_reference 1 p1r_rows
+    p1f_start 1 p1r_rows_wellformed p1r_rows_nonempty
+    p1f_state_length p1f_left_infinite_ok eq_refl).
+  split; [exact p1f_step_halted|].
+  rewrite p1f_source_forward_clock_eq.
+  exact p1f_source_clock_bound.
+Qed.
+
 Print Assumptions nan0s_unified_image_x64_source_clock_reference.
 Print Assumptions nan0s_unified_image_x64_source_clock_window_complete.
 Print Assumptions nan0s_unified_image_x64_source_clock_window_bounded.
+Print Assumptions p1f_source_forward_clock_eq.
+Print Assumptions p1f_source_clock_bound.
+Print Assumptions p1f_source_x64_clock_reference.
