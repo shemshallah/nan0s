@@ -2811,10 +2811,35 @@ order for the rest of the P1 C++17 track.
   `!C0017` missing class type, `!C0029` const-receiver call, `!C005E`
   receiver ref-qualifier mismatch and `!C001F` nonconstant noexcept field
   specs.  Limits: qualified class names in `Class::*` field declarators,
-  multi-star member-pointer fields, volatile-qualified function types and
-  pre-existing unrelated-class member-pointer assignment checks remain
-  unsupported.  New kdata scratch `W_FPM_MF`..`W_FPM_NOEXC` lives at
+  multi-star member-pointer fields and volatile-qualified function types
+  remain unsupported.  New kdata scratch `W_FPM_MF`..`W_FPM_NOEXC` lives at
   `0xF0950`..`0xF0954`.
+
+- **Member-pointer class conversion checking**
+  (`tools/ncc_cpp_mptrclass_gate.sh`): `funcptr_conv_check` now saves its
+  target/source types and runs `mptr_class_conv_check` after the
+  function-pointer chain check.  The helper handles both `TY_MFUNC`
+  (class in `TY_BASE`) and `TY_MEMPTR` (class in `TY_COUNT`) pairs:
+  identical classes pass; a member pointer to base class `Base` converts
+  implicitly to a member pointer to derived class `Derived` when `Base` is
+  accessible; the reverse derived-to-base direction requires `static_cast`;
+  unrelated-class implicit/static conversions are rejected (`!C0048`);
+  C-style and `reinterpret_cast` casts may retype member-pointer classes.
+  `class_base_access_check` factors the derived-to-base accessibility check
+  out of `base_conv_check` (`effective_member_access` plus current-owner/
+  friend/protected-derived rules -> `!C0058`) and is shared by both paths.
+  Positive coverage includes implicit base->derived data and member-function
+  pointer initialization/assignment/arguments/returns, `static_cast` in both
+  directions, calls through converted receiver/member pointers, C-style and
+  `reinterpret_cast` unrelated round trips, private-base conversion inside a
+  derived member, clang++/g++ parity and native x86-64.  Negatives cover
+  `!C0048` derived-to-base implicit, unrelated implicit data/member-function
+  pointers, unrelated `static_cast`, field assignment, call argument and
+  assignment-variable mismatches, and `!C0058` private-base implicit and
+  `static_cast` conversions in both directions.  Limits: member-pointer
+  conversion runtime offset adjustment for non-primary bases in multiple
+  inheritance remains unsupported (primary-base conversions work); new kdata
+  scratch `W_MPC_TGT`..`W_MPC_SC` lives at `0xF0955`..`0xF095A`.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

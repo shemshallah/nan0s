@@ -1868,6 +1868,12 @@
 .equ W_FPM_CONST  0xF0952  ; struct field member-pointer const flag
 .equ W_FPM_RQ     0xF0953  ; struct field member-pointer ref qualifier (0/1/2)
 .equ W_FPM_NOEXC  0xF0954  ; struct field function-pointer noexcept flag
+.equ W_MPC_TGT    0xF0955  ; member-pointer conversion target type
+.equ W_MPC_SRC    0xF0956  ; member-pointer conversion source type
+.equ W_MPC_TK     0xF0957  ; member-pointer conversion target kind
+.equ W_MPC_SK     0xF0958  ; member-pointer conversion source kind
+.equ W_MPC_TC     0xF0959  ; member-pointer conversion target class
+.equ W_MPC_SC     0xF095A  ; member-pointer conversion source class
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -6365,7 +6371,18 @@ RET
 funcptr_conv_check:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
 CALL @ty_fp_chain_conv
+CMP r1,r0
+JMP[EQ] @fpc_fail
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @mptr_class_conv_check
 CMP r1,r0
 JMP[EQ] @fpc_fail
 MOVI r1,1
@@ -6373,6 +6390,115 @@ JMP @fpc_d
 fpc_fail:
 MOVI r1,0
 fpc_d:
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; mptr_class_conv_check: r1=target type, r2=source type -> 1 when a
+; member-pointer conversion is allowed for the current conversion context,
+; 0 when its class relation is invalid for an implicit/static/dynamic
+; conversion (C-style/reinterpret_cast exemptions are applied by
+; px_cast_stack).  Non-member-pointer type pairs pass through unchanged.
+; A member pointer to class Base converts implicitly to member pointer to
+; derived class Derived when Base is an accessible base of Derived; the
+; reverse direction requires static_cast; unrelated classes are rejected.
+; Member-function pointers store the class in TY_BASE; data member pointers
+; store the class in TY_COUNT.
+mptr_class_conv_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_MPC_TGT
+ST r2,r0,#W_MPC_SRC
+CALL @ty_kind
+ST r1,r0,#W_MPC_TK
+LD r1,r0,#W_MPC_SRC
+CALL @ty_kind
+ST r1,r0,#W_MPC_SK
+LD r1,r0,#W_MPC_TK
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[NE] @mpchk_try_data
+LD r1,r0,#W_MPC_SK
+CMP r1,r2
+JMP[NE] @mpchk_yes
+LD r1,r0,#W_MPC_TGT
+CALL @ty_base
+ST r1,r0,#W_MPC_TC
+LD r1,r0,#W_MPC_SRC
+CALL @ty_base
+ST r1,r0,#W_MPC_SC
+JMP @mpchk_classes
+mpchk_try_data:
+LD r1,r0,#W_MPC_TK
+MOVI r2,#TY_MEMPTR
+CMP r1,r2
+JMP[NE] @mpchk_yes
+LD r1,r0,#W_MPC_SK
+CMP r1,r2
+JMP[NE] @mpchk_yes
+LD r1,r0,#W_MPC_TGT
+CALL @ty_count
+ST r1,r0,#W_MPC_TC
+LD r1,r0,#W_MPC_SRC
+CALL @ty_count
+ST r1,r0,#W_MPC_SC
+mpchk_classes:
+LD r1,r0,#W_MPC_TC
+LD r2,r0,#W_MPC_SC
+CMP r1,r2
+JMP[EQ] @mpchk_yes
+; C-style, reinterpret_cast and other non-strict explicit casts may retype
+; member-pointer classes; implicit/static/dynamic conversions enforce relation.
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[EQ] @mpchk_relation
+LD r1,r0,#W_CAST_KIND
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @mpchk_yes
+MOVI r2,3
+CMP r1,r2
+JMP[EQ] @mpchk_yes
+mpchk_relation:
+; target class derives from source class: base member pointer -> derived
+; member pointer (implicit conversion allowed with accessible base)
+LD r1,r0,#W_MPC_TC
+LD r2,r0,#W_MPC_SC
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @mpchk_tgt_der
+; source class derives from target class: derived member pointer -> base
+; member pointer (requires static_cast and accessible base)
+LD r1,r0,#W_MPC_SC
+LD r2,r0,#W_MPC_TC
+CALL @class_derives_from
+CMP r1,r0
+JMP[EQ] @mpchk_no
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[EQ] @mpchk_no
+LD r1,r0,#W_CAST_KIND
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @mpchk_no
+LD r1,r0,#W_MPC_SC
+LD r2,r0,#W_MPC_TC
+CALL @class_base_access_check
+JMP @mpchk_yes
+mpchk_tgt_der:
+; implicit and static base->derived member-pointer conversions check base
+; accessibility; C-style/reinterpret already returned yes above.
+LD r1,r0,#W_MPC_TC
+LD r2,r0,#W_MPC_SC
+CALL @class_base_access_check
+JMP @mpchk_yes
+mpchk_no:
+MOVI r1,0
+JMP @mpchk_d
+mpchk_yes:
+MOVI r1,1
+mpchk_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -27230,6 +27356,47 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; class_base_access_check: r1=derived class, r2=base class.  Composes the
+; accessibility of the derived-to-base inheritance path and rejects an
+; inaccessible base conversion with error 88 in the current context.
+class_base_access_check:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r3,0
+CALL @effective_member_access
+ST r1,r0,#W_BCV_PACK
+SHR r2,r1,24
+CMP r2,r0
+JMP[EQ] @cbac_d
+ST r2,r0,#W_BCV_LVL
+LA r3,0xFFFFFF
+BOOL.8 r1,r1,r3
+ST r1,r0,#W_BCV_OWN
+LD r2,r0,#W_CURTHIS
+LD r3,r0,#W_BCV_OWN
+CMP r2,r3
+JMP[EQ] @cbac_d
+LD r1,r0,#W_BCV_OWN
+CALL @friend_allowed
+CMP r1,r0
+JMP[NE] @cbac_d
+LD r1,r0,#W_BCV_LVL
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @cbac_bad
+LD r1,r0,#W_CURTHIS
+LD r2,r0,#W_BCV_OWN
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @cbac_d
+cbac_bad:
+MOVI r1,88
+CALL @p_err
+cbac_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; base_conv_check: r1=target type, r2=source type.  When an implicit or
 ; explicit static conversion (pointer cast or reference binding) converts a
 ; derived object/pointer to a base class, apply the composed base-specifier
@@ -27297,36 +27464,7 @@ JMP[EQ] @bcc_d
 ; effective access of an invented public member of the target base
 LD r1,r0,#W_BCV_SB
 LD r2,r0,#W_BCV_TB
-MOVI r3,0
-CALL @effective_member_access
-ST r1,r0,#W_BCV_PACK
-SHR r2,r1,24
-CMP r2,r0
-JMP[EQ] @bcc_d
-ST r2,r0,#W_BCV_LVL
-LA r3,0xFFFFFF
-BOOL.8 r1,r1,r3
-ST r1,r0,#W_BCV_OWN
-LD r2,r0,#W_CURTHIS
-LD r3,r0,#W_BCV_OWN
-CMP r2,r3
-JMP[EQ] @bcc_d
-LD r1,r0,#W_BCV_OWN
-CALL @friend_allowed
-CMP r1,r0
-JMP[NE] @bcc_d
-LD r1,r0,#W_BCV_LVL
-MOVI r2,2
-CMP r1,r2
-JMP[NE] @bcc_bad
-LD r1,r0,#W_CURTHIS
-LD r2,r0,#W_BCV_OWN
-CALL @class_derives_from
-CMP r1,r0
-JMP[NE] @bcc_d
-bcc_bad:
-MOVI r1,88
-CALL @p_err
+CALL @class_base_access_check
 bcc_d:
 SUB r14,r14,r13
 LD r15,r14,0

@@ -4127,11 +4127,32 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       noexcept mismatches, !C000B noexcept addition, !C0017 missing class,
       !C0029 const-receiver call, !C005E receiver ref-qualifier call mismatch
       and !C001F nonconstant noexcept field specs; limits: qualified class
-      names in Class::* field declarators, multi-star member-pointer fields,
-      volatile function types and pre-existing unrelated-class member-pointer
-      assignment checks remain unsupported; new scratch W_FPM_MF..
-      W_FPM_NOEXC at 0xF0950..0xF0954; gated by `ncc_cpp_mfpfield_gate`
-      (native x86-64 positive + 13 negatives).
+      names in Class::* field declarators, multi-star member-pointer fields
+      and volatile function types remain unsupported (member-pointer class
+      checks landed in the next item); new scratch W_FPM_MF..W_FPM_NOEXC at
+      0xF0950..0xF0954; gated by `ncc_cpp_mfpfield_gate` (native x86-64
+      positive + 13 negatives).
+- [x] C++ member-pointer class conversion checking: funcptr_conv_check
+      saves target/source and calls mptr_class_conv_check after the
+      function-pointer chain check; helper handles TY_MFUNC (class TY_BASE)
+      and TY_MEMPTR (class TY_COUNT) pairs: identical classes pass, base->
+      derived member pointers convert implicitly when the base is accessible,
+      derived->base requires static_cast, unrelated implicit/static
+      conversions reject !C0048, and C-style/reinterpret casts may retype
+      classes; class_base_access_check factors base_conv_check's
+      effective_member_access plus owner/friend/protected-derived access
+      rules into shared !C0058 helper; positive covers implicit base->derived
+      data/member-function pointer init/assignment/argument/return,
+      static_cast both directions, converted calls, C-style/reinterpret
+      unrelated round trips, private-base conversion inside derived member,
+      host clang++/g++ parity and native x86-64; 12 negatives cover !C0048
+      derived-to-base implicit, unrelated implicit data/member-function
+      pointers, unrelated static_cast, field assignment, call argument and
+      assignment-variable mismatches, and !C0058 private-base implicit/static
+      conversions both directions; limit: non-primary multiple-inheritance
+      runtime offset adjustment remains unsupported; new scratch W_MPC_TGT..
+      W_MPC_SC at 0xF0955..0xF095A; gated by `ncc_cpp_mptrclass_gate` (native
+      x86-64 positive + 12 negatives).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
