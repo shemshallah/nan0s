@@ -125,6 +125,7 @@ COQ_X64_BINARY_DIRECT = ROOT / "formal/utm/MinskyNaN16LiteralX64BinaryDirect.v"
 COQ_X64_FAMILY_DIRECT = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyDirect.v"
 COQ_X64_CLOCK_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockWindow.v"
 COQ_X64_ALWAYS_RIGHT_CLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX64AlwaysRightClock.v"
+COQ_X64_ALWAYS_RIGHT_CLOCK_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX64AlwaysRightClockIff.v"
 COQ_X64_CLOCK_FAMILY = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockFamily.v"
 COQ_X64_SOURCE_CLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClock.v"
 COQ_X64_SOURCE_CLOCK_FAMILY = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockFamily.v"
@@ -3593,6 +3594,16 @@ def main() -> int:
                 "Theorem p2s_source_x64_clock_reference_iff",
             )
         ),
+    )
+    try:
+        x64_always_right_clock_iff_text = COQ_X64_ALWAYS_RIGHT_CLOCK_IFF.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 always-right clock-iff file present", False, str(exc))
+        x64_always_right_clock_iff_text = ""
+    checker.check(
+        "Coq x64 always-right clock-iff declarations",
+        "Theorem always_right_source_x64_clock_reference_iff"
+        in x64_always_right_clock_iff_text,
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()

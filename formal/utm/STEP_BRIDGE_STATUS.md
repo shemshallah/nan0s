@@ -2346,6 +2346,9 @@ frame; the canonical VM/address halting form is already unconditional.
   original base source classes `p1`, `p1rf`, `p2`, `p2s`, `p2r` and
   `p3r`, discharging their clocks through the already proved
   `*_native_m_lt20` bounds.
+  `MinskyNaN16LiteralX64AlwaysRightClockIff.v` supplies the same
+  unconditional source/byte-level clock-window equivalence for the
+  canonical always-right source.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.

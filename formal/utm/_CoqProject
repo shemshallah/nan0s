@@ -335,3 +335,4 @@ MinskyNaN16LiteralX64SourceClockFamilies.v
 MinskyNaN16LiteralX64SourceClockConcrete.v
 MinskyNaN16LiteralX64SourceClockConcreteIff.v
 MinskyNaN16LiteralX64SourceClockBase.v
+MinskyNaN16LiteralX64AlwaysRightClockIff.v
