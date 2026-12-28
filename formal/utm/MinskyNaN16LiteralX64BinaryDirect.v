@@ -24,6 +24,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64BinaryHalt MinskyNaN16LiteralX64RunProjection
   MinskyNaN16LiteralX64Residual
   MinskyNaN16LiteralX64AddressResidual
+  MinskyNaN16LiteralX64ReferenceUniversality
   MinskyNaN16LiteralX64ReferenceBinary
   MinskyNaN16LiteralX64Universality
   MinskyNaN16LiteralLoopInitN MinskyNaN16LiteralX86Concrete
