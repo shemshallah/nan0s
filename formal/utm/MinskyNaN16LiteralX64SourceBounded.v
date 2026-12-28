@@ -40,8 +40,6 @@ Proof.
       as [Hle | Hgt].
     - rewrite Nat.max_r; [exact Hclk | exact Hle].
     - rewrite Nat.max_l; [exact HkT | lia]. }
-  pose proof (Nat.le_trans _ _ _
-    Hmax Hclk) as Hprod.
   lia.
 Qed.
 
