@@ -2300,6 +2300,16 @@ frame; the canonical VM/address halting form is already unconditional.
   clock-window class, and `MinskyNaN16LiteralX64ClockFamily.v` exposes
   checker-free clock-window wrappers for all parameterized families and
   `p1f_r2` via that conversion.
+  `MinskyNaN16LiteralX64SourceClock.v` adds the source-level sufficient
+  condition: `lic_source_forward_clock` is the canonical forward clock
+  for a source halting step, `lic_source_clock_window` bounds its
+  additive window and gives source halting at that step, and
+  `nan0s_unified_image_x64_source_clock_reference` /
+  `nan0s_unified_image_x64_source_clock_window_complete` turn such a
+  source window directly into an x86-64 reference certificate.  The
+  corollary `nan0s_unified_image_x64_source_clock_window_bounded`
+  discharges the window from step and clock caps `k <= T` and
+  `clock <= T` whenever `tape_lo + 3*T + 2 <= 2^32`.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
