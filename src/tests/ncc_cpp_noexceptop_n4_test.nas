@@ -8,4 +8,4 @@ CALL @ncc_compile
 CALL @ncc_run
 HALT
 c_src:
-.str "struct C { int m() noexcept { return 1; } };\nint main(){ C c; int a = noexcept(c.nope()); return a; }"
+.str "int f(){ return 1; }\nstatic_assert(noexcept(f()));\nint main(){ return 0; }"

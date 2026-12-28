@@ -4249,8 +4249,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       pointer/reference, static_assert use, host clang++/g++ parity and
       native x86-64; 12 negatives cover malformed/missing-paren operands,
       undeclared names/members, wrong-operator syntax, pointer noexcept
-      mismatch and invalid lvalue/assignment uses with host clang++/g++
-      rejection of every negative; limits: new/delete failure exceptions,
+      mismatch, invalid lvalue/assignment uses and failed one-argument
+      static_assert(noexcept(f())) with host clang++/g++ rejection of every
+      negative; limits: new/delete failure exceptions,
       implicit destructor exception specs, polymorphic typeid null throws and
       throw expressions are not modelled, and the operand is only parsed for
       call/type effects; new scratch W_NX_TRACK/W_NX_THROW at

@@ -2940,8 +2940,9 @@ order for the rest of the P1 C++17 track.
   virtual dispatch, nested `noexcept`, `sizeof`/cast operands,
   `dynamic_cast` pointer/reference, `static_assert` use and host clang++/g++
   parity; 12 negatives cover malformed/missing-paren operands, undeclared
-  names/members, wrong-operator syntax, pointer noexcept mismatch and
-  invalid lvalue/assignment uses with host clang++/g++ rejection of every
+  names/members, wrong-operator syntax, pointer noexcept mismatch, invalid
+  lvalue/assignment uses and a failed one-argument
+  `static_assert(noexcept(f()))` with host clang++/g++ rejection of every
   negative, plus native x86-64.  Limits: `new`/`delete` allocation/failure
   exceptions, implicit destructor exception specifications, `typeid`
   polymorphic null throws and `throw` expressions are not modelled; the

@@ -78,7 +78,7 @@ run_neg_batch() {
   done
   wait || true
 }
-run_neg_batch "n1 !C000A" "n2 !C0007" "n3 !C0006" "n4 !C0048"
+run_neg_batch "n1 !C000A" "n2 !C0007" "n3 !C0006" "n4 !C0050"
 run_neg_batch "n5 !C0008" "n6 !C0007" "n7 !C000A" "n8 !C0008"
 run_neg_batch "n9 !C0048" "n10 !C0006" "n11 !C0006" "n12 !C0018"
 for n in n1 n2 n3 n4 n5 n6 n7 n8 n9 n10 n11 n12; do
