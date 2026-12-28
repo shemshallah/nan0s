@@ -27,6 +27,7 @@ From NaNLM Require Import MinskyNaN16VM MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64ReferenceUniversality
   MinskyNaN16LiteralX64FamilyWrappers
   MinskyNaN16LiteralX64FamilyBinaryHalt
+  MinskyNaN16LiteralUnifiedP1F
   MinskyNaN16LiteralUnifiedP1FFam MinskyNaN16LiteralUnifiedP1R
   MinskyNaN16LiteralUnifiedP1RFam MinskyNaN16LiteralUnifiedP1W
   MinskyNaN16LiteralUnifiedP1WFam MinskyNaN16LiteralUnifiedP2R
