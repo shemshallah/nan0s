@@ -2381,6 +2381,10 @@ frame; the canonical VM/address halting form is already unconditional.
   `p1f_R_source_bounded_2pow20` for every `R`, yielding the uniform
   equivalence `p1f_R_source_x64_clock_reference_iff_2pow20` and the
   relation `lic_source_bounded_halting_of_clock_window`.
+  `MinskyNaN16LiteralX64SourceBoundedConcrete.v` also supplies
+  explicit `lic_source_bounded_halting ... (2^20)` witnesses for the
+  concrete base classes `p1`, `p1rf`, `p2`, `p2s`, `p2r`, `p3r`,
+  `p1l` and `p1r3`.
   `MinskyNaN16LiteralX64ClockBoundedReflection.v` strengthens
   reflection by keeping the source horn bound: a clock-window witness
   with parameter `Kw` yields a source halt at some step `k <= Kw`.

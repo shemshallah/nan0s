@@ -137,6 +137,7 @@ COQ_X64_SOURCE_CLOCK_ALIASES = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClo
 COQ_X64_SOURCE_CLOCK_BASE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockBase.v"
 COQ_X64_SOURCE_BOUNDED = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBounded.v"
 COQ_X64_SOURCE_BOUNDED_P1F = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBoundedP1F.v"
+COQ_X64_SOURCE_BOUNDED_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBoundedConcrete.v"
 COQ_X64_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX64CounterNecessity.v"
 COQ_X64_CLOCK_BOUNDED_REFLECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockBoundedReflection.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
@@ -3692,6 +3693,28 @@ def main() -> int:
                 "Lemma lic_source_bounded_halting_of_clock_window",
                 "Lemma p1f_R_source_bounded_2pow20",
                 "Theorem p1f_R_source_x64_clock_reference_iff_2pow20",
+            )
+        ),
+    )
+    try:
+        x64_source_bounded_concrete_text = COQ_X64_SOURCE_BOUNDED_CONCRETE.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 source-bounded concrete file present", False, str(exc))
+        x64_source_bounded_concrete_text = ""
+    checker.check(
+        "Coq x64 source-bounded concrete declarations",
+        all(
+            marker in x64_source_bounded_concrete_text
+            for marker in (
+                "Lemma pow20_source_horizon_ge512",
+                "Lemma p1_source_bounded_2pow20",
+                "Lemma p1rf_source_bounded_2pow20",
+                "Lemma p2_source_bounded_2pow20",
+                "Lemma p2s_source_bounded_2pow20",
+                "Lemma p2r_source_bounded_2pow20",
+                "Lemma p3r_source_bounded_2pow20",
+                "Lemma p1l_source_bounded_2pow20",
+                "Lemma p1r3_source_bounded_2pow20",
             )
         ),
     )
