@@ -79,19 +79,12 @@ Proof.
       (lic_lift_rows always_right_rows) 128
       (lic_head lic_always_right_start - Z.of_nat 128 - 2)
       (lic_lift_cfg lic_always_right_start))%nat).
-  { pose proof (lic_lift_rows_wellformed 0 always_right_rows
-      always_right_wellformed) as Hwf'.
-    assert (Hne' : lic_lift_rows always_right_rows <> []).
-    { change (lic_lift_rows [always_right_row] <> []).
-      simpl. discriminate. }
-    assert (Hlen' : Datatypes.length
-        (lic_state (lic_lift_cfg lic_always_right_start)) = 0 + 2).
-    { rewrite lic_lift_cfg_state_length, always_right_state_length.
-      reflexivity. }
-    exact (lic_bounded_clock_at_least_steps_general 527 (0 + 2)
-      (lic_lift_rows always_right_rows)
-      (lic_head lic_always_right_start - Z.of_nat 128 - 2)
-      (lic_lift_cfg lic_always_right_start) Hwf' Hne' Hlen'). }
+  { assert (Hleb : (527 <=? lic_bounded_clock
+        (lic_lift_rows always_right_rows) 128
+        (lic_head lic_always_right_start - Z.of_nat 128 - 2)
+        (lic_lift_cfg lic_always_right_start))%nat = true).
+    { vm_compute. reflexivity. }
+    apply Nat.leb_le. exact Hleb. }
   exact (lic_x64_clock_window_intro always_right_rows
     lic_always_right_start 512 128 527 ltac:(lia)
     always_right_x64_mlt ltac:(lia) always_right_x64_tape_bound Hclk
