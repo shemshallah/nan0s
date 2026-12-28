@@ -2365,6 +2365,9 @@ frame; the canonical VM/address halting form is already unconditional.
   `exists T, tape_lo + 2*T + 2 <= 2^32 /\ lic_source_bounded_halting ...`
   and yields the unconditional source/byte-level equivalence under
   that budget.
+  `MinskyNaN16LiteralX64ClockBoundedReflection.v` strengthens
+  reflection by keeping the source horn bound: a clock-window witness
+  with parameter `Kw` yields a source halt at some step `k <= Kw`.
   `MinskyNaN16LiteralX64CounterNecessity.v` records why the remaining
   counter bound is unavoidable for the current block semantics:
   `LPReadyN_lp_loop_initN_counter_lt32` and

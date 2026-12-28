@@ -136,6 +136,7 @@ COQ_X64_SOURCE_CLOCK_CONCRETE_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX64Sour
 COQ_X64_SOURCE_CLOCK_BASE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockBase.v"
 COQ_X64_SOURCE_BOUNDED = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBounded.v"
 COQ_X64_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX64CounterNecessity.v"
+COQ_X64_CLOCK_BOUNDED_REFLECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockBoundedReflection.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3644,6 +3645,16 @@ def main() -> int:
                 "Theorem LPReadyN_x64_embedded_loop_init_Sm_iff",
             )
         ),
+    )
+    try:
+        x64_clock_bounded_reflection_text = COQ_X64_CLOCK_BOUNDED_REFLECTION.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 bounded-reflection file present", False, str(exc))
+        x64_clock_bounded_reflection_text = ""
+    checker.check(
+        "Coq x64 bounded-reflection declarations",
+        "Theorem X64ClockReferenceHaltedRunN_to_source_halt_bounded"
+        in x64_clock_bounded_reflection_text,
     )
     try:
         x86_relocprogdemo_text = COQ_X86_RELOCPROGDEMO.read_text()
