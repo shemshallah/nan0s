@@ -1844,6 +1844,8 @@
 .equ W_ENUM_OLD     0xF093B  ; 1 when enum tag pre-existed this declaration
 .equ W_ENUM_HASUNDER 0xF093C ; 1 when explicit ': type' was parsed
 .equ W_ENUM_SAVEACC 0xF093D  ; saved W_ACCESS across p_enum_spec
+.equ W_ALIAS_ETAG  0xF093E  ; enum tag symbol index+1 for current simple type
+.equ W_ALIAS_FSAVE 0xF093F  ; saved W_ALIAS_ETAG across function-type params
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -9428,11 +9430,26 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; enum_member_lookup: r1=enum tag symbol index; current token is member name
-; -> r1=SK_ENUM symbol belonging to that tag (SY_OFF=tag+1), or -1.
+; enum_tag_resolve: r1=enum tag or enum-alias symbol index -> follow SY_OFF
+; backlinks (alias stores tag index+1 in SY_OFF) to the actual enum tag.
+enum_tag_resolve:
+SHL r4,r1,4
+LA r5,#NCC_SYMB
+ADD r4,r4,r5
+LD r5,r4,#SY_OFF
+CMP r5,r0
+JMP[EQ] @etr_d
+SUB r1,r5,r13
+JMP @enum_tag_resolve
+etr_d:
+RET
+
+; enum_member_lookup: r1=enum tag or enum-alias symbol index; current token is
+; member name -> r1=SK_ENUM symbol belonging to that tag (SY_OFF=tag+1), or -1.
 enum_member_lookup:
 ST r15,r14,0
 ADD r14,r14,r13
+CALL @enum_tag_resolve
 ADD r1,r1,r13
 ST r1,r14,0
 ADD r14,r14,r13
@@ -10102,6 +10119,9 @@ LA r4,0x00400000
 BOOL.14 r2,r2,r4
 upa_used_nomark:
 ST r2,r1,#SY_USED
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @alias_mark_enum
 MOVI r1,#P_SEMI
 MOVI r2,24
 CALL @p_expect_p
@@ -10116,11 +10136,92 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; etag_record_sym: r1=symbol index; if it is an SK_TYPE/SK_MEMBER enum tag
+; or enum alias marked SY_USED_CENUM, record index+1 in W_ALIAS_ETAG.
+; Preserves r1.
+etag_record_sym:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @sym_entry
+LD r2,r1,#SY_KIND
+MOVI r3,#SK_TYPE
+CMP r2,r3
+JMP[EQ] @ers_kind_ok
+MOVI r3,#SK_MEMBER
+CMP r2,r3
+JMP[NE] @ers_done
+ers_kind_ok:
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @ers_done
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r0,#W_ALIAS_ETAG
+ers_done:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; alias_mark_enum: r1=new alias symbol index; when W_ALIAS_ETAG references an
+; enum tag/alias with the same underlying type id and the alias is non-const,
+; set SY_OFF=tag backlink (index+1) and mark SY_USED_CENUM.
+alias_mark_enum:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: alias idx -3, source idx -2, source type -1
+LD r2,r0,#W_ALIAS_ETAG
+CMP r2,r0
+JMP[EQ] @ame_done
+SUB r2,r2,r13
+ADDI r3,r14,-2
+ST r2,r3,0
+ADD r1,r2,r0
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ADDI r3,r14,-1
+ST r2,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ADDI r3,r14,-1
+LD r3,r3,0
+CMP r2,r3
+JMP[NE] @ame_done
+LD r3,r0,#W_ALIAS_ETAG
+ST r3,r1,#SY_OFF
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+ame_done:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_typespec: parse declaration specifiers -> r1 = type id, W_SCLASS set
 p_typespec:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r0,r0,#W_SCLASS
+ST r0,r0,#W_ALIAS_ETAG
 ST r0,r0,#W_TSIGN
 ST r0,r0,#W_TSHORT
 ST r0,r0,#W_TLONG
@@ -10422,6 +10523,8 @@ JMP[NE] @pts_choose
 CALL @pts_qual_alias_try
 CMP r1,r0
 JMP[EQ] @pts_ident_unqual
+LD r1,r0,#W_CTQ_SYM
+CALL @etag_record_sym
 LD r1,r0,#W_TY_ID
 JMP @pts_ret
 pts_ident_unqual:
@@ -10471,6 +10574,7 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pts_choose
 pts_found_sym:
+CALL @etag_record_sym
 CALL @sym_entry
 LD r2,r1,#SY_USED
 LA r3,0x80000000
@@ -10856,6 +10960,8 @@ CMP r3,r4
 JMP[EQ] @pesq_def
 pesq_ref:
 LD r1,r0,#W_CTQ_SYM
+ADD r2,r1,r13
+ST r2,r0,#W_ENUM_TAG
 CALL @sym_entry
 LD r2,r1,#SY_TYPE
 ST r2,r0,#W_ENUM_RET
@@ -11215,6 +11321,8 @@ CALL @p_expect_p
 pes_done:
 LD r1,r0,#W_ENUM_SAVEACC
 ST r1,r0,#W_ACCESS
+LD r1,r0,#W_ENUM_TAG
+ST r1,r0,#W_ALIAS_ETAG
 ST r0,r0,#W_ENUM_TAG
 ST r0,r0,#W_ENUM_SCOPED
 LD r1,r0,#W_ENUM_RET
@@ -12137,6 +12245,9 @@ LD r1,r3,0
 CALL @sym_entry
 LD r2,r0,#W_TMP
 ST r2,r1,#SY_SIZE
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @alias_mark_enum
 SUB r14,r14,r13
 MOVI r1,#P_COMMA
 CALL @p_take_p
@@ -40639,6 +40750,9 @@ RET
 p_array_suffix:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r2,r0,#W_ALIAS_ETAG
+ST r2,r14,0
+ADD r14,r14,r13
 ST r1,r0,#W_TY_TMP
 ST r0,r0,#W_ARRND
 pasu_l:
@@ -40692,6 +40806,9 @@ ST r3,r0,#W_ARRND
 JMP @pasu_wl
 pasu_done:
 LD r1,r0,#W_TY_TMP
+SUB r14,r14,r13
+LD r2,r14,0
+ST r2,r0,#W_ALIAS_ETAG
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -42288,6 +42405,8 @@ RET
 p_func_type_from_params:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r2,r0,#W_ALIAS_ETAG
+ST r2,r0,#W_ALIAS_FSAVE
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @p_funcptr_param_list
@@ -42322,6 +42441,8 @@ ST r1,r3,0
 pftfp_novar:
 ADDI r3,r14,-1
 LD r1,r3,0
+LD r2,r0,#W_ALIAS_FSAVE
+ST r2,r0,#W_ALIAS_ETAG
 SUB r14,r14,r13
 SUB r14,r14,r13
 SUB r14,r14,r13
@@ -45193,6 +45314,9 @@ ST r2,r1,#SY_TYPE
 LD r2,r0,#W_TY_TMP
 ST r2,r1,#SY_SIZE
 ST r0,r1,#SY_CLS
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @alias_mark_enum
 JMP @pd_afterinit
 
 ; ---- break / continue ----------------------------------------------
@@ -47297,6 +47421,9 @@ ST r2,r1,#SY_TYPE
 LD r2,r0,#W_TY_TMP
 ST r2,r1,#SY_SIZE
 ST r0,r1,#SY_CLS
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @alias_mark_enum
 ADDI r14,r14,-1
 MOVI r1,#P_COMMA
 CALL @p_take_p

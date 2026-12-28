@@ -3667,10 +3667,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       enums, !C001F missing/wrong constant-expression members, !C0017
       anonymous scoped enum and !C005B ambiguous inherited scoped enums;
       limits: distinct enum type identity/implicit conversion checks remain
-      modeled int, qualification through typedef/using alias not propagated;
-      fixed enum underlying types landed in the next enum-underlying item and
-      out-of-line nested enum definitions in the out-of-line enum item; gated
-      by `ncc_cpp_enumqual_gate` (native x86-64 positive + 12 negatives).
+      modeled int; fixed enum underlying types, out-of-line nested enum
+      definitions and typedef/using alias qualification landed in later items;
+      gated by `ncc_cpp_enumqual_gate` (native x86-64 positive + 12 negatives).
 - [x] C++ fixed enum underlying types and `: type` declarations: p_enum_spec
       parses optional `: type` after enum tags/anonymous enums via p_typespec,
       accepts integral kinds TY_INT/TY_LL/TY_BOOL else !C0017, stores
@@ -3694,10 +3693,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       forward/redefinition/local/class-member redeclarations with explicit or
       implicit default underlying; limits: distinct enum type identity/
       implicit conversions still modeled via underlying integer type and int
-      enumerators, enumerator range checks not enforced, qualification through
-      typedef/using aliases unsupported; out-of-line nested enum definitions
-      landed in the next item; gated by `ncc_cpp_enumunder_gate` (native
-      x86-64 positive + 12 negatives).
+      enumerators, enumerator range checks not enforced; out-of-line nested
+      enum definitions and typedef/using alias qualification landed in later
+      items; gated by `ncc_cpp_enumunder_gate` (native x86-64 positive + 12
+      negatives).
 - [x] C++ out-of-line nested enum definitions: p_enum_spec routes scoped
       enum class/struct through pes_chk_qualified; qualified enum names
       resolve via pts_qual_alias_try and distinguish reference vs out-of-line
@@ -3719,9 +3718,37 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       omitted repeated underlying/invalid out-of-line underlying types and
       !C0058 private enum types/constants outside; limits: distinct enum type
       identity/implicit conversions modeled as underlying integer/int
-      enumerators, range checks and typedef/using enum qualification
-      unsupported; new scratch W_ENUM_SAVEACC at 0xF093D; gated by
-      `ncc_cpp_outenum_gate` (native x86-64 positive + 12 negatives).
+      enumerators, range checks not enforced; typedef/using enum qualification
+      landed in the next enum-alias item; new scratch W_ENUM_SAVEACC at
+      0xF093D; gated by `ncc_cpp_outenum_gate` (native x86-64 positive + 12
+      negatives).
+- [x] C++ enum-name qualification through typedef/using aliases: p_typespec
+      resets W_ALIAS_ETAG and etag_record_sym records SK_TYPE/SK_MEMBER enum
+      tag/alias symbols (CENUM marker) for unqualified/qualified type names;
+      p_enum_spec publishes its resolved tag into W_ALIAS_ETAG at pes_done
+      including qualified references; alias_mark_enum called by
+      p_using_alias_parse, pss_typedef_one, pd_typedef and pde_typedef checks
+      alias SY_TYPE equals recorded source SY_TYPE (simple enum type incl
+      const, excluding pointer/array/function/ref types), stores source tag
+      index+1 in alias SY_OFF and ORs SY_USED_CENUM (0x00200000);
+      p_array_suffix and p_func_type_from_params save/restore W_ALIAS_ETAG
+      (stack / W_ALIAS_FSAVE) for nested declarators and comma typedefs;
+      enum_tag_resolve follows SY_OFF alias chains and enum_member_lookup
+      resolves alias qualifiers through pp_qualified/p_cenum_qualified_const
+      in runtime and constant expressions; new scratch W_ALIAS_ETAG/
+      W_ALIAS_FSAVE at 0xF093E/0xF093F; positive covers global/class/local
+      typedef and using aliases for unscoped/scoped enums, alias chains,
+      mixed comma typedefs with pointer aliases, const aliases, underlying
+      sizes, array bounds/switch cases, alias variables/parameters and alias
+      to out-of-line nested enum definitions, host clang++/g++ parity and
+      native x86-64; 12 negatives cover !C0048/!C001F missing/wrong alias
+      members expression/constant, pointer/array/function aliases as enum
+      qualifiers, !C0006 unqualified scoped leak through alias, const-alias
+      missing members and class-scoped alias wrong/missing/leak cases; limits:
+      distinct enum type identity/implicit conversions modeled underlying
+      integer/int enumerators, range checks not enforced, only simple enum
+      type aliases qualify; gated by `ncc_cpp_enumalias_gate` (native x86-64
+      positive + 12 negatives).
 - [x] C++ temporary destructor cleanup: conversion-constructor and
       functional-cast temporaries with a user destructor are registered in
       `NCC_TEMPS` (extended scratch globals placed inside the low-scratch

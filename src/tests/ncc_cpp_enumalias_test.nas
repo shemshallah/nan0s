@@ -1,0 +1,11 @@
+.org 0
+JMP @main
+.include "../lib/ncc.nas"
+main:
+MOVI r13,1
+LA r1,@c_src
+CALL @ncc_compile
+CALL @ncc_run
+HALT
+c_src:
+.str "extern \"C\" int printf(const char*,...);\n\nenum GlobalU : unsigned short { GU_A = 2, GU_B = 400 };\nusing GlobalUA = GlobalU;\ntypedef GlobalUA GlobalUB;\nusing GlobalUC = GlobalUB;\ntypedef GlobalU GU_X, *GU_Ptr, GU_Y;\nenum class GlobalS : short { GS_A = -3, GS_B = 7 };\nusing GlobalSA = GlobalS;\ntypedef GlobalSA GlobalSB;\nusing ConstU = const GlobalU;\nusing ConstS = const GlobalS;\nint ga[GlobalUB::GU_B];\n\nstruct Outer {\n  enum E { OE_A = 3, OE_B = 8 };\n  using EA = E;\n  typedef EA EB;\n  enum class S : unsigned char { OS_A = 5, OS_B = 200 };\n  typedef S SA;\n  using SB = SA;\n  enum class Forward : short;\n  using ForwardAlias = Forward;\n};\nenum class Outer::Forward : short { OF_A = -4, OF_B = 9 };\n\nint pick(GlobalSB s) {\n  switch (s) {\n    case GlobalSA::GS_A: return 1;\n    case GlobalSB::GS_B: return 2;\n  }\n  return 0;\n}\n\nint main() {\n  GlobalUB u = GlobalUB::GU_B;\n  GlobalSA s = GlobalSA::GS_A;\n  GlobalUC uc = GlobalUC::GU_B;\n  int cu = ConstU::GU_B;\n  ConstS cs = ConstS::GS_B;\n  printf(\"a %d %d %d %d %d %d %d\\n\", GU_X::GU_A, GU_Y::GU_B, (int)u, (int)s, (int)uc, cu, (int)cs);\n  printf(\"b %d %d %d %d %d %d\\n\", (int)sizeof(GlobalU), (int)sizeof(GlobalUA), (int)sizeof(GlobalSA), (int)sizeof(GlobalSB), (int)sizeof(ga), GU_X::GU_B);\n  Outer::EA oe = Outer::EB::OE_B;\n  Outer::SB os = Outer::SB::OS_B;\n  Outer::ForwardAlias of = Outer::ForwardAlias::OF_B;\n  printf(\"c %d %d %d %d %d %d %d\\n\", (int)oe, (int)os, (int)of, Outer::EA::OE_A, Outer::EB::OE_B, Outer::SA::OS_A, (int)Outer::SB::OS_B);\n  printf(\"d %d %d %d %d\\n\", Outer::ForwardAlias::OF_A, (int)sizeof(Outer::SA), (int)sizeof(Outer::ForwardAlias), (int)Outer::S::OS_A);\n  printf(\"e %d %d %d\\n\", pick(GlobalS::GS_A), pick(GlobalSB::GS_B), (int)ConstS::GS_A);\n  {\n    enum LocalE : unsigned char { LE_A = 4, LE_B = 240 };\n    using LocalEA = LocalE;\n    typedef LocalEA LocalEB;\n    enum class LocalS : short { LS_A = -7, LS_B = 11 };\n    typedef LocalS LocalSA;\n    LocalEB lv = LocalEB::LE_B;\n    LocalSA ls = LocalSA::LS_B;\n    printf(\"f %d %d %d %d %d\\n\", (int)lv, (int)ls, LocalEA::LE_A, (int)LocalSA::LS_A, (int)sizeof(LocalEB));\n  }\n  return 0;\n}\n"

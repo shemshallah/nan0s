@@ -2508,12 +2508,12 @@ order for the rest of the P1 C++17 track.
   expressions, `!C0017` anonymous scoped enums and `!C005B` ambiguous
   inherited scoped enums.  Limits: distinct enum type identity and implicit
   conversion checks remain modeled as `int` (scoped enum values still carry
-  `T_INT`), and enum-name qualification through a `typedef`/`using` alias is
-  not propagated; fixed enum underlying types and `: type` declarations
-  landed in the next enum-underlying slice and out-of-line nested enum
-  definitions in the out-of-line enum slice.  New scratch `W_ENUM_TAG`/
-  `W_ENUM_SCOPED` live in the kdata window at `0xF0937`/`0xF0938` and tag
-  marker `SY_USED_ESCP` is `0x00100000`.
+  `T_INT`); fixed enum underlying types and `: type` declarations landed in
+  the next enum-underlying slice, out-of-line nested enum definitions in the
+  out-of-line enum slice, and enum-name qualification through typedef/using
+  aliases in the enum-alias slice.  New scratch `W_ENUM_TAG`/`W_ENUM_SCOPED`
+  live in the kdata window at `0xF0937`/`0xF0938` and tag marker
+  `SY_USED_ESCP` is `0x00100000`.
 
 - **Fixed enum underlying types and `: type` declarations**
   (`tools/ncc_cpp_enumunder_gate.sh`): `p_enum_spec` parses an optional
@@ -2542,11 +2542,11 @@ order for the rest of the P1 C++17 track.
   with explicit or implicit default underlying type.  Limits: distinct enum
   type identity and implicit conversion rules remain modeled via the
   underlying integer type/enumerator `int` values (no separate enum type
-  checker), enumerator value range diagnostics are not enforced, and
-  enum-name qualification through typedef/using aliases remains unsupported;
-  out-of-line nested enum definitions landed in the next slice.  New scratch
-  `W_ENUM_RET`/`W_ENUM_UNDER`/`W_ENUM_OLD`/`W_ENUM_HASUNDER` live in the
-  kdata window at `0xF0939`..`0xF093C`.
+  checker), enumerator value range diagnostics are not enforced;
+  out-of-line nested enum definitions landed in the next slice and enum-name
+  qualification through typedef/using aliases in the enum-alias slice.  New
+  scratch `W_ENUM_RET`/`W_ENUM_UNDER`/`W_ENUM_OLD`/`W_ENUM_HASUNDER` live in
+  the kdata window at `0xF0939`..`0xF093C`.
 
 - **Out-of-line nested enum definitions**
   (`tools/ncc_cpp_outenum_gate.sh`): `p_enum_spec` routes the scoped
@@ -2577,9 +2577,44 @@ order for the rest of the P1 C++17 track.
   underlying types, invalid out-of-line underlying types, and `!C0058`
   private enum types/constants accessed outside.  Limits: distinct enum
   type identity/implicit conversions remain modeled via the underlying
-  integer type and `int` enumerator values, enumerator range checks and
-  enum-name qualification through typedef/using aliases remain unsupported;
-  new scratch `W_ENUM_SAVEACC` lives in the kdata window at `0xF093D`.
+  integer type and `int` enumerator values and enumerator range checks remain
+  unenforced; enum-name qualification through typedef/using aliases landed in
+  the next enum-alias slice.  New scratch `W_ENUM_SAVEACC` lives in the
+  kdata window at `0xF093D`.
+
+- **Enum-name qualification through typedef/using aliases**
+  (`tools/ncc_cpp_enumalias_gate.sh`): `p_typespec` resets `W_ALIAS_ETAG` and
+  records resolved enum tag/alias symbols via `etag_record_sym` (both
+  unqualified found symbols and qualified `pts_qual_alias_try` results);
+  `p_enum_spec` publishes its resolved enum tag symbol into `W_ALIAS_ETAG` at
+  `pes_done`, including qualified enum references.  `alias_mark_enum` is
+  called after `p_using_alias_parse`, `pss_typedef_one`, `pd_typedef` and
+  `pde_typedef`: when the new alias `SY_TYPE` equals the recorded enum
+  source's `SY_TYPE` (simple enum type, including const-qualified aliases;
+  pointer/array/function/reference types differ), it stores the source tag
+  index+1 in the alias `SY_OFF` and ORs `SY_USED_CENUM` (`0x00200000`) into
+  the alias `SY_USED`.  `p_array_suffix` and `p_func_type_from_params` save
+  and restore `W_ALIAS_ETAG` (via the `W_ALIAS_FSAVE` scratch and stack) so
+  nested declarator parsing and comma typedef declarations preserve the base
+  enum origin.  `enum_tag_resolve` follows `SY_OFF` alias chains to the
+  actual tag, and `enum_member_lookup` uses it so `pp_qualified` and
+  `p_cenum_qualified_const` resolve `Alias::Member` and
+  `Class::Alias::Member` in runtime and constant expressions for unscoped and
+  scoped enums, typedef/using aliases, alias chains, class/local/global
+  aliases and const aliases.  Positive coverage includes all those alias
+  forms, mixed comma typedefs with pointer aliases, alias chains, underlying
+  sizes, array bounds, switch cases, alias variables/parameters, alias to an
+  out-of-line nested enum definition, clang++/g++ parity and native x86-64.
+  Negatives cover `!C0048`/`!C001F` missing and wrong-enum alias members in
+  expression/constant contexts, pointer/array/function aliases used as enum
+  qualifiers, `!C0006` unqualified scoped enumerator leaks through aliases,
+  const-alias missing members and class-scoped alias wrong/missing/leaked
+  member cases.  Limits: distinct enum type identity/implicit conversions
+  remain modeled via the underlying integer type and `int` enumerators,
+  enumerator range checks are not enforced, and enum-name qualification
+  requires a simple enum type alias (pointer/reference/array/function aliases
+  are not enum qualifiers); new scratch `W_ALIAS_ETAG`/`W_ALIAS_FSAVE` live
+  in the kdata window at `0xF093E`/`0xF093F`.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
