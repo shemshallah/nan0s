@@ -319,6 +319,7 @@
 .equ SK_LABEL   6
 .equ SK_TYPE    7
 .equ SK_MEMBER  8
+.equ SK_USING   9
 
 ; ------------------------------------------------------------------ type kinds
 .equ TY_VOID    0
@@ -1853,6 +1854,15 @@
 .equ W_FT_RQ       0xF0944  ; non-pointer function type ref qualifier (0/1/2)
 .equ W_PTR_BASE    0xF0945  ; p_ptr_suffix base type (survives symbol lookups)
 .equ W_MP_OBJRVAL  0xF0946  ; member-pointer operator receiver rvalue flag
+.equ W_MS_SYM     0xF0947  ; member search matched member symbol index
+.equ W_USE_OWNER  0xF0948  ; class-scope using declaration owner class type
+.equ W_USE_BASE   0xF0949  ; class-scope using declaration named base type
+.equ W_USE_OLDTHIS 0xF094A ; saved W_CURTHIS during using resolution
+.equ W_USE_TGT    0xF094B  ; using target symbol/temporary
+.equ W_USE_NEW    0xF094C  ; newly created using alias/record symbol
+.equ W_MFT_USE    0xF094D  ; mf_find_addr active using method symbol index
+.equ W_MFT_UACC   0xF094E  ; mf_find_addr active using method access level
+.equ W_MFT_UCLS   0xF094F  ; mf_find_addr active using owner class type
 .equ NCC_DEFER1     2250000  ; nested class deferred-method buffers (depth 1+)
 .equ NCC_DEFERSTRIDE 5120    ; 32 deferred entries x 160 words
 .equ NCC_DEFSAVE    2300000  ; saved parent defer base/count per active class body
@@ -4597,6 +4607,7 @@ ST r0,r0,#W_MFT_MODE
 ST r0,r0,#W_MFT_FTYPE
 ST r0,r0,#W_MFT_STATIC
 ST r0,r0,#W_MFT_BSTAT
+ST r0,r0,#W_MFT_USE
 CMP r2,r0
 JMP[EQ] @mfa_scan_start
 LD r1,r0,#W_MFT_EXP
@@ -4736,6 +4747,15 @@ mfa_after_scan:
 LD r1,r0,#W_MFT_BEST
 CMPS r1,r0
 JMP[LT] @mfa_try_base
+LD r1,r0,#W_MFT_USE
+CMP r1,r0
+JMP[EQ] @mfa_acc_normal
+LD r3,r0,#W_MFT_UACC
+LD r1,r0,#W_MFT_ORIG
+LD r2,r0,#W_MFT_UCLS
+CALL @access_check_level
+JMP @mfa_acc_ok
+mfa_acc_normal:
 LD r1,r0,#W_MFT_BEST
 CALL @sym_entry
 LD r3,r1,#SY_CLS
@@ -4781,6 +4801,32 @@ CALL @ty_kind
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[NE] @mfa_fail
+; using-declared method in this class redirects symbol scan to target class
+LD r1,r0,#W_MFT_SCAN
+CALL @using_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @mfa_try_base_norm
+ST r1,r0,#W_MFT_USE
+CALL @sym_entry
+LD r2,r1,#SY_RQ
+MOVI r3,1
+CMP r2,r3
+JMP[NE] @mfa_try_base_norm
+LD r2,r0,#W_MFT_SCAN
+ST r2,r0,#W_MFT_UCLS
+LD r2,r1,#SY_CLS
+ST r2,r0,#W_MFT_UACC
+LD r1,r1,#SY_TYPE
+LD r2,r0,#W_MFT_UCLS
+CMP r1,r2
+JMP[EQ] @mfa_fail
+ST r1,r0,#W_MFT_SCAN
+JMP @mfa_scan_start
+mfa_try_base_norm:
+ST r0,r0,#W_MFT_USE
 LD r1,r0,#W_MFT_SCAN
 CALL @ty_base
 CMP r1,r0
@@ -10329,6 +10375,308 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; pss_using_decl: class-scope using-declaration `using Base::member;`.
+; Current token is IDENT "using".  Introduces an accessible base data member,
+; member function or type alias/enum tag into the current class using the
+; access label of the using-declaration.  Data members/methods get SK_USING
+; records; nested types are materialized as class-owned SK_MEMBER aliases.
+pss_using_decl:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_STRUCTID
+ST r1,r0,#W_USE_OWNER
+LD r1,r0,#W_CURTHIS
+ST r1,r0,#W_USE_OLDTHIS
+LD r1,r0,#W_USE_OWNER
+ST r1,r0,#W_CURTHIS
+CALL @p_adv
+; resolve first base/type path component
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[EQ] @pud_base_id
+MOVI r1,23
+CALL @p_err
+pud_base_id:
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pud_base_sym
+MOVI r1,72
+CALL @p_err
+JMP @pud_restore
+pud_base_sym:
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_USE_BASE
+pud_path_loop:
+CALL @p_adv
+MOVI r1,#P_COLONCOLON
+MOVI r2,24
+CALL @p_expect_p
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[EQ] @pud_path_ident
+MOVI r1,23
+CALL @p_err
+pud_path_ident:
+; another '::' after this identifier means an intermediate nested class/type
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pud_path_member
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pud_path_member
+LD r1,r0,#W_USE_BASE
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pud_path_nested
+MOVI r1,72
+CALL @p_err
+JMP @pud_restore
+pud_path_nested:
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_USE_BASE
+JMP @pud_path_loop
+pud_path_member:
+; named class must be a distinct base class of the current class
+LD r1,r0,#W_USE_BASE
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pud_base_kind_ok
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @pud_base_bad
+pud_base_kind_ok:
+LD r1,r0,#W_USE_OWNER
+LD r2,r0,#W_USE_BASE
+CMP r1,r2
+JMP[EQ] @pud_base_bad
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @pud_base_ok
+pud_base_bad:
+MOVI r1,72
+CALL @p_err
+JMP @pud_restore
+pud_base_ok:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[EQ] @pud_member_id
+MOVI r1,23
+CALL @p_err
+pud_member_id:
+; nested type/typedef/using alias/enum tag in the named base
+LD r1,r0,#W_USE_BASE
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pud_try_field
+ST r1,r0,#W_USE_TGT
+MOVI r1,#SK_MEMBER
+CALL @sym_new_cur
+ST r1,r0,#W_USE_NEW
+LD r1,r0,#W_USE_NEW
+SHL r1,r1,4
+LA r2,#NCC_SYMB
+ADD r4,r1,r2
+LD r1,r0,#W_USE_TGT
+SHL r1,r1,4
+ADD r5,r1,r2
+LD r2,r5,#SY_TYPE
+ST r2,r4,#SY_TYPE
+LD r2,r5,#SY_SIZE
+ST r2,r4,#SY_SIZE
+LD r2,r5,#SY_OFF
+ST r2,r4,#SY_OFF
+LD r2,r5,#SY_USED
+ST r2,r4,#SY_USED
+; enum tags/aliases resolve enumerators through a SY_OFF tag backlink; chain
+; the copied alias to the target symbol so D::E resolves the original tag
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pud_type_noenum
+LD r2,r0,#W_USE_TGT
+ADD r2,r2,r13
+ST r2,r4,#SY_OFF
+pud_type_noenum:
+LD r2,r0,#W_USE_OWNER
+ST r2,r4,#SY_NP
+LD r2,r0,#W_ACCESS
+ST r2,r4,#SY_CLS
+JMP @pud_finish
+pud_try_field:
+; class-scoped unscoped enumerator in the named base
+LD r1,r0,#W_USE_BASE
+CALL @class_enum_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pud_try_field_norm
+ST r1,r0,#W_USE_TGT
+MOVI r1,#SK_ENUM
+CALL @sym_new_cur
+ST r1,r0,#W_USE_NEW
+LD r1,r0,#W_USE_NEW
+SHL r1,r1,4
+LA r2,#NCC_SYMB
+ADD r4,r1,r2
+LD r1,r0,#W_USE_TGT
+SHL r1,r1,4
+ADD r5,r1,r2
+LD r2,r5,#SY_AUX
+ST r2,r4,#SY_AUX
+LD r2,r5,#SY_TYPE
+ST r2,r4,#SY_TYPE
+LD r2,r5,#SY_SIZE
+ST r2,r4,#SY_SIZE
+LD r2,r5,#SY_OFF
+ST r2,r4,#SY_OFF
+LD r2,r5,#SY_USED
+ST r2,r4,#SY_USED
+LD r2,r0,#W_USE_OWNER
+ST r2,r4,#SY_NP
+LD r2,r0,#W_ACCESS
+ST r2,r4,#SY_CLS
+JMP @pud_finish
+pud_try_field_norm:
+ST r0,r0,#W_MS_COUNT
+ST r0,r0,#W_MS_OFF
+ST r0,r0,#W_MS_TY
+ST r0,r0,#W_MS_BITS
+ST r0,r0,#W_MS_MIDX
+ST r0,r0,#W_MS_MCONST
+ST r0,r0,#W_MS_SYM
+LD r1,r0,#W_USE_OWNER
+ST r1,r0,#W_MS_LOOKUP
+LD r1,r0,#W_USE_BASE
+MOVI r2,0
+CALL @member_search
+LD r1,r0,#W_MS_COUNT
+CMP r1,r0
+JMP[EQ] @pud_try_method
+MOVI r2,1
+CMP r1,r2
+JMP[LE] @pud_field_ok
+MOVI r1,91
+CALL @p_err
+JMP @pud_restore
+pud_field_ok:
+MOVI r1,#SK_USING
+CALL @sym_new_cur
+ST r1,r0,#W_USE_NEW
+LD r1,r0,#W_USE_NEW
+SHL r1,r1,4
+LA r2,#NCC_SYMB
+ADD r4,r1,r2
+LD r2,r0,#W_USE_OWNER
+ST r2,r4,#SY_NP
+LD r2,r0,#W_ACCESS
+ST r2,r4,#SY_CLS
+LD r2,r0,#W_MS_TY
+ST r2,r4,#SY_TYPE
+LD r2,r0,#W_MS_BITS
+ST r2,r4,#SY_OFF
+LD r2,r0,#W_MS_SYM
+ST r2,r4,#SY_ARG
+ST r0,r4,#SY_RQ
+LD r1,r0,#W_MS_MCONST
+CMP r1,r0
+JMP[EQ] @pud_field_nc
+LA r2,0x80000000
+ST r2,r4,#SY_USED
+JMP @pud_field_off
+pud_field_nc:
+ST r0,r4,#SY_USED
+pud_field_off:
+LD r1,r0,#W_MS_BITS
+LA r2,0x40000000
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[NE] @pud_field_static_off
+LD r1,r0,#W_USE_OWNER
+LD r2,r0,#W_USE_BASE
+CALL @class_base_offset
+CMPS r1,r0
+JMP[LT] @pud_field_static_off
+LD r2,r0,#W_MS_OFF
+ADD r2,r2,r1
+ST r2,r4,#SY_AUX
+JMP @pud_finish
+pud_field_static_off:
+LD r2,r0,#W_MS_OFF
+ST r2,r4,#SY_AUX
+JMP @pud_finish
+pud_try_method:
+ST r0,r0,#W_MTS_COUNT
+ST r0,r0,#W_MT_RCCONST
+ST r0,r0,#W_MT_RVCUR
+LD r1,r0,#W_USE_OWNER
+ST r1,r0,#W_MT_LOOKUP
+LD r1,r0,#W_USE_BASE
+CALL @mt_search
+LD r1,r0,#W_MTS_COUNT
+CMP r1,r0
+JMP[EQ] @pud_missing
+MOVI r2,1
+CMP r1,r2
+JMP[LE] @pud_method_ok
+MOVI r1,91
+CALL @p_err
+JMP @pud_restore
+pud_method_ok:
+MOVI r1,#SK_USING
+CALL @sym_new_cur
+ST r1,r0,#W_USE_NEW
+LD r1,r0,#W_USE_NEW
+SHL r1,r1,4
+LA r2,#NCC_SYMB
+ADD r4,r1,r2
+LD r2,r0,#W_USE_OWNER
+ST r2,r4,#SY_NP
+LD r2,r0,#W_ACCESS
+ST r2,r4,#SY_CLS
+LD r2,r0,#W_MT_SCAN
+ST r2,r4,#SY_TYPE
+MOVI r2,1
+ST r2,r4,#SY_RQ
+LD r2,r0,#W_MT_SYM
+ST r2,r4,#SY_ARG
+ST r0,r4,#SY_OFF
+ST r0,r4,#SY_USED
+JMP @pud_finish
+pud_missing:
+MOVI r1,72
+CALL @p_err
+pud_finish:
+CALL @p_adv
+MOVI r1,#P_SEMI
+MOVI r2,24
+CALL @p_expect_p
+pud_restore:
+LD r1,r0,#W_USE_OLDTHIS
+ST r1,r0,#W_CURTHIS
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_typespec: parse declaration specifiers -> r1 = type id, W_SCLASS set
 p_typespec:
 ST r15,r14,0
@@ -12210,6 +12558,17 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pss_not_friend
+LA r2,@ncc_s_using
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pss_friend_chk
+CALL @pss_using_decl
+JMP @pss_mem_l
+pss_friend_chk:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pss_not_friend
 LA r2,@ncc_s_friend
 CALL @tok_is_str
 CMP r1,r0
@@ -12444,7 +12803,7 @@ CMP r1,r2
 JMP[EQ] @pss_mem_not_static
 pss_static_go:
 MOVI r1,#SK_MEMBER
-CALL @sym_get_cur
+CALL @sym_new_cur
 ST r1,r14,0
 ADD r14,r14,r13
 ADDI r3,r14,-1
@@ -12558,7 +12917,7 @@ MOVI r1,23
 CALL @p_err
 pssfp_nm:
 MOVI r1,#SK_MEMBER
-CALL @sym_get_cur
+CALL @sym_new_cur
 ST r1,r14,0
 ADD r14,r14,r13
 ADDI r3,r14,-1
@@ -12729,7 +13088,7 @@ CALL @p_err
 pss_mem_name:
 ST r0,r0,#W_DI_DEFMARK
 MOVI r1,#SK_MEMBER
-CALL @sym_get_cur
+CALL @sym_new_cur
 ST r1,r14,0
 ADD r14,r14,r13
 ADDI r3,r14,-1
@@ -13259,6 +13618,201 @@ mr_d:
 RET
 
 
+
+; using_find_direct: r1=class type -> newest SK_USING symbol owned by class
+; matching current token name, or -1.
+using_find_direct:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_SYMUSED
+SUB r1,r1,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ufd_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+CMPS r1,r0
+JMP[LT] @ufd_none
+SHL r2,r1,4
+LA r4,#NCC_SYMB
+ADD r3,r2,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_USING
+CMP r4,r5
+JMP[NE] @ufd_next
+ADDI r2,r14,-2
+LD r4,r2,0
+LD r5,r3,#SY_NP
+CMP r5,r4
+JMP[NE] @ufd_next
+LD r5,r0,#W_TKA+2
+LD r4,r3,#SY_HASH
+CMP r4,r5
+JMP[NE] @ufd_next
+LD r5,r0,#W_TKA+3
+LD r4,r3,#SY_LEN
+CMP r4,r5
+JMP[NE] @ufd_next
+ADD r1,r3,r0
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+3
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @ufd_next
+ADDI r3,r14,-1
+LD r1,r3,0
+JMP @ufd_d
+ufd_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+SUB r1,r1,r13
+ST r1,r3,0
+JMP @ufd_l
+ufd_none:
+MOVI r1,0xFFFF
+SHL r1,r1,16
+ADDI r1,r1,-1
+ufd_d:
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; access_check_level: r1=lookup class L, r2=declaring class C, r3=member access
+; level (0 public,1 private,2 protected) -> reports !C0058 when the composed
+; base access denies access from W_CURTHIS.
+access_check_level:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+ADDI r3,r14,-1
+LD r3,r3,0
+CALL @effective_member_access
+ST r1,r0,#W_EA_PACK
+SHR r2,r1,24
+CMP r2,r0
+JMP[EQ] @acl_ok
+ST r2,r0,#W_EA_LVL
+LA r3,0xFFFFFF
+BOOL.8 r1,r1,r3
+ST r1,r0,#W_EA_OWN
+LD r2,r0,#W_CURTHIS
+LD r3,r0,#W_EA_OWN
+CMP r2,r3
+JMP[EQ] @acl_ok
+LD r1,r0,#W_EA_OWN
+CALL @friend_allowed
+CMP r1,r0
+JMP[NE] @acl_ok
+LD r1,r0,#W_EA_LVL
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @acl_bad
+LD r1,r0,#W_CURTHIS
+LD r2,r0,#W_EA_OWN
+CALL @class_derives_from
+CMP r1,r0
+JMP[NE] @acl_ok
+acl_bad:
+LD r2,r0,#W_CV_PROBE
+CMP r2,r0
+JMP[NE] @acl_ok
+LD r2,r0,#W_CTL_PROBE
+CMP r2,r0
+JMP[NE] @acl_ok
+MOVI r1,88
+CALL @p_err
+acl_ok:
+ADDI r14,r14,-3
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; using_member_in_class: r1=current scanned class type, r2=base offset of that
+; class from lookup object -> r1=1 when a using-declared data/static member
+; matches current token and was accumulated into W_MS_*; 0 otherwise.
+using_member_in_class:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @using_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @umic_no
+ADDI r3,r14,-1
+ST r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_RQ
+CMP r2,r0
+JMP[NE] @umic_no
+; access check using the using-declaration's stored access and owner class
+LD r3,r1,#SY_CLS
+LD r1,r0,#W_MS_LOOKUP
+ADDI r4,r14,-3
+LD r2,r4,0
+CALL @access_check_level
+LD r1,r0,#W_MS_COUNT
+CMP r1,r0
+JMP[NE] @umic_count
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_MS_TY
+LD r2,r1,#SY_OFF
+LA r3,0xDFFFFFFF
+BOOL.8 r2,r2,r3
+ST r2,r0,#W_MS_BITS
+LD r4,r1,#SY_AUX
+LD r2,r1,#SY_OFF
+LA r3,0x40000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @umic_off_ok
+ADDI r3,r14,-2
+LD r2,r3,0
+ADD r4,r4,r2
+umic_off_ok:
+ST r4,r0,#W_MS_OFF
+ST r0,r0,#W_MS_MIDX
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.8 r2,r2,r3
+ST r2,r0,#W_MS_MCONST
+umic_count:
+LD r1,r0,#W_MS_COUNT
+ADD r1,r1,r13
+ST r1,r0,#W_MS_COUNT
+MOVI r1,1
+JMP @umic_d
+umic_no:
+MOVI r1,0
+umic_d:
+ADDI r14,r14,-3
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; member_search: recursive direct/indirect member lookup over the base
 ; graph. r1=class type, r2=byte offset of this class subobject from the
 ; original lookup object. Accumulates matches into W_MS_* globals.
@@ -13275,8 +13829,11 @@ ST r0,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
-; slots: -6 r15, -5 class, -4 baseoff, -3 mem, -2 nmem, -1 index
-ADDI r3,r14,-5
+LD r1,r0,#W_MS_COUNT
+ST r1,r14,0
+ADD r14,r14,r13
+; slots: -7 r15, -6 class, -5 baseoff, -4 mem, -3 nmem, -2 index, -1 start count
+ADDI r3,r14,-6
 LD r1,r3,0
 CALL @ty_kind
 MOVI r2,#TY_STRUCT
@@ -13286,25 +13843,25 @@ MOVI r2,#TY_UNION
 CMP r1,r2
 JMP[NE] @ms_d
 ms_kind_ok:
-ADDI r3,r14,-5
+ADDI r3,r14,-6
 LD r1,r3,0
 CALL @ty_addr
 LD r2,r1,#TY_MEM
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 ST r2,r3,0
 LD r2,r1,#TY_NMEM
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 ST r2,r3,0
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 ST r0,r3,0
 ms_loop:
-ADDI r3,r14,-1
-LD r1,r3,0
 ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-3
 LD r2,r3,0
 CMP r1,r2
 JMP[GE] @ms_bases
-ADDI r3,r14,-3
+ADDI r3,r14,-4
 LD r6,r3,0
 SHL r2,r1,2
 ADD r6,r6,r2
@@ -13323,7 +13880,7 @@ JMP[EQ] @ms_named
 ; anonymous member: recurse with accumulated offset
 LD r1,r0,#W_MST_TY
 LD r2,r0,#W_MST_OFF
-ADDI r3,r14,-4
+ADDI r3,r14,-5
 LD r4,r3,0
 ADD r2,r2,r4
 CALL @member_search
@@ -13349,7 +13906,7 @@ LD r1,r0,#W_MST_SYM
 CALL @sym_entry
 LD r3,r1,#SY_CLS
 LD r1,r0,#W_MS_LOOKUP
-ADDI r2,r14,-5
+ADDI r2,r14,-6
 LD r2,r2,0
 CALL @effective_member_access
 ST r1,r0,#W_EA_PACK
@@ -13384,7 +13941,7 @@ ms_acc_ok:
 LD r1,r0,#W_MS_COUNT
 CMP r1,r0
 JMP[NE] @ms_count
-ADDI r3,r14,-4
+ADDI r3,r14,-5
 LD r1,r3,0
 LD r2,r0,#W_MST_OFF
 ADD r1,r1,r2
@@ -13395,10 +13952,11 @@ LD r1,r0,#W_MST_FLAGS
 LA r2,0xDFFFFFFF
 BOOL.8 r1,r1,r2
 ST r1,r0,#W_MS_BITS
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r1,r3,0
 ST r1,r0,#W_MS_MIDX
 LD r1,r0,#W_MST_SYM
+ST r1,r0,#W_MS_SYM
 CALL @sym_entry
 LD r2,r1,#SY_USED
 LA r3,0x80000000
@@ -13409,25 +13967,38 @@ LD r1,r0,#W_MS_COUNT
 ADD r1,r1,r13
 ST r1,r0,#W_MS_COUNT
 ms_next:
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r1,r3,0
 ADD r1,r1,r13
 ST r1,r3,0
 JMP @ms_loop
 ms_bases:
+; direct members hide base members; otherwise resolve a using-declared field
 ADDI r3,r14,-1
+LD r1,r3,0
+LD r2,r0,#W_MS_COUNT
+CMP r1,r2
+JMP[NE] @ms_d
+ADDI r3,r14,-6
+LD r1,r3,0
+ADDI r3,r14,-5
+LD r2,r3,0
+CALL @using_member_in_class
+CMP r1,r0
+JMP[NE] @ms_d
+ADDI r3,r14,-2
 ST r0,r3,0
 ms_base_l:
-ADDI r3,r14,-5
+ADDI r3,r14,-6
 LD r1,r3,0
 CALL @base_count
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r2,r3,0
 CMP r2,r1
 JMP[GE] @ms_d
-ADDI r3,r14,-5
+ADDI r3,r14,-6
 LD r1,r3,0
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r2,r3,0
 CALL @base_rec
 CMP r1,r0
@@ -13436,22 +14007,18 @@ ADD r6,r1,r0
 LD r1,r6,0
 ST r1,r0,#W_MST_TY
 LD r2,r6,2
-ADDI r3,r14,-4
+ADDI r3,r14,-5
 LD r3,r3,0
 ADD r2,r2,r3
 LD r1,r0,#W_MST_TY
 CALL @member_search
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r1,r3,0
 ADD r1,r1,r13
 ST r1,r3,0
 JMP @ms_base_l
 ms_d:
-SUB r14,r14,r13
-SUB r14,r14,r13
-SUB r14,r14,r13
-SUB r14,r14,r13
-SUB r14,r14,r13
+ADDI r14,r14,-6
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -51059,6 +51626,93 @@ ADD r1,r1,r13
 ST r1,r0,#W_MTS_COUNT
 JMP @mts_d
 mts_bases:
+; class-scope using declaration for a member function?
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @using_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @mts_no_using
+ST r1,r0,#W_USE_TGT
+CALL @sym_entry
+LD r2,r1,#SY_RQ
+MOVI r3,1
+CMP r2,r3
+JMP[NE] @mts_no_using
+; build target-class mangled name and resolve newest method symbol
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_USE_BASE
+LD r1,r0,#W_USE_BASE
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+#TK_LEN
+CALL @mangle_to_buf
+CALL @mtok_from_buf
+LD r1,r0,#W_MT_RCCONST
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @mts_use_cv
+MOVI r2,3
+CMP r1,r2
+JMP[EQ] @mts_use_cv
+MOVI r1,#SK_FUNC
+LA r2,#NCC_TSAVE
+CALL @sym_find_tok
+JMP @mts_use_found
+mts_use_cv:
+MOVI r1,#SK_FUNC
+LA r2,#NCC_TSAVE
+CALL @sym_find_tok_cv
+mts_use_found:
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @mts_use_have
+MOVI r1,72
+CALL @p_err
+mts_use_have:
+ST r1,r0,#W_MTS_SYM
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ST r2,r0,#W_MTS_RET
+LD r2,r1,#SY_USED
+LA r3,0x40000000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @mts_use_st1
+MOVI r3,0
+JMP @mts_use_stset
+mts_use_st1:
+MOVI r3,1
+mts_use_stset:
+ST r3,r0,#W_MTS_STATIC
+; access uses the using-declaration's owner class and access level
+LD r1,r0,#W_USE_TGT
+CALL @sym_entry
+LD r3,r1,#SY_CLS
+LD r1,r0,#W_MT_LOOKUP
+ADDI r4,r14,-2
+LD r2,r4,0
+CALL @access_check_level
+LD r1,r0,#W_MTS_COUNT
+CMP r1,r0
+JMP[NE] @mts_use_count
+LD r1,r0,#W_MTS_SYM
+ST r1,r0,#W_MT_SYM
+LD r1,r0,#W_MTS_RET
+ST r1,r0,#W_MT_RET
+LD r1,r0,#W_MTS_STATIC
+ST r1,r0,#W_MT_STATIC
+LD r1,r0,#W_USE_BASE
+ST r1,r0,#W_MT_SCAN
+mts_use_count:
+LD r1,r0,#W_MTS_COUNT
+ADD r1,r1,r13
+ST r1,r0,#W_MTS_COUNT
+JMP @mts_d
+mts_no_using:
 ADDI r3,r14,-1
 ST r0,r3,0
 mts_base_l:

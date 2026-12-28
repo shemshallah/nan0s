@@ -4010,6 +4010,38 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parameterized noexcept, function-type parameter decay by value and
       class-value ref-qualified function types remain unsupported; gated by
       `ncc_cpp_fntypequal_gate` (native x86-64 positive + 15 negatives).
+- [x] C++ class-scope using-declarations: pss_mem_l recognizes
+      `using Base::member;` (simple or qualified base paths); pss_using_decl
+      resolves base type in derived context and probes nested types
+      (class_type_lookup), unscoped enumerators (class_enum_lookup), data
+      members (member_search) and methods (mt_search), enforcing accessible
+      base members and applying using-declaration access; copies select
+      nested types into fresh SK_MEMBER aliases (enum tag SY_OFF backlink
+      chained) and enumerators into fresh SK_ENUM constants; new SK_USING
+      symbols (kind 9) store field target type/offset/flags/const or method
+      target declaring class; using_member_in_class resolves using fields in
+      member_search with using access and direct/using members hide base
+      members; mt_search redirects overload token to target class with
+      W_MT_SCAN this adjustment while preserving const/ref/virtual dispatch;
+      mf_find_addr redirects &Class::member address lookup; access_check_level
+      centralizes effective access checks; class field/static/fp-member
+      symbols use fresh sym_new_cur per declaration to avoid same-name
+      cross-class metadata collision; new scratch W_MS_SYM and
+      W_USE_OWNER..W_MFT_UCLS at 0xF0947..0xF094F; positive covers access
+      re-export/restriction, private-inheritance using, qualified/nested base
+      paths, typedef base aliases, multi-base disambiguation/non-primary
+      offsets, inherited using chains, static fields/methods,
+      overloaded/const/ref/virtual methods, member-pointer address, nested
+      classes/aliases/enum tags/enumerators, constant expressions, host
+      clang++/g++ parity and native x86-64; 16 negatives cover !C0058 private
+      targets and private/protected using-section/member-pointer access,
+      !C0048 missing/non-base/self/wrong-enum/const-receiver cases, !C005B
+      ambiguous target base member and !C000B const field mutation through
+      using; limits: constructor/destructor/operator using-declarations,
+      namespace/block-scope using-declarations/directives, alias templates,
+      same-name derived overload union and duplicate using records remain
+      unsupported; gated by `ncc_cpp_usingdecl_gate` (native x86-64 positive
+      + 16 negatives).
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

@@ -2658,6 +2658,58 @@ order for the rest of the P1 C++17 track.
   scratch `W_FP_RQ`..`W_MP_OBJRVAL` live in the kdata window at
   `0xF0940`..`0xF0946`.
 
+- **Class-scope using-declarations** (`tools/ncc_cpp_usingdecl_gate.sh`):
+  class member parsing recognizes `using Base::member;` (including qualified
+  base paths such as `Outer::Base::member` and typedef/alias base names) and
+  requires the named class to be a distinct base of the current class
+  (`!C0048` otherwise).  `pss_using_decl` resolves the named base in the
+  derived class context (`W_CURTHIS` temporarily the current class), probes
+  nested types/typedefs/using aliases/enum tags through `class_type_lookup`,
+  class-owned unscoped enumerators through `class_enum_lookup`, data/static
+  members through `member_search` and member functions through `mt_search`,
+  applying accessibility checks in the derived context and the using-
+  declaration's access label.  Selected nested types and aliases are copied
+  into fresh class-owned `SK_MEMBER` symbols (type/size/flags preserved;
+  enum tags chain their `SY_OFF` backlink to the target symbol so
+  `Derived::Enum::Member` resolves the original enumerators); selected
+  unscoped enumerators are copied as class-owned `SK_ENUM` constants with
+  the same value.  Data/static member selections create new `SK_USING`
+  symbols (kind 9, `SY_NP`=owner derived class, `SY_CLS`=using access) storing
+  the target type, member flags (static/bitfield/const) and absolute offset
+  (adding the derived-to-base subobject offset for non-static fields plus the
+  target const bit); `using_member_in_class` is consulted by `member_search`
+  with the using access level, and direct or using-declared members now hide
+  base-class members of the same name.  Method selections store the target
+  declaring class; `mt_search` redirects the mangled overload-lookup token to
+  the target class, applies using access, records `W_MT_SCAN` for the receiver
+  this-adjustment, and lets `sym_method_lookup_typed` choose among the target
+  overload set (including const/ref-qualified overloads and virtual dispatch
+  through the original method symbol); `mf_find_addr` redirects
+  `&Class::member` address lookups to the target method with using access.
+  New `access_check_level` centralizes effective-access checks with
+  `CV_PROBE`/`CTL_PROBE` probe bypasses.  Class field, static-field and
+  function-pointer member symbols are now allocated freshly with
+  `sym_new_cur`, so same-named members in different classes keep independent
+  access/const/type metadata.  Positive coverage includes protected/public
+  access re-export, private-inheritance re-export, private/protected using
+  sections, qualified/nested base paths, typedef base aliases, multiple-base
+  field and method disambiguation with non-primary offsets, inherited using
+  chains, static fields/methods, overloaded/const/ref-qualified/virtual
+  methods, member-pointer address through using, nested classes/typedefs/
+  using aliases/enum tags/enumerators, constant expressions, clang++/g++
+  parity and native x86-64.  Negatives cover `!C0058` private target
+  members/types/enumerators and private/protected using-section or member-
+  pointer access failures, `!C0048` missing/non-base/self targets, wrong
+  enum members and const-receiver method calls, `!C005B` ambiguous target
+  base members, and `!C000B` const field mutation through using.  Limits:
+  using-declarations of constructors/destructors/operators, namespace and
+  block-scope using-declarations/directives, alias templates, and combining a
+  using-declaration with same-name overloads declared directly in the derived
+  class remain unsupported; duplicate using records for one name in a class
+  resolve only the newest record.  New scratch `W_MS_SYM` and
+  `W_USE_OWNER`..`W_MFT_UCLS` live in the kdata window at
+  `0xF0947`..`0xF094F`.
+
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit
   one-argument conversion constructors with a constant user-conversion rank
