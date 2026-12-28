@@ -2291,6 +2291,11 @@ frame; the canonical VM/address halting form is already unconditional.
   derives the semantic bounded-clock condition by evaluation, and
   `always_right_x64_clock_reference_halted` instantiates the
   reference-augmented clock-window equivalence at `p = 0`.
+  `X64ClockReferenceHaltedRunN_of_reference` shows that every
+  reference certificate with the source invariants lifts into the
+  clock-window class, and `MinskyNaN16LiteralX64ClockFamily.v` exposes
+  checker-free clock-window wrappers for all parameterized families and
+  `p1f_r2` via that conversion.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.

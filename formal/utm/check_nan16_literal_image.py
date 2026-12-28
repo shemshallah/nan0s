@@ -125,6 +125,7 @@ COQ_X64_BINARY_DIRECT = ROOT / "formal/utm/MinskyNaN16LiteralX64BinaryDirect.v"
 COQ_X64_FAMILY_DIRECT = ROOT / "formal/utm/MinskyNaN16LiteralX64FamilyDirect.v"
 COQ_X64_CLOCK_WINDOW = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockWindow.v"
 COQ_X64_ALWAYS_RIGHT_CLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX64AlwaysRightClock.v"
+COQ_X64_CLOCK_FAMILY = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockFamily.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3428,6 +3429,23 @@ def main() -> int:
                 "Theorem always_right_x64_reference_certificate",
                 "Lemma always_right_clock_window_halting",
                 "Theorem always_right_x64_clock_reference_halted",
+            )
+        ),
+    )
+    try:
+        x64_clock_family_text = COQ_X64_CLOCK_FAMILY.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 clock family file present", False, str(exc))
+        x64_clock_family_text = ""
+    checker.check(
+        "Coq x64 clock family declarations",
+        all(
+            marker in x64_clock_family_text
+            for marker in (
+                "Theorem p1f_R_x64_clock_reference_halted_direct",
+                "Theorem p1r_R_x64_clock_reference_halted_direct",
+                "Theorem pwl_x64_clock_reference_halted_direct",
+                "Theorem p1f_r2_x64_clock_reference_halted_direct",
             )
         ),
     )
