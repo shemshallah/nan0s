@@ -131,6 +131,7 @@ COQ_X64_SOURCE_CLOCK_FAMILY = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceCloc
 COQ_X64_SOURCE_CLOCK_LEFT = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockLeft.v"
 COQ_X64_SOURCE_CLOCK_FAMILIES = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockFamilies.v"
 COQ_X64_SOURCE_CLOCK_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockConcrete.v"
+COQ_X64_SOURCE_CLOCK_CONCRETE_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockConcreteIff.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
 COQ_EXTERNAL_FIXTURE_ANCHORS = ROOT / "formal/utm/MinskyNaN16LiteralExternalFixtureAnchors.v"
 COQ_X86_REFISA_DYNAMIC = ROOT / "formal/utm/MinskyNaN16LiteralX86RefIsaDynamic.v"
@@ -3549,6 +3550,26 @@ def main() -> int:
                 "Theorem p3r_r0_source_x64_clock_reference",
                 "Theorem pwr2r0_source_x64_clock_reference",
                 "Theorem pwl3_source_x64_clock_reference",
+            )
+        ),
+    )
+    try:
+        x64_source_clock_concrete_iff_text = COQ_X64_SOURCE_CLOCK_CONCRETE_IFF.read_text()
+    except OSError as exc:
+        checker.check("Coq x64 source-clock concrete-iff file present", False, str(exc))
+        x64_source_clock_concrete_iff_text = ""
+    checker.check(
+        "Coq x64 source-clock concrete-iff declarations",
+        all(
+            marker in x64_source_clock_concrete_iff_text
+            for marker in (
+                "Theorem p1r_fam0_source_x64_clock_reference_iff",
+                "Theorem p1r_r2_source_x64_clock_reference_iff",
+                "Theorem p1w_r1_source_x64_clock_reference_iff",
+                "Theorem p2r_r1_source_x64_clock_reference_iff",
+                "Theorem p3r_r0_source_x64_clock_reference_iff",
+                "Theorem pwr2r0_source_x64_clock_reference_iff",
+                "Theorem pwl3_source_x64_clock_reference_iff",
             )
         ),
     )

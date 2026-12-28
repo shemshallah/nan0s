@@ -2338,6 +2338,10 @@ frame; the canonical VM/address halting form is already unconditional.
   witnesses (`p1r_fam0`, `p1r_r1/r2/r3`, `p1w_r0/r1/r2`,
   `p2r_r0/r1`, `p3r_r0`, `pwr2r0`, `pwr3r0`, `pwl1/2/3`), discharging
   the physical bound from the already checked `*_kw_lt20` lemmas.
+  `MinskyNaN16LiteralX64SourceClockConcreteIff.v` combines these
+  certificates with the reflection theorem to obtain unconditional
+  source-halting / byte-level clock-window equivalences for those 15
+  concrete family instances.
 - Extend the literal tape block and `WindowTape` past 256 cells for the
   unbounded-tape claim.
 - Extend the window beyond 256 cells for the unbounded-tape claim.
