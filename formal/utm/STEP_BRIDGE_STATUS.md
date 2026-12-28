@@ -3302,9 +3302,10 @@ interfaces.  AArch64 formalization has started in
 encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
 `ADD`/`SUB`/`SUBS`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
 register operations (`AND`/`ORR`/`EOR`/`ANDS`), register `ADD`/`SUB`,
-`MUL`/`NEG`, bitfield extract `UBFX` (W and X), indexed-register
-`LDR`/`STR` (W and X, with the scaled index), and
-unconditional/conditional register and relative branches
+`MUL`/`NEG`, bitfield extract `UBFX` (W and X), variable register
+shifts (`LSL`/`LSR`/`ASR`), `REV`/`REV16`, indexed-register `LDR`/`STR`
+(W and X, with the scaled index), and unconditional/conditional register
+and relative branches
 (`BR`/`BLR`/`B`/`BL`/`CBZ`/`CBNZ`/`B.cond`), `NOP` and `RET`, plus
 byte-smoke checks against the AArch64 draft stream.
 `MinskyNaN16LiteralA64Exec.v` adds a first executable `A64State` and
@@ -3323,7 +3324,8 @@ self-branch, ending with `x4 = 0x4A`, `w5 = 0`, `ZF = true` and the
 last byte written to `0x09000000`), verifies the recorded UART output
 list equals the full `"NaN/0S A64 READY\r\n"` byte sequence, and has
 fetch-to-step lemmas for NOP, RET and BR, and step smoke tests for the
-indexed-register load/store forms and `UBFX`.  It does not yet have a general
+indexed-register load/store forms, `UBFX`, variable register shifts and
+`REV`/`REV16`.  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 

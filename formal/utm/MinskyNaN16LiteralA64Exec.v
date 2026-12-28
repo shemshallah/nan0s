@@ -141,6 +141,68 @@ Definition a64_logic_eval (op : A64LogicOp) (a b : N) : N :=
   | a64_op_eor => N.lxor a b
   end.
 
+Definition a64_shift_amount (is64 : bool) (sh : N) : N :=
+  N.land sh (if is64 then 63%N else 31%N).
+
+Definition a64_shift_val
+    (is64 : bool) (op : A64ShiftOp) (v sh : N) : N :=
+  let mask := a64_width_mask is64 in
+  let x := N.land v mask in
+  let s := a64_shift_amount is64 sh in
+  match op with
+  | a64_shift_lsl => N.land (N.shiftl x s) mask
+  | a64_shift_lsr => N.shiftr x s
+  | a64_shift_asr =>
+      let shiftmask := if is64 then 0xFFFFFFFFFFFFFFFF%N
+                       else 0xFFFFFFFF%N in
+      let highfill := N.land (N.sub shiftmask (N.shiftr shiftmask s))
+                             shiftmask in
+      let sign := N.land
+        (N.shiftr x (if is64 then 63%N else 31%N)) 1%N in
+      if N.eqb sign 1%N
+      then N.lor (N.shiftr x s) highfill
+      else N.shiftr x s
+  end.
+
+Definition a64_byte_at (v : N) (i : nat) : N :=
+  N.land (N.shiftr v (N.of_nat (8 * i))) 0xFF%N.
+
+Definition a64_rev16_w_val (v : N) : N :=
+  let x := N.land v a64_mask32 in
+  N.lor (a64_byte_at x 1)
+    (N.lor (N.shiftl (a64_byte_at x 0) 8)
+      (N.lor (N.shiftl (a64_byte_at x 3) 16)
+             (N.shiftl (a64_byte_at x 2) 24))).
+
+Definition a64_rev16_x_val (v : N) : N :=
+  let x := N.land v a64_mask64 in
+  N.lor (a64_byte_at x 1)
+    (N.lor (N.shiftl (a64_byte_at x 0) 8)
+      (N.lor (N.shiftl (a64_byte_at x 3) 16)
+        (N.lor (N.shiftl (a64_byte_at x 2) 24)
+          (N.lor (N.shiftl (a64_byte_at x 5) 32)
+            (N.lor (N.shiftl (a64_byte_at x 4) 40)
+              (N.lor (N.shiftl (a64_byte_at x 7) 48)
+                     (N.shiftl (a64_byte_at x 6) 56))))))).
+
+Definition a64_rev_w_val (v : N) : N :=
+  let x := N.land v a64_mask32 in
+  N.lor (a64_byte_at x 3)
+    (N.lor (N.shiftl (a64_byte_at x 2) 8)
+      (N.lor (N.shiftl (a64_byte_at x 1) 16)
+             (N.shiftl (a64_byte_at x 0) 24))).
+
+Definition a64_rev_x_val (v : N) : N :=
+  let x := N.land v a64_mask64 in
+  N.lor (a64_byte_at x 7)
+    (N.lor (N.shiftl (a64_byte_at x 6) 8)
+      (N.lor (N.shiftl (a64_byte_at x 5) 16)
+        (N.lor (N.shiftl (a64_byte_at x 4) 24)
+          (N.lor (N.shiftl (a64_byte_at x 3) 32)
+            (N.lor (N.shiftl (a64_byte_at x 2) 40)
+              (N.lor (N.shiftl (a64_byte_at x 1) 48)
+                     (N.shiftl (a64_byte_at x 0) 56))))))).
+
 Definition a64_ubfx_val
     (is64 : bool) (v lsb width : N) : N :=
   let mask := a64_width_mask is64 in
@@ -302,6 +364,17 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
         (if is64 then a64_sub_x 0%N b else a64_sub_w 0%N b)
   | a64_ubfx is64 rd rn lsb width =>
       a64_set_reg s rd (a64_ubfx_val is64 (a64_reg s rn) lsb width)
+  | a64_shift_reg is64 op rd rn rm =>
+      a64_set_reg s rd
+        (a64_shift_val is64 op (a64_reg s rn) (a64_reg s rm))
+  | a64_rev16 is64 rd rn =>
+      a64_set_reg s rd
+        (if is64 then a64_rev16_x_val (a64_reg s rn)
+                  else a64_rev16_w_val (a64_reg s rn))
+  | a64_rev is64 rd rn =>
+      a64_set_reg s rd
+        (if is64 then a64_rev_x_val (a64_reg s rn)
+                  else a64_rev_w_val (a64_reg s rn))
   | a64_nop => s
   | a64_ret => a64_set_pc s (a64_reg s 30)
   end.
@@ -431,6 +504,32 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_shift_reg :
+  forall s is64 op rd rn rm,
+    a64_reg (a64_exec (a64_shift_reg is64 op rd rn rm) s) rd =
+    a64_shift_val is64 op (a64_reg s rn) (a64_reg s rm).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_rev16_reg :
+  forall s is64 rd rn,
+    a64_reg (a64_exec (a64_rev16 is64 rd rn) s) rd =
+    if is64 then a64_rev16_x_val (a64_reg s rn)
+            else a64_rev16_w_val (a64_reg s rn).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_rev_reg :
+  forall s is64 rd rn,
+    a64_reg (a64_exec (a64_rev is64 rd rn) s) rd =
+    if is64 then a64_rev_x_val (a64_reg s rn)
+            else a64_rev_w_val (a64_reg s rn).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
 Lemma a64_exec_nop :
   forall s, a64_exec a64_nop s = s.
 Proof. intro s. reflexivity. Qed.
@@ -448,3 +547,6 @@ Print Assumptions a64_exec_str_w_idx_mem.
 Print Assumptions a64_exec_ldr_x_idx_reg.
 Print Assumptions a64_exec_str_x_idx_mem.
 Print Assumptions a64_exec_ubfx_reg.
+Print Assumptions a64_exec_shift_reg.
+Print Assumptions a64_exec_rev16_reg.
+Print Assumptions a64_exec_rev_reg.
