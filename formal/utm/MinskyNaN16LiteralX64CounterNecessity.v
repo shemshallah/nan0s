@@ -31,7 +31,7 @@ Proof.
   cbn [lp_reg] in Hregs.
   rewrite lp_loop_init_regsN_r11 in Hregs.
   pose proof (N_lt_to_nat_lt (N.of_nat n) (2 ^ 32)%N Hregs) as H.
-  rewrite N2Nat.id, N_to_nat_two32 in H.
+  rewrite Nat2N.id, N_to_nat_two32 in H.
   exact H.
 Qed.
 
