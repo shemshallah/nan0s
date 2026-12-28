@@ -3799,6 +3799,7 @@ def main() -> int:
             marker in a64_exec_text
             for marker in (
                 "Record A64State",
+                "Definition a64_append_out",
                 "Definition a64_exec",
                 "Lemma a64_set_reg_same",
                 "Lemma a64_exec_movz_w_reg",
@@ -3879,6 +3880,7 @@ def main() -> int:
                 "Example a64_draft_adr_smoke",
                 "Example a64_draft_first_load_smoke",
                 "Example a64_draft_run81_smoke",
+                "Example a64_draft_run81_out_smoke",
                 "Lemma a64_step_nop_of_fetch",
                 "Lemma a64_step_ret_of_fetch",
                 "Lemma a64_step_br_of_fetch",

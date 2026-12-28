@@ -3317,8 +3317,9 @@ register-move smoke checks, a signed SUBS/B.NE countdown loop smoke
 run, a full execution of the 14-word draft smoke program (81 steps,
 including `ADR`, post-index `LDRB`, the countdown loop and the final
 self-branch, ending with `x4 = 0x4A`, `w5 = 0`, `ZF = true` and the
-last byte written to `0x09000000`), and fetch-to-step lemmas for NOP,
-RET and BR.  It does not yet have a general
+last byte written to `0x09000000`), verifies the recorded UART output
+list equals the full `"NaN/0S A64 READY\r\n"` byte sequence, and has
+fetch-to-step lemmas for NOP, RET and BR.  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 
