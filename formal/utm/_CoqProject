@@ -342,3 +342,4 @@ MinskyNaN16LiteralX64ClockBoundedReflection.v
 MinskyNaN16LiteralX64SourceClockAliases.v
 MinskyNaN16LiteralX64SourceBoundedP1F.v
 MinskyNaN16LiteralX64SourceBoundedConcrete.v
+MinskyNaN16LiteralX86SourceClock.v

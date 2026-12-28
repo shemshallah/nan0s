@@ -2385,6 +2385,13 @@ frame; the canonical VM/address halting form is already unconditional.
   explicit `lic_source_bounded_halting ... (2^20)` witnesses for the
   concrete base classes `p1`, `p1rf`, `p2`, `p2s`, `p2r`, `p3r`,
   `p1l` and `p1r3`.
+  `MinskyNaN16LiteralX86SourceClock.v` ports the source-clock
+  universality theorem to the 32-bit x86 block model, defining
+  `X86ClockReferenceHaltedRunN`, proving reflection to source halting,
+  construction from any source clock window, and the bounded-source
+  reference/equivalence theorems
+  `nan0s_unified_image_x86_source_bounded_reference` and
+  `nan0s_unified_image_x86_source_bounded_reference_iff`.
   `MinskyNaN16LiteralX64ClockBoundedReflection.v` strengthens
   reflection by keeping the source horn bound: a clock-window witness
   with parameter `Kw` yields a source halt at some step `k <= Kw`.
@@ -3276,6 +3283,12 @@ monotonicity lemmas are in `MinskyNaN16LiteralX64SourceBounded.v`.
 Bounded reflection
 (`X64ClockReferenceHaltedRunN_to_source_halt_bounded`) retains the
 source step bound `k <= Kw`.
+
+The x86-64 and 32-bit x86 block proofs now both have source-clock
+interfaces.  There is not yet a Coq semantic model for AArch64; the
+`aarch64/` tree contains the native assembly core and tooling only, so
+the next architectural step for A64 is to introduce an ISA/block model
+analogous to `MinskyNaN16LiteralX86.v` and its refinement tower.
 
 Thus the remaining gap to an unrestricted all-source theorem is the
 existence of such a finite physical budget for every halting source.

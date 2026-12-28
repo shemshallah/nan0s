@@ -138,6 +138,7 @@ COQ_X64_SOURCE_CLOCK_BASE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceClockB
 COQ_X64_SOURCE_BOUNDED = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBounded.v"
 COQ_X64_SOURCE_BOUNDED_P1F = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBoundedP1F.v"
 COQ_X64_SOURCE_BOUNDED_CONCRETE = ROOT / "formal/utm/MinskyNaN16LiteralX64SourceBoundedConcrete.v"
+COQ_X86_SOURCE_CLOCK = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClock.v"
 COQ_X64_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX64CounterNecessity.v"
 COQ_X64_CLOCK_BOUNDED_REFLECTION = ROOT / "formal/utm/MinskyNaN16LiteralX64ClockBoundedReflection.v"
 COQ_MASTER_CAPSTONE = ROOT / "formal/utm/MinskyNaN16LiteralMasterCapstone.v"
@@ -3715,6 +3716,25 @@ def main() -> int:
                 "Lemma p3r_source_bounded_2pow20",
                 "Lemma p1l_source_bounded_2pow20",
                 "Lemma p1r3_source_bounded_2pow20",
+            )
+        ),
+    )
+    try:
+        x86_source_clock_text = COQ_X86_SOURCE_CLOCK.read_text()
+    except OSError as exc:
+        checker.check("Coq x86 source-clock file present", False, str(exc))
+        x86_source_clock_text = ""
+    checker.check(
+        "Coq x86 source-clock declarations",
+        all(
+            marker in x86_source_clock_text
+            for marker in (
+                "Definition X86ClockReferenceHaltedRunN",
+                "Theorem X86ClockReferenceHaltedRunN_to_source_halt",
+                "Theorem X86ClockReferenceHaltedRunN_of_source_clock_window",
+                "Theorem nan0s_unified_image_x86_source_clock_reference",
+                "Theorem nan0s_unified_image_x86_source_bounded_reference",
+                "Theorem nan0s_unified_image_x86_source_bounded_reference_iff",
             )
         ),
     )
