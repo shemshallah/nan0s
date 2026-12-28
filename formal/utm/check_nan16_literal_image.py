@@ -3868,6 +3868,8 @@ def main() -> int:
                 "Example a64_step_cbz_zero_smoke",
                 "Example a64_step_mov_x_smoke",
                 "Example a64_step_add_lsl12_smoke",
+                "Example a64_loop_two_steps_smoke",
+                "Example a64_loop_six_steps_smoke",
                 "Lemma a64_step_nop_of_fetch",
                 "Lemma a64_step_ret_of_fetch",
                 "Lemma a64_step_br_of_fetch",
