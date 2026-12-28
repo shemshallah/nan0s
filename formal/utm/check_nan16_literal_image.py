@@ -3626,6 +3626,8 @@ def main() -> int:
                 "Theorem nan0s_unified_image_x64_source_halt_step_to_reference",
                 "Theorem nan0s_unified_image_x64_source_halt_step_iff",
                 "Theorem nan0s_unified_image_x64_source_universality_under_budget",
+                "Lemma lic_source_bounded_halting_mono",
+                "Theorem nan0s_unified_image_x64_source_bounded_halting_iff_of_witness_mono",
             )
         ),
     )

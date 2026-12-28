@@ -2364,7 +2364,10 @@ frame; the canonical VM/address halting form is already unconditional.
   `nan0s_unified_image_x64_source_universality_under_budget` packages
   `exists T, tape_lo + 2*T + 2 <= 2^32 /\ lic_source_bounded_halting ...`
   and yields the unconditional source/byte-level equivalence under
-  that budget.
+  that budget.  `lic_source_bounded_halting_mono` and
+  `nan0s_unified_image_x64_source_bounded_halting_iff_of_witness_mono`
+  allow enlarging the source budget while preserving the equivalence
+  under any still-admissible larger physical bound.
   `MinskyNaN16LiteralX64ClockBoundedReflection.v` strengthens
   reflection by keeping the source horn bound: a clock-window witness
   with parameter `Kw` yields a source halt at some step `k <= Kw`.
