@@ -144,6 +144,8 @@ Proof.
     exfalso. exact (Hm0min i Hi E). }
   assert (Hm0Kw : (m0 <= Kw)%nat) by lia.
   assert (Hm0sum : tape_lo + Kw + m0 + 2 <= 2 ^ 32) by lia.
+  assert (HKw32 : Kw < 2 ^ 32).
+  { unfold tape_lo in Hm0sum. lia. }
   assert (HSm0 : S m0 < 2 ^ 32).
   { unfold tape_lo in Hm0sum. lia. }
   unfold cfg in Hm0halt, Hbefore.
