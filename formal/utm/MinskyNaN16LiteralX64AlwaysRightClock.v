@@ -90,6 +90,8 @@ Proof.
     destruct (c_halted (run i cfg)) eqn:E; [|reflexivity].
     exfalso. exact (Hm0min i Hi E). }
   assert (Hm0Kw : (m0 <= Kw)%nat) by lia.
+  assert (Hm0le527 : (m0 <= 527)%nat) by
+    (unfold Kw in Hm0Kw; exact Hm0Kw).
   assert (HSm0 : S m0 < 2 ^ 32).
   { assert (H528lt1024 : 528 < 2 ^ 10) by
       (apply Nat.ltb_lt; vm_compute; reflexivity).
