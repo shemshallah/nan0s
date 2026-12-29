@@ -1906,6 +1906,8 @@
 .equ W_FPM_OBJCONST 0xF0986 ; struct field top-level pointer object const flag
 .equ W_FPM_STATIC  0xF0987  ; struct field parenthesized declarator is static
 .equ W_FPM_OUTCONST 0xF0988 ; out-of-line static pointer definition object const
+.equ W_FILENM     0xF0989  ; current #line filename buffer (64 packed words)
+.equ W_FILELEN    0xF09C9  ; current #line filename byte length
 .equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
 .equ W_PA_BCONST  0xF0969  ; pointer-to-array declarator base const flag
 .equ W_PA_OBCONST 0xF096A  ; saved outer-function pointer-to-array base const
@@ -2689,6 +2691,64 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; file_reset: clear the packed current-#line filename buffer and length
+file_reset:
+ST r15,r14,0
+ADD r14,r14,r13
+LA r3,#W_FILENM
+MOVI r4,64
+fr_l:
+ST r0,r3,0
+ADD r3,r3,r13
+SUB r4,r4,r13
+CMP r4,r0
+JMP[NE] @fr_l
+ST r0,r0,#W_FILELEN
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; file_putc: r1=char -> append to packed W_FILENM (max 255 bytes)
+file_putc:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_FILELEN
+MOVI r3,255
+CMP r2,r3
+JMP[GE] @fpc_done
+SHR r4,r2,2
+MOVI r3,3
+BOOL.8 r5,r2,r3
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r3,255
+BOOL.8 r1,r1,r3
+CMP r5,r0
+JMP[EQ] @fpc_sh
+SHL r1,r1,8
+CMP r5,r13
+JMP[EQ] @fpc_sh
+SHL r1,r1,8
+MOVI r3,2
+CMP r5,r3
+JMP[EQ] @fpc_sh
+SHL r1,r1,8
+fpc_sh:
+LA r3,#W_FILENM
+ADD r3,r3,r4
+LD r6,r3,0
+BOOL.14 r6,r6,r1
+ST r6,r3,0
+ADD r2,r2,r13
+ST r2,r0,#W_FILELEN
+fpc_done:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; q2_directive: called after '#'; processes one directive line
 q2_directive:
 ST r15,r14,0
@@ -2919,6 +2979,7 @@ MOVI r2,34
 CMP r1,r2
 JMP[NE] @q2dl_bad
 CALL @lx_get
+CALL @file_reset
 q2dl_str:
 CALL @lx_get
 ST r1,r0,#L_CH
@@ -2932,13 +2993,15 @@ CMP r1,r2
 JMP[EQ] @q2dl_str_done
 MOVI r2,92
 CMP r1,r2
-JMP[NE] @q2dl_str
+JMP[NE] @q2dl_chstore
 CALL @lx_get
 CMP r1,r0
 JMP[EQ] @q2dl_bad
 MOVI r2,10
 CMP r1,r2
 JMP[EQ] @q2dl_bad
+q2dl_chstore:
+CALL @file_putc
 JMP @q2dl_str
 q2dl_str_done:
 CALL @q2_skipsp
@@ -3100,6 +3163,13 @@ CALL @ncc_types_init
 CALL @ncc_builtins
 CALL @ncc_bind_mem
 CALL @iso_register_all
+CALL @file_reset
+LA r1,#W_FILENM
+LA r2,@ncc_def_file
+MOVI r3,3
+BCOPY r1,r2,r3
+MOVI r1,11
+ST r1,r0,#W_FILELEN
 CALL @ncc_np_init
 CALL @p_tu
 CALL @tinfo_build_table
@@ -8066,13 +8136,34 @@ JMP[NE] @si_id_ident
 LD r1,r0,#L_HASH
 LA r2,0xBBB1F5A7
 CMP r1,r2
-JMP[NE] @si_id_ident
+JMP[NE] @si_chk_file
 LD r1,r0,#L_LINE
 ST r1,r0,#L_VAL
 ST r0,r0,#L_VALH
 ST r0,r0,#L_LL
 ST r0,r0,#L_UNS
 MOVI r1,#K_INT
+ST r1,r0,#L_KIND
+JMP @si_d
+si_chk_file:
+; C17/C++ predefined __FILE__ expands to the current #line filename string
+LA r2,0xFBF897BB
+CMP r1,r2
+JMP[NE] @si_id_ident
+LD r1,r0,#L_TOKP
+ADDI r1,r1,#TK_TEXT
+LA r2,#W_FILENM
+LD r3,r0,#W_FILELEN
+ST r3,r0,#L_LEN
+ST r3,r0,#L_VAL
+ST r0,r0,#L_HASH
+ADDI r4,r3,3
+SHR r4,r4,2
+CMP r4,r0
+JMP[EQ] @si_file_nocopy
+BCOPY r1,r2,r4
+si_file_nocopy:
+MOVI r1,#K_STRING
 ST r1,r0,#L_KIND
 JMP @si_d
 si_id_ident:
@@ -9015,6 +9106,8 @@ k_fnv0:
 .word 0x811C9DC5
 k_fnvp:
 .word 0x01000193
+ncc_def_file:
+.word 0x5F63636E, 0x75706E69, 0x00632E74
 kw_tab:
 .word 0x923FA396, 1
 .word 0xC9648178, 2

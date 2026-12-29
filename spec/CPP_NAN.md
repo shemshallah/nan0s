@@ -3043,7 +3043,30 @@ order for the rest of the P1 C++17 track.
   (`!C` diagnostics stay on the logical source line), `#line` arguments are
   not macro-expanded, comments around `#line` arguments/trailing comments
   are not parsed in directives, and `__FILE__`/`__DATE__`/`__TIME__` remain
-  unsupported.  No new kdata scratch words.
+  unsupported.  No new kdata scratch words at that slice.
+
+- **Predefined `__FILE__` and `#line` filename tracking**
+  (`tools/ncc_file_gate.sh`): `q2_directive`'s `#line` parser now stores the
+  optional string-literal filename through `file_reset`/`file_putc` into a
+  packed 64-word buffer at `W_FILENM` (`0xF0989`..`0xF09C8`) with byte length
+  in `W_FILELEN` (`0xF09C9`); a `#line` with no filename preserves the
+  current filename, and escaped quote/backslash characters are retained.
+  `scan_ident` recognizes `__FILE__` by length/hash (`0xFBF897BB`), copies
+  the packed buffer into the token text and emits a `K_STRING` token with
+  `L_LEN`/`L_VAL`, so `__FILE__` behaves as a `const char[]` string literal
+  for values, `sizeof`, array/pointer initialization, indexing, pointer
+  arithmetic and adjacent concatenation.  `ncc_compile` initializes the
+  implementation-defined default filename `"ncc_input.c"` from packed
+  `ncc_def_file` words.  Positive covers default/repeated/line-only `#line`
+  filename changes, escaped quote syntax, `__FILE__` value/sizeof/array/
+  pointer/concat/pointer arithmetic with host clang++/g++ parity and native
+  x86-64; 10 negatives cover `__FILE__` assignment/call/index-call/sizeof
+  assignment/class assignment and malformed `#line` filename/number forms
+  rejected by both hosts.  Limits: macro-expanded `#line` arguments, full
+  escape decoding in `#line` filenames beyond escaped quote/backslash,
+  `__DATE__`/`__TIME__` and writable string-literal lvalue enforcement
+  remain open.  New scratch `W_FILENM` (64 packed words) and `W_FILELEN`
+  occupy `0xF0989`..`0xF09C9`.
 
 - **Lexer `L`-prefix identifier disambiguation** (`tools/ncc_lexident_gate.sh`):
   `lx_lex` probes wide string/character prefixes `L"..."`/`L'...'` with

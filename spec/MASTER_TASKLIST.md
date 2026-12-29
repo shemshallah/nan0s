@@ -607,8 +607,9 @@ Agent rule:
 - [ ] Full C11/C17 lexical and preprocessor corner cases remaining:
       trigraph policy, UCN inside preprocessor macro names, `u8`/`u`/`U`
       literal prefixes, macro-expanded `#line` arguments, and predefined
-      `__FILE__`/`__DATE__`/`__TIME__` (`#error`/`#line`/`__LINE__` covered
-      by `ncc_preline_gate`; UCN identifiers/narrow/wide literals covered by
+      `__DATE__`/`__TIME__` (`#error`/`#line`/`__LINE__` covered by
+      `ncc_preline_gate`, `__FILE__`/#line filename tracking by
+      `ncc_file_gate`; UCN identifiers/narrow/wide literals covered by
       `ncc_ucn_gate` below).
 - [x] `math.h` classification macros (`isnan/isinf/isfinite/signbit/
       fpclassify/isnormal`): registered as typed builtins B_ISNAN..B_FPCLASSIFY
@@ -4323,8 +4324,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (missing/signed/non-decimal/trailing junk/unterminated/overflow)
       rejected by both host C compilers; limits: filename ignored for
       diagnostics, no macro-expanded #line arguments or directive comment
-      parsing, no __FILE__/__DATE__/__TIME__; no new scratch words; gated by
+      parsing, no __DATE__/__TIME__ (initial __FILE__/#line filename support
+      is covered by `ncc_file_gate` below); no new scratch words; gated by
       `ncc_preline_gate`.
+- [x] C17/C++ predefined `__FILE__` and `#line` filename tracking:
+      q2_directive #line stores optional string-literal filename via
+      file_reset/file_putc into packed 64-word W_FILENM buffer with length in
+      W_FILELEN (0xF0989..0xF09C9); line-only #line preserves filename and
+      escaped quote/backslash retained; scan_ident recognizes __FILE__ by
+      length/hash and copies packed buffer into token text as K_STRING with
+      L_LEN/L_VAL (value, sizeof, array/pointer init, indexing, pointer
+      arithmetic, adjacent concatenation); ncc_compile initializes default
+      implementation-defined filename "ncc_input.c" from ncc_def_file words;
+      positive covers default/repeated/line-only #line changes, escaped quote
+      syntax, __FILE__ value/sizeof/array/pointer/concat/pointer arithmetic,
+      host clang++/g++ parity and native x86-64; 10 negatives cover __FILE__
+      assignment/call/index-call/sizeof assignment/class assignment
+      (!C0016/!C0008/!C0018/!C0041) and malformed #line filename/number forms
+      (!C0063) rejected by both hosts; limits: macro-expanded #line arguments,
+      full filename escape decoding beyond quote/backslash, __DATE__/__TIME__
+      and writable string-literal lvalue enforcement remain open; new scratch
+      W_FILENM (64 packed words) and W_FILELEN at 0xF0989..0xF09C9; gated by
+      `ncc_file_gate`.
 - [x] Lexer L-prefix identifier disambiguation: lx_lex reloads r1 from L_CH
       after the L"..." / L'...' wide-literal lookahead so identifiers starting
       with L followed by a digit (L0, L1, L2x, ...) are scanned as identifiers

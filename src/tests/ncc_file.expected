@@ -1,0 +1,7 @@
+a ncc_input.c 12 110
+b ncc_input.c 12 ncc_input.c
+c virtual/path.c 42 15
+d path.c 43
+e virtual/path.c 20
+f virtual/path.c! 16
+g x"y.c 30
