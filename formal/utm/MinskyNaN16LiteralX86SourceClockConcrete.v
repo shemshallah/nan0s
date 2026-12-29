@@ -14,6 +14,7 @@ From NaNLM Require Import MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64SourceBoundedConcrete
   MinskyNaN16LiteralX64SourceBoundedP1F
   MinskyNaN16LiteralX64SourceClockFamilies
+  MinskyNaN16LiteralX64SourceClockFamily
   MinskyNaN16LiteralX86SourceClock
   MinskyNaN16LiteralUnifiedP1
   MinskyNaN16LiteralUnifiedP1R
