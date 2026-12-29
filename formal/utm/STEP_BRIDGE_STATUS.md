@@ -3342,7 +3342,8 @@ theorem (`a64_step_program2_nop`, `a64_step_program2_wfi_second`,
 `a64_run2_program_nop_wfi_smoke`) showing `NOP; WFI` halts at PC=4 with
 arbitrary trailing bytes, a three-instruction extension
 (`a64_fetch_instr_program3_eight`, `a64_step_program3_nop_second`,
-`a64_step_program3_wfi_third`, `a64_run3_program_nop_nop_wfi_smoke`)
+`a64_step_program3_wfi_third`, `a64_run3_program_nop_nop_wfi_smoke`, with arbitrary-state extension
+`a64_run3_program_nop_nop_wfi_any_state`)
 locating the third instruction at offset 8 and showing
 `NOP; NOP; WFI` halts at PC=8, generic state-relative fetch/step lemmas
 (`a64_fetch_instr_mem_pc0`, `a64_fetch_instr_mem_program2_zero`,
