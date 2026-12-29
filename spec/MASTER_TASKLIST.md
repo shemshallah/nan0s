@@ -4320,6 +4320,16 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       diagnostics, no macro-expanded #line arguments or directive comment
       parsing, no __FILE__/__DATE__/__TIME__; no new scratch words; gated by
       `ncc_preline_gate`.
+- [x] Lexer L-prefix identifier disambiguation: lx_lex reloads r1 from L_CH
+      after the L"..." / L'...' wide-literal lookahead so identifiers starting
+      with L followed by a digit (L0, L1, L2x, ...) are scanned as identifiers
+      instead of being misrouted to scan_num while wide string/char literals
+      keep their existing path; positive covers L-digit identifiers as struct
+      tags/members, enum constants, globals, parameters, locals and arrays plus
+      wide literals with host clang/gcc C17 parity and native x86-64; 10
+      negatives cover undeclared L-identifiers, unknown type/member,
+      member/index/call misuse on int and missing operands rejected by both
+      host C compilers; no new scratch words; gated by `ncc_lexident_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),

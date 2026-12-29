@@ -7002,6 +7002,10 @@ CALL @lx_get
 CALL @scan_char
 JMP @lx_fin
 lx_not_wide:
+; The L"..." / L'...' lookahead above leaves r1 holding the character after
+; 'L'; restore the first character before classifying digits/identifiers so
+; identifiers such as L1/L0 are not mislexed as numbers.
+LD r1,r0,#L_CH
 CALL @digit10
 MOVI r2,255
 CMP r1,r2

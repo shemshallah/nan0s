@@ -3043,6 +3043,20 @@ order for the rest of the P1 C++17 track.
   are not parsed in directives, and `__FILE__`/`__DATE__`/`__TIME__` remain
   unsupported.  No new kdata scratch words.
 
+- **Lexer `L`-prefix identifier disambiguation** (`tools/ncc_lexident_gate.sh`):
+  `lx_lex` probes wide string/character prefixes `L"..."`/`L'...'` with
+  `peekn`, which leaves `r1` holding the character after `L`; the non-wide
+  path now reloads `r1` from `L_CH` before the `digit10`/`ident0` dispatch.
+  Identifiers starting with `L` followed by a digit (`L0`, `L1`, `L2x`, ...)
+  are therefore scanned as identifiers instead of being misrouted into the
+  numeric scanner, while `L"..."` and `L'...'` literals keep their existing
+  path.  Positive covers L-digit identifiers as struct tags/members, enum
+  constants, globals, parameters, locals and arrays plus wide string/char
+  literals, with host clang/gcc C17 parity and native x86-64; 10 negatives
+  cover undeclared L-identifiers, unknown type/member, member/index/call
+  misuse on int and missing operands rejected by both host C compilers.  No
+  new kdata scratch words.
+
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array
   type after `=` when the current token is `{`, resolves the local/global
