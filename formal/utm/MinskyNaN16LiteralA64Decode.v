@@ -1172,6 +1172,39 @@ Proof.
   a64_bounded_roundtrip.
 Qed.
 
+Lemma a64_decode_encode_rev16 :
+  forall is64 rd rn,
+    (rd < 32)%nat ->
+    (rn < 32)%nat ->
+    a64_decode_word (a64_word (a64_rev16 is64 rd rn)) =
+    Some (a64_rev16 is64 rd rn).
+Proof.
+  intros is64 rd rn Hrd Hrn.
+  a64_bounded_roundtrip.
+Qed.
+
+Lemma a64_decode_encode_rev :
+  forall is64 rd rn,
+    (rd < 32)%nat ->
+    (rn < 32)%nat ->
+    a64_decode_word (a64_word (a64_rev is64 rd rn)) =
+    Some (a64_rev is64 rd rn).
+Proof.
+  intros is64 rd rn Hrd Hrn.
+  a64_bounded_roundtrip.
+Qed.
+
+Lemma a64_decode_encode_neg_reg :
+  forall is64 rd rm,
+    (rd < 32)%nat ->
+    (rm < 32)%nat ->
+    a64_decode_word (a64_word (a64_neg_reg is64 rd rm)) =
+    Some (a64_neg_reg is64 rd rm).
+Proof.
+  intros is64 rd rm Hrd Hrm.
+  a64_bounded_roundtrip.
+Qed.
+
 Lemma a64_decode_encode_br :
   forall rn, (rn < 32)%nat ->
   a64_decode_word (a64_word (a64_br rn)) = Some (a64_br rn).
@@ -1359,6 +1392,9 @@ Print Assumptions a64_decode_mrs_cntfrq_smoke.
 Print Assumptions a64_decode_mrs_cntvct_smoke.
 Print Assumptions a64_decode_sdiv_w_smoke.
 Print Assumptions a64_decode_sdiv_x_smoke.
+Print Assumptions a64_decode_encode_rev16.
+Print Assumptions a64_decode_encode_rev.
+Print Assumptions a64_decode_encode_neg_reg.
 Print Assumptions a64_decode_encode_mov_w_reg.
 Print Assumptions a64_decode_encode_mov_x_reg.
 Print Assumptions a64_decode_encode_br.
