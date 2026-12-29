@@ -360,6 +360,7 @@ Definition a64_decode_word (w : N) : option A64Instr :=
   else if N.eqb (N.land w 0xFF000010%N) 0x54000000%N then
     Some (a64_b_cond (a64_dec_cond w) (a64_dec_imm19 w))
   else if N.eqb w 0xD503201F%N then Some a64_nop
+  else if N.eqb w 0xD503207F%N then Some a64_wfi
   else if N.eqb w 0xD65F03C0%N then Some a64_ret
   else None.
 
@@ -677,6 +678,10 @@ Example a64_decode_udiv_w_smoke :
   Some (a64_udiv false 3 13 14).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_wfi_smoke :
+  a64_decode_word 0xD503207F%N = Some a64_wfi.
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_nop_smoke :
   a64_decode_word 0xD503201F%N = Some a64_nop.
 Proof. vm_compute. reflexivity. Qed.
@@ -685,6 +690,7 @@ Example a64_decode_ret_smoke :
   a64_decode_word 0xD65F03C0%N = Some a64_ret.
 Proof. vm_compute. reflexivity. Qed.
 
+Print Assumptions a64_decode_wfi_smoke.
 Print Assumptions a64_decode_movz_smoke.
 Print Assumptions a64_decode_str_w_smoke.
 Print Assumptions a64_decode_subs_w_smoke.

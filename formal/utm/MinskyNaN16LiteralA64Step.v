@@ -35,19 +35,23 @@ Definition a64_is_control (i : A64Instr) : bool :=
   | a64_cbz_x _ _ => true
   | a64_cbnz_x _ _ => true
   | a64_b_cond _ _ => true
+  | a64_wfi => true
   | a64_ret => true
   | _ => false
   end.
 
 Definition a64_step (s : A64State) : A64State :=
-  match a64_fetch_instr s with
-  | Some i =>
-      let s' := a64_exec i s in
-      if a64_is_control i
-      then s'
-      else a64_set_pc s' (N.add (a64_pc s) 4%N)
-  | None => s
-  end.
+  if a64_halted s
+  then s
+  else
+    match a64_fetch_instr s with
+    | Some i =>
+        let s' := a64_exec i s in
+        if a64_is_control i
+        then s'
+        else a64_set_pc s' (N.add (a64_pc s) 4%N)
+    | None => s
+    end.
 
 Fixpoint a64_run (fuel : nat) (s : A64State) : A64State :=
   match fuel with
@@ -164,29 +168,32 @@ Proof. vm_compute. reflexivity. Qed.
 
 Lemma a64_step_nop_of_fetch :
   forall s,
+    a64_halted s = false ->
     a64_fetch_instr s = Some a64_nop ->
     a64_step s = a64_set_pc s (N.add (a64_pc s) 4%N).
 Proof.
-  intros s H. unfold a64_step. rewrite H.
-  cbn [a64_is_control a64_exec]. reflexivity.
+  intros s Hh H. unfold a64_step. rewrite Hh. cbn zeta.
+  rewrite H. cbn [a64_is_control a64_exec]. reflexivity.
 Qed.
 
 Lemma a64_step_ret_of_fetch :
   forall s,
+    a64_halted s = false ->
     a64_fetch_instr s = Some a64_ret ->
     a64_step s = a64_set_pc s (a64_reg s 30).
 Proof.
-  intros s H. unfold a64_step. rewrite H.
-  cbn [a64_is_control a64_exec]. reflexivity.
+  intros s Hh H. unfold a64_step. rewrite Hh. cbn zeta.
+  rewrite H. cbn [a64_is_control a64_exec]. reflexivity.
 Qed.
 
 Lemma a64_step_br_of_fetch :
   forall s rn,
+    a64_halted s = false ->
     a64_fetch_instr s = Some (a64_br rn) ->
     a64_step s = a64_set_pc s (a64_reg s rn).
 Proof.
-  intros s rn H. unfold a64_step. rewrite H.
-  cbn [a64_is_control a64_exec]. reflexivity.
+  intros s rn Hh H. unfold a64_step. rewrite Hh. cbn zeta.
+  rewrite H. cbn [a64_is_control a64_exec]. reflexivity.
 Qed.
 
 Definition a64_bcond_taken_state : A64State :=
@@ -843,6 +850,19 @@ Example a64_step_sub_shift_w_smoke :
   a64_pc (a64_step a64_sub_shift_w_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_wfi_state : A64State :=
+  a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi)).
+
+Example a64_step_wfi_smoke :
+  a64_halted (a64_step a64_wfi_state) = true /\
+  a64_pc (a64_step a64_wfi_state) = 0%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_run_after_halted_smoke :
+  a64_halted (a64_run 5%nat (a64_step a64_wfi_state)) = true /\
+  a64_pc (a64_run 5%nat (a64_step a64_wfi_state)) = 0%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -946,6 +966,8 @@ Print Assumptions a64_step_nop_smoke.
 Print Assumptions a64_step_ret_smoke.
 Print Assumptions a64_step_br_smoke.
 Print Assumptions a64_step_b_smoke.
+Print Assumptions a64_step_wfi_smoke.
+Print Assumptions a64_run_after_halted_smoke.
 Print Assumptions a64_step_nop_of_fetch.
 Print Assumptions a64_step_ret_of_fetch.
 Print Assumptions a64_step_br_of_fetch.

@@ -110,6 +110,7 @@ Inductive A64Instr :=
 | a64_rev16 (is64 : bool) (rd rn : nat)
 | a64_rev (is64 : bool) (rd rn : nat)
 | a64_nop
+| a64_wfi
 | a64_ret.
 
 Definition a64_imm16_word
@@ -468,6 +469,7 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_rev is64 rd rn =>
       a64_rev_word (if is64 then 0xDAC00800%N else 0x5AC00800%N) rd rn
   | a64_nop => 0xD503201F%N
+  | a64_wfi => 0xD503207F%N
   | a64_ret => 0xD65F03C0%N
   end.
 
@@ -594,6 +596,7 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_rev16 _is64 rd rn => (rd < 31)%nat /\ (rn < 31)%nat
   | a64_rev _is64 rd rn => (rd < 31)%nat /\ (rn < 31)%nat
   | a64_nop => True
+  | a64_wfi => True
   | a64_ret => True
   end.
 
@@ -934,6 +937,11 @@ Example a64_encode_udiv_w_smoke :
   [0xA3%N; 0x09%N; 0xCE%N; 0x1A%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_wfi_smoke :
+  a64_encode a64_wfi =
+  [0x7F%N; 0x20%N; 0x03%N; 0xD5%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_nop_smoke :
   a64_encode a64_nop =
   [0x1F%N; 0x20%N; 0x03%N; 0xD5%N].
@@ -948,6 +956,7 @@ Print Assumptions a64_le32_length.
 Print Assumptions a64_le32_byte_lt.
 Print Assumptions a64_encode_length.
 Print Assumptions a64_encode_byte_lt.
+Print Assumptions a64_encode_wfi_smoke.
 Print Assumptions a64_encode_movz_smoke.
 Print Assumptions a64_encode_str_w_smoke.
 Print Assumptions a64_encode_subs_w_smoke.

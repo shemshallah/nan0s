@@ -65,6 +65,15 @@ Definition a64_set_flags (s : A64State) (zf cf : bool) : A64State :=
      a64_halted := a64_halted s;
      a64_out := a64_out s |}.
 
+Definition a64_set_halted (s : A64State) (h : bool) : A64State :=
+  {| a64_reg := a64_reg s;
+     a64_mem := a64_mem s;
+     a64_pc := a64_pc s;
+     a64_zf := a64_zf s;
+     a64_cf := a64_cf s;
+     a64_halted := h;
+     a64_out := a64_out s |}.
+
 Definition a64_append_out (s : A64State) (v : N) : A64State :=
   {| a64_reg := a64_reg s;
      a64_mem := a64_mem s;
@@ -527,6 +536,7 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
         (if is64 then a64_rev_x_val (a64_reg s rn)
                   else a64_rev_w_val (a64_reg s rn))
   | a64_nop => s
+  | a64_wfi => a64_set_halted s true
   | a64_ret => a64_set_pc s (a64_reg s 30)
   end.
 
@@ -855,6 +865,10 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_wfi_halted :
+  forall s, a64_halted (a64_exec a64_wfi s) = true.
+Proof. intro s. unfold a64_exec. reflexivity. Qed.
+
 Lemma a64_exec_nop :
   forall s, a64_exec a64_nop s = s.
 Proof. intro s. reflexivity. Qed.
@@ -863,6 +877,7 @@ Print Assumptions a64_set_reg_same.
 Print Assumptions a64_set_reg_other.
 Print Assumptions a64_set_mem_same.
 Print Assumptions a64_append_out_mem.
+Print Assumptions a64_exec_wfi_halted.
 Print Assumptions a64_exec_movz_w_reg.
 Print Assumptions a64_exec_add_w_reg.
 Print Assumptions a64_exec_ldr_w_reg.
