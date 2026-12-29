@@ -464,23 +464,6 @@ Proof.
   apply a64_step_encode_nop.
 Qed.
 
-Lemma a64_run_encode_wfi_after_step :
-  forall k,
-    a64_run (S k)
-      (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi))) =
-    a64_set_halted
-      (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi))) true.
-Proof.
-  intro k.
-  change (a64_run k
-    (a64_step
-      (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi)))) =
-    a64_set_halted
-      (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi))) true).
-  rewrite a64_step_encode_wfi.
-  apply a64_run_halted. reflexivity.
-Qed.
-
 Lemma a64_run_zero :
   forall s, a64_run 0%nat s = s.
 Proof. reflexivity. Qed.
@@ -544,6 +527,23 @@ Proof.
   intros n k s H.
   rewrite a64_run_add.
   apply a64_run_halted. exact H.
+Qed.
+
+Lemma a64_run_encode_wfi_after_step :
+  forall k,
+    a64_run (S k)
+      (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi))) =
+    a64_set_halted
+      (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi))) true.
+Proof.
+  intro k.
+  change (a64_run k
+    (a64_step
+      (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi)))) =
+    a64_set_halted
+      (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi))) true).
+  rewrite a64_step_encode_wfi.
+  apply a64_run_halted. reflexivity.
 Qed.
 
 Definition a64_bcond_taken_state : A64State :=
