@@ -50,6 +50,7 @@ Inductive A64ShiftOp :=
 Inductive A64Instr :=
 | a64_movz_w (rd : nat) (imm16 : N) (hw : nat)
 | a64_movk_w (rd : nat) (imm16 : N) (hw : nat)
+| a64_movn_w (rd : nat) (imm16 : N) (hw : nat)
 | a64_add_w_imm (rd rn : nat) (imm12 : N)
 | a64_sub_w_imm (rd rn : nat) (imm12 : N)
 | a64_subs_w_imm (rd rn : nat) (imm12 : N)
@@ -59,6 +60,7 @@ Inductive A64Instr :=
 | a64_str_w (rt rn : nat) (imm12 : N)
 | a64_movz_x (rd : nat) (imm16 : N) (hw : nat)
 | a64_movk_x (rd : nat) (imm16 : N) (hw : nat)
+| a64_movn_x (rd : nat) (imm16 : N) (hw : nat)
 | a64_ldr_x (rt rn : nat) (imm12 : N)
 | a64_str_x (rt rn : nat) (imm12 : N)
 | a64_br (rn : nat)
@@ -193,6 +195,14 @@ Definition a64_movz_x_word
 Definition a64_movk_x_word
     (rd : nat) (imm16 : N) (hw : nat) : N :=
   a64_imm16_word 0xF2800000%N rd imm16 hw.
+
+Definition a64_movn_w_word
+    (rd : nat) (imm16 : N) (hw : nat) : N :=
+  a64_imm16_word 0x12800000%N rd imm16 hw.
+
+Definition a64_movn_x_word
+    (rd : nat) (imm16 : N) (hw : nat) : N :=
+  a64_imm16_word 0x92800000%N rd imm16 hw.
 
 Definition a64_br_word (rn : nat) : N :=
   N.lor 0xD61F0000%N
@@ -559,6 +569,7 @@ Definition a64_word (i : A64Instr) : N :=
   match i with
   | a64_movz_w rd imm16 hw => a64_movz_w_word rd imm16 hw
   | a64_movk_w rd imm16 hw => a64_movk_w_word rd imm16 hw
+  | a64_movn_w rd imm16 hw => a64_movn_w_word rd imm16 hw
   | a64_add_w_imm rd rn imm12 =>
       a64_imm12_word 0x11000000%N rd rn imm12
   | a64_sub_w_imm rd rn imm12 =>
@@ -575,6 +586,7 @@ Definition a64_word (i : A64Instr) : N :=
       a64_imm12_word 0xB9000000%N rt rn imm12
   | a64_movz_x rd imm16 hw => a64_movz_x_word rd imm16 hw
   | a64_movk_x rd imm16 hw => a64_movk_x_word rd imm16 hw
+  | a64_movn_x rd imm16 hw => a64_movn_x_word rd imm16 hw
   | a64_ldr_x rt rn imm12 =>
       a64_imm12_word 0xF9400000%N rt rn imm12
   | a64_str_x rt rn imm12 =>
@@ -740,6 +752,8 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
       (rd < 32)%nat /\ (imm16 < 2 ^ 16)%N /\ (hw < 4)%nat
   | a64_movk_w rd imm16 hw =>
       (rd < 32)%nat /\ (imm16 < 2 ^ 16)%N /\ (hw < 4)%nat
+  | a64_movn_w rd imm16 hw =>
+      (rd < 32)%nat /\ (imm16 < 2 ^ 16)%N /\ (hw < 4)%nat
   | a64_add_w_imm rd rn imm12 =>
       (rd < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
   | a64_sub_w_imm rd rn imm12 =>
@@ -757,6 +771,8 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_movz_x rd imm16 hw =>
       (rd < 32)%nat /\ (imm16 < 2 ^ 16)%N /\ (hw < 4)%nat
   | a64_movk_x rd imm16 hw =>
+      (rd < 32)%nat /\ (imm16 < 2 ^ 16)%N /\ (hw < 4)%nat
+  | a64_movn_x rd imm16 hw =>
       (rd < 32)%nat /\ (imm16 < 2 ^ 16)%N /\ (hw < 4)%nat
   | a64_ldr_x rt rn imm12 =>
       (rt < 32)%nat /\ (rn < 32)%nat /\ (imm12 < 2 ^ 12)%N
@@ -1005,6 +1021,26 @@ Qed.
 Example a64_encode_movz_smoke :
   a64_encode (a64_movz_w 1 0x900%N 1) =
   [0x01%N; 0x20%N; 0xA1%N; 0x52%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_movn_w_zero_smoke :
+  a64_encode (a64_movn_w 0 0%N 0) =
+  [0x00%N; 0x00%N; 0x80%N; 0x12%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_movn_x_smoke :
+  a64_encode (a64_movn_x 1 0x1234%N 0) =
+  [0x81%N; 0x46%N; 0x82%N; 0x92%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_movn_w_hw1_smoke :
+  a64_encode (a64_movn_w 2 1%N 1) =
+  [0x22%N; 0x00%N; 0xA0%N; 0x12%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_movn_x_hw3_smoke :
+  a64_encode (a64_movn_x 3 0xFFFF%N 3) =
+  [0xE3%N; 0xFF%N; 0xFF%N; 0x92%N].
 Proof. vm_compute. reflexivity. Qed.
 
 Example a64_encode_movz_w2_smoke :
@@ -1811,6 +1847,10 @@ Print Assumptions a64_encode_mrs_cntvct_smoke.
 Print Assumptions a64_encode_sdiv_w_smoke.
 Print Assumptions a64_encode_sdiv_x_smoke.
 Print Assumptions a64_encode_wfi_smoke.
+Print Assumptions a64_encode_movn_w_zero_smoke.
+Print Assumptions a64_encode_movn_x_smoke.
+Print Assumptions a64_encode_movn_w_hw1_smoke.
+Print Assumptions a64_encode_movn_x_hw3_smoke.
 Print Assumptions a64_encode_movz_smoke.
 Print Assumptions a64_encode_str_w_smoke.
 Print Assumptions a64_encode_subs_w_smoke.

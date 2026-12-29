@@ -91,10 +91,14 @@ Definition a64_decode_word (w0 : N) : option A64Instr :=
     Some (a64_movz_w (a64_dec_rd w) (a64_dec_imm16 w) (a64_dec_hw w))
   else if N.eqb (N.land w 0xFF800000%N) 0x72800000%N then
     Some (a64_movk_w (a64_dec_rd w) (a64_dec_imm16 w) (a64_dec_hw w))
+  else if N.eqb (N.land w 0xFF800000%N) 0x12800000%N then
+    Some (a64_movn_w (a64_dec_rd w) (a64_dec_imm16 w) (a64_dec_hw w))
   else if N.eqb (N.land w 0xFF800000%N) 0xD2800000%N then
     Some (a64_movz_x (a64_dec_rd w) (a64_dec_imm16 w) (a64_dec_hw w))
   else if N.eqb (N.land w 0xFF800000%N) 0xF2800000%N then
     Some (a64_movk_x (a64_dec_rd w) (a64_dec_imm16 w) (a64_dec_hw w))
+  else if N.eqb (N.land w 0xFF800000%N) 0x92800000%N then
+    Some (a64_movn_x (a64_dec_rd w) (a64_dec_imm16 w) (a64_dec_hw w))
   else if N.eqb (N.land w 0xFFE0FFE0%N) 0x2A0003E0%N then
     Some (a64_mov_w_reg (a64_dec_rd w) (a64_dec_rm w))
   else if N.eqb (N.land w 0xFFE0FFE0%N) 0xAA0003E0%N then
@@ -606,7 +610,23 @@ Example a64_decode_movz_smoke :
   Some (a64_movz_w 1 0x900%N 1).
 Proof. vm_compute. reflexivity. Qed.
 
-Example a64_decode_movz_w2_smoke :
+Example a64_decode_movn_w_zero_smoke :
+  a64_decode_word 0x12800000%N = Some (a64_movn_w 0 0%N 0).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_movn_x_smoke :
+  a64_decode_word 0x92824681%N = Some (a64_movn_x 1 0x1234%N 0).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_movn_w_hw1_smoke :
+  a64_decode_word 0x12A00022%N = Some (a64_movn_w 2 1%N 1).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_movn_x_hw3_smoke :
+  a64_decode_word 0x92FFFFE3%N = Some (a64_movn_x 3 0xFFFF%N 3).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_movz_smoke :
   a64_decode_word 0x52800002%N =
   Some (a64_movz_w 2 0%N 0).
 Proof. vm_compute. reflexivity. Qed.
@@ -1599,6 +1619,10 @@ Print Assumptions a64_decode_encode_ret.
 Print Assumptions N_land_mask32_idem.
 Print Assumptions a64_decode_word_mask32.
 Print Assumptions a64_decode_wfi_smoke.
+Print Assumptions a64_decode_movn_w_zero_smoke.
+Print Assumptions a64_decode_movn_x_smoke.
+Print Assumptions a64_decode_movn_w_hw1_smoke.
+Print Assumptions a64_decode_movn_x_hw3_smoke.
 Print Assumptions a64_decode_movz_smoke.
 Print Assumptions a64_decode_str_w_smoke.
 Print Assumptions a64_decode_subs_w_smoke.

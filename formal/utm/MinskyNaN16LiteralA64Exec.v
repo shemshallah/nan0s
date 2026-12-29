@@ -506,6 +506,9 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
   | a64_movk_w rd imm16 hw =>
       a64_set_reg s rd
         (a64_insert_imm16 (a64_reg s rd) imm16 hw a64_mask32)
+  | a64_movn_w rd imm16 hw =>
+      a64_set_reg s rd
+        (N.lxor (a64_shift_imm16 imm16 hw a64_mask32) a64_mask32)
   | a64_add_w_imm rd rn imm12 =>
       a64_set_reg s rd
         (a64_add_w (a64_reg s rn) (N.land imm12 0xFFF%N))
@@ -540,6 +543,9 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
   | a64_movk_x rd imm16 hw =>
       a64_set_reg s rd
         (a64_insert_imm16 (a64_reg s rd) imm16 hw a64_mask64)
+  | a64_movn_x rd imm16 hw =>
+      a64_set_reg s rd
+        (N.lxor (a64_shift_imm16 imm16 hw a64_mask64) a64_mask64)
   | a64_ldr_x rt rn imm12 =>
       let addr := a64_offset_addr (a64_reg s rn) imm12 in
       a64_set_reg s rt (N.land (a64_mem s addr) a64_mask64)
@@ -1635,6 +1641,18 @@ Lemma a64_exec_mrs_cntvct_reg :
     a64_reg (a64_exec (a64_mrs_cntvct rt) s) rt = a64_cntvct s.
 Proof. intros. unfold a64_exec. apply a64_set_reg_same. Qed.
 
+Lemma a64_exec_movn_w_reg :
+  forall s rd imm16 hw,
+    a64_reg (a64_exec (a64_movn_w rd imm16 hw) s) rd =
+    N.lxor (a64_shift_imm16 imm16 hw a64_mask32) a64_mask32.
+Proof. intros. unfold a64_exec. apply a64_set_reg_same. Qed.
+
+Lemma a64_exec_movn_x_reg :
+  forall s rd imm16 hw,
+    a64_reg (a64_exec (a64_movn_x rd imm16 hw) s) rd =
+    N.lxor (a64_shift_imm16 imm16 hw a64_mask64) a64_mask64.
+Proof. intros. unfold a64_exec. apply a64_set_reg_same. Qed.
+
 Lemma a64_exec_wfi_halted :
   forall s, a64_halted (a64_exec a64_wfi s) = true.
 Proof. intro s. unfold a64_exec. reflexivity. Qed.
@@ -1649,6 +1667,8 @@ Print Assumptions a64_set_mem_same.
 Print Assumptions a64_append_out_mem.
 Print Assumptions a64_exec_mrs_cntfrq_reg.
 Print Assumptions a64_exec_mrs_cntvct_reg.
+Print Assumptions a64_exec_movn_w_reg.
+Print Assumptions a64_exec_movn_x_reg.
 Print Assumptions a64_exec_wfi_halted.
 Print Assumptions a64_exec_movz_w_reg.
 Print Assumptions a64_exec_add_w_reg.
