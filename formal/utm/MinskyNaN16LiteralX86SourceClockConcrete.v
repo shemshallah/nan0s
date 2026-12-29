@@ -27,6 +27,7 @@ From NaNLM Require Import MinskyNaN16LiteralMachine
   MinskyNaN16LiteralUnifiedP1L
   MinskyNaN16LiteralUnifiedP1R3
   MinskyNaN16LiteralUnifiedP1FFam
+  MinskyNaN16LiteralUnifiedP1RF
   MinskyNaN16LiteralUnifiedP1R
   MinskyNaN16LiteralUnifiedP2
   MinskyNaN16LiteralUnifiedP2R
