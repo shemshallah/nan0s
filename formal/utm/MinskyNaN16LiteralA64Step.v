@@ -1443,6 +1443,42 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma a64_N_of_nat_add0 :
+  forall m, N.add (N.of_nat m) 0%N = N.of_nat (m + 0)%nat.
+Proof.
+  intro m. apply N2Nat.inj.
+  rewrite N2Nat.inj_add.
+  rewrite !Nat2N.id.
+  cbn. reflexivity.
+Qed.
+
+Lemma a64_N_of_nat_add1 :
+  forall m, N.add (N.of_nat m) 1%N = N.of_nat (m + 1)%nat.
+Proof.
+  intro m. apply N2Nat.inj.
+  rewrite N2Nat.inj_add.
+  rewrite !Nat2N.id.
+  cbn. reflexivity.
+Qed.
+
+Lemma a64_N_of_nat_add2 :
+  forall m, N.add (N.of_nat m) 2%N = N.of_nat (m + 2)%nat.
+Proof.
+  intro m. apply N2Nat.inj.
+  rewrite N2Nat.inj_add.
+  rewrite !Nat2N.id.
+  cbn. reflexivity.
+Qed.
+
+Lemma a64_N_of_nat_add3 :
+  forall m, N.add (N.of_nat m) 3%N = N.of_nat (m + 3)%nat.
+Proof.
+  intro m. apply N2Nat.inj.
+  rewrite N2Nat.inj_add.
+  rewrite !Nat2N.id.
+  cbn. reflexivity.
+Qed.
+
 Lemma a64_byte_prefix_lt :
   forall l1 l rest j,
     (j < length l1)%nat ->
@@ -1513,17 +1549,10 @@ Proof.
   intros is rest k Hk.
   unfold a64_fetch32.
   rewrite <- (N.add_0_r (N.of_nat (4 * k)%nat)).
-  change (unpack_word_le
-    [a64_byte (a64_load_bytes (a64_program_bytes is ++ rest))
-       (N.add (N.of_nat (4 * k)%nat) (N.of_nat 0%nat));
-     a64_byte (a64_load_bytes (a64_program_bytes is ++ rest))
-       (N.add (N.of_nat (4 * k)%nat) (N.of_nat 1%nat));
-     a64_byte (a64_load_bytes (a64_program_bytes is ++ rest))
-       (N.add (N.of_nat (4 * k)%nat) (N.of_nat 2%nat));
-     a64_byte (a64_load_bytes (a64_program_bytes is ++ rest))
-       (N.add (N.of_nat (4 * k)%nat) (N.of_nat 3%nat))] =
-    N.land (a64_word (nth k is a64_nop)) 0xFFFFFFFF%N).
-  rewrite !a64_N_of_nat_add.
+  rewrite a64_N_of_nat_add0.
+  rewrite a64_N_of_nat_add1.
+  rewrite a64_N_of_nat_add2.
+  rewrite a64_N_of_nat_add3.
   assert (H0 : (0 < 4)%nat) by lia.
   assert (H1 : (1 < 4)%nat) by lia.
   assert (H2 : (2 < 4)%nat) by lia.
