@@ -1901,6 +1901,9 @@
 .equ W_FPM_PADD    0xF097A  ; struct field inner array dimensions (8)
 .equ W_FP_PBASE    0xF0982  ; saved parameter declarator stack slot across state restore
 .equ W_FP_PTYPE    0xF0983  ; saved parameter declarator type across state restore
+.equ W_FPM_DECMASK 0xF0984  ; struct field per-pointer-layer const bits
+.equ W_FPM_DECBIT  0xF0985  ; struct field pointer layer bit cursor
+.equ W_FPM_OBJCONST 0xF0986 ; struct field top-level pointer object const flag
 .equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
 .equ W_PA_BCONST  0xF0969  ; pointer-to-array declarator base const flag
 .equ W_PA_OBCONST 0xF096A  ; saved outer-function pointer-to-array base const
@@ -13841,6 +13844,10 @@ LD r1,r0,#W_TCONST
 ST r1,r0,#W_FPM_BCONST
 ST r0,r0,#W_FPM_NPTA
 ST r0,r0,#W_FPM_PADN
+ST r0,r0,#W_FPM_DECMASK
+ST r0,r0,#W_FPM_OBJCONST
+MOVI r1,1
+ST r1,r0,#W_FPM_DECBIT
 LD r1,r0,#W_PARAMP
 ST r1,r0,#W_FPSTART
 ST r0,r0,#W_FPNP
@@ -13857,6 +13864,7 @@ ST r1,r0,#W_FPM_CLS
 MOVI r1,1
 ST r1,r0,#W_FPM_MF
 ST r0,r0,#W_FPM_STARS
+CALL @pssfp_qual_note
 JMP @pssfp_stars
 pssfp_plain_ptr:
 MOVI r1,#P_STAR
@@ -13864,6 +13872,7 @@ MOVI r2,36
 CALL @p_expect_p
 MOVI r1,1
 ST r1,r0,#W_FPM_STARS
+CALL @pssfp_qual_note
 pssfp_stars:
 ; direct nested function-pointer field returning pointer-to-array:
 ; RET (*(*name)(params))[N] (one outer star already consumed)
@@ -13907,6 +13916,7 @@ CALL @p_adv
 LD r1,r0,#W_FPM_STARS
 ADDI r1,r1,1
 ST r1,r0,#W_FPM_STARS
+CALL @pssfp_qual_note
 JMP @pssfp_stars
 pssfp_name:
 LD r1,r0,#W_TKA
@@ -13925,6 +13935,14 @@ LD r1,r3,0
 CALL @sym_entry
 LD r2,r0,#W_ACCESS
 ST r2,r1,#SY_CLS
+LD r2,r0,#W_FPM_OBJCONST
+CMP r2,r0
+JMP[EQ] @pssfp_nm_nc
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
+pssfp_nm_nc:
 CALL @p_adv
 pssfp_after_name:
 ; optional inner array suffix (array of pointer/function-pointer fields)
@@ -14196,15 +14214,34 @@ ST r1,r0,#W_STYPE
 LD r2,r0,#W_FPM_STARS
 JMP @pssfp_wrap_l
 pssfp_plain_wrap:
+; first parsed star is the base pointer to function; remaining outer
+; pointer layers use each inner pointer object's const qualifier
 LD r1,r0,#W_TY_TMP
+CALL @ty_ptr
 ST r1,r0,#W_STYPE
+LD r2,r0,#W_FPM_STARS
+ADDI r2,r2,-1
+ST r2,r0,#W_FPM_STARS
 pssfp_stars_wrap:
 LD r2,r0,#W_FPM_STARS
 pssfp_wrap_l:
 CMP r2,r0
 JMP[EQ] @pssfp_dims_chk
+LD r1,r0,#W_FPM_DECMASK
+MOVI r2,1
+BOOL.8 r1,r1,r2
+LD r3,r0,#W_FPM_DECMASK
+SHR r3,r3,1
+ST r3,r0,#W_FPM_DECMASK
+CMP r1,r0
+JMP[NE] @pssfp_wrap_const
 LD r1,r0,#W_STYPE
 CALL @ty_ptr
+JMP @pssfp_wrap_store
+pssfp_wrap_const:
+LD r1,r0,#W_STYPE
+CALL @ty_ptr_const
+pssfp_wrap_store:
 ST r1,r0,#W_STYPE
 LD r2,r0,#W_FPM_STARS
 SUB r2,r2,r13
@@ -45097,6 +45134,29 @@ pfpq_done:
 ADDI r3,r14,-1
 LD r1,r3,0
 ADDI r14,r14,-1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; pssfp_qual_note: current token follows a pointer star in a struct/class
+; field declarator; consume pointer qualifiers, record this layer's const
+; bit for outer pointer wrapping, and leave the last star's const as the
+; top-level pointer object const flag.
+pssfp_qual_note:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_fp_ptr_quals
+ST r1,r0,#W_FPM_OBJCONST
+CMP r1,r0
+JMP[EQ] @psqn_nobit
+LD r2,r0,#W_FPM_DECMASK
+LD r3,r0,#W_FPM_DECBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FPM_DECMASK
+psqn_nobit:
+LD r2,r0,#W_FPM_DECBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FPM_DECBIT
 SUB r14,r14,r13
 LD r15,r14,0
 RET

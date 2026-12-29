@@ -4452,10 +4452,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       initialization, calls/indexing/sizeof, host clang++/g++ parity and native
       x86-64; 10 negatives cover missing bracket/parens, malformed nested
       grouping, dimension/parameter mismatches, const-drop assignments and
-      nested const-return mismatches rejected by both hosts; limits: top-level
-      pointer-object const field declarators, static data members with
-      parenthesized pointer-to-array declarators, inner pointer qualifiers/const
-      and nested member-function-pointer PTA forms remain open; new scratch
+      nested const-return mismatches rejected by both hosts; limits at that
+      slice: top-level pointer-object const field declarators, static data
+      members with parenthesized pointer-to-array declarators, inner pointer
+      qualifiers/const and nested member-function-pointer PTA forms remain
+      open (pointer-object and inner pointer-layer qualifiers are addressed
+      by `ncc_cpp_ptafqual_gate` below); new scratch
       W_FPM_BCONST/W_FPM_NPTA/W_FPM_PADN/W_FPM_PADD at 0xF0977..0xF0981;
       gated by `ncc_cpp_ptafield_gate`.
 - [x] C++ function definitions returning pointer-to-array with
@@ -4476,6 +4478,30 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       level and pointer-object const/qualifiers on nested parameters remain
       open; new scratch W_FP_PBASE/W_FP_PTYPE at 0xF0982..0xF0983; gated by
       `ncc_cpp_ptaparam_gate`.
+- [x] C++ pointer cv-qualifiers in pointer-to-array/function-pointer fields:
+      pssfp_qual_note consumes const/volatile/restrict after each pointer star
+      in parenthesized field declarators via p_fp_ptr_quals, records per-layer
+      const bits in W_FPM_DECMASK/W_FPM_DECBIT and leaves the last star's
+      const as the top-level object flag in W_FPM_OBJCONST; pssfp_nm marks
+      top-level const field symbols with SY_USED 0x80000000; plain PTA/
+      function/member-function pointer paths build the first parsed star as
+      the base pointer and wrap remaining layers with ty_ptr_const/ty_ptr
+      using inner const bits, covering `int (* const p)[3]`,
+      `const int (* const cp)[3]`, `int (* const *pp)[3]`,
+      `int (** const qq)[3]`, `int (* const * const both)[3]`,
+      `int (* const a[2])[3]`, `int (* const f)(int)`,
+      `int (* const *fp)(int)` and `int (M::* const mp)() const`; positive
+      covers default/constructor/aggregate/copy init, reads, valid inner
+      pointer/pointee writes, sizeof, host clang++/g++ parity and native
+      x86-64; 10 negatives cover const field reassignment, inherited const
+      fields, pointer-to-const-pointer/function-pointer writes, implicit
+      inner-const drop, const function/member-pointer reassignment and const
+      array element writes rejected by both hosts (!C000B); limits: nested
+      member-function-pointer PTA forms, qualifiers inside nested direct
+      function-pointer PTA fields, static data members with parenthesized PTA
+      declarators and volatile/restrict enforcement remain open; new scratch
+      W_FPM_DECMASK/W_FPM_DECBIT/W_FPM_OBJCONST at 0xF0984..0xF0986; gated by
+      `ncc_cpp_ptafqual_gate`.
 - [x] C++ out-of-line member operator* definitions: p_memptr_pending's
       lookahead scanner treated `Class :: operator *` as a class-qualified
       member-pointer declarator (`Class::member*`), making p_memptr_parse look

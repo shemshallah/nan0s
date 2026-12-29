@@ -3202,11 +3202,13 @@ order for the rest of the P1 C++17 track.
   calls/indexing/`sizeof` with host clang++/g++ parity and native x86-64; 10
   negatives cover missing brackets/parentheses, malformed nested grouping,
   dimension/parameter mismatches, const-drop assignments and nested
-  const-return mismatches rejected by both hosts.  Limits: top-level
-  pointer-object const field declarators (`int (* const p)[3]`), static data
-  members with parenthesized pointer-to-array declarators, inner pointer
-  qualifiers/const and nested member-function-pointer PTA forms remain open.
-  New scratch `W_FPM_BCONST`/`W_FPM_NPTA`/`W_FPM_PADN`/`W_FPM_PADD` occupy
+  const-return mismatches rejected by both hosts.  Limits at that slice:
+  top-level pointer-object const field declarators (`int (* const p)[3]`),
+  static data members with parenthesized pointer-to-array declarators, inner
+  pointer qualifiers/const and nested member-function-pointer PTA forms
+  remain open (pointer-object and inner pointer-layer qualifiers are
+  addressed by the `ncc_cpp_ptafqual_gate` item below).  New scratch
+  `W_FPM_BCONST`/`W_FPM_NPTA`/`W_FPM_PADN`/`W_FPM_PADD` occupy
   `0xF0977`..`0xF0981`.
 
 - **Function definitions returning pointer-to-array with pointer-to-array
@@ -3226,6 +3228,38 @@ order for the rest of the P1 C++17 track.
   both hosts.  Limits: nesting deeper than one `p_funcptr_decl` recursion
   level and pointer-object const/qualifiers on nested parameters remain open.
   New scratch `W_FP_PBASE`/`W_FP_PTYPE` occupy `0xF0982`..`0xF0983`.
+
+- **Pointer cv-qualifiers in pointer-to-array and function-pointer fields**
+  (`tools/ncc_cpp_ptafqual_gate.sh`): `pssfp_qual_note` consumes optional
+  `const`/`volatile`/`restrict` qualifiers after each pointer star in
+  parenthesized struct/class field declarators through `p_fp_ptr_quals`,
+  records per-layer `const` bits in `W_FPM_DECMASK`/`W_FPM_DECBIT`
+  (`0xF0984`/`0xF0985`) and leaves the last star's `const` as the top-level
+  object flag in `W_FPM_OBJCONST` (`0xF0986`).  `pssfp_nm` applies that
+  flag as the existing member `SY_USED` const bit, so reassigning
+  `int (* const p)[3]`, `int (* const f)(int)`,
+  `int (M::* const mp)() const` or `int (* const a[2])[3]` elements reports
+  `!C000B`, including through inheritance.  Plain pointer-to-array,
+  function-pointer and member-function-pointer paths build the first parsed
+  star as the base pointer and wrap remaining layers with `ty_ptr_const`
+  when the inner pointer layer is `const` (otherwise `ty_ptr`), covering
+  inner pointer const (`int (* const *pp)[3]`, `int (** const qq)[3]`,
+  `int (* const * const both)[3]`, `int (* const *fp)(int)`) and integrating
+  with `ptr_const_check`/dereference constness.  Positive covers
+  top-level/base/inner const combinations, const function and member-function
+  pointer fields, array-of-const-pointer fields, default/constructor/
+  aggregate/copy initialization, valid inner-pointer and pointee writes,
+  `sizeof`, host clang++/g++ parity and native x86-64; 10 negatives cover
+  const field reassignment, inherited const fields, writes through pointer-
+  to-const-pointer and pointer-to-const-function-pointer fields, implicit
+  inner-const conversion drops, const function/member-function pointer
+  reassignment and const array element assignments rejected by both hosts
+  with `!C000B`.  Limits: nested member-function-pointer PTA forms,
+  qualifiers inside nested direct function-pointer PTA fields, static data
+  members with parenthesized pointer-to-array declarators and non-const-aware
+  `volatile`/`restrict` enforcement remain open.  New scratch
+  `W_FPM_DECMASK`/`W_FPM_DECBIT`/`W_FPM_OBJCONST` occupy
+  `0xF0984`..`0xF0986`.
 
 - **Out-of-line member `operator*` definitions**
   (`tools/ncc_cpp_outopstar_gate.sh`): `p_memptr_pending`'s lookahead scanner
