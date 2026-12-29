@@ -198,8 +198,9 @@ Lemma a64_fetch_instr_encoded :
     a64_decode_word (a64_word i).
 Proof.
   intro i.
-  unfold a64_fetch_instr, a64_state_of_mem, a64_encode.
-  cbn zeta.
+  change (a64_decode_word
+    (a64_fetch32 (a64_load_bytes (a64_le32 (a64_word i))) 0%N) =
+    a64_decode_word (a64_word i)).
   rewrite a64_fetch32_le32.
   apply a64_decode_word_mask32.
 Qed.
