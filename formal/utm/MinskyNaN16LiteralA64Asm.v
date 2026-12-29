@@ -271,6 +271,23 @@ Definition a64_tst_shift
     : A64Instr :=
   a64_logic_shift is64 a64_op_ands false 31 rn rm shift amount.
 
+Definition a64_cmn_reg
+    (is64 : bool) (rn rm : nat) : A64Instr :=
+  a64_adds_reg is64 false 31 rn rm.
+
+Definition a64_cmn_shift
+    (is64 : bool) (rn rm : nat) (shift : A64ShiftOp) (amount : N)
+    : A64Instr :=
+  a64_adds_shift is64 false 31 rn rm shift amount.
+
+Definition a64_negs
+    (is64 : bool) (rd rm : nat) : A64Instr :=
+  a64_adds_reg is64 true rd 31 rm.
+
+Definition a64_csetm
+    (is64 : bool) (rd : nat) (cond : N) : A64Instr :=
+  a64_csinv is64 rd 31 31 (N.lxor cond 1%N).
+
 Definition a64_cset (is64 : bool) (rd : nat) (cond : N) : A64Instr :=
   a64_csel is64 true rd 31 31 (N.lxor cond 1%N).
 
@@ -1034,6 +1051,26 @@ Example a64_encode_sub_shift_w_smoke :
   [0xA2%N; 0x04%N; 0x04%N; 0x4B%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_cmn_reg_smoke :
+  a64_encode (a64_cmn_reg false 2 3) =
+  [0x5F%N; 0x00%N; 0x03%N; 0x2B%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_cmn_shift_smoke :
+  a64_encode (a64_cmn_shift true 2 3 a64_shift_lsl 1%N) =
+  [0x5F%N; 0x04%N; 0x03%N; 0xAB%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_negs_w_smoke :
+  a64_encode (a64_negs false 2 3) =
+  [0xE2%N; 0x03%N; 0x03%N; 0x6B%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_csetm_eq_smoke :
+  a64_encode (a64_csetm false 3 0%N) =
+  [0xE3%N; 0x13%N; 0x9F%N; 0x5A%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_tst_reg_smoke :
   a64_encode (a64_tst_reg false 2 3) =
   [0x5F%N; 0x00%N; 0x03%N; 0x6A%N].
@@ -1489,6 +1526,10 @@ Print Assumptions a64_encode_lsl_imm_x_48_smoke.
 Print Assumptions a64_encode_add_shift_x_smoke.
 Print Assumptions a64_encode_add_shift_w_smoke.
 Print Assumptions a64_encode_sub_shift_w_smoke.
+Print Assumptions a64_encode_cmn_reg_smoke.
+Print Assumptions a64_encode_cmn_shift_smoke.
+Print Assumptions a64_encode_negs_w_smoke.
+Print Assumptions a64_encode_csetm_eq_smoke.
 Print Assumptions a64_encode_tst_reg_smoke.
 Print Assumptions a64_encode_tst_shift_smoke.
 Print Assumptions a64_encode_csinv_w_smoke.
