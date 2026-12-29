@@ -96,6 +96,11 @@ Inductive A64Instr :=
 | a64_strh_w_idx (rt rn rm : nat)
 | a64_ldrb_w_idx (rt rn rm : nat)
 | a64_strb_w_idx (rt rn rm : nat)
+| a64_ldrsb_w_idx (rt rn rm : nat)
+| a64_ldrsb_x_idx (rt rn rm : nat)
+| a64_ldrsh_w_idx (rt rn rm : nat)
+| a64_ldrsh_x_idx (rt rn rm : nat)
+| a64_ldrsw_x_idx (rt rn rm : nat)
 | a64_ldr_w_idx (rt rn rm : nat)
 | a64_str_w_idx (rt rn rm : nat)
 | a64_ldr_x_idx (rt rn rm : nat)
@@ -481,6 +486,11 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_strh_w_idx rt rn rm => a64_idx_mem_word 0x78207800%N rt rn rm
   | a64_ldrb_w_idx rt rn rm => a64_idx_mem_word 0x38607800%N rt rn rm
   | a64_strb_w_idx rt rn rm => a64_idx_mem_word 0x38207800%N rt rn rm
+  | a64_ldrsb_w_idx rt rn rm => a64_idx_mem_word 0x38E07800%N rt rn rm
+  | a64_ldrsb_x_idx rt rn rm => a64_idx_mem_word 0x38A07800%N rt rn rm
+  | a64_ldrsh_w_idx rt rn rm => a64_idx_mem_word 0x78E07800%N rt rn rm
+  | a64_ldrsh_x_idx rt rn rm => a64_idx_mem_word 0x78A07800%N rt rn rm
+  | a64_ldrsw_x_idx rt rn rm => a64_idx_mem_word 0xB8A07800%N rt rn rm
   | a64_ldr_w_idx rt rn rm => a64_idx_mem_word 0xB8607800%N rt rn rm
   | a64_str_w_idx rt rn rm => a64_idx_mem_word 0xB8207800%N rt rn rm
   | a64_ldr_x_idx rt rn rm => a64_idx_mem_word 0xF8607800%N rt rn rm
@@ -621,6 +631,16 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_ldrb_w_idx rt rn rm =>
       (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_strb_w_idx rt rn rm =>
+      (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_ldrsb_w_idx rt rn rm =>
+      (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_ldrsb_x_idx rt rn rm =>
+      (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_ldrsh_w_idx rt rn rm =>
+      (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_ldrsh_x_idx rt rn rm =>
+      (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_ldrsw_x_idx rt rn rm =>
       (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_ldr_w_idx rt rn rm =>
       (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
@@ -1031,6 +1051,31 @@ Example a64_encode_sdiv_x_smoke :
   [0xAD%N; 0x0D%N; 0xCE%N; 0x9A%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_ldrsb_w_idx_smoke :
+  a64_encode (a64_ldrsb_w_idx 2 3 4) =
+  [0x62%N; 0x78%N; 0xE4%N; 0x38%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ldrsb_x_idx_smoke :
+  a64_encode (a64_ldrsb_x_idx 1 4 5) =
+  [0x81%N; 0x78%N; 0xA5%N; 0x38%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ldrsh_w_idx_smoke :
+  a64_encode (a64_ldrsh_w_idx 5 6 7) =
+  [0xC5%N; 0x78%N; 0xE7%N; 0x78%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ldrsh_x_idx_smoke :
+  a64_encode (a64_ldrsh_x_idx 4 5 6) =
+  [0xA4%N; 0x78%N; 0xA6%N; 0x78%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ldrsw_x_idx_smoke :
+  a64_encode (a64_ldrsw_x_idx 6 7 8) =
+  [0xE6%N; 0x78%N; 0xA8%N; 0xB8%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_strb_w_post_smoke :
   a64_encode (a64_strb_w_post 13 24 1%N) =
   [0x0D%N; 0x17%N; 0x00%N; 0x38%N].
@@ -1138,6 +1183,11 @@ Print Assumptions a64_le32_length.
 Print Assumptions a64_le32_byte_lt.
 Print Assumptions a64_encode_length.
 Print Assumptions a64_encode_byte_lt.
+Print Assumptions a64_encode_ldrsb_w_idx_smoke.
+Print Assumptions a64_encode_ldrsb_x_idx_smoke.
+Print Assumptions a64_encode_ldrsh_w_idx_smoke.
+Print Assumptions a64_encode_ldrsh_x_idx_smoke.
+Print Assumptions a64_encode_ldrsw_x_idx_smoke.
 Print Assumptions a64_encode_strb_w_post_smoke.
 Print Assumptions a64_encode_ldrh_w_post_smoke.
 Print Assumptions a64_encode_strh_w_post_smoke.

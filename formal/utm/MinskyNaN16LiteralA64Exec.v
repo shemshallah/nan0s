@@ -593,6 +593,21 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
   | a64_strb_w_idx rt rn rm =>
       let addr := a64_idx_addr_scaled 0%N (a64_reg s rn) (a64_reg s rm) in
       a64_set_mem s addr (N.land (a64_reg s rt) 0xFF%N)
+  | a64_ldrsb_w_idx rt rn rm =>
+      let addr := a64_idx_addr_scaled 0%N (a64_reg s rn) (a64_reg s rm) in
+      a64_set_reg s rt (a64_sext_to false 8%N (a64_mem s addr))
+  | a64_ldrsb_x_idx rt rn rm =>
+      let addr := a64_idx_addr_scaled 0%N (a64_reg s rn) (a64_reg s rm) in
+      a64_set_reg s rt (a64_sext_to true 8%N (a64_mem s addr))
+  | a64_ldrsh_w_idx rt rn rm =>
+      let addr := a64_idx_addr_scaled 1%N (a64_reg s rn) (a64_reg s rm) in
+      a64_set_reg s rt (a64_sext_to false 16%N (a64_mem s addr))
+  | a64_ldrsh_x_idx rt rn rm =>
+      let addr := a64_idx_addr_scaled 1%N (a64_reg s rn) (a64_reg s rm) in
+      a64_set_reg s rt (a64_sext_to true 16%N (a64_mem s addr))
+  | a64_ldrsw_x_idx rt rn rm =>
+      let addr := a64_idx_addr_scaled 2%N (a64_reg s rn) (a64_reg s rm) in
+      a64_set_reg s rt (a64_sext_to true 32%N (a64_mem s addr))
   | a64_ldr_w_idx rt rn rm =>
       let addr := a64_idx_addr false (a64_reg s rn) (a64_reg s rm) in
       a64_set_reg s rt (N.land (a64_mem s addr) a64_mask32)
@@ -942,6 +957,56 @@ Proof.
   intros. unfold a64_exec. apply a64_set_mem_same.
 Qed.
 
+Lemma a64_exec_ldrsb_w_idx_reg :
+  forall s rt rn rm,
+    a64_reg (a64_exec (a64_ldrsb_w_idx rt rn rm) s) rt =
+    a64_sext_to false 8%N
+      (a64_mem s
+        (a64_idx_addr_scaled 0%N (a64_reg s rn) (a64_reg s rm))).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_ldrsb_x_idx_reg :
+  forall s rt rn rm,
+    a64_reg (a64_exec (a64_ldrsb_x_idx rt rn rm) s) rt =
+    a64_sext_to true 8%N
+      (a64_mem s
+        (a64_idx_addr_scaled 0%N (a64_reg s rn) (a64_reg s rm))).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_ldrsh_w_idx_reg :
+  forall s rt rn rm,
+    a64_reg (a64_exec (a64_ldrsh_w_idx rt rn rm) s) rt =
+    a64_sext_to false 16%N
+      (a64_mem s
+        (a64_idx_addr_scaled 1%N (a64_reg s rn) (a64_reg s rm))).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_ldrsh_x_idx_reg :
+  forall s rt rn rm,
+    a64_reg (a64_exec (a64_ldrsh_x_idx rt rn rm) s) rt =
+    a64_sext_to true 16%N
+      (a64_mem s
+        (a64_idx_addr_scaled 1%N (a64_reg s rn) (a64_reg s rm))).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_ldrsw_x_idx_reg :
+  forall s rt rn rm,
+    a64_reg (a64_exec (a64_ldrsw_x_idx rt rn rm) s) rt =
+    a64_sext_to true 32%N
+      (a64_mem s
+        (a64_idx_addr_scaled 2%N (a64_reg s rn) (a64_reg s rm))).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
 Lemma a64_exec_ldrb_w_idx_reg :
   forall s rt rn rm,
     a64_reg (a64_exec (a64_ldrb_w_idx rt rn rm) s) rt =
@@ -1195,6 +1260,11 @@ Print Assumptions a64_exec_movz_w_reg.
 Print Assumptions a64_exec_add_w_reg.
 Print Assumptions a64_exec_ldr_w_reg.
 Print Assumptions a64_exec_str_w_mem.
+Print Assumptions a64_exec_ldrsb_w_idx_reg.
+Print Assumptions a64_exec_ldrsb_x_idx_reg.
+Print Assumptions a64_exec_ldrsh_w_idx_reg.
+Print Assumptions a64_exec_ldrsh_x_idx_reg.
+Print Assumptions a64_exec_ldrsw_x_idx_reg.
 Print Assumptions a64_exec_ldrb_w_idx_reg.
 Print Assumptions a64_exec_strb_w_idx_mem.
 Print Assumptions a64_exec_ldr_w_idx_reg.
