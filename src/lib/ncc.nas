@@ -1905,6 +1905,7 @@
 .equ W_FPM_DECBIT  0xF0985  ; struct field pointer layer bit cursor
 .equ W_FPM_OBJCONST 0xF0986 ; struct field top-level pointer object const flag
 .equ W_FPM_STATIC  0xF0987  ; struct field parenthesized declarator is static
+.equ W_FPM_OUTCONST 0xF0988 ; out-of-line static pointer definition object const
 .equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
 .equ W_PA_BCONST  0xF0969  ; pointer-to-array declarator base const flag
 .equ W_PA_OBCONST 0xF096A  ; saved outer-function pointer-to-array base const
@@ -51058,6 +51059,7 @@ MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
 CALL @p_fp_ptr_quals
+ST r1,r0,#W_FPM_OUTCONST
 CALL @qual_first_sym_lookup
 MOVI r2,0xFFFF
 SHL r2,r2,16
@@ -51129,6 +51131,17 @@ ST r2,r0,#W_CURTHIS
 LD r3,r0,#W_MEMBIT
 LA r4,0x40000000
 CMP r3,r4
+JMP[EQ] @pde_osp_bit_ok
+MOVI r1,72
+CALL @p_err
+pde_osp_bit_ok:
+LD r1,r0,#W_FPM_OUTCONST
+LD r2,r0,#W_MS_MCONST
+CMP r2,r0
+JMP[EQ] @pde_osp_mc_zero
+MOVI r2,1
+pde_osp_mc_zero:
+CMP r1,r2
 JMP[EQ] @pde_osp_mem_ok
 MOVI r1,72
 CALL @p_err
@@ -51140,12 +51153,43 @@ CALL @p_array_suffix
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+MOVI r1,#P_LPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pde_osp_funcptr
 MOVI r1,#P_LBRACK
 CALL @p_at_p
 CMP r1,r0
 JMP[NE] @pde_osp_arr
 MOVI r1,10
 CALL @p_err
+pde_osp_funcptr:
+CALL @p_funcptr_param_list
+ST r2,r0,#W_FP_VAR
+ST r1,r0,#W_FPNP
+LD r3,r0,#W_FPNP
+LD r2,r0,#W_FPTYPEP
+SUB r2,r2,r3
+ST r2,r0,#W_FPSTART
+LD r1,r0,#W_DECLBASE
+LD r2,r0,#W_FPNP
+CALL @ty_func
+ST r1,r0,#W_TY_TMP
+LD r1,r0,#W_TY_TMP
+LD r2,r0,#W_FPSTART
+LD r3,r0,#W_FPNP
+CALL @ty_func_set_params
+LD r1,r0,#W_FP_VAR
+CMP r1,r0
+JMP[EQ] @pde_osp_fp_novar
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_variadic
+ST r1,r0,#W_TY_TMP
+pde_osp_fp_novar:
+LD r1,r0,#W_TY_TMP
+CALL @ty_ptr
+JMP @pde_osp_typed
 pde_osp_arr:
 LD r1,r0,#W_DECLBASE
 CALL @p_array_suffix

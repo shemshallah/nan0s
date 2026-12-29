@@ -3313,11 +3313,35 @@ order for the rest of the P1 C++17 track.
   negatives cover private access (`!C0058`), const pointer/pointee/inline
   const mutation (`!C000B`), dimension/const mismatches, defining a
   non-static member, wrong initializer type (`!C0048`), and missing trailing
-  suffix/closing parenthesis (`!C000A`), all rejected by both hosts.  Limits:
-  arrays of parenthesized static pointer-to-array members, out-of-line
-  parenthesized static function-pointer/member-pointer definitions and
-  pointer-to-member declarators remain open.  New scratch `W_FPM_STATIC`
-  occupies `0xF0987`.
+  suffix/closing parenthesis (`!C000A`), all rejected by both hosts.  Limits
+  at that slice: arrays of parenthesized static pointer-to-array members,
+  out-of-line parenthesized static function-pointer/member-pointer definitions
+  and pointer-to-member declarators remain open (out-of-line static
+  function-pointer definitions are covered by the `ncc_cpp_staticfp_gate`
+  item below).  New scratch `W_FPM_STATIC` occupies `0xF0987`.
+
+- **Out-of-line static function-pointer data member definitions**
+  (`tools/ncc_cpp_staticfp_gate.sh`): `pde_out_static_ptr` now recognizes a
+  trailing function-pointer parameter list after the member grouping `)` by
+  parsing it with `p_funcptr_param_list`, building `TY_FUNC` with
+  `ty_func_set_params` (plus the variadic marker when present), and wrapping
+  it in `ty_ptr` before the existing structural/pointee const compatibility
+  checks.  The pointer-object `const` qualifier after the outer star is
+  captured in new scratch `W_FPM_OUTCONST` (`0xF0988`) and compared against
+  the declared member's normalized `W_MS_MCONST` const marker, rejecting
+  omitted or repeated `const` on out-of-line definitions.  Positive covers
+  out-of-line definitions with one/two parameters, const pointer fields,
+  inline `static` initializers, zero-initialized definitions, nested-class
+  definitions, private friend access, qualified/object/arrow/bare `(*fp)`
+  calls, valid non-const retargeting, `sizeof`, host clang++/g++ parity and
+  native x86-64; 10 negatives cover private access (`!C0058`), const pointer
+  mutation (`!C000B`), signature/initializer/non-static/missing-member/const
+  mismatch (`!C0048`), missing parameter list (`!C000A`) and missing closing
+  parenthesis (`!C0017`), all rejected by both hosts.  Limits:
+  member-function-pointer parenthesized static definitions, arrays of static
+  function-pointer members, static function-pointer return-type cv matching
+  and direct unparenthesized `S::fp(...)`/bare `fp(...)` calls remain open.
+  New scratch `W_FPM_OUTCONST` occupies `0xF0988`.
 
 - **Out-of-line member `operator*` definitions**
   (`tools/ncc_cpp_outopstar_gate.sh`): `p_memptr_pending`'s lookahead scanner

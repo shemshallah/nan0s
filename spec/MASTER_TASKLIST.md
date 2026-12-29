@@ -4545,10 +4545,33 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (!C0058), const pointer/pointee/inline mutation (!C000B), dimension/const
       mismatch, non-static member definition, wrong initializer type (!C0048)
       and missing trailing suffix/closing paren (!C000A) rejected by both
-      hosts; limits: arrays of parenthesized static PTA members, out-of-line
-      parenthesized static function-pointer/member-pointer definitions and
-      pointer-to-member declarators remain open; new scratch W_FPM_STATIC at
-      0xF0987; gated by `ncc_cpp_staticpta_gate`.
+      hosts; limits at that slice: arrays of parenthesized static PTA
+      members, out-of-line parenthesized static function-pointer/member-pointer
+      definitions and pointer-to-member declarators remain open (out-of-line
+      static function-pointer definitions are covered by
+      `ncc_cpp_staticfp_gate` below); new scratch W_FPM_STATIC at 0xF0987;
+      gated by `ncc_cpp_staticpta_gate`.
+- [x] C++ out-of-line static function-pointer data member definitions:
+      pde_out_static_ptr detects a trailing function-pointer parameter list
+      after the member grouping ')', parses it with p_funcptr_param_list,
+      builds TY_FUNC + ty_func_set_params (including variadic marker) and
+      wraps it with ty_ptr before the existing structural/pointee const
+      compatibility checks; the outer-star pointer-object const qualifier is
+      stored in new scratch W_FPM_OUTCONST and compared against the normalized
+      declared member W_MS_MCONST marker so omitted/repeated const definitions
+      are rejected; positive covers out-of-line one/two-parameter definitions,
+      const pointer fields, inline static initializers, zero-initialized
+      definitions, nested classes, private friend access, qualified/object/
+      arrow/bare (*fp) calls, valid retargeting, sizeof, host clang++/g++
+      parity and native x86-64; 10 negatives cover private access (!C0058),
+      const pointer mutation (!C000B), signature/initializer/non-static/
+      missing-member/const mismatch (!C0048), missing parameter list (!C000A)
+      and missing closing paren (!C0017) rejected by both hosts; limits:
+      member-function-pointer parenthesized static definitions, arrays of
+      static function-pointer members, static function-pointer return-type cv
+      matching and direct unparenthesized S::fp(...)/bare fp(...) calls remain
+      open; new scratch W_FPM_OUTCONST at 0xF0988; gated by
+      `ncc_cpp_staticfp_gate`.
 - [x] C++ out-of-line member operator* definitions: p_memptr_pending's
       lookahead scanner treated `Class :: operator *` as a class-qualified
       member-pointer declarator (`Class::member*`), making p_memptr_parse look
