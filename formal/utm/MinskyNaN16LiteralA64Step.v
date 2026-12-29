@@ -4517,11 +4517,11 @@ Proof.
               ** exact Hzfr.
               ** split.
                  --- transitivity (a64_mem s2).
-                     ++ exact Hmemr.
-                     ++ unfold s2, s1. reflexivity.
+                     { exact Hmemr. }
+                     { unfold s2, s1. reflexivity. }
                  --- transitivity (a64_out s2).
-                     ++ exact Houtr.
-                     ++ unfold s2, s1. reflexivity.
+                     { exact Houtr. }
+                     { unfold s2, s1. reflexivity. }
 Qed.
 
 Definition a64_bcond_taken_state : A64State :=
