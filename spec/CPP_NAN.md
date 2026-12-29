@@ -3154,8 +3154,10 @@ order for the rest of the P1 C++17 track.
   outer `)`/`]` syntax, rejected by both hosts.  Limits: struct field members
   (separate `pssfp` parser, covered by the `ncc_cpp_ptafield_gate` item below),
   abstract `using`/cast type-ids (`p_funcptr_type`, covered by the
-  `ncc_cpp_nestedptatype_gate` item below), inner pointer qualifiers/const and
-  nested member-function-pointer forms remain open.  New scratch
+  `ncc_cpp_nestedptatype_gate` item below), inner pointer qualifiers/const
+  (inner top-level star qualifiers are covered by
+  `ncc_cpp_nestedptacv_gate` below; deeper/multi-layer qualifiers remain open)
+  and nested member-function-pointer forms remain open.  New scratch
   `W_NPTA`/`W_NPTA_C` occupy `0xF0975`..`0xF0976`.
 
 - **Abstract/cast type-id form of nested function-pointer declarators
@@ -3183,8 +3185,10 @@ order for the rest of the P1 C++17 track.
   path (covered by the `ncc_cpp_ptafield_gate` item below); direct named nested
   PTA parameters in PTA-returning function definitions (p_funcptr_decl
   recursion, covered by the `ncc_cpp_ptaparam_gate` item below), inner pointer
-  qualifiers/const and nested member-function-pointer forms remain open.  No
-  new scratch words.
+  qualifiers/const (inner top-level star qualifiers are covered by
+  `ncc_cpp_nestedptacv_gate` below; deeper/multi-layer qualifiers remain open)
+  and nested member-function-pointer forms remain open.  No new scratch
+  words.
 
 - **Struct/class data member fields with pointer-to-array and nested
   function-pointer PTA declarators** (`tools/ncc_cpp_ptafield_gate.sh`):
@@ -3254,12 +3258,36 @@ order for the rest of the P1 C++17 track.
   to-const-pointer and pointer-to-const-function-pointer fields, implicit
   inner-const conversion drops, const function/member-function pointer
   reassignment and const array element assignments rejected by both hosts
-  with `!C000B`.  Limits: nested member-function-pointer PTA forms,
-  qualifiers inside nested direct function-pointer PTA fields, static data
-  members with parenthesized pointer-to-array declarators and non-const-aware
-  `volatile`/`restrict` enforcement remain open.  New scratch
+  with `!C000B`.  Limits: nested member-function-pointer PTA forms, static
+  data members with parenthesized pointer-to-array declarators and
+  non-const-aware `volatile`/`restrict` enforcement remain open; qualifiers
+  inside nested direct function-pointer PTA fields are covered by the
+  `ncc_cpp_nestedptacv_gate` item below.  New scratch
   `W_FPM_DECMASK`/`W_FPM_DECBIT`/`W_FPM_OBJCONST` occupy
   `0xF0984`..`0xF0986`.
+
+- **Pointer qualifiers inside direct nested function-pointer PTA declarators**
+  (`tools/ncc_cpp_nestedptacv_gate.sh`): `p_funcptr_decl` consumes qualifiers
+  after the inner top-level star in `int (*(* const name)(...))[N]` via
+  `p_fp_ptr_quals` and stores the result in `W_FP_OBJ_CONST`, so existing
+  symbol const marking rejects reassignment of global/local/static/typedef/
+  parameter nested function pointers and accepts non-const ones.
+  `p_funcptr_type` consumes the same inner-star qualifiers and writes their
+  const flag into `W_FP_TCMASK` bit 0 for alias/type-id `W_TCONST`
+  propagation (`using U = int (*(* const)(int))[3]`, casts), and `pssfp`
+  consumes them through `pssfp_qual_note` to update `W_FPM_OBJCONST` for
+  direct/inherited member-field constness.  Positive covers global/local/
+  static/array declarations, struct fields, inherited fields, constructor/
+  default/copy initialization, named/using aliases, casts, const nested
+  parameters, calls/indexing/`sizeof`, valid non-const reassignment, host
+  clang++/g++ parity and native x86-64; 10 negatives cover const
+  reassignment for global/local/static/field/inherited/typedef/using/
+  parameter forms (`!C000B`) and const-return conversion mismatches
+  (`!C0048`), rejected by both hosts.  Limits: nested member-function-pointer
+  PTA forms, multi-star/pointer-to-const-pointer nested groupings (for
+  example `int (*(* const *pp)(int))[3]`) and static data members with
+  parenthesized pointer-to-array declarators remain open.  No new scratch
+  words.
 
 - **Out-of-line member `operator*` definitions**
   (`tools/ncc_cpp_outopstar_gate.sh`): `p_memptr_pending`'s lookahead scanner

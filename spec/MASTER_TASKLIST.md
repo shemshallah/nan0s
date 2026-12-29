@@ -4413,10 +4413,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       missing outer ')'/']' syntax rejected by both hosts; limits: struct
       field members (separate pssfp parser, covered by `ncc_cpp_ptafield_gate`
       below), abstract using/cast type-ids (p_funcptr_type, covered by
-      `ncc_cpp_nestedptatype_gate` below), inner pointer qualifiers/const and
-      nested member-function-pointer forms remain open; new scratch
-      W_NPTA/W_NPTA_C at 0xF0975..0xF0976; gated by
-      `ncc_cpp_nestedpta_gate`.
+      `ncc_cpp_nestedptatype_gate` below), inner pointer qualifiers/const
+      (inner top-level star qualifiers covered by `ncc_cpp_nestedptacv_gate`
+      below; deeper/multi-layer qualifiers remain open) and nested
+      member-function-pointer forms remain open; new scratch W_NPTA/W_NPTA_C
+      at 0xF0975..0xF0976; gated by `ncc_cpp_nestedpta_gate`.
 - [x] C++ abstract/cast type-id nested function-pointer declarators returning
       pointer-to-array: p_funcptr_type detects inner '(' + '*' after the initial
       outer star in `int (*(*)(int))[3]`, accepts an optional inner name,
@@ -4435,9 +4436,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       struct field members (pssfp, covered by `ncc_cpp_ptafield_gate` below),
       direct named nested PTA parameters in PTA-returning function definitions
       (p_funcptr_decl recursion, covered by `ncc_cpp_ptaparam_gate` below),
-      inner pointer qualifiers/const and nested member-function-pointer forms
-      remain open; no new scratch words; gated by
-      `ncc_cpp_nestedptatype_gate`.
+      inner pointer qualifiers/const (inner top-level star qualifiers covered
+      by `ncc_cpp_nestedptacv_gate` below; deeper/multi-layer qualifiers
+      remain open) and nested member-function-pointer forms remain open; no
+      new scratch words; gated by `ncc_cpp_nestedptatype_gate`.
 - [x] C++ struct/class data member fields with pointer-to-array and nested
       function-pointer PTA declarators: pssfp accepts plain pointer-to-array
       fields (`int (*p)[3]`, `const int (*cp)[3]`) via trailing '[N]' after
@@ -4497,11 +4499,30 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       fields, pointer-to-const-pointer/function-pointer writes, implicit
       inner-const drop, const function/member-pointer reassignment and const
       array element writes rejected by both hosts (!C000B); limits: nested
-      member-function-pointer PTA forms, qualifiers inside nested direct
-      function-pointer PTA fields, static data members with parenthesized PTA
-      declarators and volatile/restrict enforcement remain open; new scratch
+      member-function-pointer PTA forms, static data members with
+      parenthesized PTA declarators and volatile/restrict enforcement remain
+      open while qualifiers inside nested direct function-pointer PTA fields
+      are covered by `ncc_cpp_nestedptacv_gate` below; new scratch
       W_FPM_DECMASK/W_FPM_DECBIT/W_FPM_OBJCONST at 0xF0984..0xF0986; gated by
       `ncc_cpp_ptafqual_gate`.
+- [x] C++ pointer qualifiers inside direct nested function-pointer PTA
+      declarators: p_funcptr_decl consumes qualifiers after the inner top-level
+      star via p_fp_ptr_quals into W_FP_OBJ_CONST so existing symbol const
+      marking rejects reassignment of global/local/static/typedef/parameter
+      nested function pointers and allows non-const ones; p_funcptr_type
+      consumes the same qualifiers and writes their const flag into
+      W_FP_TCMASK bit 0 for alias/type-id W_TCONST propagation (using const
+      nested aliases and casts); pssfp consumes them via pssfp_qual_note to
+      update W_FPM_OBJCONST for direct/inherited field constness; positive
+      covers global/local/static/array/field/inherited/constructor/default/
+      copy/parameter/typedef/using/cast forms, valid non-const reassignment,
+      calls/indexing/sizeof, host clang++/g++ parity and native x86-64; 10
+      negatives cover const reassignment (!C000B) across forms and const-return
+      conversion mismatches (!C0048) rejected by both hosts; limits: nested
+      member-function-pointer PTA forms, multi-star/pointer-to-const-pointer
+      nested groupings and static data members with parenthesized PTA
+      declarators remain open; no new scratch words; gated by
+      `ncc_cpp_nestedptacv_gate`.
 - [x] C++ out-of-line member operator* definitions: p_memptr_pending's
       lookahead scanner treated `Class :: operator *` as a class-qualified
       member-pointer declarator (`Class::member*`), making p_memptr_parse look

@@ -13904,6 +13904,8 @@ CALL @p_adv
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
+; inner top-level pointer object qualifiers replace the outer star's flag
+CALL @pssfp_qual_note
 MOVI r1,1
 ST r1,r0,#W_FPM_NPTA
 JMP @pssfp_name
@@ -45512,6 +45514,10 @@ CALL @p_adv
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
+; inner top-level pointer object qualifiers replace the outer return-pointer
+; qualifier bits for alias/type-id const propagation
+CALL @p_fp_ptr_quals
+ST r1,r0,#W_FP_TCMASK
 ; optional inner name is accepted and ignored in abstract type-ids
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -46459,6 +46465,9 @@ CALL @p_adv
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
+; inner top-level pointer object qualifiers replace the outer star's flag
+CALL @p_fp_ptr_quals
+ST r1,r0,#W_FP_OBJ_CONST
 LD r1,r0,#W_PA_BCONST
 ST r1,r0,#W_NPTA_C
 MOVI r1,1
