@@ -4339,11 +4339,25 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       undeclared names/members, wrong-operator syntax, pointer noexcept
       mismatch, invalid lvalue/assignment uses and failed one-argument
       static_assert(noexcept(f())) with host clang++/g++ rejection of every
-      negative; limits: new/delete failure exceptions,
+      negative; limits at that slice: new/delete failure exceptions,
       implicit destructor exception specs, polymorphic typeid null throws and
-      throw expressions are not modelled, and the operand is only parsed for
-      call/type effects; new scratch W_NX_TRACK/W_NX_THROW at
-      0xF0C7A..0xF0C7B; gated by `ncc_cpp_noexceptop_gate`.
+      throw expressions were not modelled (new/delete/typeid covered by the
+      next item); the operand is only parsed for call/type effects; new
+      scratch W_NX_TRACK/W_NX_THROW at 0xF0C7A..0xF0C7B; gated by
+      `ncc_cpp_noexceptop_gate`.
+- [x] C++ noexcept new/delete/typeid completeness: pu_new marks
+      non-placement new/new[] expressions throwing while placement new stays
+      non-throwing (constructors still tracked); p_delete_expr is shared by
+      delete statements and expression parsing, suppressing noexcept tracking
+      only for the internal free call while destructor calls still check
+      symbol noexcept status; polymorphic glvalue typeid marks throwing while
+      other typeid operands remain non-throwing; built-in empty `<new>` and
+      `<typeinfo>` headers accepted by include resolution; positive covers
+      all these forms with host clang++/g++ parity and native x86-64; 12
+      negatives cover malformed new/delete/typeid and undeclared/invalid
+      operands rejected by both hosts; limits: implicit destructor exception
+      specs and throw expressions remain unmodelled; no new scratch words;
+      gated by `ncc_cpp_noexceptop2_gate`.
 - [x] Full C/C++ integer operators in constant-expression evaluator `p_cexpr`:
       p_cexpr now parses unary `+ - ! ~`, multiplicative `* / %`, additive
       `+ -`, shifts `<< >>`, relational `< <= > >=`, equality `== !=`, bitwise

@@ -3087,10 +3087,30 @@ order for the rest of the P1 C++17 track.
   names/members, wrong-operator syntax, pointer noexcept mismatch, invalid
   lvalue/assignment uses and a failed one-argument
   `static_assert(noexcept(f()))` with host clang++/g++ rejection of every
-  negative, plus native x86-64.  Limits: `new`/`delete` allocation/failure
-  exceptions, implicit destructor exception specifications, `typeid`
-  polymorphic null throws and `throw` expressions are not modelled; the
-  operand is parsed for call/type effects only (no runtime evaluation).
+  negative, plus native x86-64.  Limits at that slice: `new`/`delete`
+  allocation/failure exceptions, implicit destructor exception specifications,
+  `typeid` polymorphic null throws and `throw` expressions were not modelled;
+  the operand is parsed for call/type effects only (no runtime evaluation).
+  The next `ncc_cpp_noexceptop2_gate` item covers new/delete/typeid; implicit
+  destructor specs and `throw` expressions remain unmodelled.
+
+- **`noexcept` completeness for new, delete and typeid**
+  (`tools/ncc_cpp_noexceptop2_gate.sh`): non-placement `new`/`new[]`
+  expressions mark the noexcept operand potentially throwing in `pu_new`
+  (placement new remains non-throwing unless its constructor calls throw);
+  `delete`/`delete[]` are now parseable as expressions via `p_delete_expr`
+  shared with the statement parser, and the internal `free()` call suppresses
+  noexcept tracking only around its own I_CALL while destructor calls still
+  check their symbol noexcept bit; `typeid` on a polymorphic glvalue marks
+  throwing while type/non-polymorphic operands stay non-throwing.  Built-in
+  empty headers `<new>` and `<typeinfo>` are accepted by the include resolver
+  so standard C++ test sources including them compile.  Positive covers
+  new/new[]/placement new, delete with trivial/noexcept/noexcept(false)
+  destructors, and typeid on type/non-polymorphic/pointer/polymorphic-glvalue
+  operands with host clang++/g++ parity and native x86-64; 12 negatives cover
+  malformed new/delete/typeid and undeclared/invalid operands rejected by both
+  hosts.  Limits: implicit destructor exception specs and `throw` expressions
+  remain unmodelled; allocation failure paths are not executed.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

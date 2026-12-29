@@ -22809,6 +22809,7 @@ CALL @virt_entry_find
 CMP r1,r0
 JMP[EQ] @ptid_static
 ST r1,r0,#W_TI_ENT
+CALL @nx_mark_throw
 LD r1,r0,#W_LVAL
 CMP r1,r0
 JMP[EQ] @ptid_static
@@ -25229,6 +25230,9 @@ JMP[EQ] @pu_dynamic_cast
 MOVI r2,#KW_NEW
 CMP r1,r2
 JMP[EQ] @pu_new
+MOVI r2,#KW_DELETE
+CMP r1,r2
+JMP[EQ] @pu_delete
 ; scalar/typedef type functional cast: int(expr), unsigned long(expr), ...
 LD r1,r0,#W_TKA+1
 CALL @kw_is_type
@@ -35131,6 +35135,11 @@ CALL @p_expect_p
 MOVI r1,1
 ST r1,r0,#W_NEW_PLACE
 pu_new_not_place:
+LD r1,r0,#W_NEW_PLACE
+CMP r1,r0
+JMP[NE] @pu_new_place_ok
+CALL @nx_mark_throw
+pu_new_place_ok:
 CALL @p_typespec
 CALL @p_ptr_suffix
 ST r1,r0,#W_NEWTY
@@ -36740,6 +36749,9 @@ CALL @px_emit_store
 LD r1,r0,#W_TY_ID
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
+JMP @pu_done
+pu_delete:
+CALL @p_delete_expr
 JMP @pu_done
 pu_post:
 CALL @p_postfix
@@ -42253,8 +42265,16 @@ JMP @pst_d
 pst_goto:
 CALL @p_goto
 JMP @pst_d
-; delete p / delete[] p: free(low word of p), discard the result.
 pst_delete:
+CALL @p_delete_expr
+MOVI r1,#P_SEMI
+MOVI r2,22
+CALL @p_expect_p
+JMP @pst_d
+; delete p / delete[] p expression: free(low word of p), void result.
+p_delete_expr:
+ST r15,r14,0
+ADD r14,r14,r13
 ST r0,r0,#W_DELARR
 CALL @p_adv
 MOVI r1,#P_LBRACK
@@ -42410,18 +42430,27 @@ pstd_callfree:
 LD r2,r0,#W_FREESYM
 CMP r2,r0
 JMP[EQ] @pstd_nosym
+LD r1,r0,#W_NX_TRACK
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_NX_TRACK
 SUB r2,r2,r13
 MOVI r3,1
 SHL r3,r3,16
 BOOL.14 r2,r2,r3
 LA r1,#I_CALL
 CALL @ir_emit
+ADDI r14,r14,-1
+LD r1,r14,0
+ST r1,r0,#W_NX_TRACK
 LA r1,#I_POP
 CALL @ir_op
-MOVI r1,#P_SEMI
-MOVI r2,22
-CALL @p_expect_p
-JMP @pst_d
+MOVI r1,#T_VOID
+ST r1,r0,#W_ETYPE
+ST r0,r0,#W_LVAL
+SUB r14,r14,r13
+LD r15,r14,0
+RET
 pstd_nosym:
 MOVI r1,3
 CALL @p_err

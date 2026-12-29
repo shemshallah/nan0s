@@ -544,6 +544,7 @@ inc_std_tab:
 .word @inc_sh_tgmath, @inc_sh_time, @inc_sh_wchar, @inc_sh_wctype
 .word @inc_sh_stdatomic, @inc_sh_threads, @inc_sh_uchar
 .word @inc_sh_stdalign, @inc_sh_stdnoreturn
+.word @inc_sh_new, @inc_sh_typeinfo
 .word 0
 inc_sh_assert:
 .str "assert.h"
@@ -603,6 +604,10 @@ inc_sh_stdalign:
 .str "stdalign.h"
 inc_sh_stdnoreturn:
 .str "stdnoreturn.h"
+inc_sh_new:
+.str "new"
+inc_sh_typeinfo:
+.str "typeinfo"
 
 ; Optional path of the main source (a .str word pointer), set by callers that
 ; load the main file from NPAF.  Zero means "/".
