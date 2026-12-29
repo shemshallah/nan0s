@@ -3743,6 +3743,10 @@ def main() -> int:
                 "Theorem nan0s_unified_image_x86_source_clock_reference",
                 "Theorem nan0s_unified_image_x86_source_bounded_reference",
                 "Theorem nan0s_unified_image_x86_source_bounded_reference_iff",
+                "Theorem nan0s_unified_image_x86_source_halt_step_to_reference",
+                "Theorem nan0s_unified_image_x86_source_halt_step_iff",
+                "Theorem nan0s_unified_image_x86_source_universality_under_budget",
+                "Theorem nan0s_unified_image_x86_source_bounded_reference_iff_mono",
             )
         ),
     )

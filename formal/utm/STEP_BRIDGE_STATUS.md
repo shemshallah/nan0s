@@ -3297,7 +3297,13 @@ Bounded reflection
 source step bound `k <= Kw`.
 
 The x86-64 and 32-bit x86 block proofs now both have source-clock
-interfaces.  AArch64 formalization has started in
+interfaces.  The x86 track now also has the source-side halt-step API
+(`nan0s_unified_image_x86_source_halt_step_to_reference`,
+`nan0s_unified_image_x86_source_halt_step_iff`), an existential-budget
+universality capstone
+(`nan0s_unified_image_x86_source_universality_under_budget`), and
+horizon monotonicity (`..._bounded_reference_iff_mono`), mirroring the
+x86-64 bounded-source interface.  AArch64 formalization has started in
 `MinskyNaN16LiteralA64Asm.v` with a little-endian A64 instruction
 encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
 `ADD`/`SUB`/`SUBS`, register `ADDS`/`SUBS`/`CMP`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical

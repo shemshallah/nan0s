@@ -200,6 +200,96 @@ Proof.
       Hwf Hne Hlen Hok Hx).
 Qed.
 
+Theorem nan0s_unified_image_x86_source_halt_step_to_reference :
+  forall (p : nat) (rows : list WideSourceRow)
+    (c : LeftInfiniteConfig) (k : nat),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c) = p ->
+    left_infinite_ok c ->
+    lic_halted c = false ->
+    lic_halted (left_infinite_run k rows c) = true ->
+    (tape_lo + 2 * Nat.max k (lic_source_forward_clock rows c k)
+      + 2 <= 2 ^ 32)%nat ->
+    X86ClockReferenceHaltedRunN p rows c.
+Proof.
+  intros p rows c k Hwf Hne Hlen Hok Hhalt0 Hhaltk Hbound.
+  exact (nan0s_unified_image_x86_source_bounded_reference p rows c
+    (Nat.max k (lic_source_forward_clock rows c k))
+    Hwf Hne Hlen Hok Hhalt0 Hbound
+    (lic_source_bounded_halting_of_halt_step rows c k Hhaltk)).
+Qed.
+
+Theorem nan0s_unified_image_x86_source_halt_step_iff :
+  forall (p : nat) (rows : list WideSourceRow)
+    (c : LeftInfiniteConfig) (k : nat),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c) = p ->
+    left_infinite_ok c ->
+    lic_halted c = false ->
+    lic_halted (left_infinite_run k rows c) = true ->
+    (tape_lo + 2 * Nat.max k (lic_source_forward_clock rows c k)
+      + 2 <= 2 ^ 32)%nat ->
+    (left_infinite_eventually_halts rows c <->
+     X86ClockReferenceHaltedRunN p rows c).
+Proof.
+  intros p rows c k Hwf Hne Hlen Hok Hhalt0 Hhaltk Hbound.
+  assert (Href : X86ClockReferenceHaltedRunN p rows c).
+  { exact (nan0s_unified_image_x86_source_halt_step_to_reference p rows c k
+      Hwf Hne Hlen Hok Hhalt0 Hhaltk Hbound). }
+  split.
+  - intros _H. exact Href.
+  - intro Hx.
+    exact (X86ClockReferenceHaltedRunN_to_source_halt p rows c
+      Hwf Hne Hlen Hok Hx).
+Qed.
+
+Theorem nan0s_unified_image_x86_source_universality_under_budget :
+  forall (p : nat) (rows : list WideSourceRow)
+    (c : LeftInfiniteConfig),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c) = p ->
+    left_infinite_ok c ->
+    lic_halted c = false ->
+    (exists T,
+      (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat /\
+      lic_source_bounded_halting rows c T) ->
+    (left_infinite_eventually_halts rows c <->
+     X86ClockReferenceHaltedRunN p rows c).
+Proof.
+  intros p rows c Hwf Hne Hlen Hok Hhalt0 [T [Hbound Hsrc]].
+  exact (nan0s_unified_image_x86_source_bounded_reference_iff p rows c T
+    Hwf Hne Hlen Hok Hhalt0 Hbound Hsrc).
+Qed.
+
+Theorem nan0s_unified_image_x86_source_bounded_reference_iff_mono :
+  forall (p : nat) (rows : list WideSourceRow)
+    (c : LeftInfiniteConfig) (T T' : nat),
+    Forall (wide_row_wellformed p) rows ->
+    rows <> [] ->
+    Datatypes.length (lic_state c) = p ->
+    left_infinite_ok c ->
+    lic_halted c = false ->
+    (T <= T')%nat ->
+    (tape_lo + 2 * T' + 2 <= 2 ^ 32)%nat ->
+    lic_source_bounded_halting rows c T ->
+    (left_infinite_eventually_halts rows c <->
+     X86ClockReferenceHaltedRunN p rows c).
+Proof.
+  intros p rows c T T' Hwf Hne Hlen Hok Hhalt0 Hle Hbound' Hsrc.
+  assert (Hphys : (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat) by lia.
+  assert (Hsrc' : lic_source_bounded_halting rows c T')
+    by (apply (lic_source_bounded_halting_mono rows c T T'); assumption).
+  exact (nan0s_unified_image_x86_source_bounded_reference_iff p rows c T'
+    Hwf Hne Hlen Hok Hhalt0 Hbound' Hsrc').
+Qed.
+
+Print Assumptions nan0s_unified_image_x86_source_halt_step_to_reference.
+Print Assumptions nan0s_unified_image_x86_source_halt_step_iff.
+Print Assumptions nan0s_unified_image_x86_source_universality_under_budget.
+Print Assumptions nan0s_unified_image_x86_source_bounded_reference_iff_mono.
 Print Assumptions X86ClockReferenceHaltedRunN_to_source_halt.
 Print Assumptions X86ClockReferenceHaltedRunN_of_source_clock_window.
 Print Assumptions nan0s_unified_image_x86_source_clock_reference.
