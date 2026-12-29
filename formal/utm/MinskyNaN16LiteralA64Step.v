@@ -4524,6 +4524,128 @@ Proof.
                      { unfold s2, s1. reflexivity. }
 Qed.
 
+(** ** Concrete blob-loop output capstone *)
+
+Definition a64_blob_demo_data : list N :=
+  [0x4E%N; 0x61%N; 0x4E%N; 0x2F%N; 0x30%N; 0x53%N;
+   0x20%N; 0x41%N; 0x36%N; 0x34%N; 0x20%N; 0x52%N;
+   0x45%N; 0x41%N; 0x44%N; 0x59%N; 0x0D%N; 0x0A%N].
+
+Lemma a64_blob_demo_output_eq :
+  a64_blob_output a64_blob_demo_data 0 18 = a64_blob_demo_data.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_blob_demo_nth_lt256 :
+  forall i, (nth i a64_blob_demo_data 0%N < 256)%N.
+Proof.
+  intro i.
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  vm_compute. reflexivity.
+Qed.
+
+Definition a64_blob_demo_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_set_reg
+        (a64_state_of_mem (a64_blob_mem a64_blob_demo_data))
+        5 (N.of_nat 18))
+      2 24%N)
+    1 0x09000000%N.
+
+Lemma a64_blob_demo_props :
+  a64_pc a64_blob_demo_state = 0%N /\
+  a64_halted a64_blob_demo_state = false /\
+  a64_reg a64_blob_demo_state 5 = N.of_nat 18 /\
+  a64_reg a64_blob_demo_state 2 = 24%N /\
+  a64_reg a64_blob_demo_state 1 = 0x09000000%N /\
+  a64_out a64_blob_demo_state = [] /\
+  a64_uart_overwrite_ok
+    (a64_mem a64_blob_demo_state) (a64_blob_mem a64_blob_demo_data).
+Proof.
+  split.
+  { reflexivity. }
+  split.
+  { reflexivity. }
+  split.
+  { unfold a64_blob_demo_state.
+    rewrite (a64_set_reg_other _ 1 _ 5) by discriminate.
+    rewrite (a64_set_reg_other _ 2 _ 5) by discriminate.
+    apply a64_set_reg_same. }
+  split.
+  { unfold a64_blob_demo_state.
+    rewrite (a64_set_reg_other _ 1 _ 2) by discriminate.
+    apply a64_set_reg_same. }
+  split.
+  { unfold a64_blob_demo_state. apply a64_set_reg_same. }
+  split.
+  { reflexivity. }
+  unfold a64_uart_overwrite_ok.
+  intros a Ha. reflexivity.
+Qed.
+
+Lemma a64_blob_demo_run :
+  a64_halted (a64_run (5 * 18 + 2)%nat a64_blob_demo_state) = true /\
+  a64_pc (a64_run (5 * 18 + 2)%nat a64_blob_demo_state) = 20%N /\
+  a64_reg (a64_run (5 * 18 + 2)%nat a64_blob_demo_state) 5 = 0%N /\
+  a64_reg (a64_run (5 * 18 + 2)%nat a64_blob_demo_state) 2 =
+    N.of_nat 42%nat /\
+  a64_out (a64_run (5 * 18 + 2)%nat a64_blob_demo_state) =
+    a64_blob_demo_data /\
+  a64_uart_overwrite_ok
+    (a64_mem (a64_run (5 * 18 + 2)%nat a64_blob_demo_state))
+    (a64_blob_mem a64_blob_demo_data).
+Proof.
+  destruct a64_blob_demo_props as
+    [Hpc [Hhalt [Hreg5 [Hreg2 [Hreg1 [Hout0 Hok]]]]]].
+  assert (Hk32 : (18 < 2 ^ 32)%nat).
+  { pose proof a64_two32_gt_256 as H256. lia. }
+  assert (Hbound : (24 + 0 + 18 < 2 ^ 64)%nat).
+  { eapply Nat.lt_le_trans with (m := 2 ^ 6).
+    - change (42 < 64)%nat. lia.
+    - apply Nat.pow_le_mono_r; lia. }
+  assert (Hdisj : forall j, (j < 0 + 18)%nat ->
+    N.of_nat (24 + j) <> 0x09000000%N).
+  { intros j Hj.
+    apply a64_lt_neq_uart.
+    eapply N.lt_trans with (m := N.of_nat 42).
+    - apply a64_N_of_nat_lt_of_nat_lt. lia.
+    - vm_compute. reflexivity. }
+  destruct (a64_run_blob_program 18 0 a64_blob_demo_data
+    a64_blob_demo_state Hk32 Hbound Hdisj
+    a64_blob_demo_nth_lt256 Hok Hpc Hhalt Hreg5 Hreg2 Hreg1)
+    as [Hh [Hpcr [Hr5 [Hr2 [Hout Hokr]]]]].
+  split.
+  { exact Hh. }
+  split.
+  { exact Hpcr. }
+  split.
+  { exact Hr5. }
+  split.
+  { rewrite Hr2.
+    replace (24 + 0 + 18)%nat with 42%nat by lia.
+    reflexivity. }
+  split.
+  { rewrite Hout, Hout0, a64_blob_demo_output_eq. reflexivity. }
+  { exact Hokr. }
+Qed.
+
 Definition a64_bcond_taken_state : A64State :=
   a64_set_flags
     (a64_state_with_reg_pc
@@ -6666,3 +6788,7 @@ Print Assumptions a64_step_flag_wfi.
 Print Assumptions a64_step_flag_sub_one_zf.
 Print Assumptions a64_step_flag_sub_succ_zf.
 Print Assumptions a64_run_flag_loop.
+Print Assumptions a64_blob_demo_output_eq.
+Print Assumptions a64_blob_demo_nth_lt256.
+Print Assumptions a64_blob_demo_props.
+Print Assumptions a64_blob_demo_run.

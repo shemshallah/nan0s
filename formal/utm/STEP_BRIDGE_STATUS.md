@@ -3476,6 +3476,11 @@ This exercises the `SUBS` immediate NZCV path
 (`a64_step_flag_subs`), the conditional branch condition and backward
 target (`a64_step_flag_bne_taken`/`..._not_taken`), and the `ZF`
 zero tests `a64_step_flag_sub_one_zf`/`a64_step_flag_sub_succ_zf`.
+A concrete blob-loop capstone (`a64_blob_demo_run`) proves that the
+24-byte loop plus the 18-byte embedded message
+`"NaN/0S A64 READY\r\n"` halts at PC=20 after `5*18+2` steps and
+outputs exactly that message, with register 5 zero and the UART
+invariant preserved.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

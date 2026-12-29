@@ -4586,6 +4586,8 @@ def main() -> int:
                 "Lemma a64_step_flag_bne_not_taken",
                 "Lemma a64_step_flag_wfi",
                 "Lemma a64_run_flag_loop",
+                "Lemma a64_blob_demo_output_eq",
+                "Lemma a64_blob_demo_run",
                 "Lemma a64_step_of_fetch",
                 "Lemma a64_step_none_of_fetch",
                 "Lemma a64_step_encoded_some",
