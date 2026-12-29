@@ -45079,12 +45079,45 @@ CALL @p_adv
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
-JMP[NE] @paosp_no_r
+JMP[NE] @paosp_chk_mfp
 LD r1,r0,#W_TKA+1
 MOVI r2,#P_STAR
 CMP r1,r2
 JMP[NE] @paosp_no_r
 CALL @p_adv
+JMP @paosp_q_l
+paosp_chk_mfp:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @paosp_no_r
+paosp_mfp_l:
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paosp_no_r
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @paosp_no_r
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paosp_mfp_seg
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @paosp_no_r
+CALL @p_adv
+JMP @paosp_q_l
+paosp_mfp_seg:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @paosp_no_r
+JMP @paosp_mfp_l
 paosp_q_l:
 LD r1,r0,#W_TKA
 MOVI r2,#K_KEYWORD
@@ -51073,12 +51106,24 @@ CALL @p_method_define
 JMP @pde_d
 pde_out_static_ptr:
 ; out-of-line static data member definition with a parenthesized
-; pointer-to-array declarator:
+; pointer-to-array or function/member-function pointer declarator:
 ;   T (* qual Class[::Nested]::name )[N] [= init];
+;   T (RetClass::* qual Class::name )(params) [= init];
 CALL @p_adv
+CALL @p_memptr_pending
+CMP r1,r0
+JMP[NE] @pde_osp_mfp_parse
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
+ST r0,r0,#W_FPM_MF
+JMP @pde_osp_after_star
+pde_osp_mfp_parse:
+CALL @p_memptr_parse
+ST r1,r0,#W_FPM_CLS
+MOVI r1,1
+ST r1,r0,#W_FPM_MF
+pde_osp_after_star:
 CALL @p_fp_ptr_quals
 ST r1,r0,#W_FPM_OUTCONST
 CALL @qual_first_sym_lookup
@@ -51223,6 +51268,48 @@ LD r3,r0,#W_FPNP
 LD r2,r0,#W_FPTYPEP
 SUB r2,r2,r3
 ST r2,r0,#W_FPSTART
+ST r0,r0,#W_FPM_CONST
+ST r0,r0,#W_FPM_RQ
+ST r0,r0,#W_FPM_NOEXC
+LD r2,r0,#W_FPM_MF
+CMP r2,r0
+JMP[EQ] @pde_osp_q_noexc
+MOVI r1,#KW_CONST
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pde_osp_q_rq
+MOVI r1,1
+ST r1,r0,#W_FPM_CONST
+CALL @p_adv
+pde_osp_q_rq:
+MOVI r1,#P_LAND
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pde_osp_q_amp
+MOVI r1,2
+ST r1,r0,#W_FPM_RQ
+CALL @p_adv
+JMP @pde_osp_q_noexc
+pde_osp_q_amp:
+MOVI r1,#P_AMP
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pde_osp_q_noexc
+MOVI r1,1
+ST r1,r0,#W_FPM_RQ
+CALL @p_adv
+pde_osp_q_noexc:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pde_osp_q_done
+LA r2,@ncc_s_noexcept
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pde_osp_q_done
+CALL @p_noexcept_spec
+ST r1,r0,#W_FPM_NOEXC
+pde_osp_q_done:
 LD r1,r0,#W_DECLBASE
 LD r2,r0,#W_FPNP
 CALL @ty_func
@@ -51239,8 +51326,40 @@ MOVI r2,1
 CALL @ty_func_set_variadic
 ST r1,r0,#W_TY_TMP
 pde_osp_fp_novar:
+LD r1,r0,#W_FPM_CONST
+CMP r1,r0
+JMP[EQ] @pde_osp_fp_noconst
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_const
+ST r1,r0,#W_TY_TMP
+pde_osp_fp_noconst:
+LD r1,r0,#W_FPM_RQ
+CMP r1,r0
+JMP[EQ] @pde_osp_fp_norq
+LD r1,r0,#W_TY_TMP
+LD r2,r0,#W_FPM_RQ
+CALL @ty_func_set_rq
+ST r1,r0,#W_TY_TMP
+pde_osp_fp_norq:
+LD r1,r0,#W_FPM_NOEXC
+CMP r1,r0
+JMP[EQ] @pde_osp_fp_nonoexc
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_noexcept
+ST r1,r0,#W_TY_TMP
+pde_osp_fp_nonoexc:
+LD r2,r0,#W_FPM_MF
+CMP r2,r0
+JMP[NE] @pde_osp_mfp_build
 LD r1,r0,#W_TY_TMP
 CALL @ty_ptr
+JMP @pde_osp_built
+pde_osp_mfp_build:
+LD r1,r0,#W_FPM_CLS
+LD r2,r0,#W_TY_TMP
+CALL @ty_mfunc
 JMP @pde_osp_built
 pde_osp_arr:
 LD r1,r0,#W_DECLBASE
