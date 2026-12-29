@@ -3336,7 +3336,10 @@ word and connects to `a64_decode_word` via
 appended-program fetch lemmas (`a64_fetch32_append_left`,
 `a64_fetch32_append_second`, `a64_fetch_instr_program2_zero`,
 `a64_fetch_instr_program2_four`) for locating two consecutive encoded
-instructions in a larger byte stream, and adds a
+instructions in a larger byte stream, a symbolic two-step encoded-program
+theorem (`a64_step_program2_nop`, `a64_step_program2_wfi_second`,
+`a64_run2_program_nop_wfi_smoke`) showing `NOP; WFI` halts at PC=4 with
+arbitrary trailing bytes, and adds a
 PC-indexed `fetch -> decode -> exec` step, and concrete two-instruction smoke
 runs against the AArch64 draft bytes, including an eight-instruction
 sequence that exercises MOVZ and STR and checks PC, registers and
