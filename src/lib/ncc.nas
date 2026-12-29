@@ -12363,6 +12363,30 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; pss_tag_kind_check: r1=existing type symbol index -> validate its type kind
+; matches W_STRUCTKIND (struct vs union elaborated type specifier); returns
+; the symbol index unchanged or reports !C0017.
+pss_tag_kind_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+CALL @ty_kind
+LD r2,r0,#W_STRUCTKIND
+CMP r1,r2
+JMP[EQ] @ptkc_ok
+MOVI r1,23
+CALL @p_err
+ptkc_ok:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADDI r14,r14,-1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_struct_spec: r1=TY_STRUCT/TY_UNION -> type id (full parser below)
 ; p_struct_spec: r1=TY_STRUCT/TY_UNION -> type id
 ; p_struct_spec: r1=TY_STRUCT/TY_UNION -> type id
@@ -12497,7 +12521,10 @@ CALL @p_adv
 JMP @pss_tag_done_store
 pss_tag_global:
 ; block-scope local class/union tags live in the exact current block and
-; shadow outer/global tags; reuse only a same-block forward declaration
+; shadow outer/global tags when declaring a new class/union; an elaborated
+; type specifier in a variable declaration (e.g. "struct P p;" with global
+; struct P) refers to an existing outer/global tag instead of creating a
+; fresh empty local class.
 LD r1,r0,#W_SCOPEID
 CMP r1,r0
 JMP[EQ] @pss_tag_global_file
@@ -12506,7 +12533,37 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[NE] @pss_tag_global_have
+JMP[EQ] @pss_tag_not_local
+CALL @pss_tag_kind_check
+JMP @pss_tag_global_have
+pss_tag_not_local:
+; next token '{' / ';' / ':' introduces/declares a local tag; other tokens
+; mean this is an elaborated-type-specifier use in a declarator
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pss_tag_outer_lookup
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[EQ] @pss_tag_local_new
+MOVI r2,#P_SEMI
+CMP r1,r2
+JMP[EQ] @pss_tag_local_new
+MOVI r2,#P_COLON
+CMP r1,r2
+JMP[EQ] @pss_tag_local_new
+pss_tag_outer_lookup:
+MOVI r1,#SK_TYPE
+CALL @sym_find_cur
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pss_tag_local_new
+CALL @pss_tag_kind_check
+JMP @pss_tag_global_have
+pss_tag_local_new:
 MOVI r1,#SK_TYPE
 CALL @sym_new_cur
 JMP @pss_tag_global_have

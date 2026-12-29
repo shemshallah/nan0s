@@ -4286,6 +4286,21 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       W_PA_BCONST/W_PA_OBCONST/W_PA_OUTERFN/W_PA_TMP at 0xF0969..0xF096C;
       gated by `ncc_cpp_ptrarray2_gate` (native x86-64 positive + 12
       negatives).
+- [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
+      new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
+      from elaborated-type-specifier uses in declarators (`struct P p;`),
+      reusing same-block declarations or resolving existing outer/global tags
+      via sym_find_cur instead of creating an empty local shadow; a new
+      pss_tag_kind_check validates existing tag TY_STRUCT/TY_UNION kind against
+      the elaborated class-key (!C0017); positive covers local struct/union
+      values/pointers, designated and compound-literal init, parameter passing,
+      inner-block local class shadowing and restored outer scope, host
+      clang++/g++ parity and native x86-64; 12 negatives cover
+      missing/mismatched members, invalid operators, tag-kind/pointer
+      mismatches, wrong dot/arrow use and unknown designated members rejected
+      by both hosts; restores pre-existing ncc_cpp_new_gate and
+      ncc_iso_c17_gate failures; no new scratch words; gated by
+      `ncc_cpp_elabtag_gate`.
 - [x] C++ brace initialization of directly declared pointer arrays:
       p_funcptr_init recognizes TY_ARRAY after '=' followed by '{', computes
       the local/global destination through p_decl_store_addr and delegates to

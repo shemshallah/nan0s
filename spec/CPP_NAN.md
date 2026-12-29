@@ -3018,6 +3018,23 @@ order for the rest of the P1 C++17 track.
   targets with host rejection of every negative.  Limits: requires explicit
   array size and targets pointer-element arrays; no new scratch words.
 
+- **Block-scope elaborated class tags** (`tools/ncc_cpp_elabtag_gate.sh`):
+  `pss_tag_global` now distinguishes a local tag introduction (`struct P { ...`,
+  `struct P;`, `struct P : Base`) from an elaborated-type-specifier use in a
+  declarator (`struct P p;`, `struct P *p;`, `struct P p = { ... }`): only the
+  former creates a fresh same-block SK_TYPE, while the latter first reuses a
+  same-block declaration and then looks up existing outer/global tags through
+  `sym_find_cur` instead of creating an empty shadow type.  `pss_tag_kind_check`
+  validates that existing tags match the elaborated class-key (`struct` vs
+  `union`, `!C0017`).  This restores C-style local elaborated declarations,
+  designated and compound-literal initialization in C++ (also fixing the
+  earlier pre-existing `ncc_cpp_new_gate` and `ncc_iso_c17_gate` failures).
+  Positive covers local struct/union pointers/values, designated/compound
+  initializers, parameter passing, inner-block class shadowing and restored
+  outer scope after block exit, host clang++/g++ parity and native x86-64; 12
+  negatives cover missing/mismatched members, invalid operators, incompatible
+  tag-kind/pointer declarations, wrong dot/arrow use and unknown designated
+  members rejected by both hosts.  No new scratch words.
 - **C17 `math.h` classification macros** (`tools/ncc_fpclass_gate.sh`):
   `isnan`, `isinf`, `isfinite`, `isnormal`, `signbit` and `fpclassify` are
   registered as builtins with B_ISNAN..B_FPCLASSIFY ids; the builtin argument
