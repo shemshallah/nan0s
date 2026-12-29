@@ -1512,6 +1512,7 @@ Lemma a64_fetch32_program_nth :
 Proof.
   intros is rest k Hk.
   unfold a64_fetch32.
+  rewrite <- (N.add_0_r (N.of_nat (4 * k)%nat)).
   change (unpack_word_le
     [a64_byte (a64_load_bytes (a64_program_bytes is ++ rest))
        (N.add (N.of_nat (4 * k)%nat) (N.of_nat 0%nat));
