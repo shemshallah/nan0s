@@ -1859,6 +1859,342 @@ Proof.
     apply a64_set_mem_same. }
 Qed.
 
+(** ** Symbolic countdown loop *)
+
+Lemma a64_to_nat_land_mask :
+  forall x,
+    N.to_nat (N.land x a64_mask32) = N.to_nat x mod 2 ^ 32.
+Proof.
+  intro x.
+  unfold a64_mask32.
+  rewrite ones32.
+  rewrite N.land_ones.
+  rewrite N2Nat.inj_mod.
+  rewrite N2Nat.inj_pow.
+  reflexivity.
+Qed.
+
+Lemma a64_to_nat_two32 : N.to_nat a64_two32 = (2 ^ 32)%nat.
+Proof.
+  unfold a64_two32.
+  change (N.to_nat (2 ^ 32)%N = (2 ^ 32)%nat).
+  apply N_to_nat_two32.
+Qed.
+
+Lemma a64_to_nat_sub_w :
+  forall x y,
+    (x < 2 ^ 32)%N ->
+    N.to_nat y <= N.to_nat x ->
+    N.to_nat (a64_sub_w x y) = N.to_nat x - N.to_nat y.
+Proof.
+  intros x y Hx Hle.
+  assert (Hxn : (N.to_nat x < (2 ^ 32)%nat)%nat).
+  { rewrite <- a64_to_nat_two32. apply N_lt_to_nat_lt. exact Hx. }
+  unfold a64_sub_w.
+  rewrite a64_to_nat_land_mask.
+  rewrite N2Nat.inj_add.
+  rewrite N2Nat.inj_sub.
+  rewrite a64_to_nat_two32.
+  remember ((2 ^ 32)%nat) as M eqn:HM.
+  assert (Hshape :
+    N.to_nat x + (M - N.to_nat y)
+    = M + (N.to_nat x - N.to_nat y)) by lia.
+  rewrite Hshape.
+  replace (M + (N.to_nat x - N.to_nat y))
+    with ((N.to_nat x - N.to_nat y) + 1 * M) by lia.
+  rewrite Nat.mod_add.
+  apply Nat.mod_small. lia.
+  all: lia.
+Qed.
+
+Lemma a64_sub_w_pred :
+  forall n,
+    0 < n -> n < (2 ^ 32)%nat ->
+    a64_sub_w (N.of_nat n) 1%N = N.of_nat (n - 1).
+Proof.
+  intros n Hpos Hlt. apply N2Nat.inj.
+  assert (Hle : N.to_nat 1%N <= N.to_nat (N.of_nat n)).
+  { change (N.to_nat 1%N) with 1. rewrite Nat2N.id. lia. }
+  assert (Hsub := a64_to_nat_sub_w (N.of_nat n) 1%N
+    (N_of_nat_lt_two32 n Hlt) Hle).
+  rewrite Hsub.
+  rewrite !Nat2N.id.
+  change (N.to_nat 1%N) with 1.
+  lia.
+Qed.
+
+Lemma a64_N_land_mask32_small :
+  forall x, (x < 2 ^ 32)%N -> N.land x a64_mask32 = x.
+Proof.
+  intros x Hx.
+  unfold a64_mask32.
+  rewrite ones32.
+  rewrite N.land_ones.
+  apply N.mod_small. exact Hx.
+Qed.
+
+Lemma a64_land_nat_counter :
+  forall n,
+    n < (2 ^ 32)%nat ->
+    N.land (N.of_nat n) a64_mask32 = N.of_nat n.
+Proof.
+  intros n Hn.
+  apply a64_N_land_mask32_small.
+  apply N_of_nat_lt_two32. exact Hn.
+Qed.
+
+Lemma a64_N_eqb_of_nat_pos :
+  forall n, 0 < n -> N.eqb (N.of_nat n) 0%N = false.
+Proof.
+  intros n Hpos.
+  apply N.eqb_neq. intro H.
+  apply (f_equal N.to_nat) in H.
+  rewrite Nat2N.id in H.
+  cbn in H. lia.
+Qed.
+
+Definition a64_countdown_program : list A64Instr :=
+  [a64_cbz_w 5 3%N;
+   a64_sub_w_imm 5 5 1%N;
+   a64_b 0x3FFFFFE%N;
+   a64_wfi].
+
+Definition a64_countdown_mem (rest : list N) : N -> N :=
+  a64_program_mem a64_countdown_program rest.
+
+Lemma a64_decode_countdown_cbz :
+  a64_decode_word (a64_word (a64_cbz_w 5 3%N)) =
+  Some (a64_cbz_w 5 3%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_countdown_sub :
+  a64_decode_word (a64_word (a64_sub_w_imm 5 5 1%N)) =
+  Some (a64_sub_w_imm 5 5 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_countdown_branch :
+  a64_decode_word (a64_word (a64_b 0x3FFFFFE%N)) =
+  Some (a64_b 0x3FFFFFE%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_rel_target19_countdown :
+  a64_rel_target19 0%N 3%N = 12%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_rel_target_countdown :
+  a64_rel_target 8%N 0x3FFFFFE%N = 0%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_step_countdown_cbz_taken :
+  forall s rest,
+    a64_pc s = 0%N ->
+    a64_mem s = a64_countdown_mem rest ->
+    a64_halted s = false ->
+    a64_reg s 5 = 0%N ->
+    a64_step s = a64_set_pc s 12%N.
+Proof.
+  intros s rest Hpc Hmem Hhalt Hreg.
+  assert (Hk0 : (0 < length a64_countdown_program)%nat) by (simpl; lia).
+  assert (Hpc0 : a64_pc s = N.of_nat (4 * 0)%nat).
+  { rewrite Hpc. reflexivity. }
+  pose proof (a64_step_program_nth_control a64_countdown_program rest
+    0%nat s (a64_cbz_w 5 3%N)
+    Hk0 eq_refl a64_decode_countdown_cbz Hpc0 Hmem Hhalt eq_refl) as Hraw.
+  rewrite Hraw.
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hpc, Hreg.
+  assert (Hmask0 : N.land 0%N a64_mask32 = 0%N) by (vm_compute; reflexivity).
+  rewrite Hmask0.
+  assert (Heq0 : N.eqb 0%N 0%N = true) by (apply N.eqb_eq; reflexivity).
+  rewrite Heq0.
+  rewrite a64_rel_target19_countdown.
+  reflexivity.
+Qed.
+
+Lemma a64_step_countdown_cbz_not_taken :
+  forall s rest n,
+    0 < n -> n < (2 ^ 32)%nat ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_countdown_mem rest ->
+    a64_halted s = false ->
+    a64_reg s 5 = N.of_nat n ->
+    a64_step s = a64_set_pc s 4%N.
+Proof.
+  intros s rest n Hpos Hlt Hpc Hmem Hhalt Hreg.
+  assert (Hk0 : (0 < length a64_countdown_program)%nat) by (simpl; lia).
+  assert (Hpc0 : a64_pc s = N.of_nat (4 * 0)%nat).
+  { rewrite Hpc. reflexivity. }
+  pose proof (a64_step_program_nth_control a64_countdown_program rest
+    0%nat s (a64_cbz_w 5 3%N)
+    Hk0 eq_refl a64_decode_countdown_cbz Hpc0 Hmem Hhalt eq_refl) as Hraw.
+  rewrite Hraw.
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hpc, Hreg.
+  rewrite a64_land_nat_counter by exact Hlt.
+  rewrite a64_N_eqb_of_nat_pos by exact Hpos.
+  assert (Hadd : N.add 0%N 4%N = 4%N) by (vm_compute; reflexivity).
+  rewrite Hadd.
+  reflexivity.
+Qed.
+
+Lemma a64_step_countdown_sub :
+  forall s rest n,
+    0 < n -> n < (2 ^ 32)%nat ->
+    a64_pc s = 4%N ->
+    a64_mem s = a64_countdown_mem rest ->
+    a64_halted s = false ->
+    a64_reg s 5 = N.of_nat n ->
+    a64_step s =
+      a64_set_pc (a64_set_reg s 5 (N.of_nat (n - 1))) 8%N.
+Proof.
+  intros s rest n Hpos Hlt Hpc Hmem Hhalt Hreg.
+  assert (Hk1 : (1 < length a64_countdown_program)%nat) by (simpl; lia).
+  assert (Hpc1 : a64_pc s = N.of_nat (4 * 1)%nat).
+  { rewrite Hpc. reflexivity. }
+  pose proof (a64_step_program_nth_noncontrol a64_countdown_program rest
+    1%nat s (a64_sub_w_imm 5 5 1%N)
+    Hk1 eq_refl a64_decode_countdown_sub Hpc1 Hmem Hhalt eq_refl) as Hraw.
+  rewrite Hraw.
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hreg.
+  assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
+  rewrite Hland1.
+  rewrite a64_sub_w_pred by assumption.
+  rewrite Hpc.
+  assert (Hadd : N.add 4%N 4%N = 8%N) by (vm_compute; reflexivity).
+  rewrite Hadd.
+  reflexivity.
+Qed.
+
+Lemma a64_step_countdown_branch :
+  forall s rest,
+    a64_pc s = 8%N ->
+    a64_mem s = a64_countdown_mem rest ->
+    a64_halted s = false ->
+    a64_step s = a64_set_pc s 0%N.
+Proof.
+  intros s rest Hpc Hmem Hhalt.
+  assert (Hk2 : (2 < length a64_countdown_program)%nat) by (simpl; lia).
+  assert (Hpc2 : a64_pc s = N.of_nat (4 * 2)%nat).
+  { rewrite Hpc. reflexivity. }
+  pose proof (a64_step_program_nth_control a64_countdown_program rest
+    2%nat s (a64_b 0x3FFFFFE%N)
+    Hk2 eq_refl a64_decode_countdown_branch Hpc2 Hmem Hhalt eq_refl) as Hraw.
+  rewrite Hraw.
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hpc.
+  rewrite a64_rel_target_countdown.
+  reflexivity.
+Qed.
+
+Lemma a64_step_countdown_wfi :
+  forall s rest,
+    a64_pc s = 12%N ->
+    a64_mem s = a64_countdown_mem rest ->
+    a64_halted s = false ->
+    a64_step s = a64_set_halted s true.
+Proof.
+  intros s rest Hpc Hmem Hhalt.
+  assert (Hk3 : (3 < length a64_countdown_program)%nat) by (simpl; lia).
+  assert (Hpc3 : a64_pc s = N.of_nat (4 * 3)%nat).
+  { rewrite Hpc. reflexivity. }
+  pose proof (a64_step_program_nth_control a64_countdown_program rest
+    3%nat s a64_wfi
+    Hk3 eq_refl a64_decode_encode_wfi Hpc3 Hmem Hhalt eq_refl) as Hraw.
+  rewrite Hraw.
+  unfold a64_exec.
+  reflexivity.
+Qed.
+
+Lemma a64_run_countdown_program :
+  forall k s rest,
+    k < (2 ^ 32)%nat ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_countdown_mem rest ->
+    a64_halted s = false ->
+    a64_reg s 5 = N.of_nat k ->
+    a64_halted (a64_run (3 * k + 2)%nat s) = true /\
+    a64_pc (a64_run (3 * k + 2)%nat s) = 12%N /\
+    a64_reg (a64_run (3 * k + 2)%nat s) 5 = 0%N /\
+    a64_mem (a64_run (3 * k + 2)%nat s) = a64_mem s /\
+    a64_out (a64_run (3 * k + 2)%nat s) = a64_out s.
+Proof.
+  induction k as [|k' IH]; intros s rest Hk Hpc Hmem Hhalt Hreg.
+  - change (a64_halted (a64_step (a64_step s)) = true /\
+            a64_pc (a64_step (a64_step s)) = 12%N /\
+            a64_reg (a64_step (a64_step s)) 5 = 0%N /\
+            a64_mem (a64_step (a64_step s)) = a64_mem s /\
+            a64_out (a64_step (a64_step s)) = a64_out s).
+    assert (Hreg0 : a64_reg s 5 = 0%N).
+    { rewrite Hreg. reflexivity. }
+    set (s1 := a64_set_pc s 12%N).
+    assert (Hstep1 : a64_step s = s1).
+    { unfold s1. apply a64_step_countdown_cbz_taken; assumption. }
+    assert (Hpc1 : a64_pc s1 = 12%N) by reflexivity.
+    assert (Hmem1 : a64_mem s1 = a64_countdown_mem rest).
+    { unfold s1. exact Hmem. }
+    assert (Hhalt1 : a64_halted s1 = false).
+    { unfold s1. exact Hhalt. }
+    assert (Hstep2 : a64_step s1 = a64_set_halted s1 true).
+    { apply a64_step_countdown_wfi; assumption. }
+    rewrite Hstep1, Hstep2.
+    split.
+    + reflexivity.
+    + split.
+      * reflexivity.
+      * split.
+        -- change (a64_reg s 5 = 0%N). exact Hreg0.
+        -- split; reflexivity.
+  - assert (Hpos : 0 < S k') by lia.
+    set (s1 := a64_set_pc s 4%N).
+    set (s2 := a64_set_pc (a64_set_reg s1 5 (N.of_nat k')) 8%N).
+    set (s3 := a64_set_pc s2 0%N).
+    assert (Hstep1 : a64_step s = s1).
+    { unfold s1. apply a64_step_countdown_cbz_not_taken; try assumption; lia. }
+    assert (Hreg1 : a64_reg s1 5 = N.of_nat (S k')).
+    { unfold s1. exact Hreg. }
+    assert (Hmem1 : a64_mem s1 = a64_countdown_mem rest).
+    { unfold s1. exact Hmem. }
+    assert (Hhalt1 : a64_halted s1 = false).
+    { unfold s1. exact Hhalt. }
+    assert (Hpc1 : a64_pc s1 = 4%N) by reflexivity.
+    assert (Hstep2 : a64_step s1 =
+      a64_set_pc (a64_set_reg s1 5 (N.of_nat (S k' - 1))) 8%N).
+    { apply a64_step_countdown_sub; try assumption; try lia; reflexivity. }
+    assert (Hsubk : (S k' - 1)%nat = k') by lia.
+    rewrite Hsubk in Hstep2.
+    assert (Hstep2' : a64_step s1 = s2).
+    { unfold s2. exact Hstep2. }
+    assert (Hreg2 : a64_reg s2 5 = N.of_nat k').
+    { unfold s2. apply a64_set_reg_same. }
+    assert (Hmem2 : a64_mem s2 = a64_countdown_mem rest).
+    { unfold s2. exact Hmem1. }
+    assert (Hhalt2 : a64_halted s2 = false).
+    { unfold s2. exact Hhalt1. }
+    assert (Hpc2 : a64_pc s2 = 8%N) by reflexivity.
+    assert (Hstep3 : a64_step s2 = s3).
+    { unfold s3. apply a64_step_countdown_branch; assumption. }
+    assert (Hrun3 : a64_run 3%nat s = s3).
+    { change (a64_step (a64_step (a64_step s)) = s3).
+      rewrite Hstep1, Hstep2', Hstep3. reflexivity. }
+    assert (Hreg3 : a64_reg s3 5 = N.of_nat k').
+    { unfold s3. exact Hreg2. }
+    assert (Hmem3 : a64_mem s3 = a64_countdown_mem rest).
+    { unfold s3. exact Hmem2. }
+    assert (Hhalt3 : a64_halted s3 = false).
+    { unfold s3. exact Hhalt2. }
+    assert (Hpc3 : a64_pc s3 = 0%N) by reflexivity.
+    assert (Hk' : k' < (2 ^ 32)%nat) by lia.
+    replace (3 * S k' + 2)%nat with (3 + (3 * k' + 2))%nat by lia.
+    rewrite a64_run_add.
+    rewrite Hrun3.
+    exact (IH s3 rest Hk' Hpc3 Hmem3 Hhalt3 Hreg3).
+Qed.
+
 Definition a64_bcond_taken_state : A64State :=
   a64_set_flags
     (a64_state_with_reg_pc
@@ -3909,3 +4245,21 @@ Print Assumptions a64_neq_14_uart.
 Print Assumptions a64_neq_15_uart.
 Print Assumptions a64_fetch32_set_mem_uart_12.
 Print Assumptions a64_run4_uart_program_any_state.
+Print Assumptions a64_to_nat_land_mask.
+Print Assumptions a64_to_nat_two32.
+Print Assumptions a64_to_nat_sub_w.
+Print Assumptions a64_sub_w_pred.
+Print Assumptions a64_N_land_mask32_small.
+Print Assumptions a64_land_nat_counter.
+Print Assumptions a64_N_eqb_of_nat_pos.
+Print Assumptions a64_decode_countdown_cbz.
+Print Assumptions a64_decode_countdown_sub.
+Print Assumptions a64_decode_countdown_branch.
+Print Assumptions a64_rel_target19_countdown.
+Print Assumptions a64_rel_target_countdown.
+Print Assumptions a64_step_countdown_cbz_taken.
+Print Assumptions a64_step_countdown_cbz_not_taken.
+Print Assumptions a64_step_countdown_sub.
+Print Assumptions a64_step_countdown_branch.
+Print Assumptions a64_step_countdown_wfi.
+Print Assumptions a64_run_countdown_program.

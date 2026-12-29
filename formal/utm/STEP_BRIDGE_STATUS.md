@@ -3419,6 +3419,14 @@ specializations), and uses it to prove the symbolic
 (`a64_run4_uart_program_any_state`) writes `0x4F` to the UART
 output/memory and halts at PC=12 from any nonhalting state with a
 matching program image, including after the intervening memory store.
+It further proves the symbolic countdown loop
+`CBZ W5,+12; SUB W5,W5,#1; B -8; WFI`
+(`a64_run_countdown_program`): from any nonhalting state at PC=0 whose
+register 5 holds `k < 2^32` and whose memory is the encoded loop plus
+arbitrary trailing bytes, `3*k+2` steps halt at PC=12 with register 5
+equal to zero, preserving memory and UART output.  This includes the
+32-bit decrement arithmetic (`a64_sub_w_pred`), branch-target
+evaluation, and zero-test semantics.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
