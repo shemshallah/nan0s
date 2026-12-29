@@ -1446,8 +1446,8 @@ Qed.
 Lemma a64_byte_prefix_lt :
   forall l1 l rest j,
     (j < length l1)%nat ->
-    a64_byte (a64_load_bytes (l1 ++ l) (N.of_nat j)) =
-    a64_byte (a64_load_bytes (l1 ++ rest) (N.of_nat j)).
+    a64_byte (a64_load_bytes (l1 ++ l)) (N.of_nat j) =
+    a64_byte (a64_load_bytes (l1 ++ rest)) (N.of_nat j).
 Proof.
   intros l1 l rest j Hj.
   unfold a64_byte, a64_load_bytes.
@@ -1460,8 +1460,8 @@ Qed.
 Lemma a64_byte_drop_prefix :
   forall l rest n,
     length l = 4%nat ->
-    a64_byte (a64_load_bytes (l ++ rest) (N.of_nat (4 + n)%nat)) =
-    a64_byte (a64_load_bytes rest (N.of_nat n)).
+    a64_byte (a64_load_bytes (l ++ rest)) (N.of_nat (4 + n)%nat) =
+    a64_byte (a64_load_bytes rest) (N.of_nat n).
 Proof.
   intros l rest n Hlen.
   unfold a64_byte, a64_load_bytes.
@@ -1476,10 +1476,10 @@ Lemma a64_byte_program_nth :
   forall k is rest j,
     (k < length is)%nat ->
     (j < 4)%nat ->
-    a64_byte (a64_load_bytes (a64_program_bytes is ++ rest)
-      (N.add (N.of_nat (4 * k)%nat) (N.of_nat j))) =
+    a64_byte (a64_load_bytes (a64_program_bytes is ++ rest))
+      (N.add (N.of_nat (4 * k)%nat) (N.of_nat j)) =
     a64_byte (a64_load_bytes
-      (a64_encode (nth k is a64_nop) ++ rest) (N.of_nat j)).
+      (a64_encode (nth k is a64_nop) ++ rest)) (N.of_nat j).
 Proof.
   induction k as [|k' IH]; intros is rest j Hk Hj.
   - destruct is as [|i is'].
