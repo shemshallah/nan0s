@@ -402,6 +402,77 @@ Proof.
   rewrite Hctl. reflexivity.
 Qed.
 
+Lemma a64_fetch_encode_nop :
+  a64_fetch_instr
+    (a64_state_of_mem (a64_load_bytes (a64_encode a64_nop))) =
+  Some a64_nop.
+Proof.
+  rewrite a64_fetch_instr_encoded.
+  apply a64_decode_encode_nop.
+Qed.
+
+Lemma a64_fetch_encode_wfi :
+  a64_fetch_instr
+    (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi))) =
+  Some a64_wfi.
+Proof.
+  rewrite a64_fetch_instr_encoded.
+  apply a64_decode_encode_wfi.
+Qed.
+
+Lemma a64_fetch_encode_ret :
+  a64_fetch_instr
+    (a64_state_of_mem (a64_load_bytes (a64_encode a64_ret))) =
+  Some a64_ret.
+Proof.
+  rewrite a64_fetch_instr_encoded.
+  apply a64_decode_encode_ret.
+Qed.
+
+Lemma a64_step_encode_nop :
+  a64_step
+    (a64_state_of_mem (a64_load_bytes (a64_encode a64_nop))) =
+  a64_set_pc
+    (a64_state_of_mem (a64_load_bytes (a64_encode a64_nop))) 4%N.
+Proof.
+  rewrite (a64_step_encoded_noncontrol a64_nop a64_nop
+    a64_decode_encode_nop eq_refl).
+  rewrite a64_exec_nop. reflexivity.
+Qed.
+
+Lemma a64_step_encode_wfi :
+  a64_step
+    (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi))) =
+  a64_set_halted
+    (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi))) true.
+Proof.
+  rewrite (a64_step_encoded_control a64_wfi a64_wfi
+    a64_decode_encode_wfi eq_refl).
+  reflexivity.
+Qed.
+
+Lemma a64_run_one_encode_nop :
+  a64_run 1%nat
+    (a64_state_of_mem (a64_load_bytes (a64_encode a64_nop))) =
+  a64_set_pc
+    (a64_state_of_mem (a64_load_bytes (a64_encode a64_nop))) 4%N.
+Proof. change (a64_step _ = _). apply a64_step_encode_nop. Qed.
+
+Lemma a64_run_encode_wfi_after_step :
+  forall k,
+    a64_run (S k)
+      (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi))) =
+    a64_set_halted
+      (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi))) true.
+Proof.
+  intro k.
+  change (a64_run k
+    (a64_step
+      (a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi)))) = _).
+  rewrite a64_step_encode_wfi.
+  apply a64_run_halted. reflexivity.
+Qed.
+
 Lemma a64_run_zero :
   forall s, a64_run 0%nat s = s.
 Proof. reflexivity. Qed.
@@ -2014,6 +2085,13 @@ Print Assumptions unpack_pack_word_le_32.
 Print Assumptions a64_fetch32_le32.
 Print Assumptions a64_fetch_instr_encoded.
 Print Assumptions a64_fetch_instr_encoded_some.
+Print Assumptions a64_fetch_encode_nop.
+Print Assumptions a64_fetch_encode_wfi.
+Print Assumptions a64_fetch_encode_ret.
+Print Assumptions a64_step_encode_nop.
+Print Assumptions a64_step_encode_wfi.
+Print Assumptions a64_run_one_encode_nop.
+Print Assumptions a64_run_encode_wfi_after_step.
 Print Assumptions a64_step_of_fetch.
 Print Assumptions a64_step_none_of_fetch.
 Print Assumptions a64_step_encoded_some.

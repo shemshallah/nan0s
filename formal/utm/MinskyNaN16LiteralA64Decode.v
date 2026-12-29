@@ -1104,6 +1104,18 @@ Example a64_decode_mrs_cntvct_smoke :
   a64_decode_word 0xD53BE04D%N = Some (a64_mrs_cntvct 13).
 Proof. vm_compute. reflexivity. Qed.
 
+Lemma a64_decode_encode_nop :
+  a64_decode_word (a64_word a64_nop) = Some a64_nop.
+Proof. reflexivity. Qed.
+
+Lemma a64_decode_encode_wfi :
+  a64_decode_word (a64_word a64_wfi) = Some a64_wfi.
+Proof. reflexivity. Qed.
+
+Lemma a64_decode_encode_ret :
+  a64_decode_word (a64_word a64_ret) = Some a64_ret.
+Proof. reflexivity. Qed.
+
 Example a64_decode_wfi_smoke :
   a64_decode_word 0xD503207F%N = Some a64_wfi.
 Proof. vm_compute. reflexivity. Qed.
@@ -1156,6 +1168,9 @@ Print Assumptions a64_decode_mrs_cntfrq_smoke.
 Print Assumptions a64_decode_mrs_cntvct_smoke.
 Print Assumptions a64_decode_sdiv_w_smoke.
 Print Assumptions a64_decode_sdiv_x_smoke.
+Print Assumptions a64_decode_encode_nop.
+Print Assumptions a64_decode_encode_wfi.
+Print Assumptions a64_decode_encode_ret.
 Print Assumptions N_land_mask32_idem.
 Print Assumptions a64_decode_word_mask32.
 Print Assumptions a64_decode_wfi_smoke.
