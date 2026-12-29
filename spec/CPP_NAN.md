@@ -2853,10 +2853,38 @@ order for the rest of the P1 C++17 track.
   array/alias/return/plain-noexcept mismatches, `!C000B` noexcept addition,
   `!C0017` missing class type, `!C0029` const-receiver call, `!C005E`
   receiver ref-qualifier mismatch and `!C001F` nonconstant noexcept field
-  specs.  Limits: qualified class names in `Class::*` field declarators,
-  multi-star member-pointer fields and volatile-qualified function types
-  remain unsupported.  New kdata scratch `W_FPM_MF`..`W_FPM_NOEXC` lives at
+  specs.  Limits at that slice: qualified class names in `Class::*` field
+  declarators, multi-star member-pointer fields (both covered by the next
+  `ncc_cpp_mfqual_gate` item) and volatile-qualified function types remain
+  unsupported.  New kdata scratch `W_FPM_MF`..`W_FPM_NOEXC` lives at
   `0xF0950`..`0xF0954`.
+
+- **Qualified class names and multi-star member-pointer declarators**
+  (`tools/ncc_cpp_mfqual_gate.sh`): `p_memptr_pending` lookahead now accepts
+  qualified class chains (`A::B::*`, ending in `*`) and `p_memptr_parse`
+  consumes them by resolving the first class through `qual_first_sym_lookup`
+  and each intermediate nested class/typedef through `class_type_lookup`,
+  validating struct/union kinds (`!C0017` on unknown/non-class segments);
+  `p_at_funcptr_decl` similarly recognizes qualified parenthesized declarators.
+  `p_ptr_suffix`, `pssfp`, `p_funcptr_type` and `p_funcptr_decl` all route
+  through `p_memptr_parse`, so qualified member data/function pointer fields,
+  locals/globals, typedef/using aliases and casts share one resolver.  In
+  `pssfp`, every pointer star is counted in `W_FPM_STARS` (`0xF096D`) and the
+  built `TY_MFUNC`/`TY_FUNC` type is wrapped with `ty_ptr` for each extra star,
+  so `int (C::**p)()` and `int (**fp)(int)` fields build true
+  pointer-to-member-pointer/pointer-to-function-pointer types (previously
+  extra stars were ignored); `.*`/`->*` expression handling dereferences the
+  extra pointer layer (`c.**field`), and `&Outer::Inner::member` walks
+  qualified class prefixes before member/method lookup.  Positive coverage
+  includes qualified nested-class member data/function pointer fields,
+  double-star member-function and data member pointer fields, local/global
+  and const calls, typedef/using aliases, host clang++/g++ parity and native
+  x86-64; 12 negatives cover unknown/non-class/private qualified classes,
+  missing `*`/`)`, invalid pointer-to-member-pointer calls and type
+  mismatches, all rejected by both hosts.  Limits: pointer-level cv on
+  intermediate stars and volatile-qualified function types remain unsupported;
+  conversion of ordinary member pointers into multi-star pointer fields is not
+  separately tightened beyond existing member-pointer conversion rules.
 
 - **Member-pointer class conversion checking**
   (`tools/ncc_cpp_mptrclass_gate.sh`): `funcptr_conv_check` now saves its

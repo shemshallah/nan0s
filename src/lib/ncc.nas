@@ -1873,6 +1873,7 @@
 .equ W_FPM_CONST  0xF0952  ; struct field member-pointer const flag
 .equ W_FPM_RQ     0xF0953  ; struct field member-pointer ref qualifier (0/1/2)
 .equ W_FPM_NOEXC  0xF0954  ; struct field function-pointer noexcept flag
+.equ W_FPM_STARS  0xF096D  ; struct field pointer/member-pointer star count
 .equ W_MPC_TGT    0xF0955  ; member-pointer conversion target type
 .equ W_MPC_SRC    0xF0956  ; member-pointer conversion source type
 .equ W_MPC_TK     0xF0957  ; member-pointer conversion target kind
@@ -11446,8 +11447,9 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; p_memptr_pending: current token is IDENT followed by '::' and '*' ->
-; r1=1 without consuming input, for declarations like "int C::*p".
+; p_memptr_pending: current token starts a (possibly qualified) class name
+; followed by '::' ... '::*' -> r1=1 without consuming input, for declarations
+; like "int C::*p", "int Outer::Inner::*p", "int (A::B::*m)()".
 p_memptr_pending:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -11466,11 +11468,36 @@ CMP r1,r2
 JMP[NE] @pmpnd_no
 CALL @p_lex_save
 CALL @p_adv
-CALL @p_adv
+pmpnd_l:
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
+JMP[NE] @pmpnd_chk_ident
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pmpnd_chk_star
+CALL @p_adv
+JMP @pmpnd_after_sep
+pmpnd_chk_star:
+MOVI r2,#P_STAR
+CMP r1,r2
 JMP[NE] @pmpnd_restore
+CALL @p_lex_restore
+MOVI r1,1
+JMP @pmpnd_d
+pmpnd_chk_ident:
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pmpnd_restore
+CALL @p_adv
+JMP @pmpnd_l
+pmpnd_after_sep:
+; after '::' expect another identifier segment or the final '*'
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pmpnd_chk_ident
 LD r1,r0,#W_TKA+1
 MOVI r2,#P_STAR
 CMP r1,r2
@@ -11483,6 +11510,102 @@ CALL @p_lex_restore
 pmpnd_no:
 MOVI r1,0
 pmpnd_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_memptr_parse: current token starts a qualified class name followed by
+; '::...::*'.  Consumes through the final '*' and returns r1=class type.
+; Resolves local/enclosing class names via qual_first_sym_lookup and nested
+; class/typedef segments via class_type_lookup.
+p_memptr_parse:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @qual_first_sym_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pmpr_first_ok
+MOVI r1,23
+CALL @p_err
+pmpr_first_ok:
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pmpr_kind_ok
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pmpr_kind_ok
+MOVI r1,23
+CALL @p_err
+pmpr_kind_ok:
+CALL @p_adv
+pmpr_l:
+; current token should be '::'
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pmpr_bad
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pmpr_bad
+CALL @p_adv
+; after '::' either '*' (done) or nested class identifier
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pmpr_seg
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @pmpr_bad
+CALL @p_adv
+ADDI r3,r14,-1
+LD r1,r3,0
+JMP @pmpr_d
+pmpr_seg:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pmpr_bad
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pmpr_seg_ok
+MOVI r1,23
+CALL @p_err
+pmpr_seg_ok:
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ADDI r3,r14,-1
+ST r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pmpr_seg_kind_ok
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @pmpr_seg_kind_ok
+MOVI r1,23
+CALL @p_err
+pmpr_seg_kind_ok:
+CALL @p_adv
+JMP @pmpr_l
+pmpr_bad:
+MOVI r1,23
+CALL @p_err
+pmpr_d:
+SUB r14,r14,r13
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -11609,30 +11732,12 @@ pps_ref_set:
 ST r1,r0,#W_PTR_BASE
 JMP @pps_l
 pps_memptr:
-; data member pointer declarator: "T C::*name"
+; data member pointer declarator: "T C::*name" (qualified class names allowed)
 CALL @p_memptr_pending
 CMP r1,r0
 JMP[EQ] @pps_d
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[NE] @pps_mp_tyok
-MOVI r1,23
-CALL @p_err
-pps_mp_tyok:
-CALL @sym_entry
-LD r1,r1,#SY_TYPE
+CALL @p_memptr_parse
 ST r1,r0,#W_MP_CLS
-CALL @p_adv
-MOVI r1,#P_COLONCOLON
-MOVI r2,24
-CALL @p_expect_p
-MOVI r1,#P_STAR
-MOVI r2,36
-CALL @p_expect_p
 LD r1,r0,#W_PTR_BASE
 CALL @ty_kind
 MOVI r2,#TY_FUNC
@@ -13214,39 +13319,27 @@ CALL @p_expect_p
 CALL @p_memptr_pending
 CMP r1,r0
 JMP[EQ] @pssfp_plain_ptr
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[NE] @pssfp_cls_ok
-MOVI r1,23
-CALL @p_err
-pssfp_cls_ok:
-CALL @sym_entry
-LD r1,r1,#SY_TYPE
+CALL @p_memptr_parse
 ST r1,r0,#W_FPM_CLS
 MOVI r1,1
 ST r1,r0,#W_FPM_MF
-CALL @p_adv
-MOVI r1,#P_COLONCOLON
-MOVI r2,24
-CALL @p_expect_p
-MOVI r1,#P_STAR
-MOVI r2,36
-CALL @p_expect_p
+ST r0,r0,#W_FPM_STARS
 JMP @pssfp_stars
 pssfp_plain_ptr:
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
+MOVI r1,1
+ST r1,r0,#W_FPM_STARS
 pssfp_stars:
 MOVI r1,#P_STAR
 CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pssfp_name
 CALL @p_adv
+LD r1,r0,#W_FPM_STARS
+ADDI r1,r1,1
+ST r1,r0,#W_FPM_STARS
 JMP @pssfp_stars
 pssfp_name:
 LD r1,r0,#W_TKA
@@ -13443,12 +13536,22 @@ LD r1,r0,#W_FPM_CLS
 LD r2,r0,#W_TY_TMP
 CALL @ty_mfunc
 ST r1,r0,#W_STYPE
-JMP @pss_mem_sized
+LD r2,r0,#W_FPM_STARS
+JMP @pssfp_wrap_l
 pssfp_plain_wrap:
 LD r1,r0,#W_TY_TMP
+ST r1,r0,#W_STYPE
+LD r2,r0,#W_FPM_STARS
+pssfp_wrap_l:
+CMP r2,r0
+JMP[EQ] @pss_mem_sized
+LD r1,r0,#W_STYPE
 CALL @ty_ptr
 ST r1,r0,#W_STYPE
-JMP @pss_mem_sized
+LD r2,r0,#W_FPM_STARS
+SUB r2,r2,r13
+ST r2,r0,#W_FPM_STARS
+JMP @pssfp_wrap_l
 pss_mem_normal_decl:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -35827,6 +35930,35 @@ LD r1,r1,#SY_TYPE
 ST r1,r0,#W_MP_CLS
 CALL @p_adv
 CALL @p_adv
+; qualified nested class prefix: &Outer::Inner::member
+pu_addr_qchain:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pu_addr_qmem
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pu_addr_qmem
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pu_addr_qmem
+LD r1,r0,#W_MP_CLS
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pu_addr_qmem
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r0,#W_MP_CLS
+CALL @p_adv
+CALL @p_adv
+JMP @pu_addr_qchain
+pu_addr_qmem:
 MOVI r1,1
 ST r1,r0,#W_ML_SOFT
 LD r1,r0,#W_MP_CLS
@@ -43864,6 +43996,7 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pafpd_no_r
+pafpd_mem_l:
 CALL @p_adv
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
@@ -43877,7 +44010,7 @@ CALL @p_adv
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
-JMP[NE] @pafpd_no_r
+JMP[NE] @pafpd_chk_ident
 LD r1,r0,#W_TKA+1
 MOVI r2,#P_STAR
 CMP r1,r2
@@ -43885,6 +44018,11 @@ JMP[NE] @pafpd_no_r
 MOVI r1,1
 ST r1,r0,#W_PAF_RES
 JMP @pafpd_done
+pafpd_chk_ident:
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pafpd_no_r
+JMP @pafpd_mem_l
 pafpd_no_r:
 ST r0,r0,#W_PAF_RES
 pafpd_done:
@@ -44118,30 +44256,12 @@ CALL @p_expect_p
 CALL @p_memptr_pending
 CMP r1,r0
 JMP[EQ] @pfat_plain
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[NE] @pfat_cls_ok
-MOVI r1,23
-CALL @p_err
-pfat_cls_ok:
-CALL @sym_entry
-LD r1,r1,#SY_TYPE
+CALL @p_memptr_parse
 ADDI r5,r14,-5
 ST r1,r5,0
 MOVI r1,1
 ADDI r5,r14,-6
 ST r1,r5,0
-CALL @p_adv
-MOVI r1,#P_COLONCOLON
-MOVI r2,24
-CALL @p_expect_p
-MOVI r1,#P_STAR
-MOVI r2,36
-CALL @p_expect_p
 JMP @pfat_first_star
 pfat_plain:
 MOVI r1,#P_STAR
@@ -45035,28 +45155,10 @@ CALL @p_expect_p
 CALL @p_memptr_pending
 CMP r1,r0
 JMP[EQ] @pfpd_plain_ptr
-MOVI r1,#SK_TYPE
-CALL @sym_find_cur
-MOVI r2,0xFFFF
-SHL r2,r2,16
-ADDI r2,r2,-1
-CMP r1,r2
-JMP[NE] @pfpd_mp_tyok
-MOVI r1,23
-CALL @p_err
-pfpd_mp_tyok:
-CALL @sym_entry
-LD r1,r1,#SY_TYPE
+CALL @p_memptr_parse
 ST r1,r0,#W_MF_CLS
 MOVI r1,1
 ST r1,r0,#W_MF_FLAG
-CALL @p_adv
-MOVI r1,#P_COLONCOLON
-MOVI r2,24
-CALL @p_expect_p
-MOVI r1,#P_STAR
-MOVI r2,36
-CALL @p_expect_p
 JMP @pfpd_first_star
 pfpd_plain_ptr:
 MOVI r1,#P_STAR

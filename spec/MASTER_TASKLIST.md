@@ -4182,12 +4182,32 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       13 negatives cover !C0048 const/ref/noexcept/array/alias/return/plain-
       noexcept mismatches, !C000B noexcept addition, !C0017 missing class,
       !C0029 const-receiver call, !C005E receiver ref-qualifier call mismatch
-      and !C001F nonconstant noexcept field specs; limits: qualified class
-      names in Class::* field declarators, multi-star member-pointer fields
-      and volatile function types remain unsupported (member-pointer class
-      checks landed in the next item); new scratch W_FPM_MF..W_FPM_NOEXC at
-      0xF0950..0xF0954; gated by `ncc_cpp_mfpfield_gate` (native x86-64
+      and !C001F nonconstant noexcept field specs; limits at that slice:
+      qualified class names in Class::* field declarators, multi-star
+      member-pointer fields (both covered by the `ncc_cpp_mfqual_gate` item
+      below) and volatile function types remain unsupported (member-pointer
+      class checks landed in the next item); new scratch W_FPM_MF..W_FPM_NOEXC
+      at 0xF0950..0xF0954; gated by `ncc_cpp_mfpfield_gate` (native x86-64
       positive + 13 negatives).
+- [x] C++ qualified class names and multi-star member-pointer declarators:
+      p_memptr_pending lookahead recognizes qualified chains A::B::...::*,
+      p_memptr_parse resolves the first class via qual_first_sym_lookup and
+      nested segments via class_type_lookup while validating struct/union
+      kinds (!C0017), p_at_funcptr_decl recognizes qualified parenthesized
+      member-pointer declarators, and p_ptr_suffix/pssfp/p_funcptr_type/
+      p_funcptr_decl all route through p_memptr_parse; pssfp counts pointer
+      stars in W_FPM_STARS (0xF096D) and wraps TY_MFUNC/TY_FUNC with ty_ptr for
+      extra stars so `int (C::**p)()` / `int (**fp)(int)` fields are true
+      pointer-to-member-pointer/function-pointer fields, .*/->* handles the
+      extra dereference, and &Outer::Inner::member walks qualified class
+      prefixes before member lookup; positive covers qualified nested-class
+      member data/function pointer fields, double-star member-function and
+      data member pointer fields, locals/globals, typedef/using aliases, const
+      calls, host clang++/g++ parity and native x86-64; 12 negatives cover
+      unknown/non-class/private qualified classes, missing */), invalid .*
+      calls and type mismatches with host rejection of every negative; limits:
+      pointer-level cv on intermediate stars and volatile function types;
+      new scratch W_FPM_STARS at 0xF096D; gated by `ncc_cpp_mfqual_gate`.
 - [x] C++ member-pointer class conversion checking: funcptr_conv_check
       saves target/source and calls mptr_class_conv_check after the
       function-pointer chain check; helper handles TY_MFUNC (class TY_BASE)
