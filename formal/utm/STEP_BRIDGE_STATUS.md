@@ -3315,8 +3315,11 @@ byte-smoke checks against the AArch64 draft stream.
 `a64_exec` semantics for that subset with NZCV flag semantics and basic
 register/memory update lemmas, and `MinskyNaN16LiteralA64Decode.v` adds a word-level decoder
 with concrete round-trip smoke checks.  `MinskyNaN16LiteralA64Step.v`
-adds little-endian 32-bit instruction fetch, a PC-indexed
-`fetch -> decode -> exec` step, and concrete two-instruction smoke
+adds little-endian 32-bit instruction fetch (using `unpack_word_le`),
+proves that fetching from encoded instruction bytes yields the masked
+word and connects to `a64_decode_word` via
+`a64_fetch_instr_encoded` / `a64_fetch_instr_encoded_some`, and adds a
+PC-indexed `fetch -> decode -> exec` step, and concrete two-instruction smoke
 runs against the AArch64 draft bytes, including an eight-instruction
 sequence that exercises MOVZ and STR and checks PC, registers and
 memory, plus NOP/RET/BR/B step smoke checks, conditional branch and

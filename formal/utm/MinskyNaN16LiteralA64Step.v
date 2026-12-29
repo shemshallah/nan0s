@@ -16,10 +16,11 @@ Definition a64_byte (mem : N -> N) (a : N) : N :=
   N.land (mem a) 0xFF%N.
 
 Definition a64_fetch32 (mem : N -> N) (a : N) : N :=
-  N.lor (a64_byte mem a)
-    (N.lor (N.shiftl (a64_byte mem (N.add a 1%N)) 8)
-       (N.lor (N.shiftl (a64_byte mem (N.add a 2%N)) 16)
-              (N.shiftl (a64_byte mem (N.add a 3%N)) 24))).
+  unpack_word_le
+    [a64_byte mem a;
+     a64_byte mem (N.add a 1%N);
+     a64_byte mem (N.add a 2%N);
+     a64_byte mem (N.add a 3%N)].
 
 Definition a64_fetch_instr (s : A64State) : option A64Instr :=
   a64_decode_word (a64_fetch32 (a64_mem s) (a64_pc s)).
@@ -84,6 +85,110 @@ Definition a64_state_of_mem (mem : N -> N) : A64State :=
      a64_vf := false;
      a64_halted := false;
      a64_out := [] |}.
+
+Lemma a64_byte_le32_0 :
+  forall w,
+    a64_byte (a64_load_bytes (a64_le32 w)) 0%N = N.land w 255%N.
+Proof.
+  intro w.
+  unfold a64_byte, a64_load_bytes, a64_le32.
+  cbn [pack_word_le_aux].
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_1 :
+  forall w,
+    a64_byte (a64_load_bytes (a64_le32 w)) 1%N =
+    N.land (N.shiftr w 8) 255%N.
+Proof.
+  intro w.
+  unfold a64_byte, a64_load_bytes, a64_le32.
+  cbn [pack_word_le_aux].
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_2 :
+  forall w,
+    a64_byte (a64_load_bytes (a64_le32 w)) 2%N =
+    N.land (N.shiftr (N.shiftr w 8) 8) 255%N.
+Proof.
+  intro w.
+  unfold a64_byte, a64_load_bytes, a64_le32.
+  cbn [pack_word_le_aux].
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_3 :
+  forall w,
+    a64_byte (a64_load_bytes (a64_le32 w)) 3%N =
+    N.land (N.shiftr (N.shiftr (N.shiftr w 8) 8) 8) 255%N.
+Proof.
+  intro w.
+  unfold a64_byte, a64_load_bytes, a64_le32.
+  cbn [pack_word_le_aux].
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma unpack_pack_word_le_32 :
+  forall w,
+    unpack_word_le (pack_word_le_aux 4 w) = N.land w 0xFFFFFFFF%N.
+Proof.
+  intro w.
+  change (unpack_word_le (pack_word_le_aux 4 w) =
+          N.land w (N.ones 32)).
+  apply N2Nat.inj.
+  rewrite to_nat_unpack_pack_aux.
+  rewrite N.land_ones.
+  rewrite N2Nat.inj_mod.
+  rewrite N2Nat.inj_pow.
+  rewrite <- pow2_8_mul.
+  cbn [N.to_nat].
+  reflexivity.
+Qed.
+
+Lemma a64_fetch32_le32 :
+  forall w,
+    a64_fetch32 (a64_load_bytes (a64_le32 w)) 0%N =
+    N.land w 0xFFFFFFFF%N.
+Proof.
+  intro w.
+  unfold a64_fetch32.
+  cbn [N.add].
+  rewrite a64_byte_le32_0.
+  rewrite a64_byte_le32_1.
+  rewrite a64_byte_le32_2.
+  rewrite a64_byte_le32_3.
+  change (unpack_word_le (pack_word_le_aux 4 w) = N.land w 0xFFFFFFFF%N).
+  apply unpack_pack_word_le_32.
+Qed.
+
+Lemma a64_fetch_instr_encoded :
+  forall i,
+    a64_fetch_instr
+      (a64_state_of_mem (a64_load_bytes (a64_encode i))) =
+    a64_decode_word (a64_word i).
+Proof.
+  intro i.
+  unfold a64_fetch_instr, a64_state_of_mem, a64_encode.
+  cbn zeta.
+  rewrite a64_fetch32_le32.
+  apply a64_decode_word_mask32.
+Qed.
+
+Lemma a64_fetch_instr_encoded_some :
+  forall i j,
+    a64_decode_word (a64_word i) = Some j ->
+    a64_fetch_instr
+      (a64_state_of_mem (a64_load_bytes (a64_encode i))) = Some j.
+Proof.
+  intros i j H.
+  rewrite a64_fetch_instr_encoded.
+  exact H.
+Qed.
 
 Definition a64_smoke_bytes : list N :=
   [0x01%N; 0x20%N; 0xA1%N; 0x52%N;
@@ -1154,6 +1259,14 @@ Print Assumptions a64_step_sdiv_x_smoke.
 Print Assumptions a64_step_sdiv_w_overflow_smoke.
 Print Assumptions a64_step_wfi_smoke.
 Print Assumptions a64_run_after_halted_smoke.
+Print Assumptions a64_byte_le32_0.
+Print Assumptions a64_byte_le32_1.
+Print Assumptions a64_byte_le32_2.
+Print Assumptions a64_byte_le32_3.
+Print Assumptions unpack_pack_word_le_32.
+Print Assumptions a64_fetch32_le32.
+Print Assumptions a64_fetch_instr_encoded.
+Print Assumptions a64_fetch_instr_encoded_some.
 Print Assumptions a64_run_zero.
 Print Assumptions a64_run_step.
 Print Assumptions a64_step_comm_run.

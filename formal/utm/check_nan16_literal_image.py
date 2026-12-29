@@ -3931,6 +3931,8 @@ def main() -> int:
             marker in a64_decode_text
             for marker in (
                 "Definition a64_decode_word",
+                "Lemma N_land_mask32_idem",
+                "Lemma a64_decode_word_mask32",
                 "Example a64_decode_movz_smoke",
                 "Example a64_decode_movz_x_smoke",
                 "Example a64_decode_str_w_smoke",
@@ -4018,6 +4020,14 @@ def main() -> int:
             marker in a64_step_text
             for marker in (
                 "Definition a64_fetch32",
+                "Lemma a64_byte_le32_0",
+                "Lemma a64_byte_le32_1",
+                "Lemma a64_byte_le32_2",
+                "Lemma a64_byte_le32_3",
+                "Lemma unpack_pack_word_le_32",
+                "Lemma a64_fetch32_le32",
+                "Lemma a64_fetch_instr_encoded",
+                "Lemma a64_fetch_instr_encoded_some",
                 "Definition a64_fetch_instr",
                 "Definition a64_is_control",
                 "Definition a64_step",

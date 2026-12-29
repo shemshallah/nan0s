@@ -79,7 +79,8 @@ Definition a64_dec_lsb (w : N) : N :=
 Definition a64_dec_width_minus1 (w : N) : N :=
   N.land (N.shiftr w 10) 0x3F%N.
 
-Definition a64_decode_word (w : N) : option A64Instr :=
+Definition a64_decode_word (w0 : N) : option A64Instr :=
+  let w := N.land w0 0xFFFFFFFF%N in
   if N.eqb (N.land w 0xFF800000%N) 0x52800000%N then
     Some (a64_movz_w (a64_dec_rd w) (a64_dec_imm16 w) (a64_dec_hw w))
   else if N.eqb (N.land w 0xFF800000%N) 0x72800000%N then
@@ -367,6 +368,30 @@ Definition a64_decode_word (w : N) : option A64Instr :=
   else if N.eqb w 0xD503207F%N then Some a64_wfi
   else if N.eqb w 0xD65F03C0%N then Some a64_ret
   else None.
+
+Lemma N_land_mask32_idem :
+  forall w,
+    N.land (N.land w 0xFFFFFFFF%N) 0xFFFFFFFF%N =
+    N.land w 0xFFFFFFFF%N.
+Proof.
+  intro w.
+  change (N.land (N.land w (N.ones 32)) (N.ones 32) =
+          N.land w (N.ones 32)).
+  rewrite !N.land_ones.
+  rewrite N.mod_mod by (vm_compute; discriminate).
+  reflexivity.
+Qed.
+
+Lemma a64_decode_word_mask32 :
+  forall w,
+    a64_decode_word (N.land w 0xFFFFFFFF%N) = a64_decode_word w.
+Proof.
+  intro w.
+  unfold a64_decode_word.
+  cbn zeta.
+  rewrite N_land_mask32_idem.
+  reflexivity.
+Qed.
 
 Example a64_decode_movz_smoke :
   a64_decode_word 0x52A12001%N =
@@ -706,6 +731,8 @@ Proof. vm_compute. reflexivity. Qed.
 
 Print Assumptions a64_decode_sdiv_w_smoke.
 Print Assumptions a64_decode_sdiv_x_smoke.
+Print Assumptions N_land_mask32_idem.
+Print Assumptions a64_decode_word_mask32.
 Print Assumptions a64_decode_wfi_smoke.
 Print Assumptions a64_decode_movz_smoke.
 Print Assumptions a64_decode_str_w_smoke.
