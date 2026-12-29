@@ -22552,10 +22552,10 @@ ST r0,r0,#W_MT_RCCONST
 LD r1,r0,#W_STAT_CLS
 CALL @mt_lookup
 CMP r1,r0
-JMP[EQ] @ppq_bad
+JMP[EQ] @ppq_data
 LD r1,r0,#W_MT_STATIC
 CMP r1,r0
-JMP[EQ] @ppq_bad
+JMP[EQ] @ppq_data
 ST r0,r0,#W_MT_WORDS
 CALL @mt_args_emit
 JMP @pp_done
@@ -22680,6 +22680,11 @@ LD r1,r0,#W_CURTHIS
 CMP r1,r0
 JMP[EQ] @pp_call_global
 CALL @pp_bare_method
+CMP r1,r0
+JMP[NE] @pp_done
+; bare data member function pointer / member operator(): evaluate the member
+; lvalue and let postfix call dispatch the trailing '('.
+CALL @pp_bare_member
 CMP r1,r0
 JMP[NE] @pp_done
 pp_call_global:

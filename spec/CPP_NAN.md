@@ -3340,11 +3340,12 @@ order for the rest of the P1 C++17 track.
   mutation (`!C000B`), signature/initializer/non-static/missing-member/const
   mismatch (`!C0048`), missing parameter list (`!C000A`) and missing closing
   parenthesis (`!C0017`), all rejected by both hosts.  Limits:
-  member-function-pointer parenthesized static definitions, static
-  function-pointer return-type cv matching and direct unparenthesized
-  `S::fp(...)`/bare `fp(...)` calls remain open; arrays of static
-  function-pointer members are covered by the `ncc_cpp_staticarr_gate` item
-  below.  New scratch `W_FPM_OUTCONST` occupies `0xF0988`.
+  member-function-pointer parenthesized static definitions and static
+  function-pointer return-type cv matching remain open; arrays of static
+  function-pointer members are covered by `ncc_cpp_staticarr_gate` below,
+  and direct unparenthesized `S::fp(...)`/bare `fp(...)` calls by
+  `ncc_cpp_fpcall_gate` below.  New scratch `W_FPM_OUTCONST` occupies
+  `0xF0988`.
 
 - **Arrays of static pointer-to-array and function-pointer data members**
   (`tools/ncc_cpp_staticarr_gate.sh`): `pss_static_have_type` and the shared
@@ -3366,9 +3367,34 @@ order for the rest of the P1 C++17 track.
   (`!C000B`), inner/trailing dimension, function-signature, non-static and
   const mismatch mistakes (`!C0048`), and missing trailing suffix (`!C000A`),
   rejected by both hosts.  Limits: static member-function-pointer array
-  definitions, return-type cv matching, direct unparenthesized `S::fn(...)`
-  calls and multidimensional static arrays beyond eight inner dimensions
-  remain open.  No new scratch words.
+  definitions, return-type cv matching and multidimensional static arrays
+  beyond eight inner dimensions remain open; direct unparenthesized calls
+  through static/instance function-pointer members are covered by
+  `ncc_cpp_fpcall_gate` below.  No new scratch words.
+
+- **Direct calls through member function pointers and callable class members**
+  (`tools/ncc_cpp_fpcall_gate.sh`): `pp_qualified`'s `Class::name(...)`
+  static-method path now falls back to `ppq_data` when `mt_lookup` finds no
+  method or the member is non-static, leaving the static data-member lvalue
+  for the postfix call dispatch (`pxf_inc_ptr`).  This covers
+  `S::sfp(args)`, const static pointers, and `(S::fp)(...)` forms alongside
+  the existing method path.  In `pp_call`, after `pp_bare_method` fails, the
+  bare member path now tries `pp_bare_member` before file-scope lookup and
+  returns the member lvalue to the postfix loop, covering bare instance/static
+  function-pointer members, callable class members with `operator()`, and
+  class-scope shadowing of a file-scope function name.  Positive covers
+  qualified/dot/arrow/bare calls, const static pointers, two-parameter
+  pointers, private friend access, nested classes, `Inner::Ops` calls,
+  `(*fp)()`/`(Class::fp)()` forms, shadowing a global function, callable
+  class members, retargeting updates, host clang++/g++ parity and native
+  x86-64; 10 negatives cover non-function scalar calls via `Class::`, bare
+  and dot forms (`!C0008`), private static/instance function-pointer access
+  (`!C0058`), qualified calls to non-static or missing members (`!C0048`),
+  calling a literal (`!C0008`) and calling a class member without `operator()`
+  (`!C0045`), all rejected by both hosts.  Limits: indirect-call arity/type
+  diagnostics beyond existing behavior, static member-function-pointer
+  declarator definitions and UCN/preprocessor gaps remain unchanged.  No new
+  scratch words.
 
 - **Out-of-line member `operator*` definitions**
   (`tools/ncc_cpp_outopstar_gate.sh`): `p_memptr_pending`'s lookahead scanner
