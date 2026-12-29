@@ -3057,6 +3057,33 @@ order for the rest of the P1 C++17 track.
   misuse on int and missing operands rejected by both host C compilers.  No
   new kdata scratch words.
 
+- **Operator and conversion-operator `__func__` names**
+  (`tools/ncc_cpp_opfnname_gate.sh`): `fn_operator_name` recognizes the
+  synthetic method-name suffixes emitted by `op_token_set` (`op` + `0x80+id`),
+  `p_opasgn_name` (`asgn`) and `conv_tok_set` (`cv` + four hex type-id digits)
+  for both free functions and methods.  It writes `operator` plus the suffix
+  spelling from a 36-entry table covering `operator=`, all binary/unary/
+  compound/inc/dec/arrow/logical/subscript/call forms, or `operator ` plus a
+  canonical type spelling for conversion operators (builtin names via
+  `tinfo_builtin_name`, tagged class/enum names via `fn_class_tag_name`,
+  pointers/references with host-compatible ` *`/` &` spacing).  Frame writes
+  use `fn_append_packed`/`fn_append_bytes`/`fn_append_cstr`/`fn_append_byte`
+  with explicit `W_FN_OFF` offsets and `ADDI`-based negative stack addressing
+  (direct negative `LD`/`ST` immediates are zero-extended by the NaN16 core).
+  Positive covers all 16 binary operators, 10 compound assignments,
+  unary/inc/dec/arrow/logical/subscript/call/assignment operators, builtin/
+  pointer/reference/class conversion operators, free operators and
+  out-of-line operator/conversion definitions, host clang++/g++ parity and
+  native x86-64; 10 negatives cover invalid operator name, free conversion
+  operator, wrong-class out-of-line conversion, static operator, invalid
+  conversion array target, const `__func__` assignment in operator methods,
+  missing explicit conversion call, default `operator[]` parameter and
+  `__func__` used as a member, rejected by both host C++ compilers.  Limits:
+  conversion target pretty-printing covers builtins, tagged class/enum types
+  and pointer/reference layering without const qualifiers/arrays/functions in
+  the target spelling; overload lookup and call semantics are unchanged.  New
+  kdata scratch `W_FN_OFF` at `0xF0970`.
+
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array
   type after `=` when the current token is `{`, resolves the local/global
@@ -3125,9 +3152,10 @@ order for the rest of the P1 C++17 track.
   spellings, decay/subscript/pointer operations, host clang++/g++ parity and
   native x86-64.  Negatives cover `!C0006` file-scope use (including
   `sizeof`) and `!C000B` assignment/indexing/variable-index/method/deref/
-  increment/const-drop cases.  Limits: operator and conversion-operator
-  definitions use internal synthetic names rather than `operator...`, and
-  user declarations named `__func__` are not separately diagnosed.  New
+  increment/const-drop cases.  Limits at that slice: operator and conversion-
+  operator definitions used internal synthetic names (now covered by the
+  `ncc_cpp_opfnname_gate` item above), and user declarations named `__func__`
+  are not separately diagnosed.  New
   kdata scratch `W_FN_DEPTH`, `W_FN_TMP`, `W_FN_LEN`, `W_FN_SRC` lives at
   `0xF0964`..`0xF0967`; name frames live in `NCC_FNSTK` at `2320000`.
 

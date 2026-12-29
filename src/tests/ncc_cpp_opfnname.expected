@@ -1,0 +1,50 @@
+bin+ [operator+] 10
+bin- [operator-] 10
+bin* [operator*] 10
+bin/ [operator/] 10
+binpct [operator%] 10
+bin<< [operator<<] 11
+bin>> [operator>>] 11
+bin& [operator&] 10
+bin| [operator|] 10
+bin^ [operator^] 10
+bin< [operator<] 10
+bin> [operator>] 10
+bin<= [operator<=] 11
+bin>= [operator>=] 11
+bin== [operator==] 11
+bin!= [operator!=] 11
+cmp+= [operator+=] 11
+cmp-= [operator-=] 11
+cmp*= [operator*=] 11
+cmp/= [operator/=] 11
+cmp= [operator%=] 11
+cmp<<= [operator<<=] 12
+cmp>>= [operator>>=] 12
+cmp&= [operator&=] 11
+cmp|= [operator|=] 11
+cmp^= [operator^=] 11
+u- [operator-] 10
+u! [operator!] 10
+u~ [operator~] 10
+pre++ [operator++] 11
+post++ [operator++] 11
+pre-- [operator--] 11
+post-- [operator--] 11
+arrow [operator->] 11
+and [operator&&] 11
+or [operator||] 11
+sub [operator[]] 11
+call [operator()] 11
+asgn [operator=] 10
+cint [operator int] 13
+cdouble [operator double] 16
+cuns [operator unsigned int] 22
+cptr [operator int *] 15
+cref [operator int &] 15
+ctag [operator Tag] 13
+free+ [operator+] 10
+free- [operator-] 10
+out+ [operator+] 10
+outc [operator int] 13
+res 16 15 -7 3 5 2 15 9 7 2 9 8 11 11 6 9 -7 7 9 4 4 4 4

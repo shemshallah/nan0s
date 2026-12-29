@@ -594,9 +594,10 @@ Agent rule:
       constness, file-scope use reports `!C0006`, and assignment/index/
       increment/const-dropping uses report `!C000B`; gated by
       `ncc_funcname_gate` (host clang++/g++ positive parity, 8 negatives and
-      native x86-64).  Limits: operator and conversion-operator definitions
-      use internal synthetic names; user declarations named `__func__` are
-      not separately diagnosed.
+      native x86-64).  Limits at that slice: operator and conversion-operator
+      definitions used internal synthetic names (now covered by the
+      `ncc_cpp_opfnname_gate` item below); user declarations named `__func__`
+      are not separately diagnosed.
 - [x] C17 conformance gate beyond C11: hex-float literals, adjacent string
       concatenation, bitfields, unions, nested designated initializers,
       compound literals, goto/switch/do/comma/ternary, function pointers,
@@ -4330,6 +4331,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       negatives cover undeclared L-identifiers, unknown type/member,
       member/index/call misuse on int and missing operands rejected by both
       host C compilers; no new scratch words; gated by `ncc_lexident_gate`.
+- [x] Operator/conversion `__func__` display names: fn_operator_name
+      recognizes synthetic operator-method suffixes from op_token_set
+      (op+0x80+id), p_opasgn_name (asgn) and conv_tok_set (cv+4 hex type id)
+      for free functions and methods; writes "operator" plus a 36-entry
+      suffix table (operator=, binary/unary/compound/inc/dec/arrow/logical/
+      subscript/call) or "operator " plus canonical conversion type spelling
+      (builtin names via tinfo_builtin_name, class/enum tags via
+      fn_class_tag_name, pointer/reference with host spacing); frame append
+      helpers use W_FN_OFF and ADDI-based negative stack addressing to avoid
+      zero-extended direct negative LD/ST immediates; positive covers all 16
+      binary operators, 10 compound assignments, unary/inc/dec/arrow/logical/
+      subscript/call/assignment operators, builtin/pointer/reference/class
+      conversions, free/out-of-line operator and conversion definitions with
+      host clang++/g++ parity and native x86-64; 10 negatives cover invalid
+      operator name, free conversion operator, wrong-class out-of-line
+      conversion, static operator, invalid conversion array target, const
+      __func__ assignment, missing explicit conversion call, default
+      operator[] parameter and __func__ as member rejected by both host C++
+      compilers; limits: conversion target spelling covers builtins, tagged
+      classes/enums and pointer/ref layers without const/array/function
+      targets; new scratch W_FN_OFF at 0xF0970; gated by
+      `ncc_cpp_opfnname_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),
@@ -4372,9 +4395,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       class method replay, argument passing, decay, sizeof, indexing and
       pointer arithmetic, host clang++/g++ parity and native x86-64; 8
       negatives cover file-scope use/sizeof and const/lvalue mutations;
-      limits: operator/conversion-operator definitions use internal synthetic
-      names and user declarations named `__func__` are not separately
-      diagnosed; new scratch W_FN_DEPTH/W_FN_TMP/W_FN_LEN/W_FN_SRC at
+      limits at that slice: operator/conversion-operator definitions used
+      internal synthetic names (now covered by `ncc_cpp_opfnname_gate`) and
+      user declarations named `__func__` are not separately diagnosed; new
+      scratch W_FN_DEPTH/W_FN_TMP/W_FN_LEN/W_FN_SRC at
       0xF0964..0xF0967; gated by `ncc_funcname_gate`.
 - [x] C++17 `noexcept(expression)` operator: pp_ident detects identifier
       `noexcept` followed by `(` and calls p_noexcept_op, which parses the

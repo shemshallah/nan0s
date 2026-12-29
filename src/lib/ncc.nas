@@ -1888,6 +1888,7 @@
 .equ W_FN_TMP     0xF0965  ; __func__ name length scratch
 .equ W_FN_LEN     0xF0966  ; __func__ sizeof/name length scratch
 .equ W_FN_SRC     0xF0967  ; __func__ class tag source word address
+.equ W_FN_OFF     0xF0970  ; __func__ operator-name append offset / scratch
 .equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
 .equ W_PA_BCONST  0xF0969  ; pointer-to-array declarator base const flag
 .equ W_PA_OBCONST 0xF096A  ; saved outer-function pointer-to-array base const
@@ -18271,6 +18272,118 @@ ncc_s_va_arg:
 .str "va_arg"
 ncc_s_va_end:
 .str "va_end"
+ncc_op_prefix:
+.str "operator "
+; synthetic operator-method id -> __func__ suffix and byte length
+fn_op_tab:
+.word @fnop_eq, 1
+.word @fnop_plus, 1
+.word @fnop_minus, 1
+.word @fnop_mul, 1
+.word @fnop_div, 1
+.word @fnop_mod, 1
+.word @fnop_shl, 2
+.word @fnop_shr, 2
+.word @fnop_and, 1
+.word @fnop_or, 1
+.word @fnop_xor, 1
+.word @fnop_lt, 1
+.word @fnop_gt, 1
+.word @fnop_le, 2
+.word @fnop_ge, 2
+.word @fnop_eqeq, 2
+.word @fnop_ne, 2
+.word @fnop_not, 1
+.word @fnop_bitnot, 1
+.word @fnop_addeq, 2
+.word @fnop_subeq, 2
+.word @fnop_muleq, 2
+.word @fnop_diveq, 2
+.word @fnop_modeq, 2
+.word @fnop_shleq, 3
+.word @fnop_shreq, 3
+.word @fnop_andeq, 2
+.word @fnop_oreq, 2
+.word @fnop_xoreq, 2
+.word @fnop_inc, 2
+.word @fnop_dec, 2
+.word @fnop_arrow, 2
+.word @fnop_land, 2
+.word @fnop_lor, 2
+.word @fnop_subscr, 2
+.word @fnop_call, 2
+fnop_eq:
+.str "="
+fnop_plus:
+.str "+"
+fnop_minus:
+.str "-"
+fnop_mul:
+.str "*"
+fnop_div:
+.str "/"
+fnop_mod:
+.str "%"
+fnop_shl:
+.str "<<"
+fnop_shr:
+.str ">>"
+fnop_and:
+.str "&"
+fnop_or:
+.str "|"
+fnop_xor:
+.str "^"
+fnop_lt:
+.str "<"
+fnop_gt:
+.str ">"
+fnop_le:
+.str "<="
+fnop_ge:
+.str ">="
+fnop_eqeq:
+.str "=="
+fnop_ne:
+.str "!="
+fnop_not:
+.str "!"
+fnop_bitnot:
+.str "~"
+fnop_addeq:
+.str "+="
+fnop_subeq:
+.str "-="
+fnop_muleq:
+.str "*="
+fnop_diveq:
+.str "/="
+fnop_modeq:
+.str "%="
+fnop_shleq:
+.str "<<="
+fnop_shreq:
+.str ">>="
+fnop_andeq:
+.str "&="
+fnop_oreq:
+.str "|="
+fnop_xoreq:
+.str "^="
+fnop_inc:
+.str "++"
+fnop_dec:
+.str "--"
+fnop_arrow:
+.str "->"
+fnop_land:
+.str "&&"
+fnop_lor:
+.str "||"
+fnop_subscr:
+.str "[]"
+fnop_call:
+.str "()"
 ncc_s_size_t:
 .str "size_t"
 ncc_s_ptrdiff_t:
@@ -55099,6 +55212,361 @@ MOVI r1,0
 MOVI r2,0
 RET
 
+; fn_append_packed: r1=packed-word-string word addr, r2=byte length; append
+; bytes to the current __func__ frame at W_FN_OFF.
+fn_append_packed:
+SHL r1,r1,2
+JMP @fn_append_bytes
+
+; fn_append_bytes: r1=byte ptr, r2=byte length; append to current frame.
+fn_append_bytes:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+CALL @fn_frame_base
+ADDI r1,r1,2
+SHL r1,r1,2
+LD r2,r0,#W_FN_OFF
+ADD r1,r1,r2
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r9,r14,-3
+LD r3,r9,0
+ADDI r9,r14,-2
+LD r4,r9,0
+ADDI r9,r14,-1
+LD r5,r9,0
+LD r6,r0,#W_FN_OFF
+faby_l:
+CMP r4,r0
+JMP[EQ] @faby_done
+LDB r7,r3,0
+STB r7,r5,0
+ADD r3,r3,r13
+ADD r5,r5,r13
+SUB r4,r4,r13
+ADD r6,r6,r13
+JMP @faby_l
+faby_done:
+ST r6,r0,#W_FN_OFF
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; fn_append_cstr: r1=byte ptr to NUL-terminated bytes; append to frame.
+fn_append_cstr:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @fn_frame_base
+ADDI r1,r1,2
+SHL r1,r1,2
+LD r2,r0,#W_FN_OFF
+ADD r1,r1,r2
+ADDI r9,r14,-1
+LD r2,r9,0
+LD r3,r0,#W_FN_OFF
+facs_l:
+LDB r4,r2,0
+CMP r4,r0
+JMP[EQ] @facs_done
+STB r4,r1,0
+ADD r2,r2,r13
+ADD r1,r1,r13
+ADD r3,r3,r13
+JMP @facs_l
+facs_done:
+ST r3,r0,#W_FN_OFF
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; fn_append_byte: r1=byte value; append one byte to current frame.
+fn_append_byte:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @fn_frame_base
+ADDI r1,r1,2
+SHL r1,r1,2
+LD r2,r0,#W_FN_OFF
+ADD r1,r1,r2
+ADDI r9,r14,-1
+LD r3,r9,0
+STB r3,r1,0
+ADD r2,r2,r13
+ST r2,r0,#W_FN_OFF
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; fn_append_type_name: r1=type id -> append a human-readable type spelling
+; for builtin, pointer, reference and tagged class/enum conversion operators.
+fn_append_type_name:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r9,r14,-1
+LD r1,r9,0
+MOVI r2,16
+CMP r1,r2
+JMP[GE] @fat_user
+ADDI r9,r14,-1
+LD r1,r9,0
+CALL @tinfo_builtin_name
+CMP r1,r0
+JMP[EQ] @fat_unnamed
+CALL @fn_append_cstr
+JMP @fat_ret
+fat_unnamed:
+LA r1,@ncc_tn_unnamed
+SHL r1,r1,2
+CALL @fn_append_cstr
+JMP @fat_ret
+fat_user:
+ADDI r9,r14,-1
+LD r1,r9,0
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @fat_ptr
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @fat_ref
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @fat_tag
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @fat_tag
+MOVI r2,#TY_ENUM
+CMP r1,r2
+JMP[EQ] @fat_tag
+MOVI r2,#TY_VOID
+CMP r1,r2
+JMP[EQ] @fat_nm_void
+MOVI r2,#TY_INT
+CMP r1,r2
+JMP[EQ] @fat_nm_int
+MOVI r2,#TY_FLOAT
+CMP r1,r2
+JMP[EQ] @fat_nm_float
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @fat_nm_bool
+MOVI r2,#TY_LL
+CMP r1,r2
+JMP[EQ] @fat_nm_ll
+MOVI r2,#TY_DOUBLE
+CMP r1,r2
+JMP[EQ] @fat_nm_double
+JMP @fat_unnamed
+fat_nm_void:
+LA r1,@ncc_tn_void
+JMP @fat_nm_packed
+fat_nm_int:
+LA r1,@ncc_tn_int
+JMP @fat_nm_packed
+fat_nm_float:
+LA r1,@ncc_tn_float
+JMP @fat_nm_packed
+fat_nm_bool:
+LA r1,@ncc_tn_bool
+JMP @fat_nm_packed
+fat_nm_ll:
+LA r1,@ncc_tn_ll
+JMP @fat_nm_packed
+fat_nm_double:
+LA r1,@ncc_tn_double
+fat_nm_packed:
+SHL r1,r1,2
+CALL @fn_append_cstr
+JMP @fat_ret
+fat_ptr:
+ADDI r9,r14,-1
+LD r1,r9,0
+CALL @ty_base
+CALL @fn_append_type_name
+MOVI r1,32
+CALL @fn_append_byte
+MOVI r1,42
+CALL @fn_append_byte
+JMP @fat_ret
+fat_ref:
+ADDI r9,r14,-1
+LD r1,r9,0
+CALL @ty_base
+CALL @fn_append_type_name
+MOVI r1,32
+CALL @fn_append_byte
+MOVI r1,38
+CALL @fn_append_byte
+JMP @fat_ret
+fat_tag:
+ADDI r9,r14,-1
+LD r1,r9,0
+CALL @fn_class_tag_name
+CMP r2,r0
+JMP[EQ] @fat_unnamed
+SHL r1,r1,2
+CALL @fn_append_bytes
+JMP @fat_ret
+fat_ret:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; fn_operator_name: r1=token text word addr, r2=byte offset, r3=byte length.
+; Recognize synthetic operator method-name suffixes emitted by op_token_set
+; ("op"+0x80+id), p_opasgn_name ("asgn") and conv_tok_set ("cv"+4 hex type
+; id).  On success write the human-readable __func__ display name into the
+; current frame, set W_FN_TMP to its length and return r1=1; else r1=0.
+fn_operator_name:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+ADDI r9,r14,-3
+LD r1,r9,0
+SHL r1,r1,2
+ADDI r9,r14,-2
+LD r2,r9,0
+ADD r1,r1,r2
+ST r1,r0,#W_FN_SRC
+ADDI r9,r14,-1
+LD r3,r9,0
+MOVI r2,4
+CMP r3,r2
+JMP[NE] @fon_chk_op
+LD r1,r0,#W_FN_SRC
+LDB r2,r1,0
+MOVI r3,97
+CMP r2,r3
+JMP[NE] @fon_fail
+LDB r2,r1,1
+MOVI r3,115
+CMP r2,r3
+JMP[NE] @fon_fail
+LDB r2,r1,2
+MOVI r3,103
+CMP r2,r3
+JMP[NE] @fon_fail
+LDB r2,r1,3
+MOVI r3,110
+CMP r2,r3
+JMP[NE] @fon_fail
+MOVI r5,0
+JMP @fon_emit_suffix
+fon_chk_op:
+ADDI r9,r14,-1
+LD r3,r9,0
+MOVI r2,3
+CMP r3,r2
+JMP[NE] @fon_chk_cv
+LD r1,r0,#W_FN_SRC
+LDB r2,r1,0
+MOVI r3,111
+CMP r2,r3
+JMP[NE] @fon_fail
+LDB r2,r1,1
+MOVI r3,112
+CMP r2,r3
+JMP[NE] @fon_fail
+LDB r2,r1,2
+MOVI r3,128
+CMP r2,r3
+JMP[LE] @fon_fail
+MOVI r3,163
+CMP r2,r3
+JMP[GT] @fon_fail
+MOVI r3,128
+SUB r5,r2,r3
+JMP @fon_emit_suffix
+fon_chk_cv:
+ADDI r9,r14,-1
+LD r3,r9,0
+MOVI r2,6
+CMP r3,r2
+JMP[NE] @fon_fail
+LD r1,r0,#W_FN_SRC
+LDB r2,r1,0
+MOVI r3,99
+CMP r2,r3
+JMP[NE] @fon_fail
+LDB r2,r1,1
+MOVI r3,118
+CMP r2,r3
+JMP[NE] @fon_fail
+MOVI r5,0
+MOVI r6,2
+fon_cv_l:
+LD r1,r0,#W_FN_SRC
+ADD r1,r1,r6
+LDB r1,r1,0
+CALL @hexval
+MOVI r2,255
+CMP r1,r2
+JMP[EQ] @fon_fail
+SHL r5,r5,4
+ADD r5,r5,r1
+ADD r6,r6,r13
+MOVI r2,6
+CMP r6,r2
+JMP[LT] @fon_cv_l
+ST r5,r0,#W_FN_LEN
+ST r0,r0,#W_FN_OFF
+LA r1,@ncc_op_prefix
+MOVI r2,9
+CALL @fn_append_packed
+LD r1,r0,#W_FN_LEN
+CALL @fn_append_type_name
+LD r1,r0,#W_FN_OFF
+ST r1,r0,#W_FN_TMP
+MOVI r1,1
+JMP @fon_ret
+fon_emit_suffix:
+ST r5,r0,#W_FN_LEN
+ST r0,r0,#W_FN_OFF
+LA r1,@ncc_s_operator
+MOVI r2,8
+CALL @fn_append_packed
+LD r1,r0,#W_FN_LEN
+SHL r2,r1,1
+LA r3,@fn_op_tab
+ADD r3,r3,r2
+LD r1,r3,0
+LD r2,r3,1
+CALL @fn_append_packed
+LD r1,r0,#W_FN_OFF
+ST r1,r0,#W_FN_TMP
+MOVI r1,1
+JMP @fon_ret
+fon_fail:
+MOVI r1,0
+fon_ret:
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; funcname_enter: derive the current definition's display name from the
 ; current token/method mangling and push a nesting frame.
 funcname_enter:
@@ -55120,7 +55588,13 @@ ST r0,r1,1
 LD r2,r0,#W_METHODTYPE
 CMP r2,r0
 JMP[NE] @fne_method
-; free function: full current identifier token
+; free function: full current identifier token (or synthetic operator name)
+LA r1,#W_TKA+#TK_TEXT
+MOVI r2,0
+LD r3,r0,#W_TKA+3
+CALL @fn_operator_name
+CMP r1,r0
+JMP[NE] @fne_setlen
 LD r3,r0,#W_TKA+3
 ST r3,r0,#W_FN_TMP
 LA r1,#W_TKA+#TK_TEXT
@@ -55240,6 +55714,16 @@ ST r3,r0,#W_FN_TMP
 CALL @fn_copy_to_frame
 JMP @fne_setlen
 fne_named_ok:
+ADDI r3,r3,-6
+ST r3,r0,#W_FN_TMP
+LA r1,#W_TKA+#TK_TEXT
+MOVI r2,6
+LD r3,r0,#W_TKA+3
+ADDI r3,r3,-6
+CALL @fn_operator_name
+CMP r1,r0
+JMP[NE] @fne_setlen
+LD r3,r0,#W_TKA+3
 ADDI r3,r3,-6
 ST r3,r0,#W_FN_TMP
 LA r1,#W_TKA+#TK_TEXT
