@@ -2617,6 +2617,7 @@ Proof.
         | vm_compute; reflexivity]. }
     rewrite Hfar.
     unfold a64_output_mem.
+    replace 0%N with (N.of_nat (4 * 0)%nat) by reflexivity.
     rewrite (a64_fetch32_program_nth a64_output_program rest 0%nat
       ltac:(simpl; lia)).
     reflexivity.
@@ -2632,6 +2633,7 @@ Proof.
         | vm_compute; reflexivity]. }
     rewrite Hfar.
     unfold a64_output_mem.
+    replace 4%N with (N.of_nat (4 * 1)%nat) by reflexivity.
     rewrite (a64_fetch32_program_nth a64_output_program rest 1%nat
       ltac:(simpl; lia)).
     reflexivity.
@@ -2647,6 +2649,7 @@ Proof.
         | vm_compute; reflexivity]. }
     rewrite Hfar.
     unfold a64_output_mem.
+    replace 8%N with (N.of_nat (4 * 2)%nat) by reflexivity.
     rewrite (a64_fetch32_program_nth a64_output_program rest 2%nat
       ltac:(simpl; lia)).
     reflexivity.
@@ -2662,6 +2665,7 @@ Proof.
         | vm_compute; reflexivity]. }
     rewrite Hfar.
     unfold a64_output_mem.
+    replace 12%N with (N.of_nat (4 * 3)%nat) by reflexivity.
     rewrite (a64_fetch32_program_nth a64_output_program rest 3%nat
       ltac:(simpl; lia)).
     reflexivity.
@@ -2677,6 +2681,7 @@ Proof.
         | vm_compute; reflexivity]. }
     rewrite Hfar.
     unfold a64_output_mem.
+    replace 16%N with (N.of_nat (4 * 4)%nat) by reflexivity.
     rewrite (a64_fetch32_program_nth a64_output_program rest 4%nat
       ltac:(simpl; lia)).
     reflexivity.
