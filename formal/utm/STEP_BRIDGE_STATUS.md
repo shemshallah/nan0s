@@ -3434,6 +3434,16 @@ registers 5 and 6 holding `k` and `m`, with `m+k < 2^32`, `4*k+2`
 steps halt at PC=16 with register 5 zero, register 6 equal to `m+k`,
 and memory/UART output preserved.  This adds `a64_add_w_succ` for
 the 32-bit increment path alongside the decrement and branch lemmas.
+It also proves the symbolic UART output loop
+`CBZ W5,+16; STR W6,[X1]; SUB W5,W5,#1; B -12; WFI`
+(`a64_run_output_program`): from any nonhalting state at PC=0 with
+`X1 = 0x09000000`, register 5 holding `k < 2^32`, register 6 holding
+a byte `b < 256`, and memory agreeing with the encoded loop everywhere
+except the UART word, `4*k+2` steps halt at PC=16, append `b` to the
+UART output exactly `k` times (`repeat b k`), preserve the UART-word
+overwrite invariant (`a64_uart_overwrite_ok`), and clear register 5.
+This adds `a64_fetch32_output_nth`/`a64_fetch_instr_output_nth` to
+keep instruction fetch intact across repeated stores to `0x09000000`.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
