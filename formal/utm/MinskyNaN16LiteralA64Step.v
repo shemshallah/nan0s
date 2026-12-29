@@ -2133,14 +2133,14 @@ Proof.
     { rewrite Hreg. reflexivity. }
     set (s1 := a64_set_pc s 12%N).
     assert (Hstep1 : a64_step s = s1).
-    { unfold s1. apply a64_step_countdown_cbz_taken; assumption. }
+    { unfold s1. apply (a64_step_countdown_cbz_taken s rest); assumption. }
     assert (Hpc1 : a64_pc s1 = 12%N) by reflexivity.
     assert (Hmem1 : a64_mem s1 = a64_countdown_mem rest).
     { unfold s1. exact Hmem. }
     assert (Hhalt1 : a64_halted s1 = false).
     { unfold s1. exact Hhalt. }
     assert (Hstep2 : a64_step s1 = a64_set_halted s1 true).
-    { apply a64_step_countdown_wfi; assumption. }
+    { apply (a64_step_countdown_wfi s1 rest); assumption. }
     rewrite Hstep1, Hstep2.
     split.
     + reflexivity.
@@ -2154,7 +2154,7 @@ Proof.
     set (s2 := a64_set_pc (a64_set_reg s1 5 (N.of_nat k')) 8%N).
     set (s3 := a64_set_pc s2 0%N).
     assert (Hstep1 : a64_step s = s1).
-    { unfold s1. apply a64_step_countdown_cbz_not_taken; try assumption; lia. }
+    { unfold s1. apply (a64_step_countdown_cbz_not_taken s rest (S k')); try assumption; lia. }
     assert (Hreg1 : a64_reg s1 5 = N.of_nat (S k')).
     { unfold s1. exact Hreg. }
     assert (Hmem1 : a64_mem s1 = a64_countdown_mem rest).
@@ -2164,7 +2164,7 @@ Proof.
     assert (Hpc1 : a64_pc s1 = 4%N) by reflexivity.
     assert (Hstep2 : a64_step s1 =
       a64_set_pc (a64_set_reg s1 5 (N.of_nat (S k' - 1)%nat)) 8%N).
-    { apply a64_step_countdown_sub; try assumption; try lia; reflexivity. }
+    { apply (a64_step_countdown_sub s1 rest (S k')); try assumption; try lia; reflexivity. }
     assert (Hsubk : (S k' - 1)%nat = k') by lia.
     rewrite Hsubk in Hstep2.
     assert (Hstep2' : a64_step s1 = s2).
@@ -2177,7 +2177,7 @@ Proof.
     { unfold s2. exact Hhalt1. }
     assert (Hpc2 : a64_pc s2 = 8%N) by reflexivity.
     assert (Hstep3 : a64_step s2 = s3).
-    { unfold s3. apply a64_step_countdown_branch; assumption. }
+    { unfold s3. apply (a64_step_countdown_branch s2 rest); assumption. }
     assert (Hrun3 : a64_run 3%nat s = s3).
     { change (a64_step (a64_step (a64_step s)) = s3).
       rewrite Hstep1, Hstep2', Hstep3. reflexivity. }
