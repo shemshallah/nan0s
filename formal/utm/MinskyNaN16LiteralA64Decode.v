@@ -264,6 +264,30 @@ Definition a64_decode_word (w : N) : option A64Instr :=
       (a64_dec_rn w) (a64_dec_rm w))
     else Some (a64_madd true (a64_dec_rd w) (a64_dec_rn w)
       (a64_dec_rm w) (N.to_nat (N.land (N.shiftr w 10) 0x1F%N)))
+  else if N.eqb (N.land w 0xFF000000%N) 0x0B000000%N then
+    match a64_dec_shift_op w with
+    | Some sop => Some (a64_add_shift false false (a64_dec_rd w)
+        (a64_dec_rn w) (a64_dec_rm w) sop (a64_dec_shift_amount w))
+    | None => None
+    end
+  else if N.eqb (N.land w 0xFF000000%N) 0x4B000000%N then
+    match a64_dec_shift_op w with
+    | Some sop => Some (a64_add_shift false true (a64_dec_rd w)
+        (a64_dec_rn w) (a64_dec_rm w) sop (a64_dec_shift_amount w))
+    | None => None
+    end
+  else if N.eqb (N.land w 0xFF000000%N) 0x8B000000%N then
+    match a64_dec_shift_op w with
+    | Some sop => Some (a64_add_shift true false (a64_dec_rd w)
+        (a64_dec_rn w) (a64_dec_rm w) sop (a64_dec_shift_amount w))
+    | None => None
+    end
+  else if N.eqb (N.land w 0xFF000000%N) 0xCB000000%N then
+    match a64_dec_shift_op w with
+    | Some sop => Some (a64_add_shift true true (a64_dec_rd w)
+        (a64_dec_rn w) (a64_dec_rm w) sop (a64_dec_shift_amount w))
+    | None => None
+    end
   else if N.eqb (N.land w 0xFFE08000%N) 0x1B008000%N then
     Some (a64_msub false (a64_dec_rd w) (a64_dec_rn w)
       (a64_dec_rm w) (N.to_nat (N.land (N.shiftr w 10) 0x1F%N)))
@@ -499,6 +523,21 @@ Example a64_decode_subs_x_smoke :
   Some (a64_adds_reg true true 2 13 14).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_add_shift_x_smoke :
+  a64_decode_word 0x8B080B4D%N =
+  Some (a64_add_shift true false 13 26 8 a64_shift_lsl 2%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_add_shift_w_smoke :
+  a64_decode_word 0x0B053CC6%N =
+  Some (a64_add_shift false false 6 6 5 a64_shift_lsl 15%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_sub_shift_w_smoke :
+  a64_decode_word 0x4B0404A2%N =
+  Some (a64_add_shift false true 2 5 4 a64_shift_lsl 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_cset_eq_smoke :
   a64_decode_word 0x1A9F17E3%N =
   Some (a64_csel false true 3 31 31 1%N).
@@ -684,6 +723,9 @@ Print Assumptions a64_decode_lsr_imm_w_smoke.
 Print Assumptions a64_decode_lsr_imm_x_smoke.
 Print Assumptions a64_decode_asr_imm_x_smoke.
 Print Assumptions a64_decode_lsl_imm_x_48_smoke.
+Print Assumptions a64_decode_add_shift_x_smoke.
+Print Assumptions a64_decode_add_shift_w_smoke.
+Print Assumptions a64_decode_sub_shift_w_smoke.
 Print Assumptions a64_decode_cset_eq_smoke.
 Print Assumptions a64_decode_csel_w_smoke.
 Print Assumptions a64_decode_orr_shift_x_smoke.

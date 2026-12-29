@@ -280,6 +280,14 @@ Definition a64_add_or_sub_reg
   then (if is64 then a64_sub_x a b else a64_sub_w a b)
   else (if is64 then a64_add_x a b else a64_add_w a b).
 
+Definition a64_add_shift_val
+    (is64 is_sub : bool) (a b : N)
+    (shift : A64ShiftOp) (amount : N) : N :=
+  let mask := a64_width_mask is64 in
+  let aa := N.land a mask in
+  let bb := N.land (a64_shift_val is64 shift b amount) mask in
+  a64_add_or_sub_reg is64 is_sub aa bb.
+
 Definition a64_cond_holds (cond : N) (s : A64State) : bool :=
   match N.to_nat cond with
   | 0%nat => a64_zf s
@@ -466,6 +474,10 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let a := N.land (a64_reg s rn) mask in
       let b := N.land (a64_reg s rm) mask in
       a64_set_reg s rd (a64_add_or_sub_reg is64 is_sub a b)
+  | a64_add_shift is64 is_sub rd rn rm shift amount =>
+      a64_set_reg s rd
+        (a64_add_shift_val is64 is_sub (a64_reg s rn) (a64_reg s rm)
+          shift amount)
   | a64_adds_reg is64 is_sub rd rn rm =>
       let mask := a64_width_mask is64 in
       let a := N.land (a64_reg s rn) mask in
@@ -750,6 +762,16 @@ Proof.
   destruct op; apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_add_shift_reg :
+  forall s is64 is_sub rd rn rm shift amount,
+    a64_reg (a64_exec
+      (a64_add_shift is64 is_sub rd rn rm shift amount) s) rd =
+    a64_add_shift_val is64 is_sub (a64_reg s rn) (a64_reg s rm)
+      shift amount.
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
 Lemma a64_exec_adds_reg :
   forall s is64 is_sub rd rn rm,
     (rd < 31)%nat ->
@@ -852,6 +874,7 @@ Print Assumptions a64_exec_str_x_idx_mem.
 Print Assumptions a64_exec_ldrb_w_reg.
 Print Assumptions a64_exec_ldr_w_post_rn.
 Print Assumptions a64_exec_csel_reg.
+Print Assumptions a64_exec_add_shift_reg.
 Print Assumptions a64_exec_logic_shift_reg.
 Print Assumptions a64_exec_str_w_post_rn.
 Print Assumptions a64_exec_ldr_x_post_rn.
