@@ -9,7 +9,7 @@ Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16LiteralA64Asm
   MinskyNaN16LiteralA64Decode MinskyNaN16LiteralA64Exec
-  MinskyNaN16LiteralFlatMemory.
+  MinskyNaN16LiteralFlatMemory MinskyNaN16LiteralDecode.
 
 Open Scope N_scope.
 
