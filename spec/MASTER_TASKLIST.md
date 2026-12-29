@@ -4526,9 +4526,22 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       std::type_info lookahead/typeid comparisons/name access and malloc/free
       with host clang++/g++ parity and native x86-64; 10 negatives cover
       malformed typeid/type_info and qualified std lookahead syntax rejected by
-      both hosts; limits: aligned_alloc call parsing remains a pre-existing
-      separate builtin-argument issue (ni_malloc_aligned header stores covered
-      by source audit); no new scratch words; gated by `ncc_negimm_gate`.
+      both hosts; limits: none beyond the audited include closure
+      (`aligned_alloc` call parsing and the ni_malloc_aligned runtime path are
+      covered by `ncc_builtinids_gate` below); no new scratch words; gated by
+      `ncc_negimm_gate`.
+- [x] Unique builtin ids (aligned_alloc/dp4b vs math classification):
+      B_DP4B and B_ALIGNED_ALLOC collided with B_ISNAN (310) and B_ISINF (311);
+      the classification argument check range B_ISNAN..B_FPCLASSIFY rejected
+      aligned_alloc(64,100) as a one-arg float classification call and
+      runtime dispatch could route dp4b to isnan; renumbered B_DP4B=316 and
+      B_ALIGNED_ALLOC=317 after the 310..315 classification range; gate audits
+      all .equ B_* ids for duplicates; positive covers C11 aligned_alloc
+      16/32/64 alignment/writes/free/realloc + math classification macros with
+      host clang/gcc C17 parity and native x86-64, and the DP4B exact-vector
+      test; 10 negatives cover invalid classification arity/argument types and
+      non-callable aligned_alloc uses rejected by both hosts; limits: none for
+      this slice; no new scratch words; gated by `ncc_builtinids_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),

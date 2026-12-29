@@ -18,9 +18,9 @@
 # through npc_fd + stdio, file fopen/fputs/fputc/fgets/remove, std::type_info
 # lookahead + typeid comparisons/name access, malloc/free, host clang++/g++
 # parity and native x86-64.  10 negatives cover malformed typeid/type_info and
-# qualified std lookahead syntax rejected by both hosts.  Limits: aligned_alloc
-# itself remains a pre-existing builtin-arg parser issue (ni_malloc_aligned
-# stores are still covered by the source audit); no new scratch words.
+# qualified std lookahead syntax rejected by both hosts.  Limits: none beyond
+# the audited include closure; aligned_alloc call parsing and ni_malloc_aligned
+# runtime coverage live in ncc_builtinids_gate; no new scratch words.
 set -eu
 cd "$(dirname "$0")/.."
 export LC_ALL=C

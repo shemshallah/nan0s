@@ -3284,10 +3284,25 @@ order for the rest of the P1 C++17 track.
   fopen/fputs/fputc/fgets/remove, `std::type_info` lookahead and typeid
   comparisons/name access, and malloc/free with host clang++/g++ parity and
   native x86-64; 10 negatives cover malformed typeid/type_info and qualified
-  std lookahead syntax rejected by both hosts.  Limits: `aligned_alloc` call
-  parsing remains a pre-existing separate builtin-argument issue (the
-  `ni_malloc_aligned` header stores are covered by the source audit).  No new
+  std lookahead syntax rejected by both hosts.  Limits: none beyond the audited
+  include closure; `aligned_alloc` call parsing and the `ni_malloc_aligned`
+  runtime path are covered by the `ncc_builtinids_gate` item below.  No new
   scratch words.
+
+- **Unique builtin IDs (`aligned_alloc`/`dp4b` vs math classification)**
+  (`tools/ncc_builtinids_gate.sh`): `B_DP4B` and `B_ALIGNED_ALLOC` collided
+  with `B_ISNAN` (310) and `B_ISINF` (311); the parser's classification
+  argument check range `B_ISNAN..B_FPCLASSIFY` then rejected
+  `aligned_alloc(64,100)` as a one-argument float classification call, and
+  runtime dispatch could route `dp4b` to `isnan`.  Renumbered `B_DP4B` to 316
+  and `B_ALIGNED_ALLOC` to 317 after the 310..315 classification range; the
+  gate audits all `.equ B_*` ids in `src/lib/ncc.nas` for duplicates.
+  Positive covers C11 `aligned_alloc` sizes 16/32/64 alignment/writes/free/
+  realloc plus math classification macros with host clang/gcc C17 parity and
+  native x86-64, and runs the DP4B builtin exact-vector test; 10 negatives
+  cover invalid classification arity/argument types and non-callable
+  `aligned_alloc` uses rejected by both hosts.  Limits: none for this slice;
+  no new scratch words.
 
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array
