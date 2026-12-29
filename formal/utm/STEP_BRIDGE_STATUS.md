@@ -3312,8 +3312,8 @@ and unconditional/conditional register and relative branches
 (`BR`/`BLR`/`B`/`BL`/`CBZ`/`CBNZ`/`B.cond`), `NOP`, `WFI` and `RET`, plus
 byte-smoke checks against the AArch64 draft stream.
 `MinskyNaN16LiteralA64Exec.v` adds a first executable `A64State` and
-`a64_exec` semantics for that subset with basic register/memory update
-lemmas, and `MinskyNaN16LiteralA64Decode.v` adds a word-level decoder
+`a64_exec` semantics for that subset with NZCV flag semantics and basic
+register/memory update lemmas, and `MinskyNaN16LiteralA64Decode.v` adds a word-level decoder
 with concrete round-trip smoke checks.  `MinskyNaN16LiteralA64Step.v`
 adds little-endian 32-bit instruction fetch, a PC-indexed
 `fetch -> decode -> exec` step, and concrete two-instruction smoke
@@ -3337,8 +3337,10 @@ bitfield encodings with `UBFX`/`SBFX`, plus W/X post-index
 load/store smoke paths (including negative `imm9`), and shifted/inverted
 logical-register smoke paths (`ORR ... LSL`, `BIC`, `MVN`), and
 conditional-select/`CSET` smoke paths, and shifted register
-`ADD`/`SUB` and signed-divide smoke paths, plus a `WFI` halted-state smoke check that
-freezes further `a64_run` steps.  It does not yet have a general
+`ADD`/`SUB` and signed-divide smoke paths, signed-condition NZCV smoke
+paths (`CMP` overflow/sign flags and `B.LT`/`B.GE`), plus a `WFI`
+halted-state smoke check that freezes further `a64_run` steps.  It does
+not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 

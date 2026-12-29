@@ -69,6 +69,8 @@ Definition a64_state_with_reg_pc
      a64_pc := pc;
      a64_zf := false;
      a64_cf := false;
+     a64_nf := false;
+     a64_vf := false;
      a64_halted := false;
      a64_out := [] |}.
 
@@ -78,6 +80,8 @@ Definition a64_state_of_mem (mem : N -> N) : A64State :=
      a64_pc := 0%N;
      a64_zf := false;
      a64_cf := false;
+     a64_nf := false;
+     a64_vf := false;
      a64_halted := false;
      a64_out := [] |}.
 
@@ -919,6 +923,59 @@ Example a64_step_sdiv_w_overflow_smoke :
   a64_pc (a64_step a64_sdiv_w_overflow_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_cmp_neg_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_subs_w_imm 31 2 3%N)))
+      2 2%N 0%N)
+    31 0%N.
+
+Definition a64_cmp_overflow_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_subs_w_imm 31 2 3%N)))
+      2 0x80000000%N 0%N)
+    31 0%N.
+
+Example a64_step_cmp_neg_nzcv_smoke :
+  a64_zf (a64_step a64_cmp_neg_state) = false /\
+  a64_cf (a64_step a64_cmp_neg_state) = false /\
+  a64_nf (a64_step a64_cmp_neg_state) = true /\
+  a64_vf (a64_step a64_cmp_neg_state) = false /\
+  a64_reg (a64_step a64_cmp_neg_state) 2 = 2%N /\
+  a64_pc (a64_step a64_cmp_neg_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_cmp_overflow_nzcv_smoke :
+  a64_zf (a64_step a64_cmp_overflow_state) = false /\
+  a64_cf (a64_step a64_cmp_overflow_state) = true /\
+  a64_nf (a64_step a64_cmp_overflow_state) = false /\
+  a64_vf (a64_step a64_cmp_overflow_state) = true /\
+  a64_pc (a64_step a64_cmp_overflow_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Definition a64_bcond_lt_state : A64State :=
+  a64_set_nzcv
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_b_cond 11%N 2%N)))
+      0 0%N 0%N)
+    false false true false.
+
+Definition a64_bcond_ge_state : A64State :=
+  a64_set_nzcv
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_b_cond 10%N 2%N)))
+      0 0%N 0%N)
+    false false true false.
+
+Example a64_step_bcond_lt_smoke :
+  a64_pc (a64_step a64_bcond_lt_state) = 8%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_step_bcond_ge_not_taken_smoke :
+  a64_pc (a64_step a64_bcond_ge_state) = 4%N.
+Proof. vm_compute. reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -1022,6 +1079,10 @@ Print Assumptions a64_step_nop_smoke.
 Print Assumptions a64_step_ret_smoke.
 Print Assumptions a64_step_br_smoke.
 Print Assumptions a64_step_b_smoke.
+Print Assumptions a64_step_cmp_neg_nzcv_smoke.
+Print Assumptions a64_step_cmp_overflow_nzcv_smoke.
+Print Assumptions a64_step_bcond_lt_smoke.
+Print Assumptions a64_step_bcond_ge_not_taken_smoke.
 Print Assumptions a64_step_sdiv_w_neg_smoke.
 Print Assumptions a64_step_sdiv_w_div0_smoke.
 Print Assumptions a64_step_sdiv_x_smoke.

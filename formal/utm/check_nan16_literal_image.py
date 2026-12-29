@@ -3852,6 +3852,11 @@ def main() -> int:
             marker in a64_exec_text
             for marker in (
                 "Record A64State",
+                "Definition a64_set_nzcv",
+                "Definition a64_bit_bool",
+                "Definition a64_sign_bit",
+                "Definition a64_overflow_add",
+                "Definition a64_overflow_sub",
                 "Definition a64_set_halted",
                 "Definition a64_append_out",
                 "Definition a64_exec",
@@ -4024,6 +4029,10 @@ def main() -> int:
                 "Example a64_run8_mem_smoke",
                 "Example a64_step_wfi_smoke",
                 "Example a64_run_after_halted_smoke",
+                "Example a64_step_cmp_neg_nzcv_smoke",
+                "Example a64_step_cmp_overflow_nzcv_smoke",
+                "Example a64_step_bcond_lt_smoke",
+                "Example a64_step_bcond_ge_not_taken_smoke",
                 "Example a64_step_sdiv_w_neg_smoke",
                 "Example a64_step_sdiv_w_div0_smoke",
                 "Example a64_step_sdiv_x_smoke",

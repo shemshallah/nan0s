@@ -20,6 +20,8 @@ Record A64State := {
   a64_pc : N;
   a64_zf : bool;
   a64_cf : bool;
+  a64_nf : bool;
+  a64_vf : bool;
   a64_halted : bool;
   a64_out : list N
 }.
@@ -35,6 +37,8 @@ Definition a64_set_reg (s : A64State) (r : nat) (v : N) : A64State :=
      a64_pc := a64_pc s;
      a64_zf := a64_zf s;
      a64_cf := a64_cf s;
+     a64_nf := a64_nf s;
+     a64_vf := a64_vf s;
      a64_halted := a64_halted s;
      a64_out := a64_out s |}.
 
@@ -44,6 +48,8 @@ Definition a64_set_mem (s : A64State) (a v : N) : A64State :=
      a64_pc := a64_pc s;
      a64_zf := a64_zf s;
      a64_cf := a64_cf s;
+     a64_nf := a64_nf s;
+     a64_vf := a64_vf s;
      a64_halted := a64_halted s;
      a64_out := a64_out s |}.
 
@@ -53,17 +59,25 @@ Definition a64_set_pc (s : A64State) (pc : N) : A64State :=
      a64_pc := pc;
      a64_zf := a64_zf s;
      a64_cf := a64_cf s;
+     a64_nf := a64_nf s;
+     a64_vf := a64_vf s;
      a64_halted := a64_halted s;
      a64_out := a64_out s |}.
 
-Definition a64_set_flags (s : A64State) (zf cf : bool) : A64State :=
+Definition a64_set_nzcv
+    (s : A64State) (zf cf nf vf : bool) : A64State :=
   {| a64_reg := a64_reg s;
      a64_mem := a64_mem s;
      a64_pc := a64_pc s;
      a64_zf := zf;
      a64_cf := cf;
+     a64_nf := nf;
+     a64_vf := vf;
      a64_halted := a64_halted s;
      a64_out := a64_out s |}.
+
+Definition a64_set_flags (s : A64State) (zf cf : bool) : A64State :=
+  a64_set_nzcv s zf cf false false.
 
 Definition a64_set_halted (s : A64State) (h : bool) : A64State :=
   {| a64_reg := a64_reg s;
@@ -71,6 +85,8 @@ Definition a64_set_halted (s : A64State) (h : bool) : A64State :=
      a64_pc := a64_pc s;
      a64_zf := a64_zf s;
      a64_cf := a64_cf s;
+     a64_nf := a64_nf s;
+     a64_vf := a64_vf s;
      a64_halted := h;
      a64_out := a64_out s |}.
 
@@ -80,6 +96,8 @@ Definition a64_append_out (s : A64State) (v : N) : A64State :=
      a64_pc := a64_pc s;
      a64_zf := a64_zf s;
      a64_cf := a64_cf s;
+     a64_nf := a64_nf s;
+     a64_vf := a64_vf s;
      a64_halted := a64_halted s;
      a64_out := a64_out s ++ [v] |}.
 
@@ -316,14 +334,44 @@ Definition a64_add_shift_val
   let bb := N.land (a64_shift_val is64 shift b amount) mask in
   a64_add_or_sub_reg is64 is_sub aa bb.
 
+Definition a64_bit_bool (v bit : N) : bool :=
+  N.eqb (N.land (N.shiftr v bit) 1%N) 1%N.
+
+Definition a64_sign_bit (is64 : bool) (v : N) : bool :=
+  a64_bit_bool v (if is64 then 63%N else 31%N).
+
+Definition a64_overflow_add
+    (is64 : bool) (a b r : N) : bool :=
+  let sa := a64_sign_bit is64 a in
+  let sb := a64_sign_bit is64 b in
+  let sr := a64_sign_bit is64 r in
+  andb (Bool.eqb sa sb) (negb (Bool.eqb sa sr)).
+
+Definition a64_overflow_sub
+    (is64 : bool) (a b r : N) : bool :=
+  let sa := a64_sign_bit is64 a in
+  let sb := a64_sign_bit is64 b in
+  let sr := a64_sign_bit is64 r in
+  andb (negb (Bool.eqb sa sb)) (negb (Bool.eqb sa sr)).
+
 Definition a64_cond_holds (cond : N) (s : A64State) : bool :=
   match N.to_nat cond with
   | 0%nat => a64_zf s
   | 1%nat => negb (a64_zf s)
   | 2%nat => a64_cf s
   | 3%nat => negb (a64_cf s)
+  | 4%nat => a64_nf s
+  | 5%nat => negb (a64_nf s)
+  | 6%nat => a64_vf s
+  | 7%nat => negb (a64_vf s)
   | 8%nat => andb (a64_cf s) (negb (a64_zf s))
   | 9%nat => orb (negb (a64_cf s)) (a64_zf s)
+  | 10%nat => Bool.eqb (a64_nf s) (a64_vf s)
+  | 11%nat => negb (Bool.eqb (a64_nf s) (a64_vf s))
+  | 12%nat => andb (negb (a64_zf s))
+                    (Bool.eqb (a64_nf s) (a64_vf s))
+  | 13%nat => orb (a64_zf s)
+                    (negb (Bool.eqb (a64_nf s) (a64_vf s)))
   | 14%nat => true
   | 15%nat => true
   | _ => false
@@ -347,7 +395,8 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let b := N.land imm12 0xFFF%N in
       let v := a64_sub_w a b in
       let sres := if Nat.eqb rd 31 then s else a64_set_reg s rd v in
-      a64_set_flags sres (N.eqb v 0%N) (N.leb b a)
+      a64_set_nzcv sres (N.eqb v 0%N) (N.leb b a)
+        (a64_sign_bit false v) (a64_overflow_sub false a b v)
   | a64_add_x_imm rd rn imm12 =>
       a64_set_reg s rd
         (a64_add_x (a64_reg s rn) (N.land imm12 0xFFF%N))
@@ -482,7 +531,8 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let v := a64_logic_eval op a b in
       match op with
       | a64_op_ands =>
-          a64_set_flags (a64_set_reg s rd v) (N.eqb v 0%N) false
+          a64_set_nzcv (a64_set_reg s rd v) (N.eqb v 0%N) false
+            (a64_sign_bit is64 v) false
       | _ => a64_set_reg s rd v
       end
   | a64_csel is64 inc rd rn rm cond =>
@@ -494,7 +544,8 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
         (a64_reg s rn) (a64_reg s rm) shift amount in
       match op with
       | a64_op_ands =>
-          a64_set_flags (a64_set_reg s rd v) (N.eqb v 0%N) false
+          a64_set_nzcv (a64_set_reg s rd v) (N.eqb v 0%N) false
+            (a64_sign_bit is64 v) false
       | _ => a64_set_reg s rd v
       end
   | a64_add_reg is64 is_sub rd rn rm =>
@@ -516,7 +567,11 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
         if is_sub then N.leb b a
         else N.leb (if is64 then a64_two64 else a64_two32) raw in
       let sres := if Nat.eqb rd 31 then s else a64_set_reg s rd res in
-      a64_set_flags sres (N.eqb res 0%N) carry
+      let nf := a64_sign_bit is64 res in
+      let vf :=
+        if is_sub then a64_overflow_sub is64 a b res
+        else a64_overflow_add is64 a b res in
+      a64_set_nzcv sres (N.eqb res 0%N) carry nf vf
   | a64_mul_reg is64 rd rn rm =>
       let mask := a64_width_mask is64 in
       let a := N.land (a64_reg s rn) mask in
@@ -817,7 +872,7 @@ Proof.
   assert (Hneq : Nat.eqb rd 31 = false).
   { apply Nat.eqb_neq. lia. }
   rewrite Hneq. cbn zeta.
-  unfold a64_set_reg, a64_set_flags. cbn.
+  unfold a64_set_reg, a64_set_nzcv. cbn.
   rewrite Nat.eqb_refl. reflexivity.
 Qed.
 
