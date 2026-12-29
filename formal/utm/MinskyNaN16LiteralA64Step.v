@@ -1863,7 +1863,7 @@ Qed.
 
 Lemma a64_to_nat_land_mask :
   forall x,
-    N.to_nat (N.land x a64_mask32) = N.to_nat x mod 2 ^ 32.
+    N.to_nat (N.land x a64_mask32) = (N.to_nat x mod 2 ^ 32)%nat.
 Proof.
   intro x.
   unfold a64_mask32.
@@ -1884,11 +1884,11 @@ Qed.
 Lemma a64_to_nat_sub_w :
   forall x y,
     (x < 2 ^ 32)%N ->
-    N.to_nat y <= N.to_nat x ->
-    N.to_nat (a64_sub_w x y) = N.to_nat x - N.to_nat y.
+    (N.to_nat y <= N.to_nat x)%nat ->
+    N.to_nat (a64_sub_w x y) = (N.to_nat x - N.to_nat y)%nat.
 Proof.
   intros x y Hx Hle.
-  assert (Hxn : (N.to_nat x < (2 ^ 32)%nat)%nat).
+  assert (Hxn : (N.to_nat x < 2 ^ 32)%nat).
   { rewrite <- a64_to_nat_two32. apply N_lt_to_nat_lt. exact Hx. }
   unfold a64_sub_w.
   rewrite a64_to_nat_land_mask.
@@ -1897,11 +1897,11 @@ Proof.
   rewrite a64_to_nat_two32.
   remember ((2 ^ 32)%nat) as M eqn:HM.
   assert (Hshape :
-    N.to_nat x + (M - N.to_nat y)
-    = M + (N.to_nat x - N.to_nat y)) by lia.
+    (N.to_nat x + (M - N.to_nat y))%nat
+    = (M + (N.to_nat x - N.to_nat y))%nat) by lia.
   rewrite Hshape.
-  replace (M + (N.to_nat x - N.to_nat y))
-    with ((N.to_nat x - N.to_nat y) + 1 * M) by lia.
+  replace (M + (N.to_nat x - N.to_nat y))%nat
+    with ((N.to_nat x - N.to_nat y) + 1 * M)%nat by lia.
   rewrite Nat.mod_add.
   apply Nat.mod_small. lia.
   all: lia.
@@ -1909,17 +1909,17 @@ Qed.
 
 Lemma a64_sub_w_pred :
   forall n,
-    0 < n -> n < (2 ^ 32)%nat ->
-    a64_sub_w (N.of_nat n) 1%N = N.of_nat (n - 1).
+    (0 < n)%nat -> (n < 2 ^ 32)%nat ->
+    a64_sub_w (N.of_nat n) 1%N = N.of_nat (n - 1)%nat.
 Proof.
   intros n Hpos Hlt. apply N2Nat.inj.
-  assert (Hle : N.to_nat 1%N <= N.to_nat (N.of_nat n)).
-  { change (N.to_nat 1%N) with 1. rewrite Nat2N.id. lia. }
+  assert (Hle : (N.to_nat 1%N <= N.to_nat (N.of_nat n))%nat).
+  { change (N.to_nat 1%N) with 1%nat. rewrite Nat2N.id. lia. }
   assert (Hsub := a64_to_nat_sub_w (N.of_nat n) 1%N
     (N_of_nat_lt_two32 n Hlt) Hle).
   rewrite Hsub.
   rewrite !Nat2N.id.
-  change (N.to_nat 1%N) with 1.
+  change (N.to_nat 1%N) with 1%nat.
   lia.
 Qed.
 
@@ -1935,7 +1935,7 @@ Qed.
 
 Lemma a64_land_nat_counter :
   forall n,
-    n < (2 ^ 32)%nat ->
+    (n < 2 ^ 32)%nat ->
     N.land (N.of_nat n) a64_mask32 = N.of_nat n.
 Proof.
   intros n Hn.
@@ -1944,7 +1944,7 @@ Proof.
 Qed.
 
 Lemma a64_N_eqb_of_nat_pos :
-  forall n, 0 < n -> N.eqb (N.of_nat n) 0%N = false.
+  forall n, (0 < n)%nat -> N.eqb (N.of_nat n) 0%N = false.
 Proof.
   intros n Hpos.
   apply N.eqb_neq. intro H.
@@ -2014,7 +2014,7 @@ Qed.
 
 Lemma a64_step_countdown_cbz_not_taken :
   forall s rest n,
-    0 < n -> n < (2 ^ 32)%nat ->
+    (0 < n)%nat -> (n < 2 ^ 32)%nat ->
     a64_pc s = 0%N ->
     a64_mem s = a64_countdown_mem rest ->
     a64_halted s = false ->
@@ -2041,13 +2041,13 @@ Qed.
 
 Lemma a64_step_countdown_sub :
   forall s rest n,
-    0 < n -> n < (2 ^ 32)%nat ->
+    (0 < n)%nat -> (n < 2 ^ 32)%nat ->
     a64_pc s = 4%N ->
     a64_mem s = a64_countdown_mem rest ->
     a64_halted s = false ->
     a64_reg s 5 = N.of_nat n ->
     a64_step s =
-      a64_set_pc (a64_set_reg s 5 (N.of_nat (n - 1))) 8%N.
+      a64_set_pc (a64_set_reg s 5 (N.of_nat (n - 1)%nat)) 8%N.
 Proof.
   intros s rest n Hpos Hlt Hpc Hmem Hhalt Hreg.
   assert (Hk1 : (1 < length a64_countdown_program)%nat) by (simpl; lia).
@@ -2112,7 +2112,7 @@ Qed.
 
 Lemma a64_run_countdown_program :
   forall k s rest,
-    k < (2 ^ 32)%nat ->
+    (k < 2 ^ 32)%nat ->
     a64_pc s = 0%N ->
     a64_mem s = a64_countdown_mem rest ->
     a64_halted s = false ->
@@ -2149,7 +2149,7 @@ Proof.
       * split.
         -- change (a64_reg s 5 = 0%N). exact Hreg0.
         -- split; reflexivity.
-  - assert (Hpos : 0 < S k') by lia.
+  - assert (Hpos : (0 < S k')%nat) by lia.
     set (s1 := a64_set_pc s 4%N).
     set (s2 := a64_set_pc (a64_set_reg s1 5 (N.of_nat k')) 8%N).
     set (s3 := a64_set_pc s2 0%N).
@@ -2163,7 +2163,7 @@ Proof.
     { unfold s1. exact Hhalt. }
     assert (Hpc1 : a64_pc s1 = 4%N) by reflexivity.
     assert (Hstep2 : a64_step s1 =
-      a64_set_pc (a64_set_reg s1 5 (N.of_nat (S k' - 1))) 8%N).
+      a64_set_pc (a64_set_reg s1 5 (N.of_nat (S k' - 1)%nat)) 8%N).
     { apply a64_step_countdown_sub; try assumption; try lia; reflexivity. }
     assert (Hsubk : (S k' - 1)%nat = k') by lia.
     rewrite Hsubk in Hstep2.
@@ -2188,7 +2188,7 @@ Proof.
     assert (Hhalt3 : a64_halted s3 = false).
     { unfold s3. exact Hhalt2. }
     assert (Hpc3 : a64_pc s3 = 0%N) by reflexivity.
-    assert (Hk' : k' < (2 ^ 32)%nat) by lia.
+    assert (Hk' : (k' < 2 ^ 32)%nat) by lia.
     replace (3 * S k' + 2)%nat with (3 + (3 * k' + 2))%nat by lia.
     rewrite a64_run_add.
     rewrite Hrun3.
