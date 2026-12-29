@@ -1726,7 +1726,10 @@ Lemma a64_fetch32_set_mem_uart_12 :
 Proof.
   intros s v.
   unfold a64_fetch32, a64_byte.
-  cbn [N.add].
+  assert (Ha1 : N.add 12%N 1%N = 13%N) by (vm_compute; reflexivity).
+  assert (Ha2 : N.add 12%N 2%N = 14%N) by (vm_compute; reflexivity).
+  assert (Ha3 : N.add 12%N 3%N = 15%N) by (vm_compute; reflexivity).
+  rewrite Ha1, Ha2, Ha3.
   rewrite (a64_set_mem_other s 0x09000000%N v 12%N a64_neq_12_uart).
   rewrite (a64_set_mem_other s 0x09000000%N v 13%N a64_neq_13_uart).
   rewrite (a64_set_mem_other s 0x09000000%N v 14%N a64_neq_14_uart).
