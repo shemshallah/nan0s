@@ -98,6 +98,10 @@ Definition a64_decode_word (w : N) : option A64Instr :=
     Some (a64_udiv false (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0x9AC00800%N then
     Some (a64_udiv true (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x1AC00C00%N then
+    Some (a64_sdiv false (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x9AC00C00%N then
+    Some (a64_sdiv true (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0x1AC02000%N then
     Some (a64_shift_reg false a64_shift_lsl (a64_dec_rd w)
       (a64_dec_rn w) (a64_dec_rm w))
@@ -678,6 +682,16 @@ Example a64_decode_udiv_w_smoke :
   Some (a64_udiv false 3 13 14).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_sdiv_w_smoke :
+  a64_decode_word 0x1ACE0DA2%N =
+  Some (a64_sdiv false 2 13 14).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_sdiv_x_smoke :
+  a64_decode_word 0x9ACE0DAD%N =
+  Some (a64_sdiv true 13 13 14).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_wfi_smoke :
   a64_decode_word 0xD503207F%N = Some a64_wfi.
 Proof. vm_compute. reflexivity. Qed.
@@ -690,6 +704,8 @@ Example a64_decode_ret_smoke :
   a64_decode_word 0xD65F03C0%N = Some a64_ret.
 Proof. vm_compute. reflexivity. Qed.
 
+Print Assumptions a64_decode_sdiv_w_smoke.
+Print Assumptions a64_decode_sdiv_x_smoke.
 Print Assumptions a64_decode_wfi_smoke.
 Print Assumptions a64_decode_movz_smoke.
 Print Assumptions a64_decode_str_w_smoke.

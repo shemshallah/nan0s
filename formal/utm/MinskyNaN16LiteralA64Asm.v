@@ -102,6 +102,7 @@ Inductive A64Instr :=
 | a64_madd (is64 : bool) (rd rn rm ra : nat)
 | a64_msub (is64 : bool) (rd rn rm ra : nat)
 | a64_udiv (is64 : bool) (rd rn rm : nat)
+| a64_sdiv (is64 : bool) (rd rn rm : nat)
 | a64_neg_reg (is64 : bool) (rd rm : nat)
 | a64_ubfx (is64 : bool) (rd rn : nat) (lsb width : N)
 | a64_sbfx (is64 : bool) (rd rn : nat) (lsb width : N)
@@ -367,6 +368,11 @@ Definition a64_udiv_word
   let base := if is64 then 0x9AC00800%N else 0x1AC00800%N in
   a64_reg4_word base rd rn rm.
 
+Definition a64_sdiv_word
+    (is64 : bool) (rd rn rm : nat) : N :=
+  let base := if is64 then 0x9AC00C00%N else 0x1AC00C00%N in
+  a64_reg4_word base rd rn rm.
+
 Definition a64_neg_word (is64 : bool) (rd rm : nat) : N :=
   let base := if is64 then 0xCB000000%N else 0x4B000000%N in
   N.lor base
@@ -455,6 +461,7 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_madd is64 rd rn rm ra => a64_madd_word is64 rd rn rm ra
   | a64_msub is64 rd rn rm ra => a64_msub_word is64 rd rn rm ra
   | a64_udiv is64 rd rn rm => a64_udiv_word is64 rd rn rm
+  | a64_sdiv is64 rd rn rm => a64_sdiv_word is64 rd rn rm
   | a64_neg_reg is64 rd rm => a64_neg_word is64 rd rm
   | a64_ubfx is64 rd rn lsb width =>
       a64_ubfx_word is64 rd rn lsb width
@@ -576,6 +583,8 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_msub _is64 rd rn rm ra =>
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat /\ (ra < 31)%nat
   | a64_udiv _is64 rd rn rm =>
+      (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_sdiv _is64 rd rn rm =>
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_neg_reg _is64 rd rm =>
       (rd < 31)%nat /\ (rm < 31)%nat
@@ -937,6 +946,16 @@ Example a64_encode_udiv_w_smoke :
   [0xA3%N; 0x09%N; 0xCE%N; 0x1A%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_sdiv_w_smoke :
+  a64_encode (a64_sdiv false 2 13 14) =
+  [0xA2%N; 0x0D%N; 0xCE%N; 0x1A%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_sdiv_x_smoke :
+  a64_encode (a64_sdiv true 13 13 14) =
+  [0xAD%N; 0x0D%N; 0xCE%N; 0x9A%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_wfi_smoke :
   a64_encode a64_wfi =
   [0x7F%N; 0x20%N; 0x03%N; 0xD5%N].
@@ -956,6 +975,8 @@ Print Assumptions a64_le32_length.
 Print Assumptions a64_le32_byte_lt.
 Print Assumptions a64_encode_length.
 Print Assumptions a64_encode_byte_lt.
+Print Assumptions a64_encode_sdiv_w_smoke.
+Print Assumptions a64_encode_sdiv_x_smoke.
 Print Assumptions a64_encode_wfi_smoke.
 Print Assumptions a64_encode_movz_smoke.
 Print Assumptions a64_encode_str_w_smoke.

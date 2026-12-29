@@ -3306,7 +3306,7 @@ logical forms (`LSL`/`LSR`/`ASR` operands, `BIC`, `MVN`), conditional
 select `CSEL`/`CSINC` and `CSET` alias, register `ADD`/`SUB` (including shifted operands),
 `MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
 shifts (`LSL`/`LSR`/`ASR`, immediate and register), `REV`/`REV16`, multiply-accumulate
-`MADD`/`MSUB`, unsigned divide `UDIV`, byte/halfword `LDR`/`STR` forms, W/X post-index `LDR`/`STR`,
+`MADD`/`MSUB`, unsigned/signed divide `UDIV`/`SDIV`, byte/halfword `LDR`/`STR` forms, W/X post-index `LDR`/`STR`,
 indexed-register `LDR`/`STR` (W, X, and halfword with the scaled index),
 and unconditional/conditional register and relative branches
 (`BR`/`BLR`/`B`/`BL`/`CBZ`/`CBNZ`/`B.cond`), `NOP`, `WFI` and `RET`, plus
@@ -3337,7 +3337,7 @@ bitfield encodings with `UBFX`/`SBFX`, plus W/X post-index
 load/store smoke paths (including negative `imm9`), and shifted/inverted
 logical-register smoke paths (`ORR ... LSL`, `BIC`, `MVN`), and
 conditional-select/`CSET` smoke paths, and shifted register
-`ADD`/`SUB` smoke paths, plus a `WFI` halted-state smoke check that
+`ADD`/`SUB` and signed-divide smoke paths, plus a `WFI` halted-state smoke check that
 freezes further `a64_run` steps.  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.

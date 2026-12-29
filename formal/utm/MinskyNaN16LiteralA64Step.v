@@ -863,6 +863,62 @@ Example a64_run_after_halted_smoke :
   a64_pc (a64_run 5%nat (a64_step a64_wfi_state)) = 0%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_sdiv_w_neg_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_sdiv false 2 13 14)))
+        13 0xFFFFFF9C%N 0%N)
+      14 7%N)
+    2 0%N.
+
+Definition a64_sdiv_w_div0_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_sdiv false 2 13 14)))
+        13 100%N 0%N)
+      14 0%N)
+    2 0%N.
+
+Definition a64_sdiv_x_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_sdiv true 13 13 14)))
+        13 0xFFFFFFFFFFFFFF9C%N 0%N)
+      14 0xFFFFFFFFFFFFFFF9%N)
+    13 0xFFFFFFFFFFFFFF9C%N.
+
+Definition a64_sdiv_w_overflow_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_sdiv false 2 13 14)))
+        13 0x80000000%N 0%N)
+      14 0xFFFFFFFF%N)
+    2 0%N.
+
+Example a64_step_sdiv_w_neg_smoke :
+  a64_reg (a64_step a64_sdiv_w_neg_state) 2 = 0xFFFFFFF2%N /\
+  a64_pc (a64_step a64_sdiv_w_neg_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_sdiv_w_div0_smoke :
+  a64_reg (a64_step a64_sdiv_w_div0_state) 2 = 0%N /\
+  a64_pc (a64_step a64_sdiv_w_div0_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_sdiv_x_smoke :
+  a64_reg (a64_step a64_sdiv_x_state) 13 = 14%N /\
+  a64_pc (a64_step a64_sdiv_x_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_sdiv_w_overflow_smoke :
+  a64_reg (a64_step a64_sdiv_w_overflow_state) 2 = 0x80000000%N /\
+  a64_pc (a64_step a64_sdiv_w_overflow_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -966,6 +1022,10 @@ Print Assumptions a64_step_nop_smoke.
 Print Assumptions a64_step_ret_smoke.
 Print Assumptions a64_step_br_smoke.
 Print Assumptions a64_step_b_smoke.
+Print Assumptions a64_step_sdiv_w_neg_smoke.
+Print Assumptions a64_step_sdiv_w_div0_smoke.
+Print Assumptions a64_step_sdiv_x_smoke.
+Print Assumptions a64_step_sdiv_w_overflow_smoke.
 Print Assumptions a64_step_wfi_smoke.
 Print Assumptions a64_run_after_halted_smoke.
 Print Assumptions a64_step_nop_of_fetch.
