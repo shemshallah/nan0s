@@ -3467,6 +3467,15 @@ UART output while preserving the UART-overwrite invariant.  This
 includes the post-index pointer increment lemma `a64_add_signed9_one`,
 64-bit masked-address bound lemmas, and byte-list extraction
 `a64_load_bytes_append_nth` / `a64_blob_mem_nth`.
+It also proves a flag-setting countdown loop
+`SUBS W5,W5,#1; B.NE -4; WFI`
+(`a64_run_flag_loop`): from a nonhalting state at PC=0 with
+register 5 holding `0 < n < 2^32`, exactly `2*n+1` steps halt at
+PC=8 with register 5 zero, ZF true, and memory/output preserved.
+This exercises the `SUBS` immediate NZCV path
+(`a64_step_flag_subs`), the conditional branch condition and backward
+target (`a64_step_flag_bne_taken`/`..._not_taken`), and the `ZF`
+zero tests `a64_step_flag_sub_one_zf`/`a64_step_flag_sub_succ_zf`.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
