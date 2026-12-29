@@ -200,6 +200,68 @@ Proof.
   rewrite H. cbn [a64_is_control a64_exec]. reflexivity.
 Qed.
 
+Lemma a64_run_zero :
+  forall s, a64_run 0%nat s = s.
+Proof. reflexivity. Qed.
+
+Lemma a64_run_step :
+  forall n s,
+    a64_run (S n) s = a64_step (a64_run n s).
+Proof.
+  induction n as [|n IH]; intros s.
+  - reflexivity.
+  - simpl. rewrite IH. reflexivity.
+Qed.
+
+Lemma a64_step_comm_run :
+  forall m s,
+    a64_run m (a64_step s) = a64_step (a64_run m s).
+Proof.
+  intros m s. rewrite <- a64_run_step. reflexivity.
+Qed.
+
+Lemma a64_run_add :
+  forall m n s,
+    a64_run (m + n)%nat s = a64_run n (a64_run m s).
+Proof.
+  intros m n. induction n as [|n IH]; intros s.
+  - rewrite Nat.add_0_r. reflexivity.
+  - rewrite Nat.add_succ_r.
+    change (a64_run (m + n) (a64_step s) =
+            a64_run n (a64_step (a64_run m s))).
+    rewrite (IH (a64_step s)).
+    rewrite a64_step_comm_run.
+    reflexivity.
+Qed.
+
+Lemma a64_step_halted :
+  forall s,
+    a64_halted s = true -> a64_step s = s.
+Proof.
+  intros s H. unfold a64_step. rewrite H. reflexivity.
+Qed.
+
+Lemma a64_run_halted :
+  forall n s,
+    a64_halted s = true -> a64_run n s = s.
+Proof.
+  induction n as [|n IH]; intros s H.
+  - reflexivity.
+  - change (a64_run n (a64_step s) = s).
+    rewrite (a64_step_halted s H).
+    apply IH. exact H.
+Qed.
+
+Lemma a64_run_halted_extend :
+  forall n k s,
+    a64_halted (a64_run n s) = true ->
+    a64_run (n + k)%nat s = a64_run n s.
+Proof.
+  intros n k s H.
+  rewrite a64_run_add.
+  apply a64_run_halted. exact H.
+Qed.
+
 Definition a64_bcond_taken_state : A64State :=
   a64_set_flags
     (a64_state_with_reg_pc
@@ -1089,6 +1151,13 @@ Print Assumptions a64_step_sdiv_x_smoke.
 Print Assumptions a64_step_sdiv_w_overflow_smoke.
 Print Assumptions a64_step_wfi_smoke.
 Print Assumptions a64_run_after_halted_smoke.
+Print Assumptions a64_run_zero.
+Print Assumptions a64_run_step.
+Print Assumptions a64_step_comm_run.
+Print Assumptions a64_run_add.
+Print Assumptions a64_step_halted.
+Print Assumptions a64_run_halted.
+Print Assumptions a64_run_halted_extend.
 Print Assumptions a64_step_nop_of_fetch.
 Print Assumptions a64_step_ret_of_fetch.
 Print Assumptions a64_step_br_of_fetch.

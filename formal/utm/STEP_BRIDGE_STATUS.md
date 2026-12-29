@@ -3338,9 +3338,11 @@ load/store smoke paths (including negative `imm9`), and shifted/inverted
 logical-register smoke paths (`ORR ... LSL`, `BIC`, `MVN`), and
 conditional-select/`CSET` smoke paths, and shifted register
 `ADD`/`SUB` and signed-divide smoke paths, signed-condition NZCV smoke
-paths (`CMP` overflow/sign flags and `B.LT`/`B.GE`), plus a `WFI`
-halted-state smoke check that freezes further `a64_run` steps.  It does
-not yet have a general
+paths (`CMP` overflow/sign flags and `B.LT`/`B.GE`), a `WFI`
+halted-state smoke check that freezes further `a64_run` steps, and
+generic `a64_run` algebra lemmas (step decomposition, addition,
+commutation with `a64_step`, halted freezing, and post-halt extension).
+It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 
