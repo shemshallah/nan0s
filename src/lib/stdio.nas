@@ -390,78 +390,90 @@ RET
 ; legacy Terminal/serial writer.  Short writes are returned as-is.
 st_fd_write:
 ST r15,r14,0
-ADDI r14,r14,4
-ST r1,r14,-4
-ST r2,r14,-3
-ST r3,r14,-2
-ST r0,r14,-1
+ADD r14,r14,r13
+; locals 0..3: handle, src byte pointer, len, index (positive offsets)
+ST r1,r14,0
+ST r2,r14,1
+ST r3,r14,2
+ST r0,r14,3
 LD r4,r0,@ncc_fd
 CMP r4,r0
 JMP[EQ] @sfw_fl
 ADDI r1,r1,-1
+ADDI r14,r14,4
 CALL @nfd_write
+ADDI r14,r14,-4
 CMPS r1,r0
 JMP[GE] @sfw_d
 sfw_fl:
-LD r4,r14,-1
-LD r3,r14,-2
+LD r4,r14,3
+LD r3,r14,2
 CMP r4,r3
 JMP[GE] @sfw_ok
-LD r2,r14,-3
+LD r2,r14,1
 LDB r1,r2,0
+ADDI r14,r14,4
 CALL @ncc_putc_base
-LD r2,r14,-3
+ADDI r14,r14,-4
+LD r2,r14,1
 ADD r2,r2,r13
-ST r2,r14,-3
-LD r4,r14,-1
+ST r2,r14,1
+LD r4,r14,3
 ADD r4,r4,r13
-ST r4,r14,-1
+ST r4,r14,3
 JMP @sfw_fl
 sfw_ok:
-LD r1,r14,-2
+LD r1,r14,2
 sfw_d:
-ADDI r14,r14,-4
+SUB r14,r14,r13
 LD r15,r14,0
 RET
 
 ; st_fd_putc: r1=stdio handle r2=char -> r2=char or -1
 st_fd_putc:
 ST r15,r14,0
-ADDI r14,r14,4
-ST r1,r14,-3
-ST r2,r14,-2
-ADD r3,r14,r0
-ADDI r3,r3,-1
+ADD r14,r14,r13
+; locals 0..2: handle, char, one-byte buffer word
+ST r1,r14,0
+ST r2,r14,1
+ADDI r3,r14,2
 SHL r3,r3,2
 STB r2,r3,0
-LD r1,r14,-3
+LD r1,r14,0
 ADD r2,r3,r0
 MOVI r3,1
+ADDI r14,r14,3
 CALL @st_fd_write
+ADDI r14,r14,-3
 CMP r1,r13
 JMP[NE] @sfp_f
-LD r2,r14,-2
+LD r2,r14,1
 ADD r1,r2,r0
 JMP @sfp_d
 sfp_f:
 LA r1,0xFFFFFFFF
 sfp_d:
-ADDI r14,r14,-4
+SUB r14,r14,r13
 LD r15,r14,0
 RET
 
 ; st_fd_puts: r1=stdio handle r2=C string -> 0 or -1
 st_fd_puts:
 ST r15,r14,0
+ADD r14,r14,r13
+; locals 0..1: handle, C string pointer
+ST r1,r14,0
+ST r2,r14,1
+LD r1,r14,1
 ADDI r14,r14,2
-ST r1,r14,-2
-ST r2,r14,-1
-LD r1,r14,-1
 CALL @ni_strlen
+ADDI r14,r14,-2
 ADD r3,r1,r0
-LD r1,r14,-2
-LD r2,r14,-1
+LD r1,r14,0
+LD r2,r14,1
+ADDI r14,r14,2
 CALL @st_fd_write
+ADDI r14,r14,-2
 CMPS r1,r0
 JMP[LT] @sfps_e
 MOVI r1,0
@@ -469,7 +481,7 @@ JMP @sfps_d
 sfps_e:
 LA r1,0xFFFFFFFF
 sfps_d:
-ADDI r14,r14,-2
+SUB r14,r14,r13
 LD r15,r14,0
 RET
 
@@ -477,36 +489,41 @@ RET
 ; Without an fd layer, a one-byte stdin read falls back to the keyboard.
 st_fd_read:
 ST r15,r14,0
-ADDI r14,r14,3
-ST r1,r14,-3
-ST r2,r14,-2
-ST r3,r14,-1
+ADD r14,r14,r13
+; locals 0..2: handle, dst byte pointer, len
+ST r1,r14,0
+ST r2,r14,1
+ST r3,r14,2
 LD r4,r0,@ncc_fd
 CMP r4,r0
 JMP[EQ] @sfr_key
 ADDI r1,r1,-1
+ADDI r14,r14,3
 CALL @nfd_read
+ADDI r14,r14,-3
 CMPS r1,r0
 JMP[GE] @sfr_d
 sfr_key:
-LD r1,r14,-3
+LD r1,r14,0
 MOVI r2,1
 CMP r1,r2
 JMP[NE] @sfr_e
-LD r1,r14,-1
+LD r1,r14,2
 CMP r1,r2
 JMP[NE] @sfr_e
+ADDI r14,r14,3
 CALL @st_key_getc
+ADDI r14,r14,-3
 CMPS r1,r0
 JMP[LT] @sfr_e
-LD r2,r14,-2
+LD r2,r14,1
 STB r1,r2,0
 MOVI r1,1
 JMP @sfr_d
 sfr_e:
 LA r1,0xFFFFFFFF
 sfr_d:
-ADDI r14,r14,-3
+SUB r14,r14,r13
 LD r15,r14,0
 RET
 

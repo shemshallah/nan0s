@@ -3280,38 +3280,42 @@ RET
 npc_fd:
 ; ncc_putc's historical contract preserves r2..r12 across a character
 ; (putdec/ni_printf keep counters there).  stdio and nfd_write are ordinary
-; NaN16 routines, so save the full caller set here.
+; NaN16 routines, so save the full caller set here.  Locals use positive
+; offsets from the saved-r15 frame slot; direct negative LD/ST immediates
+; are zero-extended by the NaN16 core.
 ST r15,r14,0
-ADDI r14,r14,15
-ST r1,r14,-14
-ST r2,r14,-12
-ST r3,r14,-11
-ST r4,r14,-10
-ST r5,r14,-9
-ST r6,r14,-8
-ST r7,r14,-7
-ST r8,r14,-6
-ST r9,r14,-5
-ST r10,r14,-4
-ST r11,r14,-3
-ST r12,r14,-2
-LD r2,r14,-14
+ADD r14,r14,r13
+ST r1,r14,0
+ST r2,r14,1
+ST r3,r14,2
+ST r4,r14,3
+ST r5,r14,4
+ST r6,r14,5
+ST r7,r14,6
+ST r8,r14,7
+ST r9,r14,8
+ST r10,r14,9
+ST r11,r14,10
+ST r12,r14,11
+LD r2,r14,0
 LA r1,@ncc_fd
 LD r1,r1,0
+ADDI r14,r14,12
 CALL @st_fd_putc
-LD r2,r14,-12
-LD r3,r14,-11
-LD r4,r14,-10
-LD r5,r14,-9
-LD r6,r14,-8
-LD r7,r14,-7
-LD r8,r14,-6
-LD r9,r14,-5
-LD r10,r14,-4
-LD r11,r14,-3
-LD r12,r14,-2
-LD r1,r14,-14
-ADDI r14,r14,-15
+ADDI r14,r14,-12
+LD r2,r14,1
+LD r3,r14,2
+LD r4,r14,3
+LD r5,r14,4
+LD r6,r14,5
+LD r7,r14,6
+LD r8,r14,7
+LD r9,r14,8
+LD r10,r14,9
+LD r11,r14,10
+LD r12,r14,11
+LD r1,r14,0
+SUB r14,r14,r13
 LD r15,r14,0
 RET
 npc_buf:
@@ -9311,14 +9315,17 @@ CMP r1,r0
 JMP[EQ] @stia_restore_no
 CALL @p_lex_restore
 MOVI r1,1
-ST r1,r14,-1
+ADDI r3,r14,-1
+ST r1,r3,0
 JMP @stia_d
 stia_restore_no:
 CALL @p_lex_restore
 stia_no:
-ST r0,r14,-1
+ADDI r3,r14,-1
+ST r0,r3,0
 stia_d:
-LD r1,r14,-1
+ADDI r3,r14,-1
+LD r1,r3,0
 ADDI r14,r14,-1
 SUB r14,r14,r13
 LD r15,r14,0
@@ -9361,13 +9368,16 @@ CALL @tok_is_str
 CMP r1,r0
 JMP[EQ] @psti_no
 MOVI r1,1
-ST r1,r14,-1
+ADDI r3,r14,-1
+ST r1,r3,0
 JMP @psti_restore
 psti_no:
-ST r0,r14,-1
+ADDI r3,r14,-1
+ST r0,r3,0
 psti_restore:
 CALL @p_lex_restore
-LD r1,r14,-1
+ADDI r3,r14,-1
+LD r1,r3,0
 ADDI r14,r14,-1
 SUB r14,r14,r13
 LD r15,r14,0
@@ -60599,9 +60609,11 @@ JMP[GE] @nma_ok
 ADD r3,r4,r0
 nma_ok:
 SHR r5,r3,2
-ST r1,r5,-1
+ADDI r7,r5,-1
+ST r1,r7,0
 LA r6,0xA11C0DE5
-ST r6,r5,-2
+ADDI r7,r5,-2
+ST r6,r7,0
 ADD r1,r3,r0
 JMP @nma_d
 nma_bad:

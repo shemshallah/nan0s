@@ -1,0 +1,9 @@
+p 42 ok
+puts-line
+A
+fputs-line
+fwrite-line
+fprintf 9
+t 1 1 1 1
+f 1 file!
+m 1 77

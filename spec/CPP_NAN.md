@@ -3268,6 +3268,27 @@ order for the rest of the P1 C++17 track.
   `v += "x"`) remain permissively checked and scalar compound-assignment
   result value category remains non-lvalue.  No new scratch words.
 
+- **Direct negative LD/ST immediate audit in compiler/runtime frames**
+  (`tools/ncc_negimm_gate.sh`): direct negative `LD`/`ST` immediates are
+  zero-extended by the NaN16 core, so legacy save/restore frames using negative
+  offsets addressed a far scratch area instead of their stack frames.  Fixed
+  `ncc_putc`'s `npc_fd` path (positive-offset r1..r12 locals under a bumped
+  r14 around `st_fd_putc`), `std_type_info_ahead`/`peek_std_type_info` result
+  slots (`ADDI r3,r14,-1` + `ST/LD`), `ni_malloc_aligned` raw-pointer/magic
+  header stores (`ADDI r7,r5,-1/-2` + `ST`), and `stdio.nas`
+  `st_fd_write`/`st_fd_putc`/`st_fd_puts`/`st_fd_read` with proper
+  positive-offset local frames and call-frame bump/restore.  The gate scan
+  audits the full include closure and rejects any direct negative
+  `LD`/`ST`/`LDB`/`STB`/`LDN`/`STW` immediate.  Positive covers
+  printf/puts/putchar/fputs/fwrite/fprintf(stdout), file
+  fopen/fputs/fputc/fgets/remove, `std::type_info` lookahead and typeid
+  comparisons/name access, and malloc/free with host clang++/g++ parity and
+  native x86-64; 10 negatives cover malformed typeid/type_info and qualified
+  std lookahead syntax rejected by both hosts.  Limits: `aligned_alloc` call
+  parsing remains a pre-existing separate builtin-argument issue (the
+  `ni_malloc_aligned` header stores are covered by the source audit).  No new
+  scratch words.
+
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array
   type after `=` when the current token is `{`, resolves the local/global

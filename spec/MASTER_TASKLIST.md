@@ -4512,6 +4512,23 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       remain permissively checked and scalar compound-assignment result
       remains non-lvalue; no new scratch words; gated by
       `ncc_cpp_membercompound_gate`.
+- [x] Direct negative LD/ST immediate audit in compiler/runtime frames:
+      direct negative LD/ST immediates are zero-extended by the NaN16 core, so
+      legacy negative-offset frame accesses addressed far scratch memory;
+      rewrote ncc_putc npc_fd save/restore to positive-offset locals under a
+      bumped r14 around st_fd_putc, std_type_info_ahead/peek_std_type_info
+      result slots via ADDI+LD, ni_malloc_aligned header stores via ADDI+ST,
+      and stdio st_fd_write/st_fd_putc/st_fd_puts/st_fd_read with proper
+      positive-offset local frames and call-frame bump/restore; gate includes
+      an include-closure source audit rejecting any direct negative
+      LD/ST/LDB/STB/LDN/STW immediate; positive covers printf/puts/putchar/
+      fputs/fwrite/fprintf(stdout), fopen/fputs/fputc/fgets/remove,
+      std::type_info lookahead/typeid comparisons/name access and malloc/free
+      with host clang++/g++ parity and native x86-64; 10 negatives cover
+      malformed typeid/type_info and qualified std lookahead syntax rejected by
+      both hosts; limits: aligned_alloc call parsing remains a pre-existing
+      separate builtin-argument issue (ni_malloc_aligned header stores covered
+      by source audit); no new scratch words; gated by `ncc_negimm_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),
