@@ -1138,6 +1138,125 @@ Example a64_decode_mrs_cntvct_smoke :
   a64_decode_word 0xD53BE04D%N = Some (a64_mrs_cntvct 13).
 Proof. vm_compute. reflexivity. Qed.
 
+Lemma a64_decode_encode_br :
+  forall rn, (rn < 32)%nat ->
+  a64_decode_word (a64_word (a64_br rn)) = Some (a64_br rn).
+Proof.
+  intros rn Hrn.
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  exfalso. lia.
+Qed.
+Lemma a64_decode_encode_mrs_cntfrq :
+  forall rn, (rn < 32)%nat ->
+  a64_decode_word (a64_word (a64_mrs_cntfrq rn)) =
+  Some (a64_mrs_cntfrq rn).
+Proof.
+  intros rn Hrn.
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  exfalso. lia.
+Qed.
+Lemma a64_decode_encode_mrs_cntvct :
+  forall rn, (rn < 32)%nat ->
+  a64_decode_word (a64_word (a64_mrs_cntvct rn)) =
+  Some (a64_mrs_cntvct rn).
+Proof.
+  intros rn Hrn.
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  destruct rn as [|rn]; [reflexivity|].
+  exfalso. lia.
+Qed.
 Lemma a64_decode_encode_nop :
   a64_decode_word (a64_word a64_nop) = Some a64_nop.
 Proof. reflexivity. Qed.
@@ -1206,6 +1325,9 @@ Print Assumptions a64_decode_mrs_cntfrq_smoke.
 Print Assumptions a64_decode_mrs_cntvct_smoke.
 Print Assumptions a64_decode_sdiv_w_smoke.
 Print Assumptions a64_decode_sdiv_x_smoke.
+Print Assumptions a64_decode_encode_br.
+Print Assumptions a64_decode_encode_mrs_cntfrq.
+Print Assumptions a64_decode_encode_mrs_cntvct.
 Print Assumptions a64_decode_encode_nop.
 Print Assumptions a64_decode_encode_wfi.
 Print Assumptions a64_decode_encode_ret.

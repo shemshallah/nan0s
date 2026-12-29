@@ -3369,7 +3369,9 @@ state-carried counter reads via `MRS`, register rotate `ROR`, and
 encoded-word step characterizations (`a64_step_encoded_some`, plus control/noncontrol
 specializations), plus first encode-decode round-trip and symbolic
 encoded NOP/WFI fetch/step/run lemmas (`a64_decode_encode_nop`,
-`a64_decode_encode_wfi`, `a64_decode_encode_ret`,
+`a64_decode_encode_wfi`, `a64_decode_encode_ret`, plus bounded-register
+round-trips `a64_decode_encode_br`, `a64_decode_encode_mrs_cntfrq`,
+`a64_decode_encode_mrs_cntvct`,
 `a64_step_encode_nop`, `a64_step_encode_wfi`,
 `a64_run_encode_wfi_after_step`).  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
