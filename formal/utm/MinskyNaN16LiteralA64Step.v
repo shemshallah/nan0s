@@ -1553,6 +1553,7 @@ Proof.
   rewrite a64_N_of_nat_add1.
   rewrite a64_N_of_nat_add2.
   rewrite a64_N_of_nat_add3.
+  Show.
   assert (H0 : (0 < 4)%nat) by lia.
   assert (H1 : (1 < 4)%nat) by lia.
   assert (H2 : (2 < 4)%nat) by lia.
