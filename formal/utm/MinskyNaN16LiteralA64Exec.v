@@ -700,11 +700,12 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let a := N.land (a64_reg s rn) mask in
       let b := N.land (a64_reg s rm) mask in
       let v := a64_logic_eval op a b in
+      let sres := if Nat.eqb rd 31 then s else a64_set_reg s rd v in
       match op with
       | a64_op_ands =>
-          a64_set_nzcv (a64_set_reg s rd v) (N.eqb v 0%N) false
+          a64_set_nzcv sres (N.eqb v 0%N) false
             (a64_sign_bit is64 v) false
-      | _ => a64_set_reg s rd v
+      | _ => sres
       end
   | a64_csel is64 inc rd rn rm cond =>
       a64_set_reg s rd
@@ -721,11 +722,12 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
   | a64_logic_shift is64 op invert rd rn rm shift amount =>
       let v := a64_logic_shift_val is64 op invert
         (a64_reg s rn) (a64_reg s rm) shift amount in
+      let sres := if Nat.eqb rd 31 then s else a64_set_reg s rd v in
       match op with
       | a64_op_ands =>
-          a64_set_nzcv (a64_set_reg s rd v) (N.eqb v 0%N) false
+          a64_set_nzcv sres (N.eqb v 0%N) false
             (a64_sign_bit is64 v) false
-      | _ => a64_set_reg s rd v
+      | _ => sres
       end
   | a64_add_reg is64 is_sub rd rn rm =>
       let mask := a64_width_mask is64 in
@@ -1314,13 +1316,19 @@ Qed.
 
 Lemma a64_exec_logic_shift_reg :
   forall s is64 op invert rd rn rm shift amount,
+    (rd < 31)%nat ->
     a64_reg (a64_exec
       (a64_logic_shift is64 op invert rd rn rm shift amount) s) rd =
     a64_logic_shift_val is64 op invert
       (a64_reg s rn) (a64_reg s rm) shift amount.
 Proof.
-  intros. unfold a64_exec.
-  destruct op; apply a64_set_reg_same.
+  intros s is64 op invert rd rn rm shift amount Hlt.
+  unfold a64_exec.
+  assert (Hneq : Nat.eqb rd 31 = false).
+  { apply Nat.eqb_neq. lia. }
+  destruct op; cbn zeta; rewrite Hneq; cbn zeta;
+    unfold a64_set_reg, a64_set_nzcv; cbn;
+    rewrite Nat.eqb_refl; reflexivity.
 Qed.
 
 Lemma a64_exec_add_shift_reg :

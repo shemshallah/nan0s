@@ -262,6 +262,15 @@ Definition a64_csneg_word
   a64_cond_sel_word
     (if is64 then 0xDA800400%N else 0x5A800400%N) rd rn rm cond.
 
+Definition a64_tst_reg
+    (is64 : bool) (rn rm : nat) : A64Instr :=
+  a64_logic_reg is64 a64_op_ands 31 rn rm.
+
+Definition a64_tst_shift
+    (is64 : bool) (rn rm : nat) (shift : A64ShiftOp) (amount : N)
+    : A64Instr :=
+  a64_logic_shift is64 a64_op_ands false 31 rn rm shift amount.
+
 Definition a64_cset (is64 : bool) (rd : nat) (cond : N) : A64Instr :=
   a64_csel is64 true rd 31 31 (N.lxor cond 1%N).
 
@@ -755,7 +764,7 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_str_x_idx rt rn rm =>
       (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_logic_reg _is64 _op rd rn rm =>
-      (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+      (rd < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_csel _is64 _inc rd rn rm cond =>
       (rd < 31)%nat /\ (rn < 32)%nat /\ (rm < 32)%nat /\ (cond < 16)%N
   | a64_csinv _is64 rd rn rm cond =>
@@ -763,7 +772,7 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_csneg _is64 rd rn rm cond =>
       (rd < 31)%nat /\ (rn < 32)%nat /\ (rm < 32)%nat /\ (cond < 16)%N
   | a64_logic_shift is64 _op _invert rd rn rm _shift amount =>
-      (rd < 31)%nat /\ (rn < 32)%nat /\ (rm < 32)%nat /\
+      (rd < 32)%nat /\ (rn < 32)%nat /\ (rm < 32)%nat /\
       (amount < (if is64 then 64 else 32))%N
   | a64_add_reg _is64 _is_sub rd rn rm =>
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
@@ -1023,6 +1032,16 @@ Example a64_encode_sub_shift_w_smoke :
   a64_encode (a64_add_shift false true 2 5 4
     a64_shift_lsl 1%N) =
   [0xA2%N; 0x04%N; 0x04%N; 0x4B%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_tst_reg_smoke :
+  a64_encode (a64_tst_reg false 2 3) =
+  [0x5F%N; 0x00%N; 0x03%N; 0x6A%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_tst_shift_smoke :
+  a64_encode (a64_tst_shift false 2 3 a64_shift_lsl 1%N) =
+  [0x5F%N; 0x04%N; 0x03%N; 0x6A%N].
 Proof. vm_compute. reflexivity. Qed.
 
 Example a64_encode_csinv_w_smoke :
@@ -1470,6 +1489,8 @@ Print Assumptions a64_encode_lsl_imm_x_48_smoke.
 Print Assumptions a64_encode_add_shift_x_smoke.
 Print Assumptions a64_encode_add_shift_w_smoke.
 Print Assumptions a64_encode_sub_shift_w_smoke.
+Print Assumptions a64_encode_tst_reg_smoke.
+Print Assumptions a64_encode_tst_shift_smoke.
 Print Assumptions a64_encode_csinv_w_smoke.
 Print Assumptions a64_encode_csneg_x_smoke.
 Print Assumptions a64_encode_cset_eq_smoke.

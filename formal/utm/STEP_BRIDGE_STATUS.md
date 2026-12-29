@@ -3308,7 +3308,8 @@ x86-64 bounded-source interface.  AArch64 formalization has started in
 encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
 `ADD`/`SUB`/`SUBS`, register `ADDS`/`SUBS`/`CMP`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
 register operations (`AND`/`ORR`/`EOR`/`ANDS`), shifted/inverted
-logical forms (`LSL`/`LSR`/`ASR` operands, `BIC`, `MVN`), conditional
+logical forms (`LSL`/`LSR`/`ASR` operands, `BIC`, `MVN`), `TST`
+aliases (register and shifted), conditional
 select `CSEL`/`CSINC`/`CSINV`/`CSNEG` and `CSET` alias, register `ADD`/`SUB` and
 flag-setting `ADDS`/`SUBS`/`CMP` (including shifted operands),
 `MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
@@ -3353,7 +3354,8 @@ indexed), byte/halfword pre/post-index and unscaled `LDUR`/`STUR` smoke paths
 bitfield encodings with `UBFX`/`SBFX`, plus W/X post-index
 load/store smoke paths (including negative `imm9`), byte-indexed
 `LDRB`/`STRB` smoke paths, and shifted/inverted
-logical-register smoke paths (`ORR ... LSL`, `BIC`, `MVN`), and
+logical-register smoke paths (`ORR ... LSL`, `BIC`, `MVN`),
+`TST` alias flag/discard smoke paths, and
 conditional-select/`CSET`/`CSINV`/`CSNEG` smoke paths, and shifted register
 `ADD`/`SUB`, shifted flag-setting `ADDS`/`SUBS`/`CMP` and
 signed-divide smoke paths, signed-condition NZCV smoke
