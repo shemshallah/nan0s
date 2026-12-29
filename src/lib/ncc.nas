@@ -55164,6 +55164,15 @@ ST r0,r0,#W_M_PURE
 ST r0,r0,#W_M_RQ
 ST r0,r0,#W_M_CONST
 ST r0,r0,#W_M_NOEXC
+; ISO C++ destructors are noexcept(true) by default unless explicitly
+; declared otherwise via a noexcept specification.
+LD r2,r0,#W_DEFKIND
+MOVI r3,2
+CMP r2,r3
+JMP[NE] @pfu_noexc_default_done
+MOVI r2,1
+ST r2,r0,#W_M_NOEXC
+pfu_noexc_default_done:
 ST r0,r0,#W_PF_PRESET
 LD r2,r0,#W_PRESET_SYM
 CMP r2,r0

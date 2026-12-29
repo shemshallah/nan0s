@@ -3126,8 +3126,25 @@ order for the rest of the P1 C++17 track.
   destructors, and typeid on type/non-polymorphic/pointer/polymorphic-glvalue
   operands with host clang++/g++ parity and native x86-64; 12 negatives cover
   malformed new/delete/typeid and undeclared/invalid operands rejected by both
-  hosts.  Limits: implicit destructor exception specs and `throw` expressions
-  remain unmodelled; allocation failure paths are not executed.
+  hosts.  Limits: implicit member/base destructor exception propagation and `throw`
+  expressions remain unmodelled (user-defined destructor default noexcept is
+  covered by the next `ncc_cpp_dtornoexcept_gate` item); allocation failure
+  paths are not executed.
+
+- **Implicit `noexcept` on destructors** (`tools/ncc_cpp_dtornoexcept_gate.sh`):
+  `p_func` initializes `W_M_NOEXC` to 1 when `W_DEFKIND==2` (destructor
+  definition/declaration), so destructors without an explicit noexcept
+  specification are noexcept(true) per C++, while constructors, methods and
+  free functions keep the default potentially-throwing flag; explicit
+  `noexcept(true/false)`/`noexcept(expr)` specifications still override the
+  default through `pfu_spec_noexc`.  Positive covers in-class/out-of-line/
+  virtual/derived default destructors, explicit `noexcept(true/false)` and
+  constant-expression destructor specs, delete expressions and ordinary
+  potentially-throwing method calls, host clang++/g++ parity and native
+  x86-64; 8 negatives cover malformed/nonconstant destructor noexcept specs
+  and invalid destructor declarations rejected by both hosts.  Limits:
+  implicit destructor synthesis from member/base destructors and `throw`
+  expressions remain unmodelled; no new scratch words.
 
 - **Conversion-constructor acceptance and ambiguous-overload diagnostics**
   (`tools/ncc_cpp_ambig_gate.sh`): class-target parameters accept implicit

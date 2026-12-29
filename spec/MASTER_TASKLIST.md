@@ -4371,8 +4371,20 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       all these forms with host clang++/g++ parity and native x86-64; 12
       negatives cover malformed new/delete/typeid and undeclared/invalid
       operands rejected by both hosts; limits: implicit destructor exception
-      specs and throw expressions remain unmodelled; no new scratch words;
-      gated by `ncc_cpp_noexceptop2_gate`.
+      specs and throw expressions remain unmodelled at that slice (user-defined
+      destructor default noexcept covered by the next item); no new scratch
+      words; gated by `ncc_cpp_noexceptop2_gate`.
+- [x] C++ implicit noexcept on destructors: p_func initializes W_M_NOEXC=1
+      when W_DEFKIND==2 so destructors without a noexcept specification are
+      noexcept(true) by default, while explicit noexcept(true/false)/expr
+      specs override via pfu_spec_noexc and other functions remain potentially
+      throwing; positive covers in-class/out-of-line/virtual/derived default
+      destructors, explicit noexcept specs, delete expressions and ordinary
+      method calls with host clang++/g++ parity and native x86-64; 8 negatives
+      cover malformed/nonconstant destructor specs and invalid destructor
+      declarations rejected by both hosts; limits: implicit member/base
+      destructor propagation and throw expressions remain unmodelled; no new
+      scratch words; gated by `ncc_cpp_dtornoexcept_gate`.
 - [x] Full C/C++ integer operators in constant-expression evaluator `p_cexpr`:
       p_cexpr now parses unary `+ - ! ~`, multiplicative `* / %`, additive
       `+ -`, shifts `<< >>`, relational `< <= > >=`, equality `== !=`, bitwise
