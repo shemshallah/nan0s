@@ -3444,6 +3444,16 @@ UART output exactly `k` times (`repeat b k`), preserve the UART-word
 overwrite invariant (`a64_uart_overwrite_ok`), and clear register 5.
 This adds `a64_fetch32_output_nth`/`a64_fetch_instr_output_nth` to
 keep instruction fetch intact across repeated stores to `0x09000000`.
+It also proves a counting output loop
+`CBZ W5,+20; STR W6,[X1]; ADD W6,W6,#1; SUB W5,W5,#1; B -16; WFI`
+(`a64_run_count_program`): from a nonhalting state at PC=0 with
+`X1 = 0x09000000`, counter `k`, byte register `m`, and `m+k <= 256`,
+`5*k+2` steps halt at PC=20 with counter zero, register 6 equal to
+`m+k`, and output extended by the sequence
+`a64_counting_output m k = [m; m+1; ...]`; the UART-overwrite invariant
+is preserved.  This adds the generic seven-instruction fetch helper
+`a64_fetch32_program_uart_overwrite` and its decoder bridge
+`a64_fetch_instr_program_uart_nth`.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
