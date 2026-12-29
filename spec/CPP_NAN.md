@@ -3227,6 +3227,26 @@ order for the rest of the P1 C++17 track.
   level and pointer-object const/qualifiers on nested parameters remain open.
   New scratch `W_FP_PBASE`/`W_FP_PTYPE` occupy `0xF0982`..`0xF0983`.
 
+- **Out-of-line member `operator*` definitions**
+  (`tools/ncc_cpp_outopstar_gate.sh`): `p_memptr_pending`'s lookahead scanner
+  treated the token sequence `Class :: operator *` as a class-qualified
+  pointer-to-member declarator (`Class::member*`), causing `p_memptr_parse`
+  to look up a class member named `operator` and report `!C0017` at the
+  operator token before out-of-line method parsing.  The scanner now rejects
+  an identifier segment spelling `operator` (via `tok_is_str` against
+  `ncc_s_operator`) and restores the lookahead, so `int M::operator*(...)`
+  and nested-class out-of-line operator* definitions reach `p_opname` and
+  `p_method_define`.  Positive covers out-of-line binary, const, unary,
+  compound `operator*=` with assignment body, nested-class,
+  pointer-returning and class-returning operator* with host clang++/g++
+  parity and native x86-64; 10 negatives cover malformed class/out-of-line
+  declarations, missing parameter lists/parentheses, extra tokens, missing
+  RHS, malformed operator names and invalid/missing overload calls rejected
+  by both hosts.  Limits: out-of-line definitions remain unchecked against
+  class declarations (existing behavior for all methods); compound assignment
+  directly on a bare member inside a method body is a separate issue.  No new
+  scratch words.
+
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array
   type after `=` when the current token is `{`, resolves the local/global

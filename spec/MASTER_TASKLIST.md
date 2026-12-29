@@ -4476,6 +4476,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       level and pointer-object const/qualifiers on nested parameters remain
       open; new scratch W_FP_PBASE/W_FP_PTYPE at 0xF0982..0xF0983; gated by
       `ncc_cpp_ptaparam_gate`.
+- [x] C++ out-of-line member operator* definitions: p_memptr_pending's
+      lookahead scanner treated `Class :: operator *` as a class-qualified
+      member-pointer declarator (`Class::member*`), making p_memptr_parse look
+      up member "operator" and report !C0017 before out-of-line method
+      parsing; p_memptr_pending now rejects an identifier segment spelling
+      `operator` (tok_is_str against ncc_s_operator) and restores lookahead,
+      so `int M::operator*(...)` and nested-class out-of-line operator*
+      definitions reach p_opname/p_method_define; positive covers out-of-line
+      binary, const, unary and compound operator*= with assignment body,
+      nested-class, pointer-returning and class-returning operator*, calls/
+      derived results with host clang++/g++ parity and native x86-64; 10
+      negatives cover malformed class/out-of-line declarations, missing
+      parameter lists/parentheses, extra tokens, missing RHS, malformed
+      operator names and invalid/missing overload calls rejected by both
+      hosts; limits: out-of-line definitions remain unchecked against class
+      declarations (existing behavior for all methods) and compound assignment
+      directly on a bare member inside a method body is a separate issue; no
+      new scratch words; gated by `ncc_cpp_outopstar_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),

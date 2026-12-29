@@ -11921,6 +11921,12 @@ pmpnd_chk_ident:
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pmpnd_restore
+; "Class::operator*" is an out-of-line operator name, not a class segment
+; followed by the final member-pointer '*'
+LA r2,@ncc_s_operator
+CALL @tok_is_str
+CMP r1,r0
+JMP[NE] @pmpnd_restore
 CALL @p_adv
 JMP @pmpnd_l
 pmpnd_after_sep:
