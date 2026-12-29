@@ -3340,7 +3340,11 @@ appended-program fetch lemmas (`a64_fetch32_append_left`,
 instructions in a larger byte stream, a symbolic two-step encoded-program
 theorem (`a64_step_program2_nop`, `a64_step_program2_wfi_second`,
 `a64_run2_program_nop_wfi_smoke`) showing `NOP; WFI` halts at PC=4 with
-arbitrary trailing bytes, and adds a
+arbitrary trailing bytes, a three-instruction extension
+(`a64_fetch_instr_program3_eight`, `a64_step_program3_nop_second`,
+`a64_step_program3_wfi_third`, `a64_run3_program_nop_nop_wfi_smoke`)
+locating the third instruction at offset 8 and showing
+`NOP; NOP; WFI` halts at PC=8, and adds a
 PC-indexed `fetch -> decode -> exec` step, and concrete two-instruction smoke
 runs against the AArch64 draft bytes, including an eight-instruction
 sequence that exercises MOVZ and STR and checks PC, registers and

@@ -420,6 +420,130 @@ Proof.
   apply a64_decode_word_mask32.
 Qed.
 
+Lemma a64_load_bytes12_8 :
+  forall a b c d e f g h i j k l rest,
+    a64_load_bytes
+      (a :: b :: c :: d :: e :: f :: g :: h ::
+       i :: j :: k :: l :: rest) 8%N = i.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes12_9 :
+  forall a b c d e f g h i j k l rest,
+    a64_load_bytes
+      (a :: b :: c :: d :: e :: f :: g :: h ::
+       i :: j :: k :: l :: rest) 9%N = j.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes12_10 :
+  forall a b c d e f g h i j k l rest,
+    a64_load_bytes
+      (a :: b :: c :: d :: e :: f :: g :: h ::
+       i :: j :: k :: l :: rest) 10%N = k.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes12_11 :
+  forall a b c d e f g h i j k l rest,
+    a64_load_bytes
+      (a :: b :: c :: d :: e :: f :: g :: h ::
+       i :: j :: k :: l :: rest) 11%N = l.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_byte_le32_third_0 :
+  forall w1 w2 w3 rest,
+    a64_byte (a64_load_bytes
+      (a64_le32 w1 ++ a64_le32 w2 ++ a64_le32 w3 ++ rest)) 8%N =
+    N.land w3 255%N.
+Proof.
+  intros w1 w2 w3 rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes12_8.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_third_1 :
+  forall w1 w2 w3 rest,
+    a64_byte (a64_load_bytes
+      (a64_le32 w1 ++ a64_le32 w2 ++ a64_le32 w3 ++ rest)) 9%N =
+    N.land (N.shiftr w3 8) 255%N.
+Proof.
+  intros w1 w2 w3 rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes12_9.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_third_2 :
+  forall w1 w2 w3 rest,
+    a64_byte (a64_load_bytes
+      (a64_le32 w1 ++ a64_le32 w2 ++ a64_le32 w3 ++ rest)) 10%N =
+    N.land (N.shiftr (N.shiftr w3 8) 8) 255%N.
+Proof.
+  intros w1 w2 w3 rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes12_10.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_third_3 :
+  forall w1 w2 w3 rest,
+    a64_byte (a64_load_bytes
+      (a64_le32 w1 ++ a64_le32 w2 ++ a64_le32 w3 ++ rest)) 11%N =
+    N.land (N.shiftr (N.shiftr (N.shiftr w3 8) 8) 8) 255%N.
+Proof.
+  intros w1 w2 w3 rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes12_11.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_fetch32_append_third :
+  forall w1 w2 w3 rest,
+    a64_fetch32
+      (a64_load_bytes
+        (a64_le32 w1 ++ a64_le32 w2 ++ a64_le32 w3 ++ rest)) 8%N =
+    N.land w3 0xFFFFFFFF%N.
+Proof.
+  intros w1 w2 w3 rest.
+  unfold a64_fetch32.
+  cbn [N.add].
+  rewrite a64_byte_le32_third_0.
+  rewrite a64_byte_le32_third_1.
+  rewrite a64_byte_le32_third_2.
+  rewrite a64_byte_le32_third_3.
+  change (unpack_word_le (pack_word_le_aux 4 w3) =
+          N.land w3 0xFFFFFFFF%N).
+  apply unpack_pack_word_le_32.
+Qed.
+
+Lemma a64_fetch_instr_program3_eight :
+  forall i j k rest,
+    a64_fetch_instr
+      (a64_state_with_reg_pc
+        (a64_load_bytes
+          (a64_encode i ++ a64_encode j ++ a64_encode k ++ rest))
+        0 0%N 8%N) =
+    a64_decode_word (a64_word k).
+Proof.
+  intros i j k rest.
+  change (a64_decode_word
+    (a64_fetch32
+      (a64_load_bytes
+        (a64_le32 (a64_word i) ++ a64_le32 (a64_word j) ++
+         a64_le32 (a64_word k) ++ rest))
+      8%N) =
+    a64_decode_word (a64_word k)).
+  rewrite a64_fetch32_append_third.
+  apply a64_decode_word_mask32.
+Qed.
+
 Lemma a64_fetch_instr_encoded :
   forall i,
     a64_fetch_instr
@@ -704,6 +828,105 @@ Proof.
             0 0%N 0%N))) = 4%N).
   rewrite a64_step_program2_nop.
   rewrite a64_step_program2_wfi_second.
+  split; reflexivity.
+Qed.
+
+Lemma a64_step_program3_nop_second :
+  forall k rest,
+    a64_step
+      (a64_state_with_reg_pc
+        (a64_load_bytes
+          (a64_encode a64_nop ++ a64_encode a64_nop ++
+           a64_encode k ++ rest))
+        0 0%N 4%N) =
+    a64_state_with_reg_pc
+      (a64_load_bytes
+        (a64_encode a64_nop ++ a64_encode a64_nop ++
+         a64_encode k ++ rest))
+      0 0%N 8%N.
+Proof.
+  intros k rest.
+  set (s := a64_state_with_reg_pc
+    (a64_load_bytes
+      (a64_encode a64_nop ++ a64_encode a64_nop ++
+       a64_encode k ++ rest))
+    0 0%N 4%N).
+  assert (Hfetch : a64_fetch_instr s = Some a64_nop).
+  { unfold s.
+    rewrite (a64_fetch_instr_program2_four a64_nop a64_nop
+      (a64_encode k ++ rest)).
+    apply a64_decode_encode_nop. }
+  rewrite (a64_step_of_fetch s a64_nop eq_refl Hfetch).
+  cbn [a64_is_control a64_exec].
+  unfold s. cbn. reflexivity.
+Qed.
+
+Lemma a64_step_program3_wfi_third :
+  forall i j rest,
+    a64_step
+      (a64_state_with_reg_pc
+        (a64_load_bytes
+          (a64_encode i ++ a64_encode j ++ a64_encode a64_wfi ++ rest))
+        0 0%N 8%N) =
+    a64_set_halted
+      (a64_state_with_reg_pc
+        (a64_load_bytes
+          (a64_encode i ++ a64_encode j ++ a64_encode a64_wfi ++ rest))
+        0 0%N 8%N) true.
+Proof.
+  intros i j rest.
+  set (s := a64_state_with_reg_pc
+    (a64_load_bytes
+      (a64_encode i ++ a64_encode j ++ a64_encode a64_wfi ++ rest))
+    0 0%N 8%N).
+  assert (Hfetch : a64_fetch_instr s = Some a64_wfi).
+  { unfold s. rewrite a64_fetch_instr_program3_eight.
+    apply a64_decode_encode_wfi. }
+  rewrite (a64_step_of_fetch s a64_wfi eq_refl Hfetch).
+  cbn [a64_is_control a64_exec].
+  reflexivity.
+Qed.
+
+Lemma a64_run3_program_nop_nop_wfi_smoke :
+  forall rest,
+    a64_halted
+      (a64_run 3%nat
+        (a64_state_with_reg_pc
+          (a64_load_bytes
+            (a64_encode a64_nop ++ a64_encode a64_nop ++
+             a64_encode a64_wfi ++ rest))
+          0 0%N 0%N)) = true /\
+    a64_pc
+      (a64_run 3%nat
+        (a64_state_with_reg_pc
+          (a64_load_bytes
+            (a64_encode a64_nop ++ a64_encode a64_nop ++
+             a64_encode a64_wfi ++ rest))
+          0 0%N 0%N)) = 8%N.
+Proof.
+  intro rest.
+  change (a64_halted
+    (a64_step
+      (a64_step
+        (a64_step
+          (a64_state_with_reg_pc
+            (a64_load_bytes
+              (a64_encode a64_nop ++ a64_encode a64_nop ++
+               a64_encode a64_wfi ++ rest))
+            0 0%N 0%N)))) = true /\
+    a64_pc
+      (a64_step
+        (a64_step
+          (a64_step
+            (a64_state_with_reg_pc
+              (a64_load_bytes
+                (a64_encode a64_nop ++ a64_encode a64_nop ++
+                 a64_encode a64_wfi ++ rest))
+              0 0%N 0%N)))) = 8%N).
+  rewrite (a64_step_program2_nop a64_nop
+    (a64_encode a64_wfi ++ rest)).
+  rewrite a64_step_program3_nop_second.
+  rewrite a64_step_program3_wfi_third.
   split; reflexivity.
 Qed.
 
@@ -2587,6 +2810,19 @@ Print Assumptions a64_load_bytes4_0.
 Print Assumptions a64_load_bytes4_1.
 Print Assumptions a64_load_bytes4_2.
 Print Assumptions a64_load_bytes4_3.
+Print Assumptions a64_load_bytes12_8.
+Print Assumptions a64_load_bytes12_9.
+Print Assumptions a64_load_bytes12_10.
+Print Assumptions a64_load_bytes12_11.
+Print Assumptions a64_byte_le32_third_0.
+Print Assumptions a64_byte_le32_third_1.
+Print Assumptions a64_byte_le32_third_2.
+Print Assumptions a64_byte_le32_third_3.
+Print Assumptions a64_fetch32_append_third.
+Print Assumptions a64_fetch_instr_program3_eight.
+Print Assumptions a64_step_program3_nop_second.
+Print Assumptions a64_step_program3_wfi_third.
+Print Assumptions a64_run3_program_nop_nop_wfi_smoke.
 Print Assumptions a64_load_bytes4tail_0.
 Print Assumptions a64_load_bytes4tail_1.
 Print Assumptions a64_load_bytes4tail_2.
