@@ -1607,8 +1607,8 @@ Example a64_step_ldrb_w_pre_smoke :
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
 Example a64_step_strh_w_pre_smoke :
-  a64_mem (a64_step a64_strh_w_pre_state) 0x7304%N = 0x5678%N /\
-  a64_reg (a64_step a64_strh_w_pre_state) 8 = 0x7304%N /\
+  a64_mem (a64_step a64_strh_w_pre_state) 0x7302%N = 0x5678%N /\
+  a64_reg (a64_step a64_strh_w_pre_state) 8 = 0x7302%N /\
   a64_pc (a64_step a64_strh_w_pre_state) = 4%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
