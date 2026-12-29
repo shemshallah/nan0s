@@ -93,7 +93,7 @@ Lemma a64_byte_le32_0 :
 Proof.
   intro w.
   unfold a64_byte, a64_load_bytes, a64_le32.
-  cbn [pack_word_le_aux].
+  cbn [pack_word_le_aux N.to_nat nth].
   rewrite N_land_255_land_255.
   reflexivity.
 Qed.
@@ -105,7 +105,7 @@ Lemma a64_byte_le32_1 :
 Proof.
   intro w.
   unfold a64_byte, a64_load_bytes, a64_le32.
-  cbn [pack_word_le_aux].
+  cbn [pack_word_le_aux N.to_nat nth].
   rewrite N_land_255_land_255.
   reflexivity.
 Qed.
@@ -117,7 +117,7 @@ Lemma a64_byte_le32_2 :
 Proof.
   intro w.
   unfold a64_byte, a64_load_bytes, a64_le32.
-  cbn [pack_word_le_aux].
+  cbn [pack_word_le_aux N.to_nat nth].
   rewrite N_land_255_land_255.
   reflexivity.
 Qed.
@@ -129,7 +129,7 @@ Lemma a64_byte_le32_3 :
 Proof.
   intro w.
   unfold a64_byte, a64_load_bytes, a64_le32.
-  cbn [pack_word_le_aux].
+  cbn [pack_word_le_aux N.to_nat nth].
   rewrite N_land_255_land_255.
   reflexivity.
 Qed.
