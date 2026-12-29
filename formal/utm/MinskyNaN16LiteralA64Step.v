@@ -87,14 +87,35 @@ Definition a64_state_of_mem (mem : N -> N) : A64State :=
      a64_halted := false;
      a64_out := [] |}.
 
+Lemma a64_load_bytes4_0 :
+  forall a b c d,
+    a64_load_bytes [a; b; c; d] 0%N = a.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes4_1 :
+  forall a b c d,
+    a64_load_bytes [a; b; c; d] 1%N = b.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes4_2 :
+  forall a b c d,
+    a64_load_bytes [a; b; c; d] 2%N = c.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes4_3 :
+  forall a b c d,
+    a64_load_bytes [a; b; c; d] 3%N = d.
+Proof. intros. vm_compute. reflexivity. Qed.
+
 Lemma a64_byte_le32_0 :
   forall w,
     a64_byte (a64_load_bytes (a64_le32 w)) 0%N = N.land w 255%N.
 Proof.
   intro w.
-  unfold a64_byte, a64_load_bytes, a64_le32.
-  cbn [pack_word_le_aux N.to_nat Pos.to_nat nth].
-  try rewrite N_land_255_land_255.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux].
+  rewrite a64_load_bytes4_0.
+  rewrite N_land_255_land_255.
   reflexivity.
 Qed.
 
@@ -104,9 +125,10 @@ Lemma a64_byte_le32_1 :
     N.land (N.shiftr w 8) 255%N.
 Proof.
   intro w.
-  unfold a64_byte, a64_load_bytes, a64_le32.
-  cbn [pack_word_le_aux N.to_nat Pos.to_nat nth].
-  try rewrite N_land_255_land_255.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux].
+  rewrite a64_load_bytes4_1.
+  rewrite N_land_255_land_255.
   reflexivity.
 Qed.
 
@@ -116,9 +138,10 @@ Lemma a64_byte_le32_2 :
     N.land (N.shiftr (N.shiftr w 8) 8) 255%N.
 Proof.
   intro w.
-  unfold a64_byte, a64_load_bytes, a64_le32.
-  cbn [pack_word_le_aux N.to_nat Pos.to_nat nth].
-  try rewrite N_land_255_land_255.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux].
+  rewrite a64_load_bytes4_2.
+  rewrite N_land_255_land_255.
   reflexivity.
 Qed.
 
@@ -128,9 +151,10 @@ Lemma a64_byte_le32_3 :
     N.land (N.shiftr (N.shiftr (N.shiftr w 8) 8) 8) 255%N.
 Proof.
   intro w.
-  unfold a64_byte, a64_load_bytes, a64_le32.
-  cbn [pack_word_le_aux N.to_nat Pos.to_nat nth].
-  try rewrite N_land_255_land_255.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux].
+  rewrite a64_load_bytes4_3.
+  rewrite N_land_255_land_255.
   reflexivity.
 Qed.
 
@@ -1260,6 +1284,10 @@ Print Assumptions a64_step_sdiv_x_smoke.
 Print Assumptions a64_step_sdiv_w_overflow_smoke.
 Print Assumptions a64_step_wfi_smoke.
 Print Assumptions a64_run_after_halted_smoke.
+Print Assumptions a64_load_bytes4_0.
+Print Assumptions a64_load_bytes4_1.
+Print Assumptions a64_load_bytes4_2.
+Print Assumptions a64_load_bytes4_3.
 Print Assumptions a64_byte_le32_0.
 Print Assumptions a64_byte_le32_1.
 Print Assumptions a64_byte_le32_2.

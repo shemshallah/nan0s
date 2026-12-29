@@ -4020,6 +4020,10 @@ def main() -> int:
             marker in a64_step_text
             for marker in (
                 "Definition a64_fetch32",
+                "Lemma a64_load_bytes4_0",
+                "Lemma a64_load_bytes4_1",
+                "Lemma a64_load_bytes4_2",
+                "Lemma a64_load_bytes4_3",
                 "Lemma a64_byte_le32_0",
                 "Lemma a64_byte_le32_1",
                 "Lemma a64_byte_le32_2",
