@@ -289,6 +289,18 @@ Definition a64_csetm
     (is64 : bool) (rd : nat) (cond : N) : A64Instr :=
   a64_csinv is64 rd 31 31 (N.lxor cond 1%N).
 
+Definition a64_cinc
+    (is64 : bool) (rd rn : nat) (cond : N) : A64Instr :=
+  a64_csel is64 true rd rn rn (N.lxor cond 1%N).
+
+Definition a64_cinv
+    (is64 : bool) (rd rn : nat) (cond : N) : A64Instr :=
+  a64_csinv is64 rd rn rn (N.lxor cond 1%N).
+
+Definition a64_cneg
+    (is64 : bool) (rd rn : nat) (cond : N) : A64Instr :=
+  a64_csneg is64 rd rn rn (N.lxor cond 1%N).
+
 Definition a64_cset (is64 : bool) (rd : nat) (cond : N) : A64Instr :=
   a64_csel is64 true rd 31 31 (N.lxor cond 1%N).
 
@@ -1068,6 +1080,21 @@ Example a64_encode_sub_shift_w_smoke :
   [0xA2%N; 0x04%N; 0x04%N; 0x4B%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_cinc_w_smoke :
+  a64_encode (a64_cinc false 2 3 0%N) =
+  [0x62%N; 0x14%N; 0x83%N; 0x1A%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_cinv_w_smoke :
+  a64_encode (a64_cinv false 4 5 0%N) =
+  [0xA4%N; 0x10%N; 0x85%N; 0x5A%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_cneg_x_smoke :
+  a64_encode (a64_cneg true 6 7 0%N) =
+  [0xE6%N; 0x14%N; 0x87%N; 0xDA%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_adc_w_smoke :
   a64_encode (a64_adc false false false 2 13 14) =
   [0xA2%N; 0x01%N; 0x0E%N; 0x1A%N].
@@ -1563,6 +1590,9 @@ Print Assumptions a64_encode_lsl_imm_x_48_smoke.
 Print Assumptions a64_encode_add_shift_x_smoke.
 Print Assumptions a64_encode_add_shift_w_smoke.
 Print Assumptions a64_encode_sub_shift_w_smoke.
+Print Assumptions a64_encode_cinc_w_smoke.
+Print Assumptions a64_encode_cinv_w_smoke.
+Print Assumptions a64_encode_cneg_x_smoke.
 Print Assumptions a64_encode_adc_w_smoke.
 Print Assumptions a64_encode_adcs_x_smoke.
 Print Assumptions a64_encode_sbc_w_smoke.

@@ -3310,8 +3310,8 @@ encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
 register operations (`AND`/`ORR`/`EOR`/`ANDS`), shifted/inverted
 logical forms (`LSL`/`LSR`/`ASR` operands, `BIC`, `MVN`), `TST`
 aliases (register and shifted), conditional
-select `CSEL`/`CSINC`/`CSINV`/`CSNEG` and `CSET`/`CSETM`/`CMN`/`NEGS`
-aliases, register `ADD`/`SUB` and
+select `CSEL`/`CSINC`/`CSINV`/`CSNEG` and
+`CSET`/`CSETM`/`CINC`/`CINV`/`CNEG`/`CMN`/`NEGS` aliases, register `ADD`/`SUB` and
 flag-setting `ADDS`/`SUBS`/`CMP` (including shifted operands),
 `MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
 shifts (`LSL`/`LSR`/`ASR`, immediate and register; `ROR` register), `REV`/`REV16`, multiply-accumulate
@@ -3356,7 +3356,7 @@ bitfield encodings with `UBFX`/`SBFX`, plus W/X post-index
 load/store smoke paths (including negative `imm9`), byte-indexed
 `LDRB`/`STRB` smoke paths, and shifted/inverted
 logical-register smoke paths (`ORR ... LSL`, `BIC`, `MVN`),
-`TST`/`CMN`/`NEGS`/`CSETM` alias flag/discard smoke paths, `ADC`/`SBC`
+`TST`/`CMN`/`NEGS`/`CSETM`/`CINC`/`CINV`/`CNEG` alias smoke paths, `ADC`/`SBC`
 carry/overflow smoke paths, and
 conditional-select/`CSET`/`CSINV`/`CSNEG` smoke paths, and shifted register
 `ADD`/`SUB`, shifted flag-setting `ADDS`/`SUBS`/`CMP` and

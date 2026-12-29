@@ -717,6 +717,21 @@ Example a64_decode_sub_shift_w_smoke :
   Some (a64_add_shift false true 2 5 4 a64_shift_lsl 1%N).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_cinc_w_smoke :
+  a64_decode_word 0x1A831462%N =
+  Some (a64_csel false true 2 3 3 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_cinv_w_smoke :
+  a64_decode_word 0x5A8510A4%N =
+  Some (a64_csinv false 4 5 5 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_cneg_x_smoke :
+  a64_decode_word 0xDA8714E6%N =
+  Some (a64_csneg true 6 7 7 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_adc_w_smoke :
   a64_decode_word 0x1A0E01A2%N =
   Some (a64_adc false false false 2 13 14).
@@ -1185,6 +1200,9 @@ Print Assumptions a64_decode_lsl_imm_x_48_smoke.
 Print Assumptions a64_decode_add_shift_x_smoke.
 Print Assumptions a64_decode_add_shift_w_smoke.
 Print Assumptions a64_decode_sub_shift_w_smoke.
+Print Assumptions a64_decode_cinc_w_smoke.
+Print Assumptions a64_decode_cinv_w_smoke.
+Print Assumptions a64_decode_cneg_x_smoke.
 Print Assumptions a64_decode_adc_w_smoke.
 Print Assumptions a64_decode_adcs_x_smoke.
 Print Assumptions a64_decode_sbc_w_smoke.
