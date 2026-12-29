@@ -3346,7 +3346,9 @@ paths (`CMP` overflow/sign flags and `B.LT`/`B.GE`), a `WFI`
 halted-state smoke check that freezes further `a64_run` steps, and
 generic `a64_run` algebra lemmas (step decomposition, addition,
 commutation with `a64_step`, halted freezing, and post-halt extension),
-and state-carried counter reads via `MRS`.  It does not yet have a general
+state-carried counter reads via `MRS`, and encoded-word step
+characterizations (`a64_step_encoded_some`, plus control/noncontrol
+specializations).  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 

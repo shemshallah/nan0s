@@ -335,6 +335,73 @@ Proof.
   rewrite H. cbn [a64_is_control a64_exec]. reflexivity.
 Qed.
 
+Lemma a64_step_of_fetch :
+  forall s i,
+    a64_halted s = false ->
+    a64_fetch_instr s = Some i ->
+    a64_step s =
+      if a64_is_control i
+      then a64_exec i s
+      else a64_set_pc (a64_exec i s) (N.add (a64_pc s) 4%N).
+Proof.
+  intros s i Hh Hf.
+  unfold a64_step. rewrite Hh. cbn zeta.
+  rewrite Hf. reflexivity.
+Qed.
+
+Lemma a64_step_none_of_fetch :
+  forall s,
+    a64_halted s = false ->
+    a64_fetch_instr s = None ->
+    a64_step s = s.
+Proof.
+  intros s Hh Hf.
+  unfold a64_step. rewrite Hh. cbn zeta.
+  rewrite Hf. reflexivity.
+Qed.
+
+Lemma a64_step_encoded_some :
+  forall i j,
+    a64_decode_word (a64_word i) = Some j ->
+    a64_step (a64_state_of_mem (a64_load_bytes (a64_encode i))) =
+      if a64_is_control j
+      then a64_exec j (a64_state_of_mem (a64_load_bytes (a64_encode i)))
+      else a64_set_pc
+        (a64_exec j (a64_state_of_mem (a64_load_bytes (a64_encode i))))
+        4%N.
+Proof.
+  intros i j Hdec.
+  exact (a64_step_of_fetch _
+    (a64_state_of_mem (a64_load_bytes (a64_encode i))) j eq_refl
+    (a64_fetch_instr_encoded_some i j Hdec)).
+Qed.
+
+Lemma a64_step_encoded_control :
+  forall i j,
+    a64_decode_word (a64_word i) = Some j ->
+    a64_is_control j = true ->
+    a64_step (a64_state_of_mem (a64_load_bytes (a64_encode i))) =
+      a64_exec j (a64_state_of_mem (a64_load_bytes (a64_encode i))).
+Proof.
+  intros i j Hdec Hctl.
+  rewrite a64_step_encoded_some by exact Hdec.
+  rewrite Hctl. reflexivity.
+Qed.
+
+Lemma a64_step_encoded_noncontrol :
+  forall i j,
+    a64_decode_word (a64_word i) = Some j ->
+    a64_is_control j = false ->
+    a64_step (a64_state_of_mem (a64_load_bytes (a64_encode i))) =
+      a64_set_pc
+        (a64_exec j (a64_state_of_mem (a64_load_bytes (a64_encode i))))
+        4%N.
+Proof.
+  intros i j Hdec Hctl.
+  rewrite a64_step_encoded_some by exact Hdec.
+  rewrite Hctl. reflexivity.
+Qed.
+
 Lemma a64_run_zero :
   forall s, a64_run 0%nat s = s.
 Proof. reflexivity. Qed.
@@ -1323,6 +1390,11 @@ Print Assumptions unpack_pack_word_le_32.
 Print Assumptions a64_fetch32_le32.
 Print Assumptions a64_fetch_instr_encoded.
 Print Assumptions a64_fetch_instr_encoded_some.
+Print Assumptions a64_step_of_fetch.
+Print Assumptions a64_step_none_of_fetch.
+Print Assumptions a64_step_encoded_some.
+Print Assumptions a64_step_encoded_control.
+Print Assumptions a64_step_encoded_noncontrol.
 Print Assumptions a64_run_zero.
 Print Assumptions a64_run_step.
 Print Assumptions a64_step_comm_run.
