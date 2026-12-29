@@ -13,9 +13,17 @@ From NaNLM Require Import MinskyNaN16LiteralMachine
   MinskyNaN16LiteralX64SourceBounded
   MinskyNaN16LiteralX64SourceBoundedConcrete
   MinskyNaN16LiteralX64SourceBoundedP1F
+  MinskyNaN16LiteralX64SourceClockFamilies
   MinskyNaN16LiteralX86SourceClock
   MinskyNaN16LiteralUnifiedP1
-  MinskyNaN16LiteralUnifiedP1RF
+  MinskyNaN16LiteralUnifiedP1R
+  MinskyNaN16LiteralUnifiedP1RFam
+  MinskyNaN16LiteralUnifiedP1W
+  MinskyNaN16LiteralUnifiedP1WFam
+  MinskyNaN16LiteralUnifiedP2RFam
+  MinskyNaN16LiteralUnifiedP3RFam
+  MinskyNaN16LiteralUnifiedPWRight
+  MinskyNaN16LiteralUnifiedPWLookup
   MinskyNaN16LiteralUnifiedP1L
   MinskyNaN16LiteralUnifiedP1R3
   MinskyNaN16LiteralUnifiedP1FFam
@@ -25,7 +33,8 @@ From NaNLM Require Import MinskyNaN16LiteralMachine
   MinskyNaN16LiteralUnifiedP2S
   MinskyNaN16LiteralUnifiedP3R
   MinskyLeftInfinite MinskyLeftInfiniteEncode
-  MinskyLeftInfiniteSentinel MinskyWideSource.
+  MinskyLeftInfiniteSentinel MinskyWideSource
+  MinskyLeftInfiniteUniversality MinskyLeftInfiniteClockRun.
 
 Open Scope nat_scope.
 
@@ -230,7 +239,268 @@ Proof.
       (p1f_shift_state_length R) (p1f_shift_left_infinite_ok R) Hx).
 Qed.
 
+Theorem p1r_R_x86_clock_reference_bounded :
+  forall R T,
+    (S R <= T)%nat ->
+    (p1r_fam_clock R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    X86ClockReferenceHaltedRunN 1 p1r_rows (p1r_fam_start R).
+Proof.
+  intros R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference
+    1 p1r_rows (p1r_fam_start R) T
+    (p1r_rows_wellformed) (p1r_rows_nonempty) (p1r_fam_state_length R) (p1r_fam_left_infinite_ok R)
+    eq_refl Hbound).
+  exists (S R). split; [exact Hk|].
+  split; [exact (p1r_R_run_halted R)|].
+  rewrite (p1r_R_source_forward_clock_eq). exact Hclk.
+Qed.
+
+Theorem p1r_R_x86_clock_reference_bounded_iff :
+  forall R T,
+    (S R <= T)%nat ->
+    (p1r_fam_clock R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    (left_infinite_eventually_halts p1r_rows (p1r_fam_start R) <->
+     X86ClockReferenceHaltedRunN 1 p1r_rows (p1r_fam_start R)).
+Proof.
+  intros R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference_iff
+    1 p1r_rows (p1r_fam_start R) T
+    (p1r_rows_wellformed) (p1r_rows_nonempty) (p1r_fam_state_length R) (p1r_fam_left_infinite_ok R)
+    eq_refl Hbound).
+  exists (S R). split; [exact Hk|].
+  split; [exact (p1r_R_run_halted R)|].
+  rewrite (p1r_R_source_forward_clock_eq). exact Hclk.
+Qed.
+
+Theorem p1w_R_x86_clock_reference_bounded :
+  forall R T,
+    (S R <= T)%nat ->
+    (p1w_R_clock R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    X86ClockReferenceHaltedRunN 1 [p1w_row] (p1w_start_R R).
+Proof.
+  intros R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference
+    1 [p1w_row] (p1w_start_R R) T
+    (p1w_rows_wellformed) (p1w_rows_nonempty) (p1w_R_state_length R) (p1w_R_left_infinite_ok R)
+    eq_refl Hbound).
+  exists (S R). split; [exact Hk|].
+  split; [exact (p1w_R_run_halted R)|].
+  rewrite (p1w_R_source_forward_clock_eq). exact Hclk.
+Qed.
+
+Theorem p1w_R_x86_clock_reference_bounded_iff :
+  forall R T,
+    (S R <= T)%nat ->
+    (p1w_R_clock R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    (left_infinite_eventually_halts [p1w_row] (p1w_start_R R) <->
+     X86ClockReferenceHaltedRunN 1 [p1w_row] (p1w_start_R R)).
+Proof.
+  intros R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference_iff
+    1 [p1w_row] (p1w_start_R R) T
+    (p1w_rows_wellformed) (p1w_rows_nonempty) (p1w_R_state_length R) (p1w_R_left_infinite_ok R)
+    eq_refl Hbound).
+  exists (S R). split; [exact Hk|].
+  split; [exact (p1w_R_run_halted R)|].
+  rewrite (p1w_R_source_forward_clock_eq). exact Hclk.
+Qed.
+
+Theorem p2r_R_x86_clock_reference_bounded :
+  forall R T,
+    (S R <= T)%nat ->
+    (p2r_R_clock R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    X86ClockReferenceHaltedRunN 2 p2r_rows (p2r_start_R R).
+Proof.
+  intros R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference
+    2 p2r_rows (p2r_start_R R) T
+    (p2r_rows_wellformed) (p2r_rows_nonempty) (p2r_start_R_state_length R) (p2r_start_R_left_infinite_ok R)
+    eq_refl Hbound).
+  exists (S R). split; [exact Hk|].
+  split; [exact (p2r_start_R_run_halted R)|].
+  rewrite (p2r_R_source_forward_clock_eq). exact Hclk.
+Qed.
+
+Theorem p2r_R_x86_clock_reference_bounded_iff :
+  forall R T,
+    (S R <= T)%nat ->
+    (p2r_R_clock R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    (left_infinite_eventually_halts p2r_rows (p2r_start_R R) <->
+     X86ClockReferenceHaltedRunN 2 p2r_rows (p2r_start_R R)).
+Proof.
+  intros R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference_iff
+    2 p2r_rows (p2r_start_R R) T
+    (p2r_rows_wellformed) (p2r_rows_nonempty) (p2r_start_R_state_length R) (p2r_start_R_left_infinite_ok R)
+    eq_refl Hbound).
+  exists (S R). split; [exact Hk|].
+  split; [exact (p2r_start_R_run_halted R)|].
+  rewrite (p2r_R_source_forward_clock_eq). exact Hclk.
+Qed.
+
+Theorem p3r_R_x86_clock_reference_bounded :
+  forall R T,
+    (S R <= T)%nat ->
+    (p3r_R_clock R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    X86ClockReferenceHaltedRunN 3 p3r_rows (p3r_start_R R).
+Proof.
+  intros R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference
+    3 p3r_rows (p3r_start_R R) T
+    (p3r_rows_wellformed) (p3r_rows_nonempty) (p3r_start_R_state_length R) (p3r_start_R_left_infinite_ok R)
+    eq_refl Hbound).
+  exists (S R). split; [exact Hk|].
+  split; [exact (p3r_start_R_run_halted R)|].
+  rewrite (p3r_R_source_forward_clock_eq). exact Hclk.
+Qed.
+
+Theorem p3r_R_x86_clock_reference_bounded_iff :
+  forall R T,
+    (S R <= T)%nat ->
+    (p3r_R_clock R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    (left_infinite_eventually_halts p3r_rows (p3r_start_R R) <->
+     X86ClockReferenceHaltedRunN 3 p3r_rows (p3r_start_R R)).
+Proof.
+  intros R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference_iff
+    3 p3r_rows (p3r_start_R R) T
+    (p3r_rows_wellformed) (p3r_rows_nonempty) (p3r_start_R_state_length R) (p3r_start_R_left_infinite_ok R)
+    eq_refl Hbound).
+  exists (S R). split; [exact Hk|].
+  split; [exact (p3r_start_R_run_halted R)|].
+  rewrite (p3r_R_source_forward_clock_eq). exact Hclk.
+Qed.
+
+Theorem pwr_R_x86_clock_reference_bounded :
+  forall p R T,
+    (S R <= T)%nat ->
+    (pwr_R_clock p R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    X86ClockReferenceHaltedRunN p (pwr_rows p) (pwr_start_R p R).
+Proof.
+  intros p R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference
+    p (pwr_rows p) (pwr_start_R p R) T
+    (pwr_rows_wellformed p) (pwr_rows_nonempty p) (pwr_start_R_state_length p R) (pwr_start_R_left_infinite_ok p R)
+    eq_refl Hbound).
+  exists (S R). split; [exact Hk|].
+  split; [exact (pwr_start_R_run_halted p R)|].
+  rewrite (pwr_R_source_forward_clock_eq p R). exact Hclk.
+Qed.
+
+Theorem pwr_R_x86_clock_reference_bounded_iff :
+  forall p R T,
+    (S R <= T)%nat ->
+    (pwr_R_clock p R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    (left_infinite_eventually_halts (pwr_rows p) (pwr_start_R p R) <->
+     X86ClockReferenceHaltedRunN p (pwr_rows p) (pwr_start_R p R)).
+Proof.
+  intros p R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference_iff
+    p (pwr_rows p) (pwr_start_R p R) T
+    (pwr_rows_wellformed p) (pwr_rows_nonempty p) (pwr_start_R_state_length p R) (pwr_start_R_left_infinite_ok p R)
+    eq_refl Hbound).
+  exists (S R). split; [exact Hk|].
+  split; [exact (pwr_start_R_run_halted p R)|].
+  rewrite (pwr_R_source_forward_clock_eq p R). exact Hclk.
+Qed.
+
+Theorem pwl_x86_clock_reference_bounded :
+  forall p T,
+    (1 <= p)%nat ->
+    (2 <= T)%nat ->
+    (pwl_clock p <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    X86ClockReferenceHaltedRunN p (pwl_rows p) (pwl_start p).
+Proof.
+  intros p Hp T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference
+    p (pwl_rows p) (pwl_start p) T
+    (pwl_rows_wellformed p Hp) (pwl_rows_nonempty p) (pwl_start_state_length p) (pwl_start_left_infinite_ok p)
+    eq_refl Hbound).
+  exists 2%nat. split; [exact Hk|].
+  split; [exact (pwl_step_halted p Hp)|].
+  rewrite (pwl_source_forward_clock_eq p). exact Hclk.
+Qed.
+
+Theorem pwl_x86_clock_reference_bounded_iff :
+  forall p T,
+    (1 <= p)%nat ->
+    (2 <= T)%nat ->
+    (pwl_clock p <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    (left_infinite_eventually_halts (pwl_rows p) (pwl_start p) <->
+     X86ClockReferenceHaltedRunN p (pwl_rows p) (pwl_start p)).
+Proof.
+  intros p Hp T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference_iff
+    p (pwl_rows p) (pwl_start p) T
+    (pwl_rows_wellformed p Hp) (pwl_rows_nonempty p) (pwl_start_state_length p) (pwl_start_left_infinite_ok p)
+    eq_refl Hbound).
+  exists 2%nat. split; [exact Hk|].
+  split; [exact (pwl_step_halted p Hp)|].
+  rewrite (pwl_source_forward_clock_eq p). exact Hclk.
+Qed.
+
+Theorem p1f_R_x86_clock_reference_bounded :
+  forall R T,
+    (1 <= T)%nat ->
+    (p1f_R_clock R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    X86ClockReferenceHaltedRunN 1 p1r_rows (p1f_shift_start R).
+Proof.
+  intros R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference
+    1 p1r_rows (p1f_shift_start R) T
+    (p1r_rows_wellformed) (p1r_rows_nonempty) (p1f_shift_state_length R) (p1f_shift_left_infinite_ok R)
+    eq_refl Hbound).
+  exists 1%nat. split; [exact Hk|].
+  split; [exact (p1f_shift_step_halted R)|].
+  rewrite (p1f_R_source_forward_clock_eq). exact Hclk.
+Qed.
+
+Theorem p1f_R_x86_clock_reference_bounded_iff :
+  forall R T,
+    (1 <= T)%nat ->
+    (p1f_R_clock R <= T)%nat ->
+    (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
+    (left_infinite_eventually_halts p1r_rows (p1f_shift_start R) <->
+     X86ClockReferenceHaltedRunN 1 p1r_rows (p1f_shift_start R)).
+Proof.
+  intros R T Hk Hclk Hbound.
+  apply (nan0s_unified_image_x86_source_bounded_reference_iff
+    1 p1r_rows (p1f_shift_start R) T
+    (p1r_rows_wellformed) (p1r_rows_nonempty) (p1f_shift_state_length R) (p1f_shift_left_infinite_ok R)
+    eq_refl Hbound).
+  exists 1%nat. split; [exact Hk|].
+  split; [exact (p1f_shift_step_halted R)|].
+  rewrite (p1f_R_source_forward_clock_eq). exact Hclk.
+Qed.
+
 Print Assumptions x86_clock_reference_of_bounded_2pow20.
 Print Assumptions p1_x86_clock_reference_iff.
 Print Assumptions p1l_x86_clock_reference_iff.
 Print Assumptions p1f_R_x86_clock_reference_row_iff.
+Print Assumptions p1r_R_x86_clock_reference_bounded.
+Print Assumptions p1r_R_x86_clock_reference_bounded_iff.
+Print Assumptions p1w_R_x86_clock_reference_bounded.
+Print Assumptions p1w_R_x86_clock_reference_bounded_iff.
+Print Assumptions p2r_R_x86_clock_reference_bounded.
+Print Assumptions p2r_R_x86_clock_reference_bounded_iff.
+Print Assumptions p3r_R_x86_clock_reference_bounded.
+Print Assumptions p3r_R_x86_clock_reference_bounded_iff.
+Print Assumptions pwr_R_x86_clock_reference_bounded.
+Print Assumptions pwr_R_x86_clock_reference_bounded_iff.
+Print Assumptions pwl_x86_clock_reference_bounded.
+Print Assumptions pwl_x86_clock_reference_bounded_iff.
+Print Assumptions p1f_R_x86_clock_reference_bounded.
+Print Assumptions p1f_R_x86_clock_reference_bounded_iff.

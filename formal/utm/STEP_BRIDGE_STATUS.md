@@ -3303,7 +3303,10 @@ interfaces.  The x86 track now also has the source-side halt-step API
 universality capstone
 (`nan0s_unified_image_x86_source_universality_under_budget`), and
 horizon monotonicity (`..._bounded_reference_iff_mono`), mirroring the
-x86-64 bounded-source interface.  AArch64 formalization has started in
+x86-64 bounded-source interface.  Its concrete source-clock file now
+also proves bounded reference certificates and equivalences for the
+parameterized families `p1r`, `p1w`, `p2r`, `p3r`, `pwr`, `pwl`, and
+`p1f` at arbitrary horizons satisfying the shared physical budget.  AArch64 formalization has started in
 `MinskyNaN16LiteralA64Asm.v` with a little-endian A64 instruction
 encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
 `ADD`/`SUB`/`SUBS`, `ADC`/`SBC` carry arithmetic, register `ADDS`/`SUBS`/`CMP`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
