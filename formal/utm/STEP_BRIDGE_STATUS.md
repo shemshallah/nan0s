@@ -3344,7 +3344,12 @@ arbitrary trailing bytes, a three-instruction extension
 (`a64_fetch_instr_program3_eight`, `a64_step_program3_nop_second`,
 `a64_step_program3_wfi_third`, `a64_run3_program_nop_nop_wfi_smoke`)
 locating the third instruction at offset 8 and showing
-`NOP; NOP; WFI` halts at PC=8, and adds a
+`NOP; NOP; WFI` halts at PC=8, generic state-relative fetch/step lemmas
+(`a64_fetch_instr_mem_pc0`, `a64_fetch_instr_mem_program2_zero`,
+`a64_fetch_instr_mem_program2_four`, `a64_fetch_instr_mem_program3_eight`,
+`a64_step_program2_nop_state`, `a64_step_program2_wfi_second_state`,
+`a64_run2_program_nop_wfi_any_state`) for arbitrary initial registers,
+and adds a
 PC-indexed `fetch -> decode -> exec` step, and concrete two-instruction smoke
 runs against the AArch64 draft bytes, including an eight-instruction
 sequence that exercises MOVZ and STR and checks PC, registers and

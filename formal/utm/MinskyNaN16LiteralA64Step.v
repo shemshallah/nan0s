@@ -544,6 +544,79 @@ Proof.
   apply a64_decode_word_mask32.
 Qed.
 
+Lemma a64_fetch_instr_mem_pc0 :
+  forall s i,
+    a64_pc s = 0%N ->
+    a64_mem s = a64_load_bytes (a64_encode i) ->
+    a64_fetch_instr s = a64_decode_word (a64_word i).
+Proof.
+  intros s i Hpc Hmem.
+  unfold a64_fetch_instr. rewrite Hpc, Hmem.
+  change (a64_decode_word
+    (a64_fetch32 (a64_load_bytes (a64_le32 (a64_word i))) 0%N) =
+    a64_decode_word (a64_word i)).
+  rewrite a64_fetch32_le32.
+  apply a64_decode_word_mask32.
+Qed.
+
+Lemma a64_fetch_instr_mem_program2_zero :
+  forall s i j rest,
+    a64_pc s = 0%N ->
+    a64_mem s = a64_load_bytes
+      (a64_encode i ++ a64_encode j ++ rest) ->
+    a64_fetch_instr s = a64_decode_word (a64_word i).
+Proof.
+  intros s i j rest Hpc Hmem.
+  unfold a64_fetch_instr. rewrite Hpc, Hmem.
+  change (a64_decode_word
+    (a64_fetch32
+      (a64_load_bytes
+        (a64_le32 (a64_word i) ++ a64_le32 (a64_word j) ++ rest))
+      0%N) =
+    a64_decode_word (a64_word i)).
+  rewrite a64_fetch32_append_left.
+  apply a64_decode_word_mask32.
+Qed.
+
+Lemma a64_fetch_instr_mem_program2_four :
+  forall s i j rest,
+    a64_pc s = 4%N ->
+    a64_mem s = a64_load_bytes
+      (a64_encode i ++ a64_encode j ++ rest) ->
+    a64_fetch_instr s = a64_decode_word (a64_word j).
+Proof.
+  intros s i j rest Hpc Hmem.
+  unfold a64_fetch_instr. rewrite Hpc, Hmem.
+  change (a64_decode_word
+    (a64_fetch32
+      (a64_load_bytes
+        (a64_le32 (a64_word i) ++ a64_le32 (a64_word j) ++ rest))
+      4%N) =
+    a64_decode_word (a64_word j)).
+  rewrite a64_fetch32_append_second.
+  apply a64_decode_word_mask32.
+Qed.
+
+Lemma a64_fetch_instr_mem_program3_eight :
+  forall s i j k rest,
+    a64_pc s = 8%N ->
+    a64_mem s = a64_load_bytes
+      (a64_encode i ++ a64_encode j ++ a64_encode k ++ rest) ->
+    a64_fetch_instr s = a64_decode_word (a64_word k).
+Proof.
+  intros s i j k rest Hpc Hmem.
+  unfold a64_fetch_instr. rewrite Hpc, Hmem.
+  change (a64_decode_word
+    (a64_fetch32
+      (a64_load_bytes
+        (a64_le32 (a64_word i) ++ a64_le32 (a64_word j) ++
+         a64_le32 (a64_word k) ++ rest))
+      8%N) =
+    a64_decode_word (a64_word k)).
+  rewrite a64_fetch32_append_third.
+  apply a64_decode_word_mask32.
+Qed.
+
 Lemma a64_fetch_instr_encoded :
   forall i,
     a64_fetch_instr
@@ -927,6 +1000,65 @@ Proof.
     (a64_encode a64_wfi ++ rest)).
   rewrite a64_step_program3_nop_second.
   rewrite a64_step_program3_wfi_third.
+  split; reflexivity.
+Qed.
+
+Lemma a64_step_program2_nop_state :
+  forall s j rest,
+    a64_pc s = 0%N ->
+    a64_mem s = a64_load_bytes
+      (a64_encode a64_nop ++ a64_encode j ++ rest) ->
+    a64_halted s = false ->
+    a64_step s = a64_set_pc s 4%N.
+Proof.
+  intros s j rest Hpc Hmem Hhalt.
+  assert (Hfetch : a64_fetch_instr s = Some a64_nop).
+  { rewrite (a64_fetch_instr_mem_program2_zero s a64_nop j rest Hpc Hmem).
+    apply a64_decode_encode_nop. }
+  rewrite (a64_step_of_fetch s a64_nop Hhalt Hfetch).
+  cbn [a64_is_control a64_exec].
+  rewrite a64_exec_nop.
+  rewrite Hpc. cbn. reflexivity.
+Qed.
+
+Lemma a64_step_program2_wfi_second_state :
+  forall s i rest,
+    a64_pc s = 4%N ->
+    a64_mem s = a64_load_bytes
+      (a64_encode i ++ a64_encode a64_wfi ++ rest) ->
+    a64_halted s = false ->
+    a64_step s = a64_set_halted s true.
+Proof.
+  intros s i rest Hpc Hmem Hhalt.
+  assert (Hfetch : a64_fetch_instr s = Some a64_wfi).
+  { rewrite (a64_fetch_instr_mem_program2_four s i a64_wfi rest Hpc Hmem).
+    apply a64_decode_encode_wfi. }
+  rewrite (a64_step_of_fetch s a64_wfi Hhalt Hfetch).
+  cbn [a64_is_control a64_exec].
+  reflexivity.
+Qed.
+
+Lemma a64_run2_program_nop_wfi_any_state :
+  forall s rest,
+    a64_pc s = 0%N ->
+    a64_mem s = a64_load_bytes
+      (a64_encode a64_nop ++ a64_encode a64_wfi ++ rest) ->
+    a64_halted s = false ->
+    a64_halted (a64_run 2%nat s) = true /\
+    a64_pc (a64_run 2%nat s) = 4%N.
+Proof.
+  intros s rest Hpc Hmem Hhalt.
+  change (a64_halted (a64_step (a64_step s)) = true /\
+          a64_pc (a64_step (a64_step s)) = 4%N).
+  rewrite (a64_step_program2_nop_state s a64_wfi rest Hpc Hmem Hhalt).
+  assert (Hmem' : a64_mem (a64_set_pc s 4%N) =
+    a64_load_bytes
+      (a64_encode a64_nop ++ a64_encode a64_wfi ++ rest)).
+  { exact Hmem. }
+  assert (Hhalt' : a64_halted (a64_set_pc s 4%N) = false).
+  { exact Hhalt. }
+  rewrite (a64_step_program2_wfi_second_state
+    (a64_set_pc s 4%N) a64_nop rest eq_refl Hmem' Hhalt').
   split; reflexivity.
 Qed.
 
@@ -2844,6 +2976,13 @@ Print Assumptions a64_fetch32_append_second.
 Print Assumptions a64_step_program2_nop.
 Print Assumptions a64_step_program2_wfi_second.
 Print Assumptions a64_run2_program_nop_wfi_smoke.
+Print Assumptions a64_fetch_instr_mem_pc0.
+Print Assumptions a64_fetch_instr_mem_program2_zero.
+Print Assumptions a64_fetch_instr_mem_program2_four.
+Print Assumptions a64_fetch_instr_mem_program3_eight.
+Print Assumptions a64_step_program2_nop_state.
+Print Assumptions a64_step_program2_wfi_second_state.
+Print Assumptions a64_run2_program_nop_wfi_any_state.
 Print Assumptions a64_fetch_instr_program2_zero.
 Print Assumptions a64_fetch_instr_program2_four.
 Print Assumptions a64_byte_le32_0.
