@@ -3427,6 +3427,13 @@ arbitrary trailing bytes, `3*k+2` steps halt at PC=12 with register 5
 equal to zero, preserving memory and UART output.  This includes the
 32-bit decrement arithmetic (`a64_sub_w_pred`), branch-target
 evaluation, and zero-test semantics.
+It also proves the symbolic accumulator loop
+`CBZ W5,+16; ADD W6,W6,#1; SUB W5,W5,#1; B -12; WFI`
+(`a64_run_sum_program`): from any nonhalting state at PC=0 with
+registers 5 and 6 holding `k` and `m`, with `m+k < 2^32`, `4*k+2`
+steps halt at PC=16 with register 5 zero, register 6 equal to `m+k`,
+and memory/UART output preserved.  This adds `a64_add_w_succ` for
+the 32-bit increment path alongside the decrement and branch lemmas.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

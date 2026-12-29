@@ -2195,6 +2195,331 @@ Proof.
     exact (IH s3 rest Hk' Hpc3 Hmem3 Hhalt3 Hreg3).
 Qed.
 
+(** ** Symbolic accumulator loop *)
+
+Lemma a64_add_w_succ :
+  forall m,
+    (S m < 2 ^ 32)%nat ->
+    a64_add_w (N.of_nat m) 1%N = N.of_nat (S m).
+Proof.
+  intros m Hm.
+  unfold a64_add_w.
+  rewrite a64_N_of_nat_add1.
+  replace (m + 1)%nat with (S m) by lia.
+  apply a64_land_nat_counter. exact Hm.
+Qed.
+
+Definition a64_sum_program : list A64Instr :=
+  [a64_cbz_w 5 4%N;
+   a64_add_w_imm 6 6 1%N;
+   a64_sub_w_imm 5 5 1%N;
+   a64_b 0x3FFFFFD%N;
+   a64_wfi].
+
+Definition a64_sum_mem (rest : list N) : N -> N :=
+  a64_program_mem a64_sum_program rest.
+
+Lemma a64_decode_sum_cbz :
+  a64_decode_word (a64_word (a64_cbz_w 5 4%N)) =
+  Some (a64_cbz_w 5 4%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_sum_add :
+  a64_decode_word (a64_word (a64_add_w_imm 6 6 1%N)) =
+  Some (a64_add_w_imm 6 6 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_sum_branch :
+  a64_decode_word (a64_word (a64_b 0x3FFFFFD%N)) =
+  Some (a64_b 0x3FFFFFD%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_rel_target19_sum :
+  a64_rel_target19 0%N 4%N = 16%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_rel_target_sum :
+  a64_rel_target 12%N 0x3FFFFFD%N = 0%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_step_sum_cbz_taken :
+  forall s rest,
+    a64_pc s = 0%N ->
+    a64_mem s = a64_sum_mem rest ->
+    a64_halted s = false ->
+    a64_reg s 5 = 0%N ->
+    a64_step s = a64_set_pc s 16%N.
+Proof.
+  intros s rest Hpc Hmem Hhalt Hreg.
+  assert (Hk0 : (0 < length a64_sum_program)%nat) by (simpl; lia).
+  assert (Hpc0 : a64_pc s = N.of_nat (4 * 0)%nat).
+  { rewrite Hpc. reflexivity. }
+  pose proof (a64_step_program_nth_control a64_sum_program rest
+    0%nat s (a64_cbz_w 5 4%N)
+    Hk0 eq_refl a64_decode_sum_cbz Hpc0 Hmem Hhalt eq_refl) as Hraw.
+  rewrite Hraw.
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hpc, Hreg.
+  assert (Hmask0 : N.land 0%N a64_mask32 = 0%N) by (vm_compute; reflexivity).
+  rewrite Hmask0.
+  assert (Heq0 : N.eqb 0%N 0%N = true) by (apply N.eqb_eq; reflexivity).
+  rewrite Heq0.
+  rewrite a64_rel_target19_sum.
+  reflexivity.
+Qed.
+
+Lemma a64_step_sum_cbz_not_taken :
+  forall s rest n,
+    (0 < n)%nat -> (n < 2 ^ 32)%nat ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_sum_mem rest ->
+    a64_halted s = false ->
+    a64_reg s 5 = N.of_nat n ->
+    a64_step s = a64_set_pc s 4%N.
+Proof.
+  intros s rest n Hpos Hlt Hpc Hmem Hhalt Hreg.
+  assert (Hk0 : (0 < length a64_sum_program)%nat) by (simpl; lia).
+  assert (Hpc0 : a64_pc s = N.of_nat (4 * 0)%nat).
+  { rewrite Hpc. reflexivity. }
+  pose proof (a64_step_program_nth_control a64_sum_program rest
+    0%nat s (a64_cbz_w 5 4%N)
+    Hk0 eq_refl a64_decode_sum_cbz Hpc0 Hmem Hhalt eq_refl) as Hraw.
+  rewrite Hraw.
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hpc, Hreg.
+  rewrite a64_land_nat_counter by exact Hlt.
+  rewrite a64_N_eqb_of_nat_pos by exact Hpos.
+  assert (Hadd : N.add 0%N 4%N = 4%N) by (vm_compute; reflexivity).
+  rewrite Hadd.
+  reflexivity.
+Qed.
+
+Lemma a64_step_sum_add :
+  forall s rest m,
+    (S m < 2 ^ 32)%nat ->
+    a64_pc s = 4%N ->
+    a64_mem s = a64_sum_mem rest ->
+    a64_halted s = false ->
+    a64_reg s 6 = N.of_nat m ->
+    a64_step s =
+      a64_set_pc (a64_set_reg s 6 (N.of_nat (S m))) 8%N.
+Proof.
+  intros s rest m Hm Hpc Hmem Hhalt Hreg.
+  assert (Hk1 : (1 < length a64_sum_program)%nat) by (simpl; lia).
+  assert (Hpc1 : a64_pc s = N.of_nat (4 * 1)%nat).
+  { rewrite Hpc. reflexivity. }
+  pose proof (a64_step_program_nth_noncontrol a64_sum_program rest
+    1%nat s (a64_add_w_imm 6 6 1%N)
+    Hk1 eq_refl a64_decode_sum_add Hpc1 Hmem Hhalt eq_refl) as Hraw.
+  rewrite Hraw.
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hreg.
+  assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
+  rewrite Hland1.
+  rewrite (a64_add_w_succ m Hm).
+  rewrite Hpc.
+  assert (Hadd : N.add 4%N 4%N = 8%N) by (vm_compute; reflexivity).
+  rewrite Hadd.
+  reflexivity.
+Qed.
+
+Lemma a64_step_sum_sub :
+  forall s rest n,
+    (0 < n)%nat -> (n < 2 ^ 32)%nat ->
+    a64_pc s = 8%N ->
+    a64_mem s = a64_sum_mem rest ->
+    a64_halted s = false ->
+    a64_reg s 5 = N.of_nat n ->
+    a64_step s =
+      a64_set_pc (a64_set_reg s 5 (N.of_nat (n - 1)%nat)) 12%N.
+Proof.
+  intros s rest n Hpos Hlt Hpc Hmem Hhalt Hreg.
+  assert (Hk2 : (2 < length a64_sum_program)%nat) by (simpl; lia).
+  assert (Hpc2 : a64_pc s = N.of_nat (4 * 2)%nat).
+  { rewrite Hpc. reflexivity. }
+  pose proof (a64_step_program_nth_noncontrol a64_sum_program rest
+    2%nat s (a64_sub_w_imm 5 5 1%N)
+    Hk2 eq_refl a64_decode_countdown_sub Hpc2 Hmem Hhalt eq_refl) as Hraw.
+  rewrite Hraw.
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hreg.
+  assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
+  rewrite Hland1.
+  rewrite a64_sub_w_pred by assumption.
+  rewrite Hpc.
+  assert (Hadd : N.add 8%N 4%N = 12%N) by (vm_compute; reflexivity).
+  rewrite Hadd.
+  reflexivity.
+Qed.
+
+Lemma a64_step_sum_branch :
+  forall s rest,
+    a64_pc s = 12%N ->
+    a64_mem s = a64_sum_mem rest ->
+    a64_halted s = false ->
+    a64_step s = a64_set_pc s 0%N.
+Proof.
+  intros s rest Hpc Hmem Hhalt.
+  assert (Hk3 : (3 < length a64_sum_program)%nat) by (simpl; lia).
+  assert (Hpc3 : a64_pc s = N.of_nat (4 * 3)%nat).
+  { rewrite Hpc. reflexivity. }
+  pose proof (a64_step_program_nth_control a64_sum_program rest
+    3%nat s (a64_b 0x3FFFFFD%N)
+    Hk3 eq_refl a64_decode_sum_branch Hpc3 Hmem Hhalt eq_refl) as Hraw.
+  rewrite Hraw.
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hpc.
+  rewrite a64_rel_target_sum.
+  reflexivity.
+Qed.
+
+Lemma a64_step_sum_wfi :
+  forall s rest,
+    a64_pc s = 16%N ->
+    a64_mem s = a64_sum_mem rest ->
+    a64_halted s = false ->
+    a64_step s = a64_set_halted s true.
+Proof.
+  intros s rest Hpc Hmem Hhalt.
+  assert (Hk4 : (4 < length a64_sum_program)%nat) by (simpl; lia).
+  assert (Hpc4 : a64_pc s = N.of_nat (4 * 4)%nat).
+  { rewrite Hpc. reflexivity. }
+  pose proof (a64_step_program_nth_control a64_sum_program rest
+    4%nat s a64_wfi
+    Hk4 eq_refl a64_decode_encode_wfi Hpc4 Hmem Hhalt eq_refl) as Hraw.
+  rewrite Hraw.
+  unfold a64_exec.
+  reflexivity.
+Qed.
+
+Lemma a64_run_sum_program :
+  forall k m s rest,
+    (m + k < 2 ^ 32)%nat ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_sum_mem rest ->
+    a64_halted s = false ->
+    a64_reg s 5 = N.of_nat k ->
+    a64_reg s 6 = N.of_nat m ->
+    a64_halted (a64_run (4 * k + 2)%nat s) = true /\
+    a64_pc (a64_run (4 * k + 2)%nat s) = 16%N /\
+    a64_reg (a64_run (4 * k + 2)%nat s) 5 = 0%N /\
+    a64_reg (a64_run (4 * k + 2)%nat s) 6 = N.of_nat (m + k) /\
+    a64_mem (a64_run (4 * k + 2)%nat s) = a64_mem s /\
+    a64_out (a64_run (4 * k + 2)%nat s) = a64_out s.
+Proof.
+  induction k as [|k' IH]; intros m s rest Hbound Hpc Hmem Hhalt Hreg5 Hreg6.
+  - change (a64_halted (a64_step (a64_step s)) = true /\
+            a64_pc (a64_step (a64_step s)) = 16%N /\
+            a64_reg (a64_step (a64_step s)) 5 = 0%N /\
+            a64_reg (a64_step (a64_step s)) 6 = N.of_nat (m + 0)%nat /\
+            a64_mem (a64_step (a64_step s)) = a64_mem s /\
+            a64_out (a64_step (a64_step s)) = a64_out s).
+    assert (Hreg50 : a64_reg s 5 = 0%N).
+    { rewrite Hreg5. reflexivity. }
+    set (s1 := a64_set_pc s 16%N).
+    assert (Hstep1 : a64_step s = s1).
+    { unfold s1. apply (a64_step_sum_cbz_taken s rest); assumption. }
+    assert (Hpc1 : a64_pc s1 = 16%N) by reflexivity.
+    assert (Hmem1 : a64_mem s1 = a64_sum_mem rest).
+    { unfold s1. exact Hmem. }
+    assert (Hhalt1 : a64_halted s1 = false).
+    { unfold s1. exact Hhalt. }
+    assert (Hstep2 : a64_step s1 = a64_set_halted s1 true).
+    { apply (a64_step_sum_wfi s1 rest); assumption. }
+    rewrite Hstep1, Hstep2.
+    split.
+    + reflexivity.
+    + split.
+      * reflexivity.
+      * split.
+        -- change (a64_reg s 5 = 0%N). exact Hreg50.
+        -- split.
+           ++ change (a64_reg s 6 = N.of_nat (m + 0)%nat).
+              replace (m + 0)%nat with m by lia.
+              exact Hreg6.
+           ++ split; reflexivity.
+  - assert (Hpos : (0 < S k')%nat) by lia.
+    assert (Hlt : (S k' < 2 ^ 32)%nat) by lia.
+    set (s1 := a64_set_pc s 4%N).
+    set (s2 := a64_set_pc (a64_set_reg s1 6 (N.of_nat (S m))) 8%N).
+    set (s3 := a64_set_pc (a64_set_reg s2 5 (N.of_nat k')) 12%N).
+    set (s4 := a64_set_pc s3 0%N).
+    assert (Hstep1 : a64_step s = s1).
+    { unfold s1. apply (a64_step_sum_cbz_not_taken s rest (S k'));
+        try assumption; try lia. }
+    assert (Hreg51 : a64_reg s1 5 = N.of_nat (S k')).
+    { unfold s1. exact Hreg5. }
+    assert (Hreg61 : a64_reg s1 6 = N.of_nat m).
+    { unfold s1. exact Hreg6. }
+    assert (Hmem1 : a64_mem s1 = a64_sum_mem rest).
+    { unfold s1. exact Hmem. }
+    assert (Hhalt1 : a64_halted s1 = false).
+    { unfold s1. exact Hhalt. }
+    assert (Hpc1 : a64_pc s1 = 4%N) by reflexivity.
+    assert (HmS : (S m < 2 ^ 32)%nat) by lia.
+    assert (Hstep2 : a64_step s1 = s2).
+    { unfold s2. apply (a64_step_sum_add s1 rest m HmS);
+        assumption. }
+    assert (Hreg62 : a64_reg s2 6 = N.of_nat (S m)).
+    { unfold s2. apply a64_set_reg_same. }
+    assert (Hreg52 : a64_reg s2 5 = N.of_nat (S k')).
+    { unfold s2. change (a64_reg (a64_set_reg s1 6 (N.of_nat (S m))) 5 =
+        N.of_nat (S k')).
+      rewrite (a64_set_reg_other s1 6 (N.of_nat (S m)) 5) by discriminate.
+      exact Hreg51. }
+    assert (Hmem2 : a64_mem s2 = a64_sum_mem rest).
+    { unfold s2. exact Hmem1. }
+    assert (Hhalt2 : a64_halted s2 = false).
+    { unfold s2. exact Hhalt1. }
+    assert (Hpc2 : a64_pc s2 = 8%N) by reflexivity.
+    assert (Hstep3r : a64_step s2 =
+      a64_set_pc (a64_set_reg s2 5 (N.of_nat (S k' - 1)%nat)) 12%N).
+    { apply (a64_step_sum_sub s2 rest (S k')); try assumption; try lia. }
+    assert (Hsubk : (S k' - 1)%nat = k') by lia.
+    rewrite Hsubk in Hstep3r.
+    assert (Hstep3 : a64_step s2 = s3).
+    { unfold s3. exact Hstep3r. }
+    assert (Hreg53 : a64_reg s3 5 = N.of_nat k').
+    { unfold s3. change (a64_reg (a64_set_reg s2 5 (N.of_nat k')) 5 =
+        N.of_nat k').
+      apply a64_set_reg_same. }
+    assert (Hreg63 : a64_reg s3 6 = N.of_nat (S m)).
+    { unfold s3. change (a64_reg (a64_set_reg s2 5 (N.of_nat k')) 6 =
+        N.of_nat (S m)).
+      rewrite (a64_set_reg_other s2 5 (N.of_nat k') 6) by discriminate.
+      exact Hreg62. }
+    assert (Hmem3 : a64_mem s3 = a64_sum_mem rest).
+    { unfold s3. exact Hmem2. }
+    assert (Hhalt3 : a64_halted s3 = false).
+    { unfold s3. exact Hhalt2. }
+    assert (Hpc3 : a64_pc s3 = 12%N) by reflexivity.
+    assert (Hstep4 : a64_step s3 = s4).
+    { unfold s4. apply (a64_step_sum_branch s3 rest); assumption. }
+    assert (Hrun4 : a64_run 4%nat s = s4).
+    { change (a64_step (a64_step (a64_step (a64_step s))) = s4).
+      rewrite Hstep1, Hstep2, Hstep3, Hstep4. reflexivity. }
+    assert (Hreg54 : a64_reg s4 5 = N.of_nat k').
+    { unfold s4. exact Hreg53. }
+    assert (Hreg64 : a64_reg s4 6 = N.of_nat (S m)).
+    { unfold s4. exact Hreg63. }
+    assert (Hmem4 : a64_mem s4 = a64_sum_mem rest).
+    { unfold s4. exact Hmem3. }
+    assert (Hhalt4 : a64_halted s4 = false).
+    { unfold s4. exact Hhalt3. }
+    assert (Hpc4 : a64_pc s4 = 0%N) by reflexivity.
+    assert (Hbound' : ((S m) + k' < 2 ^ 32)%nat) by lia.
+    replace (4 * S k' + 2)%nat with (4 + (4 * k' + 2))%nat by lia.
+    rewrite a64_run_add.
+    rewrite Hrun4.
+    replace (m + S k')%nat with ((S m) + k')%nat by lia.
+    exact (IH (S m) s4 rest Hbound' Hpc4 Hmem4 Hhalt4 Hreg54 Hreg64).
+Qed.
+
 Definition a64_bcond_taken_state : A64State :=
   a64_set_flags
     (a64_state_with_reg_pc
@@ -4263,3 +4588,16 @@ Print Assumptions a64_step_countdown_sub.
 Print Assumptions a64_step_countdown_branch.
 Print Assumptions a64_step_countdown_wfi.
 Print Assumptions a64_run_countdown_program.
+Print Assumptions a64_add_w_succ.
+Print Assumptions a64_decode_sum_cbz.
+Print Assumptions a64_decode_sum_add.
+Print Assumptions a64_decode_sum_branch.
+Print Assumptions a64_rel_target19_sum.
+Print Assumptions a64_rel_target_sum.
+Print Assumptions a64_step_sum_cbz_taken.
+Print Assumptions a64_step_sum_cbz_not_taken.
+Print Assumptions a64_step_sum_add.
+Print Assumptions a64_step_sum_sub.
+Print Assumptions a64_step_sum_branch.
+Print Assumptions a64_step_sum_wfi.
+Print Assumptions a64_run_sum_program.
