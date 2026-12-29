@@ -3642,6 +3642,575 @@ Proof.
               ** exact Hokr.
 Qed.
 
+(** ** Symbolic memory-blob UART output loop *)
+
+Lemma a64_N_to_nat_two64 :
+  N.to_nat (2 ^ 64)%N = Nat.pow 2 64.
+Proof.
+  rewrite N2Nat.inj_pow.
+  change (Nat.pow 2 64 = Nat.pow 2 64).
+  reflexivity.
+Qed.
+
+Lemma a64_N_of_nat_lt_two64 :
+  forall n,
+    (n < 2 ^ 64)%nat -> (N.of_nat n < 2 ^ 64)%N.
+Proof.
+  intros n Hn.
+  unfold N.lt.
+  rewrite N2Nat.inj_compare.
+  rewrite Nat2N.id.
+  rewrite a64_N_to_nat_two64.
+  apply PeanoNat.Nat.compare_lt_iff. exact Hn.
+Qed.
+
+Lemma a64_mask64_ones64 :
+  0xFFFFFFFFFFFFFFFF%N = N.ones 64.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_N_land_mask64_small :
+  forall x,
+    (x < 2 ^ 64)%N -> N.land x a64_mask64 = x.
+Proof.
+  intros x Hx.
+  unfold a64_mask64.
+  rewrite a64_mask64_ones64.
+  rewrite N.land_ones.
+  apply N.mod_small. exact Hx.
+Qed.
+
+Lemma a64_add_signed9_one :
+  forall n,
+    (n + 1 < 2 ^ 64)%nat ->
+    a64_add_signed9 (N.of_nat n) 1%N =
+    N.of_nat (n + 1)%nat.
+Proof.
+  intros n Hn.
+  unfold a64_add_signed9.
+  assert (Hlt : N.ltb 1%N 0x100%N = true) by (vm_compute; reflexivity).
+  rewrite Hlt.
+  rewrite a64_N_of_nat_add1.
+  apply a64_N_land_mask64_small.
+  apply a64_N_of_nat_lt_two64. exact Hn.
+Qed.
+
+Lemma a64_load_bytes_append_nth :
+  forall l1 l2 i,
+    a64_load_bytes (l1 ++ l2) (N.of_nat (length l1 + i)) =
+    nth i l2 0%N.
+Proof.
+  intros l1 l2 i.
+  unfold a64_load_bytes.
+  rewrite Nat2N.id.
+  rewrite (flat_nth_app_ge l1 l2 (length l1 + i)).
+  - replace (length l1 + i - length l1)%nat with i by lia.
+    reflexivity.
+  - lia.
+Qed.
+
+Fixpoint a64_blob_output (data : list N) (off k : nat) : list N :=
+  match k with
+  | 0%nat => []
+  | S k' => nth off data 0%N :: a64_blob_output data (off + 1) k'
+  end.
+
+Definition a64_blob_program : list A64Instr :=
+  [a64_cbz_w 5 5%N;
+   a64_ldrb_w_post 6 2 1%N;
+   a64_str_w 6 1 0%N;
+   a64_sub_w_imm 5 5 1%N;
+   a64_b 0x3FFFFFC%N;
+   a64_wfi].
+
+Definition a64_blob_mem (data : list N) : N -> N :=
+  a64_load_bytes (a64_program_bytes a64_blob_program ++ data).
+
+Lemma a64_blob_program_length :
+  length (a64_program_bytes a64_blob_program) = 24%nat.
+Proof.
+  rewrite a64_program_bytes_length.
+  simpl. reflexivity.
+Qed.
+
+Lemma a64_blob_mem_nth :
+  forall data off,
+    a64_blob_mem data (N.of_nat (24 + off)%nat) =
+    nth off data 0%N.
+Proof.
+  intros data off.
+  unfold a64_blob_mem.
+  replace (24 + off)%nat with
+    (length (a64_program_bytes a64_blob_program) + off)%nat.
+  2: { rewrite a64_blob_program_length. reflexivity. }
+  apply a64_load_bytes_append_nth.
+Qed.
+
+Lemma a64_decode_blob_ldrb :
+  a64_decode_word (a64_word (a64_ldrb_w_post 6 2 1%N)) =
+  Some (a64_ldrb_w_post 6 2 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_step_blob_cbz_taken :
+  forall s data,
+    a64_pc s = 0%N ->
+    a64_uart_overwrite_ok (a64_mem s) (a64_blob_mem data) ->
+    a64_halted s = false ->
+    a64_reg s 5 = 0%N ->
+    a64_step s = a64_set_pc s 20%N.
+Proof.
+  intros s data Hpc Hok Hhalt Hreg.
+  assert (Hlen : (length a64_blob_program <= 7)%nat) by (simpl; lia).
+  assert (Hk0 : (0 < length a64_blob_program)%nat) by (simpl; lia).
+  assert (Hpc0 : a64_pc s = N.of_nat (4 * 0)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hfetch : a64_fetch_instr s = Some (a64_cbz_w 5 5%N)).
+  { rewrite (a64_fetch_instr_program_uart_nth s a64_blob_program data
+      0%nat (a64_cbz_w 5 5%N) Hlen Hk0 eq_refl Hpc0 Hok).
+    apply a64_decode_count_cbz. }
+  rewrite (a64_step_of_fetch s (a64_cbz_w 5 5%N) Hhalt Hfetch).
+  cbn [a64_is_control].
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hpc, Hreg.
+  assert (Hmask0 : N.land 0%N a64_mask32 = 0%N) by (vm_compute; reflexivity).
+  rewrite Hmask0.
+  assert (Heq0 : N.eqb 0%N 0%N = true) by (apply N.eqb_eq; reflexivity).
+  rewrite Heq0.
+  rewrite a64_rel_target19_count.
+  reflexivity.
+Qed.
+
+Lemma a64_step_blob_cbz_not_taken :
+  forall s data n,
+    (0 < n)%nat -> (n < 2 ^ 32)%nat ->
+    a64_pc s = 0%N ->
+    a64_uart_overwrite_ok (a64_mem s) (a64_blob_mem data) ->
+    a64_halted s = false ->
+    a64_reg s 5 = N.of_nat n ->
+    a64_step s = a64_set_pc s 4%N.
+Proof.
+  intros s data n Hpos Hlt Hpc Hok Hhalt Hreg.
+  assert (Hlen : (length a64_blob_program <= 7)%nat) by (simpl; lia).
+  assert (Hk0 : (0 < length a64_blob_program)%nat) by (simpl; lia).
+  assert (Hpc0 : a64_pc s = N.of_nat (4 * 0)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hfetch : a64_fetch_instr s = Some (a64_cbz_w 5 5%N)).
+  { rewrite (a64_fetch_instr_program_uart_nth s a64_blob_program data
+      0%nat (a64_cbz_w 5 5%N) Hlen Hk0 eq_refl Hpc0 Hok).
+    apply a64_decode_count_cbz. }
+  rewrite (a64_step_of_fetch s (a64_cbz_w 5 5%N) Hhalt Hfetch).
+  cbn [a64_is_control].
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hpc, Hreg.
+  rewrite a64_land_nat_counter by exact Hlt.
+  rewrite a64_N_eqb_of_nat_pos by exact Hpos.
+  assert (Hadd : N.add 0%N 4%N = 4%N) by (vm_compute; reflexivity).
+  rewrite Hadd.
+  reflexivity.
+Qed.
+
+Lemma a64_step_blob_ldrb :
+  forall s data off b,
+    (b < 256)%N ->
+    (24 + off + 1 < 2 ^ 64)%nat ->
+    a64_pc s = 4%N ->
+    a64_uart_overwrite_ok (a64_mem s) (a64_blob_mem data) ->
+    a64_halted s = false ->
+    a64_reg s 2 = N.of_nat (24 + off)%nat ->
+    a64_mem s (N.of_nat (24 + off)%nat) = b ->
+    a64_step s =
+      a64_set_pc
+        (a64_set_reg
+          (a64_set_reg s 6 b)
+          2 (N.of_nat (24 + off + 1)%nat))
+        8%N.
+Proof.
+  intros s data off b Hb Hinc Hpc Hok Hhalt Hreg2 Hmemlookup.
+  assert (Hlen : (length a64_blob_program <= 7)%nat) by (simpl; lia).
+  assert (Hk1 : (1 < length a64_blob_program)%nat) by (simpl; lia).
+  assert (Hpc1 : a64_pc s = N.of_nat (4 * 1)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hfetch : a64_fetch_instr s =
+    Some (a64_ldrb_w_post 6 2 1%N)).
+  { rewrite (a64_fetch_instr_program_uart_nth s a64_blob_program data
+      1%nat (a64_ldrb_w_post 6 2 1%N) Hlen Hk1 eq_refl Hpc1 Hok).
+    apply a64_decode_blob_ldrb. }
+  rewrite (a64_step_of_fetch s (a64_ldrb_w_post 6 2 1%N) Hhalt Hfetch).
+  cbn [a64_is_control].
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hreg2.
+  rewrite Hmemlookup.
+  rewrite a64_land_small_byte_ff by exact Hb.
+  rewrite (a64_add_signed9_one (24 + off)%nat Hinc).
+  rewrite Hpc.
+  assert (Hadd : N.add 4%N 4%N = 8%N) by (vm_compute; reflexivity).
+  rewrite Hadd.
+  reflexivity.
+Qed.
+
+Lemma a64_step_blob_str :
+  forall s data b,
+    (b < 256)%N ->
+    a64_pc s = 8%N ->
+    a64_uart_overwrite_ok (a64_mem s) (a64_blob_mem data) ->
+    a64_halted s = false ->
+    a64_reg s 1 = 0x09000000%N ->
+    a64_reg s 6 = b ->
+    a64_step s =
+      a64_set_pc
+        (a64_append_out (a64_set_mem s 0x09000000%N b) b) 12%N.
+Proof.
+  intros s data b Hb Hpc Hok Hhalt Hreg1 Hreg6.
+  assert (Hlen : (length a64_blob_program <= 7)%nat) by (simpl; lia).
+  assert (Hk2 : (2 < length a64_blob_program)%nat) by (simpl; lia).
+  assert (Hpc2 : a64_pc s = N.of_nat (4 * 2)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hfetch : a64_fetch_instr s = Some (a64_str_w 6 1 0%N)).
+  { rewrite (a64_fetch_instr_program_uart_nth s a64_blob_program data
+      2%nat (a64_str_w 6 1 0%N) Hlen Hk2 eq_refl Hpc2 Hok).
+    apply a64_decode_output_str. }
+  rewrite (a64_step_of_fetch s (a64_str_w 6 1 0%N) Hhalt Hfetch).
+  cbn [a64_is_control].
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hreg1.
+  rewrite a64_offset_addr_uart_zero.
+  rewrite Hreg6.
+  rewrite a64_land_small_byte by exact Hb.
+  rewrite a64_land_small_byte_ff by exact Hb.
+  assert (Huart : N.eqb 0x09000000%N 0x09000000%N = true).
+  { apply N.eqb_eq. reflexivity. }
+  rewrite Huart.
+  rewrite Hpc.
+  assert (Hadd : N.add 8%N 4%N = 12%N) by (vm_compute; reflexivity).
+  rewrite Hadd.
+  reflexivity.
+Qed.
+
+Lemma a64_step_blob_sub :
+  forall s data n,
+    (0 < n)%nat -> (n < 2 ^ 32)%nat ->
+    a64_pc s = 12%N ->
+    a64_uart_overwrite_ok (a64_mem s) (a64_blob_mem data) ->
+    a64_halted s = false ->
+    a64_reg s 5 = N.of_nat n ->
+    a64_step s =
+      a64_set_pc (a64_set_reg s 5 (N.of_nat (n - 1)%nat)) 16%N.
+Proof.
+  intros s data n Hpos Hlt Hpc Hok Hhalt Hreg.
+  assert (Hlen : (length a64_blob_program <= 7)%nat) by (simpl; lia).
+  assert (Hk3 : (3 < length a64_blob_program)%nat) by (simpl; lia).
+  assert (Hpc3 : a64_pc s = N.of_nat (4 * 3)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hfetch : a64_fetch_instr s = Some (a64_sub_w_imm 5 5 1%N)).
+  { rewrite (a64_fetch_instr_program_uart_nth s a64_blob_program data
+      3%nat (a64_sub_w_imm 5 5 1%N) Hlen Hk3 eq_refl Hpc3 Hok).
+    apply a64_decode_countdown_sub. }
+  rewrite (a64_step_of_fetch s (a64_sub_w_imm 5 5 1%N) Hhalt Hfetch).
+  cbn [a64_is_control].
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hreg.
+  assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
+  rewrite Hland1.
+  rewrite a64_sub_w_pred by assumption.
+  rewrite Hpc.
+  assert (Hadd : N.add 12%N 4%N = 16%N) by (vm_compute; reflexivity).
+  rewrite Hadd.
+  reflexivity.
+Qed.
+
+Lemma a64_step_blob_branch :
+  forall s data,
+    a64_pc s = 16%N ->
+    a64_uart_overwrite_ok (a64_mem s) (a64_blob_mem data) ->
+    a64_halted s = false ->
+    a64_step s = a64_set_pc s 0%N.
+Proof.
+  intros s data Hpc Hok Hhalt.
+  assert (Hlen : (length a64_blob_program <= 7)%nat) by (simpl; lia).
+  assert (Hk4 : (4 < length a64_blob_program)%nat) by (simpl; lia).
+  assert (Hpc4 : a64_pc s = N.of_nat (4 * 4)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hfetch : a64_fetch_instr s = Some (a64_b 0x3FFFFFC%N)).
+  { rewrite (a64_fetch_instr_program_uart_nth s a64_blob_program data
+      4%nat (a64_b 0x3FFFFFC%N) Hlen Hk4 eq_refl Hpc4 Hok).
+    apply a64_decode_count_branch. }
+  rewrite (a64_step_of_fetch s (a64_b 0x3FFFFFC%N) Hhalt Hfetch).
+  cbn [a64_is_control].
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hpc.
+  rewrite a64_rel_target_count.
+  reflexivity.
+Qed.
+
+Lemma a64_step_blob_wfi :
+  forall s data,
+    a64_pc s = 20%N ->
+    a64_uart_overwrite_ok (a64_mem s) (a64_blob_mem data) ->
+    a64_halted s = false ->
+    a64_step s = a64_set_halted s true.
+Proof.
+  intros s data Hpc Hok Hhalt.
+  assert (Hlen : (length a64_blob_program <= 7)%nat) by (simpl; lia).
+  assert (Hk5 : (5 < length a64_blob_program)%nat) by (simpl; lia).
+  assert (Hpc5 : a64_pc s = N.of_nat (4 * 5)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hfetch : a64_fetch_instr s = Some a64_wfi).
+  { rewrite (a64_fetch_instr_program_uart_nth s a64_blob_program data
+      5%nat a64_wfi Hlen Hk5 eq_refl Hpc5 Hok).
+    apply a64_decode_encode_wfi. }
+  rewrite (a64_step_of_fetch s a64_wfi Hhalt Hfetch).
+  cbn [a64_is_control].
+  unfold a64_exec.
+  reflexivity.
+Qed.
+
+Lemma a64_run_blob_program :
+  forall k off data s,
+    (k < 2 ^ 32)%nat ->
+    (24 + off + k < 2 ^ 64)%nat ->
+    (forall j, (j < off + k)%nat ->
+      N.of_nat (24 + j) <> 0x09000000%N) ->
+    (forall i, (nth i data 0%N < 256)%N) ->
+    a64_uart_overwrite_ok (a64_mem s) (a64_blob_mem data) ->
+    a64_pc s = 0%N ->
+    a64_halted s = false ->
+    a64_reg s 5 = N.of_nat k ->
+    a64_reg s 2 = N.of_nat (24 + off)%nat ->
+    a64_reg s 1 = 0x09000000%N ->
+    a64_halted (a64_run (5 * k + 2)%nat s) = true /\
+    a64_pc (a64_run (5 * k + 2)%nat s) = 20%N /\
+    a64_reg (a64_run (5 * k + 2)%nat s) 5 = 0%N /\
+    a64_reg (a64_run (5 * k + 2)%nat s) 2 =
+      N.of_nat (24 + off + k)%nat /\
+    a64_out (a64_run (5 * k + 2)%nat s) =
+      a64_out s ++ a64_blob_output data off k /\
+    a64_uart_overwrite_ok
+      (a64_mem (a64_run (5 * k + 2)%nat s)) (a64_blob_mem data).
+Proof.
+  induction k as [|k' IH];
+    intros off data s Hk32 Hbound Hdisj Hbytes Hok Hpc Hhalt
+      Hreg5 Hreg2 Hreg1.
+  - change (a64_halted (a64_step (a64_step s)) = true /\
+            a64_pc (a64_step (a64_step s)) = 20%N /\
+            a64_reg (a64_step (a64_step s)) 5 = 0%N /\
+            a64_reg (a64_step (a64_step s)) 2 =
+              N.of_nat (24 + off + 0)%nat /\
+            a64_out (a64_step (a64_step s)) =
+              a64_out s ++ a64_blob_output data off 0 /\
+            a64_uart_overwrite_ok
+              (a64_mem (a64_step (a64_step s))) (a64_blob_mem data)).
+    assert (Hreg50 : a64_reg s 5 = 0%N).
+    { rewrite Hreg5. reflexivity. }
+    set (s1 := a64_set_pc s 20%N).
+    assert (Hstep1 : a64_step s = s1).
+    { unfold s1. apply (a64_step_blob_cbz_taken s data); assumption. }
+    assert (Hpc1 : a64_pc s1 = 20%N) by reflexivity.
+    assert (Hok1 : a64_uart_overwrite_ok (a64_mem s1) (a64_blob_mem data)).
+    { unfold s1. exact Hok. }
+    assert (Hhalt1 : a64_halted s1 = false).
+    { unfold s1. exact Hhalt. }
+    assert (Hstep2 : a64_step s1 = a64_set_halted s1 true).
+    { apply (a64_step_blob_wfi s1 data); assumption. }
+    rewrite Hstep1, Hstep2.
+    split.
+    + reflexivity.
+    + split.
+      * reflexivity.
+      * split.
+        -- change (a64_reg s 5 = 0%N). exact Hreg50.
+        -- split.
+           ++ change (a64_reg s 2 = N.of_nat (24 + off + 0)%nat).
+              replace (24 + off + 0)%nat with (24 + off)%nat by lia.
+              exact Hreg2.
+           ++ split.
+              ** change (a64_out s = a64_out s ++ a64_blob_output data off 0).
+                 change (a64_out s = a64_out s ++ (@nil N)).
+                 rewrite app_nil_r. reflexivity.
+              ** change (a64_uart_overwrite_ok (a64_mem s) (a64_blob_mem data)).
+                 exact Hok.
+  - pose proof a64_two32_gt_256 as H256.
+    assert (Hpos : (0 < S k')%nat) by lia.
+    assert (Hlt : (S k' < 2 ^ 32)%nat) by lia.
+    assert (Hinc : (24 + off + 1 < 2 ^ 64)%nat) by lia.
+    assert (Haddr : N.of_nat (24 + off) <> 0x09000000%N).
+    { apply (Hdisj off). lia. }
+    assert (Hb : (nth off data 0%N < 256)%N) by apply Hbytes.
+    set (nthb := nth off data 0%N).
+    set (s1 := a64_set_pc s 4%N).
+    set (s2 := a64_set_pc
+      (a64_set_reg
+        (a64_set_reg s1 6 nthb)
+        2 (N.of_nat (24 + off + 1)%nat))
+      8%N).
+    set (s3 := a64_set_pc
+      (a64_append_out (a64_set_mem s2 0x09000000%N nthb) nthb) 12%N).
+    set (s4 := a64_set_pc
+      (a64_set_reg s3 5 (N.of_nat k')) 16%N).
+    set (s5 := a64_set_pc s4 0%N).
+    assert (Hstep1 : a64_step s = s1).
+    { unfold s1. apply (a64_step_blob_cbz_not_taken s data (S k'));
+        try assumption; try lia. }
+    assert (Hreg51 : a64_reg s1 5 = N.of_nat (S k')).
+    { unfold s1. exact Hreg5. }
+    assert (Hreg21 : a64_reg s1 2 = N.of_nat (24 + off)%nat).
+    { unfold s1. exact Hreg2. }
+    assert (Hreg11 : a64_reg s1 1 = 0x09000000%N).
+    { unfold s1. exact Hreg1. }
+    assert (Hok1 : a64_uart_overwrite_ok (a64_mem s1) (a64_blob_mem data)).
+    { unfold s1. exact Hok. }
+    assert (Hhalt1 : a64_halted s1 = false).
+    { unfold s1. exact Hhalt. }
+    assert (Hpc1 : a64_pc s1 = 4%N) by reflexivity.
+    assert (Hlookup1 :
+      a64_mem s1 (N.of_nat (24 + off)%nat) = nthb).
+    { unfold nthb. rewrite (Hok1 (N.of_nat (24 + off)%nat) Haddr).
+      apply a64_blob_mem_nth. }
+    assert (Hstep2 : a64_step s1 = s2).
+    { unfold s2. apply (a64_step_blob_ldrb s1 data off nthb Hb Hinc);
+        try assumption; try reflexivity. }
+    assert (Hok2 : a64_uart_overwrite_ok (a64_mem s2) (a64_blob_mem data)).
+    { unfold s2. exact Hok1. }
+    assert (Hreg52 : a64_reg s2 5 = N.of_nat (S k')).
+    { unfold s2. change (a64_reg
+        (a64_set_reg (a64_set_reg s1 6 nthb)
+          2 (N.of_nat (24 + off + 1)%nat)) 5 = N.of_nat (S k')).
+      rewrite (a64_set_reg_other _ 2 _ 5) by discriminate.
+      rewrite (a64_set_reg_other s1 6 nthb 5) by discriminate.
+      exact Hreg51. }
+    assert (Hreg22 : a64_reg s2 2 = N.of_nat (24 + off + 1)%nat).
+    { unfold s2. change (a64_reg
+        (a64_set_reg (a64_set_reg s1 6 nthb)
+          2 (N.of_nat (24 + off + 1)%nat)) 2 =
+        N.of_nat (24 + off + 1)%nat).
+      apply a64_set_reg_same. }
+    assert (Hreg12 : a64_reg s2 1 = 0x09000000%N).
+    { unfold s2. change (a64_reg
+        (a64_set_reg (a64_set_reg s1 6 nthb)
+          2 (N.of_nat (24 + off + 1)%nat)) 1 = 0x09000000%N).
+      rewrite (a64_set_reg_other _ 2 _ 1) by discriminate.
+      rewrite (a64_set_reg_other s1 6 nthb 1) by discriminate.
+      exact Hreg11. }
+    assert (Hreg62 : a64_reg s2 6 = nthb).
+    { unfold s2. change (a64_reg
+        (a64_set_reg (a64_set_reg s1 6 nthb)
+          2 (N.of_nat (24 + off + 1)%nat)) 6 = nthb).
+      rewrite (a64_set_reg_other _ 2 _ 6) by discriminate.
+      apply a64_set_reg_same. }
+    assert (Hhalt2 : a64_halted s2 = false).
+    { unfold s2. exact Hhalt1. }
+    assert (Hpc2 : a64_pc s2 = 8%N) by reflexivity.
+    assert (Hout2 : a64_out s2 = a64_out s).
+    { unfold s2, s1. reflexivity. }
+    assert (Hstep3 : a64_step s2 = s3).
+    { unfold s3. apply (a64_step_blob_str s2 data nthb Hb);
+        try assumption; try reflexivity. }
+    assert (Hok3 : a64_uart_overwrite_ok (a64_mem s3) (a64_blob_mem data)).
+    { unfold s3.
+      change (a64_uart_overwrite_ok
+        (a64_mem (a64_set_mem s2 0x09000000%N nthb))
+        (a64_blob_mem data)).
+      apply a64_uart_overwrite_ok_set_mem. exact Hok2. }
+    assert (Hreg53 : a64_reg s3 5 = N.of_nat (S k')).
+    { unfold s3. exact Hreg52. }
+    assert (Hreg23 : a64_reg s3 2 = N.of_nat (24 + off + 1)%nat).
+    { unfold s3. exact Hreg22. }
+    assert (Hreg13 : a64_reg s3 1 = 0x09000000%N).
+    { unfold s3. exact Hreg12. }
+    assert (Hhalt3 : a64_halted s3 = false).
+    { unfold s3. exact Hhalt2. }
+    assert (Hpc3 : a64_pc s3 = 12%N) by reflexivity.
+    assert (Hout3 : a64_out s3 = a64_out s ++ [nthb]).
+    { unfold s3.
+      cbn [a64_out a64_set_pc a64_set_mem a64_append_out].
+      rewrite Hout2. reflexivity. }
+    assert (Hstep4r : a64_step s3 =
+      a64_set_pc (a64_set_reg s3 5 (N.of_nat (S k' - 1)%nat)) 16%N).
+    { apply (a64_step_blob_sub s3 data (S k')); try assumption; try lia. }
+    assert (Hsubk : (S k' - 1)%nat = k') by lia.
+    rewrite Hsubk in Hstep4r.
+    assert (Hstep4 : a64_step s3 = s4).
+    { unfold s4. exact Hstep4r. }
+    assert (Hok4 : a64_uart_overwrite_ok (a64_mem s4) (a64_blob_mem data)).
+    { unfold s4. exact Hok3. }
+    assert (Hreg54 : a64_reg s4 5 = N.of_nat k').
+    { unfold s4. change (a64_reg (a64_set_reg s3 5 (N.of_nat k')) 5 =
+        N.of_nat k').
+      apply a64_set_reg_same. }
+    assert (Hreg24 : a64_reg s4 2 = N.of_nat (24 + off + 1)%nat).
+    { unfold s4. change (a64_reg (a64_set_reg s3 5 (N.of_nat k')) 2 =
+        N.of_nat (24 + off + 1)%nat).
+      rewrite (a64_set_reg_other s3 5 (N.of_nat k') 2) by discriminate.
+      exact Hreg23. }
+    assert (Hreg14 : a64_reg s4 1 = 0x09000000%N).
+    { unfold s4. change (a64_reg (a64_set_reg s3 5 (N.of_nat k')) 1 =
+        0x09000000%N).
+      rewrite (a64_set_reg_other s3 5 (N.of_nat k') 1) by discriminate.
+      exact Hreg13. }
+    assert (Hhalt4 : a64_halted s4 = false).
+    { unfold s4. exact Hhalt3. }
+    assert (Hpc4 : a64_pc s4 = 16%N) by reflexivity.
+    assert (Hout4 : a64_out s4 = a64_out s ++ [nthb]).
+    { unfold s4. exact Hout3. }
+    assert (Hstep5 : a64_step s4 = s5).
+    { unfold s5. apply (a64_step_blob_branch s4 data); assumption. }
+    assert (Hrun5 : a64_run 5%nat s = s5).
+    { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
+      rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5. reflexivity. }
+    assert (Hok5 : a64_uart_overwrite_ok (a64_mem s5) (a64_blob_mem data)).
+    { unfold s5. exact Hok4. }
+    assert (Hreg55 : a64_reg s5 5 = N.of_nat k').
+    { unfold s5. exact Hreg54. }
+    assert (Hreg25 : a64_reg s5 2 = N.of_nat (24 + off + 1)%nat).
+    { unfold s5. exact Hreg24. }
+    assert (Hreg25' : a64_reg s5 2 = N.of_nat (24 + (off + 1))%nat).
+    { rewrite Hreg25.
+      replace (24 + (off + 1))%nat with (24 + off + 1)%nat by lia.
+      reflexivity. }
+    assert (Hreg15 : a64_reg s5 1 = 0x09000000%N).
+    { unfold s5. exact Hreg14. }
+    assert (Hhalt5 : a64_halted s5 = false).
+    { unfold s5. exact Hhalt4. }
+    assert (Hpc5 : a64_pc s5 = 0%N) by reflexivity.
+    assert (Hout5 : a64_out s5 = a64_out s ++ [nthb]).
+    { unfold s5. exact Hout4. }
+    assert (Hbound' : (24 + (off + 1) + k' < 2 ^ 64)%nat) by lia.
+    assert (Hdisj' : forall j, (j < (off + 1) + k')%nat ->
+      N.of_nat (24 + j) <> 0x09000000%N).
+    { intros j Hj. apply Hdisj. lia. }
+    assert (Hk'32 : (k' < 2 ^ 32)%nat) by lia.
+    destruct (IH (off + 1) data s5 Hk'32 Hbound' Hdisj' Hbytes
+      Hok5 Hpc5 Hhalt5 Hreg55 Hreg25' Hreg15)
+      as [Hh [Hpcr [Hr5 [Hr2 [Houtr Hokr]]]]].
+    replace (5 * S k' + 2)%nat with (5 + (5 * k' + 2))%nat by lia.
+    rewrite a64_run_add.
+    rewrite Hrun5.
+    split.
+    + exact Hh.
+    + split.
+      * exact Hpcr.
+      * split.
+        -- exact Hr5.
+        -- split.
+           ++ rewrite Hr2.
+              replace (24 + (off + 1) + k')%nat with
+                (24 + off + S k')%nat by lia.
+              reflexivity.
+           ++ split.
+              ** rewrite Houtr, Hout5.
+                 rewrite <- app_assoc.
+                 change (a64_out s ++
+                   (nth off data 0%N ::
+                    a64_blob_output data (off + 1) k') =
+                   a64_out s ++ a64_blob_output data off (S k')).
+                 reflexivity.
+              ** exact Hokr.
+Qed.
+
 Definition a64_bcond_taken_state : A64State :=
   a64_set_flags
     (a64_state_with_reg_pc
@@ -5756,3 +6325,20 @@ Print Assumptions a64_step_count_sub.
 Print Assumptions a64_step_count_branch.
 Print Assumptions a64_step_count_wfi.
 Print Assumptions a64_run_count_program.
+Print Assumptions a64_N_to_nat_two64.
+Print Assumptions a64_N_of_nat_lt_two64.
+Print Assumptions a64_mask64_ones64.
+Print Assumptions a64_N_land_mask64_small.
+Print Assumptions a64_add_signed9_one.
+Print Assumptions a64_load_bytes_append_nth.
+Print Assumptions a64_blob_program_length.
+Print Assumptions a64_blob_mem_nth.
+Print Assumptions a64_decode_blob_ldrb.
+Print Assumptions a64_step_blob_cbz_taken.
+Print Assumptions a64_step_blob_cbz_not_taken.
+Print Assumptions a64_step_blob_ldrb.
+Print Assumptions a64_step_blob_str.
+Print Assumptions a64_step_blob_sub.
+Print Assumptions a64_step_blob_branch.
+Print Assumptions a64_step_blob_wfi.
+Print Assumptions a64_run_blob_program.

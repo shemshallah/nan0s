@@ -3454,6 +3454,19 @@ It also proves a counting output loop
 is preserved.  This adds the generic seven-instruction fetch helper
 `a64_fetch32_program_uart_overwrite` and its decoder bridge
 `a64_fetch_instr_program_uart_nth`.
+It further proves a memory-blob output loop
+`CBZ W5,+20; LDRB W6,[X2],#1; STR W6,[X1]; SUB W5,W5,#1; B -16; WFI`
+(`a64_run_blob_program`): from a nonhalting state at PC=0 with
+`X1 = 0x09000000`, `X2 = 24 + off`, counter `k` starting at an offset
+`off` into a byte list `data` embedded after the 24-byte program,
+with `k < 2^32`, `24 + off + k < 2^64`, all touched addresses avoiding
+`0x09000000`, and every data byte below 256, `5*k+2` steps halt at
+PC=20, advance `X2` to `24 + off + k`, and append
+`a64_blob_output data off k` (`nth off`, `nth (off+1)`, ...) to the
+UART output while preserving the UART-overwrite invariant.  This
+includes the post-index pointer increment lemma `a64_add_signed9_one`,
+64-bit masked-address bound lemmas, and byte-list extraction
+`a64_load_bytes_append_nth` / `a64_blob_mem_nth`.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
