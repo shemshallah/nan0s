@@ -1140,6 +1140,132 @@ Proof.
   split; reflexivity.
 Qed.
 
+Definition a64_branch_program_mem (rest : list N) : N -> N :=
+  a64_load_bytes
+    (a64_encode (a64_adr 0 8%N) ++ a64_encode (a64_br 0) ++
+     a64_encode a64_wfi ++ rest).
+
+Definition a64_branch_program_state (rest : list N) (pc : N) : A64State :=
+  a64_state_with_reg_pc (a64_branch_program_mem rest) 0 0%N pc.
+
+Lemma a64_decode_encode_adr_8 :
+  a64_decode_word (a64_word (a64_adr 0 8%N)) =
+  Some (a64_adr 0 8%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_encode_br0 :
+  a64_decode_word (a64_word (a64_br 0)) = Some (a64_br 0).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_step_branch_program_adr :
+  forall rest,
+    a64_step (a64_branch_program_state rest 0%N) =
+    a64_set_pc
+      (a64_set_reg (a64_branch_program_state rest 0%N) 0 8%N) 4%N.
+Proof.
+  intro rest.
+  set (s := a64_branch_program_state rest 0%N).
+  assert (Hfetch : a64_fetch_instr s = Some (a64_adr 0 8%N)).
+  { unfold s, a64_branch_program_state, a64_branch_program_mem.
+    rewrite (a64_fetch_instr_mem_program2_zero
+      (a64_state_with_reg_pc _ 0 0%N 0%N)
+      (a64_adr 0 8%N) (a64_br 0)
+      (a64_encode a64_wfi ++ rest) eq_refl eq_refl).
+    apply a64_decode_encode_adr_8. }
+  rewrite (a64_step_of_fetch s (a64_adr 0 8%N) eq_refl Hfetch).
+  cbn [a64_is_control a64_exec].
+  change (a64_set_pc (a64_set_reg s 0 (a64_adr_target 0%N 8%N))
+            (N.add (a64_pc s) 4%N) =
+          a64_set_pc (a64_set_reg s 0 8%N) 4%N).
+  assert (Hadr : a64_adr_target 0%N 8%N = 8%N).
+  { vm_compute. reflexivity. }
+  rewrite Hadr.
+  unfold s. cbn. reflexivity.
+Qed.
+
+Lemma a64_step_branch_program_br :
+  forall rest,
+    a64_step
+      (a64_set_pc
+        (a64_set_reg (a64_branch_program_state rest 0%N) 0 8%N) 4%N) =
+    a64_set_pc
+      (a64_set_reg (a64_branch_program_state rest 0%N) 0 8%N) 8%N.
+Proof.
+  intro rest.
+  set (s0 := a64_branch_program_state rest 0%N).
+  set (s := a64_set_pc (a64_set_reg s0 0 8%N) 4%N).
+  assert (Hpc : a64_pc s = 4%N) by reflexivity.
+  assert (Hmem : a64_mem s = a64_load_bytes
+    (a64_encode (a64_adr 0 8%N) ++ a64_encode (a64_br 0) ++
+     a64_encode a64_wfi ++ rest)).
+  { change (a64_mem s = a64_branch_program_mem rest). reflexivity. }
+  assert (Hhalt : a64_halted s = false) by reflexivity.
+  assert (Hfetch : a64_fetch_instr s = Some (a64_br 0)).
+  { rewrite (a64_fetch_instr_mem_program2_four s
+      (a64_adr 0 8%N) (a64_br 0) (a64_encode a64_wfi ++ rest)
+      Hpc Hmem).
+    apply a64_decode_encode_br0. }
+  rewrite (a64_step_of_fetch s (a64_br 0) Hhalt Hfetch).
+  cbn [a64_is_control a64_exec].
+  assert (Hreg : a64_reg s 0 = 8%N).
+  { change (a64_reg (a64_set_reg s0 0 8%N) 0 = 8%N).
+    apply a64_set_reg_same. }
+  rewrite Hreg.
+  unfold s. cbn. reflexivity.
+Qed.
+
+Lemma a64_step_branch_program_wfi :
+  forall rest,
+    a64_step
+      (a64_set_pc
+        (a64_set_reg (a64_branch_program_state rest 0%N) 0 8%N) 8%N) =
+    a64_set_halted
+      (a64_set_pc
+        (a64_set_reg (a64_branch_program_state rest 0%N) 0 8%N) 8%N) true.
+Proof.
+  intro rest.
+  set (s0 := a64_branch_program_state rest 0%N).
+  set (s := a64_set_pc (a64_set_reg s0 0 8%N) 8%N).
+  assert (Hpc : a64_pc s = 8%N) by reflexivity.
+  assert (Hmem : a64_mem s = a64_load_bytes
+    (a64_encode (a64_adr 0 8%N) ++ a64_encode (a64_br 0) ++
+     a64_encode a64_wfi ++ rest)).
+  { change (a64_mem s = a64_branch_program_mem rest). reflexivity. }
+  assert (Hhalt : a64_halted s = false) by reflexivity.
+  assert (Hfetch : a64_fetch_instr s = Some a64_wfi).
+  { rewrite (a64_fetch_instr_mem_program3_eight s
+      (a64_adr 0 8%N) (a64_br 0) a64_wfi rest Hpc Hmem).
+    apply a64_decode_encode_wfi. }
+  rewrite (a64_step_of_fetch s a64_wfi Hhalt Hfetch).
+  cbn [a64_is_control a64_exec].
+  reflexivity.
+Qed.
+
+Lemma a64_run3_branch_program_adr_br_wfi_smoke :
+  forall rest,
+    a64_halted
+      (a64_run 3%nat (a64_branch_program_state rest 0%N)) = true /\
+    a64_pc
+      (a64_run 3%nat (a64_branch_program_state rest 0%N)) = 8%N /\
+    a64_reg
+      (a64_run 3%nat (a64_branch_program_state rest 0%N)) 0 = 8%N.
+Proof.
+  intro rest.
+  change (a64_halted
+    (a64_step (a64_step (a64_step
+      (a64_branch_program_state rest 0%N)))) = true /\
+    a64_pc
+    (a64_step (a64_step (a64_step
+      (a64_branch_program_state rest 0%N)))) = 8%N /\
+    a64_reg
+    (a64_step (a64_step (a64_step
+      (a64_branch_program_state rest 0%N)))) 0 = 8%N).
+  rewrite a64_step_branch_program_adr.
+  rewrite a64_step_branch_program_br.
+  rewrite a64_step_branch_program_wfi.
+  repeat split; reflexivity.
+Qed.
+
 Lemma a64_fetch_encode_nop :
   a64_fetch_instr
     (a64_state_of_mem (a64_load_bytes (a64_encode a64_nop))) =
@@ -3131,6 +3257,12 @@ Print Assumptions a64_fetch32_append_second.
 Print Assumptions a64_step_program2_nop.
 Print Assumptions a64_step_program2_wfi_second.
 Print Assumptions a64_run2_program_nop_wfi_smoke.
+Print Assumptions a64_decode_encode_adr_8.
+Print Assumptions a64_decode_encode_br0.
+Print Assumptions a64_step_branch_program_adr.
+Print Assumptions a64_step_branch_program_br.
+Print Assumptions a64_step_branch_program_wfi.
+Print Assumptions a64_run3_branch_program_adr_br_wfi_smoke.
 Print Assumptions a64_step_program3_nop_second_state.
 Print Assumptions a64_step_program3_wfi_third_state.
 Print Assumptions a64_run3_program_nop_nop_wfi_any_state.
