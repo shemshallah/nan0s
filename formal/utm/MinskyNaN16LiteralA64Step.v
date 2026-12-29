@@ -4660,8 +4660,9 @@ Lemma a64_fetch32_code_ok :
     a64_fetch32 base (N.of_nat (4 * k)).
 Proof.
   intros mem base k Hk Hok.
+  unfold a64_code_ok in Hok.
   unfold a64_fetch32, a64_byte.
-  rewrite (Hok (4 * k) ltac:(lia)).
+  rewrite (Hok (4 * k)%nat ltac:(lia)).
   rewrite a64_N_of_nat_add1.
   rewrite (Hok (4 * k + 1)%nat ltac:(lia)).
   rewrite a64_N_of_nat_add2.
