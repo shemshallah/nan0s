@@ -1881,6 +1881,10 @@
 .equ W_FN_LEN     0xF0966  ; __func__ sizeof/name length scratch
 .equ W_FN_SRC     0xF0967  ; __func__ class tag source word address
 .equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
+.equ W_PA_BCONST  0xF0969  ; pointer-to-array declarator base const flag
+.equ W_PA_OBCONST 0xF096A  ; saved outer-function pointer-to-array base const
+.equ W_PA_OUTERFN 0xF096B  ; abstract function-type returning pointer-to-array flag
+.equ W_PA_TMP     0xF096C  ; pointer-to-array declarator scratch word
 .equ W_NX_TRACK   0xF0C7A  ; 1 while parsing a noexcept operator operand
 .equ W_NX_THROW   0xF0C7B  ; 1 when the noexcept operand may throw
 .equ NCC_FNSTK    2320000  ; nested __func__ name frames: 16 x 66 words
@@ -43999,6 +44003,10 @@ RET
 p_funcptr_type:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r2,r0,#W_TCONST
+ST r2,r0,#W_PA_BCONST
+ST r0,r0,#W_TCONST
+ST r0,r0,#W_PA_OUTERFN
 ; reserve 9 inner array-dimension locals (-16..-8) before the 7 state slots
 MOVI r2,0
 MOVI r3,9
@@ -44125,6 +44133,61 @@ CMP r1,r2
 JMP[NE] @pfat_no_name
 CALL @p_adv
 pfat_no_name:
+; abstract function type returning a pointer-to-array: (*())[N]
+MOVI r1,#P_LPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_inner_dims
+; save TCMASK/TCBIT/PA_BCONST across nested parameter type parsing
+LD r1,r0,#W_FP_TCMASK
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FP_TCBIT
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_PA_BCONST
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_funcptr_param_list
+ST r1,r0,#W_PA_TMP
+ST r2,r0,#W_FP_VAR
+LD r2,r14,-1
+ST r2,r0,#W_PA_BCONST
+LD r2,r14,-2
+ST r2,r0,#W_FP_TCBIT
+LD r2,r14,-3
+ST r2,r0,#W_FP_TCMASK
+ADDI r14,r14,-3
+LD r1,r0,#W_PA_TMP
+ADDI r5,r14,-2
+ST r1,r5,0
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+; trailing array suffix builds the pointer-to-array return type
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pfat_outer_arr
+MOVI r1,10
+CALL @p_err
+pfat_outer_arr:
+ADDI r5,r14,-7
+LD r1,r5,0
+CALL @p_array_suffix
+LD r2,r0,#W_PA_BCONST
+CMP r2,r0
+JMP[NE] @pfat_outer_arr_const
+CALL @ty_ptr
+JMP @pfat_outer_arr_store
+pfat_outer_arr_const:
+CALL @ty_ptr_const
+pfat_outer_arr_store:
+ST r1,r0,#W_FP_TMP
+MOVI r1,1
+ST r1,r0,#W_PA_OUTERFN
+JMP @pfat_wrap
+pfat_inner_dims:
 ; optional inner array suffix: array of function pointers
 MOVI r1,0
 ADDI r5,r14,-8
@@ -44166,19 +44229,23 @@ pfat_dim_done:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
-; pointer-to-array declarator: array suffix follows the closing ')'
+; pointer-to-array declarator: array suffix follows the closing ')';
+; inner array dimensions (array of pointer-to-array) are wrapped later
 MOVI r1,#P_LBRACK
 CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pfat_func_decl
-ADDI r5,r14,-8
-LD r2,r5,0
-CMP r2,r0
-JMP[NE] @pfat_func_decl
 ADDI r5,r14,-7
 LD r1,r5,0
 CALL @p_array_suffix
+LD r2,r0,#W_PA_BCONST
+CMP r2,r0
+JMP[NE] @pfat_pa_const
 CALL @ty_ptr
+JMP @pfat_pa_store
+pfat_pa_const:
+CALL @ty_ptr_const
+pfat_pa_store:
 ST r1,r0,#W_FP_TMP
 JMP @pfat_wrap
 pfat_func_decl:
@@ -44349,6 +44416,36 @@ CALL @ty_array
 ST r1,r0,#W_FP_TMP
 JMP @pfat_arr_chk
 pfat_arr_done:
+; abstract outer function type: wrap the pointer-to-array return type in
+; TY_FUNC with the parameter types parsed before the closing ')'
+LD r2,r0,#W_PA_OUTERFN
+CMP r2,r0
+JMP[EQ] @pfat_plain_arr_done
+ST r0,r0,#W_PA_OUTERFN
+LD r1,r0,#W_FP_TMP
+ADDI r5,r14,-2
+LD r2,r5,0
+CALL @ty_func
+ST r1,r0,#W_PA_TMP
+LD r2,r0,#W_FPTYPEP
+ADDI r5,r14,-2
+LD r3,r5,0
+SUB r2,r2,r3
+LD r1,r0,#W_PA_TMP
+CALL @ty_func_set_params
+LD r1,r0,#W_FP_VAR
+CMP r1,r0
+JMP[EQ] @pfat_outerfn_novar
+LD r1,r0,#W_PA_TMP
+MOVI r2,1
+CALL @ty_func_set_variadic
+ST r1,r0,#W_PA_TMP
+pfat_outerfn_novar:
+LD r1,r0,#W_PA_TMP
+ST r1,r0,#W_FP_TMP
+ST r0,r0,#W_TCONST
+JMP @pfat_ref_finish
+pfat_plain_arr_done:
 ADDI r5,r14,-3
 LD r2,r5,0
 CMP r2,r0
@@ -44364,6 +44461,13 @@ CALL @ty_rref
 pfat_ref_store:
 ST r1,r0,#W_FP_TMP
 pfat_ref_done:
+; top-level pointer const (after the final star wrap) propagates to a
+; type alias from p_cast_type (using alias / abstract type-id)
+LD r2,r0,#W_FP_TCMASK
+MOVI r3,1
+BOOL.8 r2,r2,r3
+ST r2,r0,#W_TCONST
+pfat_ref_finish:
 LD r1,r0,#W_FP_TMP
 ADDI r14,r14,-16
 SUB r14,r14,r13
@@ -44832,6 +44936,9 @@ ST r0,r0,#W_OUTER
 ST r0,r0,#W_FPDEF
 ST r1,r0,#W_FPRET
 ST r2,r0,#W_FPGLOBAL
+LD r2,r0,#W_TCONST
+ST r2,r0,#W_PA_BCONST
+ST r0,r0,#W_TCONST
 ST r0,r0,#W_FPSYM
 ST r0,r0,#W_PAD_N
 ST r0,r0,#W_MF_FLAG
@@ -45014,17 +45121,22 @@ JMP[NE] @pfpd_outer
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
-; pointer-to-array declarator: '[' follows the closing ')'
+; pointer-to-array declarator: '[' follows the closing ')' (also mixed
+; array-of-pointer-to-array declarators with inner W_PAD_N dimensions)
 MOVI r1,#P_LBRACK
 CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pfpd_second
-LD r2,r0,#W_PAD_N
-CMP r2,r0
-JMP[NE] @pfpd_second
 LD r1,r0,#W_FPRET
 CALL @p_array_suffix
+LD r2,r0,#W_PA_BCONST
+CMP r2,r0
+JMP[NE] @pfpd_pa_const
 CALL @ty_ptr
+JMP @pfpd_pa_store
+pfpd_pa_const:
+CALL @ty_ptr_const
+pfpd_pa_store:
 ST r1,r0,#W_FPTR_TYPE
 JMP @pfpd_wrap
 pfpd_second:
@@ -45304,6 +45416,8 @@ RET
 pfpd_outer:
 MOVI r1,1
 ST r1,r0,#W_OUTER
+LD r1,r0,#W_PA_BCONST
+ST r1,r0,#W_PA_OBCONST
 LD r1,r0,#W_FPSYM
 ST r1,r0,#W_FUNCSYM
 ST r0,r0,#W_SCOPEID
@@ -45447,9 +45561,34 @@ CALL @p_expect_p
 LD r1,r0,#W_FPNP
 ST r1,r0,#W_FPNP1
 ST r0,r0,#W_PAD_N
-JMP @pfpd_second
+LD r1,r0,#W_PA_OBCONST
+ST r1,r0,#W_PA_BCONST
+; function returning pointer-to-array: '[' follows the declarator ')'
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfpd_second
+LD r1,r0,#W_FPRET
+CALL @p_array_suffix
+LD r2,r0,#W_PA_BCONST
+CMP r2,r0
+JMP[NE] @pfpd_outer_pa_const
+CALL @ty_ptr
+JMP @pfpd_outer_pa_store
+pfpd_outer_pa_const:
+CALL @ty_ptr_const
+pfpd_outer_pa_store:
+ST r1,r0,#W_FPTR_TYPE
+JMP @pfpd_wrap
 
 pfpd_outer_final:
+LD r1,r0,#W_FPGLOBAL
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pfpd_outer_typedef
+MOVI r2,3
+CMP r1,r2
+JMP[EQ] @pfpd_outer_typedef
 LD r1,r0,#W_FPSYM
 CALL @sym_entry
 MOVI r3,#SK_FUNC
@@ -45467,6 +45606,35 @@ CALL @p_at_p
 CMP r1,r0
 JMP[NE] @pfpd_outer_body
 JMP @pfpd_ret
+pfpd_outer_typedef:
+; typedef/using function type returning pointer-to-array: build TY_FUNC
+; with the parsed outer parameter types copied into the parameter arena
+LD r1,r0,#W_FPTR_TYPE
+LD r2,r0,#W_FPNP1
+CALL @ty_func
+ST r1,r0,#W_FPTR_TYPE
+LD r2,r0,#W_FPTYPEP
+ST r2,r0,#W_PA_OBCONST
+LD r4,r0,#W_FUNCARG
+LD r5,r0,#W_FPNP1
+MOVI r3,0
+pfpd_otd_l:
+CMP r3,r5
+JMP[GE] @pfpd_otd_done
+ADD r6,r4,r3
+ADD r6,r6,r3
+LD r6,r6,1
+ST r6,r2,0
+ADDI r2,r2,1
+ADDI r3,r3,1
+JMP @pfpd_otd_l
+pfpd_otd_done:
+ST r2,r0,#W_FPTYPEP
+LD r1,r0,#W_FPTR_TYPE
+LD r2,r0,#W_PA_OBCONST
+LD r3,r0,#W_FPNP1
+CALL @ty_func_set_params
+JMP @pfpd_finalize_sym
 pfpd_outer_body:
 MOVI r1,1
 ST r1,r0,#W_FPDEF

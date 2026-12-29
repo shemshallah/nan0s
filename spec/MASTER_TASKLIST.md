@@ -4218,10 +4218,39 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       params, array-of-function-pointer parameters and local fp arrays, host
       clang++/g++ parity and native x86-64; 12 negatives cover !C0048
       inner-dimension mismatches, unsized inner bounds and !C000A missing ')'
-      with host clang++/g++ rejection of every negative; limits:
-      mixed `(*a[N])[M]` / `(*f())[M]` declarators, cv/const tracking on
-      parenthesized pointer-to-array declarators and static/cv array bounds;
+      with host clang++/g++ rejection of every negative; limits at that
+      slice: mixed `(*a[N])[M]` / `(*f())[M]` declarators, cv/const tracking
+      on parenthesized pointer-to-array declarators (covered by the
+      `ncc_cpp_ptrarray2_gate` entry below) and static/cv array bounds;
       gated by `ncc_cpp_ptrarray_gate` (native x86-64 positive + 12
+      negatives).
+- [x] C++ pointer-to-array declarator follow-up: p_funcptr_decl/
+      p_funcptr_type accept trailing `[N]` after `)` even with inner array
+      dimensions (mixed array-of-pointer-to-array `int (*a[2])[3]`, parameter
+      decay to `int (**)[3]`, typedef/using mixed aliases); p_funcptr_decl's
+      outer-function path accepts trailing `[N]` after the declarator `)` to
+      build function-returning-pointer-to-array `int (*f())[3]`
+      declarations/prototypes/definitions and typedef/using function-type
+      aliases (`typedef int (*FnPTAi(int))[3]`, `typedef int (*FnPTA0())[3]`,
+      `using UFnPTA = int (*())[3]` via a new abstract function-type branch
+      in p_funcptr_type that parses params and wraps the pointer-to-array
+      return type in TY_FUNC); base element const captured in W_PA_BCONST and
+      applied with ty_ptr_const on the initial pointer-to-array layer so
+      `const int (*p)[3]` preserves const through indexing and rejects drops
+      (!C000B), pointer-object const marks symbols const and using aliases
+      propagate top-level pointer const via p_funcptr_type -> W_TCONST;
+      positive covers free-function return declarations/definitions and
+      calls/indexing, function-return typedef/using aliases and pointer
+      aliases, mixed array locals/parameters/decay/aliases, const element and
+      const pointer conversions, host clang++/g++ parity and native x86-64;
+      12 negatives cover !C0048 mixed/return dimension mismatches, !C000B
+      const mutation/drop/assignment and !C000A missing `)` with host
+      clang++/g++ rejecting every negative; limits: static/cv array bounds,
+      class member functions returning pointer-to-array, direct nested
+      function-pointer return declarators without typedef alias and brace
+      init of directly declared mixed array objects; new scratch
+      W_PA_BCONST/W_PA_OBCONST/W_PA_OUTERFN/W_PA_TMP at 0xF0969..0xF096C;
+      gated by `ncc_cpp_ptrarray2_gate` (native x86-64 positive + 12
       negatives).
 - [x] Predefined `__func__` identifier (C11/C++17): p_func pushes a nested
       display-name frame from the current definition (free function token,

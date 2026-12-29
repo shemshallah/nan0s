@@ -2922,11 +2922,56 @@ order for the rest of the P1 C++17 track.
   `!C000A` missing `)` syntax; host clang++/g++ are also required to reject
   every negative.  Limits: mixed declarators such as array-of-pointer-to-array
   `int (*a[2])[3]` and function-returning-pointer-to-array `int (*f())[3]`,
-  pointer-level cv-qualification/const element tracking on parenthesized
-  pointer-to-array declarators, and `static`/cv-qualified array bounds remain
-  unsupported.  New kdata scratch `W_PAD_N` and `W_PAD_DIM` occupy
+  and pointer-level cv-qualification/const element tracking on parenthesized
+  pointer-to-array declarators are covered by
+  `tools/ncc_cpp_ptrarray2_gate.sh` below; `static`/cv-qualified array bounds
+  remain unsupported.  New kdata scratch `W_PAD_N` and `W_PAD_DIM` occupy
   `0xF095B`..`0xF0963` (`p_funcptr_type` keeps inner dimensions in stack
   locals for recursive parameter-list safety).
+
+- **Pointer-to-array declarator follow-up: mixed arrays, function returns
+  and pointer-level cv** (`tools/ncc_cpp_ptrarray2_gate.sh`):
+  `p_funcptr_decl`/`p_funcptr_type` accept a trailing `[N]` after the closing
+  `)` even when inner array dimensions were parsed before `)` (wrapping the
+  pointer-to-array type and then the inner dimensions), so `int (*a[2])[3]`
+  is an array-of-pointer-to-array and parameter mode 4 decays it to
+  `int (**)[3]` through `ty_param_adj`, including typedef/using mixed array
+  aliases such as `typedef int (*AP3[2])[3]` and
+  `using UAP3 = int (*[2])[3]`.  `p_funcptr_decl`'s outer-function path
+  checks for a trailing array suffix after the declarator `)` so
+  `int (*f())[3]` declarations, prototypes and definitions build a
+  pointer-to-array return type (installed as `SK_FUNC`/`SY_TYPE` for
+  functions, or built as a `TY_FUNC` with parameter arena for typedef/using
+  forms such as `typedef int (*FnPTAi(int))[3]` and
+  `using UFnPTA0 = int (*())[3]`), and `p_funcptr_type` parses abstract
+  function-type type-ids `int (*())[3]` inside using aliases/casts by
+  parsing the parameter list inside the declarator parens and wrapping the
+  pointer-to-array return type in `TY_FUNC`.  Base element const is captured
+  at `p_funcptr_decl`/`p_funcptr_type` entry (`W_PA_BCONST`) and builds the
+  initial pointer-to-array layer with `ty_ptr_const` (`const int (*p)[3]`,
+  `const int (*a[2])[3]`, typedef/using aliases), so subscripting preserves
+  constness and implicit conversions reject const dropping with `!C000B`;
+  pointer-object const on `int (* const p)[3]` marks the symbol const, and
+  using-alias pointer const propagates through `p_funcptr_type`'s TCMASK top
+  layer into `W_TCONST`; extra pointer-to-pointer layers keep the existing
+  per-layer DECMASK/TCMASK cv bits.  Positive coverage includes free-function
+  pointer-to-array declarations/prototypes/definitions with calls and
+  indexing, typedef/using function types returning pointer-to-array and
+  their function pointers, pointer-to-array return aliases, mixed
+  array-of-pointer-to-array locals/parameters/decay/aliases, const-element
+  and const-pointer local/parameter/typedef/using conversions, host
+  clang++/g++ parity and native x86-64.  Twelve negatives cover `!C0048`
+  mixed parameter-decay/dimension and function typedef/using return
+  mismatches, `!C000B` const-element mutation/const-drop initialization/call/
+  return and const-pointer assignment (including a using alias), and
+  `!C000A` missing `)` syntax, with host clang++/g++ rejecting every
+  negative.  Limits: `static`/cv-qualified array bounds, class member
+  functions returning pointer-to-array (`int (*C::m())[3]`), direct nested
+  function-pointer declarators returning pointer-to-array without a typedef
+  alias (`int (*(*pf)(int))[3]`), and brace initialization of directly
+  declared mixed array-of-pointer-to-array objects remain unsupported.  New
+  kdata scratch `W_PA_BCONST`/`W_PA_OBCONST`/`W_PA_OUTERFN`/`W_PA_TMP`
+  occupy `0xF0969`..`0xF096C`.
 
 - **Predefined identifier `__func__`** (`tools/ncc_funcname_gate.sh`):
   `p_func` derives the enclosing definition's display name into nested
