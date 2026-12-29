@@ -3407,9 +3407,21 @@ round-trips `a64_decode_encode_br`, `a64_decode_encode_mrs_cntfrq`,
 `a64_decode_encode_cmn_reg`, `a64_decode_encode_negs`,
 `a64_decode_encode_tst_reg`,
 `a64_step_encode_nop`, `a64_step_encode_wfi`,
-`a64_run_encode_wfi_after_step`).  It does not yet have a general
-decode/encode theorem, a refinement layer to `lp_execN`, or a full
-dispatcher tower; those remain the next A64 steps.
+`a64_run_encode_wfi_after_step`).
+It also defines arbitrary encoded instruction lists
+(`a64_program_bytes`/`a64_program_mem`), proves the general
+byte/nth and PC=4k fetch theorems
+(`a64_byte_program_nth`, `a64_fetch32_program_nth`,
+`a64_fetch_instr_program_nth`), packages a generic decode-indexed
+step theorem (`a64_step_program_nth` and its control/noncontrol
+specializations), and uses it to prove the symbolic
+`MOVZ W1,#0x09000000; MOVZ W0,#0x4F; STR W0,[X1]; WFI` program
+(`a64_run4_uart_program_any_state`) writes `0x4F` to the UART
+output/memory and halts at PC=12 from any nonhalting state with a
+matching program image, including after the intervening memory store.
+It does not yet have a general decode/encode theorem, a refinement
+layer to `lp_execN`, or a full dispatcher tower; those remain the next
+A64 steps.
 
 Thus the remaining gap to an unrestricted all-source theorem is the
 existence of such a finite physical budget for every halting source.
