@@ -45842,6 +45842,33 @@ LD r1,r0,#W_FPGLOBAL
 MOVI r2,2
 CMP r1,r2
 JMP[EQ] @pfpi_d
+; array-of-pointer/function-pointer/member-pointer brace initialization
+LD r1,r0,#W_FPTR_TYPE
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @pfpi_not_arr
+MOVI r1,#P_LBRACE
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfpi_not_arr
+LD r1,r0,#W_FPSYM
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+LD r1,r0,#W_FPGLOBAL
+CMP r1,r0
+JMP[NE] @pfpi_arr_g
+MOVI r1,0
+JMP @pfpi_arr_addr
+pfpi_arr_g:
+MOVI r1,1
+pfpi_arr_addr:
+LD r3,r0,#W_FPTR_TYPE
+CALL @p_decl_store_addr
+LD r1,r0,#W_FPTR_TYPE
+CALL @p_init_braced
+JMP @pfpi_d
+pfpi_not_arr:
 LD r1,r0,#W_FPTR_TYPE
 CALL @ty_kind
 MOVI r2,#TY_REF

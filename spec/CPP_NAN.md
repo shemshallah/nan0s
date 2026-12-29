@@ -2993,13 +2993,30 @@ order for the rest of the P1 C++17 track.
   mismatches, `!C000B` const-element mutation/const-drop initialization/call/
   return and const-pointer assignment (including a using alias), and
   `!C000A` missing `)` syntax, with host clang++/g++ rejecting every
-  negative.  Limits: `static`/cv-qualified array bounds, class member
-  functions returning pointer-to-array (`int (*C::m())[3]`), direct nested
-  function-pointer declarators returning pointer-to-array without a typedef
-  alias (`int (*(*pf)(int))[3]`), and brace initialization of directly
-  declared mixed array-of-pointer-to-array objects remain unsupported.  New
-  kdata scratch `W_PA_BCONST`/`W_PA_OBCONST`/`W_PA_OUTERFN`/`W_PA_TMP`
-  occupy `0xF0969`..`0xF096C`.
+  negative.  Limits at that slice: `static`/cv-qualified array bounds, class
+  member functions returning pointer-to-array (`int (*C::m())[3]`) and direct
+  nested function-pointer declarators returning pointer-to-array without a
+  typedef alias (`int (*(*pf)(int))[3]`) remain unsupported; brace
+  initialization of directly declared mixed array-of-pointer-to-array objects
+  is covered by the next `ncc_cpp_ptabrace_gate` item.  New kdata scratch
+  `W_PA_BCONST`/`W_PA_OBCONST`/`W_PA_OUTERFN`/`W_PA_TMP` occupy
+  `0xF0969`..`0xF096C`.
+
+- **Brace initialization for directly declared pointer arrays**
+  (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array
+  type after `=` when the current token is `{`, resolves the local/global
+  destination through `p_decl_store_addr`, and delegates to the existing
+  `p_init_braced` aggregate initializer, which zeroes the array and initializes
+  each element with `p_init_value`.  This covers arrays of pointer-to-array
+  (`int (*rows[2])[3] = { &gm[0], &gm[1] }`), function-pointer arrays
+  (`int (*fns[2])(int)`), member-function-pointer arrays
+  (`int (C::*mps[2])()`), const element pointer-to-array arrays, empty-brace
+  zero initialization and both global and local arrays.  Positive coverage
+  includes all forms, host clang++/g++ parity and native x86-64; 12 negatives
+  cover inner-dimension/const/function-signature/member-class mismatches,
+  excess elements, missing braces/commas/braces/semicolon and unknown member
+  targets with host rejection of every negative.  Limits: requires explicit
+  array size and targets pointer-element arrays; no new scratch words.
 
 - **C17 `math.h` classification macros** (`tools/ncc_fpclass_gate.sh`):
   `isnan`, `isinf`, `isfinite`, `isnormal`, `signbit` and `fpclassify` are

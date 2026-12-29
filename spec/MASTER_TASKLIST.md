@@ -4278,13 +4278,25 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const pointer conversions, host clang++/g++ parity and native x86-64;
       12 negatives cover !C0048 mixed/return dimension mismatches, !C000B
       const mutation/drop/assignment and !C000A missing `)` with host
-      clang++/g++ rejecting every negative; limits: static/cv array bounds,
-      class member functions returning pointer-to-array, direct nested
-      function-pointer return declarators without typedef alias and brace
-      init of directly declared mixed array objects; new scratch
+      clang++/g++ rejecting every negative; limits at that slice: static/cv
+      array bounds, class member functions returning pointer-to-array, direct
+      nested function-pointer return declarators without typedef alias (brace
+      init of directly declared mixed array objects is covered by the
+      `ncc_cpp_ptabrace_gate` item below); new scratch
       W_PA_BCONST/W_PA_OBCONST/W_PA_OUTERFN/W_PA_TMP at 0xF0969..0xF096C;
       gated by `ncc_cpp_ptrarray2_gate` (native x86-64 positive + 12
       negatives).
+- [x] C++ brace initialization of directly declared pointer arrays:
+      p_funcptr_init recognizes TY_ARRAY after '=' followed by '{', computes
+      the local/global destination through p_decl_store_addr and delegates to
+      p_init_braced, covering int (*rows[2])[3], function-pointer arrays,
+      member-function-pointer arrays, const element pointer-to-array arrays,
+      empty-brace zero init and globals/locals; positive covers all forms with
+      host clang++/g++ parity and native x86-64; 12 negatives cover
+      dimension/const/signature/class mismatches, excess elements, missing
+      braces/commas/semicolon and unknown member targets rejected by both
+      hosts; limits: explicit array sizes and pointer-element arrays only; no
+      new scratch words; gated by `ncc_cpp_ptabrace_gate`.
 - [x] Predefined `__func__` identifier (C11/C++17): p_func pushes a nested
       display-name frame from the current definition (free function token,
       method mangling suffix after `M<type>_`, class tag for constructors and
