@@ -4924,10 +4924,10 @@ Lemma a64_run_fill_program :
     a64_reg (a64_run (4 * k + 2)%nat s) 2 =
       N.of_nat (20 + off + k)%nat /\
     a64_reg (a64_run (4 * k + 2)%nat s) 6 = b /\
-    (forall j, j < k ->
+    (forall j, (j < k)%nat ->
       a64_mem (a64_run (4 * k + 2)%nat s) (N.of_nat (20 + off + j)) = b) /\
     (forall a,
-      (forall j, j < k -> a <> N.of_nat (20 + off + j)) ->
+      (forall j, (j < k)%nat -> a <> N.of_nat (20 + off + j)) ->
       a64_mem (a64_run (4 * k + 2)%nat s) a = a64_mem s a) /\
     a64_code_ok (a64_mem (a64_run (4 * k + 2)%nat s)) (a64_fill_base rest).
 Proof.
@@ -4939,11 +4939,11 @@ Proof.
             a64_reg (a64_step (a64_step s)) 2 =
               N.of_nat (20 + off + 0)%nat /\
             a64_reg (a64_step (a64_step s)) 6 = b /\
-            (forall j, j < 0 ->
+            (forall j, (j < 0)%nat ->
               a64_mem (a64_step (a64_step s))
                 (N.of_nat (20 + off + j)) = b) /\
             (forall a,
-              (forall j, j < 0 ->
+              (forall j, (j < 0)%nat ->
                 a <> N.of_nat (20 + off + j)) ->
               a64_mem (a64_step (a64_step s)) a = a64_mem s a) /\
             a64_code_ok
@@ -5106,7 +5106,7 @@ Proof.
                  --- intros j Hj.
                      destruct j as [|j'].
                      +++ (* first written byte survives later writes *)
-                         assert (Hnotlater : forall j0, j0 < k' ->
+                         assert (Hnotlater : forall j0, (j0 < k')%nat ->
                            N.of_nat (20 + off) <>
                            N.of_nat (20 + (off + 1) + j0)).
                          { intros j0 Hj0 Heq.
@@ -5131,7 +5131,7 @@ Proof.
                        assert (Heq0 : a = N.of_nat (20 + off + 0)).
                        { rewrite <- H0. exact Heq. }
                        exact (Ha 0%nat ltac:(lia) Heq0). }
-                     assert (Hnotlater : forall j0, j0 < k' ->
+                     assert (Hnotlater : forall j0, (j0 < k')%nat ->
                        a <> N.of_nat (20 + (off + 1) + j0)).
                      { intros j0 Hj0 Heq.
                        assert (Hidx : N.of_nat (20 + (off + 1) + j0) =
