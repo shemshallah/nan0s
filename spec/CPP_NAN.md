@@ -3244,8 +3244,29 @@ order for the rest of the P1 C++17 track.
   RHS, malformed operator names and invalid/missing overload calls rejected
   by both hosts.  Limits: out-of-line definitions remain unchecked against
   class declarations (existing behavior for all methods); compound assignment
-  directly on a bare member inside a method body is a separate issue.  No new
-  scratch words.
+  directly on a bare member inside a method body is covered by the
+  `ncc_cpp_membercompound_gate` item below.  No new scratch words.
+
+- **Scalar compound assignment to member/reference far-pair lvalues**
+  (`tools/ncc_cpp_membercompound_gate.sh`): `p_assign`'s scalar compound path
+  read the saved lvalue-state word with the direct negative offset
+  `LD r1,r14,-1`; the NaN16 core zero-extends direct negative `LD`/`ST`
+  immediates, so the read missed the saved `W_LVAL` slot.  Two-word far-pair
+  lvalues (`W_LVAL=2`) such as implicit class members (`v += k`,
+  `this->v += k`), member array elements, pointer/double member fields and
+  reference-returning call results selected `I_DUP` instead of `I_DUP2` and
+  trapped at runtime (`!A136E4`).  The load now uses `ADDI r3,r14,-1` plus
+  `LD r1,r3,0`, selecting `I_DUP2` for all scalar compound operators (`+= -=
+  *= /= %= <<= >>= &= |= ^=`).  Positive covers every operator on bare
+  members, `this->` members, member array elements, double/pointer members,
+  reference-returning member lvalues, direct object-field compound assignment,
+  host clang++/g++ parity and native x86-64; 10 negatives cover const-method/
+  const-member mutation, missing RHS or malformed operator syntax, invalid
+  double modulo, rvalue LHS, class without `operator+=`, missing semicolon and
+  undeclared member targets, rejected by both hosts.  Limits: invalid
+  pointer/scalar compound operand conversions (`p *= 2`, `p += 1.5`,
+  `v += "x"`) remain permissively checked and scalar compound-assignment
+  result value category remains non-lvalue.  No new scratch words.
 
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array

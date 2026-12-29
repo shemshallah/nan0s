@@ -42095,7 +42095,9 @@ MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[EQ] @pas_comp_struct
 ; scalar compound: duplicate address, load old, RHS, binop, cast, store-keep
-LD r1,r14,-1
+; (negative direct LD immediates are zero-extended, so index via ADDI)
+ADDI r3,r14,-1
+LD r1,r3,0
 MOVI r2,2
 CMP r1,r2
 JMP[EQ] @pas_comp_far

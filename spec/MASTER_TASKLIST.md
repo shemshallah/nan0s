@@ -4492,8 +4492,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       operator names and invalid/missing overload calls rejected by both
       hosts; limits: out-of-line definitions remain unchecked against class
       declarations (existing behavior for all methods) and compound assignment
-      directly on a bare member inside a method body is a separate issue; no
-      new scratch words; gated by `ncc_cpp_outopstar_gate`.
+      directly on a bare member inside a method body is covered by
+      `ncc_cpp_membercompound_gate` below; no new scratch words; gated by
+      `ncc_cpp_outopstar_gate`.
+- [x] C++ scalar compound assignment to member/reference far-pair lvalues:
+      p_assign's scalar compound path loaded saved W_LVAL with direct negative
+      immediate `LD r1,r14,-1`, which the NaN16 core zero-extends and thus
+      missed the stack slot; two-word far-pair lvalues (implicit/this-> member
+      fields, member array elements, pointer/double members and reference
+      returns) selected I_DUP instead of I_DUP2 and trapped with !A136E4;
+      switched to ADDI r3,r14,-1 + LD r1,r3,0, covering += -= *= /= %= <<=
+      >>= &= |= ^= on members, this-> members, arrays, double/pointer fields,
+      reference-returning member calls and direct object fields; positive
+      covers all forms with host clang++/g++ parity and native x86-64; 10
+      negatives cover const-method/const-member mutation, missing RHS/malformed
+      operator syntax, invalid double modulo, rvalue LHS, class without
+      operator+=, missing semicolon and undeclared member targets rejected by
+      both hosts; limits: invalid pointer/scalar compound operand conversions
+      remain permissively checked and scalar compound-assignment result
+      remains non-lvalue; no new scratch words; gated by
+      `ncc_cpp_membercompound_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),
