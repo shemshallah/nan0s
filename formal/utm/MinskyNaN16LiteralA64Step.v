@@ -3883,6 +3883,10 @@ Print Assumptions a64_step_add_shift_w_smoke.
 Print Assumptions a64_step_sub_shift_w_smoke.
 Print Assumptions a64_program_bytes_length.
 Print Assumptions a64_N_of_nat_add.
+Print Assumptions a64_N_of_nat_add0.
+Print Assumptions a64_N_of_nat_add1.
+Print Assumptions a64_N_of_nat_add2.
+Print Assumptions a64_N_of_nat_add3.
 Print Assumptions a64_byte_prefix_lt.
 Print Assumptions a64_byte_drop_prefix.
 Print Assumptions a64_byte_program_nth.
