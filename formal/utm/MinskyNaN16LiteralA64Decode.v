@@ -626,7 +626,7 @@ Example a64_decode_movn_x_hw3_smoke :
   a64_decode_word 0x92FFFFE3%N = Some (a64_movn_x 3 0xFFFF%N 3).
 Proof. vm_compute. reflexivity. Qed.
 
-Example a64_decode_movz_smoke :
+Example a64_decode_movz_w2_smoke :
   a64_decode_word 0x52800002%N =
   Some (a64_movz_w 2 0%N 0).
 Proof. vm_compute. reflexivity. Qed.
