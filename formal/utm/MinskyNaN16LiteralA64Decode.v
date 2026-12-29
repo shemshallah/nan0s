@@ -1138,6 +1138,40 @@ Example a64_decode_mrs_cntvct_smoke :
   a64_decode_word 0xD53BE04D%N = Some (a64_mrs_cntvct 13).
 Proof. vm_compute. reflexivity. Qed.
 
+Local Ltac a64_bounded_roundtrip :=
+  first [ reflexivity
+        | exfalso; lia
+        | match goal with
+          | b : bool |- _ =>
+              destruct b;
+              [ a64_bounded_roundtrip | a64_bounded_roundtrip ]
+          | n : nat |- _ =>
+              destruct n;
+              [ a64_bounded_roundtrip | a64_bounded_roundtrip ]
+          end ].
+
+Lemma a64_decode_encode_mov_w_reg :
+  forall rd rm,
+    (rd < 32)%nat ->
+    (rm < 32)%nat ->
+    a64_decode_word (a64_word (a64_mov_w_reg rd rm)) =
+    Some (a64_mov_w_reg rd rm).
+Proof.
+  intros rd rm Hrd Hrm.
+  a64_bounded_roundtrip.
+Qed.
+
+Lemma a64_decode_encode_mov_x_reg :
+  forall rd rm,
+    (rd < 32)%nat ->
+    (rm < 32)%nat ->
+    a64_decode_word (a64_word (a64_mov_x_reg rd rm)) =
+    Some (a64_mov_x_reg rd rm).
+Proof.
+  intros rd rm Hrd Hrm.
+  a64_bounded_roundtrip.
+Qed.
+
 Lemma a64_decode_encode_br :
   forall rn, (rn < 32)%nat ->
   a64_decode_word (a64_word (a64_br rn)) = Some (a64_br rn).
@@ -1325,6 +1359,8 @@ Print Assumptions a64_decode_mrs_cntfrq_smoke.
 Print Assumptions a64_decode_mrs_cntvct_smoke.
 Print Assumptions a64_decode_sdiv_w_smoke.
 Print Assumptions a64_decode_sdiv_x_smoke.
+Print Assumptions a64_decode_encode_mov_w_reg.
+Print Assumptions a64_decode_encode_mov_x_reg.
 Print Assumptions a64_decode_encode_br.
 Print Assumptions a64_decode_encode_mrs_cntfrq.
 Print Assumptions a64_decode_encode_mrs_cntvct.

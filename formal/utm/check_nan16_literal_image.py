@@ -4042,6 +4042,8 @@ def main() -> int:
                 "Definition a64_decode_word",
                 "Lemma N_land_mask32_idem",
                 "Lemma a64_decode_word_mask32",
+                "Lemma a64_decode_encode_mov_w_reg",
+                "Lemma a64_decode_encode_mov_x_reg",
                 "Lemma a64_decode_encode_br",
                 "Lemma a64_decode_encode_mrs_cntfrq",
                 "Lemma a64_decode_encode_mrs_cntvct",
