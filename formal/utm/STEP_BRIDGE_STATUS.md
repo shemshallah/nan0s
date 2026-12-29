@@ -3481,6 +3481,17 @@ A concrete blob-loop capstone (`a64_blob_demo_run`) proves that the
 `"NaN/0S A64 READY\r\n"` halts at PC=20 after `5*18+2` steps and
 outputs exactly that message, with register 5 zero and the UART
 invariant preserved.
+It also proves a symbolic byte-fill loop
+`CBZ W5,+16; STRB W6,[X2],#1; SUB W5,W5,#1; B -12; WFI`
+(`a64_run_fill_program`): from a nonhalting state at PC=0 with code
+memory preserved on the 20-byte program prefix, counter `k`, byte
+`b < 256`, `X2 = 20 + off`, and safety bound
+`20 + off + k < 2^64`, `4*k+2` steps halt at PC=16, leave register 5
+zero, advance `X2` to `20 + off + k`, write `b` into every address
+`20 + off + j` for `j < k`, leave all other addresses unchanged, and
+preserve the code-prefix invariant.  This adds
+`a64_fetch32_code_ok`/`a64_code_ok_set_fill_byte` for code-fetch
+preservation across stores outside the program prefix.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
