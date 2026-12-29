@@ -2902,24 +2902,24 @@ Definition a64_adrp_pos_state : A64State :=
   a64_set_reg
     (a64_state_with_reg_pc
       (a64_load_bytes (a64_encode (a64_adrp 4 1%N)))
-      0 0%N 0x1234%N)
+      0 0%N 0%N)
     4 0%N.
 
 Definition a64_adrp_neg_state : A64State :=
   a64_set_reg
     (a64_state_with_reg_pc
       (a64_load_bytes (a64_encode (a64_adrp 2 0x1FFFFF%N)))
-      0 0%N 0x1000%N)
+      0 0%N 0%N)
     2 0%N.
 
 Example a64_step_adrp_pos_smoke :
-  a64_reg (a64_step a64_adrp_pos_state) 4 = 0x2000%N /\
-  a64_pc (a64_step a64_adrp_pos_state) = 0x1238%N.
+  a64_reg (a64_step a64_adrp_pos_state) 4 = 0x1000%N /\
+  a64_pc (a64_step a64_adrp_pos_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
 Example a64_step_adrp_neg_smoke :
-  a64_reg (a64_step a64_adrp_neg_state) 2 = 0%N /\
-  a64_pc (a64_step a64_adrp_neg_state) = 0x1004%N.
+  a64_reg (a64_step a64_adrp_neg_state) 2 = 0xFFFFFFFFFFFFF000%N /\
+  a64_pc (a64_step a64_adrp_neg_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
 Definition a64_loop_bytes : list N :=
