@@ -1689,26 +1689,34 @@ Proof. vm_compute. reflexivity. Qed.
 
 Lemma a64_neq_12_uart : 12%N <> 0x09000000%N.
 Proof.
-  intro H. apply (f_equal N.to_nat) in H.
-  vm_compute in H. lia.
+  intro H.
+  assert (Htrue : N.eqb 12%N 0x09000000%N = true).
+  { apply N.eqb_eq. exact H. }
+  vm_compute in Htrue. discriminate.
 Qed.
 
 Lemma a64_neq_13_uart : 13%N <> 0x09000000%N.
 Proof.
-  intro H. apply (f_equal N.to_nat) in H.
-  vm_compute in H. lia.
+  intro H.
+  assert (Htrue : N.eqb 13%N 0x09000000%N = true).
+  { apply N.eqb_eq. exact H. }
+  vm_compute in Htrue. discriminate.
 Qed.
 
 Lemma a64_neq_14_uart : 14%N <> 0x09000000%N.
 Proof.
-  intro H. apply (f_equal N.to_nat) in H.
-  vm_compute in H. lia.
+  intro H.
+  assert (Htrue : N.eqb 14%N 0x09000000%N = true).
+  { apply N.eqb_eq. exact H. }
+  vm_compute in Htrue. discriminate.
 Qed.
 
 Lemma a64_neq_15_uart : 15%N <> 0x09000000%N.
 Proof.
-  intro H. apply (f_equal N.to_nat) in H.
-  vm_compute in H. lia.
+  intro H.
+  assert (Htrue : N.eqb 15%N 0x09000000%N = true).
+  { apply N.eqb_eq. exact H. }
+  vm_compute in Htrue. discriminate.
 Qed.
 
 Lemma a64_fetch32_set_mem_uart_12 :
