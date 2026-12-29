@@ -94,7 +94,7 @@ Proof.
   intro w.
   unfold a64_byte, a64_load_bytes, a64_le32.
   cbn [pack_word_le_aux N.to_nat nth].
-  rewrite N_land_255_land_255.
+  try rewrite N_land_255_land_255.
   reflexivity.
 Qed.
 
@@ -106,7 +106,7 @@ Proof.
   intro w.
   unfold a64_byte, a64_load_bytes, a64_le32.
   cbn [pack_word_le_aux N.to_nat nth].
-  rewrite N_land_255_land_255.
+  try rewrite N_land_255_land_255.
   reflexivity.
 Qed.
 
@@ -118,7 +118,7 @@ Proof.
   intro w.
   unfold a64_byte, a64_load_bytes, a64_le32.
   cbn [pack_word_le_aux N.to_nat nth].
-  rewrite N_land_255_land_255.
+  try rewrite N_land_255_land_255.
   reflexivity.
 Qed.
 
@@ -130,7 +130,7 @@ Proof.
   intro w.
   unfold a64_byte, a64_load_bytes, a64_le32.
   cbn [pack_word_le_aux N.to_nat nth].
-  rewrite N_land_255_land_255.
+  try rewrite N_land_255_land_255.
   reflexivity.
 Qed.
 
