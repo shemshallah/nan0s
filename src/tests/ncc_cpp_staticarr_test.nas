@@ -1,0 +1,11 @@
+.org 0
+JMP @main
+.include "../lib/ncc.nas"
+main:
+MOVI r13,1
+LA r1,@c_src
+CALL @ncc_compile
+CALL @ncc_run
+HALT
+c_src:
+.str "extern \"C\" int printf(const char*,...);\nint gm[4][3];\nint inc(int x){ return x + 1; }\nint dec(int x){ return x - 1; }\nint add(int a, int b){ return a + b; }\nint mul(int a, int b){ return a * b; }\nstruct S {\n  static int (*a[2])[3];\n  static int (* const ca[2])[3];\n  static const int (*cpa[2])[3];\n  static int (*fa[2])(int);\n  static int (*f2[2])(int,int);\n  static int (* const cfa[2])(int);\n  static int (*secret[2])[3];\n  inline static int (*inl[2])[3] = { gm, &gm[2] };\n  inline static const int (*cinl[2])[3] = { &gm[1], &gm[3] };\n  inline static int (*finl[2])(int) = { inc, dec };\n  inline static int (* cfinl[2])(int) = { dec, inc };\n  int get(){ return a[1][0][2]; }\n  int getsecret(){ return secret[0][0][1]; }\n  friend int read_secret();\n};\nint (*S::a[2])[3] = { gm, &gm[2] };\nint (* const S::ca[2])[3] = { &gm[1], &gm[3] };\nconst int (*S::cpa[2])[3] = { gm, &gm[1] };\nint (*S::fa[2])(int) = { inc, dec };\nint (*S::f2[2])(int,int) = { add, mul };\nint (* const S::cfa[2])(int) = { dec, inc };\nint (*S::secret[2])[3] = { &gm[1], &gm[2] };\nint read_secret(){ return S::secret[0][0][1]; }\nstruct Outer {\n  struct Inner {\n    static int (*a[2])[3];\n  };\n};\nint (*Outer::Inner::a[2])[3] = { &gm[3], &gm[0] };\nint main(){\n  gm[0][0]=1; gm[0][1]=2; gm[0][2]=3;\n  gm[1][0]=4; gm[1][1]=5; gm[1][2]=6;\n  gm[2][0]=7; gm[2][1]=8; gm[2][2]=9;\n  gm[3][0]=10; gm[3][1]=11; gm[3][2]=12;\n  S s; S *sp = &s;\n  printf(\"a %d %d %d %d\\n\", S::a[0][1][2], S::ca[0][0][1], S::cpa[0][1][0], S::secret[0][0][2]);\n  printf(\"b %d %d %d %d\\n\", S::fa[0](5), S::fa[1](5), S::f2[0](3,4), S::f2[1](3,4));\n  printf(\"c %d %d %d %d\\n\", S::cfa[0](9), (*S::inl[1])[1], S::cinl[0][0][2], S::finl[1](8));\n  printf(\"d %d %d %d %d\\n\", S::cfinl[0](8), s.get(), s.getsecret(), read_secret());\n  printf(\"e %d %d %d %d\\n\", Outer::Inner::a[0][0][1], Outer::Inner::a[1][0][2], sp->fa[0](2), sp->inl[0][0][0]);\n  printf(\"f %d %d %d %d\\n\", (int)sizeof(S::a), (int)sizeof(S::a[0]), (int)sizeof(*S::a[0]), (int)sizeof(S::finl));\n  S::a[0] = &gm[3];\n  S::cpa[0] = &gm[2];\n  S::fa[1] = inc;\n  printf(\"g %d %d %d %d\\n\", S::a[0][0][2], S::cpa[0][0][1], S::fa[1](10), s.get());\n  return 0;\n}\n"

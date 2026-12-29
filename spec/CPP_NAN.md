@@ -3318,7 +3318,9 @@ order for the rest of the P1 C++17 track.
   out-of-line parenthesized static function-pointer/member-pointer definitions
   and pointer-to-member declarators remain open (out-of-line static
   function-pointer definitions are covered by the `ncc_cpp_staticfp_gate`
-  item below).  New scratch `W_FPM_STATIC` occupies `0xF0987`.
+  item below, and static pointer-to-array/function-pointer arrays by
+  `ncc_cpp_staticarr_gate` below).  New scratch `W_FPM_STATIC` occupies
+  `0xF0987`.
 
 - **Out-of-line static function-pointer data member definitions**
   (`tools/ncc_cpp_staticfp_gate.sh`): `pde_out_static_ptr` now recognizes a
@@ -3338,10 +3340,35 @@ order for the rest of the P1 C++17 track.
   mutation (`!C000B`), signature/initializer/non-static/missing-member/const
   mismatch (`!C0048`), missing parameter list (`!C000A`) and missing closing
   parenthesis (`!C0017`), all rejected by both hosts.  Limits:
-  member-function-pointer parenthesized static definitions, arrays of static
-  function-pointer members, static function-pointer return-type cv matching
-  and direct unparenthesized `S::fp(...)`/bare `fp(...)` calls remain open.
-  New scratch `W_FPM_OUTCONST` occupies `0xF0988`.
+  member-function-pointer parenthesized static definitions, static
+  function-pointer return-type cv matching and direct unparenthesized
+  `S::fp(...)`/bare `fp(...)` calls remain open; arrays of static
+  function-pointer members are covered by the `ncc_cpp_staticarr_gate` item
+  below.  New scratch `W_FPM_OUTCONST` occupies `0xF0988`.
+
+- **Arrays of static pointer-to-array and function-pointer data members**
+  (`tools/ncc_cpp_staticarr_gate.sh`): `pss_static_have_type` and the shared
+  `pde_st_ok` static initializer path route `= { ... }` initializers for
+  `TY_ARRAY` members through `p_init_braced` with the existing global storage
+  address, covering inline static and out-of-line pointer/function-pointer
+  arrays without the scalar assignment path.  `pde_out_static_ptr` parses
+  optional inner dimensions after the member name into
+  `W_FPM_PADD`/`W_FPM_PADN`, builds the trailing PTA or function-pointer type
+  (including outer-star `const` matching via `W_FPM_OUTCONST`/`W_MS_MCONST`),
+  then wraps inner dimensions in reverse with `ty_array` before structural
+  and pointee-const validation.  Positive covers out-of-line and inline
+  static arrays of pointer-to-array, const pointers, pointer-to-const arrays,
+  pointer-to-function and two-parameter function pointers, nested-class
+  arrays, private friend and bare-method access, dot/arrow/qualified
+  indexing, calls, `sizeof`, valid retargeting and pointer-to-const write
+  protection, host clang++/g++ parity and native x86-64; 10 negatives cover
+  private access (`!C0058`), const pointer/pointee and inline const mutation
+  (`!C000B`), inner/trailing dimension, function-signature, non-static and
+  const mismatch mistakes (`!C0048`), and missing trailing suffix (`!C000A`),
+  rejected by both hosts.  Limits: static member-function-pointer array
+  definitions, return-type cv matching, direct unparenthesized `S::fn(...)`
+  calls and multidimensional static arrays beyond eight inner dimensions
+  remain open.  No new scratch words.
 
 - **Out-of-line member `operator*` definitions**
   (`tools/ncc_cpp_outopstar_gate.sh`): `p_memptr_pending`'s lookahead scanner

@@ -13785,6 +13785,22 @@ MOVI r1,#P_ASSIGN
 CALL @p_take_p
 CMP r1,r0
 JMP[EQ] @pss_st_noinit
+; array static initializer with braces goes through p_init_braced
+LD r1,r0,#W_STYPE
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @pss_st_init_scalar
+MOVI r1,#P_LBRACE
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pss_st_init_scalar
+LD r1,r0,#W_STAT_BASE
+CALL @px_addr_g
+LD r1,r0,#W_STYPE
+CALL @p_init_braced
+JMP @pss_st_noinit
+pss_st_init_scalar:
 LD r1,r0,#W_STAT_BASE
 CALL @px_addr_g
 CALL @p_assign
@@ -51147,9 +51163,40 @@ MOVI r1,72
 CALL @p_err
 pde_osp_mem_ok:
 SUB r14,r14,r13
-; optional inner array suffix after the member name
-LD r1,r0,#W_DECLBASE
-CALL @p_array_suffix
+; optional inner array dimensions after the member name
+ST r0,r0,#W_FPM_PADN
+pde_osp_dims_l:
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pde_osp_dims_done
+CALL @p_adv
+MOVI r1,#P_RBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pde_osp_dim_zero
+CALL @p_cexpr
+JMP @pde_osp_dim_got
+pde_osp_dim_zero:
+MOVI r1,0
+pde_osp_dim_got:
+LD r2,r0,#W_FPM_PADN
+MOVI r3,8
+CMP r2,r3
+JMP[LT] @pde_osp_dim_room
+MOVI r1,70
+CALL @p_err
+pde_osp_dim_room:
+LA r3,#W_FPM_PADD
+ADD r3,r3,r2
+ST r1,r3,0
+ADDI r2,r2,1
+ST r2,r0,#W_FPM_PADN
+MOVI r1,#P_RBRACK
+MOVI r2,33
+CALL @p_expect_p
+JMP @pde_osp_dims_l
+pde_osp_dims_done:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
@@ -51189,7 +51236,7 @@ ST r1,r0,#W_TY_TMP
 pde_osp_fp_novar:
 LD r1,r0,#W_TY_TMP
 CALL @ty_ptr
-JMP @pde_osp_typed
+JMP @pde_osp_built
 pde_osp_arr:
 LD r1,r0,#W_DECLBASE
 CALL @p_array_suffix
@@ -51197,10 +51244,26 @@ LD r2,r0,#W_DECL_CONST
 CMP r2,r0
 JMP[NE] @pde_osp_pconst
 CALL @ty_ptr
-JMP @pde_osp_typed
+JMP @pde_osp_built
 pde_osp_pconst:
 CALL @ty_ptr_const
+pde_osp_built:
+ST r1,r0,#W_FP_TMP
+pde_osp_wrap_dims:
+LD r2,r0,#W_FPM_PADN
+CMP r2,r0
+JMP[EQ] @pde_osp_typed
+SUB r2,r2,r13
+ST r2,r0,#W_FPM_PADN
+LA r3,#W_FPM_PADD
+ADD r3,r3,r2
+LD r2,r3,0
+LD r1,r0,#W_FP_TMP
+CALL @ty_array
+ST r1,r0,#W_FP_TMP
+JMP @pde_osp_wrap_dims
 pde_osp_typed:
+LD r1,r0,#W_FP_TMP
 ST r1,r14,0
 ADD r14,r14,r13
 LD r2,r0,#W_STAT_TYPE
@@ -51381,6 +51444,22 @@ MOVI r1,#P_ASSIGN
 CALL @p_take_p
 CMP r1,r0
 JMP[EQ] @pde_st_noinit
+; array static initializer with braces goes through p_init_braced
+LD r1,r0,#W_STAT_TYPE
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @pde_st_init_scalar
+MOVI r1,#P_LBRACE
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pde_st_init_scalar
+LD r1,r0,#W_STAT_ADDR
+CALL @px_addr_g
+LD r1,r0,#W_STAT_TYPE
+CALL @p_init_braced
+JMP @pde_st_noinit
+pde_st_init_scalar:
 LD r1,r0,#W_STAT_ADDR
 CALL @px_addr_g
 CALL @p_assign

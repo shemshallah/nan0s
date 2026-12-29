@@ -4549,8 +4549,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       members, out-of-line parenthesized static function-pointer/member-pointer
       definitions and pointer-to-member declarators remain open (out-of-line
       static function-pointer definitions are covered by
-      `ncc_cpp_staticfp_gate` below); new scratch W_FPM_STATIC at 0xF0987;
-      gated by `ncc_cpp_staticpta_gate`.
+      `ncc_cpp_staticfp_gate` below, and static pointer-to-array/function-
+      pointer arrays by `ncc_cpp_staticarr_gate` below); new scratch
+      W_FPM_STATIC at 0xF0987; gated by `ncc_cpp_staticpta_gate`.
 - [x] C++ out-of-line static function-pointer data member definitions:
       pde_out_static_ptr detects a trailing function-pointer parameter list
       after the member grouping ')', parses it with p_funcptr_param_list,
@@ -4567,11 +4568,33 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const pointer mutation (!C000B), signature/initializer/non-static/
       missing-member/const mismatch (!C0048), missing parameter list (!C000A)
       and missing closing paren (!C0017) rejected by both hosts; limits:
-      member-function-pointer parenthesized static definitions, arrays of
-      static function-pointer members, static function-pointer return-type cv
-      matching and direct unparenthesized S::fp(...)/bare fp(...) calls remain
-      open; new scratch W_FPM_OUTCONST at 0xF0988; gated by
+      member-function-pointer parenthesized static definitions, static
+      function-pointer return-type cv matching and direct unparenthesized
+      S::fp(...)/bare fp(...) calls remain open, while arrays of static
+      function-pointer members are covered by `ncc_cpp_staticarr_gate` below;
+      new scratch W_FPM_OUTCONST at 0xF0988; gated by
       `ncc_cpp_staticfp_gate`.
+- [x] C++ arrays of static pointer-to-array and function-pointer data
+      members: pss_static_have_type and pde_st_ok route `= { ... }` static
+      array initializers through p_init_braced with the global storage
+      address (inline and out-of-line pointer/function-pointer arrays);
+      pde_out_static_ptr parses optional inner dimensions after the member
+      name into W_FPM_PADD/W_FPM_PADN, builds the trailing PTA or
+      function-pointer type (with outer-star const matching via
+      W_FPM_OUTCONST/W_MS_MCONST), wraps inner dimensions in reverse via
+      ty_array and reuses structural/pointee-const validation; positive covers
+      out-of-line/inline arrays of pointer-to-array, const pointer/pointee,
+      function pointers and two-parameter function pointers, nested classes,
+      private friend/bare-method access, dot/arrow/qualified indexing, calls,
+      sizeof, valid retargeting, pointer-to-const write protection, host
+      clang++/g++ parity and native x86-64; 10 negatives cover private access
+      (!C0058), const pointer/pointee/inline mutation (!C000B), inner/trailing
+      dimension, function signature, non-static and const mismatch (!C0048),
+      and missing trailing suffix (!C000A) rejected by both hosts; limits:
+      static member-function-pointer array definitions, return-type cv
+      matching, direct unparenthesized S::fn(...) calls and multidim static
+      arrays beyond eight inner dimensions remain open; no new scratch words;
+      gated by `ncc_cpp_staticarr_gate`.
 - [x] C++ out-of-line member operator* definitions: p_memptr_pending's
       lookahead scanner treated `Class :: operator *` as a class-qualified
       member-pointer declarator (`Class::member*`), making p_memptr_parse look
