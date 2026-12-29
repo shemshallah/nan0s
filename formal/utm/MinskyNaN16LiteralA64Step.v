@@ -1477,15 +1477,14 @@ Lemma a64_byte_program_nth :
     (k < length is)%nat ->
     (j < 4)%nat ->
     a64_byte (a64_load_bytes (a64_program_bytes is ++ rest))
-      (N.add (N.of_nat (4 * k)%nat) (N.of_nat j)) =
+      (N.of_nat (4 * k + j)%nat) =
     a64_byte (a64_load_bytes
       (a64_encode (nth k is a64_nop) ++ rest)) (N.of_nat j).
 Proof.
   induction k as [|k' IH]; intros is rest j Hk Hj.
   - destruct is as [|i is'].
     + simpl in Hk. lia.
-    + rewrite a64_N_of_nat_add.
-      cbn [Nat.mul Nat.add].
+    + cbn [Nat.mul Nat.add].
       cbn [a64_program_bytes nth].
       rewrite <- app_assoc.
       apply (a64_byte_prefix_lt (a64_encode i)
@@ -1493,8 +1492,7 @@ Proof.
       rewrite a64_encode_length. exact Hj.
   - destruct is as [|i is'].
     + simpl in Hk. lia.
-    + rewrite a64_N_of_nat_add.
-      cbn [a64_program_bytes nth].
+    + cbn [a64_program_bytes nth].
       rewrite <- app_assoc.
       replace (4 * S k' + j)%nat with (4 + (4 * k' + j))%nat by lia.
       rewrite (a64_byte_drop_prefix (a64_encode i)
@@ -1515,6 +1513,7 @@ Proof.
   intros is rest k Hk.
   unfold a64_fetch32.
   rewrite <- (N.add_0_r (N.of_nat (4 * k)%nat)).
+  rewrite !a64_N_of_nat_add.
   assert (H0 : (0 < 4)%nat) by lia.
   assert (H1 : (1 < 4)%nat) by lia.
   assert (H2 : (2 < 4)%nat) by lia.
