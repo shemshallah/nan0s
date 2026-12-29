@@ -3019,6 +3019,30 @@ order for the rest of the P1 C++17 track.
   arrays and unsized inner dimensions, rejected by both host C compilers.
   New scratch `W_PARAM_BOUND` at `0xF096E` and `W_PARR_STATIC` at `0xF096F`.
 
+- **C17/C++ `#error`, `#line` and `__LINE__`**
+  (`tools/ncc_preline_gate.sh`): `q2_directive` recognizes `#error` and
+  `#line`; active `#error` reports `!C0062`, while skipped branches consume
+  both directives without diagnostics or state changes.  `#line` parses a
+  decimal digit-sequence `1..2147483647` (rejecting missing, signed, non-
+  decimal or overflowing numbers) and an optional string-literal filename
+  that is accepted and ignored, rejecting trailing junk/unterminated strings
+  with `!C0063`; on success `L_LINE` is set to `number - 1` so consuming the
+  newline makes the following logical line report the requested number.
+  `scan_ident` recognizes `__LINE__` by length/hash and emits a clean 32-bit
+  `K_INT` token carrying the current logical line (clearing stale
+  `LL`/`UNS`/`VALH` suffix state), so it works in enum constants, array
+  bounds, file-scope and block expressions.  Positive covers skipped
+  malformed `#line`/active-looking `#error`, nested skipped conditionals,
+  line directives with/without filenames, `__LINE__` in several contexts and
+  ULL-suffix isolation, host clang/gcc C17 parity and native x86-64; 12
+  negatives cover active/nested `#error` and malformed `#line`
+  (missing/signed/non-decimal/trailing junk/unterminated/overflow) rejected
+  by both host C compilers.  Limits: the filename is ignored for diagnostics
+  (`!C` diagnostics stay on the logical source line), `#line` arguments are
+  not macro-expanded, comments around `#line` arguments/trailing comments
+  are not parsed in directives, and `__FILE__`/`__DATE__`/`__TIME__` remain
+  unsupported.  No new kdata scratch words.
+
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array
   type after `=` when the current token is `{`, resolves the local/global

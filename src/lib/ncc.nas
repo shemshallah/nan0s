@@ -2718,6 +2718,14 @@ LA r1,@q2s_endif
 CALL @q2_bufeq
 CMP r1,r0
 JMP[NE] @q2dir_endif
+LA r1,@q2s_error
+CALL @q2_bufeq
+CMP r1,r0
+JMP[NE] @q2dir_error
+LA r1,@q2s_line
+CALL @q2_bufeq
+CMP r1,r0
+JMP[NE] @q2dir_line
 JMP @q2dir_eat
 q2dir_define:
 LD r1,r0,#W_Q2SKIP
@@ -2828,6 +2836,108 @@ CALL @q2_cond_else
 JMP @q2dir_eat
 q2dir_endif:
 CALL @q2_cond_pop
+JMP @q2dir_eat
+q2dir_error:
+LD r1,r0,#W_Q2SKIP
+CMP r1,r0
+JMP[NE] @q2dir_eat
+MOVI r1,98
+CALL @ncc_err
+q2dir_line:
+LD r1,r0,#W_Q2SKIP
+CMP r1,r0
+JMP[NE] @q2dir_eat
+; C17 #line requires a decimal digit-sequence 1..2147483647, optionally
+; followed by a string literal file name (the name is accepted and ignored;
+; line diagnostics keep the !C code line protocol).
+CALL @q2_skipsp
+CALL @lx_peek
+MOVI r2,48
+CMP r1,r2
+JMP[LT] @q2dl_bad
+MOVI r2,58
+CMP r1,r2
+JMP[GE] @q2dl_bad
+MOVI r1,0
+ST r1,r0,#W_Q2VAL
+q2dl_dig:
+CALL @lx_peek
+CALL @digit10
+MOVI r2,255
+CMP r1,r2
+JMP[EQ] @q2dl_dig_done
+ST r1,r0,#W_Q2T0
+CALL @lx_get
+LD r2,r0,#W_Q2VAL
+LA r3,0x0CCCCCCC
+CMPS r2,r3
+JMP[GT] @q2dl_bad
+MOVI r3,10
+MUL r2,r2,r3
+LD r3,r0,#W_Q2T0
+ADD r2,r2,r3
+CMPS r2,r0
+JMP[LT] @q2dl_bad
+LA r3,0x7FFFFFFF
+CMPS r2,r3
+JMP[GT] @q2dl_bad
+ST r2,r0,#W_Q2VAL
+JMP @q2dl_dig
+q2dl_dig_done:
+LD r1,r0,#W_Q2VAL
+CMPS r1,r0
+JMP[LE] @q2dl_bad
+LA r2,0x7FFFFFFF
+CMPS r1,r2
+JMP[GT] @q2dl_bad
+CALL @q2_skipsp
+CALL @lx_peek
+MOVI r2,10
+CMP r1,r2
+JMP[EQ] @q2dl_commit
+CMP r1,r0
+JMP[EQ] @q2dl_commit
+MOVI r2,34
+CMP r1,r2
+JMP[NE] @q2dl_bad
+CALL @lx_get
+q2dl_str:
+CALL @lx_get
+ST r1,r0,#L_CH
+CMP r1,r0
+JMP[EQ] @q2dl_bad
+MOVI r2,10
+CMP r1,r2
+JMP[EQ] @q2dl_bad
+MOVI r2,34
+CMP r1,r2
+JMP[EQ] @q2dl_str_done
+MOVI r2,92
+CMP r1,r2
+JMP[NE] @q2dl_str
+CALL @lx_get
+CMP r1,r0
+JMP[EQ] @q2dl_bad
+MOVI r2,10
+CMP r1,r2
+JMP[EQ] @q2dl_bad
+JMP @q2dl_str
+q2dl_str_done:
+CALL @q2_skipsp
+CALL @lx_peek
+MOVI r2,10
+CMP r1,r2
+JMP[EQ] @q2dl_commit
+CMP r1,r0
+JMP[NE] @q2dl_bad
+q2dl_commit:
+LD r1,r0,#W_Q2VAL
+SUB r1,r1,r13
+ST r1,r0,#L_LINE
+JMP @q2dir_eat
+q2dl_bad:
+MOVI r1,99
+CALL @ncc_err
 q2dir_eat:
 CALL @q2_eat
 q2dir_ret:
@@ -2853,6 +2963,10 @@ q2s_else:
 .str "else"
 q2s_endif:
 .str "endif"
+q2s_error:
+.str "error"
+q2s_line:
+.str "line"
 
 .include "ppexpr.nas"
 .include "nccinc.nas"
@@ -7897,6 +8011,25 @@ MOVI r1,#K_PUNCT
 ST r1,r0,#L_KIND
 JMP @si_d
 si_id:
+; C17/C++ predefined __LINE__ expands to an integer literal of the current
+; logical line number (updated by #line).
+LD r1,r0,#L_LEN
+MOVI r2,8
+CMP r1,r2
+JMP[NE] @si_id_ident
+LD r1,r0,#L_HASH
+LA r2,0xBBB1F5A7
+CMP r1,r2
+JMP[NE] @si_id_ident
+LD r1,r0,#L_LINE
+ST r1,r0,#L_VAL
+ST r0,r0,#L_VALH
+ST r0,r0,#L_LL
+ST r0,r0,#L_UNS
+MOVI r1,#K_INT
+ST r1,r0,#L_KIND
+JMP @si_d
+si_id_ident:
 ST r0,r0,#L_VAL
 MOVI r1,3
 ST r1,r0,#L_KIND

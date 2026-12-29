@@ -374,6 +374,10 @@ remaining text; `tools/ncc_macro_text.sh` gates the object-macro path.
   overflow `!C0091`, and a recursive include `!C0092`
 - conditional nesting up to 16 levels; inactive branches are skipped without
   tokenizing, including `#include` directives in dead branches
+- `#error` reports `!C0062` in active branches and is ignored in inactive
+  branches; `#line N ["file"]` updates the following logical line number
+  (`!C0063` for malformed arguments) and `__LINE__` expands to the current
+  logical line as an integer constant
 - line numbers are per file: an included file starts at line 1 and the
   including file's line count resumes after the directive
 

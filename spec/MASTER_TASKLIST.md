@@ -604,8 +604,9 @@ Agent rule:
       localeconv, snprintf/sscanf, mem/str extras, abs/labs/llabs
       (`ncc_iso_c17_gate` parts A+B, oracle and native x86-64).
 - [ ] Full C11/C17 lexical and preprocessor corner cases remaining:
-      report-style `#error`/`#line` edge cases, trigraph policy, UCN escapes
-      beyond the existing forms.
+      trigraph policy, UCN escapes beyond the existing forms, macro-expanded
+      `#line` arguments, and predefined `__FILE__`/`__DATE__`/`__TIME__`
+      (`#error`/`#line`/`__LINE__` covered by `ncc_preline_gate` below).
 - [x] `math.h` classification macros (`isnan/isinf/isfinite/signbit/
       fpclassify/isnormal`): registered as typed builtins B_ISNAN..B_FPCLASSIFY
       (310..315); `pp_arg_norm_emit` recognizes the classification id range,
@@ -4299,6 +4300,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       qualifier misuse and unsized inner dimensions rejected by both C hosts;
       new scratch W_PARAM_BOUND/W_PARR_STATIC at 0xF096E..0xF096F; gated by
       `ncc_arrbound_gate`.
+- [x] C17/C++ preprocessor `#error`, `#line` and `__LINE__`: q2_directive
+      dispatches `#error` (active branches report !C0062) and `#line`;
+      skipped branches consume both without diagnostics or state changes;
+      #line parses a decimal digit-sequence 1..2147483647 (rejecting missing,
+      signed, non-decimal and overflowing values) plus an optional ignored
+      string-literal filename, rejecting trailing junk/unterminated strings
+      with !C0063; successful #line sets L_LINE=number-1 before q2_eat
+      consumes the newline so the next source line reports the requested
+      logical line; scan_ident recognizes __LINE__ by length/hash and emits a
+      clean K_INT literal carrying the current logical line with stale
+      LL/UNS/VALH suffix state cleared; positive covers skipped malformed
+      #line/#error, nested conditionals, directives with/without filenames,
+      __LINE__ in enum constants/array bounds/file-scope/block expressions and
+      ULL-suffix isolation with host clang/gcc C17 parity and native x86-64;
+      12 negatives cover active/nested #error and malformed #line
+      (missing/signed/non-decimal/trailing junk/unterminated/overflow)
+      rejected by both host C compilers; limits: filename ignored for
+      diagnostics, no macro-expanded #line arguments or directive comment
+      parsing, no __FILE__/__DATE__/__TIME__; no new scratch words; gated by
+      `ncc_preline_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),
