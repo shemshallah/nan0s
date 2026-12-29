@@ -5076,7 +5076,9 @@ Proof.
     assert (Hreg54 : a64_reg s4 5 = N.of_nat k').
     { unfold s4. exact Hreg53. }
     assert (Hreg24 : a64_reg s4 2 = N.of_nat (20 + (off + 1))%nat).
-    { unfold s4. rewrite Hreg23.
+    { unfold s4.
+      change (a64_reg s3 2 = N.of_nat (20 + (off + 1))%nat).
+      rewrite Hreg23.
       replace (20 + (off + 1))%nat with (20 + off + 1)%nat by lia.
       reflexivity. }
     assert (Hreg64 : a64_reg s4 6 = b).
