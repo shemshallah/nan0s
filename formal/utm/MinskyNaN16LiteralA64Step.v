@@ -1753,7 +1753,7 @@ Definition a64_adc_w_carry_state : A64State :=
       (a64_set_reg
         (a64_state_with_reg_pc
           (a64_load_bytes (a64_encode
-            (a64_adc false false false 2 13 14)))
+            (a64_adc false false true 2 13 14)))
           0 0%N 0%N)
         13 0xFFFFFFFF%N)
       14 0%N)
@@ -1777,7 +1777,7 @@ Definition a64_sbc_w_borrow_state : A64State :=
       (a64_set_reg
         (a64_state_with_reg_pc
           (a64_load_bytes (a64_encode
-            (a64_adc false true false 6 7 8)))
+            (a64_adc false true true 6 7 8)))
           0 0%N 0%N)
         7 0%N)
       8 0%N)
