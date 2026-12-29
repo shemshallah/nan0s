@@ -2995,9 +2995,10 @@ order for the rest of the P1 C++17 track.
   `!C000A` missing `)` syntax, with host clang++/g++ rejecting every
   negative.  Limits at that slice: `static`/cv-qualified parameter array
   bounds (covered by the `ncc_arrbound_gate` item below), class member
-  functions returning pointer-to-array (`int (*C::m())[3]`) and direct nested
-  function-pointer declarators returning pointer-to-array without a typedef
-  alias (`int (*(*pf)(int))[3]`) remain unsupported; brace initialization of
+  functions returning pointer-to-array (`int (*C::m())[3]`, covered by the
+  `ncc_cpp_mempta_gate` item below) and direct nested function-pointer
+  declarators returning pointer-to-array without a typedef alias
+  (`int (*(*pf)(int))[3]`) remain unsupported; brace initialization of
   directly declared mixed array-of-pointer-to-array objects is covered by the
   `ncc_cpp_ptabrace_gate` item above.  New kdata scratch
   `W_PA_BCONST`/`W_PA_OBCONST`/`W_PA_OUTERFN`/`W_PA_TMP` occupy
@@ -3109,6 +3110,28 @@ order for the rest of the P1 C++17 track.
   preprocessor macro names, and `u8`/`u`/`U` literal prefixes remain open.
   New kdata scratch `W_UCN_LEN`/`W_UCN_BYTES`/`W_STR_CNT` occupy
   `0xF0971`..`0xF0973`.
+
+- **Class member functions returning pointer-to-array**
+  (`tools/ncc_cpp_mempta_gate.sh`): `p_at_inline_pta` detects in-class
+  `int (*m(params))[N]` method declarators and routes them through the normal
+  method deferral path, storing the pending flag in defer entry word 157;
+  `p_at_out_member_pta` detects out-of-line
+  `int (*Class[::Nested]::name(params))[N]` definitions and resolves the
+  qualified class chain before calling `p_method_define`.  `p_func` gains a
+  `W_PTA_PENDING` hook after trailing method specifiers: it consumes the outer
+  `)` and parses the trailing `[N]` suffix with `p_array_suffix`, wraps the
+  return type with `ty_ptr` before signature recording and body emission, and
+  keeps const/static/noexcept method handling.  `p_set_call_result` now copies
+  scalar/pointer return types into `W_LTYPE`, so direct indexing/sizeof of
+  member-call results (`c.m()[0][i]`, `sizeof(*c.get(0))`) works.  Positive
+  covers in-class and out-of-line definitions, prototypes, const/static
+  members, nested classes, indexing and sizeof with host clang++/g++ parity
+  and native x86-64; 10 negatives cover missing semicolon/bracket/array-end,
+  wrong return dimension/pointer/string conversions, undeclared names and
+  unknown class/member definitions rejected by both hosts.  Limits: base
+  element const on pointer-to-array returns and overloaded member PTA
+  return signatures are not separately tested; new scratch `W_PTA_PENDING` at
+  `0xF0974`.
 
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array

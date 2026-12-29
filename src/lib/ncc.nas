@@ -1892,6 +1892,7 @@
 .equ W_UCN_LEN    0xF0971  ; UTF-8 byte count for last parsed UCN escape
 .equ W_UCN_BYTES  0xF0972  ; packed UTF-8 bytes for last parsed UCN escape
 .equ W_STR_CNT    0xF0973  ; decoded character count for current string literal
+.equ W_PTA_PENDING 0xF0974 ; next/active function returns pointer-to-array
 .equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
 .equ W_PA_BCONST  0xF0969  ; pointer-to-array declarator base const flag
 .equ W_PA_OBCONST 0xF096A  ; saved outer-function pointer-to-array base const
@@ -3077,6 +3078,7 @@ LA r1,#NCC_DEFER
 ST r1,r0,#W_DEFER_BASEP
 ST r0,r0,#W_DEFER_N
 ST r0,r0,#W_DEFER_STK
+ST r0,r0,#W_PTA_PENDING
 MOVI r1,16
 ST r1,r0,#W_LOCALB
 ST r1,r0,#W_FRAMEB
@@ -13778,6 +13780,30 @@ JMP[NE] @pss_mem_l
 CALL @pss_opasgn_try
 CMP r1,r0
 JMP[NE] @pss_mem_l
+CALL @p_at_inline_pta
+CMP r1,r0
+JMP[EQ] @pss_not_inline_pta
+; member function returning pointer-to-array: expose the name token with
+; lookahead '(' and defer like a normal method; p_func's W_PTA_PENDING hook
+; consumes the outer ')' and '[N]' suffix and wraps the return type.
+CALL @p_adv
+CALL @p_adv
+CALL @p_peek
+MOVI r1,1
+ST r1,r0,#W_PTA_PENDING
+MOVI r1,0
+LD r2,r0,#W_SCLASS
+MOVI r3,1
+CMP r2,r3
+JMP[NE] @pssipta_kind
+MOVI r1,3
+pssipta_kind:
+LD r2,r0,#W_STRUCTID
+LD r3,r0,#W_STYPE
+LD r4,r0,#W_ACCESS
+CALL @defer_member_begin
+JMP @pss_mem_l
+pss_not_inline_pta:
 CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @pss_mem_normal_decl
@@ -44695,6 +44721,109 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; p_at_inline_pta: current token '('; lookahead pattern (* IDENT ( starts a
+; parenthesized member function declarator returning pointer-to-array.
+p_at_inline_pta:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_lex_save
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pait_no
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @pait_no
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pait_no
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pait_no
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pait_no
+MOVI r1,1
+JMP @pait_restore
+pait_no:
+MOVI r1,0
+pait_restore:
+ST r1,r0,#L_TMP0
+CALL @p_lex_restore
+LD r1,r0,#L_TMP0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_at_out_member_pta: current token '('; lookahead pattern
+; (* Class[::Nested]::name ( starts an out-of-line member function
+; definition returning pointer-to-array.
+p_at_out_member_pta:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @p_lex_save
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paom_no
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @paom_no
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @paom_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paom_no
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @paom_no
+paom_seg_l:
+CALL @p_adv
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @paom_no
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paom_no
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[EQ] @paom_seg_l
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @paom_no
+MOVI r1,1
+JMP @paom_restore
+paom_no:
+MOVI r1,0
+paom_restore:
+ST r1,r0,#L_TMP0
+CALL @p_lex_restore
+LD r1,r0,#L_TMP0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_at_funcptr_decl: 1 if the declarator starts with '(' '*'
 p_at_funcptr_decl:
 ST r15,r14,0
@@ -46669,6 +46798,9 @@ JMP[EQ] @pscr_agg
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[EQ] @pscr_ref
+; scalar/pointer results carry their return type as the expression type too
+LD r1,r0,#W_ETYPE
+ST r1,r0,#W_LTYPE
 ST r0,r0,#W_LVAL
 MOVI r1,1
 ST r1,r0,#W_RVAL
@@ -50202,6 +50334,9 @@ CALL @p_ptr_suffix
 ST r1,r0,#W_TY_TMP
 MOVI r1,1
 ST r1,r0,#W_DECLFLAG
+CALL @p_at_out_member_pta
+CMP r1,r0
+JMP[NE] @pde_out_member_pta
 CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @pde_not_fp
@@ -50222,6 +50357,68 @@ MOVI r1,#P_SEMI
 MOVI r2,24
 CALL @p_expect_p
 JMP @pde_d
+pde_out_member_pta:
+; out-of-line member function returning pointer-to-array:
+; int (*Class[::Nested]::name(params))[N] { ... }
+CALL @p_adv
+CALL @p_adv
+CALL @p_peek
+CALL @qual_first_sym_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pde_opta_bad
+CALL @sym_entry
+LD r3,r1,#SY_TYPE
+ST r3,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+pde_opta_l:
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pde_opta_bad
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pde_opta_bad
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pde_opta_final
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pde_opta_bad
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ADDI r3,r14,-1
+ST r2,r3,0
+CALL @p_adv
+JMP @pde_opta_l
+pde_opta_final:
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pde_opta_bad
+SUB r14,r14,r13
+LD r1,r14,0
+LD r2,r0,#W_TY_TMP
+ST r2,r0,#W_TY_ID
+MOVI r3,1
+ST r3,r0,#W_PTA_PENDING
+CALL @p_method_define
+JMP @pde_d
+pde_opta_bad:
+MOVI r1,72
+CALL @p_err
 pde_not_fp:
 LD r1,r0,#W_TY_TMP
 ST r1,r0,#W_TY_RET
@@ -51722,6 +51919,9 @@ LD r1,r0,#W_VIRT_DECL
 ST r1,r2,155
 LD r3,r0,#W_DECL_EXPLICIT
 ST r3,r2,156
+LD r3,r0,#W_PTA_PENDING
+ST r3,r2,157
+ST r0,r0,#W_PTA_PENDING
 CALL @defer_skip_member
 LD r2,r0,#W_DEFER_ENT
 ST r1,r2,153
@@ -52054,6 +52254,9 @@ pdr_p1_noctor:
 ; remain distinct
 MOVI r1,1
 ST r1,r0,#W_FORCENEW
+LD r3,r0,#W_DEFER_ENT
+LD r3,r3,157
+ST r3,r0,#W_PTA_PENDING
 LD r1,r0,#W_DEFER_MTY
 LD r2,r0,#W_DEFER_MRET
 CALL @p_method_define
@@ -52127,6 +52330,8 @@ pdr_p2_not_static:
 LD r2,r0,#W_DEFER_ENT
 LD r1,r2,154
 ST r1,r0,#W_PRESET_SYM
+LD r3,r2,157
+ST r3,r0,#W_PTA_PENDING
 LD r1,r0,#W_DEFER_MTY
 LD r2,r0,#W_DEFER_MRET
 CALL @p_method_define
@@ -56574,6 +56779,21 @@ CALL @p_adv
 MOVI r1,1
 ST r1,r0,#W_M_PURE
 pfu_spec_done:
+; pointer-to-array function return declarator: consume the outer ')' and
+; array suffix '[N]' that followed the parameter list, then wrap the return
+; type as pointer-to-array before recording the signature/body.
+LD r1,r0,#W_PTA_PENDING
+CMP r1,r0
+JMP[EQ] @pfu_no_pta_ret
+ST r0,r0,#W_PTA_PENDING
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LD r1,r0,#W_FUNCRET
+CALL @p_array_suffix
+CALL @ty_ptr
+ST r1,r0,#W_FUNCRET
+pfu_no_pta_ret:
 ; stamp override/final/pure flags on the method symbol
 LD r1,r0,#W_FUNCSYM
 CALL @sym_entry

@@ -4285,8 +4285,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const mutation/drop/assignment and !C000A missing `)` with host
       clang++/g++ rejecting every negative; limits at that slice: static/cv
       parameter array bounds (covered by the `ncc_arrbound_gate` item below),
-      class member functions returning pointer-to-array, direct nested
-      function-pointer return declarators without typedef alias (brace init of
+      class member functions returning pointer-to-array (covered by
+      `ncc_cpp_mempta_gate` below), direct nested function-pointer return
+      declarators without typedef alias (brace init of
       directly declared mixed array objects is covered by the
       `ncc_cpp_ptabrace_gate` item below); new scratch
       W_PA_BCONST/W_PA_OBCONST/W_PA_OUTERFN/W_PA_TMP at 0xF0969..0xF096C;
@@ -4376,6 +4377,25 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       macro names or u8/u/U literal prefixes; new scratch
       W_UCN_LEN/W_UCN_BYTES/W_STR_CNT at 0xF0971..0xF0973; gate checks
       include-closure duplicate labels; gated by `ncc_ucn_gate`.
+- [x] C++ class member functions returning pointer-to-array:
+      p_at_inline_pta recognizes in-class `int (*m(params))[N]` declarators
+      and defers them through defer_member_begin (entry word 157 carries the
+      pending flag); p_at_out_member_pta recognizes out-of-line
+      `int (*Class[::Nested]::name(params))[N]` definitions and resolves the
+      qualified class chain before p_method_define; p_func's W_PTA_PENDING
+      hook consumes the outer ')' and parses trailing '[N]' via
+      p_array_suffix, wraps W_FUNCRET with ty_ptr before signature/body, and
+      preserves const/static/noexcept method handling; p_set_call_result
+      copies scalar/pointer return types into W_LTYPE so direct indexing and
+      sizeof of member-call results work; positive covers inline/out-of-line
+      definitions, prototypes, const/static/nested-class members, calls,
+      indexing and sizeof with host clang++/g++ parity and native x86-64;
+      10 negatives cover missing semicolon/bracket/array-end, wrong return
+      dimension/pointer/string conversions, undeclared names and unknown
+      class/member definitions rejected by both hosts; limits: base element
+      const on pointer-to-array returns and overloaded PTA-return signatures
+      not separately tested; new scratch W_PTA_PENDING at 0xF0974; gated by
+      `ncc_cpp_mempta_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),
