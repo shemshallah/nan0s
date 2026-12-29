@@ -91,6 +91,7 @@ Inductive A64Instr :=
 | a64_ldr_x_idx (rt rn rm : nat)
 | a64_str_x_idx (rt rn rm : nat)
 | a64_logic_reg (is64 : bool) (op : A64LogicOp) (rd rn rm : nat)
+| a64_csel (is64 : bool) (inc : bool) (rd rn rm : nat) (cond : N)
 | a64_logic_shift (is64 : bool) (op : A64LogicOp) (invert : bool)
     (rd rn rm : nat) (shift : A64ShiftOp) (amount : N)
 | a64_add_reg (is64 is_sub : bool) (rd rn rm : nat)
@@ -188,6 +189,21 @@ Definition a64_logic_base (is64 : bool) (op : A64LogicOp) : N :=
   | a64_op_eor => if is64 then 0xCA000000%N else 0x4A000000%N
   | a64_op_ands => if is64 then 0xEA000000%N else 0x6A000000%N
   end.
+
+Definition a64_csel_word
+    (is64 : bool) (inc : bool) (rd rn rm : nat) (cond : N) : N :=
+  let base :=
+    if inc
+    then (if is64 then 0x9A800400%N else 0x1A800400%N)
+    else (if is64 then 0x9A800000%N else 0x1A800000%N) in
+  N.lor base
+    (N.lor (N.shiftl (N.land (N.of_nat rm) 0x1F%N) 16)
+      (N.lor (N.shiftl (N.land cond 0xF%N) 12)
+        (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
+               (N.land (N.of_nat rd) 0x1F%N)))).
+
+Definition a64_cset (is64 : bool) (rd : nat) (cond : N) : A64Instr :=
+  a64_csel is64 true rd 31 31 (N.lxor cond 1%N).
 
 Definition a64_shift_encoding_bits (shift : A64ShiftOp) : N :=
   match shift with
@@ -408,6 +424,8 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_str_x_idx rt rn rm => a64_idx_mem_word 0xF8207800%N rt rn rm
   | a64_logic_reg is64 op rd rn rm =>
       a64_reg4_word (a64_logic_base is64 op) rd rn rm
+  | a64_csel is64 inc rd rn rm cond =>
+      a64_csel_word is64 inc rd rn rm cond
   | a64_logic_shift is64 op invert rd rn rm shift amount =>
       a64_logic_shift_word is64 op invert rd rn rm shift amount
   | a64_add_reg is64 is_sub rd rn rm =>
@@ -519,6 +537,8 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
       (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_logic_reg _is64 _op rd rn rm =>
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_csel _is64 _inc rd rn rm cond =>
+      (rd < 31)%nat /\ (rn < 32)%nat /\ (rm < 32)%nat /\ (cond < 16)%N
   | a64_logic_shift is64 _op _invert rd rn rm _shift amount =>
       (rd < 31)%nat /\ (rn < 32)%nat /\ (rm < 32)%nat /\
       (amount < (if is64 then 64 else 32))%N
@@ -751,6 +771,16 @@ Example a64_encode_subs_x_smoke :
   [0xA2%N; 0x01%N; 0x0E%N; 0xEB%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_cset_eq_smoke :
+  a64_encode (a64_cset false 3 0%N) =
+  [0xE3%N; 0x17%N; 0x9F%N; 0x1A%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_csel_w_smoke :
+  a64_encode (a64_csel false false 2 5 6 1%N) =
+  [0xA2%N; 0x10%N; 0x86%N; 0x1A%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_orr_shift_x_smoke :
   a64_encode (a64_logic_shift true a64_op_orr false 7 7 13
     a64_shift_lsl 16%N) =
@@ -924,6 +954,8 @@ Print Assumptions a64_encode_lsr_imm_w_smoke.
 Print Assumptions a64_encode_lsr_imm_x_smoke.
 Print Assumptions a64_encode_asr_imm_x_smoke.
 Print Assumptions a64_encode_lsl_imm_x_48_smoke.
+Print Assumptions a64_encode_cset_eq_smoke.
+Print Assumptions a64_encode_csel_w_smoke.
 Print Assumptions a64_encode_orr_shift_x_smoke.
 Print Assumptions a64_encode_bic_w_smoke.
 Print Assumptions a64_encode_mvn_w_smoke.

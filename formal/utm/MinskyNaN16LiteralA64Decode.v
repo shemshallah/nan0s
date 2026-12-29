@@ -46,6 +46,9 @@ Definition a64_dec_adr_imm (w : N) : N :=
 Definition a64_dec_imm9 (w : N) : N :=
   N.land (N.shiftr w 12) 0x1FF%N.
 
+Definition a64_dec_csel_cond (w : N) : N :=
+  N.land (N.shiftr w 12) 0xF%N.
+
 Definition a64_dec_shift_op (w : N) : option A64ShiftOp :=
   match N.to_nat (N.land (N.shiftr w 22) 3%N) with
   | 0%nat => Some a64_shift_lsl
@@ -205,6 +208,18 @@ Definition a64_decode_word (w : N) : option A64Instr :=
   else if N.eqb (N.land w 0xFFE0FC00%N) 0xEA000000%N then
     Some (a64_logic_reg true a64_op_ands (a64_dec_rd w)
       (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE00C00%N) 0x1A800000%N then
+    Some (a64_csel false false (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_rm w) (a64_dec_csel_cond w))
+  else if N.eqb (N.land w 0xFFE00C00%N) 0x1A800400%N then
+    Some (a64_csel false true (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_rm w) (a64_dec_csel_cond w))
+  else if N.eqb (N.land w 0xFFE00C00%N) 0x9A800000%N then
+    Some (a64_csel true false (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_rm w) (a64_dec_csel_cond w))
+  else if N.eqb (N.land w 0xFFE00C00%N) 0x9A800400%N then
+    Some (a64_csel true true (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_rm w) (a64_dec_csel_cond w))
   else if N.eqb (N.land w 0xFF000000%N) 0x0A000000%N then
     a64_decode_logic_shift false a64_op_and w
   else if N.eqb (N.land w 0xFF000000%N) 0x2A000000%N then
@@ -484,6 +499,16 @@ Example a64_decode_subs_x_smoke :
   Some (a64_adds_reg true true 2 13 14).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_cset_eq_smoke :
+  a64_decode_word 0x1A9F17E3%N =
+  Some (a64_csel false true 3 31 31 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_csel_w_smoke :
+  a64_decode_word 0x1A8610A2%N =
+  Some (a64_csel false false 2 5 6 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_orr_shift_x_smoke :
   a64_decode_word 0xAA0D40E7%N =
   Some (a64_logic_shift true a64_op_orr false 7 7 13
@@ -659,6 +684,8 @@ Print Assumptions a64_decode_lsr_imm_w_smoke.
 Print Assumptions a64_decode_lsr_imm_x_smoke.
 Print Assumptions a64_decode_asr_imm_x_smoke.
 Print Assumptions a64_decode_lsl_imm_x_48_smoke.
+Print Assumptions a64_decode_cset_eq_smoke.
+Print Assumptions a64_decode_csel_w_smoke.
 Print Assumptions a64_decode_orr_shift_x_smoke.
 Print Assumptions a64_decode_bic_w_smoke.
 Print Assumptions a64_decode_mvn_w_smoke.

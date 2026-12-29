@@ -740,6 +740,64 @@ Example a64_step_mvn_w_smoke :
   a64_pc (a64_step a64_mvn_w_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_cset_eq_true_state : A64State :=
+  a64_set_flags
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_cset false 3 0%N)))
+      0 0%N 0%N)
+    true false.
+
+Definition a64_cset_eq_false_state : A64State :=
+  a64_set_flags
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_cset false 3 0%N)))
+      0 0%N 0%N)
+    false false.
+
+Definition a64_csel_true_state : A64State :=
+  a64_set_flags
+    (a64_set_reg
+      (a64_set_reg
+        (a64_state_with_reg_pc
+          (a64_load_bytes (a64_encode
+            (a64_csel false false 2 5 6 0%N)))
+          0 0%N 0%N)
+        5 0x11111111%N)
+      6 0x22222222%N)
+    true false.
+
+Definition a64_csel_false_state : A64State :=
+  a64_set_flags
+    (a64_set_reg
+      (a64_set_reg
+        (a64_state_with_reg_pc
+          (a64_load_bytes (a64_encode
+            (a64_csel false false 2 5 6 0%N)))
+          0 0%N 0%N)
+        5 0x11111111%N)
+      6 0x22222222%N)
+    false false.
+
+Example a64_step_cset_eq_true_smoke :
+  a64_reg (a64_step a64_cset_eq_true_state) 3 = 1%N /\
+  a64_pc (a64_step a64_cset_eq_true_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_cset_eq_false_smoke :
+  a64_reg (a64_step a64_cset_eq_false_state) 3 = 0%N /\
+  a64_pc (a64_step a64_cset_eq_false_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_csel_true_smoke :
+  a64_reg (a64_step a64_csel_true_state) 2 = 0x11111111%N /\
+  a64_pc (a64_step a64_csel_true_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_csel_false_smoke :
+  a64_reg (a64_step a64_csel_false_state) 2 = 0x22222222%N /\
+  a64_pc (a64_step a64_csel_false_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -896,3 +954,7 @@ Print Assumptions a64_step_str_w_post_neg_smoke.
 Print Assumptions a64_step_orr_shift_x_smoke.
 Print Assumptions a64_step_bic_w_smoke.
 Print Assumptions a64_step_mvn_w_smoke.
+Print Assumptions a64_step_cset_eq_true_smoke.
+Print Assumptions a64_step_cset_eq_false_smoke.
+Print Assumptions a64_step_csel_true_smoke.
+Print Assumptions a64_step_csel_false_smoke.
