@@ -4618,7 +4618,7 @@ Proof.
   assert (Hk32 : (18 < 2 ^ 32)%nat).
   { pose proof a64_two32_gt_256 as H256. lia. }
   assert (Hbound : (24 + 0 + 18 < 2 ^ 64)%nat).
-  { eapply Nat.lt_le_trans with (m := 2 ^ 6).
+  { eapply Nat.lt_le_trans with (m := (2 ^ 6)%nat).
     - change (42 < 64)%nat. lia.
     - apply Nat.pow_le_mono_r; lia. }
   assert (Hdisj : forall j, (j < 0 + 18)%nat ->
