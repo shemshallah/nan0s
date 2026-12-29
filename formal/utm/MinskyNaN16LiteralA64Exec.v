@@ -239,6 +239,15 @@ Definition a64_ror_val (is64 : bool) (v sh : N) : N :=
   else N.land (N.lor (N.shiftr x s)
                  (N.shiftl x (N.sub bits s))) mask.
 
+Definition a64_add_signed7_scaled
+    (scale base imm7 : N) : N :=
+  let off := N.shiftl (N.land imm7 0x7F%N) scale in
+  let bias := N.shiftl 0x80%N scale in
+  if N.ltb imm7 0x40%N
+  then N.land (N.add base off) a64_mask64
+  else N.land (N.add (N.add base off)
+                 (N.sub a64_two64 bias)) a64_mask64.
+
 Definition a64_byte_at (v : N) (i : nat) : N :=
   N.land (N.shiftr v (N.of_nat (8 * i))) 0xFF%N.
 
@@ -652,6 +661,26 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
   | a64_stur_x rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
       a64_set_mem s addr (N.land (a64_reg s rt) a64_mask64)
+  | a64_stp_x rt1 rt2 rn imm7 =>
+      let addr := a64_add_signed7_scaled 3%N (a64_reg s rn) imm7 in
+      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask64) in
+      a64_set_mem s1 (N.add addr 8%N)
+        (N.land (a64_reg s rt2) a64_mask64)
+  | a64_ldp_x rt1 rt2 rn imm7 =>
+      let addr := a64_add_signed7_scaled 3%N (a64_reg s rn) imm7 in
+      let v1 := N.land (a64_mem s addr) a64_mask64 in
+      let v2 := N.land (a64_mem s (N.add addr 8%N)) a64_mask64 in
+      a64_set_reg (a64_set_reg s rt1 v1) rt2 v2
+  | a64_stp_w rt1 rt2 rn imm7 =>
+      let addr := a64_add_signed7_scaled 2%N (a64_reg s rn) imm7 in
+      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask32) in
+      a64_set_mem s1 (N.add addr 4%N)
+        (N.land (a64_reg s rt2) a64_mask32)
+  | a64_ldp_w rt1 rt2 rn imm7 =>
+      let addr := a64_add_signed7_scaled 2%N (a64_reg s rn) imm7 in
+      let v1 := N.land (a64_mem s addr) a64_mask32 in
+      let v2 := N.land (a64_mem s (N.add addr 4%N)) a64_mask32 in
+      a64_set_reg (a64_set_reg s rt1 v1) rt2 v2
   | a64_ldr_w_post rt rn imm9 =>
       let addr := a64_reg s rn in
       let v := N.land (a64_mem s addr) a64_mask32 in
