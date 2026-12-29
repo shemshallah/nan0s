@@ -3041,7 +3041,7 @@ Qed.
 
 Lemma a64_two32_gt_256 : (256 < 2 ^ 32)%nat.
 Proof.
-  change (2 ^ 8 < 2 ^ 32).
+  change (2 ^ 8 < 2 ^ 32)%nat.
   apply Nat.pow_lt_mono_r; lia.
 Qed.
 
