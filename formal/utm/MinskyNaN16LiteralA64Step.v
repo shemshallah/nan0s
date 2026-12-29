@@ -195,6 +195,231 @@ Proof.
   apply unpack_pack_word_le_32.
 Qed.
 
+Lemma a64_load_bytes4tail_0 :
+  forall a b c d rest,
+    a64_load_bytes (a :: b :: c :: d :: rest) 0%N = a.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes4tail_1 :
+  forall a b c d rest,
+    a64_load_bytes (a :: b :: c :: d :: rest) 1%N = b.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes4tail_2 :
+  forall a b c d rest,
+    a64_load_bytes (a :: b :: c :: d :: rest) 2%N = c.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes4tail_3 :
+  forall a b c d rest,
+    a64_load_bytes (a :: b :: c :: d :: rest) 3%N = d.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes8_4 :
+  forall a b c d e f g h rest,
+    a64_load_bytes (a :: b :: c :: d :: e :: f :: g :: h :: rest)
+      4%N = e.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes8_5 :
+  forall a b c d e f g h rest,
+    a64_load_bytes (a :: b :: c :: d :: e :: f :: g :: h :: rest)
+      5%N = f.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes8_6 :
+  forall a b c d e f g h rest,
+    a64_load_bytes (a :: b :: c :: d :: e :: f :: g :: h :: rest)
+      6%N = g.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_load_bytes8_7 :
+  forall a b c d e f g h rest,
+    a64_load_bytes (a :: b :: c :: d :: e :: f :: g :: h :: rest)
+      7%N = h.
+Proof. intros. vm_compute. reflexivity. Qed.
+
+Lemma a64_byte_le32_append_0 :
+  forall w rest,
+    a64_byte (a64_load_bytes (a64_le32 w ++ rest)) 0%N =
+    N.land w 255%N.
+Proof.
+  intros w rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes4tail_0.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_append_1 :
+  forall w rest,
+    a64_byte (a64_load_bytes (a64_le32 w ++ rest)) 1%N =
+    N.land (N.shiftr w 8) 255%N.
+Proof.
+  intros w rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes4tail_1.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_append_2 :
+  forall w rest,
+    a64_byte (a64_load_bytes (a64_le32 w ++ rest)) 2%N =
+    N.land (N.shiftr (N.shiftr w 8) 8) 255%N.
+Proof.
+  intros w rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes4tail_2.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_append_3 :
+  forall w rest,
+    a64_byte (a64_load_bytes (a64_le32 w ++ rest)) 3%N =
+    N.land (N.shiftr (N.shiftr (N.shiftr w 8) 8) 8) 255%N.
+Proof.
+  intros w rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes4tail_3.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_second_0 :
+  forall w1 w2 rest,
+    a64_byte (a64_load_bytes
+      (a64_le32 w1 ++ a64_le32 w2 ++ rest)) 4%N =
+    N.land w2 255%N.
+Proof.
+  intros w1 w2 rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes8_4.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_second_1 :
+  forall w1 w2 rest,
+    a64_byte (a64_load_bytes
+      (a64_le32 w1 ++ a64_le32 w2 ++ rest)) 5%N =
+    N.land (N.shiftr w2 8) 255%N.
+Proof.
+  intros w1 w2 rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes8_5.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_second_2 :
+  forall w1 w2 rest,
+    a64_byte (a64_load_bytes
+      (a64_le32 w1 ++ a64_le32 w2 ++ rest)) 6%N =
+    N.land (N.shiftr (N.shiftr w2 8) 8) 255%N.
+Proof.
+  intros w1 w2 rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes8_6.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_byte_le32_second_3 :
+  forall w1 w2 rest,
+    a64_byte (a64_load_bytes
+      (a64_le32 w1 ++ a64_le32 w2 ++ rest)) 7%N =
+    N.land (N.shiftr (N.shiftr (N.shiftr w2 8) 8) 8) 255%N.
+Proof.
+  intros w1 w2 rest.
+  unfold a64_byte, a64_le32.
+  cbn [pack_word_le_aux app].
+  rewrite a64_load_bytes8_7.
+  rewrite N_land_255_land_255.
+  reflexivity.
+Qed.
+
+Lemma a64_fetch32_append_left :
+  forall w rest,
+    a64_fetch32 (a64_load_bytes (a64_le32 w ++ rest)) 0%N =
+    N.land w 0xFFFFFFFF%N.
+Proof.
+  intros w rest.
+  unfold a64_fetch32.
+  cbn [N.add].
+  rewrite a64_byte_le32_append_0.
+  rewrite a64_byte_le32_append_1.
+  rewrite a64_byte_le32_append_2.
+  rewrite a64_byte_le32_append_3.
+  change (unpack_word_le (pack_word_le_aux 4 w) =
+          N.land w 0xFFFFFFFF%N).
+  apply unpack_pack_word_le_32.
+Qed.
+
+Lemma a64_fetch32_append_second :
+  forall w1 w2 rest,
+    a64_fetch32
+      (a64_load_bytes (a64_le32 w1 ++ a64_le32 w2 ++ rest)) 4%N =
+    N.land w2 0xFFFFFFFF%N.
+Proof.
+  intros w1 w2 rest.
+  unfold a64_fetch32.
+  cbn [N.add].
+  rewrite a64_byte_le32_second_0.
+  rewrite a64_byte_le32_second_1.
+  rewrite a64_byte_le32_second_2.
+  rewrite a64_byte_le32_second_3.
+  change (unpack_word_le (pack_word_le_aux 4 w2) =
+          N.land w2 0xFFFFFFFF%N).
+  apply unpack_pack_word_le_32.
+Qed.
+
+Lemma a64_fetch_instr_program2_zero :
+  forall i j rest,
+    a64_fetch_instr
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode i ++ a64_encode j ++ rest))
+        0 0%N 0%N) =
+    a64_decode_word (a64_word i).
+Proof.
+  intros i j rest.
+  change (a64_decode_word
+    (a64_fetch32
+      (a64_load_bytes
+        (a64_le32 (a64_word i) ++ a64_le32 (a64_word j) ++ rest))
+      0%N) =
+    a64_decode_word (a64_word i)).
+  rewrite a64_fetch32_append_left.
+  apply a64_decode_word_mask32.
+Qed.
+
+Lemma a64_fetch_instr_program2_four :
+  forall i j rest,
+    a64_fetch_instr
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode i ++ a64_encode j ++ rest))
+        0 0%N 4%N) =
+    a64_decode_word (a64_word j).
+Proof.
+  intros i j rest.
+  change (a64_decode_word
+    (a64_fetch32
+      (a64_load_bytes
+        (a64_le32 (a64_word i) ++ a64_le32 (a64_word j) ++ rest))
+      4%N) =
+    a64_decode_word (a64_word j)).
+  rewrite a64_fetch32_append_second.
+  apply a64_decode_word_mask32.
+Qed.
+
 Lemma a64_fetch_instr_encoded :
   forall i,
     a64_fetch_instr
@@ -2214,6 +2439,26 @@ Print Assumptions a64_load_bytes4_0.
 Print Assumptions a64_load_bytes4_1.
 Print Assumptions a64_load_bytes4_2.
 Print Assumptions a64_load_bytes4_3.
+Print Assumptions a64_load_bytes4tail_0.
+Print Assumptions a64_load_bytes4tail_1.
+Print Assumptions a64_load_bytes4tail_2.
+Print Assumptions a64_load_bytes4tail_3.
+Print Assumptions a64_load_bytes8_4.
+Print Assumptions a64_load_bytes8_5.
+Print Assumptions a64_load_bytes8_6.
+Print Assumptions a64_load_bytes8_7.
+Print Assumptions a64_byte_le32_append_0.
+Print Assumptions a64_byte_le32_append_1.
+Print Assumptions a64_byte_le32_append_2.
+Print Assumptions a64_byte_le32_append_3.
+Print Assumptions a64_byte_le32_second_0.
+Print Assumptions a64_byte_le32_second_1.
+Print Assumptions a64_byte_le32_second_2.
+Print Assumptions a64_byte_le32_second_3.
+Print Assumptions a64_fetch32_append_left.
+Print Assumptions a64_fetch32_append_second.
+Print Assumptions a64_fetch_instr_program2_zero.
+Print Assumptions a64_fetch_instr_program2_four.
 Print Assumptions a64_byte_le32_0.
 Print Assumptions a64_byte_le32_1.
 Print Assumptions a64_byte_le32_2.

@@ -3332,7 +3332,11 @@ with concrete round-trip smoke checks.  `MinskyNaN16LiteralA64Step.v`
 adds little-endian 32-bit instruction fetch (using `unpack_word_le`),
 proves that fetching from encoded instruction bytes yields the masked
 word and connects to `a64_decode_word` via
-`a64_fetch_instr_encoded` / `a64_fetch_instr_encoded_some`, and adds a
+`a64_fetch_instr_encoded` / `a64_fetch_instr_encoded_some`, and
+appended-program fetch lemmas (`a64_fetch32_append_left`,
+`a64_fetch32_append_second`, `a64_fetch_instr_program2_zero`,
+`a64_fetch_instr_program2_four`) for locating two consecutive encoded
+instructions in a larger byte stream, and adds a
 PC-indexed `fetch -> decode -> exec` step, and concrete two-instruction smoke
 runs against the AArch64 draft bytes, including an eight-instruction
 sequence that exercises MOVZ and STR and checks PC, registers and
