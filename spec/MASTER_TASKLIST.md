@@ -4412,9 +4412,29 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       dimension, const-drop, parameter and cast/pointer conversions plus
       missing outer ')'/']' syntax rejected by both hosts; limits: struct
       field members (separate pssfp parser), abstract using/cast type-ids
-      (p_funcptr_type), inner pointer qualifiers/const and nested
-      member-function-pointer forms remain open; new scratch W_NPTA/W_NPTA_C
-      at 0xF0975..0xF0976; gated by `ncc_cpp_nestedpta_gate`.
+      (p_funcptr_type, covered by `ncc_cpp_nestedptatype_gate` below), inner
+      pointer qualifiers/const and nested member-function-pointer forms remain
+      open; new scratch W_NPTA/W_NPTA_C at 0xF0975..0xF0976; gated by
+      `ncc_cpp_nestedpta_gate`.
+- [x] C++ abstract/cast type-id nested function-pointer declarators returning
+      pointer-to-array: p_funcptr_type detects inner '(' + '*' after the initial
+      outer star in `int (*(*)(int))[3]`, accepts an optional inner name,
+      parses params with TCMASK/TCBIT/PA_BCONST save/restore, consumes outer
+      ')' and '[N]' via p_array_suffix, wraps return type with
+      ty_ptr/ty_ptr_const and builds TY_FUNC before the normal pointer wrapper;
+      fixes p_funcptr_type parameter-state restore from direct negative LD
+      offsets to ADDI+LD so const base survives and const function-type aliases
+      (`const int (*())[3]`) retain pointee const; positive covers plain/const
+      using aliases, init from functions, alias parameters, static_cast and
+      C-style casts, recursive abstract parameter aliases, const function-type
+      alias pointers, calls/indexing/sizeof/assignment with host clang++/g++
+      parity and native x86-64; 10 negatives cover missing inner
+      star/parens/bracket diagnostics and mismatched return dimension/parameter/
+      const or invalid static_cast conversions rejected by both hosts; limits:
+      struct field members (pssfp), direct named nested PTA parameters in
+      PTA-returning function definitions (p_funcptr_decl recursion), inner
+      pointer qualifiers/const and nested member-function-pointer forms remain
+      open; no new scratch words; gated by `ncc_cpp_nestedptatype_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),

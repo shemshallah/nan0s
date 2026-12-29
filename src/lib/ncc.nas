@@ -45188,6 +45188,41 @@ CMP r1,r2
 JMP[NE] @pfat_no_name
 CALL @p_adv
 pfat_no_name:
+; direct nested abstract/named function-pointer declarator returning
+; pointer-to-array: int (*(*[name])(params))[N] (one outer star already
+; consumed).  Current token is the inner grouping '(' and lookahead is '*'.
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pfat_no_nested
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pfat_no_nested
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pfat_no_nested
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @pfat_no_nested
+ADDI r5,r14,-4
+LD r1,r5,0
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pfat_no_nested
+ADDI r5,r14,-6
+LD r1,r5,0
+CMP r1,r0
+JMP[NE] @pfat_no_nested
+ADDI r5,r14,-3
+LD r1,r5,0
+CMP r1,r0
+JMP[NE] @pfat_no_nested
+JMP @pfat_nested
+pfat_no_nested:
 ; abstract function type returning a pointer-to-array: (*())[N]
 MOVI r1,#P_LPAREN
 CALL @p_at_p
@@ -45206,11 +45241,14 @@ ADD r14,r14,r13
 CALL @p_funcptr_param_list
 ST r1,r0,#W_PA_TMP
 ST r2,r0,#W_FP_VAR
-LD r2,r14,-1
+ADDI r5,r14,-1
+LD r2,r5,0
 ST r2,r0,#W_PA_BCONST
-LD r2,r14,-2
+ADDI r5,r14,-2
+LD r2,r5,0
 ST r2,r0,#W_FP_TCBIT
-LD r2,r14,-3
+ADDI r5,r14,-3
+LD r2,r5,0
 ST r2,r0,#W_FP_TCMASK
 ADDI r14,r14,-3
 LD r1,r0,#W_PA_TMP
@@ -45242,6 +45280,91 @@ ST r1,r0,#W_FP_TMP
 MOVI r1,1
 ST r1,r0,#W_PA_OUTERFN
 JMP @pfat_wrap
+pfat_nested:
+CALL @p_adv
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+; optional inner name is accepted and ignored in abstract type-ids
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pfat_nested_nn
+CALL @p_adv
+pfat_nested_nn:
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+; save TCMASK/TCBIT/PA_BCONST across parameter type parsing
+LD r1,r0,#W_FP_TCMASK
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_FP_TCBIT
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_PA_BCONST
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_funcptr_param_list
+ST r1,r0,#W_PA_TMP
+ST r2,r0,#W_FP_VAR
+ADDI r5,r14,-1
+LD r2,r5,0
+ST r2,r0,#W_PA_BCONST
+ADDI r5,r14,-2
+LD r2,r5,0
+ST r2,r0,#W_FP_TCBIT
+ADDI r5,r14,-3
+LD r2,r5,0
+ST r2,r0,#W_FP_TCMASK
+ADDI r14,r14,-3
+LD r1,r0,#W_PA_TMP
+ADDI r5,r14,-2
+ST r1,r5,0
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+; pointer-to-array return suffix is required on this nested form
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pfat_nested_arr
+MOVI r1,10
+CALL @p_err
+pfat_nested_arr:
+ADDI r5,r14,-7
+LD r1,r5,0
+CALL @p_array_suffix
+LD r2,r0,#W_PA_BCONST
+CMP r2,r0
+JMP[NE] @pfat_nested_const
+CALL @ty_ptr
+JMP @pfat_nested_ret
+pfat_nested_const:
+CALL @ty_ptr_const
+pfat_nested_ret:
+ST r1,r0,#W_FP_TMP
+ADDI r5,r14,-2
+LD r2,r5,0
+CALL @ty_func
+ST r1,r0,#W_PA_TMP
+LD r2,r0,#W_FPTYPEP
+ADDI r5,r14,-2
+LD r3,r5,0
+SUB r2,r2,r3
+LD r1,r0,#W_PA_TMP
+CALL @ty_func_set_params
+LD r1,r0,#W_FP_VAR
+CMP r1,r0
+JMP[EQ] @pfat_nested_novar
+LD r1,r0,#W_PA_TMP
+MOVI r2,1
+CALL @ty_func_set_variadic
+ST r1,r0,#W_PA_TMP
+pfat_nested_novar:
+LD r1,r0,#W_PA_TMP
+ST r1,r0,#W_FP_TMP
+JMP @pfat_no_rq_type
 pfat_inner_dims:
 ; optional inner array suffix: array of function pointers
 MOVI r1,0

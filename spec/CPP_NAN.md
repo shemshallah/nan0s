@@ -3152,9 +3152,36 @@ order for the rest of the P1 C++17 track.
   has host clang++/g++ parity and native x86-64; 10 negatives cover return
   dimension, const-drop, parameter and cast/pointer conversions plus missing
   outer `)`/`]` syntax, rejected by both hosts.  Limits: struct field members
-  (separate `pssfp` parser), abstract `using`/cast type-ids (`p_funcptr_type`),
-  inner pointer qualifiers/const and nested member-function-pointer forms
-  remain open.  New scratch `W_NPTA`/`W_NPTA_C` occupy `0xF0975`..`0xF0976`.
+  (separate `pssfp` parser), abstract `using`/cast type-ids (`p_funcptr_type`,
+  covered by the `ncc_cpp_nestedptatype_gate` item below), inner pointer
+  qualifiers/const and nested member-function-pointer forms remain open.  New
+  scratch `W_NPTA`/`W_NPTA_C` occupy `0xF0975`..`0xF0976`.
+
+- **Abstract/cast type-id form of nested function-pointer declarators
+  returning pointer-to-array** (`tools/ncc_cpp_nestedptatype_gate.sh`):
+  `p_funcptr_type` detects the inner grouping `(` followed by `*` after the
+  initial outer star in abstract declarators such as
+  `int (*(*)(int))[3]`, accepts an optional inner name, parses the parameter
+  list with `TCMASK`/`TCBIT`/`PA_BCONST` save/restore, consumes the outer `)`
+  and trailing `[N]` suffix with `p_array_suffix`, wraps the return type with
+  `ty_ptr` or `ty_ptr_const`, builds `TY_FUNC`, and lets the normal
+  pointer-layer wrapper produce the pointer-to-function type.  Also fixes the
+  existing negative-offset restore reads in `p_funcptr_type`'s parameter-list
+  state save/restore to use `ADDI` + `LD` (negative direct `LD`/`ST`
+  immediates are zero-extended), so const base elements survive parameter
+  parsing and const function-type aliases such as `const int (*())[3]` retain
+  their pointee const.  Positive covers `using` aliases (plain and const
+  return), initialization from functions, alias parameters, functions
+  returning pointer-to-array with alias parameters, `static_cast` and C-style
+  casts to abstract nested type-ids, recursive abstract parameter type aliases,
+  const function-type alias function pointers, calls/indexing/`sizeof` and
+  assignment with host clang++/g++ parity and native x86-64; 10 negatives cover
+  missing inner star/parentheses/bracket diagnostics and mismatched return
+  dimension/parameter/const or invalid `static_cast` conversions, rejected by
+  both hosts.  Limits: struct field members remain on the separate `pssfp`
+  path; direct named nested PTA parameters in PTA-returning function
+  definitions (p_funcptr_decl recursion), inner pointer qualifiers/const and
+  nested member-function-pointer forms remain open.  No new scratch words.
 
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array
