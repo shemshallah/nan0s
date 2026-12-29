@@ -1428,7 +1428,7 @@ Proof.
   induction is as [|i rest IH].
   - reflexivity.
   - change (length (a64_encode i ++ a64_program_bytes rest) =
-            4 * S (length rest)).
+            (4 * S (length rest))%nat).
     rewrite length_app, a64_encode_length, IH.
     lia.
 Qed.
@@ -1477,7 +1477,7 @@ Lemma a64_byte_program_nth :
     (k < length is)%nat ->
     (j < 4)%nat ->
     a64_byte (a64_load_bytes (a64_program_bytes is ++ rest)
-      (N.add (N.of_nat (4 * k)) (N.of_nat j))) =
+      (N.add (N.of_nat (4 * k)%nat) (N.of_nat j))) =
     a64_byte (a64_load_bytes
       (a64_encode (nth k is a64_nop) ++ rest) (N.of_nat j)).
 Proof.
@@ -1509,12 +1509,12 @@ Lemma a64_fetch32_program_nth :
   forall is rest k,
     (k < length is)%nat ->
     a64_fetch32 (a64_load_bytes (a64_program_bytes is ++ rest))
-      (N.of_nat (4 * k)) =
+      (N.of_nat (4 * k)%nat) =
     N.land (a64_word (nth k is a64_nop)) 0xFFFFFFFF%N.
 Proof.
   intros is rest k Hk.
   unfold a64_fetch32.
-  rewrite <- (N.add_0_r (N.of_nat (4 * k))).
+  rewrite <- (N.add_0_r (N.of_nat (4 * k)%nat)).
   assert (H0 : (0 < 4)%nat) by lia.
   assert (H1 : (1 < 4)%nat) by lia.
   assert (H2 : (2 < 4)%nat) by lia.
@@ -1538,7 +1538,7 @@ Qed.
 Lemma a64_fetch_instr_program_nth :
   forall is rest k s,
     (k < length is)%nat ->
-    a64_pc s = N.of_nat (4 * k) ->
+    a64_pc s = N.of_nat (4 * k)%nat ->
     a64_mem s = a64_load_bytes (a64_program_bytes is ++ rest) ->
     a64_fetch_instr s =
       a64_decode_word (a64_word (nth k is a64_nop)).
@@ -1556,7 +1556,7 @@ Lemma a64_step_program_nth :
     (k < length is)%nat ->
     nth k is a64_nop = i ->
     a64_decode_word (a64_word i) = Some i ->
-    a64_pc s = N.of_nat (4 * k) ->
+    a64_pc s = N.of_nat (4 * k)%nat ->
     a64_mem s = a64_load_bytes (a64_program_bytes is ++ rest) ->
     a64_halted s = false ->
     a64_step s =
@@ -1578,7 +1578,7 @@ Lemma a64_step_program_nth_control :
     (k < length is)%nat ->
     nth k is a64_nop = i ->
     a64_decode_word (a64_word i) = Some i ->
-    a64_pc s = N.of_nat (4 * k) ->
+    a64_pc s = N.of_nat (4 * k)%nat ->
     a64_mem s = a64_load_bytes (a64_program_bytes is ++ rest) ->
     a64_halted s = false ->
     a64_is_control i = true ->
@@ -1594,7 +1594,7 @@ Lemma a64_step_program_nth_noncontrol :
     (k < length is)%nat ->
     nth k is a64_nop = i ->
     a64_decode_word (a64_word i) = Some i ->
-    a64_pc s = N.of_nat (4 * k) ->
+    a64_pc s = N.of_nat (4 * k)%nat ->
     a64_mem s = a64_load_bytes (a64_program_bytes is ++ rest) ->
     a64_halted s = false ->
     a64_is_control i = false ->
