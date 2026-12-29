@@ -4650,7 +4650,7 @@ Qed.
 (** ** Symbolic byte-fill loop *)
 
 Definition a64_code_ok (mem base : N -> N) : Prop :=
-  forall i, i < 20 -> mem (N.of_nat i) = base (N.of_nat i).
+  forall i, (i < 20)%nat -> mem (N.of_nat i) = base (N.of_nat i).
 
 Lemma a64_fetch32_code_ok :
   forall mem base k,
