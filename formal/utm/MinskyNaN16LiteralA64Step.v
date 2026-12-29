@@ -1828,6 +1828,7 @@ Proof.
     rewrite a64_fetch32_set_mem_uart_12.
     replace 12%N with (N.of_nat (4 * 3)%nat) by reflexivity.
     rewrite Hmem2.
+    unfold a64_program_mem.
     rewrite a64_fetch32_program_nth by exact Hk3.
     rewrite a64_decode_word_mask32.
     change (a64_decode_word (a64_word a64_wfi) = Some a64_wfi).
