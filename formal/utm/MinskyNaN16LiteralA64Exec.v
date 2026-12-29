@@ -726,9 +726,7 @@ Lemma a64_exec_logic_shift_reg :
       (a64_reg s rn) (a64_reg s rm) shift amount.
 Proof.
   intros. unfold a64_exec.
-  destruct op; try apply a64_set_reg_same.
-  unfold a64_set_flags, a64_set_reg. cbn.
-  rewrite Nat.eqb_refl. reflexivity.
+  destruct op; apply a64_set_reg_same.
 Qed.
 
 Lemma a64_exec_adds_reg :
