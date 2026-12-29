@@ -420,86 +420,6 @@ Proof.
   apply a64_decode_word_mask32.
 Qed.
 
-Lemma a64_step_program2_nop :
-  forall j rest,
-    a64_step
-      (a64_state_with_reg_pc
-        (a64_load_bytes (a64_encode a64_nop ++ a64_encode j ++ rest))
-        0 0%N 0%N) =
-    a64_state_with_reg_pc
-      (a64_load_bytes (a64_encode a64_nop ++ a64_encode j ++ rest))
-      0 0%N 4%N.
-Proof.
-  intros j rest.
-  set (s := a64_state_with_reg_pc
-    (a64_load_bytes (a64_encode a64_nop ++ a64_encode j ++ rest))
-    0 0%N 0%N).
-  assert (Hfetch : a64_fetch_instr s = Some a64_nop).
-  { unfold s. rewrite a64_fetch_instr_program2_zero.
-    apply a64_decode_encode_nop. }
-  rewrite (a64_step_of_fetch s a64_nop eq_refl Hfetch).
-  cbn [a64_is_control a64_exec].
-  unfold s. cbn. reflexivity.
-Qed.
-
-Lemma a64_step_program2_wfi_second :
-  forall i rest,
-    a64_step
-      (a64_state_with_reg_pc
-        (a64_load_bytes (a64_encode i ++ a64_encode a64_wfi ++ rest))
-        0 0%N 4%N) =
-    a64_set_halted
-      (a64_state_with_reg_pc
-        (a64_load_bytes (a64_encode i ++ a64_encode a64_wfi ++ rest))
-        0 0%N 4%N) true.
-Proof.
-  intros i rest.
-  set (s := a64_state_with_reg_pc
-    (a64_load_bytes (a64_encode i ++ a64_encode a64_wfi ++ rest))
-    0 0%N 4%N).
-  assert (Hfetch : a64_fetch_instr s = Some a64_wfi).
-  { unfold s. rewrite a64_fetch_instr_program2_four.
-    apply a64_decode_encode_wfi. }
-  rewrite (a64_step_of_fetch s a64_wfi eq_refl Hfetch).
-  cbn [a64_is_control a64_exec].
-  reflexivity.
-Qed.
-
-Lemma a64_run2_program_nop_wfi_smoke :
-  forall rest,
-    a64_halted
-      (a64_run 2%nat
-        (a64_state_with_reg_pc
-          (a64_load_bytes
-            (a64_encode a64_nop ++ a64_encode a64_wfi ++ rest))
-          0 0%N 0%N)) = true /\
-    a64_pc
-      (a64_run 2%nat
-        (a64_state_with_reg_pc
-          (a64_load_bytes
-            (a64_encode a64_nop ++ a64_encode a64_wfi ++ rest))
-          0 0%N 0%N)) = 4%N.
-Proof.
-  intro rest.
-  change (a64_halted
-    (a64_step
-      (a64_step
-        (a64_state_with_reg_pc
-          (a64_load_bytes
-            (a64_encode a64_nop ++ a64_encode a64_wfi ++ rest))
-          0 0%N 0%N))) = true /\
-    a64_pc
-      (a64_step
-        (a64_step
-          (a64_state_with_reg_pc
-            (a64_load_bytes
-              (a64_encode a64_nop ++ a64_encode a64_wfi ++ rest))
-            0 0%N 0%N))) = 4%N).
-  rewrite a64_step_program2_nop.
-  rewrite a64_step_program2_wfi_second.
-  split; reflexivity.
-Qed.
-
 Lemma a64_fetch_instr_encoded :
   forall i,
     a64_fetch_instr
@@ -705,6 +625,86 @@ Proof.
   intros i j Hdec Hctl.
   rewrite (a64_step_encoded_some i j Hdec).
   rewrite Hctl. reflexivity.
+Qed.
+
+Lemma a64_step_program2_nop :
+  forall j rest,
+    a64_step
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode a64_nop ++ a64_encode j ++ rest))
+        0 0%N 0%N) =
+    a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode a64_nop ++ a64_encode j ++ rest))
+      0 0%N 4%N.
+Proof.
+  intros j rest.
+  set (s := a64_state_with_reg_pc
+    (a64_load_bytes (a64_encode a64_nop ++ a64_encode j ++ rest))
+    0 0%N 0%N).
+  assert (Hfetch : a64_fetch_instr s = Some a64_nop).
+  { unfold s. rewrite a64_fetch_instr_program2_zero.
+    apply a64_decode_encode_nop. }
+  rewrite (a64_step_of_fetch s a64_nop eq_refl Hfetch).
+  cbn [a64_is_control a64_exec].
+  unfold s. cbn. reflexivity.
+Qed.
+
+Lemma a64_step_program2_wfi_second :
+  forall i rest,
+    a64_step
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode i ++ a64_encode a64_wfi ++ rest))
+        0 0%N 4%N) =
+    a64_set_halted
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode i ++ a64_encode a64_wfi ++ rest))
+        0 0%N 4%N) true.
+Proof.
+  intros i rest.
+  set (s := a64_state_with_reg_pc
+    (a64_load_bytes (a64_encode i ++ a64_encode a64_wfi ++ rest))
+    0 0%N 4%N).
+  assert (Hfetch : a64_fetch_instr s = Some a64_wfi).
+  { unfold s. rewrite a64_fetch_instr_program2_four.
+    apply a64_decode_encode_wfi. }
+  rewrite (a64_step_of_fetch s a64_wfi eq_refl Hfetch).
+  cbn [a64_is_control a64_exec].
+  reflexivity.
+Qed.
+
+Lemma a64_run2_program_nop_wfi_smoke :
+  forall rest,
+    a64_halted
+      (a64_run 2%nat
+        (a64_state_with_reg_pc
+          (a64_load_bytes
+            (a64_encode a64_nop ++ a64_encode a64_wfi ++ rest))
+          0 0%N 0%N)) = true /\
+    a64_pc
+      (a64_run 2%nat
+        (a64_state_with_reg_pc
+          (a64_load_bytes
+            (a64_encode a64_nop ++ a64_encode a64_wfi ++ rest))
+          0 0%N 0%N)) = 4%N.
+Proof.
+  intro rest.
+  change (a64_halted
+    (a64_step
+      (a64_step
+        (a64_state_with_reg_pc
+          (a64_load_bytes
+            (a64_encode a64_nop ++ a64_encode a64_wfi ++ rest))
+          0 0%N 0%N))) = true /\
+    a64_pc
+      (a64_step
+        (a64_step
+          (a64_state_with_reg_pc
+            (a64_load_bytes
+              (a64_encode a64_nop ++ a64_encode a64_wfi ++ rest))
+            0 0%N 0%N))) = 4%N).
+  rewrite a64_step_program2_nop.
+  rewrite a64_step_program2_wfi_second.
+  split; reflexivity.
 Qed.
 
 Lemma a64_fetch_encode_nop :
