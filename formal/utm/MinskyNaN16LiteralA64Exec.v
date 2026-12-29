@@ -681,6 +681,52 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let v1 := N.land (a64_mem s addr) a64_mask32 in
       let v2 := N.land (a64_mem s (N.add addr 4%N)) a64_mask32 in
       a64_set_reg (a64_set_reg s rt1 v1) rt2 v2
+  | a64_stp_x_pre rt1 rt2 rn imm7 =>
+      let addr := a64_add_signed7_scaled 3%N (a64_reg s rn) imm7 in
+      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask64) in
+      let s2 := a64_set_mem s1 (N.add addr 8%N)
+        (N.land (a64_reg s rt2) a64_mask64) in
+      a64_set_reg s2 rn addr
+  | a64_ldp_x_pre rt1 rt2 rn imm7 =>
+      let addr := a64_add_signed7_scaled 3%N (a64_reg s rn) imm7 in
+      let v1 := N.land (a64_mem s addr) a64_mask64 in
+      let v2 := N.land (a64_mem s (N.add addr 8%N)) a64_mask64 in
+      a64_set_reg (a64_set_reg (a64_set_reg s rt1 v1) rt2 v2) rn addr
+  | a64_stp_w_pre rt1 rt2 rn imm7 =>
+      let addr := a64_add_signed7_scaled 2%N (a64_reg s rn) imm7 in
+      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask32) in
+      let s2 := a64_set_mem s1 (N.add addr 4%N)
+        (N.land (a64_reg s rt2) a64_mask32) in
+      a64_set_reg s2 rn addr
+  | a64_ldp_w_pre rt1 rt2 rn imm7 =>
+      let addr := a64_add_signed7_scaled 2%N (a64_reg s rn) imm7 in
+      let v1 := N.land (a64_mem s addr) a64_mask32 in
+      let v2 := N.land (a64_mem s (N.add addr 4%N)) a64_mask32 in
+      a64_set_reg (a64_set_reg (a64_set_reg s rt1 v1) rt2 v2) rn addr
+  | a64_stp_x_post rt1 rt2 rn imm7 =>
+      let addr := a64_reg s rn in
+      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask64) in
+      let s2 := a64_set_mem s1 (N.add addr 8%N)
+        (N.land (a64_reg s rt2) a64_mask64) in
+      a64_set_reg s2 rn (a64_add_signed7_scaled 3%N addr imm7)
+  | a64_ldp_x_post rt1 rt2 rn imm7 =>
+      let addr := a64_reg s rn in
+      let v1 := N.land (a64_mem s addr) a64_mask64 in
+      let v2 := N.land (a64_mem s (N.add addr 8%N)) a64_mask64 in
+      let s1 := a64_set_reg (a64_set_reg s rt1 v1) rt2 v2 in
+      a64_set_reg s1 rn (a64_add_signed7_scaled 3%N addr imm7)
+  | a64_stp_w_post rt1 rt2 rn imm7 =>
+      let addr := a64_reg s rn in
+      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask32) in
+      let s2 := a64_set_mem s1 (N.add addr 4%N)
+        (N.land (a64_reg s rt2) a64_mask32) in
+      a64_set_reg s2 rn (a64_add_signed7_scaled 2%N addr imm7)
+  | a64_ldp_w_post rt1 rt2 rn imm7 =>
+      let addr := a64_reg s rn in
+      let v1 := N.land (a64_mem s addr) a64_mask32 in
+      let v2 := N.land (a64_mem s (N.add addr 4%N)) a64_mask32 in
+      let s1 := a64_set_reg (a64_set_reg s rt1 v1) rt2 v2 in
+      a64_set_reg s1 rn (a64_add_signed7_scaled 2%N addr imm7)
   | a64_ldr_w_post rt rn imm9 =>
       let addr := a64_reg s rn in
       let v := N.land (a64_mem s addr) a64_mask32 in
