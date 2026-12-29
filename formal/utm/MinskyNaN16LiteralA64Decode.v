@@ -267,6 +267,18 @@ Definition a64_decode_word (w0 : N) : option A64Instr :=
   else if N.eqb (N.land w 0xFFE00C00%N) 0x9A800400%N then
     Some (a64_csel true true (a64_dec_rd w) (a64_dec_rn w)
       (a64_dec_rm w) (a64_dec_csel_cond w))
+  else if N.eqb (N.land w 0xFFE00C00%N) 0x5A800000%N then
+    Some (a64_csinv false (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_rm w) (a64_dec_csel_cond w))
+  else if N.eqb (N.land w 0xFFE00C00%N) 0x5A800400%N then
+    Some (a64_csneg false (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_rm w) (a64_dec_csel_cond w))
+  else if N.eqb (N.land w 0xFFE00C00%N) 0xDA800000%N then
+    Some (a64_csinv true (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_rm w) (a64_dec_csel_cond w))
+  else if N.eqb (N.land w 0xFFE00C00%N) 0xDA800400%N then
+    Some (a64_csneg true (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_rm w) (a64_dec_csel_cond w))
   else if N.eqb (N.land w 0xFF000000%N) 0x0A000000%N then
     a64_decode_logic_shift false a64_op_and w
   else if N.eqb (N.land w 0xFF000000%N) 0x2A000000%N then
@@ -633,6 +645,16 @@ Example a64_decode_sub_shift_w_smoke :
   Some (a64_add_shift false true 2 5 4 a64_shift_lsl 1%N).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_csinv_w_smoke :
+  a64_decode_word 0x5A8600A2%N =
+  Some (a64_csinv false 2 5 6 0%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_csneg_x_smoke :
+  a64_decode_word 0xDA8B1549%N =
+  Some (a64_csneg true 9 10 11 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_cset_eq_smoke :
   a64_decode_word 0x1A9F17E3%N =
   Some (a64_csel false true 3 31 31 1%N).
@@ -960,6 +982,8 @@ Print Assumptions a64_decode_lsl_imm_x_48_smoke.
 Print Assumptions a64_decode_add_shift_x_smoke.
 Print Assumptions a64_decode_add_shift_w_smoke.
 Print Assumptions a64_decode_sub_shift_w_smoke.
+Print Assumptions a64_decode_csinv_w_smoke.
+Print Assumptions a64_decode_csneg_x_smoke.
 Print Assumptions a64_decode_cset_eq_smoke.
 Print Assumptions a64_decode_csel_w_smoke.
 Print Assumptions a64_decode_orr_shift_x_smoke.

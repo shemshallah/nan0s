@@ -350,6 +350,21 @@ Definition a64_ubfx_val
   let fieldmask := N.sub (N.shiftl 1%N width) 1%N in
   N.land (N.shiftr (N.land v mask) lsb) (N.land fieldmask mask).
 
+Definition a64_csinv_val
+    (is64 : bool) (a b : N) (take_a : bool) : N :=
+  let mask := a64_width_mask is64 in
+  let aa := N.land a mask in
+  let bb := N.land b mask in
+  if take_a then aa else N.lxor bb mask.
+
+Definition a64_csneg_val
+    (is64 : bool) (a b : N) (take_a : bool) : N :=
+  let mask := a64_width_mask is64 in
+  let aa := N.land a mask in
+  let bb := N.land b mask in
+  if take_a then aa
+  else if is64 then a64_sub_x 0%N bb else a64_sub_w 0%N bb.
+
 Definition a64_csel_val
     (is64 : bool) (inc : bool) (a b : N) (take_a : bool) : N :=
   let mask := a64_width_mask is64 in
@@ -634,6 +649,14 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
   | a64_csel is64 inc rd rn rm cond =>
       a64_set_reg s rd
         (a64_csel_val is64 inc (a64_reg s rn) (a64_reg s rm)
+          (a64_cond_holds cond s))
+  | a64_csinv is64 rd rn rm cond =>
+      a64_set_reg s rd
+        (a64_csinv_val is64 (a64_reg s rn) (a64_reg s rm)
+          (a64_cond_holds cond s))
+  | a64_csneg is64 rd rn rm cond =>
+      a64_set_reg s rd
+        (a64_csneg_val is64 (a64_reg s rn) (a64_reg s rm)
           (a64_cond_holds cond s))
   | a64_logic_shift is64 op invert rd rn rm shift amount =>
       let v := a64_logic_shift_val is64 op invert
@@ -1083,6 +1106,24 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_csinv_reg :
+  forall s is64 rd rn rm cond,
+    a64_reg (a64_exec (a64_csinv is64 rd rn rm cond) s) rd =
+    a64_csinv_val is64 (a64_reg s rn) (a64_reg s rm)
+      (a64_cond_holds cond s).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_csneg_reg :
+  forall s is64 rd rn rm cond,
+    a64_reg (a64_exec (a64_csneg is64 rd rn rm cond) s) rd =
+    a64_csneg_val is64 (a64_reg s rn) (a64_reg s rm)
+      (a64_cond_holds cond s).
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
 Lemma a64_exec_csel_reg :
   forall s is64 inc rd rn rm cond,
     a64_reg (a64_exec (a64_csel is64 inc rd rn rm cond) s) rd =
@@ -1276,6 +1317,8 @@ Print Assumptions a64_exec_strb_w_post_rn.
 Print Assumptions a64_exec_ldrh_w_post_rn.
 Print Assumptions a64_exec_strh_w_post_rn.
 Print Assumptions a64_exec_ldr_w_post_rn.
+Print Assumptions a64_exec_csinv_reg.
+Print Assumptions a64_exec_csneg_reg.
 Print Assumptions a64_exec_csel_reg.
 Print Assumptions a64_exec_add_shift_reg.
 Print Assumptions a64_exec_adds_shift_reg.
