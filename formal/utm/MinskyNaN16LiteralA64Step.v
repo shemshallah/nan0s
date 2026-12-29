@@ -371,7 +371,7 @@ Lemma a64_step_encoded_some :
         4%N.
 Proof.
   intros i j Hdec.
-  exact (a64_step_of_fetch _
+  exact (a64_step_of_fetch
     (a64_state_of_mem (a64_load_bytes (a64_encode i))) j eq_refl
     (a64_fetch_instr_encoded_some i j Hdec)).
 Qed.
