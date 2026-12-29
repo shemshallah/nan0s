@@ -4279,13 +4279,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       12 negatives cover !C0048 mixed/return dimension mismatches, !C000B
       const mutation/drop/assignment and !C000A missing `)` with host
       clang++/g++ rejecting every negative; limits at that slice: static/cv
-      array bounds, class member functions returning pointer-to-array, direct
-      nested function-pointer return declarators without typedef alias (brace
-      init of directly declared mixed array objects is covered by the
+      parameter array bounds (covered by the `ncc_arrbound_gate` item below),
+      class member functions returning pointer-to-array, direct nested
+      function-pointer return declarators without typedef alias (brace init of
+      directly declared mixed array objects is covered by the
       `ncc_cpp_ptabrace_gate` item below); new scratch
       W_PA_BCONST/W_PA_OBCONST/W_PA_OUTERFN/W_PA_TMP at 0xF0969..0xF096C;
       gated by `ncc_cpp_ptrarray2_gate` (native x86-64 positive + 12
       negatives).
+- [x] C parameter array qualifier/static bounds: W_PARAM_BOUND around
+      p_param_suffix lets p_array_suffix parse optional const/volatile/restrict
+      and static modifiers before parameter bounds (int a[static 3],
+      [const 4], [static const 5], [const static 5]); static bounds must be
+      present and nonnegative (!C0048); non-parameter arrays still reject
+      qualifiers/static via p_cexpr; p_param_suffix saves/restores flag across
+      nested function-pointer parameter parsing; positive covers prototypes,
+      definitions and calls with clang/gcc C17 parity and native x86-64; 12
+      negatives cover missing/negative/float/malformed bounds, local/global
+      qualifier misuse and unsized inner dimensions rejected by both C hosts;
+      new scratch W_PARAM_BOUND/W_PARR_STATIC at 0xF096E..0xF096F; gated by
+      `ncc_arrbound_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),

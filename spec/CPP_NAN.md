@@ -2993,14 +2993,31 @@ order for the rest of the P1 C++17 track.
   mismatches, `!C000B` const-element mutation/const-drop initialization/call/
   return and const-pointer assignment (including a using alias), and
   `!C000A` missing `)` syntax, with host clang++/g++ rejecting every
-  negative.  Limits at that slice: `static`/cv-qualified array bounds, class
-  member functions returning pointer-to-array (`int (*C::m())[3]`) and direct
-  nested function-pointer declarators returning pointer-to-array without a
-  typedef alias (`int (*(*pf)(int))[3]`) remain unsupported; brace
-  initialization of directly declared mixed array-of-pointer-to-array objects
-  is covered by the next `ncc_cpp_ptabrace_gate` item.  New kdata scratch
+  negative.  Limits at that slice: `static`/cv-qualified parameter array
+  bounds (covered by the `ncc_arrbound_gate` item below), class member
+  functions returning pointer-to-array (`int (*C::m())[3]`) and direct nested
+  function-pointer declarators returning pointer-to-array without a typedef
+  alias (`int (*(*pf)(int))[3]`) remain unsupported; brace initialization of
+  directly declared mixed array-of-pointer-to-array objects is covered by the
+  `ncc_cpp_ptabrace_gate` item above.  New kdata scratch
   `W_PA_BCONST`/`W_PA_OBCONST`/`W_PA_OUTERFN`/`W_PA_TMP` occupy
   `0xF0969`..`0xF096C`.
+
+- **C parameter array qualifiers and `static` bounds**
+  (`tools/ncc_arrbound_gate.sh`): `W_PARAM_BOUND` is set around
+  `p_param_suffix` so `p_array_suffix` accepts optional `const`, `volatile`,
+  `restrict` and `static` modifiers before a parameter array bound
+  (`int a[static 3]`, `const int a[const 4]`, `[static const 5]`,
+  `[const static 5]`); a `static` bound must be present and nonnegative
+  (`!C0048`), while qualifiers outside parameter declarators remain rejected
+  by normal constant-expression parsing.  `p_param_suffix` saves/restores the
+  flag across recursive pointer/function-pointer parameter parsing and retains
+  existing array-to-pointer parameter adjustment and prototypes/linking.
+  Positive covers prototypes, definitions and calls with all modifier forms,
+  clang/gcc C17 parity and native x86-64; 12 negatives cover missing, negative,
+  floating and malformed bounds plus static/cv qualifiers in local/global
+  arrays and unsized inner dimensions, rejected by both host C compilers.
+  New scratch `W_PARAM_BOUND` at `0xF096E` and `W_PARR_STATIC` at `0xF096F`.
 
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array

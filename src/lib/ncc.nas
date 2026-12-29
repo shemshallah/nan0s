@@ -1874,6 +1874,8 @@
 .equ W_FPM_RQ     0xF0953  ; struct field member-pointer ref qualifier (0/1/2)
 .equ W_FPM_NOEXC  0xF0954  ; struct field function-pointer noexcept flag
 .equ W_FPM_STARS  0xF096D  ; struct field pointer/member-pointer star count
+.equ W_PARAM_BOUND 0xF096E ; parsing function parameter array bounds
+.equ W_PARR_STATIC 0xF096F ; current parameter array bound has static
 .equ W_MPC_TGT    0xF0955  ; member-pointer conversion target type
 .equ W_MPC_SRC    0xF0956  ; member-pointer conversion source type
 .equ W_MPC_TK     0xF0957  ; member-pointer conversion target kind
@@ -42897,13 +42899,65 @@ CALL @p_at_p
 CMP r1,r0
 JMP[EQ] @pasu_wrap
 CALL @p_adv
+ST r0,r0,#W_PARR_STATIC
+; C parameter array declarators allow qualifiers and `static` before the
+; bound: [const 3], [volatile 3], [static 3], [static const 3], ...
+pasu_parq:
+LD r1,r0,#W_PARAM_BOUND
+CMP r1,r0
+JMP[EQ] @pasu_parq_done
+LD r1,r0,#W_TKA
+MOVI r2,#K_KEYWORD
+CMP r1,r2
+JMP[NE] @pasu_parq_done
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_STATIC
+CMP r1,r2
+JMP[EQ] @pasu_parq_static
+MOVI r2,#KW_CONST
+CMP r1,r2
+JMP[EQ] @pasu_parq_qual
+MOVI r2,#KW_VOLATILE
+CMP r1,r2
+JMP[EQ] @pasu_parq_qual
+MOVI r2,#KW_RESTRICT
+CMP r1,r2
+JMP[EQ] @pasu_parq_qual
+JMP @pasu_parq_done
+pasu_parq_static:
+MOVI r1,1
+ST r1,r0,#W_PARR_STATIC
+pasu_parq_qual:
+CALL @p_adv
+JMP @pasu_parq
+pasu_parq_done:
 MOVI r1,#P_RBRACK
 CALL @p_at_p
 CMP r1,r0
 JMP[NE] @pasu_zero
 CALL @p_cexpr
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_PARR_STATIC
+CMP r1,r0
+JMP[EQ] @pasu_parq_ok
+ADDI r3,r14,-1
+LD r1,r3,0
+CMPS r1,r0
+JMP[GE] @pasu_parq_ok
+MOVI r1,72
+CALL @p_err
+pasu_parq_ok:
+ADDI r14,r14,-1
+LD r1,r14,0
 JMP @pasu_get
 pasu_zero:
+LD r1,r0,#W_PARR_STATIC
+CMP r1,r0
+JMP[EQ] @pasu_zero_ok
+MOVI r1,72
+CALL @p_err
+pasu_zero_ok:
 MOVI r1,0
 pasu_get:
 LD r2,r0,#W_ARRND
@@ -44810,8 +44864,13 @@ RET
 p_param_suffix:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r2,r0,#W_PARAM_BOUND
+ST r2,r14,0
+ADD r14,r14,r13
 ST r1,r14,0
 ADD r14,r14,r13
+MOVI r2,1
+ST r2,r0,#W_PARAM_BOUND
 LD r1,r0,#W_TKA
 MOVI r2,#K_PUNCT
 CMP r1,r2
@@ -44846,7 +44905,10 @@ ppsf_adj:
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @ty_param_adj
-ADDI r14,r14,-1
+ADDI r3,r14,-2
+LD r2,r3,0
+ST r2,r0,#W_PARAM_BOUND
+ADDI r14,r14,-2
 SUB r14,r14,r13
 LD r15,r14,0
 RET
