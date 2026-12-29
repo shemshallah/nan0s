@@ -3152,10 +3152,11 @@ order for the rest of the P1 C++17 track.
   has host clang++/g++ parity and native x86-64; 10 negatives cover return
   dimension, const-drop, parameter and cast/pointer conversions plus missing
   outer `)`/`]` syntax, rejected by both hosts.  Limits: struct field members
-  (separate `pssfp` parser), abstract `using`/cast type-ids (`p_funcptr_type`,
-  covered by the `ncc_cpp_nestedptatype_gate` item below), inner pointer
-  qualifiers/const and nested member-function-pointer forms remain open.  New
-  scratch `W_NPTA`/`W_NPTA_C` occupy `0xF0975`..`0xF0976`.
+  (separate `pssfp` parser, covered by the `ncc_cpp_ptafield_gate` item below),
+  abstract `using`/cast type-ids (`p_funcptr_type`, covered by the
+  `ncc_cpp_nestedptatype_gate` item below), inner pointer qualifiers/const and
+  nested member-function-pointer forms remain open.  New scratch
+  `W_NPTA`/`W_NPTA_C` occupy `0xF0975`..`0xF0976`.
 
 - **Abstract/cast type-id form of nested function-pointer declarators
   returning pointer-to-array** (`tools/ncc_cpp_nestedptatype_gate.sh`):
@@ -3179,9 +3180,33 @@ order for the rest of the P1 C++17 track.
   missing inner star/parentheses/bracket diagnostics and mismatched return
   dimension/parameter/const or invalid `static_cast` conversions, rejected by
   both hosts.  Limits: struct field members remain on the separate `pssfp`
-  path; direct named nested PTA parameters in PTA-returning function
-  definitions (p_funcptr_decl recursion), inner pointer qualifiers/const and
-  nested member-function-pointer forms remain open.  No new scratch words.
+  path (covered by the `ncc_cpp_ptafield_gate` item below); direct named nested
+  PTA parameters in PTA-returning function definitions (p_funcptr_decl
+  recursion), inner pointer qualifiers/const and nested member-function-pointer
+  forms remain open.  No new scratch words.
+
+- **Struct/class data member fields with pointer-to-array and nested
+  function-pointer PTA declarators** (`tools/ncc_cpp_ptafield_gate.sh`):
+  `pssfp` now accepts plain pointer-to-array data members (`int (*p)[3]`,
+  `const int (*cp)[3]`) by checking for a trailing `[` after the declarator
+  grouping, parsing the suffix with `p_array_suffix` and wrapping with
+  `ty_ptr`/`ty_ptr_const`; it detects nested direct function-pointer PTA
+  fields (`int (*(*f)(int))[3]`) after the outer star via `W_FPM_NPTA`, closes
+  the outer grouping and parses `[N]` before building `TY_FUNC`; base-element
+  const is saved in `W_FPM_BCONST`.  Optional inner array suffixes after the
+  field name are stored in `W_FPM_PADN`/`W_FPM_PADD` and wrapped with
+  `ty_array`, covering arrays of pointer-to-array fields and arrays of nested
+  function-pointer-to-PTA fields.  Positive covers struct/class/nested-struct
+  fields, base-const fields, default member initializers, copy initialization,
+  calls/indexing/`sizeof` with host clang++/g++ parity and native x86-64; 10
+  negatives cover missing brackets/parentheses, malformed nested grouping,
+  dimension/parameter mismatches, const-drop assignments and nested
+  const-return mismatches rejected by both hosts.  Limits: top-level
+  pointer-object const field declarators (`int (* const p)[3]`), static data
+  members with parenthesized pointer-to-array declarators, inner pointer
+  qualifiers/const and nested member-function-pointer PTA forms remain open.
+  New scratch `W_FPM_BCONST`/`W_FPM_NPTA`/`W_FPM_PADN`/`W_FPM_PADD` occupy
+  `0xF0977`..`0xF0981`.
 
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array

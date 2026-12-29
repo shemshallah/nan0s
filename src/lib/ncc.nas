@@ -1895,6 +1895,10 @@
 .equ W_PTA_PENDING 0xF0974 ; next/active function returns pointer-to-array
 .equ W_NPTA       0xF0975  ; nested direct function-pointer PTA declarator active
 .equ W_NPTA_C     0xF0976  ; saved base const for nested pointer-to-array return
+.equ W_FPM_BCONST  0xF0977  ; struct field pointer-to-array base const flag
+.equ W_FPM_NPTA    0xF0978  ; struct field nested function-pointer PTA active
+.equ W_FPM_PADN    0xF0979  ; struct field inner array dimension count
+.equ W_FPM_PADD    0xF097A  ; struct field inner array dimensions (8)
 .equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
 .equ W_PA_BCONST  0xF0969  ; pointer-to-array declarator base const flag
 .equ W_PA_OBCONST 0xF096A  ; saved outer-function pointer-to-array base const
@@ -13810,10 +13814,15 @@ pss_not_inline_pta:
 CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @pss_mem_normal_decl
-; function-pointer or member-function-pointer member:
-; RET (*name)(params) or RET (Class::*name)(params)
+; function-pointer, pointer-to-array, or member-function-pointer member:
+; RET (*name)(params), RET (*name)[N], RET (*(*name)(params))[N] or
+; RET (Class::*name)(params)
 LD r1,r0,#W_STYPE
 ST r1,r0,#W_FPRET
+LD r1,r0,#W_TCONST
+ST r1,r0,#W_FPM_BCONST
+ST r0,r0,#W_FPM_NPTA
+ST r0,r0,#W_FPM_PADN
 LD r1,r0,#W_PARAMP
 ST r1,r0,#W_FPSTART
 ST r0,r0,#W_FPNP
@@ -13838,6 +13847,40 @@ CALL @p_expect_p
 MOVI r1,1
 ST r1,r0,#W_FPM_STARS
 pssfp_stars:
+; direct nested function-pointer field returning pointer-to-array:
+; RET (*(*name)(params))[N] (one outer star already consumed)
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pssfp_star_loop
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pssfp_star_loop
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pssfp_star_loop
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @pssfp_star_loop
+LD r1,r0,#W_FPM_STARS
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pssfp_star_loop
+LD r1,r0,#W_FPM_MF
+CMP r1,r0
+JMP[NE] @pssfp_star_loop
+CALL @p_adv
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+MOVI r1,1
+ST r1,r0,#W_FPM_NPTA
+JMP @pssfp_name
+pssfp_star_loop:
 MOVI r1,#P_STAR
 CALL @p_at_p
 CMP r1,r0
@@ -13865,9 +13908,71 @@ CALL @sym_entry
 LD r2,r0,#W_ACCESS
 ST r2,r1,#SY_CLS
 CALL @p_adv
+pssfp_after_name:
+; optional inner array suffix (array of pointer/function-pointer fields)
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pssfp_dims_done
+CALL @p_adv
+MOVI r1,#P_RBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pssfp_dim_zero
+CALL @p_cexpr
+JMP @pssfp_dim_got
+pssfp_dim_zero:
+MOVI r1,0
+pssfp_dim_got:
+LD r2,r0,#W_FPM_PADN
+MOVI r3,8
+CMP r2,r3
+JMP[LT] @pssfp_dim_room
+MOVI r1,70
+CALL @p_err
+pssfp_dim_room:
+LA r3,#W_FPM_PADD
+ADD r3,r3,r2
+ST r1,r3,0
+ADDI r2,r2,1
+ST r2,r0,#W_FPM_PADN
+MOVI r1,#P_RBRACK
+MOVI r2,33
+CALL @p_expect_p
+JMP @pssfp_after_name
+pssfp_dims_done:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
+; after the closing ')' either '(' starts a function-pointer parameter list
+; or '[' starts the trailing pointer-to-array suffix
+MOVI r1,#P_LPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pssfp_params_go
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pssfp_plain_pta
+MOVI r1,10
+CALL @p_err
+pssfp_plain_pta:
+LD r1,r0,#W_FPRET
+CALL @p_array_suffix
+LD r2,r0,#W_FPM_BCONST
+CMP r2,r0
+JMP[NE] @pssfp_pta_const
+CALL @ty_ptr
+JMP @pssfp_pta_store
+pssfp_pta_const:
+CALL @ty_ptr_const
+pssfp_pta_store:
+ST r1,r0,#W_STYPE
+LD r2,r0,#W_FPM_STARS
+ADDI r2,r2,-1
+ST r2,r0,#W_FPM_STARS
+JMP @pssfp_stars_wrap
+pssfp_params_go:
 MOVI r1,#P_LPAREN
 MOVI r2,9
 CALL @p_expect_p
@@ -13995,6 +14100,34 @@ JMP[EQ] @pssfp_noexc_done
 CALL @p_noexcept_spec
 ST r1,r0,#W_FPM_NOEXC
 pssfp_noexc_done:
+; direct nested function-pointer field returning pointer-to-array: close
+; outer grouping and parse trailing '[N]' into a pointer-to-array return type
+LD r2,r0,#W_FPM_NPTA
+CMP r2,r0
+JMP[EQ] @pssfp_no_npta_ret
+ST r0,r0,#W_FPM_NPTA
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pssfp_npta_arr
+MOVI r1,10
+CALL @p_err
+pssfp_npta_arr:
+LD r1,r0,#W_FPRET
+CALL @p_array_suffix
+LD r2,r0,#W_FPM_BCONST
+CMP r2,r0
+JMP[NE] @pssfp_npta_const
+CALL @ty_ptr
+JMP @pssfp_npta_store
+pssfp_npta_const:
+CALL @ty_ptr_const
+pssfp_npta_store:
+ST r1,r0,#W_FPRET
+pssfp_no_npta_ret:
 LD r1,r0,#W_FPRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
@@ -14047,10 +14180,11 @@ JMP @pssfp_wrap_l
 pssfp_plain_wrap:
 LD r1,r0,#W_TY_TMP
 ST r1,r0,#W_STYPE
+pssfp_stars_wrap:
 LD r2,r0,#W_FPM_STARS
 pssfp_wrap_l:
 CMP r2,r0
-JMP[EQ] @pss_mem_sized
+JMP[EQ] @pssfp_dims_chk
 LD r1,r0,#W_STYPE
 CALL @ty_ptr
 ST r1,r0,#W_STYPE
@@ -14058,6 +14192,19 @@ LD r2,r0,#W_FPM_STARS
 SUB r2,r2,r13
 ST r2,r0,#W_FPM_STARS
 JMP @pssfp_wrap_l
+pssfp_dims_chk:
+LD r2,r0,#W_FPM_PADN
+CMP r2,r0
+JMP[EQ] @pss_mem_sized
+ADDI r2,r2,-1
+ST r2,r0,#W_FPM_PADN
+LA r3,#W_FPM_PADD
+ADD r3,r3,r2
+LD r2,r3,0
+LD r1,r0,#W_STYPE
+CALL @ty_array
+ST r1,r0,#W_STYPE
+JMP @pssfp_dims_chk
 pss_mem_normal_decl:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT

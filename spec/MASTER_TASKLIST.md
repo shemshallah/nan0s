@@ -4411,10 +4411,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       has host clang++/g++ parity and native x86-64; 10 negatives cover return
       dimension, const-drop, parameter and cast/pointer conversions plus
       missing outer ')'/']' syntax rejected by both hosts; limits: struct
-      field members (separate pssfp parser), abstract using/cast type-ids
-      (p_funcptr_type, covered by `ncc_cpp_nestedptatype_gate` below), inner
-      pointer qualifiers/const and nested member-function-pointer forms remain
-      open; new scratch W_NPTA/W_NPTA_C at 0xF0975..0xF0976; gated by
+      field members (separate pssfp parser, covered by `ncc_cpp_ptafield_gate`
+      below), abstract using/cast type-ids (p_funcptr_type, covered by
+      `ncc_cpp_nestedptatype_gate` below), inner pointer qualifiers/const and
+      nested member-function-pointer forms remain open; new scratch
+      W_NPTA/W_NPTA_C at 0xF0975..0xF0976; gated by
       `ncc_cpp_nestedpta_gate`.
 - [x] C++ abstract/cast type-id nested function-pointer declarators returning
       pointer-to-array: p_funcptr_type detects inner '(' + '*' after the initial
@@ -4431,10 +4432,31 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parity and native x86-64; 10 negatives cover missing inner
       star/parens/bracket diagnostics and mismatched return dimension/parameter/
       const or invalid static_cast conversions rejected by both hosts; limits:
-      struct field members (pssfp), direct named nested PTA parameters in
-      PTA-returning function definitions (p_funcptr_decl recursion), inner
-      pointer qualifiers/const and nested member-function-pointer forms remain
-      open; no new scratch words; gated by `ncc_cpp_nestedptatype_gate`.
+      struct field members (pssfp, covered by `ncc_cpp_ptafield_gate` below),
+      direct named nested PTA parameters in PTA-returning function definitions
+      (p_funcptr_decl recursion), inner pointer qualifiers/const and nested
+      member-function-pointer forms remain open; no new scratch words; gated by
+      `ncc_cpp_nestedptatype_gate`.
+- [x] C++ struct/class data member fields with pointer-to-array and nested
+      function-pointer PTA declarators: pssfp accepts plain pointer-to-array
+      fields (`int (*p)[3]`, `const int (*cp)[3]`) via trailing '[N]' after
+      the grouping with p_array_suffix + ty_ptr/ty_ptr_const; detects nested
+      direct function-pointer PTA fields (`int (*(*f)(int))[3]`) after the
+      outer star via W_FPM_NPTA, closes outer ')' + parses '[N]' before
+      TY_FUNC, and saves base const in W_FPM_BCONST; optional inner array
+      suffixes after the field name go to W_FPM_PADN/W_FPM_PADD and wrap with
+      ty_array, covering arrays of pointer-to-array and arrays of nested
+      function-pointer-to-PTA fields; positive covers struct/class/nested
+      struct fields, base const, default member initializers, copy
+      initialization, calls/indexing/sizeof, host clang++/g++ parity and native
+      x86-64; 10 negatives cover missing bracket/parens, malformed nested
+      grouping, dimension/parameter mismatches, const-drop assignments and
+      nested const-return mismatches rejected by both hosts; limits: top-level
+      pointer-object const field declarators, static data members with
+      parenthesized pointer-to-array declarators, inner pointer qualifiers/const
+      and nested member-function-pointer PTA forms remain open; new scratch
+      W_FPM_BCONST/W_FPM_NPTA/W_FPM_PADN/W_FPM_PADD at 0xF0977..0xF0981;
+      gated by `ncc_cpp_ptafield_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),

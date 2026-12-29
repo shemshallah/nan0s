@@ -47,7 +47,7 @@ for name, val in re.findall(r'^\.equ\s+(W_[A-Za-z0-9_]+)\s+(0x[0-9A-Fa-f]+|[0-9]
         sys.exit(f'{name}={hex(v)} outside kdata W window')
 for name, val in re.findall(r'^\.equ\s+(W_FPM_[A-Za-z0-9_]+)\s+(0x[0-9A-Fa-f]+|[0-9]+)', s, re.M):
     v = int(val, 0)
-    if not (0xF0950 <= v <= 0xF096D):
+    if not ((0xF0950 <= v <= 0xF096D) or (0xF0977 <= v <= 0xF0981)):
         sys.exit(f'{name}={hex(v)} outside W_FPM scratch range')
 SCRATCH
 sh tools/nasm0_nan.sh -v CMD=emit src/tests/ncc_cpp_mfqual_test.nas > "$T/a.nan" 2> "$T/e" || {
