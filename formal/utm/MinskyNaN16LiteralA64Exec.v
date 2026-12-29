@@ -523,6 +523,19 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let v := N.land (a64_mem s addr) 0xFF%N in
       let s1 := a64_set_reg s rt v in
       a64_set_reg s1 rn (a64_add_signed9 addr imm9)
+  | a64_strb_w_post rt rn imm9 =>
+      let addr := a64_reg s rn in
+      let s1 := a64_set_mem s addr (N.land (a64_reg s rt) 0xFF%N) in
+      a64_set_reg s1 rn (a64_add_signed9 addr imm9)
+  | a64_ldrh_w_post rt rn imm9 =>
+      let addr := a64_reg s rn in
+      let v := N.land (a64_mem s addr) 0xFFFF%N in
+      let s1 := a64_set_reg s rt v in
+      a64_set_reg s1 rn (a64_add_signed9 addr imm9)
+  | a64_strh_w_post rt rn imm9 =>
+      let addr := a64_reg s rn in
+      let s1 := a64_set_mem s addr (N.land (a64_reg s rt) 0xFFFF%N) in
+      a64_set_reg s1 rn (a64_add_signed9 addr imm9)
   | a64_ldr_w_post rt rn imm9 =>
       let addr := a64_reg s rn in
       let v := N.land (a64_mem s addr) a64_mask32 in
@@ -772,6 +785,30 @@ Qed.
 Lemma a64_append_out_mem :
   forall s v, a64_mem (a64_append_out s v) = a64_mem s.
 Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_strb_w_post_rn :
+  forall s rt rn imm9,
+    a64_reg (a64_exec (a64_strb_w_post rt rn imm9) s) rn =
+    a64_add_signed9 (a64_reg s rn) imm9.
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_ldrh_w_post_rn :
+  forall s rt rn imm9,
+    a64_reg (a64_exec (a64_ldrh_w_post rt rn imm9) s) rn =
+    a64_add_signed9 (a64_reg s rn) imm9.
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_strh_w_post_rn :
+  forall s rt rn imm9,
+    a64_reg (a64_exec (a64_strh_w_post rt rn imm9) s) rn =
+    a64_add_signed9 (a64_reg s rn) imm9.
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
 
 Lemma a64_exec_ldr_w_post_rn :
   forall s rt rn imm9,
@@ -1165,6 +1202,9 @@ Print Assumptions a64_exec_str_w_idx_mem.
 Print Assumptions a64_exec_ldr_x_idx_reg.
 Print Assumptions a64_exec_str_x_idx_mem.
 Print Assumptions a64_exec_ldrb_w_reg.
+Print Assumptions a64_exec_strb_w_post_rn.
+Print Assumptions a64_exec_ldrh_w_post_rn.
+Print Assumptions a64_exec_strh_w_post_rn.
 Print Assumptions a64_exec_ldr_w_post_rn.
 Print Assumptions a64_exec_csel_reg.
 Print Assumptions a64_exec_add_shift_reg.

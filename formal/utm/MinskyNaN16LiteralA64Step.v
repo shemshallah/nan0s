@@ -1417,6 +1417,45 @@ Example a64_step_ldrsw_x_smoke :
   a64_pc (a64_step a64_ldrsw_x_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_strb_w_post_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_strb_w_post 13 24 1%N)))
+      24 0x9000%N 0%N)
+    13 0x1234%N.
+
+Definition a64_ldrh_w_post_neg_state : A64State :=
+  a64_set_mem
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_ldrh_w_post 2 3 0x1FE%N)))
+      3 0x9100%N 0%N)
+    0x9100%N 0xCAFE%N.
+
+Definition a64_strh_w_post_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_strh_w_post 5 6 4%N)))
+      6 0x9200%N 0%N)
+    5 0x12345678%N.
+
+Example a64_step_strb_w_post_smoke :
+  a64_mem (a64_step a64_strb_w_post_state) 0x9000%N = 0x34%N /\
+  a64_reg (a64_step a64_strb_w_post_state) 24 = 0x9001%N /\
+  a64_pc (a64_step a64_strb_w_post_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_ldrh_w_post_neg_smoke :
+  a64_reg (a64_step a64_ldrh_w_post_neg_state) 2 = 0xCAFE%N /\
+  a64_reg (a64_step a64_ldrh_w_post_neg_state) 3 = 0x90FE%N /\
+  a64_pc (a64_step a64_ldrh_w_post_neg_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_strh_w_post_smoke :
+  a64_mem (a64_step a64_strh_w_post_state) 0x9200%N = 0x5678%N /\
+  a64_reg (a64_step a64_strh_w_post_state) 6 = 0x9204%N /\
+  a64_pc (a64_step a64_strh_w_post_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -1527,6 +1566,9 @@ Print Assumptions a64_step_bcond_ge_not_taken_smoke.
 Print Assumptions a64_step_adds_shift_x_smoke.
 Print Assumptions a64_step_subs_shift_w_smoke.
 Print Assumptions a64_step_cmp_shift_w_smoke.
+Print Assumptions a64_step_strb_w_post_smoke.
+Print Assumptions a64_step_ldrh_w_post_neg_smoke.
+Print Assumptions a64_step_strh_w_post_smoke.
 Print Assumptions a64_step_ldrsb_w_smoke.
 Print Assumptions a64_step_ldrsb_x_smoke.
 Print Assumptions a64_step_ldrsh_w_smoke.

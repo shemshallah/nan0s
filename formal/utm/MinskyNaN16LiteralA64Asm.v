@@ -76,6 +76,9 @@ Inductive A64Instr :=
 | a64_b_cond (cond : N) (imm19 : N)
 | a64_adr (rd : nat) (imm21 : N)
 | a64_ldrb_w_post (rt rn : nat) (imm9 : N)
+| a64_strb_w_post (rt rn : nat) (imm9 : N)
+| a64_ldrh_w_post (rt rn : nat) (imm9 : N)
+| a64_strh_w_post (rt rn : nat) (imm9 : N)
 | a64_ldr_w_post (rt rn : nat) (imm9 : N)
 | a64_str_w_post (rt rn : nat) (imm9 : N)
 | a64_ldr_x_post (rt rn : nat) (imm9 : N)
@@ -451,6 +454,12 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_b_cond cond imm19 => a64_b_cond_word cond imm19
   | a64_adr rd imm21 => a64_adr_word rd imm21
   | a64_ldrb_w_post rt rn imm9 => a64_ldrb_w_post_word rt rn imm9
+  | a64_strb_w_post rt rn imm9 =>
+      a64_post_mem_word 0x38000400%N rt rn imm9
+  | a64_ldrh_w_post rt rn imm9 =>
+      a64_post_mem_word 0x78400400%N rt rn imm9
+  | a64_strh_w_post rt rn imm9 =>
+      a64_post_mem_word 0x78000400%N rt rn imm9
   | a64_ldr_w_post rt rn imm9 =>
       a64_post_mem_word 0xB8400400%N rt rn imm9
   | a64_str_w_post rt rn imm9 =>
@@ -572,6 +581,12 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
       (cond < 16)%N /\ (imm19 < 2 ^ 19)%N
   | a64_adr rd imm21 => (rd < 32)%nat /\ (imm21 < 2 ^ 21)%N
   | a64_ldrb_w_post rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_strb_w_post rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_ldrh_w_post rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_strh_w_post rt rn imm9 =>
       (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
   | a64_ldr_w_post rt rn imm9 =>
       (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
@@ -1016,6 +1031,21 @@ Example a64_encode_sdiv_x_smoke :
   [0xAD%N; 0x0D%N; 0xCE%N; 0x9A%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_strb_w_post_smoke :
+  a64_encode (a64_strb_w_post 13 24 1%N) =
+  [0x0D%N; 0x17%N; 0x00%N; 0x38%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ldrh_w_post_smoke :
+  a64_encode (a64_ldrh_w_post 2 3 0x1FE%N) =
+  [0x62%N; 0xE4%N; 0x5F%N; 0x78%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_strh_w_post_smoke :
+  a64_encode (a64_strh_w_post 5 6 4%N) =
+  [0xC5%N; 0x44%N; 0x00%N; 0x78%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_ldrsb_w_smoke :
   a64_encode (a64_ldrsb_w 2 3 5%N) =
   [0x62%N; 0x14%N; 0xC0%N; 0x39%N].
@@ -1108,6 +1138,9 @@ Print Assumptions a64_le32_length.
 Print Assumptions a64_le32_byte_lt.
 Print Assumptions a64_encode_length.
 Print Assumptions a64_encode_byte_lt.
+Print Assumptions a64_encode_strb_w_post_smoke.
+Print Assumptions a64_encode_ldrh_w_post_smoke.
+Print Assumptions a64_encode_strh_w_post_smoke.
 Print Assumptions a64_encode_ldrsb_w_smoke.
 Print Assumptions a64_encode_ldrsb_x_smoke.
 Print Assumptions a64_encode_ldrsh_w_smoke.

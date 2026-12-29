@@ -3314,7 +3314,7 @@ flag-setting `ADDS`/`SUBS`/`CMP` (including shifted operands),
 `MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
 shifts (`LSL`/`LSR`/`ASR`, immediate and register; `ROR` register), `REV`/`REV16`, multiply-accumulate
 `MADD`/`MSUB`, unsigned/signed divide `UDIV`/`SDIV`, byte/halfword `LDR`/`STR` forms, signed loads `LDRSB`/`LDRSH`/`LDRSW`,
-W/X post-index `LDR`/`STR`,
+W/X and byte/halfword post-index `LDR`/`STR`,
 indexed-register `LDR`/`STR` (W, X, byte and halfword with the scaled
 index),
 system counter reads `MRS` (`cntfrq_el0`/`cntvct_el0`), and
@@ -3345,7 +3345,8 @@ indexed-register load/store forms, `UBFX`, variable register shifts and
 `SBFX` sign-extension, byte/halfword immediate and halfword indexed
 load/store smoke paths (with corrected W/X scaled-index semantics), and
 `ADDS`/`SUBS`/`CMP` register flag-setting smoke paths, signed-load
-sign-extension smoke paths (`LDRSB`/`LDRSH`/`LDRSW`), and immediate
+sign-extension smoke paths (`LDRSB`/`LDRSH`/`LDRSW`), byte/halfword
+post-index smoke paths (including negative `imm9`), and immediate
 `LSL`/`LSR`/`ASR` encode/decode/step smoke paths sharing the UBFM/SBFM
 bitfield encodings with `UBFX`/`SBFX`, plus W/X post-index
 load/store smoke paths (including negative `imm9`), byte-indexed
