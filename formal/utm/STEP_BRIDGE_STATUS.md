@@ -3308,7 +3308,8 @@ select `CSEL`/`CSINC` and `CSET` alias, register `ADD`/`SUB` (including shifted 
 shifts (`LSL`/`LSR`/`ASR`, immediate and register), `REV`/`REV16`, multiply-accumulate
 `MADD`/`MSUB`, unsigned/signed divide `UDIV`/`SDIV`, byte/halfword `LDR`/`STR` forms, W/X post-index `LDR`/`STR`,
 indexed-register `LDR`/`STR` (W, X, and halfword with the scaled index),
-and unconditional/conditional register and relative branches
+system counter reads `MRS` (`cntfrq_el0`/`cntvct_el0`), and
+unconditional/conditional register and relative branches
 (`BR`/`BLR`/`B`/`BL`/`CBZ`/`CBNZ`/`B.cond`), `NOP`, `WFI` and `RET`, plus
 byte-smoke checks against the AArch64 draft stream.
 `MinskyNaN16LiteralA64Exec.v` adds a first executable `A64State` and
@@ -3344,8 +3345,8 @@ conditional-select/`CSET` smoke paths, and shifted register
 paths (`CMP` overflow/sign flags and `B.LT`/`B.GE`), a `WFI`
 halted-state smoke check that freezes further `a64_run` steps, and
 generic `a64_run` algebra lemmas (step decomposition, addition,
-commutation with `a64_step`, halted freezing, and post-halt extension).
-It does not yet have a general
+commutation with `a64_step`, halted freezing, and post-halt extension),
+and state-carried counter reads via `MRS`.  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 

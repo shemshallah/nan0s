@@ -73,6 +73,8 @@ Definition a64_state_with_reg_pc
      a64_cf := false;
      a64_nf := false;
      a64_vf := false;
+     a64_cntfrq := 0%N;
+     a64_cntvct := 0%N;
      a64_halted := false;
      a64_out := [] |}.
 
@@ -84,6 +86,8 @@ Definition a64_state_of_mem (mem : N -> N) : A64State :=
      a64_cf := false;
      a64_nf := false;
      a64_vf := false;
+     a64_cntfrq := 0%N;
+     a64_cntvct := 0%N;
      a64_halted := false;
      a64_out := [] |}.
 
@@ -1050,6 +1054,26 @@ Example a64_step_sub_shift_w_smoke :
   a64_pc (a64_step a64_sub_shift_w_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_mrs_cntvct_state : A64State :=
+  a64_set_counters
+    (a64_state_of_mem (a64_load_bytes (a64_encode (a64_mrs_cntvct 13))))
+    0x1800000%N 0x1122334455667788%N.
+
+Example a64_step_mrs_cntvct_smoke :
+  a64_reg (a64_step a64_mrs_cntvct_state) 13 = 0x1122334455667788%N /\
+  a64_pc (a64_step a64_mrs_cntvct_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Definition a64_mrs_cntfrq_state : A64State :=
+  a64_set_counters
+    (a64_state_of_mem (a64_load_bytes (a64_encode (a64_mrs_cntfrq 14))))
+    0x1800000%N 0xABCDEF%N.
+
+Example a64_step_mrs_cntfrq_smoke :
+  a64_reg (a64_step a64_mrs_cntfrq_state) 14 = 0x1800000%N /\
+  a64_pc (a64_step a64_mrs_cntfrq_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_wfi_state : A64State :=
   a64_state_of_mem (a64_load_bytes (a64_encode a64_wfi)).
 
@@ -1279,6 +1303,8 @@ Print Assumptions a64_step_cmp_neg_nzcv_smoke.
 Print Assumptions a64_step_cmp_overflow_nzcv_smoke.
 Print Assumptions a64_step_bcond_lt_smoke.
 Print Assumptions a64_step_bcond_ge_not_taken_smoke.
+Print Assumptions a64_step_mrs_cntvct_smoke.
+Print Assumptions a64_step_mrs_cntfrq_smoke.
 Print Assumptions a64_step_sdiv_w_neg_smoke.
 Print Assumptions a64_step_sdiv_w_div0_smoke.
 Print Assumptions a64_step_sdiv_x_smoke.

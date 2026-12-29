@@ -22,6 +22,8 @@ Record A64State := {
   a64_cf : bool;
   a64_nf : bool;
   a64_vf : bool;
+  a64_cntfrq : N;
+  a64_cntvct : N;
   a64_halted : bool;
   a64_out : list N
 }.
@@ -39,6 +41,8 @@ Definition a64_set_reg (s : A64State) (r : nat) (v : N) : A64State :=
      a64_cf := a64_cf s;
      a64_nf := a64_nf s;
      a64_vf := a64_vf s;
+     a64_cntfrq := a64_cntfrq s;
+     a64_cntvct := a64_cntvct s;
      a64_halted := a64_halted s;
      a64_out := a64_out s |}.
 
@@ -50,6 +54,8 @@ Definition a64_set_mem (s : A64State) (a v : N) : A64State :=
      a64_cf := a64_cf s;
      a64_nf := a64_nf s;
      a64_vf := a64_vf s;
+     a64_cntfrq := a64_cntfrq s;
+     a64_cntvct := a64_cntvct s;
      a64_halted := a64_halted s;
      a64_out := a64_out s |}.
 
@@ -61,6 +67,8 @@ Definition a64_set_pc (s : A64State) (pc : N) : A64State :=
      a64_cf := a64_cf s;
      a64_nf := a64_nf s;
      a64_vf := a64_vf s;
+     a64_cntfrq := a64_cntfrq s;
+     a64_cntvct := a64_cntvct s;
      a64_halted := a64_halted s;
      a64_out := a64_out s |}.
 
@@ -73,11 +81,27 @@ Definition a64_set_nzcv
      a64_cf := cf;
      a64_nf := nf;
      a64_vf := vf;
+     a64_cntfrq := a64_cntfrq s;
+     a64_cntvct := a64_cntvct s;
      a64_halted := a64_halted s;
      a64_out := a64_out s |}.
 
 Definition a64_set_flags (s : A64State) (zf cf : bool) : A64State :=
   a64_set_nzcv s zf cf false false.
+
+Definition a64_set_counters
+    (s : A64State) (frq vt : N) : A64State :=
+  {| a64_reg := a64_reg s;
+     a64_mem := a64_mem s;
+     a64_pc := a64_pc s;
+     a64_zf := a64_zf s;
+     a64_cf := a64_cf s;
+     a64_nf := a64_nf s;
+     a64_vf := a64_vf s;
+     a64_cntfrq := frq;
+     a64_cntvct := vt;
+     a64_halted := a64_halted s;
+     a64_out := a64_out s |}.
 
 Definition a64_set_halted (s : A64State) (h : bool) : A64State :=
   {| a64_reg := a64_reg s;
@@ -87,6 +111,8 @@ Definition a64_set_halted (s : A64State) (h : bool) : A64State :=
      a64_cf := a64_cf s;
      a64_nf := a64_nf s;
      a64_vf := a64_vf s;
+     a64_cntfrq := a64_cntfrq s;
+     a64_cntvct := a64_cntvct s;
      a64_halted := h;
      a64_out := a64_out s |}.
 
@@ -98,6 +124,8 @@ Definition a64_append_out (s : A64State) (v : N) : A64State :=
      a64_cf := a64_cf s;
      a64_nf := a64_nf s;
      a64_vf := a64_vf s;
+     a64_cntfrq := a64_cntfrq s;
+     a64_cntvct := a64_cntvct s;
      a64_halted := a64_halted s;
      a64_out := a64_out s ++ [v] |}.
 
@@ -612,6 +640,8 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s rd
         (if is64 then a64_rev_x_val (a64_reg s rn)
                   else a64_rev_w_val (a64_reg s rn))
+  | a64_mrs_cntfrq rt => a64_set_reg s rt (a64_cntfrq s)
+  | a64_mrs_cntvct rt => a64_set_reg s rt (a64_cntvct s)
   | a64_nop => s
   | a64_wfi => a64_set_halted s true
   | a64_ret => a64_set_pc s (a64_reg s 30)
@@ -950,6 +980,16 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_mrs_cntfrq_reg :
+  forall s rt,
+    a64_reg (a64_exec (a64_mrs_cntfrq rt) s) rt = a64_cntfrq s.
+Proof. intros. unfold a64_exec. apply a64_set_reg_same. Qed.
+
+Lemma a64_exec_mrs_cntvct_reg :
+  forall s rt,
+    a64_reg (a64_exec (a64_mrs_cntvct rt) s) rt = a64_cntvct s.
+Proof. intros. unfold a64_exec. apply a64_set_reg_same. Qed.
+
 Lemma a64_exec_wfi_halted :
   forall s, a64_halted (a64_exec a64_wfi s) = true.
 Proof. intro s. unfold a64_exec. reflexivity. Qed.
@@ -962,6 +1002,8 @@ Print Assumptions a64_set_reg_same.
 Print Assumptions a64_set_reg_other.
 Print Assumptions a64_set_mem_same.
 Print Assumptions a64_append_out_mem.
+Print Assumptions a64_exec_mrs_cntfrq_reg.
+Print Assumptions a64_exec_mrs_cntvct_reg.
 Print Assumptions a64_exec_wfi_halted.
 Print Assumptions a64_exec_movz_w_reg.
 Print Assumptions a64_exec_add_w_reg.
