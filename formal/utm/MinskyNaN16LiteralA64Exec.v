@@ -587,6 +587,30 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
       let s1 := a64_set_mem s addr (N.land (a64_reg s rt) a64_mask64) in
       a64_set_reg s1 rn addr
+  | a64_ldurb_w rt rn imm9 =>
+      let addr := a64_add_signed9 (a64_reg s rn) imm9 in
+      a64_set_reg s rt (N.land (a64_mem s addr) 0xFF%N)
+  | a64_sturb_w rt rn imm9 =>
+      let addr := a64_add_signed9 (a64_reg s rn) imm9 in
+      a64_set_mem s addr (N.land (a64_reg s rt) 0xFF%N)
+  | a64_ldurh_w rt rn imm9 =>
+      let addr := a64_add_signed9 (a64_reg s rn) imm9 in
+      a64_set_reg s rt (N.land (a64_mem s addr) 0xFFFF%N)
+  | a64_sturh_w rt rn imm9 =>
+      let addr := a64_add_signed9 (a64_reg s rn) imm9 in
+      a64_set_mem s addr (N.land (a64_reg s rt) 0xFFFF%N)
+  | a64_ldur_w rt rn imm9 =>
+      let addr := a64_add_signed9 (a64_reg s rn) imm9 in
+      a64_set_reg s rt (N.land (a64_mem s addr) a64_mask32)
+  | a64_stur_w rt rn imm9 =>
+      let addr := a64_add_signed9 (a64_reg s rn) imm9 in
+      a64_set_mem s addr (N.land (a64_reg s rt) a64_mask32)
+  | a64_ldur_x rt rn imm9 =>
+      let addr := a64_add_signed9 (a64_reg s rn) imm9 in
+      a64_set_reg s rt (N.land (a64_mem s addr) a64_mask64)
+  | a64_stur_x rt rn imm9 =>
+      let addr := a64_add_signed9 (a64_reg s rn) imm9 in
+      a64_set_mem s addr (N.land (a64_reg s rt) a64_mask64)
   | a64_ldr_w_post rt rn imm9 =>
       let addr := a64_reg s rn in
       let v := N.land (a64_mem s addr) a64_mask32 in
@@ -859,6 +883,58 @@ Qed.
 Lemma a64_append_out_mem :
   forall s v, a64_mem (a64_append_out s v) = a64_mem s.
 Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_ldurb_w_reg :
+  forall s rt rn imm9,
+    a64_reg (a64_exec (a64_ldurb_w rt rn imm9) s) rt =
+    N.land (a64_mem s (a64_add_signed9 (a64_reg s rn) imm9)) 0xFF%N.
+Proof. intros. unfold a64_exec. apply a64_set_reg_same. Qed.
+
+Lemma a64_exec_sturb_w_mem :
+  forall s rt rn imm9,
+    a64_mem (a64_exec (a64_sturb_w rt rn imm9) s)
+      (a64_add_signed9 (a64_reg s rn) imm9) =
+    N.land (a64_reg s rt) 0xFF%N.
+Proof. intros. unfold a64_exec. apply a64_set_mem_same. Qed.
+
+Lemma a64_exec_ldurh_w_reg :
+  forall s rt rn imm9,
+    a64_reg (a64_exec (a64_ldurh_w rt rn imm9) s) rt =
+    N.land (a64_mem s (a64_add_signed9 (a64_reg s rn) imm9)) 0xFFFF%N.
+Proof. intros. unfold a64_exec. apply a64_set_reg_same. Qed.
+
+Lemma a64_exec_sturh_w_mem :
+  forall s rt rn imm9,
+    a64_mem (a64_exec (a64_sturh_w rt rn imm9) s)
+      (a64_add_signed9 (a64_reg s rn) imm9) =
+    N.land (a64_reg s rt) 0xFFFF%N.
+Proof. intros. unfold a64_exec. apply a64_set_mem_same. Qed.
+
+Lemma a64_exec_ldur_w_reg :
+  forall s rt rn imm9,
+    a64_reg (a64_exec (a64_ldur_w rt rn imm9) s) rt =
+    N.land (a64_mem s (a64_add_signed9 (a64_reg s rn) imm9)) a64_mask32.
+Proof. intros. unfold a64_exec. apply a64_set_reg_same. Qed.
+
+Lemma a64_exec_stur_w_mem :
+  forall s rt rn imm9,
+    a64_mem (a64_exec (a64_stur_w rt rn imm9) s)
+      (a64_add_signed9 (a64_reg s rn) imm9) =
+    N.land (a64_reg s rt) a64_mask32.
+Proof. intros. unfold a64_exec. apply a64_set_mem_same. Qed.
+
+Lemma a64_exec_ldur_x_reg :
+  forall s rt rn imm9,
+    a64_reg (a64_exec (a64_ldur_x rt rn imm9) s) rt =
+    N.land (a64_mem s (a64_add_signed9 (a64_reg s rn) imm9)) a64_mask64.
+Proof. intros. unfold a64_exec. apply a64_set_reg_same. Qed.
+
+Lemma a64_exec_stur_x_mem :
+  forall s rt rn imm9,
+    a64_mem (a64_exec (a64_stur_x rt rn imm9) s)
+      (a64_add_signed9 (a64_reg s rn) imm9) =
+    N.land (a64_reg s rt) a64_mask64.
+Proof. intros. unfold a64_exec. apply a64_set_mem_same. Qed.
 
 Lemma a64_exec_ldrb_w_pre_rn :
   forall s rt rn imm9,
@@ -1397,6 +1473,14 @@ Print Assumptions a64_exec_str_w_idx_mem.
 Print Assumptions a64_exec_ldr_x_idx_reg.
 Print Assumptions a64_exec_str_x_idx_mem.
 Print Assumptions a64_exec_ldrb_w_reg.
+Print Assumptions a64_exec_ldurb_w_reg.
+Print Assumptions a64_exec_sturb_w_mem.
+Print Assumptions a64_exec_ldurh_w_reg.
+Print Assumptions a64_exec_sturh_w_mem.
+Print Assumptions a64_exec_ldur_w_reg.
+Print Assumptions a64_exec_stur_w_mem.
+Print Assumptions a64_exec_ldur_x_reg.
+Print Assumptions a64_exec_stur_x_mem.
 Print Assumptions a64_exec_ldrb_w_pre_rn.
 Print Assumptions a64_exec_strb_w_pre_rn.
 Print Assumptions a64_exec_ldrh_w_pre_rn.

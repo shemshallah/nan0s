@@ -1612,6 +1612,58 @@ Example a64_step_strh_w_pre_smoke :
   a64_pc (a64_step a64_strh_w_pre_state) = 4%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
+Definition a64_ldur_x_state : A64State :=
+  a64_set_mem
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_ldur_x 4 1 8%N)))
+      1 0x7000%N 0%N)
+    0x7008%N 0x1122334455667788%N.
+
+Definition a64_stur_w_neg_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_stur_w 3 4 0x1FC%N)))
+      4 0x7100%N 0%N)
+    3 0x89ABCDEF%N.
+
+Definition a64_ldurb_w_state : A64State :=
+  a64_set_mem
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_ldurb_w 5 6 3%N)))
+      6 0x7200%N 0%N)
+    0x7203%N 0xAB%N.
+
+Definition a64_sturh_w_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_sturh_w 7 8 2%N)))
+      8 0x7300%N 0%N)
+    7 0x12345678%N.
+
+Example a64_step_ldur_x_smoke :
+  a64_reg (a64_step a64_ldur_x_state) 4 = 0x1122334455667788%N /\
+  a64_reg (a64_step a64_ldur_x_state) 1 = 0x7000%N /\
+  a64_pc (a64_step a64_ldur_x_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_stur_w_neg_smoke :
+  a64_mem (a64_step a64_stur_w_neg_state) 0x70FC%N = 0x89ABCDEF%N /\
+  a64_reg (a64_step a64_stur_w_neg_state) 4 = 0x7100%N /\
+  a64_pc (a64_step a64_stur_w_neg_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_ldurb_w_smoke :
+  a64_reg (a64_step a64_ldurb_w_state) 5 = 0xAB%N /\
+  a64_reg (a64_step a64_ldurb_w_state) 6 = 0x7200%N /\
+  a64_pc (a64_step a64_ldurb_w_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_sturh_w_smoke :
+  a64_mem (a64_step a64_sturh_w_state) 0x7302%N = 0x5678%N /\
+  a64_reg (a64_step a64_sturh_w_state) 8 = 0x7300%N /\
+  a64_pc (a64_step a64_sturh_w_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -1722,6 +1774,10 @@ Print Assumptions a64_step_bcond_ge_not_taken_smoke.
 Print Assumptions a64_step_adds_shift_x_smoke.
 Print Assumptions a64_step_subs_shift_w_smoke.
 Print Assumptions a64_step_cmp_shift_w_smoke.
+Print Assumptions a64_step_ldur_x_smoke.
+Print Assumptions a64_step_stur_w_neg_smoke.
+Print Assumptions a64_step_ldurb_w_smoke.
+Print Assumptions a64_step_sturh_w_smoke.
 Print Assumptions a64_step_ldr_x_pre_smoke.
 Print Assumptions a64_step_str_w_pre_neg_smoke.
 Print Assumptions a64_step_ldrb_w_pre_smoke.

@@ -87,6 +87,14 @@ Inductive A64Instr :=
 | a64_str_w_pre (rt rn : nat) (imm9 : N)
 | a64_ldr_x_pre (rt rn : nat) (imm9 : N)
 | a64_str_x_pre (rt rn : nat) (imm9 : N)
+| a64_ldurb_w (rt rn : nat) (imm9 : N)
+| a64_sturb_w (rt rn : nat) (imm9 : N)
+| a64_ldurh_w (rt rn : nat) (imm9 : N)
+| a64_sturh_w (rt rn : nat) (imm9 : N)
+| a64_ldur_w (rt rn : nat) (imm9 : N)
+| a64_stur_w (rt rn : nat) (imm9 : N)
+| a64_ldur_x (rt rn : nat) (imm9 : N)
+| a64_stur_x (rt rn : nat) (imm9 : N)
 | a64_ldr_w_post (rt rn : nat) (imm9 : N)
 | a64_str_w_post (rt rn : nat) (imm9 : N)
 | a64_ldr_x_post (rt rn : nat) (imm9 : N)
@@ -509,6 +517,22 @@ Definition a64_word (i : A64Instr) : N :=
       a64_post_mem_word 0xF8400C00%N rt rn imm9
   | a64_str_x_pre rt rn imm9 =>
       a64_post_mem_word 0xF8000C00%N rt rn imm9
+  | a64_ldurb_w rt rn imm9 =>
+      a64_post_mem_word 0x38400000%N rt rn imm9
+  | a64_sturb_w rt rn imm9 =>
+      a64_post_mem_word 0x38000000%N rt rn imm9
+  | a64_ldurh_w rt rn imm9 =>
+      a64_post_mem_word 0x78400000%N rt rn imm9
+  | a64_sturh_w rt rn imm9 =>
+      a64_post_mem_word 0x78000000%N rt rn imm9
+  | a64_ldur_w rt rn imm9 =>
+      a64_post_mem_word 0xB8400000%N rt rn imm9
+  | a64_stur_w rt rn imm9 =>
+      a64_post_mem_word 0xB8000000%N rt rn imm9
+  | a64_ldur_x rt rn imm9 =>
+      a64_post_mem_word 0xF8400000%N rt rn imm9
+  | a64_stur_x rt rn imm9 =>
+      a64_post_mem_word 0xF8000000%N rt rn imm9
   | a64_ldr_w_post rt rn imm9 =>
       a64_post_mem_word 0xB8400400%N rt rn imm9
   | a64_str_w_post rt rn imm9 =>
@@ -661,6 +685,22 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_ldr_x_pre rt rn imm9 =>
       (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
   | a64_str_x_pre rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_ldurb_w rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_sturb_w rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_ldurh_w rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_sturh_w rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_ldur_w rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_stur_w rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_ldur_x rt rn imm9 =>
+      (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
+  | a64_stur_x rt rn imm9 =>
       (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
   | a64_ldr_w_post rt rn imm9 =>
       (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
@@ -1129,6 +1169,46 @@ Example a64_encode_sdiv_x_smoke :
   [0xAD%N; 0x0D%N; 0xCE%N; 0x9A%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_ldurb_w_smoke :
+  a64_encode (a64_ldurb_w 5 6 3%N) =
+  [0xC5%N; 0x30%N; 0x40%N; 0x38%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_sturb_w_smoke :
+  a64_encode (a64_sturb_w 13 24 1%N) =
+  [0x0D%N; 0x13%N; 0x00%N; 0x38%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ldurh_w_smoke :
+  a64_encode (a64_ldurh_w 2 3 2%N) =
+  [0x62%N; 0x20%N; 0x40%N; 0x78%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_sturh_w_smoke :
+  a64_encode (a64_sturh_w 7 8 4%N) =
+  [0x07%N; 0x41%N; 0x00%N; 0x78%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ldur_w_smoke :
+  a64_encode (a64_ldur_w 3 4 4%N) =
+  [0x83%N; 0x40%N; 0x40%N; 0xB8%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_stur_w_neg_smoke :
+  a64_encode (a64_stur_w 3 4 0x1FC%N) =
+  [0x83%N; 0xC0%N; 0x1F%N; 0xB8%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ldur_x_smoke :
+  a64_encode (a64_ldur_x 4 1 8%N) =
+  [0x24%N; 0x80%N; 0x40%N; 0xF8%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_stur_x_smoke :
+  a64_encode (a64_stur_x 4 2 8%N) =
+  [0x44%N; 0x80%N; 0x00%N; 0xF8%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_ldrb_w_pre_smoke :
   a64_encode (a64_ldrb_w_pre 5 6 3%N) =
   [0xC5%N; 0x3C%N; 0x40%N; 0x38%N].
@@ -1301,6 +1381,14 @@ Print Assumptions a64_le32_length.
 Print Assumptions a64_le32_byte_lt.
 Print Assumptions a64_encode_length.
 Print Assumptions a64_encode_byte_lt.
+Print Assumptions a64_encode_ldurb_w_smoke.
+Print Assumptions a64_encode_sturb_w_smoke.
+Print Assumptions a64_encode_ldurh_w_smoke.
+Print Assumptions a64_encode_sturh_w_smoke.
+Print Assumptions a64_encode_ldur_w_smoke.
+Print Assumptions a64_encode_stur_w_neg_smoke.
+Print Assumptions a64_encode_ldur_x_smoke.
+Print Assumptions a64_encode_stur_x_smoke.
 Print Assumptions a64_encode_ldrb_w_pre_smoke.
 Print Assumptions a64_encode_strb_w_pre_smoke.
 Print Assumptions a64_encode_ldrh_w_pre_smoke.
