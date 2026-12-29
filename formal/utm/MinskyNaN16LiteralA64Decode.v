@@ -173,6 +173,10 @@ Definition a64_decode_word (w0 : N) : option A64Instr :=
     Some (a64_ldrh_w_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0x78207800%N then
     Some (a64_strh_w_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x38607800%N then
+    Some (a64_ldrb_w_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
+  else if N.eqb (N.land w 0xFFE0FC00%N) 0x38207800%N then
+    Some (a64_strb_w_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0xB8607800%N then
     Some (a64_ldr_w_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0xB8207800%N then
@@ -725,6 +729,16 @@ Example a64_decode_sdiv_x_smoke :
   Some (a64_sdiv true 13 13 14).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_ldrb_w_idx_smoke :
+  a64_decode_word 0x38657883%N =
+  Some (a64_ldrb_w_idx 3 4 5).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_strb_w_idx_smoke :
+  a64_decode_word 0x38267B0D%N =
+  Some (a64_strb_w_idx 13 24 6).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_ror_w_smoke :
   a64_decode_word 0x1ACE2DA2%N =
   Some (a64_ror_reg false 2 13 14).
@@ -755,6 +769,8 @@ Example a64_decode_ret_smoke :
   a64_decode_word 0xD65F03C0%N = Some a64_ret.
 Proof. vm_compute. reflexivity. Qed.
 
+Print Assumptions a64_decode_ldrb_w_idx_smoke.
+Print Assumptions a64_decode_strb_w_idx_smoke.
 Print Assumptions a64_decode_ror_w_smoke.
 Print Assumptions a64_decode_ror_x_smoke.
 Print Assumptions a64_decode_mrs_cntfrq_smoke.

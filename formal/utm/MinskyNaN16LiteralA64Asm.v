@@ -86,6 +86,8 @@ Inductive A64Instr :=
 | a64_strh_w (rt rn : nat) (imm12 : N)
 | a64_ldrh_w_idx (rt rn rm : nat)
 | a64_strh_w_idx (rt rn rm : nat)
+| a64_ldrb_w_idx (rt rn rm : nat)
+| a64_strb_w_idx (rt rn rm : nat)
 | a64_ldr_w_idx (rt rn rm : nat)
 | a64_str_w_idx (rt rn rm : nat)
 | a64_ldr_x_idx (rt rn rm : nat)
@@ -449,6 +451,8 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_strh_w rt rn imm12 => a64_imm12_word 0x79000000%N rt rn imm12
   | a64_ldrh_w_idx rt rn rm => a64_idx_mem_word 0x78607800%N rt rn rm
   | a64_strh_w_idx rt rn rm => a64_idx_mem_word 0x78207800%N rt rn rm
+  | a64_ldrb_w_idx rt rn rm => a64_idx_mem_word 0x38607800%N rt rn rm
+  | a64_strb_w_idx rt rn rm => a64_idx_mem_word 0x38207800%N rt rn rm
   | a64_ldr_w_idx rt rn rm => a64_idx_mem_word 0xB8607800%N rt rn rm
   | a64_str_w_idx rt rn rm => a64_idx_mem_word 0xB8207800%N rt rn rm
   | a64_ldr_x_idx rt rn rm => a64_idx_mem_word 0xF8607800%N rt rn rm
@@ -567,6 +571,10 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_ldrh_w_idx rt rn rm =>
       (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_strh_w_idx rt rn rm =>
+      (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_ldrb_w_idx rt rn rm =>
+      (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_strb_w_idx rt rn rm =>
       (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_ldr_w_idx rt rn rm =>
       (rt < 32)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
@@ -974,6 +982,16 @@ Example a64_encode_sdiv_x_smoke :
   [0xAD%N; 0x0D%N; 0xCE%N; 0x9A%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_ldrb_w_idx_smoke :
+  a64_encode (a64_ldrb_w_idx 3 4 5) =
+  [0x83%N; 0x78%N; 0x65%N; 0x38%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_strb_w_idx_smoke :
+  a64_encode (a64_strb_w_idx 13 24 6) =
+  [0x0D%N; 0x7B%N; 0x26%N; 0x38%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_ror_w_smoke :
   a64_encode (a64_ror_reg false 2 13 14) =
   [0xA2%N; 0x2D%N; 0xCE%N; 0x1A%N].
@@ -1013,6 +1031,8 @@ Print Assumptions a64_le32_length.
 Print Assumptions a64_le32_byte_lt.
 Print Assumptions a64_encode_length.
 Print Assumptions a64_encode_byte_lt.
+Print Assumptions a64_encode_ldrb_w_idx_smoke.
+Print Assumptions a64_encode_strb_w_idx_smoke.
 Print Assumptions a64_encode_ror_w_smoke.
 Print Assumptions a64_encode_ror_x_smoke.
 Print Assumptions a64_encode_mrs_cntfrq_smoke.

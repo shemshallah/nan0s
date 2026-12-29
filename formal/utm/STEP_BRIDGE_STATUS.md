@@ -3313,7 +3313,8 @@ select `CSEL`/`CSINC` and `CSET` alias, register `ADD`/`SUB` (including shifted 
 `MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
 shifts (`LSL`/`LSR`/`ASR`, immediate and register; `ROR` register), `REV`/`REV16`, multiply-accumulate
 `MADD`/`MSUB`, unsigned/signed divide `UDIV`/`SDIV`, byte/halfword `LDR`/`STR` forms, W/X post-index `LDR`/`STR`,
-indexed-register `LDR`/`STR` (W, X, and halfword with the scaled index),
+indexed-register `LDR`/`STR` (W, X, byte and halfword with the scaled
+index),
 system counter reads `MRS` (`cntfrq_el0`/`cntvct_el0`), and
 unconditional/conditional register and relative branches
 (`BR`/`BLR`/`B`/`BL`/`CBZ`/`CBNZ`/`B.cond`), `NOP`, `WFI` and `RET`, plus
@@ -3344,7 +3345,8 @@ load/store smoke paths (with corrected W/X scaled-index semantics), and
 `ADDS`/`SUBS`/`CMP` register flag-setting smoke paths, and immediate
 `LSL`/`LSR`/`ASR` encode/decode/step smoke paths sharing the UBFM/SBFM
 bitfield encodings with `UBFX`/`SBFX`, plus W/X post-index
-load/store smoke paths (including negative `imm9`), and shifted/inverted
+load/store smoke paths (including negative `imm9`), byte-indexed
+`LDRB`/`STRB` smoke paths, and shifted/inverted
 logical-register smoke paths (`ORR ... LSL`, `BIC`, `MVN`), and
 conditional-select/`CSET` smoke paths, and shifted register
 `ADD`/`SUB` and signed-divide smoke paths, signed-condition NZCV smoke
