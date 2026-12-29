@@ -605,9 +605,11 @@ Agent rule:
       localeconv, snprintf/sscanf, mem/str extras, abs/labs/llabs
       (`ncc_iso_c17_gate` parts A+B, oracle and native x86-64).
 - [ ] Full C11/C17 lexical and preprocessor corner cases remaining:
-      trigraph policy, UCN escapes beyond the existing forms, macro-expanded
-      `#line` arguments, and predefined `__FILE__`/`__DATE__`/`__TIME__`
-      (`#error`/`#line`/`__LINE__` covered by `ncc_preline_gate` below).
+      trigraph policy, UCN inside preprocessor macro names, `u8`/`u`/`U`
+      literal prefixes, macro-expanded `#line` arguments, and predefined
+      `__FILE__`/`__DATE__`/`__TIME__` (`#error`/`#line`/`__LINE__` covered
+      by `ncc_preline_gate`; UCN identifiers/narrow/wide literals covered by
+      `ncc_ucn_gate` below).
 - [x] `math.h` classification macros (`isnan/isinf/isfinite/signbit/
       fpclassify/isnormal`): registered as typed builtins B_ISNAN..B_FPCLASSIFY
       (310..315); `pp_arg_norm_emit` recognizes the classification id range,
@@ -1869,8 +1871,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       sizeof, strto* saturation + ERANGE, setjmp/longjmp, signal,
       localeconv, snprintf/sscanf and the mem/str extras on the oracle and
       native x86-64.  Still open: `errno` TLS model,
-      byte/char signedness audit, trigraph/UCN corner cases,
-      `inline`/`restrict` diagnostics.
+      byte/char signedness audit, trigraph policy, UCN inside macro names and
+      `u8`/`u`/`U` literal prefixes (identifier/narrow/wide UCN now covered by
+      `ncc_ucn_gate`), `inline`/`restrict` diagnostics.
 - [x] Predefined identifier `__func__` (C11/C++17): function/method/ctor/dtor
       display names are tracked in nested frames, `__func__` lowers to a
       static `const char[N]` in `C_RODATA` (decays to `const char*`, `sizeof`
@@ -4353,6 +4356,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       classes/enums and pointer/ref layers without const/array/function
       targets; new scratch W_FN_OFF at 0xF0970; gated by
       `ncc_cpp_opfnname_gate`.
+- [x] Universal character names in identifiers and literals: lex_ucn_digits
+      parses strict 4/8-digit hex UCNs; lex_ucn_validate rejects signed
+      overflow, >0x10FFFF and surrogates (!C0064); lex_ucn_store encodes
+      UTF-8 into W_UCN_BYTES/W_UCN_LEN; lex_esc accepts u/U escapes in
+      string/char literals and scan_string emits UTF-8 via txt_put_ucn;
+      str_add_cur_wide decodes UTF-8 (including raw UTF-8 source) into
+      4-byte wchar_t elements; scan_string records decoded character counts
+      (W_STR_CNT) in wide-string TK_VAL so p_infer_str_array/p_wstr_init
+      size/copy unsized/fixed wide arrays correctly; scan_ident accepts
+      leading/embedded identifier UCNs (>=0xA0, canonical UTF-8 bytes hashed)
+      and raw UTF-8 identifier bytes (ident0 >=128); positive covers
+      UCN/raw identifiers, narrow UTF-8 strings, wide strings/chars, raw
+      UTF-8 array sizes, basic escapes and sizeof with host clang++/g++
+      C++17 parity and native x86-64; 12 negatives cover malformed
+      hex/counts, surrogates, >0x10FFFF, basic/plus identifier UCNs, non-UCN
+      backslash identifiers and char escapes rejected by both hosts; limits:
+      no full Unicode XID class validation, trigraphs, UCN in preprocessor
+      macro names or u8/u/U literal prefixes; new scratch
+      W_UCN_LEN/W_UCN_BYTES/W_STR_CNT at 0xF0971..0xF0973; gate checks
+      include-closure duplicate labels; gated by `ncc_ucn_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),

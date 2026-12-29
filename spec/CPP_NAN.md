@@ -3084,6 +3084,32 @@ order for the rest of the P1 C++17 track.
   the target spelling; overload lookup and call semantics are unchanged.  New
   kdata scratch `W_FN_OFF` at `0xF0970`.
 
+- **Universal character names (UCN) in identifiers and literals**
+  (`tools/ncc_ucn_gate.sh`): `lex_ucn_digits` parses `\uXXXX`/`\UXXXXXXXX`
+  with strict hex digit counts; `lex_ucn_validate` rejects signed overflow,
+  values above `0x10FFFF` and UTF-16 surrogates with `!C0064`; `lex_ucn_store`
+  encodes validated codepoints to UTF-8 in `W_UCN_BYTES`/`W_UCN_LEN`.
+  `lex_esc` accepts `u`/`U` escapes in string/char literals and `scan_string`
+  emits all UTF-8 bytes through `txt_put_ucn`, while `str_add_cur_wide`
+  decodes UTF-8 into 4-byte `wchar_t` elements (including raw UTF-8 source
+  text); wide string `TK_VAL` records decoded character counts
+  (`W_STR_CNT`) so unsized `wchar_t` array inference and `p_wstr_init` copy
+  lengths match host semantics.  `scan_ident` accepts leading/embedded UCN
+  escapes (`lex_ident_ucn` requires codepoints `>=0xA0` and hashes/emits
+  canonical UTF-8 bytes via `ident_put_ucn`) and raw UTF-8 bytes (`ident0`
+  accepts bytes `>=128`), so UCN and raw-UTF-8 spellings resolve to the same
+  symbol.  Positive covers UCN/raw identifiers, narrow UTF-8 strings, wide
+  strings/chars, raw UTF-8 string/array sizes, basic-char escapes, `sizeof`
+  and mixed spellings with host clang++/g++ C++17 parity and native x86-64;
+  12 negatives cover malformed hex/counts, surrogates, values above
+  `0x10FFFF`, basic `\u0061`/`\u002B` identifiers, non-UCN backslash
+  identifiers and char escapes rejected by both host C++ compilers.  Limits:
+  identifier UCN validation checks basic/range/surrogate rules rather than
+  full Unicode XID_Start/XID_Continue categories; trigraphs, UCN inside
+  preprocessor macro names, and `u8`/`u`/`U` literal prefixes remain open.
+  New kdata scratch `W_UCN_LEN`/`W_UCN_BYTES`/`W_STR_CNT` occupy
+  `0xF0971`..`0xF0973`.
+
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array
   type after `=` when the current token is `{`, resolves the local/global

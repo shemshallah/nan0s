@@ -20,11 +20,12 @@ The explicit exclusions are now only C11 `<complex.h>` (and `_Complex`/
 `_Imaginary`) and variable-length arrays (`__STDC_NO_VLA__` is defined).
 C11 `_Static_assert`, `_Alignof`, `_Alignas`, `_Generic`, `_Noreturn`,
 `_Atomic`, `_Thread_local`, compound literals (including inferred-size array
-literals), wide string/character literals (`L"..."`/`L'x'`), flexible array
-members, `<uchar.h>` (real UTF-8/UTF-16/UTF-32 conversions), the `f`/`s`/`v`
-wide-stdio family, a single-threaded `<stdatomic.h>`, a stored-rounding
-`<fenv.h>`, and serialized `<threads.h>` are implemented and gated by
-`tools/ncc_iso_c.sh`.
+literals), wide string/character literals (`L"..."`/`L'x'`), universal
+character names in identifiers and narrow/wide literals (`tools/ncc_ucn_gate.sh`),
+flexible array members, `<uchar.h>` (real UTF-8/UTF-16/UTF-32 conversions),
+the `f`/`s`/`v` wide-stdio family, a single-threaded `<stdatomic.h>`, a
+stored-rounding `<fenv.h>`, and serialized `<threads.h>` are implemented and
+gated by `tools/ncc_iso_c.sh`.
 The remaining documented limitations are platform or optional-scope items:
 
 - `<stdatomic.h>` operations are plain 32-bit loads/stores (single-threaded;
