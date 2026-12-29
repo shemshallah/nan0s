@@ -659,6 +659,18 @@ Example a64_decode_b_smoke :
   a64_decode_word 0x14000000%N = Some (a64_b 0%N).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_bl_smoke :
+  a64_decode_word 0x94000002%N = Some (a64_bl 2%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_blr_smoke :
+  a64_decode_word 0xD63F00A0%N = Some (a64_blr 5).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_b_neg_smoke :
+  a64_decode_word 0x17FFFFFE%N = Some (a64_b 0x3FFFFFE%N).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_b_cond_smoke :
   a64_decode_word 0x54FFFFA1%N =
   Some (a64_b_cond 1%N 0x7FFFD%N).
@@ -1623,6 +1635,9 @@ Print Assumptions a64_decode_movn_w_zero_smoke.
 Print Assumptions a64_decode_movn_x_smoke.
 Print Assumptions a64_decode_movn_w_hw1_smoke.
 Print Assumptions a64_decode_movn_x_hw3_smoke.
+Print Assumptions a64_decode_bl_smoke.
+Print Assumptions a64_decode_blr_smoke.
+Print Assumptions a64_decode_b_neg_smoke.
 Print Assumptions a64_decode_movz_smoke.
 Print Assumptions a64_decode_str_w_smoke.
 Print Assumptions a64_decode_subs_w_smoke.

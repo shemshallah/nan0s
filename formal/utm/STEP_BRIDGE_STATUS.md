@@ -3327,7 +3327,8 @@ indexed-register `LDR`/`STR` (W, X, byte and halfword with the scaled
 index, plus signed indexed loads),
 system counter reads `MRS` (`cntfrq_el0`/`cntvct_el0`), and
 unconditional/conditional register and relative branches
-(`BR`/`BLR`/`B`/`BL`/`CBZ`/`CBNZ`/`B.cond`), `NOP`, `WFI` and `RET`, plus
+(`BR`/`BLR`/`B`/`BL`/`CBZ`/`CBNZ`/`B.cond`, including negative `B`
+displacements), `NOP`, `WFI` and `RET`, plus
 byte-smoke checks against the AArch64 draft stream.
 `MinskyNaN16LiteralA64Exec.v` adds a first executable `A64State` and
 `a64_exec` semantics for that subset with NZCV flag semantics and basic
@@ -3371,7 +3372,8 @@ list equals the full `"NaN/0S A64 READY\r\n"` byte sequence, and has
 fetch-to-step lemmas for NOP, RET and BR, and step smoke tests for the
 indexed-register load/store forms, `UBFX`, variable register shifts and
 `REV`/`REV16`, `MADD`/`MSUB`, `UDIV` (including divide-by-zero),
-`SBFX` sign-extension, `MOVN` inverted immediates, `ADR`/`ADRP` PC-relative page addressing,
+`SBFX` sign-extension, `MOVN` inverted immediates, `BL`/`BLR` link and negative `B` smoke paths,
+`ADR`/`ADRP` PC-relative page addressing,
 `SXTB`/`SXTH`/`SXTW`/`UXTB`/`UXTH` extend
 aliases, byte/halfword immediate and halfword indexed
 load/store smoke paths (with corrected W/X scaled-index semantics), and

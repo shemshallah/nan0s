@@ -1073,6 +1073,21 @@ Example a64_encode_br_smoke :
   [0xC0%N; 0x03%N; 0x1F%N; 0xD6%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_bl_smoke :
+  a64_encode (a64_bl 2%N) =
+  [0x02%N; 0x00%N; 0x00%N; 0x94%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_blr_smoke :
+  a64_encode (a64_blr 5) =
+  [0xA0%N; 0x00%N; 0x3F%N; 0xD6%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_b_neg_smoke :
+  a64_encode (a64_b 0x3FFFFFE%N) =
+  [0xFE%N; 0xFF%N; 0xFF%N; 0x17%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_b_smoke :
   a64_encode (a64_b 0%N) =
   [0x00%N; 0x00%N; 0x00%N; 0x14%N].
@@ -1856,6 +1871,9 @@ Print Assumptions a64_encode_str_w_smoke.
 Print Assumptions a64_encode_subs_w_smoke.
 Print Assumptions a64_encode_movz_x_smoke.
 Print Assumptions a64_encode_br_smoke.
+Print Assumptions a64_encode_bl_smoke.
+Print Assumptions a64_encode_blr_smoke.
+Print Assumptions a64_encode_b_neg_smoke.
 Print Assumptions a64_encode_b_smoke.
 Print Assumptions a64_encode_b_cond_smoke.
 Print Assumptions a64_encode_mov_x_reg_smoke.
