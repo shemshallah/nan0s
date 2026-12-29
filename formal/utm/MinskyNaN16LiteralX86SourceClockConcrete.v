@@ -423,7 +423,7 @@ Theorem pwl_x86_clock_reference_bounded :
     (tape_lo + 2 * T + 2 <= 2 ^ 32)%nat ->
     X86ClockReferenceHaltedRunN p (pwl_rows p) (pwl_start p).
 Proof.
-  intros p Hp T Hk Hclk Hbound.
+  intros p T Hp Hk Hclk Hbound.
   apply (nan0s_unified_image_x86_source_bounded_reference
     p (pwl_rows p) (pwl_start p) T
     (pwl_rows_wellformed p Hp) (pwl_rows_nonempty p) (pwl_start_state_length p) (pwl_start_left_infinite_ok p)
@@ -442,7 +442,7 @@ Theorem pwl_x86_clock_reference_bounded_iff :
     (left_infinite_eventually_halts (pwl_rows p) (pwl_start p) <->
      X86ClockReferenceHaltedRunN p (pwl_rows p) (pwl_start p)).
 Proof.
-  intros p Hp T Hk Hclk Hbound.
+  intros p T Hp Hk Hclk Hbound.
   apply (nan0s_unified_image_x86_source_bounded_reference_iff
     p (pwl_rows p) (pwl_start p) T
     (pwl_rows_wellformed p Hp) (pwl_rows_nonempty p) (pwl_start_state_length p) (pwl_start_left_infinite_ok p)
