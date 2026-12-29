@@ -1017,7 +1017,6 @@ Proof.
     apply a64_decode_encode_nop. }
   rewrite (a64_step_of_fetch s a64_nop Hhalt Hfetch).
   cbn [a64_is_control a64_exec].
-  rewrite a64_exec_nop.
   rewrite Hpc. cbn. reflexivity.
 Qed.
 
