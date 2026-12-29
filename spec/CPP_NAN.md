@@ -3182,8 +3182,9 @@ order for the rest of the P1 C++17 track.
   both hosts.  Limits: struct field members remain on the separate `pssfp`
   path (covered by the `ncc_cpp_ptafield_gate` item below); direct named nested
   PTA parameters in PTA-returning function definitions (p_funcptr_decl
-  recursion), inner pointer qualifiers/const and nested member-function-pointer
-  forms remain open.  No new scratch words.
+  recursion, covered by the `ncc_cpp_ptaparam_gate` item below), inner pointer
+  qualifiers/const and nested member-function-pointer forms remain open.  No
+  new scratch words.
 
 - **Struct/class data member fields with pointer-to-array and nested
   function-pointer PTA declarators** (`tools/ncc_cpp_ptafield_gate.sh`):
@@ -3207,6 +3208,24 @@ order for the rest of the P1 C++17 track.
   qualifiers/const and nested member-function-pointer PTA forms remain open.
   New scratch `W_FPM_BCONST`/`W_FPM_NPTA`/`W_FPM_PADN`/`W_FPM_PADD` occupy
   `0xF0977`..`0xF0981`.
+
+- **Function definitions returning pointer-to-array with pointer-to-array
+  parameters** (`tools/ncc_cpp_ptaparam_gate.sh`): `fpof_param_l` saves the
+  outer `p_funcptr_decl` declarator state on the stack before recursively
+  calling `p_funcptr_decl` mode 4 for a parenthesized parameter declarator and
+  restores it in reverse order afterwards; the recursive outputs
+  `W_TY_BASE`/`W_FPTR_TYPE` are held in new scratch `W_FP_PBASE`/`W_FP_PTYPE`
+  across the restore and republished for the parameter record.  This allows
+  named nested function-pointer-to-PTA parameters (`int (*(*cb)(int))[3]`) and
+  plain pointer-to-array parameters (`int (*p)[3]`) in definitions returning
+  pointer-to-array, multiple such parameters, prototypes and definitions,
+  const-returning nested parameter functions, calls/indexing/`sizeof` with
+  host clang++/g++ parity and native x86-64; 10 negatives cover
+  parameter/return dimension and const mismatches, wrong function-pointer
+  types, missing parentheses/brackets and const-drop in bodies rejected by
+  both hosts.  Limits: nesting deeper than one `p_funcptr_decl` recursion
+  level and pointer-object const/qualifiers on nested parameters remain open.
+  New scratch `W_FP_PBASE`/`W_FP_PTYPE` occupy `0xF0982`..`0xF0983`.
 
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array

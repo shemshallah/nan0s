@@ -4434,8 +4434,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const or invalid static_cast conversions rejected by both hosts; limits:
       struct field members (pssfp, covered by `ncc_cpp_ptafield_gate` below),
       direct named nested PTA parameters in PTA-returning function definitions
-      (p_funcptr_decl recursion), inner pointer qualifiers/const and nested
-      member-function-pointer forms remain open; no new scratch words; gated by
+      (p_funcptr_decl recursion, covered by `ncc_cpp_ptaparam_gate` below),
+      inner pointer qualifiers/const and nested member-function-pointer forms
+      remain open; no new scratch words; gated by
       `ncc_cpp_nestedptatype_gate`.
 - [x] C++ struct/class data member fields with pointer-to-array and nested
       function-pointer PTA declarators: pssfp accepts plain pointer-to-array
@@ -4457,6 +4458,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       and nested member-function-pointer PTA forms remain open; new scratch
       W_FPM_BCONST/W_FPM_NPTA/W_FPM_PADN/W_FPM_PADD at 0xF0977..0xF0981;
       gated by `ncc_cpp_ptafield_gate`.
+- [x] C++ function definitions returning pointer-to-array with
+      pointer-to-array parameters: fpof_param_l saves the outer
+      p_funcptr_decl declarator state on the stack before recursively calling
+      p_funcptr_decl mode 4 for a parenthesized parameter declarator and
+      restores it in reverse order afterwards; recursive W_TY_BASE/W_FPTR_TYPE
+      outputs are held in new scratch W_FP_PBASE/W_FP_PTYPE across the restore
+      and republished for the parameter record; supports named nested
+      function-pointer-to-PTA parameters (`int (*(*cb)(int))[3]`) and plain
+      pointer-to-array parameters (`int (*p)[3]`) in PTA-returning function
+      definitions, multiple such parameters, prototypes/definitions,
+      const-returning nested parameter functions, calls/indexing/sizeof with
+      host clang++/g++ parity and native x86-64; 10 negatives cover
+      parameter/return dimension and const mismatches, wrong function-pointer
+      types, missing parentheses/brackets and const-drop in bodies rejected by
+      both hosts; limits: nesting deeper than one p_funcptr_decl recursion
+      level and pointer-object const/qualifiers on nested parameters remain
+      open; new scratch W_FP_PBASE/W_FP_PTYPE at 0xF0982..0xF0983; gated by
+      `ncc_cpp_ptaparam_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),
