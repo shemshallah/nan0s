@@ -1439,7 +1439,7 @@ Lemma a64_N_of_nat_add :
 Proof.
   intros m n. apply N2Nat.inj.
   rewrite N2Nat.inj_add.
-  rewrite !N2Nat.id.
+  rewrite !Nat2N.id.
   reflexivity.
 Qed.
 
@@ -1451,7 +1451,7 @@ Lemma a64_byte_prefix_lt :
 Proof.
   intros l1 l rest j Hj.
   unfold a64_byte, a64_load_bytes.
-  rewrite !N2Nat.id.
+  rewrite !Nat2N.id.
   rewrite (flat_nth_app_lt l1 l j Hj).
   rewrite (flat_nth_app_lt l1 rest j Hj).
   reflexivity.
@@ -1465,7 +1465,7 @@ Lemma a64_byte_drop_prefix :
 Proof.
   intros l rest n Hlen.
   unfold a64_byte, a64_load_bytes.
-  rewrite !N2Nat.id.
+  rewrite !Nat2N.id.
   assert (Hle : (length l <= 4 + n)%nat) by lia.
   rewrite (flat_nth_app_ge l rest (4 + n)%nat Hle).
   replace (4 + n - length l)%nat with n by lia.
