@@ -384,7 +384,7 @@ Lemma a64_step_encoded_control :
       a64_exec j (a64_state_of_mem (a64_load_bytes (a64_encode i))).
 Proof.
   intros i j Hdec Hctl.
-  rewrite a64_step_encoded_some by exact Hdec.
+  rewrite (a64_step_encoded_some i j Hdec).
   rewrite Hctl. reflexivity.
 Qed.
 
@@ -398,7 +398,7 @@ Lemma a64_step_encoded_noncontrol :
         4%N.
 Proof.
   intros i j Hdec Hctl.
-  rewrite a64_step_encoded_some by exact Hdec.
+  rewrite (a64_step_encoded_some i j Hdec).
   rewrite Hctl. reflexivity.
 Qed.
 
