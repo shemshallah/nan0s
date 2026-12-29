@@ -606,10 +606,23 @@ Agent rule:
 - [ ] Full C11/C17 lexical and preprocessor corner cases remaining:
       report-style `#error`/`#line` edge cases, trigraph policy, UCN escapes
       beyond the existing forms.
-- [ ] `math.h` classification macros (`isnan/isinf/isfinite/signbit/
-      fpclassify/isnormal`): absent; builtin arguments default to binary32,
-      so a correct binary64 implementation needs a typed-argument builtin
-      path.
+- [x] `math.h` classification macros (`isnan/isinf/isfinite/signbit/
+      fpclassify/isnormal`): registered as typed builtins B_ISNAN..B_FPCLASSIFY
+      (310..315); `pp_arg_norm_emit` recognizes the classification id range,
+      enforces one argument at compile time (!C0028), keeps binary64 argument
+      pairs and binary32 single words intact (no double->float narrowing or
+      float->double widening) and rejects integer/pointer/other argument types
+      with !C0048; `fp_classify_arg` inspects `W_CALLWORDS` to pop a binary64
+      hi/lo pair or binary32 word, classifies NaN/infinity/zero/subnormal/
+      normal and extracts the sign bit; handlers return 1/0 or `FP_*` enum
+      values (`FP_NAN`..`FP_NORMAL` from headers.nas); positive covers all
+      classes for positive/negative double and float bit patterns via
+      `memcpy` bit construction, literals, conditionals and enum comparisons,
+      host clang/gcc parity and native x86-64; 12 negatives cover missing
+      parens/arguments, extra arguments, integer/pointer/undeclared arguments
+      and malformed syntax with host rejection of every negative; limits:
+      classification only (no `long double`, signaling/payload-preserving
+      operations or math exception flags); gated by `ncc_fpclass_gate`.
 
 ### P0.3 Library parity
 - [ ] Header coverage audit against ISO C11/C17: assert, complex, ctype, errno,
@@ -621,7 +634,7 @@ Agent rule:
       `rename`, `tmpfile`, `setvbuf`, `vfprintf`, `snprintf`, `strto*`,
       `strftime`, `mbrtowc`, `wcs*`, `localeconv`, `signal`, `setjmp`.
 - [ ] `errno` values and thread-local behavior.
-- [ ] `math.h` classification, rounding modes, exceptions, `long double`.
+- [ ] `math.h` rounding modes, exceptions, `long double`.
 - [ ] ISO C conformance programs beyond c-testsuite.
 
 ## P0.4 64-bit memory system (x86-64)
@@ -1854,8 +1867,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       sizeof, strto* saturation + ERANGE, setjmp/longjmp, signal,
       localeconv, snprintf/sscanf and the mem/str extras on the oracle and
       native x86-64.  Still open: `errno` TLS model,
-      `math.h` classification macros, byte/char signedness audit,
-      trigraph/UCN corner cases, `inline`/`restrict` diagnostics.
+      byte/char signedness audit, trigraph/UCN corner cases,
+      `inline`/`restrict` diagnostics.
 - [x] Predefined identifier `__func__` (C11/C++17): function/method/ctor/dtor
       display names are tracked in nested frames, `__func__` lowers to a
       static `const char[N]` in `C_RODATA` (decays to `const char*`, `sizeof`

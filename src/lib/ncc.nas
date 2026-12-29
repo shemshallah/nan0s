@@ -726,6 +726,11 @@
 .equ B_TSS_DELETE 308
 .equ B_CALL_ONCE 309
 .equ B_ISNAN    310
+.equ B_ISINF    311
+.equ B_ISFINITE 312
+.equ B_ISNORMAL 313
+.equ B_SIGNBIT  314
+.equ B_FPCLASSIFY 315
 
 ; ------------------------------------------------------------------ compiler state
 ; Kept below word 65536 so ST/LD can use the 16-bit immediate form directly.
@@ -16071,11 +16076,46 @@ MOVI r4,#B_STRTOD
 MOVI r5,2
 MOVI r6,#T_DOUBLE
 CALL @ncc_add_builtin
-; isnan (probe)
+; math.h classification macros
 LA r1,0xB1B3C06A
 LA r2,@ncc_s_isnan
 MOVI r3,5
 MOVI r4,#B_ISNAN
+MOVI r5,1
+MOVI r6,#T_INT
+CALL @ncc_add_builtin
+LA r1,0x26AC11D8
+LA r2,@ncc_s_isinf
+MOVI r3,5
+MOVI r4,#B_ISINF
+MOVI r5,1
+MOVI r6,#T_INT
+CALL @ncc_add_builtin
+LA r1,0x26129D76
+LA r2,@ncc_s_isfinite
+MOVI r3,8
+MOVI r4,#B_ISFINITE
+MOVI r5,1
+MOVI r6,#T_INT
+CALL @ncc_add_builtin
+LA r1,0x3EA2ED82
+LA r2,@ncc_s_isnormal
+MOVI r3,8
+MOVI r4,#B_ISNORMAL
+MOVI r5,1
+MOVI r6,#T_INT
+CALL @ncc_add_builtin
+LA r1,0x2341ECEF
+LA r2,@ncc_s_signbit
+MOVI r3,7
+MOVI r4,#B_SIGNBIT
+MOVI r5,1
+MOVI r6,#T_INT
+CALL @ncc_add_builtin
+LA r1,0x33DA7795
+LA r2,@ncc_s_fpclassify
+MOVI r3,10
+MOVI r4,#B_FPCLASSIFY
 MOVI r5,1
 MOVI r6,#T_INT
 CALL @ncc_add_builtin
@@ -18104,6 +18144,16 @@ ncc_s_strtod:
 .str "strtod"
 ncc_s_isnan:
 .str "isnan"
+ncc_s_isinf:
+.str "isinf"
+ncc_s_isfinite:
+.str "isfinite"
+ncc_s_isnormal:
+.str "isnormal"
+ncc_s_signbit:
+.str "signbit"
+ncc_s_fpclassify:
+.str "fpclassify"
 ncc_s_lconv:
 .str "lconv"
 ncc_s_lc_decimal_point:
@@ -22258,6 +22308,34 @@ LD r2,r1,#SY_KIND
 MOVI r3,#SK_BUILTIN
 CMP r2,r3
 JMP[NE] @pp_arg_no_bcast
+LD r2,r1,#SY_AUX
+MOVI r3,#B_ISNAN
+CMP r2,r3
+JMP[LT] @pp_arg_not_fpcls
+MOVI r3,#B_FPCLASSIFY
+CMP r2,r3
+JMP[GT] @pp_arg_not_fpcls
+; math classification builtins require exactly one real floating argument:
+; enforce arity at compile time (runtime also checks missing args), keep
+; binary64 pairs and binary32 single words intact (do not narrow double or
+; widen float), and reject integer/other types.
+LD r2,r1,#SY_NP
+LD r3,r0,#W_ARGIDX
+CMP r3,r2
+JMP[LT] @pp_arg_fpcls_arity_ok
+MOVI r1,40
+CALL @p_err
+pp_arg_fpcls_arity_ok:
+LD r1,r0,#W_ETYPE
+MOVI r2,#T_DOUBLE
+CMP r1,r2
+JMP[EQ] @pp_arg_no_bcast
+MOVI r2,#T_FLOAT
+CMP r1,r2
+JMP[EQ] @pp_arg_no_bcast
+MOVI r1,72
+CALL @p_err
+pp_arg_not_fpcls:
 LD r2,r1,#SY_NP
 MOVI r3,0xFFFF
 CMP r2,r3
@@ -59167,6 +59245,21 @@ JMP[EQ] @nbi_strtod
 MOVI r2,#B_ISNAN
 CMP r1,r2
 JMP[EQ] @nbi_isnan
+MOVI r2,#B_ISINF
+CMP r1,r2
+JMP[EQ] @nbi_isinf
+MOVI r2,#B_ISFINITE
+CMP r1,r2
+JMP[EQ] @nbi_isfinite
+MOVI r2,#B_ISNORMAL
+CMP r1,r2
+JMP[EQ] @nbi_isnormal
+MOVI r2,#B_SIGNBIT
+CMP r1,r2
+JMP[EQ] @nbi_signbit
+MOVI r2,#B_FPCLASSIFY
+CMP r1,r2
+JMP[EQ] @nbi_fpclassify
 MOVI r2,#B_FOPEN
 CMP r1,r2
 JMP[EQ] @nbi_fopen
@@ -60177,8 +60270,134 @@ LD r1,r0,#W_TAILHALT
 ST r1,r0,#R_IP
 JMP @nbi_d
 
-nbi_isnan:
+; fp_classify_arg: pop one builtin argument (binary64 pair when
+; W_CALLWORDS==2: push order hi,lo so pop lo then hi; otherwise binary32 bits)
+; and return r1=FP class 0 NAN / 1 INFINITE / 2 ZERO / 3 SUBNORMAL / 4 NORMAL
+; and r2=sign bit 0/1.
+fp_classify_arg:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r3,r0,#W_CALLWORDS
+MOVI r4,2
+CMP r3,r4
+JMP[NE] @fpca_float
 CALL @ni_pop
+ADD r9,r1,r0
+CALL @ni_pop
+ADD r8,r1,r0
+SHR r10,r8,31
+SHR r5,r8,20
+MOVI r6,0x7FF
+BOOL.8 r5,r5,r6
+LA r6,0xFFFFF
+BOOL.8 r4,r8,r6
+CMP r4,r0
+JMP[NE] @fpca_d_frac
+CMP r9,r0
+JMP[NE] @fpca_d_frac
+MOVI r4,0
+JMP @fpca_d_havefrac
+fpca_d_frac:
+MOVI r4,1
+fpca_d_havefrac:
+MOVI r6,0x7FF
+CMP r5,r6
+JMP[NE] @fpca_d_notmax
+CMP r4,r0
+JMP[NE] @fpca_nan
+JMP @fpca_inf
+fpca_d_notmax:
+CMP r5,r0
+JMP[NE] @fpca_normal
+CMP r4,r0
+JMP[NE] @fpca_subnormal
+JMP @fpca_zero
+fpca_float:
+CALL @ni_pop
+ADD r8,r1,r0
+SHR r10,r8,31
+SHR r5,r8,23
+MOVI r6,0xFF
+BOOL.8 r5,r5,r6
+LA r6,0x7FFFFF
+BOOL.8 r4,r8,r6
+MOVI r6,0xFF
+CMP r5,r6
+JMP[NE] @fpca_f_notmax
+CMP r4,r0
+JMP[NE] @fpca_nan
+JMP @fpca_inf
+fpca_f_notmax:
+CMP r5,r0
+JMP[NE] @fpca_normal
+CMP r4,r0
+JMP[NE] @fpca_subnormal
+JMP @fpca_zero
+fpca_nan:
+MOVI r1,0
+JMP @fpca_ret
+fpca_inf:
+MOVI r1,1
+JMP @fpca_ret
+fpca_zero:
+MOVI r1,2
+JMP @fpca_ret
+fpca_subnormal:
+MOVI r1,3
+JMP @fpca_ret
+fpca_normal:
+MOVI r1,4
+fpca_ret:
+ADD r2,r10,r0
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+nbi_isnan:
+CALL @fp_classify_arg
+CMP r1,r0
+MOVI r3,0
+MOVI[EQ] r3,1
+ADD r1,r3,r0
+CALL @ni_push
+JMP @nbi_d
+nbi_isinf:
+CALL @fp_classify_arg
+MOVI r4,1
+CMP r1,r4
+MOVI r3,0
+MOVI[EQ] r3,1
+ADD r1,r3,r0
+CALL @ni_push
+JMP @nbi_d
+nbi_isfinite:
+CALL @fp_classify_arg
+MOVI r3,1
+MOVI r4,0
+CMP r1,r4
+MOVI[EQ] r3,0
+MOVI r4,1
+CMP r1,r4
+MOVI[EQ] r3,0
+ADD r1,r3,r0
+CALL @ni_push
+JMP @nbi_d
+nbi_isnormal:
+CALL @fp_classify_arg
+MOVI r4,4
+CMP r1,r4
+MOVI r3,0
+MOVI[EQ] r3,1
+ADD r1,r3,r0
+CALL @ni_push
+JMP @nbi_d
+nbi_signbit:
+CALL @fp_classify_arg
+ADD r1,r2,r0
+CALL @ni_push
+JMP @nbi_d
+nbi_fpclassify:
+CALL @fp_classify_arg
 CALL @ni_push
 JMP @nbi_d
 nbi_abs:

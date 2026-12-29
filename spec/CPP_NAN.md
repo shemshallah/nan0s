@@ -2973,6 +2973,20 @@ order for the rest of the P1 C++17 track.
   kdata scratch `W_PA_BCONST`/`W_PA_OBCONST`/`W_PA_OUTERFN`/`W_PA_TMP`
   occupy `0xF0969`..`0xF096C`.
 
+- **C17 `math.h` classification macros** (`tools/ncc_fpclass_gate.sh`):
+  `isnan`, `isinf`, `isfinite`, `isnormal`, `signbit` and `fpclassify` are
+  registered as builtins with B_ISNAN..B_FPCLASSIFY ids; the builtin argument
+  path enforces one argument (`!C0028`) and carries the real argument's actual
+  floating type (binary64 pairs or binary32 words, no narrowing/widening) while
+  rejecting integer/pointer arguments (`!C0048`).  `fp_classify_arg` reads
+  `W_CALLWORDS` to pop the matching binary64 hi/lo pair or binary32 word and
+  classifies NaN/infinity/zero/subnormal/normal plus sign bit; handlers return
+  1/0 or `FP_*` values.  Positive covers every class for positive/negative
+  double and float bit patterns (built via `memcpy`), literals, conditionals,
+  enum comparisons, clang/gcc C17 parity and native x86-64; 12 negatives
+  cover arity/type/syntax diagnostics rejected by both host C compilers.
+  Limits: classification only; no `long double`, payload operations or math
+  exception flags.
 - **Predefined identifier `__func__`** (`tools/ncc_funcname_gate.sh`):
   `p_func` derives the enclosing definition's display name into nested
   frames in `NCC_FNSTK`: free functions use the identifier spelling, methods
