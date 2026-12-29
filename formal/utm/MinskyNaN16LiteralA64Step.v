@@ -210,7 +210,10 @@ Lemma a64_run_step :
 Proof.
   induction n as [|n IH]; intros s.
   - reflexivity.
-  - simpl. rewrite IH. reflexivity.
+  - change (a64_run (S n) (a64_step s) =
+            a64_step (a64_run (S n) s)).
+    rewrite (IH (a64_step s)).
+    reflexivity.
 Qed.
 
 Lemma a64_step_comm_run :
