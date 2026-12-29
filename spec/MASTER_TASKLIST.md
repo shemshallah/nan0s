@@ -4459,7 +4459,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       members with parenthesized pointer-to-array declarators, inner pointer
       qualifiers/const and nested member-function-pointer PTA forms remain
       open (pointer-object and inner pointer-layer qualifiers are addressed
-      by `ncc_cpp_ptafqual_gate` below); new scratch
+      by `ncc_cpp_ptafqual_gate` below, and static pointer-to-array data
+      members by `ncc_cpp_staticpta_gate` below); new scratch
       W_FPM_BCONST/W_FPM_NPTA/W_FPM_PADN/W_FPM_PADD at 0xF0977..0xF0981;
       gated by `ncc_cpp_ptafield_gate`.
 - [x] C++ function definitions returning pointer-to-array with
@@ -4499,10 +4500,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       fields, pointer-to-const-pointer/function-pointer writes, implicit
       inner-const drop, const function/member-pointer reassignment and const
       array element writes rejected by both hosts (!C000B); limits: nested
-      member-function-pointer PTA forms, static data members with
-      parenthesized PTA declarators and volatile/restrict enforcement remain
-      open while qualifiers inside nested direct function-pointer PTA fields
-      are covered by `ncc_cpp_nestedptacv_gate` below; new scratch
+      member-function-pointer PTA forms and volatile/restrict enforcement
+      remain open while qualifiers inside nested direct function-pointer PTA
+      fields are covered by `ncc_cpp_nestedptacv_gate` below and static data
+      members with parenthesized PTA declarators are covered by
+      `ncc_cpp_staticpta_gate` below; new scratch
       W_FPM_DECMASK/W_FPM_DECBIT/W_FPM_OBJCONST at 0xF0984..0xF0986; gated by
       `ncc_cpp_ptafqual_gate`.
 - [x] C++ pointer qualifiers inside direct nested function-pointer PTA
@@ -4519,10 +4521,34 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       calls/indexing/sizeof, host clang++/g++ parity and native x86-64; 10
       negatives cover const reassignment (!C000B) across forms and const-return
       conversion mismatches (!C0048) rejected by both hosts; limits: nested
-      member-function-pointer PTA forms, multi-star/pointer-to-const-pointer
-      nested groupings and static data members with parenthesized PTA
-      declarators remain open; no new scratch words; gated by
-      `ncc_cpp_nestedptacv_gate`.
+      member-function-pointer PTA forms and multi-star/pointer-to-const-pointer
+      nested groupings remain open while static data members with
+      parenthesized PTA declarators are covered by `ncc_cpp_staticpta_gate`
+      below; no new scratch words; gated by `ncc_cpp_nestedptacv_gate`.
+- [x] C++ static data members with parenthesized pointer-to-array declarators:
+      pssfp stores W_SCLASS in new scratch W_FPM_STATIC and on completion of a
+      parenthesized field declarator jumps static declarations to the existing
+      pss_static_have_type path to allocate global storage, apply optional
+      initializers and append a 0x40000000 static member-table entry without
+      changing class layout; p_at_out_static_ptr detects out-of-line
+      `(* [qualifiers] Class[::Nested]::name` definitions before
+      p_funcptr_decl, and pde_out_static_ptr resolves nested class segments,
+      looks up the existing static member, consumes outer ')' and required
+      trailing '[N]' suffix, verifies structural and pointee-const type
+      compatibility with ty_constcast_same/ty_ptr_is_const, and reuses
+      pde_st_ok for optional initializer/store/semicolon processing; positive
+      covers declarations, out-of-line initialized/zero definitions, inline
+      static initializers, const pointee/pointer fields, nested classes,
+      private friend access, qualified/object/arrow/bare reads, valid
+      non-const retargeting, const-protected pointee writes, sizeof, host
+      clang++/g++ parity and native x86-64; 10 negatives cover private access
+      (!C0058), const pointer/pointee/inline mutation (!C000B), dimension/const
+      mismatch, non-static member definition, wrong initializer type (!C0048)
+      and missing trailing suffix/closing paren (!C000A) rejected by both
+      hosts; limits: arrays of parenthesized static PTA members, out-of-line
+      parenthesized static function-pointer/member-pointer definitions and
+      pointer-to-member declarators remain open; new scratch W_FPM_STATIC at
+      0xF0987; gated by `ncc_cpp_staticpta_gate`.
 - [x] C++ out-of-line member operator* definitions: p_memptr_pending's
       lookahead scanner treated `Class :: operator *` as a class-qualified
       member-pointer declarator (`Class::member*`), making p_memptr_parse look

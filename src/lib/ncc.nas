@@ -1904,6 +1904,7 @@
 .equ W_FPM_DECMASK 0xF0984  ; struct field per-pointer-layer const bits
 .equ W_FPM_DECBIT  0xF0985  ; struct field pointer layer bit cursor
 .equ W_FPM_OBJCONST 0xF0986 ; struct field top-level pointer object const flag
+.equ W_FPM_STATIC  0xF0987  ; struct field parenthesized declarator is static
 .equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
 .equ W_PA_BCONST  0xF0969  ; pointer-to-array declarator base const flag
 .equ W_PA_OBCONST 0xF096A  ; saved outer-function pointer-to-array base const
@@ -13746,6 +13747,7 @@ CALL @p_adv
 LD r1,r0,#W_STYPE
 CALL @p_array_suffix
 ST r1,r0,#W_STYPE
+pss_static_have_type:
 LD r1,r0,#W_STYPE
 CALL @ty_size
 ST r1,r0,#W_STAT_SIZE
@@ -13846,6 +13848,8 @@ ST r0,r0,#W_FPM_NPTA
 ST r0,r0,#W_FPM_PADN
 ST r0,r0,#W_FPM_DECMASK
 ST r0,r0,#W_FPM_OBJCONST
+LD r1,r0,#W_SCLASS
+ST r1,r0,#W_FPM_STATIC
 MOVI r1,1
 ST r1,r0,#W_FPM_DECBIT
 LD r1,r0,#W_PARAMP
@@ -14252,7 +14256,7 @@ JMP @pssfp_wrap_l
 pssfp_dims_chk:
 LD r2,r0,#W_FPM_PADN
 CMP r2,r0
-JMP[EQ] @pss_mem_sized
+JMP[EQ] @pssfp_dims_finished
 ADDI r2,r2,-1
 ST r2,r0,#W_FPM_PADN
 LA r3,#W_FPM_PADD
@@ -14262,6 +14266,11 @@ LD r1,r0,#W_STYPE
 CALL @ty_array
 ST r1,r0,#W_STYPE
 JMP @pssfp_dims_chk
+pssfp_dims_finished:
+LD r2,r0,#W_FPM_STATIC
+CMP r2,r0
+JMP[NE] @pss_static_have_type
+JMP @pss_mem_sized
 pss_mem_normal_decl:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -45033,6 +45042,75 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; p_at_out_static_ptr: current token '('; lookahead pattern
+; (* [qualifiers] Class[::Nested]::name for an out-of-line static data member
+; definition with a parenthesized pointer-to-array declarator.
+p_at_out_static_ptr:
+ST r15,r14,0
+ADD r14,r14,r13
+MOVI r1,#P_LPAREN
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @paosp_no
+CALL @p_lex_save
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paosp_no_r
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @paosp_no_r
+CALL @p_adv
+paosp_q_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_KEYWORD
+CMP r1,r2
+JMP[NE] @paosp_q_done
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_CONST
+CMP r1,r2
+JMP[EQ] @paosp_q_adv
+MOVI r2,#KW_VOLATILE
+CMP r1,r2
+JMP[EQ] @paosp_q_adv
+MOVI r2,#KW_RESTRICT
+CMP r1,r2
+JMP[NE] @paosp_q_done
+paosp_q_adv:
+CALL @p_adv
+JMP @paosp_q_l
+paosp_q_done:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @paosp_no_r
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paosp_no_r
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @paosp_no_r
+MOVI r1,1
+JMP @paosp_restore
+paosp_no_r:
+MOVI r1,0
+paosp_restore:
+ST r1,r0,#L_TMP0
+CALL @p_lex_restore
+LD r1,r0,#L_TMP0
+JMP @paosp_d
+paosp_no:
+MOVI r1,0
+paosp_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_at_funcptr_decl: 1 if the declarator starts with '(' '*'
 p_at_funcptr_decl:
 ST r15,r14,0
@@ -50889,6 +50967,9 @@ ST r1,r0,#W_DECLFLAG
 CALL @p_at_out_member_pta
 CMP r1,r0
 JMP[NE] @pde_out_member_pta
+CALL @p_at_out_static_ptr
+CMP r1,r0
+JMP[NE] @pde_out_static_ptr
 CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @pde_not_fp
@@ -50968,6 +51049,146 @@ MOVI r3,1
 ST r3,r0,#W_PTA_PENDING
 CALL @p_method_define
 JMP @pde_d
+pde_out_static_ptr:
+; out-of-line static data member definition with a parenthesized
+; pointer-to-array declarator:
+;   T (* qual Class[::Nested]::name )[N] [= init];
+CALL @p_adv
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+CALL @p_fp_ptr_quals
+CALL @qual_first_sym_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pde_osp_first_ok
+MOVI r1,72
+CALL @p_err
+pde_osp_first_ok:
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @p_adv
+pde_osp_seg_l:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pde_osp_bad
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pde_osp_bad
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pde_osp_bad
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pde_osp_final
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @pde_osp_final
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_type_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @pde_osp_seg_ok
+MOVI r1,72
+CALL @p_err
+pde_osp_seg_ok:
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ADDI r3,r14,-1
+ST r2,r3,0
+CALL @p_adv
+JMP @pde_osp_seg_l
+pde_osp_final:
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_STAT_CLS
+LD r2,r0,#W_CURTHIS
+ST r2,r0,#W_STAT_OLDTHIS
+ST r1,r0,#W_CURTHIS
+ST r0,r0,#W_ML_SOFT
+LD r1,r0,#W_STAT_CLS
+CALL @p_member_lookup
+ST r2,r0,#W_STAT_TYPE
+ST r1,r0,#W_STAT_ADDR
+LD r2,r0,#W_STAT_OLDTHIS
+ST r2,r0,#W_CURTHIS
+LD r3,r0,#W_MEMBIT
+LA r4,0x40000000
+CMP r3,r4
+JMP[EQ] @pde_osp_mem_ok
+MOVI r1,72
+CALL @p_err
+pde_osp_mem_ok:
+SUB r14,r14,r13
+; optional inner array suffix after the member name
+LD r1,r0,#W_DECLBASE
+CALL @p_array_suffix
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pde_osp_arr
+MOVI r1,10
+CALL @p_err
+pde_osp_arr:
+LD r1,r0,#W_DECLBASE
+CALL @p_array_suffix
+LD r2,r0,#W_DECL_CONST
+CMP r2,r0
+JMP[NE] @pde_osp_pconst
+CALL @ty_ptr
+JMP @pde_osp_typed
+pde_osp_pconst:
+CALL @ty_ptr_const
+pde_osp_typed:
+ST r1,r14,0
+ADD r14,r14,r13
+LD r2,r0,#W_STAT_TYPE
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_constcast_same
+CMP r1,r0
+JMP[NE] @pde_osp_type_ok
+MOVI r1,72
+CALL @p_err
+pde_osp_type_ok:
+; also require the pointer-to-array pointee const qualifier to match
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_ptr_is_const
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_STAT_TYPE
+CALL @ty_ptr_is_const
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r1,r2
+JMP[EQ] @pde_osp_const_ok
+MOVI r1,72
+CALL @p_err
+pde_osp_const_ok:
+SUB r14,r14,r13
+SUB r14,r14,r13
+JMP @pde_st_ok
+pde_osp_bad:
+MOVI r1,72
+CALL @p_err
 pde_opta_bad:
 MOVI r1,72
 CALL @p_err
