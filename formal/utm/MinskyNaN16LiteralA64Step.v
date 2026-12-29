@@ -696,6 +696,50 @@ Example a64_step_str_w_post_neg_smoke :
   a64_pc (a64_step a64_str_w_post_neg_state) = 4%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
+Definition a64_orr_shift_x_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode
+          (a64_logic_shift true a64_op_orr false 7 7 13
+            a64_shift_lsl 16%N)))
+        7 1%N 0%N)
+      13 0xCAFE%N)
+    7 1%N.
+
+Definition a64_bic_w_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode
+          (a64_logic_shift false a64_op_and true 1 1 5
+            a64_shift_lsl 0%N)))
+        1 0xFFFFFFFF%N 0%N)
+      5 0xFFFF%N)
+    1 0xFFFFFFFF%N.
+
+Definition a64_mvn_w_state : A64State :=
+  a64_state_with_reg_pc
+    (a64_load_bytes (a64_encode
+      (a64_logic_shift false a64_op_orr true 2 31 31
+        a64_shift_lsl 0%N)))
+    0 0%N 0%N.
+
+Example a64_step_orr_shift_x_smoke :
+  a64_reg (a64_step a64_orr_shift_x_state) 7 = 0xCAFE0001%N /\
+  a64_pc (a64_step a64_orr_shift_x_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_bic_w_smoke :
+  a64_reg (a64_step a64_bic_w_state) 1 = 0xFFFF0000%N /\
+  a64_pc (a64_step a64_bic_w_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_mvn_w_smoke :
+  a64_reg (a64_step a64_mvn_w_state) 2 = 0xFFFFFFFF%N /\
+  a64_pc (a64_step a64_mvn_w_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -849,3 +893,6 @@ Print Assumptions a64_step_ldr_x_post_smoke.
 Print Assumptions a64_step_str_x_post_smoke.
 Print Assumptions a64_step_ldr_w_post_smoke.
 Print Assumptions a64_step_str_w_post_neg_smoke.
+Print Assumptions a64_step_orr_shift_x_smoke.
+Print Assumptions a64_step_bic_w_smoke.
+Print Assumptions a64_step_mvn_w_smoke.

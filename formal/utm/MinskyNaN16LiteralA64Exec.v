@@ -257,6 +257,15 @@ Definition a64_ubfx_val
   let fieldmask := N.sub (N.shiftl 1%N width) 1%N in
   N.land (N.shiftr (N.land v mask) lsb) (N.land fieldmask mask).
 
+Definition a64_logic_shift_val
+    (is64 : bool) (op : A64LogicOp) (invert : bool)
+    (a b : N) (shift : A64ShiftOp) (amount : N) : N :=
+  let mask := a64_width_mask is64 in
+  let aa := N.land a mask in
+  let bb := N.land (a64_shift_val is64 shift b amount) mask in
+  let bb' := if invert then N.lxor bb mask else bb in
+  a64_logic_eval op aa bb'.
+
 Definition a64_add_or_sub_reg
     (is64 is_sub : bool) (a b : N) : N :=
   if is_sub
@@ -427,6 +436,14 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       let a := N.land (a64_reg s rn) mask in
       let b := N.land (a64_reg s rm) mask in
       let v := a64_logic_eval op a b in
+      match op with
+      | a64_op_ands =>
+          a64_set_flags (a64_set_reg s rd v) (N.eqb v 0%N) false
+      | _ => a64_set_reg s rd v
+      end
+  | a64_logic_shift is64 op invert rd rn rm shift amount =>
+      let v := a64_logic_shift_val is64 op invert
+        (a64_reg s rn) (a64_reg s rm) shift amount in
       match op with
       | a64_op_ands =>
           a64_set_flags (a64_set_reg s rd v) (N.eqb v 0%N) false
@@ -701,6 +718,19 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_logic_shift_reg :
+  forall s is64 op invert rd rn rm shift amount,
+    a64_reg (a64_exec
+      (a64_logic_shift is64 op invert rd rn rm shift amount) s) rd =
+    a64_logic_shift_val is64 op invert
+      (a64_reg s rn) (a64_reg s rm) shift amount.
+Proof.
+  intros. unfold a64_exec.
+  destruct op; try apply a64_set_reg_same.
+  unfold a64_set_flags, a64_set_reg. cbn.
+  rewrite Nat.eqb_refl. reflexivity.
+Qed.
+
 Lemma a64_exec_adds_reg :
   forall s is64 is_sub rd rn rm,
     (rd < 31)%nat ->
@@ -802,6 +832,7 @@ Print Assumptions a64_exec_ldr_x_idx_reg.
 Print Assumptions a64_exec_str_x_idx_mem.
 Print Assumptions a64_exec_ldrb_w_reg.
 Print Assumptions a64_exec_ldr_w_post_rn.
+Print Assumptions a64_exec_logic_shift_reg.
 Print Assumptions a64_exec_str_w_post_rn.
 Print Assumptions a64_exec_ldr_x_post_rn.
 Print Assumptions a64_exec_str_x_post_rn.

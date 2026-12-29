@@ -3301,7 +3301,8 @@ interfaces.  AArch64 formalization has started in
 `MinskyNaN16LiteralA64Asm.v` with a little-endian A64 instruction
 encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
 `ADD`/`SUB`/`SUBS`, register `ADDS`/`SUBS`/`CMP`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
-register operations (`AND`/`ORR`/`EOR`/`ANDS`), register `ADD`/`SUB`,
+register operations (`AND`/`ORR`/`EOR`/`ANDS`), shifted/inverted
+logical forms (`LSL`/`LSR`/`ASR` operands, `BIC`, `MVN`), register `ADD`/`SUB`,
 `MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
 shifts (`LSL`/`LSR`/`ASR`, immediate and register), `REV`/`REV16`, multiply-accumulate
 `MADD`/`MSUB`, unsigned divide `UDIV`, byte/halfword `LDR`/`STR` forms, W/X post-index `LDR`/`STR`,
@@ -3332,8 +3333,9 @@ load/store smoke paths (with corrected W/X scaled-index semantics), and
 `ADDS`/`SUBS`/`CMP` register flag-setting smoke paths, and immediate
 `LSL`/`LSR`/`ASR` encode/decode/step smoke paths sharing the UBFM/SBFM
 bitfield encodings with `UBFX`/`SBFX`, plus W/X post-index
-load/store smoke paths (including negative `imm9`).  It does not yet
-have a general
+load/store smoke paths (including negative `imm9`), and shifted/inverted
+logical-register smoke paths (`ORR ... LSL`, `BIC`, `MVN`).  It does not
+yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
 
