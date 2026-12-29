@@ -4287,9 +4287,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parameter array bounds (covered by the `ncc_arrbound_gate` item below),
       class member functions returning pointer-to-array (covered by
       `ncc_cpp_mempta_gate` below), direct nested function-pointer return
-      declarators without typedef alias (brace init of
-      directly declared mixed array objects is covered by the
-      `ncc_cpp_ptabrace_gate` item below); new scratch
+      declarators without typedef alias (covered by `ncc_cpp_nestedpta_gate`
+      below; brace init of directly declared mixed array objects is covered
+      by the `ncc_cpp_ptabrace_gate` item below); new scratch
       W_PA_BCONST/W_PA_OBCONST/W_PA_OUTERFN/W_PA_TMP at 0xF0969..0xF096C;
       gated by `ncc_cpp_ptrarray2_gate` (native x86-64 positive + 12
       negatives).
@@ -4396,6 +4396,25 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const on pointer-to-array returns and overloaded PTA-return signatures
       not separately tested; new scratch W_PTA_PENDING at 0xF0974; gated by
       `ncc_cpp_mempta_gate`.
+- [x] C++ direct nested function-pointer declarators returning
+      pointer-to-array: p_funcptr_decl detects the inner `(*name)` opening
+      after the initial outer star in `int (*(*name)(params))[N]`, consumes
+      the inner star, saves base-element const in W_NPTA_C and marks W_NPTA;
+      after parameter/qualifier parsing the W_NPTA hook consumes the outer
+      grouping ')' and parses trailing '[N]' with p_array_suffix, wraps the
+      return type with ty_ptr/ty_ptr_const and builds TY_FUNC once; coverage
+      includes global/local/static declarations, named typedef aliases, arrays
+      of nested function pointers, parameters/prototypes, const-return
+      functions, calls/indexing/sizeof and assignment; p_funcptr_init
+      preserves W_FPTR_TYPE across initializer parsing so indirect calls in
+      initializers (`int (*r)[3] = gpf(1)`) keep the declared type; positive
+      has host clang++/g++ parity and native x86-64; 10 negatives cover return
+      dimension, const-drop, parameter and cast/pointer conversions plus
+      missing outer ')'/']' syntax rejected by both hosts; limits: struct
+      field members (separate pssfp parser), abstract using/cast type-ids
+      (p_funcptr_type), inner pointer qualifiers/const and nested
+      member-function-pointer forms remain open; new scratch W_NPTA/W_NPTA_C
+      at 0xF0975..0xF0976; gated by `ncc_cpp_nestedpta_gate`.
 - [x] C++ block-scope elaborated class tags: pss_tag_global distinguishes
       new local tag declarations (`struct P {`, `struct P;`, `struct P :`)
       from elaborated-type-specifier uses in declarators (`struct P p;`),

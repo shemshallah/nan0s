@@ -2998,7 +2998,8 @@ order for the rest of the P1 C++17 track.
   functions returning pointer-to-array (`int (*C::m())[3]`, covered by the
   `ncc_cpp_mempta_gate` item below) and direct nested function-pointer
   declarators returning pointer-to-array without a typedef alias
-  (`int (*(*pf)(int))[3]`) remain unsupported; brace initialization of
+  (`int (*(*pf)(int))[3]`, covered by the `ncc_cpp_nestedpta_gate` item below)
+  remained unsupported at that slice; brace initialization of
   directly declared mixed array-of-pointer-to-array objects is covered by the
   `ncc_cpp_ptabrace_gate` item above.  New kdata scratch
   `W_PA_BCONST`/`W_PA_OBCONST`/`W_PA_OUTERFN`/`W_PA_TMP` occupy
@@ -3132,6 +3133,28 @@ order for the rest of the P1 C++17 track.
   element const on pointer-to-array returns and overloaded member PTA
   return signatures are not separately tested; new scratch `W_PTA_PENDING` at
   `0xF0974`.
+
+- **Direct nested function-pointer declarators returning pointer-to-array**
+  (`tools/ncc_cpp_nestedpta_gate.sh`): `p_funcptr_decl` detects the inner
+  parenthesized `(*name)` opening after the initial outer star in
+  `int (*(*name)(params))[N]`, consumes the inner star, records the
+  base-element const flag in `W_NPTA_C`, and marks `W_NPTA`.  After the
+  parameter list and optional qualifiers, the `W_NPTA` hook consumes the outer
+  grouping `)`, parses the trailing `[N]` suffix with `p_array_suffix`, wraps
+  the return type with `ty_ptr` (or `ty_ptr_const` for const base elements)
+  and then builds `TY_FUNC` once.  Coverage includes global/local/static
+  declarations, named typedef aliases, arrays of such nested function
+  pointers, parameters/prototypes, const-return functions, direct
+  calls/indexing/`sizeof` and assignment.  `p_funcptr_init` now preserves
+  `W_FPTR_TYPE` on the stack across initializer expression parsing so
+  initializers invoking a function pointer (`int (*r)[3] = gpf(1)`) keep the
+  declared type instead of the callee pointer type clobbering it.  Positive
+  has host clang++/g++ parity and native x86-64; 10 negatives cover return
+  dimension, const-drop, parameter and cast/pointer conversions plus missing
+  outer `)`/`]` syntax, rejected by both hosts.  Limits: struct field members
+  (separate `pssfp` parser), abstract `using`/cast type-ids (`p_funcptr_type`),
+  inner pointer qualifiers/const and nested member-function-pointer forms
+  remain open.  New scratch `W_NPTA`/`W_NPTA_C` occupy `0xF0975`..`0xF0976`.
 
 - **Brace initialization for directly declared pointer arrays**
   (`tools/ncc_cpp_ptabrace_gate.sh`): `p_funcptr_init` recognizes an array

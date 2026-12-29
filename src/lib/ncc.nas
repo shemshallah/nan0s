@@ -1893,6 +1893,8 @@
 .equ W_UCN_BYTES  0xF0972  ; packed UTF-8 bytes for last parsed UCN escape
 .equ W_STR_CNT    0xF0973  ; decoded character count for current string literal
 .equ W_PTA_PENDING 0xF0974 ; next/active function returns pointer-to-array
+.equ W_NPTA       0xF0975  ; nested direct function-pointer PTA declarator active
+.equ W_NPTA_C     0xF0976  ; saved base const for nested pointer-to-array return
 .equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
 .equ W_PA_BCONST  0xF0969  ; pointer-to-array declarator base const flag
 .equ W_PA_OBCONST 0xF096A  ; saved outer-function pointer-to-array base const
@@ -3079,6 +3081,7 @@ ST r1,r0,#W_DEFER_BASEP
 ST r0,r0,#W_DEFER_N
 ST r0,r0,#W_DEFER_STK
 ST r0,r0,#W_PTA_PENDING
+ST r0,r0,#W_NPTA
 MOVI r1,16
 ST r1,r0,#W_LOCALB
 ST r1,r0,#W_FRAMEB
@@ -45993,6 +45996,7 @@ p_funcptr_decl:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r0,r0,#W_OUTER
+ST r0,r0,#W_NPTA
 ST r0,r0,#W_FPDEF
 ST r1,r0,#W_FPRET
 ST r2,r0,#W_FPGLOBAL
@@ -46081,6 +46085,35 @@ MOVI r1,1
 ST r1,r0,#W_FP_REF
 CALL @p_adv
 pfpd_name:
+; direct nested declarator returning pointer-to-array:
+; int (*(*name)(params))[N] (one outer star already consumed above)
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pfpd_name_regular
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pfpd_name_regular
+LD r1,r0,#W_FP_STARS
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @pfpd_name_regular
+LD r1,r0,#W_MF_FLAG
+CMP r1,r0
+JMP[NE] @pfpd_name_regular
+LD r1,r0,#W_FP_REF
+CMP r1,r0
+JMP[NE] @pfpd_name_regular
+CALL @p_adv
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+LD r1,r0,#W_PA_BCONST
+ST r1,r0,#W_NPTA_C
+MOVI r1,1
+ST r1,r0,#W_NPTA
+pfpd_name_regular:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -46235,6 +46268,28 @@ JMP[EQ] @pfpd_noexc_done
 CALL @p_noexcept_spec
 ST r1,r0,#W_FP_NOEXC
 pfpd_noexc_done:
+; direct nested function-pointer declarator returning pointer-to-array:
+; close the outer grouping ')' and parse the trailing '[N]' suffix into a
+; pointer-to-array return type before building the function type
+LD r2,r0,#W_NPTA
+CMP r2,r0
+JMP[EQ] @pfpd_no_npta_ret
+ST r0,r0,#W_NPTA
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LD r1,r0,#W_FPRET
+CALL @p_array_suffix
+LD r2,r0,#W_NPTA_C
+CMP r2,r0
+JMP[NE] @pfpd_npta_const
+CALL @ty_ptr
+JMP @pfpd_npta_store
+pfpd_npta_const:
+CALL @ty_ptr_const
+pfpd_npta_store:
+ST r1,r0,#W_FPRET
+pfpd_no_npta_ret:
 LD r1,r0,#W_FPRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
@@ -46695,6 +46750,11 @@ JMP @pfu_body
 p_funcptr_init:
 ST r15,r14,0
 ADD r14,r14,r13
+; preserve the declared declarator type across initializer expression parsing
+; (indirect function calls reuse W_FPTR_TYPE for the callee pointer type)
+LD r1,r0,#W_FPTR_TYPE
+ST r1,r14,0
+ADD r14,r14,r13
 MOVI r1,#P_ASSIGN
 CALL @p_at_p
 CMP r1,r0
@@ -46770,13 +46830,16 @@ CALL @expect_set
 CALL @p_assign
 CALL @expect_leave
 CALL @p_emit_rv
-LD r1,r0,#W_FPTR_TYPE
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_FPTR_TYPE
 CALL @px_cast_stack
 LD r1,r0,#W_FPTR_TYPE
 MOVI r2,0
 MOVI r3,1
 CALL @px_emit_store
 pfpi_d:
+ADDI r14,r14,-1
 SUB r14,r14,r13
 LD r15,r14,0
 RET
