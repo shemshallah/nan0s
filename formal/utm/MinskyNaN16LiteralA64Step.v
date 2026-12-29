@@ -1747,6 +1747,66 @@ Example a64_step_csetm_eq_true_smoke :
   a64_pc (a64_step a64_csetm_eq_true_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_adc_w_carry_state : A64State :=
+  a64_set_flags
+    (a64_set_reg
+      (a64_set_reg
+        (a64_state_with_reg_pc
+          (a64_load_bytes (a64_encode
+            (a64_adc false false false 2 13 14)))
+          0 0%N 0%N)
+        13 0xFFFFFFFF%N)
+      14 0%N)
+    false true.
+
+Definition a64_adcs_x_overflow_state : A64State :=
+  a64_set_flags
+    (a64_set_reg
+      (a64_set_reg
+        (a64_state_with_reg_pc
+          (a64_load_bytes (a64_encode
+            (a64_adc true false true 3 4 5)))
+          0 0%N 0%N)
+        4 0x7FFFFFFFFFFFFFFF%N)
+      5 0%N)
+    false true.
+
+Definition a64_sbc_w_borrow_state : A64State :=
+  a64_set_flags
+    (a64_set_reg
+      (a64_set_reg
+        (a64_state_with_reg_pc
+          (a64_load_bytes (a64_encode
+            (a64_adc false true false 6 7 8)))
+          0 0%N 0%N)
+        7 0%N)
+      8 0%N)
+    false false.
+
+Example a64_step_adc_w_carry_smoke :
+  a64_reg (a64_step a64_adc_w_carry_state) 2 = 0%N /\
+  a64_zf (a64_step a64_adc_w_carry_state) = true /\
+  a64_cf (a64_step a64_adc_w_carry_state) = true /\
+  a64_pc (a64_step a64_adc_w_carry_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_adcs_x_overflow_smoke :
+  a64_reg (a64_step a64_adcs_x_overflow_state) 3 = 0x8000000000000000%N /\
+  a64_zf (a64_step a64_adcs_x_overflow_state) = false /\
+  a64_cf (a64_step a64_adcs_x_overflow_state) = false /\
+  a64_nf (a64_step a64_adcs_x_overflow_state) = true /\
+  a64_vf (a64_step a64_adcs_x_overflow_state) = true /\
+  a64_pc (a64_step a64_adcs_x_overflow_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_sbc_w_borrow_smoke :
+  a64_reg (a64_step a64_sbc_w_borrow_state) 6 = 0xFFFFFFFF%N /\
+  a64_zf (a64_step a64_sbc_w_borrow_state) = false /\
+  a64_cf (a64_step a64_sbc_w_borrow_state) = false /\
+  a64_nf (a64_step a64_sbc_w_borrow_state) = true /\
+  a64_pc (a64_step a64_sbc_w_borrow_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -1857,6 +1917,9 @@ Print Assumptions a64_step_bcond_ge_not_taken_smoke.
 Print Assumptions a64_step_adds_shift_x_smoke.
 Print Assumptions a64_step_subs_shift_w_smoke.
 Print Assumptions a64_step_cmp_shift_w_smoke.
+Print Assumptions a64_step_adc_w_carry_smoke.
+Print Assumptions a64_step_adcs_x_overflow_smoke.
+Print Assumptions a64_step_sbc_w_borrow_smoke.
 Print Assumptions a64_step_cmn_reg_smoke.
 Print Assumptions a64_step_negs_w_smoke.
 Print Assumptions a64_step_csetm_eq_true_smoke.

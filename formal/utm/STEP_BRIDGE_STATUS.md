@@ -3306,7 +3306,7 @@ horizon monotonicity (`..._bounded_reference_iff_mono`), mirroring the
 x86-64 bounded-source interface.  AArch64 formalization has started in
 `MinskyNaN16LiteralA64Asm.v` with a little-endian A64 instruction
 encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
-`ADD`/`SUB`/`SUBS`, register `ADDS`/`SUBS`/`CMP`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
+`ADD`/`SUB`/`SUBS`, `ADC`/`SBC` carry arithmetic, register `ADDS`/`SUBS`/`CMP`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
 register operations (`AND`/`ORR`/`EOR`/`ANDS`), shifted/inverted
 logical forms (`LSL`/`LSR`/`ASR` operands, `BIC`, `MVN`), `TST`
 aliases (register and shifted), conditional
@@ -3356,7 +3356,8 @@ bitfield encodings with `UBFX`/`SBFX`, plus W/X post-index
 load/store smoke paths (including negative `imm9`), byte-indexed
 `LDRB`/`STRB` smoke paths, and shifted/inverted
 logical-register smoke paths (`ORR ... LSL`, `BIC`, `MVN`),
-`TST`/`CMN`/`NEGS`/`CSETM` alias flag/discard smoke paths, and
+`TST`/`CMN`/`NEGS`/`CSETM` alias flag/discard smoke paths, `ADC`/`SBC`
+carry/overflow smoke paths, and
 conditional-select/`CSET`/`CSINV`/`CSNEG` smoke paths, and shifted register
 `ADD`/`SUB`, shifted flag-setting `ADDS`/`SUBS`/`CMP` and
 signed-divide smoke paths, signed-condition NZCV smoke

@@ -382,6 +382,47 @@ Definition a64_logic_shift_val
   let bb' := if invert then N.lxor bb mask else bb in
   a64_logic_eval op aa bb'.
 
+Definition a64_signed_value (is64 : bool) (v : N) : Z :=
+  let bits := if is64 then 64%N else 32%N in
+  let mask := a64_width_mask is64 in
+  let x := N.land v mask in
+  let half := N.shiftl 1%N (N.sub bits 1%N) in
+  if N.ltb x half
+  then Z.of_N x
+  else Z.sub (Z.of_N x) (Z.of_N (N.shiftl 1%N bits)).
+
+Definition a64_adc_val
+    (is64 is_sub : bool) (cf : bool) (a b : N) : N :=
+  let mask := a64_width_mask is64 in
+  let aa := N.land a mask in
+  let bb0 := N.land b mask in
+  let bb := if is_sub then N.lxor bb0 mask else bb0 in
+  let c := if cf then 1%N else 0%N in
+  N.land (N.add (N.add aa bb) c) mask.
+
+Definition a64_adc_carry
+    (is64 is_sub : bool) (cf : bool) (a b : N) : bool :=
+  let mask := a64_width_mask is64 in
+  let two := if is64 then a64_two64 else a64_two32 in
+  let aa := N.land a mask in
+  let bb0 := N.land b mask in
+  let bb := if is_sub then N.lxor bb0 mask else bb0 in
+  let c := if cf then 1%N else 0%N in
+  N.leb two (N.add (N.add aa bb) c).
+
+Definition a64_adc_overflow
+    (is64 is_sub : bool) (cf : bool) (a b : N) : bool :=
+  let mask := a64_width_mask is64 in
+  let aa := N.land a mask in
+  let bb0 := N.land b mask in
+  let bb := if is_sub then N.lxor bb0 mask else bb0 in
+  let c := if cf then 1%N else 0%N in
+  let s := Z.add (Z.add (a64_signed_value is64 aa)
+                         (a64_signed_value is64 bb))
+                 (Z.of_N c) in
+  let bound := Z.of_N (N.shiftl 1%N (if is64 then 63%N else 31%N)) in
+  negb (andb (Z.leb (Z.opp bound) s) (Z.ltb s bound)).
+
 Definition a64_add_or_sub_reg
     (is64 is_sub : bool) (a b : N) : N :=
   if is_sub
@@ -738,6 +779,18 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s rd
         (a64_add_shift_val is64 is_sub (a64_reg s rn) (a64_reg s rm)
           shift amount)
+  | a64_adc is64 is_sub setflags rd rn rm =>
+      let r := a64_adc_val is64 is_sub (a64_cf s)
+        (a64_reg s rn) (a64_reg s rm) in
+      let sres := if Nat.eqb rd 31 then s else a64_set_reg s rd r in
+      if setflags
+      then
+        let cf := a64_adc_carry is64 is_sub (a64_cf s)
+          (a64_reg s rn) (a64_reg s rm) in
+        let vf := a64_adc_overflow is64 is_sub (a64_cf s)
+          (a64_reg s rn) (a64_reg s rm) in
+        a64_set_nzcv sres (N.eqb r 0%N) cf (a64_sign_bit is64 r) vf
+      else sres
   | a64_adds_reg is64 is_sub rd rn rm =>
       let mask := a64_width_mask is64 in
       let a := N.land (a64_reg s rn) mask in
@@ -1295,6 +1348,20 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_adc_reg :
+  forall s is64 is_sub rd rn rm,
+    (rd < 31)%nat ->
+    a64_reg (a64_exec (a64_adc is64 is_sub false rd rn rm) s) rd =
+    a64_adc_val is64 is_sub (a64_cf s) (a64_reg s rn) (a64_reg s rm).
+Proof.
+  intros s is64 is_sub rd rn rm Hlt.
+  unfold a64_exec.
+  assert (Hneq : Nat.eqb rd 31 = false).
+  { apply Nat.eqb_neq. lia. }
+  cbn zeta. rewrite Hneq. cbn zeta.
+  unfold a64_set_reg. cbn. rewrite Nat.eqb_refl. reflexivity.
+Qed.
+
 Lemma a64_exec_adds_shift_reg :
   forall s is64 is_sub rd rn rm shift amount,
     (rd < 31)%nat ->
@@ -1505,6 +1572,7 @@ Print Assumptions a64_exec_csinv_reg.
 Print Assumptions a64_exec_csneg_reg.
 Print Assumptions a64_exec_csel_reg.
 Print Assumptions a64_exec_add_shift_reg.
+Print Assumptions a64_exec_adc_reg.
 Print Assumptions a64_exec_adds_shift_reg.
 Print Assumptions a64_exec_logic_shift_reg.
 Print Assumptions a64_exec_str_w_post_rn.
