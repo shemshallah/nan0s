@@ -4235,6 +4235,10 @@ Lemma a64_rel_target19_flag :
   a64_rel_target19 4%N 0x7FFFF%N = 0%N.
 Proof. vm_compute. reflexivity. Qed.
 
+Lemma a64_cond_holds_one :
+  forall s, a64_cond_holds 1%N s = negb (a64_zf s).
+Proof. intro s. reflexivity. Qed.
+
 Lemma a64_step_flag_subs :
   forall s rest n,
     (0 < n)%nat -> (n < 2 ^ 32)%nat ->
@@ -4294,8 +4298,9 @@ Proof.
   unfold a64_exec.
   cbn zeta.
   rewrite Hpc.
-  cbn [a64_cond_holds].
+  rewrite a64_cond_holds_one.
   rewrite Hzf.
+  cbn [negb].
   rewrite a64_rel_target19_flag.
   reflexivity.
 Qed.
@@ -4319,8 +4324,9 @@ Proof.
   unfold a64_exec.
   cbn zeta.
   rewrite Hpc.
-  cbn [a64_cond_holds].
+  rewrite a64_cond_holds_one.
   rewrite Hzf.
+  cbn [negb].
   assert (Hadd : N.add 4%N 4%N = 8%N) by (vm_compute; reflexivity).
   rewrite Hadd.
   reflexivity.
@@ -6652,6 +6658,7 @@ Print Assumptions a64_run_blob_program.
 Print Assumptions a64_decode_flag_subs.
 Print Assumptions a64_decode_flag_bne.
 Print Assumptions a64_rel_target19_flag.
+Print Assumptions a64_cond_holds_one.
 Print Assumptions a64_step_flag_subs.
 Print Assumptions a64_step_flag_bne_taken.
 Print Assumptions a64_step_flag_bne_not_taken.
