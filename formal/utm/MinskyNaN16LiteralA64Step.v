@@ -4557,6 +4557,7 @@ Proof.
   destruct i as [|i]; [vm_compute; reflexivity|].
   destruct i as [|i]; [vm_compute; reflexivity|].
   destruct i as [|i]; [vm_compute; reflexivity|].
+  rewrite nth_overflow by (simpl; lia).
   vm_compute. reflexivity.
 Qed.
 
