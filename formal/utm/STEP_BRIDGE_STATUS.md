@@ -3309,7 +3309,7 @@ parameterized families `p1r`, `p1w`, `p2r`, `p3r`, `pwr`, `pwl`, and
 `p1f` at arbitrary horizons satisfying the shared physical budget.  AArch64 formalization has started in
 `MinskyNaN16LiteralA64Asm.v` with a little-endian A64 instruction
 encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
-`ADD`/`SUB`/`SUBS`, `ADC`/`SBC` carry arithmetic, register `ADDS`/`SUBS`/`CMP`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
+`ADD`/`SUB`/`SUBS`, `ADC`/`SBC` carry arithmetic, register `ADDS`/`SUBS`/`CMP`, register moves, unsigned-offset `LDR`/`STR`, `ADR`/`ADRP`, post-index `LDRB`, logical
 register operations (`AND`/`ORR`/`EOR`/`ANDS`), shifted/inverted
 logical forms (`LSL`/`LSR`/`ASR` operands, `BIC`, `MVN`), `TST`
 aliases (register and shifted), conditional
@@ -3367,7 +3367,8 @@ list equals the full `"NaN/0S A64 READY\r\n"` byte sequence, and has
 fetch-to-step lemmas for NOP, RET and BR, and step smoke tests for the
 indexed-register load/store forms, `UBFX`, variable register shifts and
 `REV`/`REV16`, `MADD`/`MSUB`, `UDIV` (including divide-by-zero),
-`SBFX` sign-extension, `SXTB`/`SXTH`/`SXTW`/`UXTB`/`UXTH` extend
+`SBFX` sign-extension, `ADR`/`ADRP` PC-relative page addressing,
+`SXTB`/`SXTH`/`SXTW`/`UXTB`/`UXTH` extend
 aliases, byte/halfword immediate and halfword indexed
 load/store smoke paths (with corrected W/X scaled-index semantics), and
 `ADDS`/`SUBS`/`CMP` register flag-setting smoke paths, signed-load

@@ -2898,6 +2898,30 @@ Example a64_step_ldpsw_x_smoke :
   a64_pc (a64_step a64_ldpsw_x_state) = 4%N.
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
+Definition a64_adrp_pos_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_adrp 4 1%N)))
+      0 0%N 0x1234%N)
+    4 0%N.
+
+Definition a64_adrp_neg_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_adrp 2 0x1FFFFF%N)))
+      0 0%N 0x1000%N)
+    2 0%N.
+
+Example a64_step_adrp_pos_smoke :
+  a64_reg (a64_step a64_adrp_pos_state) 4 = 0x2000%N /\
+  a64_pc (a64_step a64_adrp_pos_state) = 0x1238%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Example a64_step_adrp_neg_smoke :
+  a64_reg (a64_step a64_adrp_neg_state) 2 = 0%N /\
+  a64_pc (a64_step a64_adrp_neg_state) = 0x1004%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -3024,6 +3048,8 @@ Print Assumptions a64_step_sxth_x_smoke.
 Print Assumptions a64_step_sxtw_x_smoke.
 Print Assumptions a64_step_uxtb_w_smoke.
 Print Assumptions a64_step_uxth_w_smoke.
+Print Assumptions a64_step_adrp_pos_smoke.
+Print Assumptions a64_step_adrp_neg_smoke.
 Print Assumptions a64_step_stnp_x_smoke.
 Print Assumptions a64_step_ldnp_w_neg_smoke.
 Print Assumptions a64_step_ldpsw_x_smoke.

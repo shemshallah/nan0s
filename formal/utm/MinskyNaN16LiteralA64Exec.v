@@ -188,6 +188,16 @@ Definition a64_adr_target (pc imm21 : N) : N :=
     (N.add (N.add pc imm21)
        (N.sub a64_two64 0x200000%N)) a64_mask64.
 
+Definition a64_adrp_target (pc imm21 : N) : N :=
+  let page := N.land pc (N.lxor a64_mask64 0xFFF%N) in
+  let off := N.shiftl (N.land imm21 0x1FFFFF%N) 12 in
+  let raw :=
+    if N.ltb imm21 0x100000%N
+    then N.add page off
+    else N.add (N.add page off)
+           (N.sub a64_two64 0x200000000%N) in
+  N.land raw a64_mask64.
+
 Definition a64_add_signed9 (base imm9 : N) : N :=
   if N.ltb imm9 0x100%N
   then N.land (N.add base imm9) a64_mask64
@@ -583,6 +593,8 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
          else N.add (a64_pc s) 4%N)
   | a64_adr rd imm21 =>
       a64_set_reg s rd (a64_adr_target (a64_pc s) imm21)
+  | a64_adrp rd imm21 =>
+      a64_set_reg s rd (a64_adrp_target (a64_pc s) imm21)
   | a64_ldrb_w_post rt rn imm9 =>
       let addr := a64_reg s rn in
       let v := N.land (a64_mem s addr) 0xFF%N in
@@ -1163,6 +1175,12 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_adrp_reg :
+  forall s rd imm21,
+    a64_reg (a64_exec (a64_adrp rd imm21) s) rd =
+    a64_adrp_target (a64_pc s) imm21.
+Proof. intros. unfold a64_exec. apply a64_set_reg_same. Qed.
+
 Lemma a64_exec_ldr_w_post_rn :
   forall s rt rn imm9,
     a64_reg (a64_exec (a64_ldr_w_post rt rn imm9) s) rn =
@@ -1667,6 +1685,7 @@ Print Assumptions a64_exec_str_x_pre_rn.
 Print Assumptions a64_exec_strb_w_post_rn.
 Print Assumptions a64_exec_ldrh_w_post_rn.
 Print Assumptions a64_exec_strh_w_post_rn.
+Print Assumptions a64_exec_adrp_reg.
 Print Assumptions a64_exec_ldr_w_post_rn.
 Print Assumptions a64_exec_csinv_reg.
 Print Assumptions a64_exec_csneg_reg.

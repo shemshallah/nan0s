@@ -75,6 +75,7 @@ Inductive A64Instr :=
 | a64_cbnz_x (rt : nat) (imm19 : N)
 | a64_b_cond (cond : N) (imm19 : N)
 | a64_adr (rd : nat) (imm21 : N)
+| a64_adrp (rd : nat) (imm21 : N)
 | a64_ldrb_w_post (rt rn : nat) (imm9 : N)
 | a64_strb_w_post (rt rn : nat) (imm9 : N)
 | a64_ldrh_w_post (rt rn : nat) (imm9 : N)
@@ -227,6 +228,9 @@ Definition a64_adr_word (rd : nat) (imm21 : N) : N :=
     (N.lor (N.shiftl (N.land (N.shiftr imm21 2) 0x7FFFF%N) 5)
        (N.lor (N.shiftl (N.land imm21 3%N) 29)
               (N.land (N.of_nat rd) 0x1F%N))).
+
+Definition a64_adrp_word (rd : nat) (imm21 : N) : N :=
+  N.lor 0x80000000%N (a64_adr_word rd imm21).
 
 Definition a64_post_mem_word
     (base : N) (rt rn : nat) (imm9 : N) : N :=
@@ -591,6 +595,7 @@ Definition a64_word (i : A64Instr) : N :=
   | a64_cbnz_x rt imm19 => a64_cbz_word 0xB5000000%N rt imm19
   | a64_b_cond cond imm19 => a64_b_cond_word cond imm19
   | a64_adr rd imm21 => a64_adr_word rd imm21
+  | a64_adrp rd imm21 => a64_adrp_word rd imm21
   | a64_ldrb_w_post rt rn imm9 => a64_ldrb_w_post_word rt rn imm9
   | a64_strb_w_post rt rn imm9 =>
       a64_post_mem_word 0x38000400%N rt rn imm9
@@ -778,6 +783,7 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_b_cond cond imm19 =>
       (cond < 16)%N /\ (imm19 < 2 ^ 19)%N
   | a64_adr rd imm21 => (rd < 32)%nat /\ (imm21 < 2 ^ 21)%N
+  | a64_adrp rd imm21 => (rd < 32)%nat /\ (imm21 < 2 ^ 21)%N
   | a64_ldrb_w_post rt rn imm9 =>
       (rt < 32)%nat /\ (rn < 32)%nat /\ (imm9 < 2 ^ 9)%N
   | a64_strb_w_post rt rn imm9 =>
@@ -1628,6 +1634,16 @@ Example a64_encode_ldrsw_x_idx_smoke :
   [0xE6%N; 0x78%N; 0xA8%N; 0xB8%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_adrp_pos_smoke :
+  a64_encode (a64_adrp 4 1%N) =
+  [0x04%N; 0x00%N; 0x00%N; 0xB0%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_adrp_neg_smoke :
+  a64_encode (a64_adrp 2 0x1FFFFF%N) =
+  [0xE2%N; 0xFF%N; 0xFF%N; 0xF0%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_strb_w_post_smoke :
   a64_encode (a64_strb_w_post 13 24 1%N) =
   [0x0D%N; 0x17%N; 0x00%N; 0x38%N].
@@ -1773,6 +1789,8 @@ Print Assumptions a64_encode_ldrsb_x_idx_smoke.
 Print Assumptions a64_encode_ldrsh_w_idx_smoke.
 Print Assumptions a64_encode_ldrsh_x_idx_smoke.
 Print Assumptions a64_encode_ldrsw_x_idx_smoke.
+Print Assumptions a64_encode_adrp_pos_smoke.
+Print Assumptions a64_encode_adrp_neg_smoke.
 Print Assumptions a64_encode_strb_w_post_smoke.
 Print Assumptions a64_encode_ldrh_w_post_smoke.
 Print Assumptions a64_encode_strh_w_post_smoke.

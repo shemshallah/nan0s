@@ -101,6 +101,8 @@ Definition a64_decode_word (w0 : N) : option A64Instr :=
     Some (a64_mov_x_reg (a64_dec_rd w) (a64_dec_rm w))
   else if N.eqb (N.land w 0x9F000000%N) 0x10000000%N then
     Some (a64_adr (a64_dec_rd w) (a64_dec_adr_imm w))
+  else if N.eqb (N.land w 0x9F000000%N) 0x90000000%N then
+    Some (a64_adrp (a64_dec_rd w) (a64_dec_adr_imm w))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0x1AC00800%N then
     Some (a64_udiv false (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0x9AC00800%N then
@@ -1192,6 +1194,14 @@ Example a64_decode_ldrsw_x_idx_smoke :
   a64_decode_word 0xB8A878E6%N = Some (a64_ldrsw_x_idx 6 7 8).
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_decode_adrp_pos_smoke :
+  a64_decode_word 0xB0000004%N = Some (a64_adrp 4 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_adrp_neg_smoke :
+  a64_decode_word 0xF0FFFFE2%N = Some (a64_adrp 2 0x1FFFFF%N).
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_decode_strb_w_post_smoke :
   a64_decode_word 0x3800170D%N =
   Some (a64_strb_w_post 13 24 1%N).
@@ -1551,6 +1561,8 @@ Print Assumptions a64_decode_ldrsb_x_idx_smoke.
 Print Assumptions a64_decode_ldrsh_w_idx_smoke.
 Print Assumptions a64_decode_ldrsh_x_idx_smoke.
 Print Assumptions a64_decode_ldrsw_x_idx_smoke.
+Print Assumptions a64_decode_adrp_pos_smoke.
+Print Assumptions a64_decode_adrp_neg_smoke.
 Print Assumptions a64_decode_strb_w_post_smoke.
 Print Assumptions a64_decode_ldrh_w_post_smoke.
 Print Assumptions a64_decode_strh_w_post_smoke.
