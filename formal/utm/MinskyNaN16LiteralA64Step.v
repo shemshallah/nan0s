@@ -5114,7 +5114,9 @@ Proof.
                          { intros j0 Hj0 Heq.
                            assert (Heq' : N.of_nat (20 + off) =
                              N.of_nat (20 + off + 1 + j0)).
-                           { rewrite Heq. f_equal. lia. }
+                           { replace (20 + off + 1 + j0)%nat with
+                               (20 + (off + 1) + j0)%nat by lia.
+                             exact Heq. }
                            exact (a64_fill_neq_shift off j0 Heq'). }
                          rewrite (Houtside (N.of_nat (20 + off)) Hnotlater).
                          unfold s4, s3, s2, s1.
@@ -5129,7 +5131,9 @@ Proof.
                      assert (Hnotfirst : a <> N.of_nat (20 + off)).
                      { intro Heq.
                        assert (H0 : N.of_nat (20 + off + 0) =
-                         N.of_nat (20 + off)) by (f_equal; lia).
+                         N.of_nat (20 + off)).
+                       { replace (20 + off + 0)%nat with (20 + off)%nat by lia.
+                         reflexivity. }
                        assert (Heq0 : a = N.of_nat (20 + off + 0)).
                        { rewrite <- H0. exact Heq. }
                        exact (Ha 0%nat ltac:(lia) Heq0). }
@@ -5137,7 +5141,9 @@ Proof.
                        a <> N.of_nat (20 + (off + 1) + j0)).
                      { intros j0 Hj0 Heq.
                        assert (Hidx : N.of_nat (20 + (off + 1) + j0) =
-                         N.of_nat (20 + off + S j0)) by (f_equal; lia).
+                         N.of_nat (20 + off + S j0)).
+                       { replace (20 + (off + 1) + j0)%nat with
+                           (20 + off + S j0)%nat by lia. reflexivity. }
                        assert (HeqS : a = N.of_nat (20 + off + S j0)).
                        { rewrite <- Hidx. exact Heq. }
                        exact (Ha (S j0) ltac:(lia) HeqS). }
