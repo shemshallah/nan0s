@@ -1548,12 +1548,11 @@ Lemma a64_fetch32_program_nth :
 Proof.
   intros is rest k Hk.
   unfold a64_fetch32.
-  rewrite <- (N.add_0_r (N.of_nat (4 * k)%nat)).
-  rewrite a64_N_of_nat_add0.
-  rewrite a64_N_of_nat_add1.
-  rewrite a64_N_of_nat_add2.
-  rewrite a64_N_of_nat_add3.
-  Show.
+  rewrite <- (N.add_0_r (N.of_nat (4 * k)%nat)) at 1.
+  rewrite a64_N_of_nat_add0 at 1.
+  rewrite a64_N_of_nat_add1 at 1.
+  rewrite a64_N_of_nat_add2 at 1.
+  rewrite a64_N_of_nat_add3 at 1.
   assert (H0 : (0 < 4)%nat) by lia.
   assert (H1 : (1 < 4)%nat) by lia.
   assert (H2 : (2 < 4)%nat) by lia.
