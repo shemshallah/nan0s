@@ -3309,7 +3309,8 @@ encoding model for `MOVZ`/`MOVK`, immediate and LSL#12-shifted
 `ADD`/`SUB`/`SUBS`, register `ADDS`/`SUBS`/`CMP`, register moves, unsigned-offset `LDR`/`STR`, `ADR`, post-index `LDRB`, logical
 register operations (`AND`/`ORR`/`EOR`/`ANDS`), shifted/inverted
 logical forms (`LSL`/`LSR`/`ASR` operands, `BIC`, `MVN`), conditional
-select `CSEL`/`CSINC` and `CSET` alias, register `ADD`/`SUB` (including shifted operands),
+select `CSEL`/`CSINC` and `CSET` alias, register `ADD`/`SUB` and
+flag-setting `ADDS`/`SUBS`/`CMP` (including shifted operands),
 `MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
 shifts (`LSL`/`LSR`/`ASR`, immediate and register; `ROR` register), `REV`/`REV16`, multiply-accumulate
 `MADD`/`MSUB`, unsigned/signed divide `UDIV`/`SDIV`, byte/halfword `LDR`/`STR` forms, W/X post-index `LDR`/`STR`,
@@ -3349,7 +3350,8 @@ load/store smoke paths (including negative `imm9`), byte-indexed
 `LDRB`/`STRB` smoke paths, and shifted/inverted
 logical-register smoke paths (`ORR ... LSL`, `BIC`, `MVN`), and
 conditional-select/`CSET` smoke paths, and shifted register
-`ADD`/`SUB` and signed-divide smoke paths, signed-condition NZCV smoke
+`ADD`/`SUB`, shifted flag-setting `ADDS`/`SUBS`/`CMP` and
+signed-divide smoke paths, signed-condition NZCV smoke
 paths (`CMP` overflow/sign flags and `B.LT`/`B.GE`), a `WFI`
 halted-state smoke check that freezes further `a64_run` steps, and
 generic `a64_run` algebra lemmas (step decomposition, addition,

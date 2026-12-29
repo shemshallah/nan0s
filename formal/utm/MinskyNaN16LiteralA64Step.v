@@ -1305,6 +1305,58 @@ Example a64_step_strb_w_idx_smoke :
   a64_pc (a64_step a64_strb_w_idx_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_adds_shift_x_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode
+          (a64_adds_shift true false 2 13 14 a64_shift_lsl 4%N)))
+        13 1%N 0%N)
+      14 2%N)
+    2 0%N.
+
+Definition a64_subs_shift_w_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode
+          (a64_adds_shift false true 3 4 5 a64_shift_lsl 2%N)))
+        4 10%N 0%N)
+      5 3%N)
+    3 0%N.
+
+Definition a64_cmp_shift_w_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode
+          (a64_adds_shift false true 31 2 3 a64_shift_lsl 1%N)))
+        2 5%N 0%N)
+      3 2%N)
+    31 0%N.
+
+Example a64_step_adds_shift_x_smoke :
+  a64_reg (a64_step a64_adds_shift_x_state) 2 = 33%N /\
+  a64_zf (a64_step a64_adds_shift_x_state) = false /\
+  a64_cf (a64_step a64_adds_shift_x_state) = false /\
+  a64_pc (a64_step a64_adds_shift_x_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_subs_shift_w_smoke :
+  a64_reg (a64_step a64_subs_shift_w_state) 3 = 0xFFFFFFFE%N /\
+  a64_zf (a64_step a64_subs_shift_w_state) = false /\
+  a64_cf (a64_step a64_subs_shift_w_state) = false /\
+  a64_nf (a64_step a64_subs_shift_w_state) = true /\
+  a64_pc (a64_step a64_subs_shift_w_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Example a64_step_cmp_shift_w_smoke :
+  a64_reg (a64_step a64_cmp_shift_w_state) 2 = 5%N /\
+  a64_zf (a64_step a64_cmp_shift_w_state) = false /\
+  a64_cf (a64_step a64_cmp_shift_w_state) = true /\
+  a64_pc (a64_step a64_cmp_shift_w_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -1412,6 +1464,9 @@ Print Assumptions a64_step_cmp_neg_nzcv_smoke.
 Print Assumptions a64_step_cmp_overflow_nzcv_smoke.
 Print Assumptions a64_step_bcond_lt_smoke.
 Print Assumptions a64_step_bcond_ge_not_taken_smoke.
+Print Assumptions a64_step_adds_shift_x_smoke.
+Print Assumptions a64_step_subs_shift_w_smoke.
+Print Assumptions a64_step_cmp_shift_w_smoke.
 Print Assumptions a64_step_ldrb_w_idx_smoke.
 Print Assumptions a64_step_strb_w_idx_smoke.
 Print Assumptions a64_step_ror_w_smoke.

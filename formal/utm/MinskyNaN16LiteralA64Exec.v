@@ -616,6 +616,21 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
         if is_sub then a64_overflow_sub is64 a b res
         else a64_overflow_add is64 a b res in
       a64_set_nzcv sres (N.eqb res 0%N) carry nf vf
+  | a64_adds_shift is64 is_sub rd rn rm shift amount =>
+      let mask := a64_width_mask is64 in
+      let a := N.land (a64_reg s rn) mask in
+      let b := N.land (a64_shift_val is64 shift (a64_reg s rm) amount) mask in
+      let raw := N.add a b in
+      let res := a64_add_or_sub_reg is64 is_sub a b in
+      let carry :=
+        if is_sub then N.leb b a
+        else N.leb (if is64 then a64_two64 else a64_two32) raw in
+      let sres := if Nat.eqb rd 31 then s else a64_set_reg s rd res in
+      let nf := a64_sign_bit is64 res in
+      let vf :=
+        if is_sub then a64_overflow_sub is64 a b res
+        else a64_overflow_add is64 a b res in
+      a64_set_nzcv sres (N.eqb res 0%N) carry nf vf
   | a64_mul_reg is64 rd rn rm =>
       let mask := a64_width_mask is64 in
       let a := N.land (a64_reg s rn) mask in
@@ -906,6 +921,25 @@ Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
 Qed.
 
+Lemma a64_exec_adds_shift_reg :
+  forall s is64 is_sub rd rn rm shift amount,
+    (rd < 31)%nat ->
+    a64_reg (a64_exec
+      (a64_adds_shift is64 is_sub rd rn rm shift amount) s) rd =
+    a64_add_or_sub_reg is64 is_sub
+      (N.land (a64_reg s rn) (a64_width_mask is64))
+      (N.land (a64_shift_val is64 shift (a64_reg s rm) amount)
+        (a64_width_mask is64)).
+Proof.
+  intros s is64 is_sub rd rn rm shift amount Hlt.
+  unfold a64_exec.
+  assert (Hneq : Nat.eqb rd 31 = false).
+  { apply Nat.eqb_neq. lia. }
+  rewrite Hneq. cbn zeta.
+  unfold a64_set_reg, a64_set_nzcv. cbn.
+  rewrite Nat.eqb_refl. reflexivity.
+Qed.
+
 Lemma a64_exec_logic_shift_reg :
   forall s is64 op invert rd rn rm shift amount,
     a64_reg (a64_exec
@@ -1065,6 +1099,7 @@ Print Assumptions a64_exec_ldrb_w_reg.
 Print Assumptions a64_exec_ldr_w_post_rn.
 Print Assumptions a64_exec_csel_reg.
 Print Assumptions a64_exec_add_shift_reg.
+Print Assumptions a64_exec_adds_shift_reg.
 Print Assumptions a64_exec_logic_shift_reg.
 Print Assumptions a64_exec_str_w_post_rn.
 Print Assumptions a64_exec_ldr_x_post_rn.
