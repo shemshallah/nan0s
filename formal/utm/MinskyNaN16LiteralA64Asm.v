@@ -107,6 +107,7 @@ Inductive A64Instr :=
 | a64_ubfx (is64 : bool) (rd rn : nat) (lsb width : N)
 | a64_sbfx (is64 : bool) (rd rn : nat) (lsb width : N)
 | a64_shift_reg (is64 : bool) (op : A64ShiftOp) (rd rn rm : nat)
+| a64_ror_reg (is64 : bool) (rd rn rm : nat)
 | a64_shift_imm (is64 : bool) (op : A64ShiftOp) (rd rn : nat) (sh : N)
 | a64_rev16 (is64 : bool) (rd rn : nat)
 | a64_rev (is64 : bool) (rd rn : nat)
@@ -316,6 +317,11 @@ Definition a64_shift_word
     (is64 : bool) (op : A64ShiftOp) (rd rn rm : nat) : N :=
   a64_reg4_word (a64_shift_base is64 op) rd rn rm.
 
+Definition a64_ror_reg_word
+    (is64 : bool) (rd rn rm : nat) : N :=
+  let base := if is64 then 0x9AC02C00%N else 0x1AC02C00%N in
+  a64_reg4_word base rd rn rm.
+
 Definition a64_shift_imm_word
     (is64 : bool) (op : A64ShiftOp) (rd rn : nat) (sh : N) : N :=
   let width := if is64 then 64%N else 32%N in
@@ -471,6 +477,8 @@ Definition a64_word (i : A64Instr) : N :=
       a64_sbfx_word is64 rd rn lsb width
   | a64_shift_reg is64 op rd rn rm =>
       a64_shift_word is64 op rd rn rm
+  | a64_ror_reg is64 rd rn rm =>
+      a64_ror_reg_word is64 rd rn rm
   | a64_shift_imm is64 op rd rn sh =>
       a64_shift_imm_word is64 op rd rn sh
   | a64_rev16 is64 rd rn =>
@@ -604,6 +612,8 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
       (1 <= width)%N /\
       (N.add lsb width <= (if is64 then 64 else 32))%N
   | a64_shift_reg _is64 _op rd rn rm =>
+      (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
+  | a64_ror_reg _is64 rd rn rm =>
       (rd < 31)%nat /\ (rn < 31)%nat /\ (rm < 31)%nat
   | a64_shift_imm is64 _op rd rn sh =>
       (rd < 31)%nat /\ (rn < 31)%nat /\
@@ -964,6 +974,16 @@ Example a64_encode_sdiv_x_smoke :
   [0xAD%N; 0x0D%N; 0xCE%N; 0x9A%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_ror_w_smoke :
+  a64_encode (a64_ror_reg false 2 13 14) =
+  [0xA2%N; 0x2D%N; 0xCE%N; 0x1A%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ror_x_smoke :
+  a64_encode (a64_ror_reg true 13 13 14) =
+  [0xAD%N; 0x2D%N; 0xCE%N; 0x9A%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_mrs_cntfrq_smoke :
   a64_encode (a64_mrs_cntfrq 14) =
   [0x0E%N; 0xE0%N; 0x3B%N; 0xD5%N].
@@ -993,6 +1013,8 @@ Print Assumptions a64_le32_length.
 Print Assumptions a64_le32_byte_lt.
 Print Assumptions a64_encode_length.
 Print Assumptions a64_encode_byte_lt.
+Print Assumptions a64_encode_ror_w_smoke.
+Print Assumptions a64_encode_ror_x_smoke.
 Print Assumptions a64_encode_mrs_cntfrq_smoke.
 Print Assumptions a64_encode_mrs_cntvct_smoke.
 Print Assumptions a64_encode_sdiv_w_smoke.

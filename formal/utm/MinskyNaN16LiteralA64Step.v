@@ -1263,6 +1263,20 @@ Example a64_step_bcond_ge_not_taken_smoke :
   a64_pc (a64_step a64_bcond_ge_state) = 4%N.
 Proof. vm_compute. reflexivity. Qed.
 
+Definition a64_ror_w_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_state_with_reg_pc
+        (a64_load_bytes (a64_encode (a64_ror_reg false 2 13 14)))
+        13 0x80000001%N 0%N)
+      14 4%N)
+    2 0%N.
+
+Example a64_step_ror_w_smoke :
+  a64_reg (a64_step a64_ror_w_state) 2 = 0x18000000%N /\
+  a64_pc (a64_step a64_ror_w_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_loop_bytes : list N :=
   [0xA5%N; 0x04%N; 0x00%N; 0x71%N;
    0xE1%N; 0xFF%N; 0xFF%N; 0x54%N].
@@ -1370,6 +1384,7 @@ Print Assumptions a64_step_cmp_neg_nzcv_smoke.
 Print Assumptions a64_step_cmp_overflow_nzcv_smoke.
 Print Assumptions a64_step_bcond_lt_smoke.
 Print Assumptions a64_step_bcond_ge_not_taken_smoke.
+Print Assumptions a64_step_ror_w_smoke.
 Print Assumptions a64_step_mrs_cntvct_smoke.
 Print Assumptions a64_step_mrs_cntfrq_smoke.
 Print Assumptions a64_step_sdiv_w_neg_smoke.

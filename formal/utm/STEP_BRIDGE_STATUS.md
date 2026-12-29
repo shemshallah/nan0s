@@ -3311,7 +3311,7 @@ register operations (`AND`/`ORR`/`EOR`/`ANDS`), shifted/inverted
 logical forms (`LSL`/`LSR`/`ASR` operands, `BIC`, `MVN`), conditional
 select `CSEL`/`CSINC` and `CSET` alias, register `ADD`/`SUB` (including shifted operands),
 `MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
-shifts (`LSL`/`LSR`/`ASR`, immediate and register), `REV`/`REV16`, multiply-accumulate
+shifts (`LSL`/`LSR`/`ASR`, immediate and register; `ROR` register), `REV`/`REV16`, multiply-accumulate
 `MADD`/`MSUB`, unsigned/signed divide `UDIV`/`SDIV`, byte/halfword `LDR`/`STR` forms, W/X post-index `LDR`/`STR`,
 indexed-register `LDR`/`STR` (W, X, and halfword with the scaled index),
 system counter reads `MRS` (`cntfrq_el0`/`cntvct_el0`), and
@@ -3352,8 +3352,8 @@ paths (`CMP` overflow/sign flags and `B.LT`/`B.GE`), a `WFI`
 halted-state smoke check that freezes further `a64_run` steps, and
 generic `a64_run` algebra lemmas (step decomposition, addition,
 commutation with `a64_step`, halted freezing, and post-halt extension),
-state-carried counter reads via `MRS`, and encoded-word step
-characterizations (`a64_step_encoded_some`, plus control/noncontrol
+state-carried counter reads via `MRS`, register rotate `ROR`, and
+encoded-word step characterizations (`a64_step_encoded_some`, plus control/noncontrol
 specializations).  It does not yet have a general
 decode/encode theorem, a refinement layer to `lp_execN`, or a full
 dispatcher tower; those remain the next A64 steps.
