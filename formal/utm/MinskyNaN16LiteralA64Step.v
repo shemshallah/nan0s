@@ -4183,7 +4183,7 @@ Proof.
       N.of_nat (24 + j) <> 0x09000000%N).
     { intros j Hj. apply Hdisj. lia. }
     assert (Hk'32 : (k' < 2 ^ 32)%nat) by lia.
-    destruct (IH (off + 1) data s5 Hk'32 Hbound' Hdisj' Hbytes
+    destruct (IH (off + 1)%nat data s5 Hk'32 Hbound' Hdisj' Hbytes
       Hok5 Hpc5 Hhalt5 Hreg55 Hreg25' Hreg15)
       as [Hh [Hpcr [Hr5 [Hr2 [Houtr Hokr]]]]].
     replace (5 * S k' + 2)%nat with (5 + (5 * k' + 2))%nat by lia.
