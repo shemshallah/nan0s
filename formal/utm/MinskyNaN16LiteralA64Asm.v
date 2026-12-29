@@ -267,6 +267,27 @@ Definition a64_csneg_word
   a64_cond_sel_word
     (if is64 then 0xDA800400%N else 0x5A800400%N) rd rn rm cond.
 
+Definition a64_sxtb_w (rd rn : nat) : A64Instr :=
+  a64_sbfx false rd rn 0%N 8%N.
+
+Definition a64_sxtb_x (rd rn : nat) : A64Instr :=
+  a64_sbfx true rd rn 0%N 8%N.
+
+Definition a64_sxth_w (rd rn : nat) : A64Instr :=
+  a64_sbfx false rd rn 0%N 16%N.
+
+Definition a64_sxth_x (rd rn : nat) : A64Instr :=
+  a64_sbfx true rd rn 0%N 16%N.
+
+Definition a64_sxtw_x (rd rn : nat) : A64Instr :=
+  a64_sbfx true rd rn 0%N 32%N.
+
+Definition a64_uxtb_w (rd rn : nat) : A64Instr :=
+  a64_ubfx false rd rn 0%N 8%N.
+
+Definition a64_uxth_w (rd rn : nat) : A64Instr :=
+  a64_ubfx false rd rn 0%N 16%N.
+
 Definition a64_tst_reg
     (is64 : bool) (rn rm : nat) : A64Instr :=
   a64_logic_reg is64 a64_op_ands 31 rn rm.
@@ -1108,6 +1129,41 @@ Example a64_encode_sub_shift_w_smoke :
   [0xA2%N; 0x04%N; 0x04%N; 0x4B%N].
 Proof. vm_compute. reflexivity. Qed.
 
+Example a64_encode_sxtb_w_smoke :
+  a64_encode (a64_sxtb_w 2 3) =
+  [0x62%N; 0x1C%N; 0x00%N; 0x13%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_sxtb_x_smoke :
+  a64_encode (a64_sxtb_x 2 3) =
+  [0x62%N; 0x1C%N; 0x40%N; 0x93%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_sxth_w_smoke :
+  a64_encode (a64_sxth_w 4 5) =
+  [0xA4%N; 0x3C%N; 0x00%N; 0x13%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_sxth_x_smoke :
+  a64_encode (a64_sxth_x 4 5) =
+  [0xA4%N; 0x3C%N; 0x40%N; 0x93%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_sxtw_x_smoke :
+  a64_encode (a64_sxtw_x 6 7) =
+  [0xE6%N; 0x7C%N; 0x40%N; 0x93%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_uxtb_w_smoke :
+  a64_encode (a64_uxtb_w 2 3) =
+  [0x62%N; 0x1C%N; 0x00%N; 0x53%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_uxth_w_smoke :
+  a64_encode (a64_uxth_w 4 5) =
+  [0xA4%N; 0x3C%N; 0x00%N; 0x53%N].
+Proof. vm_compute. reflexivity. Qed.
+
 Example a64_encode_cinc_w_smoke :
   a64_encode (a64_cinc false 2 3 0%N) =
   [0x62%N; 0x14%N; 0x83%N; 0x1A%N].
@@ -1642,6 +1698,13 @@ Print Assumptions a64_encode_lsl_imm_x_48_smoke.
 Print Assumptions a64_encode_add_shift_x_smoke.
 Print Assumptions a64_encode_add_shift_w_smoke.
 Print Assumptions a64_encode_sub_shift_w_smoke.
+Print Assumptions a64_encode_sxtb_w_smoke.
+Print Assumptions a64_encode_sxtb_x_smoke.
+Print Assumptions a64_encode_sxth_w_smoke.
+Print Assumptions a64_encode_sxth_x_smoke.
+Print Assumptions a64_encode_sxtw_x_smoke.
+Print Assumptions a64_encode_uxtb_w_smoke.
+Print Assumptions a64_encode_uxth_w_smoke.
 Print Assumptions a64_encode_cinc_w_smoke.
 Print Assumptions a64_encode_cinv_w_smoke.
 Print Assumptions a64_encode_cneg_x_smoke.

@@ -3313,7 +3313,8 @@ aliases (register and shifted), conditional
 select `CSEL`/`CSINC`/`CSINV`/`CSNEG` and
 `CSET`/`CSETM`/`CINC`/`CINV`/`CNEG`/`CMN`/`NEGS` aliases, register `ADD`/`SUB` and
 flag-setting `ADDS`/`SUBS`/`CMP` (including shifted operands),
-`MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X), variable register
+`MUL`/`NEG`, bitfield extract `UBFX`/`SBFX` (W and X) and extend aliases
+`SXTB`/`SXTH`/`SXTW`/`UXTB`/`UXTH`, variable register
 shifts (`LSL`/`LSR`/`ASR`, immediate and register; `ROR` register), `REV`/`REV16`, multiply-accumulate
 `MADD`/`MSUB`, unsigned/signed divide `UDIV`/`SDIV`, byte/halfword `LDR`/`STR` forms, signed loads `LDRSB`/`LDRSH`/`LDRSW`,
 W/X and byte/halfword pre/post-index plus unscaled `LDUR`/`STUR`
@@ -3345,7 +3346,8 @@ list equals the full `"NaN/0S A64 READY\r\n"` byte sequence, and has
 fetch-to-step lemmas for NOP, RET and BR, and step smoke tests for the
 indexed-register load/store forms, `UBFX`, variable register shifts and
 `REV`/`REV16`, `MADD`/`MSUB`, `UDIV` (including divide-by-zero),
-`SBFX` sign-extension, byte/halfword immediate and halfword indexed
+`SBFX` sign-extension, `SXTB`/`SXTH`/`SXTW`/`UXTB`/`UXTH` extend
+aliases, byte/halfword immediate and halfword indexed
 load/store smoke paths (with corrected W/X scaled-index semantics), and
 `ADDS`/`SUBS`/`CMP` register flag-setting smoke paths, signed-load
 sign-extension smoke paths (`LDRSB`/`LDRSH`/`LDRSW`, immediate and
