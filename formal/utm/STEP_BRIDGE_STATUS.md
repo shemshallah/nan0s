@@ -3525,6 +3525,12 @@ tested with a nonzero SP cell (`a64_step_mvn_w_sp_smoke`,
 `a64_step_cset_eq_sp_smoke`), while `a64_str_w_idx_smoke` verifies a
 `WZR` store writes zero. SP-context base addressing/writeback remains
 represented by the register-31 cell.
+The immediate `STRB` form now mirrors writes to `0x09000000` into the
+UART output list through `a64_store_byte`, matching the native
+`strb w13,[x24]` UART path (post/pre/unscaled/indexed `STRB` retain
+memory-only semantics). `a64_store_byte_mem_eq`/`a64_store_byte_other` give the memory
+semantics and `a64_step_strb_uart_smoke` verifies one-byte output and
+memory update.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

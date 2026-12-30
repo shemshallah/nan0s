@@ -145,6 +145,10 @@ Definition a64_append_out (s : A64State) (v : N) : A64State :=
      a64_halted := a64_halted s;
      a64_out := a64_out s ++ [v] |}.
 
+Definition a64_store_byte (s : A64State) (addr v : N) : A64State :=
+  let s1 := a64_set_mem s addr v in
+  if N.eqb addr 0x09000000%N then a64_append_out s1 v else s1.
+
 Definition a64_shift_imm16 (imm16 : N) (hw : nat) (mask : N) : N :=
   N.land (N.shiftl (N.land imm16 0xFFFF%N) (N.of_nat (16 * hw))) mask.
 
@@ -812,7 +816,8 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s rt (N.land (a64_mem s addr) 0xFF%N)
   | a64_strb_w rt rn imm12 =>
       let addr := a64_offset_addr_byte (a64_reg s rn) imm12 in
-      a64_set_mem s addr (N.land ((if Nat.eqb rt 31 then 0%N else a64_reg s rt)) 0xFF%N)
+      let v := N.land ((if Nat.eqb rt 31 then 0%N else a64_reg s rt)) 0xFF%N in
+      a64_store_byte s addr v
   | a64_ldrh_w rt rn imm12 =>
       let addr := a64_offset_addr_half (a64_reg s rn) imm12 in
       a64_set_reg s rt (N.land (a64_mem s addr) 0xFFFF%N)
@@ -1076,6 +1081,29 @@ Lemma a64_append_out_mem :
   forall s v, a64_mem (a64_append_out s v) = a64_mem s.
 Proof. intros. reflexivity. Qed.
 
+Lemma a64_store_byte_mem_eq :
+  forall s addr v,
+    a64_mem (a64_store_byte s addr v) addr = v.
+Proof.
+  intros s addr v.
+  unfold a64_store_byte.
+  destruct (N.eqb addr 0x09000000%N) eqn:E.
+  - rewrite a64_append_out_mem. apply a64_set_mem_same.
+  - apply a64_set_mem_same.
+Qed.
+
+Lemma a64_store_byte_other :
+  forall s addr v x,
+    x <> addr ->
+    a64_mem (a64_store_byte s addr v) x = a64_mem s x.
+Proof.
+  intros s addr v x Hne.
+  unfold a64_store_byte.
+  destruct (N.eqb addr 0x09000000%N) eqn:E.
+  - rewrite a64_append_out_mem. apply a64_set_mem_other. exact Hne.
+  - apply a64_set_mem_other. exact Hne.
+Qed.
+
 Lemma a64_exec_ldurb_w_reg :
   forall s rt rn imm9,
     a64_reg (a64_exec (a64_ldurb_w rt rn imm9) s) rt =
@@ -1253,7 +1281,7 @@ Lemma a64_exec_strb_w_mem :
         (a64_offset_addr_byte (a64_reg s rn) imm12) =
     N.land (a64_read_zr s rt) 0xFF%N.
 Proof.
-  intros. unfold a64_exec. apply a64_set_mem_same.
+  intros. unfold a64_exec. apply a64_store_byte_mem_eq.
 Qed.
 
 Lemma a64_exec_ldrh_w_reg :
@@ -1708,6 +1736,8 @@ Print Assumptions a64_exec_mrs_cntvct_reg.
 Print Assumptions a64_exec_movn_w_reg.
 Print Assumptions a64_exec_movn_x_reg.
 Print Assumptions a64_exec_wfi_halted.
+Print Assumptions a64_store_byte_mem_eq.
+Print Assumptions a64_store_byte_other.
 Print Assumptions a64_read_zr_31.
 Print Assumptions a64_read_zr_other.
 Print Assumptions a64_exec_ldr_x_reg.
