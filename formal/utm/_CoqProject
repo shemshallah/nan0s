@@ -353,5 +353,6 @@ MinskyNaN16LiteralA64Helpers.v
 MinskyNaN16LiteralA64Cls.v
 MinskyNaN16LiteralA64HeadClass.v
 MinskyNaN16LiteralA64Guest.v
+MinskyNaN16LiteralA64Handlers.v
 MinskyNaN16LiteralX86CounterNecessity.v
 MinskyNaN16LiteralX86SourceBounded2Pow20.v

@@ -3582,7 +3582,12 @@ bounded memory cells into one dispatcher-state invariant relative to
 cells, and `a64_guest_state_ok_str_w_guest_reg` proves that a
 `str w?,[x21,x9,lsl#2]` step preserves the invariant while updating
 exactly one `lset_word` guest register slot (using disjointness of the
-register and memory layouts).
+register and memory layouts).  `MinskyNaN16LiteralA64Handlers.v`
+begins handler-level proofs with the native `h_jmp` fragment
+(`mov w20, w11; b loop`): `a64_run_h_jmp_program` proves a two-step
+symbolic run updates the guest PC field, preserves `A64GuestStateOk`,
+and reaches the branch target while leaving memory/output/halted state
+unchanged.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

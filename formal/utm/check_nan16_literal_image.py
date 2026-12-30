@@ -148,6 +148,7 @@ COQ_A64_HELPERS = ROOT / "formal/utm/MinskyNaN16LiteralA64Helpers.v"
 COQ_A64_CLS = ROOT / "formal/utm/MinskyNaN16LiteralA64Cls.v"
 COQ_A64_HEAD_CLASS = ROOT / "formal/utm/MinskyNaN16LiteralA64HeadClass.v"
 COQ_A64_GUEST = ROOT / "formal/utm/MinskyNaN16LiteralA64Guest.v"
+COQ_A64_HANDLERS = ROOT / "formal/utm/MinskyNaN16LiteralA64Handlers.v"
 COQ_X86_SOURCE_CLOCK_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClockIff.v"
 COQ_X86_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX86CounterNecessity.v"
 COQ_X86_SOURCE_BOUNDED = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceBounded2Pow20.v"
@@ -4725,6 +4726,22 @@ def main() -> int:
                 "Lemma a64_guest_state_ok_ldr_w_guest_reg",
                 "Lemma a64_guest_state_ok_ldr_x_cell",
                 "Lemma a64_guest_state_ok_str_w_guest_reg",
+            )
+        ),
+    )
+    try:
+        a64_handlers_text = COQ_A64_HANDLERS.read_text()
+    except OSError as exc:
+        checker.check("Coq A64 handlers file present", False, str(exc))
+        a64_handlers_text = ""
+    checker.check(
+        "Coq A64 handlers declarations",
+        all(
+            marker in a64_handlers_text
+            for marker in (
+                "Definition a64_h_jmp_program",
+                "Definition a64_guest_lp_set_pc",
+                "Lemma a64_run_h_jmp_program",
             )
         ),
     )
