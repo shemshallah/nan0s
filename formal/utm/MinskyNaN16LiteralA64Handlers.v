@@ -924,14 +924,14 @@ Lemma a64_run_fin_z_program :
     a64_halted s = false ->
     a64_reg s 9 = N.of_nat r ->
     (r < 16)%nat ->
-    a64_pc (a64_run 5%nat s) = 20%N \/
+    a64_pc (a64_run 5%nat s) = 20%N /\
     A64GuestStateOk bound tn
       (a64_guest_lp_set_k
         (a64_guest_lp_set_reg L r
           (N.land (a64_reg s 2) a64_mask32))
         (if a64_fin_z_zf s then 2%nat else 0%nat))
-      (a64_run 5%nat s) \/
-    a64_halted (a64_run 5%nat s) = false \/
+      (a64_run 5%nat s) /\
+    a64_halted (a64_run 5%nat s) = false /\
     a64_out (a64_run 5%nat s) = a64_out s.
 Proof.
   intros bound tn L s rest r Hb Hstate Hpc Hmem Hhalt Hidx Hr.
