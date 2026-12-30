@@ -3663,6 +3663,13 @@ call-through-register handler (`str w20,[x21,#60];
 ldr w20,[x21,x10,lsl#2]; and w20,w20,w25; b loop`), combining the
 return-slot store with the masked register jump while preserving the
 dispatcher invariant and code fetch after the store.
+`a64_run_h_addi_program` proves the native signed-16 immediate add
+prefix (`ldr w13; sbfx w14,w11,#0,#16; adds w2,w13,w14; cset w3,cs;
+b fin_zl`).  `a64_run_h_mul_program`, `a64_run_h_mulhu_program`, and
+`a64_run_h_mulh_program` prove the native multiply family prefixes
+(low-32 multiply, high-32 unsigned multiply with `lsr`, and signed
+high-32 multiply with two `sbfx` and `asr`), leaving the shared `fin_z`
+tail to the later dispatcher composition.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
