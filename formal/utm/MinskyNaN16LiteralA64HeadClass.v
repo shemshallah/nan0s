@@ -22,17 +22,12 @@ Proof.
   intros c Hc.
   pose proof (N_lt_to_nat_lt c 4%N Hc) as Hn.
   change (N.to_nat c < 4)%nat in Hn.
-  assert (Hc_eq : c = N.of_nat (N.to_nat c)).
-  { symmetry. apply N2Nat.id. }
-  destruct (N.to_nat c) as [|n] eqn:En.
-  - left. rewrite Hc_eq, En. reflexivity.
-  - destruct n as [|n].
-    + right; left. rewrite Hc_eq, En. reflexivity.
-    + destruct n as [|n].
-      * right; right; left. rewrite Hc_eq, En. reflexivity.
-      * destruct n as [|n].
-        -- right; right; right. rewrite Hc_eq, En. reflexivity.
-        -- exfalso. lia.
+  destruct (N.to_nat c) as [|[|[|[|n]]]] eqn:En.
+  - left. apply N2Nat.inj. rewrite En. reflexivity.
+  - right; left. apply N2Nat.inj. rewrite En. reflexivity.
+  - right; right; left. apply N2Nat.inj. rewrite En. reflexivity.
+  - right; right; right. apply N2Nat.inj. rewrite En. reflexivity.
+  - exfalso. try rewrite En in Hn. lia.
 Qed.
 
 Lemma a64_head_class_roundtrip :
