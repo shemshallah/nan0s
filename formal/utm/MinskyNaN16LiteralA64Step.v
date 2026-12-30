@@ -5870,7 +5870,8 @@ Proof.
                          replace (src_off + S j')%nat with
                            ((src_off + 1) + j')%nat by lia.
                          apply Hrange. lia.
-                 --- intros a Ha.
+                 --- split.
+                     { intros a Ha.
                      assert (Hnotfirst : a <> N.of_nat (24 + length data + dst_off)).
                      { intro Heq.
                        assert (Heq0 : a =
@@ -5898,8 +5899,8 @@ Proof.
                        a = a64_mem s a).
                      rewrite (a64_set_mem_other s
                        (N.of_nat (24 + length data + dst_off)) bsrc a Hnotfirst).
-                     reflexivity.
-                 --- exact Hokr.
+                     reflexivity. }
+                     { exact Hokr. }
 Qed.
 
 Definition a64_bcond_taken_state : A64State :=
