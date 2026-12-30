@@ -36,39 +36,29 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma a64_N_to_nat_guest_reg_base :
-  N.to_nat a64_guest_reg_base = 1139802112%nat.
-Proof. vm_compute. reflexivity. Qed.
-
-Lemma a64_guest_reg_addr_to_nat :
-  forall r,
-    N.to_nat (a64_guest_reg_addr r) =
-    (N.to_nat a64_guest_reg_base + 4 * r)%nat.
-Proof.
-  intro r.
-  unfold a64_guest_reg_addr.
-  rewrite N2Nat.inj_add, N2Nat.inj_mul.
-  rewrite Nat2N.id.
-  change (N.to_nat 4%N) with 4%nat.
-  rewrite Nat2N.id.
-  reflexivity.
-Qed.
-
 Lemma a64_guest_reg_addr_lt_two64 :
   forall r,
     (r < 16)%nat ->
     (a64_guest_reg_addr r < 2 ^ 64)%N.
 Proof.
   intros r Hr.
-  assert (Hlt32 : (N.to_nat (a64_guest_reg_addr r) < 2 ^ 32)%nat).
-  { rewrite a64_guest_reg_addr_to_nat, a64_N_to_nat_guest_reg_base.
-    lia. }
-  assert (Hp : (2 ^ 32 < 2 ^ 64)%nat).
-  { change (2 ^ 32 < 2 ^ 64)%nat.
-    apply Nat.pow_lt_mono_r. lia. }
-  rewrite <- (N2Nat.id (a64_guest_reg_addr r)).
-  apply a64_N_of_nat_lt_two64.
-  eapply Nat.lt_trans; [exact Hlt32 | exact Hp].
+  destruct r as [|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|r]]]]]]]]]]]]]]]];
+    try (vm_compute; reflexivity);
+    exfalso; lia.
+Qed.
+
+Lemma a64_guest_reg_addr_inj :
+  forall r1 r2,
+    a64_guest_reg_addr r1 = a64_guest_reg_addr r2 ->
+    r1 = r2.
+Proof.
+  intros r1 r2 H.
+  apply (f_equal N.to_nat) in H.
+  unfold a64_guest_reg_addr in H.
+  rewrite !N2Nat.inj_add, !N2Nat.inj_mul in H.
+  change (N.to_nat 4%N) with 4%nat in H.
+  rewrite !Nat2N.id in H.
+  lia.
 Qed.
 
 Lemma a64_guest_reg_idx_addr :
@@ -84,18 +74,6 @@ Proof.
   apply a64_N_land_mask64_small.
   apply a64_guest_reg_addr_lt_two64.
   exact Hr.
-Qed.
-
-Lemma a64_guest_reg_addr_inj :
-  forall r1 r2,
-    a64_guest_reg_addr r1 = a64_guest_reg_addr r2 ->
-    r1 = r2.
-Proof.
-  intros r1 r2 H.
-  apply (f_equal N.to_nat) in H.
-  rewrite !a64_guest_reg_addr_to_nat in H.
-  rewrite a64_N_to_nat_guest_reg_base in H.
-  lia.
 Qed.
 
 Lemma a64_guest_ldr_w_idx_reg :
@@ -183,7 +161,6 @@ Proof.
 Qed.
 
 Print Assumptions a64_guest_reg_addr_shift.
-Print Assumptions a64_guest_reg_addr_to_nat.
 Print Assumptions a64_guest_reg_addr_lt_two64.
 Print Assumptions a64_guest_reg_idx_addr.
 Print Assumptions a64_guest_reg_addr_inj.
