@@ -3637,7 +3637,10 @@ while preserving the dispatcher invariant.
 `a64_run_h_jmpf_program` proves the native far-jump handler
 (`ubfx w2,w6,#0,#24; and w20,w2,w25; b loop`) and updates the guest PC
 field to the masked 24-bit immediate target while preserving the rest
-of the dispatcher state invariant.
+of the dispatcher state invariant.  `a64_run_h_cmps_program` covers
+the signed-comparison twin `h_cmps`, packing
+`k = 2*Z + (N != V)` from the `CSET w4,lt` path while preserving the
+same invariant.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
