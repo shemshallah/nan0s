@@ -3615,7 +3615,11 @@ register value and preserves the dispatcher state invariant.
 `a64_run_h_addsub_program` covers the native `h_add` / `h_sub` prefix
 (`ldr w13; ldr w14; adds/subs w2,w13,w14; cset w3,cs/cc; b fin_zl`),
 proving the low-32 add/sub result, the carry-derived `w3` bit, and
-preservation of `A64GuestStateOk`.
+preservation of `A64GuestStateOk`.  `a64_run_h_cmp_program` proves
+the native unsigned `h_cmp` handler (`ldr w13; ldr w14; cmp w13,w14;
+cset w3,eq; lsl w3,#1; cset w4,lo; orr w22,w3,w4; b loop`),
+packing the comparison flags as `k = 2*Z + (a < b)` in the guest
+flag cell and preserving the dispatcher state invariant.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
