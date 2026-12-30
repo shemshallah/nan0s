@@ -4763,6 +4763,8 @@ def main() -> int:
                 "Lemma a64_guest_cell_addr_nat_neq_small",
                 "Lemma a64_guest_str_x_idx_fetch32_of_nat",
                 "Lemma a64_guest_mem_ok_str_x_idx",
+                "Definition a64_h_tick_program",
+                "Lemma a64_run_h_tick_program",
             )
         ),
     )

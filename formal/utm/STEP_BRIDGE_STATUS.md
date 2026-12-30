@@ -3630,6 +3630,10 @@ the dispatcher invariant.  The storage-side counterparts are prepared:
 `a64_guest_str_x_idx_fetch32_of_nat`, and
 `a64_guest_mem_ok_str_x_idx` prove code-fetch preservation and the
 `A64GuestMemOk` update relation for 64-bit guest-cell stores.
+`a64_run_h_tick_program` proves the native timer handler (`mrs` counter
+and frequency, `movz`/`mul`/`udiv`, `str w13,[x21,x9,lsl#2]`, `b loop`),
+writing the low-32 scaled counter value into the selected guest register
+while preserving the dispatcher invariant.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
