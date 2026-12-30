@@ -4240,9 +4240,32 @@ order for the rest of the P1 C++17 track.
   post-declaration assignment mismatch and trailing comma
   (`!C0048`/`!C000B`/`!C0017`), rejected by both hosts.  Limits: static
   local function-pointer/PTA storage remains on the existing local-variable
-  path; file-scope `p_decl_external` comma lists of parenthesized
-  declarators and nested direct function-pointer PTA comma lists remain
-  uncovered; new scratch `W_DECL_SCLASS` at `0xF09EE`.
+  path; file-scope `p_decl_external` comma lists are covered by
+  `ncc_global_fpcomma_gate` below; nested direct function-pointer PTA comma
+  lists remain uncovered; new scratch `W_DECL_SCLASS` at `0xF09EE`.
+
+- **File-scope comma-separated parenthesized and mixed declarators**
+  (`tools/ncc_global_fpcomma_gate.sh`): `p_decl_external` now saves
+  `W_DECL_SCLASS`/`W_DECL_CONST`; initial and comma-separated parenthesized
+  declarators share `pde_funcptr_decl`, which consumes `,` and returns to
+  `pde_one_more`.  `pde_one_more` restores storage class/base element const,
+  re-applies `p_ptr_suffix` to `W_DECLBASE`, and dispatches parenthesized
+  declarators to `pde_funcptr_decl`, typedefs via `pde_typedef_from_tmp`/
+  `pde_typedef_have` from the pointer-suffixed `W_TY_TMP`, and ordinary
+  declarators through `pde_one`; `pde_typedef_more` reuses the dispatcher so
+  typedef lists can mix ordinary/parenthesized declarators in either order.
+  Positive covers global function-pointer pairs
+  (initialized/uninitialized), PTA and const-base PTA pairs, const/pointer
+  return function pointers, fully mixed function-pointer/scalar/PTA/pointer
+  chains, typedef comma lists, function-pointer arrays and member-pointer
+  pairs with host clang++/g++ C++17 parity and native x86-64; 10 negatives
+  cover second-declarator function/PTA/member-pointer/typedef mismatches,
+  const-base PTA mutation, trailing comma, PTA decay mismatch, mixed
+  const-drop pointer, assignment mismatch and missing semicolon
+  (`!C0048`/`!C000B`/`!C0017`/`!C0018`), rejected by both hosts.  Limits:
+  nested direct function-pointer PTA comma lists and static local
+  function-pointer/PTA storage remain uncovered; no new scratch words
+  (reuses `W_DECL_SCLASS` at `0xF09EE`).
 
 ## What else works
 

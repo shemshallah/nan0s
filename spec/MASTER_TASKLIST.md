@@ -5210,9 +5210,31 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       pointer, post-declaration assignment mismatch and trailing comma
       (!C0048/!C000B/!C0017) rejected by both hosts; limits: static local
       function-pointer/PTA storage remains on existing local-variable path,
-      file-scope p_decl_external comma lists and nested direct
-      function-pointer PTA comma lists remain uncovered; new scratch
-      W_DECL_SCLASS at 0xF09EE; gated by `ncc_local_fpcomma_gate`.
+      file-scope p_decl_external comma lists are covered by
+      `ncc_global_fpcomma_gate` below and nested direct function-pointer PTA
+      comma lists remain uncovered; new scratch W_DECL_SCLASS at 0xF09EE;
+      gated by `ncc_local_fpcomma_gate`.
+- [x] File-scope comma-separated parenthesized and mixed declarators:
+      p_decl_external saves W_DECL_SCLASS/W_DECL_CONST; initial and
+      comma-separated parenthesized declarators share pde_funcptr_decl,
+      which consumes ',' and returns to pde_one_more; pde_one_more restores
+      storage class/base const, re-applies p_ptr_suffix to W_DECLBASE, and
+      dispatches parenthesized declarators to pde_funcptr_decl, typedefs via
+      pde_typedef_from_tmp/pde_typedef_have from pointer-suffixed W_TY_TMP,
+      and ordinary declarators through pde_one; pde_typedef_more reuses the
+      dispatcher so typedef lists mix ordinary/parenthesized declarators in
+      either order; positive covers global function-pointer pairs
+      (initialized/uninitialized), PTA and const-base PTA pairs,
+      const/pointer return function pointers, mixed fptr/scalar/PTA/pointer
+      chains, typedef comma lists, function-pointer arrays and member-pointer
+      pairs with host clang++/g++ parity and native x86-64; 10 negatives
+      cover second-declarator function/PTA/member-pointer/typedef mismatches,
+      const-base PTA mutation, trailing comma, PTA decay mismatch, mixed
+      const-drop pointer, assignment mismatch and missing semicolon
+      (!C0048/!C000B/!C0017/!C0018) rejected by both hosts; limits: nested
+      direct function-pointer PTA comma lists and static local
+      function-pointer/PTA storage remain uncovered; no new scratch words
+      (reuses W_DECL_SCLASS at 0xF09EE); gated by `ncc_global_fpcomma_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

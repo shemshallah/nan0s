@@ -52849,6 +52849,10 @@ ST r1,r0,#W_DECLBASE
 ST r0,r0,#W_MARK_CONST
 LD r2,r0,#W_TCONST
 ST r2,r0,#W_DECL_CONST
+; preserve storage class across declarators whose parameter parsing clears
+; W_SCLASS via nested p_typespec calls
+LD r2,r0,#W_SCLASS
+ST r2,r0,#W_DECL_SCLASS
 ; consume pointer stars/qualifiers on the base type before looking for
 ; a function-pointer declarator, so "RET *(*name)(...)" is recognised.
 ; Keep the unsuffixed base in W_DECLBASE and remember that the first
@@ -52867,23 +52871,7 @@ JMP[NE] @pde_out_static_ptr
 CALL @p_at_funcptr_decl
 CMP r1,r0
 JMP[EQ] @pde_not_fp
-LD r1,r0,#W_TY_TMP
-MOVI r2,1
-LD r3,r0,#W_SCLASS
-MOVI r4,3
-CMP r3,r4
-JMP[NE] @pde_fp_go
-MOVI r2,2
-pde_fp_go:
-CALL @p_funcptr_decl
-LD r2,r0,#W_FPDEF
-CMP r2,r0
-JMP[NE] @pde_d
-CALL @p_funcptr_init
-MOVI r1,#P_SEMI
-MOVI r2,24
-CALL @p_expect_p
-JMP @pde_d
+JMP @pde_funcptr_decl
 pde_out_member_pta:
 ; out-of-line member function returning pointer-to-array:
 ; int (*Class[::Nested]::name(params))[N] { ... }
@@ -53986,10 +53974,33 @@ MOVI r2,24
 CALL @p_expect_p
 JMP @pde_d
 pde_one_more:
+; restore declaration specifier state for the next top-level declarator and
+; dispatch parenthesized function-pointer/PTA declarators as well as
+; ordinary or typedef declarators
+LD r2,r0,#W_DECL_SCLASS
+ST r2,r0,#W_SCLASS
+LD r2,r0,#W_DECL_CONST
+ST r2,r0,#W_TCONST
 LD r1,r0,#W_DECLBASE
+CALL @p_ptr_suffix
+ST r1,r0,#W_TY_TMP
+MOVI r1,1
+ST r1,r0,#W_DECLFLAG
+CALL @p_at_funcptr_decl
+CMP r1,r0
+JMP[NE] @pde_funcptr_decl
+LD r1,r0,#W_SCLASS
+MOVI r2,3
+CMP r1,r2
+JMP[EQ] @pde_typedef_from_tmp
+LD r1,r0,#W_TY_TMP
 ST r1,r0,#W_TY_RET
-ST r0,r0,#W_DECLFLAG
 JMP @pde_one
+pde_typedef_from_tmp:
+ST r0,r0,#W_DECLFLAG
+LD r1,r0,#W_TY_TMP
+ST r1,r0,#W_TY_ID
+JMP @pde_typedef_have
 pde_func:
 LD r1,r0,#W_TY_ID
 CALL @p_func
@@ -53998,6 +54009,7 @@ pde_typedef:
 LD r1,r0,#W_TY_RET
 CALL @p_ptr_suffix
 ST r1,r0,#W_TY_ID
+pde_typedef_have:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -54059,11 +54071,35 @@ pde_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
+pde_funcptr_decl:
+; W_TY_TMP holds the pointer-suffixed declaration base; W_SCLASS is the
+; per-declarator storage class restored by the comma dispatcher
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+LD r3,r0,#W_SCLASS
+MOVI r4,3
+CMP r3,r4
+JMP[NE] @pde_fp_go
+MOVI r2,2
+pde_fp_go:
+CALL @p_funcptr_decl
+LD r2,r0,#W_FPDEF
+CMP r2,r0
+JMP[NE] @pde_d
+CALL @p_funcptr_init
+; parameter parsing inside p_funcptr_decl may have cleared W_SCLASS
+LD r2,r0,#W_DECL_SCLASS
+ST r2,r0,#W_SCLASS
+MOVI r1,#P_COMMA
+CALL @p_take_p
+CMP r1,r0
+JMP[NE] @pde_one_more
+MOVI r1,#P_SEMI
+MOVI r2,24
+CALL @p_expect_p
+JMP @pde_d
 pde_typedef_more:
-LD r1,r0,#W_DECLBASE
-ST r1,r0,#W_TY_RET
-ST r0,r0,#W_DECLFLAG
-JMP @pde_typedef
+JMP @pde_one_more
 pde_type_only:
 CALL @p_adv
 JMP @pde_d
