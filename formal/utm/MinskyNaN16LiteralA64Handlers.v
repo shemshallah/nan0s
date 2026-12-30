@@ -1780,7 +1780,7 @@ Lemma a64_decode_h_addsub_op :
 Proof. intro is_sub. destruct is_sub; vm_compute; reflexivity. Qed.
 
 Lemma a64_decode_h_addsub_cset :
-  forall is_sub,
+  forall (is_sub : bool),
     a64_decode_word
       (a64_word
         (a64_cset false 3 (if is_sub then 3%N else 2%N))) =
@@ -1839,7 +1839,7 @@ Proof.
 Qed.
 
 Lemma a64_exec_h_addsub_cset :
-  forall s is_sub,
+  forall (s : A64State) (is_sub : bool),
     a64_exec
       (a64_cset false 3 (if is_sub then 3%N else 2%N)) s =
     a64_set_reg s 3
