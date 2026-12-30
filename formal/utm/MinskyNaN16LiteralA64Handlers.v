@@ -59,8 +59,8 @@ Proof.
 Qed.
 
 Lemma a64_guest_regs_ok_set_reg_other :
-  forall s regs i v,
-    i <> 21 ->
+  forall s regs (i : nat) v,
+    (i <> 21)%nat ->
     A64GuestRegsOk s regs ->
     A64GuestRegsOk (a64_set_reg s i v) regs.
 Proof.
