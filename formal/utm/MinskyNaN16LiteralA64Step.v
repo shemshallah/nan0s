@@ -6017,7 +6017,7 @@ Proof.
     replace (length a64_copy_demo_data) with 8%nat by reflexivity.
     reflexivity. }
   destruct (a64_run_copy_program 4 0 0 a64_copy_demo_data s
-    (a64_copy_base a64_copy_demo_data) [] Hk32 Hlen Hbound
+    a64_copy_demo_data Hk32 Hlen Hbound
     a64_copy_demo_nth_lt256 Hsrc Hok Hpc Hhalt Hreg5 Hreg2 Hreg3)
     as [Hh [Hpcr [Hr5 [Hr2 [Hr3 [Hrange [Houtside Hokr]]]]]]].
   split.
