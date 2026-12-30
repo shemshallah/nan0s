@@ -11,8 +11,9 @@ From Coq Require Import List Arith Bool Lia NArith ZArith.
 Import ListNotations.
 
 From NaNLM Require Import MinskyNaN16LiteralMachine
-  MinskyNaN16LiteralA64Asm MinskyNaN16LiteralA64Exec
-  MinskyNaN16LiteralA64Decode MinskyNaN16LiteralA64Step.
+  MinskyNaN16LiteralDecode MinskyNaN16LiteralA64Asm
+  MinskyNaN16LiteralA64Exec MinskyNaN16LiteralA64Decode
+  MinskyNaN16LiteralA64Step.
 
 Open Scope N_scope.
 
@@ -412,6 +413,88 @@ Proof.
   apply Hok. exact Ha.
 Qed.
 
+Lemma a64_guest_mem_base_lt_two32 :
+  (a64_guest_mem_base < 2 ^ 32)%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_guest_cell_addr_of_nat :
+  forall a,
+    (a < 4366)%nat ->
+    a64_guest_cell_addr (N.of_nat a) =
+    N.add a64_guest_mem_base (N.mul 8%N (N.of_nat a)).
+Proof.
+  intros a Ha.
+  unfold a64_guest_cell_addr, a64_idx_addr.
+  cbn [a64_idx_addr_scaled].
+  rewrite N.shiftl_mul_pow2.
+  cbn [N.pow].
+  rewrite N.mul_comm.
+  apply a64_N_land_mask64_small.
+  rewrite <- (N2Nat.id (N.add a64_guest_mem_base
+    (N.mul 8%N (N.of_nat a)))).
+  apply a64_N_of_nat_lt_two64.
+  rewrite N2Nat.inj_add, N2Nat.inj_mul, Nat2N.id.
+  change (N.to_nat 8%N) with 8%nat.
+  rewrite Nat2N.id.
+  assert (Hb : (N.to_nat a64_guest_mem_base < 2 ^ 32)%nat).
+  { rewrite <- N_to_nat_two32.
+    apply N_lt_to_nat_lt.
+    exact a64_guest_mem_base_lt_two32. }
+  lia.
+Qed.
+
+Lemma a64_guest_cell_addr_inj :
+  forall a1 a2,
+    (a1 < 4366)%nat ->
+    (a2 < 4366)%nat ->
+    a64_guest_cell_addr (N.of_nat a1) =
+    a64_guest_cell_addr (N.of_nat a2) ->
+    a1 = a2.
+Proof.
+  intros a1 a2 H1 H2 H.
+  rewrite (a64_guest_cell_addr_of_nat a1 H1),
+          (a64_guest_cell_addr_of_nat a2 H2) in H.
+  apply (f_equal N.to_nat) in H.
+  rewrite !N2Nat.inj_add, !N2Nat.inj_mul, !Nat2N.id in H.
+  change (N.to_nat 8%N) with 8%nat in H.
+  lia.
+Qed.
+
+Lemma a64_guest_mem_ok_str_x_idx :
+  forall bound mem s rt rm a,
+    (bound <= 4366)%nat ->
+    A64GuestMemOk bound mem s ->
+    a64_reg s 19 = a64_guest_mem_base ->
+    a64_reg s rm = N.of_nat a ->
+    (a < bound)%nat ->
+    (rt < 31)%nat ->
+    A64GuestMemOk bound
+      (fun a' =>
+        if Nat.eqb a' a
+        then N.land (a64_reg s rt) a64_mask64
+        else mem a')
+      (a64_exec (a64_str_x_idx rt 19 rm) s).
+Proof.
+  intros bound mem s rt rm a Hb Hok Hbase Hidx Ha Hrt a' Ha'.
+  destruct (Nat.eq_dec a' a) as [-> | Hne].
+  - rewrite (a64_guest_str_x_idx_mem s rt rm (N.of_nat a)
+      Hbase Hidx Hrt).
+    rewrite Nat.eqb_refl.
+    reflexivity.
+  - rewrite (a64_guest_str_x_idx_other s rt rm (N.of_nat a)
+      (a64_guest_cell_addr (N.of_nat a')) Hbase Hidx Hrt).
+    + rewrite (Hok a' Ha').
+      destruct (Nat.eqb a' a) eqn:E.
+      * apply Nat.eqb_eq in E. contradiction.
+      * reflexivity.
+    + intro Heq.
+      apply Hne.
+      apply (a64_guest_cell_addr_inj a' a).
+      * eapply Nat.lt_le_trans; [exact Ha' | exact Hb].
+      * eapply Nat.lt_le_trans; [exact Ha | exact Hb].
+      * exact Heq.
+Qed.
+
 Print Assumptions a64_guest_reg_addr_shift.
 Print Assumptions a64_guest_reg_addr_lt_two64.
 Print Assumptions a64_guest_reg_idx_addr.
@@ -435,3 +518,7 @@ Print Assumptions a64_guest_ldr_x_idx_other_reg.
 Print Assumptions a64_guest_str_x_idx_reg.
 Print Assumptions a64_guest_mem_ok_ldr_x_idx.
 Print Assumptions a64_guest_mem_ok_ldr_x_idx_frame.
+Print Assumptions a64_guest_mem_base_lt_two32.
+Print Assumptions a64_guest_cell_addr_of_nat.
+Print Assumptions a64_guest_cell_addr_inj.
+Print Assumptions a64_guest_mem_ok_str_x_idx.

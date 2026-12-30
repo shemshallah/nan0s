@@ -3571,7 +3571,11 @@ preservation, and the exact `lset_word` update relation
 scaffolded by `a64_guest_cell_addr`, the indexed `ldr x` / `str x`
 read/write/frame lemmas for `[x19, rm, lsl #3]`, and the bounded
 memory invariant `A64GuestMemOk` with its cell-load projection and
-load-frame preservation.
+load-frame preservation.  For bounded 64-bit cells, `a64_guest_cell_addr_of_nat`
+expresses the native address as `0x44000000 + 8*a` and
+`a64_guest_cell_addr_inj` proves injectivity on the 4366-word image
+range; `a64_guest_mem_ok_str_x_idx` gives the exact frame/update
+relation for storing a 64-bit cell.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
