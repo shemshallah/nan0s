@@ -5132,12 +5132,9 @@ Proof.
                      { intros a Ha.
                      assert (Hnotfirst : a <> N.of_nat (20 + off)).
                      { intro Heq.
-                       assert (H0 : N.of_nat (20 + off + 0) =
-                         N.of_nat (20 + off)).
-                       { replace (20 + off + 0)%nat with (20 + off)%nat by lia.
-                         reflexivity. }
                        assert (Heq0 : a = N.of_nat (20 + off + 0)).
-                       { rewrite <- H0. exact Heq. }
+                       { replace (20 + off + 0)%nat with (20 + off)%nat by lia.
+                         exact Heq. }
                        exact (Ha 0%nat ltac:(lia) Heq0). }
                      assert (Hnotlater : forall j0, (j0 < k')%nat ->
                        a <> N.of_nat (20 + (off + 1) + j0)).
