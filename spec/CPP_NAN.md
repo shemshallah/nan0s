@@ -3083,8 +3083,8 @@ order for the rest of the P1 C++17 track.
   rejected by both hosts.  Limits: macro-expanded `#line` arguments are
   covered by `ncc_premacro_gate` below, `__DATE__`/`__TIME__` by
   `ncc_predefdt_gate` below and full C escape decoding in `#line` filenames
-  by `ncc_lineesc_gate` below; writable string-literal lvalue enforcement
-  remains open.  New scratch
+  by `ncc_lineesc_gate` below; writable string-literal lvalue enforcement is
+  covered by `ncc_strlit_const_gate` below.  New scratch
   `W_FILENM` (64 packed words) and `W_FILELEN` occupy `0xF0989`..`0xF09C9`.
 
 - **Predefined `__DATE__` and `__TIME__` macros**
@@ -4158,6 +4158,29 @@ order for the rest of the P1 C++17 track.
   octal values above 255 (`!C0063`), rejected by both hosts.  Limits:
   universal character name escapes (`\u`/`\U`) in `#line` filenames remain
   unmodelled.
+
+- **Const string-literal lvalues and allowed decays**
+  (`tools/ncc_strlit_const_gate.sh`): `pp_string` now gives string literals
+  the special literal-const pointer type via `ty_ptr_lit_const` (TY_PTR sign
+  bit 2 const + bit 4 literal), so subscript/deref and pointer arithmetic
+  preserve const-element status across narrow, `u8`, `u`, `U` and `L`
+  literals.  Direct mutation of literal elements (assignment, prefix/postfix
+  increment, compound assignment, including through `+N` arithmetic)
+  reports `!C000B`.  `ptr_const_check` permits dropping literal-const only
+  (preserving host `char *p = "abc"` and literal-to-`char*` argument
+  compatibility), and `ty_litptr_norm` normalizes literal pointers to const
+  pointers during `ty_match_score` so overload resolution ranks `const
+  char*` exact above deprecated `char*` conversion.  Positive covers
+  direct literal reads, `sizeof`, pointer arithmetic, all string encodings,
+  mutable char-array initialization/writes, `char*` literal declarations,
+  const-char reads, passing literals to `char*`/`const char*` functions and
+  const-vs-char overload selection with host clang++/g++ C++17 parity and
+  native x86-64; 10 negatives cover literal subscript/deref assignment,
+  postfix/prefix increment, compound assignment, pointer-arithmetic
+  subscript/deref assignment and wide/u8/u16 literal mutations (`!C000B`),
+  rejected by both hosts.  Limits: C-mode literal mutation follows the same
+  C++ const-literal rule; storing a literal in `char*` intentionally drops
+  the literal-only metadata; no new scratch words.
 
 ## What else works
 

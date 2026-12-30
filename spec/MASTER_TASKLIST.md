@@ -4352,7 +4352,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       are covered by `ncc_premacro_gate` below, __DATE__/__TIME__ by
       `ncc_predefdt_gate` below and full C escape decoding in #line filenames
       by `ncc_lineesc_gate` below, while writable string-literal lvalue
-      enforcement remains open; new scratch W_FILENM (64 packed words) and W_FILELEN at
+      enforcement is covered by `ncc_strlit_const_gate` below; new scratch
+      W_FILENM (64 packed words) and W_FILELEN at
       0xF0989..0xF09C9; gated by `ncc_file_gate`.
 - [x] Predefined __DATE__ and __TIME__ macros: ncc_compile calls ncc_dt_init
       once after preprocessing; reads VM TICK milliseconds, forms epoch
@@ -5146,6 +5147,22 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       filenames remain unmodelled; new scratch W_LINE_ESC 0xF09EA,
       W_LINE_ACC 0xF09EB, W_LINE_STOP 0xF09EC, W_LINE_CNT 0xF09ED; gated by
       `ncc_lineesc_gate`.
+- [x] Const string-literal lvalues and allowed decays: pp_string uses the
+      special literal-const pointer type (ty_ptr_lit_const, TY_PTR sign 6 =
+      const bit2 + literal bit4) so subscript/deref/pointer arithmetic carry
+      const elements for all string encodings and direct literal mutation
+      reports !C000B; ptr_const_check allows dropping literal-const only for
+      host-compatible char* decay, and ty_litptr_norm ranks literal pointer
+      arguments as const pointers in ty_match_score overload scoring; positive
+      covers literal reads/sizeof/pointer arithmetic/all encodings, mutable
+      char arrays, char* literal declarations, const-char reads, char*/
+      const-char parameters and const-vs-char overload selection with host
+      clang++/g++ parity and native x86-64; 10 negatives cover subscript/deref
+      assignment, prefix/postfix inc, compound assignment, pointer-arithmetic
+      mutation and wide/u8/u16 literal mutation (!C000B) rejected by both
+      hosts; limits: C mode follows the same C++ literal-const rule; storing a
+      literal in char* drops literal-only metadata; no new scratch words;
+      gated by `ncc_strlit_const_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

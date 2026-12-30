@@ -4059,6 +4059,9 @@ MOVI r2,0
 JMP @ty_ptr_q
 ty_ptr_const:
 MOVI r2,2
+JMP @ty_ptr_q
+ty_ptr_lit_const:
+MOVI r2,6
 ty_ptr_q:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -4128,6 +4131,39 @@ JMP @tpic_d
 tpic_no:
 MOVI r1,0
 tpic_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ty_litptr_norm: r1=type -> const pointer type when r1 is the special
+; literal-const pointer (TY_PTR sign bit4), otherwise r1 unchanged.  Used to
+; rank string literals like host const char* targets during overload scoring.
+ty_litptr_norm:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @tln_same
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_sign
+MOVI r2,4
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[EQ] @tln_same
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_base
+CALL @ty_ptr_const
+JMP @tln_d
+tln_same:
+ADDI r3,r14,-1
+LD r1,r3,0
+tln_d:
+ADDI r14,r14,-1
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -4216,11 +4252,19 @@ ST r1,r0,#W_TY_COUNT
 LD r1,r0,#W_TY_TMP
 CMP r1,r0
 JMP[NE] @pcl_tconst
-; target layer non-const: reject const source
+; target layer non-const: reject const source unless source is a literal
+; string pointer (literal-const pointee permits host-compatible decay)
 LD r1,r0,#W_TY_COUNT
 CMP r1,r0
-JMP[NE] @pcl_no
-JMP @pcl_next
+JMP[EQ] @pcl_next
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_sign
+MOVI r2,4
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[NE] @pcl_next
+JMP @pcl_no
 pcl_tconst:
 ; target layer const: source non-const adds const
 LD r1,r0,#W_TY_COUNT
@@ -23290,7 +23334,7 @@ MOVI r2,0
 CALL @ir_emit
 LD r1,r0,#W_STR_KIND
 CALL @p_wstr_base_ty
-CALL @ty_ptr
+CALL @ty_ptr_lit_const
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
 JMP @pp_done
@@ -28506,6 +28550,10 @@ ST r1,r0,#W_CTL_ARG
 ST r2,r0,#W_CTL_PAR
 ST r0,r0,#W_CTL_RBON
 ST r0,r0,#W_TMS_REFQ
+LD r1,r0,#W_CTL_ARG
+CALL @ty_litptr_norm
+ST r1,r0,#W_CTL_ARG
+LD r2,r0,#W_CTL_PAR
 CMP r1,r2
 JMP[EQ] @tms_exact
 tms_notexact:
