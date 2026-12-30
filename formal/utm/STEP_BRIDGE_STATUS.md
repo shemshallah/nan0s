@@ -3603,7 +3603,10 @@ composed extract/orr value.  `a64_run_fin_z_program` proves the native
 lsl w22,w22,#1; b loop`): it stores the low-32 result, evaluates the
 comparison through `a64_zf`, packs the new `k = 2*Z` flag byte via
 `a64_guest_lp_set_k`, and reaches the branch target with the state
-invariant preserved.
+invariant preserved.  `a64_run_fin_zl_program` proves the native shared
+`fin_zl` tail (`str w2; cmp w2,#0; cset w4,eq; lsl w4,w4,#1;
+orr w22,w4,w3; b loop`), updating the guest register and packing the
+new flags cell as `k = 2*Z + L` where `L` is the tested bit 0 of `w3`.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
