@@ -1513,6 +1513,60 @@ ST r2,r0,#W_MXDST
 xpc_d:
 RET
 
+; mp_expand_line: expand macros in the current #line directive arguments.
+; W_MPCUR is just after the directive word; W_MPI points at '#'.
+mp_expand_line:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_MPCUR
+ST r1,r14,0
+ADD r14,r14,r13
+; emit canonical "#line "
+MOVI r1,35
+CALL @mp_putc
+MOVI r1,108
+CALL @mp_putc
+MOVI r1,105
+CALL @mp_putc
+MOVI r1,110
+CALL @mp_putc
+MOVI r1,101
+CALL @mp_putc
+MOVI r1,32
+CALL @mp_putc
+MOVI r2,0
+mel_len_l:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r4,r1,r2
+LDB r4,r4,0
+CMP r4,r0
+JMP[EQ] @mel_len_done
+MOVI r5,10
+CMP r4,r5
+JMP[EQ] @mel_len_done
+ADD r2,r2,r13
+JMP @mel_len_l
+mel_len_done:
+ADD r4,r1,r2
+ST r4,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+LD r3,r0,#W_MPDST
+LA r4,#MPEND
+CALL @mp_xscan
+ST r1,r0,#W_MPDST
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_MPSRC
+CALL @mp_copy_line
+SUB r14,r14,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ------------------------------------------------------------------ directives
 mp_directive:
 ST r15,r14,0
@@ -1529,6 +1583,11 @@ LA r2,@mp_s_undef
 CALL @mp_match_word
 CMP r1,r0
 JMP[NE] @mp_dir_undef
+CALL @mp_dir_reset
+LA r2,@mp_s_line
+CALL @mp_match_word
+CMP r1,r0
+JMP[NE] @mp_dir_line
 CALL @mp_dir_reset
 LA r2,@mp_s_ifdef
 CALL @mp_match_word
@@ -1570,6 +1629,12 @@ CALL @mp_skipsp
 SUB r14,r14,r13
 LD r15,r14,0
 RET
+mp_dir_line:
+LD r1,r0,#W_MPIFSKIP
+CMP r1,r0
+JMP[NE] @mp_dir_copy
+CALL @mp_expand_line
+JMP @mp_dir_ret
 mp_dir_define:
 LD r1,r0,#W_MPIFSKIP
 CMP r1,r0
@@ -3084,6 +3149,8 @@ mp_s_define:
 .str "define"
 mp_s_undef:
 .str "undef"
+mp_s_line:
+.str "line"
 mp_s_ifdef:
 .str "ifdef"
 mp_s_ifndef:

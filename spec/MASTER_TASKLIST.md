@@ -606,11 +606,11 @@ Agent rule:
       (`ncc_iso_c17_gate` parts A+B, oracle and native x86-64).
 - [ ] Full C11/C17 lexical and preprocessor corner cases remaining:
       trigraph policy, UCN inside preprocessor macro names, `u8`/`u`/`U`
-      literal prefixes, macro-expanded `#line` arguments, and predefined
-      `__DATE__`/`__TIME__` (`#error`/`#line`/`__LINE__` covered by
-      `ncc_preline_gate`, `__FILE__`/#line filename tracking by
-      `ncc_file_gate`; UCN identifiers/narrow/wide literals covered by
-      `ncc_ucn_gate` below).
+      literal prefixes, and predefined `__DATE__`/`__TIME__`
+      (`#error`/`#line`/`__LINE__` covered by `ncc_preline_gate`,
+      `__FILE__`/#line filename tracking by `ncc_file_gate`, macro-expanded
+      `#line` arguments by `ncc_premacro_gate`; UCN identifiers/narrow/wide
+      literals covered by `ncc_ucn_gate` below).
 - [x] `math.h` classification macros (`isnan/isinf/isfinite/signbit/
       fpclassify/isnormal`): registered as typed builtins B_ISNAN..B_FPCLASSIFY
       (310..315); `pp_arg_norm_emit` recognizes the classification id range,
@@ -4323,10 +4323,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       12 negatives cover active/nested #error and malformed #line
       (missing/signed/non-decimal/trailing junk/unterminated/overflow)
       rejected by both host C compilers; limits: filename ignored for
-      diagnostics, no macro-expanded #line arguments or directive comment
-      parsing, no __DATE__/__TIME__ (initial __FILE__/#line filename support
-      is covered by `ncc_file_gate` below); no new scratch words; gated by
-      `ncc_preline_gate`.
+      diagnostics, no directive comment parsing, no __DATE__/__TIME__
+      (initial __FILE__/#line filename support is covered by `ncc_file_gate`
+      below and macro-expanded #line arguments by `ncc_premacro_gate`
+      below); no new scratch words; gated by `ncc_preline_gate`.
 - [x] C17/C++ predefined `__FILE__` and `#line` filename tracking:
       q2_directive #line stores optional string-literal filename via
       file_reset/file_putc into packed 64-word W_FILENM buffer with length in
@@ -4341,11 +4341,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       host clang++/g++ parity and native x86-64; 10 negatives cover __FILE__
       assignment/call/index-call/sizeof assignment/class assignment
       (!C0016/!C0008/!C0018/!C0041) and malformed #line filename/number forms
-      (!C0063) rejected by both hosts; limits: macro-expanded #line arguments,
-      full filename escape decoding beyond quote/backslash, __DATE__/__TIME__
-      and writable string-literal lvalue enforcement remain open; new scratch
-      W_FILENM (64 packed words) and W_FILELEN at 0xF0989..0xF09C9; gated by
+      (!C0063) rejected by both hosts; limits: macro-expanded #line arguments
+      are covered by `ncc_premacro_gate` below, while full filename escape
+      decoding beyond quote/backslash, __DATE__/__TIME__ and writable
+      string-literal lvalue enforcement remain open; new scratch W_FILENM
+      (64 packed words) and W_FILELEN at 0xF0989..0xF09C9; gated by
       `ncc_file_gate`.
+- [x] C17/C++ macro-expanded `#line` directive arguments: mpp mp_directive
+      recognizes line before generic copy; active #line lines call
+      mp_expand_line to emit canonical "#line ", run mp_xscan over the
+      rest-of-line byte span with the macro table, store the new output
+      pointer and copy the terminator via mp_copy_line while advancing
+      W_MPSRC; inactive conditionals leave raw lines for q2 skip; supports
+      object/function-like macros in line number/filename, line-only #line
+      preserving filename and skipped macro #line; positive covers macro
+      number/filename, second macro filename, line-only macro number and
+      inactive macro #line, host clang++/g++ parity and native x86-64; 10
+      negatives cover signed/missing/non-numeric/non-string line/filename
+      expansions and unterminated filename (!C0063) rejected by both hosts;
+      limits: comments around #line arguments, adjacent string-literal
+      filename pieces and macro expansion producing directive lines remain
+      open/unchanged; no new scratch words; gated by `ncc_premacro_gate`.
 - [x] Lexer L-prefix identifier disambiguation: lx_lex reloads r1 from L_CH
       after the L"..." / L'...' wide-literal lookahead so identifiers starting
       with L followed by a digit (L0, L1, L2x, ...) are scanned as identifiers

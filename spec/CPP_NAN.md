@@ -3041,9 +3041,10 @@ order for the rest of the P1 C++17 track.
   (missing/signed/non-decimal/trailing junk/unterminated/overflow) rejected
   by both host C compilers.  Limits: the filename is ignored for diagnostics
   (`!C` diagnostics stay on the logical source line), `#line` arguments are
-  not macro-expanded, comments around `#line` arguments/trailing comments
-  are not parsed in directives, and `__FILE__`/`__DATE__`/`__TIME__` remain
-  unsupported.  No new kdata scratch words at that slice.
+  not macro-expanded at that slice (covered by `ncc_premacro_gate` below),
+  comments around `#line` arguments/trailing comments are not parsed in
+  directives, and `__FILE__`/`__DATE__`/`__TIME__` remain unsupported.  No
+  new kdata scratch words at that slice.
 
 - **Predefined `__FILE__` and `#line` filename tracking**
   (`tools/ncc_file_gate.sh`): `q2_directive`'s `#line` parser now stores the
@@ -3062,11 +3063,30 @@ order for the rest of the P1 C++17 track.
   pointer/concat/pointer arithmetic with host clang++/g++ parity and native
   x86-64; 10 negatives cover `__FILE__` assignment/call/index-call/sizeof
   assignment/class assignment and malformed `#line` filename/number forms
-  rejected by both hosts.  Limits: macro-expanded `#line` arguments, full
-  escape decoding in `#line` filenames beyond escaped quote/backslash,
-  `__DATE__`/`__TIME__` and writable string-literal lvalue enforcement
-  remain open.  New scratch `W_FILENM` (64 packed words) and `W_FILELEN`
-  occupy `0xF0989`..`0xF09C9`.
+  rejected by both hosts.  Limits: macro-expanded `#line` arguments are
+  covered by `ncc_premacro_gate` below; full escape decoding in `#line`
+  filenames beyond escaped quote/backslash, `__DATE__`/`__TIME__` and
+  writable string-literal lvalue enforcement remain open.  New scratch
+  `W_FILENM` (64 packed words) and `W_FILELEN` occupy `0xF0989`..`0xF09C9`.
+
+- **Macro-expanded `#line` directive arguments**
+  (`tools/ncc_premacro_gate.sh`): mpp `mp_directive` recognizes the `line`
+  directive word before generic copying.  Active `#line` lines call
+  `mp_expand_line`, which emits canonical `#line `, runs `mp_xscan` over the
+  rest-of-line byte span with the macro table, stores the new output pointer,
+  and copies the terminator through `mp_copy_line` while advancing
+  `W_MPSRC`; inactive conditional branches leave the raw line for the q2 skip
+  machinery.  This supports object-like and function-like macros in the line
+  number and/or filename, line-only `#line` preserving the current filename,
+  and skipped macro `#line` directives.  Positive covers object/function
+  macro-expanded number and filename, second `#line` with macro filename,
+  line-only macro number and inactive-branch macro `#line`, host clang++/g++
+  parity and native x86-64; 10 negatives cover macro expansions producing
+  signed/missing/non-numeric or non-string line/filename arguments and an
+  unterminated filename (`!C0063`), rejected by both hosts.  Limits: comments
+  around `#line` arguments, adjacent string-literal filename pieces and macro
+  expansion producing directive lines remain open/unchanged.  No new scratch
+  words.
 
 - **Lexer `L`-prefix identifier disambiguation** (`tools/ncc_lexident_gate.sh`):
   `lx_lex` probes wide string/character prefixes `L"..."`/`L'...'` with
