@@ -436,9 +436,9 @@ Proof.
   rewrite <- (N2Nat.id (N.add a64_guest_mem_base
     (N.mul 8%N (N.of_nat a)))).
   apply a64_N_of_nat_lt_two64.
-  rewrite N2Nat.inj_add, N2Nat.inj_mul, Nat2N.id.
+  rewrite N2Nat.inj_add, N2Nat.inj_mul.
   change (N.to_nat 8%N) with 8%nat.
-  rewrite Nat2N.id.
+  try rewrite Nat2N.id.
   assert (Hb : (N.to_nat a64_guest_mem_base < 2 ^ 32)%nat).
   { rewrite <- N_to_nat_two32.
     apply N_lt_to_nat_lt.
@@ -458,8 +458,9 @@ Proof.
   rewrite (a64_guest_cell_addr_of_nat a1 H1),
           (a64_guest_cell_addr_of_nat a2 H2) in H.
   apply (f_equal N.to_nat) in H.
-  rewrite !N2Nat.inj_add, !N2Nat.inj_mul, !Nat2N.id in H.
+  rewrite !N2Nat.inj_add, !N2Nat.inj_mul in H.
   change (N.to_nat 8%N) with 8%nat in H.
+  try rewrite !Nat2N.id in H.
   lia.
 Qed.
 
