@@ -4448,8 +4448,7 @@ Proof.
     (a64_guest_lp_set_mem tn L idx_nat val) s9).
   { unfold s9. apply a64_guest_state_ok_set_pc. exact Hstate8. }
   assert (Hrun9 : a64_run 9%nat s = s9).
-  { change (a64_step (a64_step (a64_step (a64_step (a64_step
-      (a64_step (a64_step (a64_step (a64_step s))))))))) = s9).
+  { change (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step (s))))))))) = s9).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5, Hstep6,
       Hstep7, Hstep8, Hstep9.
     reflexivity. }
