@@ -1518,8 +1518,7 @@ Proof.
       (pack_k (a64_fin_z_zf s) (a64_fin_zl_lf s))) s6).
   { unfold s6. apply a64_guest_state_ok_set_pc. exact Hstate5. }
   assert (Hrun6 : a64_run 6%nat s = s6).
-  { change (a64_step (a64_step (a64_step (a64_step (a64_step
-      (a64_step s)))))) = s6).
+  { change (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step s))))) = s6).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5, Hstep6.
     reflexivity. }
   rewrite Hrun6.
