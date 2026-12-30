@@ -605,13 +605,14 @@ Agent rule:
       localeconv, snprintf/sscanf, mem/str extras, abs/labs/llabs
       (`ncc_iso_c17_gate` parts A+B, oracle and native x86-64).
 - [ ] Full C11/C17 lexical and preprocessor corner cases remaining:
-      trigraph policy and predefined `__DATE__`/`__TIME__`
-      (`#error`/`#line`/`__LINE__` covered by `ncc_preline_gate`,
-      `__FILE__`/#line filename tracking by `ncc_file_gate`, macro-expanded
-      `#line` arguments by `ncc_premacro_gate`; UCN identifiers/narrow/wide
-      literals covered by `ncc_ucn_gate` below; UCN preprocessor macro names
-      and parameters covered by `ncc_ucnmac_gate`/`ncc_ucnparam_gate` below;
-      `u8`/`u`/`U` prefixed literals covered by `ncc_prefstr_gate` below).
+      trigraph policy (`#error`/`#line`/`__LINE__` covered by
+      `ncc_preline_gate`, `__FILE__`/#line filename tracking by
+      `ncc_file_gate`, `__DATE__`/`__TIME__` by `ncc_predefdt_gate` below,
+      macro-expanded `#line` arguments by `ncc_premacro_gate`; UCN
+      identifiers/narrow/wide literals covered by `ncc_ucn_gate` below; UCN
+      preprocessor macro names and parameters covered by
+      `ncc_ucnmac_gate`/`ncc_ucnparam_gate` below; `u8`/`u`/`U` prefixed
+      literals covered by `ncc_prefstr_gate` below).
 - [x] `math.h` classification macros (`isnan/isinf/isfinite/signbit/
       fpclassify/isnormal`): registered as typed builtins B_ISNAN..B_FPCLASSIFY
       (310..315); `pp_arg_norm_emit` recognizes the classification id range,
@@ -4326,10 +4327,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (missing/signed/non-decimal/trailing junk/unterminated/overflow)
       rejected by both host C compilers; limits: filename ignored for
       diagnostics, no directive comment parsing at that slice (covered by
-      `ncc_prelinec_gate` below), no __DATE__/__TIME__ (initial
-      __FILE__/#line filename support is covered by `ncc_file_gate` below
-      and macro-expanded #line arguments by `ncc_premacro_gate` below); no
-      new scratch words; gated by `ncc_preline_gate`.
+      `ncc_prelinec_gate` below), initial __FILE__/#line filename support is
+      covered by `ncc_file_gate` below, __DATE__/__TIME__ by
+      `ncc_predefdt_gate` below and macro-expanded #line arguments by
+      `ncc_premacro_gate` below; no new scratch words; gated by
+      `ncc_preline_gate`.
 - [x] C17/C++ predefined `__FILE__` and `#line` filename tracking:
       q2_directive #line stores optional string-literal filename via
       file_reset/file_putc into packed 64-word W_FILENM buffer with length in
@@ -4345,11 +4347,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       assignment/call/index-call/sizeof assignment/class assignment
       (!C0016/!C0008/!C0018/!C0041) and malformed #line filename/number forms
       (!C0063) rejected by both hosts; limits: macro-expanded #line arguments
-      are covered by `ncc_premacro_gate` below, while full filename escape
-      decoding beyond quote/backslash, __DATE__/__TIME__ and writable
-      string-literal lvalue enforcement remain open; new scratch W_FILENM
-      (64 packed words) and W_FILELEN at 0xF0989..0xF09C9; gated by
-      `ncc_file_gate`.
+      are covered by `ncc_premacro_gate` below and __DATE__/__TIME__ by
+      `ncc_predefdt_gate` below, while full filename escape decoding beyond
+      quote/backslash and writable string-literal lvalue enforcement remain
+      open; new scratch W_FILENM (64 packed words) and W_FILELEN at
+      0xF0989..0xF09C9; gated by `ncc_file_gate`.
+- [x] Predefined __DATE__ and __TIME__ macros: ncc_compile calls ncc_dt_init
+      once after preprocessing; reads VM TICK milliseconds, forms epoch
+      1700000000+tick_ms/1000 (same base as time()), calls existing
+      ni_localtime_core (saving/restoring timeb W_TM0..W_TF scratch) and
+      stores Y/M/D/H/MI/S in W_DT_Y..W_DT_S (0xF09DD..0xF09E2); scan_ident
+      matches __DATE__/__TIME__ by length/hash and formats K_STRING tokens
+      "Mmm dd yyyy" (space-padded day) and "hh:mm:ss" (zero-padded) via
+      ncc_fmt_date/ncc_fmt_time; repeated uses share snapshot and tokens
+      participate in sizeof/concat/expression/init paths; positive validates
+      sizes 12/9/21, separators, month names, calendar ranges, time ranges,
+      NUL terminators and repeated consistency with identical boolean output
+      on host clang++/g++ and native x86-64; 10 negatives cover
+      mutation/increment of __DATE__/__TIME__ (!C0016/!C000B),
+      call/member misuse (!C0008/!C0022/!C0048) and redeclaration as
+      identifiers (!C0017) rejected by both hosts; limits: tick-anchored
+      epoch (2023-11-14T22:13:20Z + uptime) not host wall clock; new scratch
+      W_DT_Y..W_DT_S at 0xF09DD..0xF09E2; gated by `ncc_predefdt_gate`.
 - [x] C17/C++ macro-expanded `#line` directive arguments: mpp mp_directive
       recognizes line before generic copy; active #line lines call
       mp_expand_line to emit canonical "#line ", run mp_xscan over the

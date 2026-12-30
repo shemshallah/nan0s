@@ -1,0 +1,11 @@
+.org 0
+JMP @main
+.include "../lib/ncc.nas"
+main:
+MOVI r13,1
+LA r1,@c_src
+CALL @ncc_compile
+CALL @ncc_run
+HALT
+c_src:
+.str "extern \"C\" int printf(const char*,...);\nint isdig(char c){ return c >= '0' && c <= '9'; }\nint monok(const char *s){\n  return (s[0]=='J' && s[1]=='a' && s[2]=='n') ||\n         (s[0]=='F' && s[1]=='e' && s[2]=='b') ||\n         (s[0]=='M' && s[1]=='a' && s[2]=='r') ||\n         (s[0]=='A' && s[1]=='p' && s[2]=='r') ||\n         (s[0]=='M' && s[1]=='a' && s[2]=='y') ||\n         (s[0]=='J' && s[1]=='u' && s[2]=='n') ||\n         (s[0]=='J' && s[1]=='u' && s[2]=='l') ||\n         (s[0]=='A' && s[1]=='u' && s[2]=='g') ||\n         (s[0]=='S' && s[1]=='e' && s[2]=='p') ||\n         (s[0]=='O' && s[1]=='c' && s[2]=='t') ||\n         (s[0]=='N' && s[1]=='o' && s[2]=='v') ||\n         (s[0]=='D' && s[1]=='e' && s[2]=='c');\n}\nint samestr(const char *a, const char *b){\n  while (*a && *a == *b) { a++; b++; }\n  return *a == *b;\n}\nint main(){\n  const char *d = __DATE__;\n  const char *t = __TIME__;\n  int dl = (int)sizeof(__DATE__) == 12;\n  int tl = (int)sizeof(__TIME__) == 9;\n  int sep = d[3] == ' ' && d[6] == ' ';\n  int dp = (isdig(d[4]) && isdig(d[5])) || (d[4] == ' ' && isdig(d[5]));\n  int day;\n  if (d[4] == ' ') day = d[5] - '0';\n  else day = (d[4] - '0') * 10 + (d[5] - '0');\n  int dok = dp && day >= 1 && day <= 31;\n  int y = (d[7] - '0') * 1000 + (d[8] - '0') * 100 + (d[9] - '0') * 10 + (d[10] - '0');\n  int yok = isdig(d[7]) && isdig(d[8]) && isdig(d[9]) && isdig(d[10]) && y >= 1970 && y <= 9999;\n  int mok = monok(d);\n  int f = isdig(t[0]) && isdig(t[1]) && t[2] == ':' && isdig(t[3]) && isdig(t[4]) && t[5] == ':' && isdig(t[6]) && isdig(t[7]);\n  int h = (t[0] - '0') * 10 + (t[1] - '0');\n  int mi = (t[3] - '0') * 10 + (t[4] - '0');\n  int sc = (t[6] - '0') * 10 + (t[7] - '0');\n  int tok = f && h >= 0 && h <= 23 && mi >= 0 && mi <= 59 && sc >= 0 && sc <= 59;\n  int cat = (int)sizeof(__DATE__ \" \" __TIME__) == 21;\n  int same = samestr(__DATE__, d) && samestr(__TIME__, t);\n  printf(\"a %d %d %d %d %d %d %d %d\\n\", dl, tl, sep, dok, yok, mok, tok, cat);\n  printf(\"b %d %d %d\\n\", same, (int)d[11], (int)t[8]);\n  return 0;\n}\n"

@@ -1901,6 +1901,12 @@
 .equ W_STR_KIND   0xF09CA  ; resulting kind of current adjacent string sequence
 .equ W_RAWDEL     0xF09CB  ; 16 words: raw string delimiter bytes (one/word)
 .equ W_RAWLEN     0xF09DB  ; raw string delimiter length (0..16)
+.equ W_DT_Y       0xF09DD  ; translation date year
+.equ W_DT_M       0xF09DE  ; translation date month 1..12
+.equ W_DT_D       0xF09DF  ; translation date day 1..31
+.equ W_DT_H       0xF09E0  ; translation time hour
+.equ W_DT_MI      0xF09E1  ; translation time minute
+.equ W_DT_S       0xF09E2  ; translation time second
 .equ W_PTA_PENDING 0xF0974 ; next/active function returns pointer-to-array
 .equ W_NPTA       0xF0975  ; nested direct function-pointer PTA declarator active
 .equ W_NPTA_C     0xF0976  ; saved base const for nested pointer-to-array return
@@ -3170,6 +3176,7 @@ ST r0,r0,#L_BI
 MOVI r1,1
 ST r1,r0,#L_LINE
 CALL @inc_init
+CALL @ncc_dt_init
 ST r0,r0,#W_Q2N
 ST r0,r0,#W_Q2SKIP
 ST r0,r0,#W_SNOUT
@@ -8332,6 +8339,173 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ncc_dt_init: snapshot translation date/time fields once per compile from
+; epoch 1700000000 + tick_ms/1000 (same base as nan0s time()), preserving
+; the timeb W_TM0..W_TF scratch words that ni_localtime_core uses.
+ncc_dt_init:
+ST r15,r14,0
+ADD r14,r14,r13
+LA r3,#W_TM0
+MOVI r2,15
+dti_save_l:
+LD r4,r3,0
+ST r4,r14,0
+ADD r3,r3,r13
+ADD r14,r14,r13
+SUB r2,r2,r13
+CMP r2,r0
+JMP[NE] @dti_save_l
+TICK r1
+MOVI r2,1000
+DIVU r1,r1,r2
+LA r2,1700000000
+ADD r1,r1,r2
+CALL @ni_localtime_core
+LA r1,11020000
+MOVI r2,#SZ_32
+CALL @ni_loadv
+ST r1,r0,#W_DT_S
+LA r1,11020004
+MOVI r2,#SZ_32
+CALL @ni_loadv
+ST r1,r0,#W_DT_MI
+LA r1,11020008
+MOVI r2,#SZ_32
+CALL @ni_loadv
+ST r1,r0,#W_DT_H
+LA r1,11020012
+MOVI r2,#SZ_32
+CALL @ni_loadv
+ST r1,r0,#W_DT_D
+LA r1,11020016
+MOVI r2,#SZ_32
+CALL @ni_loadv
+ADD r1,r1,r13
+ST r1,r0,#W_DT_M
+LA r1,11020020
+MOVI r2,#SZ_32
+CALL @ni_loadv
+LA r2,1900
+ADD r1,r1,r2
+ST r1,r0,#W_DT_Y
+ADDI r3,r14,-15
+LA r4,#W_TM0
+MOVI r2,15
+dti_rest_l:
+LD r5,r3,0
+ST r5,r4,0
+ADD r3,r3,r13
+ADD r4,r4,r13
+SUB r2,r2,r13
+CMP r2,r0
+JMP[NE] @dti_rest_l
+ADDI r14,r14,-16
+LD r15,r14,0
+RET
+
+ncc_fmt_2digits:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,10
+DIVU r1,r1,r2
+ADDI r1,r1,48
+CALL @txt_putc
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,10
+MODU r1,r1,r2
+ADDI r1,r1,48
+CALL @txt_putc
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+ncc_fmt_date:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @txt_reset
+LD r1,r0,#W_DT_M
+ADDI r1,r1,-1
+MOVI r2,3
+MUL r1,r1,r2
+LA r8,@ncc_months
+SHL r8,r8,2
+ADD r8,r8,r1
+MOVI r9,3
+ndf_mon_l:
+LDB r1,r8,0
+CALL @txt_putc
+ADD r8,r8,r13
+SUB r9,r9,r13
+CMP r9,r0
+JMP[NE] @ndf_mon_l
+MOVI r1,32
+CALL @txt_putc
+LD r1,r0,#W_DT_D
+MOVI r2,10
+CMPS r1,r2
+JMP[LT] @ndf_day_small
+CALL @ncc_fmt_2digits
+JMP @ndf_day_done
+ndf_day_small:
+MOVI r1,32
+CALL @txt_putc
+LD r1,r0,#W_DT_D
+ADDI r1,r1,48
+CALL @txt_putc
+ndf_day_done:
+MOVI r1,32
+CALL @txt_putc
+LD r8,r0,#W_DT_Y
+MOVI r9,1000
+MOVI r10,4
+ndf_yr_l:
+DIVU r1,r8,r9
+ADDI r1,r1,48
+CALL @txt_putc
+MODU r8,r8,r9
+MOVI r2,10
+DIVU r9,r9,r2
+SUB r10,r10,r13
+CMP r10,r0
+JMP[NE] @ndf_yr_l
+CALL @txt_finish
+ST r0,r0,#L_VAL
+ST r0,r0,#L_HASH
+MOVI r1,#K_STRING
+ST r1,r0,#L_KIND
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+ncc_fmt_time:
+ST r15,r14,0
+ADD r14,r14,r13
+CALL @txt_reset
+LD r1,r0,#W_DT_H
+CALL @ncc_fmt_2digits
+MOVI r1,58
+CALL @txt_putc
+LD r1,r0,#W_DT_MI
+CALL @ncc_fmt_2digits
+MOVI r1,58
+CALL @txt_putc
+LD r1,r0,#W_DT_S
+CALL @ncc_fmt_2digits
+CALL @txt_finish
+ST r0,r0,#L_VAL
+ST r0,r0,#L_HASH
+MOVI r1,#K_STRING
+ST r1,r0,#L_KIND
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ---- identifiers / keywords ---------------------------------------
 scan_ident:
 ST r15,r14,0
@@ -8410,7 +8584,7 @@ si_chk_file:
 ; C17/C++ predefined __FILE__ expands to the current #line filename string
 LA r2,0xFBF897BB
 CMP r1,r2
-JMP[NE] @si_id_ident
+JMP[NE] @si_chk_date
 LD r1,r0,#L_TOKP
 ADDI r1,r1,#TK_TEXT
 LA r2,#W_FILENM
@@ -8426,6 +8600,19 @@ BCOPY r1,r2,r4
 si_file_nocopy:
 MOVI r1,#K_STRING
 ST r1,r0,#L_KIND
+JMP @si_d
+si_chk_date:
+; C17/C++ predefined __DATE__ / __TIME__ expand to string literals
+LA r2,0x7EDA4885
+CMP r1,r2
+JMP[NE] @si_chk_time
+CALL @ncc_fmt_date
+JMP @si_d
+si_chk_time:
+LA r2,0x19A12DA0
+CMP r1,r2
+JMP[NE] @si_id_ident
+CALL @ncc_fmt_time
 JMP @si_d
 si_id_ident:
 ST r0,r0,#L_VAL
@@ -9744,6 +9931,8 @@ k_fnvp:
 .word 0x01000193
 ncc_def_file:
 .word 0x5F63636E, 0x75706E69, 0x00632E74
+ncc_months:
+.str "JanFebMarAprMayJunJulAugSepOctNovDec"
 kw_tab:
 .word 0x923FA396, 1
 .word 0xC9648178, 2

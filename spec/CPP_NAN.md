@@ -3043,9 +3043,9 @@ order for the rest of the P1 C++17 track.
   (`!C` diagnostics stay on the logical source line), `#line` arguments are
   not macro-expanded at that slice (covered by `ncc_premacro_gate` below),
   comments around `#line` arguments/trailing comments are not parsed in
-  directives at that slice (covered by `ncc_prelinec_gate` below), and
-  `__FILE__`/`__DATE__`/`__TIME__` remain unsupported.  No new kdata scratch
-  words at that slice.
+  directives at that slice (covered by `ncc_prelinec_gate` below),
+  `__FILE__` is covered by `ncc_file_gate` below and `__DATE__`/`__TIME__`
+  by `ncc_predefdt_gate` below.  No new kdata scratch words at that slice.
 
 - **Predefined `__FILE__` and `#line` filename tracking**
   (`tools/ncc_file_gate.sh`): `q2_directive`'s `#line` parser now stores the
@@ -3065,10 +3065,33 @@ order for the rest of the P1 C++17 track.
   x86-64; 10 negatives cover `__FILE__` assignment/call/index-call/sizeof
   assignment/class assignment and malformed `#line` filename/number forms
   rejected by both hosts.  Limits: macro-expanded `#line` arguments are
-  covered by `ncc_premacro_gate` below; full escape decoding in `#line`
-  filenames beyond escaped quote/backslash, `__DATE__`/`__TIME__` and
-  writable string-literal lvalue enforcement remain open.  New scratch
+  covered by `ncc_premacro_gate` below and `__DATE__`/`__TIME__` by
+  `ncc_predefdt_gate` below; full escape decoding in `#line` filenames beyond
+  escaped quote/backslash and writable string-literal lvalue enforcement
+  remain open.  New scratch
   `W_FILENM` (64 packed words) and `W_FILELEN` occupy `0xF0989`..`0xF09C9`.
+
+- **Predefined `__DATE__` and `__TIME__` macros**
+  (`tools/ncc_predefdt_gate.sh`): `ncc_compile` calls `ncc_dt_init` once
+  after preprocessing; it reads VM `TICK` milliseconds, forms epoch
+  `1700000000 + tick_ms/1000` (same epoch base as nan0s `time()`), calls
+  existing `ni_localtime_core` to obtain tm fields (saving/restoring timeb
+  `W_TM0`..`W_TF` scratch words) and stores year/month/day/hour/minute/second
+  in `W_DT_Y`..`W_DT_S` (`0xF09DD`..`0xF09E2`). `scan_ident` recognizes
+  `__DATE__`/`__TIME__` at length 8 by FNV hashes `0x7EDA4885`/`0x19A12DA0`
+  and formats `K_STRING` tokens: space-padded `"Mmm dd yyyy"` and
+  zero-padded `"hh:mm:ss"` via `ncc_fmt_date`/`ncc_fmt_time`; repeated uses
+  in one translation unit share the snapshot and tokens participate in
+  `sizeof`, adjacent concatenation and normal string expression/initializer
+  paths. Positive validates fixed sizes 12/9/21, separators, month names,
+  calendar ranges, zero-padded time ranges, NUL terminators and repeated-use
+  consistency with identical boolean output on host clang++/g++ and native
+  x86-64 (actual date/time values implementation-defined); 10 negatives
+  cover mutation/compound assignment/increment of `__DATE__`/`__TIME__`
+  (`!C0016`/`!C000B`), call/member misuse (`!C0008`/`!C0022`/`!C0048`) and
+  redeclaration as identifiers (`!C0017`), rejected by both hosts. Limits:
+  epoch is tick-anchored 2023-11-14T22:13:20Z plus uptime rather than host
+  wall clock; new scratch `W_DT_Y`..`W_DT_S` at `0xF09DD`..`0xF09E2`.
 
 - **Macro-expanded `#line` directive arguments**
   (`tools/ncc_premacro_gate.sh`): mpp `mp_directive` recognizes the `line`
