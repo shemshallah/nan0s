@@ -3640,7 +3640,13 @@ field to the masked 24-bit immediate target while preserving the rest
 of the dispatcher state invariant.  `a64_run_h_cmps_program` covers
 the signed-comparison twin `h_cmps`, packing
 `k = 2*Z + (N != V)` from the `CSET w4,lt` path while preserving the
-same invariant.
+same invariant.  `a64_run_h_st_program` proves the native guest-memory
+store handler (`ldr w13; add w13,w13,w11; and w13,w13,w23;
+ldr w2,[x21,x9,lsl#2]; movz x1,#0x7FF8,lsl#48; movk x1,#0xF87F;
+orr x1,x1,x2,lsl#16; str x1,[x19,x13,lsl#3]; b loop`): it reconstructs
+the class-10 NaN word `nan_mkwordN (r[d]) 10`, updates the selected guest
+memory cell through `mem_setN`, preserves the guest register table and
+code fetch, and maintains the dispatcher invariant.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

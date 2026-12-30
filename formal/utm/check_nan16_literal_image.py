@@ -4769,6 +4769,11 @@ def main() -> int:
                 "Lemma a64_run_h_jmpf_program",
                 "Definition a64_h_cmps_program",
                 "Lemma a64_run_h_cmps_program",
+                "Lemma a64_h_st_word",
+                "Definition a64_guest_lp_set_mem",
+                "Lemma a64_guest_state_ok_str_x_idx_setN",
+                "Definition a64_h_st_program",
+                "Lemma a64_run_h_st_program",
             )
         ),
     )
