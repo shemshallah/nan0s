@@ -3766,12 +3766,16 @@ Lemma N_shiftl16_lt_two64_of_lt_two32 :
 Proof.
   intros w Hw.
   rewrite N.shiftl_mul_pow2.
-  assert (Hpow : (2 ^ 64 = 2 ^ 32 * 2 ^ 16)%N).
+  assert (Hpow : (2 ^ 48 = 2 ^ 32 * 2 ^ 16)%N).
   { change (2 ^ (32 + 16) = 2 ^ 32 * 2 ^ 16)%N.
     rewrite N.pow_add_r. reflexivity. }
-  rewrite Hpow.
   assert (Hpos : (0 < 2 ^ 16)%N) by (vm_compute; reflexivity).
-  exact (proj1 (N.mul_lt_mono_pos_r (2 ^ 16) w (2 ^ 32) Hpos) Hw).
+  assert (H48 : (w * 2 ^ 16 < 2 ^ 48)%N).
+  { rewrite Hpow.
+    exact (proj1 (N.mul_lt_mono_pos_r (2 ^ 16) w (2 ^ 32) Hpos) Hw). }
+  eapply N.lt_trans.
+  - exact H48.
+  - vm_compute. reflexivity.
 Qed.
 
 Lemma N_land_shiftl_high_zero :
