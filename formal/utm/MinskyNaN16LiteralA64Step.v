@@ -6053,6 +6053,33 @@ Proof.
     exact Heq. }
 Qed.
 
+Definition a64_ldr_x_imm_state : A64State :=
+  a64_set_mem
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_ldr_x 4 2 3%N)))
+      2 0x100%N 0%N)
+    0x118%N 0x1122334455667788%N.
+
+Example a64_step_ldr_x_imm_smoke :
+  a64_reg (a64_step a64_ldr_x_imm_state) 4 =
+    0x1122334455667788%N /\
+  a64_pc (a64_step a64_ldr_x_imm_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
+Definition a64_str_x_imm_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_str_x 4 2 3%N)))
+      2 0x100%N 0%N)
+    4 0xDEADBEEFCAFEBABE%N.
+
+Example a64_step_str_x_imm_smoke :
+  a64_mem (a64_step a64_str_x_imm_state) 0x118%N =
+    0xDEADBEEFCAFEBABE%N /\
+  a64_mem (a64_step a64_str_x_imm_state) 0x10C%N = 0%N /\
+  a64_pc (a64_step a64_str_x_imm_state) = 4%N.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
 Definition a64_bcond_taken_state : A64State :=
   a64_set_flags
     (a64_state_with_reg_pc
@@ -8227,3 +8254,5 @@ Print Assumptions a64_run_copy_program.
 Print Assumptions a64_copy_base_nth.
 Print Assumptions a64_copy_demo_nth_lt256.
 Print Assumptions a64_copy_demo_run.
+Print Assumptions a64_step_ldr_x_imm_smoke.
+Print Assumptions a64_step_str_x_imm_smoke.

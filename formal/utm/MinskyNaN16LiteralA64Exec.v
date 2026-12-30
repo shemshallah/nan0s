@@ -154,6 +154,9 @@ Definition a64_sub_x (a b : N) : N :=
 Definition a64_offset_addr (base imm12 : N) : N :=
   N.add base (N.shiftl (N.land imm12 0xFFF%N) 2).
 
+Definition a64_offset_addr_x (base imm12 : N) : N :=
+  N.add base (N.shiftl (N.land imm12 0xFFF%N) 3).
+
 Definition a64_offset_addr_byte (base imm12 : N) : N :=
   N.add base (N.land imm12 0xFFF%N).
 
@@ -547,10 +550,10 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s rd
         (N.lxor (a64_shift_imm16 imm16 hw a64_mask64) a64_mask64)
   | a64_ldr_x rt rn imm12 =>
-      let addr := a64_offset_addr (a64_reg s rn) imm12 in
+      let addr := a64_offset_addr_x (a64_reg s rn) imm12 in
       a64_set_reg s rt (N.land (a64_mem s addr) a64_mask64)
   | a64_str_x rt rn imm12 =>
-      let addr := a64_offset_addr (a64_reg s rn) imm12 in
+      let addr := a64_offset_addr_x (a64_reg s rn) imm12 in
       a64_set_mem s addr (N.land (a64_reg s rt) a64_mask64)
   | a64_br rn => a64_set_pc s (a64_reg s rn)
   | a64_blr rn =>
@@ -1424,6 +1427,25 @@ Proof.
   intros. unfold a64_exec. apply a64_set_mem_same.
 Qed.
 
+Lemma a64_exec_ldr_x_reg :
+  forall s rt rn imm12,
+    a64_reg (a64_exec (a64_ldr_x rt rn imm12) s) rt =
+    N.land
+      (a64_mem s (a64_offset_addr_x (a64_reg s rn) imm12))
+      a64_mask64.
+Proof.
+  intros. unfold a64_exec. apply a64_set_reg_same.
+Qed.
+
+Lemma a64_exec_str_x_mem :
+  forall s rt rn imm12,
+    a64_mem (a64_exec (a64_str_x rt rn imm12) s)
+      (a64_offset_addr_x (a64_reg s rn) imm12) =
+    N.land (a64_reg s rt) a64_mask64.
+Proof.
+  intros. unfold a64_exec. apply a64_set_mem_same.
+Qed.
+
 Lemma a64_exec_str_w_mem :
   forall s rt rn imm12,
     a64_mem (a64_exec (a64_str_w rt rn imm12) s)
@@ -1670,6 +1692,8 @@ Print Assumptions a64_exec_mrs_cntvct_reg.
 Print Assumptions a64_exec_movn_w_reg.
 Print Assumptions a64_exec_movn_x_reg.
 Print Assumptions a64_exec_wfi_halted.
+Print Assumptions a64_exec_ldr_x_reg.
+Print Assumptions a64_exec_str_x_mem.
 Print Assumptions a64_exec_movz_w_reg.
 Print Assumptions a64_exec_add_w_reg.
 Print Assumptions a64_exec_ldr_w_reg.

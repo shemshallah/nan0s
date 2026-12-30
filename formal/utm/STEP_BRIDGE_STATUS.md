@@ -3512,6 +3512,11 @@ A concrete copy capstone (`a64_copy_demo_run`) copies the first four
 bytes of the embedded list `[11;22;33;44;55;66;77;88]` from `24..27`
 to `32..35`, with output registers `X2 = 28`, `X3 = 36`, and all
 outside-destination bytes preserved.
+The unsigned-offset X-form memory addressing scaling was also corrected:
+`LDR X`/`STR X` now use `a64_offset_addr_x` with `imm12 << 3` scaling
+(instead of the W-form `<< 2`), with new `a64_exec_ldr_x_reg` /
+`a64_exec_str_x_mem` lemmas and concrete `LDR/STR X` unsigned-offset
+step smokes.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
