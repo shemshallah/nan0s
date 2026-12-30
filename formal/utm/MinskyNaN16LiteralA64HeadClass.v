@@ -8,7 +8,8 @@
 From Coq Require Import List Arith Bool Lia NArith ZArith.
 Import ListNotations.
 
-From NaNLM Require Import MinskyNaN16LiteralA64Decode
+From NaNLM Require Import MinskyNaN16LiteralDecode
+  MinskyNaN16LiteralA64Decode
   MinskyNaN16LiteralA64Helpers MinskyNaN16LiteralA64Cls.
 
 Open Scope N_scope.
