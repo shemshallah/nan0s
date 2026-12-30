@@ -5148,9 +5148,11 @@ Proof.
                        exact (Ha (S j0) ltac:(lia) HeqS). }
                      rewrite (Houtside a Hnotlater).
                      unfold s4, s3, s2, s1.
-                     cbn [a64_mem a64_set_pc a64_set_reg a64_set_mem].
-                     rewrite (a64_set_mem_other s (N.of_nat (20 + off)%nat) b a).
-                     2: exact Hnotfirst.
+                     change (a64_mem
+                       (a64_set_mem s (N.of_nat (20 + off)%nat) b) a =
+                       a64_mem s a).
+                     rewrite (a64_set_mem_other s
+                       (N.of_nat (20 + off)%nat) b a Hnotfirst).
                      reflexivity. }
                      { exact Hokr. }
 Qed.
