@@ -4323,10 +4323,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       12 negatives cover active/nested #error and malformed #line
       (missing/signed/non-decimal/trailing junk/unterminated/overflow)
       rejected by both host C compilers; limits: filename ignored for
-      diagnostics, no directive comment parsing, no __DATE__/__TIME__
-      (initial __FILE__/#line filename support is covered by `ncc_file_gate`
-      below and macro-expanded #line arguments by `ncc_premacro_gate`
-      below); no new scratch words; gated by `ncc_preline_gate`.
+      diagnostics, no directive comment parsing at that slice (covered by
+      `ncc_prelinec_gate` below), no __DATE__/__TIME__ (initial
+      __FILE__/#line filename support is covered by `ncc_file_gate` below
+      and macro-expanded #line arguments by `ncc_premacro_gate` below); no
+      new scratch words; gated by `ncc_preline_gate`.
 - [x] C17/C++ predefined `__FILE__` and `#line` filename tracking:
       q2_directive #line stores optional string-literal filename via
       file_reset/file_putc into packed 64-word W_FILENM buffer with length in
@@ -4359,9 +4360,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       inactive macro #line, host clang++/g++ parity and native x86-64; 10
       negatives cover signed/missing/non-numeric/non-string line/filename
       expansions and unterminated filename (!C0063) rejected by both hosts;
-      limits: comments around #line arguments, adjacent string-literal
-      filename pieces and macro expansion producing directive lines remain
-      open/unchanged; no new scratch words; gated by `ncc_premacro_gate`.
+      limits: comments around #line arguments and extra filename string
+      tokens are covered by `ncc_prelinec_gate` below, while macro expansion
+      producing directive lines remains open/unchanged; no new scratch words;
+      gated by `ncc_premacro_gate`.
+- [x] C17/C++ comments around #line arguments and extra filename strings:
+      q2_skipwsc consumes spaces/tabs/CR, // line comments and /* */ block
+      comments up to newline/NUL (unterminated block comment -> !C0063) and
+      is used before number, between number and filename, and after
+      filename; after first filename string, trailing comments/whitespace and
+      extra adjacent string tokens are accepted/ignored keeping first string
+      (host clang/g++ #line behavior); escaped quote/backslash kept literal
+      inside strings, backslash-newline filename rejected; positive covers
+      block/line comments before/after number/filename, line-only comment
+      preserving filename, trailing comments and extra string pieces, host
+      clang++/g++ parity and native x86-64; 10 negatives cover unterminated
+      block comments, comment-split digits, missing number after comment,
+      signed/invalid number/non-string filename after comment, unterminated
+      and escaped-unterminated filenames (!C0063) rejected by both hosts;
+      limits: comments between # and directive keyword, comments in other
+      directives and adjacent filename concatenation remain open/unchanged;
+      no new scratch words; gated by `ncc_prelinec_gate`.
 - [x] Lexer L-prefix identifier disambiguation: lx_lex reloads r1 from L_CH
       after the L"..." / L'...' wide-literal lookahead so identifiers starting
       with L followed by a digit (L0, L1, L2x, ...) are scanned as identifiers

@@ -2319,6 +2319,77 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; q2_skipwsc: consume spaces/tabs and C comments up to newline/NUL
+q2_skipwsc:
+ST r15,r14,0
+ADD r14,r14,r13
+q2wsc_l:
+CALL @lx_peek
+CMP r1,r0
+JMP[EQ] @q2wsc_d
+MOVI r2,32
+CMP r1,r2
+JMP[EQ] @q2wsc_c
+MOVI r2,9
+CMP r1,r2
+JMP[EQ] @q2wsc_c
+MOVI r2,13
+CMP r1,r2
+JMP[EQ] @q2wsc_c
+MOVI r2,47
+CMP r1,r2
+JMP[NE] @q2wsc_d
+MOVI r10,1
+CALL @peekn
+MOVI r2,47
+CMP r1,r2
+JMP[EQ] @q2wsc_lcom
+MOVI r2,42
+CMP r1,r2
+JMP[EQ] @q2wsc_bcom
+JMP @q2wsc_d
+q2wsc_c:
+CALL @lx_get
+JMP @q2wsc_l
+q2wsc_lcom:
+CALL @lx_get
+CALL @lx_get
+q2wsc_lc_l:
+CALL @lx_peek
+CMP r1,r0
+JMP[EQ] @q2wsc_d
+MOVI r2,10
+CMP r1,r2
+JMP[EQ] @q2wsc_d
+CALL @lx_get
+JMP @q2wsc_lc_l
+q2wsc_bcom:
+CALL @lx_get
+CALL @lx_get
+q2wsc_bc_l:
+CALL @lx_peek
+CMP r1,r0
+JMP[EQ] @q2dl_bad
+MOVI r2,42
+CMP r1,r2
+JMP[NE] @q2wsc_bc_g
+MOVI r10,1
+CALL @peekn
+MOVI r2,47
+CMP r1,r2
+JMP[EQ] @q2wsc_bc_e
+q2wsc_bc_g:
+CALL @lx_get
+JMP @q2wsc_bc_l
+q2wsc_bc_e:
+CALL @lx_get
+CALL @lx_get
+JMP @q2wsc_l
+q2wsc_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; q2_eat: consume the rest of the line (including the newline)
 q2_eat:
 ST r15,r14,0
@@ -2928,7 +2999,7 @@ JMP[NE] @q2dir_eat
 ; C17 #line requires a decimal digit-sequence 1..2147483647, optionally
 ; followed by a string literal file name (the name is accepted and ignored;
 ; line diagnostics keep the !C code line protocol).
-CALL @q2_skipsp
+CALL @q2_skipwsc
 CALL @lx_peek
 MOVI r2,48
 CMP r1,r2
@@ -2968,7 +3039,7 @@ JMP[LE] @q2dl_bad
 LA r2,0x7FFFFFFF
 CMPS r1,r2
 JMP[GT] @q2dl_bad
-CALL @q2_skipsp
+CALL @q2_skipwsc
 CALL @lx_peek
 MOVI r2,10
 CMP r1,r2
@@ -3004,13 +3075,39 @@ q2dl_chstore:
 CALL @file_putc
 JMP @q2dl_str
 q2dl_str_done:
-CALL @q2_skipsp
+; trailing comments/whitespace and extra adjacent string-literal tokens are
+; accepted; the first filename string is the #line file name (host behavior)
+CALL @q2_skipwsc
 CALL @lx_peek
 MOVI r2,10
 CMP r1,r2
 JMP[EQ] @q2dl_commit
 CMP r1,r0
+JMP[EQ] @q2dl_commit
+MOVI r2,34
+CMP r1,r2
 JMP[NE] @q2dl_bad
+CALL @lx_get
+q2dl_extra_str:
+CALL @lx_get
+CMP r1,r0
+JMP[EQ] @q2dl_bad
+MOVI r2,10
+CMP r1,r2
+JMP[EQ] @q2dl_bad
+MOVI r2,34
+CMP r1,r2
+JMP[EQ] @q2dl_str_done
+MOVI r2,92
+CMP r1,r2
+JMP[NE] @q2dl_extra_str
+CALL @lx_get
+CMP r1,r0
+JMP[EQ] @q2dl_bad
+MOVI r2,10
+CMP r1,r2
+JMP[EQ] @q2dl_bad
+JMP @q2dl_extra_str
 q2dl_commit:
 LD r1,r0,#W_Q2VAL
 SUB r1,r1,r13

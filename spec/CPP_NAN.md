@@ -3043,8 +3043,9 @@ order for the rest of the P1 C++17 track.
   (`!C` diagnostics stay on the logical source line), `#line` arguments are
   not macro-expanded at that slice (covered by `ncc_premacro_gate` below),
   comments around `#line` arguments/trailing comments are not parsed in
-  directives, and `__FILE__`/`__DATE__`/`__TIME__` remain unsupported.  No
-  new kdata scratch words at that slice.
+  directives at that slice (covered by `ncc_prelinec_gate` below), and
+  `__FILE__`/`__DATE__`/`__TIME__` remain unsupported.  No new kdata scratch
+  words at that slice.
 
 - **Predefined `__FILE__` and `#line` filename tracking**
   (`tools/ncc_file_gate.sh`): `q2_directive`'s `#line` parser now stores the
@@ -3084,9 +3085,29 @@ order for the rest of the P1 C++17 track.
   parity and native x86-64; 10 negatives cover macro expansions producing
   signed/missing/non-numeric or non-string line/filename arguments and an
   unterminated filename (`!C0063`), rejected by both hosts.  Limits: comments
-  around `#line` arguments, adjacent string-literal filename pieces and macro
-  expansion producing directive lines remain open/unchanged.  No new scratch
-  words.
+  around `#line` arguments and extra filename string tokens are covered by
+  `ncc_prelinec_gate` below; macro expansion producing directive lines remains
+  open/unchanged.  No new scratch words.
+
+- **Comments around `#line` arguments and extra filename string tokens**
+  (`tools/ncc_prelinec_gate.sh`): `q2_skipwsc` consumes spaces, tabs, CR,
+  `//` line comments and `/* ... */` block comments up to newline/NUL and is
+  used before the line number, between number and filename, and after the
+  filename; unterminated block comments report `!C0063`.  After the first
+  filename string, trailing comments/whitespace and extra adjacent string
+  tokens are accepted and ignored while retaining the first filename string
+  (matching host clang/g++ `#line` behavior); escaped quote/backslash remain
+  literal inside strings and backslash-newline in a filename is rejected.
+  Positive covers block/line comments before/after number and filename,
+  line-only comment preserving the filename, trailing comments after quoted
+  and extra adjacent string pieces, host clang++/g++ parity and native
+  x86-64; 10 negatives cover unterminated block comments, comment-split
+  number digits, missing number after comment, signed/invalid number and
+  non-string filename after comments, unterminated filename after comment
+  and unterminated escaped filename (`!C0063`), all rejected by both hosts.
+  Limits: comments between `#` and the directive keyword, comments in other
+  directive families and adjacent filename string concatenation remain
+  open/unchanged.  No new scratch words.
 
 - **Lexer `L`-prefix identifier disambiguation** (`tools/ncc_lexident_gate.sh`):
   `lx_lex` probes wide string/character prefixes `L"..."`/`L'...'` with
