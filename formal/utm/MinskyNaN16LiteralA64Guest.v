@@ -382,7 +382,7 @@ Lemma a64_guest_str_x_idx_reg :
 Proof. intros. reflexivity. Qed.
 
 Definition A64GuestMemOk
-    (bound : nat) (mem : N -> N) (s : A64State) : Prop :=
+    (bound : nat) (mem : nat -> N) (s : A64State) : Prop :=
   forall a,
     (a < bound)%nat ->
     a64_mem s (a64_guest_cell_addr (N.of_nat a)) = mem a.
