@@ -3607,6 +3607,11 @@ invariant preserved.  `a64_run_fin_zl_program` proves the native shared
 `fin_zl` tail (`str w2; cmp w2,#0; cset w4,eq; lsl w4,w4,#1;
 orr w22,w4,w3; b loop`), updating the guest register and packing the
 new flags cell as `k = 2*Z + L` where `L` is the tested bit 0 of `w3`.
+`MinskyNaN16LiteralA64Handlers.v` also proves the three native shift
+handlers (`ubfx w14,w11,#0,#5; ldr w13,[x21,x10,lsl#2];
+lsl/lsr/asr w2,w13,w14; b fin_z`) in one parametric theorem
+`a64_run_h_shift_program`, which computes the low-32 shifted guest
+register value and preserves the dispatcher state invariant.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
