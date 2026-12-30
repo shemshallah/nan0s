@@ -288,8 +288,9 @@ Proof.
       * rewrite (a64_guest_str_w_idx_other_reg s rt r r'
           Hbase Hidx Hr Hr' Hrt Hne).
         rewrite (Hmem r' Hr').
-        rewrite a64_lset_word_nth_neq by exact Hne.
-        reflexivity.
+        rewrite a64_lset_word_nth_neq.
+        -- reflexivity.
+        -- intro H. apply Hne. symmetry. exact H.
 Qed.
 
 Print Assumptions a64_guest_reg_addr_shift.
