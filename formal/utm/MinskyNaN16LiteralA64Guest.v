@@ -439,10 +439,18 @@ Proof.
   rewrite N2Nat.inj_add, N2Nat.inj_mul.
   change (N.to_nat 8%N) with 8%nat.
   try rewrite Nat2N.id.
-  assert (Hb : (N.to_nat a64_guest_mem_base < 2 ^ 32)%nat).
-  { rewrite <- N_to_nat_two32.
-    apply N_lt_to_nat_lt.
-    exact a64_guest_mem_base_lt_two32. }
+  assert (Hb : (N.to_nat a64_guest_mem_base <
+                N.to_nat 0x50000000)%nat).
+  { apply N_lt_to_nat_lt. vm_compute. reflexivity. }
+  assert (Hlim : (N.to_nat 0x50000000 + 65536 < 2 ^ 64)%nat).
+  { assert (HcmpN : (N.add 0x50000000%N (N.of_nat 65536) <
+                       2 ^ 64)%N).
+    { vm_compute. reflexivity. }
+    pose proof (N_lt_to_nat_lt _ _ HcmpN) as H.
+    rewrite N2Nat.inj_add, a64_N_to_nat_two64 in H.
+    try rewrite Nat2N.id in H.
+    exact H. }
+  assert (H8a : (8 * a < 65536)%nat) by lia.
   lia.
 Qed.
 
