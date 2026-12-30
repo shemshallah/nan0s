@@ -249,7 +249,7 @@ Lemma a64_guest_regs_ok_ldr_w_idx_frame :
     A64GuestRegsOk s regs ->
     a64_reg s 9 = N.of_nat r ->
     (r < 16)%nat ->
-    rt <> 21 ->
+    (rt <> 21)%nat ->
     A64GuestRegsOk (a64_exec (a64_ldr_w_idx rt 21 9) s) regs.
 Proof.
   intros s regs rt r Hrep Hidx Hr Hrt.
