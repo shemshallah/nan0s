@@ -43,8 +43,8 @@ Lemma a64_guest_reg_addr_lt_two64 :
 Proof.
   intros r Hr.
   destruct r as [|[|[|[|[|[|[|[|[|[|[|[|[|[|[|[|r]]]]]]]]]]]]]]]];
-    try (vm_compute; reflexivity);
-    exfalso; lia.
+    try (exfalso; lia);
+    vm_compute; reflexivity.
 Qed.
 
 Lemma a64_guest_reg_addr_inj :
