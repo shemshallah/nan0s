@@ -605,7 +605,8 @@ Agent rule:
       localeconv, snprintf/sscanf, mem/str extras, abs/labs/llabs
       (`ncc_iso_c17_gate` parts A+B, oracle and native x86-64).
 - [ ] Full C11/C17 lexical and preprocessor corner cases remaining:
-      trigraph policy (`#error`/`#line`/`__LINE__` covered by
+      trigraph policy now covered by `ncc_trigraph_gate` below
+      (`#error`/`#line`/`__LINE__` covered by
       `ncc_preline_gate`, `__FILE__`/#line filename tracking by
       `ncc_file_gate`, `__DATE__`/`__TIME__` by `ncc_predefdt_gate` below,
       macro-expanded `#line` arguments by `ncc_premacro_gate`; UCN
@@ -1874,10 +1875,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       sizeof, strto* saturation + ERANGE, setjmp/longjmp, signal,
       localeconv, snprintf/sscanf and the mem/str extras on the oracle and
       native x86-64.  Still open: `errno` TLS model,
-      byte/char signedness audit and trigraph policy (identifier/narrow/wide
+      byte/char signedness audit and `inline`/`restrict` diagnostics
+      (trigraph policy covered by `ncc_trigraph_gate`; identifier/narrow/wide
       UCN covered by `ncc_ucn_gate`; UCN macro names and parameters by
       `ncc_ucnmac_gate`/`ncc_ucnparam_gate`; `u8`/`u`/`U` prefixed literals
-      by `ncc_prefstr_gate`), `inline`/`restrict` diagnostics.
+      by `ncc_prefstr_gate`).
 - [x] Predefined identifier `__func__` (C11/C++17): function/method/ctor/dtor
       display names are tracked in nested frames, `__func__` lowers to a
       static `const char[N]` in `C_RODATA` (decays to `const char*`, `sizeof`
@@ -4512,7 +4514,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       C++17 parity and native x86-64; 12 negatives cover malformed
       hex/counts, surrogates, >0x10FFFF, basic/plus identifier UCNs, non-UCN
       backslash identifiers and char escapes rejected by both hosts; limits:
-      no full Unicode XID class validation or trigraphs (UCN in preprocessor
+      no full Unicode XID class validation (trigraph policy covered by
+      `ncc_trigraph_gate`; UCN in preprocessor
       macro names covered by `ncc_ucnmac_gate` below; u8/u/U literal prefixes
       covered by `ncc_prefstr_gate` above); new scratch
       W_UCN_LEN/W_UCN_BYTES/W_STR_CNT at 0xF0971..0xF0973; gate checks
@@ -5008,6 +5011,17 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       operands accept only simple nonconstant identifiers, and preprocessor
       #if uses the separate ppexpr evaluator; gated by `ncc_cpp_cexpr_gate`
       (native x86-64 positive + 12 negatives + host clang++/g++ parity).
+- [x] Trigraph translation policy: nan0s does not translate the nine
+      trigraph sequences (`??=`, `??/`, `??'`, `??(`, `??)`, `??!`, `??<`,
+      `??>`, `??-`) before lexing or preprocessing, matching default clang/gcc
+      C17 and C++17 behavior; `?` stays an ordinary punctuator and `??/`
+      never splices lines or alters comments; positive covers ordinary/u8/raw
+      literals, macro replacement text, line/block comments, sizeof and
+      arithmetic with host clang++/g++ C++17 parity and native x86-64; 10
+      negatives use trigraph spellings where translation would create valid
+      punctuation/operators, rejected by both hosts and nan0s
+      (`!C0018`/`!C0007`/`!C001E`); limits: no optional translation mode; no
+      new scratch words or code paths; gated by `ncc_trigraph_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

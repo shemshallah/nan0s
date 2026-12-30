@@ -23,6 +23,22 @@ order for the rest of the P1 C++17 track.
 
   and requires the exact serial `ABC`.
 
+- **Trigraph translation policy** (`tools/ncc_trigraph_gate.sh`): nan0s does
+  not translate the nine C trigraph sequences (`??=`, `??/`, `??'`, `??(`,
+  `??)`, `??!`, `??<`, `??>`, `??-`) before lexing or preprocessing, matching
+  default clang/gcc C17 and C++17 behavior (C++17 removed trigraphs and C17
+  hosts require an explicit translation option).  `?` remains an ordinary
+  punctuator, so trigraph-shaped bytes are preserved verbatim inside
+  ordinary/u8/raw string literals, macro replacement text and comments, and
+  `??/` never splices lines or alters comment termination.  Positive covers
+  string/u8/raw literals, object-like macro expansion, line and block
+  comments, sizeof and arithmetic with host clang++/g++ C++17 parity and
+  native x86-64; 10 negatives use trigraph spellings where translation would
+  form valid punctuation/operators (`??(`, `??)`, `??!`, `??=`, `??/`, `??'`,
+  `??<`, `??>`, `??-`), rejected without translation by both hosts and by
+  nan0s (`!C0018`/`!C0007`/`!C001E`).  Limits: no optional trigraph
+  translation mode is provided; no new scratch words or code paths.
+
 ## What else works
 
 - **References** (`tools/ncc_cpp_ref_gate.sh`, oracle + native x86-64):
@@ -3274,9 +3290,10 @@ order for the rest of the P1 C++17 track.
   `0x10FFFF`, basic `\u0061`/`\u002B` identifiers, non-UCN backslash
   identifiers and char escapes rejected by both host C++ compilers.  Limits:
   identifier UCN validation checks basic/range/surrogate rules rather than
-  full Unicode XID_Start/XID_Continue categories; trigraphs remain open,
-  while UCN inside preprocessor macro names is covered by `ncc_ucnmac_gate`
-  below and `u8`/`u`/`U` literal prefixes by `ncc_prefstr_gate` above.
+  full Unicode XID_Start/XID_Continue categories; the trigraph translation
+  policy is covered by `ncc_trigraph_gate` below, while UCN inside
+  preprocessor macro names is covered by `ncc_ucnmac_gate` below and
+  `u8`/`u`/`U` literal prefixes by `ncc_prefstr_gate` above.
   New kdata scratch `W_UCN_LEN`/`W_UCN_BYTES`/`W_STR_CNT` occupy
   `0xF0971`..`0xF0973`.
 
