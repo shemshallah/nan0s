@@ -5099,6 +5099,21 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       W_FP_RETCONST 0xF09E5, W_FPT_RETCONST 0xF09E6, W_FT_RETCONST 0xF09E7,
       W_FPM_DEFCONST 0xF09E8, W_FR_RETCONST 0xF09E9; gated by
       `ncc_retconst_gate`.
+- [x] Local function-pointer/pointer-to-array declarators with
+      pointer-suffixed base types: p_decl per-declarator path resets
+      W_TCONST from W_DECL_CONST and applies p_ptr_suffix to W_TY_RET before
+      p_at_funcptr_decl/p_funcptr_decl, enabling local definitions such as
+      int *(*p)(int), const int *(*p)(int), int *const (*p)(), int (*pa)[2]
+      and int *(*pb)[2], local function-pointer typedefs with pointer returns
+      and const-base comma pointer declarators; positive covers these forms
+      with host clang++/g++ parity and native x86-64; 10 negatives cover
+      pointer-return const add/drop, top-level const pointer return mismatch,
+      parameter mismatch, local PTA element/dimension mismatches, const-base
+      comma mutation and local typedef function pointer mismatch
+      (!C0048/!C000B) rejected by both hosts; limits: comma-separated lists of
+      parenthesized function-pointer/PTA declarators keep the existing
+      single-declarator early return; no new scratch words; gated by
+      `ncc_local_fpret_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

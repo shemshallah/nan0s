@@ -48996,10 +48996,21 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 pd_not_type_only:
+JMP @pd_one
+pd_one:
+; per-declarator base const and leading pointer suffix: supports local
+; function/pointer-to-array declarators returning pointers and qualifiers
+; such as int *(*fp)(int) and int *const (*fp)()
+LD r2,r0,#W_DECL_CONST
+ST r2,r0,#W_TCONST
+LD r1,r0,#W_TY_RET
+CALL @p_ptr_suffix
+ST r1,r0,#W_TY_ID
 CALL @p_at_funcptr_decl
 CMP r1,r0
-JMP[EQ] @pd_one
-LD r1,r0,#W_TY_RET
+JMP[EQ] @pd_one_plain
+; function-pointer, member-function-pointer or pointer-to-array declarator
+LD r1,r0,#W_TY_ID
 MOVI r2,0
 LD r3,r0,#W_SCLASS
 MOVI r4,3
@@ -49015,25 +49026,7 @@ CALL @p_expect_p
 SUB r14,r14,r13
 LD r15,r14,0
 RET
-pd_one:
-; "(*name)[" is a pointer-to-array declarator, not a function pointer
-MOVI r1,#P_LPAREN
-CALL @p_at_p
-CMP r1,r0
-JMP[EQ] @pd_one_plain
-CALL @p_peek
-LD r1,r0,#W_TKB
-MOVI r2,#K_PUNCT
-CMP r1,r2
-JMP[NE] @pd_one_plain
-LD r1,r0,#W_TKB+1
-MOVI r2,#P_STAR
-CMP r1,r2
-JMP[EQ] @pd_paren_ptr
 pd_one_plain:
-LD r1,r0,#W_TY_RET
-CALL @p_ptr_suffix
-ST r1,r0,#W_TY_ID
 CALL @px_decl_mark
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT

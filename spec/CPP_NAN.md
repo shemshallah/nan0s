@@ -4095,6 +4095,27 @@ order for the rest of the P1 C++17 track.
   `W_FUN_RETCONST`/`W_FP_RETCONST`/`W_FPT_RETCONST`/`W_FT_RETCONST`/
   `W_FPM_DEFCONST`/`W_FR_RETCONST` occupy `0xF09E4`..`0xF09E9`.
 
+- **Local function-pointer/pointer-to-array declarators with pointer-suffixed
+  base types** (`tools/ncc_local_fpret_gate.sh`): `p_decl`'s per-declarator
+  path now resets `W_TCONST` from `W_DECL_CONST` and applies `p_ptr_suffix`
+  to `W_TY_RET` before `p_at_funcptr_decl`/`p_funcptr_decl`, instead of only
+  recognizing parenthesized declarators at the unprefixed base.  Local
+  declarations such as `int *(*p)(int)`, `const int *(*p)(int)`,
+  `int *const (*p)()`, `int (*pa)[2]` and `int *(*pb)[2]` now build the full
+  return/element pointer type and pass it to `p_funcptr_decl`; local
+  function-pointer typedefs with pointer returns and comma-separated ordinary
+  pointer declarators (including const base elements) use the same path.
+  Positive covers non-const/const pointer returns, top-level const pointer
+  returns, pointer-to-array and pointer-to-array-of-pointer locals, local
+  typedef function pointers and const-base comma declarators with host
+  clang++/g++ C++17 parity and native x86-64; 10 negatives cover pointer-
+  return const add/drop, top-level const pointer return mismatch, parameter
+  mismatch, local PTA element/dimension mismatches, const-base comma pointer
+  mutation and local typedef function pointer mismatch (`!C0048`/`!C000B`),
+  rejected by both hosts.  Limits: comma-separated lists of parenthesized
+  function-pointer/PTA declarators still follow the existing single-
+  declarator early return; no new scratch words.
+
 ## What else works
 
 - **Data classes and access labels** (`tools/ncc_cpp_class_gate.sh`):
