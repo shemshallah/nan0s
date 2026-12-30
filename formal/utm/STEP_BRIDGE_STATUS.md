@@ -3492,6 +3492,10 @@ zero, advance `X2` to `20 + off + k`, write `b` into every address
 preserve the code-prefix invariant.  This adds
 `a64_fetch32_code_ok`/`a64_code_ok_set_fill_byte` for code-fetch
 preservation across stores outside the program prefix.
+A concrete fill capstone (`a64_fill_demo_run`) runs the loop for
+`k = 8`, `b = 0x2A`, `off = 0`, proving PC=16, counter zero, pointer
+`X2 = 28`, bytes `20..27` all `0x2A`, and preservation outside that
+range from any trailing memory list.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

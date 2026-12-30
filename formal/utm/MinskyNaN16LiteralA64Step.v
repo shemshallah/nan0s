@@ -5157,6 +5157,88 @@ Proof.
                      { exact Hokr. }
 Qed.
 
+(** ** Concrete byte-fill capstone *)
+
+Definition a64_fill_demo_byte : N := 0x2A%N.
+
+Definition a64_fill_demo_state (rest : list N) : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_set_reg
+        (a64_state_of_mem (a64_fill_base rest))
+        5 (N.of_nat 8))
+      2 20%N)
+    6 a64_fill_demo_byte.
+
+Lemma a64_fill_demo_run :
+  forall rest,
+    let s := a64_fill_demo_state rest in
+    a64_halted (a64_run (4 * 8 + 2)%nat s) = true /\
+    a64_pc (a64_run (4 * 8 + 2)%nat s) = 16%N /\
+    a64_reg (a64_run (4 * 8 + 2)%nat s) 5 = 0%N /\
+    a64_reg (a64_run (4 * 8 + 2)%nat s) 2 = N.of_nat 28%nat /\
+    a64_reg (a64_run (4 * 8 + 2)%nat s) 6 = 0x2A%N /\
+    (forall j, (j < 8)%nat ->
+      a64_mem (a64_run (4 * 8 + 2)%nat s) (N.of_nat (20 + j)) =
+        0x2A%N) /\
+    (forall a,
+      (forall j, (j < 8)%nat -> a <> N.of_nat (20 + j)) ->
+      a64_mem (a64_run (4 * 8 + 2)%nat s) a =
+        a64_mem (a64_fill_demo_state rest) a).
+Proof.
+  intro rest.
+  cbv zeta.
+  set (s := a64_fill_demo_state rest).
+  assert (Hk32 : (8 < 2 ^ 32)%nat).
+  { pose proof a64_two32_gt_256 as H256. lia. }
+  assert (Hb : (a64_fill_demo_byte < 256)%N) by (vm_compute; reflexivity).
+  assert (Hbound : (20 + 0 + 8 < 2 ^ 64)%nat).
+  { eapply Nat.lt_le_trans with (m := (2 ^ 6)%nat).
+    - change (28 < 64)%nat. lia.
+    - apply Nat.pow_le_mono_r; lia. }
+  assert (Hok : a64_code_ok (a64_mem s) (a64_fill_base rest)).
+  { unfold s, a64_fill_demo_state, a64_code_ok.
+    intros i Hi. reflexivity. }
+  assert (Hpc : a64_pc s = 0%N) by reflexivity.
+  assert (Hhalt : a64_halted s = false) by reflexivity.
+  assert (Hreg5 : a64_reg s 5 = N.of_nat 8).
+  { unfold s, a64_fill_demo_state.
+    rewrite (a64_set_reg_other _ 6 _ 5) by discriminate.
+    rewrite (a64_set_reg_other _ 2 _ 5) by discriminate.
+    apply a64_set_reg_same. }
+  assert (Hreg2 : a64_reg s 2 = 20%N).
+  { unfold s, a64_fill_demo_state.
+    rewrite (a64_set_reg_other _ 6 _ 2) by discriminate.
+    apply a64_set_reg_same. }
+  assert (Hreg6 : a64_reg s 6 = a64_fill_demo_byte).
+  { unfold s, a64_fill_demo_state. apply a64_set_reg_same. }
+  destruct (a64_run_fill_program 8 0 a64_fill_demo_byte s rest
+    Hk32 Hb Hbound Hok Hpc Hhalt Hreg5 Hreg2 Hreg6)
+    as [Hh [Hpcr [Hr5 [Hr2 [Hr6 [Hrange [Houtside Hokf]]]]]]].
+  split.
+  { exact Hh. }
+  split.
+  { exact Hpcr. }
+  split.
+  { exact Hr5. }
+  split.
+  { rewrite Hr2. replace (20 + 0 + 8)%nat with 28%nat by lia.
+    reflexivity. }
+  split.
+  { rewrite Hr6. reflexivity. }
+  split.
+  { intros j Hj.
+    specialize (Hrange j Hj).
+    replace (20 + 0 + j)%nat with (20 + j)%nat in Hrange by lia.
+    exact Hrange. }
+  { intros a Ha.
+    apply Houtside.
+    intros j Hj Heq.
+    apply (Ha j Hj).
+    replace (20 + 0 + j)%nat with (20 + j)%nat in Heq by lia.
+    exact Heq. }
+Qed.
+
 Definition a64_bcond_taken_state : A64State :=
   a64_set_flags
     (a64_state_with_reg_pc
@@ -7314,3 +7396,4 @@ Print Assumptions a64_step_fill_sub.
 Print Assumptions a64_step_fill_branch.
 Print Assumptions a64_step_fill_wfi.
 Print Assumptions a64_run_fill_program.
+Print Assumptions a64_fill_demo_run.
