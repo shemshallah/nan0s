@@ -3550,6 +3550,12 @@ symbolic ten-step run `a64_run_cls_program`: it extracts bits 3 and 15,
 reconstructs the expected 16-bit header, compares it with the input,
 and branches either to the two-bit class result or to `0xFFFFFFFF`,
 preserving memory, output, halted status, and returning through x30.
+`MinskyNaN16LiteralA64HeadClass.v` closes the algebraic loop between
+the two helpers: `a64_head_class_roundtrip` proves every class below
+four maps through `a64_mkhead_head` to a valid header and back through
+`a64_cls_success`, while `a64_class_head_roundtrip` proves each of the
+four valid headers classifies to its class and reconstructs the same
+header; two invalid-header checks (`0x7FF0`, `0x7FFF`) yield `false`.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

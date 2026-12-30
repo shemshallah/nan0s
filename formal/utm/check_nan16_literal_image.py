@@ -146,6 +146,7 @@ COQ_A64_DECODE = ROOT / "formal/utm/MinskyNaN16LiteralA64Decode.v"
 COQ_A64_STEP = ROOT / "formal/utm/MinskyNaN16LiteralA64Step.v"
 COQ_A64_HELPERS = ROOT / "formal/utm/MinskyNaN16LiteralA64Helpers.v"
 COQ_A64_CLS = ROOT / "formal/utm/MinskyNaN16LiteralA64Cls.v"
+COQ_A64_HEAD_CLASS = ROOT / "formal/utm/MinskyNaN16LiteralA64HeadClass.v"
 COQ_X86_SOURCE_CLOCK_IFF = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceClockIff.v"
 COQ_X86_COUNTER_NECESSITY = ROOT / "formal/utm/MinskyNaN16LiteralX86CounterNecessity.v"
 COQ_X86_SOURCE_BOUNDED = ROOT / "formal/utm/MinskyNaN16LiteralX86SourceBounded2Pow20.v"
@@ -4677,6 +4678,22 @@ def main() -> int:
                 "Definition a64_cls_expected",
                 "Lemma a64_run_cls_program",
                 "Lemma a64_decode_cls_bne",
+            )
+        ),
+    )
+    try:
+        a64_head_class_text = COQ_A64_HEAD_CLASS.read_text()
+    except OSError as exc:
+        checker.check("Coq A64 head/class helper file present", False, str(exc))
+        a64_head_class_text = ""
+    checker.check(
+        "Coq A64 head/class helper declarations",
+        all(
+            marker in a64_head_class_text
+            for marker in (
+                "Lemma N_lt4_cases",
+                "Lemma a64_head_class_roundtrip",
+                "Lemma a64_class_head_roundtrip",
             )
         ),
     )
