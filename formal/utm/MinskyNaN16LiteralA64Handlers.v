@@ -187,8 +187,9 @@ Proof.
       Hpc1 Hmem1 Hhalt1 eq_refl) as Hraw.
     rewrite Hraw. unfold s2, a64_exec.
     rewrite Hpc1.
-    cbn [Nat.mul N.of_nat].
-    rewrite a64_rel_target_h_jmp.
+    assert (Hpc1four : N.of_nat (4 * 1)%nat = 4%N) by reflexivity.
+    rewrite Hpc1four, a64_rel_target_h_jmp.
+    unfold s2.
     reflexivity. }
   assert (Hrun2 : a64_run 2%nat s = s2).
   { change (a64_step (a64_step s) = s2).
