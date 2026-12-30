@@ -4779,6 +4779,10 @@ def main() -> int:
                 "Lemma a64_run_h_ret_program",
                 "Definition a64_h_jmpr_program",
                 "Lemma a64_run_h_jmpr_program",
+                "Definition a64_h_call_program",
+                "Lemma a64_run_h_call_program",
+                "Definition a64_h_nop_program",
+                "Lemma a64_run_h_nop_program",
             )
         ),
     )

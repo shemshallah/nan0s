@@ -3653,7 +3653,12 @@ or the selected guest register), mask it through `w25`, update the guest
 PC field, and reach the branch target while preserving the dispatcher
 state invariant.  The fixed slot-15 store helper
 `a64_guest_state_ok_str_w_guest15` underpins calls and call-through-
-registers as well.
+registers as well.  `a64_run_h_call_program` proves the native call
+handler (`str w20,[x21,#60]; mov w20,w11; b loop`): it saves the current
+guest PC into register slot 15, switches the guest PC to the target
+immediate, preserves dispatch state, and holds up under the code fetch
+after the store.  `a64_run_h_nop_program` proves the one-instruction
+`h_nop` branch handler.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
