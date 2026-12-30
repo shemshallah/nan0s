@@ -5245,7 +5245,8 @@ Proof.
   { exact Hstate3. }
   split.
   { unfold s3. exact Hhalt2. }
-  { unfold s3. rewrite Hout2, Hout1. reflexivity. }
+  { unfold s3. change (a64_out s2 = a64_out s).
+    rewrite Hout2, Hout1. reflexivity. }
 Qed.
 
 Print Assumptions a64_decode_h_jmp_mov.
