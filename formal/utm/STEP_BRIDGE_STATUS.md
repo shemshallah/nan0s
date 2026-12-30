@@ -3620,6 +3620,12 @@ the native unsigned `h_cmp` handler (`ldr w13; ldr w14; cmp w13,w14;
 cset w3,eq; lsl w3,#1; cset w4,lo; orr w22,w3,w4; b loop`),
 packing the comparison flags as `k = 2*Z + (a < b)` in the guest
 flag cell and preserving the dispatcher state invariant.
+`a64_run_h_ld_program` proves the native guest-memory load handler
+(`ldr w13; add w13,w13,w11; and w13,w13,w23; ldr x1; ubfx x1,x1,#16,#32;
+str w1,[x21,x9,lsl#2]; b loop`): it computes the masked guest cell
+index, projects the cell through `A64GuestMemOk`, extracts bits 16–47,
+stores the result into the destination guest register, and preserves
+the dispatcher invariant.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

@@ -4758,6 +4758,8 @@ def main() -> int:
                 "Lemma a64_run_h_addsub_program",
                 "Definition a64_h_cmp_program",
                 "Lemma a64_run_h_cmp_program",
+                "Definition a64_h_ld_program",
+                "Lemma a64_run_h_ld_program",
             )
         ),
     )
