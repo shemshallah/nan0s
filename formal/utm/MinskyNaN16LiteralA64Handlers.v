@@ -230,16 +230,17 @@ Qed.
 
 Lemma a64_guest_reg_addr_neq_small :
   forall r k,
-    (k <= 7)%nat ->
+    (k < 256)%nat ->
     a64_guest_reg_addr r <> N.of_nat k.
 Proof.
   intros r k Hk H.
   apply (f_equal N.to_nat) in H.
   rewrite a64_guest_reg_addr_to_nat, Nat2N.id in H.
-  assert (Hc : (7%N < a64_guest_reg_base)%N) by (vm_compute; reflexivity).
-  assert (Hgt : (7 < N.to_nat a64_guest_reg_base)%nat).
+  assert (Hc : (255%N < a64_guest_reg_base)%N)
+    by (vm_compute; reflexivity).
+  assert (Hgt : (255 < N.to_nat a64_guest_reg_base)%nat).
   { pose proof (N_lt_to_nat_lt _ _ Hc) as Hlt.
-    change (N.to_nat 7%N < N.to_nat a64_guest_reg_base)%nat in Hlt.
+    change (N.to_nat 255%N < N.to_nat a64_guest_reg_base)%nat in Hlt.
     exact Hlt. }
   lia.
 Qed.
@@ -275,6 +276,49 @@ Proof.
   rewrite (a64_guest_str_w_idx_other s rt r 5%N Hb Hid Hr Hrt Hne5).
   rewrite (a64_guest_str_w_idx_other s rt r 6%N Hb Hid Hr Hrt Hne6).
   rewrite (a64_guest_str_w_idx_other s rt r 7%N Hb Hid Hr Hrt Hne7).
+  reflexivity.
+Qed.
+
+Lemma a64_guest_str_w_idx_fetch32_of_nat :
+  forall s rt r k,
+    (k < 252)%nat ->
+    a64_reg s 21 = a64_guest_reg_base ->
+    a64_reg s 9 = N.of_nat r ->
+    (r < 16)%nat ->
+    (rt < 31)%nat ->
+    a64_fetch32 (a64_mem (a64_exec (a64_str_w_idx rt 21 9) s))
+      (N.of_nat k) =
+    a64_fetch32 (a64_mem s) (N.of_nat k).
+Proof.
+  intros s rt r k Hk Hb Hid Hr Hrt.
+  assert (Hadd1 : N.add (N.of_nat k) 1%N = N.of_nat (k + 1)%nat) by
+    (apply a64_N_of_nat_add1).
+  assert (Hadd2 : N.add (N.of_nat k) 2%N = N.of_nat (k + 2)%nat) by
+    (apply a64_N_of_nat_add2).
+  assert (Hadd3 : N.add (N.of_nat k) 3%N = N.of_nat (k + 3)%nat) by
+    (apply a64_N_of_nat_add3).
+  unfold a64_fetch32, a64_byte.
+  rewrite Hadd1, Hadd2, Hadd3.
+  assert (Hne0 : N.of_nat k <> a64_guest_reg_addr r).
+  { intro Hq. exact (a64_guest_reg_addr_neq_small r k ltac:(lia)
+      (eq_sym Hq)). }
+  assert (Hne1 : N.of_nat (k + 1)%nat <> a64_guest_reg_addr r).
+  { intro Hq. exact (a64_guest_reg_addr_neq_small r (k + 1)%nat
+      ltac:(lia) (eq_sym Hq)). }
+  assert (Hne2 : N.of_nat (k + 2)%nat <> a64_guest_reg_addr r).
+  { intro Hq. exact (a64_guest_reg_addr_neq_small r (k + 2)%nat
+      ltac:(lia) (eq_sym Hq)). }
+  assert (Hne3 : N.of_nat (k + 3)%nat <> a64_guest_reg_addr r).
+  { intro Hq. exact (a64_guest_reg_addr_neq_small r (k + 3)%nat
+      ltac:(lia) (eq_sym Hq)). }
+  rewrite (a64_guest_str_w_idx_other s rt r (N.of_nat k)
+    Hb Hid Hr Hrt Hne0).
+  rewrite (a64_guest_str_w_idx_other s rt r (N.of_nat (k + 1)%nat)
+    Hb Hid Hr Hrt Hne1).
+  rewrite (a64_guest_str_w_idx_other s rt r (N.of_nat (k + 2)%nat)
+    Hb Hid Hr Hrt Hne2).
+  rewrite (a64_guest_str_w_idx_other s rt r (N.of_nat (k + 3)%nat)
+    Hb Hid Hr Hrt Hne3).
   reflexivity.
 Qed.
 
@@ -394,6 +438,7 @@ Print Assumptions a64_guest_state_ok_set_guest_pc.
 Print Assumptions a64_run_h_jmp_program.
 Print Assumptions a64_guest_state_ok_base21.
 Print Assumptions a64_guest_reg_addr_neq_small.
+Print Assumptions a64_guest_str_w_idx_fetch32_of_nat.
 Print Assumptions a64_guest_str_w_idx_fetch32_4.
 Print Assumptions a64_decode_h_movi_str.
 Print Assumptions a64_run_h_movi_program.
