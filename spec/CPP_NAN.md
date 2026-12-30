@@ -3573,7 +3573,8 @@ order for the rest of the P1 C++17 track.
   mutation (`!C000B`), signature/initializer/non-static/missing-member/const
   mismatch (`!C0048`), missing parameter list (`!C000A`) and missing closing
   parenthesis (`!C0017`), all rejected by both hosts.  Limits: static
-  function-pointer return-type cv matching remains open; arrays of static
+  function-pointer return-type cv matching is covered by
+  `ncc_cpp_staticfpret_gate` below; arrays of static
   function-pointer members are covered by `ncc_cpp_staticarr_gate` below,
   member-function-pointer parenthesized static definitions by
   `ncc_cpp_staticmfp_gate` below, and direct unparenthesized
@@ -3599,12 +3600,37 @@ order for the rest of the P1 C++17 track.
   private access (`!C0058`), const pointer/pointee and inline const mutation
   (`!C000B`), inner/trailing dimension, function-signature, non-static and
   const mismatch mistakes (`!C0048`), and missing trailing suffix (`!C000A`),
-  rejected by both hosts.  Limits: return-type cv matching and
-  multidimensional static arrays beyond eight inner dimensions remain open;
+  rejected by both hosts.  Limits: return-type cv matching is covered by
+  `ncc_cpp_staticfpret_gate` below and multidimensional static arrays
+  beyond eight inner dimensions remain open;
   static member-function-pointer array definitions are covered by
   `ncc_cpp_staticmfp_gate` below, and direct unparenthesized calls through
   static/instance function-pointer members by `ncc_cpp_fpcall_gate` below.
   No new scratch words.
+
+- **Static function-pointer return-type cv and pointer-to-array base matching**
+  (`tools/ncc_cpp_staticfpret_gate.sh`): `pde_out_static_ptr` built
+  out-of-line static function-pointer return types and pointer-to-array
+  element types from the unsuffixed `W_DECLBASE`, dropping the leading
+  pointer star(s) and cv already applied by `p_ptr_suffix`, so matching
+  definitions such as `const int *(*S::fp)(int)` were rejected with
+  `!C0048`.  The handler now saves the post-`p_ptr_suffix` base in new
+  scratch `W_FPM_DEFRET` (`0xF09E3`) before parameter-list helpers can reuse
+  `W_TY_TMP`, refreshes `W_DECL_CONST` from the post-suffix `W_TCONST` to
+  mirror `pssfp`'s `W_FPM_BCONST` for pointer-to-array outer stars, and
+  builds both function/function-pointer and pointer-to-array types from
+  those saved values.  Positive covers function pointers returning
+  pointer-to-const/int, nested pointer cv, const pointer fields, noexcept,
+  arrays of function pointers, const element pointer arrays, member-function
+  pointers, nested classes and pointer-to-array outer pointer bases with
+  host clang++/g++ C++17 parity and native x86-64; 10 negatives cover
+  dropped/added return const, nested pointer cv mismatch, return pointer
+  depth mismatch, member-function-pointer and array return cv mismatch,
+  pointer-object const mismatch in both directions and pointer-to-array
+  outer base mismatch (`!C0048`), all rejected by both hosts.  Limits:
+  top-level scalar return cv (`const int (*)()` versus `int (*)()`) remains
+  unencoded in the shared type representation; new scratch `W_FPM_DEFRET`
+  occupies `0xF09E3`.
 
 - **Direct calls through member function pointers and callable class members**
   (`tools/ncc_cpp_fpcall_gate.sh`): `pp_qualified`'s `Class::name(...)`

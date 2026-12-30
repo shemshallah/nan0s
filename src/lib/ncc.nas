@@ -1921,6 +1921,7 @@
 .equ W_FPM_OBJCONST 0xF0986 ; struct field top-level pointer object const flag
 .equ W_FPM_STATIC  0xF0987  ; struct field parenthesized declarator is static
 .equ W_FPM_OUTCONST 0xF0988 ; out-of-line static pointer definition object const
+.equ W_FPM_DEFRET 0xF09E3   ; out-of-line static pointer definition return base
 .equ W_FILENM     0xF0989  ; current #line filename buffer (64 packed words)
 .equ W_FILELEN    0xF09C9  ; current #line filename byte length
 .equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
@@ -52361,6 +52362,15 @@ pde_out_static_ptr:
 ; pointer-to-array or function/member-function pointer declarator:
 ;   T (* qual Class[::Nested]::name )[N] [= init];
 ;   T (RetClass::* qual Class::name )(params) [= init];
+; Save the leading pointer-suffixed base (from p_ptr_suffix) before any
+; parameter-list helper reuses W_TY_TMP; this is the PTA element or function
+; return base type (including return pointer layers and cv).
+LD r2,r0,#W_TY_TMP
+ST r2,r0,#W_FPM_DEFRET
+; base const after p_ptr_suffix matches pssfp's W_FPM_BCONST (an outer star
+; consumes/clears the base const into the element pointer type)
+LD r2,r0,#W_TCONST
+ST r2,r0,#W_DECL_CONST
 CALL @p_adv
 CALL @p_memptr_pending
 CMP r1,r0
@@ -52562,7 +52572,7 @@ JMP[EQ] @pde_osp_q_done
 CALL @p_noexcept_spec
 ST r1,r0,#W_FPM_NOEXC
 pde_osp_q_done:
-LD r1,r0,#W_DECLBASE
+LD r1,r0,#W_FPM_DEFRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
 ST r1,r0,#W_TY_TMP
@@ -52614,7 +52624,7 @@ LD r2,r0,#W_TY_TMP
 CALL @ty_mfunc
 JMP @pde_osp_built
 pde_osp_arr:
-LD r1,r0,#W_DECLBASE
+LD r1,r0,#W_FPM_DEFRET
 CALL @p_array_suffix
 LD r2,r0,#W_DECL_CONST
 CMP r2,r0

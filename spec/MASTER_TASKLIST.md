@@ -4747,7 +4747,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const pointer mutation (!C000B), signature/initializer/non-static/
       missing-member/const mismatch (!C0048), missing parameter list (!C000A)
       and missing closing paren (!C0017) rejected by both hosts; limits:
-      static function-pointer return-type cv matching remains open, while
+      static function-pointer return-type cv matching is covered by
+      `ncc_cpp_staticfpret_gate` below, while
       arrays of static function-pointer members are covered by
       `ncc_cpp_staticarr_gate` below, member-function-pointer parenthesized
       static definitions by `ncc_cpp_staticmfp_gate` below and direct
@@ -4771,8 +4772,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (!C0058), const pointer/pointee/inline mutation (!C000B), inner/trailing
       dimension, function signature, non-static and const mismatch (!C0048),
       and missing trailing suffix (!C000A) rejected by both hosts; limits:
-      return-type cv matching and multidim static arrays beyond eight inner
-      dimensions remain open, while static member-function-pointer array
+      return-type cv matching is covered by `ncc_cpp_staticfpret_gate`
+      below and multidim static arrays beyond eight inner dimensions remain
+      open, while static member-function-pointer array
       definitions are covered by `ncc_cpp_staticmfp_gate` below and direct
       unparenthesized calls through static/instance function-pointer members
       by `ncc_cpp_fpcall_gate` below; no new scratch words; gated by
@@ -5022,6 +5024,25 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       punctuation/operators, rejected by both hosts and nan0s
       (`!C0018`/`!C0007`/`!C001E`); limits: no optional translation mode; no
       new scratch words or code paths; gated by `ncc_trigraph_gate`.
+- [x] Static function-pointer return-type cv and pointer-to-array base
+      matching: pde_out_static_ptr now saves the post-p_ptr_suffix base in new
+      scratch W_FPM_DEFRET (0xF09E3) before parameter-list helpers can reuse
+      W_TY_TMP, refreshes W_DECL_CONST from post-suffix W_TCONST to mirror
+      pssfp's W_FPM_BCONST for pointer-to-array outer stars, and builds
+      function-pointer return types and pointer-to-array element types from
+      those saved values instead of the unsuffixed W_DECLBASE (fixes matching
+      `const int *(*S::fp)(int)` definitions previously rejected with
+      !C0048); positive covers pointer-to-const/int returns, nested pointer
+      cv, const pointer fields, noexcept, arrays of function pointers, const
+      element pointer arrays, member-function pointers, nested classes and
+      pointer-to-array outer pointer bases with host clang++/g++ parity and
+      native x86-64; 10 negatives cover dropped/added return const, nested
+      pointer cv mismatch, return pointer depth mismatch, member-function-
+      pointer and array return cv mismatch, pointer-object const mismatch in
+      both directions and pointer-to-array outer base mismatch (!C0048)
+      rejected by both hosts; limits: top-level scalar return cv remains
+      unencoded in the shared type representation; new scratch W_FPM_DEFRET
+      at 0xF09E3; gated by `ncc_cpp_staticfpret_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
