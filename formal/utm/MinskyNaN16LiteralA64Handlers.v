@@ -3654,7 +3654,7 @@ Proof.
     N.of_nat (if a64_zf s3 then 2%nat else 0%nat)).
   { unfold s5. rewrite a64_exec_h_cmp_lsl.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
-    rewrite Hreg3_s4, Hzf_s4. apply a64_shift_lsl_one_bool. }
+    rewrite Hreg3_s4. apply a64_shift_lsl_one_bool. }
   assert (Hnf_s5 : a64_nf s5 = a64_nf s3).
   { unfold s5, s4.
     rewrite a64_exec_h_cmp_lsl, a64_exec_h_cmp_cset_eq.
