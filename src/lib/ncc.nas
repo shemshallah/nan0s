@@ -3138,6 +3138,12 @@ JMP[EQ] @q2dl_e_qm
 MOVI r2,120
 CMP r1,r2
 JMP[EQ] @q2dl_esc_hex
+MOVI r2,117
+CMP r1,r2
+JMP[EQ] @q2dl_esc_ucn
+MOVI r2,85
+CMP r1,r2
+JMP[EQ] @q2dl_esc_ucn
 ; octal escape: first digit is already in L_CH
 MOVI r2,48
 CMPS r1,r2
@@ -3211,6 +3217,48 @@ CMP r1,r0
 JMP[EQ] @q2dl_bad
 LD r1,r0,#W_LINE_ACC
 JMP @q2dl_chstore
+q2dl_esc_ucn:
+; universal character name: L_CH is 'u' (4 digits) or 'U' (8 digits)
+MOVI r1,4
+LD r2,r0,#L_CH
+MOVI r3,85
+CMP r2,r3
+JMP[NE] @q2dl_ucn_digits
+MOVI r1,8
+q2dl_ucn_digits:
+CALL @lex_ucn_digits
+CALL @lex_ucn_validate
+q2dl_ucn_store:
+CALL @lex_ucn_store
+q2dl_ucn_l:
+LD r2,r0,#W_UCN_LEN
+CMP r2,r0
+JMP[EQ] @q2dl_str
+LD r2,r0,#W_UCN_BYTES
+MOVI r3,255
+BOOL.8 r1,r2,r3
+SHR r2,r2,8
+ST r2,r0,#W_UCN_BYTES
+LD r2,r0,#W_UCN_LEN
+SUB r2,r2,r13
+ST r2,r0,#W_UCN_LEN
+; decoded UCN bytes follow normal CR/NUL filename rules
+MOVI r2,13
+CMP r1,r2
+JMP[NE] @q2dl_ucn_chkstop
+MOVI r1,10
+q2dl_ucn_chkstop:
+LD r2,r0,#W_LINE_STOP
+CMP r2,r0
+JMP[NE] @q2dl_ucn_l
+CMP r1,r0
+JMP[NE] @q2dl_ucn_put
+MOVI r2,1
+ST r2,r0,#W_LINE_STOP
+JMP @q2dl_ucn_l
+q2dl_ucn_put:
+CALL @file_putc
+JMP @q2dl_ucn_l
 q2dl_esc_oct:
 MOVI r1,0
 ST r1,r0,#W_LINE_ACC

@@ -5144,7 +5144,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       clang++/g++ parity and native x86-64; 10 negatives cover missing/invalid
       hex digits, hex >255 (long leading zeros/trailing hex letters) and octal
       >255 (!C0063) rejected by both hosts; limits: UCN escapes in #line
-      filenames remain unmodelled; new scratch W_LINE_ESC 0xF09EA,
+      filenames are covered by `ncc_lineucn_gate` below; new scratch W_LINE_ESC 0xF09EA,
       W_LINE_ACC 0xF09EB, W_LINE_STOP 0xF09EC, W_LINE_CNT 0xF09ED; gated by
       `ncc_lineesc_gate`.
 - [x] Const string-literal lvalues and allowed decays: pp_string uses the
@@ -5163,6 +5163,18 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       hosts; limits: C mode follows the same C++ literal-const rule; storing a
       literal in char* drops literal-only metadata; no new scratch words;
       gated by `ncc_strlit_const_gate`.
+- [x] Universal character name escapes in #line filenames: decoder
+      recognizes \uXXXX and \UXXXXXXXX via lex_ucn_digits/lex_ucn_validate/
+      lex_ucn_store, consumes exactly 4/8 hex digits, rejects incomplete/
+      non-hex digits, surrogates and >0x10FFFF with !C0064, encodes valid
+      non-surrogate codepoints (including C++-accepted basic/control values)
+      as UTF-8 with filename CR->LF and NUL truncation rules; positive dumps
+      __FILE__ bytes across 2/3/4-byte UTF-8, BMP/non-BMP, basic/control
+      codepoints, NUL truncation, CR normalization and both \u/\U forms with
+      host clang++/g++ parity and native x86-64; 10 negatives cover incomplete/
+      non-hex sequences, surrogates and out-of-range values (!C0064) rejected
+      by both hosts; limits: no new scratch words; gated by
+      `ncc_lineucn_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

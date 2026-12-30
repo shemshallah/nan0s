@@ -4156,8 +4156,8 @@ order for the rest of the P1 C++17 track.
   x86-64; 10 negatives cover missing/invalid hex digits, hex values above
   255 (including long leading-zero digits and trailing hex letters) and
   octal values above 255 (`!C0063`), rejected by both hosts.  Limits:
-  universal character name escapes (`\u`/`\U`) in `#line` filenames remain
-  unmodelled.
+  universal character name escapes (`\u`/`\U`) in `#line` filenames are
+  covered by `ncc_lineucn_gate` below.
 
 - **Const string-literal lvalues and allowed decays**
   (`tools/ncc_strlit_const_gate.sh`): `pp_string` now gives string literals
@@ -4181,6 +4181,21 @@ order for the rest of the P1 C++17 track.
   rejected by both hosts.  Limits: C-mode literal mutation follows the same
   C++ const-literal rule; storing a literal in `char*` intentionally drops
   the literal-only metadata; no new scratch words.
+
+- **Universal character name escapes in `#line` filenames**
+  (`tools/ncc_lineucn_gate.sh`): the `#line` filename decoder recognizes
+  `\uXXXX` and `\UXXXXXXXX` UCN escapes by reusing `lex_ucn_digits`,
+  `lex_ucn_validate` and `lex_ucn_store`: exactly 4/8 hex digits are consumed,
+  incomplete/non-hex sequences, surrogates and values above `0x10FFFF` report
+  `!C0064`, and valid non-surrogate codepoints (including C++-accepted basic
+  and control codepoints) are encoded as UTF-8 bytes and appended with the
+  filename's CR-to-LF and embedded-NUL truncation rules.  Positive dumps
+  `__FILE__` bytes across 2/3/4-byte UTF-8, BMP/non-BMP, basic/control
+  codepoints, embedded NUL truncation, CR normalization and both `\u`/`\U`
+  forms with host clang++/g++ C++17 parity and native x86-64; 10 negatives
+  cover incomplete 4/8-digit sequences, non-hex digits, surrogate codepoints
+  in both forms and out-of-range values (`!C0064`), rejected by both hosts.
+  Limits: no new scratch words.
 
 ## What else works
 
