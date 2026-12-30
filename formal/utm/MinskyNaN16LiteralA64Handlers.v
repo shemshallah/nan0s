@@ -2058,10 +2058,6 @@ Proof.
     exact Hreg2_s3. }
   split.
   { unfold s5, s4.
-    change (a64_reg s3 3 =
-      N.of_nat
-        (if Bool.eqb (a64_cf (a64_run 3%nat s)) (negb is_sub)
-         then 1%nat else 0%nat)).
     rewrite Hrun3.
     exact Hreg3_s4. }
   split.
