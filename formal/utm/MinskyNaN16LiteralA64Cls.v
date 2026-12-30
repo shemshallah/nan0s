@@ -442,8 +442,10 @@ Proof.
         Hk7 eq_refl a64_decode_cls_bne
         Hpc7 Hmem7 Hhalt7 eq_refl) as Hraw.
       rewrite Hraw. unfold s8b, a64_exec.
-      rewrite Hcond7, Hpc7, a64_rel_target19_cls_bad.
-      cbn [N.add Nat.mul N.of_nat].
+      rewrite Hcond7, Hpc7.
+      cbn [Nat.mul N.of_nat].
+      rewrite a64_rel_target19_cls_bad.
+      cbn [N.add].
       reflexivity. }
     assert (Hstep9 : a64_step s8b = s9b).
     { pose proof (a64_step_program_nth_noncontrol a64_cls_program rest
