@@ -4115,8 +4115,8 @@ order for the rest of the P1 C++17 track.
   mismatch, local PTA element/dimension mismatches, const-base comma pointer
   mutation and local typedef function pointer mismatch (`!C0048`/`!C000B`),
   rejected by both hosts.  Limits: comma-separated lists of parenthesized
-  function-pointer/PTA declarators still follow the existing single-
-  declarator early return; no new scratch words.
+  function-pointer/PTA declarators are covered by
+  `ncc_local_fpcomma_gate` below; no new scratch words.
 
 - **Conflicting return-const declarations and definitions**
   (`tools/ncc_retconst_conflict_gate.sh`): `func_retconst_conflict_check`
@@ -4219,6 +4219,30 @@ order for the rest of the P1 C++17 track.
   free-function PTA declaration conflicts parsed through
   `p_funcptr_decl`/`pfpd_outer` and deeper element-type cv mismatches inside
   PTA element types remain unchecked; no new scratch words.
+
+- **Comma-separated local parenthesized declarators**
+  (`tools/ncc_local_fpcomma_gate.sh`): `p_decl`'s parenthesized-declarator
+  path now continues the declaration list on `,` back through `pd_one`
+  instead of requiring an immediate `;`, so function-pointer,
+  member-function-pointer, pointer-to-array and ordinary declarators can be
+  interleaved in any order.  New scratch `W_DECL_SCLASS` (`0xF09EE`) saves
+  the declaration storage class after `p_typespec`; `pd_one` restores it
+  each iteration because parameter-list `p_typespec` calls clear `W_SCLASS`
+  (this preserves typedef mode for later local declarators such as mixed
+  local typedef comma lists).  Positive covers uninitialized/initialized
+  pairs, mixed function-pointer + scalar + PTA + pointer chains, const-base
+  PTA pairs, local typedef comma lists including mixed typedef/scalar,
+  function-pointer arrays, member-function-pointer pairs, and
+  calls/indexing with host clang++/g++ C++17 parity and native x86-64;
+  10 negatives cover second-declarator function/PTA/member-pointer/typedef
+  mismatches, const-base PTA mutation on the second declarator, unnamed
+  second parenthesized declarator, mixed const-drop pointer,
+  post-declaration assignment mismatch and trailing comma
+  (`!C0048`/`!C000B`/`!C0017`), rejected by both hosts.  Limits: static
+  local function-pointer/PTA storage remains on the existing local-variable
+  path; file-scope `p_decl_external` comma lists of parenthesized
+  declarators and nested direct function-pointer PTA comma lists remain
+  uncovered; new scratch `W_DECL_SCLASS` at `0xF09EE`.
 
 ## What else works
 

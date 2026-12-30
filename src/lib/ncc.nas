@@ -813,6 +813,7 @@
 .equ W_CALLFTYPE 0xF063D
 .equ W_FPTMP   0xF063E
 .equ W_DECL_CONST 0xF0664
+.equ W_DECL_SCLASS 0xF09EE ; local declaration storage class for comma declarators
 .equ W_DECL_HASH  0xF0665
 .equ W_LCONST     0xF0666
 .equ W_TCONST     0xF0668
@@ -49425,6 +49426,10 @@ ST r1,r0,#W_TY_RET
 ST r0,r0,#W_MARK_CONST
 LD r2,r0,#W_TCONST
 ST r2,r0,#W_DECL_CONST
+; preserve declaration storage class across declarator parameter parsing
+; (nested p_typespec calls for parameter types clear W_SCLASS)
+LD r2,r0,#W_SCLASS
+ST r2,r0,#W_DECL_SCLASS
 ; type-only block declaration: local struct/class/union/enum definition
 ; or forward declaration followed by ';'
 LD r1,r0,#W_TKA
@@ -49442,9 +49447,13 @@ RET
 pd_not_type_only:
 JMP @pd_one
 pd_one:
-; per-declarator base const and leading pointer suffix: supports local
-; function/pointer-to-array declarators returning pointers and qualifiers
-; such as int *(*fp)(int) and int *const (*fp)()
+; per-declarator base const, storage class and leading pointer suffix:
+; supports local function/pointer-to-array declarators returning pointers
+; and qualifiers such as int *(*fp)(int) and int *const (*fp)(), including
+; comma-separated declarator lists where parsed parameter types reset
+; W_SCLASS
+LD r2,r0,#W_DECL_SCLASS
+ST r2,r0,#W_SCLASS
 LD r2,r0,#W_DECL_CONST
 ST r2,r0,#W_TCONST
 LD r1,r0,#W_TY_RET
@@ -49464,6 +49473,13 @@ MOVI r2,2
 pd_fp_go:
 CALL @p_funcptr_decl
 CALL @p_funcptr_init
+; continue the declaration list when another comma-separated declarator
+; follows (mixing parenthesized function-pointer/PTA declarators with each
+; other or with ordinary declarators through pd_one)
+MOVI r1,#P_COMMA
+CALL @p_take_p
+CMP r1,r0
+JMP[NE] @pd_one
 MOVI r1,#P_SEMI
 MOVI r2,24
 CALL @p_expect_p

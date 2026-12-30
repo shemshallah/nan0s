@@ -5114,8 +5114,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parameter mismatch, local PTA element/dimension mismatches, const-base
       comma mutation and local typedef function pointer mismatch
       (!C0048/!C000B) rejected by both hosts; limits: comma-separated lists of
-      parenthesized function-pointer/PTA declarators keep the existing
-      single-declarator early return; no new scratch words; gated by
+      parenthesized function-pointer/PTA declarators are covered by
+      `ncc_local_fpcomma_gate` below; no new scratch words; gated by
       `ncc_local_fpret_gate`.
 - [x] Conflicting return-const declarations and definitions:
       func_retconst_conflict_check scans earlier SK_FUNC symbols with exact
@@ -5194,6 +5194,25 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       PTA conflicts parsed by p_funcptr_decl/pfpd_outer and deeper element-
       type cv mismatches remain unchecked; no new scratch words; gated by
       `ncc_cpp_ptaretconst_gate`.
+- [x] Comma-separated local parenthesized declarators: p_decl's
+      p_at_funcptr_decl branch continues on ',' through pd_one instead of
+      early-returning at ';', allowing repeated/mixed function-pointer,
+      member-function-pointer, pointer-to-array and ordinary declarators;
+      W_DECL_SCLASS 0xF09EE saves W_SCLASS after p_typespec and pd_one
+      restores it because parameter-list p_typespec calls clear W_SCLASS
+      (preserving local typedef mode across comma declarators); positive
+      covers uninitialized/initialized pairs, mixed chains, const-base PTA
+      pairs, local typedef comma lists with mixed scalar typedef,
+      function-pointer arrays, member-pointer pairs, calls/indexing with host
+      clang++/g++ parity and native x86-64; 10 negatives cover
+      second-declarator function/PTA/member-pointer/typedef mismatches,
+      const-base PTA mutation, unnamed second declarator, mixed const-drop
+      pointer, post-declaration assignment mismatch and trailing comma
+      (!C0048/!C000B/!C0017) rejected by both hosts; limits: static local
+      function-pointer/PTA storage remains on existing local-variable path,
+      file-scope p_decl_external comma lists and nested direct
+      function-pointer PTA comma lists remain uncovered; new scratch
+      W_DECL_SCLASS at 0xF09EE; gated by `ncc_local_fpcomma_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
