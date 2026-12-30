@@ -428,7 +428,7 @@ Proof.
       change (a64_step (a64_step (a64_step s7)) = s10s).
       rewrite Hstep8, Hstep9, Hstep10.
       reflexivity. }
-    rewrite Hrun10, Hz.
+    rewrite Hrun10.
     unfold s10s, s9s, s8s, s7, s6, s5, s4, s3, s2, s1.
     cbn [a64_pc a64_reg a64_halted a64_mem a64_out
       a64_set_pc a64_set_reg a64_set_nzcv Nat.eqb].
@@ -479,7 +479,7 @@ Proof.
       change (a64_step (a64_step (a64_step s7)) = s10b).
       rewrite Hstep8, Hstep9, Hstep10.
       reflexivity. }
-    rewrite Hrun10, Hz.
+    rewrite Hrun10.
     unfold s10b, s9b, s8b, s7, s6, s5, s4, s3, s2, s1.
     cbn [a64_pc a64_reg a64_halted a64_mem a64_out
       a64_set_pc a64_set_reg a64_set_nzcv Nat.eqb].
