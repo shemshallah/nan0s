@@ -3496,6 +3496,18 @@ A concrete fill capstone (`a64_fill_demo_run`) runs the loop for
 `k = 8`, `b = 0x2A`, `off = 0`, proving PC=16, counter zero, pointer
 `X2 = 28`, bytes `20..27` all `0x2A`, and preservation outside that
 range from any trailing memory list.
+It also proves a symbolic byte-copy loop
+`CBZ W5,+20; LDRB W6,[X2],#1; STRB W6,[X3],#1; SUB W5,W5,#1; B -16; WFI`
+(`a64_run_copy_program`): from a nonhalting state at PC=0 with source
+pointer `X2 = 24+src_off`, destination pointer `X3 = 24+len(data)+dst_off`,
+counter `k`, source memory agreeing with `data` on the source range,
+bytes below 256, and bounds `src_off+k <= len(data)` and
+`24+len(data)+dst_off+k < 2^64`, `5*k+2` steps halt at PC=20, clear
+register 5, advance both pointers by `k`, copy the source range to
+`24+len(data)+dst_off .. +k-1`, preserve all bytes outside the
+destination range, and preserve the 24-byte code-prefix invariant.
+This adds `a64_fetch32_copy_code_ok`, `a64_fetch_instr_copy_nth`, and
+`a64_copy_code_ok_set_byte`.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
