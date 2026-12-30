@@ -129,19 +129,11 @@ Proof.
   destruct Hstate as (Hbase19 & Hpc20 & Hflag22 & Hregs & Hmem).
   unfold A64GuestStateOk, a64_guest_lp_set_pc.
   split.
-  - change (a64_reg (a64_set_reg s 20 (N.of_nat target)) 19 =
-            a64_guest_reg_base).
-    rewrite (a64_set_reg_other s 20 (N.of_nat target) 19) by lia.
-    exact Hbase19.
+  - unfold a64_set_pc. cbn [a64_reg Nat.eqb]. exact Hbase19.
   - split.
-    + change (a64_reg (a64_set_reg s 20 (N.of_nat target)) 20 =
-              N.of_nat target).
-      apply a64_set_reg_same.
+    + unfold a64_set_pc. cbn [a64_reg Nat.eqb]. reflexivity.
     + split.
-      * change (a64_reg (a64_set_reg s 20 (N.of_nat target)) 22 =
-                N.of_nat (lp_k L)).
-        rewrite (a64_set_reg_other s 20 (N.of_nat target) 22) by lia.
-        exact Hflag22.
+      * unfold a64_set_pc. cbn [a64_reg Nat.eqb]. exact Hflag22.
       * split.
         -- apply a64_guest_regs_ok_set_pc.
            apply a64_guest_regs_ok_set_reg_other; [lia | exact Hregs].
