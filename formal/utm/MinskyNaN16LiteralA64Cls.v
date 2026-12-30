@@ -110,7 +110,7 @@ Lemma a64_decode_cls_mvn_wzr :
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma a64_rel_target19_cls_bad :
-  a64_rel_target19 28%N 3%N = 40%N.
+  a64_rel_target19 (N.of_nat (4 * 7)%nat) 3%N = 40%N.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma a64_logic_shift_mvn_wzr_val :
@@ -442,10 +442,8 @@ Proof.
         Hk7 eq_refl a64_decode_cls_bne
         Hpc7 Hmem7 Hhalt7 eq_refl) as Hraw.
       rewrite Hraw. unfold s8b, a64_exec.
-      rewrite Hcond7, Hpc7.
-      cbn [Nat.mul N.of_nat].
-      rewrite a64_rel_target19_cls_bad.
-      cbn [N.add].
+      rewrite Hcond7, Hpc7, a64_rel_target19_cls_bad.
+      cbn [N.add Nat.mul N.of_nat].
       reflexivity. }
     assert (Hstep9 : a64_step s8b = s9b).
     { pose proof (a64_step_program_nth_noncontrol a64_cls_program rest
