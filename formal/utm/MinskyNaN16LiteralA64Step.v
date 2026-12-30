@@ -5108,6 +5108,7 @@ Proof.
                  --- intros j Hj.
                      destruct j as [|j'].
                      +++ (* first written byte survives later writes *)
+                         replace (20 + off + 0)%nat with (20 + off)%nat by lia.
                          assert (Hnotlater : forall j0, (j0 < k')%nat ->
                            N.of_nat (20 + off) <>
                            N.of_nat (20 + (off + 1) + j0)).
