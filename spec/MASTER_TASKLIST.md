@@ -597,7 +597,7 @@ Agent rule:
       native x86-64).  Limits at that slice: operator and conversion-operator
       definitions used internal synthetic names (now covered by the
       `ncc_cpp_opfnname_gate` item below); user declarations named `__func__`
-      are not separately diagnosed.
+      are covered by `ncc_funcname_decl_gate` below.
 - [x] C17 conformance gate beyond C11: hex-float literals, adjacent string
       concatenation, bitfields, unions, nested designated initializers,
       compound literals, goto/switch/do/comma/ternary, function pointers,
@@ -4931,7 +4931,7 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       negatives cover file-scope use/sizeof and const/lvalue mutations;
       limits at that slice: operator/conversion-operator definitions used
       internal synthetic names (now covered by `ncc_cpp_opfnname_gate`) and
-      user declarations named `__func__` are not separately diagnosed; new
+      user declarations named `__func__` are covered by `ncc_funcname_decl_gate` below; new
       scratch W_FN_DEPTH/W_FN_TMP/W_FN_LEN/W_FN_SRC at
       0xF0964..0xF0967; gated by `ncc_funcname_gate`.
 - [x] C++17 `noexcept(expression)` operator: pp_ident detects identifier
@@ -5060,6 +5060,19 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       duplicate before ... and duplicate among eight parameters (!C001E)
       rejected by both hosts; limits: existing 22-byte canonical parameter
       slot cap; no new scratch words; gated by `ncc_ucndup_gate`.
+- [x] Reserved __func__ declaration-name diagnostics: reject_func_decl_name
+      rejects current K_IDENT token "__func__" with !C0017; sym_get_cur and
+      sym_new_cur invoke it before symbol creation (global/local variables,
+      free functions, parameters, member fields, aliases, tags, enumerators,
+      labels), and pss_method_try/p_method_define invoke it before method
+      mangling for in-class and out-of-line methods; positive keeps valid
+      __func__ expressions in free functions/methods and identifiers
+      containing "__func__" working with host clang++/g++ parity and native
+      x86-64; 10 negatives cover global/local variables, function definition,
+      parameter, struct field, in-class/out-of-line methods, typedef alias,
+      enumerator and label/goto names (!C0017) rejected by both hosts; limits:
+      non-declaration member-access spellings unchanged; no new scratch words;
+      gated by `ncc_funcname_decl_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

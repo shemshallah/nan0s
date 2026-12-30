@@ -3847,9 +3847,27 @@ order for the rest of the P1 C++17 track.
   increment/const-drop cases.  Limits at that slice: operator and conversion-
   operator definitions used internal synthetic names (now covered by the
   `ncc_cpp_opfnname_gate` item above), and user declarations named `__func__`
-  are not separately diagnosed.  New
+  are covered by `ncc_funcname_decl_gate` below.  New
   kdata scratch `W_FN_DEPTH`, `W_FN_TMP`, `W_FN_LEN`, `W_FN_SRC` lives at
   `0xF0964`..`0xF0967`; name frames live in `NCC_FNSTK` at `2320000`.
+
+- **Reserved `__func__` declaration-name diagnostics**
+  (`tools/ncc_funcname_decl_gate.sh`): `reject_func_decl_name` rejects the
+  predefined identifier spelling `__func__` when it appears as a user
+  declaration name (current `K_IDENT` token matches via `tok_is_str`) and
+  reports `!C0017`.  `sym_get_cur`/`sym_new_cur` invoke the check before
+  symbol creation, covering global/local variables, free function
+  declarations/definitions, parameters, struct/class fields, aliases, tags,
+  enumerators and labels; `pss_method_try` and `p_method_define` invoke it
+  before method mangling so in-class and out-of-line method names are
+  rejected as well.  Valid `__func__` expressions remain unchanged (free
+  functions, static/instance methods, subscript/sizeof and identifiers merely
+  containing the substring).  Positive covers those valid forms with host
+  clang++/g++ C++17 parity and native x86-64; 10 negatives cover global/local
+  variables, free function definition, parameter, field, in-class and
+  out-of-line methods, typedef alias, enumerator and label/goto names
+  (`!C0017`), rejected by both hosts.  Limits: non-declaration member-access
+  spellings retain existing behavior; no new scratch words.
 
 - **C++17 `noexcept(expression)` operator**
   (`tools/ncc_cpp_noexceptop_gate.sh`): `pp_ident` recognizes the identifier

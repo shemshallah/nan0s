@@ -16550,11 +16550,35 @@ sym_find_cur:
 LA r2,#W_TKA
 JMP @sym_find_tok
 
+; reject_func_decl_name: the predefined local identifier __func__ cannot be
+; used as a user-declared name (variable/parameter/member/function/typedef/
+; tag/enumerator/label).  Current token must be checked before it is consumed
+; by a declaration parser; reports !C0017 on the reserved spelling.
+reject_func_decl_name:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @rfdn_ok
+LA r2,@ncc_s___func__
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @rfdn_ok
+MOVI r1,23
+CALL @p_err
+rfdn_ok:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; sym_get_cur: r1=kind -> r1=index, creating the entry if missing.
 sym_get_cur:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#R_T0
+CALL @reject_func_decl_name
+LD r1,r0,#R_T0
 LD r3,r0,#W_FORCENEW
 CMP r3,r0
 JMP[EQ] @sgc_find
@@ -53726,7 +53750,9 @@ ST r3,r14,0
 ADD r14,r14,r13
 ST r2,r14,0
 ADD r14,r14,r13
-; W_METHODTYPE is the type id; rebuild the mangled token from it
+CALL @reject_func_decl_name
+; W_METHODTYPE is the type id; helper clobbered r1, reload before mangling
+LD r1,r0,#W_METHODTYPE
 LD r3,r0,#W_TKA+#TK_LEN
 LA r2,#W_TKA+#TK_TEXT
 CALL @mangle_to_buf
@@ -56636,6 +56662,7 @@ LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[NE] @pssmt_no
+CALL @reject_func_decl_name
 ; "operator()" is an operator name, not a method called "operator"
 LA r2,@ncc_s_operator
 CALL @tok_is_str
