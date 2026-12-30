@@ -4384,7 +4384,7 @@ Proof.
     nan_mkwordN (nth d (lp_reg L) 0%N) 10).
   { unfold s7. rewrite a64_exec_h_st_orr.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
-    rewrite Hreg1_s6, Hreg2_s7.
+    rewrite Hreg1_s6, Hreg2_s6.
     apply a64_h_st_word. }
   assert (Hvalword : N.land (a64_reg s7 1) a64_mask64 = val).
   { rewrite Hreg1_s7.
