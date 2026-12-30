@@ -3587,7 +3587,12 @@ begins handler-level proofs with the native `h_jmp` fragment
 (`mov w20, w11; b loop`): `a64_run_h_jmp_program` proves a two-step
 symbolic run updates the guest PC field, preserves `A64GuestStateOk`,
 and reaches the branch target while leaving memory/output/halted state
-unchanged.
+unchanged.  It also proves the native `h_movi` handler fragment
+(`str w11,[x21,x9,lsl#2]; b loop`): fetch preservation across the
+guest-register-table store (`a64_guest_str_w_idx_fetch32_4`) supports
+`a64_run_h_movi_program`, which updates the selected guest register
+via `lset_word`, preserves `A64GuestStateOk`, reaches the branch
+target, and leaves halted/output state unchanged.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

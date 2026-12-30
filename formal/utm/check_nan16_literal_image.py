@@ -4742,6 +4742,8 @@ def main() -> int:
                 "Definition a64_h_jmp_program",
                 "Definition a64_guest_lp_set_pc",
                 "Lemma a64_run_h_jmp_program",
+                "Definition a64_h_movi_program",
+                "Lemma a64_run_h_movi_program",
             )
         ),
     )

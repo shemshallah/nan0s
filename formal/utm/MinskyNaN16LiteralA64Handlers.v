@@ -217,6 +217,168 @@ Proof.
   { unfold s2, s1. reflexivity. }
 Qed.
 
+Lemma a64_guest_state_ok_base21 :
+  forall bound tn L s,
+    A64GuestStateOk bound tn L s ->
+    a64_reg s 21 = a64_guest_reg_base.
+Proof.
+  intros bound tn L s H.
+  destruct H as (_ & _ & _ & Hreg & _).
+  destruct Hreg as (Hb & _).
+  exact Hb.
+Qed.
+
+Lemma a64_guest_reg_addr_neq_small :
+  forall r k,
+    (k <= 7)%nat ->
+    a64_guest_reg_addr r <> N.of_nat k.
+Proof.
+  intros r k Hk H.
+  apply (f_equal N.to_nat) in H.
+  rewrite a64_guest_reg_addr_to_nat, Nat2N.id in H.
+  assert (Hc : (7%N < a64_guest_reg_base)%N) by vm_compute.
+  assert (Hgt : (7 < N.to_nat a64_guest_reg_base)%nat).
+  { pose proof (N_lt_to_nat_lt _ _ Hc) as Hlt.
+    change (N.to_nat 7%N < N.to_nat a64_guest_reg_base)%nat in Hlt.
+    exact Hlt. }
+  lia.
+Qed.
+
+Lemma a64_guest_str_w_idx_fetch32_4 :
+  forall s rt r,
+    a64_reg s 21 = a64_guest_reg_base ->
+    a64_reg s 9 = N.of_nat r ->
+    (r < 16)%nat ->
+    (rt < 31)%nat ->
+    a64_fetch32 (a64_mem (a64_exec (a64_str_w_idx rt 21 9) s)) 4%N =
+    a64_fetch32 (a64_mem s) 4%N.
+Proof.
+  intros s rt r Hb Hid Hr Hrt.
+  assert (H1 : N.add 4%N 1%N = 5%N) by (vm_compute; reflexivity).
+  assert (H2 : N.add 4%N 2%N = 6%N) by (vm_compute; reflexivity).
+  assert (H3 : N.add 4%N 3%N = 7%N) by (vm_compute; reflexivity).
+  unfold a64_fetch32, a64_byte.
+  rewrite H1, H2, H3.
+  assert (Hne4 : 4%N <> a64_guest_reg_addr r).
+  { intro Heq. exact (a64_guest_reg_addr_neq_small r 4 ltac:(lia)
+      (eq_sym Heq)). }
+  assert (Hne5 : 5%N <> a64_guest_reg_addr r).
+  { intro Heq. exact (a64_guest_reg_addr_neq_small r 5 ltac:(lia)
+      (eq_sym Heq)). }
+  assert (Hne6 : 6%N <> a64_guest_reg_addr r).
+  { intro Heq. exact (a64_guest_reg_addr_neq_small r 6 ltac:(lia)
+      (eq_sym Heq)). }
+  assert (Hne7 : 7%N <> a64_guest_reg_addr r).
+  { intro Heq. exact (a64_guest_reg_addr_neq_small r 7 ltac:(lia)
+      (eq_sym Heq)). }
+  rewrite (a64_guest_str_w_idx_other s rt r 4%N Hb Hid Hr Hrt Hne4).
+  rewrite (a64_guest_str_w_idx_other s rt r 5%N Hb Hid Hr Hrt Hne5).
+  rewrite (a64_guest_str_w_idx_other s rt r 6%N Hb Hid Hr Hrt Hne6).
+  rewrite (a64_guest_str_w_idx_other s rt r 7%N Hb Hid Hr Hrt Hne7).
+  reflexivity.
+Qed.
+
+Definition a64_h_movi_program : list A64Instr :=
+  [a64_str_w_idx 11 21 9; a64_b 1%N].
+
+Lemma a64_decode_h_movi_str :
+  a64_decode_word (a64_word (a64_str_w_idx 11 21 9)) =
+  Some (a64_str_w_idx 11 21 9).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_run_h_movi_program :
+  forall bound tn L s rest r,
+    (bound <= 4366)%nat ->
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_program_mem a64_h_movi_program rest ->
+    a64_halted s = false ->
+    a64_reg s 9 = N.of_nat r ->
+    (r < 16)%nat ->
+    a64_pc (a64_run 2%nat s) = 8%N /    A64GuestStateOk bound tn
+      (a64_guest_lp_set_reg L r
+        (N.land (a64_reg s 11) a64_mask32))
+      (a64_run 2%nat s) /    a64_halted (a64_run 2%nat s) = false /    a64_out (a64_run 2%nat s) = a64_out s.
+Proof.
+  intros bound tn L s rest r Hb Hstate Hpc Hmem Hhalt Hidx Hr.
+  set (s0 := a64_exec (a64_str_w_idx 11 21 9) s).
+  set (s1 := a64_set_pc s0 4%N).
+  set (s2 := a64_set_pc s1 8%N).
+  assert (Hk0 : (0 < length a64_h_movi_program)%nat) by (simpl; lia).
+  assert (Hk1 : (1 < length a64_h_movi_program)%nat) by (simpl; lia).
+  assert (Hpc0 : a64_pc s = N.of_nat (4 * 0)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hpc1 : a64_pc s1 = N.of_nat (4 * 1)%nat) by reflexivity.
+  assert (Hhalt1 : a64_halted s1 = false).
+  { unfold s1, s0. exact Hhalt. }
+  assert (Hstep1 : a64_step s = s1).
+  { pose proof (a64_step_program_nth_noncontrol a64_h_movi_program rest
+      0%nat s (a64_str_w_idx 11 21 9)
+      Hk0 eq_refl a64_decode_h_movi_str
+      Hpc0 Hmem Hhalt eq_refl) as Hraw.
+    rewrite Hraw. unfold s1, s0, a64_exec.
+    rewrite Hpc.
+    cbn [Nat.mul N.of_nat N.add].
+    reflexivity. }
+  assert (Hstate0 : A64GuestStateOk bound tn
+      (a64_guest_lp_set_reg L r (N.land (a64_reg s 11) a64_mask32)) s0).
+  { unfold s0.
+    apply (a64_guest_state_ok_str_w_guest_reg bound tn L s 11 r
+      Hb Hstate Hidx Hr).
+    lia. }
+  assert (Hstate1 : A64GuestStateOk bound tn
+      (a64_guest_lp_set_reg L r (N.land (a64_reg s 11) a64_mask32)) s1).
+  { unfold s1. apply a64_guest_state_ok_set_pc. exact Hstate0. }
+  assert (Hbase21 : a64_reg s 21 = a64_guest_reg_base).
+  { apply (a64_guest_state_ok_base21 bound tn L s Hstate). }
+  assert (Hfetch32eq :
+    a64_fetch32 (a64_mem s0) 4%N = a64_fetch32 (a64_mem s) 4%N).
+  { unfold s0. apply (a64_guest_str_w_idx_fetch32_4 s 11 r
+      Hbase21 Hidx Hr). lia. }
+  assert (Hfetch32eq' :
+    a64_fetch32 (a64_mem s0) (N.of_nat (4 * 1)%nat) =
+    a64_fetch32 (a64_mem s) (N.of_nat (4 * 1)%nat)).
+  { change (a64_fetch32 (a64_mem s0) 4%N =
+            a64_fetch32 (a64_mem s) 4%N).
+    exact Hfetch32eq. }
+  assert (Hfetch : a64_fetch_instr s1 = Some (a64_b 1%N)).
+  { unfold a64_fetch_instr.
+    change (a64_decode_word
+      (a64_fetch32 (a64_mem s0) (N.of_nat (4 * 1)%nat)) =
+      Some (a64_b 1%N)).
+    rewrite Hfetch32eq'.
+    rewrite Hmem.
+    unfold a64_program_mem.
+    rewrite a64_fetch32_program_nth by exact Hk1.
+    change (a64_decode_word
+      (N.land (a64_word (a64_b 1%N)) a64_mask32) = Some (a64_b 1%N)).
+    rewrite a64_decode_word_mask32.
+    apply a64_decode_h_jmp_branch. }
+  assert (Hstep2 : a64_step s1 = s2).
+  { rewrite (a64_step_of_fetch s1 (a64_b 1%N) Hhalt1 Hfetch).
+    cbn [a64_is_control a64_exec].
+    rewrite Hpc1.
+    assert (Hpc1four : N.of_nat (4 * 1)%nat = 4%N) by reflexivity.
+    rewrite Hpc1four, a64_rel_target_h_jmp.
+    unfold s2.
+    reflexivity. }
+  assert (Hstate2 : A64GuestStateOk bound tn
+      (a64_guest_lp_set_reg L r (N.land (a64_reg s 11) a64_mask32)) s2).
+  { unfold s2. apply a64_guest_state_ok_set_pc. exact Hstate1. }
+  assert (Hrun2 : a64_run 2%nat s = s2).
+  { change (a64_step (a64_step s) = s2).
+    rewrite Hstep1, Hstep2.
+    reflexivity. }
+  rewrite Hrun2.
+  split.
+  { unfold s2. reflexivity. }
+  split.
+  { exact Hstate2. }
+  split.
+  { unfold s2, s1, s0. exact Hhalt. }
+  { unfold s2, s1, s0. reflexivity. }
+Qed.
+
 Print Assumptions a64_decode_h_jmp_mov.
 Print Assumptions a64_decode_h_jmp_branch.
 Print Assumptions a64_rel_target_h_jmp.
@@ -227,3 +389,8 @@ Print Assumptions a64_guest_mem_ok_set_reg.
 Print Assumptions a64_guest_state_ok_set_pc.
 Print Assumptions a64_guest_state_ok_set_guest_pc.
 Print Assumptions a64_run_h_jmp_program.
+Print Assumptions a64_guest_state_ok_base21.
+Print Assumptions a64_guest_reg_addr_neq_small.
+Print Assumptions a64_guest_str_w_idx_fetch32_4.
+Print Assumptions a64_decode_h_movi_str.
+Print Assumptions a64_run_h_movi_program.
