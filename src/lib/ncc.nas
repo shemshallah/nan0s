@@ -25719,6 +25719,137 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+
+; ty_exact_same: r1=type A, r2=type B -> 1 when both types are exactly the
+; same including pointer/reference cv qualification, array bounds and nested
+; pointer/function signatures.  Used to diagnose conflicting function return
+; types across declarations and definitions.
+ty_exact_same:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; slots: -3 A, -2 B, -1 temp
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CMP r1,r2
+JMP[EQ] @tes_yes
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_kind
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_kind
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @tes_no
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @tes_ptr
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @tes_ptr
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @tes_array
+MOVI r2,#TY_MEMPTR
+CMP r1,r2
+JMP[EQ] @tes_memptr
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @tes_mfunc
+MOVI r2,#TY_FUNC
+CMP r1,r2
+JMP[EQ] @tes_func
+JMP @tes_no
+tes_ptr:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_sign
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_sign
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @tes_no
+JMP @tes_bases
+tes_array:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @tes_no
+JMP @tes_bases
+tes_memptr:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @tes_no
+tes_bases:
+ADDI r3,r14,-3
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_exact_same
+JMP @tes_d
+tes_mfunc:
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @ty_mfunc_same
+JMP @tes_d
+tes_func:
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r3,r14,-2
+LD r2,r3,0
+CALL @ty_func_same
+JMP @tes_d
+tes_yes:
+MOVI r1,1
+JMP @tes_d
+tes_no:
+MOVI r1,0
+tes_d:
+ADDI r14,r14,-3
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; constcast_validate: C++ const_cast target must be a pointer/reference to
 ; an object or void type, or a pointer to data member (not function pointer,
 ; reference to function, member-function pointer or scalar/class target).
@@ -29577,8 +29708,9 @@ RET
 
 ; func_retconst_conflict_check: r1=new function/method symbol index.  Scan
 ; earlier SK_FUNC symbols with identical name and parameter signature (via
-; sym_same_sig) and reject a mismatch in top-level return const or in
-; pointer-to-array return pointee const with !C0061.
+; sym_same_sig) and reject a mismatch in top-level return const,
+; pointer-to-array return pointee const, or exact return type (cv, pointer
+; layers, scalar/class/enum identity) with !C0061.
 func_retconst_conflict_check:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -29682,17 +29814,30 @@ frcc_chk_pta:
 ADDI r3,r14,-4
 LD r2,r3,0
 CMP r2,r0
-JMP[EQ] @frcc_next
+JMP[EQ] @frcc_chk_type
 ADDI r3,r14,-2
 LD r1,r3,0
 LD r1,r1,#SY_TYPE
 CALL @ty_pta_ptr_sig
 CMP r1,r0
-JMP[EQ] @frcc_next
+JMP[EQ] @frcc_chk_type
 ADDI r3,r14,-4
 LD r2,r3,0
 CMP r1,r2
-JMP[EQ] @frcc_next
+JMP[EQ] @frcc_chk_type
+JMP @frcc_sigcheck
+frcc_chk_type:
+; compare full exact return types (scalar/class/enum identity, pointer
+; layers and cv qualification) across matching parameter signatures
+ADDI r3,r14,-6
+LD r1,r3,0
+LD r1,r1,#SY_TYPE
+ADDI r3,r14,-2
+LD r2,r3,0
+LD r2,r2,#SY_TYPE
+CALL @ty_exact_same
+CMP r1,r0
+JMP[NE] @frcc_next
 ; fall through to matching-signature diagnostic
 frcc_sigcheck:
 ADDI r4,r14,-6

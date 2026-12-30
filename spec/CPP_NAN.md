@@ -4135,8 +4135,8 @@ order for the rest of the P1 C++17 track.
   declarations and definitions, top-level const pointer return mismatch,
   member-function return-const mismatch both ways and conversion-operator
   target-const mismatch both ways (`!C0061`), rejected by both hosts.
-  Limits: other return-type conflicts such as scalar type changes remain
-  pre-existing behavior; no new scratch words.
+  Limits: other return-type conflicts such as scalar/pointer differences are
+  covered by `ncc_rettype_conflict_gate` below; no new scratch words.
 
 - **C escape decoding in `#line` filename string literals**
   (`tools/ncc_lineesc_gate.sh`): the `#line` filename decoder now decodes C
@@ -4266,6 +4266,26 @@ order for the rest of the P1 C++17 track.
   nested direct function-pointer PTA comma lists and static local
   function-pointer/PTA storage remain uncovered; no new scratch words
   (reuses `W_DECL_SCLASS` at `0xF09EE`).
+
+- **Conflicting function return types beyond return `const`**
+  (`tools/ncc_rettype_conflict_gate.sh`): new `ty_exact_same` recursively
+  compares exact return types including pointer/reference cv signs, array
+  bounds, member-pointer class/member types, member-function signatures and
+  function signatures, while canonical scalar/struct/enum type ids compare
+  directly.  `func_retconst_conflict_check` now falls through from its
+  top-level return-const and PTA-pointee-const checks to `ty_exact_same` and
+  reports `!C0061` when matching name/parameter signatures have differing
+  return types.  Positive keeps matching typedef/struct/pointer-const
+  prototype-definition pairs and overloads with differing parameter and
+  return types (free and member) working with host clang++/g++ C++17 parity
+  and native x86-64; 10 negatives cover free scalar mismatches, repeated
+  conflicting declarations, pointer pointee-const/base and
+  pointer-vs-scalar mismatches, member declaration-definition mismatches in
+  both directions, static member mismatch and member PTA return dimension
+  mismatch (`!C0061`), rejected by both hosts.  Limits: enum types remain
+  modeled as `int` for return-type identity; out-of-line conversion-operator
+  definitions to undeclared target types and free-function PTA conflicts on
+  the `pfpd_outer` path remain unchecked; no new scratch words.
 
 ## What else works
 

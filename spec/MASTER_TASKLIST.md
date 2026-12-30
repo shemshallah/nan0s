@@ -5132,8 +5132,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       declarations/definitions, pointer-return const mismatch,
       member-function return-const mismatch both ways and conversion-operator
       target-const mismatch both ways (!C0061) rejected by both hosts; limits:
-      other scalar return-type conflicts keep existing behavior; no new
-      scratch words; gated by `ncc_retconst_conflict_gate`.
+      other scalar return-type conflicts are covered by
+      `ncc_rettype_conflict_gate` below; no new scratch words; gated by
+      `ncc_retconst_conflict_gate`.
 - [x] C escape decoding in #line filename string literals: decoder handles
       simple escapes (\a \b \f \n \r \t \v \? \' \" \\), octal
       (1..3 digits max 255) and hex (\x + 1+ digits max 255), rejects
@@ -5235,6 +5236,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       direct function-pointer PTA comma lists and static local
       function-pointer/PTA storage remain uncovered; no new scratch words
       (reuses W_DECL_SCLASS at 0xF09EE); gated by `ncc_global_fpcomma_gate`.
+- [x] Conflicting function return types beyond return const: new
+      ty_exact_same recursively compares exact return types including
+      pointer/reference cv signs, array bounds, member-pointer class/member
+      types, member-function and function signatures, with canonical
+      scalar/struct/enum ids compared directly; func_retconst_conflict_check
+      falls through from return-const/PTA-pointee checks to ty_exact_same and
+      reports !C0061 on conflicting return types with matching name/params;
+      positive keeps matching typedef/struct/pointer-const pairs and free/
+      member overloads with differing parameter and return types with host
+      clang++/g++ parity and native x86-64; 10 negatives cover free scalar
+      mismatches, repeated conflicting declarations, pointer pointee-const/
+      base and pointer-vs-scalar mismatches, member mismatches both ways,
+      static member mismatch and member PTA dimension mismatch (!C0061)
+      rejected by both hosts; limits: enum types remain modeled as int for
+      return-type identity, out-of-line conversion-operator definitions to
+      undeclared target types and free-function PTA conflicts on the
+      pfpd_outer path remain unchecked; no new scratch words; gated by
+      `ncc_rettype_conflict_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
