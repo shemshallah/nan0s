@@ -3729,7 +3729,7 @@ Proof.
   rewrite Hm.
   rewrite <- (N.shiftr_spec' a k (m - k)).
   rewrite Hdiv.
-  reflexivity.
+  apply N.bits_0.
 Qed.
 
 Lemma N_land_shiftl_low_zero :
@@ -3741,9 +3741,11 @@ Proof.
   apply N.bits_inj.
   intro m.
   change (N.testbit (N.land (N.shiftl a k) c) m = N.testbit 0%N m).
+  rewrite (N.bits_0 m).
   rewrite N.land_spec.
   destruct (N.lt_ge_cases m k) as [Hlt | Hge].
   - rewrite (N.shiftl_spec_low a k m Hlt).
+    rewrite andb_false_l.
     reflexivity.
   - rewrite (N_testbit_high_of_lt_pow2 c k m Hc Hge).
     rewrite andb_false_r.
@@ -3789,12 +3791,14 @@ Proof.
   change (N.testbit
     (N.land 0x7FF8000000000000%N (N.shiftl w 16)) m =
     N.testbit 0%N m).
+  rewrite (N.bits_0 m).
   rewrite N.land_spec.
   destruct (N.lt_ge_cases m 48%N) as [Hlt | Hge].
   - assert (HA : 0x7FF8000000000000%N = N.shiftl 0x7FF8%N 48%N).
     { vm_compute. reflexivity. }
     rewrite HA.
     rewrite (N.shiftl_spec_low 0x7FF8%N 48%N m Hlt).
+    rewrite andb_false_l.
     reflexivity.
   - assert (H16_48 : (16 <= 48)%N).
     { apply N.leb_le. vm_compute. reflexivity. }
@@ -3806,6 +3810,7 @@ Proof.
     { rewrite (N.shiftl_spec_high' w 16 m H16ge).
       apply (N_testbit_high_of_lt_pow2 w 32 (m - 16) Hw Hm16). }
     rewrite Hbit.
+    rewrite andb_false_r.
     reflexivity.
 Qed.
 
