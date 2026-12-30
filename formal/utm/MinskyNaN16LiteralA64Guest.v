@@ -424,8 +424,11 @@ Lemma a64_guest_cell_addr_of_nat :
     N.add a64_guest_mem_base (N.mul 8%N (N.of_nat a)).
 Proof.
   intros a Ha.
-  unfold a64_guest_cell_addr, a64_idx_addr.
-  cbn [a64_idx_addr_scaled].
+  unfold a64_guest_cell_addr, a64_idx_addr, a64_idx_addr_scaled.
+  change (N.land
+    (N.add a64_guest_mem_base (N.shiftl (N.of_nat a) 3%N))
+    a64_mask64 =
+    N.add a64_guest_mem_base (N.mul 8%N (N.of_nat a))).
   rewrite N.shiftl_mul_pow2.
   cbn [N.pow].
   rewrite N.mul_comm.
