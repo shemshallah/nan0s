@@ -3303,6 +3303,18 @@ Proof.
   exact (a64_guest_state_ok_set_guest_pc bound tn L s 0%N p Hstate).
 Qed.
 
+Lemma a64_guest_state_ok_set_guest_pc_value :
+  forall bound tn L s p v,
+    A64GuestStateOk bound tn L s ->
+    v = N.of_nat p ->
+    A64GuestStateOk bound tn (a64_guest_lp_set_pc L p)
+      (a64_set_reg s 20 v).
+Proof.
+  intros bound tn L s p v Hstate Hv.
+  rewrite Hv.
+  apply a64_guest_state_ok_set_guest_pc_reg. exact Hstate.
+Qed.
+
 Lemma a64_run_h_jmpf_program :
   forall bound tn L s rest,
     A64GuestStateOk bound tn L s ->
@@ -3376,8 +3388,9 @@ Proof.
     change (A64GuestStateOk bound tn
       (a64_guest_lp_set_pc L (N.to_nat (a64_h_jmpf_value s)))
       (a64_set_reg s1 20 (a64_h_jmpf_value s))).
-    rewrite <- (N2Nat.id (a64_h_jmpf_value s)).
-    apply a64_guest_state_ok_set_guest_pc_reg. exact Hstate1. }
+    apply (a64_guest_state_ok_set_guest_pc_value bound tn L s1
+      (N.to_nat (a64_h_jmpf_value s)) (a64_h_jmpf_value s) Hstate1).
+    symmetry. apply N2Nat.id. }
   assert (Hstate2 : A64GuestStateOk bound tn
     (a64_guest_lp_set_pc L (N.to_nat (a64_h_jmpf_value s))) s2).
   { unfold s2. apply a64_guest_state_ok_set_pc. exact Hstate_and. }
@@ -3518,4 +3531,5 @@ Print Assumptions a64_rel_target_h_jmpf.
 Print Assumptions a64_exec_h_jmpf_ubfx.
 Print Assumptions a64_exec_h_jmpf_and.
 Print Assumptions a64_guest_state_ok_set_guest_pc_reg.
+Print Assumptions a64_guest_state_ok_set_guest_pc_value.
 Print Assumptions a64_run_h_jmpf_program.
