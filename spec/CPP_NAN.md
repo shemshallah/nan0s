@@ -3231,8 +3231,30 @@ order for the rest of the P1 C++17 track.
   `#define`/`#undef`/`#ifdef`/`defined()` (`!C0064`), use after `#undef` and
   function-like UCN macro without parentheses (`!C0006`), and too few
   arguments (`!C0007`), rejected by both hosts.  Limits: UCN escapes in
-  function-like macro parameter names remain open (raw UTF-8 parameter bytes
-  are matched); no new scratch words.
+  function-like macro parameter names are covered by `ncc_ucnparam_gate`
+  below; no new scratch words.
+
+- **Universal character names in function-like macro parameters**
+  (`tools/ncc_ucnparam_gate.sh`): `mp_take_ident` scans a canonical
+  identifier from an arbitrary source span (raw UTF-8 bytes and valid
+  `\uXXXX`/`\UXXXXXXXX` escapes) into a byte buffer, returning the new source
+  pointer and canonical length.  `mp_define_func` uses it to canonicalize
+  parameter names into parameter slots (22-byte cap); `mpe_b_ident`/
+  `mpe_bi_scanned` and `mpe_hs_name` canonicalize replacement-body parameter
+  references, so parameter substitution and `#` stringification work with
+  raw or UCN spellings in definitions, bodies and multi-parameter lists;
+  unmatched body identifiers are copied in canonical UTF-8.  Invalid
+  parameter-list characters/UCNs preserve a character in the output for the
+  lexer (`!C0064` for bad UCNs), while invalid body UCNs keep their backslash
+  for lexer validation.  Positive covers UCN/raw parameter names, mixed body
+  spellings, multiple parameters, stringification and host clang++/g++ C++17
+  parity/native x86-64; 10 negatives cover invalid/basic/surrogate/
+  out-of-range UCNs in parameter lists (`!C0064`), too few arguments
+  (`!C0007`), function-like macros used without parens and undeclared
+  parameter references in the body (`!C0006`), and invalid body UCNs
+  (`!C0064`), rejected by both hosts.  Limits: duplicate canonical parameter
+  names and `##` token pasting with UCN parameter names are not separately
+  tested; no new scratch words.
 
 - **Class member functions returning pointer-to-array**
   (`tools/ncc_cpp_mempta_gate.sh`): `p_at_inline_pta` detects in-class

@@ -453,6 +453,87 @@ ADD r1,r8,r0
 MOVI r2,0
 RET
 
+; mp_take_ident: r1=src r2=end (0 = NUL-terminated) r3=dst
+; Scan an identifier (raw UTF-8 bytes and/or valid UCN escapes) into dst
+; as canonical UTF-8.  Returns r1=new src, r2=canonical byte length (0 when
+; no identifier starts at src).
+mp_take_ident:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r3,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+mti_l:
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @mti_inbounds
+CMPS r1,r2
+JMP[GE] @mti_fin
+mti_inbounds:
+LDB r6,r1,0
+MOVI r7,92
+CMP r6,r7
+JMP[NE] @mti_raw
+; valid UCN escape?
+ADDI r3,r14,-1
+LD r7,r3,0
+ADDI r3,r14,-2
+LD r3,r3,0
+ADD r3,r3,r7
+CALL @mp_try_ucn
+CMP r2,r0
+JMP[EQ] @mti_fin
+ADDI r3,r14,-4
+ST r1,r3,0
+ADDI r3,r14,-1
+LD r4,r3,0
+ADD r4,r4,r2
+ST r4,r3,0
+JMP @mti_l
+mti_raw:
+ADD r1,r6,r0
+ADDI r3,r14,-1
+LD r7,r3,0
+CMP r7,r0
+JMP[NE] @mti_idc
+CALL @mp_id0
+JMP @mti_idcheck
+mti_idc:
+CALL @mp_idc
+mti_idcheck:
+CMP r1,r0
+JMP[EQ] @mti_fin
+LD r6,r0,#W_MPCHAR
+ADDI r3,r14,-1
+LD r7,r3,0
+ADDI r4,r14,-2
+LD r4,r4,0
+ADD r4,r4,r7
+STB r6,r4,0
+ADD r7,r7,r13
+ST r7,r3,0
+ADDI r4,r14,-4
+LD r1,r4,0
+ADD r1,r1,r13
+ST r1,r4,0
+JMP @mti_l
+mti_fin:
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+ADDI r14,r14,-5
+LD r15,r14,0
+RET
+
 ; ------------------------------------------------------------------ output
 ; mp_putc: r1=char -> append to W_MPDST
 mp_putc:
@@ -696,52 +777,51 @@ JMP[EQ] @mdf_pdone
 MOVI r3,46
 CMP r2,r3
 JMP[EQ] @mdf_variadic
-; read one parameter name into slot W_MPARGN
+; read one canonical parameter name into slot W_MPARGN
 LD r2,r0,#W_MPARGN
 MOVI r3,#MPPARAMMAX
 CMP r2,r3
 JMP[GE] @mdf_pskip
-MOVI r3,#MPPARAMSZ
-MUL r3,r2,r3
-LD r4,r0,#W_MPENT
-ADD r3,r4,r3
-ADDI r3,r3,#MPPARAMOFF
-STB r0,r3,0
-LD r4,r0,#W_MPCUR
-LDB r1,r4,0
-CALL @mp_id0
-CMP r1,r0
-JMP[EQ] @mdf_pskip
+LD r1,r0,#W_MPCUR
+MOVI r2,0
+LA r3,#MPTMP
+CALL @mp_take_ident
+CMP r2,r0
+JMP[EQ] @mdf_badparam
+ST r1,r0,#W_MPCUR
+LD r4,r0,#W_MPARGN
+MOVI r5,#MPPARAMSZ
+MUL r4,r4,r5
+LD r5,r0,#W_MPENT
+ADD r4,r5,r4
+ADDI r4,r4,#MPPARAMOFF
+MOVI r5,0
+LA r6,#MPTMP
 mdf_pc:
-LD r4,r0,#W_MPCUR
-LDB r1,r4,0
-CALL @mp_idc
-CMP r1,r0
-JMP[EQ] @mdf_pend
-LD r4,r0,#W_MPCUR
-LDB r1,r4,0
-ST r1,r0,#W_MPCHAR
-; slot address again
-LD r2,r0,#W_MPARGN
-MOVI r3,#MPPARAMSZ
-MUL r3,r2,r3
-LD r4,r0,#W_MPENT
-ADD r3,r4,r3
-ADDI r3,r3,#MPPARAMOFF
-LDB r5,r3,0
-MOVI r6,22
-CMP r5,r6
-JMP[GE] @mdf_padv
-ADD r5,r5,r13
-STB r5,r3,0
+CMP r5,r2
+JMP[GE] @mdf_pc_end
+MOVI r7,22
+CMP r5,r7
+JMP[GE] @mdf_pc_end
+LDB r7,r6,0
+ADDI r3,r4,1
 ADD r3,r3,r5
-LD r1,r0,#W_MPCHAR
-STB r1,r3,0
-mdf_padv:
+STB r7,r3,0
+ADD r5,r5,r13
+ADD r6,r6,r13
+JMP @mdf_pc
+mdf_pc_end:
+STB r5,r4,0
+JMP @mdf_pend
+mdf_badparam:
+; leave an invalid parameter character in the output for the lexer
+LD r2,r0,#W_MPCUR
+LDB r1,r2,0
+CALL @mp_putc
 LD r1,r0,#W_MPCUR
 ADD r1,r1,r13
 ST r1,r0,#W_MPCUR
-JMP @mdf_pc
+JMP @mdf_pskip
 mdf_variadic:
 LD r1,r0,#W_MPCUR
 ADDI r1,r1,3
@@ -3183,7 +3263,25 @@ JMP[EQ] @mpe_b_lit
 MOVI r4,35
 CMP r3,r4
 JMP[EQ] @mpe_b_hash
-ADD r1,r3,r0
+LD r3,r0,#W_MPCHAR
+MOVI r4,92
+CMP r3,r4
+JMP[NE] @mpe_b_chkid
+LD r1,r0,#W_MPENT
+LD r2,r0,#W_MPI
+ADD r1,r1,r2
+ADDI r1,r1,#MPBODY
+LD r2,r0,#W_MPENT
+LD r3,r0,#W_MPBLEN
+ADD r2,r2,r3
+ADDI r2,r2,#MPBODY
+LA r3,#MPTMP
+CALL @mp_take_ident
+CMP r2,r0
+JMP[EQ] @mpe_b_char
+JMP @mpe_bi_scanned
+mpe_b_chkid:
+LD r1,r0,#W_MPCHAR
 CALL @mp_id0
 CMP r1,r0
 JMP[EQ] @mpe_b_char
@@ -3344,43 +3442,32 @@ ADD r1,r1,r13
 ST r1,r0,#W_MPI
 JMP @mpe_hs_sp
 mpe_hs_name:
-LD r2,r0,#W_MPI
-ST r2,r0,#W_MPJ
-mpe_hs_nl:
-LD r2,r0,#W_MPJ
-LD r3,r0,#W_MPBLEN
-CMP r2,r3
-JMP[GE] @mpe_hs_end
-LD r4,r0,#W_MPENT
-ADD r4,r4,r2
-ADDI r4,r4,#MPBODY
-LDB r1,r4,0
-CALL @mp_idc
-CMP r1,r0
-JMP[EQ] @mpe_hs_end
-LD r2,r0,#W_MPJ
-ADD r2,r2,r13
-ST r2,r0,#W_MPJ
-JMP @mpe_hs_nl
-mpe_hs_end:
 LD r1,r0,#W_MPENT
 LD r2,r0,#W_MPI
 ADD r1,r1,r2
 ADDI r1,r1,#MPBODY
-LD r2,r0,#W_MPJ
-LD r3,r0,#W_MPI
-SUB r2,r2,r3
+LD r2,r0,#W_MPENT
+LD r3,r0,#W_MPBLEN
+ADD r2,r2,r3
+ADDI r2,r2,#MPBODY
+LA r3,#MPTMP
+CALL @mp_take_ident
+LD r3,r0,#W_MPENT
+ADDI r3,r3,#MPBODY
+SUB r1,r1,r3
+ST r1,r0,#W_MPJ
+LA r3,#MPTMP
+ST r3,r0,#W_MPK
+ST r2,r0,#W_MPN
+mpe_hs_end:
+LD r1,r0,#W_MPK
+LD r2,r0,#W_MPN
 CALL @mp_param_find
 LA r2,0xFFFFFFFF
 CMP r1,r2
 JMP[NE] @mpe_hs_param
-LD r1,r0,#W_MPENT
-LD r2,r0,#W_MPI
-ADD r1,r1,r2
-ADDI r1,r1,#MPBODY
-LD r2,r0,#W_MPJ
-LD r3,r0,#W_MPI
-SUB r2,r2,r3
+LD r1,r0,#W_MPK
+LD r2,r0,#W_MPN
 CALL @mp_is_va
 CMP r1,r0
 JMP[EQ] @mpe_hash_copy
@@ -3439,34 +3526,26 @@ MOVI r1,35
 CALL @mp_sub_putc
 JMP @mpe_b_l
 mpe_b_ident:
-LD r2,r0,#W_MPI
-ST r2,r0,#W_MPJ
-mpe_bi_l:
-LD r2,r0,#W_MPJ
-LD r3,r0,#W_MPBLEN
-CMP r2,r3
-JMP[GE] @mpe_bi_end
-LD r4,r0,#W_MPENT
-ADD r4,r4,r2
-ADDI r4,r4,#MPBODY
-LDB r1,r4,0
-CALL @mp_idc
-CMP r1,r0
-JMP[EQ] @mpe_bi_end
-LD r2,r0,#W_MPJ
-ADD r2,r2,r13
-ST r2,r0,#W_MPJ
-JMP @mpe_bi_l
-mpe_bi_end:
 LD r1,r0,#W_MPENT
 LD r2,r0,#W_MPI
 ADD r1,r1,r2
 ADDI r1,r1,#MPBODY
-LD r2,r0,#W_MPJ
-LD r3,r0,#W_MPI
-SUB r2,r2,r3
-ST r1,r0,#W_MPK
+LD r2,r0,#W_MPENT
+LD r3,r0,#W_MPBLEN
+ADD r2,r2,r3
+ADDI r2,r2,#MPBODY
+LA r3,#MPTMP
+CALL @mp_take_ident
+mpe_bi_scanned:
+LD r3,r0,#W_MPENT
+ADDI r3,r3,#MPBODY
+SUB r3,r1,r3
+ST r3,r0,#W_MPJ
+LA r3,#MPTMP
+ST r3,r0,#W_MPK
 ST r2,r0,#W_MPN
+LD r1,r0,#W_MPK
+LD r2,r0,#W_MPN
 CALL @mp_is_va
 CMP r1,r0
 JMP[NE] @mpe_bi_va
@@ -3476,22 +3555,16 @@ CALL @mp_param_find
 LA r2,0xFFFFFFFF
 CMP r1,r2
 JMP[NE] @mpe_bi_arg
-; copy the identifier unchanged
-LD r4,r0,#W_MPI
-LD r5,r0,#W_MPJ
+; copy the canonical identifier unchanged
+LD r4,r0,#W_MPK
+LD r5,r0,#W_MPN
 mpe_bi_cp:
-CMP r4,r5
-JMP[GE] @mpe_bi_done
-LD r1,r0,#W_MPENT
-ADD r1,r1,r4
-ADDI r1,r1,#MPBODY
-LDB r1,r1,0
-ST r4,r0,#W_MPI
-ST r5,r0,#W_MPJ
+CMP r5,r0
+JMP[EQ] @mpe_bi_done
+LDB r1,r4,0
 CALL @mp_sub_putc
-LD r4,r0,#W_MPI
-LD r5,r0,#W_MPJ
 ADD r4,r4,r13
+SUB r5,r5,r13
 JMP @mpe_bi_cp
 mpe_bi_done:
 LD r1,r0,#W_MPJ
