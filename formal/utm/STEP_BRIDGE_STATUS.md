@@ -3592,7 +3592,13 @@ unchanged.  It also proves the native `h_movi` handler fragment
 guest-register-table store (`a64_guest_str_w_idx_fetch32_4`) supports
 `a64_run_h_movi_program`, which updates the selected guest register
 via `lset_word`, preserves `A64GuestStateOk`, reaches the branch
-target, and leaves halted/output state unchanged.
+target, and leaves halted/output state unchanged.  It also proves the
+five-instruction native `h_movhi` handler
+(`ldr w13,[x21,x9,lsl#2]; ubfx w13,w13,#0,#16;
+orr w13,w13,w11,lsl#16; str w13,[x21,x9,lsl#2]; b loop`) via
+`a64_run_h_movhi_program`, using the generic small-code fetch
+preservation lemma and updating the guest register slot with the
+composed extract/orr value.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
