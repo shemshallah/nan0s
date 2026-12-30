@@ -5064,9 +5064,7 @@ Proof.
       Hk0 eq_refl a64_decode_h_jmp_branch
       Hpc0 Hmem Hhalt eq_refl) as Hraw.
     rewrite Hraw. unfold s1, a64_exec.
-    rewrite Hpc.
-    assert (Hpc0f : N.of_nat (4 * 0)%nat = 0%N) by reflexivity.
-    rewrite Hpc0f, a64_rel_target_h_nop.
+    rewrite Hpc, a64_rel_target_h_nop.
     reflexivity. }
   assert (Hrun1 : a64_run 1%nat s = s1).
   { change (a64_step s = s1). exact Hstep1. }
