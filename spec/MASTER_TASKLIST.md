@@ -4574,9 +4574,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       10 negatives cover missing semicolon/bracket/array-end, wrong return
       dimension/pointer/string conversions, undeclared names and unknown
       class/member definitions rejected by both hosts; limits: base element
-      const on pointer-to-array returns and overloaded PTA-return signatures
-      not separately tested; new scratch W_PTA_PENDING at 0xF0974; gated by
-      `ncc_cpp_mempta_gate`.
+      const on pointer-to-array returns is covered by
+      `ncc_cpp_ptaretconst_gate` below; new scratch W_PTA_PENDING at
+      0xF0974; gated by `ncc_cpp_mempta_gate`.
 - [x] C++ direct nested function-pointer declarators returning
       pointer-to-array: p_funcptr_decl detects the inner `(*name)` opening
       after the initial outer star in `int (*(*name)(params))[N]`, consumes
@@ -5175,6 +5175,25 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       non-hex sequences, surrogates and out-of-range values (!C0064) rejected
       by both hosts; limits: no new scratch words; gated by
       `ncc_lineucn_gate`.
+- [x] Pointer-to-array return base element const: p_func's W_PTA_PENDING
+      hook wraps W_FUNCRET with ty_ptr_const when W_FUN_RETCONST captured
+      a const base element and clears W_FUN_RETCONST so SY_USED top-level
+      return-const is not stamped, while non-const PTA returns keep ty_ptr;
+      ty_pta_ptr_sig classifies returns as 0 non-PTA / 1 non-const PTA /
+      2 const PTA and func_retconst_conflict_check compares it when both
+      declarations are PTA returns, reporting !C0061 on pointee-const
+      mismatch; positive covers free and inline/out-of-line/const/static/
+      nested member PTA const returns, const/non-const pointer assignments,
+      non-const PTA mutation, return conversion adding const, indexing/
+      deref/sizeof, PTA-parameter overloads and member overloads with
+      different PTA returns with host clang++/g++ parity and native x86-64;
+      10 negatives cover inline/deref/static/free const PTA mutation,
+      const-drop assignment, const-dropping return, member/static
+      declaration-definition conflicts both ways and local const PTA pointer
+      mutation (!C000B/!C0061) rejected by both hosts; limits: free-function
+      PTA conflicts parsed by p_funcptr_decl/pfpd_outer and deeper element-
+      type cv mismatches remain unchecked; no new scratch words; gated by
+      `ncc_cpp_ptaretconst_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

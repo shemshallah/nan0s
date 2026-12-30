@@ -4183,6 +4183,46 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+
+; ty_pta_ptr_sig: r1=function return type -> r1=0 unless pointer-to-array,
+; 1 for pointer-to-array of non-const elements/pointee, 2 when the outer
+; pointer carries pointee const (const int (*)[N] return type).  Used to
+; compare pointer-to-array return element const across declarations and
+; definitions in func_retconst_conflict_check.
+ty_pta_ptr_sig:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @tpps_no
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_base
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[NE] @tpps_no
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_ptr_is_const
+CMP r1,r0
+JMP[NE] @tpps_const
+MOVI r1,1
+JMP @tpps_d
+tpps_const:
+MOVI r1,2
+JMP @tpps_d
+tpps_no:
+MOVI r1,0
+tpps_d:
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ty_litptr_norm: r1=type -> const pointer type when r1 is the special
 ; literal-const pointer (TY_PTR sign bit4), otherwise r1 unchanged.  Used to
 ; rank string literals like host const char* targets during overload scoring.
@@ -29536,22 +29576,26 @@ RET
 
 ; func_retconst_conflict_check: r1=new function/method symbol index.  Scan
 ; earlier SK_FUNC symbols with identical name and parameter signature (via
-; sym_same_sig) and reject a mismatch in top-level return const with !C0061.
+; sym_same_sig) and reject a mismatch in top-level return const or in
+; pointer-to-array return pointee const with !C0061.
 func_retconst_conflict_check:
 ST r15,r14,0
 ADD r14,r14,r13
+; locals: -7 new sym, -6 new entry, -5 new top-level retconst,
+; -4 new PTA return key, -3 loop idx, -2 candidate entry, -1 scratch
 ST r1,r14,0
 ADD r14,r14,r13
+MOVI r2,6
+frcc_zero_l:
 ST r0,r14,0
 ADD r14,r14,r13
-ST r0,r14,0
-ADD r14,r14,r13
-ST r0,r14,0
-ADD r14,r14,r13
-ADDI r3,r14,-4
+SUB r2,r2,r13
+CMP r2,r0
+JMP[NE] @frcc_zero_l
+ADDI r3,r14,-7
 LD r1,r3,0
 CALL @sym_entry
-ADDI r3,r14,-1
+ADDI r3,r14,-6
 ST r1,r3,0
 LD r2,r1,#SY_USED
 LA r3,0x00080000
@@ -29561,26 +29605,34 @@ CMP r2,r0
 JMP[EQ] @frcc_nb_done
 MOVI r4,1
 frcc_nb_done:
-ADDI r3,r14,-2
+ADDI r3,r14,-5
 ST r4,r3,0
+ADDI r3,r14,-6
+LD r1,r3,0
+LD r1,r1,#SY_TYPE
+CALL @ty_pta_ptr_sig
+ADDI r3,r14,-4
+ST r1,r3,0
 frcc_loop:
 ADDI r3,r14,-3
 LD r2,r3,0
 LD r4,r0,#W_SYMUSED
 CMP r2,r4
 JMP[GE] @frcc_done
-ADDI r3,r14,-4
+ADDI r3,r14,-7
 LD r1,r3,0
 CMP r2,r1
 JMP[EQ] @frcc_next
 SHL r3,r2,4
 LA r4,#NCC_SYMB
 ADD r3,r3,r4
+ADDI r4,r14,-2
+ST r3,r4,0
 LD r4,r3,#SY_KIND
 MOVI r5,#SK_FUNC
 CMP r4,r5
 JMP[NE] @frcc_next
-ADDI r4,r14,-1
+ADDI r4,r14,-6
 LD r4,r4,0
 LD r5,r4,#SY_HASH
 LD r6,r3,#SY_HASH
@@ -29613,21 +29665,39 @@ frcc_name_ok:
 LD r5,r3,#SY_USED
 LA r6,0x00080000
 BOOL.8 r5,r5,r6
-ADDI r4,r14,-2
+ADDI r4,r14,-5
 LD r4,r4,0
 CMP r4,r0
 JMP[NE] @frcc_new_one
 CMP r5,r0
 JMP[NE] @frcc_sigcheck
-JMP @frcc_next
+JMP @frcc_chk_pta
 frcc_new_one:
 CMP r5,r0
 JMP[EQ] @frcc_sigcheck
-JMP @frcc_next
+JMP @frcc_chk_pta
+frcc_chk_pta:
+; compare pointer-to-array return pointee const when both are PTA returns
+ADDI r3,r14,-4
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @frcc_next
+ADDI r3,r14,-2
+LD r1,r3,0
+LD r1,r1,#SY_TYPE
+CALL @ty_pta_ptr_sig
+CMP r1,r0
+JMP[EQ] @frcc_next
+ADDI r3,r14,-4
+LD r2,r3,0
+CMP r1,r2
+JMP[EQ] @frcc_next
+; fall through to matching-signature diagnostic
 frcc_sigcheck:
-ADDI r4,r14,-1
+ADDI r4,r14,-6
 LD r1,r4,0
-ADDI r2,r3,0
+ADDI r4,r14,-2
+LD r2,r4,0
 CALL @sym_same_sig
 CMP r1,r0
 JMP[EQ] @frcc_next
@@ -29640,7 +29710,7 @@ ADD r2,r2,r13
 ST r2,r3,0
 JMP @frcc_loop
 frcc_done:
-ADDI r14,r14,-4
+ADDI r14,r14,-7
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -59598,9 +59668,16 @@ MOVI r2,10
 CALL @p_expect_p
 LD r1,r0,#W_FUNCRET
 CALL @p_array_suffix
+LD r2,r0,#W_FUN_RETCONST
+CMP r2,r0
+JMP[EQ] @pfu_pta_nonconst
+CALL @ty_ptr_const
+JMP @pfu_pta_store
+pfu_pta_nonconst:
 CALL @ty_ptr
+pfu_pta_store:
 ST r1,r0,#W_FUNCRET
-; return type is now a pointer to array (top-level pointer is not const)
+; return type is now pointer-to-array; base const consumed into pointer sign
 ST r0,r0,#W_FUN_RETCONST
 pfu_no_pta_ret:
 ; stamp override/final/pure flags on the method symbol

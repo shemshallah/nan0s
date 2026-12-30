@@ -3382,9 +3382,9 @@ order for the rest of the P1 C++17 track.
   members, nested classes, indexing and sizeof with host clang++/g++ parity
   and native x86-64; 10 negatives cover missing semicolon/bracket/array-end,
   wrong return dimension/pointer/string conversions, undeclared names and
-  unknown class/member definitions rejected by both hosts.  Limits: base
-  element const on pointer-to-array returns and overloaded member PTA
-  return signatures are not separately tested; new scratch `W_PTA_PENDING` at
+  unknown class/member definitions rejected by both hosts.  Limits:
+  base element const on pointer-to-array returns is covered by
+  `ncc_cpp_ptaretconst_gate` below; new scratch `W_PTA_PENDING` at
   `0xF0974`.
 
 - **Direct nested function-pointer declarators returning pointer-to-array**
@@ -4196,6 +4196,29 @@ order for the rest of the P1 C++17 track.
   cover incomplete 4/8-digit sequences, non-hex digits, surrogate codepoints
   in both forms and out-of-range values (`!C0064`), rejected by both hosts.
   Limits: no new scratch words.
+
+- **Pointer-to-array return base element const**
+  (`tools/ncc_cpp_ptaretconst_gate.sh`): `p_func`'s `W_PTA_PENDING` hook
+  now wraps the assembled array return type with `ty_ptr_const` when
+  `W_FUN_RETCONST` captured a const base element (`const T (*f())[N]`), then
+  clears `W_FUN_RETCONST` so the pointer-to-array return does not stamp
+  top-level return-const metadata; non-const PTA returns still use `ty_ptr`.
+  The new `ty_pta_ptr_sig` helper classifies return types as non-PTA,
+  non-const-PTA or const-PTA, and `func_retconst_conflict_check` compares
+  this key when both declarations are PTA returns, reporting `!C0061` on
+  pointee-const mismatches.  Positive covers free functions and
+  inline/out-of-line, const, static and nested-class member PTA const
+  returns, const/non-const pointer assignments, non-const PTA mutation,
+  non-const-to-const return conversion, indexing/deref/sizeof, PTA-parameter
+  overload selection and member overloads with different PTA returns with
+  host clang++/g++ C++17 parity and native x86-64; 10 negatives cover
+  inline/deref/static/free const PTA mutation, const-drop assignment,
+  const-dropping return, member/static declaration-definition PTA
+  pointee-const conflicts in both directions and local const PTA pointer
+  mutation (`!C000B`/`!C0061`), rejected by both hosts.  Limits:
+  free-function PTA declaration conflicts parsed through
+  `p_funcptr_decl`/`pfpd_outer` and deeper element-type cv mismatches inside
+  PTA element types remain unchecked; no new scratch words.
 
 ## What else works
 
