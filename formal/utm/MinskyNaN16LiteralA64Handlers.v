@@ -2799,6 +2799,111 @@ Proof.
   { unfold s7, s6, s5, s4, s3, s2, s1. reflexivity. }
 Qed.
 
+
+Lemma a64_guest_cell_addr_nat_neq_small :
+  forall a k,
+    (a < 4366)%nat ->
+    (k < 256)%nat ->
+    a64_guest_cell_addr (N.of_nat a) <> N.of_nat k.
+Proof.
+  intros a k Ha Hk H.
+  rewrite a64_guest_cell_addr_of_nat in H by exact Ha.
+  apply (f_equal N.to_nat) in H.
+  rewrite N2Nat.inj_add, N2Nat.inj_mul in H.
+  change (N.to_nat 8%N) with 8%nat in H.
+  try rewrite !Nat2N.id in H.
+  assert (Hc : (255%N < a64_guest_mem_base)%N)
+    by (vm_compute; reflexivity).
+  assert (Hgt : (255 < N.to_nat a64_guest_mem_base)%nat).
+  { pose proof (N_lt_to_nat_lt _ _ Hc) as Hlt.
+    change (N.to_nat 255%N < N.to_nat a64_guest_mem_base)%nat in Hlt.
+    exact Hlt. }
+  lia.
+Qed.
+
+Lemma a64_guest_str_x_idx_fetch32_of_nat :
+  forall s rt rm a k,
+    (k < 252)%nat ->
+    (a < 4366)%nat ->
+    a64_reg s 19 = a64_guest_mem_base ->
+    a64_reg s rm = N.of_nat a ->
+    (rt < 31)%nat ->
+    a64_fetch32 (a64_mem (a64_exec (a64_str_x_idx rt 19 rm) s))
+      (N.of_nat k) =
+    a64_fetch32 (a64_mem s) (N.of_nat k).
+Proof.
+  intros s rt rm a k Hk Ha Hb Hid Hrt.
+  assert (Hadd1 : N.add (N.of_nat k) 1%N = N.of_nat (k + 1)%nat) by
+    (apply a64_N_of_nat_add1).
+  assert (Hadd2 : N.add (N.of_nat k) 2%N = N.of_nat (k + 2)%nat) by
+    (apply a64_N_of_nat_add2).
+  assert (Hadd3 : N.add (N.of_nat k) 3%N = N.of_nat (k + 3)%nat) by
+    (apply a64_N_of_nat_add3).
+  unfold a64_fetch32, a64_byte.
+  rewrite Hadd1, Hadd2, Hadd3.
+  assert (Hne0 : N.of_nat k <> a64_guest_cell_addr (N.of_nat a)).
+  { intro Hq. exact (a64_guest_cell_addr_nat_neq_small a k Ha ltac:(lia)
+      (eq_sym Hq)). }
+  assert (Hne1 : N.of_nat (k + 1)%nat <>
+                 a64_guest_cell_addr (N.of_nat a)).
+  { intro Hq. exact (a64_guest_cell_addr_nat_neq_small a (k + 1)%nat
+      Ha ltac:(lia) (eq_sym Hq)). }
+  assert (Hne2 : N.of_nat (k + 2)%nat <>
+                 a64_guest_cell_addr (N.of_nat a)).
+  { intro Hq. exact (a64_guest_cell_addr_nat_neq_small a (k + 2)%nat
+      Ha ltac:(lia) (eq_sym Hq)). }
+  assert (Hne3 : N.of_nat (k + 3)%nat <>
+                 a64_guest_cell_addr (N.of_nat a)).
+  { intro Hq. exact (a64_guest_cell_addr_nat_neq_small a (k + 3)%nat
+      Ha ltac:(lia) (eq_sym Hq)). }
+  rewrite (a64_guest_str_x_idx_other s rt rm (N.of_nat a)
+    (N.of_nat k) Hb Hid Hrt Hne0).
+  rewrite (a64_guest_str_x_idx_other s rt rm (N.of_nat a)
+    (N.of_nat (k + 1)%nat) Hb Hid Hrt Hne1).
+  rewrite (a64_guest_str_x_idx_other s rt rm (N.of_nat a)
+    (N.of_nat (k + 2)%nat) Hb Hid Hrt Hne2).
+  rewrite (a64_guest_str_x_idx_other s rt rm (N.of_nat a)
+    (N.of_nat (k + 3)%nat) Hb Hid Hrt Hne3).
+  reflexivity.
+Qed.
+
+Lemma a64_guest_mem_ok_str_x_idx :
+  forall bound mem s rt rm a,
+    (bound <= 4366)%nat ->
+    A64GuestMemOk bound mem s ->
+    a64_reg s 19 = a64_guest_mem_base ->
+    a64_reg s rm = N.of_nat a ->
+    (a < bound)%nat ->
+    (rt < 31)%nat ->
+    A64GuestMemOk bound
+      (fun a' =>
+        if Nat.eqb a' a
+        then N.land (a64_reg s rt) a64_mask64
+        else mem a')
+      (a64_exec (a64_str_x_idx rt 19 rm) s).
+Proof.
+  intros bound mem s rt rm a Hb Hok Hbase Hidx Ha Hrt a' Ha'.
+  destruct (Nat.eq_dec a' a) as [-> | Hne].
+  - rewrite (a64_guest_str_x_idx_mem s rt rm (N.of_nat a)
+      Hbase Hidx Hrt).
+    rewrite Nat.eqb_refl.
+    reflexivity.
+  - assert (Hdisj :
+      a64_guest_cell_addr (N.of_nat a') <>
+      a64_guest_cell_addr (N.of_nat a)).
+    { intro Heq. apply Hne. apply a64_guest_cell_addr_inj.
+      - eapply Nat.lt_le_trans; [exact Ha' | exact Hb].
+      - eapply Nat.lt_le_trans; [exact Ha | exact Hb].
+      - exact Heq. }
+    rewrite (a64_guest_str_x_idx_other s rt rm (N.of_nat a)
+      (a64_guest_cell_addr (N.of_nat a')) Hbase Hidx Hrt Hdisj).
+    rewrite (Hok a' Ha').
+    destruct (Nat.eqb a' a) eqn:E.
+    + apply Nat.eqb_eq in E. contradiction.
+    + reflexivity.
+Qed.
+
+
 Print Assumptions a64_decode_h_jmp_mov.
 Print Assumptions a64_decode_h_jmp_branch.
 Print Assumptions a64_rel_target_h_jmp.
@@ -2888,3 +2993,6 @@ Print Assumptions a64_exec_h_ld_and.
 Print Assumptions a64_exec_h_ld_ldrx.
 Print Assumptions a64_exec_h_ld_ubfx.
 Print Assumptions a64_run_h_ld_program.
+Print Assumptions a64_guest_cell_addr_nat_neq_small.
+Print Assumptions a64_guest_str_x_idx_fetch32_of_nat.
+Print Assumptions a64_guest_mem_ok_str_x_idx.

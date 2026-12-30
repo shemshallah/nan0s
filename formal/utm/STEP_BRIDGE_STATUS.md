@@ -3625,7 +3625,11 @@ flag cell and preserving the dispatcher state invariant.
 str w1,[x21,x9,lsl#2]; b loop`): it computes the masked guest cell
 index, projects the cell through `A64GuestMemOk`, extracts bits 16–47,
 stores the result into the destination guest register, and preserves
-the dispatcher invariant.
+the dispatcher invariant.  The storage-side counterparts are prepared:
+`a64_guest_cell_addr_nat_neq_small`,
+`a64_guest_str_x_idx_fetch32_of_nat`, and
+`a64_guest_mem_ok_str_x_idx` prove code-fetch preservation and the
+`A64GuestMemOk` update relation for 64-bit guest-cell stores.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
