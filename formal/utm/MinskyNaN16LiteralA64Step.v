@@ -5805,8 +5805,11 @@ Proof.
         (N.of_nat (24 + length data + dst_off)) bsrc
         (N.of_nat (24 + (src_off + 1) + j)) Hne).
       specialize (Hsrc (S j) ltac:(lia)).
+      replace (24 + src_off + S j)%nat with (24 + src_off + 1 + j)%nat
+        in Hsrc by lia.
       replace (src_off + S j)%nat with (src_off + 1 + j)%nat in Hsrc by lia.
-      replace (24 + (src_off + 1) + j)%nat with (24 + src_off + 1 + j)%nat by lia.
+      replace (24 + (src_off + 1) + j)%nat with (24 + src_off + 1 + j)%nat
+        by lia.
       exact Hsrc. }
     assert (Hlen' : ((src_off + 1) + k' <= length data)%nat) by lia.
     assert (Hbound' : (24 + length data + (dst_off + 1) + k' < 2 ^ 64)%nat)
