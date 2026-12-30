@@ -6657,8 +6657,7 @@ Proof.
     (a64_guest_lp_set_mem tn L idx_nat val) s7).
   { unfold s7. apply a64_guest_state_ok_set_pc. exact Hstate6. }
   assert (Hrun7 : a64_run 7%nat s = s7).
-  { change (a64_step (a64_step (a64_step (a64_step (a64_step
-      (a64_step (a64_step s))))))) = s7).
+  { change (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step s)))))) = s7).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5, Hstep6, Hstep7.
     reflexivity. }
   unfold idx_nat, idx, cell, val in *.
