@@ -3724,7 +3724,7 @@ Proof.
   intros a k m Ha Hkm.
   assert (Hdiv : N.shiftr a k = 0%N).
   { rewrite N.shiftr_div_pow2. apply N.div_small. exact Ha. }
-  assert (Hm : m = (m - k) + k)%N.
+  assert (Hm : (m = (m - k) + k)%N).
   { symmetry. apply N.sub_add. exact Hkm. }
   rewrite Hm.
   rewrite <- (N.shiftr_spec' a k (m - k)).
