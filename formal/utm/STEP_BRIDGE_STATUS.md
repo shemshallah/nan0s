@@ -3658,7 +3658,11 @@ handler (`str w20,[x21,#60]; mov w20,w11; b loop`): it saves the current
 guest PC into register slot 15, switches the guest PC to the target
 immediate, preserves dispatch state, and holds up under the code fetch
 after the store.  `a64_run_h_nop_program` proves the one-instruction
-`h_nop` branch handler.
+`h_nop` branch handler.  `a64_run_h_callr_program` proves the native
+call-through-register handler (`str w20,[x21,#60];
+ldr w20,[x21,x10,lsl#2]; and w20,w20,w25; b loop`), combining the
+return-slot store with the masked register jump while preserving the
+dispatcher invariant and code fetch after the store.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
