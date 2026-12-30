@@ -2040,8 +2040,7 @@ Proof.
     rewrite Hstep1, Hstep2, Hstep3.
     reflexivity. }
   assert (Hrun5 : a64_run 5%nat s = s5).
-  { change (a64_step (a64_step (a64_step (a64_step
-      (a64_step s))))) = s5).
+  { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
     reflexivity. }
   rewrite Hrun5.
