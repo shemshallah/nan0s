@@ -3612,6 +3612,10 @@ handlers (`ubfx w14,w11,#0,#5; ldr w13,[x21,x10,lsl#2];
 lsl/lsr/asr w2,w13,w14; b fin_z`) in one parametric theorem
 `a64_run_h_shift_program`, which computes the low-32 shifted guest
 register value and preserves the dispatcher state invariant.
+`a64_run_h_addsub_program` covers the native `h_add` / `h_sub` prefix
+(`ldr w13; ldr w14; adds/subs w2,w13,w14; cset w3,cs/cc; b fin_zl`),
+proving the low-32 add/sub result, the carry-derived `w3` bit, and
+preservation of `A64GuestStateOk`.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

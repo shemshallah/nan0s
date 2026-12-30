@@ -4754,6 +4754,8 @@ def main() -> int:
                 "Lemma a64_run_fin_zl_program",
                 "Definition a64_h_shift_program",
                 "Lemma a64_run_h_shift_program",
+                "Definition a64_h_addsub_program",
+                "Lemma a64_run_h_addsub_program",
             )
         ),
     )

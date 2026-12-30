@@ -1759,6 +1759,317 @@ Proof.
   { unfold s4, s3, s2, s1. reflexivity. }
 Qed.
 
+
+Definition a64_h_addsub_program (is_sub : bool) : list A64Instr :=
+  [a64_ldr_w_idx 13 21 10;
+   a64_ldr_w_idx 14 21 12;
+   a64_adds_reg false is_sub 2 13 14;
+   a64_cset false 3 (if is_sub then 3%N else 2%N);
+   a64_b 1%N].
+
+Lemma a64_decode_h_addsub_ldr14 :
+  a64_decode_word (a64_word (a64_ldr_w_idx 14 21 12)) =
+  Some (a64_ldr_w_idx 14 21 12).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_h_addsub_op :
+  forall is_sub,
+    a64_decode_word
+      (a64_word (a64_adds_reg false is_sub 2 13 14)) =
+    Some (a64_adds_reg false is_sub 2 13 14).
+Proof. intro is_sub. destruct is_sub; vm_compute; reflexivity. Qed.
+
+Lemma a64_decode_h_addsub_cset :
+  forall is_sub,
+    a64_decode_word
+      (a64_word
+        (a64_cset false 3 (if is_sub then 3%N else 2%N))) =
+    Some (a64_cset false 3 (if is_sub then 3%N else 2%N)).
+Proof. intro is_sub. destruct is_sub; vm_compute; reflexivity. Qed.
+
+Lemma a64_exec_h_addsub_ldr14 :
+  forall s,
+    a64_exec (a64_ldr_w_idx 14 21 12) s =
+    a64_set_reg s 14
+      (N.land
+        (a64_mem s
+          (a64_idx_addr false (a64_reg s 21) (a64_reg s 12)))
+        a64_mask32).
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_h_addsub_op :
+  forall s is_sub,
+    a64_exec (a64_adds_reg false is_sub 2 13 14) s =
+    a64_set_nzcv
+      (a64_set_reg s 2
+        (a64_add_or_sub_reg false is_sub
+          (N.land (a64_reg s 13) a64_mask32)
+          (N.land (a64_reg s 14) a64_mask32)))
+      (N.eqb
+        (a64_add_or_sub_reg false is_sub
+          (N.land (a64_reg s 13) a64_mask32)
+          (N.land (a64_reg s 14) a64_mask32)) 0%N)
+      (if is_sub
+       then N.leb (N.land (a64_reg s 14) a64_mask32)
+                  (N.land (a64_reg s 13) a64_mask32)
+       else N.leb a64_two32
+              (N.add (N.land (a64_reg s 13) a64_mask32)
+                     (N.land (a64_reg s 14) a64_mask32)))
+      (a64_sign_bit false
+        (a64_add_or_sub_reg false is_sub
+          (N.land (a64_reg s 13) a64_mask32)
+          (N.land (a64_reg s 14) a64_mask32)))
+      (if is_sub
+       then a64_overflow_sub false
+              (N.land (a64_reg s 13) a64_mask32)
+              (N.land (a64_reg s 14) a64_mask32)
+              (a64_add_or_sub_reg false is_sub
+                (N.land (a64_reg s 13) a64_mask32)
+                (N.land (a64_reg s 14) a64_mask32))
+       else a64_overflow_add false
+              (N.land (a64_reg s 13) a64_mask32)
+              (N.land (a64_reg s 14) a64_mask32)
+              (a64_add_or_sub_reg false is_sub
+                (N.land (a64_reg s 13) a64_mask32)
+                (N.land (a64_reg s 14) a64_mask32))).
+Proof.
+  intros s is_sub.
+  unfold a64_exec. cbn zeta.
+  destruct is_sub; reflexivity.
+Qed.
+
+Lemma a64_exec_h_addsub_cset :
+  forall s is_sub,
+    a64_exec
+      (a64_cset false 3 (if is_sub then 3%N else 2%N)) s =
+    a64_set_reg s 3
+      (N.of_nat
+        (if Bool.eqb (a64_cf s) (negb is_sub)
+         then 1%nat else 0%nat)).
+Proof.
+  intros s is_sub.
+  destruct is_sub.
+  - unfold a64_cset. unfold a64_exec. cbn zeta.
+    unfold a64_cond_holds. cbn [N.to_nat Nat.eqb].
+    destruct (a64_cf s); reflexivity.
+  - unfold a64_cset. unfold a64_exec. cbn zeta.
+    unfold a64_cond_holds. cbn [N.to_nat Nat.eqb].
+    destruct (a64_cf s); reflexivity.
+Qed.
+
+Lemma a64_run_h_addsub_program :
+  forall bound tn L s rest is_sub a b,
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_program_mem (a64_h_addsub_program is_sub) rest ->
+    a64_halted s = false ->
+    a64_reg s 10 = N.of_nat a ->
+    a64_reg s 12 = N.of_nat b ->
+    (a < 16)%nat ->
+    (b < 16)%nat ->
+    a64_pc (a64_run 5%nat s) = 20%N /\
+    A64GuestStateOk bound tn L (a64_run 5%nat s) /\
+    a64_reg (a64_run 5%nat s) 2 =
+      a64_add_or_sub_reg false is_sub
+        (N.land (nth a (lp_reg L) 0%N) a64_mask32)
+        (N.land (nth b (lp_reg L) 0%N) a64_mask32) /\
+    a64_reg (a64_run 5%nat s) 3 =
+      N.of_nat
+        (if Bool.eqb (a64_cf (a64_run 3%nat s)) (negb is_sub)
+         then 1%nat else 0%nat) /\
+    a64_halted (a64_run 5%nat s) = false /\
+    a64_out (a64_run 5%nat s) = a64_out s.
+Proof.
+  intros bound tn L s rest is_sub a b Hstate Hpc Hmem Hhalt
+    Hidx10 Hidx12 Ha Hb.
+  set (s1 := a64_set_pc (a64_exec (a64_ldr_w_idx 13 21 10) s) 4%N).
+  set (s2 := a64_set_pc (a64_exec (a64_ldr_w_idx 14 21 12) s1) 8%N).
+  set (s3 := a64_set_pc
+    (a64_exec (a64_adds_reg false is_sub 2 13 14) s2) 12%N).
+  set (s4 := a64_set_pc
+    (a64_exec (a64_cset false 3 (if is_sub then 3%N else 2%N)) s3)
+    16%N).
+  set (s5 := a64_set_pc s4 20%N).
+  set (lowA := N.land (nth a (lp_reg L) 0%N) a64_mask32).
+  set (lowB := N.land (nth b (lp_reg L) 0%N) a64_mask32).
+  assert (Hk0 : (0 < length (a64_h_addsub_program is_sub))%nat)
+    by (simpl; lia).
+  assert (Hk1 : (1 < length (a64_h_addsub_program is_sub))%nat)
+    by (simpl; lia).
+  assert (Hk2 : (2 < length (a64_h_addsub_program is_sub))%nat)
+    by (simpl; lia).
+  assert (Hk3 : (3 < length (a64_h_addsub_program is_sub))%nat)
+    by (simpl; lia).
+  assert (Hk4 : (4 < length (a64_h_addsub_program is_sub))%nat)
+    by (simpl; lia).
+  assert (Hpc0 : a64_pc s = N.of_nat (4 * 0)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hpc1 : a64_pc s1 = N.of_nat (4 * 1)%nat) by reflexivity.
+  assert (Hpc2 : a64_pc s2 = N.of_nat (4 * 2)%nat) by reflexivity.
+  assert (Hpc3 : a64_pc s3 = N.of_nat (4 * 3)%nat) by reflexivity.
+  assert (Hpc4 : a64_pc s4 = N.of_nat (4 * 4)%nat) by reflexivity.
+  assert (Hhalt1 : a64_halted s1 = false).
+  { unfold s1. rewrite a64_exec_h_shift_ldr.
+    change (a64_halted s = false). exact Hhalt. }
+  assert (Hhalt2 : a64_halted s2 = false).
+  { unfold s2. rewrite a64_exec_h_addsub_ldr14.
+    change (a64_halted s1 = false). exact Hhalt1. }
+  assert (Hhalt3 : a64_halted s3 = false).
+  { unfold s3. rewrite a64_exec_h_addsub_op.
+    change (a64_halted s2 = false). exact Hhalt2. }
+  assert (Hhalt4 : a64_halted s4 = false).
+  { unfold s4. rewrite a64_exec_h_addsub_cset.
+    change (a64_halted s3 = false). exact Hhalt3. }
+  assert (Hmem1 : a64_mem s1 =
+    a64_program_mem (a64_h_addsub_program is_sub) rest).
+  { unfold s1. rewrite a64_exec_h_shift_ldr. exact Hmem. }
+  assert (Hmem2 : a64_mem s2 =
+    a64_program_mem (a64_h_addsub_program is_sub) rest).
+  { unfold s2. rewrite a64_exec_h_addsub_ldr14. exact Hmem1. }
+  assert (Hmem3 : a64_mem s3 =
+    a64_program_mem (a64_h_addsub_program is_sub) rest).
+  { unfold s3. rewrite a64_exec_h_addsub_op. exact Hmem2. }
+  assert (Hmem4 : a64_mem s4 =
+    a64_program_mem (a64_h_addsub_program is_sub) rest).
+  { unfold s4. rewrite a64_exec_h_addsub_cset. exact Hmem3. }
+  assert (Hstep1 : a64_step s = s1).
+  { pose proof (a64_step_program_nth_noncontrol
+      (a64_h_addsub_program is_sub) rest 0%nat s
+      (a64_ldr_w_idx 13 21 10)
+      Hk0 eq_refl a64_decode_h_shift_ldr
+      Hpc0 Hmem Hhalt eq_refl) as Hraw.
+    rewrite Hraw. unfold s1. rewrite Hpc.
+    cbn [Nat.mul N.of_nat N.add].
+    reflexivity. }
+  assert (Hstep2 : a64_step s1 = s2).
+  { pose proof (a64_step_program_nth_noncontrol
+      (a64_h_addsub_program is_sub) rest 1%nat s1
+      (a64_ldr_w_idx 14 21 12)
+      Hk1 eq_refl a64_decode_h_addsub_ldr14
+      Hpc1 Hmem1 Hhalt1 eq_refl) as Hraw.
+    rewrite Hraw. unfold s2. rewrite Hpc1.
+    cbn [Nat.mul N.of_nat N.add].
+    reflexivity. }
+  assert (Hstep3 : a64_step s2 = s3).
+  { pose proof (a64_step_program_nth_noncontrol
+      (a64_h_addsub_program is_sub) rest 2%nat s2
+      (a64_adds_reg false is_sub 2 13 14)
+      Hk2 eq_refl (a64_decode_h_addsub_op is_sub)
+      Hpc2 Hmem2 Hhalt2 eq_refl) as Hraw.
+    rewrite Hraw. unfold s3. rewrite Hpc2.
+    cbn [Nat.mul N.of_nat N.add].
+    reflexivity. }
+  assert (Hstep4 : a64_step s3 = s4).
+  { pose proof (a64_step_program_nth_noncontrol
+      (a64_h_addsub_program is_sub) rest 3%nat s3
+      (a64_cset false 3 (if is_sub then 3%N else 2%N))
+      Hk3 eq_refl (a64_decode_h_addsub_cset is_sub)
+      Hpc3 Hmem3 Hhalt3 eq_refl) as Hraw.
+    rewrite Hraw. unfold s4. rewrite Hpc3.
+    cbn [Nat.mul N.of_nat N.add].
+    reflexivity. }
+  assert (Hstep5 : a64_step s4 = s5).
+  { pose proof (a64_step_program_nth_control
+      (a64_h_addsub_program is_sub) rest 4%nat s4 (a64_b 1%N)
+      Hk4 eq_refl a64_decode_h_jmp_branch
+      Hpc4 Hmem4 Hhalt4 eq_refl) as Hraw.
+    rewrite Hraw. unfold s5, a64_exec.
+    rewrite Hpc4.
+    assert (Hpc4f : N.of_nat (4 * 4)%nat = 16%N) by reflexivity.
+    rewrite Hpc4f, a64_rel_target_h_movhi.
+    reflexivity. }
+  assert (Hstate1 : A64GuestStateOk bound tn L s1).
+  { unfold s1. rewrite a64_exec_h_shift_ldr.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate. }
+  assert (Hstate2 : A64GuestStateOk bound tn L s2).
+  { unfold s2. rewrite a64_exec_h_addsub_ldr14.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate1. }
+  assert (Hstate3 : A64GuestStateOk bound tn L s3).
+  { unfold s3. rewrite a64_exec_h_addsub_op.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_nzcv.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate2. }
+  assert (Hstate4 : A64GuestStateOk bound tn L s4).
+  { unfold s4. rewrite a64_exec_h_addsub_cset.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate3. }
+  assert (Hstate5 : A64GuestStateOk bound tn L s5).
+  { unfold s5. apply a64_guest_state_ok_set_pc. exact Hstate4. }
+  assert (Hreg13_s1 : a64_reg s1 13 = lowA).
+  { unfold s1.
+    exact (a64_guest_state_ok_ldr_w_guest_reg_ri
+      bound tn L s 13 10 a Hstate Hidx10 Ha). }
+  assert (Hidx12_s1 : a64_reg s1 12 = N.of_nat b).
+  { unfold s1. rewrite a64_exec_h_shift_ldr.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    exact Hidx12. }
+  assert (Hreg13_s2 : a64_reg s2 13 = lowA).
+  { unfold s2. rewrite a64_exec_h_addsub_ldr14.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    exact Hreg13_s1. }
+  assert (Hreg14_s2 : a64_reg s2 14 = lowB).
+  { unfold s2.
+    exact (a64_guest_state_ok_ldr_w_guest_reg_ri
+      bound tn L s1 14 12 b Hstate1 Hidx12_s1 Hb). }
+  assert (Hreg14_s3 : a64_reg s3 14 = lowB).
+  { unfold s3. rewrite a64_exec_h_addsub_op.
+    cbn [a64_reg a64_set_pc a64_set_nzcv a64_set_reg Nat.eqb].
+    exact Hreg14_s2. }
+  assert (HlowA : N.land lowA a64_mask32 = lowA).
+  { unfold lowA. apply N_land_mask32_idem. }
+  assert (HlowB : N.land lowB a64_mask32 = lowB).
+  { unfold lowB. apply N_land_mask32_idem. }
+  assert (Hreg2_s3 : a64_reg s3 2 =
+    a64_add_or_sub_reg false is_sub lowA lowB).
+  { unfold s3. rewrite a64_exec_h_addsub_op.
+    cbn [a64_reg a64_set_pc a64_set_nzcv a64_set_reg Nat.eqb].
+    rewrite Hreg13_s2, Hreg14_s2.
+    rewrite HlowA, HlowB.
+    reflexivity. }
+  assert (Hreg3_s4 : a64_reg s4 3 =
+    N.of_nat
+      (if Bool.eqb (a64_cf s3) (negb is_sub)
+       then 1%nat else 0%nat)).
+  { unfold s4. rewrite a64_exec_h_addsub_cset.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    reflexivity. }
+  assert (Hrun3 : a64_run 3%nat s = s3).
+  { change (a64_step (a64_step (a64_step s)) = s3).
+    rewrite Hstep1, Hstep2, Hstep3.
+    reflexivity. }
+  assert (Hrun5 : a64_run 5%nat s = s5).
+  { change (a64_step (a64_step (a64_step (a64_step
+      (a64_step s))))) = s5).
+    rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
+    reflexivity. }
+  rewrite Hrun5.
+  unfold lowA, lowB in *.
+  split.
+  { unfold s5. reflexivity. }
+  split.
+  { exact Hstate5. }
+  split.
+  { unfold s5, s4.
+    change (a64_reg s3 2 =
+      a64_add_or_sub_reg false is_sub
+        (N.land (nth a (lp_reg L) 0%N) a64_mask32)
+        (N.land (nth b (lp_reg L) 0%N) a64_mask32)).
+    exact Hreg2_s3. }
+  split.
+  { unfold s5, s4.
+    change (a64_reg s3 3 =
+      N.of_nat
+        (if Bool.eqb (a64_cf (a64_run 3%nat s)) (negb is_sub)
+         then 1%nat else 0%nat)).
+    rewrite Hrun3.
+    exact Hreg3_s4. }
+  split.
+  { unfold s5, s4, s3, s2, s1. exact Hhalt. }
+  { unfold s5, s4, s3, s2, s1. reflexivity. }
+Qed.
+
 Print Assumptions a64_decode_h_jmp_mov.
 Print Assumptions a64_decode_h_jmp_branch.
 Print Assumptions a64_rel_target_h_jmp.
@@ -1817,3 +2128,10 @@ Print Assumptions a64_exec_h_shift_ubfx.
 Print Assumptions a64_exec_h_shift_ldr.
 Print Assumptions a64_exec_h_shift_op.
 Print Assumptions a64_run_h_shift_program.
+Print Assumptions a64_decode_h_addsub_ldr14.
+Print Assumptions a64_decode_h_addsub_op.
+Print Assumptions a64_decode_h_addsub_cset.
+Print Assumptions a64_exec_h_addsub_ldr14.
+Print Assumptions a64_exec_h_addsub_op.
+Print Assumptions a64_exec_h_addsub_cset.
+Print Assumptions a64_run_h_addsub_program.
