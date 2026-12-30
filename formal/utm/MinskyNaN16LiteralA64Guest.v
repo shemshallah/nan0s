@@ -283,7 +283,7 @@ Proof.
       destruct (Nat.eq_dec r' r) as [-> | Hne].
       * rewrite (a64_guest_str_w_idx_mem s rt r Hbase Hidx Hr Hrt).
         rewrite a64_lset_word_nth_eq.
-        -- apply N_land_mask32_idem.
+        -- symmetry. apply N_land_mask32_idem.
         -- rewrite Hlen. exact Hr.
       * rewrite (a64_guest_str_w_idx_other_reg s rt r r'
           Hbase Hidx Hr Hr' Hrt Hne).
