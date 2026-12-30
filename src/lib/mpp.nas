@@ -93,6 +93,7 @@
 .equ W_MPIFBUFLEN 0xF072D
 .equ W_MPIDLEN  0xF072E
 .equ W_MPBODYPTR 0xF072F
+.equ W_RAWEND   0xF09DC  ; raw string literal end pointer during mpp copy
 
 ; ------------------------------------------------------------------ entry
 ; mp_preprocess: r1=source word ptr -> r1=source word ptr to compile
@@ -1181,6 +1182,198 @@ mpep_no:
 MOVI r1,0
 RET
 
+; mp_raw_end: r1=ptr r2=end (0 = NUL-terminated source)
+; If a C++ raw string literal starts at ptr, return r1=pointer just past the
+; closing quote; otherwise return 0.  Delimiter is 0..16 chars, excluding
+; space/tab/VT/FF/CR/LF, '(' ')' and backslash; content is scanned for
+; )delim" with CR/CRLF normalization irrelevant to locating the end.
+mp_raw_end:
+LDB r7,r1,0
+MOVI r8,82
+CMP r7,r8
+JMP[EQ] @mre_one
+MOVI r8,76
+CMP r7,r8
+JMP[EQ] @mre_try2
+MOVI r8,85
+CMP r7,r8
+JMP[EQ] @mre_try2
+MOVI r8,117
+CMP r7,r8
+JMP[EQ] @mre_try_u
+JMP @mre_invalid
+mre_one:
+ADD r3,r1,r13
+CMP r2,r0
+JMP[EQ] @mre_one_b
+CMPS r3,r2
+JMP[GE] @mre_invalid
+mre_one_b:
+LDB r7,r3,0
+MOVI r8,34
+CMP r7,r8
+JMP[NE] @mre_invalid
+MOVI r3,1
+JMP @mre_have_prefix
+mre_try_u:
+ADD r3,r1,r13
+CMP r2,r0
+JMP[EQ] @mre_u_b1
+CMPS r3,r2
+JMP[GE] @mre_invalid
+mre_u_b1:
+LDB r7,r3,0
+MOVI r8,56
+CMP r7,r8
+JMP[NE] @mre_try2
+ADD r3,r1,r13
+ADD r3,r3,r13
+CMP r2,r0
+JMP[EQ] @mre_u8_b2
+CMPS r3,r2
+JMP[GE] @mre_invalid
+mre_u8_b2:
+LDB r7,r3,0
+MOVI r8,82
+CMP r7,r8
+JMP[NE] @mre_invalid
+ADD r3,r1,r13
+ADD r3,r3,r13
+ADD r3,r3,r13
+CMP r2,r0
+JMP[EQ] @mre_u8_b3
+CMPS r3,r2
+JMP[GE] @mre_invalid
+mre_u8_b3:
+LDB r7,r3,0
+MOVI r8,34
+CMP r7,r8
+JMP[NE] @mre_invalid
+MOVI r3,3
+JMP @mre_have_prefix
+mre_try2:
+ADD r3,r1,r13
+CMP r2,r0
+JMP[EQ] @mre_p2_b1
+CMPS r3,r2
+JMP[GE] @mre_invalid
+mre_p2_b1:
+LDB r7,r3,0
+MOVI r8,82
+CMP r7,r8
+JMP[NE] @mre_invalid
+ADD r3,r1,r13
+ADD r3,r3,r13
+CMP r2,r0
+JMP[EQ] @mre_p2_b2
+CMPS r3,r2
+JMP[GE] @mre_invalid
+mre_p2_b2:
+LDB r7,r3,0
+MOVI r8,34
+CMP r7,r8
+JMP[NE] @mre_invalid
+MOVI r3,2
+mre_have_prefix:
+ADD r4,r1,r3
+ADD r4,r4,r13
+ADD r3,r4,r0
+MOVI r5,0
+mre_del_l:
+CMP r2,r0
+JMP[EQ] @mre_del_nb
+CMPS r3,r2
+JMP[GE] @mre_invalid
+mre_del_nb:
+LDB r7,r3,0
+CMP r7,r0
+JMP[EQ] @mre_invalid
+MOVI r8,40
+CMP r7,r8
+JMP[EQ] @mre_del_done
+MOVI r8,32
+CMP r7,r8
+JMP[EQ] @mre_invalid
+MOVI r8,9
+CMP r7,r8
+JMP[EQ] @mre_invalid
+MOVI r8,10
+CMP r7,r8
+JMP[EQ] @mre_invalid
+MOVI r8,11
+CMP r7,r8
+JMP[EQ] @mre_invalid
+MOVI r8,12
+CMP r7,r8
+JMP[EQ] @mre_invalid
+MOVI r8,13
+CMP r7,r8
+JMP[EQ] @mre_invalid
+MOVI r8,41
+CMP r7,r8
+JMP[EQ] @mre_invalid
+MOVI r8,92
+CMP r7,r8
+JMP[EQ] @mre_invalid
+MOVI r8,16
+CMPS r5,r8
+JMP[GE] @mre_invalid
+ADD r3,r3,r13
+ADD r5,r5,r13
+JMP @mre_del_l
+mre_del_done:
+ADD r6,r3,r13
+mre_body_l:
+CMP r2,r0
+JMP[EQ] @mre_body_nb
+CMPS r6,r2
+JMP[GE] @mre_invalid
+mre_body_nb:
+LDB r7,r6,0
+CMP r7,r0
+JMP[EQ] @mre_invalid
+MOVI r8,41
+CMP r7,r8
+JMP[NE] @mre_next
+MOVI r9,0
+mre_cmp_l:
+CMPS r9,r5
+JMP[GE] @mre_cmp_q
+ADD r10,r6,r13
+ADD r10,r10,r9
+CMP r2,r0
+JMP[EQ] @mre_cmp_nb1
+CMPS r10,r2
+JMP[GE] @mre_invalid
+mre_cmp_nb1:
+LDB r7,r10,0
+ADD r11,r4,r9
+LDB r8,r11,0
+CMP r7,r8
+JMP[NE] @mre_next
+ADD r9,r9,r13
+JMP @mre_cmp_l
+mre_cmp_q:
+ADD r10,r6,r13
+ADD r10,r10,r5
+CMP r2,r0
+JMP[EQ] @mre_cmp_nb2
+CMPS r10,r2
+JMP[GE] @mre_invalid
+mre_cmp_nb2:
+LDB r7,r10,0
+MOVI r8,34
+CMP r7,r8
+JMP[NE] @mre_next
+ADD r1,r10,r13
+RET
+mre_next:
+ADD r6,r6,r13
+JMP @mre_body_l
+mre_invalid:
+MOVI r1,0
+RET
+
 ; mp_scan: one normal-text token/character at W_MPSRC
 mp_scan:
 ST r15,r14,0
@@ -1197,6 +1390,21 @@ JMP[EQ] @mp_chr
 MOVI r2,47
 CMP r1,r2
 JMP[EQ] @mp_slash
+; raw string literals are copied atomically without macro expansion
+LD r1,r0,#W_MPSRC
+MOVI r2,0
+CALL @mp_raw_end
+CMP r1,r0
+JMP[EQ] @mp_not_raw
+ST r1,r0,#W_RAWEND
+mp_raw_cp:
+LD r1,r0,#W_MPSRC
+LD r2,r0,#W_RAWEND
+CMP r1,r2
+JMP[GE] @mp_s_d
+CALL @mp_copy1
+JMP @mp_raw_cp
+mp_not_raw:
 ; encoding prefix followed immediately by a quote is part of the literal
 ; token and must not be macro-expanded
 LD r1,r0,#W_MPSRC
@@ -1473,6 +1681,27 @@ JMP[EQ] @xs_lit
 MOVI r2,47
 CMP r1,r2
 JMP[EQ] @xs_slash
+; raw string literals are copied atomically without macro expansion
+LD r1,r0,#W_MXSRC
+LD r2,r0,#W_MXPOS
+ADD r1,r1,r2
+LD r2,r0,#W_MXSRC
+LD r3,r0,#W_MXLEN
+ADD r2,r2,r3
+CALL @mp_raw_end
+CMP r1,r0
+JMP[EQ] @xs_not_raw
+ST r1,r0,#W_RAWEND
+xs_raw_cp:
+LD r1,r0,#W_MXSRC
+LD r2,r0,#W_MXPOS
+ADD r1,r1,r2
+LD r2,r0,#W_RAWEND
+CMP r1,r2
+JMP[GE] @xs_l
+CALL @mp_xcopy1
+JMP @xs_raw_cp
+xs_not_raw:
 LD r1,r0,#W_MXSRC
 LD r2,r0,#W_MXPOS
 ADD r1,r1,r2
@@ -2745,6 +2974,43 @@ JMP @mec_sub
 mec_arg_l:
 LD r1,r0,#W_MPSRC
 LDB r1,r1,0
+MOVI r2,82
+CMP r1,r2
+JMP[EQ] @mec_arg_rawchk
+MOVI r2,76
+CMP r1,r2
+JMP[EQ] @mec_arg_rawchk
+MOVI r2,85
+CMP r1,r2
+JMP[EQ] @mec_arg_rawchk
+MOVI r2,117
+CMP r1,r2
+JMP[EQ] @mec_arg_rawchk
+JMP @mec_arg_norm
+mec_arg_rawchk:
+; raw string token only at a token boundary (previous byte not idc)
+LD r3,r0,#W_MPSRC
+ADDI r4,r3,-1
+LDB r1,r4,0
+CALL @mp_idc
+CMP r1,r0
+JMP[NE] @mec_arg_norm
+LD r1,r0,#W_MPSRC
+MOVI r2,0
+CALL @mp_raw_end
+CMP r1,r0
+JMP[EQ] @mec_arg_norm
+ST r1,r0,#W_RAWEND
+mec_arg_raw_l:
+LD r1,r0,#W_MPSRC
+LD r2,r0,#W_RAWEND
+CMP r1,r2
+JMP[GE] @mec_arg_l
+CALL @mpe_put_arg
+JMP @mec_arg_raw_l
+mec_arg_norm:
+LD r1,r0,#W_MPSRC
+LDB r1,r1,0
 CMP r1,r0
 JMP[EQ] @mec_fail
 MOVI r2,34
@@ -3254,6 +3520,35 @@ ADD r3,r3,r1
 ADDI r3,r3,#MPBODY
 LDB r3,r3,0
 ST r3,r0,#W_MPCHAR
+; raw string literal in replacement body: copy atomically (no param subst)
+LD r1,r0,#W_MPENT
+LD r2,r0,#W_MPI
+ADD r1,r1,r2
+ADDI r1,r1,#MPBODY
+LD r2,r0,#W_MPENT
+LD r3,r0,#W_MPBLEN
+ADD r2,r2,r3
+ADDI r2,r2,#MPBODY
+CALL @mp_raw_end
+CMP r1,r0
+JMP[EQ] @mpe_b_notraw
+ST r1,r0,#W_RAWEND
+mpe_b_raw_l:
+LD r1,r0,#W_MPENT
+LD r2,r0,#W_MPI
+ADD r1,r1,r2
+ADDI r1,r1,#MPBODY
+LD r2,r0,#W_RAWEND
+CMP r1,r2
+JMP[GE] @mpe_b_l
+LDB r1,r1,0
+CALL @mp_sub_putc
+LD r1,r0,#W_MPI
+ADD r1,r1,r13
+ST r1,r0,#W_MPI
+JMP @mpe_b_raw_l
+mpe_b_notraw:
+LD r3,r0,#W_MPCHAR
 MOVI r4,34
 CMP r3,r4
 JMP[EQ] @mpe_b_lit

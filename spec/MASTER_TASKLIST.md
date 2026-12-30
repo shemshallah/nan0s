@@ -4403,10 +4403,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       arrays, adjacent literals, sizeof and char16_t/char32_t/u8 char literals
       with host clang++/g++ parity and native x86-64; 10 negatives cover
       u8/u16 range, unterminated literals and wrong array bases rejected by
-      both hosts; limits: raw string literals remain open while mixed-prefix
-      adjacency and adjacent literals in declaration initializers are covered
-      by `ncc_adjstr_gate` below; no new scratch words; gated by
-      `ncc_prefstr_gate`.
+      both hosts; limits: raw string literals are covered by
+      `ncc_rawstr_gate` below while mixed-prefix adjacency and adjacent
+      literals in declaration initializers are covered by `ncc_adjstr_gate`
+      below; no new scratch words; gated by `ncc_prefstr_gate`.
 - [x] Adjacent string literal concatenation across encodings and in
       initializers: lexer distinguishes u8 strings (K_U8STRING) from ordinary
       strings; p_str_seq_target validates C++17 compatibility (ordinary with
@@ -4423,8 +4423,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       encoding across pieces, host clang++/g++ parity and native x86-64; 10
       negatives cover incompatible prefix pairs/chains and char/u16/u32/short
       array mismatches (!C0061) rejected by both hosts; limits: raw string
-      literals and character-prefix concatenation remain unchanged; new
-      scratch W_STR_KIND at 0xF09CA; gated by `ncc_adjstr_gate`.
+      literals are covered by `ncc_rawstr_gate` below while character-prefix
+      concatenation remains unchanged; new scratch W_STR_KIND at 0xF09CA;
+      gated by `ncc_adjstr_gate`.
+- [x] C++17 raw string literals: lx_lex recognizes R"/LR"/uR"/UR"/u8R" only
+      when quote immediately follows (identifiers R/uR/LR/UR/u8R intact);
+      scan_raw_string parses 0..16-char delimiter rejecting space/tab/VT/FF/
+      CR/LF, ')' and backslash, copies raw content without escapes/UCNs,
+      normalizes CRLF/CR to LF, tracks lines and UTF-16/UTF-32 code units, and
+      emits K_STRING/K_U8STRING/K_WSTRING/K_U16STRING/K_U32STRING tokens for
+      adjacent concatenation; mpp mp_raw_end finds raw literals and
+      mp_scan/mp_xscan copy them atomically, mpe_b_l skips raw strings in
+      function-like macro bodies and mec_arg_l collects raw strings atomically
+      (no macro expansion or parameter substitution, commas/quotes safe);
+      positive covers ordinary/custom/quote/empty/16-char delimiters, CRLF
+      normalization, literal backslash/UCN text, u8R/uR/UR/LR encodings,
+      macro-expanded/argument raw strings, global/struct arrays, identifier
+      prefixes, adjacent concat, host clang++/g++ parity and native x86-64;
+      10 negatives cover unterminated/mismatched raw strings, overlong and
+      invalid delimiter characters and missing closing sequence (!C0005)
+      rejected by both hosts; limits: >255-byte raw literals truncate like
+      other token text; new scratch W_RAWDEL (16 words 0xF09CB..0xF09DA),
+      W_RAWLEN 0xF09DB and mpp W_RAWEND 0xF09DC; gated by `ncc_rawstr_gate`.
 - [x] Lexer L-prefix identifier disambiguation: lx_lex reloads r1 from L_CH
       after the L"..." / L'...' wide-literal lookahead so identifiers starting
       with L followed by a digit (L0, L1, L2x, ...) are scanned as identifiers

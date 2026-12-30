@@ -1899,6 +1899,8 @@
 .equ W_UCN_BYTES  0xF0972  ; packed UTF-8 bytes for last parsed UCN escape
 .equ W_STR_CNT    0xF0973  ; decoded character count for current string literal
 .equ W_STR_KIND   0xF09CA  ; resulting kind of current adjacent string sequence
+.equ W_RAWDEL     0xF09CB  ; 16 words: raw string delimiter bytes (one/word)
+.equ W_RAWLEN     0xF09DB  ; raw string delimiter length (0..16)
 .equ W_PTA_PENDING 0xF0974 ; next/active function returns pointer-to-array
 .equ W_NPTA       0xF0975  ; nested direct function-pointer PTA declarator active
 .equ W_NPTA_C     0xF0976  ; saved base const for nested pointer-to-array return
@@ -7183,6 +7185,9 @@ ST r1,r0,#L_CH
 ; encoding (0 narrow, 1 L, 2 u, 3 U, 4 u8 char, 5 u8 string) for
 ; scan_string/scan_char.
 LD r1,r0,#L_CH
+MOVI r2,82
+CMP r1,r2
+JMP[EQ] @lx_pref_R
 MOVI r2,76
 CMP r1,r2
 JMP[EQ] @lx_pref_L
@@ -7193,6 +7198,16 @@ MOVI r2,85
 CMP r1,r2
 JMP[EQ] @lx_pref_U
 JMP @lx_no_prefix
+lx_pref_R:
+MOVI r10,1
+CALL @peekn
+MOVI r2,34
+CMP r1,r2
+JMP[NE] @lx_no_prefix
+CALL @lx_get
+ST r0,r0,#W_LEXWIDE
+CALL @scan_raw_string
+JMP @lx_fin
 lx_pref_L:
 MOVI r10,1
 CALL @peekn
@@ -7202,7 +7217,20 @@ JMP[EQ] @lx_go_L_str
 MOVI r2,39
 CMP r1,r2
 JMP[EQ] @lx_go_L_chr
-JMP @lx_no_prefix
+MOVI r2,82
+CMP r1,r2
+JMP[NE] @lx_no_prefix
+MOVI r10,2
+CALL @peekn
+MOVI r2,34
+CMP r1,r2
+JMP[NE] @lx_no_prefix
+CALL @lx_get
+CALL @lx_get
+MOVI r1,1
+ST r1,r0,#W_LEXWIDE
+CALL @scan_raw_string
+JMP @lx_fin
 lx_go_L_str:
 CALL @lx_get
 MOVI r1,1
@@ -7227,7 +7255,20 @@ JMP[EQ] @lx_go_u_chr
 MOVI r2,56
 CMP r1,r2
 JMP[EQ] @lx_pref_u8
-JMP @lx_no_prefix
+MOVI r2,82
+CMP r1,r2
+JMP[NE] @lx_no_prefix
+MOVI r10,2
+CALL @peekn
+MOVI r2,34
+CMP r1,r2
+JMP[NE] @lx_no_prefix
+CALL @lx_get
+CALL @lx_get
+MOVI r1,2
+ST r1,r0,#W_LEXWIDE
+CALL @scan_raw_string
+JMP @lx_fin
 lx_pref_u8:
 MOVI r10,2
 CALL @peekn
@@ -7237,7 +7278,21 @@ JMP[EQ] @lx_go_u8_str
 MOVI r2,39
 CMP r1,r2
 JMP[EQ] @lx_go_u8_chr
-JMP @lx_no_prefix
+MOVI r2,82
+CMP r1,r2
+JMP[NE] @lx_no_prefix
+MOVI r10,3
+CALL @peekn
+MOVI r2,34
+CMP r1,r2
+JMP[NE] @lx_no_prefix
+CALL @lx_get
+CALL @lx_get
+CALL @lx_get
+MOVI r1,5
+ST r1,r0,#W_LEXWIDE
+CALL @scan_raw_string
+JMP @lx_fin
 lx_go_u_str:
 CALL @lx_get
 MOVI r1,2
@@ -7273,7 +7328,20 @@ JMP[EQ] @lx_go_U_str
 MOVI r2,39
 CMP r1,r2
 JMP[EQ] @lx_go_U_chr
-JMP @lx_no_prefix
+MOVI r2,82
+CMP r1,r2
+JMP[NE] @lx_no_prefix
+MOVI r10,2
+CALL @peekn
+MOVI r2,34
+CMP r1,r2
+JMP[NE] @lx_no_prefix
+CALL @lx_get
+CALL @lx_get
+MOVI r1,3
+ST r1,r0,#W_LEXWIDE
+CALL @scan_raw_string
+JMP @lx_fin
 lx_go_U_str:
 CALL @lx_get
 MOVI r1,3
@@ -8524,6 +8592,200 @@ MOVI r1,7
 ST r1,r0,#L_KIND
 ST r0,r0,#L_VAL
 ss_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; ---- raw string literal -------------------------------------------
+; scan_raw_string: cursor is at opening '"' after an R/u8R/uR/UR/LR prefix;
+; W_LEXWIDE carries the result encoding.  Parses R"delim(...)delim" with
+; delimiter length 0..16, normalizes CRLF/CR to LF, and stores literal raw
+; bytes in the token text (no escape/UCN processing).
+scan_raw_string:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_RAWLEN
+ST r0,r0,#W_STR_CNT
+CALL @txt_reset
+CALL @lx_get
+srs_del_l:
+CALL @lx_peek
+CMP r1,r0
+JMP[EQ] @srs_err
+MOVI r2,40
+CMP r1,r2
+JMP[EQ] @srs_del_done
+MOVI r2,32
+CMP r1,r2
+JMP[EQ] @srs_err
+MOVI r2,9
+CMP r1,r2
+JMP[EQ] @srs_err
+MOVI r2,10
+CMP r1,r2
+JMP[EQ] @srs_err
+MOVI r2,11
+CMP r1,r2
+JMP[EQ] @srs_err
+MOVI r2,12
+CMP r1,r2
+JMP[EQ] @srs_err
+MOVI r2,13
+CMP r1,r2
+JMP[EQ] @srs_err
+MOVI r2,41
+CMP r1,r2
+JMP[EQ] @srs_err
+MOVI r2,92
+CMP r1,r2
+JMP[EQ] @srs_err
+LD r2,r0,#W_RAWLEN
+MOVI r3,16
+CMPS r2,r3
+JMP[GE] @srs_err
+LA r4,#W_RAWDEL
+ADD r4,r4,r2
+ST r1,r4,0
+ADD r2,r2,r13
+ST r2,r0,#W_RAWLEN
+CALL @lx_get
+JMP @srs_del_l
+srs_del_done:
+CALL @lx_get
+srs_body_l:
+CALL @lx_peek
+CMP r1,r0
+JMP[EQ] @srs_err
+MOVI r2,41
+CMP r1,r2
+JMP[NE] @srs_body_ch
+MOVI r8,0
+LD r9,r0,#W_RAWLEN
+srs_match_l:
+CMPS r8,r9
+JMP[GE] @srs_match_q
+ADD r10,r8,r13
+CALL @peekn
+LA r3,#W_RAWDEL
+ADD r3,r3,r8
+LD r4,r3,0
+CMP r1,r4
+JMP[NE] @srs_notclose
+ADD r8,r8,r13
+JMP @srs_match_l
+srs_match_q:
+ADD r10,r9,r13
+CALL @peekn
+MOVI r2,34
+CMP r1,r2
+JMP[NE] @srs_notclose
+CALL @lx_get
+MOVI r8,0
+srs_close_l:
+CMPS r8,r9
+JMP[GE] @srs_close_q
+CALL @lx_get
+ADD r8,r8,r13
+JMP @srs_close_l
+srs_close_q:
+CALL @lx_get
+JMP @srs_fin
+srs_notclose:
+CALL @lx_get
+CALL @txt_putc
+LD r1,r0,#W_STR_CNT
+ADD r1,r1,r13
+ST r1,r0,#W_STR_CNT
+JMP @srs_body_l
+srs_body_ch:
+CALL @lx_get
+ST r1,r0,#L_TMP0
+MOVI r2,13
+CMP r1,r2
+JMP[EQ] @srs_cr
+CALL @txt_putc
+JMP @srs_count
+srs_cr:
+CALL @lx_peek
+MOVI r2,10
+CMP r1,r2
+JMP[NE] @srs_cr_alone
+CALL @lx_get
+JMP @srs_cr_put
+srs_cr_alone:
+LD r2,r0,#L_LINE
+ADD r2,r2,r13
+ST r2,r0,#L_LINE
+srs_cr_put:
+MOVI r1,10
+ST r1,r0,#L_TMP0
+CALL @txt_putc
+srs_count:
+LD r1,r0,#L_TMP0
+MOVI r2,0x80
+CMPS r1,r2
+JMP[LT] @srs_cnt1
+MOVI r2,0xC0
+CMPS r1,r2
+JMP[LT] @srs_body_l
+MOVI r2,0xF0
+CMPS r1,r2
+JMP[LT] @srs_cnt1
+LD r2,r0,#W_LEXWIDE
+MOVI r3,2
+CMP r2,r3
+JMP[NE] @srs_cnt1
+LD r1,r0,#W_STR_CNT
+ADD r1,r1,r13
+ADD r1,r1,r13
+ST r1,r0,#W_STR_CNT
+JMP @srs_body_l
+srs_cnt1:
+LD r1,r0,#W_STR_CNT
+ADD r1,r1,r13
+ST r1,r0,#W_STR_CNT
+JMP @srs_body_l
+srs_fin:
+CALL @txt_finish
+LD r2,r0,#W_LEXWIDE
+MOVI r1,#K_STRING
+CMP r2,r0
+JMP[EQ] @srs_set
+MOVI r1,#K_WSTRING
+MOVI r3,1
+CMP r2,r3
+JMP[EQ] @srs_set
+MOVI r1,#K_U16STRING
+MOVI r3,2
+CMP r2,r3
+JMP[EQ] @srs_set
+MOVI r1,#K_U32STRING
+MOVI r3,3
+CMP r2,r3
+JMP[EQ] @srs_set
+MOVI r1,#K_U8STRING
+srs_set:
+ST r0,r0,#W_LEXWIDE
+ST r1,r0,#L_KIND
+MOVI r3,#K_STRING
+CMP r1,r3
+JMP[EQ] @srs_val0
+MOVI r3,#K_U8STRING
+CMP r1,r3
+JMP[EQ] @srs_val0
+LD r2,r0,#W_STR_CNT
+ST r2,r0,#L_VAL
+JMP @srs_d
+srs_val0:
+ST r0,r0,#L_VAL
+JMP @srs_d
+srs_err:
+CALL @txt_finish
+ST r0,r0,#W_LEXWIDE
+MOVI r1,7
+ST r1,r0,#L_KIND
+ST r0,r0,#L_VAL
+srs_d:
 SUB r14,r14,r13
 LD r15,r14,0
 RET
