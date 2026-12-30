@@ -394,7 +394,7 @@ Proof.
   destruct (a64_cls_zf (a64_reg s 2)) eqn:Hz.
   - assert (Hcond7 : a64_cond_holds 1%N s7 = false).
     { change (negb (a64_zf s7) = false).
-      rewrite Hzf7, Hz. reflexivity. }
+      rewrite Hzf7. first [reflexivity | rewrite Hz; reflexivity]. }
     assert (Hstep8 : a64_step s7 = s8s).
     { pose proof (a64_step_program_nth_control a64_cls_program rest
         7%nat s7 (a64_b_cond 1%N 3%N)
@@ -435,7 +435,7 @@ Proof.
     repeat split; try reflexivity; try exact Hhalt.
   - assert (Hcond7 : a64_cond_holds 1%N s7 = true).
     { change (negb (a64_zf s7) = true).
-      rewrite Hzf7, Hz. reflexivity. }
+      rewrite Hzf7. first [reflexivity | rewrite Hz; reflexivity]. }
     assert (Hstep8 : a64_step s7 = s8b).
     { pose proof (a64_step_program_nth_control a64_cls_program rest
         7%nat s7 (a64_b_cond 1%N 3%N)
