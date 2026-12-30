@@ -3562,7 +3562,12 @@ layout layer: it fixes the native guest register-table base
 `0x09000000`), proves the scaled index address formula
 `a64_guest_reg_idx_addr` and injectivity of the 16 slots, and proves
 the exact `ldr w?, [x21, x9, lsl #2]` / `str w?, [x21, x9, lsl #2]`
-read, write, and frame lemmas used by the dispatcher handlers.
+read, write, and frame lemmas used by the dispatcher handlers.  It
+also defines the register-table invariant `A64GuestRegsOk` linking
+the A64 memory cells to a 16-word guest register list, proves the
+load projection `a64_guest_regs_ok_ldr_w_idx_value`, load frame
+preservation, and the exact `lset_word` update relation
+`a64_guest_regs_ok_str_w_idx`.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

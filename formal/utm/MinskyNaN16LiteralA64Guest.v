@@ -10,9 +10,9 @@
 From Coq Require Import List Arith Bool Lia NArith ZArith.
 Import ListNotations.
 
-From NaNLM Require Import MinskyNaN16LiteralA64Asm
-  MinskyNaN16LiteralA64Exec MinskyNaN16LiteralA64Decode
-  MinskyNaN16LiteralA64Step.
+From NaNLM Require Import MinskyNaN16LiteralMachine
+  MinskyNaN16LiteralA64Asm MinskyNaN16LiteralA64Exec
+  MinskyNaN16LiteralA64Decode MinskyNaN16LiteralA64Step.
 
 Open Scope N_scope.
 
@@ -161,6 +161,137 @@ Proof.
   exact (Hne (a64_guest_reg_addr_inj r' r Heq)).
 Qed.
 
+Lemma a64_lset_word_length :
+  forall l i v,
+    length (lset_word l i v) = length l.
+Proof.
+  induction l as [|x xs IH]; intros i v; destruct i; simpl.
+  - reflexivity.
+  - reflexivity.
+  - reflexivity.
+  - rewrite IH. reflexivity.
+Qed.
+
+Lemma a64_lset_word_nth_eq :
+  forall l i v,
+    (i < length l)%nat ->
+    nth i (lset_word l i v) 0%N = v.
+Proof.
+  induction l as [|x xs IH]; intros i v Hi;
+    destruct i as [|i]; simpl in *.
+  - lia.
+  - lia.
+  - reflexivity.
+  - apply IH. lia.
+Qed.
+
+Lemma a64_lset_word_nth_neq :
+  forall l i j v,
+    i <> j ->
+    nth j (lset_word l i v) 0%N = nth j l 0%N.
+Proof.
+  intros l. induction l as [|x xs IH]; intros i j v Hne.
+  - destruct i, j; simpl; reflexivity.
+  - destruct i as [|i], j as [|j]; simpl.
+    + exfalso. apply Hne. reflexivity.
+    + reflexivity.
+    + reflexivity.
+    + apply IH. congruence.
+Qed.
+
+Definition A64GuestRegsOk (s : A64State) (regs : list N) : Prop :=
+  a64_reg s 21 = a64_guest_reg_base /\
+  length regs = 16%nat /\
+  forall r,
+    (r < 16)%nat ->
+    a64_mem s (a64_guest_reg_addr r) =
+    N.land (nth r regs 0%N) a64_mask32.
+
+Lemma a64_exec_ldr_w_idx_other_reg :
+  forall s rt rn rm i,
+    i <> rt ->
+    a64_reg (a64_exec (a64_ldr_w_idx rt rn rm) s) i =
+    a64_reg s i.
+Proof.
+  intros s rt rn rm i Hne.
+  unfold a64_exec.
+  cbn zeta.
+  unfold a64_set_reg.
+  cbn.
+  destruct (Nat.eqb i rt) eqn:E.
+  - apply Nat.eqb_eq in E. contradiction.
+  - reflexivity.
+Qed.
+
+Lemma a64_exec_str_w_idx_reg :
+  forall s rt rn rm i,
+    a64_reg (a64_exec (a64_str_w_idx rt rn rm) s) i =
+    a64_reg s i.
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_guest_regs_ok_ldr_w_idx_value :
+  forall s regs rt r,
+    A64GuestRegsOk s regs ->
+    a64_reg s 9 = N.of_nat r ->
+    (r < 16)%nat ->
+    a64_reg (a64_exec (a64_ldr_w_idx rt 21 9) s) rt =
+    N.land (nth r regs 0%N) a64_mask32.
+Proof.
+  intros s regs rt r Hrep Hidx Hr.
+  destruct Hrep as (Hbase & Hlen & Hmem).
+  rewrite (a64_guest_ldr_w_idx_reg s rt r Hbase Hidx Hr).
+  rewrite (Hmem r Hr).
+  apply N_land_mask32_idem.
+Qed.
+
+Lemma a64_guest_regs_ok_ldr_w_idx_frame :
+  forall s regs rt r,
+    A64GuestRegsOk s regs ->
+    a64_reg s 9 = N.of_nat r ->
+    (r < 16)%nat ->
+    rt <> 21 ->
+    A64GuestRegsOk (a64_exec (a64_ldr_w_idx rt 21 9) s) regs.
+Proof.
+  intros s regs rt r Hrep Hidx Hr Hrt.
+  destruct Hrep as (Hbase & Hlen & Hmem).
+  split.
+  - rewrite a64_exec_ldr_w_idx_other_reg; [exact Hbase|].
+    intro H. apply Hrt. symmetry. exact H.
+  - split.
+    + exact Hlen.
+    + intros r' Hr'.
+      rewrite a64_guest_ldr_w_idx_mem.
+      apply Hmem. exact Hr'.
+Qed.
+
+Lemma a64_guest_regs_ok_str_w_idx :
+  forall s regs rt r,
+    A64GuestRegsOk s regs ->
+    a64_reg s 9 = N.of_nat r ->
+    (r < 16)%nat ->
+    (rt < 31)%nat ->
+    A64GuestRegsOk (a64_exec (a64_str_w_idx rt 21 9) s)
+      (lset_word regs r (N.land (a64_reg s rt) a64_mask32)).
+Proof.
+  intros s regs rt r Hrep Hidx Hr Hrt.
+  destruct Hrep as (Hbase & Hlen & Hmem).
+  split.
+  - rewrite a64_exec_str_w_idx_reg. exact Hbase.
+  - split.
+    + rewrite a64_lset_word_length. exact Hlen.
+    + intros r' Hr'.
+      destruct (Nat.eq_dec r' r) as [-> | Hne].
+      * rewrite (a64_guest_str_w_idx_mem s rt r Hbase Hidx Hr Hrt).
+        rewrite a64_lset_word_nth_eq.
+        -- apply N_land_mask32_idem.
+        -- rewrite Hlen. exact Hr.
+      * rewrite (a64_guest_str_w_idx_other_reg s rt r r'
+          Hbase Hidx Hr Hr' Hrt Hne).
+        rewrite (Hmem r' Hr').
+        rewrite a64_lset_word_nth_neq by exact Hne.
+        reflexivity.
+Qed.
+
 Print Assumptions a64_guest_reg_addr_shift.
 Print Assumptions a64_guest_reg_addr_lt_two64.
 Print Assumptions a64_guest_reg_idx_addr.
@@ -170,3 +301,9 @@ Print Assumptions a64_guest_ldr_w_idx_mem.
 Print Assumptions a64_guest_str_w_idx_mem.
 Print Assumptions a64_guest_str_w_idx_other.
 Print Assumptions a64_guest_str_w_idx_other_reg.
+Print Assumptions a64_lset_word_length.
+Print Assumptions a64_lset_word_nth_eq.
+Print Assumptions a64_lset_word_nth_neq.
+Print Assumptions a64_guest_regs_ok_ldr_w_idx_value.
+Print Assumptions a64_guest_regs_ok_ldr_w_idx_frame.
+Print Assumptions a64_guest_regs_ok_str_w_idx.
