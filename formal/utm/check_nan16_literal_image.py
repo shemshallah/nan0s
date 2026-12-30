@@ -4745,6 +4745,7 @@ def main() -> int:
                 "Definition a64_h_movi_program",
                 "Lemma a64_run_h_movi_program",
                 "Lemma a64_guest_str_w_idx_fetch32_of_nat",
+                "Lemma a64_guest_str_w_idx_fetch_program_nth",
                 "Definition a64_h_movhi_program",
                 "Lemma a64_run_h_movhi_program",
             )

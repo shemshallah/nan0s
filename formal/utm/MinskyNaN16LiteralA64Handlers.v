@@ -322,6 +322,27 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma a64_guest_str_w_idx_fetch_program_nth :
+  forall is rest s rt r k,
+    (4 * k + 3 < 252)%nat ->
+    (k < length is)%nat ->
+    a64_mem s = a64_program_mem is rest ->
+    a64_reg s 21 = a64_guest_reg_base ->
+    a64_reg s 9 = N.of_nat r ->
+    (r < 16)%nat ->
+    (rt < 31)%nat ->
+    a64_fetch32 (a64_mem (a64_exec (a64_str_w_idx rt 21 9) s))
+      (N.of_nat (4 * k)) =
+    N.land (a64_word (nth k is a64_nop)) a64_mask32.
+Proof.
+  intros is rest s rt r k Hsmall Hlen Hmem Hb Hid Hr Hrt.
+  rewrite (a64_guest_str_w_idx_fetch32_of_nat s rt r (4 * k)
+    ltac:(lia) Hb Hid Hr Hrt).
+  rewrite Hmem.
+  unfold a64_program_mem.
+  apply a64_fetch32_program_nth. exact Hlen.
+Qed.
+
 Definition a64_h_movi_program : list A64Instr :=
   [a64_str_w_idx 11 21 9; a64_b 1%N].
 
@@ -767,6 +788,7 @@ Print Assumptions a64_run_h_jmp_program.
 Print Assumptions a64_guest_state_ok_base21.
 Print Assumptions a64_guest_reg_addr_neq_small.
 Print Assumptions a64_guest_str_w_idx_fetch32_of_nat.
+Print Assumptions a64_guest_str_w_idx_fetch_program_nth.
 Print Assumptions a64_guest_str_w_idx_fetch32_4.
 Print Assumptions a64_decode_h_movi_str.
 Print Assumptions a64_run_h_movi_program.
