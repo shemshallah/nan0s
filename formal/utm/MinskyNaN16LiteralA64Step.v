@@ -1210,7 +1210,7 @@ Proof.
   assert (Hreg : a64_reg s 0 = 8%N).
   { change (a64_reg (a64_set_reg s0 0 8%N) 0 = 8%N).
     apply a64_set_reg_same. }
-  rewrite Hreg.
+  rewrite Hreg. cbn [Nat.eqb].
   unfold s. cbn. reflexivity.
 Qed.
 
@@ -1810,7 +1810,7 @@ Proof.
     rewrite Hraw. unfold s3.
     unfold a64_exec.
     cbn zeta.
-    rewrite Hreg1, Hreg0.
+    rewrite Hreg1, Hreg0. cbn [Nat.eqb].
     rewrite a64_offset_addr_uart_zero.
     rewrite a64_land_004f_mask32.
     rewrite a64_land_004f_ff.
@@ -2003,7 +2003,7 @@ Proof.
   rewrite Hraw.
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   assert (Hmask0 : N.land 0%N a64_mask32 = 0%N) by (vm_compute; reflexivity).
   rewrite Hmask0.
   assert (Heq0 : N.eqb 0%N 0%N = true) by (apply N.eqb_eq; reflexivity).
@@ -2031,7 +2031,7 @@ Proof.
   rewrite Hraw.
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   rewrite a64_land_nat_counter by exact Hlt.
   rewrite a64_N_eqb_of_nat_pos by exact Hpos.
   assert (Hadd : N.add 0%N 4%N = 4%N) by (vm_compute; reflexivity).
@@ -2059,7 +2059,7 @@ Proof.
   rewrite Hraw.
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg.
+  rewrite Hreg. cbn [Nat.eqb].
   assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
   rewrite Hland1.
   rewrite a64_sub_w_pred by assumption.
@@ -2260,7 +2260,7 @@ Proof.
   rewrite Hraw.
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   assert (Hmask0 : N.land 0%N a64_mask32 = 0%N) by (vm_compute; reflexivity).
   rewrite Hmask0.
   assert (Heq0 : N.eqb 0%N 0%N = true) by (apply N.eqb_eq; reflexivity).
@@ -2288,7 +2288,7 @@ Proof.
   rewrite Hraw.
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   rewrite a64_land_nat_counter by exact Hlt.
   rewrite a64_N_eqb_of_nat_pos by exact Hpos.
   assert (Hadd : N.add 0%N 4%N = 4%N) by (vm_compute; reflexivity).
@@ -2316,7 +2316,7 @@ Proof.
   rewrite Hraw.
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg.
+  rewrite Hreg. cbn [Nat.eqb].
   assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
   rewrite Hland1.
   rewrite (a64_add_w_succ m Hm).
@@ -2346,7 +2346,7 @@ Proof.
   rewrite Hraw.
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg.
+  rewrite Hreg. cbn [Nat.eqb].
   assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
   rewrite Hland1.
   rewrite a64_sub_w_pred by assumption.
@@ -2725,7 +2725,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   assert (Hmask0 : N.land 0%N a64_mask32 = 0%N) by (vm_compute; reflexivity).
   rewrite Hmask0.
   assert (Heq0 : N.eqb 0%N 0%N = true) by (apply N.eqb_eq; reflexivity).
@@ -2755,7 +2755,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   rewrite a64_land_nat_counter by exact Hlt.
   rewrite a64_N_eqb_of_nat_pos by exact Hpos.
   assert (Hadd : N.add 0%N 4%N = 4%N) by (vm_compute; reflexivity).
@@ -2787,9 +2787,9 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg1.
+  rewrite Hreg1. cbn [Nat.eqb].
   rewrite a64_offset_addr_uart_zero.
-  rewrite Hreg6.
+  rewrite Hreg6. cbn [Nat.eqb].
   rewrite a64_land_small_byte by exact Hb.
   rewrite a64_land_small_byte_ff by exact Hb.
   assert (Huart : N.eqb 0x09000000%N 0x09000000%N = true).
@@ -2823,7 +2823,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg.
+  rewrite Hreg. cbn [Nat.eqb].
   assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
   rewrite Hland1.
   rewrite a64_sub_w_pred by assumption.
@@ -3251,7 +3251,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   assert (Hmask0 : N.land 0%N a64_mask32 = 0%N) by (vm_compute; reflexivity).
   rewrite Hmask0.
   assert (Heq0 : N.eqb 0%N 0%N = true) by (apply N.eqb_eq; reflexivity).
@@ -3282,7 +3282,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   rewrite a64_land_nat_counter by exact Hlt.
   rewrite a64_N_eqb_of_nat_pos by exact Hpos.
   assert (Hadd : N.add 0%N 4%N = 4%N) by (vm_compute; reflexivity).
@@ -3315,9 +3315,9 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg1.
+  rewrite Hreg1. cbn [Nat.eqb].
   rewrite a64_offset_addr_uart_zero.
-  rewrite Hreg6.
+  rewrite Hreg6. cbn [Nat.eqb].
   rewrite a64_land_small_byte by exact Hb.
   rewrite a64_land_small_byte_ff by exact Hb.
   assert (Huart : N.eqb 0x09000000%N 0x09000000%N = true).
@@ -3352,7 +3352,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg.
+  rewrite Hreg. cbn [Nat.eqb].
   assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
   rewrite Hland1.
   rewrite (a64_add_w_succ m Hm).
@@ -3385,7 +3385,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg.
+  rewrite Hreg. cbn [Nat.eqb].
   assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
   rewrite Hland1.
   rewrite a64_sub_w_pred by assumption.
@@ -3771,7 +3771,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   assert (Hmask0 : N.land 0%N a64_mask32 = 0%N) by (vm_compute; reflexivity).
   rewrite Hmask0.
   assert (Heq0 : N.eqb 0%N 0%N = true) by (apply N.eqb_eq; reflexivity).
@@ -3802,7 +3802,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   rewrite a64_land_nat_counter by exact Hlt.
   rewrite a64_N_eqb_of_nat_pos by exact Hpos.
   assert (Hadd : N.add 0%N 4%N = 4%N) by (vm_compute; reflexivity).
@@ -3840,7 +3840,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg2.
+  rewrite Hreg2. cbn [Nat.eqb].
   rewrite Hmemlookup.
   rewrite a64_land_small_byte_ff by exact Hb.
   rewrite (a64_add_signed9_one (24 + off)%nat Hinc).
@@ -3875,9 +3875,9 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg1.
+  rewrite Hreg1. cbn [Nat.eqb].
   rewrite a64_offset_addr_uart_zero.
-  rewrite Hreg6.
+  rewrite Hreg6. cbn [Nat.eqb].
   rewrite a64_land_small_byte by exact Hb.
   rewrite a64_land_small_byte_ff by exact Hb.
   assert (Huart : N.eqb 0x09000000%N 0x09000000%N = true).
@@ -3912,7 +3912,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg.
+  rewrite Hreg. cbn [Nat.eqb].
   assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
   rewrite Hland1.
   rewrite a64_sub_w_pred by assumption.
@@ -4268,7 +4268,7 @@ Proof.
   unfold a64_exec.
   cbn zeta.
   cbn [Nat.eqb].
-  rewrite Hreg.
+  rewrite Hreg. cbn [Nat.eqb].
   rewrite a64_land_nat_counter by exact Hlt.
   assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
   rewrite Hland1.
@@ -4743,7 +4743,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   assert (Hmask0 : N.land 0%N a64_mask32 = 0%N) by (vm_compute; reflexivity).
   rewrite Hmask0.
   assert (Heq0 : N.eqb 0%N 0%N = true) by (apply N.eqb_eq; reflexivity).
@@ -4773,7 +4773,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   rewrite a64_land_nat_counter by exact Hlt.
   rewrite a64_N_eqb_of_nat_pos by exact Hpos.
   assert (Hadd : N.add 0%N 4%N = 4%N) by (vm_compute; reflexivity).
@@ -4810,8 +4810,8 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg2.
-  rewrite Hreg6.
+  rewrite Hreg2. cbn [Nat.eqb].
+  rewrite Hreg6. cbn [Nat.eqb].
   rewrite a64_land_small_byte_ff by exact Hb.
   rewrite (a64_add_signed9_one (20 + off)%nat Hinc).
   rewrite Hpc.
@@ -4842,7 +4842,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg.
+  rewrite Hreg. cbn [Nat.eqb].
   assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
   rewrite Hland1.
   rewrite a64_sub_w_pred by assumption.
@@ -5078,7 +5078,7 @@ Proof.
     assert (Hreg24 : a64_reg s4 2 = N.of_nat (20 + (off + 1))%nat).
     { unfold s4.
       change (a64_reg s3 2 = N.of_nat (20 + (off + 1))%nat).
-      rewrite Hreg23.
+      rewrite Hreg23. cbn [Nat.eqb].
       replace (20 + (off + 1))%nat with (20 + off + 1)%nat by lia.
       reflexivity. }
     assert (Hreg64 : a64_reg s4 6 = b).
@@ -5338,7 +5338,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   assert (Hmask0 : N.land 0%N a64_mask32 = 0%N) by (vm_compute; reflexivity).
   rewrite Hmask0.
   assert (Heq0 : N.eqb 0%N 0%N = true) by (apply N.eqb_eq; reflexivity).
@@ -5368,7 +5368,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hpc, Hreg.
+  rewrite Hpc, Hreg. cbn [Nat.eqb].
   rewrite a64_land_nat_counter by exact Hlt.
   rewrite a64_N_eqb_of_nat_pos by exact Hpos.
   assert (Hadd : N.add 0%N 4%N = 4%N) by (vm_compute; reflexivity).
@@ -5403,7 +5403,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg2, Hmemlookup.
+  rewrite Hreg2, Hmemlookup. cbn [Nat.eqb].
   rewrite a64_land_small_byte_ff by exact Hb.
   rewrite (a64_add_signed9_one src_addr Hinc).
   rewrite Hpc.
@@ -5442,7 +5442,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg3, Hreg6.
+  rewrite Hreg3, Hreg6. cbn [Nat.eqb].
   rewrite a64_land_small_byte_ff by exact Hb.
   rewrite (a64_add_signed9_one dest_addr Hinc).
   rewrite Hpc.
@@ -5473,7 +5473,7 @@ Proof.
   cbn [a64_is_control].
   unfold a64_exec.
   cbn zeta.
-  rewrite Hreg.
+  rewrite Hreg. cbn [Nat.eqb].
   assert (Hland1 : N.land 1%N 0xFFF%N = 1%N) by (vm_compute; reflexivity).
   rewrite Hland1.
   rewrite a64_sub_w_pred by assumption.
@@ -5756,7 +5756,7 @@ Proof.
     { unfold s4. change (a64_reg (a64_set_reg s3 5 (N.of_nat k')) 2 =
         N.of_nat (24 + (src_off + 1))%nat).
       rewrite (a64_set_reg_other s3 5 (N.of_nat k') 2) by discriminate.
-      rewrite Hreg23.
+      rewrite Hreg23. cbn [Nat.eqb].
       replace (24 + (src_off + 1))%nat with (24 + src_off + 1)%nat by lia.
       reflexivity. }
     assert (Hreg34 : a64_reg s4 3 =
@@ -5764,7 +5764,7 @@ Proof.
     { unfold s4. change (a64_reg (a64_set_reg s3 5 (N.of_nat k')) 3 =
         N.of_nat (24 + length data + (dst_off + 1))%nat).
       rewrite (a64_set_reg_other s3 5 (N.of_nat k') 3) by discriminate.
-      rewrite Hreg33.
+      rewrite Hreg33. cbn [Nat.eqb].
       replace (24 + length data + (dst_off + 1))%nat with
         (24 + length data + dst_off + 1)%nat by lia.
       reflexivity. }
