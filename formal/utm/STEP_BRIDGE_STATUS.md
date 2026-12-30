@@ -3598,7 +3598,12 @@ five-instruction native `h_movhi` handler
 orr w13,w13,w11,lsl#16; str w13,[x21,x9,lsl#2]; b loop`) via
 `a64_run_h_movhi_program`, using the generic small-code fetch
 preservation lemma and updating the guest register slot with the
-composed extract/orr value.
+composed extract/orr value.  `a64_run_fin_z_program` proves the native
+`fin_z` tail (`str w2,[x21,x9,lsl#2]; cmp w2,#0; cset w22,eq;
+lsl w22,w22,#1; b loop`): it stores the low-32 result, evaluates the
+comparison through `a64_zf`, packs the new `k = 2*Z` flag byte via
+`a64_guest_lp_set_k`, and reaches the branch target with the state
+invariant preserved.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

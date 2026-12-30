@@ -4748,6 +4748,8 @@ def main() -> int:
                 "Lemma a64_guest_str_w_idx_fetch_program_nth",
                 "Definition a64_h_movhi_program",
                 "Lemma a64_run_h_movhi_program",
+                "Definition a64_fin_z_program",
+                "Lemma a64_run_fin_z_program",
             )
         ),
     )
