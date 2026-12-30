@@ -3796,7 +3796,8 @@ Proof.
     rewrite HA.
     rewrite (N.shiftl_spec_low 0x7FF8%N 48%N m Hlt).
     reflexivity.
-  - assert (H16_48 : (16 <= 48)%N) by (vm_compute; reflexivity).
+  - assert (H16_48 : (16 <= 48)%N).
+    { apply N.leb_le. vm_compute. reflexivity. }
     assert (H16ge : (16 <= m)%N).
     { eapply N.le_trans; [exact H16_48 | exact Hge]. }
     assert (Hm16 : (32 <= m - 16)%N).
