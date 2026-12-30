@@ -53,7 +53,7 @@ Lemma a64_read_zr_31 : forall s, a64_read_zr s 31 = 0%N.
 Proof. intro s. reflexivity. Qed.
 
 Lemma a64_read_zr_other :
-  forall s r, r <> 31 -> a64_read_zr s r = a64_reg s r.
+  forall s (r : nat), r <> 31%nat -> a64_read_zr s r = a64_reg s r.
 Proof.
   intros s r Hne.
   unfold a64_read_zr.
