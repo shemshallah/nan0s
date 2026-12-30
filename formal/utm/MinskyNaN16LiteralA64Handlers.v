@@ -4484,18 +4484,18 @@ Qed.
 
 Lemma a64_offset_guest_reg15 :
   a64_offset_addr a64_guest_reg_base 15%N =
-  a64_guest_reg_addr 15.
+  a64_guest_reg_addr 15%nat.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma a64_guest_reg15_not_uart :
-  N.eqb (a64_guest_reg_addr 15) 0x09000000%N = false.
+  N.eqb (a64_guest_reg_addr 15%nat) 0x09000000%N = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma a64_exec_str_w_guest15 :
   forall s,
     a64_reg s 21 = a64_guest_reg_base ->
     a64_exec (a64_str_w 20 21 15%N) s =
-    a64_set_mem s (a64_guest_reg_addr 15)
+    a64_set_mem s (a64_guest_reg_addr 15%nat)
       (N.land (a64_reg s 20) a64_mask32).
 Proof.
   intros s Hbase.
@@ -4520,7 +4520,7 @@ Qed.
 Lemma a64_guest_str_w_guest15_other :
   forall s x,
     a64_reg s 21 = a64_guest_reg_base ->
-    x <> a64_guest_reg_addr 15 ->
+    x <> a64_guest_reg_addr 15%nat ->
     a64_mem (a64_exec (a64_str_w 20 21 15%N) s) x =
     a64_mem s x.
 Proof.
@@ -4533,7 +4533,7 @@ Lemma a64_guest_str_w_guest15_mem :
   forall s,
     a64_reg s 21 = a64_guest_reg_base ->
     a64_mem (a64_exec (a64_str_w 20 21 15%N) s)
-      (a64_guest_reg_addr 15) =
+      (a64_guest_reg_addr 15%nat) =
     N.land (a64_reg s 20) a64_mask32.
 Proof.
   intros s Hbase.
@@ -4546,7 +4546,7 @@ Lemma a64_guest_regs_ok_str_w_guest15 :
     A64GuestRegsOk s regs ->
     a64_reg s 21 = a64_guest_reg_base ->
     A64GuestRegsOk (a64_exec (a64_str_w 20 21 15%N) s)
-      (lset_word regs 15 (N.land (a64_reg s 20) a64_mask32)).
+      (lset_word regs 15%nat (N.land (a64_reg s 20) a64_mask32)).
 Proof.
   intros s regs Hrep Hbase.
   destruct Hrep as (H21 & Hlen & Hmem).
@@ -4555,7 +4555,7 @@ Proof.
   - split.
     + rewrite a64_lset_word_length. exact Hlen.
     + intros r Hr.
-      destruct (Nat.eq_dec r 15) as [-> | Hne].
+      destruct (Nat.eq_dec r 15%nat) as [-> | Hne].
       * rewrite (a64_guest_str_w_guest15_mem s Hbase).
         rewrite a64_lset_word_nth_eq.
         -- symmetry. apply N_land_mask32_idem.
@@ -4567,7 +4567,7 @@ Proof.
            ++ reflexivity.
            ++ intro H. apply Hne. symmetry. exact H.
         -- intro Heq.
-           exact (Hne (a64_guest_reg_addr_inj r 15 Heq)).
+           exact (Hne (a64_guest_reg_addr_inj r 15%nat Heq)).
 Qed.
 
 Lemma a64_guest_state_ok_str_w_guest15 :
@@ -4575,14 +4575,14 @@ Lemma a64_guest_state_ok_str_w_guest15 :
     (bound <= 4366)%nat ->
     A64GuestStateOk bound tn L s ->
     A64GuestStateOk bound tn
-      (a64_guest_lp_set_reg L 15 (N.land (a64_reg s 20) a64_mask32))
+      (a64_guest_lp_set_reg L 15%nat (N.land (a64_reg s 20) a64_mask32))
       (a64_exec (a64_str_w 20 21 15%N) s).
 Proof.
   intros bound tn L s Hb Hstate.
   destruct Hstate as (H19 & H20 & H22 & Hregs & Hmem).
   destruct Hregs as (H21 & Hlen & Htab).
   assert (Hregs' : A64GuestRegsOk (a64_exec (a64_str_w 20 21 15%N) s)
-    (lset_word (lp_reg L) 15 (N.land (a64_reg s 20) a64_mask32))).
+    (lset_word (lp_reg L) 15%nat (N.land (a64_reg s 20) a64_mask32))).
   { apply (a64_guest_regs_ok_str_w_guest15 s (lp_reg L)).
     - split; [exact H21 | split; [exact Hlen | exact Htab]].
     - exact H21. }
@@ -4599,9 +4599,9 @@ Proof.
            assert (Ha4366 : (a < 4366)%nat).
            { eapply Nat.lt_le_trans; [exact Ha | exact Hb]. }
            assert (Hdisj :
-             a64_guest_cell_addr (N.of_nat a) <> a64_guest_reg_addr 15).
+             a64_guest_cell_addr (N.of_nat a) <> a64_guest_reg_addr 15%nat).
            { intro Heq. symmetry in Heq.
-             exact (a64_guest_reg_cell_disjoint 15 a ltac:(lia)
+             exact (a64_guest_reg_cell_disjoint 15%nat a ltac:(lia)
                Ha4366 Heq). }
            rewrite (a64_guest_str_w_guest15_other s
              (a64_guest_cell_addr (N.of_nat a)) H21 Hdisj).
@@ -4612,17 +4612,17 @@ Lemma a64_exec_ldr_w_guest15_set_reg :
   forall bound tn L s,
     A64GuestStateOk bound tn L s ->
     a64_exec (a64_ldr_w 20 21 15%N) s =
-    a64_set_reg s 20 (N.land (nth 15 (lp_reg L) 0%N) a64_mask32).
+    a64_set_reg s 20 (N.land (nth 15%nat (lp_reg L) 0%N) a64_mask32).
 Proof.
   intros bound tn L s Hstate.
   destruct Hstate as (_ & _ & _ & Hregs & _).
   destruct Hregs as (H21 & Hlen & Htab).
   unfold a64_exec. cbn zeta.
   rewrite H21, a64_offset_guest_reg15.
-  rewrite (Htab 15 ltac:(lia)).
+  rewrite (Htab 15%nat ltac:(lia)).
   change (a64_set_reg s 20
-    (N.land (N.land (nth 15 (lp_reg L) 0%N) a64_mask32) a64_mask32) =
-    a64_set_reg s 20 (N.land (nth 15 (lp_reg L) 0%N) a64_mask32)).
+    (N.land (N.land (nth 15%nat (lp_reg L) 0%N) a64_mask32) a64_mask32) =
+    a64_set_reg s 20 (N.land (nth 15%nat (lp_reg L) 0%N) a64_mask32)).
   f_equal. apply N_land_mask32_idem.
 Qed.
 
@@ -4685,7 +4685,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 Definition a64_h_ret_value (s : A64State) (L : LPState) : N :=
   a64_logic_eval a64_op_and
-    (N.land (nth 15 (lp_reg L) 0%N) a64_mask32)
+    (N.land (nth 15%nat (lp_reg L) 0%N) a64_mask32)
     (N.land (a64_reg s 25) a64_mask32).
 
 Definition a64_h_ret_program : list A64Instr :=
@@ -4707,7 +4707,7 @@ Lemma a64_run_h_ret_program :
     a64_out (a64_run 3%nat s) = a64_out s.
 Proof.
   intros bound tn L s rest Hstate Hpc Hmem Hhalt.
-  set (loaded := N.land (nth 15 (lp_reg L) 0%N) a64_mask32).
+  set (loaded := N.land (nth 15%nat (lp_reg L) 0%N) a64_mask32).
   set (value := a64_logic_eval a64_op_and loaded
     (N.land (a64_reg s 25) a64_mask32)).
   set (s1 := a64_set_pc
