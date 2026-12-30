@@ -5638,6 +5638,7 @@ Proof.
     assert (Hread : a64_mem s (N.of_nat (24 + src_off)) =
       nth src_off data 0%N).
     { specialize (Hsrc 0%nat ltac:(lia)).
+      replace (24 + src_off + 0)%nat with (24 + src_off)%nat in Hsrc by lia.
       replace (src_off + 0)%nat with src_off in Hsrc by lia.
       exact Hsrc. }
     set (bsrc := nth src_off data 0%N).
