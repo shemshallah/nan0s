@@ -2560,7 +2560,7 @@ Lemma a64_run_h_ld_program :
     a64_out (a64_run 7%nat s) = a64_out s.
 Proof.
   intros bound tn L s rest a r Hb Hstate Hpc Hmem Hhalt
-    Hidx10 Hidx9 Hr Ha Hbound.
+    Hidx10 Hidx9 Ha Hr Hbound.
   set (idx := a64_h_ld_index s L a).
   set (cell := mem_getN tn (lp_mem L) (N.to_nat idx)).
   set (s1 := a64_set_pc (a64_exec (a64_ldr_w_idx 13 21 10) s) 4%N).
