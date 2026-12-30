@@ -3544,6 +3544,12 @@ an A64 program (`a64_mkhead_program`) and proves the symbolic run
 `a64_run_mkhead_program`, showing that seven steps compute the header
 word from the two extracted class bits, preserve memory/output/halted
 state, and return through register 30.
+The follow-up helper module (`MinskyNaN16LiteralA64Cls.v`) encodes
+the native `cls` leaf routine as `a64_cls_program` and proves the
+symbolic ten-step run `a64_run_cls_program`: it extracts bits 3 and 15,
+reconstructs the expected 16-bit header, compares it with the input,
+and branches either to the two-bit class result or to `0xFFFFFFFF`,
+preserving memory, output, halted status, and returning through x30.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
