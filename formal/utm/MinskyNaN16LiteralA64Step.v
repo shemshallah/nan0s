@@ -5857,6 +5857,7 @@ Proof.
                              (24 + length data + dst_off) j0 Heq'). }
                          rewrite (Houtside
                            (N.of_nat (24 + length data + dst_off)) Hnotlater).
+                         replace (src_off + 0)%nat with src_off by lia.
                          unfold s5, s4, s3, s2, s1.
                          change (a64_mem
                            (a64_set_mem s (N.of_nat (24 + length data + dst_off))
