@@ -2739,7 +2739,7 @@ Proof.
     rewrite Hreg1_s4. reflexivity. }
   assert (Hstate_store : A64GuestStateOk bound tn Ld
     (a64_exec (a64_str_w_idx 1 21 9) s5)).
-  { rewrite <- Hreg1_s5.
+  { unfold Ld. rewrite <- Hreg1_s5.
     apply (a64_guest_state_ok_str_w_guest_reg bound tn L s5 1 r
       Hb Hstate5 Hreg9_s5 Hr). lia. }
   assert (Hstate6 : A64GuestStateOk bound tn Ld s6).
