@@ -264,7 +264,11 @@ JMP[LE] @mid0_y
 mid0_us:
 MOVI r3,95
 CMP r2,r3
-JMP[NE] @mid0_d
+JMP[EQ] @mid0_y
+MOVI r3,128
+CMPS r2,r3
+JMP[GE] @mid0_y
+JMP @mid0_d
 mid0_y:
 MOVI r1,1
 mid0_d:
@@ -292,6 +296,161 @@ MOVI r1,0
 midc_d:
 SUB r14,r14,r13
 LD r15,r14,0
+RET
+
+; mp_try_ucn: r1=src r2=end (0 = NUL-terminated) r3=dst
+; Valid identifier UCN (\uXXXX / \UXXXXXXXX, codepoint >=0xA0, not a
+; surrogate, <=0x10FFFF) at src is encoded as UTF-8 into dst, returning
+; r1=new src and r2=encoded length.  Otherwise returns r1=src, r2=0.
+; Preserves r4/r5 so token scanners can keep dst/length there.
+mp_try_ucn:
+ADD r8,r1,r0
+LDB r6,r1,0
+MOVI r9,92
+CMP r6,r9
+JMP[NE] @mtu_no
+ADD r7,r1,r13
+CMP r2,r0
+JMP[EQ] @mtu_b1
+CMPS r7,r2
+JMP[GE] @mtu_no
+mtu_b1:
+LDB r6,r7,0
+MOVI r9,117
+CMP r6,r9
+JMP[EQ] @mtu_u
+MOVI r9,85
+CMP r6,r9
+JMP[NE] @mtu_no
+MOVI r11,8
+MOVI r10,10
+JMP @mtu_bound
+mtu_u:
+MOVI r11,4
+MOVI r10,6
+mtu_bound:
+CMP r2,r0
+JMP[EQ] @mtu_parse
+ADD r7,r1,r10
+CMPS r7,r2
+JMP[GT] @mtu_no
+mtu_parse:
+ADD r7,r1,r13
+ADD r7,r7,r13
+MOVI r12,0
+mtu_hex_l:
+CMP r11,r0
+JMP[EQ] @mtu_validate
+LDB r6,r7,0
+MOVI r9,48
+CMPS r6,r9
+JMP[LT] @mtu_no
+MOVI r9,58
+CMPS r6,r9
+JMP[GE] @mtu_hex_alpha
+ADDI r6,r6,-48
+JMP @mtu_hex_got
+mtu_hex_alpha:
+MOVI r9,65
+CMPS r6,r9
+JMP[LT] @mtu_no
+MOVI r9,71
+CMPS r6,r9
+JMP[GE] @mtu_hex_lc
+ADDI r6,r6,-55
+JMP @mtu_hex_got
+mtu_hex_lc:
+MOVI r9,97
+CMPS r6,r9
+JMP[LT] @mtu_no
+MOVI r9,103
+CMPS r6,r9
+JMP[GE] @mtu_no
+ADDI r6,r6,-87
+mtu_hex_got:
+SHL r12,r12,4
+ADD r12,r12,r6
+LA r9,0x10FFFF
+CMPS r12,r9
+JMP[GT] @mtu_no
+ADD r7,r7,r13
+SUB r11,r11,r13
+JMP @mtu_hex_l
+mtu_validate:
+MOVI r9,0xA0
+CMPS r12,r9
+JMP[LT] @mtu_no
+LA r9,0xD800
+CMPS r12,r9
+JMP[LT] @mtu_enc
+LA r9,0xDFFF
+CMPS r12,r9
+JMP[LE] @mtu_no
+mtu_enc:
+MOVI r9,0x7FF
+CMPS r12,r9
+JMP[LE] @mtu_enc2
+MOVI r9,0xFFFF
+CMPS r12,r9
+JMP[LE] @mtu_enc3
+SHR r6,r12,18
+MOVI r9,0xF0
+ADD r6,r6,r9
+STB r6,r3,0
+SHR r6,r12,12
+MOVI r9,0x3F
+BOOL.8 r6,r6,r9
+MOVI r9,0x80
+ADD r6,r6,r9
+STB r6,r3,1
+SHR r6,r12,6
+MOVI r9,0x3F
+BOOL.8 r6,r6,r9
+MOVI r9,0x80
+ADD r6,r6,r9
+STB r6,r3,2
+MOVI r9,0x3F
+BOOL.8 r6,r12,r9
+MOVI r9,0x80
+ADD r6,r6,r9
+STB r6,r3,3
+MOVI r2,4
+JMP @mtu_fin
+mtu_enc3:
+SHR r6,r12,12
+MOVI r9,0xE0
+ADD r6,r6,r9
+STB r6,r3,0
+SHR r6,r12,6
+MOVI r9,0x3F
+BOOL.8 r6,r6,r9
+MOVI r9,0x80
+ADD r6,r6,r9
+STB r6,r3,1
+MOVI r9,0x3F
+BOOL.8 r6,r12,r9
+MOVI r9,0x80
+ADD r6,r6,r9
+STB r6,r3,2
+MOVI r2,3
+JMP @mtu_fin
+mtu_enc2:
+SHR r6,r12,6
+MOVI r9,0xC0
+ADD r6,r6,r9
+STB r6,r3,0
+MOVI r9,0x3F
+BOOL.8 r6,r12,r9
+MOVI r9,0x80
+ADD r6,r6,r9
+STB r6,r3,1
+MOVI r2,2
+mtu_fin:
+ADD r1,r8,r10
+RET
+mtu_no:
+ADD r1,r8,r0
+MOVI r2,0
 RET
 
 ; ------------------------------------------------------------------ output
@@ -974,6 +1133,17 @@ CALL @mp_copy1
 JMP @mp_s_d
 mp_not_pref:
 LD r1,r0,#W_MPCHAR
+MOVI r2,92
+CMP r1,r2
+JMP[NE] @mp_scan_idchk
+LD r1,r0,#W_MPSRC
+MOVI r2,0
+LA r3,#MPTMP
+CALL @mp_try_ucn
+CMP r2,r0
+JMP[NE] @mp_ident
+mp_scan_idchk:
+LD r1,r0,#W_MPCHAR
 CALL @mp_id0
 CMP r1,r0
 JMP[NE] @mp_ident
@@ -1047,6 +1217,21 @@ ADD r14,r14,r13
 LA r4,#MPTMP
 MOVI r5,0
 mp_id_l:
+LD r1,r0,#W_MPSRC
+LDB r6,r1,0
+MOVI r2,92
+CMP r6,r2
+JMP[NE] @mp_id_raw
+MOVI r2,0
+ADD r3,r4,r0
+CALL @mp_try_ucn
+CMP r2,r0
+JMP[EQ] @mp_id_end
+ADD r4,r4,r2
+ADD r5,r5,r2
+ST r1,r0,#W_MPSRC
+JMP @mp_id_l
+mp_id_raw:
 LD r1,r0,#W_MPSRC
 LDB r1,r1,0
 CALL @mp_idc
@@ -1226,6 +1411,28 @@ CALL @mp_xcopy1
 JMP @xs_l
 xs_not_pref:
 LD r1,r0,#W_MPCHAR
+MOVI r2,92
+CMP r1,r2
+JMP[NE] @xs_scan_idchk
+LD r1,r0,#W_MXSRC
+LD r2,r0,#W_MXPOS
+ADD r1,r1,r2
+LD r2,r0,#W_MXSRC
+LD r3,r0,#W_MXLEN
+ADD r2,r2,r3
+LA r3,#MPTMP
+CALL @mp_try_ucn
+CMP r2,r0
+JMP[NE] @xs_ident
+; invalid identifier UCN in an #if/#elif condition: preserve a backslash
+; in the main text stream so the lexer diagnoses it
+LD r1,r0,#W_MPIFMODE
+CMP r1,r0
+JMP[EQ] @xs_scan_idchk
+MOVI r1,92
+CALL @mp_putc
+xs_scan_idchk:
+LD r1,r0,#W_MPCHAR
 CALL @mp_id0
 CMP r1,r0
 JMP[NE] @xs_ident
@@ -1337,19 +1544,35 @@ CMP r1,r2
 JMP[GE] @xs_id_end
 LD r2,r0,#W_MXSRC
 ADD r2,r2,r1
-LDB r2,r2,0
-ST r2,r0,#W_MPCHAR
+LDB r6,r2,0
+ST r6,r0,#W_MPCHAR
+MOVI r3,92
+CMP r6,r3
+JMP[NE] @xs_id_raw
 ADD r1,r2,r0
+LD r2,r0,#W_MXSRC
+LD r3,r0,#W_MXLEN
+ADD r2,r2,r3
+ADD r3,r4,r0
+CALL @mp_try_ucn
+CMP r2,r0
+JMP[EQ] @xs_id_end
+LD r3,r0,#W_MXSRC
+SUB r1,r1,r3
+ST r1,r0,#W_MXPOS
+ADD r4,r4,r2
+ADD r5,r5,r2
+JMP @xs_id_l
+xs_id_raw:
+LD r1,r0,#W_MPCHAR
 CALL @mp_idc
 CMP r1,r0
 JMP[EQ] @xs_id_end
-LD r1,r0,#W_MXPOS
-LD r2,r0,#W_MXSRC
-ADD r2,r2,r1
-LDB r2,r2,0
+LD r2,r0,#W_MPCHAR
 STB r2,r4,0
 ADD r4,r4,r13
 ADD r5,r5,r13
+LD r1,r0,#W_MXPOS
 ADD r1,r1,r13
 ST r1,r0,#W_MXPOS
 JMP @xs_id_l
@@ -1516,19 +1739,40 @@ CMP r1,r2
 JMP[GE] @xs_def_end
 LD r2,r0,#W_MXSRC
 ADD r2,r2,r1
-LDB r2,r2,0
-ST r2,r0,#W_MPCHAR
+LDB r6,r2,0
+ST r6,r0,#W_MPCHAR
+MOVI r3,92
+CMP r6,r3
+JMP[NE] @xs_def_raw
 ADD r1,r2,r0
+LD r2,r0,#W_MXSRC
+LD r3,r0,#W_MXLEN
+ADD r2,r2,r3
+ADD r3,r4,r0
+CALL @mp_try_ucn
+CMP r2,r0
+JMP[EQ] @xs_def_baducn
+LD r3,r0,#W_MXSRC
+SUB r1,r1,r3
+ST r1,r0,#W_MXPOS
+ADD r4,r4,r2
+ADD r5,r5,r2
+JMP @xs_def_l
+xs_def_baducn:
+; preserve invalid UCN in defined(...) for the lexer to reject
+MOVI r1,92
+CALL @mp_putc
+JMP @xs_def_end
+xs_def_raw:
+LD r1,r0,#W_MPCHAR
 CALL @mp_idc
 CMP r1,r0
 JMP[EQ] @xs_def_end
-LD r1,r0,#W_MXPOS
-LD r2,r0,#W_MXSRC
-ADD r2,r2,r1
-LDB r2,r2,0
+LD r2,r0,#W_MPCHAR
 STB r2,r4,0
 ADD r4,r4,r13
 ADD r5,r5,r13
+LD r1,r0,#W_MXPOS
 ADD r1,r1,r13
 ST r1,r0,#W_MXPOS
 JMP @xs_def_l
@@ -1850,6 +2094,21 @@ LA r4,#MPTMP
 MOVI r5,0
 mp_rw_l:
 LD r1,r0,#W_MPCUR
+LDB r6,r1,0
+MOVI r2,92
+CMP r6,r2
+JMP[NE] @mp_rw_raw
+MOVI r2,0
+ADD r3,r4,r0
+CALL @mp_try_ucn
+CMP r2,r0
+JMP[EQ] @mp_rw_baducn
+ADD r4,r4,r2
+ADD r5,r5,r2
+ST r1,r0,#W_MPCUR
+JMP @mp_rw_l
+mp_rw_raw:
+LD r1,r0,#W_MPCUR
 LDB r1,r1,0
 CALL @mp_idc
 CMP r1,r0
@@ -1863,6 +2122,11 @@ LD r1,r0,#W_MPCUR
 ADD r1,r1,r13
 ST r1,r0,#W_MPCUR
 JMP @mp_rw_l
+mp_rw_baducn:
+; preserve an invalid backslash escape for the lexer to diagnose
+MOVI r1,92
+CALL @mp_putc
+JMP @mrw_d
 mrw_d:
 ST r5,r0,#W_MPN
 SUB r14,r14,r13

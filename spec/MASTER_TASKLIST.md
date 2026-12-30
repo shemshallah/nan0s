@@ -605,13 +605,13 @@ Agent rule:
       localeconv, snprintf/sscanf, mem/str extras, abs/labs/llabs
       (`ncc_iso_c17_gate` parts A+B, oracle and native x86-64).
 - [ ] Full C11/C17 lexical and preprocessor corner cases remaining:
-      trigraph policy, UCN inside preprocessor macro names, and predefined
-      `__DATE__`/`__TIME__` (`#error`/`#line`/`__LINE__` covered by
-      `ncc_preline_gate`, `__FILE__`/#line filename tracking by
-      `ncc_file_gate`, macro-expanded `#line` arguments by
-      `ncc_premacro_gate`; UCN identifiers/narrow/wide literals covered by
-      `ncc_ucn_gate` below; `u8`/`u`/`U` prefixed literals covered by
-      `ncc_prefstr_gate` below).
+      trigraph policy and predefined `__DATE__`/`__TIME__`
+      (`#error`/`#line`/`__LINE__` covered by `ncc_preline_gate`,
+      `__FILE__`/#line filename tracking by `ncc_file_gate`, macro-expanded
+      `#line` arguments by `ncc_premacro_gate`; UCN identifiers/narrow/wide
+      literals covered by `ncc_ucn_gate` below; UCN preprocessor macro names
+      covered by `ncc_ucnmac_gate` below; `u8`/`u`/`U` prefixed literals
+      covered by `ncc_prefstr_gate` below).
 - [x] `math.h` classification macros (`isnan/isinf/isfinite/signbit/
       fpclassify/isnormal`): registered as typed builtins B_ISNAN..B_FPCLASSIFY
       (310..315); `pp_arg_norm_emit` recognizes the classification id range,
@@ -1873,10 +1873,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       sizeof, strto* saturation + ERANGE, setjmp/longjmp, signal,
       localeconv, snprintf/sscanf and the mem/str extras on the oracle and
       native x86-64.  Still open: `errno` TLS model,
-      byte/char signedness audit, trigraph policy and UCN inside macro names
-      (identifier/narrow/wide UCN covered by `ncc_ucn_gate`; `u8`/`u`/`U`
-      prefixed literals covered by `ncc_prefstr_gate`), `inline`/`restrict`
-      diagnostics.
+      byte/char signedness audit and trigraph policy (identifier/narrow/wide
+      UCN covered by `ncc_ucn_gate`; UCN macro names by `ncc_ucnmac_gate`;
+      `u8`/`u`/`U` prefixed literals by `ncc_prefstr_gate`),
+      `inline`/`restrict` diagnostics.
 - [x] Predefined identifier `__func__` (C11/C++17): function/method/ctor/dtor
       display names are tracked in nested frames, `__func__` lowers to a
       static `const char[N]` in `C_RODATA` (decays to `const char*`, `sizeof`
@@ -4454,11 +4454,30 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       C++17 parity and native x86-64; 12 negatives cover malformed
       hex/counts, surrogates, >0x10FFFF, basic/plus identifier UCNs, non-UCN
       backslash identifiers and char escapes rejected by both hosts; limits:
-      no full Unicode XID class validation, trigraphs or UCN in preprocessor
-      macro names (u8/u/U literal prefixes are covered by
-      `ncc_prefstr_gate` above); new scratch
+      no full Unicode XID class validation or trigraphs (UCN in preprocessor
+      macro names covered by `ncc_ucnmac_gate` below; u8/u/U literal prefixes
+      covered by `ncc_prefstr_gate` above); new scratch
       W_UCN_LEN/W_UCN_BYTES/W_STR_CNT at 0xF0971..0xF0973; gate checks
       include-closure duplicate labels; gated by `ncc_ucn_gate`.
+- [x] UCN in preprocessor macro names: mp_id0/mp_idc accept raw UTF-8
+      identifier bytes (>=128); mp_try_ucn decodes valid identifier
+      \uXXXX/\UXXXXXXXX escapes (>=0xA0, non-surrogate, <=0x10FFFF) to
+      canonical UTF-8 preserving scanner r4/r5; mp_scan/mp_ident,
+      mp_xscan/xs_ident, mp_read_word (#define/#undef/#ifdef/#ifndef) and
+      xs_defined (defined and defined(...)) canonicalize raw/UCN spellings
+      for macro-table lookup and output; unmatched identifiers copy canonical
+      UTF-8, UCN function-like macro names parse/invoke, replacement bodies
+      canonicalize on rescan and #undef removes canonical names; invalid
+      basic/surrogate/out-of-range UCNs in directives emit a stray backslash
+      for lexer !C0064; positive covers object/function-like UCN macro names,
+      leading/embedded UCNs, raw definitions with UCN uses, raw/UCN #ifdef,
+      defined() spellings, body references, raw #undef, macro arguments, host
+      clang++/g++ parity and native x86-64; 10 negatives cover invalid/basic/
+      surrogate/out-of-range directive UCNs (!C0064), use after #undef and
+      function-like UCN macro without parentheses (!C0006), and too few
+      arguments (!C0007) rejected by both hosts; limits: UCN escapes in
+      function-like macro parameter names remain open (raw UTF-8 parameter
+      bytes matched); no new scratch words; gated by `ncc_ucnmac_gate`.
 - [x] C++ class member functions returning pointer-to-array:
       p_at_inline_pta recognizes in-class `int (*m(params))[N]` declarators
       and defers them through defer_member_begin (entry word 157 carries the

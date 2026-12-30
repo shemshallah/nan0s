@@ -3202,11 +3202,37 @@ order for the rest of the P1 C++17 track.
   `0x10FFFF`, basic `\u0061`/`\u002B` identifiers, non-UCN backslash
   identifiers and char escapes rejected by both host C++ compilers.  Limits:
   identifier UCN validation checks basic/range/surrogate rules rather than
-  full Unicode XID_Start/XID_Continue categories; trigraphs and UCN inside
-  preprocessor macro names remain open, while `u8`/`u`/`U` literal prefixes
-  are covered by `ncc_prefstr_gate` above.
+  full Unicode XID_Start/XID_Continue categories; trigraphs remain open,
+  while UCN inside preprocessor macro names is covered by `ncc_ucnmac_gate`
+  below and `u8`/`u`/`U` literal prefixes by `ncc_prefstr_gate` above.
   New kdata scratch `W_UCN_LEN`/`W_UCN_BYTES`/`W_STR_CNT` occupy
   `0xF0971`..`0xF0973`.
+
+- **Universal character names in preprocessor macro names**
+  (`tools/ncc_ucnmac_gate.sh`): mpp `mp_id0`/`mp_idc` accept raw UTF-8
+  identifier bytes (`>=128`), and `mp_try_ucn` decodes valid identifier
+  `\uXXXX`/`\UXXXXXXXX` escapes (codepoint `>=0xA0`, non-surrogate,
+  `<=0x10FFFF`) to canonical UTF-8 while preserving the scanner's `r4`/`r5`
+  destination/length registers.  `mp_ident`/`mp_xscan` token scanning,
+  `mp_read_word` (`#define`/`#undef`/`#ifdef`/`#ifndef`) and `xs_defined`
+  (`#if defined`, including paren form) consume UCN escapes and use the
+  canonical UTF-8 spelling for macro-table lookup, matching both raw and UCN
+  spellings; unmatched identifiers are copied in canonical UTF-8.  Macro
+  replacement bodies referencing UCN-named macros canonicalize on rescan,
+  function-like UCN macro names parse and invoke, and `#undef` removes
+  canonical names.  Invalid/basic/surrogate/out-of-range UCNs in macro
+  directives emit a stray backslash so the lexer reports `!C0064` (invalid
+  source/body escapes remain in the output stream for the lexer).  Positive
+  covers object-like/function-like UCN macro names, leading and embedded
+  UCNs, raw UTF-8 definitions with UCN uses, raw/UCN `#ifdef`, `defined()`
+  with both spellings, body references to UCN macros, raw `#undef` and macro
+  arguments with host clang++/g++ C++17 parity and native x86-64; 10
+  negatives cover invalid/basic/surrogate/out-of-range UCNs in
+  `#define`/`#undef`/`#ifdef`/`defined()` (`!C0064`), use after `#undef` and
+  function-like UCN macro without parentheses (`!C0006`), and too few
+  arguments (`!C0007`), rejected by both hosts.  Limits: UCN escapes in
+  function-like macro parameter names remain open (raw UTF-8 parameter bytes
+  are matched); no new scratch words.
 
 - **Class member functions returning pointer-to-array**
   (`tools/ncc_cpp_mempta_gate.sh`): `p_at_inline_pta` detects in-class
