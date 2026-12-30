@@ -3575,7 +3575,14 @@ load-frame preservation.  For bounded 64-bit cells, `a64_guest_cell_addr_of_nat`
 expresses the native address as `0x44000000 + 8*a` and
 `a64_guest_cell_addr_inj` proves injectivity on the 4366-word image
 range; `a64_guest_mem_ok_str_x_idx` gives the exact frame/update
-relation for storing a 64-bit cell.
+relation for storing a 64-bit cell.  `A64GuestStateOk` combines the
+native guest-memory base, guest PC and flag cells, register table, and
+bounded memory cells into one dispatcher-state invariant relative to
+`LPState`; projection lemmas expose loads of guest registers and memory
+cells, and `a64_guest_state_ok_str_w_guest_reg` proves that a
+`str w?,[x21,x9,lsl#2]` step preserves the invariant while updating
+exactly one `lset_word` guest register slot (using disjointness of the
+register and memory layouts).
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

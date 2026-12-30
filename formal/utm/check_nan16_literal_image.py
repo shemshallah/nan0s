@@ -4721,6 +4721,10 @@ def main() -> int:
                 "Lemma a64_guest_cell_addr_of_nat",
                 "Lemma a64_guest_cell_addr_inj",
                 "Lemma a64_guest_mem_ok_str_x_idx",
+                "Definition A64GuestStateOk",
+                "Lemma a64_guest_state_ok_ldr_w_guest_reg",
+                "Lemma a64_guest_state_ok_ldr_x_cell",
+                "Lemma a64_guest_state_ok_str_w_guest_reg",
             )
         ),
     )

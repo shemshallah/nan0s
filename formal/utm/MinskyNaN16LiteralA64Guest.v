@@ -507,6 +507,140 @@ Proof.
       * exact Heq.
 Qed.
 
+Lemma a64_guest_reg_addr_to_nat :
+  forall r,
+    N.to_nat (a64_guest_reg_addr r) =
+    (N.to_nat a64_guest_reg_base + 4 * r)%nat.
+Proof.
+  intro r.
+  unfold a64_guest_reg_addr.
+  rewrite N2Nat.inj_add, N2Nat.inj_mul.
+  change (N.to_nat 4%N) with 4%nat.
+  try rewrite Nat2N.id.
+  reflexivity.
+Qed.
+
+Lemma a64_guest_cell_addr_to_nat :
+  forall a,
+    (a < 4366)%nat ->
+    N.to_nat (a64_guest_cell_addr (N.of_nat a)) =
+    (N.to_nat a64_guest_mem_base + 8 * a)%nat.
+Proof.
+  intros a Ha.
+  rewrite a64_guest_cell_addr_of_nat by exact Ha.
+  rewrite N2Nat.inj_add, N2Nat.inj_mul.
+  change (N.to_nat 8%N) with 8%nat.
+  try rewrite Nat2N.id.
+  reflexivity.
+Qed.
+
+Lemma a64_guest_reg_cell_disjoint :
+  forall r a,
+    (r < 16)%nat ->
+    (a < 4366)%nat ->
+    a64_guest_reg_addr r <> a64_guest_cell_addr (N.of_nat a).
+Proof.
+  intros r a Hr Ha H.
+  apply (f_equal N.to_nat) in H.
+  rewrite a64_guest_reg_addr_to_nat in H.
+  rewrite a64_guest_cell_addr_to_nat in H; [| exact Ha].
+  assert (Hr4 : (4 * r < 64)%nat) by lia.
+  assert (Hcmp : (N.add a64_guest_reg_base (N.of_nat 64) <
+                  a64_guest_mem_base)%N).
+  { vm_compute. reflexivity. }
+  assert (Hgap : (N.to_nat a64_guest_reg_base + 64 <
+                  N.to_nat a64_guest_mem_base)%nat).
+  { pose proof (N_lt_to_nat_lt _ _ Hcmp) as Hlt.
+    rewrite N2Nat.inj_add in Hlt.
+    try rewrite Nat2N.id in Hlt.
+    exact Hlt. }
+  lia.
+Qed.
+
+Definition A64GuestStateOk
+    (bound tn : nat) (L : LPState) (s : A64State) : Prop :=
+  a64_reg s 19 = a64_guest_mem_base /\
+  a64_reg s 20 = N.of_nat (lp_pc L) /\
+  a64_reg s 22 = N.of_nat (lp_k L) /\
+  A64GuestRegsOk s (lp_reg L) /\
+  A64GuestMemOk bound (fun a => mem_getN tn (lp_mem L) a) s.
+
+Definition a64_guest_lp_set_reg
+    (L : LPState) (r : nat) (v : N) : LPState :=
+  {| lp_pc := lp_pc L;
+     lp_reg := lset_word (lp_reg L) r v;
+     lp_mem := lp_mem L;
+     lp_k := lp_k L;
+     lp_halted := lp_halted L;
+     lp_out := lp_out L |}.
+
+Lemma a64_guest_state_ok_ldr_w_guest_reg :
+  forall bound tn L s rt r,
+    A64GuestStateOk bound tn L s ->
+    a64_reg s 9 = N.of_nat r ->
+    (r < 16)%nat ->
+    a64_reg (a64_exec (a64_ldr_w_idx rt 21 9) s) rt =
+    N.land (nth r (lp_reg L) 0%N) a64_mask32.
+Proof.
+  intros bound tn L s rt r Hstate Hidx Hr.
+  destruct Hstate as (_ & _ & _ & Hreg & _).
+  exact (a64_guest_regs_ok_ldr_w_idx_value s (lp_reg L) rt r
+    Hreg Hidx Hr).
+Qed.
+
+Lemma a64_guest_state_ok_ldr_x_cell :
+  forall bound tn L s rt rm a,
+    A64GuestStateOk bound tn L s ->
+    a64_reg s rm = N.of_nat a ->
+    (a < bound)%nat ->
+    a64_reg (a64_exec (a64_ldr_x_idx rt 19 rm) s) rt =
+    N.land (mem_getN tn (lp_mem L) a) a64_mask64.
+Proof.
+  intros bound tn L s rt rm a Hstate Hidx Ha.
+  destruct Hstate as (Hbmem & _ & _ & _ & Hmem).
+  exact (a64_guest_mem_ok_ldr_x_idx bound
+    (fun a' => mem_getN tn (lp_mem L) a') s rt rm a
+    Hmem Hbmem Hidx Ha).
+Qed.
+
+Lemma a64_guest_state_ok_str_w_guest_reg :
+  forall bound tn L s rt r,
+    (bound <= 4366)%nat ->
+    A64GuestStateOk bound tn L s ->
+    a64_reg s 9 = N.of_nat r ->
+    (r < 16)%nat ->
+    (rt < 31)%nat ->
+    A64GuestStateOk bound tn
+      (a64_guest_lp_set_reg L r
+        (N.land (a64_reg s rt) a64_mask32))
+      (a64_exec (a64_str_w_idx rt 21 9) s).
+Proof.
+  intros bound tn L s rt r Hb Hstate Hidx Hr Hrt.
+  destruct Hstate as (Hbmem & Hpc & Hk & Hreg & Hmem).
+  assert (Hreg' := a64_guest_regs_ok_str_w_idx s (lp_reg L) rt r
+    Hreg Hidx Hr Hrt).
+  destruct Hreg as (Hbase21 & Hlen & Htab).
+  split.
+  - rewrite a64_exec_str_w_idx_reg. exact Hbmem.
+  - split.
+    + rewrite a64_exec_str_w_idx_reg. exact Hpc.
+    + split.
+      * rewrite a64_exec_str_w_idx_reg. exact Hk.
+      * split.
+        -- exact Hreg'.
+        -- intros a Ha.
+           assert (Ha4366 : (a < 4366)%nat).
+           { eapply Nat.lt_le_trans; [exact Ha | exact Hb]. }
+           assert (Hdisj : a64_guest_cell_addr (N.of_nat a) <>
+                           a64_guest_reg_addr r).
+           { intro Heq. symmetry in Heq.
+             exact (a64_guest_reg_cell_disjoint r a Hr Ha4366 Heq). }
+           rewrite (a64_guest_str_w_idx_other s rt r
+             (a64_guest_cell_addr (N.of_nat a))
+             Hbase21 Hidx Hr Hrt Hdisj).
+           apply Hmem. exact Ha.
+Qed.
+
 Print Assumptions a64_guest_reg_addr_shift.
 Print Assumptions a64_guest_reg_addr_lt_two64.
 Print Assumptions a64_guest_reg_idx_addr.
@@ -534,3 +668,9 @@ Print Assumptions a64_guest_mem_base_lt_two32.
 Print Assumptions a64_guest_cell_addr_of_nat.
 Print Assumptions a64_guest_cell_addr_inj.
 Print Assumptions a64_guest_mem_ok_str_x_idx.
+Print Assumptions a64_guest_reg_addr_to_nat.
+Print Assumptions a64_guest_cell_addr_to_nat.
+Print Assumptions a64_guest_reg_cell_disjoint.
+Print Assumptions a64_guest_state_ok_ldr_w_guest_reg.
+Print Assumptions a64_guest_state_ok_ldr_x_cell.
+Print Assumptions a64_guest_state_ok_str_w_guest_reg.
