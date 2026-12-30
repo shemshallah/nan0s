@@ -605,12 +605,13 @@ Agent rule:
       localeconv, snprintf/sscanf, mem/str extras, abs/labs/llabs
       (`ncc_iso_c17_gate` parts A+B, oracle and native x86-64).
 - [ ] Full C11/C17 lexical and preprocessor corner cases remaining:
-      trigraph policy, UCN inside preprocessor macro names, `u8`/`u`/`U`
-      literal prefixes, and predefined `__DATE__`/`__TIME__`
-      (`#error`/`#line`/`__LINE__` covered by `ncc_preline_gate`,
-      `__FILE__`/#line filename tracking by `ncc_file_gate`, macro-expanded
-      `#line` arguments by `ncc_premacro_gate`; UCN identifiers/narrow/wide
-      literals covered by `ncc_ucn_gate` below).
+      trigraph policy, UCN inside preprocessor macro names, and predefined
+      `__DATE__`/`__TIME__` (`#error`/`#line`/`__LINE__` covered by
+      `ncc_preline_gate`, `__FILE__`/#line filename tracking by
+      `ncc_file_gate`, macro-expanded `#line` arguments by
+      `ncc_premacro_gate`; UCN identifiers/narrow/wide literals covered by
+      `ncc_ucn_gate` below; `u8`/`u`/`U` prefixed literals covered by
+      `ncc_prefstr_gate` below).
 - [x] `math.h` classification macros (`isnan/isinf/isfinite/signbit/
       fpclassify/isnormal`): registered as typed builtins B_ISNAN..B_FPCLASSIFY
       (310..315); `pp_arg_norm_emit` recognizes the classification id range,
@@ -1872,9 +1873,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       sizeof, strto* saturation + ERANGE, setjmp/longjmp, signal,
       localeconv, snprintf/sscanf and the mem/str extras on the oracle and
       native x86-64.  Still open: `errno` TLS model,
-      byte/char signedness audit, trigraph policy, UCN inside macro names and
-      `u8`/`u`/`U` literal prefixes (identifier/narrow/wide UCN now covered by
-      `ncc_ucn_gate`), `inline`/`restrict` diagnostics.
+      byte/char signedness audit, trigraph policy and UCN inside macro names
+      (identifier/narrow/wide UCN covered by `ncc_ucn_gate`; `u8`/`u`/`U`
+      prefixed literals covered by `ncc_prefstr_gate`), `inline`/`restrict`
+      diagnostics.
 - [x] Predefined identifier `__func__` (C11/C++17): function/method/ctor/dtor
       display names are tracked in nested frames, `__func__` lowers to a
       static `const char[N]` in `C_RODATA` (decays to `const char*`, `sizeof`
@@ -4381,6 +4383,29 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       limits: comments between # and directive keyword, comments in other
       directives and adjacent filename concatenation remain open/unchanged;
       no new scratch words; gated by `ncc_prelinec_gate`.
+- [x] C17/C++ u8/u/U prefixed string and character literals: lx_lex
+      recognizes u8/u/U/L prefixes only with an immediately following quote
+      (identifiers u8/u8x/u/U/L1 stay identifiers); K_U16STRING/K_U32STRING
+      and K_CHAR8/K_CHAR16/K_CHAR32 token kinds carry element types;
+      scan_string tracks decoded codepoints and UTF-16 units (surrogate pairs
+      for >U+FFFF) for raw UTF-8 and escapes; str_add_cur_wide emits 4-byte
+      L/U or UTF-16LE u code units with NUL and pool copy lengths derive from
+      W_STRP deltas; scan_char decodes raw UTF-8 in L/u/U chars and rejects
+      non-basic ordinary/u8 UCNs and >0xFFFF u chars (!C0064) and
+      unterminated literals (!C0005); parser maps u8->char, u->char16_t,
+      U->char32_t, L->wchar_t/int, infers unsized array counts, rejects
+      wrong array bases (!C0061), concatenates adjacent same-prefix literals
+      in expressions/sizeof, handles struct/global/local initializers and
+      parenthesized narrow/u8/u/U/L sizeof (fixes W_STRLIT off-by-one); mpp
+      mp_encprefix keeps u8/u/U/L macro names from expanding inside prefixed
+      literals; positive covers macro definitions plus prefixed literals,
+      raw/UCN UTF-8/UTF-16/UTF-32, surrogate pairs, global/local/struct
+      arrays, adjacent literals, sizeof and char16_t/char32_t/u8 char literals
+      with host clang++/g++ parity and native x86-64; 10 negatives cover
+      u8/u16 range, unterminated literals and wrong array bases rejected by
+      both hosts; limits: raw string literals, mixed-prefix adjacency and
+      adjacent literals in declaration initializers remain open/unchanged;
+      no new scratch words; gated by `ncc_prefstr_gate`.
 - [x] Lexer L-prefix identifier disambiguation: lx_lex reloads r1 from L_CH
       after the L"..." / L'...' wide-literal lookahead so identifiers starting
       with L followed by a digit (L0, L1, L2x, ...) are scanned as identifiers
@@ -4429,8 +4454,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       C++17 parity and native x86-64; 12 negatives cover malformed
       hex/counts, surrogates, >0x10FFFF, basic/plus identifier UCNs, non-UCN
       backslash identifiers and char escapes rejected by both hosts; limits:
-      no full Unicode XID class validation, trigraphs, UCN in preprocessor
-      macro names or u8/u/U literal prefixes; new scratch
+      no full Unicode XID class validation, trigraphs or UCN in preprocessor
+      macro names (u8/u/U literal prefixes are covered by
+      `ncc_prefstr_gate` above); new scratch
       W_UCN_LEN/W_UCN_BYTES/W_STR_CNT at 0xF0971..0xF0973; gate checks
       include-closure duplicate labels; gated by `ncc_ucn_gate`.
 - [x] C++ class member functions returning pointer-to-array:

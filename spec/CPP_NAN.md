@@ -3109,6 +3109,37 @@ order for the rest of the P1 C++17 track.
   directive families and adjacent filename string concatenation remain
   open/unchanged.  No new scratch words.
 
+- **Prefixed `u8`/`u`/`U` string and character literals**
+  (`tools/ncc_prefstr_gate.sh`): `lx_lex` recognizes `u8"..."`/`u8'...'`,
+  `u"..."`/`u'...'` and `U"..."`/`U'...'` only when the quote immediately
+  follows the prefix, leaving identifiers such as `u8`, `u8x`, `u`, `U` and
+  `L1` intact; new token kinds `K_U16STRING`/`K_U32STRING` and
+  `K_CHAR8`/`K_CHAR16`/`K_CHAR32` carry the element types.  `W_LEXWIDE`
+  carries the active encoding; `scan_string` counts decoded codepoints and
+  UTF-16 code units (surrogate pairs for >U+FFFF) including raw UTF-8 source
+  sequences, and `str_add_cur_wide` emits 4-byte L/U code units or UTF-16LE u
+  code units with matching NUL terminators while string-pool copy lengths
+  come from `W_STRP` deltas.  `scan_char` decodes raw UTF-8 in L/u/U literals
+  and rejects ordinary/u8 non-basic UCN codepoints, unrepresentable u16
+  values and unterminated literals (`!C0064`/`!C0005`); parser primaries type
+  u8 as char, u as char16_t (`unsigned short`), U as char32_t
+  (`unsigned int`) and L as wchar_t/int; unsized arrays infer exact counts,
+  wrong array base prefixes reject with `!C0061`, adjacent same-prefix
+  literals concatenate in expressions/sizeof, and `sizeof`/struct-member
+  initialization handle wide/prefix literals including parenthesized
+  narrow/u8 (fixing the prior `W_STRLIT` off-by-one).  mpp `mp_encprefix`
+  protects encoding prefixes before quotes in `mp_scan`/`mp_xscan` so macros
+  named `u8`/`u`/`U`/`L` do not expand inside prefixed literals.  Positive
+  covers `#define u8/u/U` macros plus prefixed literals, raw/UCN
+  UTF-8/UTF-16/UTF-32 encoding, surrogate pairs, global/local/struct arrays,
+  adjacent same-prefix literals, parenthesized and direct sizeof,
+  char16_t/char32_t/u8 char literals, host clang++/g++ C++17 parity and native
+  x86-64; 10 negatives cover unrepresentable u8/u16 chars, unterminated
+  prefixed literals and wrong array base prefixes rejected by both hosts.
+  Limits: raw string literals (`R`/`u8R`/etc), mixed-prefix adjacency and
+  adjacent literals in declaration initializers remain open/unchanged.  No
+  new kdata scratch words.
+
 - **Lexer `L`-prefix identifier disambiguation** (`tools/ncc_lexident_gate.sh`):
   `lx_lex` probes wide string/character prefixes `L"..."`/`L'...'` with
   `peekn`, which leaves `r1` holding the character after `L`; the non-wide
@@ -3171,8 +3202,9 @@ order for the rest of the P1 C++17 track.
   `0x10FFFF`, basic `\u0061`/`\u002B` identifiers, non-UCN backslash
   identifiers and char escapes rejected by both host C++ compilers.  Limits:
   identifier UCN validation checks basic/range/surrogate rules rather than
-  full Unicode XID_Start/XID_Continue categories; trigraphs, UCN inside
-  preprocessor macro names, and `u8`/`u`/`U` literal prefixes remain open.
+  full Unicode XID_Start/XID_Continue categories; trigraphs and UCN inside
+  preprocessor macro names remain open, while `u8`/`u`/`U` literal prefixes
+  are covered by `ncc_prefstr_gate` above.
   New kdata scratch `W_UCN_LEN`/`W_UCN_BYTES`/`W_STR_CNT` occupy
   `0xF0971`..`0xF0973`.
 

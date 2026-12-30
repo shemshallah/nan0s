@@ -866,6 +866,82 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; mp_encprefix: r1=ptr, r2=end ptr (0 = NUL-terminated source)
+; -> r1=1 for L/U/u prefix before a quote, 2 for u8 before a quote, else 0.
+mp_encprefix:
+LDB r3,r1,0
+CMP r3,r0
+JMP[EQ] @mpep_no
+MOVI r4,76
+CMP r3,r4
+JMP[EQ] @mpep_one
+MOVI r4,85
+CMP r3,r4
+JMP[EQ] @mpep_one
+MOVI r4,117
+CMP r3,r4
+JMP[NE] @mpep_no
+ADD r5,r1,r13
+CMP r2,r0
+JMP[EQ] @mpep_u_unb
+CMPS r5,r2
+JMP[GE] @mpep_no
+mpep_u_unb:
+LDB r3,r5,0
+CMP r3,r0
+JMP[EQ] @mpep_no
+MOVI r4,34
+CMP r3,r4
+JMP[EQ] @mpep_ret1
+MOVI r4,39
+CMP r3,r4
+JMP[EQ] @mpep_ret1
+MOVI r4,56
+CMP r3,r4
+JMP[NE] @mpep_no
+ADD r5,r5,r13
+CMP r2,r0
+JMP[EQ] @mpep_u8_unb
+CMPS r5,r2
+JMP[GE] @mpep_no
+mpep_u8_unb:
+LDB r3,r5,0
+CMP r3,r0
+JMP[EQ] @mpep_no
+MOVI r4,34
+CMP r3,r4
+JMP[EQ] @mpep_ret2
+MOVI r4,39
+CMP r3,r4
+JMP[EQ] @mpep_ret2
+JMP @mpep_no
+mpep_one:
+ADD r5,r1,r13
+CMP r2,r0
+JMP[EQ] @mpep_one_unb
+CMPS r5,r2
+JMP[GE] @mpep_no
+mpep_one_unb:
+LDB r3,r5,0
+CMP r3,r0
+JMP[EQ] @mpep_no
+MOVI r4,34
+CMP r3,r4
+JMP[EQ] @mpep_ret1
+MOVI r4,39
+CMP r3,r4
+JMP[EQ] @mpep_ret1
+JMP @mpep_no
+mpep_ret1:
+MOVI r1,1
+RET
+mpep_ret2:
+MOVI r1,2
+RET
+mpep_no:
+MOVI r1,0
+RET
+
 ; mp_scan: one normal-text token/character at W_MPSRC
 mp_scan:
 ST r15,r14,0
@@ -882,6 +958,21 @@ JMP[EQ] @mp_chr
 MOVI r2,47
 CMP r1,r2
 JMP[EQ] @mp_slash
+; encoding prefix followed immediately by a quote is part of the literal
+; token and must not be macro-expanded
+LD r1,r0,#W_MPSRC
+MOVI r2,0
+CALL @mp_encprefix
+CMP r1,r0
+JMP[EQ] @mp_not_pref
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @mp_pref_copy
+CALL @mp_copy1
+mp_pref_copy:
+CALL @mp_copy1
+JMP @mp_s_d
+mp_not_pref:
 LD r1,r0,#W_MPCHAR
 CALL @mp_id0
 CMP r1,r0
@@ -1117,6 +1208,23 @@ JMP[EQ] @xs_lit
 MOVI r2,47
 CMP r1,r2
 JMP[EQ] @xs_slash
+LD r1,r0,#W_MXSRC
+LD r2,r0,#W_MXPOS
+ADD r1,r1,r2
+LD r2,r0,#W_MXSRC
+LD r3,r0,#W_MXLEN
+ADD r2,r2,r3
+CALL @mp_encprefix
+CMP r1,r0
+JMP[EQ] @xs_not_pref
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @xs_pref_copy
+CALL @mp_xcopy1
+xs_pref_copy:
+CALL @mp_xcopy1
+JMP @xs_l
+xs_not_pref:
 LD r1,r0,#W_MPCHAR
 CALL @mp_id0
 CMP r1,r0
