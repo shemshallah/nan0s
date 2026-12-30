@@ -236,7 +236,7 @@ Proof.
   intros r k Hk H.
   apply (f_equal N.to_nat) in H.
   rewrite a64_guest_reg_addr_to_nat, Nat2N.id in H.
-  assert (Hc : (7%N < a64_guest_reg_base)%N) by vm_compute.
+  assert (Hc : (7%N < a64_guest_reg_base)%N) by (vm_compute; reflexivity).
   assert (Hgt : (7 < N.to_nat a64_guest_reg_base)%nat).
   { pose proof (N_lt_to_nat_lt _ _ Hc) as Hlt.
     change (N.to_nat 7%N < N.to_nat a64_guest_reg_base)%nat in Hlt.
