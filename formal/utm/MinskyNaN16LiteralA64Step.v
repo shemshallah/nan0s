@@ -5126,7 +5126,7 @@ Proof.
                      +++ (* later written bytes come from recursive call *)
                          assert (Heqidx : (20 + off + S j')%nat =
                            (20 + (off + 1) + j')%nat) by lia.
-                         rewrite <- Heqidx.
+                         rewrite Heqidx.
                          apply Hrange. lia.
                  --- intros a Ha.
                      assert (Hnotfirst : a <> N.of_nat (20 + off)).
