@@ -4403,9 +4403,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       arrays, adjacent literals, sizeof and char16_t/char32_t/u8 char literals
       with host clang++/g++ parity and native x86-64; 10 negatives cover
       u8/u16 range, unterminated literals and wrong array bases rejected by
-      both hosts; limits: raw string literals, mixed-prefix adjacency and
-      adjacent literals in declaration initializers remain open/unchanged;
-      no new scratch words; gated by `ncc_prefstr_gate`.
+      both hosts; limits: raw string literals remain open while mixed-prefix
+      adjacency and adjacent literals in declaration initializers are covered
+      by `ncc_adjstr_gate` below; no new scratch words; gated by
+      `ncc_prefstr_gate`.
+- [x] Adjacent string literal concatenation across encodings and in
+      initializers: lexer distinguishes u8 strings (K_U8STRING) from ordinary
+      strings; p_str_seq_target validates C++17 compatibility (ordinary with
+      any prefix either order, same non-ordinary prefix, conflicting u8/u/U/L
+      prefixes -> !C0061) and stores result kind in W_STR_KIND (0xF09CA);
+      p_str_seq_encode re-encodes every piece at target width (1/2/4) via
+      str_add_cur_wide with explicit width; p_str_seq_count measures decoded
+      units with str_text_units (UTF-16 surrogates for 4-byte UTF-8) for
+      unsized array inference; expression primaries, sizeof, global/local
+      declarations, struct/braced array elements and p_infer_str_array use
+      validated helpers and reject mismatched array bases (!C0061); positive
+      covers mixed ordinary+u8/u/U/L expressions, sizeof, unsized/global/
+      local/fixed/struct arrays, mixed prefix orders, UCN/UTF-8 surrogate
+      encoding across pieces, host clang++/g++ parity and native x86-64; 10
+      negatives cover incompatible prefix pairs/chains and char/u16/u32/short
+      array mismatches (!C0061) rejected by both hosts; limits: raw string
+      literals and character-prefix concatenation remain unchanged; new
+      scratch W_STR_KIND at 0xF09CA; gated by `ncc_adjstr_gate`.
 - [x] Lexer L-prefix identifier disambiguation: lx_lex reloads r1 from L_CH
       after the L"..." / L'...' wide-literal lookahead so identifiers starting
       with L followed by a digit (L0, L1, L2x, ...) are scanned as identifiers

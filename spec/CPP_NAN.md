@@ -3136,9 +3136,31 @@ order for the rest of the P1 C++17 track.
   char16_t/char32_t/u8 char literals, host clang++/g++ C++17 parity and native
   x86-64; 10 negatives cover unrepresentable u8/u16 chars, unterminated
   prefixed literals and wrong array base prefixes rejected by both hosts.
-  Limits: raw string literals (`R`/`u8R`/etc), mixed-prefix adjacency and
-  adjacent literals in declaration initializers remain open/unchanged.  No
-  new kdata scratch words.
+  Limits: raw string literals (`R`/`u8R`/etc) remain open; mixed-prefix
+  adjacency and adjacent literals in declaration initializers are covered by
+  `ncc_adjstr_gate` below.  No new kdata scratch words.
+
+- **Adjacent string literal concatenation across encodings and in
+  initializers** (`tools/ncc_adjstr_gate.sh`): the lexer distinguishes `u8`
+  string literals (`K_U8STRING`) from ordinary strings (`K_STRING`);
+  `p_str_seq_target` validates C++17 compatibility (ordinary with any prefix
+  in either order, same non-ordinary prefix, or conflicting u8/u/U/L
+  prefixes reporting `!C0061`) and stores the result kind in `W_STR_KIND`
+  (`0xF09CA`).  `p_str_seq_encode` consumes mixed sequences and re-encodes
+  every piece at the selected width (1/2/4) via `str_add_cur_wide` with an
+  explicit width; `p_str_seq_count` measures decoded code units for unsized
+  array inference with `str_text_units` (including UTF-16 surrogate pairs
+  for 4-byte UTF-8).  Expression primaries, `sizeof`, global/local
+  declarations, struct/braced array element initialization and
+  `p_infer_str_array` all use these validated helpers and reject mismatched
+  array base types with `!C0061`.  Positive covers mixed ordinary+u8/u/U/L
+  expressions, `sizeof`, unsized/global/local/fixed/struct arrays, mixed
+  prefix orders, UCN/UTF-8 surrogate encoding across pieces, host
+  clang++/g++ C++17 parity and native x86-64; 10 negatives cover incompatible
+  prefix pairs/chains and char/u16/u32/short array mismatches (`!C0061`)
+  rejected by both hosts.  Limits: raw string literals and concatenation
+  involving character literal prefixes remain unchanged/unsupported; new
+  scratch `W_STR_KIND` at `0xF09CA`.
 
 - **Lexer `L`-prefix identifier disambiguation** (`tools/ncc_lexident_gate.sh`):
   `lx_lex` probes wide string/character prefixes `L"..."`/`L'...'` with

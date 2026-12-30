@@ -70,6 +70,7 @@
 .equ K_CHAR8    13
 .equ K_CHAR16   14
 .equ K_CHAR32   15
+.equ K_U8STRING 16
 
 ; token structure: 8 fields + 64 words of packed text
 .equ TK_KIND    0
@@ -1897,6 +1898,7 @@
 .equ W_UCN_LEN    0xF0971  ; UTF-8 byte count for last parsed UCN escape
 .equ W_UCN_BYTES  0xF0972  ; packed UTF-8 bytes for last parsed UCN escape
 .equ W_STR_CNT    0xF0973  ; decoded character count for current string literal
+.equ W_STR_KIND   0xF09CA  ; resulting kind of current adjacent string sequence
 .equ W_PTA_PENDING 0xF0974 ; next/active function returns pointer-to-array
 .equ W_NPTA       0xF0975  ; nested direct function-pointer PTA declarator active
 .equ W_NPTA_C     0xF0976  ; saved base const for nested pointer-to-array return
@@ -7178,7 +7180,8 @@ JMP[EQ] @lx_eof
 ST r1,r0,#L_CH
 ; C17/C++17 encoding prefixes: L"..."/L'...', u"..."/u'...',
 ; U"..."/U'...' and u8"..."/u8'...'.  W_LEXWIDE carries the active
-; encoding (0 narrow/u8, 1 L, 2 u, 3 U, 4 u8 char) for scan_string/scan_char.
+; encoding (0 narrow, 1 L, 2 u, 3 U, 4 u8 char, 5 u8 string) for
+; scan_string/scan_char.
 LD r1,r0,#L_CH
 MOVI r2,76
 CMP r1,r2
@@ -7250,7 +7253,8 @@ JMP @lx_fin
 lx_go_u8_str:
 CALL @lx_get
 CALL @lx_get
-ST r0,r0,#W_LEXWIDE
+MOVI r1,5
+ST r1,r0,#W_LEXWIDE
 CALL @scan_string
 JMP @lx_fin
 lx_go_u8_chr:
@@ -8489,12 +8493,18 @@ JMP[EQ] @ss_u16
 MOVI r3,3
 CMP r2,r3
 JMP[EQ] @ss_u32
+MOVI r3,5
+CMP r2,r3
+JMP[EQ] @ss_u8
 JMP @ss_set
 ss_u16:
 MOVI r1,#K_U16STRING
 JMP @ss_set
 ss_u32:
 MOVI r1,#K_U32STRING
+JMP @ss_set
+ss_u8:
+MOVI r1,#K_U8STRING
 ss_set:
 ST r0,r0,#W_LEXWIDE
 ST r1,r0,#L_KIND
@@ -20095,8 +20105,8 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; str_add_cur_wide: like str_add_cur but decodes UTF-8 token text into
-; 4-byte wide/char32_t characters or (for K_U16STRING) UTF-16 code units,
+; str_add_cur_wide: r1=target code-unit width (2 or 4).  Decodes the
+; current token's UTF-8 text into wide/char32_t (4) or UTF-16 (2) code units,
 ; little-endian, and appends the matching NUL terminator.
 str_add_cur_wide:
 ST r15,r14,0
@@ -20113,15 +20123,7 @@ JMP[LT] @sacw_room
 MOVI r1,4
 JMP @ncc_err
 sacw_room:
-LD r5,r0,#W_TKA
-MOVI r6,#K_U16STRING
-CMP r5,r6
-JMP[NE] @sacw_w4
-MOVI r4,2
-JMP @sacw_wgo
-sacw_w4:
-MOVI r4,4
-sacw_wgo:
+ADD r4,r1,r0
 LA r5,#W_TKA+#TK_TEXT
 SHL r5,r5,2
 LD r6,r0,#W_TKA+3
@@ -22436,15 +22438,18 @@ JMP[EQ] @pp_flit
 MOVI r2,#K_STRING
 CMP r1,r2
 JMP[EQ] @pp_string
+MOVI r2,#K_U8STRING
+CMP r1,r2
+JMP[EQ] @pp_string
 MOVI r2,#K_WSTRING
 CMP r1,r2
-JMP[EQ] @pp_wstring
+JMP[EQ] @pp_string
 MOVI r2,#K_U16STRING
 CMP r1,r2
-JMP[EQ] @pp_wstring
+JMP[EQ] @pp_string
 MOVI r2,#K_U32STRING
 CMP r1,r2
-JMP[EQ] @pp_wstring
+JMP[EQ] @pp_string
 MOVI r2,#K_IDENT
 CMP r1,r2
 JMP[EQ] @pp_ident
@@ -22560,109 +22565,273 @@ ST r0,r0,#W_LVAL
 CALL @p_adv
 JMP @pp_done
 pp_string:
-CALL @str_add_cur
-ST r1,r14,0
-ADD r14,r14,r13
-CALL @p_adv
-pstr_cat:
-LD r1,r0,#W_TKA
-MOVI r2,#K_STRING
-CMP r1,r2
-JMP[NE] @pstr_done
-; adjacent string literals concatenate: drop the previous NUL and append
-LD r1,r0,#W_STRP
-SUB r1,r1,r13
-ST r1,r0,#W_STRP
-CALL @str_add_cur
-CALL @p_adv
-JMP @pstr_cat
-pstr_done:
-SUB r14,r14,r13
-LD r1,r14,0
-; record the literal's char[N] length for an enclosing sizeof
-LD r3,r0,#W_STRP
-SUB r3,r3,r1
-ST r3,r0,#W_STRLIT
+; Adjacent string literals concatenate across ordinary/u8/u/U/L spellings
+; when compatible; the first non-ordinary prefix determines the result kind.
+CALL @p_lex_save
+CALL @p_str_seq_target
+CALL @p_lex_restore
+CALL @p_str_seq_encode
+ST r2,r0,#W_STRLIT
 ADD r2,r1,r0
 LA r1,#I_PUSH
 CALL @ir_emit
 LA r1,#I_PUSH
 MOVI r2,0
 CALL @ir_emit
-MOVI r1,#T_CHAR
+LD r1,r0,#W_STR_KIND
+CALL @p_wstr_base_ty
 CALL @ty_ptr
 ST r1,r0,#W_ETYPE
 ST r0,r0,#W_LVAL
 JMP @pp_done
-pp_wstring:
-; L"..."/u"..."/U"..." strings encode into the string pool using their
-; element type; adjacent same-prefix literals concatenate without the
-; intervening terminator.
+
+; str_text_units: r1=width (2 or 4) -> r1=decoded code units in current
+; token text (without NUL); UTF-16 counts 4-byte UTF-8 sequences as 2.
+str_text_units:
+ADD r7,r1,r0
+LA r2,#W_TKA+#TK_TEXT
+SHL r2,r2,2
+LD r4,r0,#W_TKA+3
+MOVI r6,0
+stu_l:
+CMPS r4,r0
+JMP[LE] @stu_d
+LDB r8,r2,0
+ADD r2,r2,r13
+SUB r4,r4,r13
+ADD r6,r6,r13
+MOVI r9,0x80
+CMPS r8,r9
+JMP[LT] @stu_l
+MOVI r9,0xE0
+CMPS r8,r9
+JMP[LT] @stu_c1
+MOVI r9,0xF0
+CMPS r8,r9
+JMP[LT] @stu_c2
+MOVI r9,2
+CMP r7,r9
+JMP[NE] @stu_c3
+ADD r6,r6,r13
+stu_c3:
+MOVI r9,3
+JMP @stu_cont
+stu_c1:
+MOVI r9,1
+JMP @stu_cont
+stu_c2:
+MOVI r9,2
+stu_cont:
+CMPS r4,r0
+JMP[LE] @stu_l
+SUB r4,r4,r13
+ADD r2,r2,r13
+SUB r9,r9,r13
+CMP r9,r0
+JMP[NE] @stu_cont
+JMP @stu_l
+stu_d:
+ADD r1,r6,r0
+RET
+
+; p_str_kind_width: r1=string token kind -> r1=1/2/4 code-unit width else 0
+p_str_kind_width:
+MOVI r2,#K_STRING
+CMP r1,r2
+JMP[EQ] @pskw_one
+MOVI r2,#K_U8STRING
+CMP r1,r2
+JMP[EQ] @pskw_one
+MOVI r2,#K_U16STRING
+CMP r1,r2
+JMP[EQ] @pskw_two
+MOVI r2,#K_WSTRING
+CMP r1,r2
+JMP[EQ] @pskw_four
+MOVI r2,#K_U32STRING
+CMP r1,r2
+JMP[EQ] @pskw_four
+MOVI r1,0
+RET
+pskw_one:
+MOVI r1,1
+RET
+pskw_two:
+MOVI r1,2
+RET
+pskw_four:
+MOVI r1,4
+RET
+
+; p_str_seq_match: r1=token kind -> 1 when token continues the current
+; sequence (ordinary string or same non-ordinary kind as W_STR_KIND)
+p_str_seq_match:
+MOVI r2,#K_STRING
+CMP r1,r2
+JMP[EQ] @pssm_y
+LD r2,r0,#W_STR_KIND
+CMP r1,r2
+JMP[EQ] @pssm_y
+MOVI r1,0
+RET
+pssm_y:
+MOVI r1,1
+RET
+
+; p_str_seq_target: current token is a string literal; scan adjacent string
+; tokens (consuming them) and determine/validate the result kind in
+; W_STR_KIND.  Conflicts between two different non-ordinary prefixes error.
+p_str_seq_target:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
 LD r1,r0,#W_TKA
-ST r1,r14,0
-ADD r14,r14,r13
-CALL @str_add_cur_wide
-ST r1,r14,0
-ADD r14,r14,r13
+CALL @tok_is_str_kind
+CMP r1,r0
+JMP[EQ] @pst_done
+LD r1,r0,#W_TKA
+ADDI r3,r14,-1
+ST r1,r3,0
+pst_loop:
 CALL @p_adv
-ppw_cat:
 LD r1,r0,#W_TKA
+CALL @tok_is_str_kind
+CMP r1,r0
+JMP[EQ] @pst_done
+LD r2,r0,#W_TKA
+ADDI r3,r14,-1
+LD r1,r3,0
+CMP r2,r1
+JMP[EQ] @pst_loop
+MOVI r3,#K_STRING
+CMP r2,r3
+JMP[EQ] @pst_loop
+CMP r1,r3
+JMP[EQ] @pst_adopt
+MOVI r1,97
+CALL @p_err
+pst_adopt:
+ADDI r3,r14,-1
+ST r2,r3,0
+JMP @pst_loop
+pst_done:
+ADDI r3,r14,-1
+LD r1,r3,0
+ST r1,r0,#W_STR_KIND
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_str_seq_count: current token starts a validated string sequence with
+; W_STR_KIND set; consume it and return total code units including NUL.
+p_str_seq_count:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+psc_loop:
+LD r1,r0,#W_TKA
+CALL @p_str_seq_match
+CMP r1,r0
+JMP[EQ] @psc_done
+LD r1,r0,#W_STR_KIND
+CALL @p_str_kind_width
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @psc_narrow
+CALL @str_text_units
+JMP @psc_add
+psc_narrow:
+LD r1,r0,#W_TKA+3
+psc_add:
+ADDI r3,r14,-1
+LD r2,r3,0
+ADD r2,r2,r1
+ST r2,r3,0
+CALL @p_adv
+JMP @psc_loop
+psc_done:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+SUB r14,r14,r13
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_str_seq_encode: current token starts a validated string sequence with
+; W_STR_KIND set; encode all tokens into the pool (consuming them) and return
+; r1=start byte address, r2=total encoded bytes including NUL.
+p_str_seq_encode:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_STRP
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_STR_KIND
+CALL @p_str_kind_width
+ST r1,r14,0
+ADD r14,r14,r13
+pse_loop:
+LD r1,r0,#W_TKA
+CALL @p_str_seq_match
+CMP r1,r0
+JMP[EQ] @pse_done
+LD r1,r0,#W_STRP
 ADDI r3,r14,-2
 LD r2,r3,0
 CMP r1,r2
-JMP[NE] @ppw_done
-MOVI r2,#K_U16STRING
-CMP r1,r2
-JMP[EQ] @ppw_rw2
-LD r1,r0,#W_STRP
-ADDI r1,r1,-4
-ST r1,r0,#W_STRP
-JMP @ppw_join
-ppw_rw2:
-LD r1,r0,#W_STRP
-SUB r1,r1,r13
-SUB r1,r1,r13
-ST r1,r0,#W_STRP
-ppw_join:
-CALL @str_add_cur_wide
-CALL @p_adv
-JMP @ppw_cat
-ppw_done:
+JMP[EQ] @pse_piece
 ADDI r3,r14,-1
 LD r1,r3,0
-LD r3,r0,#W_STRP
-SUB r3,r3,r1
-ST r3,r0,#W_STRLIT
-ADD r2,r1,r0
-LA r1,#I_PUSH
-CALL @ir_emit
-LA r1,#I_PUSH
-MOVI r2,0
-CALL @ir_emit
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @pse_rw1
+MOVI r2,2
+CMP r1,r2
+JMP[EQ] @pse_rw2
+LD r2,r0,#W_STRP
+ADDI r2,r2,-4
+ST r2,r0,#W_STRP
+JMP @pse_piece
+pse_rw1:
+LD r2,r0,#W_STRP
+SUB r2,r2,r13
+ST r2,r0,#W_STRP
+JMP @pse_piece
+pse_rw2:
+LD r2,r0,#W_STRP
+SUB r2,r2,r13
+SUB r2,r2,r13
+ST r2,r0,#W_STRP
+pse_piece:
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,1
+CMP r1,r2
+JMP[EQ] @pse_narrow
+CALL @str_add_cur_wide
+JMP @pse_next
+pse_narrow:
+CALL @str_add_cur
+pse_next:
+CALL @p_adv
+JMP @pse_loop
+pse_done:
+LD r2,r0,#W_STRP
 ADDI r3,r14,-2
 LD r1,r3,0
-MOVI r2,#K_U16STRING
-CMP r1,r2
-JMP[EQ] @ppw_t16
-MOVI r2,#K_U32STRING
-CMP r1,r2
-JMP[EQ] @ppw_t32
-MOVI r1,#T_INT
-JMP @ppw_tset
-ppw_t16:
-MOVI r1,#T_USHORT
-JMP @ppw_tset
-ppw_t32:
-MOVI r1,#T_UINT
-ppw_tset:
-CALL @ty_ptr
-ST r1,r0,#W_ETYPE
-ST r0,r0,#W_LVAL
+SUB r2,r2,r1
 SUB r14,r14,r13
 SUB r14,r14,r13
-JMP @pp_done
-; p_wstr_base_ty: r1=token kind -> r1=base element type for prefixed wide
-; string tokens (K_WSTRING/K_U16STRING/K_U32STRING), else 0.
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_wstr_base_ty: r1=token kind -> r1=base element type for string token
+; kinds (narrow char/u8 -> char, L -> int, u -> ushort, U -> uint), else 0.
 p_wstr_base_ty:
 MOVI r2,#K_WSTRING
 CMP r1,r2
@@ -22678,8 +22847,18 @@ RET
 pwbt_u32:
 MOVI r2,#K_U32STRING
 CMP r1,r2
-JMP[NE] @pwbt_none
+JMP[NE] @pwbt_narrow
 MOVI r1,#T_UINT
+RET
+pwbt_narrow:
+MOVI r2,#K_STRING
+CMP r1,r2
+JMP[EQ] @pwbt_char
+MOVI r2,#K_U8STRING
+CMP r1,r2
+JMP[NE] @pwbt_none
+pwbt_char:
+MOVI r1,#T_CHAR
 RET
 pwbt_none:
 MOVI r1,0
@@ -22687,6 +22866,9 @@ RET
 ; tok_is_str_kind: r1=token kind -> r1=1 for any string literal token kind
 tok_is_str_kind:
 MOVI r2,#K_STRING
+CMP r1,r2
+JMP[EQ] @tis_kind_y
+MOVI r2,#K_U8STRING
 CMP r1,r2
 JMP[EQ] @tis_kind_y
 MOVI r2,#K_WSTRING
@@ -37899,62 +38081,12 @@ JMP @pu_done
 p_strlit_len:
 ST r15,r14,0
 ADD r14,r14,r13
-LD r1,r0,#W_TKA
-ST r1,r14,0
-ADD r14,r14,r13
-MOVI r2,#K_STRING
-CMP r1,r2
-JMP[NE] @psl_first_wide
-CALL @str_add_cur
-JMP @psl_first_done
-psl_first_wide:
-CALL @str_add_cur_wide
-psl_first_done:
+CALL @p_lex_save
+CALL @p_str_seq_target
+CALL @p_lex_restore
+CALL @p_str_seq_encode
 ST r1,r0,#W_STRLIT
-CALL @p_adv
-psl_more:
-LD r1,r0,#W_TKA
-ADDI r3,r14,-1
-LD r2,r3,0
-CMP r1,r2
-JMP[NE] @psl_done
-MOVI r2,#K_STRING
-CMP r1,r2
-JMP[EQ] @psl_rw1
-MOVI r2,#K_U16STRING
-CMP r1,r2
-JMP[EQ] @psl_rw2
-LD r1,r0,#W_STRP
-ADDI r1,r1,-4
-ST r1,r0,#W_STRP
-JMP @psl_append
-psl_rw1:
-LD r1,r0,#W_STRP
-SUB r1,r1,r13
-ST r1,r0,#W_STRP
-JMP @psl_append
-psl_rw2:
-LD r1,r0,#W_STRP
-SUB r1,r1,r13
-SUB r1,r1,r13
-ST r1,r0,#W_STRP
-psl_append:
-LD r1,r0,#W_TKA
-MOVI r2,#K_STRING
-CMP r1,r2
-JMP[NE] @psl_app_wide
-CALL @str_add_cur
-JMP @psl_app_done
-psl_app_wide:
-CALL @str_add_cur_wide
-psl_app_done:
-CALL @p_adv
-JMP @psl_more
-psl_done:
-LD r1,r0,#W_STRP
-LD r2,r0,#W_STRLIT
-SUB r1,r1,r2
-SUB r14,r14,r13
+ADD r1,r2,r0
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -44617,12 +44749,63 @@ RET
 ; initialise the first member only.
 ; p_str_init: r1=global flag, r2=base address/offset, r3=char array type,
 ; current token is a string literal. Zero-fill then copy string bytes.
+; p_str_seq_array_ok: r1=array type; W_STR_KIND set -> 1 if element type
+; matches the string sequence result kind (narrow size-1 base or matching
+; char16_t/char32_t/wchar_t base type), else 0.
+p_str_seq_array_ok:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r0,#W_TY_TMP
+LD r1,r0,#W_STR_KIND
+MOVI r2,#K_STRING
+CMP r1,r2
+JMP[EQ] @psaok_narrow
+MOVI r2,#K_U8STRING
+CMP r1,r2
+JMP[EQ] @psaok_narrow
+CALL @p_wstr_base_ty
+ST r1,r0,#W_TY_ID
+LD r1,r0,#W_TY_TMP
+CALL @ty_base
+LD r2,r0,#W_TY_ID
+CMP r1,r2
+JMP[NE] @psaok_no
+MOVI r1,1
+JMP @psaok_d
+psaok_narrow:
+LD r1,r0,#W_TY_TMP
+CALL @ty_base
+CALL @ty_size
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @psaok_no
+MOVI r1,1
+JMP @psaok_d
+psaok_no:
+MOVI r1,0
+psaok_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_str_init: r1=global flag, r2=base address/offset, r3=array type,
+; current token is the first of a concatenated compatible string sequence.
+; Validate the target element type, zero-fill, encode sequence into the
+; pool, and memcpy it (capped to the destination size).
 p_str_init:
+p_wstr_init:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_SIGLB
 ST r2,r0,#W_SSIZE
 ST r3,r0,#W_STRUCTID
+CALL @p_lex_save
+CALL @p_str_seq_target
+CALL @p_lex_restore
+LD r1,r0,#W_STRUCTID
+CALL @p_str_seq_array_ok
+CMP r1,r0
+JMP[EQ] @psi_werr
 LD r1,r0,#W_STRUCTID
 CALL @ty_base
 ST r1,r0,#W_STYPE
@@ -44637,14 +44820,12 @@ LD r1,r0,#W_SIGLB
 LD r2,r0,#W_SSIZE
 LD r3,r0,#W_STYPE
 CALL @p_decl_store_addr
-LD r1,r0,#W_TKA+3
-ST r1,r0,#W_SOFF
-CALL @str_add_cur
+CALL @p_str_seq_encode
+ST r2,r0,#W_SOFF
 ADD r2,r1,r0
 LA r1,#I_PUSH
 CALL @ir_emit
 LD r3,r0,#W_SOFF
-ADD r3,r3,r13
 LD r4,r0,#W_MSIZE
 CMP r3,r4
 JMP[LE] @psti_n
@@ -44655,53 +44836,12 @@ ADD r2,r3,r0
 CALL @ir_emit
 LA r1,#I_MEMCPY
 CALL @ir_op
-CALL @p_adv
 SUB r14,r14,r13
 LD r15,r14,0
 RET
-
-p_wstr_init:
-ST r15,r14,0
-ADD r14,r14,r13
-ST r1,r0,#W_SIGLB
-ST r2,r0,#W_SSIZE
-ST r3,r0,#W_STRUCTID
-LD r1,r0,#W_STRUCTID
-CALL @ty_base
-ST r1,r0,#W_STYPE
-LD r1,r0,#W_STRUCTID
-CALL @ty_size
-ST r1,r0,#W_MSIZE
-LD r1,r0,#W_SIGLB
-LD r2,r0,#W_SSIZE
-LD r3,r0,#W_MSIZE
-CALL @p_zero_range
-LD r1,r0,#W_SIGLB
-LD r2,r0,#W_SSIZE
-LD r3,r0,#W_STYPE
-CALL @p_decl_store_addr
-CALL @str_add_cur_wide
-ADD r2,r1,r0
-LD r3,r0,#W_STRP
-SUB r3,r3,r1
-ST r3,r0,#W_SOFF
-LA r1,#I_PUSH
-CALL @ir_emit
-LD r3,r0,#W_SOFF
-LD r4,r0,#W_MSIZE
-CMP r3,r4
-JMP[LE] @pwsti_n
-ADD r3,r4,r0
-pwsti_n:
-LA r1,#I_PUSH
-ADD r2,r3,r0
-CALL @ir_emit
-LA r1,#I_MEMCPY
-CALL @ir_op
-CALL @p_adv
-SUB r14,r14,r13
-LD r15,r14,0
-RET
+psi_werr:
+MOVI r1,97
+CALL @p_err
 
 p_struct_init:
 ST r15,r14,0
@@ -44933,6 +45073,13 @@ ADD r14,r14,r13
 ST r1,r0,#W_ELT_TYPE
 CALL @ty_size
 ST r1,r0,#W_ELT_N
+CALL @p_lex_save
+CALL @p_str_seq_target
+CALL @p_lex_restore
+LD r1,r0,#W_ELT_TYPE
+CALL @p_str_seq_array_ok
+CMP r1,r0
+JMP[EQ] @psis_werr
 LA r1,#I_DUP
 CALL @ir_op
 LA r1,#I_PUSH
@@ -44943,19 +45090,9 @@ LD r2,r0,#W_ELT_N
 CALL @ir_emit
 LA r1,#I_MEMSET
 CALL @ir_op
-LD r1,r0,#W_TKA
-MOVI r2,#K_STRING
-CMP r1,r2
-JMP[NE] @psis_wide
-CALL @str_add_cur
-JMP @psis_enc
-psis_wide:
-CALL @str_add_cur_wide
-psis_enc:
+CALL @p_str_seq_encode
+ST r2,r0,#W_ELT_OFF
 ADD r2,r1,r0
-LD r3,r0,#W_STRP
-SUB r3,r3,r1
-ST r3,r0,#W_ELT_OFF
 LA r1,#I_PUSH
 CALL @ir_emit
 LD r3,r0,#W_ELT_OFF
@@ -44969,10 +45106,12 @@ ADD r2,r3,r0
 CALL @ir_emit
 LA r1,#I_MEMCPY
 CALL @ir_op
-CALL @p_adv
 SUB r14,r14,r13
 LD r15,r14,0
 RET
+psis_werr:
+MOVI r1,97
+CALL @p_err
 
 ; p_elide_into: r1=aggregate type; destination address on the eval stack.
 ; Consumes the destination and parses comma-separated initializers for the
@@ -45221,33 +45360,11 @@ LD r1,r0,#W_TKA
 CALL @tok_is_str_kind
 CMP r1,r0
 JMP[EQ] @piv_arr_elide
-LD r1,r0,#W_TKA
-MOVI r2,#K_STRING
-CMP r1,r2
-JMP[EQ] @piv_arr_narrow
-CALL @p_wstr_base_ty
-CMP r1,r0
-JMP[EQ] @piv_arr_elide
-ST r1,r0,#W_STR_CNT
 LD r1,r0,#W_ITYPE
 CALL @ty_kind
 MOVI r2,#TY_ARRAY
 CMP r1,r2
 JMP[NE] @piv_arr_elide
-LD r1,r0,#W_ITYPE
-CALL @ty_base
-LD r2,r0,#W_STR_CNT
-CMP r1,r2
-JMP[NE] @piv_arr_elide
-JMP @piv_arr_do
-piv_arr_narrow:
-LD r1,r0,#W_ITYPE
-CALL @ty_base
-CALL @ty_size
-MOVI r2,1
-CMP r1,r2
-JMP[NE] @piv_arr_elide
-piv_arr_do:
 LD r1,r0,#W_ITYPE
 CALL @p_str_init_stack
 JMP @piv_d
@@ -45609,49 +45726,31 @@ CMP r1,r0
 JMP[EQ] @pisa_orig
 CALL @p_peek
 LD r1,r0,#W_TKB
-MOVI r2,#K_STRING
-CMP r1,r2
-JMP[EQ] @pisa_narrow
-MOVI r2,#K_WSTRING
-CMP r1,r2
-JMP[EQ] @pisa_wide
-MOVI r2,#K_U16STRING
-CMP r1,r2
-JMP[EQ] @pisa_wide
-MOVI r2,#K_U32STRING
-CMP r1,r2
-JMP[NE] @pisa_orig
-JMP @pisa_wide
-pisa_narrow:
-LD r1,r0,#W_TY_TMP
-CALL @ty_base
-ST r1,r0,#W_TY_ID
-CALL @ty_size
-MOVI r2,1
-CMP r1,r2
-JMP[NE] @pisa_orig
-LD r2,r0,#W_TKB+3
-ADD r2,r2,r13
-LD r1,r0,#W_TY_ID
-CALL @ty_array
-JMP @pisa_d
-pisa_wide:
-LD r1,r0,#W_TKB
-CALL @p_wstr_base_ty
-ST r1,r0,#W_STR_CNT
+CALL @tok_is_str_kind
 CMP r1,r0
 JMP[EQ] @pisa_orig
+; scan the adjacent string sequence from the lookahead without consuming
+CALL @p_lex_save
+CALL @p_adv
+CALL @p_str_seq_target
+LD r1,r0,#W_TY_TMP
+CALL @p_str_seq_array_ok
+CMP r1,r0
+JMP[EQ] @pisa_restore_orig
+CALL @p_lex_restore
+CALL @p_adv
+CALL @p_str_seq_count
+ST r1,r0,#W_STR_CNT
+CALL @p_lex_restore
 LD r1,r0,#W_TY_TMP
 CALL @ty_base
 ST r1,r0,#W_TY_ID
 LD r2,r0,#W_STR_CNT
-CMP r1,r2
-JMP[NE] @pisa_orig
-LD r2,r0,#W_TKB+1
-ADD r2,r2,r13
 LD r1,r0,#W_TY_ID
 CALL @ty_array
 JMP @pisa_d
+pisa_restore_orig:
+CALL @p_lex_restore
 pisa_orig:
 LD r1,r0,#W_TY_TMP
 pisa_d:
@@ -48563,17 +48662,11 @@ LD r1,r0,#W_TY_ID
 CALL @ty_kind
 MOVI r2,#TY_ARRAY
 CMP r1,r2
-JMP[NE] @pd_not_str
-LD r1,r0,#W_TY_ID
-CALL @ty_base
-CALL @ty_size
-MOVI r2,1
-CMP r1,r2
-JMP[NE] @pd_not_str
+JMP[NE] @pd_not_wstr
 LD r1,r0,#W_TKA
-MOVI r2,#K_STRING
-CMP r1,r2
-JMP[NE] @pd_not_str
+CALL @tok_is_str_kind
+CMP r1,r0
+JMP[EQ] @pd_not_wstr
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @sym_entry
@@ -48582,33 +48675,6 @@ LD r3,r1,#SY_TYPE
 MOVI r1,0
 CALL @p_str_init
 JMP @pd_afterinit
-pd_not_str:
-LD r1,r0,#W_TY_ID
-CALL @ty_kind
-MOVI r2,#TY_ARRAY
-CMP r1,r2
-JMP[NE] @pd_not_wstr
-LD r1,r0,#W_TKA
-CALL @p_wstr_base_ty
-CMP r1,r0
-JMP[EQ] @pd_not_wstr
-ST r1,r0,#W_TY_TMP
-LD r1,r0,#W_TY_ID
-CALL @ty_base
-LD r2,r0,#W_TY_TMP
-CMP r1,r2
-JMP[NE] @pd_werr
-ADDI r3,r14,-1
-LD r1,r3,0
-CALL @sym_entry
-LD r2,r1,#SY_AUX
-LD r3,r1,#SY_TYPE
-MOVI r1,0
-CALL @p_wstr_init
-JMP @pd_afterinit
-pd_werr:
-MOVI r1,97
-CALL @p_err
 pd_not_wstr:
 LD r1,r0,#W_TY_ID
 CALL @ty_kind
@@ -52543,17 +52609,11 @@ LD r1,r0,#W_TY_ID
 CALL @ty_kind
 MOVI r2,#TY_ARRAY
 CMP r1,r2
-JMP[NE] @pde_not_str
-LD r1,r0,#W_TY_ID
-CALL @ty_base
-CALL @ty_size
-MOVI r2,1
-CMP r1,r2
-JMP[NE] @pde_not_str
+JMP[NE] @pde_not_wstr
 LD r1,r0,#W_TKA
-MOVI r2,#K_STRING
-CMP r1,r2
-JMP[NE] @pde_not_str
+CALL @tok_is_str_kind
+CMP r1,r0
+JMP[EQ] @pde_not_wstr
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @sym_entry
@@ -52562,33 +52622,6 @@ LD r3,r1,#SY_TYPE
 MOVI r1,1
 CALL @p_str_init
 JMP @pde_after
-pde_not_str:
-LD r1,r0,#W_TY_ID
-CALL @ty_kind
-MOVI r2,#TY_ARRAY
-CMP r1,r2
-JMP[NE] @pde_not_wstr
-LD r1,r0,#W_TKA
-CALL @p_wstr_base_ty
-CMP r1,r0
-JMP[EQ] @pde_not_wstr
-ST r1,r0,#W_TY_TMP
-LD r1,r0,#W_TY_ID
-CALL @ty_base
-LD r2,r0,#W_TY_TMP
-CMP r1,r2
-JMP[NE] @pde_werr
-ADDI r3,r14,-1
-LD r1,r3,0
-CALL @sym_entry
-LD r2,r1,#SY_AUX
-LD r3,r1,#SY_TYPE
-MOVI r1,1
-CALL @p_wstr_init
-JMP @pde_after
-pde_werr:
-MOVI r1,97
-CALL @p_err
 pde_not_wstr:
 LD r1,r0,#W_TY_ID
 CALL @ty_kind
