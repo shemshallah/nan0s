@@ -3342,8 +3342,28 @@ order for the rest of the P1 C++17 track.
   (`!C0007`), function-like macros used without parens and undeclared
   parameter references in the body (`!C0006`), and invalid body UCNs
   (`!C0064`), rejected by both hosts.  Limits: duplicate canonical parameter
-  names and `##` token pasting with UCN parameter names are not separately
-  tested; no new scratch words.
+  names and `##` token pasting with UCN parameter names are covered by
+  `ncc_ucndup_gate` below; no new scratch words.
+
+- **Canonical duplicate macro parameters and UCN token pasting**
+  (`tools/ncc_ucndup_gate.sh`): `mp_define_func` canonicalizes each
+  parameter via `mp_take_ident` and checks it against the existing canonical
+  parameter table through `mp_param_find` (temporarily exposing the current
+  count in the entry header); duplicate names after UCN/raw UTF-8
+  canonicalization append an invalid `@` to preprocessed output so the
+  lexer reports `!C001E` instead of accepting the redefinition, while
+  inactive conditional definitions remain skipped and `#undef` permits a
+  fresh definition.  Positive covers UCN/raw parameter names, `##` pasting
+  with UCN parameter names (`CAT(a,\u03b1) a ## \u03b1`, UCN-only
+  parameters and `pre_mid`), `#` stringification, distinct raw UTF-8+UCN
+  parameters, skipped duplicate in `#if 0` and legal `#undef`/`#define`
+  reuse with host clang++/g++ C++17 parity and native x86-64; 10 negatives
+  cover adjacent/non-adjacent ASCII duplicates, UCN self/repeated
+  duplicates, raw UTF-8 vs UCN in both directions, mixed ASCII+raw/UCN
+  canonical duplicates, duplicate with `##` body, duplicate before `...`
+  and duplicate among eight parameters (`!C001E`), rejected by both hosts.
+  Limits: parameter slots retain the existing 22-byte canonical name cap;
+  no new scratch words.
 
 - **Class member functions returning pointer-to-array**
   (`tools/ncc_cpp_mempta_gate.sh`): `p_at_inline_pta` detects in-class

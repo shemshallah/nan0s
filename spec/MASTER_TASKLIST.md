@@ -4554,8 +4554,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       UCNs (!C0064), too few arguments (!C0007), function-like macros without
       parens and undeclared body parameter references (!C0006), and invalid
       body UCNs (!C0064) rejected by both hosts; limits: duplicate canonical
-      parameter names and ## token pasting with UCN parameter names not
-      separately tested; no new scratch words; gated by `ncc_ucnparam_gate`.
+      parameter names and ## token pasting with UCN parameter names are
+      covered by `ncc_ucndup_gate` below; no new scratch words; gated by
+      `ncc_ucnparam_gate`.
 - [x] C++ class member functions returning pointer-to-array:
       p_at_inline_pta recognizes in-class `int (*m(params))[N]` declarators
       and defers them through defer_member_begin (entry word 157 carries the
@@ -5043,6 +5044,22 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       rejected by both hosts; limits: top-level scalar return cv remains
       unencoded in the shared type representation; new scratch W_FPM_DEFRET
       at 0xF09E3; gated by `ncc_cpp_staticfpret_gate`.
+- [x] Canonical duplicate macro parameters and UCN token pasting:
+      mp_define_func canonicalizes each parameter via mp_take_ident and
+      checks the existing parameter table with mp_param_find (temporarily
+      exposing the current count in the entry header); duplicate canonical
+      names append invalid '@' to preprocessed output for deterministic
+      lexer !C001E, while inactive conditional definitions stay skipped and
+      #undef allows fresh definitions; positive covers UCN/raw parameter
+      names, ## pasting with UCN parameter names (CAT/CAT2/pre_mid), #
+      stringification, distinct raw UTF-8+UCN parameters, skipped duplicate
+      in #if 0 and legal #undef/#define reuse with host clang++/g++ parity
+      and native x86-64; 10 negatives cover adjacent/non-adjacent ASCII
+      duplicates, UCN self/repeated duplicates, raw UTF-8 vs UCN both ways,
+      mixed ASCII+raw/UCN canonical duplicates, duplicate with ## body,
+      duplicate before ... and duplicate among eight parameters (!C001E)
+      rejected by both hosts; limits: existing 22-byte canonical parameter
+      slot cap; no new scratch words; gated by `ncc_ucndup_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

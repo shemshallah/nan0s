@@ -790,6 +790,29 @@ CALL @mp_take_ident
 CMP r2,r0
 JMP[EQ] @mdf_badparam
 ST r1,r0,#W_MPCUR
+; canonical duplicate parameter name check via the shared parameter table:
+; temporarily expose the current count and look up the newly canonicalized
+; identifier (MPTMP/r2).  On match emit an invalid '@' into the preprocessed
+; output so the lexer reports a deterministic !C001E instead of silently
+; accepting the redefinition; restore r2 from mp_param_find's W_MPN.
+LD r3,r0,#W_MPENT
+LD r4,r0,#W_MPARGN
+STB r4,r3,1
+LA r1,#MPTMP
+CALL @mp_param_find
+LA r3,0xFFFFFFFF
+CMP r1,r3
+JMP[EQ] @mdf_dup_ok
+LD r10,r0,#W_MPDST
+LA r11,#MPEND
+CMP r10,r11
+JMP[GE] @mdf_dup_ok
+MOVI r11,64
+STB r11,r10,0
+ADD r10,r10,r13
+ST r10,r0,#W_MPDST
+mdf_dup_ok:
+LD r2,r0,#W_MPN
 LD r4,r0,#W_MPARGN
 MOVI r5,#MPPARAMSZ
 MUL r4,r4,r5
