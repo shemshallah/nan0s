@@ -1224,7 +1224,7 @@ Proof.
 Qed.
 
 Lemma a64_orr_fin_zl_value :
-  forall b lf,
+  forall (b : bool) (lf : nat),
     (lf < 2)%nat ->
     a64_logic_eval a64_op_orr
       (N.land (N.of_nat (if b then 2%nat else 0%nat)) a64_mask32)
