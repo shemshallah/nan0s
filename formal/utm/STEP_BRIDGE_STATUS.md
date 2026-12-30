@@ -3669,7 +3669,12 @@ b fin_zl`).  `a64_run_h_mul_program`, `a64_run_h_mulhu_program`, and
 `a64_run_h_mulh_program` prove the native multiply family prefixes
 (low-32 multiply, high-32 unsigned multiply with `lsr`, and signed
 high-32 multiply with two `sbfx` and `asr`), leaving the shared `fin_z`
-tail to the later dispatcher composition.
+tail to the later dispatcher composition.  `a64_run_h_bswapm_program`
+proves the native indexed-memory byte-swap operation
+(`ldr w13; add; and; ldr x1; rev x1,x1; str x1; b loop`): it reads the
+selected guest word, reverses all eight bytes, writes it back through
+`mem_setN`, preserves the guest register table and code fetch, and
+maintains the dispatcher invariant.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

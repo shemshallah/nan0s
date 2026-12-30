@@ -4791,6 +4791,8 @@ def main() -> int:
                 "Lemma a64_run_h_mulhu_program",
                 "Definition a64_h_mulh_program",
                 "Lemma a64_run_h_mulh_program",
+                "Definition a64_h_bswapm_program",
+                "Lemma a64_run_h_bswapm_program",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
