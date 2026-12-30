@@ -5682,8 +5682,7 @@ Proof.
     rewrite Hstep1, Hstep2, Hstep3.
     reflexivity. }
   assert (Hrun5 : a64_run 5%nat s = s5).
-  { change (a64_step (a64_step (a64_step (a64_step
-      (a64_step s))))) = s5).
+  { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
     reflexivity. }
   rewrite Hrun5.
@@ -6127,8 +6126,7 @@ Proof.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
     rewrite Hreg2_s3. reflexivity. }
   assert (Hrun5 : a64_run 5%nat s = s5).
-  { change (a64_step (a64_step (a64_step (a64_step
-      (a64_step s))))) = s5).
+  { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
     reflexivity. }
   rewrite Hrun5.
@@ -6361,8 +6359,7 @@ Proof.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
     rewrite Hreg2_s5. reflexivity. }
   assert (Hrun7 : a64_run 7%nat s = s7).
-  { change (a64_step (a64_step (a64_step (a64_step (a64_step
-      (a64_step (a64_step s))))))) = s7).
+  { change (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step s)))))) = s7).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5, Hstep6, Hstep7.
     reflexivity. }
   rewrite Hrun7.
