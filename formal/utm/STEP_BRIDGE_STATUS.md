@@ -3538,6 +3538,12 @@ The `UBFX` immediate encoder/decoder was corrected to match the
 New smokes cover a nonzero-`lsb`, non-32 `UBFX`
 (`a64_encode_ubfx_lsb_smoke`, `a64_decode_ubfx_lsb_smoke`,
 `a64_step_ubfx_lsb_smoke`, and the corrected X-word encoding).
+A new helper module (`MinskyNaN16LiteralA64Helpers.v`) starts the
+native dispatcher tower: it encodes the native `mkhead` leaf routine as
+an A64 program (`a64_mkhead_program`) and proves the symbolic run
+`a64_run_mkhead_program`, showing that seven steps compute the header
+word from the two extracted class bits, preserve memory/output/halted
+state, and return through register 30.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
