@@ -3647,6 +3647,13 @@ orr x1,x1,x2,lsl#16; str x1,[x19,x13,lsl#3]; b loop`): it reconstructs
 the class-10 NaN word `nan_mkwordN (r[d]) 10`, updates the selected guest
 memory cell through `mem_setN`, preserves the guest register table and
 code fetch, and maintains the dispatcher invariant.
+`a64_run_h_ret_program` and `a64_run_h_jmpr_program` prove the native
+return and register-jump handlers: they load the saved PC (from slot 15
+or the selected guest register), mask it through `w25`, update the guest
+PC field, and reach the branch target while preserving the dispatcher
+state invariant.  The fixed slot-15 store helper
+`a64_guest_state_ok_str_w_guest15` underpins calls and call-through-
+registers as well.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

@@ -4774,6 +4774,11 @@ def main() -> int:
                 "Lemma a64_guest_state_ok_str_x_idx_setN",
                 "Definition a64_h_st_program",
                 "Lemma a64_run_h_st_program",
+                "Lemma a64_guest_state_ok_str_w_guest15",
+                "Definition a64_h_ret_program",
+                "Lemma a64_run_h_ret_program",
+                "Definition a64_h_jmpr_program",
+                "Lemma a64_run_h_jmpr_program",
             )
         ),
     )
