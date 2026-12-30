@@ -5642,8 +5642,6 @@ Proof.
       replace (src_off + 0)%nat with src_off in Hsrc by lia.
       exact Hsrc. }
     set (bsrc := nth src_off data 0%N).
-    set (src0 := 24 + src_off).
-    set (dst0 := 24 + length data + dst_off).
     set (s1 := a64_set_pc s 4%N).
     set (s2 := a64_set_pc
       (a64_set_reg (a64_set_reg s1 6 bsrc) 2 (N.of_nat (24 + src_off + 1)))
