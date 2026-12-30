@@ -452,7 +452,8 @@ Definition a64_ubfx_word
   let base := if is64 then 0xD3400000%N else 0x53000000%N in
   N.lor base
     (N.lor (N.shiftl (N.land lsb 0x3F%N) 16)
-       (N.lor (N.shiftl (N.land (N.sub width 1%N) 0x3F%N) 10)
+       (N.lor (N.shiftl
+                 (N.land (N.sub (N.add lsb width) 1%N) 0x3F%N) 10)
           (N.lor (N.shiftl (N.land (N.of_nat rn) 0x1F%N) 5)
                  (N.land (N.of_nat rd) 0x1F%N)))).
 
@@ -981,8 +982,7 @@ Definition a64_instr_wf (i : A64Instr) : Prop :=
   | a64_ubfx is64 rd rn lsb width =>
       (rd < 31)%nat /\ (rn < 31)%nat /\
       (1 <= width)%N /\
-      (if is64 then width <= 64 else width <= 32)%N /\
-      (lsb < width)%N
+      (N.add lsb width <= (if is64 then 64 else 32))%N
   | a64_sbfx is64 rd rn lsb width =>
       (rd < 31)%nat /\ (rn < 31)%nat /\
       (1 <= width)%N /\
@@ -1170,7 +1170,12 @@ Proof. vm_compute. reflexivity. Qed.
 
 Example a64_encode_ubfx_x_smoke :
   a64_encode (a64_ubfx true 1 1 16%N 32%N) =
-  [0x21%N; 0x7C%N; 0x50%N; 0xD3%N].
+  [0x21%N; 0xBC%N; 0x50%N; 0xD3%N].
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_encode_ubfx_lsb_smoke :
+  a64_encode (a64_ubfx false 4 2 3%N 1%N) =
+  [0x44%N; 0x0C%N; 0x03%N; 0x53%N].
 Proof. vm_compute. reflexivity. Qed.
 
 Example a64_encode_sbfx_w_smoke :
@@ -1891,6 +1896,7 @@ Print Assumptions a64_encode_ldr_x_idx_smoke.
 Print Assumptions a64_encode_str_x_idx_smoke.
 Print Assumptions a64_encode_ubfx_w_smoke.
 Print Assumptions a64_encode_ubfx_x_smoke.
+Print Assumptions a64_encode_ubfx_lsb_smoke.
 Print Assumptions a64_encode_lsr_reg_smoke.
 Print Assumptions a64_encode_asr_reg_smoke.
 Print Assumptions a64_encode_lsl_x_reg_smoke.

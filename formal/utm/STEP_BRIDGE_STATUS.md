@@ -3531,6 +3531,13 @@ UART output list through `a64_store_byte`, matching the native
 memory-only semantics). `a64_store_byte_mem_eq`/`a64_store_byte_other` give the memory
 semantics and `a64_step_strb_uart_smoke` verifies one-byte output and
 memory update.
+The `UBFX` immediate encoder/decoder was corrected to match the
+`UBFM` field layout: `imms = lsb + width - 1`, decoded width
+`imms - lsb + 1`, with the `imms+1 = immr` LSL alias and registered
+`UBFX` well-formedness bound `lsb + width <= width-of-register`.
+New smokes cover a nonzero-`lsb`, non-32 `UBFX`
+(`a64_encode_ubfx_lsb_smoke`, `a64_decode_ubfx_lsb_smoke`,
+`a64_step_ubfx_lsb_smoke`, and the corrected X-word encoding).
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

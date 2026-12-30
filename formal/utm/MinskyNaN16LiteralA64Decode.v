@@ -170,8 +170,11 @@ Definition a64_decode_word (w0 : N) : option A64Instr :=
     else if N.eqb (N.add (a64_dec_width_minus1 w) 1%N) (a64_dec_lsb w)
     then Some (a64_shift_imm false a64_shift_lsl (a64_dec_rd w)
       (a64_dec_rn w) (N.sub 32%N (a64_dec_lsb w)))
-    else Some (a64_ubfx false (a64_dec_rd w) (a64_dec_rn w)
-      (a64_dec_lsb w) (N.add (a64_dec_width_minus1 w) 1%N))
+    else if N.leb (a64_dec_lsb w) (a64_dec_width_minus1 w)
+    then Some (a64_ubfx false (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_lsb w)
+      (N.add (N.sub (a64_dec_width_minus1 w) (a64_dec_lsb w)) 1%N))
+    else None
   else if N.eqb (N.land w 0xFFC00000%N) 0xD3400000%N then
     if N.eqb (a64_dec_width_minus1 w) 63%N
     then Some (a64_shift_imm true a64_shift_lsr (a64_dec_rd w)
@@ -179,8 +182,11 @@ Definition a64_decode_word (w0 : N) : option A64Instr :=
     else if N.eqb (N.add (a64_dec_width_minus1 w) 1%N) (a64_dec_lsb w)
     then Some (a64_shift_imm true a64_shift_lsl (a64_dec_rd w)
       (a64_dec_rn w) (N.sub 64%N (a64_dec_lsb w)))
-    else Some (a64_ubfx true (a64_dec_rd w) (a64_dec_rn w)
-      (a64_dec_lsb w) (N.add (a64_dec_width_minus1 w) 1%N))
+    else if N.leb (a64_dec_lsb w) (a64_dec_width_minus1 w)
+    then Some (a64_ubfx true (a64_dec_rd w) (a64_dec_rn w)
+      (a64_dec_lsb w)
+      (N.add (N.sub (a64_dec_width_minus1 w) (a64_dec_lsb w)) 1%N))
+    else None
   else if N.eqb (N.land w 0xFFE0FC00%N) 0x78607800%N then
     Some (a64_ldrh_w_idx (a64_dec_rd w) (a64_dec_rn w) (a64_dec_rm w))
   else if N.eqb (N.land w 0xFFE0FC00%N) 0x78207800%N then
@@ -744,8 +750,13 @@ Example a64_decode_ubfx_w_smoke :
 Proof. vm_compute. reflexivity. Qed.
 
 Example a64_decode_ubfx_x_smoke :
-  a64_decode_word 0xD3507C21%N =
+  a64_decode_word 0xD350BC21%N =
   Some (a64_ubfx true 1 1 16%N 32%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Example a64_decode_ubfx_lsb_smoke :
+  a64_decode_word 0x53030C44%N =
+  Some (a64_ubfx false 4 2 3%N 1%N).
 Proof. vm_compute. reflexivity. Qed.
 
 Example a64_decode_lsl_imm_w_smoke :
@@ -1659,6 +1670,7 @@ Print Assumptions a64_decode_ldr_x_idx_smoke.
 Print Assumptions a64_decode_str_x_idx_smoke.
 Print Assumptions a64_decode_ubfx_w_smoke.
 Print Assumptions a64_decode_ubfx_x_smoke.
+Print Assumptions a64_decode_ubfx_lsb_smoke.
 Print Assumptions a64_decode_lsr_reg_smoke.
 Print Assumptions a64_decode_asr_reg_smoke.
 Print Assumptions a64_decode_lsl_x_reg_smoke.

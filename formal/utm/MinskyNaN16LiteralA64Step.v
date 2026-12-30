@@ -6190,6 +6190,18 @@ Example a64_step_ubfx_x_smoke :
   a64_pc (a64_step a64_ubfx_x_state) = 4%N.
 Proof. vm_compute. split; reflexivity. Qed.
 
+Definition a64_ubfx_lsb_state : A64State :=
+  a64_set_reg
+    (a64_state_with_reg_pc
+      (a64_load_bytes (a64_encode (a64_ubfx false 4 2 3%N 1%N)))
+      0 0%N 0%N)
+    2 0xA%N.
+
+Example a64_step_ubfx_lsb_smoke :
+  a64_reg (a64_step a64_ubfx_lsb_state) 4 = 1%N /\
+  a64_pc (a64_step a64_ubfx_lsb_state) = 4%N.
+Proof. vm_compute. split; reflexivity. Qed.
+
 Definition a64_lsl_reg_state : A64State :=
   a64_set_reg
     (a64_set_reg
@@ -8104,6 +8116,7 @@ Print Assumptions a64_step_ldr_x_idx_smoke.
 Print Assumptions a64_step_str_x_idx_smoke.
 Print Assumptions a64_step_ubfx_w_smoke.
 Print Assumptions a64_step_ubfx_x_smoke.
+Print Assumptions a64_step_ubfx_lsb_smoke.
 Print Assumptions a64_step_lsl_reg_smoke.
 Print Assumptions a64_step_lsr_reg_smoke.
 Print Assumptions a64_step_asr_x_reg_smoke.
