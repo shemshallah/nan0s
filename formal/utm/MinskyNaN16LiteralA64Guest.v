@@ -293,6 +293,125 @@ Proof.
         -- intro H. apply Hne. symmetry. exact H.
 Qed.
 
+Definition a64_guest_cell_addr (idx : N) : N :=
+  a64_idx_addr true a64_guest_mem_base idx.
+
+Lemma a64_guest_ldr_x_idx_reg :
+  forall s rt rm idx,
+    a64_reg s 19 = a64_guest_mem_base ->
+    a64_reg s rm = idx ->
+    a64_reg (a64_exec (a64_ldr_x_idx rt 19 rm) s) rt =
+    N.land (a64_mem s (a64_guest_cell_addr idx)) a64_mask64.
+Proof.
+  intros s rt rm idx Hbase Hidx.
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hbase, Hidx.
+  unfold a64_guest_cell_addr.
+  apply a64_set_reg_same.
+Qed.
+
+Lemma a64_guest_ldr_x_idx_mem :
+  forall s rt rn rm,
+    a64_mem (a64_exec (a64_ldr_x_idx rt rn rm) s) = a64_mem s.
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_guest_str_x_idx_mem :
+  forall s rt rm idx,
+    a64_reg s 19 = a64_guest_mem_base ->
+    a64_reg s rm = idx ->
+    (rt < 31)%nat ->
+    a64_mem (a64_exec (a64_str_x_idx rt 19 rm) s)
+      (a64_guest_cell_addr idx) =
+    N.land (a64_reg s rt) a64_mask64.
+Proof.
+  intros s rt rm idx Hbase Hidx Hrt.
+  assert (Hneq : Nat.eqb rt 31 = false).
+  { apply Nat.eqb_neq. lia. }
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hbase, Hidx.
+  unfold a64_guest_cell_addr.
+  rewrite Hneq.
+  cbn zeta.
+  apply a64_set_mem_same.
+Qed.
+
+Lemma a64_guest_str_x_idx_other :
+  forall s rt rm idx x,
+    a64_reg s 19 = a64_guest_mem_base ->
+    a64_reg s rm = idx ->
+    (rt < 31)%nat ->
+    x <> a64_guest_cell_addr idx ->
+    a64_mem (a64_exec (a64_str_x_idx rt 19 rm) s) x =
+    a64_mem s x.
+Proof.
+  intros s rt rm idx x Hbase Hidx Hrt Hx.
+  assert (Hneq : Nat.eqb rt 31 = false).
+  { apply Nat.eqb_neq. lia. }
+  unfold a64_exec.
+  cbn zeta.
+  rewrite Hbase, Hidx.
+  unfold a64_guest_cell_addr in Hx |- *.
+  rewrite Hneq.
+  cbn zeta.
+  apply a64_set_mem_other.
+  exact Hx.
+Qed.
+
+Lemma a64_guest_ldr_x_idx_other_reg :
+  forall s rt rn rm i,
+    i <> rt ->
+    a64_reg (a64_exec (a64_ldr_x_idx rt rn rm) s) i =
+    a64_reg s i.
+Proof.
+  intros s rt rn rm i Hne.
+  unfold a64_exec.
+  cbn zeta.
+  unfold a64_set_reg.
+  cbn.
+  destruct (Nat.eqb i rt) eqn:E.
+  - apply Nat.eqb_eq in E. contradiction.
+  - reflexivity.
+Qed.
+
+Lemma a64_guest_str_x_idx_reg :
+  forall s rt rn rm i,
+    a64_reg (a64_exec (a64_str_x_idx rt rn rm) s) i =
+    a64_reg s i.
+Proof. intros. reflexivity. Qed.
+
+Definition A64GuestMemOk
+    (bound : nat) (mem : N -> N) (s : A64State) : Prop :=
+  forall a,
+    (a < bound)%nat ->
+    a64_mem s (a64_guest_cell_addr (N.of_nat a)) = mem a.
+
+Lemma a64_guest_mem_ok_ldr_x_idx :
+  forall bound mem s rt rm a,
+    A64GuestMemOk bound mem s ->
+    a64_reg s 19 = a64_guest_mem_base ->
+    a64_reg s rm = N.of_nat a ->
+    (a < bound)%nat ->
+    a64_reg (a64_exec (a64_ldr_x_idx rt 19 rm) s) rt =
+    N.land (mem a) a64_mask64.
+Proof.
+  intros bound mem s rt rm a Hok Hbase Hidx Ha.
+  rewrite (a64_guest_ldr_x_idx_reg s rt rm (N.of_nat a) Hbase Hidx).
+  rewrite (Hok a Ha).
+  reflexivity.
+Qed.
+
+Lemma a64_guest_mem_ok_ldr_x_idx_frame :
+  forall bound mem s rt rn rm,
+    A64GuestMemOk bound mem s ->
+    A64GuestMemOk bound mem (a64_exec (a64_ldr_x_idx rt rn rm) s).
+Proof.
+  intros bound mem s rt rn rm Hok a Ha.
+  rewrite a64_guest_ldr_x_idx_mem.
+  apply Hok. exact Ha.
+Qed.
+
 Print Assumptions a64_guest_reg_addr_shift.
 Print Assumptions a64_guest_reg_addr_lt_two64.
 Print Assumptions a64_guest_reg_idx_addr.
@@ -308,3 +427,11 @@ Print Assumptions a64_lset_word_nth_neq.
 Print Assumptions a64_guest_regs_ok_ldr_w_idx_value.
 Print Assumptions a64_guest_regs_ok_ldr_w_idx_frame.
 Print Assumptions a64_guest_regs_ok_str_w_idx.
+Print Assumptions a64_guest_ldr_x_idx_reg.
+Print Assumptions a64_guest_ldr_x_idx_mem.
+Print Assumptions a64_guest_str_x_idx_mem.
+Print Assumptions a64_guest_str_x_idx_other.
+Print Assumptions a64_guest_ldr_x_idx_other_reg.
+Print Assumptions a64_guest_str_x_idx_reg.
+Print Assumptions a64_guest_mem_ok_ldr_x_idx.
+Print Assumptions a64_guest_mem_ok_ldr_x_idx_frame.

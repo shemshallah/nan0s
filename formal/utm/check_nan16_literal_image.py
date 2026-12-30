@@ -4715,6 +4715,9 @@ def main() -> int:
                 "Definition A64GuestRegsOk",
                 "Lemma a64_guest_regs_ok_ldr_w_idx_value",
                 "Lemma a64_guest_regs_ok_str_w_idx",
+                "Definition a64_guest_cell_addr",
+                "Definition A64GuestMemOk",
+                "Lemma a64_guest_mem_ok_ldr_x_idx",
             )
         ),
     )

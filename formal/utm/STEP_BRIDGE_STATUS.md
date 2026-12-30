@@ -3567,7 +3567,11 @@ also defines the register-table invariant `A64GuestRegsOk` linking
 the A64 memory cells to a 16-word guest register list, proves the
 load projection `a64_guest_regs_ok_ldr_w_idx_value`, load frame
 preservation, and the exact `lset_word` update relation
-`a64_guest_regs_ok_str_w_idx`.
+`a64_guest_regs_ok_str_w_idx`.  The guest-memory half of the layout is
+scaffolded by `a64_guest_cell_addr`, the indexed `ldr x` / `str x`
+read/write/frame lemmas for `[x19, rm, lsl #3]`, and the bounded
+memory invariant `A64GuestMemOk` with its cell-load projection and
+load-frame preservation.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
