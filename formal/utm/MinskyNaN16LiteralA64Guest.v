@@ -155,7 +155,8 @@ Lemma a64_guest_str_w_idx_other_reg :
     a64_mem s (a64_guest_reg_addr r').
 Proof.
   intros s rt r r' Hbase Hidx Hr Hr' Hrt Hne.
-  apply a64_guest_str_w_idx_other; auto.
+  refine (a64_guest_str_w_idx_other s rt r (a64_guest_reg_addr r')
+    Hbase Hidx Hr Hrt _).
   intro Heq.
   exact (Hne (a64_guest_reg_addr_inj r' r Heq)).
 Qed.
