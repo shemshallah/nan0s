@@ -3556,6 +3556,13 @@ four maps through `a64_mkhead_head` to a valid header and back through
 `a64_cls_success`, while `a64_class_head_roundtrip` proves each of the
 four valid headers classifies to its class and reconstructs the same
 header; two invalid-header checks (`0x7FF0`, `0x7FFF`) yield `false`.
+`MinskyNaN16LiteralA64Guest.v` begins the native dispatcher memory
+layout layer: it fixes the native guest register-table base
+`0x43F00000` (with guest memory base `0x44000000` and UART base
+`0x09000000`), proves the scaled index address formula
+`a64_guest_reg_idx_addr` and injectivity of the 16 slots, and proves
+the exact `ldr w?, [x21, x9, lsl #2]` / `str w?, [x21, x9, lsl #2]`
+read, write, and frame lemmas used by the dispatcher handlers.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
