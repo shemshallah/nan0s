@@ -4611,6 +4611,8 @@ def main() -> int:
                 "Lemma a64_step_copy_branch",
                 "Lemma a64_step_copy_wfi",
                 "Lemma a64_run_copy_program",
+                "Lemma a64_copy_base_nth",
+                "Lemma a64_copy_demo_run",
                 "Lemma a64_step_of_fetch",
                 "Lemma a64_step_none_of_fetch",
                 "Lemma a64_step_encoded_some",

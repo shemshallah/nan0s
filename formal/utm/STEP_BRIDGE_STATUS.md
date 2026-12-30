@@ -3508,6 +3508,10 @@ register 5, advance both pointers by `k`, copy the source range to
 destination range, and preserve the 24-byte code-prefix invariant.
 This adds `a64_fetch32_copy_code_ok`, `a64_fetch_instr_copy_nth`, and
 `a64_copy_code_ok_set_byte`.
+A concrete copy capstone (`a64_copy_demo_run`) copies the first four
+bytes of the embedded list `[11;22;33;44;55;66;77;88]` from `24..27`
+to `32..35`, with output registers `X2 = 28`, `X3 = 36`, and all
+outside-destination bytes preserved.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

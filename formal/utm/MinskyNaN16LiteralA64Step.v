@@ -5903,6 +5903,156 @@ Proof.
                      { exact Hokr. }
 Qed.
 
+(** ** Concrete byte-copy capstone *)
+
+Lemma a64_copy_program_length :
+  length (a64_program_bytes a64_copy_program) = 24%nat.
+Proof.
+  rewrite a64_program_bytes_length.
+  reflexivity.
+Qed.
+
+Lemma a64_copy_base_nth :
+  forall data j,
+    a64_copy_base data (N.of_nat (24 + j)%nat) = nth j data 0%N.
+Proof.
+  intros data j.
+  unfold a64_copy_base.
+  replace (24 + j)%nat with
+    (length (a64_program_bytes a64_copy_program) + j)%nat.
+  2: { rewrite a64_copy_program_length. reflexivity. }
+  apply a64_load_bytes_append_nth.
+Qed.
+
+Definition a64_copy_demo_data : list N :=
+  [0x11%N; 0x22%N; 0x33%N; 0x44%N;
+   0x55%N; 0x66%N; 0x77%N; 0x88%N].
+
+Definition a64_copy_demo_state : A64State :=
+  a64_set_reg
+    (a64_set_reg
+      (a64_set_reg
+        (a64_state_of_mem (a64_copy_base a64_copy_demo_data))
+        5 (N.of_nat 4))
+      2 (N.of_nat 24))
+    3 (N.of_nat 32).
+
+Lemma a64_copy_demo_nth_lt256 :
+  forall i, (nth i a64_copy_demo_data 0%N < 256)%N.
+Proof.
+  intro i.
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  destruct i as [|i]; [vm_compute; reflexivity|].
+  rewrite nth_overflow by (simpl; lia).
+  vm_compute. reflexivity.
+Qed.
+
+Lemma a64_copy_demo_run :
+  a64_halted (a64_run (5 * 4 + 2)%nat a64_copy_demo_state) = true /\
+  a64_pc (a64_run (5 * 4 + 2)%nat a64_copy_demo_state) = 20%N /\
+  a64_reg (a64_run (5 * 4 + 2)%nat a64_copy_demo_state) 5 = 0%N /\
+  a64_reg (a64_run (5 * 4 + 2)%nat a64_copy_demo_state) 2 =
+    N.of_nat 28%nat /\
+  a64_reg (a64_run (5 * 4 + 2)%nat a64_copy_demo_state) 3 =
+    N.of_nat 36%nat /\
+  (forall j, (j < 4)%nat ->
+    a64_mem (a64_run (5 * 4 + 2)%nat a64_copy_demo_state)
+      (N.of_nat (32 + j)) = nth j a64_copy_demo_data 0%N) /\
+  (forall a,
+    (forall j, (j < 4)%nat -> a <> N.of_nat (32 + j)) ->
+    a64_mem (a64_run (5 * 4 + 2)%nat a64_copy_demo_state) a =
+      a64_mem a64_copy_demo_state a).
+Proof.
+  set (s := a64_copy_demo_state).
+  assert (Hk32 : (4 < 2 ^ 32)%nat).
+  { pose proof a64_two32_gt_256 as H256. lia. }
+  assert (Hlen : (0 + 4 <= length a64_copy_demo_data)%nat).
+  { change (0 + 4 <= 8)%nat. lia. }
+  assert (Hbound : (24 + length a64_copy_demo_data + 0 + 4 < 2 ^ 64)%nat).
+  { replace (length a64_copy_demo_data) with 8%nat by reflexivity.
+    eapply Nat.lt_le_trans with (m := (2 ^ 6)%nat).
+    - change (36 < 64)%nat. lia.
+    - apply Nat.pow_le_mono_r; lia. }
+  assert (Hsrc : forall j, (j < 4)%nat ->
+    a64_mem s (N.of_nat (24 + 0 + j)) = nth (0 + j) a64_copy_demo_data 0%N).
+  { intros j Hj.
+    rewrite <- a64_copy_base_nth.
+    unfold s, a64_copy_demo_state.
+    replace (24 + 0 + j)%nat with (24 + j)%nat by lia.
+    reflexivity. }
+  assert (Hok : a64_copy_code_ok (a64_mem s)
+    (a64_copy_base a64_copy_demo_data)).
+  { unfold s, a64_copy_demo_state, a64_copy_code_ok.
+    intros i Hi. reflexivity. }
+  assert (Hpc : a64_pc s = 0%N) by reflexivity.
+  assert (Hhalt : a64_halted s = false) by reflexivity.
+  assert (Hreg5 : a64_reg s 5 = N.of_nat 4).
+  { unfold s, a64_copy_demo_state.
+    rewrite (a64_set_reg_other _ 3 _ 5) by discriminate.
+    rewrite (a64_set_reg_other _ 2 _ 5) by discriminate.
+    apply a64_set_reg_same. }
+  assert (Hreg2 : a64_reg s 2 = N.of_nat (24 + 0)%nat).
+  { unfold s, a64_copy_demo_state.
+    rewrite (a64_set_reg_other _ 3 _ 2) by discriminate.
+    change (a64_reg (a64_set_reg
+      (a64_set_reg (a64_state_of_mem (a64_copy_base a64_copy_demo_data))
+        5 (N.of_nat 4)) 2 (N.of_nat 24)) 2 = N.of_nat (24 + 0)%nat).
+    rewrite a64_set_reg_same.
+    reflexivity. }
+  assert (Hreg3 : a64_reg s 3 =
+    N.of_nat (24 + length a64_copy_demo_data + 0)%nat).
+  { unfold s, a64_copy_demo_state.
+    change (a64_reg (a64_set_reg
+      (a64_set_reg
+        (a64_set_reg (a64_state_of_mem (a64_copy_base a64_copy_demo_data))
+          5 (N.of_nat 4)) 2 (N.of_nat 24)) 3 (N.of_nat 32)) 3 =
+      N.of_nat (24 + length a64_copy_demo_data + 0)%nat).
+    rewrite a64_set_reg_same.
+    replace (length a64_copy_demo_data) with 8%nat by reflexivity.
+    reflexivity. }
+  destruct (a64_run_copy_program 4 0 0 a64_copy_demo_data s
+    (a64_copy_base a64_copy_demo_data) [] Hk32 Hlen Hbound
+    a64_copy_demo_nth_lt256 Hsrc Hok Hpc Hhalt Hreg5 Hreg2 Hreg3)
+    as [Hh [Hpcr [Hr5 [Hr2 [Hr3 [Hrange [Houtside Hokr]]]]]]].
+  split.
+  { exact Hh. }
+  split.
+  { exact Hpcr. }
+  split.
+  { exact Hr5. }
+  split.
+  { rewrite Hr2.
+    replace (24 + 0 + 4)%nat with 28%nat by lia.
+    reflexivity. }
+  split.
+  { rewrite Hr3.
+    replace (24 + length a64_copy_demo_data + 0 + 4)%nat with 36%nat by
+      (change (24 + 8 + 0 + 4 = 36)%nat; lia).
+    reflexivity. }
+  split.
+  { intros j Hj.
+    specialize (Hrange j Hj).
+    replace (24 + length a64_copy_demo_data + 0 + j)%nat with
+      (32 + j)%nat in Hrange by
+      (change (24 + 8 + 0 + j = 32 + j)%nat; lia).
+    replace (0 + j)%nat with j in Hrange by lia.
+    exact Hrange. }
+  { intros a Ha.
+    apply Houtside.
+    intros j Hj Heq.
+    apply (Ha j Hj).
+    replace (24 + length a64_copy_demo_data + 0 + j)%nat with
+      (32 + j)%nat in Heq by
+      (change (24 + 8 + 0 + j = 32 + j)%nat; lia).
+    exact Heq. }
+Qed.
+
 Definition a64_bcond_taken_state : A64State :=
   a64_set_flags
     (a64_state_with_reg_pc
@@ -8074,3 +8224,6 @@ Print Assumptions a64_step_copy_branch.
 Print Assumptions a64_step_copy_wfi.
 Print Assumptions a64_copy_neq_shift.
 Print Assumptions a64_run_copy_program.
+Print Assumptions a64_copy_base_nth.
+Print Assumptions a64_copy_demo_nth_lt256.
+Print Assumptions a64_copy_demo_run.
