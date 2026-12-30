@@ -3081,10 +3081,10 @@ order for the rest of the P1 C++17 track.
   x86-64; 10 negatives cover `__FILE__` assignment/call/index-call/sizeof
   assignment/class assignment and malformed `#line` filename/number forms
   rejected by both hosts.  Limits: macro-expanded `#line` arguments are
-  covered by `ncc_premacro_gate` below and `__DATE__`/`__TIME__` by
-  `ncc_predefdt_gate` below; full escape decoding in `#line` filenames beyond
-  escaped quote/backslash and writable string-literal lvalue enforcement
-  remain open.  New scratch
+  covered by `ncc_premacro_gate` below, `__DATE__`/`__TIME__` by
+  `ncc_predefdt_gate` below and full C escape decoding in `#line` filenames
+  by `ncc_lineesc_gate` below; writable string-literal lvalue enforcement
+  remains open.  New scratch
   `W_FILENM` (64 packed words) and `W_FILELEN` occupy `0xF0989`..`0xF09C9`.
 
 - **Predefined `__DATE__` and `__TIME__` macros**
@@ -4137,6 +4137,27 @@ order for the rest of the P1 C++17 track.
   target-const mismatch both ways (`!C0061`), rejected by both hosts.
   Limits: other return-type conflicts such as scalar type changes remain
   pre-existing behavior; no new scratch words.
+
+- **C escape decoding in `#line` filename string literals**
+  (`tools/ncc_lineesc_gate.sh`): the `#line` filename decoder now decodes C
+  simple escapes (`\a`, `\b`, `\f`, `\n`, `\r`, `\t`, `\v`, `\?`,
+  `\'`, `\"`, `\\`), octal escapes (one to three digits, value capped at
+  255) and hex escapes (`\x` plus one or more hex digits, value capped at
+  255); invalid or out-of-range hex/octal escapes report `!C0063`.  Decoded
+  CR (`0x0d`) normalizes to LF (`0x0a`) matching both host preprocessors;
+  embedded NUL stops filename accumulation while the rest of the literal is
+  still scanned, and unknown escapes retain the escaped character for host
+  compatibility.  New scratch words `W_LINE_ESC` (`0xF09EA`),
+  `W_LINE_ACC` (`0xF09EB`), `W_LINE_STOP` (`0xF09EC`) and `W_LINE_CNT`
+  (`0xF09ED`) hold the current escape/digit state.  Positive dumps
+  `__FILE__` bytes via `sizeof` and unsigned char indexing across all simple
+  escapes, octal/hex forms, escaped CR normalization, embedded NUL truncation
+  and an unknown escape with host clang++/g++ C++17 parity and native
+  x86-64; 10 negatives cover missing/invalid hex digits, hex values above
+  255 (including long leading-zero digits and trailing hex letters) and
+  octal values above 255 (`!C0063`), rejected by both hosts.  Limits:
+  universal character name escapes (`\u`/`\U`) in `#line` filenames remain
+  unmodelled.
 
 ## What else works
 

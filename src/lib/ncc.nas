@@ -1926,6 +1926,10 @@
 .equ W_FPM_DEFCONST 0xF09E8 ; out-of-line static pointer definition return const
 .equ W_FUN_RETCONST 0xF09E4 ; p_func captured top-level return const flag
 .equ W_FR_RETCONST 0xF09E9  ; friend declaration return const flag
+.equ W_LINE_ESC 0xF09EA    ; #line filename escape char/digit
+.equ W_LINE_ACC 0xF09EB    ; #line filename escape accumulator
+.equ W_LINE_STOP 0xF09EC   ; #line filename NUL truncation flag
+.equ W_LINE_CNT 0xF09ED    ; #line filename escape digit count
 .equ W_FP_RETCONST 0xF09E5  ; p_funcptr_decl saved return const flag
 .equ W_FPT_RETCONST 0xF09E6 ; p_funcptr_type saved return const flag
 .equ W_FT_RETCONST 0xF09E7  ; p_func_type_from_params saved return const
@@ -3074,6 +3078,7 @@ CMP r1,r2
 JMP[NE] @q2dl_bad
 CALL @lx_get
 CALL @file_reset
+ST r0,r0,#W_LINE_STOP
 q2dl_str:
 CALL @lx_get
 ST r1,r0,#L_CH
@@ -3088,13 +3093,175 @@ JMP[EQ] @q2dl_str_done
 MOVI r2,92
 CMP r1,r2
 JMP[NE] @q2dl_chstore
+; backslash escape: decode C string escapes in the #line filename
 CALL @lx_get
+ST r1,r0,#L_CH
 CMP r1,r0
 JMP[EQ] @q2dl_bad
 MOVI r2,10
 CMP r1,r2
 JMP[EQ] @q2dl_bad
+LD r1,r0,#L_CH
+MOVI r2,110
+CMP r1,r2
+JMP[EQ] @q2dl_e_n
+MOVI r2,116
+CMP r1,r2
+JMP[EQ] @q2dl_e_t
+MOVI r2,114
+CMP r1,r2
+JMP[EQ] @q2dl_e_r
+MOVI r2,118
+CMP r1,r2
+JMP[EQ] @q2dl_e_v
+MOVI r2,102
+CMP r1,r2
+JMP[EQ] @q2dl_e_f
+MOVI r2,97
+CMP r1,r2
+JMP[EQ] @q2dl_e_a
+MOVI r2,98
+CMP r1,r2
+JMP[EQ] @q2dl_e_b
+MOVI r2,92
+CMP r1,r2
+JMP[EQ] @q2dl_e_bs
+MOVI r2,34
+CMP r1,r2
+JMP[EQ] @q2dl_e_dq
+MOVI r2,39
+CMP r1,r2
+JMP[EQ] @q2dl_e_sq
+MOVI r2,63
+CMP r1,r2
+JMP[EQ] @q2dl_e_qm
+MOVI r2,120
+CMP r1,r2
+JMP[EQ] @q2dl_esc_hex
+; octal escape: first digit is already in L_CH
+MOVI r2,48
+CMPS r1,r2
+JMP[LT] @q2dl_esc_unknown
+MOVI r2,56
+CMPS r1,r2
+JMP[LT] @q2dl_esc_oct
+q2dl_esc_unknown:
+LD r1,r0,#L_CH
+JMP @q2dl_chstore
+q2dl_e_n:
+MOVI r1,10
+JMP @q2dl_chstore
+q2dl_e_t:
+MOVI r1,9
+JMP @q2dl_chstore
+q2dl_e_r:
+MOVI r1,13
+JMP @q2dl_chstore
+q2dl_e_v:
+MOVI r1,11
+JMP @q2dl_chstore
+q2dl_e_f:
+MOVI r1,12
+JMP @q2dl_chstore
+q2dl_e_a:
+MOVI r1,7
+JMP @q2dl_chstore
+q2dl_e_b:
+MOVI r1,8
+JMP @q2dl_chstore
+q2dl_e_bs:
+MOVI r1,92
+JMP @q2dl_chstore
+q2dl_e_dq:
+MOVI r1,34
+JMP @q2dl_chstore
+q2dl_e_sq:
+MOVI r1,39
+JMP @q2dl_chstore
+q2dl_e_qm:
+MOVI r1,63
+JMP @q2dl_chstore
+q2dl_esc_hex:
+MOVI r1,0
+ST r1,r0,#W_LINE_ACC
+ST r1,r0,#W_LINE_CNT
+q2dl_hex_l:
+CALL @lx_peek
+CALL @hexval
+MOVI r2,255
+CMP r1,r2
+JMP[EQ] @q2dl_hex_done
+ST r1,r0,#W_LINE_ESC
+CALL @lx_get
+LD r1,r0,#W_LINE_ESC
+LD r2,r0,#W_LINE_ACC
+SHL r2,r2,4
+ADD r2,r2,r1
+MOVI r3,255
+CMPS r2,r3
+JMP[GT] @q2dl_bad
+ST r2,r0,#W_LINE_ACC
+LD r2,r0,#W_LINE_CNT
+ADD r2,r2,r13
+ST r2,r0,#W_LINE_CNT
+JMP @q2dl_hex_l
+q2dl_hex_done:
+LD r1,r0,#W_LINE_CNT
+CMP r1,r0
+JMP[EQ] @q2dl_bad
+LD r1,r0,#W_LINE_ACC
+JMP @q2dl_chstore
+q2dl_esc_oct:
+MOVI r1,0
+ST r1,r0,#W_LINE_ACC
+ST r1,r0,#W_LINE_CNT
+LD r1,r0,#L_CH
+q2dl_oct_digit:
+ADDI r1,r1,-48
+ST r1,r0,#W_LINE_ESC
+LD r2,r0,#W_LINE_ACC
+SHL r2,r2,3
+ADD r2,r2,r1
+MOVI r3,255
+CMPS r2,r3
+JMP[GT] @q2dl_bad
+ST r2,r0,#W_LINE_ACC
+LD r2,r0,#W_LINE_CNT
+ADD r2,r2,r13
+ST r2,r0,#W_LINE_CNT
+q2dl_oct_l:
+LD r2,r0,#W_LINE_CNT
+MOVI r3,3
+CMPS r2,r3
+JMP[GE] @q2dl_oct_done
+CALL @lx_peek
+MOVI r2,48
+CMPS r1,r2
+JMP[LT] @q2dl_oct_done
+MOVI r2,56
+CMPS r1,r2
+JMP[GE] @q2dl_oct_done
+CALL @lx_get
+JMP @q2dl_oct_digit
+q2dl_oct_done:
+LD r1,r0,#W_LINE_ACC
+JMP @q2dl_chstore
 q2dl_chstore:
+; hosts normalize escaped CR (0x0d) to LF in #line filenames
+MOVI r2,13
+CMP r1,r2
+JMP[NE] @q2dl_chk_nul
+MOVI r1,10
+q2dl_chk_nul:
+LD r2,r0,#W_LINE_STOP
+CMP r2,r0
+JMP[NE] @q2dl_str
+CMP r1,r0
+JMP[NE] @q2dl_store
+MOVI r2,1
+ST r2,r0,#W_LINE_STOP
+JMP @q2dl_str
+q2dl_store:
 CALL @file_putc
 JMP @q2dl_str
 q2dl_str_done:

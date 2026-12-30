@@ -4349,10 +4349,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       assignment/call/index-call/sizeof assignment/class assignment
       (!C0016/!C0008/!C0018/!C0041) and malformed #line filename/number forms
       (!C0063) rejected by both hosts; limits: macro-expanded #line arguments
-      are covered by `ncc_premacro_gate` below and __DATE__/__TIME__ by
-      `ncc_predefdt_gate` below, while full filename escape decoding beyond
-      quote/backslash and writable string-literal lvalue enforcement remain
-      open; new scratch W_FILENM (64 packed words) and W_FILELEN at
+      are covered by `ncc_premacro_gate` below, __DATE__/__TIME__ by
+      `ncc_predefdt_gate` below and full C escape decoding in #line filenames
+      by `ncc_lineesc_gate` below, while writable string-literal lvalue
+      enforcement remains open; new scratch W_FILENM (64 packed words) and W_FILELEN at
       0xF0989..0xF09C9; gated by `ncc_file_gate`.
 - [x] Predefined __DATE__ and __TIME__ macros: ncc_compile calls ncc_dt_init
       once after preprocessing; reads VM TICK milliseconds, forms epoch
@@ -5133,6 +5133,19 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       target-const mismatch both ways (!C0061) rejected by both hosts; limits:
       other scalar return-type conflicts keep existing behavior; no new
       scratch words; gated by `ncc_retconst_conflict_gate`.
+- [x] C escape decoding in #line filename string literals: decoder handles
+      simple escapes (\a \b \f \n \r \t \v \? \' \" \\), octal
+      (1..3 digits max 255) and hex (\x + 1+ digits max 255), rejects
+      invalid/out-of-range hex/octal with !C0063, normalizes decoded CR
+      0x0d to LF 0x0a matching hosts, stops filename accumulation at embedded
+      NUL while still scanning the literal, and preserves unknown escape
+      characters; positive dumps __FILE__ bytes across all forms with host
+      clang++/g++ parity and native x86-64; 10 negatives cover missing/invalid
+      hex digits, hex >255 (long leading zeros/trailing hex letters) and octal
+      >255 (!C0063) rejected by both hosts; limits: UCN escapes in #line
+      filenames remain unmodelled; new scratch W_LINE_ESC 0xF09EA,
+      W_LINE_ACC 0xF09EB, W_LINE_STOP 0xF09EC, W_LINE_CNT 0xF09ED; gated by
+      `ncc_lineesc_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
