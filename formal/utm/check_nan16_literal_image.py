@@ -4765,6 +4765,8 @@ def main() -> int:
                 "Lemma a64_guest_mem_ok_str_x_idx",
                 "Definition a64_h_tick_program",
                 "Lemma a64_run_h_tick_program",
+                "Definition a64_h_jmpf_program",
+                "Lemma a64_run_h_jmpf_program",
             )
         ),
     )

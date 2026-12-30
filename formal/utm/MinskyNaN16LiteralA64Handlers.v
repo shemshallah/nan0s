@@ -3246,6 +3246,168 @@ Proof.
   { unfold s7, s6, s5, s4, s3, s2, s1. reflexivity. }
 Qed.
 
+
+Definition a64_h_jmpf_value (s : A64State) : N :=
+  a64_logic_eval a64_op_and
+    (N.land (a64_ubfx_val false (a64_reg s 6) 0%N 24%N) a64_mask32)
+    (N.land (a64_reg s 25) a64_mask32).
+
+Definition a64_h_jmpf_program : list A64Instr :=
+  [a64_ubfx false 2 6 0%N 24%N;
+   a64_logic_reg false a64_op_and 20 2 25;
+   a64_b 1%N].
+
+Lemma a64_decode_h_jmpf_ubfx :
+  a64_decode_word (a64_word (a64_ubfx false 2 6 0%N 24%N)) =
+  Some (a64_ubfx false 2 6 0%N 24%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_h_jmpf_and :
+  a64_decode_word
+    (a64_word (a64_logic_reg false a64_op_and 20 2 25)) =
+  Some (a64_logic_reg false a64_op_and 20 2 25).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_rel_target_h_jmpf :
+  a64_rel_target 8%N 1%N = 12%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_exec_h_jmpf_ubfx :
+  forall s,
+    a64_exec (a64_ubfx false 2 6 0%N 24%N) s =
+    a64_set_reg s 2
+      (a64_ubfx_val false (a64_reg s 6) 0%N 24%N).
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_h_jmpf_and :
+  forall s,
+    a64_exec (a64_logic_reg false a64_op_and 20 2 25) s =
+    a64_set_reg s 20
+      (a64_logic_eval a64_op_and
+        (N.land (a64_reg s 2) a64_mask32)
+        (N.land (a64_reg s 25) a64_mask32)).
+Proof.
+  intro s.
+  unfold a64_exec. cbn zeta.
+  cbn [Nat.eqb a64_width_mask].
+  reflexivity.
+Qed.
+
+Lemma a64_guest_state_ok_set_guest_pc_reg :
+  forall bound tn L s p,
+    A64GuestStateOk bound tn L s ->
+    A64GuestStateOk bound tn (a64_guest_lp_set_pc L p)
+      (a64_set_reg s 20 (N.of_nat p)).
+Proof.
+  intros bound tn L s p Hstate.
+  exact (a64_guest_state_ok_set_guest_pc bound tn L s 0%N p Hstate).
+Qed.
+
+Lemma a64_run_h_jmpf_program :
+  forall bound tn L s rest,
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_program_mem a64_h_jmpf_program rest ->
+    a64_halted s = false ->
+    a64_pc (a64_run 3%nat s) = 12%N /\
+    A64GuestStateOk bound tn
+      (a64_guest_lp_set_pc L (N.to_nat (a64_h_jmpf_value s)))
+      (a64_run 3%nat s) /\
+    a64_halted (a64_run 3%nat s) = false /\
+    a64_out (a64_run 3%nat s) = a64_out s.
+Proof.
+  intros bound tn L s rest Hstate Hpc Hmem Hhalt.
+  set (s1 := a64_set_pc
+    (a64_exec (a64_ubfx false 2 6 0%N 24%N) s) 4%N).
+  set (s2 := a64_set_pc
+    (a64_exec (a64_logic_reg false a64_op_and 20 2 25) s1) 8%N).
+  set (s3 := a64_set_pc s2 12%N).
+  assert (Hk0 : (0 < length a64_h_jmpf_program)%nat) by (simpl; lia).
+  assert (Hk1 : (1 < length a64_h_jmpf_program)%nat) by (simpl; lia).
+  assert (Hk2 : (2 < length a64_h_jmpf_program)%nat) by (simpl; lia).
+  assert (Hpc0 : a64_pc s = N.of_nat (4 * 0)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hpc1 : a64_pc s1 = N.of_nat (4 * 1)%nat) by reflexivity.
+  assert (Hpc2 : a64_pc s2 = N.of_nat (4 * 2)%nat) by reflexivity.
+  assert (Hhalt1 : a64_halted s1 = false).
+  { unfold s1. rewrite a64_exec_h_jmpf_ubfx.
+    change (a64_halted s = false). exact Hhalt. }
+  assert (Hhalt2 : a64_halted s2 = false).
+  { unfold s2. rewrite a64_exec_h_jmpf_and.
+    change (a64_halted s1 = false). exact Hhalt1. }
+  assert (Hmem1 : a64_mem s1 = a64_program_mem a64_h_jmpf_program rest).
+  { unfold s1. rewrite a64_exec_h_jmpf_ubfx. exact Hmem. }
+  assert (Hmem2 : a64_mem s2 = a64_program_mem a64_h_jmpf_program rest).
+  { unfold s2. rewrite a64_exec_h_jmpf_and. exact Hmem1. }
+  assert (Hstep1 : a64_step s = s1).
+  { pose proof (a64_step_program_nth_noncontrol a64_h_jmpf_program rest
+      0%nat s (a64_ubfx false 2 6 0%N 24%N)
+      Hk0 eq_refl a64_decode_h_jmpf_ubfx
+      Hpc0 Hmem Hhalt eq_refl) as Hraw.
+    rewrite Hraw. unfold s1. rewrite Hpc.
+    cbn [Nat.mul N.of_nat N.add].
+    reflexivity. }
+  assert (Hstate1 : A64GuestStateOk bound tn L s1).
+  { unfold s1. rewrite a64_exec_h_jmpf_ubfx.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate. }
+  assert (Hreg2_s1 : a64_reg s1 2 =
+    a64_ubfx_val false (a64_reg s 6) 0%N 24%N).
+  { unfold s1. rewrite a64_exec_h_jmpf_ubfx.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    reflexivity. }
+  assert (Hreg25_s1 : a64_reg s1 25 = a64_reg s 25).
+  { unfold s1. rewrite a64_exec_h_jmpf_ubfx.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    reflexivity. }
+  assert (Hstep2 : a64_step s1 = s2).
+  { pose proof (a64_step_program_nth_noncontrol a64_h_jmpf_program rest
+      1%nat s1 (a64_logic_reg false a64_op_and 20 2 25)
+      Hk1 eq_refl a64_decode_h_jmpf_and
+      Hpc1 Hmem1 Hhalt1 eq_refl) as Hraw.
+    rewrite Hraw. unfold s2. rewrite Hpc1.
+    cbn [Nat.mul N.of_nat N.add].
+    reflexivity. }
+  assert (Hstate_and : A64GuestStateOk bound tn
+    (a64_guest_lp_set_pc L (N.to_nat (a64_h_jmpf_value s)))
+    (a64_exec (a64_logic_reg false a64_op_and 20 2 25) s1)).
+  { rewrite a64_exec_h_jmpf_and.
+    rewrite Hreg2_s1, Hreg25_s1.
+    change (A64GuestStateOk bound tn
+      (a64_guest_lp_set_pc L (N.to_nat (a64_h_jmpf_value s)))
+      (a64_set_reg s1 20 (a64_h_jmpf_value s))).
+    rewrite <- (N2Nat.id (a64_h_jmpf_value s)).
+    apply a64_guest_state_ok_set_guest_pc_reg. exact Hstate1. }
+  assert (Hstate2 : A64GuestStateOk bound tn
+    (a64_guest_lp_set_pc L (N.to_nat (a64_h_jmpf_value s))) s2).
+  { unfold s2. apply a64_guest_state_ok_set_pc. exact Hstate_and. }
+  assert (Hstep3 : a64_step s2 = s3).
+  { pose proof (a64_step_program_nth_control a64_h_jmpf_program rest
+      2%nat s2 (a64_b 1%N)
+      Hk2 eq_refl a64_decode_h_jmp_branch
+      Hpc2 Hmem2 Hhalt2 eq_refl) as Hraw.
+    rewrite Hraw. unfold s3, a64_exec.
+    rewrite Hpc2.
+    assert (Hpc2f : N.of_nat (4 * 2)%nat = 8%N) by reflexivity.
+    rewrite Hpc2f, a64_rel_target_h_jmpf.
+    reflexivity. }
+  assert (Hstate3 : A64GuestStateOk bound tn
+    (a64_guest_lp_set_pc L (N.to_nat (a64_h_jmpf_value s))) s3).
+  { unfold s3. apply a64_guest_state_ok_set_pc. exact Hstate2. }
+  assert (Hrun3 : a64_run 3%nat s = s3).
+  { change (a64_step (a64_step (a64_step s)) = s3).
+    rewrite Hstep1, Hstep2, Hstep3.
+    reflexivity. }
+  rewrite Hrun3.
+  split.
+  { unfold s3. reflexivity. }
+  split.
+  { exact Hstate3. }
+  split.
+  { unfold s3, s2, s1. exact Hhalt. }
+  { unfold s3, s2, s1. reflexivity. }
+Qed.
+
 Print Assumptions a64_decode_h_jmp_mov.
 Print Assumptions a64_decode_h_jmp_branch.
 Print Assumptions a64_rel_target_h_jmp.
@@ -3350,3 +3512,10 @@ Print Assumptions a64_exec_h_tick_movz.
 Print Assumptions a64_exec_h_tick_mul.
 Print Assumptions a64_exec_h_tick_udiv.
 Print Assumptions a64_run_h_tick_program.
+Print Assumptions a64_decode_h_jmpf_ubfx.
+Print Assumptions a64_decode_h_jmpf_and.
+Print Assumptions a64_rel_target_h_jmpf.
+Print Assumptions a64_exec_h_jmpf_ubfx.
+Print Assumptions a64_exec_h_jmpf_and.
+Print Assumptions a64_guest_state_ok_set_guest_pc_reg.
+Print Assumptions a64_run_h_jmpf_program.
