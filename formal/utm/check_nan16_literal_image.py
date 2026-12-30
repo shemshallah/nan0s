@@ -3957,6 +3957,8 @@ def main() -> int:
             for marker in (
                 "Record A64State",
                 "Definition a64_offset_addr_x",
+                "Definition a64_read_zr",
+                "Lemma a64_read_zr_31",
                 "Definition a64_set_counters",
                 "Definition a64_set_nzcv",
                 "Definition a64_bit_bool",
@@ -4614,6 +4616,8 @@ def main() -> int:
                 "Lemma a64_run_copy_program",
                 "Example a64_step_ldr_x_imm_smoke",
                 "Example a64_step_str_x_imm_smoke",
+                "Example a64_step_mvn_w_sp_smoke",
+                "Example a64_step_cset_eq_sp_smoke",
                 "Lemma a64_copy_base_nth",
                 "Lemma a64_copy_demo_run",
                 "Lemma a64_step_of_fetch",

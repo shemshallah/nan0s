@@ -3517,6 +3517,14 @@ The unsigned-offset X-form memory addressing scaling was also corrected:
 (instead of the W-form `<< 2`), with new `a64_exec_ldr_x_reg` /
 `a64_exec_str_x_mem` lemmas and concrete `LDR/STR X` unsigned-offset
 step smokes.
+WZR/XZR source semantics were added for logic/logical-shift, CSEL/CSINC/
+CSINV/CSNEG aliases, CBZ/CBNZ tests, and all store forms via
+`a64_read_zr` (`if r = 31 then 0 else a64_reg s r`); stores of `WZR`
+now write zero instead of the SP cell, and `MVN Wd,WZR`/`CSET` are
+tested with a nonzero SP cell (`a64_step_mvn_w_sp_smoke`,
+`a64_step_cset_eq_sp_smoke`), while `a64_str_w_idx_smoke` verifies a
+`WZR` store writes zero. SP-context base addressing/writeback remains
+represented by the register-31 cell.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

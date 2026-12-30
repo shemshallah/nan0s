@@ -46,6 +46,22 @@ Definition a64_set_reg (s : A64State) (r : nat) (v : N) : A64State :=
      a64_halted := a64_halted s;
      a64_out := a64_out s |}.
 
+Definition a64_read_zr (s : A64State) (r : nat) : N :=
+  if Nat.eqb r 31 then 0%N else a64_reg s r.
+
+Lemma a64_read_zr_31 : forall s, a64_read_zr s 31 = 0%N.
+Proof. intro s. reflexivity. Qed.
+
+Lemma a64_read_zr_other :
+  forall s r, r <> 31 -> a64_read_zr s r = a64_reg s r.
+Proof.
+  intros s r Hne.
+  unfold a64_read_zr.
+  destruct (Nat.eqb r 31) eqn:E.
+  - apply Nat.eqb_eq in E. contradiction.
+  - reflexivity.
+Qed.
+
 Definition a64_set_mem (s : A64State) (a v : N) : A64State :=
   {| a64_reg := a64_reg s;
      a64_mem := fun x => if N.eqb x a then v else a64_mem s x;
@@ -536,10 +552,10 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s rt (N.land (a64_mem s addr) a64_mask32)
   | a64_str_w rt rn imm12 =>
       let addr := a64_offset_addr (a64_reg s rn) imm12 in
-      let v := N.land (a64_reg s rt) a64_mask32 in
+      let v := N.land (a64_read_zr s rt) a64_mask32 in
       let s1 := a64_set_mem s addr v in
       if N.eqb addr 0x09000000%N
-      then a64_append_out s1 (N.land (a64_reg s rt) 0xFF%N)
+      then a64_append_out s1 (N.land (a64_read_zr s rt) 0xFF%N)
       else s1
   | a64_movz_x rd imm16 hw =>
       a64_set_reg s rd (a64_shift_imm16 imm16 hw a64_mask64)
@@ -554,7 +570,7 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s rt (N.land (a64_mem s addr) a64_mask64)
   | a64_str_x rt rn imm12 =>
       let addr := a64_offset_addr_x (a64_reg s rn) imm12 in
-      a64_set_mem s addr (N.land (a64_reg s rt) a64_mask64)
+      a64_set_mem s addr (N.land (a64_read_zr s rt) a64_mask64)
   | a64_br rn => a64_set_pc s (a64_reg s rn)
   | a64_blr rn =>
       a64_set_pc (a64_set_reg s 30 (N.add (a64_pc s) 4%N))
@@ -577,22 +593,22 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s rd (N.land (a64_reg s rm) a64_mask64)
   | a64_cbz_w rt imm19 =>
       a64_set_pc s
-        (if N.eqb (N.land (a64_reg s rt) a64_mask32) 0%N
+        (if N.eqb (N.land (a64_read_zr s rt) a64_mask32) 0%N
          then a64_rel_target19 (a64_pc s) imm19
          else N.add (a64_pc s) 4%N)
   | a64_cbnz_w rt imm19 =>
       a64_set_pc s
-        (if negb (N.eqb (N.land (a64_reg s rt) a64_mask32) 0%N)
+        (if negb (N.eqb (N.land (a64_read_zr s rt) a64_mask32) 0%N)
          then a64_rel_target19 (a64_pc s) imm19
          else N.add (a64_pc s) 4%N)
   | a64_cbz_x rt imm19 =>
       a64_set_pc s
-        (if N.eqb (N.land (a64_reg s rt) a64_mask64) 0%N
+        (if N.eqb (N.land (a64_read_zr s rt) a64_mask64) 0%N
          then a64_rel_target19 (a64_pc s) imm19
          else N.add (a64_pc s) 4%N)
   | a64_cbnz_x rt imm19 =>
       a64_set_pc s
-        (if negb (N.eqb (N.land (a64_reg s rt) a64_mask64) 0%N)
+        (if negb (N.eqb (N.land (a64_read_zr s rt) a64_mask64) 0%N)
          then a64_rel_target19 (a64_pc s) imm19
          else N.add (a64_pc s) 4%N)
   | a64_b_cond cond imm19 =>
@@ -611,7 +627,7 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s1 rn (a64_add_signed9 addr imm9)
   | a64_strb_w_post rt rn imm9 =>
       let addr := a64_reg s rn in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt) 0xFF%N) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt) 0xFF%N) in
       a64_set_reg s1 rn (a64_add_signed9 addr imm9)
   | a64_ldrh_w_post rt rn imm9 =>
       let addr := a64_reg s rn in
@@ -620,7 +636,7 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s1 rn (a64_add_signed9 addr imm9)
   | a64_strh_w_post rt rn imm9 =>
       let addr := a64_reg s rn in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt) 0xFFFF%N) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt) 0xFFFF%N) in
       a64_set_reg s1 rn (a64_add_signed9 addr imm9)
   | a64_ldrb_w_pre rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
@@ -629,7 +645,7 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s1 rn addr
   | a64_strb_w_pre rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt) 0xFF%N) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt) 0xFF%N) in
       a64_set_reg s1 rn addr
   | a64_ldrh_w_pre rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
@@ -638,7 +654,7 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s1 rn addr
   | a64_strh_w_pre rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt) 0xFFFF%N) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt) 0xFFFF%N) in
       a64_set_reg s1 rn addr
   | a64_ldr_w_pre rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
@@ -647,7 +663,7 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s1 rn addr
   | a64_str_w_pre rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt) a64_mask32) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt) a64_mask32) in
       a64_set_reg s1 rn addr
   | a64_ldr_x_pre rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
@@ -656,37 +672,37 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s1 rn addr
   | a64_str_x_pre rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt) a64_mask64) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt) a64_mask64) in
       a64_set_reg s1 rn addr
   | a64_ldurb_w rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
       a64_set_reg s rt (N.land (a64_mem s addr) 0xFF%N)
   | a64_sturb_w rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
-      a64_set_mem s addr (N.land (a64_reg s rt) 0xFF%N)
+      a64_set_mem s addr (N.land (a64_read_zr s rt) 0xFF%N)
   | a64_ldurh_w rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
       a64_set_reg s rt (N.land (a64_mem s addr) 0xFFFF%N)
   | a64_sturh_w rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
-      a64_set_mem s addr (N.land (a64_reg s rt) 0xFFFF%N)
+      a64_set_mem s addr (N.land (a64_read_zr s rt) 0xFFFF%N)
   | a64_ldur_w rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
       a64_set_reg s rt (N.land (a64_mem s addr) a64_mask32)
   | a64_stur_w rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
-      a64_set_mem s addr (N.land (a64_reg s rt) a64_mask32)
+      a64_set_mem s addr (N.land (a64_read_zr s rt) a64_mask32)
   | a64_ldur_x rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
       a64_set_reg s rt (N.land (a64_mem s addr) a64_mask64)
   | a64_stur_x rt rn imm9 =>
       let addr := a64_add_signed9 (a64_reg s rn) imm9 in
-      a64_set_mem s addr (N.land (a64_reg s rt) a64_mask64)
+      a64_set_mem s addr (N.land (a64_read_zr s rt) a64_mask64)
   | a64_stp_x rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 3%N (a64_reg s rn) imm7 in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask64) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt1) a64_mask64) in
       a64_set_mem s1 (N.add addr 8%N)
-        (N.land (a64_reg s rt2) a64_mask64)
+        (N.land (a64_read_zr s rt2) a64_mask64)
   | a64_ldp_x rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 3%N (a64_reg s rn) imm7 in
       let v1 := N.land (a64_mem s addr) a64_mask64 in
@@ -694,9 +710,9 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg (a64_set_reg s rt1 v1) rt2 v2
   | a64_stp_w rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 2%N (a64_reg s rn) imm7 in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask32) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt1) a64_mask32) in
       a64_set_mem s1 (N.add addr 4%N)
-        (N.land (a64_reg s rt2) a64_mask32)
+        (N.land (a64_read_zr s rt2) a64_mask32)
   | a64_ldp_w rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 2%N (a64_reg s rn) imm7 in
       let v1 := N.land (a64_mem s addr) a64_mask32 in
@@ -704,9 +720,9 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg (a64_set_reg s rt1 v1) rt2 v2
   | a64_stp_x_pre rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 3%N (a64_reg s rn) imm7 in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask64) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt1) a64_mask64) in
       let s2 := a64_set_mem s1 (N.add addr 8%N)
-        (N.land (a64_reg s rt2) a64_mask64) in
+        (N.land (a64_read_zr s rt2) a64_mask64) in
       a64_set_reg s2 rn addr
   | a64_ldp_x_pre rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 3%N (a64_reg s rn) imm7 in
@@ -715,9 +731,9 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg (a64_set_reg (a64_set_reg s rt1 v1) rt2 v2) rn addr
   | a64_stp_w_pre rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 2%N (a64_reg s rn) imm7 in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask32) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt1) a64_mask32) in
       let s2 := a64_set_mem s1 (N.add addr 4%N)
-        (N.land (a64_reg s rt2) a64_mask32) in
+        (N.land (a64_read_zr s rt2) a64_mask32) in
       a64_set_reg s2 rn addr
   | a64_ldp_w_pre rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 2%N (a64_reg s rn) imm7 in
@@ -726,9 +742,9 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg (a64_set_reg (a64_set_reg s rt1 v1) rt2 v2) rn addr
   | a64_stp_x_post rt1 rt2 rn imm7 =>
       let addr := a64_reg s rn in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask64) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt1) a64_mask64) in
       let s2 := a64_set_mem s1 (N.add addr 8%N)
-        (N.land (a64_reg s rt2) a64_mask64) in
+        (N.land (a64_read_zr s rt2) a64_mask64) in
       a64_set_reg s2 rn (a64_add_signed7_scaled 3%N addr imm7)
   | a64_ldp_x_post rt1 rt2 rn imm7 =>
       let addr := a64_reg s rn in
@@ -738,9 +754,9 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s1 rn (a64_add_signed7_scaled 3%N addr imm7)
   | a64_stp_w_post rt1 rt2 rn imm7 =>
       let addr := a64_reg s rn in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask32) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt1) a64_mask32) in
       let s2 := a64_set_mem s1 (N.add addr 4%N)
-        (N.land (a64_reg s rt2) a64_mask32) in
+        (N.land (a64_read_zr s rt2) a64_mask32) in
       a64_set_reg s2 rn (a64_add_signed7_scaled 2%N addr imm7)
   | a64_ldp_w_post rt1 rt2 rn imm7 =>
       let addr := a64_reg s rn in
@@ -750,9 +766,9 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s1 rn (a64_add_signed7_scaled 2%N addr imm7)
   | a64_stnp_x rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 3%N (a64_reg s rn) imm7 in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask64) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt1) a64_mask64) in
       a64_set_mem s1 (N.add addr 8%N)
-        (N.land (a64_reg s rt2) a64_mask64)
+        (N.land (a64_read_zr s rt2) a64_mask64)
   | a64_ldnp_x rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 3%N (a64_reg s rn) imm7 in
       let v1 := N.land (a64_mem s addr) a64_mask64 in
@@ -760,9 +776,9 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg (a64_set_reg s rt1 v1) rt2 v2
   | a64_stnp_w rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 2%N (a64_reg s rn) imm7 in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt1) a64_mask32) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt1) a64_mask32) in
       a64_set_mem s1 (N.add addr 4%N)
-        (N.land (a64_reg s rt2) a64_mask32)
+        (N.land (a64_read_zr s rt2) a64_mask32)
   | a64_ldnp_w rt1 rt2 rn imm7 =>
       let addr := a64_add_signed7_scaled 2%N (a64_reg s rn) imm7 in
       let v1 := N.land (a64_mem s addr) a64_mask32 in
@@ -780,7 +796,7 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s1 rn (a64_add_signed9 addr imm9)
   | a64_str_w_post rt rn imm9 =>
       let addr := a64_reg s rn in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt) a64_mask32) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt) a64_mask32) in
       a64_set_reg s1 rn (a64_add_signed9 addr imm9)
   | a64_ldr_x_post rt rn imm9 =>
       let addr := a64_reg s rn in
@@ -789,20 +805,20 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s1 rn (a64_add_signed9 addr imm9)
   | a64_str_x_post rt rn imm9 =>
       let addr := a64_reg s rn in
-      let s1 := a64_set_mem s addr (N.land (a64_reg s rt) a64_mask64) in
+      let s1 := a64_set_mem s addr (N.land (a64_read_zr s rt) a64_mask64) in
       a64_set_reg s1 rn (a64_add_signed9 addr imm9)
   | a64_ldrb_w rt rn imm12 =>
       let addr := a64_offset_addr_byte (a64_reg s rn) imm12 in
       a64_set_reg s rt (N.land (a64_mem s addr) 0xFF%N)
   | a64_strb_w rt rn imm12 =>
       let addr := a64_offset_addr_byte (a64_reg s rn) imm12 in
-      a64_set_mem s addr (N.land (a64_reg s rt) 0xFF%N)
+      a64_set_mem s addr (N.land (a64_read_zr s rt) 0xFF%N)
   | a64_ldrh_w rt rn imm12 =>
       let addr := a64_offset_addr_half (a64_reg s rn) imm12 in
       a64_set_reg s rt (N.land (a64_mem s addr) 0xFFFF%N)
   | a64_strh_w rt rn imm12 =>
       let addr := a64_offset_addr_half (a64_reg s rn) imm12 in
-      a64_set_mem s addr (N.land (a64_reg s rt) 0xFFFF%N)
+      a64_set_mem s addr (N.land (a64_read_zr s rt) 0xFFFF%N)
   | a64_ldrsb_w rt rn imm12 =>
       let addr := a64_offset_addr_byte (a64_reg s rn) imm12 in
       a64_set_reg s rt (a64_sext_to false 8%N (a64_mem s addr))
@@ -823,13 +839,13 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s rt (N.land (a64_mem s addr) 0xFFFF%N)
   | a64_strh_w_idx rt rn rm =>
       let addr := a64_idx_addr_scaled 1%N (a64_reg s rn) (a64_reg s rm) in
-      a64_set_mem s addr (N.land (a64_reg s rt) 0xFFFF%N)
+      a64_set_mem s addr (N.land (a64_read_zr s rt) 0xFFFF%N)
   | a64_ldrb_w_idx rt rn rm =>
       let addr := a64_idx_addr_scaled 0%N (a64_reg s rn) (a64_reg s rm) in
       a64_set_reg s rt (N.land (a64_mem s addr) 0xFF%N)
   | a64_strb_w_idx rt rn rm =>
       let addr := a64_idx_addr_scaled 0%N (a64_reg s rn) (a64_reg s rm) in
-      a64_set_mem s addr (N.land (a64_reg s rt) 0xFF%N)
+      a64_set_mem s addr (N.land (a64_read_zr s rt) 0xFF%N)
   | a64_ldrsb_w_idx rt rn rm =>
       let addr := a64_idx_addr_scaled 0%N (a64_reg s rn) (a64_reg s rm) in
       a64_set_reg s rt (a64_sext_to false 8%N (a64_mem s addr))
@@ -850,17 +866,17 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       a64_set_reg s rt (N.land (a64_mem s addr) a64_mask32)
   | a64_str_w_idx rt rn rm =>
       let addr := a64_idx_addr false (a64_reg s rn) (a64_reg s rm) in
-      a64_set_mem s addr (N.land (a64_reg s rt) a64_mask32)
+      a64_set_mem s addr (N.land (a64_read_zr s rt) a64_mask32)
   | a64_ldr_x_idx rt rn rm =>
       let addr := a64_idx_addr true (a64_reg s rn) (a64_reg s rm) in
       a64_set_reg s rt (N.land (a64_mem s addr) a64_mask64)
   | a64_str_x_idx rt rn rm =>
       let addr := a64_idx_addr true (a64_reg s rn) (a64_reg s rm) in
-      a64_set_mem s addr (N.land (a64_reg s rt) a64_mask64)
+      a64_set_mem s addr (N.land (a64_read_zr s rt) a64_mask64)
   | a64_logic_reg is64 op rd rn rm =>
       let mask := a64_width_mask is64 in
-      let a := N.land (a64_reg s rn) mask in
-      let b := N.land (a64_reg s rm) mask in
+      let a := N.land (a64_read_zr s rn) mask in
+      let b := N.land (a64_read_zr s rm) mask in
       let v := a64_logic_eval op a b in
       let sres := if Nat.eqb rd 31 then s else a64_set_reg s rd v in
       match op with
@@ -871,19 +887,19 @@ Definition a64_exec (i : A64Instr) (s : A64State) : A64State :=
       end
   | a64_csel is64 inc rd rn rm cond =>
       a64_set_reg s rd
-        (a64_csel_val is64 inc (a64_reg s rn) (a64_reg s rm)
+        (a64_csel_val is64 inc (a64_read_zr s rn) (a64_read_zr s rm)
           (a64_cond_holds cond s))
   | a64_csinv is64 rd rn rm cond =>
       a64_set_reg s rd
-        (a64_csinv_val is64 (a64_reg s rn) (a64_reg s rm)
+        (a64_csinv_val is64 (a64_read_zr s rn) (a64_read_zr s rm)
           (a64_cond_holds cond s))
   | a64_csneg is64 rd rn rm cond =>
       a64_set_reg s rd
-        (a64_csneg_val is64 (a64_reg s rn) (a64_reg s rm)
+        (a64_csneg_val is64 (a64_read_zr s rn) (a64_read_zr s rm)
           (a64_cond_holds cond s))
   | a64_logic_shift is64 op invert rd rn rm shift amount =>
       let v := a64_logic_shift_val is64 op invert
-        (a64_reg s rn) (a64_reg s rm) shift amount in
+        (a64_read_zr s rn) (a64_read_zr s rm) shift amount in
       let sres := if Nat.eqb rd 31 then s else a64_set_reg s rd v in
       match op with
       | a64_op_ands =>
@@ -1070,7 +1086,7 @@ Lemma a64_exec_sturb_w_mem :
   forall s rt rn imm9,
     a64_mem (a64_exec (a64_sturb_w rt rn imm9) s)
       (a64_add_signed9 (a64_reg s rn) imm9) =
-    N.land (a64_reg s rt) 0xFF%N.
+    N.land (a64_read_zr s rt) 0xFF%N.
 Proof. intros. unfold a64_exec. apply a64_set_mem_same. Qed.
 
 Lemma a64_exec_ldurh_w_reg :
@@ -1083,7 +1099,7 @@ Lemma a64_exec_sturh_w_mem :
   forall s rt rn imm9,
     a64_mem (a64_exec (a64_sturh_w rt rn imm9) s)
       (a64_add_signed9 (a64_reg s rn) imm9) =
-    N.land (a64_reg s rt) 0xFFFF%N.
+    N.land (a64_read_zr s rt) 0xFFFF%N.
 Proof. intros. unfold a64_exec. apply a64_set_mem_same. Qed.
 
 Lemma a64_exec_ldur_w_reg :
@@ -1096,7 +1112,7 @@ Lemma a64_exec_stur_w_mem :
   forall s rt rn imm9,
     a64_mem (a64_exec (a64_stur_w rt rn imm9) s)
       (a64_add_signed9 (a64_reg s rn) imm9) =
-    N.land (a64_reg s rt) a64_mask32.
+    N.land (a64_read_zr s rt) a64_mask32.
 Proof. intros. unfold a64_exec. apply a64_set_mem_same. Qed.
 
 Lemma a64_exec_ldur_x_reg :
@@ -1109,7 +1125,7 @@ Lemma a64_exec_stur_x_mem :
   forall s rt rn imm9,
     a64_mem (a64_exec (a64_stur_x rt rn imm9) s)
       (a64_add_signed9 (a64_reg s rn) imm9) =
-    N.land (a64_reg s rt) a64_mask64.
+    N.land (a64_read_zr s rt) a64_mask64.
 Proof. intros. unfold a64_exec. apply a64_set_mem_same. Qed.
 
 Lemma a64_exec_ldrb_w_pre_rn :
@@ -1235,7 +1251,7 @@ Lemma a64_exec_strb_w_mem :
   forall s rt rn imm12,
     a64_mem (a64_exec (a64_strb_w rt rn imm12) s)
         (a64_offset_addr_byte (a64_reg s rn) imm12) =
-    N.land (a64_reg s rt) 0xFF%N.
+    N.land (a64_read_zr s rt) 0xFF%N.
 Proof.
   intros. unfold a64_exec. apply a64_set_mem_same.
 Qed.
@@ -1253,7 +1269,7 @@ Lemma a64_exec_strh_w_mem :
   forall s rt rn imm12,
     a64_mem (a64_exec (a64_strh_w rt rn imm12) s)
         (a64_offset_addr_half (a64_reg s rn) imm12) =
-    N.land (a64_reg s rt) 0xFFFF%N.
+    N.land (a64_read_zr s rt) 0xFFFF%N.
 Proof.
   intros. unfold a64_exec. apply a64_set_mem_same.
 Qed.
@@ -1317,7 +1333,7 @@ Lemma a64_exec_strh_w_idx_mem :
   forall s rt rn rm,
     a64_mem (a64_exec (a64_strh_w_idx rt rn rm) s)
         (a64_idx_addr_scaled 1%N (a64_reg s rn) (a64_reg s rm)) =
-    N.land (a64_reg s rt) 0xFFFF%N.
+    N.land (a64_read_zr s rt) 0xFFFF%N.
 Proof.
   intros. unfold a64_exec. apply a64_set_mem_same.
 Qed.
@@ -1386,7 +1402,7 @@ Lemma a64_exec_strb_w_idx_mem :
   forall s rt rn rm,
     a64_mem (a64_exec (a64_strb_w_idx rt rn rm) s)
         (a64_idx_addr_scaled 0%N (a64_reg s rn) (a64_reg s rm)) =
-    N.land (a64_reg s rt) 0xFF%N.
+    N.land (a64_read_zr s rt) 0xFF%N.
 Proof.
   intros. unfold a64_exec. apply a64_set_mem_same.
 Qed.
@@ -1404,7 +1420,7 @@ Lemma a64_exec_str_w_idx_mem :
   forall s rt rn rm,
     a64_mem (a64_exec (a64_str_w_idx rt rn rm) s)
         (a64_idx_addr false (a64_reg s rn) (a64_reg s rm)) =
-    N.land (a64_reg s rt) a64_mask32.
+    N.land (a64_read_zr s rt) a64_mask32.
 Proof.
   intros. unfold a64_exec. apply a64_set_mem_same.
 Qed.
@@ -1422,7 +1438,7 @@ Lemma a64_exec_str_x_idx_mem :
   forall s rt rn rm,
     a64_mem (a64_exec (a64_str_x_idx rt rn rm) s)
         (a64_idx_addr true (a64_reg s rn) (a64_reg s rm)) =
-    N.land (a64_reg s rt) a64_mask64.
+    N.land (a64_read_zr s rt) a64_mask64.
 Proof.
   intros. unfold a64_exec. apply a64_set_mem_same.
 Qed.
@@ -1441,7 +1457,7 @@ Lemma a64_exec_str_x_mem :
   forall s rt rn imm12,
     a64_mem (a64_exec (a64_str_x rt rn imm12) s)
       (a64_offset_addr_x (a64_reg s rn) imm12) =
-    N.land (a64_reg s rt) a64_mask64.
+    N.land (a64_read_zr s rt) a64_mask64.
 Proof.
   intros. unfold a64_exec. apply a64_set_mem_same.
 Qed.
@@ -1450,7 +1466,7 @@ Lemma a64_exec_str_w_mem :
   forall s rt rn imm12,
     a64_mem (a64_exec (a64_str_w rt rn imm12) s)
         (a64_offset_addr (a64_reg s rn) imm12) =
-    N.land (a64_reg s rt) a64_mask32.
+    N.land (a64_read_zr s rt) a64_mask32.
 Proof.
   intros s rt rn imm12.
   unfold a64_exec. cbn zeta.
@@ -1470,7 +1486,7 @@ Qed.
 Lemma a64_exec_csinv_reg :
   forall s is64 rd rn rm cond,
     a64_reg (a64_exec (a64_csinv is64 rd rn rm cond) s) rd =
-    a64_csinv_val is64 (a64_reg s rn) (a64_reg s rm)
+    a64_csinv_val is64 (a64_read_zr s rn) (a64_read_zr s rm)
       (a64_cond_holds cond s).
 Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
@@ -1479,7 +1495,7 @@ Qed.
 Lemma a64_exec_csneg_reg :
   forall s is64 rd rn rm cond,
     a64_reg (a64_exec (a64_csneg is64 rd rn rm cond) s) rd =
-    a64_csneg_val is64 (a64_reg s rn) (a64_reg s rm)
+    a64_csneg_val is64 (a64_read_zr s rn) (a64_read_zr s rm)
       (a64_cond_holds cond s).
 Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
@@ -1488,7 +1504,7 @@ Qed.
 Lemma a64_exec_csel_reg :
   forall s is64 inc rd rn rm cond,
     a64_reg (a64_exec (a64_csel is64 inc rd rn rm cond) s) rd =
-    a64_csel_val is64 inc (a64_reg s rn) (a64_reg s rm)
+    a64_csel_val is64 inc (a64_read_zr s rn) (a64_read_zr s rm)
       (a64_cond_holds cond s).
 Proof.
   intros. unfold a64_exec. apply a64_set_reg_same.
@@ -1533,7 +1549,7 @@ Lemma a64_exec_logic_shift_reg :
     a64_reg (a64_exec
       (a64_logic_shift is64 op invert rd rn rm shift amount) s) rd =
     a64_logic_shift_val is64 op invert
-      (a64_reg s rn) (a64_reg s rm) shift amount.
+      (a64_read_zr s rn) (a64_read_zr s rm) shift amount.
 Proof.
   intros s is64 op invert rd rn rm shift amount Hlt.
   unfold a64_exec.
@@ -1692,6 +1708,8 @@ Print Assumptions a64_exec_mrs_cntvct_reg.
 Print Assumptions a64_exec_movn_w_reg.
 Print Assumptions a64_exec_movn_x_reg.
 Print Assumptions a64_exec_wfi_halted.
+Print Assumptions a64_read_zr_31.
+Print Assumptions a64_read_zr_other.
 Print Assumptions a64_exec_ldr_x_reg.
 Print Assumptions a64_exec_str_x_mem.
 Print Assumptions a64_exec_movz_w_reg.
