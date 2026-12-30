@@ -3648,9 +3648,9 @@ order for the rest of the P1 C++17 track.
   depth mismatch, member-function-pointer and array return cv mismatch,
   pointer-object const mismatch in both directions and pointer-to-array
   outer base mismatch (`!C0048`), all rejected by both hosts.  Limits:
-  top-level scalar return cv (`const int (*)()` versus `int (*)()`) remains
-  unencoded in the shared type representation; new scratch `W_FPM_DEFRET`
-  occupies `0xF09E3`.
+  top-level scalar return cv (`const int (*)()` versus `int (*)()`) is
+  covered by `ncc_retconst_gate` below; new scratch `W_FPM_DEFRET` occupies
+  `0xF09E3`.
 
 - **Direct calls through member function pointers and callable class members**
   (`tools/ncc_cpp_fpcall_gate.sh`): `pp_qualified`'s `Class::name(...)`
@@ -4061,6 +4061,39 @@ order for the rest of the P1 C++17 track.
   `<unnamed>`; `type_info` remains copyable token storage and has no deleted
   copy constructor; `before()` ordering is implementation-defined token order
   and there is no `std::bad_typeid` exception path.
+
+- **Top-level return-type cv on function and function-pointer types**
+  (`tools/ncc_retconst_gate.sh`): TY_FUNC `TY_SIGN` bit 5 (`32`) records
+  top-level const on a function return type via `ty_func_is_retconst`/
+  `ty_func_set_retconst`, and `ty_func_same` compares it so function-pointer,
+  member-function-pointer and static member type matching reject return-const
+  mismatches.  `p_func` captures the return flag into `W_FUN_RETCONST`
+  (`0xF09E4`, except constructors/destructors), stamps the function/method
+  symbol `SY_USED` bit `0x00080000`, and `ty_func_from_sym`/
+  `ty_func_from_method` propagate it; deferred method/conversion records save
+  the flag in word 158 for replay and friend records save/restore
+  `W_FR_RETCONST` (`0xF09E9`).  `p_funcptr_decl` (`W_FP_RETCONST`,
+  `0xF09E5`), `p_funcptr_type` (`W_FPT_RETCONST`, `0xF09E6`, saved around
+  recursive parameter-list parsing), `p_func_type_from_params`
+  (`W_FT_RETCONST`, `0xF09E7`), `pssfp` (`W_FPM_BCONST`, cleared when nested
+  PTA consumes base const) and `pde_out_static_ptr` (`W_FPM_DEFCONST`,
+  `0xF09E8`) stamp return const on constructed function types.  Member-
+  function-pointer conversions in `ptr_const_check` now compare complete
+  function signatures through `ty_func_same` with the noexcept-removal
+  allowance via `ty_func_noexc_rel`.  Positive covers const/non-const scalar
+  and noexcept returns, typedef/using function aliases, static member
+  function pointers and out-of-line definitions, struct function-pointer
+  fields, const member-function pointers, inline/out-of-line/friend/static
+  methods and conversion operators with host clang++/g++ C++17 parity and
+  native x86-64; 10 negatives cover function-pointer initialization,
+  assignment, call-argument and pointer-variable mismatches, static member
+  out-of-line definition mismatches, function typedef mismatch and member-
+  function-pointer signature mismatches (`!C0048`/`!C000B`), rejected by
+  both hosts.  Limits: declaration/definition conflicts differing only in
+  top-level return cv, pointer-return top-level const declarator syntax and
+  volatile return cv remain pre-existing limitations; new scratch words
+  `W_FUN_RETCONST`/`W_FP_RETCONST`/`W_FPT_RETCONST`/`W_FT_RETCONST`/
+  `W_FPM_DEFCONST`/`W_FR_RETCONST` occupy `0xF09E4`..`0xF09E9`.
 
 ## What else works
 

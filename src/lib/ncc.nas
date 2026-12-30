@@ -1826,6 +1826,7 @@
 .equ SY_USED_CLSTAG 0x00800000 ; class-scoped typedef symbol names a nested class tag
 .equ SY_USED_CENUM  0x00200000 ; class-scoped alias names an enum tag
 .equ SY_USED_ESCP   0x00100000 ; enum tag/enumerator is scoped (enum class/struct)
+.equ SY_USED_RETCONST 0x00080000 ; function/method return type has top-level const
 .equ W_CTX_CLS      0xF0920  ; current class context for class-scoped types
 .equ W_CTX_OLD      0xF0921  ; saved W_CURTHIS across friend check
 .equ W_CTX_TMP      0xF0922  ; class scope probe scratch result
@@ -1922,6 +1923,12 @@
 .equ W_FPM_STATIC  0xF0987  ; struct field parenthesized declarator is static
 .equ W_FPM_OUTCONST 0xF0988 ; out-of-line static pointer definition object const
 .equ W_FPM_DEFRET 0xF09E3   ; out-of-line static pointer definition return base
+.equ W_FPM_DEFCONST 0xF09E8 ; out-of-line static pointer definition return const
+.equ W_FUN_RETCONST 0xF09E4 ; p_func captured top-level return const flag
+.equ W_FR_RETCONST 0xF09E9  ; friend declaration return const flag
+.equ W_FP_RETCONST 0xF09E5  ; p_funcptr_decl saved return const flag
+.equ W_FPT_RETCONST 0xF09E6 ; p_funcptr_type saved return const flag
+.equ W_FT_RETCONST 0xF09E7  ; p_func_type_from_params saved return const
 .equ W_FILENM     0xF0989  ; current #line filename buffer (64 packed words)
 .equ W_FILELEN    0xF09C9  ; current #line filename byte length
 .equ W_CEXPR_SKIP 0xF0968  ; nonzero while parsing unevaluated short-circuit RHS
@@ -3973,7 +3980,9 @@ ADD r14,r14,r13
 MOVI r3,1
 ST r3,r14,0
 ADD r14,r14,r13
-; member-function-pointer conversions require matching const qualification
+; member-function-pointer conversions require matching complete signatures
+; (return type including top-level return cv, parameters, member const,
+; variadic, ref-qualifier and noexcept, with noexcept removal allowed)
 ADDI r3,r14,-4
 LD r1,r3,0
 CALL @ty_kind
@@ -3989,60 +3998,28 @@ JMP[NE] @pcl_ptr_start
 ADDI r3,r14,-4
 LD r1,r3,0
 CALL @ty_count
-CALL @ty_func_is_const
-ST r1,r0,#W_TY_TMP
+ADDI r3,r14,-2
+ST r1,r3,0
 ADDI r3,r14,-3
 LD r1,r3,0
 CALL @ty_count
-CALL @ty_func_is_const
-LD r2,r0,#W_TY_TMP
-CMP r1,r2
-JMP[NE] @pcl_no
-; member-function-pointer variadic flags must match
-ADDI r3,r14,-4
+ADDI r3,r14,-1
+ST r1,r3,0
+ADDI r3,r14,-2
 LD r1,r3,0
-CALL @ty_count
-CALL @ty_func_is_variadic
-ST r1,r0,#W_TY_TMP
-ADDI r3,r14,-3
-LD r1,r3,0
-CALL @ty_count
-CALL @ty_func_is_variadic
-LD r2,r0,#W_TY_TMP
-CMP r1,r2
-JMP[NE] @pcl_no
-; member-function-pointer noexcept: adding noexcept is rejected, removing allowed
-ADDI r3,r14,-4
-LD r1,r3,0
-CALL @ty_count
-CALL @ty_func_is_noexcept
-ST r1,r0,#W_TY_TMP
-ADDI r3,r14,-3
-LD r1,r3,0
-CALL @ty_count
-CALL @ty_func_is_noexcept
-ST r1,r0,#W_TY_COUNT
-LD r1,r0,#W_TY_TMP
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_func_same
 CMP r1,r0
-JMP[EQ] @pcl_mf_noexc_ok
-LD r2,r0,#W_TY_COUNT
-CMP r2,r0
-JMP[EQ] @pcl_no
-pcl_mf_noexc_ok:
-; ref-qualifier must match exactly on member-function-pointer conversions
-ADDI r3,r14,-4
+JMP[NE] @pcl_yes
+ADDI r3,r14,-2
 LD r1,r3,0
-CALL @ty_count
-CALL @ty_func_rq
-ST r1,r0,#W_TY_TMP
-ADDI r3,r14,-3
-LD r1,r3,0
-CALL @ty_count
-CALL @ty_func_rq
-LD r2,r0,#W_TY_TMP
-CMP r1,r2
-JMP[NE] @pcl_no
-JMP @pcl_yes
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @ty_func_noexc_rel
+CMP r1,r0
+JMP[NE] @pcl_yes
+JMP @pcl_no
 pcl_ptr_start:
 pcl_l:
 ADDI r3,r14,-4
@@ -4619,6 +4596,18 @@ MOVI r2,1
 CALL @ty_func_set_variadic
 ST r1,r0,#W_MF_FTYPE
 tffs_novar:
+LD r1,r0,#W_MF_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00080000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @tffs_noretc
+LD r1,r0,#W_MF_FTYPE
+MOVI r2,1
+CALL @ty_func_set_retconst
+ST r1,r0,#W_MF_FTYPE
+tffs_noretc:
 LD r1,r0,#W_MF_FTYPE
 SUB r14,r14,r13
 LD r15,r14,0
@@ -4725,6 +4714,18 @@ LD r1,r0,#W_MF_FTYPE
 CALL @ty_func_set_rq
 ST r1,r0,#W_MF_FTYPE
 tffm_norq:
+LD r1,r0,#W_MF_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00080000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @tffm_noretc
+LD r1,r0,#W_MF_FTYPE
+MOVI r2,1
+CALL @ty_func_set_retconst
+ST r1,r0,#W_MF_FTYPE
+tffm_noretc:
 LD r1,r0,#W_MF_FTYPE
 SUB r14,r14,r13
 LD r15,r14,0
@@ -6092,6 +6093,50 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ty_func_is_retconst: r1=function type -> 1 when its return type is
+; top-level const-qualified (TY_SIGN bit 5 on TY_FUNC).
+ty_func_is_retconst:
+SHL r1,r1,3
+LA r2,#NCC_TYPEB
+ADD r1,r1,r2
+LD r1,r1,#TY_SIGN
+MOVI r2,32
+BOOL.8 r1,r1,r2
+RET
+
+; ty_func_set_retconst: r1=function type, r2=flag -> r1=function type
+ty_func_set_retconst:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+SHL r1,r1,3
+LA r4,#NCC_TYPEB
+ADD r1,r1,r4
+LD r4,r1,#TY_SIGN
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @tfsr_clr
+LA r5,32
+BOOL.14 r4,r4,r5
+JMP @tfsr_st
+tfsr_clr:
+LA r5,0xFFFFFFDF
+BOOL.8 r4,r4,r5
+tfsr_st:
+ST r4,r1,#TY_SIGN
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ty_func_is_noexcept: r1=function type -> 1 when noexcept-qualified
 ; TY_SIGN bit 2 on TY_FUNC marks noexcept.
 ty_func_is_noexcept:
@@ -6275,6 +6320,18 @@ ST r1,r3,0
 ADDI r3,r14,-7
 LD r1,r3,0
 CALL @ty_func_is_const
+ADDI r3,r14,-6
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @tfs_no
+ADDI r3,r14,-8
+LD r1,r3,0
+CALL @ty_func_is_retconst
+ADDI r3,r14,-6
+ST r1,r3,0
+ADDI r3,r14,-7
+LD r1,r3,0
+CALL @ty_func_is_retconst
 ADDI r3,r14,-6
 LD r2,r3,0
 CMP r1,r2
@@ -15105,11 +15162,21 @@ pssfp_npta_const:
 CALL @ty_ptr_const
 pssfp_npta_store:
 ST r1,r0,#W_FPRET
+; nested PTA return consumes base const into the array pointer
+ST r0,r0,#W_FPM_BCONST
 pssfp_no_npta_ret:
 LD r1,r0,#W_FPRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
 ST r1,r0,#W_TY_TMP
+LD r1,r0,#W_FPM_BCONST
+CMP r1,r0
+JMP[EQ] @pssfp_no_retc
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_retconst
+ST r1,r0,#W_TY_TMP
+pssfp_no_retc:
 LD r1,r0,#W_TY_TMP
 LD r2,r0,#W_FPSTART
 LD r3,r0,#W_FPNP
@@ -30905,6 +30972,8 @@ LD r3,r0,#W_VIRT_DECL
 ST r3,r2,155
 LD r3,r0,#W_DECL_EXPLICIT
 ST r3,r2,156
+LD r3,r0,#W_TCONST
+ST r3,r2,158
 LD r1,r0,#W_DEFER_N
 ADD r1,r1,r13
 ST r1,r0,#W_DEFER_N
@@ -46747,6 +46816,7 @@ ST r15,r14,0
 ADD r14,r14,r13
 LD r2,r0,#W_TCONST
 ST r2,r0,#W_PA_BCONST
+ST r2,r0,#W_FPT_RETCONST
 ST r0,r0,#W_TCONST
 ST r0,r0,#W_PA_OUTERFN
 ; reserve 9 inner array-dimension locals (-16..-8) before the 7 state slots
@@ -47106,15 +47176,21 @@ ADD r14,r14,r13
 LD r1,r0,#W_FP_TCBIT
 ST r1,r14,0
 ADD r14,r14,r13
+LD r1,r0,#W_FPT_RETCONST
+ST r1,r14,0
+ADD r14,r14,r13
 CALL @p_funcptr_param_list
 ST r2,r0,#W_FP_VAR
-ADDI r3,r14,-2
+ADDI r3,r14,-3
 LD r2,r3,0
 ST r2,r0,#W_FP_TCMASK
-ADDI r3,r14,-1
+ADDI r3,r14,-2
 LD r2,r3,0
 ST r2,r0,#W_FP_TCBIT
-ADDI r14,r14,-2
+ADDI r3,r14,-1
+LD r2,r3,0
+ST r2,r0,#W_FPT_RETCONST
+ADDI r14,r14,-3
 ADDI r5,r14,-2
 ST r1,r5,0
 ADDI r5,r14,-6
@@ -47171,6 +47247,14 @@ ADDI r5,r14,-2
 LD r2,r5,0
 CALL @ty_func
 ST r1,r0,#W_FP_TMP
+LD r1,r0,#W_FPT_RETCONST
+CMP r1,r0
+JMP[EQ] @pfat_no_retc
+LD r1,r0,#W_FP_TMP
+MOVI r2,1
+CALL @ty_func_set_retconst
+ST r1,r0,#W_FP_TMP
+pfat_no_retc:
 LD r1,r0,#W_FP_TMP
 LD r2,r0,#W_FPTYPEP
 ADDI r5,r14,-2
@@ -47648,11 +47732,19 @@ RET
 p_func_type_from_params:
 ST r15,r14,0
 ADD r14,r14,r13
+LD r2,r0,#W_TCONST
+ST r2,r0,#W_FT_RETCONST
 LD r2,r0,#W_ALIAS_ETAG
 ST r2,r0,#W_ALIAS_FSAVE
 ST r1,r14,0
 ADD r14,r14,r13
+LD r2,r0,#W_FT_RETCONST
+ST r2,r14,0
+ADD r14,r14,r13
 CALL @p_funcptr_param_list
+SUB r14,r14,r13
+LD r6,r14,0
+ST r6,r0,#W_FT_RETCONST
 ST r2,r14,0
 ADD r14,r14,r13
 ST r1,r14,0
@@ -47702,6 +47794,12 @@ LD r1,r3,0
 ADDI r3,r14,-1
 LD r2,r3,0
 CALL @ty_func
+LD r2,r0,#W_FT_RETCONST
+CMP r2,r0
+JMP[EQ] @pftfp_no_retc
+MOVI r2,1
+CALL @ty_func_set_retconst
+pftfp_no_retc:
 ST r1,r14,0
 ADD r14,r14,r13
 ADDI r3,r14,-1
@@ -47798,6 +47896,7 @@ ST r1,r0,#W_FPRET
 ST r2,r0,#W_FPGLOBAL
 LD r2,r0,#W_TCONST
 ST r2,r0,#W_PA_BCONST
+ST r2,r0,#W_FP_RETCONST
 ST r0,r0,#W_TCONST
 ST r0,r0,#W_FPSYM
 ST r0,r0,#W_PAD_N
@@ -48074,6 +48173,7 @@ LD r2,r0,#W_NPTA
 CMP r2,r0
 JMP[EQ] @pfpd_no_npta_ret
 ST r0,r0,#W_NPTA
+ST r0,r0,#W_FP_RETCONST
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
@@ -48093,6 +48193,15 @@ LD r1,r0,#W_FPRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
 ST r1,r0,#W_TY_TMP
+LD r1,r0,#W_FP_RETCONST
+CMP r1,r0
+JMP[EQ] @pfpd_no_retc
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_retconst
+ST r1,r0,#W_TY_TMP
+pfpd_no_retc:
+LD r1,r0,#W_TY_TMP
 LD r2,r0,#W_FPSTART
 LD r3,r0,#W_FPNP
 CALL @ty_func_set_params
@@ -52395,6 +52504,7 @@ ST r2,r0,#W_FPM_DEFRET
 ; consumes/clears the base const into the element pointer type)
 LD r2,r0,#W_TCONST
 ST r2,r0,#W_DECL_CONST
+ST r2,r0,#W_FPM_DEFCONST
 CALL @p_adv
 CALL @p_memptr_pending
 CMP r1,r0
@@ -52600,6 +52710,14 @@ LD r1,r0,#W_FPM_DEFRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
 ST r1,r0,#W_TY_TMP
+LD r1,r0,#W_FPM_DEFCONST
+CMP r1,r0
+JMP[EQ] @pde_osp_no_retc
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_retconst
+ST r1,r0,#W_TY_TMP
+pde_osp_no_retc:
 LD r1,r0,#W_TY_TMP
 LD r2,r0,#W_FPSTART
 LD r3,r0,#W_FPNP
@@ -54200,6 +54318,23 @@ ST r3,r2,156
 LD r3,r0,#W_PTA_PENDING
 ST r3,r2,157
 ST r0,r0,#W_PTA_PENDING
+; save top-level return const for replay (ctors/dtors return void; kind 3
+; is a static method, which has a normal return type)
+LD r3,r0,#W_DEFER_KINDS
+MOVI r4,1
+CMP r3,r4
+JMP[EQ] @dmb_retc_zero
+MOVI r4,2
+CMP r3,r4
+JMP[NE] @dmb_retc_use
+dmb_retc_zero:
+MOVI r3,0
+JMP @dmb_retc_st
+dmb_retc_use:
+LD r3,r0,#W_TCONST
+dmb_retc_st:
+LD r2,r0,#W_DEFER_ENT
+ST r3,r2,158
 CALL @defer_skip_member
 LD r2,r0,#W_DEFER_ENT
 ST r1,r2,153
@@ -54535,6 +54670,9 @@ ST r1,r0,#W_FORCENEW
 LD r3,r0,#W_DEFER_ENT
 LD r3,r3,157
 ST r3,r0,#W_PTA_PENDING
+LD r3,r0,#W_DEFER_ENT
+LD r3,r3,158
+ST r3,r0,#W_TCONST
 LD r1,r0,#W_DEFER_MTY
 LD r2,r0,#W_DEFER_MRET
 CALL @p_method_define
@@ -54610,6 +54748,8 @@ LD r1,r2,154
 ST r1,r0,#W_PRESET_SYM
 LD r3,r2,157
 ST r3,r0,#W_PTA_PENDING
+LD r3,r2,158
+ST r3,r0,#W_TCONST
 LD r1,r0,#W_DEFER_MTY
 LD r2,r0,#W_DEFER_MRET
 CALL @p_method_define
@@ -54904,6 +55044,8 @@ pfd_func:
 CALL @p_typespec
 CALL @p_ptr_suffix
 ST r1,r0,#W_FR_RET
+LD r2,r0,#W_TCONST
+ST r2,r0,#W_FR_RETCONST
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -54946,12 +55088,16 @@ CALL @snap_save
 LD r2,r0,#W_FR_RECADDR
 LD r1,r0,#W_FR_RET
 ST r1,r2,149
+LD r3,r0,#W_FR_RETCONST
+ST r3,r2,158
 pfd_func_proto:
 ST r0,r0,#W_METHODTYPE
 ST r0,r0,#W_NO_THIS
 ST r0,r0,#W_PRESET_SYM
 MOVI r1,1
 ST r1,r0,#W_DEFER_SIG
+LD r2,r0,#W_FR_RETCONST
+ST r2,r0,#W_TCONST
 LD r1,r0,#W_FR_RET
 CALL @p_func
 ST r0,r0,#W_DEFER_SIG
@@ -55036,6 +55182,8 @@ ST r0,r0,#W_METHODTYPE
 ST r0,r0,#W_NO_THIS
 ST r0,r0,#W_DEFER_SIG
 ST r0,r0,#W_FORCENEW
+LD r3,r2,158
+ST r3,r0,#W_TCONST
 LD r1,r2,149
 CALL @p_func
 LD r1,r0,#W_FRDEF_I
@@ -58652,6 +58800,19 @@ RET
 p_func:
 ST r15,r14,0
 ADD r14,r14,r13
+; capture top-level const on the return type before parameter parsing/body
+LD r2,r0,#W_TCONST
+LD r3,r0,#W_DEFKIND
+MOVI r4,1
+CMP r3,r4
+JMP[EQ] @pfu_cap_retc_zero
+MOVI r4,2
+CMP r3,r4
+JMP[NE] @pfu_cap_retc_ok
+pfu_cap_retc_zero:
+MOVI r2,0
+pfu_cap_retc_ok:
+ST r2,r0,#W_FUN_RETCONST
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @funcname_enter
@@ -59072,6 +59233,8 @@ LD r1,r0,#W_FUNCRET
 CALL @p_array_suffix
 CALL @ty_ptr
 ST r1,r0,#W_FUNCRET
+; return type is now a pointer to array (top-level pointer is not const)
+ST r0,r0,#W_FUN_RETCONST
 pfu_no_pta_ret:
 ; stamp override/final/pure flags on the method symbol
 LD r1,r0,#W_FUNCSYM
@@ -59108,6 +59271,12 @@ JMP[EQ] @pfu_spec_no_noexc
 LA r3,0x00800000
 BOOL.14 r2,r2,r3
 pfu_spec_no_noexc:
+LD r3,r0,#W_FUN_RETCONST
+CMP r3,r0
+JMP[EQ] @pfu_spec_no_retc
+LA r3,0x00080000
+BOOL.14 r2,r2,r3
+pfu_spec_no_retc:
 LD r1,r0,#W_M_ENT
 ST r2,r1,#SY_USED
 LD r2,r0,#W_M_RQ

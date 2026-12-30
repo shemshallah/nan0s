@@ -5041,9 +5041,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       pointer cv mismatch, return pointer depth mismatch, member-function-
       pointer and array return cv mismatch, pointer-object const mismatch in
       both directions and pointer-to-array outer base mismatch (!C0048)
-      rejected by both hosts; limits: top-level scalar return cv remains
-      unencoded in the shared type representation; new scratch W_FPM_DEFRET
-      at 0xF09E3; gated by `ncc_cpp_staticfpret_gate`.
+      rejected by both hosts; limits: top-level scalar return cv is covered by
+      `ncc_retconst_gate` below; new scratch W_FPM_DEFRET at 0xF09E3; gated by
+      `ncc_cpp_staticfpret_gate`.
 - [x] Canonical duplicate macro parameters and UCN token pasting:
       mp_define_func canonicalizes each parameter via mp_take_ident and
       checks the existing parameter table with mp_param_find (temporarily
@@ -5073,6 +5073,32 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       enumerator and label/goto names (!C0017) rejected by both hosts; limits:
       non-declaration member-access spellings unchanged; no new scratch words;
       gated by `ncc_funcname_decl_gate`.
+- [x] Top-level return-type cv on function and function-pointer types:
+      TY_FUNC TY_SIGN bit 5 (32) stores top-level return const via
+      ty_func_is_retconst/ty_func_set_retconst and ty_func_same compares it;
+      p_func captures W_FUN_RETCONST (except ctor/dtor), stamps SY_USED
+      0x00080000 and ty_func_from_sym/ty_func_from_method propagate it;
+      deferred method/conversion records save the flag in word 158 and friend
+      records save/restore W_FR_RETCONST; p_funcptr_decl (W_FP_RETCONST),
+      p_funcptr_type (W_FPT_RETCONST, saved around recursive params),
+      p_func_type_from_params (W_FT_RETCONST), pssfp (W_FPM_BCONST cleared
+      when nested PTA consumes base const) and pde_out_static_ptr
+      (W_FPM_DEFCONST) stamp constructed function types;
+      ptr_const_check compares complete member-function-pointer signatures via
+      ty_func_same/ty_func_noexc_rel; positive covers const/non-const scalar
+      and noexcept returns, typedef/using aliases, static member function
+      pointers/out-of-line definitions, fields, const member-function
+      pointers, inline/out-of-line/friend/static methods and conversion
+      operators with host clang++/g++ parity and native x86-64; 10 negatives
+      cover function-pointer init/assignment/call-argument/pointer-variable
+      mismatches, static out-of-line definition mismatches, function typedef
+      mismatch and member-pointer signature mismatches (!C0048/!C000B)
+      rejected by both hosts; limits: declaration/definition conflicts
+      differing only in return cv, pointer-return top-level const syntax and
+      volatile return cv remain; new scratch W_FUN_RETCONST 0xF09E4,
+      W_FP_RETCONST 0xF09E5, W_FPT_RETCONST 0xF09E6, W_FT_RETCONST 0xF09E7,
+      W_FPM_DEFCONST 0xF09E8, W_FR_RETCONST 0xF09E9; gated by
+      `ncc_retconst_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
