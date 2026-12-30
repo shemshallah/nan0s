@@ -4090,10 +4090,12 @@ order for the rest of the P1 C++17 track.
   out-of-line definition mismatches, function typedef mismatch and member-
   function-pointer signature mismatches (`!C0048`/`!C000B`), rejected by
   both hosts.  Limits: declaration/definition conflicts differing only in
-  top-level return cv, pointer-return top-level const declarator syntax and
-  volatile return cv remain pre-existing limitations; new scratch words
-  `W_FUN_RETCONST`/`W_FP_RETCONST`/`W_FPT_RETCONST`/`W_FT_RETCONST`/
-  `W_FPM_DEFCONST`/`W_FR_RETCONST` occupy `0xF09E4`..`0xF09E9`.
+  top-level return cv are covered by `ncc_retconst_conflict_gate` below;
+  local pointer-return top-level const declarator syntax is covered by
+  `ncc_local_fpret_gate` below; volatile return cv remains unmodelled; new
+  scratch words `W_FUN_RETCONST`/`W_FP_RETCONST`/`W_FPT_RETCONST`/
+  `W_FT_RETCONST`/`W_FPM_DEFCONST`/`W_FR_RETCONST` occupy
+  `0xF09E4`..`0xF09E9`.
 
 - **Local function-pointer/pointer-to-array declarators with pointer-suffixed
   base types** (`tools/ncc_local_fpret_gate.sh`): `p_decl`'s per-declarator
@@ -4115,6 +4117,26 @@ order for the rest of the P1 C++17 track.
   rejected by both hosts.  Limits: comma-separated lists of parenthesized
   function-pointer/PTA declarators still follow the existing single-
   declarator early return; no new scratch words.
+
+- **Conflicting return-const declarations and definitions**
+  (`tools/ncc_retconst_conflict_gate.sh`): `func_retconst_conflict_check`
+  scans earlier `SK_FUNC` symbols with the exact name, parameter signature,
+  ref-qualifier and member-const signature via `sym_same_sig`; when the
+  `SY_USED` return-const bit differs it reports `!C0061`.  The check runs
+  after each `p_func` signature registration before prototype/body
+  completion, covering free-function declarations/definitions, repeated
+  declarations, out-of-line method definitions and conversion-operator
+  definitions.  Positive keeps matching prototype/definition pairs,
+  repeated identical declarations, overloads with different parameter or
+  const-method signatures, matching const/non-const member overloads,
+  top-level const pointer returns and matching conversion operators with
+  host clang++/g++ C++17 parity and native x86-64; 10 negatives cover
+  free-function mismatches in both directions, conflicting repeated
+  declarations and definitions, top-level const pointer return mismatch,
+  member-function return-const mismatch both ways and conversion-operator
+  target-const mismatch both ways (`!C0061`), rejected by both hosts.
+  Limits: other return-type conflicts such as scalar type changes remain
+  pre-existing behavior; no new scratch words.
 
 ## What else works
 

@@ -5094,8 +5094,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       mismatches, static out-of-line definition mismatches, function typedef
       mismatch and member-pointer signature mismatches (!C0048/!C000B)
       rejected by both hosts; limits: declaration/definition conflicts
-      differing only in return cv, pointer-return top-level const syntax and
-      volatile return cv remain; new scratch W_FUN_RETCONST 0xF09E4,
+      differing only in return cv are covered by `ncc_retconst_conflict_gate`
+      below and local pointer-return top-level const syntax by
+      `ncc_local_fpret_gate` below; volatile return cv remains; new scratch
+      W_FUN_RETCONST 0xF09E4,
       W_FP_RETCONST 0xF09E5, W_FPT_RETCONST 0xF09E6, W_FT_RETCONST 0xF09E7,
       W_FPM_DEFCONST 0xF09E8, W_FR_RETCONST 0xF09E9; gated by
       `ncc_retconst_gate`.
@@ -5114,6 +5116,23 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       parenthesized function-pointer/PTA declarators keep the existing
       single-declarator early return; no new scratch words; gated by
       `ncc_local_fpret_gate`.
+- [x] Conflicting return-const declarations and definitions:
+      func_retconst_conflict_check scans earlier SK_FUNC symbols with exact
+      name/parameter/ref-qualifier/member-const signature via sym_same_sig
+      and reports !C0061 when the SY_USED return-const bit differs; called
+      after p_func signature registration before prototype/body completion,
+      covering free function declarations/definitions, repeated declarations,
+      out-of-line methods and conversion-operator definitions; positive keeps
+      matching prototype/definition pairs, repeated identical declarations,
+      parameter/const-method overloads, matching const/non-const member
+      overloads, top-level const pointer returns and matching conversion
+      operators with host clang++/g++ parity and native x86-64; 10 negatives
+      cover free-function mismatches both directions, conflicting repeated
+      declarations/definitions, pointer-return const mismatch,
+      member-function return-const mismatch both ways and conversion-operator
+      target-const mismatch both ways (!C0061) rejected by both hosts; limits:
+      other scalar return-type conflicts keep existing behavior; no new
+      scratch words; gated by `ncc_retconst_conflict_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
