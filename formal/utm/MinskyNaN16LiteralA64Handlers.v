@@ -15228,8 +15228,11 @@ Lemma a64_run_h_bfill_zero :
     a64_halted (a64_run 4%nat s) = false /\
     a64_out (a64_run 4%nat s) = a64_out s.
 Proof.
-  intros. unfold a64_h_bfill_program.
-  apply a64_run_h_bcopy_zero; assumption.
+  intros bound tn L s rest d a b Hstate Hpc Hmem Hhalt
+    Hidx9 Hidx10 Hidx12 Hd Ha Hb Hzero.
+  unfold a64_h_bfill_program.
+  exact (a64_run_h_bcopy_zero bound tn L s rest d a b
+    Hstate Hpc Hmem Hhalt Hidx9 Hidx10 Hidx12 Hd Ha Hb Hzero).
 Qed.
 
 Print Assumptions a64_decode_h_jmp_mov.
