@@ -3679,7 +3679,11 @@ the native single-character UART output handler when the busy bit is
 clear: it reads the selected guest register byte, polls the UART status
 word, writes the byte through `a64_store_byte`, appends it to the output
 stream, and preserves the guest-state invariant and branch target
-despite the UART store.  `a64_run_h_ldb_program` proves the
+despite the UART store.  `a64_run_h_bool_program` proves the 24-step
+native boolean truth-table handler: loading two guest words, building
+complements and the four table-selected product terms (`ubfx`/`neg`/
+`and`) and combining them with `orr` into register `w2` before branching
+to `fin_z`, while preserving the dispatcher state invariant.  `a64_run_h_ldb_program` proves the
 native byte-load handler (`ldr w13; add w2; lsr w3,#2; and w3,w23;
 ldr x1; ubfx x1,#16,#32; ubfx w4,w2,#0,#2; lsl w4,#3;
 lsr w1,w1,w4; ubfx w1,#0,#8; str w1,[x21,x9,lsl#2]; b loop`): it
