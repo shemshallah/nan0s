@@ -16370,7 +16370,7 @@ Proof.
     (a64_guest_lp_set_mem tn L addr_nat wordval) s5).
   { unfold s5. apply a64_guest_state_ok_set_pc. exact Hstate4. }
   assert (Hrun5 : a64_run 5%nat s = s5).
-  { change (a64_step (a64_step (a64_step (a64_step (a64_step s))))) = s5.
+  { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
     reflexivity. }
   rewrite Hrun5.
