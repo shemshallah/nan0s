@@ -3693,8 +3693,12 @@ dispatcher invariant and code fetch.  `a64_run_h_keyq_busy` proves the
 busy-status path of the native nonblocking key/status handler: when the
 UART status bit 4 is set, it stores zero into the destination guest
 register, preserves the dispatcher invariant and code fetch across the
-store, and branches to PC 48; the ready-read branches share the helper
-decoder/executor lemmas.  `a64_run_h_ldb_program` proves the
+store, and branches to PC 48.  `a64_run_h_keyq_eq` and
+`a64_run_h_keyq_neq` prove the ready-read branches: the selected UART
+byte is compared against `0x7F`, storing either the constant `8` or the
+raw byte into the destination guest register, preserving the dispatcher
+invariant and code fetch across the guest-table store.  Together these
+cover all three paths of the native nonblocking key/status handler.  `a64_run_h_ldb_program` proves the
 native byte-load handler (`ldr w13; add w2; lsr w3,#2; and w3,w23;
 ldr x1; ubfx x1,#16,#32; ubfx w4,w2,#0,#2; lsl w4,#3;
 lsr w1,w1,w4; ubfx w1,#0,#8; str w1,[x21,x9,lsl#2]; b loop`): it
