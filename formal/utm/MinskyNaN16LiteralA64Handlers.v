@@ -16519,7 +16519,7 @@ Definition a64_h_ldn_program : list A64Instr :=
   a64_h_ldn_code ++ a64_cls_program.
 
 Lemma a64_rel_target19_h_ldn_cls_bad :
-  a64_rel_target19 (N.of_nat (4 * 28)%nat) 3%N = 124%N.
+  a64_rel_target19 (N.of_nat (4 * (21 + 7))%nat) 3%N = 124%N.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma a64_run_h_ldn_cls :
