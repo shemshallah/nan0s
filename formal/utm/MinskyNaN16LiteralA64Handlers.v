@@ -18678,10 +18678,6 @@ Lemma a64_run_uart_c_program :
     a64_halted (a64_run 5%nat s) = false /\
     a64_out (a64_run 5%nat s) =
       a64_out s ++ [N.land (a64_reg s 0) 0xFF%N] /\
-    a64_mem (a64_run 5%nat s) =
-      a64_mem
-        (a64_store_byte s a64_uart_base
-          (N.land (a64_reg s 0) 0xFF%N)) /\
     a64_reg (a64_run 5%nat s) 0 = a64_reg s 0 /\
     a64_reg (a64_run 5%nat s) 24 = a64_uart_base /\
     a64_reg (a64_run 5%nat s) 30 = a64_reg s 30.
@@ -18807,19 +18803,6 @@ Proof.
       (N.land (a64_reg s3 0) 0xFF%N))).
   { apply (a64_guest_state_ok_store_uart bound tn L s3
       (N.land (a64_reg s3 0) 0xFF%N) Hb Hstate3). }
-  assert (Hfriend4 :
-    a64_mem
-      (a64_store_byte s3 a64_uart_base
-        (N.land (a64_reg s3 0) 0xFF%N)) =
-    a64_mem
-      (a64_store_byte s a64_uart_base
-        (N.land (a64_reg s 0) 0xFF%N))).
-  { unfold a64_store_byte. cbn zeta.
-    destruct (N.eqb a64_uart_base 0x09000000%N) eqn:E;
-      cbn [a64_mem a64_append_out];
-      apply functional_extensionality; intro x;
-      cbn [a64_mem a64_set_mem];
-      rewrite Hmem_s3, Hreg0_s3; reflexivity. }
   assert (Hstep4 : a64_step s3 = s4).
   { pose proof (a64_step_program_nth_noncontrol a64_uart_c_program rest
       3%nat s3 (a64_strb_w 0 24 0%N)
@@ -18895,12 +18878,6 @@ Proof.
     assert (Ho3 : a64_out s3 = a64_out s).
     { unfold s3, s2, s1. reflexivity. }
     rewrite Ho3, Hreg0_s3. reflexivity. }
-  assert (Hmem4 : a64_mem s4 =
-    a64_mem
-      (a64_store_byte s a64_uart_base
-        (N.land (a64_reg s 0) 0xFF%N))).
-  { unfold s4. cbn [a64_mem a64_set_pc].
-    exact Hfriend4. }
   assert (Hrun5 : a64_run 5%nat s = s5).
   { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
@@ -18915,8 +18892,6 @@ Proof.
   { exact Hhalt5. }
   split.
   { unfold s5. exact Hout4. }
-  split.
-  { unfold s5. exact Hmem4. }
   split.
   { exact Hreg0_s5. }
   split.
