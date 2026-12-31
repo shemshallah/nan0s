@@ -4464,8 +4464,9 @@ order for the rest of the P1 C++17 track.
   declaration, const-layer/base mismatch, return-dimension/parameter
   mismatch, unknown class qualification, top-object const mismatch, extra
   pointer-depth mismatch and wrong initializer (`!C0048`), rejected by both
-  hosts.  Limits: nested member-function-pointer multi-star static fields
-  remain open; no new scratch words.
+  hosts.  Limits: nested member-function-pointer PTA static definitions are
+  covered by `ncc_cpp_oolstaticmfp_gate` below, while multi-layer
+  pointer-to-member-pointer star forms remain open; no new scratch words.
 
 - **Pointer-to-member-function returning pointer-to-array**
   (`tools/ncc_cpp_mfnpta_gate.sh`): `p_funcptr_decl` and `pssfp` now
@@ -4486,8 +4487,28 @@ order for the rest of the P1 C++17 track.
   negatives cover wrong target class/parameter/return-dimension/const-member
   mismatches, const object/field reassignment, wrong field initializer,
   using-alias mismatch and invalid `static_cast` (`!C0048`/`!C000B`), rejected
-  by both hosts.  Limits: multi-layer pointer-to-member-pointer nested forms
-  and static member-function-pointer multi-star fields remain open; no new
+  by both hosts.  Limits: multi-layer pointer-to-member-pointer nested forms remain
+  open; static member-function-pointer PTA field out-of-line definitions are
+  covered by `ncc_cpp_oolstaticmfp_gate` below; no new scratch words.
+
+- **Out-of-line static member-function-pointer PTA definitions**
+  (`tools/ncc_cpp_oolstaticmfp_gate.sh`): `p_at_out_static_ptr`'s nested
+  grouping scanner accepts `Class[::Nested]::*` followed by a qualified
+  static member name (`S::pm`) while still rejecting global
+  `(*(C::*p)(...))` member-pointer declarations.  `pde_out_static_ptr` adds a
+  nested member-pointer branch that consumes the inner `(`, parses the member
+  pointer class with `p_memptr_pending`/`p_memptr_parse`, records the member
+  class/flag, pointer-object qualifiers and NPTA marker, then reuses
+  qualified static-member resolution, outer grouping/parameter/`[N]`
+  return-PTA handling, `TY_MFUNC` construction and exact `ty_exact_same`
+  comparison.  Positive covers non-const/const member-function-pointer PTA
+  statics, const member functions, const pointer objects, nested-class
+  qualified owners, calls and output with host clang++/g++ C++17 parity and
+  native x86-64; 10 negatives cover missing static member,
+  return-dimension/parameter/member-class/const-operator/declared-name/
+  static-flag mismatches, wrong target method class, wrong initializer and
+  mismatched const pointer field (`!C0048`), rejected by both hosts.  Limits:
+  multi-layer pointer-to-member-pointer star forms remain open; no new
   scratch words.
 
 ## What else works

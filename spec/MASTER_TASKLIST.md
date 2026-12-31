@@ -5401,8 +5401,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       host clang++/g++ parity and native x86-64; 10 negatives cover missing
       declaration, const-layer/base/dimension/parameter/class/top-const/depth
       mismatch and wrong initializer (!C0048) rejected by both hosts; limits:
-      nested member-function-pointer multi-star static fields remain open; no
-      new scratch words; gated by `ncc_cpp_oolstaticpta_gate`.
+      nested member-function-pointer PTA static definitions are covered by
+      `ncc_cpp_oolstaticmfp_gate` below, while multi-layer pointer-to-
+      member-pointer star forms remain open; no new scratch words; gated by
+      `ncc_cpp_oolstaticpta_gate`.
 - [x] Pointer-to-member-function returning pointer-to-array:
       p_funcptr_decl and pssfp recognize inner grouping (Class[::Nested]::*...)
       after the outer star, parse class via p_memptr_pending/p_memptr_parse,
@@ -5418,9 +5420,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       x86-64; 10 negatives cover wrong class/param/dimension/const-member
       mismatch, const object/field reassignment, wrong field initializer,
       using alias and invalid static_cast (!C0048/!C000B) rejected by both
-      hosts; limits: multi-layer pointer-to-member-pointer nested forms and
-      static member-function-pointer multi-star fields remain open; no new
-      scratch words; gated by `ncc_cpp_mfnpta_gate`.
+      hosts; limits: multi-layer pointer-to-member-pointer nested forms remain
+      open; static member-function-pointer PTA field out-of-line definitions
+      are covered by `ncc_cpp_oolstaticmfp_gate` below; no new scratch words;
+      gated by `ncc_cpp_mfnpta_gate`.
+- [x] Out-of-line static member-function-pointer PTA definitions:
+      p_at_out_static_ptr nested grouping scanner accepts Class[::Nested]::*
+      followed by qualified static member name while rejecting global
+      (*(C::*p)(...)) member-pointer declarations; pde_out_static_ptr adds
+      nested member-pointer branch consuming inner '(', parsing member class
+      via p_memptr_pending/p_memptr_parse, recording member class/flag,
+      pointer-object quals and NPTA marker, then reuses qualified static
+      member resolution, outer grouping/params/[N] return-PTA handling,
+      TY_MFUNC construction and exact ty_exact_same comparison; positive
+      covers non-const/const member-function-pointer PTA statics, const member
+      functions, const pointer objects, nested-class qualified owners, calls
+      and output with host clang++/g++ parity and native x86-64; 10 negatives
+      cover missing static member, dimension/param/class/const/name/static-
+      flag mismatch, wrong target method class, wrong initializer and const
+      pointer field mismatch (!C0048) rejected by both hosts; limits:
+      multi-layer pointer-to-member-pointer star forms remain open; no new
+      scratch words; gated by `ncc_cpp_oolstaticmfp_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

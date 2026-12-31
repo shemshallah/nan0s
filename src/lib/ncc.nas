@@ -47216,6 +47216,51 @@ CMP r1,r2
 JMP[NE] @paosp_no_r
 CALL @p_adv
 CALL @p_adv
+; after Class:: either another segment or nested member-pointer class '*'
+; followed by the qualified static member name
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paosp_nested_next_ident
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @paosp_no_r
+CALL @p_adv
+paosp_nested_mp_q:
+LD r1,r0,#W_TKA
+MOVI r2,#K_KEYWORD
+CMP r1,r2
+JMP[NE] @paosp_nested_mp_name
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_CONST
+CMP r1,r2
+JMP[EQ] @paosp_nested_mp_qadv
+MOVI r2,#KW_VOLATILE
+CMP r1,r2
+JMP[EQ] @paosp_nested_mp_qadv
+MOVI r2,#KW_RESTRICT
+CMP r1,r2
+JMP[NE] @paosp_nested_mp_name
+paosp_nested_mp_qadv:
+CALL @p_adv
+JMP @paosp_nested_mp_q
+paosp_nested_mp_name:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @paosp_no_r
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paosp_no_r
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @paosp_no_r
+JMP @paosp_nested_seg_l
+paosp_nested_next_ident:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -53618,12 +53663,33 @@ CALL @p_peek
 LD r1,r0,#W_TKB
 MOVI r2,#K_PUNCT
 CMP r1,r2
-JMP[NE] @pde_osp_plain_star
+JMP[NE] @pde_osp_chk_nested_mptr
 LD r1,r0,#W_TKB+1
 MOVI r2,#P_STAR
 CMP r1,r2
 JMP[NE] @pde_osp_plain_star
 JMP @pde_osp_nested_ptr
+pde_osp_chk_nested_mptr:
+LD r1,r0,#W_TKB
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[EQ] @pde_osp_nested_mptr
+JMP @pde_osp_plain_star
+pde_osp_nested_mptr:
+ST r0,r0,#W_FPM_STARS
+CALL @p_adv
+CALL @p_memptr_pending
+CMP r1,r0
+JMP[EQ] @pde_osp_bad
+CALL @p_memptr_parse
+ST r1,r0,#W_FPM_CLS
+MOVI r1,1
+ST r1,r0,#W_FPM_MF
+CALL @p_fp_ptr_quals
+ST r1,r0,#W_FPM_OUTCONST
+MOVI r1,1
+ST r1,r0,#W_FPM_NPTA
+JMP @pde_osp_name_start
 pde_osp_plain_star:
 ST r0,r0,#W_FPM_MF
 JMP @pde_osp_after_star
