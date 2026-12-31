@@ -18502,6 +18502,7 @@ Proof.
     Hidx10 Hidx9 Ha Hd Hbound Hff.
   set (cell := a64_h_ldn_cell tn L
     (N.to_nat (a64_h_ld_index s L a))).
+  fold cell in Hff.
   pose proof (a64_run_h_ldn_after_both_calls bound tn L s rest a d
     Hb Hstate Hpc Hmem Hhalt Hidx10 Hidx9 Ha Hd Hbound) as Hmid.
   destruct Hmid as (Hpc30 & Hstate30 & Hhalt30 & Hmem30 & Hout30 &
@@ -18557,6 +18558,7 @@ Proof.
     Hidx10 Hidx9 Ha Hd Hbound Hhi4 Hff.
   set (cell := a64_h_ldn_cell tn L
     (N.to_nat (a64_h_ld_index s L a))).
+  fold cell in Hff.
   pose proof (a64_run_h_ldn_after_both_calls bound tn L s rest a d
     Hb Hstate Hpc Hmem Hhalt Hidx10 Hidx9 Ha Hd Hbound) as Hmid.
   destruct Hmid as (Hpc30 & Hstate30 & Hhalt30 & Hmem30 & Hout30 &
