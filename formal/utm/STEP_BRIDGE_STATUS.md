@@ -3695,7 +3695,14 @@ guest flag word to `3`, and branches back to the dispatcher.
 (`movz w2,#3,lsl#16; movz w3,#0x1950; orr w2,w2,w3;
 str w2,[x21,x9,lsl#2]; b loop`), writing the constant display query
 word into the destination guest register while preserving the state
-invariant and code fetch.
+invariant and code fetch.  `a64_run_h_stb_program` proves the 20-step
+native byte-store handler (`ldr w13; add; lsr; and; ldr x1;
+ubfx x1; ubfx w4; lsl w4; movz w5,#255; lsl w5; bic w1; ldr w6;
+ubfx w6; lsl w6; orr w1; movz/movk head; orr x7; str x7; b loop`):
+it loads the guest word, clears and inserts the selected byte in bits
+16–47, rewrites the class-10 head, stores the updated 64-bit cell via
+`mem_setN`, preserves the guest register table and code fetch, and
+maintains the dispatcher invariant.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
