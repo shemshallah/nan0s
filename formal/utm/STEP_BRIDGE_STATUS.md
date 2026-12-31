@@ -3803,6 +3803,14 @@ it loads the guest word, clears and inserts the selected byte in bits
 16–47, rewrites the class-10 head, stores the updated 64-bit cell via
 `mem_setN`, preserves the guest register table and code fetch, and
 maintains the dispatcher invariant.
+`a64_run_uart_c_program` starts the shared native console helper
+proofs.  It proves the ready-status path of the five-instruction
+`uart_c` routine (`ldr w14,[x24,#0x18]; ubfx w14,w14,#5,#1;
+cbnz w14,uart_c; strb w0,[x24]; ret`): it writes the low byte of `w0`
+to the UART, appends it to the output stream, preserves the guest state
+invariant, code fetch, `x0`, `x24`, and the link register `x30`, and
+returns through `x30`.  `a64_store_byte_fetch32_of_nat` records
+code-fetch preservation across the UART byte store.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
