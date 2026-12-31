@@ -3680,7 +3680,13 @@ ldr x1; ubfx x1,#16,#32; ubfx w4,w2,#0,#2; lsl w4,#3;
 lsr w1,w1,w4; ubfx w1,#0,#8; str w1,[x21,x9,lsl#2]; b loop`): it
 computes the masked cell index, extracts the selected byte of the
 payload, stores it into the destination guest register, and preserves
-the dispatcher state invariant.
+the dispatcher state invariant.  `a64_run_h_divu_nz` and
+`a64_run_h_divu_z` prove both paths of the native unsigned-division
+handler: the nonzero branch computes `udiv w2,w13,w14` before branching
+to `fin_z`, while the zero-divisor branch stores zero into the
+destination guest register, sets the guest flags cell to `3`, and
+returns to the dispatcher loop, with code fetch preserved across the
+guest-table store.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
