@@ -3691,6 +3691,11 @@ the unsigned-remainder handler analogously: the nonzero path computes
 `udiv w3,w13,w14` and `msub w2,w3,w14,w13`, while the zero-divisor path
 stores the dividend into the destination guest register, sets the
 guest flag word to `3`, and branches back to the dispatcher.
+`a64_run_h_dispq_program` proves the small console-query handler
+(`movz w2,#3,lsl#16; movz w3,#0x1950; orr w2,w2,w3;
+str w2,[x21,x9,lsl#2]; b loop`), writing the constant display query
+word into the destination guest register while preserving the state
+invariant and code fetch.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
