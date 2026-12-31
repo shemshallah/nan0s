@@ -17191,10 +17191,14 @@ Proof.
   { unfold s5, hi, a64_h_ldn_hi_word. rewrite a64_exec_h_ldn_lsr48.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
     rewrite Hreg1_s4. reflexivity. }
+  assert (Hreg13_s4 : a64_reg s4 13 = idx).
+  { unfold s4. rewrite a64_exec_h_ld_ldrx.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    exact Hreg13_s3. }
   assert (Hreg13_s5 : a64_reg s5 13 = idx).
   { unfold s5. rewrite a64_exec_h_ldn_lsr48.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
-    rewrite Hreg13_s3. reflexivity. }
+    rewrite Hreg13_s4. reflexivity. }
   assert (Hreg9_s1 : a64_reg s1 9 = N.of_nat d).
   { unfold s1. rewrite a64_exec_h_shift_ldr.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hidx9. }
