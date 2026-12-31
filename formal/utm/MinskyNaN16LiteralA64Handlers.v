@@ -7740,6 +7740,7 @@ Proof.
     Hidx10 Hidx12 Hidx9 Ha Hbreg Hr HlowB0.
   set (lowA := N.land (nth a (lp_reg L) 0%N) a64_mask32).
   set (lowB := N.land (nth b (lp_reg L) 0%N) a64_mask32).
+  assert (HlowB0' : lowB = 0%N) by (unfold lowB; exact HlowB0).
   set (Lreg := a64_guest_lp_set_reg L r 0%N).
   set (s1 := a64_set_pc (a64_exec (a64_ldr_w_idx 13 21 10) s) 4%N).
   set (s2 := a64_set_pc (a64_exec (a64_ldr_w_idx 14 21 12) s1) 8%N).
@@ -7832,7 +7833,7 @@ Proof.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
     exact Hidx9_s1. }
   assert (HcondT : N.eqb lowB 0%N = true).
-  { rewrite HlowB0. apply N.eqb_eq. reflexivity. }
+  { rewrite HlowB0'. apply N.eqb_eq. reflexivity. }
   assert (Hstep3 : a64_step s2 = s3).
   { pose proof (a64_step_program_nth_control a64_h_divu_program rest
       2%nat s2 (a64_cbz_w 14 3%N)
