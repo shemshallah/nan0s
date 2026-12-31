@@ -814,6 +814,8 @@
 .equ W_FPTMP   0xF063E
 .equ W_DECL_CONST 0xF0664
 .equ W_DECL_SCLASS 0xF09EE ; local declaration storage class for comma declarators
+.equ W_SLG_GUARD 0xF09EF ; local static scalar/aggregate init guard
+.equ W_SLG_L1 0xF09F0 ; local static init JNZ patch offset
 .equ W_DECL_HASH  0xF0665
 .equ W_LCONST     0xF0666
 .equ W_TCONST     0xF0668
@@ -28292,6 +28294,63 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+
+; static_init_guard_begin: for block-scope static declarations parsed by
+; p_decl, allocate a zeroed one-shot guard and emit JNZ over initialization.
+; Uses W_DECL_SCLASS (survives initializer expression parsing) and resets the
+; active guard state for automatic/non-static declarations.
+static_init_guard_begin:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r0,#W_SLG_GUARD
+ST r0,r0,#W_SLG_L1
+LD r1,r0,#W_FUNCSYM
+CMP r1,r0
+JMP[EQ] @sgb_d
+LD r1,r0,#W_DECL_SCLASS
+MOVI r2,1
+CMP r1,r2
+JMP[NE] @sgb_d
+CALL @guard_alloc
+ST r1,r0,#W_SLG_GUARD
+CALL @px_addr_g
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_JNZ
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ST r2,r0,#W_SLG_L1
+sgb_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; static_init_guard_end: mark the active static-local initialization guard
+; complete and patch its JNZ to the current IR position (after init code).
+static_init_guard_end:
+ST r15,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_SLG_GUARD
+CMP r1,r0
+JMP[EQ] @sge_d
+CALL @px_addr_g
+MOVI r1,1
+CALL @art_push_imm
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+CALL @ir_here
+ADD r2,r1,r0
+LD r1,r0,#W_SLG_L1
+CALL @ir_patch
+ST r0,r0,#W_SLG_GUARD
+sge_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; gctor_emit_call: r1=object byte address, r2=ctor/dtor symbol -> emit this
 ; pair + call + pop of the always-pushed result word
 gctor_emit_call:
@@ -49922,13 +49981,24 @@ LD r1,r0,#W_TKA
 CALL @tok_is_str_kind
 CMP r1,r0
 JMP[EQ] @pd_not_wstr
+CALL @static_init_guard_begin
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @sym_entry
 LD r2,r1,#SY_AUX
 LD r3,r1,#SY_TYPE
+; static local arrays live in global storage (flag 1); automatic arrays 0
+LD r1,r0,#W_DECL_SCLASS
+MOVI r4,1
+CMP r1,r4
+JMP[NE] @pd_str_local_flag
+MOVI r1,1
+JMP @pd_str_flag_go
+pd_str_local_flag:
 MOVI r1,0
+pd_str_flag_go:
 CALL @p_str_init
+CALL @static_init_guard_end
 JMP @pd_afterinit
 pd_not_wstr:
 LD r1,r0,#W_TY_ID
@@ -49955,7 +50025,8 @@ JMP[EQ] @pd_scalar_init
 CALL @pd_direct_brace
 JMP @pd_afterinit
 pd_array_eq_brace:
-; zero the array then fill the brace list
+; zero the array then fill the brace list under a static-local guard
+CALL @static_init_guard_begin
 LD r1,r0,#W_SCLASS
 MOVI r2,1
 CMP r1,r2
@@ -50161,6 +50232,7 @@ MOVI r1,#P_RBRACE
 MOVI r2,35
 CALL @p_expect_p
 ADDI r14,r14,-1
+CALL @static_init_guard_end
 JMP @pd_afterinit
 ; ref_bind_pair: after parsing an lvalue expression in W_LVAL/W_LTYPE,
 ; require a bindable lvalue (error 84 otherwise) and leave a pointer pair
@@ -51122,16 +51194,19 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[NE] @pdb_ctor
 pdb_agg:
+CALL @static_init_guard_begin
 LD r1,r0,#W_BR_STATIC
 LD r2,r0,#W_BR_AUX
 LD r3,r0,#W_BR_TY
 CALL @p_struct_init
+CALL @static_init_guard_end
 JMP @pdb_d
 pdb_ctor:
 CALL @pd_brace_ctor_common
 JMP @pdb_d
 pdb_scalar:
 ; scalar list-init: empty zero or a single expression
+CALL @static_init_guard_begin
 LD r1,r0,#W_BR_STATIC
 LD r2,r0,#W_BR_AUX
 CALL @p_decl_store_addr
@@ -51176,6 +51251,7 @@ LD r1,r0,#W_BR_TY
 MOVI r2,0
 MOVI r3,1
 CALL @px_emit_store
+CALL @static_init_guard_end
 pdb_d:
 SUB r14,r14,r13
 LD r15,r14,0
@@ -51251,6 +51327,7 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pd_si_nocopy
 ST r1,r0,#W_SI_SYM
+CALL @static_init_guard_begin
 LD r1,r0,#W_SCLASS
 MOVI r2,1
 CMP r1,r2
@@ -51294,8 +51371,18 @@ BOOL.14 r2,r2,r3
 CALL @ir_emit
 LA r1,#I_POP
 CALL @ir_op
+CALL @static_init_guard_end
 JMP @pd_afterinit
 pd_si_nocopy:
+; references use p_ref_init_value's own static guard; scalar/aggregate/
+; conversion initialization gets the common one-shot guard
+LD r1,r0,#W_DECLTYPE
+CALL @ty_kind
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @pd_si_nocopy_guard_done
+CALL @static_init_guard_begin
+pd_si_nocopy_guard_done:
 LD r1,r0,#W_SCLASS
 MOVI r3,1
 CMP r1,r3
@@ -51384,6 +51471,7 @@ LD r1,r0,#W_DECLTYPE
 MOVI r2,0
 MOVI r3,1
 CALL @px_emit_store
+CALL @static_init_guard_end
 JMP @pd_afterinit
 pd_noinit:
 ; default constructor for auto class locals
@@ -51628,10 +51716,12 @@ JMP[EQ] @pdsi_agg
 CALL @pd_brace_ctor_common
 JMP @pd_afterinit
 pdsi_agg:
+CALL @static_init_guard_begin
 LD r1,r0,#W_BR_STATIC
 LD r2,r0,#W_BR_AUX
 LD r3,r0,#W_BR_TY
 CALL @p_struct_init
+CALL @static_init_guard_end
 JMP @pd_afterinit
 pd_afterinit:
 CALL @reg_local_dtor

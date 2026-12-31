@@ -4309,7 +4309,31 @@ order for the rest of the P1 C++17 track.
   initializers and comma second-initializer mismatch
   (`!C000B`/`!C0048`), rejected by both hosts.  Limits: guards are simple
   non-thread-safe flags; ordinary scalar/class local-static initialization
-  remains on its existing path; no new scratch words.
+  is covered by `ncc_staticlocal_init_gate` below; no new scratch words.
+
+- **Guarded initialization for ordinary static local objects**
+  (`tools/ncc_staticlocal_init_gate.sh`): new `static_init_guard_begin`/
+  `static_init_guard_end` helpers allocate a zeroed one-shot guard when
+  `W_FUNCSYM != 0` and `W_DECL_SCLASS == 1` (using the saved declaration
+  storage class so initializer parsing cannot clear it), emit `JNZ` over the
+  initialization code, then mark the guard complete and patch the branch;
+  new scratch `W_SLG_GUARD`/`W_SLG_L1` occupy `0xF09EF`..`0xF09F0`.
+  `p_decl` wraps string-array initialization (also passing the global address
+  flag for static char arrays), array brace initialization, direct-brace
+  aggregate/scalar initialization, scalar/conversion/copy-constructor
+  initialization and struct aggregate initialization.  Static references
+  retain `p_ref_init_value`'s own guard, automatic locals remain unguarded
+  and existing class constructor/brace guards are unchanged.  Positive
+  covers static int/pointer/array/string/aggregate/direct-brace/copy-class/
+  conversion-class/persisted values, parameter-independent dynamic
+  initializer side effects evaluated once, and automatic-local re-evaluation
+  with host clang++/g++ C++17 parity and native x86-64; 10 negatives cover
+  const scalar/array/string/struct-field mutation, const-pointer object
+  reassignment, const-drop initialization and brace/aggregate excess-
+  initializer diagnostics (`!C000B`/`!C0023`), rejected by both hosts.
+  Limits: guards are simple non-thread-safe flags; malformed scalar string/
+  integer conversion diagnostics remain pre-existing; new scratch
+  `W_SLG_GUARD`/`W_SLG_L1` at `0xF09EF`..`0xF09F0`.
 
 ## What else works
 

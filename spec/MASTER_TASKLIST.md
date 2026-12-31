@@ -5271,8 +5271,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       pointer PTA mutation/reassignment, mismatched function/PTA/member-
       pointer initializers and comma second-initializer mismatch
       (!C000B/!C0048) rejected by both hosts; limits: simple non-thread-safe
-      guards and ordinary scalar/class local-static initialization remains
-      existing path; no new scratch words; gated by `ncc_staticlocal_fp_gate`.
+      guards and ordinary scalar/class local-static initialization is
+      covered by `ncc_staticlocal_init_gate` below; no new scratch words;
+      gated by `ncc_staticlocal_fp_gate`.
+- [x] Guarded initialization for ordinary static local objects: new
+      static_init_guard_begin/static_init_guard_end helpers allocate a
+      zeroed one-shot guard when W_FUNCSYM!=0 and W_DECL_SCLASS==1, emit JNZ
+      over initialization code, mark complete and patch the branch; new
+      scratch W_SLG_GUARD/W_SLG_L1 at 0xF09EF..0xF09F0; p_decl wraps string-
+      array initialization (fixing static global address flag), array brace,
+      direct-brace aggregate/scalar, scalar/conversion/copy-constructor and
+      struct aggregate paths while static references keep p_ref_init_value's
+      guard and automatic locals remain unguarded; positive covers static
+      int/pointer/array/string/aggregate/direct-brace/copy-class/conversion-
+      class values, dynamic initializer side effects once and automatic
+      local re-evaluation with host clang++/g++ parity and native x86-64;
+      10 negatives cover const scalar/array/string/struct-field mutation,
+      const-pointer reassignment, const-drop initialization and brace/
+      aggregate excess-initializer diagnostics (!C000B/!C0023) rejected by
+      both hosts; limits: simple non-thread-safe guards and malformed scalar
+      string/integer conversion diagnostics remain pre-existing; new scratch
+      W_SLG_GUARD 0xF09EF, W_SLG_L1 0xF09F0; gated by
+      `ncc_staticlocal_init_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
