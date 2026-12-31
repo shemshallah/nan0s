@@ -10683,7 +10683,7 @@ Proof.
   set (c3 := a64_logic_eval a64_op_and (N.land a3 a64_mask32) (N.land n3 a64_mask32)).
   set (r3 := a64_logic_eval a64_op_orr (N.land r2 a64_mask32) (N.land c3 a64_mask32)).
   set (s1 := a64_set_pc
-    (a64_exec (a64_ldr_w_idx 13 21 10) s0) 4%N).
+    (a64_exec (a64_ldr_w_idx 13 21 10) s) 4%N).
   set (s2 := a64_set_pc
     (a64_exec (a64_ldr_w_idx 14 21 12) s1) 8%N).
   set (s3 := a64_set_pc
@@ -10870,9 +10870,9 @@ Proof.
   { unfold s22. rewrite a64_exec_h_bool21. exact Hmem21. }
   assert (Hmem23 : a64_mem s23 = a64_program_mem a64_h_bool_program rest).
   { unfold s23. rewrite a64_exec_h_bool22. exact Hmem22. }
-  assert (Hstep1 : a64_step s0 = s1).
+  assert (Hstep1 : a64_step s = s1).
   { pose proof (a64_step_program_nth_noncontrol a64_h_bool_program rest
-      0%nat s0 (a64_ldr_w_idx 13 21 10)
+      0%nat s (a64_ldr_w_idx 13 21 10)
       Hk0 eq_refl a64_decode_h_bool0
       Hpc0 Hmem Hhalt eq_refl) as Hraw.
     rewrite Hraw. unfold s1. rewrite Hpc.
