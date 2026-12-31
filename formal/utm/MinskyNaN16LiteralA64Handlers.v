@@ -18353,13 +18353,13 @@ Proof.
   assert (Hreg2B : a64_reg sB 2 = a64_h_ldn_hi_result cell).
   { rewrite Hreg2Braw, Hreg2A.
     unfold a64_h_ldn_hi_result, cell. reflexivity. }
-  assert (Hreg1B : a64_reg sB 1 = cell).
+  assert (Hreg1Bval : a64_reg sB 1 = cell).
   { rewrite Hreg1B. exact Hreg1A. }
   assert (Hreg9Bnat : a64_reg sB 9 = N.of_nat d).
   { rewrite Hreg9B. exact Hreg9A. }
   pose proof (a64_run_h_ldn_after_call1 bound tn L sB rest
     (a64_h_ldn_hi_result cell) cell
-    HstateB HpcB HmemBprog HhaltB Hreg2B Hreg1B) as Hmid.
+    HstateB HpcB HmemBprog HhaltB Hreg2B Hreg1Bval) as Hmid.
   destruct Hmid as (HpcC & HstateC & HhaltC & HmemC & HoutC &
     Hreg30C & Hreg16C & Hreg2C & Hreg1C & Hreg9Crel & Hreg13Crel).
   set (sC := a64_run 4%nat sB) in *.
@@ -18368,7 +18368,7 @@ Proof.
   pose proof (a64_run_h_ldn_cls sC rest HpcC HmemC HhaltC) as Hcls2.
   destruct Hcls2 as (HpcDret & Hreg2Draw & Hreg4D & Hreg5D & Hreg6D &
     Hreg7D & Hreg30D & HhaltD & HmemD & HoutD & Hreg1D & Hreg9D &
-    Hreg10D & Hreg11D & Hreg12D & Hreg13D & Hreg16D &
+    Hreg10D & Hreg11D & Hreg12D & Hreg13D & Hreg16Drel &
     Hreg19D & Hreg20D & Hreg21D & Hreg22D).
   set (sD := a64_run 10%nat sC) in *.
   assert (HpcD : a64_pc sD = 40%N).
@@ -18385,7 +18385,7 @@ Proof.
     unfold a64_h_ldn_lo_result. reflexivity. }
   assert (Hreg16D : a64_reg sD 16 =
     N.land (a64_h_ldn_hi_result cell) a64_mask32).
-  { rewrite Hreg16D. exact Hreg16C. }
+  { rewrite Hreg16Drel. exact Hreg16C. }
   assert (Hreg9Dnat : a64_reg sD 9 = N.of_nat d).
   { rewrite Hreg9D. exact Hreg9C. }
   assert (HoutDfinal : a64_out sD = a64_out s).
