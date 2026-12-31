@@ -12768,8 +12768,6 @@ Proof.
   { unfold s7. exact Hhalt6. }
   assert (Hhalt8 : a64_halted s8 = false).
   { unfold s8. rewrite a64_exec_h_dispq_str. exact Hhalt7. }
-  assert (Hhalt8 : a64_halted s8 = false).
-  { unfold s8. rewrite a64_exec_h_keyq_movz2. exact Hhalt7. }
   assert (Hhalt9 : a64_halted s9 = false).
   { unfold s9. rewrite a64_exec_h_dispq_str. exact Hhalt8. }
   assert (Hmem1 : a64_mem s1 = a64_program_mem a64_h_keyq_program rest).
@@ -13104,6 +13102,8 @@ Proof.
   { unfold s6. rewrite a64_exec_h_keyq_cmp127. exact Hhalt5. }
   assert (Hhalt7 : a64_halted s7 = false).
   { unfold s7. exact Hhalt6. }
+  assert (Hhalt8 : a64_halted s8 = false).
+  { unfold s8. rewrite a64_exec_h_dispq_str. exact Hhalt7. }
   assert (Hmem1 : a64_mem s1 = a64_program_mem a64_h_keyq_program rest).
   { unfold s1. rewrite a64_exec_h_putc_ldr14. exact Hmem. }
   assert (Hmem2 : a64_mem s2 = a64_program_mem a64_h_keyq_program rest).
