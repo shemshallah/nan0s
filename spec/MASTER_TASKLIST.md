@@ -5210,8 +5210,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const-base PTA mutation, unnamed second declarator, mixed const-drop
       pointer, post-declaration assignment mismatch and trailing comma
       (!C0048/!C000B/!C0017) rejected by both hosts; limits: static local
-      function-pointer/PTA storage remains on existing local-variable path,
-      file-scope p_decl_external comma lists are covered by
+      function-pointer/PTA storage is covered by `ncc_staticlocal_fp_gate`
+      below, file-scope p_decl_external comma lists are covered by
       `ncc_global_fpcomma_gate` below and nested direct function-pointer PTA
       comma lists remain uncovered; new scratch W_DECL_SCLASS at 0xF09EE;
       gated by `ncc_local_fpcomma_gate`.
@@ -5233,9 +5233,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const-base PTA mutation, trailing comma, PTA decay mismatch, mixed
       const-drop pointer, assignment mismatch and missing semicolon
       (!C0048/!C000B/!C0017/!C0018) rejected by both hosts; limits: nested
-      direct function-pointer PTA comma lists and static local
-      function-pointer/PTA storage remain uncovered; no new scratch words
-      (reuses W_DECL_SCLASS at 0xF09EE); gated by `ncc_global_fpcomma_gate`.
+      direct function-pointer PTA comma lists remain uncovered; static local
+      function-pointer/PTA storage is covered by `ncc_staticlocal_fp_gate`
+      below; no new scratch words (reuses W_DECL_SCLASS at 0xF09EE); gated by
+      `ncc_global_fpcomma_gate`.
 - [x] Conflicting function return types beyond return const: new
       ty_exact_same recursively compares exact return types including
       pointer/reference cv signs, array bounds, member-pointer class/member
@@ -5254,6 +5255,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       undeclared target types and free-function PTA conflicts on the
       pfpd_outer path remain unchecked; no new scratch words; gated by
       `ncc_rettype_conflict_gate`.
+- [x] Static local function-pointer/PTA storage and guarded initialization:
+      p_decl passes mode 5 to p_funcptr_decl for parenthesized declarators
+      with local static storage; p_funcptr_decl creates SK_LOCAL symbols with
+      SY_CLS=1 and allocates global storage through the global path,
+      preserving const-object/const-base marking; p_funcptr_init allocates a
+      zeroed one-shot guard for mode-5 initialized declarators, emits JNZ
+      over initializer/store, stores the guard flag and patches the branch;
+      array/reference/scalar address paths treat modes 0/4 as local and 1/5
+      as global; positive covers initialized/uninitialized/PTA/array/member-
+      pointer/comma-pair/const/const-object static locals and parameter-
+      dependent/dynamic initializers evaluated once with persistence across
+      calls with host clang++/g++ parity and native x86-64; 10 negatives
+      cover const function/member-pointer reassignment, const-base/const-
+      pointer PTA mutation/reassignment, mismatched function/PTA/member-
+      pointer initializers and comma second-initializer mismatch
+      (!C000B/!C0048) rejected by both hosts; limits: simple non-thread-safe
+      guards and ordinary scalar/class local-static initialization remains
+      existing path; no new scratch words; gated by `ncc_staticlocal_fp_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

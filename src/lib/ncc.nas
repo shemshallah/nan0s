@@ -48626,6 +48626,9 @@ JMP[EQ] @pfpd_local
 MOVI r2,4
 CMP r1,r2
 JMP[EQ] @pfpd_local
+MOVI r2,5
+CMP r1,r2
+JMP[EQ] @pfpd_local
 MOVI r1,#SK_GLOBAL
 CALL @sym_get_cur
 JMP @pfpd_sym
@@ -48934,6 +48937,14 @@ LD r2,r0,#W_STRUCTID
 ST r2,r1,#SY_NP
 JMP @pfpd_clsmeta_done
 pfpd_not_clsmeta:
+LD r2,r0,#W_FPGLOBAL
+MOVI r3,5
+CMP r2,r3
+JMP[NE] @pfpd_cls_plain
+MOVI r2,1
+ST r2,r1,#SY_CLS
+JMP @pfpd_clsmeta_done
+pfpd_cls_plain:
 ST r0,r1,#SY_CLS
 pfpd_clsmeta_done:
 LD r1,r0,#W_FPGLOBAL
@@ -49374,14 +49385,19 @@ ADD r14,r14,r13
 JMP @pfu_body
 
 ; p_funcptr_init: optional '= expr' initializer for the function pointer
-; declared by p_funcptr_decl (W_FPSYM/W_FPGLOBAL). Emits the store.
+; declared by p_funcptr_decl (W_FPSYM/W_FPGLOBAL). Emits the store; static
+; locals (mode 5) allocate a one-shot guard and store to global storage.
 p_funcptr_init:
 ST r15,r14,0
 ADD r14,r14,r13
-; preserve the declared declarator type across initializer expression parsing
-; (indirect function calls reuse W_FPTR_TYPE for the callee pointer type)
+; frame slots: -3 saved declarator type, -2 guard address (0 inactive),
+; -1 JNZ patch offset
 LD r1,r0,#W_FPTR_TYPE
 ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
 ADD r14,r14,r13
 MOVI r1,#P_ASSIGN
 CALL @p_at_p
@@ -49392,6 +49408,25 @@ LD r1,r0,#W_FPGLOBAL
 MOVI r2,2
 CMP r1,r2
 JMP[EQ] @pfpi_d
+; static local: first execution runs the initializer, later executions skip
+LD r1,r0,#W_FPGLOBAL
+MOVI r2,5
+CMP r1,r2
+JMP[NE] @pfpi_no_guard
+CALL @guard_alloc
+ADDI r3,r14,-2
+ST r1,r3,0
+CALL @px_addr_g
+LA r1,#I_LOAD
+MOVI r2,#SZ_32
+CALL @ir_emit
+LA r1,#I_JNZ
+CALL @ir_op
+LD r2,r0,#W_IRPC
+ADDI r2,r2,-2
+ADDI r3,r14,-1
+ST r2,r3,0
+pfpi_no_guard:
 ; array-of-pointer/function-pointer/member-pointer brace initialization
 LD r1,r0,#W_FPTR_TYPE
 CALL @ty_kind
@@ -49406,18 +49441,22 @@ LD r1,r0,#W_FPSYM
 CALL @sym_entry
 LD r2,r1,#SY_AUX
 LD r1,r0,#W_FPGLOBAL
-CMP r1,r0
-JMP[NE] @pfpi_arr_g
-MOVI r1,0
-JMP @pfpi_arr_addr
-pfpi_arr_g:
+MOVI r4,0
+CMP r1,r4
+JMP[EQ] @pfpi_arr_local
+MOVI r4,4
+CMP r1,r4
+JMP[EQ] @pfpi_arr_local
 MOVI r1,1
+JMP @pfpi_arr_addr
+pfpi_arr_local:
+MOVI r1,0
 pfpi_arr_addr:
 LD r3,r0,#W_FPTR_TYPE
 CALL @p_decl_store_addr
 LD r1,r0,#W_FPTR_TYPE
 CALL @p_init_braced
-JMP @pfpi_d
+JMP @pfpi_after_init
 pfpi_not_arr:
 LD r1,r0,#W_FPTR_TYPE
 CALL @ty_kind
@@ -49428,37 +49467,45 @@ LD r1,r0,#W_FPSYM
 CALL @sym_entry
 LD r2,r1,#SY_AUX
 LD r1,r0,#W_FPGLOBAL
-CMP r1,r0
-JMP[NE] @pfpi_ref_g
-MOVI r1,0
-JMP @pfpi_ref_addr
-pfpi_ref_g:
+MOVI r4,0
+CMP r1,r4
+JMP[EQ] @pfpi_ref_local
+MOVI r4,4
+CMP r1,r4
+JMP[EQ] @pfpi_ref_local
 MOVI r1,1
+JMP @pfpi_ref_addr
+pfpi_ref_local:
+MOVI r1,0
 pfpi_ref_addr:
 LD r3,r0,#W_FPTR_TYPE
 CALL @p_decl_store_addr
 LD r1,r0,#W_FPTR_TYPE
 ST r1,r0,#W_TY_ID
 CALL @p_ref_init_value
-JMP @pfpi_d
+JMP @pfpi_after_init
 pfpi_norm:
 LD r1,r0,#W_FPSYM
 CALL @sym_entry
 LD r1,r1,#SY_AUX
 LD r2,r0,#W_FPGLOBAL
-CMP r2,r0
-JMP[NE] @pfpi_g
-CALL @px_addr_l
-JMP @pfpi_val
-pfpi_g:
+MOVI r3,0
+CMP r2,r3
+JMP[EQ] @pfpi_l
+MOVI r3,4
+CMP r2,r3
+JMP[EQ] @pfpi_l
 CALL @px_addr_g
+JMP @pfpi_val
+pfpi_l:
+CALL @px_addr_l
 pfpi_val:
 LD r1,r0,#W_FPTR_TYPE
 CALL @expect_set
 CALL @p_assign
 CALL @expect_leave
 CALL @p_emit_rv
-ADDI r3,r14,-1
+ADDI r3,r14,-3
 LD r1,r3,0
 ST r1,r0,#W_FPTR_TYPE
 CALL @px_cast_stack
@@ -49466,8 +49513,25 @@ LD r1,r0,#W_FPTR_TYPE
 MOVI r2,0
 MOVI r3,1
 CALL @px_emit_store
+pfpi_after_init:
+; mark guarded static-local initialization complete and patch JNZ past it
+ADDI r3,r14,-2
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @pfpi_d
+CALL @px_addr_g
+MOVI r1,1
+CALL @art_push_imm
+LA r1,#I_STORE
+MOVI r2,#SZ_32
+CALL @ir_emit
+CALL @ir_here
+ADD r2,r1,r0
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ir_patch
 pfpi_d:
-ADDI r14,r14,-1
+ADDI r14,r14,-3
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -49613,11 +49677,19 @@ MOVI r2,0
 LD r3,r0,#W_SCLASS
 MOVI r4,3
 CMP r3,r4
-JMP[NE] @pd_fp_go
+JMP[NE] @pd_fp_chkstatic
 MOVI r2,2
+JMP @pd_fp_go
+pd_fp_chkstatic:
+MOVI r4,1
+CMP r3,r4
+JMP[NE] @pd_fp_go
+MOVI r2,5
 pd_fp_go:
 CALL @p_funcptr_decl
 CALL @p_funcptr_init
+LD r2,r0,#W_DECL_SCLASS
+ST r2,r0,#W_SCLASS
 ; continue the declaration list when another comma-separated declarator
 ; follows (mixing parenthesized function-pointer/PTA declarators with each
 ; other or with ordinary declarators through pd_one)
