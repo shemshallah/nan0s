@@ -4432,20 +4432,22 @@ order for the rest of the P1 C++17 track.
   are covered by `ncc_cpp_oolstaticpta_gate` below; no new scratch words.
 
 - **Out-of-line member definitions require matching class declarations**
-  (`tools/ncc_cpp_oolmethod_gate.sh`): new `ool_method_decl_check` runs after
+  (`tools/ncc_cpp_oolmethod_gate.sh`): `ool_method_decl_check` was added after
   out-of-line method, PTA-return member, constructor, destructor and
-  conversion-operator definitions.  It scans `SK_FUNC` symbols for another
-  entry with the same mangled name and matching parameter/const/ref-qualifier
-  signature via `sym_same_sig`, reporting `!C0048` when no prior in-class
-  declaration exists.  Positive covers overloaded/const/static methods,
-  constructors/destructors and value/const conversion operators with
+  conversion-operator definitions, initially scanning `SK_FUNC` symbols for
+  another entry with the same mangled name and matching parameter/const/ref-
+  qualifier signature via `sym_same_sig` and reporting `!C0048` when no prior
+  in-class declaration exists.  Positive covered overloaded/const/static
+  methods, constructors/destructors and value/const conversion operators with
   conversion/call output and host clang++/g++ C++17 parity and native x86-64;
-  10 negatives cover undeclared ordinary/conversion/constructor/destructor/
+  10 negatives covered undeclared ordinary/conversion/constructor/destructor/
   static/PTA-return definitions, wrong const/parameter/ref-qualifier
-  definitions and const conversion-operator declaration mismatch
-  (`!C0048`), rejected by both hosts.  Limits: duplicate definitions after an
-  existing declaration and in-class definition duplicates remain existing
-  behavior; no new scratch words.
+  definitions and const conversion-operator declaration mismatch (`!C0048`),
+  rejected by both hosts.  Limits at introduction: duplicate definitions after
+  an existing declaration and in-class definition duplicates remained
+  accepted; those are now covered by `ncc_cpp_oolredef_gate` below, while
+  duplicate in-class member declarations remain open; no new scratch words in
+  that slice.
 
 - **Out-of-line static multi-star PTA definitions**
   (`tools/ncc_cpp_oolstaticpta_gate.sh`): `p_at_out_static_ptr` recognizes
@@ -4510,6 +4512,29 @@ order for the rest of the P1 C++17 track.
   mismatched const pointer field (`!C0048`), rejected by both hosts.  Limits:
   multi-layer pointer-to-member-pointer star forms remain open; no new
   scratch words.
+
+- **Reject duplicate out-of-line member definitions and declaration-only
+  out-of-line members** (`tools/ncc_cpp_oolredef_gate.sh`): `p_func` clears
+  new scratch flag `W_LP_LINKED` (`0xF09F1`) at entry; `link_proto_entry`
+  sets it only when it binds the definition to an earlier unlinked `SK_FUNC`
+  prototype with matching mangled name, cv/ref qualifier, arity and parameter
+  type chain.  `ool_method_decl_check` now just requires `W_LP_LINKED` after
+  out-of-line method, PTA-return member, constructor, destructor and
+  conversion-operator definitions, replacing the previous symbol-table
+  rescan.  Since a completed definition (inline or prior out-of-line) has
+  `SY_ENTRY` set and cannot be linked again, duplicate out-of-line definitions
+  and out-of-line declarations without a definition are rejected with
+  `!C0048`, while overloaded/const/static/constructor/destructor/conversion
+  definitions still bind to their in-class declarations.  Positive covers
+  overloaded methods, const method, static method, constructors, destructor,
+  conversion operator and an in-class inline method with host clang++/g++
+  C++17 parity and native x86-64; 10 negatives cover duplicate out-of-line
+  method definition, duplicate after an in-class inline definition, duplicate
+  constructor/destructor/conversion/static method, out-of-line declaration
+  followed by definition, lone out-of-line declaration, wrong parameter
+  signature and const-method mismatch (`!C0048`), rejected by both hosts.
+  Limit: duplicate in-class member declarations remain open; new scratch
+  `W_LP_LINKED` at `0xF09F1`.
 
 ## What else works
 

@@ -816,6 +816,7 @@
 .equ W_DECL_SCLASS 0xF09EE ; local declaration storage class for comma declarators
 .equ W_SLG_GUARD 0xF09EF ; local static scalar/aggregate init guard
 .equ W_SLG_L1 0xF09F0 ; local static init JNZ patch offset
+.equ W_LP_LINKED 0xF09F1 ; link_proto_entry matched an earlier declaration
 .equ W_DECL_HASH  0xF0665
 .equ W_LCONST     0xF0666
 .equ W_TCONST     0xF0668
@@ -30755,6 +30756,7 @@ LD r1,r0,#W_FUNCSYM
 ST r1,r0,#W_LP_NEWSYM
 CALL @sym_entry
 ST r1,r0,#W_LP_NEWENT
+ST r0,r0,#W_LP_LINKED
 LD r2,r1,#SY_ARG
 ST r2,r0,#W_LP_NEWPAR
 LD r2,r1,#SY_NP
@@ -30815,6 +30817,13 @@ LA r7,0x01000000
 BOOL.8 r6,r6,r7
 CMP r4,r6
 JMP[NE] @lp_next
+; ref-qualification must match the prototype
+LD r3,r0,#W_LP_ENT
+LD r4,r3,#SY_RQ
+LD r3,r0,#W_LP_NEWENT
+LD r6,r3,#SY_RQ
+CMP r4,r6
+JMP[NE] @lp_next
 LD r3,r0,#W_LP_ENT
 LD r4,r3,#SY_NP
 LD r5,r0,#W_LP_NP
@@ -30850,6 +30859,8 @@ ADD r1,r1,r13
 ST r1,r0,#W_LP_I
 JMP @lp_pl
 lp_link:
+MOVI r4,1
+ST r4,r0,#W_LP_LINKED
 LD r3,r0,#W_LP_ENT
 LD r4,r0,#W_LP_FENTRY
 ST r4,r3,#SY_ENTRY
@@ -55187,94 +55198,19 @@ RET
 
 
 ; ool_method_decl_check: after an out-of-line method/ctor/dtor/conversion-
-; operator definition, verify that another SK_FUNC symbol in the table has
-; the same mangled name and matching parameter/const/ref-qualifier signature
-; (i.e. a prior in-class declaration); otherwise report !C0048.  Locals:
-; -4 definition idx, -3 loop idx, -2 definition entry ptr, -1 candidate ptr.
+; operator definition, require p_func's prototype linker to have matched an
+; earlier unlinked in-class declaration (W_LP_LINKED set by link_proto_entry).
+; This rejects both undeclared out-of-line members and duplicate out-of-line
+; definitions / out-of-line declarations without a definition (!C0048).
 ool_method_decl_check:
 ST r15,r14,0
 ADD r14,r14,r13
-ST r0,r14,0
-ADD r14,r14,r13
-ST r0,r14,0
-ADD r14,r14,r13
-ST r0,r14,0
-ADD r14,r14,r13
-ST r0,r14,0
-ADD r14,r14,r13
-LD r1,r0,#W_LASTFUNC
-ADDI r3,r14,-4
-ST r1,r3,0
-CALL @sym_entry
-ADDI r3,r14,-2
-ST r1,r3,0
-oolmc_l:
-ADDI r3,r14,-3
-LD r2,r3,0
-LD r4,r0,#W_SYMUSED
-CMP r2,r4
-JMP[GE] @oolmc_fail
-ADDI r3,r14,-4
-LD r1,r3,0
-CMP r2,r1
-JMP[EQ] @oolmc_next
-SHL r3,r2,4
-LA r4,#NCC_SYMB
-ADD r3,r3,r4
-ADDI r4,r14,-1
-ST r3,r4,0
-LD r4,r3,#SY_KIND
-MOVI r5,#SK_FUNC
-CMP r4,r5
-JMP[NE] @oolmc_next
-ADDI r4,r14,-2
-LD r6,r4,0
-LD r5,r6,#SY_HASH
-LD r7,r3,#SY_HASH
-CMP r5,r7
-JMP[NE] @oolmc_next
-LD r5,r6,#SY_LEN
-LD r7,r3,#SY_LEN
-CMP r5,r7
-JMP[NE] @oolmc_next
-LD r8,r3,#SY_NAME
-LD r9,r6,#SY_NAME
-LA r7,#NCC_NAME
-ADD r8,r8,r7
-SHL r8,r8,2
-ADD r9,r9,r7
-SHL r9,r9,2
-LD r7,r6,#SY_LEN
-oolmc_name_l:
-CMP r7,r0
-JMP[EQ] @oolmc_name_ok
-LDB r5,r8,0
-LDB r4,r9,0
-CMP r5,r4
-JMP[NE] @oolmc_next
-ADD r8,r8,r13
-ADD r9,r9,r13
-SUB r7,r7,r13
-JMP @oolmc_name_l
-oolmc_name_ok:
-ADDI r4,r14,-2
-LD r1,r4,0
-ADDI r4,r14,-1
-LD r2,r4,0
-CALL @sym_same_sig
+LD r1,r0,#W_LP_LINKED
 CMP r1,r0
 JMP[NE] @oolmc_done
-oolmc_next:
-ADDI r3,r14,-3
-LD r2,r3,0
-ADD r2,r2,r13
-ST r2,r3,0
-JMP @oolmc_l
-oolmc_fail:
 MOVI r1,72
 CALL @p_err
 oolmc_done:
-ADDI r14,r14,-4
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -60229,6 +60165,7 @@ RET
 p_func:
 ST r15,r14,0
 ADD r14,r14,r13
+ST r0,r0,#W_LP_LINKED
 ; capture top-level const on the return type before parameter parsing/body
 LD r2,r0,#W_TCONST
 LD r3,r0,#W_DEFKIND

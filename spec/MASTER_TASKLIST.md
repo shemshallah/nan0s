@@ -5374,18 +5374,20 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       definitions are covered by `ncc_cpp_oolstaticpta_gate` below; no new
       scratch words; gated by `ncc_cpp_ptafieldmulti_gate`.
 - [x] Out-of-line member definitions require matching class declarations:
-      ool_method_decl_check runs after out-of-line method, PTA-return member,
-      constructor, destructor and conversion-operator definitions; scans
-      SK_FUNC symbols for another same-mangled-name entry with matching
-      parameter/const/ref-qualifier signature via sym_same_sig, reporting
-      !C0048 when no prior in-class declaration exists; positive covers
-      overloaded/const/static methods, ctors/dtors and value/const conversion
-      operators with host clang++/g++ parity and native x86-64; 10 negatives
-      cover undeclared ordinary/conversion/ctor/dtor/static/PTA-return
-      definitions, wrong const/parameter/ref-qualifier definitions and const
-      conversion declaration mismatch (!C0048) rejected by both hosts; limits:
-      duplicate definitions after existing declaration and in-class definition
-      duplicates remain existing behavior; no new scratch words; gated by
+      ool_method_decl_check was added after out-of-line method, PTA-return
+      member, constructor, destructor and conversion-operator definitions,
+      initially scanning SK_FUNC symbols for another same-mangled-name entry
+      with matching parameter/const/ref-qualifier signature via sym_same_sig
+      and reporting !C0048 when no prior in-class declaration exists; positive
+      covers overloaded/const/static methods, ctors/dtors and value/const
+      conversion operators with host clang++/g++ parity and native x86-64; 10
+      negatives cover undeclared ordinary/conversion/ctor/dtor/static/PTA-
+      return definitions, wrong const/parameter/ref-qualifier definitions and
+      const conversion declaration mismatch (!C0048) rejected by both hosts;
+      limits at introduction: duplicate definitions after existing declaration
+      and in-class definition duplicates remained accepted, now covered by
+      `ncc_cpp_oolredef_gate` below while duplicate in-class member
+      declarations remain open; no new scratch words in that slice; gated by
       `ncc_cpp_oolmethod_gate`.
 - [x] Out-of-line static multi-star PTA definitions: p_at_out_static_ptr
       recognizes nested direct grouping (* (* [quals] [* [quals]]*
@@ -5441,6 +5443,26 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       pointer field mismatch (!C0048) rejected by both hosts; limits:
       multi-layer pointer-to-member-pointer star forms remain open; no new
       scratch words; gated by `ncc_cpp_oolstaticmfp_gate`.
+- [x] Reject duplicate out-of-line member definitions and declaration-only
+      out-of-line members: p_func clears new scratch flag W_LP_LINKED
+      (0xF09F1) at entry; link_proto_entry sets it only when it binds the
+      definition to an earlier unlinked SK_FUNC prototype with matching
+      mangled name, cv/ref qualifier, arity and parameter type chain;
+      ool_method_decl_check now just requires W_LP_LINKED after out-of-line
+      method/PTA-return member/ctor/dtor/conversion definitions, replacing the
+      previous symbol-table rescan; completed inline/out-of-line definitions
+      already have SY_ENTRY set and cannot link again, so duplicate
+      definitions and out-of-line declarations without a definition report
+      !C0048 while overloaded/const/static/ctor/dtor/conversion definitions
+      still bind to their in-class declarations; positive covers overloaded
+      methods, const/static methods, ctors/dtors, conversion operator and
+      in-class inline method with host clang++/g++ parity and native x86-64;
+      10 negatives cover duplicate out-of-line method, duplicate after inline
+      definition, duplicate ctor/dtor/conversion/static method, out-of-line
+      declaration then definition, lone out-of-line declaration, wrong
+      parameter and const-method mismatch (!C0048) rejected by both hosts;
+      limit: duplicate in-class member declarations remain open; new scratch
+      W_LP_LINKED at 0xF09F1; gated by `ncc_cpp_oolredef_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
