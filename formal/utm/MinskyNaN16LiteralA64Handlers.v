@@ -8954,7 +8954,7 @@ Proof.
   { unfold idx. exact Hbound. }
 
   set (s1 := a64_set_pc
-    (a64_exec (a64_ldr_w_idx 13 21 10) s0) 4%N).
+    (a64_exec (a64_ldr_w_idx 13 21 10) s) 4%N).
   set (s2 := a64_set_pc
     (a64_exec (a64_add_reg false false 2 13 11) s1) 8%N).
   set (s3 := a64_set_pc
@@ -9110,9 +9110,9 @@ Proof.
   assert (Hmem_s19 :
     a64_mem s19 = a64_mem (a64_exec (a64_str_x_idx 7 19 3) s18)).
   { unfold s19. reflexivity. }
-  assert (Hstep1 : a64_step s0 = s1).
+  assert (Hstep1 : a64_step s = s1).
   { pose proof (a64_step_program_nth_noncontrol a64_h_stb_program rest
-      0%nat s0 (a64_ldr_w_idx 13 21 10)
+      0%nat s (a64_ldr_w_idx 13 21 10)
       Hk0 eq_refl a64_decode_h_shift_ldr
       Hpc0 Hmem0 Hhalt0 eq_refl) as Hraw.
     rewrite Hraw. unfold s1. rewrite Hpc.
