@@ -3752,7 +3752,13 @@ and guest-layout registers.  The phase lemmas
 surrounding load-normal instructions around the two `cls` calls: they
 compute the masked guest cell address, load the guest cell, extract the
 high and byte-swapped low header halves, save the high-width register,
-and preserve `A64GuestStateOk` and code memory.  `a64_run_h_ldb_program` proves the
+and preserve `A64GuestStateOk` and code memory.
+`a64_run_h_ldn_post_success` executes the valid-class branch after the
+second `cls` return: both `<= 3` comparisons fall through, the high
+class is shifted into bits 2–3, OR-ed with the low class, stored into
+the destination guest register, and the branch back to the dispatcher
+is taken while preserving code fetch across the guest-table store.
+`a64_run_h_ldb_program` proves the
 native byte-load handler (`ldr w13; add w2; lsr w3,#2; and w3,w23;
 ldr x1; ubfx x1,#16,#32; ubfx w4,w2,#0,#2; lsl w4,#3;
 lsr w1,w1,w4; ubfx w1,#0,#8; str w1,[x21,x9,lsl#2]; b loop`): it

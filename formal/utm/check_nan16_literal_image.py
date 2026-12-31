@@ -4843,6 +4843,7 @@ def main() -> int:
                 "Lemma a64_run_h_ldn_cls",
                 "Lemma a64_run_h_ldn_to_call1",
                 "Lemma a64_run_h_ldn_after_call1",
+                "Lemma a64_run_h_ldn_post_success",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
