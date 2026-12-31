@@ -4828,6 +4828,10 @@ def main() -> int:
                 "Definition a64_h_dispset_program",
                 "Lemma a64_run_h_dispset_high",
                 "Lemma a64_run_h_dispset_not_sentinel",
+                "Definition a64_h_bcopy_program",
+                "Definition a64_h_bfill_program",
+                "Lemma a64_run_h_bcopy_zero",
+                "Lemma a64_run_h_bfill_zero",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
