@@ -16876,7 +16876,7 @@ Proof.
           (a64_logic_shift_val false a64_op_orr true 0%N 0%N
             a64_shift_lsl 0%N))
         (N.add (a64_pc s8b) 4%N) =
-        a64_set_pc (a64_set_reg s8b 2 0xFFFFFFFF%N) 44%N).
+        a64_set_pc (a64_set_reg s8b 2 0xFFFFFFFF%N) 128%N).
       rewrite a64_logic_shift_mvn_wzr_val, Hpc8b.
       cbn [N.add Nat.mul N.of_nat].
       reflexivity. }
