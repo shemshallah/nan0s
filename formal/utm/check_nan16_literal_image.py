@@ -4834,6 +4834,9 @@ def main() -> int:
                 "Lemma a64_run_h_bfill_zero",
                 "Definition a64_h_stw_program",
                 "Lemma a64_run_h_stw_mkhead",
+                "Definition a64_h_stw_word",
+                "Lemma a64_run_h_stw_to_call1",
+                "Lemma a64_run_h_stw_after_call1",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )

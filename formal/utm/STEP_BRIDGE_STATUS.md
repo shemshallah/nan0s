@@ -3728,7 +3728,12 @@ induction.  The native word-store handler program
 (`a64_h_stw_program`) embeds the `mkhead` routine after its main code,
 and `a64_run_h_stw_mkhead` re-proves the seven-step `mkhead` call at
 that non-zero code offset, returning to the saved link register while
-preserving the handler scratch state and code memory.  `a64_run_h_ldb_program` proves the
+preserving the handler scratch state and code memory.  The prefix and
+between-call lemmas `a64_run_h_stw_to_call1` and
+`a64_run_h_stw_after_call1` execute the surrounding handler instructions
+with the callee effects abstracted, computing the masked guest address,
+the class nibble halves, the payload word, and the shifted high header
+while preserving `A64GuestStateOk` and code memory.  `a64_run_h_ldb_program` proves the
 native byte-load handler (`ldr w13; add w2; lsr w3,#2; and w3,w23;
 ldr x1; ubfx x1,#16,#32; ubfx w4,w2,#0,#2; lsl w4,#3;
 lsr w1,w1,w4; ubfx w1,#0,#8; str w1,[x21,x9,lsl#2]; b loop`): it
