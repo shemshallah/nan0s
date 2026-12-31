@@ -1831,6 +1831,7 @@
 .equ SY_USED_CENUM  0x00200000 ; class-scoped alias names an enum tag
 .equ SY_USED_ESCP   0x00100000 ; enum tag/enumerator is scoped (enum class/struct)
 .equ SY_USED_RETCONST 0x00080000 ; function/method return type has top-level const
+.equ SY_USED_CDEF 0x00040000 ; class-scoped tag has a definition body
 .equ W_CTX_CLS      0xF0920  ; current class context for class-scoped types
 .equ W_CTX_OLD      0xF0921  ; saved W_CURTHIS across friend check
 .equ W_CTX_TMP      0xF0922  ; class scope probe scratch result
@@ -12238,6 +12239,11 @@ ADDI r3,r14,-3
 LD r1,r3,0
 CMP r1,r0
 JMP[EQ] @upa_make_type
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_alias_decl_check
+ADDI r3,r14,-3
+LD r1,r3,0
 MOVI r1,#SK_MEMBER
 JMP @upa_make_sym
 upa_make_type:
@@ -13662,7 +13668,47 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[NE] @pes_tag_class_have
+JMP[EQ] @pes_tag_class_create
+; existing direct type name must be an enum tag (not typedef/using or nested
+; class tag)
+ADD r2,r1,r13
+ST r2,r0,#W_ENUM_TAG
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @pes_tag_class_is_enum
+MOVI r1,72
+CALL @p_err
+pes_tag_class_is_enum:
+; an already-defined enum tag cannot be defined again; a reference/forward
+; declaration without a following '{'/':' remains legal
+LD r2,r1,#SY_USED
+LA r3,0x00040000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pes_tag_class_have_reload
+CALL @p_peek
+LD r2,r0,#W_TKB
+MOVI r3,#K_PUNCT
+CMP r2,r3
+JMP[NE] @pes_tag_class_have_reload
+LD r2,r0,#W_TKB+1
+MOVI r3,#P_LBRACE
+CMP r2,r3
+JMP[EQ] @pes_tag_class_dup
+MOVI r3,#P_COLON
+CMP r2,r3
+JMP[NE] @pes_tag_class_have_reload
+pes_tag_class_dup:
+MOVI r1,72
+CALL @p_err
+pes_tag_class_have_reload:
+LD r1,r0,#W_ENUM_TAG
+SUB r1,r1,r13
+JMP @pes_tag_class_have
+pes_tag_class_create:
 MOVI r1,#SK_MEMBER
 CALL @sym_new_cur
 pes_tag_class_have:
@@ -13974,6 +14020,17 @@ pes_rbrace:
 MOVI r1,#P_RBRACE
 MOVI r2,64
 CALL @p_expect_p
+; mark a class-scoped enum tag as defined now that its body is complete
+LD r2,r0,#W_ENUM_TAG
+CMP r2,r0
+JMP[EQ] @pes_done
+SUB r2,r2,r13
+ADD r1,r2,r0
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00040000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
 pes_done:
 LD r1,r0,#W_ENUM_SAVEACC
 ST r1,r0,#W_ACCESS
@@ -14031,12 +14088,38 @@ LD r2,r1,#SY_USED
 LA r3,0x00800000
 BOOL.8 r2,r2,r3
 CMP r2,r0
-JMP[NE] @pnts_ok
+JMP[NE] @pnts_chk_def
 MOVI r1,23
 CALL @p_err
+pnts_chk_def:
+; an already-defined nested class tag cannot be defined again; a second
+; forward declaration/reference (next token not '{'/':') remains legal
+LD r2,r1,#SY_USED
+LA r3,0x00040000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pnts_ok
+CALL @p_peek
+LD r2,r0,#W_TKB
+MOVI r3,#K_PUNCT
+CMP r2,r3
+JMP[NE] @pnts_ok
+LD r2,r0,#W_TKB+1
+MOVI r3,#P_LBRACE
+CMP r2,r3
+JMP[EQ] @pnts_dup_def
+MOVI r3,#P_COLON
+CMP r2,r3
+JMP[NE] @pnts_ok
+pnts_dup_def:
+MOVI r1,72
+CALL @p_err
 pnts_ok:
+LD r1,r0,#W_STAG
+CALL @sym_entry
 LD r2,r1,#SY_TYPE
 ST r2,r0,#W_STRUCTID
+JMP @pnts_d
 pnts_d:
 SUB r14,r14,r13
 LD r15,r14,0
@@ -14919,6 +15002,8 @@ JMP[EQ] @pss_td_name
 MOVI r1,23
 CALL @p_err
 pss_td_name:
+LD r1,r0,#W_STRUCTID
+CALL @class_alias_decl_check
 MOVI r1,#SK_MEMBER
 CALL @sym_new_cur
 ST r1,r14,0
@@ -15950,6 +16035,10 @@ LD r2,r0,#W_STRUCTID
 ST r2,r1,#SY_TYPE
 LD r2,r0,#W_SSIZE
 ST r2,r1,#SY_SIZE
+LD r2,r1,#SY_USED
+LA r3,0x00040000
+BOOL.14 r2,r2,r3
+ST r2,r1,#SY_USED
 pssf_no_tagupd:
 ; down-arena table: entries were written from high to low, so reverse them
 LD r3,r0,#W_SDOWN
@@ -29975,11 +30064,9 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
-; class_data_name_check: r1=class type, current token = member name.
-; Scan the class's current data-member table and report !C0048 when an
-; existing named entry (field/static/PTA/function-pointer member) has the
-; same spelling.  Anonymous entries have symbol index 0 and are skipped.
-class_data_name_check:
+; class_table_name_match: r1=class type, current token = member name ->
+; r1=1 when a named entry in the class's current TY_MEM table matches.
+class_table_name_match:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r14,0
@@ -29990,57 +30077,128 @@ ST r0,r14,0
 ADD r14,r14,r13
 ST r0,r14,0
 ADD r14,r14,r13
-ST r0,r14,0
-ADD r14,r14,r13
-; locals: -5 class type, -4 member table ptr, -3 count, -2 scan idx,
-; -1 candidate symbol entry
-LD r1,r0,#W_TKA
-MOVI r2,#K_IDENT
-CMP r1,r2
-JMP[NE] @cdnc_done
-ADDI r3,r14,-5
+; locals: -4 class type, -3 member table ptr, -2 count, -1 scan idx
+ADDI r3,r14,-4
 LD r1,r3,0
 CALL @ty_addr
 LD r2,r1,#TY_MEM
-ADDI r3,r14,-4
+ADDI r3,r14,-3
 ST r2,r3,0
 LD r2,r1,#TY_NMEM
-ADDI r3,r14,-3
+ADDI r3,r14,-2
 ST r2,r3,0
-ADDI r3,r14,-2
+ADDI r3,r14,-1
 ST r0,r3,0
-cdnc_l:
-ADDI r3,r14,-2
+ctnm_l:
+ADDI r3,r14,-1
 LD r1,r3,0
-ADDI r3,r14,-3
+ADDI r3,r14,-2
 LD r2,r3,0
 CMP r1,r2
-JMP[GE] @cdnc_done
+JMP[GE] @ctnm_no
 SHL r1,r1,2
-ADDI r3,r14,-4
+ADDI r3,r14,-3
 LD r2,r3,0
 ADD r1,r2,r1
 LD r1,r1,0
 CMP r1,r0
-JMP[EQ] @cdnc_next
+JMP[EQ] @ctnm_next
 CALL @sym_entry
-ADDI r3,r14,-1
-ST r1,r3,0
 LA r2,#W_TKA+#TK_TEXT
 LD r3,r0,#W_TKA+#TK_LEN
 CALL @sym_name_eq
 CMP r1,r0
-JMP[EQ] @cdnc_next
-MOVI r1,72
-CALL @p_err
-cdnc_next:
-ADDI r3,r14,-2
+JMP[EQ] @ctnm_next
+MOVI r1,1
+JMP @ctnm_d
+ctnm_next:
+ADDI r3,r14,-1
 LD r1,r3,0
 ADD r1,r1,r13
 ST r1,r3,0
-JMP @cdnc_l
+JMP @ctnm_l
+ctnm_no:
+MOVI r1,0
+ctnm_d:
+ADDI r14,r14,-4
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_data_name_check: r1=class type, current token = member name.
+; Report !C0048 when the class already has a named data member with this
+; spelling, or an ordinary class-scoped type alias (typedef/using) with this
+; spelling.  Nested class and enum tags live in another name space and are
+; allowed to share a spelling with data members/methods.
+class_data_name_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_table_name_match
+CMP r1,r0
+JMP[EQ] @cdnc_chk_alias
+MOVI r1,72
+CALL @p_err
+cdnc_chk_alias:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ctype_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cdnc_done
+CALL @sym_entry
+; nested class tag (CLSTAG) and enum tag (CENUM) do not occupy ordinary names
+LD r2,r1,#SY_USED
+LA r3,0x00800000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @cdnc_done
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @cdnc_done
+MOVI r1,72
+CALL @p_err
 cdnc_done:
-ADDI r14,r14,-5
+ADDI r14,r14,-1
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_alias_decl_check: r1=class type, current token = new typedef/using
+; alias name.  Reject any existing class-scoped type name (alias, nested class
+; tag, enum tag) or data member with this spelling with !C0048.
+class_alias_decl_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ctype_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cadc_chk_data
+MOVI r1,72
+CALL @p_err
+cadc_chk_data:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_table_name_match
+CMP r1,r0
+JMP[EQ] @cadc_done
+MOVI r1,72
+CALL @p_err
+cadc_done:
+ADDI r14,r14,-1
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -49260,6 +49418,8 @@ MOVI r1,#SK_TYPE
 CALL @sym_get_cur
 JMP @pfpd_sym
 pfpd_clstypedef:
+LD r1,r0,#W_STRUCTID
+CALL @class_alias_decl_check
 MOVI r1,#SK_MEMBER
 CALL @sym_new_cur
 pfpd_sym:

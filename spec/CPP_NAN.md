@@ -4448,9 +4448,9 @@ order for the rest of the P1 C++17 track.
   accepted; those are now covered by `ncc_cpp_oolredef_gate` below, while
   duplicate in-class member function declarations are covered by
   `ncc_cpp_memberdup_gate` below and duplicate data members/field-method
-  conflicts by `ncc_cpp_datadup_gate` below (nested types/typedefs/enumerators
-  and field/typedef conflicts remain open); no new scratch words in that
-  slice.
+  conflicts by `ncc_cpp_datadup_gate` below and class-scoped type names/aliases
+  and alias/field/method conflicts by `ncc_cpp_typdup_gate` below (enumerator
+  conflicts remain open); no new scratch words in that slice.
 
 - **Out-of-line static multi-star PTA definitions**
   (`tools/ncc_cpp_oolstaticpta_gate.sh`): `p_at_out_static_ptr` recognizes
@@ -4538,9 +4538,10 @@ order for the rest of the P1 C++17 track.
   signature and const-method mismatch (`!C0048`), rejected by both hosts.
   Limit: duplicate in-class member function declarations are covered by
   `ncc_cpp_memberdup_gate` below and duplicate data members/field-method
-  conflicts by `ncc_cpp_datadup_gate` below, while duplicate nested
-  types/typedefs/enumerators and field/typedef conflicts remain open; new
-  scratch `W_LP_LINKED` at `0xF09F1`.
+  conflicts by `ncc_cpp_datadup_gate` below and duplicate class-scoped type
+  names/aliases and alias/field/method conflicts by `ncc_cpp_typdup_gate`
+  below, while enumerator conflicts remain open; new scratch `W_LP_LINKED` at
+  `0xF09F1`.
 
 - **Reject duplicate in-class member function declarations**
   (`tools/ncc_cpp_memberdup_gate.sh`): new `class_method_dup_check` scans
@@ -4560,9 +4561,10 @@ order for the rest of the P1 C++17 track.
   declarations/definitions, destructor duplicates, duplicate conversion
   operators and duplicate ref-qualified methods (`!C0048`), rejected by both
   hosts.  Limits: duplicate data members/field-method conflicts are covered
-  by `ncc_cpp_datadup_gate` below, while duplicate nested types/typedefs/using
-  aliases, enumerator conflicts and field/typedef name conflicts remain open;
-  no new scratch words.
+  by `ncc_cpp_datadup_gate` below, and duplicate nested types/typedefs/using
+  aliases plus field/typedef and method/typedef conflicts are covered by
+  `ncc_cpp_typdup_gate` below; enumerator conflicts remain open; no new
+  scratch words.
 
 - **Reject duplicate in-class data members and data/method name conflicts**
   (`tools/ncc_cpp_datadup_gate.sh`): new `class_data_name_check` scans the
@@ -4583,8 +4585,33 @@ order for the rest of the P1 C++17 track.
   comma declarators, field-then-method, method-then-field,
   static-then-method and method-then-static conflicts (`!C0048`), rejected by
   both hosts.  Limits: duplicate nested types/typedefs/using aliases,
-  enumerator conflicts and field/typedef name conflicts remain open; no new
+  nested/enum tag redefinitions and alias/field/method conflicts are covered
+  by `ncc_cpp_typdup_gate` below; enumerator conflicts remain open; no new
   scratch words.
+
+- **Reject duplicate class-scoped type names/aliases and alias conflicts**
+  (`tools/ncc_cpp_typdup_gate.sh`): added symbol metadata bit
+  `SY_USED_CDEF` (`0x00040000`) marking nested class and enum tags whose body
+  is complete; `pss_final` sets it for nested class tags and the enum body
+  close sets it for class-scoped enum tags, so a second definition body
+  reports `!C0048` while forward declarations and tag references remain legal.
+  New `class_alias_decl_check` rejects existing class-scoped type names via
+  `ctype_find_direct` and data-member table matches via
+  `class_table_name_match` when parsing class-scoped typedef, using and
+  function-pointer-typedef names.  `class_data_name_check` now also rejects
+  ordinary typedef/using aliases sharing a spelling with data members or
+  methods while still allowing nested class/enum tags to share spellings with
+  data/method names.  `pss_nested_tag_sym` and class-scoped enum tag creation
+  reject existing non-tag type conflicts and duplicate definition bodies.
+  Positive covers typedef/using aliases, repeated nested class forward
+  declarations, nested class definition, enum definition plus pointer
+  reference and field/method use with host clang++/g++ C++17 parity and native
+  x86-64; 10 negatives cover duplicate nested class, typedef, using, mixed
+  typedef/using, duplicate enum, nested-class/typedef conflict, using/enum
+  conflict, field/typedef, typedef/method and using/field conflicts
+  (`!C0048`), rejected by both hosts.  Limits: enumerator conflicts and
+  duplicate using-declarations remain open; no new `W_*` scratch words (new
+  symbol metadata bit `SY_USED_CDEF` in `SY_USED`).
 
 ## What else works
 
