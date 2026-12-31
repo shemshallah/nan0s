@@ -9034,7 +9034,7 @@ Proof.
   assert (Hpc18 : a64_pc s18 = N.of_nat (4 * 18)%nat) by reflexivity.
   assert (Hpc19 : a64_pc s19 = N.of_nat (4 * 19)%nat) by reflexivity.
   assert (Hhalt1 : a64_halted s1 = false).
-  { unfold s1. rewrite a64_exec_h_shift_ldr. exact Hhalt0. }
+  { unfold s1. rewrite a64_exec_h_shift_ldr. exact Hhalt. }
   assert (Hhalt2 : a64_halted s2 = false).
   { unfold s2. rewrite a64_exec_h_ldb_add. exact Hhalt1. }
   assert (Hhalt3 : a64_halted s3 = false).
@@ -9072,7 +9072,7 @@ Proof.
   assert (Hhalt19 : a64_halted s19 = false).
   { unfold s19. rewrite a64_exec_h_stb_str7. exact Hhalt18. }
   assert (Hmem1 : a64_mem s1 = a64_program_mem a64_h_stb_program rest).
-  { unfold s1. rewrite a64_exec_h_shift_ldr. exact Hmem0. }
+  { unfold s1. rewrite a64_exec_h_shift_ldr. exact Hmem. }
   assert (Hmem2 : a64_mem s2 = a64_program_mem a64_h_stb_program rest).
   { unfold s2. rewrite a64_exec_h_ldb_add. exact Hmem1. }
   assert (Hmem3 : a64_mem s3 = a64_program_mem a64_h_stb_program rest).
@@ -9114,7 +9114,7 @@ Proof.
   { pose proof (a64_step_program_nth_noncontrol a64_h_stb_program rest
       0%nat s (a64_ldr_w_idx 13 21 10)
       Hk0 eq_refl a64_decode_h_shift_ldr
-      Hpc0 Hmem0 Hhalt0 eq_refl) as Hraw.
+      Hpc0 Hmem Hhalt eq_refl) as Hraw.
     rewrite Hraw. unfold s1. rewrite Hpc.
     cbn [Nat.mul N.of_nat N.add].
     reflexivity. }
