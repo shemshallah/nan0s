@@ -16503,9 +16503,9 @@ Definition a64_h_ldn_code : list A64Instr :=
    a64_ubfx false 2 1 0%N 16%N;
    a64_rev16 false 2 2;
    a64_bl 12%N;
-   a64_adds_reg false true 31 16 3%N;
+   a64_subs_w_imm 31 16 3%N;
    a64_b_cond 8%N 7%N;
-   a64_adds_reg false true 31 2 3%N;
+   a64_subs_w_imm 31 2 3%N;
    a64_b_cond 8%N 5%N;
    a64_shift_imm false a64_shift_lsl 16 16 2%N;
    a64_logic_reg false a64_op_orr 2 2 16;
