@@ -3686,7 +3686,11 @@ handler: the nonzero branch computes `udiv w2,w13,w14` before branching
 to `fin_z`, while the zero-divisor branch stores zero into the
 destination guest register, sets the guest flags cell to `3`, and
 returns to the dispatcher loop, with code fetch preserved across the
-guest-table store.
+guest-table store.  `a64_run_h_modu_nz` and `a64_run_h_modu_z` cover
+the unsigned-remainder handler analogously: the nonzero path computes
+`udiv w3,w13,w14` and `msub w2,w3,w14,w13`, while the zero-divisor path
+stores the dividend into the destination guest register, sets the
+guest flag word to `3`, and branches back to the dispatcher.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

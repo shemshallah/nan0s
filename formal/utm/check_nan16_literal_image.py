@@ -4798,6 +4798,9 @@ def main() -> int:
                 "Definition a64_h_divu_program",
                 "Lemma a64_run_h_divu_nz",
                 "Lemma a64_run_h_divu_z",
+                "Definition a64_h_modu_program",
+                "Lemma a64_run_h_modu_nz",
+                "Lemma a64_run_h_modu_z",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
