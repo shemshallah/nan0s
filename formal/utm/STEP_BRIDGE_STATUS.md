@@ -3817,6 +3817,14 @@ code-fetch preservation across the UART byte store.
 under the UART-overwrite invariant, so embedded helpers remain executable
 after earlier UART output stores; the `uart_c` ready-path theorem is
 proved under that invariant rather than exact program memory.
+The embedded `esc_br` layout (`a64_uart_c_program` followed by the
+six-instruction `esc_br` body) is introduced with
+`a64_program_bytes_app`/`a64_program_mem_app` layout lemmas.
+`a64_run_esc_br_to_call1` executes the initial `mov x29,x30`, `movz
+w0,#0x1B`, and backward `bl` to the embedded UART helper, and
+`a64_run_esc_br_between_calls` executes the second `movz w0,#0x5B` and
+backward `bl`, preserving the UART-overwrite invariant across the
+helper calls.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

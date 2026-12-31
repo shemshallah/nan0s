@@ -4857,6 +4857,9 @@ def main() -> int:
                 "Lemma a64_step_program_uart_nth_control",
                 "Definition a64_uart_c_program",
                 "Lemma a64_run_uart_c_program",
+                "Definition a64_esc_br_program",
+                "Lemma a64_run_esc_br_to_call1",
+                "Lemma a64_run_esc_br_between_calls",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
