@@ -16118,7 +16118,7 @@ Proof.
   { unfold s3. cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg13_s2. }
   assert (Hreg14_s3 : a64_reg s3 14 = a64_reg s 14).
   { unfold s3. cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
-    rewrite Hreg14_s2. exact Hcls4. }
+    rewrite Hreg14_s2. symmetry. exact Hcls4. }
   assert (Hreg16_s3 : a64_reg s3 16 = a64_reg s 16).
   { unfold s3. cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg16_s2. }
   assert (Hrun3 : a64_run 3%nat s = s3).
