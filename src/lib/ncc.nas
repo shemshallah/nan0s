@@ -15187,11 +15187,18 @@ CALL @p_peek
 LD r1,r0,#W_TKB
 MOVI r2,#K_PUNCT
 CMP r1,r2
-JMP[NE] @pssfp_star_loop
+JMP[NE] @pssfp_chk_nested_member
 LD r1,r0,#W_TKB+1
 MOVI r2,#P_STAR
 CMP r1,r2
 JMP[NE] @pssfp_star_loop
+JMP @pssfp_nested_common
+pssfp_chk_nested_member:
+LD r1,r0,#W_TKB
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pssfp_star_loop
+pssfp_nested_common:
 LD r1,r0,#W_FPM_STARS
 MOVI r2,1
 CMP r1,r2
@@ -15199,6 +15206,10 @@ JMP[NE] @pssfp_star_loop
 LD r1,r0,#W_FPM_MF
 CMP r1,r0
 JMP[NE] @pssfp_star_loop
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pssfp_nested_member
 CALL @p_adv
 MOVI r1,#P_STAR
 MOVI r2,36
@@ -15225,6 +15236,25 @@ pssfp_npta_stars_done:
 MOVI r1,1
 ST r1,r0,#W_FPM_NPTA
 JMP @pssfp_name
+pssfp_nested_member:
+; direct nested member-function-pointer field returning pointer-to-array:
+; RET (*(Class[::Nested]::*name)(params))[N]
+CALL @p_adv
+CALL @p_memptr_pending
+CMP r1,r0
+JMP[EQ] @pssfp_nested_member_bad
+CALL @p_memptr_parse
+ST r1,r0,#W_FPM_CLS
+MOVI r1,1
+ST r1,r0,#W_FPM_MF
+ST r0,r0,#W_FPM_STARS
+CALL @pssfp_qual_note
+MOVI r1,1
+ST r1,r0,#W_FPM_NPTA
+JMP @pssfp_name
+pssfp_nested_member_bad:
+MOVI r1,23
+CALL @p_err
 pssfp_star_loop:
 MOVI r1,#P_STAR
 CALL @p_at_p
@@ -47154,7 +47184,7 @@ paosp_nested_kw:
 LD r1,r0,#W_TKA
 MOVI r2,#K_KEYWORD
 CMP r1,r2
-JMP[NE] @paosp_q_done
+JMP[NE] @paosp_nested_seg_l
 LD r1,r0,#W_TKA+1
 MOVI r2,#KW_CONST
 CMP r1,r2
@@ -47164,10 +47194,44 @@ CMP r1,r2
 JMP[EQ] @paosp_nested_kw_adv
 MOVI r2,#KW_RESTRICT
 CMP r1,r2
-JMP[NE] @paosp_q_done
+JMP[NE] @paosp_nested_seg_l
 paosp_nested_kw_adv:
 CALL @p_adv
 JMP @paosp_nested_scan
+paosp_nested_seg_l:
+; require qualified Class[::Nested]::member name; a final '*' after '::'
+; denotes a member-pointer declarator handled by p_funcptr_decl instead
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @paosp_no_r
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paosp_no_r
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[NE] @paosp_no_r
+CALL @p_adv
+CALL @p_adv
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @paosp_no_r
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paosp_nested_seg_final
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_COLONCOLON
+CMP r1,r2
+JMP[EQ] @paosp_nested_seg_l
+paosp_nested_seg_final:
+MOVI r1,1
+JMP @paosp_restore
 paosp_chk_mfp:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -47648,11 +47712,18 @@ CALL @p_peek
 LD r1,r0,#W_TKB
 MOVI r2,#K_PUNCT
 CMP r1,r2
-JMP[NE] @pfat_no_nested
+JMP[NE] @pfat_chk_nested_member
 LD r1,r0,#W_TKB+1
 MOVI r2,#P_STAR
 CMP r1,r2
 JMP[NE] @pfat_no_nested
+JMP @pfat_nested_common
+pfat_chk_nested_member:
+LD r1,r0,#W_TKB
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pfat_no_nested
+pfat_nested_common:
 ADDI r5,r14,-4
 LD r1,r5,0
 MOVI r2,1
@@ -47666,7 +47737,30 @@ ADDI r5,r14,-3
 LD r1,r5,0
 CMP r1,r0
 JMP[NE] @pfat_no_nested
-JMP @pfat_nested
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[EQ] @pfat_nested
+JMP @pfat_nested_member
+pfat_nested_member:
+; abstract nested member-function-pointer declarator returning PTA:
+; int (*(Class[::Nested]::*)(params))[N]
+CALL @p_adv
+CALL @p_memptr_pending
+CMP r1,r0
+JMP[EQ] @pfat_nested_member_bad
+CALL @p_memptr_parse
+ADDI r5,r14,-5
+ST r1,r5,0
+MOVI r1,1
+ADDI r5,r14,-6
+ST r1,r5,0
+CALL @p_fp_ptr_quals
+ST r1,r0,#W_FP_TCMASK
+JMP @pfat_nested_after_stars
+pfat_nested_member_bad:
+MOVI r1,23
+CALL @p_err
 pfat_no_nested:
 ; abstract function type returning a pointer-to-array: (*())[N]
 MOVI r1,#P_LPAREN
@@ -47772,6 +47866,7 @@ ADD r2,r2,r2
 ST r2,r0,#W_FP_TCBIT
 JMP @pfat_nested_stars
 pfat_nested_stars_done:
+pfat_nested_after_stars:
 ; optional inner name is accepted and ignored in abstract type-ids
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -47808,6 +47903,53 @@ ADDI r14,r14,-3
 LD r1,r0,#W_PA_TMP
 ADDI r5,r14,-2
 ST r1,r5,0
+; nested member-function-pointer types may have trailing const/ref/noexcept
+; before the outer grouping ')'
+ST r0,r0,#W_FPT_RQ
+ST r0,r0,#W_FP_NOEXC
+ADDI r5,r14,-1
+ST r0,r5,0
+ADDI r5,r14,-6
+LD r1,r5,0
+CMP r1,r0
+JMP[EQ] @pfat_nested_quals_done
+MOVI r1,#KW_CONST
+CALL @p_at_k
+CMP r1,r0
+JMP[EQ] @pfat_nested_noconst
+MOVI r1,1
+ADDI r5,r14,-1
+ST r1,r5,0
+CALL @p_adv
+pfat_nested_noconst:
+MOVI r1,#P_LAND
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_nested_rq_amp
+MOVI r1,2
+ST r1,r0,#W_FPT_RQ
+CALL @p_adv
+JMP @pfat_nested_q_noexc
+pfat_nested_rq_amp:
+MOVI r1,#P_AMP
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_nested_q_noexc
+MOVI r1,1
+ST r1,r0,#W_FPT_RQ
+CALL @p_adv
+pfat_nested_q_noexc:
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @pfat_nested_quals_done
+LA r2,@ncc_s_noexcept
+CALL @tok_is_str
+CMP r1,r0
+JMP[EQ] @pfat_nested_quals_done
+CALL @p_noexcept_spec
+ST r1,r0,#W_FP_NOEXC
+pfat_nested_quals_done:
 MOVI r1,#P_RPAREN
 MOVI r2,10
 CALL @p_expect_p
@@ -47851,6 +47993,35 @@ ST r1,r0,#W_PA_TMP
 pfat_nested_novar:
 LD r1,r0,#W_PA_TMP
 ST r1,r0,#W_FP_TMP
+; apply nested member-function trailing qualifiers
+ADDI r5,r14,-6
+LD r1,r5,0
+CMP r1,r0
+JMP[EQ] @pfat_nested_noquals
+ADDI r5,r14,-1
+LD r1,r5,0
+CMP r1,r0
+JMP[EQ] @pfat_nested_noq_const
+LD r1,r0,#W_FP_TMP
+MOVI r2,1
+CALL @ty_func_set_const
+ST r1,r0,#W_FP_TMP
+pfat_nested_noq_const:
+LD r2,r0,#W_FPT_RQ
+CMP r2,r0
+JMP[EQ] @pfat_nested_noq_rq
+LD r1,r0,#W_FP_TMP
+CALL @ty_func_set_rq
+ST r1,r0,#W_FP_TMP
+pfat_nested_noq_rq:
+LD r2,r0,#W_FP_NOEXC
+CMP r2,r0
+JMP[EQ] @pfat_nested_noquals
+LD r1,r0,#W_FP_TMP
+MOVI r2,1
+CALL @ty_func_set_noexcept
+ST r1,r0,#W_FP_TMP
+pfat_nested_noquals:
 JMP @pfat_no_rq_type
 pfat_inner_dims:
 ; optional inner array suffix: array of function pointers
@@ -48744,6 +48915,11 @@ JMP[NE] @pfpd_name_regular
 LD r1,r0,#W_FP_REF
 CMP r1,r0
 JMP[NE] @pfpd_name_regular
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[EQ] @pfpd_nested_member
 CALL @p_adv
 MOVI r1,#P_STAR
 MOVI r2,36
@@ -48795,6 +48971,29 @@ LD r1,r0,#W_PA_BCONST
 ST r1,r0,#W_NPTA_C
 MOVI r1,1
 ST r1,r0,#W_NPTA
+JMP @pfpd_name_regular
+pfpd_nested_member:
+; direct nested member-function-pointer declarator returning pointer-to-
+; array: int (*(Class[::Nested]::*name)(params))[N]
+CALL @p_adv
+CALL @p_memptr_pending
+CMP r1,r0
+JMP[EQ] @pfpd_nested_member_bad
+CALL @p_memptr_parse
+ST r1,r0,#W_MF_CLS
+MOVI r1,1
+ST r1,r0,#W_MF_FLAG
+CALL @p_fp_ptr_quals
+ST r1,r0,#W_FP_OBJ_CONST
+ST r0,r0,#W_FP_DECMASK
+LD r1,r0,#W_PA_BCONST
+ST r1,r0,#W_NPTA_C
+MOVI r1,1
+ST r1,r0,#W_NPTA
+JMP @pfpd_name_regular
+pfpd_nested_member_bad:
+MOVI r1,23
+CALL @p_err
 pfpd_name_regular:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT

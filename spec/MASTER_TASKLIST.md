@@ -4598,7 +4598,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (inner top-level star qualifiers covered by `ncc_cpp_nestedptacv_gate`
       below; deeper/multi-layer qualifiers in direct p_funcptr_decl
       declarations covered by `ncc_cpp_nestedptamulti_gate` below) and nested
-      member-function-pointer forms remain open; new scratch W_NPTA/W_NPTA_C
+      member-function-pointer forms are covered by `ncc_cpp_mfnpta_gate`
+      below; new scratch W_NPTA/W_NPTA_C
       at 0xF0975..0xF0976; gated by `ncc_cpp_nestedpta_gate`.
 - [x] C++ abstract/cast type-id nested function-pointer declarators returning
       pointer-to-array: p_funcptr_type detects inner '(' + '*' after the initial
@@ -4623,8 +4624,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       p_funcptr_type abstract/cast forms are covered by
       `ncc_cpp_nestedptamultitype_gate` below, as are direct p_funcptr_decl
       forms via `ncc_cpp_nestedptamulti_gate` below) and nested
-      member-function-pointer forms remain open; no new scratch words; gated
-      by `ncc_cpp_nestedptatype_gate`.
+      member-function-pointer forms are covered by `ncc_cpp_mfnpta_gate` below;
+      no new scratch words; gated by `ncc_cpp_nestedptatype_gate`.
 - [x] C++ struct/class data member fields with pointer-to-array and nested
       function-pointer PTA declarators: pssfp accepts plain pointer-to-array
       fields (`int (*p)[3]`, `const int (*cp)[3]`) via trailing '[N]' after
@@ -4644,8 +4645,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       members with parenthesized pointer-to-array declarators, inner pointer
       qualifiers/const and nested member-function-pointer PTA forms remain
       open (pointer-object and inner pointer-layer qualifiers are addressed
-      by `ncc_cpp_ptafqual_gate` below, and static pointer-to-array data
-      members by `ncc_cpp_staticpta_gate` below); new scratch
+      by `ncc_cpp_ptafqual_gate` below, static pointer-to-array data members
+      by `ncc_cpp_staticpta_gate`, and nested member-function-pointer PTA
+      fields by `ncc_cpp_mfnpta_gate` below); new scratch
       W_FPM_BCONST/W_FPM_NPTA/W_FPM_PADN/W_FPM_PADD at 0xF0977..0xF0981;
       gated by `ncc_cpp_ptafield_gate`.
 - [x] C++ function definitions returning pointer-to-array with
@@ -4685,11 +4687,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       fields, pointer-to-const-pointer/function-pointer writes, implicit
       inner-const drop, const function/member-pointer reassignment and const
       array element writes rejected by both hosts (!C000B); limits: nested
-      member-function-pointer PTA forms and volatile/restrict enforcement
-      remain open while qualifiers inside nested direct function-pointer PTA
-      fields are covered by `ncc_cpp_nestedptacv_gate` below and static data
-      members with parenthesized PTA declarators are covered by
-      `ncc_cpp_staticpta_gate` below; new scratch
+      member-function-pointer PTA forms are covered by `ncc_cpp_mfnpta_gate`
+      below and volatile/restrict enforcement remains open while qualifiers
+      inside nested direct function-pointer PTA fields are covered by
+      `ncc_cpp_nestedptacv_gate` below and static data members with
+      parenthesized PTA declarators are covered by `ncc_cpp_staticpta_gate`
+      below; new scratch
       W_FPM_DECMASK/W_FPM_DECBIT/W_FPM_OBJCONST at 0xF0984..0xF0986; gated by
       `ncc_cpp_ptafqual_gate`.
 - [x] C++ pointer qualifiers inside direct nested function-pointer PTA
@@ -5364,11 +5367,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       top-object field reassignment direct/inherited, const-layer mutation,
       wrong pointer-depth init/assignment, const-drop init, return-dimension
       mismatch, call without deref and unnamed multi-star field
-      (!C000B/!C0048/!C0008/!C0017) rejected by both hosts; limits: nested
-      member-function-pointer multi-star fields remain open; static
-      multi-star PTA out-of-line definitions are covered by
-      `ncc_cpp_oolstaticpta_gate` below; no new scratch words; gated by
-      `ncc_cpp_ptafieldmulti_gate`.
+      (!C000B/!C0048/!C0008/!C0017) rejected by both hosts; limits:
+      multi-layer member-function-pointer multi-star fields remain open
+      (single-layer member-function-pointer PTA fields are covered by
+      `ncc_cpp_mfnpta_gate` below); static multi-star PTA out-of-line
+      definitions are covered by `ncc_cpp_oolstaticpta_gate` below; no new
+      scratch words; gated by `ncc_cpp_ptafieldmulti_gate`.
 - [x] Out-of-line member definitions require matching class declarations:
       ool_method_decl_check runs after out-of-line method, PTA-return member,
       constructor, destructor and conversion-operator definitions; scans
@@ -5399,6 +5403,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       mismatch and wrong initializer (!C0048) rejected by both hosts; limits:
       nested member-function-pointer multi-star static fields remain open; no
       new scratch words; gated by `ncc_cpp_oolstaticpta_gate`.
+- [x] Pointer-to-member-function returning pointer-to-array:
+      p_funcptr_decl and pssfp recognize inner grouping (Class[::Nested]::*...)
+      after the outer star, parse class via p_memptr_pending/p_memptr_parse,
+      inner pointer quals and trailing method const/ref/noexcept, then reuse
+      NPTA hook to build TY_MFUNC/fields; p_funcptr_type recognizes abstract
+      (*(Class::*)(params)[cv/ref/noexcept])[N] for typedef/using/cast,
+      storing class in memptr slots and parsing/applying trailing quals;
+      p_at_out_static_ptr nested-name scanner rejects Class::* groupings so
+      global nested-member declarators are not misclassified; positive covers
+      global/local declarations, typedef/using aliases, static_cast, default
+      member initializers, copy/inheritance/constructor fields, nested-class
+      and const member functions with host clang++/g++ parity and native
+      x86-64; 10 negatives cover wrong class/param/dimension/const-member
+      mismatch, const object/field reassignment, wrong field initializer,
+      using alias and invalid static_cast (!C0048/!C000B) rejected by both
+      hosts; limits: multi-layer pointer-to-member-pointer nested forms and
+      static member-function-pointer multi-star fields remain open; no new
+      scratch words; gated by `ncc_cpp_mfnpta_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
