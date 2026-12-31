@@ -10120,7 +10120,7 @@ Proof.
   assert (Hreg14_s2 : a64_reg s2 14 = flag).
   { unfold s2, flag. rewrite a64_exec_h_putc_ldr14.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
-    rewrite Hreg24_s1. reflexivity. }
+    rewrite Hreg24_s1, Hmem1, <- Hmem. reflexivity. }
   assert (Hreg14_s3 : a64_reg s3 14 = 0%N).
   { unfold s3. rewrite a64_exec_h_putc_ubfx.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
