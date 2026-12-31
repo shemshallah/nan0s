@@ -3712,7 +3712,14 @@ the dispatcher, and an in-range cell whose stored halfword already
 equals the low 16 bits of the source guest word takes the equality
 branch without changing memory or output; the foreground path that
 stores a changed cell and calls `emit_cell` is left to subroutine
-composition.  `a64_run_h_ldb_program` proves the
+composition.  `a64_run_h_dispset_high` and
+`a64_run_h_dispset_not_sentinel` prove the two no-op exits of the native
+display-reset prefix: a selector word with any nonzero upper sixteen
+bits branches immediately to the dispatcher, and a selector whose high
+half is zero but whose low byte is not the `0x13` sentinel skips the
+clear/emit sequence and branches back as well; the foreground clear
+loop and escape-sequence output are left to subroutine composition.
+`a64_run_h_ldb_program` proves the
 native byte-load handler (`ldr w13; add w2; lsr w3,#2; and w3,w23;
 ldr x1; ubfx x1,#16,#32; ubfx w4,w2,#0,#2; lsl w4,#3;
 lsr w1,w1,w4; ubfx w1,#0,#8; str w1,[x21,x9,lsl#2]; b loop`): it
