@@ -4819,6 +4819,9 @@ def main() -> int:
                 "Lemma a64_run_h_keyq_busy",
                 "Lemma a64_run_h_keyq_eq",
                 "Lemma a64_run_h_keyq_neq",
+                "Definition a64_h_key_program",
+                "Lemma a64_run_h_key_eq",
+                "Lemma a64_run_h_key_neq",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
