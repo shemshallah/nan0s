@@ -2042,16 +2042,6 @@ Proof.
   { change (a64_step (a64_step (a64_step s)) = s3).
     rewrite Hstep1, Hstep2, Hstep3.
     reflexivity. }
-  assert (Hok5 : a64_uart_overwrite_ok (a64_mem s5)
-    (a64_program_mem a64_uart_c_program rest)).
-  { unfold s5. cbn [a64_mem a64_set_pc]. exact Hok4. }
-  assert (Hreg29_s4 : a64_reg s4 29 = a64_reg s 29).
-  { unfold s4. cbn [a64_reg a64_set_pc].
-    rewrite a64_store_byte_reg.
-    unfold s3, s2, s1.
-    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. reflexivity. }
-  assert (Hreg29_s5 : a64_reg s5 29 = a64_reg s 29).
-  { unfold s5. exact Hreg29_s4. }
   assert (Hrun5 : a64_run 5%nat s = s5).
   { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
@@ -18982,6 +18972,16 @@ Proof.
     assert (Ho3 : a64_out s3 = a64_out s).
     { unfold s3, s2, s1. reflexivity. }
     rewrite Ho3, Hreg0_s3. reflexivity. }
+  assert (Hok5 : a64_uart_overwrite_ok (a64_mem s5)
+    (a64_program_mem a64_uart_c_program rest)).
+  { unfold s5. cbn [a64_mem a64_set_pc]. exact Hok4. }
+  assert (Hreg29_s4 : a64_reg s4 29 = a64_reg s 29).
+  { unfold s4. cbn [a64_reg a64_set_pc].
+    rewrite a64_store_byte_reg.
+    unfold s3, s2, s1.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. reflexivity. }
+  assert (Hreg29_s5 : a64_reg s5 29 = a64_reg s 29).
+  { unfold s5. exact Hreg29_s4. }
   assert (Hrun5 : a64_run 5%nat s = s5).
   { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
