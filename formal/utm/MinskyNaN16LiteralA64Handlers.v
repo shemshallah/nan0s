@@ -12384,7 +12384,7 @@ Definition a64_h_keyq_byte (s : A64State) : N :=
       a64_mask32)
     0%N 8%N.
 
-Definition a64_h_keyq_zf (s : A64State) : N :=
+Definition a64_h_keyq_zf (s : A64State) : bool :=
   N.eqb
     (a64_sub_w (N.land (a64_h_keyq_byte s) a64_mask32) 127%N)
     0%N.
