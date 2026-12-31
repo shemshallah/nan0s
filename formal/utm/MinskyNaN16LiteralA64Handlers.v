@@ -17602,11 +17602,10 @@ Lemma a64_cond8_false_subs3 :
       (a64_exec (a64_subs_w_imm 31 r 3%N) s) = false.
 Proof.
   intros s r Hr.
-  pose proof (N_lt4_cases (a64_reg s r) Hr) as Hcases.
-  destruct Hcases as [-> | [-> | [-> | ->]]];
+  destruct (N_lt4_cases (a64_reg s r) Hr) as [H | [H | [H | H]]];
     unfold a64_cond_holds; cbn [N.to_nat];
     unfold a64_exec; cbn zeta; cbn [Nat.eqb];
-    vm_compute.
+    rewrite H; vm_compute.
 Qed.
 
 Lemma a64_cond8_true_subs3_ff :
@@ -17616,10 +17615,9 @@ Lemma a64_cond8_true_subs3_ff :
       (a64_exec (a64_subs_w_imm 31 r 3%N) s) = true.
 Proof.
   intros s r Hr.
-  rewrite Hr.
   unfold a64_cond_holds; cbn [N.to_nat];
     unfold a64_exec; cbn zeta; cbn [Nat.eqb];
-    vm_compute.
+    rewrite Hr; vm_compute.
 Qed.
 
 Lemma a64_run_h_ldn_post_success :
