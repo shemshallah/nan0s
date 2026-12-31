@@ -17605,7 +17605,7 @@ Proof.
   destruct (N_lt4_cases (a64_reg s r) Hr) as [H | [H | [H | H]]];
     unfold a64_cond_holds; cbn [N.to_nat];
     unfold a64_exec; cbn zeta; cbn [Nat.eqb];
-    rewrite H; vm_compute.
+    rewrite H; vm_compute; reflexivity.
 Qed.
 
 Lemma a64_cond8_true_subs3_ff :
@@ -17617,7 +17617,7 @@ Proof.
   intros s r Hr.
   unfold a64_cond_holds; cbn [N.to_nat];
     unfold a64_exec; cbn zeta; cbn [Nat.eqb];
-    rewrite Hr; vm_compute.
+    rewrite Hr; vm_compute; reflexivity.
 Qed.
 
 Lemma a64_run_h_ldn_post_success :
