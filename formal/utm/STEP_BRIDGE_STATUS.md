@@ -3674,7 +3674,12 @@ proves the native indexed-memory byte-swap operation
 (`ldr w13; add; and; ldr x1; rev x1,x1; str x1; b loop`): it reads the
 selected guest word, reverses all eight bytes, writes it back through
 `mem_setN`, preserves the guest register table and code fetch, and
-maintains the dispatcher invariant.  `a64_run_h_ldb_program` proves the
+maintains the dispatcher invariant.  `a64_run_h_putc_program` proves
+the native single-character UART output handler when the busy bit is
+clear: it reads the selected guest register byte, polls the UART status
+word, writes the byte through `a64_store_byte`, appends it to the output
+stream, and preserves the guest-state invariant and branch target
+despite the UART store.  `a64_run_h_ldb_program` proves the
 native byte-load handler (`ldr w13; add w2; lsr w3,#2; and w3,w23;
 ldr x1; ubfx x1,#16,#32; ubfx w4,w2,#0,#2; lsl w4,#3;
 lsr w1,w1,w4; ubfx w1,#0,#8; str w1,[x21,x9,lsl#2]; b loop`): it

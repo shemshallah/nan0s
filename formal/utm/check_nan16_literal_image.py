@@ -4806,6 +4806,8 @@ def main() -> int:
                 "Definition a64_h_stb_result",
                 "Definition a64_h_stb_program",
                 "Lemma a64_run_h_stb_program",
+                "Definition a64_h_putc_program",
+                "Lemma a64_run_h_putc_program",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
