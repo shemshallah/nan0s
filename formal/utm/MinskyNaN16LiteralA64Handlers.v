@@ -10101,6 +10101,9 @@ Proof.
   { unfold s4. exact Hreg24_s3. }
   assert (Hhalt5 : a64_halted s5 = false).
   { unfold s5. rewrite (a64_exec_h_putc_strb s4 Hreg24_s4).
+    change (a64_halted
+      (a64_store_byte s4 a64_uart_base
+        (N.land (a64_reg s4 13) 0xFF%N)) = false).
     rewrite a64_store_byte_halted. exact Hhalt4. }
   assert (Hreg13_s1 : a64_reg s1 13 = lowA).
   { unfold s1, lowA.
