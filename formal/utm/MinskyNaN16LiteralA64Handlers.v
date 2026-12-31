@@ -18448,7 +18448,8 @@ Proof.
   destruct Hmid as (Hpc30 & Hstate30 & Hhalt30 & Hmem30 & Hout30 &
     Hreg16_30 & Hreg2_30 & Hreg9_30).
   set (sD := a64_run 30%nat s) in *.
-  fold cell in Hreg16_30 Hreg2_30.
+  fold cell in Hreg16_30.
+  fold cell in Hreg2_30.
   assert (Hhi_small :
     N.land (a64_h_ldn_hi_result cell) a64_mask32 =
     a64_h_ldn_hi_result cell).
@@ -18561,7 +18562,8 @@ Proof.
   destruct Hmid as (Hpc30 & Hstate30 & Hhalt30 & Hmem30 & Hout30 &
     Hreg16_30 & Hreg2_30 & Hreg9_30).
   set (sD := a64_run 30%nat s) in *.
-  fold cell in Hreg16_30 Hreg2_30.
+  fold cell in Hreg16_30.
+  fold cell in Hreg2_30.
   assert (Hhi_small :
     N.land (a64_h_ldn_hi_result cell) a64_mask32 =
     a64_h_ldn_hi_result cell).
