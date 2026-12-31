@@ -18296,6 +18296,294 @@ Proof.
   { rewrite Hout5. unfold s4, s3, s2, s1. reflexivity. }
 Qed.
 
+Lemma a64_run_h_ldn_after_both_calls :
+  forall bound tn L s rest a d,
+    (bound <= 4366)%nat ->
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_program_mem a64_h_ldn_program rest ->
+    a64_halted s = false ->
+    a64_reg s 10 = N.of_nat a ->
+    a64_reg s 9 = N.of_nat d ->
+    (a < 16)%nat ->
+    (d < 16)%nat ->
+    (N.to_nat (a64_h_ld_index s L a) < bound)%nat ->
+    a64_pc (a64_run 30%nat s) = 40%N /\
+    A64GuestStateOk bound tn L (a64_run 30%nat s) /\
+    a64_halted (a64_run 30%nat s) = false /\
+    a64_mem (a64_run 30%nat s) =
+      a64_program_mem a64_h_ldn_program rest /\
+    a64_out (a64_run 30%nat s) = a64_out s /\
+    a64_reg (a64_run 30%nat s) 16 =
+      N.land
+        (a64_h_ldn_hi_result
+          (a64_h_ldn_cell tn L
+            (N.to_nat (a64_h_ld_index s L a)))) a64_mask32 /\
+    a64_reg (a64_run 30%nat s) 2 =
+      a64_h_ldn_lo_result
+        (a64_h_ldn_cell tn L
+          (N.to_nat (a64_h_ld_index s L a))) /\
+    a64_reg (a64_run 30%nat s) 9 = N.of_nat d.
+Proof.
+  intros bound tn L s rest a d Hb Hstate Hpc Hmem Hhalt
+    Hidx10 Hidx9 Ha Hd Hbound.
+  set (idx := a64_h_ld_index s L a).
+  set (idx_nat := N.to_nat idx).
+  set (cell := a64_h_ldn_cell tn L idx_nat).
+  pose proof (a64_run_h_ldn_to_call1 bound tn L s rest a d
+    Hb Hstate Hpc Hmem Hhalt Hidx10 Hidx9 Ha Hd Hbound) as Hpre.
+  destruct Hpre as (HpcA & HstateA & HhaltA & HmemA & HoutA &
+    Hreg30A & Hreg13A & Hreg1A & Hreg2A & Hreg9A).
+  set (sA := a64_run 6%nat s) in *.
+  pose proof (a64_run_h_ldn_cls sA rest HpcA HmemA HhaltA) as Hcls1.
+  destruct Hcls1 as (HpcBret & Hreg2Braw & Hreg4B & Hreg5B & Hreg6B &
+    Hreg7B & Hreg30B & HhaltB & HmemB & HoutB & Hreg1B & Hreg9B &
+    Hreg10B & Hreg11B & Hreg12B & Hreg13B & Hreg16B &
+    Hreg19B & Hreg20B & Hreg21B & Hreg22B).
+  set (sB := a64_run 10%nat sA) in *.
+  assert (HpcB : a64_pc sB = 24%N).
+  { rewrite HpcBret, Hreg30A. reflexivity. }
+  assert (HstateB : A64GuestStateOk bound tn L sB).
+  { apply (a64_guest_state_ok_of_same_layout bound tn L sA sB HstateA);
+      [exact Hreg19B | exact Hreg20B | exact Hreg21B |
+       exact Hreg22B | exact HmemB]. }
+  assert (HmemBprog :
+    a64_mem sB = a64_program_mem a64_h_ldn_program rest).
+  { exact (eq_trans HmemB HmemA). }
+  assert (Hreg2B : a64_reg sB 2 = a64_h_ldn_hi_result cell).
+  { rewrite Hreg2Braw, Hreg2A.
+    unfold a64_h_ldn_hi_result, cell. reflexivity. }
+  assert (Hreg1B : a64_reg sB 1 = cell).
+  { rewrite Hreg1B. exact Hreg1A. }
+  assert (Hreg9Bnat : a64_reg sB 9 = N.of_nat d).
+  { rewrite Hreg9B. exact Hreg9A. }
+  pose proof (a64_run_h_ldn_after_call1 bound tn L sB rest
+    (a64_h_ldn_hi_result cell) cell
+    HstateB HpcB HmemBprog HhaltB Hreg2B Hreg1B) as Hmid.
+  destruct Hmid as (HpcC & HstateC & HhaltC & HmemC & HoutC &
+    Hreg30C & Hreg16C & Hreg2C & Hreg1C & Hreg9Crel & Hreg13Crel).
+  set (sC := a64_run 4%nat sB) in *.
+  assert (Hreg9C : a64_reg sC 9 = N.of_nat d).
+  { rewrite Hreg9Crel. exact Hreg9Bnat. }
+  pose proof (a64_run_h_ldn_cls sC rest HpcC HmemC HhaltC) as Hcls2.
+  destruct Hcls2 as (HpcDret & Hreg2Draw & Hreg4D & Hreg5D & Hreg6D &
+    Hreg7D & Hreg30D & HhaltD & HmemD & HoutD & Hreg1D & Hreg9D &
+    Hreg10D & Hreg11D & Hreg12D & Hreg13D & Hreg16D &
+    Hreg19D & Hreg20D & Hreg21D & Hreg22D).
+  set (sD := a64_run 10%nat sC) in *.
+  assert (HpcD : a64_pc sD = 40%N).
+  { rewrite HpcDret, Hreg30C. reflexivity. }
+  assert (HstateD : A64GuestStateOk bound tn L sD).
+  { apply (a64_guest_state_ok_of_same_layout bound tn L sC sD HstateC);
+      [exact Hreg19D | exact Hreg20D | exact Hreg21D |
+       exact Hreg22D | exact HmemD]. }
+  assert (HmemDprog :
+    a64_mem sD = a64_program_mem a64_h_ldn_program rest).
+  { exact (eq_trans HmemD HmemC). }
+  assert (Hreg2D : a64_reg sD 2 = a64_h_ldn_lo_result cell).
+  { rewrite Hreg2Draw, Hreg2C.
+    unfold a64_h_ldn_lo_result. reflexivity. }
+  assert (Hreg16D : a64_reg sD 16 =
+    N.land (a64_h_ldn_hi_result cell) a64_mask32).
+  { rewrite Hreg16D. exact Hreg16C. }
+  assert (Hreg9Dnat : a64_reg sD 9 = N.of_nat d).
+  { rewrite Hreg9D. exact Hreg9C. }
+  assert (HoutDfinal : a64_out sD = a64_out s).
+  { rewrite HoutD, HoutC, HoutB, HoutA. reflexivity. }
+  assert (Hrun30 : a64_run 30%nat s = sD).
+  { unfold sD, sC, sB, sA.
+    replace 30%nat with (6 + 10 + 4 + 10)%nat by lia.
+    repeat rewrite a64_run_add.
+    reflexivity. }
+  unfold idx, idx_nat, cell in *.
+  rewrite Hrun30.
+  split.
+  { exact HpcD. }
+  split.
+  { exact HstateD. }
+  split.
+  { exact HhaltD. }
+  split.
+  { exact HmemDprog. }
+  split.
+  { exact HoutDfinal. }
+  split.
+  { exact Hreg16D. }
+  split.
+  { exact Hreg2D. }
+  { exact Hreg9Dnat. }
+Qed.
+
+Lemma a64_run_h_ldn_success :
+  forall bound tn L s rest a d,
+    (bound <= 4366)%nat ->
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_program_mem a64_h_ldn_program rest ->
+    a64_halted s = false ->
+    a64_reg s 10 = N.of_nat a ->
+    a64_reg s 9 = N.of_nat d ->
+    (a < 16)%nat ->
+    (d < 16)%nat ->
+    (N.to_nat (a64_h_ld_index s L a) < bound)%nat ->
+    (a64_h_ldn_hi_result
+      (a64_h_ldn_cell tn L (N.to_nat (a64_h_ld_index s L a))) < 4)%N ->
+    (a64_h_ldn_lo_result
+      (a64_h_ldn_cell tn L (N.to_nat (a64_h_ld_index s L a))) < 4)%N ->
+    a64_pc (a64_run 38%nat s) = 132%N /\
+    A64GuestStateOk bound tn
+      (a64_guest_lp_set_reg L d
+        (a64_h_ldn_success_word
+          (a64_h_ldn_cell tn L (N.to_nat (a64_h_ld_index s L a)))))
+      (a64_run 38%nat s) /\
+    a64_halted (a64_run 38%nat s) = false /\
+    a64_out (a64_run 38%nat s) = a64_out s.
+Proof.
+  intros bound tn L s rest a d Hb Hstate Hpc Hmem Hhalt
+    Hidx10 Hidx9 Ha Hd Hbound Hhi4 Hlo4.
+  set (cell := a64_h_ldn_cell tn L
+    (N.to_nat (a64_h_ld_index s L a))).
+  pose proof (a64_run_h_ldn_after_both_calls bound tn L s rest a d
+    Hb Hstate Hpc Hmem Hhalt Hidx10 Hidx9 Ha Hd Hbound) as Hmid.
+  destruct Hmid as (Hpc30 & Hstate30 & Hhalt30 & Hmem30 & Hout30 &
+    Hreg16_30 & Hreg2_30 & Hreg9_30).
+  set (sD := a64_run 30%nat s) in *.
+  assert (Hhi_small :
+    N.land (a64_h_ldn_hi_result cell) a64_mask32 =
+    a64_h_ldn_hi_result cell).
+  { apply a64_N_land_mask32_small.
+    eapply N.lt_trans; [exact Hhi4 | vm_compute; reflexivity]. }
+  assert (H16lt : (a64_reg sD 16 < 4)%N).
+  { rewrite Hreg16_30, Hhi_small. exact Hhi4. }
+  assert (H2lt : (a64_reg sD 2 < 4)%N).
+  { rewrite Hreg2_30. exact Hlo4. }
+  pose proof (a64_run_h_ldn_post_success bound tn L sD rest d cell
+    Hb Hstate30 Hpc30 Hmem30 Hhalt30 Hreg9_30 Hd
+    H16lt H2lt Hreg16_30 Hreg2_30) as Htail.
+  destruct Htail as (HpcE & HstateE & HhaltE & HoutE).
+  assert (Hrun38 : a64_run 38%nat s = a64_run 8%nat sD).
+  { replace 38%nat with (30 + 8)%nat by lia.
+    rewrite a64_run_add. reflexivity. }
+  rewrite Hrun38.
+  split.
+  { exact HpcE. }
+  split.
+  { exact HstateE. }
+  split.
+  { exact HhaltE. }
+  { rewrite HoutE, Hout30. reflexivity. }
+Qed.
+
+Lemma a64_run_h_ldn_bad_high :
+  forall bound tn L s rest a d,
+    (bound <= 4366)%nat ->
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_program_mem a64_h_ldn_program rest ->
+    a64_halted s = false ->
+    a64_reg s 10 = N.of_nat a ->
+    a64_reg s 9 = N.of_nat d ->
+    (a < 16)%nat ->
+    (d < 16)%nat ->
+    (N.to_nat (a64_h_ld_index s L a) < bound)%nat ->
+    a64_h_ldn_hi_result
+      (a64_h_ldn_cell tn L (N.to_nat (a64_h_ld_index s L a))) =
+      0xFFFFFFFF%N ->
+    a64_pc (a64_run 35%nat s) = 132%N /\
+    A64GuestStateOk bound tn
+      (a64_guest_lp_set_reg L d 0xFFFFFFFF%N)
+      (a64_run 35%nat s) /\
+    a64_halted (a64_run 35%nat s) = false /\
+    a64_out (a64_run 35%nat s) = a64_out s.
+Proof.
+  intros bound tn L s rest a d Hb Hstate Hpc Hmem Hhalt
+    Hidx10 Hidx9 Ha Hd Hbound Hff.
+  set (cell := a64_h_ldn_cell tn L
+    (N.to_nat (a64_h_ld_index s L a))).
+  pose proof (a64_run_h_ldn_after_both_calls bound tn L s rest a d
+    Hb Hstate Hpc Hmem Hhalt Hidx10 Hidx9 Ha Hd Hbound) as Hmid.
+  destruct Hmid as (Hpc30 & Hstate30 & Hhalt30 & Hmem30 & Hout30 &
+    Hreg16_30 & Hreg2_30 & Hreg9_30).
+  set (sD := a64_run 30%nat s) in *.
+  assert (Hff_small :
+    N.land 0xFFFFFFFF%N a64_mask32 = 0xFFFFFFFF%N)
+    by (vm_compute; reflexivity).
+  assert (H16ff : a64_reg sD 16 = 0xFFFFFFFF%N).
+  { rewrite Hreg16_30, Hff, Hff_small. reflexivity. }
+  pose proof (a64_run_h_ldn_post_bad_high bound tn L sD rest d
+    Hb Hstate30 Hpc30 Hmem30 Hhalt30 Hreg9_30 Hd H16ff) as Htail.
+  destruct Htail as (HpcE & HstateE & HhaltE & HoutE).
+  assert (Hrun35 : a64_run 35%nat s = a64_run 5%nat sD).
+  { replace 35%nat with (30 + 5)%nat by lia.
+    rewrite a64_run_add. reflexivity. }
+  rewrite Hrun35.
+  split.
+  { exact HpcE. }
+  split.
+  { exact HstateE. }
+  split.
+  { exact HhaltE. }
+  { rewrite HoutE, Hout30. reflexivity. }
+Qed.
+
+Lemma a64_run_h_ldn_bad_low :
+  forall bound tn L s rest a d,
+    (bound <= 4366)%nat ->
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_program_mem a64_h_ldn_program rest ->
+    a64_halted s = false ->
+    a64_reg s 10 = N.of_nat a ->
+    a64_reg s 9 = N.of_nat d ->
+    (a < 16)%nat ->
+    (d < 16)%nat ->
+    (N.to_nat (a64_h_ld_index s L a) < bound)%nat ->
+    (a64_h_ldn_hi_result
+      (a64_h_ldn_cell tn L (N.to_nat (a64_h_ld_index s L a))) < 4)%N ->
+    a64_h_ldn_lo_result
+      (a64_h_ldn_cell tn L (N.to_nat (a64_h_ld_index s L a))) =
+      0xFFFFFFFF%N ->
+    a64_pc (a64_run 37%nat s) = 132%N /\
+    A64GuestStateOk bound tn
+      (a64_guest_lp_set_reg L d 0xFFFFFFFF%N)
+      (a64_run 37%nat s) /\
+    a64_halted (a64_run 37%nat s) = false /\
+    a64_out (a64_run 37%nat s) = a64_out s.
+Proof.
+  intros bound tn L s rest a d Hb Hstate Hpc Hmem Hhalt
+    Hidx10 Hidx9 Ha Hd Hbound Hhi4 Hff.
+  set (cell := a64_h_ldn_cell tn L
+    (N.to_nat (a64_h_ld_index s L a))).
+  pose proof (a64_run_h_ldn_after_both_calls bound tn L s rest a d
+    Hb Hstate Hpc Hmem Hhalt Hidx10 Hidx9 Ha Hd Hbound) as Hmid.
+  destruct Hmid as (Hpc30 & Hstate30 & Hhalt30 & Hmem30 & Hout30 &
+    Hreg16_30 & Hreg2_30 & Hreg9_30).
+  set (sD := a64_run 30%nat s) in *.
+  assert (Hhi_small :
+    N.land (a64_h_ldn_hi_result cell) a64_mask32 =
+    a64_h_ldn_hi_result cell).
+  { apply a64_N_land_mask32_small.
+    eapply N.lt_trans; [exact Hhi4 | vm_compute; reflexivity]. }
+  assert (H16lt : (a64_reg sD 16 < 4)%N).
+  { rewrite Hreg16_30, Hhi_small. exact Hhi4. }
+  assert (H2ff : a64_reg sD 2 = 0xFFFFFFFF%N).
+  { rewrite Hreg2_30, Hff. reflexivity. }
+  pose proof (a64_run_h_ldn_post_bad_low bound tn L sD rest d
+    Hb Hstate30 Hpc30 Hmem30 Hhalt30 Hreg9_30 Hd H16lt H2ff) as Htail.
+  destruct Htail as (HpcE & HstateE & HhaltE & HoutE).
+  assert (Hrun37 : a64_run 37%nat s = a64_run 7%nat sD).
+  { replace 37%nat with (30 + 7)%nat by lia.
+    rewrite a64_run_add. reflexivity. }
+  rewrite Hrun37.
+  split.
+  { exact HpcE. }
+  split.
+  { exact HstateE. }
+  split.
+  { exact HhaltE. }
+  { rewrite HoutE, Hout30. reflexivity. }
+Qed.
+
 Print Assumptions a64_decode_h_jmp_mov.
 Print Assumptions a64_decode_h_jmp_branch.
 Print Assumptions a64_rel_target_h_jmp.
@@ -18870,3 +19158,7 @@ Print Assumptions a64_run_h_ldn_post_success.
 Print Assumptions a64_run_h_ldn_bad_block.
 Print Assumptions a64_run_h_ldn_post_bad_high.
 Print Assumptions a64_run_h_ldn_post_bad_low.
+Print Assumptions a64_run_h_ldn_after_both_calls.
+Print Assumptions a64_run_h_ldn_success.
+Print Assumptions a64_run_h_ldn_bad_high.
+Print Assumptions a64_run_h_ldn_bad_low.

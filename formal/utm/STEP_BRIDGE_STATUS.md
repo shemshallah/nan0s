@@ -3764,7 +3764,17 @@ register, and branches back.  `a64_run_h_ldn_post_bad_high` covers the
 direct branch to that block from a high-half classification result of
 `0xFFFFFFFF`, and `a64_run_h_ldn_post_bad_low` covers the fall-through
 first comparison followed by a low-half result of `0xFFFFFFFF`; both
-preserve the guest state layout, halt status, and output.  `a64_run_h_ldb_program` proves the
+preserve the guest state layout, halt status, and output.
+`a64_run_h_ldn_after_both_calls` composes the prefix, both embedded
+`cls` calls, and the between-call phase to reach the post-second-call
+state at PC 40 with the saved high class and computed low class.
+`a64_run_h_ldn_success` then proves the full 38-step valid-class
+handler run: it classifies both 16-bit header halves, combines them
+into the class nibble, stores it in the destination guest register,
+and branches back; `a64_run_h_ldn_bad_high` and
+`a64_run_h_ldn_bad_low` prove the 35-step and 37-step invalid-class
+paths that store `0xFFFFFFFF`, preserving guest layout, halt status,
+and output in every branch.  `a64_run_h_ldb_program` proves the
 native byte-load handler (`ldr w13; add w2; lsr w3,#2; and w3,w23;
 ldr x1; ubfx x1,#16,#32; ubfx w4,w2,#0,#2; lsl w4,#3;
 lsr w1,w1,w4; ubfx w1,#0,#8; str w1,[x21,x9,lsl#2]; b loop`): it
