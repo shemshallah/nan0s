@@ -4422,8 +4422,9 @@ order for the rest of the P1 C++17 track.
   mutation, wrong pointer-depth field init/assignment, const-drop field init,
   return-dimension mismatch, invalid call without dereference and unnamed
   multi-star field (`!C000B`/`!C0048`/`!C0008`/`!C0017`), rejected by both
-  hosts.  Limits: nested member-function-pointer multi-star fields and static
-  multi-star PTA fields remain open; no new scratch words.
+  hosts.  Limits: nested member-function-pointer multi-star fields remain
+  open; static multi-star PTA out-of-line definitions are covered by
+  `ncc_cpp_oolstaticpta_gate` below; no new scratch words.
 
 - **Out-of-line member definitions require matching class declarations**
   (`tools/ncc_cpp_oolmethod_gate.sh`): new `ool_method_decl_check` runs after
@@ -4440,6 +4441,26 @@ order for the rest of the P1 C++17 track.
   (`!C0048`), rejected by both hosts.  Limits: duplicate definitions after an
   existing declaration and in-class definition duplicates remain existing
   behavior; no new scratch words.
+
+- **Out-of-line static multi-star PTA definitions**
+  (`tools/ncc_cpp_oolstaticpta_gate.sh`): `p_at_out_static_ptr` recognizes
+  the nested direct grouping `(* (* [quals] [* [quals]]* Class::name`
+  lookahead; `pde_out_static_ptr` parses the inner stars/qualifiers with
+  `pssfp_qual_note` into `W_FPM_DECMASK`/`W_FPM_STARS`/`W_FPM_OBJCONST`,
+  reuses qualified class/nested-class/member resolution, consumes the inner
+  grouping `)` plus `(params)` plus outer `)` and `[N]`, wraps the return PTA
+  from `W_FPM_DEFRET`/`W_FPM_DEFCONST`, builds `TY_FUNC` and wraps extra
+  pointer layers with `ty_ptr`/`ty_ptr_const`.  Nested definitions also
+  require exact type equality via `ty_exact_same` after the existing
+  pointer-const/static checks.  Positive covers pointer-to-const-pointer-to-
+  function, pointer-to-pointer-to-function, const top-object field,
+  nested-class qualified definitions, calls/double-deref and `sizeof` with
+  host clang++/g++ C++17 parity and native x86-64; 10 negatives cover missing
+  declaration, const-layer/base mismatch, return-dimension/parameter
+  mismatch, unknown class qualification, top-object const mismatch, extra
+  pointer-depth mismatch and wrong initializer (`!C0048`), rejected by both
+  hosts.  Limits: nested member-function-pointer multi-star static fields
+  remain open; no new scratch words.
 
 ## What else works
 

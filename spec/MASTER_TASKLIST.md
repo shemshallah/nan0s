@@ -5365,8 +5365,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       wrong pointer-depth init/assignment, const-drop init, return-dimension
       mismatch, call without deref and unnamed multi-star field
       (!C000B/!C0048/!C0008/!C0017) rejected by both hosts; limits: nested
-      member-function-pointer multi-star fields and static multi-star PTA
-      fields remain open; no new scratch words; gated by
+      member-function-pointer multi-star fields remain open; static
+      multi-star PTA out-of-line definitions are covered by
+      `ncc_cpp_oolstaticpta_gate` below; no new scratch words; gated by
       `ncc_cpp_ptafieldmulti_gate`.
 - [x] Out-of-line member definitions require matching class declarations:
       ool_method_decl_check runs after out-of-line method, PTA-return member,
@@ -5382,6 +5383,22 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       duplicate definitions after existing declaration and in-class definition
       duplicates remain existing behavior; no new scratch words; gated by
       `ncc_cpp_oolmethod_gate`.
+- [x] Out-of-line static multi-star PTA definitions: p_at_out_static_ptr
+      recognizes nested direct grouping (* (* [quals] [* [quals]]*
+      Class::name lookahead; pde_out_static_ptr parses inner stars/qualifiers
+      via pssfp_qual_note into W_FPM_DECMASK/W_FPM_STARS/W_FPM_OBJCONST,
+      reuses qualified class/nested-class/member resolution, consumes inner
+      grouping ')' + '(params)' + outer ')' + '[N]', wraps return PTA from
+      W_FPM_DEFRET/W_FPM_DEFCONST, builds TY_FUNC and wraps extra pointer
+      layers with ty_ptr/ty_ptr_const; nested definitions also require exact
+      type equality via ty_exact_same; positive covers pointer-to-const-
+      pointer-to-function, pointer-to-pointer, const top-object field,
+      nested-class qualified definitions, calls/double-deref and sizeof with
+      host clang++/g++ parity and native x86-64; 10 negatives cover missing
+      declaration, const-layer/base/dimension/parameter/class/top-const/depth
+      mismatch and wrong initializer (!C0048) rejected by both hosts; limits:
+      nested member-function-pointer multi-star static fields remain open; no
+      new scratch words; gated by `ncc_cpp_oolstaticpta_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

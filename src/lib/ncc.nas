@@ -47128,7 +47128,46 @@ MOVI r2,#P_STAR
 CMP r1,r2
 JMP[NE] @paosp_no_r
 CALL @p_adv
-JMP @paosp_q_l
+; nested direct function-pointer PTA static member definition:
+; (* (* [quals] [* [quals]]* Class::name ...
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paosp_q_l
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @paosp_q_l
+CALL @p_adv
+paosp_nested_scan:
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paosp_nested_kw
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @paosp_no_r
+CALL @p_adv
+JMP @paosp_nested_scan
+paosp_nested_kw:
+LD r1,r0,#W_TKA
+MOVI r2,#K_KEYWORD
+CMP r1,r2
+JMP[NE] @paosp_q_done
+LD r1,r0,#W_TKA+1
+MOVI r2,#KW_CONST
+CMP r1,r2
+JMP[EQ] @paosp_nested_kw_adv
+MOVI r2,#KW_VOLATILE
+CMP r1,r2
+JMP[EQ] @paosp_nested_kw_adv
+MOVI r2,#KW_RESTRICT
+CMP r1,r2
+JMP[NE] @paosp_q_done
+paosp_nested_kw_adv:
+CALL @p_adv
+JMP @paosp_nested_scan
 paosp_chk_mfp:
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
@@ -53359,6 +53398,7 @@ ST r2,r0,#W_FPM_DEFRET
 LD r2,r0,#W_TCONST
 ST r2,r0,#W_DECL_CONST
 ST r2,r0,#W_FPM_DEFCONST
+ST r0,r0,#W_FPM_NPTA
 CALL @p_adv
 CALL @p_memptr_pending
 CMP r1,r0
@@ -53366,8 +53406,56 @@ JMP[NE] @pde_osp_mfp_parse
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
+; nested direct multi-star grouping after plain outer star?
+LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pde_osp_plain_star
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_LPAREN
+CMP r1,r2
+JMP[NE] @pde_osp_plain_star
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pde_osp_plain_star
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @pde_osp_plain_star
+JMP @pde_osp_nested_ptr
+pde_osp_plain_star:
 ST r0,r0,#W_FPM_MF
 JMP @pde_osp_after_star
+pde_osp_nested_ptr:
+ST r0,r0,#W_FPM_MF
+CALL @p_adv
+MOVI r1,#P_STAR
+MOVI r2,36
+CALL @p_expect_p
+ST r0,r0,#W_FPM_DECMASK
+MOVI r1,1
+ST r1,r0,#W_FPM_DECBIT
+ST r1,r0,#W_FPM_STARS
+CALL @pssfp_qual_note
+pde_osp_nested_stars:
+MOVI r1,#P_STAR
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pde_osp_nested_stars_done
+CALL @p_adv
+LD r1,r0,#W_FPM_STARS
+ADDI r1,r1,1
+ST r1,r0,#W_FPM_STARS
+CALL @pssfp_qual_note
+JMP @pde_osp_nested_stars
+pde_osp_nested_stars_done:
+LD r1,r0,#W_FPM_OBJCONST
+ST r1,r0,#W_FPM_OUTCONST
+MOVI r1,1
+ST r1,r0,#W_FPM_NPTA
+JMP @pde_osp_name_start
 pde_osp_mfp_parse:
 CALL @p_memptr_parse
 ST r1,r0,#W_FPM_CLS
@@ -53376,6 +53464,7 @@ ST r1,r0,#W_FPM_MF
 pde_osp_after_star:
 CALL @p_fp_ptr_quals
 ST r1,r0,#W_FPM_OUTCONST
+pde_osp_name_start:
 CALL @qual_first_sym_lookup
 MOVI r2,0xFFFF
 SHL r2,r2,16
@@ -53560,6 +53649,34 @@ JMP[EQ] @pde_osp_q_done
 CALL @p_noexcept_spec
 ST r1,r0,#W_FPM_NOEXC
 pde_osp_q_done:
+; nested direct PTA field: consume outer ')' and '[N]' suffix, wrap the
+; return pointer-to-array before building the function type
+LD r1,r0,#W_FPM_NPTA
+CMP r1,r0
+JMP[EQ] @pde_osp_fp_type_go
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+MOVI r1,#P_LBRACK
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pde_osp_npta_arr
+MOVI r1,10
+CALL @p_err
+pde_osp_npta_arr:
+LD r1,r0,#W_FPM_DEFRET
+CALL @p_array_suffix
+LD r2,r0,#W_FPM_DEFCONST
+CMP r2,r0
+JMP[NE] @pde_osp_npta_const
+CALL @ty_ptr
+JMP @pde_osp_npta_store
+pde_osp_npta_const:
+CALL @ty_ptr_const
+pde_osp_npta_store:
+ST r1,r0,#W_FPM_DEFRET
+ST r0,r0,#W_FPM_DEFCONST
+pde_osp_fp_type_go:
 LD r1,r0,#W_FPM_DEFRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
@@ -53613,6 +53730,39 @@ CMP r2,r0
 JMP[NE] @pde_osp_mfp_build
 LD r1,r0,#W_TY_TMP
 CALL @ty_ptr
+LD r2,r0,#W_FPM_NPTA
+CMP r2,r0
+JMP[EQ] @pde_osp_built
+ST r1,r0,#W_FP_TMP
+LD r2,r0,#W_FPM_STARS
+ADDI r2,r2,-1
+ST r2,r0,#W_FPM_STARS
+pde_osp_nested_wrap_l:
+LD r2,r0,#W_FPM_STARS
+CMP r2,r0
+JMP[EQ] @pde_osp_nested_wrap_done
+LD r1,r0,#W_FPM_DECMASK
+MOVI r2,1
+BOOL.8 r1,r1,r2
+LD r3,r0,#W_FPM_DECMASK
+SHR r3,r3,1
+ST r3,r0,#W_FPM_DECMASK
+CMP r1,r0
+JMP[NE] @pde_osp_nested_wrap_const
+LD r1,r0,#W_FP_TMP
+CALL @ty_ptr
+JMP @pde_osp_nested_wrap_store
+pde_osp_nested_wrap_const:
+LD r1,r0,#W_FP_TMP
+CALL @ty_ptr_const
+pde_osp_nested_wrap_store:
+ST r1,r0,#W_FP_TMP
+LD r2,r0,#W_FPM_STARS
+SUB r2,r2,r13
+ST r2,r0,#W_FPM_STARS
+JMP @pde_osp_nested_wrap_l
+pde_osp_nested_wrap_done:
+LD r1,r0,#W_FP_TMP
 JMP @pde_osp_built
 pde_osp_mfp_build:
 LD r1,r0,#W_FPM_CLS
@@ -53672,6 +53822,20 @@ JMP[EQ] @pde_osp_const_ok
 MOVI r1,72
 CALL @p_err
 pde_osp_const_ok:
+; nested direct multi-star fields carry deeper cv inside pointer/function
+; layers; require exact type match as well
+LD r1,r0,#W_FPM_NPTA
+CMP r1,r0
+JMP[EQ] @pde_osp_type_done
+ADDI r3,r14,-2
+LD r1,r3,0
+LD r2,r0,#W_STAT_TYPE
+CALL @ty_exact_same
+CMP r1,r0
+JMP[NE] @pde_osp_type_done
+MOVI r1,72
+CALL @p_err
+pde_osp_type_done:
 SUB r14,r14,r13
 SUB r14,r14,r13
 JMP @pde_st_ok
