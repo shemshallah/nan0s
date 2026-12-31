@@ -4619,12 +4619,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       direct named nested PTA parameters in PTA-returning function definitions
       (p_funcptr_decl recursion, covered by `ncc_cpp_ptaparam_gate` below),
       inner pointer qualifiers/const (inner top-level star qualifiers covered
-      by `ncc_cpp_nestedptacv_gate` below; deeper/multi-layer qualifiers remain
-      open in p_funcptr_type abstract/cast forms, while direct
-      p_funcptr_decl multi-layer forms are covered by
-      `ncc_cpp_nestedptamulti_gate` below) and nested member-function-pointer
-      forms remain open; no new scratch words; gated by
-      `ncc_cpp_nestedptatype_gate`.
+      by `ncc_cpp_nestedptacv_gate` below; deeper/multi-layer qualifiers in
+      p_funcptr_type abstract/cast forms are covered by
+      `ncc_cpp_nestedptamultitype_gate` below, as are direct p_funcptr_decl
+      forms via `ncc_cpp_nestedptamulti_gate` below) and nested
+      member-function-pointer forms remain open; no new scratch words; gated
+      by `ncc_cpp_nestedptatype_gate`.
 - [x] C++ struct/class data member fields with pointer-to-array and nested
       function-pointer PTA declarators: pssfp accepts plain pointer-to-array
       fields (`int (*p)[3]`, `const int (*cp)[3]`) via trailing '[N]' after
@@ -4708,11 +4708,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       conversion mismatches (!C0048) rejected by both hosts; limits: nested
       member-function-pointer PTA forms remain open; multi-star/pointer-to-
       const-pointer nested groupings in direct p_funcptr_decl declarations are
-      covered by `ncc_cpp_nestedptamulti_gate` below while multi-star
-      abstract/cast and struct-field forms remain open; static data members
-      with parenthesized PTA declarators are covered by
-      `ncc_cpp_staticpta_gate` below; no new scratch words; gated by
-      `ncc_cpp_nestedptacv_gate`.
+      covered by `ncc_cpp_nestedptamulti_gate` below and multi-star abstract/cast
+      forms by `ncc_cpp_nestedptamultitype_gate` below while struct-field
+      forms remain open; static data members with parenthesized PTA
+      declarators are covered by `ncc_cpp_staticpta_gate` below; no new
+      scratch words; gated by `ncc_cpp_nestedptacv_gate`.
 - [x] C++ static data members with parenthesized pointer-to-array declarators:
       pssfp stores W_SCLASS in new scratch W_FPM_STATIC and on completion of a
       parenthesized field declarator jumps static declarations to the existing
@@ -5330,9 +5330,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       depth, const-drop, call without deref, return dimension mismatch, deeper
       layer mutation, triple-to-double assignment, double-star wrong init and
       unnamed multi-star forms (!C000B/!C0048/!C0008/!C0017) rejected by both
-      hosts; limits: multi-star abstract/cast p_funcptr_type and pssfp field
-      forms remain open; no new scratch words; gated by
-      `ncc_cpp_nestedptamulti_gate`.
+      hosts; limits: multi-star abstract/cast p_funcptr_type forms are covered by
+      `ncc_cpp_nestedptamultitype_gate` below and pssfp field forms remain
+      open; no new scratch words; gated by `ncc_cpp_nestedptamulti_gate`.
+- [x] Multi-layer pointer qualifiers in abstract/cast nested PTA type-ids:
+      p_funcptr_type pfat_nested resets W_FP_TCMASK/W_FP_TCBIT and parses one
+      or more inner pointer stars with per-layer p_fp_ptr_quals, records
+      const bits in TCMASK, increments stack star count (-4) for extra inner
+      layers, then optional name; pfat_wrap builds pointer-to-const-pointer/
+      function chain and pfat_ref_done propagates top const to W_TCONST;
+      positive covers using aliases/const-top layers, pointer-to-pointer
+      casts, static_cast abstract multi-star type-ids, double-deref calls,
+      sizeof and return values with host clang++/g++ parity and native x86-64;
+      10 negatives cover const top/layer reassignment, const-drop init/cast,
+      wrong alias init, call without deref, return-dimension alias and const
+      alias reassignment (!C000B/!C0048/!C0008) rejected by both hosts;
+      limits: pssfp field and nested member-pointer multi-star forms remain
+      open; no new scratch words; gated by
+      `ncc_cpp_nestedptamultitype_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

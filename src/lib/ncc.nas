@@ -47674,10 +47674,48 @@ CALL @p_adv
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
-; inner top-level pointer object qualifiers replace the outer return-pointer
-; qualifier bits for alias/type-id const propagation
+; parse one or more inner pointer stars with per-layer qualifiers into the
+; TCMASK/TCBIT layer mask; the stack star count (-4) starts at 1 from the
+; outer grouping and increments for each extra inner star so pfat_wrap builds
+; the full pointer-to-const-pointer/function chain
+ST r0,r0,#W_FP_TCMASK
+MOVI r1,1
+ST r1,r0,#W_FP_TCBIT
 CALL @p_fp_ptr_quals
-ST r1,r0,#W_FP_TCMASK
+CMP r1,r0
+JMP[EQ] @pfat_nested_s1_nobit
+LD r2,r0,#W_FP_TCMASK
+LD r3,r0,#W_FP_TCBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_TCMASK
+pfat_nested_s1_nobit:
+LD r2,r0,#W_FP_TCBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_TCBIT
+pfat_nested_stars:
+MOVI r1,#P_STAR
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_nested_stars_done
+CALL @p_adv
+ADDI r5,r14,-4
+LD r1,r5,0
+ADDI r1,r1,1
+ADDI r5,r14,-4
+ST r1,r5,0
+CALL @p_fp_ptr_quals
+CMP r1,r0
+JMP[EQ] @pfat_nested_sn_nobit
+LD r2,r0,#W_FP_TCMASK
+LD r3,r0,#W_FP_TCBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_TCMASK
+pfat_nested_sn_nobit:
+LD r2,r0,#W_FP_TCBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_TCBIT
+JMP @pfat_nested_stars
+pfat_nested_stars_done:
 ; optional inner name is accepted and ignored in abstract type-ids
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
