@@ -15203,8 +15203,25 @@ CALL @p_adv
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
-; inner top-level pointer object qualifiers replace the outer star's flag
+; parse one or more inner pointer layers with per-layer qualifiers; reset
+; the field layer mask so each wrapped layer's const bit lines up with
+; W_FPM_STARS and W_FPM_OBJCONST tracks the last (top-level field) star
+ST r0,r0,#W_FPM_DECMASK
+MOVI r1,1
+ST r1,r0,#W_FPM_DECBIT
 CALL @pssfp_qual_note
+pssfp_npta_stars:
+MOVI r1,#P_STAR
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pssfp_npta_stars_done
+CALL @p_adv
+LD r1,r0,#W_FPM_STARS
+ADDI r1,r1,1
+ST r1,r0,#W_FPM_STARS
+CALL @pssfp_qual_note
+JMP @pssfp_npta_stars
+pssfp_npta_stars_done:
 MOVI r1,1
 ST r1,r0,#W_FPM_NPTA
 JMP @pssfp_name

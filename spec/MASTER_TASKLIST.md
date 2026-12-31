@@ -4708,11 +4708,12 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       conversion mismatches (!C0048) rejected by both hosts; limits: nested
       member-function-pointer PTA forms remain open; multi-star/pointer-to-
       const-pointer nested groupings in direct p_funcptr_decl declarations are
-      covered by `ncc_cpp_nestedptamulti_gate` below and multi-star abstract/cast
-      forms by `ncc_cpp_nestedptamultitype_gate` below while struct-field
-      forms remain open; static data members with parenthesized PTA
-      declarators are covered by `ncc_cpp_staticpta_gate` below; no new
-      scratch words; gated by `ncc_cpp_nestedptacv_gate`.
+      covered by `ncc_cpp_nestedptamulti_gate` below, multi-star abstract/cast forms by
+      `ncc_cpp_nestedptamultitype_gate` below and struct-field forms by
+      `ncc_cpp_ptafieldmulti_gate` below; static data members with
+      parenthesized PTA declarators are covered by
+      `ncc_cpp_staticpta_gate` below; no new scratch words; gated by
+      `ncc_cpp_nestedptacv_gate`.
 - [x] C++ static data members with parenthesized pointer-to-array declarators:
       pssfp stores W_SCLASS in new scratch W_FPM_STATIC and on completion of a
       parenthesized field declarator jumps static declarations to the existing
@@ -5331,8 +5332,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       layer mutation, triple-to-double assignment, double-star wrong init and
       unnamed multi-star forms (!C000B/!C0048/!C0008/!C0017) rejected by both
       hosts; limits: multi-star abstract/cast p_funcptr_type forms are covered by
-      `ncc_cpp_nestedptamultitype_gate` below and pssfp field forms remain
-      open; no new scratch words; gated by `ncc_cpp_nestedptamulti_gate`.
+      `ncc_cpp_nestedptamultitype_gate` below and pssfp field forms by
+      `ncc_cpp_ptafieldmulti_gate` below; no new scratch words; gated by
+      `ncc_cpp_nestedptamulti_gate`.
 - [x] Multi-layer pointer qualifiers in abstract/cast nested PTA type-ids:
       p_funcptr_type pfat_nested resets W_FP_TCMASK/W_FP_TCBIT and parses one
       or more inner pointer stars with per-layer p_fp_ptr_quals, records
@@ -5345,9 +5347,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       10 negatives cover const top/layer reassignment, const-drop init/cast,
       wrong alias init, call without deref, return-dimension alias and const
       alias reassignment (!C000B/!C0048/!C0008) rejected by both hosts;
-      limits: pssfp field and nested member-pointer multi-star forms remain
-      open; no new scratch words; gated by
+      limits: pssfp field multi-star forms are covered by
+      `ncc_cpp_ptafieldmulti_gate` below and nested member-pointer
+      multi-star forms remain open; no new scratch words; gated by
       `ncc_cpp_nestedptamultitype_gate`.
+- [x] Multi-layer pointer qualifiers in nested PTA struct fields: pssfp's
+      nested inner grouping resets W_FPM_DECMASK/W_FPM_DECBIT and parses one
+      or more pointer stars with per-layer pssfp_qual_note, increments
+      W_FPM_STARS for extra inner layers and keeps last-star flag in
+      W_FPM_OBJCONST; pssfp_plain_wrap/pssfp_stars_wrap build pointer-to-
+      const-pointer/function chain and field const marking; positive covers
+      default-initialized pointer-to-const-pointer-to-function, const-top,
+      pointer-to-pointer fields, copy/inheritance/constructor init, field
+      reassignment, double-deref calls, sizeof and return values with host
+      clang++/g++ parity and native x86-64; 10 negatives cover const
+      top-object field reassignment direct/inherited, const-layer mutation,
+      wrong pointer-depth init/assignment, const-drop init, return-dimension
+      mismatch, call without deref and unnamed multi-star field
+      (!C000B/!C0048/!C0008/!C0017) rejected by both hosts; limits: nested
+      member-function-pointer multi-star fields and static multi-star PTA
+      fields remain open; no new scratch words; gated by
+      `ncc_cpp_ptafieldmulti_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
