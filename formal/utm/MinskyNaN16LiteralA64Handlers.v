@@ -7640,13 +7640,16 @@ Proof.
   { unfold s2, lowB.
     exact (a64_guest_state_ok_ldr_w_guest_reg_ri
       bound tn L s1 14 12 b Hstate1 Hidx12_s1 Hb). }
+  assert (Hreg14_s2m :
+    N.land (a64_reg s2 14) a64_mask32 = lowB).
+  { rewrite Hreg14_s2. unfold lowB. apply N_land_mask32_idem. }
   assert (Hstep3 : a64_step s2 = s3).
   { pose proof (a64_step_program_nth_control a64_h_divu_program rest
       2%nat s2 (a64_cbz_w 14 3%N)
       Hk2 eq_refl a64_decode_h_divu_cbz
       Hpc2 Hmem2 Hhalt2 eq_refl) as Hraw.
     rewrite Hraw.
-    rewrite a64_exec_h_divu_cbz, Hreg14_s2.
+    rewrite a64_exec_h_divu_cbz, Hreg14_s2m.
     rewrite (a64_N_eqb_zero_false_of_neq lowB HneB).
     change (a64_set_pc s2 (N.add (a64_pc s2) 4%N) = s3).
     rewrite Hpc2.
@@ -7821,6 +7824,9 @@ Proof.
   { unfold s2, lowB.
     exact (a64_guest_state_ok_ldr_w_guest_reg_ri
       bound tn L s1 14 12 b Hstate1 Hidx12_s1 Hbreg). }
+  assert (Hreg14_s2m :
+    N.land (a64_reg s2 14) a64_mask32 = lowB).
+  { rewrite Hreg14_s2. unfold lowB. apply N_land_mask32_idem. }
   assert (Hidx9_s2 : a64_reg s2 9 = N.of_nat r).
   { unfold s2. rewrite a64_exec_h_addsub_ldr14.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
@@ -7833,7 +7839,7 @@ Proof.
       Hk2 eq_refl a64_decode_h_divu_cbz
       Hpc2 Hmem2 Hhalt2 eq_refl) as Hraw.
     rewrite Hraw.
-    rewrite a64_exec_h_divu_cbz, Hreg14_s2, HcondT.
+    rewrite a64_exec_h_divu_cbz, Hreg14_s2m, HcondT.
     change (a64_set_pc s2 (a64_rel_target19 (a64_pc s2) 3%N) = s3).
     rewrite Hpc2.
     assert (Hpc2f : N.of_nat (4 * 2)%nat = 8%N) by reflexivity.
