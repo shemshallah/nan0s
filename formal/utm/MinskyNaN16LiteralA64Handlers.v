@@ -18802,7 +18802,7 @@ Proof.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg30_s1. }
   assert (Hreg30_s3 : a64_reg s3 30 = a64_reg s 30).
   { unfold s3. exact Hreg30_s2. }
-  assert (Hstate4 : A64GuestStateOk bound tn
+  assert (Hstate4 : A64GuestStateOk bound tn L
     (a64_store_byte s3 a64_uart_base
       (N.land (a64_reg s3 0) 0xFF%N))).
   { apply (a64_guest_state_ok_store_uart bound tn L s3
