@@ -18859,7 +18859,7 @@ Proof.
   assert (Hstep5 : a64_step s4 = s5).
   { rewrite (a64_step_of_fetch s4 a64_ret Hhalt4' Hfetch5).
     cbn [a64_is_control a64_exec].
-    rewrite Hpc4, Hreg30_s4.
+    rewrite Hreg30_s4.
     unfold s5. reflexivity. }
   assert (Hstate5 : A64GuestStateOk bound tn L s5).
   { unfold s5. apply a64_guest_state_ok_set_pc. exact Hstate4'. }
