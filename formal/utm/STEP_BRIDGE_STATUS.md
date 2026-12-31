@@ -3811,6 +3811,12 @@ to the UART, appends it to the output stream, preserves the guest state
 invariant, code fetch, `x0`, `x24`, and the link register `x30`, and
 returns through `x30`.  `a64_store_byte_fetch32_of_nat` records
 code-fetch preservation across the UART byte store.
+`a64_fetch32_program_uart_nth_at`, `a64_fetch_instr_program_uart_nth_at`,
+`a64_step_program_uart_nth_noncontrol`, and
+`a64_step_program_uart_nth_control` generalize program fetch and stepping
+under the UART-overwrite invariant, so embedded helpers remain executable
+after earlier UART output stores; the `uart_c` ready-path theorem is
+proved under that invariant rather than exact program memory.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
