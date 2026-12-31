@@ -4447,8 +4447,10 @@ order for the rest of the P1 C++17 track.
   an existing declaration and in-class definition duplicates remained
   accepted; those are now covered by `ncc_cpp_oolredef_gate` below, while
   duplicate in-class member function declarations are covered by
-  `ncc_cpp_memberdup_gate` below (duplicate data members/nested types remain
-  open); no new scratch words in that slice.
+  `ncc_cpp_memberdup_gate` below and duplicate data members/field-method
+  conflicts by `ncc_cpp_datadup_gate` below (nested types/typedefs/enumerators
+  and field/typedef conflicts remain open); no new scratch words in that
+  slice.
 
 - **Out-of-line static multi-star PTA definitions**
   (`tools/ncc_cpp_oolstaticpta_gate.sh`): `p_at_out_static_ptr` recognizes
@@ -4535,8 +4537,10 @@ order for the rest of the P1 C++17 track.
   followed by definition, lone out-of-line declaration, wrong parameter
   signature and const-method mismatch (`!C0048`), rejected by both hosts.
   Limit: duplicate in-class member function declarations are covered by
-  `ncc_cpp_memberdup_gate` below, while duplicate in-class data members/nested
-  types remain open; new scratch `W_LP_LINKED` at `0xF09F1`.
+  `ncc_cpp_memberdup_gate` below and duplicate data members/field-method
+  conflicts by `ncc_cpp_datadup_gate` below, while duplicate nested
+  types/typedefs/enumerators and field/typedef conflicts remain open; new
+  scratch `W_LP_LINKED` at `0xF09F1`.
 
 - **Reject duplicate in-class member function declarations**
   (`tools/ncc_cpp_memberdup_gate.sh`): new `class_method_dup_check` scans
@@ -4555,8 +4559,32 @@ order for the rest of the P1 C++17 track.
   inline definitions, static/const duplicates, duplicate constructor
   declarations/definitions, destructor duplicates, duplicate conversion
   operators and duplicate ref-qualified methods (`!C0048`), rejected by both
-  hosts.  Limits: duplicate data members/nested types and field/static/type
-  name conflicts remain open; no new scratch words.
+  hosts.  Limits: duplicate data members/field-method conflicts are covered
+  by `ncc_cpp_datadup_gate` below, while duplicate nested types/typedefs/using
+  aliases, enumerator conflicts and field/typedef name conflicts remain open;
+  no new scratch words.
+
+- **Reject duplicate in-class data members and data/method name conflicts**
+  (`tools/ncc_cpp_datadup_gate.sh`): new `class_data_name_check` scans the
+  current class's `TY_MEM` entries (published on every append, including
+  nested down-arena classes) and compares each named member symbol with the
+  current token via `sym_name_eq`, reporting `!C0048` on duplicate names.  It
+  is called before symbol creation for static scalar/array members
+  (`pss_static_go`), pointer/PTA/function-pointer members (`pssfp_name`) and
+  ordinary/bit-field/comma members (`pss_mem_name`).  `p_method_define` also
+  checks ordinary in-class method names (`W_DEFER_SIG`, `W_DEFKIND == 0`)
+  against the completed data table, rejecting data/method conflicts in either
+  declaration order while leaving out-of-line definitions,
+  constructors/destructors, overloads and inherited same-name fields distinct.
+  Positive covers inherited same-name field hiding, comma declarators, static
+  field, PTA field and static PTA field with output and host clang++/g++ C++17
+  parity and native x86-64; 10 negatives cover duplicate fields, static/field
+  conflict, duplicate statics, duplicate PTA/static-PTA fields, duplicate
+  comma declarators, field-then-method, method-then-field,
+  static-then-method and method-then-static conflicts (`!C0048`), rejected by
+  both hosts.  Limits: duplicate nested types/typedefs/using aliases,
+  enumerator conflicts and field/typedef name conflicts remain open; no new
+  scratch words.
 
 ## What else works
 

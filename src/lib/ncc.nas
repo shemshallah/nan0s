@@ -15006,6 +15006,8 @@ MOVI r2,#P_LPAREN
 CMP r1,r2
 JMP[EQ] @pss_mem_not_static
 pss_static_go:
+LD r1,r0,#W_STRUCTID
+CALL @class_data_name_check
 MOVI r1,#SK_MEMBER
 CALL @sym_new_cur
 ST r1,r14,0
@@ -15275,6 +15277,8 @@ JMP[EQ] @pssfp_nm
 MOVI r1,23
 CALL @p_err
 pssfp_nm:
+LD r1,r0,#W_STRUCTID
+CALL @class_data_name_check
 MOVI r1,#SK_MEMBER
 CALL @sym_new_cur
 ST r1,r14,0
@@ -15684,6 +15688,8 @@ MOVI r1,23
 CALL @p_err
 pss_mem_name:
 ST r0,r0,#W_DI_DEFMARK
+LD r1,r0,#W_STRUCTID
+CALL @class_data_name_check
 MOVI r1,#SK_MEMBER
 CALL @sym_new_cur
 ST r1,r14,0
@@ -29965,6 +29971,76 @@ ST r2,r3,0
 JMP @frcc_loop
 frcc_done:
 ADDI r14,r14,-7
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_data_name_check: r1=class type, current token = member name.
+; Scan the class's current data-member table and report !C0048 when an
+; existing named entry (field/static/PTA/function-pointer member) has the
+; same spelling.  Anonymous entries have symbol index 0 and are skipped.
+class_data_name_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; locals: -5 class type, -4 member table ptr, -3 count, -2 scan idx,
+; -1 candidate symbol entry
+LD r1,r0,#W_TKA
+MOVI r2,#K_IDENT
+CMP r1,r2
+JMP[NE] @cdnc_done
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_addr
+LD r2,r1,#TY_MEM
+ADDI r3,r14,-4
+ST r2,r3,0
+LD r2,r1,#TY_NMEM
+ADDI r3,r14,-3
+ST r2,r3,0
+ADDI r3,r14,-2
+ST r0,r3,0
+cdnc_l:
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CMP r1,r2
+JMP[GE] @cdnc_done
+SHL r1,r1,2
+ADDI r3,r14,-4
+LD r2,r3,0
+ADD r1,r2,r1
+LD r1,r1,0
+CMP r1,r0
+JMP[EQ] @cdnc_next
+CALL @sym_entry
+ADDI r3,r14,-1
+ST r1,r3,0
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @cdnc_next
+MOVI r1,72
+CALL @p_err
+cdnc_next:
+ADDI r3,r14,-2
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @cdnc_l
+cdnc_done:
+ADDI r14,r14,-5
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -55325,6 +55401,17 @@ ADD r14,r14,r13
 ST r2,r14,0
 ADD r14,r14,r13
 CALL @reject_func_decl_name
+; in-class ordinary methods cannot share a name with a data member (skip
+; constructors/destructors and out-of-line definitions)
+LD r3,r0,#W_DEFER_SIG
+CMP r3,r0
+JMP[EQ] @pmd_no_data_dup
+LD r3,r0,#W_DEFKIND
+CMP r3,r0
+JMP[NE] @pmd_no_data_dup
+LD r1,r0,#W_METHODTYPE
+CALL @class_data_name_check
+pmd_no_data_dup:
 ; W_METHODTYPE is the type id; helper clobbered r1, reload before mangling
 LD r1,r0,#W_METHODTYPE
 LD r3,r0,#W_TKA+#TK_LEN

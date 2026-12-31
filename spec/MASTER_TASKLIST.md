@@ -5387,9 +5387,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       limits at introduction: duplicate definitions after existing declaration
       and in-class definition duplicates remained accepted, now covered by
       `ncc_cpp_oolredef_gate` below while duplicate in-class member function
-      declarations are covered by `ncc_cpp_memberdup_gate` below (duplicate
-      data members/nested types remain open); no new scratch words in that
-      slice; gated by `ncc_cpp_oolmethod_gate`.
+      declarations are covered by `ncc_cpp_memberdup_gate` below and duplicate
+      data members/field-method conflicts by `ncc_cpp_datadup_gate` below
+      (nested types/typedefs/enumerators and field/typedef conflicts remain
+      open); no new scratch words in that slice; gated by
+      `ncc_cpp_oolmethod_gate`.
 - [x] Out-of-line static multi-star PTA definitions: p_at_out_static_ptr
       recognizes nested direct grouping (* (* [quals] [* [quals]]*
       Class::name lookahead; pde_out_static_ptr parses inner stars/qualifiers
@@ -5463,9 +5465,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       declaration then definition, lone out-of-line declaration, wrong
       parameter and const-method mismatch (!C0048) rejected by both hosts;
       limit: duplicate in-class member function declarations are covered by
-      `ncc_cpp_memberdup_gate` below, while duplicate data members/nested
-      types remain open; new scratch W_LP_LINKED at 0xF09F1; gated by
-      `ncc_cpp_oolredef_gate`.
+      `ncc_cpp_memberdup_gate` below and duplicate data members/field-method
+      conflicts by `ncc_cpp_datadup_gate` below, while duplicate nested
+      types/typedefs/enumerators and field/typedef conflicts remain open; new
+      scratch W_LP_LINKED at 0xF09F1; gated by `ncc_cpp_oolredef_gate`.
 - [x] Reject duplicate in-class member function declarations:
       class_method_dup_check scans earlier SK_FUNC symbols for same mangled
       name (hash/length/name bytes) and matching parameter/const/ref signature
@@ -5481,9 +5484,30 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       definition, duplicate inline definitions, static/const duplicates,
       duplicate ctor declarations/definitions, destructor duplicates,
       duplicate conversion operators and duplicate ref-qualified methods
-      (!C0048) rejected by both hosts; limits: duplicate data members/nested
-      types and field/static/type name conflicts remain open; no new scratch
+      (!C0048) rejected by both hosts; limits: duplicate data
+      members/field-method conflicts are covered by `ncc_cpp_datadup_gate`
+      below, while duplicate nested types/typedefs/using aliases, enumerator
+      conflicts and field/typedef name conflicts remain open; no new scratch
       words; gated by `ncc_cpp_memberdup_gate`.
+- [x] Reject duplicate in-class data members and data/method name conflicts:
+      class_data_name_check scans current TY_MEM entries (published on every
+      append, including nested down-arena classes) comparing each named member
+      symbol with current token via sym_name_eq, reporting !C0048; called
+      before symbol creation for static scalar/array (pss_static_go),
+      pointer/PTA/function-pointer (pssfp_name) and ordinary/bit-field/comma
+      (pss_mem_name) members; p_method_define also checks ordinary in-class
+      method names (W_DEFER_SIG, W_DEFKIND==0) against the completed data table
+      rejecting data/method conflicts in either order while leaving
+      out-of-line definitions, ctors/dtors, overloads and inherited same-name
+      fields distinct; positive covers inherited same-name field hiding, comma
+      declarators, static/PTA/static-PTA fields with output and host
+      clang++/g++ parity and native x86-64; 10 negatives cover duplicate
+      fields, static/field, duplicate statics, duplicate PTA/static-PTA,
+      duplicate comma declarators, field-then-method, method-then-field,
+      static-then-method and method-then-static conflicts (!C0048) rejected by
+      both hosts; limits: duplicate nested types/typedefs/using aliases,
+      enumerator conflicts and field/typedef conflicts remain open; no new
+      scratch words; gated by `ncc_cpp_datadup_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
