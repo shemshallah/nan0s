@@ -10232,7 +10232,12 @@ Proof.
   { exact Hstate6. }
   split.
   { unfold s6. exact Hhalt5. }
-  { unfold s6. rewrite Hout5. reflexivity. }
+  { unfold s6. change (a64_out s5 =
+      a64_out s ++
+        [N.land
+          (N.land (nth r (lp_reg L) 0%N) a64_mask32)
+          0xFF%N]).
+    rewrite Hout5. reflexivity. }
 Qed.
 
 Print Assumptions a64_decode_h_jmp_mov.
