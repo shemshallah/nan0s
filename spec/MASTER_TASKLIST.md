@@ -5192,8 +5192,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const-drop assignment, const-dropping return, member/static
       declaration-definition conflicts both ways and local const PTA pointer
       mutation (!C000B/!C0061) rejected by both hosts; limits: free-function
-      PTA conflicts parsed by p_funcptr_decl/pfpd_outer and deeper element-
-      type cv mismatches remain unchecked; no new scratch words; gated by
+      PTA conflicts parsed by p_funcptr_decl/pfpd_outer are covered by
+      `ncc_outer_retconflict_gate` below and deeper element-type cv
+      mismatches remain unchecked; no new scratch words; gated by
       `ncc_cpp_ptaretconst_gate`.
 - [x] Comma-separated local parenthesized declarators: p_decl's
       p_at_funcptr_decl branch continues on ',' through pd_one instead of
@@ -5252,8 +5253,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       static member mismatch and member PTA dimension mismatch (!C0061)
       rejected by both hosts; limits: enum types remain modeled as int for
       return-type identity, out-of-line conversion-operator definitions to
-      undeclared target types and free-function PTA conflicts on the
-      pfpd_outer path remain unchecked; no new scratch words; gated by
+      undeclared target types remain unchecked and free-function PTA
+      conflicts on the pfpd_outer path are covered by
+      `ncc_outer_retconflict_gate` below; no new scratch words; gated by
       `ncc_rettype_conflict_gate`.
 - [x] Static local function-pointer/PTA storage and guarded initialization:
       p_decl passes mode 5 to p_funcptr_decl for parenthesized declarators
@@ -5293,6 +5295,20 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       string/integer conversion diagnostics remain pre-existing; new scratch
       W_SLG_GUARD 0xF09EF, W_SLG_L1 0xF09F0; gated by
       `ncc_staticlocal_init_gate`.
+- [x] Conflicting free function returns on the pfpd_outer path:
+      pfpd_outer_final populates the new SK_FUNC symbol's SY_KIND/SY_TYPE/
+      SY_NP/SY_ARG before calling func_retconst_conflict_check, so free
+      functions returning pointer-to-array or pointer-to-function diagnose
+      conflicting return types against earlier same-name/same-parameter
+      symbols via existing return-const/PTA-pointee/exact-type checks
+      (!C0061); positive covers matching repeated PTA declarations/
+      definitions, const-base PTA and function-pointer returns with host
+      clang++/g++ parity and native x86-64; 10 negatives cover PTA dimension/
+      const-base/inner-pointer-const mismatches both ways, repeated
+      conflicting declarations, function-pointer scalar-return/parameter
+      mismatches, cross normal/outer conflicts both ways and parameterized
+      PTA return mismatch (!C0061) rejected by both hosts; limits: no new
+      scratch words; gated by `ncc_outer_retconflict_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

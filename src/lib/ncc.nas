@@ -29765,6 +29765,7 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+
 ; func_retconst_conflict_check: r1=new function/method symbol index.  Scan
 ; earlier SK_FUNC symbols with identical name and parameter signature (via
 ; sym_same_sig) and reject a mismatch in top-level return const,
@@ -49396,6 +49397,15 @@ LD r3,r0,#W_FUNCARG
 ST r3,r1,#SY_ARG
 ST r0,r1,#SY_ENTRY
 ST r0,r1,#SY_SIZE
+; diagnose conflicting return types on the pfpd_outer function path using
+; the same name/signature scan as normal functions (new symbol is skipped)
+LD r1,r0,#W_FPSYM
+CALL @func_retconst_conflict_check
+MOVI r1,#P_LBRACE
+CALL @p_at_p
+CMP r1,r0
+JMP[NE] @pfpd_outer_body
+JMP @pfpd_ret
 MOVI r1,#P_LBRACE
 CALL @p_at_p
 CMP r1,r0

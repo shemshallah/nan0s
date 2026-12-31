@@ -4217,8 +4217,9 @@ order for the rest of the P1 C++17 track.
   pointee-const conflicts in both directions and local const PTA pointer
   mutation (`!C000B`/`!C0061`), rejected by both hosts.  Limits:
   free-function PTA declaration conflicts parsed through
-  `p_funcptr_decl`/`pfpd_outer` and deeper element-type cv mismatches inside
-  PTA element types remain unchecked; no new scratch words.
+  `p_funcptr_decl`/`pfpd_outer` are covered by
+  `ncc_outer_retconflict_gate` below; deeper element-type cv mismatches
+  inside PTA element types remain unchecked; no new scratch words.
 
 - **Comma-separated local parenthesized declarators**
   (`tools/ncc_local_fpcomma_gate.sh`): `p_decl`'s parenthesized-declarator
@@ -4286,8 +4287,9 @@ order for the rest of the P1 C++17 track.
   both directions, static member mismatch and member PTA return dimension
   mismatch (`!C0061`), rejected by both hosts.  Limits: enum types remain
   modeled as `int` for return-type identity; out-of-line conversion-operator
-  definitions to undeclared target types and free-function PTA conflicts on
-  the `pfpd_outer` path remain unchecked; no new scratch words.
+  definitions to undeclared target types remain unchecked and free-function
+  PTA conflicts on the `pfpd_outer` path are covered by
+  `ncc_outer_retconflict_gate` below; no new scratch words.
 
 - **Static local function-pointer/PTA storage and guarded initialization**
   (`tools/ncc_staticlocal_fp_gate.sh`): `p_decl` passes mode 5 to
@@ -4334,6 +4336,22 @@ order for the rest of the P1 C++17 track.
   Limits: guards are simple non-thread-safe flags; malformed scalar string/
   integer conversion diagnostics remain pre-existing; new scratch
   `W_SLG_GUARD`/`W_SLG_L1` at `0xF09EF`..`0xF09F0`.
+
+- **Conflicting free function returns on the `pfpd_outer` path**
+  (`tools/ncc_outer_retconflict_gate.sh`): `pfpd_outer_final` now populates
+  the new `SK_FUNC` symbol's `SY_KIND`/`SY_TYPE`/`SY_NP`/`SY_ARG` fields
+  before calling `func_retconst_conflict_check`, so free functions returning
+  pointer-to-array or pointer-to-function diagnose conflicting return types
+  against earlier same-name/same-parameter symbols through the existing
+  return-const, PTA-pointee-const and exact-type checks (`!C0061`).
+  Positive covers matching repeated free PTA declarations/definitions,
+  const-base PTA returns and function-pointer returns with host
+  clang++/g++ C++17 parity and native x86-64; 10 negatives cover PTA
+  dimension, const-base and inner-pointer-const mismatches in both
+  directions, repeated conflicting declarations, function-pointer
+  scalar-return and parameter mismatches, cross normal/outer return-type
+  conflicts both ways and parameterized PTA return mismatch (`!C0061`),
+  rejected by both hosts.  Limits: no new scratch words.
 
 ## What else works
 
