@@ -3742,7 +3742,12 @@ guest store.  Composing the three phases with both embedded `mkhead`
 calls, `a64_run_h_stw_program` proves the full 29-step native word-store
 handler: it computes the masked guest address and two-header word,
 updates the guest memory at that cell, and preserves `LPState` layout,
-halt status, and output.  `a64_run_h_ldb_program` proves the
+halt status, and output.  The native load-normal handler program
+(`a64_h_ldn_program`) embeds the `cls` routine after its main code, and
+`a64_run_h_ldn_cls` re-proves the ten-step `cls` call at that non-zero
+code offset, including both valid and invalid classification returns,
+while preserving the handler's address, saved class, destination index,
+and guest-layout registers.  `a64_run_h_ldb_program` proves the
 native byte-load handler (`ldr w13; add w2; lsr w3,#2; and w3,w23;
 ldr x1; ubfx x1,#16,#32; ubfx w4,w2,#0,#2; lsl w4,#3;
 lsr w1,w1,w4; ubfx w1,#0,#8; str w1,[x21,x9,lsl#2]; b loop`): it
