@@ -3747,7 +3747,12 @@ halt status, and output.  The native load-normal handler program
 `a64_run_h_ldn_cls` re-proves the ten-step `cls` call at that non-zero
 code offset, including both valid and invalid classification returns,
 while preserving the handler's address, saved class, destination index,
-and guest-layout registers.  `a64_run_h_ldb_program` proves the
+and guest-layout registers.  The phase lemmas
+`a64_run_h_ldn_to_call1` and `a64_run_h_ldn_after_call1` execute the
+surrounding load-normal instructions around the two `cls` calls: they
+compute the masked guest cell address, load the guest cell, extract the
+high and byte-swapped low header halves, save the high-width register,
+and preserve `A64GuestStateOk` and code memory.  `a64_run_h_ldb_program` proves the
 native byte-load handler (`ldr w13; add w2; lsr w3,#2; and w3,w23;
 ldr x1; ubfx x1,#16,#32; ubfx w4,w2,#0,#2; lsl w4,#3;
 lsr w1,w1,w4; ubfx w1,#0,#8; str w1,[x21,x9,lsl#2]; b loop`): it
