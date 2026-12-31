@@ -18717,7 +18717,8 @@ Proof.
   assert (Hhalt3 : a64_halted s3 = false).
   { unfold s3. exact Hhalt2. }
   assert (Hhalt4 : a64_halted s4 = false).
-  { unfold s4. rewrite a64_store_byte_halted. exact Hhalt3. }
+  { unfold s4. cbn [a64_halted a64_set_pc].
+    rewrite a64_store_byte_halted. exact Hhalt3. }
   assert (Hmem1 : a64_mem s1 = a64_program_mem a64_uart_c_program rest).
   { unfold s1. rewrite a64_exec_h_putc_ldr14. exact Hmem. }
   assert (Hmem2 : a64_mem s2 = a64_program_mem a64_uart_c_program rest).
@@ -18828,7 +18829,8 @@ Proof.
   assert (Hstate4' : A64GuestStateOk bound tn L s4).
   { unfold s4. apply a64_guest_state_ok_set_pc. exact Hstate4. }
   assert (Hhalt4' : a64_halted s4 = false).
-  { unfold s4. rewrite a64_store_byte_halted. exact Hhalt3. }
+  { unfold s4. cbn [a64_halted a64_set_pc].
+    rewrite a64_store_byte_halted. exact Hhalt3. }
   assert (Hreg30_s4 : a64_reg s4 30 = a64_reg s 30).
   { unfold s4. cbn [a64_reg a64_set_pc].
     rewrite a64_store_byte_reg. exact Hreg30_s3. }
@@ -18886,9 +18888,9 @@ Proof.
     a64_out s ++ [N.land (a64_reg s 0) 0xFF%N]).
   { unfold s4. cbn [a64_out a64_set_pc].
     rewrite a64_store_byte_uart_out.
-    unfold s3, s2, s1.
-    cbn [a64_out a64_set_pc].
-    rewrite Hreg0_s3. reflexivity. }
+    assert (Ho3 : a64_out s3 = a64_out s).
+    { unfold s3, s2, s1. reflexivity. }
+    rewrite Ho3, Hreg0_s3. reflexivity. }
   assert (Hmem4 : a64_mem s4 =
     a64_mem
       (a64_store_byte s a64_uart_base
