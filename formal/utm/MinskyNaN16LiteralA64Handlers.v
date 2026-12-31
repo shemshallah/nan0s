@@ -12354,6 +12354,336 @@ Proof.
   { unfold s3, s2, s1. reflexivity. }
 Qed.
 
+Definition a64_h_keyq_program : list A64Instr :=
+  [a64_ldr_w 14 24 6%N;
+   a64_ubfx false 14 14 4%N 1%N;
+   a64_cbz_w 14 3%N;
+   a64_str_w_idx 31 21 9;
+   a64_b 8%N;
+   a64_ldr_w 2 24 0%N;
+   a64_ubfx false 2 2 0%N 8%N;
+   a64_subs_w_imm 31 2 127%N;
+   a64_b_cond 1%N 2%N;
+   a64_movz_w 2 8%N 0%nat;
+   a64_str_w_idx 2 21 9;
+   a64_b 1%N].
+
+Definition a64_h_keyq_flag (s : A64State) : N :=
+  N.land
+    (a64_ubfx_val false
+      (N.land
+        (a64_mem s (a64_offset_addr (a64_reg s 24) 6%N))
+        a64_mask32)
+      4%N 1%N)
+    a64_mask32.
+
+Definition a64_h_keyq_byte (s : A64State) : N :=
+  a64_ubfx_val false
+    (N.land
+      (a64_mem s (a64_offset_addr (a64_reg s 24) 0%N))
+      a64_mask32)
+    0%N 8%N.
+
+Definition a64_h_keyq_zf (s : A64State) : N :=
+  N.eqb
+    (a64_sub_w (N.land (a64_h_keyq_byte s) a64_mask32) 127%N)
+    0%N.
+
+Lemma a64_decode_h_keyq_ubfx14 :
+  a64_decode_word (a64_word (a64_ubfx false 14 14 4%N 1%N)) =
+  Some (a64_ubfx false 14 14 4%N 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_h_keyq_b8 :
+  a64_decode_word (a64_word (a64_b 8%N)) =
+  Some (a64_b 8%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_h_keyq_ldr2 :
+  a64_decode_word (a64_word (a64_ldr_w 2 24 0%N)) =
+  Some (a64_ldr_w 2 24 0%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_h_keyq_ubfx2 :
+  a64_decode_word (a64_word (a64_ubfx false 2 2 0%N 8%N)) =
+  Some (a64_ubfx false 2 2 0%N 8%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_h_keyq_cmp127 :
+  a64_decode_word (a64_word (a64_subs_w_imm 31 2 127%N)) =
+  Some (a64_subs_w_imm 31 2 127%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_h_keyq_bne :
+  a64_decode_word (a64_word (a64_b_cond 1%N 2%N)) =
+  Some (a64_b_cond 1%N 2%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_h_keyq_movz2 :
+  a64_decode_word (a64_word (a64_movz_w 2 8%N 0%nat)) =
+  Some (a64_movz_w 2 8%N 0%nat).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_h_keyq_b1 :
+  a64_decode_word (a64_word (a64_b 1%N)) =
+  Some (a64_b 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_rel_target_h_keyq_b8 :
+  a64_rel_target 16%N 8%N = 48%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_rel_target19_h_keyq_bne :
+  a64_rel_target19 32%N 2%N = 40%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_rel_target_h_keyq_loop :
+  a64_rel_target 44%N 1%N = 48%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_exec_h_keyq_ubfx14 :
+  forall s,
+    a64_exec (a64_ubfx false 14 14 4%N 1%N) s =
+    a64_set_reg s 14
+      (a64_ubfx_val false (a64_reg s 14) 4%N 1%N).
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_h_keyq_ldr2 :
+  forall s,
+    a64_exec (a64_ldr_w 2 24 0%N) s =
+    a64_set_reg s 2
+      (N.land
+        (a64_mem s (a64_offset_addr (a64_reg s 24) 0%N))
+        a64_mask32).
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_h_keyq_ubfx2 :
+  forall s,
+    a64_exec (a64_ubfx false 2 2 0%N 8%N) s =
+    a64_set_reg s 2
+      (a64_ubfx_val false (a64_reg s 2) 0%N 8%N).
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_h_keyq_cmp127 :
+  forall s,
+    a64_exec (a64_subs_w_imm 31 2 127%N) s =
+    a64_set_nzcv s
+      (N.eqb
+        (a64_sub_w (N.land (a64_reg s 2) a64_mask32) 127%N) 0%N)
+      (N.leb 127%N (N.land (a64_reg s 2) a64_mask32))
+      (a64_sign_bit false
+        (a64_sub_w (N.land (a64_reg s 2) a64_mask32) 127%N))
+      (a64_overflow_sub false
+        (N.land (a64_reg s 2) a64_mask32) 127%N
+        (a64_sub_w (N.land (a64_reg s 2) a64_mask32) 127%N)).
+Proof.
+  intro s. unfold a64_exec. cbn zeta. cbn [Nat.eqb].
+  reflexivity.
+Qed.
+
+Lemma a64_exec_h_keyq_bne :
+  forall s,
+    a64_exec (a64_b_cond 1%N 2%N) s =
+    a64_set_pc s
+      (if negb (a64_zf s)
+       then a64_rel_target19 (a64_pc s) 2%N
+       else N.add (a64_pc s) 4%N).
+Proof.
+  intro s. unfold a64_exec. cbn zeta.
+  unfold a64_cond_holds. cbn [N.to_nat].
+  reflexivity.
+Qed.
+
+Lemma a64_exec_h_keyq_movz2 :
+  forall s,
+    a64_exec (a64_movz_w 2 8%N 0%nat) s =
+    a64_set_reg s 2 (N.of_nat 8%nat).
+Proof.
+  intros.
+  unfold a64_exec. cbn zeta.
+  change (a64_set_reg s 2
+    (a64_shift_imm16 8%N 0%nat a64_mask32) =
+    a64_set_reg s 2 (N.of_nat 8%nat)).
+  assert (H : a64_shift_imm16 8%N 0%nat a64_mask32 =
+    N.of_nat 8%nat) by (vm_compute; reflexivity).
+  rewrite H. reflexivity.
+Qed.
+
+Lemma a64_run_h_keyq_busy :
+  forall bound tn L s rest r,
+    (bound <= 4366)%nat ->
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_program_mem a64_h_keyq_program rest ->
+    a64_halted s = false ->
+    a64_reg s 9 = N.of_nat r ->
+    (r < 16)%nat ->
+    N.eqb (a64_h_keyq_flag s) 0%N = false ->
+    a64_pc (a64_run 5%nat s) = 48%N /\
+    A64GuestStateOk bound tn
+      (a64_guest_lp_set_reg L r 0%N)
+      (a64_run 5%nat s) /\
+    a64_halted (a64_run 5%nat s) = false /\
+    a64_out (a64_run 5%nat s) = a64_out s.
+Proof.
+  intros bound tn L s rest r Hb Hstate Hpc Hmem Hhalt
+    Hidx9 Hr Hbusy.
+  set (flagbase := N.land
+    (a64_mem s (a64_offset_addr (a64_reg s 24) 6%N)) a64_mask32).
+  set (flagv := N.land
+    (a64_ubfx_val false flagbase 4%N 1%N) a64_mask32).
+  assert (Hbusy' : N.eqb flagv 0%N = false).
+  { unfold flagv, flagbase, a64_h_keyq_flag. exact Hbusy. }
+  set (s1 := a64_set_pc
+    (a64_exec (a64_ldr_w 14 24 6%N) s) 4%N).
+  set (s2 := a64_set_pc
+    (a64_exec (a64_ubfx false 14 14 4%N 1%N) s1) 8%N).
+  set (s3 := a64_set_pc s2 12%N).
+  set (s4 := a64_set_pc
+    (a64_exec (a64_str_w_idx 31 21 9) s3) 16%N).
+  set (s5 := a64_set_pc s4 48%N).
+  assert (Hk0 : (0 < length a64_h_keyq_program)%nat) by (simpl; lia).
+  assert (Hk1 : (1 < length a64_h_keyq_program)%nat) by (simpl; lia).
+  assert (Hk2 : (2 < length a64_h_keyq_program)%nat) by (simpl; lia).
+  assert (Hk3 : (3 < length a64_h_keyq_program)%nat) by (simpl; lia).
+  assert (Hk4 : (4 < length a64_h_keyq_program)%nat) by (simpl; lia).
+  assert (Hpc0 : a64_pc s = N.of_nat (4 * 0)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hpc1 : a64_pc s1 = N.of_nat (4 * 1)%nat) by reflexivity.
+  assert (Hpc2 : a64_pc s2 = N.of_nat (4 * 2)%nat) by reflexivity.
+  assert (Hpc3 : a64_pc s3 = N.of_nat (4 * 3)%nat) by reflexivity.
+  assert (Hpc4 : a64_pc s4 = N.of_nat (4 * 4)%nat) by reflexivity.
+  assert (Hhalt1 : a64_halted s1 = false).
+  { unfold s1. rewrite a64_exec_h_putc_ldr14. exact Hhalt. }
+  assert (Hhalt2 : a64_halted s2 = false).
+  { unfold s2. rewrite a64_exec_h_keyq_ubfx14. exact Hhalt1. }
+  assert (Hhalt3 : a64_halted s3 = false).
+  { unfold s3. exact Hhalt2. }
+  assert (Hhalt4 : a64_halted s4 = false).
+  { unfold s4. rewrite a64_exec_h_divu_strzr. exact Hhalt3. }
+  assert (Hmem1 : a64_mem s1 = a64_program_mem a64_h_keyq_program rest).
+  { unfold s1. rewrite a64_exec_h_putc_ldr14. exact Hmem. }
+  assert (Hmem2 : a64_mem s2 = a64_program_mem a64_h_keyq_program rest).
+  { unfold s2. rewrite a64_exec_h_keyq_ubfx14. exact Hmem1. }
+  assert (Hmem3 : a64_mem s3 = a64_program_mem a64_h_keyq_program rest).
+  { unfold s3. exact Hmem2. }
+  assert (Hstep1 : a64_step s = s1).
+  { pose proof (a64_step_program_nth_noncontrol a64_h_keyq_program rest
+      0%nat s (a64_ldr_w 14 24 6%N)
+      Hk0 eq_refl a64_decode_h_putc_ldr14
+      Hpc0 Hmem Hhalt eq_refl) as Hraw.
+    rewrite Hraw. unfold s1. rewrite Hpc.
+    cbn [Nat.mul N.of_nat N.add].
+    reflexivity. }
+  assert (Hstep2 : a64_step s1 = s2).
+  { pose proof (a64_step_program_nth_noncontrol a64_h_keyq_program rest
+      1%nat s1 (a64_ubfx false 14 14 4%N 1%N)
+      Hk1 eq_refl a64_decode_h_keyq_ubfx14
+      Hpc1 Hmem1 Hhalt1 eq_refl) as Hraw.
+    rewrite Hraw. unfold s2. rewrite Hpc1.
+    cbn [Nat.mul N.of_nat N.add].
+    reflexivity. }
+  assert (Hstate1 : A64GuestStateOk bound tn L s1).
+  { unfold s1. rewrite a64_exec_h_putc_ldr14.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate. }
+  assert (Hstate2 : A64GuestStateOk bound tn L s2).
+  { unfold s2. rewrite a64_exec_h_keyq_ubfx14.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate1. }
+  assert (Hreg14_s1 : a64_reg s1 14 = flagbase).
+  { unfold s1, flagbase. rewrite a64_exec_h_putc_ldr14.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. reflexivity. }
+  assert (Hreg14_s2 : a64_reg s2 14 =
+    a64_ubfx_val false flagbase 4%N 1%N).
+  { unfold s2. rewrite a64_exec_h_keyq_ubfx14.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    rewrite Hreg14_s1. reflexivity. }
+  assert (Hflag_s2 : N.land (a64_reg s2 14) a64_mask32 = flagv).
+  { rewrite Hreg14_s2. unfold flagv. reflexivity. }
+  assert (Hstep3 : a64_step s2 = s3).
+  { pose proof (a64_step_program_nth_control a64_h_keyq_program rest
+      2%nat s2 (a64_cbz_w 14 3%N)
+      Hk2 eq_refl a64_decode_h_divu_cbz
+      Hpc2 Hmem2 Hhalt2 eq_refl) as Hraw.
+    rewrite Hraw.
+    rewrite a64_exec_h_divu_cbz, Hflag_s2, Hbusy'.
+    change (a64_set_pc s2 (N.add (a64_pc s2) 4%N) = s3).
+    rewrite Hpc2.
+    assert (Hpc2f : N.of_nat (4 * 2)%nat = 8%N) by reflexivity.
+    rewrite Hpc2f.
+    cbn [N.add].
+    unfold s3. reflexivity. }
+  assert (Hstate3 : A64GuestStateOk bound tn L s3).
+  { unfold s3. apply a64_guest_state_ok_set_pc. exact Hstate2. }
+  assert (Hreg9_s1 : a64_reg s1 9 = N.of_nat r).
+  { unfold s1. rewrite a64_exec_h_putc_ldr14.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hidx9. }
+  assert (Hreg9_s2 : a64_reg s2 9 = N.of_nat r).
+  { unfold s2. rewrite a64_exec_h_keyq_ubfx14.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg9_s1. }
+  assert (Hreg9_s3 : a64_reg s3 9 = N.of_nat r).
+  { unfold s3. exact Hreg9_s2. }
+  assert (Hstep4 : a64_step s3 = s4).
+  { pose proof (a64_step_program_nth_noncontrol a64_h_keyq_program rest
+      3%nat s3 (a64_str_w_idx 31 21 9)
+      Hk3 eq_refl a64_decode_h_divu_strzr
+      Hpc3 Hmem3 Hhalt3 eq_refl) as Hraw.
+    rewrite Hraw. unfold s4. rewrite Hpc3.
+    cbn [Nat.mul N.of_nat N.add].
+    reflexivity. }
+  assert (Hstate_str : A64GuestStateOk bound tn
+    (a64_guest_lp_set_reg L r 0%N)
+    (a64_exec (a64_str_w_idx 31 21 9) s3)).
+  { apply (a64_guest_state_ok_str_w_guest_zr
+      bound tn L s3 r Hb Hstate3 Hreg9_s3 Hr). }
+  assert (Hstate4 : A64GuestStateOk bound tn
+    (a64_guest_lp_set_reg L r 0%N) s4).
+  { unfold s4. apply a64_guest_state_ok_set_pc. exact Hstate_str. }
+  assert (Hbase21_s3 : a64_reg s3 21 = a64_guest_reg_base).
+  { apply (a64_guest_state_ok_base21 bound tn L s3 Hstate3). }
+  assert (Hfetch5 : a64_fetch_instr s4 = Some (a64_b 8%N)).
+  { unfold a64_fetch_instr.
+    change (a64_decode_word
+      (a64_fetch32 (a64_mem s4) (N.of_nat (4 * 4)%nat)) =
+      Some (a64_b 8%N)).
+    change (a64_decode_word
+      (a64_fetch32
+        (a64_mem (a64_exec (a64_str_w_idx 31 21 9) s3))
+        (N.of_nat (4 * 4)%nat)) =
+      Some (a64_b 8%N)).
+    rewrite (a64_guest_str_w_idx_zr_fetch_program_nth
+      a64_h_keyq_program rest s3 r 4 ltac:(lia) Hk4 Hmem3
+      Hbase21_s3 Hreg9_s3 Hr).
+    change (a64_decode_word
+      (N.land (a64_word (a64_b 8%N)) a64_mask32) =
+      Some (a64_b 8%N)).
+    rewrite a64_decode_word_mask32.
+    apply a64_decode_h_keyq_b8. }
+  assert (Hstep5 : a64_step s4 = s5).
+  { rewrite (a64_step_of_fetch s4 (a64_b 8%N) Hhalt4 Hfetch5).
+    cbn [a64_is_control a64_exec].
+    rewrite Hpc4.
+    assert (Hpc4f : N.of_nat (4 * 4)%nat = 16%N) by reflexivity.
+    rewrite Hpc4f, a64_rel_target_h_keyq_b8.
+    unfold s5. reflexivity. }
+  assert (Hstate5 : A64GuestStateOk bound tn
+    (a64_guest_lp_set_reg L r 0%N) s5).
+  { unfold s5. apply a64_guest_state_ok_set_pc. exact Hstate4. }
+  assert (Hrun5 : a64_run 5%nat s = s5).
+  { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
+    rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
+    reflexivity. }
+  rewrite Hrun5.
+  split.
+  { unfold s5. reflexivity. }
+  split.
+  { exact Hstate5. }
+  split.
+  { unfold s5, s4, s3, s2, s1. exact Hhalt. }
+  { unfold s5, s4, s3, s2, s1. reflexivity. }
+Qed.
+
 Print Assumptions a64_decode_h_jmp_mov.
 Print Assumptions a64_decode_h_jmp_branch.
 Print Assumptions a64_rel_target_h_jmp.
@@ -12753,3 +13083,25 @@ Print Assumptions a64_exec_h_vpeek_ldrh.
 Print Assumptions a64_exec_h_vpeek_str.
 Print Assumptions a64_run_h_vpeek_in.
 Print Assumptions a64_run_h_vpeek_out.
+Print Assumptions a64_h_keyq_program.
+Print Assumptions a64_h_keyq_flag.
+Print Assumptions a64_h_keyq_byte.
+Print Assumptions a64_h_keyq_zf.
+Print Assumptions a64_decode_h_keyq_ubfx14.
+Print Assumptions a64_decode_h_keyq_b8.
+Print Assumptions a64_decode_h_keyq_ldr2.
+Print Assumptions a64_decode_h_keyq_ubfx2.
+Print Assumptions a64_decode_h_keyq_cmp127.
+Print Assumptions a64_decode_h_keyq_bne.
+Print Assumptions a64_decode_h_keyq_movz2.
+Print Assumptions a64_decode_h_keyq_b1.
+Print Assumptions a64_rel_target_h_keyq_b8.
+Print Assumptions a64_rel_target19_h_keyq_bne.
+Print Assumptions a64_rel_target_h_keyq_loop.
+Print Assumptions a64_exec_h_keyq_ubfx14.
+Print Assumptions a64_exec_h_keyq_ldr2.
+Print Assumptions a64_exec_h_keyq_ubfx2.
+Print Assumptions a64_exec_h_keyq_cmp127.
+Print Assumptions a64_exec_h_keyq_bne.
+Print Assumptions a64_exec_h_keyq_movz2.
+Print Assumptions a64_run_h_keyq_busy.

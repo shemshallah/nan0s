@@ -4815,6 +4815,8 @@ def main() -> int:
                 "Definition a64_h_vpeek_program",
                 "Lemma a64_run_h_vpeek_in",
                 "Lemma a64_run_h_vpeek_out",
+                "Definition a64_h_keyq_program",
+                "Lemma a64_run_h_keyq_busy",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
