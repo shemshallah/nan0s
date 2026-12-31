@@ -2042,6 +2042,16 @@ Proof.
   { change (a64_step (a64_step (a64_step s)) = s3).
     rewrite Hstep1, Hstep2, Hstep3.
     reflexivity. }
+  assert (Hok5 : a64_uart_overwrite_ok (a64_mem s5)
+    (a64_program_mem a64_uart_c_program rest)).
+  { unfold s5. cbn [a64_mem a64_set_pc]. exact Hok4. }
+  assert (Hreg29_s4 : a64_reg s4 29 = a64_reg s 29).
+  { unfold s4. cbn [a64_reg a64_set_pc].
+    rewrite a64_store_byte_reg.
+    unfold s3, s2, s1.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. reflexivity. }
+  assert (Hreg29_s5 : a64_reg s5 29 = a64_reg s 29).
+  { unfold s5. exact Hreg29_s4. }
   assert (Hrun5 : a64_run 5%nat s = s5).
   { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
@@ -18780,8 +18790,11 @@ Lemma a64_run_uart_c_program :
     a64_halted (a64_run 5%nat s) = false /\
     a64_out (a64_run 5%nat s) =
       a64_out s ++ [N.land (a64_reg s 0) 0xFF%N] /\
+    a64_uart_overwrite_ok (a64_mem (a64_run 5%nat s))
+      (a64_program_mem a64_uart_c_program rest) /\
     a64_reg (a64_run 5%nat s) 0 = a64_reg s 0 /\
     a64_reg (a64_run 5%nat s) 24 = a64_uart_base /\
+    a64_reg (a64_run 5%nat s) 29 = a64_reg s 29 /\
     a64_reg (a64_run 5%nat s) 30 = a64_reg s 30.
 Proof.
   intros bound tn L s rest Hb Hstate Hpc Hok Hhalt H24 Hready.
@@ -18984,9 +18997,13 @@ Proof.
   split.
   { unfold s5. exact Hout4. }
   split.
+  { exact Hok5. }
+  split.
   { exact Hreg0_s5. }
   split.
   { exact Hreg24_s5. }
+  split.
+  { exact Hreg29_s5. }
   { exact Hreg30_s5. }
 Qed.
 
