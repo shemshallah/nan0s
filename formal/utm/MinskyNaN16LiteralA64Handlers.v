@@ -8713,7 +8713,7 @@ Definition a64_h_stb_result
     a64_ubfx_val true (N.land cell a64_mask64) 16%N 32%N in
   let byteidx := a64_ubfx_val false addr 0%N 2%N in
   let shift := a64_shift_val false a64_shift_lsl byteidx 3%N in
-  let mask0 := a64_shift_imm16 255%N 0 a64_mask32 in
+  let mask0 := a64_shift_imm16 255%N 0%nat a64_mask32 in
   let mask := a64_shift_val false a64_shift_lsl mask0 shift in
   let cleared :=
     a64_logic_shift_val false a64_op_and true
@@ -8726,8 +8726,8 @@ Definition a64_h_stb_result
       (N.land cleared a64_mask32) (N.land byte a64_mask32) in
   let head :=
     a64_insert_imm16
-      (a64_shift_imm16 0x7FF8%N 3%N a64_mask64)
-      0xF87F%N 0%N a64_mask64 in
+      (a64_shift_imm16 0x7FF8%N 3%nat a64_mask64)
+      0xF87F%N 0%nat a64_mask64 in
   let word :=
     a64_logic_shift_val true a64_op_orr false
       head inserted a64_shift_lsl 16%N in
