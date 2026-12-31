@@ -18765,23 +18765,20 @@ Proof.
   assert (Hreg14_s1 : a64_reg s1 14 = flag).
   { unfold s1, flag. rewrite a64_exec_h_putc_ldr14.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. reflexivity. }
-  assert (Hreg14_s2 : a64_reg s2 14 = flag).
+  assert (Hreg14_s2 : a64_reg s2 14 = 0%N).
   { unfold s2. rewrite a64_exec_h_putc_ubfx.
-    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg14_s1. }
-  assert (Hreg14_s3val : a64_reg s3 14 = 0%N).
-  { unfold s3. rewrite a64_exec_h_putc_ubfx.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
-    rewrite Hreg14_s2. unfold flag. exact Hready. }
-  assert (Hreg14_s3m :
-    N.land (a64_reg s3 14) a64_mask32 = 0%N).
-  { rewrite Hreg14_s3val. apply N.land_0_l. }
+    rewrite Hreg14_s1. unfold flag. exact Hready. }
+  assert (Hreg14_s2m :
+    N.land (a64_reg s2 14) a64_mask32 = 0%N).
+  { rewrite Hreg14_s2. apply N.land_0_l. }
   assert (Hstep3 : a64_step s2 = s3).
   { pose proof (a64_step_program_nth_control a64_uart_c_program rest
       2%nat s2 (a64_cbnz_w 14 0x7FFFE%N)
       Hk2 eq_refl a64_decode_h_putc_cbnz
       Hpc2 Hmem2 Hhalt2 eq_refl) as Hraw.
     rewrite Hraw.
-    rewrite a64_exec_h_putc_cbnz, Hreg14_s3m.
+    rewrite a64_exec_h_putc_cbnz, Hreg14_s2m.
     assert (Hcond : N.eqb 0%N 0%N = true)
       by (apply N.eqb_eq; reflexivity).
     rewrite Hcond.
