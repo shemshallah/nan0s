@@ -17854,9 +17854,9 @@ Proof.
   assert (Hstate_str : A64GuestStateOk bound tn
     (a64_guest_lp_set_reg L d wordval)
     (a64_exec (a64_str_w_idx 2 21 9) s6)).
-  { apply (a64_guest_state_ok_str_w_guest_reg
-      bound tn L s6 2 d Hb Hstate6 Hreg9_s6 Hd ltac:(lia)).
-    exact Hvalword. }
+  { rewrite <- Hvalword.
+    apply (a64_guest_state_ok_str_w_guest_reg
+      bound tn L s6 2 d Hb Hstate6 Hreg9_s6 Hd ltac:(lia)). }
   assert (Hstep7 : a64_step s6 = s7).
   { pose proof (a64_step_program_nth_noncontrol a64_h_ldn_program rest
       16%nat s6 (a64_str_w_idx 2 21 9)
