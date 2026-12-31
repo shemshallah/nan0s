@@ -14945,7 +14945,7 @@ Proof.
       Hk2 eq_refl a64_decode_h_dispset_cbnz
       Hpc2 Hmem2 Hhalt2 eq_refl) as Hraw.
     rewrite Hraw.
-    rewrite a64_exec_h_dispset_cbnz, Hhigh_s2, Hhigh'.
+    rewrite a64_exec_h_dispset_cbnz, Hhigh_s2, Hhigh.
     change (a64_set_pc s2 (N.add (a64_pc s2) 4%N) = s3).
     rewrite Hpc2.
     assert (Hpc2f : N.of_nat (4 * 2)%nat = 8%N) by reflexivity.
