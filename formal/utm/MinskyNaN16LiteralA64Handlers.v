@@ -7132,11 +7132,15 @@ Proof.
   { unfold s2. rewrite a64_exec_h_ldb_add.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
     exact Hreg23_s1. }
+  assert (Hreg23_s3 : a64_reg s3 23 = a64_reg s 23).
+  { unfold s3. rewrite a64_exec_h_ldb_lsr2.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    exact Hreg23_s2. }
   assert (Hreg3_s4 : a64_reg s4 3 = idx).
   { unfold s4, idx, a64_h_ldb_index.
     rewrite a64_exec_h_ldb_and.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
-    rewrite Hreg3_s3, Hreg23_s2.
+    rewrite Hreg3_s3, Hreg23_s3.
     unfold lsr2, a64_h_ldb_shifted. reflexivity. }
   assert (Hreg3_s4nat : a64_reg s4 3 = N.of_nat (N.to_nat idx)).
   { rewrite N2Nat.id. exact Hreg3_s4. }
