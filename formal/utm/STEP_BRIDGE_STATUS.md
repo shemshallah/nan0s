@@ -3705,7 +3705,14 @@ it branches into the shared read sequence, compares the byte with
 `0x7F`, and stores either the constant `8` or the raw byte into the
 destination guest register while preserving the dispatcher invariant
 and code fetch; the busy wait loop is left unmodelled like the UART
-busy loops above.  `a64_run_h_ldb_program` proves the
+busy loops above.  `a64_run_h_vpoke_out` and
+`a64_run_h_vpoke_eq` prove the two no-op branches of the native virtual
+console poke prefix: out-of-range cell indices branch directly back to
+the dispatcher, and an in-range cell whose stored halfword already
+equals the low 16 bits of the source guest word takes the equality
+branch without changing memory or output; the foreground path that
+stores a changed cell and calls `emit_cell` is left to subroutine
+composition.  `a64_run_h_ldb_program` proves the
 native byte-load handler (`ldr w13; add w2; lsr w3,#2; and w3,w23;
 ldr x1; ubfx x1,#16,#32; ubfx w4,w2,#0,#2; lsl w4,#3;
 lsr w1,w1,w4; ubfx w1,#0,#8; str w1,[x21,x9,lsl#2]; b loop`): it

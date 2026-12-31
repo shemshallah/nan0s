@@ -4822,6 +4822,9 @@ def main() -> int:
                 "Definition a64_h_key_program",
                 "Lemma a64_run_h_key_eq",
                 "Lemma a64_run_h_key_neq",
+                "Definition a64_h_vpoke_program",
+                "Lemma a64_run_h_vpoke_out",
+                "Lemma a64_run_h_vpoke_eq",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
