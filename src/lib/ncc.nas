@@ -48654,9 +48654,49 @@ CALL @p_adv
 MOVI r1,#P_STAR
 MOVI r2,36
 CALL @p_expect_p
-; inner top-level pointer object qualifiers replace the outer star's flag
+; parse one or more inner pointer layers with per-layer qualifiers; the
+; first inner star is the innermost pointer-to-function layer and each
+; additional star adds an outer pointer layer through W_FP_STARS, while
+; W_FP_DECMASK bits record the const qualifier of every wrapped layer and
+; W_FP_OBJ_CONST keeps the last (top-level object) star's const flag
+ST r0,r0,#W_FP_DECMASK
+MOVI r1,1
+ST r1,r0,#W_FP_DECBIT
 CALL @p_fp_ptr_quals
 ST r1,r0,#W_FP_OBJ_CONST
+CMP r1,r0
+JMP[EQ] @pfpd_npta_s1_nobit
+LD r2,r0,#W_FP_DECMASK
+LD r3,r0,#W_FP_DECBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_DECMASK
+pfpd_npta_s1_nobit:
+LD r2,r0,#W_FP_DECBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_DECBIT
+pfpd_npta_stars:
+MOVI r1,#P_STAR
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfpd_npta_stars_done
+CALL @p_adv
+LD r1,r0,#W_FP_STARS
+ADDI r1,r1,1
+ST r1,r0,#W_FP_STARS
+CALL @p_fp_ptr_quals
+ST r1,r0,#W_FP_OBJ_CONST
+CMP r1,r0
+JMP[EQ] @pfpd_npta_sn_nobit
+LD r2,r0,#W_FP_DECMASK
+LD r3,r0,#W_FP_DECBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_DECMASK
+pfpd_npta_sn_nobit:
+LD r2,r0,#W_FP_DECBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_DECBIT
+JMP @pfpd_npta_stars
+pfpd_npta_stars_done:
 LD r1,r0,#W_PA_BCONST
 ST r1,r0,#W_NPTA_C
 MOVI r1,1

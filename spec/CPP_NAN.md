@@ -3409,9 +3409,11 @@ order for the rest of the P1 C++17 track.
   abstract `using`/cast type-ids (`p_funcptr_type`, covered by the
   `ncc_cpp_nestedptatype_gate` item below), inner pointer qualifiers/const
   (inner top-level star qualifiers are covered by
-  `ncc_cpp_nestedptacv_gate` below; deeper/multi-layer qualifiers remain open)
-  and nested member-function-pointer forms remain open.  New scratch
-  `W_NPTA`/`W_NPTA_C` occupy `0xF0975`..`0xF0976`.
+  `ncc_cpp_nestedptacv_gate` below; deeper/multi-layer qualifiers in direct
+  `p_funcptr_decl` declarations are covered by
+  `ncc_cpp_nestedptamulti_gate` below) and nested member-function-pointer
+  forms remain open.  New scratch `W_NPTA`/`W_NPTA_C` occupy
+  `0xF0975`..`0xF0976`.
 
 - **Abstract/cast type-id form of nested function-pointer declarators
   returning pointer-to-array** (`tools/ncc_cpp_nestedptatype_gate.sh`):
@@ -3439,9 +3441,10 @@ order for the rest of the P1 C++17 track.
   PTA parameters in PTA-returning function definitions (p_funcptr_decl
   recursion, covered by the `ncc_cpp_ptaparam_gate` item below), inner pointer
   qualifiers/const (inner top-level star qualifiers are covered by
-  `ncc_cpp_nestedptacv_gate` below; deeper/multi-layer qualifiers remain open)
-  and nested member-function-pointer forms remain open.  No new scratch
-  words.
+  `ncc_cpp_nestedptacv_gate` below; deeper/multi-layer qualifiers remain open
+  in `p_funcptr_type` abstract/cast forms, while direct `p_funcptr_decl`
+  multi-layer forms are covered by `ncc_cpp_nestedptamulti_gate` below) and
+  nested member-function-pointer forms remain open.  No new scratch words.
 
 - **Struct/class data member fields with pointer-to-array and nested
   function-pointer PTA declarators** (`tools/ncc_cpp_ptafield_gate.sh`):
@@ -3539,10 +3542,13 @@ order for the rest of the P1 C++17 track.
   reassignment for global/local/static/field/inherited/typedef/using/
   parameter forms (`!C000B`) and const-return conversion mismatches
   (`!C0048`), rejected by both hosts.  Limits: nested member-function-pointer
-  PTA forms and multi-star/pointer-to-const-pointer nested groupings (for
-  example `int (*(* const *pp)(int))[3]`) remain open; static data members
-  with parenthesized pointer-to-array declarators are covered by
-  `ncc_cpp_staticpta_gate` below.  No new scratch words.
+  PTA forms remain open; multi-star/pointer-to-const-pointer nested groupings
+  in direct `p_funcptr_decl` declarations (for example
+  `int (*(* const *pp)(int))[3]`) are covered by
+  `ncc_cpp_nestedptamulti_gate` below, while multi-star abstract/cast and
+  struct-field forms remain open; static data members with parenthesized
+  pointer-to-array declarators are covered by `ncc_cpp_staticpta_gate`
+  below.  No new scratch words.
 
 - **Static data members with parenthesized pointer-to-array declarators**
   (`tools/ncc_cpp_staticpta_gate.sh`): `pssfp` records whether the field
@@ -4352,6 +4358,28 @@ order for the rest of the P1 C++17 track.
   scalar-return and parameter mismatches, cross normal/outer return-type
   conflicts both ways and parameterized PTA return mismatch (`!C0061`),
   rejected by both hosts.  Limits: no new scratch words.
+
+- **Multi-layer pointer qualifiers in nested direct PTA declarators**
+  (`tools/ncc_cpp_nestedptamulti_gate.sh`): `p_funcptr_decl`'s NPTA inner
+  grouping now parses one or more pointer stars with per-layer qualifiers via
+  `p_fp_ptr_quals`; it resets `W_FP_DECMASK`/`W_FP_DECBIT` for the inner
+  grouping, records each wrapped layer's const qualifier in `W_FP_DECMASK`,
+  increments `W_FP_STARS` for extra inner pointer layers, and keeps the last
+  star's flag in `W_FP_OBJ_CONST`.  Existing `pfpd_wrap` then constructs the
+  pointer-to-const-pointer/function chain with `ty_ptr`/`ty_ptr_const` and
+  symbol const marking.  Positive covers global/local/static/typedef named
+  declarations, pointer-to-const-pointer-to-function,
+  pointer-to-pointer-to-function, const top-level object layers, null
+  initialization, reassignment, double/triple dereference calls, `sizeof`
+  and function return values with host clang++/g++ C++17 parity and native
+  x86-64; 10 negatives cover const pointee/top-object reassignment, wrong
+  pointer-depth initialization, const-drop initialization, calling through a
+  pointer-to-pointer without dereference, return-dimension mismatch, deeper
+  layer mutation, triple-to-double assignment, double-star wrong init and
+  unnamed multi-star declarator (`!C000B`/`!C0048`/`!C0008`/`!C0017`),
+  rejected by both hosts.  Limits: multi-star abstract/cast type-ids
+  (`p_funcptr_type`) and struct-field (`pssfp`) nested forms remain open; no
+  new scratch words.
 
 ## What else works
 
