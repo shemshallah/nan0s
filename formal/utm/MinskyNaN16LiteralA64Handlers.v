@@ -16377,7 +16377,7 @@ Proof.
   split.
   { unfold s5. reflexivity. }
   split.
-  { rewrite <- Hword_eq. exact Hstate5. }
+  { rewrite Hword_eq. exact Hstate5. }
   split.
   { unfold s5, s4, s3, s2, s1. exact Hhalt. }
   { unfold s5, s4, s3, s2, s1. reflexivity. }
