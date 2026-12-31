@@ -16524,7 +16524,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 Lemma a64_run_h_ldn_cls :
   forall s rest,
-    a64_pc s = 0%N ->
+    a64_pc s = 84%N ->
     a64_mem s = a64_program_mem a64_h_ldn_program rest ->
     a64_halted s = false ->
     a64_pc (a64_run 10%nat s) = a64_reg s 30 /\
