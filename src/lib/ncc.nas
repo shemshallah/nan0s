@@ -53342,6 +53342,7 @@ ST r2,r0,#W_TY_ID
 MOVI r3,1
 ST r3,r0,#W_PTA_PENDING
 CALL @p_method_define
+CALL @ool_method_decl_check
 JMP @pde_d
 pde_out_static_ptr:
 ; out-of-line static data member definition with a parenthesized
@@ -53866,6 +53867,7 @@ SUB r14,r14,r13
 LD r1,r14,0
 LD r2,r0,#W_TY_ID
 CALL @p_method_define
+CALL @ool_method_decl_check
 JMP @pde_d
 pde_name_norm:
 CALL @p_peek
@@ -54753,6 +54755,100 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+
+
+; ool_method_decl_check: after an out-of-line method/ctor/dtor/conversion-
+; operator definition, verify that another SK_FUNC symbol in the table has
+; the same mangled name and matching parameter/const/ref-qualifier signature
+; (i.e. a prior in-class declaration); otherwise report !C0048.  Locals:
+; -4 definition idx, -3 loop idx, -2 definition entry ptr, -1 candidate ptr.
+ool_method_decl_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_LASTFUNC
+ADDI r3,r14,-4
+ST r1,r3,0
+CALL @sym_entry
+ADDI r3,r14,-2
+ST r1,r3,0
+oolmc_l:
+ADDI r3,r14,-3
+LD r2,r3,0
+LD r4,r0,#W_SYMUSED
+CMP r2,r4
+JMP[GE] @oolmc_fail
+ADDI r3,r14,-4
+LD r1,r3,0
+CMP r2,r1
+JMP[EQ] @oolmc_next
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+ADDI r4,r14,-1
+ST r3,r4,0
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_FUNC
+CMP r4,r5
+JMP[NE] @oolmc_next
+ADDI r4,r14,-2
+LD r6,r4,0
+LD r5,r6,#SY_HASH
+LD r7,r3,#SY_HASH
+CMP r5,r7
+JMP[NE] @oolmc_next
+LD r5,r6,#SY_LEN
+LD r7,r3,#SY_LEN
+CMP r5,r7
+JMP[NE] @oolmc_next
+LD r8,r3,#SY_NAME
+LD r9,r6,#SY_NAME
+LA r7,#NCC_NAME
+ADD r8,r8,r7
+SHL r8,r8,2
+ADD r9,r9,r7
+SHL r9,r9,2
+LD r7,r6,#SY_LEN
+oolmc_name_l:
+CMP r7,r0
+JMP[EQ] @oolmc_name_ok
+LDB r5,r8,0
+LDB r4,r9,0
+CMP r5,r4
+JMP[NE] @oolmc_next
+ADD r8,r8,r13
+ADD r9,r9,r13
+SUB r7,r7,r13
+JMP @oolmc_name_l
+oolmc_name_ok:
+ADDI r4,r14,-2
+LD r1,r4,0
+ADDI r4,r14,-1
+LD r2,r4,0
+CALL @sym_same_sig
+CMP r1,r0
+JMP[NE] @oolmc_done
+oolmc_next:
+ADDI r3,r14,-3
+LD r2,r3,0
+ADD r2,r2,r13
+ST r2,r3,0
+JMP @oolmc_l
+oolmc_fail:
+MOVI r1,72
+CALL @p_err
+oolmc_done:
+ADDI r14,r14,-4
+SUB r14,r14,r13
+LD r15,r14,0
+RET
 
 ; p_method_define: r1=class type id, r2=return type; current token is the
 ; method name.  Mangles M<type>_<name>, installs it as the current token and
@@ -56291,6 +56387,7 @@ ST r1,r0,#W_DEFKIND
 LD r1,r0,#W_DECLBASE
 MOVI r2,#T_VOID
 CALL @p_method_define
+CALL @ool_method_decl_check
 ST r0,r0,#W_CTORDEF
 ST r0,r0,#W_DEFKIND
 JMP @pco_d
@@ -56319,6 +56416,7 @@ MOVI r2,#T_VOID
 MOVI r3,2
 ST r3,r0,#W_DEFKIND
 CALL @p_method_define
+CALL @ool_method_decl_check
 ST r0,r0,#W_CTORDEF
 ST r0,r0,#W_DEFKIND
 JMP @pco_d
@@ -56358,6 +56456,7 @@ ST r0,r0,#W_DEFKIND
 LD r1,r0,#W_DECLBASE
 LD r2,r0,#W_STYPE
 CALL @p_method_define
+CALL @ool_method_decl_check
 ST r0,r0,#W_DEFKIND
 ST r0,r0,#W_CTORDEF
 JMP @pco_d

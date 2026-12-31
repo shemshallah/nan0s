@@ -3722,8 +3722,8 @@ order for the rest of the P1 C++17 track.
   parity and native x86-64; 10 negatives cover malformed class/out-of-line
   declarations, missing parameter lists/parentheses, extra tokens, missing
   RHS, malformed operator names and invalid/missing overload calls rejected
-  by both hosts.  Limits: out-of-line definitions remain unchecked against
-  class declarations (existing behavior for all methods); compound assignment
+  by both hosts.  Limits: out-of-line definitions are checked against class
+  declarations by `ncc_cpp_oolmethod_gate` below; compound assignment
   directly on a bare member inside a method body is covered by the
   `ncc_cpp_membercompound_gate` item below.  No new scratch words.
 
@@ -4295,9 +4295,10 @@ order for the rest of the P1 C++17 track.
   both directions, static member mismatch and member PTA return dimension
   mismatch (`!C0061`), rejected by both hosts.  Limits: enum types remain
   modeled as `int` for return-type identity; out-of-line conversion-operator
-  definitions to undeclared target types remain unchecked and free-function
-  PTA conflicts on the `pfpd_outer` path are covered by
-  `ncc_outer_retconflict_gate` below; no new scratch words.
+  definitions to undeclared target types are covered by
+  `ncc_cpp_oolmethod_gate` below and free-function PTA conflicts on the
+  `pfpd_outer` path are covered by `ncc_outer_retconflict_gate` below; no new
+  scratch words.
 
 - **Static local function-pointer/PTA storage and guarded initialization**
   (`tools/ncc_staticlocal_fp_gate.sh`): `p_decl` passes mode 5 to
@@ -4423,6 +4424,22 @@ order for the rest of the P1 C++17 track.
   multi-star field (`!C000B`/`!C0048`/`!C0008`/`!C0017`), rejected by both
   hosts.  Limits: nested member-function-pointer multi-star fields and static
   multi-star PTA fields remain open; no new scratch words.
+
+- **Out-of-line member definitions require matching class declarations**
+  (`tools/ncc_cpp_oolmethod_gate.sh`): new `ool_method_decl_check` runs after
+  out-of-line method, PTA-return member, constructor, destructor and
+  conversion-operator definitions.  It scans `SK_FUNC` symbols for another
+  entry with the same mangled name and matching parameter/const/ref-qualifier
+  signature via `sym_same_sig`, reporting `!C0048` when no prior in-class
+  declaration exists.  Positive covers overloaded/const/static methods,
+  constructors/destructors and value/const conversion operators with
+  conversion/call output and host clang++/g++ C++17 parity and native x86-64;
+  10 negatives cover undeclared ordinary/conversion/constructor/destructor/
+  static/PTA-return definitions, wrong const/parameter/ref-qualifier
+  definitions and const conversion-operator declaration mismatch
+  (`!C0048`), rejected by both hosts.  Limits: duplicate definitions after an
+  existing declaration and in-class definition duplicates remain existing
+  behavior; no new scratch words.
 
 ## What else works
 

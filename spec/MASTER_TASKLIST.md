@@ -4844,8 +4844,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       negatives cover malformed class/out-of-line declarations, missing
       parameter lists/parentheses, extra tokens, missing RHS, malformed
       operator names and invalid/missing overload calls rejected by both
-      hosts; limits: out-of-line definitions remain unchecked against class
-      declarations (existing behavior for all methods) and compound assignment
+      hosts; limits: out-of-line definitions are checked against class
+      declarations by `ncc_cpp_oolmethod_gate` below and compound assignment
       directly on a bare member inside a method body is covered by
       `ncc_cpp_membercompound_gate` below; no new scratch words; gated by
       `ncc_cpp_outopstar_gate`.
@@ -5261,8 +5261,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       static member mismatch and member PTA dimension mismatch (!C0061)
       rejected by both hosts; limits: enum types remain modeled as int for
       return-type identity, out-of-line conversion-operator definitions to
-      undeclared target types remain unchecked and free-function PTA
-      conflicts on the pfpd_outer path are covered by
+      undeclared target types are covered by `ncc_cpp_oolmethod_gate` below
+      and free-function PTA conflicts on the pfpd_outer path are covered by
       `ncc_outer_retconflict_gate` below; no new scratch words; gated by
       `ncc_rettype_conflict_gate`.
 - [x] Static local function-pointer/PTA storage and guarded initialization:
@@ -5368,6 +5368,20 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       member-function-pointer multi-star fields and static multi-star PTA
       fields remain open; no new scratch words; gated by
       `ncc_cpp_ptafieldmulti_gate`.
+- [x] Out-of-line member definitions require matching class declarations:
+      ool_method_decl_check runs after out-of-line method, PTA-return member,
+      constructor, destructor and conversion-operator definitions; scans
+      SK_FUNC symbols for another same-mangled-name entry with matching
+      parameter/const/ref-qualifier signature via sym_same_sig, reporting
+      !C0048 when no prior in-class declaration exists; positive covers
+      overloaded/const/static methods, ctors/dtors and value/const conversion
+      operators with host clang++/g++ parity and native x86-64; 10 negatives
+      cover undeclared ordinary/conversion/ctor/dtor/static/PTA-return
+      definitions, wrong const/parameter/ref-qualifier definitions and const
+      conversion declaration mismatch (!C0048) rejected by both hosts; limits:
+      duplicate definitions after existing declaration and in-class definition
+      duplicates remain existing behavior; no new scratch words; gated by
+      `ncc_cpp_oolmethod_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
