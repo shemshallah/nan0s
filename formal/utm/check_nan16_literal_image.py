@@ -4851,6 +4851,8 @@ def main() -> int:
                 "Lemma a64_run_h_ldn_success",
                 "Lemma a64_run_h_ldn_bad_high",
                 "Lemma a64_run_h_ldn_bad_low",
+                "Definition a64_uart_c_program",
+                "Lemma a64_run_uart_c_program",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
