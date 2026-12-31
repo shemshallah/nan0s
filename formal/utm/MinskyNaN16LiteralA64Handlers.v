@@ -12040,6 +12040,8 @@ Proof.
   intros bound tn L s rest a r Hb Hstate Hpc Hmem Hhalt
     Hidx10 Hidx9 Ha Hr Hcf.
   set (lowA := N.land (nth a (lp_reg L) 0%N) a64_mask32).
+  assert (Hcf_low : N.leb 2000%N lowA = false).
+  { unfold lowA. exact Hcf. }
   set (raw :=
     N.land
       (a64_mem s
@@ -12140,7 +12142,7 @@ Proof.
       Hpc2 Hmem2 Hhalt2 eq_refl) as Hraw.
     rewrite Hraw.
     rewrite a64_exec_h_vpeek_bcond, Hcf_s2.
-    rewrite Hreg13_s1, HlowA_id, Hcf.
+    rewrite Hreg13_s1, HlowA_id, Hcf_low.
     change (a64_set_pc s2 (N.add (a64_pc s2) 4%N) = s3).
     rewrite Hpc2.
     assert (Hpc2f : N.of_nat (4 * 2)%nat = 8%N) by reflexivity.
@@ -12266,6 +12268,8 @@ Lemma a64_run_h_vpeek_out :
 Proof.
   intros bound tn L s rest a Hstate Hpc Hmem Hhalt Hidx10 Ha Hcf.
   set (lowA := N.land (nth a (lp_reg L) 0%N) a64_mask32).
+  assert (Hcf_low : N.leb 2000%N lowA = true).
+  { unfold lowA. exact Hcf. }
   set (s1 := a64_set_pc
     (a64_exec (a64_ldr_w_idx 13 21 10) s) 4%N).
   set (s2 := a64_set_pc
@@ -12326,7 +12330,7 @@ Proof.
       Hk2 eq_refl a64_decode_h_vpeek_bcond
       Hpc2 Hmem2 Hhalt2 eq_refl) as Hraw.
     rewrite Hraw.
-    rewrite a64_exec_h_vpeek_bcond, Hcf_s2, Hreg13_s1, HlowA_id, Hcf.
+    rewrite a64_exec_h_vpeek_bcond, Hcf_s2, Hreg13_s1, HlowA_id, Hcf_low.
     change (a64_set_pc s2
       (a64_rel_target19 (a64_pc s2) 4%N) = s3).
     rewrite Hpc2.
