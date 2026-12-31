@@ -4446,8 +4446,9 @@ order for the rest of the P1 C++17 track.
   rejected by both hosts.  Limits at introduction: duplicate definitions after
   an existing declaration and in-class definition duplicates remained
   accepted; those are now covered by `ncc_cpp_oolredef_gate` below, while
-  duplicate in-class member declarations remain open; no new scratch words in
-  that slice.
+  duplicate in-class member function declarations are covered by
+  `ncc_cpp_memberdup_gate` below (duplicate data members/nested types remain
+  open); no new scratch words in that slice.
 
 - **Out-of-line static multi-star PTA definitions**
   (`tools/ncc_cpp_oolstaticpta_gate.sh`): `p_at_out_static_ptr` recognizes
@@ -4533,8 +4534,29 @@ order for the rest of the P1 C++17 track.
   constructor/destructor/conversion/static method, out-of-line declaration
   followed by definition, lone out-of-line declaration, wrong parameter
   signature and const-method mismatch (`!C0048`), rejected by both hosts.
-  Limit: duplicate in-class member declarations remain open; new scratch
-  `W_LP_LINKED` at `0xF09F1`.
+  Limit: duplicate in-class member function declarations are covered by
+  `ncc_cpp_memberdup_gate` below, while duplicate in-class data members/nested
+  types remain open; new scratch `W_LP_LINKED` at `0xF09F1`.
+
+- **Reject duplicate in-class member function declarations**
+  (`tools/ncc_cpp_memberdup_gate.sh`): new `class_method_dup_check` scans
+  earlier `SK_FUNC` symbols for the same mangled name (hash/length/name bytes)
+  and matching parameter/const/ref signature via `sym_same_sig`, reporting
+  `!C0048` on a duplicate.  It is called from `p_func` only when `W_DEFER_SIG`
+  is set (the deferred class-member signature phase) and after
+  `func_retconst_conflict_check`, so differing return types keep the existing
+  `!C0061` conflict diagnostic; out-of-line definitions and free functions are
+  unaffected.  Overloads differing in parameter types, const/ref qualification
+  or owning class remain distinct.  Positive covers methods, method overloads,
+  const/static methods, constructors, destructor, conversion operator,
+  lvalue/rvalue-qualified method overloads and in-class inline method
+  overloads with host clang++/g++ C++17 parity and native x86-64; 10 negatives
+  cover duplicate declarations, declaration plus inline definition, duplicate
+  inline definitions, static/const duplicates, duplicate constructor
+  declarations/definitions, destructor duplicates, duplicate conversion
+  operators and duplicate ref-qualified methods (`!C0048`), rejected by both
+  hosts.  Limits: duplicate data members/nested types and field/static/type
+  name conflicts remain open; no new scratch words.
 
 ## What else works
 

@@ -29969,6 +29969,100 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; class_method_dup_check: r1=new in-class method symbol index.  Scan earlier
+; SK_FUNC entries with the same mangled name and matching parameter/cv/ref
+; signature via sym_same_sig; report !C0048 on duplicate in-class member
+; function declarations/definitions (overloads with different parameters,
+; const/ref qualifiers, or different class owners remain distinct).
+class_method_dup_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; locals: -4 new sym, -3 new entry, -2 scan idx, -1 candidate entry
+ADDI r3,r14,-4
+LD r1,r3,0
+CALL @sym_entry
+ADDI r3,r14,-3
+ST r1,r3,0
+ADDI r3,r14,-2
+ST r0,r3,0
+cmd_l:
+ADDI r3,r14,-2
+LD r2,r3,0
+LD r4,r0,#W_SYMUSED
+CMP r2,r4
+JMP[GE] @cmd_done
+ADDI r3,r14,-4
+LD r1,r3,0
+CMP r2,r1
+JMP[EQ] @cmd_next
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+ADDI r4,r14,-1
+ST r3,r4,0
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_FUNC
+CMP r4,r5
+JMP[NE] @cmd_next
+ADDI r4,r14,-3
+LD r4,r4,0
+LD r5,r4,#SY_HASH
+LD r6,r3,#SY_HASH
+CMP r5,r6
+JMP[NE] @cmd_next
+LD r5,r4,#SY_LEN
+LD r6,r3,#SY_LEN
+CMP r5,r6
+JMP[NE] @cmd_next
+LD r5,r3,#SY_NAME
+LD r6,r4,#SY_NAME
+LA r7,#NCC_NAME
+ADD r5,r5,r7
+SHL r5,r5,2
+ADD r6,r6,r7
+SHL r6,r6,2
+LD r7,r4,#SY_LEN
+cmd_name_l:
+CMP r7,r0
+JMP[EQ] @cmd_name_ok
+LDB r8,r5,0
+LDB r9,r6,0
+CMP r8,r9
+JMP[NE] @cmd_next
+ADD r5,r5,r13
+ADD r6,r6,r13
+SUB r7,r7,r13
+JMP @cmd_name_l
+cmd_name_ok:
+ADDI r4,r14,-3
+LD r1,r4,0
+ADDI r4,r14,-1
+LD r2,r4,0
+CALL @sym_same_sig
+CMP r1,r0
+JMP[EQ] @cmd_next
+MOVI r1,72
+CALL @p_err
+cmd_next:
+ADDI r3,r14,-2
+LD r2,r3,0
+ADD r2,r2,r13
+ST r2,r3,0
+JMP @cmd_l
+cmd_done:
+ADDI r14,r14,-4
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; lookup_tie_check: r1=current candidate entry, r2=best symbol index ->
 ; r1=1 when the tied candidates have different signatures, 0 for
 ; prototype/definition duplicates or same signature.  Callers defer the
@@ -60671,6 +60765,12 @@ LD r2,r0,#W_FUNCARG
 ST r2,r1,#SY_ARG
 LD r1,r0,#W_FUNCSYM
 CALL @func_retconst_conflict_check
+LD r2,r0,#W_DEFER_SIG
+CMP r2,r0
+JMP[EQ] @pfu_no_class_dup
+LD r1,r0,#W_FUNCSYM
+CALL @class_method_dup_check
+pfu_no_class_dup:
 MOVI r1,#P_SEMI
 CALL @p_take_p
 CMP r1,r0

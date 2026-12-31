@@ -5386,9 +5386,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       const conversion declaration mismatch (!C0048) rejected by both hosts;
       limits at introduction: duplicate definitions after existing declaration
       and in-class definition duplicates remained accepted, now covered by
-      `ncc_cpp_oolredef_gate` below while duplicate in-class member
-      declarations remain open; no new scratch words in that slice; gated by
-      `ncc_cpp_oolmethod_gate`.
+      `ncc_cpp_oolredef_gate` below while duplicate in-class member function
+      declarations are covered by `ncc_cpp_memberdup_gate` below (duplicate
+      data members/nested types remain open); no new scratch words in that
+      slice; gated by `ncc_cpp_oolmethod_gate`.
 - [x] Out-of-line static multi-star PTA definitions: p_at_out_static_ptr
       recognizes nested direct grouping (* (* [quals] [* [quals]]*
       Class::name lookahead; pde_out_static_ptr parses inner stars/qualifiers
@@ -5461,8 +5462,28 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       definition, duplicate ctor/dtor/conversion/static method, out-of-line
       declaration then definition, lone out-of-line declaration, wrong
       parameter and const-method mismatch (!C0048) rejected by both hosts;
-      limit: duplicate in-class member declarations remain open; new scratch
-      W_LP_LINKED at 0xF09F1; gated by `ncc_cpp_oolredef_gate`.
+      limit: duplicate in-class member function declarations are covered by
+      `ncc_cpp_memberdup_gate` below, while duplicate data members/nested
+      types remain open; new scratch W_LP_LINKED at 0xF09F1; gated by
+      `ncc_cpp_oolredef_gate`.
+- [x] Reject duplicate in-class member function declarations:
+      class_method_dup_check scans earlier SK_FUNC symbols for same mangled
+      name (hash/length/name bytes) and matching parameter/const/ref signature
+      via sym_same_sig, reporting !C0048; called from p_func only when
+      W_DEFER_SIG is set (deferred class-member signature phase) and after
+      func_retconst_conflict_check so differing return types keep !C0061;
+      out-of-line definitions and free functions unaffected; overloads
+      differing in parameter types, const/ref qualification or owning class
+      remain distinct; positive covers methods/overloads, const/static methods,
+      ctors/dtor, conversion operator, lvalue/rvalue-qualified overloads and
+      in-class inline method overloads with host clang++/g++ parity and native
+      x86-64; 10 negatives cover duplicate declarations, declaration+inline
+      definition, duplicate inline definitions, static/const duplicates,
+      duplicate ctor declarations/definitions, destructor duplicates,
+      duplicate conversion operators and duplicate ref-qualified methods
+      (!C0048) rejected by both hosts; limits: duplicate data members/nested
+      types and field/static/type name conflicts remain open; no new scratch
+      words; gated by `ncc_cpp_memberdup_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
