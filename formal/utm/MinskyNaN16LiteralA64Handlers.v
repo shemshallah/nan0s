@@ -15175,8 +15175,8 @@ Proof.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hidx12_s1. }
   assert (Hcount_s3 : a64_reg s3 14 = count).
   { unfold s3, count, a64_h_bcopy_count.
-    exact (a64_guest_state_ok_ldr_w_guest_reg
-      bound tn L s2 14 b Hstate2 Hidx12_s2 Hb). }
+    exact (a64_guest_state_ok_ldr_w_guest_reg_ri
+      bound tn L s2 14 12 b Hstate2 Hidx12_s2 Hb). }
   assert (Hstep4 : a64_step s3 = s4).
   { pose proof (a64_step_program_nth_control a64_h_bcopy_program rest
       3%nat s3 (a64_cbz_w 14 1%N)
