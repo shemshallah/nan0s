@@ -7346,9 +7346,10 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma a64_exec_h_divu_cbz :
   forall s,
     a64_exec (a64_cbz_w 14 3%N) s =
-    if N.eqb (N.land (a64_reg s 14) a64_mask32) 0%N
-    then a64_set_pc s (a64_rel_target19 (a64_pc s) 3%N)
-    else a64_set_pc s (N.add (a64_pc s) 4%N).
+    a64_set_pc s
+      (if N.eqb (N.land (a64_reg s 14) a64_mask32) 0%N
+       then a64_rel_target19 (a64_pc s) 3%N
+       else N.add (a64_pc s) 4%N).
 Proof.
   intros. unfold a64_exec. cbn [Nat.eqb].
   reflexivity.
