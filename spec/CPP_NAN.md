@@ -4864,8 +4864,9 @@ order for the rest of the P1 C++17 track.
   pointer-array excess (`!C0023`/`!C0029`/`!C005D`/`!C0017`), rejected by both
   hosts.  Limits: char-array string default initializer playback and
   non-braced array initializer handling are covered by
-  `ncc_cpp_defstrarr_gate` below; overlong string literal diagnostics and
-  scalar declaration-time validation remain open; no new scratch words.
+  `ncc_cpp_defstrarr_gate` below; overlong string literal diagnostics are
+  covered by `ncc_cpp_strfit_gate` below, while scalar declaration-time
+  validation remains open; no new scratch words.
 
 - **String/non-braced array default member initializers**
   (`tools/ncc_cpp_defstrarr_gate.sh`): `emit_definit_store`'s `TY_ARRAY`
@@ -4882,9 +4883,25 @@ order for the rest of the P1 C++17 track.
   x86-64; 10 negatives cover scalar/address/pointer non-string initializers and
   array-expression initializer (`!C0023`), plus int/pointer/2D arrays and wrong
   string-prefix literals (`!C0061`), rejected by both hosts.  Limits: overlong
-  string literal diagnostic for char arrays (currently capped by
-  `p_str_init_stack`) and plain-scalar declaration-time validation remain
+  string literal diagnostics for char arrays are covered by
+  `ncc_cpp_strfit_gate` below; plain-scalar declaration-time validation remains
   open; no new scratch words.
+
+- **Overlong char-array string initializer diagnostics**
+  (`tools/ncc_cpp_strfit_gate.sh`): new `str_seq_fit_check` takes an array type,
+  saves lexer state, counts string code units including NUL via
+  `p_str_seq_count`, restores lexer state, compares against `ty_count(array)`,
+  and reports `!C0061` when units exceed the array count (C++ requires room for
+  the terminating NUL; exact-fit without NUL is rejected like clang/g++).
+  Called from both `p_str_init` (global/local/static declaration paths) and
+  `p_str_init_stack` (stack/default-init array path) after
+  `p_str_seq_array_ok`, replacing silent truncation with diagnostics.  Positive
+  covers exact-fit+fit char-array string default initializers with runtime
+  bytes and host clang++/g++ C++17 parity and native x86-64; 10 negatives cover
+  field/global/local/static-global/static-local overlong char arrays,
+  exact-fit-without-NUL, adjacent concatenation overrun, 2D row overrun and
+  field string longer by one (`!C0061`), rejected by both hosts.  Limits:
+  plain-scalar declaration-time validation remains open; no new scratch words.
 
 ## What else works
 

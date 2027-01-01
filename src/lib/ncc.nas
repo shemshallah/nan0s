@@ -24405,6 +24405,37 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; str_seq_fit_check: r1=array type; current token starts a validated string
+; sequence with W_STR_KIND set.  Counts code units including NUL (restoring
+; lexer position) and reports !C0061 when the sequence exceeds array count+1
+; (exact-fit without NUL is legal; overlong is not silently truncated).
+str_seq_fit_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+CALL @p_lex_save
+CALL @p_str_seq_count
+ADDI r3,r14,-1
+ST r1,r3,0
+CALL @p_lex_restore
+ADDI r3,r14,-2
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r1
+JMP[LE] @ssfc_ok
+MOVI r1,97
+CALL @p_err
+ssfc_ok:
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_str_seq_encode: current token starts a validated string sequence with
 ; W_STR_KIND set; encode all tokens into the pool (consuming them) and return
 ; r1=start byte address, r2=total encoded bytes including NUL.
@@ -47408,6 +47439,8 @@ CALL @p_str_seq_array_ok
 CMP r1,r0
 JMP[EQ] @psi_werr
 LD r1,r0,#W_STRUCTID
+CALL @str_seq_fit_check
+LD r1,r0,#W_STRUCTID
 CALL @ty_base
 ST r1,r0,#W_STYPE
 LD r1,r0,#W_STRUCTID
@@ -47681,6 +47714,8 @@ LD r1,r0,#W_ELT_TYPE
 CALL @p_str_seq_array_ok
 CMP r1,r0
 JMP[EQ] @psis_werr
+LD r1,r0,#W_ELT_TYPE
+CALL @str_seq_fit_check
 LA r1,#I_DUP
 CALL @ir_op
 LA r1,#I_PUSH

@@ -5765,9 +5765,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       brace and pointer-array excess (!C0023/!C0029/!C005D/!C0017) rejected by
       both hosts; limits: char-array string default initializer playback and
       non-braced array initializer handling are covered by
-      `ncc_cpp_defstrarr_gate` below; overlong string literal diagnostics and
-      scalar declaration-time validation remain open; no new scratch words;
-      gated by `ncc_cpp_defarray_gate`.
+      `ncc_cpp_defstrarr_gate` below; overlong string literal diagnostics are
+      covered by `ncc_cpp_strfit_gate` below, while scalar declaration-time
+      validation remains open; no new scratch words; gated by
+      `ncc_cpp_defarray_gate`.
 - [x] String/non-braced array default member initializers:
       emit_definit_store TY_ARRAY branch distinguishes style-1 braced arrays
       (p_init_braced) from style-0 forms: style-0 must start with string
@@ -5782,9 +5783,24 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       scalar/address/pointer non-string initializers and array-expression
       initializer (!C0023), plus int/pointer/2D arrays and wrong string-prefix
       literals (!C0061) rejected by both hosts; limits: overlong string literal
-      diagnostic for char arrays (currently capped by p_str_init_stack) and
-      plain-scalar declaration-time validation remain open; no new scratch
+      diagnostics for char arrays are covered by `ncc_cpp_strfit_gate` below;
+      plain-scalar declaration-time validation remains open; no new scratch
       words; gated by `ncc_cpp_defstrarr_gate`.
+- [x] Overlong char-array string initializer diagnostics: new
+      str_seq_fit_check takes array type, saves lexer, counts string code units
+      including NUL via p_str_seq_count, restores lexer, compares to
+      ty_count(array), reports !C0061 when units exceed array count (C++
+      requires room for terminating NUL; exact-fit without NUL rejected like
+      clang/g++); called from p_str_init (global/local/static declaration
+      paths) and p_str_init_stack (stack/default-init array path) after
+      p_str_seq_array_ok replacing silent truncation; positive covers
+      exact-fit+fit char-array string default initializers with runtime bytes
+      and host clang++/g++ parity and native x86-64; 10 negatives cover
+      field/global/local/static-global/static-local overlong arrays,
+      exact-fit-without-NUL, adjacent concatenation overrun, 2D row overrun and
+      field string longer by one (!C0061) rejected by both hosts; limits:
+      plain-scalar declaration-time validation remains open; no new scratch
+      words; gated by `ncc_cpp_strfit_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
