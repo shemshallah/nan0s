@@ -4876,6 +4876,9 @@ def main() -> int:
                 "Lemma a64_run_pdec_call1_pre",
                 "Lemma a64_run_pdec_program_zero",
                 "Lemma a64_run_pdec_program_nonzero",
+                "Lemma a64_pdec_tens_of_nat",
+                "Lemma a64_pdec_ones_of_nat",
+                "Lemma a64_pdec_digit_of_nat_small",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
