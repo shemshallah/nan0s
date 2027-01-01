@@ -4826,8 +4826,10 @@ order for the rest of the P1 C++17 track.
   (`!C0048`/`!C000B`), rejected by both hosts.  Limits: pointer-like fields
   were covered at that slice; reference and class/union fields are now covered
   by `ncc_cpp_defall_gate` and braced array fields by
-  `ncc_cpp_defarray_gate` below, while scalar declaration-time validation and
-  broader scalar conversion diagnostics remain open; no new scratch words.
+  `ncc_cpp_defarray_gate` below, while braced scalar default-initializer
+  validation is covered by `ncc_cpp_defscalar_gate` below and scalar style-0
+  declaration-time validation/broader scalar conversion diagnostics remain
+  open; no new scratch words.
 
 - **Reference/class default member initializer declaration-time checks**
   (`tools/ncc_cpp_defall_gate.sh`): extended `validate_default_ptr_inits`
@@ -4844,9 +4846,10 @@ order for the rest of the P1 C++17 track.
   copy-initialization, braced initializer wrong arity, direct-brace wrong arity
   and pointer braced excess elements (`!C0054`/`!C0029`/`!C005D`/`!C0023`),
   rejected by both hosts.  Limits: array default-initializer replay/validation
-  is now covered by `ncc_cpp_defarray_gate` below; scalar declaration-time
-  validation and broader scalar/class conversion diagnostics remain open; no
-  new scratch words.
+  is now covered by `ncc_cpp_defarray_gate` below; braced scalar default-
+  initializer validation is covered by `ncc_cpp_defscalar_gate` below, while
+  scalar style-0 declaration-time validation and broader scalar/class
+  conversion diagnostics remain open; no new scratch words.
 
 - **Array default member initializer support and validation**
   (`tools/ncc_cpp_defarray_gate.sh`): `emit_definit_store` now has a
@@ -4865,8 +4868,10 @@ order for the rest of the P1 C++17 track.
   hosts.  Limits: char-array string default initializer playback and
   non-braced array initializer handling are covered by
   `ncc_cpp_defstrarr_gate` below; overlong string literal diagnostics are
-  covered by `ncc_cpp_strfit_gate` below, while scalar declaration-time
-  validation remains open; no new scratch words.
+  covered by `ncc_cpp_strfit_gate` below, while braced scalar default-
+  initializer validation is covered by `ncc_cpp_defscalar_gate` below and
+  scalar style-0 declaration-time validation remains open; no new scratch
+  words.
 
 - **String/non-braced array default member initializers**
   (`tools/ncc_cpp_defstrarr_gate.sh`): `emit_definit_store`'s `TY_ARRAY`
@@ -4884,8 +4889,9 @@ order for the rest of the P1 C++17 track.
   array-expression initializer (`!C0023`), plus int/pointer/2D arrays and wrong
   string-prefix literals (`!C0061`), rejected by both hosts.  Limits: overlong
   string literal diagnostics for char arrays are covered by
-  `ncc_cpp_strfit_gate` below; plain-scalar declaration-time validation remains
-  open; no new scratch words.
+  `ncc_cpp_strfit_gate` below; braced scalar default-initializer validation is
+  covered by `ncc_cpp_defscalar_gate` below and plain-scalar style-0
+  declaration-time validation remains open; no new scratch words.
 
 - **Overlong char-array string initializer diagnostics**
   (`tools/ncc_cpp_strfit_gate.sh`): new `str_seq_fit_check` takes an array type,
@@ -4901,7 +4907,26 @@ order for the rest of the P1 C++17 track.
   field/global/local/static-global/static-local overlong char arrays,
   exact-fit-without-NUL, adjacent concatenation overrun, 2D row overrun and
   field string longer by one (`!C0061`), rejected by both hosts.  Limits:
-  plain-scalar declaration-time validation remains open; no new scratch words.
+  braced scalar default-initializer validation is covered by
+  `ncc_cpp_defscalar_gate` below and plain-scalar style-0 declaration-time
+  validation remains open; no new scratch words.
+
+- **Braced scalar default member initializer declaration-time checks**
+  (`tools/ncc_cpp_defscalar_gate.sh`): `p_member_definit_begin` now calls
+  `p_peek` before `snap_save` so default-init records retain the lookahead
+  token after the initial leading token.  `validate_default_ptr_inits` also
+  validates scalar (non-pointer/ref/array/class/union) fields when the
+  initializer is style-1 braced, except nested-brace scalar forms (host warning
+  extension) and identifier-first braced expressions (class conversion forms
+  retaining prior timing).  Scalar style-0 default initializers remain on
+  existing constructor-replay timing to avoid unrelated scalar conversion
+  diagnostic gaps.  Positive covers scalar style-0/braced defaults,
+  nested-brace warning compatibility, skipped identifier conversion and runtime
+  output with host clang++/g++ C++17 parity and native x86-64; 10 negatives
+  cover excess braced elements for int/double/bool/long long/char/float/
+  unsigned and multi-element/zero-padded forms (`!C0023`), rejected by both
+  hosts.  Limits: scalar style-0 declaration-time validation and narrowing
+  conversion diagnostics remain open; no new scratch words.
 
 ## What else works
 

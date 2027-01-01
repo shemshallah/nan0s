@@ -36793,7 +36793,25 @@ JMP[EQ] @vdp_replay
 MOVI r2,#TY_UNION
 CMP r1,r2
 JMP[EQ] @vdp_replay
-JMP @vdp_next
+; scalar fields: validate style-1 brace initializers except nested braces
+; (host-accepted warning extension nested scalar braces remain skipped)
+ADDI r3,r14,-1
+LD r2,r3,0
+LD r1,r2,151
+CMP r1,r0
+JMP[EQ] @vdp_next
+LD r1,r2,77
+MOVI r3,#K_IDENT
+CMP r1,r3
+JMP[EQ] @vdp_next
+MOVI r3,#K_PUNCT
+CMP r1,r3
+JMP[NE] @vdp_replay
+LD r1,r2,78
+MOVI r3,#P_LBRACE
+CMP r1,r3
+JMP[EQ] @vdp_next
+JMP @vdp_replay
 vdp_replay:
 ; emit a dummy direct address target and invoke deferred initializer replay
 MOVI r1,0
@@ -36877,6 +36895,7 @@ ADD r2,r3,r2
 ST r2,r0,#W_DI_REC
 ADD r1,r1,r13
 ST r1,r0,#W_DEFINIT_N
+CALL @p_peek
 LD r1,r0,#W_DI_REC
 CALL @snap_save
 LD r2,r0,#W_DI_REC
