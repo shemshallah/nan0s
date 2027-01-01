@@ -36736,18 +36736,31 @@ ADDI r3,r14,-12
 LD r3,r3,0
 CMP r4,r3
 JMP[NE] @vdp_next
+vdp_go:
+; validate pointer/member-pointer, reference, array and class/union fields
+; (plain scalar fields retain the existing constructor-replay timing)
 LD r1,r2,152
 CALL @ty_kind
 MOVI r2,#TY_PTR
 CMP r1,r2
-JMP[EQ] @vdp_go
+JMP[EQ] @vdp_replay
 MOVI r2,#TY_MFUNC
 CMP r1,r2
-JMP[EQ] @vdp_go
+JMP[EQ] @vdp_replay
 MOVI r2,#TY_MEMPTR
 CMP r1,r2
-JMP[NE] @vdp_next
-vdp_go:
+JMP[EQ] @vdp_replay
+MOVI r2,#TY_REF
+CMP r1,r2
+JMP[EQ] @vdp_replay
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @vdp_replay
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[EQ] @vdp_replay
+JMP @vdp_next
+vdp_replay:
 ; emit a dummy direct address target and invoke deferred initializer replay
 MOVI r1,0
 CALL @px_addr_g

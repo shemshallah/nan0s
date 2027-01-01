@@ -4703,8 +4703,9 @@ order for the rest of the P1 C++17 track.
   `ncc_cpp_oolstaticmfp2_gate` below; member-pointer-chain conversion depth/
   class/parameter/dimension diagnostics are covered by
   `ncc_cpp_mfptaconv_gate` below (pointer-field default-member-initializer
-  conversion checks are covered by `ncc_cpp_defptr_gate` below; broader
-  scalar conversion diagnostics remain open); no new scratch words.
+  conversion checks are covered by `ncc_cpp_defptr_gate` and reference/class/
+  union field checks by `ncc_cpp_defall_gate` below; broader scalar conversion
+  diagnostics remain open); no new scratch words.
 
 - **Out-of-line static multi-layer pointer-to-member-pointer PTA
   definitions** (`tools/ncc_cpp_oolstaticmfp2_gate.sh`):
@@ -4727,8 +4728,9 @@ order for the rest of the P1 C++17 track.
   by both hosts.  Limits: member-pointer-chain conversion depth/class/
   parameter/dimension diagnostics are covered by `ncc_cpp_mfptaconv_gate`
   below; pointer-field default-member-initializer conversion checks are
-  covered by `ncc_cpp_defptr_gate` below, while broader scalar conversion
-  diagnostics remain open; no new scratch words.
+  covered by `ncc_cpp_defptr_gate` and reference/class/union field checks by
+  `ncc_cpp_defall_gate` below, while broader scalar conversion diagnostics
+  remain open; no new scratch words.
 
 - **Member-pointer-chain conversion diagnostics**
   (`tools/ncc_cpp_mfptaconv_gate.sh`): new `mptr_chain_conv_check` unwraps
@@ -4748,8 +4750,9 @@ order for the rest of the P1 C++17 track.
   depth, return-dimension mismatch (global/local/assignment/alias/static_cast),
   const-member-function mismatch and wrong target class (init/assignment)
   (`!C0048`), rejected by both hosts.  Limits: pointer-field default-member-
-  initializer conversion checks are covered by `ncc_cpp_defptr_gate` below;
-  broader scalar conversion diagnostics remain open; no new scratch words.
+  initializer conversion checks are covered by `ncc_cpp_defptr_gate` below and
+  reference/class/union field checks by `ncc_cpp_defall_gate` below; broader
+  scalar conversion diagnostics remain open; no new scratch words.
 
 - **Top-level volatile return qualification**
   (`tools/ncc_cpp_volret_gate.sh`): `p_typespec` now records `KW_VOLATILE`
@@ -4820,10 +4823,29 @@ order for the rest of the P1 C++17 track.
   dimension/parameter/const-member mismatch, wrong pointer depth, const-drop
   member-pointer init, volatile/plain function-pointer mismatches both ways,
   volatile member-pointer mismatch and const pointee drop
-  (`!C0048`/`!C000B`), rejected by both hosts.  Limits: declaration-time trial
-  validation covers pointer-like fields only; other default-initializer member
-  kinds and broader scalar conversion diagnostics remain as before; no new
+  (`!C0048`/`!C000B`), rejected by both hosts.  Limits: pointer-like fields
+  were covered at that slice; reference and class/union fields are now covered
+  by `ncc_cpp_defall_gate` below, while scalar/array declaration-time
+  validation and broader scalar conversion diagnostics remain open; no new
   scratch words.
+
+- **Reference/class default member initializer declaration-time checks**
+  (`tools/ncc_cpp_defall_gate.sh`): extended `validate_default_ptr_inits`
+  (called at `pss_final`) to trial-replay default initializer records for
+  `TY_REF`, `TY_STRUCT` and `TY_UNION` fields in addition to pointer/member-
+  pointer chains, still using dummy direct address + `emit_definit_store` and
+  restoring compiler state after each trial.  Array and plain scalar fields
+  remain on constructor-replay timing because array brace replay support and
+  broader scalar conversion diagnostics are separate.  Positive covers scalar,
+  pointer, reference, function-pointer and class-typed default member
+  initializers with runtime output and host clang++/g++ C++17 parity and native
+  x86-64; 10 negatives cover reference binding to rvalue/braced rvalue, class
+  constructor wrong arity (`A(1)`, `A(1,2)`, `A()`/empty braces), explicit
+  copy-initialization, braced initializer wrong arity, direct-brace wrong arity
+  and pointer braced excess elements (`!C0054`/`!C0029`/`!C005D`/`!C0023`),
+  rejected by both hosts.  Limits: scalar/array default-initializer
+  declaration-time validation and broader scalar/class conversion diagnostics
+  remain open; no new scratch words.
 
 ## What else works
 
