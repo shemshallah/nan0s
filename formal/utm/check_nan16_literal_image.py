@@ -4873,6 +4873,9 @@ def main() -> int:
                 "Lemma a64_run_pdec_prefix",
                 "Lemma a64_run_pdec_suffix",
                 "Lemma a64_run_pdec_final_step",
+                "Lemma a64_run_pdec_call1_pre",
+                "Lemma a64_run_pdec_program_zero",
+                "Lemma a64_run_pdec_program_nonzero",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
