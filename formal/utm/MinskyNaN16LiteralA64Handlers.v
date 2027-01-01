@@ -19890,7 +19890,7 @@ Lemma a64_run_vga2ansi_program :
     a64_mem (a64_run 8%nat s) = a64_mem s /\
     a64_out (a64_run 8%nat s) = a64_out s /\
     a64_reg (a64_run 8%nat s) 30 = a64_reg s 30 /\
-    (forall i, i <> 2 -> i <> 4 -> i <> 5 ->
+    (forall (i : nat), i <> 2%nat -> i <> 4%nat -> i <> 5%nat ->
       a64_reg (a64_run 8%nat s) i = a64_reg s i).
 Proof.
   intros bound tn L s rest Hstate Hpc Hmem Hhalt.
@@ -20158,7 +20158,7 @@ Proof.
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5, Hstep6,
       Hstep7, Hstep8.
     reflexivity. }
-  assert (Hpres : forall i, i <> 2 -> i <> 4 -> i <> 5 ->
+  assert (Hpres : forall (i : nat), i <> 2%nat -> i <> 4%nat -> i <> 5%nat ->
     a64_reg (a64_run 8%nat s) i = a64_reg s i).
   { intros i H2 H4 H5.
     assert (Hp1 : a64_reg s1 i = a64_reg s i).
