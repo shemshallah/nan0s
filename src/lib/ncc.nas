@@ -13937,6 +13937,21 @@ ADDI r3,r14,-1
 LD r1,r3,0
 CMP r1,r0
 JMP[EQ] @pes_sym_global
+; class-scoped enumerators: scoped names only conflict within the same enum
+; tag; unscoped names occupy the ordinary class namespace (data/method/alias
+; and other unscoped enumerators)
+LD r2,r0,#W_ENUM_SCOPED
+CMP r2,r0
+JMP[NE] @pes_chk_scoped_dup
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_data_name_check
+JMP @pes_sym_class_new
+pes_chk_scoped_dup:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_scoped_enum_dup_check
+pes_sym_class_new:
 MOVI r1,#SK_ENUM
 CALL @sym_new_cur
 JMP @pes_sym_have
@@ -30125,11 +30140,124 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; class_unscoped_enum_match: r1=class type, current token = name -> r1=1
+; when an unscoped SK_ENUM enumerator owned by the class has this spelling.
+class_unscoped_enum_match:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; locals: -2 class type, -1 symbol scan index
+cue_l:
+ADDI r3,r14,-1
+LD r2,r3,0
+LD r4,r0,#W_SYMUSED
+CMP r2,r4
+JMP[GE] @cue_no
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_ENUM
+CMP r4,r5
+JMP[NE] @cue_next
+ADDI r4,r14,-2
+LD r4,r4,0
+LD r5,r3,#SY_NP
+CMP r5,r4
+JMP[NE] @cue_next
+LD r4,r3,#SY_USED
+LA r5,0x00100000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+JMP[NE] @cue_next
+ADD r1,r3,r0
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @cue_next
+MOVI r1,1
+JMP @cue_d
+cue_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @cue_l
+cue_no:
+MOVI r1,0
+cue_d:
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_scoped_enum_dup_check: r1=class type, current token = enumerator name.
+; Scoped enumerators only conflict with earlier scoped enumerators of the
+; same enum tag (W_ENUM_TAG backlink); duplicates across different scoped
+; enums and scoped/unscoped same spellings remain legal.
+class_scoped_enum_dup_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+cse_l:
+ADDI r3,r14,-1
+LD r2,r3,0
+LD r4,r0,#W_SYMUSED
+CMP r2,r4
+JMP[GE] @cse_done
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_ENUM
+CMP r4,r5
+JMP[NE] @cse_next
+ADDI r4,r14,-2
+LD r4,r4,0
+LD r5,r3,#SY_NP
+CMP r5,r4
+JMP[NE] @cse_next
+LD r4,r3,#SY_USED
+LA r5,0x00100000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+JMP[EQ] @cse_next
+LD r4,r3,#SY_OFF
+LD r5,r0,#W_ENUM_TAG
+CMP r4,r5
+JMP[NE] @cse_next
+ADD r1,r3,r0
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @cse_next
+MOVI r1,72
+CALL @p_err
+cse_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @cse_l
+cse_done:
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; class_data_name_check: r1=class type, current token = member name.
-; Report !C0048 when the class already has a named data member with this
-; spelling, or an ordinary class-scoped type alias (typedef/using) with this
-; spelling.  Nested class and enum tags live in another name space and are
-; allowed to share a spelling with data members/methods.
+; Report !C0048 when the class already has a named data member, ordinary
+; class-scoped type alias (typedef/using), or unscoped enumerator with this
+; spelling.  Nested class/enum tags and scoped enumerators do not occupy
+; ordinary class names.
 class_data_name_check:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -30150,19 +30278,26 @@ MOVI r2,0xFFFF
 SHL r2,r2,16
 ADDI r2,r2,-1
 CMP r1,r2
-JMP[EQ] @cdnc_done
+JMP[EQ] @cdnc_chk_enum
 CALL @sym_entry
-; nested class tag (CLSTAG) and enum tag (CENUM) do not occupy ordinary names
 LD r2,r1,#SY_USED
 LA r3,0x00800000
 BOOL.8 r2,r2,r3
 CMP r2,r0
-JMP[NE] @cdnc_done
+JMP[NE] @cdnc_chk_enum
 LD r2,r1,#SY_USED
 LA r3,0x00200000
 BOOL.8 r2,r2,r3
 CMP r2,r0
-JMP[NE] @cdnc_done
+JMP[NE] @cdnc_chk_enum
+MOVI r1,72
+CALL @p_err
+cdnc_chk_enum:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_unscoped_enum_match
+CMP r1,r0
+JMP[EQ] @cdnc_done
 MOVI r1,72
 CALL @p_err
 cdnc_done:
@@ -30193,6 +30328,14 @@ cadc_chk_data:
 ADDI r3,r14,-1
 LD r1,r3,0
 CALL @class_table_name_match
+CMP r1,r0
+JMP[EQ] @cadc_chk_enum
+MOVI r1,72
+CALL @p_err
+cadc_chk_enum:
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @class_unscoped_enum_match
 CMP r1,r0
 JMP[EQ] @cadc_done
 MOVI r1,72

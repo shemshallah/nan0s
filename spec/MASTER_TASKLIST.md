@@ -5390,8 +5390,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       declarations are covered by `ncc_cpp_memberdup_gate` below and duplicate
       data members/field-method conflicts by `ncc_cpp_datadup_gate` below and
       class-scoped type names/aliases and alias/field/method conflicts by
-      `ncc_cpp_typdup_gate` below (enumerator conflicts remain open); no new
-      scratch words in that slice; gated by `ncc_cpp_oolmethod_gate`.
+      `ncc_cpp_typdup_gate` below (class-scoped enumerator conflicts are
+      covered by `ncc_cpp_enumconf_gate` below); no new scratch words in that
+      slice; gated by `ncc_cpp_oolmethod_gate`.
 - [x] Out-of-line static multi-star PTA definitions: p_at_out_static_ptr
       recognizes nested direct grouping (* (* [quals] [* [quals]]*
       Class::name lookahead; pde_out_static_ptr parses inner stars/qualifiers
@@ -5468,8 +5469,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_memberdup_gate` below and duplicate data members/field-method
       conflicts by `ncc_cpp_datadup_gate` below and duplicate class-scoped
       type names/aliases and alias/field/method conflicts by
-      `ncc_cpp_typdup_gate` below, while enumerator conflicts remain open; new
-      scratch W_LP_LINKED at 0xF09F1; gated by `ncc_cpp_oolredef_gate`.
+      `ncc_cpp_typdup_gate` below, while class-scoped enumerator conflicts are
+      covered by `ncc_cpp_enumconf_gate` below; new scratch W_LP_LINKED at
+      0xF09F1; gated by `ncc_cpp_oolredef_gate`.
 - [x] Reject duplicate in-class member function declarations:
       class_method_dup_check scans earlier SK_FUNC symbols for same mangled
       name (hash/length/name bytes) and matching parameter/const/ref signature
@@ -5489,8 +5491,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       members/field-method conflicts are covered by `ncc_cpp_datadup_gate`
       below, and duplicate nested types/typedefs/using aliases plus
       field/typedef and method/typedef conflicts by `ncc_cpp_typdup_gate`
-      below; enumerator conflicts remain open; no new scratch words; gated by
-      `ncc_cpp_memberdup_gate`.
+      below and class-scoped enumerator conflicts by `ncc_cpp_enumconf_gate`
+      below; no new scratch words; gated by `ncc_cpp_memberdup_gate`.
 - [x] Reject duplicate in-class data members and data/method name conflicts:
       class_data_name_check scans current TY_MEM entries (published on every
       append, including nested down-arena classes) comparing each named member
@@ -5509,8 +5511,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       static-then-method and method-then-static conflicts (!C0048) rejected by
       both hosts; limits: duplicate nested types/typedefs/using aliases,
       nested/enum tag redefinitions and alias/field/method conflicts are
-      covered by `ncc_cpp_typdup_gate` below, while enumerator conflicts
-      remain open; no new scratch words; gated by `ncc_cpp_datadup_gate`.
+      covered by `ncc_cpp_typdup_gate` below and class-scoped enumerator
+      conflicts by `ncc_cpp_enumconf_gate` below; no new scratch words; gated
+      by `ncc_cpp_datadup_gate`.
 - [x] Reject duplicate class-scoped type names/aliases and alias conflicts:
       new SY_USED_CDEF (0x00040000) marks nested class/enum tags whose body is
       complete; pss_final sets it for nested class tags and enum body close
@@ -5530,9 +5533,30 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       negatives cover duplicate nested class, typedef, using, mixed
       typedef/using, duplicate enum, nested-class/typedef, using/enum,
       field/typedef, typedef/method and using/field conflicts (!C0048)
-      rejected by both hosts; limits: enumerator conflicts and duplicate
-      using-declarations remain open; no new W_* scratch words (new symbol
-      metadata bit SY_USED_CDEF in SY_USED); gated by `ncc_cpp_typdup_gate`.
+      rejected by both hosts; limits: class-scoped enumerator conflicts are
+      covered by `ncc_cpp_enumconf_gate` below; duplicate using-declarations
+      remain open; no new W_* scratch words (new symbol metadata bit
+      SY_USED_CDEF in SY_USED); gated by `ncc_cpp_typdup_gate`.
+- [x] Reject class-scoped enumerator conflicts: class_unscoped_enum_match
+      scans class-owned SK_ENUM symbols ignoring scoped enumerators
+      (SY_USED_ESCP) for matching spellings; class_data_name_check and
+      class_alias_decl_check call it so data members, deferred in-class
+      methods and typedef/using aliases reject unscoped enumerator collisions
+      in either declaration order; creating an unscoped class enumerator calls
+      class_data_name_check before symbol creation rejecting duplicate
+      unscoped enumerators within/across enums and data/alias collisions;
+      scoped enumerator creation calls class_scoped_enum_dup_check scanning
+      only scoped enumerators of the same enum tag (SY_OFF/W_ENUM_TAG), so
+      same-name scoped enumerators in different scoped enums and
+      scoped/unscoped coexistence remain legal; positive covers unscoped and
+      scoped enums sharing names, scoped enum sharing field name, nested class
+      tag sharing unscoped enumerator name and runtime qualified enum values
+      with host clang++/g++ parity and native x86-64; 10 negatives cover
+      duplicate unscoped same-enum, duplicate scoped same-enum, duplicate
+      unscoped across enums, enum/field both orders, enum/method both orders,
+      enum/typedef both orders and enum/using conflict (!C0048) rejected by
+      both hosts; limit: duplicate using-declarations remain open; no new
+      scratch words; gated by `ncc_cpp_enumconf_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

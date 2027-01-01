@@ -4449,8 +4449,9 @@ order for the rest of the P1 C++17 track.
   duplicate in-class member function declarations are covered by
   `ncc_cpp_memberdup_gate` below and duplicate data members/field-method
   conflicts by `ncc_cpp_datadup_gate` below and class-scoped type names/aliases
-  and alias/field/method conflicts by `ncc_cpp_typdup_gate` below (enumerator
-  conflicts remain open); no new scratch words in that slice.
+  and alias/field/method conflicts by `ncc_cpp_typdup_gate` below (class-scoped
+  enumerator conflicts are covered by `ncc_cpp_enumconf_gate` below); no new
+  scratch words in that slice.
 
 - **Out-of-line static multi-star PTA definitions**
   (`tools/ncc_cpp_oolstaticpta_gate.sh`): `p_at_out_static_ptr` recognizes
@@ -4540,8 +4541,8 @@ order for the rest of the P1 C++17 track.
   `ncc_cpp_memberdup_gate` below and duplicate data members/field-method
   conflicts by `ncc_cpp_datadup_gate` below and duplicate class-scoped type
   names/aliases and alias/field/method conflicts by `ncc_cpp_typdup_gate`
-  below, while enumerator conflicts remain open; new scratch `W_LP_LINKED` at
-  `0xF09F1`.
+  below, while class-scoped enumerator conflicts are covered by
+  `ncc_cpp_enumconf_gate` below; new scratch `W_LP_LINKED` at `0xF09F1`.
 
 - **Reject duplicate in-class member function declarations**
   (`tools/ncc_cpp_memberdup_gate.sh`): new `class_method_dup_check` scans
@@ -4563,8 +4564,8 @@ order for the rest of the P1 C++17 track.
   hosts.  Limits: duplicate data members/field-method conflicts are covered
   by `ncc_cpp_datadup_gate` below, and duplicate nested types/typedefs/using
   aliases plus field/typedef and method/typedef conflicts are covered by
-  `ncc_cpp_typdup_gate` below; enumerator conflicts remain open; no new
-  scratch words.
+  `ncc_cpp_typdup_gate` below and class-scoped enumerator conflicts by
+  `ncc_cpp_enumconf_gate` below; no new scratch words.
 
 - **Reject duplicate in-class data members and data/method name conflicts**
   (`tools/ncc_cpp_datadup_gate.sh`): new `class_data_name_check` scans the
@@ -4586,8 +4587,8 @@ order for the rest of the P1 C++17 track.
   static-then-method and method-then-static conflicts (`!C0048`), rejected by
   both hosts.  Limits: duplicate nested types/typedefs/using aliases,
   nested/enum tag redefinitions and alias/field/method conflicts are covered
-  by `ncc_cpp_typdup_gate` below; enumerator conflicts remain open; no new
-  scratch words.
+  by `ncc_cpp_typdup_gate` below and class-scoped enumerator conflicts by
+  `ncc_cpp_enumconf_gate` below; no new scratch words.
 
 - **Reject duplicate class-scoped type names/aliases and alias conflicts**
   (`tools/ncc_cpp_typdup_gate.sh`): added symbol metadata bit
@@ -4609,9 +4610,32 @@ order for the rest of the P1 C++17 track.
   x86-64; 10 negatives cover duplicate nested class, typedef, using, mixed
   typedef/using, duplicate enum, nested-class/typedef conflict, using/enum
   conflict, field/typedef, typedef/method and using/field conflicts
-  (`!C0048`), rejected by both hosts.  Limits: enumerator conflicts and
-  duplicate using-declarations remain open; no new `W_*` scratch words (new
-  symbol metadata bit `SY_USED_CDEF` in `SY_USED`).
+  (`!C0048`), rejected by both hosts.  Limits: class-scoped enumerator
+  conflicts are covered by `ncc_cpp_enumconf_gate` below; duplicate
+  using-declarations remain open; no new `W_*` scratch words (new symbol
+  metadata bit `SY_USED_CDEF` in `SY_USED`).
+
+- **Reject class-scoped enumerator conflicts** (`tools/ncc_cpp_enumconf_gate.sh`):
+  new `class_unscoped_enum_match` scans `SK_ENUM` symbols owned by the class
+  and ignores scoped enumerators (`SY_USED_ESCP`) to find matching spellings.
+  `class_data_name_check` and `class_alias_decl_check` now call it, so data
+  members, in-class methods (via the deferred signature check) and
+  typedef/using aliases reject collisions with unscoped enumerators in either
+  declaration order.  Creating an unscoped class enumerator calls
+  `class_data_name_check` before symbol creation, rejecting duplicate
+  unscoped enumerators within/across enums and collisions with data/aliases.
+  Creating a scoped class enumerator calls new
+  `class_scoped_enum_dup_check`, which scans only scoped enumerators of the
+  same enum tag (`SY_OFF`/`W_ENUM_TAG`), so same-name scoped enumerators in
+  different scoped enums and coexisting scoped/unscoped spellings remain
+  legal.  Positive covers unscoped/scoped enums sharing names, scoped enum
+  names sharing a field name, nested class tags sharing an unscoped
+  enumerator name, and runtime qualified enum values with host clang++/g++
+  C++17 parity and native x86-64; 10 negatives cover duplicate unscoped
+  same-enum, duplicate scoped same-enum, duplicate unscoped across enums,
+  enum/field both orders, enum/method both orders, enum/typedef both orders
+  and enum/using conflict (`!C0048`), rejected by both hosts.  Limit:
+  duplicate using-declarations remain open; no new scratch words.
 
 ## What else works
 
