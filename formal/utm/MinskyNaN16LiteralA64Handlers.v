@@ -19600,7 +19600,7 @@ Proof.
   split.
   { exact Hreg29Dval. }
   split.
-  { exact Hreg30D. }
+  { rewrite Hreg30D, Hreg30C. reflexivity. }
   { exact Hreg24D. }
 Qed.
 
