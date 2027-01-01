@@ -16794,11 +16794,14 @@ pssf_chk_frd:
 ; inline friend definitions still replay at outermost class completion
 LD r1,r0,#W_SSDEPTH
 CMP r1,r0
-JMP[NE] @pssf_restore_defer
+JMP[NE] @pssf_do_val
 LD r1,r0,#W_FRDEF_N
 CMP r1,r0
-JMP[EQ] @pssf_restore_defer
+JMP[EQ] @pssf_do_val
 CALL @friend_replay
+pssf_do_val:
+LD r1,r0,#W_STRUCTID
+CALL @validate_default_ptr_inits
 pssf_restore_defer:
 ; pop this class's defer buffer and restore the enclosing class state
 LD r1,r0,#W_DEFER_STK
@@ -36654,6 +36657,154 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; validate_default_ptr_inits: r1=class type.  After class completion,
+; trial-replay default member initializer records for pointer/function-pointer/
+; member-pointer fields so invalid conversions are diagnosed even when the
+; class is never constructed.  Parser/IR/temp/global/string state is restored
+; after each trial.
+validate_default_ptr_inits:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; locals: -12 class, -11 idx, -10 IRPC, -9 LOCALB, -8 GLOBP, -7 TMPN,
+; -6 XT_N, -5 TG_N, -4 GUARD_N, -3 CLEAN_N, -2 STRP, -1 scratch
+LD r1,r0,#W_IRPC
+ADDI r3,r14,-10
+ST r1,r3,0
+LD r1,r0,#W_LOCALB
+ADDI r3,r14,-9
+ST r1,r3,0
+LD r1,r0,#W_GLOBP
+ADDI r3,r14,-8
+ST r1,r3,0
+LD r1,r0,#W_TMPN
+ADDI r3,r14,-7
+ST r1,r3,0
+LD r1,r0,#W_XT_N
+ADDI r3,r14,-6
+ST r1,r3,0
+LD r1,r0,#W_TG_N
+ADDI r3,r14,-5
+ST r1,r3,0
+LD r1,r0,#W_GUARD_N
+ADDI r3,r14,-4
+ST r1,r3,0
+LD r1,r0,#W_CLEAN_N
+ADDI r3,r14,-3
+ST r1,r3,0
+LD r1,r0,#W_STRP
+ADDI r3,r14,-2
+ST r1,r3,0
+vdp_l:
+ADDI r3,r14,-11
+LD r1,r3,0
+LD r2,r0,#W_DEFINIT_N
+CMP r1,r2
+JMP[GE] @vdp_done
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_DEFINIT
+ADD r2,r3,r2
+ADDI r3,r14,-1
+ST r2,r3,0
+LD r4,r2,149
+ADDI r3,r14,-12
+LD r3,r3,0
+CMP r4,r3
+JMP[NE] @vdp_next
+LD r1,r2,152
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @vdp_go
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @vdp_go
+MOVI r2,#TY_MEMPTR
+CMP r1,r2
+JMP[NE] @vdp_next
+vdp_go:
+; emit a dummy direct address target and invoke deferred initializer replay
+MOVI r1,0
+CALL @px_addr_g
+ADDI r3,r14,-11
+LD r1,r3,0
+SHL r2,r1,7
+SHL r3,r1,5
+ADD r2,r2,r3
+LA r3,#NCC_DEFINIT
+ADD r2,r3,r2
+LD r5,r2,150
+LD r3,r2,152
+ADD r2,r5,r0
+ADDI r4,r14,-12
+LD r1,r4,0
+MOVI r4,1
+CALL @emit_definit_store
+; restore compiler codegen/temp/pool state after trial
+ADDI r3,r14,-10
+LD r1,r3,0
+ST r1,r0,#W_IRPC
+ADDI r3,r14,-9
+LD r1,r3,0
+ST r1,r0,#W_LOCALB
+ADDI r3,r14,-8
+LD r1,r3,0
+ST r1,r0,#W_GLOBP
+ADDI r3,r14,-7
+LD r1,r3,0
+ST r1,r0,#W_TMPN
+ADDI r3,r14,-6
+LD r1,r3,0
+ST r1,r0,#W_XT_N
+ADDI r3,r14,-5
+LD r1,r3,0
+ST r1,r0,#W_TG_N
+ADDI r3,r14,-4
+LD r1,r3,0
+ST r1,r0,#W_GUARD_N
+ADDI r3,r14,-3
+LD r1,r3,0
+ST r1,r0,#W_CLEAN_N
+ADDI r3,r14,-2
+LD r1,r3,0
+ST r1,r0,#W_STRP
+vdp_next:
+ADDI r3,r14,-11
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @vdp_l
+vdp_done:
+ADDI r14,r14,-12
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; p_member_definit_begin: r1=member symbol index, r2=style (0 expression,
 ; 1 braced); current token is the first token of a default member
 ; initializer. Snapshots the initializer, marks the member as
@@ -36688,6 +36839,8 @@ LD r1,r0,#W_DI_SYM
 ST r1,r2,150
 LD r1,r0,#W_DI_STYLE
 ST r1,r2,151
+LD r1,r0,#W_STYPE
+ST r1,r2,152
 MOVI r1,1
 ST r1,r0,#W_DI_DEFMARK
 ST r0,r0,#W_DI_DEPTH

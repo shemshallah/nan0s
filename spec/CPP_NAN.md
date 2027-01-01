@@ -4702,9 +4702,9 @@ order for the rest of the P1 C++17 track.
   multi-layer member-function-pointer definitions are covered by
   `ncc_cpp_oolstaticmfp2_gate` below; member-pointer-chain conversion depth/
   class/parameter/dimension diagnostics are covered by
-  `ncc_cpp_mfptaconv_gate` below (field default-member-initializer conversion
-  checks remain open; broader scalar conversion diagnostics remain open); no
-  new scratch words.
+  `ncc_cpp_mfptaconv_gate` below (pointer-field default-member-initializer
+  conversion checks are covered by `ncc_cpp_defptr_gate` below; broader
+  scalar conversion diagnostics remain open); no new scratch words.
 
 - **Out-of-line static multi-layer pointer-to-member-pointer PTA
   definitions** (`tools/ncc_cpp_oolstaticmfp2_gate.sh`):
@@ -4726,8 +4726,9 @@ order for the rest of the P1 C++17 track.
   static and unknown owner/class qualifications (`!C0048`/`!C0017`), rejected
   by both hosts.  Limits: member-pointer-chain conversion depth/class/
   parameter/dimension diagnostics are covered by `ncc_cpp_mfptaconv_gate`
-  below; field default-member-initializer conversion checks for these chains
-  and broader scalar conversion diagnostics remain open; no new scratch words.
+  below; pointer-field default-member-initializer conversion checks are
+  covered by `ncc_cpp_defptr_gate` below, while broader scalar conversion
+  diagnostics remain open; no new scratch words.
 
 - **Member-pointer-chain conversion diagnostics**
   (`tools/ncc_cpp_mfptaconv_gate.sh`): new `mptr_chain_conv_check` unwraps
@@ -4746,9 +4747,9 @@ order for the rest of the P1 C++17 track.
   clang++/g++ C++17 parity and native x86-64; 10 negatives cover wrong pointer
   depth, return-dimension mismatch (global/local/assignment/alias/static_cast),
   const-member-function mismatch and wrong target class (init/assignment)
-  (`!C0048`), rejected by both hosts.  Limits: field default-member-initializer
-  conversion checks for these chains and broader scalar conversion diagnostics
-  remain open; no new scratch words.
+  (`!C0048`), rejected by both hosts.  Limits: pointer-field default-member-
+  initializer conversion checks are covered by `ncc_cpp_defptr_gate` below;
+  broader scalar conversion diagnostics remain open; no new scratch words.
 
 - **Top-level volatile return qualification**
   (`tools/ncc_cpp_volret_gate.sh`): `p_typespec` now records `KW_VOLATILE`
@@ -4800,6 +4801,29 @@ order for the rest of the P1 C++17 track.
   (`!C0048`/`!C000B`), rejected by both hosts.  Limits: volatile pointee,
   pointer-to-array element, reference qualification and object volatile
   enforcement remain open; no new scratch words.
+
+- **Declaration-time pointer-field default initializer checks**
+  (`tools/ncc_cpp_defptr_gate.sh`): `p_member_definit_begin` stores the
+  field's final member type in default-initializer record word 152.  New
+  `validate_default_ptr_inits` is called from `pss_final` after deferred
+  methods and friend replay; it scans `NCC_DEFINIT` records for the completed
+  class whose member kind is `TY_PTR`/`TY_MFUNC`/`TY_MEMPTR`, emits a dummy
+  direct address via `px_addr_g`, and trial-replays `emit_definit_store` so
+  invalid conversions are diagnosed even when the class is never constructed.
+  Parser state is restored by `emit_definit_store`; IR/frame/global/temp/
+  guard/cleanup/string-pool state is saved on the C stack and restored after
+  each trial.  Positive covers pointer, function-pointer, volatile-return
+  function-pointer, member-function-pointer, volatile-member-pointer and
+  multi-layer pointer-to-member-pointer PTA field default initializers
+  (including const middle layer) with runtime output and host clang++/g++ C++17
+  parity and native x86-64; 10 negatives cover wrong target class, return-
+  dimension/parameter/const-member mismatch, wrong pointer depth, const-drop
+  member-pointer init, volatile/plain function-pointer mismatches both ways,
+  volatile member-pointer mismatch and const pointee drop
+  (`!C0048`/`!C000B`), rejected by both hosts.  Limits: declaration-time trial
+  validation covers pointer-like fields only; other default-initializer member
+  kinds and broader scalar conversion diagnostics remain as before; no new
+  scratch words.
 
 ## What else works
 

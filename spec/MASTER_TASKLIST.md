@@ -5618,9 +5618,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       out-of-line static multi-layer member-function-pointer definitions are
       covered by `ncc_cpp_oolstaticmfp2_gate` below; member-pointer-chain
       conversion depth/class/parameter/dimension diagnostics are covered by
-      `ncc_cpp_mfptaconv_gate` below (field default-member-initializer
-      conversion checks remain open; broader scalar conversion diagnostics
-      remain open); no new scratch words; gated by `ncc_cpp_mfpta2_gate`.
+      `ncc_cpp_mfptaconv_gate` below (pointer-field default-member-initializer
+      conversion checks are covered by `ncc_cpp_defptr_gate` below; broader
+      scalar conversion diagnostics remain open); no new scratch words; gated
+      by `ncc_cpp_mfpta2_gate`.
 - [x] Out-of-line static multi-layer pointer-to-member-pointer PTA
       definitions: p_at_out_static_ptr nested member lookahead skips extra '*'
       layers/qualifiers after Class::* before qualified static member name;
@@ -5639,10 +5640,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       non-static field instead of static and unknown owner/class
       (!C0048/!C0017) rejected by both hosts; limits: member-pointer-chain
       conversion depth/class/parameter/dimension diagnostics are covered by
-      `ncc_cpp_mfptaconv_gate` below; field default-member-initializer
-      conversion checks for these chains and broader scalar conversion
-      diagnostics remain open; no new scratch words; gated by
-      `ncc_cpp_oolstaticmfp2_gate`.
+      `ncc_cpp_mfptaconv_gate` below; pointer-field default-member-initializer
+      conversion checks are covered by `ncc_cpp_defptr_gate` below, while
+      broader scalar conversion diagnostics remain open; no new scratch words;
+      gated by `ncc_cpp_oolstaticmfp2_gate`.
 - [x] Member-pointer-chain conversion diagnostics: new
       mptr_chain_conv_check unwraps TY_PTR layers on target/source recording
       depth; when terminal types include TY_MFUNC/TY_MEMPTR requires matching
@@ -5659,9 +5660,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       pointer depth, return-dimension mismatch (global/local/assignment/alias/
       static_cast), const-member-function mismatch and wrong target class
       init/assignment (!C0048) rejected by both hosts; limits: field
-      default-member-initializer conversion checks for these chains and
-      broader scalar conversion diagnostics remain open; no new scratch words;
-      gated by `ncc_cpp_mfptaconv_gate`.
+      pointer-field default-member-initializer conversion checks are covered
+      by `ncc_cpp_defptr_gate` below; broader scalar conversion diagnostics
+      remain open; no new scratch words; gated by `ncc_cpp_mfptaconv_gate`.
 - [x] Top-level volatile return qualification: p_typespec records
       KW_VOLATILE in new scratch W_TVOL (0xF09F2) separately from const and
       resets it; p_ptr_suffix clears W_TVOL when pointer/reference/
@@ -5705,6 +5706,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       volatile pointee, pointer-to-array element, reference qualification and
       object volatile enforcement remain open; no new scratch words; gated by
       `ncc_cpp_volptr_gate`.
+- [x] Declaration-time pointer-field default initializer checks:
+      p_member_definit_begin stores final member type in default-init record
+      word 152; validate_default_ptr_inits called from pss_final after deferred
+      methods/friend replay scans NCC_DEFINIT records for completed class with
+      member kind TY_PTR/TY_MFUNC/TY_MEMPTR, emits dummy direct address via
+      px_addr_g and trial-replays emit_definit_store so invalid conversions are
+      diagnosed even if class is never constructed; parser state restored by
+      emit_definit_store and IR/frame/global/temp/guard/cleanup/string-pool
+      state saved on C stack and restored after each trial; positive covers
+      pointer, function-pointer, volatile-return function-pointer,
+      member-function-pointer, volatile-member-pointer and multi-layer
+      pointer-to-member-pointer PTA field default initializers (including const
+      middle layer) with runtime output and host clang++/g++ parity and native
+      x86-64; 10 negatives cover wrong target class, dimension/parameter/
+      const-member mismatch, wrong pointer depth, const-drop member-pointer
+      init, volatile/plain function-pointer mismatches both ways, volatile
+      member-pointer mismatch and const pointee drop (!C0048/!C000B) rejected
+      by both hosts; limits: declaration-time trial validation covers
+      pointer-like fields only; other default-initializer member kinds and
+      broader scalar conversion diagnostics remain as before; no new scratch
+      words; gated by `ncc_cpp_defptr_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
