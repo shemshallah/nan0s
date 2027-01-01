@@ -4956,8 +4956,31 @@ order for the rest of the P1 C++17 track.
   field/global/local overlong arrays, extra braced elements, static-global
   adjacent overrun, 2D row overrun, over-braced strings, narrow/wide prefix
   mismatch and int array string initialization (`!C0061`/`!C0023`), rejected
-  by both hosts.  Limits: unbraced scalar string-literal conversion diagnostics
-  remain open; no new scratch words.
+  by both hosts.  Limits: unbraced scalar string-literal pointer-to-arithmetic
+  conversion diagnostics are covered by `ncc_cpp_ptrarith_gate` below; no new
+  scratch words.
+
+- **Pointer-to-arithmetic conversion diagnostics**
+  (`tools/ncc_cpp_ptrarith_gate.sh`): `px_cast_stack` now rejects implicit
+  (`W_CONV_EXPLICIT == 0`) and `static_cast` (`W_CAST_KIND == 2`) conversions
+  from pointer-like sources (`TY_PTR`/`TY_MEMPTR`/`TY_MFUNC`/`TY_ARRAY`/
+  `TY_FUNC`) to non-bool arithmetic targets via `kind_is_arith`, reporting
+  `!C0048` through the existing `NCC_PTRERR` call-depth deferral so tentative
+  overload argument parsing discards invalid candidates.  Pointer-to-`bool`
+  remains valid in implicit, `static_cast`, assignment, argument and return
+  contexts; C-style pointer-to-integer casts and `reinterpret_cast<long long>`
+  remain permissive.  Positive covers bool initialization/assignment/
+  `static_cast`, C-style pointer-to-long-long, `reinterpret_cast<long long>`,
+  overloaded `f(const char*)` vs `f(int)` selection, bool parameter/return and
+  runtime output with host clang++/g++ C++17 parity and native x86-64; 12
+  negatives cover local char/int initializers, global char initializer,
+  assignment, return, int function argument, double initializer,
+  `static_cast<int>`, functional `int("abc")`, used class style-0 default
+  member initializer, member assignment and enum initializer (`!C0048`),
+  rejected by both hosts.  Limits: unused class style-0 scalar default-member
+  declaration-time validation, pointer-size-dependent `reinterpret_cast<int>`
+  and broader scalar conversion/narrowing diagnostics remain open; no new
+  scratch words.
 
 ## What else works
 

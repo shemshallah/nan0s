@@ -5852,8 +5852,25 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       arrays, extra braced elements, static-global adjacent overrun, 2D row
       overrun, over-braced strings, narrow/wide prefix mismatch and int array
       string init (!C0061/!C0023) rejected by both hosts; limits: unbraced
-      scalar string-literal conversion diagnostics remain open; no new scratch
-      words; gated by `ncc_cpp_bracestr_gate`.
+      scalar string-literal pointer-to-arithmetic conversion diagnostics are
+      covered by `ncc_cpp_ptrarith_gate` below; no new scratch words; gated by
+      `ncc_cpp_bracestr_gate`.
+- [x] Pointer-to-arithmetic conversion diagnostics: px_cast_stack rejects
+      implicit and static_cast conversions from TY_PTR/TY_MEMPTR/TY_MFUNC/
+      TY_ARRAY/TY_FUNC sources to non-bool arithmetic targets via kind_is_arith
+      with !C0048 through NCC_PTRERR call-depth deferral so tentative overload
+      candidates are discarded; pointer-to-bool remains valid and C-style/
+      reinterpret_cast<long long> remain permissive; positive covers bool
+      init/assign/static_cast, C-style pointer-to-long-long,
+      reinterpret_cast<long long>, overloaded pointer-vs-int selection, bool
+      param/return and runtime output with host clang++/g++ parity and native
+      x86-64; 12 negatives cover local char/int init, global char init,
+      assignment, return, int arg, double init, static_cast<int>, functional
+      int("abc"), used class style-0 default member init, member assignment and
+      enum init (!C0048) rejected by both hosts; limits: unused class style-0
+      scalar default-member declaration-time validation, pointer-size-dependent
+      reinterpret_cast<int> and broader scalar conversion/narrowing diagnostics
+      remain open; no new scratch words; gated by `ncc_cpp_ptrarith_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

@@ -23634,6 +23634,49 @@ px_cast_stack:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r1,r0,#W_TY_ID
+; implicit and static_cast conversions from a pointer/member-pointer to a
+; non-bool arithmetic type are ill-formed in C++; C-style and reinterpret
+; casts remain permissive (pointer-to-bool stays valid).
+LD r1,r0,#W_CONV_EXPLICIT
+CMP r1,r0
+JMP[EQ] @pxc_pta_check
+LD r1,r0,#W_CAST_KIND
+MOVI r2,2
+CMP r1,r2
+JMP[NE] @pxc_pta_ok
+pxc_pta_check:
+LD r1,r0,#W_TY_ID
+CALL @ty_kind
+ST r1,r0,#W_TY_TMP
+MOVI r2,#TY_BOOL
+CMP r1,r2
+JMP[EQ] @pxc_pta_ok
+LD r1,r0,#W_TY_TMP
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @pxc_pta_ok
+LD r1,r0,#W_ETYPE
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[EQ] @pxc_pta_bad
+MOVI r2,#TY_MEMPTR
+CMP r1,r2
+JMP[EQ] @pxc_pta_bad
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @pxc_pta_bad
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @pxc_pta_bad
+MOVI r2,#TY_FUNC
+CMP r1,r2
+JMP[EQ] @pxc_pta_bad
+JMP @pxc_pta_ok
+pxc_pta_bad:
+MOVI r4,72
+JMP @pxc_const_defer
+pxc_pta_ok:
 ; implicit/static conversions require identical function-pointer signatures;
 ; C-style and reinterpret casts may retype function pointers
 LD r1,r0,#W_TY_ID
