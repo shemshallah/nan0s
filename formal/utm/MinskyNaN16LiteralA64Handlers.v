@@ -19012,9 +19012,10 @@ Lemma a64_program_bytes_app :
     a64_program_bytes (a ++ b) =
     a64_program_bytes a ++ a64_program_bytes b.
 Proof.
-  intros a b. induction a as [|i a IH]; simpl.
+  intros a b. induction a as [|i a IH].
   - reflexivity.
-  - rewrite IH, app_assoc. reflexivity.
+  - cbn [a64_program_bytes].
+    rewrite IH, app_assoc. reflexivity.
 Qed.
 
 Lemma a64_program_mem_app :
