@@ -19692,39 +19692,28 @@ Proof.
     Hstate7 Hpc7 Hok7 Hhalt7 Hret) as Hfinal.
   destruct Hfinal as (HpcE & HstateE & HhaltE & HoutE & HokE &
     Hreg29E & Hreg24E).
+  assert (Hrun16eq : a64_run 16%nat s =
+    a64_step (a64_run 7%nat (a64_run 8%nat s))).
+  { replace 16%nat with ((8 + 7) + 1)%nat by lia.
+    rewrite a64_run_add, a64_run_step.
+    cbn [a64_run].
+    rewrite (a64_run_add 8 7 s).
+    reflexivity. }
+  rewrite Hrun16eq.
   split.
-  { change (a64_pc
-      (a64_step (a64_run 7%nat (a64_run 8%nat s))) =
-      N.land (a64_reg s 30) a64_mask64).
-    exact HpcE. }
+  { exact HpcE. }
   split.
-  { change (A64GuestStateOk bound tn L
-      (a64_step (a64_run 7%nat (a64_run 8%nat s)))).
-    exact HstateE. }
+  { exact HstateE. }
   split.
-  { change (a64_halted
-      (a64_step (a64_run 7%nat (a64_run 8%nat s))) = false).
-    exact HhaltE. }
+  { exact HhaltE. }
   split.
-  { change (a64_out
-      (a64_step (a64_run 7%nat (a64_run 8%nat s))) =
-      a64_out s ++ [0x1B%N; 0x5B%N]).
-    rewrite HoutE, Hout7, Hout8.
+  { rewrite HoutE, Hout7, Hout8.
     rewrite <- app_assoc. reflexivity. }
   split.
-  { change (a64_uart_overwrite_ok
-      (a64_mem (a64_step (a64_run 7%nat (a64_run 8%nat s))))
-      (a64_program_mem a64_esc_br_program rest)).
-    exact HokE. }
+  { exact HokE. }
   split.
-  { change (a64_reg
-      (a64_step (a64_run 7%nat (a64_run 8%nat s))) 29 =
-      N.land (a64_reg s 30) a64_mask64).
-    exact Hreg29E. }
-  { change (a64_reg
-      (a64_step (a64_run 7%nat (a64_run 8%nat s))) 24 =
-      a64_uart_base).
-    rewrite Hreg24E, Hreg24_7. reflexivity. }
+  { exact Hreg29E. }
+  { rewrite Hreg24E, Hreg24_7. reflexivity. }
 Qed.
 
 Print Assumptions a64_decode_h_jmp_mov.
