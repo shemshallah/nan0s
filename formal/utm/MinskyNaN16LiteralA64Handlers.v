@@ -19257,6 +19257,13 @@ Proof.
     assert (Hpc7f : N.of_nat (4 * 7)%nat = 28%N) by reflexivity.
     rewrite Hpc7f, a64_rel_target_h_esc_bl1.
     cbn [N.add]. unfold s3. reflexivity. }
+  assert (Ho1 : a64_out s1 = a64_out s).
+  { unfold s1. rewrite a64_exec_h_esc_mov_x. reflexivity. }
+  assert (Ho2 : a64_out s2 = a64_out s).
+  { unfold s2. rewrite a64_exec_h_esc_movz1b.
+    change (a64_out s1 = a64_out s). exact Ho1. }
+  assert (Ho3 : a64_out s3 = a64_out s).
+  { unfold s3. change (a64_out s2 = a64_out s). exact Ho2. }
   assert (Hrun3 : a64_run 3%nat s = s3).
   { change (a64_step (a64_step (a64_step s)) = s3).
     rewrite Hstep1, Hstep2, Hstep3. reflexivity. }
@@ -19272,7 +19279,7 @@ Proof.
   split.
   { exact Hmem3. }
   split.
-  { unfold s3, s2, s1. reflexivity. }
+  { exact Ho3. }
   split.
   { exact Hreg29_s3. }
   split.
@@ -19371,6 +19378,10 @@ Proof.
     assert (Hpc9f : N.of_nat (4 * 9)%nat = 36%N) by reflexivity.
     rewrite Hpc9f, a64_rel_target_h_esc_bl2.
     cbn [N.add]. unfold s2. reflexivity. }
+  assert (Ho1 : a64_out s1 = a64_out s).
+  { unfold s1. rewrite a64_exec_h_esc_movz5b. reflexivity. }
+  assert (Ho2 : a64_out s2 = a64_out s).
+  { unfold s2. change (a64_out s1 = a64_out s). exact Ho1. }
   assert (Hrun2 : a64_run 2%nat s = s2).
   { change (a64_step (a64_step s) = s2).
     rewrite Hstep1, Hstep2. reflexivity. }
@@ -19386,7 +19397,7 @@ Proof.
   split.
   { exact Hmem2. }
   split.
-  { unfold s2, s1. reflexivity. }
+  { exact Ho2. }
   split.
   { exact Hreg30_s2. }
   split.
