@@ -21605,7 +21605,8 @@ Proof.
   rewrite Hdiv.
   assert (Hq256 : (n / 10 < 256)%nat).
   { apply (Nat.div_lt_upper_bound n 10 256); [lia | nia]. }
-  apply a64_land_nat_counter. exact (Nat.lt_trans Hq256 H256).
+  apply a64_land_nat_counter.
+  exact (Nat.lt_trans (n / 10) 256 (2 ^ 32) Hq256 H256).
 Qed.
 
 Lemma a64_pdec_ones_of_nat :
@@ -21640,7 +21641,8 @@ Proof.
     N.land (N.mul (N.of_nat (n / 10)%nat) 10%N) a64_mask32 =
     N.of_nat ((n / 10) * 10)%nat).
   { rewrite Hmul. apply a64_land_nat_counter.
-    exact (Nat.lt_trans Hprod256 H256). }
+    exact (Nat.lt_trans ((n / 10) * 10) 256 (2 ^ 32)
+      Hprod256 H256). }
   rewrite Hlandprod.
   assert (Hsub : a64_sub_w (N.of_nat n)
       (N.of_nat ((n / 10) * 10)%nat) =
