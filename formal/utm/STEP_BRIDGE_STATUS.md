@@ -3840,7 +3840,12 @@ the expanded `a64_step (a64_run 7 (a64_run 8 s))` form used by
 `a64_run_esc_br_program`; `a64_run_esc_br_program_16` restates the
 same result directly in terms of `a64_run 16%nat s`, and
 `a64_run_esc_br_total_split` records an earlier split form used during
-checking.
+checking.  `a64_run_vga2ansi_program` proves the eight-instruction
+`vga2ansi` leaf helper: it extracts and repositions the low three VGA
+colour bits (`ubfx`/`lsl`/`orr`), returns through `x30`, preserves
+`A64GuestStateOk`, memory, output, and all registers other than the
+scratch `w2`, `w4`, and `w5`, and leaves `w2` equal to
+`a64_vga2ansi_value` of its input.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

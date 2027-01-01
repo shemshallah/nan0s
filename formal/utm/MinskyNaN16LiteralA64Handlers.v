@@ -19754,6 +19754,461 @@ Proof.
   exact Hmain.
 Qed.
 
+Definition a64_vga2ansi_value (v : N) : N :=
+  let b1 :=
+    a64_shift_val false a64_shift_lsl
+      (a64_ubfx_val false v 1%N 1%N) 1%N in
+  let b0 :=
+    a64_shift_val false a64_shift_lsl
+      (a64_ubfx_val false v 0%N 1%N) 2%N in
+  let t :=
+    a64_logic_eval a64_op_orr
+      (N.land b1 a64_mask32) (N.land b0 a64_mask32) in
+  let b2 := a64_ubfx_val false v 2%N 1%N in
+  a64_logic_eval a64_op_orr
+    (N.land t a64_mask32) (N.land b2 a64_mask32).
+
+Definition a64_vga2ansi_program : list A64Instr :=
+  [a64_ubfx false 4 2 1%N 1%N;
+   a64_shift_imm false a64_shift_lsl 4 4 1%N;
+   a64_ubfx false 5 2 0%N 1%N;
+   a64_shift_imm false a64_shift_lsl 5 5 2%N;
+   a64_logic_reg false a64_op_orr 4 4 5;
+   a64_ubfx false 5 2 2%N 1%N;
+   a64_logic_reg false a64_op_orr 2 4 5;
+   a64_ret].
+
+Lemma a64_decode_vga2ansi0 :
+  a64_decode_word (a64_word (a64_ubfx false 4 2 1%N 1%N)) =
+  Some (a64_ubfx false 4 2 1%N 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_vga2ansi1 :
+  a64_decode_word
+    (a64_word (a64_shift_imm false a64_shift_lsl 4 4 1%N)) =
+  Some (a64_shift_imm false a64_shift_lsl 4 4 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_vga2ansi2 :
+  a64_decode_word (a64_word (a64_ubfx false 5 2 0%N 1%N)) =
+  Some (a64_ubfx false 5 2 0%N 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_vga2ansi3 :
+  a64_decode_word
+    (a64_word (a64_shift_imm false a64_shift_lsl 5 5 2%N)) =
+  Some (a64_shift_imm false a64_shift_lsl 5 5 2%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_vga2ansi4 :
+  a64_decode_word
+    (a64_word (a64_logic_reg false a64_op_orr 4 4 5)) =
+  Some (a64_logic_reg false a64_op_orr 4 4 5).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_vga2ansi5 :
+  a64_decode_word (a64_word (a64_ubfx false 5 2 2%N 1%N)) =
+  Some (a64_ubfx false 5 2 2%N 1%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_vga2ansi6 :
+  a64_decode_word
+    (a64_word (a64_logic_reg false a64_op_orr 2 4 5)) =
+  Some (a64_logic_reg false a64_op_orr 2 4 5).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_exec_vga2ansi0 :
+  forall s,
+    a64_exec (a64_ubfx false 4 2 1%N 1%N) s =
+    a64_set_reg s 4
+      (a64_ubfx_val false (a64_reg s 2) 1%N 1%N).
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_vga2ansi1 :
+  forall s,
+    a64_exec (a64_shift_imm false a64_shift_lsl 4 4 1%N) s =
+    a64_set_reg s 4
+      (a64_shift_val false a64_shift_lsl (a64_reg s 4) 1%N).
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_vga2ansi2 :
+  forall s,
+    a64_exec (a64_ubfx false 5 2 0%N 1%N) s =
+    a64_set_reg s 5
+      (a64_ubfx_val false (a64_reg s 2) 0%N 1%N).
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_vga2ansi3 :
+  forall s,
+    a64_exec (a64_shift_imm false a64_shift_lsl 5 5 2%N) s =
+    a64_set_reg s 5
+      (a64_shift_val false a64_shift_lsl (a64_reg s 5) 2%N).
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_vga2ansi4 :
+  forall s,
+    a64_exec (a64_logic_reg false a64_op_orr 4 4 5) s =
+    a64_set_reg s 4
+      (a64_logic_eval a64_op_orr
+        (N.land (a64_reg s 4) a64_mask32)
+        (N.land (a64_reg s 5) a64_mask32)).
+Proof.
+  intros. unfold a64_exec. cbn zeta.
+  cbn [Nat.eqb a64_width_mask]. reflexivity.
+Qed.
+
+Lemma a64_exec_vga2ansi5 :
+  forall s,
+    a64_exec (a64_ubfx false 5 2 2%N 1%N) s =
+    a64_set_reg s 5
+      (a64_ubfx_val false (a64_reg s 2) 2%N 1%N).
+Proof. intros. reflexivity. Qed.
+
+Lemma a64_exec_vga2ansi6 :
+  forall s,
+    a64_exec (a64_logic_reg false a64_op_orr 2 4 5) s =
+    a64_set_reg s 2
+      (a64_logic_eval a64_op_orr
+        (N.land (a64_reg s 4) a64_mask32)
+        (N.land (a64_reg s 5) a64_mask32)).
+Proof.
+  intros. unfold a64_exec. cbn zeta.
+  cbn [Nat.eqb a64_width_mask]. reflexivity.
+Qed.
+
+Lemma a64_run_vga2ansi_program :
+  forall bound tn L s rest,
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 0%N ->
+    a64_mem s = a64_program_mem a64_vga2ansi_program rest ->
+    a64_halted s = false ->
+    a64_pc (a64_run 8%nat s) = a64_reg s 30 /\
+    A64GuestStateOk bound tn L (a64_run 8%nat s) /\
+    a64_reg (a64_run 8%nat s) 2 =
+      a64_vga2ansi_value (a64_reg s 2) /\
+    a64_halted (a64_run 8%nat s) = false /\
+    a64_mem (a64_run 8%nat s) = a64_mem s /\
+    a64_out (a64_run 8%nat s) = a64_out s /\
+    a64_reg (a64_run 8%nat s) 30 = a64_reg s 30 /\
+    (forall i, i <> 2 -> i <> 4 -> i <> 5 ->
+      a64_reg (a64_run 8%nat s) i = a64_reg s i).
+Proof.
+  intros bound tn L s rest Hstate Hpc Hmem Hhalt.
+  set (s1 := a64_set_pc
+    (a64_exec (a64_ubfx false 4 2 1%N 1%N) s) 4%N).
+  set (s2 := a64_set_pc
+    (a64_exec (a64_shift_imm false a64_shift_lsl 4 4 1%N) s1) 8%N).
+  set (s3 := a64_set_pc
+    (a64_exec (a64_ubfx false 5 2 0%N 1%N) s2) 12%N).
+  set (s4 := a64_set_pc
+    (a64_exec (a64_shift_imm false a64_shift_lsl 5 5 2%N) s3) 16%N).
+  set (s5 := a64_set_pc
+    (a64_exec (a64_logic_reg false a64_op_orr 4 4 5) s4) 20%N).
+  set (s6 := a64_set_pc
+    (a64_exec (a64_ubfx false 5 2 2%N 1%N) s5) 24%N).
+  set (s7 := a64_set_pc
+    (a64_exec (a64_logic_reg false a64_op_orr 2 4 5) s6) 28%N).
+  set (s8 := a64_set_pc s7 (a64_reg s 30)).
+  assert (Hk0 : (0 < length a64_vga2ansi_program)%nat) by (simpl; lia).
+  assert (Hk1 : (1 < length a64_vga2ansi_program)%nat) by (simpl; lia).
+  assert (Hk2 : (2 < length a64_vga2ansi_program)%nat) by (simpl; lia).
+  assert (Hk3 : (3 < length a64_vga2ansi_program)%nat) by (simpl; lia).
+  assert (Hk4 : (4 < length a64_vga2ansi_program)%nat) by (simpl; lia).
+  assert (Hk5 : (5 < length a64_vga2ansi_program)%nat) by (simpl; lia).
+  assert (Hk6 : (6 < length a64_vga2ansi_program)%nat) by (simpl; lia).
+  assert (Hk7 : (7 < length a64_vga2ansi_program)%nat) by (simpl; lia).
+  assert (Hpc0 : a64_pc s = N.of_nat (4 * 0)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hpc1 : a64_pc s1 = N.of_nat (4 * 1)%nat) by reflexivity.
+  assert (Hpc2 : a64_pc s2 = N.of_nat (4 * 2)%nat) by reflexivity.
+  assert (Hpc3 : a64_pc s3 = N.of_nat (4 * 3)%nat) by reflexivity.
+  assert (Hpc4 : a64_pc s4 = N.of_nat (4 * 4)%nat) by reflexivity.
+  assert (Hpc5 : a64_pc s5 = N.of_nat (4 * 5)%nat) by reflexivity.
+  assert (Hpc6 : a64_pc s6 = N.of_nat (4 * 6)%nat) by reflexivity.
+  assert (Hpc7 : a64_pc s7 = N.of_nat (4 * 7)%nat) by reflexivity.
+  assert (Hhalt1 : a64_halted s1 = false).
+  { unfold s1. rewrite a64_exec_vga2ansi0. exact Hhalt. }
+  assert (Hhalt2 : a64_halted s2 = false).
+  { unfold s2. rewrite a64_exec_vga2ansi1. exact Hhalt1. }
+  assert (Hhalt3 : a64_halted s3 = false).
+  { unfold s3. rewrite a64_exec_vga2ansi2. exact Hhalt2. }
+  assert (Hhalt4 : a64_halted s4 = false).
+  { unfold s4. rewrite a64_exec_vga2ansi3. exact Hhalt3. }
+  assert (Hhalt5 : a64_halted s5 = false).
+  { unfold s5. rewrite a64_exec_vga2ansi4. exact Hhalt4. }
+  assert (Hhalt6 : a64_halted s6 = false).
+  { unfold s6. rewrite a64_exec_vga2ansi5. exact Hhalt5. }
+  assert (Hhalt7 : a64_halted s7 = false).
+  { unfold s7. rewrite a64_exec_vga2ansi6. exact Hhalt6. }
+  assert (Hmem1 : a64_mem s1 = a64_program_mem a64_vga2ansi_program rest).
+  { unfold s1. rewrite a64_exec_vga2ansi0. exact Hmem. }
+  assert (Hmem2 : a64_mem s2 = a64_program_mem a64_vga2ansi_program rest).
+  { unfold s2. rewrite a64_exec_vga2ansi1. exact Hmem1. }
+  assert (Hmem3 : a64_mem s3 = a64_program_mem a64_vga2ansi_program rest).
+  { unfold s3. rewrite a64_exec_vga2ansi2. exact Hmem2. }
+  assert (Hmem4 : a64_mem s4 = a64_program_mem a64_vga2ansi_program rest).
+  { unfold s4. rewrite a64_exec_vga2ansi3. exact Hmem3. }
+  assert (Hmem5 : a64_mem s5 = a64_program_mem a64_vga2ansi_program rest).
+  { unfold s5. rewrite a64_exec_vga2ansi4. exact Hmem4. }
+  assert (Hmem6 : a64_mem s6 = a64_program_mem a64_vga2ansi_program rest).
+  { unfold s6. rewrite a64_exec_vga2ansi5. exact Hmem5. }
+  assert (Hmem7 : a64_mem s7 = a64_program_mem a64_vga2ansi_program rest).
+  { unfold s7. rewrite a64_exec_vga2ansi6. exact Hmem6. }
+  assert (Hstep1 : a64_step s = s1).
+  { pose proof (a64_step_program_nth_noncontrol a64_vga2ansi_program rest
+      0%nat s (a64_ubfx false 4 2 1%N 1%N)
+      Hk0 eq_refl a64_decode_vga2ansi0
+      Hpc0 Hmem Hhalt eq_refl) as Hraw.
+    rewrite Hraw. unfold s1. rewrite Hpc.
+    cbn [Nat.mul N.of_nat N.add]. reflexivity. }
+  assert (Hstep2 : a64_step s1 = s2).
+  { pose proof (a64_step_program_nth_noncontrol a64_vga2ansi_program rest
+      1%nat s1 (a64_shift_imm false a64_shift_lsl 4 4 1%N)
+      Hk1 eq_refl a64_decode_vga2ansi1
+      Hpc1 Hmem1 Hhalt1 eq_refl) as Hraw.
+    rewrite Hraw. unfold s2. rewrite Hpc1.
+    cbn [Nat.mul N.of_nat N.add]. reflexivity. }
+  assert (Hstep3 : a64_step s2 = s3).
+  { pose proof (a64_step_program_nth_noncontrol a64_vga2ansi_program rest
+      2%nat s2 (a64_ubfx false 5 2 0%N 1%N)
+      Hk2 eq_refl a64_decode_vga2ansi2
+      Hpc2 Hmem2 Hhalt2 eq_refl) as Hraw.
+    rewrite Hraw. unfold s3. rewrite Hpc2.
+    cbn [Nat.mul N.of_nat N.add]. reflexivity. }
+  assert (Hstep4 : a64_step s3 = s4).
+  { pose proof (a64_step_program_nth_noncontrol a64_vga2ansi_program rest
+      3%nat s3 (a64_shift_imm false a64_shift_lsl 5 5 2%N)
+      Hk3 eq_refl a64_decode_vga2ansi3
+      Hpc3 Hmem3 Hhalt3 eq_refl) as Hraw.
+    rewrite Hraw. unfold s4. rewrite Hpc3.
+    cbn [Nat.mul N.of_nat N.add]. reflexivity. }
+  assert (Hstep5 : a64_step s4 = s5).
+  { pose proof (a64_step_program_nth_noncontrol a64_vga2ansi_program rest
+      4%nat s4 (a64_logic_reg false a64_op_orr 4 4 5)
+      Hk4 eq_refl a64_decode_vga2ansi4
+      Hpc4 Hmem4 Hhalt4 eq_refl) as Hraw.
+    rewrite Hraw. unfold s5. rewrite Hpc4.
+    cbn [Nat.mul N.of_nat N.add]. reflexivity. }
+  assert (Hstep6 : a64_step s5 = s6).
+  { pose proof (a64_step_program_nth_noncontrol a64_vga2ansi_program rest
+      5%nat s5 (a64_ubfx false 5 2 2%N 1%N)
+      Hk5 eq_refl a64_decode_vga2ansi5
+      Hpc5 Hmem5 Hhalt5 eq_refl) as Hraw.
+    rewrite Hraw. unfold s6. rewrite Hpc5.
+    cbn [Nat.mul N.of_nat N.add]. reflexivity. }
+  assert (Hstep7 : a64_step s6 = s7).
+  { pose proof (a64_step_program_nth_noncontrol a64_vga2ansi_program rest
+      6%nat s6 (a64_logic_reg false a64_op_orr 2 4 5)
+      Hk6 eq_refl a64_decode_vga2ansi6
+      Hpc6 Hmem6 Hhalt6 eq_refl) as Hraw.
+    rewrite Hraw. unfold s7. rewrite Hpc6.
+    cbn [Nat.mul N.of_nat N.add]. reflexivity. }
+  assert (Hstate1 : A64GuestStateOk bound tn L s1).
+  { unfold s1. rewrite a64_exec_vga2ansi0.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate. }
+  assert (Hstate2 : A64GuestStateOk bound tn L s2).
+  { unfold s2. rewrite a64_exec_vga2ansi1.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate1. }
+  assert (Hstate3 : A64GuestStateOk bound tn L s3).
+  { unfold s3. rewrite a64_exec_vga2ansi2.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate2. }
+  assert (Hstate4 : A64GuestStateOk bound tn L s4).
+  { unfold s4. rewrite a64_exec_vga2ansi3.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate3. }
+  assert (Hstate5 : A64GuestStateOk bound tn L s5).
+  { unfold s5. rewrite a64_exec_vga2ansi4.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate4. }
+  assert (Hstate6 : A64GuestStateOk bound tn L s6).
+  { unfold s6. rewrite a64_exec_vga2ansi5.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate5. }
+  assert (Hstate7 : A64GuestStateOk bound tn L s7).
+  { unfold s7. rewrite a64_exec_vga2ansi6.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate6. }
+  assert (Hreg2_s1 : a64_reg s1 2 = a64_reg s 2).
+  { unfold s1. rewrite a64_exec_vga2ansi0.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. reflexivity. }
+  assert (Hreg4_s1 : a64_reg s1 4 =
+    a64_ubfx_val false (a64_reg s 2) 1%N 1%N).
+  { unfold s1. rewrite a64_exec_vga2ansi0.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. reflexivity. }
+  assert (Hreg2_s2 : a64_reg s2 2 = a64_reg s 2).
+  { unfold s2. rewrite a64_exec_vga2ansi1.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg2_s1. }
+  assert (Hreg4_s2 : a64_reg s2 4 =
+    a64_shift_val false a64_shift_lsl
+      (a64_ubfx_val false (a64_reg s 2) 1%N 1%N) 1%N).
+  { unfold s2. rewrite a64_exec_vga2ansi1.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    rewrite Hreg4_s1. reflexivity. }
+  assert (Hreg2_s3 : a64_reg s3 2 = a64_reg s 2).
+  { unfold s3. rewrite a64_exec_vga2ansi2.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg2_s2. }
+  assert (Hreg4_s3 : a64_reg s3 4 =
+    a64_shift_val false a64_shift_lsl
+      (a64_ubfx_val false (a64_reg s 2) 1%N 1%N) 1%N).
+  { unfold s3. rewrite a64_exec_vga2ansi2.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg4_s2. }
+  assert (Hreg5_s3 : a64_reg s3 5 =
+    a64_ubfx_val false (a64_reg s 2) 0%N 1%N).
+  { unfold s3. rewrite a64_exec_vga2ansi2.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    rewrite Hreg2_s2. reflexivity. }
+  assert (Hreg2_s4 : a64_reg s4 2 = a64_reg s 2).
+  { unfold s4. rewrite a64_exec_vga2ansi3.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg2_s3. }
+  assert (Hreg4_s4 : a64_reg s4 4 =
+    a64_shift_val false a64_shift_lsl
+      (a64_ubfx_val false (a64_reg s 2) 1%N 1%N) 1%N).
+  { unfold s4. rewrite a64_exec_vga2ansi3.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg4_s3. }
+  assert (Hreg5_s4 : a64_reg s4 5 =
+    a64_shift_val false a64_shift_lsl
+      (a64_ubfx_val false (a64_reg s 2) 0%N 1%N) 2%N).
+  { unfold s4. rewrite a64_exec_vga2ansi3.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    rewrite Hreg5_s3. reflexivity. }
+  assert (Hreg2_s5 : a64_reg s5 2 = a64_reg s 2).
+  { unfold s5. rewrite a64_exec_vga2ansi4.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg2_s4. }
+  assert (Hreg4_s5 : a64_reg s5 4 =
+    a64_logic_eval a64_op_orr
+      (N.land
+        (a64_shift_val false a64_shift_lsl
+          (a64_ubfx_val false (a64_reg s 2) 1%N 1%N) 1%N)
+        a64_mask32)
+      (N.land
+        (a64_shift_val false a64_shift_lsl
+          (a64_ubfx_val false (a64_reg s 2) 0%N 1%N) 2%N)
+        a64_mask32)).
+  { unfold s5. rewrite a64_exec_vga2ansi4.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    rewrite Hreg4_s4, Hreg5_s4. reflexivity. }
+  assert (Hreg2_s6 : a64_reg s6 2 = a64_reg s 2).
+  { unfold s6. rewrite a64_exec_vga2ansi5.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg2_s5. }
+  assert (Hreg4_s6 : a64_reg s6 4 = a64_reg s5 4).
+  { unfold s6. rewrite a64_exec_vga2ansi5.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. reflexivity. }
+  assert (Hreg5_s6 : a64_reg s6 5 =
+    a64_ubfx_val false (a64_reg s 2) 2%N 1%N).
+  { unfold s6. rewrite a64_exec_vga2ansi5.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    rewrite Hreg2_s5. reflexivity. }
+  assert (Hreg2_s7 : a64_reg s7 2 =
+    a64_vga2ansi_value (a64_reg s 2)).
+  { unfold s7. rewrite a64_exec_vga2ansi6.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    rewrite Hreg4_s6, Hreg5_s6, Hreg4_s5.
+    unfold a64_vga2ansi_value. cbn zeta.
+    reflexivity. }
+  assert (Hreg30_s1 : a64_reg s1 30 = a64_reg s 30).
+  { unfold s1. rewrite a64_exec_vga2ansi0.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. reflexivity. }
+  assert (Hreg30_s2 : a64_reg s2 30 = a64_reg s 30).
+  { unfold s2. rewrite a64_exec_vga2ansi1.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg30_s1. }
+  assert (Hreg30_s3 : a64_reg s3 30 = a64_reg s 30).
+  { unfold s3. rewrite a64_exec_vga2ansi2.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg30_s2. }
+  assert (Hreg30_s4 : a64_reg s4 30 = a64_reg s 30).
+  { unfold s4. rewrite a64_exec_vga2ansi3.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg30_s3. }
+  assert (Hreg30_s5 : a64_reg s5 30 = a64_reg s 30).
+  { unfold s5. rewrite a64_exec_vga2ansi4.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg30_s4. }
+  assert (Hreg30_s6 : a64_reg s6 30 = a64_reg s 30).
+  { unfold s6. rewrite a64_exec_vga2ansi5.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg30_s5. }
+  assert (Hreg30_s7 : a64_reg s7 30 = a64_reg s 30).
+  { unfold s7. rewrite a64_exec_vga2ansi6.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg30_s6. }
+  assert (Hstep8 : a64_step s7 = s8).
+  { pose proof (a64_step_program_nth_control a64_vga2ansi_program rest
+      7%nat s7 a64_ret
+      Hk7 eq_refl a64_decode_encode_ret
+      Hpc7 Hmem7 Hhalt7 eq_refl) as Hraw.
+    rewrite Hraw. unfold s8, a64_exec.
+    rewrite Hreg30_s7. reflexivity. }
+  assert (Hstate8 : A64GuestStateOk bound tn L s8).
+  { unfold s8. apply a64_guest_state_ok_set_pc. exact Hstate7. }
+  assert (Hhalt8 : a64_halted s8 = false).
+  { unfold s8. exact Hhalt7. }
+  assert (Hmem_s8 : a64_mem s8 = a64_mem s).
+  { unfold s8, s7, s6, s5, s4, s3, s2, s1.
+    cbn [a64_mem a64_set_pc]. reflexivity. }
+  assert (Hout_s8 : a64_out s8 = a64_out s).
+  { unfold s8, s7, s6, s5, s4, s3, s2, s1.
+    cbn [a64_out a64_set_pc]. reflexivity. }
+  assert (Hreg2_s8 : a64_reg s8 2 =
+    a64_vga2ansi_value (a64_reg s 2)).
+  { unfold s8. exact Hreg2_s7. }
+  assert (Hreg30_s8 : a64_reg s8 30 = a64_reg s 30).
+  { unfold s8. exact Hreg30_s7. }
+  assert (Hpc_s8 : a64_pc s8 = a64_reg s 30).
+  { unfold s8. reflexivity. }
+  assert (Hrun8 : a64_run 8%nat s = s8).
+  { change (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step (a64_step s))))))) = s8).
+    rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5, Hstep6,
+      Hstep7, Hstep8.
+    reflexivity. }
+  assert (Hpres : forall i, i <> 2 -> i <> 4 -> i <> 5 ->
+    a64_reg (a64_run 8%nat s) i = a64_reg s i).
+  { intros i H2 H4 H5.
+    assert (Hp1 : a64_reg s1 i = a64_reg s i).
+    { unfold s1. rewrite a64_exec_vga2ansi0.
+      cbn [a64_reg a64_set_pc]. apply a64_set_reg_other. exact H4. }
+    assert (Hp2 : a64_reg s2 i = a64_reg s i).
+    { unfold s2. rewrite a64_exec_vga2ansi1.
+      cbn [a64_reg a64_set_pc]. rewrite (a64_set_reg_other s1 4 _ i H4).
+      exact Hp1. }
+    assert (Hp3 : a64_reg s3 i = a64_reg s i).
+    { unfold s3. rewrite a64_exec_vga2ansi2.
+      cbn [a64_reg a64_set_pc]. rewrite (a64_set_reg_other s2 5 _ i H5).
+      exact Hp2. }
+    assert (Hp4 : a64_reg s4 i = a64_reg s i).
+    { unfold s4. rewrite a64_exec_vga2ansi3.
+      cbn [a64_reg a64_set_pc]. rewrite (a64_set_reg_other s3 5 _ i H5).
+      exact Hp3. }
+    assert (Hp5 : a64_reg s5 i = a64_reg s i).
+    { unfold s5. rewrite a64_exec_vga2ansi4.
+      cbn [a64_reg a64_set_pc]. rewrite (a64_set_reg_other s4 4 _ i H4).
+      exact Hp4. }
+    assert (Hp6 : a64_reg s6 i = a64_reg s i).
+    { unfold s6. rewrite a64_exec_vga2ansi5.
+      cbn [a64_reg a64_set_pc]. rewrite (a64_set_reg_other s5 5 _ i H5).
+      exact Hp5. }
+    assert (Hp7 : a64_reg s7 i = a64_reg s i).
+    { unfold s7. rewrite a64_exec_vga2ansi6.
+      cbn [a64_reg a64_set_pc]. rewrite (a64_set_reg_other s6 2 _ i H2).
+      exact Hp6. }
+    assert (Hp8 : a64_reg s8 i = a64_reg s i).
+    { unfold s8. exact Hp7. }
+    rewrite Hrun8. exact Hp8. }
+  rewrite Hrun8.
+  split.
+  { exact Hpc_s8. }
+  split.
+  { exact Hstate8. }
+  split.
+  { exact Hreg2_s8. }
+  split.
+  { exact Hhalt8. }
+  split.
+  { exact Hmem_s8. }
+  split.
+  { exact Hout_s8. }
+  split.
+  { exact Hreg30_s8. }
+  { exact Hpres. }
+Qed.
+
 Print Assumptions a64_decode_h_jmp_mov.
 Print Assumptions a64_decode_h_jmp_branch.
 Print Assumptions a64_rel_target_h_jmp.
@@ -20366,3 +20821,20 @@ Print Assumptions a64_run_esc_br_final_step.
 Print Assumptions a64_run_esc_br_program.
 Print Assumptions a64_run_esc_br_16_eq.
 Print Assumptions a64_run_esc_br_program_16.
+Print Assumptions a64_vga2ansi_value.
+Print Assumptions a64_vga2ansi_program.
+Print Assumptions a64_decode_vga2ansi0.
+Print Assumptions a64_decode_vga2ansi1.
+Print Assumptions a64_decode_vga2ansi2.
+Print Assumptions a64_decode_vga2ansi3.
+Print Assumptions a64_decode_vga2ansi4.
+Print Assumptions a64_decode_vga2ansi5.
+Print Assumptions a64_decode_vga2ansi6.
+Print Assumptions a64_exec_vga2ansi0.
+Print Assumptions a64_exec_vga2ansi1.
+Print Assumptions a64_exec_vga2ansi2.
+Print Assumptions a64_exec_vga2ansi3.
+Print Assumptions a64_exec_vga2ansi4.
+Print Assumptions a64_exec_vga2ansi5.
+Print Assumptions a64_exec_vga2ansi6.
+Print Assumptions a64_run_vga2ansi_program.
