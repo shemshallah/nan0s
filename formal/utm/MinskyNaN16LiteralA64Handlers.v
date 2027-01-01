@@ -20743,8 +20743,12 @@ Proof.
       then a64_rel_target19 (a64_pc s4) 3%N
       else N.add (a64_pc s4) 4%N) =
     (if N.eqb q 0%N then 48%N else 40%N)).
-  { rewrite Hpc9. cbn [Nat.mul N.of_nat].
-    rewrite a64_rel_target_pdec_cbz. reflexivity. }
+  { assert (Hpc9lit : a64_pc s4 = 36%N).
+    { rewrite Hpc9. reflexivity. }
+    assert (Hadd9 : N.add 36%N 4%N = 40%N)
+      by (vm_compute; reflexivity).
+    rewrite Hpc9lit, a64_rel_target_pdec_cbz, Hadd9.
+    destruct (N.eqb q 0%N); reflexivity. }
   assert (Hstep5 : a64_step s4 = s5).
   { pose proof (a64_step_program_uart_nth_control a64_pdec_program rest
       9%nat s4 (a64_cbz_w 5 3%N)
