@@ -2046,6 +2046,17 @@ Proof.
   { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
     reflexivity. }
+  assert (Hpres : forall (i : nat), i <> 14%nat ->
+      a64_reg (a64_run 5%nat s) i = a64_reg s i).
+  { intros i Hi. rewrite Hrun5.
+    unfold s5, s4, s3, s2, s1.
+    cbn [a64_reg a64_set_pc].
+    rewrite a64_store_byte_reg.
+    rewrite a64_exec_h_putc_ubfx, a64_exec_h_putc_ldr14.
+    cbn [a64_reg a64_set_reg Nat.eqb].
+    assert (Hne : Nat.eqb i 14 = false).
+    { apply Nat.eqb_neq. intro Heq. apply Hi. symmetry. exact Heq. }
+    rewrite !Hne. reflexivity. }
   rewrite Hrun5.
   unfold lowA, lowB in *.
   split.
@@ -18984,17 +18995,6 @@ Proof.
     cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. reflexivity. }
   assert (Hreg29_s5 : a64_reg s5 29 = a64_reg s 29).
   { unfold s5. exact Hreg29_s4. }
-  assert (Hpres : forall (i : nat), i <> 14%nat ->
-      a64_reg (a64_run 5%nat s) i = a64_reg s i).
-  { intros i Hi. rewrite Hrun5.
-    unfold s5, s4, s3, s2, s1.
-    cbn [a64_reg a64_set_pc].
-    rewrite a64_store_byte_reg.
-    rewrite a64_exec_h_putc_ubfx, a64_exec_h_putc_ldr14.
-    cbn [a64_reg a64_set_reg Nat.eqb].
-    assert (Hne : Nat.eqb i 14 = false).
-    { apply Nat.eqb_neq. intro Heq. apply Hi. symmetry. exact Heq. }
-    rewrite !Hne. reflexivity. }
   assert (Hrun5 : a64_run 5%nat s = s5).
   { change (a64_step (a64_step (a64_step (a64_step (a64_step s)))) = s5).
     rewrite Hstep1, Hstep2, Hstep3, Hstep4, Hstep5.
