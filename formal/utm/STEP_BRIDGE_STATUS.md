@@ -3860,6 +3860,10 @@ remainder/add/return-call suffix and final `br x29`; both main proofs
 preserve `A64GuestStateOk`, halt status, the UART-overwrite invariant,
 `x24`, the saved return address in `x29`, the final link value `x30=60`,
 and UART readiness across the emitted digits.
+`a64_pdec_tens_of_nat`, `a64_pdec_ones_of_nat`, and
+`a64_pdec_digit_of_nat_small` identify those values for inputs `n<100`
+with floor division by ten, remainder modulo ten, and ASCII digit
+`n+48` for single digits, respectively.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
