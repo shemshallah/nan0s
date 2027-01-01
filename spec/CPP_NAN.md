@@ -4863,7 +4863,28 @@ order for the rest of the P1 C++17 track.
   conversion, nested-brace excess, flat 2D excess, missing closing brace and
   pointer-array excess (`!C0023`/`!C0029`/`!C005D`/`!C0017`), rejected by both
   hosts.  Limits: char-array string default initializer playback and
-  non-braced array forms remain open; no new scratch words.
+  non-braced array initializer handling are covered by
+  `ncc_cpp_defstrarr_gate` below; overlong string literal diagnostics and
+  scalar declaration-time validation remain open; no new scratch words.
+
+- **String/non-braced array default member initializers**
+  (`tools/ncc_cpp_defstrarr_gate.sh`): `emit_definit_store`'s `TY_ARRAY`
+  branch now distinguishes style-1 braced arrays (`p_init_braced`) from
+  style-0 forms: a style-0 array default initializer must start with a string
+  literal token and is replayed via `p_str_init_stack` after dropping the high
+  word of a two-word target address; any non-string style-0 array default
+  initializer reports `!C0023`.  String-type mismatches (non-char element,
+  wrong prefix kind, 2D array base) are rejected by `p_str_seq_array_ok` with
+  `!C0061`.  Declaration-time validation already includes `TY_ARRAY`, so
+  invalid style-0 array initializers are diagnosed even for unused classes.
+  Positive covers char-array string literals of exact/fit lengths, braced char
+  arrays and runtime byte values with host clang++/g++ C++17 parity and native
+  x86-64; 10 negatives cover scalar/address/pointer non-string initializers and
+  array-expression initializer (`!C0023`), plus int/pointer/2D arrays and wrong
+  string-prefix literals (`!C0061`), rejected by both hosts.  Limits: overlong
+  string literal diagnostic for char arrays (currently capped by
+  `p_str_init_stack`) and plain-scalar declaration-time validation remain
+  open; no new scratch words.
 
 ## What else works
 

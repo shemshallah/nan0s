@@ -37075,11 +37075,30 @@ LD r3,r0,#W_DI_AW
 CALL @px_emit_store
 JMP @eds_after_emit
 eds_array:
-; only braced initializers are handled here; other forms fall back to scalar
 LD r1,r0,#W_DI_REC
 LD r2,r1,151
 CMP r2,r0
-JMP[EQ] @eds_scalar
+JMP[NE] @eds_array_brace
+; non-braced array default initializer: only compatible string literal goes
+; through p_str_init_stack; other forms are invalid array initializers
+LD r1,r0,#W_TKA
+CALL @tok_is_str_kind
+CMP r1,r0
+JMP[NE] @eds_array_str
+MOVI r1,35
+CALL @p_err
+eds_array_str:
+LD r2,r0,#W_DI_AW
+MOVI r3,2
+CMP r2,r3
+JMP[NE] @eds_array_str_addr
+LA r1,#I_POP
+CALL @ir_op
+eds_array_str_addr:
+LD r1,r0,#W_DI_MEMTY
+CALL @p_str_init_stack
+JMP @eds_after_emit
+eds_array_brace:
 ; target address on stack is a pair when W_DI_AW==2; drop high word
 LD r2,r0,#W_DI_AW
 MOVI r3,2

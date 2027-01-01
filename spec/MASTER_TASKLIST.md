@@ -5764,8 +5764,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       element conversion, nested-brace excess, flat 2D excess, missing closing
       brace and pointer-array excess (!C0023/!C0029/!C005D/!C0017) rejected by
       both hosts; limits: char-array string default initializer playback and
-      non-braced array forms remain open; no new scratch words; gated by
-      `ncc_cpp_defarray_gate`.
+      non-braced array initializer handling are covered by
+      `ncc_cpp_defstrarr_gate` below; overlong string literal diagnostics and
+      scalar declaration-time validation remain open; no new scratch words;
+      gated by `ncc_cpp_defarray_gate`.
+- [x] String/non-braced array default member initializers:
+      emit_definit_store TY_ARRAY branch distinguishes style-1 braced arrays
+      (p_init_braced) from style-0 forms: style-0 must start with string
+      literal token and replays via p_str_init_stack after dropping high word
+      of two-word target address; any non-string style-0 array default
+      initializer reports !C0023; string-type mismatches (non-char element,
+      wrong prefix kind, 2D array base) rejected by p_str_seq_array_ok with
+      !C0061; declaration-time validation already includes TY_ARRAY so invalid
+      style-0 array initializers diagnosed even unused; positive covers char
+      array string literals of exact/fit length, braced char arrays and runtime
+      bytes with host clang++/g++ parity and native x86-64; 10 negatives cover
+      scalar/address/pointer non-string initializers and array-expression
+      initializer (!C0023), plus int/pointer/2D arrays and wrong string-prefix
+      literals (!C0061) rejected by both hosts; limits: overlong string literal
+      diagnostic for char arrays (currently capped by p_str_init_stack) and
+      plain-scalar declaration-time validation remain open; no new scratch
+      words; gated by `ncc_cpp_defstrarr_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
