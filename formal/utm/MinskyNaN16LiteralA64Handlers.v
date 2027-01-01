@@ -18990,15 +18990,23 @@ Proof.
     reflexivity. }
   assert (Hpres : forall (i : nat), i <> 14%nat ->
       a64_reg (a64_run 5%nat s) i = a64_reg s i).
-  { intros i Hi. rewrite Hrun5.
-    unfold s5, s4, s3, s2, s1.
-    cbn [a64_reg a64_set_pc].
-    rewrite a64_store_byte_reg.
-    rewrite a64_exec_h_putc_ubfx, a64_exec_h_putc_ldr14.
-    cbn [a64_reg a64_set_reg].
-    assert (Hne : Nat.eqb i 14 = false).
-    { apply Nat.eqb_neq. intro Heq. exact (Hi Heq). }
-    rewrite !Hne. reflexivity. }
+  { intros i Hi.
+    assert (Hp1 : a64_reg s1 i = a64_reg s i).
+    { unfold s1. cbn [a64_reg a64_set_pc].
+      rewrite a64_exec_h_putc_ldr14.
+      apply a64_set_reg_other. exact Hi. }
+    assert (Hp2 : a64_reg s2 i = a64_reg s i).
+    { unfold s2. cbn [a64_reg a64_set_pc].
+      rewrite a64_exec_h_putc_ubfx.
+      rewrite (a64_set_reg_other s1 14 _ i Hi). exact Hp1. }
+    assert (Hp3 : a64_reg s3 i = a64_reg s i).
+    { unfold s3. cbn [a64_reg a64_set_pc]. exact Hp2. }
+    assert (Hp4 : a64_reg s4 i = a64_reg s i).
+    { unfold s4. cbn [a64_reg a64_set_pc].
+      rewrite a64_store_byte_reg. exact Hp3. }
+    assert (Hp5 : a64_reg s5 i = a64_reg s i).
+    { unfold s5. cbn [a64_reg a64_set_pc]. exact Hp4. }
+    rewrite Hrun5. exact Hp5. }
   unfold flag, v in *.
   rewrite Hrun5.
   split.
