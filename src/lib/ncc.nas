@@ -48031,6 +48031,17 @@ JMP[NE] @paosp_no_r
 CALL @p_adv
 paosp_nested_mp_q:
 LD r1,r0,#W_TKA
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @paosp_nested_mp_kw
+LD r1,r0,#W_TKA+1
+MOVI r2,#P_STAR
+CMP r1,r2
+JMP[NE] @paosp_no_r
+CALL @p_adv
+JMP @paosp_nested_mp_q
+paosp_nested_mp_kw:
+LD r1,r0,#W_TKA
 MOVI r2,#K_KEYWORD
 CMP r1,r2
 JMP[NE] @paosp_nested_mp_name
@@ -54550,6 +54561,9 @@ JMP[EQ] @pde_osp_nested_mptr
 JMP @pde_osp_plain_star
 pde_osp_nested_mptr:
 ST r0,r0,#W_FPM_STARS
+ST r0,r0,#W_FPM_DECMASK
+MOVI r1,1
+ST r1,r0,#W_FPM_DECBIT
 CALL @p_adv
 CALL @p_memptr_pending
 CMP r1,r0
@@ -54558,7 +54572,20 @@ CALL @p_memptr_parse
 ST r1,r0,#W_FPM_CLS
 MOVI r1,1
 ST r1,r0,#W_FPM_MF
-CALL @p_fp_ptr_quals
+CALL @pssfp_qual_note
+pde_osp_nested_mptr_stars:
+MOVI r1,#P_STAR
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pde_osp_nested_mptr_done
+CALL @p_adv
+LD r1,r0,#W_FPM_STARS
+ADDI r1,r1,1
+ST r1,r0,#W_FPM_STARS
+CALL @pssfp_qual_note
+JMP @pde_osp_nested_mptr_stars
+pde_osp_nested_mptr_done:
+LD r1,r0,#W_FPM_OBJCONST
 ST r1,r0,#W_FPM_OUTCONST
 MOVI r1,1
 ST r1,r0,#W_FPM_NPTA
@@ -54906,6 +54933,36 @@ pde_osp_mfp_build:
 LD r1,r0,#W_FPM_CLS
 LD r2,r0,#W_TY_TMP
 CALL @ty_mfunc
+ST r1,r0,#W_FP_TMP
+LD r2,r0,#W_FPM_STARS
+CMP r2,r0
+JMP[EQ] @pde_osp_mfp_done
+pde_osp_mfp_wrap_l:
+LD r2,r0,#W_FPM_STARS
+CMP r2,r0
+JMP[EQ] @pde_osp_mfp_done
+LD r1,r0,#W_FPM_DECMASK
+MOVI r2,1
+BOOL.8 r1,r1,r2
+LD r3,r0,#W_FPM_DECMASK
+SHR r3,r3,1
+ST r3,r0,#W_FPM_DECMASK
+CMP r1,r0
+JMP[NE] @pde_osp_mfp_wrap_const
+LD r1,r0,#W_FP_TMP
+CALL @ty_ptr
+JMP @pde_osp_mfp_wrap_store
+pde_osp_mfp_wrap_const:
+LD r1,r0,#W_FP_TMP
+CALL @ty_ptr_const
+pde_osp_mfp_wrap_store:
+ST r1,r0,#W_FP_TMP
+LD r2,r0,#W_FPM_STARS
+SUB r2,r2,r13
+ST r2,r0,#W_FPM_STARS
+JMP @pde_osp_mfp_wrap_l
+pde_osp_mfp_done:
+LD r1,r0,#W_FP_TMP
 JMP @pde_osp_built
 pde_osp_arr:
 LD r1,r0,#W_FPM_DEFRET

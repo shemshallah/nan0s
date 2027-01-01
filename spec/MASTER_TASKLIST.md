@@ -5428,10 +5428,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       mismatch, const object/field reassignment, wrong field initializer,
       using alias and invalid static_cast (!C0048/!C000B) rejected by both
       hosts; limits: multi-layer pointer-to-member-pointer nested forms are
-      covered by `ncc_cpp_mfpta2_gate` below; single-layer static
-      member-function-pointer PTA field out-of-line definitions are covered by
-      `ncc_cpp_oolstaticmfp_gate` below (multi-layer out-of-line static forms
-      remain open); no new scratch words; gated by `ncc_cpp_mfnpta_gate`.
+      covered by `ncc_cpp_mfpta2_gate` below; static member-function-pointer
+      PTA field out-of-line definitions are covered by
+      `ncc_cpp_oolstaticmfp_gate` below (single-layer) and
+      `ncc_cpp_oolstaticmfp2_gate` below (multi-layer); no new scratch words;
+      gated by `ncc_cpp_mfnpta_gate`.
 - [x] Out-of-line static member-function-pointer PTA definitions:
       p_at_out_static_ptr nested grouping scanner accepts Class[::Nested]::*
       followed by qualified static member name while rejecting global
@@ -5447,9 +5448,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       cover missing static member, dimension/param/class/const/name/static-
       flag mismatch, wrong target method class, wrong initializer and const
       pointer field mismatch (!C0048) rejected by both hosts; limits:
-      multi-layer out-of-line static pointer-to-member-pointer definitions
-      remain open; no new scratch words; gated by
-      `ncc_cpp_oolstaticmfp_gate`.
+      multi-layer out-of-line static pointer-to-member-pointer definitions are
+      covered by `ncc_cpp_oolstaticmfp2_gate` below; no new scratch words;
+      gated by `ncc_cpp_oolstaticmfp_gate`.
 - [x] Reject duplicate out-of-line member definitions and declaration-only
       out-of-line members: p_func clears new scratch flag W_LP_LINKED
       (0xF09F1) at entry; link_proto_entry sets it only when it binds the
@@ -5608,10 +5609,31 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       member-pointer layer mutation, bad single-deref call, unknown class,
       missing member-pointer star syntax, unnamed field and missing outer )
       (!C000B/!C0044/!C0017/!C000A) rejected by both hosts; limits:
-      out-of-line static multi-layer member-function-pointer definitions remain
-      open, as do broader depth/class/parameter/dimension conversion
-      diagnostics for some initializers/assignments; no new scratch words;
-      gated by `ncc_cpp_mfpta2_gate`.
+      out-of-line static multi-layer member-function-pointer definitions are
+      covered by `ncc_cpp_oolstaticmfp2_gate` below; broader depth/class/
+      parameter/dimension conversion diagnostics for some initializers/
+      assignments remain open; no new scratch words; gated by
+      `ncc_cpp_mfpta2_gate`.
+- [x] Out-of-line static multi-layer pointer-to-member-pointer PTA
+      definitions: p_at_out_static_ptr nested member lookahead skips extra '*'
+      layers/qualifiers after Class::* before qualified static member name;
+      pde_out_static_ptr nested member branch resets W_FPM_DECMASK/
+      W_FPM_DECBIT/W_FPM_STARS, parses baseline member-pointer qualifiers via
+      pssfp_qual_note, loops extra '*' layers incrementing W_FPM_STARS and
+      collecting per-layer const bits, copies W_FPM_OBJCONST to
+      W_FPM_OUTCONST for top-object const matching; pde_osp_mfp_build wraps
+      ty_mfunc with extra pointer layers using DECMASK bits via
+      ty_ptr/ty_ptr_const before exact type/const checks; positive covers
+      static multi-layer member-pointer PTA members, const middle
+      member-pointer layer compile/type match, top-object const pointer and
+      runtime double-dereference calls with host clang++/g++ parity and native
+      x86-64; 10 negatives cover missing static member, dimension/parameter/
+      class/top-const/middle-const/pointer-depth/declared-name mismatch,
+      non-static field instead of static and unknown owner/class
+      (!C0048/!C0017) rejected by both hosts; limits: broader depth/class/
+      parameter/dimension conversion diagnostics for some initializer/
+      assignment forms remain open; no new scratch words; gated by
+      `ncc_cpp_oolstaticmfp2_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

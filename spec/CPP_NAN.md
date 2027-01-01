@@ -4497,10 +4497,10 @@ order for the rest of the P1 C++17 track.
   mismatches, const object/field reassignment, wrong field initializer,
   using-alias mismatch and invalid `static_cast` (`!C0048`/`!C000B`), rejected
   by both hosts.  Limits: multi-layer pointer-to-member-pointer nested forms
-  are covered by `ncc_cpp_mfpta2_gate` below; single-layer static
-  member-function-pointer PTA field out-of-line definitions are covered by
-  `ncc_cpp_oolstaticmfp_gate` below (multi-layer out-of-line static forms
-  remain open); no new scratch words.
+  are covered by `ncc_cpp_mfpta2_gate` below; static member-function-pointer
+  PTA field out-of-line definitions are covered by
+  `ncc_cpp_oolstaticmfp_gate` below (single-layer) and
+  `ncc_cpp_oolstaticmfp2_gate` below (multi-layer); no new scratch words.
 
 - **Out-of-line static member-function-pointer PTA definitions**
   (`tools/ncc_cpp_oolstaticmfp_gate.sh`): `p_at_out_static_ptr`'s nested
@@ -4519,8 +4519,8 @@ order for the rest of the P1 C++17 track.
   return-dimension/parameter/member-class/const-operator/declared-name/
   static-flag mismatches, wrong target method class, wrong initializer and
   mismatched const pointer field (`!C0048`), rejected by both hosts.  Limits:
-  multi-layer out-of-line static pointer-to-member-pointer definitions remain
-  open; no new scratch words.
+  multi-layer out-of-line static pointer-to-member-pointer definitions are
+  covered by `ncc_cpp_oolstaticmfp2_gate` below; no new scratch words.
 
 - **Reject duplicate out-of-line member definitions and declaration-only
   out-of-line members** (`tools/ncc_cpp_oolredef_gate.sh`): `p_func` clears
@@ -4694,9 +4694,32 @@ order for the rest of the P1 C++17 track.
   layer mutation, bad single-deref call, unknown class, missing member-pointer
   star syntax, unnamed field and missing outer `)` (`!C000B`/`!C0044`/
   `!C0017`/`!C000A`), rejected by both hosts.  Limits: out-of-line static
-  multi-layer member-function-pointer definitions remain open, as do broader
-  depth/class/parameter/dimension conversion diagnostics for some
-  initializers/assignments; no new scratch words.
+  multi-layer member-function-pointer definitions are covered by
+  `ncc_cpp_oolstaticmfp2_gate` below; broader depth/class/parameter/dimension
+  conversion diagnostics for some initializers/assignments remain open; no
+  new scratch words.
+
+- **Out-of-line static multi-layer pointer-to-member-pointer PTA
+  definitions** (`tools/ncc_cpp_oolstaticmfp2_gate.sh`):
+  `p_at_out_static_ptr`'s nested member-pointer lookahead now skips extra `*`
+  layers and optional qualifiers after `Class::*` before the qualified static
+  member name.  `pde_out_static_ptr`'s nested member branch resets
+  `W_FPM_DECMASK`/`W_FPM_DECBIT`/`W_FPM_STARS`, parses baseline member-pointer
+  qualifiers with `pssfp_qual_note`, loops extra `*` layers incrementing
+  `W_FPM_STARS` and collecting per-layer const bits, then copies
+  `W_FPM_OBJCONST` to `W_FPM_OUTCONST` for top-object const matching.
+  `pde_osp_mfp_build` wraps `ty_mfunc` with extra pointer layers using DECMASK
+  bits via `ty_ptr`/`ty_ptr_const` before the existing exact type/const
+  checks.  Positive covers static multi-layer pointer-to-member-pointer PTA
+  members, const middle member-pointer layer (compile/type match),
+  top-object const pointer and runtime double-dereference calls with host
+  clang++/g++ C++17 parity and native x86-64; 10 negatives cover missing
+  static member, return-dimension/parameter/member-class/top-const/middle-
+  const/pointer-depth/declared-name mismatches, non-static field instead of
+  static and unknown owner/class qualifications (`!C0048`/`!C0017`), rejected
+  by both hosts.  Limits: broader depth/class/parameter/dimension conversion
+  diagnostics for some initializer/assignment forms remain open; no new
+  scratch words.
 
 ## What else works
 
