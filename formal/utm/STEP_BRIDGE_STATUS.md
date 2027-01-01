@@ -3834,8 +3834,13 @@ address.  For checking economy the composition is split into
 `a64_run_esc_br_after_call1` (first three code steps plus the first
 `uart_c` call and status preservation) and
 `a64_run_esc_br_second_call` (the second two code steps plus the second
-`uart_c` call), with `a64_run_esc_br_total_split` recording the
-16-step run decomposition.
+`uart_c` call), with `a64_run_esc_br_final_step` isolating the final
+`br x29` step and `a64_run_esc_br_16_eq` relating the 16-step run to
+the expanded `a64_step (a64_run 7 (a64_run 8 s))` form used by
+`a64_run_esc_br_program`; `a64_run_esc_br_program_16` restates the
+same result directly in terms of `a64_run 16%nat s`, and
+`a64_run_esc_br_total_split` records an earlier split form used during
+checking.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
