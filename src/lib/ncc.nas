@@ -4916,6 +4916,18 @@ MOVI r2,1
 CALL @ty_func_set_retconst
 ST r1,r0,#W_MF_FTYPE
 tffs_noretc:
+LD r1,r0,#W_MF_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00010000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @tffs_noretv
+LD r1,r0,#W_MF_FTYPE
+MOVI r2,1
+CALL @ty_func_set_retvol
+ST r1,r0,#W_MF_FTYPE
+tffs_noretv:
 LD r1,r0,#W_MF_FTYPE
 SUB r14,r14,r13
 LD r15,r14,0
@@ -5034,6 +5046,18 @@ MOVI r2,1
 CALL @ty_func_set_retconst
 ST r1,r0,#W_MF_FTYPE
 tffm_noretc:
+LD r1,r0,#W_MF_SYM
+CALL @sym_entry
+LD r2,r1,#SY_USED
+LA r3,0x00010000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @tffm_noretv
+LD r1,r0,#W_MF_FTYPE
+MOVI r2,1
+CALL @ty_func_set_retvol
+ST r1,r0,#W_MF_FTYPE
+tffm_noretv:
 LD r1,r0,#W_MF_FTYPE
 SUB r14,r14,r13
 LD r15,r14,0
@@ -6445,6 +6469,50 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; ty_func_is_retvol: r1=function type -> 1 when its return type is
+; top-level volatile-qualified (TY_SIGN bit 6 on TY_FUNC).
+ty_func_is_retvol:
+SHL r1,r1,3
+LA r2,#NCC_TYPEB
+ADD r1,r1,r2
+LD r1,r1,#TY_SIGN
+MOVI r2,64
+BOOL.8 r1,r1,r2
+RET
+
+; ty_func_set_retvol: r1=function type, r2=flag -> r1=function type
+ty_func_set_retvol:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ADDI r3,r14,-2
+LD r1,r3,0
+SHL r1,r1,3
+LA r4,#NCC_TYPEB
+ADD r1,r1,r4
+LD r4,r1,#TY_SIGN
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r2,r0
+JMP[EQ] @tfrv_clr
+LA r5,64
+BOOL.14 r4,r4,r5
+JMP @tfrv_st
+tfrv_clr:
+LA r5,0xFFFFFFBF
+BOOL.8 r4,r4,r5
+tfrv_st:
+ST r4,r1,#TY_SIGN
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r14,r14,-2
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; ty_func_is_noexcept: r1=function type -> 1 when noexcept-qualified
 ; TY_SIGN bit 2 on TY_FUNC marks noexcept.
 ty_func_is_noexcept:
@@ -6640,6 +6708,18 @@ ST r1,r3,0
 ADDI r3,r14,-7
 LD r1,r3,0
 CALL @ty_func_is_retconst
+ADDI r3,r14,-6
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @tfs_no
+ADDI r3,r14,-8
+LD r1,r3,0
+CALL @ty_func_is_retvol
+ADDI r3,r14,-6
+ST r1,r3,0
+ADDI r3,r14,-7
+LD r1,r3,0
+CALL @ty_func_is_retvol
 ADDI r3,r14,-6
 LD r2,r3,0
 CMP r1,r2
@@ -15755,8 +15835,20 @@ JMP[EQ] @pss_mem_normal_decl
 ; RET (Class::*name)(params)
 LD r1,r0,#W_STYPE
 ST r1,r0,#W_FPRET
-LD r1,r0,#W_TCONST
+MOVI r1,0
+LD r2,r0,#W_TCONST
+CMP r2,r0
+JMP[EQ] @pssfp_cv_noc
+MOVI r1,1
+pssfp_cv_noc:
+LD r3,r0,#W_TVOL
+CMP r3,r0
+JMP[EQ] @pssfp_cv_nov
+MOVI r3,2
+ADD r1,r1,r3
+pssfp_cv_nov:
 ST r1,r0,#W_FPM_BCONST
+ST r0,r0,#W_TVOL
 ST r0,r0,#W_FPM_NPTA
 ST r0,r0,#W_FPM_PADN
 ST r0,r0,#W_FPM_DECMASK
@@ -15979,6 +16071,8 @@ pssfp_plain_pta:
 LD r1,r0,#W_FPRET
 CALL @p_array_suffix
 LD r2,r0,#W_FPM_BCONST
+MOVI r3,1
+BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[NE] @pssfp_pta_const
 CALL @ty_ptr
@@ -16138,6 +16232,8 @@ pssfp_npta_arr:
 LD r1,r0,#W_FPRET
 CALL @p_array_suffix
 LD r2,r0,#W_FPM_BCONST
+MOVI r3,1
+BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[NE] @pssfp_npta_const
 CALL @ty_ptr
@@ -16153,14 +16249,26 @@ LD r1,r0,#W_FPRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
 ST r1,r0,#W_TY_TMP
-LD r1,r0,#W_FPM_BCONST
-CMP r1,r0
+LD r2,r0,#W_FPM_BCONST
+MOVI r3,1
+BOOL.8 r2,r2,r3
+CMP r2,r0
 JMP[EQ] @pssfp_no_retc
 LD r1,r0,#W_TY_TMP
 MOVI r2,1
 CALL @ty_func_set_retconst
 ST r1,r0,#W_TY_TMP
 pssfp_no_retc:
+LD r2,r0,#W_FPM_BCONST
+MOVI r3,2
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pssfp_no_retv
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_retvol
+ST r1,r0,#W_TY_TMP
+pssfp_no_retv:
 LD r1,r0,#W_TY_TMP
 LD r2,r0,#W_FPSTART
 LD r3,r0,#W_FPNP
@@ -32697,7 +32805,18 @@ LD r3,r0,#W_VIRT_DECL
 ST r3,r2,155
 LD r3,r0,#W_DECL_EXPLICIT
 ST r3,r2,156
-LD r3,r0,#W_TCONST
+MOVI r3,0
+LD r4,r0,#W_TCONST
+CMP r4,r0
+JMP[EQ] @pcv_cv_noc
+MOVI r3,1
+pcv_cv_noc:
+LD r4,r0,#W_TVOL
+CMP r4,r0
+JMP[EQ] @pcv_cv_nov
+MOVI r4,2
+ADD r3,r3,r4
+pcv_cv_nov:
 ST r3,r2,158
 LD r1,r0,#W_DEFER_N
 ADD r1,r1,r13
@@ -48670,8 +48789,20 @@ ST r15,r14,0
 ADD r14,r14,r13
 LD r2,r0,#W_TCONST
 ST r2,r0,#W_PA_BCONST
-ST r2,r0,#W_FPT_RETCONST
+MOVI r4,0
+CMP r2,r0
+JMP[EQ] @pfat_cv_noc
+MOVI r4,1
+pfat_cv_noc:
+LD r3,r0,#W_TVOL
+CMP r3,r0
+JMP[EQ] @pfat_cv_nov
+MOVI r3,2
+ADD r4,r4,r3
+pfat_cv_nov:
+ST r4,r0,#W_FPT_RETCONST
 ST r0,r0,#W_TCONST
+ST r0,r0,#W_TVOL
 ST r0,r0,#W_PA_OUTERFN
 ; reserve 9 inner array-dimension locals (-16..-8) before the 7 state slots
 MOVI r2,0
@@ -49280,14 +49411,26 @@ ADDI r5,r14,-2
 LD r2,r5,0
 CALL @ty_func
 ST r1,r0,#W_FP_TMP
-LD r1,r0,#W_FPT_RETCONST
-CMP r1,r0
+LD r2,r0,#W_FPT_RETCONST
+MOVI r3,1
+BOOL.8 r2,r2,r3
+CMP r2,r0
 JMP[EQ] @pfat_no_retc
 LD r1,r0,#W_FP_TMP
 MOVI r2,1
 CALL @ty_func_set_retconst
 ST r1,r0,#W_FP_TMP
 pfat_no_retc:
+LD r2,r0,#W_FPT_RETCONST
+MOVI r3,2
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pfat_no_retv
+LD r1,r0,#W_FP_TMP
+MOVI r2,1
+CALL @ty_func_set_retvol
+ST r1,r0,#W_FP_TMP
+pfat_no_retv:
 LD r1,r0,#W_FP_TMP
 LD r2,r0,#W_FPTYPEP
 ADDI r5,r14,-2
@@ -49765,8 +49908,20 @@ RET
 p_func_type_from_params:
 ST r15,r14,0
 ADD r14,r14,r13
+MOVI r4,0
 LD r2,r0,#W_TCONST
-ST r2,r0,#W_FT_RETCONST
+CMP r2,r0
+JMP[EQ] @pftfp_cv_noc
+MOVI r4,1
+pftfp_cv_noc:
+LD r3,r0,#W_TVOL
+CMP r3,r0
+JMP[EQ] @pftfp_cv_nov
+MOVI r3,2
+ADD r4,r4,r3
+pftfp_cv_nov:
+ST r4,r0,#W_FT_RETCONST
+ST r0,r0,#W_TVOL
 LD r2,r0,#W_ALIAS_ETAG
 ST r2,r0,#W_ALIAS_FSAVE
 ST r1,r14,0
@@ -49828,11 +49983,21 @@ ADDI r3,r14,-1
 LD r2,r3,0
 CALL @ty_func
 LD r2,r0,#W_FT_RETCONST
+MOVI r3,1
+BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[EQ] @pftfp_no_retc
 MOVI r2,1
 CALL @ty_func_set_retconst
 pftfp_no_retc:
+LD r2,r0,#W_FT_RETCONST
+MOVI r3,2
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pftfp_no_retv
+MOVI r2,1
+CALL @ty_func_set_retvol
+pftfp_no_retv:
 ST r1,r14,0
 ADD r14,r14,r13
 ADDI r3,r14,-1
@@ -49929,8 +50094,20 @@ ST r1,r0,#W_FPRET
 ST r2,r0,#W_FPGLOBAL
 LD r2,r0,#W_TCONST
 ST r2,r0,#W_PA_BCONST
-ST r2,r0,#W_FP_RETCONST
+MOVI r4,0
+CMP r2,r0
+JMP[EQ] @pfpd_cv_noc
+MOVI r4,1
+pfpd_cv_noc:
+LD r3,r0,#W_TVOL
+CMP r3,r0
+JMP[EQ] @pfpd_cv_nov
+MOVI r3,2
+ADD r4,r4,r3
+pfpd_cv_nov:
+ST r4,r0,#W_FP_RETCONST
 ST r0,r0,#W_TCONST
+ST r0,r0,#W_TVOL
 ST r0,r0,#W_FPSYM
 ST r0,r0,#W_PAD_N
 ST r0,r0,#W_MF_FLAG
@@ -50334,14 +50511,26 @@ LD r1,r0,#W_FPRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
 ST r1,r0,#W_TY_TMP
-LD r1,r0,#W_FP_RETCONST
-CMP r1,r0
+LD r2,r0,#W_FP_RETCONST
+MOVI r3,1
+BOOL.8 r2,r2,r3
+CMP r2,r0
 JMP[EQ] @pfpd_no_retc
 LD r1,r0,#W_TY_TMP
 MOVI r2,1
 CALL @ty_func_set_retconst
 ST r1,r0,#W_TY_TMP
 pfpd_no_retc:
+LD r2,r0,#W_FP_RETCONST
+MOVI r3,2
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pfpd_no_retv
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_retvol
+ST r1,r0,#W_TY_TMP
+pfpd_no_retv:
 LD r1,r0,#W_TY_TMP
 LD r2,r0,#W_FPSTART
 LD r3,r0,#W_FPNP
@@ -54751,7 +54940,19 @@ ST r2,r0,#W_FPM_DEFRET
 ; consumes/clears the base const into the element pointer type)
 LD r2,r0,#W_TCONST
 ST r2,r0,#W_DECL_CONST
-ST r2,r0,#W_FPM_DEFCONST
+MOVI r4,0
+CMP r2,r0
+JMP[EQ] @pde_cv_noc
+MOVI r4,1
+pde_cv_noc:
+LD r3,r0,#W_TVOL
+CMP r3,r0
+JMP[EQ] @pde_cv_nov
+MOVI r3,2
+ADD r4,r4,r3
+pde_cv_nov:
+ST r4,r0,#W_FPM_DEFCONST
+ST r0,r0,#W_TVOL
 ST r0,r0,#W_FPM_NPTA
 CALL @p_adv
 CALL @p_memptr_pending
@@ -55058,6 +55259,8 @@ pde_osp_npta_arr:
 LD r1,r0,#W_FPM_DEFRET
 CALL @p_array_suffix
 LD r2,r0,#W_FPM_DEFCONST
+MOVI r3,1
+BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[NE] @pde_osp_npta_const
 CALL @ty_ptr
@@ -55072,14 +55275,26 @@ LD r1,r0,#W_FPM_DEFRET
 LD r2,r0,#W_FPNP
 CALL @ty_func
 ST r1,r0,#W_TY_TMP
-LD r1,r0,#W_FPM_DEFCONST
-CMP r1,r0
+LD r2,r0,#W_FPM_DEFCONST
+MOVI r3,1
+BOOL.8 r2,r2,r3
+CMP r2,r0
 JMP[EQ] @pde_osp_no_retc
 LD r1,r0,#W_TY_TMP
 MOVI r2,1
 CALL @ty_func_set_retconst
 ST r1,r0,#W_TY_TMP
 pde_osp_no_retc:
+LD r2,r0,#W_FPM_DEFCONST
+MOVI r3,2
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @pde_osp_no_retv
+LD r1,r0,#W_TY_TMP
+MOVI r2,1
+CALL @ty_func_set_retvol
+ST r1,r0,#W_TY_TMP
+pde_osp_no_retv:
 LD r1,r0,#W_TY_TMP
 LD r2,r0,#W_FPSTART
 LD r3,r0,#W_FPNP
@@ -56846,13 +57061,23 @@ MOVI r4,2
 CMP r3,r4
 JMP[NE] @dmb_retc_use
 dmb_retc_zero:
-MOVI r3,0
+MOVI r5,0
 JMP @dmb_retc_st
 dmb_retc_use:
+MOVI r5,0
 LD r3,r0,#W_TCONST
+CMP r3,r0
+JMP[EQ] @dmb_retc_noc
+MOVI r5,1
+dmb_retc_noc:
+LD r3,r0,#W_TVOL
+CMP r3,r0
+JMP[EQ] @dmb_retc_st
+MOVI r3,2
+ADD r5,r5,r3
 dmb_retc_st:
 LD r2,r0,#W_DEFER_ENT
-ST r3,r2,158
+ST r5,r2,158
 CALL @defer_skip_member
 LD r2,r0,#W_DEFER_ENT
 ST r1,r2,153
@@ -57190,7 +57415,12 @@ LD r3,r3,157
 ST r3,r0,#W_PTA_PENDING
 LD r3,r0,#W_DEFER_ENT
 LD r3,r3,158
-ST r3,r0,#W_TCONST
+MOVI r4,1
+BOOL.8 r5,r3,r4
+ST r5,r0,#W_TCONST
+MOVI r4,2
+BOOL.8 r5,r3,r4
+ST r5,r0,#W_TVOL
 LD r1,r0,#W_DEFER_MTY
 LD r2,r0,#W_DEFER_MRET
 CALL @p_method_define
@@ -57267,7 +57497,12 @@ ST r1,r0,#W_PRESET_SYM
 LD r3,r2,157
 ST r3,r0,#W_PTA_PENDING
 LD r3,r2,158
-ST r3,r0,#W_TCONST
+MOVI r4,1
+BOOL.8 r5,r3,r4
+ST r5,r0,#W_TCONST
+MOVI r4,2
+BOOL.8 r5,r3,r4
+ST r5,r0,#W_TVOL
 LD r1,r0,#W_DEFER_MTY
 LD r2,r0,#W_DEFER_MRET
 CALL @p_method_define
@@ -57562,8 +57797,20 @@ pfd_func:
 CALL @p_typespec
 CALL @p_ptr_suffix
 ST r1,r0,#W_FR_RET
+MOVI r4,0
 LD r2,r0,#W_TCONST
-ST r2,r0,#W_FR_RETCONST
+CMP r2,r0
+JMP[EQ] @pfd_cv_noc
+MOVI r4,1
+pfd_cv_noc:
+LD r3,r0,#W_TVOL
+CMP r3,r0
+JMP[EQ] @pfd_cv_nov
+MOVI r3,2
+ADD r4,r4,r3
+pfd_cv_nov:
+ST r4,r0,#W_FR_RETCONST
+ST r0,r0,#W_TVOL
 LD r1,r0,#W_TKA
 MOVI r2,#K_IDENT
 CMP r1,r2
@@ -57614,8 +57861,13 @@ ST r0,r0,#W_NO_THIS
 ST r0,r0,#W_PRESET_SYM
 MOVI r1,1
 ST r1,r0,#W_DEFER_SIG
-LD r2,r0,#W_FR_RETCONST
-ST r2,r0,#W_TCONST
+LD r3,r0,#W_FR_RETCONST
+MOVI r4,1
+BOOL.8 r5,r3,r4
+ST r5,r0,#W_TCONST
+MOVI r4,2
+BOOL.8 r5,r3,r4
+ST r5,r0,#W_TVOL
 LD r1,r0,#W_FR_RET
 CALL @p_func
 ST r0,r0,#W_DEFER_SIG
@@ -57701,7 +57953,12 @@ ST r0,r0,#W_NO_THIS
 ST r0,r0,#W_DEFER_SIG
 ST r0,r0,#W_FORCENEW
 LD r3,r2,158
-ST r3,r0,#W_TCONST
+MOVI r4,1
+BOOL.8 r5,r3,r4
+ST r5,r0,#W_TCONST
+MOVI r4,2
+BOOL.8 r5,r3,r4
+ST r5,r0,#W_TVOL
 LD r1,r2,149
 CALL @p_func
 LD r1,r0,#W_FRDEF_I

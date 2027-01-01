@@ -5111,8 +5111,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       below and local pointer-return top-level const syntax by
       `ncc_local_fpret_gate` below; top-level volatile return qualification on
       function/member declarations is covered by `ncc_cpp_volret_gate` below;
-      volatile return cv inside function/member-pointer types, aliases and
-      pointee/reference types remains open; new scratch
+      volatile return cv inside function/member-pointer types, typedef/using
+      aliases, struct fields and static function-pointer definitions is
+      covered by `ncc_cpp_volptr_gate` below, while volatile pointee/
+      pointer-to-array element/reference qualification and object volatile
+      enforcement remain open; new scratch
       W_FUN_RETCONST 0xF09E4,
       W_FP_RETCONST 0xF09E5, W_FPT_RETCONST 0xF09E6, W_FT_RETCONST 0xF09E7,
       W_FPM_DEFCONST 0xF09E8, W_FR_RETCONST 0xF09E9; gated by
@@ -5674,10 +5677,34 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       both ways, conflicting prototypes both ways, member declaration/
       definition mismatches both ways, static member mismatch, const/volatile
       combination mismatches both ways and const member mismatch (!C0061)
-      rejected by both hosts; limits: volatile return cv inside function/
-      member-pointer types, typedef aliases and volatile pointee/reference
-      qualification remain open; new scratch W_TVOL/W_FUN_RETVOL occupy
+      rejected by both hosts; limits: function/member-pointer type,
+      typedef/using alias, struct field and static definition volatile return
+      cv are covered by `ncc_cpp_volptr_gate` below; volatile pointee/
+      pointer-to-array element/reference qualification and object volatile
+      enforcement remain open; new scratch W_TVOL/W_FUN_RETVOL occupy
       0xF09F2..0xF09F3; gated by `ncc_cpp_volret_gate`.
+- [x] Volatile return cv in function/member-pointer types and aliases:
+      TY_FUNC TY_SIGN bit 6 (64) records top-level return volatile via
+      ty_func_is_retvol/ty_func_set_retvol and ty_func_same compares it;
+      existing return-const saved globals become 2-bit cv masks (const=1,
+      volatile=2): W_FP_RETCONST, W_FPT_RETCONST, W_FT_RETCONST,
+      W_FR_RETCONST, W_FPM_BCONST and W_FPM_DEFCONST; captures combine
+      W_TCONST/W_TVOL, PTA const checks test bit 0, function type construction
+      calls set_retconst/set_retvol from bits 0/1; deferred member/conversion/
+      friend record word 158 stores cv mask and replay splits into W_TCONST/
+      W_TVOL before p_method_define/p_func; ty_func_from_sym/from_method
+      propagate SY_USED_RETVOL (0x00010000); positive covers volatile function
+      pointer typedef/using, function-type alias, member pointer, struct
+      function/member-pointer fields, static field out-of-line definition,
+      static_cast and const-volatile combination with runtime output and host
+      clang++/g++ parity and native x86-64; 10 negatives cover plain/volatile
+      pointer init mismatches both ways, typedef/using alias mismatches,
+      member-pointer return mismatch, field assignment mismatch, call-arg
+      mismatch, static_cast mismatch, const-volatile to volatile mismatch and
+      reassignment mismatch (!C0048/!C000B) rejected by both hosts; limits:
+      volatile pointee, pointer-to-array element, reference qualification and
+      object volatile enforcement remain open; no new scratch words; gated by
+      `ncc_cpp_volptr_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
