@@ -4869,6 +4869,8 @@ def main() -> int:
                 "Lemma a64_run_vga2ansi_program",
                 "Definition a64_pdec_program",
                 "Definition a64_pdec_tens",
+                "Lemma a64_run_pdec_uart_call",
+                "Lemma a64_run_pdec_prefix",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
             )
