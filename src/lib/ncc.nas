@@ -15646,7 +15646,7 @@ ST r1,r0,#W_FPM_NPTA
 JMP @pssfp_name
 pssfp_nested_member:
 ; direct nested member-function-pointer field returning pointer-to-array:
-; RET (*(Class[::Nested]::*name)(params))[N]
+; RET (*(Class[::Nested]::*[qual] [* [qual]]* name)(params))[N]
 CALL @p_adv
 CALL @p_memptr_pending
 CMP r1,r0
@@ -15656,7 +15656,22 @@ ST r1,r0,#W_FPM_CLS
 MOVI r1,1
 ST r1,r0,#W_FPM_MF
 ST r0,r0,#W_FPM_STARS
+ST r0,r0,#W_FPM_DECMASK
+MOVI r1,1
+ST r1,r0,#W_FPM_DECBIT
 CALL @pssfp_qual_note
+pssfp_nested_member_stars:
+MOVI r1,#P_STAR
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pssfp_nested_member_done
+CALL @p_adv
+LD r1,r0,#W_FPM_STARS
+ADDI r1,r1,1
+ST r1,r0,#W_FPM_STARS
+CALL @pssfp_qual_note
+JMP @pssfp_nested_member_stars
+pssfp_nested_member_done:
 MOVI r1,1
 ST r1,r0,#W_FPM_NPTA
 JMP @pssfp_name
@@ -48576,7 +48591,7 @@ JMP[EQ] @pfat_nested
 JMP @pfat_nested_member
 pfat_nested_member:
 ; abstract nested member-function-pointer declarator returning PTA:
-; int (*(Class[::Nested]::*)(params))[N]
+; int (*(Class[::Nested]::*[qual] [* [qual]]*)(params))[N]
 CALL @p_adv
 CALL @p_memptr_pending
 CMP r1,r0
@@ -48587,9 +48602,43 @@ ST r1,r5,0
 MOVI r1,1
 ADDI r5,r14,-6
 ST r1,r5,0
+ST r0,r0,#W_FP_TCMASK
+MOVI r1,1
+ST r1,r0,#W_FP_TCBIT
 CALL @p_fp_ptr_quals
-ST r1,r0,#W_FP_TCMASK
-JMP @pfat_nested_after_stars
+CMP r1,r0
+JMP[EQ] @pfat_nested_m_nobit
+LD r2,r0,#W_FP_TCMASK
+LD r3,r0,#W_FP_TCBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_TCMASK
+pfat_nested_m_nobit:
+LD r2,r0,#W_FP_TCBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_TCBIT
+pfat_nested_m_stars:
+MOVI r1,#P_STAR
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfat_nested_after_stars
+CALL @p_adv
+ADDI r5,r14,-4
+LD r1,r5,0
+ADDI r1,r1,1
+ADDI r5,r14,-4
+ST r1,r5,0
+CALL @p_fp_ptr_quals
+CMP r1,r0
+JMP[EQ] @pfat_nested_m_sn_nobit
+LD r2,r0,#W_FP_TCMASK
+LD r3,r0,#W_FP_TCBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_TCMASK
+pfat_nested_m_sn_nobit:
+LD r2,r0,#W_FP_TCBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_TCBIT
+JMP @pfat_nested_m_stars
 pfat_nested_member_bad:
 MOVI r1,23
 CALL @p_err
@@ -49806,7 +49855,7 @@ ST r1,r0,#W_NPTA
 JMP @pfpd_name_regular
 pfpd_nested_member:
 ; direct nested member-function-pointer declarator returning pointer-to-
-; array: int (*(Class[::Nested]::*name)(params))[N]
+; array: int (*(Class[::Nested]::*[qual] [* [qual]]* name)(params))[N]
 CALL @p_adv
 CALL @p_memptr_pending
 CMP r1,r0
@@ -49815,9 +49864,44 @@ CALL @p_memptr_parse
 ST r1,r0,#W_MF_CLS
 MOVI r1,1
 ST r1,r0,#W_MF_FLAG
+ST r0,r0,#W_FP_DECMASK
+MOVI r1,1
+ST r1,r0,#W_FP_DECBIT
 CALL @p_fp_ptr_quals
 ST r1,r0,#W_FP_OBJ_CONST
-ST r0,r0,#W_FP_DECMASK
+CMP r1,r0
+JMP[EQ] @pfpd_nested_nobit
+LD r2,r0,#W_FP_DECMASK
+LD r3,r0,#W_FP_DECBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_DECMASK
+pfpd_nested_nobit:
+LD r2,r0,#W_FP_DECBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_DECBIT
+pfpd_nested_stars:
+MOVI r1,#P_STAR
+CALL @p_at_p
+CMP r1,r0
+JMP[EQ] @pfpd_nested_stars_done
+CALL @p_adv
+LD r1,r0,#W_FP_STARS
+ADDI r1,r1,1
+ST r1,r0,#W_FP_STARS
+CALL @p_fp_ptr_quals
+ST r1,r0,#W_FP_OBJ_CONST
+CMP r1,r0
+JMP[EQ] @pfpd_nested_sn_nobit
+LD r2,r0,#W_FP_DECMASK
+LD r3,r0,#W_FP_DECBIT
+ADD r2,r2,r3
+ST r2,r0,#W_FP_DECMASK
+pfpd_nested_sn_nobit:
+LD r2,r0,#W_FP_DECBIT
+ADD r2,r2,r2
+ST r2,r0,#W_FP_DECBIT
+JMP @pfpd_nested_stars
+pfpd_nested_stars_done:
 LD r1,r0,#W_PA_BCONST
 ST r1,r0,#W_NPTA_C
 MOVI r1,1

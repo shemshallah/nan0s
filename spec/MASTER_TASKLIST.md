@@ -5369,11 +5369,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       wrong pointer-depth init/assignment, const-drop init, return-dimension
       mismatch, call without deref and unnamed multi-star field
       (!C000B/!C0048/!C0008/!C0017) rejected by both hosts; limits:
-      multi-layer member-function-pointer multi-star fields remain open
-      (single-layer member-function-pointer PTA fields are covered by
-      `ncc_cpp_mfnpta_gate` below); static multi-star PTA out-of-line
-      definitions are covered by `ncc_cpp_oolstaticpta_gate` below; no new
-      scratch words; gated by `ncc_cpp_ptafieldmulti_gate`.
+      multi-layer member-function-pointer multi-star fields are covered by
+      `ncc_cpp_mfpta2_gate` below (single-layer member-function-pointer PTA
+      fields are covered by `ncc_cpp_mfnpta_gate` below); static multi-star
+      PTA out-of-line definitions are covered by `ncc_cpp_oolstaticpta_gate`
+      below; no new scratch words; gated by `ncc_cpp_ptafieldmulti_gate`.
 - [x] Out-of-line member definitions require matching class declarations:
       ool_method_decl_check was added after out-of-line method, PTA-return
       member, constructor, destructor and conversion-operator definitions,
@@ -5427,10 +5427,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       x86-64; 10 negatives cover wrong class/param/dimension/const-member
       mismatch, const object/field reassignment, wrong field initializer,
       using alias and invalid static_cast (!C0048/!C000B) rejected by both
-      hosts; limits: multi-layer pointer-to-member-pointer nested forms remain
-      open; static member-function-pointer PTA field out-of-line definitions
-      are covered by `ncc_cpp_oolstaticmfp_gate` below; no new scratch words;
-      gated by `ncc_cpp_mfnpta_gate`.
+      hosts; limits: multi-layer pointer-to-member-pointer nested forms are
+      covered by `ncc_cpp_mfpta2_gate` below; single-layer static
+      member-function-pointer PTA field out-of-line definitions are covered by
+      `ncc_cpp_oolstaticmfp_gate` below (multi-layer out-of-line static forms
+      remain open); no new scratch words; gated by `ncc_cpp_mfnpta_gate`.
 - [x] Out-of-line static member-function-pointer PTA definitions:
       p_at_out_static_ptr nested grouping scanner accepts Class[::Nested]::*
       followed by qualified static member name while rejecting global
@@ -5446,8 +5447,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       cover missing static member, dimension/param/class/const/name/static-
       flag mismatch, wrong target method class, wrong initializer and const
       pointer field mismatch (!C0048) rejected by both hosts; limits:
-      multi-layer pointer-to-member-pointer star forms remain open; no new
-      scratch words; gated by `ncc_cpp_oolstaticmfp_gate`.
+      multi-layer out-of-line static pointer-to-member-pointer definitions
+      remain open; no new scratch words; gated by
+      `ncc_cpp_oolstaticmfp_gate`.
 - [x] Reject duplicate out-of-line member definitions and declaration-only
       out-of-line members: p_func clears new scratch flag W_LP_LINKED
       (0xF09F1) at entry; link_proto_entry sets it only when it binds the
@@ -5587,6 +5589,29 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       open as before; no new W_* scratch words (new symbol metadata bit
       SY_USED_UTYPE in SY_USED, target in SY_ARG); gated by
       `ncc_cpp_usingdup_gate`.
+- [x] Multi-layer pointer-to-member-pointer nested PTA declarators:
+      p_funcptr_decl pfpd_nested_member resets W_FP_DECMASK/W_FP_DECBIT,
+      parses baseline member-pointer qualifiers, records baseline const bit,
+      loops extra '*' layers after Class::* incrementing W_FP_STARS and
+      collecting per-layer quals, then existing pfpd_wrap/finalize wraps extra
+      pointers and applies top-level object const; pssfp_nested_member mirrors
+      this for fields via W_FPM_DECMASK/W_FPM_DECBIT/W_FPM_STARS and
+      pssfp_qual_note; p_funcptr_type pfat_nested_member resets
+      W_FP_TCMASK/W_FP_TCBIT, records baseline member-pointer const and
+      increments stack star count (-4) per extra layer so pfat_wrap builds
+      pointer-to-member-pointer chains for using aliases/static_cast while
+      trailing method qualifiers still apply; positive covers
+      global/local/field/using/static_cast forms, const top-object and const
+      member-pointer layers, double-dereference calls and runtime output with
+      host clang++/g++ parity and native x86-64; 10 negatives cover const-drop
+      init/cast, top-object const reassignment, local/field const
+      member-pointer layer mutation, bad single-deref call, unknown class,
+      missing member-pointer star syntax, unnamed field and missing outer )
+      (!C000B/!C0044/!C0017/!C000A) rejected by both hosts; limits:
+      out-of-line static multi-layer member-function-pointer definitions remain
+      open, as do broader depth/class/parameter/dimension conversion
+      diagnostics for some initializers/assignments; no new scratch words;
+      gated by `ncc_cpp_mfpta2_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
