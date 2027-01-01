@@ -2725,7 +2725,8 @@ order for the rest of the P1 C++17 track.
   block-scope using-declarations/directives, alias templates, and combining a
   using-declaration with same-name overloads declared directly in the derived
   class remain unsupported; duplicate using records for one name in a class
-  resolve only the newest record.  New scratch `W_MS_SYM` and
+  resolved only the newest record at that slice (now covered by
+  `ncc_cpp_usingdup_gate` below).  New scratch `W_MS_SYM` and
   `W_USE_OWNER`..`W_MFT_UCLS` live in the kdata window at
   `0xF0947`..`0xF094F`.
 
@@ -4635,7 +4636,39 @@ order for the rest of the P1 C++17 track.
   same-enum, duplicate scoped same-enum, duplicate unscoped across enums,
   enum/field both orders, enum/method both orders, enum/typedef both orders
   and enum/using conflict (`!C0048`), rejected by both hosts.  Limit:
-  duplicate using-declarations remain open; no new scratch words.
+  duplicate using-declarations are covered by `ncc_cpp_usingdup_gate` below;
+  no new scratch words.
+
+- **Reject duplicate/conflicting class-scope using-declarations**
+  (`tools/ncc_cpp_usingdup_gate.sh`): added symbol metadata bit
+  `SY_USED_UTYPE` (`0x00020000`) marking type aliases materialized by using
+  declarations and stored the target symbol index+1 in the unused `SY_ARG`
+  slot.  New `class_using_type_check` rejects using-type names overlapping
+  data members, unscoped enumerators or `SK_USING` records, rejects duplicate
+  same-target using aliases and differing type/const aliases, and preserves
+  valid different-base same-type using declarations, same-type prior typedefs
+  and existing nested/enum tags.  New leaf helper
+  `class_defer_method_match` scans the current class's deferred method entries
+  (kinds 0/3, IDENT token bytes) so a field using-declaration after a prior
+  method name is rejected while using-then-method order remains legal.  Field
+  using creation calls `class_data_name_check`, `class_defer_method_match` and
+  `using_find_direct` duplicate-record check; unscoped enum constant using
+  calls `class_unscoped_enum_match`; method using creation calls
+  `class_data_name_check` plus `using_method_dup_check`, which rejects only an
+  earlier method using record with the same target symbol so separate bases
+  can still introduce same-named overload sets.  Positive covers basic
+  data/method/type using runtime output plus legal multi-base same-name
+  methods/types, using-then-own-field/method, method-then-using, using then
+  overload, typedef-then-same-type-using and nested-tag-then-using-type with
+  host clang++/g++ C++17 parity and native x86-64; 10 negatives cover
+  duplicate data/method/type using, duplicate data using across bases,
+  conflicting type using across bases, prior field/method/typedef versus field
+  using, prior differing typedef versus type using and data using followed by
+  type using (`!C0048`), rejected by both hosts.  Limits: using of
+  constructors/destructors/operators, namespace/block-scope using and
+  combining using with same-name derived overloads remain open as before; no
+  new `W_*` scratch words (new symbol metadata bit `SY_USED_UTYPE` in
+  `SY_USED`, target in unused `SY_ARG` slot).
 
 ## What else works
 

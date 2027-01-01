@@ -1832,6 +1832,7 @@
 .equ SY_USED_ESCP   0x00100000 ; enum tag/enumerator is scoped (enum class/struct)
 .equ SY_USED_RETCONST 0x00080000 ; function/method return type has top-level const
 .equ SY_USED_CDEF 0x00040000 ; class-scoped tag has a definition body
+.equ SY_USED_UTYPE 0x00020000 ; class-scoped alias materialized by using-declaration
 .equ W_CTX_CLS      0xF0920  ; current class context for class-scoped types
 .equ W_CTX_OLD      0xF0921  ; saved W_CURTHIS across friend check
 .equ W_CTX_TMP      0xF0922  ; class scope probe scratch result
@@ -12418,6 +12419,270 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; class_using_type_check: r1=owner class, r2=target type-symbol index,
+; current token = using-declared name.  Reject a type using-declaration when
+; the class already has a data member/unscoped enumerator with that spelling,
+; when it duplicates the same using target, or when an existing ordinary
+; typedef/using alias has a different type/const qualification.  Different
+; bases bringing the same type and existing enum/class tags remain legal.
+class_using_type_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; locals: -6 owner class, -5 target idx, -4 target type, -3 target const,
+; -2 existing alias entry, -1 scratch
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_TYPE
+ADDI r3,r14,-4
+ST r2,r3,0
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.8 r2,r2,r3
+ADDI r3,r14,-3
+ST r2,r3,0
+ADDI r3,r14,-6
+LD r1,r3,0
+CALL @class_table_name_match
+CMP r1,r0
+JMP[EQ] @cutc_chk_enum
+MOVI r1,72
+CALL @p_err
+cutc_chk_enum:
+ADDI r3,r14,-6
+LD r1,r3,0
+CALL @class_unscoped_enum_match
+CMP r1,r0
+JMP[EQ] @cutc_chk_using
+MOVI r1,72
+CALL @p_err
+cutc_chk_using:
+ADDI r3,r14,-6
+LD r1,r3,0
+CALL @using_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cutc_find_alias
+MOVI r1,72
+CALL @p_err
+cutc_find_alias:
+ADDI r3,r14,-6
+LD r1,r3,0
+CALL @ctype_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @cutc_done
+CALL @sym_entry
+ADDI r3,r14,-2
+ST r1,r3,0
+; a using-materialized alias: same target is a duplicate; different targets
+; must agree in type and top-level const
+LD r2,r1,#SY_USED
+LA r3,0x00020000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @cutc_not_using
+LD r2,r1,#SY_ARG
+ADDI r3,r14,-5
+LD r3,r3,0
+ADD r3,r3,r13
+CMP r2,r3
+JMP[NE] @cutc_cmp_type
+MOVI r1,72
+CALL @p_err
+cutc_cmp_type:
+ADDI r3,r14,-2
+LD r1,r3,0
+LD r2,r1,#SY_TYPE
+ADDI r3,r14,-4
+LD r3,r3,0
+CMP r2,r3
+JMP[NE] @cutc_bad_type
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.8 r2,r2,r3
+ADDI r3,r14,-3
+LD r3,r3,0
+CMP r2,r3
+JMP[EQ] @cutc_done
+cutc_bad_type:
+MOVI r1,72
+CALL @p_err
+cutc_not_using:
+; nested class and enum tag declarations share spelling legally with a using
+; type alias; enum tag definitions have SY_OFF=0 (aliases carry a backlink)
+LD r2,r1,#SY_USED
+LA r3,0x00800000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[NE] @cutc_done
+LD r2,r1,#SY_USED
+LA r3,0x00200000
+BOOL.8 r2,r2,r3
+CMP r2,r0
+JMP[EQ] @cutc_own_cmp
+LD r2,r1,#SY_OFF
+CMP r2,r0
+JMP[EQ] @cutc_done
+cutc_own_cmp:
+; existing own typedef/alias: same type+const is accepted, different rejected
+ADDI r3,r14,-2
+LD r1,r3,0
+LD r2,r1,#SY_TYPE
+ADDI r3,r14,-4
+LD r3,r3,0
+CMP r2,r3
+JMP[NE] @cutc_bad_type
+LD r2,r1,#SY_USED
+LA r3,0x80000000
+BOOL.8 r2,r2,r3
+ADDI r3,r14,-3
+LD r3,r3,0
+CMP r2,r3
+JMP[EQ] @cutc_done
+JMP @cutc_bad_type
+cutc_done:
+ADDI r14,r14,-6
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; class_defer_method_match: leaf helper -> r1=1 when a deferred method
+; entry already registered for the current class has the current token name
+; (ordinary/static method kinds 0/3, IDENT token).  Used when a field using-
+; declaration is parsed after an inline/out-of-line deferred method name.
+class_defer_method_match:
+MOVI r1,0
+LD r2,r0,#W_DEFER_N
+cdmm_l:
+CMP r1,r2
+JMP[GE] @cdmm_n
+MOVI r3,160
+MUL r3,r1,r3
+LD r4,r0,#W_DEFER_BASEP
+ADD r3,r3,r4
+LD r4,r3,152
+CMP r4,r0
+JMP[EQ] @cdmm_kind_ok
+MOVI r5,3
+CMP r4,r5
+JMP[NE] @cdmm_next
+cdmm_kind_ok:
+ADDI r5,r3,5
+LD r4,r5,0
+MOVI r6,#K_IDENT
+CMP r4,r6
+JMP[NE] @cdmm_next
+LD r4,r5,2
+LD r6,r0,#W_TKA+2
+CMP r4,r6
+JMP[NE] @cdmm_next
+LD r4,r5,3
+LD r6,r0,#W_TKA+3
+CMP r4,r6
+JMP[NE] @cdmm_next
+LD r7,r5,3
+ADDI r8,r5,#TK_TEXT
+SHL r8,r8,2
+LA r9,#W_TKA+#TK_TEXT
+SHL r9,r9,2
+cdmm_bl:
+CMP r7,r0
+JMP[EQ] @cdmm_y
+LDB r4,r8,0
+LDB r6,r9,0
+CMP r4,r6
+JMP[NE] @cdmm_next
+ADD r8,r8,r13
+ADD r9,r9,r13
+SUB r7,r7,r13
+JMP @cdmm_bl
+cdmm_next:
+ADD r1,r1,r13
+JMP @cdmm_l
+cdmm_y:
+MOVI r1,1
+RET
+cdmm_n:
+MOVI r1,0
+RET
+
+; using_method_dup_check: r1=owner class, r2=target method symbol index,
+; current token = method name.  Reject only an earlier method using-record
+; with the same owner/name and target symbol; different bases may introduce
+; same-named overload sets through separate using-declarations.
+using_method_dup_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+umdc_l:
+ADDI r3,r14,-1
+LD r2,r3,0
+LD r4,r0,#W_SYMUSED
+CMP r2,r4
+JMP[GE] @umdc_done
+SHL r3,r2,4
+LA r4,#NCC_SYMB
+ADD r3,r3,r4
+LD r4,r3,#SY_KIND
+MOVI r5,#SK_USING
+CMP r4,r5
+JMP[NE] @umdc_next
+ADDI r4,r14,-3
+LD r4,r4,0
+LD r5,r3,#SY_NP
+CMP r5,r4
+JMP[NE] @umdc_next
+LD r4,r3,#SY_RQ
+MOVI r5,1
+CMP r4,r5
+JMP[NE] @umdc_next
+ADDI r4,r14,-2
+LD r4,r4,0
+LD r5,r3,#SY_ARG
+CMP r5,r4
+JMP[NE] @umdc_next
+ADD r1,r3,r0
+LA r2,#W_TKA+#TK_TEXT
+LD r3,r0,#W_TKA+#TK_LEN
+CALL @sym_name_eq
+CMP r1,r0
+JMP[EQ] @umdc_next
+MOVI r1,72
+CALL @p_err
+umdc_next:
+ADDI r3,r14,-1
+LD r1,r3,0
+ADD r1,r1,r13
+ST r1,r3,0
+JMP @umdc_l
+umdc_done:
+ADDI r14,r14,-3
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; pss_using_decl: class-scope using-declaration `using Base::member;`.
 ; Current token is IDENT "using".  Introduces an accessible base data member,
 ; member function or type alias/enum tag into the current class using the
@@ -12531,6 +12796,9 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pud_try_field
 ST r1,r0,#W_USE_TGT
+LD r1,r0,#W_USE_OWNER
+LD r2,r0,#W_USE_TGT
+CALL @class_using_type_check
 MOVI r1,#SK_MEMBER
 CALL @sym_new_cur
 ST r1,r0,#W_USE_NEW
@@ -12559,6 +12827,13 @@ LD r2,r0,#W_USE_TGT
 ADD r2,r2,r13
 ST r2,r4,#SY_OFF
 pud_type_noenum:
+LD r2,r4,#SY_USED
+LA r3,0x00020000
+BOOL.14 r2,r2,r3
+ST r2,r4,#SY_USED
+LD r2,r0,#W_USE_TGT
+ADD r2,r2,r13
+ST r2,r4,#SY_ARG
 LD r2,r0,#W_USE_OWNER
 ST r2,r4,#SY_NP
 LD r2,r0,#W_ACCESS
@@ -12574,6 +12849,13 @@ ADDI r2,r2,-1
 CMP r1,r2
 JMP[EQ] @pud_try_field_norm
 ST r1,r0,#W_USE_TGT
+LD r1,r0,#W_USE_OWNER
+CALL @class_unscoped_enum_match
+CMP r1,r0
+JMP[EQ] @pud_enum_const_ok
+MOVI r1,72
+CALL @p_err
+pud_enum_const_ok:
 MOVI r1,#SK_ENUM
 CALL @sym_new_cur
 ST r1,r0,#W_USE_NEW
@@ -12622,6 +12904,24 @@ MOVI r1,91
 CALL @p_err
 JMP @pud_restore
 pud_field_ok:
+LD r1,r0,#W_USE_OWNER
+CALL @class_data_name_check
+CALL @class_defer_method_match
+CMP r1,r0
+JMP[EQ] @pud_field_no_defer
+MOVI r1,72
+CALL @p_err
+pud_field_no_defer:
+LD r1,r0,#W_USE_OWNER
+CALL @using_find_direct
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[EQ] @pud_field_nodup
+MOVI r1,72
+CALL @p_err
+pud_field_nodup:
 MOVI r1,#SK_USING
 CALL @sym_new_cur
 ST r1,r0,#W_USE_NEW
@@ -12685,6 +12985,11 @@ MOVI r1,91
 CALL @p_err
 JMP @pud_restore
 pud_method_ok:
+LD r1,r0,#W_USE_OWNER
+CALL @class_data_name_check
+LD r1,r0,#W_USE_OWNER
+LD r2,r0,#W_MT_SYM
+CALL @using_method_dup_check
 MOVI r1,#SK_USING
 CALL @sym_new_cur
 ST r1,r0,#W_USE_NEW

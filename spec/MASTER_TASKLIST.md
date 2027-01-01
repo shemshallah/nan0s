@@ -4115,9 +4115,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       ambiguous target base member and !C000B const field mutation through
       using; limits: constructor/destructor/operator using-declarations,
       namespace/block-scope using-declarations/directives, alias templates,
-      same-name derived overload union and duplicate using records remain
-      unsupported; gated by `ncc_cpp_usingdecl_gate` (native x86-64 positive
-      + 16 negatives).
+      same-name derived overload union remain unsupported; duplicate using
+      records were unresolved at that slice (now covered by
+      `ncc_cpp_usingdup_gate` below); gated by `ncc_cpp_usingdecl_gate`
+      (native x86-64 positive + 16 negatives).
 - [x] C++ constant-expression noexcept specifications: p_noexcept_spec
       parses plain noexcept or noexcept(constant-expression) using p_cexpr
       (integer/char literals, true/false enum constants, unary signs, + - * /
@@ -5535,8 +5536,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       field/typedef, typedef/method and using/field conflicts (!C0048)
       rejected by both hosts; limits: class-scoped enumerator conflicts are
       covered by `ncc_cpp_enumconf_gate` below; duplicate using-declarations
-      remain open; no new W_* scratch words (new symbol metadata bit
-      SY_USED_CDEF in SY_USED); gated by `ncc_cpp_typdup_gate`.
+      are covered by `ncc_cpp_usingdup_gate` below; no new W_* scratch words
+      (new symbol metadata bit SY_USED_CDEF in SY_USED); gated by
+      `ncc_cpp_typdup_gate`.
 - [x] Reject class-scoped enumerator conflicts: class_unscoped_enum_match
       scans class-owned SK_ENUM symbols ignoring scoped enumerators
       (SY_USED_ESCP) for matching spellings; class_data_name_check and
@@ -5555,8 +5557,36 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       duplicate unscoped same-enum, duplicate scoped same-enum, duplicate
       unscoped across enums, enum/field both orders, enum/method both orders,
       enum/typedef both orders and enum/using conflict (!C0048) rejected by
-      both hosts; limit: duplicate using-declarations remain open; no new
-      scratch words; gated by `ncc_cpp_enumconf_gate`.
+      both hosts; limit: duplicate using-declarations are covered by
+      `ncc_cpp_usingdup_gate` below; no new scratch words; gated by
+      `ncc_cpp_enumconf_gate`.
+- [x] Reject duplicate/conflicting class-scope using-declarations: new
+      SY_USED_UTYPE (0x00020000) marks using-materialized type aliases and
+      target symbol index+1 stored in unused SY_ARG slot; class_using_type_check
+      rejects using-type overlap with data members/unscoped enumerators/
+      SK_USING records, duplicate same-target aliases and differing type/const
+      aliases while allowing different-base same-type using, same-type prior
+      typedefs and existing nested/enum tags; class_defer_method_match scans
+      current-class deferred method entries (kinds 0/3, IDENT token bytes) so
+      field using after prior method name is rejected while using-then-method
+      remains legal; field using calls class_data_name_check,
+      class_defer_method_match and using_find_direct duplicate-record check;
+      unscoped enum constant using calls class_unscoped_enum_match; method
+      using calls class_data_name_check plus using_method_dup_check rejecting
+      only earlier same-target method using record so separate bases can
+      introduce same-named overload sets; positive covers basic data/method/
+      type using runtime output plus multi-base same-name methods/types,
+      using-then-own-field/method, method-then-using, using+overload,
+      typedef-then-same-type-using and nested-tag-then-using-type with host
+      clang++/g++ parity and native x86-64; 10 negatives cover duplicate
+      data/method/type using, duplicate data using across bases, conflicting
+      type using across bases, prior field/method/typedef vs field using,
+      prior differing typedef vs type using and data using then type using
+      (!C0048) rejected by both hosts; limits: using ctors/dtors/operators,
+      namespace/block using and combining using with derived overloads remain
+      open as before; no new W_* scratch words (new symbol metadata bit
+      SY_USED_UTYPE in SY_USED, target in SY_ARG); gated by
+      `ncc_cpp_usingdup_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
