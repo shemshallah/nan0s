@@ -6326,6 +6326,13 @@ LD r4,r3,#TY_COUNT
 LD r5,r0,#W_TY_COUNT
 CMP r4,r5
 JMP[NE] @tay_next
+; skip provisional unsized-array types marked in TY_SIGN so explicit
+; same-count arrays do not share a shrunk-after-inference type entry
+LD r4,r3,#TY_SIGN
+LA r5,0x100000
+BOOL.8 r4,r4,r5
+CMP r4,r0
+JMP[NE] @tay_next
 ADD r1,r2,r0
 JMP @tay_d
 tay_next:
@@ -24407,8 +24414,9 @@ RET
 
 ; str_seq_fit_check: r1=array type; current token starts a validated string
 ; sequence with W_STR_KIND set.  Counts code units including NUL (restoring
-; lexer position) and reports !C0061 when the sequence exceeds array count+1
-; (exact-fit without NUL is legal; overlong is not silently truncated).
+; lexer position) and reports !C0061 when the sequence exceeds the array
+; count (C++ requires room for the terminating NUL; overlong is not silently
+; truncated).
 str_seq_fit_check:
 ST r15,r14,0
 ADD r14,r14,r13
@@ -47152,6 +47160,9 @@ MOVI r2,256
 ST r2,r1,#TY_COUNT
 LD r2,r0,#W_EL_COUNT
 ST r2,r1,#TY_SIZE
+; mark this provisional unsized-array type so p_arr_fix only shrinks it
+LA r2,0x100000
+ST r2,r1,#TY_SIGN
 pap_d:
 LD r1,r0,#W_EL_ELEM
 SUB r14,r14,r13
@@ -47171,6 +47182,15 @@ CALL @ty_kind
 MOVI r2,#TY_ARRAY
 CMP r1,r2
 JMP[NE] @paf_d
+; only shrink provisional unsized-array types (marked in TY_SIGN by
+; p_arr_pre); explicit arrays keep their declared type/count/size so
+; partial braced initializers cannot mutate shared interned array types
+LD r1,r0,#W_EL_ELEM
+CALL @ty_sign
+LA r2,0x100000
+BOOL.8 r1,r1,r2
+CMP r1,r0
+JMP[EQ] @paf_d
 LD r1,r0,#W_EL_ELEM
 CALL @ty_base
 CALL @ty_size
@@ -47185,6 +47205,7 @@ MUL r1,r1,r2
 ST r1,r0,#W_EL_OFF
 LD r2,r0,#W_EL_MEM
 ST r1,r2,#TY_SIZE
+ST r0,r2,#TY_SIGN
 LD r2,r0,#W_EL_BASE
 CALL @sym_entry
 LD r2,r0,#W_EL_OFF
@@ -47435,6 +47456,34 @@ JMP @psaok_d
 psaok_no:
 MOVI r1,0
 psaok_d:
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
+; p_brace_str_init_p: r1=array type, current token is the first token
+; inside a braced initializer -> 1 when it is a string literal token and the
+; array element type is scalar (so the braced list initializes the array
+; from the string, e.g. char s[4] = {"abc"}).  Arrays of pointers/aggregates
+; or arrays of arrays keep normal brace-elision element handling.
+p_brace_str_init_p:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+LD r1,r0,#W_TKA
+CALL @tok_is_str_kind
+CMP r1,r0
+JMP[EQ] @pbsip_no
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @ty_base
+CALL @ty_kind
+CALL @kind_is_arith
+JMP @pbsip_d
+pbsip_no:
+MOVI r1,0
+pbsip_d:
+ADDI r14,r14,-1
 SUB r14,r14,r13
 LD r15,r14,0
 RET
@@ -48154,6 +48203,20 @@ JMP[EQ] @pib_struct
 MOVI r2,#TY_UNION
 CMP r1,r2
 JMP[EQ] @pib_struct
+; braced scalar: a string literal cannot initialize an arithmetic scalar
+; (also catches over-braced char arrays such as char s[4] = {{"abc"}})
+LD r1,r0,#W_TKA
+CALL @tok_is_str_kind
+CMP r1,r0
+JMP[EQ] @pib_sc_ok
+LD r1,r0,#W_ITYPE
+CALL @ty_kind
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @pib_sc_ok
+MOVI r1,97
+CALL @p_err
+pib_sc_ok:
 ; braced scalar: keep one copy of the object address for pib_close
 LA r1,#I_DUP
 CALL @ir_op
@@ -48283,6 +48346,20 @@ JMP[EQ] @pib_close
 JMP @pib_s_l
 pib_array:
 LD r1,r0,#W_ITYPE
+CALL @p_brace_str_init_p
+CMP r1,r0
+JMP[EQ] @pib_array_elems
+; braced string initializer: initialize the whole array from the string
+; (destination base is already on the eval stack and zeroed)
+LA r1,#I_DUP
+CALL @ir_op
+LD r1,r0,#W_ITYPE
+CALL @p_str_init_stack
+MOVI r1,#P_COMMA
+CALL @p_take_p
+JMP @pib_close
+pib_array_elems:
+LD r1,r0,#W_ITYPE
 CALL @ty_count
 ST r1,r0,#W_INNUM
 LD r1,r0,#W_ITYPE
@@ -48383,7 +48460,36 @@ CALL @p_peek
 LD r1,r0,#W_TKB
 CALL @tok_is_str_kind
 CMP r1,r0
-JMP[EQ] @pisa_orig
+JMP[NE] @pisa_direct
+; braced string initializer '= {"abc"}' also deduces the array bound
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @pisa_orig
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_LBRACE
+CMP r1,r2
+JMP[NE] @pisa_orig
+CALL @p_lex_save
+CALL @p_adv
+CALL @p_adv
+LD r1,r0,#W_TKA
+CALL @tok_is_str_kind
+CMP r1,r0
+JMP[EQ] @pisa_restore_orig
+CALL @p_str_seq_target
+LD r1,r0,#W_TY_TMP
+CALL @p_str_seq_array_ok
+CMP r1,r0
+JMP[EQ] @pisa_restore_orig
+CALL @p_lex_restore
+CALL @p_adv
+CALL @p_adv
+CALL @p_str_seq_count
+ST r1,r0,#W_STR_CNT
+CALL @p_lex_restore
+JMP @pisa_build
+pisa_direct:
 ; scan the adjacent string sequence from the lookahead without consuming
 CALL @p_lex_save
 CALL @p_adv
@@ -48397,6 +48503,7 @@ CALL @p_adv
 CALL @p_str_seq_count
 ST r1,r0,#W_STR_CNT
 CALL @p_lex_restore
+pisa_build:
 LD r1,r0,#W_TY_TMP
 CALL @ty_base
 ST r1,r0,#W_TY_ID
@@ -51998,6 +52105,37 @@ LD r3,r1,#SY_SIZE
 LD r1,r0,#W_TY_SIGN
 CALL @p_zero_range
 CALL @p_adv
+; braced char/wide-char array string initializer: {"abc"}
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+CALL @p_brace_str_init_p
+CMP r1,r0
+JMP[EQ] @pd_arr_not_bstr
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+LD r3,r1,#SY_TYPE
+LD r1,r0,#W_DECL_SCLASS
+MOVI r4,1
+CMP r1,r4
+JMP[NE] @pd_arr_bstr_local
+MOVI r1,1
+JMP @pd_arr_bstr_flag
+pd_arr_bstr_local:
+MOVI r1,0
+pd_arr_bstr_flag:
+CALL @p_str_init
+MOVI r1,#P_COMMA
+CALL @p_take_p
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+CALL @static_init_guard_end
+JMP @pd_afterinit
+pd_arr_not_bstr:
 ; brace elision for arrays of flat aggregates
 ADDI r3,r14,-1
 LD r1,r3,0
@@ -56171,6 +56309,28 @@ LD r2,r1,#SY_AUX
 LD r3,r1,#SY_SIZE
 CALL @p_zero_range
 CALL @p_adv
+; braced char/wide-char array string initializer: {"abc"}
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r1,r1,#SY_TYPE
+CALL @p_brace_str_init_p
+CMP r1,r0
+JMP[EQ] @pde_arr_not_bstr
+ADDI r3,r14,-1
+LD r1,r3,0
+CALL @sym_entry
+LD r2,r1,#SY_AUX
+LD r3,r1,#SY_TYPE
+MOVI r1,1
+CALL @p_str_init
+MOVI r1,#P_COMMA
+CALL @p_take_p
+MOVI r1,#P_RBRACE
+MOVI r2,35
+CALL @p_expect_p
+JMP @pde_after
+pde_arr_not_bstr:
 ; brace elision for arrays of flat aggregates
 ADDI r3,r14,-1
 LD r1,r3,0

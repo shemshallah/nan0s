@@ -5772,8 +5772,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       `ncc_cpp_defstrarr_gate` below; overlong string literal diagnostics are
       covered by `ncc_cpp_strfit_gate` below, while braced scalar
       default-initializer validation is covered by `ncc_cpp_defscalar_gate`
-      below and scalar style-0 declaration-time validation remains open; no new
-      scratch words; gated by
+      below; brace-wrapped string array initializers are covered by
+      `ncc_cpp_bracestr_gate` below and scalar style-0 declaration-time
+      validation remains open; no new scratch words; gated by
       `ncc_cpp_defarray_gate`.
 - [x] String/non-braced array default member initializers:
       emit_definit_store TY_ARRAY branch distinguishes style-1 braced arrays
@@ -5790,10 +5791,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       initializer (!C0023), plus int/pointer/2D arrays and wrong string-prefix
       literals (!C0061) rejected by both hosts; limits: overlong string literal
       diagnostics for char arrays are covered by `ncc_cpp_strfit_gate` below;
-      braced scalar default-initializer validation is covered by
-      `ncc_cpp_defscalar_gate` below and plain-scalar style-0 declaration-time
-      validation remains open; no new scratch words; gated by
-      `ncc_cpp_defstrarr_gate`.
+      brace-wrapped string array initializers are covered by
+      `ncc_cpp_bracestr_gate` below; braced scalar default-initializer
+      validation is covered by `ncc_cpp_defscalar_gate` below and plain-scalar
+      style-0 declaration-time validation remains open; no new scratch words;
+      gated by `ncc_cpp_defstrarr_gate`.
 - [x] Overlong char-array string initializer diagnostics: new
       str_seq_fit_check takes array type, saves lexer, counts string code units
       including NUL via p_str_seq_count, restores lexer, compares to
@@ -5807,10 +5809,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       field/global/local/static-global/static-local overlong arrays,
       exact-fit-without-NUL, adjacent concatenation overrun, 2D row overrun and
       field string longer by one (!C0061) rejected by both hosts; limits:
-      braced scalar default-initializer validation is covered by
-      `ncc_cpp_defscalar_gate` below and plain-scalar style-0 declaration-time
-      validation remains open; no new scratch words; gated by
-      `ncc_cpp_strfit_gate`.
+      brace-wrapped string array initializers are covered by
+      `ncc_cpp_bracestr_gate` below; braced scalar default-initializer
+      validation is covered by `ncc_cpp_defscalar_gate` below and plain-scalar
+      style-0 declaration-time validation remains open; no new scratch words;
+      gated by `ncc_cpp_strfit_gate`.
 - [x] Braced scalar default member initializer declaration-time checks:
       p_member_definit_begin calls p_peek before snap_save so default-init
       records retain lookahead token; validate_default_ptr_inits also validates
@@ -5823,9 +5826,34 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       conversion and runtime output with host clang++/g++ parity and native
       x86-64; 10 negatives cover excess braced elements for int/double/bool/
       long long/char/float/unsigned and multi-element/zero-padded forms
-      (!C0023) rejected by both hosts; limits: scalar style-0 declaration-time
-      validation and narrowing conversion diagnostics remain open; no new
-      scratch words; gated by `ncc_cpp_defscalar_gate`.
+      (!C0023) rejected by both hosts; limits: brace-wrapped string array
+      initializers are covered by `ncc_cpp_bracestr_gate` below, while scalar
+      style-0 declaration-time validation and narrowing conversion diagnostics
+      remain open; no new scratch words; gated by `ncc_cpp_defscalar_gate`.
+- [x] Brace-wrapped string array initializers and array-type preservation:
+      new p_brace_str_init_p detects a brace list starting with a string
+      literal for scalar-element arrays; p_decl/p_decl_external brace paths
+      call p_str_init and p_init_braced array path duplicates the base and
+      calls p_str_init_stack, then accepts an optional trailing comma and
+      expects '}' (extra elements report !C0023); scalar p_init_braced rejects
+      string literals initializing arithmetic scalars with !C0061 including
+      over-braced char arrays {{"abc"}}; p_infer_str_array now also deduces
+      bounds for unsized {"abc"} braced string arrays including adjacent
+      strings; p_arr_pre marks provisional unsized-array types in the high
+      TY_SIGN bit, ty_array skips provisional entries in its cache, and
+      p_arr_fix only shrinks marked provisional types so partial braced
+      initializers of explicit arrays cannot mutate shared interned array types
+      (previously corrupting later default member initializer array bounds);
+      positive covers global/local/static/field/2D/wide/nested-brace-wrapped
+      strings, adjacent strings, trailing comma, empty braces, pointer arrays,
+      explicit partial braced arrays before default member init and unsized
+      braced bound deduction with runtime bytes/sizeof and host clang++/g++
+      parity and native x86-64; 12 negatives cover field/global/local overlong
+      arrays, extra braced elements, static-global adjacent overrun, 2D row
+      overrun, over-braced strings, narrow/wide prefix mismatch and int array
+      string init (!C0061/!C0023) rejected by both hosts; limits: unbraced
+      scalar string-literal conversion diagnostics remain open; no new scratch
+      words; gated by `ncc_cpp_bracestr_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
