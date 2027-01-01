@@ -4104,10 +4104,12 @@ order for the rest of the P1 C++17 track.
   both hosts.  Limits: declaration/definition conflicts differing only in
   top-level return cv are covered by `ncc_retconst_conflict_gate` below;
   local pointer-return top-level const declarator syntax is covered by
-  `ncc_local_fpret_gate` below; volatile return cv remains unmodelled; new
-  scratch words `W_FUN_RETCONST`/`W_FP_RETCONST`/`W_FPT_RETCONST`/
-  `W_FT_RETCONST`/`W_FPM_DEFCONST`/`W_FR_RETCONST` occupy
-  `0xF09E4`..`0xF09E9`.
+  `ncc_local_fpret_gate` below; top-level volatile return qualification on
+  function/member declarations is covered by `ncc_cpp_volret_gate` below;
+  volatile return cv inside function/member-pointer types, aliases and
+  pointee/reference types remains open; new scratch words
+  `W_FUN_RETCONST`/`W_FP_RETCONST`/`W_FPT_RETCONST`/`W_FT_RETCONST`/
+  `W_FPM_DEFCONST`/`W_FR_RETCONST` occupy `0xF09E4`..`0xF09E9`.
 
 - **Local function-pointer/pointer-to-array declarators with pointer-suffixed
   base types** (`tools/ncc_local_fpret_gate.sh`): `p_decl`'s per-declarator
@@ -4744,6 +4746,28 @@ order for the rest of the P1 C++17 track.
   (`!C0048`), rejected by both hosts.  Limits: field default-member-initializer
   conversion checks for these chains and broader scalar conversion diagnostics
   remain open; no new scratch words.
+
+- **Top-level volatile return qualification**
+  (`tools/ncc_cpp_volret_gate.sh`): `p_typespec` now records `KW_VOLATILE`
+  in new scratch word `W_TVOL` (`0xF09F2`) separately from const and resets
+  it; `p_ptr_suffix` clears `W_TVOL` when a pointer, reference or
+  member-pointer layer wraps the base type so only top-level return
+  qualifiers reach `p_func`.  `p_func` captures `W_TVOL` into
+  `W_FUN_RETVOL` (`0xF09F3`), zeroes it for constructors/destructors, and
+  stamps new symbol bit `SY_USED_RETVOL` (`0x00010000`) alongside
+  `SY_USED_RETCONST`.  `func_retconst_conflict_check` compares a combined
+  const/volatile return-cv mask (const=1, volatile=2) across matching
+  name/parameter signatures, reporting `!C0061` on volatile return mismatches.
+  Positive covers volatile free-function prototypes/definitions and
+  non-const/const member-function definitions with runtime output and host
+  clang++/g++ C++17 parity and native x86-64; 10 negatives cover free
+  prototype/definition mismatches both ways, conflicting prototypes both
+  ways, member declaration/definition mismatches both ways, static member
+  mismatch, const/volatile combination mismatches both ways and const
+  member-function mismatch (`!C0061`), rejected by both hosts.  Limits:
+  volatile return cv inside function/member-pointer types, typedef aliases and
+  volatile pointee/reference qualification remain open; new scratch
+  `W_TVOL`/`W_FUN_RETVOL` occupy `0xF09F2`..`0xF09F3`.
 
 ## What else works
 

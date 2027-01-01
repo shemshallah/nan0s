@@ -5109,7 +5109,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       rejected by both hosts; limits: declaration/definition conflicts
       differing only in return cv are covered by `ncc_retconst_conflict_gate`
       below and local pointer-return top-level const syntax by
-      `ncc_local_fpret_gate` below; volatile return cv remains; new scratch
+      `ncc_local_fpret_gate` below; top-level volatile return qualification on
+      function/member declarations is covered by `ncc_cpp_volret_gate` below;
+      volatile return cv inside function/member-pointer types, aliases and
+      pointee/reference types remains open; new scratch
       W_FUN_RETCONST 0xF09E4,
       W_FP_RETCONST 0xF09E5, W_FPT_RETCONST 0xF09E6, W_FT_RETCONST 0xF09E7,
       W_FPM_DEFCONST 0xF09E8, W_FR_RETCONST 0xF09E9; gated by
@@ -5656,6 +5659,25 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       default-member-initializer conversion checks for these chains and
       broader scalar conversion diagnostics remain open; no new scratch words;
       gated by `ncc_cpp_mfptaconv_gate`.
+- [x] Top-level volatile return qualification: p_typespec records
+      KW_VOLATILE in new scratch W_TVOL (0xF09F2) separately from const and
+      resets it; p_ptr_suffix clears W_TVOL when pointer/reference/
+      member-pointer layer wraps base type so only top-level return qualifiers
+      reach p_func; p_func captures W_TVOL into W_FUN_RETVOL (0xF09F3), zeroes
+      it for ctors/dtors, stamps SY_USED_RETVOL (0x00010000) alongside
+      SY_USED_RETCONST; func_retconst_conflict_check compares combined
+      const/volatile return-cv mask (const=1, volatile=2) across matching
+      name/parameter signatures reporting !C0061 on mismatches; positive
+      covers volatile free-function prototypes/definitions and non-const/const
+      member definitions with runtime output and host clang++/g++ parity and
+      native x86-64; 10 negatives cover free prototype/definition mismatches
+      both ways, conflicting prototypes both ways, member declaration/
+      definition mismatches both ways, static member mismatch, const/volatile
+      combination mismatches both ways and const member mismatch (!C0061)
+      rejected by both hosts; limits: volatile return cv inside function/
+      member-pointer types, typedef aliases and volatile pointee/reference
+      qualification remain open; new scratch W_TVOL/W_FUN_RETVOL occupy
+      0xF09F2..0xF09F3; gated by `ncc_cpp_volret_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

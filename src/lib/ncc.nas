@@ -817,6 +817,8 @@
 .equ W_SLG_GUARD 0xF09EF ; local static scalar/aggregate init guard
 .equ W_SLG_L1 0xF09F0 ; local static init JNZ patch offset
 .equ W_LP_LINKED 0xF09F1 ; link_proto_entry matched an earlier declaration
+.equ W_TVOL       0xF09F2 ; top-level volatile qualifier on current declaration
+.equ W_FUN_RETVOL  0xF09F3 ; p_func captured top-level return volatile flag
 .equ W_DECL_HASH  0xF0665
 .equ W_LCONST     0xF0666
 .equ W_TCONST     0xF0668
@@ -1831,6 +1833,7 @@
 .equ SY_USED_CENUM  0x00200000 ; class-scoped alias names an enum tag
 .equ SY_USED_ESCP   0x00100000 ; enum tag/enumerator is scoped (enum class/struct)
 .equ SY_USED_RETCONST 0x00080000 ; function/method return type has top-level const
+.equ SY_USED_RETVOL 0x00010000 ; function/method return type has top-level volatile
 .equ SY_USED_CDEF 0x00040000 ; class-scoped tag has a definition body
 .equ SY_USED_UTYPE 0x00020000 ; class-scoped alias materialized by using-declaration
 .equ W_CTX_CLS      0xF0920  ; current class context for class-scoped types
@@ -13239,6 +13242,7 @@ ST r0,r0,#W_TVOID
 ST r0,r0,#W_TFLOAT
 ST r0,r0,#W_TSEEN
 ST r0,r0,#W_TCONST
+ST r0,r0,#W_TVOL
 pts_l:
 LD r1,r0,#W_TKA
 MOVI r2,#K_KEYWORD
@@ -13268,7 +13272,7 @@ CMP r1,r2
 JMP[EQ] @pts_const
 MOVI r2,#KW_VOLATILE
 CMP r1,r2
-JMP[EQ] @pts_qual
+JMP[EQ] @pts_volatile
 MOVI r2,#KW_INLINE
 CMP r1,r2
 JMP[EQ] @pts_qual
@@ -13361,6 +13365,10 @@ MOVI r1,3
 ST r1,r0,#W_SCLASS
 JMP @pts_skip
 pts_qual:
+JMP @pts_skip
+pts_volatile:
+MOVI r1,1
+ST r1,r0,#W_TVOL
 JMP @pts_skip
 pts_atomic:
 CALL @p_adv
@@ -13898,6 +13906,7 @@ CALL @p_adv
 LD r2,r0,#W_TCONST
 ST r2,r0,#W_PTR_CONST
 ST r0,r0,#W_TCONST
+ST r0,r0,#W_TVOL
 pps_q:
 MOVI r1,#KW_CONST
 CALL @p_at_k
@@ -13971,6 +13980,7 @@ pps_ref_const:
 CALL @ty_cref
 pps_ref_set:
 ST r1,r0,#W_PTR_BASE
+ST r0,r0,#W_TVOL
 JMP @pps_l
 pps_memptr:
 ; data member pointer declarator: "T C::*name" (qualified class names allowed)
@@ -13994,6 +14004,7 @@ LD r2,r0,#W_PTR_BASE
 CALL @ty_mfunc
 pps_mp_done:
 ST r1,r0,#W_PTR_BASE
+ST r0,r0,#W_TVOL
 JMP @pps_l
 pps_d:
 LD r1,r0,#W_PTR_BASE
@@ -30468,12 +30479,20 @@ CALL @sym_entry
 ADDI r3,r14,-6
 ST r1,r3,0
 LD r2,r1,#SY_USED
+MOVI r4,0
 LA r3,0x00080000
 BOOL.8 r2,r2,r3
-MOVI r4,0
+CMP r2,r0
+JMP[EQ] @frcc_nb_vol
+MOVI r4,1
+frcc_nb_vol:
+LD r2,r1,#SY_USED
+LA r3,0x00010000
+BOOL.8 r2,r2,r3
 CMP r2,r0
 JMP[EQ] @frcc_nb_done
-MOVI r4,1
+MOVI r3,2
+ADD r4,r4,r3
 frcc_nb_done:
 ADDI r3,r14,-5
 ST r4,r3,0
@@ -30532,19 +30551,27 @@ ADD r6,r6,r13
 SUB r7,r7,r13
 JMP @frcc_name_l
 frcc_name_ok:
+; compare combined top-level const/volatile return mask (const=1, volatile=2)
 LD r5,r3,#SY_USED
+MOVI r7,0
 LA r6,0x00080000
 BOOL.8 r5,r5,r6
+CMP r5,r0
+JMP[EQ] @frcc_cand_cv_vol
+MOVI r7,1
+frcc_cand_cv_vol:
+LD r5,r3,#SY_USED
+LA r6,0x00010000
+BOOL.8 r5,r5,r6
+CMP r5,r0
+JMP[EQ] @frcc_cand_cv_done
+MOVI r6,2
+ADD r7,r7,r6
+frcc_cand_cv_done:
 ADDI r4,r14,-5
 LD r4,r4,0
-CMP r4,r0
-JMP[NE] @frcc_new_one
-CMP r5,r0
+CMP r4,r7
 JMP[NE] @frcc_sigcheck
-JMP @frcc_chk_pta
-frcc_new_one:
-CMP r5,r0
-JMP[EQ] @frcc_sigcheck
 JMP @frcc_chk_pta
 frcc_chk_pta:
 ; compare pointer-to-array return pointee const when both are PTA returns
@@ -61295,19 +61322,22 @@ p_func:
 ST r15,r14,0
 ADD r14,r14,r13
 ST r0,r0,#W_LP_LINKED
-; capture top-level const on the return type before parameter parsing/body
+; capture top-level const/volatile on the return type before params/body
 LD r2,r0,#W_TCONST
+LD r4,r0,#W_TVOL
 LD r3,r0,#W_DEFKIND
-MOVI r4,1
-CMP r3,r4
+MOVI r5,1
+CMP r3,r5
 JMP[EQ] @pfu_cap_retc_zero
-MOVI r4,2
-CMP r3,r4
+MOVI r5,2
+CMP r3,r5
 JMP[NE] @pfu_cap_retc_ok
 pfu_cap_retc_zero:
 MOVI r2,0
+MOVI r4,0
 pfu_cap_retc_ok:
 ST r2,r0,#W_FUN_RETCONST
+ST r4,r0,#W_FUN_RETVOL
 ST r1,r14,0
 ADD r14,r14,r13
 CALL @funcname_enter
@@ -61779,6 +61809,12 @@ JMP[EQ] @pfu_spec_no_retc
 LA r3,0x00080000
 BOOL.14 r2,r2,r3
 pfu_spec_no_retc:
+LD r3,r0,#W_FUN_RETVOL
+CMP r3,r0
+JMP[EQ] @pfu_spec_no_retv
+LA r3,0x00010000
+BOOL.14 r2,r2,r3
+pfu_spec_no_retv:
 LD r1,r0,#W_M_ENT
 ST r2,r1,#SY_USED
 LD r2,r0,#W_M_RQ
