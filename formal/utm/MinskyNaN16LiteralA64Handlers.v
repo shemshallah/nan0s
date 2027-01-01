@@ -19497,7 +19497,7 @@ Proof.
   assert (HoutDfinal : a64_out sD =
     a64_out s ++ [0x1B%N; 0x5B%N]).
   { rewrite HoutD, HoutC, HoutB1, Hreg0C, Hland5b.
-    rewrite app_assoc. reflexivity. }
+    rewrite <- app_assoc. reflexivity. }
   assert (HokDfull : a64_uart_overwrite_ok (a64_mem sD)
     (a64_program_mem a64_esc_br_program rest)).
   { unfold restU in HokD_uart.
