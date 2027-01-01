@@ -21554,6 +21554,7 @@ Lemma a64_pdec_digit_of_nat_small :
     a64_pdec_digit (N.of_nat n) = N.of_nat (n + 48)%nat.
 Proof.
   intros n Hn.
+  pose proof a64_two32_gt_256 as H256.
   unfold a64_pdec_digit, a64_add_w.
   assert (Hadd : N.add (N.of_nat n) 0x30%N =
     N.of_nat (n + 48)%nat).
@@ -21561,8 +21562,7 @@ Proof.
     rewrite N2Nat.inj_add, !Nat2N.id.
     change (N.to_nat 0x30%N) with 48%nat.
     reflexivity. }
-  assert (Hlt32 : (n + 48 < 2 ^ 32)%nat).
-  { change (n + 48 < 4294967296)%nat. lia. }
+  assert (Hlt32 : (n + 48 < 2 ^ 32)%nat) by lia.
   assert (Hland32 : N.land (N.of_nat (n + 48)%nat) a64_mask32 =
     N.of_nat (n + 48)%nat).
   { apply a64_land_nat_counter. exact Hlt32. }
@@ -21586,11 +21586,11 @@ Lemma a64_pdec_tens_of_nat :
     a64_pdec_tens (N.of_nat n) = N.of_nat (n / 10)%nat.
 Proof.
   intros n Hn.
+  pose proof a64_two32_gt_256 as H256.
   unfold a64_pdec_tens, a64_udiv_val, a64_width_mask.
   cbn zeta.
   assert (Hlandn : N.land (N.of_nat n) a64_mask32 = N.of_nat n).
-  { apply a64_land_nat_counter.
-    change (n < 4294967296)%nat. lia. }
+  { apply a64_land_nat_counter. lia. }
   assert (Hland10 : N.land 10%N a64_mask32 = 10%N)
     by (vm_compute; reflexivity).
   assert (Hneq : N.eqb 10%N 0%N = false)
@@ -21603,8 +21603,7 @@ Proof.
     change (N.to_nat 10%N) with 10%nat.
     reflexivity. }
   rewrite Hdiv.
-  apply a64_land_nat_counter.
-  change (n / 10 < 4294967296)%nat. lia.
+  apply a64_land_nat_counter. lia.
 Qed.
 
 Lemma a64_pdec_ones_of_nat :
@@ -21613,6 +21612,7 @@ Lemma a64_pdec_ones_of_nat :
     a64_pdec_ones (N.of_nat n) = N.of_nat (n mod 10)%nat.
 Proof.
   intros n Hn.
+  pose proof a64_two32_gt_256 as H256.
   unfold a64_pdec_ones, a64_msub_val, a64_width_mask.
   cbn zeta.
   pose proof (a64_pdec_tens_of_nat n Hn) as Htens.
@@ -21623,8 +21623,7 @@ Proof.
   assert (Hland10 : N.land 10%N a64_mask32 = 10%N)
     by (vm_compute; reflexivity).
   assert (Hlandn : N.land (N.of_nat n) a64_mask32 = N.of_nat n).
-  { apply a64_land_nat_counter.
-    change (n < 4294967296)%nat. lia. }
+  { apply a64_land_nat_counter. lia. }
   rewrite Hlandq, Hland10, Hlandn, Htens.
   assert (Hmul : N.mul (N.of_nat (n / 10)%nat) 10%N =
     N.of_nat ((n / 10) * 10)%nat).
@@ -21635,8 +21634,7 @@ Proof.
   assert (Hlandprod :
     N.land (N.mul (N.of_nat (n / 10)%nat) 10%N) a64_mask32 =
     N.of_nat ((n / 10) * 10)%nat).
-  { rewrite Hmul. apply a64_land_nat_counter.
-    change ((n / 10) * 10 < 4294967296)%nat. lia. }
+  { rewrite Hmul. apply a64_land_nat_counter. lia. }
   rewrite Hlandprod.
   assert (Hmod : n = 10 * (n / 10) + n mod 10).
   { apply Nat.div_mod. lia. }
@@ -21646,8 +21644,7 @@ Proof.
   { apply N2Nat.inj.
     rewrite a64_to_nat_sub_w.
     - rewrite !Nat2N.id. lia.
-    - apply N_of_nat_lt_two32.
-      change (n < 4294967296)%nat. lia.
+    - apply N_of_nat_lt_two32. lia.
     - rewrite !Nat2N.id. lia. }
   rewrite Hsub. reflexivity.
 Qed.
