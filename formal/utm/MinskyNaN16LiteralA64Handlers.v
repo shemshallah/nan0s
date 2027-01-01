@@ -21603,7 +21603,9 @@ Proof.
     change (N.to_nat 10%N) with 10%nat.
     reflexivity. }
   rewrite Hdiv.
-  apply a64_land_nat_counter. lia.
+  assert (Hq256 : (n / 10 < 256)%nat).
+  { apply (Nat.div_lt_upper_bound n 10 256); [lia | nia]. }
+  apply a64_land_nat_counter. exact (Nat.lt_trans Hq256 H256).
 Qed.
 
 Lemma a64_pdec_ones_of_nat :
@@ -21631,13 +21633,15 @@ Proof.
     rewrite N2Nat.inj_mul, !Nat2N.id.
     change (N.to_nat 10%N) with 10%nat.
     reflexivity. }
+  assert (Hmod : n = 10 * (n / 10) + n mod 10).
+  { apply Nat.div_mod. lia. }
+  assert (Hprod256 : ((n / 10) * 10 < 256)%nat) by nia.
   assert (Hlandprod :
     N.land (N.mul (N.of_nat (n / 10)%nat) 10%N) a64_mask32 =
     N.of_nat ((n / 10) * 10)%nat).
-  { rewrite Hmul. apply a64_land_nat_counter. lia. }
+  { rewrite Hmul. apply a64_land_nat_counter.
+    exact (Nat.lt_trans Hprod256 H256). }
   rewrite Hlandprod.
-  assert (Hmod : n = 10 * (n / 10) + n mod 10).
-  { apply Nat.div_mod. lia. }
   assert (Hsub : a64_sub_w (N.of_nat n)
       (N.of_nat ((n / 10) * 10)%nat) =
       N.of_nat (n mod 10)%nat).
