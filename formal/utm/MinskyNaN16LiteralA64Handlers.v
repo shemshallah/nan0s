@@ -21506,10 +21506,13 @@ Proof.
     a64_out s ++
       [a64_pdec_digit (a64_pdec_tens (a64_reg s 0))]).
   { rewrite Hout12, Hout7, Hout5, Hdigit1. reflexivity. }
+  assert (Hreg29_12ret :
+    a64_reg s12 29 = N.land (a64_reg s 30) a64_mask64).
+  { rewrite Hreg29_12, Hreg29_7. reflexivity. }
   pose proof (a64_run_pdec_suffix bound tn L s12 rest (a64_reg s 0)
     (N.land (a64_reg s 30) a64_mask64)
     Hb Hstate12 Hpc48 Hok12 Hhalt12 Hreg5_12 Hreg6_12 Hreg7_12
-    Hreg24_12 Hreg29_12 Hready12) as Hsuf.
+    Hreg24_12 Hreg29_12ret Hready12) as Hsuf.
   destruct Hsuf as (Hpc21 & Hstate21 & Hhalt21 & Hout21 & Hok21 &
     Hreg0_21 & Hreg24_21 & Hreg29_21 & Hreg30_21 & Hready21).
   assert (Hrun7 : a64_run 7%nat s = s7).
