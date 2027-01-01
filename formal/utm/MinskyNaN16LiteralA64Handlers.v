@@ -19633,12 +19633,12 @@ Proof.
     Hb Hstate Hpc Hok Hhalt H24 Hready) as Hfirst.
   destruct Hfirst as (Hpc8 & Hstate8 & Hhalt8 & Hok8 & Hout8 &
     Hreg29_8 & Hreg30_8 & Hreg24_8 & Hready8).
-  set (s1 := a64_run 8%nat s) in *.
-  pose proof (a64_run_esc_br_second_call bound tn L s1 rest
+  pose proof (a64_run_esc_br_second_call bound tn L
+    (a64_run 8%nat s) rest
     Hb Hstate8 Hpc8 Hok8 Hhalt8 Hreg24_8 Hready8) as Hsecond.
   destruct Hsecond as (Hpc7 & Hstate7 & Hhalt7 & Hok7 & Hout7 &
     Hreg29_7 & Hreg30_7 & Hreg24_7).
-  set (s2 := a64_run 7%nat s1) in *.
+  set (s2 := a64_run 7%nat (a64_run 8%nat s)) in *.
   set (sE := a64_set_pc s2 (a64_reg s2 29)).
   assert (Hk10 : (10 < length a64_esc_br_program)%nat) by (simpl; lia).
   assert (Hs10 : (4 * 10 + 3 < 1000)%nat) by lia.
@@ -19672,8 +19672,10 @@ Proof.
   { unfold sE. cbn [a64_pc a64_set_pc].
     rewrite Hreg29_7, Hreg29_8. reflexivity. }
   assert (Hsplit : a64_run 16%nat s = a64_step s2).
-  { unfold s2, s1. replace 16%nat with (8 + 7 + 1)%nat by lia.
-    repeat rewrite a64_run_add. reflexivity. }
+  { replace 16%nat with (8 + 7 + 1)%nat by lia.
+    repeat rewrite a64_run_add.
+    change (a64_step (a64_run 7%nat (a64_run 8%nat s)) = a64_step s2).
+    unfold s2. reflexivity. }
   assert (Hrun16 : a64_run 16%nat s = sE).
   { rewrite Hsplit, HstepE. reflexivity. }
   rewrite Hrun16.
