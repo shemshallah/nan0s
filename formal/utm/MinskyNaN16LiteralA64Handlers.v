@@ -21634,7 +21634,7 @@ Proof.
     rewrite N2Nat.inj_mul, !Nat2N.id.
     change (N.to_nat 10%N) with 10%nat.
     reflexivity. }
-  assert (Hmod : n = 10 * (n / 10) + n mod 10).
+  assert (Hmod : (n = 10 * (n / 10) + n mod 10)%nat).
   { apply Nat.div_mod. lia. }
   assert (Hprod256 : ((n / 10) * 10 < 256)%nat) by nia.
   assert (Hlandprod :
