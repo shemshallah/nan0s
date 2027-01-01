@@ -3824,7 +3824,13 @@ six-instruction `esc_br` body) is introduced with
 w0,#0x1B`, and backward `bl` to the embedded UART helper, and
 `a64_run_esc_br_between_calls` executes the second `movz w0,#0x5B` and
 backward `bl`, preserving the UART-overwrite invariant across the
-helper calls.
+helper calls.  `a64_run_esc_br_program` composes both embedded `uart_c`
+calls with the two save/jump phases and the final `br x29`, proving the
+complete 16-step escape-prefix helper: it emits `0x1B` and `0x5B`
+through the UART, preserves `A64GuestStateOk`, halt status, the
+UART-overwrite invariant, and `x24`, and returns through the saved
+caller link while leaving `x29` holding the masked entry return
+address.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
