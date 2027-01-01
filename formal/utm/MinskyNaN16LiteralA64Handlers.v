@@ -20206,7 +20206,7 @@ Proof.
   { exact Hout_s8. }
   split.
   { exact Hreg30_s8. }
-  { exact Hpres. }
+  { rewrite <- Hrun8. exact Hpres. }
 Qed.
 
 Print Assumptions a64_decode_h_jmp_mov.
