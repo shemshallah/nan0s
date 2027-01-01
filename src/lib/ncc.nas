@@ -36753,6 +36753,9 @@ JMP[EQ] @vdp_replay
 MOVI r2,#TY_REF
 CMP r1,r2
 JMP[EQ] @vdp_replay
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @vdp_replay
 MOVI r2,#TY_STRUCT
 CMP r1,r2
 JMP[EQ] @vdp_replay
@@ -36994,6 +36997,12 @@ ST r0,r3,0
 ST r2,r0,#W_SCOPEID
 ADD r2,r2,r13
 ST r2,r0,#W_NEXTSCOPE
+; array braced default initializer uses p_init_braced on a single address
+LD r1,r0,#W_DI_MEMTY
+CALL @ty_kind
+MOVI r2,#TY_ARRAY
+CMP r1,r2
+JMP[EQ] @eds_array
 ; reference member default initializer binds a referent address pair
 LD r1,r0,#W_DI_MEMTY
 CALL @ty_kind
@@ -37009,6 +37018,7 @@ JMP[EQ] @eds_class
 MOVI r2,#TY_UNION
 CMP r1,r2
 JMP[EQ] @eds_class
+eds_scalar:
 LD r1,r0,#W_DI_REC
 LD r2,r1,151
 CMP r2,r0
@@ -37063,6 +37073,23 @@ LD r1,r0,#W_DI_MEMTY
 MOVI r2,0
 LD r3,r0,#W_DI_AW
 CALL @px_emit_store
+JMP @eds_after_emit
+eds_array:
+; only braced initializers are handled here; other forms fall back to scalar
+LD r1,r0,#W_DI_REC
+LD r2,r1,151
+CMP r2,r0
+JMP[EQ] @eds_scalar
+; target address on stack is a pair when W_DI_AW==2; drop high word
+LD r2,r0,#W_DI_AW
+MOVI r3,2
+CMP r2,r3
+JMP[NE] @eds_array_addr
+LA r1,#I_POP
+CALL @ir_op
+eds_array_addr:
+LD r1,r0,#W_DI_MEMTY
+CALL @p_init_braced
 JMP @eds_after_emit
 eds_ref:
 LD r1,r0,#W_DI_REC

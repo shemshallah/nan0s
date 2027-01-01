@@ -5728,9 +5728,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       member-pointer mismatch and const pointee drop (!C0048/!C000B) rejected
       by both hosts; limits: pointer-like fields were covered at that slice;
       reference and class/union fields are now covered by
-      `ncc_cpp_defall_gate` below, while scalar/array declaration-time
-      validation and broader scalar conversion diagnostics remain open; no new
-      scratch words; gated by `ncc_cpp_defptr_gate`.
+      `ncc_cpp_defall_gate` and braced array fields by
+      `ncc_cpp_defarray_gate` below, while scalar declaration-time validation
+      and broader scalar conversion diagnostics remain open; no new scratch
+      words; gated by `ncc_cpp_defptr_gate`.
 - [x] Reference/class default member initializer declaration-time checks:
       extended validate_default_ptr_inits at pss_final to trial-replay
       TY_REF/TY_STRUCT/TY_UNION default-init records in addition to pointer/
@@ -5744,10 +5745,27 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       rvalue/braced rvalue, class ctor wrong arity (A(1), A(1,2), A()/empty
       braces), explicit copy-init, braced init wrong arity, direct-brace wrong
       arity and pointer braced excess elements (!C0054/!C0029/!C005D/!C0023)
-      rejected by both hosts; limits: scalar/array default-initializer
-      declaration-time validation and broader scalar/class conversion
+      rejected by both hosts; limits: array default-initializer
+      replay/validation is now covered by `ncc_cpp_defarray_gate` below;
+      scalar declaration-time validation and broader scalar/class conversion
       diagnostics remain open; no new scratch words; gated by
       `ncc_cpp_defall_gate`.
+- [x] Array default member initializer support and validation:
+      emit_definit_store adds TY_ARRAY branch: for style-1 braced array default
+      initializers it drops high word of two-word target address pair
+      (W_DI_AW==2) and calls p_init_braced with array member type; style-0
+      forms fall back prior scalar path; validate_default_ptr_inits includes
+      TY_ARRAY so invalid array default initializers are diagnosed at class
+      completion even unused; positive covers 1D int, 2D int, pointer and
+      class-object array default member initializers with runtime indexed/
+      pointer/object values and host clang++/g++ parity and native x86-64; 10
+      negatives cover 1D excess elements, nested row excess, unsized array
+      initializer, class element missing ctor, class array excess, explicit
+      element conversion, nested-brace excess, flat 2D excess, missing closing
+      brace and pointer-array excess (!C0023/!C0029/!C005D/!C0017) rejected by
+      both hosts; limits: char-array string default initializer playback and
+      non-braced array forms remain open; no new scratch words; gated by
+      `ncc_cpp_defarray_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
