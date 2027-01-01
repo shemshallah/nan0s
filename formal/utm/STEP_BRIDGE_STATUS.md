@@ -3830,7 +3830,12 @@ complete 16-step escape-prefix helper: it emits `0x1B` and `0x5B`
 through the UART, preserves `A64GuestStateOk`, halt status, the
 UART-overwrite invariant, and `x24`, and returns through the saved
 caller link while leaving `x29` holding the masked entry return
-address.
+address.  For checking economy the composition is split into
+`a64_run_esc_br_after_call1` (first three code steps plus the first
+`uart_c` call and status preservation) and
+`a64_run_esc_br_second_call` (the second two code steps plus the second
+`uart_c` call), with `a64_run_esc_br_total_split` recording the
+16-step run decomposition.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.

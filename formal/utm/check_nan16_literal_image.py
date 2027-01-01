@@ -4860,6 +4860,8 @@ def main() -> int:
                 "Definition a64_esc_br_program",
                 "Lemma a64_run_esc_br_to_call1",
                 "Lemma a64_run_esc_br_between_calls",
+                "Lemma a64_run_esc_br_after_call1",
+                "Lemma a64_run_esc_br_second_call",
                 "Lemma a64_run_esc_br_program",
                 "Definition a64_h_nop_program",
                 "Lemma a64_run_h_nop_program",
