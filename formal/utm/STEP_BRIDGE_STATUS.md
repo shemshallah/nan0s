@@ -3808,8 +3808,9 @@ proofs.  It proves the ready-status path of the five-instruction
 `uart_c` routine (`ldr w14,[x24,#0x18]; ubfx w14,w14,#5,#1;
 cbnz w14,uart_c; strb w0,[x24]; ret`): it writes the low byte of `w0`
 to the UART, appends it to the output stream, preserves the guest state
-invariant, code fetch, `x0`, `x24`, and the link register `x30`, and
-returns through `x30`.  `a64_store_byte_fetch32_of_nat` records
+invariant, code fetch, `x0`, `x24`, `x29`, and the link register `x30`
+(and every register other than the scratch `w14`), and returns through
+`x30`.  `a64_store_byte_fetch32_of_nat` records
 code-fetch preservation across the UART byte store.
 `a64_fetch32_program_uart_nth_at`, `a64_fetch_instr_program_uart_nth_at`,
 `a64_step_program_uart_nth_noncontrol`, and
@@ -3846,6 +3847,19 @@ colour bits (`ubfx`/`lsl`/`orr`), returns through `x30`, preserves
 `A64GuestStateOk`, memory, output, and all registers other than the
 scratch `w2`, `w4`, and `w5`, and leaves `w2` equal to
 `a64_vga2ansi_value` of its input.
+The embedded `pdec` helper (`a64_pdec_program`, with `uart_c` first and
+the eleven-instruction decimal-print body after it) is proved by
+`a64_run_pdec_program_zero` and `a64_run_pdec_program_nonzero`.  The
+five-step `a64_run_pdec_prefix` executes the prologue, division by ten,
+and conditional branch; the zero-tens path completes in 14 steps and
+the nonzero-tens path in 21, emitting one or two ASCII digits defined
+by `a64_pdec_tens`, `a64_pdec_ones`, and `a64_pdec_digit` through the
+embedded `uart_c` calls.  `a64_run_pdec_suffix_pre`,
+`a64_run_pdec_final_step`, and `a64_run_pdec_suffix` isolate the common
+remainder/add/return-call suffix and final `br x29`; both main proofs
+preserve `A64GuestStateOk`, halt status, the UART-overwrite invariant,
+`x24`, the saved return address in `x29`, the final link value `x30=60`,
+and UART readiness across the emitted digits.
 It does not yet have a general decode/encode theorem, a refinement
 layer to `lp_execN`, or a full dispatcher tower; those remain the next
 A64 steps.
