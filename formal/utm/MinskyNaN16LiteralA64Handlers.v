@@ -18995,7 +18995,7 @@ Proof.
     cbn [a64_reg a64_set_pc].
     rewrite a64_store_byte_reg.
     rewrite a64_exec_h_putc_ubfx, a64_exec_h_putc_ldr14.
-    cbn [a64_reg a64_set_reg Nat.eqb].
+    cbn [a64_reg a64_set_reg].
     assert (Hne : Nat.eqb i 14 = false).
     { apply Nat.eqb_neq. intro Heq. exact (Hi Heq). }
     rewrite !Hne. reflexivity. }
