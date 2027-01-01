@@ -19407,6 +19407,20 @@ Proof.
   { exact Hreg24_s2. }
 Qed.
 
+Lemma a64_run_esc_br_total_split :
+  forall s,
+    a64_run 16%nat s =
+    a64_step
+      (a64_run 5%nat
+        (a64_run 2%nat
+          (a64_run 5%nat (a64_run 3%nat s)))).
+Proof.
+  intro s.
+  replace 16%nat with (3 + 5 + 2 + 5 + 1)%nat by lia.
+  repeat rewrite a64_run_add.
+  reflexivity.
+Qed.
+
 Lemma a64_run_esc_br_program :
   forall bound tn L s rest,
     (bound <= 4366)%nat ->
@@ -19546,10 +19560,7 @@ Proof.
   assert (HpcE : a64_pc sE = N.land (a64_reg s 30) a64_mask64).
   { unfold sE. exact Hreg29Dval. }
   assert (Hrun16 : a64_run 16%nat s = sE).
-  { replace 16%nat with (3 + 5 + 2 + 5 + 1)%nat by lia.
-    repeat rewrite a64_run_add.
-    change (a64_step (a64_run 5%nat (a64_run 2%nat
-      (a64_run 5%nat (a64_run 3%nat s)))) = sE).
+  { rewrite a64_run_esc_br_total_split.
     change (a64_step sD = sE).
     exact HstepE. }
   rewrite Hrun16.
