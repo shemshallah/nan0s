@@ -19014,7 +19014,8 @@ Lemma a64_program_bytes_app :
 Proof.
   intros a b. induction a as [|i a IH].
   - reflexivity.
-  - cbn [a64_program_bytes].
+  - change (a64_encode i ++ a64_program_bytes (a ++ b) =
+      (a64_encode i ++ a64_program_bytes a) ++ a64_program_bytes b).
     rewrite IH, app_assoc. reflexivity.
 Qed.
 
