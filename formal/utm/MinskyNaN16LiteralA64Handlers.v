@@ -19661,16 +19661,16 @@ Lemma a64_run_esc_br_program :
       (N.land
         (a64_mem s (a64_offset_addr (a64_reg s 24) 6%N))
         a64_mask32) 5%N 1%N = 0%N ->
-    a64_pc (a64_run 16%nat s) = N.land (a64_reg s 30) a64_mask64 /\
-    A64GuestStateOk bound tn L (a64_run 16%nat s) /\
-    a64_halted (a64_run 16%nat s) = false /\
-    a64_out (a64_run 16%nat s) =
+    a64_pc (a64_step (a64_run 7%nat (a64_run 8%nat s))) = N.land (a64_reg s 30) a64_mask64 /\
+    A64GuestStateOk bound tn L (a64_step (a64_run 7%nat (a64_run 8%nat s))) /\
+    a64_halted (a64_step (a64_run 7%nat (a64_run 8%nat s))) = false /\
+    a64_out (a64_step (a64_run 7%nat (a64_run 8%nat s))) =
       a64_out s ++ [0x1B%N; 0x5B%N] /\
-    a64_uart_overwrite_ok (a64_mem (a64_run 16%nat s))
+    a64_uart_overwrite_ok (a64_mem (a64_step (a64_run 7%nat (a64_run 8%nat s))))
       (a64_program_mem a64_esc_br_program rest) /\
-    a64_reg (a64_run 16%nat s) 29 =
+    a64_reg (a64_step (a64_run 7%nat (a64_run 8%nat s))) 29 =
       N.land (a64_reg s 30) a64_mask64 /\
-    a64_reg (a64_run 16%nat s) 24 = a64_uart_base.
+    a64_reg (a64_step (a64_run 7%nat (a64_run 8%nat s))) 24 = a64_uart_base.
 Proof.
   intros bound tn L s rest Hb Hstate Hpc Hok Hhalt H24 Hready.
   pose proof (a64_run_esc_br_after_call1 bound tn L s rest
@@ -19692,14 +19692,6 @@ Proof.
     Hstate7 Hpc7 Hok7 Hhalt7 Hret) as Hfinal.
   destruct Hfinal as (HpcE & HstateE & HhaltE & HoutE & HokE &
     Hreg29E & Hreg24E).
-  assert (Hrun16eq : a64_run 16%nat s =
-    a64_step (a64_run 7%nat (a64_run 8%nat s))).
-  { replace 16%nat with ((8 + 7) + 1)%nat by lia.
-    rewrite a64_run_add, a64_run_step.
-    cbn [a64_run].
-    rewrite (a64_run_add 8 7 s).
-    reflexivity. }
-  rewrite Hrun16eq.
   split.
   { exact HpcE. }
   split.
