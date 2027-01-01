@@ -20816,6 +20816,370 @@ Proof.
   { rewrite Hreg24_s5, Hmem5, <- H24. exact Hready. }
 Qed.
 
+Lemma a64_run_pdec_final_step :
+  forall bound tn L s rest ret,
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 60%N ->
+    a64_uart_overwrite_ok (a64_mem s)
+      (a64_program_mem a64_pdec_program rest) ->
+    a64_halted s = false ->
+    a64_reg s 29 = ret ->
+    a64_pc (a64_step s) = ret /\
+    A64GuestStateOk bound tn L (a64_step s) /\
+    a64_halted (a64_step s) = false /\
+    a64_out (a64_step s) = a64_out s /\
+    a64_mem (a64_step s) = a64_mem s /\
+    a64_uart_overwrite_ok (a64_mem (a64_step s))
+      (a64_program_mem a64_pdec_program rest) /\
+    a64_reg (a64_step s) 29 = ret /\
+    a64_reg (a64_step s) 24 = a64_reg s 24 /\
+    (forall (i : nat), a64_reg (a64_step s) i = a64_reg s i).
+Proof.
+  intros bound tn L s rest ret Hstate Hpc Hok Hhalt Hret.
+  assert (Hk15 : (15 < length a64_pdec_program)%nat) by (simpl; lia).
+  assert (Hs15 : (4 * 15 + 3 < 1000)%nat) by lia.
+  assert (Hpc15 : a64_pc s = N.of_nat (4 * 15)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hstep : a64_step s = a64_set_pc s (a64_reg s 29)).
+  { pose proof (a64_step_program_uart_nth_control a64_pdec_program rest
+      15%nat s (a64_br 29)
+      Hk15 Hs15 eq_refl a64_decode_pdec_br
+      Hpc15 Hok Hhalt eq_refl) as Hraw.
+    rewrite Hraw, a64_exec_pdec_br. reflexivity. }
+  rewrite Hstep.
+  split.
+  { cbn [a64_pc a64_set_pc]. exact Hret. }
+  split.
+  { apply a64_guest_state_ok_set_pc. exact Hstate. }
+  split.
+  { exact Hhalt. }
+  split.
+  { reflexivity. }
+  split.
+  { reflexivity. }
+  split.
+  { intros a Ha. cbn [a64_mem a64_set_pc] in Ha. exact (Hok a Ha). }
+  split.
+  { cbn [a64_reg a64_set_pc]. exact Hret. }
+  split.
+  { cbn [a64_reg a64_set_pc]. reflexivity. }
+  { intros i. cbn [a64_reg a64_set_pc]. reflexivity. }
+Qed.
+
+Lemma a64_run_pdec_suffix_pre :
+  forall bound tn L s rest v ret,
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 48%N ->
+    a64_uart_overwrite_ok (a64_mem s)
+      (a64_program_mem a64_pdec_program rest) ->
+    a64_halted s = false ->
+    a64_reg s 5 = a64_pdec_tens v ->
+    a64_reg s 6 = N.land v a64_mask32 ->
+    a64_reg s 7 = 10%N ->
+    a64_reg s 24 = a64_uart_base ->
+    a64_reg s 29 = ret ->
+    a64_ubfx_val false
+      (N.land
+        (a64_mem s (a64_offset_addr (a64_reg s 24) 6%N))
+        a64_mask32) 5%N 1%N = 0%N ->
+    a64_pc (a64_run 3%nat s) = 0%N /\
+    A64GuestStateOk bound tn L (a64_run 3%nat s) /\
+    a64_halted (a64_run 3%nat s) = false /\
+    a64_uart_overwrite_ok (a64_mem (a64_run 3%nat s))
+      (a64_program_mem a64_pdec_program rest) /\
+    a64_out (a64_run 3%nat s) = a64_out s /\
+    a64_reg (a64_run 3%nat s) 0 =
+      a64_add_w (a64_pdec_ones v) 0x30%N /\
+    a64_reg (a64_run 3%nat s) 5 = a64_pdec_ones v /\
+    a64_reg (a64_run 3%nat s) 6 = N.land v a64_mask32 /\
+    a64_reg (a64_run 3%nat s) 7 = 10%N /\
+    a64_reg (a64_run 3%nat s) 24 = a64_uart_base /\
+    a64_reg (a64_run 3%nat s) 29 = ret /\
+    a64_reg (a64_run 3%nat s) 30 = 60%N /\
+    a64_ubfx_val false
+      (N.land
+        (a64_mem (a64_run 3%nat s)
+          (a64_offset_addr (a64_reg (a64_run 3%nat s) 24) 6%N))
+        a64_mask32) 5%N 1%N = 0%N.
+Proof.
+  intros bound tn L s rest v ret Hstate Hpc Hok Hhalt
+    H5 H6 H7 H24 H29 Hready.
+  set (s1 := a64_set_pc
+    (a64_exec (a64_msub false 5 5 7 6) s) 52%N).
+  set (s2 := a64_set_pc
+    (a64_exec (a64_add_w_imm 0 5 0x30%N) s1) 56%N).
+  set (s3 := a64_set_pc (a64_set_reg s2 30 60%N) 0%N).
+  assert (Hk12 : (12 < length a64_pdec_program)%nat) by (simpl; lia).
+  assert (Hk13 : (13 < length a64_pdec_program)%nat) by (simpl; lia).
+  assert (Hk14 : (14 < length a64_pdec_program)%nat) by (simpl; lia).
+  assert (Hpc12 : a64_pc s = N.of_nat (4 * 12)%nat).
+  { rewrite Hpc. reflexivity. }
+  assert (Hpc13 : a64_pc s1 = N.of_nat (4 * 13)%nat) by reflexivity.
+  assert (Hpc14 : a64_pc s2 = N.of_nat (4 * 14)%nat) by reflexivity.
+  assert (Hhalt1 : a64_halted s1 = false).
+  { unfold s1. rewrite a64_exec_pdec_msub. exact Hhalt. }
+  assert (Hhalt2 : a64_halted s2 = false).
+  { unfold s2. rewrite a64_exec_pdec_add30. exact Hhalt1. }
+  assert (Hmem1 : a64_mem s1 = a64_mem s).
+  { unfold s1. rewrite a64_exec_pdec_msub.
+    cbn [a64_mem a64_set_pc a64_set_reg]. reflexivity. }
+  assert (Hmem2 : a64_mem s2 = a64_mem s).
+  { unfold s2. rewrite a64_exec_pdec_add30.
+    cbn [a64_mem a64_set_pc a64_set_reg]. exact Hmem1. }
+  assert (Hok1 : a64_uart_overwrite_ok (a64_mem s1)
+    (a64_program_mem a64_pdec_program rest)).
+  { intros a Ha. rewrite Hmem1. exact (Hok a Ha). }
+  assert (Hok2 : a64_uart_overwrite_ok (a64_mem s2)
+    (a64_program_mem a64_pdec_program rest)).
+  { intros a Ha. rewrite Hmem2. exact (Hok a Ha). }
+  assert (Hout1 : a64_out s1 = a64_out s).
+  { unfold s1. rewrite a64_exec_pdec_msub.
+    cbn [a64_out a64_set_pc a64_set_reg]. reflexivity. }
+  assert (Hout2 : a64_out s2 = a64_out s).
+  { unfold s2. rewrite a64_exec_pdec_add30.
+    cbn [a64_out a64_set_pc a64_set_reg]. exact Hout1. }
+  assert (Hstate1 : A64GuestStateOk bound tn L s1).
+  { unfold s1. rewrite a64_exec_pdec_msub.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate. }
+  assert (Hstate2 : A64GuestStateOk bound tn L s2).
+  { unfold s2. rewrite a64_exec_pdec_add30.
+    apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate1. }
+  assert (Hstep1 : a64_step s = s1).
+  { pose proof (a64_step_program_uart_nth_noncontrol a64_pdec_program rest
+      12%nat s (a64_msub false 5 5 7 6)
+      Hk12 ltac:(lia) eq_refl a64_decode_pdec_msub
+      Hpc12 Hok Hhalt eq_refl) as Hraw.
+    rewrite Hraw. unfold s1. rewrite Hpc.
+    cbn [Nat.mul N.of_nat N.add]. reflexivity. }
+  assert (Hstep2 : a64_step s1 = s2).
+  { pose proof (a64_step_program_uart_nth_noncontrol a64_pdec_program rest
+      13%nat s1 (a64_add_w_imm 0 5 0x30%N)
+      Hk13 ltac:(lia) eq_refl a64_decode_pdec_add30
+      Hpc13 Hok1 Hhalt1 eq_refl) as Hraw.
+    rewrite Hraw. unfold s2. rewrite Hpc13.
+    cbn [Nat.mul N.of_nat N.add]. reflexivity. }
+  assert (Hreg5_s1 : a64_reg s1 5 = a64_pdec_ones v).
+  { unfold s1. rewrite a64_exec_pdec_msub.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    rewrite H5, H7, H6. rewrite a64_pdec_msub_masked. reflexivity. }
+  assert (Hreg0_s2 : a64_reg s2 0 =
+    a64_add_w (a64_pdec_ones v) 0x30%N).
+  { unfold s2. rewrite a64_exec_pdec_add30.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    rewrite Hreg5_s1, a64_pdec_imm30. reflexivity. }
+  assert (Hreg5_s2 : a64_reg s2 5 = a64_pdec_ones v).
+  { unfold s2. rewrite a64_exec_pdec_add30.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    exact Hreg5_s1. }
+  assert (Hreg6_s1 : a64_reg s1 6 = N.land v a64_mask32).
+  { unfold s1. rewrite a64_exec_pdec_msub.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact H6. }
+  assert (Hreg6_s2 : a64_reg s2 6 = N.land v a64_mask32).
+  { unfold s2. rewrite a64_exec_pdec_add30.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg6_s1. }
+  assert (Hreg7_s1 : a64_reg s1 7 = 10%N).
+  { unfold s1. rewrite a64_exec_pdec_msub.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact H7. }
+  assert (Hreg7_s2 : a64_reg s2 7 = 10%N).
+  { unfold s2. rewrite a64_exec_pdec_add30.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg7_s1. }
+  assert (Hreg24_s1 : a64_reg s1 24 = a64_uart_base).
+  { unfold s1. rewrite a64_exec_pdec_msub.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact H24. }
+  assert (Hreg24_s2 : a64_reg s2 24 = a64_uart_base).
+  { unfold s2. rewrite a64_exec_pdec_add30.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg24_s1. }
+  assert (Hreg29_s1 : a64_reg s1 29 = ret).
+  { unfold s1. rewrite a64_exec_pdec_msub.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact H29. }
+  assert (Hreg29_s2 : a64_reg s2 29 = ret).
+  { unfold s2. rewrite a64_exec_pdec_add30.
+    cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb]. exact Hreg29_s1. }
+  assert (Hpc14lit : a64_pc s2 = 56%N).
+  { rewrite Hpc14. reflexivity. }
+  assert (Hpc14eq : N.add (a64_pc s2) 4%N = 60%N).
+  { rewrite Hpc14lit. vm_compute. reflexivity. }
+  assert (Hrel14 : a64_rel_target (a64_pc s2) 0x3FFFFF2%N = 0%N).
+  { rewrite Hpc14lit. apply a64_rel_target_pdec_bl2. }
+  assert (Hstep3 : a64_step s2 = s3).
+  { pose proof (a64_step_program_uart_nth_control a64_pdec_program rest
+      14%nat s2 (a64_bl 0x3FFFFF2%N)
+      Hk14 ltac:(lia) eq_refl a64_decode_pdec_bl2
+      Hpc14 Hok2 Hhalt2 eq_refl) as Hraw.
+    rewrite Hraw, a64_exec_pdec_bl2, Hpc14eq, Hrel14.
+    unfold s3. reflexivity. }
+  assert (Hstate3 : A64GuestStateOk bound tn L s3).
+  { unfold s3. apply a64_guest_state_ok_set_pc.
+    apply a64_guest_state_ok_set_reg_work; try lia; exact Hstate2. }
+  assert (Hhalt3 : a64_halted s3 = false).
+  { unfold s3. cbn [a64_halted a64_set_pc a64_set_reg]. exact Hhalt2. }
+  assert (Hmem3 : a64_mem s3 = a64_mem s).
+  { unfold s3. cbn [a64_mem a64_set_pc a64_set_reg]. exact Hmem2. }
+  assert (Hout3 : a64_out s3 = a64_out s).
+  { unfold s3. cbn [a64_out a64_set_pc a64_set_reg]. exact Hout2. }
+  assert (Hok3 : a64_uart_overwrite_ok (a64_mem s3)
+    (a64_program_mem a64_pdec_program rest)).
+  { intros a Ha. rewrite Hmem3. exact (Hok a Ha). }
+  assert (Hreg0_s3 : a64_reg s3 0 =
+    a64_add_w (a64_pdec_ones v) 0x30%N).
+  { unfold s3. cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    exact Hreg0_s2. }
+  assert (Hreg5_s3 : a64_reg s3 5 = a64_pdec_ones v).
+  { unfold s3. cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    exact Hreg5_s2. }
+  assert (Hreg6_s3 : a64_reg s3 6 = N.land v a64_mask32).
+  { unfold s3. cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    exact Hreg6_s2. }
+  assert (Hreg7_s3 : a64_reg s3 7 = 10%N).
+  { unfold s3. cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    exact Hreg7_s2. }
+  assert (Hreg24_s3 : a64_reg s3 24 = a64_uart_base).
+  { unfold s3. cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    exact Hreg24_s2. }
+  assert (Hreg29_s3 : a64_reg s3 29 = ret).
+  { unfold s3. cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    exact Hreg29_s2. }
+  assert (Hreg30_s3 : a64_reg s3 30 = 60%N).
+  { unfold s3. cbn [a64_reg a64_set_pc a64_set_reg Nat.eqb].
+    reflexivity. }
+  assert (Hpc_s3 : a64_pc s3 = 0%N).
+  { unfold s3. reflexivity. }
+  assert (Hready3 : a64_ubfx_val false
+    (N.land
+      (a64_mem s3 (a64_offset_addr (a64_reg s3 24) 6%N))
+      a64_mask32) 5%N 1%N = 0%N).
+  { rewrite Hreg24_s3, Hmem3, <- H24. exact Hready. }
+  assert (Hrun3 : a64_run 3%nat s = s3).
+  { change (a64_step (a64_step (a64_step s)) = s3).
+    rewrite Hstep1, Hstep2, Hstep3. reflexivity. }
+  rewrite Hrun3.
+  split.
+  { exact Hpc_s3. }
+  split.
+  { exact Hstate3. }
+  split.
+  { exact Hhalt3. }
+  split.
+  { exact Hok3. }
+  split.
+  { exact Hout3. }
+  split.
+  { exact Hreg0_s3. }
+  split.
+  { exact Hreg5_s3. }
+  split.
+  { exact Hreg6_s3. }
+  split.
+  { exact Hreg7_s3. }
+  split.
+  { exact Hreg24_s3. }
+  split.
+  { exact Hreg29_s3. }
+  split.
+  { exact Hreg30_s3. }
+  { exact Hready3. }
+Qed.
+
+Lemma a64_run_pdec_suffix :
+  forall bound tn L s rest v ret,
+    (bound <= 4366)%nat ->
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 48%N ->
+    a64_uart_overwrite_ok (a64_mem s)
+      (a64_program_mem a64_pdec_program rest) ->
+    a64_halted s = false ->
+    a64_reg s 5 = a64_pdec_tens v ->
+    a64_reg s 6 = N.land v a64_mask32 ->
+    a64_reg s 7 = 10%N ->
+    a64_reg s 24 = a64_uart_base ->
+    a64_reg s 29 = ret ->
+    a64_ubfx_val false
+      (N.land
+        (a64_mem s (a64_offset_addr (a64_reg s 24) 6%N))
+        a64_mask32) 5%N 1%N = 0%N ->
+    a64_pc (a64_run 9%nat s) = ret /\
+    A64GuestStateOk bound tn L (a64_run 9%nat s) /\
+    a64_halted (a64_run 9%nat s) = false /\
+    a64_out (a64_run 9%nat s) =
+      a64_out s ++ [a64_pdec_digit (a64_pdec_ones v)] /\
+    a64_uart_overwrite_ok (a64_mem (a64_run 9%nat s))
+      (a64_program_mem a64_pdec_program rest) /\
+    a64_reg (a64_run 9%nat s) 0 =
+      a64_add_w (a64_pdec_ones v) 0x30%N /\
+    a64_reg (a64_run 9%nat s) 24 = a64_uart_base /\
+    a64_reg (a64_run 9%nat s) 29 = ret /\
+    a64_reg (a64_run 9%nat s) 30 = 60%N /\
+    a64_ubfx_val false
+      (N.land
+        (a64_mem (a64_run 9%nat s)
+          (a64_offset_addr (a64_reg (a64_run 9%nat s) 24) 6%N))
+        a64_mask32) 5%N 1%N = 0%N.
+Proof.
+  intros bound tn L s rest v ret Hb Hstate Hpc Hok Hhalt
+    H5 H6 H7 H24 H29 Hready.
+  pose proof (a64_run_pdec_suffix_pre bound tn L s rest v ret
+    Hstate Hpc Hok Hhalt H5 H6 H7 H24 H29 Hready) as Hpre.
+  destruct Hpre as (Hpc3 & Hstate3 & Hhalt3 & Hok3 & Hout3 &
+    Hreg0_3 & Hreg5_3 & Hreg6_3 & Hreg7_3 & Hreg24_3 &
+    Hreg29_3 & Hreg30_3 & Hready3).
+  set (s3 := a64_run 3%nat s) in *.
+  pose proof (a64_run_pdec_uart_call bound tn L s3 rest
+    Hb Hstate3 Hpc3 Hok3 Hhalt3 Hreg24_3 Hready3) as Hcall.
+  destruct Hcall as (Hpc8 & Hstate8 & Hhalt8 & Hout8 & Hok8 &
+    Hreg0_8 & Hreg24_8 & Hreg29_8 & Hreg30_8 & Hready8 & Hpres8).
+  set (s8 := a64_run 5%nat s3) in *.
+  assert (Hdigit8 : N.land (a64_reg s3 0) 0xFF%N =
+    a64_pdec_digit (a64_pdec_ones v)).
+  { rewrite Hreg0_3. unfold a64_pdec_digit. reflexivity. }
+  assert (Hout8final : a64_out s8 =
+    a64_out s ++ [a64_pdec_digit (a64_pdec_ones v)]).
+  { rewrite Hout8, Hout3, Hdigit8. reflexivity. }
+  assert (Hpc60 : a64_pc s8 = 60%N).
+  { rewrite Hpc8, Hreg30_3. reflexivity. }
+  assert (Hreg29_8ret : a64_reg s8 29 = ret).
+  { rewrite Hreg29_8, Hreg29_3. reflexivity. }
+  pose proof (a64_run_pdec_final_step bound tn L s8 rest ret
+    Hstate8 Hpc60 Hok8 Hhalt8 Hreg29_8ret) as Hfinal.
+  destruct Hfinal as (Hpc9 & Hstate9 & Hhalt9 & Hout9 & Hmem9 &
+    Hok9 & Hreg29_9 & Hreg24_9 & Hpres9).
+  set (s9 := a64_step s8) in *.
+  assert (Hready9 : a64_ubfx_val false
+    (N.land
+      (a64_mem s9 (a64_offset_addr (a64_reg s9 24) 6%N))
+      a64_mask32) 5%N 1%N = 0%N).
+  { rewrite Hmem9, Hreg24_9. exact Hready8. }
+  assert (Hrun9 : a64_run 9%nat s = s9).
+  { unfold s9, s8, s3.
+    replace 9%nat with (3 + (5 + 1))%nat by lia.
+    rewrite a64_run_add.
+    change (a64_run (5 + 1)%nat (a64_run 3%nat s) = a64_step (a64_run 5%nat (a64_run 3%nat s))).
+    rewrite a64_run_add.
+    change (a64_run 1%nat (a64_run 5%nat (a64_run 3%nat s)) = a64_step (a64_run 5%nat (a64_run 3%nat s))).
+    cbn [a64_run]. reflexivity. }
+  rewrite Hrun9.
+  split.
+  { exact Hpc9. }
+  split.
+  { exact Hstate9. }
+  split.
+  { exact Hhalt9. }
+  split.
+  { rewrite Hout9, Hout8final. reflexivity. }
+  split.
+  { exact Hok9. }
+  split.
+  { rewrite Hpres9, Hreg0_8, Hreg0_3. reflexivity. }
+  split.
+  { rewrite Hreg24_9, Hreg24_8. reflexivity. }
+  split.
+  { exact Hreg29_9. }
+  split.
+  { rewrite Hpres9, Hreg30_8, Hreg30_3. reflexivity. }
+  { exact Hready9. }
+Qed.
+
 Print Assumptions a64_decode_h_jmp_mov.
 Print Assumptions a64_decode_h_jmp_branch.
 Print Assumptions a64_rel_target_h_jmp.
@@ -21481,3 +21845,6 @@ Print Assumptions a64_pdec_ones_is_masked.
 Print Assumptions a64_pdec_tens_is_masked.
 Print Assumptions a64_run_pdec_uart_call.
 Print Assumptions a64_run_pdec_prefix.
+Print Assumptions a64_run_pdec_final_step.
+Print Assumptions a64_run_pdec_suffix_pre.
+Print Assumptions a64_run_pdec_suffix.
