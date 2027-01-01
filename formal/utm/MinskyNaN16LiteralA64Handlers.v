@@ -19460,8 +19460,8 @@ Proof.
   destruct Hmid as (HpcC & HstateC & HhaltC & HokCfull & HmemC &
     HoutC & Hreg30C & Hreg29C & Hreg0C & Hreg24C).
   set (sC := a64_run 2%nat sB) in *.
-  assert (Hstatus_neq : a64_offset_addr a64_uart_base 6%N <> 0x09000000%N)
-    by (vm_compute; reflexivity).
+  assert (Hstatus_neq : a64_offset_addr a64_uart_base 6%N <> 0x09000000%N).
+  { intro H. vm_compute in H. discriminate H. }
   assert (Hstatus_mem :
     a64_mem sB (a64_offset_addr a64_uart_base 6%N) =
     a64_mem sA (a64_offset_addr a64_uart_base 6%N)).
