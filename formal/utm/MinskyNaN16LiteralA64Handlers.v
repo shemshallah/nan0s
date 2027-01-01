@@ -19654,20 +19654,23 @@ Proof.
   assert (HstateE : A64GuestStateOk bound tn L sE).
   { unfold sE. apply a64_guest_state_ok_set_pc. exact Hstate7. }
   assert (HhaltE : a64_halted sE = false).
-  { unfold sE. exact Hhalt7. }
+  { unfold sE. cbn [a64_halted a64_set_pc]. exact Hhalt7. }
   assert (HokE : a64_uart_overwrite_ok (a64_mem sE)
     (a64_program_mem a64_esc_br_program rest)).
-  { intros a Ha. unfold sE. exact (Hok7 a Ha). }
+  { intros a Ha. unfold sE. cbn [a64_mem a64_set_pc]. exact (Hok7 a Ha). }
   assert (Hreg29E : a64_reg sE 29 =
     N.land (a64_reg s 30) a64_mask64).
-  { unfold sE. rewrite Hreg29_7, Hreg29_8. reflexivity. }
+  { unfold sE. cbn [a64_reg a64_set_pc].
+    rewrite Hreg29_7, Hreg29_8. reflexivity. }
   assert (Hreg24E : a64_reg sE 24 = a64_uart_base).
-  { unfold sE. exact Hreg24_7. }
+  { unfold sE. cbn [a64_reg a64_set_pc]. exact Hreg24_7. }
   assert (HoutE : a64_out sE = a64_out s ++ [0x1B%N; 0x5B%N]).
-  { unfold sE. rewrite Hout7, Hout8.
+  { unfold sE. cbn [a64_out a64_set_pc].
+    rewrite Hout7, Hout8.
     rewrite <- app_assoc. reflexivity. }
   assert (HpcE : a64_pc sE = N.land (a64_reg s 30) a64_mask64).
-  { unfold sE. rewrite Hreg29_7, Hreg29_8. reflexivity. }
+  { unfold sE. cbn [a64_pc a64_set_pc].
+    rewrite Hreg29_7, Hreg29_8. reflexivity. }
   assert (Hsplit : a64_run 16%nat s = a64_step s2).
   { unfold s2, s1. replace 16%nat with (8 + 7 + 1)%nat by lia.
     repeat rewrite a64_run_add. reflexivity. }
