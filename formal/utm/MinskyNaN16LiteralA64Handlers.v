@@ -19708,6 +19708,52 @@ Proof.
   { rewrite Hreg24E, Hreg24_7. reflexivity. }
 Qed.
 
+Lemma a64_run_esc_br_16_eq :
+  forall s,
+    a64_run 16%nat s =
+    a64_step (a64_run 7%nat (a64_run 8%nat s)).
+Proof.
+  intro s.
+  assert (H16 : a64_run 16%nat s =
+    a64_step (a64_run 15%nat s)).
+  { exact (a64_run_step 15 s). }
+  assert (H15 : a64_run 15%nat s =
+    a64_run 7%nat (a64_run 8%nat s)).
+  { exact (a64_run_add 8 7 s). }
+  exact (eq_trans H16 (f_equal a64_step H15)).
+Qed.
+
+Lemma a64_run_esc_br_program_16 :
+  forall bound tn L s rest,
+    (bound <= 4366)%nat ->
+    A64GuestStateOk bound tn L s ->
+    a64_pc s = 20%N ->
+    a64_uart_overwrite_ok (a64_mem s)
+      (a64_program_mem a64_esc_br_program rest) ->
+    a64_halted s = false ->
+    a64_reg s 24 = a64_uart_base ->
+    a64_ubfx_val false
+      (N.land
+        (a64_mem s (a64_offset_addr (a64_reg s 24) 6%N))
+        a64_mask32) 5%N 1%N = 0%N ->
+    a64_pc (a64_run 16%nat s) = N.land (a64_reg s 30) a64_mask64 /\
+    A64GuestStateOk bound tn L (a64_run 16%nat s) /\
+    a64_halted (a64_run 16%nat s) = false /\
+    a64_out (a64_run 16%nat s) =
+      a64_out s ++ [0x1B%N; 0x5B%N] /\
+    a64_uart_overwrite_ok (a64_mem (a64_run 16%nat s))
+      (a64_program_mem a64_esc_br_program rest) /\
+    a64_reg (a64_run 16%nat s) 29 =
+      N.land (a64_reg s 30) a64_mask64 /\
+    a64_reg (a64_run 16%nat s) 24 = a64_uart_base.
+Proof.
+  intros bound tn L s rest Hb Hstate Hpc Hok Hhalt H24 Hready.
+  pose proof (a64_run_esc_br_program bound tn L s rest
+    Hb Hstate Hpc Hok Hhalt H24 Hready) as Hmain.
+  rewrite (a64_run_esc_br_16_eq s).
+  exact Hmain.
+Qed.
+
 Print Assumptions a64_decode_h_jmp_mov.
 Print Assumptions a64_decode_h_jmp_branch.
 Print Assumptions a64_rel_target_h_jmp.
@@ -20318,3 +20364,5 @@ Print Assumptions a64_run_esc_br_after_call1.
 Print Assumptions a64_run_esc_br_second_call.
 Print Assumptions a64_run_esc_br_final_step.
 Print Assumptions a64_run_esc_br_program.
+Print Assumptions a64_run_esc_br_16_eq.
+Print Assumptions a64_run_esc_br_program_16.
