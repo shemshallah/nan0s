@@ -18997,7 +18997,7 @@ Proof.
     rewrite a64_exec_h_putc_ubfx, a64_exec_h_putc_ldr14.
     cbn [a64_reg a64_set_reg Nat.eqb].
     assert (Hne : Nat.eqb i 14 = false).
-    { apply Nat.eqb_neq. intro Heq. apply Hi. symmetry. exact Heq. }
+    { apply Nat.eqb_neq. intro Heq. exact (Hi Heq). }
     rewrite !Hne. reflexivity. }
   unfold flag, v in *.
   rewrite Hrun5.
