@@ -20739,6 +20739,8 @@ Proof.
     rewrite Hreg6_s3, Hreg7_s3.
     rewrite a64_pdec_udiv_masked.
     unfold q, v. reflexivity. }
+  assert (Hqmask : N.land q a64_mask32 = q).
+  { unfold q. apply a64_pdec_tens_is_masked. }
   assert (Hpc5eq : (if N.eqb q 0%N
       then a64_rel_target19 (a64_pc s4) 3%N
       else N.add (a64_pc s4) 4%N) =
@@ -20755,7 +20757,7 @@ Proof.
       Hk9 ltac:(lia) eq_refl a64_decode_pdec_cbz
       Hpc9 Hok4 Hhalt4 eq_refl) as Hraw.
     rewrite Hraw, a64_exec_pdec_cbz, Hreg5_s4,
-      a64_pdec_tens_is_masked, Hpc5eq.
+      Hqmask, Hpc5eq.
     unfold s5. reflexivity. }
   assert (Hmem5 : a64_mem s5 = a64_mem s).
   { unfold s5. cbn [a64_mem a64_set_pc]. exact Hmem4. }
