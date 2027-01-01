@@ -19027,7 +19027,7 @@ Proof.
   { exact Hreg29_s5. }
   split.
   { exact Hreg30_s5. }
-  { exact Hpres. }
+  { intros i Hi. rewrite <- Hrun5. exact (Hpres i Hi). }
 Qed.
 
 Lemma a64_program_bytes_app :
