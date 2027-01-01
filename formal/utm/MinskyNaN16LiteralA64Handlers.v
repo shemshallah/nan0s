@@ -21494,11 +21494,11 @@ Proof.
   assert (Hpc48 : a64_pc s12 = 48%N).
   { rewrite Hpc12ret, Hreg30_7. reflexivity. }
   assert (Hreg5_12 : a64_reg s12 5 = a64_pdec_tens (a64_reg s 0)).
-  { rewrite (Hpres12 5 ltac:(lia)). exact Hreg5_7. }
+  { rewrite (Hpres12 5%nat ltac:(lia)). exact Hreg5_7. }
   assert (Hreg6_12 : a64_reg s12 6 = N.land (a64_reg s 0) a64_mask32).
-  { rewrite (Hpres12 6 ltac:(lia)). exact Hreg6_7. }
+  { rewrite (Hpres12 6%nat ltac:(lia)). exact Hreg6_7. }
   assert (Hreg7_12 : a64_reg s12 7 = 10%N).
-  { rewrite (Hpres12 7 ltac:(lia)). exact Hreg7_7. }
+  { rewrite (Hpres12 7%nat ltac:(lia)). exact Hreg7_7. }
   assert (Hdigit1 : N.land (a64_reg s7 0) 0xFF%N =
     a64_pdec_digit (a64_pdec_tens (a64_reg s 0))).
   { rewrite Hreg0_7. unfold a64_pdec_digit. reflexivity. }
