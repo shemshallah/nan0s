@@ -4695,8 +4695,10 @@ order for the rest of the P1 C++17 track.
   star syntax, unnamed field and missing outer `)` (`!C000B`/`!C0044`/
   `!C0017`/`!C000A`), rejected by both hosts.  Limits: out-of-line static
   multi-layer member-function-pointer definitions are covered by
-  `ncc_cpp_oolstaticmfp2_gate` below; broader depth/class/parameter/dimension
-  conversion diagnostics for some initializers/assignments remain open; no
+  `ncc_cpp_oolstaticmfp2_gate` below; member-pointer-chain conversion depth/
+  class/parameter/dimension diagnostics are covered by
+  `ncc_cpp_mfptaconv_gate` below (field default-member-initializer conversion
+  checks remain open; broader scalar conversion diagnostics remain open); no
   new scratch words.
 
 - **Out-of-line static multi-layer pointer-to-member-pointer PTA
@@ -4717,9 +4719,31 @@ order for the rest of the P1 C++17 track.
   static member, return-dimension/parameter/member-class/top-const/middle-
   const/pointer-depth/declared-name mismatches, non-static field instead of
   static and unknown owner/class qualifications (`!C0048`/`!C0017`), rejected
-  by both hosts.  Limits: broader depth/class/parameter/dimension conversion
-  diagnostics for some initializer/assignment forms remain open; no new
-  scratch words.
+  by both hosts.  Limits: member-pointer-chain conversion depth/class/
+  parameter/dimension diagnostics are covered by `ncc_cpp_mfptaconv_gate`
+  below; field default-member-initializer conversion checks for these chains
+  and broader scalar conversion diagnostics remain open; no new scratch words.
+
+- **Member-pointer-chain conversion diagnostics**
+  (`tools/ncc_cpp_mfptaconv_gate.sh`): new `mptr_chain_conv_check` unwraps
+  `TY_PTR` layers on target/source and records pointer depth; when terminal
+  types include `TY_MFUNC`/`TY_MEMPTR`, it requires matching pointer depth and
+  terminal kind, exact member-pointer class and function signature (with
+  noexcept-removal allowance) for member-function-pointer chains, or exact
+  type for data-member-pointer chains.  Scalar/null non-pointer sources remain
+  allowed, direct depth-0 member-pointer conversions keep existing base/derived
+  class-conversion rules, and non-member pointer pairs pass through unchanged.
+  Called from `funcptr_conv_check` after existing function-pointer-chain and
+  member-pointer class checks, so implicit/static/assignment/cast paths through
+  `px_cast_stack` enforce these rules.  Positive covers exact
+  global/local/field/assignment/static_cast conversions, adding a middle const
+  layer, null initialization and runtime double-dereference output with host
+  clang++/g++ C++17 parity and native x86-64; 10 negatives cover wrong pointer
+  depth, return-dimension mismatch (global/local/assignment/alias/static_cast),
+  const-member-function mismatch and wrong target class (init/assignment)
+  (`!C0048`), rejected by both hosts.  Limits: field default-member-initializer
+  conversion checks for these chains and broader scalar conversion diagnostics
+  remain open; no new scratch words.
 
 ## What else works
 

@@ -5610,10 +5610,11 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       missing member-pointer star syntax, unnamed field and missing outer )
       (!C000B/!C0044/!C0017/!C000A) rejected by both hosts; limits:
       out-of-line static multi-layer member-function-pointer definitions are
-      covered by `ncc_cpp_oolstaticmfp2_gate` below; broader depth/class/
-      parameter/dimension conversion diagnostics for some initializers/
-      assignments remain open; no new scratch words; gated by
-      `ncc_cpp_mfpta2_gate`.
+      covered by `ncc_cpp_oolstaticmfp2_gate` below; member-pointer-chain
+      conversion depth/class/parameter/dimension diagnostics are covered by
+      `ncc_cpp_mfptaconv_gate` below (field default-member-initializer
+      conversion checks remain open; broader scalar conversion diagnostics
+      remain open); no new scratch words; gated by `ncc_cpp_mfpta2_gate`.
 - [x] Out-of-line static multi-layer pointer-to-member-pointer PTA
       definitions: p_at_out_static_ptr nested member lookahead skips extra '*'
       layers/qualifiers after Class::* before qualified static member name;
@@ -5630,10 +5631,31 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       x86-64; 10 negatives cover missing static member, dimension/parameter/
       class/top-const/middle-const/pointer-depth/declared-name mismatch,
       non-static field instead of static and unknown owner/class
-      (!C0048/!C0017) rejected by both hosts; limits: broader depth/class/
-      parameter/dimension conversion diagnostics for some initializer/
-      assignment forms remain open; no new scratch words; gated by
+      (!C0048/!C0017) rejected by both hosts; limits: member-pointer-chain
+      conversion depth/class/parameter/dimension diagnostics are covered by
+      `ncc_cpp_mfptaconv_gate` below; field default-member-initializer
+      conversion checks for these chains and broader scalar conversion
+      diagnostics remain open; no new scratch words; gated by
       `ncc_cpp_oolstaticmfp2_gate`.
+- [x] Member-pointer-chain conversion diagnostics: new
+      mptr_chain_conv_check unwraps TY_PTR layers on target/source recording
+      depth; when terminal types include TY_MFUNC/TY_MEMPTR requires matching
+      depth and terminal kind, exact member-pointer class and function
+      signature (noexcept-removal allowance) for MFUNC chains or exact type
+      for MEMPTR chains; scalar/null non-pointer sources remain allowed, direct
+      depth-0 member-pointer conversions retain base/derived class rules and
+      non-member pointer pairs pass through; called from funcptr_conv_check
+      after existing fp-chain/mptr-class checks so implicit/static/assignment/
+      cast paths through px_cast_stack enforce rules; positive covers exact
+      global/local/field/assignment/static_cast conversions, adding middle
+      const layer, null initialization and runtime double-dereference output
+      with host clang++/g++ parity and native x86-64; 10 negatives cover wrong
+      pointer depth, return-dimension mismatch (global/local/assignment/alias/
+      static_cast), const-member-function mismatch and wrong target class
+      init/assignment (!C0048) rejected by both hosts; limits: field
+      default-member-initializer conversion checks for these chains and
+      broader scalar conversion diagnostics remain open; no new scratch words;
+      gated by `ncc_cpp_mfptaconv_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

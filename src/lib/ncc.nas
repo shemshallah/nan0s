@@ -7073,6 +7073,198 @@ SUB r14,r14,r13
 LD r15,r14,0
 RET
 
+; mptr_chain_conv_check: r1=target type, r2=source type -> 0 when either
+; side is a pointer chain terminating in TY_MFUNC/TY_MEMPTR and the chain
+; depths, terminal member-pointer kind/class/signature (or data member type)
+; mismatch; direct depth-0 member pointers defer to existing checks and scalar
+; null/non-pointer sources keep prior behavior.  This enforces exact member-
+; pointer class/signature matching through multi-layer pointer-to-member-
+; pointer layers (C++ does not allow base/derived pointer-to-member conversion
+; through an extra pointer layer).
+mptr_chain_conv_check:
+ST r15,r14,0
+ADD r14,r14,r13
+ST r1,r14,0
+ADD r14,r14,r13
+ST r2,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+ST r0,r14,0
+ADD r14,r14,r13
+; locals: -6 target cur, -5 source cur, -4 target depth, -3 source depth,
+; -2 target terminal kind, -1 source terminal kind
+mtc_t_l:
+ADDI r3,r14,-6
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @mtc_t_done
+ADDI r3,r14,-6
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-6
+ST r1,r3,0
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r1,r1,1
+ST r1,r3,0
+JMP @mtc_t_l
+mtc_t_done:
+ADDI r3,r14,-6
+LD r1,r3,0
+CALL @ty_kind
+ADDI r3,r14,-2
+ST r1,r3,0
+mtc_s_l:
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_kind
+MOVI r2,#TY_PTR
+CMP r1,r2
+JMP[NE] @mtc_s_done
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-5
+ST r1,r3,0
+ADDI r3,r14,-3
+LD r1,r3,0
+ADDI r1,r1,1
+ST r1,r3,0
+JMP @mtc_s_l
+mtc_s_done:
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_kind
+ADDI r3,r14,-1
+ST r1,r3,0
+; classify target/source terminal member-pointer kinds
+ADDI r3,r14,-2
+LD r1,r3,0
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @mtc_t_mem
+MOVI r2,#TY_MEMPTR
+CMP r1,r2
+JMP[EQ] @mtc_t_mem
+; target terminal not a member pointer
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @mtc_s_only_mem
+MOVI r2,#TY_MEMPTR
+CMP r1,r2
+JMP[EQ] @mtc_s_only_mem
+JMP @mtc_yes
+mtc_s_only_mem:
+; source is member chain but target is not: allow only depth-0 scalar target
+; (prior permissive behavior) otherwise reject pointer-chain mismatch
+ADDI r3,r14,-4
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @mtc_yes
+JMP @mtc_no
+mtc_t_mem:
+ADDI r3,r14,-1
+LD r1,r3,0
+MOVI r2,#TY_MFUNC
+CMP r1,r2
+JMP[EQ] @mtc_both_mem
+MOVI r2,#TY_MEMPTR
+CMP r1,r2
+JMP[EQ] @mtc_both_mem
+; target member chain, source not member: allow scalar null source only
+ADDI r3,r14,-3
+LD r1,r3,0
+CMP r1,r0
+JMP[EQ] @mtc_yes
+JMP @mtc_no
+mtc_both_mem:
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @mtc_no
+; direct member pointers (depth 0) retain existing class/signature handling
+CMP r1,r0
+JMP[EQ] @mtc_yes
+; depths equal and >0: terminal member-pointer kinds must match
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @mtc_no
+MOVI r3,#TY_MFUNC
+CMP r1,r3
+JMP[NE] @mtc_data_cmp
+; member-function-pointer chain: exact class and function signature, with
+; target non-noexcept accepting source noexcept
+ADDI r3,r14,-6
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-4
+ST r1,r3,0
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_base
+ADDI r3,r14,-4
+LD r2,r3,0
+CMP r1,r2
+JMP[NE] @mtc_no
+ADDI r3,r14,-6
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-4
+ST r1,r3,0
+ADDI r3,r14,-5
+LD r1,r3,0
+CALL @ty_count
+ADDI r3,r14,-3
+ST r1,r3,0
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @ty_func_same
+CMP r1,r0
+JMP[NE] @mtc_yes
+ADDI r3,r14,-4
+LD r1,r3,0
+ADDI r3,r14,-3
+LD r2,r3,0
+CALL @ty_func_noexc_rel
+CMP r1,r0
+JMP[NE] @mtc_yes
+JMP @mtc_no
+mtc_data_cmp:
+ADDI r3,r14,-6
+LD r1,r3,0
+ADDI r3,r14,-5
+LD r2,r3,0
+CALL @ty_exact_same
+CMP r1,r0
+JMP[NE] @mtc_yes
+JMP @mtc_no
+mtc_yes:
+MOVI r1,1
+JMP @mtc_d
+mtc_no:
+MOVI r1,0
+mtc_d:
+ADDI r14,r14,-6
+SUB r14,r14,r13
+LD r15,r14,0
+RET
+
 ; funcptr_conv_check: r1=target type, r2=source type -> 0 when both are
 ; pointer chains ending in function types whose depth or function signatures
 ; differ, else 1.  Non-chain pointer conversions remain allowed.
@@ -7091,6 +7283,13 @@ LD r1,r3,0
 ADDI r3,r14,-1
 LD r2,r3,0
 CALL @mptr_class_conv_check
+CMP r1,r0
+JMP[EQ] @fpc_fail
+ADDI r3,r14,-2
+LD r1,r3,0
+ADDI r3,r14,-1
+LD r2,r3,0
+CALL @mptr_chain_conv_check
 CMP r1,r0
 JMP[EQ] @fpc_fail
 MOVI r1,1
