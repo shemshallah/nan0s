@@ -20209,6 +20209,209 @@ Proof.
   { rewrite <- Hrun8. exact Hpres. }
 Qed.
 
+Definition a64_pdec_code : list A64Instr :=
+  [a64_mov_x_reg 29 30;
+   a64_mov_w_reg 6 0;
+   a64_movz_w 7 10%N 0%nat;
+   a64_udiv false 5 6 7;
+   a64_cbz_w 5 3%N;
+   a64_add_w_imm 0 5 0x30%N;
+   a64_bl 0x3FFFFF5%N;
+   a64_msub false 5 5 7 6;
+   a64_add_w_imm 0 5 0x30%N;
+   a64_bl 0x3FFFFF2%N;
+   a64_br 29].
+
+Definition a64_pdec_program : list A64Instr :=
+  a64_uart_c_program ++ a64_pdec_code.
+
+Definition a64_pdec_tens (v : N) : N :=
+  a64_udiv_val false v 10%N.
+
+Definition a64_pdec_ones (v : N) : N :=
+  a64_msub_val false (a64_pdec_tens v) 10%N v.
+
+Definition a64_pdec_digit (d : N) : N :=
+  N.land (a64_add_w d 0x30%N) 0xFF%N.
+
+Lemma a64_decode_pdec_mov_x :
+  a64_decode_word (a64_word (a64_mov_x_reg 29 30)) =
+  Some (a64_mov_x_reg 29 30).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_pdec_mov_w6 :
+  a64_decode_word (a64_word (a64_mov_w_reg 6 0)) =
+  Some (a64_mov_w_reg 6 0).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_pdec_movz10 :
+  a64_decode_word (a64_word (a64_movz_w 7 10%N 0%nat)) =
+  Some (a64_movz_w 7 10%N 0%nat).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_pdec_udiv :
+  a64_decode_word (a64_word (a64_udiv false 5 6 7)) =
+  Some (a64_udiv false 5 6 7).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_pdec_cbz :
+  a64_decode_word (a64_word (a64_cbz_w 5 3%N)) =
+  Some (a64_cbz_w 5 3%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_pdec_add30 :
+  a64_decode_word (a64_word (a64_add_w_imm 0 5 0x30%N)) =
+  Some (a64_add_w_imm 0 5 0x30%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_pdec_bl1 :
+  a64_decode_word (a64_word (a64_bl 0x3FFFFF5%N)) =
+  Some (a64_bl 0x3FFFFF5%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_pdec_msub :
+  a64_decode_word (a64_word (a64_msub false 5 5 7 6)) =
+  Some (a64_msub false 5 5 7 6).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_pdec_bl2 :
+  a64_decode_word (a64_word (a64_bl 0x3FFFFF2%N)) =
+  Some (a64_bl 0x3FFFFF2%N).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_decode_pdec_br :
+  a64_decode_word (a64_word (a64_br 29)) =
+  Some (a64_br 29).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_rel_target_pdec_bl1 :
+  a64_rel_target 44%N 0x3FFFFF5%N = 0%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_rel_target_pdec_bl2 :
+  a64_rel_target 56%N 0x3FFFFF2%N = 0%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_rel_target_pdec_cbz :
+  a64_rel_target19 36%N 3%N = 48%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_shift_imm16_10 :
+  a64_shift_imm16 10%N 0%nat a64_mask32 = 10%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_pdec_imm30 :
+  N.land 0x30%N 0xFFF%N = 0x30%N.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma a64_exec_pdec_mov_x :
+  forall s,
+    a64_exec (a64_mov_x_reg 29 30) s =
+    a64_set_reg s 29 (N.land (a64_reg s 30) a64_mask64).
+Proof. reflexivity. Qed.
+
+Lemma a64_exec_pdec_mov_w6 :
+  forall s,
+    a64_exec (a64_mov_w_reg 6 0) s =
+    a64_set_reg s 6 (N.land (a64_reg s 0) a64_mask32).
+Proof. reflexivity. Qed.
+
+Lemma a64_exec_pdec_movz10 :
+  forall s,
+    a64_exec (a64_movz_w 7 10%N 0%nat) s =
+    a64_set_reg s 7 (a64_shift_imm16 10%N 0%nat a64_mask32).
+Proof. reflexivity. Qed.
+
+Lemma a64_exec_pdec_udiv :
+  forall s,
+    a64_exec (a64_udiv false 5 6 7) s =
+    a64_set_reg s 5
+      (a64_udiv_val false (a64_reg s 6) (a64_reg s 7)).
+Proof. reflexivity. Qed.
+
+Lemma a64_exec_pdec_cbz :
+  forall s,
+    a64_exec (a64_cbz_w 5 3%N) s =
+    a64_set_pc s
+      (if N.eqb (N.land (a64_reg s 5) a64_mask32) 0%N
+       then a64_rel_target19 (a64_pc s) 3%N
+       else N.add (a64_pc s) 4%N).
+Proof.
+  intros. unfold a64_exec. cbn [Nat.eqb]. reflexivity.
+Qed.
+
+Lemma a64_exec_pdec_add30 :
+  forall s,
+    a64_exec (a64_add_w_imm 0 5 0x30%N) s =
+    a64_set_reg s 0
+      (a64_add_w (a64_reg s 5) (N.land 0x30%N 0xFFF%N)).
+Proof. reflexivity. Qed.
+
+Lemma a64_exec_pdec_bl1 :
+  forall s,
+    a64_exec (a64_bl 0x3FFFFF5%N) s =
+    a64_set_pc
+      (a64_set_reg s 30 (N.add (a64_pc s) 4%N))
+      (a64_rel_target (a64_pc s) 0x3FFFFF5%N).
+Proof. reflexivity. Qed.
+
+Lemma a64_exec_pdec_msub :
+  forall s,
+    a64_exec (a64_msub false 5 5 7 6) s =
+    a64_set_reg s 5
+      (a64_msub_val false
+        (a64_reg s 5) (a64_reg s 7) (a64_reg s 6)).
+Proof. reflexivity. Qed.
+
+Lemma a64_exec_pdec_bl2 :
+  forall s,
+    a64_exec (a64_bl 0x3FFFFF2%N) s =
+    a64_set_pc
+      (a64_set_reg s 30 (N.add (a64_pc s) 4%N))
+      (a64_rel_target (a64_pc s) 0x3FFFFF2%N).
+Proof. reflexivity. Qed.
+
+Lemma a64_exec_pdec_br :
+  forall s,
+    a64_exec (a64_br 29) s = a64_set_pc s (a64_reg s 29).
+Proof. reflexivity. Qed.
+
+Lemma a64_pdec_udiv_masked :
+  forall v,
+    a64_udiv_val false (N.land v a64_mask32) 10%N =
+    a64_pdec_tens v.
+Proof.
+  intros v.
+  unfold a64_pdec_tens, a64_udiv_val, a64_width_mask.
+  cbn zeta. rewrite N_land_mask32_idem. reflexivity.
+Qed.
+
+Lemma a64_pdec_msub_masked :
+  forall v,
+    a64_msub_val false (a64_pdec_tens v) 10%N
+      (N.land v a64_mask32) = a64_pdec_ones v.
+Proof.
+  intros v.
+  unfold a64_pdec_ones, a64_msub_val, a64_width_mask.
+  cbn zeta. rewrite N_land_mask32_idem. reflexivity.
+Qed.
+
+Lemma a64_pdec_ones_is_masked :
+  forall v,
+    N.land (a64_pdec_ones v) a64_mask32 = a64_pdec_ones v.
+Proof.
+  intro v.
+  unfold a64_pdec_ones. apply N_land_mask32_idem.
+Qed.
+
+Lemma a64_pdec_tens_is_masked :
+  forall v,
+    N.land (a64_pdec_tens v) a64_mask32 = a64_pdec_tens v.
+Proof.
+  intro v.
+  unfold a64_pdec_tens. apply N_land_mask32_idem.
+Qed.
+
 Print Assumptions a64_decode_h_jmp_mov.
 Print Assumptions a64_decode_h_jmp_branch.
 Print Assumptions a64_rel_target_h_jmp.
@@ -20838,3 +21041,37 @@ Print Assumptions a64_exec_vga2ansi4.
 Print Assumptions a64_exec_vga2ansi5.
 Print Assumptions a64_exec_vga2ansi6.
 Print Assumptions a64_run_vga2ansi_program.
+Print Assumptions a64_pdec_code.
+Print Assumptions a64_pdec_program.
+Print Assumptions a64_pdec_tens.
+Print Assumptions a64_pdec_ones.
+Print Assumptions a64_pdec_digit.
+Print Assumptions a64_decode_pdec_mov_x.
+Print Assumptions a64_decode_pdec_mov_w6.
+Print Assumptions a64_decode_pdec_movz10.
+Print Assumptions a64_decode_pdec_udiv.
+Print Assumptions a64_decode_pdec_cbz.
+Print Assumptions a64_decode_pdec_add30.
+Print Assumptions a64_decode_pdec_bl1.
+Print Assumptions a64_decode_pdec_msub.
+Print Assumptions a64_decode_pdec_bl2.
+Print Assumptions a64_decode_pdec_br.
+Print Assumptions a64_rel_target_pdec_bl1.
+Print Assumptions a64_rel_target_pdec_bl2.
+Print Assumptions a64_rel_target_pdec_cbz.
+Print Assumptions a64_shift_imm16_10.
+Print Assumptions a64_pdec_imm30.
+Print Assumptions a64_exec_pdec_mov_x.
+Print Assumptions a64_exec_pdec_mov_w6.
+Print Assumptions a64_exec_pdec_movz10.
+Print Assumptions a64_exec_pdec_udiv.
+Print Assumptions a64_exec_pdec_cbz.
+Print Assumptions a64_exec_pdec_add30.
+Print Assumptions a64_exec_pdec_bl1.
+Print Assumptions a64_exec_pdec_msub.
+Print Assumptions a64_exec_pdec_bl2.
+Print Assumptions a64_exec_pdec_br.
+Print Assumptions a64_pdec_udiv_masked.
+Print Assumptions a64_pdec_msub_masked.
+Print Assumptions a64_pdec_ones_is_masked.
+Print Assumptions a64_pdec_tens_is_masked.
