@@ -5892,10 +5892,31 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       (!C0006), malformed expression (!C0007), unconvertible class value
       (!C0029), undeclared call (!C0008), invalid assignment/sizeof type
       (!C000A) rejected by both hosts; limits: pointer-size-dependent
-      reinterpret_cast<int>, nullptr-to-integer, narrowing list-init
-      diagnostics and functional-cast class temporaries without user-declared
-      constructors remain open; no new scratch words; gated by
-      `ncc_cpp_defscalar0_gate`.
+      reinterpret_cast<int>, nullptr-to-integer and narrowing list-init
+      diagnostics remain open; functional-cast class temporaries without
+      user-declared constructors are covered by `ncc_cpp_fcastval_gate` below;
+      no new scratch words; gated by `ncc_cpp_defscalar0_gate`.
+- [x] Class functional-cast value-initialization without user constructors:
+      pp_fcast paren path checks sym_ctor_lookup after consuming '('; when the
+      class has no user-declared constructor and lookahead is ')' it consumes
+      empty parens, zero-initializes the temporary via p_zero_range(mode, base,
+      size), then calls emit_implicit_construct_direct(mode, base, type, 0) to
+      apply default member initializers, base construction, class-member
+      construction and vptr setup before shared temporary registration; brace
+      functional casts retain existing aggregate path; px_cast_stack also
+      rejects class/union sources targeting arithmetic types with no
+      conversion operator (!C0029); positive covers plain aggregate zero-init,
+      default member initializers referencing earlier members, class-typed
+      member construction with user ctor, base-class construction with user
+      ctor, conversion-operator functional cast to int and runtime output with
+      host clang++/g++ parity and native x86-64; 10 negatives cover missing
+      default ctor A(int), copy-ctor-only A(const A&), aggregate A(1), private
+      default ctor (!C0058), abstract class (!C005A), new A() missing default
+      ctor, wrong arity A(1,2), mixed A()/A(1) aggregate and class-to-
+      arithmetic without conversion operator for int/bool (!C0029) rejected by
+      both hosts; limits: new T() value-init without user ctor, narrowing
+      list-init diagnostics and nullptr-to-integer remain open; no new scratch
+      words; gated by `ncc_cpp_fcastval_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),

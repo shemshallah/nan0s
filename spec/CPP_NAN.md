@@ -5003,9 +5003,34 @@ order for the rest of the P1 C++17 track.
   undeclared identifier (`!C0006`), malformed expression (`!C0007`),
   unconvertible class value (`!C0029`), undeclared call (`!C0008`), invalid
   assignment and `sizeof` type (`!C000A`), rejected by both hosts.  Limits:
-  pointer-size-dependent `reinterpret_cast<int>`, `nullptr`-to-integer,
-  narrowing list-init diagnostics and functional-cast class temporaries
-  without user-declared constructors remain open; no new scratch words.
+  pointer-size-dependent `reinterpret_cast<int>`, `nullptr`-to-integer and
+  narrowing list-init diagnostics remain open; functional-cast class
+  temporaries without user-declared constructors are covered by
+  `ncc_cpp_fcastval_gate` below; no new scratch words.
+
+- **Class functional-cast value-initialization without user constructors**
+  (`tools/ncc_cpp_fcastval_gate.sh`): `pp_fcast` paren path now checks
+  `sym_ctor_lookup` after consuming `(`; when the class has no user-declared
+  constructor and the lookahead is `)`, it consumes the empty parens,
+  zero-initializes the temporary via `p_zero_range(mode, base, size)`, then
+  calls `emit_implicit_construct_direct(mode, base, type, 0)` to apply default
+  member initializers, base construction, class-member construction and vptr
+  setup before converging on shared temporary registration.  Brace
+  functional casts retain the existing aggregate path.  `px_cast_stack` also
+  rejects class/union sources targeting arithmetic types when no conversion
+  operator applies (`!C0029`), preserving missing-conversion diagnostics.
+  Positive covers plain aggregate zero-init, default member initializers
+  referencing earlier members, class-typed member construction with user
+  constructor, base-class construction with user constructor,
+  conversion-operator functional cast to `int` and runtime output with host
+  clang++/g++ C++17 parity and native x86-64; 10 negatives cover missing
+  default constructor `A(int)`, copy-constructor-only `A(const A&)`, aggregate
+  `A(1)`, private default constructor (`!C0058`), abstract class (`!C005A`),
+  `new A()` missing default constructor, wrong arity `A(1,2)`, mixed
+  `A()`/`A(1)` aggregate and class-to-arithmetic conversion without a
+  conversion operator for `int`/`bool` (`!C0029`), rejected by both hosts.
+  Limits: `new T()` value-init without a user constructor, narrowing list-init
+  diagnostics and `nullptr`-to-integer remain open; no new scratch words.
 
 ## What else works
 

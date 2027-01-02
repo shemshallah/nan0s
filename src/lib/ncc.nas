@@ -23848,6 +23848,22 @@ ST r1,r0,#W_TY_KIND
 LD r1,r0,#W_TY_ID
 CALL @ty_kind
 ST r1,r0,#W_TY_BASE
+; class/union source to arithmetic target requires a conversion operator
+LD r1,r0,#W_TY_BASE
+CALL @kind_is_arith
+CMP r1,r0
+JMP[EQ] @pxc_cls_chk_ok
+LD r1,r0,#W_TY_KIND
+MOVI r2,#TY_STRUCT
+CMP r1,r2
+JMP[EQ] @pxc_cls_arith_bad
+MOVI r2,#TY_UNION
+CMP r1,r2
+JMP[NE] @pxc_cls_chk_ok
+pxc_cls_arith_bad:
+MOVI r4,41
+JMP @pxc_const_defer
+pxc_cls_chk_ok:
 MOVI r2,#TY_DOUBLE
 LD r1,r0,#W_TY_BASE
 CMP r1,r2
@@ -25479,7 +25495,46 @@ ppf_alloc_done:
 CALL @p_adv
 LD r1,r0,#W_FCT_BRACE
 CMP r1,r0
-JMP[EQ] @ppf_ctor_path
+JMP[NE] @ppf_brace_chk
+; paren functional cast: with no user constructor, empty A() value-initializes
+; the temporary (zero-init then implicit default member/base construction)
+LD r1,r0,#W_FCT_TY
+MOVI r2,0
+MOVI r3,0xFFFF
+SHL r3,r3,16
+ADDI r3,r3,-1
+CALL @sym_ctor_lookup
+MOVI r2,0xFFFF
+SHL r2,r2,16
+ADDI r2,r2,-1
+CMP r1,r2
+JMP[NE] @ppf_ctor_path
+CALL @p_peek
+LD r1,r0,#W_TKB
+MOVI r2,#K_PUNCT
+CMP r1,r2
+JMP[NE] @ppf_ctor_path
+LD r1,r0,#W_TKB+1
+MOVI r2,#P_RPAREN
+CMP r1,r2
+JMP[NE] @ppf_ctor_path
+MOVI r1,#P_LPAREN
+MOVI r2,9
+CALL @p_expect_p
+MOVI r1,#P_RPAREN
+MOVI r2,10
+CALL @p_expect_p
+LD r1,r0,#W_FCT_MODE
+LD r2,r0,#W_FCT_BASE
+LD r3,r0,#W_FCT_SIZE
+CALL @p_zero_range
+LD r1,r0,#W_FCT_MODE
+LD r2,r0,#W_FCT_BASE
+LD r3,r0,#W_FCT_TY
+MOVI r4,0
+CALL @emit_implicit_construct_direct
+JMP @ppf_after_init
+ppf_brace_chk:
 ; brace class cast: with no constructors use aggregate initialization
 LD r1,r0,#W_FCT_TY
 MOVI r2,0
