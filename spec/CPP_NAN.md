@@ -4827,9 +4827,9 @@ order for the rest of the P1 C++17 track.
   were covered at that slice; reference and class/union fields are now covered
   by `ncc_cpp_defall_gate` and braced array fields by
   `ncc_cpp_defarray_gate` below, while braced scalar default-initializer
-  validation is covered by `ncc_cpp_defscalar_gate` below and scalar style-0
-  declaration-time validation/broader scalar conversion diagnostics remain
-  open; no new scratch words.
+  validation is covered by `ncc_cpp_defscalar_gate` below, style-0 scalar
+  declaration-time validation is covered by `ncc_cpp_defscalar0_gate` below
+  and broader scalar conversion diagnostics remain open; no new scratch words.
 
 - **Reference/class default member initializer declaration-time checks**
   (`tools/ncc_cpp_defall_gate.sh`): extended `validate_default_ptr_inits`
@@ -4848,8 +4848,9 @@ order for the rest of the P1 C++17 track.
   rejected by both hosts.  Limits: array default-initializer replay/validation
   is now covered by `ncc_cpp_defarray_gate` below; braced scalar default-
   initializer validation is covered by `ncc_cpp_defscalar_gate` below, while
-  scalar style-0 declaration-time validation and broader scalar/class
-  conversion diagnostics remain open; no new scratch words.
+  style-0 scalar declaration-time validation is covered by
+  `ncc_cpp_defscalar0_gate` below and broader scalar/class conversion
+  diagnostics remain open; no new scratch words.
 
 - **Array default member initializer support and validation**
   (`tools/ncc_cpp_defarray_gate.sh`): `emit_definit_store` now has a
@@ -4872,7 +4873,8 @@ order for the rest of the P1 C++17 track.
   initializers are covered by `ncc_cpp_bracestr_gate` below, while braced
   scalar default-initializer validation is covered by
   `ncc_cpp_defscalar_gate` below and scalar style-0 declaration-time
-  validation remains open; no new scratch words.
+  validation is covered by `ncc_cpp_defscalar0_gate` below; no new scratch
+  words.
 
 - **String/non-braced array default member initializers**
   (`tools/ncc_cpp_defstrarr_gate.sh`): `emit_definit_store`'s `TY_ARRAY`
@@ -4893,7 +4895,8 @@ order for the rest of the P1 C++17 track.
   `ncc_cpp_strfit_gate` below; brace-wrapped string array initializers are
   covered by `ncc_cpp_bracestr_gate` below; braced scalar default-initializer
   validation is covered by `ncc_cpp_defscalar_gate` below and plain-scalar
-  style-0 declaration-time validation remains open; no new scratch words.
+  style-0 declaration-time validation is covered by
+  `ncc_cpp_defscalar0_gate` below; no new scratch words.
 
 - **Overlong char-array string initializer diagnostics**
   (`tools/ncc_cpp_strfit_gate.sh`): new `str_seq_fit_check` takes an array type,
@@ -4912,7 +4915,8 @@ order for the rest of the P1 C++17 track.
   brace-wrapped string array initializers are covered by
   `ncc_cpp_bracestr_gate` below; braced scalar default-initializer validation
   is covered by `ncc_cpp_defscalar_gate` below and plain-scalar style-0
-  declaration-time validation remains open; no new scratch words.
+  declaration-time validation is covered by `ncc_cpp_defscalar0_gate` below;
+  no new scratch words.
 
 - **Braced scalar default member initializer declaration-time checks**
   (`tools/ncc_cpp_defscalar_gate.sh`): `p_member_definit_begin` now calls
@@ -4929,9 +4933,9 @@ order for the rest of the P1 C++17 track.
   cover excess braced elements for int/double/bool/long long/char/float/
   unsigned and multi-element/zero-padded forms (`!C0023`), rejected by both
   hosts.  Limits: brace-wrapped string array initializers are covered by
-  `ncc_cpp_bracestr_gate` below, while scalar style-0 declaration-time
-  validation and narrowing conversion diagnostics remain open; no new scratch
-  words.
+  `ncc_cpp_bracestr_gate` below, scalar style-0 declaration-time validation is
+  covered by `ncc_cpp_defscalar0_gate` below and narrowing conversion
+  diagnostics remain open; no new scratch words.
 
 - **Brace-wrapped string array initializers and array-type preservation**
   (`tools/ncc_cpp_bracestr_gate.sh`): new `p_brace_str_init_p` detects a brace
@@ -4977,10 +4981,31 @@ order for the rest of the P1 C++17 track.
   assignment, return, int function argument, double initializer,
   `static_cast<int>`, functional `int("abc")`, used class style-0 default
   member initializer, member assignment and enum initializer (`!C0048`),
-  rejected by both hosts.  Limits: unused class style-0 scalar default-member
-  declaration-time validation, pointer-size-dependent `reinterpret_cast<int>`
-  and broader scalar conversion/narrowing diagnostics remain open; no new
-  scratch words.
+  rejected by both hosts.  Limits: style-0 scalar default-member
+  declaration-time validation is covered by `ncc_cpp_defscalar0_gate` below,
+  while pointer-size-dependent `reinterpret_cast<int>` and broader scalar
+  conversion/narrowing diagnostics remain open; no new scratch words.
+
+- **Style-0 scalar default member initializer validation**
+  (`tools/ncc_cpp_defscalar0_gate.sh`): `validate_default_ptr_inits` scalar
+  branch now trial-replays style-0 expression initializers at class completion
+  instead of deferring them to constructor replay, while style-1 braced scalar
+  fields keep their existing nested-brace and identifier-first skip rules.
+  This rejects invalid pointer-to-arithmetic initializers, undeclared
+  identifiers/calls, malformed expressions, unconvertible class values,
+  invalid assignment/sizeof operands and pointer arithmetic even for unused
+  classes.  Positive covers arithmetic, narrowing copy-init `double` to `int`,
+  pointer-to-bool, earlier-member and global references, C-style pointer-to-
+  `long long` cast, `sizeof`, class conversion construction with explicit
+  constructor/`operator int` and runtime output with host clang++/g++ C++17
+  parity and native x86-64; 12 negatives cover string/address/function-pointer
+  to int, double from string, `static_cast<int>`, pointer addition (`!C0048`),
+  undeclared identifier (`!C0006`), malformed expression (`!C0007`),
+  unconvertible class value (`!C0029`), undeclared call (`!C0008`), invalid
+  assignment and `sizeof` type (`!C000A`), rejected by both hosts.  Limits:
+  pointer-size-dependent `reinterpret_cast<int>`, `nullptr`-to-integer,
+  narrowing list-init diagnostics and functional-cast class temporaries
+  without user-declared constructors remain open; no new scratch words.
 
 ## What else works
 

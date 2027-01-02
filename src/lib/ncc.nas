@@ -36819,8 +36819,8 @@ LD r3,r3,0
 CMP r4,r3
 JMP[NE] @vdp_next
 vdp_go:
-; validate pointer/member-pointer, reference, array and class/union fields
-; (plain scalar fields retain the existing constructor-replay timing)
+; validate pointer/member-pointer, reference, array and class/union fields,
+; then scalar fields below (style-0 expressions and style-1 braces)
 LD r1,r2,152
 CALL @ty_kind
 MOVI r2,#TY_PTR
@@ -36844,13 +36844,14 @@ JMP[EQ] @vdp_replay
 MOVI r2,#TY_UNION
 CMP r1,r2
 JMP[EQ] @vdp_replay
-; scalar fields: validate style-1 brace initializers except nested braces
-; (host-accepted warning extension nested scalar braces remain skipped)
+; scalar fields: validate style-0 expressions always; style-1 brace
+; initializers except nested braces (host-accepted warning extension nested
+; scalar braces remain skipped)
 ADDI r3,r14,-1
 LD r2,r3,0
 LD r1,r2,151
 CMP r1,r0
-JMP[EQ] @vdp_next
+JMP[EQ] @vdp_replay
 LD r1,r2,77
 MOVI r3,#K_IDENT
 CMP r1,r3

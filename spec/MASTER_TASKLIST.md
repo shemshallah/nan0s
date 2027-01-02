@@ -5730,10 +5730,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       reference and class/union fields are now covered by
       `ncc_cpp_defall_gate` and braced array fields by
       `ncc_cpp_defarray_gate` below, while braced scalar default-initializer
-      validation is covered by `ncc_cpp_defscalar_gate` below and scalar
-      style-0 declaration-time validation/broader scalar conversion diagnostics
-      remain open; no new scratch
-      words; gated by `ncc_cpp_defptr_gate`.
+      validation is covered by `ncc_cpp_defscalar_gate` below, style-0 scalar
+      declaration-time validation is covered by `ncc_cpp_defscalar0_gate`
+      below and broader scalar conversion diagnostics remain open; no new
+      scratch words; gated by `ncc_cpp_defptr_gate`.
 - [x] Reference/class default member initializer declaration-time checks:
       extended validate_default_ptr_inits at pss_final to trial-replay
       TY_REF/TY_STRUCT/TY_UNION default-init records in addition to pointer/
@@ -5750,10 +5750,10 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       rejected by both hosts; limits: array default-initializer
       replay/validation is now covered by `ncc_cpp_defarray_gate` below;
       braced scalar default-initializer validation is covered by
-      `ncc_cpp_defscalar_gate` below, while scalar style-0 declaration-time
-      validation and broader scalar/class conversion diagnostics remain open;
-      no new scratch words; gated by
-      `ncc_cpp_defall_gate`.
+      `ncc_cpp_defscalar_gate` below, style-0 scalar declaration-time
+      validation is covered by `ncc_cpp_defscalar0_gate` below and broader
+      scalar/class conversion diagnostics remain open; no new scratch words;
+      gated by `ncc_cpp_defall_gate`.
 - [x] Array default member initializer support and validation:
       emit_definit_store adds TY_ARRAY branch: for style-1 braced array default
       initializers it drops high word of two-word target address pair
@@ -5774,8 +5774,8 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       default-initializer validation is covered by `ncc_cpp_defscalar_gate`
       below; brace-wrapped string array initializers are covered by
       `ncc_cpp_bracestr_gate` below and scalar style-0 declaration-time
-      validation remains open; no new scratch words; gated by
-      `ncc_cpp_defarray_gate`.
+      validation is covered by `ncc_cpp_defscalar0_gate` below; no new scratch
+      words; gated by `ncc_cpp_defarray_gate`.
 - [x] String/non-braced array default member initializers:
       emit_definit_store TY_ARRAY branch distinguishes style-1 braced arrays
       (p_init_braced) from style-0 forms: style-0 must start with string
@@ -5794,8 +5794,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       brace-wrapped string array initializers are covered by
       `ncc_cpp_bracestr_gate` below; braced scalar default-initializer
       validation is covered by `ncc_cpp_defscalar_gate` below and plain-scalar
-      style-0 declaration-time validation remains open; no new scratch words;
-      gated by `ncc_cpp_defstrarr_gate`.
+      style-0 declaration-time validation is covered by
+      `ncc_cpp_defscalar0_gate` below; no new scratch words; gated by
+      `ncc_cpp_defstrarr_gate`.
 - [x] Overlong char-array string initializer diagnostics: new
       str_seq_fit_check takes array type, saves lexer, counts string code units
       including NUL via p_str_seq_count, restores lexer, compares to
@@ -5812,8 +5813,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       brace-wrapped string array initializers are covered by
       `ncc_cpp_bracestr_gate` below; braced scalar default-initializer
       validation is covered by `ncc_cpp_defscalar_gate` below and plain-scalar
-      style-0 declaration-time validation remains open; no new scratch words;
-      gated by `ncc_cpp_strfit_gate`.
+      style-0 declaration-time validation is covered by
+      `ncc_cpp_defscalar0_gate` below; no new scratch words; gated by
+      `ncc_cpp_strfit_gate`.
 - [x] Braced scalar default member initializer declaration-time checks:
       p_member_definit_begin calls p_peek before snap_save so default-init
       records retain lookahead token; validate_default_ptr_inits also validates
@@ -5827,8 +5829,9 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       x86-64; 10 negatives cover excess braced elements for int/double/bool/
       long long/char/float/unsigned and multi-element/zero-padded forms
       (!C0023) rejected by both hosts; limits: brace-wrapped string array
-      initializers are covered by `ncc_cpp_bracestr_gate` below, while scalar
-      style-0 declaration-time validation and narrowing conversion diagnostics
+      initializers are covered by `ncc_cpp_bracestr_gate` below, scalar
+      style-0 declaration-time validation is covered by
+      `ncc_cpp_defscalar0_gate` below and narrowing conversion diagnostics
       remain open; no new scratch words; gated by `ncc_cpp_defscalar_gate`.
 - [x] Brace-wrapped string array initializers and array-type preservation:
       new p_brace_str_init_p detects a brace list starting with a string
@@ -5867,10 +5870,32 @@ gated; no claim without a reproducible test.  Items here complement G6-G14
       x86-64; 12 negatives cover local char/int init, global char init,
       assignment, return, int arg, double init, static_cast<int>, functional
       int("abc"), used class style-0 default member init, member assignment and
-      enum init (!C0048) rejected by both hosts; limits: unused class style-0
-      scalar default-member declaration-time validation, pointer-size-dependent
+      enum init (!C0048) rejected by both hosts; limits: style-0 scalar
+      default-member declaration-time validation is covered by
+      `ncc_cpp_defscalar0_gate` below, while pointer-size-dependent
       reinterpret_cast<int> and broader scalar conversion/narrowing diagnostics
       remain open; no new scratch words; gated by `ncc_cpp_ptrarith_gate`.
+- [x] Style-0 scalar default member initializer validation:
+      validate_default_ptr_inits scalar branch now trial-replays style-0
+      expression initializers at class completion instead of deferring them to
+      constructor replay, while style-1 braced scalar fields keep existing
+      nested-brace and identifier-first skip rules; rejects invalid pointer-to-
+      arithmetic initializers, undeclared identifiers/calls, malformed
+      expressions, unconvertible class values, invalid assignment/sizeof
+      operands and pointer arithmetic even for unused classes; positive covers
+      arithmetic, narrowing copy-init double->int, pointer-to-bool,
+      earlier-member/global refs, C-style pointer-to-long-long cast, sizeof,
+      class conversion construction with explicit constructor/operator int and
+      runtime output with host clang++/g++ parity and native x86-64; 12
+      negatives cover string/address/function-pointer to int, double from
+      string, static_cast<int>, pointer addition (!C0048), undeclared id
+      (!C0006), malformed expression (!C0007), unconvertible class value
+      (!C0029), undeclared call (!C0008), invalid assignment/sizeof type
+      (!C000A) rejected by both hosts; limits: pointer-size-dependent
+      reinterpret_cast<int>, nullptr-to-integer, narrowing list-init
+      diagnostics and functional-cast class temporaries without user-declared
+      constructors remain open; no new scratch words; gated by
+      `ncc_cpp_defscalar0_gate`.
 - [ ] C++ class semantics remaining: multiple polymorphic bases and virtual
       inheritance, `std::bad_typeid`/exceptions, remaining joint member-free
       ranking edge cases (remaining joint member-free edge cases),
